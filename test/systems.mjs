@@ -5615,6 +5615,20 @@ setCtx(ctx);
     assert(/^Сбрасываешь туза\. (Он|W) смотрит/.test(JFm.yieldCard(T2)), 'имя до знакомства');
     JFm._resetJesterFire();
   });
+  const PHJ = await imp('world/physics.js');
+  test('костёр Шута: огонь лёг — проход ведёт по дороге: идущий прямо вниз выходит наружу, где бы ни ступил в проход', () => {
+    const T = 1000;
+    JFm._resetJesterFire(); JFm.deal(T); JFm.yieldCard(T);
+    PHJ.setTerrainBlock((x, y) => JFm.fireBlocked(x, y, T));
+    try {
+      for (const off of [-25, 0, 25]) {
+        JFm.JF.outside = false;
+        const s = JFm.roadAt(DJ.RINGS_D - 30), pl = { x: s.x - 6 + off, y: s.y - 23, moving: true };
+        for (let i = 0; i < 600 && !JFm.JF.outside; i++) { JFm.stepJesterFire(pl, T, false); PHJ.tryMove(pl, 0, 1.2, LJ.locations, {}); }
+        assert(JFm.JF.outside, `сдвиг ${off}: застрял в огне на ${Math.round(DJ.warpedDist(pl.x + 6, pl.y + 23))}`);
+      }
+    } finally { PHJ.setTerrainBlock(null); JFm._resetJesterFire(); }
+  });
   test('пожарный щит № 1 — у выхода северной, восточной и западной дорог, перед огнём', () => {
     const sh = LJ.locations.filter(l => /^fire_shield_/.test(l.id));
     eq(sh.map(l => l.id).sort().join(), 'fire_shield_east,fire_shield_north,fire_shield_west', 'щиты');
@@ -5632,24 +5646,29 @@ setCtx(ctx);
   const EJm = await imp('world/edgeJester.js');
   const BRm = await imp('world/brainrot.js');
   const JFe = await imp('world/jesterFire.js');
-  const DLe = await imp('content/dialogues.js');
-  test('W перед падением: за огнём, когда распад у края, — проступает впереди и говорит; раз на спуск; отпустило — снова', () => {
+  test('W перед падением: за огнём, когда распад у края, — проступает и носится вокруг странника (без окна); отпустило — убегает; раз на спуск', () => {
     EJm.resetEdgeJester(); JFe._resetJesterFire();
     const pl = { x: 1000, y: 1000, dir: 1 };
     BRm._setLevel(90);
     assert(!EJm.stepEdgeJester(pl) && !EJm.EJ.phase, 'встретил внутри огня');
     JFe.JF.outside = true; BRm._setLevel(60);
-    assert(!EJm.stepEdgeJester(pl) && !EJm.EJ.phase, 'встретил рано');
+    EJm.stepEdgeJester(pl); assert(!EJm.EJ.phase, 'встретил рано');
     BRm._setLevel(85);
-    EJm.stepEdgeJester(pl);
-    assert(EJm.EJ.phase === 'in' && Math.hypot(EJm.EJ.at.x - pl.x, EJm.EJ.at.y - pl.y) > 30, 'не проступил впереди');
-    let ev = null;
-    for (let i = 0; i < 60 && !ev; i++) ev = EJm.stepEdgeJester(pl);
-    assert(ev && ev.talk && ev.talk.npc === 'jester' && ev.talk.talkLines === DLe.dialogues.jester_edge, 'разговора нет');
-    for (const tx of DLe.dialogues.jester_edge) { assert(tx.split('\n').length <= 5, 'реплика длиннее пяти строк'); assert(!/беккет|beckett|годо|godot/i.test(tx), 'имя'); }
-    for (let i = 0; i < 200; i++) EJm.stepEdgeJester(pl);
+    EJm.stepEdgeJester(pl); eq(EJm.EJ.phase, 'in', 'не проступил');
+    let minD = 1e9, maxD = 0, turns = 0, prevDir = EJm.EJ.dir;
+    for (let i = 0; i < 600; i++) {
+      assert(!EJm.stepEdgeJester(pl), 'открыл окно');
+      const d = Math.hypot(EJm.EJ.x - pl.x, (EJm.EJ.y - pl.y) * 2);
+      if (i > 60) { minD = Math.min(minD, d); maxD = Math.max(maxD, d); }
+      if (EJm.EJ.dir !== prevDir) { turns++; prevDir = EJm.EJ.dir; }
+    }
+    eq(EJm.EJ.phase, 'run', 'не бегает');
+    assert(minD > 8 && maxD < 160 && turns >= 6, `не носится вокруг: ${Math.round(minD)}…${Math.round(maxD)}, разворотов ${turns}`);
+    const at = EJm.edgeJesterAt(); assert(at && at.moving === true, 'бегает — а рисуется стоя');
+    BRm._setLevel(40); EJm.stepEdgeJester(pl); eq(EJm.EJ.phase, 'out', 'отпустило — не убегает');
+    for (let i = 0; i < 120; i++) EJm.stepEdgeJester(pl);
     assert(!EJm.EJ.phase && EJm.edgeJesterAlpha() === 0, 'не ушёл');
-    for (let i = 0; i < 50; i++) assert(!EJm.stepEdgeJester(pl), 'встретил дважды за спуск');
+    BRm._setLevel(85); EJm.stepEdgeJester(pl); assert(!EJm.EJ.phase, 'дважды за спуск');
     BRm._setLevel(10); EJm.stepEdgeJester(pl); BRm._setLevel(85); EJm.stepEdgeJester(pl);
     eq(EJm.EJ.phase, 'in', 'после того как отпустило — не встретил снова');
     EJm.resetEdgeJester(); JFe._resetJesterFire(); BRm._setLevel(0);

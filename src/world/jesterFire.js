@@ -123,6 +123,12 @@ export function stepJesterFire(player, t, still) {
   JF.curD = d;
   if (d > RINGS_D + FIRE_W - 2) JF.outside = true;
   else if (d < RINGS_D - 2) JF.outside = false;
+  // огонь лёг дорожкой — ноги ведёт по ней: к внешней кромке тропа уходит вбок (до полусотни шагов), идущему
+  // прямо вниз проход не уходит из-под ног
+  if (!JF.outside && player.moving && openTonight(t) && d > RINGS_D - 2 && nearCorridor(fx, fy)) {
+    const dx = trailPoint('south', fy - TOWN.y1).x - fx;
+    if (Math.abs(dx) > 4) player.x += Math.max(-1.4, Math.min(1.4, dx * 0.1));
+  }
   // жар держит: упёрся в огонь — строка под ногами (раз в две минуты)
   let ev = null;
   if (!JF.outside && d > RINGS_D - 6 && d < RINGS_D + 10 && !(openTonight(t) && nearCorridor(fx, fy))) {
