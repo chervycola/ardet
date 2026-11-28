@@ -2,7 +2,17 @@
 // DIALOGUE LINES — NPC talk content
 // ═══════════════════════════════════════
 
+import { RESIDENT_TEXT, cubits } from './folk_residents.js';
+
+// жители пула FOLK (content/folk_residents.js): разговор — по id места; нилометр — с уровнем по месту (world/folkResidents.js)
+const FOLK_TALK = {};
+for (const [id, T] of Object.entries(RESIDENT_TEXT)) {
+  FOLK_TALK[id] = typeof T.talk === 'function' ? T.talk(cubits(1)) : T.talk;
+  if (T.silent) FOLK_TALK[id + '_second'] = T.silent;                          // маячник: сказал однажды — дальше молчит
+}
+
 export const dialogues = {
+  ...FOLK_TALK,
   dumpster: [
     `КХХХХ...
 *треск*

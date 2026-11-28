@@ -5,8 +5,9 @@
 // За огнём распад дошёл до восьми десятых (падение — у ста, world/brainrot.js): W проступает рядом и носится
 // вокруг странника — петлями и восьмёрками, забегает вперёд и возвращается, как собака на прогулке; идёт
 // странник — W за ним. Упал — W встал как вкопанный (в падении мир стоит: шаг не идёт, рисуется стоя).
-// Отпустило (шаг назад, распад спал) — W убегает к краю и гаснет. Без текста (п). Раз на спуск; проснулся
-// дома — в следующий раз снова.
+// Отпустило (шаг назад, распад спал) — W убегает к краю и гаснет. Раз на спуск; проснулся дома — в следующий
+// раз снова. Окна нет; одна реплика над головой W, пока бегает (текст автора 28.11; точка в конце — п): «Ещё кружок. /
+// Не оглядывайся.» Упал — строка гаснет вместе с бегом: в падении тишина.
 // ═══════════════════════════════════════
 import { getLevel, inLoop, isFrozen } from './brainrot.js';
 import { JF } from './jesterFire.js';
@@ -14,6 +15,8 @@ import { TOWN } from './disc.js';
 
 export const MEET_AT = 80, LEAVE_AT = 55, RESET_AT = 30;
 const IN = 40, OUT = 90;                          // проступает за две трети секунды; уходит полторы
+export const SAY = 'Ещё кружок.\nНе оглядывайся.';
+const SAY_AT = IN + 30, SAY_LEN = 240;            // проступил, полсекунды побегал — сказал; держится четыре секунды
 export const EJ = { done: false, phase: null, t: 0, th: 0, x: 0, y: 0, dir: 1, ux: 0, uy: 1 };
 
 // куда бежит сейчас: петля вокруг странника с забегами вперёд (прочь от городка)
@@ -37,8 +40,8 @@ export function stepEdgeJester(player) {
     if (Math.abs(nx - EJ.x) > 0.2) EJ.dir = nx > EJ.x ? 1 : -1;
     EJ.x = nx; EJ.y = ny;
     if (EJ.phase === 'in' && EJ.t >= IN) EJ.phase = 'run';
-    if (lvl < LEAVE_AT) { EJ.phase = 'out'; EJ.t = 0; }                    // шаг назад — отпустило: W убегает
-    return null;
+    if (lvl < LEAVE_AT) { EJ.phase = 'out'; EJ.t = 0; return null; }      // шаг назад — отпустило: W убегает
+    return EJ.t === SAY_AT ? { say: SAY } : null;                             // для чтеца (строка на экране — drawEdgeJesterLine)
   }
   if (EJ.phase === 'out') {
     EJ.t++; EJ.x += EJ.ux * 2.6; EJ.y += EJ.uy * 1.3;
@@ -61,6 +64,24 @@ export function edgeJesterAlpha() {
   if (EJ.phase === 'in') return Math.min(1, EJ.t / IN);
   if (EJ.phase === 'out') return 1 - EJ.t / OUT;
   return 1;
+}
+// реплика над головой: пока бегает, в своё окно времени; упал — гаснет
+export function edgeJesterLine() {
+  if (EJ.phase !== 'run' || isFrozen() || EJ.t < SAY_AT || EJ.t >= SAY_AT + SAY_LEN) return null;
+  const u = EJ.t - SAY_AT, a = Math.min(1, (u + 1) / 30, (SAY_LEN - u) / 50);
+  return { text: SAY, a, x: Math.round(EJ.x), y: Math.round(EJ.y) - 22 };
+}
+// рисуется поверх распада (HUD), чтобы строку не крошило: экранные координаты — мир минус камера
+export function drawEdgeJesterLine(ctx, camX, camY) {
+  const L = edgeJesterLine();
+  if (!L) return;
+  const lines = L.text.split('\n'), x = L.x - camX, y0 = L.y - camY - 6 - (lines.length - 1) * 10;
+  ctx.font = '8px "Press Start 2P","VT323",monospace'; ctx.textAlign = 'center';
+  for (let i = 0; i < lines.length; i++) {
+    ctx.globalAlpha = L.a * 0.85; ctx.fillStyle = '#0D0B0A'; ctx.fillText(lines[i], x + 1, y0 + i * 10 + 1);
+    ctx.globalAlpha = L.a; ctx.fillStyle = '#e8dcc8'; ctx.fillText(lines[i], x, y0 + i * 10);
+  }
+  ctx.globalAlpha = 1; ctx.textAlign = 'left';
 }
 // где рисовать и бежит ли: в падении — стоит как вкопанный
 export const edgeJesterAt = () => (EJ.phase ? { x: Math.round(EJ.x), y: Math.round(EJ.y) - 22, moving: !isFrozen(), dir: EJ.dir } : null);

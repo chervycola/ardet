@@ -5646,7 +5646,7 @@ setCtx(ctx);
   const EJm = await imp('world/edgeJester.js');
   const BRm = await imp('world/brainrot.js');
   const JFe = await imp('world/jesterFire.js');
-  test('W перед падением: за огнём, когда распад у края, — проступает и носится вокруг странника (без окна); отпустило — убегает; раз на спуск', () => {
+  test('W перед падением: за огнём, когда распад у края, — проступает и носится вокруг странника (без окна, одна реплика над головой); отпустило — убегает; раз на спуск', () => {
     EJm.resetEdgeJester(); JFe._resetJesterFire();
     const pl = { x: 1000, y: 1000, dir: 1 };
     BRm._setLevel(90);
@@ -5655,9 +5655,13 @@ setCtx(ctx);
     EJm.stepEdgeJester(pl); assert(!EJm.EJ.phase, 'встретил рано');
     BRm._setLevel(85);
     EJm.stepEdgeJester(pl); eq(EJm.EJ.phase, 'in', 'не проступил');
-    let minD = 1e9, maxD = 0, turns = 0, prevDir = EJm.EJ.dir;
+    let minD = 1e9, maxD = 0, turns = 0, prevDir = EJm.EJ.dir, said = 0, shown = 0;
     for (let i = 0; i < 600; i++) {
-      assert(!EJm.stepEdgeJester(pl), 'открыл окно');
+      const ev = EJm.stepEdgeJester(pl);
+      assert(!ev || (ev.say === EJm.SAY && Object.keys(ev).length === 1), 'открыл окно');
+      if (ev) said++;
+      const L = EJm.edgeJesterLine();
+      if (L) { shown++; assert(L.text === EJm.SAY && L.a > 0 && L.a <= 1 && Math.abs(L.x - EJm.EJ.x) < 1, 'реплика не над W'); }
       const d = Math.hypot(EJm.EJ.x - pl.x, (EJm.EJ.y - pl.y) * 2);
       if (i > 60) { minD = Math.min(minD, d); maxD = Math.max(maxD, d); }
       if (EJm.EJ.dir !== prevDir) { turns++; prevDir = EJm.EJ.dir; }
@@ -5665,6 +5669,9 @@ setCtx(ctx);
     eq(EJm.EJ.phase, 'run', 'не бегает');
     assert(minD > 8 && maxD < 160 && turns >= 6, `не носится вокруг: ${Math.round(minD)}…${Math.round(maxD)}, разворотов ${turns}`);
     const at = EJm.edgeJesterAt(); assert(at && at.moving === true, 'бегает — а рисуется стоя');
+    eq(said, 1, 'реплика — не одна за спуск'); assert(shown > 120 && shown < 300, `реплика держится ${shown} кадров`);
+    eq(EJm.SAY, 'Ещё кружок.\nНе оглядывайся.', 'реплика (текст автора 28.11)');
+    assert(!EJm.edgeJesterLine(), 'реплика висит после своего окна');
     BRm._setLevel(40); EJm.stepEdgeJester(pl); eq(EJm.EJ.phase, 'out', 'отпустило — не убегает');
     for (let i = 0; i < 120; i++) EJm.stepEdgeJester(pl);
     assert(!EJm.EJ.phase && EJm.edgeJesterAlpha() === 0, 'не ушёл');
@@ -5672,6 +5679,107 @@ setCtx(ctx);
     BRm._setLevel(10); EJm.stepEdgeJester(pl); BRm._setLevel(85); EJm.stepEdgeJester(pl);
     eq(EJm.EJ.phase, 'in', 'после того как отпустило — не встретил снова');
     EJm.resetEdgeJester(); JFe._resetJesterFire(); BRm._setLevel(0);
+  });
+}
+
+// ═══ ЖИТЕЛИ ПУЛА FOLK (world/folkResidents.js; волна III, слово автора 28.11) ═══
+{
+  const FR = await imp('world/folkResidents.js');
+  const FT = await imp('content/folk_residents.js');
+  const LR = await imp('world/locations.js');
+  const UR = await imp('world/useActions.js');
+  const PSR = await imp('world/placeStamp.js');
+  const SKR = await imp('world/sky.js');
+  const DR = await imp('world/disc.js');
+  const res = () => LR.locations.filter(l => FR.RESIDENTS.some(S => S.id === l.id));
+  const WHERE = { folk_lamplighter: 'кольцо 6 · запад', folk_ferryman: 'кольцо 9 · юг', folk_lineman: 'кольцо 6 · равнина', folk_postwoman: 'кольцо 2 · юг',
+    folk_weather: 'кольцо 7 · равнина', folk_keykeeper: 'кольцо 4 · юг', folk_kiln: 'кольцо 1 · юг', folk_nilometer: 'кольцо 1 · юг', folk_translator: 'кольцо 3 · юг', folk_embankment: 'кольцо 9 · юг',
+    folk_garden: 'кольцо 3 · восток', folk_sweeper: 'кольцо 4 · восток', folk_examiner: 'кольцо 5 · восток', folk_border: 'кольцо 7 · восток', folk_neon: 'кольцо 8 · восток',
+    folk_lostfound: 'городок', folk_prompter: 'городок', folk_beacon: 'городок' };
+  let T_DAY = 0, T_NIGHT = 0;
+  for (let k = 0; k < 43200; k += 300) { const n = SKR.skyAt(SKR.phaseAt(k)).name; if (n === 'день' && !T_DAY) T_DAY = k || 1; if (n === 'ночь' && !T_NIGHT) T_NIGHT = k; }
+  test('жители: восемнадцать мест и переписчик без места — каждый в своей клетке, с разговором, осмотром и рисунком днём и ночью', () => {
+    const L = res();
+    eq(L.length, FR.RESIDENTS.length, 'не все встали');
+    eq(L.length, 18, 'жителей с местом');
+    for (const l of L) {
+      assert(PSR.placeStamp(l).startsWith(WHERE[l.id] || '?'), `${l.id}: не там — ${PSR.placeStamp(l)}`);
+      assert(l.npc === l.id && l.talkLines && l.talkLines.length >= 1, `${l.id}: разговора нет`);
+      for (const tx of l.talkLines) assert(tx.split('\n').length <= 5, `${l.id}: реплика длиннее пяти строк`);
+      assert(typeof l.look === 'string' && l.look.length > 40, `${l.id}: осмотра нет`);
+      for (const T of [T_DAY, T_NIGHT]) l.drawSelf(fakeCtx(), l, T);
+    }
+    FR.drawCensus(fakeCtx(), 0);
+  });
+  test('жители: Фонарщица — подержал лестницу: фонарь горит навсегда, второго не будет; сохраняется', () => {
+    FR._resetResidents();
+    const l = res().find(q => q.id === 'folk_lamplighter');
+    assert(!l.light.when() && /стремянка/.test(l.look), 'горит до лестницы');
+    assert(/чиркает единственной спичкой/.test(UR.useTexts.folk_lamplighter.text), 'не зажгла');
+    assert(l.light.when() && /Фонарь горит/.test(l.look), 'не горит');
+    assert(/Второго в этом году не будет/.test(UR.useTexts.folk_lamplighter.text), 'второй раз — снова');
+    const s = JSON.parse(JSON.stringify(FR.saveResidents())); FR._resetResidents(); FR.loadResidents(s);
+    assert(l.light.when(), 'не сохранилось');
+    FR._resetResidents();
+  });
+  test('жители: Обжигальщица — продиктовал: сохнет; на другие сутки — треснула, удовлетворена', () => {
+    FR._resetResidents();
+    const pl = { x: 0, y: 0, moving: true };
+    FR.stepResidents(pl, 1000, LR.locations);
+    assert(/клинышками/.test(UR.useTexts.folk_kiln.text), 'не записала');
+    assert(/сохнет/.test(UR.useTexts.folk_kiln.text), 'треснула в тот же день');
+    FR.stepResidents(pl, 1000 + 43200, LR.locations);
+    assert(/треснула/.test(UR.useTexts.folk_kiln.text) && FR.R.kilnDone === 1 && !FR.R.kiln, 'не треснула на другие сутки');
+    FR._resetResidents();
+  });
+  test('жители: Смотрительница сада — досмотрел разглаживание, не отходя, — пятнадцатый камень; ушёл — сначала', () => {
+    FR._resetResidents();
+    const l = res().find(q => q.id === 'folk_garden'), pl = { x: l.x + l.w / 2 - 6, y: l.y + l.h - 23 + 10, moving: false };
+    let said = null;
+    for (let i = 0; i < FR.GARDEN_SEE - 10; i++) FR.stepResidents(pl, 5000 + i, LR.locations);
+    pl.moving = true; FR.stepResidents(pl, 9000, LR.locations); pl.moving = false;
+    assert(!FR.R.garden && FR.R.gardenT === 0, 'шаг не сбросил');
+    for (let i = 0; i < FR.GARDEN_SEE + 2; i++) for (const e of FR.stepResidents(pl, 10000 + i, LR.locations)) if (e.say) said = e.say;
+    assert(FR.R.garden && /в её чернильнице/.test(said) && /Пятнадцатый/.test(l.look), 'камня нет');
+    FR._resetResidents();
+  });
+  test('жители: Экзаменатор — билет; рано — рано; просидел над листом — печать «ДОПУЩЕН К СЛУЖБЕ»', () => {
+    FR._resetResidents();
+    const l = res().find(q => q.id === 'folk_examiner'), pl = { x: l.x + l.w / 2 - 6, y: l.y + l.h - 23 + 8, moving: false };
+    assert(/Билет/.test(UR.useTexts.folk_examiner.text), 'билета нет');
+    assert(/рано/.test(UR.useTexts.folk_examiner.text), 'печать сразу');
+    for (let i = 0; i < FR.EXAM_SIT; i++) FR.stepResidents(pl, 20000 + i, LR.locations);
+    assert(/ДОПУЩЕН К СЛУЖБЕ/.test(UR.useTexts.folk_examiner.text), 'печати нет');
+    FR._resetResidents();
+  });
+  test('жители: Переписчик — раз на кольцо, постоял: за спиной «Перепись. Вы дома?»; дальше место словами описи', () => {
+    FR._resetResidents();
+    const p3 = DR.trailPoint('south', (DR.RING_EDGE[2] + DR.RING_EDGE[3]) / 2), p4 = DR.trailPoint('south', (DR.RING_EDGE[3] + DR.RING_EDGE[4]) / 2);
+    const run = (p, n, t0) => { const pl = { x: p.x - 6 + 40, y: p.y - 23, moving: false, face: 'S' }, out = []; for (let i = 0; i < n; i++) for (const e of FR.stepResidents(pl, t0 + i, [])) if (e.say) out.push(e.say); return out; };
+    let s = run(p3, FR.CENSUS_STILL + 400, 30000);
+    assert(s.length === 2 && /Перепись\. Вы дома\?/.test(s[0]) && /Вы у меня один/.test(s[1]), `первый раз: ${s.join(' | ')}`);
+    assert(!run(p3, FR.CENSUS_STILL + 400, 40000).length, 'то же кольцо — снова');
+    s = run(p4, FR.CENSUS_STILL + 400, 50000);
+    assert(s.length === 2 && /Кольцо 4 · юг · два очага\.\s+Адрес — дорога\. Сходится\./.test(s[1]), `второй раз: ${s.join(' | ')}`);
+    FR._resetResidents();
+  });
+  test('жители: нилометр — локти прописью, уровень — сколько смотрел на юг; граница — чашка со своей стороны; суфлёр — найденное', () => {
+    FR._resetResidents();
+    eq(FT.cubits(1), 'один локоть'); eq(FT.cubits(3), 'три локтя'); eq(FT.cubits(7), 'семь локтей');
+    const nl = res().find(q => q.id === 'folk_nilometer');
+    assert(/^Уровень — один локоть памяти\./.test(nl.talkLines[0]), nl.talkLines[0]);
+    FR.R.south = 6 * 3600; assert(/семь локтей памяти/.test(nl.talkLines[0]), 'уровень не поднялся');
+    const b = res().find(q => q.id === 'folk_border');
+    FR.stepResidents({ x: b.x - 30, y: b.y, moving: true }, T_DAY, LR.locations);
+    assert(/Флаги ещё подняты/.test(UR.useTexts.folk_border.text), 'чай днём');
+    FR.stepResidents({ x: b.x - 30, y: b.y, moving: true }, T_NIGHT, LR.locations);
+    assert(/Берёшь левую/.test(UR.useTexts.folk_border.text), 'не левая');
+    FR.stepResidents({ x: b.x + 40, y: b.y, moving: true }, T_NIGHT, LR.locations);
+    assert(/Берёшь правую/.test(UR.useTexts.folk_border.text), 'не правая');
+    assert(/пока нет/.test(UR.useTexts.folk_prompter.text) || /Это твоё/.test(UR.useTexts.folk_prompter.text), 'суфлёр молчит');
+    const bc = res().find(q => q.id === 'folk_beacon');
+    assert(bc.talkLinesSecond && /Не оборачивается/.test(bc.talkLinesSecond[0]), 'маячник говорит дважды');
+    FR._resetResidents();
   });
 }
 

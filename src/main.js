@@ -157,7 +157,8 @@ import { stepThread, drawThreadNote, saveThread, loadThread, noteReadThrough, in
 import { stepFolk, saveFolk, loadFolk } from './world/folk.js';
 import { FIRE as JFIRE, fireBlocked, stepJesterFire, deal as jfDeal, move as jfMove, yieldCard as jfYield, ask as jfAsk, drawGateFire, capOff as jfCapOff, saveJesterFire, loadJesterFire } from './world/jesterFire.js';
 import { setCapOff } from './sprites/npcs/jester.js';
-import { stepEdgeJester, resetEdgeJester, edgeJesterAlpha, edgeJesterAt } from './world/edgeJester.js';
+import { stepEdgeJester, resetEdgeJester, edgeJesterAlpha, edgeJesterAt, drawEdgeJesterLine } from './world/edgeJester.js';
+import { stepResidents, censusAt, drawCensus, saveResidents, loadResidents } from './world/folkResidents.js';
 import { initDispatchStrip, dispatchEvent, stepDispatchStrip } from './ui/dispatchStrip.js';
 import { SCENES } from './content/dispatch_scenes.js';
 
@@ -302,9 +303,10 @@ if (savedData) {
   if (savedData.stands) loadStands(savedData.stands);        // «Стоянка на двоих»: свои вмятины и цепочки за огнём
   loadNames(savedData.names, savedData.talkedTo);            // имена — по знакомству (world/names.js)
   loadStage(savedData.stage);                                // сцена Театра Теней: номер прихода, пулы (world/stage.js)
-  loadThread(savedData.thread);
-  loadFolk(savedData.folk);
-  loadJesterFire(savedData.jesterFire);                       // костёр Шута: отказ и проход на вечер, партии, «Не смей» — однажды                                   // народ мира: сказанное однажды (ночной у врат)                               // нить «куда дальше»: записки из следующего кольца, вторая встреча
+  loadThread(savedData.thread);                              // нить «куда дальше»: записки из следующего кольца, вторая встреча
+  loadFolk(savedData.folk);                                  // народ мира: сказанное однажды (ночной у врат)
+  loadJesterFire(savedData.jesterFire);                       // костёр Шута: отказ и проход на вечер, партии, «Не смей» — однажды
+  loadResidents(savedData.residents);                        // жители: фонарь, перепись по кольцам, табличка обиды, сад, келья
   loadDispatch(savedData.dispatch);                          // канал машиниста: сыгранные сцены «Ничего» и «Заочно»
   loadHeard(savedData.heard);                                // что странник носит при себе — мысли на сцене (world/heard.js)
   // сохранение до имён по знакомству: в строках описи от руки — имя, которого ещё не слышал
@@ -340,6 +342,7 @@ function saveData() {
   thread: saveThread(),
   folk: saveFolk(),
   jesterFire: saveJesterFire(),
+  residents: saveResidents(),
   heard: saveHeard(),
   visited: Array.from(flags.visited),
   walked: Array.from(flags.walked),
@@ -789,6 +792,7 @@ function render() {
   }
   for (const p of propsIn(camX, camY, camX + vw, camY + vh)) drawList.push({ k: p.gy, prop: { draw: c => drawProp(c, p, t) } });   // мусор, рыбацкое место, пар
   if (JFIRE && Math.abs(JFIRE.x - camX - vw / 2) < vw && Math.abs(JFIRE.y - camY - vh / 2) < vh + 80) drawList.push({ k: JFIRE.y + 40, prop: { draw: c => drawGateFire(c, t) } });   // огонь поперёк дороги у костра Шута
+  { const ca = censusAt(); if (ca) drawList.push({ k: ca.gy, prop: { draw: c => drawCensus(c, t) } }); }   // переписчик за спиной
   { const ea = edgeJesterAt(); if (ea) drawList.push({ k: ea.y + 46, prop: { draw: c => { c.globalAlpha = edgeJesterAlpha(); drawNPC_jester(ea.x - 12, ea.y, { moving: ea.moving }); c.globalAlpha = 1; } } }); }   // W перед падением: бегает; в падении — стоит
   drawList.sort((p, q) => p.k - q.k);
   for (const it of drawList) {
@@ -882,6 +886,7 @@ function render() {
   dampBrainrot(beyond.hK);                          // горизонт виден — распад редеет
   drawBrainrot(uiCtx);
   if (!isFrozen()) drawEdgeHud(uiCtx);              // батарейка у льда — поверх полос ленты; телефон погас — и её нет
+  drawEdgeJesterLine(uiCtx, camX, camY);            // W перед падением — одна реплика над головой, поверх распада
   drawHorizon(uiCtx, vw, vh);                       // столб за кольцом: черта далеко впереди, над ней вечер
   screenMoss.draw(uiCtx);
   drawHUD(uiCtx);
@@ -2146,9 +2151,14 @@ function updateWorldSystems() {
   // костёр Шута у кольца огня: огонь держит край; ночью — колпак над огнём (world/jesterFire.js)
   { const jv = stepJesterFire(player, t, !player.moving); if (jv && jv.hint) sayUnderfoot(jv.hint); if (jv && jv.bell) playTone(1318.5, 1.4, 'sine', 0.022); }
   // за огнём, незадолго до падения, — W ещё раз: носится вокруг, как собачка; упал — встал как вкопанный (world/edgeJester.js)
-  stepEdgeJester(player);
+  { const ev = stepEdgeJester(player); if (ev && ev.say) announce(ev.say); }   // строка на экране — drawEdgeJesterLine; чтецу — вслух
   // народ мира: постоял у таблички — голос говорит по фразе (world/folk.js)
   if (!redNoon.active && !dispatchPlaying()) { const v = stepFolk(player, t); if (v && v.once) saveNow(); }
+  // жители: перепись за спиной, сад, келья, стук обходчика (world/folkResidents.js)
+  for (const e of stepResidents(player, t, locations, redNoon.active || dispatchPlaying() || riding())) {
+    if (e.say) { sayUnderfoot(e.say); saveNow(); }
+    if (e.tone) playTone(e.tone[0], e.tone[1], 'sine', e.tone[2]);
+  }
 
   // тихое подаёт голос: вещь в тени рядом — шорох или скрип с её стороны (world/quietSound.js)
   if (_t % 12 === 0) { stepQuietVoices(); stepNoonPaper(); }

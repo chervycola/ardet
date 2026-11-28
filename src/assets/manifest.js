@@ -10,6 +10,7 @@
 // the NPC id from locations.js (loc.npc). Files go into the repo-root
 // assets/portraits/ (next to assets/music, assets/icons); what to paint
 // and how — weave/PORTRAITS.md. No file — no frame (ui.js drawPortrait).
+const FOLK_PORTRAIT = 'assets/portraits/folk.png';
 export const PORTRAITS = {
   jester:    'assets/portraits/jester.png',
   sol:       'assets/portraits/sol.png',
@@ -18,6 +19,26 @@ export const PORTRAITS = {
   nocturnal: 'assets/portraits/nocturnal.png',
   dumpster:  'assets/portraits/dumpster.png',
   machinist: 'assets/portraits/machinist.png',  // машинист ржавого поезда (промт — weave/PORTRAITS.md)
+  // жители пула FOLK (world/folkResidents.js): картин пока нет — общий адрес, одна проба на заставке;
+  // своя картина — заменой строки на свой файл
+  folk_lamplighter: FOLK_PORTRAIT,
+  folk_ferryman: FOLK_PORTRAIT,
+  folk_lineman: FOLK_PORTRAIT,
+  folk_postwoman: FOLK_PORTRAIT,
+  folk_weather: FOLK_PORTRAIT,
+  folk_keykeeper: FOLK_PORTRAIT,
+  folk_kiln: FOLK_PORTRAIT,
+  folk_nilometer: FOLK_PORTRAIT,
+  folk_translator: FOLK_PORTRAIT,
+  folk_embankment: FOLK_PORTRAIT,
+  folk_garden: FOLK_PORTRAIT,
+  folk_sweeper: FOLK_PORTRAIT,
+  folk_examiner: FOLK_PORTRAIT,
+  folk_border: FOLK_PORTRAIT,
+  folk_neon: FOLK_PORTRAIT,
+  folk_lostfound: FOLK_PORTRAIT,
+  folk_prompter: FOLK_PORTRAIT,
+  folk_beacon: FOLK_PORTRAIT,
   // The next two are non-NPC archetypes but show up in look panels /
   // terminal entries — kept here so the same loader can serve them.
   archivist: 'assets/portraits/archivist.png',

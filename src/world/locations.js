@@ -269,6 +269,9 @@ buildJesterFire(locations);
 // пожарный щит № 1 — у выхода остальных дорог к огню (world/fireShields.js)
 import { buildFireShields } from './fireShields.js';
 buildFireShields(locations);
+// жители пула FOLK (волна III): фигура, вещь сцены, разговор; Дежурный — в изнанке (world/underside.js)
+import { buildResidents } from './folkResidents.js';
+buildResidents(locations);
 
 // проход глубины: на клетку — три громких и пятнадцать позиций на виду, прочее —
 // в тени, проступает вблизи (world/depth.js; weave/SCALE.md)
