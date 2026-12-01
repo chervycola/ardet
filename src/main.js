@@ -158,7 +158,7 @@ import { stepFolk, saveFolk, loadFolk } from './world/folk.js';
 import { FIRE as JFIRE, fireBlocked, stepJesterFire, deal as jfDeal, move as jfMove, yieldCard as jfYield, ask as jfAsk, drawGateFire, capOff as jfCapOff, saveJesterFire, loadJesterFire } from './world/jesterFire.js';
 import { setCapOff } from './sprites/npcs/jester.js';
 import { stepEdgeJester, resetEdgeJester, edgeJesterAlpha, edgeJesterAt, drawEdgeJesterLine } from './world/edgeJester.js';
-import { barrierBlocked, barrierHint, drawBarriers, saveBarrier, loadBarrier } from './world/edgeBarrier.js';
+import { barrierBlocked, barrierHint, drawBarriers, saveBarrier, loadBarrier, setBarrierOpen } from './world/edgeBarrier.js';
 import { stepResidents, censusAt, drawCensus, saveResidents, loadResidents } from './world/folkResidents.js';
 import { initDispatchStrip, dispatchEvent, stepDispatchStrip } from './ui/dispatchStrip.js';
 import { SCENES } from './content/dispatch_scenes.js';
@@ -209,7 +209,7 @@ window.addEventListener('keydown', e => {
   e.preventDefault(); e.stopPropagation();                         // Enter — дальше по строке, не «осмотреть»
   dispatchEvent(skipLine(), announce);
 }, true);
-events.on('dialogue.done', npc => { noteTalkedOut(npc); noteReadThrough(npc); });   // прочитан до конца: машинист попросит доложить; второй разговор — свои реплики (world/thread.js)           // машинист выговорен — он попросит доложить
+events.on('dialogue.done', npc => { noteTalkedOut(npc); noteReadThrough(npc); if (npc === 'jester_home') setBarrierOpen(true); });   // дочитал Шута — барьеры края открываются; машинист попросит доложить; свои реплики (world/thread.js)
 initMetaFx();
 initTerminal();
 initShop();
