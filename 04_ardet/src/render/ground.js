@@ -59,6 +59,7 @@ import { floraIn } from '../world/flora.js';
 import { landmarkBoxes } from '../world/landmarks.js';
 import { thing, wearOf, warmKind } from './things.js';
 import { FRAGMENTS } from '../sprites/fragments.js';
+import { EPOCH_STONES, SIDE_PIECES, ODDITIES } from '../sprites/cornerPieces.js';
 import { waterNear } from '../world/lake.js';
 const CELL = 150;
 const FRAME_X = 640, FRAME_Y = 360;   // «один кадр»: ближе — повтор видно
@@ -121,10 +122,10 @@ function tissueCellRaw(gx, gy) {
 }
 
 // виды ткани кольца и стороны: утварь модуля (кроме приметы эпохи, живого и
-// тёплого), за ней — обломки эпохи
+// тёплого), за ней — обломки эпохи, каменные вехи, следы жизни, нечаянности
 function kindsOf(pr, side) {
   const own = (ARCH_BY_RING[SEGMENTS[pr - 1].id]?.props?.[side] || []).filter(p => !p.unique && !p.live && !warmKind(p));
-  return [...own, ...FRAGMENTS[pr - 1]];
+  return [...own, ...FRAGMENTS[pr - 1], EPOCH_STONES[pr - 1], ...(SIDE_PIECES[side] || []), ...ODDITIES];
 }
 
 // ── сборка ткани: один раз, после дворов, полей, примет и рощ ──

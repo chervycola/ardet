@@ -1453,6 +1453,7 @@ setCtx(ctx);
   const ART = await imp('world/arteries.js');
   const { ARCH_BY_RING } = await imp('sprites/arch/index.js');
   const { FRAGMENTS } = await imp('sprites/fragments.js');
+  const { EPOCH_STONES, SIDE_PIECES, ODDITIES } = await imp('sprites/cornerPieces.js');
   const { SEGMENTS } = await imp('content/ulitsa_db.js');
   GR.setTissueBlockers([...M.locations.map(l => ({ x0: l.x - 4, y0: l.y - 20, x1: l.x + l.w + 4, y1: l.y + l.h + 6 })), ...AG.archGroundRects()]);
   const yard = AG.archProps.filter(p => p.name);
@@ -1491,11 +1492,29 @@ setCtx(ctx);
       }
     }
   });
+  test('угловые штуки: вехи, следы, нечаянности — рисунок в рамке, краски канона', () => {
+    const OK = new Set(['#0d0b0a', '#8a8d8f', '#3d4a3a', '#15100c', '#241c14', '#2a2620', '#34302a', '#3a3328', '#3a2818', '#c8b89a', '#b0a284', '#4a3420', '#5a5650', '#3e3b36', '#4a5a42'].map(c => c.toLowerCase()));
+    const all = [...EPOCH_STONES, ...Object.values(SIDE_PIECES).flat(), ...ODDITIES];
+    eq(EPOCH_STONES.length, D.RINGS, 'вех по кольцам');
+    for (const f of all) {
+      const r2 = rec(); f.draw(r2.ctx, 100, 200, 0);
+      for (const [k, ...a] of r2.log) {
+        if (k === '=fillStyle') assert(OK.has(String(a[0]).toLowerCase()), `«${f.name}»: краска ${a[0]} вне палитры`);
+        if (k !== 'fillRect') continue;
+        const [x, y, w, h] = a;
+        assert(x >= 100 - f.w / 2 - 2 && x + w <= 100 + f.w / 2 + 2, `«${f.name}» вылез вбок: ${x}..${x + w}`);
+        assert(y >= 200 - f.h - 2 && y + h <= 200 + 1, `«${f.name}» вылез по высоте: ${y}..${y + h}`);
+      }
+    }
+  });
   test('ткань поля: вид своего кольца и стороны или обломок эпохи; не живое, не тёплое, не примета эпохи', () => {
     assert(tissue.length > 200, `вещей ткани ${tissue.length}`);
     for (const it of tissue) {
       const own = ARCH_BY_RING[SEGMENTS[it.pr - 1].id].props[it.side] || [];
-      const K = own.find(p => p.name === it.kind) || FRAGMENTS[it.pr - 1].find(f => f.name === it.kind);
+      const K = own.find(p => p.name === it.kind) || FRAGMENTS[it.pr - 1].find(f => f.name === it.kind)
+        || (EPOCH_STONES[it.pr - 1] && EPOCH_STONES[it.pr - 1].name === it.kind ? EPOCH_STONES[it.pr - 1] : null)
+        || (SIDE_PIECES[it.side] || []).find(p => p.name === it.kind)
+        || ODDITIES.find(p => p.name === it.kind);
       assert(K, `«${it.kind}» не из кольца ${it.pr} стороны ${it.side}`);
       assert(!K.live && !K.unique, `«${it.kind}» — живое или примета эпохи`);
       assert(!['кальян', 'самовар на столике', 'фонарь', 'лоток-ятай', 'ларёк'].includes(it.kind), `«${it.kind}» тёплое — брошенным не лежит`);
