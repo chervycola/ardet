@@ -158,6 +158,7 @@ import { stepFolk, saveFolk, loadFolk } from './world/folk.js';
 import { FIRE as JFIRE, fireBlocked, stepJesterFire, deal as jfDeal, move as jfMove, yieldCard as jfYield, ask as jfAsk, drawGateFire, capOff as jfCapOff, saveJesterFire, loadJesterFire } from './world/jesterFire.js';
 import { setCapOff } from './sprites/npcs/jester.js';
 import { stepEdgeJester, resetEdgeJester, edgeJesterAlpha, edgeJesterAt, drawEdgeJesterLine } from './world/edgeJester.js';
+import { barrierBlocked, barrierHint, drawBarriers, saveBarrier, loadBarrier } from './world/edgeBarrier.js';
 import { stepResidents, censusAt, drawCensus, saveResidents, loadResidents } from './world/folkResidents.js';
 import { initDispatchStrip, dispatchEvent, stepDispatchStrip } from './ui/dispatchStrip.js';
 import { SCENES } from './content/dispatch_scenes.js';
@@ -183,7 +184,7 @@ buildArteries([
 buildTown();                                   // городок по канону: высохшее русло через посёлок, мост над ним
 setReliefCarve((x, y) => riverCarve(x, y) + landCarve(x, y));   // река промыла себе долину; горы, каньоны и чаша пруда (world/landforms.js)
 // в глубокую воду озера не войти — только лодкой; наружу через огонь края — только у костра Шута, когда огонь лёг
-setTerrainBlock((x, y) => deepAt(x, y) || fireBlocked(x, y, t));
+setTerrainBlock((x, y) => deepAt(x, y) || fireBlocked(x, y, t) || barrierBlocked(x, y));
 setCapOff(jfCapOff);                            // ночью у огня W греет колпак — на голове его нет
 setReliefFlats(archGroundRects());             // под дворами и водой земля выровнена
 buildArteryProps();                            // поднятое: акведуки, аркады, ЛЭП, эстакада, мосты
@@ -306,6 +307,7 @@ if (savedData) {
   loadThread(savedData.thread);                              // нить «куда дальше»: записки из следующего кольца, вторая встреча
   loadFolk(savedData.folk);                                  // народ мира: сказанное однажды (ночной у врат)
   loadJesterFire(savedData.jesterFire);                       // костёр Шута: отказ и проход на вечер, партии, «Не смей» — однажды
+  if (savedData.barrier) loadBarrier(savedData.barrier);      // барьеры края: открыт ли выход в пустыню
   loadResidents(savedData.residents);                        // жители: фонарь, перепись по кольцам, табличка обиды, сад, келья
   loadDispatch(savedData.dispatch);                          // канал машиниста: сыгранные сцены «Ничего» и «Заочно»
   loadHeard(savedData.heard);                                // что странник носит при себе — мысли на сцене (world/heard.js)
@@ -342,6 +344,7 @@ function saveData() {
   thread: saveThread(),
   folk: saveFolk(),
   jesterFire: saveJesterFire(),
+  barrier: saveBarrier(),
   residents: saveResidents(),
   heard: saveHeard(),
   visited: Array.from(flags.visited),
@@ -832,6 +835,7 @@ function render() {
   drawPets({ x: camX, y: camY });
   drawMonsters({ x: camX, y: camY });
   drawParticles(worldCtx, { x: camX, y: camY });
+  drawBarriers(worldCtx, camX, camY, vw, vh);        // барьеры края: стены, скалы, заросли, ветер — по секторам периметра
   drawBeyondWorld(worldCtx, camX, camY, vw, vh);    // за кольцом: позёмка растра, собранный кадр
   drawRavensAir(worldCtx, camX, camY, vw, vh);      // летящие вороны — в воздухе, над всем
   toxic.setView(camX, camY);                        // протёртое ядом — по камере этого кадра (рисуется поверх печати)
@@ -2148,6 +2152,8 @@ function updateWorldSystems() {
     const ev = stepThread(player, flags.walked, dispatchPlaying() || riding() || isInSettlement(player.x + 6, player.y + 23));
     if (ev) { showLore(ev.text); playPickup(); pickupSparkle(ev.x, ev.y); saveNow(); }
   }
+  // барьер края: подсказка под ногами, если уткнулся в стену / скалу / заросли (world/edgeBarrier.js)
+  if (player.moving && _t % 30 === 0) { const bh = barrierHint(player.x + 6, player.y + 24); if (bh) sayUnderfoot(bh); }
   // костёр Шута у кольца огня: огонь держит край; ночью — колпак над огнём (world/jesterFire.js)
   { const jv = stepJesterFire(player, t, !player.moving); if (jv && jv.hint) sayUnderfoot(jv.hint); if (jv && jv.bell) playTone(1318.5, 1.4, 'sine', 0.022); }
   // за огнём, незадолго до падения, — W ещё раз: носится вокруг, как собачка; упал — встал как вкопанный (world/edgeJester.js)

@@ -5682,6 +5682,52 @@ setCtx(ctx);
   });
 }
 
+// ═══ БАРЬЕРЫ КРАЯ (world/edgeBarrier.js; выход к пустыням — выдаётся) ═══
+{
+  const EB = await imp('world/edgeBarrier.js');
+  const DC = await imp('world/disc.js');
+  EB._resetBarrier();
+  test('барьеры: полоса на кромке RINGS_D блокирует, у дорог — нет, после открытия — нет', () => {
+    const p = DC.trailPoint('north', DC.RINGS_D);
+    assert(!EB.barrierBlocked(p.x, p.y), 'у дороги блокирует');
+    const P = DC.rimPerim(DC.RINGS_D);
+    let farPt = null;
+    for (const frac of [0.03, 0.15, 0.37, 0.63, 0.87]) {
+      const pt = DC.rimPoint(P * frac, DC.RINGS_D);
+      if (EB.barrierBlocked(pt.x, pt.y)) { farPt = pt; break; }
+    }
+    assert(farPt, 'в стороне от дороги не блокирует ни одна точка');
+    const hint = EB.barrierHint(farPt.x, farPt.y);
+    assert(hint && hint.length > 5, 'подсказка пуста');
+    const cx = (DC.TOWN.x0 + DC.TOWN.x1) / 2, cy = (DC.TOWN.y0 + DC.TOWN.y1) / 2;
+    assert(!EB.barrierBlocked(cx, cy), 'в городке блокирует');
+    EB.setBarrierOpen(true);
+    assert(!EB.barrierBlocked(farPt.x, farPt.y), 'после открытия всё ещё блокирует');
+    assert(!EB.barrierHint(farPt.x, farPt.y), 'подсказка после открытия');
+    EB._resetBarrier();
+  });
+  test('барьеры: save/load сохраняет флаг open', () => {
+    EB.setBarrierOpen(true);
+    const d = EB.saveBarrier();
+    EB._resetBarrier();
+    assert(!EB.barrierOpen(), 'после сброса всё ещё открыто');
+    EB.loadBarrier(d);
+    assert(EB.barrierOpen(), 'не восстановилось');
+    EB._resetBarrier();
+  });
+  test('барьеры: по периметру — хотя бы 6 разных типов', () => {
+    const P = DC.rimPerim(DC.RINGS_D);
+    const types = new Set();
+    for (let s = 0; s < P; s += P / 128) {
+      const pt = DC.rimPoint(s, DC.RINGS_D);
+      const h = EB.barrierHint(pt.x, pt.y);
+      if (h) types.add(h.split('.')[0]);
+    }
+    assert(types.size >= 6, `только ${types.size} типов: ${[...types].join(', ')}`);
+    EB._resetBarrier();
+  });
+}
+
 // ═══ ЖИТЕЛИ ПУЛА FOLK (world/folkResidents.js; волна III, слово автора 28.11) ═══
 {
   const FR = await imp('world/folkResidents.js');
