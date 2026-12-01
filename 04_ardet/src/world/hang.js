@@ -29,7 +29,11 @@ let frame = 0;
 //   pin2  — второй конец тоже прибит {x, y} (гирлянда между опорами);
 //           gy2 — земля под ним (глубина по тросу — между gy и gy2)
 //   lift  — тяга снизу {x, r, k}: над огнём горячий воздух поднимает и треплет
+// касания реестра: запекание построек (render/archbake.js) узнаёт по ним живое
+let TOUCH = 0;
+export const hangTouches = () => TOUCH;
 export function hang(key, ax, ay, len, opt = {}) {
+  TOUCH++;
   let h = REG.get(key);
   if (!h) {
     const segs = opt.segs || 1, pts = [];
@@ -48,7 +52,7 @@ export function hang(key, ax, ay, len, opt = {}) {
       sail: opt.sail ?? 0.03, damp: opt.damp ?? 0.995, gy: opt.gy ?? ay + len,
       r: opt.r ?? 2, group: opt.group || null, tone: opt.tone || 0,
       pin2: opt.pin2 || null, gy2: opt.gy2 ?? null, lift: opt.lift || null,
-      fresh: key.startsWith('crane:'),        // кран кольца «сейчас» — новое: внимания не знает
+      fresh: /^(crane|cradle):/.test(key),    // кран и люлька кольца «сейчас» — новое: внимания не знает
     };
     REG.set(key, h);
   }

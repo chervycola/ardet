@@ -14,14 +14,19 @@ import { SEGMENTS } from '../content/ulitsa_db.js';
 import { TOWN, CORE, RINGS, RINGS_D, RING_EDGE, FIRE_W, ringD, ringAt, ringOfD, warpedDist, trailPoint } from '../world/disc.js';
 import { sideAt } from '../world/relief.js';
 import { CELL_TITLES } from '../content/cell_titles.js';
+import { nameOf, isNamed, BLANK } from '../world/names.js';
 import { SIDE_RU } from '../world/placeStamp.js';
 import { drawSignature } from './signature.js';
+import { isOn as clauseOn } from '../world/clauses.js';   // «Последний пункт»: план по подписке (кольцо 5)
 import { redNoon } from '../world/redNoon.js';
 import { reducedMotion } from '../core/prefs.js';
 import { SETTLEMENT } from '../world/physics.js';
-import { getPlayerPos } from '../core/playerRef.js';
+import { getPlayerPos, getPlayer } from '../core/playerRef.js';
 import { events } from '../core/events.js';
 import { locations } from '../world/locations.js';
+import { MASSIFS, CANYONS, massifH } from '../world/landforms.js';
+import { LAKE, BOX as LAKE_BOX, BASINS, ISLES, BROOKS, lakeE, isleE } from '../world/lake.js';
+import { under, ROOMS as U_ROOMS, placeAt } from '../world/underside.js';
 
 // ── Gate discovery state (persistable) ──
 const discovered = new Set(['gate_townlet']);
@@ -63,10 +68,17 @@ let view = 'local';                       // 'local' — план местнос
 let getVisitedFn = () => new Set();       // main передаёт flags.visited
 let getLockedFn = () => false;            // выход из городка закрыт?
 let getWalkedFn = () => new Set();        // клетки «кольцо:сторона», пройденные ногами (main)
-const TABS = [
+function hasUnder() { return under.found.size > 0; }
+const TABS_2 = [
   { view: 'local', label: 'ПЛАН МЕСТНОСТИ', x: 560, w: 180 },
   { view: 'world', label: 'КАРТА МИРА', x: 750, w: 150 },
 ];
+const TABS_3 = [
+  { view: 'local', label: 'ПЛАН МЕСТНОСТИ', x: 470, w: 180 },
+  { view: 'world', label: 'КАРТА МИРА', x: 654, w: 150 },
+  { view: 'under', label: 'ИЗНАНКА', x: 808, w: 100 },
+];
+function uTabs() { return hasUnder() ? TABS_3 : TABS_2; }
 const TAB_Y = 10, TAB_H = 22, TAB_Y_ = 10;
 const MAPB = { x: 16, y: 44, w: 640, h: 520 };     // поле листа
 // кнопки листа: приблизить, отдалить, сброс — в правом нижнем углу поля; ✕ — в шапке
@@ -127,6 +139,7 @@ function base() { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
 function draw() {
   if (!visible || !ctx) return;
   base();
+  if (view === 'under' && !hasUnder()) view = 'local';
   const paper = view === 'local';               // план местности — бумага; карта мира — ночь
   ctx.fillStyle = paper ? PAPER : NIGHT;
   ctx.fillRect(0, 0, W, H);
@@ -140,16 +153,17 @@ function draw() {
     ctx.fillText('ПЛАН МЕСТНОСТИ · КАДАСТРОВЫЙ · ЛИСТ 1', 18, 25);
     ctx.save();                                 // штамп: криво, сепией
     ctx.translate(330, 21); ctx.rotate(-0.07);
-    ctx.strokeStyle = rgba(SEPIA, 0.7); ctx.lineWidth = 1; ctx.strokeRect(-4, -12, 150, 17);
-    ctx.fillStyle = rgba(SEPIA, 0.8); ctx.fillText('ОБМЕР — НОГАМИ', 6, 0);
+    const sub = clauseOn('plan');               // подписчику план выдан гравированным — обмер не его
+    ctx.strokeStyle = rgba(SEPIA, 0.7); ctx.lineWidth = 1; ctx.strokeRect(-4, -12, sub ? 200 : 150, 17);
+    ctx.fillStyle = rgba(SEPIA, 0.8); ctx.fillText(sub ? 'ОБМЕР — ПО ПОДПИСКЕ' : 'ОБМЕР — НОГАМИ', 6, 0);
     ctx.restore();
   } else {
     ctx.font = F_TITLE;
     ctx.fillStyle = BONE;
-    ctx.fillText('КАРТА', 18, 27);
+    ctx.fillText(view === 'under' ? 'ИЗНАНКА' : 'КАРТА', 18, 27);
   }
   ctx.font = paper ? F_GRIF : F_SMALL;
-  for (const t of TABS) {
+  for (const t of uTabs()) {
     const on = t.view === view;
     ctx.fillStyle = on ? (paper ? rgba(SEPIA, 0.1) : rgba(CANDLE, 0.16)) : 'transparent';
     ctx.fillRect(t.x, TAB_Y, t.w, TAB_H);
@@ -167,12 +181,12 @@ function draw() {
   ctx.save();
   ctx.beginPath(); ctx.rect(MAPB.x, MAPB.y, MAPB.w, MAPB.h); ctx.clip();
   ctx.setTransform(DPR * zscale, 0, 0, DPR * zscale, DPR * zx, DPR * zy);
-  if (view === 'local') drawLocal(); else drawWorld();
+  if (view === 'local') drawLocal(); else if (view === 'world') drawWorld(); else drawUnder();
   ctx.restore();
   base();
   ctx.strokeStyle = paper ? rgba(SEPIA, 0.6) : rgba(ASH, 0.35);
   ctx.strokeRect(MAPB.x + 0.5, MAPB.y + 0.5, MAPB.w, MAPB.h);
-  if (view === 'local') drawLocalSide(); else drawWorldSide();
+  if (view === 'local') drawLocalSide(); else if (view === 'world') drawWorldSide(); else drawUnderSide();
   drawButtons();
 
   rafId = requestAnimationFrame(draw);
@@ -293,6 +307,89 @@ function buildFill(walked) {
 }
 
 let localShown = 0, localTotal = 0, knownRings = new Set(), here = 0, hereSide = null, walkedNow = new Set();
+
+// ── РЕЛЬЕФ И ВОДА НА ПЛАНЕ (слово автора 25.11: «карта делай») — горы штрихами по склону и знаком
+//    вершины, каньоны бороздой, Тёплое озеро размывом с контуром (острова — бумагой), ручьи линией.
+//    Рисунок — всегда (это план местности, как границы колец); подпись — когда клетка пройдена ногами
+//    (или план по подписке). Геометрия считается раз, при первом открытии ──
+let terrain = null;
+function buildTerrain() {
+  const T = { hatch: [], peaks: [], lake: null };
+  for (const m of MASSIFS) {                                   // штрихи по склону: от гребня вниз, длиннее — где круче
+    let top = null;
+    for (let y = m.cy - m.ry; y <= m.cy + m.ry; y += 46) for (let x = m.cx - m.rx; x <= m.cx + m.rx; x += 70) {
+      const h = massifH(m, x, y);
+      if (h < 18) continue;
+      if (!top || h > top.h) top = { x, y, h };
+      const gx = (massifH(m, x + 12, y) - massifH(m, x - 12, y)) / 24, gy = (massifH(m, x, y + 6) - massifH(m, x, y - 6)) / 12;
+      const g = Math.hypot(gx, gy);
+      if (g < 0.05) continue;
+      T.hatch.push({ x, y, ux: -gx / g, uy: -gy / g, k: Math.min(1, g / 0.6), a: Math.min(1, h / m.H) });
+    }
+    if (top) T.peaks.push({ x: top.x, y: top.y, name: m.name });
+  }
+  // озеро: размыв в своём холсте (вчетверо мельче точки листа), контур — по краю
+  const K = 5, x0 = LAKE_BOX.x0, y0 = LAKE_BOX.y0, w = Math.ceil((LAKE_BOX.x1 - x0) * LS * K), h = Math.ceil((LAKE_BOX.y1 - y0) * LS * K);
+  if (typeof document !== 'undefined' && document.createElement && w > 0 && h > 0) {
+    const cv = plainCanvas(w, h), g = cv.getContext && cv.getContext('2d');
+    if (g) {
+      const wet = new Uint8Array(w * h), step = 1 / (LS * K);
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        const wx = x0 + (i + 0.5) * step, wy = y0 + (j + 0.5) * step;
+        wet[j * w + i] = lakeE(wx, wy) < 1 && !ISLES.some(I => isleE(I, wx, wy) < 1) ? 1 : 0;
+      }
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        const k = j * w + i;
+        if (!wet[k]) continue;
+        const edge = !wet[k - 1] || !wet[k + 1] || !wet[k - w] || !wet[k + w];
+        g.fillStyle = edge ? rgba(SEPIA, 0.85) : (j % 3 === 0 ? rgba(SEPIA, 0.2) : rgba(MIST, 0.16));   // штриховка воды строками
+        g.fillRect(i, j, 1, 1);
+      }
+      T.lake = { cv, x: lx(x0), y: ly(y0), w: w / K, h: h / K };
+    }
+  }
+  return T;
+}
+function drawTerrain(known) {
+  if (!terrain) terrain = buildTerrain();
+  const q = 1 / Math.sqrt(zscale);
+  // горы
+  ctx.lineWidth = 0.7 * q;
+  for (const s of terrain.hatch) {
+    const L = (2 + 3.5 * s.k) * q, x = lx(s.x), y = ly(s.y);
+    ctx.strokeStyle = rgba(SEPIA, 0.25 + 0.45 * s.a);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + s.ux * L, y + s.uy * L * 0.6); ctx.stroke();
+  }
+  for (const pk of terrain.peaks) {                            // вершина — треугольник
+    const x = lx(pk.x), y = ly(pk.y), r = 3 * q;
+    ctx.fillStyle = SEPIA; ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r * 0.7); ctx.lineTo(x - r, y + r * 0.7); ctx.closePath(); ctx.fill();
+  }
+  // каньоны: борозда, дно светлее
+  for (const c of CANYONS) {
+    const path = () => { ctx.beginPath(); c.pts.forEach(([x, y], i) => (i ? ctx.lineTo(lx(x), ly(y)) : ctx.moveTo(lx(x), ly(y)))); };
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = rgba(SEPIA, 0.75); ctx.lineWidth = Math.max(1.2, (c.floor + c.wall) * 2 * LS); path(); ctx.stroke();
+    ctx.strokeStyle = rgba(PAPER, 0.9); ctx.lineWidth = Math.max(0.5, c.floor * LS); path(); ctx.stroke();
+  }
+  // ручьи — тонкой линией, тёплый сброс чуть толще
+  for (const B of BROOKS) {
+    ctx.strokeStyle = rgba(SEPIA, 0.7); ctx.lineWidth = (B.warm ? 1 : 0.7) * q;
+    ctx.beginPath(); B.line.forEach((p, i) => (i ? ctx.lineTo(lx(p.x), ly(p.y)) : ctx.moveTo(lx(p.x), ly(p.y)))); ctx.stroke();
+  }
+  // озеро
+  if (terrain.lake) { const L = terrain.lake; ctx.imageSmoothingEnabled = true; ctx.drawImage(L.cv, L.x, L.y, L.w, L.h); }
+  // подписи — от руки, когда клетка пройдена
+  ctx.font = `italic ${11 / Math.sqrt(zscale)}px Literata, 'PT Serif', Georgia, serif`;
+  const label = (txt, wx, wy, dy = 0) => {
+    if (!known(wx, wy)) return;
+    const tw = ctx.measureText(txt).width, x = lx(wx) - tw / 2, y = ly(wy) + dy * q;
+    ctx.fillStyle = rgba(PAPER, 0.8); ctx.fillRect(x - 2, y - 9 * q, tw + 4, 11 * q);
+    ctx.fillStyle = SEPIA; ctx.fillText(txt, x, y);
+  };
+  for (const pk of terrain.peaks) label(pk.name, pk.x, pk.y, -6);
+  for (const c of CANYONS) { const m = c.pts[Math.floor(c.pts.length / 2)]; label('«' + c.name + '»', m[0], m[1], -6); }
+  const E = BASINS[0]; label(LAKE.name, E.cx, E.cy, 4);
+}
 function drawLocal() {
   const visited = getVisitedFn() || new Set();
   const walked = getWalkedFn() || new Set();
@@ -304,9 +401,12 @@ function drawLocal() {
   if (hereSide) walkedNow.add(cellKey(here, hereSide));
   knownRings = new Set([here]);
   for (const k of walkedNow) { const n = SEGMENTS.findIndex(sg => sg.id === k.split(':')[0]) + 1; if (n) knownRings.add(n); }
+  // план по подписке: имена всех колец и клеток сразу, пройденное самим не отмечается
+  const sub = clauseOn('plan');
+  if (sub) for (let n = 1; n <= RINGS; n++) knownRings.add(n);
   if (!mask) maskStep(90);
   if (mask) {
-    buildFill(walkedNow);
+    buildFill(sub ? new Set() : walkedNow);
     ctx.imageSmoothingEnabled = false;            // при приближении — чёткие ступени, а не муть
     ctx.drawImage(baseCv, MAPB.x, MAPB.y);
     ctx.drawImage(fillCv, MAPB.x, MAPB.y);
@@ -326,6 +426,8 @@ function drawLocal() {
       const t = trailPoint(side, d);
       ctx.fillRect(lx(t.x) - 0.6, ly(t.y) - 0.6, 1.2, 1.2);
     }
+  // рельеф и вода
+  drawTerrain((x, y) => { const r = ringAt(x, y); return sub || (r >= 1 && r <= RINGS && walkedNow.has(cellKey(r, sideAt(x, y)))); });
   // ядро вне времени и костёр — единственное тёплое на листе
   ctx.strokeStyle = rgba(SEPIA, 0.45); ctx.lineWidth = 0.8;
   ctx.beginPath(); ctx.arc(lx(CORE.x), ly(CORE.y), CORE.r * LS, 0, Math.PI * 2); ctx.stroke();
@@ -354,7 +456,7 @@ function drawLocal() {
     ctx.fillStyle = SEPIA; ctx.fillText(title, tx - tw / 2, ty);
   };
   put(1, 'городок');
-  const cells = [...walkedNow].map(k => { const [rid, side] = k.split(':'); return { k, side, n: SEGMENTS.findIndex(sg => sg.id === rid) + 1 }; })
+  const cells = [...(clauseOn('plan') ? Object.keys(CELL_TITLES) : walkedNow)].map(k => { const [rid, side] = k.split(':'); return { k, side, n: SEGMENTS.findIndex(sg => sg.id === rid) + 1 }; })
     .filter(c => c.n && CELL_TITLES[c.k]).sort((a, b) => a.n - b.n);
   for (const c of cells) put(cellId(c.n, c.side), '«' + CELL_TITLES[c.k] + '»');
 
@@ -375,7 +477,8 @@ function drawLocal() {
     ctx.font = `${ls}px Literata, 'PT Serif', Georgia, serif`;
     const boxes = [];
     for (const [sx, sy, loc] of marks) {
-      const name = (loc.name || loc.id).slice(0, 28), tw = ctx.measureText(name).width;
+      const name = nameOf(loc).slice(0, 28), tw = ctx.measureText(name).width;   // имена — по знакомству (world/names.js)
+      if (!name) continue;                                                // не представился — без подписи
       const b = { x: sx + 4, y: sy - ls * 0.7, w: tw + 2, h: ls * 0.95 };
       if (boxes.some(o => b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y)) continue;
       boxes.push(b);
@@ -427,7 +530,8 @@ function drawLocalSide() {
     ['ты: ' + whereName(here, hereSide), CINNABAR],
   ];
   if (hereSide && CELL_TITLES[cellKey(here, hereSide)]) L.push([`клетка «${CELL_TITLES[cellKey(here, hereSide)]}»`, SEPIA, F_PAPER_S]);
-  L.push([`граф заполнено: ${filled} из ${RINGS * 5} · мест осмотрено: ${localShown} из ${localTotal}`, rgba(SEPIA, 0.8), F_PAPER_S]);
+  const sub = clauseOn('plan');
+  L.push([sub ? `граф заполнено: ${RINGS * 5} из ${RINGS * 5} · по подписке` : `граф заполнено: ${filled} из ${RINGS * 5} · мест осмотрено: ${localShown} из ${localTotal}`, rgba(SEPIA, 0.8), F_PAPER_S]);
   L.push([null]);
   let y = sideText(L, SIDE.y + 16);
   // ведомость клеток: кольцо, эпоха, пять граф сторон
@@ -444,7 +548,7 @@ function drawLocalSide() {
     SIDES5.forEach((sd, i) => {
       const bx = gx + i * 15, by = y - 10;
       ctx.strokeStyle = rgba(SEPIA, 0.6); ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, 11, 11);
-      if (walkedNow.has(cellKey(n, sd))) {
+      if (!sub && walkedNow.has(cellKey(n, sd))) {
         ctx.strokeStyle = SEPIA; ctx.lineWidth = 1.2;
         ctx.beginPath(); for (let j = -8; j <= 8; j += 4) { ctx.moveTo(bx + 1 + Math.max(0, j), by + 1 + Math.max(0, -j)); ctx.lineTo(bx + 11 + Math.min(0, j), by + 11 + Math.min(0, -j)); } ctx.stroke();
       }
@@ -453,12 +557,13 @@ function drawLocalSide() {
     y += 18;
   }
   y = sideText([[null], ['за девятым — огонь, за огнём — край', rgba(SEPIA, 0.7), F_PAPER_S]], y);
-  if (getLockedFn()) y = sideText([[null], ['Выход из городка — по пропуску. Пропуска выдаёт Шут. Шут у костра.', CINNABAR, F_PAPER_S]], y);
+  if (getLockedFn()) y = sideText([[null], [`Выход из городка — по пропуску. Пропуска выдаёт ${isNamed('jester') ? 'W' : BLANK}. У костра.`, CINNABAR, F_PAPER_S]], y);
   // обмер произвёл — рука странника (ui/signature.js); не расписался — уклонился; в красный полдень руки нет
   const sy = Math.max(y + 12, SIDE.y + SIDE.h - 96);
   ctx.font = F_GRIF; ctx.fillStyle = rgba(SEPIA, 0.75);
-  ctx.fillText('ОБМЕР ПРОИЗВЁЛ', SIDE.x, sy);
-  if (redNoon.k > 0.5 || !drawSignature(ctx, SIDE.x + 112, sy - 17, 140, 22, '#241d18', 1.3)) {
+  if (sub) ctx.fillText('ОБМЕР ПРОИЗВЕДЁН ЗАРАНЕЕ · ПО ПОДПИСКЕ', SIDE.x, sy);   // рукой подписчика обмер не подписывается
+  else ctx.fillText('ОБМЕР ПРОИЗВЁЛ', SIDE.x, sy);
+  if (!sub && (redNoon.k > 0.5 || !drawSignature(ctx, SIDE.x + 112, sy - 17, 140, 22, '#241d18', 1.3))) {
     ctx.font = "italic 13px Literata, 'PT Serif', Georgia, serif"; ctx.fillStyle = rgba(SEPIA, 0.8);
     ctx.fillText('— от подписи уклонился', SIDE.x + 104, sy);
   }
@@ -624,12 +729,187 @@ function drawWorldSide() {
   ctx.fillStyle = ASH; ctx.fillText('туннель', SIDE.x + 14, y);
 }
 
+// ── Изнанка: схема подземного маршрута ──
+const COLD_C = '#6A7B8A', MOSS_C = '#5A7A4A';
+function ux(pct) { return MAPB.x + pct * MAPB.w / 100; }
+function uy(pct) { return MAPB.y + pct * MAPB.h / 100; }
+
+const UL_Y = 50, UL_N = 34, UL_S = 66;
+const UL_STOPS = [
+  { x: 3, s: { l: 'Гауптвахта', r: ['guard'], st: ['greenpit'] } },
+  { x: 12, n: { l: 'Крипта', r: ['crypt'], st: ['church_candle', 'crypt_descend'] } },
+  { x: 20, s: { l: 'Катакомбы', r: ['u2n', 'u2'], st: ['colonnade_door', 'cathedral_crypt'] } },
+  { x: 28, s: { l: 'Бункер', r: ['bunker'] } },
+  { x: 36, s: { l: 'Канализация', r: ['u3n', 'u3'], st: ['gas_grate_down', 'factory_hatch_down'] } },
+  { x: 46, n: { l: 'Кольская', r: ['kola'] } },
+  { x: 53, s: { l: 'Затопл. подвал', r: ['base'], st: ['basement_door'] } },
+  { x: 60, n: { l: 'Забой', r: [] } },
+  { x: 66, n: { l: 'Облако', r: ['cloud'] } },
+  { x: 72, n: { l: 'Тамбур', r: ['u4s'], st: ['carriage_back'] },
+            s: { l: 'Бомбоубежище', r: ['u4n', 'u4'], st: ['cellar_door'] } },
+  { x: 76, s: { l: 'Онкало', r: ['onkalo'] } },
+  { x: 84, s: { l: 'Метро', r: ['u5n', 'u5'], st: ['metro_sealed'] } },
+  { x: 97, n: { l: 'Станция', r: ['station'] },
+            s: { l: '«Вавилон»', r: ['cellar'], st: ['pizzeria_enter'] } },
+];
+const UL_PATHS = [
+  { r: ['vein'], c: COLD_C,
+    pts: [[12, UL_N], [15, 28], [30, 28]],
+    nd: [{ x: 22, y: 28, l: 'Каптёрка', r: ['kapt'] },
+         { x: 30, y: 28, l: 'WD', r: ['wd'] }] },
+  { r: ['u1n', 'u1'],
+    pts: [[12, UL_N], [12, 16], [38, 16]],
+    nd: [{ x: 12, y: 16, l: '', r: ['u1'], st: ['stave_altar'] },
+         { x: 38, y: 16, l: 'Цистерна', r: ['u1c'], st: ['nilometer_down'] }] },
+  { r: ['u7n'], c: COLD_C, dash: true,
+    pts: [[20, 28], [20, 22]],
+    nd: [{ x: 20, y: 22, l: '', r: ['u7n'], st: ['freezer_down'] }] },
+  { r: ['isle'],
+    pts: [[28, UL_S], [28, 78]],
+    nd: [{ x: 28, y: 78, l: 'Тоннели острова', r: ['isle'], st: ['sazan_down'] }] },
+  { r: ['moss'], c: MOSS_C, dash: true,
+    pts: [[12, 88], [53, 88]],
+    nd: [{ x: 12, y: 88, l: 'Пифос', r: ['moss'], st: ['pithos_lie'] },
+         { x: 53, y: 88, l: 'Нора', r: ['moss'], st: ['burrow_down'] }] },
+];
+
+function ulVis(rooms) { return rooms.length === 0 || rooms.some(id => under.found.has(id)); }
+function ulSeen(st) { return st && st.some(k => under.seen.has(k)); }
+
+function ulArrow(x, y) {
+  ctx.fillStyle = rgba(CANDLE, 0.7);
+  ctx.beginPath(); ctx.moveTo(x - 3, y + 2); ctx.lineTo(x + 3, y + 2); ctx.lineTo(x, y - 3); ctx.fill();
+}
+
+function ulBranch(sx, ly, endY, dir, br) {
+  const vis = ulVis(br.r);
+  ctx.strokeStyle = rgba(BONE, vis ? 0.5 : 0.15);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(sx, ly); ctx.lineTo(sx, endY); ctx.stroke();
+  ctx.fillStyle = rgba(BONE, vis ? 0.7 : 0.2);
+  ctx.beginPath(); ctx.arc(sx, endY, 3, 0, Math.PI * 2); ctx.fill();
+  if (vis && br.l) {
+    ctx.fillStyle = rgba(BONE, 0.8);
+    ctx.font = F_SMALL;
+    const tw = ctx.measureText(br.l).width;
+    ctx.fillText(br.l, sx - tw / 2, endY + (dir > 0 ? 14 : -8));
+  }
+  if (ulSeen(br.st)) ulArrow(sx + 6, endY + (dir > 0 ? -5 : 5));
+}
+
+function ulPlayerPos(roomId) {
+  for (const s of UL_STOPS) {
+    if (s.n && s.n.r.includes(roomId)) return [ux(s.x), uy(UL_N)];
+    if (s.s && s.s.r.includes(roomId)) return [ux(s.x), uy(UL_S)];
+  }
+  for (const p of UL_PATHS) {
+    for (const nd of p.nd) if (nd.r.includes(roomId)) return [ux(nd.x), uy(nd.y)];
+    if (p.r.includes(roomId)) { const m = Math.floor(p.pts.length / 2); return [ux(p.pts[m][0]), uy(p.pts[m][1])]; }
+  }
+  if (roomId === 'tube') {
+    const pl = getPlayer();
+    if (pl) { const pct = 3 + (pl.x + 6 - 190) / (2080 - 190) * 94; return [ux(Math.max(3, Math.min(97, pct))), uy(UL_Y)]; }
+  }
+  return null;
+}
+
+function drawUnder() {
+  ctx.strokeStyle = rgba(BONE, 0.6); ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(ux(3), uy(UL_Y)); ctx.lineTo(ux(97), uy(UL_Y)); ctx.stroke();
+  ctx.font = '9px monospace'; ctx.fillStyle = rgba(ASH, 0.25);
+  for (let i = 1; i <= 9; i++) {
+    const lx = ux(3 + 94 * i / 10);
+    ctx.fillText(String(i), lx - 3, uy(UL_Y) - 6);
+  }
+  ctx.font = F_SMALL;
+  for (const stop of UL_STOPS) {
+    const sx = ux(stop.x), ly = uy(UL_Y);
+    ctx.fillStyle = rgba(BONE, 0.5);
+    ctx.beginPath(); ctx.arc(sx, ly, 2.5, 0, Math.PI * 2); ctx.fill();
+    if (stop.n) ulBranch(sx, ly, uy(UL_N), -1, stop.n);
+    if (stop.s) ulBranch(sx, ly, uy(UL_S), 1, stop.s);
+  }
+  for (const path of UL_PATHS) {
+    const vis = ulVis(path.r);
+    ctx.strokeStyle = rgba(path.c || BONE, vis ? 0.5 : 0.15);
+    ctx.lineWidth = 1.5;
+    if (path.dash) ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(ux(path.pts[0][0]), uy(path.pts[0][1]));
+    for (let i = 1; i < path.pts.length; i++) ctx.lineTo(ux(path.pts[i][0]), uy(path.pts[i][1]));
+    ctx.stroke();
+    if (path.dash) ctx.setLineDash([]);
+    for (const nd of path.nd) {
+      const nx = ux(nd.x), ny = uy(nd.y), nv = ulVis(nd.r);
+      ctx.fillStyle = rgba(path.c || BONE, nv ? 0.7 : 0.2);
+      ctx.beginPath(); ctx.arc(nx, ny, 3, 0, Math.PI * 2); ctx.fill();
+      if (nd.l && nv) { ctx.fillStyle = rgba(BONE, 0.8); ctx.font = F_SMALL; ctx.fillText(nd.l, nx + 6, ny + 4); }
+      if (ulSeen(nd.st)) ulArrow(nx, ny - 7);
+    }
+  }
+  if (under.active) {
+    const pl = getPlayer();
+    if (pl) {
+      const room = placeAt(pl.x + 6, pl.y + 23);
+      const pos = ulPlayerPos(room);
+      if (pos) {
+        ctx.fillStyle = CANDLE;
+        ctx.globalAlpha = 0.5 + 0.3 * Math.sin(Date.now() / 400);
+        ctx.beginPath(); ctx.arc(pos[0], pos[1], 5, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+}
+
+function drawUnderSide() {
+  ctx.font = F_SMALL;
+  let y = SIDE.y + 16;
+  const chalk = rgba(BONE, 0.8);
+  if (under.active) {
+    const pl = getPlayer();
+    const room = pl ? placeAt(pl.x + 6, pl.y + 23) : 'tube';
+    const rName = room === 'tube' ? 'Линия' : room === 'vein' ? 'Холодная жила' : room === 'moss' ? 'Ход мха' :
+      (U_ROOMS.find(R => R.id === room) || {}).name || room;
+    ctx.fillStyle = CANDLE; ctx.fillText('ТЫ ЗДЕСЬ', SIDE.x, y); y += 16;
+    ctx.fillStyle = chalk; ctx.fillText(rName, SIDE.x, y); y += 24;
+  } else {
+    ctx.fillStyle = ASH; ctx.fillText('ИЗНАНКА', SIDE.x, y); y += 24;
+  }
+  ctx.fillStyle = ASH; ctx.fillText('ОТКРЫТО', SIDE.x, y); y += 18;
+  ctx.fillStyle = chalk;
+  ctx.fillText('Комнат: ' + under.found.size, SIDE.x, y); y += 16;
+  ctx.fillText('Спусков: ' + under.seen.size, SIDE.x, y); y += 28;
+
+  ctx.fillStyle = ASH; ctx.fillText('ОБОЗНАЧЕНИЯ', SIDE.x, y); y += 18;
+  ctx.strokeStyle = rgba(BONE, 0.6); ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(SIDE.x, y - 4); ctx.lineTo(SIDE.x + 20, y - 4); ctx.stroke();
+  ctx.fillStyle = chalk; ctx.fillText('линия', SIDE.x + 26, y); y += 16;
+  ctx.strokeStyle = rgba(BONE, 0.4); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(SIDE.x, y - 4); ctx.lineTo(SIDE.x + 20, y - 4); ctx.stroke();
+  ctx.fillStyle = chalk; ctx.fillText('штрек', SIDE.x + 26, y); y += 16;
+  ctx.strokeStyle = rgba(COLD_C, 0.6); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(SIDE.x, y - 4); ctx.lineTo(SIDE.x + 20, y - 4); ctx.stroke();
+  ctx.fillStyle = chalk; ctx.fillText('холодная жила', SIDE.x + 26, y); y += 16;
+  ctx.strokeStyle = rgba(MOSS_C, 0.6); ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+  ctx.beginPath(); ctx.moveTo(SIDE.x, y - 4); ctx.lineTo(SIDE.x + 20, y - 4); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = chalk; ctx.fillText('ход мха', SIDE.x + 26, y); y += 18;
+  ulArrow(SIDE.x + 4, y - 6);
+  ctx.fillStyle = chalk; ctx.fillText('выход наверх', SIDE.x + 14, y); y += 16;
+  if (under.active) {
+    ctx.fillStyle = CANDLE;
+    ctx.beginPath(); ctx.arc(SIDE.x + 4, y - 4, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = chalk; ctx.fillText('ты', SIDE.x + 14, y);
+  }
+}
+
 // ── Public API ──
 // force — с бланка заставки («вспомнить дорогу»): мир ещё не начат, а план уже есть
 export function open(force = false) {
   if (visible) return;
   if (!state.is('game') && !force) return;
   visible = true;
+  if (under.active && hasUnder()) view = 'under';
   resetZoom();
   const el = document.getElementById('map');
   if (!el) return;
@@ -682,7 +962,7 @@ export function init(opts) {
     const btn = btnAt(cx, cy);
     if (btn) { pressBtn(btn.id); return; }
     // Шапка (вкладки) — в неподвижных координатах
-    const tab = TABS.find(t => cx >= t.x - 4 && cx <= t.x + t.w + 4 && cy >= TAB_Y - 6 && cy <= TAB_Y + TAB_H + 6);
+    const tab = uTabs().find(t => cx >= t.x - 4 && cx <= t.x + t.w + 4 && cy >= TAB_Y - 6 && cy <= TAB_Y + TAB_H + 6);
     if (tab) { if (view !== tab.view) { view = tab.view; resetZoom(); } return; }
     if (cx < MAPB.x || cx > MAPB.x + MAPB.w || cy < MAPB.y || cy > MAPB.y + MAPB.h) return;
     // поле листа — через зум-трансформацию; клик по полю лист не закрывает
@@ -760,7 +1040,8 @@ export function init(opts) {
     if (visible) {
       if (e.key === 'Tab') {
         e.preventDefault();
-        view = view === 'world' ? 'local' : 'world';
+        const views = hasUnder() ? ['local', 'world', 'under'] : ['local', 'world'];
+        view = views[(views.indexOf(view) + 1) % views.length];
         resetZoom();
         return;
       }

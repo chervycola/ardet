@@ -33,7 +33,11 @@ let frame = 0;
 const TAU = Math.PI * 2;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
+// касания: запекание построек (render/archbake.js) узнаёт по ним живое — механизм не запекают
+let TOUCH = 0;
+export const mechTouches = () => TOUCH;
 function reg(key, kind, init) {
+  TOUCH++;
   let m = REG.get(key);
   if (!m) { m = { kind, seen: frame, ...init }; REG.set(key, m); }
   m.seen = frame;
@@ -149,17 +153,21 @@ function stepFly(m) {
 
 // ═══ ЧАСЫ ВОКЗАЛА ═══
 // время — настоящее, часов игрока; «железнодорожные» прыгают раз в минуту,
-// «местные» идут плавно и отстают: солнце здесь встаёт по-своему
-const LOCAL_LAG = 23;                                // минут
+// «местные» идут плавно и спешат на 18 минут (клетка: «расхождение 18 мин, прав поезд»):
+// город восточнее меридиана, по которому идёт поезд, — солнце здесь встаёт раньше
+const LOCAL_LAG = -18;                               // минут: местные впереди
+const MILL_SKEW = 7;                                // минут: фабричные часы утром спешат, вечером отстают (по рассказу, Данди, 1850)
 // знакомому страннику вокзальные часы слышны (на смене минуты — щелчок), а узнавшие
 // его совсем — ждут: минутная не прыгает, пока он рядом; ушёл — догоняет разом
 // часы помнят только пока на виду: не рисовались полсекунды (ушёл за кадр, сменил место) —
 // вернувшегося встречают нынешней минутой, а не той, при которой он ушёл
 const HOLD = new Map(), LASTMIN = new Map(), DRAWN = new Map();
 export function stationClock(ctx, cx, cy, kind, col, gy = cy) {
+  TOUCH++;                                       // стрелки идут — часы не запекают
   const d = new Date();
   let min = d.getHours() * 60 + d.getMinutes();
   if (kind === 'local') min += d.getSeconds() / 60 - LOCAL_LAG;
+  else if (kind === 'mill') min += d.getSeconds() / 60 + (d.getHours() < 13 ? MILL_SKEW : -MILL_SKEW);
   else {
     const key = cx + ':' + cy, r = respond(cx, gy, getPlayer());     // рядом ли — по земле под часами, как флюгер
     const now = d.getTime();

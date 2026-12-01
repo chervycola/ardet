@@ -13,16 +13,27 @@
 export const DAY_LEN = 43200;                  // шагов на сутки (60 в секунду — 12 минут)
 const DAY = 0.42, DUSK = 0.55, NIGHT = 0.92;   // где кончаются день, сумерки, ночь
 let START = 0.30;
+let PINNED = false;                               // ?phase= в адресе — проверка руками: сохранение не трогает
 try {
   const q = new URLSearchParams(location.search).get('phase');
-  if (q !== null && !isNaN(+q)) START = ((+q % 1) + 1) % 1;
+  if (q !== null && !isNaN(+q)) { START = ((+q % 1) + 1) % 1; PINNED = true; }
 } catch (e) {}
+// часы мира переживают перезагрузку (слово автора 16.11): сохраняются сутки с часом,
+// следующий заход продолжает с того же места; пока странника нет, время не идёт
+export const worldClock = step => step / DAY_LEN + START;
+export function setWorldClock(v) { if (!PINNED && Number.isFinite(v) && v >= 0) START = v; }
 
 const smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 const MOON = Math.SQRT1_2;                     // тень от луны на 45°: на земле — длиной в вещь (по глубине экран вдвое)
 
 export const phaseAt = step => ((step / DAY_LEN) + START) % 1;
 export const dayIndex = step => Math.floor(step / DAY_LEN + START);   // номер суток (жребий событий — раз в сутки)
+
+// следующая смена света: имя и сколько шагов до неё (world/clauses.js — залог тени, баннер)
+export function nextLight(step) {
+  const p = phaseAt(step), b = [[DAY, 'сумерки'], [DUSK, 'ночь'], [NIGHT, 'рассвет'], [1, 'день']].find(([v]) => v > p);
+  return { name: b[1], steps: Math.round((b[0] - p) * DAY_LEN) };
+}
 
 // что в небе на фазе p
 export function skyAt(p) {

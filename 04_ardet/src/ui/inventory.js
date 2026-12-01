@@ -27,6 +27,11 @@ export function inventoryLines(d) {
   d.notes.forEach(n => L.push({ n: num(n.n), text: firstWords(n.text), note: n }));
   const k = d.notes.length;
   if (k < d.total) L.push({ n: k + 1 === d.total ? num(d.total) : `${num(k + 1)}–${String(d.total).padStart(3, '0')}`, text: k + 1 === d.total ? 'графа не заполнена' : 'графы не заполнены', empty: true });
+  // входящие без подписи — записки из следующего кольца (world/thread.js); сколько их впереди — не сказано
+  if (d.incoming && d.incoming.length) {
+    L.push({ h: 'Входящие' });
+    d.incoming.forEach((n, i) => L.push({ n: 'вх. б/н', text: firstWords(n.text), note: { n: 'in' + (i + 1), text: n.text } }));
+  }
   L.push({ h: 'Ходы изнанки' });
   if (d.ways.length) d.ways.forEach(w => L.push({ text: w }));
   else L.push({ text: 'графа не заполнена', empty: true });
@@ -36,6 +41,29 @@ export function inventoryLines(d) {
   L.push({ h: 'Обряды' });
   if (d.rites.length) d.rites.forEach(r => L.push({ text: r }));
   else L.push({ text: 'графа не заполнена', empty: true });
+  L.push({ h: 'Одежда' });                                        // что на плечах, что где висит (world/garments.js)
+  (d.clothes && d.clothes.length ? d.clothes : ['Пыльник — на плечах.']).forEach(c => L.push(typeof c === 'string' ? { text: c } : c));
+  // вторые экземпляры «Последнего пункта» (world/clauses.js): пока при тебе — согласие в силе;
+  // касание — перечитать целиком, экземпляр «в руке» (его и возьмёт огонь)
+  if (d.copies && d.copies.length) {
+    L.push({ h: 'Вторые экземпляры' });
+    d.copies.forEach(c => L.push({ text: c.line, copy: c }));
+  }
+  if (d.hand) handLines(d.hand).forEach(l => L.push(l));   // внизу — строки от руки (world/opis.js)
+  return L;
+}
+
+// строка от руки на кольцо: зачёркнутое читается; пустые не скрываются, подряд — одной строкой
+export function handLines(hand) {
+  const L = [{ h: 'От руки' }], name = r => (r ? `кольцо ${r}` : 'городок');
+  for (let i = 0; i < hand.length; i++) {
+    const h = hand[i];
+    if (h.cur) { L.push({ n: name(h.ring), hand: h }); continue; }
+    let j = i;
+    while (h.ring > 0 && j + 1 < hand.length && !hand[j + 1].cur) j++;
+    L.push({ n: j > i ? `кольца ${h.ring}–${hand[j].ring}` : name(h.ring), text: j > i ? 'строки пусты' : 'строка пуста', empty: true });
+    i = j;
+  }
   return L;
 }
 
@@ -51,7 +79,7 @@ export function inventoryPages(lines, per) {
   return pages;
 }
 
-let el = null, provider = null, canOpen = () => true, data = null, pages = [], page = 0, detail = null;
+let el = null, provider = null, canOpen = () => true, data = null, pages = [], page = 0, detail = null, per = 10;
 
 // getData() → { notes: [{ n, id, text }], total, ways: [строки], rooms: [имена], rites: [строки] };
 // can() — можно ли открыть сейчас (не поверх карты и бумажки)
@@ -69,8 +97,16 @@ export function initInventory(getData, can = () => true) {
     else if (what === 'next') turn(1);
     else if (what === 'prev') turn(-1);
     else if (what === 'back') { detail = null; render(); }
+    else if (what.startsWith('copy:')) {
+      const c = data && (data.copies || []).find(x => x.id === what.slice(5));
+      if (c) {
+        playClick();
+        if (data.hold) { data.hold(c.id); data = provider(); pages = inventoryPages(inventoryLines(data), per); }   // «в руке» — сразу и в описи
+        detail = { title: c.title, text: c.text, copy: true }; render();
+      }
+    }
     else if (what.startsWith('note:')) {
-      const n = data && data.notes.find(x => String(x.n) === what.slice(5));
+      const n = data && [...data.notes, ...(data.incoming || []).map((x, i) => ({ n: 'in' + (i + 1), text: x.text }))].find(x => String(x.n) === what.slice(5));
       if (n) { playClick(); detail = n; render(); }
     }
   });
@@ -95,7 +131,7 @@ export function openInventory() {
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280, vh = typeof window !== 'undefined' ? window.innerHeight : 720;
   const narrow = vw <= 768;
   // телефон: бланк от 112 точек сверху до низа, шапка и подвал ~200, строка ~52
-  const per = narrow ? Math.max(5, Math.min(12, Math.floor((vh - 128 - 200) / 52)))
+  per = narrow ? Math.max(5, Math.min(12, Math.floor((vh - 128 - 200) / 52)))
     : Math.max(6, Math.min(16, Math.floor((vh * 0.84 - 230) / 36)));
   pages = inventoryPages(inventoryLines(data), per);
   page = Math.min(page, pages.length - 1);
@@ -130,13 +166,17 @@ function render() {
   const blindOn = redNoon.k > 0.5, blind = blindOn ? smear : (x => x);
   const T = s => esc(blind(s));
   if (detail) {
-    el.innerHTML = `<div class="inv-head"><span class="inv-title">${T('Записка ' + num(detail.n))}</span></div>`
+    el.innerHTML = `<div class="inv-head"><span class="inv-title">${T(detail.copy ? detail.title : 'Записка ' + num(detail.n))}</span></div>`
       + `<div class="inv-note">${T(detail.text)}</div>`
       + `<div class="inv-nav"><span data-inv="back">← к описи</span><span data-inv="close">${close}</span></div>`;
     return;
   }
   const rows = (pages[page] || []).map(l => l.h
     ? `<div class="inv-h">${T(l.h)}</div>`
+    : l.copy
+      ? `<div class="inv-row" data-inv="copy:${l.copy.id}"><span class="inv-t">${T(l.text)}</span></div>`
+    : l.hand
+      ? `<div class="inv-row inv-hand"><span class="inv-n">${T(l.n)}</span><span class="inv-t">${l.hand.struck.map(x => `<s class="inv-x">${T(x)}</s> `).join('')}${T(`«${l.hand.cur}» — хранить`)}</span></div>`
     : l.note
       ? `<div class="inv-row" data-inv="note:${l.note.n}"><span class="inv-n">${T(l.n)}</span><span class="inv-t">${T(l.text)}</span></div>`
       : `<div class="inv-row${l.empty ? ' inv-empty' : ''}">${l.n ? `<span class="inv-n">${T(l.n)}</span>` : ''}<span class="inv-t">${T(l.text)}</span></div>`).join('');

@@ -3,12 +3,15 @@
 // зрителя: на ходу подделка цела; постоишь рядом неподвижно — тёплая
 // краска сереет, фасад редеет растром до подпорок, осыпается побелка,
 // а осмотр получает шов. Пошёл — снова цело. Ни подсветки, ни счёта.
+// Исключение — подделка, вписанная в опись кольца от руки (world/opis.js): порог
+// проявленности по заходам после записи (setRevealFloor) — редеет и на ходу; шов — взгляду.
 // Подделка = табличка с полем potemkin (строка-шов) или локация
 // городка из POTEMKIN_LOOKS.
 // ═══════════════════════════════════════
 import { t } from '../core/time.js';
 import { setCtx } from '../render/context.js';
 import { POTEMKIN_LOOKS, POTEMKIN_TENDER } from '../content/potemkin.js';
+import { wallLines } from './inscriptions.js';
 
 export const STILL_DELAY = 150;   // кадров неподвижности до первого шва (~2.5 с)
 export const RISE = 1 / 90;       // проявление — полторы секунды
@@ -20,6 +23,7 @@ export const SEAM_MEMORY = 120;   // шов помнится ~2 с: подойт
 const reveal = new Map();         // loc.id → 0..1
 const seenAt = new Map();         // loc.id → кадр, когда шов был виден
 let stillFrames = 0;
+let gazeK = 0;                    // неподвижный взгляд 0..1: поднимается и спадает, как проявленность
 let fakes = null;
 
 // Строка-шов подделки (живое чтение: правка в редакторе сразу в мире)
@@ -36,6 +40,8 @@ function anchor(loc) {
 export function update(player, locations, frozen = false) {
   if (!fakes) fakes = locations.filter(l => seamOf(l));
   stillFrames = (player.moving || frozen) ? 0 : stillFrames + 1;
+  const gt = stillFrames > STILL_DELAY ? 1 : 0;
+  gazeK = gazeK < gt ? Math.min(gt, gazeK + RISE) : gazeK > gt ? Math.max(gt, gazeK - FALL) : gazeK;
   const px = player.x + 6, py = player.y + 10;
   for (const loc of fakes) {
     const a = anchor(loc);
@@ -48,10 +54,23 @@ export function update(player, locations, frozen = false) {
   }
 }
 
-export function revealOf(loc) { return reveal.get(loc.id) || 0; }
+// вписанная в опись подделка редеет и без взгляда (world/opis.js thinOf): пол — при чтении,
+// чтобы рисунок, швы canon.js и сазан сходились; шов в тексте — по-прежнему только взгляду
+let floorOf = null;
+export function setRevealFloor(fn) { floorOf = fn; }
+export function revealOf(loc) {
+  const k = reveal.get(loc.id) || 0, f = floorOf ? floorOf(loc) : 0;
+  return f > k ? f : k;
+}
+// бережение (POTEMKIN_TENDER, tender у таблички): проявляется тихо, без подкосов
+export const isTender = loc => !!(loc && ((loc.potemkinSign && loc.potemkinSign.tender) || loc.potemkinTender || POTEMKIN_TENDER.has(loc.id)));
+
+// неподвижный взгляд как таковой, 0..1: с тем же порогом и подъёмом, что шов; у подделки
+// под ним редеет фасад, у настоящей тихой вещи — на волос прибавляется (render/quiet.js)
+export function gaze() { return gazeK; }
 
 export function seamVisible(loc) {
-  if (revealOf(loc) >= SEAM_AT) return true;
+  if ((reveal.get(loc.id) || 0) >= SEAM_AT) return true;
   const at = seenAt.get(loc.id);
   return at !== undefined && t - at <= SEAM_MEMORY;
 }
@@ -65,11 +84,14 @@ export function setRelook(fn) { relookOf = fn; }
 export function lookText(loc) {
   const base = (relookOf && loc && loc.id && relookOf(loc)) || loc.look || loc.name;
   const seam = seamOf(loc);
-  if (!seam || !seamVisible(loc)) return base;
+  // надпись на стене постройки колец: на фасаде — штрихи, прочесть — здесь, если уже проступила
+  const wall = loc && loc.archDraw && loc.id ? wallLines(loc.id) : [];
+  const add = [seam && seamVisible(loc) ? seam : null, wall.length ? `На стене, рукой: ${wall.map(w => `«${w}»`).join(' · ')}.` : null].filter(Boolean);
+  if (!add.length) return base;
   const HINT = '\n\n— обойти:';
-  const i = base.indexOf(HINT);
-  if (i < 0) return `${base}\n\n${seam}`;
-  return `${base.slice(0, i)}\n\n${seam}${base.slice(i)}`;
+  const i = base.indexOf(HINT), tail = add.join('\n\n');
+  if (i < 0) return `${base}\n\n${tail}`;
+  return `${base.slice(0, i)}\n\n${tail}${base.slice(i)}`;
 }
 
 // ── Рендер проявления ──
@@ -81,6 +103,15 @@ const CANDLE = [226, 138, 58];   // СВЕЧА: настоящее тепло в
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 let off = null, offCtx = null;
 
+// ramp по яркости 0…255 — таблицами (вписанная подделка проходит пиксели каждый кадр: без выделений памяти)
+let LUT_T = null, LUT_F = null;
+function luts() {
+  LUT_T = new Float32Array(256 * 3); LUT_F = new Float32Array(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const a = ramp(i / 255), b = ramp(0.3 + 0.62 * i / 255);
+    LUT_T.set(a, i * 3); LUT_F.set(b, i * 3);
+  }
+}
 function ramp(l) {
   // яркость → НОЧЬ · СЕПИЯ · ПЕПЕЛ · КОСТЬ
   const stops = [[0, NIGHT], [0.22, SEPIA], [0.55, ASH], [0.85, BONE]];
@@ -134,7 +165,7 @@ function drawFlakes(ctx, loc, cx, gy, w, h, k) {
 }
 
 // drawFn(ctx) рисует объект в мировых координатах в переданный контекст
-export function drawRevealed(ctx, loc, k, drawFn, box) {
+export function drawRevealed(ctx, loc, k, drawFn, box, fade = null) {
   const doc = typeof document !== 'undefined' ? document : null;
   if (!off && doc && doc.createElement) {
     off = doc.createElement('canvas');
@@ -156,10 +187,12 @@ export function drawRevealed(ctx, loc, k, drawFn, box) {
   setCtx(ctx);
   offCtx.setTransform(1, 0, 0, 1, 0, 0);
 
+  if (!LUT_T) luts();
   const img = offCtx.getImageData(0, 0, W, H);
   const d = img.data;
   // бережение не разоблачают: без подкосов и осыпи, растр лёгкий
-  const tender = !!(loc.potemkinSign && loc.potemkinSign.tender) || !!loc.potemkinTender || POTEMKIN_TENDER.has(loc.id);
+  const tender = isTender(loc);
+  const fr = fade && fade.rgb, fa = fade ? fade.a : 0;   // опись: выцветшее по заходам — к земле кольца (world/opis.js)
   const holes = k * (tender ? 0.18 : 0.4);    // вещь редеет растром, но не исчезает
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
@@ -168,11 +201,12 @@ export function drawRevealed(ctx, loc, k, drawFn, box) {
       if (d[i] === CANDLE[0] && d[i + 1] === CANDLE[1] && d[i + 2] === CANDLE[2]) continue;
       const wx = x + ox, wy = y + oy;          // растр привязан к миру, не к кадру
       if (BAYER[(wy & 3) * 4 + (wx & 3)] / 16 < holes) { d[i + 3] = 0; continue; }
-      const l = (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255;
-      const c = tender ? ramp(l) : ramp(0.3 + 0.62 * l);   // фанера бледнеет; бережённое — только тише
-      d[i] += (c[0] - d[i]) * k;
-      d[i + 1] += (c[1] - d[i + 1]) * k;
-      d[i + 2] += (c[2] - d[i + 2]) * k;
+      if (fa) { d[i] += (fr[0] - d[i]) * fa; d[i + 1] += (fr[1] - d[i + 1]) * fa; d[i + 2] += (fr[2] - d[i + 2]) * fa; }
+      const j = Math.min(255, Math.max(0, (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) | 0)) * 3;
+      const c = tender ? LUT_T : LUT_F;                // фанера бледнеет; бережённое — только тише
+      d[i] += (c[j] - d[i]) * k;
+      d[i + 1] += (c[j + 1] - d[i + 1]) * k;
+      d[i + 2] += (c[j + 2] - d[i + 2]) * k;
     }
   }
   offCtx.putImageData(img, 0, 0);
@@ -184,4 +218,4 @@ export function drawRevealed(ctx, loc, k, drawFn, box) {
 }
 
 // для тестов и перезапуска мира
-export function _reset() { reveal.clear(); seenAt.clear(); stillFrames = 0; fakes = null; }
+export function _reset() { reveal.clear(); seenAt.clear(); stillFrames = 0; gazeK = 0; fakes = null; }

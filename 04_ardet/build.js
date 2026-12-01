@@ -84,17 +84,53 @@ function buildStamp() {
   } catch (e) { return 'без оттиска'; }
 }
 
+// размеры картин в байтах — сверка на хостинге: дошёл ли файл целым (заглавная пишет к оттиску)
+function assetSizes() {
+  const out = {};
+  (function walk(dir) {
+    if (!fs.existsSync(dir)) return;
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(p);
+      else if (/\.(png|jpe?g|webp)$/i.test(ent.name)) out[p.split(path.sep).join('/')] = fs.statSync(p).size;
+    }
+  })('assets');
+  return out;
+}
+
 function renderHtml(js, flags) {
   const stamp = buildStamp();
-  flags = `window.ARDET_BUILD='${stamp}';console.log('[оттиск]', '${stamp}');` + flags;
+  flags = `window.ARDET_BUILD='${stamp}';console.log('[оттиск]', '${stamp}');\n// порог. вход со стороны холста. освещение не предусмотрено.\nwindow.ARDET_SIZES=${JSON.stringify(assetSizes())};` + flags;
   const css = fs.readFileSync('src/style.css', 'utf8');
   const audio = fs.readFileSync('src/audio/ardet-tracks.js', 'utf8')
     .replace(/<\/script>/gi, '<\\/script>');
-  return TEMPLATE
+  const html = TEMPLATE
     .replace('/* __CSS__ */', () => css)
     .replace('/* __FLAGS__ */', () => flags)
     .replace('/* __AUDIO__ */', () => audio)
     .replace('/* __JS__ */', () => js);
+  return withOpis(html);
+}
+
+// опись листа — в <head>, комментарием и описанием: знаков всего и видимых (вне <script>,
+// <style>, тегов и комментариев). Числа считает сборка, не рука: рука соврёт на следующей
+// сборке. Опись входит в лист и меняет его длину, поэтому подбирается до совпадения.
+const cp = s => { let n = 0; for (const _ of s) n++; return n; };
+const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+function visibleText(html) {
+  return html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function withOpis(html) {
+  const opis = (n, m) => `опись листа. знаков: ${fmt(n)}. из них видимых: ${fmt(m)}. остальное отдано холсту. то же место текстом: /walk/`;
+  let n = cp(html), m = cp(visibleText(html)), out = '';
+  for (let k = 0; k < 5; k++) {
+    out = html.split('/* __OPIS__ */').join(opis(n, m));
+    const n2 = cp(out), m2 = cp(visibleText(out));
+    if (n2 === n && m2 === m) return out;
+    n = n2; m = m2;
+  }
+  return out;
 }
 
 (async () => {
@@ -106,6 +142,10 @@ function renderHtml(js, flags) {
     js = bundleWithTsc();
     bundler = 'tsc+systemjs';
   }
+  // проверку назад (lookbehind) Safari и iOS до 16.4 не знают: весь бандл падает при загрузке,
+  // и на телефоне — пустая заглавная. Такой сборки не выпускать
+  const lb = js.match(/.{0,40}\(\?<[=!].{0,20}/);
+  if (lb) { console.error('✗ в бандле lookbehind (старые Safari/iOS не загрузят игру): …' + lb[0] + '…'); process.exit(1); }
   fs.mkdirSync('build', { recursive: true });
   const desktop = renderHtml(js, '');
   const mobile = renderHtml(js, 'window.ARDET_MOBILE=1;');

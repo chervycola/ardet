@@ -325,6 +325,69 @@ const imp = p => import(new URL(p, base));
     // Smoke: completing 60 calls without exception is the bar
   });
 
+  test('inscriptions: надпись проступает одним ответом на 2,5 с и дальше не прибавляет строк', () => {
+    const g = locations.find(l => l.id === 'graffiti');
+    const player = { x: g.x + g.w / 2 - 2, y: g.y + g.h / 2, moving: false };
+    const all = inscriptions.hiddenInscriptions.graffiti.length;
+    for (let i = 0; i < 100; i++) inscriptions.updateProximity(player, locations);
+    const early = inscriptions.wallLines('graffiti').length;
+    for (let i = 0; i < 100; i++) inscriptions.updateProximity(player, locations);
+    const shown = inscriptions.wallLines('graffiti').length;
+    for (let i = 0; i < 3000; i++) inscriptions.updateProximity(player, locations);
+    const late = inscriptions.wallLines('graffiti').length;
+    if (!(shown === all && late === all)) throw new Error(`строк к 3,3 с ${shown}, к 53 с ${late} из ${all}`);
+    if (early !== 0 && early !== all) throw new Error(`проступает по строке: ${early} из ${all}`);
+  });
+
+  test('idle: словарь ленты — только у ленты', () => {
+    // в тихом месте строка берётся из пула без слов ленты; пул не пуст и уже полного
+    if (!idle._quietHasNoLenta()) throw new Error('в тихом пуле есть слова ленты');
+    for (let i = 0; i < 901; i++) idle.update(false, false);   // тихое место: не падает
+    idle.update(true);
+  });
+
+  test('idle: строка о месте — только виденному; строка покоя — после полуминуты (вполовину реже)', () => {
+    if (idle.LINE_AT !== 1800 || idle.SOUND_AT !== 3600) throw new Error(`сроки покоя: ${idle.LINE_AT}/${idle.SOUND_AT}`);
+    const pl = idle._placeLines();
+    if (!pl.includes('углов стало пять')) throw new Error('«углов стало пять» не привязана к подвалу');
+    idle.setSeen(() => false);
+    for (const m of pl) if (idle.lineOpen(m)) throw new Error(`«${m}» выходит до места`);
+    if (!idle.lineOpen('amor fati')) throw new Error('строка без места закрыта');
+    idle.setSeen(id => id === 'basement');
+    if (!idle.lineOpen('углов стало пять') || idle.lineOpen('47 столов')) throw new Error('подвал открыл не то');
+    // ничего не видел — за много покоев ни одной строки о месте
+    idle.setSeen(() => false);
+    for (let k = 0; k < 200; k++) {
+      idle._resetUnderfoot();
+      for (let i = 0; i < idle.LINE_AT; i++) idle.update(false, true);
+      const said = idle._currentLine();
+      if (pl.includes(said)) throw new Error(`«${said}» до места`);
+    }
+    idle.setSeen(null);
+  });
+
+  const { input } = await imp('core/input.js');
+  test('клавиши: WASD в русской раскладке (ц ы ф в) — тоже ход; отпустил — стоит; Cmd+буква — не шаг', () => {
+    input.keys = {};
+    const ev = (key, code, extra = {}) => ({ key, code, metaKey: false, ctrlKey: false, ...extra });
+    input.press(ev('ц', 'KeyW'), true);
+    if (!input.getMove().active || input.getMove().y >= 0) throw new Error('ц (место W) — не шаг вверх');
+    input.press(ev('ф', 'KeyA'), true);
+    if (input.getMove().x >= 0) throw new Error('ф (место A) — не шаг влево');
+    input.press(ev('ц', 'KeyW'), false); input.press(ev('ф', 'KeyA'), false);
+    if (input.getMove().active) throw new Error('отпустил — а идёт');
+    input.press(ev('ы', 'KeyS'), true); input.press(ev('S', 'KeyS'), false);   // раскладку сменили, держа клавишу
+    if (input.getMove().active) throw new Error('сменил раскладку, держа клавишу, — залипло');
+    input.press(ev('w', 'KeyW'), true);
+    if (input.getMove().y >= 0) throw new Error('латинская W — не шаг');
+    input.press(ev('w', 'KeyW'), false);
+    input.press(ev('в', 'KeyD', { metaKey: true }), true);
+    if (input.getMove().active) throw new Error('Cmd+буква — шаг');
+    input.press(ev('с', 'KeyC'), true);
+    if (!input.isDown('eyes')) throw new Error('С — не веки');
+    input.keys = {};
+  });
+
   test('idle.update: does not crash on flip-flop input', () => {
     for (let i = 0; i < 5000; i++) {
       tick();
@@ -415,6 +478,72 @@ const imp = p => import(new URL(p, base));
     }
     const all = { notes: Array.from({ length: 132 }, (_, i) => ({ n: i + 1, text: 'x' })), total: 132, ways: [], rooms: [], rites: [] };
     assert(!INV.inventoryLines(all).some(l => /не заполнен/.test(l.text) && l.n), 'всё найдено — пустых граф записок нет');
+    const cl = L.findIndex(l => l.h === 'Одежда');
+    assert(cl > 0 && L[cl + 1].text === 'Пыльник — на плечах.', 'графа одежды: без данных — пыльник на плечах');
+    const L2 = INV.inventoryLines({ ...d, clothes: ['Пыльник — при себе.', 'Пелерина — на плечах.'] });
+    assert(L2.some(l => l.text === 'Пелерина — на плечах.'), 'графа одежды — из данных');
+  });
+  test('опись: строки от руки — внизу, десять колец, зачёркнутое читается, пустые подряд — одной строкой', () => {
+    const hand = Array.from({ length: 10 }, (_, ring) => ({ ring, cur: null, struck: [] }));
+    hand[4] = { ring: 4, cur: 'дорический храм', struck: ['фасад театра', 'колодец'] };
+    const L = INV.inventoryLines({ notes: [], total: 3, ways: [], rooms: [], rites: [], hand });
+    const i = L.findIndex(l => l.h === 'От руки');
+    assert(i > 0 && L.slice(i + 1).every(l => !l.h), 'не внизу');
+    eq(L.slice(i + 1).map(l => l.n).join(' | '), 'городок | кольца 1–3 | кольцо 4 | кольца 5–9');
+    eq(L[i + 3].hand.struck.length, 2, 'зачёркнутое');
+    assert(!INV.inventoryLines({ notes: [], total: 3, ways: [], rooms: [], rites: [] }).some(l => l.h === 'От руки'), 'без данных — графа');
+    for (const per of [4, 5, 6]) for (const p of INV.inventoryPages(L, per)) assert(!p[p.length - 1].h, 'заголовок — последней строкой листа');
+  });
+}
+
+// ── гардероб в мире (world/garments.js) ──
+{
+  const GA = await imp('world/garments.js');
+  const LOC = await imp('world/locations.js');
+  test('гардероб: крои висят по местам; второе действие — надеть, там же — снова в пыльник; ничего не теряется', () => {
+    GA._resetWardrobe();
+    const places = LOC.garmentPlaces;
+    for (const g of Object.keys(GA.GARMENTS)) {
+      const loc = places[g];
+      assert(loc && loc.garment === g, `«${g}» нигде не висит`);
+      assert(LOC.locations.filter(l => l.garment === g).length === 1, `«${g}» висит в двух местах`);
+      const a = loc.altNow();
+      eq(a.key, 'wear_' + g, 'второе действие — надеть');
+      assert(/НАДЕТЬ|ОБМОТАТЬ|НАКИНУТЬ/.test(a.label), 'подпись действия');
+    }
+    const loc = places.cape;
+    GA.noteGarment(loc);
+    assert(GA.wardrobe.found.has('cape'), 'дошёл — найдено');
+    assert(typeof GA.wear('cape') === 'string' && GA.wardrobe.worn === 'cape', 'надел пелерину');
+    eq(loc.altNow().key, 'wear_duster', 'надетое снимается там же');
+    eq(GA.wear('cape'), null, 'надетое второй раз не надевается');
+    assert(GA.wardrobeLines().includes('Пелерина — на плечах.') && GA.wardrobeLines()[0] === 'Пыльник — при себе.', 'опись: что на плечах');
+    assert(typeof GA.wear('duster') === 'string' && GA.wardrobe.worn === 'duster', 'снова в пыльнике');
+    const W = GA.wardrobeLines();
+    assert(W.some(l => typeof l === 'string' && /Пелерина — висит: /.test(l)), 'снятое висит, где висело');
+    // ненайденное не называется и не считается — пустая графа (канон: опись котомки)
+    const last = W[W.length - 1];
+    assert(last.empty && last.text === 'графы не заполнены' && !/\d/.test(last.text), 'пустые графы — без имён и без счёта');
+    assert(!W.some(l => typeof l === 'string' && /Ряса|Обмотка|Накидка/.test(l)), 'ненайденное названо');
+    for (const g of Object.keys(GA.GARMENTS)) assert(!/перо|перь/i.test(GA.GARMENTS[g].on), 'перья — слово автора: не мешок из перьев');
+    assert(/фонарь, газета, блюдце/.test(GA.GARMENTS.pilgrim.on), 'котомка — по описи, не пуста');
+    eq(GA.wear('constructor'), null, 'ключ прототипа не надевается');
+    eq(GA.wear('plumage'), null, 'чего нет в гардеробе — не надеть');
+    GA._resetWardrobe();
+  });
+  test('гардероб: сохранение туда и обратно; мусор и чужие ключи — мимо; ненайденное не надето', () => {
+    GA._resetWardrobe();
+    GA.noteGarment(LOC.garmentPlaces.nomad); GA.wear('nomad');
+    const d = JSON.parse(JSON.stringify(GA.saveWardrobe()));
+    GA._resetWardrobe(); GA.loadWardrobe(d);
+    eq(GA.wardrobe.worn, 'nomad', 'надетое пережило перезагрузку');
+    assert(GA.wardrobe.found.has('nomad'), 'найденное — тоже');
+    for (const bad of [null, 7, 'x', {}, { w: '__proto__', f: ['constructor', 'toString', 42] }, { w: 'tiers', f: [] }, { w: 'plumage' }]) {
+      GA._resetWardrobe(); GA.loadWardrobe(bad);
+      eq(GA.wardrobe.worn, 'duster', 'мусор — снова пыльник: ' + JSON.stringify(bad));
+      eq(GA.wardrobe.found.size, 0, 'мусор — ничего не найдено');
+    }
+    GA._resetWardrobe();
   });
 }
 
@@ -464,10 +593,26 @@ const imp = p => import(new URL(p, base));
     assert(RL.wasUsed('campfire'), 'тронутое помнит сохранение');
     RL._resetRelook();
   });
-  test('повторный осмотр: у каждой вещи есть вариант без условий; метки — из известных; тексты не пустые', () => {
-    const TAGS = new Set(['day', 'dusk', 'night', 'dawn', 'rain', 'sand', 'wind', 'used', 'n3']);
+  test('повторный осмотр: все подробности виданы — первый текст вещи, круг заново', () => {
+    RL._resetRelook();
+    const id = Object.keys(RELOOKS).find(k => RELOOKS[k].length >= 2);
+    const all = new Set(['day', 'dusk', 'night', 'dawn', 'rain', 'sand', 'wind']);   // любая обстановка: подходят все варианты
+    const n = RELOOKS[id].length;
+    RL.noteUse(id); RL.noteLook(id); RL.noteLook(id); RL.noteLook(id);              // третий взгляд: годны и n3, и used
+    const seen = [];
+    for (let i = 0; i < n; i++) { seen.push(RL.relookText(id, all)); RL.noteLook(id); }
+    assert(seen.every(Boolean) && new Set(seen).size === n, 'подробности идут по одной, без повторов');
+    eq(RL.relookText(id, all), null, 'всё видано — снова первый текст');
+    eq((RL.saveRelook().seen[id] || []).length, 0, 'круг начат заново');
+    RL.noteLook(id); eq(RL.relookText(id, all), seen[0], 'дальше — снова первая подробность');
+    RL._resetRelook();
+  });
+  test('повторный осмотр: у каждой вещи есть вариант без условий (или только варианты по событию); метки — из известных; тексты не пустые', () => {
+    const TAGS = new Set(['day', 'dusk', 'night', 'dawn', 'rain', 'sand', 'wind', 'used', 'n3', 'stage']);
+    const EVENT = new Set(['stage']);                     // событие, а не обстановка: вне его — свой текст вещи
     for (const [id, list] of Object.entries(RELOOKS)) {
-      assert(list.some(v => !v.if || !v.if.length), `${id}: нет варианта на любую обстановку`);
+      const onlyEvent = list.every(v => (v.if || []).some(tg => EVENT.has(tg)));
+      assert(onlyEvent || list.some(v => !v.if || !v.if.length), `${id}: нет варианта на любую обстановку`);
       for (const v of list) {
         assert(typeof v.text === 'string' && v.text.length > 20, `${id}: пустой текст`);
         for (const tg of v.if || []) assert(TAGS.has(tg), `${id}: неизвестная метка ${tg}`);

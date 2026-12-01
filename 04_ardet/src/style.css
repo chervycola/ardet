@@ -53,52 +53,64 @@ canvas#game {
   display: block;
 }
 
-/* ── Entry screen ── */
+/* ── Entry screen: заглавная — оттиск автора на ночи: красная луна, щит-афиша, «FALL IN» среди птиц (ui/title.js) ── */
 #entry {
   position: fixed; inset: 0; z-index: 100;
-  display: flex; align-items: center; align-items: safe center; justify-content: center;
-  background: var(--c-void);
-  overflow-y: auto;                 /* бланк выше экрана — прокручивается; safe: лишнее уходит вниз, верх достижим */
-}
-#entry-left {
-  display: flex; flex-direction: column; align-items: center; gap: 24px;
-}
-#entry { gap: 56px; }
-#entry-mirror {
-  display: flex; flex-direction: column; align-items: center; gap: 10px;
-}
-#entry-mirror-cap {
-  font-family: var(--font-pixel); font-size: 7px; color: var(--c-gold); letter-spacing: 2px;
-}
-#entry-mirror-glass {
-  width: 150px; height: 210px; position: relative;
-  display: flex; align-items: flex-end; justify-content: center;
-  border: 1px solid var(--c-crimson);
-  box-shadow: 0 0 0 3px var(--c-void), 0 0 0 4px rgba(184,134,11,0.45), 0 0 24px rgba(107,15,26,0.25);
-  background: linear-gradient(115deg, #0a0a18 0%, #14142a 45%, #0a0a18 62%);
+  background: #0D0B0A;
   overflow: hidden;
 }
-#entry-mirror-glass::before {
-  content: ''; position: absolute; top: -40%; left: -60%; width: 45%; height: 180%;
-  background: linear-gradient(105deg, transparent, rgba(232,220,200,0.06), transparent);
-  transform: rotate(8deg);
-  animation: mirrorSheen 7s ease-in-out infinite;
+/* картина — на холсте (ui/title.js): 16:9, во всю высоту экрана; на узком — полоса от щита
+   до луны во всю ширину, сверху и снизу ночь; на широком — края протянуты в стороны и гаснут
+   в ночь. По бокам — сбой цифрой: блоки запечены в холст, рывки и потёки — на #entry-glitch
+   (ui/titleglitch.js). #entry-art — рамка картины поверх холста: щит и кнопка */
+#entry-canvas, #entry-glitch { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .9s ease-out; }
+#entry-glitch { pointer-events: none; }
+#entry.art #entry-canvas, #entry.art #entry-glitch { opacity: 1; }
+#entry-art {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  aspect-ratio: 2000 / 1100;
+  width: min(96vw, calc(96vh * 2000 / 1100));
+  width: min(96vw, calc(96dvh * 2000 / 1100));
+  container-type: size;
 }
-@keyframes mirrorSheen { 0%,100%{ left:-60% } 50%{ left:110% } }
-#entry-mirror-glass i {
-  position: absolute; bottom: 46px; left: 50%; transform: translateX(-50%);
-  width: 36px; height: 68px; filter: blur(1px);
-  background:
-    radial-gradient(ellipse 50% 36% at 50% 12%, rgba(232,220,200,0.10), transparent 70%),
-    radial-gradient(ellipse 62% 70% at 50% 76%, rgba(232,220,200,0.05), transparent 75%);
+#entry.art #entry-art { transform: none; aspect-ratio: auto; }
+/* щит-афиша на картине: даты выступлений (content/afisha.js), пока — COMING SOON */
+#entry-afisha {
+  position: absolute; left: 33.15%; top: 61.45%; width: 14.2%; height: 11.7%;
+  display: none; flex-direction: column; align-items: center; justify-content: center; gap: 0.6em;
+  padding: 0 4%; box-sizing: border-box; overflow: hidden; text-align: center;
+  font-family: var(--font-pixel); color: #D9CFB8; letter-spacing: 0.1em;
+  font-size: 14px; font-size: 2.3cqh; line-height: 1.5;
+  pointer-events: none; user-select: none;
 }
-#entry-mirror-glass span {
-  font-family: var(--font-pixel); font-size: 8px; color: var(--c-ash);
-  letter-spacing: 2px; opacity: .8; margin-bottom: 16px;
+#entry.art #entry-afisha { display: flex; }
+#entry-afisha.list { align-items: flex-start; text-align: left; font-size: 10px; font-size: 1.4cqh; }
+/* COMING SOON: по середине щита и чуть ниже (слово автора 17.11); 0,11em вправо — хвост letter-spacing
+   и ширина пиксельных букв уводили текст влево (сверено на девяти экранах) */
+#entry-afisha .af-soon { opacity: 0.88; transform: translate(0.11em, 0.35em); }
+/* FALL IN — кнопка, как была до бланка: рамка, пиксельный шрифт, капс; стоит среди
+   птиц. Под надписью — ночь, чтобы читалась на луне; рамка и заливка при наведении —
+   киноварью канона (прежний тёмно-малиновый вне палитры) */
+#entry-btn {
+  position: absolute; z-index: 2; left: 50.75%; top: 42%; transform: translate(-50%, -50%);
+  margin: 0; padding: 0.8em 1.8em; min-height: 44px; border-radius: 0;
+  font-family: var(--font-pixel); letter-spacing: 1px; line-height: 1;
+  font-size: clamp(11px, 2.1vh, 26px); font-size: clamp(11px, 2.2cqh, 26px);
+  color: #D9CFB8; background: rgba(13, 11, 10, 0.72);
+  border: 1px solid #C23B2B;
+  white-space: nowrap; cursor: pointer;
+  transition: background .3s, color .3s, border-color .3s;
+  -webkit-tap-highlight-color: transparent;
 }
+#entry-btn:hover, #entry-btn:focus-visible { background: #C23B2B; color: #0D0B0A; border-color: #0D0B0A; }
+#entry-btn:focus { outline: none; }
+#entry.noart #entry-btn { background: transparent; color: #8A8D8F; }   /* картины нет — как в ночи прежде */
+#entry.noart #entry-btn:hover, #entry.noart #entry-btn:focus-visible { background: #C23B2B; color: #D9CFB8; }
+html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: none; }
+@media (prefers-reduced-motion: reduce) { #entry-canvas, #entry-glitch, #entry-btn { transition: none; } }
 
 /* ── Wake: похмельная прогрузка после Fall In ── */
-#gw.wake { animation: wakeblur 15s ease-out forwards, wakesway 15s ease-in-out forwards; }
+#gw.wake { animation: wakeblur 24s ease-out forwards, wakesway 24s ease-in-out forwards; }   /* 24 с — main.js WAKE_FULL */
 /* муть — слабее, чем была: размывает мир теперь сам кадр, блоками, как цифра после сбоя (render/wakefx.js) */
 @keyframes wakeblur {
   0%   { filter: blur(5px)   brightness(0.3) saturate(0.4); }
@@ -120,9 +132,9 @@ canvas#game {
   76%  { transform: scale(1.02) rotate(-0.4deg) translate(-0.1%, 0.1%); }
   100% { transform: scale(1) rotate(0deg) translate(0, 0); }
 }
-/* второе пробуждение и дальше — та же сцена за шесть секунд (render/wakefx.js); шатает
+/* второе пробуждение и дальше — та же сцена за девять секунд (render/wakefx.js); шатает
    вдвое слабее, веки те же, только чаще; проснуться сразу — клавиша или клик (main.js) */
-#gw.wake.short { animation: wakeblur 6s ease-out forwards, wakeswayShort 6s ease-in-out forwards; }
+#gw.wake.short { animation: wakeblur 9s ease-out forwards, wakeswayShort 9s ease-in-out forwards; }
 @keyframes wakeswayShort {
   0%   { transform: scale(1.055) rotate(-1.5deg)  translate(-0.7%, 0.35%); }
   14%  { transform: scale(1.05)  rotate(1.3deg)   translate(0.55%, -0.25%); }
@@ -131,16 +143,24 @@ canvas#game {
   76%  { transform: scale(1.01)  rotate(-0.2deg)  translate(-0.05%, 0.05%); }
   100% { transform: scale(1) rotate(0deg) translate(0, 0); }
 }
+/* закрыть глаза (world/eyes.js): веки как при пробуждении, держит их странник */
+#eyelids { position: fixed; inset: 0; z-index: 140; pointer-events: none; display: none; --k: 0; --lid: var(--c-void); }
+#eyelids.warm { --lid: #1c0d08; }
+/* веки по 70%: сомкнутые заходят друг на друга и по углам — щели нет */
+#eyelids::before, #eyelids::after { content: ''; position: absolute; left: -5%; right: -5%; height: 70%;
+  background: var(--lid); transform: scaleY(var(--k)); }
+#eyelids::before { top: -6%; border-radius: 0 0 50% 50% / 0 0 14% 14%; transform-origin: top; }
+#eyelids::after { bottom: -6%; border-radius: 50% 50% 0 0 / 14% 14% 0 0; transform-origin: bottom; }
 #wakelids { position: fixed; inset: 0; z-index: 150; pointer-events: auto; }
 #wakelids::before, #wakelids::after {
   content: ''; position: absolute; left: -5%; right: -5%; height: 58%;
   background: var(--c-void);
 }
 #wakelids::before { top: -4%; border-radius: 0 0 50% 50% / 0 0 16% 16%;
-  transform-origin: top; animation: lidBlink 15s ease-in-out forwards; }
+  transform-origin: top; animation: lidBlink 24s ease-in-out forwards; }
 #wakelids::after { bottom: -4%; border-radius: 50% 50% 0 0 / 16% 16% 0 0;
-  transform-origin: bottom; animation: lidBlink 15s ease-in-out forwards; }
-#wakelids.short::before, #wakelids.short::after { animation-duration: 6s; }
+  transform-origin: bottom; animation: lidBlink 24s ease-in-out forwards; }
+#wakelids.short::before, #wakelids.short::after { animation-duration: 9s; }
 @keyframes lidBlink {
   0%  { transform: scaleY(1); }    8%  { transform: scaleY(0.3); }
   16% { transform: scaleY(0.95); } 28% { transform: scaleY(0.2); }
@@ -152,7 +172,7 @@ canvas#game {
   position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
   text-align: center; font-family: var(--font-pixel); font-size: 8px;
   color: var(--c-ash); letter-spacing: 3px; opacity: 0;
-  animation: wakecap 15s ease-in-out forwards;
+  animation: wakecap 24s ease-in-out forwards;
 }
 @keyframes wakecap { 0%,10%{opacity:0} 30%{opacity:0.55} 45%{opacity:0.15}
   60%{opacity:0.5} 80%{opacity:0.1} 100%{opacity:0} }
@@ -297,9 +317,12 @@ canvas#game {
   max-height: 65vh;
 }
 #dlg.on { display: flex; gap: 21px; justify-content: center; }
-/* портрет — оттиск 4:5; нет картины — рамки нет (ui.js drawPortrait) */
-#dp { width: 168px; height: 210px; flex-shrink: 0; align-self: flex-start; }
-#dpc { display: block; width: 100%; height: 100%; }
+/* портрет — оттиск 4:5 крупнее окна (слово автора 25.10): стоит на нижнем крае бумаги
+   и выходит над ней в сцену. Место в строке держит #dp, картина #dpc — поверх;
+   нет картины — нет и места (ui.js drawPortrait) */
+#dp { position: relative; width: clamp(220px, 50vh, 420px); flex-shrink: 0; align-self: stretch; }
+#dpc { position: absolute; left: 0; bottom: 0; display: block; width: 100%; height: auto;
+  aspect-ratio: 4 / 5; pointer-events: none; }
 /* колонка с прокруткой текста: кнопки ответов всегда на экране */
 #dd { flex: 0 1 832px; display: flex; flex-direction: column; min-width: 0; }
 #dt { overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; }
@@ -374,43 +397,6 @@ canvas#game {
   max-width: 660px;
   width: 100%;
 }
-
-/* ── How-to plate (after В ПУСТОТУ) ── */
-#howto {
-  position: fixed; inset: 0; z-index: 150;
-  display: none;
-  align-items: center; justify-content: center;
-  background: var(--c-void);
-  cursor: pointer;
-}
-#howto.on { display: flex; }
-#howto-box {
-  border: 1px solid rgba(107,15,26,0.5);
-  border-top: 2px solid var(--c-gold);
-  background: rgba(10,8,6,0.9);
-  padding: 26px 34px;
-  max-width: 420px;
-}
-.ht-title {
-  font-size: 11px; color: var(--c-gold);
-  letter-spacing: 3px; margin-bottom: 18px; text-align: center;
-}
-.ht-grid {
-  display: grid; grid-template-columns: auto 1fr;
-  gap: 10px 18px; font-size: 9px; line-height: 1.6;
-}
-.ht-k { color: var(--c-gold); white-space: nowrap; }
-.ht-v { color: var(--c-bone); }
-.ht-note {
-  margin-top: 18px; font-size: 8px; color: var(--c-ash);
-  text-align: center; font-style: normal;
-}
-.ht-go {
-  margin-top: 14px; font-size: 8px; color: var(--c-crimson);
-  text-align: center;
-  animation: htblink 1.6s ease-in-out infinite;
-}
-@keyframes htblink { 0%,100%{opacity:0.9} 50%{opacity:0.3} }
 
 /* ── World map (M) ── */
 #map {
@@ -564,9 +550,7 @@ canvas#game {
   body { cursor: auto; }
   canvas#game { touch-action: none; }
 
-  #entry { flex-direction: column; justify-content: flex-start; justify-content: safe center; gap: 20px; padding: 14px; touch-action: pan-y; }
-  #entry-mirror-glass { width: 118px; height: 158px; }
-  #entry-mirror-glass i { bottom: 32px; width: 30px; height: 56px; }
+  #entry { touch-action: manipulation; }
 
   #menu {
     left: 50% !important;
@@ -596,7 +580,8 @@ canvas#game {
     max-height: 45vh;
     padding: 12px 16px;
   }
-  #dp { width: 72px; height: 90px; font-size: 16px; }
+  #dp { width: 104px; }
+  #dpc { bottom: auto; top: -88px; }        /* на телефоне окно выше — портрет держится за верх */
   #dn { font-size: 10px; margin-bottom: 6px; }
   #dt { font-size: 17px; line-height: 1.5; }
   .dopt { font-size: 10px; min-height: 44px; padding: 10px 0; }
@@ -677,6 +662,11 @@ canvas#game {
   box-shadow: 0 10px 40px rgba(0,0,0,0.75);
 }
 #look h3 { color: var(--sepia); border-bottom: 1px dashed rgba(58,48,38,0.55); }
+/* вклейка: картина места над справкой — оттиск на листе, чуть криво (ui.js placeCard) */
+#lpic { position: fixed; display: none; z-index: 211; pointer-events: none; background: var(--paper);
+  box-shadow: 0 0 0 6px var(--paper), 0 0 0 7px rgba(58,48,38,0.45), 0 14px 30px rgba(0,0,0,0.6);
+  transform: rotate(-0.8deg); transform-origin: 50% 100%; }
+#lpic img { display: block; width: 100%; height: 100%; object-fit: cover; }
 #look-insc { color: var(--sepia); font-family: var(--font-book); font-style: italic; font-size: 15px; opacity: 0.75; }
 #look-page { color: var(--sepia); }
 /* штамп места: где стоит вещь — «кольцо 6 · север · пар и тени» (ориентирование печатью, 3А) */
@@ -687,7 +677,32 @@ canvas#game {
   font: 500 9px Montserrat, 'PT Sans', sans-serif; letter-spacing: 2.5px; text-transform: uppercase;
   color: rgba(58,48,38,0.85);
 }
+/* своя печать вещи — крупно, наискось, поверх текста осмотра: дверь дома, «выхода нет» (ui.js) */
+#look-stamp.big {
+  position: absolute; left: 50%; top: 56%; margin: 0; padding: 9px 20px 6px; z-index: 2;
+  transform: translate(-50%, -50%) rotate(-9deg); transform-origin: center;
+  border: 3px solid rgba(194,59,43,0.78); outline: 1px solid rgba(194,59,43,0.5); outline-offset: 3px;
+  font: 700 clamp(22px, 7.2vw, 38px) Montserrat, 'PT Sans', sans-serif; letter-spacing: 0.16em;
+  white-space: nowrap; line-height: 1.1; color: rgba(194,59,43,0.82);
+  mix-blend-mode: multiply; pointer-events: none;
+}
+body.noon #look-stamp.big { border-color: var(--ink); outline-color: var(--ink); color: var(--ink); }
+/* на телефоне печать «выхода нет» мельче — не на пол-экрана (слово автора 23.11) */
+@media (max-width: 768px), (pointer: coarse) {
+  #look-stamp.big { padding: 6px 13px 4px; border-width: 2px; outline-offset: 2px; font-size: clamp(16px, 5vw, 24px); letter-spacing: 0.12em; }
+}
 #li { color: rgba(58,48,38,0.7); }
+/* «В описи не значится»: строка от руки под штампом (world/opis.js) — не пункт меню */
+#look-opis { display: none; margin: -4px 0 10px; font: italic 15px/1.35 var(--font-book); color: rgba(58,48,38,0.8); }
+#look-opis.act { cursor: pointer; text-decoration: underline dotted rgba(58,48,38,0.55); text-underline-offset: 4px; }
+#look-opis.act:hover, #look-opis.arm { text-decoration: underline solid var(--seal); text-decoration-thickness: 2px; }
+#look-opis.ink { color: #241d18; }
+#look-opis.off { opacity: 0.55; }
+#look-opis svg.sign { margin-left: 8px; }
+@media (pointer: coarse) { #look-opis.act { padding: 8px 0; min-height: 40px; box-sizing: border-box; } }
+body.noon #look-opis { color: var(--ink); }
+#inv .inv-hand .inv-t { font-style: italic; }
+#inv .inv-x { text-decoration: line-through; text-decoration-thickness: 1.5px; opacity: 0.6; }
 
 #dlg {
   background: var(--paper); color: var(--sepia);
@@ -697,9 +712,38 @@ canvas#game {
 #dn { color: var(--sepia); display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline;
   border-bottom: 1px dashed rgba(58,48,38,0.5); padding-bottom: 6px; }
 #dn .dn-who { letter-spacing: 1px; }
+/* пустая строка под имя (world/names.js): фигура не представилась — в графе линия, без букв */
+.blank-name { display: inline-block; width: 6.5em; height: 0.95em; vertical-align: baseline;
+  border-bottom: 1px solid currentColor; opacity: 0.55; }
 #dn .dn-when { font-family: var(--font-book); font-style: italic; font-size: 14px; letter-spacing: 0; opacity: 0.7; }
 #dt { color: var(--sepia); }
-#dp { box-shadow: 0 0 0 1px rgba(58,48,38,0.45); }
+
+/* лавки (ui/shop.js): скрыты, пока их не открыли — иначе текст окон лежит под холстом игры и
+   проступает, пока мир мутный (пробуждение до открытия глаз); открытая — лист описи поверх ночи */
+.shop-overlay { display: none; position: fixed; inset: 0; z-index: 400; background: rgba(13,11,10,0.9);
+  overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 30px 16px; }
+.shop-overlay.on { display: flex; flex-direction: column; align-items: center; }
+.shop-overlay .sh, .shop-overlay .sh2, .shop-overlay .shop-grid, .shop-overlay .shop-footer {
+  width: min(640px, 92vw); background: var(--paper); color: var(--sepia); }
+.shop-overlay .sh { padding: 22px 28px 6px; font-size: 12px; letter-spacing: 2px; text-align: center; color: var(--sepia) !important;
+  box-shadow: 0 -18px 30px -12px rgba(0,0,0,0.7); }
+.shop-overlay .sh2 { padding: 0 28px 14px; font: italic 15px/1.5 var(--font-book); text-align: center; color: rgba(58,48,38,0.8);
+  border-bottom: 1px dashed rgba(58,48,38,0.55); }
+.shop-overlay .shop-grid { display: flex; flex-direction: column; padding: 8px 28px; }
+.shop-overlay .si { display: flex; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px dotted rgba(58,48,38,0.35); }
+.shop-overlay .si-i { flex: none; width: 22px; text-align: center; filter: grayscale(1) sepia(0.6); opacity: 0.8; }
+.shop-overlay .si-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.shop-overlay .si-n { font-size: 9px; line-height: 1.6; letter-spacing: 1px; }
+.shop-overlay .si-d { font: 14px/1.45 var(--font-book); color: rgba(58,48,38,0.8); }
+.shop-overlay .si-p { flex: none; font-size: 9px; color: var(--seal); }
+.shop-overlay .shop-footer { padding: 14px 28px 22px; text-align: center; box-shadow: 0 18px 30px -12px rgba(0,0,0,0.7); }
+.shop-overlay .sx { font: 9px var(--font-pixel); letter-spacing: 2px; color: var(--sepia); background: none;
+  border: 1px solid rgba(58,48,38,0.6); padding: 8px 14px; cursor: pointer; }
+.shop-overlay .sx:hover { background: rgba(58,48,38,0.08); }
+/* оттиск на листе: поле бумаги и край сепией (тенью — не трогают размер картины),
+   чуть криво; над бумагой край читается карточкой и роняет тень в сцену */
+#dpc { box-shadow: 0 0 0 6px var(--paper), 0 0 0 7px rgba(58,48,38,0.45), 0 14px 30px rgba(0,0,0,0.6);
+  transform: rotate(-0.7deg); transform-origin: 50% 100%; }
 .dopt {
   color: var(--sepia); background: transparent;
   border: none; border-bottom: 1px dotted rgba(58,48,38,0.35);
@@ -754,115 +798,35 @@ body.noon .mi i { color: var(--ink); }
   #menu-inscription { font-size: 14px; }
 }
 
-/* ═══ ФОРМА 0 · заявление о начале странствия (ART_BIBLE §06; ui/titleForm.js) ═══
-   Главное меню — бланк поверх ночи: пункты отмечают углём, печать канцелярии — криво.
-   Скруглений нет; тёплого нет — бумага, сепия, одна киноварь печати. */
-#form0 {
-  position: relative; margin: 0;
-  width: min(420px, 88vw);
-  padding: 26px 30px 22px;
-  background: var(--paper); color: var(--sepia);
-  box-shadow: 0 14px 50px rgba(0,0,0,0.8);
-  font-family: var(--font-book);
-}
-#entry-logo {
-  font-family: var(--font-book); font-weight: 400; font-style: italic;
-  font-size: 34px; letter-spacing: 2px; color: var(--sepia); text-shadow: none;
-}
-#form0 .f0-grif {
-  margin: 4px 0 16px; padding-bottom: 10px; border-bottom: 1px solid rgba(58,48,38,0.55);
-  font: 300 10px Montserrat, 'PT Sans', sans-serif; letter-spacing: 3px; text-transform: uppercase;
-}
-#form0 .f0-list { list-style: none; margin: 0; padding: 0; }
-#form0 .f0-item, #form0 .f0-opt {
-  display: flex; align-items: center; gap: 12px; width: 100%;
-  min-height: 40px; padding: 4px 2px; margin: 0;
-  background: none; border: none; border-bottom: 1px dashed rgba(58,48,38,0.28);
-  font: 400 19px var(--font-book); color: var(--sepia); text-align: left; cursor: pointer;
-}
-#form0 .f0-item:hover .f0-t, #form0 .f0-item:focus-visible .f0-t,
-#form0 .f0-opt:hover .f0-t, #form0 .f0-opt:focus-visible .f0-t { text-decoration: underline; text-decoration-color: #C23B2B; text-underline-offset: 4px; }
-#form0 button:focus { outline: none; }
-#form0 .f0-box {
-  position: relative; flex: none; width: 17px; height: 17px;
-  border: 1px solid rgba(58,48,38,0.75);
-}
-#form0 .f0-box svg { position: absolute; left: -3px; top: -9px; width: 26px; height: 26px; overflow: visible; }
-#form0 .f0-box path { fill: none; stroke: #241d18; stroke-linejoin: miter; stroke-linecap: butt; }
-#form0 .f0-box path.smudge { stroke: rgba(36,29,24,0.35); stroke-width: 4.5; }
-#form0 .f0-box path.line { stroke-width: 2.4; stroke-dasharray: 40; stroke-dashoffset: 40; transition: stroke-dashoffset .32s ease-in; }
-#form0 .on > .f0-box path.line { stroke-dashoffset: 0; }
-#form0 .f0-box path.smudge { opacity: 0; transition: opacity .3s .15s; }
-#form0 .on > .f0-box path.smudge { opacity: 1; }
-#form0 .f0-byt { margin: 10px 0 2px; padding: 8px 0 2px 29px; border-left: 1px solid rgba(58,48,38,0.35); }
-#form0 .f0-row { margin: 0 0 8px; }
-#form0 .f0-row h4 {
-  margin: 4px 0 2px; font: 500 9px Montserrat, 'PT Sans', sans-serif;
-  letter-spacing: 3px; text-transform: uppercase; color: rgba(58,48,38,0.8);
-}
-#form0 .f0-opts { display: flex; flex-wrap: wrap; gap: 0 18px; }
-#form0 .f0-opt { width: auto; min-height: 34px; font-size: 16px; border-bottom: none; gap: 8px; }
-#form0 .f0-opt .f0-box { width: 14px; height: 14px; }
-#form0 .f0-opt .f0-box svg { width: 22px; height: 22px; top: -8px; }
-#form0 .f0-foot {
-  margin-top: 14px; font: italic 13px var(--font-book); color: rgba(58,48,38,0.75); line-height: 1.35;
-}
-/* подпись заявителя: росчерк углём на линии (ui/signature.js) */
-#form0 .f0-sign { margin-top: 10px; width: 240px; max-width: 100%; }
-#form0 .f0-sign canvas {
-  display: block; width: 240px; max-width: 100%; height: 56px;
-  border-bottom: 1px solid rgba(58,48,38,0.7); cursor: crosshair; touch-action: none;
-}
-#form0 .f0-sign-cap { display: flex; justify-content: space-between; align-items: baseline; margin-top: 2px;
-  font: 300 9px Montserrat, 'PT Sans', sans-serif; letter-spacing: 2px; text-transform: uppercase; color: rgba(58,48,38,0.75); }
-#form0 .f0-sign-cap button { background: none; border: none; padding: 4px 0; cursor: pointer;
-  font: italic 13px var(--font-book); letter-spacing: 0; text-transform: none; color: rgba(58,48,38,0.8);
-  text-decoration: line-through; text-decoration-color: rgba(194,59,43,0.7); }
-/* рука странника на бумагах мира: протокол, осмотр, опись */
+/* рука странника на бумагах мира: протокол, осмотр, опись (ui/signature.js) */
 svg.sign { display: inline-block; vertical-align: middle; overflow: visible; }
 .dmarg svg.sign { margin-left: 6px; }
 #look-sign { display: none; margin: 10px 0 2px; font: 300 9px Montserrat, 'PT Sans', sans-serif;
   letter-spacing: 2px; text-transform: uppercase; color: rgba(58,48,38,0.75); }
 #look-sign svg.sign { margin-left: 8px; }
 .inv-foot svg.sign { margin-left: 6px; }
-#form0 .f0-seal {
-  position: absolute; right: 20px; top: 16px; transform: rotate(-8deg);
-  padding: 5px 9px 4px; text-align: center; pointer-events: none;
-  border: 2px solid rgba(194,59,43,0.85); outline: 1px solid rgba(194,59,43,0.55); outline-offset: 2px;
-  color: rgba(194,59,43,0.88); mix-blend-mode: multiply;
-  font: 500 9px Montserrat, 'PT Sans', sans-serif; letter-spacing: 2px; text-transform: uppercase;
-}
-#form0 .f0-seal b { display: block; font-weight: 500; }
-#form0 .f0-seal i { display: block; font-style: normal; font-size: 14px; line-height: 1.1; }
-#form0 .f0-void { display: none; margin-top: 12px; font: italic 15px var(--font-book); line-height: 1.4; }
-/* покинуть вечер: штамп «ПОГАШЕНО», бланк гаснет; щелчок — вернуться */
-#entry.left #form0 .f0-list, #entry.left #form0 .f0-byt, #entry.left #form0 .f0-foot { opacity: 0.35; }
-#entry.left #form0 .f0-sign { opacity: 0.35; pointer-events: none; }   /* погашено: щелчок по подписи — тоже «по бланку» */
-#entry.left #form0 .f0-void { display: block; }
-#entry.left #form0::after {
-  content: 'погашено'; position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-11deg);
-  padding: 6px 16px; border: 3px double rgba(194,59,43,0.9); color: rgba(194,59,43,0.9); mix-blend-mode: multiply;
-  font: 500 22px Montserrat, 'PT Sans', sans-serif; letter-spacing: 6px; text-transform: uppercase;
-}
-#entry.left { box-shadow: inset 0 0 0 100vmax rgba(5,4,8,0.82) !important; transition: box-shadow 1.2s; }
-html.rm #form0 .f0-box path.line, html.rm #form0 .f0-box path.smudge { transition: none; }
-html.rm #entry-mirror-glass::before { animation: none; }
 html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
-@media (prefers-reduced-motion: reduce) {
-  #form0 .f0-box path.line, #form0 .f0-box path.smudge { transition: none; }
-  #entry-mirror-glass::before { animation: none; }
-}
+
+/* ── Канал «странник — терминал» (world/dispatch.js, ui/dispatchStrip.js): строка внизу кадра.
+   Терминал — зелёным, печатается; живые — костью, твёрдо; ремарка — курсивом, без метки ── */
+#dispatch { position: fixed; left: 50%; bottom: 16vh; transform: translateX(-50%); width: min(620px, 92vw);
+  z-index: 60; display: none; pointer-events: auto; cursor: pointer; }
+#dispatch.on { display: block; }
+#dispatch .ln { display: flex; gap: 12px; align-items: baseline; margin-top: 2px; padding: 4px 14px 5px;
+  background: rgba(13, 11, 10, 0.8); color: #D9CFB8; white-space: pre-line; transition: opacity .35s; }
+#dispatch .ln.old { opacity: 0.4; }
+#dispatch .who { flex: 0 0 82px; text-align: right; font: 7px var(--font-pixel); letter-spacing: 1px;
+  color: #8A8D8F; text-transform: uppercase; }
+#dispatch .tx { flex: 1; font: 16px/1.32 Literata, 'PT Serif', Georgia, serif; }
+#dispatch .ln.t .tx { font: 21px/1.05 'VT323', monospace; color: #3fae3f; letter-spacing: 0.02em; }
+#dispatch .ln.t .who { color: #3fae3f; }
+#dispatch .ln.r .tx { font-style: italic; color: #b0a284; font-size: 15px; }
+#dispatch .tx.typing::after { content: '▌'; animation: dispatchCaret 1s steps(1) infinite; }
+@keyframes dispatchCaret { 50% { opacity: 0; } }
 @media (max-width: 768px), (pointer: coarse) {
-  #form0 { padding: 18px 20px 16px; width: min(400px, 92vw); }
-  #entry-logo { font-size: 28px; }
-  #form0 .f0-item { font-size: 18px; min-height: 44px; }
-  #form0 .f0-seal { top: 12px; right: 12px; }
+  #dispatch { bottom: 20vh; }
+  #dispatch .who { flex-basis: 58px; font-size: 6px; }
+  #dispatch .tx { font-size: 14px; }
+  #dispatch .ln.t .tx { font-size: 18px; }
 }
-@media (max-height: 520px) {                 /* телефон боком */
-  #form0 { padding: 12px 18px 10px; }
-  #entry-logo { font-size: 22px; }
-  #form0 .f0-grif { margin-bottom: 6px; padding-bottom: 6px; }
-  #form0 .f0-item { min-height: 34px; font-size: 16px; }
-  #form0 .f0-foot { margin-top: 6px; font-size: 12px; }
-  #entry-mirror { display: none; }
-}
+@media (prefers-reduced-motion: reduce) { #dispatch .tx.typing::after { animation: none; } }

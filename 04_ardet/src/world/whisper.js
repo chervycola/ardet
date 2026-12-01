@@ -12,6 +12,7 @@
 import { t } from '../core/time.js';
 import { scaler } from '../render/scaler.js';
 import { redNoon } from './redNoon.js';
+import { tremble, ghostShift, flicker, ghostSeed, GHOST_A } from '../render/ghost.js';
 
 export const WHISPERS = {
   church: '...lasciate ogni speranza...',
@@ -20,24 +21,25 @@ export const WHISPERS = {
   luna_tag: '...занавески задёрни... светит же...',
   clock_board: '...который час?.. не говорят... ну и ладно...',
   kotlovan_well: '...ведро не забудь... пустое тоже нести...',
-  cross: '...круг не размыкается...',
+  cross: '...ещё круг... и домой...',
   raven: '...не корми с руки... он запомнит...',
   pizzeria: '...47 столов... welcome куда?...',
   radio: '...лента продолжает ехать...',
   junkyard: '...автопилот всё ещё едет...',
   train: '...трава у колёс не растёт...',
-  library: '...мох читает с полки 7-G...',
+  library: '...поставь на место... полка 7-G...',
   fountain: '...чума мутировала...',
   graffiti: '...потряси баллон... ещё стучит?...',
   basement: '...iä! iä!...',
-  campfire: '...огонь не помнит, что варил...',
+  campfire: '...что варили?.. не помню...',
   terminal: '...how can I help you today?...',
   // Источник: Андрей Платонов, «Чевенгур» / записные книжки — «без меня
   // народ неполный» (долг №9 каркаса v3: честность каталога).
   tent: '...без меня народ неполный...',
   vending: '...мериты... крути...',
   bus: '...учебная тревога повторяется...',
-  exit: '...блуждание — было общим...',
+  exit: '...плутали... все вместе...',
+  sazan: '...курорт... скоро...',
   crater: '...ни орла ни решки...',
   overpass: '...тебе не обязательно сегодня...',
   riverbed: '...вода помнит цвет...',
@@ -48,8 +50,8 @@ export const WHISPERS = {
   watchtower: '...prism... кто-то только что ушёл...',
   pit: '...братишка... покушать...',
   nocturnal: '......(тишина)......',
-  theater: '...одну сцену. одиннадцать лет...',
-  altar: '...приложи ладонь... мох ждал...',
+  theater: '...одну сцену... одиннадцать лет...',
+  altar: '...приложи ладонь... тёплый...',
   posterwall: '...выход был заперт снаружи...',
   banner: '...coming soon...',
   // ── PHILOSOPHY PHASE 1 / PACKAGE A + G ──
@@ -67,7 +69,7 @@ const HOLD = 90, FADE = 240;                    // дописал — посто
 const QUENCH = 80;                              // погашенный — выцветает за полторы
 const WET = 12;                                 // сколько шагов сохнут свежие чернила
 const DRY_A = 0.35, WET_A = 0.3, NIB_A = 0.75;  // сухое, свежее сверху, кончик
-const COOLDOWN = 10800;                         // ~3 минуты между шёпотами
+const COOLDOWN = 21600;                         // ~6 минут между шёпотами (слово автора 23.11: пасхалки вполовину реже)
 
 let whisper = { text: '', x: 0, y: 0, t0: 0, prep: null };
 let lastWhisperEnd = 0;
@@ -109,6 +111,11 @@ export function clear() {
   lastWhisperEnd = t;
 }
 
+// услышанное (world/heard.js — мысли на сцене театра): ловушку ставит main.js
+let heardHook = null;
+export function setHeardHook(fn) { heardHook = typeof fn === 'function' ? fn : null; }
+export function noteWhisperHeard(id, loc) { if (heardHook) heardHook('w', id, loc); }
+
 // litAt(x, y) — ночью: светит ли тут чужой свет (уголь в груди не в счёт);
 // null — день, свет не нужен
 export function check(player, locations, litAt = null) {
@@ -124,6 +131,7 @@ export function check(player, locations, litAt = null) {
       // ночью шёпоты живут только у света: в темноте мир не отвечает
       if (litAt && !l.light && !litAt(l.x + l.w / 2, l.y + l.h / 2)) continue;
       whisper = { text: WHISPERS[l.id], x: l.x + l.w / 2, y: l.y - 10, t0: t, prep: null };
+      noteWhisperHeard(l.id, l);                 // начался рядом — услышан
       break;
     }
   }
@@ -216,8 +224,14 @@ export function penDraw(ctx, P, text, cx, sy, a, wrote, fade, nib = true) {
     P.sg.drawImage(P.full, c.x * P.s, c.y * P.s, P.s, P.s, c.x * P.s, c.y * P.s, P.s, P.s);
   }
   const s = P.s;
-  const x0 = Math.round((cx - P.wl / 2) * s) / s, y0 = Math.round((sy - P.base) * s) / s;
-  ctx.globalAlpha = Math.min(1, DRY_A * fade);       // речь гуще шёпота (fade > 1) — альфа сверх единицы холст бы пропустил
+  // слова без носителя — призрачные (render/ghost.js): позади бледный двойник, оттиск подрагивает
+  if (P.seed === undefined) P.seed = ghostSeed(text);
+  const [jx, jy] = tremble(P.seed), [gx, gy] = ghostShift(P.seed);
+  const x0 = Math.round((cx - P.wl / 2) * s) / s + jx, y0 = Math.round((sy - P.base) * s) / s + jy;
+  const dry = Math.min(1, DRY_A * fade);              // речь гуще шёпота (fade > 1) — альфа сверх единицы холст бы пропустил
+  ctx.globalAlpha = dry * GHOST_A;
+  ctx.drawImage(P.sheet, x0 - jx + gx, y0 - jy + gy, P.wl, P.sheet.height / s);
+  ctx.globalAlpha = dry * flicker(P.seed);
   ctx.drawImage(P.sheet, x0, y0, P.wl, P.sheet.height / s);
   for (let i = P.next - 1; i >= 0 && a - P.times[i] < WET; i--) {
     const c = P.cells[i];

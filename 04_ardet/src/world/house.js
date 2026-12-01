@@ -14,6 +14,7 @@
 // Дом — свой слой, как изнанка: своя карта (точки дома 0..HW × 0..HH), свой ход,
 // свои вещи с меню. Рисует render/house.js.
 // ═══════════════════════════════════════
+import { buildMailbox } from './folk.js';
 import { STREETS } from './town.js';
 
 export const HW = 232, HH = 122;                       // дом целиком
@@ -100,7 +101,7 @@ export const THINGS = [
   { id: 'h_boots', name: 'Ботинки', x: BOOTS.x - 7, y: BOOTS.gy - 8, w: 14, h: 10, at: [196, 102],
     look: 'Ботинки у порога. Стоптаны сильнее, чем помнишь.', shown: () => house.boots },   // канон
   { id: 'h_door', name: 'Дверь', x: DOOR.x0, y: FRONT.y0 - 8, w: DOOR.x1 - DOOR.x0, h: 14, at: [ENTRY.x, ENTRY.y],
-    look: 'Дверь на улицу. Не заперта.', useAction: 'house_exit', useLabel: '<i>⌂</i>ВЫЙТИ' },
+    look: 'Дверь на улицу. Не заперта.', stamp: 'выхода нет', useAction: 'house_exit', useLabel: '<i>⌂</i>ВЫЙТИ' },   // штамп окна осмотра — надпись над ручкой (слово автора 17.11)
 ];
 for (const th of THINGS) th.house = true;
 // вещи сейчас (ботинки — пока не обулся); окно — по времени суток
@@ -190,6 +191,7 @@ export function buildHouse(locations) {
   home = { id: 'wake_house', name: 'Дом', zone: 'quarter', x, y: gy - HOUSE_H, w: HOUSE_W, h: HOUSE_H, solid: true,
     look: OUT_LOOK, drawSelf: drawHouse, useAction: 'house_enter', useLabel: '<i>⌂</i>ВОЙТИ' };
   locations.push(home);
+  buildMailbox(locations, home);                 // почтовый ящик: извещение о неявке (народ мира, world/folk.js)
   return home;
 }
 export const wakeHouse = () => home;

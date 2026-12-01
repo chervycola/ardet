@@ -5,7 +5,8 @@ import { state } from '../core/state.js';
 import { lookText } from '../world/potemkin.js';
 import { redNoon, smear } from '../world/redNoon.js';
 import { events, E } from '../core/events.js';
-import { getPortrait, loadPortrait, loadAsset } from '../assets/loader.js';
+import { getPortrait, loadPortrait, loadAsset, loadPlace, placePath } from '../assets/loader.js';
+import { SEGMENTS } from '../content/ulitsa_db.js';
 import { t } from '../core/time.js';
 import { phaseAt, skyAt, dayIndex } from '../world/sky.js';
 import { fadeIn, scaleIn, slideUp } from './transitions.js';
@@ -15,10 +16,14 @@ import { useTexts } from '../world/useActions.js';
 import { paginate, pageMeasure } from './pages.js';
 import { STREAM } from './stream.js';
 import { placeStamp } from '../world/placeStamp.js';
+import { readThrough } from '../world/thread.js';
 import { hasSignature, signatureSVG } from './signature.js';
+import { hasReturned } from '../core/sessionMemory.js';
+import { opisState, opisLine, inscribe } from '../world/opis.js';
+import { nameOf, blankName, personOf, hearLine, withIntro } from '../world/names.js';
 
 // Special use-actions handled directly by main.js (not via useTexts)
-const SPECIAL_USE = new Set(['shop1', 'shop2', 'shop3', 'gates_pass', 'brainrot_enter', 'branch_plain', 'branch_back', 'well_crank', 'town_well_crank', 'under_up', 'under_ticket', 'under_call', 'under_fish', 'under_sign', 'under_herb', 'under_read', 'horizon_look', 'net_cert', 'net_mute', 'house_exit', 'house_enter']);
+const SPECIAL_USE = new Set(['sit_log', 'shop1', 'shop2', 'shop3', 'gates_pass', 'brainrot_enter', 'branch_plain', 'branch_back', 'well_crank', 'town_well_crank', 'under_up', 'under_ticket', 'under_call', 'under_fish', 'under_sign', 'under_herb', 'under_read', 'horizon_look', 'net_cert', 'net_mute', 'house_exit', 'house_enter']);
 
 // Does this location actually do something on «использовать»?
 // Mirrors the dispatch in main.js's 'location.use' handler — keep in sync.
@@ -26,7 +31,7 @@ function hasUseAction(loc) {
   if (loc.id === 'terminal') return true;
   if (loc.useShown && !loc.useShown()) return false;   // пасхалка: действие проявляется не сразу (пифос — после шёпота)
   const key = loc.useAction || loc.id;
-  return SPECIAL_USE.has(key) || !!useTexts[key];
+  return SPECIAL_USE.has(key) || key.startsWith('lc_') || !!useTexts[key];   // lc_ — бумаги «Последнего пункта» (world/clauses.js)
 }
 
 // ── MENU (location interaction) ──
@@ -43,13 +48,14 @@ export const menuInscriptions = {
   h_journal: 'ни строки.',
   h_window: 'за стеклом — квартал.',
   campfire: 'огонь не спрашивает.',
-  jester_home: 'смеётся. потому что альтернатива.',
+  jester_home: 'некролог при себе. бумага горючая.',
+  firelog: 'место одно. пока сидишь — занято.',
   terminal: 'session expired. reconnect?',
-  sol_home: 'горит. без адресата.',
+  sol_home: 'смена: без сдачи. ночь: со слов.',
   vending: 'крути — получи мериты. цикл замкнут.',
   library: 'полка 3.14. не листай.',
   tent: 'без меня народ неполный.',
-  elder_home: 'сидит. счёт ведётся.',
+  elder_home: 'приёмные часы: все. очереди нет.',
   graffiti: 'СИСТЕМА МЕРТВА. ...НО СКИДКИ ЖИВЫ.',
   radio: 'i don\'t want to set the world on fire...',
   cross: 'amor fati. или нет.',
@@ -76,6 +82,7 @@ export const menuInscriptions = {
   carriage_89: 'здесь был вася.',
   metro_sealed: 'lasciate ogni sp…',
   park_freezer: 'ждёт лучших времён.',
+  sazan: 'укрытие с видом на море.',
   overpass: 'тишина — было общим. продано. органа нет.',
   riverbed: 'дед помнил реку. отец — ручей. сын — лужу. внук — пыль.',
   billboard: 'галочка — бог после бога.',
@@ -85,8 +92,8 @@ export const menuInscriptions = {
   watchtower: 'бинокль направлен внутрь.',
   pit: '...братишка...',
   nocturnal: 'тишина держит нити. нити держат тебя.',
-  nocturnal_home: 'молчит. звук не долетает.',
-  theater: 'выйди на сцену. зал полон.',
+  nocturnal_home: 'принял: прочерк. нажим сильный.',
+  theater: 'выйди на сцену. зал полон. зал — это ты.',
   altar: 'мох помнит. мох всегда помнил. теперь ты тоже.',
   posterwall: 'музыка не горит.',
   banner: '★ coming soon ★',
@@ -126,6 +133,10 @@ export function showMenu(loc) {
   const alt = loc.altNow ? loc.altNow() : null;
   altBtn.style.display = alt ? 'flex' : 'none';
   if (alt) altBtn.innerHTML = alt.label;
+  // сесть — своя строка меню, когда место это позволяет (сцена Театра Теней: world/stage.js)
+  const sitBtn = menuEl.querySelector('[data-a="sit"]');
+  const sit = loc.sitNow ? loc.sitNow() : null;
+  if (sitBtn) { sitBtn.style.display = sit ? 'flex' : 'none'; if (sit) sitBtn.innerHTML = sit.label; }
 
   // Position near last mouse position on desktop; mobile CSS handles centering.
   if (window.innerWidth > 768) {
@@ -155,6 +166,7 @@ export function menuActions(loc) {
   const acts = ['look'];
   if (hasUseAction(loc)) acts.push('use');
   if (loc.altNow && loc.altNow()) acts.push('alt');
+  if (loc.sitNow && loc.sitNow()) acts.push('sit');
   if (loc.npc) acts.push('talk');
   return acts;
 }
@@ -196,6 +208,10 @@ export function menuAction(action, direct = false) {
       hideMenu();
       events.emit('location.alt', loc);
       break;
+    case 'sit':
+      hideMenu();
+      events.emit('location.sit', loc);
+      break;
     case 'talk':
       if (loc.npc) {
         events.emit(E.NPC_TALK, loc.npc, loc);
@@ -216,19 +232,25 @@ let lookPages = [];
 let lookPageIdx = 0;
 let lookShownAt = 0;   // клик в ту же долю секунды, что открыл страницу, не листает её
 let lookTitle = '';   // заголовок окна: имя вещи или название действия («МОНЕТА», «Я НЕ РОБОТ»)
+let lookBlank = false;   // фигура, с которой не знакомы: вместо имени — пустая строка (world/names.js)
+// пустая строка под имя: в окне осмотра и в шапке протокола — линия, без букв
+const blankLine = () => { const s = document.createElement('span'); s.className = 'blank-name'; s.setAttribute('aria-label', 'имя не записано'); return s; };
 let lookInsc = '';    // надпись меню, когда меню пропущено (один клик): её не теряем — строка под заголовком
 let lookStamp = '';   // штамп места: «кольцо 6 · север · пар и тени» (world/placeStamp.js)
 // места, где канцелярия узнаёт руку странника: строка текста → подпись под ним
-const SIGN_SPOTS = [['Рука знакомая', 'подпись принявшего'], ['Второй ты узнаёшь', 'второй почерк']];
+const SIGN_SPOTS = [['Рука знакомая', 'подпись принявшего'], ['рука знакомая', 'подпись'], ['Подпись легла', 'подпись'], ['Второй ты узнаёшь', 'второй почерк']];
 let lookLoc = null;   // вещь, которую осматривают: F из осмотра — использовать её же
+let opisArm = 0;      // строка описи: первое нажатие (номер страницы + 1); второе — вписать; лист перевернул — сначала
 
 // direct — открыто мимо меню (одно действие, клавиша): надпись меню переходит в окно
 export function showLook(loc, direct = false) {
   state.transition('look');
-  lookTitle = (loc && loc.name) || '';
+  lookTitle = nameOf(loc);                        // имена — по знакомству (world/names.js)
+  lookBlank = blankName(loc);
   lookStamp = placeStamp(loc);
   lookInsc = direct && loc ? menuInscriptions[loc.id] || '' : '';
   lookLoc = activeLoc && activeLoc === loc ? loc : null;
+  opisArm = 0;
 
   const lookData = lookText(loc);
   const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
@@ -239,12 +261,61 @@ export function showLook(loc, direct = false) {
 
   lookEl.classList.add('on');
   scaleIn(lookEl, 250);
+  placeCard(loc);
 
   // Track observer viewing
   if (loc.npc && ['jester', 'sol', 'elder', 'nocturnal'].includes(loc.npc)) {
     events.emit(E.OBSERVER_MET, loc.npc);
   }
 }
+
+// ── ВКЛЕЙКА: картина места над справкой (вариант А, слово автора 25.10; weave/PLACES.md) ──
+// Оттиск 3:4 стоит над левым верхним углом окна осмотра и заходит на поле бумаги — заголовок
+// и текст не закрывает (справа вверху — радио и кнопки карты). Окно осмотра прокручивается (overflow), поэтому вклейка — отдельно,
+// по его рамке. Нет картины — нет вклейки; места над окном мало — тоже нет.
+let lpic = null, lpicKey = null;
+export function placeKey(loc) {
+  if (!loc) return null;
+  if (placePath(loc.id)) return loc.id;
+  if (loc.archDraw && loc.archRing && SEGMENTS[loc.archRing - 1]) {
+    const base = `${SEGMENTS[loc.archRing - 1].id}:${loc.archSide}:${loc.name}`;
+    const nth = loc.archNth > 1 ? `${base}#${loc.archNth}` : null;
+    return nth && placePath(nth) ? nth : placePath(base) ? base : null;
+  }
+  return null;
+}
+function placeCard(loc) {
+  lpicKey = placeKey(loc);
+  if (!lpic && typeof document !== 'undefined' && document.body) {
+    lpic = document.createElement('div'); lpic.id = 'lpic';
+    lpic.innerHTML = '<img alt="">';
+    document.body.appendChild(lpic);
+  }
+  if (!lpic) return;
+  lpic.style.display = 'none';
+  if (!lpicKey) return;
+  const key = lpicKey;
+  loadPlace(key).then(img => {
+    if (!img || lpicKey !== key || !lookEl.classList.contains('on')) return;
+    const im = lpic.querySelector && lpic.querySelector('img');
+    if (im) im.src = img.src;
+    placeCardFit();
+    setTimeout(placeCardFit, 270);                 // окно ещё раскрывается (scaleIn)
+  });
+}
+function placeCardFit() {
+  if (!lpic || !lpicKey || !lookEl.classList.contains('on') || !lookEl.getBoundingClientRect) return;
+  // заходит на поле бумаги, не до заголовка: глубина — по верхнему полю окна (минус поле вклейки)
+  const r = lookEl.getBoundingClientRect(), pad = parseFloat(getComputedStyle(lookEl).paddingTop) || 14, over = Math.max(0, pad - 14);
+  const h = Math.min(window.innerHeight * 0.34, 320, r.top - 10 + over);
+  if (h < 90) { lpic.style.display = 'none'; return; }
+  const w = Math.round(h * 0.75);
+  lpic.style.width = w + 'px'; lpic.style.height = Math.round(h) + 'px';
+  lpic.style.left = Math.round(r.left + 18) + 'px';   // слева: справа вверху — радио и кнопки карты
+  lpic.style.top = Math.round(r.top + over - h) + 'px';
+  lpic.style.display = 'block';
+}
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => placeCardFit());
 
 function renderLookPage() {
   const lt = document.getElementById('lt');
@@ -256,6 +327,7 @@ function renderLookPage() {
     lookEl.appendChild(ind);
   }
   lookShownAt = performance.now();
+  if (lpicKey) setTimeout(placeCardFit, 0);       // высота окна по странице — вклейку за ним
 
   let insc = document.getElementById('look-insc');
   if (!insc && lookEl && lt) {
@@ -270,14 +342,34 @@ function renderLookPage() {
     lt.after(stamp);
   }
 
+  // «В описи не значится» (world/opis.js): строка от руки — под штампом, не пункт меню
+  let opis = document.getElementById('look-opis');
+  if (!opis && lookEl && stamp) {
+    opis = document.createElement('div');
+    opis.id = 'look-opis';       // вид — style.css
+    stamp.after(opis);
+    opis.addEventListener('click', e => { if (performance.now() - lookShownAt >= 250 && opisPress()) e.stopPropagation(); });   // не нажалась — касание листает и закрывает, как вся бумага
+  }
+
   // красный полдень: мир перестаёт быть текстом — буквы точками, строки на месте
   const noon = redNoon.k > 0.5, blind = noon ? smear : (x => x);
-  lt.textContent = blind(lookTitle || (activeLoc ? activeLoc.name : ''));
+  const armed = opisArm === lookPageIdx + 1;
+  const ol = lookLoc ? opisLine(opisState(lookLoc, dayIndex(t)), armed) : null;
+  if (opis) {
+    opis.textContent = ol ? blind(ol.text) : '';
+    if (ol && ol.mine && !noon && hasSignature()) opis.insertAdjacentHTML('beforeend', signatureSVG(16));
+    opis.className = !ol ? '' : noon ? 'off' : ol.act && armed ? 'act arm' : ol.cls;
+    opis.style.display = ol ? 'block' : 'none';
+  }
+  if (lookBlank || (!lookTitle && blankName(activeLoc))) { lt.textContent = ''; lt.append(blankLine()); }
+  else lt.textContent = blind(lookTitle || (activeLoc ? nameOf(activeLoc) : ''));
   lb.textContent = blind(lookPages[lookPageIdx] || '');
   lb.classList.toggle('blind', noon);
   if (stamp) {
     stamp.textContent = blind(lookStamp);
     stamp.style.display = lookStamp ? 'inline-block' : 'none';
+    // своя печать вещи (дверь дома — «выхода нет») ставится крупно, поперёк текста осмотра (слово автора 22.11)
+    stamp.className = lookLoc && lookLoc.stamp ? 'big' : '';
   }
   // где текст говорит «рука знакомая», там и стоит рука странника (нить П1, ui/signature.js)
   let sign = document.getElementById('look-sign');
@@ -297,7 +389,7 @@ function renderLookPage() {
     // F — второе дело той же вещи: обойти знак, использовать, заговорить (клавиатура)
     const fine = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
     const f = fine && lookLoc ? nextWord(lookLoc) : '';
-    const fHint = f ? ' · F — ' + f : '';
+    const fHint = (f ? ' · F — ' + f : '') + (fine && ol && ol.act && !noon ? (armed ? ' · K — вписать' : ' · K — в опись') : '');
     if (lookPages.length > 1) {
       const isLast = lookPageIdx >= lookPages.length - 1;
       ind.textContent = (lookPageIdx + 1) + ' / ' + lookPages.length
@@ -308,6 +400,18 @@ function renderLookPage() {
       ind.style.display = 'block';
     }
   }
+}
+
+// строка описи: первое нажатие — спросить, второе — вписать (лишний клик по окну не вписывает)
+function opisPress() {
+  if (!lookLoc || redNoon.k > 0.5) return false;
+  const today = dayIndex(t), st = opisState(lookLoc, today);
+  if (!st || st.mine || !st.open) return false;
+  playClick();
+  if (opisArm !== lookPageIdx + 1) opisArm = lookPageIdx + 1;
+  else { opisArm = 0; if (inscribe(lookLoc, today)) events.emit('opis.inscribe', lookLoc); }
+  renderLookPage();
+  return true;
 }
 
 // подпись «использовать» у вещи на кнопке меню: обойти знак, обойти постройку или своё
@@ -339,9 +443,12 @@ export function advanceOrCloseLook() {
 
 export function closeLook() {
   lookEl.classList.remove('on');
+  lpicKey = null;
+  if (lpic) lpic.style.display = 'none';
   state.transition('game');
   activeLoc = null;
   lookLoc = null;
+  opisArm = 0;
   lookInsc = '';
   lookPages = [];
   lookPageIdx = 0;
@@ -360,7 +467,9 @@ export function startDialogue(loc) {
   }
 
   dlgLoc = loc;
-  dlgLines = loc.talkLines;
+  dlgLines = (loc.talkLinesReturn && hasReturned()) ? loc.talkLinesReturn
+    : (loc.talkLinesSecond && readThrough(loc.npc)) ? loc.talkLinesSecond : loc.talkLines;   // второй разговор — свои реплики
+  dlgLines = withIntro(loc.npc, dlgLines, loc.talkLines);   // не знакомы — представится и во втором разговоре
   dlgIndex = 0;
   state.transition('dialogue');
   dlgEl.classList.add('on');
@@ -372,7 +481,8 @@ export function startDialogue(loc) {
 // оттиски-портреты»). Картины нет — нет и рамки: пустой прямоугольник читался как
 // недогрузка (weave/ROADMAP Г1). Пришла позже, чем открылся разговор, — встаёт сразу.
 // Рисуется в точках экрана (рамка × плотность экрана), с мягким уменьшением: картина
-// большая (1024×1280), рамка — 168×210.
+// большая (1024×1280), рамка — до 420×525 и выходит над бумагой в сцену (style.css #dp).
+// Размер — по раскладке, не по экранной коробке: оттиск чуть повёрнут.
 function drawPortrait(npcId) {
   const c = document.getElementById('dpc'), frame = document.getElementById('dp');
   if (!c) return;
@@ -382,9 +492,8 @@ function drawPortrait(npcId) {
     loadPortrait(npcId).then(im => { if (im && dlgLoc && dlgLoc.npc === npcId) drawPortrait(npcId); });
     return;
   }
-  const box = c.getBoundingClientRect();
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const W = Math.max(1, Math.round((box.width || 168) * dpr)), H = Math.max(1, Math.round((box.height || 210) * dpr));
+  const W = Math.max(1, Math.round((c.offsetWidth || 168) * dpr)), H = Math.max(1, Math.round((c.offsetHeight || 210) * dpr));
   if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, W, H);
@@ -416,9 +525,12 @@ function typeLine() {
   const optsEl = document.getElementById('do');
 
   if (dlgLoc) {
+    // представилась этой репликой — имя записывается в шапку сейчас же (world/names.js)
+    if (hearLine(dlgLoc.npc, dlgLines[dlgIndex])) events.emit('names.heard', dlgLoc.npc);
     nameEl.innerHTML = '';
     const who = document.createElement('span'), when = document.createElement('span');
-    who.className = 'dn-who'; who.textContent = 'Протокол беседы · ' + (dlgLoc.talkName || dlgLoc.name || '');
+    who.className = 'dn-who'; who.textContent = 'Протокол беседы · ' + (personOf(dlgLoc) ? nameOf(dlgLoc) : (dlgLoc.talkName || nameOf(dlgLoc)));
+    if (blankName(dlgLoc)) who.append(blankLine());
     when.className = 'dn-when'; when.textContent = protocolWhen(skyAt(phaseAt(t)).name, dayIndex(t) + 1);
     nameEl.append(who, when);
     drawPortrait(dlgLoc.npc);
@@ -451,6 +563,7 @@ export function closeDialogue() {
   state.transition('game');
   if (dlgLoc && dlgLoc.npc) {
     events.emit(E.NPC_TALK, dlgLoc.npc, dlgLoc);
+    if (dlgLines.length && dlgIndex >= dlgLines.length - 1) events.emit('dialogue.done', dlgLoc.npc);   // дочитан до конца (канал машиниста — world/dispatch.js)
   }
   dlgLoc = null;
   dlgLines = [];
@@ -516,6 +629,8 @@ export function initUI() {
       const btn = document.querySelector('#do button');     // «Продолжить…» или «Уйти»
       if (btn) { e.preventDefault(); btn.click(); }
     }
+    // K (Л) — в опись: строка под штампом (world/opis.js)
+    if (e.code === 'KeyK' && state.is('look') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && opisPress()) { e.preventDefault(); return; }
     // E — осмотреть, F — использовать (обойти, заговорить): в меню и из окна осмотра.
     // По месту клавиши, не по букве: в русской раскладке те же У и А
     const k = e.code === 'KeyE' ? 'look' : e.code === 'KeyF' ? 'use' : null;

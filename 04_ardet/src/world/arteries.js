@@ -189,7 +189,7 @@ export function riverCarve(x, y) {
 
 // ── замыслы ──
 // точка обхода на кольцевом расстоянии D (догоняем рваную границу по нормали)
-function rimAt(f, D) {
+export function rimAt(f, D) {
   const p = rimPoint(f * rimPerim(D), D);
   let x = p.x, y = p.y;
   for (let k = 0; k < 5; k++) { const e = D - warpedDist(x, y); x += p.nx * e; y += p.ny * e; }
@@ -254,7 +254,13 @@ function riverD() {
     return R0 + lo + f;
   };
 }
+// замысел реки — от постоянных диска: считается раз (им пользуются и места клеток, и трассировщик)
+let RIVER_IDEAL = null;
 function riverIdeal() {
+  if (!RIVER_IDEAL) RIVER_IDEAL = riverIdealCalc();
+  return RIVER_IDEAL.map(p => ({ x: p.x, y: p.y }));
+}
+function riverIdealCalc() {
   const f0 = seamFrac(['south', 'west'], R0) + 0.012, Dof = riverD(), out = [];
   const N = 2000, LEN = 9000 * rimPerim((R0 + R1) / 2) / 15375;       // меандр — в точках земли, а не в долях оборота
   for (let k = 0; k <= N; k++) {
@@ -268,15 +274,23 @@ function riverIdeal() {
   return out;
 }
 // дуга на кольце n от дороги стороны A до дороги стороны B по часовой
-function arcIdeal(D, from, to, full) {
+function arcIdeal(D, from, to, full, step = 6) {
   const fs = rimFrac(from.x, from.y, D);
   let fe = full ? fs + 1 : rimFrac(to.x, to.y, D);
   if (fe <= fs) fe += 1;
-  const out = [], n = Math.ceil((fe - fs) * rimPerim(D) / 6);
+  const out = [], n = Math.ceil((fe - fs) * rimPerim(D) / step);
   for (let k = 0; k <= n; k++) { const p = rimAt(fs + (fe - fs) * k / n, D); out.push({ x: p.x, y: p.y }); }
   out[0] = { x: from.x, y: from.y };
   if (!full) out[out.length - 1] = { x: to.x, y: to.y };
   return out;
+}
+// замыслы реки и дуг — до построек (world/geoplace.js: что стоит у воды и у пути, встаёт к ним;
+// трассировщик потом обходит постройки рядом, не уходя далеко). Дуга примыкает к тропе стороны
+// на своём D; у равнины — к середине её возможных углов
+export const idealRiver = () => riverIdeal();
+export function idealArcs() {
+  const at = (side, D) => side === 'plain' ? plainIdeal(0.5)[Math.round(D / 6)] : trailPoint(side, D);
+  return ARCS.map(A => ({ id: A.id, n: A.n, name: A.name, D: A.D, pts: arcIdeal(A.D, at(A.from, A.D), at(A.to, A.D), A.full, 24) }));   // замысел — точкой через 24
 }
 // линия неба: вдоль дороги, сбоку, в off точках (по глубине — сжато)
 function skyIdeal(road, off) {

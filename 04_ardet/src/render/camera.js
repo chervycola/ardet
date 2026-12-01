@@ -10,16 +10,46 @@ export const camera = {
   targetY: 0,
   shakeT: 0,
   smoothing: 0.055,
+  // «Сел — кадр встал» (разбор KRZ, weave/KRZ_2026-11-21.md): сидящему кадр ставится вручную —
+  // камера за 2–3 с переезжает в точку и стоит, пока он сидит; встал — снова следит
+  held: null,
+  holdSmoothing: 0.025,
+  hold(worldX, worldY) { this.held = { x: worldX, y: worldY }; },
+  // встал — камера возвращается к фигуре так же плавно, как вставала в кадр (полторы секунды разгона)
+  ease: 0,
+  release() { if (this.held) this.ease = 90; this.held = null; },
 
   follow(worldX, worldY) {
-    this.targetX = worldX - scaler.vw / 2;
-    this.targetY = worldY - scaler.vh / 2;
+    const p = this.held || { x: worldX, y: worldY };
+    this.targetX = p.x - scaler.vw / 2;
+    this.targetY = p.y - scaler.vh / 2;
+  },
+
+  // взгляд вверх у доминанты (слово автора 25.11: «сделай объекты больше»): доминанта выше кадра, и
+  // у подножия кадр поднимается — насколько можно, не выпуская странника из нижней части кадра;
+  // отошёл вбок или вглубь — опускается. boxes — { archX, archGy, w, h }; ноги — feetX, feetY
+  lookUp(boxes, feetX, feetY) {
+    if (this.held) return;
+    const vh = scaler.vh;
+    let best = this.targetY;
+    for (const b of boxes) {
+      const d = feetY - b.archGy;                                   // >0 — странник перед подножием
+      if (d < -6 || d > 220) continue;
+      const side = Math.abs(feetX - b.archX) - b.w / 2;
+      const k = side <= 0 ? 1 : side >= 120 ? 0 : 1 - side / 120;   // вбок — плавно на нет
+      const k2 = d <= 60 ? 1 : 1 - (d - 60) / 160;                  // вглубь — тоже
+      const want = Math.max(feetY - vh + 34, Math.min(this.targetY, b.archGy - b.h - 10));
+      best = Math.min(best, this.targetY + (want - this.targetY) * k * k2);
+    }
+    this.targetY = best;
   },
 
   update() {
     // Smooth follow
-    this.x += (this.targetX - this.x) * this.smoothing;
-    this.y += (this.targetY - this.y) * this.smoothing;
+    const k = this.held ? this.holdSmoothing
+      : this.ease > 0 ? this.smoothing - (this.smoothing - this.holdSmoothing) * (this.ease-- / 90) : this.smoothing;
+    this.x += (this.targetX - this.x) * k;
+    this.y += (this.targetY - this.y) * k;
 
     // Screen shake
     if (this.shakeT > 0) {

@@ -11,12 +11,22 @@
 //  · Записка — у ног, наверху; не чаще раза в минуту (и 10 в сутки — решает база).
 //    Подгружаются в 700 точках вокруг; ушёл дальше — подгрузить заново; оставленная
 //    рядом сейчас — видна сразу.
+//  · Стоянки за огнём (world/stands.js) — так же рамкой в 700 точек, пока стоишь за огнём;
+//    своя уходит в базу (stand_leave). Отказ, лимит, «на отрезке довольно» — молча: своя
+//    остаётся в сохранении.
 // ═══════════════════════════════════════
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { localTransport } from './local.js';
 import { supabaseTransport } from './supabase.js';
 import { clean, dirty, SAY_MAX, NOTE_MAX } from './filter.js';
-import { fromOldGeo, toOldGeo } from '../world/disc.js';
+import { fromOldGeo, toOldGeo, RINGS_D, warpedDist } from '../world/disc.js';
+import { putNetStands, standsBox, markOwn } from '../world/stands.js';
+import { cutOf } from '../sprites/player.js';
+import { isCut } from '../sprites/wardrobe.js';
+
+const FACES = ['S', 'N', 'E', 'W'];
+// крой из чужой вести: только известный, не ключ прототипа
+const lookOf = c => (isCut(c) ? c : undefined);
 
 // Кольца стали просторнее (geo 2, world/disc.js): записки новой геометрии лежат в базе
 // со сдвигом по x — прежние клиенты их не видят и не путают; прежние записки ищутся
@@ -43,6 +53,7 @@ export const net = {
   muted: new Set(),
   gone: new Set(),        // записки, на которые пожаловался: у себя их больше не видно
   t: 0, sent: -1e9, sentPos: null, last: null, saidAt: -1e9, notedAt: -1e9, fetched: null, fetching: false,
+  standsAt: null, standsFetching: false,   // стоянки: где подгружены, идёт ли подгрузка
 };
 
 function tabId() {
@@ -67,12 +78,13 @@ export async function startNet(T = null) {
   try { for (const k of JSON.parse(localStorage.getItem(GONE_KEY) || '[]')) net.gone.add(k); } catch (e) {}
   net.T.on('pos', m => {
     const o = net.others.get(m.id);
-    if (!o) { net.others.set(m.id, { x: m.x, y: m.y, tx: m.x, ty: m.y, rx: m.x, ry: m.y, vx: 0, vy: 0, layer: m.layer, dir: m.dir || 1, moving: !!m.moving, look: !!m.look, sit: m.sit ? 1 : 0, sitK: m.sit ? 1 : 0, heard: net.t }); return; }
+    const cut = lookOf(m.cut), face = FACES.includes(m.face) ? m.face : undefined;   // чужой клиент мог прислать что угодно
+    if (!o) { net.others.set(m.id, { x: m.x, y: m.y, tx: m.x, ty: m.y, rx: m.x, ry: m.y, vx: 0, vy: 0, layer: m.layer, dir: m.dir || 1, moving: !!m.moving, look: !!m.look, sit: m.sit ? 1 : 0, sitK: m.sit ? 1 : 0, cut, face, heard: net.t }); return; }
     const jump = o.layer !== m.layer || Math.hypot(o.x - m.x, o.y - m.y) > 400, dt = Math.max(1, net.t - o.heard);
     if (jump) { o.x = m.x; o.y = m.y; }                          // спустился, поднялся, переехал — там и стоит
     // идёт — куда и как быстро, по двум последним точкам: между вестями шаг досчитывается
     o.vx = m.moving && !jump ? (m.x - o.rx) / dt : 0; o.vy = m.moving && !jump ? (m.y - o.ry) / dt : 0;
-    Object.assign(o, { tx: m.x, ty: m.y, rx: m.x, ry: m.y, layer: m.layer, dir: m.dir || o.dir, moving: !!m.moving, look: !!m.look, sit: m.sit ? 1 : 0, heard: net.t });
+    Object.assign(o, { tx: m.x, ty: m.y, rx: m.x, ry: m.y, layer: m.layer, dir: m.dir || o.dir, moving: !!m.moving, look: !!m.look, sit: m.sit ? 1 : 0, cut, face: face || o.face, heard: net.t });
   });
   net.T.on('say', m => {
     const o = net.others.get(m.id), text = clean(m.text, SAY_MAX);
@@ -104,10 +116,11 @@ export function stepNet(p, layer) {
   net.t++;
   if (!net.on) return;
   // ладонь козырьком и «сел смотреть» — тоже видно другим (за кольцом)
-  const me = { x: Math.round(p.x + 6), y: Math.round(p.y + 23), layer, dir: p.dir || 1, moving: !!p.moving, look: !!p.visor, sit: (p.sit || 0) > 0.5 ? 1 : 0 };
+  // во что одет и куда смотрит — тоже: чужие видят твой крой и твой оборот (sprites/wardrobe.js)
+  const me = { x: Math.round(p.x + 6), y: Math.round(p.y + 23), layer, dir: p.dir || 1, moving: !!p.moving, look: !!p.visor, sit: (p.sit || 0) > 0.5 ? 1 : 0, cut: cutOf(p), face: FACES.includes(p.face) ? p.face : 'S' };
   // весть — когда сдвинулся с посланной точки; встал или пошёл — сразу; стоишь — изредка: «я тут»
   const S = net.sentPos, gap = net.t - net.sent;
-  const turned = S && (S.moving !== me.moving || S.look !== me.look || S.sit !== me.sit), moved = !S || S.layer !== layer || Math.hypot(me.x - S.x, me.y - S.y) > 1;
+  const turned = S && (S.moving !== me.moving || S.look !== me.look || S.sit !== me.sit || S.cut !== me.cut || S.face !== me.face), moved = !S || S.layer !== layer || Math.hypot(me.x - S.x, me.y - S.y) > 1;
   if ((moved && gap >= SEND_EVERY) || (turned && gap >= 4) || gap >= IDLE_EVERY) { net.T.sendPos(me); net.sent = net.t; net.sentPos = me; }
   net.last = me;
   for (const [k, o] of net.others) {
@@ -118,6 +131,31 @@ export function stepNet(p, layer) {
   }
   net.voices = net.voices.filter(v => net.t - v.t0 < VOICE_LIFE);
   if (layer === 'surface' && !net.fetching && (!net.fetched || Math.hypot(me.x - net.fetched.x, me.y - net.fetched.y) > FETCH_R / 2 || net.t - net.fetched.t > 3600)) fetchNotes(me);
+  const sa = net.standsAt;
+  if (layer === 'surface' && net.T.standsIn && !net.standsFetching && warpedDist(me.x, me.y) > RINGS_D
+    && (!sa || Math.hypot(me.x - sa.x, me.y - sa.y) > FETCH_R / 2 || net.t - sa.t > 3600)) fetchStands(me);
+}
+async function fetchStands(me) {
+  net.standsFetching = true;
+  net.standsAt = { x: me.x, y: me.y, t: net.t };
+  try { putNetStands(await net.T.standsIn(standsBox(me.x, me.y, FETCH_R)), me, 2 * FETCH_R); } catch (e) {}
+  net.standsFetching = false;
+}
+// своя стоянка — в базу; продлённая базой — та же, с её сроком. После падения — когда база
+// уже убавила прежние: иначе цепочка этого падения могла лечь раньше и попасть под убыль (ревью 17.11)
+let fallP = null;
+const FALL_WAIT = 8000;
+export async function netLeaveStand(s) {
+  if (!net.on || !net.T.addStand) return { error: 'off' };
+  if (fallP) { let t; await Promise.race([fallP, new Promise(r => { t = setTimeout(r, FALL_WAIT); })]); clearTimeout(t); }   // повисла — не ждать вечно
+  const r = await net.T.addStand(s);
+  if (r && !r.error) { putNetStands([r]); markOwn(r); }   // своя ли — по слову базы
+  return r || { error: 'net' };
+}
+// упал (предложение суда): база вдвое сокращает срок стоянок, где ты стоял последним, на этой стороне
+export function netStandFall(x, y) {
+  if (!net.on || !net.T.standFall) return;
+  const p = fallP = Promise.resolve(net.T.standFall({ x, y })).catch(() => {}).then(() => { if (fallP === p) fallP = null; });
 }
 async function fetchNotes(me) {
   net.fetching = true;
@@ -195,6 +233,7 @@ export const notesIn = (x0, y0, x1, y1) => [...net.notes.values()].filter(n => n
 // для проверок
 export function _resetNet() {
   if (net.T && net.on) net.T.stop();
-  Object.assign(net, { on: false, kind: null, T: null, t: 0, sent: -1e9, sentPos: null, last: null, saidAt: -1e9, notedAt: -1e9, fetched: null, fetching: false, voices: [] });
+  fallP = null;
+  Object.assign(net, { on: false, kind: null, T: null, t: 0, sent: -1e9, sentPos: null, last: null, saidAt: -1e9, notedAt: -1e9, fetched: null, fetching: false, standsAt: null, standsFetching: false, voices: [] });
   net.others.clear(); net.notes.clear(); net.muted.clear(); net.gone.clear();
 }

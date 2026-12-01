@@ -10,8 +10,10 @@ export const locations = [
   { id: 'campfire', name: 'Жертвенный костёр', x: 750, y: 780, w: 55, h: 50, zone: 'settlement',
     useAction: 'campfire_throw',
     light: { r: 95, color: [255, 100, 20], flicker: 0.15 } },
-  { id: 'jester_home', name: 'Шут', x: 810, y: 772, w: 18, h: 36, zone: 'settlement',
+  { id: 'jester_home', name: 'W', x: 810, y: 772, w: 18, h: 36, zone: 'settlement',
     npc: 'jester' },
+  { id: 'firelog', name: 'Бревно', x: 714, y: 822, w: 30, h: 8, zone: 'settlement',
+    useAction: 'sit_log', useLabel: '<i>⌂</i>СЕСТЬ' },
   { id: 'terminal', name: 'Ржавый терминал', x: 1000, y: 920, w: 50, h: 48, zone: 'settlement',
     useAction: 'terminal',
     solid: true, light: { r: 28, color: [120, 170, 60], flicker: 0.05 } },
@@ -38,7 +40,7 @@ export const locations = [
     solid: true, light: { r: 18, color: [138, 141, 143], flicker: 0.02 } },
   { id: 'posterwall', name: 'Стена афиш', x: 850, y: 680, w: 70, h: 50, zone: 'settlement',
     useAction: 'events',
-    light: { r: 14, color: [150, 146, 134], flicker: 0.03 } },
+    light: { r: 14, color: [150, 146, 134], flicker: 0 } },   // «все горят одинаково ровно»
   { id: 'riverbed', name: 'Высохшее русло', x: 900, y: 1050, w: 60, h: 30, zone: 'settlement',
     useAction: 'riverbed_dig',
     light: { r: 12, color: [61, 74, 58], flicker: 0.02 } },
@@ -56,7 +58,7 @@ export const locations = [
   // ── DEAD FOREST ──
   { id: 'radio', name: 'Радиовышка', x: 350, y: 250, w: 40, h: 80, zone: 'forest',
     useAction: 'radio_tune',
-    solid: true, light: { r: 22, color: [194, 59, 43], flicker: 0.3 } },
+    solid: true, light: { dx: 20, dy: -48, r: 22, color: [194, 59, 43], flicker: 0.3 } },   // огонь — на верхушке мачты (canon.js RADIO_TOP)
   { id: 'cross', name: 'Крест на холме', x: 700, y: 300, w: 30, h: 50, zone: 'forest',
     useAction: 'cross_push',
     light: { r: 14, color: [217, 207, 184], flicker: 0.02 } },
@@ -157,8 +159,9 @@ export const archEnsembles = ARCH.ensembles;
 import { captchaLocation } from './captcha.js';
 locations.push(captchaLocation);
 // ловушки взгляда: часы, рука, лужа, подсказка, верстовые столбы
-import { buildAiTraps } from './aitraps.js';
-buildAiTraps(locations);
+import { buildRecount } from './recount.js';
+import { buildActBoards } from './actBoards.js';
+buildRecount(locations);
 // нити: номерок 1889 → окно «до востребования»
 import { buildThreads } from './threads.js';
 buildThreads(locations);
@@ -180,6 +183,9 @@ buildBeyond(locations);
 // старые ходы с колец эпох (изнанка, волна 4): концы наверху — ставкирка, нилометр…
 import { buildOldways } from './oldways.js';
 buildOldways(locations);
+// гардероб: крои висят по местам — второе действие «надеть» (world/garments.js)
+import { hangGarments } from './garments.js';
+export const garmentPlaces = hangGarments(locations);
 
 // ── HYBRID FIRES — Los Angeles and San Francisco on the street ──
 // They are full burning landmarks, not just plaques: lit, animated, and
@@ -238,10 +244,40 @@ locations.push({
   light: { r: 105, color: [255, 90, 30], flicker: 0.2 },
 });
 
+// «Последний пункт»: шесть бумаг у своих якорей и очаг у дороги кольца 4 — когда все
+// чужие рамки уже стоят; без streetForm, поэтому проход глубины их не гасит (world/clauses.js)
+import { buildClauses } from './clauses.js';
+buildClauses(locations);
+
+// Тёплое озеро (world/lake.js): мостки, водозабор на острове, сброс у завода, щит, родник — до
+// прохода глубины: клетка держит свои пятнадцать позиций, в тень уходит дальняя табличка, а не вода
+import { buildLake, buildProps } from './lake.js';
+locations.push(...buildLake());
+buildProps();
+// путевая веха канала «странник — терминал» (world/dispatch.js): к востоку от поезда, за изгородью
+import { buildDispatchPost, buildForkStone } from './dispatch.js';
+import { isInSettlement } from './physics.js';
+locations.push(...buildDispatchPost(locations, isInSettlement));
+locations.push(...buildForkStone(locations));                   // камень на развилке — «Развилка»
+buildActBoards(locations);                     // акты — у южной тропы, на кольцах 6–9 (мягкая нить «куда дальше»): последними, чужих якорей не занимают
+// народ мира (пул FOLK, волна I): голоса — у табличек своих клеток, подшивка — в канцелярии (world/folk.js)
+import { buildFolk } from './folk.js';
+buildFolk(locations);
+// костёр Шута у кольца огня (world/jesterFire.js): южная тропа, у внутренней кромки огня
+import { buildJesterFire } from './jesterFire.js';
+buildJesterFire(locations);
+// пожарный щит № 1 — у выхода остальных дорог к огню (world/fireShields.js)
+import { buildFireShields } from './fireShields.js';
+buildFireShields(locations);
+// жители пула FOLK (волна III): фигура, вещь сцены, разговор; Дежурный — в изнанке (world/underside.js)
+import { buildResidents } from './folkResidents.js';
+buildResidents(locations);
+
 // проход глубины: на клетку — три громких и пятнадцать позиций на виду, прочее —
 // в тени, проступает вблизи (world/depth.js; weave/SCALE.md)
 import { passDepth } from './depth.js';
 export const depthPass = passDepth(locations, ARCH.ensembles);
+
 
 // Quick lookup by id
 export const locationById = {};
@@ -254,6 +290,10 @@ export function attachContent(looks, dialogues) {
     if (dialogues[loc.id]) {
       loc.talkLines = dialogues[loc.id];
       loc.talkName = loc.name;
+      // вторая встреча: после падения за край и пробуждения дома (ui.startDialogue)
+      if (dialogues[loc.id + '_return']) loc.talkLinesReturn = dialogues[loc.id + '_return'];
+      // второй разговор в том же пути — когда первый прочитан до конца (world/thread.js readThrough)
+      if (dialogues[loc.id + '_second']) loc.talkLinesSecond = dialogues[loc.id + '_second'];
     }
   }
 }

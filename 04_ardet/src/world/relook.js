@@ -1,8 +1,10 @@
 // ═══════════════════════════════════════
 // ПОВТОРНЫЙ ОСМОТР (weave/ROADMAP И8; слово автора 23.10): второй и следующие
 // осмотры вещи — точнее первого, вариант — по обстановке. Первый — всегда свой
-// текст вещи. Счёт осмотров, виденные варианты и тронутые вещи помнит
-// сохранение. Тексты — content/relooks.js; метки обстановки даёт main.js.
+// текст вещи. Когда все подходящие подробности виданы, осмотр возвращает первый
+// текст вещи (тот же, прочитанный после подробностей), и круг по ним начинается
+// заново; виденное при другой обстановке остаётся виденным. Счёт осмотров,
+// виденные варианты и тронутые вещи помнит сохранение. Тексты — content/relooks.js; метки обстановки даёт main.js.
 // ═══════════════════════════════════════
 import { RELOOKS } from '../content/relooks.js';
 
@@ -31,10 +33,24 @@ export function relookText(id, tags = new Set()) {
   list.forEach((v, i) => { if (!v.if || v.if.every(tg => T.has(tg))) fits.push(i); });
   if (!fits.length) return null;
   const seen = shown.get(id) || new Set();
-  const i = fits.find(k => !seen.has(k)) ?? fits[0];   // сперва — ещё не виденный
+  const i = fits.find(k => !seen.has(k));
+  if (i === undefined) {                                  // всё подходящее видано: первый текст, круг по нему заново
+    for (const k of fits) seen.delete(k);
+    if (seen.size) shown.set(id, seen); else shown.delete(id);
+    return null;
+  }
   seen.add(i);
   shown.set(id, seen);
   return list[i].text;
+}
+
+// метка снова свежая (сцена театра: новая посадка — пыль у трещины стёрта заново): варианты с этой
+// меткой — как не виденные, иначе цикл «всё видано — первый текст» съест новую подробность
+export function forgetTag(id, tag) {
+  const list = RELOOKS[id], seen = shown.get(id);
+  if (!list || !seen) return;
+  list.forEach((v, i) => { if ((v.if || []).includes(tag)) seen.delete(i); });
+  if (!seen.size) shown.delete(id);
 }
 
 export function saveRelook() {

@@ -6,7 +6,7 @@
 // callers know to render their fallback (the pixel sprite, an empty
 // frame, the void).
 // ═══════════════════════════════════════
-import { PORTRAITS, SCENES } from './manifest.js';
+import { PORTRAITS, SCENES, PLACES } from './manifest.js';
 
 const cache = new Map();        // path → Image | null (null = known missing)
 const pending = new Map();      // path → Promise<Image|null>
@@ -44,6 +44,26 @@ function probe(path) {
   return p;
 }
 
+// почему картины нет: какие адреса пробовали и что ответил сервер (статус, тип) — для заглавной
+// и консоли; на хостинге без DevTools видно, лежит ли файл там, где его ищет страница
+export async function whyMissing(path) {
+  const out = [];
+  for (const b of bases()) {
+    let url = b + path;
+    try { url = new URL(url, location.href).href; } catch (e) { /* без location — как есть */ }
+    if (out.some(o => o.url === url)) continue;
+    let r = null;
+    try {
+      r = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+      if (r.status === 405 || r.status === 501) r = await fetch(url, { cache: 'no-store' });
+    } catch (e) { out.push({ url, status: 'сеть: ' + (e && e.message || e) }); continue; }
+    let size = +r.headers.get('content-length') || 0;
+    if (r.ok && !size) try { size = (await (await fetch(url, { cache: 'no-store' })).arrayBuffer()).byteLength; } catch (e) { /* размер неизвестен */ }
+    out.push({ url, status: r.status, type: r.headers.get('content-type') || '', size });
+  }
+  return out;
+}
+
 // Public: ask for a portrait by NPC id; returns Image|null synchronously
 // if already cached, or a Promise if it's the first request. Drawing
 // code can call get() and skip drawing when it's null.
@@ -62,6 +82,13 @@ export const loadAsset = path => probe(path);
 // то же, но дождаться: портрет пришёл позже, чем открылся разговор
 export function loadPortrait(npcId) {
   const path = PORTRAITS[npcId];
+  return path ? probe(path) : Promise.resolve(null);
+}
+
+// картина места для вклейки в осмотр: путь по ключу; null — нет такой (или ещё грузится — тогда Promise)
+export const placePath = key => (key && PLACES[key]) || null;
+export function loadPlace(key) {
+  const path = placePath(key);
   return path ? probe(path) : Promise.resolve(null);
 }
 

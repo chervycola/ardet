@@ -24,8 +24,14 @@
 //  · U7 «холодная жила», вход: подсобка парка закрытого праздника (неон, запад) — морозилка
 //    «ЖДЁТ ЛУЧШИХ ВРЕМЁН», пустая, иней на задней стенке стрелкой вниз; рядом гудит подстанция
 //    «ПРОЧЕЕ — 100%». От дна морозилки лаз спускается в жилу, к криосклепу «WD».
+//  · U8 «тоннели острова», вход: остров у входа в залив (сейчас, запад) — у таблички «остров
+//    с бункерами»; ворота тоннеля для катеров, вниз — тоннели острова, оттуда трубой — в
+//    бункер на всякий случай. На ходу на плато вилла; неподвижному взгляду — баннер на лесах.
 // ═══════════════════════════════════════
-import { TOWN, RINGS_D, OLD_OFF, ringAt, ringD, fromOldGeo, trailPoint } from './disc.js';
+import { TOWN, OLD_OFF, ringAt, fromOldGeo, trailPoint } from './disc.js';
+import { sideAt } from './relief.js';
+import { sectorPoint, ringDepth } from './geoplace.js';
+import { revealOf } from './potemkin.js';
 // запасное место (если всё занято) — в прежней раскладке: от углов прежнего городка, на чтении — по долям колец
 const was = (dx, dy, ox = 0, oy = 0) => { const p = fromOldGeo(OLD_OFF + ox * 3000 + dx, OLD_OFF + oy * 1640 + dy); return { x: Math.round(p.x), gy: Math.round(p.y) }; };
 
@@ -33,13 +39,9 @@ const NI = '#0D0B0A', AS = '#8A8D8F';
 const K0 = '#15100c', K1 = '#241c14', K2 = '#2a2620', K3 = '#34302a';
 const BR2 = '#3a2818', L1 = '#c8b89a', L2 = '#b0a284', S1 = '#5e5e5d', S2 = '#33302e';
 const RUST = '#4a3420', RUST_L = '#6b4a2c', KV = '#C23B2B', B3 = '#3a1c14', D4 = '#34302a', D5 = '#3a3328';
-const SV = '#E28A3A', MG_D = '#2f372c', MG = '#3D4A3A', BO = '#D9CFB8', S0 = '#474442';
+const SV = '#E28A3A', MG_D = '#2f372c', MG = '#3D4A3A', BO = '#D9CFB8', S0 = '#474442', MG_L = '#4d5a49';
 const q = Math.round;
 const R = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
-const sideOf = (x, y) => {
-  const dn = TOWN.y0 - y, ds = y - TOWN.y1, dw = TOWN.x0 - x, de = x - TOWN.x1, m = Math.max(dn, ds, dw, de);
-  return m === ds ? 'south' : m === dn ? 'north' : m === dw ? 'west' : 'east';
-};
 
 // ── U1: нилометр — «сухая цистерна у бассейна» (канон: колодец со шкалой паводков,
 //    винтовая лестница вниз; отметки воды гуще книзу и обрываются) ──
@@ -75,47 +77,42 @@ function drawNilometer(ctx, loc) {
 const NILO_LOOK = 'Нилометр — сухая цистерна у бассейна. Колодец со шкалой паводков; по стене — винтовая лестница вниз. Река, которую он мерил, больше не поднимается.';
 
 // где встать месту w×h в клетке «кольцо n · сторона»: не на чужом дворе, не у табличек, не на
-// радиальной тропе; ближе к anchor (постройке-соседке по смыслу)
+// радиальной тропе; ближе к anchor (постройке или табличке — соседке по смыслу). Ищем вокруг
+// соседки, шире и шире: места колец стоят по истории (world/sites.js), не полосами у городка
 function placeIn(locations, n, side, w, h, anchor) {
-  const cands = [], R0 = ringD(n, 70), R1 = ringD(n, 170);
-  const box = side === 'south' ? [TOWN.x0 + 120, TOWN.x1 - 120, TOWN.y1 + R0, TOWN.y1 + R1]
-    : side === 'north' ? [TOWN.x0 + 120, TOWN.x1 - 120, TOWN.y0 - R1, TOWN.y0 - R0]
-    : side === 'west' ? [TOWN.x0 - R1, TOWN.x0 - R0, TOWN.y0 + 120, TOWN.y1 - 60]
-    : side === 'plain' ? [TOWN.x1, TOWN.x1 + R1, TOWN.y0 - R1, TOWN.y0]
-    : [TOWN.x1 + R0, TOWN.x1 + R1, TOWN.y0 + 120, TOWN.y1 - 60];
-  // соседи — только те, что могут задеть рамку поиска (кольца просторны: мест много, рамка большая)
-  const near = locations.filter(l => l.x < box[1] + w + 80 && l.x + l.w > box[0] - 80 && l.y < box[3] + 80 && l.y + l.h > box[2] - h - 80);
-  const arch = near.filter(l => l.archDraw), small = near.filter(l => !l.archDraw);
-  // радиальная тропа своей стороны: точки через 10, рядом с местом — по её же расстоянию от городка
-  const ts = side === 'plain' ? 'north' : side, TP = [];
-  for (let d = 0; d <= RINGS_D + 100; d += 10) TP.push(trailPoint(ts, d));
+  const c = anchor ? { x: anchor.archX ?? anchor.x + anchor.w / 2, y: anchor.archGy ?? anchor.y + anchor.h } : (() => { const p = sectorPoint(side, 0.5, ringDepth(n, 0.5)); return { x: p.x, y: p.y }; })();
+  const ts = side === 'plain' ? null : side;
   const onTrail = (cx, gy) => {
-    const d = ts === 'south' ? gy - TOWN.y1 : ts === 'north' ? TOWN.y0 - gy : ts === 'east' ? cx - TOWN.x1 : TOWN.x0 - cx, r = ts === 'south' || ts === 'north' ? 40 : 60;
-    for (let i = Math.max(0, Math.floor((d - r) / 10)); i <= Math.min(TP.length - 1, Math.ceil((d + r) / 10)); i++) {
-      const p = TP[i];
-      if (Math.abs(p.x - cx) < 60 && Math.abs(p.y - gy) < 40) return true;
+    if (!ts) return false;
+    const d = ts === 'south' ? gy - TOWN.y1 : ts === 'north' ? TOWN.y0 - gy : ts === 'east' ? cx - TOWN.x1 : TOWN.x0 - cx;
+    if (d < 0) return false;
+    const p = trailPoint(ts, d);
+    return Math.abs(p.x - cx) < 60 && Math.abs(p.y - gy) < 40;
+  };
+  for (const R of [260, 520, 900, 1500]) {
+    const near = locations.filter(l => Math.abs(l.x + l.w / 2 - c.x) < R + w + 120 && Math.abs(l.y + l.h - c.y) < R + h + 120);
+    const arch = near.filter(l => l.archDraw), small = near.filter(l => !l.archDraw);
+    const busy = (x0, gy) => {
+      const x1 = x0 + w, y0 = gy - h;
+      if (arch.some(l => x1 > l.x - 60 && x0 < l.x + l.w + 60 && gy > l.y - 10 && y0 < l.y + l.h + 50)) return true;
+      if (small.some(l => x1 > l.x - 36 && x0 < l.x + l.w + 36 && gy > l.y - 30 && y0 < l.y + l.h + 30)) return true;
+      return onTrail(x0 + w / 2, gy);
+    };
+    // от ближних к дальним: первое подходящее и есть ближайшее
+    const offs = [];
+    for (let dx = -R; dx <= R; dx += 12) for (let dy = -R; dy <= R; dy += 10) offs.push([dx, dy, Math.hypot(dx, dy)]);
+    offs.sort((a, b) => a[2] - b[2]);
+    for (const [dx, dy] of offs) {
+      const x = Math.round(c.x + dx - w / 2), gy = Math.round(c.y + dy);
+      if (busy(x, gy)) continue;
+      if ([x + 3, x + w / 2, x + w - 3].every(px => ringAt(px, gy) === n && sideAt(px, gy) === side)) return { x, gy, d: Math.hypot(dx, dy) };
     }
-    return false;
-  };
-  const busy = (x0, gy) => {
-    const x1 = x0 + w, y0 = gy - h;
-    if (arch.some(l => x1 > l.x - 60 && x0 < l.x + l.w + 60 && gy > l.y - 10 && y0 < l.y + l.h + 50)) return true;
-    if (small.some(l => x1 > l.x - 36 && x0 < l.x + l.w + 36 && gy > l.y - 30 && y0 < l.y + l.h + 30)) return true;
-    return onTrail(x0 + w / 2, gy);
-  };
-  // равнина — дуга у северо-восточного угла: середина дуги, не к её краям
-  const inSide = (x, y) => side !== 'plain' ? sideOf(x, y) === side
-    : x > TOWN.x1 && y < TOWN.y0 && Math.atan2(TOWN.y0 - y, x - TOWN.x1) > 0.15 * Math.PI && Math.atan2(TOWN.y0 - y, x - TOWN.x1) < 0.35 * Math.PI;
-  const ax = anchor ? anchor.archX ?? anchor.x + anchor.w / 2 : 0, ay = anchor ? anchor.archGy ?? anchor.y + anchor.h : 0;
-  for (let x = box[0]; x < box[1]; x += 12) for (let gy = box[2]; gy <= box[3]; gy += 10) {
-    if (ringAt(x + w / 2, gy) !== n || !inSide(x + w / 2, gy) || busy(x, gy)) continue;
-    cands.push({ x, gy, d: anchor ? Math.hypot(x + w / 2 - ax, gy - ay) : 0 });
   }
-  cands.sort((a, b) => a.d - b.d);
-  return cands[0] || null;
+  return null;
 }
-const archOf = (locations, ring, side, name, nearX) => locations.filter(l => l.archDraw && l.archRing === ring && l.archSide === side && l.name === name)
-  .sort((a, b) => Math.abs(a.archX - nearX) - Math.abs(b.archX - nearX))[0] || null;
+// копия постройки с ходом — первая (#1): номер постоянный, текст хода — её (content/arch_ids.js)
+const archOf = (locations, ring, side, name) => locations.filter(l => l.archDraw && l.archRing === ring && l.archSide === side && l.name === name)
+  .sort((a, b) => (a.archNth || 1) - (b.archNth || 1))[0] || null;
 
 // ── U2: красная колоннада — «дорога вглубь, между колоннами прилавки первой витрины; тень
 //    портика расчерчена на платные полосы; в глубине — тёмная дверь» (канон) ──
@@ -312,16 +309,153 @@ function drawFreezerShed(ctx, loc, t) {
 }
 const FREEZER_LOOK = 'Подсобка парка: морозилка «ЖДЁТ ЛУЧШИХ ВРЕМЁН», пустая; на крышке круглые следы от бутылок. Рядом гудит подстанция: «ПАРК — 0% · ОСВЕЩЕНИЕ — 0% · ПРОЧЕЕ — 100%», «прочее» кем-то подчёркнуто; стрелка счётчика крутится. На крыше подсобки — иней.';
 
-let nilometer = null, stave = null, colonnade = null, cathedral = null, gaslamp = null, hatch = null, cellar = null, carriage = null, metro = null, freezer = null;
+// ── U8, вход: остров у входа в залив (сейчас, запад) — у таблички «остров с бункерами»:
+//    «Был военной базой: бетон, тоннели, бункеры… На причале табличка — свежее всего на
+//    острове: «КУРОРТ. СКОРО»» (cover_layer.js). По справке (weave/UNDERGROUND.md, U8):
+//    купола дотов — около трёх тысяч, тоннели (ворота для катеров — «говорят»); статус
+//    стратегической инвестиции, разрешений на стройку не выдано — курорта нет, есть
+//    рендер. Рисунок: скала известняка, маквис, купола дотов с щелью амбразуры, ворота
+//    тоннеля у воды, причал посредине (сюда выходит лестница снизу), маяк на плато. На ходу
+//    на плато — белая вилла с бассейном; неподвижному взгляду — баннер на лесах, угол
+//    оторван, под ним амбразура (шов). Маяк — четыре вспышки за пятнадцать секунд. Свет слева ──
+const ZW_ = 112, ZH_ = 74;
+const hz = (a, b, s) => worn(a * 31 + s, b * 17 + s * 7);
+function szTop(x) {                                                      // верх скалы над урезом, по x (вода — до 7)
+  if (x < 4 || x > 107) return 0;
+  if (x < 10) return 9 + (x - 4) * 1.4;
+  if (x < 32) return 17 + (x - 10) * 0.9;
+  if (x < 96) return 37 + (hz(x >> 2, 1, 701) < 0.3 ? 1 : 0);
+  return 37 - (x - 96) * 2.2;
+}
+function szDome(P, cx, by, small) {                                      // дот: сборный купол, щель, воротник в земле
+  const rows = small ? [3, 5, 7, 7, 7] : [5, 9, 11, 11, 13];
+  rows.forEach((w, j) => { const y = by - rows.length + j, x0 = cx - (w >> 1); for (let i = 0; i < w; i++) P(x0 + i, y, 1, 1, j === 0 ? (i < w / 2 ? S1 : S0) : i < 2 ? S1 : i > w - 3 ? S2 : S0); });
+  P(cx - (rows[0] >> 1), by - rows.length, rows[0] >> 1, 1, L2);
+  P(cx - (small ? 1 : 2), by - 2, small ? 3 : 5, 1, NI);
+  P(cx - (rows[rows.length - 1] >> 1), by, rows[rows.length - 1], 1, K1);
+  P(cx + (small ? 1 : 3), by - rows.length - 1, 2, 1, MG);              // трава на макушке
+}
+const vn = (x, v, sc, sd) => { const gx = x / sc, gv = v / sc, ix = Math.floor(gx), iv = Math.floor(gv), fx = gx - ix, fv = gv - iv;
+  return (hz(ix, iv, sd) * (1 - fx) + hz(ix + 1, iv, sd) * fx) * (1 - fv) + (hz(ix, iv + 1, sd) * (1 - fx) + hz(ix + 1, iv + 1, sd) * fx) * fv; };
+function sazanBody(ctx, x0, y0, seam) {
+  const P = (xx, yy, w, h, c) => R(ctx, x0 + xx, y0 + yy, w, h, c), Y = v => ZH_ - 1 - v;
+  // ── вода у подножия: стоит, редкая рябь ──
+  for (let v = 0; v < 8; v++) for (let x = 0; x < ZW_; x++) P(x, Y(v), 1, 1, hz(x, v, 703) < 0.1 ? MG_D : v > 5 ? K1 : K0);
+  for (let k = 0; k < 18; k++) P(1 + q(hz(k, 1, 705) * 106), Y(1 + (k % 6)), 2 + (k % 3), 1, k % 4 ? MG : MG_D);   // рябь
+  for (let x = 4; x < 108; x++) if (szTop(x) > 0) P(x, Y(7), 1, 1, hz(x, 9, 707) < 0.5 ? AS : S1);   // пена у скалы
+  // ── скала: массивы рельефа — кромка каждого к свету, правый край в тень; мыс справа — в тени ──
+  const hf = (x, v) => vn(x, v * 1.7, 11, 721) * 0.75 + vn(x, v * 1.7, 5, 723) * 0.25;
+  const band = (x, v) => Math.floor((hf(x, v) + v * 0.008) * 3.5);
+  for (let x = 0; x < ZW_; x++) {
+    const top = q(szTop(x));
+    for (let v = 8; v <= top; v++) {
+      const b0 = band(x, v), lit = x < 26 ? 1 : x > 96 ? -1 : 0;
+      let c = b0 & 1 ? (lit > 0 ? L2 : D4) : (lit < 0 ? K3 : D5);
+      if (hz(x, v, 725) < 0.05) c = lit >= 0 ? L2 : D4;
+      if (b0 !== band(x, v + 1) && v < top) c = lit < 0 ? D4 : x < 40 ? L1 : L2;
+      else if (b0 !== band(x + 1, v)) c = K2;
+      if (v === top) c = x < 30 ? L1 : L2;
+      P(x, Y(v), 1, 1, c);
+    }
+  }
+  // маквис: кусты мглой по склону, гуще к верху
+  for (let k = 0; k < 70; k++) {
+    const xx = 2 + q(hz(k, 2, 709) * 104), tv = q(szTop(xx)), vv = tv - q(hz(k, 3, 713) * hz(k, 4, 715) * 14), w = 2 + (k % 3);
+    if (vv < 11) continue;
+    P(xx, Y(vv), w, 1, k & 1 ? MG : MG_D); P(xx + 1, Y(vv + 1), w - 1, 1, k % 4 === 0 ? MG_L : MG); P(xx, Y(vv - 1), w, 1, K2);
+  }
+  // ── ворота тоннеля у воды: арка в бетоне, створка приржавела на середине, вода уходит внутрь ──
+  const TX = 10, TW = 11;
+  for (let i = -1; i <= TW; i++) for (let v = 7; v <= 19; v++) {
+    const inA = i >= 0 && i < TW && (v < 16 || (v === 16 && i > 0 && i < TW - 1) || (v === 17 && i > 1 && i < TW - 2));
+    P(TX + i, Y(v), 1, 1, inA ? (v < 10 ? K0 : NI) : v === 19 || i === -1 ? L2 : S1);
+  }
+  P(TX + TW, Y(18), 1, 11, S2);
+  for (let v = 9; v < 16; v++) { P(TX + 1, Y(v), 1, 1, RUST); if (v & 1) P(TX + 2, Y(v), 2, 1, RUST); }
+  P(TX + 1, Y(16), 3, 1, RUST_L);
+  for (let k = 0; k < 4; k++) P(TX + 4 + k * 2, Y(7), 1, 1, MG);
+  // ── доты по склону ──
+  szDome(P, 38, Y(22), false); szDome(P, 54, Y(28), true); szDome(P, 75, Y(19), false); szDome(P, 88, Y(31), true); szDome(P, 102, Y(18), true);
+  // ── маяк на плато: короткая башня и дом смотрителя ──
+  const MX = 92, MY = Y(37);
+  P(MX - 4, MY - 5, 6, 5, L2); P(MX - 4, MY - 5, 6, 1, L1); P(MX - 3, MY - 3, 1, 2, K2); P(MX + 1, MY - 4, 1, 4, S1);
+  P(MX + 2, MY - 12, 3, 12, L1); P(MX + 2, MY - 12, 1, 12, BO); P(MX + 4, MY - 12, 1, 12, AS);
+  P(MX + 1, MY - 14, 5, 2, S0); P(MX + 2, MY - 16, 3, 2, K1); P(MX + 3, MY - 17, 1, 1, S1);
+  // ── причал посредине: доски через воду к скале ──
+  const JX = (ZW_ >> 1) - 4;
+  for (let v = 0; v < 10; v++) { P(JX, Y(v), 8, 1, v & 1 ? L2 : BR2); P(JX, Y(v), 1, 1, L1); P(JX + 7, Y(v), 1, 1, K2); }
+  for (const v of [2, 6]) { P(JX - 1, Y(v), 1, 2, K3); P(JX + 8, Y(v), 1, 2, K3); }
+  const BY = Y(37);                                                      // плато
+  const GY = x => Y(q(szTop(x)));                                         // верх скалы под x: пальма — на склоне, не в воздухе
+  if (!seam) {
+    // ── на ходу: вилла — белые объёмы консолями, стекло в пол, бассейн по краю, шезлонги, зонт, пальма ──
+    P(40, BY - 12, 46, 12, L1); P(40, BY - 12, 46, 1, BO); P(40, BY - 12, 1, 12, BO); P(85, BY - 11, 1, 11, AS);
+    for (let k = 0; k < 6; k++) { P(43 + k * 7, BY - 10, 5, 8, MG_D); P(43 + k * 7, BY - 10, 5, 1, AS); P(44 + k * 7, BY - 9, 1, 6, MG_L); }
+    P(48, BY - 24, 38, 12, BO); P(85, BY - 23, 1, 11, AS); P(46, BY - 25, 42, 1, L1);
+    for (let k = 0; k < 5; k++) { P(51 + k * 7, BY - 21, 5, 7, MG_D); P(52 + k * 7, BY - 20, 1, 5, MG_L); }
+    P(48, BY - 12, 38, 1, K2);
+    P(29, BY - 2, 27, 2, MG_L); P(29, BY - 2, 27, 1, BO); P(30, BY - 1, 6, 1, MG); P(29, BY, 27, 1, S1);   // бассейн по краю обрыва
+    P(29, BY + 1, 2, GY(29) - BY, S0);                                    // консоль бассейна — на бетонной опоре
+    for (const sx of [31, 37, 43]) { P(sx, BY - 4, 4, 1, L2); P(sx + 3, BY - 5, 1, 1, L2); }
+    P(33, BY - 9, 7, 1, KV); P(34, BY - 10, 5, 1, KV); P(36, BY - 8, 1, 5, AS);   // зонт
+    for (let y = GY(22); y > BY - 14; y--) P(22 + (y < BY - 9 ? 1 : 0), y, 1, 1, y & 1 ? BR2 : K3);   // пальма — от склона
+    for (const [dx, dy] of [[-4, -15], [-3, -16], [-2, -16], [-1, -15], [1, -16], [2, -16], [3, -15], [4, -14], [-5, -14], [5, -13], [0, -17], [-1, -17]]) P(23 + dx, BY + dy, 1, 1, dy < -15 ? MG_L : MG);
+    P(JX + 9, Y(3), 7, 1, BO); P(JX + 10, Y(4), 4, 1, L1); P(JX + 15, Y(3), 1, 1, AS); P(JX + 9, Y(2), 7, 1, S1);   // катер у причала
+  } else {
+    // ── шов: вилла — баннер на лесах; стяжки по краю, складки; угол оторван — под ним амбразура ──
+    for (const sx of [40, 54, 68, 82, 87]) { P(sx, BY - 30, 1, 30, RUST); P(sx + 1, BY - 30, 1, 30, K2); P(sx - 1, BY - 1, 3, 1, L2); }
+    for (const yy of [BY - 29, BY - 18, BY - 8]) P(39, yy, 51, 1, RUST_L);
+    for (let k = 0; k < 14; k++) { P(41 + k, BY - 9 - q(k * 0.7), 1, 1, K3); P(69 + k, BY - 19 - q(k * 0.7), 1, 1, K3); }
+    const BX0 = 39, BX1 = 87, BT = BY - 27, BB = BY - 3;
+    for (let x = BX0; x <= BX1; x++) for (let y = BT; y <= BB; y++) {
+      const printed = (x > 47 && y < BT + 12) || y >= BT + 12;
+      P(x, y, 1, 1, (x - BX0 + (y - BT) * 2) % 13 === 0 ? S1 : printed ? L2 : D5);
+    }
+    for (let k = 0; k < 6; k++) P(BX0 + 3 + k * 7, BT + 15, 5, 7, S2);   // окна — печатью, без глубины
+    for (let k = 0; k < 5; k++) P(BX0 + 11 + k * 7, BT + 3, 5, 6, S2);
+    P(BX0 + 1, BB - 1, 30, 1, S0);                                       // «бассейн» — полоса краски
+    for (let x = BX0; x <= BX1; x += 3) { P(x, BT - 1, 1, 1, BO); P(x, BB + 1, 1, 1, BO); }
+    P(BX0 - 1, BT - 1, 1, BB - BT + 3, K1); P(BX1 + 1, BT - 1, 1, BB - BT + 3, K1);
+    P(BX1 - 9, BB - 9, 10, 10, S0); P(BX1 - 9, BB - 9, 10, 1, S1); P(BX1 - 7, BB - 5, 6, 2, NI); P(BX1 - 7, BB - 6, 6, 1, S2);   // бетон, амбразура
+    for (let k = 0; k < 6; k++) P(BX1 - 9 + k, BB - 7 + k, 1, 1, L2);
+    for (let k = 0; k < 5; k++) P(BX1 - 2 + (k >> 1), BB + 1 + k, 1, 1, k & 1 ? L2 : S1);   // свисает лоскут
+    for (let x = 20; x < 27; x++) P(x, BY - 17, 1, GY(x) - (BY - 17), D5);   // пальма — фанера до склона,
+    for (let y = GY(22) - 1; y > BY - 14; y--) P(22, y, 1, 1, S2);          // ствол — краской,
+    for (let y = BY - 9; ; y++) { const x = 27 + ((y - BY + 9) >> 2); if (y >= GY(x)) break; P(x, y, 1, 1, K3); }   // подпорка — косо в скалу
+    for (const [dx, dy] of [[-3, -15], [-1, -16], [1, -16], [3, -15]]) P(23 + dx, BY + dy, 2, 1, S2);
+  }
+}
+const SZ_CACHE = [null, null];                                           // на ходу · шов
+function drawSazan(ctx, loc, t) {
+  const seam = revealOf(loc) > 0.25 ? 1 : 0;
+  let c = SZ_CACHE[seam];
+  if (c === null) {
+    c = typeof document !== 'undefined' && document.createElement ? document.createElement('canvas') : false;
+    if (c && typeof c.getContext === 'function') { c.width = ZW_; c.height = ZH_; sazanBody(c.getContext('2d'), 0, 0, seam); } else c = false;
+    SZ_CACHE[seam] = c;
+  }
+  if (c) ctx.drawImage(c, loc.x, loc.y); else sazanBody(ctx, loc.x, loc.y, seam);
+  // маяк: группа из четырёх вспышек каждые пятнадцать секунд
+  const ph = (t || 0) % 900, on = ph < 240 && ph % 60 < 12;
+  if (on) {
+    const lx = loc.x + 95, ly = loc.y + ZH_ - 1 - 37 - 15;
+    ctx.globalAlpha = 0.35; R(ctx, lx - 2, ly - 1, 5, 3, BO); ctx.globalAlpha = 1;
+    R(ctx, lx, ly, 1, 1, BO);
+  }
+}
+const SAZAN_LOOK = 'Бывшая военная база: по склонам — бетонные купола дотов, около трёх тысяч; в скале — тоннели; говорят, у воды — ворота для катеров. На плато — белая вилла: стекло в пол, бассейн по краю обрыва, шезлонги. Острову дан статус стратегической инвестиции: сорок пять гектаров из пятисот шестидесяти. Разрешений на стройку, по словам министерства, не выдавали. Вилла уже стоит.';
+const SAZAN_SEAM = 'Вилла — на баннере, баннер — на лесах. Пальма — фанера на подпорке.';   // амбразура — у таблички рядом; здесь она только в рисунке
+
+let nilometer = null, stave = null, colonnade = null, cathedral = null, gaslamp = null, hatch = null, cellar = null, carriage = null, metro = null, freezer = null, sazan = null;
 export function buildOldways(locations) {
   // U1, вход: ставкирка у северной тропы — за алтарём дверца вниз
-  stave = archOf(locations, 3, 'north', 'ставкирка', trailPoint('north', ringD(3, 100)).x);
+  stave = archOf(locations, 3, 'north', 'ставкирка');
   if (stave) {
     stave.upKey = 'stave';                                               // сюда выводит лестница хода крипты
     stave.altNow = () => ({ key: 'stave_altar', label: '<i>✝</i>ЗА АЛТАРЬ' });
   }
   // U1, выход: нилометр — у пилона с обелиском: египетское у египетского
-  const pylon = archOf(locations, 1, 'south', 'пилон с обелиском', TOWN.x0);
+  const pylon = archOf(locations, 1, 'south', 'пилон с обелиском');
   const p = placeIn(locations, 1, 'south', NW, NH, pylon) || was(600, 120, 0, 1);
   nilometer = {
     id: 'nilometer', name: 'Нилометр', zone: 'street',
@@ -331,7 +465,7 @@ export function buildOldways(locations) {
   };
   locations.push(nilometer);
   // U2, вход: красная колоннада — у сада Эпикура: тень бесплатна только за его калиткой
-  const garden = archOf(locations, 2, 'south', 'сад Эпикура', TOWN.x1);
+  const garden = archOf(locations, 2, 'south', 'сад Эпикура');
   const c = placeIn(locations, 2, 'south', CW, CH, garden) || was(1800, 320, 0, 1);
   colonnade = {
     id: 'colonnade', name: 'Красная колоннада', zone: 'street',
@@ -341,7 +475,7 @@ export function buildOldways(locations) {
   };
   locations.push(colonnade);
   // U2, выход: крипта чёрного собора — у западной тропы
-  cathedral = archOf(locations, 3, 'west', 'чёрный собор', 0);
+  cathedral = archOf(locations, 3, 'west', 'чёрный собор');
   if (cathedral) {
     cathedral.upKey = 'cathedral';
     cathedral.altNow = () => ({ key: 'cathedral_crypt', label: '<i>✝</i>В КРИПТУ' });
@@ -358,7 +492,7 @@ export function buildOldways(locations) {
   };
   locations.push(gaslamp);
   // U3, выход: люк — у градирни и цеха
-  const works = archOf(locations, 7, 'plain', 'градирня и цех', TOWN.x1);
+  const works = archOf(locations, 7, 'plain', 'градирня и цех');
   const hp = placeIn(locations, 7, 'plain', HW_, HH_, works) || was(1000, -900, 1, 0);
   hatch = {
     id: 'factory_hatch', name: 'Люк на территории завода', zone: 'street',
@@ -378,7 +512,7 @@ export function buildOldways(locations) {
   locations.push(cellar);
   // U4, выход: вагон 89 6 — во дворе-колодце, у его громкоговорителя
   const yard = locations.find(l => l.name === 'громкоговоритель двора-колодца')
-    || archOf(locations, 8, 'east', 'город-соты', TOWN.x1);
+    || archOf(locations, 8, 'east', 'город-соты');
   const vp = placeIn(locations, 8, 'east', VW_, VH_, yard) || was(1500, 900, 1, 0);
   carriage = {
     id: 'carriage_89', name: 'Вагон 89 6', zone: 'street',
@@ -388,7 +522,7 @@ export function buildOldways(locations) {
   };
   locations.push(carriage);
   // U5, вход: заклеенный вход метро — у экрана-фасада проспекта
-  const screen = archOf(locations, 9, 'east', 'экран-фасад', TOWN.x1);
+  const screen = archOf(locations, 9, 'east', 'экран-фасад');
   const mp = placeIn(locations, 9, 'east', MW_, MH_, screen) || was(1700, 900, 1, 0);
   metro = {
     id: 'metro_sealed', name: 'Заклеенный вход метро', zone: 'street',
@@ -398,7 +532,7 @@ export function buildOldways(locations) {
   };
   locations.push(metro);
   // U7, вход: подсобка с морозилкой — у таблички «морозилка «ЖДЁТ ЛУЧШИХ ВРЕМЁН»» парка
-  const plate = locations.find(l => l.name === 'морозилка «ЖДЁТ ЛУЧШИХ ВРЕМЁН»') || archOf(locations, 8, 'west', 'колесо обозрения', TOWN.x0);
+  const plate = locations.find(l => l.name === 'морозилка «ЖДЁТ ЛУЧШИХ ВРЕМЁН»') || archOf(locations, 8, 'west', 'колесо обозрения');
   const fp = placeIn(locations, 8, 'west', PW_, PH_, plate) || was(-1560, 900);
   freezer = {
     id: 'park_freezer', name: 'Подсобка парка', zone: 'street',
@@ -407,5 +541,15 @@ export function buildOldways(locations) {
     useAction: 'freezer_down', useLabel: '<i>❄</i>МОРОЗИЛКА',
   };
   locations.push(freezer);
+  // U8, вход: остров у входа в залив — у таблички «остров с бункерами» (сейчас, запад)
+  const isle = locations.find(l => l.name === 'остров с бункерами') || archOf(locations, 9, 'west', 'стеклянная башня');
+  const zp = placeIn(locations, 9, 'west', ZW_, ZH_, isle) || was(-1720, 700);
+  sazan = {
+    id: 'sazan', name: 'Остров у входа в залив', zone: 'street',
+    x: zp.x, y: zp.gy - ZH_, w: ZW_, h: ZH_, solidBox: { x: zp.x + 2, y: zp.gy - 12, w: ZW_ - 4, h: 8 },
+    look: SAZAN_LOOK, drawSelf: drawSazan, potemkin: SAZAN_SEAM,
+    useAction: 'sazan_down', useLabel: '<i>↓</i>В ТОННЕЛЬ',
+  };
+  locations.push(sazan);
 }
-export const oldways = () => ({ nilometer, stave, colonnade, cathedral, gaslamp, hatch, cellar, carriage, metro, freezer });
+export const oldways = () => ({ nilometer, stave, colonnade, cathedral, gaslamp, hatch, cellar, carriage, metro, freezer, sazan });

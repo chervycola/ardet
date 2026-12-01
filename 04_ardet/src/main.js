@@ -4,25 +4,28 @@
 import { scaler } from './render/scaler.js';
 import { layers } from './render/layers.js';
 import { camera } from './render/camera.js';
-import { lighting, lightParticles } from './render/lighting.js';
+import { lighting, lightParticles, shines } from './render/lighting.js';
 import { postfx } from './render/postfx.js';
 import { ink } from './render/ink.js';
 import { plate } from './render/plate.js';
 import { lofi, LOFI_NAMES } from './render/lofi.js';
 import { toxic } from './world/toxic.js';
 import { stumble } from './world/stumble.js';
+import { stepGait, shiftGait } from './world/gait.js';
+import { reducedMotion } from './core/prefs.js';
 import { updateGeiger } from './audio/geiger.js';
 import { wind } from './world/wind.js';
-import { SURF, surfaceAt } from './world/surface.js';
+import { SURF, WALK, RUN, surfaceAt } from './world/surface.js';
 import { drawGrass, stepGrass } from './render/grass.js';
 import { initBunting, drawBunting, buntingPasses } from './render/bunting.js';
+import { initMoonThread, drawMoonThread, moonThreadDepth, touchMoonThread } from './render/moonthread.js';
 import { hazeView, hazeComposite, hazeOff } from './render/haze.js';
 import { castShadows, maskFrom } from './render/shadows.js';
-import { phaseAt, skyAt, shadowAt, dayIndex } from './world/sky.js';
+import { phaseAt, skyAt, shadowAt, dayIndex, worldClock, setWorldClock } from './world/sky.js';
 import { redNoon, stepRedNoon, triggerRedNoon, muteRedNoon } from './world/redNoon.js';
 import { pressAt, setPress, getPress, installPen, penComposite } from './render/pen.js';
 import { drawEtchedGround } from './render/etch.js';
-import { setReliefFlats, setReliefCarve } from './world/relief.js';
+import { setReliefFlats, setReliefCarve, heightAt } from './world/relief.js';
 import { fireLights, fireSitesInView, drawFireSite, fireSitesAvoid } from './render/fireRing.js';
 import { buildArteries, riverCarve, onArtery } from './world/arteries.js';
 import { buildArteryProps, arteryPropsIn } from './render/arteryProps.js';
@@ -36,13 +39,18 @@ import { stepHangs } from './world/hang.js';
 import { stepMechs, crankWell } from './world/mechanisms.js';
 import { rect, clamp } from './render/draw.js';
 import { MW, MH } from './world/terrain.js';
-import { locations, attachContent, archEnsembles } from './world/locations.js';
-import { tryMove, findLocationAt, isInSettlement } from './world/physics.js';
+import { locations, attachContent, archEnsembles, locationById } from './world/locations.js';
+import { tryMove, findLocationAt, isInSettlement, isBlocked, setTerrainBlock } from './world/physics.js';
+import { landCarve } from './world/landforms.js';
+import { basinCores, deepAt, onIsle, PIERS, propsIn, drawProp } from './world/lake.js';
+import { boat, startRide, stepRide, riding, boatsAtRest, drawBoatBack, drawBoatFront, drawRings } from './world/boat.js';
 import { state } from './core/state.js';
 import { events, E } from './core/events.js';
 import { input } from './core/input.js';
 import { t as _t, tick } from './core/time.js';
-import { drawPlayer } from './sprites/player.js';
+import { drawPlayer, cutOf } from './sprites/player.js';
+import { CUT_PINNED } from './sprites/wardrobe.js';
+import { wardrobe, wear, noteGarment, saveWardrobe, loadWardrobe, wardrobeLines } from './world/garments.js';
 import { setCtx } from './render/context.js';
 import { drawNPC_jester } from './sprites/npcs/jester.js';
 import { drawNPC_sol } from './sprites/npcs/sol.js';
@@ -51,30 +59,36 @@ import { drawNPC_nocturnal } from './sprites/npcs/nocturnal.js';
 import { drawDumpsterDemon } from './sprites/npcs/dumpster.js';
 import * as locSprites from './sprites/locations/index.js';
 import { showMenu, hideMenu, initUI, getActiveLoc, showLook, closeLook, menuInscriptions, openThing } from './ui/ui.js';
-import { noteLook, noteUse, relookText, saveRelook, loadRelook, lookCount } from './world/relook.js';
+import { noteLook, noteUse, relookText, saveRelook, loadRelook, lookCount, forgetTag } from './world/relook.js';
 import { quietVoice } from './world/quietSound.js';
 import { looks } from './content/looks.js';
 import { dialogues } from './content/dialogues.js';
-import { checkLorePickup, drawLoreItems, getCollectedCount, getTotalCount, loadCollected, getCollectedIds, loreTextOf } from './world/lore.js';
+import { checkLorePickup, drawLoreItems, getTotalCount, loadCollected, getCollectedIds, loreTextOf } from './world/lore.js';
+import { GATES } from './content/worldmap_db.js';
+import { mailNow, answerMail, stepMail, saveMail, loadMail, MAIL_ASK } from './world/threads.js';
+import { ask } from './ui/askbox.js';
+import { stepClauses, useClause, burnCopy, burnChoice, burnAsk, burnByNumber, fireSpeaks, isOn as clauseOn, saveClauses, loadClauses, seatPlace, copyLines, setHand } from './world/clauses.js';
+import { saveWeather, loadWeather } from './render/weather.js';
+import { saveNoon, loadNoon } from './world/redNoon.js';
 import { initInventory } from './ui/inventory.js';
 import { saveGame, loadGame, startAutoSave } from './core/save.js';
 import { setPlayer, setPosOverride } from './core/playerRef.js';
 import { screenMoss, crackedGlass, dyingPixels, initMetaFx } from './render/metaFx.js';
-import { showLore, draw as drawLorePopup, skipOrDismiss as dismissLore, isActive as loreActive } from './ui/lorepopup.js';
+import { showLore, draw as drawLorePopup, skipOrDismiss as dismissLore, isActive as loreActive, dismiss as hideLore } from './ui/lorepopup.js';
 import { init as initTerminal, open as openTerminal } from './terminal/terminal.js';
 import { initShop, openShop } from './ui/shop.js';
 import { STREET_SPAWN, GATES_RETURN, STREET_X0, STREET_END_W, STREET_SHIFT, STREET_ROAD_Y, BRANCH_PLAIN, consumeGatesLine, worldSegmentAt } from './world/street.js';
 import {
-  init as initWorldMap, toggle as toggleWorldMap, isOpen as isMapOpen, open as openWorldMap,
+  init as initWorldMap, toggle as toggleWorldMap, isOpen as isMapOpen,
   markDiscovered as discoverGate,
   getDiscovered as getDiscoveredGates,
   loadDiscovered as loadDiscoveredGates,
 } from './ui/worldmap.js';
-import { initAudio, resumeAudio, startAmbient, playPickup, playClick, playDistantSound, playHeart, playMossGrow, playTick, playBlow, playInhale, playCrackle, playPour, playMurmur, playSigh, playRustle, playCreak } from './audio/audio.js';
+import { initAudio, resumeAudio, startAmbient, playPickup, playClick, playDistantSound, playHeart, playMossGrow, playTick, playBlow, playInhale, playCrackle, playPour, playMurmur, playSigh, playRustle, playCreak, playCough, setPurr, playTone } from './audio/audio.js';
 import { beyond, stepPozemka, drawBeyondWorld, clearings as beyondClearings, drawHorizon } from './world/beyond.js';
 import { initEditor } from './ui/editor.js';
 import { drawEggObject } from './sprites/eggObjects.js';
-import { TOWN, TS, CORE, RINGS, OFF, GEO, fromOldGeo, ringD, trailPoint, ringAt, inCore } from './world/disc.js';
+import { TOWN, TS, CORE, RINGS, OFF, GEO, fromOldGeo, ringD, trailPoint, ringAt, inCore, loopBandAt } from './world/disc.js';
 import { SEGMENTS as EPOCHS } from './content/ulitsa_db.js';
 import { drawGroundMarks, setTissueBlockers, buildTissue, tissueThingsIn } from './render/ground.js';
 import { thingCaster } from './render/things.js';
@@ -82,26 +96,32 @@ import { buildTown, onBridge } from './world/town.js';
 import { bridgePieces, townThingsIn } from './render/townProps.js';
 import { drawCastle, stepCastle, castleSeen } from './render/castle.js';
 import { drawArchLife } from './render/archlife.js';
+import { drawArch } from './render/archbake.js';
 import { STREAM, initStream } from './ui/stream.js';
 import { prepareArchGround, drawArchGround, drawArchFoot, drawArchChar, archProps, archGroundRects } from './render/archground.js';
 import { archWindowLights } from './render/archlights.js';
 import { update as updateEdges, draw as drawEdges, drawHud as drawEdgeHud, slowFactor } from './world/edges.js';
 import { updateZone, getZone } from './audio/zoneAmbient.js';
 import { updateJester, drawJesterWandering, drawJesterGraffiti, getGraffiti, setGraffiti } from './world/wandering.js';
-import { updateProximity, draw as drawInscriptions } from './world/inscriptions.js';
-import { update as updateIdle, draw as drawIdle } from './world/idle.js';
-import { check as checkWhisper, draw as drawWhisper, sayAt, quench as quenchWhisper, clear as clearWhisper, stepWhisper, drift as driftWhisper, whisperText } from './world/whisper.js';
+import { updateProximity, draw as drawInscriptions, setRevealHook } from './world/inscriptions.js';
+import { update as updateIdle, draw as drawIdle, announce, setSeen as setIdleSeen, sayUnderfoot } from './world/idle.js';
+import { stage, stepStage, standStage, stageAlt, stageView, saveStage, loadStage, placeStage, enterStage, exitStage, quadSteps, QUAD2_FROM, STAGE_C, DOOR as STAGE_DOOR, DW, DH, SEAT_D,
+  planVisit, takeBackdrops, noteLookedPlace, cuesAt, faceHall, stepGaze, hearHall, REMARKS } from './world/stage.js';
+import { drawStageWorld, stageLights, STAGE_AMBIENT, hallSeatPan, lastAppeared } from './render/stage.js';
+import { check as checkWhisper, draw as drawWhisper, sayAt, quench as quenchWhisper, clear as clearWhisper, stepWhisper, drift as driftWhisper, whisperText, setHeardHook } from './world/whisper.js';
+import { noteHeard, takeThoughts, saveHeard, loadHeard } from './world/heard.js';
 import { update as updateParticles, draw as drawParticles, footstepDust, ashPuff, pickupSparkle, fireEmber } from './render/particles.js';
 import { stepPuddles, drawPuddles, wetKind, usedWet } from './render/puddles.js';
 import { addFootprint, drawFootprints, drawSmokeClouds, drawBloodMoon } from './render/atmosphere.js';
-import { weather, update as updateWeather, drawAdditive as drawWeatherAdditive, drawOverlay as drawWeatherOverlay } from './render/weather.js';
+import { weather, update as updateWeather, weatherClock, drawAdditive as drawWeatherAdditive, drawOverlay as drawWeatherOverlay } from './render/weather.js';
 import { init as initCursor, show as showCursor } from './ui/cursor.js';
 import { update as updatePets, draw as drawPets } from './world/pets.js';
 // Achievements removed entirely by design law #1 («глубина не геймифицируется»):
 // no toasts, no counters, no ledger. The only permitted trace is the walk itself.
-import { stepRavens, startleRavens, ravensOnGround, ravenDepth, drawRaven, drawRavenShadows, drawRavensAir } from './world/ravens.js';
-import { stepCats, catsInView, catDepth, drawCat, drawCatEyes, getSightings, loadSightings, isUnlocked as catUnlocked, setUnlocked as setCatUnlocked } from './world/silentCat.js';
-import { incrementSession, getShiftConfig, maybeShowBlankScreen } from './core/sessionMemory.js';
+import { stepRavens, startleRavens, ravensOnGround, ravenDepth, drawRaven, drawRavenShadows, drawRavensAir, ravenNews, ravenHush } from './world/ravens.js';
+import { stepEyes, eyesShut } from './world/eyes.js';
+import { stepCats, catsInView, catDepth, drawCat, drawCatEyes, catPurr, getSightings, loadSightings, isUnlocked as catUnlocked, setUnlocked as setCatUnlocked } from './world/silentCat.js';
+import { incrementSession, getShiftConfig, maybeShowBlankScreen, markReturned, addOffering } from './core/sessionMemory.js';
 import { useTexts } from './world/useActions.js';
 import { update as updateBrainrot, draw as drawBrainrot, isFrozen, enterLoop as enterBrainrotLoop, inLoop as inBrainrotLoop, setClearings, dampBrainrot, getLevel as brainrotLevel, calmOf, feedK } from './world/brainrot.js';
 import { draw as drawFeedPanels } from './render/feedPanels.js';
@@ -112,20 +132,36 @@ import { noteAttention, stepAttention, forget as forgetAttention, saveAttention,
 function walkedKey(loc) { const p = placeOf(loc); return p && p.ring >= 1 && p.ring <= EPOCHS.length ? EPOCHS[p.ring - 1].id + ':' + p.side : null; }
 import { trigger as triggerEnding, isActive as isEndingActive, draw as drawEnding } from './world/ending.js';
 import { update as updateMonsters, draw as drawMonsters } from './world/monsters.js';
-import { update as updatePotemkin, revealOf, drawRevealed, setRelook } from './world/potemkin.js';
+import { update as updatePotemkin, revealOf, drawRevealed, setRelook, setRevealFloor, gaze } from './world/potemkin.js';
+import { fadeOf as opisFade, thinOf, stepOpis, opisLines, saveOpis, loadOpis, opisResolve, opisRename, opisState } from './world/opis.js';
 import { drawQuiet, quietShade } from './render/quiet.js';
 import { signFacade } from './world/architecture.js';
-import { under, moss, UW, UH, thingsNow, DESCENTS, LOCKED, thingById, accessOf, underMove, pathTo, surfaceUnder, underLights, UNDER_AMBIENT, wallSpot, FLEET_TEXT, JOURNAL_TEXT, FROST_FOREIGN, coldAt, ROOMS } from './world/underside.js';
+import { under, moss, MOSS, UW, UH, thingsNow, DESCENTS, LOCKED, thingById, accessOf, underMove, pathTo, surfaceUnder, underLights, UNDER_AMBIENT, wallSpot, FLEET_TEXT, JOURNAL_TEXT, FROST_FOREIGN, coldAt, ROOMS } from './world/underside.js';
 import { stepMossway } from './world/mossway.js';
 import { crankTownWell, giveTownWell, stepTownWell, stirTownWell, wellAccess, saveTownWell, loadTownWell } from './world/townWell.js';
 import { drawUnderWorld, drawUnderThing, drawUnderFx, stepUnderLife, resetUnderLife, inhaleDust } from './render/underside.js';
 import { UNDER_INSC } from './content/underside.js';
-import { startNet, stepNet, netVote, mute, net, lookingNear, SIGHT, notesIn } from './net/net.js';
-import { othersToDraw, otherLights, drawNotes, drawVoices, noteAt, otherAt } from './render/net.js';
+import { startNet, stepNet, netVote, mute, net, lookingNear, SIGHT, notesIn, netLeaveStand, netStandFall } from './net/net.js';
+import { othersToDraw, otherLights, drawNotes, drawStands, drawVoices, noteAt, otherAt } from './render/net.js';
+import { nameOf, byName, isNamed, saveNames, loadNames, BLANK } from './world/names.js';
+import { stepStands, onStandFall, standBack, standClearings, dentAhead, setStandNet, saveStands, loadStands } from './world/stands.js';
 import { initNetUI, refreshNetUI, open as openNetInput, noteMenu, otherMenu, VOTE_ERR } from './ui/netui.js';
 import { house, buildHouse, houseMove, houseRoute, houseThings, houseLights, AMBIENT as HOUSE_AMBIENT, HW, HH, WAKE, ENTRY, doorOutside } from './world/house.js';
 import { drawHouseWorld } from './render/house.js';
 import { wakefx, wakePass } from './render/wakefx.js';
+import { lie, startLie, startOut, stepLie, wantOut, stopLie, drawLying, isLying, sitOf, standOf } from './world/pithosLie.js';
+import { climb, startClimb, stepClimb, stopClimb, drawClimb, climbDepth } from './world/climbOut.js';
+import { drawMossDream } from './render/mindfx.js';
+import { stepDispatch, skipLine, noteTalkedOut, noteBrake, noteLie, isPlaying as dispatchPlaying, saveDispatch, loadDispatch } from './world/dispatch.js';
+import { stepThread, drawThreadNote, saveThread, loadThread, noteReadThrough, incomingNotes, thread as threadState, STAY as THREAD_STAY } from './world/thread.js';
+import { stepFolk, saveFolk, loadFolk } from './world/folk.js';
+import { FIRE as JFIRE, fireBlocked, stepJesterFire, deal as jfDeal, move as jfMove, yieldCard as jfYield, ask as jfAsk, drawGateFire, capOff as jfCapOff, saveJesterFire, loadJesterFire } from './world/jesterFire.js';
+import { setCapOff } from './sprites/npcs/jester.js';
+import { stepEdgeJester, resetEdgeJester, edgeJesterAlpha, edgeJesterAt, drawEdgeJesterLine } from './world/edgeJester.js';
+import { barrierBlocked, barrierHint, drawBarriers, saveBarrier, loadBarrier, setBarrierOpen } from './world/edgeBarrier.js';
+import { stepResidents, censusAt, drawCensus, saveResidents, loadResidents } from './world/folkResidents.js';
+import { initDispatchStrip, dispatchEvent, stepDispatchStrip } from './ui/dispatchStrip.js';
+import { SCENES } from './content/dispatch_scenes.js';
 
 // ═══ INIT ═══
 const mainCanvas = document.getElementById('game');
@@ -137,14 +173,19 @@ attachContent(looks, dialogues);
 buildHouse(locations);                         // дом пробуждения — в центре старого города (квартал); дороги и фундаменты его обходят
 prepareArchGround(archEnsembles, locations);   // земля под постройками эпох
 // артерии — дороги, река, дуги, линия неба — в обход построек, дворов, табличек и утвари
+const grounded = locations.filter(l => !l.overTrail);   // растяжка над тропой (world/clauses.js) — под ней проходят, тропа не обходит
 buildArteries([
-  ...locations.map(l => ({ x0: l.x - 4, y0: l.y - 12, x1: l.x + l.w + 4, y1: l.y + l.h + 6 })),
+  ...grounded.map(l => ({ x0: l.x - 4, y0: l.y - 12, x1: l.x + l.w + 4, y1: l.y + l.h + 6 })),
   ...archGroundRects(),
   ...archProps.map(p => ({ x0: p.x - p.w / 2 - 2, y0: p.gy - 8, x1: p.x + p.w / 2 + 2, y1: p.gy + 3 })),
-], [...locations, ...archProps.filter(p => p.name).map(p => ({ x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h }))]
-  .map(l => ({ x0: l.x + 1, x1: l.x + l.w - 1, y: l.y + l.h })));   // подножия у тропы: дорога их обходит
+  ...basinCores(),                               // Тёплое озеро: дороги — в обход воды (world/lake.js)
+], [...grounded, ...archProps.filter(p => p.name && !p.wet).map(p => ({ x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h }))]
+  .map(l => ({ x0: l.x + 1, x1: l.x + l.w - 1, y: l.y + l.h })));   // подножия у тропы: дорога их обходит (плавучее — не подножие)
 buildTown();                                   // городок по канону: высохшее русло через посёлок, мост над ним
-setReliefCarve(riverCarve);                    // река промыла себе долину
+setReliefCarve((x, y) => riverCarve(x, y) + landCarve(x, y));   // река промыла себе долину; горы, каньоны и чаша пруда (world/landforms.js)
+// в глубокую воду озера не войти — только лодкой; наружу через огонь края — только у костра Шута, когда огонь лёг
+setTerrainBlock((x, y) => deepAt(x, y) || fireBlocked(x, y, t) || barrierBlocked(x, y));
+setCapOff(jfCapOff);                            // ночью у огня W греет колпак — на голове его нет
 setReliefFlats(archGroundRects());             // под дворами и водой земля выровнена
 buildArteryProps();                            // поднятое: акведуки, аркады, ЛЭП, эстакада, мосты
 buildFields(archGroundRects());                // поля у дворов и вдоль дорог — бороздами в землю
@@ -159,18 +200,29 @@ setTissueBlockers([
 ]);
 buildTissue(archProps.filter(p => p.name));    // утварь эпох в поле: не повторяет соседей и ближние дворы
 initBunting(locations);                        // флаги Шута: гирлянда от фонаря к шесту
+initMoonThread(locations);                     // нить Лунного: от его руки по песку к палатке Старца
 initUI();
+// канал «странник — терминал» (world/dispatch.js): строка внизу; щелчок по ней или Enter — дальше
+initDispatchStrip(() => dispatchEvent(skipLine(), announce));
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !dispatchPlaying() || !state.is('game') || e.repeat) return;
+  e.preventDefault(); e.stopPropagation();                         // Enter — дальше по строке, не «осмотреть»
+  dispatchEvent(skipLine(), announce);
+}, true);
+events.on('dialogue.done', npc => { noteTalkedOut(npc); noteReadThrough(npc); if (npc === 'jester_home') setBarrierOpen(true); });   // дочитал Шута — барьеры края открываются; машинист попросит доложить; свои реплики (world/thread.js)
 initMetaFx();
 initTerminal();
 initShop();
 initWorldMap({ getVisited: () => flags.visited, getLocked: () => !canLeaveSettlement(), getWalked: () => flags.walked });
+// строки под ногами о местах — только виденным (world/idle.js PLACE): место — осмотрено, кот — встречен, записка — найдена
+setIdleSeen(id => id === 'cat' ? getSightings().length > 0 : id.startsWith('lore:') ? getCollectedIds().includes(id.slice(5)) : flags.visited.has(id));
 
 initCursor();
 initAudio();
 // настройки быта (форма 0): громкость мира, экономный кадр
 import { onPrefs, soundLevel, economyFrame } from './core/prefs.js';
 import { setVolume as setSfxVolume } from './audio/audio.js';
-import { initTitleForm } from './ui/titleForm.js';
+import { initTitle } from './ui/title.js';
 function applyByt() {
   setSfxVolume(soundLevel());
   if (window.ArdetAudio && window.ArdetAudio.setVolume) window.ArdetAudio.setVolume(soundLevel());
@@ -183,23 +235,10 @@ initNetUI(showLore);                           // сеть странников:
 
 // Painted assets (portraits + entry/ending scenes) — fire-and-forget
 // preload; UI code asks for them when it needs them and falls back to
-// empty frames if they're not on disk yet.
-import { preloadAll, getScene } from './assets/loader.js';
-preloadAll().then(() => {
-  // Once the entry painting is in cache, mount it as the #entry
-  // background; the existing logo + button markup stays on top.
-  const entry = getScene('entry');
-  if (entry) {
-    const el = document.getElementById('entry');
-    if (el) {
-      el.style.backgroundImage = `url('${entry.src}')`;
-      el.style.backgroundSize = 'cover';
-      el.style.backgroundPosition = 'center';
-      // Slight darken so the logo + button stay readable
-      el.style.boxShadow = 'inset 0 0 0 100vmax rgba(5,4,8,0.55)';
-    }
-  }
-});
+// empty frames if they're not on disk yet. Картину заглавной ставит
+// ui/title.js — фоном #entry её больше не кладём (выходил двойник за оттиском).
+import { preloadAll } from './assets/loader.js';
+preloadAll();
 
 // ═══ GAME OBJECTS (must be before loadGame!) ═══
 const player = {
@@ -254,7 +293,29 @@ if (savedData) {
   if (savedData.looks) loadRelook(savedData.looks);
   if (savedData.walked) savedData.walked.forEach(k => flags.walked.add(k));
   if (savedData.attn) loadAttention(savedData.attn, locations);
+  if (savedData.wardrobe) loadWardrobe(savedData.wardrobe);
+  if (savedData.clock != null) setWorldClock(savedData.clock);
+  if (savedData.mail) loadMail(savedData.mail);              // окно «до востребования»: выдано ли, книга запросов   // сутки и час — с того места, где ушёл
+  // «Последний пункт»: подписанное и карман; жребий полудня и погода — чтобы сказанное не солгало после перезагрузки
+  if (savedData.clauses) loadClauses(savedData.clauses);
+  if (savedData.noon) loadNoon(savedData.noon);
+  if (savedData.weather) loadWeather(savedData.weather);
+  if (savedData.opis) { loadOpis(savedData.opis); opisResolve(locations); }   // «В описи не значится»: строки от руки и заходы по кольцам
+  if (savedData.stands) loadStands(savedData.stands);        // «Стоянка на двоих»: свои вмятины и цепочки за огнём
+  loadNames(savedData.names, savedData.talkedTo);            // имена — по знакомству (world/names.js)
+  loadStage(savedData.stage);                                // сцена Театра Теней: номер прихода, пулы (world/stage.js)
+  loadThread(savedData.thread);                              // нить «куда дальше»: записки из следующего кольца, вторая встреча
+  loadFolk(savedData.folk);                                  // народ мира: сказанное однажды (ночной у врат)
+  loadJesterFire(savedData.jesterFire);                       // костёр Шута: отказ и проход на вечер, партии, «Не смей» — однажды
+  if (savedData.barrier) loadBarrier(savedData.barrier);      // барьеры края: открыт ли выход в пустыню
+  loadResidents(savedData.residents);                        // жители: фонарь, перепись по кольцам, табличка обиды, сад, келья
+  loadDispatch(savedData.dispatch);                          // канал машиниста: сыгранные сцены «Ничего» и «Заочно»
+  loadHeard(savedData.heard);                                // что странник носит при себе — мысли на сцене (world/heard.js)
+  // сохранение до имён по знакомству: в строках описи от руки — имя, которого ещё не слышал
+  if (!savedData.names) opisRename((id, name) => { const l = locations.find(q => q.id === id); return l && name === l.name ? nameOf(l) || name : name; });
 }
+// одет в то, в чём ушёл (world/garments.js); ?cut= в адресе — на пробу, сохранённое не трогает
+if (!CUT_PINNED) player.cut = wardrobe.worn;
 // без пропуска Шута — только в городке: старое сохранение (до замка) или тестовый адрес
 // без дома (?nohouse, ?under) не начинают странствие за изгородью (сверка обходов, 24.10)
 if (!canLeaveSettlement() && !isInSettlement(player.x, player.y)) {
@@ -265,10 +326,27 @@ for (const loc of locations) if (flags.visited.has(loc.id)) { const k = walkedKe
 
 // первое пробуждение странника было — дальше короткие (wakeFx)
 let wokeOnce = !!(savedData && savedData.woke);
-if (!STREAM) startAutoSave(() => ({
+function saveData() {
+  return {
   // из-под земли сохраняемся там, где спустился: заново спуститься — два шага
-  player: house.active ? doorOutside() : under.active && under.ret ? { x: under.ret.x, y: under.ret.y } : { x: player.x, y: player.y }, off: OFF, geo: GEO,
+  player: house.active ? doorOutside() : stage.active ? { x: STAGE_DOOR.x, y: STAGE_DOOR.y } : under.active && under.ret ? { x: under.ret.x, y: under.ret.y } : climb.on ? { x: climb.end.x, y: climb.end.y } : lie.on && lie.loc ? standOf(lie.loc) : boat.ride && PIERS[boat.ride.from] ? { ...PIERS[boat.ride.from].stand } : { x: player.x, y: player.y }, off: OFF, geo: GEO,
   talkedTo: Array.from(flags.talkedTo),
+  clock: worldClock(t),
+  mail: saveMail(),
+  clauses: saveClauses(),
+  noon: saveNoon(),
+  weather: saveWeather(),
+  opis: saveOpis(),
+  stands: saveStands(),
+  names: saveNames(),
+  stage: saveStage(),
+  dispatch: saveDispatch(),
+  thread: saveThread(),
+  folk: saveFolk(),
+  jesterFire: saveJesterFire(),
+  barrier: saveBarrier(),
+  residents: saveResidents(),
+  heard: saveHeard(),
   visited: Array.from(flags.visited),
   walked: Array.from(flags.walked),
   attn: saveAttention(),
@@ -282,18 +360,26 @@ if (!STREAM) startAutoSave(() => ({
   well: saveTownWell(),
   woke: wokeOnce,
   looks: saveRelook(),
-}));
-setPosOverride(() => (house.active ? doorOutside() : under.active ? under.ret : null));   // карта мира: странник там, где спустился (или у дома)
+  wardrobe: saveWardrobe(),
+  };
+}
+if (!STREAM) startAutoSave(saveData);
+// вкладку убрали — сохраниться сейчас: на телефоне выгруженная вкладка pagehide не получает,
+// а сказанное (жребий на завтра, срок дождя) не должно откатиться к прошлому автосохранению
+if (!STREAM && typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveGame(saveData()); });
+// сразу, не дожидаясь полуминуты (переоделся — и закрыл вкладку)
+function saveNow() { if (!STREAM) saveGame(saveData()); }
+setPosOverride(() => (house.active ? doorOutside() : stage.active ? { x: STAGE_DOOR.x, y: STAGE_DOOR.y } : under.active ? under.ret : null));   // карта мира: странник там, где спустился (или у дома)
 Object.assign(menuInscriptions, UNDER_INSC);
 
-initStream({ locations, getVisited: () => flags.visited, getFrames: () => _t });
+initStream({ locations, getVisited: () => flags.visited, getFrames: () => _t, getPerf: () => (PERF ? perfLine() : '') });
 
 // Замок городка объясняет себя голосом мира — не чаще раза в полминуты
 let lockHintAt = -99999;
 function lockHint() {
   if (_t - lockHintAt < 1800) return;
   lockHintAt = _t;
-  showLore('Табличка на столбе: «Выход из городка — по пропуску. Пропуска выдаёт Шут. Шут у костра».');
+  showLore(`Табличка на столбе: «Выход из городка — по пропуску. Пропуска выдаёт ${isNamed('jester') ? 'W' : BLANK}. У костра».`);   // имя — по знакомству
 }
 
 // Check if player can leave settlement
@@ -302,11 +388,15 @@ function canLeaveSettlement() {
 }
 
 const FIRE = locations.find(l => l.id === 'campfire');   // искры над костром (stepWorld)
+// сцена Театра Теней: прочитавший «СЦЕНУ» садится на сцену — в декорации (world/stage.js, render/stage.js)
+{ const th = locations.find(l => l.id === 'theater'); if (th) { placeStage(th); th.sitNow = stageAlt; } }   // своя строка меню: второе действие у театра — пелерина из гардероба
 
 // ═══ LIGHTING SETUP from locations ═══
 lighting.clear();
 // Player lantern — follows player
 lighting.add({ x: CORE.x, y: CORE.y, r: 55, color: [255, 180, 80], flicker: 0.1 });
+// ночное зрение (ROADMAP Г2): вокруг странника — мягкий ореол цвета кости, без середины; растёт с темнотой
+lighting.add({ x: CORE.x, y: CORE.y, r: 150, color: [217, 207, 184], flicker: 0, soft: true, intensity: 0 });
 // Location lights
 for (const loc of locations) {
   if (!loc.light || loc.quiet) continue;                 // глубина II — без своего света
@@ -317,6 +407,7 @@ for (const loc of locations) {
     color: loc.light.color,
     flicker: loc.light.flicker,
     bloom: loc.light.r > 50,
+    when: loc.light.when,                            // светит не всегда (очаг у дороги, world/clauses.js)
   });
 }
 
@@ -339,17 +430,124 @@ for (const L of fireLights()) lighting.add(L);
 // ═══ ДОМ ПРОБУЖДЕНИЯ (world/house.js) ═══
 // Канон: «здесь всегда просыпаются». Каждый вход в мир — в доме, на краю своей
 // кровати; упал за краем — тоже сюда. ?nohouse и ?under — проверка руками: с места.
-const NO_HOUSE = /[?&](?:nohouse|under)\b/.test(location.search);
+const NO_HOUSE = /[?&](?:nohouse|under|pond|lake|at)\b/.test(location.search);
 let houseKeep = null;                                // свет мира, пока в доме
 function intoHouse(fx, fy, wake) {
   if (wake) house.wake(); else house.enter();
+  logSeated = false; standStage();
+  stumble.cancel();                                  // оступился на пороге — в доме уже стоишь
   if (!houseKeep) houseKeep = lighting.sources;
   player.x = fx - 6; player.y = fy - 23; player.tx = player.x; player.ty = player.y;
   player.path = null; player.walkTo = null; player.auto = false; player.moving = false; player.vx = 0; player.vy = 0;
   player.sit = wake ? 1 : 0; player.visor = false;
   clearWhisper();                                    // шёпот улицы остался на улице
   muteRedNoon(true);
-  lighting.sources = houseLights(player.x + 6, player.y + 10, skyAt(phaseAt(t)));
+  lighting.sources = houseLights(player.x + 7, player.y + 10, skyAt(phaseAt(t)));
+}
+// ЛОДКА (world/boat.js): сесть у мостков — плывёт сама (alt — ко второй стороне); причалила —
+// странник на мостках той стороны
+const boatTold = new Set();
+function rideBoat(loc, alt = false) {
+  const to = alt ? loc.altTo : loc.boatTo;
+  if (!loc.pier || !to || !PIERS[to] || riding()) return;
+  logSeated = false; player.path = null; player.walkTo = null; player.auto = false; stopHero();
+  startRide(loc.pier, to);
+}
+const BOAT_LINES = {
+  isle: 'Вода тёплая. Лодку несёт от сброса — грести почти не надо.',
+  west: 'Три минуты воды. Завода отсюда не видно — только пар над ручьём.',
+  east: 'Три минуты воды. Берег тот же, только с другой стороны.',
+};
+function landBoat() {
+  const R = boat.last, P = R && PIERS[R.to];
+  if (!P) return;
+  player.x = P.stand.x; player.y = P.stand.y; player.tx = player.x; player.ty = player.y; player.face = 'S';
+  const key = R.from !== 'isle' && R.to !== 'isle' ? R.to : R.to === 'isle' ? 'isle' : null;
+  if (key && !boatTold.has(key)) { boatTold.add(key); showLore(BOAT_LINES[key]); }
+}
+// ЛЕЧЬ В ПИФОС (world/pithosLie.js): лёг — меню лежащего: «УСНУТЬ» или «ВЫЛЕЗТИ»; осмотреться —
+// тот же текст, что прежде показывало «ЛЕЧЬ». Отменил — лежит; щелчок или E/F — меню снова
+let pithosIn = null, pithosMenuWait = false;
+function openPithosMenu() {
+  if (!lie.loc) return;
+  if (!pithosIn || pithosIn.of !== lie.loc) {
+    const p = lie.loc, tx = useTexts.pithos_lie;
+    pithosIn = { id: 'pithos_in', of: p, name: p.name, x: p.x, y: p.y, w: p.w, h: p.h, zone: p.zone,
+      look: tx ? tx.text : '', useAction: 'pithos_sleep', useLabel: '<i>☾</i>УСНУТЬ',
+      altNow: () => (lie.on && lie.phase === 'in' ? { key: 'pithos_out', label: '<i>⇡</i>ВЫЛЕЗТИ' } : null) };
+    menuInscriptions.pithos_in = 'дно мягкое';
+  }
+  showMenu(pithosIn);
+}
+function sleepInPithos() {
+  const p = lie.loc;
+  if (!p) return;
+  const s = standOf(p);
+  stopLie();
+  player.x = s.x; player.y = s.y; player.tx = s.x; player.ty = s.y; player.sit = 0;   // вернётся — у зева
+  goUnder(DESCENTS.pithos_lie);
+}
+// бревно у костра (world/locations.js firelog): фигура садится на середину бревна; любой перенос — встал
+let logSeated = false;
+function sitOnLog(loc) {
+  player.x = loc.x + loc.w / 2 - 6; player.y = loc.y + loc.h - 23; player.tx = player.x; player.ty = player.y;
+  player.path = null; player.walkTo = null; player.auto = false; player.moving = false; player.vx = 0; player.vy = 0;
+  logSeated = true;
+}
+// сцена Театра Теней (world/stage.js, render/stage.js): «СЕСТЬ» — шторка, и странник сидит на трещине
+// посреди сцены, в своей декорации; ← →, шаг пальцем или щелчок по нему — шторка, и он у порога театра;
+// ↑ ↓ (тап над и под фигурой) — повернуться к залу и обратно
+let stageKeep = null;                                // свет мира, пока на сцене
+let stageQuiet = 0;                                  // сколько сидит: на 30 с — дальний звук, как везде
+let stageArmed = false;                              // отпустил ли шаг с тех пор, как сел
+function intoStage() {
+  if (state.is('menu')) hideMenu(); else if (state.is('look')) closeLook();   // меню городка за шторкой не остаётся
+  logSeated = false; stageQuiet = 0; stageArmed = false;
+  stumble.cancel();
+  if (!stageKeep) stageKeep = lighting.sources;
+  player.x = SEAT_D.x - 6; player.y = SEAT_D.y - 23; player.tx = player.x; player.ty = player.y;
+  player.path = null; player.walkTo = null; player.auto = false; player.moving = false; player.vx = 0; player.vy = 0;
+  player.sit = 1; player.visor = false; player.face = 'S'; player.sitBack = false;
+  clearWhisper();                                    // шёпот улицы остался на улице
+  stage.dust = dayIndex(t); forgetTag('theater', 'stage');   // пыль у трещины стёрта — до утра мира (повторный осмотр)
+  stageEar = -1; stageShut = 0; lookClick = null;
+  if (enterStage()) {                                // новый приход: что он сыграет, решено при посадке
+    const m = stage.n <= 1 ? 2 : 1, today = dayIndex(t);
+    const boards = takeBackdrops(m).map(id => { const l = locationById[id], st = l ? opisState(l, today) : null; return { id, solid: !!(st && st.mine) }; });
+    stage.ev = planVisit(stage.n, takeThoughts(m), boards);
+  }
+}
+function outOfStage() {
+  exitStage();
+  if (stageKeep) lighting.sources = stageKeep;
+  stageKeep = null;
+  player.sit = 0; player.path = null; player.walkTo = null; player.sitBack = false;
+  stageEar = -1; stageShut = 0; lookClick = null;       // точка щелчка — в координатах декорации, в городке не годится
+}
+// на сцене: сколько шагов глаза закрыты, и где идёт зал на слух (−1 — не идёт)
+let stageShut = 0, stageEar = -1;
+// куда смотрит сидящий (у бревна, за кольцом, на сцене — weave/SCENE_STAGE §2.6, §6 вопрос 9):
+// живая мышь — на курсор; иначе на сцене — куда щёлкнули недавно, без щелчка — на последнее, что
+// появилось. Угольки только смещаются на точку: ничего не открывают и ничего не считают
+let lookClick = null;
+function lookTarget() {
+  if (!(logSeated || beyond.seated || stage.seated || (house.active && (player.sit || 0) > 0.5))) return null;   // и на краю кровати
+  if (Date.now() - (input.lastMouseT || 0) < 4000) return input.screenToWorld(input.mouseX, input.mouseY, camera);
+  if (lookClick && t - lookClick.t < 600) return lookClick;
+  return stage.active ? lastAppeared() : null;
+}
+function sitAtStage() { if (stage.active || teleportFade.dir) return; teleportWithFade(SEAT_D.x - 6, SEAT_D.y - 23, intoStage); }   // уже идёт шторка — второй «СЕСТЬ» не в счёт
+function leaveStage() { if (stage.active && !teleportFade.dir) teleportWithFade(STAGE_DOOR.x, STAGE_DOOR.y, outOfStage); }
+// «Сел — кадр встал»: куда встаёт кадр сидящему; null — камера следит
+function seatFrame() {
+  const px = player.x + 6, py = player.y + 10, vh = scaler.vh;
+  if (logSeated) {                                                              // у огня: огонь и сидящий, фигура ниже середины
+    if (fireLoc === undefined) fireLoc = locations.find(l => l.id === 'campfire') || null;
+    const fx = fireLoc ? fireLoc.x + fireLoc.w / 2 : px, near = fireLoc && Math.hypot(fx - px, fireLoc.y + fireLoc.h - py) < 160;
+    return { x: near ? (px + fx) / 2 : px, y: py - vh * 0.15 };
+  }
+  if (beyond.seated) return { x: px, y: py - vh * 0.2 };                       // за кольцом: внизу фигура, сверху край
+  return null;
 }
 function outOfHouse() {
   house.leave();                                     // вышел — обулся
@@ -381,10 +579,10 @@ import { t } from './core/time.js';
 // ═══ ТЕНИ ═══
 // кто отбрасывает: локации (кроме плоского), утварь эпох, странник. Маска —
 // один раз из рисунка вещи (render/shadows.js); здесь — как её нарисовать.
-const FLAT = new Set(['riverbed', 'crater', 'lake', 'pit', 'basement', 'nocturnal', 'billboard', 'trap_puddle']);
+const FLAT = new Set(['riverbed', 'crater', 'lake', 'pit', 'basement', 'nocturnal', 'billboard', 'trap_puddle', 'lake_pier_east', 'lake_pier_west', 'lake_pier_isle', 'lake_spring']);
 // лежат в земле — рисуются под всем, что стоит (иначе песок равнины Лунного
 // ложится поверх самого Лунного: его место ниже по глубине, чем край равнины)
-const GROUND = new Set(['riverbed', 'crater', 'lake', 'pit', 'nocturnal', 'trap_puddle']);
+const GROUND = new Set(['riverbed', 'crater', 'lake', 'pit', 'nocturnal', 'billboard', 'trap_puddle', 'lake_pier_east', 'lake_pier_west', 'lake_pier_isle', 'lake_spring']);
 // сидят внутри другого места — рисуются сразу после него (Старец — в палатке;
 // кот на стопке книг — ещё позже: сидящий на вещи берёт её глубину +0,5, world/silentCat.js)
 const INSIDE = { elder_home: 'tent' }, insideHost = new Map();
@@ -400,13 +598,15 @@ function depthOf(loc) {
 }
 const LIGHTS = new Set(['campfire', 'sol_home']);   // сами светят — тени не отбрасывают (Sol горит с основания)
 const casterOf = new Map();
+let maskPass = false;   // маска тени постройки: только неподвижное — живой слой и жизнь (дым, птицы, сияние) меняют позу, в маске застыли бы
 function locCaster(loc) {
   let c = casterOf.get(loc);
   if (!c) {
     c = { key: loc, ox: 0, oy: 0,
       build: () => maskFrom(g => {
-        setCtx(g); drawLocation(g, loc);
-        if (loc.npc && npcDrawFn[loc.npc]) npcDrawFn[loc.npc](loc.x, loc.y);
+        setCtx(g); maskPass = true;
+        try { drawLocation(g, loc); } finally { maskPass = false; }
+        if (loc.npc && npcDrawFn[loc.npc] && loc.npc !== 'dumpster') npcDrawFn[loc.npc](loc.x, loc.y);   // дым-демон тени не кладёт
         setCtx(layers.ctx('world'));
       }, loc.x - 30, loc.y - 70, loc.w + 60, loc.y + loc.h) };
     casterOf.set(loc, c);
@@ -416,18 +616,25 @@ function locCaster(loc) {
 function propCaster(p) {
   let c = casterOf.get(p);
   if (!c) {
-    c = { key: p, ox: 0, oy: 0, build: () => maskFrom(g => { setCtx(g); p.draw(g); setCtx(layers.ctx('world')); },
+    c = { key: p, ox: 0, oy: 0, build: () => maskFrom(g => { setCtx(g); (p.shadowDraw || p.draw)(g); setCtx(layers.ctx('world')); },
       Math.floor(p.x - p.w / 2 - 8), Math.floor(p.gy - p.h - 24), Math.ceil(p.w + 16), p.gy) };
     casterOf.set(p, c);
   }
   return c;
 }
-const heroCaster = { key: 'странник', ox: 0, oy: 0, build: () => maskFrom(g => {
-  setCtx(g); drawPlayer({ x: 0, y: 0, dir: 1, moving: false, vx: 0, vy: 0 }); setCtx(layers.ctx('world'));
-}, -6, -10, 26, 23) };
-const heroSitCaster = { key: 'странник сидя', ox: 0, oy: 0, build: () => maskFrom(g => {
-  setCtx(g); drawPlayer({ x: 0, y: 0, dir: 1, moving: false, vx: 0, vy: 0, sit: 1 }); setCtx(layers.ctx('world'));
-}, -8, -10, 30, 23) };
+// тень героя — по надетому крою (sprites/wardrobe.js): маска своя у каждого кроя, стоя и сидя
+const heroCasters = new Map();
+function heroCaster(sit) {
+  const cut = cutOf(player), k = cut + (sit ? ' сидя' : '');
+  let c = heroCasters.get(k);
+  if (!c) {
+    c = { key: 'странник:' + k, ox: 0, oy: 0, build: () => maskFrom(g => {
+      setCtx(g); drawPlayer({ x: 0, y: 0, dir: 1, moving: false, vx: 0, vy: 0, cut, sit: sit ? 1 : 0 }); setCtx(layers.ctx('world'));
+    }, sit ? -8 : -6, -10, sit ? 30 : 26, 23) };
+    heroCasters.set(k, c);
+  }
+  return c;
+}
 const LOW = new Set(['reed', 'bush', 'stump', 'log', 'snag', 'deadreed']);   // низкое тени по солнцу не кладёт (трава и камни — тоже)
 const FLATLM = new Set(['iceHole', 'boat', 'oasis']);   // приметы вровень с землёй
 function shadowCasters(camX, camY, vw, vh) {
@@ -447,9 +654,9 @@ function shadowCasters(camX, camY, vw, vh) {
   for (const T of tissueThingsIn(camX - pad, camY - 40, camX + vw + pad, camY + vh + pad)) out.push(thingCaster(T, maskFrom));   // ткань поля
   for (const T of townThingsIn(camX - pad, camY - 40, camX + vw + pad, camY + vh + pad)) out.push(thingCaster(T, maskFrom));     // квартал: стены, фонари
   for (const p of bridgePieces()) if (p.x + p.w > camX - pad && p.x - p.w < camX + vw + pad && p.gy > camY - 40 && p.gy - p.h < camY + vh + pad) out.push(propCaster(p));
-  const hero = (player.sit || 0) > 0.5 ? heroSitCaster : heroCaster;   // сел — и тень села
+  const hero = heroCaster((player.sit || 0) > 0.5);   // сел — и тень села
   hero.ox = player.x; hero.oy = player.y;
-  out.push(hero);
+  if (!clauseOn('pawn') && !isLying() && !climb.on) out.push(hero);   // тень в закладе у «Минервы» (world/clauses.js); в пифосе тени нет
   return out;
 }
 // тёплые огни в кадре (точки кадра) — для пера: огонь всегда сплошной
@@ -458,7 +665,7 @@ function warmIn(camX, camY, vw, vh) {
   const out = [];
   for (const L of lighting.sources) {
     const c = L.color || [255, 180, 80];
-    if (c[0] < c[1] + 30) continue;                 // не тёплый (экран терминала, луна)
+    if (c[0] < c[1] + 30 || !shines(L)) continue;   // не тёплый (экран терминала, луна) или днём не горит
     const x = L.x - camX, y = L.y - camY, r = Math.max(6, L.r * 0.5);
     if (x + r < 0 || x - r > vw || y + r < 0 || y - r > vh) continue;
     out.push({ x, y, r });
@@ -470,6 +677,7 @@ function litAt(x, y) {
   const S = lighting.sources;
   for (let i = 1; i < S.length; i++) {
     const L = S[i], R = L.r * 1.2;
+    if (!shines(L) || L.soft) continue;                  // ночное зрение — не свет: шёпоты у него не просыпаются
     if (Math.abs(L.x - x) < R && Math.abs(L.y - y) < R && Math.hypot(L.x - x, L.y - y) < R) return true;
   }
   return false;
@@ -511,6 +719,7 @@ const npcDrawFn = {
 // ═══ RENDER ═══
 function render() {
   if (house.active) { renderHouse(); return; }
+  if (stage.active) { renderStage(); return; }
   if (under.active) { renderUnder(); return; }
   const vw = scaler.vw, vh = scaler.vh;
   layers.clearAll();
@@ -527,7 +736,7 @@ function render() {
   const camY = Math.round(camera.y) + shk.y;
   drawEtchedGround(bgCtx, camX, camY, vw, vh, groundLight());
   // замок-погода: над городком, в полосе неба; буря и красный полдень его прячут
-  if (!NO_CASTLE) drawCastle(bgCtx, { x: camX, y: camY }, vw, vh, castleSeen(weather.state !== 'clear' ? weather.intensity : 0, redNoon.k));
+  if (!NO_CASTLE) drawCastle(bgCtx, { x: camX, y: camY }, vw, vh, castleSeen(weather.state !== 'clear' && !clauseOn('portik') ? weather.intensity : 0, redNoon.k));
 
   // ── BG: atmosphere ──
   ink.drawMoon(bgCtx, { x: camX, y: camY });
@@ -543,6 +752,7 @@ function render() {
   drawPuddles(worldCtx, camX, camY, vw, vh, locations, player);   // лужи после дождя, круги
   drawFootprints(worldCtx, { x: camX, y: camY });
   drawNotes(worldCtx, camX, camY, vw, vh);          // записки других странников — на земле
+  drawStands(worldCtx, camX, camY, vw, vh);         // за огнём: вмятины и цепочки — свои и чужие (world/stands.js)
   drawRavenShadows(worldCtx, camX, camY, vw, vh);   // тени летящих ворон — на земле
   stumble.drawStones(worldCtx);
   if (!NO_GRASS) drawGrass(worldCtx, { x: camX, y: camY }, player);   // трава гнётся по ветру и расступается
@@ -569,21 +779,38 @@ function render() {
   for (const T of townThingsIn(camX - 4, camY - 4, camX + vw + 4, camY + vh + 40)) drawList.push({ k: T.gy, prop: T });     // квартал городка
   for (const p of bridgePieces()) if (camera.isVisible(p.x - p.w / 2, p.gy - p.h, p.w, p.h + 4)) drawList.push({ k: p.gy, prop: p });   // мост: дальние перила — за странником, ближние — перед
   for (const b of buntingPasses()) drawList.push({ k: b.k, bunting: b.pass });   // флаги Шута: перед костром, за Шутом
+  if (moonThreadDepth() !== null) drawList.push({ k: moonThreadDepth(), moonthread: true });   // нить Лунного — по земле, под стоящим
   for (const c of catsInView(camX, camY, vw, vh)) drawList.push({ k: catDepth(c), cat: c });
   for (const b of ravensOnGround(camX, camY, vw, vh)) drawList.push({ k: ravenDepth(b), raven: b });
   for (const f of fireSitesInView(camX, camY, vw, vh)) drawList.push({ k: f.y, fire: f });   // костры кольца огня
   for (const o of othersToDraw(worldCtx, 'surface', camX, camY, vw, vh, null, beyond.shared)) drawList.push({ k: o.k, other: o });   // другие странники — тенью
-  drawList.push({ k: player.y + 24, player: true });
+  drawList.push({ k: climbDepth(player), player: true });   // на марше подвала — поверх подвала
+  // лодки Тёплого озера: у мостков и та, в которой плывёшь; корпус — за странником, ближний борт — перед ним
+  const boats = boatsAtRest();
+  if (boat.ride) boats.push({ x: boat.ride.x, y: boat.ride.y, dir: boat.ride.dir, ride: true });
+  for (const b of boats) {
+    if (!camera.isVisible(b.x - 24, b.y - 12, 48, 24)) continue;
+    drawList.push({ k: b.y - 0.5, prop: { draw: c => { if (b.ride) drawRings(c); drawBoatBack(c, b.x, b.y, b.dir, t); } } });
+    drawList.push({ k: b.y + 2.5, prop: { draw: c => drawBoatFront(c, b.x, b.y, b.dir, t) } });
+  }
+  for (const p of propsIn(camX, camY, camX + vw, camY + vh)) drawList.push({ k: p.gy, prop: { draw: c => drawProp(c, p, t) } });   // мусор, рыбацкое место, пар
+  if (JFIRE && Math.abs(JFIRE.x - camX - vw / 2) < vw && Math.abs(JFIRE.y - camY - vh / 2) < vh + 80) drawList.push({ k: JFIRE.y + 40, prop: { draw: c => drawGateFire(c, t) } });   // огонь поперёк дороги у костра Шута
+  { const ca = censusAt(); if (ca) drawList.push({ k: ca.gy, prop: { draw: c => drawCensus(c, t) } }); }   // переписчик за спиной
+  { const ea = edgeJesterAt(); if (ea) drawList.push({ k: ea.y + 46, prop: { draw: c => { c.globalAlpha = edgeJesterAlpha(); drawNPC_jester(ea.x - 12, ea.y, { moving: ea.moving }); c.globalAlpha = 1; } } }); }   // W перед падением: бегает; в падении — стоит
   drawList.sort((p, q) => p.k - q.k);
   for (const it of drawList) {
     if (it.bunting) { drawBunting(worldCtx, { x: camX, y: camY }, vw, vh, it.bunting); continue; }
+    if (it.moonthread) { drawMoonThread(worldCtx, { x: camX, y: camY }, vw, vh); continue; }
     if (it.cat) { drawCat(worldCtx, it.cat, player); continue; }
     if (it.raven) { drawRaven(worldCtx, it.raven); continue; }
     if (it.fire) { drawFireSite(worldCtx, it.fire, t); continue; }
     if (it.tree) { drawTree(worldCtx, it.tree, t); continue; }
     if (it.other) { it.other.draw(); continue; }
     if (it.player) {
-      const so = stumble.offset();
+      if (drawLying(worldCtx, player, () => drawPlayer(player))) continue;   // лёг в пифос — лёжа, по венчик
+      if (drawClimb(worldCtx, player, () => drawPlayer(player))) continue;   // вылезает: из люка, из воды подвала
+      // свой герой клюёт и скользит позой (sprites/player.js); сдвигом — только просел в яму
+      const so = player.gait && player.gait.trip && player.gait.trip.kind !== 'pit' ? { x: 0, y: 0 } : stumble.offset();
       worldCtx.save(); worldCtx.translate(so.x, so.y);
       drawPlayer(player);
       worldCtx.restore();
@@ -592,7 +819,7 @@ function render() {
     }
     if (it.prop) { it.prop.draw(worldCtx); continue; }
     const loc = it.loc;
-    drawLocation(worldCtx, loc);
+    drawLocation(worldCtx, loc, true);
     if (loc.npc && npcDrawFn[loc.npc]) {
       npcDrawFn[loc.npc](loc.x, loc.y);
     }
@@ -600,6 +827,7 @@ function render() {
 
   if (!redNoon.active) {                            // красный полдень: пасхалки прячутся
     drawLoreItems({ x: camX, y: camY });
+    drawThreadNote(worldCtx, t);                    // лист из следующего кольца — летит или лежит
     drawInscriptions({ x: camX, y: camY }, locations);
   }
   drawJesterGraffiti({ x: camX, y: camY });
@@ -607,6 +835,7 @@ function render() {
   drawPets({ x: camX, y: camY });
   drawMonsters({ x: camX, y: camY });
   drawParticles(worldCtx, { x: camX, y: camY });
+  drawBarriers(worldCtx, camX, camY, vw, vh);        // барьеры края: стены, скалы, заросли, ветер — по секторам периметра
   drawBeyondWorld(worldCtx, camX, camY, vw, vh);    // за кольцом: позёмка растра, собранный кадр
   drawRavensAir(worldCtx, camX, camY, vw, vh);      // летящие вороны — в воздухе, над всем
   toxic.setView(camX, camY);                        // протёртое ядом — по камере этого кадра (рисуется поверх печати)
@@ -623,9 +852,16 @@ function render() {
   setCtx(worldCtx);
 
   // ── LIGHT: additive lighting ──
+  // темнота 0 днём … 1 глубокой ночью: ночью огонёк светит шире (55 → 90), вокруг — ночное зрение (Г2)
+  const dark = Math.max(0, Math.min(1, (0.82 - skyAt(phaseAt(t)).light) / 0.42));
   if (lighting.sources[0]) {
-    lighting.sources[0].x = player.x + 6;
+    lighting.sources[0].x = player.x + 7;                    // огонёк — на оси фигуры (sprites/wardrobe.js)
     lighting.sources[0].y = player.y + 10;
+    lighting.sources[0].r = 55 + 35 * dark;
+  }
+  if (lighting.sources[1] && lighting.sources[1].soft) {
+    lighting.sources[1].x = player.x + 7; lighting.sources[1].y = player.y + 16;
+    lighting.sources[1].intensity = 0.9 * dark;
   }
   // Readability floor: night was 0.28 (28% brightness through the
   // multiply layer) — dramatic on a desk, near-black on a phone in
@@ -645,15 +881,16 @@ function render() {
   crackedGlass.draw(fxCtx);
   dyingPixels.draw(fxCtx);
   drawCatEyes(fxCtx, camX, camY, player);   // глаза кота отражают огонь странника
-  drawWeatherAdditive(fxCtx);
+  if (!clauseOn('portik')) drawWeatherAdditive(fxCtx);   // «Дейли-Портик»: не отображается то, что не во власти подписчика
   drawEdges(fxCtx);
 
   // ── UI (normal blend): weather overlay + moss, then HUD on top ──
-  drawWeatherOverlay(uiCtx);
-  setClearings(beyondClearings(camX, camY));        // собранный кадр позёмки — без растра распада
+  if (!clauseOn('portik')) drawWeatherOverlay(uiCtx);
+  setClearings([...beyondClearings(camX, camY), ...standClearings(camX, camY, vw, vh)]);   // кадр позёмки и вмятины — без растра распада
   dampBrainrot(beyond.hK);                          // горизонт виден — распад редеет
   drawBrainrot(uiCtx);
   if (!isFrozen()) drawEdgeHud(uiCtx);              // батарейка у льда — поверх полос ленты; телефон погас — и её нет
+  drawEdgeJesterLine(uiCtx, camX, camY);            // W перед падением — одна реплика над головой, поверх распада
   drawHorizon(uiCtx, vw, vh);                       // столб за кольцом: черта далеко впереди, над ней вечер
   screenMoss.draw(uiCtx);
   drawHUD(uiCtx);
@@ -685,7 +922,7 @@ const NO_CASTLE = /[?&]nocastle\b/.test(location.search); // замок-пого
 // полосы ленты (render/feedPanels.js) — в сборке до печати: зерно, яд, заливки и интерфейс ложатся поверх,
 // растр распада (слой ui) ест и ленту; в красный полдень, дома и под землёй лент нет
 layers.feedPass = ctx => {
-  const k = feedK(), off = k <= 0 || redNoon.k > 0.5 || house.active || under.active;
+  const k = feedK(), off = k <= 0 || redNoon.k > 0.5 || house.active || under.active || stage.active;
   ctx.save();
   ctx.setTransform(scaler.scale, 0, 0, scaler.scale, 0, 0);
   ctx.imageSmoothingEnabled = false;
@@ -704,8 +941,9 @@ layers.inkPass = (ctx, main) => {
 let stormTest = /[?&]storm\b/.test(location.search);
 function plateStorm() {
   let st = 0;
-  if (weather.state !== 'clear') st += weather.intensity * (weather.state === 'sandstorm' ? 0.9 : 0.6);
-  if (weather.lightning > 28) st += 1;
+  const seen = !clauseOn('portik');                   // подписчику «Дейли-Портик» погода не видна — пластину не штормит
+  if (seen && weather.state !== 'clear') st += weather.intensity * (weather.state === 'sandstorm' ? 0.9 : 0.6);
+  if (seen && weather.lightning > 28) st += 1;
   if (isFrozen() || inBrainrotLoop()) st += 0.6;
   if (stormTest) st += 1;
   return Math.min(1, st);
@@ -714,10 +952,25 @@ function plateStorm() {
 // Всё, что живёт во времени помимо updateGame: ветер, вторая краска,
 // пластина, яд, счётчик, сбои, трава, частицы света. Идёт и в меню, и в
 // разговоре — ровно 60 раз в секунду (см. loop); render только рисует.
+// смотрит на мир: не разговор, не осмотр, не меню, не карта — только такому миру отвечает покой
+// (вопрос кота, мох на стекле, шёпот пифоса); за бумагой их счёт ждёт
+const lookingAtWorld = () => state.is('game') && !isMapOpen();
 function stepFx() {
-  stepNet(player, house.active ? 'house' : under.active ? 'under' : 'surface');   // другие странники: шаги, слова, записки вокруг (в доме тебя не видно)
+  weatherClock();                                    // расписание погоды — по шагам мира везде (за бумагой, в доме, внизу): сказанное о дожде сбывается
+  // на сцене другие видят странника сидящим у театра в городке (зала у каждого свой)
+  stepNet(stage.active ? { ...player, x: STAGE_DOOR.x, y: STAGE_DOOR.y - 10, moving: false, sit: 1, face: 'S', sitBack: false } : player, house.active ? 'house' : under.active ? 'under' : 'surface');   // другие странники: шаги, слова, записки вокруг (в доме тебя не видно)
+  // закрыть глаза (world/eyes.js): держишь C или два пальца — веки; у огня они теплее.
+  // Глаза открывает настоящий шаг: упёрся в изгородь на автоходе — уже стоишь
+  const free = lookingAtWorld();
+  stepEyes(free && input.eyesWanted(), player.moving && Math.hypot(player.vx || 0, player.vy || 0) > 0.05,
+    !house.active && !under.active && !!FIRE && Math.hypot(player.x + 6 - (FIRE.x + 18), player.y + 22 - (FIRE.y + 20)) < 90);
+  player.lookAt = lookTarget();                      // сидящий осматривается — угольки за курсором
+  if (t % 10 === 0) setPurr(house.active || under.active || stage.active ? 0 : catPurr(player.x + 6, player.y + 22));
   if (house.active) { stepFxHouse(); return; }
+  if (stage.active) { stepFxStage(free); return; }
   if (under.active) { stepFxUnder(); return; }
+  // сцена Театра Теней: далеко ли от театра — новый ли приход (world/stage.js; сидят — в декорации)
+  stepStage(player.x + 6, player.y + 23, free, redNoon.active);
   const camX = Math.round(camera.x), camY = Math.round(camera.y);
   const ring = ringAt(player.x + 6, player.y + 24);
   wind.update(weather.state, weather.intensity, ring, inCore(player.x + 6, player.y + 24));
@@ -726,20 +979,23 @@ function stepFx() {
   stepHangs(player);                      // подвесы: колокола, вывески, плита на кране
   stepMechs();                            // механизмы: флюгер, ветряк, маховик, ворот
   stepTownWell(player);                   // колодец у площади: мимо прошёл — ворот поскрипел
-  stepMossway(player, skyAt(phaseAt(t)).moon > 0.5, dayIndex(t));   // пифос ночью шепчет тому, кто задержался
+  stepMossway(player, skyAt(phaseAt(t)).moon > 0.5, dayIndex(t), free);   // пифос ночью шепчет тому, кто задержался
   // за кольцом, на северной равнине: позёмка растра метёт и бормочет; неподвижный взгляд собирает кадр
   // …и если рядом кто-то смотрит из-под ладони туда же — черта видна двоим и держится
   beyond.step(player.x + 6, player.y + 23, player.moving, !state.is('game'), beyond.visor && lookingNear(player.x + 6, player.y + 23));
-  player.sit = player.moving ? 0 : (player.sit || 0) + ((beyond.seated ? 1 : 0) - (player.sit || 0)) * 0.12;   // садится смотреть; шагнул — встал
+  if (player.moving) { logSeated = false; standStage(); }
+  player.sit = player.moving ? 0 : (player.sit || 0) + ((beyond.seated || logSeated || riding() ? 1 : 0) - (player.sit || 0)) * 0.12;   // садится смотреть, на бревно, в лодку; шагнул — встал
+  { const ls = sitOf(); if (ls !== null) player.sit = ls; }   // в пифос: присел — лёг — встал (world/pithosLie.js)
   player.visor = beyond.visor;                       // у столба: ладонь козырьком, пока черта видна
   stepPozemka(camX, camY, scaler.vw, scaler.vh);
   if (beyond.murmur) playMurmur(beyond.murmur);
   if (beyond.sighSnd) { playSigh(); beyond.sighSnd = false; }
   if (beyond.say) { showLore(beyond.say); beyond.say = null; }
   if (under.shadow && skyAt(phaseAt(t)).sun) under.shadow = false;   // тень цветка держится до первого дневного света
-  stepCastle(!player.moving && onBridge(player.x + 6, player.y + 23));   // кто стоит на мосту, тому туман расходится
-  stepCats(player, locations);            // кот: пугается бегущего, к стоящему идёт греться
-  stepRavens(player, locations, weather); // вороны: стаи взлетают от шагов, падения, грома
+  stepCastle(!player.moving && onBridge(player.x + 6, player.y + 23), !free);   // кто стоит на мосту, тому туман расходится; за бумагой — ждёт
+  stepCats(player, locations, free);      // кот: пугается бегущего, к стоящему идёт греться; спрашивает смотрящего на мир
+  stepRavens(player, locations, weather); // вороны: стаи взлетают от шагов, падения, грома; в круге стаи — такт сторожа
+  if (ravenNews.say) { if (state.is('game')) showLore(ravenNews.say); ravenNews.say = null; }   // дошёл до стаи: что в клювах
   stepPuddles(player, surfName, weather, { x: camX, y: camY, vw: scaler.vw, vh: scaler.vh }, locations);
   setPress(pressAt(phaseAt(t)));          // перо: к ночи исписалось, на рассвете обмакнули
   // красный полдень: очень редкий, около полудня; юг (у него киноварь всегда) почти не видит его глазом
@@ -755,7 +1011,7 @@ function stepFx() {
   if (ring === RINGS + 1) ink.want(3, 'кольцо огня');
   if (isFrozen() || inBrainrotLoop()) ink.want(3, 'брейнрот');
   if (jesterFirstTalk && !state.is('dialogue') && !state.is('menu')) jesterFirstTalk = false;
-  if (jesterFirstTalk) ink.want(3, 'первый разговор с Шутом');
+  if (jesterFirstTalk) ink.want(3, 'первый разговор у костра');
   if (isEndingActive()) ink.want(3, 'финал');
   const focus = getActiveLoc();
   if (focus) ink.want(2, 'осмотр');
@@ -785,10 +1041,10 @@ function stepFx() {
   lofi.update(Math.min(1, Math.max(st, tx * 0.6, ring >= 8 && ring <= RINGS ? 0.25 : 0)));
   toxic.step(camX, camY, locations, wind);
   // частицы света, умирающие пиксели, мох по краям экрана
-  if (lighting.sources[0]) { lighting.sources[0].x = player.x + 6; lighting.sources[0].y = player.y + 10; }
+  if (lighting.sources[0]) { lighting.sources[0].x = player.x + 7; lighting.sources[0].y = player.y + 10; }
   lightParticles.update({ x: camX, y: camY }, lighting.sources);
   dyingPixels.update();
-  screenMoss.update(player.moving);
+  screenMoss.update(player.moving, !lookingAtWorld());   // за бумагой мох ждёт
 }
 
 // Placeholder draw function — will be replaced with proper sprites
@@ -817,46 +1073,79 @@ function drawLocationPlaceholder(ctx, loc) {
   ctx.fillStyle = '#e8dcc8';
   ctx.font = '6px "Press Start 2P","VT323",monospace';
   ctx.globalAlpha = 0.5;
-  ctx.fillText(loc.name.slice(0, 20), loc.x, loc.y - 4);
+  ctx.fillText(nameOf(loc).slice(0, 20), loc.x, loc.y - 4);
   ctx.globalAlpha = 1;
 }
 
+// ближняя тихая вещь в пределах взгляда: только ей неподвижность прибавляет на волос.
+// Взгляд тихой вещи шире, чем у подделки (72): тихие стоят в тени дальше от дороги
+const GAZE_R = 150;
+let quietGazeId = null;
+function nearestQuietId() {
+  let best = null, bd = GAZE_R;
+  for (const loc of locations) {
+    if (!loc.quiet || loc.under || loc.house) continue;
+    const fx = loc.archDraw ? loc.archX : loc.x + loc.w / 2, fy = loc.archDraw ? loc.archGy : loc.y + loc.h;
+    const d = Math.hypot(player.x + 6 - fx, player.y + 24 - fy);
+    if (d < bd) { bd = d; best = loc.id; }
+  }
+  return best;
+}
+
 // Location draw: real sprite if migrated, placeholder otherwise.
-// Подделка под неподвижным взглядом проявляется (потёмкинская скорость).
-function drawLocation(ctx, loc) {
+// Подделка под неподвижным взглядом проявляется (потёмкинская скорость); настоящая тихая
+// вещь под тем же взглядом набирает на волос (один закон на две стороны).
+// inWorld — кадр мира (не маска тени и не красная группа): только там опись бледнит
+function drawLocation(ctx, loc, inWorld = false) {
+  const fade = inWorld ? opisFade(loc) : null;      // «В описи не значится»: по заходам — к земле кольца; вписанное — в чернилах
   const k = revealOf(loc);
-  if (k > 0.01) {
+  if (k > 0.01 && !maskPass) {                         // маска тени — всегда по целой вещи (иначе растр подделки застывает в тени)
     const gy = loc.y + loc.h;
     const box = loc.streetForm
       ? { x: loc.x + 7 - 20, y: gy - 44, w: 40, h: 44 }
       : { x: loc.x - 10, y: loc.y - 24, w: loc.w + 20, h: loc.h + 24 };
-    drawRevealed(ctx, loc, k, c => drawLocationPlain(c, loc), box);
+    drawRevealed(ctx, loc, k, c => drawLocationPlain(c, loc, 1), box, fade);   // тело — редеет; живое (птицы, дым) — поверх, не по рамке
+    if (loc.archDraw) drawLocationPlain(ctx, loc, 2);
     return;
   }
   // глубина II (world/depth.js): в тени; подошёл — проступает
   if (loc.quiet) {
     const fx = loc.archDraw ? loc.archX : loc.x + loc.w / 2, fy = loc.archDraw ? loc.archGy : loc.y + loc.h;
-    const box = loc.archDraw ? { x: loc.archX - loc.w / 2 - 6, y: loc.archGy - loc.h - 14, w: loc.w + 12, h: loc.h + 20 }
-      : { x: loc.x + 7 - 24, y: loc.y + loc.h - 52, w: 48, h: 56 };
-    drawQuiet(ctx, box, quietShade(Math.hypot(player.x + 6 - fx, player.y + 24 - fy)), c => drawLocationPlain(c, loc));
+    drawQuiet(ctx, veilBox(loc), quietShade(Math.hypot(player.x + 6 - fx, player.y + 24 - fy), loc.id === quietGazeId ? gaze() : 0), c => drawLocationPlain(c, loc), fade, loc.id);
+    return;
+  }
+  if (fade) {                                          // выцветшее: тело — под вуаль, живое (огонь, дым, птицы) — поверх
+    drawQuiet(ctx, veilBox(loc), 0, c => drawLocationPlain(c, loc, 1), fade, loc.id);
+    if (loc.archDraw) drawLocationPlain(ctx, loc, 2);
     return;
   }
   drawLocationPlain(ctx, loc);
 }
+// рамка вещи для холста вуали: постройка — по телу; табличка — по стойке; прочее — как у маски тени
+function veilBox(loc) {
+  return loc.archDraw ? { x: loc.archX - loc.w / 2 - 6, y: loc.archGy - loc.h - 14, w: loc.w + 12, h: loc.h + 20 }
+    : loc.streetForm ? { x: loc.x + 7 - 24, y: loc.y + loc.h - 52, w: 48, h: 56 }
+    : { x: loc.x - 30, y: loc.y - 70, w: loc.w + 60, h: loc.h + 78 };
+}
+function archFlipped(ctx, loc, fn) {                  // повтор вида — зеркально
+  if (!loc.archFlip) { fn(); return; }
+  ctx.save(); ctx.translate(2 * loc.archX, 0); ctx.scale(-1, 1); fn(); ctx.restore();
+}
 
-function drawLocationPlain(ctx, loc) {
+let LANDMARKS = null;                       // доминанты и высокие постройки колец — для взгляда камеры вверх (render/camera.js lookUp)
+// part: 0 — целиком; 1 — тело (без живого слоя, свечи и жизни); 2 — только живое поверх
+function drawLocationPlain(ctx, loc, part = 0) {
   if (loc.archDraw) {
-    if (loc.archFlip) {                     // повтор вида — зеркально
-      ctx.save(); ctx.translate(2 * loc.archX, 0); ctx.scale(-1, 1);
-      loc.archDraw(ctx, loc.archX, loc.archGy, t);
-      ctx.restore();
-    } else loc.archDraw(ctx, loc.archX, loc.archGy, t);
-    if (loc.archMirror) drawMirrorCandle(ctx, loc);
-    drawArchLife(ctx, loc, t, { x: player.x + 6, y: player.y + 24 });
-    drawArchChar(ctx, loc);
-    drawArchFoot(ctx, loc);
+    if (part !== 2) archFlipped(ctx, loc, () => drawArch(ctx, loc, t, maskPass || part === 1));   // неподвижное — запечённым холстом (render/archbake.js)
+    else if (loc.archDraw.live) archFlipped(ctx, loc, () => loc.archDraw.live(ctx, loc.archX, loc.archGy, t));
+    if (part !== 1) {
+      if (loc.archMirror) drawMirrorCandle(ctx, loc);
+      if (!maskPass) drawArchLife(ctx, loc, t, { x: player.x + 6, y: player.y + 24 });
+    }
+    if (part !== 2) { drawArchChar(ctx, loc); drawArchFoot(ctx, loc); }
     return;
   }
+  if (part === 2) return;
   if (loc.streetForm) { drawStreetSign(ctx, loc); return; }
   if (loc.drawSelf) { loc.drawSelf(ctx, loc, t); return; }
   const fn = locSprites['draw_' + loc.id];
@@ -880,8 +1169,8 @@ function drawMirrorCandle(ctx, loc) {
   const rx = Math.round(px);
   ctx.globalAlpha = 0.85 - Math.min(0.5, d / 320);
   ctx.fillStyle = '#3a3026'; ctx.fillRect(rx - 1, ry, 3, 7);       // силуэт, тусклый
-  ctx.fillStyle = '#E28A3A'; ctx.fillRect(rx, ry + 3, 1, 2);       // свеча
   ctx.globalAlpha = 1;
+  ctx.fillStyle = '#E28A3A'; ctx.fillRect(rx, ry + 3, 1, 2);       // свеча — сплошная: тепло не растрируется
 }
 
 // ═══ ТАБЛИЧКИ ПО ЭПОХАМ ═══
@@ -1149,7 +1438,8 @@ const DEBUG_HUD = typeof location !== 'undefined' && /[?&]debug\b/.test(location
 
 function drawHUD(ctx) {
   drawLorePopup(ctx);
-  if (!redNoon.active) drawIdle(ctx);             // в полдень мир молчит
+  // кадр стоит (сидит) — строка под ногами под фигурой, а не посреди экрана
+  if (!redNoon.active) drawIdle(ctx, camera.held ? { x: Math.round(player.x + 6 - camera.x), y: Math.round(player.y + 23 - camera.y) } : null);             // в полдень мир молчит
 
   if (DEBUG_HUD) {
     ctx.globalAlpha = 0.5;
@@ -1195,7 +1485,16 @@ function updateCrackTriggers(player) {
 const FADE_HALF = 10; // frames each way (~330 ms total @60fps)
 const teleportFade = { phase: 0, dir: 0, target: null, after: null };
 
+let loopBand = null;   // полоса петли ленты: вокруг места входа в СКРОЛЛ
+// точка перед местом — где встаёт странник, подойдя к нему (как в клике); нет места — запасная
+function frontOf(l, fallback) {
+  return l ? { x: Math.round(l.x + l.w / 2 - 6), y: Math.round(l.y + l.h + 5) } : fallback;
+}
 function teleportWithFade(x, y, after = null) {
+  logSeated = false; standStage();                   // любой перенос поднимает: с бревна и со сцены
+  if (lie.on) stopLie();                             // …и из пифоса
+  if (climb.on) stopClimb();                         // …и с лестницы наверх
+  boat.ride = null;                                  // …и из лодки
   // If a fade is already running, just retarget it.
   teleportFade.target = { x, y };
   teleportFade.after = after;
@@ -1251,10 +1550,11 @@ function goUnder(stairId) {
   const a = accessOf(th), retX = player.x, retY = player.y;
   teleportWithFade(a.x, a.y, () => {
     under.enter(retX, retY);
+    stumble.cancel();
     clearWhisper();                                 // шёпот сверху остался наверху
     muteRedNoon(true);
     if (!surfaceLights) surfaceLights = lighting.sources;
-    lighting.sources = underLights(player.x + 6, player.y + 10);
+    lighting.sources = underLights(player.x + 7, player.y + 10);
     resetUnderLife();
     player.path = null; player.walkTo = null;
     camera.clampToWorld(UW, UH);
@@ -1265,7 +1565,13 @@ function goUp(th) {
   if (!loc) return;
   const px_ = loc.x + loc.w / 2 - 6, py_ = loc.y + loc.h + 5;
   if (!canLeaveSettlement() && !isInSettlement(px_, py_)) { lockHint(); return; }
-  teleportWithFade(px_, py_, surface);
+  // наверх — не возник у порога, а вылез (слово автора 23.11; world/climbOut.js): из подвала — по маршу
+  // из воды, из пифоса — выползает, из прочих ходов — из люка у порога
+  teleportWithFade(px_, py_, () => {
+    surface();
+    if (loc.id === 'pithos') { const s = standOf(loc); player.x = s.x; player.y = s.y; startOut(loc); }
+    else startClimb(loc, { x: px_, y: py_ }, player);
+  });
 }
 // наверх: свет и звук мира возвращаются
 function surface() {
@@ -1319,6 +1625,58 @@ function netClick(x, y, layer) {
   player.walkTo = nm;
   return true;
 }
+// шаг эффектов сцены театра: ночь своей декорации, свет — фонарь и огонёк у сердца; яда нет
+function stepFxStage(free) {
+  const camX = Math.round(camera.x), camY = Math.round(camera.y);
+  wind.update('clear', 0, 0, true);
+  updateWindSound(0.02);
+  setPress(pressAt(phaseAt(t)));
+  stepRedNoon(t, phaseAt(t), dayIndex(t));
+  ink.noon(redNoon.k);
+  ink.sky(false);
+  ink.beginFrame();
+  ink.want(0, 'сцена');
+  if (isEndingActive()) ink.want(3, 'финал');
+  if (getActiveLoc()) ink.want(2, 'осмотр');
+  ink.setGroup([]);
+  ink.update();
+  plate.update(STAGE_C.x, STAGE_C.y, 0);             // зерно — того места, где театр
+  toxic.hush();
+  updateGeiger(toxic.level());
+  lofi.update(0);
+  player.sit = (player.sit || 0) + ((stage.seated ? 1 : 0) - (player.sit || 0)) * 0.12;   // встал — поднимается, пока шторка
+  player.visor = false;
+  // «Дыхание»: вдох — фонарь поднимают, выдох — опускают; «Квадрат»: шаги теней — стук, во втором варианте шарканье
+  const sg = stepStage(STAGE_C.x, STAGE_C.y, free, redNoon.active);
+  if (sg === 'inhale') playInhale(); else if (sg === 'exhale') playSigh();
+  if (sg && REMARKS[sg]) announce(REMARKS[sg]);       // читающему без глаз — ремаркой (weave/SCENE_STAGE §3)
+  if (stage.adv) for (const q of cuesAt(stage.clock)) {   // рамка щёлкает и тикает, шорох программки, скрип каната
+    if (q.s === 'click') playClick(); else if (q.s === 'tick') playTick(0.06);
+    else if (q.s === 'rustle') { playRustle(0.18, hallSeatPan(q.seat)); announce(q.text); }
+    else if (q.s === 'creak') playCreak(0.5, q.pan, 1.7);
+  }
+  // повернулся к залу — смотрит в упор, когда фигура уже обернулась (world/gait.js: доворот)
+  player.sitBack = stage.seated && stage.back;
+  stepGaze(!!(player.gait && player.gait.view === 'N'), reducedMotion());
+  // закрыл глаза на две секунды — раз за приход слышен полный зал: общий вдох, скрип рядов слева
+  // направо, чей-то кашель (§2.6); слышно и после того, как фонарь опущен
+  stageShut = free && stage.seated && eyesShut() ? stageShut + 1 : 0;
+  if (stageShut === 120 && !redNoon.active && hearHall()) stageEar = 0;
+  if (stageEar >= 0) {
+    if (stageEar === 0) playInhale();
+    if (stageEar >= 50 && stageEar <= 150 && (stageEar - 50) % 25 === 0) playCreak(0.3, -0.7 + 1.4 * (stageEar - 50) / 100, 1.25);
+    if (stageEar === 190) playCough(0.8, -0.3);
+    stageEar = stageEar >= 200 ? -1 : stageEar + 1;
+  }
+  if (free && stage.seated) for (const [pan, kind] of quadSteps(t, stage.n >= QUAD2_FROM)) { if (kind === 'tap') playTick(0.25); else playRustle(0.12, pan); }
+  const sv = stageView(redNoon.k);                   // фитиль тихо трещит, у поднятого фонаря чуть громче
+  if (sv && !redNoon.active && Math.random() < 0.012 + 0.02 * Math.min(1, sv.lift)) playCrackle(0.2 + 0.25 * Math.min(1, sv.lift));
+  if (free && stage.seated && ++stageQuiet === 1800) playDistantSound();
+  lighting.sources = stageLights(player.x + 7, player.y + 10);
+  lightParticles.update({ x: camX, y: camY }, lighting.sources);
+  dyingPixels.update();
+  screenMoss.update(player.moving, !lookingAtWorld());   // за бумагой мох ждёт
+}
 // шаг эффектов дома: за стеной ветер глухо, неба не видно (только в окне), яда нет;
 // проснулся сидя — сидит, пока не шагнул
 function stepFxHouse() {
@@ -1344,10 +1702,10 @@ function stepFxHouse() {
   player.sit = player.moving ? 0 : (player.sit || 0) + ((house.seated ? 1 : 0) - (player.sit || 0)) * 0.12;
   player.visor = false;
   stepWhisper();
-  lighting.sources = houseLights(player.x + 6, player.y + 10, skyAt(phaseAt(t)));
+  lighting.sources = houseLights(player.x + 7, player.y + 10, skyAt(phaseAt(t)));
   lightParticles.update({ x: camX, y: camY }, lighting.sources);
   dyingPixels.update();
-  screenMoss.update(player.moving);
+  screenMoss.update(player.moving, !lookingAtWorld());   // за бумагой мох ждёт
 }
 // шаг эффектов под землёй: неба нет (луна и полоса гаснут), яда нет, полдня не видно
 function stepFxUnder() {
@@ -1403,10 +1761,40 @@ function stepFxUnder() {
   if (under.pourSnd) playPour();                                    // кипяток — в гранёный стакан
   stepUnderLife(player);
   const skyNow = skyAt(phaseAt(t));                                 // из сухой цистерны нилометра видно небо
-  lighting.sources = underLights(player.x + 6, player.y + 10, { day: skyNow.sun ? Math.min(1, 0.3 + skyNow.sun.elev) : 0, moon: skyNow.moon });
+  lighting.sources = underLights(player.x + 7, player.y + 10, { day: skyNow.sun ? Math.min(1, 0.3 + skyNow.sun.elev) : 0, moon: skyNow.moon });
   lightParticles.update({ x: camX, y: camY }, lighting.sources);
   dyingPixels.update();
-  screenMoss.update(player.moving);
+  screenMoss.update(player.moving, !lookingAtWorld());   // за бумагой мох ждёт
+}
+function renderStage() {
+  const vw = scaler.vw, vh = scaler.vh;
+  layers.clearAll();
+  const bgCtx = layers.ctx('bg'), worldCtx = layers.ctx('world'), lightCtx = layers.ctx('light');
+  const fxCtx = layers.ctx('fx'), uiCtx = layers.ctx('ui'), postCtx = layers.ctx('post');
+  const camX = Math.round(camera.x), camY = Math.round(camera.y), sky = skyAt(phaseAt(t));
+  bgCtx.fillStyle = '#0D0B0A';
+  bgCtx.fillRect(0, 0, vw, vh);
+  worldCtx.save();
+  worldCtx.translate(-camX, -camY);
+  setCtx(worldCtx);
+  drawStageWorld(worldCtx, () => { setCtx(worldCtx); drawPlayer(player); }, player.y + 23, !!sky.sun);
+  drawParticles(worldCtx, { x: camX, y: camY });
+  drawVoices(worldCtx, 'stage', player);            // своё слово — и на сцене; чужих здесь нет
+  worldCtx.restore();
+  hazeOff();
+  warmSpots = warmIn(camX, camY, vw, vh);
+  setCtx(worldCtx);
+  lighting.render(lightCtx, { x: camX, y: camY }, sky.sun ? STAGE_AMBIENT.day : STAGE_AMBIENT.night);
+  lightParticles.draw(worldCtx, { x: camX, y: camY });
+  crackedGlass.draw(fxCtx);
+  dyingPixels.draw(fxCtx);
+  screenMoss.draw(uiCtx);
+  drawHUD(uiCtx);
+  ink.drawLabel(uiCtx);
+  postfx.apply(postCtx);
+  drawTeleportFade(postCtx);
+  if (isEndingActive()) drawEnding(postCtx);
+  layers.composite();
 }
 function renderHouse() {
   const vw = scaler.vw, vh = scaler.vh;
@@ -1464,12 +1852,14 @@ function renderUnder() {
   setCtx(worldCtx);
   const lit = lighting.sources, theirs = otherLights('under', camX, camY, vw, vh, coldAt);
   if (theirs.length) lighting.sources = lit.concat(theirs);
-  lighting.render(lightCtx, { x: camX, y: camY }, UNDER_AMBIENT * (1 - 0.6 * moss.k));   // в ходе мха видно только то, что светит
+  lighting.render(lightCtx, { x: camX, y: camY }, UNDER_AMBIENT * (1 - 0.7 * moss.k));   // в ходе мха (во сне) видно только то, что светит; бока гасит сон (render/mindfx.js)
   lighting.sources = lit;
   lightParticles.draw(worldCtx, { x: camX, y: camY });
   crackedGlass.draw(fxCtx);
   dyingPixels.draw(fxCtx);
   drawUnderFx(fxCtx, vw, vh);                       // иней на стекле — в криосклепе
+  // ход мха — сон: по бокам темнота век, за ними — пятна, соты, тоннель, гиперкубы (render/mindfx.js)
+  if (moss.k > 0.01) drawMossDream(fxCtx, vw, vh, t, Math.max(0, Math.min(1, (player.x + 6 - MOSS.x0) / (MOSS.x1 - MOSS.x0))), moss.k, moss.pulse, reducedMotion());
   screenMoss.draw(uiCtx);
   drawHUD(uiCtx);
   ink.drawLabel(uiCtx);
@@ -1478,7 +1868,29 @@ function renderUnder() {
   if (isEndingActive()) drawEnding(postCtx);
   layers.composite();
 }
-// ?under — проверка руками: сразу вниз (подвал «Вавилона»; ?under=crypt|church|pit|basement|wd|godot|station|onkalo|kola|bunker|cloud|metro|moss|burrow|kapt|stave|nilometer|colonnade|cathedral|gaslamp|hatch|cellar|carriage|escalator|freezer)
+// ?dispatch=<id сцены> — проверка руками: канал машиниста — всё по эту сцену сыграно (world/dispatch.js)
+{
+  const m = /[?&]dispatch=(\w+)/.exec(location.search);
+  if (m) { const ids = SCENES.map(s => s.id), k = ids.indexOf(m[1]); if (k >= 0) loadDispatch({ done: ids.slice(0, k + 1), flags: ['talkedOut'] }); }
+}
+// ?thread — проверка руками: записка из следующего кольца долетает почти сразу (world/thread.js)
+if (/[?&]thread\b/.test(location.search)) for (let n = 1; n <= 9; n++) threadState.stay[n] = THREAD_STAY - 120;
+// ?at=<id места> — проверка руками: сразу к порогу места (поезд — ?at=train, веха — ?at=br_back), изгородь открыта
+{
+  const m = /[?&]at=([\w-]+)/.exec(location.search), l = m && locations.find(q => q.id === m[1]);
+  if (l) setTimeout(() => { flags.talkedTo.add('jester'); teleportWithFade(l.x + l.w / 2 - 6, l.y + l.h + 5); }, 0);
+}
+// ?lake (или ?pond) — проверка руками: сразу к восточным мосткам Тёплого озера (world/lake.js), изгородь открыта;
+// ?lake=west|isle — к западным мосткам или на остров, ?lake=outlet — к сбросу у завода
+{
+  const m = /[?&](?:lake|pond)(?:=(\w+))?/.exec(location.search);
+  if (m && PIERS.east) setTimeout(() => {
+    flags.talkedTo.add('jester');
+    const at = m[1] === 'outlet' ? locations.find(l => l.id === 'lake_outlet')?.stand : (PIERS[m[1]] || PIERS.east).stand;
+    if (at) teleportWithFade(at.x, at.y);
+  }, 0);
+}
+// ?under — проверка руками: сразу вниз (подвал «Вавилона»; ?under=crypt|church|pit|basement|wd|godot|station|onkalo|kola|bunker|cloud|metro|moss|burrow|kapt|stave|nilometer|colonnade|cathedral|gaslamp|hatch|cellar|carriage|escalator|freezer|isle)
 {
   const m = /[?&]under(?:=(\w+))?/.exec(location.search);
   if (m) {
@@ -1486,7 +1898,7 @@ function renderUnder() {
       godot: 'u_godot', station: 'u_car', onkalo: 'u_spiral', kola: 'u_kola', bunker: 'u_screen', cloud: 'u_racks', metro: 'u_cut_metro',
       moss: 'u_up_pithos', burrow: 'u_up_burrow', kapt: 'u_watchman', stave: 'u_up_stave', nilometer: 'u_up_nilometer', colonnade: 'u_up_colonnade', cathedral: 'u_up_cathedral',
       gaslamp: 'u_up_gaslamp', hatch: 'u_up_hatch', cellar: 'u_up_cellar', carriage: 'u_up_carriage',
-      escalator: 'u_up_metro', freezer: 'u_up_freezer' }[m[1]] || 'u_up_pizzeria';
+      escalator: 'u_up_metro', freezer: 'u_up_freezer', isle: 'u_up_sazan' }[m[1]] || 'u_up_pizzeria';
     setTimeout(() => goUnder(spot), 0);
   }
 }
@@ -1526,12 +1938,15 @@ function heroStep(dvx, dvy, drift = false) {
     // сносит лентой, а сам стоит — не разворачивается (world/feedPull.js)
     if (!drift) {
       if (mx > 0.15) player.dir = 1; else if (mx < -0.15) player.dir = -1;
-      // куда смотрит (sprites/player.js): вверх — спиной к зрителю, вниз — лицом, вбок — в профиль;
-      // по диагонали — как был (слово автора)
+      // куда смотрит (sprites/player.js): две плоскости — вверх спиной к зрителю, вниз лицом;
+      // вбок и по диагонали — в той, в какой был (слово автора 29.10: без боковых)
       if (Math.abs(my) > Math.abs(mx) * 1.15) player.face = my < 0 ? 'N' : 'S';
-      else if (Math.abs(mx) > Math.abs(my) * 1.15) player.face = mx > 0 ? 'E' : 'W';
+      // а куда шёл — по четырём сторонам: лента помнит, стоит ли он спиной к краю (world/feedPull.js)
+      if (Math.abs(my) > Math.abs(mx) * 1.15) player.head = my < 0 ? 'N' : 'S';
+      else if (Math.abs(mx) > Math.abs(my) * 1.15) player.head = mx > 0 ? 'E' : 'W';
     }
     events.emit(E.PLAYER_MOVE, player);
+    touchMoonThread(player.x + 6, player.y + 23);   // перешагнул нить Лунного — дрожит
     if (t % 8 === 0 && surfName !== 'ice' && surfName !== 'swamp' && surfName !== 'water' && surfName !== 'moss') footstepDust(player.x, player.y);
     // след: из лужи — мокрый; в гари и у костра из-под ноги встаёт пепел
     // (под землёй следы остаются в пыли — render/underside.js)
@@ -1547,9 +1962,40 @@ function heroStep(dvx, dvy, drift = false) {
 // ═══ EPOCH TITLE CARD ═══
 function updateGame() {
   updateTeleportFade();
-  if (isFrozen()) { stopHero(); updateBrainrot(player); return; }
-  if (!state.is('game')) { stopHero(); return; }
-  if (isMapOpen()) { stopHero(); return; }                    // карта открыта — стрелки двигают лист, не героя
+  // походка (world/gait.js): шаг — по пройденному за прошлый тик пути, только когда правят;
+  // остановка, оборот к player.face, оступился — позой (sprites/player.js)
+  stepGait(player, { stepping: !player.still, surf: surfName, trip: house.active || under.active ? null : stumble.pose(), reduced: reducedMotion() });
+  // на сцене: всё, что перехватило клавиши (бумага, карта, опись), требует нового шага, чтобы встать
+  if (isFrozen()) { if (stage.active) stageArmed = false; stopHero(); updateBrainrot(player); return; }
+  if (!state.is('game')) { if (stage.active) stageArmed = false; stopHero(); return; }
+  if (isMapOpen()) { if (stage.active) stageArmed = false; stopHero(); return; }   // карта открыта — стрелки двигают лист, не героя
+  if (stage.active) {
+    // на сцене не ходят: ← → (A D), шаг пальцем — встать и уйти; ↑ (W) — повернуться к залу, ↓ (S) —
+    // снова к нам. Тап — не шаг: тап выше и ниже фигуры поворачивает (щелчок — ниже, onClick)
+    const mv = input.getMove(), tc = input.touch;
+    const drag = !!(tc && (tc.moved || Date.now() - tc.startT > 280));
+    const side = mv.active && Math.abs(mv.x) > 0.01, turn = mv.active && !side ? (mv.y < 0 ? 1 : -1) : 0;
+    if (!mv.active && !drag) stageArmed = true;               // клавиша, зажатая ещё в городке или над бумагой, не действует: нужен новый шаг
+    else if (stageArmed && !teleportFade.dir) {
+      if (side || drag) leaveStage();
+      else if (turn) faceHall(turn > 0);
+    }
+    stopHero(); player.moving = false; player.still = true;
+    updateWorldSystems(); return;
+  }
+  // в лодке (world/boat.js): ход заперт — лодка идёт сама; причалила — на мостки
+  if (riding()) { if (stepRide(player) === 'done') landBoat(); updateWorldSystems(); return; }
+  stepRide(player);                                  // круги за кормой расходятся и у стоящей
+  // вылезает наверх (world/climbOut.js): ход заперт; шаг — сразу дойти до порога
+  if (climb.on) { stepClimb(player, input.getMove().active || !!input.getHeldTouch()); updateWorldSystems(); return; }
+  stepClimb(player);                                 // люк за вышедшим затягивается
+  // в пифосе (world/pithosLie.js): ход заперт — подходит, садится, вползает; лёжа шаг — вылезти
+  if (lie.on) {
+    if (lie.phase === 'in' && (input.getMove().active || input.getHeldTouch())) wantOut();
+    const ev = stepLie(player);
+    if (ev === 'in') { if (dispatchPlaying()) pithosMenuWait = true; else openPithosMenu(); }   // обмен ещё идёт — меню после него
+    updateWorldSystems(); return;
+  }
   const fell = under.active || house.active ? false : stumble.update(player);   // полотно ровное — под землёй и дома не оступишься
   if (fell && !stumbling) startleRavens(player.x + 6, player.y + 22, 150);   // упал — вороны в округе взлетают
   stumbling = fell;
@@ -1565,9 +2011,9 @@ function updateGame() {
     const pos = input.screenToWorld(held.x, held.y, camera);
     const hdx = pos.x - (player.x + 6), hdy = pos.y - (player.y + 10), hd = Math.hypot(hdx, hdy);
     player.auto = false; player.walkTo = null;
-    if (hd > 8) { const spd = 2.4 * S.max; dvx = hdx / hd * spd; dvy = hdy / hd * spd; steering = true; }
+    if (hd > 8) { const spd = WALK * S.max; dvx = hdx / hd * spd; dvy = hdy / hd * spd; steering = true; }
   } else if (move.active) {
-    const spd = (input.isDown('sprint') ? 4 : 2.4) * S.max;
+    const spd = (input.isDown('sprint') ? RUN : WALK) * S.max;
     dvx = move.x * spd; dvy = move.y * spd; steering = true;
     player.auto = false; player.walkTo = null;
   } else if (player.auto) {
@@ -1587,18 +2033,27 @@ function updateGame() {
       player.walkTo = null; player.walkIntent = null;
       if (want && (want.under || want.net || want.house)) openThing(want, intent);   // вещь изнанки, дома, записка: путь вёл к ней
       else {
-        const atWant = want && Math.abs(player.x - (want.x + want.w / 2 - 6)) < 4
-          && Math.abs(player.y - (want.y + want.h + 5)) < 4;
+        const spot = want && lookSpot(want);
+        const atWant = want && Math.abs(player.x - spot.x) < 4 && Math.abs(player.y - spot.y) < 4;
         const loc = atWant ? want : (want ? findLocationAt(player.x, player.y, locations) : null);
-        if (loc) arriveAt(loc, intent);
+        if (loc) lookAfterPause(loc, intent);
       }
     } else {
       // подход с торможением: успеть встать там, куда шли (v² = 2·a·s), и на льду тоже;
       // на повороте пути не тормозим
-      const spd = last ? Math.min(2.4 * S.max, Math.sqrt(2 * S.decel * Math.max(0, dist - 1)) + 0.15) : 2.4 * S.max;
+      const spd = last ? Math.min(WALK * S.max, Math.sqrt(2 * S.decel * Math.max(0, dist - 1)) + 0.15) : WALK * S.max;
       dvx = dx / dist * spd; dvy = dy / dist * spd; steering = true;
     }
   }
+  // тише едешь (world/ravens.js): принявшему ставку шаг к стае — крадучись; бег (Shift) — бег на любой земле;
+  // сторож поднял голову — автоход встаёт, как у изгороди (клик, сделанный под взглядом, — уже шаг)
+  player.running = !held && move.active && input.isDown('sprint');
+  if (ravenNews.look) {
+    ravenNews.look = false;
+    if (player.auto && !house.active && !under.active) { player.auto = false; player.walkTo = null; player.path = null; dvx = 0; dvy = 0; steering = false; }
+  }
+  if (steering && !house.active && !under.active) { const k = ravenHush(player.x + 6, player.y + 22, dvx, dvy, player.running); dvx *= k; dvy *= k; }
+  if (steering && !house.active && !under.active && !stage.active) { const k = slopeK(player.x + 6, player.y + 23, dvx, dvy); dvx *= k; dvy *= k; }
   // ЛЕНТА ТЯНЕТ (world/feedPull.js): у края брейнрот сносит наружу — тем слабее, чем меньше
   // подыгрываешь; всегда медленнее шага. Покой лечит (brainrot.js). Только за изгородью,
   // а за изгородь — только с пропуском Шута.
@@ -1610,7 +2065,9 @@ function updateGame() {
     // и на льду выкатывается к краю (сверка 24.10: шесть тапов из шести — в падение)
     const v2 = player.vx * player.vx + player.vy * player.vy;
     const arriving = player.auto && !(player.path && player.path.length) && Math.hypot(player.tx - player.x, player.ty - player.y) < 10 + v2 / (2 * Math.max(0.005, S.decel));
-    let [pdx, pdy] = arriving ? [0, 0] : pullVector(player.x + 6, player.y + 23, brainrotLevel(), 2.4 * S.max, dvx, dvy, player.face, inBrainrotLoop());
+    // стоит в чужой (или своей) вмятине — тянет, как стоящего спиной к краю; покой прежний (world/stands.js)
+    const back = !steering && standBack(player.x + 6, player.y + 23);
+    let [pdx, pdy] = arriving ? [0, 0] : pullVector(player.x + 6, player.y + 23, brainrotLevel(), WALK * S.max, dvx, dvy, back || player.head || player.face, inBrainrotLoop());
     // стоящего лента ползёт, пока покой не набрался: к пяти секундам — ни на точку (ревью 24.10:
     // иначе сидящий у картинки позёмки съезжал и падал)
     if (!steering) { const c = Math.max(0, 1 - 2 * calmOf()); pdx *= c; pdy *= c; }
@@ -1620,14 +2077,40 @@ function updateGame() {
   const sp = heroStep(dvx, dvy, drift);
   player.moving = steering || (sp > 0.05 && !drift);   // снос лентой — не ходьба: стоящий стоит
   player.still = !steering;
+  stepApproach(steering, sp);
 
   updateWorldSystems();
+}
+
+// УКЛОН (слово автора 23.11: походка «более относительно к местности»): шаг по рельефу —
+// в гору медленнее (крутой склон — почти вдвое), под гору чуть легче. Высота — та же, что рисует
+// штрих (world/relief.js heightAt); уклон берётся вдоль желаемого хода, на ±6 точек. Автоход под
+// гору не разгоняется — иначе торможение к цели (v² = 2·a·s) не успевает.
+function slopeK(x, y, dvx, dvy) {
+  const v = Math.hypot(dvx, dvy);
+  if (v < 0.01) return 1;
+  const ux = dvx / v, uy = dvy / v;
+  const g = (heightAt(x + ux * 6, y + uy * 6) - heightAt(x - ux * 6, y - uy * 6)) / 12;
+  const k = g > 0 ? Math.max(0.55, 1 - 0.6 * g) : Math.min(1.12, 1 - 0.25 * g);
+  return player.auto ? Math.min(1, k) : k;
 }
 
 // Camera + all per-frame world systems. Shared by the normal movement
 // path and the held-finger walk branch above.
 function updateWorldSystems() {
+  if (stage.active) {                       // сцена: своя декорация; меньше кадра — посередине
+    camera.release();
+    camera.follow(player.x + 6, player.y + 10);
+    camera.update();
+    const vw = scaler.vw, vh = scaler.vh;
+    camera.x = DW <= vw ? (DW - vw) / 2 : Math.max(0, Math.min(camera.x, DW - vw));
+    camera.y = DH <= vh ? (DH - vh) / 2 : Math.max(0, Math.min(camera.y, DH - vh));
+    updateZone('house');                    // тихо, как в комнате: улица осталась за шторкой
+    updateParticles();
+    return;
+  }
   if (house.active) {                       // дом: своя карта; меньше кадра — посередине
+    camera.release();
     camera.follow(player.x + 6, player.y + 10);
     camera.update();
     const vw = scaler.vw, vh = scaler.vh;
@@ -1639,6 +2122,7 @@ function updateWorldSystems() {
     return;
   }
   if (under.active) {                       // изнанка: своя карта, мира сверху здесь нет
+    camera.release();
     camera.follow(player.x + 6, player.y + 10);
     camera.update();
     camera.clampToWorld(UW, UH);
@@ -1649,16 +2133,38 @@ function updateWorldSystems() {
   }
   // СКРОЛЛ: лента замкнута — кольцо девять повторяется по вертикали
   if (inBrainrotLoop()) {
-    const L0 = TOWN.y1 + ringD(9, 24), L1 = TOWN.y1 + ringD(9, 184);
-    if (player.y > L1) { player.y -= (L1 - L0); player.ty = player.y; }
-    else if (player.y < L0) { player.y += (L1 - L0); player.ty = player.y; }
+    // петля — вокруг места входа (СКРОЛЛ стоит по своему месту клетки, не обязательно против городка)
+    const L0 = loopBand ? loopBand.y0 : TOWN.y1 + ringD(9, 24), L1 = loopBand ? loopBand.y1 : TOWN.y1 + ringD(9, 184);
+    if (player.y > L1) { player.y -= (L1 - L0); player.ty = player.y; shiftGait(player, 0, -(L1 - L0)); }   // шов петли — не прыжок для походки
+    else if (player.y < L0) { player.y += (L1 - L0); player.ty = player.y; shiftGait(player, 0, L1 - L0); }
   }
+  const held = seatFrame();                 // «Сел — кадр встал»: сидящему кадр ставится, встал — следит
+  if (held) camera.hold(held.x, held.y); else camera.release();
   camera.follow(player.x + 6, player.y + 10);
+  camera.lookUp(LANDMARKS || (LANDMARKS = locations.filter(l => l.archDraw && (l.archLandmark || l.h > 150))), player.x + 6, player.y + 24);   // у доминанты и высокой постройки — взгляд вверх
   camera.update();
   camera.clampToWorld(MW, MH);
 
   // Check for lore pickup
   if (!redNoon.active) checkLorePickup(player);
+  // нить «куда дальше»: из следующего кольца ветром прилетает лист (world/thread.js)
+  if (!redNoon.active) {
+    const ev = stepThread(player, flags.walked, dispatchPlaying() || riding() || isInSettlement(player.x + 6, player.y + 23));
+    if (ev) { showLore(ev.text); playPickup(); pickupSparkle(ev.x, ev.y); saveNow(); }
+  }
+  // барьер края: подсказка под ногами, если уткнулся в стену / скалу / заросли (world/edgeBarrier.js)
+  if (player.moving && _t % 30 === 0) { const bh = barrierHint(player.x + 6, player.y + 24); if (bh) sayUnderfoot(bh); }
+  // костёр Шута у кольца огня: огонь держит край; ночью — колпак над огнём (world/jesterFire.js)
+  { const jv = stepJesterFire(player, t, !player.moving); if (jv && jv.hint) sayUnderfoot(jv.hint); if (jv && jv.bell) playTone(1318.5, 1.4, 'sine', 0.022); }
+  // за огнём, незадолго до падения, — W ещё раз: носится вокруг, как собачка; упал — встал как вкопанный (world/edgeJester.js)
+  { const ev = stepEdgeJester(player); if (ev && ev.say) announce(ev.say); }   // строка на экране — drawEdgeJesterLine; чтецу — вслух
+  // народ мира: постоял у таблички — голос говорит по фразе (world/folk.js)
+  if (!redNoon.active && !dispatchPlaying()) { const v = stepFolk(player, t); if (v && v.once) saveNow(); }
+  // жители: перепись за спиной, сад, келья, стук обходчика (world/folkResidents.js)
+  for (const e of stepResidents(player, t, locations, redNoon.active || dispatchPlaying() || riding())) {
+    if (e.say) { sayUnderfoot(e.say); saveNow(); }
+    if (e.tone) playTone(e.tone[0], e.tone[1], 'sine', e.tone[2]);
+  }
 
   // тихое подаёт голос: вещь в тени рядом — шорох или скрип с её стороны (world/quietSound.js)
   if (_t % 12 === 0) { stepQuietVoices(); stepNoonPaper(); }
@@ -1669,12 +2175,22 @@ function updateWorldSystems() {
   updatePets();
   // край и брейнрот — только за изгородью, а за изгородь — только с пропуском Шута (слово автора):
   // если бы до разговора с Шутом кто-то и оказался в пустыне — она для него ещё просто вечер
-  if (canLeaveSettlement()) { updateEdges(player); updateBrainrot(player); }
-  if (_t % 30 === 0) { const k = walkedKey({ x: player.x + 6, y: player.y + 23 }); if (k) flags.walked.add(k); }   // обмер — ногами
+  if (canLeaveSettlement()) {
+    updateEdges(player); updateBrainrot(player);
+    // «Стоянка на двоих»: простоял до покоя и шагнул назад — вмятина (calmOf только читается); легла — в сохранение
+    if (stepStands(player.x + 6, player.y + 23, { active: !isFrozen() && !inBrainrotLoop(), still: player.still === true, moving: player.moving === true, level: brainrotLevel(), calm: calmOf() })) saveNow();
+  }
+  if (_t % 30 === 0) { const k = walkedKey({ x: player.x + 6, y: player.y + 23 }); if (k) flags.walked.add(k); checkWalkGates(); stepMail(player.x + 6, player.y + 23); stepOpis(ringAt(player.x + 6, player.y + 23)); }   // обмер — ногами; врата по пройденному; створка окна
   stepAttention(player, locations, player.still);   // постоять у вещи — тоже внимание
+  if (_t % 15 === 0) quietGazeId = nearestQuietId();   // ближняя тихая вещь: ей — взгляд (render/quiet.js)
   updateMonsters(player);
   updateZone(getZone(player.x, player.y));
-  if (!redNoon.active) updateIdle(player.moving);
+  if (!redNoon.active) updateIdle(player.moving, ringAt(player.x + 6, player.y + 24) >= RINGS);   // слова ленты — только у ленты
+  // канал «странник — терминал»: у поезда и у вехи (world/dispatch.js); сыграна сцена — сохранить
+  { const ev = stepDispatch({ x: player.x + 6, y: player.y + 23 }, locations, isMapOpen(), !player.moving && player.still !== false);
+    if (ev) { dispatchEvent(ev, announce); if (ev.end) { saveNow(); if (pithosMenuWait && lie.on && lie.phase === 'in') { pithosMenuWait = false; openPithosMenu(); } } } }
+  stepDispatchStrip();
+  if (stepClauses(player, !redNoon.active && !inBrainrotLoop())) saveNow();   // «Последний пункт»: строка на ходу; сказанная правда (жребий, погода) — сразу в сохранение
   checkWhisper(player, locations, skyAt(phaseAt(t)).moon > 0.5 ? litAt : null);   // ночью — только у света
   updateParticles();
   updateWeather(getZone(player.x, player.y));
@@ -1691,8 +2207,18 @@ function updateWorldSystems() {
 // один шаг; вкладка спала — долг не копим (не больше 4 шагов за кадр).
 const STEP = 1000 / 60, SLACK = 2, MAX_STEPS = 4;
 let lastNow = 0, acc = 0;
+// ?perf — замер цены кадра (ROADMAP Г7): сколько миллисекунд уходит на шаги мира и рисунок кадра;
+// строка — в счёте стрима (?stream&perf), её читает харнесс
+const PERF = typeof location !== 'undefined' && /[?&]perf\b/.test(location.search);
+const PF = [];
+function perfLine() {
+  if (!PF.length) return '';
+  const a = PF.slice().sort((x, y) => x - y), q = k => a[Math.min(a.length - 1, Math.floor(a.length * k))];
+  return `КАДР: медиана ${q(0.5).toFixed(1)} мс · 95% ${q(0.95).toFixed(1)} · 99% ${q(0.99).toFixed(1)} · макс ${a[a.length - 1].toFixed(1)} · дольше 16,7: ${PF.filter(v => v > 16.7).length} из ${PF.length}`;
+}
 function loop(now) {
   requestAnimationFrame(loop);
+  const pf0 = PERF ? performance.now() : 0;
   if (typeof now !== 'number') now = performance.now();
   if (!lastNow) lastNow = now;
   acc += Math.min(250, Math.max(0, now - lastNow));
@@ -1708,15 +2234,14 @@ function loop(now) {
   }
   if (n === MAX_STEPS && acc > STEP) acc = 0;
   render();
+  if (PERF) { PF.push(performance.now() - pf0); if (PF.length > 1800) PF.shift(); }
 }
 
-// ═══ ENTRY → HOW-TO → GAME ═══
-// «В ПУСТОТУ» first shows a one-plate controls card; any key/click on
-// it drops into the game. Both interactions are user gestures, so
-// resumeAudio() stays autoplay-policy-safe.
+// ═══ ENTRY → GAME ═══
+// «FALL IN» — сразу пробуждение: табло клавиш перед ним снято (слово автора 18.11 — вайб).
+// Вход — жест странника, resumeAudio() остаётся в правилах автовоспроизведения. Тот же тап
+// не уходит в мир: веки пробуждения (#wakelids) лежат поверх и ловят его.
 function startGame() {
-  const howto = document.getElementById('howto');
-  if (howto) howto.classList.remove('on');
   const gw = document.getElementById('gw');
   gw.classList.add('on');
   gw.style.opacity = '1'; // force visible
@@ -1747,9 +2272,10 @@ function startGame() {
 
 // похмельная прогрузка: мир всплывает в фокус, веки моргают, тело шатает и трясёт,
 // а мир собирается, как цифра после сбоя (вход в мир и пробуждение после падения).
-// Первое пробуждение странника — целиком, пятнадцать секунд; дальше — шесть, и
-// проснуться можно сразу: клавиша или клик (weave/ROADMAP И4)
-const WAKE_FULL = 15, WAKE_SHORT = 6;
+// Первое пробуждение странника — целиком, двадцать четыре секунды (слово автора 23.11:
+// «дольше пробуждение»; было пятнадцать); дальше — девять (было шесть), и проснуться
+// можно сразу: клавиша или клик (weave/ROADMAP И4). Сроки — те же, что в style.css (#gw.wake)
+const WAKE_FULL = 24, WAKE_SHORT = 9;
 let wakeUp = null;                                   // проснуться сейчас — пока идёт короткое
 function wakeFx() {
   const gw = document.getElementById('gw');
@@ -1789,7 +2315,9 @@ document.addEventListener('keydown', e => {
   if (wakeUp && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) wakeUp();
 });
 // упал за краем — проснулся дома: на краю кровати, ботинки у порога (канон: «пробуждение дома»)
-events.on('brainrot.recover', () => { if (NO_HOUSE) return; intoHouse(WAKE.x, WAKE.y, true); wakeFx(); });
+// пробуждение — без текста, но со следами падения (слово автора 28.10): строка внизу уходит,
+// трещины экрана остаются (render/metaFx.js); подписи падения в доме нет — оверлей там не рисуется
+events.on('brainrot.recover', () => { resetEdgeJester(); markReturned(); hideLore(); if (NO_HOUSE) return; intoHouse(WAKE.x, WAKE.y, true); wakeFx(); });
 
 let entryDone = false;
 { // оттиск сборки на заставке — сверка «что реально задеплоено»
@@ -1805,28 +2333,10 @@ const entryEnter = () => {
     (navigator.maxTouchPoints || 0) > 0;
   if (mob && window.ArdetFS) window.ArdetFS.enter();
   if (mob) document.documentElement.classList.add('m');
-  const howto = document.getElementById('howto');
-  if (!howto) { startGame(); return; }
-  // Swap the key list for touch devices
-  const isMobile = mob || window.innerWidth <= 768;
-  if (isMobile) {
-    const d = document.getElementById('howto-desktop');
-    const m = document.getElementById('howto-mobile');
-    if (d) d.style.display = 'none';
-    if (m) m.style.display = 'grid';
-  }
-  howto.classList.add('on');
-  const go = () => {
-    document.removeEventListener('keydown', go);
-    startGame();
-  };
-  // Отложить и клик, и клавиши: жест, открывший howto, не должен
-  // тем же синтетическим click тут же его закрыть (мобильный тап).
-  setTimeout(() => howto.addEventListener('click', go, { once: true }), 400);
-  setTimeout(() => document.addEventListener('keydown', go, { once: true }), 50);
+  startGame();
 };
-// заставка — форма 0 (ui/titleForm.js): «идти дальше» — вход; «вспомнить дорогу» — план местности
-initTitleForm({ onGo: entryEnter, onRoad: () => openWorldMap(true) });
+// заглавная — картина автора и «fall in» среди птиц (ui/title.js)
+initTitle({ onGo: entryEnter });
 
 // Fallback removed: canvas click handler already dispatches. Keeping #gw
 // click listener caused double-dispatch (canvas → #gw bubble), which
@@ -1854,9 +2364,21 @@ input.onClick(({ clientX, clientY, originalEvent, intent }) => {
   // Lore popup eats the first click: dismiss, don't walk
   if (loreActive()) { dismissLore(); return; }   // первый клик допечатывает, второй убирает
 
+  if (lie.on) { if (lie.phase === 'in') openPithosMenu(); return; }   // в пифосе щелчок — меню лежащего
+  if (climb.on || riding()) return;               // вылезает, плывёт — щелчок подождёт
   const pos = input.screenToWorld(clientX, clientY, camera);
   player.walkIntent = intent || null;              // правая кнопка: дойти и использовать
   if (house.active) { walkHouse(pos.x, pos.y); return; }
+  if (stage.active) {
+    // щелчок по самому страннику — встать; прямо над ним — повернуться к залу, прямо под ним — к нам;
+    // по зрителю, задникам, мыслям и прочему — только перевести угольки
+    const col = Math.abs(pos.x - (player.x + 6)) < 12;
+    if (col && Math.abs(pos.x - (player.x + 6)) < 9 && pos.y > player.y - 2 && pos.y < player.y + 26) leaveStage();
+    else if (col && pos.y <= player.y - 2) faceHall(true);
+    else if (col && pos.y >= player.y + 26) faceHall(false);
+    else lookClick = { x: pos.x, y: pos.y, t };
+    return;
+  }
   if (under.active) { walkUnder(pos.x, pos.y); return; }
   player.path = null;
   if (netClick(pos.x, pos.y, 'surface')) return;   // другой странник, записка на земле
@@ -1871,9 +2393,53 @@ input.onClick(({ clientX, clientY, originalEvent, intent }) => {
   }
 });
 
-// к вещи: близко — шаг-мигание к её порогу, далеко — дойти; у порога — её дело
+// к вещи: дойти пешком (см. «ПОДОЙТИ И ПОСМОТРЕТЬ» выше); у неё — её дело
 // (одно действие — сразу, больше — меню; ui.js openThing)
+// ПОДОЙТИ И ПОСМОТРЕТЬ (слово автора 23.11: «нужно, чтобы путник подходил ближе во время осмотра
+// для умиротворяющего эффекта. сейчас диалоговое окно появляется издалека»). Прежде близкий клик
+// мигал к порогу и сразу открывал окно; теперь странник всегда идёт сам — к месту чуть ближе
+// порога (до 14 точек к вещи, пока не упрётся в твёрдое), встаёт, поднимает голову к вещи и
+// только через полсекунды покоя открывается окно. Тронулся за это время — окно не откроется.
+// Упёрся по дороге (вещь за спиной, обходить нечем) — тогда, как прежде, шаг-мигание к порогу.
+const LOOK_PAUSE = 32, STUCK_T = 40;
+let lookWait = null, stuckT = 0;
+function lookSpot(loc) {
+  if (loc.stand) return { x: loc.stand.x, y: loc.stand.y };   // у воды место, где стоят, задано (world/landforms.js)
+  const x = loc.x + loc.w / 2 - 6, y = loc.y + loc.h + 5;
+  let d = 0;
+  while (d < 14 && !isBlocked(x, y - d - 2, locations)) d += 2;
+  return { x, y: y - d };
+}
+function lookAfterPause(loc, intent) {
+  stopHero();
+  if (loc.y + loc.h <= player.y + 23) player.face = 'N';   // вещь впереди-выше — лицом к ней, спиной к нам
+  lookWait = { loc, intent, until: t + LOOK_PAUSE };
+}
+function stepApproach(steering, sp) {
+  if (lookWait && (steering || player.auto)) lookWait = null;   // пошёл дальше — смотреть раздумал
+  if (lookWait && t >= lookWait.until) { const w = lookWait; lookWait = null; arriveAt(w.loc, w.intent); }
+  // автоход к вещи упёрся (стена между ним и порогом) — шаг-мигание, как прежде
+  stuckT = player.auto && player.walkTo && !player.walkTo.under && !player.walkTo.net && !player.walkTo.house && steering && sp < 0.05 ? stuckT + 1 : 0;
+  if (stuckT > STUCK_T) {
+    const loc = player.walkTo, intent = player.walkIntent;
+    stuckT = 0; player.auto = false; player.walkTo = null; player.walkIntent = null; stopHero();
+    const s = lookSpot(loc);
+    teleportWithFade(s.x, s.y, () => arriveAt(loc, intent));
+  }
+}
+// через озеро — только лодкой: с острова водозабора к берегу (и наоборот) путь ведёт к своим мосткам
+function acrossWater(loc) {
+  if (!PIERS.isle) return loc;
+  const here = onIsle(player.x + 6, player.y + 23);
+  if (here && !loc.isle) return PIERS.isle.loc;
+  if (!here && loc.isle) {
+    const fx = player.x, fy = player.y, d = P => Math.hypot(P.stand.x - fx, P.stand.y - fy);
+    return (d(PIERS.east) <= d(PIERS.west) ? PIERS.east : PIERS.west).loc;
+  }
+  return loc;
+}
 function approach(loc) {
+  loc = acrossWater(loc);
   const px_ = loc.x + loc.w / 2 - 6;
   const py_ = loc.y + loc.h + 5;
   // Block click-routing to locations whose access point is outside the
@@ -1881,13 +2447,14 @@ function approach(loc) {
   // Otherwise a near-click would teleport the player out of the zone
   // and movement would jam against the boundary.
   if (!canLeaveSettlement() && !isInSettlement(px_, py_)) { lockHint(); return; }
-  const dist = Math.sqrt((player.x - px_) ** 2 + (player.y - py_) ** 2);
+  const spot = lookSpot(loc);
+  const dist = Math.hypot(player.x - spot.x, player.y - spot.y);
   const intent = player.walkIntent;
-  if (dist < 3) arriveAt(loc, intent);              // уже стоишь у порога — мигать некуда
-  else if (dist < 85) teleportWithFade(px_, py_, () => arriveAt(loc, intent));
+  lookWait = null;
+  if (dist < 3) arriveAt(loc, intent);              // уже стоишь у вещи — сразу её дело
   else {
-    player.tx = px_;
-    player.ty = py_;
+    player.tx = spot.x;
+    player.ty = spot.y;
     player.moving = true;
     player.auto = true;
     player.walkTo = loc;
@@ -1903,6 +2470,7 @@ function arriveAt(loc, intent = null) {
 // своего полотна, наверху — места и записки на земле)
 const HAND = 60;
 function thingAtHand() {
+  if (stage.active) return null;                     // на сцене руки пусты: встать — шагом
   const fx = player.x + 6, fy = player.y + 23;
   // от ног до вещи: до её прямоугольника вместе с местом, где у неё стоят
   const reach = (l, ax, ay) => {
@@ -1917,7 +2485,7 @@ function thingAtHand() {
   if (house.active) for (const th of houseThings(!skyAt(phaseAt(t)).sun)) take(th, reach(th, th.at[0], th.at[1]), 'house');
   else if (under.active) for (const th of thingsNow()) take(th, reach(th, th.at[0], th.at[1]), 'under');
   else {
-    for (const l of locations) take(l, reach(l, l.x + l.w / 2, l.y + l.h + 28), 'surface');
+    for (const l of locations) take(l, l.stand ? reach(l, l.stand.x + 6, l.stand.y + 23) : reach(l, l.x + l.w / 2, l.y + l.h + 28), 'surface');
     if (net.on) for (const n of notesIn(fx - HAND, fy - HAND, fx + HAND, fy + HAND)) take({ x: n.x - 3, y: n.y - 2, w: 6, h: 4, note: n }, Math.hypot(n.x - fx, n.y - fy), 'note');
   }
   return best;
@@ -1928,6 +2496,8 @@ document.addEventListener('keydown', e => {
   const intent = e.code === 'KeyE' ? 'look' : e.code === 'KeyF' ? 'use' : null;
   if (!intent || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
   if (!state.is('game') || loreActive() || isMapOpen()) return;
+  if (lie.on) { e.preventDefault(); if (lie.phase === 'in') openPithosMenu(); return; }   // в пифосе под рукой — только пифос
+  if (climb.on || riding()) { e.preventDefault(); return; }
   const hand = thingAtHand();
   if (!hand) return;
   e.preventDefault();
@@ -1967,6 +2537,7 @@ const placeBelow = id => UNDER_PLACES[id] || (ROOMS.find(R => R.id === id) || {}
 const cap = s => s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : s;
 function inventoryData() {
   const notes = getCollectedIds().map(id => loreTextOf(id)).filter(Boolean).map((text, i) => ({ n: i + 1, text }));
+  const incoming = incomingNotes();                 // входящие без подписи — записки из следующего кольца (world/thread.js)
   const ways = [...under.seen].filter(k => DESCENTS[k]).map(k => {
     const th = thingById(DESCENTS[k]), t = useTexts[k];
     return `${cap(t ? t.title : k)} → ${(th && placeBelow(th.room)) || 'вниз'}`;
@@ -1980,7 +2551,7 @@ function inventoryData() {
   if (under.ticket) rites.push('Билет «до колодца. туда.» — в кармане.');
   const given = (saveTownWell() || {}).g | 0;
   if (given) rites.push(`Ведро общего дна — своё отдано: ${given}.`);
-  return { notes, total: getTotalCount(), ways, rooms, rites };
+  return { notes, incoming, total: getTotalCount(), ways, rooms, rites, clothes: wardrobeLines(), copies: copyLines(), hold: setHand, hand: opisLines() };
 }
 initInventory(inventoryData, () => !loreActive() && !isMapOpen());
 
@@ -1995,13 +2566,28 @@ function lookTags() {
   if (weather.intensity > 0.3 && weather.state === 'toxicRain') tags.add('rain');
   if (weather.intensity > 0.3 && weather.state === 'sandstorm') tags.add('sand');
   if (wind.s > 0.45) tags.add('wind');
+  if (stage.dust === dayIndex(t)) tags.add('stage');               // сегодня сидел на сцене театра — пыль у трещины стёрта
   return tags;
 }
-events.on(E.LOCATION_LOOK, loc => { if (loc && loc.id) { noteLook(loc.id); noteAttention(loc); } });
+events.on(E.LOCATION_LOOK, loc => { if (loc && loc.id) { noteLook(loc.id); noteAttention(loc); noteLookedPlace(loc.id); } });
+// что странник носит при себе (world/heard.js): шёпот места начался рядом, надпись проступила при нём
+{
+  const ringOfLoc = loc => { const p = placeOf(loc); return p && p.ring >= 0 && p.ring <= RINGS ? p.ring : 0; };
+  setHeardHook((kind, id, loc) => noteHeard(kind, id, ringOfLoc(loc)));
+  setRevealHook((kind, id, loc) => noteHeard(kind, id, ringOfLoc(loc)));
+}
+events.on(E.LOCATION_VISIT, noteGarment);   // дошёл до места, где висит крой, — в опись
 events.on('location.use', loc => { if (loc && loc.id) { noteUse(loc.id); noteAttention(loc); } });
 // лента отнимает внимание: после падения механизмы забывают половину (world/attention.js)
 events.on('brainrot.freeze', forgetAttention);
+// упал за огнём: от тебя остаётся цепочка, конец съеден растром (world/stands.js); своё — в базу, если сеть есть.
+// Сохранится уже дома: сохранение посреди падения вернуло бы странника на край
+events.on('brainrot.freeze', () => { if (!inBrainrotLoop()) onStandFall(player.x + 6, player.y + 23); });
+setStandNet({ leave: netLeaveStand, fall: netStandFall });
 setRelook(loc => relookText(loc.id, lookTags()));
+setRevealFloor(thinOf);                         // вписанная подделка редеет к подпоркам по заходам (world/opis.js)
+events.on('opis.inscribe', () => saveNow());    // строка от руки — сразу в сохранение
+events.on('names.heard', () => saveNow());      // фигура представилась — имя записано (world/names.js)
 
 // ═══ EVENT HANDLERS ═══
 // падение в брейнрот открывает трек «брейнрот» (assets/music/brainrot.mp3)
@@ -2020,12 +2606,15 @@ events.on(E.OBSERVER_MET, (npcId) => {
   flags.observersSeen.add(npcId);
 });
 
-// Gates open on milestones: thresholds match content/worldmap_db.GATES.reveal.
-events.on(E.LORE_COLLECT, () => {
-  const n = getCollectedCount();
-  if (n >= 30) discoverGate('gate_americas');
-  if (n >= 60) discoverGate('gate_north');
-});
+// врата пожаров и Шёлдена открываются, когда странник прошёл ногами южную сторону кольца,
+// куда они ведут (слово автора 16.11; прежде — за 30 и 60 подобранных записок: счёт наружу)
+// цели врат записаны в координатах старой улицы: x → эпоха
+function gateRing(gate) {
+  const vx = gate.target.x - STREET_SHIFT;
+  return EPOCHS.find(sg => vx >= sg.range[0] && vx < sg.range[1]) || EPOCHS[EPOCHS.length - 1];
+}
+const WALK_GATES = ['gate_americas', 'gate_north'].map(id => GATES.find(g => g.id === id)).filter(Boolean).map(g => [g.id, gateRing(g).id + ':south']);
+function checkWalkGates() { for (const [id, k] of WALK_GATES) if (flags.walked.has(k)) discoverGate(id); }
 // Terminal-driven discoveries — fired from inside terminal.exec via the
 // 'terminal.read' bus event below.
 events.on('terminal.read', (key) => {
@@ -2040,10 +2629,9 @@ events.on('gate.use', (gate) => {
   if (!canLeaveSettlement()) { lockHint(); return; }
   // из дома и из-под земли врата не ведут: иначе странник оказался бы на поверхности,
   // а ноги — в доме или в изнанке (сверка обходов, 24.10)
-  if (house.active || under.active) { showLore('Переход через врата — с поверхности. Отсюда сначала наверх.'); return; }
-  // цели врат записаны в координатах старой улицы: x → эпоха → южная тропа её кольца
-  const vx = gate.target.x - STREET_SHIFT;
-  const seg = EPOCHS.find(sg => vx >= sg.range[0] && vx < sg.range[1]) || EPOCHS[EPOCHS.length - 1];
+  if (house.active || under.active || stage.active) { showLore('Переход через врата — с поверхности. Отсюда сначала наверх.'); return; }
+  // цель — южная тропа кольца врат
+  const seg = gateRing(gate);
   const p = trailPoint('south', ringD(Math.max(1, seg.n), 100));
   teleportWithFade(p.x, p.y);
 });
@@ -2054,14 +2642,33 @@ events.on(E.LORE_COLLECT, (item) => {
 });
 // второе действие вещи: изнанка — у лестницы подуть на уголёк (ритуал «Вдох на пороге»);
 // с тенью цветка в кармане — положить её на вещь («Гербарий темноты»)
+// сесть — строка меню места (ui.js sitNow): сцена Театра Теней после прочитанной «СЦЕНЫ» (world/stage.js)
+events.on('location.sit', (loc) => { if (loc && loc.id === 'theater') sitAtStage(); });
 events.on('location.alt', (loc) => {
   const a = loc.altNow && loc.altNow();
   if (!a) return;
+  if (a.key === 'fire_play' || a.key === 'fire_move') { showLook({ name: 'У огня', look: a.key === 'fire_play' ? jfDeal(t) : jfMove(t) }); saveNow(); return; }   // партия у костра Шута
+  if (a.key === 'pithos_out') { wantOut(); return; }   // из пифоса — вылезти
+  if (a.key === 'boat_alt') { rideBoat(loc, true); return; }   // мостки: плыть ко второй стороне
   if (a.key === 'under_greet' && under.greet()) playBlow();
   if (a.key === 'under_lay') under.lay(loc);
   if (DESCENTS[a.key]) sceneOrDown(a.key);           // ходы с колец: спуск на втором действии постройки (за алтарь, в крипту)
   if (a.key === 'town_well_give' && giveTownWell()) { const s = useTexts.town_well_give; showLook({ name: s.title, look: s.text }); }   // своё — в ведро общего дна
-  if (a.key === 'horizon_join') beyond.lookHorizon();   // ладонь козырьком — туда же, куда смотрит встречный (черта на двоих)
+  if (a.key === 'horizon_join') beyond.lookHorizon();
+  // «Последний пункт»: второй экземпляр — в огонь городка; какой — в руке, единственный или по номеру
+  if (a.key === 'lc_burn') {
+    const done = r => { if (r) { showLook({ name: r.title, look: r.text }); saveNow(); } };
+    const id = burnChoice();
+    if (id) done(burnCopy(id));
+    else ask({ prompt: burnAsk(), ok: 'в огонь', max: 1, numeric: true }).then(v => done(burnByNumber(v)));
+  }
+  // очаг у дороги горит — сесть может всякий
+  if (a.key === 'lc_sit') { const s = seatPlace(); if (s) sitOnLog(s); }
+  // гардероб: надеть то, что висит здесь, или снова свой пыльник (world/garments.js)
+  if (a.key.startsWith('wear_')) {
+    const line = wear(a.key.slice(5));
+    if (line) { if (!CUT_PINNED) player.cut = wardrobe.worn; playRustle(0.5); showLore(line); saveNow(); }
+  }   // ладонь козырьком — туда же, куда смотрит встречный (черта на двоих)
   // чужая записка: пожаловаться — у себя больше не увидишь; три жалобы — не увидит никто
   if (a.key === 'net_report') netVote(loc.net, 'report').then(r => showLore(r.error && r.error !== 'twice' ? VOTE_ERR[r.error] || VOTE_ERR.refused : 'Жалоба принята к рассмотрению. Этой записки ты больше не увидишь.'));
 });
@@ -2071,6 +2678,7 @@ events.on('location.use', (loc) => {
   // сеть странников: заверить чужую записку — красная точка печати; не слушать встречного (ui/netui.js)
   if (actionKey === 'net_cert') { netVote(loc.net, 'cert').then(r => showLore(r.error ? VOTE_ERR[r.error] || VOTE_ERR.refused : 'Заверено. На записке теперь красная точка печати.')); return; }
   if (actionKey === 'net_mute') { const off = !net.muted.has(loc.net); mute(loc.net, off); showLore(off ? 'Слова этого странника больше не доходят.' : 'Этого странника снова слышно.'); return; }
+  if (actionKey === 'fire_ask' || actionKey === 'fire_yield') { showLook({ name: 'У огня', look: actionKey === 'fire_ask' ? jfAsk(t) : jfYield(t) }); saveNow(); return; }   // костёр Шута: просить — отказ на вечер; поддаться — «Не смей»
   if (actionKey === 'house_exit') { leaveHouse(); return; }   // дом пробуждения: на улицу
   if (actionKey === 'house_enter') { enterHouse(); return; }  // …и обратно, в пустой тёмный дом
   if (actionKey === 'under_up') { goUp(loc); return; }      // изнанка: лестница своей комнаты
@@ -2094,7 +2702,22 @@ events.on('location.use', (loc) => {
   // колодец у площади: тяжёлое ведро — в нём чья-то давняя потеря (world/townWell.js)
   if (actionKey === 'town_well_crank') { crankTownWell(showLore); return; }
   // столб за кольцом: посмотреть из-под ладони — черта горизонта на несколько секунд (world/beyond.js)
-  if (actionKey === 'horizon_look') { beyond.lookHorizon(); return; }
+  if (actionKey === 'horizon_look') { beyond.lookHorizon(dentAhead(player.x + 6, player.y + 23)); return; }   // вмятина впереди — один срок сверху
+  // бревно у костра: сесть лицом к огню; слов нет, дыхание продолжается; шагнул — встал
+  if (actionKey === 'sit_log') { sitOnLog(loc); return; }
+  // пифос: лечь — сцена (world/pithosLie.js), уснуть — из меню лежащего: вниз, в ход мха
+  if (actionKey === 'pithos_lie') {
+    if (!lie.on) {
+      logSeated = false; player.path = null; player.walkTo = null; player.auto = false; stopHero();
+      under.seen.add('pithos_lie');
+      startLie(loc);
+      noteLie();                                     // «Пифос»: пока залезает — обмен с терминалом (world/dispatch.js)
+    }
+    return;
+  }
+  if (actionKey === 'pithos_sleep') { sleepInPithos(); return; }
+  // пруд-охладитель: сесть в лодку — к острову или назад (world/boat.js)
+  if (actionKey === 'boat_ride') { rideBoat(loc); return; }
   // The gates teleport onto the street: one road, gradient of epochs
   if (actionKey === 'gates_pass') {
     if (!canLeaveSettlement()) { lockHint(); return; }
@@ -2113,16 +2736,23 @@ events.on('location.use', (loc) => {
     teleportWithFade(TOWN.x1 + ringD(2, 96), BRANCH_PLAIN.y0 + 80 * TS);
     return;
   }
+  // цели переходов — у своих табличек (места колец стоят по истории, world/sites.js): к вехе
+  // портиков, к СКРОЛЛУ; из ленты — на тропу кольца ближе к городку
   if (actionKey === 'branch_back') {
     if (!canLeaveSettlement()) { lockHint(); return; }   // за изгородь — только с пропуском Шута
-    teleportWithFade(TOWN.x0 + 2560 * TS, TOWN.y1 + ringD(2, 80));
+    const to = frontOf(locations.find(l => l.useAction === 'branch_plain'), { x: TOWN.x0 + 2560 * TS, y: TOWN.y1 + ringD(2, 80) });
+    teleportWithFade(to.x, to.y);
     return;
   }
   if (actionKey === 'brainrot_enter') {
     if (!canLeaveSettlement()) { lockHint(); return; }   // за изгородь — только с пропуском Шута
-    teleportWithFade(TOWN.x0 + 2540 * TS, TOWN.y1 + ringD(9, 90), () => {
+    const to = frontOf(loc, { x: TOWN.x0 + 2540 * TS, y: TOWN.y1 + ringD(9, 90) });
+    const side = loc.streetSide && loc.streetSide !== 'plain' ? loc.streetSide : 'south', back = trailPoint(side, ringD(8, 100));
+    const B = loopBandAt(to.x + 6, to.y + 23);                      // по ногам; петля — в своём кольце
+    loopBand = { y0: B.y0 - 23, y1: B.y1 - 23 };
+    teleportWithFade(to.x, to.y, () => {
       enterBrainrotLoop(() => {
-        teleportWithFade(TOWN.x0 + 2540 * TS, TOWN.y1 + ringD(8, 100), () => {
+        teleportWithFade(back.x, back.y, () => {
           showLore('Лента продолжает без тебя. Ничего не потеряно: терять было нечего.');
         });
       });
@@ -2133,13 +2763,35 @@ events.on('location.use', (loc) => {
   if (actionKey === 'shop1') { openShop('shop1'); return; }
   if (actionKey === 'shop2') { openShop('shop2'); return; }
   if (actionKey === 'shop3') { openShop('shop3'); return; }
+  // окно «до востребования»: номер называет сам странник; ошибка — в книгу запросов (world/threads.js)
+  if (actionKey === 'mail_1889') {
+    const now = mailNow();
+    if (now) { showLook({ name: now.title, look: now.text }); return; }
+    ask({ prompt: MAIL_ASK, ok: 'назвать', max: 4, numeric: true }).then(v => {
+      const r = answerMail(v);
+      if (r) { showLook({ name: r.title, look: r.text }); saveNow(); }
+    });
+    return;
+  }
+  // «Последний пункт»: отметить, подписать, оторвать, принять; у очага — подложить (world/clauses.js)
+  if (actionKey.startsWith('lc_')) {
+    const r = useClause(actionKey === 'lc_feed' ? 'feed' : actionKey.slice(3));
+    if (r) { showLook({ name: r.title, look: r.text }); saveNow(); }
+    return;
+  }
+  // костёр: с седьмого приношения, если странник был у мохового алтаря и карманы пусты, говорит огонь
+  if (actionKey === 'campfire_throw' && fireSpeaks(addOffering(), flags.visited.has('altar'))) {
+    const s = byName(useTexts.campfire_sermon); showLook({ name: s.title, look: s.text }); return;
+  }
+  // стоп-кран: сцена та же; после заявки «Заочно» её считает терминал (world/dispatch.js)
+  if (actionKey === 'train_brake') noteBrake();
   // Look-based actions
   sceneOrDown(actionKey);
 });
 // спуск — пасхалка, не кнопка: сцена места уже показана — повторное «использовать» ведёт вниз
 function sceneOrDown(actionKey) {
   if (LOCKED[actionKey]?.()) { const l = useTexts[actionKey + '_locked']; showLook({ name: l.title, look: l.text }); return; }   // заперто до поры
-  const action = useTexts[actionKey], down = DESCENTS[actionKey];
+  const action = byName(useTexts[actionKey]), down = DESCENTS[actionKey];   // фигура не представилась — в тексте без имени
   if (down && under.seen.has(actionKey)) { goUnder(down); return; }
   if (action) {
     showLook({ name: action.title, look: action.text });

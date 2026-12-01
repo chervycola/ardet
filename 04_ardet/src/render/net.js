@@ -5,11 +5,14 @@
 // шёпоты мест (world/whisper.js), только у каждого своё и вдвое быстрее: это речь.
 // Записка — листок, сложенный вчетверо, на земле; старея за 30 дней, желтеет;
 // своя — с загнутым углом; заверенная — с красной точкой печати.
+// Стоянки за огнём (world/stands.js) — одним пером, и без сети: свои прошлые заходы.
 // ═══════════════════════════════════════
 import { drawPlayer } from '../sprites/player.js';
 import { setCtx } from './context.js';
 import { preparePen, penDraw, PEN_HOLD, PEN_FADE } from '../world/whisper.js';
+import { ghostSeed } from './ghost.js';
 import { net, othersIn, notesIn } from '../net/net.js';
+import { standsIn, soles, keptOf, PRINTS } from '../world/stands.js';
 
 const K0 = '#15100c', L1 = '#c8b89a', L2 = '#b0a284', BO = '#D9CFB8', S2 = '#33302e', KV = '#C23B2B';
 const CLEAR = 0.9;                       // смотрят вдаль вдвоём: в поле просто стоит человек
@@ -21,9 +24,10 @@ function sheet() {
   return buf;
 }
 // чужой странник тенью: рисунок героя — в отдельный лист, лист — с прозрачностью;
-// в криосклепе и у него огонёк пеплом (cold); ладонь козырьком и «сел» — как у своего
+// в криосклепе и у него огонёк пеплом (cold); ладонь козырьком и «сел» — как у своего;
+// одет в своё и смотрит, куда смотрит (cut, face — из его вести)
 function ghost(ctx, o, cold, alpha = GHOST) {
-  const b = sheet(), fig = { x: 14, y: 16, dir: o.dir, moving: o.moving, vx: o.moving ? (o.dir || 1) * 0.6 : 0, vy: 0, cold, visor: o.look, sit: o.sitK || 0 };
+  const b = sheet(), fig = { x: 14, y: 16, dir: o.dir, moving: o.moving, vx: o.moving ? (o.dir || 1) * 0.6 : 0, vy: 0, cold, visor: o.look, sit: o.sitK || 0, cut: o.cut, face: o.face };
   if (!b) { setCtx(ctx); drawPlayer({ ...fig, x: o.x - 6, y: o.y - 23 }); return; }
   const g = b.getContext('2d');
   g.clearRect(0, 0, b.width, b.height);
@@ -45,7 +49,7 @@ export function otherLights(layer, camX, camY, vw, vh, coldAt = null) {
   const out = [];
   for (const o of othersIn(layer, camX - 80, camY - 80, camX + vw + 80, camY + vh + 80)) {
     if (coldAt && coldAt(o.x, o.y) > 0.5) continue;
-    out.push({ x: o.x, y: o.y - 13, r: layer === 'under' ? 34 : 30, color: [255, 180, 80], flicker: 0.1, intensity: 0.8 });
+    out.push({ x: o.x + 1, y: o.y - 13, r: layer === 'under' ? 34 : 30, color: [255, 180, 80], flicker: 0.1, intensity: 0.8 });
   }
   return out;
 }
@@ -62,6 +66,24 @@ export function drawNotes(ctx, camX, camY, vw, vh) {
     if (n.mine) { ctx.fillStyle = S2; ctx.fillRect(x + 5, y, 1, 1); }                                   // свой — загнут угол
     if (n.certs > 0) { ctx.fillStyle = KV; ctx.fillRect(x + 4, y + 3, 1, 1); }                           // заверено
   }
+}
+// стоянки на земле: вмятины и цепочки — одним пером. Подошва — оттиск ночью (дальний край
+// глубже), крошка выдавлена на ближний край костью: на льду читается тень, на хламе — край.
+// Заносит — бледнеет, у обеих одинаково; ни слов, ни счёта, своя не отмечена
+// Рамка шире кадра на длину цепочки: её голова (у обрыва) бывает за кадром, а хвост — в нём
+const NIGHT = '#0D0B0A', REACH = 8 + PRINTS * 24;
+export function drawStands(ctx, camX, camY, vw, vh, now = Date.now()) {
+  for (const s of standsIn(camX - REACH, camY - REACH, camX + vw + REACH, camY + vh + REACH, now)) {
+    const k = keptOf(s, now);
+    for (const r of soles(s)) {
+      const a = k * r.a;
+      ctx.fillStyle = NIGHT;
+      ctx.globalAlpha = 0.85 * a; ctx.fillRect(r.x, r.y, r.w, 1);
+      ctx.globalAlpha = 0.6 * a; ctx.fillRect(r.x, r.y + 1, r.w, r.h - 1);
+      ctx.fillStyle = BO; ctx.globalAlpha = 0.5 * a; ctx.fillRect(r.x, r.y + r.h, r.w, 1);
+    }
+  }
+  ctx.globalAlpha = 1;
 }
 // где записка под кликом
 export function noteAt(x, y) {
@@ -94,7 +116,8 @@ export function drawVoices(ctx, layer, me) {
   for (const v of net.voices) {
     const o = v.who === 'me' ? { x: me.x + 6, y: me.y + 23, layer } : net.others.get(v.who);
     if (!o || o.layer !== layer) continue;
-    if (!v.preps) v.preps = wrap(v.text).map(l => ({ l, P: preparePen(ctx, l) }));
+    // одно зерно призрака на всю реплику (render/ghost.js): строки одной фразы дрожат и двоятся вместе
+    if (!v.preps) { const sd = ghostSeed(v.text); v.preps = wrap(v.text).map(l => { const P = preparePen(ctx, l); P.seed = sd; return { l, P }; }); }
     const total = v.preps.reduce((s, q) => s + q.P.write, 0), a = (net.t - v.t0) * SPEED;
     if (a >= total + PEN_HOLD + PEN_FADE) { v.done = true; continue; }
     const fade = (a < total + PEN_HOLD ? 1 : 1 - (a - total - PEN_HOLD) / PEN_FADE) * READ;

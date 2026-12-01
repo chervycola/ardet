@@ -11,7 +11,8 @@ import { SEGMENTS } from '../content/ulitsa_db.js';
 import { TOWN, trailPoint, warpedDist } from '../world/disc.js';
 import { ARCH_BY_RING } from '../sprites/arch/index.js';
 import { hash } from './draw.js';
-import { thing, wearOf } from './things.js';
+import { thing, wearOf, warmKind } from './things.js';
+import { idealRiver } from '../world/arteries.js';
 
 const NIGHT = [13, 11, 10], BONE = [217, 207, 184], ASH = [138, 141, 143];
 const MIST = [61, 74, 58], SEPIA = [58, 48, 38], SAND = [176, 162, 132];
@@ -158,6 +159,16 @@ function rectDist(r, x, y) {
 const grounds = [];          // запекаемая земля ансамблей
 export const archProps = []; // куски заборов: { x, gy, w, h, draw(ctx) }
 
+// ближайшая точка замысла реки, не дальше R
+let RIVER = null;
+function riverNear(x, y, R) {
+  if (!RIVER) { RIVER = new Map(); idealRiver().forEach((p, i) => { if (i % 2) return; const k = Math.floor(p.x / 300) + ',' + Math.floor(p.y / 300); if (!RIVER.has(k)) RIVER.set(k, []); RIVER.get(k).push(p); }); }
+  let best = null, bd = R;
+  const gx = Math.floor(x / 300), gy = Math.floor(y / 300);
+  for (let i = gx - 1; i <= gx + 1; i++) for (let j = gy - 1; j <= gy + 1; j++) for (const p of RIVER.get(i + ',' + j) || []) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } }
+  return best;
+}
+
 // sign ids → локации; trail — точка тропы рядом с ансамблем
 export function prepareArchGround(ensembles, locations) {
   grounds.length = 0; archProps.length = 0;
@@ -165,6 +176,10 @@ export function prepareArchGround(ensembles, locations) {
   const arch = locations.filter(l => l.archDraw);
   const allBoxes = arch.map(l => ({ x0: l.x, y0: l.y, x1: l.x + l.w, y1: l.y + l.h }));
   const signs = locations.filter(l => l.streetForm);
+  const spots = locations.filter(l => !l.archDraw).map(l => ({ x0: l.x, y0: l.y, x1: l.x + l.w, y1: l.y + l.h }));   // места сцен: ловушки, вывески
+  const gated = new Set(ensembles.filter(e => e.kind === 'gate').map(e => e.ring + ':' + e.side));
+  const yarded = new Set(ensembles.filter(e => e.kind !== 'gate').map(e => e.ring + ':' + e.side));
+  const seas = [];                                       // полосы моря у построек — для того, что плавает
   for (const e of ensembles) {
     const st = STYLE[e.ringId]?.[e.side];
     if (!st) continue;
@@ -182,6 +197,15 @@ export function prepareArchGround(ensembles, locations) {
         rects.push({ x0: a.x, y0: Math.min(a.gy, b.gy) - 4, x1: b.x, y1: Math.max(a.gy, b.gy) + 20 });
       }
     }
+    // одинокий дом — с участком сбоку (утварь встаёт там, а не в простенке соседей); сторона —
+    // прочь от тропы, если она рядом
+    let plot = null;
+    if (ms.length === 1 && e.kind !== 'gate' && e.kind !== 'landmark') {
+      const m = ms[0], tr = e.trail;
+      const dir = tr && Math.abs(tr.x - m.x) < m.w / 2 + 90 && Math.abs(tr.y - m.gy) < 120 ? (tr.x > m.x ? -1 : 1) : (hash(m.x, m.gy, 4.4) > 0.5 ? 1 : -1);
+      plot = { dir, x0: dir > 0 ? m.x + m.w / 2 : m.x - m.w / 2 - 46, x1: dir > 0 ? m.x + m.w / 2 + 46 : m.x - m.w / 2 };
+      rects.push({ x0: plot.x0, y0: m.gy - 8, x1: plot.x1, y1: m.gy + 22 });
+    }
     // таблички сцены — на земле двора, если рядом
     const ss = (e.signs || []).map(id => byId.get(id)).filter(Boolean);
     const near = ss.filter(s => ms.some(m => Math.abs(s.x + 7 - m.x) < m.w / 2 + 90 && Math.abs(s.y + s.h - m.gy) < 110));
@@ -197,12 +221,25 @@ export function prepareArchGround(ensembles, locations) {
       if (!kind) continue;
       // вода — с одной стороны: наружу от соседей по двору, у одиночки — как выпадет
       const mid = ms.reduce((a, o) => a + o.x, 0) / ms.length;
-      const dir = ms.length > 1 && Math.abs(m.x - mid) > 4 ? Math.sign(m.x - mid) : (hash(m.x, m.gy, 1.1) > 0.5 ? 1 : -1);
+      // рисунок сам знает, где у него вода (draw.seaSide: срез к морю, капитель в воде), иначе — наружу от соседей
+      const own = m.loc && m.loc.archDraw && m.loc.archDraw.seaSide;
+      // у реки (место по истории — на берегу) вода — к реке: полоса сливается с руслом и его не толкает
+      // — если с той стороны не стоит сосед по двору (иначе полоса срежется в ноль)
+      const rv = kind === 'water' ? riverNear(m.x, m.gy, 260) : null;
+      const rd = rv ? Math.sign(rv.x - m.x) || 1 : 0, rdFree = rd && !ms.some(o => o !== m && Math.sign(o.x - m.x) === rd);
+      const dir = own || (rdFree ? rd : 0) || (ms.length > 1 && Math.abs(m.x - mid) > 4 ? Math.sign(m.x - mid) : (hash(m.x, m.gy, 1.1) > 0.5 ? 1 : -1));
       if (kind === 'water') {
-        // море — полосой от стены в сторону, за край двора; порог сухой
+        // море — полосой от стены в сторону, за край двора; порог сухой; под соседа не заходит
         const len = 130 + m.w * 0.6;
-        const x0 = dir > 0 ? m.x + 16 : m.x - 16 - len, x1 = dir > 0 ? m.x + 16 + len : m.x - 16;
-        patches.push({ kind, sea: { x0, x1, y0: m.gy - 6, y1: m.gy + 30, dir }, r: { x0, y0: m.gy - 10, x1, y1: m.gy + 34 } });
+        const from = (m.loc && m.loc.archDraw && m.loc.archDraw.seaFrom) ?? 16;   // откуда вода у самого рисунка (пирс рисует свою)
+        let x0 = dir > 0 ? m.x + from : m.x - from - len, x1 = dir > 0 ? m.x + from + len : m.x - from;
+        for (const o of ms) if (o !== m) {
+          if (dir > 0 && o.x > m.x) x1 = Math.min(x1, o.x - o.w / 2 - 4);
+          if (dir < 0 && o.x < m.x) x0 = Math.max(x0, o.x + o.w / 2 + 4);
+        }
+        // с рекой сливается, только если полоса к ней и дотягивается (дальний край — у русла замысла)
+        const end = dir > 0 ? x1 : x0, joins = rv && dir === rd && !!riverNear(end, m.gy + 12, 60);
+        if (x1 - x0 >= 24) patches.push({ kind, sea: { x0, x1, y0: m.gy - 6, y1: m.gy + 30, dir }, r: { x0, y0: m.gy - 10, x1, y1: m.gy + 34 }, river: joins });
       } else if (kind === 'bog') {
         const rx = Math.max(26, m.w * 0.42), ry = 13;
         const ex = m.x + dir * (m.w * 0.3 + rx * 0.7), ey = m.gy + 10;
@@ -261,8 +298,13 @@ export function prepareArchGround(ensembles, locations) {
       fenceFor(e, st, ms, yb, cx, signs, allBoxes, water);
     }
     // утварь двора: колодец, телега, стог… — из модуля кольца; не в воде
-    propsFor(e, ms, signs, allBoxes, patches.filter(p => p.kind === 'water' || p.kind === 'bog').map(p => p.r));
+    const cell = e.ring + ':' + e.side;
+    propsFor(e, ms, signs, allBoxes, patches.filter(p => p.kind === 'water' || p.kind === 'bog').map(p => p.r), { gateless: !gated.has(cell), yardless: !yarded.has(cell), spots, plot });
+    for (const p of patches) if (p.sea) seas.push({ e, S: p.sea });
   }
+  // что плавает — сверх утвари двора, у ворот раньше прочего: его видят, входя в клетку
+  seas.sort((a, b) => (b.e.kind === 'gate') - (a.e.kind === 'gate'));
+  for (const { e, S } of seas) wetFor(e, S, allBoxes, spots);
 }
 
 // ── у стены ──
@@ -691,20 +733,29 @@ function fenceFor(e, st, ms, yb, cx, signs, boxes, water = []) {
 // ── утварь двора ──
 // Вещи эпохи перед постройками: во дворе — две-три, у ворот — одна у
 // тропы. Не на пороге, не на табличке, не друг на друге.
-function propsFor(e, ms, signs, boxes, water = []) {
-  const kinds = ARCH_BY_RING[e.ringId]?.props?.[e.side];
+//   gateless — у стороны кольца нет ворот (равнина); yardless — нет двора, одни ворота;
+//   plot — участок сбоку у одинокого дома
+function propsFor(e, ms, signs, boxes, water = [], { gateless = false, yardless = false, spots = [], plot = null } = {}) {
+  const kinds = ARCH_BY_RING[e.ringId]?.props?.[e.side]?.filter(k => !k.wet);   // плавучее — в воде (wetFor)
   if (!kinds || !kinds.length) return;
-  const want = e.kind === 'gate' ? 1 : Math.min(kinds.length, ms.length > 1 ? 3 : 2);
+  const cell = e.ring + ':' + e.side;
+  // живое в поле не кладут (render/ground.js) — его место только у построек: во дворе холодное
+  // живое встаёт раньше прочего, пока его нет на стороне; где двора нет, ворота берут и его
+  const liveFirst = e.kind !== 'gate' || yardless;
+  const cold = k => !!k.live && !warmKind(k);   // живое без огня: огни идут своей очередью
+  const want = e.kind === 'gate' ? (yardless && kinds.some(cold) ? 2 : 1) : Math.min(kinds.length, ms.length > 1 ? 3 : 2);
   const placed = [];
-  const free = (x, gy, w, h) => {
-    const x0 = x - w / 2 - 3, x1 = x + w / 2 + 3, y0 = gy - h, y1 = gy + 3;
+  // tall — высокое (столб, шлагбаум, контейнер): постройку позади не трогает только низом, верх её заслоняет
+  const free = (x, gy, w, h, tall = false) => {
+    const x0 = x - w / 2 - 3, x1 = x + w / 2 + 3, y0 = gy - h, y1 = gy + 3, yb = tall ? gy - Math.min(h, 12) : y0;
     for (const m of ms) if (Math.abs(x - m.x) < 16 + w / 2 && gy > m.gy - 4 && gy < m.gy + 34) return false;   // порог
     for (const s of signs) {
       const sx = s.x + s.w / 2, sgy = s.y + s.h;
       if (sx > x0 - 12 && sx < x1 + 12 && sgy > y0 - 4 && sgy < y1 + 30) return false;
     }
-    for (const b of boxes) if (x1 > b.x0 && x0 < b.x1 && y1 > b.y0 + 2 && y0 < b.y1 + 2) return false;
+    for (const b of boxes) if (x1 > b.x0 && x0 < b.x1 && y1 > b.y0 + 2 && yb < b.y1 + 2) return false;
     for (const w of water) if (x1 > w.x0 && x0 < w.x1 && y1 > w.y0 && y0 < w.y1) return false;
+    if (overSpot(spots, x0, y0, x1, y1)) return false;
     for (const p of placed) if (x1 > p.x - p.w / 2 - 6 && x0 < p.x + p.w / 2 + 6 && y1 > p.gy - p.h - 2 && y0 < p.gy + 4) return false;
     for (const p of archProps) if (Math.abs(p.x - x) < p.w / 2 + w / 2 + 2 && Math.abs(p.gy - gy) < 6) return false;
     return !onTrail(e.side, x, gy) && !onTrail(e.side, x - w / 2, gy) && !onTrail(e.side, x + w / 2, gy);
@@ -714,8 +765,17 @@ function propsFor(e, ms, signs, boxes, water = []) {
   const seenNear = (K, x, gy) => (K.unique && archProps.some(p => p.name === K.name))
     || archProps.some(p => p.name === K.name && Math.abs(p.x - x) < 640 && Math.abs(p.gy - gy) < 360);
   const used = new Set();
+  // примета эпохи стороны встаёт первой у ворот — её видят, входя в клетку (ARCH_PLAN, этап 6);
+  // где у стороны ворот нет (равнина), — первой во дворе
+  const sign = e.kind === 'gate' || gateless ? kinds.find(k => k.unique && !archProps.some(p => p.name === k.name)) : null;
+  // очередь: холодное живое, которого на стороне ещё нет; во дворе затем и живой огонь, которого
+  // нет (у ворот огонь вперёд не встаёт); затем любая вещь, которой на стороне нет; затем по кругу
+  const onSide = k => archProps.some(p => p.cell === cell && p.name === k.name);
+  const rank = k => onSide(k) ? 0 : cold(k) ? 3 : k.live && e.kind !== 'gate' ? 2 : 1;
   for (let i = 0; i < want; i++) {
     const order = kinds.map((_, j) => kinds[(e.id + i + j) % kinds.length]).filter(k => !used.has(k));
+    if (liveFirst) order.sort((a, b) => rank(b) - rank(a));
+    if (sign && i === 0) order.unshift(...order.splice(order.indexOf(sign), 1));
     const ax = ms[0].x, ag = ms[0].gy;
     const K = order.find(k => !seenNear(k, ax, ag));
     if (!K) break;
@@ -726,24 +786,64 @@ function propsFor(e, ms, signs, boxes, water = []) {
       for (const m of ms) for (const dx of [-1, 1]) for (const dy of [14, 24, 6, 34]) {
         cands.push({ x: m.x + dx * (m.w / 2 - 6), gy: m.gy + dy });
       }
+      // занято местом сцены или тропой — чуть дальше, за угол постройки
+      for (const m of ms) for (const dx of [-1, 1]) for (const dy of [14, 24]) cands.push({ x: m.x + dx * (m.w / 2 + K.w / 2 + 6), gy: m.gy + dy });
     } else {
-      // во дворе: перед постройками, по краю фартука
+      // во дворе: перед постройками, по краю фартука; у одинокого — и на участке сбоку
       for (const m of ms) for (const fx of [-0.42, 0.42, -0.25, 0.25, -0.55, 0.55]) for (const dy of [12, 20, 8, 28]) {
         cands.push({ x: m.x + fx * m.w, gy: m.gy + dy });
       }
+      if (plot) for (const f of [0.5, 0.3, 0.7]) for (const dy of [6, 12, 0, 18]) cands.push({ x: plot.x0 + f * (plot.x1 - plot.x0), gy: ms[0].gy + dy });
     }
-    for (const c of cands) {
+    // сначала — как всё; высокому, если места так нет, — заслоняя постройку позади верхом
+    const side = K.tall ? ms.flatMap(m => [-1, 1].flatMap(d => [10, 18, 4].map(dy => ({ x: m.x + d * (m.w / 2 + K.w / 2 + 4), gy: m.gy + dy })))) : [];   // и сбоку
+    const fits = [...cands.map(c => [c, false]), ...(K.tall ? [...cands, ...side].map(c => [c, true]) : [])];
+    for (const [c, tall] of fits) {
       const x = Math.round(c.x), gy = Math.round(c.gy);
-      if (!free(x, gy, K.w, K.h)) continue;
+      if (!free(x, gy, K.w, K.h, tall)) continue;
       // вещь стоит в земле двора (render/things.js): тень касания, у подошвы —
       // сугроб или нанос, если у стен двора они есть; износ — по эпохе и огню
       const drift = STYLE[e.ringId]?.[e.side]?.drift;
-      const T = thing({ x, gy, w: K.w, h: K.h, draw: K.draw, live: K.live, name: K.name, kind: 'yard',
+      const T = thing({ x, gy, w: K.w, h: K.h, draw: K.draw, live: K.live, fine: K.fine, name: K.name, kind: 'yard',
         wear: wearOf({ ring: e.ring, side: e.side, d: warpedDist(x, gy), seed: x * 31 + gy * 17 + e.id, yard: true,
           foot: drift === 'snow' ? 'snow' : drift === 'sand' ? 'sand' : 'yard' }) });
-      const p = { x, gy, w: K.w, h: K.h, name: K.name, kindDraw: K.draw, thing: T, draw: T.draw };
+      const p = { x, gy, w: K.w, h: K.h, name: K.name, cell, kindDraw: K.draw, thing: T, draw: T.draw,
+        shadowDraw: K.shadow ? g => K.shadow(g, x, gy) : null };   // живое, что меняет позу, — тень по неподвижной части
       placed.push(p);
       archProps.push(p);
+      break;
+    }
+  }
+}
+
+// вещь не встаёт на место сцены (ловушка, вывеска, столб): рамки не пересекаются, с полями
+function overSpot(spots, x0, y0, x1, y1) {
+  return spots.some(o => x1 > o.x0 - 4 && x0 < o.x1 + 4 && y1 > o.y0 - 4 && y0 < o.y1 + 4);
+}
+
+// ── на воде ──
+// Что плавает у постройки над морем (буй ныряльщика у библиотеки): одно на сторону кольца, в
+// полосе моря — поодаль от берега и не у растворённого дальнего края, ватерлиния — посередине
+// полосы; не на тропе и не под местом сцены. Стоит на воде: без тени касания и подошвы
+// (render/things.js, float)
+function wetFor(e, S, boxes, spots = []) {
+  const cell = e.ring + ':' + e.side;
+  for (const K of (ARCH_BY_RING[e.ringId]?.props?.[e.side] || []).filter(k => k.wet)) {
+    if (archProps.some(p => p.cell === cell && p.name === K.name)) continue;
+    const span = S.x1 - S.x0 - 44;
+    if (span < K.w) continue;
+    // ватерлиния — посередине полосы; занято — ближе к переднему краю воды
+    for (const [f, row] of [0.35, 0.5, 0.2, 0.65].flatMap(f => [[f, 17], [f, 25]])) {
+      const x = Math.round(S.dir > 0 ? S.x0 + 16 + K.w / 2 + span * f : S.x1 - 16 - K.w / 2 - span * f), gy = Math.round(S.y0 + row);
+      const x0 = x - K.w / 2 - 3, x1 = x + K.w / 2 + 3;
+      if (boxes.some(b => x1 > b.x0 && x0 < b.x1 && gy > b.y0 && gy - K.h < b.y1)) continue;
+      if (overSpot(spots, x0, gy - K.h, x1, gy + 3)) continue;
+      if (onTrail(e.side, x, gy) || onTrail(e.side, x - K.w / 2, gy) || onTrail(e.side, x + K.w / 2, gy)) continue;
+      if (archProps.some(p => Math.abs(p.x - x) < p.w / 2 + K.w / 2 + 4 && Math.abs(p.gy - gy) < 10)) continue;
+      const T = thing({ x, gy, w: K.w, h: K.h, draw: K.draw, live: K.live, float: true, name: K.name, kind: 'yard',
+        wear: wearOf({ ring: e.ring, side: e.side, d: warpedDist(x, gy), seed: x * 31 + gy * 17 + e.id, yard: true }) });
+      archProps.push({ x, gy, w: K.w, h: K.h, name: K.name, cell, kindDraw: K.draw, thing: T, draw: T.draw, wet: true,
+        shadowDraw: K.shadow ? g => K.shadow(g, x, gy) : null });
       break;
     }
   }
@@ -754,7 +854,7 @@ export function archGroundRects() {
   const out = [];
   for (const G of grounds) {
     for (const r of G.rects) out.push({ x0: r.x0 - 4, y0: r.y0 - 4, x1: r.x1 + 4, y1: r.y1 + 4 });
-    for (const p of G.patches) out.push({ x0: p.r.x0, y0: p.r.y0, x1: p.r.x1, y1: p.r.y1 });
+    for (const p of G.patches) if (!p.river) out.push({ x0: p.r.x0, y0: p.r.y0, x1: p.r.x1, y1: p.r.y1 });   // вода у реки — та же вода
   }
   return out;
 }

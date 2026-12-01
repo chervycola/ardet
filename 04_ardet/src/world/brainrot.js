@@ -3,7 +3,9 @@
 // Растёт с глубиной в пустыню за огнём; падение — у дальнего края.
 // ═══════════════════════════════════════
 import { t } from '../core/time.js';
-import { X } from '../render/context.js';
+import { X, setCtx } from '../render/context.js';
+import { drawPlayer, cutOf } from '../sprites/player.js';
+import { getPlayer } from '../core/playerRef.js';
 import { scaler } from '../render/scaler.js';
 import { MW, MH } from './terrain.js';
 import { events } from '../core/events.js';
@@ -12,6 +14,7 @@ import { edgeDepth, edgeState } from './edges.js';
 import { CORE } from './disc.js';
 import { layers } from '../render/layers.js';
 import * as feedPanels from '../render/feedPanels.js';
+import { digitalText } from '../render/digital.js';
 
 export const FALL_AT = 0.97;   // падение — только у дальнего края пустыни
 
@@ -38,6 +41,7 @@ export function enterLoop(exitCb) {
 }
 export function inLoop() { return loopMode; }
 export function _dbg() { return { loopMode, stillFrames, brainrot: brainrot | 0 }; }
+export function _fallFrame(ctx, kind, f) { drawFall(ctx, kind, f); }   // проверки и лист кадров
 
 function getDistFromMap(player) {
   let d = 0;
@@ -122,10 +126,22 @@ function rasterPattern(ctx, level) {
   return p;
 }
 function rnd(n) { const v = Math.sin(n * 91.7 + 13.1) * 43758.5453; return v - Math.floor(v); }
-// окна без распада: где картинку собрали обратно (позёмка за кольцом), растр и пепел
-// расступаются. Прямоугольники в точках кадра; кладутся заново каждый кадр.
+// окна без распада: где картинку собрали обратно (позёмка за кольцом) и где вмятины
+// стоянки (world/stands.js), растр и пепел расступаются. Прямоугольники в точках кадра;
+// кладутся заново каждый кадр. Легли друг на друга — одно окно по общей рамке: иначе
+// на перекрытии два встречных контура снова дают заливку, и растр возвращается
 let holes = [];
-export function setClearings(list) { holes = list || []; }
+export function setClearings(list) {
+  const out = (list || []).map(h => ({ ...h }));
+  for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+    const a = out[i], b = out[j];
+    if (a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h) continue;
+    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+    out[i] = { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+    out.splice(j, 1); i = -1; break;                 // выросшее могло задеть прежние — сначала
+  }
+  holes = out;
+}
 // горизонт виден (столб за кольцом) — пустыня на миг просто вечер в поле: распад редеет
 let damp = 0;
 export function dampBrainrot(v) { damp = Math.max(0, Math.min(1, v || 0)); }
@@ -233,8 +249,24 @@ export function draw(ctx) {
   ctx.globalAlpha = 1;
 }
 
-// ── Падения: у каждой стихии своё. f — 0..1 за время падения;
-// к концу у всех одна подпись.
+// ── Падения: у каждой стихии своё. f — 0..1 за время падения; к концу у всех одна подпись.
+// Текст здесь — по слову автора (28.10): «падение в брейнрот должно быть с текстом» — проценты
+// у льда, слова в окнах хлама, подпись; пробуждение в доме — без текста, но со следами падения
+// (main.js: строка внизу уходит, трещины экрана остаются, оверлея падения в доме нет).
+// отражение странника — он сам, в том, что надето (sprites/wardrobe.js): силуэт тоном стекла, лицом к зрителю
+let mirror = null;
+function reflection(ctx, cx, cy, a) {
+  if (typeof document === 'undefined' || !document.createElement) return;
+  if (!mirror) { mirror = document.createElement('canvas'); mirror.width = 32; mirror.height = 40; }
+  const g = mirror.getContext && mirror.getContext('2d');
+  if (!g) return;
+  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, 32, 40);
+  const me = getPlayer() || {};
+  const prev = X;
+  setCtx(g); drawPlayer({ x: 9, y: 8, vx: 0, vy: 0, face: 'S', moving: false, cut: cutOf(me) }); setCtx(prev);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = '#3a332c'; g.fillRect(0, 0, 32, 40);
+  ctx.globalAlpha = a; ctx.drawImage(mirror, cx - 16, cy - 26); ctx.globalAlpha = 1;
+}
 const POPUPS = ['ВЫ ВЫИГРАЛИ', 'ОБНОВИТЬ', 'ЕЩЁ 1 ВИДЕО', 'НЕ ПРОПУСТИ', 'ОСТАЛОСЬ 2 ШТ', 'ВАС ЖДУТ', 'ПРИНЯТЬ ВСЁ', '99+'];
 function drawFall(ctx, kind, f) {
   const vw = scaler.vw, vh = scaler.vh;
@@ -265,15 +297,8 @@ function drawFall(ctx, kind, f) {
     ctx.fillStyle = pct > 0 ? '#C23B2B' : '#3A3026';
     ctx.font = '6px "Press Start 2P","VT323",monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(pct + '%', vw / 2, 22);
-    if (a > 0.7) {                                  // отражение странника
-      ctx.globalAlpha = (a - 0.7) * 1.2;
-      ctx.fillStyle = '#2a2622';
-      const cx = vw / 2 | 0, cy = vh / 2 + 10 | 0;
-      ctx.fillRect(cx - 3, cy - 14, 6, 6);          // голова
-      ctx.fillRect(cx - 5, cy - 8, 10, 14);         // плечи
-      ctx.fillRect(cx - 4, cy + 6, 3, 8); ctx.fillRect(cx + 1, cy + 6, 3, 8);
-    }
+    digitalText(ctx, pct + '%', vw / 2, 22, 5, 6);                  // экран телефона — цифровая дрожь (render/digital.js)
+    if (a > 0.7) reflection(ctx, vw / 2 | 0, vh / 2 + 10 | 0, Math.min(0.6, (a - 0.7) * 2));   // отражение странника — в надетом
     ctx.textAlign = 'left';
   } else if (kind === 'lake') {
     // жижа поднимается, мир плывёт волнами и тонет
@@ -305,7 +330,7 @@ function drawFall(ctx, kind, f) {
       ctx.fillStyle = '#E8DCC3'; ctx.fillRect(x, y, w, h);
       ctx.fillStyle = i % 4 ? '#3A3026' : '#C23B2B'; ctx.fillRect(x, y, w, 6);
       ctx.fillStyle = '#E8DCC3'; ctx.fillText('✕', x + w - 7, y + 5);
-      ctx.fillStyle = '#3A3026'; ctx.fillText(POPUPS[i % POPUPS.length], x + 3, y + 14);
+      ctx.fillStyle = '#3A3026'; digitalText(ctx, POPUPS[i % POPUPS.length], x + 3, y + 14, i, 6);
     }
   } else {
     ctx.globalAlpha = 0.88; ctx.fillStyle = NIGHT; ctx.fillRect(0, 0, vw, vh);
@@ -323,7 +348,7 @@ function drawFall(ctx, kind, f) {
     ctx.fillStyle = '#C23B2B';
     ctx.font = '10px "Press Start 2P","VT323",monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('вы упали в брейнрот', vw / 2, vh / 2);
+    digitalText(ctx, 'вы упали в брейнрот', vw / 2, vh / 2, 11, 10);
     ctx.textAlign = 'left';
   }
   ctx.globalAlpha = 1;
@@ -335,3 +360,4 @@ export function feedK() { return brainrotFreeze ? 0 : lastK; }
 export function fallKindOf() { return fallKind; }
 export function isFrozen() { return brainrotFreeze; }
 export function getLevel() { return brainrot; }
+export function _setLevel(v) { brainrot = v; }                // проверки: уровень распада напрямую

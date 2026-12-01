@@ -399,6 +399,120 @@ setCtx(ctx);
     eq(cat().st, 'sit', 'сидит');
     assert(cat().x === cat().hx && cat().y === cat().hy, `не дома: ${cat().x.toFixed(1)},${cat().y.toFixed(1)}`);
   });
+
+  // ответить коту (world/eyes.js, weave/DEPTH_GAMES_2026-11-16.md)
+  const Ey = await imp('world/eyes.js');
+  const TM0 = await imp('core/time.js'), tNow = () => TM0.t;
+  const frame = (p, shut) => { Ey.stepEyes(shut, Math.hypot(p.vx, p.vy) > 0.05); tick(); C.stepCats(p, locs); };
+  const untilAsked = p => { frame(p, false); for (let i = 0; i < 3000 && cat().askT === null; i++) frame(p, false); return cat().askT !== null; };
+  test('веки: смыкаются за полсекунды, шаг открывает', () => {
+    Ey._resetEyes();
+    for (let i = 0; i < 24; i++) Ey.stepEyes(true, false);
+    assert(Ey.eyesShut(), `не сомкнулись: ${Ey.eyes.k}`);
+    Ey.stepEyes(true, true);
+    assert(!Ey.eyesShut(), 'шагнул с закрытыми глазами');
+    for (let i = 0; i < 10; i++) Ey.stepEyes(false, false);
+    eq(Ey.eyes.k, 0, 'не открылись');
+  });
+  test('кот: закрыл глаза в ответ на моргание — лёг, мурчит, уснул; шаг будит — чужой до ухода', () => {
+    C._reset(); calm(); Ey._resetEyes();
+    const p = { x: 940, y: 1015, vx: 0, vy: 0 };
+    assert(untilAsked(p), 'медленно не моргнул');
+    eq(cat().st, 'warm', 'спросил не у ног');
+    for (let i = 0; i < 30; i++) frame(p, true);
+    eq(cat().st, 'lie', 'не лёг');
+    assert(C.catPurr(p.x + 6, p.y + 22) > 0.5, 'не мурчит');
+    for (let i = 0; i < C._SETTLE + 5; i++) frame(p, false);
+    eq(cat().st, 'sleep', 'не уснул');
+    p.vx = 1; frame(p, false); p.vx = 0;
+    assert(cat().aloof, 'разбудили — не обиделся');
+    for (let i = 0; i < 4000; i++) {
+      frame(p, false);
+      assert(cat().st !== 'warm' && cat().st !== 'come', `обиженный пришёл греться (${i})`);
+    }
+    eq(cat().st, 'sit', 'не ушёл домой');
+    p.x = 400; frame(p, false);                      // ушёл далеко: приход кончился
+    assert(!cat().aloof, 'обида пережила уход');
+  });
+  test('кот: закрыты глаза — ждёт; моргает медленно один раз за приход; пропустил — не спросит до ухода', () => {
+    C._reset(); calm(); Ey._resetEyes();
+    const p = { x: 940, y: 1015, vx: 0, vy: 0 };
+    for (let i = 0; i < 3000; i++) frame(p, true);
+    eq(cat().st, 'warm', 'с закрытыми глазами кот не у ног');
+    eq(cat().asked, false, 'спросил того, кто не смотрит');
+    for (let i = 0; i < 12; i++) frame(p, false);
+    assert(untilAsked(p), 'медленно не моргнул');
+    let slow = 0;
+    for (let i = 0; i < 6000; i++) { const was = cat().shut; frame(p, false); if (cat().slow && cat().shut === 40 && was === 0) slow++; }
+    eq(slow, 0, 'медленно моргнул второй раз за приход');
+    for (let i = 0; i < 30; i++) frame(p, true);
+    eq(cat().st, 'warm', 'лёг на поздний ответ');
+    for (let i = 0; i < 12; i++) frame(p, false);
+    for (let i = 0; i < 3000; i++) frame(p, false);
+    eq(cat().askT, null, 'спросил снова, не дождавшись ухода');
+  });
+  test('кот: пока открыт разговор, осмотр или карта — не спрашивает; закрыл — спросит', () => {
+    C._reset(); calm(); Ey._resetEyes();
+    const p = { x: 940, y: 1015, vx: 0, vy: 0 };
+    for (let i = 0; i < 3000; i++) { Ey.stepEyes(false, false); tick(); C.stepCats(p, locs, false); }
+    eq(cat().st, 'warm', 'не пришёл к ногам');
+    eq(cat().asked, false, 'спросил того, кто читает бумагу');
+    assert(untilAsked(p), 'после разговора не спросил');
+  });
+  test('кот: новый приход — новый вопрос; ответил вовремя — лёг; встать сразу — без обиды', () => {
+    C._reset(); calm(); Ey._resetEyes();
+    const p = { x: 940, y: 1015, vx: 0, vy: 0 };
+    assert(untilAsked(p), 'медленно не моргнул');
+    for (let i = 0; i < C._ANSWER + 10; i++) frame(p, false);   // пропустил
+    p.x = 400; frame(p, false);                                    // ушёл: приход кончился
+    eq(cat().asked, false, 'уход не кончил приход');
+    p.x = 940;
+    assert(untilAsked(p), 'в новый приход не спросил');
+    for (let i = 0; i < 30; i++) frame(p, true);
+    eq(cat().st, 'lie', 'на своевременный ответ не лёг');
+    p.vx = 0.5; frame(p, false); p.vx = 0;
+    eq(cat().st, 'warm', 'встал странник — кот не сел');
+    assert(!cat().aloof, 'встал сразу — а кот обиделся');
+    for (let i = 0; i < 3000; i++) { frame(p, i % 200 < 40); assert(cat().st !== 'lie', 'лёг второй раз за приход'); }
+  });
+}
+
+// ═══ ВВОД: два пальца, Cmd+C, уход из окна ═══
+{
+  const { input } = await imp('core/input.js');
+  const win = {}, cv = {};
+  const addW = window.addEventListener;
+  window.addEventListener = (k, f) => { win[k] = f; };
+  const In = new input.constructor();
+  In.init({ addEventListener: (k, f) => { cv[k] = f; } });
+  window.addEventListener = addW;
+  const now0 = Date.now; let clock = 1e6; Date.now = () => clock;
+  const ev = (touches, changed) => ({ touches, changedTouches: changed || touches, preventDefault: noop });
+  const f1 = { clientX: 300, clientY: 200 }, f2 = { clientX: 400, clientY: 220 };
+  test('ввод: два пальца не разом — первый не успевает повести (кот у ног не просыпается)', () => {
+    cv.touchstart(ev([f1]));
+    eq(In.getHeldTouch(), null, 'первый палец сразу повёл');
+    clock += 40; cv.touchstart(ev([f1, f2]));
+    assert(In.eyesWanted(), 'два пальца не закрыли глаза');
+    eq(In.getHeldTouch(), null, 'при двух пальцах идёт');
+    cv.touchend(ev([f1], [f2])); cv.touchend(ev([], [f1]));
+    assert(!In.eyesWanted(), 'пальцы сняли — глаза закрыты');
+    cv.touchstart(ev([f1])); clock += 120;
+    assert(In.getHeldTouch(), 'один палец, держат — не идёт');
+    cv.touchend(ev([], [f1]));
+  });
+  test('ввод: Cmd+C не залипает; ушёл из окна — всё отпущено', () => {
+    win.keydown({ key: 'c', metaKey: true });
+    assert(!In.eyesWanted(), 'Cmd+C закрыл глаза');
+    win.keydown({ key: 'c', code: 'KeyC' });
+    assert(In.eyesWanted(), 'C не закрыл глаза');
+    win.keyup({ key: 'с', code: 'KeyC' });                        // раскладку сменили, держа C
+    assert(!In.eyesWanted(), 'C залипла после смены раскладки');
+    win.keydown({ key: 'w' }); win.keydown({ key: 'c' });
+    win.blur();
+    assert(!In.eyesWanted() && !In.isDown('up'), 'после ухода из окна клавиши зажаты');
+  });
+  Date.now = now0;
 }
 
 // ═══ ЛУЖИ ═══
@@ -468,6 +582,136 @@ setCtx(ctx);
     const c1 = centre(f), pf = { x: p.x + 6, y: p.y + 22 };
     assert(Math.hypot(c1.x - pf.x, c1.y - pf.y) > Math.hypot(c0.x - pf.x, c0.y - pf.y) + 100, 'сели не дальше');
   });
+  // Тише едешь (weave/DEPTH_GAMES_2026-11-16.md, механика 3)
+  const sentryIdx = f => f.birds.indexOf(f.sentry);
+  const toward = (p, b, v) => { const fx = p.x + 6, fy = p.y + 22, dx = b.x - fx, dy = b.y - fy, d = Math.hypot(dx, dy) || 1; p.vx = dx / d * v; p.vy = dy / d * v; const k = R.ravenHush(fx, fy, p.vx, p.vy); p.vx *= k; p.vy *= k; };
+  const stepP = p => { p.x += p.vx; p.y += p.vy; };
+  test('тише едешь: вошёл в круг — сторож ближняя птица; с другой стороны — другая', () => {
+    R._reset(false); calm();
+    let f = R._spawn(5000, 5000, 5);
+    const pl = { x: 5000 - 6 - 140, y: 5000 - 22, vx: 0, vy: 0 };
+    run(pl, 2);
+    assert(f.sentry, 'сторожа нет');
+    const left = sentryIdx(f), lx = f.sentry.x;
+    assert(f.birds.every(b => b.x >= lx - 0.01), 'сторож не крайний к пришедшему');
+    R._reset(false); f = R._spawn(5000, 5000, 5);
+    const pr = { x: 5000 - 6 + 140, y: 5000 - 22, vx: 0, vy: 0 };
+    run(pr, 2);
+    assert(sentryIdx(f) !== left, 'с другой стороны тот же сторож');
+  });
+  test('тише едешь: клюёт — идёшь, поднял голову — стоишь; дошёл — перестали считать, в клювах видно', () => {
+    R._reset(false); calm(); R.ravenNews.say = null;
+    const f = R._spawn(5000, 5000, 5);
+    const p = { x: 5000 - 6 - 145, y: 5000 - 22, vx: 0, vy: 0 };
+    run(p, 3);
+    assert(f.armed, 'встал в круге — ставка не принята');
+    let looks = 0, chain = false, lastPhase = 'bout';
+    for (let i = 0; i < 4000 && !f.tame; i++) {
+      if (f.sentry && f.phase === 'bout') toward(p, f.sentry, 2.4); else { p.vx = 0; p.vy = 0; }
+      stepP(p); run(p, 1);
+      if (f.phase === 'look' && lastPhase === 'bout') looks++;
+      if (f.phase === 'look' && f.birds.every(b => b.alert)) chain = true;
+      lastPhase = f.phase;
+      assert(f.st === 'calm', `стая взлетела на ${i}-м кадре`);
+    }
+    assert(f.tame, 'не дошёл');
+    assert(looks >= 1, 'сторож ни разу не поднял голову');
+    assert(chain, 'стая не замерла по цепочке');
+    assert(f.birds.every(b => b.show && b.beak), 'в клювах не видно');
+    assert(/^В клювах: .+\.$/.test(R.ravenNews.say || ''), `строка: ${R.ravenNews.say}`);
+    R.ravenNews.say = null;
+    for (let i = 0; i < 300; i++) { toward(p, f.birds[i % 5], 2.4); stepP(p); run(p, 1); }
+    eq(f.st, 'calm', 'дошедшего считают: взлетели от шага');
+    eq(R.ravenNews.say, null, 'строка второй раз за приход');
+  });
+  const Sky = await imp('world/sky.js'), TM = await imp('core/time.js');
+  test('тише едешь: шаг под взглядом — стая уходит из виду и не возвращается до смены света', () => {
+    const S0 = Math.round((Sky.worldClock(TM.t) - TM.t / Sky.DAY_LEN) * 1e9) / 1e9;
+    R._reset(true); calm();
+    let f = null, p = null;
+    for (let gx = 4000; gx < 9000 && !f; gx += 480) for (let gy = 4000; gy < 9000 && !f; gy += 480) {
+      p = { x: gx, y: gy, vx: 0, vy: 0 }; run(p, 1);
+      f = [...R._flocks().values()].find(q => !q.empty && Math.hypot(q.hx - gx, q.hy - gy) < 400) || null;
+    }
+    assert(f, 'стаи не нашлось');
+    const key = f.key, hx = f.hx, hy = f.hy;
+    p.x = hx - 6 - 140; p.y = hy - 22; p.vx = 0; p.vy = 0;
+    run(p, 1);
+    for (let i = 0; i < 2000 && !(f.phase === 'look' && f.lookT > R._T.GRACE + 1); i++) run(p, 1);
+    assert(R.ravenNews.look, 'автоходу не сказали, что голову подняли');
+    eq(f.phase, 'look', 'сторож не поднял голову');
+    toward(p, f.sentry, 2.4); stepP(p); run(p, 1);
+    assert(f.leave, 'шаг под взглядом не заметили');
+    p.vx = 0; p.vy = 0;
+    for (let i = 0; i < 3000 && R._flocks().has(key); i++) run(p, 1);
+    assert(!R._flocks().has(key), 'стая не ушла из виду');
+    run(p, 600);
+    assert(!R._flocks().has(key), 'вернулась при том же свете');
+    const now = Sky.skyAt(Sky.phaseAt(TM.t)).name;
+    const v = [0.1, 0.5, 0.7, 0.95].map(x => x - TM.t / Sky.DAY_LEN).find(x => Sky.skyAt(((TM.t / Sky.DAY_LEN + x) % 1 + 1) % 1).name !== now);
+    Sky.setWorldClock(v + 2);
+    run(p, 2);
+    assert(R._flocks().has(key) && !R._flocks().get(key).empty, 'свет сменился — стая не вернулась');
+    const back = R._flocks().get(key);
+    try {
+      assert(back.birds.every(b => b.st === 'fly'), 'вернулась не по воздуху — возникла на месте');
+      run(p, 2500);
+      const c = centre(back);
+      assert(back.birds.every(b => b.st === 'ground') && Math.hypot(back.hx - c.x, back.hy - c.y) < 40,
+        `не села дома: ${back.birds.map(b => b.st).join(',')} центр в ${Math.hypot(back.hx - c.x, back.hy - c.y).toFixed(0)}`);
+    } finally { Sky.setWorldClock(S0); }
+  });
+  test('тише едешь: идущий мимо и не встававший ставки не принимал — стая не уходит до смены света', () => {
+    let left = 0, slowed = 0;
+    for (let k = 0; k < 40; k++) {
+      R._reset(false); calm();
+      const f = R._spawn(5000, 5000, 5);
+      const off = 60 + (k % 3) * 20;                                    // мимо в 60, 80, 100 точках
+      const p = { x: 5000 - 6 - 260, y: 5000 - 22 - off, vx: 2.4, vy: 0 };
+      for (let i = 0; i < 230; i++) {
+        const fx = p.x + 6, fy = p.y + 22, s = R._flocks().get(f.key) ? 1 : 1;
+        if (R.ravenHush(fx, fy, 2.4, 0) < 1) slowed++;
+        stepP(p); run(p, 1);
+      }
+      if (f.leave) left++;
+    }
+    eq(left, 0, 'прохожий увёл стаю до смены света');
+    eq(slowed, 0, 'прохожего заставили красться');
+  });
+  test('тише едешь: не вставший идёт прямо на стаю — взлёт как прежде, садится рядом (не «до смены света»)', () => {
+    R._reset(false); calm();
+    const f = R._spawn(5000, 5000, 5);
+    const p = { x: 5000 - 6 - 160, y: 5000 - 22, vx: 2.4, vy: 0 };
+    for (let i = 0; i < 120 && f.st === 'calm'; i++) { stepP(p); run(p, 1); }
+    eq(f.st, 'up', 'не взлетели');
+    eq(f.leave, null, 'ушли до смены света от того, кто ставки не принимал');
+  });
+  test('тише едешь: кот стерёг стаю — вошедший начинает со своего захода клевков, сторож — ближняя к нему', () => {
+    R._reset(false); calm();
+    const f = R._spawn(5000, 5000, 5);
+    const away = { x: 5000 - 6 - 400, y: 5000 - 22, vx: 0, vy: 0 };   // поодаль, вне круга
+    for (let i = 0; i < 600 && !(f.phase === 'look'); i++) { R.ravenWatch(f, 5000 + 120, 5000); run(away, 1); }
+    eq(f.phase, 'look', 'кот не довёл до взгляда');
+    const p = { x: 5000 - 6 - 140, y: 5000 - 22, vx: 0, vy: 0 };
+    run(p, 1);
+    eq(f.phase, 'bout', 'вошедший попал сразу под взгляд');
+    const lx = Math.min(...f.birds.map(b => b.x));
+    assert(Math.abs(f.sentry.x - lx) < 0.01, 'сторож — птица кота, а не ближняя к вошедшему');
+    assert(f.birds.every(b => !b.alert), 'головы висят поднятыми над новым заходом');
+  });
+  test('тише едешь: перенёсся из круга (ворота, лестница) — сторож снят, шаг не крадётся', () => {
+    R._reset(false); calm();
+    const f = R._spawn(5000, 5000, 5);
+    const p = { x: 5000 - 6 - 140, y: 5000 - 22, vx: 0, vy: 0 };
+    run(p, 3);
+    assert(f.player && f.armed, 'не в круге');
+    p.x += -700; run(p, 1);
+    assert(!f.player && !f.armed, 'круг держится после переноса');
+    eq(R.ravenHush(p.x + 6 + 400, p.y + 22, 2.4, 0), 1, 'крадётся в 700 точках от стаи');
+  });
+  test('тише едешь: в клювах — вещи без запятых внутри (список читается)', () => {
+    for (const k of Object.keys(R._BEAKS)) for (const [name] of R._BEAKS[k]) assert(!name.includes(','), `запятая: ${name}`);
+  });
   test('вороны: шум (упал странник) поднимает стаю в радиусе, дальнюю — нет', () => {
     R._reset(false); calm();
     const a = R._spawn(5000, 5000, 4), b = R._spawn(5600, 5000, 4);
@@ -493,10 +737,16 @@ setCtx(ctx);
     const f = R._spawn(982 - 90, 1033, 4);                                // стая слева от кота
     const seen = new Set();
     let flewFromCat = false;
+    let prev = null, stillUnderGaze = 0;
     for (let i = 0; i < 6000; i++) {
       C.stepCats(p, locs); R.stepRavens(p, locs, null);
       const cat = C._cats()[0];
       seen.add(cat.st);
+      if (cat.st === 'stalk' && f.sentry && f.phase === 'look' && f.lookT > 1 && prev && prev.st === 'stalk') {
+        assert(cat.x === prev.x && cat.y === prev.y, 'кот шёл, пока сторож смотрел');
+        stillUnderGaze++;
+      }
+      prev = { x: cat.x, y: cat.y, st: cat.st };
       if (!flewFromCat && f.birds.some(b => b.st === 'fly')) {
         const bird = f.birds.find(b => b.st === 'fly');
         flewFromCat = bird.vx < 0;                                         // кот справа, странник слева — летят влево: от кота
@@ -505,6 +755,7 @@ setCtx(ctx);
     }
     for (const st of ['stalk', 'pounce', 'miss', 'back']) assert(seen.has(st), `не было: ${st} (${[...seen].join(',')})`);
     assert(flewFromCat, 'стая не взлетела прочь от кота');
+    assert(stillUnderGaze > 0, 'сторож ни разу не поднял голову, пока кот крался');
     const cat = C._cats()[0];
     eq(cat.st, 'sit', 'не вернулся');
     assert(Math.hypot(cat.x - cat.hx, cat.y - cat.hy) < 1, 'не дома');
@@ -532,6 +783,17 @@ setCtx(ctx);
     let sx = 0, n = 0;
     for (let tt = 0; tt < 2000; tt += 3) for (let x = 60; x <= 160; x++) if (Hz.shiftAt(c, x, 170, tt)) { sx += x; n++; }
     assert(n > 0 && sx / n > 110, `не клонится: середина ${n ? (sx / n).toFixed(1) : '—'}`);
+  });
+  test('марево от вещи: столб, поставленный до сборки кадра, — в этом кадре; в следующем без рисунка — нет; без сборки не копится', () => {
+    tick(); Hz.hazeColumn(500, 300, 14, 3, 0.25, 1.1);           // вещь нарисована раньше, чем собран кадр
+    Hz.hazeView(400, 200, 640, 360, [], 0);
+    eq(Hz._cols().filter(c => c.x === 500 && c.y0 === 300).length, 1, 'столб вещи не попал в кадр');
+    tick(); Hz.hazeView(400, 200, 640, 360, [], 0);
+    eq(Hz._cols().filter(c => c.x === 500).length, 0, 'столб прошлого кадра тянется');
+    for (let k = 0; k < 200; k++) { tick(); Hz.hazeColumn(500, 300, 14, 3, 0.25, 1.1); }   // экономный кадр: сборки нет
+    eq(Hz._extra().length, 1, 'столбы без сборки копятся');
+    tick(); Hz.hazeView(400, 200, 640, 360, [], 0);
+    eq(Hz._cols().filter(c => c.x === 500).length, 0, 'столб давнего кадра попал в сборку');
   });
   test('марево: жар — в кольце огня, в городке и за краем нет', () => {
     const TOWN = D.TOWN, mid = (TOWN.x0 + TOWN.x1) / 2;
@@ -565,6 +827,16 @@ setCtx(ctx);
     assert(evening.a >= morning.a, 'вечер не гуще утра');
     eq(night.from, 'луна');
     assert(night.a > 0 && night.a < evening.a, 'ночь не бледнее вечера');
+  });
+  test('тени: масок не больше полутора тысяч — самые давние уходят (мир большой, кадр мал)', () => {
+    const ce = document.createElement;
+    document.createElement = () => ({ ...fakeEl(), width: 0, height: 0, getContext: () => ctx });
+    try {
+      const casters = Array.from({ length: 1700 }, (_, i) => ({ key: 'lru' + i, ox: 0, oy: 0, build: () => null }));
+      for (let f = 0; f < 300; f++) Sh.castShadows(ctx, 0, 0, 640, 360, casters, { dx: 0.5, dy: 0.2, a: 0.5, wash: 0 }, null);
+      assert(Sh._maskCount() <= 1500, `масок ${Sh._maskCount()}`);
+      assert(Sh._maskCount() > 1000, `масок подозрительно мало: ${Sh._maskCount()}`);
+    } finally { document.createElement = ce; }
   });
   test('тени: силуэт ложится от подножия — низ маски на месте, верх уходит на (dx, dy)·высоту', () => {
     const m = { x0: 100, y0: 50, base: 90, w: 20 };
@@ -838,16 +1110,119 @@ setCtx(ctx);
   const AP = await imp('render/arteryProps.js');
   (await imp('world/house.js')).buildHouse(M.locations);         // как в main.js: дом пробуждения — до артерий и троп
   AG.prepareArchGround(M.archEnsembles, M.locations);
-  const L = M.locations;
+  const L = M.locations.filter(l => !l.overTrail);               // как в main.js: растяжку над тропой тропа не обходит
   const locBoxes = L.map(l => ({ x0: l.x - 4, y0: l.y - 12, x1: l.x + l.w + 4, y1: l.y + l.h + 6 }));
-  A.buildArteries([...locBoxes, ...AG.archGroundRects(), ...AG.archProps.map(p => ({ x0: p.x - p.w / 2 - 2, y0: p.gy - 8, x1: p.x + p.w / 2 + 2, y1: p.gy + 3 }))],
-    [...L, ...AG.archProps.filter(p => p.name).map(p => ({ x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h }))].map(l => ({ x0: l.x + 1, x1: l.x + l.w - 1, y: l.y + l.h })));
+  const LF = await imp('world/landforms.js');
+  const LK = await imp('world/lake.js');
+  A.buildArteries([...locBoxes, ...AG.archGroundRects(), ...AG.archProps.map(p => ({ x0: p.x - p.w / 2 - 2, y0: p.gy - 8, x1: p.x + p.w / 2 + 2, y1: p.gy + 3 })), ...LK.basinCores()],
+    [...L, ...AG.archProps.filter(p => p.name && !p.wet).map(p => ({ x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h }))].map(l => ({ x0: l.x + 1, x1: l.x + l.w - 1, y: l.y + l.h })));
   (await imp('world/town.js')).buildTown();                       // как в main.js: русло, тропы и улицы городка — сразу за артериями
   const line = id => A.lines.find(l => l.id === id);
   const runs = arr => { const o = []; for (const v of arr) if (o[o.length - 1] !== v) o.push(v); return o; };
   const cross = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)); return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b); };
   const crossings = (P, Q) => { let n = 0; for (let i = 0; i < P.length - 1; i++) { if (!P[i].st) continue; for (let j = 0; j < Q.length - 1; j++) if (Q[j].st && cross(P[i], P[i + 1], Q[j], Q[j + 1])) n++; } return n; };
   const river = line('river');
+  test('Тёплое озеро (слово автора 24.11): большое, с островами и ручьями; ни дорог, ни мест, ни дворов не задевает; ручей тёплой воды — от завода', async () => {
+    const BT = await imp('world/boat.js');
+    // большое: с востока на запад — не меньше двух тысяч точек воды
+    let x0 = 1e9, x1 = -1e9;
+    for (let x = LK.BOX.x0; x <= LK.BOX.x1; x += 4) for (let y = LK.BOX.y0; y <= LK.BOX.y1; y += 4) if (LK.lakeE(x, y) < 1) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+    assert(x1 - x0 > 1900, 'озеро не большое: ' + (x1 - x0));
+    for (let x = LK.BOX.x0; x <= LK.BOX.x1; x += 16) for (let y = LK.BOX.y0; y <= LK.BOX.y1; y += 16) if (LK.lakeE(x, y) < 1) { const r = D.ringAt(x, y); assert(r >= 1 && r <= 9, 'вода за кольцами'); }
+    // ничего не задевает: места (кроме своих), дворы, дороги, дуги, реку; ручьи — тоже (их переходят по трубе)
+    const own = new Set(['lake_pier_east', 'lake_pier_west', 'lake_pier_isle', 'lake_pump', 'lake_outlet', 'lake_sign', 'lake_spring']);
+    const wet = (x0, y0, x1, y1) => { for (let x = x0; x <= x1; x += 3) for (let y = y0; y <= y1; y += 3) if (LK.waterAt(x, y)) return true; return false; };
+    for (const l of M.locations) if (!own.has(l.id)) assert(!wet(l.x, l.y, l.x + l.w, l.y + l.h), `в воде «${l.name}»`);
+    for (const r of AG.archGroundRects()) assert(!wet(r.x0, r.y0, r.x1, r.y1), 'в воде двор');
+    for (const ln of A.lines) for (let i = 0; i < ln.pts.length - 1; i++) {
+      const a = ln.pts[i], b = ln.pts[i + 1];
+      if (!a.st && !b.st) continue;
+      for (let k = 0; k <= 8; k++) { const x = a.x + (b.x - a.x) * k / 8, y = a.y + (b.y - a.y) * k / 8; assert(LK.lakeE(x, y) >= 1.05 && LK.isleAt(x, y).e > 1.3, `${ln.id} идёт по озеру`); }
+    }
+    // ручьи: тёплый — от завода (исток у градирни и цеха), все впадают в озеро (сток — из озера в реку)
+    const works = M.locations.find(l => l.archDraw && l.archRing === 7 && l.archSide === 'plain' && l.name === 'градирня и цех');
+    const warm = LK.BROOKS.find(b => b.warm), w0 = warm.line[0];
+    assert(works && Math.hypot(w0.x - (works.archX ?? works.x), w0.y - (works.archGy ?? works.y + works.h)) < 200, 'тёплый сброс не у завода');
+    eq(LK.BROOKS.length, 4, 'ручьёв четыре');
+    for (const b of LK.BROOKS) {
+      const end = b.out ? b.line[0] : b.line[b.line.length - 1];
+      assert(LK.lakeE(end.x, end.y) < 1.02, `${b.name}: не у озера`);
+      assert(b.len > 150, `${b.name}: не ручей, а лужа`);
+    }
+    const out = LK.BROOKS.find(b => b.out), oe = out.line[out.line.length - 1];
+    assert(A.lines.some(l => l.kind === 'river' && l.pts.some(p => Math.hypot(p.x - oe.x, p.y - oe.y) < 40)), 'сток не доходит до реки');
+    // мостки: стоят на суше своей стороны; лодки у мостков на воде; остров водозабора — только лодкой
+    const P = LK.PIERS;
+    for (const k of ['east', 'west']) assert(LK.waterAt(P[k].stand.x + 6, P[k].stand.y + 23) === 0 && !LK.onIsle(P[k].stand.x + 6, P[k].stand.y + 23), `${k}: стоят не на берегу`);
+    assert(LK.waterAt(P.isle.stand.x + 6, P.isle.stand.y + 23) === 3, 'у мостков острова — не остров');
+    for (const k of ['east', 'west', 'isle']) assert([1, 2].includes(LK.waterAt(P[k].dock.x, P[k].dock.y)), `${k}: лодка не на воде`);
+    const pump = M.locations.find(l => l.id === 'lake_pump');
+    eq(LK.waterAt(pump.stand.x + 6, pump.stand.y + 23), 3, 'у водозабора — не остров');
+    // переправа: с берега на противоположный — не меньше трёх минут; путь — по воде, в стороне от островов
+    for (const [a, b] of [['east', 'west'], ['west', 'east'], ['east', 'isle'], ['isle', 'east'], ['west', 'isle'], ['isle', 'west']]) {
+      const r = BT.routeOf(a, b), len = BT.routeLen(r);
+      for (let s = 0; s <= len; s += 3) {
+        const q = BT.pointAt(r, s), w = LK.waterAt(q.x, q.y);
+        assert(w === 1 || w === 2, `лодка ${a}→${b} идёт по суше: ${q.x | 0},${q.y | 0}`);
+        for (const I of LK.ISLES) assert(LK.isleE(I, q.x, q.y) > 1.5, `лодка ${a}→${b} задела «${I.name}»`);
+      }
+      if (a !== 'isle' && b !== 'isle') assert(BT.rideFrames(r) >= 180 * 60, `${a}→${b}: меньше трёх минут — ${(BT.rideFrames(r) / 60).toFixed(0)} с`);
+    }
+    assert(BT.rideFrames(BT.routeOf('east', 'isle')) < 40 * 60, 'к острову — коротко');
+    // в глубину не войти, вброд и в ручье — можно
+    const Ph = await imp('world/physics.js');
+    Ph.setTerrainBlock(LK.deepAt);
+    assert(Ph.isBlocked(LK.BASINS[0].cx - 6, LK.BASINS[0].cy - 23, []), 'в глубину озера вошёл');
+    assert(!Ph.isBlocked(P.east.stand.x, P.east.stand.y, []), 'у мостков стоять нельзя');
+    const mid = warm.line[Math.floor(warm.line.length / 2)];
+    eq(LK.waterAt(mid.x, mid.y), 1, 'ручей — не вброд');
+    Ph.setTerrainBlock(null);
+    // у воды: плакучие ивы по берегу и на ивовом острове, камыш; строительный мусор
+    const pl = LK.shorePlants(), W = LK.ISLES.find(I => I.id === 'willow');
+    assert(pl.filter(p => p.sp === 'weeper').length >= 16, 'ив мало');
+    assert(pl.some(p => p.sp === 'weeper' && LK.isleE(W, p.x, p.gy) < 1), 'на ивовом острове ив нет');
+    assert(pl.filter(p => p.sp === 'reed').length >= 80, 'камыша мало');
+    for (const p of pl) if (p.sp === 'weeper') assert(LK.waterAt(p.x, p.gy) === 0 || LK.waterAt(p.x, p.gy) === 3, 'ива в воде');
+    const junk = LK.PROPS.filter(p => ['slabs', 'slabwet', 'rebar', 'bricks', 'pipe', 'blocks', 'mixer'].includes(p.kind));
+    assert(junk.length >= 12 && new Set(junk.map(p => p.kind)).size >= 6, 'строительного мусора мало');
+    for (const p of LK.PROPS) assert(LK.waterAt(p.x, p.gy) !== 2, `«${p.kind}» в глубине`);
+    for (const p of LK.PROPS) for (const k of ['east', 'west', 'isle']) assert(Math.hypot(p.x - (P[k].stand.x + 6), p.gy - (P[k].stand.y + 23)) > 14, `«${p.kind}» у мостков на дороге`);
+    const R = LK.ISLES.find(I => I.id === 'rubble');
+    assert(junk.filter(p => LK.isleE(R, p.x, p.gy) < 1).length >= 4, 'насыпь — не из мусора');
+    // рисуется без ошибок
+    const cx = new Proxy({}, { get: () => () => {}, set: () => true });
+    for (const p of LK.PROPS) LK.drawProp(cx, p, 100);
+  });
+  test('горы и каньоны (слово автора 23.11): места посчитаны — ни дорог, ни мест, ни дворов не задевают', () => {
+    // каньоны: ни мест, ни дворов, ни дорог в их ширине
+    for (const c of LF.CANYONS) {
+      const W = c.floor + c.wall + 6;
+      for (const l of M.locations) {
+        const cx = l.x + l.w / 2, gy = l.y + l.h;
+        assert(LF.canyonDist(c, cx, gy) > W && LF.canyonDist(c, l.x, gy) > W && LF.canyonDist(c, l.x + l.w, gy) > W, `${c.name}: в каньоне «${l.name}»`);
+      }
+      for (const r of AG.archGroundRects()) for (const [x, y] of [[r.x0, r.y0], [r.x1, r.y1], [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2]]) assert(LF.canyonDist(c, x, y) > W, `${c.name}: двор в каньоне`);
+      for (const ln of A.lines) for (const p of ln.pts) if (p.st) assert(LF.canyonDist(c, p.x, p.y) > W, `${c.name}: ${ln.id} по дну`);
+      const mid = c.pts[Math.floor(c.pts.length / 2)];
+      assert(LF.canyonC(c, mid[0], mid[1]) === c.depth, `${c.name}: дно не на месте`);
+    }
+    eq(D.ringAt(LF.CANYONS[0].pts[3][0], LF.CANYONS[0].pts[3][1]), 7, '«Бездна» — у гранд-отеля, кольцо 7');
+    // массивы: высокие, с острыми гребнями; вне эллипса — ни точки
+    for (const m of LF.MASSIFS) {
+      let top = 0;
+      for (let i = 0; i < 400; i++) { const a = i * 2.4, r = Math.sqrt(i / 400) * 0.9; top = Math.max(top, LF.massifH(m, m.cx + Math.cos(a) * r * m.rx, m.cy + Math.sin(a) * r * m.ry)); }
+      assert(top > m.H * 0.6, `${m.name}: не горы — ${top | 0}`);
+      eq(LF.massifH(m, m.cx + m.rx * 1.2, m.cy), 0, 'за краем массива — равнина');
+    }
+  });
+  test('последний пункт: растяжка кольца 9 — над тропой; тропа проходит между столбами, не в обход', () => {
+    const bn = M.locations.find(l => l.id === 'lc_banner');
+    assert(bn && bn.overTrail, 'растяжки нет или она не над тропой');
+    const gy = bn.y + bn.h, rs = line('road:south').pts;
+    let best = null;
+    for (const p of rs) if (!best || Math.abs(p.y - gy) < Math.abs(best.y - gy)) best = p;
+    assert(best.x > bn.x + 2 && best.x < bn.x + bn.w - 2, `тропа у подножия растяжки в ${best.x.toFixed(0)}, столбы ${bn.x}…${bn.x + bn.w}`);
+  });
   test('дороги: тропа → мостовая → брусчатка → асфальт → трасса; в огне умирают в обратном порядке', () => {
     const want = ['trail', 'paved', 'cobble', 'asphalt', 'highway', 'asphalt', 'cobble', 'trail'];
     for (const side of ['south', 'north', 'east', 'west', 'plain']) {
@@ -961,7 +1336,7 @@ setCtx(ctx);
   test('растительность: вид по стороне и эпохе; не на постройках, дорогах и реке', () => {
     assert(F.flora.length > 800, `растений ${F.flora.length}`);
     for (const t of F.flora) {
-      if (t.sp === 'reed' || t.town) continue;                     // Мёртвый лес городка — своим тестом
+      if (t.sp === 'reed' || t.town || t.shore) continue;          // Мёртвый лес городка, берег Тёплого озера — своими тестами
       assert(!RT.blockedAt(A.artBlock, t.x, t.gy), `${t.sp} на постройке или во дворе (${t.x},${t.gy})`);
       assert(!A.onArtery(t.x, t.gy, 2), `${t.sp} на дороге или в реке (${t.x},${t.gy})`);
       const ok = F.KINDS[t.side].rows[t.ring - 1].some(e => e.sp === t.sp) || ALLEYS.has(t.sp);
@@ -978,7 +1353,7 @@ setCtx(ctx);
     assert(F.flora.filter(t => t.ring === 9).length < F.flora.filter(t => t.ring === 2).length / 3, 'к огню не редеет');
   });
   test('камыш — по берегу ручья, не на льду', () => {
-    const reeds = F.flora.filter(t => t.sp === 'reed');
+    const reeds = F.flora.filter(t => t.sp === 'reed' && !t.shore);   // у Тёплого озера — свой камыш (world/lake.js)
     assert(reeds.length > 10, `камыша ${reeds.length}`);
     for (const r of reeds) {
       let best = Infinity, near = null;
@@ -1007,7 +1382,8 @@ setCtx(ctx);
       if (out[k]) marked++;
       if (out[k] && EP.OV[out[k]].a < 1 && cls[k] === 5) kept++;
     }
-    assert(inF > 50 && marked / inF > 0.3, `борозд мало: ${marked} из ${inF}`);
+    // у полосы борозда — через две строки (плотность ≈0,3 по самому рисунку), у пашни — гуще
+    assert(inF > 50 && marked / inF > (f.kind === 'strip' ? 0.25 : 0.3), `борозд мало: ${marked} из ${inF} (${f.kind})`);
     assert(kept > 0, 'под бороздами пропал штрих склона');
   });
   test('приметы у реки: дерево у родника, вмёрзшая мельница, шлюз, задвижка, лодка в сухом русле', () => {
@@ -1307,6 +1683,37 @@ setCtx(ctx);
         if (GOLDS.includes(h) && !f.endsWith('sol.js')) bad.push(f + ': золото #' + h);
       }
       assert(!/createLinearGradient|createRadialGradient|\.arc\(|\.ellipse\(|bezierCurveTo|quadraticCurveTo|\.stroke\(\)/.test(src), `${f}: векторное — только точки`);
+    }
+    eq(bad.length, 0, 'вне канона: ' + bad.join(', '));
+  });
+  const { COLOR_EXCEPTIONS } = await imp('content/world_cells.js');
+  const { SEGMENTS: SEGS } = await imp('content/ulitsa_db.js');
+  test('постройки колец по канону: без золота, синего, неона и белого; чужой цвет — только объявленное исключение своей эпохи', () => {
+    // золото — по оттенку, а не списком: жёлтое и золотое (30–70°) насыщенное и светлое; свеча (28°)
+    // и киноварь (5°) вне полосы, кость и бумага — без насыщенности
+    const gold = c => { const q = hsv(c); return q.h >= 30 && q.h <= 70 && q.sat > 0.35 && q.v > 0.35; }, bad = [];
+    const dir = new URL('../src/sprites/arch/', import.meta.url);
+    for (const f of fs.readdirSync(dir).filter(n => n.endsWith('.js') && n !== 'index.js')) {
+      const epoch = f.slice(0, -3);
+      const own = Object.values(COLOR_EXCEPTIONS).filter(e => e.epoch === epoch).flatMap(e => [...e.color.matchAll(/#([0-9a-fA-F]{6})/g)].map(m => m[1].toLowerCase()));
+      const src = fs.readFileSync(new URL(f, dir), 'utf8');
+      for (const m of src.matchAll(/['"`]#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})['"`]/g)) {
+        const h = (m[1].length === 3 ? [...m[1]].map(c => c + c).join('') : m[1]).toLowerCase(), n = parseInt(h, 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255];
+        if (own.includes(h)) continue;
+        const blue = c[2] > c[0] + 25 && c[2] > c[1] + 8, white = c.every(v => v > 240);
+        if (blue || white || neon(c) || gold(c)) bad.push(f + ' #' + h);
+      }
+      assert(!/createLinearGradient|createRadialGradient|\.arc\(|\.ellipse\(|bezierCurveTo|quadraticCurveTo|\.stroke\(\)/.test(src), `${f}: векторное — только точки`);
+    }
+    eq(bad.length, 0, 'вне канона: ' + [...new Set(bad)].join(', '));
+  });
+  test('палитры колец (небо, земля, пыль) — производные канона: без синего, лилового и малинового отлива', () => {
+    const bad = [];
+    for (const s of SEGS) for (const k of ['sky', 'ground', 'dust']) {
+      const v = s.palette[k], n = parseInt(v.slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255];
+      const cold = c[2] > Math.max(c[0], c[1]) + 6, magenta = c[1] < Math.min(c[0], c[2]) - 20 && c[2] > c[1] + 30;
+      const q = hsv(c), lilac = q.h >= 250 && q.h <= 340 && q.sat > 0.12;     // и тусклый лиловый
+      if (cold || magenta || lilac || neon(c)) bad.push(`${s.id || s.name}.${k} ${v}`);
     }
     eq(bad.length, 0, 'вне канона: ' + bad.join(', '));
   });
@@ -1772,6 +2179,77 @@ setCtx(ctx);
     W.leave();
     eq(Mo.k, 0, 'наверху — ход мха'); eq(Mo.glows.length, 0, 'вспышки остались');
   });
+  test('пифос: «ЛЕЧЬ» — подходит медленно, садится, вползает рывками; видно только то, что снаружи венчика; лёжа — меню, шаг — вылезает', async () => {
+    const PL = await imp('world/pithosLie.js');
+    const p = M.locations.find(l => l.id === 'pithos');
+    const pl = { x: p.x + p.w / 2 - 6, y: p.y + p.h + 5, moving: false, still: true };
+    PL.stopLie(); PL.startLie(p);
+    const st = PL.standOf(p);
+    let n = 0, ev = null, sawWalk = false, sits = [], depths = [];
+    while (PL.lie.phase === 'step' && n < 400) { PL.stepLie(pl); sawWalk = sawWalk || pl.moving; n++; }
+    assert(sawWalk && pl.x === st.x && pl.y === st.y && pl.dir === -1, 'подошёл к зеву и повернулся к нему');
+    assert(n >= 10, 'шаг к зеву — не мгновенно');
+    while (PL.lie.phase === 'crouch') { PL.stepLie(pl); sits.push(PL.sitOf()); }
+    assert(sits[sits.length - 1] > 0.95 && sits.every((v, i) => !i || v >= sits[i - 1]), 'присел — постепенно');
+    while (PL.lie.on && PL.lie.phase === 'crawl') { ev = PL.stepLie(pl); depths.push(PL.depthIn()); }
+    eq(ev, 'in', 'лёг — меню'); eq(depths.length, PL.CRAWL, 'вползает четыре секунды');
+    assert(depths.every((v, i) => !i || v >= depths[i - 1] - 1e-9), 'внутрь — без попятных');
+    let holds = 0; for (let i = 1; i < depths.length; i++) if (Math.abs(depths[i] - depths[i - 1]) < 1e-6) holds++;
+    assert(holds > PL.CRAWL * 0.2, 'рывками: подтянулся — замер');
+    assert(PL.isLying() && PL.depthIn() === 1, 'лежит внутри');
+    const f = PL.lyingFrame(), m = PL.mouthOf(p);
+    assert(f.cx + PL.LIE_LEN / 2 > f.clipX && f.cx + PL.LIE_LEN / 2 - f.clipX <= 5, 'снаружи — одни подошвы');
+    // рисунок лежащего — только справа от венчика, на высоте зева
+    const clip = []; const ctx = new Proxy({}, { get(t, k) { return k === 'rect' ? (x, y, w, h) => clip.push([x, y, w, h]) : () => {}; } });
+    let drew = 0; PL.drawLying(ctx, pl, () => drew++);
+    assert(drew === 1 && clip.length === 1 && clip[0][0] === m.rim + 1, 'срез — по венчику');
+    // шаг — вылезает; на ходу внутрь не перебивается
+    PL.stopLie(); PL.startLie(p); assert(!PL.wantOut(), 'шаг, пока идёт к зеву, — не «вылезти»');
+    PL.lie.phase = 'in'; assert(PL.wantOut() && PL.lie.phase === 'out', 'лёжа шаг — вылезает');
+    n = 0; while (PL.lie.on && n < 1000) { ev = PL.stepLie(pl); n++; }
+    eq(ev, 'done'); assert(!PL.lie.on && n >= PL.CRAWL + PL.RISE, 'вылез — и встал');
+    const M2 = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+    assert(/actionKey === 'pithos_lie'[\s\S]{0,260}startLie\(loc\)/.test(M2) && /if \(lie\.on\) \{[\s\S]{0,200}stepLie\(player\)/.test(M2), 'ход заперт, пока в пифосе');
+    assert(/actionKey === 'pithos_sleep'\) \{ sleepInPithos\(\)/.test(M2) && /a\.key === 'pithos_out'/.test(M2), 'лёжа — «уснуть» и «вылезти»');
+  });
+  test('наверх — вылезает: из подвала по маршу из воды и вокруг проёма к порогу; из люка — скоба за скобой, люк затягивается; шаг — сразу к порогу', async () => {
+    const CO = await imp('world/climbOut.js');
+    const b = M.locations.find(l => l.id === 'basement');
+    const end = { x: b.x + b.w / 2 - 6, y: b.y + b.h + 5 };
+    const pl = { x: 0, y: 0 };
+    CO.startClimb(b, end, pl);
+    eq(CO.climb.kind, 'stairs');
+    assert(pl.y + 23 > b.y + 24 && pl.x > b.x && pl.x + 12 < b.x + b.w, 'начинает в воде подвала');
+    assert(CO.climbDepth(pl) > b.y + b.h, 'на марше — поверх рисунка подвала');
+    let n = 0, ev = null, ys = [], wet = 0;
+    while (CO.climb.on && n < 2000) { ev = CO.stepClimb(pl); ys.push(pl.y); if (CO.climb.clipY !== null) wet++; n++; }
+    eq(ev, 'done'); eq(pl.x, end.x); eq(pl.y, end.y, 'пришёл к порогу');
+    assert(n > 160 && n < 600, 'не мгновенно и не вечно: ' + n);
+    assert(wet > 0 && wet < n / 2, 'из воды выходит в начале');
+    const top = Math.min(...ys);
+    assert(top + 23 <= b.y + 12, 'поднялся на площадку наверху');
+    // путь вокруг проёма: ни одна точка спуска к порогу не проходит над водой проёма
+    for (const p of CO.basementPath(b, end).slice(11)) assert(p.x < b.x + 6 || p.y > b.y + b.h, 'обходит проём: ' + p.x + ',' + p.y);
+    // люк
+    const loc = M.locations.find(l => l.id === 'crypt');
+    const e2 = { x: loc.x + loc.w / 2 - 6, y: loc.y + loc.h + 5 };
+    CO.startClimb(loc, e2, pl);
+    eq(CO.climb.kind, 'hatch'); assert(CO.climb.hole && CO.hatchDepth(0) === CO.RUNGS * CO.RUNG_UP, 'начинает в люке по макушку');
+    const ds = []; for (let t = 0; t < CO.RUNG * CO.RUNGS; t++) ds.push(CO.hatchDepth(t));
+    assert(ds.every((v, i) => !i || v <= ds[i - 1]), 'только вверх');
+    let holds = 0; for (let i = 1; i < ds.length; i++) if (ds[i] === ds[i - 1]) holds++;
+    assert(holds > ds.length / 3, 'скоба за скобой — рывками');
+    n = 0; while (CO.climb.on && n < 400) { ev = CO.stepClimb(pl); n++; }
+    eq(ev, 'done'); eq(pl.y, e2.y); assert(CO.climb.hole && CO.climb.holeT > 0, 'люк остался — затягивается');
+    for (let i = 0; i < CO.HOLE_FADE + 2; i++) CO.stepClimb(pl);
+    eq(CO.climb.hole, null, 'люк затянулся');
+    // шаг — сразу к порогу
+    CO.startClimb(b, end, pl);
+    for (let i = 0; i < 30; i++) CO.stepClimb(pl, true);
+    assert(!CO.climb.on && pl.x === end.x && pl.y === end.y, 'шагнул — дошёл');
+    const M3 = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+    assert(/teleportWithFade\(px_, py_, \(\) => \{\s*surface\(\);[\s\S]{0,200}startOut\(loc\)[\s\S]{0,80}startClimb\(loc/.test(M3), 'подъём — вылезает, а не возникает');
+  });
   test('ход мха: пифос шепчет ночью тому, кто задержался, — раз за ночь; потом у пифоса «ЛЕЧЬ» и «УСНУТЬ»; нора у подножия огня', () => {
     const p = M.locations.find(l => l.id === 'pithos'), b = M.locations.find(l => l.id === 'burrow');
     U.under.seen.delete('pithos_whisper'); U.under.seen.delete('pithos_lie'); MW._resetMossway(); WH._reset();
@@ -1781,6 +2259,8 @@ setCtx(ctx);
     assert(!U.under.seen.has('pithos_whisper') && !WH.hush.has('pithos'), 'днём шепчет мох');
     for (let i = 0; i < 400; i++) MW.stepMossway({ ...pl, moving: true }, true, 1);
     assert(!U.under.seen.has('pithos_whisper'), 'шепчет проходящему мимо');
+    for (let i = 0; i < 400; i++) MW.stepMossway(pl, true, 1, false);
+    assert(!U.under.seen.has('pithos_whisper'), 'шепчет за бумагой — шёпот ночи ушёл под разговор');
     for (let i = 0; i < 400; i++) MW.stepMossway(pl, true, 1);
     eq(WH.whisperText(), MW.MOSS_WHISPER, 'шёпот мха');
     assert(U.under.seen.has('pithos_whisper') && p.useShown() && WH.hush.has('pithos') && /ЛЕЧЬ/.test(p.useLabel), 'после шёпота нет «лечь»');
@@ -1789,7 +2269,7 @@ setCtx(ctx);
     eq(WH.whisperText(), '', 'шёпот повторился за ночь');
     for (let i = 0; i < 400; i++) MW.stepMossway(pl, true, 2);
     eq(WH.whisperText(), MW.MOSS_WHISPER, 'другой ночью — снова');
-    U.under.seen.add('pithos_lie'); assert(/УСНУТЬ/.test(p.useLabel), 'второй раз — не «уснуть»');
+    U.under.seen.add('pithos_lie'); assert(/ЛЕЧЬ/.test(p.useLabel), 'второй раз — тоже «лечь»: «уснуть» — лёжа, в меню пифоса (world/pithosLie.js)');
     const bx = b.x + b.w / 2, by = b.y + b.h, R9 = D.RINGS;
     assert(D.ringAt(bx, by) === R9 && D.ringAt(bx, by + 28) === R9 && D.ringAt(bx, by + 70) === R9 + 1, 'нора не у подножия огня');
     assert(b.useAction === 'burrow_down' && b.look && b.drawSelf, 'нора без спуска');
@@ -2387,6 +2867,17 @@ setCtx(ctx);
       assert(b.y1 <= 125 && b.y1 >= 121, `подол не на земле: ${b.y1}`);
       assert(b.x0 >= 92 && b.x1 <= 122, `вылез из рамки тени: ${b.x0}..${b.x1}`);
     });
+    test('сидящий дышит: плечи и голова ходят у сидящего как у стоящего; период дыхания — 600 кадров', () => {
+      // покой по походке: calm — кадры с остановки (дыхание идёт с сорокового); часы мира не трогаем
+      const at = (sitV, since) => PL.pose({ x: 100, y: 100, moving: false, vx: 0, vy: 0, sit: sitV,
+        gait: { amp: 0, phase: 0, sitV, view: 'S', visorK: 0, trip: null, feet: true, settle: 0, heavy: 0, hem: 0, run: 0, red: false, calm: 40 + since } });
+      eq(at(1, 150).bSh, 1, 'сидя — плечи не поднялись'); eq(at(1, 150).bHd, 1, 'сидя — голова не поднялась');
+      eq(at(0, 150).bSh, 1, 'стоя — плечи не поднялись');
+      eq(at(1, 450).bSh, 0, 'через полпериода сидящий не выдохнул');   // полпериода: выдох
+      eq(at(1, 450).bHd, 0, 'через полпериода голова не опустилась');
+      eq(at(1, 750).bSh, 1, 'через период дыхание не вернулось');       // период — 600 кадров
+      eq(at(1, -20).bSh, 0, 'дыхание началось раньше сорокового кадра покоя');
+    });
   }
   test('за кольцом: позёмка бормочет на севере, в городке молчит; горизонт виден — молчит', () => {
     BY._resetBeyond();
@@ -2534,7 +3025,10 @@ setCtx(ctx);
       const a = draw(false), b = draw(true);
       const x1 = L => Math.max(...L.filter(([k]) => k === 'fillRect').map(([, x, , w]) => x + w));
       assert(x1(b) >= x1(a), `локоть не в сторону: ${x1(a)} → ${x1(b)}`);
-      assert(b.length > a.length + 6, 'ладони не видно');
+      // рука поднята, а не дорисована: опущенной при козырьке нет, зато над плечами — новые клетки
+      const cells = L => { const s = new Set(); for (const [k, x, y, w, h] of L) if (k === 'fillRect') for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) s.add(`${x + i},${y + j}`); return s; };
+      const ca = cells(a), up = [...cells(b)].filter(c => !ca.has(c) && +c.split(',')[1] < 101);
+      assert(up.length >= 6, `ладони не видно: над плечами ${up.length} новых клеток`);
     });
   }
   const WND = (await imp('world/wind.js')).wind;
@@ -2631,6 +3125,7 @@ setCtx(ctx);
   const UA = await imp('world/useActions.js');
   const TX = await imp('content/underside.js');
   const DS = await imp('world/disc.js');
+  const WW = await imp('content/world_weave.js');
   const T0 = DS.TOWN;
   const sideOf = (x, y) => { const dn = T0.y0 - y, ds = y - T0.y1, dw = T0.x0 - x, de = x - T0.x1, m = Math.max(dn, ds, dw, de); return m === ds ? 'south' : m === dn ? 'north' : m === dw ? 'west' : 'east'; };
   const upOf = th => M.locations.find(l => l.id === th.up || l.upKey === th.up);
@@ -2872,6 +3367,48 @@ setCtx(ctx);
     eq(U.surfaceUnder(582, 240), 'snow', 'в лазе не иней под ногами');
     assert(/прочее/.test(TX.UNDER_TEXT.u_up_freezer.look) && /под лёд/.test(TX.UNDER_TEXT.u_up_freezer.look), 'кабели «прочего» не уходят под лёд');
   });
+  test('U8 «остров»: остров у входа в залив — у таблички «остров с бункерами» (сейчас, запад); купола дотов, ворота тоннеля; вилла на ходу, баннер неподвижному взгляду', () => {
+    const { sazan: z } = OW.oldways();
+    assert(z && M.locations.includes(z), 'острова нет');
+    const zx = z.x + z.w / 2, zy = z.y + z.h;
+    eq(DS.ringAt(zx, zy), 9, 'остров не в «сейчас»'); eq(sideOf(zx, zy), 'west', 'остров не на западе');
+    const sign = M.locations.find(l => l.name === 'остров с бункерами');
+    if (sign) assert(Math.hypot(sign.x + sign.w / 2 - zx, sign.y + sign.h - zy) < 300, 'остров далеко от таблички');
+    assert(/около трёх тысяч/.test(z.look) && /ворота для катеров/.test(z.look) && /Вилла уже стоит/.test(z.look), 'осмотр острова не по справке');
+    assert(/на баннере/.test(z.potemkin) && /фанера/.test(z.potemkin), 'у виллы нет шва');
+    const sg = M.locations.find(l => l.name === 'остров с бункерами');
+    if (sg) assert(!/амбразура/.test(z.potemkin) && z.look.split('.')[0] !== (sg.look || '').split('.')[0], 'остров повторяет табличку рядом');
+    eq(z.useAction, 'sazan_down', 'в тоннель не войти');
+    assert(/ПОД ЯХТЫ/.test(UA.useTexts.sazan_down.text) && /девяносто седьмом/.test(UA.useTexts.sazan_down.text), 'у ворот не канон');
+    eq(U.DESCENTS.sazan_down, 'u_up_sazan', 'ворота ведут не к слипу');
+    const up = U.thingById('u_up_sazan');
+    eq(upOf(up), z, 'слип выводит не на остров');
+    eq(U.placeAt(up.at[0], up.at[1]), 'isle', 'слип — не в тоннелях острова');
+    for (const l of M.locations) if (l !== z) assert(!(l.x < z.x + z.w + 6 && l.x + l.w > z.x - 6 && l.y < z.y + z.h + 6 && l.y + l.h > z.y - 6), `остров налез на «${l.name}»`);
+    const draw = tt => { const log = [], ctx = new Proxy({}, { get(t, kk) { return (...a) => { log.push([kk, ...a]); }; }, set(t, kk, val) { log.push(['=' + kk, val]); return true; } }); z.drawSelf(ctx, z, tt); return log; };
+    for (const tt of [0, 30, 500]) for (const [kk, x, y, w, hh] of draw(tt)) if (kk === 'fillRect') assert(x >= z.x - 1 && x + w <= z.x + z.w + 1 && y >= z.y - 1 && y + hh <= z.y + z.h + 1, `остров вылез из рамки: ${x},${y} ${w}×${hh}`);
+    assert(JSON.stringify(draw(0)) !== JSON.stringify(draw(30)), 'маяк не мигает');
+  });
+  test('U8: из тоннелей острова — в бункер на всякий случай и к линии; бункер больше не тупик', () => {
+    const up = U.thingById('u_up_sazan');
+    for (const id of ['u_isle_inventory', 'u_isle_embrasure', 'u_isle_loungers', 'u_screen', 'u_cans', 'u_cut_shelter']) {
+      const b = U.thingById(id);
+      assert(U.pathTo(up.at[0], up.at[1], b.at[0], b.at[1]), `от слипа к ${id} не пройти`);
+    }
+    assert(/укрытие/.test(TX.UNDER_TEXT.u_isle_inventory.look) && /ВИД НА МОРЕ/.test(TX.UNDER_TEXT.u_isle_loungers.look), 'опись и шезлонги не по замыслу');
+  });
+
+  test('изнанка в описи: витков семь, U8 — отвод от бункера', () => {
+    eq(WW.UNDERSIDE.filter(u => !u.branch).length, 7, 'витков не семь — опись изнанки разошлась');
+    assert(WW.UNDERSIDE.find(u => u.id === 'U8').branch, 'U8 записан витком');
+  });
+
+  test('шёпоты изнанки: в зале шепчет сам зал — у лестницы канализации не слышно острова', () => {
+    const lad = U.thingById('u_up_gaslamp'), isle = U.thingById('u_isle_inventory');
+    eq(U.placeAt(lad.at[0], lad.at[1]), 'u3', 'лестница газового фонаря не в канализации');
+    for (let i = 0; i < 20; i++) eq(U.murmurAt(lad.at[0], lad.at[1], true).key, 'u3', 'у лестницы канализации шепчет чужой зал');
+    eq(U.murmurAt(isle.at[0], isle.at[1], true).key, 'isle', 'в тоннелях острова шепчет не остров');
+  });
 }
 
 // ═══ ЛЕНТА ТЯНЕТ: снос к краю и покой, который лечит (world/feedPull.js, brainrot.js) ═══
@@ -2980,6 +3517,8 @@ setCtx(ctx);
     eq(PS.placeStamp(fire), 'городок · вне времени', 'костёр');
     eq(PS.placeStamp({ name: 'МОНЕТА' }), '', 'действие со штампом');
     eq(PS.placeStamp({ under: true, x: 1, y: 1 }), 'изнанка', 'изнанка');
+    eq(PS.placeStamp({ house: true, stamp: 'выхода нет' }), 'выхода нет', 'своя печать вещи (дверь дома)');
+    eq(PS.placeStamp({ house: true }), 'дом в городке', 'дом');
     const T = DSC.TOWN, OUT = DSC.RINGS_D + DSC.FIRE_W;
     eq(PS.placeStamp({ x: (T.x0 + T.x1) / 2, y: T.y1 + OUT + 300 }), 'за огнём · край', 'за огнём');
   });
@@ -3087,6 +3626,16 @@ setCtx(ctx);
     AT.loadAttention(saved, [thing]);
     eq(AT.levelOf(thing.id), 2, 'сохранение не помнит');
   });
+  test('внимание: потолок — полный ответ; старое сохранение с двадцатью очками садится на семь; падение видно', () => {
+    AT._resetAttention();
+    for (let i = 0; i < 30; i++) AT.noteAttention(thing);
+    eq(AT.pointsOf(thing.id), AT.LEVELS[1], 'сверх потолка не копится');
+    AT._resetAttention();
+    AT.loadAttention({ [thing.id]: 20 }, [thing]);
+    eq(AT.pointsOf(thing.id), AT.LEVELS[1], 'старое сохранение — на потолок');
+    AT.forget();
+    eq(AT.levelOf(thing.id), 1, 'после падения усидчивый тоже теряет полный ответ');
+  });
   test('внимание: флюгер у знакомой вещи поворачивается остриём к страннику, а не к ветру', () => {
     AT._resetAttention();
     for (let i = 0; i < 7; i++) AT.noteAttention(thing);
@@ -3189,6 +3738,2097 @@ setCtx(ctx);
 }
 
 // ═══ REPORT ═══
+// ═══ ПОХОДКА СТРАННИКА (world/gait.js, sprites/player.js; ROADMAP Г8) ═══
+{
+  const GT = await imp('world/gait.js');
+  const PL = await imp('sprites/player.js');
+  const FS = await import('fs');
+  const { SHORT } = await imp('sprites/wardrobe.js');             // рост короче на столько строк (слово автора 23.11)
+  const mk = face => ({ x: 1000, y: 1000, vx: 0, vy: 0, face, dir: 1, still: true, sit: 0 });
+  const go = (p, n, dx, dy = 0, o = {}) => { for (let i = 0; i < n; i++) { p.vx = dx; p.vy = dy; p.x += dx; p.y += dy; p.still = false; tick(); GT.stepGait(p, { stepping: true, surf: 'ground', ...o }); } };
+  const idle = (p, n, o = {}) => { for (let i = 0; i < n; i++) { p.still = true; tick(); GT.stepGait(p, o); } };
+  const rec = p => { const L = []; let col = null; const g = new Proxy({}, { get(t, k) { return k === 'fillRect' ? (...a) => L.push([col, ...a]) : noop; }, set(t, k, v) { if (k === 'fillStyle') col = v; return true; } }); setCtx(g); PL.drawPlayer(p); setCtx(ctx); return L; };
+  test('походка: шаг — по пройденному пути, не по времени; стоит — не шагает; без руля по льду — скользит', () => {
+    const p = mk('E'); idle(p, 5);
+    const ph0 = p.gait.phase; idle(p, 120);
+    eq(p.gait.phase, ph0, 'стоя фаза шага идёт');
+    go(p, 60, 2.6);
+    const walk = p.gait.phase - ph0;
+    assert(walk > 1.8 && walk < 3.2, `за секунду хода шагов ${walk.toFixed(2)} (ждём ≈2,5)`);
+    const s = mk('E'); idle(s, 2); go(s, 60, 4.3);
+    const runSteps = s.gait.phase;
+    assert(runSteps > walk && runSteps < walk * 1.7, `бег чаще шага, но не вдвое: ${runSteps.toFixed(2)} против ${walk.toFixed(2)}`);
+    const ice = mk('E'); idle(ice, 2);
+    for (let i = 0; i < 40; i++) { ice.vx = 2; ice.x += 2; ice.still = true; tick(); GT.stepGait(ice, { stepping: false, surf: 'ice' }); }
+    assert(ice.gait.phase < 0.2 && ice.gait.glide > 0.8, 'катится без руля — ногами не перебирает');
+    const wall = mk('E'); idle(wall, 2);
+    for (let i = 0; i < 60; i++) { wall.vx = 2.6; wall.still = false; tick(); GT.stepGait(wall, { stepping: true, surf: 'ground' }); }
+    eq(wall.gait.phase, 0, 'упёрся в стену — на месте не шагает');
+  });
+  test('походка: остановка — дошагивает до опоры и оседает; подол уходит вперёд и опадает без перелёта', () => {
+    const p = mk('E'); idle(p, 2); go(p, 31, 2.6);
+    const hems = [];
+    for (let i = 0; i < 60; i++) { p.vx = Math.max(0, p.vx - 0.4); p.x += p.vx; p.still = true; tick(); GT.stepGait(p, { stepping: false, surf: 'ground' }); hems.push(p.gait.hem); }
+    const fr = p.gait.phase - Math.floor(p.gait.phase);
+    assert(fr < 1e-9, `шаг не дошагнут: ${fr}`);
+    eq(p.gait.amp, 0, 'шаг не затих');
+    assert(Math.max(...hems) > 0.5, 'подол по инерции не ушёл вперёд');
+    let flips = 0;
+    for (let i = 2; i < hems.length; i++) if (Math.sign(hems[i] - hems[i - 1]) * Math.sign(hems[i - 1] - hems[i - 2]) < 0 && Math.abs(hems[i] - hems[i - 1]) > 0.02) flips++;
+    assert(flips <= 1, 'подол качается пружиной: ' + flips);
+  });
+  test('походка: остановка при любой фазе — дошагнута до опоры, вес осел; шов петли — не прыжок; ладонь — после оборота; в воде ног не видно', () => {
+    for (let n = 22; n <= 34; n++) {
+      const p = mk('E'); idle(p, 2); go(p, n, 2.6);
+      let maxSettle = 0;
+      for (let i = 0; i < 60; i++) { p.vx = Math.max(0, p.vx - 0.4); p.x += p.vx; p.still = true; tick(); GT.stepGait(p, { stepping: false, surf: 'ground' }); maxSettle = Math.max(maxSettle, p.gait.settle); }
+      const fr = p.gait.phase - Math.floor(p.gait.phase), off = Math.min(fr, 1 - fr);   // опора — у целого шага (±2 %)
+      assert(off < 0.03 && maxSettle > 0.5, `остановка после ${n} тиков: фаза ${fr.toFixed(2)}, осадка ${maxSettle.toFixed(2)}`);
+    }
+    const lp = mk('S'); idle(lp, 2); go(lp, 30, 0, 2.4);
+    const a0 = lp.gait.amp;
+    lp.y -= 180.8; GT.shiftGait(lp, 0, -180.8); go(lp, 1, 0, 2.4);
+    assert(lp.gait.amp >= a0, 'шов петли сбросил шаг');
+    const v = mk('N'); idle(v, 3); v.visor = true;
+    let raisedBack = false;
+    for (let i = 0; i < 40; i++) { idle(v, 1); if (v.gait.view !== 'S' && v.gait.visorK > 0) raisedBack = true; }
+    assert(!raisedBack && v.gait.visorK === 1 && v.gait.view === 'S', 'ладонь поднялась до оборота');
+    const wd = mk('S'); idle(wd, 30, { surf: 'water' });
+    assert(!rec(wd).some(([c]) => c === '#5c564e'), 'вброд торчат носки');
+  });
+  test('походка: две плоскости — лицом и спиной; оборот сразу, после доворота; вбок — как был; «меньше движения» — сразу', () => {
+    eq(GT.VIEWS.join(), 'S,N', 'видов два: к нам и от нас (слово автора 29.10)');
+    eq(GT.turnPath('S', 'N').join(), 'N'); eq(GT.turnPath('N', 'S').join(), 'S'); eq(GT.turnPath('S', 'S').length, 0);
+    const p = mk('S'); idle(p, 3);
+    p.face = 'N';
+    const seen = [];
+    let at = -1;
+    for (let i = 0; i < 30; i++) { idle(p, 1); if (seen[seen.length - 1] !== p.gait.view) { seen.push(p.gait.view); if (p.gait.view === 'N') at = i; } }
+    eq(seen.join(), 'S,N', 'виды по пути — без боковых');
+    assert(at >= GT.TURN_LAST - 2 && at <= GT.TURN_LAST + 1, 'доворот не в срок: ' + at);
+    // чужой старый клиент шлёт E/W и диагонали — рисуется своей плоскостью
+    for (const [f, v] of [['E', 'S'], ['W', 'S'], ['NE', 'N'], ['NW', 'N'], ['SW', 'S']]) { const q = mk(f); idle(q, 30); eq(q.gait.view, v, f); }
+    // в игре вбок фигура не поворачивается: лицо меняется только ходом вверх или вниз
+    const main = FS.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+    assert(!/player\.face = mx > 0 \? 'E' : 'W'/.test(main), 'вбок — снова профиль');
+    // свет огонька — на оси фигуры (x+7) и в доме, и под землёй; лента помнит, куда шёл, по четырём сторонам
+    assert(!/(house|under)Lights\(player\.x \+ 6/.test(main), 'свет огонька в доме или под землёй — не на оси');
+    assert(/pullVector\([^;]*player\.head \|\| player\.face/.test(main), 'лента не знает, куда шёл: спиной к краю на востоке и западе');
+    const r = mk('S'); idle(r, 1, { reduced: true }); r.face = 'N'; idle(r, 1, { reduced: true });
+    eq(r.gait.view, 'N', '«меньше движения» — оборот сразу');
+  });
+  test('походка: рисунок — без ног (ноги только у пелерины); огонёк — на оси, в центре груди; спиной огонька нет; в рамке маски', () => {
+    const BOOT = '#5c564e';
+    const toes = (L, f) => L.filter(([c, X, Y]) => c === BOOT && Y >= Math.floor(f.y) + 20 && Math.abs(X - (Math.floor(f.x) + 7)) <= 5);
+    // пыльник: ни носков, ни ног — ни стоя, ни в шаге вниз и вбок
+    const s = mk('S'); idle(s, 30);
+    eq(toes(rec(s), s).length, 0, 'стоит лицом — у пыльника носки');
+    for (const [dx, dy] of [[0, 2.4], [2.6, 0]]) { const w = mk('S'); idle(w, 2); for (let i = 0; i < 40; i++) { go(w, 1, dx, dy); eq(toes(rec(w), w).length, 0, 'в шаге у пыльника ноги'); } }
+    // огонёк: сердцевина — на оси фигуры (x+7), в центре груди (y+7; фигура короче на SHORT — грудь ниже), точкой
+    const x = Math.floor(s.x), y = Math.floor(s.y) + SHORT;
+    assert(rec(s).some(([c, X, Y, W, H]) => c === '#E28A3A' && X === x + 7 && Y >= y + 6 && Y <= y + 8 && W === 1 && H === 1), 'огонёк не на оси груди');
+    const n = mk('N'); idle(n, 30);
+    assert(!rec(n).some(([c]) => c === '#E28A3A'), 'спиной огонёк виден');
+    // рамка: шаг, бег, оступился — в маске тени x−6..x+20, y−10..y+24
+    for (const [face, dx, trip] of [['E', 2.6], ['W', -2.6], ['S', 0], ['E', 4.3], ['E', 0, 'stone'], ['W', 0, 'fossil'], ['S', 0, 'pit']]) {
+      const f = mk(face); idle(f, 2); if (dx) go(f, 40, dx);
+      for (let k = 0; k < 20; k++) {
+        if (dx) go(f, 1, dx); else idle(f, 1);
+        if (trip) f.gait.trip = { kind: trip, p: k / 19, k: 0.3, dir: face === 'W' ? -1 : 1 };
+        const L = rec(f), x = Math.floor(f.x), y = Math.floor(f.y);
+        for (const [, X, Y, W, H] of L) assert(X >= x - 6 && X + W <= x + 21 && Y >= y - 10 && Y + H <= y + 25, `${face}${trip || ''}: вылез из рамки ${X - x},${Y - y} ${W}×${H}`);
+      }
+    }
+  });
+  test('походка: оступился — позой: камень — клюёт верхом, окаменелость — дёрнуло (у пелерины нога уехала назад), зажмурился', () => {
+    const p = mk('S'); idle(p, 2);
+    // угольки: v −22 → y−2..y+3 (огонёк в груди и искры — ниже)
+    const eye = ([c, X, Y, W, H]) => c === '#E28A3A' && W === 1 && H === 1 && Y <= Math.floor(p.y) + 3;
+    let base = rec(p);
+    for (let i = 0; i < 10 && !base.some(eye); i++) { tick(); base = rec(p); }   // моргнул — следующий кадр
+    assert(base.some(eye), 'стоит — угольки видны');
+    p.gait.trip = { kind: 'stone', p: 1, k: 0.25, dir: 1 };
+    const st = rec(p);
+    // верх капюшона — самый верхний ряд его тона; клевок лицом к нам — вниз на 2
+    const hoodTop = L => Math.min(...L.filter(([c]) => c === '#2a2620').map(r => r[2]));
+    eq(hoodTop(st) - hoodTop(base), 2, 'о камень не клюнул верхом');
+    assert(!st.some(eye), 'зажмурился — глаз нет');
+    const c = mk('S'); c.cut = 'cape'; idle(c, 2);
+    const cb = rec(c);
+    c.gait.trip = { kind: 'fossil', p: 1, k: 0.25, dir: 1 };
+    const fo = rec(c);
+    const toeY = L => Math.min(...L.filter(([col, X, Y]) => col === '#5c564e' && Y >= Math.floor(c.y) + 18).map(r => r[2]));
+    assert(Number.isFinite(toeY(cb)) && toeY(fo) <= toeY(cb) - 2, `нога пелерины не уехала назад: ${toeY(cb)} → ${toeY(fo)}`);
+  });
+  const WR = await imp('sprites/wardrobe.js');
+  test('гардероб: каждый крой — лицом и спиной, в ходу, сидя, с ладонью, оступившись и без походки — в рамке маски; тепло — только огонёк и угольки; ноги — только у пелерины; дыхание ткань не рвёт; отсвет спиной — по краю ткани', () => {
+    const cuts = Object.keys(WR.CUTS);
+    assert(cuts.length >= 5, 'кроёв меньше пяти: ' + cuts);
+    eq(WR.CUT, 'duster', 'без ?cut= — пыльник');
+    eq(PL.cutOf({}), 'duster', 'без своего кроя — пыльник');
+    eq(PL.cutOf({ cut: 'nomad' }), 'nomad', 'свой крой — свой');
+    eq(PL.cutOf({ cut: 'нет такого' }), 'duster', 'чужое имя — пыльник');
+    const PAL = new Set(['#0D0B0A', '#8A8D8F', '#E28A3A', '#C23B2B', '#c8b89a', '#15100c', '#241c14', '#2a2620', '#3a3328', '#33302e', '#5c564e', '#5a4232', '#3D4A3A', '#4a5646', '#2c362a']);
+    for (const cut of cuts) {
+      const fr = (f, tag) => {
+        const L = rec(f), x = Math.floor(f.x), y = Math.floor(f.y);
+        let warm = 0;
+        for (const [c, X, Y, Wd, H] of L) {
+          assert(PAL.has(c), `${cut} ${tag}: краска вне канона ${c}`);
+          assert(X >= x - 6 && X + Wd <= x + 21 && Y >= y - 10 && Y + H <= y + 25, `${cut} ${tag}: вылез из рамки ${X - x},${Y - y} ${Wd}×${H}`);
+          if (c === '#E28A3A') warm += Wd * H;
+        }
+        assert(warm <= 10, `${cut} ${tag}: тёплого ${warm} точек — больше огонька и угольков`);
+        return L;
+      };
+      for (const v of GT.VIEWS) { const f = mk('S'); f.cut = cut; idle(f, 2); f.gait.view = v; f.gait.path = []; fr(f, v); }
+      for (const [face, dx, dy] of [['E', 2.6, 0], ['W', -2.6, 0], ['S', 0, 2.6], ['N', 0, -2.6], ['E', 4.3, 0]]) {
+        const f = mk(face); f.cut = cut; idle(f, 2); go(f, 30, dx, dy);
+        for (let k = 0; k < 24; k++) { go(f, 1, dx, dy); fr(f, face + ' ход'); }
+        for (const h of [-3, 3]) { f.gait.hem = h; fr(f, face + ' ветер'); }
+      }
+      { const f = mk('S'); f.cut = cut; idle(f, 2); f.sit = 1; idle(f, 30); fr(f, 'сидя'); f.sit = 0; f.visor = true; idle(f, 30); const L = fr(f, 'ладонь'); assert(!L.some(([c, X, Y, Wd, H]) => c === '#E28A3A' && Wd === 1 && H === 1 && Y < Math.floor(f.y)), `${cut}: под ладонью видны угольки`); }
+      // вброд (вода, зыбь, снег, мох) ниже v=−2 ничего: ни ног, ни подола, ни посоха; тень у земли не в счёт
+      for (const [face, dx] of [['S', 0], ['E', 2.6], ['W', -2.6]]) {
+        const f = mk(face); f.cut = cut; idle(f, 2, { surf: 'water' });
+        if (dx) go(f, 20, dx, 0, { surf: 'water' }); else idle(f, 30, { surf: 'water' });
+        const y = Math.floor(f.y);
+        assert(!rec(f).some(([c, X, Y, Wd, H]) => c !== '#0D0B0A' && Y + H > y + 21), `${cut} ${face}: вброд видно ниже воды`);
+      }
+      // две плоскости: вбок — тот же рисунок, что лицом (ни профиля, ни зеркала); у старых E/W — лицом
+      const rel = f => rec(f).map(([c, X, Y, Wd, H]) => [c, X - Math.floor(f.x), Y - Math.floor(f.y), Wd, H].join()).join('|');
+      { const fS = mk('S'), fe = mk('E'), fw = mk('W'); for (const f of [fS, fe, fw]) { f.cut = cut; idle(f, 30); }
+        eq(rel(fe), rel(fS), `${cut}: «E» рисуется не лицом`); eq(rel(fw), rel(fS), `${cut}: «W» рисуется не лицом`); }
+      // ноги — только у пелерины: носки у земли у оси — стоя, в шаге и сидя
+      { const toesOf = f => rec(f).some(([c, X, Y]) => c === '#5c564e' && Y >= Math.floor(f.y) + 20 && Math.abs(X - (Math.floor(f.x) + 7)) <= 5);
+        const st = mk('S'); st.cut = cut; idle(st, 30);
+        const wk = mk('S'); wk.cut = cut; idle(wk, 2); let walkToes = false; for (let i = 0; i < 40; i++) { go(wk, 1, 0, 2.4); if (toesOf(wk)) walkToes = true; }
+        const sd = mk('S'); sd.cut = cut; idle(sd, 2); sd.sit = 1; idle(sd, 30);
+        if (cut === 'cape') assert(toesOf(st) && walkToes && toesOf(sd), 'пелерина: ног не видно');
+        else assert(!toesOf(st) && !walkToes && !toesOf(sd), `${cut}: видны ноги (слово автора 29.10: ноги — только у одного кроя)`); }
+      for (const kind of ['stone', 'pit', 'fossil']) for (const face of ['E', 'W', 'S']) { const f = mk(face); f.cut = cut; idle(f, 2); f.gait.trip = { kind, p: 1, k: 0.3, dir: face === 'W' ? -1 : 1 }; fr(f, kind + face); }
+      // тени чужих и маски тени — без походки
+      for (const o of [{ moving: false }, { moving: true }, { sit: 1 }, { face: 'N', moving: true }]) fr({ x: 1000, y: 1000, vx: 0, vy: 0, dir: 1, cut, ...o }, 'без походки');
+      // дыхание не рвёт ткань: плечи и капюшон поднялись — щелей поперёк фигуры не прибавилось
+      // (у выемок рукава и ярусов — на точку-две); спиной голова не висит отдельно от плеч
+      const gaps = L => { const col = new Map(); for (const [, X, Y, Wd, H] of L) for (let i = 0; i < Wd; i++) for (let j = 0; j < H; j++) { if (!col.has(X + i)) col.set(X + i, new Set()); col.get(X + i).add(Y + j); }
+        let k = 0; for (const c of col.values()) { const a = Math.min(...c), b = Math.max(...c); for (let Y = a; Y <= b; Y++) if (!c.has(Y)) k++; } return k; };
+      const rest = {};
+      for (const face of ['S', 'N']) {
+        // тот же кадр (ветер, часы) — без дыхания и на подъёме вдоха: дышит по gait.calm (sprites/player.js)
+        const f = mk(face); f.cut = cut; idle(f, 30); f.gait.calm = 0; rest[face] = gaps(rec(f));
+        let most = 0; for (const c of [60, 80, 100, 130, 160, 190]) { f.gait.calm = c; most = Math.max(most, gaps(rec(f))); }
+        assert(most <= rest[face] + 3, `${cut} ${face}: дыхание рвёт ткань — щелей ${rest[face]} → ${most}`);
+      }
+      assert(rest.N <= rest.S + 2, `${cut}: спиной голова висит отдельно — щелей ${rest.S} лицом, ${rest.N} спиной`);
+      // спиной отсвет — по краю ткани, а не в воздухе рядом
+      { const b = mk('N'); b.cut = cut; idle(b, 30); const L = rec(b), cloth = new Set();
+        for (const [c, X, Y, Wd, H] of L) if (c !== '#5a4232') for (let i = 0; i < Wd; i++) for (let j = 0; j < H; j++) cloth.add(`${X + i},${Y + j}`);
+        const glow = L.filter(([c]) => c === '#5a4232');
+        assert(glow.length === 2, `${cut}: спиной отсвета по краям нет`);
+        for (const [, X, Y] of glow) assert(cloth.has(`${X},${Y}`), `${cut}: отсвет спиной вне ткани ${X - Math.floor(b.x)},${Y - Math.floor(b.y)}`); }
+      // спиной огонька не видно; лицом — виден
+      const n = mk('N'); n.cut = cut; idle(n, 30);
+      assert(!rec(n).some(([c, X, Y, Wd, H]) => c === '#E28A3A' && Wd * H >= 2), `${cut}: спиной огонёк виден`);
+      const s = mk('S'); s.cut = cut; idle(s, 30);
+      assert(rec(s).some(([c, X, Y, Wd, H]) => c === '#E28A3A' && X === Math.floor(s.x) + 7 && Y >= Math.floor(s.y) + SHORT + 6 && Y <= Math.floor(s.y) + SHORT + 8), `${cut}: лицом огонька в центре груди нет`);
+    }
+  });
+}
+
+// ═══ ПОСЛЕДНИЙ ПУНКТ (world/clauses.js, content/clauses.js) ═══
+{
+  const CL = await imp('world/clauses.js');
+  const ID = await imp('world/idle.js');
+  const WX = await imp('render/weather.js');
+  const RN2 = await imp('world/redNoon.js');
+  const SK = await imp('world/sky.js');
+  const TT = await imp('core/time.js');
+  const LC = await imp('world/locations.js');
+  const LT = await imp('render/lighting.js');
+  const RC = await imp('world/recount.js');
+  const D2 = await imp('world/disc.js');
+  const S0 = Math.round((SK.worldClock(TT.t) - TT.t / SK.DAY_LEN) * 1e9) / 1e9;
+  const atPhase = ph => SK.setWorldClock(((ph - TT.t / SK.DAY_LEN) % 1 + 1) % 1 + 5);   // фаза ph на нынешнем шаге
+  // ход: странник идёт по кругу (ровно 1 точка за шаг), строки считаются по шпиону idle
+  const walker = { x: 5000, y: 5000, moving: true };
+  let lines = [];
+  const frame = (moving = true) => {
+    walker.moving = moving; if (moving) walker.x += 1;
+    TT.tick(); CL.stepClauses(walker, true);
+    const said = ID._lastUnderfoot();
+    if (said) { lines.push(said); ID._resetUnderfoot(); }
+  };
+  const fresh = () => { CL._resetClauses(); ID._resetUnderfoot(); lines = []; };
+  test('последний пункт: стоящему строка хода не приходит; таблица покоя прежняя', () => {
+    fresh(); CL.useClause('gate'); CL.useClause('banner');
+    for (let i = 0; i < 10000; i++) frame(false);
+    eq(lines.length, 0, 'стоящему сказали');
+    assert(ID._quietHasNoLenta(), 'тихий словарь покоя испорчен');
+  });
+  test('последний пункт: на ходу — не чаще раза в 20 с (с баннером — в 10 с); остановка — пауза, не сброс', () => {
+    fresh(); CL.useClause('gate');
+    for (let i = 0; i < 600; i++) frame();
+    for (let i = 0; i < 5000; i++) frame(false);
+    for (let i = 0; i < 600; i++) frame();
+    eq(lines.length, 1, `строк за 600+600 шагов хода: ${lines.length}`);
+    fresh(); CL.useClause('gate');
+    for (let i = 0; i < 300 + 1200 * 5 + 5; i++) frame();
+    eq(lines.length, 6, 'ворота: строка раз в 20 с хода');
+    fresh(); CL.useClause('banner');
+    for (let i = 0; i < 300 + 600 * 5 + 5; i++) frame();
+    eq(lines.length, 6, 'баннер: строка раз в 10 с хода');
+  });
+  test('последний пункт: колода по карману — ворота 3:4, баннер 2:8, обе 5:12; квитанция — без колоды; слово ленты подряд не повторяется', () => {
+    const mix = d => [d.filter(x => x !== '-').length, d.filter(x => x === '-').length].join(':');
+    fresh(); CL.useClause('gate'); eq(mix(CL._deckNow()), '3:4', 'ворота');
+    fresh(); CL.useClause('banner'); eq(mix(CL._deckNow()), '2:8', 'баннер');
+    fresh(); CL.useClause('gate'); CL.useClause('banner'); eq(mix(CL._deckNow()), '5:12', 'обе');
+    fresh(); CL.useClause('pawn'); eq(CL._deckNow().length, 0, 'у квитанции колода');
+    fresh(); CL.useClause('gate');
+    for (let i = 0; i < 300 + 1200 * 40; i++) frame();
+    const noise = lines.filter(l => ID.LENTA_WORDS.includes(l));
+    assert(noise.length > 5, 'шума нет');
+    for (let i = 1; i < lines.length; i++) assert(!(lines[i] === lines[i - 1] && ID.LENTA_WORDS.includes(lines[i])), `слово подряд: ${lines[i]}`);
+    for (const l of lines) for (const row of l.split('\n')) assert(row.length <= 28, `строка длиннее 28: «${row}»`);
+  });
+  test('последний пункт: квитанция — смена света за минуту, один раз', () => {
+    try {
+      fresh(); CL.useClause('pawn');
+      atPhase(0.42 - 3300 / SK.DAY_LEN);                 // до сумерек 55 с
+      for (let i = 0; i < 2500; i++) frame();
+      assert(lines.length === 1 && /^сумерки через \d+ с$/.test(lines[0]), `строки: ${JSON.stringify(lines)}`);
+    } finally { SK.setWorldClock(S0); }
+  });
+  test('последний пункт: погода — сказанное о дожде сбывается (конец, «не будет ещё», «дальше дождь»)', () => {
+    let bad = 0, n = 0;
+    for (const zone of ['street', 'forest', 'toxic', 'highway', 'settlement']) {
+      const checks = [];
+      for (let i = 0; i < 60 * 60 * 40; i++) {
+        const paused = i % 5000 >= 2500 && i % 5000 < 2500 + 600 + (Math.floor(i / 5000) % 7) * 400;   // за бумагой, в доме, внизу: расписание идёт, рисунка нет
+        TT.tick(); if (paused) WX.weatherClock(); else WX.update(zone);
+        const st = WX.weather.state, t = TT.t;
+        for (const c of checks) {
+          if (c.done) continue;
+          if (c.kind === 'ends' && st !== 'toxicRain') { c.done = true; if (Math.abs(t - c.t0 - c.in) > 2) bad++; }
+          if (c.kind === 'none') { if (st === 'toxicRain' && WX.weather.lastStartAt.toxicRain > c.t0) { c.done = true; if (t - c.t0 < c.in - 2) bad++; } else if (t - c.t0 > c.in) c.done = true; }
+          if (c.kind === 'sandThenRain' && t - c.t0 === c.in + 1) { c.done = true; if (st !== 'toxicRain') bad++; }
+          if (c.kind === 'ready' && t - c.t0 === c.in + 1) { c.done = true; if ((zone === 'forest' || zone === 'toxic') && st !== 'toxicRain') bad++; }
+        }
+        if (i % 997 === 0) { checks.push({ ...WX.rainOutlook(), t0: TT.t }); n++; }
+      }
+    }
+    assert(n > 100, 'мало проверок');
+    eq(bad, 0, `сказанное о дожде не сбылось (${bad} из ${n})`);
+  });
+  test('последний пункт: погода и жребий полудня переживают перезагрузку', () => {
+    for (let i = 0; i < 4000; i++) { TT.tick(); WX.update('forest'); }
+    const o = WX.rainOutlook(), sv = JSON.parse(JSON.stringify(WX.saveWeather()));
+    WX.weather.lastStartAt.toxicRain = -999999; WX.weather.lastStartAt.sandstorm = -999999; WX.weather.state = 'clear'; WX.weather.nextCheck = 1800;
+    WX.loadWeather(sv);
+    const o2 = WX.rainOutlook();
+    eq(o2.kind, o.kind, 'погода после перезагрузки другая'); eq(o2.in, o.in, 'срок после перезагрузки другой');
+    RN2._reset(); RN2.stepRedNoon(0, 0.05, 30, () => 0.1);
+    eq(RN2.noonLot(30), true, 'жребий суток не брошен с начала суток');
+    const nv = RN2.saveNoon(); RN2._reset(); RN2.loadNoon(nv);
+    RN2.stepRedNoon(1, 0.06, 30, () => 0.9);
+    eq(RN2.noonLot(30), true, 'жребий переброшен после перезагрузки');
+    RN2.stepRedNoon(2, 0.43, 30, () => 0.9); eq(RN2.noonLot(31), false, 'жребий на завтра — к сумеркам');
+    RN2._reset();
+  });
+  test('последний пункт: число на бумаге не убывает — подпись +1, огонь 0, снова +1; у баннера — все бумаги и сутки', () => {
+    fresh();
+    const foot = id => (CL.paperText(id).match(/(?:Согласий получено|Подписей на листе|Подписчиков|Залогов принято|Купонов оторвано): ([\d ]+)/) || [])[1];
+    const num = id => +String(foot(id)).replace(/ /g, '');
+    const g0 = num('gate'), b0 = num('banner');
+    CL.useClause('gate'); eq(num('gate'), g0 + 1, 'подпись не прибавила');
+    CL.burnCopy('gate'); eq(num('gate'), g0 + 1, 'отзыв убавил');
+    CL.useClause('gate'); eq(num('gate'), g0 + 2, 'повторная подпись не прибавила');
+    CL.useClause('plan'); eq(num('banner'), b0 + 3, 'баннер не учёл подписи на других бумагах');
+    for (const id of ['gate', 'hearth', 'plan', 'pawn', 'portik', 'banner']) assert(!/отозвано\s*:/i.test(CL.paperText(id)), `графа «отозвано» у ${id}`);
+  });
+  test('последний пункт: огонь снимает следствие сразу, угол в пепле — конец выдающего пункта, это приношение', () => {
+    fresh();
+    const camp = LC.locations.find(l => l.id === 'campfire');
+    const before = parseInt(localStorage.getItem('ardet_v2_offerings') || '0', 10) || 0;
+    CL.useClause('portik'); CL.useClause('pawn');
+    assert(CL.isOn('portik') && CL.isOn('pawn'), 'не подписаны');
+    eq(CL.burnChoice(), null, 'при двух экземплярах огонь выбрал сам');
+    assert(/1 корешок · 2 квитанция/.test(CL.burnAsk()), `вопрос у огня: ${CL.burnAsk()}`);
+    const r = CL.burnByNumber('2');
+    assert(r && /второй экземпляр: Договор залога тени/.test(r.text), 'не сгорел');
+    assert(!CL.isOn('pawn') && CL.isOn('portik'), 'сгорел не тот');
+    assert(camp.look.includes('за минуту до сумерек, ночи, рассвета, дня.'), 'угла в пепле нет в осмотре костра');
+    eq(CL.ashTail(), 'за минуту до сумерек, ночи, рассвета, дня.', 'хвост');
+    eq((parseInt(localStorage.getItem('ardet_v2_offerings') || '0', 10) || 0), before + 1, 'не засчитано как приношение');
+    assert(camp.altNow() && camp.altNow().key === 'lc_burn', 'у костра нет второго действия при экземпляре в кармане');
+    CL.burnCopy('portik');
+    assert(!camp.altNow() || camp.altNow().key !== 'lc_burn', 'пустой карман — а огонь просит экземпляр');
+    assert(CL.fireSpeaks(7, true, false) && !CL.fireSpeaks(7, true, true), 'речь огня при листе в кармане');
+  });
+  test('последний пункт: обещание — прошёл без полена: «не исполнено» +1; с поленом — нет; полено — сутки мира, не копится; огонь гаснет в срок', () => {
+    try {
+      fresh();
+      const f = CL.firePlace(); assert(f, 'очага нет');
+      const at = (d) => { walker.x = f.x + f.w / 2 - 6 + d; walker.y = f.y + f.h - 22; };
+      const visit = (feed) => {
+        at(0); for (let i = 0; i < 60; i++) frame(false);
+        if (feed) CL.useClause('feed');
+        at(600); for (let i = 0; i < 60; i++) frame(false);
+      };
+      CL.useClause('hearth');                            // приход подписи — исполнен
+      at(600); for (let i = 0; i < 60; i++) frame(false);
+      eq(CL._state().h.x, 0, 'приход подписи засчитан как неисполненный');
+      visit(false); eq(CL._state().h.x, 1, 'прошёл без полена — пометки нет');
+      visit(true); eq(CL._state().h.x, 1, 'с поленом — пометка');
+      const u = CL._state().h.u;
+      assert(Math.abs(u - (SK.worldClock(TT.t) + 1)) < 0.01, 'полено — не сутки мира');
+      CL.useClause('feed'); assert(CL._state().h.u - u < 0.01, 'поленья копятся');
+      assert(CL.hearthLit(), 'не горит');
+      const fireLoc = LC.locations.find(l => l.id === 'lc_fire');
+      assert(fireLoc.light && fireLoc.light.when === CL.hearthLit, 'свет очага без условия');
+      SK.setWorldClock(SK.worldClock(TT.t) - TT.t / SK.DAY_LEN + 1.5);
+      assert(!CL.hearthLit(), 'горит дольше суток мира');
+      assert(!LT.shines({ when: CL.hearthLit }), 'погасший очаг светит');
+      CL.burnCopy('hearth'); visit(false); eq(CL._state().h.x, 1, 'отозвал — а проходы считают');
+    } finally { SK.setWorldClock(S0); }
+  });
+  test('последний пункт: шесть бумаг стоят у своих якорей, ни на что не наезжают; лист у Врат — в городке', () => {
+    const want = { gate: 0, hearth: 4, plan: 5, pawn: 6, portik: 8, banner: 9 };
+    for (const [id, ring] of Object.entries(want)) {
+      const l = LC.locations.find(x => x.id === `lc_${id}`);
+      assert(l, `бумаги ${id} нет`);
+      eq(D2.ringAt(l.x + l.w / 2, l.y + l.h), ring, `${id}: не в своём кольце`);
+      assert(RC.free(l, LC.locations.filter(o => o !== l)), `${id}: наезжает на соседа`);
+    }
+    assert(LC.locations.find(x => x.id === 'lc_fire'), 'очага нет');
+  });
+  test('последний пункт: сесть у очага — не на табличку и не на лист; в описи экземпляр без строки места и числа, «В руке.» сразу; сказанная правда — сигнал сохраниться', () => {
+    const s = CL.seatPlace(); assert(s, 'места сесть нет');
+    const fig = { x: s.x, y: s.y + s.h - 18, w: 15, h: 18 }, hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    const on = LC.locations.filter(l => l.id !== 'lc_fire' && hit(fig, l)).map(l => l.name);
+    eq(on.length, 0, `сидит на: ${on.join(', ')}`);
+    fresh(); CL.useClause('banner'); CL.useClause('gate');
+    let c = CL.copyLines().find(x => x.id === 'banner');
+    assert(!c.text.includes('Растяжка над тропой') && !/Согласий получено/.test(c.text), 'экземпляр в описи повторяет лист у тропы');
+    CL.setHand('banner');
+    c = CL.copyLines().find(x => x.id === 'banner');
+    eq(c.line, 'Чек «Принять все». В руке.', 'строка описи в руке');
+    eq(CL.burnChoice(), 'banner', 'огонь берёт не тот, что в руке');
+    // сказанная правда → true (main.js сохраняется сразу); шум → false
+    fresh(); CL.useClause('gate');
+    let toldAny = false, noiseOnly = false;
+    for (let i = 0; i < 300 + 1200 * 12; i++) {
+      walker.moving = true; walker.x += 1; TT.tick();
+      const r = CL.stepClauses(walker, true), l = ID._lastUnderfoot();
+      if (l) { if (r) toldAny = true; else if (ID.LENTA_WORDS.includes(l)) noiseOnly = true; else assert(false, `правда без сигнала: ${l}`); ID._resetUnderfoot(); }
+    }
+    assert(toldAny, 'ни одной правды с сигналом сохраниться');
+  });
+  test('последний пункт: сохранение — подписанное, карман, угол, очаг; неизвестное отброшено', () => {
+    fresh(); CL.useClause('gate'); CL.useClause('hearth'); CL.burnCopy('gate');
+    const sv = JSON.parse(JSON.stringify(CL.saveClauses()));
+    fresh(); CL.loadClauses({ ...sv, p: [...sv.p, 'nope', 'hearth'], n: { ...sv.n, nope: 3 } });
+    assert(CL.isOn('hearth') && !CL.isOn('gate'), 'карман не тот');
+    eq(CL.pocket().length, 1, 'повтор или неизвестное в кармане');
+    eq(CL.signedTimes('gate'), 1, 'число подписей не то');
+    eq(CL.ashTail(), sv.a ? CL.ashTail() : null, 'угол');
+    eq(CL.ashTail(), 'Между сообщениями — сообщения общего характера.', 'угол в пепле потерян');
+  });
+}
+
+// ═══ В ОПИСИ НЕ ЗНАЧИТСЯ (world/opis.js) ═══
+{
+  const O = await imp('world/opis.js');
+  const RL = await imp('world/relook.js');
+  const P = await imp('world/potemkin.js');
+  const { placeOf } = await imp('world/placeStamp.js');
+  const { locations } = await imp('world/locations.js');
+  const surf = locations.filter(l => !l.under && !l.house && Number.isFinite(l.x));
+  const inRing = r => surf.filter(l => O.opisRing(l) === r && !P.seamOf(l));
+  const session = () => O.loadOpis(O.saveOpis());                       // перезагрузка — новый заход
+  const walk = r => { for (let i = 0; i < O.PRESENT; i++) O.stepOpis(r); };
+  test('в описи не значится: городок «вне времени» — строка от руки есть, выцветания нет; кольцо бледнеет', () => {
+    O._resetOpis();
+    for (let s = 0; s < 4; s++) { walk(0); walk(5); session(); }
+    const town = inRing(0).find(l => !['campfire', 'sol_home', 'lc_fire'].includes(l.id)), r5 = inRing(5)[0];
+    assert(town && r5, 'нет вещей');
+    eq(O.fadeOf(town), null, 'городок выцвел');
+    assert(O.fadeOf(r5) && O.fadeOf(r5).a === O.FADE[3], 'кольцо 5 не выцвело до предела');
+    RL.noteLook(town.id);
+    assert(O.inscribe(town, 100), 'в строку городка не вписать');
+    eq(O.opisLines()[0].cur, String(town.name), 'строка городка');
+    O._resetOpis();
+  });
+  test('в описи не значится: десять строк — городок и кольца 1–9, кольцо — по штампу; люди не вещи', () => {
+    const rings = new Set(surf.map(O.opisRing).filter(r => r >= 0));
+    eq(rings.size, 10, 'строк');
+    assert(surf.every(l => { const r = O.opisRing(l); return r < 0 || r === placeOf(l).ring; }), 'кольцо строки ≠ кольцо штампа');
+    eq(O.opisRing(locations.find(l => l.id === 'jester_home')), -1, 'Шут вписан как вещь');
+    assert(surf.filter(l => placeOf(l).ring > 9).every(l => O.opisRing(l) === -1), 'за огнём строки нет');
+  });
+  test('в описи не значится: вписать — только осмотренное; передумал — зачёркнуто и читается, новая — со следующих суток', () => {
+    O._resetOpis(); RL._resetRelook();
+    const [a, b] = inRing(3);
+    assert(!O.inscribe(a, 5), 'вписано неосмотренное');
+    RL.noteLook(a.id); RL.noteLook(b.id);
+    assert(O.inscribe(a, 5) && O.opisState(a, 5).mine, 'осмотренное не вписалось');
+    assert(!O.inscribe(b, 5) && !O.opisState(b, 5).open, 'в те же сутки — вторая строка');
+    assert(O.inscribe(b, 6), 'наутро строки нет');
+    eq(JSON.stringify(O.opisLines()[3]), JSON.stringify({ ring: 3, cur: b.name, struck: [a.name] }), 'опись');
+    assert(!O.opisState(a, 2).open && O.opisState(a, 3).open, 'часы назад (?phase=) — вечный замок');
+    O._resetOpis(); RL._resetRelook();
+  });
+  test('в описи не значится: бледнеет от захода к заходу — видно со второго, явно с третьего, предел; в сессии не меняется; отсутствие не платное', () => {
+    O._resetOpis();
+    const [a] = inRing(3), far = inRing(5)[0];
+    eq(O.fadeOf(a), null, 'первый заход');
+    walk(3); eq(O.fadeOf(a), null, 'в сессии сдвинулось');
+    session(); eq(O.fadeOf(a).a, 0.3, 'второй заход');
+    walk(3); session(); eq(O.fadeOf(a).a, 0.45, 'третий');
+    for (let i = 0; i < 6; i++) { walk(3); session(); }
+    eq(O.fadeOf(a).a, 0.55, 'предел');
+    eq(O.fadeOf(far), null, 'кольцо, где не был, выцвело');
+    for (let i = 0; i < O.PRESENT - 1; i++) O.stepOpis(5);
+    session(); eq(O.fadeOf(far), null, 'мимо прошёл — засчитан заход');
+    assert(O.fadeOf(locations.find(l => l.id === 'fire_sf')) === null, 'огонь выцвел');
+    for (const r of [1, 6]) for (let s = 0; s < 4; s++) { walk(r); session(); }
+    const warm = surf.filter(l => O.opisRing(l) > 0 && ((l.light && l.light.color && l.light.color[0] >= l.light.color[1] + 30) || l.streetSprite === 'day_lantern' || l.id === 'gas_grate'));
+    assert(warm.some(l => l.id === 'gas_grate') && warm.some(l => l.streetSprite === 'day_lantern'), 'нет фонарей для проверки');
+    for (const l of warm) eq(O.fadeOf(l), null, `огонь выцвел: ${l.name}`);
+    O._resetOpis();
+  });
+  test('в описи не значится: вписанное держит чернила; подделка редеет к подпоркам, бережение держится; мир не метит', () => {
+    O._resetOpis(); RL._resetRelook(); P.setRevealFloor(O.thinOf);
+    const [a, b] = inRing(3);
+    walk(3); session(); walk(3); session();
+    RL.noteLook(a.id); O.inscribe(a, 1);
+    assert(O.fadeOf(a) === null && O.fadeOf(b).a === 0.45, 'вписанное выцвело или сосед в чернилах');
+    const fakes = surf.filter(l => P.seamOf(l) && O.opisRing(l) >= 0);
+    const fake = fakes.find(l => !P.isTender(l) && O.opisRing(l) > 0 && O.opisRing(l) !== 3), tend = fakes.find(l => P.isTender(l) && O.opisRing(l) > 0 && O.opisRing(l) !== 3 && O.opisRing(l) !== O.opisRing(fake));
+    const townFake = fakes.find(l => !P.isTender(l) && O.opisRing(l) === 0);
+    RL.noteLook(fake.id); RL.noteLook(tend.id); O.inscribe(fake, 1); O.inscribe(tend, 1);
+    if (townFake) { RL.noteLook(townFake.id); O.inscribe(townFake, 1); }
+    eq(P.revealOf(fake), 0, 'в сутки записи подделка уже редеет — метка');
+    eq(O.opisLine(O.opisState(fake, 1)).text, O.opisLine(O.opisState(a, 1)).text, 'строка разная у подделки и настоящего');
+    for (let i = 0; i < 2; i++) { walk(O.opisRing(fake)); walk(O.opisRing(tend)); walk(0); session(); }
+    eq(P.revealOf(fake), 0.6, 'вписанная подделка не редеет');
+    if (townFake) eq(P.revealOf(townFake), 0, 'городок вне времени, а подделка в нём редеет');
+    assert(!P.seamVisible(fake), 'шов в осмотре без взгляда');
+    eq(P.revealOf(tend), 0, 'бережение редеет');
+    eq(O.opisLines()[O.opisRing(fake)].cur, fake.name, 'в описи не «хранить»');
+    P.setRevealFloor(null); O._resetOpis(); RL._resetRelook();
+  });
+  test('в описи не значится: строка под штампом — по состояниям; сохранение и переезд номера таблички', () => {
+    eq(O.opisLine({ ring: 4, cur: null, mine: false, open: true }).text, 'в описи не значится · вписать от руки: «хранить»');
+    eq(O.opisLine({ ring: 0, cur: null, mine: false, open: true }, true).text, 'вписать? на городок одна строка · ещё раз');
+    eq(O.opisLine({ ring: 4, cur: { name: 'колодец' }, mine: false, open: false }).act, false, 'замок нажимается');
+    eq(O.opisLine({ ring: 9, cur: { name: 'Пожар Сан-Франциско и Лос-Анджелеса' }, mine: false, open: true }).text, 'в описи от руки — «Пожар Сан-Франциско и Лос…» · вписать это вместо', 'длинное имя');
+    O._resetOpis(); RL._resetRelook();
+    const sg = surf.find(l => l.streetKey && O.opisRing(l) > 0);
+    RL.noteLook(sg.id); O.inscribe(sg, 1);
+    const sv = O.saveOpis(); sv.r[O.opisRing(sg)].id = 'st_9999';
+    O.loadOpis(sv); O.opisResolve(locations);
+    assert(O.opisState(sg, 1).mine, 'строка ушла от таблички');
+    O.loadOpis({ r: [{ id: 5 }, 'x'], v: ['a', -3, 2.7] });
+    assert(O.saveOpis().v[2] === 2 && O.saveOpis().v[1] === 0 && O.saveOpis().r[0] === null, 'порченое легло');
+    O._resetOpis(); RL._resetRelook();
+  });
+}
+
+// ═══ СТОЯНКА НА ДВОИХ (world/stands.js; weave/DEPTH_GAMES_2026-11-16.md, механика 6, с правкой суда) ═══
+{
+  const ST = await imp('world/stands.js');
+  const DSC = await imp('world/disc.js');
+  const EDG = await imp('world/edges.js');
+  const BRT = await imp('world/brainrot.js');
+  const FP = await imp('world/feedPull.js');
+  const BY = await imp('world/beyond.js');
+  const RN = await imp('render/net.js');
+  const NET = await imp('net/net.js');
+  const FS = await import('fs');
+  const src = p => FS.readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
+  const T0 = DSC.TOWN, MIDX = (T0.x0 + T0.x1) / 2, NOW = 1.8e12, DAY = 86400e3;
+  const north = d => { for (let y = T0.y0 - 3300; y > 0; y--) if (ST.depthAt(MIDX, y) >= d) return { x: MIDX, y }; };
+  const home = () => { const p = { x: DSC.oldX(4650), y: DSC.oldY(4000), still: false }; for (let i = 0; i < 400; i++) { EDG.update(p); BRT.update(p); } };
+  // странник с ногами в (fx, fy): идёт на месте (распад догоняет глубину), стоит, шагает
+  const frame = (f, still, now = NOW, moving = !still) => {
+    const p = { x: f.x - 6, y: f.y - 23, still, moving };
+    EDG.update(p); BRT.update(p);
+    return ST.stepStands(f.x, f.y, { active: true, still, moving, level: BRT.getLevel(), calm: BRT.calmOf(), now });
+  };
+  const standAt = (f, stillFrames = 330) => { for (let i = 0; i < 300; i++) frame(f, false); for (let i = 0; i < stillFrames; i++) frame(f, true); };
+  const step = (f, dx, dy, n = 10, now = NOW) => { let r = false; const q = { ...f }; for (let i = 0; i < n; i++) { q.x += dx; q.y += dy; r = frame(q, false, now) || r; } return r; };
+  const reset = () => { ST._resetStands(); home(); };
+
+  test('стоянка: простоял до покоя и шагнул назад — вмятина; вперёд, вбок, до покоя, где лента не тянула, глубже 0,9 — нет', () => {
+    const f = north(0.7);
+    reset(); standAt(f);
+    assert(ST.stands.st && ST.stands.st.calm && ST.stands.st.peak >= ST.PULLED, `стоянка: ${JSON.stringify(ST.stands.st)}`);
+    assert(BRT.getLevel() < ST.PULLED, `покой не убавил распад: ${BRT.getLevel()}`);   // поэтому — пик за стоянку, а не распад у шага
+    assert(step(f, 0, 1), 'шаг назад (на юг, к огню) — вмятины нет');
+    eq(ST.stands.mine.length, 1, 'вмятин');
+    const d = ST.stands.mine[0];
+    eq(d.kind, 'dent'); assert(Math.abs(d.x - f.x) <= 1 && Math.abs(d.y - f.y) <= 1, `вмятина не на месте: ${d.x},${d.y}`);
+    eq(d.exp, NOW + ST.termOf(d.x, d.y), 'срок не по месту');
+    for (const [dx, dy] of [[0, -1], [1, 0]]) { reset(); standAt(f); assert(!step(f, dx, dy) && !ST.stands.mine.length, `шаг ${dx},${dy} — а вмятина есть`); }
+    reset(); standAt(f, 200); assert(!step(f, 0, 1) && !ST.stands.mine.length, 'шагнул до покоя — вмятина');
+    const g = north(0.35);
+    reset(); standAt(g); assert(!step(g, 0, 1) && !ST.stands.mine.length, 'лента не тянула (распад < 50) — вмятина');
+    const h = north(0.93);
+    reset(); standAt(h, 330); assert(!ST.stands.mine.length && !step(h, 0, 1) && !ST.stands.mine.length, 'глубже 0,9 — вмятина');
+    reset(); standAt(f); for (let i = 0; i < 60; i++) frame(f, true, NOW); assert(!step(f, 0, 0.3, 10) && !ST.stands.mine.length, 'качнулся на месте — уже стоянка');
+    assert(step(f, 0, 1), 'качнулся и шагнул назад — нет вмятины');
+    reset();
+  });
+  test('стоянка: встал в вмятину и шагнул назад — её срок заново, вторая не ложится; никто не встал — заносит; без покоя не продлить', () => {
+    const f = north(0.6);
+    reset(); standAt(f); step(f, 0, 1);
+    const d = ST.stands.mine[0], t1 = NOW + 5 * DAY;
+    d.exp = t1 + 3600e3;                                                   // почти занесло
+    assert(ST.keptOf(d, t1) < 0.2 && ST.keptOf(d, t1) > 0, `заносит не к концу: ${ST.keptOf(d, t1)}`);
+    for (let i = 0; i < 300; i++) frame(f, false, t1);
+    for (let i = 0; i < 330; i++) frame({ x: f.x + 3, y: f.y + 2 }, true, t1);
+    assert(step({ x: f.x + 3, y: f.y + 2 }, 0, 1, 10, t1), 'встал в вмятину и шагнул назад — не продлил');
+    eq(ST.stands.mine.length, 1, 'легла вторая');
+    eq(d.exp, t1 + ST.termOf(d.x, d.y), 'срок не заново');
+    eq(ST.keptOf(d, t1), 1, 'продлённая занесена');
+    const t2 = t1 + 3 * DAY, e2 = d.exp;
+    for (let i = 0; i < 300; i++) frame(f, false, t2);
+    for (let i = 0; i < 200; i++) frame(f, true, t2);
+    assert(!step(f, 0, 1, 10, t2) && d.exp === e2, 'встал до покоя и шагнул — продлил');
+    eq(ST.standsIn(f.x - 50, f.y - 50, f.x + 50, f.y + 50, d.exp + 1).length, 0, 'срок вышел — видна');
+    reset();
+  });
+  test('стоянка: лента снесла из вмятины до покоя — продлена та, в которую встал; лёд докатил шаг назад — шаг; докатился — встал там', () => {
+    const f = north(0.75);
+    // встал в чужую вмятину; до покоя лента сносит на 33 точки к краю (снос — не ход)
+    reset(); ST.stands.net.set(1, { id: 1, kind: 'dent', x: f.x, y: f.y, exp: NOW + 3600e3, path: null });
+    for (let i = 0; i < 300; i++) frame(f, false);
+    let q = { ...f };
+    for (let i = 0; i < 330; i++) { frame(q, true, NOW, false); q = { x: q.x, y: q.y - 0.1 }; }
+    assert(f.y - q.y > 30 && ST.stands.st.calm, 'не снесло');
+    assert(step(q, 0, 1), 'снесло и шагнул назад — не продлено');
+    eq(ST.stands.mine.length, 1, 'вмятин у себя');
+    eq(JSON.stringify([ST.stands.mine[0].x, ST.stands.mine[0].y]), JSON.stringify([f.x, f.y]), 'продлена не та, в которую встал (или легла вторая)');
+    eq(ST.stands.net.get(1).exp, NOW + ST.termOf(f.x, f.y), 'чужая не продлена');
+    // тап назад по льду: держал три кадра (2 точки), остальное докатил лёд — это шаг
+    reset(); standAt(f);
+    q = { ...f };
+    for (let i = 0; i < 3; i++) { q = { x: q.x, y: q.y + 0.7 }; frame(q, false); }
+    let laid = false;
+    for (let i = 0; i < 12; i++) { q = { x: q.x, y: q.y + 0.7 }; laid = frame(q, true, NOW, true) || laid; }
+    assert(laid && ST.stands.mine.length === 1, 'лёд докатил шаг назад — стоянка потеряна');
+    // лёд докатил меньше шага и встал — новая стоянка с нуля, не вмятина
+    reset(); standAt(f);
+    q = { ...f }; frame({ x: q.x, y: q.y + 1 }, false);
+    for (let i = 0; i < 3; i++) frame({ x: q.x, y: q.y + 2 + i }, true, NOW, true);
+    frame({ x: q.x, y: q.y + 4 }, true, NOW, false);
+    assert(!ST.stands.mine.length && ST.stands.st && !ST.stands.st.going && !ST.stands.st.calm, 'качнулся по льду — вмятина или покой прежний');
+    // пришёл на льду: отпустил — докатывает 20 точек; встал — где докатился
+    reset(); for (let i = 0; i < 300; i++) frame({ x: f.x, y: f.y + 20 }, false);
+    for (let i = 0; i < 20; i++) frame({ x: f.x, y: f.y + 20 - i }, true, NOW, true);
+    for (let i = 0; i < 330; i++) frame(f, true, NOW, false);
+    step(f, 0, 1);
+    eq(JSON.stringify(ST.stands.mine.map(s => [s.x, s.y])), JSON.stringify([[f.x, f.y]]), 'встал не там, где докатился');
+    reset();
+  });
+  test('стоянка: в вмятине тянет, как стоящего спиной к краю; покой прежний', () => {
+    const f = north(0.8);
+    reset(); ST.stands.mine.push({ kind: 'dent', x: f.x, y: f.y, exp: NOW + DAY, path: null });
+    eq(ST.standBack(f.x, f.y, NOW), 'S', 'на севере спиной к краю — лицом на юг');
+    eq(ST.standBack(f.x + 30, f.y, NOW), null, 'вне вмятины');
+    const pull = face => Math.hypot(...FP.pullVector(f.x, f.y, 80, 2.4, 0, 0, face));
+    assert(pull(ST.standBack(f.x, f.y, NOW)) < pull('N') * 0.7, `в вмятине тянет как прежде: ${pull('S')} против ${pull('N')}`);
+    eq(pull(ST.standBack(f.x, f.y, NOW)), pull('S'), 'в вмятине не как спиной к краю');
+    for (const [x, y, back] of [[(T0.x0 + T0.x1) / 2, T0.y1 + 3300 + 700, 'N'], [T0.x1 + 3300 + 700, (T0.y0 + T0.y1) / 2, 'W'], [T0.x0 - 3300 - 700, (T0.y0 + T0.y1) / 2, 'E']]) {
+      ST.stands.mine.push({ kind: 'dent', x, y, exp: NOW + DAY, path: null });
+      eq(ST.standBack(x, y, NOW), back, `спиной к краю у ${x},${y}`);
+    }
+    const B = src('world/brainrot.js'), M = src('main.js');
+    assert(B.includes('export function calmOf() { return Math.min(0.5, Math.max(0, calmFrames - 60) / 240 * 0.5); }'), 'calmOf тронут');
+    assert(!/stands/.test(B.split('\n').filter(l => /^import/.test(l)).join()), 'распад знает о стоянках');
+    assert(/const back = !steering && standBack\(player\.x \+ 6, player\.y \+ 23\);\s*let \[pdx, pdy\] = [^;]*back \|\| player\.head \|\| player\.face/.test(M), 'лента не знает о вмятине');
+    assert(/if \(!steering\) \{ const c = Math\.max\(0, 1 - 2 \* calmOf\(\)\)/.test(M), 'покой стоящего тронут');
+    reset();
+  });
+  test('стоянка: вмятина — окно в растре шириной в подошвы; заносит — сжимается; у цепочки окна нет; перекрытые окна — одно', () => {
+    const f = north(0.7), cam = { x: f.x - 320, y: f.y - 180 };
+    reset();
+    ST.stands.mine.push({ kind: 'dent', x: f.x, y: f.y, exp: NOW + 10 * DAY, path: null }, { kind: 'chain', x: f.x + 40, y: f.y, exp: NOW + 10 * DAY, path: [0, 9, 0, 9, 0, 9] });
+    const w = ST.standClearings(cam.x, cam.y, 640, 360, NOW);
+    eq(w.length, 1, 'окон');
+    eq(JSON.stringify(w[0]), JSON.stringify({ x: f.x - 4 - cam.x, y: f.y - 2 - cam.y, w: 10, h: 4 }), 'окно не по подошвам');
+    for (const r of ST.soles(ST.stands.mine[0])) assert(r.x - cam.x >= w[0].x && r.x + r.w - cam.x <= w[0].x + w[0].w && r.y - cam.y >= w[0].y && r.y + r.h - cam.y <= w[0].y + w[0].h, 'подошва мимо окна');
+    const d = ST.stands.mine[0], late = d.exp - 0.1 * ST.termOf(d.x, d.y);
+    assert(ST.standClearings(cam.x, cam.y, 640, 360, late)[0].w < 10, 'заносит — окно прежнее');
+    eq(ST.standClearings(cam.x, cam.y, 640, 360, d.exp - 1000).length, 0, 'занесло — окно осталось');
+    const g = north(0.95);
+    ST.stands.mine.push({ kind: 'dent', x: g.x, y: g.y, exp: NOW + DAY, path: null });
+    eq(ST.standClearings(g.x - 320, g.y - 180, 640, 360, NOW).length, 0, 'глубже 0,9 — окно');
+    eq(ST.standsIn(g.x - 9, g.y - 9, g.x + 9, g.y + 9, NOW).length, 0, 'глубже 0,9 — рисуется');
+    // распад: два окна внахлёст — одна рамка (иначе на перекрытии растр возвращается)
+    const deep = { x: f.x - 6, y: f.y - 23, still: false };
+    for (let i = 0; i < 300; i++) { EDG.update(deep); BRT.update(deep); }
+    const moves = holes => {
+      const log = [];
+      BRT.setClearings(holes);
+      BRT.draw(new Proxy({}, { get(t, k) { if (/^create/.test(k)) return () => ({ addColorStop: noop }); return (...a) => { log.push([k, ...a]); }; }, set() { return true; } }));
+      return [...new Set(log.filter(([k]) => k === 'moveTo').map(([, x, y]) => x + ',' + y))].join(' ');
+    };
+    eq(moves([{ x: 100, y: 80, w: 38, h: 29 }, { x: 130, y: 100, w: 10, h: 4 }]), '100,80', 'внахлёст — не одно окно');
+    eq(moves([{ x: 130, y: 100, w: 10, h: 4 }, { x: 90, y: 90, w: 44, h: 12 }, { x: 100, y: 80, w: 38, h: 29 }]), '90,80', 'цепочка нахлёстов — не одно окно');
+    eq(moves([{ x: 100, y: 80, w: 10, h: 4 }, { x: 150, y: 80, w: 10, h: 4 }]), '100,80 150,80', 'порознь — слились');
+    BRT.setClearings([]);
+    reset();
+  });
+  test('стоянка: упал — цепочка обрывается за 60–150 точек до края, тем же пером и сроком; на отрезок — не больше двух', () => {
+    const fall = north(0.965);
+    for (const r of [0, 0.5, 1]) {
+      reset();
+      for (let y = fall.y + 400; y >= fall.y; y -= 3) ST.stepStands(fall.x, y, { active: true, still: false, level: 90, calm: 0, now: NOW });
+      assert(ST.onStandFall(fall.x, fall.y, () => r, NOW), `цепочки нет (${r})`);
+      const c = ST.stands.mine.find(s => s.kind === 'chain'), gap = c.y - fall.y;
+      assert(gap >= ST.CUT0 + r * (ST.CUT1 - ST.CUT0) - 1 && gap <= ST.CUT0 + r * (ST.CUT1 - ST.CUT0) + ST.STRIDE + 3, `обрыв за ${gap} точек (${r})`);
+      assert(c.path.length / 2 + 1 <= ST.PRINTS && c.path.length >= 6, `отпечатков ${c.path.length / 2 + 1}`);
+      eq(c.exp, NOW + ST.termOf(c.x, c.y), 'срок цепочки не как у вмятины');
+      const P = ST.soles(c);
+      assert(P.every(q => q.w === 3 && q.h === 2) && P[0].a < P[P.length - 1].a, 'отпечаток не подошвой или у обрыва не бледнее');
+      assert(new Set(P.map(q => Math.sign(q.x + 1 - fall.x))).size === 2, 'цепочка не левая-правая');
+    }
+    reset();
+    for (let k = 0; k < 4; k++) {                                          // четыре падения на одном отрезке 320×320
+      const x = Math.floor(fall.x / ST.CELL) * ST.CELL + 20 + k * 60;
+      for (let y = fall.y + 400; y >= fall.y; y -= 3) ST.stepStands(x, y, { active: true, still: false, level: 90, calm: 0, now: NOW });
+      ST.onStandFall(x, fall.y, () => 0.5, NOW);
+    }
+    assert(ST.stands.mine.filter(s => s.kind === 'chain').length <= ST.CAP.chain, 'на отрезке больше двух цепочек');
+    reset();
+    ST.stepStands(fall.x, fall.y, { active: true, still: false, level: 90, calm: 0, now: NOW });
+    assert(!ST.onStandFall(fall.x, fall.y, () => 0, NOW), 'упал сразу — цепочка из ничего');
+    reset();
+  });
+  test('стоянка: срок — 30 суток у огня (на ближней настоящей стоянке каждой стороны), полтора к краю', () => {
+    const at = d => ST.termOf(MIDX, T0.y0 - 3300 - 1120 * d) / DAY;
+    assert(Math.abs(at(ST.NEAR) - 30) < 1e-6 && Math.abs(at(0.9) - 1.5) < 1e-6 && at(0.75) < at(0.7) && at(0.8) < at(0.75), `срок ${at(ST.NEAR)} ${at(0.7)} ${at(0.9)}`);
+    // ближняя к огню настоящая стоянка (распад впервые 50 — по макушке, с рельефом) — везде месяц
+    const MIDY = (T0.y0 + T0.y1) / 2;
+    const SIDES = [
+      ['N', t => ({ o: { x: MIDX + t, y: T0.y0 - 3300 }, u: [0, -1] }), [0, 1]], ['S', t => ({ o: { x: MIDX + t, y: T0.y1 + 3300 }, u: [0, 1] }), [0, -1]],
+      ['E', t => ({ o: { x: T0.x1 + 3300, y: MIDY + t }, u: [1, 0] }), [-1, 0]], ['W', t => ({ o: { x: T0.x0 - 3300, y: MIDY + t }, u: [-1, 0] }), [1, 0]],
+    ];
+    const lays = f => { reset(); standAt(f); return step(f, ...back) && ST.stands.mine.length === 1; };
+    let back, worst = Infinity, where = '';
+    for (const [side, ray, b] of SIDES) for (const t of [-600, -150, 300, 700]) {
+      back = b;
+      const { o, u } = ray(t), at = d => { for (let k = 0; k < 2000; k++) { const p = { x: o.x + u[0] * k, y: o.y + u[1] * k }; if (ST.depthAt(p.x, p.y) >= d) return p; } };
+      let d = 0.45;
+      while (d < 0.8 && !lays(at(d))) d += 0.03;
+      d -= 0.03;
+      while (!lays(at(d))) d += 0.004;
+      const term = ST.stands.mine[0].exp - NOW;
+      if (term < worst) { worst = term; where = `${side} ${t} d ${d.toFixed(3)}`; }
+    }
+    assert(worst / DAY > 29.99, `ближняя стоянка — не месяц: ${(worst / DAY).toFixed(1)} суток (${where})`);
+    reset();
+  });
+  test('стоянка: одно перо и одна убыль; ни слов, ни счёта', () => {
+    const f = north(0.7);
+    reset();
+    const T = ST.termOf(f.x, f.y), dent = { kind: 'dent', x: f.x, y: f.y, exp: NOW + 0.1 * T, path: null }, chain = { kind: 'chain', x: f.x + 30, y: f.y, exp: NOW + 0.1 * ST.termOf(f.x + 30, f.y), path: [0, 9, 1, 9, -1, 9, 0, 9] };
+    ST.stands.mine.push(dent, chain);
+    assert(ST.keptOf(dent, NOW) > 0.3 && ST.keptOf(dent, NOW) < 0.5, `не в поре заноса: ${ST.keptOf(dent, NOW)}`);
+    eq(ST.keptOf(dent, NOW), ST.keptOf(chain, NOW), 'заносит по-разному');
+    {                                                   // и перо в поре заноса одно: самая тёмная строка подошвы
+      const al = []; let cur = 1;
+      RN.drawStands(new Proxy({}, { get(t, k) { return k === 'fillRect' ? (x, y) => al.push([x, y, cur]) : () => {}; }, set(t, k, v) { if (k === 'globalAlpha') cur = v; return true; } }), f.x - 320, f.y - 180, 640, 360, NOW);
+      const top = x0 => Math.max(...al.filter(([x]) => x >= x0 - 6 && x <= x0 + 6).map(r => r[2]));
+      const last = ST.soles(chain).at(-1);
+      assert(top(f.x) > 0.2 && Math.abs(top(f.x) - top(last.x)) < 1e-9, `перо у вмятины и у полной подошвы цепочки — разное: ${top(f.x)} ${top(last.x)}`);
+    }
+    dent.exp = chain.exp = NOW + 4 * DAY;
+    const draw = () => {
+      const log = [];
+      RN.drawStands(new Proxy({}, { get(t, k) { return (...a) => log.push([k, ...a]); }, set(t, k, v) { log.push(['=' + k, v]); return true; } }), f.x - 320, f.y - 180, 640, 360, NOW);
+      return log;
+    };
+    const L = draw(), inks = new Set(L.filter(([k]) => k === '=fillStyle').map(([, v]) => v));
+    eq([...inks].sort().join(), '#0D0B0A,#D9CFB8', 'краски стоянки');
+    assert(L.every(([k]) => k === 'fillRect' || k[0] === '='), 'не только точки: ' + (L.find(([k]) => k !== 'fillRect' && k[0] !== '=') || [])[0]);
+    assert(L.filter(([k]) => k === 'fillRect').length >= 3 * (2 + 5), 'перо не по подошвам');
+    eq(L.at(-1).join(), '=globalAlpha,1', 'прозрачность осталась');
+    const a = ST.saveStands(NOW);
+    assert(a.every(q => Object.keys(q).every(k => 'kxyepn'.includes(k))), 'в сохранении лишнее: ' + JSON.stringify(a));
+    // голова цепочки (у обрыва) за верхним краем кадра, хвост — в кадре: хвост рисуется
+    reset();
+    const camY = f.y - 180, head = { kind: 'chain', x: f.x, y: camY - 30, exp: NOW + 4 * DAY, path: Array.from({ length: 11 }, (_, i) => i % 2 ? 9 : 0).concat([0]).slice(0, 22) };
+    ST.stands.mine.push(head);
+    let rects = 0;
+    RN.drawStands(new Proxy({}, { get(t, k) { return k === 'fillRect' ? (x, y) => { if (y >= camY) rects++; } : () => {}; }, set() { return true; } }), f.x - 320, camY, 640, 360, NOW);
+    assert(ST.soles(head).some(r => r.y >= camY) && rects > 0, 'голова цепочки за кадром — хвост в кадре не рисуется');
+    reset();
+  });
+  test('стоянка: у столба вмятина впереди — один срок сверху и «Второй убыл»; живой второй — HOR_TWO; шагнул — прежняя строка', () => {
+    const pole = { x: MIDX, y: north(0.3).y }, ahead = north(0.6);
+    reset();
+    assert(!ST.dentAhead(pole.x, pole.y, NOW), 'вмятины нет — а впереди');
+    ST.stands.mine.push({ kind: 'dent', x: pole.x + 100, y: pole.y + 60, exp: NOW + DAY, path: null });
+    assert(!ST.dentAhead(pole.x, pole.y, NOW), 'вмятина за спиной — впереди');
+    ST.stands.mine.push({ kind: 'dent', x: pole.x + 400, y: ahead.y, exp: NOW + DAY, path: null });
+    assert(!ST.dentAhead(pole.x, pole.y, NOW), 'вмятина в стороне — впереди');
+    ST.stands.mine.push({ kind: 'dent', x: pole.x + 120, y: ahead.y, exp: NOW + DAY, path: null });
+    assert(ST.dentAhead(pole.x, pole.y, NOW), 'вмятина впереди не видна');
+    const run = (dent, together, moveAt = -1) => {
+      BY._resetBeyond(); BY.beyond.lookHorizon(dent);
+      let n = 0;
+      while (BY.beyond.hT > 0 && n < 5000) { tick(); BY.beyond.horizon(n === moveAt, together && n < 100); n++; }
+      return { n, say: BY.beyond.say };
+    };
+    const one = run(false, false), two = run(true, false), with2 = run(true, true), gone = run(true, false, 30);
+    eq(one.say, BY.HOR_LINE); eq(two.say, BY.HOR_GONE); eq(with2.say, BY.HOR_TWO); eq(gone.say, BY.HOR_LINE, 'шагнул — а «второй убыл»');
+    eq(two.n - one.n, BY.HOR, 'срок сверху не один');
+    assert(BY.HOR_GONE !== BY.HOR_TWO && /^Второй убыл\./.test(BY.HOR_GONE), 'строка');
+    const M = src('main.js');
+    assert(/horizon_look'\) \{ beyond\.lookHorizon\(dentAhead\(player\.x \+ 6, player\.y \+ 23\)\)/.test(M), 'столб не знает о вмятинах');
+    BY._resetBeyond(); reset();
+  });
+  test('стоянка: сохранение — свои и живые, порченое не ложится; падение вдвое сокращает свои на той стороне', () => {
+    const f = north(0.7), s = { x: (T0.x0 + T0.x1) / 2, y: T0.y1 + 3300 + 700 };
+    reset();
+    ST.stands.mine.push({ kind: 'dent', x: f.x, y: f.y, exp: NOW + 4 * DAY, path: null }, { kind: 'chain', x: f.x, y: f.y - 200, exp: NOW + 2 * DAY, path: [0, 9, 0, 9, 0, 9] },
+      { kind: 'dent', x: s.x, y: s.y, exp: NOW + 4 * DAY, path: null }, { kind: 'dent', x: f.x + 50, y: f.y, exp: NOW - 1, path: null });
+    const sv = JSON.parse(JSON.stringify(ST.saveStands(NOW)));
+    eq(sv.length, 3, 'занесённая в сохранении');
+    ST.loadStands([...sv, { k: 'd', x: 'a', y: 1, e: NOW + DAY }, null, { k: 'c', x: 1, y: 1, e: NOW - 5 }], NOW);
+    eq(JSON.stringify(ST.saveStands(NOW)), JSON.stringify(sv), 'не то же после загрузки');
+    eq(ST.stands.mine[1].path.length, 6, 'след цепочки');
+    // встал в чужую — у себя копия, своей не стала: в сохранении с пометкой, падение не трогает
+    ST.stands.mine.push({ kind: 'dent', x: f.x + 100, y: f.y, exp: NOW + 4 * DAY, path: null, own: false });
+    const sv2 = ST.saveStands(NOW);
+    ST.loadStands(JSON.parse(JSON.stringify(sv2)), NOW);
+    eq(ST.stands.mine.find(q => q.x === f.x + 100).own, false, 'чужая после загрузки стала своей');
+    eq(ST.stands.mine.find(q => q.x === f.x).own, true, 'своя после загрузки стала чужой');
+    if (ST.FALL_HALVES) {
+      ST.onStandFall(f.x, f.y - 500, () => 0, NOW);
+      eq(ST.stands.mine.find(q => q.x === f.x && q.y === f.y).exp, NOW + 2 * DAY, 'своя на той стороне не вдвое');
+      eq(ST.stands.mine.find(q => q.y === s.y).exp, NOW + 4 * DAY, 'на другой стороне — вдвое');
+      eq(ST.stands.mine.find(q => q.x === f.x + 100).exp, NOW + 4 * DAY, 'чужую, в которую вставал, падение убавило');
+    }
+    // встал в чужую из базы и шагнул назад — копия у себя чужая
+    reset(); ST.stands.net.set(3, { id: 3, kind: 'dent', x: f.x, y: f.y, exp: NOW + 3600e3, path: null });
+    standAt(f); step(f, 0, 1);
+    eq(ST.stands.mine.length === 1 && ST.stands.mine[0].own, false, 'копия чужой — своя');
+    reset();
+  });
+  // сеть: подгрузка рамкой за огнём, своя — в базу; ответ молча
+  const asked = [], sent = [], f0 = north(0.7);
+  const fake = {
+    kind: 'fake', uid: 'me', on() {}, async start() { return true; }, sendPos() {}, stop() {}, async notesIn() { return []; },
+    async standsIn(b) { asked.push(b); return [{ id: 7, kind: 'dent', x: f0.x + 20, y: f0.y, exp: Date.now() + DAY, path: null }, { id: 8, kind: 'bad', x: 1, y: 1, exp: 1 }]; },
+    async addStand(s) { sent.push(s); order.push('leave'); return { id: 9, ...s, exp: Date.now() + DAY }; },
+    async standFall() { order.push('fall'); await null; await null; await null; order.push('fall-done'); },
+  };
+  const order = [];
+  ST._resetStands(); NET._resetNet();
+  const p = { x: f0.x - 6, y: f0.y - 23 };
+  NET.stepNet(p, 'surface');
+  const off = asked.length;
+  await NET.startNet(fake);
+  NET.stepNet(p, 'surface'); await new Promise(r => queueMicrotask(r)); await null; await null;
+  NET.stepNet(p, 'surface');
+  const r = await NET.netLeaveStand({ kind: 'dent', x: f0.x, y: f0.y, path: null });
+  order.length = 0;
+  NET.netStandFall(f0.x, f0.y - 200);
+  await NET.netLeaveStand({ kind: 'chain', x: f0.x, y: f0.y, path: [0, 9, 0, 9, 0, 9] });
+  const order1 = order.join();
+  test('стоянка: сеть — подгружает рамкой за огнём, своя уходит в базу; без сети тихо', () => {
+    eq(off, 0, 'без сети спрашивает');
+    eq(asked.length, 1, 'подгрузок');
+    assert(asked[0].x0 <= f0.x - 600 && asked[0].x1 >= f0.x + 600, 'рамка');
+    eq(ST.stands.net.size >= 1 && ST.stands.net.has(7) && !ST.stands.net.has(8), true, 'из базы не легло или легло порченое');
+    eq(sent.length, 2); eq(r.id, 9);
+    eq(order1, 'fall,fall-done,leave', 'цепочка ушла в базу раньше убыли');
+    assert(/Promise\.race\(\[fallP, /.test(src('net/net.js')), 'убыль повисла — цепочка ждёт вечно');
+    // своя ли — по слову базы: копия у себя следует ответу stand_leave
+    const c0 = { kind: 'dent', x: f0.x + 300, y: f0.y, exp: Date.now() + DAY, path: null, own: false };
+    ST.stands.mine.push(c0);
+    ST.markOwn({ kind: 'dent', x: f0.x + 305, y: f0.y + 3, mine: true }); eq(c0.own, true, 'база сказала «своя» — копия чужая');
+    ST.markOwn({ kind: 'dent', x: f0.x + 305, y: f0.y + 3, mine: false }); eq(c0.own, false, 'база сказала «чужая» — копия своя');
+    ST.markOwn({ kind: 'dent', x: f0.x + 305, y: f0.y + 3 }); eq(c0.own, false, 'без слова базы — переписана');
+    ST.markOwn({ kind: 'chain', x: f0.x + 300, y: f0.y, mine: true }); eq(c0.own, false, 'цепочка переписала вмятину');
+    // рамка — и наружу: из-за огня (глубина 0) видна вся полоса столба до 0,9 и шире взгляда
+    const z = north(0.0), b = ST.standsBox(z.x, z.y, 700), far = north(0.9);
+    assert(b.y0 <= far.y - 50 && b.x0 <= z.x - ST.LOOK_W && b.x1 >= z.x + ST.LOOK_W && b.y1 >= z.y + 600, `рамка не достаёт до 0,9: ${JSON.stringify(b)} ${far.y}`);
+    eq(ST.standsIn(f0.x - 50, f0.y - 50, f0.x + 50, f0.y + 50).length, 2, 'своя и чужая рядом');
+  });
+  NET._resetNet(); ST._resetStands();
+  const M = src('main.js');
+  test('стоянка: проводка — ждёт за бумагой, окно рядом с позёмкой, перо после записок, сохранение', () => {
+    assert(/updateBrainrot\(player\);\s*\n[^\n]*\n\s*if \(stepStands\(player\.x \+ 6, player\.y \+ 23, \{ active: !isFrozen\(\) && !inBrainrotLoop\(\)/.test(M), 'стоянка не после распада');
+    // за бумагой ждёт: шаг стоянки — только в updateWorldSystems, а её зовёт только updateGame,
+    // и только после «не в игре» и «карта открыта»
+    const G = M.slice(M.indexOf('function updateGame() {'), M.indexOf('function updateWorldSystems() {'));
+    const calls = s => (s.match(/updateWorldSystems\(\);/g) || []).length;
+    assert(G.length > 100 && calls(G) >= 1 && calls(M) === calls(G), 'updateWorldSystems зовут не только из updateGame');
+    const gate = Math.max(G.indexOf("if (!state.is('game')) { stopHero(); return; }"), G.indexOf('if (isMapOpen()) { stopHero(); return; }'));
+    assert(G.indexOf("if (!state.is('game'))") >= 0 && G.indexOf('if (isMapOpen())') >= 0 && gate < G.indexOf('updateWorldSystems();'), 'стоянка не ждёт за бумагой');
+    eq((M.match(/stepStands\(/g) || []).length, 1, 'шаг стоянки не в одном месте');
+    const W = M.slice(M.indexOf('function updateWorldSystems() {'));
+    assert(W.indexOf('if (stepStands(') > 0 && W.indexOf('if (stepStands(') < W.indexOf('\n}\n'), 'шаг стоянки не в updateWorldSystems');
+    assert(/setClearings\(\[\.\.\.beyondClearings\(camX, camY\), \.\.\.standClearings\(camX, camY, vw, vh\)\]\)/.test(M), 'окна вмятин');
+    assert(M.indexOf('drawStands(worldCtx') > M.indexOf('drawNotes(worldCtx'), 'перо не после записок');
+    assert(/stands: saveStands\(\)/.test(M) && /loadStands\(savedData\.stands\)/.test(M), 'сохранение');
+    assert(/events\.on\('brainrot\.freeze', \(\) => \{ if \(!inBrainrotLoop\(\)\) onStandFall\(player\.x \+ 6, player\.y \+ 23\); \}\)/.test(M), 'цепочка при падении');
+    assert(!/drawStands[\s\S]{0,80}if \(!net\.on\)/.test(src('render/net.js')), 'без сети стоянок не видно');
+  });
+}
+
+// ═══ ИМЕНА ПО ЗНАКОМСТВУ (world/names.js; слово автора 18.11) ═══
+{
+  const NM = await imp('world/names.js');
+  const { locations } = await imp('world/locations.js');
+  const UI = await imp('ui/ui.js');
+  const STM = await imp('core/state.js');
+  const LORE = await imp('content/lore.js');
+  const OPIS = await imp('world/opis.js');
+  const { dialogues } = await imp('content/dialogues.js');
+  const { looks } = await imp('content/looks.js');
+  const { useTexts } = await imp('world/useActions.js');
+  const FS = await import('fs');
+  const src = p => FS.readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
+  const L = id => locations.find(l => l.id === id);
+  const NAMES = /(^|[^A-Za-zА-Яа-яЁё])W([^A-Za-zА-Яа-яЁё]|$)|Sol\b|Старец|Старц|Лунн|Шут/;
+  test('имена: до знакомства у четверых пустая строка, места — без чужого имени; прочее как было', () => {
+    NM._resetNames();
+    for (const id of ['jester_home', 'sol_home', 'elder_home', 'nocturnal_home']) {
+      eq(NM.nameOf(L(id)), '', `${id}: имя до знакомства`); assert(NM.blankName(L(id)), `${id}: нет пустой строки`);
+    }
+    eq(NM.nameOf(L('tent')), 'Палатка'); eq(NM.nameOf(L('nocturnal')), 'Равнина');
+    eq(NM.nameOf(L('campfire')), L('campfire').name, 'костёр переименован');
+    assert(!NM.blankName(L('campfire')), 'у костра пустая строка');
+  });
+  test('имена: представился сам — записано (Шут — «W.», Старец — «Меня звали по-разному»); Sol и Лунный пока не представляются', () => {
+    NM._resetNames();
+    for (const [npc, key] of [['jester', 'jester_home'], ['elder', 'elder_home']]) {
+      const lines = dialogues[key], hits = lines.filter(x => NM.INTRO[npc].test(String(x)));
+      eq(hits.length, 1, `${key}: реплик знакомства`);
+      for (const x of lines.slice(0, lines.indexOf(hits[0]))) assert(!NM.hearLine(npc, x), `${key}: записан раньше, чем представился`);
+      assert(NM.hearLine(npc, hits[0]) && !NM.hearLine(npc, hits[0]), `${key}: не записан, когда представился (или записан дважды)`);
+    }
+    eq(NM.nameOf(L('jester_home')), 'W'); eq(NM.nameOf(L('elder_home')), 'Старец'); eq(NM.nameOf(L('tent')), 'Палатка Старца');
+    eq(NM.nameOf(L('sol_home')), '', 'Sol записан, не представившись'); eq(NM.nameOf(L('nocturnal_home')), '');
+    for (const x of [...dialogues.sol_home, ...dialogues.nocturnal_home]) { assert(!NM.hearLine('sol', x) && !NM.hearLine('nocturnal', x), 'записан без знакомства'); }
+  });
+  test('имена: второй разговор без знакомства — знакомство встаёт второй репликой; знакомым — как было', () => {
+    NM._resetNames();
+    const ret = dialogues.jester_home_return, w = NM.withIntro('jester', ret, dialogues.jester_home);
+    eq(w.length, ret.length + 1); eq(w[0], ret[0]); assert(NM.INTRO.jester.test(w[1]), 'знакомство не второй');
+    NM.hearLine('jester', w[1]);
+    assert(NM.withIntro('jester', ret, dialogues.jester_home) === ret, 'знакомым — вставлено');
+    assert(NM.withIntro('sol', dialogues.sol_home, dialogues.sol_home) === dialogues.sol_home, 'Sol — вставлено из ничего');
+  });
+  test('имена: описания фигур и тексты действий до знакомства — без имён; после — прежние', () => {
+    NM._resetNames();
+    for (const id of ['jester_home', 'sol_home', 'elder_home', 'nocturnal_home']) assert(!NAMES.test(looks[id]), `${id}: в описании имя — ${(looks[id].match(NAMES) || [])[0]}`);
+    const keyed = Object.entries(useTexts).filter(([, e]) => e && e.of);
+    assert(keyed.length >= 3, 'тексты с фигурой не помечены');
+    for (const [k, e] of keyed) {
+      const a = NM.byName(e);
+      assert(!NAMES.test(a.title) && !NAMES.test(a.text), `${k}: до знакомства имя — ${((a.title + a.text).match(NAMES) || [])[0]}`);
+    }
+    for (const k of ['campfire_sermon', 'tent_tea', 'nocturnal_thread']) assert(useTexts[k].of, `${k}: называет фигуру, а не помечен`);
+    // любой текст действия, где фигура названа, — помечен
+    for (const [k, e] of Object.entries(useTexts)) if (e && e.text && /(^|\n)W[ ,]|Старец[ :]|Лунн/.test(e.title + e.text)) assert(e.of && e.anon, `${k}: имя без пометки`);
+    NM.loadNames(['jester', 'elder', 'nocturnal']);
+    eq(NM.byName(useTexts.tent_tea), useTexts.tent_tea, 'знакомым — без имени');
+  });
+  test('имена: сохранение; прежние сохранения — знакомы те, с кем говорил и кто представляется', () => {
+    NM._resetNames(); NM.hearLine('jester', 'W.\nВслух');
+    const sv = JSON.parse(JSON.stringify(NM.saveNames()));
+    NM.loadNames(sv); eq(NM.saveNames().join(), 'jester');
+    NM.loadNames(['jester', 'кто-то', 7]); eq(NM.saveNames().join(), 'jester', 'порченое легло');
+    NM.loadNames(undefined, ['jester', 'sol', 'elder']); eq(NM.saveNames().sort().join(), 'elder,jester', 'прежнее сохранение');
+    NM.loadNames(undefined, undefined); eq(NM.saveNames().length, 0);
+    NM._resetNames();
+  });
+  test('имена: проводка — окно осмотра, протокол, карта, табличка у столба, опись, сохранение', () => {
+    const U = src('ui/ui.js'), M = src('main.js'), W = src('ui/worldmap.js'), O = src('world/opis.js');
+    assert(/lookTitle = nameOf\(loc\)/.test(U) && !/activeLoc \? activeLoc\.name/.test(U), 'окно осмотра — по имени вещи');
+    assert(/hearLine\(dlgLoc\.npc, dlgLines\[dlgIndex\]\)/.test(U) && !/dlgLoc\.talkName \|\| dlgLoc\.name/.test(U), 'протокол — не по знакомству');
+    assert(/withIntro\(loc\.npc, dlgLines, loc\.talkLines\)/.test(U), 'второй разговор без знакомства');
+    assert(/nameOf\(loc\)\.slice\(0, 28\)/.test(W) && !/loc\.name \|\| loc\.id/.test(W), 'карта подписывает по имени');
+    for (const [f, t] of [['main.js', M], ['ui/worldmap.js', W]]) assert(!/Пропуска выдаёт W\./.test(t) && /isNamed\('jester'\) \? 'W' : BLANK/.test(t), `${f}: табличка называет`);
+    assert(/names: saveNames\(\)/.test(M) && /loadNames\(savedData\.names, savedData\.talkedTo\)/.test(M) && /events\.on\('names\.heard', \(\) => saveNow\(\)\)/.test(M), 'сохранение имён');
+    assert(/byName\(useTexts\[actionKey\]\)/.test(M) && /byName\(useTexts\.campfire_sermon\)/.test(M), 'тексты действий — с именем до знакомства');
+    assert(/name: String\(nameOf\(loc\)/.test(O), 'опись пишет чужое имя');
+  });
+  test('имена: строки под ногами и записки на земле фигур не называют', () => {
+    const I = src('world/idle.js'), msgs = I.slice(I.indexOf('const MSGS = ['), I.indexOf('];', I.indexOf('const MSGS = [')));
+    const NAMES_LC = /'[^']*(шут|старец|старц|лунн|\bsol\b)[^']*'/i;
+    assert(!NAMES_LC.test(msgs), 'строка под ногами называет фигуру: ' + (msgs.match(NAMES_LC) || [])[0]);
+    for (const it of LORE.loreItems) assert(!/Старц|Старец|Лунн|Шут|\bSol\b/.test(it.text), `записка ${it.id} называет фигуру`);
+  });
+  test('имена: разговор — шапка пустая до «W.», на этой реплике — W; ушёл раньше — не записано; осмотр — пустая строка', () => {
+    const rec = () => ({ kids: [], text: '', className: '', attrs: {}, style: {}, onclick: null,
+      classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
+      set textContent(v) { this.text = String(v); this.kids = []; }, get textContent() { return this.text + this.kids.map(k => k.textContent).join(''); },
+      set innerHTML(v) { this.text = ''; this.kids = []; }, get innerHTML() { return ''; },
+      append(...k) { this.kids.push(...k); }, appendChild(k) { this.kids.push(k); return k; }, after: noop, insertAdjacentHTML: noop,
+      setAttribute(k, v) { this.attrs[k] = v; }, addEventListener: noop, remove: noop, getBoundingClientRect: () => ({ top: 0, left: 0, width: 0, height: 0 }) });
+    const D = document, own = new Map(), get0 = D.getElementById, mk0 = D.createElement;
+    D.getElementById = id => (['dn', 'dt', 'do', 'lt', 'lb'].includes(id) ? (own.has(id) || own.set(id, rec()), own.get(id)) : id === 'dpc' ? null : get0(id));
+    D.createElement = () => rec();
+    try {
+      const J = { ...locations.find(l => l.id === 'jester_home'), talkLines: dialogues.jester_home, talkName: 'W', look: looks.jester_home };
+      const who = () => own.get('dn').kids[0], blank = e => e.kids.some(k => k.className === 'blank-name');
+      NM._resetNames(); STM.state.current = 'game';
+      UI.startDialogue(J);
+      eq(who().text, 'Протокол беседы · ', 'шапка до знакомства'); assert(blank(who()), 'нет пустой строки в шапке');
+      assert(!NM.isNamed('jester'), 'записан до знакомства');
+      own.get('do').kids[0].onclick();
+      assert(NM.INTRO.jester.test(own.get('dt').text), 'вторая реплика — не знакомство');
+      eq(who().text, 'Протокол беседы · W', 'на реплике знакомства имя не записано'); assert(!blank(who()), 'пустая строка осталась');
+      UI.closeDialogue();
+      NM._resetNames(); STM.state.current = 'game';
+      UI.startDialogue(J); UI.closeDialogue();
+      assert(!NM.isNamed('jester'), 'ушёл после приветствия — записан');
+      STM.state.current = 'game';
+      UI.showLook(J);
+      const lt = own.get('lt');
+      eq(lt.text, '', 'в заголовке осмотра имя'); assert(blank(lt), 'в заголовке осмотра нет пустой строки');
+      UI.hideLook && UI.hideLook();
+    } finally { D.getElementById = get0; D.createElement = mk0; STM.state.current = 'game'; NM._resetNames(); }
+  });
+  test('имена: старое сохранение — в описи от руки чужое имя переписано на видимое сейчас', () => {
+    const OP = OPIS;
+    OP._resetOpis && OP._resetOpis();
+    OP.loadOpis({ v: [1], r: [{ id: 'tent', k: 'tent', name: 'Палатка Старца', d: 0, v: 1, x: [{ id: 'nocturnal', name: 'Равнина Лунного' }] }] });
+    NM._resetNames();
+    OP.opisRename((id, name) => { const l = locations.find(q => q.id === id); return l && name === l.name ? NM.nameOf(l) || name : name; });
+    const r0 = OP.saveOpis().r[0];
+    eq(r0.name, 'Палатка'); eq(r0.x[0].name, 'Равнина');
+    assert(/if \(!savedData\.names\) opisRename\(/.test(src('main.js')), 'перенос не вызван');
+    OP._resetOpis && OP._resetOpis();
+  });
+  NM._resetNames();
+}
+
+// ═══ ПРИЗРАЧНЫЙ ТЕКСТ (render/ghost.js; слово автора 22.11) ═══
+{
+  const GH = await imp('render/ghost.js');
+  const PR = await imp('core/prefs.js');
+  const TT = await imp('core/time.js');
+  test('призрачный текст: дрожь — на точку и не всегда, двойник рядом и плывёт; «меньше движения» — без дрожи', () => {
+    try {
+    PR.setPref('motion', 'как есть');
+    const sd = GH.ghostSeed('свет без лампы');
+    let prev = null;
+    eq(sd, GH.ghostSeed('свет без лампы'), 'зерно строки не постоянно');
+    let still = 0, moved = 0;
+    const shifts = new Set();
+    for (let i = 0; i < 900; i++) {
+      const [x, y] = GH.tremble(sd);
+      assert(Math.abs(x) <= 1 && Math.abs(y) <= 1 && !(x && y), `дрожь больше точки: ${x},${y}`);
+      if (prev !== null && TT.t % 3 !== 0) eq(x + ',' + y, prev, 'дрожь чаще раза в три шага — мелькание');
+      prev = x + ',' + y;
+      if (x || y) moved++; else still++;
+      const [gx, gy] = GH.ghostShift(sd);
+      assert(gx >= 0 && gx <= 4 && gy >= -3 && gy <= 1 && (gx || gy), `двойник не рядом: ${gx},${gy}`);
+      shifts.add(gx + ',' + gy);
+      const f = GH.flicker(sd);
+      assert(f >= 0.84 && f <= 1, `яркость проваливается: ${f}`);
+      TT.tick();
+    }
+    assert(moved > 150 && still > moved, `дрожь не та: на месте ${still}, сдвинута ${moved}`);
+    assert(shifts.size >= 3, 'двойник не плывёт');
+    PR.setPref('motion', 'меньше');
+    for (let i = 0; i < 60; i++) {
+      eq(GH.tremble(sd).join(), '0,0', 'меньше движения — а дрожит');
+      eq(GH.ghostShift(sd).join(), '2,-1', 'меньше движения — а двойник плывёт');
+      eq(GH.flicker(sd), 1, 'меньше движения — а мерцает');
+      TT.tick();
+    }
+    } finally { PR.setPref('motion', 'как есть'); }
+  });
+}
+
+// ═══ ЦИФРОВАЯ ДРОЖЬ (render/digital.js; слово автора 22.11 — разделить цифровое и призрачное) ═══
+{
+  const DG = await imp('render/digital.js');
+  const PR = await imp('core/prefs.js');
+  const TT = await imp('core/time.js');
+  const IDL = await imp('world/idle.js');
+  test('цифровая дрожь: почти всегда ровно, сбой короткий и редкий, без двойника; «меньше движения» — без сбоев', () => {
+    try {
+      PR.setPref('motion', 'как есть');
+      const kinds = {}; let runs = 0, prevStill = true, longest = 0, cur = 0;
+      for (let i = 0; i < 6000; i++) {
+        const st = DG.digitalState(42, 12);
+        kinds[st.kind] = (kinds[st.kind] || 0) + 1;
+        const still = st.kind === 'still';
+        if (!still && prevStill) runs++;
+        cur = still ? 0 : cur + 1; longest = Math.max(longest, cur);
+        if (st.kind === 'jump' || st.kind === 'tear') assert(Math.abs(st.dx) >= 2 && Math.abs(st.dx) <= 4, `скачок не тот: ${st.dx}`);
+        if (st.kind === 'swap') assert(st.at >= 0 && st.at < 12, `подмена вне строки: ${st.at}`);
+        prevStill = still; TT.tick();
+      }
+      const share = 1 - kinds.still / 6000;
+      assert(share > 0.02 && share < 0.12, `сбоит не в меру: ${(share * 100).toFixed(1)}%`);
+      assert(runs >= 10 && longest <= 10, `сбои не те: ${runs} раз, самый длинный ${longest} шагов`);
+      for (const k of ['jump', 'tear', 'swap']) assert(kinds[k] > 0, 'нет вида сбоя: ' + k);
+      const calls = []; const c = { fillText: (s, x, y) => calls.push([s, x, y]) };
+      DG.digitalText(c, 'скибиди', 100, 50, 1, 8);
+      assert(calls.length <= 2, 'цифровой строке нарисован двойник');
+      assert(IDL.isLentaLine('скибиди') && IDL.isLentaLine('опись закрыта · aura 0') && !IDL.isLentaLine('свет без лампы'), 'слово ленты не узнаётся');
+      PR.setPref('motion', 'меньше');
+      for (let i = 0; i < 600; i++) { eq(DG.digitalState(42, 12).kind, 'still', 'меньше движения — а сбоит'); TT.tick(); }
+    } finally { PR.setPref('motion', 'как есть'); }
+  });
+}
+
+// ═══ СЦЕНА ТЕАТРА ТЕНЕЙ, шаг 1 (world/stage.js; weave/SCENE_STAGE_2026-11-22.md, «Дыхание») ═══
+{
+  const SG = await imp('world/stage.js');
+  const CAM = await imp('render/camera.js');
+  const RL = await imp('world/relook.js');
+  const LC = await imp('world/locations.js'), PH = await imp('world/physics.js');
+  const run = (n, free = true, noon = false) => { const ev = []; for (let i = 0; i < n; i++) { const e = SG.stepStage(SG.STAGE_C.x, SG.STAGE_C.y, free, noon); if (e) ev.push([i, e]); } return ev; };
+  const light = () => { const v = SG.stageView(false); return v ? v.light : 0; };
+  test('сцена: вдох — зал встаёт, задержка, выдох — оседает; после конца ничего нового', () => {
+    SG._resetStage();
+    eq(SG.sitStage(), true, 'первый приход не сыгран');
+    eq(SG.lenOf(1), 1800, 'первый приход не 30 с');
+    let ev = run(120);
+    eq(light(), 0, 'до вдоха светло');
+    ev = ev.concat(run(30));
+    assert(ev.some(([, e]) => e === 'inhale'), 'вдоха не было');
+    assert(light() > 0 && light() < 1, `на 150 кадрах не встаёт: ${light()}`);
+    run(750);
+    eq(light(), 1, 'на 900 кадрах зал не полон');
+    const ev2 = run(900);
+    assert(ev2.some(([, e]) => e === 'exhale'), 'выдоха не было');
+    eq(light(), 0, 'на 1800 кадрах зал не осел');
+    eq(SG.stage.live, false, 'сцена не кончилась');
+    const ev3 = run(1800);
+    eq(ev3.length, 0, 'после конца что-то случилось');
+    eq(light(), 0, 'на 3600 кадрах снова светло');
+  });
+  test('сцена: за бумагой и в красный полдень часы ждут; встал раньше — зал оседает быстро', () => {
+    SG._resetStage(); SG.sitStage(); run(600);
+    const c = SG.stage.clock;
+    run(300, false); eq(SG.stage.clock, c, 'за бумагой часы шли');
+    run(300, true, true); eq(SG.stage.clock, c, 'в полдень часы шли');
+    eq(SG.stageView(true).light, 0, 'в полдень фонарь поднят');
+    assert(light() > 0.5, 'зал не стоит');
+    SG.standStage();
+    assert(light() > 0, 'встал — зал пропал в один кадр');
+    run(16);
+    eq(light(), 0, 'встал — зал не осел за четверть секунды');
+  });
+  test('сцена: тот же приход — тёмный зал; отошёл дальше 420 точек — следующий приход короче, с седьмого 12 с', () => {
+    SG._resetStage(); SG.sitStage(); run(1900); SG.standStage();
+    eq(SG.sitStage(), false, 'сел снова в тот же приход — сцена с начала');
+    run(600); eq(light(), 0, 'тёмный зал светится');
+    SG.standStage();
+    SG.stepStage(SG.STAGE_C.x + 500, SG.STAGE_C.y, true, false);
+    eq(SG.sitStage(), true, 'новый приход не сыгран');
+    eq(SG.stage.n, 2, 'номер прихода');
+    assert(SG.lenOf(2) < SG.lenOf(1) && SG.lenOf(2) === 1530, `второй не короче: ${SG.lenOf(2)}`);
+    for (let n = 1; n < 12; n++) assert(SG.lenOf(n + 1) <= SG.lenOf(n), 'приход длиннее прежнего');
+    eq(SG.lenOf(7), 720, 'седьмой не 12 с'); eq(SG.lenOf(30), 720, 'пол не держится');
+    SG.loadStage(SG.saveStage());
+    eq(SG.stage.n, 2, 'номер прихода не сохранился'); eq(SG.stage.seated, false, 'из сохранения — сидит');
+  });
+  test('сцена: порог, куда встаёт вышедший из декорации, — не в твёрдом теле театра; севший снова не гасит идущий приход; полдень гасит зал по силе', () => {
+    for (const k of ['x', 'y']) assert(Number.isFinite(SG.DOOR[k]) && Number.isFinite(SG.STAGE_C[k]), 'порог без координат');
+    const th = LC.locations.find(l => l.id === 'theater');
+    SG.placeStage(th);
+    eq(PH.isBlocked(SG.DOOR.x, SG.DOOR.y, LC.locations), false, 'порог в твёрдом: вышел со сцены — и застрял');
+    SG._resetStage(); SG.sitStage(); run(700);
+    eq(SG.sitStage(), true, 'севший снова погасил приход');
+    assert(light() > 0.9, 'зал погас от повторной посадки');
+    assert(Math.abs(SG.stageView(0.5).light - light() * 0.5) < 1e-9, 'полдень гасит не по силе');
+    eq(SG.stageView(1).light, 0, 'в полный полдень зал виден');
+    SG.placeStage({ x: 480, y: 200, w: 80, h: 60 });
+  });
+  test('сцена: сесть — только после прочитанной «СЦЕНЫ»', () => {
+    RL._resetRelook();
+    eq(SG.stageAlt(), null, 'сесть можно, не прочитав');
+    RL.noteUse('theater');
+    const a = SG.stageAlt();
+    assert(a && a.key === 'stage_sit' && /СЕСТЬ/.test(a.label), 'прочитал — сесть нельзя');
+    RL._resetRelook();
+  });
+  test('«Сел — кадр встал»: камера переезжает в поставленный кадр за 2–3 с и стоит; встал — снова следит', () => {
+    const c = CAM.camera; c.release(); c.x = 0; c.y = 0;
+    c.hold(1000, 800);
+    c.follow(10, 10);
+    const tx = c.targetX, ty = c.targetY;
+    let at1 = null;
+    for (let i = 0; i < 180; i++) { c.follow(10, 10); c.update(); if (i === 59) at1 = Math.hypot(c.x - tx, c.y - ty); }
+    const d0 = Math.hypot(tx, ty);
+    assert(at1 > d0 * 0.15, `за секунду кадр уже встал — рывок: осталось ${at1.toFixed(1)} из ${d0.toFixed(1)}`);
+    assert(Math.hypot(c.x - tx, c.y - ty) < d0 * 0.02, 'за 3 с кадр не встал');
+    c.release(); c.follow(10, 10);
+    assert(c.targetX !== tx && c.targetY !== ty, 'встал — камера не следит');
+    const x0 = c.x; c.update();
+    assert(Math.abs(c.x - x0) < Math.abs(c.targetX - x0) * c.holdSmoothing * 1.05, 'встал — кадр рванул к фигуре');
+    for (let i = 0; i < 400; i++) { c.follow(10, 10); c.update(); }
+    assert(Math.abs(c.x - c.targetX) < 1, 'встал — камера не вернулась к фигуре');
+  });
+}
+
+// ═══ СЦЕНА ТЕАТРА ТЕНЕЙ, шаг 2 (world/stage.js, render/stage.js; «Квадрат» и декорация) ═══
+{
+  const SG = await imp('world/stage.js');
+  const RS = await imp('render/stage.js');
+  const inPlate = (x, y) => ((x - SG.PLATE.cx) / SG.PLATE.rx) ** 2 + ((y - SG.PLATE.cy) / SG.PLATE.ry) ** 2 <= 1.0001;
+  test('«Квадрат»: четыре тени ходят по плитам и обходят сидящего за спиной; ни одна не встаёт в середину и не идёт сквозь него', () => {
+    let minR = 9, out = 0, front = 0, behind = 0;
+    for (const slow of [false, true]) for (let i = 0; i < 4; i++) for (let T = 0; T < SG.TURN * 4 * 6; T += 3) {
+      const q = SG.quadAt(i, T, slow);
+      minR = Math.min(minR, Math.hypot(q.u, q.v));
+      if (!inPlate(q.x, q.y)) out++;
+      assert(Number.isFinite(q.x) && Number.isFinite(q.y), `тень ${i} без места на шаге ${T}`);
+      eq(q.kind, SG.KINDS[i], 'тень сменила роль');
+      if (Math.hypot(q.u, q.v) < 0.5 && Math.abs(q.x - SG.SEAT_D.x) < 8) { if (q.y > SG.SEAT_D.y) front++; else behind++; }
+    }
+    assert(minR >= SG.QUAD.avoid - 0.01, `тень подошла к сидящему ближе обхода: ${minR.toFixed(3)}`);
+    eq(out, 0, 'тень сошла с плит');
+    eq(front, 0, 'обход идёт перед сидящим — тень рисуется поверх него');
+    assert(behind > 0, 'обхода за спиной не было');
+  });
+  test('«Квадрат»: тени на одной петле порознь — в одном столбце только мимоходом; в живой картине — четыре столбца, никто не за спиной сидящего; каждая проходит все четыре угла', () => {
+    // чёрное без контура: две тени в одном столбце (ближе 6 точек по x) читаются одной длинной фигурой
+    for (const [slow, most] of [[false, 40], [true, 80]]) {
+      const run = {}; let worst = 0, still = 99, hid = 0;
+      for (let T = 0; T < SG.TURN * 4 * 12 * (slow ? 2 : 1); T++) {
+        const qs = [0, 1, 2, 3].map(i => SG.quadAt(i, T, slow)), frozen = !qs[0].walking;
+        for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) {
+          const k = a * 4 + b, dx = Math.abs(qs[a].x - qs[b].x);
+          if (frozen) still = Math.min(still, dx);
+          run[k] = dx < 6 && !frozen ? (run[k] || 0) + 1 : 0;
+          worst = Math.max(worst, run[k]);
+        }
+        if (frozen) for (const q of qs) if (Math.abs(q.x - SG.SEAT_D.x) < 11) hid++;
+      }
+      const v = slow ? 'второй вариант: ' : '';
+      assert(worst <= most, `${v}две тени идут в одном столбце ${worst} шагов`);
+      assert(still >= 12, `${v}в живой картине две тени в одном столбце: ${still.toFixed(1)} точек`);
+      eq(hid, 0, `${v}замершая тень спрятана за спиной сидящего`);
+    }
+    for (let i = 0; i < 4; i++) {
+      const seen = new Set();
+      for (let T = 0; T < 12000; T += 2) { const q = SG.quadAt(i, T); if (Math.abs(q.u) > 0.97 && Math.abs(q.v) > 0.97) seen.add(Math.sign(q.u) + ',' + Math.sign(q.v)); }
+      eq(seen.size, 4, `тень ${i} не обошла все углы: ${[...seen]}`);
+    }
+  });
+  test('«Квадрат»: жест — в свой черёд; в очередь той, что сидит, замирают все — живая картина, потом идут дальше', () => {
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) eq(SG.quadAt(i, SG.TURN * k + 5).mine, i === k, `очередь тени ${i} в ${k}-й черёд`);
+    const s = SG.KINDS.indexOf('sit');
+    for (const cyc of [0, 3]) {
+      const T0 = SG.TURN * 4 * cyc + SG.TURN * s + 3;
+      for (let i = 0; i < 4; i++) {
+        const a = SG.quadAt(i, T0), b = SG.quadAt(i, T0 + SG.TURN - 10), c = SG.quadAt(i, T0 + SG.TURN + 60);
+        eq(a.walking, false, `в очередь сидящей тень ${i} идёт`);
+        assert(Math.hypot(a.x - b.x, a.y - b.y) < 1e-9, `в очередь сидящей тень ${i} сдвинулась`);
+        assert(c.walking && Math.hypot(c.x - b.x, c.y - b.y) > 0.5, `очередь прошла — тень ${i} не пошла`);
+      }
+      for (const k of [0, 1, 3]) {
+        const T1 = SG.TURN * 4 * cyc + SG.TURN * k + 3, p = SG.quadAt(k, T1), r = SG.quadAt(k, T1 + 60);
+        assert(p.walking && Math.hypot(p.x - r.x, p.y - r.y) > 0.5, `в свой черёд тень ${k} стоит`);
+      }
+    }
+  });
+  test('«Квадрат», второй вариант: вдвое медленнее; вместо стука — шарканье, реже', () => {
+    for (const i of [0, 1, 2, 3]) {
+      const T = 3000, f = SG.quadAt(i, T), g = SG.quadAt(i, T * 2, true);
+      assert(Math.hypot(f.u - g.u, f.v - g.v) < 1e-6, `тень ${i}: второй вариант не вдвое медленнее`);
+    }
+    let tap = 0, sh = 0, kinds = new Set();
+    for (let T = 0; T < 6300; T++) { for (const [pan, k] of SG.quadSteps(T)) { tap++; kinds.add(k); assert(pan >= -1 && pan <= 1, 'панорама вне ±1'); } for (const [, k] of SG.quadSteps(T, true)) { sh++; kinds.add(k); } }
+    assert(kinds.has('tap') && kinds.has('shuffle') && kinds.size === 2, `звуки шагов: ${[...kinds]}`);
+    assert(sh < tap * 0.75, `шарканье не реже стука: ${sh} против ${tap}`);
+    eq(SG.QUAD2_FROM, 7, 'второй вариант не с седьмого прихода');
+  });
+  test('декорация: вошёл — сидит на трещине, сцена идёт; вышел — стоит, декорации нет; сидящий в середине плит', () => {
+    SG._resetStage();
+    eq(SG.enterStage(), true, 'вошёл — приход не начался');
+    eq(SG.stage.active, true, 'не в декорации'); eq(SG.stage.seated, true, 'в декорации — не сидит');
+    const v = SG.stageView(0);
+    assert(v && v.quad2 === false, 'первый приход — второй вариант');
+    SG.exitStage();
+    eq(SG.stage.active, false, 'вышел — а декорация'); eq(SG.stage.seated, false, 'вышел — сидит');
+    assert(inPlate(SG.SEAT_D.x, SG.SEAT_D.y) && Math.hypot(SG.SEAT_D.x - SG.CENTER.x, SG.SEAT_D.y - SG.CENTER.y) < 5, 'сидящий не в середине');
+    assert(SG.LANTERN.x > SG.CENTER.x && SG.LANTERN.y < SG.CENTER.y && inPlate(SG.LANTERN.x, SG.LANTERN.y), 'человек с фонарём не у дальнего правого края');
+    for (let n = 0; n < 7; n++) { SG.stage.away = true; SG.enterStage(); SG.exitStage(); }
+    SG.enterStage();
+    eq(SG.stageView(0).quad2, true, 'с седьмого прихода — не второй вариант');
+    SG.loadStage(SG.saveStage());
+    eq(SG.stage.active, false, 'из сохранения — в декорации');
+    SG._resetStage();
+  });
+  test('декорация: зал из пыли — на ярусах, над сценой, в пределах карты; проходы и место зрителя свободны', () => {
+    for (let k = 0; k < RS.TIERS; k++) {
+      for (const th of [0.05, 0.5, 0.95]) {
+        const x = RS.tierX(k, th), y = RS.tierY(k, th);
+        assert(x >= 0 && x < SG.DW && y >= 0 && y < SG.DH, `ярус ${k} вне карты: ${x.toFixed(0)},${y.toFixed(0)}`);
+        assert(y < SG.PLATE.cy - SG.PLATE.ry + 2 || Math.abs(x - SG.CENTER.x) > SG.PLATE.rx, `ярус ${k} — на плитах`);
+      }
+      if (k) assert(RS.tierY(k, 0.5) < RS.tierY(k - 1, 0.5), 'ярусы не поднимаются');
+    }
+    const ctx = { fillStyle: '', globalAlpha: 1, n: 0, fillRect() { this.n++; }, drawImage() {} };
+    RS._resetStageArt();
+    SG._resetStage(); SG.enterStage();
+    RS.drawStageWorld(ctx, () => {}, SG.SEAT_D.y);
+    assert(ctx.n > 30, 'декорация пустая');
+    eq(ctx.globalAlpha, 1, 'прозрачность осталась после рисунка');
+    RS.drawStageWorld(ctx, () => {}, SG.SEAT_D.y, true);
+    eq(ctx.globalAlpha, 1, 'днём прозрачность осталась после рисунка');
+    for (const st of RS._seats()) {
+      assert(st.x - 3 > 11 && st.x + 5 < SG.DW - 12, `пыльный зритель (с двойником) на кулисе: ${st.x},${st.y}`);
+      for (let dx = -2; dx <= 2; dx++) assert(!RS.goneAt(st.k, st.x + dx), `пыльный зритель над выпавшим блоком: ${st.k}/${st.x}`);
+    }
+    const sx = Math.round(RS.tierX(3, 0.3));
+    for (let dx = -2; dx <= 2; dx++) assert(!RS.goneAt(3, sx + dx), 'живой зритель над выпавшим блоком');
+    const L = RS.stageLights(SG.SEAT_D.x, SG.SEAT_D.y - 13);
+    assert(L.length >= 2 && L.every(l => Number.isFinite(l.x) && Number.isFinite(l.r) && l.r > 0), 'свет сцены без места');
+    SG._resetStage();
+  });
+}
+
+// ═══ СЦЕНА ТЕАТРА ТЕНЕЙ, шаг 3 (world/stage.js planVisit, world/heard.js, render/stage.js: четыре вида) ═══
+{
+  const SG = await imp('world/stage.js');
+  const RS = await imp('render/stage.js');
+  const HD = await imp('world/heard.js');
+  const WH = await imp('world/whisper.js');
+  const IN = await imp('world/inscriptions.js');
+  const LC = await imp('world/locations.js');
+  const PR = await imp('core/prefs.js');
+  const RL = await imp('world/relook.js');
+  const kinds = ev => ev.reduce((m, e) => { m[e.kind] = (m[e.kind] || 0) + 1; return m; }, {});
+  const step = (n = 1) => { for (let i = 0; i < n; i++) SG.stepStage(SG.STAGE_C.x, SG.STAGE_C.y, true, false); };
+  test('сцена, шаг 3: первый приход — по два шёпота зала, мысли и задника, дальше по одному; рамка всегда 8 с, в свете фонаря', () => {
+    SG._resetStage();
+    const th = [{ text: 'а', ring: 0 }, { text: 'б', ring: 3 }], bd = [{ id: 'gates', solid: true }, { id: 'train', solid: false }];
+    for (let n = 1; n <= 12; n++) {
+      const ev = SG.planVisit(n, th, bd), k = kinds(ev), L = SG.lenOf(n), m = n === 1 ? 2 : 1;
+      eq(k.hall, m, `приход ${n}: шёпотов зала`); eq(k.thought, m, `приход ${n}: мыслей`); eq(k.board, m, `приход ${n}: задников`);
+      eq(k.rama, 1, `приход ${n}: рамок`); eq(k.clap, 1, `приход ${n}: хлопков`);
+      const r = ev.find(e => e.kind === 'rama');
+      eq(r.dur, SG.RAMA, 'рамка не 8 с'); eq(SG.RAMA, 480, 'рамка не 8 с');
+      assert(r.at >= 120 && r.at + r.dur <= L - 120, `приход ${n}: рамка вне фонаря: ${r.at}..${r.at + r.dur} при ${L}`);
+      const full = 120 + Math.round(L * 0.2), exhale = L - 120 - Math.round(L * 0.2);
+      for (const e of ev) {
+        assert(e.at < L, `приход ${n}: ${e.kind} после конца`);
+        if (e.kind === 'hall') assert(e.at >= 120 + Math.round(L * 0.1) && e.due <= exhale + Math.round(L * 0.1) + 1, `приход ${n}: шёпот зала, когда зала нет`);
+        if (e.kind === 'board') assert(e.at + e.dur <= L, `приход ${n}: задник не ушёл за кулису до конца`);
+      }
+    }
+    const r7 = SG.planVisit(7, th, bd).find(e => e.kind === 'rama');
+    eq(r7.at, 120, 'на 12 с рамка встаёт не вместе с залом'); eq(r7.at + r7.dur, SG.lenOf(7) - 120, 'на 12 с рамка рвётся не тогда, когда фонарь опущен');
+  });
+  test('сцена, шаг 3: всё решено при посадке, без жребия; нечего нести — мыслей нет; не осмотрено — задников нет; шёпоты зала по кругу', () => {
+    SG._resetStage(); const a = JSON.stringify(SG.planVisit(1));
+    SG._resetStage(); const b = JSON.stringify(SG.planVisit(1));
+    eq(a, b, 'расписание со жребием');
+    const k = kinds(JSON.parse(a));
+    eq(k.thought, undefined, 'мысли без услышанного'); eq(k.board, undefined, 'задники без осмотренного'); eq(k.hall, 2, 'зал не шепчет');
+    SG._resetStage();
+    const texts = [];
+    for (let n = 1; n <= 6; n++) for (const e of SG.planVisit(n)) if (e.kind === 'hall') texts.push(e.text);
+    eq(texts.slice(0, 2).join('|'), SG.HALL_LINES.slice(0, 2).join('|'), 'первый приход — не первые два шёпота');
+    eq(texts[2], '...в прошлый раз было длиннее...', 'третий шёпот не на втором приходе');
+    eq(texts[5], SG.HALL_LINES[0], 'шёпоты зала не идут по кругу');
+    SG._resetStage();
+  });
+  test('мысли: что странник носит — шёпот начался рядом, надпись проступила при нём; «ты», «вы» и обрывки не идут', () => {
+    for (const [line, ok] of [['стены читают тебя', false], ['вы здесь', false], ['...тебе не обязательно сегодня...', false], ['МИСЮСЬ, ГДЕ ТЫ?', false],
+      ['«что я думаю о западной цивилизации?', false], ['ЧУДИЩЕ ОБЛО, ОЗОРНО,', false], ['█████', false], ['↓', false],
+      ['...ведро не забудь... пустое тоже нести...', true], ['счётчик остановился в среду', true], ['ЗДЕСЬ БЫЛ ВАСЯ', true]]) eq(HD.thoughtOk(line), ok, `строка «${line}»`);
+    HD._resetHeard();
+    const got = [];
+    WH.setHeardHook((k, id) => { got.push(k + ':' + id); HD.noteHeard(k, id, 0); });
+    IN.setRevealHook((k, id) => { got.push(k + ':' + id); HD.noteHeard(k, id, 0); });
+    try {
+      WH._reset();
+      const lake = LC.locations.find(l => l.id === 'lake'), ruins = LC.locations.find(l => l.id === 'ruins');
+      WH.check({ x: lake.x + lake.w / 2, y: lake.y + lake.h / 2, moving: false }, [lake]);
+      eq(got.join(','), 'w:lake', 'шёпот у озера не услышан');
+      const at = { x: ruins.x + ruins.w / 2, y: ruins.y + ruins.h / 2, moving: false };
+      for (let i = 0; i < 200; i++) IN.updateProximity(at, [ruins]);
+      eq(got.join(','), 'w:lake,i:ruins', 'стена дома №7 не проступила — или проступила дважды');
+    } finally { WH.setHeardHook(null); IN.setRevealHook(null); WH._reset(); }
+    HD.noteHeard('w', 'overpass', 0);                     // шёпот на «ты» — помнится, но мыслью не встаёт
+    HD.noteHeard('w', 'lake', 0);                         // второй раз — та же запись
+    eq(HD.heardCount(), 2, 'память: озеро и дом №7');
+    const one = HD.takeThoughts(2);
+    // шёпот дома №7 не слышан — первая строка его стены идёт мыслью (слышан бы — со стены второй раз не шла)
+    eq(one.map(q => q.text).join('|'), '...удочку оставь... всё равно запрещено...|жильцы съехали раньше пожара', 'мысли не по порядку услышанного');
+    const two = HD.takeThoughts(1);
+    eq(two[0].text, '...удочку оставь... всё равно запрещено...', 'круг сыгран — не начался сначала');
+    const three = HD.takeThoughts(1);
+    eq(three[0].text, 'счётчик остановился в среду', 'стена во второй черёд — не следующая строка');
+    const d = JSON.parse(JSON.stringify(HD.saveHeard()));
+    HD._resetHeard(); eq(HD.takeThoughts(2).length, 0, 'новичок с мыслями');
+    HD.loadHeard(d);
+    eq(JSON.stringify(HD.saveHeard()), JSON.stringify(d), 'память не сохранилась');
+    HD.loadHeard({ e: [['x:bad', 1], [7], ['w:lake', 99, -3]], p: ['nope'] });
+    eq(JSON.stringify(HD.saveHeard()), JSON.stringify({ e: [['w:lake', 9, 0]], p: [] }), 'плохое сохранение не отсеяно');
+    HD._resetHeard();
+  });
+  test('задники: последние осмотренные места с вклейкой, по порядку от старшего; театр и места без вклейки не в счёт; круг; сохранение', () => {
+    SG._resetStage();
+    for (const id of ['gates', 'theater', 'office', 'terminal', 'train', 'gates']) SG.noteLookedPlace(id);
+    eq(SG.stage.looked.join(','), 'office,train,gates', 'список осмотренных');
+    eq(SG.takeBackdrops(2).join(','), 'train,gates', 'не последние два');
+    eq(SG.takeBackdrops(1).join(','), 'office', 'не следующий по давности');
+    eq(SG.takeBackdrops(1).join(','), 'gates', 'круг не начался с недавнего');
+    const d = JSON.parse(JSON.stringify(SG.saveStage()));
+    SG._resetStage(); SG.loadStage(d);
+    eq(SG.stage.looked.join(','), 'office,train,gates', 'осмотренные не сохранились'); eq(SG.stage.bd.join(','), 'gates', 'проехавшие не сохранились');
+    SG.loadStage({ n: 2, looked: ['theater', 'gates', 'gates', 5], bd: ['train'], wi: 99 });
+    eq(SG.stage.looked.join(','), 'gates', 'плохой список не отсеян'); eq(SG.stage.bd.length, 0, 'проехавшее вне списка'); assert(SG.stage.wi < SG.HALL_LINES.length, 'место в пуле вне пула');
+    SG._resetStage();
+  });
+  test('сцена, шаг 3: после конца прихода часы идут хвост — дописать начатое; встал — всё сыгранное гаснет, тот же приход — пусто', () => {
+    SG._resetStage(); SG.enterStage(); SG.stage.ev = SG.planVisit(SG.stage.n, [{ text: 'x', ring: 0 }], []);
+    const L = SG.lenOf(1);
+    step(L + 100);
+    eq(SG.stage.live, false, 'приход не кончился'); eq(SG.stage.clock, L + 100, 'хвост не идёт'); assert(SG.stage.ev, 'хвост оборван');
+    step(SG.TAIL);
+    eq(SG.stage.ev, null, 'хвост не кончился');
+    const c = SG.stage.clock; step(50); eq(SG.stage.clock, c, 'часы идут после хвоста');
+    SG._resetStage(); SG.enterStage(); SG.stage.ev = SG.planVisit(1); step(600);
+    SG.exitStage(); eq(SG.stage.ev, null, 'встал — сыгранное осталось');
+    eq(SG.enterStage(), false, 'тот же приход — сцена с начала'); eq(SG.stage.ev, null, 'тот же приход — события');
+    SG._resetStage();
+  });
+  test('звуки прихода: рамка щёлкает, встав и порвавшись, тикает между; шорох программки с места шепчущего; скрип каната от кулисы к кулисе', () => {
+    SG._resetStage();
+    const ev = SG.planVisit(1, [], [{ id: 'gates', solid: true }]);
+    const r = ev.find(e => e.kind === 'rama'), h = ev.find(e => e.kind === 'hall'), b = ev.find(e => e.kind === 'board');
+    const has = (c, s) => SG.cuesAt(c, ev).some(q => q.s === s);
+    assert(has(r.at, 'click') && has(r.at + r.dur, 'click'), 'рамка не щёлкает'); assert(has(r.at + 40, 'tick') && !has(r.at + 41, 'tick'), 'тик не на пороге');
+    const ru = SG.cuesAt(h.at, ev).find(q => q.s === 'rustle'); assert(ru && Number.isFinite(RS.hallSeatPan(ru.seat)), 'шорох без места');
+    const c0 = SG.cuesAt(b.at, ev).find(q => q.s === 'creak'), c3 = SG.cuesAt(b.at + 270, ev).find(q => q.s === 'creak');
+    assert(c0 && c3 && c0.pan > 0.8 && c3.pan < 0, 'скрип не едет от правой кулисы к левой');
+    eq(SG.cuesAt(r.at, null).length, 0, 'без прихода — звуки');
+    SG._resetStage();
+  });
+
+  test('сцена, шаг 3: перо пишет в своё окно — окна одного вида не пересекаются; шёпот зала — пока зал стоит; последняя мысль доплывает, пока фонарь поднят', () => {
+    for (let n = 1; n <= 12; n++) {
+      SG._resetStage();
+      const L = SG.lenOf(n), I = Math.round(L * 0.2), exhale = L - 120 - I;
+      const ev = SG.planVisit(n, [{ text: 'а', ring: 0 }, { text: 'б', ring: 9 }], []);
+      for (const kind of ['hall', 'thought']) {
+        const w = ev.filter(e => e.kind === kind).sort((x, y) => x.at - y.at);
+        for (let i = 0; i < w.length; i++) {
+          assert(w[i].due > w[i].at && w[i].due - w[i].at >= 240, `приход ${n}: окно ${kind} короче 4 с`);
+          if (i) assert(w[i].at >= w[i - 1].due, `приход ${n}: окна ${kind} пересекаются`);
+        }
+        if (kind === 'hall') for (const e of w) assert(e.at >= 120 + I / 2 - 1 && e.due <= exhale + I / 2 + 1, `приход ${n}: шёпот зала вне зала`);
+        if (kind === 'thought' && w.length) assert(w[w.length - 1].due <= L - 120 && w[0].at >= 120, `приход ${n}: мысль вне фонаря`);
+      }
+    }
+    SG._resetStage();
+  });
+  test('мысли со всех стен: разбитая фраза — целиком, обрывков нет; Беккета нет; на «ты» нет; шёпот места и его стена не повторяют друг друга', () => {
+    const all = [];
+    for (const id of Object.keys(IN.hiddenInscriptions)) {
+      HD._resetHeard(); HD.noteHeard('i', id, 0);
+      for (let k = 0; k < 20; k++) { const q = HD.takeThoughts(1); if (!q.length) break; all.push(q[0].text); }
+    }
+    assert(Object.keys(IN.hiddenInscriptions).length > 90, 'стены колец не подгружены');
+    for (const bad of ['LA PLAGE', 'И ЛАЯЙ', 'ОГРОМНО, СТОЗЕВНО', 'RUINIS', 'FECERUNT BARBERINI', 'HIC BENE MANEBIS', 'TE NON CECIDISSE',
+      'LINNAEUS DISPOSUIT', 'не могу продолжать', 'продолжаю', 'стены читают тебя', 'вы здесь', 'колец, по краю зубцы; трещина поперёк', 'AT THU GAKK HEIM',
+      'QUAN JUN GENG JIN YI BEI JIU', 'ADMIROR, PARIES, TE NON CECIDISSE RUINIS', 'CACATOR CAVE MALUM', 'ГОСПОДИ ПОМОЗИ РАБУ СВОЕМУ ИВАНУ СКЛАД № 2', 'RYNSTR FYRIR VESTAN HAF'])
+      assert(!all.includes(bad), `обрывок или запретное мыслью: «${bad}»`);
+    assert(all.includes('SOUS LES PAVÉS, LA PLAGE') && all.includes('MENE MENE TEKEL UPHARSIN'), 'разбитая фраза не собрана');
+    for (const t of all) assert(HD.thoughtOk(t) && Array.from(t).length <= HD.THOUGHT_MAX, `мысль мимо фильтра: «${t}»`);
+    assert(all.includes('ГОСПОДИ ПОМОЗИ РАБУ СВОЕМУ ИВАНУ') && all.includes('СКЛАД № 2'), 'молитва и трафарет склада не разведены');
+    HD._resetHeard(); HD.noteHeard('w', 'church', 0); HD.noteHeard('i', 'church', 0);
+    const two = HD.takeThoughts(2).map(q => q.text.toLowerCase().replace(/[^а-яёa-z]/g, ''));
+    eq(two.length, 2, 'церковь: две мысли'); assert(two[0] !== two[1], 'шёпот церкви и её стена — одна фраза дважды');
+    HD._resetHeard();
+  });
+  test('задники из сохранения до шага 3: осмотренное берётся из памяти осмотров', () => {
+    const RL2 = RL;
+    RL2._resetRelook(); RL2.loadRelook({ n: { gates: 1, train: 2, terminal: 3 } });
+    SG.loadStage({ n: 4 });
+    eq(SG.stage.looked.slice().sort().join(','), 'gates,train', 'осмотренное не взялось');
+    assert(SG.takeBackdrops(1).length === 1, 'задника нет');
+    RL2._resetRelook(); SG._resetStage();
+  });
+  test('задник в три тона: пусто — ночь, тёмное тело — пепел через точку, светлое — кость; силуэт не тонет в ночи', () => {
+    const px = new Uint8ClampedArray([0, 0, 0, 0, 40, 36, 30, 255, 40, 36, 30, 255, 90, 90, 90, 255, 220, 210, 190, 255, 220, 210, 190, 10]);
+    RS.toneMap(px, 6);
+    const tone = i => [px[i * 4], px[i * 4 + 1], px[i * 4 + 2]].join(',');
+    eq(tone(0), '13,11,10', 'пусто — не ночь'); eq(tone(5), '13,11,10', 'почти прозрачное — не ночь');
+    assert(tone(1) !== tone(2) && [tone(1), tone(2)].includes('138,141,143'), 'тёмное тело не пеплом через точку');
+    eq(tone(3), '138,141,143', 'середина — не пепел'); eq(tone(4), '217,207,184', 'светлое — не кость');
+  });
+  test('подпись рамки — слева от рамки: не на руках зрителя, не на светящемся и не на шёпотах зала', () => {
+    const C = RS.CAPTION_BOX, R = RS.RAMA_BOX, sx = Math.round(RS.tierX(3, 0.3)), sy = Math.round(RS.tierY(3, 0.3));
+    const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    assert(!hit(C, { x: sx - 3, y: sy - 11, w: 7, h: 12 }), 'подпись на руках зрителя');
+    assert(!hit(C, R), 'подпись на рамке'); assert(C.x >= 12 && C.y >= 0, 'подпись за кулисой или за краем');
+    const H = RS.BANDS.hall, T = RS.BANDS.thought, sp = { x: sx - 3, y: sy - 11, w: 7, h: 12 };
+    assert(H.top > C.y + C.h, 'полоса шёпотов заходит на подпись'); assert(H.x1 < sp.x && H.x1 < R.x, 'полоса шёпотов заходит на зрителя и рамку');
+    assert(T.top > H.bottom && T.top > sp.y + sp.h, 'полоса мыслей заходит на шёпоты или зрителя');
+    for (let i = 0; i < 5; i++) { const s = RS.hallSeat(i); assert(s.k === 2 && s.x < H.x1, `шёпот зала ${i} не с третьего ряда слева`); }
+  });
+  test('рисунок шага 3: рамка с подписью машины, шёпот зала и мысль пером, задник; прозрачность возвращается; встал — пусто; тёплых пятен два', () => {
+    const rec = { texts: [], globalAlpha: 1, fillStyle: '', font: '', textAlign: 'left', n: 0,
+      fillRect() { this.n++; }, drawImage() {}, fillText(s) { this.texts.push(String(s)); }, measureText: s => ({ width: String(s).length * 6 }),
+      save() {}, restore() {}, beginPath() {}, rect() {}, clip() {} };
+    PR.setPref('motion', 'меньше');
+    try {
+      SG._resetStage(); RS._resetStageArt(); SG.enterStage();
+      SG.stage.ev = SG.planVisit(1, [{ text: '...ведро не забудь... пустое тоже нести...', ring: 7 }], [{ id: 'gates', solid: false }]);
+      const at = k => SG.stage.ev.find(e => e.kind === k).at;
+      step(at('rama') + SG.CAPTION_AT + 5 - SG.stage.clock);
+      rec.texts = []; RS.drawStageWorld(rec, () => {}, SG.SEAT_D.y);
+      assert(rec.texts.includes('автоповтор:') && rec.texts.includes('вкл.'), 'нет подписи «автоповтор: вкл.»');
+      const L = RS.stageLights(SG.SEAT_D.x + 1, SG.SEAT_D.y - 13);
+      eq(L.filter(l => l.color[0] >= l.color[1] + 30).length, 2, 'тёплых пятен не два');
+      assert(L.some(l => l.color[1] > l.color[0] + 30), 'рамка не светит третьей краской');
+      step(at('hall') + 60 - SG.stage.clock);
+      rec.texts = []; RS.drawStageWorld(rec, () => {}, SG.SEAT_D.y);
+      assert(rec.texts.some(s => s.startsWith('...')), 'шёпот зала не пишется');
+      step(at('thought') + 60 - SG.stage.clock);
+      rec.texts = []; RS.drawStageWorld(rec, () => {}, SG.SEAT_D.y);
+      assert(rec.texts.some(s => s.startsWith('...ведро')), 'мысль не пишется');
+      step(at('board') + 100 - SG.stage.clock);
+      const rects = []; rec.fillRect = (x, y, w, h) => rects.push([x, y, w, h]);
+      RS.drawStageWorld(rec, () => {}, SG.SEAT_D.y);
+      const bx = Math.round(RS.boardX(100)) - RS.BOARD.w / 2;
+      assert(rects.some(r => r[0] === bx && r[1] === RS.BOARD.top && r[2] === RS.BOARD.w && r[3] === RS.BOARD.h), 'доски задника нет на её месте');
+      rec.fillRect = function () { this.n++; };
+      eq(rec.globalAlpha, 1, 'прозрачность осталась после рисунка');
+      assert(RS.thoughtTop(0) > RS.thoughtTop(9), 'дальнее кольцо — не выше городка');
+      assert(RS.thoughtTop(9) - 6 >= RS.BANDS.thought.top && RS.thoughtTop(0) <= RS.BANDS.thought.bottom, 'мысль вне своей полосы');
+      SG.exitStage();                                     // встал — ни рамки, ни пера
+      rec.texts = []; RS.drawStageWorld(rec, () => {}, SG.SEAT_D.y);
+      eq(rec.texts.length, 0, 'встал — пером пишется дальше');
+    } finally { PR.setPref('motion', 'как есть'); SG._resetStage(); RS._resetStageArt(); }
+  });
+}
+
+// ═══ СЦЕНА ТЕАТРА ТЕНЕЙ, шаг 4 (поворот к залу, взгляд в упор, угольки, зал на слух, «пыль стёрта», чтец) ═══
+{
+  const SG = await imp('world/stage.js');
+  const RS = await imp('render/stage.js');
+  const GT = await imp('world/gait.js');
+  const PL = await imp('sprites/player.js');
+  const WR = await imp('sprites/wardrobe.js');
+  const GH = await imp('render/ghost.js');
+  const DG = await imp('render/digital.js');
+  const RL = await imp('world/relook.js');
+  const AU = await imp('audio/audio.js');
+  const FS = await import('fs');
+  const mk = (o = {}) => ({ x: 1000, y: 1000, vx: 0, vy: 0, face: 'S', dir: 1, still: true, sit: 0, ...o });
+  const idle = (p, n) => { for (let i = 0; i < n; i++) { p.still = true; tick(); GT.stepGait(p, {}); } };
+  const rec = p => { const L = []; let col = null; const g = new Proxy({}, { get(t, k) { return k === 'fillRect' ? (...a) => L.push([col, ...a]) : noop; }, set(t, k, v) { if (k === 'fillStyle') col = v; return true; } }); setCtx(g); PL.drawPlayer(p); setCtx(ctx); return L; };
+  test('сидит спиной: на сцене, повернувшись к залу, — видом «спиной» (каждый крой), огонька и угольков нет, ткань легла на землю; без поворота сидя — лицом', () => {
+    for (const cut of Object.keys(WR.CUTS)) {
+      const f = mk({ cut, sit: 1 }); idle(f, 40);
+      eq(f.gait.view, 'S', `${cut}: сидя без поворота — не лицом`);
+      f.sitBack = true; idle(f, GT.TURN_LAST + 2);
+      eq(f.gait.view, 'N', `${cut}: повернулся к залу — не спиной`);
+      const L = rec(f), x = Math.floor(f.x), y = Math.floor(f.y);
+      assert(!L.some(([c]) => c === '#E28A3A'), `${cut}: спиной видно огонёк или угольки`);
+      assert(L.some(([c, X, Y]) => c !== '#0D0B0A' && Y >= y + 21 && Y <= y + 22), `${cut}: сидя спиной ткань не легла на землю`);
+      assert(L.every(([, X, Y]) => X >= x - 6 && X <= x + 20 && Y >= y - 10 && Y <= y + 24), `${cut}: сидящий спиной вне рамки маски`);
+      f.sitBack = false; idle(f, GT.TURN_LAST + 2);
+      eq(f.gait.view, 'S', `${cut}: повернулся обратно — не лицом`);
+    }
+  });
+  test('угольки за взглядом: на точку к тому, куда смотрит сидящий, не выходя из тьмы капюшона', () => {
+    eq(WR.lookStep(100, 100, { x: 130, y: 100 }).join(), '1,0', 'вправо'); eq(WR.lookStep(100, 100, { x: 70, y: 80 }).join(), '-1,-1', 'влево вверх');
+    eq(WR.lookStep(100, 100, { x: 104, y: 105 }).join(), '0,0', 'рядом — прямо'); eq(WR.lookStep(100, 100, null).join(), '0,0', 'некуда — прямо');
+    // угольки — в строке капюшона (огонёк того же цвета ниже, в груди)
+    const eyesOf = f => rec(f).filter(([c, X, Y, W, H]) => c === '#E28A3A' && W === 1 && H === 1 && Y < Math.floor(f.y) + 10).map(([, X, Y]) => [X, Y]);
+    const f = mk({ sit: 1 }); idle(f, 40);
+    let base = null, right = null;
+    for (let k = 0; k < 400 && (!base || !right); k++) {         // мимо моргания
+      tick(); f.lookAt = null; const a = eyesOf(f); f.lookAt = { x: f.x + 60, y: f.y + 7 }; const b = eyesOf(f);
+      if (a.length >= 2 && b.length >= 2) { base = a; right = b; }
+    }
+    assert(base && right, 'угольков не видно');
+    const xs = L => L.map(p => p[0]).sort((a, b) => a - b).slice(-2);
+    assert(xs(right)[0] >= xs(base)[0] && xs(right)[1] <= xs(base)[1] && xs(right).join() !== xs(base).join(), `угольки не сдвинулись вправо в пределах тьмы: ${xs(base)} → ${xs(right)}`);
+    // у каждого кроя, куда бы ни смотрел, — уголёк на тёмной клетке капюшона (у номада — в прорези)
+    for (const cut of Object.keys(WR.CUTS)) for (const [lx, ly] of [[0, -40], [40, -40], [-40, -40], [0, 40], [40, 0], [-40, 0]]) {
+      const g = mk({ cut, sit: 1 }); idle(g, 40);
+      let L = null;
+      for (let k = 0; k < 400; k++) { tick(); g.lookAt = { x: g.x + 7 + lx, y: g.y + 7 + ly }; const R = rec(g); if (R.filter(([c, X, Y, W, H]) => c === '#E28A3A' && W === 1 && H === 1 && Y < Math.floor(g.y) + 10).length >= 2) { L = R; break; } }
+      assert(L, `${cut}: угольков не видно`);
+      const dark = (X, Y) => L.some(([c, x0, y0, w, h]) => c === '#0D0B0A' && X >= x0 && X < x0 + w && Y >= y0 && Y < y0 + h);
+      for (const [, X, Y] of L.filter(([c, X, Y, W, H]) => c === '#E28A3A' && W === 1 && H === 1 && Y < Math.floor(g.y) + 10))
+        assert(dark(X, Y), `${cut}: уголёк вне тьмы, взгляд ${lx},${ly}`);
+    }
+  });
+  test('взгляд в упор: призрачное до трети, дрожь стихает, двойник встаёт рядом и не плывёт, передача не сбоит; после рисунка сцены — снято', () => {
+    try {
+      GH.setGaze(1);
+      eq(GH.gazeFade().toFixed(3), (1 / 3).toFixed(3), 'не до трети');
+      for (let i = 0; i < 300; i++) { tick(); eq(GH.ghostShift(i).join(), '1,0', 'двойник плывёт'); eq(GH.tremble(i).join(), '0,0', 'дрожит'); eq(GH.flicker(i), 1, 'дышит'); }
+      DG.setStill(true);
+      for (let i = 0; i < 600; i++) { tick(); eq(DG.digitalState(1889, 4).kind, 'still', 'передача сбоит в упор'); }
+    } finally { GH.setGaze(0); DG.setStill(false); }
+    eq(GH.gazeFade(), 1, 'взгляд не снят');
+    SG._resetStage(); SG.enterStage(); SG.stage.back = true; SG.stage.gaze = 1;
+    RS.drawStageWorld(fakeCtx(), () => {}, SG.SEAT_D.y);
+    eq(GH.gazeOf(), 0, 'после рисунка сцены взгляд остался');
+    SG._resetStage();
+  });
+  test('поворот: только сидящему на сцене; взгляд догоняет поворот, когда фигура обернулась; встал — снова лицом, взгляда нет', () => {
+    SG._resetStage(); SG.faceHall(true); eq(SG.stage.back, false, 'повернулся, не сидя');
+    SG.enterStage(); SG.faceHall(true); eq(SG.stage.back, true, 'сидя не повернулся');
+    SG.stepGaze(false); eq(SG.stage.gaze, 0, 'смотрит в упор, ещё не обернувшись');
+    for (let i = 0; i < 90; i++) SG.stepGaze(true);
+    assert(SG.stage.gaze > 0.99, `взгляд не догнал: ${SG.stage.gaze}`);
+    SG.stepGaze(true, true); eq(SG.stage.gaze, 1, '«меньше движения» — не сразу');
+    SG.exitStage(); eq(SG.stage.back, false, 'встал — спиной'); eq(SG.stage.gaze, 0, 'встал — в упор');
+    SG._resetStage();
+  });
+  test('зал на слух — раз за приход; фонарь — ремарками для чтеца: поднимает, всматривается, опускает', () => {
+    SG._resetStage(); SG.enterStage();
+    eq(SG.hearHall(), true, 'зал не слышен'); eq(SG.hearHall(), false, 'зал слышен дважды за приход');
+    SG.exitStage(); SG.enterStage(); eq(SG.hearHall(), false, 'тот же приход — снова слышен');
+    SG.exitStage(); SG.stepStage(SG.STAGE_C.x + 600, SG.STAGE_C.y); SG.enterStage();
+    eq(SG.hearHall(), true, 'новый приход — не слышен');
+    SG._resetStage(); SG.enterStage();
+    const ev = [];
+    for (let i = 0; i < SG.lenOf(1); i++) { const e = SG.stepStage(SG.STAGE_C.x, SG.STAGE_C.y, true, false); if (e) ev.push(e); }
+    eq(ev.join(), 'inhale,peer,exhale', 'фонарь не по порядку');
+    for (const e of ev) assert(/^\(.+\)$/.test(SG.REMARKS[e]), `нет ремарки на ${e}`);
+    eq(typeof AU.playCough, 'function', 'нет кашля'); AU.playCough(1, -0.3);
+    SG._resetStage();
+  });
+  test('«пыль стёрта»: до утра мира у театра — повторный осмотр по событию; новая посадка — снова свежая; вне события — свой текст', () => {
+    RL._resetRelook();
+    RL.noteLook('theater'); RL.noteLook('theater');
+    const dust = RL.relookText('theater', new Set(['stage']));
+    assert(/пыль стёрта/.test(dust || ''), 'нет «пыль стёрта»');
+    eq(RL.relookText('theater', new Set()), null, 'вне события — не свой текст');
+    eq(RL.relookText('theater', new Set(['stage'])), null, 'круг: после подробности — свой текст');
+    RL.relookText('theater', new Set(['stage']));                 // снова подробность — и видана
+    RL.forgetTag('theater', 'stage');
+    assert(/пыль стёрта/.test(RL.relookText('theater', new Set(['stage'])) || ''), 'новая посадка — подробность не свежая');
+    RL._resetRelook();
+    const d = SG.saveStage(); SG._resetStage(); SG.stage.dust = 12; const s2 = JSON.parse(JSON.stringify(SG.saveStage()));
+    SG._resetStage(); SG.loadStage(s2); eq(SG.stage.dust, 12, 'сутки пыли не сохранились'); void d;
+    SG._resetStage();
+  });
+  test('мир текстом: «СЦЕНА» страницей, «сесть» — ремарки фонаря и два шёпота зала; в шапке сказано, чего без глаз не получить', () => {
+    const W = p => FS.readFileSync(new URL('../prototype/walk/' + p, import.meta.url), 'utf8');
+    const st = W('town/theater.stage.html');
+    for (const s of [SG.REMARKS.inhale, SG.REMARKS.peer, SG.REMARKS.exhale, SG.HALL_LINES[0], SG.HALL_LINES[1]]) assert(st.includes(s.replace(/&/g, '&amp;')), `на странице сцены нет «${s}»`);
+    assert(W('town/theater.use.html').includes('theater.stage.html') && W('town/theater.html').includes('theater.use.html'), 'к сцене не ведёт ссылка');
+    assert(/рамки над живым зрителем, задников/.test(W('gen.mjs')), 'в шапке не сказано, чего без глаз не получить');
+  });
+}
+
+// ═══ КАНАЛ «СТРАННИК — ТЕРМИНАЛ»: «Ничего» и «Заочно» (world/dispatch.js, слово автора 25.11) ═══
+{
+  const DP = await imp('world/dispatch.js');
+  const SC = await imp('content/dispatch_scenes.js');
+  const LC = await imp('world/locations.js');
+  const FSd = await import('fs');
+  test('канал: тексты — по принятым редакциям; метки верные; Беккета в тексте нет; «Ничего» кончается руками', () => {
+    for (const sc of SC.SCENES) for (const [who, text] of sc.lines) {
+      assert(['s', 't', 'm', 'r'].includes(who) && text && text.trim(), `${sc.id}: пустая или чужая реплика`);
+      assert(!/беккет|beckett|годо|godot/i.test(text), `${sc.id}: имя в тексте`);
+      if (who === 's' || who === 't') assert(text === text.toLowerCase() || /[«»]/.test(text) || text === '...', `${sc.id}: в канале — строчными: ${text}`);
+    }
+    const n4 = SC.SCENES.find(s => s.id === 'n4').lines.slice(-3).map(l => l.join(':')).join('|');
+    eq(n4, 't:руки?|s:пустые.|t:ну вот.', 'концовка «Ничего»');
+    const z6 = SC.SCENES.find(s => s.id === 'z6b').lines.slice(-1)[0][1];
+    assert(/передача смены состоялась/.test(z6), 'шестая сцена «Заочно» — не журнал');
+    eq(SC.SCENES.filter(s => s.story === 'заочно').length, 8, 'в «Заочно» шесть сцен (заявка и смена — по две остановки)');
+  });
+  const PH = await imp('world/physics.js');
+  test('канал: обе истории по порядку — поезд, веха, поезд, веха…; приход, стоп-кран, пауза; журнал после «Заочно»; сохранение', () => {
+    DP._resetDispatch(); DP._resetAnchors();
+    const L = LC.locations, tr = L.find(l => l.id === 'train'), vh = L.find(l => l.id === 'dispatch_post');
+    assert(vh && !PH.isInSettlement(vh.x, vh.y) && !vh.quiet, 'путевая веха — в городке или в тени');
+    for (const l of L) if (l !== vh) assert(!(l.x < vh.x + vh.w + 40 && l.x + l.w > vh.x - 40 && l.y < vh.y + vh.h + 30 && l.y + l.h > vh.y - 30), `веха налезла на «${l.name}»`);
+    assert(tr && vh, 'нет поезда или вехи');
+    const atT = { x: tr.x + tr.w / 2, y: tr.y + tr.h + 20 }, atV = { x: vh.x + vh.w / 2, y: vh.y + vh.h + 20 }, away = { x: (tr.x + vh.x) / 2, y: tr.y - 400 };
+    assert(Math.hypot(atV.x - atT.x, atV.y - atT.y) > 1000, 'веха — не «день пути» от поезда');
+    const played = [];
+    const go = (here, frames = 4) => { let ev = null; for (let i = 0; i < frames; i++) { ev = DP.stepDispatch(here, L) || ev; if (ev && ev.start) break; } return ev; };
+    const finish = here => { let n = 0, ev; while (DP.isPlaying() && n++ < 30000) { ev = DP.stepDispatch(here, L); if (ev && ev.end) played.push(ev.end.id); } assert(!DP.isPlaying(), 'сцена не кончается'); };
+    const visit = here => { go(away); const ev = go(here); if (ev && ev.start) finish(here); return ev && ev.start ? ev.start.id : null; };
+    eq(visit(atT), null, 'машинист не выговорен — у поезда тихо');
+    DP.noteTalkedOut('machinist');
+    eq(go(atT) && DP.dispatch.playing && DP.dispatch.playing.scene.id, 'n1', 'выговорен — просит доложить');
+    // пауза: бумага открыта — строка стоит
+    const t0 = DP.dispatch.playing.t; for (let i = 0; i < 50; i++) DP.stepDispatch(atT, L, true); eq(DP.dispatch.playing.t, t0, 'на паузе строка идёт');
+    finish(atT);
+    eq(visit(atT), null, 'у поезда второй раз — не то');
+    eq(visit(atV), 'n2'); eq(visit(atT), 'n3'); eq(visit(atV), 'n4');
+    eq(visit(atV), 'n5', 'короткий вариант — следующим приходом к вехе');
+    eq(visit(atT), 'z1'); eq(visit(atV), 'z2a');
+    eq(visit(atV), null, 'не сходил к кабине — второй заявки нет');
+    eq(visit(atT), null, 'у кабины — молча');
+    eq(visit(atV), 'z2b');
+    eq(visit(atT), null, 'стоп-кран не дёрнут');
+    DP.noteBrake(); eq(go(atT) && DP.dispatch.playing.scene.id, 'z3', 'после стоп-крана — терминал считает'); finish(atT);
+    eq(visit(atV), 'z4'); eq(visit(atT), 'z5'); eq(visit(atT), 'z6a'); eq(DP.journalLines().length, 0, 'журнал раньше срока');
+    eq(visit(atV), 'z6b');
+    eq(DP.journalLines()[0], SC.JOURNAL_ZAOCHNO, 'строки журнала нет');
+    eq(visit(atV), null); eq(visit(atT), null, 'после — тишина');
+    eq(played.join(), 'n1,n2,n3,n4,n5,z1,z2a,z2b,z3,z4,z5,z6a,z6b');
+    // сохранение
+    const saved = JSON.parse(JSON.stringify(DP.saveDispatch()));
+    DP._resetDispatch(); eq(DP.journalLines().length, 0);
+    DP.loadDispatch(saved); eq(DP.journalLines().length, 1, 'сохранение потеряло «Заочно»');
+    DP._resetDispatch();
+  });
+  test('канал: серия обменов — «Пифос», когда ложишься; «Пойду», если постоять у выхода; «Развилка» у камня, и ответа на «ты тут?» нет', () => {
+    DP._resetDispatch(); DP._resetAnchors();
+    const L = LC.locations, at = id => { const l = L.find(q => q.id === id); return { x: l.x + l.w / 2, y: l.y + l.h + 20 }; };
+    const far = { x: 100, y: 100 };
+    const startAt = (here, still = false, n = 400) => { let ev = null; for (let i = 0; i < n; i++) { ev = DP.stepDispatch(here, L, false, still); if (ev && ev.start) return ev.start.id; } return null; };
+    const finish = here => { let n = 0; while (DP.isPlaying() && n++ < 30000) DP.stepDispatch(here, L); };
+    DP.stepDispatch(far, L);
+    eq(startAt(at('pithos'), false, 5), null, 'у пифоса без «лечь» — тихо');
+    DP.noteLie(); eq(startAt(at('pithos'), false, 5), 'p1', 'лёг — «Пифос»'); finish(at('pithos'));
+    DP.noteLie(); DP.stepDispatch(far, L); eq(startAt(at('pithos'), false, 5), null, '«Пифос» — раз');
+    DP.stepDispatch(far, L);
+    eq(startAt(at('exit'), false, 400), null, 'у выхода на ходу — тихо');
+    eq(startAt(at('exit'), true, 400), 'g1', 'постоял — «Пойду»'); finish(at('exit'));
+    DP.stepDispatch(far, L);
+    eq(startAt(at('fork_stone'), false, 5), 'f1', 'у камня — «Развилка»');
+    eq(DP.dispatch.playing.scene.lines.slice(-1)[0].join(':'), 's:иду.\n...\nты тут?', 'последнее слово — «ты тут?», ответа нет');
+    finish(at('fork_stone'));
+    assert(['p1', 'g1', 'f1'].every(id => DP.dispatch.done.has(id)));
+    const M = FSd.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+    assert(/dispatchPlaying\(\)\) pithosMenuWait = true/.test(M), 'меню пифоса не ждёт конца обмена');
+    DP._resetDispatch();
+  });
+  test('канал: щелчок — допечатать реплику терминала, ещё щелчок — дальше; Enter перехвачен до «осмотреть»; журнал терминала читает канал', () => {
+    DP._resetDispatch(); DP._resetAnchors();
+    const L = LC.locations, vh = L.find(l => l.id === 'dispatch_post'), atV = { x: vh.x + vh.w / 2, y: vh.y + vh.h + 20 };
+    DP.loadDispatch({ done: ['n1'], flags: ['talkedOut'] });
+    let ev = null; for (let i = 0; i < 3 && !(ev && ev.start); i++) ev = DP.stepDispatch(atV, L);
+    eq(ev.start.id, 'n2');
+    DP.skipLine();                                     // «машинист велел доложить» → «говори.»
+    eq(DP.dispatch.playing.i, 1); eq(DP.typedOf(DP.dispatch.playing), 0, 'терминал не печатается');
+    DP.skipLine(); eq(DP.dispatch.playing.i, 1, 'первый щелчок — допечатать'); eq(DP.typedOf(DP.dispatch.playing), 'говори.'.length);
+    DP.skipLine(); eq(DP.dispatch.playing.i, 2, 'второй — дальше');
+    DP._resetDispatch();
+    const M = FSd.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), T = FSd.readFileSync(new URL('../src/terminal/terminal.js', import.meta.url), 'utf8');
+    assert(/e\.key !== 'Enter'[\s\S]{0,200}stopPropagation\(\)[\s\S]{0,120}\}, true\)/.test(M), 'Enter не перехвачен');
+    assert(/journalLines\(\)/.test(T), 'журнал терминала не читает канал');
+    assert(/actionKey === 'train_brake'\) noteBrake\(\)/.test(M) && /'dialogue\.done'/.test(M), 'стоп-кран и конец беседы не слышны');
+  });
+}
+
+// ═══ МЯГКАЯ НИТЬ «КУДА ДАЛЬШЕ» (world/thread.js, actBoards.js; ROADMAP И7) ═══
+{
+  const TH = await imp('world/thread.js');
+  const TN = await imp('content/thread_notes.js');
+  const UL = await imp('content/ulitsa_db.js');
+  const DSC = await imp('world/disc.js');
+  const DL = await imp('content/dialogues.js');
+  const LC2 = await imp('world/locations.js');
+  const FSt = await import('fs');
+  test('нить: записка на каждое кольцо 1–9 — из следующего, с печатью места; без подписи; фигур и Беккета нет; на «ты» не зовут', () => {
+    for (let n = 1; n <= 9; n++) {
+      const N = TN.THREAD_NOTES[n];
+      assert(N && N.text && N.text.length > 20, `кольцо ${n}: записки нет`);
+      eq(N.to, n < 9 ? n + 1 : 'fire', `кольцо ${n}: не из следующего`);
+      assert(!/Старц|Старец|Лунн|Шут|\bSol\b|беккет|beckett|годо|godot/i.test(N.text), `кольцо ${n}: имя в тексте`);
+      assert(!/(^|[^а-яё])(ты|тебе|тебя|вы|вас|вам)([^а-яё]|$)/i.test(N.text), `кольцо ${n}: обращение к страннику`);
+      if (n < 9) assert(TH.stampOf(n).includes(UL.SEGMENTS[n].name), `кольцо ${n}: печать не следующего кольца`);
+    }
+  });
+  test('нить: побыл в кольце — лист летит снаружи и ложится перед странником; подобрал — входящая; одна на кольцо; был дальше — не летит; сохранение', () => {
+    TH._resetThread();
+    const p = DSC.trailPoint('south', DSC.ringD(3, 100)), pl = { x: Math.round(p.x) - 6, y: Math.round(p.y) - 23 };
+    eq(DSC.ringAt(pl.x + 6, pl.y + 23), 3, 'точка не в кольце 3');
+    let ev = null;
+    for (let i = 0; i < TH.STAY - 1; i++) TH.stepThread(pl, new Set());
+    assert(!TH.thread.note, 'долетело раньше срока');
+    TH.stepThread(pl, new Set());
+    assert(TH.thread.note && TH.thread.note.ring === 3, 'лист не полетел');
+    const N = TH.thread.note, start = TH.notePos(N);
+    assert(Math.hypot(start.x - N.x, start.y - N.y) > 100 && start.h > 40, 'лист не издалека и не сверху');
+    for (let i = 0; i < TH.FLY + 2 && !ev; i++) ev = TH.stepThread({ x: pl.x + 400, y: pl.y }, new Set());
+    assert(!ev && TH.thread.note, 'подобрался издалека');
+    ev = TH.stepThread({ x: N.x - 6, y: N.y - 10 }, new Set());
+    assert(!ev, 'подобрался, не сдвинувшись');
+    ev = TH.stepThread({ x: N.x - 6, y: N.y - 10, moving: true }, new Set());
+    assert(ev && ev.got === 3 && /кольцо 4 · восток · два очага/.test(ev.text), 'не подобрал или не та печать');
+    for (let i = 0; i < TH.STAY * 2; i++) TH.stepThread(pl, new Set());
+    assert(!TH.thread.note, 'вторая записка на то же кольцо');
+    const p5 = DSC.trailPoint('south', DSC.ringD(5, 100)), pl5 = { x: Math.round(p5.x) - 6, y: Math.round(p5.y) - 23 };
+    for (let i = 0; i < TH.STAY + 5; i++) TH.stepThread(pl5, new Set(['steamshadows:west']));
+    assert(!TH.thread.note && TH.thread.skipped.has(5), 'полетело, хотя в следующем кольце уже был');
+    eq(TH.incomingNotes().map(n => n.n).join(), '3', 'во входящих — лишнее');
+    for (let i = 0; i < 50; i++) TH.stepThread(pl, new Set(), true);
+    const saved = JSON.parse(JSON.stringify(TH.saveThread()));
+    TH._resetThread(); TH.loadThread(saved);
+    eq(TH.incomingNotes().map(n => n.n).join(), '3', 'входящие не сохранились');
+    assert(TH.thread.stay[3] >= TH.STAY && TH.thread.skipped.has(5), 'время в кольцах не сохранилось');
+    TH._resetThread();
+  });
+  test('нить: вторая встреча с W — свои реплики (до пяти строк) с загадкой на юг; выбирается, когда первый разговор прочитан; афиши актов у тропы колец 6–9', () => {
+    const lines = DL.dialogues.jester_home_second;
+    assert(lines && lines.length >= 3, 'второй встречи нет');
+    for (const t of lines) assert(t.split('\n').length <= 5, 'реплика длиннее пяти строк');
+    assert(/южной тропе/.test(lines.join(' ')) && /напишут/.test(lines.join(' ')), 'нет загадки-направления');
+    LC2.attachContent({}, DL.dialogues);                          // как в main.js
+    const jh = LC2.locations.find(l => l.id === 'jester_home');
+    assert(jh && jh.talkLinesSecond === lines, 'вторая встреча не подключена к месту');
+    TH._resetThread();
+    assert(!TH.readThrough('jester'), 'прочитан без чтения');
+    TH.noteReadThrough('jester');
+    assert(TH.readThrough('jester'), 'не запомнил');
+    TH._resetThread();
+    const U = FSt.readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8'), M = FSt.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+    assert(/talkLinesSecond && readThrough\(loc\.npc\)/.test(U), 'ui.js не выбирает вторую встречу');
+    assert(/noteReadThrough\(npc\)/.test(M) && /stepThread\(player/.test(M) && /thread: saveThread\(\)/.test(M) && /loadThread\(savedData\.thread\)/.test(M), 'main.js: нить не проведена');
+    const acts = LC2.locations.filter(l => /^act_\d$/.test(l.id));
+    eq(acts.map(l => l.id).sort().join(), 'act_6,act_7,act_8,act_9', 'афиши актов');
+    for (const a of acts) {
+      eq(DSC.ringAt(a.x + a.w / 2, a.y + a.h), +a.id.slice(4), `${a.id}: не в своём кольце`);
+      assert(/^Афиша у тропы/.test(a.look) && /АКТ/.test(a.look), `${a.id}: осмотр`);
+    }
+  });
+}
+
+// ═══ НАРОД МИРА, ВОЛНА I (world/folk.js; пул FOLK — content/world_folk.js) ═══
+{
+  const FK = await imp('world/folk.js');
+  const WF = await imp('content/world_folk.js');
+  const LC3 = await imp('world/locations.js');
+  const UA = await imp('world/useActions.js');
+  const HS = await imp('world/house.js');
+  const DSC_F = await imp('world/disc.js');
+  const WH = await imp('world/whisper.js');
+  test('народ мира: голоса стоят у табличек своих клеток, слова — по пулу (с правкой приёмки); подшивка канцелярии — все десять форм; ящик у дома — извещение', () => {
+    eq(FK.folk.voices.length, FK.VOICES.length, 'не все голоса нашли табличку: ' + FK.VOICES.filter(V => !FK.folk.voices.some(v => v.name === V.name)).map(V => V.name).join(', '));
+    for (const v of FK.folk.voices) {
+      const f = WF.FOLK.find(q => q.name.startsWith(v.name));
+      assert(f && f.type === 'голос', `${v.name}: не голос пула`);
+      if (!v.fix) eq(v.line, f.line.trim(), `${v.name}: слова не по пулу`);
+      if (v.ring) assert(v.at.streetSeg === v.ring && (v.at.streetSide || 'south') === v.side, `${v.name}: не своя клетка (${v.at.name})`);
+      assert(v.parts.length >= 1 && v.parts.join(' ') === v.line.replace(/\s+/g, ' '), `${v.name}: фразы потерялись`);
+    }
+    assert(/В красный полдень не показываю ничего/.test(FK.folk.voices.find(v => v.name === 'тень обелиска').line), 'тень обелиска: правка v3.5');
+    const office = LC3.locations.find(l => l.id === 'office');
+    eq(office.useAction, 'office_files', 'у канцелярии нет подшивки');
+    const T = UA.useTexts.office_files.text;
+    for (const f of WF.FOLK.filter(q => q.type === 'форма' && !/снегопад|неявке/.test(q.name))) assert(T.includes(f.line.trim()), `в подшивке нет: ${f.name}`);
+    const loc = [...LC3.locations];
+    const home = HS.buildHouse(loc), box = loc.find(l => l.id === 'house_mailbox');
+    assert(home && box && box.x >= home.x + home.w, 'ящика у дома нет');
+    assert(box.look.includes('Приглашение: не направлялось'), 'в ящике не то');
+  });
+  test('народ мира, волна II: вещи пула встали в свои клетки, у каждой осмотр по сцене и действие; барабан выдаёт чужие просьбы по одной', () => {
+    const D3 = DSC_F;
+    for (const T of FK.THINGS) {
+      const l = LC3.locations.find(q => q.id === T.id);
+      assert(l, `${T.name}: не встала`);
+      eq(D3.ringAt(l.x + l.w / 2, l.y + l.h), T.ring, `${T.name}: не своё кольцо`);
+      assert(WF.FOLK.some(f => f.name.startsWith(T.name)), `${T.name}: нет в пуле`);
+      assert(l.look && l.look.length > 40, `${T.name}: осмотр`);
+      if (T.use) assert(UA.useTexts[T.id] && UA.useTexts[T.id].title && UA.useTexts[T.id].text, `${T.name}: действие`);
+      l.drawSelf(fakeCtx(), l, 0);
+    }
+    const a = UA.useTexts.folk_drum.text, b = UA.useTexts.folk_drum.text;
+    assert(a !== b && /пусть/.test(a), 'барабан: одна и та же просьба');
+    assert(/предъявителю\. в чём — устанавливается/.test(UA.useTexts.office_files.text), 'машинка: формула судьи');
+  });
+  test('народ мира: постоял у таблички — голос говорит по фразе; ушёл — замолк; снова — не сразу; ночные — только ночью', () => {
+    FK._resetFolk(); WH.clear();
+    const v = FK.folk.voices.find(q => q.name === 'соляные сады'), a = v.at;
+    const pl = { x: a.x + a.w / 2 - 6, y: a.y + a.h - 23 + 10, moving: false };
+    let got = null;
+    for (let i = 0; i < 120 && !got; i++) got = FK.stepFolk(pl, 1000 + i);
+    assert(got && got.name === 'соляные сады', 'голос не заговорил');
+    FK.stepFolk(pl, 2000);
+    eq(WH.whisperText(), v.parts[0], 'первая фраза не та');
+    WH.clear();
+    FK.stepFolk({ ...pl, x: pl.x + 400 }, 2001);
+    assert(!FK.folk.cur, 'ушёл — а голос всё говорит');
+    let again = null;
+    for (let i = 0; i < 200 && !again; i++) again = FK.stepFolk(pl, 3000 + i);
+    assert(!again, 'снова сразу');
+    const night = FK.folk.voices.find(q => q.night);
+    assert(night, 'нет ночного голоса');
+    FK._resetFolk(); WH.clear();
+  });
+}
+
+// ═══ КОСТЁР ШУТА У КОЛЬЦА ОГНЯ (world/jesterFire.js; WORLD_WEAVE §3½, DRAMATURGY IV) ═══
+{
+  const JFm = await imp('world/jesterFire.js');
+  const DJ = await imp('world/disc.js');
+  const LJ = await imp('world/locations.js');
+  const DLJ = await imp('content/dialogues.js');
+  const NMJ = await imp('world/names.js');
+  test('костёр Шута: у южной тропы, у кромки огня; W с колодой; разговор — свой', () => {
+    const l = LJ.locations.find(q => q.id === 'jester_fire');
+    assert(l && l.npc === 'jester' && JFm.FIRE, 'костра нет');
+    const d = DJ.warpedDist(JFm.FIRE.x, JFm.FIRE.y);
+    assert(d > DJ.RINGS_D - 50 && d < DJ.RINGS_D, `не перед кромкой огня: ${Math.round(d)}`);
+    assert(DJ.warpedDist(l.x + l.w / 2, l.y + l.h + 5 + 23) < DJ.RINGS_D + 6, 'к W не подойти — ноги у подхода в жару');
+    assert(DLJ.dialogues.jester_fire && DLJ.dialogues.jester_fire.length >= 2, 'разговора нет');
+    for (const tx of DLJ.dialogues.jester_fire) { assert(tx.split('\n').length <= 5, 'реплика длиннее пяти строк'); assert(!/пропуст|пройти|пусти/i.test(tx), 'о проходе — ни слова'); }
+  });
+  test('костёр Шута: огонь держит край наружу, обратно — всегда; попросил — отказ на вечер; сыграл, не попросив, — огонь лёг у дороги; «Не смей» — однажды', () => {
+    JFm._resetJesterFire();
+    const T = 1000;
+    const far = JFm.roadAt(DJ.RINGS_D + DJ.FIRE_W / 2), road = { x: far.x, y: far.y };
+    assert(JFm.fireBlocked(road.x, road.y, T), 'огонь у дороги не держит');
+    const before = JFm.roadAt(DJ.RINGS_D - 40);
+    assert(!JFm.fireBlocked(before.x, before.y, T), 'держит до огня');
+    JFm.JF.outside = true; assert(!JFm.fireBlocked(road.x, road.y, T), 'снаружи не пускает обратно'); JFm.JF.outside = false;
+    // застал рассвет в огне: глубже — нельзя, назад — можно
+    JFm.JF.curD = DJ.RINGS_D + 60;
+    const deeper = JFm.roadAt(DJ.RINGS_D + 70), back = JFm.roadAt(DJ.RINGS_D + 50);
+    assert(JFm.fireBlocked(deeper.x, deeper.y, T) && !JFm.fireBlocked(back.x, back.y, T), 'в огне: наружу пускает или назад не пускает');
+    JFm.JF.curD = 0;
+    assert(/нельзя/.test(JFm.ask(T)) && /сказано/.test(JFm.ask(T)), 'отказ на вечер');
+    JFm.deal(T); const a = JFm.move(T);
+    assert(/Опять выиграл\. Не представляю, как у тебя это получается\./.test(a) && !/ложится/.test(a), 'попросил — а огонь лёг');
+    assert(JFm.fireBlocked(road.x, road.y, T), 'проход открыт после просьбы');
+    const T2 = T + 43200;                                         // следующие сутки
+    JFm.deal(T2); const y1 = JFm.yieldCard(T2);
+    assert(/Не смей\. Это — моя работа\./.test(y1) && /ложится/.test(y1), 'поддался: «Не смей» и огонь лёг');
+    assert(!JFm.fireBlocked(road.x, road.y, T2), 'проход у дороги не открылся');
+    assert(JFm.fireBlocked(road.x + 200, road.y, T2), 'открылся не только у дороги');
+    JFm.deal(T2); const y2 = JFm.yieldCard(T2);
+    assert(!/Не смей/.test(y2) && /Хватает/.test(y2), '«Не смей» — дважды');
+    assert(JFm.fireBlocked(road.x, road.y, T2 + 43200), 'проход не закрылся к следующим суткам');
+    const saved = JSON.parse(JSON.stringify(JFm.saveJesterFire()));
+    JFm._resetJesterFire(); JFm.loadJesterFire(saved);
+    assert(JFm.JF.caught && JFm.JF.games === 3 && !JFm.fireBlocked(road.x, road.y, T2), 'не сохранилось');
+    assert(/^Сбрасываешь туза\. (Он|W) смотрит/.test(JFm.yieldCard(T2)), 'имя до знакомства');
+    JFm._resetJesterFire();
+  });
+  const PHJ = await imp('world/physics.js');
+  test('костёр Шута: огонь лёг — проход ведёт по дороге: идущий прямо вниз выходит наружу, где бы ни ступил в проход', () => {
+    const T = 1000;
+    JFm._resetJesterFire(); JFm.deal(T); JFm.yieldCard(T);
+    PHJ.setTerrainBlock((x, y) => JFm.fireBlocked(x, y, T));
+    try {
+      for (const off of [-25, 0, 25]) {
+        JFm.JF.outside = false;
+        const s = JFm.roadAt(DJ.RINGS_D - 30), pl = { x: s.x - 6 + off, y: s.y - 23, moving: true };
+        for (let i = 0; i < 600 && !JFm.JF.outside; i++) { JFm.stepJesterFire(pl, T, false); PHJ.tryMove(pl, 0, 1.2, LJ.locations, {}); }
+        assert(JFm.JF.outside, `сдвиг ${off}: застрял в огне на ${Math.round(DJ.warpedDist(pl.x + 6, pl.y + 23))}`);
+      }
+    } finally { PHJ.setTerrainBlock(null); JFm._resetJesterFire(); }
+  });
+  test('пожарный щит № 1 — у выхода северной, восточной и западной дорог, перед огнём', () => {
+    const sh = LJ.locations.filter(l => /^fire_shield_/.test(l.id));
+    eq(sh.map(l => l.id).sort().join(), 'fire_shield_east,fire_shield_north,fire_shield_west', 'щиты');
+    for (const l of sh) {
+      const d = DJ.warpedDist(l.x + l.w / 2, l.y + l.h);
+      assert(d > DJ.RINGS_D - 120 && d < DJ.RINGS_D, `${l.id}: не перед огнём (${Math.round(d)})`);
+      assert(/ОТВЕТСТВЕННЫЙ: —/.test(l.look), `${l.id}: трафарет`);
+      l.drawSelf(fakeCtx(), l, 0);
+    }
+  });
+}
+
+// ═══ W ПЕРЕД ПАДЕНИЕМ (world/edgeJester.js; слово автора 26.11) ═══
+{
+  const EJm = await imp('world/edgeJester.js');
+  const BRm = await imp('world/brainrot.js');
+  const JFe = await imp('world/jesterFire.js');
+  test('W перед падением: за огнём, когда распад у края, — проступает и носится вокруг странника (без окна, одна реплика над головой); отпустило — убегает; раз на спуск', () => {
+    EJm.resetEdgeJester(); JFe._resetJesterFire();
+    const pl = { x: 1000, y: 1000, dir: 1 };
+    BRm._setLevel(90);
+    assert(!EJm.stepEdgeJester(pl) && !EJm.EJ.phase, 'встретил внутри огня');
+    JFe.JF.outside = true; BRm._setLevel(60);
+    EJm.stepEdgeJester(pl); assert(!EJm.EJ.phase, 'встретил рано');
+    BRm._setLevel(85);
+    EJm.stepEdgeJester(pl); eq(EJm.EJ.phase, 'in', 'не проступил');
+    let minD = 1e9, maxD = 0, turns = 0, prevDir = EJm.EJ.dir, said = 0, shown = 0;
+    for (let i = 0; i < 600; i++) {
+      const ev = EJm.stepEdgeJester(pl);
+      assert(!ev || (ev.say === EJm.SAY && Object.keys(ev).length === 1), 'открыл окно');
+      if (ev) said++;
+      const L = EJm.edgeJesterLine();
+      if (L) { shown++; assert(L.text === EJm.SAY && L.a > 0 && L.a <= 1 && Math.abs(L.x - EJm.EJ.x) < 1, 'реплика не над W'); }
+      const d = Math.hypot(EJm.EJ.x - pl.x, (EJm.EJ.y - pl.y) * 2);
+      if (i > 60) { minD = Math.min(minD, d); maxD = Math.max(maxD, d); }
+      if (EJm.EJ.dir !== prevDir) { turns++; prevDir = EJm.EJ.dir; }
+    }
+    eq(EJm.EJ.phase, 'run', 'не бегает');
+    assert(minD > 8 && maxD < 160 && turns >= 6, `не носится вокруг: ${Math.round(minD)}…${Math.round(maxD)}, разворотов ${turns}`);
+    const at = EJm.edgeJesterAt(); assert(at && at.moving === true, 'бегает — а рисуется стоя');
+    eq(said, 1, 'реплика — не одна за спуск'); assert(shown > 120 && shown < 300, `реплика держится ${shown} кадров`);
+    eq(EJm.SAY, 'Ещё кружок.\nНе оглядывайся.', 'реплика (текст автора 28.11)');
+    assert(!EJm.edgeJesterLine(), 'реплика висит после своего окна');
+    BRm._setLevel(40); EJm.stepEdgeJester(pl); eq(EJm.EJ.phase, 'out', 'отпустило — не убегает');
+    for (let i = 0; i < 120; i++) EJm.stepEdgeJester(pl);
+    assert(!EJm.EJ.phase && EJm.edgeJesterAlpha() === 0, 'не ушёл');
+    BRm._setLevel(85); EJm.stepEdgeJester(pl); assert(!EJm.EJ.phase, 'дважды за спуск');
+    BRm._setLevel(10); EJm.stepEdgeJester(pl); BRm._setLevel(85); EJm.stepEdgeJester(pl);
+    eq(EJm.EJ.phase, 'in', 'после того как отпустило — не встретил снова');
+    EJm.resetEdgeJester(); JFe._resetJesterFire(); BRm._setLevel(0);
+  });
+}
+
+// ═══ БАРЬЕРЫ КРАЯ (world/edgeBarrier.js; выход к пустыням — выдаётся) ═══
+{
+  const EB = await imp('world/edgeBarrier.js');
+  const DC = await imp('world/disc.js');
+  EB._resetBarrier();
+  test('барьеры: полоса на кромке RINGS_D блокирует, у дорог — нет, после открытия — нет', () => {
+    const p = DC.trailPoint('north', DC.RINGS_D);
+    assert(!EB.barrierBlocked(p.x, p.y), 'у дороги блокирует');
+    const P = DC.rimPerim(DC.RINGS_D);
+    let farPt = null;
+    for (const frac of [0.03, 0.15, 0.37, 0.63, 0.87]) {
+      const pt = DC.rimPoint(P * frac, DC.RINGS_D);
+      if (EB.barrierBlocked(pt.x, pt.y)) { farPt = pt; break; }
+    }
+    assert(farPt, 'в стороне от дороги не блокирует ни одна точка');
+    const hint = EB.barrierHint(farPt.x, farPt.y);
+    assert(hint && hint.length > 5, 'подсказка пуста');
+    const cx = (DC.TOWN.x0 + DC.TOWN.x1) / 2, cy = (DC.TOWN.y0 + DC.TOWN.y1) / 2;
+    assert(!EB.barrierBlocked(cx, cy), 'в городке блокирует');
+    EB.setBarrierOpen(true);
+    assert(!EB.barrierBlocked(farPt.x, farPt.y), 'после открытия всё ещё блокирует');
+    assert(!EB.barrierHint(farPt.x, farPt.y), 'подсказка после открытия');
+    EB._resetBarrier();
+  });
+  test('барьеры: save/load сохраняет флаг open', () => {
+    EB.setBarrierOpen(true);
+    const d = EB.saveBarrier();
+    EB._resetBarrier();
+    assert(!EB.barrierOpen(), 'после сброса всё ещё открыто');
+    EB.loadBarrier(d);
+    assert(EB.barrierOpen(), 'не восстановилось');
+    EB._resetBarrier();
+  });
+  test('барьеры: по периметру — хотя бы 6 разных типов', () => {
+    const P = DC.rimPerim(DC.RINGS_D);
+    const types = new Set();
+    for (let s = 0; s < P; s += P / 128) {
+      const pt = DC.rimPoint(s, DC.RINGS_D);
+      const h = EB.barrierHint(pt.x, pt.y);
+      if (h) types.add(h.split('.')[0]);
+    }
+    assert(types.size >= 6, `только ${types.size} типов: ${[...types].join(', ')}`);
+    EB._resetBarrier();
+  });
+}
+
+// ═══ ЖИТЕЛИ ПУЛА FOLK (world/folkResidents.js; волна III, слово автора 28.11) ═══
+{
+  const FR = await imp('world/folkResidents.js');
+  const FT = await imp('content/folk_residents.js');
+  const LR = await imp('world/locations.js');
+  const UR = await imp('world/useActions.js');
+  const PSR = await imp('world/placeStamp.js');
+  const SKR = await imp('world/sky.js');
+  const DR = await imp('world/disc.js');
+  const res = () => LR.locations.filter(l => FR.RESIDENTS.some(S => S.id === l.id));
+  const WHERE = { folk_lamplighter: 'кольцо 6 · запад', folk_ferryman: 'кольцо 9 · юг', folk_lineman: 'кольцо 6 · равнина', folk_postwoman: 'кольцо 2 · юг',
+    folk_weather: 'кольцо 7 · равнина', folk_keykeeper: 'кольцо 4 · юг', folk_kiln: 'кольцо 1 · юг', folk_nilometer: 'кольцо 1 · юг', folk_translator: 'кольцо 3 · юг', folk_embankment: 'кольцо 9 · юг',
+    folk_garden: 'кольцо 3 · восток', folk_sweeper: 'кольцо 4 · восток', folk_examiner: 'кольцо 5 · восток', folk_border: 'кольцо 7 · восток', folk_neon: 'кольцо 8 · восток',
+    folk_lostfound: 'городок', folk_prompter: 'городок', folk_beacon: 'городок' };
+  let T_DAY = 0, T_NIGHT = 0;
+  for (let k = 0; k < 43200; k += 300) { const n = SKR.skyAt(SKR.phaseAt(k)).name; if (n === 'день' && !T_DAY) T_DAY = k || 1; if (n === 'ночь' && !T_NIGHT) T_NIGHT = k; }
+  test('жители: восемнадцать мест и переписчик без места — каждый в своей клетке, с разговором, осмотром и рисунком днём и ночью', () => {
+    const L = res();
+    eq(L.length, FR.RESIDENTS.length, 'не все встали');
+    eq(L.length, 18, 'жителей с местом');
+    for (const l of L) {
+      assert(PSR.placeStamp(l).startsWith(WHERE[l.id] || '?'), `${l.id}: не там — ${PSR.placeStamp(l)}`);
+      assert(l.npc === l.id && l.talkLines && l.talkLines.length >= 1, `${l.id}: разговора нет`);
+      for (const tx of l.talkLines) assert(tx.split('\n').length <= 5, `${l.id}: реплика длиннее пяти строк`);
+      assert(typeof l.look === 'string' && l.look.length > 40, `${l.id}: осмотра нет`);
+      for (const T of [T_DAY, T_NIGHT]) l.drawSelf(fakeCtx(), l, T);
+    }
+    FR.drawCensus(fakeCtx(), 0);
+  });
+  test('жители: Фонарщица — подержал лестницу: фонарь горит навсегда, второго не будет; сохраняется', () => {
+    FR._resetResidents();
+    const l = res().find(q => q.id === 'folk_lamplighter');
+    assert(!l.light.when() && /стремянка/.test(l.look), 'горит до лестницы');
+    assert(/чиркает единственной спичкой/.test(UR.useTexts.folk_lamplighter.text), 'не зажгла');
+    assert(l.light.when() && /Фонарь горит/.test(l.look), 'не горит');
+    assert(/Второго в этом году не будет/.test(UR.useTexts.folk_lamplighter.text), 'второй раз — снова');
+    const s = JSON.parse(JSON.stringify(FR.saveResidents())); FR._resetResidents(); FR.loadResidents(s);
+    assert(l.light.when(), 'не сохранилось');
+    FR._resetResidents();
+  });
+  test('жители: Обжигальщица — продиктовал: сохнет; на другие сутки — треснула, удовлетворена', () => {
+    FR._resetResidents();
+    const pl = { x: 0, y: 0, moving: true };
+    FR.stepResidents(pl, 1000, LR.locations);
+    assert(/клинышками/.test(UR.useTexts.folk_kiln.text), 'не записала');
+    assert(/сохнет/.test(UR.useTexts.folk_kiln.text), 'треснула в тот же день');
+    FR.stepResidents(pl, 1000 + 43200, LR.locations);
+    assert(/треснула/.test(UR.useTexts.folk_kiln.text) && FR.R.kilnDone === 1 && !FR.R.kiln, 'не треснула на другие сутки');
+    FR._resetResidents();
+  });
+  test('жители: Смотрительница сада — досмотрел разглаживание, не отходя, — пятнадцатый камень; ушёл — сначала', () => {
+    FR._resetResidents();
+    const l = res().find(q => q.id === 'folk_garden'), pl = { x: l.x + l.w / 2 - 6, y: l.y + l.h - 23 + 10, moving: false };
+    let said = null;
+    for (let i = 0; i < FR.GARDEN_SEE - 10; i++) FR.stepResidents(pl, 5000 + i, LR.locations);
+    pl.moving = true; FR.stepResidents(pl, 9000, LR.locations); pl.moving = false;
+    assert(!FR.R.garden && FR.R.gardenT === 0, 'шаг не сбросил');
+    for (let i = 0; i < FR.GARDEN_SEE + 2; i++) for (const e of FR.stepResidents(pl, 10000 + i, LR.locations)) if (e.say) said = e.say;
+    assert(FR.R.garden && /в её чернильнице/.test(said) && /Пятнадцатый/.test(l.look), 'камня нет');
+    FR._resetResidents();
+  });
+  test('жители: Экзаменатор — билет; рано — рано; просидел над листом — печать «ДОПУЩЕН К СЛУЖБЕ»', () => {
+    FR._resetResidents();
+    const l = res().find(q => q.id === 'folk_examiner'), pl = { x: l.x + l.w / 2 - 6, y: l.y + l.h - 23 + 8, moving: false };
+    assert(/Билет/.test(UR.useTexts.folk_examiner.text), 'билета нет');
+    assert(/рано/.test(UR.useTexts.folk_examiner.text), 'печать сразу');
+    for (let i = 0; i < FR.EXAM_SIT; i++) FR.stepResidents(pl, 20000 + i, LR.locations);
+    assert(/ДОПУЩЕН К СЛУЖБЕ/.test(UR.useTexts.folk_examiner.text), 'печати нет');
+    FR._resetResidents();
+  });
+  test('жители: Переписчик — раз на кольцо, постоял: за спиной «Перепись. Вы дома?»; дальше место словами описи', () => {
+    FR._resetResidents();
+    const p3 = DR.trailPoint('south', (DR.RING_EDGE[2] + DR.RING_EDGE[3]) / 2), p4 = DR.trailPoint('south', (DR.RING_EDGE[3] + DR.RING_EDGE[4]) / 2);
+    const run = (p, n, t0) => { const pl = { x: p.x - 6 + 40, y: p.y - 23, moving: false, face: 'S' }, out = []; for (let i = 0; i < n; i++) for (const e of FR.stepResidents(pl, t0 + i, [])) if (e.say) out.push(e.say); return out; };
+    let s = run(p3, FR.CENSUS_STILL + 400, 30000);
+    assert(s.length === 2 && /Перепись\. Вы дома\?/.test(s[0]) && /Вы у меня один/.test(s[1]), `первый раз: ${s.join(' | ')}`);
+    assert(!run(p3, FR.CENSUS_STILL + 400, 40000).length, 'то же кольцо — снова');
+    s = run(p4, FR.CENSUS_STILL + 400, 50000);
+    assert(s.length === 2 && /Кольцо 4 · юг · два очага\.\s+Адрес — дорога\. Сходится\./.test(s[1]), `второй раз: ${s.join(' | ')}`);
+    FR._resetResidents();
+  });
+  test('жители: нилометр — локти прописью, уровень — сколько смотрел на юг; граница — чашка со своей стороны; суфлёр — найденное', () => {
+    FR._resetResidents();
+    eq(FT.cubits(1), 'один локоть'); eq(FT.cubits(3), 'три локтя'); eq(FT.cubits(7), 'семь локтей');
+    const nl = res().find(q => q.id === 'folk_nilometer');
+    assert(/^Уровень — один локоть памяти\./.test(nl.talkLines[0]), nl.talkLines[0]);
+    FR.R.south = 6 * 3600; assert(/семь локтей памяти/.test(nl.talkLines[0]), 'уровень не поднялся');
+    const b = res().find(q => q.id === 'folk_border');
+    FR.stepResidents({ x: b.x - 30, y: b.y, moving: true }, T_DAY, LR.locations);
+    assert(/Флаги ещё подняты/.test(UR.useTexts.folk_border.text), 'чай днём');
+    FR.stepResidents({ x: b.x - 30, y: b.y, moving: true }, T_NIGHT, LR.locations);
+    assert(/Берёшь левую/.test(UR.useTexts.folk_border.text), 'не левая');
+    FR.stepResidents({ x: b.x + 40, y: b.y, moving: true }, T_NIGHT, LR.locations);
+    assert(/Берёшь правую/.test(UR.useTexts.folk_border.text), 'не правая');
+    assert(/пока нет/.test(UR.useTexts.folk_prompter.text) || /Это твоё/.test(UR.useTexts.folk_prompter.text), 'суфлёр молчит');
+    const bc = res().find(q => q.id === 'folk_beacon');
+    assert(bc.talkLinesSecond && /Не оборачивается/.test(bc.talkLinesSecond[0]), 'маячник говорит дважды');
+    FR._resetResidents();
+  });
+}
+
 const passed = results.filter(r => r.status === 'pass').length;
 const failed = results.filter(r => r.status === 'fail');
 console.log('\n── SYSTEMS TESTS ──');

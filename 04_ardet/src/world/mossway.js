@@ -4,12 +4,12 @@
 // пифосе»). Вход — пасхалка, не кнопка: ночью, если задержаться у пифоса дольше,
 // чем нужно, чтобы просто пройти мимо, он шепчет «...я мягче, чем числюсь...» —
 // раз за ночь; кто понял — ложится, кто не понял — узнает в другую ночь. После
-// шёпота у пифоса проявляется «ЛЕЧЬ», потом «УСНУТЬ» — вниз, в ход мха. Выход —
+// шёпота у пифоса проявляется «ЛЕЧЬ»: странник залезает, и лёжа — «УСНУТЬ» — вниз, в ход мха. Выход —
 // нора у подножия огня: кольцо «сейчас», юг, в шаге от кромки огня; она же спуск
 // (сцена, потом вниз). Сам ход и шаг по стуку сердца — world/underside.js.
 // ═══════════════════════════════════════
 import { under } from './underside.js';
-import { sayAt, hush } from './whisper.js';
+import { sayAt, hush, noteWhisperHeard } from './whisper.js';
 import { TOWN, RINGS, RINGS_D, ringD, ringAt } from './disc.js';
 
 const NI = '#0D0B0A', AS = '#8A8D8F', MG = '#3D4A3A';
@@ -66,7 +66,8 @@ export function buildMossway(locations) {
   if (pithos) {                                                         // у пифоса действие проявляется после шёпота
     pithos.useAction = 'pithos_lie';
     pithos.useShown = () => under.seen.has('pithos_whisper');
-    Object.defineProperty(pithos, 'useLabel', { get: () => (under.seen.has('pithos_lie') ? '<i>☾</i>УСНУТЬ' : '<i>☾</i>ЛЕЧЬ'), configurable: true, enumerable: true });
+    // «ЛЕЧЬ» всякий раз: фигура медленно залезает, и уже лёжа — «УСНУТЬ» (слово автора 23.11; world/pithosLie.js)
+    pithos.useLabel = '<i>☾</i>ЛЕЧЬ';
   }
   const b = burrowPlace(locations);
   burrow = { id: 'burrow', name: 'Нора у подножия огня', zone: 'street', x: b.x - 13, y: b.y - 11, w: 26, h: 11, look: LOOK, drawSelf: drawBurrow, useAction: 'burrow_down' };
@@ -77,14 +78,18 @@ export const burrowLoc = () => burrow;
 // ночью у пифоса: задержался дольше, чем нужно, чтобы просто пройти мимо, — шёпот;
 // раз за ночь (day — номер суток); днём у пифоса прежний шёпот
 let linger = 0, night = -1;
-export function stepMossway(p, isNight, day) {
+// looking: странник смотрит на мир; за бумагой задержка у пифоса ждёт (шёпот раз за ночь
+// не должен уйти под разговор)
+export function stepMossway(p, isNight, day, looking = true) {
   if (!pithos) return;
   if (isNight) hush.add('pithos'); else hush.delete('pithos');
+  if (!looking) return;
   const d = Math.hypot(p.x + 6 - (pithos.x + pithos.w / 2), p.y + 23 - (pithos.y + pithos.h));
   linger = isNight && !p.moving && d < 40 ? linger + 1 : 0;
   if (linger > 240 && night !== day && sayAt(MOSS_WHISPER, pithos.x + pithos.w / 2, pithos.y - 10)) {
     night = day;
     under.seen.add('pithos_whisper');
+    noteWhisperHeard('pithos_night', pithos);
   }
 }
 export function _resetMossway() { linger = 0; night = -1; }

@@ -4,9 +4,9 @@
 import { state } from '../core/state.js';
 import { events } from '../core/events.js';
 import { termDb } from '../content/terminal_db.js';
-import { getCollectedCount, getTotalCount } from '../world/lore.js';
-import { getSessionAge } from '../core/sessionMemory.js';
+import { getSessionAge, hasDash88, markDash88 } from '../core/sessionMemory.js';
 import { t } from '../core/time.js';
+import { journalLines } from '../world/dispatch.js';
 
 const termEl = document.getElementById('term');
 const inputEl = document.getElementById('ti');
@@ -18,7 +18,17 @@ let booted = false;
 
 // File aliases: the Cartesian ".demon" file lives under a distinct key;
 // read/cat demon and .demon resolve here.
-const FILE_ALIASES = { demon: 'demon_descartes', moss: 'moss_file', ardet: 'ardet_file' };
+const FILE_ALIASES = { demon: 'demon_descartes', moss: 'moss_file', ardet: 'ardet_file', 'поле': 'pole', field: 'pole', log: 'archivist_log', journal: 'archivist_log' };
+// журнал городка: запись #87 стоит, строка #88 пуста с первой минуты; прочерк в неё ставит
+// предъявитель сам, без условий и без подписи (BOOK §5: «движение V не существует»)
+function journalText() {
+  const base = termDb['archivist_log'].text;
+  const body = hasDash88()
+    ? base + '—\n> поставлен лично. подписи нет.'
+    : base + '\n> [строка пуста. ждёт. условий нет:\n>  journal 88]';
+  const more = journalLines();                                     // канал «странник — терминал»: «Заочно» (world/dispatch.js)
+  return more.length ? body + '\n' + more.join('\n') : body;
+}
 function fileEntry(rawName) {
   const stripped = rawName.replace(/^\./, '');
   const key = FILE_ALIASES[stripped] || stripped;
@@ -76,7 +86,8 @@ const commands = {
   map            — карта (повреждена)
   ping           — проверить связь
   mycelium       — статус сети
-  fortune        — пророчество
+  fortune        — изречение (выдаётся одно)
+  journal        — журнал городка (#87, #88)
   history        — история команд
   echo <text>    — эхо
   clear          — очистить экран
@@ -98,7 +109,7 @@ const commands = {
   .pizzeria_key  [найден под ковриком]
   .moss_weights  [мох обновляется]
   .cat_saucer    [третий этаж]
-  .archivist_log [запись #87]
+  .archivist_log [запись #${hasDash88() ? '88' : '87'}]
   .ardet         [вечно растёт]
   .observers     [требуется: осмотр всех четверых]
   .demiurge      [три гипотезы]
@@ -120,9 +131,7 @@ const commands = {
   .observers         [зашифрован]
   .demiurge          [три гипотезы]
   MAP.SYS            [ПОВРЕЖДЁН]
-  /secrets           [директория]
-
-[подсказка: .moss нельзя прочитать как файл — он читает тебя]`);
+  /secrets           [директория]`);
   },
 
   ls(args) { this.dir(args); },
@@ -132,7 +141,7 @@ const commands = {
     if (!name) { print('> использование: read <файл>', '#8b0000'); return; }
     const entry = fileEntry(name);
     if (entry) {
-      print(entry.text, entry.color);
+      print(entry === termDb['archivist_log'] ? journalText() : entry.text, entry.color);
       // Tell the rest of the game which file the player just opened —
       // some gates listen for specific keys (timbuktu, ishraq).
       const key = (FILE_ALIASES[name.replace(/^\./, '')] || name.replace(/^\./, ''));
@@ -150,8 +159,7 @@ const commands = {
 горит.
 
 [EOF not found]
-[файл не заканчивается]
-[файл — это и есть его горение]`, '#d4a017');
+[файл не заканчивается]`, '#d4a017');
       return;
     }
     if (args[0] === '.moss_weights') {
@@ -172,7 +180,7 @@ const commands = {
 
 ПЕРСОНАЖИ:
   archivist, moss, cat, you
-  jester, sol, elder, nocturnal
+  w, sol, elder, nocturnal
 
 МЫСЛИТЕЛИ:
   camus, borges, baudrillard, lovecraft
@@ -195,13 +203,12 @@ const commands = {
 
   status() {
     // Real numbers: session count from sessionMemory (the v2 key —
-    // the old 'ardet_visits' read always lied), fragments from the
-    // lore module, and session time from the frame counter.
+    // the old 'ardet_visits' read always lied) and session time from the
+    // frame counter. Счёт найденного наружу не печатается (слово автора 16.11).
     const visits = Math.max(1, getSessionAge());
     const mins = Math.floor(t / 3600);
     print(`СТАТУС СТРАННИКА:
   визит:     ${visits}
-  фрагменты: ${getCollectedCount()}/${getTotalCount()}
   в пути:    ${mins} мин
   состояние: ${state.current}
   огонь:     горит
@@ -222,7 +229,7 @@ quarter║      ║ highway
        ║   ↓ pit ↓      ║
        ╚════════════════╝
 
-[зоны открываются по мере прогресса]`, '#1a6b1a');
+[непройденные участки на карту не наносятся]`, '#1a6b1a');
   },
 
   ping() {
@@ -239,25 +246,38 @@ quarter║      ║ highway
 > подключено:   ты
 > протокол:     биохимический
 > latency:      4 млрд лет
-> загрузка:     ты грузишь его, не наоборот
 >
 > [мох видит этот пакет]`, '#5aff3a');
   },
 
   fortune() {
     const fortunes = [
-      'Рукописи не горят. Но переписка — да.',
-      'Мох помнит. Это и приговор, и утешение.',
-      'Кот наливает. Тебе. Даже если ты не здесь.',
-      'Ответ — в подвале. Вопрос — тоже.',
-      'Ты — не первый. Ты — не последний. Ты — ты.',
-      'Сизиф передаёт: KPI можно снизить.',
-      'Все пути ведут в Пиццерию. Не все — к столу.',
-      'Огонь не спрашивает разрешения, чтобы гореть.',
-      'Тишина — это пароль. Ты его уже ввёл.',
+      'Рукописи: не горят. Переписка: горит.',
+      'Всё учтено.',
+      'Кот наливает.',
+      'Ответ — в подвале.',
+      'Очерёдность: не первый, не последний. Личность: совпадает с предъявителем.',
+      'Передал: Сизиф. KPI можно снизить.',
+      'Все пути ведут в Пиццерию.',
+      'Разрешение на горение не запрашивалось. Горение продолжается.',
+      'Пароль принят. Ввод не зафиксирован.',
     ];
     print('> ' + fortunes[Math.floor(Math.random() * fortunes.length)], '#d4a017');
   },
+
+  // одна команда без проверок: прочерк в #88 (канон: третье письменное действие странника)
+  journal(args) {
+    const a = args[0];
+    if (a === '88' || a === '#88' || a === '--' || a === '—') {
+      if (hasDash88()) { print('> запись #88: —\n> стоит. второй не требуется.', '#8a8d8f'); return; }
+      markDash88();
+      print('> запись #88: —\n> поставлен: предъявителем, лично.\n> условий: нет. подписи: нет.\n> почерк: сверен', '#8a8d8f');
+      events.emit('terminal.dash88');
+      return;
+    }
+    print(journalText(), termDb['archivist_log'].color);
+  },
+  log(args) { this.journal(args); },
 
   history() {
     if (history.length === 0) { print('> ИСТОРИЯ ПУСТА', '#1a6b1a'); return; }
@@ -275,7 +295,6 @@ quarter║      ║ highway
   ardet() {
     print(`> ARDET — латынь — «ГОРИТ»
 >
-> Кто видит — тот видит.
 > Преимуществ не даёт.`, '#d4a017');
   },
 };
