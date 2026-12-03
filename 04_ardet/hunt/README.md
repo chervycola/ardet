@@ -56,6 +56,7 @@ node hunt/harness.mjs                       # локальная сборка, ?
 node hunt/harness.mjs --url <адрес игры>    # хостинг
 node hunt/harness.mjs --headed              # видимое окно — его и стримить
 node hunt/harness.mjs --serve 8790          # HTTP вместо stdin: одно действие на запрос
+node hunt/harness.mjs --size 1366x768 --dpr 2   # окно браузера и плотность экрана (по умолчанию 1280x720, 1)
 node hunt/act.mjs '{"do":"walk","dir":"up"}'  # клиент к --serve (порт — ARDET_PORT)
 ```
 
@@ -118,6 +119,25 @@ For anyone who lets a model roam ardet and streams it.
 | `README.md` | Этот устав охоты (русский и краткий английский) |
 | `harness.mjs` | Харнесс на Playwright: открывает игру с `?stream`, принимает действия построчным JSON, пишет скриншоты и `log.jsonl` в папку прогона |
 | `act.mjs` | Клиент к харнессу в режиме `--serve`: одно действие — одно наблюдение |
+| `sheet/` | Стенд: листы рисунков и план мира без браузера, настоящими рисунками игры (см. ниже) |
+
+## Стенд (`hunt/sheet/`)
+
+Не для охоты, а для работы над рисунком и расстановкой: посмотреть вещи рядом и мир сверху, не
+запуская игру. Нужен только Node; листы пишутся в `hunt-runs/sheet/`.
+
+```
+node hunt/sheet/sheet.mjs corner|fragments          # вещи поля: рисунок и он же «в земле»
+node hunt/sheet/sheet.mjs arch axial [south]        # постройки кольца и утварь дворов
+node hunt/sheet/sheet.mjs places [часть id]         # места со своим рисунком
+node hunt/sheet/plan.mjs disc [--marks]             # план диска (несколько минут)
+node hunt/sheet/plan.mjs cell axial:south --names   # клетка «кольцо:сторона» крупно
+node hunt/sheet/plan.mjs walk south                 # кадры 640×360 вдоль дороги, от городка к огню
+```
+
+Стенд рисует неподвижное: землю штрихом, дворы, места, постройки, деревья, приметы, ткань. Света,
+теней, погоды и печати в нём нет — за ними в харнесс (`--size ШxВ` и `--dpr` задают окно браузера).
+Мир стенд собирает сам, повторяя `main.js`; за совпадением следит тест в `test/systems.mjs`.
 
 Команды выше запускаются из папки игры `04_ardet/`. Папки прогонов (`hunt-runs/`) в git не
 попадают (`../.gitignore`). Отчёты двух проведённых охот — `../weave/hunt-01/`,

@@ -6,7 +6,9 @@
 // JSON (stdin → stdout) и ничего не знает о том, кто им управляет.
 //
 //   node hunt/harness.mjs [--url <адрес игры>] [--query <ещё в адрес>] [--out <папка прогона>] [--headed] [--serve <порт>]
+//                         [--size <ШxВ>] [--dpr <плотность экрана>]
 //   (--serve: вместо stdin — HTTP на 127.0.0.1, одно действие на запрос; клиент — hunt/act.mjs)
+//   (--size, --dpr: окно браузера, по умолчанию 1280x720 при плотности 1 — чтобы увидеть кадр в окне не 16:9)
 //
 // По умолчанию — локальная сборка build/index.html в режиме ?stream.
 // Каждая строка на вход — одно действие, на выход — одно наблюдение:
@@ -69,7 +71,9 @@ const browser = await chromium.launch({
   headless: !HEADED,
   ...(process.env.ARDET_CHROMIUM ? { executablePath: process.env.ARDET_CHROMIUM } : {}),
 });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const [VW, VH] = (/^\d+x\d+$/.test(arg('--size', '')) ? arg('--size') : '1280x720').split('x').map(Number);
+const DPR = Math.max(1, +arg('--dpr', 1) || 1);
+const page = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: DPR });
 page.on('pageerror', e => log({ pageerror: e.message }));
 
 await page.goto(URL_);
@@ -184,9 +188,9 @@ if (SERVE) {
       if (o.quit) { srv.close(); await browser.close(); process.exit(0); }
     });
   });
-  srv.listen(+SERVE, '127.0.0.1', async () => out({ ready: true, url: URL_, out: OUT, serve: +SERVE, ...(await observe()) }));
+  srv.listen(+SERVE, '127.0.0.1', async () => out({ ready: true, url: URL_, out: OUT, size: `${VW}x${VH}`, dpr: DPR, serve: +SERVE, ...(await observe()) }));
 } else {
-  out({ ready: true, url: URL_, out: OUT, ...(await observe()) });
+  out({ ready: true, url: URL_, out: OUT, size: `${VW}x${VH}`, dpr: DPR, ...(await observe()) });
   const rl = createInterface({ input: process.stdin });
   for await (const line of rl) {
     if (!line.trim()) continue;

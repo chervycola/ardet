@@ -1439,6 +1439,22 @@ setCtx(ctx);
   });
 }
 
+// ═══ СТЕНД (hunt/sheet): мир собирается так же, как в игре ═══
+{
+  const { readFileSync } = await import('node:fs');
+  const norm = s => s.replace(/\/\/.*$/gm, '').replace(/\s+/g, ' ').trim();
+  test('стенд собирает мир, как main.js: сборка в hunt/sheet/world.mjs — дословно та же, кроме двух строк хода', () => {
+    const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+    const stand = readFileSync(new URL('../hunt/sheet/world.mjs', import.meta.url), 'utf8');
+    const a = main.indexOf('attachContent(looks, dialogues);'), b = main.indexOf('buildTissue(', a);
+    assert(a > 0 && b > a, 'в main.js не найдена сборка мира');
+    const game = norm(norm(main.slice(a, main.indexOf('\n', b))).replace(/setTerrainBlock\(.*?\);/, '').replace(/setCapOff\(.*?\);/, ''));
+    const m = stand.match(/\/\/ >>> сборка мира[^\n]*\n([\s\S]*?)\/\/ <<< сборка мира/);
+    assert(m, 'в hunt/sheet/world.mjs не найдена сборка мира');
+    eq(norm(m[1]), game, 'сборка мира в стенде разошлась с main.js');
+  });
+}
+
 // ═══ ВЕЩЬ В ЗЕМЛЕ И НЕ КОПИИ (ткань поля — после рощ, полей и примет) ═══
 {
   const D = await imp('world/disc.js');
