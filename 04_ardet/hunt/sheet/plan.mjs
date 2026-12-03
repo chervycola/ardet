@@ -6,6 +6,7 @@
 //   node hunt/sheet/plan.mjs finds [--zoom 2]                  находки на своих местах — кусок мира вокруг каждой
 //   node hunt/sheet/plan.mjs at 7571,6901 [960x540]            кусок мира вокруг точки
 // Общее: --phase 0.62 (доля суток для света земли), --out <файл>. Пишет в hunt-runs/sheet/ (в git не идёт).
+// --pilot 1:south:1 — клетка по партитуре пилота расстановки (src/world/pilot.js): 1 — «собрано», 2 — «собрано и гуще».
 // Рисуется неподвижное (см. world.mjs): без света, теней, погоды и печати.
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -25,6 +26,10 @@ const NIGHT = '#0D0B0A', BONE = '#D9CFB8', ASH = '#8A8D8F', CIN = '#C23B2B';
 const FW = 640, FH = 360;
 const SIDE_RU = { north: 'север', plain: 'равнина', east: 'восток', south: 'юг', west: 'запад' };
 
+// пилот расстановки читает флаг при сборке мира — ставлю до неё; в имя листа — пометка
+const pilot = arg('--pilot', '');
+if (pilot) process.env.ARDET_PILOT = pilot;
+const PT = pilot ? '_p' + (pilot.match(/\d$/) || ['1'])[0] : '', PILOT_RU = pilot ? (/:2$/.test(pilot) ? ' · пилот: собрано и гуще' : ' · пилот: собрано') : '';
 const W = await import('./world.mjs');
 const { SEGMENTS } = await imp('content/ulitsa_db.js');
 const { D, locations, landmarks } = W;
@@ -94,8 +99,8 @@ if (mode === 'disc') {
     for (const l of landmarks) if (l.ring === n && l.side === side) tag(g, l.kind, Math.round((l.x - x0) / k) - 10, Math.round((l.gy - y0) / k) + 4, ASH);
   }
   box(g, 8, 26, Math.round(FW / k), Math.round(FH / k), BONE); tag(g, 'кадр', 12, 30);
-  tag(g, `${SEGMENTS[n - 1].name} · ${SIDE_RU[side]} — кольцо ${n} · 1:${k}`, 8, 8, BONE, 2);
-  const f = outOf(`cell_${SEGMENTS[n - 1].id}_${side}.png`); savePNG(out, f, 1, [13, 11, 10]); console.log(f, `${out.width}×${out.height} · ${sec()}`); report();
+  tag(g, `${SEGMENTS[n - 1].name} · ${SIDE_RU[side]} — кольцо ${n} · 1:${k}${PILOT_RU || (has('--asis') ? ' · как есть' : '')}`, 8, 8, BONE, 2);
+  const f = outOf(`cell_${SEGMENTS[n - 1].id}_${side}${PT}.png`); savePNG(out, f, 1, [13, 11, 10]); console.log(f, `${out.width}×${out.height} · ${sec()}`); report();
 } else if (mode === 'walk') {
   const side = what;
   if (!['south', 'north', 'east', 'west'].includes(side)) { console.error('проход: south | north | east | west'); process.exit(1); }
@@ -130,7 +135,7 @@ if (mode === 'disc') {
 } else if (mode === 'at') {
   const [x, y] = what.split(',').map(Number), [w, h] = (argv[2] && /^\d+x\d+$/.test(argv[2]) ? argv[2] : '960x540').split('x').map(Number);
   const cv = makeCanvas(w, h); W.drawWorld(cv, Math.round(x - w / 2), Math.round(y - h / 2), { phase });
-  const f = outOf(`at_${Math.round(x)}_${Math.round(y)}.png`); savePNG(cv, f, 1, [13, 11, 10]); console.log(f, sec()); report();
+  const f = outOf(`at_${Math.round(x)}_${Math.round(y)}${PT}.png`); savePNG(cv, f, 1, [13, 11, 10]); console.log(f, sec()); report();
 } else {
   console.error('plan.mjs disc | cell <кольцо:сторона> | walk <сторона> | finds | at <x,y> [ШxВ]');
   process.exit(1);

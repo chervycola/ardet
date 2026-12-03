@@ -13,6 +13,9 @@ import { ARCH_BY_RING } from '../sprites/arch/index.js';
 import { hash } from './draw.js';
 import { thing, wearOf, warmKind } from './things.js';
 import { idealRiver } from '../world/arteries.js';
+import { scoreOf, pilotScores, inLevel } from '../world/pilot.js';
+import { footprint, mudHouse, PLINTH } from '../sprites/traces.js';
+import { setExtraSolids } from '../world/physics.js';
 
 const NIGHT = [13, 11, 10], BONE = [217, 207, 184], ASH = [138, 141, 143];
 const MIST = [61, 74, 58], SEPIA = [58, 48, 38], SAND = [176, 162, 132];
@@ -188,6 +191,7 @@ export function prepareArchGround(ensembles, locations) {
     if (!members.length) continue;
     const ms = members.map(l => ({ x: l.archX, gy: l.archGy, w: l.w, h: l.h, name: l.name, loc: l }));
     ms.sort((a, b) => a.x - b.x);
+    const sc = scoreOf(e.ring + ':' + e.side);            // клетка по партитуре: двор ставит она (stageCell)
 
     // двор: фартуки перед постройками + перемычки между соседями
     const rects = ms.map(m => ({ x0: m.x - m.w / 2 - 8, y0: m.gy - 8, x1: m.x + m.w / 2 + 8, y1: m.gy + 22 }));
@@ -200,7 +204,7 @@ export function prepareArchGround(ensembles, locations) {
     // одинокий дом — с участком сбоку (утварь встаёт там, а не в простенке соседей); сторона —
     // прочь от тропы, если она рядом
     let plot = null;
-    if (ms.length === 1 && e.kind !== 'gate' && e.kind !== 'landmark') {
+    if (!sc && ms.length === 1 && e.kind !== 'gate' && e.kind !== 'landmark') {
       const m = ms[0], tr = e.trail;
       const dir = tr && Math.abs(tr.x - m.x) < m.w / 2 + 90 && Math.abs(tr.y - m.gy) < 120 ? (tr.x > m.x ? -1 : 1) : (hash(m.x, m.gy, 4.4) > 0.5 ? 1 : -1);
       plot = { dir, x0: dir > 0 ? m.x + m.w / 2 : m.x - m.w / 2 - 46, x1: dir > 0 ? m.x + m.w / 2 + 46 : m.x - m.w / 2 };
@@ -209,7 +213,7 @@ export function prepareArchGround(ensembles, locations) {
     // таблички сцены — на земле двора, если рядом
     const ss = (e.signs || []).map(id => byId.get(id)).filter(Boolean);
     const near = ss.filter(s => ms.some(m => Math.abs(s.x + 7 - m.x) < m.w / 2 + 90 && Math.abs(s.y + s.h - m.gy) < 110));
-    if (near.length && e.kind !== 'gate') {
+    if (!sc && near.length && e.kind !== 'gate') {
       const xs = near.map(s => s.x + s.w / 2), ys = near.map(s => s.y + s.h);
       rects.push({ x0: Math.min(...xs) - 12, y0: Math.min(...ys) - 6, x1: Math.max(...xs) + 12, y1: Math.max(...ys) + 8 });
     }
@@ -252,7 +256,9 @@ export function prepareArchGround(ensembles, locations) {
     const front = Math.max(...ms.map(m => m.gy)) + 24;
     const cx = (ms[0].x + ms[ms.length - 1].x) / 2;
     const tr = e.trail;
-    if (e.kind === 'gate' && tr) {
+    if (sc) {
+      for (const m of ms) paths.push([[m.x, m.gy + 3], [m.x, m.gy + 16]]);   // от порога — к пути перед фасадом
+    } else if (e.kind === 'gate' && tr) {
       for (const m of ms) {
         if (e.side === 'south' || e.side === 'north') {
           paths.push([[m.x, m.gy + 3], [m.x, m.gy + 12], [(m.x + tr.x) / 2, m.gy + 15], [tr.x, m.gy + 16]]);
@@ -285,12 +291,25 @@ export function prepareArchGround(ensembles, locations) {
     for (const m of ms) grow(m.x - m.w / 2 - 20, m.gy - 12, m.x + m.w / 2 + 24, m.gy + 30);
     x0 = Math.floor(x0); y0 = Math.floor(y0); x1 = Math.ceil(x1); y1 = Math.ceil(y1);
 
-    grounds.push({ e, st, g, ms, rects, patches, paths, x0, y0, x1, y1, canvas: null });
+    // клетка по партитуре: поля у дворов и прочее считают дворы по номеру в общем списке
+    // (archGroundRects) — держу прежнее число строк, чтобы за клеткой номера не съехали
+    let pad = 0;
+    if (sc) {
+      const msA = ms.map(m => (m.loc.archAsIs ? { ...m, x: m.loc.archAsIs.x, gy: m.loc.archAsIs.gy } : m)).sort((a, b) => a.x - b.x);
+      let slots = msA.length;
+      for (let i = 1; i < msA.length; i++) if (msA[i].x - msA[i].w / 2 - (msA[i - 1].x + msA[i - 1].w / 2) < 70) slots++;
+      if (msA.length === 1 && e.kind !== 'gate' && e.kind !== 'landmark') slots++;
+      const ssA = ss.map(s => (s.asIs ? { ...s, x: s.asIs.x, y: s.asIs.y } : s));
+      if (e.kind !== 'gate' && ssA.some(s => msA.some(m => Math.abs(s.x + 7 - m.x) < m.w / 2 + 90 && Math.abs(s.y + s.h - m.gy) < 110))) slots++;
+      pad = Math.max(0, slots - rects.length);
+    }
+    grounds.push({ e, st, g, ms, rects, patches, paths, x0, y0, x1, y1, canvas: null, pad });
 
     // у стены: сугроб / нанос / бурьян / обломки — после постройки
     for (const m of ms) m.loc.archFoot = footFor(m, st, g, ms.length);
 
     // забор: двор и посёлок — буквой П, калитка спереди по тропинке
+    if (sc) continue;                                     // стены, утварь и следы жилья — по партитуре
     if (st.fence && e.kind !== 'gate' && e.kind !== 'landmark') {
       // забор обходит весь мощёный двор, вместе с табличками сцены
       const yb = { x0: Math.min(...rects.map(r => r.x0)), x1: Math.max(...rects.map(r => r.x1)), y1: Math.max(...rects.map(r => r.y1)) };
@@ -305,6 +324,57 @@ export function prepareArchGround(ensembles, locations) {
   // что плавает — сверх утвари двора, у ворот раньше прочего: его видят, входя в клетку
   seas.sort((a, b) => (b.e.kind === 'gate') - (a.e.kind === 'gate'));
   for (const { e, S } of seas) wetFor(e, S, allBoxes, spots);
+  const solids = [];
+  for (const sc of pilotScores()) stageCell(sc, solids);
+  setExtraSolids(solids);
+}
+
+// ── клетка по партитуре (content/cells/*): полы, стены обломками, утварь по истории места,
+//    следы жилья и рядовые дома — туда, куда поставила партитура ──
+function stageCell(sc, solids) {
+  const [n, side] = sc.cell.split(':'), ring = +n, seg = SEGMENTS[ring - 1], st = STYLE[seg.id]?.[side];
+  if (!st) return;
+  const g = hex(seg.palette.ground), e = { id: 9000 + ring, ring, side, ringId: seg.id, kind: 'score' };
+  // мощёные площади: каждая — своим холстом
+  for (const f of sc.floors || []) {
+    if (!inLevel(sc, f)) continue;
+    const rects = [{ x0: f.x0, y0: f.y0, x1: f.x1, y1: f.y1 }];
+    grounds.push({ e, st: f.yard ? { ...st, yard: f.yard } : st, g, ms: [], rects, patches: [], paths: [], x0: f.x0 - 8, y0: f.y0 - 8, x1: f.x1 + 8, y1: f.y1 + 8, canvas: null });
+  }
+  // стены: отрезки кладки вдоль (y0 = y1) и вглубь (x0 = x1), кусками, с прорехами
+  const H = 16;
+  for (const w of sc.walls || []) {
+    if (!inLevel(sc, w)) continue;
+    const [ax, ay, bx, by] = w.run, style = w.style || st.fence || 'stone', gap = w.gap ?? 0.14;
+    if (ay === by) {
+      for (let x = ax; x < bx; x += 16) {
+        const len = Math.min(16, bx - x);
+        if (len < 3 || hash(x, ay, 7.7) < gap) continue;
+        const v = (hash(x, ay, 1.3) * 3) | 0;
+        archProps.push({ x: x + len / 2, gy: ay, w: len, h: H, draw(ctx) { const c = pieceCanvas(style, false, len, v); if (c) ctx.drawImage(c, x, ay - H); } });
+      }
+    } else {
+      for (let y = ay; y < by; y += 12) {
+        const len = Math.min(12, by - y);
+        if (len < 3 || hash(ax, y, 7.7) < gap) continue;
+        const v = (hash(ax, y, 2.1) * 3) | 0;
+        archProps.push({ x: ax, gy: y + len, w: 6, h: H + len, draw(ctx) { const c = pieceCanvas(style, true, len, v); if (c) ctx.drawImage(c, ax - 2, y - H); } });
+      }
+    }
+  }
+  // вещи: утварь стороны по имени, след дома (foot — зерно), рядовой дом (house — вид), постамент
+  const kinds = ARCH_BY_RING[seg.id]?.props?.[side] || [];
+  for (const p of sc.props || []) {
+    if (!inLevel(sc, p)) continue;
+    const K = p.foot != null ? footprint(p.foot) : p.house != null ? mudHouse(p.house) : p.name === PLINTH.name ? PLINTH : kinds.find(k => k.name === p.name);
+    if (!K) continue;
+    const { x, gy } = p;
+    const T = thing({ x, gy, w: K.w, h: K.h, draw: K.draw, live: K.live, fine: K.fine, name: K.name, kind: 'yard',
+      wear: wearOf({ ring, side, d: warpedDist(x, gy), seed: x * 31 + gy * 17 + e.id, yard: true, foot: st.drift === 'snow' ? 'snow' : st.drift === 'sand' ? 'sand' : 'yard' }) });
+    archProps.push({ x, gy, w: K.w, h: K.h, name: K.name, cell: sc.cell, kindDraw: K.draw, thing: T, draw: T.draw, score: true,
+      shadowDraw: K.shadow ? gg => K.shadow(gg, x, gy) : null });
+    if (K.house) solids.push({ x: x - K.w * 0.42, y: gy - 9, w: K.w * 0.84, h: 9 });   // дом стоит: основание твёрдое
+  }
 }
 
 // ── у стены ──
@@ -854,6 +924,7 @@ export function archGroundRects() {
   const out = [];
   for (const G of grounds) {
     for (const r of G.rects) out.push({ x0: r.x0 - 4, y0: r.y0 - 4, x1: r.x1 + 4, y1: r.y1 + 4 });
+    for (let i = 0; i < (G.pad || 0); i++) out.push({ x0: -4000, y0: -4000, x1: -4000, y1: -4000 });   // пустая строка за краем мира: только место в счёте
     for (const p of G.patches) if (!p.river) out.push({ x0: p.r.x0, y0: p.r.y0, x1: p.r.x1, y1: p.r.y1 });   // вода у реки — та же вода
   }
   return out;

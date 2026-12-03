@@ -19,6 +19,7 @@ import { blockedAt } from './routes.js';
 import { fieldAt } from './fields.js';
 import { buildSites } from './sites.js';
 import { waterNear, shorePlants } from './lake.js';
+import { pilotScores, inLevel } from './pilot.js';
 
 // виды: дуб, берёза, ель, сосна, кипарис, пальма, олива, бамбук, ива,
 // тополь, плодовое, городское (в решётке), сухое, пень, куст
@@ -114,7 +115,10 @@ const sm = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a)));
 // сеткой по 60, штампом от каждого места (дёшево на старте)
 const WG = 60, WGW = Math.ceil(WORLD_W / WG), WGH = Math.ceil(WORLD_H / WG);
 const NEAR_D = new Float32Array(WGW * WGH).fill(620);
-for (const S of buildSites()) {
+for (const S0 of buildSites()) {
+  // место, переставленное партитурой клетки (world/pilot.js), глушь считает по прежней точке:
+  // дикие рощи мира от пилота не сдвигаются
+  const S = { x: S0.px ?? S0.x, y: S0.py ?? S0.y };
   const cx = Math.floor(S.x / WG), cy = Math.floor(S.y / WG), R = Math.ceil(620 / WG);
   for (let j = Math.max(0, cy - R); j <= Math.min(WGH - 1, cy + R); j++) for (let i = Math.max(0, cx - R); i <= Math.min(WGW - 1, cx + R); i++) {
     const d = Math.hypot((i + 0.5) * WG - S.x, (j + 0.5) * WG - S.y), k = j * WGW + i;
@@ -284,6 +288,17 @@ export function buildFlora(skip = [], oases = []) {
     if (h01(p.x, k, 97) < 0.35) continue;
     const a = h01(p.x, k, 99) * Math.PI * 2;
     reed(p.x + Math.cos(a) * p.r * 1.25, p.y + Math.sin(a) * p.r * 0.6 + 1, h01(p.y, k, 101));
+  }
+  // 6) посаженное по партитуре клетки: дворовое дерево, пальмы у пилона — туда, куда поставлено;
+  //    дикое вплотную к посаженному уступает
+  for (const sc of pilotScores()) {
+    const [n, side] = sc.cell.split(':');
+    for (const t of sc.trees || []) {
+      if (!inLevel(sc, t)) continue;
+      const r = Math.max(3, SIZE[t.sp][0] * 0.32);
+      for (let i = flora.length - 1; i >= 0; i--) { const o = flora[i]; if (!o.planted && Math.abs(o.x - t.x) < o.r + r && Math.abs(o.gy - t.gy) < (o.r + r) * 0.6) flora.splice(i, 1); }
+      flora.push({ sp: t.sp, x: t.x, gy: t.gy, v: t.v ?? Math.floor(h01(t.x, t.gy, 61) * 6), ring: +n, side, snow: false, planted: true, r });
+    }
   }
   flora.sort((a, b) => a.gy - b.gy);
   for (const t of flora) {

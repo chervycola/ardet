@@ -60,6 +60,7 @@ import { landmarkBoxes } from '../world/landmarks.js';
 import { thing, wearOf, warmKind } from './things.js';
 import { FRAGMENTS } from '../sprites/fragments.js';
 import { waterNear } from '../world/lake.js';
+import { scoreOf } from '../world/pilot.js';
 const CELL = 150;
 const FRAME_X = 640, FRAME_Y = 360;   // «один кадр»: ближе — повтор видно
 // ткань не ложится на постройки, таблички и дворы
@@ -143,7 +144,7 @@ export function buildTissue(yard = []) {
     // не в поле (кроме заброшенного), не на примете, не под деревом
     if ((fieldAt(cx, c.wy)?.kind ?? 'fallow') !== 'fallow' || (fieldAt(c.wx, c.wy)?.kind ?? 'fallow') !== 'fallow') continue;
     if (lms.some(b => cx + 16 > b.x0 && cx - 16 < b.x1 && c.wy + 4 > b.y0 && c.wy - 30 < b.y1)) continue;
-    if (floraIn(cx - 18, c.wy - 8, cx + 18, c.wy + 8).length) continue;
+    if (floraIn(cx - 18, c.wy - 8, cx + 18, c.wy + 8).some(t => !t.planted)) continue;   // посаженное партитурой — после (ниже)
     // вид: первый по зерну, которого нет в кадре вокруг; нет такого — пусто
     const kinds = kindsOf(c.pr, c.side);
     if (!kinds.length) continue;
@@ -162,6 +163,16 @@ export function buildTissue(yard = []) {
     const key = Math.floor(cx / CELL) * 100000 + Math.floor(c.wy / CELL);
     if (!tgrid.has(key)) tgrid.set(key, []);
     tgrid.get(key).push(it);
+  }
+  // клетка по партитуре (world/pilot.js): ровной сыпи в ней нет — следы жилья ставит партитура
+  // у мест и старых путей (render/archground.js stageCell), между узлами пусто. Вид у соседей
+  // выбран выше, с прежней сыпью в счёте, — за пределами клетки ткань та же
+  for (let i = tissue.length - 1; i >= 0; i--) {
+    const it = tissue[i];
+    if (!scoreOf(it.ring + ':' + it.side)) continue;
+    tissue.splice(i, 1);
+    const L = tgrid.get(Math.floor((it.wx + 12) / CELL) * 100000 + Math.floor(it.wy / CELL));
+    if (L) L.splice(L.indexOf(it), 1);
   }
   return tissue;
 }

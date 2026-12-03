@@ -122,6 +122,10 @@ function road(st, u, v, hw, x, y, fire) {
       if (ih(Math.floor(u / 7), 3, 33) < 0.12) return 0;
       if (av > hw - 0.7) return ih(x >> 1, y >> 1, 35) < 0.5 ? O.trailEdge : 0;
       return ih(x, y, 37) < 0.05 ? O.pebble : O.path;
+    case 'trace':                                                    // след потерянного пути: читается кусками, чаще теряется
+      if (ih(Math.floor(u / 11), 3, 33) < 0.4) return 0;
+      if (av > hw - 0.7) return ih(x >> 1, y >> 1, 35) < 0.3 ? O.trailEdge : 0;
+      return O.path;
     case 'paved': {
       if (av > hw - 0.8) return O.kerb;
       const row = Math.floor((v + hw) / 3.6), uu = u / 5.2 + (row & 1) * 0.5, cell = Math.floor(uu);
@@ -288,10 +292,10 @@ function field(f, x, y, edge) {
 
 // буферы плитки: ближайшая линия своего слоя (числами — без мусора на каждую точку)
 const STAGES = [null, 'trail', 'paved', 'cobble', 'asphalt', 'highway', 'silk', 'caravan', 'winter', 'portage', 'rail', 'net',
-  'stream', 'aqueduct', 'canal', 'pipe', 'dry', 'arcade', 'poles', 'pylons', 'flyover', 'bed', 'street', 'lane', 'motorway', 'path'];
+  'stream', 'aqueduct', 'canal', 'pipe', 'dry', 'arcade', 'poles', 'pylons', 'flyover', 'bed', 'street', 'lane', 'motorway', 'path', 'trace'];
 const SCODE = Object.fromEntries(STAGES.map((s, i) => [s, i]));
 let N = 0, bD, bU, bV, bH, bF, bS;
-const LAYER = { river: 0, sky: 1, arc: 2, road: 3 };
+const LAYER = { river: 0, sky: 1, arc: 2, road: 3, way: 3 };   // way — старые пути и стёжки пилота расстановки: в слое дорог
 
 // штамп: x0, y0 — угол плитки; T — сторона; out — накладки (Uint8Array), cls — биты штриха (снимаем на мощёном)
 export function stampPaths(x0, y0, T, out, cls) {

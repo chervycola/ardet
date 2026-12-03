@@ -133,6 +133,7 @@ node hunt/sheet/sheet.mjs places [часть id]         # места со св�
 node hunt/sheet/plan.mjs disc [--marks]             # план диска (несколько минут)
 node hunt/sheet/plan.mjs cell axial:south --names   # клетка «кольцо:сторона» крупно
 node hunt/sheet/plan.mjs walk south                 # кадры 640×360 вдоль дороги, от городка к огню
+node hunt/sheet/plan.mjs cell axial:south --pilot 1:south:2   # клетка по партитуре пилота расстановки: 1 — «собрано», 2 — «гуще»
 ```
 
 Стенд рисует неподвижное: землю штрихом, дворы, места, постройки, деревья, приметы, ткань. Света,

@@ -69,6 +69,7 @@ function buildStreetLocations() {
         streetSeg: seg.n,
         streetKey: key, streetSite: sp.site,
       };
+      if (sp.ax != null) loc.asIs = { x: sp.ax - 7, y: sp.agy - 26 };   // пилот расстановки: прежняя точка — для счёта соседей
       if (sign.potemkin) loc.potemkinSign = sign;   // подделка: шов читается живьём
       if (sign.enter) {
         loc.useAction = sign.enter;             // вход-действие вместо оборота

@@ -18,6 +18,7 @@ import { ARCH_IDS } from '../content/arch_ids.js';
 import { PLACES, SIGN_PLACES } from '../content/places.js';
 import { TOWN, warpedDist, townDist, trailPoint } from './disc.js';
 import { SIDE_ORDER, sectorSpan, sectorPoint, sectorPointFast, sectorFrac, geoA, yearR, ringDepth, features, nearestIn, summitNear, cellAt, RING_YEARS, A_MIN, A_MAX, R_MIN, R_MAX } from './geoplace.js';
+import { scoreOf } from './pilot.js';
 
 export const SERIES = new Set(['стенд эвфемизма']);           // анфилада по кольцам — читается подряд вдоль дороги
 export const signKey = (seg, sign) => `${seg.id}:${sign.side || 'south'}:${sign.name}:${sign.x}`;
@@ -249,6 +250,16 @@ export function buildSites() {
       if (!moved) break;
     }
     for (const S of mine) if (!S.fixed) { putAR(S, S.a, S.r); keepIn(S); }
+    // пилот расстановки (world/pilot.js): место — там, где его вещи стоят по партитуре клетки;
+    // прежнее место — в px, py (лес считает глушь от прежних мест: вне клетки он не меняется)
+    const sc = scoreOf(c);
+    if (sc) for (const S of mine) {
+      const P = [...S.builds.map(it => sc.builds && sc.builds[it.key]), ...S.signs.map(it => sc.signs && sc.signs[it.key])].filter(Boolean);
+      if (!P.length) continue;
+      S.px = S.x; S.py = S.y;
+      S.x = P.reduce((a, p) => a + p.x, 0) / P.length; S.y = P.reduce((a, p) => a + p.gy, 0) / P.length;
+      const ar = toAR(side, S.x, S.y, n); S.a = ar.a; S.r = ar.r;
+    }
     sites.push(...mine);
   }
   sites.forEach((S, i) => { S.id = i; const m = sectorPoint(S.side, 0.5, ringDepth(S.ring, 0.5)); S.mx = m.x; S.my = m.y; });
@@ -259,6 +270,17 @@ export function buildSites() {
 // ── таблички места: сценой перед постройками (в поле — кучкой вокруг места); у дороги — по обочинам
 // табличка целиком в своей клетке — и точка подхода перед ней (ноги странника), чтобы не шагнуть в соседнее кольцо
 const inCell = (S, x, gy) => cellAt(x, gy) === S.cell && cellAt(x, gy - 13) === S.cell && cellAt(x - 7, gy) === S.cell && cellAt(x + 7, gy) === S.cell && cellAt(x, gy + 28) === S.cell;
+// пилот расстановки: табличка — там, где её ставит партитура клетки
+// пилот расстановки (world/pilot.js): место таблички считается как прежде — по прежней точке места,
+// и в счёт занятого идёт прежнее (остальной мир от партитуры не сдвигается); итог подменяется:
+// табличка встаёт, куда её ставит партитура, а без строки в ней — переезжает вместе с местом.
+// Прежняя точка остаётся в ax, agy — для тех, кто считает соседей
+const scored = (S, it, spot) => {
+  const sc = scoreOf(S.cell), p = sc && sc.signs && sc.signs[it.key];
+  if (p) return { x: Math.round(p.x), gy: Math.round(p.gy), ax: spot.x, agy: spot.gy };
+  if (S.px != null) return { x: spot.x + Math.round(S.x - S.px), gy: spot.gy + Math.round(S.y - S.py), ax: spot.x, agy: spot.gy };
+  return spot;
+};
 export function signSpots() {
   const out = new Map(), F = features(), sites = buildSites();
   const taken = [];
@@ -278,11 +300,11 @@ export function signSpots() {
         }
         // совсем тесно — в стороне от дороги, поперёк неё
         if (!spot) { const p = trailPoint(S.side, S.d), ns = S.side === 'south' || S.side === 'north'; spot = { x: Math.round(p.x + (ns ? 60 : 0)), gy: Math.round(p.y + (ns ? 0 : -40)) }; }
-        taken.push(spot); out.set(it.key, { ...spot, site: S.id });
+        taken.push(spot); out.set(it.key, { ...scored(S, it, spot), site: S.id });
       });
       continue;
     }
-    const cx = S.x, cy = S.y + (S.builds.length ? 30 : 0);
+    const cx = S.px ?? S.x, cy = (S.py ?? S.y) + (S.builds.length ? 30 : 0);
     const cands = [];
     for (const dx of [0, -34, 34, -68, 68, -102, 102, -136, 136, -170, 170]) for (const dy of [0, 26, -26, 52, -52, 78]) cands.push({ dx, dy, s: Math.abs(dx) + Math.abs(dy) * 1.4 + hs(S.id + ':' + dx + ':' + dy) * 6 });
     cands.sort((p, q) => p.s - q.s);
@@ -300,7 +322,7 @@ export function signSpots() {
       }
       for (let k = 0; !spot && k < 20; k++) { const x = Math.round(S.mx + (k % 5 - 2) * 30), gy = Math.round(S.my + (Math.floor(k / 5) - 2) * 36); if (!clash(x, gy)) spot = { x, gy }; }
       if (!spot) spot = { x: Math.round(S.mx), gy: Math.round(S.my) };
-      taken.push(spot); out.set(it.key, { ...spot, site: S.id });
+      taken.push(spot); out.set(it.key, { ...scored(S, it, spot), site: S.id });
     }
   }
   return out;

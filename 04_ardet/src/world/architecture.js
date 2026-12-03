@@ -20,6 +20,7 @@ import { ARCH_WALLS } from '../content/arch_walls.js';
 import { hiddenInscriptions } from './inscriptions.js';
 import { useTexts } from './useActions.js';
 import { ARCH_IDS } from '../content/arch_ids.js';
+import { scoreOf } from './pilot.js';
 
 const BAND_MARGIN = 36;   // основание — вне шашки на рваной границе колец
 const GAP = 10;           // между постройками
@@ -216,6 +217,9 @@ const roadNear = (side, x, y) => {
 // доминанта — своим ансамблем, прочие — дворами по три; у дороги (заставы) — воротами
 export function buildEnsembles(signs = []) {
   const buildings = [], ensembles = [];
+  // пилот расстановки (world/pilot.js): раскладка считается по прежним точкам — табличек, мест и
+  // построек, — чтобы остальной мир от партитуры клетки не сдвигался; итог подменяется в конце
+  signs = signs.map(s => (s.asIs ? { ...s, x: s.asIs.x, y: s.asIs.y } : s));
   const byKey = new Map(signs.filter(s => s.streetKey).map(s => [s.streetKey, s]));
   const add = (n, side, kind, members, extra = {}) => {
     if (!members.length) return;
@@ -226,7 +230,7 @@ export function buildEnsembles(signs = []) {
       idx.push(buildings.length);
       const k = m.copy.nth || 1;
       buildings.push({ x: m.x, gy: m.gy, w: m.w, h: m.h, kind: m.kind, draw: (k > 2 && m.kind.draw3) || (k > 1 && m.kind.draw2) || m.kind.draw, name: m.kind.name,
-        ring: n, side, ens: id, nth: k, look: own(ARCH_LOOKS, seg.id, side, m.kind.name, k) || null, site: extra.site ?? null });
+        ring: n, side, ens: id, nth: k, look: own(ARCH_LOOKS, seg.id, side, m.kind.name, k) || null, site: extra.site ?? null, key: m.copy.key });
     }
     ensembles.push({ id, ring: n, ringId: seg.id, side, kind, members: idx, ...extra });
   };
@@ -237,7 +241,7 @@ export function buildEnsembles(signs = []) {
     const scene = S.signs.map(it => byKey.get(it.key)).filter(Boolean);
     const anchor = scene.length
       ? { x: scene.reduce((a, l) => a + l.x + l.w / 2, 0) / scene.length, gy: Math.min(...scene.map(l => l.y + l.h)) - 6, pref: -40 }
-      : { x: S.x, gy: S.y, pref: 0 };
+      : { x: S.px ?? S.x, gy: S.py ?? S.y, pref: 0 };
     const copies = S.builds.slice().sort((p, q) => (q.kind.landmark ? 1 : 0) - (p.kind.landmark ? 1 : 0) || (q.kind.w * q.kind.h - p.kind.w * p.kind.h) || (p.nth - q.nth));
     // в неоне панельки двойняшки — микрорайон одинаковых домов; на узкой диагонали — ближе к шву колец
     const twins = seg.id === 'neon' && copies.filter(c => c.name === 'панельная девятиэтажка').length > 1;
@@ -263,6 +267,10 @@ export function buildEnsembles(signs = []) {
   // зеркал нет (слово автора 25.10, weave/ARCH_PLAN.md этап 2): свет у всех слева, повтор вида —
   // свой рисунок #2 (kind.draw2, по осмотру ключ#2) и своё зерно износа, а не отражение
   for (const b of buildings) b.flip = false;
+  for (const b of buildings) {
+    const sc = scoreOf(b.ring + ':' + b.side), p = sc && sc.builds && sc.builds[b.key];
+    if (p) { b.asIs = { x: b.x, gy: b.gy }; b.x = Math.round(p.x); b.gy = Math.round(p.gy); }
+  }
   return { buildings, ensembles };
 }
 
@@ -307,7 +315,7 @@ export function archLocations(decor) {
       id: `ar_${i}`, name: d.name, zone: 'street',
       x: Math.round(d.x - d.w / 2), y: Math.round(d.gy - d.h), w: d.w, h: d.h,
       look: d.look || d.name,
-      archDraw: d.draw, archX: Math.round(d.x), archGy: Math.round(d.gy),
+      archDraw: d.draw, archX: Math.round(d.x), archGy: Math.round(d.gy), archAsIs: d.asIs || null,
       archRing: d.ring, archSide: d.side, archEns: d.ens, archFlip: !!d.flip, archNth: d.nth || 1,
       archLife: (d.kind && ((d.nth > 2 && d.kind.life3) || (d.nth > 1 && d.kind.life2) || d.kind.life)) || null,   // у второго и третьего — своя (draw2/life2, draw3/life3)
       ...(around ? { useAction: around } : {}),

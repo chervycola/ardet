@@ -45,6 +45,9 @@ function hits(x, y, b) {
 // глубокая вода пруда (world/landforms.js) — не держит: ступни (x+6, y+23) в неё не ставятся;
 // кто уже в ней (сохранение, перенос), тому шаг — можно: выйти
 let terrainBlock = null;
+// твёрдые основания без места: рядовые дома клеток по партитуре (render/archground.js stageCell)
+const extraSolids = [];
+export function setExtraSolids(list) { extraSolids.length = 0; extraSolids.push(...list); }
 export function setTerrainBlock(fn) { terrainBlock = typeof fn === 'function' ? fn : null; }
 export function isBlocked(nx, ny, locations, cur = null) {
   if (terrainBlock && terrainBlock(nx + 6, ny + 23) && !(cur && terrainBlock(cur.x + 6, cur.y + 23))) return true;
@@ -55,6 +58,7 @@ export function isBlocked(nx, ny, locations, cur = null) {
     if (l.solidBox && cur && hits(cur.x, cur.y, b)) continue;
     return true;
   }
+  for (const b of extraSolids) if (hits(nx, ny, b) && !(cur && hits(cur.x, cur.y, b))) return true;
   return false;
 }
 

@@ -21,6 +21,7 @@
 import { TOWN, RINGS, RINGS_D, RING_EDGE, FIRE_W, WORLD_W, WORLD_H, warpedDist, townDist, trailPoint, trailWind, rimPoint, rimPerim, rimFrac, ringOfD, ringD } from './disc.js';
 import { makeBlock, route, resample, freeNear, blockedAt } from './routes.js';
 import { sideAt } from './relief.js';
+import { pilotScores, inLevel } from './pilot.js';
 
 export const OUTER = RINGS_D + FIRE_W;
 const CX = (TOWN.x0 + TOWN.x1) / 2;
@@ -51,6 +52,7 @@ export const HW = {
   street: 5, lane: 4,                                         // улицы квартала городка: главные и переулки
   motorway: 7,                                                // брошенная трасса городка
   path: 2,                                                    // тропинка городка — к дальним местам
+  trace: 2,                                                   // след потерянного пути (пилот расстановки: world/pilot.js)
 };
 // на земле — по ней ходят; поднятое — проходишь понизу (на земле только тень)
 export const RAISED = new Set(['aqueduct', 'pipe', 'arcade', 'poles', 'pylons', 'flyover']);
@@ -397,8 +399,13 @@ export function buildArteries(boxes, feet = []) {
   for (const p of river.pts) p.ice = WATER.has(p.st) && p.d > RING_EDGE[2] && sideAt(p.x, p.y) === 'north';   // на севере вода стоит льдом
   // кольцевые дуги: D — середина кольца
   for (const A of ARCS) {
-    const D = A.D, ideal = arcIdeal(D, joint(B, roads[A.from], D, 1), joint(B, roads[A.to], D, -1), A.full);
-    const L = finish('arc', 'arc:' + A.id, route(B, ideal, { every: 220, pad: 90, smooth: 3, dist: townDist, slack: 70 }), () => A.id, { name: A.name });
+    // пилот расстановки: дуга в клетке идёт по партитуре; примыкание к дороге — заданной точкой, чтобы
+    // остальная дуга (замысел считается от концов) осталась прежней
+    const sc = pilotScores().find(q => q.arc && q.arc.id === A.id);
+    const D = A.D, ideal = arcIdeal(D, joint(B, roads[A.from], D, 1), sc && sc.arc.joint ? nearestOn(roads[A.to], sc.arc.joint) : joint(B, roads[A.to], D, -1), A.full);
+    let pts = route(B, ideal, { every: 220, pad: 90, smooth: 3, dist: townDist, slack: 70 });
+    if (sc) pts = scoreArc(pts, sc.arc);
+    const L = finish('arc', 'arc:' + A.id, pts, () => A.id, { name: A.name });
     for (const pair of A.seams) {
       const f = seamFrac(pair, D), p = rimAt(f, D), q = nearestXY(L, p.x, p.y);
       if (q) nodes.push({ x: q.x, y: q.y, road: A.name, pair });
@@ -412,6 +419,11 @@ export function buildArteries(boxes, feet = []) {
     const L = finish('sky', 'sky:' + side, pts, d => d > RINGS_D ? null : skyStage(d), { side, off });
     // опора не встаёт на постройку, двор и на поднятое русло (два акведука не скрещиваются — один обрушен)
     for (const p of L.pts) p.ok = !blockedAt(B, p.x, p.y) && !raisedRiverNear(river, p.x, p.y, 26);
+  }
+  // пилот расстановки: старые пути и стёжки клетки — руками, как линии городка; своя порода ('way'):
+  // поля, аллеи и приметы дорогой их не считают, жильё к ним не тянется
+  for (const sc of pilotScores()) for (const w of sc.ways || []) {
+    if (inLevel(sc, w)) finish('way', 'way:' + sc.cell + ':' + w.id, shapeLine(w.pts), () => w.st || 'path', { way: true });
   }
   // мосты: дорога (или дуга) переходит воду реки — мост своей эпохи
   for (const L of lines) {
@@ -445,6 +457,21 @@ export function buildArteries(boxes, feet = []) {
   return { lines, bridges, nodes, fords };
 }
 
+// пилот расстановки: хвост дуги — по партитуре, от точки входа в клетку до дороги; до входа
+// дуга прежняя точка в точку (длина s продолжается)
+function nearestOn(L, [x, y]) {
+  let best = L.pts[0], bd = Infinity;
+  for (const p of L.pts) { const e = Math.hypot(p.x - x, p.y - y); if (e < bd) { bd = e; best = p; } }
+  return { x: best.x, y: best.y };
+}
+function scoreArc(pts, arc) {
+  let i0 = 0, bd = Infinity;
+  pts.forEach((p, i) => { const e = Math.hypot(p.x - arc.from[0], p.y - arc.from[1]); if (e < bd) { bd = e; i0 = i; } });
+  const head = pts.slice(0, i0 + 1), h = head[head.length - 1], end = pts[pts.length - 1];
+  const tail = [...arc.pts.slice(0, -1).map(([x, y]) => ({ x, y })), { x: end.x, y: end.y }];
+  const shaped = resample(smoothPts(resample([{ x: h.x, y: h.y }, ...tail], 6), 4), 6);
+  return [...head, ...shaped.slice(1).map(p => ({ x: p.x, y: p.y, s: h.s + p.s }))];
+}
 function raisedRiverNear(river, x, y, r) {
   for (const { line, i } of segmentsIn(x - r, y - r, x + r, y + r)) {
     if (line !== river) continue;
