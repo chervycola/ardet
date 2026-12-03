@@ -1700,6 +1700,217 @@ setCtx(ctx);
   });
 }
 
+// ═══ АКТ ЗАДНИМ ЧИСЛОМ (world/noonAct.js; разбор KRZ: «Пропущенное — пересказом») ═══
+{
+  const RN = await imp('world/redNoon.js');
+  const NA = await imp('world/noonAct.js');
+  const PT = await imp('world/potemkin.js');
+  const CX = await imp('render/context.js');
+  const CN = await imp('sprites/locations/canon.js');
+  const { locations } = await imp('world/locations.js');
+  const fsA = await import('node:fs');
+  const ACT = d => `Полдень красный, ${d}. Состоялся. Продолжительность — минута. Канцелярия в час события не видела. Свидетели: прочерк.`;
+  // полдень суток day от шага from: жребий выпал, минута прошла
+  const noon = (from, day) => { RN.stepRedNoon(from, 0.20, day, () => 0.1); for (let i = from + 1; i <= from + 3601; i++) RN.stepRedNoon(i, 0.21, day, () => 0.9); };
+
+  test('акт о полдне: вывешен, когда минута прошла; видевшему и пропустившему — один и тот же, странника в нём нет', () => {
+    RN._reset(); RN.muteRedNoon(false); NA._resetActs();
+    eq(NA.actText(), null, 'акт без полдня');
+    RN.stepRedNoon(0, 0.20, 3, () => 0.1);
+    for (let i = 1; i <= 3600; i++) RN.stepRedNoon(i, 0.21, 3);
+    assert(RN.redNoon.k < 0.01, 'полдень к концу минуты не сошёл');
+    eq(RN.noonActs().length, 0, 'акт вывешен, пока минута идёт');
+    RN.stepRedNoon(3601, 0.21, 3);
+    eq(RN.noonActs().join(), '3', 'минута прошла — акта нет');
+    const seen = NA.actText();
+    eq(seen, `На доске у стены — акт: «${ACT('сутки четвёртые')}»`);
+    for (let i = 3602; i < 5000; i++) RN.stepRedNoon(i, 0.25, 3, () => 0);
+    eq(RN.noonActs().join(), '3', 'второй акт о тех же сутках');
+    // пропустивший: в доме и под землёй полдня не видно, минута идёт и там
+    RN._reset(); RN.muteRedNoon(true);
+    RN.stepRedNoon(0, 0.20, 3, () => 0.1);
+    for (let i = 1; i <= 3601; i++) { RN.stepRedNoon(i, 0.21, 3); assert(!RN.redNoon.active, 'под землёй полдень виден'); }
+    RN.muteRedNoon(false);
+    eq(NA.actText(), seen, 'акт у пропустившего — другой');
+    assert(!/странник|путник|пришедш/i.test(seen) && seen.includes('Свидетели: прочерк.'), 'акт называет странника');
+    // жребий не выпал — полдень как полдень, акта нет
+    RN._reset();
+    RN.stepRedNoon(0, 0.20, 5, () => 0.9);
+    for (let i = 1; i < 5000; i++) RN.stepRedNoon(i, 0.21, 5, () => 0.9);
+    eq(NA.actText(), null, 'акт о полдне, которого не было');
+    RN._reset();
+  });
+
+  test('акт о полдне: минута идёт во всех ветках шага — в мире, на сцене, в доме и под землёй (иначе пропущенный полдень не оставит акта)', () => {
+    const main = fsA.readFileSync(new URL('main.js', base), 'utf8');
+    for (const fn of ['stepFx', 'stepFxStage', 'stepFxHouse', 'stepFxUnder']) {
+      const a = main.indexOf(`\nfunction ${fn}(`), b = main.indexOf('\nfunction ', a + 10);
+      assert(a > 0 && b > a, `нет ветки шага ${fn}`);
+      const body = main.slice(a, b);
+      assert(body.includes('stepRedNoon(t, phaseAt(t), dayIndex(t))'), `${fn}: минута полдня не идёт`);
+      // доску видно только наверху; в доме, на сцене и под землёй акт вешают сразу
+      assert(body.includes(fn === 'stepFx' ? 'stepActs(actBoardSeen(camX, camY))' : 'stepActs(false)'), `${fn}: акт не вешают`);
+    }
+  });
+
+  test('акт о полдне: вешают не на глазах — пока доска в кадре, нового листа нет ни на ней, ни в осмотре; к началу захода записанное висит', () => {
+    const office = { id: 'office', name: 'Канцелярия', look: 'Окно №3.', x: 0, y: 0, w: 52, h: 46 };
+    try {
+      RN._reset(); NA._resetActs();
+      NA.stepActs(true);                                   // заход начался у доски: актов нет
+      eq(NA.actText(), null);
+      noon(0, 2);
+      eq(RN.noonActs().join(), '2', 'полдень не записан');
+      for (let i = 0; i < 600; i++) NA.stepActs(true);     // стоит и смотрит на доску
+      eq(NA.actText(), null, 'акт повесили на глазах');
+      eq(NA.actsOnBoard().fresh, null, 'листок появился на глазах');
+      eq(PT.lookText(office), office.look, 'акт в осмотре раньше, чем на доске');
+      NA.stepActs(false);                                  // отошёл (или в доме, на сцене, под землёй)
+      eq(NA.actsOnBoard().fresh, 2, 'акт не повесили, когда доски не видно');
+      NA.stepActs(true);
+      assert(PT.lookText(office).includes('Полдень красный, сутки третьи.'), 'вернулся — акта в осмотре нет');
+      // второй полдень, снова у доски: висит прежний, новый — когда отойдёт
+      noon(10000, 5);
+      NA.stepActs(true);
+      eq(NA.actsOnBoard().fresh, 2, 'второй акт повесили на глазах'); eq(NA.actsOnBoard().old.length, 0);
+      NA.stepActs(false);
+      eq(NA.actsOnBoard().fresh, 5); eq(NA.actsOnBoard().old.join(), '2');
+      // новый заход: записанное в сохранении уже висит, даже если заход начался у доски
+      const saved = JSON.parse(JSON.stringify(RN.saveNoon()));
+      RN._reset(); NA._resetActs(); RN.loadNoon(saved);
+      NA.stepActs(true);
+      eq(NA.actsOnBoard().fresh, 5, 'к началу захода акт не висит'); eq(NA.actsOnBoard().old.join(), '2');
+      eq(NA.BOARD.dx, 55); eq(NA.BOARD.dy, 23);            // доска в рисунке канцелярии (sprites/locations/canon.js officeBody)
+    } finally { RN._reset(); NA._resetActs(); }
+  });
+
+  test('акт о полдне: вызванный руками — сутками, в какие начался; сутки словом до десятых, дальше — номером', () => {
+    RN._reset();
+    RN.stepRedNoon(0, 0.95, 6, () => 0.9);
+    RN.triggerRedNoon(1);
+    for (let i = 1; i <= 2000; i++) RN.stepRedNoon(i, 0.97, 6, () => 0.9);
+    for (let i = 2001; i <= 3602; i++) RN.stepRedNoon(i, 0.02, 7, () => 0.9);    // минута перешла через рассвет
+    eq(RN.noonActs().join(), '6', 'сутки акта — не те, в какие полдень начался');
+    eq(NA.dayName(0), 'сутки первые'); eq(NA.dayName(2), 'сутки третьи'); eq(NA.dayName(9), 'сутки десятые');
+    eq(NA.dayName(10), 'сутки № 11'); eq(NA.dayName(36), 'сутки № 37');
+    RN._reset();
+  });
+
+  test('акт о полдне: новый — поверх, прежние под ним бледнее, от недавнего к давнему; на доске — три', () => {
+    RN._reset();
+    noon(0, 1); noon(10000, 4);
+    eq(NA.actText(), `На доске у стены — акт: «${ACT('сутки пятые')}» Под ним — такой же, бледнее: сутки вторые.`);
+    noon(20000, 6);
+    eq(NA.actText(), `На доске у стены — акт: «${ACT('сутки седьмые')}» Под ним — такие же, бледнее: сутки пятые, сутки вторые.`);
+    noon(30000, 11);
+    eq(RN.ACTS_MAX, 3);
+    eq(RN.noonActs().join(), '4,6,11', 'старший акт не ушёл под низ');
+    eq(NA.actText(), `На доске у стены — акт: «${ACT('сутки № 12')}» Под ним — такие же, бледнее: сутки седьмые, сутки пятые.`);
+    const B = NA.actsOnBoard();
+    eq(B.fresh, 11); eq(B.old.join(), '6,4');
+    RN._reset();
+    eq(NA.actsOnBoard().fresh, null);
+  });
+
+  test('акт о полдне: переживает перезагрузку; оборванный выходом полдень и полдень из прежних сохранений — состоялись', () => {
+    RN._reset();
+    noon(0, 2); noon(10000, 5);
+    const saved = JSON.parse(JSON.stringify(RN.saveNoon()));
+    eq(saved.a.join(), '2,5');
+    RN._reset(); RN.loadNoon(saved);
+    eq(RN.noonActs().join(), '2,5', 'акты не пережили перезагрузку');
+    eq(RN.noonFired(5), true, 'сутки последнего полдня забыты');
+    // вышел посреди полдня: сутки записаны (f), минута оборвана — акт есть
+    RN._reset();
+    RN.stepRedNoon(0, 0.20, 8, () => 0.1);
+    for (let i = 1; i < 600; i++) RN.stepRedNoon(i, 0.21, 8);
+    assert(RN.redNoon.active, 'полдень не идёт');
+    const mid = JSON.parse(JSON.stringify(RN.saveNoon()));
+    eq(mid.a.length, 0, 'акт до конца минуты');
+    RN._reset(); RN.loadNoon(mid);
+    eq(RN.noonActs().join(), '8', 'оборванный полдень не оставил акта');
+    // прежнее сохранение: актов в нём нет, сутки последнего полдня есть
+    RN._reset(); RN.loadNoon({ l: { 9: false }, f: 7 });
+    eq(RN.noonActs().join(), '7', 'полдень из прежнего сохранения без акта');
+    RN._reset(); RN.loadNoon({ l: {}, f: -1 });
+    eq(RN.noonActs().length, 0, 'акт о полдне, которого не было');
+    // мусор в сохранении не роняет и не вешает лишнего
+    RN._reset(); RN.loadNoon({ l: {}, f: 3, a: ['x', null, -2, 3, 3, 1.5, 1, 0, 2] });
+    assert(RN.noonActs().every(d => Number.isFinite(d) && d >= 0) && RN.noonActs().length <= RN.ACTS_MAX, `мусор на доске: ${RN.noonActs()}`);
+    eq(new Set(RN.noonActs()).size, RN.noonActs().length, 'два акта об одних сутках');
+    RN._reset();
+  });
+
+  test('акт о полдне: слова — в осмотре канцелярии, при первом тексте и при повторном; у других мест их нет', () => {
+    RN._reset();
+    const office = { id: 'office', name: 'Канцелярия', look: 'Окно №3. Других окон нет.', x: 0, y: 0, w: 52, h: 46 };
+    const well = { id: 'town_well', name: 'Колодец', look: 'Колодец.', x: 0, y: 0, w: 20, h: 20 };
+    eq(NA.ACT_AT, 'office');
+    eq(PT.lookText(office), office.look, 'осмотр канцелярии изменился без полдня');
+    noon(0, 0);
+    const act = NA.actText();
+    eq(PT.lookText(office), `${office.look}\n\n${act}`);
+    eq(PT.lookText(well), well.look, 'акт попал в осмотр другого места');
+    try {
+      PT.setRelook(l => (l.id === 'office' ? 'На подоконнике — штемпельная подушка, свежая.' : null));
+      eq(PT.lookText(office), `На подоконнике — штемпельная подушка, свежая.\n\n${act}`, 'при повторном осмотре акта нет');
+      PT.setRelook(() => null);
+      const hinted = { ...office, look: 'Окно №3.\n\n— обойти: слева' };
+      eq(PT.lookText(hinted), `Окно №3.\n\n${act}\n\n— обойти: слева`, 'подсказка «обойти» — не последней строкой');
+    } finally { PT.setRelook(null); }
+    // в красный полдень осмотр нечитаем целиком — и прежние акты тоже
+    assert(!/[А-Яа-яЁё0-9]/.test(RN.smear(PT.lookText(office))), 'акт читается в час без текста');
+    RN._reset();
+  });
+
+  test('акт о полдне: на доске — листок без слов поверх прежних; краёв под ним столько, сколько прежних актов', () => {
+    const prev = CX.X;
+    const draw = days => {
+      RN._reset(); RN.loadNoon({ l: {}, f: -1, a: days });
+      const r = [], c = { ...fakeCtx(), fillText() { r.text = (r.text || 0) + 1; }, fillRect(x, y, w, h) { r.push([x, y, w, h, String(this.fillStyle).toLowerCase(), this.globalAlpha]); } };
+      CX.setCtx(c); CN.draw_office(0, 0);
+      return r;
+    };
+    try {
+      const none = draw([]), one = draw([3]), two = draw([1, 3]), three = draw([0, 1, 3]);
+      const key = a => a.join('|'), extra = r => { const left = new Map(); for (const a of none) left.set(key(a), (left.get(key(a)) || 0) + 1); return r.filter(a => { const n = left.get(key(a)) || 0; if (n) { left.set(key(a), n - 1); return false; } return true; }); };   // что прибавилось к рисунку без актов
+      const e1 = extra(one), e2 = extra(two), e3 = extra(three);
+      eq(one.text, none.text, 'на листке — шрифт');
+      assert(e1.length >= 3, `листка нет: ${e1.length}`);
+      // доска: от (55, 23), 14 × 9 — всё новое на ней
+      for (const [x, y, w, h, col] of e3) {
+        assert(x >= 56 && x + w <= 68 && y >= 24 && y + h <= 32, `листок ушёл с доски: ${x},${y} ${w}×${h}`);
+        assert(['#d9cfb8', '#c8b89a', '#3a3328', '#c23b2b'].includes(col), `краска листка: ${col}`);
+      }
+      const sheet = e1.find(a => a[4] === '#d9cfb8');
+      assert(sheet && sheet[2] * sheet[3] >= 12 && sheet[5] === 1, 'свежий лист — не костью в полную силу');
+      eq(e1.filter(a => a[4] === '#c23b2b').length, 1, 'оттиск на листке');
+      const pale = r => r.filter(a => a[4] === '#c8b89a' && a[5] < 1);
+      eq(pale(e1).length, 0, 'край прежнего акта при одном акте');
+      eq(pale(e2).length, 1, 'край прежнего акта');
+      eq(pale(e3).length, 2, 'края двух прежних актов');
+      assert(pale(e3)[0][5] > pale(e3)[1][5] && pale(e3)[1][5] > 0.15, 'давний акт не бледнее недавнего');
+      eq(CN.ACT_FADE.length, RN.ACTS_MAX - 1, 'осмотр называет больше прежних актов, чем видно на доске');
+      // края — ниже свежего листа, не под ним
+      for (const a of pale(e3)) assert(a[1] >= sheet[1] + sheet[3], 'край прежнего акта закрыт свежим');
+    } finally { CX.setCtx(prev); RN._reset(); }
+  });
+
+  test('акт о полдне: доску у канцелярии ничто не закрывает — бюро находок стоит правее её и очереди, рядом', () => {
+    const office = locations.find(l => l.id === 'office'), bureau = locations.find(l => l.id === 'folk_lostfound');
+    assert(office && bureau, 'нет канцелярии или бюро находок');
+    // рисунок канцелярии шире её места: доска — до +69, указатель очереди — до +71 (sprites/locations/canon.js officeBody)
+    const edge = office.x + 72;
+    for (const l of locations) {
+      if (l === office || l.note) continue;
+      const hit = l.x < edge && l.x + l.w > office.x + 50 && l.y < office.y + office.h && l.y + l.h > office.y + 20;
+      assert(!hit, `${l.id} закрывает доску или очередь канцелярии`);
+    }
+    assert(bureau.x - 1 >= edge && bureau.x <= office.x + 100, `бюро находок: ${bureau.x - office.x} от угла канцелярии`);
+    eq(bureau.y + bureau.h, office.y + office.h, 'флигель стоит не на одной земле с канцелярией');
+  });
+}
+
 // ═══ ПЕРО И ШЁПОТЫ У СВЕТА ═══
 {
   const Pen = await imp('render/pen.js');

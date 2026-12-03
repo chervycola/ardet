@@ -12,6 +12,7 @@ import { t } from '../core/time.js';
 import { setCtx } from '../render/context.js';
 import { POTEMKIN_LOOKS, POTEMKIN_TENDER } from '../content/potemkin.js';
 import { wallShown, wallWhere } from './inscriptions.js';
+import { actText, ACT_AT } from './noonAct.js';
 
 export const STILL_DELAY = 150;   // кадров неподвижности до первого шва (~2.5 с)
 export const RISE = 1 / 90;       // проявление — полторы секунды
@@ -86,7 +87,9 @@ export function lookText(loc) {
   const seam = seamOf(loc);
   // надпись на вещи (постройка колец, место городка): на ней — штрихи, прочесть — здесь, если уже проступила
   const wall = loc && loc.id ? wallShown(loc.id) : [];
-  const add = [seam && seamVisible(loc) ? seam : null, wall.length ? `${wallWhere(loc)}, рукой: ${wall.join(' · ')}.` : null].filter(Boolean);
+  // акт о красном полудне на доске у канцелярии (world/noonAct.js): висит на виду — первым, при любом тексте осмотра
+  const act = loc && loc.id === ACT_AT ? actText() : null;
+  const add = [act, seam && seamVisible(loc) ? seam : null, wall.length ? `${wallWhere(loc)}, рукой: ${wall.join(' · ')}.` : null].filter(Boolean);
   if (!add.length) return base;
   const HINT = '\n\n— обойти:';
   const i = base.indexOf(HINT), tail = add.join('\n\n');

@@ -71,6 +71,7 @@ import { ask } from './ui/askbox.js';
 import { stepClauses, useClause, burnCopy, burnChoice, burnAsk, burnByNumber, fireSpeaks, isOn as clauseOn, saveClauses, loadClauses, seatPlace, copyLines, setHand } from './world/clauses.js';
 import { saveWeather, loadWeather } from './render/weather.js';
 import { saveNoon, loadNoon } from './world/redNoon.js';
+import { stepActs, ACT_AT, BOARD } from './world/noonAct.js';
 import { initInventory } from './ui/inventory.js';
 import { saveGame, loadGame, startAutoSave } from './core/save.js';
 import { setPlayer, setPosOverride } from './core/playerRef.js';
@@ -1035,6 +1036,13 @@ function stepCrackle(free) {
   const v = crackleVol(fireNear(player.x + 6, player.y + 23));
   if (v > 0.02) playCrackle(v);
 }
+// доска объявлений у канцелярии сейчас в кадре? (world/noonAct.js: новый акт вешают не на глазах)
+const ACT_HOST = locations.find(l => l.id === ACT_AT) || null;
+function actBoardSeen(camX, camY) {
+  if (!ACT_HOST) return false;
+  const x = ACT_HOST.x + BOARD.dx, y = ACT_HOST.y + BOARD.dy;
+  return x + BOARD.w > camX && x < camX + scaler.vw && y + BOARD.h > camY && y < camY + scaler.vh;
+}
 function stepFx() {
   weatherClock();                                    // расписание погоды — по шагам мира везде (за бумагой, в доме, внизу): сказанное о дожде сбывается
   // на сцене другие видят странника сидящим у театра в городке (зала у каждого свой)
@@ -1083,6 +1091,7 @@ function stepFx() {
   setPress(pressAt(phaseAt(t)));          // перо: к ночи исписалось, на рассвете обмакнули
   // красный полдень: очень редкий, около полудня; юг (у него киноварь всегда) почти не видит его глазом
   stepRedNoon(t, phaseAt(t), dayIndex(t));
+  stepActs(actBoardSeen(camX, camY));     // акт о полдне вешают, пока доска канцелярии вне кадра
   {
     const sx = player.x + 6, sy = player.y + 24, ds = sy - TOWN.y1;
     const south = ds > 0 && ds >= Math.max(TOWN.y0 - sy, TOWN.x0 - sx, sx - TOWN.x1);
@@ -1459,6 +1468,7 @@ function stepFxStage(free) {
   updateWindSound(0.02);
   setPress(pressAt(phaseAt(t)));
   stepRedNoon(t, phaseAt(t), dayIndex(t));
+  stepActs(false);
   ink.noon(redNoon.k);
   ink.sky(false);
   ink.beginFrame();
@@ -1512,6 +1522,7 @@ function stepFxHouse() {
   updateWindSound(0.02);
   setPress(pressAt(phaseAt(t)));
   stepRedNoon(t, phaseAt(t), dayIndex(t));
+  stepActs(false);
   ink.noon(0);
   ink.sky(false);
   ink.beginFrame();
@@ -1541,6 +1552,7 @@ function stepFxUnder() {
   updateWindSound(0.04);
   setPress(pressAt(phaseAt(t)));                    // перо устаёт по-прежнему: оно не от неба
   stepRedNoon(t, phaseAt(t), dayIndex(t));
+  stepActs(false);
   ink.noon(0);
   ink.sky(false);
   ink.beginFrame();

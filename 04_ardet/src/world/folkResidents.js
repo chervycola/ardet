@@ -217,7 +217,9 @@ export const RESIDENTS = [
   { id: 'folk_neon', w: 22, h: 74, at: { ring: 8, side: 'east', near: /соты|капсульн|прачечн/i },
     fig: (l, t) => { const fixY = (l.y + l.h - 66) + 4 + (dayIndex(t) % 6) * 10; return { x: l.x + 5, gy: fixY + 8 - (l.y + l.h), o: { coat: '#3a4a5a', coat2: '#2a3444', head: 'helmet', headC: '#c8a040', len: 'short', act: 'grease', tool: 'oilcan', dir: 1, ph: 4 } }; },
     light: { dx: 15, dy: 20, r: 54, color: [255, 110, 100], flicker: 0.1, when: () => R.night } },
-  { id: 'folk_lostfound', w: 20, h: 26, at: { anchor: 'office' } },
+  // правее доски объявлений и очереди канцелярии (её рисунок шире её места: sprites/locations/canon.js officeBody):
+  // флигель их не закрывает — на доске висят акты (world/noonAct.js)
+  { id: 'folk_lostfound', w: 20, h: 26, at: { anchor: 'office', dir: 1, gap: 24 } },
   { id: 'folk_prompter', w: 16, h: 14, at: { anchor: 'theater' } },
   { id: 'folk_beacon', w: 24, h: 86, at: { anchor: 'ruins', dir: -1, gap: 36 },   // каланча у пожарища (п)
     fig: l => ({ x: l.x + 14, gy: -68, o: { coat: '#2a2a2a', coat2: '#1a1a1a', head: 'cap', headC: '#1a1a1a', len: 'short', tool: 'oilcan', act: 'grease', dir: -1, ph: 6 } }),

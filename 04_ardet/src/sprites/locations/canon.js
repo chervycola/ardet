@@ -19,6 +19,7 @@ import { stageView } from '../../world/stage.js';
 import { redNoon } from '../../world/redNoon.js';
 import { plan, paint, MAT, FORM, tone } from '../arch/kit.js';
 import { emberLit } from '../../render/breath.js';
+import { actsOnBoard, BOARD } from '../../world/noonAct.js';
 
 const NI = '#0D0B0A', BO = '#D9CFB8', AS = '#8A8D8F', MG = '#3D4A3A', SV = '#E28A3A', KV = '#C23B2B';
 const K0 = '#15100c', K1 = '#241c14', K2 = '#2a2620', K3 = '#34302a', K4 = '#3a3328';
@@ -75,6 +76,7 @@ function kitPaint(key, w, h, build, opt, ox = 0, oy = 0) {
 export function draw_office(x, y) {
   bake('office', x, y, -6, -16, 80, 64, () => officeBody(0, 0));
   rect3(x, y);
+  officeActs(x, y);
 }
 function officeBody(x, y) {
   const g = y + 46;
@@ -146,6 +148,21 @@ function officeBody(x, y) {
   r(bx + 6, bg - 15, 3, 5, L1); r(bx + 7, bg - 14, 1, 1, K4); r(bx + 7, bg - 12, 1, 1, K4);
   r(bx + 10, bg - 16, 3, 3, BO); r(bx + 12, bg - 14, 1, 1, BR2);
   r(bx + 3, bg - 16, 1, 1, KV);
+}
+// акты о красном полудне (world/noonAct.js) — живое, поверх запечённой доски: свежий лист приколот поверх
+// оборванного объявления, две строки и оттиск; прежние акты — бледнее, краем из-под него; слов нет — они в осмотре.
+// Краёв столько, сколько прежних актов помнит мир (world/redNoon.js ACTS_MAX − 1): осмотр и рисунок сходятся
+export const ACT_FADE = [0.55, 0.3];                                           // прежний акт и тот, что под ним
+function officeActs(x, y) {
+  const { fresh, old } = actsOnBoard();
+  if (fresh === null) return;
+  const bx = q(x) + BOARD.dx, bg = q(y) + BOARD.dy + 17;                        // как в officeBody: bx, bg
+  r(bx + 10, bg - 16, 3, 6, BO);                                                // свежий: закрыл оборванное объявление
+  r(bx + 11, bg - 14, 1, 1, K4); r(bx + 11, bg - 12, 1, 1, K4);
+  r(bx + 11, bg - 16, 1, 1, KV);                                                // оттиск
+  for (let i = 0; i < old.length && i < ACT_FADE.length; i++) {                 // прежние: край из-под верхнего, вразбежку
+    X.globalAlpha = ACT_FADE[i]; r(bx + 9 + i, bg - 10 + i, 3, 1, L1); X.globalAlpha = 1;
+  }
 }
 // окно №3 — живое, поверх запечённого: свет сплошной (тепло не растрируется); пишущий силуэт, перо ходит; чай по расписанию
 function rect3(x, y) {
