@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 730 468. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 730 468. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 737 341. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 737 341. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -919,7 +919,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='b9b5fee · 2026-12-03';console.log('[оттиск]', 'b9b5fee · 2026-12-03');
+<script>window.ARDET_BUILD='6d21023 · 2026-12-03';console.log('[оттиск]', '6d21023 · 2026-12-03');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -4850,7 +4850,7 @@ System.register("world/toxic", ["world/disc", "render/scaler", "render/backstage
 // ═══════════════════════════════════════
 System.register("audio/audio", [], function (exports_22, context_22) {
     "use strict";
-    var ctx, masterGain, sfxOut, volMul, AMB_KEY, ambMul, getAmbience, getOut, tock, purr, ambientNode;
+    var ctx, masterGain, sfxOut, NO_REVERB, conv, revWet, revLinked, roomKey, roomT, IRS, _roomState, volMul, AMB_KEY, ambMul, getAmbience, getOut, tock, purr, ambientNode;
     var __moduleName = context_22 && context_22.id;
     function initAudio() {
         if (ctx)
@@ -4871,6 +4871,82 @@ System.register("audio/audio", [], function (exports_22, context_22) {
     exports_22("initAudio", initAudio);
     function getCtx() { return ctx; }
     exports_22("getCtx", getCtx);
+    // отсчёты импульса: n точек при частоте rate; rnd — случай (в проверках — свой)
+    function impulseData(n, rate, tone, rnd = Math.random) {
+        const d = new Float32Array(n), a = Math.exp(-2 * Math.PI * Math.min(tone, rate * 0.45) / rate);
+        let lp = 0;
+        for (let i = 0; i < n; i++) {
+            lp = lp * a + (rnd() * 2 - 1) * (1 - a); // однополюсный фильтр: верх глохнет
+            d[i] = lp * Math.exp(-6.9 * i / n); // к концу — тысячная доля начала
+        }
+        return d;
+    }
+    exports_22("impulseData", impulseData);
+    function impulse(sec, tone) {
+        const k = sec + '|' + tone;
+        if (IRS.has(k))
+            return IRS.get(k);
+        const rate = ctx.sampleRate, n = Math.max(8, Math.floor(rate * sec)), b = ctx.createBuffer(2, n, rate);
+        for (let ch = 0; ch < 2; ch++) {
+            const src = impulseData(n, rate, tone), dst = b.getChannelData(ch);
+            dst.set(src.subarray(0, Math.min(src.length, dst.length)));
+        }
+        if (IRS.size >= 6)
+            IRS.delete(IRS.keys().next().value); // помним шесть последних мест
+        IRS.set(k, b);
+        return b;
+    }
+    // эхо места: spec — { t — хвост, с; tone — звон, Гц; wet — доля эха } или null — эха нет
+    function setRoom(spec) {
+        if (!ctx || !ctx.createConvolver)
+            return;
+        const on = !NO_REVERB && spec && spec.wet > 0.01 && spec.t > 0.05;
+        const key = on ? spec.t + '|' + spec.tone + '|' + spec.wet : '';
+        if (key === roomKey)
+            return;
+        roomKey = key;
+        if (!conv) {
+            if (!on)
+                return;
+            try {
+                conv = ctx.createConvolver();
+                revWet = ctx.createGain();
+                revWet.gain.value = 0;
+                conv.connect(revWet);
+                revWet.connect(ctx.destination);
+            }
+            catch (e) {
+                conv = null;
+                return;
+            }
+        }
+        const now = ctx.currentTime;
+        if (revWet.gain.cancelScheduledValues)
+            revWet.gain.cancelScheduledValues(now);
+        revWet.gain.setTargetAtTime(0, now, 0.08); // прежний хвост сходит
+        clearTimeout(roomT);
+        roomT = setTimeout(() => {
+            roomT = null;
+            if (!roomKey) {
+                if (revLinked) {
+                    try {
+                        masterGain.disconnect(conv);
+                    }
+                    catch (e) { }
+                    revLinked = false;
+                }
+                return;
+            }
+            const [t, tone, wet] = roomKey.split('|').map(Number);
+            conv.buffer = impulse(t, tone);
+            if (!revLinked) {
+                masterGain.connect(conv);
+                revLinked = true;
+            }
+            revWet.gain.setTargetAtTime(wet, ctx.currentTime, 0.15); // новый входит
+        }, 300);
+    }
+    exports_22("setRoom", setRoom);
     function setVolume(f) {
         volMul = Math.max(0, Math.min(1, +f || 0));
         applyGain();
@@ -5344,6 +5420,16 @@ System.register("audio/audio", [], function (exports_22, context_22) {
             ctx = null;
             masterGain = null;
             sfxOut = null; // шина звуков мира мимо мастера (ветер, гул зон, вороны, колокола…) — тоже под «звуком мира»
+            // ═══ ЭХО МЕСТА — изнанка звучит со стенами (разбор KRZ: «Реверберация по ширине тоннеля»; слово автора 3.12) ═══
+            // Один узел свёртки на посыле с мастера: всё, что звучит внизу (вдох тоннеля, сердце, печка, кипяток,
+            // тиканье), получает хвост места. Импульс — затухающий шум, собирается на лету, без файлов: длина —
+            // хвост (до −60 дБ), tone — до скольких герц место звенит (камень глушит верх, металл и вода — нет).
+            // Смена места: прежнее эхо сходит за четверть секунды, новое входит за полсекунды — без щелчка.
+            // Наверху, в доме и на сцене посыл разомкнут: эха нет и счёта нет. ?noreverb — без эха вовсе.
+            NO_REVERB = typeof location !== 'undefined' && /[?&]noreverb\b/.test(location.search);
+            conv = null, revWet = null, revLinked = false, roomKey = '', roomT = null;
+            IRS = new Map();
+            exports_22("_roomState", _roomState = () => ({ key: roomKey, linked: revLinked, cached: IRS.size, has: !!conv }));
             // звук мира из настроек быта (core/prefs.js): 1 — как задумано, 0.4 — тихо, 0 — без звука
             volMul = 1;
             // АТМОСФЕРА — ползунок в меню ♫ (слово автора 23.11: «возможность делать громче и тише музыку и звуки
@@ -32230,7 +32316,7 @@ System.register("content/underside", [], function (exports_78, context_78) {
 });
 System.register("world/underside", ["content/underside", "core/time"], function (exports_79, context_79) {
     "use strict";
-    var underside_js_1, time_js_8, UW, UH, T, TUBES, ROOMS, CHANNEL, HERMO, KAPT, STOVE, HOLES, VEIN, MOSS, mossY, CUTS, cutAt, PORTALS, TH, SOLIDS, THINGS, thingById, NICHES, NICHE_NAMES, NICHE_ORDER, nicheOf, NICHE_LINE, NICHE_HUSH, nearNiches, FROST, FROST_FOREIGN, FROST_LINE, readTime, HOLD_BREATH, BREATH, DUTY, DUTY_POUR, DUTY_SHIFT, DUTY_LINE, metLine, BLOOM_LINE, HERB_LINE, UPPER, CAT, JOURNAL_TEXT, DRILL_LINE, OFF_LINE, SIGNED_LOOK, SEWER_X, FLEET_TEXT, FLEET_LINE, CALM, inChannel, thingsNow, DESCENTS, LOCKED, inWater, C, GW, GH, grid, prev, stamp, mark, queue, gridOpen, cellOf, exitD, L0, FORKS, DIRS, GREET_LINE, HEART, STRIDE, GLOW, MOSS_LINE, moss, MURMURS, WD_SILENCE, MURMUR_AT, under, EMBER, COLD, FILL, FILL_C, MOSS_PALE, MOSS_WARM, FIRE, DAYLIGHT, GASLIGHT, SIGN, mix, UNDER_AMBIENT;
+    var underside_js_1, time_js_8, UW, UH, T, TUBES, ROOMS, CHANNEL, HERMO, KAPT, STOVE, HOLES, VEIN, MOSS, mossY, CUTS, cutAt, PORTALS, TH, SOLIDS, THINGS, thingById, NICHES, NICHE_NAMES, NICHE_ORDER, nicheOf, NICHE_LINE, NICHE_HUSH, nearNiches, FROST, FROST_FOREIGN, FROST_LINE, readTime, HOLD_BREATH, BREATH, DUTY, DUTY_POUR, DUTY_SHIFT, DUTY_LINE, metLine, BLOOM_LINE, HERB_LINE, UPPER, CAT, JOURNAL_TEXT, DRILL_LINE, OFF_LINE, SIGNED_LOOK, SEWER_X, FLEET_TEXT, FLEET_LINE, CALM, inChannel, thingsNow, DESCENTS, LOCKED, ECHO, VEIN_ECHO, inWater, C, GW, GH, grid, prev, stamp, mark, queue, gridOpen, cellOf, exitD, L0, FORKS, DIRS, GREET_LINE, HEART, STRIDE, GLOW, MOSS_LINE, moss, MURMURS, WD_SILENCE, MURMUR_AT, under, EMBER, COLD, FILL, FILL_C, MOSS_PALE, MOSS_WARM, FIRE, DAYLIGHT, GASLIGHT, SIGN, mix, UNDER_AMBIENT;
     var __moduleName = context_79 && context_79.id;
     // второе действие вещи: у порога — подуть на уголёк (пока не поздоровался); с тенью
     // цветка в кармане — положить её на вещь
@@ -32341,6 +32427,20 @@ System.register("world/underside", ["content/underside", "core/time"], function 
         return 'tube';
     }
     exports_79("placeAt", placeAt);
+    function echoAt(x, y) {
+        const at = placeAt(x, y);
+        if (at === 'moss')
+            return null;
+        if (at === 'tube')
+            return ECHO.tube;
+        if (at === 'vein') {
+            const c = coldAt(x, y);
+            return VEIN_ECHO[c > 0.45 ? 2 : c > 0.2 ? 1 : 0];
+        }
+        const R = ROOMS.find(q => q.id === at);
+        return (R && ECHO[R.mat]) || ECHO.tube;
+    }
+    exports_79("echoAt", echoAt);
     function surfaceUnder(x, y) {
         const at = placeAt(x, y);
         if (at === 'tube')
@@ -33004,6 +33104,32 @@ System.register("world/underside", ["content/underside", "core/time"], function 
             // спуск, закрытый до поры: задняя дверь вагона заперта с той стороны, пока странник не
             // расписался в журнале учений (убежище открывает дверь в сторону неона своему проверяющему)
             exports_79("LOCKED", LOCKED = { carriage_back: () => !under.signed });
+            // ── эхо места (audio/audio.js setRoom): хвост по материалу — t, с; tone — до скольких герц место звенит;
+            // wet — доля эха. Труба звенит металлом обделки, гранит держит звук дольше всех, сухой бетон убежищ
+            // почти не отвечает, иней криосклепа глушит до нуля; в ходе мха хвоста нет: мох ест звук
+            exports_79("ECHO", ECHO = {
+                tube: { t: 1.2, tone: 3200, wet: 0.5 }, // труба: металл
+                granite: { t: 4, tone: 1400, wet: 0.6 }, // Онкало
+                drill: { t: 3.2, tone: 1800, wet: 0.55 }, // сверхглубокая: ствол
+                loop: { t: 2.6, tone: 2400, wet: 0.5 }, // станция: зал
+                u5: { t: 2.4, tone: 2200, wet: 0.5 }, // метро
+                lime: { t: 2.2, tone: 1600, wet: 0.5 }, // крипта: известняк
+                nile: { t: 2.2, tone: 1500, wet: 0.5 }, // сухая цистерна: камень колодцем
+                sewer: { t: 2, tone: 2000, wet: 0.5 }, // канализация: свод и вода
+                u1: { t: 1.8, tone: 1600, wet: 0.45 }, // ход крипты
+                cata: { t: 1.8, tone: 1500, wet: 0.45 }, // катакомбы
+                wet: { t: 1.6, tone: 2600, wet: 0.5 }, // затопленный подвал: вода отражает
+                isle: { t: 1.4, tone: 1600, wet: 0.4 }, // тоннели острова
+                brick: { t: 0.8, tone: 1700, wet: 0.3 }, // подвал: кирпич
+                shelter: { t: 0.7, tone: 2800, wet: 0.25 }, // «Облако»
+                army: { t: 0.6, tone: 1800, wet: 0.25 }, // гауптвахта
+                u4: { t: 0.5, tone: 1800, wet: 0.25 }, // бомбоубежище: сухой бетон
+                condo: { t: 0.4, tone: 1600, wet: 0.2 }, // бункер: отделка глушит
+                collector: { t: 0.25, tone: 1500, wet: 0.12 }, // каптёрка: тесно и тепло
+                u7: { t: 0.2, tone: 3000, wet: 0.1 }, // лаз под морозилкой: в инее
+                frost: { t: 0.12, tone: 3000, wet: 0.08 }, // криосклеп: почти ноль
+            });
+            VEIN_ECHO = [{ t: 0.9, tone: 2600, wet: 0.3 }, { t: 0.5, tone: 2800, wet: 0.2 }, { t: 0.2, tone: 3000, wet: 0.1 }]; // жила: к криосклепу стынет — хвост короче
             exports_79("inWater", inWater = (x, y) => placeAt(x, y) === 'base');
             // ── путь по клику: сетка по 4 точки, обход в ширину, прямые без лишних углов ──
             C = 4, GW = Math.ceil(UW / C), GH = Math.ceil(UH / C);
@@ -82531,6 +82657,8 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         player.lookAt = lookTarget(); // сидящий осматривается — угольки за курсором
         if (time_js_54.t % 10 === 0)
             audio_js_13.setPurr(house_js_2.house.active || underside_js_5.under.active || stage_js_3.stage.active ? 0 : silentCat_js_1.catPurr(player.x + 6, player.y + 22));
+        // эхо места (audio/audio.js setRoom): под землёй — хвост по материалу (world/underside.js echoAt); наверху, в доме и на сцене — нет
+        audio_js_13.setRoom(underside_js_5.under.active ? underside_js_5.echoAt(player.x + 6, player.y + 23) : null);
         if (house_js_2.house.active) {
             stepFxHouse();
             return;

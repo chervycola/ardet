@@ -23,6 +23,61 @@ export function initAudio() {
 
 export function getCtx() { return ctx; }
 
+// ═══ ЭХО МЕСТА — изнанка звучит со стенами (разбор KRZ: «Реверберация по ширине тоннеля»; слово автора 3.12) ═══
+// Один узел свёртки на посыле с мастера: всё, что звучит внизу (вдох тоннеля, сердце, печка, кипяток,
+// тиканье), получает хвост места. Импульс — затухающий шум, собирается на лету, без файлов: длина —
+// хвост (до −60 дБ), tone — до скольких герц место звенит (камень глушит верх, металл и вода — нет).
+// Смена места: прежнее эхо сходит за четверть секунды, новое входит за полсекунды — без щелчка.
+// Наверху, в доме и на сцене посыл разомкнут: эха нет и счёта нет. ?noreverb — без эха вовсе.
+const NO_REVERB = typeof location !== 'undefined' && /[?&]noreverb\b/.test(location.search);
+let conv = null, revWet = null, revLinked = false, roomKey = '', roomT = null;
+const IRS = new Map();
+// отсчёты импульса: n точек при частоте rate; rnd — случай (в проверках — свой)
+export function impulseData(n, rate, tone, rnd = Math.random) {
+  const d = new Float32Array(n), a = Math.exp(-2 * Math.PI * Math.min(tone, rate * 0.45) / rate);
+  let lp = 0;
+  for (let i = 0; i < n; i++) {
+    lp = lp * a + (rnd() * 2 - 1) * (1 - a);                        // однополюсный фильтр: верх глохнет
+    d[i] = lp * Math.exp(-6.9 * i / n);                             // к концу — тысячная доля начала
+  }
+  return d;
+}
+function impulse(sec, tone) {
+  const k = sec + '|' + tone;
+  if (IRS.has(k)) return IRS.get(k);
+  const rate = ctx.sampleRate, n = Math.max(8, Math.floor(rate * sec)), b = ctx.createBuffer(2, n, rate);
+  for (let ch = 0; ch < 2; ch++) { const src = impulseData(n, rate, tone), dst = b.getChannelData(ch); dst.set(src.subarray(0, Math.min(src.length, dst.length))); }
+  if (IRS.size >= 6) IRS.delete(IRS.keys().next().value);           // помним шесть последних мест
+  IRS.set(k, b);
+  return b;
+}
+// эхо места: spec — { t — хвост, с; tone — звон, Гц; wet — доля эха } или null — эха нет
+export function setRoom(spec) {
+  if (!ctx || !ctx.createConvolver) return;
+  const on = !NO_REVERB && spec && spec.wet > 0.01 && spec.t > 0.05;
+  const key = on ? spec.t + '|' + spec.tone + '|' + spec.wet : '';
+  if (key === roomKey) return;
+  roomKey = key;
+  if (!conv) {
+    if (!on) return;
+    try { conv = ctx.createConvolver(); revWet = ctx.createGain(); revWet.gain.value = 0; conv.connect(revWet); revWet.connect(ctx.destination); }
+    catch (e) { conv = null; return; }
+  }
+  const now = ctx.currentTime;
+  if (revWet.gain.cancelScheduledValues) revWet.gain.cancelScheduledValues(now);
+  revWet.gain.setTargetAtTime(0, now, 0.08);                         // прежний хвост сходит
+  clearTimeout(roomT);
+  roomT = setTimeout(() => {
+    roomT = null;
+    if (!roomKey) { if (revLinked) { try { masterGain.disconnect(conv); } catch (e) {} revLinked = false; } return; }
+    const [t, tone, wet] = roomKey.split('|').map(Number);
+    conv.buffer = impulse(t, tone);
+    if (!revLinked) { masterGain.connect(conv); revLinked = true; }
+    revWet.gain.setTargetAtTime(wet, ctx.currentTime, 0.15);        // новый входит
+  }, 300);
+}
+export const _roomState = () => ({ key: roomKey, linked: revLinked, cached: IRS.size, has: !!conv });
+
 // звук мира из настроек быта (core/prefs.js): 1 — как задумано, 0.4 — тихо, 0 — без звука
 let volMul = 1;
 export function setVolume(f) {

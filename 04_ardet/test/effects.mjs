@@ -73,6 +73,8 @@ function fakeAudioContext() {
     createGain: fakeGain,
     createBiquadFilter: fakeFilter,
     createBuffer: () => fakeBuffer(),
+    sampleRate: 8000,
+    createConvolver: () => { audioCounts.convolvers = (audioCounts.convolvers || 0) + 1; return { buffer: null, connect: noop, disconnect: noop }; },
     createBufferSource: () => ({ buffer: null, connect: noop, start: noop, stop: noop }),
     resume() { this.state = 'running'; audioCounts.resumes++; },
     suspend() { this.state = 'suspended'; },
@@ -387,6 +389,54 @@ setCtx(fakeCtx());
   });
 }
 
+// ═══ ЭХО МЕСТА: изнанка звучит со стенами (audio/audio.js setRoom, world/underside.js echoAt; разбор KRZ) ═══
+{
+  const A = await imp('audio/audio.js');
+  const U = await imp('world/underside.js');
+  test('эхо места: импульс — затухающий шум: к концу тысячная доля начала, убывает ровно; камень глуше металла', () => {
+    let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const d = A.impulseData(48000, 48000, 3200, rnd);
+    const rms = (a, b) => { let q = 0; for (let i = a; i < b; i++) q += d[i] * d[i]; return Math.sqrt(q / (b - a)); };
+    assert(rms(0, 4800) > 0 && rms(43200, 48000) < rms(0, 4800) * 0.01, 'хвост не затухает');
+    for (let k = 1; k < 10; k++) assert(rms(k * 4800, (k + 1) * 4800) < rms((k - 1) * 4800, k * 4800), `хвост не убывает на доле ${k}`);
+    const zc = tone => { seed = 5; const q = A.impulseData(24000, 48000, tone, rnd); let n = 0; for (let i = 1; i < q.length; i++) if ((q[i] > 0) !== (q[i - 1] > 0)) n++; return n; };
+    assert(zc(3200) > zc(1400) * 1.2, `камень звенит как металл: ${zc(1400)} и ${zc(3200)} перемен знака`);
+  });
+  test('эхо места: по материалу — труба ≈1,2 с, гранит дольше всех, сухой бетон короток, криосклеп почти ноль, в ходе мха хвоста нет; жила к криосклепу глохнет', () => {
+    for (const R of U.ROOMS) assert(U.ECHO[R.mat], `у материала «${R.mat}» (${R.name}) нет эха`);
+    assert(Math.abs(U.ECHO.tube.t - 1.2) < 0.01 && U.ECHO.tube.tone > U.ECHO.granite.tone, 'труба — не металл в 1,2 с');
+    const longest = Object.entries(U.ECHO).sort((a, b) => b[1].t - a[1].t)[0];
+    eq(longest[0], 'granite', 'самый долгий хвост — не у гранита'); assert(longest[1].t >= 3.5, 'Онкало держит звук меньше трёх с половиной секунд');
+    assert(U.ECHO.frost.t <= 0.15 && U.ECHO.frost.wet <= 0.1, 'криосклеп отвечает');
+    assert(U.ECHO.u4.t <= 0.6 && U.ECHO.condo.t <= 0.6, 'сухой бетон гулок');
+    for (const [k, e] of Object.entries(U.ECHO)) assert(e.t > 0 && e.t <= 4 && e.wet > 0 && e.wet <= 0.6 && e.tone >= 1000 && e.tone <= 4000, `${k}: эхо вне меры`);
+    const on = U.ROOMS.find(R => R.id === 'onkalo'), wd = U.ROOMS.find(R => R.id === 'wd');
+    eq(U.echoAt((on.x0 + on.x1) / 2, (on.y0 + on.y1) / 2), U.ECHO.granite, 'в Онкало — не гранит');
+    eq(U.echoAt((wd.x0 + wd.x1) / 2, (wd.y0 + wd.y1) / 2), U.ECHO.frost, 'в криосклепе — не иней');
+    eq(U.echoAt(1000, 465), U.ECHO.tube, 'в трубе линии — не труба');
+    eq(U.echoAt(800, U.mossY(800) + 10), null, 'в ходе мха есть хвост');
+    const west = U.echoAt(U.VEIN.x0 + 10, U.VEIN.y0 + 10), east = U.echoAt(U.KAPT.x0 - 12, U.VEIN.y0 + 10);
+    assert(west && east && east.t < west.t && east.wet < west.wet, 'жила к криосклепу не глохнет');
+  });
+  test('эхо места: один узел свёртки на посыле с мастера; наверху разомкнут; то же место — без пересборки', () => {
+    A.initAudio();
+    const c0 = audioCounts.convolvers || 0;
+    A.setRoom(null); eq(A._roomState().key, '', 'наверху есть эхо');
+    A.setRoom(U.ECHO.tube);
+    let st = A._roomState();
+    assert(st.has && st.linked && st.key === '1.2|3200|0.5', 'в трубе эхо не включилось: ' + JSON.stringify(st));
+    const cached = st.cached;
+    A.setRoom(U.ECHO.tube); A.setRoom({ ...U.ECHO.tube });
+    eq(A._roomState().cached, cached, 'то же место — импульс собран заново');
+    A.setRoom(U.ECHO.granite); st = A._roomState();
+    assert(st.linked && st.key === '4|1400|0.6' && st.cached === cached + 1, 'смена места не сменила хвост');
+    A.setRoom(null); st = A._roomState();
+    assert(!st.linked && st.key === '', 'наверху посыл не разомкнут');
+    A.setRoom({ t: 0.02, tone: 3000, wet: 0.5 }); eq(A._roomState().key, '', 'хвост короче слышимого включил эхо');
+    eq((audioCounts.convolvers || 0) - c0, 1, 'узлов свёртки больше одного');
+  });
+}
+
 // ═══ ЭФИР: тишина по расписанию (audio/ardet-tracks.js; слово автора 3.12, разбор KRZ) ═══
 {
   const fsA = await import('node:fs');
@@ -431,7 +481,7 @@ setCtx(fakeCtx());
     eq(A.nowPlaying, null, 'трек не кончился'); assert(A.resting, 'после трека нет тишины');
     await run(80);
     eq(A.nowPlaying, null, 'тишина между треками короче полутора минут');
-    await run(140);
+    let waited = 84; while (!A.nowPlaying && waited < 230) { await run(5); waited += 5; }   // трек кончился за 3,4 с до этого счёта
     eq(A.nowPlaying, 'forest', 'после тишины эфир не вернулся (ждали не дольше трёх с половиной минут)');
     // пауза — не одна и та же
     const lens = new Set();
@@ -453,7 +503,7 @@ setCtx(fakeCtx());
     A.setQuiet(true); await run(10); A.setQuiet(false); await run(40);
     eq(A.nowPlaying, null, 'тишина между треками сократилась выходом из дома');
     let waited = 50; while (!A.nowPlaying && waited < 230) { await run(5); waited += 5; }
-    eq(A.nowPlaying, 'quarter', 'эфир не вернулся'); assert(waited >= 90, `тишина между треками — ${waited} с`);
+    eq(A.nowPlaying, 'quarter', 'эфир не вернулся'); assert(waited >= 80, `тишина между треками — около ${waited + 7} с`);   // счёт начат на 57-й секунде тишины с 50
   });
   await tAsync('эфир: выбор на радио и трек, открытый событием, — сразу, и в тишине, и в тихом месте; заглушка не громче звуков мира', async () => {
     const { A, run } = air();

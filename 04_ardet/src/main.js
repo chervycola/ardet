@@ -88,7 +88,7 @@ import {
 import { crackleDue, crackleVol, CRACKLE_R } from './audio/crackle.js';
 import { stepStill, resetStill } from './world/stillFrame.js';
 import { doorCut, startCut, stepCut, cutPass } from './render/doorCut.js';
-import { initAudio, resumeAudio, startAmbient, playPickup, playClick, playDistantSound, playHeart, playMossGrow, playTick, playBlow, playInhale, playCrackle, playPour, playMurmur, playSigh, playRustle, playCreak, playCough, setPurr, playTone } from './audio/audio.js';
+import { initAudio, resumeAudio, startAmbient, setRoom, playPickup, playClick, playDistantSound, playHeart, playMossGrow, playTick, playBlow, playInhale, playCrackle, playPour, playMurmur, playSigh, playRustle, playCreak, playCough, setPurr, playTone } from './audio/audio.js';
 import { beyond, stepPozemka, drawBeyondWorld, clearings as beyondClearings, drawHorizon } from './world/beyond.js';
 import { initEditor } from './ui/editor.js';
 import { drawStreetSign } from './sprites/streetSign.js';
@@ -141,7 +141,7 @@ import { update as updateMonsters, draw as drawMonsters } from './world/monsters
 import { update as updatePotemkin, revealOf, drawRevealed, setRelook, setRevealFloor, gaze } from './world/potemkin.js';
 import { fadeOf as opisFade, thinOf, stepOpis, opisLines, saveOpis, loadOpis, opisResolve, opisRename, opisState } from './world/opis.js';
 import { drawQuiet, quietShade } from './render/quiet.js';
-import { under, moss, MOSS, UW, UH, thingsNow, DESCENTS, LOCKED, thingById, accessOf, underMove, pathTo, surfaceUnder, underLights, UNDER_AMBIENT, wallSpot, FLEET_TEXT, JOURNAL_TEXT, FROST_FOREIGN, coldAt, ROOMS } from './world/underside.js';
+import { under, moss, MOSS, echoAt, UW, UH, thingsNow, DESCENTS, LOCKED, thingById, accessOf, underMove, pathTo, surfaceUnder, underLights, UNDER_AMBIENT, wallSpot, FLEET_TEXT, JOURNAL_TEXT, FROST_FOREIGN, coldAt, ROOMS } from './world/underside.js';
 import { stepMossway } from './world/mossway.js';
 import { crankTownWell, giveTownWell, stepTownWell, stirTownWell, wellAccess, saveTownWell, loadTownWell } from './world/townWell.js';
 import { drawUnderWorld, drawUnderThing, drawUnderFx, stepUnderLife, resetUnderLife, inhaleDust } from './render/underside.js';
@@ -1046,6 +1046,8 @@ function stepFx() {
     !house.active && !under.active && !!FIRE && Math.hypot(player.x + 6 - (FIRE.x + 18), player.y + 22 - (FIRE.y + 20)) < 90);
   player.lookAt = lookTarget();                      // сидящий осматривается — угольки за курсором
   if (t % 10 === 0) setPurr(house.active || under.active || stage.active ? 0 : catPurr(player.x + 6, player.y + 22));
+  // эхо места (audio/audio.js setRoom): под землёй — хвост по материалу (world/underside.js echoAt); наверху, в доме и на сцене — нет
+  setRoom(under.active ? echoAt(player.x + 6, player.y + 23) : null);
   if (house.active) { stepFxHouse(); return; }
   if (stage.active) { stepFxStage(free); return; }
   if (under.active) { stepFxUnder(); return; }

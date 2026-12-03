@@ -464,6 +464,40 @@ export function placeAt(x, y) {
   if (x >= MOSS.x0 - 6 && x <= MOSS.x1 + 6 && Math.abs(y - mossY(x) - MOSS.fh / 2) < MOSS.fh) return 'moss';
   return 'tube';
 }
+// ── эхо места (audio/audio.js setRoom): хвост по материалу — t, с; tone — до скольких герц место звенит;
+// wet — доля эха. Труба звенит металлом обделки, гранит держит звук дольше всех, сухой бетон убежищ
+// почти не отвечает, иней криосклепа глушит до нуля; в ходе мха хвоста нет: мох ест звук
+export const ECHO = {
+  tube:      { t: 1.2,  tone: 3200, wet: 0.5 },    // труба: металл
+  granite:   { t: 4,    tone: 1400, wet: 0.6 },    // Онкало
+  drill:     { t: 3.2,  tone: 1800, wet: 0.55 },   // сверхглубокая: ствол
+  loop:      { t: 2.6,  tone: 2400, wet: 0.5 },    // станция: зал
+  u5:        { t: 2.4,  tone: 2200, wet: 0.5 },    // метро
+  lime:      { t: 2.2,  tone: 1600, wet: 0.5 },    // крипта: известняк
+  nile:      { t: 2.2,  tone: 1500, wet: 0.5 },    // сухая цистерна: камень колодцем
+  sewer:     { t: 2,    tone: 2000, wet: 0.5 },    // канализация: свод и вода
+  u1:        { t: 1.8,  tone: 1600, wet: 0.45 },   // ход крипты
+  cata:      { t: 1.8,  tone: 1500, wet: 0.45 },   // катакомбы
+  wet:       { t: 1.6,  tone: 2600, wet: 0.5 },    // затопленный подвал: вода отражает
+  isle:      { t: 1.4,  tone: 1600, wet: 0.4 },    // тоннели острова
+  brick:     { t: 0.8,  tone: 1700, wet: 0.3 },    // подвал: кирпич
+  shelter:   { t: 0.7,  tone: 2800, wet: 0.25 },   // «Облако»
+  army:      { t: 0.6,  tone: 1800, wet: 0.25 },   // гауптвахта
+  u4:        { t: 0.5,  tone: 1800, wet: 0.25 },   // бомбоубежище: сухой бетон
+  condo:     { t: 0.4,  tone: 1600, wet: 0.2 },    // бункер: отделка глушит
+  collector: { t: 0.25, tone: 1500, wet: 0.12 },   // каптёрка: тесно и тепло
+  u7:        { t: 0.2,  tone: 3000, wet: 0.1 },    // лаз под морозилкой: в инее
+  frost:     { t: 0.12, tone: 3000, wet: 0.08 },   // криосклеп: почти ноль
+};
+const VEIN_ECHO = [{ t: 0.9, tone: 2600, wet: 0.3 }, { t: 0.5, tone: 2800, wet: 0.2 }, { t: 0.2, tone: 3000, wet: 0.1 }];   // жила: к криосклепу стынет — хвост короче
+export function echoAt(x, y) {
+  const at = placeAt(x, y);
+  if (at === 'moss') return null;
+  if (at === 'tube') return ECHO.tube;
+  if (at === 'vein') { const c = coldAt(x, y); return VEIN_ECHO[c > 0.45 ? 2 : c > 0.2 ? 1 : 0]; }
+  const R = ROOMS.find(q => q.id === at);
+  return (R && ECHO[R.mat]) || ECHO.tube;
+}
 export function surfaceUnder(x, y) {
   const at = placeAt(x, y);
   if (at === 'tube') return 'path';                  // полотно ровное: по нему ездили
