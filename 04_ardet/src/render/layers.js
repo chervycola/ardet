@@ -101,6 +101,9 @@ export const layers = {
       if (dx || dy) ctx.drawImage(this.main, dx, dy);
     }
 
+    // склейка по двери (render/doorCut.js): снимок прежней сцены стирается штрихами — под интерфейсом
+    if (this.doorPass) this.doorPass(ctx, this.main);
+
     // ui: normal, on top
     ctx.drawImage(this.canvas('ui'), 0, 0);
 

@@ -87,6 +87,7 @@ import {
 } from './ui/worldmap.js';
 import { crackleDue, crackleVol } from './audio/crackle.js';
 import { stepStill, resetStill } from './world/stillFrame.js';
+import { doorCut, startCut, stepCut, cutPass } from './render/doorCut.js';
 import { initAudio, resumeAudio, startAmbient, playPickup, playClick, playDistantSound, playHeart, playMossGrow, playTick, playBlow, playInhale, playCrackle, playPour, playMurmur, playSigh, playRustle, playCreak, playCough, setPurr, playTone } from './audio/audio.js';
 import { beyond, stepPozemka, drawBeyondWorld, clearings as beyondClearings, drawHorizon } from './world/beyond.js';
 import { initEditor } from './ui/editor.js';
@@ -150,7 +151,7 @@ import { othersToDraw, otherLights, drawNotes, drawStands, drawVoices, noteAt, o
 import { nameOf, byName, isNamed, saveNames, loadNames, BLANK } from './world/names.js';
 import { stepStands, onStandFall, standBack, standClearings, dentAhead, setStandNet, saveStands, loadStands } from './world/stands.js';
 import { initNetUI, refreshNetUI, open as openNetInput, noteMenu, otherMenu, VOTE_ERR } from './ui/netui.js';
-import { house, buildHouse, houseMove, houseRoute, houseThings, houseLights, AMBIENT as HOUSE_AMBIENT, HW, HH, WAKE, ENTRY, doorOutside } from './world/house.js';
+import { house, buildHouse, houseMove, houseRoute, houseThings, houseLights, AMBIENT as HOUSE_AMBIENT, HW, HH, WAKE, ENTRY, DOOR, FRONT, doorOutside, wakeHouse } from './world/house.js';
 import { drawHouseWorld } from './render/house.js';
 import { wakefx, wakePass } from './render/wakefx.js';
 import { lie, startLie, startOut, stepLie, wantOut, stopLie, drawLying, isLying, sitOf, standOf } from './world/pithosLie.js';
@@ -172,6 +173,7 @@ const mainCanvas = document.getElementById('game');
 layers.init(mainCanvas);
 installPen(layers.ctx('world')); installPen(layers.ctx('bg'));   // перо: толщина штриха — по нажиму суток
 layers.wakePass = (ctx, main) => wakePass(ctx, main, scaler.scale);   // пробуждение в мире цифры
+layers.doorPass = (ctx, main) => cutPass(ctx, main, scaler.scale);    // склейка по двери дома: без чёрной шторки
 input.init(mainCanvas);
 attachContent(looks, dialogues);
 buildHouse(locations);                         // дом пробуждения — в центре старого города (квартал); дороги и фундаменты его обходят
@@ -563,8 +565,54 @@ function outOfHouse() {
   muteRedNoon(false);
   player.sit = 0; player.path = null; player.walkTo = null;
 }
-function enterHouse() { teleportWithFade(ENTRY.x - 6, ENTRY.y - 23, () => intoHouse(ENTRY.x, ENTRY.y, false)); }
-function leaveHouse() { const d = doorOutside(); teleportWithFade(d.x, d.y, outOfHouse); }
+// ── дверь дома: склейка по двери вместо чёрной шторки (render/doorCut.js; разбор KRZ) ──
+// Дверь остаётся на своей точке экрана: снаружи это дверь фасада, внутри — дверь сеней. Перо переписывает
+// кадр от неё. Войдя, комната за секунду съезжает на середину кадра; выйдя, кадр так же плавно находит
+// странника. «Меньше движения» и ?nocut — прежняя шторка.
+const NO_CUT = /[?&]nocut\b/.test(location.search);
+const houseShift = { x: 0, y: 0, t: 0, n: 54 };      // сдвиг комнаты после склейки: сходит на нет за n шагов
+function doorOnScreen() {
+  if (house.active) return { x: (DOOR.x0 + DOOR.x1) / 2 - camera.ix, y: (FRONT.y0 + FRONT.y1) / 2 - camera.iy };
+  const h = wakeHouse();
+  return { x: h.x + h.w / 2 - camera.ix, y: h.y + h.h - 7 - camera.iy };
+}
+// кадр дома без сдвига: меньше кадра — посередине, иначе — за странником в пределах карты
+function houseCam(vw, vh, cx, cy) {
+  return { x: HW <= vw ? (HW - vw) / 2 : Math.max(0, Math.min(cx, HW - vw)), y: HH <= vh ? (HH - vh) / 2 : Math.max(0, Math.min(cy, HH - vh)) };
+}
+function liftHero() { logSeated = false; standStage(); if (lie.on) stopLie(); if (climb.on) stopClimb(); boat.ride = null; }
+function enterHouse() {
+  if (doorCut.on) return;
+  const fade = () => teleportWithFade(ENTRY.x - 6, ENTRY.y - 23, () => intoHouse(ENTRY.x, ENTRY.y, false));
+  if (NO_CUT || reducedMotion() || teleportFade.dir) { fade(); return; }   // шторка уже идёт (подход к двери) — ею и закончится
+  const p = doorOnScreen();
+  const ok = startCut('in', p.x, p.y, () => {
+    liftHero();
+    intoHouse(ENTRY.x, ENTRY.y, false);
+    const vw = scaler.vw, vh = scaler.vh, c = houseCam(vw, vh, player.x + 6 - vw / 2, player.y + 10 - vh / 2);
+    houseShift.x = (DOOR.x0 + DOOR.x1) / 2 - doorCut.px - c.x; houseShift.y = (FRONT.y0 + FRONT.y1) / 2 - doorCut.py - c.y; houseShift.t = 0;
+    camera.x = c.x + houseShift.x; camera.y = c.y + houseShift.y; camera.targetX = camera.x; camera.targetY = camera.y;
+  });
+  if (!ok) fade();
+}
+function leaveHouse() {
+  if (doorCut.on) return;
+  const d = doorOutside();
+  if (NO_CUT || reducedMotion() || teleportFade.dir) { teleportWithFade(d.x, d.y, outOfHouse); return; }
+  const p = doorOnScreen();
+  const ok = startCut('out', p.x, p.y, () => {
+    liftHero();
+    player.x = d.x; player.y = d.y; player.tx = d.x; player.ty = d.y;
+    player.moving = false; player.auto = false; player.vx = 0; player.vy = 0;
+    outOfHouse();
+    const h = wakeHouse();
+    camera.x = h.x + h.w / 2 - doorCut.px; camera.y = h.y + h.h - 7 - doorCut.py;
+    camera.clampToWorld(MW, MH);
+    camera.targetX = camera.x; camera.targetY = camera.y;
+    camera.held = null; camera.ease = 90;            // кадр находит странника плавно, как после сиденья
+  });
+  if (!ok) teleportWithFade(d.x, d.y, outOfHouse);
+}
 // клик в доме: к вещи — до места у неё, из комнаты в сени — через проём
 function walkHouse(gx, gy, at = null) {
   const th = at || findLocationAt(gx, gy, houseThings(!skyAt(phaseAt(t)).sun), 4);
@@ -1733,6 +1781,7 @@ function heroStep(dvx, dvy, drift = false) {
 // ═══ EPOCH TITLE CARD ═══
 function updateGame() {
   updateTeleportFade();
+  if (stepCut()) { stopHero(); return; }             // склейка по двери: перо переписывает кадр — мир и странник ждут
   // походка (world/gait.js): шаг — по пройденному за прошлый тик пути, только когда правят;
   // остановка, оборот к player.face, оступился — позой (sprites/player.js)
   stepGait(player, { stepping: !player.still, surf: surfName, trip: house.active || under.active ? null : stumble.pose(), reduced: reducedMotion(),
@@ -1885,9 +1934,13 @@ function updateWorldSystems() {
     camera.release(); resetStill();
     camera.follow(player.x + 6, player.y + 10);
     camera.update();
-    const vw = scaler.vw, vh = scaler.vh;
-    camera.x = HW <= vw ? (HW - vw) / 2 : Math.max(0, Math.min(camera.x, HW - vw));
-    camera.y = HH <= vh ? (HH - vh) / 2 : Math.max(0, Math.min(camera.y, HH - vh));
+    const vw = scaler.vw, vh = scaler.vh, hc = houseCam(vw, vh, camera.x, camera.y);
+    camera.x = hc.x; camera.y = hc.y;
+    if (houseShift.x || houseShift.y) {       // после склейки по двери комната съезжает на середину: плавно, без рывка
+      const u = Math.min(1, ++houseShift.t / houseShift.n), k = 1 - u * u * (3 - 2 * u);
+      camera.x += houseShift.x * k; camera.y += houseShift.y * k;
+      if (u >= 1) houseShift.x = houseShift.y = 0;
+    }
     updateZone('house');
     if (!redNoon.active) updateIdle(player.moving);
     updateParticles();

@@ -729,6 +729,83 @@ setCtx(ctx);
   });
 }
 
+// ═══ СКЛЕЙКА ПО ДВЕРИ (render/doorCut.js): вход и выход из дома — без чёрной шторки, перо переписывает кадр от двери ═══
+{
+  const DC = await imp('render/doorCut.js');
+  const fs2 = await import('node:fs');
+  const src = f => fs2.readFileSync(new URL(f, base), 'utf8');
+  test('склейка по двери: новая сцена расходится от двери — ряд пишется одним штрихом в обе стороны и назад не идёт; у края штриховка в три прохода; к последнему шагу переписан весь кадр', () => {
+    assert(DC.CUT_FRAMES >= 30 && DC.CUT_FRAMES <= 48, `перемена идёт ${DC.CUT_FRAMES} шагов`);          // полсекунды — три четверти
+    for (const [W, H, px, py] of [[640, 360, 395, 234], [640, 360, 20, 10], [234, 507, 190, 300], [507, 234, 380, 170]]) {
+      let first = -1;
+      const prev = new Float64Array(H);
+      for (let k = 0; k <= DC.CUT_FRAMES; k++) {
+        let any = false;
+        for (let y = 0; y < H; y++) {
+          const e = DC.strokeReach(y, k, px, py, W, H);
+          assert(e >= prev[y] - 1e-9, `ряд ${y}: штрих пошёл назад на шаге ${k}`);
+          if (e > 0 && prev[y] === 0 && first < 0) { any = true; assert(Math.abs(y - py) <= 12, `первый штрих — не у двери (ряд ${y}, дверь ${py})`); }
+          prev[y] = e;
+        }
+        if (any) first = k;
+        if (k === 0) assert(prev.every(v => v === 0), 'до первого шага что-то переписано');
+      }
+      assert(first >= 1 && first <= 8, `перо берётся за дело на шаге ${first}`);
+      for (let y = 0; y < H; y++) assert(prev[y] >= Math.max(px, W - px), `ряд ${y} не дописан к концу (${prev[y].toFixed(0)} из ${Math.max(px, W - px)})`);
+      // мягко: первый и последний шаги короче среднего
+      const f = k => DC.frontAt(k, W, H, px, py), mid = f(DC.CUT_FRAMES / 2 + 1) - f(DC.CUT_FRAMES / 2);
+      assert(f(1) - f(0) < mid / 3 && f(DC.CUT_FRAMES) - f(DC.CUT_FRAMES - 1) < mid / 3, 'перемена начинается или кончается рывком');
+    }
+    // штриховка у края: ряды первого прохода впереди третьего
+    const W = 640, H = 360, px = 395, py = 234, k = 14, lead = [0, 0, 0], cnt = [0, 0, 0];
+    for (let y = py - 30; y <= py + 30; y++) { lead[y % 3] += DC.strokeReach(y, k, px, py, W, H); cnt[y % 3]++; }
+    const m = lead.map((v, i) => v / cnt[i]);
+    assert(m[0] > m[1] + 8 && m[1] > m[2] + 8, `проходы пера не видны: ${m.map(v => v.toFixed(0))}`);
+    assert(!/BAYER|bayer|dither/.test(src('render/doorCut.js')), 'склейка растворяет растром — так в ardet редеет подделка');
+  });
+  test('склейка по двери: снимок прежней сцены, смена на следующем шаге, штрихи поверх новой; мир ждёт; нет холста — прежняя шторка', () => {
+    DC._resetCut();
+    eq(DC.startCut('in', 100, 100, () => {}), false, 'без холста склейка началась');
+    eq(DC.doorCut.on, false, 'без холста склейка идёт');
+    // холст для проверки: считает стёртое и нарисованное
+    const log = { cleared: new Map(), copied: 0 };
+    const fakeCanvas = () => ({ width: 0, height: 0, getContext: () => ({ imageSmoothingEnabled: true, drawImage() { log.copied++; },
+      clearRect(x, y, w, h) { eq(h, 2, 'штрих — в один ряд'); const was = log.cleared.get(y) || 0; assert(w >= was, 'штрих стал короче'); log.cleared.set(y, w); eq(x + w / 2, 395 * 2, 'штрих — не от двери'); } }) });
+    DC._setCanvasFactory(fakeCanvas);
+    try {
+      let switched = 0, drawn = 0, tips = 0;
+      const main = { width: 1280, height: 720 };
+      const ctx = { ...fakeCtx(), drawImage(c) { drawn++; }, fillRect() { tips++; } };
+      assert(DC.startCut('out', 395, 234, () => { switched++; }), 'склейка не началась');
+      eq(DC.startCut('in', 1, 1, () => {}), false, 'вторая склейка поверх первой');
+      eq(DC.stepCut(), true, 'мир не ждёт'); eq(switched, 0, 'сцена сменилась до снимка');
+      DC.cutPass(ctx, main, 2); eq(log.copied, 1, 'снимок прежней сцены не взят'); eq(DC.doorCut.phase, 'switch', 'после снимка — не смена');
+      DC.cutPass(ctx, main, 2); eq(drawn, 1, 'до смены сцены кадр не прежний');
+      eq(DC.stepCut(), true, 'мир не ждёт'); eq(switched, 1, 'сцена не сменилась'); eq(DC.doorCut.phase, 'write', 'после смены — не перо');
+      let steps = 0;
+      while (DC.doorCut.on && steps < 200) { DC.cutPass(ctx, main, 2); DC.stepCut(); steps++; }
+      eq(steps, DC.CUT_FRAMES, 'перемена шла не свой срок'); eq(switched, 1, 'сцена сменилась дважды');
+      assert(log.cleared.size === 360 && [...log.cleared.values()].every(w => w >= 2 * 2 * 395), 'кадр не дописан');
+      assert(tips > 100, 'кончика пера не видно');
+      const before = drawn; DC.cutPass(ctx, main, 2); eq(drawn, before, 'после перемены снимок ещё рисуется');
+      eq(DC.stepCut(), false, 'после перемены мир ждёт');
+    } finally { DC._setCanvasFactory(() => null); DC._resetCut(); }
+  });
+  test('склейка по двери: дверь дома — без шторки в обе стороны; «меньше движения» и ?nocut — прежняя шторка; проход — под интерфейсом', () => {
+    const m = src('main.js'), L = src('render/layers.js');
+    const en = m.slice(m.indexOf('function enterHouse()'), m.indexOf('function leaveHouse()')), lv = m.slice(m.indexOf('function leaveHouse()'), m.indexOf('function leaveHouse()') + 1400);
+    for (const [name, f] of [['вход', en], ['выход', lv]]) {
+      assert(/if \(doorCut\.on\) return;/.test(f), `${name}: повторный вызов не отсечён`);
+      assert(/if \(NO_CUT \|\| reducedMotion\(\) \|\| teleportFade\.dir\) \{ (fade\(\)|teleportWithFade\(d\.x, d\.y, outOfHouse\)); return; \}/.test(f), `${name}: «меньше движения» — не шторка`);
+      assert(/startCut\('(in|out)', p\.x, p\.y,/.test(f) && /if \(!ok\) (fade\(\)|teleportWithFade)/.test(f), `${name}: нет склейки или запасной шторки`);
+    }
+    assert(/intoHouse\(ENTRY\.x, ENTRY\.y, false\);/.test(en) && /outOfHouse\(\);/.test(lv), 'сцена не меняется');
+    assert(/if \(stepCut\(\)\) \{ stopHero\(\); return; \}/.test(m), 'мир не ждёт перемены');
+    assert(/layers\.doorPass = \(ctx, main\) => cutPass\(ctx, main, scaler\.scale\);/.test(m), 'проход склейки не подключён');
+    assert(L.indexOf('this.doorPass(ctx, this.main)') > 0 && L.indexOf('this.doorPass(ctx, this.main)') < L.indexOf("ctx.drawImage(this.canvas('ui'), 0, 0)"), 'склейка рисуется поверх интерфейса');
+  });
+}
+
 // ═══ MONSTERS ═══
 {
   const monsters = await imp('world/monsters.js');
