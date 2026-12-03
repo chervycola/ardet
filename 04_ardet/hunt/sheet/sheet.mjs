@@ -125,7 +125,7 @@ if (set === 'finds' || set === 'fragments') {
     setCtx(c);
     c.translate(PAD - l.x, PAD + 10 - l.y);
     try { if (fn) fn(l.x, l.y); else if (l.drawSelf) l.drawSelf(c, l, 0); } catch (e) { console.log('  не нарисовано:', l.id, '—', e.message); }
-    IN._revealNow(l.id); IN.draw({ x: l.x - 100, y: l.y - 60 }, locations);
+    IN._hideAll(); IN._revealNow(l.id); IN.draw({ x: l.x - 100, y: l.y - 60 }, locations);   // только своя надпись: соседние места стоят рядом
     c.translate(-(PAD - l.x), -(PAD + 10 - l.y));
     cells.push({ name: l.id, sub: IN.TOWN[l.id] ? IN.TOWN[l.id].on.toLowerCase() : '', cv, gx: 0, gy: cv.height });
   }
