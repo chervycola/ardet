@@ -9,7 +9,7 @@ import { getPortrait, loadPortrait, loadAsset, loadPlace, placePath } from '../a
 import { SEGMENTS } from '../content/ulitsa_db.js';
 import { t } from '../core/time.js';
 import { phaseAt, skyAt, dayIndex } from '../world/sky.js';
-import { fadeIn, scaleIn, slideUp } from './transitions.js';
+import { settleIn, settleOut, IN_MS } from './transitions.js';
 import { playClick } from '../audio/audio.js';
 import { input } from '../core/input.js';
 import { useTexts } from '../world/useActions.js';
@@ -148,10 +148,11 @@ export function showMenu(loc) {
   }
 
   menuEl.classList.add('on');
-  slideUp(menuEl, 200);
+  settleIn(menuEl);
 }
 
 export function hideMenu() {
+  if (menuEl.classList.contains('on')) settleOut(menuEl);
   menuEl.classList.remove('on');
   menuInsc.classList.remove('on');
   state.transition('game');
@@ -187,6 +188,7 @@ export function openThing(loc, intent = null) {
 
 export function menuAction(action, direct = false) {
   playClick();
+  if (menuEl.classList.contains('on')) settleOut(menuEl);
   menuEl.classList.remove('on');
   const loc = activeLoc;
   // меню могло закрыться между открытием и нажатием (двойной тап,
@@ -260,7 +262,7 @@ export function showLook(loc, direct = false) {
   renderLookPage();
 
   lookEl.classList.add('on');
-  scaleIn(lookEl, 250);
+  settleIn(lookEl);
   placeCard(loc);
 
   // Track observer viewing
@@ -300,20 +302,25 @@ function placeCard(loc) {
     const im = lpic.querySelector && lpic.querySelector('img');
     if (im) im.src = img.src;
     placeCardFit();
-    setTimeout(placeCardFit, 270);                 // окно ещё раскрывается (scaleIn)
+    setTimeout(placeCardFit, IN_MS + 50);          // окно ещё ложится (ui/transitions.js)
   });
 }
 function placeCardFit() {
   if (!lpic || !lpicKey || !lookEl.classList.contains('on') || !lookEl.getBoundingClientRect) return;
   // заходит на поле бумаги, не до заголовка: глубина — по верхнему полю окна (минус поле вклейки)
-  const r = lookEl.getBoundingClientRect(), pad = parseFloat(getComputedStyle(lookEl).paddingTop) || 14, over = Math.max(0, pad - 14);
+  // окно ещё ложится — его рамка сдвинута ходом (translate); вклейку ставим по месту, где оно ляжет
+  const cs = getComputedStyle(lookEl), sink = parseFloat(String(cs.translate || '').split(' ')[1]) || 0;
+  const r0 = lookEl.getBoundingClientRect(), r = { left: r0.left, top: r0.top - sink };
+  const pad = parseFloat(cs.paddingTop) || 14, over = Math.max(0, pad - 14);
   const h = Math.min(window.innerHeight * 0.34, 320, r.top - 10 + over);
   if (h < 90) { lpic.style.display = 'none'; return; }
   const w = Math.round(h * 0.75);
   lpic.style.width = w + 'px'; lpic.style.height = Math.round(h) + 'px';
   lpic.style.left = Math.round(r.left + 18) + 'px';   // слева: справа вверху — радио и кнопки карты
   lpic.style.top = Math.round(r.top + over - h) + 'px';
+  const shown = lpic.style.display === 'block' && !(lpic.classList && lpic.classList.contains('out'));
   lpic.style.display = 'block';
+  if (!shown) settleIn(lpic);                       // вклейка ложится тем же ходом, что и лист
 }
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => placeCardFit());
 
@@ -442,9 +449,11 @@ export function advanceOrCloseLook() {
 }
 
 export function closeLook() {
+  if (lookEl.classList.contains('on')) settleOut(lookEl);
   lookEl.classList.remove('on');
   lpicKey = null;
-  if (lpic) lpic.style.display = 'none';
+  if (lpic && lpic.style.display === 'block') { const card = lpic; settleOut(card, undefined, undefined, () => { card.style.display = 'none'; }); }
+  else if (lpic) lpic.style.display = 'none';
   state.transition('game');
   activeLoc = null;
   lookLoc = null;
@@ -473,7 +482,7 @@ export function startDialogue(loc) {
   dlgIndex = 0;
   state.transition('dialogue');
   dlgEl.classList.add('on');
-  fadeIn(dlgEl, 300);
+  settleIn(dlgEl);
   typeLine();
 }
 
@@ -559,6 +568,7 @@ function typeLine() {
 }
 
 export function closeDialogue() {
+  if (dlgEl.classList.contains('on')) settleOut(dlgEl);
   dlgEl.classList.remove('on');
   state.transition('game');
   if (dlgLoc && dlgLoc.npc) {

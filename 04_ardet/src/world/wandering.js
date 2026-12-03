@@ -57,8 +57,8 @@ export function updateJester(camera) {
 export function drawJesterWandering(camera, locations) {
   const sx = Math.floor(jesterPos.x - camera.x);
   const sy = Math.floor(jesterPos.y - camera.y);
-  // Cull off-screen
-  if (sx < -40 || sx > 800 || sy < -50 || sy > 600) return;
+  // Cull off-screen: кадр подстраивается под окно, край берём у него (camera.w, camera.h)
+  if (sx < -40 || sx > (camera.w || 640) + 40 || sy < -50 || sy > (camera.h || 360) + 50) return;
   // Don't double-draw near home
   const home = locations.find(l => l.id === 'jester_home');
   if (home && Math.abs(jesterPos.x - (home.x + home.w / 2)) < 60 &&

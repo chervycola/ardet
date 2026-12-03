@@ -73,7 +73,8 @@ const browser = await chromium.launch({
 });
 const [VW, VH] = (/^\d+x\d+$/.test(arg('--size', '')) ? arg('--size') : '1280x720').split('x').map(Number);
 const DPR = Math.max(1, +arg('--dpr', 1) || 1);
-const page = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: DPR });
+const TOUCH = process.argv.includes('--touch');   // палец вместо мыши (pointer: coarse) — телефон, в том числе лёжа
+const page = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: DPR, ...(TOUCH ? { hasTouch: true, isMobile: true } : {}) });
 page.on('pageerror', e => log({ pageerror: e.message }));
 
 await page.goto(URL_);

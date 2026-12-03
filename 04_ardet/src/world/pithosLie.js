@@ -106,7 +106,7 @@ export function drawLying(ctx, player, draw) {
   ctx.translate(f.cx, f.cy);
   ctx.scale(1, SQUASH);
   ctx.rotate(-Math.PI / 2);
-  ctx.translate(-(Math.floor(player.x) + 6), -(Math.floor(player.y) + 11));
+  ctx.translate(-((player.fx ?? Math.floor(player.x)) + 6), -((player.fy ?? Math.floor(player.y)) + 11));
   draw();
   ctx.restore();
   return true;

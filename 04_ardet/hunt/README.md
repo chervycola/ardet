@@ -57,6 +57,7 @@ node hunt/harness.mjs --url <адрес игры>    # хостинг
 node hunt/harness.mjs --headed              # видимое окно — его и стримить
 node hunt/harness.mjs --serve 8790          # HTTP вместо stdin: одно действие на запрос
 node hunt/harness.mjs --size 1366x768 --dpr 2   # окно браузера и плотность экрана (по умолчанию 1280x720, 1)
+node hunt/harness.mjs --size 844x390 --dpr 3 --touch   # телефон: палец вместо мыши (так проверяется телефон лёжа)
 node hunt/act.mjs '{"do":"walk","dir":"up"}'  # клиент к --serve (порт — ARDET_PORT)
 ```
 

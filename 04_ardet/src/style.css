@@ -39,6 +39,7 @@ html, body {
 /* ── Game canvas ── */
 #gw {
   position: fixed; inset: 0;
+  overflow: hidden;            /* холст покрывает окно с запасом меньше одной точки игры */
   background: #000;
   opacity: 0;
   transition: opacity 1.5s;
@@ -208,7 +209,9 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   min-width: 180px;
   box-shadow: 0 4px 30px rgba(0,0,0,0.6), 0 0 15px rgba(107,15,26,0.15);
 }
-#menu.on { display: block; }
+#menu.on, #menu.out { display: block; }
+/* лист снимается (ui/transitions.js): ещё виден, но уже не под рукой */
+#menu.out, #look.out, #dlg.out, #map.out, #inv.out { pointer-events: none; }
 #menu-inscription {
   font-size: 10px;
   color: var(--c-gold);
@@ -257,7 +260,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   -webkit-overflow-scrolling: touch;
   box-shadow: 0 8px 40px rgba(0,0,0,0.7), 0 0 20px rgba(27,20,100,0.15);
 }
-#look.on { display: block; }
+#look.on, #look.out { display: block; }
 #look h3 {
   font-size: 12px;
   line-height: 1.7;
@@ -316,7 +319,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   min-height: 260px;
   max-height: 65vh;
 }
-#dlg.on { display: flex; gap: 21px; justify-content: center; }
+#dlg.on, #dlg.out { display: flex; gap: 21px; justify-content: center; }
 /* портрет — оттиск 4:5 крупнее окна (слово автора 25.10): стоит на нижнем крае бумаги
    и выходит над ней в сцену. Место в строке держит #dp, картина #dpc — поверх;
    нет картины — нет и места (ui.js drawPortrait) */
@@ -409,7 +412,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   align-items: center;
   cursor: pointer;
 }
-#map.on { display: flex; }
+#map.on, #map.out { display: flex; }
 #map-canvas {
   width: min(96vw, calc(94vh * 1.6), 1240px);
   height: auto;
@@ -475,7 +478,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   box-shadow: 0 10px 40px rgba(0,0,0,0.75);
   -webkit-overflow-scrolling: touch;
 }
-#inv.on { display: block; }
+#inv.on, #inv.out { display: block; }
 #inv .inv-head {
   display: flex; justify-content: space-between; align-items: baseline;
   border-bottom: 1px dashed rgba(58,48,38,0.55);

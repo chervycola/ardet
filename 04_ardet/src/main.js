@@ -658,7 +658,7 @@ function shadowCasters(camX, camY, vw, vh) {
   for (const T of townThingsIn(camX - pad, camY - 40, camX + vw + pad, camY + vh + pad)) out.push(thingCaster(T, maskFrom));     // квартал: стены, фонари
   for (const p of bridgePieces()) if (p.x + p.w > camX - pad && p.x - p.w < camX + vw + pad && p.gy > camY - 40 && p.gy - p.h < camY + vh + pad) out.push(propCaster(p));
   const hero = heroCaster((player.sit || 0) > 0.5);   // сел — и тень села
-  hero.ox = player.x; hero.oy = player.y;
+  hero.ox = player.fx ?? player.x; hero.oy = player.fy ?? player.y;   // тень — от той же точки, где фигура нарисована
   if (!clauseOn('pawn') && !isLying() && !climb.on) out.push(hero);   // тень в закладе у «Минервы» (world/clauses.js); в пифосе тени нет
   return out;
 }
@@ -721,6 +721,10 @@ const npcDrawFn = {
 
 // ═══ RENDER ═══
 function render() {
+  // начало кадра и точка фигуры — одни на кадр (render/camera.js settle); под ?smooth шаг — точка экрана
+  camera.unit = SMOOTH ? 1 / scaler.scale : 1;
+  camera.settle(player.x, player.y); player.fx = camera.fx; player.fy = camera.fy;
+  layers.sub = SMOOTH ? { x: camera.qx, y: camera.qy } : null;
   if (house.active) { renderHouse(); return; }
   if (stage.active) { renderStage(); return; }
   if (under.active) { renderUnder(); return; }
@@ -735,8 +739,8 @@ function render() {
 
   // ── BG: земля штрихом по рельефу — весь диск и городок ──
   const shk = stumble.shake();             // телефон жужжит — кадр подрагивает
-  const camX = Math.round(camera.x) + shk.x;
-  const camY = Math.round(camera.y) + shk.y;
+  const camX = camera.ix + shk.x;
+  const camY = camera.iy + shk.y;
   drawEtchedGround(bgCtx, camX, camY, vw, vh, groundLight());
   // замок-погода: над городком, в полосе неба; буря и красный полдень его прячут
   if (!NO_CASTLE) drawCastle(bgCtx, { x: camX, y: camY }, vw, vh, castleSeen(weather.state !== 'clear' && !clauseOn('portik') ? weather.intensity : 0, redNoon.k));
@@ -835,7 +839,7 @@ function render() {
     drawInscriptions({ x: camX, y: camY }, locations);
   }
   drawJesterGraffiti({ x: camX, y: camY });
-  drawJesterWandering({ x: camX, y: camY }, locations);
+  drawJesterWandering({ x: camX, y: camY, w: vw, h: vh }, locations);
   drawPets({ x: camX, y: camY });
   drawMonsters({ x: camX, y: camY });
   drawParticles(worldCtx, { x: camX, y: camY });
@@ -859,12 +863,12 @@ function render() {
   // темнота 0 днём … 1 глубокой ночью: ночью огонёк светит шире (55 → 90), вокруг — ночное зрение (Г2)
   const dark = Math.max(0, Math.min(1, (0.82 - skyAt(phaseAt(t)).light) / 0.42));
   if (lighting.sources[0]) {
-    lighting.sources[0].x = player.x + 7;                    // огонёк — на оси фигуры (sprites/wardrobe.js)
-    lighting.sources[0].y = player.y + 10;
+    lighting.sources[0].x = player.fx + 7;                   // огонёк — на оси фигуры (sprites/wardrobe.js), там, где она нарисована
+    lighting.sources[0].y = player.fy + 10;
     lighting.sources[0].r = 55 + 35 * dark;
   }
   if (lighting.sources[1] && lighting.sources[1].soft) {
-    lighting.sources[1].x = player.x + 7; lighting.sources[1].y = player.y + 16;
+    lighting.sources[1].x = player.fx + 7; lighting.sources[1].y = player.fy + 16;
     lighting.sources[1].intensity = 0.9 * dark;
   }
   // Readability floor: night was 0.28 (28% brightness through the
@@ -975,7 +979,7 @@ function stepFx() {
   if (under.active) { stepFxUnder(); return; }
   // сцена Театра Теней: далеко ли от театра — новый ли приход (world/stage.js; сидят — в декорации)
   stepStage(player.x + 6, player.y + 23, free, redNoon.active);
-  const camX = Math.round(camera.x), camY = Math.round(camera.y);
+  const camX = camera.ix, camY = camera.iy;
   const ring = ringAt(player.x + 6, player.y + 24);
   wind.update(weather.state, weather.intensity, ring, inCore(player.x + 6, player.y + 24));
   updateWindSound(wind.at(player.x + 6, player.y + 10).s * (1 - 0.8 * redNoon.k) * (1 - 0.75 * beyond.hK));   // в полдень в ушах тихо; при горизонте — тоже
@@ -1180,11 +1184,14 @@ function drawMirrorCandle(ctx, loc) {
 // Dev overlay only with ?debug in the URL — players shouldn't see
 // coordinates and state internals.
 const DEBUG_HUD = typeof location !== 'undefined' && /[?&]debug\b/.test(location.search);
+// проба плавного хода (этап «подача кадра»): кадр и фигура шагают точкой экрана, а не точкой игры —
+// смотреть глазами на своём экране; без флага всё стоит на точках игры
+const SMOOTH = typeof location !== 'undefined' && /[?&]smooth\b/.test(location.search);
 
 function drawHUD(ctx) {
   drawLorePopup(ctx);
   // кадр стоит (сидит) — строка под ногами под фигурой, а не посреди экрана
-  if (!redNoon.active) drawIdle(ctx, camera.held ? { x: Math.round(player.x + 6 - camera.x), y: Math.round(player.y + 23 - camera.y) } : null);             // в полдень мир молчит
+  if (!redNoon.active) drawIdle(ctx, camera.held ? { x: Math.round(player.fx + 6 - camera.ix - camera.qx), y: Math.round(player.fy + 23 - camera.iy - camera.qy) } : null);             // в полдень мир молчит
 
   if (DEBUG_HUD) {
     ctx.globalAlpha = 0.5;
@@ -1372,7 +1379,7 @@ function netClick(x, y, layer) {
 }
 // шаг эффектов сцены театра: ночь своей декорации, свет — фонарь и огонёк у сердца; яда нет
 function stepFxStage(free) {
-  const camX = Math.round(camera.x), camY = Math.round(camera.y);
+  const camX = camera.ix, camY = camera.iy;
   wind.update('clear', 0, 0, true);
   updateWindSound(0.02);
   setPress(pressAt(phaseAt(t)));
@@ -1425,7 +1432,7 @@ function stepFxStage(free) {
 // шаг эффектов дома: за стеной ветер глухо, неба не видно (только в окне), яда нет;
 // проснулся сидя — сидит, пока не шагнул
 function stepFxHouse() {
-  const camX = Math.round(camera.x), camY = Math.round(camera.y);
+  const camX = camera.ix, camY = camera.iy;
   wind.update('clear', 0, 0, true);
   updateWindSound(0.02);
   setPress(pressAt(phaseAt(t)));
@@ -1454,7 +1461,7 @@ function stepFxHouse() {
 }
 // шаг эффектов под землёй: неба нет (луна и полоса гаснут), яда нет, полдня не видно
 function stepFxUnder() {
-  const camX = Math.round(camera.x), camY = Math.round(camera.y);
+  const camX = camera.ix, camY = camera.iy;
   wind.update('clear', 0, 0, true);                 // сквозняк вместо ветра
   updateWindSound(0.04);
   setPress(pressAt(phaseAt(t)));                    // перо устаёт по-прежнему: оно не от неба
@@ -1516,7 +1523,7 @@ function renderStage() {
   layers.clearAll();
   const bgCtx = layers.ctx('bg'), worldCtx = layers.ctx('world'), lightCtx = layers.ctx('light');
   const fxCtx = layers.ctx('fx'), uiCtx = layers.ctx('ui'), postCtx = layers.ctx('post');
-  const camX = Math.round(camera.x), camY = Math.round(camera.y), sky = skyAt(phaseAt(t));
+  const camX = camera.ix, camY = camera.iy, sky = skyAt(phaseAt(t));
   bgCtx.fillStyle = '#0D0B0A';
   bgCtx.fillRect(0, 0, vw, vh);
   worldCtx.save();
@@ -1546,7 +1553,7 @@ function renderHouse() {
   layers.clearAll();
   const bgCtx = layers.ctx('bg'), worldCtx = layers.ctx('world'), lightCtx = layers.ctx('light');
   const fxCtx = layers.ctx('fx'), uiCtx = layers.ctx('ui'), postCtx = layers.ctx('post');
-  const camX = Math.round(camera.x), camY = Math.round(camera.y), sky = skyAt(phaseAt(t));
+  const camX = camera.ix, camY = camera.iy, sky = skyAt(phaseAt(t));
   bgCtx.fillStyle = '#0D0B0A';
   bgCtx.fillRect(0, 0, vw, vh);
   worldCtx.save();
@@ -1577,7 +1584,7 @@ function renderUnder() {
   layers.clearAll();
   const bgCtx = layers.ctx('bg'), worldCtx = layers.ctx('world'), lightCtx = layers.ctx('light');
   const fxCtx = layers.ctx('fx'), uiCtx = layers.ctx('ui'), postCtx = layers.ctx('post');
-  const camX = Math.round(camera.x), camY = Math.round(camera.y);
+  const camX = camera.ix, camY = camera.iy;
   bgCtx.fillStyle = '#0D0B0A';
   bgCtx.fillRect(0, 0, vw, vh);
   worldCtx.save();

@@ -21,6 +21,7 @@
 // Рамка рисунка: x−6..x+20, y−10..y+24 (маска тени героя, main.js).
 // ═══════════════════════════════════════
 import { t } from '../core/time.js';
+import { X } from '../render/context.js';
 import { wind } from '../world/wind.js';
 import { CUT, isCut, drawCut, backOf } from './wardrobe.js';
 
@@ -28,7 +29,11 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // поза кадра — общая для всех кроёв: ход, вид, вес, дыхание, ветер, оступился
 export function pose(player) {
-  const x = Math.floor(player.x), y = Math.floor(player.y);
+  // точка фигуры — по точке вниз; у своего героя её ставит кадр (render/camera.js settle → fx, fy):
+  // та же точка, а под ?smooth — с долей точки (sx, sy), её рисунок получает сдвигом листа
+  const ax = player.fx ?? Math.floor(player.x), ay = player.fy ?? Math.floor(player.y);
+  const x = Math.floor(ax + 1e-6), y = Math.floor(ay + 1e-6);
+  const sx = ax - x > 1e-6 ? ax - x : 0, sy = ay - y > 1e-6 ? ay - y : 0;
   const g = player.gait, red = !!(g && g.red);
   const w = wind.at(x + 6, y + 12), vx = player.vx || 0;
   // походка: у своего героя — из world/gait.js; у теней чужих и масок — по флагу хода и часам
@@ -55,7 +60,7 @@ export function pose(player) {
   const trail = clamp(g ? g.hem : w.x * 2.4 - vx * 0.7, -3, 3);
   const run = g ? g.run : 0;
   const flick = (0.15 + w.s * 0.25 + 0.3 * (player.gust || 0) + 0.6 * tp) * (player.steady ? 0.35 : 1) * Math.sin(t * (0.45 + w.s * 0.3 + 0.4 * (player.gust || 0)) + Math.sin(t * 0.1) * 2);
-  return { x, y, g, red, w, vx, amp, phase, fr, foot, sit, view, back, visorK, trip, tp, kind, feet, walking,
+  return { x, y, sx, sy, g, red, w, vx, amp, phase, fr, foot, sit, view, back, visorK, trip, tp, kind, feet, walking,
     contact, dip, dipH, still, bSh, bHd, trail, run, flick };
 }
 
@@ -63,5 +68,9 @@ export function pose(player) {
 export const cutOf = player => (player && isCut(player.cut) ? player.cut : CUT);
 
 export function drawPlayer(player) {
-  drawCut(player, pose(player), cutOf(player));
+  const P = pose(player);
+  if (!P.sx && !P.sy) { drawCut(player, P, cutOf(player)); return; }
+  X.save(); X.translate(P.sx, P.sy);                             // доля точки (?smooth): рисунок целиком, на точках экрана
+  drawCut(player, P, cutOf(player));
+  X.restore();
 }

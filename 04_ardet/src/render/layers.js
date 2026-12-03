@@ -17,20 +17,27 @@ export const layers = {
   _layers: {},
   main: null,   // final composited canvas
   mainCtx: null,
+  // проба плавного хода (?smooth, main.js): доля точки игры, на которую начало кадра отстоит от
+  // целого, — собранный мир сдвигается на неё точками экрана; интерфейс стоит. null — без сдвига
+  sub: null,
 
   init(mainCanvas) {
     this.main = mainCanvas;
     this.mainCtx = scaler.applyToCanvas(mainCanvas);
 
-    // CSS: fill screen
-    mainCanvas.style.width = '100vw';
-    mainCanvas.style.height = '100vh';
-    mainCanvas.style.objectFit = 'fill';
+    // CSS: холст — ровно в точках экрана (render/scaler.js fit): покрывает окно, не растянут
+    this.sizeCss();
     mainCanvas.style.imageRendering = 'pixelated';
 
     for (const name of LAYER_NAMES) {
       this._layers[name] = scaler.createLayer();
     }
+  },
+
+  sizeCss() {
+    this.main.style.width = scaler.cssW + 'px';
+    this.main.style.height = scaler.cssH + 'px';
+    this.main.style.objectFit = '';
   },
 
   // Get a layer's context for drawing
@@ -88,6 +95,12 @@ export const layers = {
     // пробуждение: мир собирается, как цифра после сбоя (render/wakefx.js) — до интерфейса
     if (this.wakePass) this.wakePass(ctx, this.main);
 
+    // ?smooth: мир — на долю точки, точками экрана; у края остаётся полоска несдвинутого (уже полточки)
+    if (this.sub) {
+      const dx = -Math.round(this.sub.x * scaler.scale), dy = -Math.round(this.sub.y * scaler.scale);
+      if (dx || dy) ctx.drawImage(this.main, dx, dy);
+    }
+
     // ui: normal, on top
     ctx.drawImage(this.canvas('ui'), 0, 0);
 
@@ -100,9 +113,7 @@ export const layers = {
   // Resize all layers (call after scaler.recalc)
   resize() {
     scaler.applyToCanvas(this.main);
-    this.main.style.width = '100vw';
-    this.main.style.height = '100vh';
-    this.main.style.objectFit = 'fill';
+    this.sizeCss();
 
     for (const name of LAYER_NAMES) {
       const l = this._layers[name];

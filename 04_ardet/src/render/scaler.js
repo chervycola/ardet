@@ -1,10 +1,35 @@
 // ═══════════════════════════════════════
 // SCALER — integer-scale pixel-perfect rendering
+// Кадр подстраивается под окно (слово автора 3.12): масштаб целый, точка игры —
+// ровно s×s точек экрана; кадр покрывает окно целиком, а его логический размер
+// делается под окно шире, уже или ниже 640×360. Холст в CSS — ровно в точках
+// экрана, ничего не растягивается.
 // ═══════════════════════════════════════
 // Base game resolution — all game logic works in these coords.
 // Higher = more detail per sprite, more visible world.
 const BASE_W = 640;
 const BASE_H = 360;
+
+// Чистая подгонка: окно sw×sh в CSS-точках при плотности dpr → масштаб и размеры кадра.
+//   за столом — целый масштаб, ближайший (по отношению) к среднему между подгонкой по тесной
+//     стороне окна и подгонкой по площади: окно 16:9 получает ровно 640×360, окно пониже теряет
+//     в высоте, широкое — высоту держит и прибавляет в ширину;
+//   на телефоне (узкое окно или палец и низкое окно) — точка крупнее, ≈230 точек игры по короткой
+//     стороне, как ни держи: мелкое пальцем не выцелить
+const nearest = x => { const lo = Math.max(1, Math.floor(x)); return x <= Math.sqrt(lo * (lo + 1)) ? lo : lo + 1; };
+export function fit(sw, sh, dpr = 1, coarse = false) {
+  dpr = dpr > 0 ? dpr : 1;
+  const dw = Math.max(1, Math.round(sw * dpr)), dh = Math.max(1, Math.round(sh * dpr));
+  let s;
+  if (sw <= 768 || (coarse && sh <= 768)) {
+    const short = Math.min(dw, dh), long = Math.max(dw, dh);
+    s = Math.max(1, Math.floor(Math.min(short / 230, long / 130)));
+  } else {
+    s = nearest(Math.sqrt(Math.sqrt(dw * dh / (BASE_W * BASE_H)) * Math.min(dw / BASE_W, dh / BASE_H)));
+  }
+  const vw = Math.ceil(dw / s), vh = Math.ceil(dh / s);
+  return { scale: s, vw, vh, physW: vw * s, physH: vh * s, cssW: vw * s / dpr, cssH: vh * s / dpr };
+}
 
 export const scaler = {
   // Logical game resolution (what the game "thinks" the screen is)
@@ -15,45 +40,20 @@ export const scaler = {
   // Physical canvas dimensions
   physW: BASE_W,
   physH: BASE_H,
+  // Размер холста в CSS-точках: точка холста — ровно точка экрана
+  cssW: BASE_W,
+  cssH: BASE_H,
   // Offset for centering (if letterboxing needed)
   offsetX: 0,
   offsetY: 0,
 
   recalc() {
-    const sw = window.innerWidth;
-    const sh = window.innerHeight;
-    const dpr = window.devicePixelRatio || 1;
-
-    // Find largest integer scale that fits
-    const maxScaleX = Math.floor(sw * dpr / BASE_W);
-    const maxScaleY = Math.floor(sh * dpr / BASE_H);
-    let s = Math.max(1, Math.min(maxScaleX, maxScaleY));
-
-    // On mobile: if integer scale leaves >20% of screen blank, adapt viewport
-    const isMobile = sw <= 768;
-    if (isMobile) {
-      // Adaptive viewport: fill screen, keep pixel size consistent.
-      // Target ≈230×130 logical px — the old 320×180 target gave a
-      // 390 px phone @2dpr pixelSize=2 (1 game px = 1 CSS px): sprites
-      // were tiny and tap targets fiddly.
-      const pixelSize = Math.max(1, Math.floor(Math.min(sw * dpr / 230, sh * dpr / 130)));
-      this.vw = Math.floor(sw * dpr / pixelSize);
-      this.vh = Math.floor(sh * dpr / pixelSize);
-      this.scale = pixelSize;
-      this.physW = this.vw * pixelSize;
-      this.physH = this.vh * pixelSize;
-      this.offsetX = 0;
-      this.offsetY = 0;
-    } else {
-      // Desktop: fixed base resolution, integer scaled, centered
-      this.vw = BASE_W;
-      this.vh = BASE_H;
-      this.scale = s;
-      this.physW = BASE_W * s;
-      this.physH = BASE_H * s;
-      this.offsetX = Math.floor((sw * dpr - this.physW) / 2);
-      this.offsetY = Math.floor((sh * dpr - this.physH) / 2);
-    }
+    let coarse = false;
+    try { coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { /* без matchMedia — стол */ }
+    const f = fit(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, coarse);
+    this.vw = f.vw; this.vh = f.vh; this.scale = f.scale;
+    this.physW = f.physW; this.physH = f.physH; this.cssW = f.cssW; this.cssH = f.cssH;
+    this.offsetX = 0; this.offsetY = 0;
   },
 
   // Apply to a canvas element
@@ -78,7 +78,6 @@ export const scaler = {
   },
 
   // Screen CSS coords → game world coords (for clicks)
-  // Assumes canvas fills its CSS box (object-fit: fill).
   screenToGame(screenX, screenY, camX, camY) {
     const rect = document.getElementById('game').getBoundingClientRect();
     const gx = (screenX - rect.left) * (this.vw / rect.width) + camX;

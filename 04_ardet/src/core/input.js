@@ -172,7 +172,8 @@ class Input {
 
   // Screen coords → game world coords
   screenToWorld(screenX, screenY, camera) {
-    return scaler.screenToGame(screenX, screenY, camera.x, camera.y);
+    // от того же начала, от какого кадр нарисован (render/camera.js: ix, iy; под ?smooth — с долей qx, qy)
+    return scaler.screenToGame(screenX, screenY, (camera.ix ?? camera.x) + (camera.qx || 0), (camera.iy ?? camera.y) + (camera.qy || 0));
   }
 }
 

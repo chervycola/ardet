@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 620 483. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 620 483. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 629 923. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 629 923. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -56,6 +56,7 @@ html, body {
 /* ── Game canvas ── */
 #gw {
   position: fixed; inset: 0;
+  overflow: hidden;            /* холст покрывает окно с запасом меньше одной точки игры */
   background: #000;
   opacity: 0;
   transition: opacity 1.5s;
@@ -225,7 +226,9 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   min-width: 180px;
   box-shadow: 0 4px 30px rgba(0,0,0,0.6), 0 0 15px rgba(107,15,26,0.15);
 }
-#menu.on { display: block; }
+#menu.on, #menu.out { display: block; }
+/* лист снимается (ui/transitions.js): ещё виден, но уже не под рукой */
+#menu.out, #look.out, #dlg.out, #map.out, #inv.out { pointer-events: none; }
 #menu-inscription {
   font-size: 10px;
   color: var(--c-gold);
@@ -274,7 +277,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   -webkit-overflow-scrolling: touch;
   box-shadow: 0 8px 40px rgba(0,0,0,0.7), 0 0 20px rgba(27,20,100,0.15);
 }
-#look.on { display: block; }
+#look.on, #look.out { display: block; }
 #look h3 {
   font-size: 12px;
   line-height: 1.7;
@@ -333,7 +336,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   min-height: 260px;
   max-height: 65vh;
 }
-#dlg.on { display: flex; gap: 21px; justify-content: center; }
+#dlg.on, #dlg.out { display: flex; gap: 21px; justify-content: center; }
 /* портрет — оттиск 4:5 крупнее окна (слово автора 25.10): стоит на нижнем крае бумаги
    и выходит над ней в сцену. Место в строке держит #dp, картина #dpc — поверх;
    нет картины — нет и места (ui.js drawPortrait) */
@@ -426,7 +429,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   align-items: center;
   cursor: pointer;
 }
-#map.on { display: flex; }
+#map.on, #map.out { display: flex; }
 #map-canvas {
   width: min(96vw, calc(94vh * 1.6), 1240px);
   height: auto;
@@ -492,7 +495,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   box-shadow: 0 10px 40px rgba(0,0,0,0.75);
   -webkit-overflow-scrolling: touch;
 }
-#inv.on { display: block; }
+#inv.on, #inv.out { display: block; }
 #inv .inv-head {
   display: flex; justify-content: space-between; align-items: baseline;
   border-bottom: 1px dashed rgba(58,48,38,0.55);
@@ -916,7 +919,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='0c086be · 2026-12-03';console.log('[оттиск]', '0c086be · 2026-12-03');
+<script>window.ARDET_BUILD='e5764c7 · 2026-12-03';console.log('[оттиск]', 'e5764c7 · 2026-12-03');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -1218,18 +1221,44 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
 
 System.register("render/scaler", [], function (exports_1, context_1) {
     "use strict";
-    var BASE_W, BASE_H, scaler;
+    var BASE_W, BASE_H, nearest, scaler;
     var __moduleName = context_1 && context_1.id;
+    function fit(sw, sh, dpr = 1, coarse = false) {
+        dpr = dpr > 0 ? dpr : 1;
+        const dw = Math.max(1, Math.round(sw * dpr)), dh = Math.max(1, Math.round(sh * dpr));
+        let s;
+        if (sw <= 768 || (coarse && sh <= 768)) {
+            const short = Math.min(dw, dh), long = Math.max(dw, dh);
+            s = Math.max(1, Math.floor(Math.min(short / 230, long / 130)));
+        }
+        else {
+            s = nearest(Math.sqrt(Math.sqrt(dw * dh / (BASE_W * BASE_H)) * Math.min(dw / BASE_W, dh / BASE_H)));
+        }
+        const vw = Math.ceil(dw / s), vh = Math.ceil(dh / s);
+        return { scale: s, vw, vh, physW: vw * s, physH: vh * s, cssW: vw * s / dpr, cssH: vh * s / dpr };
+    }
+    exports_1("fit", fit);
     return {
         setters: [],
         execute: function () {
             // ═══════════════════════════════════════
             // SCALER — integer-scale pixel-perfect rendering
+            // Кадр подстраивается под окно (слово автора 3.12): масштаб целый, точка игры —
+            // ровно s×s точек экрана; кадр покрывает окно целиком, а его логический размер
+            // делается под окно шире, уже или ниже 640×360. Холст в CSS — ровно в точках
+            // экрана, ничего не растягивается.
             // ═══════════════════════════════════════
             // Base game resolution — all game logic works in these coords.
             // Higher = more detail per sprite, more visible world.
             BASE_W = 640;
             BASE_H = 360;
+            // Чистая подгонка: окно sw×sh в CSS-точках при плотности dpr → масштаб и размеры кадра.
+            //   за столом — целый масштаб, ближайший (по отношению) к среднему между подгонкой по тесной
+            //     стороне окна и подгонкой по площади: окно 16:9 получает ровно 640×360, окно пониже теряет
+            //     в высоте, широкое — высоту держит и прибавляет в ширину;
+            //   на телефоне (узкое окно или палец и низкое окно) — точка крупнее, ≈230 точек игры по короткой
+            //     стороне, как ни держи: мелкое пальцем не выцелить
+            nearest = x => { const lo = Math.max(1, Math.floor(x)); return x <= Math.sqrt(lo * (lo + 1)) ? lo : lo + 1; };
             exports_1("scaler", scaler = {
                 // Logical game resolution (what the game "thinks" the screen is)
                 vw: BASE_W,
@@ -1239,43 +1268,28 @@ System.register("render/scaler", [], function (exports_1, context_1) {
                 // Physical canvas dimensions
                 physW: BASE_W,
                 physH: BASE_H,
+                // Размер холста в CSS-точках: точка холста — ровно точка экрана
+                cssW: BASE_W,
+                cssH: BASE_H,
                 // Offset for centering (if letterboxing needed)
                 offsetX: 0,
                 offsetY: 0,
                 recalc() {
-                    const sw = window.innerWidth;
-                    const sh = window.innerHeight;
-                    const dpr = window.devicePixelRatio || 1;
-                    // Find largest integer scale that fits
-                    const maxScaleX = Math.floor(sw * dpr / BASE_W);
-                    const maxScaleY = Math.floor(sh * dpr / BASE_H);
-                    let s = Math.max(1, Math.min(maxScaleX, maxScaleY));
-                    // On mobile: if integer scale leaves >20% of screen blank, adapt viewport
-                    const isMobile = sw <= 768;
-                    if (isMobile) {
-                        // Adaptive viewport: fill screen, keep pixel size consistent.
-                        // Target ≈230×130 logical px — the old 320×180 target gave a
-                        // 390 px phone @2dpr pixelSize=2 (1 game px = 1 CSS px): sprites
-                        // were tiny and tap targets fiddly.
-                        const pixelSize = Math.max(1, Math.floor(Math.min(sw * dpr / 230, sh * dpr / 130)));
-                        this.vw = Math.floor(sw * dpr / pixelSize);
-                        this.vh = Math.floor(sh * dpr / pixelSize);
-                        this.scale = pixelSize;
-                        this.physW = this.vw * pixelSize;
-                        this.physH = this.vh * pixelSize;
-                        this.offsetX = 0;
-                        this.offsetY = 0;
+                    let coarse = false;
+                    try {
+                        coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
                     }
-                    else {
-                        // Desktop: fixed base resolution, integer scaled, centered
-                        this.vw = BASE_W;
-                        this.vh = BASE_H;
-                        this.scale = s;
-                        this.physW = BASE_W * s;
-                        this.physH = BASE_H * s;
-                        this.offsetX = Math.floor((sw * dpr - this.physW) / 2);
-                        this.offsetY = Math.floor((sh * dpr - this.physH) / 2);
-                    }
+                    catch (e) { /* без matchMedia — стол */ }
+                    const f = fit(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, coarse);
+                    this.vw = f.vw;
+                    this.vh = f.vh;
+                    this.scale = f.scale;
+                    this.physW = f.physW;
+                    this.physH = f.physH;
+                    this.cssW = f.cssW;
+                    this.cssH = f.cssH;
+                    this.offsetX = 0;
+                    this.offsetY = 0;
                 },
                 // Apply to a canvas element
                 applyToCanvas(canvas) {
@@ -1297,7 +1311,6 @@ System.register("render/scaler", [], function (exports_1, context_1) {
                     return { canvas: c, ctx };
                 },
                 // Screen CSS coords → game world coords (for clicks)
-                // Assumes canvas fills its CSS box (object-fit: fill).
                 screenToGame(screenX, screenY, camX, camY) {
                     const rect = document.getElementById('game').getBoundingClientRect();
                     const gx = (screenX - rect.left) * (this.vw / rect.width) + camX;
@@ -1334,17 +1347,23 @@ System.register("render/layers", ["render/scaler"], function (exports_2, context
                 _layers: {},
                 main: null, // final composited canvas
                 mainCtx: null,
+                // проба плавного хода (?smooth, main.js): доля точки игры, на которую начало кадра отстоит от
+                // целого, — собранный мир сдвигается на неё точками экрана; интерфейс стоит. null — без сдвига
+                sub: null,
                 init(mainCanvas) {
                     this.main = mainCanvas;
                     this.mainCtx = scaler_js_1.scaler.applyToCanvas(mainCanvas);
-                    // CSS: fill screen
-                    mainCanvas.style.width = '100vw';
-                    mainCanvas.style.height = '100vh';
-                    mainCanvas.style.objectFit = 'fill';
+                    // CSS: холст — ровно в точках экрана (render/scaler.js fit): покрывает окно, не растянут
+                    this.sizeCss();
                     mainCanvas.style.imageRendering = 'pixelated';
                     for (const name of LAYER_NAMES) {
                         this._layers[name] = scaler_js_1.scaler.createLayer();
                     }
+                },
+                sizeCss() {
+                    this.main.style.width = scaler_js_1.scaler.cssW + 'px';
+                    this.main.style.height = scaler_js_1.scaler.cssH + 'px';
+                    this.main.style.objectFit = '';
                 },
                 // Get a layer's context for drawing
                 ctx(name) {
@@ -1395,6 +1414,12 @@ System.register("render/layers", ["render/scaler"], function (exports_2, context
                     // пробуждение: мир собирается, как цифра после сбоя (render/wakefx.js) — до интерфейса
                     if (this.wakePass)
                         this.wakePass(ctx, this.main);
+                    // ?smooth: мир — на долю точки, точками экрана; у края остаётся полоска несдвинутого (уже полточки)
+                    if (this.sub) {
+                        const dx = -Math.round(this.sub.x * scaler_js_1.scaler.scale), dy = -Math.round(this.sub.y * scaler_js_1.scaler.scale);
+                        if (dx || dy)
+                            ctx.drawImage(this.main, dx, dy);
+                    }
                     // ui: normal, on top
                     ctx.drawImage(this.canvas('ui'), 0, 0);
                     // post: final pass (color grading, vignette)
@@ -1404,9 +1429,7 @@ System.register("render/layers", ["render/scaler"], function (exports_2, context
                 // Resize all layers (call after scaler.recalc)
                 resize() {
                     scaler_js_1.scaler.applyToCanvas(this.main);
-                    this.main.style.width = '100vw';
-                    this.main.style.height = '100vh';
-                    this.main.style.objectFit = 'fill';
+                    this.sizeCss();
                     for (const name of LAYER_NAMES) {
                         const l = this._layers[name];
                         l.canvas.width = scaler_js_1.scaler.physW;
@@ -1442,6 +1465,45 @@ System.register("render/camera", ["render/scaler"], function (exports_3, context
                 targetY: 0,
                 shakeT: 0,
                 smoothing: 0.055,
+                // ── целое начало кадра ──
+                // Мир рисуется от целой точки (ix, iy); фигура странника стоит на своей целой точке земли
+                // (fx, fy — по точке вниз, как стояла всегда). Прежде начало кадра округлялось само по себе, и
+                // на ровном ходу шаг в точку доставался то кадру, то фигуре: фигура дрожала в кадре на точку.
+                // Теперь начало кадра держит смещение фигуры в кадре: шагнула фигура — шагнул и кадр; смещение
+                // меняется на точку, только когда кадр отстал от плавного хода камеры больше чем на точку
+                // с четвертью. Стоит фигура — стоит на земле; стоит камера — стоит мир; назад никто не шагает.
+                //   settle(px, py) — раз в кадр, до рисования; unit — шаг: точка игры (под ?smooth — точка экрана)
+                unit: 1,
+                fx: 0, fy: 0,
+                _ox: null, _oy: null, _dx: 0, _dy: 0, _cx: null, _cy: null,
+                _axis(p, c, o, d, cPrev) {
+                    const u = this.unit, tol = 1.25 * u, f = Math.floor(p / u) * u;
+                    if (o === null)
+                        o = Math.round(c / u) * u; // первый кадр
+                    else if (c !== cPrev) { // камера стоит — начало кадра не трогаем
+                        const k = Math.round((f - d) / u) * u; // держим смещение фигуры в кадре
+                        // дальше допуска от плавного хода камеры — к его ближнему краю, не дальше: так начало кадра
+                        // идёт за камерой и на разгоне, и на бегу (фигура шагает по две-три точки), и не возвращается
+                        o = k - c > tol ? Math.floor((c + tol) / u) * u : c - k > tol ? Math.ceil((c - tol) / u) * u : k;
+                    }
+                    return [o, f];
+                },
+                settle(px, py) {
+                    [this._ox, this.fx] = this._axis(px, this.x, this._ox, this._dx, this._cx);
+                    [this._oy, this.fy] = this._axis(py, this.y, this._oy, this._dy, this._cy);
+                    this._dx = this.fx - this._ox;
+                    this._dy = this.fy - this._oy;
+                    this._cx = this.x;
+                    this._cy = this.y;
+                    return this;
+                },
+                // начало кадра годится, пока не ушло от камеры дальше допуска (settle не звали — берём ближнюю точку)
+                _o(o, c) { return o !== null && Math.abs(o - c) <= 1.25 * this.unit + 1e-9 ? o : Math.round(c / this.unit) * this.unit; },
+                get ix() { return Math.round(this._o(this._ox, this.x)); },
+                get iy() { return Math.round(this._o(this._oy, this.y)); },
+                // остаток до точки игры — только под ?smooth: на него сдвигается собранный кадр (render/layers.js)
+                get qx() { return this._o(this._ox, this.x) - this.ix; },
+                get qy() { return this._o(this._oy, this.y) - this.iy; },
                 // «Сел — кадр встал» (разбор KRZ, weave/KRZ_2026-11-21.md): сидящему кадр ставится вручную —
                 // камера за 2–3 с переезжает в точку и стоит, пока он сидит; встал — снова следит
                 held: null,
@@ -1500,7 +1562,7 @@ System.register("render/camera", ["render/scaler"], function (exports_3, context
                 },
                 // Apply camera transform to a canvas context
                 applyTransform(ctx) {
-                    ctx.translate(-Math.round(this.x), -Math.round(this.y));
+                    ctx.translate(-this.ix, -this.iy);
                 },
                 // Check if a world rect is visible
                 isVisible(x, y, w, h) {
@@ -46343,7 +46405,7 @@ System.register("render/etchTown", ["render/etchPaths", "world/disc", "world/tow
 });
 System.register("render/etch", ["world/disc", "world/relief", "content/ulitsa_db", "render/etchPaths", "render/etchTown"], function (exports_125, context_125) {
     "use strict";
-    var disc_js_44, relief_js_13, ulitsa_db_js_11, etchPaths_js_2, etchTown_js_1, TILE, ST, NS, WS, NW, DH, BAKE_PER_FRAME, PAINT_PER_FRAME, MAX_TILES, hex, mix, NIGHT, BONE, ASH, MGLA, CINNABAR, LAND, TOWNK, FIRE, EDGE, MATS, mat, Hn, Hp, Dn, SXn, SYn, ZXn, ZYn, TEn, Gb, bil, faceTab, STEEP, L, tiles, frame, curKey, img, _tiles;
+    var disc_js_44, relief_js_13, ulitsa_db_js_11, etchPaths_js_2, etchTown_js_1, TILE, ST, NS, WS, NW, DH, BAKE_PER_FRAME, PAINT_PER_FRAME, MIN_TILES, tileCap, hex, mix, NIGHT, BONE, ASH, MGLA, CINNABAR, LAND, TOWNK, FIRE, EDGE, MATS, mat, Hn, Hp, Dn, SXn, SYn, ZXn, ZYn, TEn, Gb, bil, faceTab, STEEP, L, tiles, frame, curKey, img, _tiles;
     var __moduleName = context_125 && context_125.id;
     // быстрый целочисленный разброс (детерминированно)
     function ih(x, y, s) {
@@ -46636,8 +46698,9 @@ System.register("render/etch", ["world/disc", "world/relief", "content/ulitsa_db
                     bakes++;
                 }
         }
-        if (tiles.size > MAX_TILES) {
-            const old = [...tiles.values()].sort((a, b) => a.used - b.used).slice(0, tiles.size - MAX_TILES);
+        const cap = tileCap(vw, vh);
+        if (tiles.size > cap) {
+            const old = [...tiles.values()].sort((a, b) => a.used - b.used).slice(0, tiles.size - cap);
             for (const t of old)
                 tiles.delete(t.tx * 100000 + t.ty);
         }
@@ -46666,7 +46729,10 @@ System.register("render/etch", ["world/disc", "world/relief", "content/ulitsa_db
             ST = 4, NS = TILE / ST + 2; // узлы высот: шаг 4 точки (+ запас справа и снизу)
             WS = 16, NW = TILE / WS + 2; // узлы швов: шаг 16 (швы плавные, их хватает)
             exports_125("DH", DH = 2.4); // шаг горизонталей
-            BAKE_PER_FRAME = 2, PAINT_PER_FRAME = 4, MAX_TILES = 90;
+            BAKE_PER_FRAME = 2, PAINT_PER_FRAME = 4, MIN_TILES = 90;
+            // сколько плиток держать: кадр подстраивается под окно, и в большом окне плиток в кадре с запасом
+            // за краем больше девяноста — тогда держим два таких кадра, иначе плитки пекутся заново на каждом шаге
+            exports_125("tileCap", tileCap = (vw, vh) => Math.max(MIN_TILES, 2 * (Math.ceil(vw / TILE) + 3) * (Math.ceil(vh / TILE) + 3)));
             // ── краски ──
             hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
             mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k].map(Math.round);
@@ -48809,20 +48875,25 @@ System.register("core/input", ["render/scaler"], function (exports_134, context_
                 }
                 // Screen coords → game world coords
                 screenToWorld(screenX, screenY, camera) {
-                    return scaler_js_18.scaler.screenToGame(screenX, screenY, camera.x, camera.y);
+                    // от того же начала, от какого кадр нарисован (render/camera.js: ix, iy; под ?smooth — с долей qx, qy)
+                    return scaler_js_18.scaler.screenToGame(screenX, screenY, (camera.ix ?? camera.x) + (camera.qx || 0), (camera.iy ?? camera.y) + (camera.qy || 0));
                 }
             };
             exports_134("input", input = new Input());
         }
     };
 });
-System.register("sprites/player", ["core/time", "world/wind", "sprites/wardrobe"], function (exports_135, context_135) {
+System.register("sprites/player", ["core/time", "render/context", "world/wind", "sprites/wardrobe"], function (exports_135, context_135) {
     "use strict";
-    var time_js_24, wind_js_20, wardrobe_js_2, clamp, cutOf;
+    var time_js_24, context_js_5, wind_js_20, wardrobe_js_2, clamp, cutOf;
     var __moduleName = context_135 && context_135.id;
     // поза кадра — общая для всех кроёв: ход, вид, вес, дыхание, ветер, оступился
     function pose(player) {
-        const x = Math.floor(player.x), y = Math.floor(player.y);
+        // точка фигуры — по точке вниз; у своего героя её ставит кадр (render/camera.js settle → fx, fy):
+        // та же точка, а под ?smooth — с долей точки (sx, sy), её рисунок получает сдвигом листа
+        const ax = player.fx ?? Math.floor(player.x), ay = player.fy ?? Math.floor(player.y);
+        const x = Math.floor(ax + 1e-6), y = Math.floor(ay + 1e-6);
+        const sx = ax - x > 1e-6 ? ax - x : 0, sy = ay - y > 1e-6 ? ay - y : 0;
         const g = player.gait, red = !!(g && g.red);
         const w = wind_js_20.wind.at(x + 6, y + 12), vx = player.vx || 0;
         // походка: у своего героя — из world/gait.js; у теней чужих и масок — по флагу хода и часам
@@ -48849,18 +48920,29 @@ System.register("sprites/player", ["core/time", "world/wind", "sprites/wardrobe"
         const trail = clamp(g ? g.hem : w.x * 2.4 - vx * 0.7, -3, 3);
         const run = g ? g.run : 0;
         const flick = (0.15 + w.s * 0.25 + 0.3 * (player.gust || 0) + 0.6 * tp) * (player.steady ? 0.35 : 1) * Math.sin(time_js_24.t * (0.45 + w.s * 0.3 + 0.4 * (player.gust || 0)) + Math.sin(time_js_24.t * 0.1) * 2);
-        return { x, y, g, red, w, vx, amp, phase, fr, foot, sit, view, back, visorK, trip, tp, kind, feet, walking,
+        return { x, y, sx, sy, g, red, w, vx, amp, phase, fr, foot, sit, view, back, visorK, trip, tp, kind, feet, walking,
             contact, dip, dipH, still, bSh, bHd, trail, run, flick };
     }
     exports_135("pose", pose);
     function drawPlayer(player) {
-        wardrobe_js_2.drawCut(player, pose(player), cutOf(player));
+        const P = pose(player);
+        if (!P.sx && !P.sy) {
+            wardrobe_js_2.drawCut(player, P, cutOf(player));
+            return;
+        }
+        context_js_5.X.save();
+        context_js_5.X.translate(P.sx, P.sy); // доля точки (?smooth): рисунок целиком, на точках экрана
+        wardrobe_js_2.drawCut(player, P, cutOf(player));
+        context_js_5.X.restore();
     }
     exports_135("drawPlayer", drawPlayer);
     return {
         setters: [
             function (time_js_24_1) {
                 time_js_24 = time_js_24_1;
+            },
+            function (context_js_5_1) {
+                context_js_5 = context_js_5_1;
             },
             function (wind_js_20_1) {
                 wind_js_20 = wind_js_20_1;
@@ -48878,7 +48960,7 @@ System.register("sprites/player", ["core/time", "world/wind", "sprites/wardrobe"
 });
 System.register("sprites/npcs/jester", ["core/time", "render/context"], function (exports_136, context_136) {
     "use strict";
-    var time_js_25, context_js_5, NI, BO, AS, SV, KV, K0, K1, K3, K4, BR2, L1, L2, S0, S1, KD, BLOOD, q, r, line, npcProximity, PAL, SPR, HEAD, HEAD_BLINK, HORN_L, HORN_M, HORN_R, BELLS, COLLAR, DOUBLET, PEPLUM, BLADE, PUFF_L, PUFF_R, SHOE_L, SHOE_R, HALO_R, RING, HALO, WEAPONS, KINDS, FLY, HOLD, S, HIGH, hand, CAP_OFF;
+    var time_js_25, context_js_6, NI, BO, AS, SV, KV, K0, K1, K3, K4, BR2, L1, L2, S0, S1, KD, BLOOD, q, r, line, npcProximity, PAL, SPR, HEAD, HEAD_BLINK, HORN_L, HORN_M, HORN_R, BELLS, COLLAR, DOUBLET, PEPLUM, BLADE, PUFF_L, PUFF_R, SHOE_L, SHOE_R, HALO_R, RING, HALO, WEAPONS, KINDS, FLY, HOLD, S, HIGH, hand, CAP_OFF;
     var __moduleName = context_136 && context_136.id;
     function hh(a, b, s) {
         let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
@@ -48902,13 +48984,13 @@ System.register("sprites/npcs/jester", ["core/time", "render/context"], function
             if (c && typeof c.getContext === 'function') {
                 c.width = Math.max(...rows.map(w => w.length));
                 c.height = rows.length;
-                const prev = context_js_5.X;
-                context_js_5.setCtx(c.getContext('2d'));
+                const prev = context_js_6.X;
+                context_js_6.setCtx(c.getContext('2d'));
                 try {
                     pixRaw(rows, 0, 0);
                 }
                 finally {
-                    context_js_5.setCtx(prev);
+                    context_js_6.setCtx(prev);
                 }
             }
             else
@@ -48916,7 +48998,7 @@ System.register("sprites/npcs/jester", ["core/time", "render/context"], function
             SPR.set(rows, c);
         }
         if (c)
-            context_js_5.X.drawImage(c, q(ox), q(oy));
+            context_js_6.X.drawImage(c, q(ox), q(oy));
         else
             pixRaw(rows, ox, oy);
     }
@@ -48975,9 +49057,9 @@ System.register("sprites/npcs/jester", ["core/time", "render/context"], function
             card(x0 - 7, G - 1, 1, KV);
             card(x0 + 25, G - 2, -1, NI);
         }
-        context_js_5.X.globalAlpha = 0.3;
+        context_js_6.X.globalAlpha = 0.3;
         r(cx - 8, G, 16, 1, NI);
-        context_js_5.X.globalAlpha = 1;
+        context_js_6.X.globalAlpha = 1;
         // ── горящий нимб — за головой, шире колпака: кольцо киновари; по верху язычки
         //    свечой лижут наружу и меняются медленно (не мигают); тёмный отрезок обходит кольцо ──
         const hcx = hx + 5, hcy = hy + 5, slow = time_js_25.t >> 4;
@@ -49095,11 +49177,11 @@ System.register("sprites/npcs/jester", ["core/time", "render/context"], function
         // ── «ХА!» вблизи ──
         if (npcProximity > 0.3 && time_js_25.t % 80 < 20) {
             const laughPh = (time_js_25.t % 80) / 20;
-            context_js_5.X.globalAlpha = (1 - laughPh) * npcProximity * 0.7;
-            context_js_5.X.fillStyle = KV;
-            context_js_5.X.font = '6px "Press Start 2P"';
-            context_js_5.X.fillText('ХА!', cx + 12 - laughPh * 2, hy - 10 - laughPh * 4);
-            context_js_5.X.globalAlpha = 1;
+            context_js_6.X.globalAlpha = (1 - laughPh) * npcProximity * 0.7;
+            context_js_6.X.fillStyle = KV;
+            context_js_6.X.font = '6px "Press Start 2P"';
+            context_js_6.X.fillText('ХА!', cx + 12 - laughPh * 2, hy - 10 - laughPh * 4);
+            context_js_6.X.globalAlpha = 1;
         }
     }
     exports_136("drawNPC_jester", drawNPC_jester);
@@ -49108,8 +49190,8 @@ System.register("sprites/npcs/jester", ["core/time", "render/context"], function
             function (time_js_25_1) {
                 time_js_25 = time_js_25_1;
             },
-            function (context_js_5_1) {
-                context_js_5 = context_js_5_1;
+            function (context_js_6_1) {
+                context_js_6 = context_js_6_1;
             }
         ],
         execute: function () {
@@ -49118,7 +49200,7 @@ System.register("sprites/npcs/jester", ["core/time", "render/context"], function
             BR2 = '#3a2818', L1 = '#c8b89a', L2 = '#b0a284', S0 = '#474442', S1 = '#5e5e5d';
             KD = '#8a2a1f', BLOOD = '#6b0f1a'; // киноварь в тени, запёкшаяся
             q = Math.round;
-            r = (x, y, w = 1, h = 1, c) => { context_js_5.X.fillStyle = c; context_js_5.X.fillRect(q(x), q(y), w, h); };
+            r = (x, y, w = 1, h = 1, c) => { context_js_6.X.fillStyle = c; context_js_6.X.fillRect(q(x), q(y), w, h); };
             line = (x0, y0, x1, y1, c) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let k = 0; k <= n; k++)
                 r(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n, 1, 1, c); };
             npcProximity = 0;
@@ -49231,7 +49313,7 @@ System.register("sprites/npcs/jester", ["core/time", "render/context"], function
 });
 System.register("sprites/npcs/sol", ["core/time", "render/context"], function (exports_137, context_137) {
     "use strict";
-    var time_js_26, context_js_6, NI, BO, AS, SV, KV, K0, K1, K2, K4, BR2, L1, L2, SEP, GOLD, GOLD_HI, BRONZE, BRONZE_M, q, r, npcProximity;
+    var time_js_26, context_js_7, NI, BO, AS, SV, KV, K0, K1, K2, K4, BR2, L1, L2, SEP, GOLD, GOLD_HI, BRONZE, BRONZE_M, q, r, npcProximity;
     var __moduleName = context_137 && context_137.id;
     function hh(a, b, s) {
         let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
@@ -49251,9 +49333,9 @@ System.register("sprites/npcs/sol", ["core/time", "render/context"], function (e
         r(cx - 6, G - 2, 1, 1, K1);
         for (const dx of [-12, -9, -7])
             r(cx + dx, G - 2, 1, 1, AS);
-        context_js_6.X.globalAlpha = 0.4;
+        context_js_7.X.globalAlpha = 0.4;
         r(cx - 8, G, 17, 1, NI);
-        context_js_6.X.globalAlpha = 1;
+        context_js_7.X.globalAlpha = 1;
         // ── мантия: позолота по тёмному дереву, к подолу — тлен ──
         for (let k = 0; k <= 29; k++) {
             const y = y0 + 15 + k, w = q(5 + k * 0.14), rag = k > 26 ? q(hh(k, 1, 3) * 2) : 0;
@@ -49365,8 +49447,8 @@ System.register("sprites/npcs/sol", ["core/time", "render/context"], function (e
             function (time_js_26_1) {
                 time_js_26 = time_js_26_1;
             },
-            function (context_js_6_1) {
-                context_js_6 = context_js_6_1;
+            function (context_js_7_1) {
+                context_js_7 = context_js_7_1;
             }
         ],
         execute: function () {
@@ -49375,14 +49457,14 @@ System.register("sprites/npcs/sol", ["core/time", "render/context"], function (e
             BR2 = '#3a2818', L1 = '#c8b89a', L2 = '#b0a284', SEP = '#3A3026';
             GOLD = '#b8860b', GOLD_HI = '#daa520', BRONZE = '#7a4a14', BRONZE_M = '#a06820'; // золото Sol — канон
             q = Math.round;
-            r = (x, y, w = 1, h = 1, c) => { context_js_6.X.fillStyle = c; context_js_6.X.fillRect(q(x), q(y), w, h); };
+            r = (x, y, w = 1, h = 1, c) => { context_js_7.X.fillStyle = c; context_js_7.X.fillRect(q(x), q(y), w, h); };
             npcProximity = 0;
         }
     };
 });
 System.register("sprites/npcs/elder", ["core/time", "render/context"], function (exports_138, context_138) {
     "use strict";
-    var time_js_27, context_js_7, NI, BO, AS, MG, K0, K1, K2, K3, K4, BR2, L1, L2, S0, S1, S2, q, r, npcProximity;
+    var time_js_27, context_js_8, NI, BO, AS, MG, K0, K1, K2, K3, K4, BR2, L1, L2, S0, S1, S2, q, r, npcProximity;
     var __moduleName = context_138 && context_138.id;
     function hh(a, b, s) {
         let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
@@ -49434,9 +49516,9 @@ System.register("sprites/npcs/elder", ["core/time", "render/context"], function 
         r(cx + 5, y0 + 32, 1, 1, K1);
         r(cx - 9, y0 + 29, 2, 1, MG);
         r(cx + 8, y0 + 30, 1, 1, MG);
-        context_js_7.X.globalAlpha = 0.4;
+        context_js_8.X.globalAlpha = 0.4;
         r(cx - 12, y0 + 35, 25, 1, NI);
-        context_js_7.X.globalAlpha = 1;
+        context_js_8.X.globalAlpha = 1;
         // ── стопка книг справа: на ней сидит кот; верхняя — его, закрыта ──
         const sx = x0 + 28;
         for (const [yy, w, c, e] of [[31, 9, BR2, K4], [28, 8, S2, S0], [26, 9, K4, L2], [24, 8, K1, K3]]) {
@@ -49493,10 +49575,10 @@ System.register("sprites/npcs/elder", ["core/time", "render/context"], function 
         // если долго смотреть — кажется, что из-под капюшона смотрят глаза
         const g = time_js_27.t % 2400;
         if (g < 150) {
-            context_js_7.X.globalAlpha = 0.55 * Math.sin(g / 150 * Math.PI);
+            context_js_8.X.globalAlpha = 0.55 * Math.sin(g / 150 * Math.PI);
             r(hx + 3, hy + 6, 1, 1, AS);
             r(hx + 7, hy + 6, 1, 1, AS);
-            context_js_7.X.globalAlpha = 1;
+            context_js_8.X.globalAlpha = 1;
         }
     }
     exports_138("drawNPC_elder", drawNPC_elder);
@@ -49505,8 +49587,8 @@ System.register("sprites/npcs/elder", ["core/time", "render/context"], function 
             function (time_js_27_1) {
                 time_js_27 = time_js_27_1;
             },
-            function (context_js_7_1) {
-                context_js_7 = context_js_7_1;
+            function (context_js_8_1) {
+                context_js_8 = context_js_8_1;
             }
         ],
         execute: function () {
@@ -49514,14 +49596,14 @@ System.register("sprites/npcs/elder", ["core/time", "render/context"], function 
             K0 = '#15100c', K1 = '#241c14', K2 = '#2a2620', K3 = '#34302a', K4 = '#3a3328';
             BR2 = '#3a2818', L1 = '#c8b89a', L2 = '#b0a284', S0 = '#474442', S1 = '#5e5e5d', S2 = '#33302e';
             q = Math.round;
-            r = (x, y, w = 1, h = 1, c) => { context_js_7.X.fillStyle = c; context_js_7.X.fillRect(q(x), q(y), w, h); };
+            r = (x, y, w = 1, h = 1, c) => { context_js_8.X.fillStyle = c; context_js_8.X.fillRect(q(x), q(y), w, h); };
             npcProximity = 0;
         }
     };
 });
 System.register("sprites/npcs/nocturnal", ["core/time", "render/context"], function (exports_139, context_139) {
     "use strict";
-    var time_js_28, context_js_8, NI, BO, AS, K0, K1, K2, S0, S1, S2, q, r, npcProximity, TOP, H, halfW;
+    var time_js_28, context_js_9, NI, BO, AS, K0, K1, K2, S0, S1, S2, q, r, npcProximity, TOP, H, halfW;
     var __moduleName = context_139 && context_139.id;
     function hh(a, b, s) {
         let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
@@ -49538,14 +49620,14 @@ System.register("sprites/npcs/nocturnal", ["core/time", "render/context"], funct
             const sx = cx + fx, sy = y0 + fy, dx = (i - 1.5) * 9, L = 96 + i * 11;
             for (let k = 1; k < L; k++) {
                 const u = k / L, xx = sx + dx * u + Math.sin(u * Math.PI) * (i - 1.5) * 1.5;
-                context_js_8.X.globalAlpha = 0.5 * (1 - u) * (1 - u);
+                context_js_9.X.globalAlpha = 0.5 * (1 - u) * (1 - u);
                 r(xx, sy - k, 1, 1, AS);
             }
             const run = (time_js_28.t * 0.25 + i * 37) % L; // блеск бежит вверх по нити
-            context_js_8.X.globalAlpha = 0.7 * (1 - run / L);
+            context_js_9.X.globalAlpha = 0.7 * (1 - run / L);
             r(sx + dx * run / L + Math.sin(run / L * Math.PI) * (i - 1.5) * 1.5, sy - run, 1, 1, BO);
         });
-        context_js_8.X.globalAlpha = 1;
+        context_js_9.X.globalAlpha = 1;
         // ── плащ — звёздное поле ──
         for (let k = 0; k < H; k++) {
             const y = y0 + TOP + k, w = q(halfW(k)), rag = k > H - 4 ? q(hh(k, 1, 3) * 2) : 0;
@@ -49567,13 +49649,13 @@ System.register("sprites/npcs/nocturnal", ["core/time", "render/context"], funct
         }
         // созвездие на груди: четыре звезды, связаны еле видно
         const C = [[-3, 18], [0, 21], [3, 19], [2, 25]];
-        context_js_8.X.globalAlpha = 0.28;
+        context_js_9.X.globalAlpha = 0.28;
         for (let i = 0; i < C.length - 1; i++) {
             const [ax, ay] = C[i], [bx, by] = C[i + 1], n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
             for (let s = 1; s < n; s++)
                 r(cx + ax + (bx - ax) * s / n, y0 + ay + (by - ay) * s / n, 1, 1, AS);
         }
-        context_js_8.X.globalAlpha = 1;
+        context_js_9.X.globalAlpha = 1;
         for (const [ax, ay] of C)
             r(cx + ax, y0 + ay, 1, 1, BO);
         // ── опущенная рука: рукав вдоль бока, ладонь раскрыта — сыплется чёрный песок ──
@@ -49633,8 +49715,8 @@ System.register("sprites/npcs/nocturnal", ["core/time", "render/context"], funct
             function (time_js_28_1) {
                 time_js_28 = time_js_28_1;
             },
-            function (context_js_8_1) {
-                context_js_8 = context_js_8_1;
+            function (context_js_9_1) {
+                context_js_9 = context_js_9_1;
             }
         ],
         execute: function () {
@@ -49642,7 +49724,7 @@ System.register("sprites/npcs/nocturnal", ["core/time", "render/context"], funct
             K0 = '#15100c', K1 = '#241c14', K2 = '#2a2620';
             S0 = '#474442', S1 = '#5e5e5d', S2 = '#33302e';
             q = Math.round;
-            r = (x, y, w = 1, h = 1, c) => { context_js_8.X.fillStyle = c; context_js_8.X.fillRect(q(x), q(y), w, h); };
+            r = (x, y, w = 1, h = 1, c) => { context_js_9.X.fillStyle = c; context_js_9.X.fillRect(q(x), q(y), w, h); };
             npcProximity = 0;
             TOP = 13, H = 49; // плащ: от плеч до земли
             halfW = k => 4 + k * 0.17; // k — ряд от плеч
@@ -49651,7 +49733,7 @@ System.register("sprites/npcs/nocturnal", ["core/time", "render/context"], funct
 });
 System.register("sprites/npcs/dumpster", ["core/time", "render/context", "core/playerRef", "world/wind"], function (exports_140, context_140) {
     "use strict";
-    var time_js_29, context_js_9, playerRef_js_3, wind_js_21, NI, KV, SMOKE_L, SMOKE, SMOKE_D, q, r, hh, npcProximity, pres, lastT, _demon, NEAR, lerp;
+    var time_js_29, context_js_10, playerRef_js_3, wind_js_21, NI, KV, SMOKE_L, SMOKE, SMOKE_D, q, r, hh, npcProximity, pres, lastT, _demon, NEAR, lerp;
     var __moduleName = context_140 && context_140.id;
     function setProximity(v) { npcProximity = v; }
     exports_140("setProximity", setProximity);
@@ -49659,7 +49741,7 @@ System.register("sprites/npcs/dumpster", ["core/time", "render/context", "core/p
     function puff(x, y, rad, a) {
         if (a <= 0.02)
             return;
-        context_js_9.X.globalAlpha = a;
+        context_js_10.X.globalAlpha = a;
         const R = Math.max(1, q(rad));
         for (let dy = -R; dy <= R; dy++) {
             const w = q(Math.sqrt(Math.max(0, R * R - dy * dy)));
@@ -49687,7 +49769,7 @@ System.register("sprites/npcs/dumpster", ["core/time", "render/context", "core/p
             puff(x, y, 2 + u * 3.5, (1 - u) * (0.32 - k * 0.12));
         }
         if (k < 0.03) {
-            context_js_9.X.globalAlpha = 1;
+            context_js_10.X.globalAlpha = 1;
             return;
         }
         // скелет демона (от бака вверх): талия, грудь, плечи, локти, кисти, голова
@@ -49707,7 +49789,7 @@ System.register("sprites/npcs/dumpster", ["core/time", "render/context", "core/p
             if (i > 2)
                 puff(ox + j(i, 0), y, lerp(1.5, 2.6, u), k * lerp(0.2, 0.55, u));
         }
-        context_js_9.X.globalAlpha = k * 0.35; // рёбра — тощий
+        context_js_10.X.globalAlpha = k * 0.35; // рёбра — тощий
         for (let i = 0; i < 2; i++) {
             r(ox - 4, S.chest[1] + 3 + i * 3, 3, 1, SMOKE_D);
             r(ox + 2, S.chest[1] + 3 + i * 3, 3, 1, SMOKE_D);
@@ -49720,7 +49802,7 @@ System.register("sprites/npcs/dumpster", ["core/time", "render/context", "core/p
                 if (i % 3 === 1)
                     puff(lerp(a[0], b[0], u) + j(i, side) * 1.4, lerp(a[1], b[1], u), rad + 0.6, k * 0.32);
             }
-            context_js_9.X.globalAlpha = Math.min(1, k * 1.05);
+            context_js_10.X.globalAlpha = Math.min(1, k * 1.05);
             const m = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
             for (let i = 0; i <= m; i++) {
                 const u = i / m, x = lerp(a[0], b[0], u) + j(i, side) * 0.3, y = lerp(a[1], b[1], u);
@@ -49734,7 +49816,7 @@ System.register("sprites/npcs/dumpster", ["core/time", "render/context", "core/p
         limb(S.elR, S.wrR, 9, 1.4, 2);
         puff(S.chest[0], S.chest[1] - 3, 4, k * 0.8); // плечевой пояс
         // кисти: ладонь, три пальца вверх, кольцо большого и указательного — мудра
-        context_js_9.X.globalAlpha = Math.min(1, k * 1.1);
+        context_js_10.X.globalAlpha = Math.min(1, k * 1.1);
         for (const [wx, wy, s] of [[S.wrL[0], S.wrL[1], -1], [S.wrR[0], S.wrR[1], 1]]) {
             const hx = q(wx), hy = q(wy);
             r(hx - 1, hy - 2, 3, 4, SMOKE);
@@ -49750,7 +49832,7 @@ System.register("sprites/npcs/dumpster", ["core/time", "render/context", "core/p
         }
         // голова: тощее лицо, рога лирой, уши острые; глаза тлеют
         const [hxf, hyf] = S.head, hx = q(hxf), hy = q(hyf);
-        context_js_9.X.globalAlpha = Math.min(1, k * 1.15);
+        context_js_10.X.globalAlpha = Math.min(1, k * 1.15);
         for (let yy = -7; yy <= 6; yy++) { // лицо — к подбородку клином
             const w = yy < 2 ? q(Math.sqrt(Math.max(0, 30 - yy * yy * 0.55))) : q(lerp(4, 1, (yy - 2) / 4));
             r(hx - w, hy + yy, 2 * w + 1, 1, yy < -3 ? SMOKE_L : SMOKE);
@@ -49774,7 +49856,7 @@ System.register("sprites/npcs/dumpster", ["core/time", "render/context", "core/p
         r(hx - 2, hy + 3, 5, 1, SMOKE_D); // рот — ровной чертой
         r(hx - 4, hy + 1, 1, 2, SMOKE_D);
         r(hx + 4, hy + 1, 1, 2, SMOKE_D); // скулы впали
-        context_js_9.X.globalAlpha = 1;
+        context_js_10.X.globalAlpha = 1;
     }
     exports_140("drawDumpsterDemon", drawDumpsterDemon);
     return {
@@ -49782,8 +49864,8 @@ System.register("sprites/npcs/dumpster", ["core/time", "render/context", "core/p
             function (time_js_29_1) {
                 time_js_29 = time_js_29_1;
             },
-            function (context_js_9_1) {
-                context_js_9 = context_js_9_1;
+            function (context_js_10_1) {
+                context_js_10 = context_js_10_1;
             },
             function (playerRef_js_3_1) {
                 playerRef_js_3 = playerRef_js_3_1;
@@ -49795,7 +49877,7 @@ System.register("sprites/npcs/dumpster", ["core/time", "render/context", "core/p
         execute: function () {
             NI = '#0D0B0A', KV = '#C23B2B', SMOKE_L = '#8A8D8F', SMOKE = '#5e5e5d', SMOKE_D = '#33302e';
             q = Math.round;
-            r = (x, y, w = 1, h = 1, c) => { context_js_9.X.fillStyle = c; context_js_9.X.fillRect(q(x), q(y), w, h); };
+            r = (x, y, w = 1, h = 1, c) => { context_js_10.X.fillStyle = c; context_js_10.X.fillRect(q(x), q(y), w, h); };
             hh = (a, b, s) => { const v = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
             npcProximity = 0;
             pres = 0, lastT = -1; // насколько дым собран в демона: 0 — дым, 1 — демон
@@ -50466,7 +50548,7 @@ System.register("world/stage", ["world/relook", "assets/manifest"], function (ex
 });
 System.register("sprites/locations/canon", ["render/context", "core/time", "world/sky", "world/wind", "core/playerRef", "world/potemkin", "render/weather", "world/relook", "world/clauses", "world/stage", "world/redNoon", "sprites/arch/kit"], function (exports_145, context_145) {
     "use strict";
-    var context_js_10, time_js_30, sky_js_14, wind_js_22, playerRef_js_4, potemkin_js_3, weather_js_2, relook_js_2, clauses_js_3, stage_js_1, redNoon_js_6, kit_js_14, NI, BO, AS, MG, SV, KV, K0, K1, K2, K3, K4, BR2, L1, L2, SEP, S0, S1, S2, q, r, BAKED, PLANS, RUST, RUST_L, MG_L, MG_D, lean, BOIL, TR_T, TR_PH, CR_CX, CR_SPR, CR_R, crInArch, CRYPT, TH, tierOf, SHOW, showLen, THEATER, TD, TI, POLE, POLE_L, HUNG, BLOOD, SINGE, FX, FY, MOON, SPEAR, SKX, SKY, PIKE, SKIN, SKIN_S, PAL, SKULL_HALF, SKULL, BLADE, FACE, CLAY, CLAY_L, CH_CX, CH_G, inArch, CH_BRK, chGable, COLS, FALLEN, COL_SH, LB_T, LB_PH, LB_F, LB_A, LB_D, RADIO_TOP, RD_OX, RD_OY, RD_CX, rdHalf, TENT_RIB, GLYPH, SIGN, SIGN_X, SIGN_Y, pzTop, PZ_WIN, PZ_OPT, RU_G, RU_X0, RU_X1, RU_FL, ruTop, ruPlaster, RUINS, JK_DIGIT, BUS_G, BUS_T, BUS_PH, BB_W, BB_H, BB_Y, BB_GLYPH, APE, PW_X0, PW_X1, PW_G, PW_C, pwTop, PW_DRIPS, GRAF, ARDET, grTop, LK_CX, LK_CY, lkE, LK_DEEP, lkCell, LK_W0, LK_W1, LK_W2, LK_GL, LK_CR, ALT, MOSS_MARKS, mossReach, STENCIL, TV, TIRE, BAG_W, BAG_K, TARP_L, TARP_D, TARP_DD, BN_L, BN_R, BN_G, BN_TOP, TRP_W, TRP_H, TRP_X, TRP_Y, TIES, tarpTop, tarpBot, tarpTorn, tarpBurnt, TARP_RUNS, tarpRuns, BRUSH_GLYPH, FINE, FINE_LINES, fineW, brushWordW, BN_OX, BN_OY, TARPS, BANNER, BN_T, BN_PH, BN_FL, OV_C, OV_D, OV_L, OV_X0, OV_Y0, OV_W, OV_H, OV_CANVAS, VM_FX, VM_FW, VM_G, VM_T, VM_PH, BS_WL, EX_G, EX_T, EX_PH, RV_G, RV_T, RV_PH;
+    var context_js_11, time_js_30, sky_js_14, wind_js_22, playerRef_js_4, potemkin_js_3, weather_js_2, relook_js_2, clauses_js_3, stage_js_1, redNoon_js_6, kit_js_14, NI, BO, AS, MG, SV, KV, K0, K1, K2, K3, K4, BR2, L1, L2, SEP, S0, S1, S2, q, r, BAKED, PLANS, RUST, RUST_L, MG_L, MG_D, lean, BOIL, TR_T, TR_PH, CR_CX, CR_SPR, CR_R, crInArch, CRYPT, TH, tierOf, SHOW, showLen, THEATER, TD, TI, POLE, POLE_L, HUNG, BLOOD, SINGE, FX, FY, MOON, SPEAR, SKX, SKY, PIKE, SKIN, SKIN_S, PAL, SKULL_HALF, SKULL, BLADE, FACE, CLAY, CLAY_L, CH_CX, CH_G, inArch, CH_BRK, chGable, COLS, FALLEN, COL_SH, LB_T, LB_PH, LB_F, LB_A, LB_D, RADIO_TOP, RD_OX, RD_OY, RD_CX, rdHalf, TENT_RIB, GLYPH, SIGN, SIGN_X, SIGN_Y, pzTop, PZ_WIN, PZ_OPT, RU_G, RU_X0, RU_X1, RU_FL, ruTop, ruPlaster, RUINS, JK_DIGIT, BUS_G, BUS_T, BUS_PH, BB_W, BB_H, BB_Y, BB_GLYPH, APE, PW_X0, PW_X1, PW_G, PW_C, pwTop, PW_DRIPS, GRAF, ARDET, grTop, LK_CX, LK_CY, lkE, LK_DEEP, lkCell, LK_W0, LK_W1, LK_W2, LK_GL, LK_CR, ALT, MOSS_MARKS, mossReach, STENCIL, TV, TIRE, BAG_W, BAG_K, TARP_L, TARP_D, TARP_DD, BN_L, BN_R, BN_G, BN_TOP, TRP_W, TRP_H, TRP_X, TRP_Y, TIES, tarpTop, tarpBot, tarpTorn, tarpBurnt, TARP_RUNS, tarpRuns, BRUSH_GLYPH, FINE, FINE_LINES, fineW, brushWordW, BN_OX, BN_OY, TARPS, BANNER, BN_T, BN_PH, BN_FL, OV_C, OV_D, OV_L, OV_X0, OV_Y0, OV_W, OV_H, OV_CANVAS, VM_FX, VM_FW, VM_G, VM_T, VM_PH, BS_WL, EX_G, EX_T, EX_PH, RV_G, RV_T, RV_PH;
     var __moduleName = context_145 && context_145.id;
     function hh(a, b, s) {
         let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
@@ -50480,14 +50562,14 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             if (c && typeof c.getContext === 'function') {
                 c.width = w;
                 c.height = h;
-                const g = c.getContext('2d'), prev = context_js_10.X;
+                const g = c.getContext('2d'), prev = context_js_11.X;
                 g.translate(-x0, -y0);
-                context_js_10.setCtx(g);
+                context_js_11.setCtx(g);
                 try {
                     fn();
                 }
                 finally {
-                    context_js_10.setCtx(prev);
+                    context_js_11.setCtx(prev);
                 }
             }
             else
@@ -50495,15 +50577,15 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             BAKED.set(key, c);
         }
         if (c) {
-            context_js_10.X.drawImage(c, q(x) + x0, q(y) + y0);
+            context_js_11.X.drawImage(c, q(x) + x0, q(y) + y0);
             return;
         }
-        context_js_10.X.translate(q(x), q(y));
+        context_js_11.X.translate(q(x), q(y));
         try {
             fn();
         }
         finally {
-            context_js_10.X.translate(-q(x), -q(y));
+            context_js_11.X.translate(-q(x), -q(y));
         }
     }
     function kitPaint(key, w, h, build, opt, ox = 0, oy = 0) {
@@ -50513,7 +50595,7 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             build(P, kit_js_14.MAT);
             PLANS.set(key, P);
         }
-        kit_js_14.paint(context_js_10.X, ox, oy, P, opt);
+        kit_js_14.paint(context_js_11.X, ox, oy, P, opt);
         return P;
     }
     // ── КАНЦЕЛЯРИЯ ──
@@ -50562,13 +50644,13 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         r(x + 18, y - 4, 16, 6, S0);
         r(x + 18, y - 4, 16, 1, L2);
         r(x + 33, y - 3, 1, 5, AS);
-        context_js_10.X.globalAlpha = 0.7; // оттиск: кольцо, внутри — кольцо точек и середина
+        context_js_11.X.globalAlpha = 0.7; // оттиск: кольцо, внутри — кольцо точек и середина
         for (const [dx, dy] of [[24, -3], [25, -3], [26, -3], [27, -3], [23, -2], [28, -2], [22, -1], [29, -1], [22, 0], [29, 0], [22, 1], [29, 1], [23, 2], [28, 2], [24, 3], [25, 3], [26, 3], [27, 3]])
             r(x + dx + 0.5, y + 3 + dy, 1, 1, KV);
         for (const [dx, dy] of [[25, -1], [27, -1], [24, 1], [27, 1], [26, 2]])
             r(x + dx, y + 3 + dy, 1, 1, KV);
         r(x + 25, y + 3, 2, 1, KV);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
         // флагшток на крыше, флаг висит тряпкой
         r(x + 45, y - 14, 1, 16, K1);
         r(x + 44, y - 15, 3, 1, K2);
@@ -50584,9 +50666,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             r(x + wx + (ww >> 1), y + wy, 1, wh, '#3e3a35');
             r(x + wx, y + wy + (wh >> 1) + 1, ww, 1, '#3e3a35'); // переплёт написан, сдвинут
             if (ww > 8) {
-                context_js_10.X.globalAlpha = 0.18;
+                context_js_11.X.globalAlpha = 0.18;
                 r(x + wx + 1, y + wy + 1, 3, wh - 2, BO);
-                context_js_10.X.globalAlpha = 1;
+                context_js_11.X.globalAlpha = 1;
             } // «блик» тоже написан
         }
         // щель для бланков под окном, в щели — лист
@@ -50634,10 +50716,10 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         for (let k = 0; k < 3; k++)
             r(x + 12 + k, y + 13 + q(k * 0.6), 1, 1, S2);
         // бланки у двери
-        context_js_10.X.globalAlpha = 0.6;
+        context_js_11.X.globalAlpha = 0.6;
         r(x + 26, g - 1, 4, 1, L1);
         r(x + 47, g, 3, 1, L1);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
         // очередь: столбики, канат провис — уходит за угол, начинается не отсюда
         for (const [sx, top] of [[50, g - 9], [58, g - 7], [65, g - 5]]) {
             r(x + sx, top, 1, g - top, K1);
@@ -50690,11 +50772,11 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         r(x + 6, y + 21, 14, 1, K2);
         r(x + 5, y + 15, 16, 1, L2);
         r(x + 5, y + 28, 16, 1, K3); // наличник и подоконник
-        context_js_10.X.fillStyle = BO;
-        context_js_10.X.font = '5px "Press Start 2P","VT323",monospace';
-        context_js_10.X.globalAlpha = 0.6;
-        context_js_10.X.fillText('N3', x + 9, y + 14);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.fillStyle = BO;
+        context_js_11.X.font = '5px "Press Start 2P","VT323",monospace';
+        context_js_11.X.globalAlpha = 0.6;
+        context_js_11.X.fillText('N3', x + 9, y + 14);
+        context_js_11.X.globalAlpha = 1;
     }
     // ── ВРАТА ──
     // «Открыты всегда; створки вросли; за ними небо едва теплеет» (ART_BIBLE §04).
@@ -50711,10 +50793,10 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         const g = y + 56;
         // небо в проёме едва теплеет — свечой, сверху теплее
         for (const [a, y0, y1] of [[0.1, 6, 14], [0.06, 14, 22], [0.03, 22, 30]]) {
-            context_js_10.X.globalAlpha = a;
+            context_js_11.X.globalAlpha = a;
             r(x + 8, y + y0, 24, y1 - y0, SV);
         }
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
         // порог и плиты дорожки за ним — уходят вглубь, сужаясь
         r(x + 8, g - 6, 24, 2, K3);
         r(x + 8, g - 6, 24, 1, L2);
@@ -50952,9 +51034,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
                 }
             }
         }
-        context_js_10.X.globalAlpha = 0.55;
+        context_js_11.X.globalAlpha = 0.55;
         r(x0 + 1, g, len - 1, 1, K0);
-        context_js_10.X.globalAlpha = 1; // лёг всем весом
+        context_js_11.X.globalAlpha = 1; // лёг всем весом
         return bogies.flatMap(b => [b + 1, b + 6]); // где колёса — там голо
     }
     function trainBody() {
@@ -51151,10 +51233,10 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         const sx = x + 6, sy = y + 4 + lean(6);
         for (let i = 0; i < 12; i++) {
             const age = (TR_PH + i * 9) % 108, k = age / 108, w = 2 + q(k * 4), h = 2 + q(k * 3);
-            context_js_10.X.globalAlpha = (1 - k) * (1 - k) * 0.58; // гуще — застынет в маске тени
+            context_js_11.X.globalAlpha = (1 - k) * (1 - k) * 0.58; // гуще — застынет в маске тени
             r(sx - (w >> 1) + 1 + q(age * wind_js_22.wind.x * 0.6 + Math.sin(age * 0.11 + i) * (1 + k * 2)), sy - q(age * 0.3) - h + 1, w, h, k < 0.4 ? BO : L1);
         }
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     exports_145("draw_train", draw_train);
     function cryptBody(seam) {
@@ -51255,9 +51337,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         }
         for (let k = 0; k < 6; k++)
             r(2 + q(hh(k, 1, 355) * 36), 33 + (k & 1), 1, 2, k & 1 ? MG_D : K4);
-        context_js_10.X.globalAlpha = 0.5;
+        context_js_11.X.globalAlpha = 0.5;
         r(2, 35, 37, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_crypt(x, y) {
         const seam = potemkin_js_3.revealOf(CRYPT) > 0.25;
@@ -51267,10 +51349,10 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         if (p < 70) {
             const k = p / 70;
             for (let i = 0; i < 3; i++) {
-                context_js_10.X.globalAlpha = (1 - k) * (0.32 - i * 0.07);
+                context_js_11.X.globalAlpha = (1 - k) * (0.32 - i * 0.07);
                 r(x + 13 + i * 4 + q(Math.sin(k * 3 + i) * 1.5), y + 26 - q(k * 24) - i * 2, 4 + q(k * 4), 1 + (k > 0.5 ? 1 : 0), BO);
             }
-            context_js_10.X.globalAlpha = 1;
+            context_js_11.X.globalAlpha = 1;
         }
     }
     exports_145("draw_crypt", draw_crypt);
@@ -51385,9 +51467,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         r(px0 + 13, pg - 22, 1, 11, AS);
         r(px0 + 1, pg - 22, 12, 10, L1);
         r(px0 + 1, pg - 22, 12, 1, BO);
-        context_js_10.X.globalAlpha = 0.55;
+        context_js_11.X.globalAlpha = 0.55;
         r(px0 + 2, pg - 21, 10, 2, AS);
-        context_js_10.X.globalAlpha = 1; // название стёрто
+        context_js_11.X.globalAlpha = 1; // название стёрто
         r(px0 + 2, pg - 14, 6, 1, K4);
         r(px0 + 1, pg - 18, 12, 3, BO);
         r(px0 + 1, pg - 16, 12, 1, L2); // полоска поверх: «...каждый вечер...»
@@ -51395,16 +51477,16 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             if (k !== 4)
                 r(px0 + 2 + k, pg - 17, 1, 1, K3);
         if (seam) {
-            context_js_10.X.globalAlpha = 0.8;
+            context_js_11.X.globalAlpha = 0.8;
             for (let k = 0; k < 11; k++)
                 if (k !== 5)
                     r(px0 + 1 + k, pg - 18 + (k % 3 === 1 ? 1 : 0), 1, 2, K1);
-            context_js_10.X.globalAlpha = 1;
+            context_js_11.X.globalAlpha = 1;
         } // сквозь бумагу — слово, крупнее строки
-        context_js_10.X.globalAlpha = 0.8;
+        context_js_11.X.globalAlpha = 0.8;
         for (const [dx, dy] of [[10, -14], [9, -13], [11, -13], [10, -12]])
             r(px0 + dx, pg + dy, 1, 1, KV);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
         r(px0 + 3, pg - 12, 3, 1, L1); // угол отклеился
     }
     // тень-человек 3×7: голова, плечи, пояс, ноги; fy — где стоят ступни
@@ -51475,9 +51557,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             r(zx + 2, zy - 5, 1, 1, L2);
         }
         if (glow) { // светящееся у глаз — третьей краской, она для свечения
-            context_js_10.X.globalAlpha = 0.22;
+            context_js_11.X.globalAlpha = 0.22;
             r(zx - 1, zy - 7, 5, 3, '#8CC63F');
-            context_js_10.X.globalAlpha = 1;
+            context_js_11.X.globalAlpha = 1;
             r(zx + 1, zy - 4, 1, 2, '#8CC63F');
         }
         if (sv)
@@ -51498,9 +51580,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         const ly = fy - 3, lx = mx - 1; // фонарь в левой руке, у ног
         r(lx, ly - 1, 1, 1, K3);
         r(lx, ly, 1, 2, SV);
-        context_js_10.X.globalAlpha = 0.16;
+        context_js_11.X.globalAlpha = 0.16;
         r(lx - 1, ly - 1, 3, 4, SV);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function terminalBody() {
         // стол: столешница, кромка, ноги, распорка; ржа
@@ -51563,19 +51645,19 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         r(23, 44, 2, 2, AS);
         r(23, 44, 1, 1, L2);
         r(24, 45, 1, 1, K2); // пломба свинцовая
-        context_js_10.X.globalAlpha = 0.5;
+        context_js_11.X.globalAlpha = 0.5;
         r(8, 46, 34, 1, K0);
-        context_js_10.X.globalAlpha = 1; // тень стола
+        context_js_11.X.globalAlpha = 1; // тень стола
     }
     function draw_terminal(x, y) {
         bake('terminal', x, y, -2, 0, 54, 49, terminalBody);
         // экран живёт: мерцает, строки не прочесть, курсор мигает
         const fl = 0.78 + 0.12 * Math.sin(time_js_30.t * 0.006) + (time_js_30.t % 397 < 3 ? -0.3 : 0);
-        context_js_10.X.globalAlpha = 0.06 * fl;
+        context_js_11.X.globalAlpha = 0.06 * fl;
         r(x + 19, y + 7, 24, 19, TI);
         r(x + 13, y + 28, 22, 3, TI);
-        context_js_10.X.globalAlpha = 1; // отсвет на рамку и клавиши
-        context_js_10.X.globalAlpha = fl;
+        context_js_11.X.globalAlpha = 1; // отсвет на рамку и клавиши
+        context_js_11.X.globalAlpha = fl;
         for (let yy = y + 10; yy < y + 23; yy += 2)
             r(x + 22, yy, 18, 1, '#1d2610'); // строчная развёртка
         let row = 0;
@@ -51590,7 +51672,7 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
                 r(cx + 1, y + ly - 1, 2, 2, TI); // курсор
             row++;
         }
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     exports_145("draw_terminal", draw_terminal);
     function pole(x0, g, H, lean) {
@@ -51818,13 +51900,13 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
                 const rim = (dx - 4) * (dx - 4) + (dy + 1) * (dy + 1) <= 66;
                 r(mx + dx, my + dy, 1, 1, rim ? K1 : dx < -5 ? KV : BLOOD);
             }
-        context_js_10.X.globalAlpha = 0.14;
+        context_js_11.X.globalAlpha = 0.14;
         for (let a = 0; a < 40; a++) {
             const u = a / 40 * Math.PI * 2;
             if (Math.cos(u) < 0.3)
                 r(mx + Math.cos(u) * 12, my + Math.sin(u) * 12, 1, 1, KV);
         }
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
         // пепел — чёрный и жирный, пятном под кольцом
         for (let y = 12; y <= 32; y++)
             for (let x = -2; x <= 38; x++) {
@@ -51937,10 +52019,10 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         }
         else if (dk < 0.82) {
             const u = (dk - 0.55) / 0.27;
-            context_js_10.X.globalAlpha = 1 - u * 0.6;
+            context_js_11.X.globalAlpha = 1 - u * 0.6;
             r(hx - q(u * 2), hy + 2 + q(u * u * 30), 1, 2, BLOOD);
             r(hx - q(u * 2), hy + 2 + q(u * u * 30), 1, 1, KV);
-            context_js_10.X.globalAlpha = 1;
+            context_js_11.X.globalAlpha = 1;
         }
         else
             r(hx, hy, 1, 1, BLOOD);
@@ -51955,10 +52037,10 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         // лицо на пике подпекается: дымок по ветру
         for (let i = 0; i < 3; i++) {
             const u = ((time_js_30.t * 0.4 + i * 20) % 60) / 60;
-            context_js_10.X.globalAlpha = 0.35 * (1 - u);
+            context_js_11.X.globalAlpha = 0.35 * (1 - u);
             r(x + PIKE.tip[0] + q(Math.sin(u * 6 + i) * 1.5 + u * wind_js_22.wind.x * 10), y + PIKE.tip[1] + 2 - q(u * 14), 1, 1, AS);
         }
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
         // тряпица на копье под черепом — киноварь, треплет ветер
         const rx = x + SPEAR.top[0] + 2, ry = y + SPEAR.top[1] + 2;
         for (let k = 0; k < 4; k++)
@@ -51975,15 +52057,15 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         // искры к луне и дым по ветру
         for (let i = 0; i < 5; i++) {
             const a = ((time_js_30.t * 0.5 + i * 23) % 70) / 70;
-            context_js_10.X.globalAlpha = (1 - a) * 0.8;
+            context_js_11.X.globalAlpha = (1 - a) * 0.8;
             r(x + FX - 4 + q(Math.sin(a * 5 + i * 2) * 4 + a * wind_js_22.wind.x * 20), y + 2 - q(a * 34), 1, 1, a < 0.4 ? SV : KV);
         }
         for (let i = 0; i < 6; i++) {
             const age = (time_js_30.t * 0.25 + i * 16) % 96, k = age / 96;
-            context_js_10.X.globalAlpha = (1 - k) * 0.3;
+            context_js_11.X.globalAlpha = (1 - k) * 0.3;
             r(x + FX - 2 + q(age * wind_js_22.wind.x * 0.5 + Math.sin(age * 0.1 + i) * 2), y + 0 - q(age * 0.3), 1 + q(k * 3), 1 + q(k * 2), AS);
         }
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     exports_145("draw_campfire", draw_campfire);
     function pithosBody() {
@@ -52016,9 +52098,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         for (let k = 0; k < 4; k++)
             for (let j = 0; j < 5; j++)
                 r(25 + j, 12 + k - q(j * (k - 1.5) * 0.3), 1, 1, j % 2 ? SEP : K4);
-        context_js_10.X.globalAlpha = 0.45;
+        context_js_11.X.globalAlpha = 0.45;
         r(1, 16, 22, 1, K0);
-        context_js_10.X.globalAlpha = 1; // лёг на землю
+        context_js_11.X.globalAlpha = 1; // лёг на землю
     }
     function E2(x, y, cx, cy) { const u = (x - cx) / 11.5, rx = u > 0 ? 1 - u * u * 0.6 : 1; return u * u + ((y - cy) / (7 * rx)) ** 2 <= 0.95; }
     function draw_pithos(x, y) {
@@ -52041,9 +52123,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             r(0, y, 1, 1, y === 4 || y === 6 ? K4 : L1); // спил: годовые кольца
         for (let y = 0; y <= 7; y++)
             r(29, y, 1, 1, y === 3 || y === 5 ? K4 : AS); // комель — кромка пеплом
-        context_js_10.X.globalAlpha = 0.45;
+        context_js_11.X.globalAlpha = 0.45;
         r(1, 8, 29, 1, K0);
-        context_js_10.X.globalAlpha = 1; // лёг на землю
+        context_js_11.X.globalAlpha = 1; // лёг на землю
     }
     function draw_firelog(x, y) {
         bake('firelog', x, y, 0, 0, 31, 9, firelogBody);
@@ -52090,15 +52172,15 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         r(5, 5, 1, 1, K0);
         r(6, 6, 1, 1, K0);
         r(5, 7, 1, 1, K0); // трещина
-        context_js_10.X.globalAlpha = 0.35;
+        context_js_11.X.globalAlpha = 0.35;
         r(5, 6, 1, 1, AS);
         r(6, 7, 1, 1, AS);
-        context_js_10.X.globalAlpha = 1; // паутина
+        context_js_11.X.globalAlpha = 1; // паутина
         r(2, 9, 6, 1, K3);
         r(4, 10, 3, 1, K1);
-        context_js_10.X.globalAlpha = 0.4;
+        context_js_11.X.globalAlpha = 0.4;
         r(0, 44, 11, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_lantern1(x, y) {
         bake('lantern1', x, y, -1, 0, 13, 46, lanternBody);
@@ -52329,9 +52411,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             r(sx + w - 1, sy + 1, 1, 1, K3);
         }
         r(45, 91, 16, 1, S1); // порог
-        context_js_10.X.globalAlpha = 0.5;
+        context_js_11.X.globalAlpha = 0.5;
         r(0, 92, 106, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_church(x, y) {
         bake('church2', x, y, -2, -28, 110, 122, churchBody);
@@ -52341,13 +52423,13 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         if (!sky.sun)
             return;
         const u = sky.sun.az / Math.PI, py = q(90 - u * 12), px = q(CH_CX - 4 + u * 3);
-        context_js_10.X.globalAlpha = 0.28 + 0.2 * sky.sun.elev;
+        context_js_11.X.globalAlpha = 0.28 + 0.2 * sky.sun.elev;
         for (const [dx, dy] of [[0, 0], [0, 1], [0, 2], [2, 0], [2, 1], [2, 2], [1, -2]]) {
             const lx = px + dx, ly = py + dy;
             if (chPart(lx, ly) === 'p' && ly >= 78)
                 r(x + lx, y + ly, 1, 1, L1);
         }
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     exports_145("draw_church", draw_church);
     function libraryBody() {
@@ -52519,9 +52601,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         r(21, 76, 3, 1, L1);
         r(25, 76, 3, 1, L1);
         r(24, 76, 1, 1, K4); // переплёт и развороты
-        context_js_10.X.globalAlpha = 0.5;
+        context_js_11.X.globalAlpha = 0.5;
         r(0, g, 106, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_library(x, y) {
         bake('library3', x, y, -4, 1, 112, 83, libraryBody);
@@ -52626,9 +52708,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         r(rx, ry - 2, 2, 2, BO);
         r(rx, ry - 2, 2, 1, L1);
         r(rx + 1, ry - 2, 1, 1, KV); // шапочка, крестик
-        context_js_10.X.globalAlpha = 0.4;
+        context_js_11.X.globalAlpha = 0.4;
         r(cx - 19, cy + 13, 39, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_fountain(x, y) {
         bake('fountain', x, y, -1, 0, 54, 46, fountainBody);
@@ -52757,13 +52839,13 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         r(sx, sy - 4, 9, 1, S2);
         r(sx, sy - 5, 1, 1, AS);
         r(sx + 8, sy - 5, 1, 1, AS); // прозрачный — одна кромка
-        context_js_10.X.globalAlpha = 0.3;
+        context_js_11.X.globalAlpha = 0.3;
         r(sx + 1, sy - 5, 7, 1, AS);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
         r(sx + 4, sy - 5, 1, 1, BO); // отверстие ловит свет
-        context_js_10.X.globalAlpha = 0.5;
+        context_js_11.X.globalAlpha = 0.5;
         r(-22, g, 86, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_radio(x, y) {
         bake('radio2', x, y, -24, -56, 90, 137, radioBody);
@@ -52772,9 +52854,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         if (time_js_30.t % 120 < 50) {
             r(x + 19, ty, 3, 2, KV);
             r(x + 20, ty - 1, 1, 1, KV);
-            context_js_10.X.globalAlpha = 0.25;
+            context_js_11.X.globalAlpha = 0.25;
             r(x + 17, ty - 2, 7, 6, KV);
-            context_js_10.X.globalAlpha = 1;
+            context_js_11.X.globalAlpha = 1;
         }
         else
             r(x + 20, ty, 1, 2, BLOOD);
@@ -52913,9 +52995,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         r(46, 51, 3, 1, BO);
         r(45, 53, 5, 1, K0);
         r(46, 51, 1, 1, L1); // у входа, справа — Старец с книгами его не закрывает
-        context_js_10.X.globalAlpha = 0.45;
+        context_js_11.X.globalAlpha = 0.45;
         r(0, 55, 66, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_tent(x, y) {
         bake('tent5', x, y, -8, 1, 80, 60, tentBody);
@@ -53072,18 +53154,18 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             r(SIGN_X + k, SIGN_Y + 6, 2, 1, K3); // провод по низу
         [...SIGN].forEach((ch, i) => { if (i)
             glyph(ch, SIGN_X + i * 5, SIGN_Y, S2, S0, 0.06); }); // стекло трубок пыльное, кое-где битое
-        context_js_10.X.globalAlpha = 0.5;
+        context_js_11.X.globalAlpha = 0.5;
         r(0, g, 140, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_pizzeria(x, y) {
         bake('pizzeria5', x, y, 0, 5, 146, 84, pizzeriaBody);
         // «В» мигает одиннадцать лет; мёртвые по очереди искрят
         const m = time_js_30.t % 150, on = m < 96 || (m > 104 && m < 112);
         if (on) {
-            context_js_10.X.globalAlpha = 0.16;
+            context_js_11.X.globalAlpha = 0.16;
             r(x + SIGN_X - 2, y + SIGN_Y - 2, 8, 9, KV);
-            context_js_10.X.globalAlpha = 1;
+            context_js_11.X.globalAlpha = 1;
             glyph('В', x + SIGN_X, y + SIGN_Y, KV, L1);
         }
         else
@@ -53094,9 +53176,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
                 r(x + SIGN_X + i * 5 + (p & 3), y + SIGN_Y + 1 + (i & 3), 1, 1, BO);
         }
         // печь внутри тёплая — зев дышит медленно (6 с, как угли)
-        context_js_10.X.globalAlpha = 0.35 + 0.35 * Math.sin(time_js_30.t / 360 * Math.PI * 2);
+        context_js_11.X.globalAlpha = 0.35 + 0.35 * Math.sin(time_js_30.t / 360 * Math.PI * 2);
         r(x + 53, y + 66, 2, 1, KV);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     exports_145("draw_pizzeria", draw_pizzeria);
     function ruinsBody(seam) {
@@ -53172,7 +53254,7 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         for (const [wx, wy] of sooty)
             for (let dy = 0; dy < 9; dy++) {
                 const w = 2 + (dy >> 1), yy = wy - 2 - dy, inUp = yy >= wy - fl + 1 && yy <= wy - fl + 5; // шире кверху — обходит окно выше по простенкам
-                context_js_10.X.globalAlpha = dy < 3 ? 0.85 : 0.65;
+                context_js_11.X.globalAlpha = dy < 3 ? 0.85 : 0.65;
                 for (let dx = -w; dx <= w; dx++) {
                     const xx = wx + 3 + dx;
                     if (inUp && xx >= wx && xx < wx + 6)
@@ -53181,7 +53263,7 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
                         r(xx, yy, 1, 1, dy < 3 ? NI : K1);
                 }
             }
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
         // ── верх: кирпич слома, концы балок торчат ──
         for (let x = x0; x < x1; x++) {
             r(x, ruTop(x), 1, 1, hh(x, 3, 259) < 0.5 ? SEP : BR2);
@@ -53215,7 +53297,7 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         letters(0, 14, L1);
         if (!seam)
             letters(14, 30, L1);
-        context_js_10.X.globalAlpha = 0.5;
+        context_js_11.X.globalAlpha = 0.5;
         for (let k = 0; k < 34; k++) {
             const sx = lx - 2 + k, n = 4 + q(hh(k, 11, 269) * 4);
             for (let j = 0; j < n; j++) {
@@ -53224,7 +53306,7 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
                     r(sx, sy, 1, 1, NI);
             }
         } // копоть пожара
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
         if (seam)
             letters(14, 30, BO); // поверх копоти, другой — белее
         r(42, g - 9, 8, 9, K0);
@@ -53263,9 +53345,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         } // балки
         for (let k = 0; k < 16; k++)
             r(84 + q(hh(k, 11, 279) * 22), 86 + q(hh(k, 11, 281) * 4), 1, 1, hh(k, 11, 283) < 0.5 ? S1 : S0); // куски штукатурки
-        context_js_10.X.globalAlpha = 0.5;
+        context_js_11.X.globalAlpha = 0.5;
         r(2, g, 106, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_ruins(x, y) {
         const seam = potemkin_js_3.revealOf(RUINS) > 0.25;
@@ -53332,18 +53414,18 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         r(23, 14, 4, 1, BO);
         r(15, 15, 3, 1, NI);
         r(15, 14, 3, 1, K2);
-        context_js_10.X.globalAlpha = 0.45;
+        context_js_11.X.globalAlpha = 0.45;
         r(0, g, 31, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_watchtower(x, y) {
         bake('watchtower2', x, y, 0, 6, 31, 55, towerBody);
         for (let i = 0; i < 3; i++) { // термос ещё тёплый
             const u = ((time_js_30.t * 0.3 + i * 22) % 66) / 66;
-            context_js_10.X.globalAlpha = 0.4 * (1 - u);
+            context_js_11.X.globalAlpha = 0.4 * (1 - u);
             r(x + 20 + q(Math.sin(u * 5 + i) + u * wind_js_22.wind.x * 6), y + 9 - q(u * 10), 1, 1, BO);
         }
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     exports_145("draw_watchtower", draw_watchtower);
     // ── КЛАДБИЩЕ МАШИН ──
@@ -53518,18 +53600,18 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             r(wx + 1, 66, 4, 2, K1);
         }
         // ── земля: масло, болты, колпак ──
-        context_js_10.X.globalAlpha = 0.4;
+        context_js_11.X.globalAlpha = 0.4;
         r(30, 68, 18, 2, K0);
         r(60, 69, 22, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
         for (const [bx, by] of [[29, 69], [52, 68], [86, 70], [12, 69]])
             r(bx, by, 1, 1, S1);
         r(48, 67, 3, 2, S0);
         r(48, 67, 3, 1, S1);
         r(49, 68, 1, 1, K1); // колпак
-        context_js_10.X.globalAlpha = 0.5;
+        context_js_11.X.globalAlpha = 0.5;
         r(0, g, 94, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_junkyard(x, y) {
         bake('junkyard3', x, y, -1, -17, 97, 89, junkBody);
@@ -53709,10 +53791,10 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         BUS_T = time_js_30.t;
         BUS_PH += dt;
         if (BUS_PH % 660 < 50 && Math.floor(BUS_PH / 8) & 1) {
-            context_js_10.X.globalAlpha = 0.58;
+            context_js_11.X.globalAlpha = 0.58;
             r(q(x) + 60, q(y) + 0, 1, 5, AS);
             r(q(x) + 61, q(y) + 1, 1, 3, S2);
-            context_js_10.X.globalAlpha = 1;
+            context_js_11.X.globalAlpha = 1;
         }
     }
     exports_145("draw_bus", draw_bus);
@@ -53929,9 +54011,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             r(px, 48, 1, 2, S2); // перила вперёд, плашмя
         for (let k = 0; k < 14; k++)
             r(2 + q(hh(k, 9, 323) * 100), 44 + q(hh(k, 9, 325) * 3), 1, 2 + q(hh(k, 9, 327) * 2), k & 1 ? MG_D : K4); // сорняк у кромки
-        context_js_10.X.globalAlpha = 0.5;
+        context_js_11.X.globalAlpha = 0.5;
         r(2, 50, 102, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_billboard(x, y) {
         if (relook_js_2.wasUsed('billboard'))
@@ -54101,13 +54183,13 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
                 r(x, 7 + (x % 4 === 0 ? -1 : 0), 1, 1, K1);
         } // «везде. всегда.» — второй строкой
         // ── копоть над свечами — слабо ──
-        context_js_10.X.globalAlpha = 0.18;
+        context_js_11.X.globalAlpha = 0.18;
         for (let c = 0; c < 5; c++) {
             const cx = 10 + c * 11;
             for (let y = 0; y < 6; y++)
                 r(cx - (y < 3 ? 1 : 0), PW_C - 11 - y, y < 3 ? 4 : 2, 1, K0);
         }
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
         // ── у основания: уголь крошится; пять свечей — свежие, фитили подрезаны, пламя одно на всех ──
         r(PW_X0, PW_G, PW_X1 - PW_X0 + 3, 1, K1);
         for (let k = 0; k < 12; k++)
@@ -54120,15 +54202,15 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             r(cx, by - 5, 1, 5, L1);
             r(cx + 1, by - 4, 1, 4, AS); // свеча: к свету слева
             r(cx, by - 6, 1, 1, K0); // фитиль короткий
-            context_js_10.X.globalAlpha = 0.16;
+            context_js_11.X.globalAlpha = 0.16;
             r(cx - 1, by - 9, 3, 3, BO);
-            context_js_10.X.globalAlpha = 1; // свет — холодный, ровный
+            context_js_11.X.globalAlpha = 1; // свет — холодный, ровный
             r(cx, by - 9, 1, 1, L1);
             r(cx, by - 8, 1, 2, BO); // пламя — тонкое, прямое
         }
-        context_js_10.X.globalAlpha = 0.5;
+        context_js_11.X.globalAlpha = 0.5;
         r(PW_X0, PW_C + 2, PW_X1 - PW_X0 + 3, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_posterwall(x, y) {
         bake('posterwall4', x, y, 0, -1, 70, 55, posterwallBody);
@@ -54161,18 +54243,18 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             for (let k = 0; k < n; k++)
                 r(cx + q(Math.sin(k * 1.7) * 1.2), cy + k, 1, 1, K2); // трещины
         // ── старая реклама: выцветшие поля, строки проступают штрихами ──
-        context_js_10.X.globalAlpha = 0.35;
+        context_js_11.X.globalAlpha = 0.35;
         r(3, 3, 52, 15, L2);
         r(5, 19, 48, 10, AS);
-        context_js_10.X.globalAlpha = 1;
-        context_js_10.X.globalAlpha = 0.6;
+        context_js_11.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 0.6;
         for (let x = 10; x < 52; x++)
             if (hh(x, 12, 379) > 0.3 && x !== 16 && x !== 29)
                 r(x, 16, 1, 1 + (hh(x, 13, 381) < 0.3 ? 1 : 0), K3); // «...НО СКИДКИ ЖИВЫ.»
         for (let x = 8; x < 52; x++)
             if (hh(x, 24, 383) > 0.3 && x !== 27)
                 r(x, 26, 1, 1 + (hh(x, 25, 385) < 0.3 ? 1 : 0), S2); // «...БЕСПЛАТНАЯ ДОСТАВКА.»
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
         // ── лозунги: красный в две строки с потёками, белый ──
         grafWord(GRAF, 'СИСТЕМА', 4, 3, KV, null, 1);
         grafWord(GRAF, 'МЕРТВА', 12, 9, KV, BLOOD, 1);
@@ -54225,9 +54307,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         r(49, G, 1, 2, K1);
         r(43, G, 1, 2, K2);
         r(45, G + 1, 3, 1, S0);
-        context_js_10.X.globalAlpha = 0.5;
+        context_js_11.X.globalAlpha = 0.5;
         r(1, G + 2, 59, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_graffiti(x, y) {
         if (relook_js_2.wasUsed('graffiti'))
@@ -54334,14 +54416,14 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
                 if (e > 1.035) { // сырой берег: ил плитами, швы темнее, к краю реже
                     const id = lkCell(x, y), seam = id !== lkCell(x + 1, y) || id !== lkCell(x, y + 1), fade = (1.18 - e) / 0.145;
                     if (seam && hh(x, y, 193) < 0.75 * fade) {
-                        context_js_10.X.globalAlpha = 0.5;
+                        context_js_11.X.globalAlpha = 0.5;
                         r(x, y, 1, 1, NI);
                     }
                     else if (hh(x >> 1, y, 192) < 0.5 * fade) {
-                        context_js_10.X.globalAlpha = 0.3;
+                        context_js_11.X.globalAlpha = 0.3;
                         r(x, y, 1, 1, hh(id, 3, 191) < 0.3 ? SEP : NI);
                     }
-                    context_js_10.X.globalAlpha = 1;
+                    context_js_11.X.globalAlpha = 1;
                     continue;
                 }
                 if (e > 0.985) {
@@ -54359,9 +54441,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         // пена у берега — тусклыми клочьями
         for (let k = 0; k < 26; k++) {
             const a = hh(k, 3, 199) * Math.PI * 2, d = 0.86 + hh(k, 4, 201) * 0.08, x = LK_CX + Math.cos(a) * 46 * d, y = LK_CY + Math.sin(a) * 26 * d;
-            context_js_10.X.globalAlpha = 0.35;
+            context_js_11.X.globalAlpha = 0.35;
             r(x, y, 1 + q(hh(k, 5, 203) * 3), 1, k & 1 ? L2 : AS);
-            context_js_10.X.globalAlpha = 1;
+            context_js_11.X.globalAlpha = 1;
         }
         // радуга нефти — днём: разводы, краска переходит одна в другую по ходу струи
         if (!night) {
@@ -54373,21 +54455,21 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
                     if (lkE(x, y) > 0.86)
                         continue;
                     const c = film[Math.floor(k / 4 + s) % film.length];
-                    context_js_10.X.globalAlpha = c === KV ? 0.2 : 0.26;
+                    context_js_11.X.globalAlpha = c === KV ? 0.2 : 0.26;
                     r(x, y, 2, 1, c);
-                    context_js_10.X.globalAlpha = 1;
+                    context_js_11.X.globalAlpha = 1;
                 }
             }
         }
         // гладь — зеркало: столб с табличкой вниз головой, темнее воды
-        context_js_10.X.globalAlpha = 0.5;
+        context_js_11.X.globalAlpha = 0.5;
         for (let yy = 49; yy < 62; yy++)
             for (let xx = 76; xx < 91; xx++) {
                 const post = xx >= 83 && xx <= 84 && yy < 58, board = yy >= 58;
                 if ((post || board) && lkE(xx, yy) < 0.96)
                     r(xx, yy, 1, 1, NI);
             }
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
         // скелеты на берегу — головами к воде
         for (const a of [2.5, 1.9, 1.2, 0.35, -0.5, 3.6]) { // голова у кромки, тело на иле
             let k = 0.94, fx, fy;
@@ -54438,7 +54520,7 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         if (p < 110) {
             const u = p / 110, rise = Math.sin(u * Math.PI), fx = x + 38, fy = y + 27;
             const film = [KV, L2, AS, MG_L, SEP], sh = Math.floor(time_js_30.t / 7), oil = k => film[(k + sh) % film.length];
-            context_js_10.X.globalAlpha = Math.min(1, rise * 1.4);
+            context_js_11.X.globalAlpha = Math.min(1, rise * 1.4);
             for (let k = 0; k < 7; k++)
                 r(fx + k, fy, 1, 1, oil(k)); // хребет
             for (const k of [1, 3, 5]) {
@@ -54452,7 +54534,7 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             r(fx - 1, fy + 1, 1, 1, oil(7)); // хвост вилкой
             if (rise > 0.6)
                 r(fx + 3, fy - 2, 1, 1, MG_L); // плавник — нитка
-            context_js_10.X.globalAlpha = 1;
+            context_js_11.X.globalAlpha = 1;
         }
     }
     exports_145("draw_lake", draw_lake);
@@ -54609,9 +54691,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             r(fx + 1, 34, 1, 1, KV);
         }
         r(70, 33, 2, 2, L1);
-        context_js_10.X.globalAlpha = 0.5;
+        context_js_11.X.globalAlpha = 0.5;
         r(-24, 47, 98, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_dumpster(x, y) {
         bake('dumpster3', x, y, -26, 2, 102, 47, dumpsterBody);
@@ -54627,10 +54709,10 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         // искры
         for (let i = 0; i < 5; i++) {
             const a = ((time_js_30.t * 0.6 + i * 19) % 60) / 60;
-            context_js_10.X.globalAlpha = 1 - a;
+            context_js_11.X.globalAlpha = 1 - a;
             r(x + 12 + i * 6 + q(Math.sin(a * 6 + i) * 3 + a * wind_js_22.wind.x * 16), y - 2 - q(a * 30), 1, 1, a < 0.4 ? SV : KV);
         }
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     exports_145("draw_dumpster", draw_dumpster);
     // мазок кистью по ломаной: квадратная кисть w, лёгкая дрожь руки; flake — доля облезлого;
@@ -54794,10 +54876,10 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             r(gx, BN_G - 2, 2, 3, K1);
             r(gx, BN_G - 2, 2, 1, AS);
         }
-        context_js_10.X.globalAlpha = 0.45;
+        context_js_11.X.globalAlpha = 0.45;
         r(BN_L - 8, BN_G, 22, 1, K0);
         r(BN_R - 8, BN_G, 22, 1, K0);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     function draw_banner(x, y) {
         bake('banner_poles2', x, y, -18, -24, 314, 146, bannerPoles);
@@ -54807,13 +54889,13 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             if (c && typeof c.getContext === 'function') {
                 c.width = TRP_W;
                 c.height = TRP_H;
-                const prev = context_js_10.X;
-                context_js_10.setCtx(c.getContext('2d'));
+                const prev = context_js_11.X;
+                context_js_11.setCtx(c.getContext('2d'));
                 try {
                     tarpBody(seam);
                 }
                 finally {
-                    context_js_10.setCtx(prev);
+                    context_js_11.setCtx(prev);
                 }
             }
             else
@@ -54831,11 +54913,11 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         const ox = q(x) + TRP_X, oy = q(y) + TRP_Y;
         // верхняя верёвка: провисает, ходит вполовину полотна; ровные отрезки — одним мазком
         const ropeY = k => -16 + q(3 * Math.sin(Math.PI * Math.max(0, Math.min(1, (k - TRP_X) / TRP_W)))) + q(off(k - TRP_X) * 0.5);
-        context_js_10.X.fillStyle = SINGE;
+        context_js_11.X.fillStyle = SINGE;
         for (let k = BN_L + 5, k0 = k, y0 = ropeY(k); k <= BN_R; k++) {
             const yy = k < BN_R ? ropeY(k) : null;
             if (yy !== y0) {
-                context_js_10.X.fillRect(q(x) + k0, q(y) + y0, k - k0, 1);
+                context_js_11.X.fillRect(q(x) + k0, q(y) + y0, k - k0, 1);
                 k0 = k;
                 y0 = yy;
             }
@@ -54848,29 +54930,29 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
                 const o = cx < TRP_W ? off(cx) : null;
                 if (o === o0)
                     continue;
-                context_js_10.X.drawImage(TARP, c0, 0, cx - c0, TRP_H, ox + c0, oy + o0, cx - c0, TRP_H);
+                context_js_11.X.drawImage(TARP, c0, 0, cx - c0, TRP_H, ox + c0, oy + o0, cx - c0, TRP_H);
                 if (o !== null) {
                     const d = o - o0, sx = cx - 4, R = tarpRuns();
-                    context_js_10.X.globalAlpha = d > 0 ? 0.14 : 0.05;
-                    context_js_10.X.fillStyle = d > 0 ? NI : BO;
+                    context_js_11.X.globalAlpha = d > 0 ? 0.14 : 0.05;
+                    context_js_11.X.fillStyle = d > 0 ? NI : BO;
                     for (let xx = sx; xx < sx + 4; xx++) {
                         const rr = R[xx];
                         for (let i = 0; i < rr.length; i += 2)
-                            context_js_10.X.fillRect(ox + xx, oy + o0 + rr[i], 1, rr[i + 1]);
+                            context_js_11.X.fillRect(ox + xx, oy + o0 + rr[i], 1, rr[i + 1]);
                     }
-                    context_js_10.X.globalAlpha = 1;
+                    context_js_11.X.globalAlpha = 1;
                 }
                 c0 = cx;
                 o0 = o;
             }
         }
         else {
-            context_js_10.X.translate(ox, oy);
+            context_js_11.X.translate(ox, oy);
             try {
                 tarpBody(seam);
             }
             finally {
-                context_js_10.X.translate(-ox, -oy);
+                context_js_11.X.translate(-ox, -oy);
             }
         }
         // узлы: от верёвки к люверсам
@@ -54896,10 +54978,10 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         const R = (lx, ly, w, h, c) => r(ox + lx, oy + ly, w, h, c);
         const g = 60, top = 30; // земля, верх настила
         // тени на земле под пролётами
-        context_js_10.X.globalAlpha = 0.3;
+        context_js_11.X.globalAlpha = 0.3;
         R(1, g - 1, 44, 2, NI);
         R(77, g - 1, 22, 2, NI);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
         // ── бетон набором: устой, опоры с оголовками, настилы с отбойником, рухнувший пролёт надвое —
         // одна плита лежит, другая легла на восточную опору (свет слева, кромка, опалубка, потёки, мох) ──
         kitPaint('overpass', 104, 62, (P, M) => {
@@ -54973,13 +55055,13 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             if (c && typeof c.getContext === 'function') {
                 c.width = OV_W;
                 c.height = OV_H;
-                const prev = context_js_10.X;
-                context_js_10.setCtx(c.getContext('2d'));
+                const prev = context_js_11.X;
+                context_js_11.setCtx(c.getContext('2d'));
                 try {
                     ovBody(-OV_X0, -OV_Y0);
                 }
                 finally {
-                    context_js_10.setCtx(prev);
+                    context_js_11.setCtx(prev);
                 }
             }
             else
@@ -54988,7 +55070,7 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         }
         const ox = q(x), oy = q(y);
         if (OV_CANVAS)
-            context_js_10.X.drawImage(OV_CANVAS, ox + OV_X0, oy + OV_Y0);
+            context_js_11.X.drawImage(OV_CANVAS, ox + OV_X0, oy + OV_Y0);
         else
             ovBody(ox, oy);
         // канат над провалом: у краёв две пряди, к середине — нитка с пропусками; чуть ходит
@@ -55218,9 +55300,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         VM_PH += dt;
         const ox = q(x) + VM_FX + 3, oy = q(y) + 16;
         const on = hh(Math.floor(VM_PH / 7), 3, 523) > 0.05;
-        context_js_10.X.globalAlpha = on ? 0.22 : 0.08;
+        context_js_11.X.globalAlpha = on ? 0.22 : 0.08;
         r(ox, oy, 12, 9, L2);
-        context_js_10.X.globalAlpha = on ? 0.58 : 0.16;
+        context_js_11.X.globalAlpha = on ? 0.58 : 0.16;
         for (const [dx, dy] of [[2, 0], [3, 0], [4, 0], [1, 1], [5, 1], [0, 2], [6, 2], [0, 3], [6, 3], [0, 4], [6, 4], [1, 5], [5, 5], [2, 6], [3, 6], [4, 6]])
             r(ox + 1 + dx, oy + 1 + dy, 1, 1, BO); // колесо
         const sp = Math.floor(VM_PH / 16) & 1; // спицы накрест — крутятся
@@ -55238,7 +55320,7 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         const n = Math.floor(VM_PH / 50) % 6; // мериты: ноль, один… пять — и снова ноль
         for (let k = 0; k < 5; k++)
             r(ox + 10, oy + 7 - k * 2 + 1, 1, 1, k < n ? BO : K2);
-        context_js_10.X.globalAlpha = 1;
+        context_js_11.X.globalAlpha = 1;
     }
     exports_145("draw_vending", draw_vending);
     function bsLip(x) { return x <= 25 ? 25 + (x - 4) * 13 / 21 : 38 - (x - 25) * 13 / 21; }
@@ -55539,9 +55621,9 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             const sw = Math.sin(EX_PH + ix) * (0.5 + wind_js_22.wind.s * 1.5);
             for (let k = 0; k < len; k++) {
                 const u = k / len, dx = q(side * u * 2 + sw * u * u);
-                context_js_10.X.globalAlpha = 0.58;
+                context_js_11.X.globalAlpha = 0.58;
                 r(ox + ix + dx, oy + 6 + k, 1, 1, k === len - 1 ? AS : K1);
-                context_js_10.X.globalAlpha = 1;
+                context_js_11.X.globalAlpha = 1;
             }
         }
     }
@@ -55703,10 +55785,10 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         F(3, 4, 2, 1, K2);
         F(7, 0, 1, 1, S2);
         F(1, 4, 1, 1, K2); // отлив: спина, крыло, темя
-        context_js_10.X.globalAlpha = 0.5;
+        context_js_11.X.globalAlpha = 0.5;
         F(3, 3, 2, 1, AS);
         F(7, 0, 1, 1, AS);
-        context_js_10.X.globalAlpha = 1; // лунный отлив — чтобы ночью не пропал
+        context_js_11.X.globalAlpha = 1; // лунный отлив — чтобы ночью не пропал
         if (Math.floor(RV_PH / 7) % 260 > 3)
             F(8, 1, 1, 1, L2); // глаз — костью; моргнул
         F(3, 8, 1, 1, K2);
@@ -55715,8 +55797,8 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
     exports_145("draw_raven", draw_raven);
     return {
         setters: [
-            function (context_js_10_1) {
-                context_js_10 = context_js_10_1;
+            function (context_js_11_1) {
+                context_js_11 = context_js_11_1;
             },
             function (time_js_30_1) {
                 time_js_30 = time_js_30_1;
@@ -55758,7 +55840,7 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             BR2 = '#3a2818', L1 = '#c8b89a', L2 = '#b0a284', SEP = '#3A3026';
             S0 = '#474442', S1 = '#5e5e5d', S2 = '#33302e'; // штукатурка и камень: тело, к свету, в тени
             q = Math.round;
-            r = (x, y, w = 1, h = 1, c) => { context_js_10.X.fillStyle = c; context_js_10.X.fillRect(q(x), q(y), w, h); };
+            r = (x, y, w = 1, h = 1, c) => { context_js_11.X.fillStyle = c; context_js_11.X.fillRect(q(x), q(y), w, h); };
             // запекание: неподвижное рисуется один раз в свой холст — в координатах от
             // угла места (x0, y0 — где холст начинается, может быть меньше нуля), дальше
             // только блит; живое (свет окна, пар) — поверх, каждый кадр
@@ -56401,15 +56483,15 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
 });
 System.register("sprites/locations/index", ["render/draw", "render/context", "core/time", "world/sky", "core/playerRef", "world/locations", "sprites/locations/canon"], function (exports_146, context_146) {
     "use strict";
-    var draw_js_8, context_js_11, time_js_31, sky_js_15, playerRef_js_5, locations_js_3, P, npcProximity;
+    var draw_js_8, context_js_12, time_js_31, sky_js_15, playerRef_js_5, locations_js_3, P, npcProximity;
     var __moduleName = context_146 && context_146.id;
     function drawBuildingSilhouette(x, y, w, h, roofColor) {
-        draw_js_8.rect(context_js_11.X, x, y, w, h, P.dstone);
-        draw_js_8.rect(context_js_11.X, x + 2, y + 2, w - 4, h - 4, '#1a1a22');
-        draw_js_8.rect(context_js_11.X, x, y, w, 2, roofColor || P.dgrey);
+        draw_js_8.rect(context_js_12.X, x, y, w, h, P.dstone);
+        draw_js_8.rect(context_js_12.X, x + 2, y + 2, w - 4, h - 4, '#1a1a22');
+        draw_js_8.rect(context_js_12.X, x, y, w, 2, roofColor || P.dgrey);
         for (let wy = 10; wy < h - 8; wy += 14) {
             for (let wx = 6; wx < w - 8; wx += 16) {
-                draw_js_8.rect(context_js_11.X, x + wx, y + wy, 3, 4, '#050305');
+                draw_js_8.rect(context_js_12.X, x + wx, y + wy, 3, 4, '#050305');
             }
         }
     }
@@ -56419,105 +56501,105 @@ System.register("sprites/locations/index", ["render/draw", "render/context", "co
         // сепией по жести. Настоящее в ней одно — свеча пассажиров (СВЕЧА),
         // её проявление не трогает.
         const gy = y + 50;
-        context_js_11.X.globalAlpha = .35;
-        context_js_11.X.fillStyle = '#000';
-        context_js_11.X.beginPath();
-        context_js_11.X.ellipse(x + 11, gy, 12, 2, 0, 0, Math.PI * 2);
-        context_js_11.X.fill();
-        context_js_11.X.globalAlpha = 1;
+        context_js_12.X.globalAlpha = .35;
+        context_js_12.X.fillStyle = '#000';
+        context_js_12.X.beginPath();
+        context_js_12.X.ellipse(x + 11, gy, 12, 2, 0, 0, Math.PI * 2);
+        context_js_12.X.fill();
+        context_js_12.X.globalAlpha = 1;
         const lean = (row) => Math.floor((gy - row) / 10); // стоит криво
         // стабилизаторы
-        draw_js_8.rect(context_js_11.X, x + 3, gy - 10, 4, 8, P.dgrey);
-        draw_js_8.rect(context_js_11.X, x + 15, gy - 10, 4, 8, P.dgrey);
-        draw_js_8.rect(context_js_11.X, x + 2, gy - 3, 2, 3, P.dgrey);
-        draw_js_8.rect(context_js_11.X, x + 18, gy - 3, 2, 3, P.dgrey);
+        draw_js_8.rect(context_js_12.X, x + 3, gy - 10, 4, 8, P.dgrey);
+        draw_js_8.rect(context_js_12.X, x + 15, gy - 10, 4, 8, P.dgrey);
+        draw_js_8.rect(context_js_12.X, x + 2, gy - 3, 2, 3, P.dgrey);
+        draw_js_8.rect(context_js_12.X, x + 18, gy - 3, 2, 3, P.dgrey);
         // корпус, с креном
         for (let row = y + 8; row < gy - 8; row++) {
             const o = lean(row);
-            draw_js_8.rect(context_js_11.X, x + 6 + o, row, 10, 1, P.dstone);
+            draw_js_8.rect(context_js_12.X, x + 6 + o, row, 10, 1, P.dstone);
             if (draw_js_8.hash(row, 0, 7) > .55)
-                draw_js_8.px(context_js_11.X, x + 7 + o + Math.floor(draw_js_8.hash(row, 1, 9) * 8), row, P.rust);
+                draw_js_8.px(context_js_12.X, x + 7 + o + Math.floor(draw_js_8.hash(row, 1, 9) * 8), row, P.rust);
         }
         // обтекатель
         for (let i = 0; i < 8; i++) {
             const o = lean(y + i);
             const w = 2 + Math.floor(i * 1.1);
-            draw_js_8.rect(context_js_11.X, x + 11 + o - Math.floor(w / 2), y + i, w, 1, P.dgrey);
+            draw_js_8.rect(context_js_12.X, x + 11 + o - Math.floor(w / 2), y + i, w, 1, P.dgrey);
         }
         // иллюминаторы; в среднем — свеча
         for (const [k, ry] of [[0, y + 14], [1, y + 22], [2, y + 30]]) {
             const o = lean(ry);
-            draw_js_8.rect(context_js_11.X, x + 9 + o, ry, 4, 4, '#0a0a0e');
+            draw_js_8.rect(context_js_12.X, x + 9 + o, ry, 4, 4, '#0a0a0e');
             if (k === 1) {
-                draw_js_8.px(context_js_11.X, x + 11 + o, ry + 2, '#E28A3A');
+                draw_js_8.px(context_js_12.X, x + 11 + o, ry + 2, '#E28A3A');
                 if (time_js_31.t % 50 < 38)
-                    draw_js_8.px(context_js_11.X, x + 11 + o, ry + 1, '#E28A3A');
+                    draw_js_8.px(context_js_12.X, x + 11 + o, ry + 1, '#E28A3A');
             }
         }
         // жесть вместо сопел, пламя писано сепией
-        draw_js_8.rect(context_js_11.X, x + 6, gy - 8, 11, 5, P.ash);
-        context_js_11.X.fillStyle = '#3A3026';
-        draw_js_8.rect(context_js_11.X, x + 7, gy - 6, 2, 3);
-        draw_js_8.rect(context_js_11.X, x + 10, gy - 7, 2, 4);
-        draw_js_8.rect(context_js_11.X, x + 13, gy - 6, 2, 3);
+        draw_js_8.rect(context_js_12.X, x + 6, gy - 8, 11, 5, P.ash);
+        context_js_12.X.fillStyle = '#3A3026';
+        draw_js_8.rect(context_js_12.X, x + 7, gy - 6, 2, 3);
+        draw_js_8.rect(context_js_12.X, x + 10, gy - 7, 2, 4);
+        draw_js_8.rect(context_js_12.X, x + 13, gy - 6, 2, 3);
         // табличка у основания и баллончик под ней
-        draw_js_8.rect(context_js_11.X, x - 6, gy - 12, 1, 12, '#1a1a1a');
-        draw_js_8.rect(context_js_11.X, x - 9, gy - 16, 8, 4, P.parchment);
+        draw_js_8.rect(context_js_12.X, x - 6, gy - 12, 1, 12, '#1a1a1a');
+        draw_js_8.rect(context_js_12.X, x - 9, gy - 16, 8, 4, P.parchment);
         for (let i = 0; i < 3; i++)
-            draw_js_8.rect(context_js_11.X, x - 8 + i * 2, gy - 15, 1, 1, '#1a1a1a');
-        draw_js_8.rect(context_js_11.X, x - 9, gy - 10, 7, 1, P.bone);
+            draw_js_8.rect(context_js_12.X, x - 8 + i * 2, gy - 15, 1, 1, '#1a1a1a');
+        draw_js_8.rect(context_js_12.X, x - 9, gy - 10, 7, 1, P.bone);
     }
     exports_146("draw_rocket", draw_rocket);
     function draw_riverbed(x, y) {
         // Animated puddle reflection
         const shimmer = Math.sin(time_js_31.t * .004) * .3 + .3;
-        context_js_11.X.globalAlpha = shimmer * .15;
-        context_js_11.X.fillStyle = '#3D4A3A'; // мгла: вода стоит небом, синего в палитре нет
-        context_js_11.X.beginPath();
-        context_js_11.X.ellipse(x + 30, y + 15, 12, 4, 0, 0, Math.PI * 2);
-        context_js_11.X.fill();
-        context_js_11.X.globalAlpha = 1;
+        context_js_12.X.globalAlpha = shimmer * .15;
+        context_js_12.X.fillStyle = '#3D4A3A'; // мгла: вода стоит небом, синего в палитре нет
+        context_js_12.X.beginPath();
+        context_js_12.X.ellipse(x + 30, y + 15, 12, 4, 0, 0, Math.PI * 2);
+        context_js_12.X.fill();
+        context_js_12.X.globalAlpha = 1;
         // Occasional ripple
         if (time_js_31.t % 120 < 30) {
             const ripR = (time_js_31.t % 120) * 0.5;
-            context_js_11.X.globalAlpha = .1 * (1 - (time_js_31.t % 120) / 30);
-            context_js_11.X.strokeStyle = '#D9CFB8';
-            context_js_11.X.lineWidth = 1;
-            context_js_11.X.beginPath();
-            context_js_11.X.arc(x + 30, y + 15, ripR, 0, Math.PI * 2);
-            context_js_11.X.stroke();
-            context_js_11.X.globalAlpha = 1;
+            context_js_12.X.globalAlpha = .1 * (1 - (time_js_31.t % 120) / 30);
+            context_js_12.X.strokeStyle = '#D9CFB8';
+            context_js_12.X.lineWidth = 1;
+            context_js_12.X.beginPath();
+            context_js_12.X.arc(x + 30, y + 15, ripR, 0, Math.PI * 2);
+            context_js_12.X.stroke();
+            context_js_12.X.globalAlpha = 1;
         }
     }
     exports_146("draw_riverbed", draw_riverbed);
     function draw_pit(x, y) {
         // Dark hole in ground
-        context_js_11.X.fillStyle = '#020202';
-        context_js_11.X.beginPath();
-        context_js_11.X.ellipse(x + 20, y + 15, 22, 12, 0, 0, Math.PI * 2);
-        context_js_11.X.fill();
+        context_js_12.X.fillStyle = '#020202';
+        context_js_12.X.beginPath();
+        context_js_12.X.ellipse(x + 20, y + 15, 22, 12, 0, 0, Math.PI * 2);
+        context_js_12.X.fill();
         // Crumbling edge
         for (let i = 0; i < 16; i++) {
             const angle = i / 16 * Math.PI * 2;
             const r_ = 18 + draw_js_8.hash(i, 0, 11) * 8;
             const ex_ = x + 20 + Math.cos(angle) * r_;
             const ey_ = y + 15 + Math.sin(angle) * r_ * .5;
-            draw_js_8.rect(context_js_11.X, ex_, ey_, 3, 2, draw_js_8.hash(i, 0, 22) > .5 ? P.dstone : P.dgrey);
+            draw_js_8.rect(context_js_12.X, ex_, ey_, 3, 2, draw_js_8.hash(i, 0, 22) > .5 ? P.dstone : P.dgrey);
         }
         // Green glow from below
         const pulse = .04 + .03 * Math.sin(time_js_31.t * .004);
-        context_js_11.X.globalAlpha = pulse;
-        context_js_11.X.beginPath();
-        context_js_11.X.ellipse(x + 20, y + 15, 15, 8, 0, 0, Math.PI * 2);
-        context_js_11.X.fillStyle = '#1a3a0a';
-        context_js_11.X.fill();
-        context_js_11.X.globalAlpha = 1;
+        context_js_12.X.globalAlpha = pulse;
+        context_js_12.X.beginPath();
+        context_js_12.X.ellipse(x + 20, y + 15, 15, 8, 0, 0, Math.PI * 2);
+        context_js_12.X.fillStyle = '#1a3a0a';
+        context_js_12.X.fill();
+        context_js_12.X.globalAlpha = 1;
         // Faint steam
         if (time_js_31.t % 40 < 20) {
             const steamY = y + 10 - ((time_js_31.t % 40) * .3);
-            context_js_11.X.globalAlpha = .06;
-            draw_js_8.rect(context_js_11.X, x + 16 + Math.sin(time_js_31.t * .01) * 3, steamY, 4, 2, '#2a4a1a');
-            context_js_11.X.globalAlpha = 1;
+            context_js_12.X.globalAlpha = .06;
+            draw_js_8.rect(context_js_12.X, x + 16 + Math.sin(time_js_31.t * .01) * 3, steamY, 4, 2, '#2a4a1a');
+            context_js_12.X.globalAlpha = 1;
         }
     }
     exports_146("draw_pit", draw_pit);
@@ -56526,8 +56608,8 @@ System.register("sprites/locations/index", ["render/draw", "render/context", "co
             function (draw_js_8_1) {
                 draw_js_8 = draw_js_8_1;
             },
-            function (context_js_11_1) {
-                context_js_11 = context_js_11_1;
+            function (context_js_12_1) {
+                context_js_12 = context_js_12_1;
             },
             function (time_js_31_1) {
                 time_js_31 = time_js_31_1;
@@ -56748,53 +56830,84 @@ System.register("assets/loader", ["assets/manifest"], function (exports_147, con
         }
     };
 });
-// ═══════════════════════════════════════
-// UI TRANSITIONS — smooth open/close animations
-// ═══════════════════════════════════════
-System.register("ui/transitions", [], function (exports_148, context_148) {
+System.register("ui/transitions", ["core/prefs"], function (exports_148, context_148) {
     "use strict";
+    var prefs_js_4, EASE, IN_MS, OUT_MS, DROP, pending;
     var __moduleName = context_148 && context_148.id;
-    // CSS transition helpers — add/remove classes with JS timing
-    function fadeIn(el, duration = 300) {
+    function clear(el) {
+        const id = pending.get(el);
+        if (id !== undefined) {
+            clearTimeout(id);
+            pending.delete(el);
+        }
+    }
+    function rest(el) {
+        el.style.transition = '';
+        el.style.opacity = '';
+        el.style.translate = '';
+    }
+    // лист ложится; drop — на сколько точек оседает (0 — только проявляется: карта)
+    function settleIn(el, ms = IN_MS, drop = DROP) {
+        if (!el || !el.style)
+            return;
+        clear(el);
+        if (el.classList)
+            el.classList.remove('out');
+        if (prefs_js_4.reducedMotion()) {
+            rest(el);
+            return;
+        }
+        el.style.transition = 'none';
         el.style.opacity = '0';
-        el.style.transition = `opacity ${duration}ms ease-out, transform ${duration}ms ease-out`;
-        el.style.transform = 'translateY(8px)';
-        // Force reflow
-        el.offsetHeight;
+        el.style.translate = drop ? `0 ${drop}px` : '';
+        void el.offsetHeight; // начало хода — отдельным кадром
+        el.style.transition = `opacity ${ms}ms ease-out, translate ${ms}ms ${EASE}`;
         el.style.opacity = '1';
-        el.style.transform = 'translateY(0)';
+        el.style.translate = drop ? '0 0' : '';
+        pending.set(el, setTimeout(() => { pending.delete(el); rest(el); }, ms + 40));
     }
-    exports_148("fadeIn", fadeIn);
-    function fadeOut(el, duration = 200) {
-        return new Promise(resolve => {
-            el.style.transition = `opacity ${duration}ms ease-in, transform ${duration}ms ease-in`;
-            el.style.opacity = '0';
-            el.style.transform = 'translateY(-4px)';
-            setTimeout(resolve, duration);
-        });
-    }
-    exports_148("fadeOut", fadeOut);
-    function scaleIn(el, duration = 250) {
+    exports_148("settleIn", settleIn);
+    // лист снимается; done — когда ушёл (спрятать то, что держится не классом)
+    function settleOut(el, ms = OUT_MS, drop = DROP, done) {
+        if (!el || !el.style) {
+            if (done)
+                done();
+            return;
+        }
+        clear(el);
+        if (prefs_js_4.reducedMotion()) {
+            if (el.classList)
+                el.classList.remove('out');
+            rest(el);
+            if (done)
+                done();
+            return;
+        }
+        if (el.classList)
+            el.classList.add('out');
+        el.style.transition = `opacity ${ms}ms ease-in, translate ${ms}ms ease-in`;
         el.style.opacity = '0';
-        el.style.transition = `opacity ${duration}ms ease-out, transform ${duration}ms cubic-bezier(0.34, 1.56, 0.64, 1)`;
-        el.style.transform = 'scale(0.92)';
-        el.offsetHeight;
-        el.style.opacity = '1';
-        el.style.transform = 'scale(1)';
+        el.style.translate = drop ? `0 ${drop}px` : '';
+        pending.set(el, setTimeout(() => {
+            pending.delete(el);
+            if (el.classList)
+                el.classList.remove('out');
+            rest(el);
+            if (done)
+                done();
+        }, ms));
     }
-    exports_148("scaleIn", scaleIn);
-    function slideUp(el, duration = 300) {
-        el.style.opacity = '0';
-        el.style.transition = `opacity ${duration}ms ease-out, transform ${duration}ms ease-out`;
-        el.style.transform = 'translateY(20px)';
-        el.offsetHeight;
-        el.style.opacity = '1';
-        el.style.transform = 'translateY(0)';
-    }
-    exports_148("slideUp", slideUp);
+    exports_148("settleOut", settleOut);
     return {
-        setters: [],
+        setters: [
+            function (prefs_js_4_1) {
+                prefs_js_4 = prefs_js_4_1;
+            }
+        ],
         execute: function () {
+            EASE = 'cubic-bezier(0.2, 0.7, 0.2, 1)'; // к месту — замедляясь, без перелёта
+            exports_148("IN_MS", IN_MS = 220), exports_148("OUT_MS", OUT_MS = 160), exports_148("DROP", DROP = 6);
+            pending = new WeakMap();
         }
     };
 });
@@ -57355,10 +57468,12 @@ System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core
             menuEl.style.top = '';
         }
         menuEl.classList.add('on');
-        transitions_js_1.slideUp(menuEl, 200);
+        transitions_js_1.settleIn(menuEl);
     }
     exports_154("showMenu", showMenu);
     function hideMenu() {
+        if (menuEl.classList.contains('on'))
+            transitions_js_1.settleOut(menuEl);
         menuEl.classList.remove('on');
         menuInsc.classList.remove('on');
         state_js_1.state.transition('game');
@@ -57405,6 +57520,8 @@ System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core
     exports_154("openThing", openThing);
     function menuAction(action, direct = false) {
         audio_js_8.playClick();
+        if (menuEl.classList.contains('on'))
+            transitions_js_1.settleOut(menuEl);
         menuEl.classList.remove('on');
         const loc = activeLoc;
         // меню могло закрыться между открытием и нажатием (двойной тап,
@@ -57463,7 +57580,7 @@ System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core
         lookPageIdx = 0;
         renderLookPage();
         lookEl.classList.add('on');
-        transitions_js_1.scaleIn(lookEl, 250);
+        transitions_js_1.settleIn(lookEl);
         placeCard(loc);
         // Track observer viewing
         if (loc.npc && ['jester', 'sol', 'elder', 'nocturnal'].includes(loc.npc)) {
@@ -57505,14 +57622,17 @@ System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core
             if (im)
                 im.src = img.src;
             placeCardFit();
-            setTimeout(placeCardFit, 270); // окно ещё раскрывается (scaleIn)
+            setTimeout(placeCardFit, transitions_js_1.IN_MS + 50); // окно ещё ложится (ui/transitions.js)
         });
     }
     function placeCardFit() {
         if (!lpic || !lpicKey || !lookEl.classList.contains('on') || !lookEl.getBoundingClientRect)
             return;
         // заходит на поле бумаги, не до заголовка: глубина — по верхнему полю окна (минус поле вклейки)
-        const r = lookEl.getBoundingClientRect(), pad = parseFloat(getComputedStyle(lookEl).paddingTop) || 14, over = Math.max(0, pad - 14);
+        // окно ещё ложится — его рамка сдвинута ходом (translate); вклейку ставим по месту, где оно ляжет
+        const cs = getComputedStyle(lookEl), sink = parseFloat(String(cs.translate || '').split(' ')[1]) || 0;
+        const r0 = lookEl.getBoundingClientRect(), r = { left: r0.left, top: r0.top - sink };
+        const pad = parseFloat(cs.paddingTop) || 14, over = Math.max(0, pad - 14);
         const h = Math.min(window.innerHeight * 0.34, 320, r.top - 10 + over);
         if (h < 90) {
             lpic.style.display = 'none';
@@ -57523,7 +57643,10 @@ System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core
         lpic.style.height = Math.round(h) + 'px';
         lpic.style.left = Math.round(r.left + 18) + 'px'; // слева: справа вверху — радио и кнопки карты
         lpic.style.top = Math.round(r.top + over - h) + 'px';
+        const shown = lpic.style.display === 'block' && !(lpic.classList && lpic.classList.contains('out'));
         lpic.style.display = 'block';
+        if (!shown)
+            transitions_js_1.settleIn(lpic); // вклейка ложится тем же ходом, что и лист
     }
     function renderLookPage() {
         const lt = document.getElementById('lt');
@@ -57665,9 +57788,15 @@ System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core
     }
     exports_154("advanceOrCloseLook", advanceOrCloseLook);
     function closeLook() {
+        if (lookEl.classList.contains('on'))
+            transitions_js_1.settleOut(lookEl);
         lookEl.classList.remove('on');
         lpicKey = null;
-        if (lpic)
+        if (lpic && lpic.style.display === 'block') {
+            const card = lpic;
+            transitions_js_1.settleOut(card, undefined, undefined, () => { card.style.display = 'none'; });
+        }
+        else if (lpic)
             lpic.style.display = 'none';
         state_js_1.state.transition('game');
         activeLoc = null;
@@ -57690,7 +57819,7 @@ System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core
         dlgIndex = 0;
         state_js_1.state.transition('dialogue');
         dlgEl.classList.add('on');
-        transitions_js_1.fadeIn(dlgEl, 300);
+        transitions_js_1.settleIn(dlgEl);
         typeLine();
     }
     exports_154("startDialogue", startDialogue);
@@ -57777,6 +57906,8 @@ System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core
         }
     }
     function closeDialogue() {
+        if (dlgEl.classList.contains('on'))
+            transitions_js_1.settleOut(dlgEl);
         dlgEl.classList.remove('on');
         state_js_1.state.transition('game');
         if (dlgLoc && dlgLoc.npc) {
@@ -58754,9 +58885,9 @@ System.register("ui/askbox", ["core/state"], function (exports_158, context_158)
         }
     };
 });
-System.register("ui/inventory", ["core/state", "audio/audio", "ui/signature", "world/redNoon"], function (exports_159, context_159) {
+System.register("ui/inventory", ["core/state", "audio/audio", "ui/transitions", "ui/signature", "world/redNoon"], function (exports_159, context_159) {
     "use strict";
-    var state_js_3, audio_js_9, signature_js_3, redNoon_js_8, num, firstWords, el, provider, canOpen, data, pages, page, detail, per, isInventoryOpen, esc, touch;
+    var state_js_3, audio_js_9, transitions_js_2, signature_js_3, redNoon_js_8, num, firstWords, el, provider, canOpen, data, pages, page, detail, per, isInventoryOpen, esc, touch;
     var __moduleName = context_159 && context_159.id;
     // строки бланка: заголовки граф и записи; пустые графы — одной строкой с номерами
     function inventoryLines(d) {
@@ -58938,12 +59069,15 @@ System.register("ui/inventory", ["core/state", "audio/audio", "ui/signature", "w
         state_js_3.state.transition('paper');
         audio_js_9.playClick();
         el.classList.add('on');
+        transitions_js_2.settleIn(el);
         render();
     }
     exports_159("openInventory", openInventory);
     function closeInventory() {
         if (!el)
             return;
+        if (state_js_3.state.is('paper'))
+            transitions_js_2.settleOut(el);
         el.classList.remove('on');
         detail = null;
         if (state_js_3.state.is('paper'))
@@ -58995,6 +59129,9 @@ System.register("ui/inventory", ["core/state", "audio/audio", "ui/signature", "w
             },
             function (audio_js_9_1) {
                 audio_js_9 = audio_js_9_1;
+            },
+            function (transitions_js_2_1) {
+                transitions_js_2 = transitions_js_2_1;
             },
             function (signature_js_3_1) {
                 signature_js_3 = signature_js_3_1;
@@ -63073,9 +63210,9 @@ System.register("content/cell_titles", [], function (exports_166, context_166) {
         }
     };
 });
-System.register("ui/worldmap", ["core/state", "content/worldmap_db", "content/ulitsa_db", "world/disc", "world/relief", "content/cell_titles", "world/names", "world/placeStamp", "ui/signature", "world/clauses", "world/redNoon", "core/prefs", "world/physics", "core/playerRef", "core/events", "world/locations", "world/landforms", "world/lake", "world/underside"], function (exports_167, context_167) {
+System.register("ui/worldmap", ["core/state", "content/worldmap_db", "content/ulitsa_db", "world/disc", "world/relief", "content/cell_titles", "world/names", "world/placeStamp", "ui/signature", "world/clauses", "world/redNoon", "core/prefs", "world/physics", "core/playerRef", "core/events", "ui/transitions", "world/locations", "world/landforms", "world/lake", "world/underside"], function (exports_167, context_167) {
     "use strict";
-    var state_js_6, worldmap_db_js_1, ulitsa_db_js_15, disc_js_49, relief_js_14, cell_titles_js_1, names_js_5, placeStamp_js_5, signature_js_4, clauses_js_4, redNoon_js_9, prefs_js_4, physics_js_2, playerRef_js_6, events_js_5, locations_js_4, landforms_js_1, lake_js_9, underside_js_3, discovered, recently, W, H, DPR, visible, canvas, ctx, rafId, NIGHT, BONE, ASH, MIST, CANDLE, CINNABAR, F_TITLE, F_TEXT, F_SMALL, PAPER, SEPIA, F_PAPER, F_PAPER_S, F_GRIF, view, getVisitedFn, getLockedFn, getWalkedFn, TABS_2, TABS_3, TAB_Y, TAB_H, TAB_Y_, MAPB, BTNS, SIDE, PAD, EXT, LS, LOX, LOY, lx, ly, AS, AOX, AOY, ax, ay, ZMIN, ZMAX, zscale, zx, zy, gestured, pendingClose, MID, SIDES5, SIDE_ABBR, cellId, cellKey, mask, baseCv, fillCv, fillKey, maskJob, localShown, localTotal, knownRings, here, hereSide, walkedNow, terrain, COLD_C, MOSS_C, UL_Y, UL_N, UL_S, UL_STOPS, UL_PATHS;
+    var state_js_6, worldmap_db_js_1, ulitsa_db_js_15, disc_js_49, relief_js_14, cell_titles_js_1, names_js_5, placeStamp_js_5, signature_js_4, clauses_js_4, redNoon_js_9, prefs_js_5, physics_js_2, playerRef_js_6, events_js_5, transitions_js_3, locations_js_4, landforms_js_1, lake_js_9, underside_js_3, discovered, recently, W, H, DPR, visible, canvas, ctx, rafId, NIGHT, BONE, ASH, MIST, CANDLE, CINNABAR, F_TITLE, F_TEXT, F_SMALL, PAPER, SEPIA, F_PAPER, F_PAPER_S, F_GRIF, view, getVisitedFn, getLockedFn, getWalkedFn, TABS_2, TABS_3, TAB_Y, TAB_H, TAB_Y_, MAPB, BTNS, SIDE, PAD, EXT, LS, LOX, LOY, lx, ly, AS, AOX, AOY, ax, ay, ZMIN, ZMAX, zscale, zx, zy, gestured, pendingClose, MID, SIDES5, SIDE_ABBR, cellId, cellKey, mask, baseCv, fillCv, fillKey, maskJob, localShown, localTotal, knownRings, here, hereSide, walkedNow, terrain, COLD_C, MOSS_C, UL_Y, UL_N, UL_S, UL_STOPS, UL_PATHS;
     var __moduleName = context_167 && context_167.id;
     function isDiscovered(id) { return discovered.has(id); }
     exports_167("isDiscovered", isDiscovered);
@@ -63580,7 +63717,7 @@ System.register("ui/worldmap", ["core/state", "content/worldmap_db", "content/ul
         // ты — киноварью
         if (p) {
             const px = lx(p.x), py = ly(p.y);
-            if (prefs_js_4.reducedMotion() || ((Date.now() / 400) | 0) % 2 === 0) {
+            if (prefs_js_5.reducedMotion() || ((Date.now() / 400) | 0) % 2 === 0) {
                 ctx.fillStyle = CINNABAR;
                 ctx.fillRect(px - 2.5 * q, py - 2.5 * q, 5 * q, 5 * q);
             }
@@ -64153,6 +64290,7 @@ System.register("ui/worldmap", ["core/state", "content/worldmap_db", "content/ul
         if (!el)
             return;
         el.classList.add('on');
+        transitions_js_3.settleIn(el, 260, 0); // карта проявляется — без сдвига
         cancelAnimationFrame(rafId);
         rafId = requestAnimationFrame(draw);
     }
@@ -64161,6 +64299,8 @@ System.register("ui/worldmap", ["core/state", "content/worldmap_db", "content/ul
         const was = visible;
         visible = false;
         const el = document.getElementById('map');
+        if (el && was)
+            transitions_js_3.settleOut(el, 180, 0); // и гаснет так же: последний кадр листа стоит, пока уходит
         if (el)
             el.classList.remove('on');
         cancelAnimationFrame(rafId);
@@ -64401,8 +64541,8 @@ System.register("ui/worldmap", ["core/state", "content/worldmap_db", "content/ul
             function (redNoon_js_9_1) {
                 redNoon_js_9 = redNoon_js_9_1;
             },
-            function (prefs_js_4_1) {
-                prefs_js_4 = prefs_js_4_1;
+            function (prefs_js_5_1) {
+                prefs_js_5 = prefs_js_5_1;
             },
             function (physics_js_2_1) {
                 physics_js_2 = physics_js_2_1;
@@ -64412,6 +64552,9 @@ System.register("ui/worldmap", ["core/state", "content/worldmap_db", "content/ul
             },
             function (events_js_5_1) {
                 events_js_5 = events_js_5_1;
+            },
+            function (transitions_js_3_1) {
+                transitions_js_3 = transitions_js_3_1;
             },
             function (locations_js_4_1) {
                 locations_js_4 = locations_js_4_1;
@@ -68827,7 +68970,7 @@ System.register("render/archlights", ["world/sky"], function (exports_182, conte
 });
 System.register("world/edges", ["core/time", "render/context", "render/scaler", "core/prefs", "world/disc", "render/digital"], function (exports_183, context_183) {
     "use strict";
-    var time_js_38, context_js_12, scaler_js_21, prefs_js_5, disc_js_54, digital_js_2, OUTER, EDGE, cur;
+    var time_js_38, context_js_13, scaler_js_21, prefs_js_6, disc_js_54, digital_js_2, OUTER, EDGE, cur;
     var __moduleName = context_183 && context_183.id;
     function edgeState() { return cur; }
     exports_183("edgeState", edgeState);
@@ -68929,7 +69072,7 @@ System.register("world/edges", ["core/time", "render/context", "render/scaler", 
         ctx.fillStyle = charge > 0.3 ? '#e8dcc8' : '#C23B2B';
         if (charge > 0.01)
             ctx.fillRect(bx + 2, by + 2, (20 * charge) | 0, 6);
-        if (charge < 0.3 && (prefs_js_5.reducedMotion() || (time_js_38.t / 20 | 0) % 2 === 0)) { // «меньше движения» — горит, не мигает
+        if (charge < 0.3 && (prefs_js_6.reducedMotion() || (time_js_38.t / 20 | 0) % 2 === 0)) { // «меньше движения» — горит, не мигает
             ctx.font = '6px "Press Start 2P","VT323",monospace';
             ctx.fillStyle = '#C23B2B';
             digital_js_2.digitalText(ctx, 'LOW', bx - 24, by + 9, 3, 6); // экран телефона — цифровая дрожь
@@ -68941,14 +69084,14 @@ System.register("world/edges", ["core/time", "render/context", "render/scaler", 
             function (time_js_38_1) {
                 time_js_38 = time_js_38_1;
             },
-            function (context_js_12_1) {
-                context_js_12 = context_js_12_1;
+            function (context_js_13_1) {
+                context_js_13 = context_js_13_1;
             },
             function (scaler_js_21_1) {
                 scaler_js_21 = scaler_js_21_1;
             },
-            function (prefs_js_5_1) {
-                prefs_js_5 = prefs_js_5_1;
+            function (prefs_js_6_1) {
+                prefs_js_6 = prefs_js_6_1;
             },
             function (disc_js_54_1) {
                 disc_js_54 = disc_js_54_1;
@@ -69069,7 +69212,7 @@ System.register("audio/zoneAmbient", ["world/disc", "audio/audio"], function (ex
 });
 System.register("world/wandering", ["core/time", "render/context", "sprites/npcs/jester", "world/terrain"], function (exports_185, context_185) {
     "use strict";
-    var time_js_39, context_js_13, jester_js_1, terrain_js_2, jesterPos, jesterTarget, jesterWait, jesterDir, jesterMoving, jesterGraffiti, JESTER_PHRASES;
+    var time_js_39, context_js_14, jester_js_1, terrain_js_2, jesterPos, jesterTarget, jesterWait, jesterDir, jesterMoving, jesterGraffiti, JESTER_PHRASES;
     var __moduleName = context_185 && context_185.id;
     function updateJester(camera) {
         if (jesterWait > 0) {
@@ -69106,8 +69249,8 @@ System.register("world/wandering", ["core/time", "render/context", "sprites/npcs
     function drawJesterWandering(camera, locations) {
         const sx = Math.floor(jesterPos.x - camera.x);
         const sy = Math.floor(jesterPos.y - camera.y);
-        // Cull off-screen
-        if (sx < -40 || sx > 800 || sy < -50 || sy > 600)
+        // Cull off-screen: кадр подстраивается под окно, край берём у него (camera.w, camera.h)
+        if (sx < -40 || sx > (camera.w || 640) + 40 || sy < -50 || sy > (camera.h || 360) + 50)
             return;
         // Don't double-draw near home
         const home = locations.find(l => l.id === 'jester_home');
@@ -69118,7 +69261,7 @@ System.register("world/wandering", ["core/time", "render/context", "sprites/npcs
     }
     exports_185("drawJesterWandering", drawJesterWandering);
     function drawJesterGraffiti(camera) {
-        const ctx = context_js_13.X;
+        const ctx = context_js_14.X;
         ctx.font = '6px "Press Start 2P","VT323",monospace';
         for (const g of jesterGraffiti) {
             ctx.globalAlpha = 0.35;
@@ -69140,8 +69283,8 @@ System.register("world/wandering", ["core/time", "render/context", "sprites/npcs
             function (time_js_39_1) {
                 time_js_39 = time_js_39_1;
             },
-            function (context_js_13_1) {
-                context_js_13 = context_js_13_1;
+            function (context_js_14_1) {
+                context_js_14 = context_js_14_1;
             },
             function (jester_js_1_1) {
                 jester_js_1 = jester_js_1_1;
@@ -69171,7 +69314,7 @@ System.register("world/wandering", ["core/time", "render/context", "sprites/npcs
 });
 System.register("render/stage", ["core/time", "world/stage", "render/ghost", "render/digital", "world/redNoon", "world/whisper", "render/context", "sprites/locations/index"], function (exports_186, context_186) {
     "use strict";
-    var time_js_40, stage_js_2, ghost_js_3, digital_js_3, redNoon_js_10, whisper_js_4, context_js_14, locSprites, NI, BO, AS, SV, TI, K0, K1, K2, K3, K4, L1, L2, SEP, S0, S1, S2, MG, MG_D, MG_L, R, TIERS, tierOf, TCY, AISLES, tierY, tierX, SPEC, blockOf, goneAt, sheets, seats, _seats, evNow, lerp, penTotal, BANDS, speedOf, hallSeatPan, READ, thoughtTop, RAMA_BOX, CAPTION, CAP_LINES, CAPTION_BOX, BOARD, BOX, TONES, art, boardX, STAGE_AMBIENT;
+    var time_js_40, stage_js_2, ghost_js_3, digital_js_3, redNoon_js_10, whisper_js_4, context_js_15, locSprites, NI, BO, AS, SV, TI, K0, K1, K2, K3, K4, L1, L2, SEP, S0, S1, S2, MG, MG_D, MG_L, R, TIERS, tierOf, TCY, AISLES, tierY, tierX, SPEC, blockOf, goneAt, sheets, seats, _seats, evNow, lerp, penTotal, BANDS, speedOf, hallSeatPan, READ, thoughtTop, RAMA_BOX, CAPTION, CAP_LINES, CAPTION_BOX, BOARD, BOX, TONES, art, boardX, STAGE_AMBIENT;
     var __moduleName = context_186 && context_186.id;
     function hq(a, b, s) {
         let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
@@ -69574,13 +69717,13 @@ System.register("render/stage", ["core/time", "world/stage", "render/ghost", "re
                 const src = document.createElement('canvas');
                 const g = src && src.getContext ? (src.width = box[2], src.height = box[3], src.getContext('2d')) : null;
                 if (g) {
-                    const prev = context_js_14.X;
-                    context_js_14.setCtx(g);
+                    const prev = context_js_15.X;
+                    context_js_15.setCtx(g);
                     try {
                         fn(-box[0], -box[1]);
                     }
                     finally {
-                        context_js_14.setCtx(prev);
+                        context_js_15.setCtx(prev);
                     }
                     // по непрозрачному: где рисунок, а где пусто вокруг
                     const sp = g.getImageData(0, 0, box[2], box[3]).data;
@@ -69784,8 +69927,8 @@ System.register("render/stage", ["core/time", "world/stage", "render/ghost", "re
             function (whisper_js_4_1) {
                 whisper_js_4 = whisper_js_4_1;
             },
-            function (context_js_14_1) {
-                context_js_14 = context_js_14_1;
+            function (context_js_15_1) {
+                context_js_15 = context_js_15_1;
             },
             function (locSprites_1) {
                 locSprites = locSprites_1;
@@ -70149,7 +70292,7 @@ System.register("render/puddles", ["core/time", "render/draw", "render/particles
     exports_188("usedWet", usedWet);
     function drawPuddles(ctx, camX, camY, vw, vh, locations, player) {
         if (wet > 0) {
-            const gx = Math.round(player.x + 7), gy = Math.round(player.y + 36); // огонь груди, отражённый под ногами
+            const gx = Math.round((player.fx ?? player.x) + 7), gy = Math.round((player.fy ?? player.y) + 36); // огонь груди, отражённый под ногами
             forVisible(camX, camY, vw, vh, locations, (p, s) => {
                 // гладь: вода светлее земли — в ней мгла неба; эллипс построчно, пикселями
                 let hwLast = 0;
@@ -70461,7 +70604,7 @@ System.register("ui/cursor", [], function (exports_190, context_190) {
 });
 System.register("world/pets", ["core/time", "world/disc", "render/context", "render/scaler"], function (exports_191, context_191) {
     "use strict";
-    var time_js_43, disc_js_56, context_js_15, scaler_js_23, pets, lastSpawn, P;
+    var time_js_43, disc_js_56, context_js_16, scaler_js_23, pets, lastSpawn, P;
     var __moduleName = context_191 && context_191.id;
     function spawn() {
         const types = ['cat', 'rat', 'rat', 'cat'];
@@ -70495,7 +70638,7 @@ System.register("world/pets", ["core/time", "world/disc", "render/context", "ren
     }
     exports_191("update", update);
     function draw(camera) {
-        const ctx = context_js_15.X;
+        const ctx = context_js_16.X;
         for (const p of pets) {
             const sx = Math.floor(p.x - camera.x);
             const sy = Math.floor(p.y - camera.y);
@@ -70531,8 +70674,8 @@ System.register("world/pets", ["core/time", "world/disc", "render/context", "ren
             function (disc_js_56_1) {
                 disc_js_56 = disc_js_56_1;
             },
-            function (context_js_15_1) {
-                context_js_15 = context_js_15_1;
+            function (context_js_16_1) {
+                context_js_16 = context_js_16_1;
             },
             function (scaler_js_23_1) {
                 scaler_js_23 = scaler_js_23_1;
@@ -72015,7 +72158,7 @@ System.register("world/silentCat", ["core/time", "core/events", "world/wind", "w
 });
 System.register("render/feedPanels", ["core/time", "render/scaler", "render/layers", "core/prefs"], function (exports_195, context_195) {
     "use strict";
-    var time_js_46, scaler_js_24, layers_js_1, prefs_js_6, PANEL_FROM, REC_FROM, EVERY, KEEP, GAP, NIGHT, SLOTS, hist, pool, lastRec, scroll, lastT, stills, shown, reducedNow;
+    var time_js_46, scaler_js_24, layers_js_1, prefs_js_7, PANEL_FROM, REC_FROM, EVERY, KEEP, GAP, NIGHT, SLOTS, hist, pool, lastRec, scroll, lastT, stills, shown, reducedNow;
     var __moduleName = context_195 && context_195.id;
     // ширина полосы: 9:16 от высоты кадра, но на узком экране — не шире половины
     function panelWidth(vw, vh) {
@@ -72184,8 +72327,8 @@ System.register("render/feedPanels", ["core/time", "render/scaler", "render/laye
             function (layers_js_1_1) {
                 layers_js_1 = layers_js_1_1;
             },
-            function (prefs_js_6_1) {
-                prefs_js_6 = prefs_js_6_1;
+            function (prefs_js_7_1) {
+                prefs_js_7 = prefs_js_7_1;
             }
         ],
         execute: function () {
@@ -72209,13 +72352,13 @@ System.register("render/feedPanels", ["core/time", "render/scaler", "render/laye
             scroll = 0, lastT = -1; // прокрутка копится по шагам — смена скорости не дёргает ленту
             stills = {}; // «меньше движения»: по полосе — один застывший кадр
             shown = []; // полосы, что легли в прошлой сборке: { x, w, alpha }
-            reducedNow = prefs_js_6.reducedMotion; // система или «меньше движения» в настройках быта (core/prefs.js)
+            reducedNow = prefs_js_7.reducedMotion; // система или «меньше движения» в настройках быта (core/prefs.js)
         }
     };
 });
 System.register("world/brainrot", ["core/time", "render/context", "sprites/player", "core/playerRef", "render/scaler", "world/terrain", "core/events", "render/metaFx", "world/edges", "world/disc", "render/layers", "render/feedPanels", "render/digital"], function (exports_196, context_196) {
     "use strict";
-    var time_js_47, context_js_16, player_js_1, playerRef_js_7, scaler_js_25, terrain_js_3, events_js_7, metaFx_js_1, edges_js_1, disc_js_58, layers_js_2, feedPanels, digital_js_4, FALL_AT, brainrot, brainrotFreeze, brainrotFreezeTimer, fallKind, FALL_LEN, loopMode, stillFrames, calmFrames, isStill, loopExitCb, NIGHT, BAYER, patterns, holes, damp, mirror, POPUPS, lastK;
+    var time_js_47, context_js_17, player_js_1, playerRef_js_7, scaler_js_25, terrain_js_3, events_js_7, metaFx_js_1, edges_js_1, disc_js_58, layers_js_2, feedPanels, digital_js_4, FALL_AT, brainrot, brainrotFreeze, brainrotFreezeTimer, fallKind, FALL_LEN, loopMode, stillFrames, calmFrames, isStill, loopExitCb, NIGHT, BAYER, patterns, holes, damp, mirror, POPUPS, lastK;
     var __moduleName = context_196 && context_196.id;
     function calmOf() { return Math.min(0.5, Math.max(0, calmFrames - 60) / 240 * 0.5); }
     exports_196("calmOf", calmOf);
@@ -72491,10 +72634,10 @@ System.register("world/brainrot", ["core/time", "render/context", "sprites/playe
         g.globalCompositeOperation = 'source-over';
         g.clearRect(0, 0, 32, 40);
         const me = playerRef_js_7.getPlayer() || {};
-        const prev = context_js_16.X;
-        context_js_16.setCtx(g);
+        const prev = context_js_17.X;
+        context_js_17.setCtx(g);
         player_js_1.drawPlayer({ x: 9, y: 8, vx: 0, vy: 0, face: 'S', moving: false, cut: player_js_1.cutOf(me) });
-        context_js_16.setCtx(prev);
+        context_js_17.setCtx(prev);
         g.globalCompositeOperation = 'source-in';
         g.fillStyle = '#3a332c';
         g.fillRect(0, 0, 32, 40);
@@ -72618,8 +72761,8 @@ System.register("world/brainrot", ["core/time", "render/context", "sprites/playe
             function (time_js_47_1) {
                 time_js_47 = time_js_47_1;
             },
-            function (context_js_16_1) {
-                context_js_16 = context_js_16_1;
+            function (context_js_17_1) {
+                context_js_17 = context_js_17_1;
             },
             function (player_js_1_1) {
                 player_js_1 = player_js_1_1;
@@ -72815,7 +72958,7 @@ System.register("world/ending", ["render/scaler", "core/time"], function (export
 });
 System.register("world/monsters", ["core/time", "render/context", "world/terrain"], function (exports_199, context_199) {
     "use strict";
-    var time_js_49, context_js_17, terrain_js_4, monsters, lastSpawn;
+    var time_js_49, context_js_18, terrain_js_4, monsters, lastSpawn;
     var __moduleName = context_199 && context_199.id;
     function getDistFromMap(player) {
         let d = 0;
@@ -72863,7 +73006,7 @@ System.register("world/monsters", ["core/time", "render/context", "world/terrain
     }
     exports_199("update", update);
     function draw(camera) {
-        const ctx = context_js_17.X;
+        const ctx = context_js_18.X;
         for (const m of monsters) {
             const sx = Math.floor(m.x - camera.x);
             const sy = Math.floor(m.y - camera.y);
@@ -72898,8 +73041,8 @@ System.register("world/monsters", ["core/time", "render/context", "world/terrain
             function (time_js_49_1) {
                 time_js_49 = time_js_49_1;
             },
-            function (context_js_17_1) {
-                context_js_17 = context_js_17_1;
+            function (context_js_18_1) {
+                context_js_18 = context_js_18_1;
             },
             function (terrain_js_4_1) {
                 terrain_js_4 = terrain_js_4_1;
@@ -72913,7 +73056,7 @@ System.register("world/monsters", ["core/time", "render/context", "world/terrain
 });
 System.register("render/quiet", ["render/context"], function (exports_200, context_200) {
     "use strict";
-    var context_js_18, NEAR, FAR, DEEP, SEEN, HAIR, off, oc0, offP, ocP, CANDLE, candleIn;
+    var context_js_19, NEAR, FAR, DEEP, SEEN, HAIR, off, oc0, offP, ocP, CANDLE, candleIn;
     var __moduleName = context_200 && context_200.id;
     // сколько тени: по расстоянию от ног странника до подножия вещи; g — неподвижный взгляд
     // (world/potemkin.js gaze, 0..1) для ближней тихой вещи: один закон на две стороны —
@@ -72961,12 +73104,12 @@ System.register("render/quiet", ["render/context"], function (exports_200, conte
         oc.clearRect(0, 0, SW, SH);
         oc.setTransform(s, 0, 0, s, -ox * s, -oy * s);
         oc.imageSmoothingEnabled = false;
-        context_js_18.setCtx(oc);
+        context_js_19.setCtx(oc);
         try {
             drawFn(oc);
         }
         finally {
-            context_js_18.setCtx(ctx);
+            context_js_19.setCtx(ctx);
         }
         oc.setTransform(1, 0, 0, 1, 0, 0);
         if (fade) {
@@ -73008,8 +73151,8 @@ System.register("render/quiet", ["render/context"], function (exports_200, conte
     exports_200("drawQuiet", drawQuiet);
     return {
         setters: [
-            function (context_js_18_1) {
-                context_js_18 = context_js_18_1;
+            function (context_js_19_1) {
+                context_js_19 = context_js_19_1;
             }
         ],
         execute: function () {
@@ -77132,7 +77275,7 @@ System.register("net/net", ["net/config", "net/local", "net/supabase", "net/filt
 });
 System.register("render/net", ["sprites/player", "render/context", "world/whisper", "render/ghost", "net/net", "world/stands"], function (exports_208, context_208) {
     "use strict";
-    var player_js_3, context_js_19, whisper_js_6, ghost_js_4, net_js_1, stands_js_3, K0, L1, L2, BO, S2, KV, CLEAR, GHOST, SPEED, AGE, READ, WRAP, LINE, buf, NIGHT, REACH;
+    var player_js_3, context_js_20, whisper_js_6, ghost_js_4, net_js_1, stands_js_3, K0, L1, L2, BO, S2, KV, CLEAR, GHOST, SPEED, AGE, READ, WRAP, LINE, buf, NIGHT, REACH;
     var __moduleName = context_208 && context_208.id;
     function sheet() {
         if (buf !== null)
@@ -77155,15 +77298,15 @@ System.register("render/net", ["sprites/player", "render/context", "world/whispe
     function ghost(ctx, o, cold, alpha = GHOST) {
         const b = sheet(), fig = { x: 14, y: 16, dir: o.dir, moving: o.moving, vx: o.moving ? (o.dir || 1) * 0.6 : 0, vy: 0, cold, visor: o.look, sit: o.sitK || 0, cut: o.cut, face: o.face };
         if (!b) {
-            context_js_19.setCtx(ctx);
+            context_js_20.setCtx(ctx);
             player_js_3.drawPlayer({ ...fig, x: o.x - 6, y: o.y - 23 });
             return;
         }
         const g = b.getContext('2d');
         g.clearRect(0, 0, b.width, b.height);
-        context_js_19.setCtx(g);
+        context_js_20.setCtx(g);
         player_js_3.drawPlayer(fig);
-        context_js_19.setCtx(ctx);
+        context_js_20.setCtx(ctx);
         ctx.globalAlpha = alpha;
         ctx.drawImage(b, Math.round(o.x - 6 - 14), Math.round(o.y - 23 - 16));
         ctx.globalAlpha = 1;
@@ -77329,8 +77472,8 @@ System.register("render/net", ["sprites/player", "render/context", "world/whispe
             function (player_js_3_1) {
                 player_js_3 = player_js_3_1;
             },
-            function (context_js_19_1) {
-                context_js_19 = context_js_19_1;
+            function (context_js_20_1) {
+                context_js_20 = context_js_20_1;
             },
             function (whisper_js_6_1) {
                 whisper_js_6 = whisper_js_6_1;
@@ -78093,7 +78236,7 @@ System.register("render/house", ["world/house"], function (exports_211, context_
 });
 System.register("render/wakefx", ["core/time", "core/prefs"], function (exports_212, context_212) {
     "use strict";
-    var time_js_51, prefs_js_7, LEN, K, OPEN, BO, AS, KV, FONT, reducedNow, wakefx, FIRST, BUILT, AGAIN, blockAt, BURSTS, EARLY, small, snap;
+    var time_js_51, prefs_js_8, LEN, K, OPEN, BO, AS, KV, FONT, reducedNow, wakefx, FIRST, BUILT, AGAIN, blockAt, BURSTS, EARLY, small, snap;
     var __moduleName = context_212 && context_212.id;
     function hh(a, b, s) {
         let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
@@ -78386,8 +78529,8 @@ System.register("render/wakefx", ["core/time", "core/prefs"], function (exports_
             function (time_js_51_1) {
                 time_js_51 = time_js_51_1;
             },
-            function (prefs_js_7_1) {
-                prefs_js_7 = prefs_js_7_1;
+            function (prefs_js_8_1) {
+                prefs_js_8 = prefs_js_8_1;
             }
         ],
         execute: function () {
@@ -78396,7 +78539,7 @@ System.register("render/wakefx", ["core/time", "core/prefs"], function (exports_
             exports_212("OPEN", OPEN = [0.08, 0.28, 0.58, 0.84].map(f => Math.round(f * LEN))); // веки открываются (lidBlink: 8%, 28%, 58%, 84%)
             BO = '#D9CFB8', AS = '#8A8D8F', KV = '#C23B2B';
             FONT = '6px "Press Start 2P","VT323",monospace';
-            reducedNow = prefs_js_7.reducedMotion; // система или «меньше движения» в настройках быта (core/prefs.js)
+            reducedNow = prefs_js_8.reducedMotion; // система или «меньше движения» в настройках быта (core/prefs.js)
             exports_212("wakefx", wakefx = {
                 t0: -1, seed: 1, reduced: false, stuck: null, speed: 1,
                 start(speed = 1) { this.t0 = time_js_51.t; this.speed = speed; this.seed = (this.seed * 1103515245 + 12345) & 0x7fffffff; this.reduced = reducedNow(); this.stuck = null; },
@@ -78565,7 +78708,7 @@ System.register("world/pithosLie", [], function (exports_213, context_213) {
         ctx.translate(f.cx, f.cy);
         ctx.scale(1, SQUASH);
         ctx.rotate(-Math.PI / 2);
-        ctx.translate(-(Math.floor(player.x) + 6), -(Math.floor(player.y) + 11));
+        ctx.translate(-((player.fx ?? Math.floor(player.x)) + 6), -((player.fy ?? Math.floor(player.y)) + 11));
         draw();
         ctx.restore();
         return true;
@@ -79468,7 +79611,7 @@ System.register("content/afisha", [], function (exports_219, context_219) {
 });
 System.register("ui/titleglitch", ["core/prefs"], function (exports_220, context_220) {
     "use strict";
-    var prefs_js_8, BO, AS, KV, FONT, LEFT_SKY, LEFT_GROUND, SKY_TO, RIGHT, RAMP_R, EDGE, EDGE_W, STRIPE, LEVELS, RASTER, RASTER_BAND, HOLD_A, HOLD_D, WIPE, RELOAD, cl, hitsKeep, lcg, span, snapC, midC, faces, smalls, smear, raf, layer;
+    var prefs_js_9, BO, AS, KV, FONT, LEFT_SKY, LEFT_GROUND, SKY_TO, RIGHT, RAMP_R, EDGE, EDGE_W, STRIPE, LEVELS, RASTER, RASTER_BAND, HOLD_A, HOLD_D, WIPE, RELOAD, cl, hitsKeep, lcg, span, snapC, midC, faces, smalls, smear, raf, layer;
     var __moduleName = context_220 && context_220.id;
     function hh(a, b, s) {
         let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
@@ -79707,7 +79850,7 @@ System.register("ui/titleglitch", ["core/prefs"], function (exports_220, context
         layer = over;
         over.width = cv.width;
         over.height = cv.height;
-        if (prefs_js_8.reducedMotion() || !snapC || !faces[1])
+        if (prefs_js_9.reducedMotion() || !snapC || !faces[1])
             return;
         const g = over.getContext('2d');
         g.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
@@ -79833,8 +79976,8 @@ System.register("ui/titleglitch", ["core/prefs"], function (exports_220, context
     exports_220("run", run);
     return {
         setters: [
-            function (prefs_js_8_1) {
-                prefs_js_8 = prefs_js_8_1;
+            function (prefs_js_9_1) {
+                prefs_js_9 = prefs_js_9_1;
             }
         ],
         execute: function () {
@@ -80045,15 +80188,15 @@ System.register("ui/title", ["assets/loader", "assets/manifest", "content/afisha
 });
 System.register("main", ["render/scaler", "render/layers", "render/camera", "render/lighting", "render/postfx", "render/ink", "render/plate", "render/lofi", "world/toxic", "world/stumble", "world/gait", "core/prefs", "audio/geiger", "world/wind", "world/surface", "render/grass", "render/bunting", "render/moonthread", "render/haze", "render/shadows", "world/sky", "world/redNoon", "render/pen", "render/etch", "world/relief", "render/fireRing", "world/arteries", "render/arteryProps", "world/flora", "world/fields", "world/landmarks", "render/landmarkProps", "render/floraProps", "audio/windSound", "world/hang", "world/mechanisms", "render/draw", "world/terrain", "world/locations", "world/physics", "world/landforms", "world/lake", "world/boat", "core/state", "core/events", "core/input", "core/time", "sprites/player", "sprites/wardrobe", "world/garments", "render/context", "sprites/npcs/jester", "sprites/npcs/sol", "sprites/npcs/elder", "sprites/npcs/nocturnal", "sprites/npcs/dumpster", "sprites/locations/index", "ui/ui", "world/relook", "world/quietSound", "content/looks", "content/dialogues", "world/lore", "content/worldmap_db", "world/threads", "ui/askbox", "world/clauses", "render/weather", "ui/inventory", "core/save", "core/playerRef", "render/metaFx", "ui/lorepopup", "terminal/terminal", "ui/shop", "world/street", "ui/worldmap", "audio/audio", "world/beyond", "ui/editor", "sprites/streetSign", "world/disc", "content/ulitsa_db", "render/ground", "render/things", "world/finds", "render/findProps", "world/town", "render/townProps", "render/castle", "render/archlife", "render/archbake", "ui/stream", "render/archground", "render/archlights", "world/edges", "audio/zoneAmbient", "world/wandering", "world/inscriptions", "world/idle", "world/stage", "render/stage", "world/whisper", "world/heard", "render/particles", "render/puddles", "render/atmosphere", "ui/cursor", "world/pets", "world/ravens", "world/eyes", "world/silentCat", "core/sessionMemory", "world/useActions", "world/brainrot", "render/feedPanels", "world/feedPull", "world/placeStamp", "world/attention", "world/ending", "world/monsters", "world/potemkin", "world/opis", "render/quiet", "world/underside", "world/mossway", "world/townWell", "render/underside", "content/underside", "net/net", "render/net", "world/names", "world/stands", "ui/netui", "world/house", "render/house", "render/wakefx", "world/pithosLie", "world/climbOut", "render/mindfx", "world/dispatch", "world/thread", "world/folk", "world/jesterFire", "world/edgeJester", "world/edgeBarrier", "world/folkResidents", "ui/dispatchStrip", "content/dispatch_scenes", "ui/title", "assets/loader"], function (exports_222, context_222) {
     "use strict";
-    var scaler_js_27, layers_js_3, camera_js_1, lighting_js_1, postfx_js_1, ink_js_2, plate_js_3, lofi_js_1, toxic_js_2, stumble_js_1, gait_js_1, prefs_js_9, geiger_js_1, wind_js_28, surface_js_3, grass_js_2, bunting_js_1, moonthread_js_1, haze_js_3, shadows_js_1, sky_js_19, redNoon_js_11, pen_js_1, etch_js_1, relief_js_16, fireRing_js_1, arteries_js_15, arteryProps_js_1, flora_js_4, fields_js_7, landmarks_js_4, landmarkProps_js_1, floraProps_js_1, windSound_js_1, hang_js_13, mechanisms_js_6, draw_js_13, terrain_js_5, locations_js_7, physics_js_4, landforms_js_2, lake_js_10, boat_js_1, state_js_9, events_js_8, input_js_2, time_js_52, player_js_4, wardrobe_js_4, garments_js_2, context_js_20, jester_js_2, sol_js_1, elder_js_1, nocturnal_js_1, dumpster_js_1, locSprites, ui_js_2, relook_js_4, quietSound_js_1, looks_js_3, dialogues_js_2, lore_js_4, worldmap_db_js_2, threads_js_2, askbox_js_1, clauses_js_5, weather_js_3, redNoon_js_12, inventory_js_1, save_js_1, playerRef_js_8, metaFx_js_2, lorepopup_js_1, terminal_js_1, shop_js_1, street_js_3, worldmap_js_1, audio_js_13, beyond_js_2, editor_js_1, streetSign_js_1, disc_js_64, ulitsa_db_js_18, ground_js_3, things_js_6, finds_js_4, findProps_js_1, town_js_5, townProps_js_1, castle_js_1, archlife_js_1, archbake_js_1, stream_js_2, archground_js_1, archlights_js_1, edges_js_2, zoneAmbient_js_1, wandering_js_1, inscriptions_js_5, idle_js_2, stage_js_3, stage_js_4, whisper_js_7, heard_js_1, particles_js_3, puddles_js_1, atmosphere_js_1, weather_js_4, cursor_js_1, pets_js_1, ravens_js_2, eyes_js_2, silentCat_js_1, sessionMemory_js_5, useActions_js_9, brainrot_js_2, feedPanels_js_1, feedPull_js_2, placeStamp_js_6, attention_js_3, ending_js_1, monsters_js_1, potemkin_js_7, opis_js_2, quiet_js_1, underside_js_5, mossway_js_3, townWell_js_2, underside_js_6, underside_js_7, net_js_3, net_js_4, names_js_6, stands_js_4, netui_js_1, house_js_2, house_js_3, wakefx_js_1, pithosLie_js_1, climbOut_js_1, mindfx_js_1, dispatch_js_4, thread_js_2, folk_js_3, jesterFire_js_3, jester_js_3, edgeJester_js_1, edgeBarrier_js_1, folkResidents_js_2, dispatchStrip_js_1, dispatch_scenes_js_3, mainCanvas, grounded, prefs_js_10, audio_js_14, title_js_1, loader_js_3, player, flags, sessionAge, shiftCfg, savedData, wokeOnce, lockHintAt, FIRE, NO_HOUSE, houseKeep, boatTold, BOAT_LINES, pithosIn, pithosMenuWait, logSeated, stageKeep, stageQuiet, stageArmed, stageShut, stageEar, lookClick, time_js_53, FLAT, GROUND, INSIDE, insideHost, LIGHTS, casterOf, maskPass, heroCasters, LOW, FLATLM, warmSpots, fireLocS, npcDrawFn, jesterFirstTalk, NO_PLATE, NO_GRASS, NO_SHADOW, NO_CASTLE, stormTest, lookingAtWorld, GAZE_R, quietGazeId, LANDMARKS, DEBUG_HUD, lastCrackFrame, lastLightning, FADE_HALF, teleportFade, loopBand, surfaceLights, surfName, stumbling, fireLoc, STEP, SLACK, MAX_STEPS, lastNow, acc, PERF, PF, WAKE_FULL, WAKE_SHORT, wakeUp, entryDone, entryEnter, LOOK_PAUSE, STUCK_T, lookWait, stuckT, HAND, noonPaper, QUIET, quietHeard, quietLast, UNDER_PLACES, placeBelow, cap, SKY_TAG, WALK_GATES, DEV;
+    var scaler_js_27, layers_js_3, camera_js_1, lighting_js_1, postfx_js_1, ink_js_2, plate_js_3, lofi_js_1, toxic_js_2, stumble_js_1, gait_js_1, prefs_js_10, geiger_js_1, wind_js_28, surface_js_3, grass_js_2, bunting_js_1, moonthread_js_1, haze_js_3, shadows_js_1, sky_js_19, redNoon_js_11, pen_js_1, etch_js_1, relief_js_16, fireRing_js_1, arteries_js_15, arteryProps_js_1, flora_js_4, fields_js_7, landmarks_js_4, landmarkProps_js_1, floraProps_js_1, windSound_js_1, hang_js_13, mechanisms_js_6, draw_js_13, terrain_js_5, locations_js_7, physics_js_4, landforms_js_2, lake_js_10, boat_js_1, state_js_9, events_js_8, input_js_2, time_js_52, player_js_4, wardrobe_js_4, garments_js_2, context_js_21, jester_js_2, sol_js_1, elder_js_1, nocturnal_js_1, dumpster_js_1, locSprites, ui_js_2, relook_js_4, quietSound_js_1, looks_js_3, dialogues_js_2, lore_js_4, worldmap_db_js_2, threads_js_2, askbox_js_1, clauses_js_5, weather_js_3, redNoon_js_12, inventory_js_1, save_js_1, playerRef_js_8, metaFx_js_2, lorepopup_js_1, terminal_js_1, shop_js_1, street_js_3, worldmap_js_1, audio_js_13, beyond_js_2, editor_js_1, streetSign_js_1, disc_js_64, ulitsa_db_js_18, ground_js_3, things_js_6, finds_js_4, findProps_js_1, town_js_5, townProps_js_1, castle_js_1, archlife_js_1, archbake_js_1, stream_js_2, archground_js_1, archlights_js_1, edges_js_2, zoneAmbient_js_1, wandering_js_1, inscriptions_js_5, idle_js_2, stage_js_3, stage_js_4, whisper_js_7, heard_js_1, particles_js_3, puddles_js_1, atmosphere_js_1, weather_js_4, cursor_js_1, pets_js_1, ravens_js_2, eyes_js_2, silentCat_js_1, sessionMemory_js_5, useActions_js_9, brainrot_js_2, feedPanels_js_1, feedPull_js_2, placeStamp_js_6, attention_js_3, ending_js_1, monsters_js_1, potemkin_js_7, opis_js_2, quiet_js_1, underside_js_5, mossway_js_3, townWell_js_2, underside_js_6, underside_js_7, net_js_3, net_js_4, names_js_6, stands_js_4, netui_js_1, house_js_2, house_js_3, wakefx_js_1, pithosLie_js_1, climbOut_js_1, mindfx_js_1, dispatch_js_4, thread_js_2, folk_js_3, jesterFire_js_3, jester_js_3, edgeJester_js_1, edgeBarrier_js_1, folkResidents_js_2, dispatchStrip_js_1, dispatch_scenes_js_3, mainCanvas, grounded, prefs_js_11, audio_js_14, title_js_1, loader_js_3, player, flags, sessionAge, shiftCfg, savedData, wokeOnce, lockHintAt, FIRE, NO_HOUSE, houseKeep, boatTold, BOAT_LINES, pithosIn, pithosMenuWait, logSeated, stageKeep, stageQuiet, stageArmed, stageShut, stageEar, lookClick, time_js_53, FLAT, GROUND, INSIDE, insideHost, LIGHTS, casterOf, maskPass, heroCasters, LOW, FLATLM, warmSpots, fireLocS, npcDrawFn, jesterFirstTalk, NO_PLATE, NO_GRASS, NO_SHADOW, NO_CASTLE, stormTest, lookingAtWorld, GAZE_R, quietGazeId, LANDMARKS, DEBUG_HUD, SMOOTH, lastCrackFrame, lastLightning, FADE_HALF, teleportFade, loopBand, surfaceLights, surfName, stumbling, fireLoc, STEP, SLACK, MAX_STEPS, lastNow, acc, PERF, PF, WAKE_FULL, WAKE_SHORT, wakeUp, entryDone, entryEnter, LOOK_PAUSE, STUCK_T, lookWait, stuckT, HAND, noonPaper, QUIET, quietHeard, quietLast, UNDER_PLACES, placeBelow, cap, SKY_TAG, WALK_GATES, DEV;
     var __moduleName = context_222 && context_222.id;
     // клетка «кольцо:сторона» для плана местности; в городке, огне и за краем — нет
     function walkedKey(loc) { const p = placeStamp_js_6.placeOf(loc); return p && p.ring >= 1 && p.ring <= ulitsa_db_js_18.SEGMENTS.length ? ulitsa_db_js_18.SEGMENTS[p.ring - 1].id + ':' + p.side : null; }
     function applyByt() {
-        audio_js_14.setVolume(prefs_js_10.soundLevel());
+        audio_js_14.setVolume(prefs_js_11.soundLevel());
         if (window.ArdetAudio && window.ArdetAudio.setVolume)
-            window.ArdetAudio.setVolume(prefs_js_10.soundLevel());
-        plate_js_3.plate.economy = prefs_js_10.economyFrame();
+            window.ArdetAudio.setVolume(prefs_js_11.soundLevel());
+        plate_js_3.plate.economy = prefs_js_11.economyFrame();
     }
     function saveData() {
         return {
@@ -80317,7 +80460,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         if (!c) {
             c = { key: loc, ox: 0, oy: 0,
                 build: () => shadows_js_1.maskFrom(g => {
-                    context_js_20.setCtx(g);
+                    context_js_21.setCtx(g);
                     maskPass = true;
                     try {
                         drawLocation(g, loc);
@@ -80327,7 +80470,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
                     }
                     if (loc.npc && npcDrawFn[loc.npc] && loc.npc !== 'dumpster')
                         npcDrawFn[loc.npc](loc.x, loc.y); // дым-демон тени не кладёт
-                    context_js_20.setCtx(layers_js_3.layers.ctx('world'));
+                    context_js_21.setCtx(layers_js_3.layers.ctx('world'));
                 }, loc.x - 30, loc.y - 70, loc.w + 60, loc.y + loc.h) };
             casterOf.set(loc, c);
         }
@@ -80336,7 +80479,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
     function propCaster(p) {
         let c = casterOf.get(p);
         if (!c) {
-            c = { key: p, ox: 0, oy: 0, build: () => shadows_js_1.maskFrom(g => { context_js_20.setCtx(g); (p.shadowDraw || p.draw)(g); context_js_20.setCtx(layers_js_3.layers.ctx('world')); }, Math.floor(p.x - p.w / 2 - 8), Math.floor(p.gy - p.h - 24), Math.ceil(p.w + 16), p.gy) };
+            c = { key: p, ox: 0, oy: 0, build: () => shadows_js_1.maskFrom(g => { context_js_21.setCtx(g); (p.shadowDraw || p.draw)(g); context_js_21.setCtx(layers_js_3.layers.ctx('world')); }, Math.floor(p.x - p.w / 2 - 8), Math.floor(p.gy - p.h - 24), Math.ceil(p.w + 16), p.gy) };
             casterOf.set(p, c);
         }
         return c;
@@ -80346,9 +80489,9 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         let c = heroCasters.get(k);
         if (!c) {
             c = { key: 'странник:' + k, ox: 0, oy: 0, build: () => shadows_js_1.maskFrom(g => {
-                    context_js_20.setCtx(g);
+                    context_js_21.setCtx(g);
                     player_js_4.drawPlayer({ x: 0, y: 0, dir: 1, moving: false, vx: 0, vy: 0, cut, sit: sit ? 1 : 0 });
-                    context_js_20.setCtx(layers_js_3.layers.ctx('world'));
+                    context_js_21.setCtx(layers_js_3.layers.ctx('world'));
                 }, sit ? -8 : -6, -10, sit ? 30 : 26, 23) };
             heroCasters.set(k, c);
         }
@@ -80388,8 +80531,8 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             if (p.x + p.w > camX - pad && p.x - p.w < camX + vw + pad && p.gy > camY - 40 && p.gy - p.h < camY + vh + pad)
                 out.push(propCaster(p));
         const hero = heroCaster((player.sit || 0) > 0.5); // сел — и тень села
-        hero.ox = player.x;
-        hero.oy = player.y;
+        hero.ox = player.fx ?? player.x;
+        hero.oy = player.fy ?? player.y; // тень — от той же точки, где фигура нарисована
         if (!clauses_js_5.isOn('pawn') && !pithosLie_js_1.isLying() && !climbOut_js_1.climb.on)
             out.push(hero); // тень в закладе у «Минервы» (world/clauses.js); в пифосе тени нет
         return out;
@@ -80449,6 +80592,12 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
     }
     // ═══ RENDER ═══
     function render() {
+        // начало кадра и точка фигуры — одни на кадр (render/camera.js settle); под ?smooth шаг — точка экрана
+        camera_js_1.camera.unit = SMOOTH ? 1 / scaler_js_27.scaler.scale : 1;
+        camera_js_1.camera.settle(player.x, player.y);
+        player.fx = camera_js_1.camera.fx;
+        player.fy = camera_js_1.camera.fy;
+        layers_js_3.layers.sub = SMOOTH ? { x: camera_js_1.camera.qx, y: camera_js_1.camera.qy } : null;
         if (house_js_2.house.active) {
             renderHouse();
             return;
@@ -80470,8 +80619,8 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         const postCtx = layers_js_3.layers.ctx('post');
         // ── BG: земля штрихом по рельефу — весь диск и городок ──
         const shk = stumble_js_1.stumble.shake(); // телефон жужжит — кадр подрагивает
-        const camX = Math.round(camera_js_1.camera.x) + shk.x;
-        const camY = Math.round(camera_js_1.camera.y) + shk.y;
+        const camX = camera_js_1.camera.ix + shk.x;
+        const camY = camera_js_1.camera.iy + shk.y;
         etch_js_1.drawEtchedGround(bgCtx, camX, camY, vw, vh, groundLight());
         // замок-погода: над городком, в полосе неба; буря и красный полдень его прячут
         if (!NO_CASTLE)
@@ -80482,7 +80631,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         // ── WORLD: locations + player ──
         worldCtx.save();
         worldCtx.translate(-camX, -camY);
-        context_js_20.setCtx(worldCtx);
+        context_js_21.setCtx(worldCtx);
         archground_js_1.drawArchGround(worldCtx, camX, camY, vw, vh); // дворы, тени, тропинки под постройками
         ground_js_3.drawGroundMarks(worldCtx, { x: camX, y: camY });
         puddles_js_1.drawPuddles(worldCtx, camX, camY, vw, vh, locations_js_7.locations, player); // лужи после дождя, круги
@@ -80628,7 +80777,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             inscriptions_js_5.draw({ x: camX, y: camY }, locations_js_7.locations);
         }
         wandering_js_1.drawJesterGraffiti({ x: camX, y: camY });
-        wandering_js_1.drawJesterWandering({ x: camX, y: camY }, locations_js_7.locations);
+        wandering_js_1.drawJesterWandering({ x: camX, y: camY, w: vw, h: vh }, locations_js_7.locations);
         pets_js_1.draw({ x: camX, y: camY });
         monsters_js_1.draw({ x: camX, y: camY });
         particles_js_3.draw(worldCtx, { x: camX, y: camY });
@@ -80639,23 +80788,23 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         drawWorldWhisper({ x: camX, y: camY });
         net_js_4.drawVoices(worldCtx, 'surface', player); // сказанное рядом — пером над тем, кто сказал
         worldCtx.restore();
-        if (!prefs_js_10.economyFrame())
+        if (!prefs_js_11.economyFrame())
             haze_js_3.hazeView(camX, camY, vw, vh, locations_js_7.locations, redNoon_js_11.redNoon.k); // марево: над костром, над Sol, в гари, в полдень — везде (в экономном кадре — нет)
         warmSpots = warmIn(camX, camY, vw, vh); // тёплые огни кадра — перо их не трогает
         // группа второй краски — те же вещи, отдельным прогоном
-        ink_js_2.ink.drawGroup((c, loc) => { context_js_20.setCtx(c); drawLocation(c, loc); }, camX, camY);
-        context_js_20.setCtx(worldCtx);
+        ink_js_2.ink.drawGroup((c, loc) => { context_js_21.setCtx(c); drawLocation(c, loc); }, camX, camY);
+        context_js_21.setCtx(worldCtx);
         // ── LIGHT: additive lighting ──
         // темнота 0 днём … 1 глубокой ночью: ночью огонёк светит шире (55 → 90), вокруг — ночное зрение (Г2)
         const dark = Math.max(0, Math.min(1, (0.82 - sky_js_19.skyAt(sky_js_19.phaseAt(time_js_53.t)).light) / 0.42));
         if (lighting_js_1.lighting.sources[0]) {
-            lighting_js_1.lighting.sources[0].x = player.x + 7; // огонёк — на оси фигуры (sprites/wardrobe.js)
-            lighting_js_1.lighting.sources[0].y = player.y + 10;
+            lighting_js_1.lighting.sources[0].x = player.fx + 7; // огонёк — на оси фигуры (sprites/wardrobe.js), там, где она нарисована
+            lighting_js_1.lighting.sources[0].y = player.fy + 10;
             lighting_js_1.lighting.sources[0].r = 55 + 35 * dark;
         }
         if (lighting_js_1.lighting.sources[1] && lighting_js_1.lighting.sources[1].soft) {
-            lighting_js_1.lighting.sources[1].x = player.x + 7;
-            lighting_js_1.lighting.sources[1].y = player.y + 16;
+            lighting_js_1.lighting.sources[1].x = player.fx + 7;
+            lighting_js_1.lighting.sources[1].y = player.fy + 16;
             lighting_js_1.lighting.sources[1].intensity = 0.9 * dark;
         }
         // Readability floor: night was 0.28 (28% brightness through the
@@ -80740,7 +80889,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         }
         // сцена Театра Теней: далеко ли от театра — новый ли приход (world/stage.js; сидят — в декорации)
         stage_js_3.stepStage(player.x + 6, player.y + 23, free, redNoon_js_11.redNoon.active);
-        const camX = Math.round(camera_js_1.camera.x), camY = Math.round(camera_js_1.camera.y);
+        const camX = camera_js_1.camera.ix, camY = camera_js_1.camera.iy;
         const ring = disc_js_64.ringAt(player.x + 6, player.y + 24);
         wind_js_28.wind.update(weather_js_4.weather.state, weather_js_4.weather.intensity, ring, disc_js_64.inCore(player.x + 6, player.y + 24));
         windSound_js_1.updateWindSound(wind_js_28.wind.at(player.x + 6, player.y + 10).s * (1 - 0.8 * redNoon_js_11.redNoon.k) * (1 - 0.75 * beyond_js_2.beyond.hK)); // в полдень в ушах тихо; при горизонте — тоже
@@ -81001,7 +81150,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         lorepopup_js_1.draw(ctx);
         // кадр стоит (сидит) — строка под ногами под фигурой, а не посреди экрана
         if (!redNoon_js_11.redNoon.active)
-            idle_js_2.draw(ctx, camera_js_1.camera.held ? { x: Math.round(player.x + 6 - camera_js_1.camera.x), y: Math.round(player.y + 23 - camera_js_1.camera.y) } : null); // в полдень мир молчит
+            idle_js_2.draw(ctx, camera_js_1.camera.held ? { x: Math.round(player.fx + 6 - camera_js_1.camera.ix - camera_js_1.camera.qx), y: Math.round(player.fy + 23 - camera_js_1.camera.iy - camera_js_1.camera.qy) } : null); // в полдень мир молчит
         if (DEBUG_HUD) {
             ctx.globalAlpha = 0.5;
             ctx.fillStyle = '#1a8c1a';
@@ -81217,7 +81366,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
     }
     // шаг эффектов сцены театра: ночь своей декорации, свет — фонарь и огонёк у сердца; яда нет
     function stepFxStage(free) {
-        const camX = Math.round(camera_js_1.camera.x), camY = Math.round(camera_js_1.camera.y);
+        const camX = camera_js_1.camera.ix, camY = camera_js_1.camera.iy;
         wind_js_28.wind.update('clear', 0, 0, true);
         windSound_js_1.updateWindSound(0.02);
         pen_js_1.setPress(pen_js_1.pressAt(sky_js_19.phaseAt(time_js_53.t)));
@@ -81261,7 +81410,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             }
         // повернулся к залу — смотрит в упор, когда фигура уже обернулась (world/gait.js: доворот)
         player.sitBack = stage_js_3.stage.seated && stage_js_3.stage.back;
-        stage_js_3.stepGaze(!!(player.gait && player.gait.view === 'N'), prefs_js_9.reducedMotion());
+        stage_js_3.stepGaze(!!(player.gait && player.gait.view === 'N'), prefs_js_10.reducedMotion());
         // закрыл глаза на две секунды — раз за приход слышен полный зал: общий вдох, скрип рядов слева
         // направо, чей-то кашель (§2.6); слышно и после того, как фонарь опущен
         stageShut = free && stage_js_3.stage.seated && eyes_js_2.eyesShut() ? stageShut + 1 : 0;
@@ -81296,7 +81445,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
     // шаг эффектов дома: за стеной ветер глухо, неба не видно (только в окне), яда нет;
     // проснулся сидя — сидит, пока не шагнул
     function stepFxHouse() {
-        const camX = Math.round(camera_js_1.camera.x), camY = Math.round(camera_js_1.camera.y);
+        const camX = camera_js_1.camera.ix, camY = camera_js_1.camera.iy;
         wind_js_28.wind.update('clear', 0, 0, true);
         windSound_js_1.updateWindSound(0.02);
         pen_js_1.setPress(pen_js_1.pressAt(sky_js_19.phaseAt(time_js_53.t)));
@@ -81328,7 +81477,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
     }
     // шаг эффектов под землёй: неба нет (луна и полоса гаснут), яда нет, полдня не видно
     function stepFxUnder() {
-        const camX = Math.round(camera_js_1.camera.x), camY = Math.round(camera_js_1.camera.y);
+        const camX = camera_js_1.camera.ix, camY = camera_js_1.camera.iy;
         wind_js_28.wind.update('clear', 0, 0, true); // сквозняк вместо ветра
         windSound_js_1.updateWindSound(0.04);
         pen_js_1.setPress(pen_js_1.pressAt(sky_js_19.phaseAt(time_js_53.t))); // перо устаёт по-прежнему: оно не от неба
@@ -81413,19 +81562,19 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         layers_js_3.layers.clearAll();
         const bgCtx = layers_js_3.layers.ctx('bg'), worldCtx = layers_js_3.layers.ctx('world'), lightCtx = layers_js_3.layers.ctx('light');
         const fxCtx = layers_js_3.layers.ctx('fx'), uiCtx = layers_js_3.layers.ctx('ui'), postCtx = layers_js_3.layers.ctx('post');
-        const camX = Math.round(camera_js_1.camera.x), camY = Math.round(camera_js_1.camera.y), sky = sky_js_19.skyAt(sky_js_19.phaseAt(time_js_53.t));
+        const camX = camera_js_1.camera.ix, camY = camera_js_1.camera.iy, sky = sky_js_19.skyAt(sky_js_19.phaseAt(time_js_53.t));
         bgCtx.fillStyle = '#0D0B0A';
         bgCtx.fillRect(0, 0, vw, vh);
         worldCtx.save();
         worldCtx.translate(-camX, -camY);
-        context_js_20.setCtx(worldCtx);
-        stage_js_4.drawStageWorld(worldCtx, () => { context_js_20.setCtx(worldCtx); player_js_4.drawPlayer(player); }, player.y + 23, !!sky.sun);
+        context_js_21.setCtx(worldCtx);
+        stage_js_4.drawStageWorld(worldCtx, () => { context_js_21.setCtx(worldCtx); player_js_4.drawPlayer(player); }, player.y + 23, !!sky.sun);
         particles_js_3.draw(worldCtx, { x: camX, y: camY });
         net_js_4.drawVoices(worldCtx, 'stage', player); // своё слово — и на сцене; чужих здесь нет
         worldCtx.restore();
         haze_js_3.hazeOff();
         warmSpots = warmIn(camX, camY, vw, vh);
-        context_js_20.setCtx(worldCtx);
+        context_js_21.setCtx(worldCtx);
         lighting_js_1.lighting.render(lightCtx, { x: camX, y: camY }, sky.sun ? stage_js_4.STAGE_AMBIENT.day : stage_js_4.STAGE_AMBIENT.night);
         lighting_js_1.lightParticles.draw(worldCtx, { x: camX, y: camY });
         metaFx_js_2.crackedGlass.draw(fxCtx);
@@ -81444,20 +81593,20 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         layers_js_3.layers.clearAll();
         const bgCtx = layers_js_3.layers.ctx('bg'), worldCtx = layers_js_3.layers.ctx('world'), lightCtx = layers_js_3.layers.ctx('light');
         const fxCtx = layers_js_3.layers.ctx('fx'), uiCtx = layers_js_3.layers.ctx('ui'), postCtx = layers_js_3.layers.ctx('post');
-        const camX = Math.round(camera_js_1.camera.x), camY = Math.round(camera_js_1.camera.y), sky = sky_js_19.skyAt(sky_js_19.phaseAt(time_js_53.t));
+        const camX = camera_js_1.camera.ix, camY = camera_js_1.camera.iy, sky = sky_js_19.skyAt(sky_js_19.phaseAt(time_js_53.t));
         bgCtx.fillStyle = '#0D0B0A';
         bgCtx.fillRect(0, 0, vw, vh);
         worldCtx.save();
         worldCtx.translate(-camX, -camY);
-        context_js_20.setCtx(worldCtx);
-        house_js_3.drawHouseWorld(worldCtx, player, () => { context_js_20.setCtx(worldCtx); player_js_4.drawPlayer(player); }, sky);
+        context_js_21.setCtx(worldCtx);
+        house_js_3.drawHouseWorld(worldCtx, player, () => { context_js_21.setCtx(worldCtx); player_js_4.drawPlayer(player); }, sky);
         particles_js_3.draw(worldCtx, { x: camX, y: camY });
         whisper_js_7.draw(worldCtx, { x: camX, y: camY });
         net_js_4.drawVoices(worldCtx, 'house', player); // своё слово — и в доме; чужих здесь нет
         worldCtx.restore();
         haze_js_3.hazeOff();
         warmSpots = warmIn(camX, camY, vw, vh);
-        context_js_20.setCtx(worldCtx);
+        context_js_21.setCtx(worldCtx);
         lighting_js_1.lighting.render(lightCtx, { x: camX, y: camY }, sky.sun ? house_js_2.AMBIENT.day : house_js_2.AMBIENT.night); // темно: окно, щель двери, огонёк
         lighting_js_1.lightParticles.draw(worldCtx, { x: camX, y: camY });
         metaFx_js_2.crackedGlass.draw(fxCtx);
@@ -81476,12 +81625,12 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         layers_js_3.layers.clearAll();
         const bgCtx = layers_js_3.layers.ctx('bg'), worldCtx = layers_js_3.layers.ctx('world'), lightCtx = layers_js_3.layers.ctx('light');
         const fxCtx = layers_js_3.layers.ctx('fx'), uiCtx = layers_js_3.layers.ctx('ui'), postCtx = layers_js_3.layers.ctx('post');
-        const camX = Math.round(camera_js_1.camera.x), camY = Math.round(camera_js_1.camera.y);
+        const camX = camera_js_1.camera.ix, camY = camera_js_1.camera.iy;
         bgCtx.fillStyle = '#0D0B0A';
         bgCtx.fillRect(0, 0, vw, vh);
         worldCtx.save();
         worldCtx.translate(-camX, -camY);
-        context_js_20.setCtx(worldCtx);
+        context_js_21.setCtx(worldCtx);
         player.cold = underside_js_5.under.cold;
         player.ember = underside_js_5.under.ember;
         player.pulse = underside_js_5.moss.k > 0.5 ? underside_js_5.moss.pulse : 0;
@@ -81489,7 +81638,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         player.tug = underside_js_5.under.tug;
         player.steady = underside_js_5.under.greeted;
         player.gust = underside_js_5.under.draft;
-        underside_js_6.drawUnderWorld(worldCtx, camX, camY, vw, vh, player, () => { context_js_20.setCtx(worldCtx); player_js_4.drawPlayer(player); }, net_js_4.othersToDraw(worldCtx, 'under', camX, camY, vw, vh, underside_js_5.coldAt)); // другие странники в трубах
+        underside_js_6.drawUnderWorld(worldCtx, camX, camY, vw, vh, player, () => { context_js_21.setCtx(worldCtx); player_js_4.drawPlayer(player); }, net_js_4.othersToDraw(worldCtx, 'under', camX, camY, vw, vh, underside_js_5.coldAt)); // другие странники в трубах
         particles_js_3.draw(worldCtx, { x: camX, y: camY });
         whisper_js_7.draw(worldCtx, { x: camX, y: camY });
         net_js_4.drawVoices(worldCtx, 'under', player);
@@ -81497,7 +81646,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         haze_js_3.hazeOff();
         warmSpots = warmIn(camX, camY, vw, vh); // в криосклепе огонёк холодный — беречь перу нечего
         ink_js_2.ink.drawGroup((c, th) => underside_js_6.drawUnderThing(c, th), camX, camY);
-        context_js_20.setCtx(worldCtx);
+        context_js_21.setCtx(worldCtx);
         const lit = lighting_js_1.lighting.sources, theirs = net_js_4.otherLights('under', camX, camY, vw, vh, underside_js_5.coldAt);
         if (theirs.length)
             lighting_js_1.lighting.sources = lit.concat(theirs);
@@ -81509,7 +81658,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         underside_js_6.drawUnderFx(fxCtx, vw, vh); // иней на стекле — в криосклепе
         // ход мха — сон: по бокам темнота век, за ними — пятна, соты, тоннель, гиперкубы (render/mindfx.js)
         if (underside_js_5.moss.k > 0.01)
-            mindfx_js_1.drawMossDream(fxCtx, vw, vh, time_js_53.t, Math.max(0, Math.min(1, (player.x + 6 - underside_js_5.MOSS.x0) / (underside_js_5.MOSS.x1 - underside_js_5.MOSS.x0))), underside_js_5.moss.k, underside_js_5.moss.pulse, prefs_js_9.reducedMotion());
+            mindfx_js_1.drawMossDream(fxCtx, vw, vh, time_js_53.t, Math.max(0, Math.min(1, (player.x + 6 - underside_js_5.MOSS.x0) / (underside_js_5.MOSS.x1 - underside_js_5.MOSS.x0))), underside_js_5.moss.k, underside_js_5.moss.pulse, prefs_js_10.reducedMotion());
         metaFx_js_2.screenMoss.draw(uiCtx);
         drawHUD(uiCtx);
         ink_js_2.ink.drawLabel(uiCtx);
@@ -81596,7 +81745,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         updateTeleportFade();
         // походка (world/gait.js): шаг — по пройденному за прошлый тик пути, только когда правят;
         // остановка, оборот к player.face, оступился — позой (sprites/player.js)
-        gait_js_1.stepGait(player, { stepping: !player.still, surf: surfName, trip: house_js_2.house.active || underside_js_5.under.active ? null : stumble_js_1.stumble.pose(), reduced: prefs_js_9.reducedMotion() });
+        gait_js_1.stepGait(player, { stepping: !player.still, surf: surfName, trip: house_js_2.house.active || underside_js_5.under.active ? null : stumble_js_1.stumble.pose(), reduced: prefs_js_10.reducedMotion() });
         // на сцене: всё, что перехватило клавиши (бумага, карта, опись), требует нового шага, чтобы встать
         if (brainrot_js_2.isFrozen()) {
             if (stage_js_3.stage.active)
@@ -82320,9 +82469,9 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             function (gait_js_1_1) {
                 gait_js_1 = gait_js_1_1;
             },
-            function (prefs_js_9_1) {
-                prefs_js_9 = prefs_js_9_1;
-                prefs_js_10 = prefs_js_9_1;
+            function (prefs_js_10_1) {
+                prefs_js_10 = prefs_js_10_1;
+                prefs_js_11 = prefs_js_10_1;
             },
             function (geiger_js_1_1) {
                 geiger_js_1 = geiger_js_1_1;
@@ -82440,8 +82589,8 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             function (garments_js_2_1) {
                 garments_js_2 = garments_js_2_1;
             },
-            function (context_js_20_1) {
-                context_js_20 = context_js_20_1;
+            function (context_js_21_1) {
+                context_js_21 = context_js_21_1;
             },
             function (jester_js_2_1) {
                 jester_js_2 = jester_js_2_1;
@@ -82810,7 +82959,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             cursor_js_1.init();
             audio_js_13.initAudio();
             applyByt();
-            prefs_js_10.onPrefs(applyByt);
+            prefs_js_11.onPrefs(applyByt);
             editor_js_1.initEditor();
             netui_js_1.initNetUI(lorepopup_js_1.showLore); // сеть странников: кнопки «записка», «сказать» (weave/NET.md)
             loader_js_3.preloadAll();
@@ -83072,7 +83221,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
                 ctx.restore();
             };
             layers_js_3.layers.inkPass = (ctx, main) => {
-                if (!prefs_js_10.economyFrame())
+                if (!prefs_js_11.economyFrame())
                     haze_js_3.hazeComposite(ctx, main); // марево — в мире, до печати (зерно и краска на бумаге)
                 ink_js_2.ink.composite(ctx, main);
                 pen_js_1.penComposite(ctx, main, warmSpots); // перо к ночи сухое: светлый штрих рвётся, огонь — сплошной
@@ -83098,6 +83247,9 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             // Dev overlay only with ?debug in the URL — players shouldn't see
             // coordinates and state internals.
             DEBUG_HUD = typeof location !== 'undefined' && /[?&]debug\b/.test(location.search);
+            // проба плавного хода (этап «подача кадра»): кадр и фигура шагают точкой экрана, а не точкой игры —
+            // смотреть глазами на своём экране; без флага всё стоит на точках игры
+            SMOOTH = typeof location !== 'undefined' && /[?&]smooth\b/.test(location.search);
             // ═══ CRACKED GLASS TRIGGERS ═══
             // Occasional screen fractures from: lightning, wandering far
             lastCrackFrame = -9999;

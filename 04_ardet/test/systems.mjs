@@ -126,6 +126,143 @@ setCtx(ctx);
     assert(!camera.isVisible(-500, -500, 10, 10), 'far rect should be culled');
   });
 
+  // ── подача кадра: кадр под окно (render/scaler.js fit) ──
+  const { fit } = await imp('render/scaler.js');
+  const WINDOWS = [
+    [1280, 720, 1], [1920, 937, 1], [1366, 768, 1], [1536, 864, 1.25], [2560, 1440, 1], [3440, 1440, 1], [1280, 720, 2],
+    [1440, 900, 2], [1920, 1080, 1.5], [800, 600, 1], [900, 576, 1], [500, 300, 1], [1, 1, 1],
+    [390, 844, 3, true], [844, 390, 3, true], [412, 915, 2.625, true], [915, 412, 2.625, true], [768, 1024, 2, true], [1024, 768, 2, true],
+  ];
+  test('подача кадра: масштаб целый, кадр покрывает окно, холст в CSS — ровно в точках экрана', () => {
+    for (const [sw, sh, dpr, coarse] of WINDOWS) {
+      const f = fit(sw, sh, dpr, !!coarse), tag = `${sw}×${sh}@${dpr}`;
+      assert(Number.isInteger(f.scale) && f.scale >= 1, `${tag}: масштаб ${f.scale}`);
+      assert(Number.isInteger(f.vw) && Number.isInteger(f.vh) && f.vw >= 1 && f.vh >= 1, `${tag}: кадр ${f.vw}×${f.vh}`);
+      eq(f.physW, f.vw * f.scale, `${tag}: ширина холста`); eq(f.physH, f.vh * f.scale, `${tag}: высота холста`);
+      const dw = Math.max(1, Math.round(sw * dpr)), dh = Math.max(1, Math.round(sh * dpr));
+      assert(f.physW >= dw && f.physW - dw < f.scale, `${tag}: по ширине холст ${f.physW} при окне ${dw} — не покрыл или лишняя точка игры`);
+      assert(f.physH >= dh && f.physH - dh < f.scale, `${tag}: по высоте холст ${f.physH} при окне ${dh} — не покрыл или лишняя точка игры`);
+      assert(Math.abs(f.cssW * dpr - f.physW) < 1e-6 && Math.abs(f.cssH * dpr - f.physH) < 1e-6, `${tag}: точка холста — не точка экрана`);
+    }
+  });
+  test('подача кадра: знакомые окна — масштаб и кадр', () => {
+    const want = [
+      [[1280, 720, 1], 2, 640, 360], [[1920, 1080, 1], 3, 640, 360], [[2560, 1440, 1], 4, 640, 360], [[1536, 864, 1.25], 3, 640, 360],
+      [[1920, 937, 1], 3, 640, 313], [[1366, 768, 1], 2, 683, 384], [[3440, 1440, 1], 4, 860, 360],
+      [[390, 844, 3, true], 5, 234, 507], [[844, 390, 3, true], 5, 507, 234],       // телефон стоя и лёжа — та же точка
+    ];
+    for (const [[sw, sh, dpr, coarse], s, vw, vh] of want) {
+      const f = fit(sw, sh, dpr, !!coarse);
+      eq(`${f.scale} ${f.vw}×${f.vh}`, `${s} ${vw}×${vh}`, `${sw}×${sh}@${dpr}`);
+    }
+  });
+  test('подача кадра: за столом, в лежачем окне от 1280×720 точек экрана, кадр — от 0,8 до 1,33 своего по стороне', () => {
+    for (let sw = 1280; sw <= 3840; sw += 7) for (let sh = 720; sh <= 2160; sh += 5) for (const dpr of [1, 1.25, 1.5, 2]) {
+      if (sw / sh > 2.4 || sw / sh < 1.5) continue;                // шире 21:9 и почти квадратные окна — отдельный разговор
+      const f = fit(sw, sh, dpr), k = Math.sqrt(f.vw * f.vh / (640 * 360));
+      assert(k > 0.8 && k < 1.33, `${sw}×${sh}@${dpr}: кадр ${f.vw}×${f.vh} — ${k.toFixed(2)} от своего`);
+    }
+  });
+
+  // ── подача кадра: целое начало кадра и точка фигуры (render/camera.js settle) ──
+  const fresh = (x, y, unit = 1) => {
+    camera.held = null; camera.ease = 0; camera.shakeT = 0; camera.unit = unit;
+    camera.x = x; camera.y = y; camera._ox = camera._oy = null; camera._cx = camera._cy = null; camera._dx = camera._dy = 0;
+  };
+  // ход: n шагов со скоростью (vx, vy), камера следит; каждый шаг — запись { ix, iy, fx, fy, cx, cy }
+  const walk = (P, vx, vy, n, follow = true) => {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      P.x += vx; P.y += vy;
+      if (follow) { camera.follow(P.x + 6, P.y + 12); camera.update(); }
+      camera.settle(P.x, P.y);
+      out.push({ ix: camera.ix + camera.qx, iy: camera.iy + camera.qy, fx: camera.fx, fy: camera.fy, cx: camera.x, cy: camera.y, px: P.x, py: P.y });
+    }
+    return out;
+  };
+  const start = (x, y, unit = 1) => {
+    fresh(0, 0, unit);
+    const P = { x, y };
+    camera.follow(P.x + 6, P.y + 12); camera.x = camera.targetX; camera.y = camera.targetY;
+    camera.settle(P.x, P.y);
+    return P;
+  };
+  const mono = (rows, key, dir, tag) => {
+    for (let i = 1; i < rows.length; i++) {
+      const d = rows[i][key] - rows[i - 1][key];
+      assert(dir === 0 ? Math.abs(d) < 1e-9 : d * dir > -1e-9, `${tag}: ${key} шагнул ${dir === 0 ? 'с места' : 'назад'} на шаге ${i}: ${rows[i - 1][key]} → ${rows[i][key]}`);
+    }
+  };
+  const SPEEDS = [[1.7, 0], [-1.7, 0], [0, 1.94], [0, -0.85], [1.2, 1.2], [-2.33, 1.5], [3.3, 0], [0.45, -0.45], [0.07, 0]];
+  test('подача кадра: на ровном ходу ни мир, ни фигура не шагают назад; фигура в кадре стоит', () => {
+    for (const [vx, vy] of SPEEDS) {
+      const P = start(5000.3, 6000.7), tag = `ход ${vx}, ${vy}`;
+      const rows = walk(P, vx, vy, 900);
+      for (const [k, v] of [['ix', vx], ['fx', vx], ['iy', vy], ['fy', vy]]) mono(rows, k, Math.sign(v), tag);
+      for (const r of rows) {
+        eq(r.fx, Math.floor(r.px), `${tag}: фигура не на своей точке земли`); eq(r.fy, Math.floor(r.py), `${tag}: фигура не на своей точке земли (y)`);
+        assert(Math.abs(r.ix - r.cx) <= 1.2501 && Math.abs(r.iy - r.cy) <= 1.2501, `${tag}: начало кадра ушло от камеры: ${r.ix} при ${r.cx}`);
+      }
+      // камера догнала (последние 300 шагов) — смещение фигуры в кадре одно и то же
+      const tail = rows.slice(-300), dx = tail[0].fx - tail[0].ix, dy = tail[0].fy - tail[0].iy;
+      for (const r of tail) { eq(r.fx - r.ix, dx, `${tag}: фигура дрожит в кадре`); eq(r.fy - r.iy, dy, `${tag}: фигура дрожит в кадре (y)`); }
+    }
+  });
+  test('подача кадра: встал — фигура стоит на земле, кадр доезжает только вперёд', () => {
+    for (const [vx, vy] of SPEEDS) {
+      const P = start(7100.6, 4200.2), tag = `стоп после ${vx}, ${vy}`;
+      walk(P, vx, vy, 400);
+      const rows = walk(P, 0, 0, 400);
+      mono(rows, 'fx', 0, tag); mono(rows, 'fy', 0, tag);
+      mono(rows, 'ix', Math.sign(vx), tag); mono(rows, 'iy', Math.sign(vy), tag);
+      const last = rows[rows.length - 1];
+      assert(Math.abs(last.ix - last.cx) <= 1.2501, `${tag}: кадр не доехал`);
+    }
+  });
+  test('подача кадра: камера стоит — мир стоит, фигура идёт только вперёд', () => {
+    for (const [vx, vy] of SPEEDS) {
+      const P = start(3000.9, 3000.1), tag = `камера стоит, ход ${vx}, ${vy}`;
+      const rows = walk(P, vx, vy, 300, false);
+      mono(rows, 'ix', 0, tag); mono(rows, 'iy', 0, tag);
+      mono(rows, 'fx', Math.sign(vx), tag); mono(rows, 'fy', Math.sign(vy), tag);
+    }
+  });
+  test('подача кадра: скачок (дом, изнанка, сон) — кадр встаёт у камеры; тряска не уводит фигуру с земли', () => {
+    const P = start(5000, 5000);
+    walk(P, 1.7, 0, 200);
+    P.x += 4000; P.y -= 3000; camera.follow(P.x + 6, P.y + 12); camera.x = camera.targetX; camera.y = camera.targetY;
+    camera.settle(P.x, P.y);
+    assert(Math.abs(camera.ix - camera.x) <= 1.2501 && Math.abs(camera.iy - camera.y) <= 1.2501, 'после скачка начало кадра не у камеры');
+    eq(camera.fx, Math.floor(P.x), 'после скачка фигура не на своей точке');
+    camera.shake(12);
+    for (const r of walk(P, 0, 0, 40)) {
+      eq(r.fx, Math.floor(P.x), 'тряска сдвинула фигуру'); eq(r.fy, Math.floor(P.y), 'тряска сдвинула фигуру (y)');
+      assert(Math.abs(r.ix - r.cx) <= 2.5001 && Math.abs(r.iy - r.cy) <= 2.5001, 'в тряске кадр отстал от камеры');
+    }
+  });
+  test('подача кадра: начало кадра — целое; без settle берётся ближняя точка камеры', () => {
+    fresh(100.4, 200.6);
+    eq(camera.ix, 100); eq(camera.iy, 201); eq(camera.qx, 0); eq(camera.qy, 0);
+    const P = start(900.5, 900.5);
+    for (const r of walk(P, -1.7, 0.6, 200)) assert(Number.isInteger(r.ix) && Number.isInteger(r.iy) && Number.isInteger(r.fx) && Number.isInteger(r.fy), 'дробное начало кадра или точка фигуры');
+    camera.x += 300;                                   // камеру унесли мимо settle — старое начало не годится
+    eq(camera.ix, Math.round(camera.x), 'устаревшее начало кадра');
+  });
+  test('подача кадра, проба ?smooth: шаг — точка экрана; то же правило, тот же порядок', () => {
+    for (const s of [2, 3, 4]) for (const [vx, vy] of SPEEDS) {
+      const P = start(5000.3, 6000.7, 1 / s), tag = `?smooth ×${s}, ход ${vx}, ${vy}`;
+      const rows = walk(P, vx, vy, 900);
+      mono(rows, 'ix', Math.sign(vx), tag); mono(rows, 'fx', Math.sign(vx), tag); mono(rows, 'iy', Math.sign(vy), tag); mono(rows, 'fy', Math.sign(vy), tag);
+      for (const r of rows) {
+        assert(Math.abs(r.ix * s - Math.round(r.ix * s)) < 1e-6 && Math.abs(r.fx * s - Math.round(r.fx * s)) < 1e-6, `${tag}: не на точке экрана`);
+        assert(Math.abs(camera.qx) <= 0.5 + 1e-9 && Math.abs(camera.qy) <= 0.5 + 1e-9, `${tag}: остаток больше полточки`);
+      }
+      const tail = rows.slice(-300), dx = tail[0].fx - tail[0].ix;
+      for (const r of tail) assert(Math.abs(r.fx - r.ix - dx) < 1e-6, `${tag}: фигура дрожит в кадре`);
+    }
+    fresh(0, 0);
+  });
+
   test('camera.shake decays to zero', () => {
     camera.shake(12);
     for (let f = 0; f < 30; f++) camera.update();

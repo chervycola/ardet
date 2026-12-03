@@ -9,6 +9,7 @@
 // ═══════════════════════════════════════
 import { state } from '../core/state.js';
 import { playClick } from '../audio/audio.js';
+import { settleIn, settleOut } from './transitions.js';
 import { hasSignature, signatureSVG } from './signature.js';
 import { redNoon, smear } from '../world/redNoon.js';
 
@@ -139,11 +140,13 @@ export function openInventory() {
   state.transition('paper');
   playClick();
   el.classList.add('on');
+  settleIn(el);
   render();
 }
 
 export function closeInventory() {
   if (!el) return;
+  if (state.is('paper')) settleOut(el);
   el.classList.remove('on');
   detail = null;
   if (state.is('paper')) state.transition('game');

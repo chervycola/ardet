@@ -25,7 +25,10 @@ export const TILE = 128;
 const ST = 4, NS = TILE / ST + 2;            // узлы высот: шаг 4 точки (+ запас справа и снизу)
 const WS = 16, NW = TILE / WS + 2;           // узлы швов: шаг 16 (швы плавные, их хватает)
 export const DH = 2.4;                       // шаг горизонталей
-const BAKE_PER_FRAME = 2, PAINT_PER_FRAME = 4, MAX_TILES = 90;
+const BAKE_PER_FRAME = 2, PAINT_PER_FRAME = 4, MIN_TILES = 90;
+// сколько плиток держать: кадр подстраивается под окно, и в большом окне плиток в кадре с запасом
+// за краем больше девяноста — тогда держим два таких кадра, иначе плитки пекутся заново на каждом шаге
+export const tileCap = (vw, vh) => Math.max(MIN_TILES, 2 * (Math.ceil(vw / TILE) + 3) * (Math.ceil(vh / TILE) + 3));
 
 // ── краски ──
 const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -300,8 +303,9 @@ export function drawEtchedGround(ctx, camX, camY, vw, vh, light) {
       const t = bake(tx, ty); paint(t); t.used = frame; bakes++;
     }
   }
-  if (tiles.size > MAX_TILES) {
-    const old = [...tiles.values()].sort((a, b) => a.used - b.used).slice(0, tiles.size - MAX_TILES);
+  const cap = tileCap(vw, vh);
+  if (tiles.size > cap) {
+    const old = [...tiles.values()].sort((a, b) => a.used - b.used).slice(0, tiles.size - cap);
     for (const t of old) tiles.delete(t.tx * 100000 + t.ty);
   }
 }

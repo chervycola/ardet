@@ -23,6 +23,7 @@ import { reducedMotion } from '../core/prefs.js';
 import { SETTLEMENT } from '../world/physics.js';
 import { getPlayerPos, getPlayer } from '../core/playerRef.js';
 import { events } from '../core/events.js';
+import { settleIn, settleOut } from './transitions.js';
 import { locations } from '../world/locations.js';
 import { MASSIFS, CANYONS, massifH } from '../world/landforms.js';
 import { LAKE, BOX as LAKE_BOX, BASINS, ISLES, BROOKS, lakeE, isleE } from '../world/lake.js';
@@ -914,6 +915,7 @@ export function open(force = false) {
   const el = document.getElementById('map');
   if (!el) return;
   el.classList.add('on');
+  settleIn(el, 260, 0);                            // карта проявляется — без сдвига
   cancelAnimationFrame(rafId);
   rafId = requestAnimationFrame(draw);
 }
@@ -922,6 +924,7 @@ export function close() {
   const was = visible;
   visible = false;
   const el = document.getElementById('map');
+  if (el && was) settleOut(el, 180, 0);            // и гаснет так же: последний кадр листа стоит, пока уходит
   if (el) el.classList.remove('on');
   cancelAnimationFrame(rafId);
   if (was) events.emit('map.closed');
