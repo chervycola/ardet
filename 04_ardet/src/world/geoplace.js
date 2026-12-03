@@ -17,22 +17,13 @@
 //    стена) — одним местом. Неопознанное — в пустые углы клетки, не к дороге.
 // Всё детерминированно; места — до дорог: трассировщик обходит их потом (arteries).
 // ═══════════════════════════════════════
-import { TOWN, RINGS, RING_EDGE, RING_WS, ringAt, trailPoint, warpedDist, townDist, rimPerim, rimPoint } from './disc.js';
+import { TOWN, RINGS, RING_EDGE, RING_WS, ringAt, trailPoint, warpedDist, townDist, rimPerim, rimPoint, SIDE_ORDER, sectorSpan } from './disc.js';
 import { sideAt, heightRaw } from './relief.js';
 import { rimAt, idealRiver, idealArcs } from './arteries.js';
 
-export const SIDE_ORDER = ['north', 'plain', 'east', 'south', 'west'];   // по часовой: закон смежности
-
-// ── сектор стороны на обходе D: [начало, длина] в точках обхода (rimPoint: от левого конца
-// северной кромки по часовой). Швы: углы городка под 45°, клин равнины — 18°…72° дуги СВ
-export function sectorSpan(side, D) {
-  const W = TOWN.x1 - TOWN.x0, H = TOWN.y1 - TOWN.y0, Q = Math.PI * D / 2, P = rimPerim(D);
-  if (side === 'north') return [P - 0.5 * Q, W + 0.7 * Q];
-  if (side === 'plain') return [W + 0.2 * Q, 0.6 * Q];
-  if (side === 'east') return [W + 0.8 * Q, H + 0.7 * Q];
-  if (side === 'south') return [W + 1.5 * Q + H, W + Q];
-  return [2 * W + 2.5 * Q + H, H + Q];
-}
+// порядок сторон по часовой (закон смежности) и сектор стороны на обходе — world/disc.js: ими же
+// точка переносится между мерами колец
+export { SIDE_ORDER, sectorSpan };
 // точка сектора: a — доля от шва до шва по часовой, d — расстояние от кромки городка (рваной)
 export function sectorPoint(side, a, d) {
   const [s0, len] = sectorSpan(side, d);

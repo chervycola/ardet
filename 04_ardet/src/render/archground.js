@@ -8,10 +8,11 @@
 // асфальт, бетон, плитка; у воды — вода.
 // ═══════════════════════════════════════
 import { SEGMENTS } from '../content/ulitsa_db.js';
-import { TOWN, trailPoint, warpedDist } from '../world/disc.js';
+import { TOWN, trailPoint, warpedDist, ringAt } from '../world/disc.js';
 import { ARCH_BY_RING } from '../sprites/arch/index.js';
 import { hash } from './draw.js';
-import { thing, wearOf, warmKind } from './things.js';
+import { thing, wearOf, warmKind, warmSpots, warmCrowd } from './things.js';
+import { ARCH_WARM } from '../content/arch_warm.js';
 import { idealRiver } from '../world/arteries.js';
 import { scoreOf, pilotScores, inLevel } from '../world/pilot.js';
 import { footprint, mudHouse, PLINTH } from '../sprites/traces.js';
@@ -173,8 +174,33 @@ function riverNear(x, y, R) {
 }
 
 // sign ids → локации; trail — точка тропы рядом с ансамблем
+// тёплые пятна мира, что уже стоят: окна построек, огни доминант, свет мест (фонарь, костёр стоянки,
+// жители с огнём). Утварь с огнём встаёт во двор, только если кадр от этого не получит четвёртое
+// (канон: тёплых пятен в кадре — не больше трёх). Тихое (глубина II) — без своего света, не в счёт;
+// кольцо огня — край мира, стена пламени, а не пятно.
+// Окна построек — из запечённой описи (content/arch_warm.js): нарисовать каждую постройку пять раз
+// ради её окон — две секунды старта. Опись пишет и сверяет test/architecture.mjs
+export const archWarmSpots = l => (ARCH_WARM[l.id] || []).map(([dx, dy]) => ({ dx, dy }));
+const warm = [];
+function gatherWarm(locations) {
+  warm.length = 0;
+  for (const l of locations) {
+    if (l.quiet || !Number.isFinite(l.x)) continue;
+    if (l.archDraw) {
+      for (const s of archWarmSpots(l)) {
+        if (l.archLight && Math.abs(s.dx - (l.archLight.dx || 0)) < 6 && Math.abs(s.dy - l.archLight.dy) < 6) continue;   // огонь доминанты — он же
+        warm.push({ x: l.archX + (l.archFlip ? -s.dx : s.dx), y: l.archGy + s.dy });
+      }
+      const lc = l.archLight && l.archLight.color;
+      if (l.archLight && (!lc || lc[0] > lc[2] + 80)) warm.push({ x: l.archX + (l.archLight.dx || 0), y: l.archGy + (l.archLight.dy || 0) });
+    } else if (l.light && l.light.color && l.light.color[0] > l.light.color[2] + 80 && ringAt(l.x, l.y) >= 1) {
+      warm.push({ x: l.x + (l.light.dx ?? l.w / 2), y: l.y + (l.light.dy ?? l.h / 2) });
+    }
+  }
+}
 export function prepareArchGround(ensembles, locations) {
   grounds.length = 0; archProps.length = 0;
+  gatherWarm(locations);
   const byId = new Map(locations.map(l => [l.id, l]));
   const arch = locations.filter(l => l.archDraw);
   const allBoxes = arch.map(l => ({ x0: l.x, y0: l.y, x1: l.x + l.w, y1: l.y + l.h }));
@@ -842,14 +868,19 @@ function propsFor(e, ms, signs, boxes, water = [], { gateless = false, yardless 
   // нет (у ворот огонь вперёд не встаёт); затем любая вещь, которой на стороне нет; затем по кругу
   const onSide = k => archProps.some(p => p.cell === cell && p.name === k.name);
   const rank = k => onSide(k) ? 0 : cold(k) ? 3 : k.live && e.kind !== 'gate' ? 2 : 1;
-  for (let i = 0; i < want; i++) {
+  slots: for (let i = 0; i < want; i++) {
     const order = kinds.map((_, j) => kinds[(e.id + i + j) % kinds.length]).filter(k => !used.has(k));
     if (liveFirst) order.sort((a, b) => rank(b) - rank(a));
     if (sign && i === 0) order.unshift(...order.splice(order.indexOf(sign), 1));
     const ax = ms[0].x, ag = ms[0].gy;
-    const K = order.find(k => !seenNear(k, ax, ag));
-    if (!K) break;
+    // вещь с огнём, которой во дворе не встать, не добавив кадру четвёртое тёплое пятно, уступает очередь следующей
+    let tooWarm;
+    do {
+    tooWarm = false;
+    const K = order.find(k => !used.has(k) && !seenNear(k, ax, ag));
+    if (!K) break slots;
     used.add(K);
+    const hot = warmSpots(K.draw);
     const cands = [];
     if (e.kind === 'gate' && e.trail) {
       // у ворот — на обочине тропы
@@ -871,6 +902,10 @@ function propsFor(e, ms, signs, boxes, water = [], { gateless = false, yardless 
     for (const [c, tall] of fits) {
       const x = Math.round(c.x), gy = Math.round(c.gy);
       if (!free(x, gy, K.w, K.h, tall)) continue;
+      const lit = hot.map(q => ({ x: x + q.dx, y: gy + q.dy }));
+      if (lit.length && warmCrowd(warm, lit)) { tooWarm = true; continue; }
+      tooWarm = false;
+      warm.push(...lit);
       // вещь стоит в земле двора (render/things.js): тень касания, у подошвы —
       // сугроб или нанос, если у стен двора они есть; износ — по эпохе и огню
       const drift = STYLE[e.ringId]?.[e.side]?.drift;
@@ -883,6 +918,7 @@ function propsFor(e, ms, signs, boxes, water = [], { gateless = false, yardless 
       archProps.push(p);
       break;
     }
+    } while (tooWarm);
   }
 }
 

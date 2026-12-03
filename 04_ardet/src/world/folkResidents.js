@@ -23,7 +23,7 @@ import { RESIDENT_TEXT as TX, cubits, CENSUS } from '../content/folk_residents.j
 import { drawFolkFigure, NI, BO, AS, CIN, SPARK, SKIN } from '../sprites/npcs/folkFigure.js';
 import { useTexts } from './useActions.js';
 import { free } from './recount.js';
-import { ringAt, trailPoint, warpedDist, TOWN, RINGS } from './disc.js';
+import { ringAt, trailPoint, warpedDist, TOWN, RINGS, rk } from './disc.js';
 import { sideAt } from './relief.js';
 import { idealRiver, idealArcs } from './arteries.js';
 import { phaseAt, skyAt, dayIndex } from './sky.js';
@@ -278,7 +278,7 @@ function place(S, locations) {
     return null;
   }
   if (A.trail) {                                                             // у дороги стороны, в середине кольца
-    for (let d = 200; d < 3000; d += 20) {
+    for (let d = 200; d < rk(3000); d += 20) {
       const p = trailPoint(A.trail, d);
       if (ringAt(p.x, p.y) !== A.ring) continue;
       const b = around({ x: p.x, y: p.y, hw: 8 }, w, h, locations, ringOk(A.ring));

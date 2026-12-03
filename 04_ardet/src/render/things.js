@@ -17,6 +17,7 @@ import { RINGS, RINGS_D } from '../world/disc.js';
 import { SEGMENTS } from '../content/ulitsa_db.js';
 import { grassPalette } from './grass.js';
 import { t as now } from '../core/time.js';
+import { DAY_LEN, phaseAt, skyAt } from '../world/sky.js';
 
 const NI = [13, 11, 10], BO = [217, 207, 184], AS = [138, 141, 143], MG = [61, 74, 58];
 const L1 = [200, 184, 154], L2 = [176, 162, 132], K0 = [21, 16, 12], K1 = [36, 28, 20], K2 = [42, 38, 32], K4 = [58, 51, 40];
@@ -107,6 +108,54 @@ export function warmKind(K) {
   }
   WARM.set(K.draw, hot);
   return hot;
+}
+
+// ── тёплые пятна рисунка без холста (render/archlights.js candleSpots ищет те же по точкам холста —
+// для света; здесь — для раскладки, до первого кадра): где сплошь горит СВЕЧА (окно, огонь, лампа), { dx, dy } от
+// точки рисунка; пятна в трёх точках друг от друга — одно (у крупной доминанты — в трёх точках
+// исходного рисунка). Канон кадра: тёплых пятен не больше трёх. По этим пятнам двор решает, вставать
+// ли вещи с огнём (render/archground.js), и ими же канон сверяет проверка (test/architecture.mjs)
+const CANDLE = '#e28a3a', SPOTS = new Map();
+let NIGHT_T = -1;
+export function warmSpots(draw) {
+  if (SPOTS.has(draw)) return SPOTS.get(draw);
+  if (NIGHT_T < 0) { NIGHT_T = 0; for (let q = 0; q < DAY_LEN; q += 300) if (skyAt(phaseAt(q)).name === 'ночь') { NIGHT_T = q; break; } }
+  const rects = [], noop = () => {}, grad = () => ({ addColorStop: noop });
+  const c = { globalAlpha: 1, fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, font: '', textAlign: 'left', globalCompositeOperation: 'source-over',
+    imageSmoothingEnabled: false, strokeRect: noop, clearRect: noop, beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop, arc: noop, ellipse: noop,
+    rect: noop, quadraticCurveTo: noop, bezierCurveTo: noop, stroke: noop, fill: noop, save: noop, restore: noop, fillText: noop, strokeText: noop,
+    translate: noop, setTransform: noop, drawImage: noop, scale: noop, rotate: noop, createLinearGradient: grad, createRadialGradient: grad, measureText: () => ({ width: 10 }),
+    fillRect(x, y, w, h) { if (String(c.fillStyle).toLowerCase() === CANDLE && c.globalAlpha > 0.78) rects.push([x, y, w, h]); } };
+  for (const q of [0, 37, 100, 211, NIGHT_T]) { try { draw(c, 0, 0, q); } catch (e) { break; } }   // окно, что горит только ночью, — тоже пятно
+  let cl = [];
+  const G = 3 * (draw.grand || 1);
+  for (const [x, y, w, h] of rects) {
+    const k = { x0: x, y0: y, x1: x + w, y1: y + h, sx: (x + w / 2) * w * h, sy: (y + h / 2) * w * h, a: w * h };
+    const near = cl.filter(q => q.x0 - G <= k.x1 && k.x0 <= q.x1 + G && q.y0 - G <= k.y1 && k.y0 <= q.y1 + G);
+    for (const q of near) { k.x0 = Math.min(k.x0, q.x0); k.y0 = Math.min(k.y0, q.y0); k.x1 = Math.max(k.x1, q.x1); k.y1 = Math.max(k.y1, q.y1); k.sx += q.sx; k.sy += q.sy; k.a += q.a; }
+    cl = cl.filter(q => !near.includes(q)).concat(k);
+  }
+  const out = cl.filter(q => q.a > 0).map(q => ({ dx: q.sx / q.a, dy: q.sy / q.a }));
+  SPOTS.set(draw, out);
+  return out;
+}
+// встанут ли в какой-нибудь кадр 640×360 больше трёх тёплых пятен, если к стоящим (have) добавить add:
+// кадр — любой (камера ходит за странником), худший кадр левым краем лежит на одном пятне, верхним — на
+// другом; пятна ближе 12 точек — одно. Считаются только кадры, куда попало новое
+export function warmCrowd(have, add) {
+  let ax0 = Infinity, ay0 = Infinity, ax1 = -Infinity, ay1 = -Infinity;
+  for (const q of add) { ax0 = Math.min(ax0, q.x); ay0 = Math.min(ay0, q.y); ax1 = Math.max(ax1, q.x); ay1 = Math.max(ay1, q.y); }
+  const near = have.filter(q => q.x > ax0 - 640 && q.x < ax1 + 640 && q.y > ay0 - 360 && q.y < ay1 + 360).concat(add);
+  for (const p of near) {
+    const col = near.filter(q => q.x >= p.x && q.x < p.x + 640);
+    for (const r of col) {
+      if (r.y > p.y || r.y <= p.y - 360) continue;
+      const cl = [];
+      for (const q of col) if (q.y >= r.y && q.y < r.y + 360 && !cl.some(k => Math.hypot(k.x - q.x, k.y - q.y) < 12)) cl.push(q);
+      if (cl.length > 3 && cl.some(q => add.includes(q))) return true;
+    }
+  }
+  return false;
 }
 
 const baked = new Map();

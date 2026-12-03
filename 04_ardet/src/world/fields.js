@@ -60,7 +60,10 @@ function fieldFree(f, own) {
     if (ringOfD(d) !== f.ring) off++;
     if (artBlock && blockedAt(artBlock, x, y)) return false;
     if (onArtery(x, y, 6)) return false;
-    for (const g of own) if (inField(g, x, y) >= -8) return false;
+    for (const g of own) {
+      if (x < g.x0 - 24 || x > g.x1 + 24 || y < g.y0 - 24 || y > g.y1 + 24) continue;   // далеко от рамки поля — заведомо не в нём
+      if (inField(g, x, y) >= -8) return false;
+    }
   }
   return off <= n / 6;
 }

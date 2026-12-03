@@ -12,7 +12,7 @@
 //  · Ночью, редко: стоишь поодаль, не подходя, — W снимает колпак и держит над огнём; один бубенец звенит
 //    чисто, не смешно. Шаг ближе — колпак на голове, сцены не было.
 // ═══════════════════════════════════════
-import { trailPoint, warpedDist, RINGS_D, FIRE_W, TOWN } from './disc.js';
+import { trailPoint, warpedDist, RINGS_D, FIRE_W, TOWN, rk } from './disc.js';
 import { dayIndex, phaseAt, skyAt } from './sky.js';
 import { useTexts } from './useActions.js';
 import { wind } from './wind.js';
@@ -24,13 +24,14 @@ const W = s => s.replace(/\{W\}/g, isNamed('jester') ? 'W' : 'Он').replace(/\{
 export const JF = { refused: -1, parted: -1, games: 0, caught: false, dealt: false, hand: 0, outside: false, cap: null, capNight: -1, press: 0, curD: 0 };
 export let FIRE = null;                          // костёр: { x, y } (земля)
 const CORR = 34;                                 // полуширина прохода у дороги
+const LEAD = 60;                                 // за сколько точек до огня проход начинает вести ноги
 const today = t => dayIndex(t);
 // вечер — до рассвета: сутки мира считаются с рассвета (sky.js), отказ и проход живут до него
 export const openTonight = t => JF.parted === today(t);
 
 // точка южной тропы, где кольцо — на глубине D (кромки кольца рваные: глубина тропы и кольца расходятся)
 export function roadAt(D) {
-  let lo = D - 400, hi = D + 400;
+  let lo = D - rk(400), hi = D + rk(400);
   for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2, p = trailPoint('south', m); if (warpedDist(p.x, p.y) < D) lo = m; else hi = m; }
   return trailPoint('south', (lo + hi) / 2);
 }
@@ -124,8 +125,9 @@ export function stepJesterFire(player, t, still) {
   if (d > RINGS_D + FIRE_W - 2) JF.outside = true;
   else if (d < RINGS_D - 2) JF.outside = false;
   // огонь лёг дорожкой — ноги ведёт по ней: к внешней кромке тропа уходит вбок (до полусотни шагов), идущему
-  // прямо вниз проход не уходит из-под ног
-  if (!JF.outside && player.moving && openTonight(t) && d > RINGS_D - 2 && nearCorridor(fx, fy)) {
+  // прямо вниз проход не уходит из-под ног. Вести начинает за LEAD точек до огня: к кромке дорога подходит
+  // под углом (на широких кольцах — круче), и шедший у края прохода иначе упирался в жар у самого входа
+  if (!JF.outside && player.moving && openTonight(t) && d > RINGS_D - LEAD && nearCorridor(fx, fy)) {
     const dx = trailPoint('south', fy - TOWN.y1).x - fx;
     if (Math.abs(dx) > 4) player.x += Math.max(-1.4, Math.min(1.4, dx * 0.1));
   }

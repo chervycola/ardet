@@ -17,7 +17,14 @@
 // Глубокая вода не держит; у берега и в ручьях — вброд. Рельеф: чаша, насыпи островов,
 // русла ручьёв — поздним крючком (world/landforms.js landCarve). Вода на земле — накладкой
 // (render/etchPaths.js).
+// Точки ниже записаны в мере варианта Б (world/disc.js). Озеро — заводское: оно стоит у градирни
+// и переезжает вместе с ней целиком (placeLake), где бы раскладка её ни поставила, — мостки,
+// острова, ручьи и мусор остаются друг у друга на прежних местах; сток дотягивается до реки.
 // ═══════════════════════════════════════
+import { RING_K, RINGS, RINGS_D, WORLD_W, WORLD_H, fromBase, trailPoint, warpedDist, ringOfD } from './disc.js';
+import { idealRiver, idealArcs, afterArteries } from './arteries.js';
+import { route, makeBlock, blockedAt, resample } from './routes.js';
+
 function gh(ix, iy, s) { const n = Math.sin(ix * 127.1 + iy * 311.7 + s * 74.7) * 43758.5453; return n - Math.floor(n); }
 function vn(x, y, s) {
   const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
@@ -55,12 +62,26 @@ export const BROOKS = [
     pts: [[7985, 2985], [7985, 3045], [7985, 3085], [7985, 3125], [7985, 3165], [7985, 3205], [7985, 3240]] },
 ];
 export const DEEP = 0.8, ISLE_WADE = 1.22, SOFT = 0.1;
+export const AT = { dx: 0, dy: 0 };          // сдвиг озера против меры Б (placeLake)
 
 // рамка озера и рамки котловин
 export const BOX = { x0: Math.min(...BASINS.map(b => b.cx - b.rx)) - 20, x1: Math.max(...BASINS.map(b => b.cx + b.rx)) + 20,
   y0: Math.min(...BASINS.map(b => b.cy - b.ry)) - 12, y1: Math.max(...BASINS.map(b => b.cy + b.ry)) + 12 };
 // ядро котловин (вписанный прямоугольник): дороги обходят воду, а углы рамки остаются землёй
-export const basinCores = () => BASINS.map(b => ({ x0: b.cx - b.rx * 0.7, y0: b.cy - b.ry * 0.7, x1: b.cx + b.rx * 0.7, y1: b.cy + b.ry * 0.7 }));
+// Озеро на своём месте меры Б — так и есть; переехавшее (placeLake) закрыто для дорог всей водой:
+// полосами по строкам, а не ядрами котловин — рядом могут оказаться и дорога, и дуга
+export const basinCores = () => (AT.dx || AT.dy ? waterCover() : BASINS.map(b => ({ x0: b.cx - b.rx * 0.7, y0: b.cy - b.ry * 0.7, x1: b.cx + b.rx * 0.7, y1: b.cy + b.ry * 0.7 })));
+function waterCover() {
+  const out = [];
+  for (let y = BOX.y0; y < BOX.y1; y += 16) {
+    let run = null;
+    for (let x = BOX.x0; x <= BOX.x1 + 24; x += 24) {
+      if (x <= BOX.x1 && lakeE(x + 12, y + 8) < 1) { if (run) run.x1 = x + 24; else run = { x0: x, y0: y, x1: x + 24, y1: y + 16 }; }
+      else if (run) { out.push(run); run = null; }
+    }
+  }
+  return out;
+}
 export const basinBoxes = (pad = 0) => BASINS.map(b => ({ x0: b.cx - b.rx - pad, y0: b.cy - b.ry - pad, x1: b.cx + b.rx + pad, y1: b.cy + b.ry + pad }));
 const inBox = (x, y, m = 0) => x > BOX.x0 - m && x < BOX.x1 + m && y > BOX.y0 - m && y < BOX.y1 + m;
 
@@ -70,9 +91,10 @@ export function lakeE(x, y) {
   let s = 0;
   for (const b of BASINS) { const e = ((x - b.cx) / b.rx) ** 2 + ((y - b.cy) / b.ry) ** 2; if (e < 4) s += Math.exp(-e / SOFT); }
   if (s <= 0) return 9;
-  return -SOFT * Math.log(s) * (1 + 0.1 * (vn(x / 40, y / 20, 71) - 0.5) + 0.05 * (vn(x / 13, y / 7, 72) - 0.5));
+  const lx = x - AT.dx, ly = y - AT.dy;                              // берег гуляет в отсчёте самого озера: где бы оно ни встало, форма та же
+  return -SOFT * Math.log(s) * (1 + 0.1 * (vn(lx / 40, ly / 20, 71) - 0.5) + 0.05 * (vn(lx / 13, ly / 7, 72) - 0.5));
 }
-export const isleE = (I, x, y) => (((x - I.cx) / I.rx) ** 2 + ((y - I.cy) / I.ry) ** 2) * (1 + 0.16 * (vn(x / 12, y / 6, 73) - 0.5));
+export const isleE = (I, x, y) => (((x - I.cx) / I.rx) ** 2 + ((y - I.cy) / I.ry) ** 2) * (1 + 0.16 * (vn((x - AT.dx) / 12, (y - AT.dy) / 6, 73) - 0.5));
 export function isleAt(x, y) {
   let best = null, be = 9;
   for (const I of ISLES) { if (Math.abs(x - I.cx) > I.rx * 1.6 || Math.abs(y - I.cy) > I.ry * 1.6) continue; const e = isleE(I, x, y); if (e < be) { be = e; best = I; } }
@@ -81,7 +103,9 @@ export function isleAt(x, y) {
 
 // ── ручьи: ломаная сглажена и чуть петляет; поиск — по сетке отрезков ──
 const BG = 64, bgrid = new Map();
-for (const B of BROOKS) {
+function prepBrooks() {
+ bgrid.clear();
+ for (const B of BROOKS) {
   let p = B.pts.map(([x, y]) => ({ x, y }));
   for (let it = 0; it < 2; it++) {                                   // сглаживание (Чайкин), концы на месте
     const q = [p[0]];
@@ -106,7 +130,9 @@ for (const B of BROOKS) {
         bgrid.get(k).push([B, i]);
       }
   }
+ }
 }
+prepBrooks();
 // ближайший ручей: d — по кадру (ручей виден одной ширины, куда бы ни тёк), hw — полуширина там, u — где по длине
 export function brookAt(x, y) {
   const L = bgrid.get(Math.floor(x / BG) * 100000 + Math.floor(y / BG));
@@ -156,12 +182,12 @@ export function shapeAt(x, y) {
   const is = near ? isleAt(x, y) : { I: null, e: 9 };
   return { e: near ? lakeE(x, y) : 9, ie: is.e, I: is.I, b };
 }
-const BB14 = brookBoxes(14);
+let BB14 = brookBoxes(14);
 export const lakeIn = (x0, y0, x1, y1) => (x1 > BOX.x0 - 30 && x0 < BOX.x1 + 30 && y1 > BOX.y0 - 30 && y0 < BOX.y1 + 30)
   || BB14.some(r => x1 > r.x0 && x0 < r.x1 && y1 > r.y0 && y0 < r.y1);
 
 // ── рельеф: чаша, насыпи островов, русла ручьёв (вычитается из высоты) ──
-const BB = brookBoxes(12);
+let BB = brookBoxes(12);
 export function lakeCarve(x, y) {
   let c = 0;
   if (inBox(x, y, 60)) {
@@ -217,13 +243,121 @@ const LOOK = {
 };
 // мостки: куда плыть отсюда — use (дальнее), alt (второе)
 export const PIERS = {};
-export function buildLake() {
+// ── где озеро стоит: у завода. В мере Б градирня стоит в PLANT_BASE; раскладка поставила её иначе —
+// озеро со всем своим (котловины, острова, ручьи) переезжает на тот же сдвиг. Занято (место, двор
+// попали бы в воду) — ищется ближайший свободный сдвиг; тёплый сброс тянется от завода к озеру.
+// Сток кончался у реки: река теперь в другом месте — сток дотягивается до её замысла.
+// locs — уже стоящие места (постройки с дворами); без них озеро встаёт по переносу меры Б
+const PLANT_BASE = { x: 10368, gy: 3038 }, PLANT_ID = 'ar_119';
+function shiftLake(dx, dy) {
+  for (const b of BASINS) { b.cx += dx; b.cy += dy; }
+  for (const I of ISLES) { I.cx += dx; I.cy += dy; }
+  for (const B of BROOKS) B.pts = B.pts.map(([x, y]) => [x + dx, y + dy]);
+  BOX.x0 += dx; BOX.x1 += dx; BOX.y0 += dy; BOX.y1 += dy;
+  AT.dx += dx; AT.dy += dy;
+}
+// вода или ручей под рамкой (с запасом): рамка — { x0, y0, x1, y1 }
+function wetBox(b, m) {
+  for (let y = b.y0 - m; y <= b.y1 + m; y += 12) for (let x = b.x0 - m; x <= b.x1 + m; x += 12) {
+    if (inBox(x, y, 20) && (lakeE(x, y) < 1.12 || isleAt(x, y).e < ISLE_WADE)) return true;
+    const k = brookAt(x, y);
+    if (k && k.d <= k.hw + 6) return true;
+  }
+  return false;
+}
+export function placeLake(locs = []) {
+  if (AT.placed) return AT;
+  AT.placed = true;
+  const plant = locs.find(l => l.id === PLANT_ID);
+  let dx, dy;
+  if (plant) { dx = Math.round(plant.archX - PLANT_BASE.x); dy = Math.round(plant.archGy - PLANT_BASE.gy); }
+  else { const c = BASINS[0], p = fromBase(c.cx, c.cy); dx = Math.round(p.x - c.cx); dy = Math.round(p.y - c.cy); }
+  if (!dx && !dy && RING_K === 1) return AT;                       // мера Б: озеро на своём месте, как положено руками
+  // свободно ли озеру на сдвиге: ни одно место и ни один двор не в воде и не на ручье; ни дорога, ни дуга,
+  // ни река (их замыслы — дороги ещё не проложены) не идут по воде и берегу; вся вода — в кольцах эпох
+  const boxes = locs.filter(l => Number.isFinite(l.x) && l.id !== PLANT_ID).map(l => ({ x0: l.x - 6, y0: l.y - 6, x1: l.x + l.w + 6, y1: l.y + l.h + 10 }));
+  const REACH = 1400;                                               // докуда ищем сдвиг
+  const inReach = (x, y, m) => x > BOX.x0 + dx - REACH - m && x < BOX.x1 + dx + REACH + m && y > BOX.y0 + dy - REACH - m && y < BOX.y1 + dy + REACH + m;
+  const near = boxes.filter(b => inReach((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 200));
+  const ideal = [];
+  for (const side of ['south', 'north', 'east', 'west']) for (let d = 0; d <= RINGS_D; d += 16) { const p = trailPoint(side, d); if (inReach(p.x, p.y, 200)) ideal.push(p); }
+  for (const A of idealArcs()) for (const p of A.pts) if (inReach(p.x, p.y, 200)) ideal.push(p);
+  for (const p of idealRiver()) if (inReach(p.x, p.y, 200)) ideal.push(p);
+  const rim = [];                                                   // края воды — для счёта «в кольцах ли»
+  for (const b of BASINS) for (let a = 0; a < 8; a++) rim.push([b.cx + Math.cos(a * Math.PI / 4) * b.rx * 1.05, b.cy + Math.sin(a * Math.PI / 4) * b.ry * 1.05]);
+  const clash = (ox, oy) => {
+    let n = 0;
+    for (const [x, y] of rim) { const r = ringOfD(warpedDist(x + dx + ox, y + dy + oy)); if (r < 1 || r > RINGS) n += 50; }
+    for (const b of near) if (wetBox({ x0: b.x0 - dx - ox, y0: b.y0 - dy - oy, x1: b.x1 - dx - ox, y1: b.y1 - dy - oy }, 30)) n += 5;
+    for (const p of ideal) { const x = p.x - dx - ox, y = p.y - dy - oy; if (inBox(x, y, 160) && lakeE(x, y) < 1.5) n++; }   // с запасом: проложенная линия гуляет вокруг замысла
+    return n;
+  };
+  let best = { ox: 0, oy: 0, n: clash(0, 0) };
+  for (let r = 1; r <= 14 && best.n > 0; r++) {                     // кольцами наружу, шаг 100×80: ближайший свободный сдвиг
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+      if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+      const ox = i * 100, oy = j * 80, n = clash(ox, oy);
+      if (n < best.n) best = { ox, oy, n };
+    }
+  }
+  // тёплый сброс: исток — у завода (сдвиг завода), устье — у озера (сдвиг озера), между — плавно
+  const warm = BROOKS[0], wp = warm.pts, wl = [0];
+  for (let i = 1; i < wp.length; i++) wl.push(wl[i - 1] + Math.hypot(wp[i][0] - wp[i - 1][0], wp[i][1] - wp[i - 1][1]));
+  const stretched = wp.map(([x, y], i) => { const u = wl[i] / wl[wl.length - 1]; return [x + dx + best.ox * u, y + dy + best.oy * u]; });
+  shiftLake(dx + best.ox, dy + best.oy);
+  warm.pts = stretched;
+  AT.clash = best.n; AT.moved = { ox: best.ox, oy: best.oy };
+  prepBrooks(); BB14 = brookBoxes(14); BB = brookBoxes(12);
+  return AT;
+}
+// Когда дороги и река проложены, ручьи достраиваются:
+//  · приток не идёт сквозь постройку, двор и утварь — обходит их тем же трассировщиком (занятое — с запасом
+//    на ширину и петли ручья), а впадает в воду, а не останавливается на берегу;
+//  · сток кончается у реки: где бы река ни легла (в мере Б до неё оставалась сотня точек), сток
+//    дотягивается до неё, тоже в обход занятого
+afterArteries.push(({ river, B, boxes }) => {
+  let wide = null, changed = false;
+  const wideBlock = () => wide || (wide = makeBlock(WORLD_W, WORLD_H, boxes, 24));
+  const around = pts => { const path = route(wideBlock(), resample(pts.map(([x, y]) => ({ x, y })), 12), { every: 96, pad: 110, smooth: 2, step: 6 }), out = [pts[0]]; for (let i = 5; i < path.length - 3; i += 5) out.push([Math.round(path[i].x), Math.round(path[i].y)]); out.push(pts[pts.length - 1]); return out; };
+  for (const br of BROOKS) {
+    if (br.out || br.fitted) continue;
+    br.fitted = true;
+    if (br.line.some(p => p.u > 0.05 && p.u < 0.97 && blockedAt(B, p.x, p.y))) { br.pts = around(br.pts); changed = true; }   // у истока и устья — свои места (родник, сброс, мостки)
+    const m = br.pts[br.pts.length - 1];                              // устье — в воде
+    for (let k = 0; k < 30 && lakeE(m[0], m[1]) >= 0.97; k++) {
+      let c = BASINS[0], cd = Infinity;
+      for (const q of BASINS) { const d = Math.hypot(q.cx - m[0], (q.cy - m[1]) * 2); if (d < cd) { cd = d; c = q; } }
+      const L = Math.hypot(c.cx - m[0], c.cy - m[1]) || 1;
+      m[0] = Math.round(m[0] + (c.cx - m[0]) / L * 4); m[1] = Math.round(m[1] + (c.cy - m[1]) / L * 4); changed = true;
+    }
+  }
+  const out = BROOKS.find(q => q.out);
+  if (out && !out.reached) {
+    out.reached = true;
+    const e = out.pts[out.pts.length - 1];
+    let q = null, qd = Infinity;
+    for (const p of river.pts) { if (!p.st) continue; const d = Math.hypot(p.x - e[0], p.y - e[1]); if (d < qd) { qd = d; q = p; } }
+    if (q && qd >= 30 && qd <= 6000) {
+      const n = Math.ceil(qd / 12), nx = -(q.y - e[1]) / qd, ny = (q.x - e[0]) / qd, ideal = [];
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, w = Math.sin(t * Math.PI) * (26 * Math.sin(t * 9.1 + 1.3) + 12 * Math.sin(t * 23.7));
+        ideal.push([e[0] + (q.x - e[0]) * t + nx * w, e[1] + (q.y - e[1]) * t + ny * w * 0.6]);
+      }
+      const tail = around(ideal);
+      out.pts.push(...tail.slice(1, -1), [Math.round(q.x), Math.round(q.y)]);
+      changed = true;
+    }
+  }
+  if (changed) { prepBrooks(); BB14 = brookBoxes(14); BB = brookBoxes(12); }
+});
+export function buildLake(locs = []) {
+  placeLake(locs);
   const out = [];
   // восточные: у восточного берега плёса, доски уходят на запад, в воду; стоят — на берегу
-  { const y = 2700, sx = edgeAlong(8600, y, 1);
+  { const y = 2700 + AT.dy, sx = edgeAlong(8600 + AT.dx, y, 1);
     PIERS.east = { side: 'east', x: sx - 24, y: y - 5, w: 26, h: 10, dir: -1, stand: { x: sx + 6, y: y + 1 - 23 }, dock: { x: sx - 30, y: y + 3 } }; }
   // западные: у дальнего конца западного рукава, доски — на восток
-  { const y = 2692, sx = edgeAlong(6820, y, -1);
+  { const y = 2692 + AT.dy, sx = edgeAlong(6820 + AT.dx, y, -1);
     PIERS.west = { side: 'west', x: sx - 1, y: y - 5, w: 26, h: 10, dir: 1, stand: { x: sx - 18, y: y + 1 - 23 }, dock: { x: sx + 31, y: y + 3 } }; }
   // острова водозабора: доски с восточного края острова — на восток
   { const I = ISLES[0], y = I.cy + 3, sx = I.cx + Math.round(I.rx * 0.86);
@@ -266,7 +400,7 @@ export function shorePlants() {
   for (let y = BOX.y0 - 20; y < BOX.y1 + 20; y += 7) for (let x = BOX.x0 - 30; x < BOX.x1 + 30; x += 14) {
     const e = lakeE(x, y);
     if (e < 1.05 || e > 1.17 || brookAt(x, y)?.d < 14) continue;
-    const north = y < 2560 ? 0.25 : 0, west = x < 7500 ? 0.15 : 0;
+    const north = y < 2560 + AT.dy ? 0.25 : 0, west = x < 7500 + AT.dx ? 0.15 : 0;
     const p = (0.035 + north * 0.1 + west * 0.1) * (0.3 + 1.6 * vn(x / 90, y / 45, 91));
     if (hh(x, y, 92) > p) continue;
     put('weeper', x, y, 15, Math.floor(hh(x, y, 93) * 6));

@@ -18,12 +18,15 @@
 // Прокладывается при запуске в обход построек, дворов и табличек
 // (world/routes.js): прежняя раскладка не сдвигается.
 // ═══════════════════════════════════════
-import { TOWN, RINGS, RINGS_D, RING_EDGE, FIRE_W, WORLD_W, WORLD_H, warpedDist, townDist, trailPoint, trailWind, rimPoint, rimPerim, rimFrac, ringOfD, ringD } from './disc.js';
+import { TOWN, RINGS, RINGS_D, RING_EDGE, RING_K, FIRE_W, WORLD_W, WORLD_H, warpedDist, townDist, trailPoint, trailWind, rimPoint, rimPerim, rimFrac, ringOfD, ringD } from './disc.js';
 import { makeBlock, route, resample, freeNear, blockedAt } from './routes.js';
 import { sideAt } from './relief.js';
 import { pilotScores, inLevel } from './pilot.js';
 
 export const OUTER = RINGS_D + FIRE_W;
+// докуда тянется замысел дороги: кромки рваные, и на широких кольцах внешняя кромка огня гуляет шире —
+// дорога должна дойти до неё и умереть в огне по порядку (стадию за кромкой гасит roadStage)
+const REACH = RING_K === 1 ? OUTER : OUTER + 100 * RING_K;
 const CX = (TOWN.x0 + TOWN.x1) / 2;
 
 // ── стадии по эпохе (расстояние d — то же, что у колец) ──
@@ -202,7 +205,7 @@ export function rimAt(f, D) {
 // угол — где свободнее (a — доля четверти от востока)
 function plainIdeal(a = 0.5) {
   const A = a * Math.PI / 2, out = [];
-  for (let d = 0; d <= OUTER; d += 6) {
+  for (let d = 0; d <= REACH; d += 6) {
     const w = trailWind(d, 3.3) * 0.8;
     out.push({ x: TOWN.x1 + d * Math.cos(A) + w * Math.sin(A), y: TOWN.y0 - d * Math.sin(A) + w * Math.cos(A) });
   }
@@ -236,7 +239,11 @@ const ARCS = [
 // в кольце огня — не доходя до шва, откуда начала: каждая сторона по разу.
 // Наружу река уходит неровно: у кольцевых дуг — круто (дугу переходит
 // один раз и поперёк), между ними — полого.
-const R0 = 50, R1 = RINGS_D + FIRE_W * 0.6, SPAN = 0.85;           // углы колец теперь длинны: шов юг|запад у огня — на 0,70 оборота
+const R0 = 50, R1 = RINGS_D + FIRE_W * 0.6;
+// сколько оборота делает река: от шва юг|запад у городка до того же шва у огня, не доходя до него (юг — по
+// разу, запад — по разу). Углы колец длинны: в мере варианта Б шов у огня — на 0,70 оборота, и река делает
+// 0,85; кольца шире — шов у огня ближе к 0,65, оборот короче
+const SPAN = RING_K === 1 ? 0.85 : seamFrac(['south', 'west'], R1) + 1 - (seamFrac(['south', 'west'], R0) + 0.012) - 0.017;
 function riverD() {
   // доля оборота на каждую точку расстояния: у дуг мало
   const n = Math.ceil(R1 - R0), F = new Float32Array(n + 1);
@@ -264,7 +271,7 @@ function riverIdeal() {
 }
 function riverIdealCalc() {
   const f0 = seamFrac(['south', 'west'], R0) + 0.012, Dof = riverD(), out = [];
-  const N = 2000, LEN = 9000 * rimPerim((R0 + R1) / 2) / 15375;       // меандр — в точках земли, а не в долях оборота
+  const N = Math.round(2000 * RING_K), LEN = 9000 * rimPerim((R0 + R1) / 2) / 15375;   // меандр — в точках земли, а не в долях оборота; точек замысла — на длину
   for (let k = 0; k <= N; k++) {
     const t = k / N, D = Dof(t), f = (f0 + SPAN * t) % 1;
     const p = rimAt(f, D);
@@ -385,7 +392,7 @@ export function buildArteries(boxes, feet = []) {
   const roads = {}, FB = feetBlock(feet);
   for (const side of SIDE4) {
     const pts = [];
-    for (let d = 0; d <= OUTER; d += 6) pts.push(trailPoint(side, d));
+    for (let d = 0; d <= REACH; d += 6) pts.push(trailPoint(side, d));
     roads[side] = finish('road', 'road:' + side, aside(FB, resample(pts, 6)), d => roadStage(d), { side });
   }
   let B = makeBlock(WORLD_W, WORLD_H, busy, 10, SIDE4.map(s => roads[s].pts), 12);
@@ -454,8 +461,11 @@ export function buildArteries(boxes, feet = []) {
     last = p.s;
   }
   artBlock = B;
+  for (const fn of afterArteries) fn({ lines, river, B, boxes: busy });
   return { lines, bridges, nodes, fords };
 }
+// кому надо достроиться, когда дороги и река проложены (сток озера дотягивается до реки: world/lake.js)
+export const afterArteries = [];
 
 // пилот расстановки: хвост дуги — по партитуре, от точки входа в клетку до дороги; до входа
 // дуга прежняя точка в точку (длина s продолжается)

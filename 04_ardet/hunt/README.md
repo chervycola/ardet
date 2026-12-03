@@ -131,7 +131,9 @@ For anyone who lets a model roam ardet and streams it.
 node hunt/sheet/sheet.mjs finds|fragments           # вещи поля: рисунок и он же «в земле»
 node hunt/sheet/sheet.mjs arch axial [south]        # постройки кольца и утварь дворов
 node hunt/sheet/sheet.mjs places [часть id]         # места со своим рисунком
-node hunt/sheet/plan.mjs disc [--marks]             # план диска (несколько минут)
+node hunt/sheet/scheme.mjs [--rings 2] [--scale 20] # схема диска за секунды: кольца, дороги, река, озеро, горы, места, постройки, деревья
+node hunt/sheet/measure.mjs                         # цифры к плану: сколько чего стоит и как оно легло по кадрам
+node hunt/sheet/plan.mjs disc [--marks]             # план диска настоящими рисунками (при широких кольцах — полчаса и дольше)
 node hunt/sheet/plan.mjs cell axial:south --names   # клетка «кольцо:сторона» крупно
 node hunt/sheet/plan.mjs walk south                 # кадры 640×360 вдоль дороги, от городка к огню
 node hunt/sheet/plan.mjs cell axial:south --pilot 1:south:2   # клетка по партитуре пилота расстановки: 1 — «собрано», 2 — «гуще»
@@ -140,6 +142,11 @@ node hunt/sheet/plan.mjs cell axial:south --pilot 1:south:2   # клетка п�
 Стенд рисует неподвижное: землю штрихом, дворы, места, постройки, деревья, приметы, ткань. Света,
 теней, погоды и печати в нём нет — за ними в харнесс (`--size ШxВ` и `--dpr` задают окно браузера).
 Мир стенд собирает сам, повторяя `main.js`; за совпадением следит тест в `test/systems.mjs`.
+
+Ширина колец — одно число (`RING_K` в `src/world/disc.js`, `weave/SCALE.md` §10). Посмотреть мир с другой
+шириной, ничего не пересобирая: в игре — `?rings=2` в адресе (от 1 до 6; 1 — прежние узкие кольца), у
+стенда и тестов — `ARDET_RINGS=2` перед командой (у `scheme.mjs` — ключ `--rings 2`). Скорость кадра и
+время старта — `?perf` (строка в углу при `?stream`).
 
 Команды выше запускаются из папки игры `04_ardet/`. Папки прогонов (`hunt-runs/`) в git не
 попадают (`../.gitignore`). Отчёты двух проведённых охот — `../weave/hunt-01/`,

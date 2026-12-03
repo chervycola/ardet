@@ -11,7 +11,7 @@ import {
   STATUS_COLORS, THREAD_COLORS, nodeById, gateById,
 } from '../content/worldmap_db.js';
 import { SEGMENTS } from '../content/ulitsa_db.js';
-import { TOWN, CORE, RINGS, RINGS_D, RING_EDGE, FIRE_W, ringD, ringAt, ringOfD, warpedDist, trailPoint } from '../world/disc.js';
+import { TOWN, CORE, RINGS, RINGS_D, RING_EDGE, BASE_D, FIRE_W, ringD, ringAt, ringOfD, warpedDist, trailPoint } from '../world/disc.js';
 import { sideAt } from '../world/relief.js';
 import { CELL_TITLES } from '../content/cell_titles.js';
 import { nameOf, isNamed, BLANK } from '../world/names.js';
@@ -99,6 +99,10 @@ const LOX = MAPB.x + (MAPB.w - (EXT.x1 - EXT.x0) * LS) / 2;
 const LOY = MAPB.y + (MAPB.h - (EXT.y1 - EXT.y0) * LS) / 2;
 const lx = wx => LOX + (wx - EXT.x0) * LS;
 const ly = wy => LOY + (wy - EXT.y0) * LS;
+// во сколько раз лист мельче, чем при кольцах меры варианта Б (world/disc.js): что рисуется «с шагом по
+// земле» (штрихи гор), держит прежнюю частоту на листе
+const LS0 = Math.min(MAPB.w / (TOWN.x1 - TOWN.x0 + 2 * (BASE_D + FIRE_W + 300)), MAPB.h / (TOWN.y1 - TOWN.y0 + 2 * (BASE_D + FIRE_W + 300)));
+const FINE = LS0 / LS;
 
 // Карта мира: абстрактное поле 1400×1560 по центру поля листа
 const AS = Math.min(MAPB.w / MAP_W, MAPB.h / MAP_H);
@@ -318,11 +322,12 @@ function buildTerrain() {
   const T = { hatch: [], peaks: [], lake: null };
   for (const m of MASSIFS) {                                   // штрихи по склону: от гребня вниз, длиннее — где круче
     let top = null;
-    for (let y = m.cy - m.ry; y <= m.cy + m.ry; y += 46) for (let x = m.cx - m.rx; x <= m.cx + m.rx; x += 70) {
+    for (let y = m.cy - m.ry; y <= m.cy + m.ry; y += 46 * FINE) for (let x = m.cx - m.rx; x <= m.cx + m.rx; x += 70 * FINE) {
       const h = massifH(m, x, y);
       if (h < 18) continue;
       if (!top || h > top.h) top = { x, y, h };
-      const gx = (massifH(m, x + 12, y) - massifH(m, x - 12, y)) / 24, gy = (massifH(m, x, y + 6) - massifH(m, x, y - 6)) / 12;
+      // уклон — на шаг листа: массив вырос вместе с кольцами, а на листе он прежней величины
+      const gx = (massifH(m, x + 12 * FINE, y) - massifH(m, x - 12 * FINE, y)) / 24, gy = (massifH(m, x, y + 6 * FINE) - massifH(m, x, y - 6 * FINE)) / 12;
       const g = Math.hypot(gx, gy);
       if (g < 0.05) continue;
       T.hatch.push({ x, y, ux: -gx / g, uy: -gy / g, k: Math.min(1, g / 0.6), a: Math.min(1, h / m.H) });
@@ -447,9 +452,14 @@ function drawLocal() {
   ctx.font = `italic ${fs}px Literata, 'PT Serif', Georgia, serif`;
   // тесно (запад, восток) — подпись, налезающая на соседнюю, ждёт приближения
   const tboxes = [];
+  // «ты» с меткой — киноварью, слева от метки (рисуется ниже): подпись городка под них не ложится —
+  // городок на листе невелик, и она уходит под его нижнюю кромку
+  const meBox = p ? (() => { const q0 = 1 / Math.sqrt(zscale), px = lx(p.x), py = ly(p.y); return { x: px - 22 * q0, y: py - 8 * q0, w: 26 * q0, h: 15 * q0 }; })() : null;
   const put = (id, title) => {
     if (!mask) return;
-    const tx = MAPB.x + mask.cx[id], ty = MAPB.y + mask.cy[id] + fs * 0.35, tw = ctx.measureText(title).width;
+    const tx = MAPB.x + mask.cx[id], tw = ctx.measureText(title).width;
+    let ty = MAPB.y + mask.cy[id] + fs * 0.35;
+    if (id === 1 && meBox && tx - tw / 2 - 2 < meBox.x + meBox.w && tx + tw / 2 + 2 > meBox.x && ty - fs * 0.8 < meBox.y + meBox.h && ty + fs * 0.3 > meBox.y) ty = ly(TOWN.y1) + fs * 1.15;
     const b = { x: tx - tw / 2 - 2, y: ty - fs * 0.8, w: tw + 4, h: fs * 1.1 };
     if (tboxes.some(o => b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y)) return;
     tboxes.push(b);

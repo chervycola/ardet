@@ -88,7 +88,7 @@ import { initAudio, resumeAudio, startAmbient, playPickup, playClick, playDistan
 import { beyond, stepPozemka, drawBeyondWorld, clearings as beyondClearings, drawHorizon } from './world/beyond.js';
 import { initEditor } from './ui/editor.js';
 import { drawStreetSign } from './sprites/streetSign.js';
-import { TOWN, TS, CORE, RINGS, OFF, GEO, fromOldGeo, ringD, trailPoint, ringAt, inCore, loopBandAt } from './world/disc.js';
+import { TOWN, TS, CORE, RINGS, OFF, GEO, RING_WS, fromSave, sameMeasure, ringD, trailPoint, ringAt, inCore, loopBandAt } from './world/disc.js';
 import { SEGMENTS as EPOCHS } from './content/ulitsa_db.js';
 import { drawGroundMarks, setTissueBlockers, buildTissue, tissueThingsIn } from './render/ground.js';
 import { thingCaster } from './render/things.js';
@@ -272,14 +272,15 @@ try {
 const savedData = STREAM ? null : loadGame();   // стрим — чистый забег
 if (savedData) {
   if (savedData.player) {
-    // кольца стали просторнее (geo 2): прежнее место — по долям колец, городок от угла;
-    // а поля мира могли стать шире — сдвиг по разнице отступов (старые сейвы — 2300)
-    if (savedData.geo === GEO) {
-      const dOff = OFF - (savedData.off || OFF);
-      player.x = savedData.player.x + dOff; player.y = savedData.player.y + dOff;
-    } else {
-      const p = fromOldGeo(savedData.player.x, savedData.player.y, savedData.off || 2300);
-      player.x = p.x; player.y = p.y;
+    // сохранение помнит свою меру колец (geo, поле off, ширины ws): в другой мере место переносится
+    // по долям — та же доля кольца и своей стороны, городок от угла (world/disc.js fromSave)
+    const p = fromSave(savedData.player.x, savedData.player.y, savedData);
+    player.x = p.x; player.y = p.y;
+    // то, что лежит на земле по своим точкам (свои стоянки за огнём, надписи Шута), — туда же
+    if (!sameMeasure(savedData)) {
+      const mv = q => (q && Number.isFinite(q.x) && Number.isFinite(q.y) ? { ...q, ...fromSave(q.x, q.y, savedData) } : q);
+      if (Array.isArray(savedData.stands)) savedData.stands = savedData.stands.map(mv);
+      if (Array.isArray(savedData.graffiti)) savedData.graffiti = savedData.graffiti.map(mv);
     }
   }
   if (savedData.talkedTo) savedData.talkedTo.forEach(n => flags.talkedTo.add(n));
@@ -331,7 +332,7 @@ let wokeOnce = !!(savedData && savedData.woke);
 function saveData() {
   return {
   // из-под земли сохраняемся там, где спустился: заново спуститься — два шага
-  player: house.active ? doorOutside() : stage.active ? { x: STAGE_DOOR.x, y: STAGE_DOOR.y } : under.active && under.ret ? { x: under.ret.x, y: under.ret.y } : climb.on ? { x: climb.end.x, y: climb.end.y } : lie.on && lie.loc ? standOf(lie.loc) : boat.ride && PIERS[boat.ride.from] ? { ...PIERS[boat.ride.from].stand } : { x: player.x, y: player.y }, off: OFF, geo: GEO,
+  player: house.active ? doorOutside() : stage.active ? { x: STAGE_DOOR.x, y: STAGE_DOOR.y } : under.active && under.ret ? { x: under.ret.x, y: under.ret.y } : climb.on ? { x: climb.end.x, y: climb.end.y } : lie.on && lie.loc ? standOf(lie.loc) : boat.ride && PIERS[boat.ride.from] ? { ...PIERS[boat.ride.from].stand } : { x: player.x, y: player.y }, off: OFF, geo: GEO, ws: RING_WS,
   talkedTo: Array.from(flags.talkedTo),
   clock: worldClock(t),
   mail: saveMail(),
@@ -1963,12 +1964,14 @@ let lastNow = 0, acc = 0;
 // строка — в счёте стрима (?stream&perf), её читает харнесс
 const PERF = typeof location !== 'undefined' && /[?&]perf\b/.test(location.search);
 const PF = [];
+let BOOT_MS = 0;                               // от открытия страницы до первого кадра: загрузка и сборка мира
 function perfLine() {
   if (!PF.length) return '';
   const a = PF.slice().sort((x, y) => x - y), q = k => a[Math.min(a.length - 1, Math.floor(a.length * k))];
-  return `КАДР: медиана ${q(0.5).toFixed(1)} мс · 95% ${q(0.95).toFixed(1)} · 99% ${q(0.99).toFixed(1)} · макс ${a[a.length - 1].toFixed(1)} · дольше 16,7: ${PF.filter(v => v > 16.7).length} из ${PF.length}`;
+  return `КАДР: медиана ${q(0.5).toFixed(1)} мс · 95% ${q(0.95).toFixed(1)} · 99% ${q(0.99).toFixed(1)} · макс ${a[a.length - 1].toFixed(1)} · дольше 16,7: ${PF.filter(v => v > 16.7).length} из ${PF.length} · СТАРТ ${Math.round(BOOT_MS)} мс`;
 }
 function loop(now) {
+  if (PERF && !BOOT_MS) BOOT_MS = performance.now();
   requestAnimationFrame(loop);
   const pf0 = PERF ? performance.now() : 0;
   if (typeof now !== 'number') now = performance.now();

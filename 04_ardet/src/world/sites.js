@@ -16,7 +16,7 @@ import { SEGMENTS } from '../content/ulitsa_db.js';
 import { ARCH_BY_RING } from '../sprites/arch/index.js';
 import { ARCH_IDS } from '../content/arch_ids.js';
 import { PLACES, SIGN_PLACES } from '../content/places.js';
-import { TOWN, warpedDist, townDist, trailPoint } from './disc.js';
+import { TOWN, warpedDist, townDist, trailPoint, toBase, rk } from './disc.js';
 import { SIDE_ORDER, sectorSpan, sectorPoint, sectorPointFast, sectorFrac, geoA, yearR, ringDepth, features, nearestIn, summitNear, cellAt, RING_YEARS, A_MIN, A_MAX, R_MIN, R_MAX } from './geoplace.js';
 import { scoreOf } from './pilot.js';
 
@@ -97,11 +97,12 @@ function snap(S) {
     const p = { x: q.x + dx / L * off, y: q.y + dy / L * off };
     const ar = toAR(S.side, p.x, p.y, S.ring); putAR(S, ar.a, ar.r);
   };
-  if (T.has('river') || T.has('shore')) { const q = nearestIn(F.river, S.cell, S.x, S.y, 1200); if (q) { bank(q, 125); S.by = 'river'; return; } }
-  if (T.has('rail') || T.has('arc')) { const q = nearestIn(F.arcs, S.cell, S.x, S.y, 1000); if (q) { bank(q, 95); S.by = 'arc'; return; } }
+  // как далеко место идёт к своей местности — в долю клетки: кольца шире — и поиск шире (rk)
+  if (T.has('river') || T.has('shore')) { const q = nearestIn(F.river, S.cell, S.x, S.y, rk(1200)); if (q) { bank(q, 125); S.by = 'river'; return; } }
+  if (T.has('rail') || T.has('arc')) { const q = nearestIn(F.arcs, S.cell, S.x, S.y, rk(1000)); if (q) { bank(q, 95); S.by = 'arc'; return; } }
   if (T.has('pass') || T.has('frontier') || T.has('crossroads')) {
     const p = roadPt(S.side, S.x, S.y);
-    if (p && Math.hypot(p.x - S.x, p.y - S.y) < 1100) { bank(p, ROAD_BANK); S.by = 'road'; return; }
+    if (p && Math.hypot(p.x - S.x, p.y - S.y) < rk(1100)) { bank(p, ROAD_BANK); S.by = 'road'; return; }
   }
   if (T.has('hill')) { const s = summitNear(S.x, S.y, 260, S.cell); const ar = toAR(S.side, s.x, s.y, S.ring); putAR(S, ar.a, ar.r); S.by = 'hill'; return; }
   if (T.has('seam')) { putAR(S, S.a < 0.5 ? A_MIN + 0.02 : A_MAX - 0.02, S.r); S.by = 'seam'; }
@@ -152,11 +153,12 @@ export function buildSites() {
     for (const it of rest) {
       it.proto = it.rec && it.rec.p && !/вымысел|серия|обобщ/i.test(it.rec.p) ? it.rec.p.toLowerCase().split(/[,(:;«]/)[0].trim() : null;
       it.pt = it.ka != null ? sectorPoint(side, it.ka, ringDepth(n, it.kr ?? 0.5)) : null;
+      it.pb = it.pt && toBase(it.pt.x, it.pt.y);                     // «близко на карте» меряется мерой варианта Б: кто был одним местом, тем и остаётся
     }
     for (let i = 0; i < rest.length; i++) for (let j = i + 1; j < rest.length; j++) {
       const A = rest[i], B = rest[j];
       if (A.proto && A.proto === B.proto) { join(A, B); continue; }
-      if (A.pt && B.pt && Math.hypot(A.pt.x - B.pt.x, A.pt.y - B.pt.y) < 170) join(A, B);
+      if (A.pb && B.pb && Math.hypot(A.pb.x - B.pb.x, A.pb.y - B.pb.y) < 170) join(A, B);
     }
     // без места на карте (обобщение, вымысел) — посёлком своего склада: деревня к деревне, стойбище к стойбищу
     for (const cl of ['village', 'camp', 'town']) {
@@ -197,7 +199,7 @@ export function buildSites() {
       for (let a = 0.1; a <= 0.901; a += 0.04) for (const r of rs) {
         const p = sectorPointFast(side, a, ringDepth(n, Math.max(R_MIN, Math.min(R_MAX, r))));
         if (cellAt(p.x, p.y) !== c) continue;
-        let m = Math.min(1600, roadDist(side, p.x, p.y) * 1.4);
+        let m = Math.min(rk(1600), roadDist(side, p.x, p.y) * 1.4);
         for (const o of known) m = Math.min(m, Math.hypot(o.x - p.x, o.y - p.y));
         const v = m + hs(S.cell + a + r) * 30;
         if (v > bv) { bv = v; best = { a, r }; }

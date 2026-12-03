@@ -30,21 +30,40 @@ export function makeBlock(W, H, boxes, pad = 10, roads = [], r = 10) {
   sealPockets(g, gw, gh);
   return { g, gw, gh };
 }
-// заливка от краёв мира: свободное, до чего не дойти, — занято
+// свободное, до чего от краёв мира не дойти, — занято. Счёт — прогонами по строкам: свободные прогоны
+// соседних строк сшиваются, прогон без пути к краю мира закрашивается. Итог тот же, что у заливки по
+// клеткам, но мир почти весь пуст — и прогонов в сотни раз меньше, чем клеток
 function sealPockets(g, gw, gh) {
-  const seen = new Uint8Array(gw * gh), q = new Int32Array(gw * gh);
-  let qh = 0, qt = 0;
-  const push = v => { if (!seen[v] && g[v] !== BLOCK) { seen[v] = 1; q[qt++] = v; } };
-  for (let i = 0; i < gw; i++) { push(i); push((gh - 1) * gw + i); }
-  for (let j = 0; j < gh; j++) { push(j * gw); push(j * gw + gw - 1); }
-  while (qh < qt) {
-    const v = q[qh++], i = v % gw, j = (v / gw) | 0;
-    if (i > 0) push(v - 1);
-    if (i < gw - 1) push(v + 1);
-    if (j > 0) push(v - gw);
-    if (j < gh - 1) push(v + gw);
+  let cap = 4096, S = new Int32Array(cap), E = new Int32Array(cap), n = 0;
+  const row0 = new Int32Array(gh + 1);
+  for (let j = 0; j < gh; j++) {
+    row0[j] = n;
+    const row = g.subarray(j * gw, (j + 1) * gw);
+    let i = 0;
+    while (i < gw) {
+      if (row[i] === BLOCK) { i++; continue; }
+      let e = row.indexOf(BLOCK, i);
+      if (e < 0) e = gw;
+      if (n === cap) { cap *= 2; const s2 = new Int32Array(cap), e2 = new Int32Array(cap); s2.set(S); e2.set(E); S = s2; E = e2; }
+      S[n] = i; E[n] = e; n++;
+      i = e;
+    }
   }
-  for (let v = 0; v < g.length; v++) if (!seen[v] && g[v] !== BLOCK) g[v] = BLOCK;
+  row0[gh] = n;
+  const par = new Int32Array(n);
+  for (let k = 0; k < n; k++) par[k] = k;
+  const find = k => { while (par[k] !== k) { par[k] = par[par[k]]; k = par[k]; } return k; };
+  for (let j = 1; j < gh; j++) {                                    // прогоны строки j и строки над ней: перекрылись по x — одно
+    let a = row0[j - 1], b = row0[j];
+    const a1 = row0[j], b1 = row0[j + 1];
+    while (a < a1 && b < b1) {
+      if (S[a] < E[b] && S[b] < E[a]) { const ra = find(a), rb = find(b); if (ra !== rb) par[rb] = ra; }
+      if (E[a] < E[b]) a++; else b++;
+    }
+  }
+  const open = new Uint8Array(n);                                   // корень связан с краем мира
+  for (let j = 0; j < gh; j++) for (let k = row0[j]; k < row0[j + 1]; k++) if (j === 0 || j === gh - 1 || S[k] === 0 || E[k] === gw) open[find(k)] = 1;
+  for (let j = 0; j < gh; j++) for (let k = row0[j]; k < row0[j + 1]; k++) if (!open[find(k)]) g.fill(BLOCK, j * gw + S[k], j * gw + E[k]);
 }
 const cellAt = (B, x, y) => {
   const i = Math.floor(x / CELL), j = Math.floor(y / CELL);

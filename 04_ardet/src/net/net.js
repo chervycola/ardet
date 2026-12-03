@@ -19,7 +19,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { localTransport } from './local.js';
 import { supabaseTransport } from './supabase.js';
 import { clean, dirty, SAY_MAX, NOTE_MAX } from './filter.js';
-import { fromOldGeo, toOldGeo, RINGS_D, warpedDist } from '../world/disc.js';
+import { fromOldGeo, toOldGeo, fromBase, toBase, RING_K, RINGS_D, warpedDist } from '../world/disc.js';
 import { putNetStands, standsBox, markOwn } from '../world/stands.js';
 import { cutOf } from '../sprites/player.js';
 import { isCut } from '../sprites/wardrobe.js';
@@ -32,6 +32,22 @@ const lookOf = c => (isCut(c) ? c : undefined);
 // со сдвигом по x — прежние клиенты их не видят и не путают; прежние записки ищутся
 // по своим координатам и переносятся так же, как сохранения (fromOldGeo)
 const NOTE_X = 1e6;
+// По проводу точки поверхности ходят в мере варианта Б (world/disc.js): её знают база (глубину и срок
+// стоянки она считает от кромки городка этой меры — server/stands.sql) и прежние клиенты. У себя — в
+// нынешней мере: кольца шире — та же доля кольца и своей стороны. При RING_K = 1 перенос — та же точка.
+// Под землёй и в доме свои координаты — их не трогаем
+const SAME = RING_K === 1;
+const wireIn = (o, dx = 0) => { if (SAME) return dx ? { ...o, x: o.x - dx } : o; const p = fromBase(o.x - dx, o.y); return { ...o, x: p.x, y: p.y }; };
+const wireOut = (o, dx = 0) => { if (SAME) return dx ? { ...o, x: o.x + dx } : o; const p = toBase(o.x, o.y); return { ...o, x: Math.round(p.x) + dx, y: Math.round(p.y) }; };
+function baseBox(b) {
+  if (SAME) return b;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const fx of [0, 0.5, 1]) for (const fy of [0, 0.5, 1]) {
+    const p = toBase(b.x0 + (b.x1 - b.x0) * fx, b.y0 + (b.y1 - b.y0) * fy);
+    x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+  }
+  return { ...b, x0: Math.floor(x0) - 20, y0: Math.floor(y0) - 20, x1: Math.ceil(x1) + 20, y1: Math.ceil(y1) + 20 };
+}
 function oldBox(b) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const fx of [0, 0.5, 1]) for (const fy of [0, 0.5, 1]) {
@@ -77,6 +93,7 @@ export async function startNet(T = null) {
   try { for (const k of JSON.parse(localStorage.getItem(MUTE_KEY) || '[]')) net.muted.add(k); } catch (e) {}
   try { for (const k of JSON.parse(localStorage.getItem(GONE_KEY) || '[]')) net.gone.add(k); } catch (e) {}
   net.T.on('pos', m => {
+    if (m.layer === 'surface') m = wireIn(m);
     const o = net.others.get(m.id);
     const cut = lookOf(m.cut), face = FACES.includes(m.face) ? m.face : undefined;   // чужой клиент мог прислать что угодно
     if (!o) { net.others.set(m.id, { x: m.x, y: m.y, tx: m.x, ty: m.y, rx: m.x, ry: m.y, vx: 0, vy: 0, layer: m.layer, dir: m.dir || 1, moving: !!m.moving, look: !!m.look, sit: m.sit ? 1 : 0, sitK: m.sit ? 1 : 0, cut, face, heard: net.t }); return; }
@@ -96,6 +113,7 @@ export async function startNet(T = null) {
   // рядом оставили записку — видна сразу, не дожидаясь подгрузки; правила те же, что у базы:
   // раз в минуту и у ног того, кто оставил (чужой клиент мог бы слать что угодно)
   net.T.on('note', m => {
+    m = wireIn(m);
     const o = net.others.get(m.id), text = clean(m.text, NOTE_MAX);
     if (!o || o.layer !== 'surface' || !text || m.nid == null || net.gone.has(m.nid) || net.notes.has(m.nid)) return;
     if (net.t - (o.notedAt ?? -1e9) < NOTE_GAP || Math.hypot(m.x - o.x, m.y - o.y) > 40) return;
@@ -121,7 +139,7 @@ export function stepNet(p, layer) {
   // весть — когда сдвинулся с посланной точки; встал или пошёл — сразу; стоишь — изредка: «я тут»
   const S = net.sentPos, gap = net.t - net.sent;
   const turned = S && (S.moving !== me.moving || S.look !== me.look || S.sit !== me.sit || S.cut !== me.cut || S.face !== me.face), moved = !S || S.layer !== layer || Math.hypot(me.x - S.x, me.y - S.y) > 1;
-  if ((moved && gap >= SEND_EVERY) || (turned && gap >= 4) || gap >= IDLE_EVERY) { net.T.sendPos(me); net.sent = net.t; net.sentPos = me; }
+  if ((moved && gap >= SEND_EVERY) || (turned && gap >= 4) || gap >= IDLE_EVERY) { net.T.sendPos(layer === 'surface' ? wireOut(me) : me); net.sent = net.t; net.sentPos = me; }
   net.last = me;
   for (const [k, o] of net.others) {
     if (net.t - o.heard > LOST) { net.others.delete(k); continue; }
@@ -138,7 +156,7 @@ export function stepNet(p, layer) {
 async function fetchStands(me) {
   net.standsFetching = true;
   net.standsAt = { x: me.x, y: me.y, t: net.t };
-  try { putNetStands(await net.T.standsIn(standsBox(me.x, me.y, FETCH_R)), me, 2 * FETCH_R); } catch (e) {}
+  try { putNetStands((await net.T.standsIn(baseBox(standsBox(me.x, me.y, FETCH_R))) || []).map(q => (q && Number.isFinite(q.x) && Number.isFinite(q.y) ? wireIn(q) : q)), me, 2 * FETCH_R); } catch (e) {}
   net.standsFetching = false;
 }
 // своя стоянка — в базу; продлённая базой — та же, с её сроком. После падения — когда база
@@ -148,22 +166,24 @@ const FALL_WAIT = 8000;
 export async function netLeaveStand(s) {
   if (!net.on || !net.T.addStand) return { error: 'off' };
   if (fallP) { let t; await Promise.race([fallP, new Promise(r => { t = setTimeout(r, FALL_WAIT); })]); clearTimeout(t); }   // повисла — не ждать вечно
-  const r = await net.T.addStand(s);
+  const r0 = await net.T.addStand(wireOut(s));
+  const r = r0 && !r0.error && Number.isFinite(r0.x) && Number.isFinite(r0.y) ? wireIn(r0) : r0;
   if (r && !r.error) { putNetStands([r]); markOwn(r); }   // своя ли — по слову базы
   return r || { error: 'net' };
 }
 // упал (предложение суда): база вдвое сокращает срок стоянок, где ты стоял последним, на этой стороне
 export function netStandFall(x, y) {
   if (!net.on || !net.T.standFall) return;
-  const p = fallP = Promise.resolve(net.T.standFall({ x, y })).catch(() => {}).then(() => { if (fallP === p) fallP = null; });
+  const p = fallP = Promise.resolve(net.T.standFall(wireOut({ x, y }))).catch(() => {}).then(() => { if (fallP === p) fallP = null; });
 }
 async function fetchNotes(me) {
   net.fetching = true;
   net.fetched = { x: me.x, y: me.y, t: net.t };
   const b = { x0: me.x - FETCH_R, x1: me.x + FETCH_R, y0: me.y - FETCH_R, y1: me.y + FETCH_R };
-  const fresh = await net.T.notesIn({ layer: 'surface', ...b, x0: b.x0 + NOTE_X, x1: b.x1 + NOTE_X });
+  const wb = baseBox(b);
+  const fresh = await net.T.notesIn({ layer: 'surface', ...wb, x0: wb.x0 + NOTE_X, x1: wb.x1 + NOTE_X });
   const old = await net.T.notesIn({ layer: 'surface', ...oldBox(b) });
-  const list = [...fresh.map(n => ({ ...n, x: n.x - NOTE_X })),
+  const list = [...fresh.map(n => wireIn(n, NOTE_X)).filter(n => SAME || (n.x > b.x0 && n.x < b.x1 && n.y > b.y0 && n.y < b.y1)),
     ...old.filter(n => n.x < NOTE_X / 2).map(n => ({ ...n, ...fromOldGeo(n.x, n.y) })).filter(n => n.x > b.x0 && n.x < b.x1 && n.y > b.y0 && n.y < b.y1)];
   for (const [id, n] of net.notes) if (Math.abs(n.x - me.x) > 2 * FETCH_R || Math.abs(n.y - me.y) > 2 * FETCH_R) net.notes.delete(id);   // далёкие — забыть: вернёшься — подгрузятся
   for (const n of list) if (!net.gone.has(n.id)) net.notes.set(n.id, { ...net.notes.get(n.id), ...n, text: clean(n.text, NOTE_MAX), mine: n.author === net.T.uid });
@@ -189,12 +209,12 @@ export async function netLeaveNote(text) {
   if (dirty(text) || s.includes('█')) return { error: 'dirty' };
   if (net.t - net.notedAt < NOTE_GAP) return { error: 'soon' };
   const at = { x: net.last.x, y: net.last.y + 4 };
-  const r0 = await net.T.addNote({ x: at.x + NOTE_X, y: at.y, layer: 'surface', text: s });
+  const r0 = await net.T.addNote({ ...wireOut(at, NOTE_X), layer: 'surface', text: s });
   if (r0.error) return r0;
-  const r = { ...r0, x: r0.x - NOTE_X };
+  const r = wireIn(r0, NOTE_X);
   net.notedAt = net.t;
   net.notes.set(r.id, { ...r, text: s, mine: true });
-  if (net.T.sendNote) net.T.sendNote({ nid: r.id, ...at, text: s });   // тем, кто рядом, — сразу
+  if (net.T.sendNote) net.T.sendNote({ nid: r.id, ...wireOut(at), text: s });   // тем, кто рядом, — сразу
   return r;
 }
 // заверить / пожаловаться: по разу на записку; своя — нельзя

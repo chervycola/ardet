@@ -39,9 +39,14 @@ function fakeCtx() {
 }
 
 const results = [];
+// проверка с ожиданием внутри (async) возвращает обещание — её зовут через await, иначе отказ не попал бы в счёт
 function test(name, fn) {
-  try { fn(); results.push({ name, status: 'pass' }); }
-  catch (e) { results.push({ name, status: 'fail', msg: e.message, stack: e.stack }); }
+  const fail = e => { results.push({ name, status: 'fail', msg: e.message, stack: e.stack }); };
+  try {
+    const r = fn();
+    if (r && typeof r.then === 'function') return r.then(() => { results.push({ name, status: 'pass' }); }, fail);
+    results.push({ name, status: 'pass' });
+  } catch (e) { fail(e); }
 }
 function assert(c, m) { if (!c) throw new Error(m || 'assertion failed'); }
 function eq(a, b, m) { if (a !== b) throw new Error((m||'eq')+`: ${a} !== ${b}`); }
@@ -167,7 +172,7 @@ test('potemkin: все швы — непустые строки, у каждог
   eq(withSeam.length, signSeams, 'каждая табличка со швом стала подделкой в мире');
 });
 
-test('potemkin: взгляд поднимается с порога шва и спадает плавно, как проявленность; тихой вещи он снимает тень', async () => {
+await test('potemkin: взгляд поднимается с порога шва и спадает плавно, как проявленность; тихой вещи он снимает тень', async () => {
   P._reset(); run(near, P.STILL_DELAY + 1);
   assert(P.gaze() === 0 || P.gaze() <= P.RISE + 1e-9, 'до порога взгляда нет');
   run(near, 90);

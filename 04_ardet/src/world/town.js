@@ -12,7 +12,7 @@
 import { addLine, onArtery, shapeLine, lines } from './arteries.js';
 import { townZoneOf, townWarp, townEdge } from './relief.js';
 import { locations } from './locations.js';
-import { TOWN, TS, oldPt, oldX, oldY, trailPoint } from './disc.js';
+import { TOWN, TS, oldPt, oldX, oldY, trailPoint, SHIFT } from './disc.js';
 import { TOWN_PATHS } from './townPaths.js';
 
 // Линии ниже проложены руками в прежней раскладке городка (поле 3150, 3000×1640);
@@ -201,7 +201,7 @@ export function routePaths(bed) {
   const gates = [...['north', 'south', 'east', 'west'].map(s => trailPoint(s, 0)), { x: TOWN.x1, y: TOWN.y0 }];
   const cost = new Float32Array(N), ZC = [1.2, 1.8, 1, 1.1, 1];
   for (let j = 0; j < H; j += 3) for (let i = 0; i < W; i += 3) {            // зона — по блокам 24×24; кочки, лужи, бурьян — пятнами дороже
-    const x = X0 + (i + 1.5) * PG, y = Y0 + (j + 1.5) * PG, [wx, wy] = townWarp(x, y), c = ZC[townZoneOf(x + wx, y + wy)] * (0.7 + 0.7 * vq(x / 72, y / 72, 61));
+    const x = X0 + (i + 1.5) * PG, y = Y0 + (j + 1.5) * PG, [wx, wy] = townWarp(x, y), c = ZC[townZoneOf(x + wx, y + wy)] * (0.7 + 0.7 * vq((x - SHIFT) / 72, (y - SHIFT) / 72, 61));   // шум — в отсчёте меры варианта Б (disc.js SHIFT)
     for (let jj = j; jj < Math.min(H, j + 3); jj++) for (let ii = i; ii < Math.min(W, i + 3); ii++) cost[jj * W + ii] = c;
   }
   for (let k = 0; k < N; k++) {                                              // вал — только у кромки, в проходах открыт
@@ -328,13 +328,13 @@ function buildToxic() {
   const LB = locations.map(l => ({ x0: l.x - 16, y0: l.y - 12, x1: l.x + l.w + 16, y1: l.y + l.h + 16 }));
   const cands = [];
   for (let y = TOWN.y0 + 1160 * TS; y < TOWN.y1 - 40; y += 36) for (let x = TOWN.x0 + 60; x < TOWN.x1 - 60; x += 36) {
-    const px = x + (hq(x, y, 71) - 0.5) * 30, py = y + (hq(x, y, 73) - 0.5) * 24;
-    cands.push({ x: Math.round(px), y: Math.round(py), v: vq(px / 170, py / 90, 75) });
+    const px = x + (hq(x - SHIFT, y - SHIFT, 71) - 0.5) * 30, py = y + (hq(x - SHIFT, y - SHIFT, 73) - 0.5) * 24;   // разброс — в отсчёте меры варианта Б
+    cands.push({ x: Math.round(px), y: Math.round(py), v: vq((px - SHIFT) / 170, (py - SHIFT) / 90, 75) });
   }
   cands.sort((a, b) => b.v - a.v);
   for (const c of cands) {
     if (PUDDLES.length >= 18) break;
-    const r = 9 + Math.round(hq(c.x, c.y, 77) * 11);
+    const r = 9 + Math.round(hq(c.x - SHIFT, c.y - SHIFT, 77) * 11);
     if (!inToxic(c.x - r, c.y) || !inToxic(c.x + r, c.y) || onArtery(c.x, c.y, r + 6)) continue;
     if (LB.some(b => c.x + r > b.x0 && c.x - r < b.x1 && c.y + r * 0.5 > b.y0 && c.y - r * 0.5 < b.y1)) continue;
     if (PUDDLES.some(p => Math.hypot(p.x - c.x, (p.y - c.y) * 1.6) < 150 * TS)) continue;
@@ -365,7 +365,9 @@ export function buildTown() {
   let best = null;
   for (const p of L.pts) if (!best || Math.abs(p.y - (BRIDGE.gy - 3)) < Math.abs(best.y - (BRIDGE.gy - 3))) best = p;
   BRIDGE.x = Math.round(best.x);
-  layPaths(pathsFit(TOWN_PATHS) ? TOWN_PATHS : routePaths(L));   // тропы: запечённые, а если места сдвинулись — заново
+  // тропы: запечённые (в мере варианта Б — городок сдвигается целиком), а если места сдвинулись — заново
+  const baked = SHIFT ? TOWN_PATHS.map(([id, st, pts]) => [id, st, pts.map(([x, y]) => [x + SHIFT, y + SHIFT])]) : TOWN_PATHS;
+  layPaths(pathsFit(baked) ? baked : routePaths(L));
   buildToxic();
   return L;
 }

@@ -13,7 +13,7 @@
 // граница резкая, без растра («швы по кромкам без фейдов»).
 // Только для рисунка: логика колец (ringAt) прежняя — постройки стоят там же.
 // ═══════════════════════════════════════
-import { TOWN, TS, OLD_OFF, RINGS_D, FIRE_W, townDist, warpedDist, trailPoint, ringOfD, ringFrac } from './disc.js';
+import { TOWN, TS, OLD_OFF, RINGS_D, FIRE_W, SHIFT, townDist, warpedDist, trailPoint, ringOfD, ringFrac } from './disc.js';
 // городок нарисован в прежней раскладке (×1,25 от угла): его шумы — там же, размах — ×1,25
 const oldTX = x => OLD_OFF + (x - TOWN.x0) / TS, oldTY = y => OLD_OFF + (y - TOWN.y0) / TS;
 
@@ -120,7 +120,8 @@ export function townEdge(x, y) {
 
 // высота без выравнивания под дворами
 export function heightRaw(x, y) {
-  const base = 0.66 * vn(x / 240, y / 120, 1) + 0.29 * vn(x / 95, y / 48, 2) + 0.05 * vn(x / 34, y / 17, 5);
+  const X = x - SHIFT, Y = y - SHIFT;      // шум — в отсчёте меры варианта Б (disc.js): городок при любой ширине колец лежит на той же земле
+  const base = 0.66 * vn(X / 240, Y / 120, 1) + 0.29 * vn(X / 95, Y / 48, 2) + 0.05 * vn(X / 34, Y / 17, 5);
   let h = 60 * base;
   const d = townDist(x, y), te = townEdge(x, y);
   if (d <= 0) return 30 + (h - 30) * 0.4 + rampartAt(x, y, te);   // городок почти ровный; вал — по живой кромке
@@ -128,20 +129,20 @@ export function heightRaw(x, y) {
   const W = weights(x + ox, y + oy);
   const k = sm(0, 220, d), ring = ringFrac(d);                      // от кромки городка формы набирают силу
   if (W.s > 0.01) {                                                // юг: дюны — гребни вдоль, ветвятся; полями
-    const r = 1 - Math.abs(2 * vn(x / 130, y / 16, 6) - 1);         // острый гребень, вытянут по x
-    const r2 = 1 - Math.abs(2 * vn(x / 60, y / 9, 16) - 1);
-    const field = sm(0.3, 0.62, vn(x / 420, y / 210, 26));          // дюны полями, между ними — ровный песок
+    const r = 1 - Math.abs(2 * vn(X / 130, Y / 16, 6) - 1);         // острый гребень, вытянут по x
+    const r2 = 1 - Math.abs(2 * vn(X / 60, Y / 9, 16) - 1);
+    const field = sm(0.3, 0.62, vn(X / 420, Y / 210, 26));          // дюны полями, между ними — ровный песок
     h += W.s * k * field * (6 + 2.2 * Math.min(9, ring)) * (r * r * 0.8 + r2 * r2 * 0.25);
   }
   if (W.n > 0.01) {                                                // север: морены, гребни острые
-    const r = 1 - Math.abs(2 * vn(x / 150, y / 75, 7) - 1);
+    const r = 1 - Math.abs(2 * vn(X / 150, Y / 75, 7) - 1);
     h += W.n * k * 34 * r * r * r;
   }
   if (W.e > 0.01) {                                                // восток: террасы, у ступени обрыв
     const st = 11, q = h / st, f = q - Math.floor(q);
     h += W.e * k * ((Math.floor(q) + sm(0.72, 1, f)) * st - h);
   }
-  if (W.w > 0.01) h += W.w * k * 34 * vn(x / 300, y / 150, 9);    // запад: высокие холмы
+  if (W.w > 0.01) h += W.w * k * 34 * vn(X / 300, Y / 150, 9);    // запад: высокие холмы
   if (W.p > 0.01) h += W.p * k * (-0.55 * (h - 30) + kurgans(x, y));   // равнина: степь и курганы
   return h + rampartAt(x, y, te) - (carve ? carve(x, y) : 0);        // река промыла себе долину
 }

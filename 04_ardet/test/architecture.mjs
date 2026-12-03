@@ -620,34 +620,42 @@ test('пожары §9 (Сан-Франциско, Лос-Анджелес) — 
 
 // ═══ ТЁПЛЫЕ ПЯТНА: в кадре ансамбля не больше трёх (ART_BIBLE §01) ═══
 {
-  // пятна свечи в рисунке — без холста: записываем прямоугольники цветом свечи
-  // (как render/archlights.js candleSpots: четыре мгновения и одно ночное, близкие — одно пятно)
-  const CANDLE = '#e28a3a', SPOTS = new Map();
-  const SKY = await imp('world/sky.js');
-  const NIGHT_T = (() => { for (let t = 0; t < SKY.DAY_LEN; t += 300) if (SKY.skyAt(SKY.phaseAt(t)).name === 'ночь') return t; })();
-  const spotsOf = (draw, w, h) => {
-    if (SPOTS.has(draw)) return SPOTS.get(draw);
-    const rects = [], c = fakeCtx();
-    c.fillRect = (x, y, ww, hh) => { if (String(c.fillStyle).toLowerCase() === CANDLE && c.globalAlpha > 0.78) rects.push([x, y, ww, hh]); };
-    for (const t of [0, 37, 100, 211, NIGHT_T]) { try { draw(c, 0, 0, t); } catch (e) { break; } }   // окно, что горит только ночью, — тоже пятно
-    // склейка по касанию (в 3 точках — одно пятно; у крупной доминанты — в 3 точках исходного рисунка), центр — по площади
-    let cl = [];
-    const G = 3 * (draw.grand || 1);
-    for (const [x, y, ww, hh] of rects) {
-      const k = { x0: x, y0: y, x1: x + ww, y1: y + hh, sx: (x + ww / 2) * ww * hh, sy: (y + hh / 2) * ww * hh, a: ww * hh };
-      const near = cl.filter(q => q.x0 - G <= k.x1 && k.x0 <= q.x1 + G && q.y0 - G <= k.y1 && k.y0 <= q.y1 + G);
-      for (const q of near) { k.x0 = Math.min(k.x0, q.x0); k.y0 = Math.min(k.y0, q.y0); k.x1 = Math.max(k.x1, q.x1); k.y1 = Math.max(k.y1, q.y1); k.sx += q.sx; k.sy += q.sy; k.a += q.a; }
-      cl = cl.filter(q => !near.includes(q)).concat(k);
+  // пятна свечи в рисунке — без холста: прямоугольники цветом свечи (как render/archlights.js candleSpots
+  // по точкам холста: четыре мгновения и одно ночное, близкие — одно пятно). Считает сама игра
+  // (render/things.js warmSpots): по ним двор решает, вставать ли вещи с огнём, — проверка сверяет канон
+  // теми же пятнами
+  const { warmSpots } = await imp('render/things.js');
+  const spotsOf = draw => warmSpots(draw);
+  // окна построек игра берёт из запечённой описи (content/arch_warm.js): на старте их не считают
+  const { ARCH_WARM } = await imp('content/arch_warm.js');
+  const { archWarmSpots } = await imp('render/archground.js');
+  const fsW = await import('fs'), DSCW = await imp('world/disc.js');
+  test('тёплые окна построек: запечённая опись совпадает с рисунками (иначе — ARCH_WARM_WRITE=1 node test/architecture.mjs)', () => {
+    // рисунок постройки чуть зависит от места, где она стоит (у «города-сот» огонёк ложится по-разному):
+    // опись запечена под ширину колец по умолчанию и сверяется при ней; при пробной (ARDET_RINGS) — нет
+    if (DSCW.RING_TRIAL) return;
+    const fresh = {};
+    for (const l of locations) {
+      if (!l.archDraw) continue;
+      const sp = spotsOf(l.archDraw).map(q => [Math.round(q.dx * 10) / 10, Math.round(q.dy * 10) / 10]);
+      if (sp.length) fresh[l.id] = sp;
     }
-    const out = cl.filter(q => q.a > 0).map(q => ({ dx: q.sx / q.a, dy: q.sy / q.a }));
-    SPOTS.set(draw, out);
-    return out;
-  };
+    const ids = Object.keys(fresh).sort((a, b) => +a.slice(3) - +b.slice(3));
+    const body = ids.map(id => `  ${id}: ${JSON.stringify(fresh[id])},`).join('\n');
+    const same = JSON.stringify(ids.map(id => [id, fresh[id]])) === JSON.stringify(Object.keys(ARCH_WARM).map(id => [id, ARCH_WARM[id]]));
+    if (!same && process.env.ARCH_WARM_WRITE) {
+      const url = new URL('../src/content/arch_warm.js', import.meta.url), src = fsW.readFileSync(url, 'utf8');
+      fsW.writeFileSync(url, src.slice(0, src.indexOf('export const ARCH_WARM')) + `export const ARCH_WARM = {\n${body}\n};\n`);
+      console.log(`  запечено построек с тёплыми окнами: ${ids.length}`);
+      return;
+    }
+    assert(same, 'опись тёплых окон устарела: ARCH_WARM_WRITE=1 node test/architecture.mjs');
+  });
   test('тёплые пятна: в любом кадре колец (640×360) — окна, утварь, огни доминант и мест — не больше трёх', () => {
     const src = [];
     for (const l of locations) {
       if (!l.archDraw || l.quiet) continue;
-      for (const s of spotsOf(l.archDraw, l.w, l.h)) {
+      for (const s of archWarmSpots(l)) {
         if (l.archLight && Math.abs(s.dx - (l.archLight.dx || 0)) < 6 && Math.abs(s.dy - l.archLight.dy) < 6) continue;
         src.push({ x: l.archX + (l.archFlip ? -s.dx : s.dx), y: l.archGy + s.dy, who: l.name });
       }

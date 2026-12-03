@@ -11,13 +11,14 @@
 // Рисунок — плоско сбоку, нос по ходу; корпус — за фигурой, ближний борт — перед ней; за
 // кормой расходятся круги.
 // ═══════════════════════════════════════
-import { PIERS } from './lake.js';
+import { PIERS, AT } from './lake.js';
 
 export const STROKE = 150;                   // гребок — раз в две с половиной секунды
 export const BASE = 0.28;                    // ход на толчке (точек за кадр); средний — около 0,23: с берега на берег — три минуты с лишним
 export const boat = { ride: null, last: null, rings: [], t: 0 };
 
-// озёрные точки пути (вода, в стороне от островов и берега)
+// озёрные точки пути (вода, в стороне от островов и берега) — в мере варианта Б: озеро переезжает
+// целиком (world/lake.js placeLake, сдвиг AT) — точки пути вместе с ним
 const WP = {
   e1: [8560, 2700], n1: [8480, 2560], n2: [8300, 2470], n3: [8050, 2440], bay: [7800, 2400],
   w1: [7720, 2620], w2: [7760, 2780], s1: [7600, 2900], s2: [7430, 2930], s3: [7250, 2870], neck: [7110, 2720], w3: [6950, 2700],
@@ -26,7 +27,7 @@ const WP = {
 const SCENIC = ['e1', 'n1', 'n2', 'n3', 'bay', 'w1', 'w2', 's1', 's2', 's3', 'neck', 'w3'];
 function waypoints(from, to) {
   const d = k => (k === 'east' ? PIERS.east.dock : k === 'west' ? PIERS.west.dock : PIERS.isle.dock);
-  const P = k => (WP[k] ? { x: WP[k][0], y: WP[k][1] } : { x: d(k).x, y: d(k).y });
+  const P = k => (WP[k] ? { x: WP[k][0] + AT.dx, y: WP[k][1] + AT.dy } : { x: d(k).x, y: d(k).y });
   let names;
   if (from === 'east' && to === 'west') names = ['east', ...SCENIC, 'west'];
   else if (from === 'west' && to === 'east') names = ['west', ...SCENIC.slice().reverse(), 'east'];

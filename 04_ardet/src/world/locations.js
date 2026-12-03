@@ -154,6 +154,9 @@ import { buildEnsembles, archLocations } from './architecture.js';
 const ARCH = buildEnsembles(locations.filter(l => l.streetForm));
 locations.push(...archLocations(ARCH.buildings));
 export const archEnsembles = ARCH.ensembles;
+// каньоны — к своим постройкам (отель «Бездна», застава на перевале), где бы раскладка их ни поставила
+import { placeLandforms } from './landforms.js';
+placeLandforms(locations);
 
 // капча у ворот: южная тропа, край городка
 import { captchaLocation } from './captcha.js';
@@ -252,7 +255,7 @@ buildClauses(locations);
 // Тёплое озеро (world/lake.js): мостки, водозабор на острове, сброс у завода, щит, родник — до
 // прохода глубины: клетка держит свои пятнадцать позиций, в тень уходит дальняя табличка, а не вода
 import { buildLake, buildProps } from './lake.js';
-locations.push(...buildLake());
+locations.push(...buildLake(locations));          // озеро встаёт у градирни, где бы та ни стояла (lake.js placeLake)
 buildProps();
 // путевая веха канала «странник — терминал» (world/dispatch.js): к востоку от поезда, за изгородью
 import { buildDispatchPost, buildForkStone } from './dispatch.js';

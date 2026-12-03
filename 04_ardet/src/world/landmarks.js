@@ -14,7 +14,7 @@
 // Без надписей: приметы молчат, их читают по месту. Рисунок —
 // render/landmarkProps.js.
 // ═══════════════════════════════════════
-import { RINGS, RINGS_D, WORLD_W, WORLD_H, warpedDist, ringOfD, ringD, stretchAt } from './disc.js';
+import { RINGS, RINGS_D, WORLD_W, WORLD_H, warpedDist, ringOfD, ringD, stretchAt, areaK } from './disc.js';
 import { sideAt, heightAt, kurgansIn } from './relief.js';
 import { lines, onArtery, artBlock } from './arteries.js';
 import { blockedAt } from './routes.js';
@@ -52,11 +52,14 @@ function place(kind, x, gy, seed, extra = {}) {
 }
 
 // вершина: выше всего вокруг на кольце в 50 точек (местный верх), с запасом
-function summit(x, y) {
+// peak — нужна только вершина: первая же точка вокруг, что выше с запасом, — и это не она (null);
+// проб на площадь много, вершин среди них мало — остальных восьми высот не считаем
+function summit(x, y, peak = false) {
   const h = heightAt(x, y);
   let top = -Infinity, sum = 0;
   for (let k = 0; k < 8; k++) {
     const a = k * Math.PI / 4, v = heightAt(x + Math.cos(a) * 50, y + Math.sin(a) * 25);
+    if (peak && h - v < -1.5) return null;
     top = Math.max(top, v); sum += v;
   }
   return { h, prom: h - top, rise: h - sum / 8 };
@@ -107,7 +110,7 @@ export function buildLandmarks() {
     const ring = +n, kind = ring <= 3 ? 'baba' : ring <= 5 ? 'cross' : ring <= 8 ? 'trig' : null;
     if (!kind) continue;
     list.sort((a, b) => b.H - a.H);
-    const want = kind === 'baba' ? 5 : kind === 'cross' ? 2 : 1;
+    const want = Math.round((kind === 'baba' ? 5 : kind === 'cross' ? 2 : 1) * areaK(ring));   // числом — на площадь меры варианта Б: кольцо просторнее — примет на кадр столько же
     let got = 0;
     for (const k of list) {
       if (got >= want) break;
@@ -140,14 +143,16 @@ export function buildLandmarks() {
     if (d <= 60 || d > RINGS_D - 30) continue;
     const ring = ringOfD(d), side = sideAt(x, y), want = HILL[side]?.[ring];
     if (!want) continue;
-    const s = summit(x, y), low = want[0] === 'oasis';
+    const low = want[0] === 'oasis', s = summit(x, y, !low);
+    if (!s) continue;                                                // не вершина
     const score = low ? -s.rise : s.rise;
     if (low ? s.rise > -1 : s.prom < -1.5) continue;                 // вершина (или низина) — по местности
     const key = side + ring;
-    (cand[key] || (cand[key] = { want, list: [] })).list.push({ x, y, score });
+    (cand[key] || (cand[key] = { want, ring, list: [] })).list.push({ x, y, score });
   }
-  for (const { want: [kind, n], list } of Object.values(cand)) {
+  for (const { want: [kind, n0], ring, list } of Object.values(cand)) {
     list.sort((a, b) => b.score - a.score);
+    const n = Math.round(n0 * areaK(ring));                          // на площадь меры варианта Б (disc.js areaK)
     let got = 0;
     for (const c of list) {
       if (got >= n) break;

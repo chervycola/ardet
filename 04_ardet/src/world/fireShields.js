@@ -4,7 +4,7 @@
 // жар, стоит щит: багор, конусное ведро, лопата — по нарисованным контурам, ящик с песком. Ведро полное, песок
 // сухой: мир соблюдает, значит, не сдался. Каждый — «№ 1». Север, восток, запад (п); юг — костёр Шута.
 // ═══════════════════════════════════════
-import { trailPoint, warpedDist, RINGS_D } from './disc.js';
+import { trailPoint, warpedDist, RINGS_D, rk } from './disc.js';
 import { kitKind, MAT, tone } from '../sprites/arch/kit.js';
 import { free } from './recount.js';
 
@@ -37,7 +37,7 @@ const LOOK = 'Дощатый щит, выкрашенный киноварью. 
 
 // точка тропы стороны, где кольцо — на глубине D (кромки рваные)
 function trailAt(side, D) {
-  let lo = D - 400, hi = D + 400;
+  let lo = D - rk(400), hi = D + rk(400);
   for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2, p = trailPoint(side, m); if (warpedDist(p.x, p.y) < D) lo = m; else hi = m; }
   return trailPoint(side, (lo + hi) / 2);
 }

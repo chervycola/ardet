@@ -46,9 +46,15 @@ function fakeCtx() {
 }
 
 const results = [];
+// проверка с ожиданием внутри (async) возвращает обещание: её зовут через await — иначе отказ не попал бы
+// в счёт, а мир к тому времени уже правили бы следующие проверки
 function test(name, fn) {
-  try { fn(); results.push({ name, status: 'pass' }); }
-  catch (e) { results.push({ name, status: 'fail', msg: e.message, stack: e.stack }); }
+  const fail = e => { results.push({ name, status: 'fail', msg: e.message, stack: e.stack }); };
+  try {
+    const r = fn();
+    if (r && typeof r.then === 'function') return r.then(() => { results.push({ name, status: 'pass' }); }, fail);
+    results.push({ name, status: 'pass' });
+  } catch (e) { fail(e); }
 }
 function assert(c, m) { if (!c) throw new Error(m || 'assertion failed'); }
 function eq(a, b, m) { if (a !== b) throw new Error((m || 'eq') + `: ${a} !== ${b}`); }
@@ -384,7 +390,13 @@ setCtx(ctx);
   });
   test('диск: кольца по длительности эпохи — шире у городка, уже к огню; перенос прежних точек обратим и держит кольцо', () => {
     const D = DSC0;
-    eq(D.RING_EDGE.length, 10); eq(D.RINGS_D, 3150); eq(D.OFF, D.RINGS_D + D.FIRE_W + D.EDGE_BAND);
+    // мера варианта Б — постоянная (в сумме 3150, поле 4500); нынешние кольца — она же, в RING_K раз шире
+    eq(D.RING_EDGE.length, 10); eq(D.BASE_D, 3150); eq(D.BASE_OFF, 4500);
+    eq(D.RING_WS.join(), D.RING_BASE.map(w => Math.round(w * D.RING_K)).join(), 'ширины — мера Б на множитель');
+    eq(D.RINGS_D, D.RING_WS.reduce((a, w) => a + w, 0));
+    const raw = D.RINGS_D + D.FIRE_W + D.EDGE_BAND;
+    assert(D.OFF >= raw && D.OFF < raw + 32 && D.SHIFT === D.OFF - 4500 && D.SHIFT % 32 === 0, `поле ${D.OFF}: городок сдвинут не кратно сетке`);
+    if (D.RING_K === 1) { eq(D.RINGS_D, 3150); eq(D.OFF, 4500); eq(D.SHIFT, 0); }
     for (let n = 1; n <= 9; n++) eq(D.ringOfD(D.ringD(n, 100)), n, `середина кольца ${n}`);
     assert(D.RING_WS[0] > D.RING_WS[3] && D.RING_WS[3] > D.RING_WS[8], 'древние шире новых');
     for (const od of [1, 150, 200, 777, 1799, 1800, 1900, 2600]) assert(Math.abs(D.oldD(D.newD(od)) - od) < 1e-6, `обратимо ${od}`);
@@ -403,6 +415,69 @@ setCtx(ctx);
       n++; if (DSC0.ringOfD(DSC0.townDist(q.x, q.y)) === Math.ceil(od / 200)) same++;
     }
     assert(n > 100 && same === n, `кольцо при переносе: ${same} из ${n}`);
+  });
+  test('диск: ширина колец — одно число; перенос между мерами держит кольцо, сторону и городок; сохранение помнит свою меру', () => {
+    const D = DSC0, T = D.TOWN, W = T.x1 - T.x0, H = T.y1 - T.y0;
+    eq(W, 3750); eq(H, 2050);                                         // городок — прежней величины при любой ширине колец
+    assert(D.RING_K >= 1 && D.rk(100) === 100 * D.RING_K, 'множитель');
+    // городок переезжает целиком; точка меры Б вне городка встаёт на ту же долю кольца и своей стороны
+    for (const [u, v] of [[0, 0], [800, 900], [3750, 2050], [1875, 10]]) { const p = D.fromBase(4500 + u, 4500 + v); eq(p.x - T.x0, u); eq(p.y - T.y0, v); }
+    const sideOfBase = (x, y) => { const dn = 4500 - y, ds = y - 6550, dw = 4500 - x, de = x - 8250; if (x > 8250 && y < 4500) { const a = Math.atan2(4500 - y, x - 8250) / (Math.PI / 2); if (a > 0.2 && a < 0.8) return 4; } const m = Math.max(dn, ds, dw, de); return m === dn ? 0 : m === ds ? 1 : m === dw ? 2 : 3; };
+    const ringOfBase = d => { for (let n = 1; n <= 9; n++) if (d <= D.BASE_EDGE[n]) return n; return d <= 3300 ? 10 : 11; };
+    let n = 0;
+    for (let k = 0; k < 600; k++) {
+      const a = k * 2.399, r = 40 + (k * 53 % 4300);
+      const x = 6375 + Math.cos(a) * (1875 + r), y = 5525 + Math.sin(a) * (1025 + r);
+      const d = Math.hypot(Math.max(0, 4500 - x, x - 8250), Math.max(0, 4500 - y, y - 6550));
+      if (d < 8) continue;
+      const fr = D.BASE_EDGE.findIndex(e => Math.abs(d - e) < 4);
+      if (fr >= 0 || Math.abs(d - 3300) < 4) continue;                // на самой кромке — не в счёт
+      const p = D.fromBase(x, y), back = D.toBase(p.x, p.y);
+      assert(Math.hypot(back.x - x, back.y - y) < 0.01, `туда и обратно: ${x | 0},${y | 0} → ${back.x | 0},${back.y | 0}`);
+      eq(D.ringOfD(D.townDist(p.x, p.y)), ringOfBase(d), `кольцо при переносе (${x | 0},${y | 0})`);
+      const [ox, oy] = [0, 0];
+      const side = (() => { const RLs = sideOfBase(x, y); return RLs; })();
+      // сторона — по тем же швам: углы под 45°, клин равнины
+      const dn = T.y0 - p.y, ds = p.y - T.y1, dw = T.x0 - p.x, de = p.x - T.x1;
+      let cur; if (p.x > T.x1 && p.y < T.y0 && (() => { const q = Math.atan2(T.y0 - p.y, p.x - T.x1) / (Math.PI / 2); return q > 0.2 && q < 0.8; })()) cur = 4; else { const m = Math.max(dn, ds, dw, de); cur = m === dn ? 0 : m === ds ? 1 : m === dw ? 2 : 3; }
+      const seam = Math.min(...[0.2, 0.5, 0.8].map(q => 1));       // у шва сторона может смениться на точность счёта — проверяем вдали от швов
+      const far = (() => { const a0 = Math.atan2(Math.abs(y - (y < 4500 ? 4500 : 6550)), Math.abs(x - (x < 4500 ? 4500 : 8250))) / (Math.PI / 2); const corner = (x < 4500 || x > 8250) && (y < 4500 || y > 6550); return !corner || [0.2, 0.5, 0.8].every(q => Math.abs(a0 - q) > 0.03); })();
+      if (far) eq(cur, side, `сторона при переносе (${x | 0},${y | 0})`);
+      n++;
+    }
+    assert(n > 400, `точек ${n}`);
+    // огонь и пустыня за ним — те же точки от кромки
+    const f = D.fromBase(6375, 4500 - 3150 - 75), e = D.fromBase(6375, 4500 - 3300 - 600);
+    assert(Math.abs(D.townDist(f.x, f.y) - (D.RINGS_D + 75)) < 1e-6 && Math.abs(D.townDist(e.x, e.y) - (D.RINGS_D + D.FIRE_W + 600)) < 1e-6, 'огонь и край');
+    // сохранение: geo 2 — мера Б; geo 3 помнит ширины; та же мера — та же точка
+    const cur = { geo: D.GEO, off: D.OFF, ws: D.RING_WS };
+    assert(D.sameMeasure(cur) && !D.sameMeasure({}) && D.sameMeasure({ geo: 2, off: 4500 }) === (D.RING_K === 1), 'та же мера');
+    const here = D.fromSave(T.x0 + 5000, T.y0 + 700, cur); eq(here.x, T.x0 + 5000); eq(here.y, T.y0 + 700);
+    const b2 = D.fromSave(9000, 5000, { geo: 2, off: 4500 }), b0 = D.fromBase(9000, 5000);
+    assert(Math.abs(b2.x - b0.x) < 1e-9 && Math.abs(b2.y - b0.y) < 1e-9, 'geo 2 — по переносу меры Б');
+    const twice = { geo: 3, ws: D.RING_BASE.map(w => w * 2), off: 4500 + 3150 };       // кольца вдвое шире меры Б, поле без добавки
+    const t2 = D.fromSave(twice.off + 3750 + 2 * 1000, twice.off + 1000, twice);
+    eq(D.ringOfD(D.townDist(t2.x, t2.y)), 3, 'сохранение другой ширины — в своё кольцо');
+    const g1 = D.fromSave(2300 + 800, 2300 + 740, { off: 2300 });                         // первая геометрия, поле 2300: у костра
+    assert(Math.hypot(g1.x - D.CORE.x, g1.y - D.CORE.y) < 1, 'geo 1 — к ядру городка');
+    // заполнение по площади держит густоту меры Б: числа не зависят от множителя
+    assert(Math.abs(D.thinAt(1) - 1 / 2.9482) < 1e-3 && Math.abs(D.thinAt(9) - 1 / 1.7372) < 1e-3 && D.stretchAt(1) === 449 / 200, `густота ${D.thinAt(1)} ${D.thinAt(9)}`);
+    for (let k = 1; k <= 9; k++) assert(D.areaK(k) >= 1 && (D.RING_K > 1 ? D.areaK(k) > D.RING_K : D.areaK(k) === 1), `площадь кольца ${k}: ×${D.areaK(k)}`);
+    // тропа: из городка выходит там же, у огня идёт как в мере Б
+    for (const ph of [0.7, 2.3, 4.1, 5.6]) {
+      const wb = q => Math.sin(q * 0.011 + ph) * (26 + q * 0.03) + Math.sin(q * 0.037 + ph * 2.1) * 9;
+      for (const d of [0, 10, 60]) eq(D.trailWind(d, ph), wb(d), 'у городка');
+      for (const d of [0, 40, 150]) assert(Math.abs(D.trailWind(D.RINGS_D + d, ph) - wb(3150 + d)) < 1e-9, 'у огня');
+      let jump = 0;
+      for (let d = 1; d < D.RINGS_D + 150; d++) jump = Math.max(jump, Math.abs(D.trailWind(d, ph) - D.trailWind(d - 1, ph)));
+      assert(jump < 2.2, `тропа рвётся: шаг ${jump.toFixed(2)}`);
+    }
+    // вещи у тропы: настоящий отрезок тропы в кольце — внутри кольца
+    for (const side of ['south', 'north', 'east', 'west']) for (let k = 1; k <= 9; k++) {
+      const [d0, d1] = D.trailSpan(side, k);
+      assert(d1 > d0, `${side} ${k}: тропа не идёт кольцом`);
+      for (const d of D.trailFallback(side, k)) { const p = D.trailPoint(side, d); eq(D.ringAt(p.x, p.y), k, `${side} ${k}: запасная глубина вне кольца`); }
+    }
   });
   test('getZone: городок в центре, кольца вокруг', () => {
     // точки — в мире прежнего поля (2300): перенос по долям колец, городок ×1,25 (world/disc.js)
@@ -1259,7 +1334,7 @@ setCtx(ctx);
   const cross = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)); return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b); };
   const crossings = (P, Q) => { let n = 0; for (let i = 0; i < P.length - 1; i++) { if (!P[i].st) continue; for (let j = 0; j < Q.length - 1; j++) if (Q[j].st && cross(P[i], P[i + 1], Q[j], Q[j + 1])) n++; } return n; };
   const river = line('river');
-  test('Тёплое озеро (слово автора 24.11): большое, с островами и ручьями; ни дорог, ни мест, ни дворов не задевает; ручей тёплой воды — от завода', async () => {
+  await test('Тёплое озеро (слово автора 24.11): большое, с островами и ручьями; ни дорог, ни мест, ни дворов не задевает; ручей тёплой воды — от завода', async () => {
     const BT = await imp('world/boat.js');
     // большое: с востока на запад — не меньше двух тысяч точек воды
     let x0 = 1e9, x1 = -1e9;
@@ -2116,9 +2191,11 @@ setCtx(ctx);
   const bed = A.lines.find(l => l.id === 'river:town');
   const fresh = TW.routePaths(bed);
   test('тропы: запечённые совпадают с прокладкой (иначе — TOWN_PATHS_WRITE=1 node test/systems.mjs)', () => {
-    const same = JSON.stringify(fresh) === JSON.stringify(TP.TOWN_PATHS);
+    // запечённое лежит в мере варианта Б (world/disc.js): городок сдвигается целиком на SHIFT — тропы те же
+    const based = fresh.map(([id, st, pts]) => [id, st, pts.map(([x, y]) => [x - D.SHIFT, y - D.SHIFT])]);
+    const same = JSON.stringify(based) === JSON.stringify(TP.TOWN_PATHS);
     if (!same && process.env.TOWN_PATHS_WRITE) {
-      const body = fresh.map(([id, st, pts]) => `  ['${id}', '${st}', [${pts.map(([x, y]) => `[${x}, ${y}]`).join(', ')}]],`).join('\n');
+      const body = based.map(([id, st, pts]) => `  ['${id}', '${st}', [${pts.map(([x, y]) => `[${x}, ${y}]`).join(', ')}]],`).join('\n');
       const src = fs.readFileSync(new URL('../src/world/townPaths.js', import.meta.url), 'utf8');
       fs.writeFileSync(new URL('../src/world/townPaths.js', import.meta.url), src.slice(0, src.indexOf('export const TOWN_PATHS')) + `export const TOWN_PATHS = [\n${body}\n];\n`);
       console.log(`  запечено троп: ${fresh.length}`);
@@ -2193,6 +2270,19 @@ setCtx(ctx);
         assert(x >= 100 - K.w / 2 - 1 && x + w <= 100 + K.w / 2 + 1 && y >= 200 - K.h - 1 && y + h <= 200, `«${K.name}» вылез из рамки: ${x},${y}`);
       }
     }
+  });
+  await test('городок — тот же при любой ширине колец: лужи, сухой лес и земля под ним считаются от его угла (мера варианта Б)', async () => {
+    // Слепок меры Б (RING_K = 1). Городок правили нарочно — слепок пересчитать: ARDET_RINGS=1 и те же суммы.
+    const FLt = await imp('world/flora.js'), RLt = await imp('world/relief.js'), T = (await imp('world/disc.js')).TOWN;
+    const PUD = [[950, 1641, 7], [1051, 1690, 10], [1136, 1689, 8], [428, 1711, 14], [3178, 1804, 16], [248, 1623, 15], [1093, 1806, 15], [1787, 1701, 10], [937, 1995, 14],
+      [2480, 1801, 12], [122, 1519, 17], [1292, 1873, 10], [749, 1676, 19], [1979, 1811, 18], [1117, 1569, 13], [2804, 1786, 10], [2011, 1526, 12], [321, 1443, 18]];
+    eq(JSON.stringify(TW.PUDDLES.map(p => [p.x - T.x0, p.y - T.y0, p.r])), JSON.stringify(PUD), 'лужи городка сдвинулись');
+    const trees = FLt.flora.filter(t => t.town);
+    eq(trees.length, 413, 'деревьев и камыша городка');
+    eq(trees.reduce((a, t) => a + (t.x - T.x0) * 31 + (t.gy - T.y0) * 17 + t.v, 0) % 1000003, 528380, 'сухой лес городка встал иначе');
+    let h = 0, n = 0;
+    for (let v = 20; v < T.y1 - T.y0; v += 97) for (let u = 20; u < T.x1 - T.x0; u += 131) { h += Math.round(RLt.heightAt(T.x0 + u, T.y0 + v) * 100) / 100; n++; }
+    eq(n, 609); assert(Math.abs(h - 18071.68) < 0.02, `земля под городком иная: ${h.toFixed(2)}`);
   });
   test('лужи с плёнкой: под течью, проломом и стоком и в низинах отравы; не на тропах и не у мест', () => {
     const PD = TW.PUDDLES;
@@ -2395,7 +2485,7 @@ setCtx(ctx);
     W.leave();
     eq(Mo.k, 0, 'наверху — ход мха'); eq(Mo.glows.length, 0, 'вспышки остались');
   });
-  test('пифос: «ЛЕЧЬ» — подходит медленно, садится, вползает рывками; видно только то, что снаружи венчика; лёжа — меню, шаг — вылезает', async () => {
+  await test('пифос: «ЛЕЧЬ» — подходит медленно, садится, вползает рывками; видно только то, что снаружи венчика; лёжа — меню, шаг — вылезает', async () => {
     const PL = await imp('world/pithosLie.js');
     const p = M.locations.find(l => l.id === 'pithos');
     const pl = { x: p.x + p.w / 2 - 6, y: p.y + p.h + 5, moving: false, still: true };
@@ -2405,7 +2495,7 @@ setCtx(ctx);
     while (PL.lie.phase === 'step' && n < 400) { PL.stepLie(pl); sawWalk = sawWalk || pl.moving; n++; }
     assert(sawWalk && pl.x === st.x && pl.y === st.y && pl.dir === -1, 'подошёл к зеву и повернулся к нему');
     assert(n >= 10, 'шаг к зеву — не мгновенно');
-    while (PL.lie.phase === 'crouch') { PL.stepLie(pl); sits.push(PL.sitOf()); }
+    while (PL.lie.phase === 'crouch') { PL.stepLie(pl); if (PL.lie.phase === 'crouch') sits.push(PL.sitOf()); }   // последний шаг уже вползает — там «присел» не спрашивают
     assert(sits[sits.length - 1] > 0.95 && sits.every((v, i) => !i || v >= sits[i - 1]), 'присел — постепенно');
     while (PL.lie.on && PL.lie.phase === 'crawl') { ev = PL.stepLie(pl); depths.push(PL.depthIn()); }
     eq(ev, 'in', 'лёг — меню'); eq(depths.length, PL.CRAWL, 'вползает четыре секунды');
@@ -2424,11 +2514,11 @@ setCtx(ctx);
     PL.lie.phase = 'in'; assert(PL.wantOut() && PL.lie.phase === 'out', 'лёжа шаг — вылезает');
     n = 0; while (PL.lie.on && n < 1000) { ev = PL.stepLie(pl); n++; }
     eq(ev, 'done'); assert(!PL.lie.on && n >= PL.CRAWL + PL.RISE, 'вылез — и встал');
-    const M2 = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+    const M2 = (await import('fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
     assert(/actionKey === 'pithos_lie'[\s\S]{0,260}startLie\(loc\)/.test(M2) && /if \(lie\.on\) \{[\s\S]{0,200}stepLie\(player\)/.test(M2), 'ход заперт, пока в пифосе');
     assert(/actionKey === 'pithos_sleep'\) \{ sleepInPithos\(\)/.test(M2) && /a\.key === 'pithos_out'/.test(M2), 'лёжа — «уснуть» и «вылезти»');
   });
-  test('наверх — вылезает: из подвала по маршу из воды и вокруг проёма к порогу; из люка — скоба за скобой, люк затягивается; шаг — сразу к порогу', async () => {
+  await test('наверх — вылезает: из подвала по маршу из воды и вокруг проёма к порогу; из люка — скоба за скобой, люк затягивается; шаг — сразу к порогу', async () => {
     const CO = await imp('world/climbOut.js');
     const b = M.locations.find(l => l.id === 'basement');
     const end = { x: b.x + b.w / 2 - 6, y: b.y + b.h + 5 };
@@ -2463,7 +2553,7 @@ setCtx(ctx);
     CO.startClimb(b, end, pl);
     for (let i = 0; i < 30; i++) CO.stepClimb(pl, true);
     assert(!CO.climb.on && pl.x === end.x && pl.y === end.y, 'шагнул — дошёл');
-    const M3 = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+    const M3 = (await import('fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
     assert(/teleportWithFade\(px_, py_, \(\) => \{\s*surface\(\);[\s\S]{0,200}startOut\(loc\)[\s\S]{0,80}startClimb\(loc/.test(M3), 'подъём — вылезает, а не возникает');
   });
   test('ход мха: пифос шепчет ночью тому, кто задержался, — раз за ночь; потом у пифоса «ЛЕЧЬ» и «УСНУТЬ»; нора у подножия огня', () => {
@@ -4465,7 +4555,8 @@ setCtx(ctx);
   const FS = await import('fs');
   const src = p => FS.readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
   const T0 = DSC.TOWN, MIDX = (T0.x0 + T0.x1) / 2, NOW = 1.8e12, DAY = 86400e3;
-  const north = d => { for (let y = T0.y0 - 3300; y > 0; y--) if (ST.depthAt(MIDX, y) >= d) return { x: MIDX, y }; };
+  const OUT0 = DSC.RINGS_D + DSC.FIRE_W, BAND0 = DSC.EDGE_BAND - 80;      // где кончается огонь; полоса за ним (в мере варианта Б — 3300 и 1120)
+  const north = d => { for (let y = T0.y0 - OUT0; y > 0; y--) if (ST.depthAt(MIDX, y) >= d) return { x: MIDX, y }; };
   const home = () => { const p = { x: DSC.oldX(4650), y: DSC.oldY(4000), still: false }; for (let i = 0; i < 400; i++) { EDG.update(p); BRT.update(p); } };
   // странник с ногами в (fx, fy): идёт на месте (распад догоняет глубину), стоит, шагает
   const frame = (f, still, now = NOW, moving = !still) => {
@@ -4557,7 +4648,7 @@ setCtx(ctx);
     const pull = face => Math.hypot(...FP.pullVector(f.x, f.y, 80, 2.4, 0, 0, face));
     assert(pull(ST.standBack(f.x, f.y, NOW)) < pull('N') * 0.7, `в вмятине тянет как прежде: ${pull('S')} против ${pull('N')}`);
     eq(pull(ST.standBack(f.x, f.y, NOW)), pull('S'), 'в вмятине не как спиной к краю');
-    for (const [x, y, back] of [[(T0.x0 + T0.x1) / 2, T0.y1 + 3300 + 700, 'N'], [T0.x1 + 3300 + 700, (T0.y0 + T0.y1) / 2, 'W'], [T0.x0 - 3300 - 700, (T0.y0 + T0.y1) / 2, 'E']]) {
+    for (const [x, y, back] of [[(T0.x0 + T0.x1) / 2, T0.y1 + OUT0 + 700, 'N'], [T0.x1 + OUT0 + 700, (T0.y0 + T0.y1) / 2, 'W'], [T0.x0 - OUT0 - 700, (T0.y0 + T0.y1) / 2, 'E']]) {
       ST.stands.mine.push({ kind: 'dent', x, y, exp: NOW + DAY, path: null });
       eq(ST.standBack(x, y, NOW), back, `спиной к краю у ${x},${y}`);
     }
@@ -4625,13 +4716,13 @@ setCtx(ctx);
     reset();
   });
   test('стоянка: срок — 30 суток у огня (на ближней настоящей стоянке каждой стороны), полтора к краю', () => {
-    const at = d => ST.termOf(MIDX, T0.y0 - 3300 - 1120 * d) / DAY;
+    const at = d => ST.termOf(MIDX, T0.y0 - OUT0 - BAND0 * d) / DAY;
     assert(Math.abs(at(ST.NEAR) - 30) < 1e-6 && Math.abs(at(0.9) - 1.5) < 1e-6 && at(0.75) < at(0.7) && at(0.8) < at(0.75), `срок ${at(ST.NEAR)} ${at(0.7)} ${at(0.9)}`);
     // ближняя к огню настоящая стоянка (распад впервые 50 — по макушке, с рельефом) — везде месяц
     const MIDY = (T0.y0 + T0.y1) / 2;
     const SIDES = [
-      ['N', t => ({ o: { x: MIDX + t, y: T0.y0 - 3300 }, u: [0, -1] }), [0, 1]], ['S', t => ({ o: { x: MIDX + t, y: T0.y1 + 3300 }, u: [0, 1] }), [0, -1]],
-      ['E', t => ({ o: { x: T0.x1 + 3300, y: MIDY + t }, u: [1, 0] }), [-1, 0]], ['W', t => ({ o: { x: T0.x0 - 3300, y: MIDY + t }, u: [-1, 0] }), [1, 0]],
+      ['N', t => ({ o: { x: MIDX + t, y: T0.y0 - OUT0 }, u: [0, -1] }), [0, 1]], ['S', t => ({ o: { x: MIDX + t, y: T0.y1 + OUT0 }, u: [0, 1] }), [0, -1]],
+      ['E', t => ({ o: { x: T0.x1 + OUT0, y: MIDY + t }, u: [1, 0] }), [-1, 0]], ['W', t => ({ o: { x: T0.x0 - OUT0, y: MIDY + t }, u: [-1, 0] }), [1, 0]],
     ];
     const lays = f => { reset(); standAt(f); return step(f, ...back) && ST.stands.mine.length === 1; };
     let back, worst = Infinity, where = '';
@@ -4709,7 +4800,7 @@ setCtx(ctx);
     BY._resetBeyond(); reset();
   });
   test('стоянка: сохранение — свои и живые, порченое не ложится; падение вдвое сокращает свои на той стороне', () => {
-    const f = north(0.7), s = { x: (T0.x0 + T0.x1) / 2, y: T0.y1 + 3300 + 700 };
+    const f = north(0.7), s = { x: (T0.x0 + T0.x1) / 2, y: T0.y1 + OUT0 + 700 };
     reset();
     ST.stands.mine.push({ kind: 'dent', x: f.x, y: f.y, exp: NOW + 4 * DAY, path: null }, { kind: 'chain', x: f.x, y: f.y - 200, exp: NOW + 2 * DAY, path: [0, 9, 0, 9, 0, 9] },
       { kind: 'dent', x: s.x, y: s.y, exp: NOW + 4 * DAY, path: null }, { kind: 'dent', x: f.x + 50, y: f.y, exp: NOW - 1, path: null });
@@ -4740,7 +4831,8 @@ setCtx(ctx);
   const asked = [], sent = [], f0 = north(0.7);
   const fake = {
     kind: 'fake', uid: 'me', on() {}, async start() { return true; }, sendPos() {}, stop() {}, async notesIn() { return []; },
-    async standsIn(b) { asked.push(b); return [{ id: 7, kind: 'dent', x: f0.x + 20, y: f0.y, exp: Date.now() + DAY, path: null }, { id: 8, kind: 'bad', x: 1, y: 1, exp: 1 }]; },
+    // база отвечает в мере варианта Б (world/disc.js toBase): по проводу точки ходят в ней
+    async standsIn(b) { asked.push(b); return [{ id: 7, kind: 'dent', ...DSC.toBase(f0.x + 20, f0.y), exp: Date.now() + DAY, path: null }, { id: 8, kind: 'bad', x: 1, y: 1, exp: 1 }]; },
     async addStand(s) { sent.push(s); order.push('leave'); return { id: 9, ...s, exp: Date.now() + DAY }; },
     async standFall() { order.push('fall'); await null; await null; await null; order.push('fall-done'); },
   };
@@ -4760,7 +4852,7 @@ setCtx(ctx);
   test('стоянка: сеть — подгружает рамкой за огнём, своя уходит в базу; без сети тихо', () => {
     eq(off, 0, 'без сети спрашивает');
     eq(asked.length, 1, 'подгрузок');
-    assert(asked[0].x0 <= f0.x - 600 && asked[0].x1 >= f0.x + 600, 'рамка');
+    assert(asked[0].x0 <= DSC.toBase(f0.x - 600, f0.y).x && asked[0].x1 >= DSC.toBase(f0.x + 600, f0.y).x, 'рамка');   // спрошено — в мере провода
     eq(ST.stands.net.size >= 1 && ST.stands.net.has(7) && !ST.stands.net.has(8), true, 'из базы не легло или легло порченое');
     eq(sent.length, 2); eq(r.id, 9);
     eq(order1, 'fall,fall-done,leave', 'цепочка ушла в базу раньше убыли');
@@ -4778,6 +4870,45 @@ setCtx(ctx);
     eq(ST.standsIn(f0.x - 50, f0.y - 50, f0.x + 50, f0.y + 50).length, 2, 'своя и чужая рядом');
   });
   NET._resetNet(); ST._resetStands();
+  // по проводу — мера варианта Б: что клиент шлёт и что принимает при нынешней ширине колец
+  {
+    const NX = 1e6, hear = {}, wire = { pos: [], notes: [], asked: [] };
+    const here = { x: T0.x1 + Math.round(DSC.ringD(5, 100)), y: T0.y0 + 700 };            // кольцо 5, восток
+    const toW = (x, y) => { const p = DSC.toBase(x, y); return { x: Math.round(p.x), y: Math.round(p.y) }; };
+    const lying = toW(here.x + 60, here.y + 30);                                          // записка в базе — в мере провода
+    const fakeW = {
+      kind: 'fake', uid: 'me', on(k, fn) { hear[k] = fn; }, async start() { return true; }, stop() {},
+      sendPos(p) { wire.pos.push(p); }, sendNote() {},
+      async notesIn(b) { wire.asked.push(b); return b.x0 > NX / 2 ? [{ id: 'n1', x: lying.x + NX, y: lying.y, layer: 'surface', text: 'лежит', author: 'OTHER', created: Date.now(), certs: 0 }] : []; },
+      async addNote(n) { wire.notes.push(n); return { id: 'n2', ...n, created: Date.now(), certs: 0 }; },
+    };
+    await NET.startNet(fakeW);
+    const pl = { x: here.x - 6, y: here.y - 23 };
+    NET.stepNet(pl, 'surface'); for (let k = 0; k < 8; k++) await new Promise(r => queueMicrotask(r));   // таймеры в этой среде заглушены — ждём микрозадачами
+    const other = toW(here.x + 100, here.y - 40);
+    hear.pos({ id: 'w', x: other.x, y: other.y, layer: 'surface' });
+    hear.pos({ id: 'u', x: 300, y: 300, layer: 'under' });
+    const left = await NET.netLeaveNote('здесь');
+    test('сеть: по проводу — мера варианта Б: своё уходит в ней, чужое встаёт в нынешней; под землёй точки не трогаются', () => {
+      const sent = wire.pos[0], want = toW(here.x, here.y);
+      eq(sent.x, want.x, 'своё место — по проводу в мере Б'); eq(sent.y, want.y);
+      if (DSC.RING_K !== 1) assert(Math.hypot(sent.x - here.x, sent.y - here.y) > 100, 'по проводу ушла нынешняя мера');
+      const o = NET.net.others.get('w');
+      const tol = Math.max(2, DSC.RING_K);                              // по проводу — целые точки меры Б: в нынешней это до полуширины множителя
+      assert(o && Math.hypot(o.x - (here.x + 100), o.y - (here.y - 40)) < tol, `чужой — не там: ${o && [o.x | 0, o.y | 0]}`);
+      const u = NET.net.others.get('u');
+      eq(u.x, 300, 'под землёй координаты свои'); eq(u.y, 300);
+      const asked = wire.asked.find(b => b.x0 > NX / 2), at = DSC.toBase(here.x, here.y);
+      assert(asked && asked.x0 - NX < at.x && asked.x1 - NX > at.x && asked.y0 < at.y && asked.y1 > at.y, 'записки спрошены не вокруг своего места в мере провода');
+      const n = NET.net.notes.get('n1');
+      assert(n && Math.hypot(n.x - (here.x + 60), n.y - (here.y + 30)) < tol, `записка из базы — не там: ${n && [n.x | 0, n.y | 0]}`);
+      const w = wire.notes[0], foot = toW(here.x, here.y + 4);
+      eq(w.x, foot.x + NX, 'своя записка — в базу мерой провода, со сдвигом'); eq(w.y, foot.y);
+      const mine = NET.net.notes.get(left.id);
+      assert(mine && mine.mine && Math.hypot(mine.x - here.x, mine.y - (here.y + 4)) < tol, 'своя записка у себя — у ног');
+    });
+    NET._resetNet(); ST._resetStands();
+  }
   const M = src('main.js');
   test('стоянка: проводка — ждёт за бумагой, окно рядом с позёмкой, перо после записок, сохранение', () => {
     assert(/updateBrainrot\(player\);\s*\n[^\n]*\n\s*if \(stepStands\(player\.x \+ 6, player\.y \+ 23, \{ active: !isFrozen\(\) && !inBrainrotLoop\(\)/.test(M), 'стоянка не после распада');

@@ -17,7 +17,7 @@
 import { t } from '../core/time.js';
 import { PAPERS, PAPER_IDS, HEARTH, BURN, fmt } from '../content/clauses.js';
 import { free } from './recount.js';
-import { ringAt, trailPoint, ringD } from './disc.js';
+import { ringAt, trailPoint, ringD, trailFallback } from './disc.js';
 import { worldClock, phaseAt, dayIndex, nextLight, DAY_LEN } from './sky.js';
 import { rainOutlook } from '../render/weather.js';
 import { noonLot, noonFired, WIN0 } from './redNoon.js';
@@ -297,8 +297,8 @@ export function buildClauses(locations) {
   put('pawn', placeNear(locations, byName(locations, 'ломбард «МИНЕРВА»', 6), 12, 24));
   put('portik', placeNear(locations, byName(locations, 'киоск «Дейли-Портик»', 8), 12, 24));
   // кольцо 9, юг: растяжка поперёк южной тропы — последняя бумага перед огнём
-  for (const d of [60, 80, 100, 40]) {
-    const p = trailPoint('south', ringD(9, d)), b = { x: Math.round(p.x - 15), y: Math.round(p.y - 24), w: 30, h: 24 };
+  for (const d of [...[60, 80, 100, 40].map(q => ringD(9, q)), ...trailFallback('south', 9, [0.3, 0.4, 0.5, 0.2, 0.6])]) {
+    const p = trailPoint('south', d), b = { x: Math.round(p.x - 15), y: Math.round(p.y - 24), w: 30, h: 24 };
     if (ringAt(p.x, p.y) === 9 && free(b, locations)) { put('banner', b); locations[locations.length - 1].overTrail = true; break; }
   }
   // костёр городка: второе действие — экземпляр в огонь; к осмотру — угол в пепле

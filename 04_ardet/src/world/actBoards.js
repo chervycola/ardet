@@ -6,7 +6,7 @@
 // афишей на двух стойках (п). Набором колец: стойки — брус, щит — доска; «АКТ» и номер —
 // буквами (без них афиши не узнать), строка аннексии — в осмотре. Антракта не было ни разу.
 // ═══════════════════════════════════════
-import { trailPoint, ringAt, ringD } from './disc.js';
+import { trailPoint, ringAt, ringD, trailFallback } from './disc.js';
 import { SEGMENTS } from '../content/ulitsa_db.js';
 import { free } from './recount.js';
 import { kitKind, MAT, tone } from '../sprites/arch/kit.js';
@@ -29,8 +29,9 @@ export function buildActBoards(locations) {
   SEGMENTS.forEach((seg, i) => {
     if (!seg.actSign) return;
     const n = i + 1, roman = seg.actSign.split('\n')[0].replace(/^АКТ\s*/, '').replace(/\.$/, '');
-    for (const dd of [0.12, 0.2, 0.06, 0.3]) {
-      const p = trailPoint('south', ringD(n, dd * 200));
+    // у входа в кольцо; не встала (кромка рваная, место занято) — по настоящему отрезку тропы в кольце
+    for (const d of [...[0.12, 0.2, 0.06, 0.3].map(dd => ringD(n, dd * 200)), ...trailFallback('south', n, [0.12, 0.2, 0.06, 0.3, 0.4, 0.5])]) {
+      const p = trailPoint('south', d);
       const box = { x: Math.round(p.x - 12 - W), y: Math.round(p.y) - H, w: W, h: H };
       if (ringAt(box.x + W / 2, box.y + H) !== n || !free(box, locations)) continue;
       const l = {

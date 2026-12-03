@@ -10,7 +10,7 @@
 // двор, утварь, дорогу, реку и опору линии неба; камыш — по берегу ручья.
 // Рисунок — render/floraProps.js.
 // ═══════════════════════════════════════
-import { TOWN, TS, RINGS_D, RING_WS, WORLD_W, WORLD_H, warpedDist, ringOfD, thinAt } from './disc.js';
+import { TOWN, TS, RINGS_D, RING_WS, WORLD_W, WORLD_H, SHIFT, warpedDist, ringOfD, thinAt } from './disc.js';
 import { sideAt, townZoneOf, townWarp, townEdge } from './relief.js';
 import { PUDDLES } from './town.js';
 import { locations } from './locations.js';
@@ -255,14 +255,14 @@ export function buildFlora(skip = [], oases = []) {
   };
   const TF = 20, FOREST = [['dead', 40], ['deadspruce', 28], ['snag', 12], ['stump', 12], ['log', 8]].map(([sp, w]) => ({ sp, w }));
   for (let y = TOWN.y0 + 14; y < TOWN.y0 + 520 * TS; y += TF) for (let x = TOWN.x0 + 14; x < TOWN.x1 - 14; x += TF) {
-    const gx = Math.round(x / TF), gy = Math.round(y / TF);
+    const gx = Math.round((x - SHIFT) / TF), gy = Math.round((y - SHIFT) / TF);   // разброс — в отсчёте меры варианта Б: лес городка тот же при любой ширине колец
     const px = x + (h01(gx, gy, 51) - 0.5) * TF * 0.8, py = y + (h01(gx, gy, 52) - 0.5) * TF * 0.8;
     if (townEdge(px, py) > -12) continue;                                   // не на валу
     const [wx, wy] = townWarp(px, py);
     if (townZoneOf(px + wx, py + wy) !== 0) continue;                       // только в лесу
-    const g = grove(px * 1.4, py * 1.4);
+    const g = grove((px - SHIFT) * 1.4, (py - SHIFT) * 1.4);
     let p = g > 0.5 ? Math.min(0.28, 0.12 + (g - 0.5) * 1.3) : 0.018;       // рощами; между ними — редкий сухостой
-    p *= 0.4 + 1.2 * vn(px / 40, py / 26, 53);
+    p *= 0.4 + 1.2 * vn((px - SHIFT) / 40, (py - SHIFT) / 26, 53);
     if (h01(gx, gy, 54) > p) continue;
     town(pick(FOREST, h01(gx, gy, 55)), px, py, h01(gx, gy, 56));
   }
@@ -285,9 +285,9 @@ export function buildFlora(skip = [], oases = []) {
     }
   }
   for (const p of PUDDLES) for (let k = 0; k < 3; k++) {
-    if (h01(p.x, k, 97) < 0.35) continue;
-    const a = h01(p.x, k, 99) * Math.PI * 2;
-    reed(p.x + Math.cos(a) * p.r * 1.25, p.y + Math.sin(a) * p.r * 0.6 + 1, h01(p.y, k, 101));
+    if (h01(p.x - SHIFT, k, 97) < 0.35) continue;                           // разброс — в отсчёте меры варианта Б
+    const a = h01(p.x - SHIFT, k, 99) * Math.PI * 2;
+    reed(p.x + Math.cos(a) * p.r * 1.25, p.y + Math.sin(a) * p.r * 0.6 + 1, h01(p.y - SHIFT, k, 101));
   }
   // 6) посаженное по партитуре клетки: дворовое дерево, пальмы у пилона — туда, куда поставлено;
   //    дикое вплотную к посаженному уступает
