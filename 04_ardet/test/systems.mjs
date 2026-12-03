@@ -629,6 +629,106 @@ setCtx(ctx);
   });
 }
 
+// ═══ КАДР ПОДБИРАЕТСЯ У ВЕЩИ (world/stillFrame.js): постоял 2,5 с — кадр встаёт между фигурой и вещью; шаг — отпускает ═══
+{
+  const SF = await imp('world/stillFrame.js');
+  const { camera } = await imp('render/camera.js');
+  const { locations } = await imp('world/locations.js');
+  const fs1 = await import('node:fs');
+  const src = f => fs1.readFileSync(new URL(f, base), 'utf8');
+  const thing = { id: 'x', x: 1000, y: 1000, w: 40, h: 30 };
+
+  test('кадр у вещи: срок — 2,5 с, как у шва и надписи; раньше кадр не трогается; стоит, пока стоишь; шаг отпускает, счёт идёт заново', () => {
+    eq(SF.STILL_AT, 150, 'срок покоя');
+    assert(/const STILL_DELAY = 150\b/.test(src('world/potemkin.js')) && /const SHOW_AT = 150;/.test(src('world/inscriptions.js')), 'срок шва или надписи — другой');
+    SF.resetStill();
+    let asked = 0; const pick = () => { asked++; return thing; };
+    for (let i = 0; i < 149; i++) eq(SF.stepStill(false, 1020, 1060, 640, 360, pick), null, `кадр тронулся на шаге ${i}`);
+    eq(asked, 0, 'вещь под рукой спрошена до срока');
+    const f = SF.stepStill(false, 1020, 1060, 640, 360, pick);
+    assert(f && asked === 1 && f.id === 'x', 'к 2,5 с кадр не встал');
+    for (let i = 0; i < 2000; i++) assert(SF.stepStill(false, 1020, 1060, 640, 360, pick) === f, 'кадр не стоит');
+    eq(asked, 1, 'вещь под рукой спрашивается каждый шаг');
+    eq(SF.stepStill(true, 1021, 1060, 640, 360, pick), null, 'шаг не отпустил кадр');
+    for (let i = 0; i < 149; i++) eq(SF.stepStill(false, 1021, 1060, 640, 360, pick), null, 'после шага срок не начался заново');
+    assert(SF.stepStill(false, 1021, 1060, 640, 360, pick) && asked === 2, 'после шага кадр не встал снова');
+    // мир не отвечает (лодка, пифос, красный полдень) — счёт сброшен
+    eq(SF.stepStill(false, 1021, 1060, 640, 360, pick, true), null, 'кадр стоит, когда мир молчит');
+    eq(SF._stillState().n, 0, 'счёт не сброшен');
+    // снесло лентой — отпускает
+    for (let i = 0; i < 150; i++) SF.stepStill(false, 1021, 1060, 640, 360, pick);
+    assert(SF._stillState().held, 'кадр не встал');
+    eq(SF.stepStill(false, 1021 + 13, 1060, 640, 360, pick), null, 'снесённого кадр держит');
+    // рядом ничего — кадр не трогается, и больше не спрашивает
+    SF.resetStill(); asked = 0;
+    for (let i = 0; i < 900; i++) eq(SF.stepStill(false, 50, 50, 640, 360, () => { asked++; return null; }), null, 'кадр встал у пустого места');
+    eq(asked, 1, 'пустое место спрашивается каждый шаг');
+    SF.resetStill();
+  });
+
+  test('кадр у вещи: по умолчанию — середина между фигурой и вещью; сдвиг — не больше доли кадра; у доминанты молчит; у каждого места мира вещь подходит к середине кадра', () => {
+    const f = SF.frameFor({ id: 'q', x: 1000, y: 1000, w: 40, h: 20 }, 1030, 1050, 640, 360);
+    eq(f.x, (1030 + 1020) / 2, 'середина по ширине'); eq(f.y, (1050 + 1010) / 2, 'середина по высоте');
+    const far = SF.frameFor({ id: 'q', x: 2000, y: 100, w: 40, h: 20 }, 1030, 1050, 640, 360);
+    assert(Math.abs(far.x - 1030 - SF.MAX_X * 640) < 1e-9 && Math.abs(far.y - 1050 + SF.MAX_Y * 360) < 1e-9, 'кадр уехал дальше меры');
+    assert(SF.MAX_X <= 0.15 && SF.MAX_Y <= 0.15, 'мера сдвига — больше шестой доли кадра');
+    eq(SF.frameFor(null, 0, 0, 640, 360), null, 'кадр у пустоты'); eq(SF.frameFor({ note: {}, x: 0, y: 0, w: 6, h: 4 }, 0, 0, 640, 360), null, 'кадр у записки');
+    for (const id of Object.keys(SF.FRAMES)) assert(locations.some(l => l.id === id), `поставленный кадр без места: ${id}`);
+    let n = 0, tall = 0;
+    for (const [vw, vh] of [[640, 360], [230, 498], [498, 230]]) for (const l of locations) {
+      if (l.npc || l.streetForm) continue;
+      const cx = l.archDraw ? l.archX : l.x + l.w / 2, cy = l.archDraw ? l.archGy - l.h / 2 : l.y + l.h / 2;
+      const px = l.stand ? l.stand.x + 6 : cx, py = (l.stand ? l.stand.y + 23 : (l.archDraw ? l.archGy : l.y + l.h) + 28) - 13;   // фигура у вещи: на своём месте перед ней
+      const T = SF.frameFor(l, px, py, vw, vh);
+      if (l.archDraw && (l.archLandmark || l.h > 150)) { eq(T, null, `${l.name}: у доминанты взгляд поднимает камера`); tall++; continue; }
+      assert(T && Math.abs(T.x - px) <= SF.MAX_X * vw + 1e-9 && Math.abs(T.y - py) <= SF.MAX_Y * vh + 1e-9, `${l.id}: фигура выходит из кадра`);
+      assert(Math.hypot(cx - T.x, cy - T.y) <= Math.hypot(cx - px, cy - py) + 1e-9, `${l.id}: вещь ушла от середины кадра`);
+      n++;
+    }
+    assert(n > 600 && tall > 10, `мест проверено ${n}, доминант ${tall}`);
+  });
+
+  test('кадр у вещи: камера встаёт в кадр за 2–3 с без рывка и так же плавно возвращается к фигуре', () => {
+    const P = { x: 5000, y: 5000 }, T = SF.frameFor(thing, P.x, P.y, 640, 360) || { x: P.x + 60, y: P.y - 40 };
+    const G = { x: P.x + 60, y: P.y - 40 };                                            // кадр в полную меру сдвига
+    camera.held = null; camera.ease = 0; camera.shakeT = 0;
+    camera.follow(P.x, P.y); camera.x = camera.targetX; camera.y = camera.targetY;
+    const x0 = camera.x, y0 = camera.y, d0 = Math.hypot(G.x - P.x, G.y - P.y);
+    const left = () => Math.hypot(camera.x - (x0 + G.x - P.x), camera.y - (y0 + G.y - P.y));
+    let prev = left(), maxStep = 0;
+    const at = {};
+    for (let i = 1; i <= 240; i++) {
+      camera.hold(G.x, G.y); camera.follow(P.x, P.y); camera.update();
+      const d = left(); assert(d <= prev + 1e-9, 'камера идёт от кадра'); maxStep = Math.max(maxStep, prev - d); prev = d;
+      at[i] = 1 - d / d0;
+    }
+    assert(at[60] < 0.82 && at[120] > 0.9 && at[180] > 0.98, `ход кадра: за 1 с — ${at[60].toFixed(2)}, за 2 с — ${at[120].toFixed(2)}, за 3 с — ${at[180].toFixed(2)}`);
+    assert(maxStep < 2, `камера встаёт в кадр рывком: ${maxStep.toFixed(2)} точки за шаг`);
+    // шаг — отпускает: назад так же плавно
+    camera.release();
+    let back = Math.hypot(camera.x - x0, camera.y - y0), maxBack = 0;
+    for (let i = 1; i <= 300; i++) {
+      camera.release(); camera.follow(P.x, P.y); camera.update();
+      const d = Math.hypot(camera.x - x0, camera.y - y0); assert(d <= back + 1e-9, 'камера уходит от фигуры'); maxBack = Math.max(maxBack, back - d); back = d;
+    }
+    assert(back < 0.5 && maxBack < 2.5, `возврат: осталось ${back.toFixed(2)}, шаг до ${maxBack.toFixed(2)}`);
+    camera.held = null; camera.ease = 0;
+    assert(T, 'кадр у вещи не посчитан');
+  });
+
+  test('кадр у вещи: сидящему кадр ставит сиденье, стоящему — вещь под рукой; в доме, на сцене и в изнанке счёт начинается заново; за бумагой ждёт', () => {
+    const m = src('main.js');
+    assert(/const seat = seatFrame\(\);\s*const held = seat \|\| stepStill\(player\.moving, player\.x \+ 6, player\.y \+ 10, scaler\.vw, scaler\.vh, stillPick,\s*NO_STILL \|\| riding\(\) \|\| lie\.on \|\| climb\.on \|\| redNoon\.active \|\| inBrainrotLoop\(\)\);\s*if \(seat\) resetStill\(\);\s*if \(held\) camera\.hold\(held\.x, held\.y\); else camera\.release\(\);/.test(m), 'кадр у вещи не подключён к камере');
+    eq((m.match(/camera\.release\(\); resetStill\(\);/g) || []).length, 3, 'в доме, на сцене и в изнанке счёт покоя не сбрасывается');
+    assert(/function stillPick\(\) \{ const h = thingAtHand\(\); return h && h\.kind === 'surface' \? h\.th : null; \}/.test(m), 'вещь под рукой — не место наверху');
+    // за бумагой ждёт: камеру и счёт двигает только шаг игры
+    const i = m.indexOf('function updateWorldSystems()'), j = m.indexOf('const seat = seatFrame();');
+    assert(i > 0 && j > i, 'счёт покоя — не в шаге мира');
+    const g = m.indexOf('function updateGame()'), stop = m.indexOf("if (!state.is('game')) {", g), first = m.indexOf('updateWorldSystems()', g);
+    assert(g > 0 && stop > g && stop < first && /if \(!state\.is\('game'\)\) \{[^\n]*return; \}/.test(m.slice(stop, stop + 200)), 'шаг мира идёт и за бумагой');
+  });
+}
+
 // ═══ MONSTERS ═══
 {
   const monsters = await imp('world/monsters.js');

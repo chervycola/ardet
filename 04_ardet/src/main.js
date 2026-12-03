@@ -86,6 +86,7 @@ import {
   loadDiscovered as loadDiscoveredGates,
 } from './ui/worldmap.js';
 import { crackleDue, crackleVol } from './audio/crackle.js';
+import { stepStill, resetStill } from './world/stillFrame.js';
 import { initAudio, resumeAudio, startAmbient, playPickup, playClick, playDistantSound, playHeart, playMossGrow, playTick, playBlow, playInhale, playCrackle, playPour, playMurmur, playSigh, playRustle, playCreak, playCough, setPurr, playTone } from './audio/audio.js';
 import { beyond, stepPozemka, drawBeyondWorld, clearings as beyondClearings, drawHorizon } from './world/beyond.js';
 import { initEditor } from './ui/editor.js';
@@ -541,6 +542,9 @@ function lookTarget() {
 }
 function sitAtStage() { if (stage.active || teleportFade.dir) return; teleportWithFade(SEAT_D.x - 6, SEAT_D.y - 23, intoStage); }   // уже идёт шторка — второй «СЕСТЬ» не в счёт
 function leaveStage() { if (stage.active && !teleportFade.dir) teleportWithFade(STAGE_DOOR.x, STAGE_DOOR.y, outOfStage); }
+// кадр подбирается у вещи (world/stillFrame.js): вещь под рукой — место наверху, не записка
+const NO_STILL = typeof location !== 'undefined' && /[?&]noframe\b/.test(location.search);   // для сравнения: кадр у вещи не подбирается
+function stillPick() { const h = thingAtHand(); return h && h.kind === 'surface' ? h.th : null; }
 // «Сел — кадр встал»: куда встаёт кадр сидящему; null — камера следит
 function seatFrame() {
   const px = player.x + 6, py = player.y + 10, vh = scaler.vh;
@@ -1866,7 +1870,7 @@ function slopeK(x, y, dvx, dvy) {
 // path and the held-finger walk branch above.
 function updateWorldSystems() {
   if (stage.active) {                       // сцена: своя декорация; меньше кадра — посередине
-    camera.release();
+    camera.release(); resetStill();
     camera.follow(player.x + 6, player.y + 10);
     camera.update();
     const vw = scaler.vw, vh = scaler.vh;
@@ -1877,7 +1881,7 @@ function updateWorldSystems() {
     return;
   }
   if (house.active) {                       // дом: своя карта; меньше кадра — посередине
-    camera.release();
+    camera.release(); resetStill();
     camera.follow(player.x + 6, player.y + 10);
     camera.update();
     const vw = scaler.vw, vh = scaler.vh;
@@ -1889,7 +1893,7 @@ function updateWorldSystems() {
     return;
   }
   if (under.active) {                       // изнанка: своя карта, мира сверху здесь нет
-    camera.release();
+    camera.release(); resetStill();
     camera.follow(player.x + 6, player.y + 10);
     camera.update();
     camera.clampToWorld(UW, UH);
@@ -1905,7 +1909,12 @@ function updateWorldSystems() {
     if (player.y > L1) { player.y -= (L1 - L0); player.ty = player.y; shiftGait(player, 0, -(L1 - L0)); }   // шов петли — не прыжок для походки
     else if (player.y < L0) { player.y += (L1 - L0); player.ty = player.y; shiftGait(player, 0, L1 - L0); }
   }
-  const held = seatFrame();                 // «Сел — кадр встал»: сидящему кадр ставится, встал — следит
+  // «Сел — кадр встал»: сидящему кадр ставится; постоявшему у вещи 2,5 с — подбирается (world/stillFrame.js);
+  // шаг — отпускает, камера снова следит. За бумагой счёт ждёт: сюда доходит только игра
+  const seat = seatFrame();
+  const held = seat || stepStill(player.moving, player.x + 6, player.y + 10, scaler.vw, scaler.vh, stillPick,
+    NO_STILL || riding() || lie.on || climb.on || redNoon.active || inBrainrotLoop());
+  if (seat) resetStill();
   if (held) camera.hold(held.x, held.y); else camera.release();
   camera.follow(player.x + 6, player.y + 10);
   camera.lookUp(LANDMARKS || (LANDMARKS = locations.filter(l => l.archDraw && (l.archLandmark || l.h > 150))), player.x + 6, player.y + 24);   // у доминанты и высокой постройки — взгляд вверх
