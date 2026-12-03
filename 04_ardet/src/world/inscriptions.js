@@ -1,16 +1,14 @@
 // ═══════════════════════════════════════
-// WALL INSCRIPTIONS — hidden texts revealed by proximity
+// НАДПИСИ СТЕН — проступают тому, кто постоял рядом.
+// На вещи — рука, а не шрифт (render/hand.js): штрихи красками канона, в городке и на
+// кольцах одинаково; слова читаются в осмотре (world/potemkin.js lookText).
+// У построек колец строки ложатся на стену по рисунку (wallMask, placeLines) — мелом.
+// У мест городка поверхность и инструмент выбраны руками, место за местом (TOWN).
 // ═══════════════════════════════════════
 import { t } from '../core/time.js';
 import { X } from '../render/context.js';
 import { scaler } from '../render/scaler.js';
-
-const P = {
-  bone: '#e8dcc8',
-  crimson: '#6b0f1a',
-  damber: '#a07818',
-  toxic: '#3aff1a',
-};
+import { handWrite, handWidth, BONE, ASH, COAL, CINNABAR } from '../render/hand.js';
 
 export const hiddenInscriptions = {
   graffiti: ['мох помнит', 'поколения сходятся', 'стены читают тебя', '.dna → мох'],
@@ -28,6 +26,36 @@ for (const [loc, lines] of Object.entries(EGG_INSCRIPTIONS)) {
   (hiddenInscriptions[loc] = hiddenInscriptions[loc] || []).push(...lines);
 }
 
+// Стена — это строки; фраза бывает разбита на несколько. Сами собой склеиваются строки после
+// запятой в конце и внутри незакрытых «кавычек»; где фраза разбита без знаков, она записана здесь
+// руками: номера строк одной фразы (что не названо — отдельной строкой). Всю стену одной фразой — 'all'
+const GROUPS = {
+  tent: [[0, 1, 2], [3]], posterwall: [[0], [1], [2], [3], [4], [5], [6, 7, 8], [9, 10], [11], [12]],
+  ar_40: 'all', ar_43: 'all',
+  ar_2: 'all', ar_12: 'all', ar_16: 'all', ar_18: 'all', ar_21: [[0], [1, 2]], ar_25: 'all', ar_27: 'all', ar_30: [[0], [1, 2]],
+  ar_31: 'all', ar_41: 'all', ar_50: 'all', ar_63: 'all', ar_66: [[0, 1], [2]], ar_67: 'all', ar_68: 'all', ar_69: [[0], [1, 2]],
+  ar_70: 'all', ar_73: 'all', ar_78: 'all', ar_79: [[0], [1, 2]], ar_84: 'all', ar_85: [[0, 1], [2]],
+  ar_107: 'all', ar_109: 'all', ar_117: 'all', ar_118: 'all', ar_159: 'all',
+};
+const count = (s, ch) => s.split(ch).length - 1;
+// фразы стены рядами: по ручной разметке или по запятым и кавычкам — [[ряд, ряд], [ряд], …]
+function phraseRows(id) {
+  const lines = hiddenInscriptions[id] || [];
+  const g = GROUPS[id];
+  if (g === 'all') return lines.length ? [lines.slice()] : [];
+  if (Array.isArray(g)) return g.map(ix => ix.map(i => lines[i]).filter(Boolean)).filter(r => r.length);
+  const out = [];
+  let cur = null;
+  for (const l of lines) {
+    if (cur) cur.push(l); else cur = [l];
+    const s = cur.join(' '), open = count(s, '«') > count(s, '»');
+    if (!open && !/,$/.test(String(l).trim())) { out.push(cur); cur = null; }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+// фразы стены — мыслями на сцене (world/heard.js): ряды одной фразы идут подряд
+export const wallPhrases = id => phraseRows(id).map(r => r.join(' '));
 const wallProx = {};
 // локации по id — один раз (надписей на постройках эпох сотня)
 let byId = null;
@@ -64,33 +92,25 @@ export function wallLines(locId) {
   const lines = hiddenInscriptions[locId];
   return lines ? lines.slice(0, revealedOf(locId, lines.length)) : [];
 }
+// строки, которых игра словами не приводит (weave/VOICES.md §1, «Права»: охраняются до конца 2059 года —
+// «в игре — не цитировать, только устройство»): на вещи они остаются царапиной, в осмотр не идут
+const UNQUOTED = new Set(['не могу продолжать', 'продолжаю']);
+// то же для осмотра места: фразами в кавычках; фраза, разбитая на ряды, — одной, ряды через косую черту;
+// кавычки внутри — лапками
+export function wallShown(locId) {
+  const lines = hiddenInscriptions[locId];
+  if (!lines || !revealedOf(locId, lines.length)) return [];
+  return phraseRows(locId).map(r => r.filter(l => !UNQUOTED.has(l))).filter(r => r.length)
+    .map(r => '«' + r.join(' / ').replace(/«/g, '„').replace(/»/g, '“') + '»');
+}
+// где написано — началом строки осмотра: у постройки колец — на стене, у места городка — своё
+export const wallWhere = loc => (loc && !loc.archDraw && TOWN[loc.id] && TOWN[loc.id].on) || 'На стене';
 
 // штрихи вместо букв (слово автора 25.10): на фасаде — рука, а не шрифт; по знаку на букву,
-// пробел — просвет; каждая надпись всегда одними и теми же штрихами
-function scribble(ctx, text, x, y, seed, maxW) {
-  let px = 0;
-  for (let k = 0; k < text.length && px < maxW; k++) {
-    if (text[k] === ' ') { px += 3; continue; }
-    let h = (seed * 131 + k * 977 + text.charCodeAt(k) * 61) | 0;
-    h = Math.imul(h ^ (h >>> 13), 1274126177); h = (h ^ (h >>> 16)) >>> 0;
-    ctx.fillRect(x + px, y - 3 + (h & 1), 1, 3 - (h & 1));                 // стойка
-    if (h & 2) ctx.fillRect(x + px + 1, y - 2 + ((h >> 2) & 1), 1, 1);       // перекладина
-    if ((h & 24) === 24) ctx.fillRect(x + px, y - 4, 2, 1);                  // надстрочный росчерк
-    px += 2 + ((h >> 5) & 1);
-  }
-}
-
-// ширина строки штрихами — та же, что у scribble (пробел 3, знак 2–3 точки)
-function strokeW(text, seed) {
-  let px = 0;
-  for (let k = 0; k < text.length; k++) {
-    if (text[k] === ' ') { px += 3; continue; }
-    let h = (seed * 131 + k * 977 + text.charCodeAt(k) * 61) | 0;
-    h = Math.imul(h ^ (h >>> 13), 1274126177); h = (h ^ (h >>> 16)) >>> 0;
-    px += 2 + ((h >> 5) & 1);
-  }
-  return px;
-}
+// пробел — просвет; каждая надпись всегда одними и теми же штрихами (render/hand.js). Стены колец — мелом
+const scribble = (ctx, text, x, y, seed, maxW) => handWrite(ctx, text, x, y, seed, maxW, 'chalk', 1);
+// ширина строки штрихами — та же, что у руки
+const strokeW = (text, seed) => handWidth(text, seed, 'chalk');
 
 // Стена — по рисунку, а не по рамке: рисунок постройки прогоняется вхолостую (запись fillRect,
 // без холста) в карту «светлое / тёмное / почти чёрное / пусто» в координатах рамки; строка ищет
@@ -191,6 +211,39 @@ export function wallPlace(l, i) {
 }
 export const _scribble = scribble, _wallMask = wallMask;
 
+// ── МЕСТА ГОРОДКА: где и чем проступает (рамка места: x вправо, y вниз; ряд — [x, y, ширина, инструмент, краска]) ──
+// y — низ ряда: знаки стоят над ним в четыре точки. Ряд на строку, по порядку строк места; строк больше,
+// чем рядов, — лишние читаются только в осмотре. on — где написано, началом строки осмотра.
+// Инструмент — по поверхности и по голосу строки: человек пишет мелом, углём или царапает,
+// казённое и вывески набиты трафаретом; вымаранное — плашкой.
+const C = 'chalk', U = 'coal', S = 'scratch', T = 'stencil';
+export const TOWN = {
+  graffiti:   { on: 'На стене', rows: [[40, 30, 17, C], [37, 9, 20, U], [41, 16, 16, U], [40, 35, 17, C], [4, 39, 53, T], [4, 44, 42, T]] },
+  church:     { on: 'На камне', rows: [[66, 66, 26, S], [66, 72, 26, C], [66, 78, 26, C], [66, 84, 24, C], [5, 68, 16, C], [5, 76, 15, C]] },
+  crypt:      { on: 'На камне', rows: [[4, 6, 32, S], [13, 13, 15, C], [5, 32, 26, S], [33, 32, 4, S]] },
+  library:    { on: 'На фризе и ступенях', rows: [[5, 24, 18, C], [26, 24, 18, C], [47, 24, 18, C], [85, 24, 14, C], [10, 77, 26, U], [44, 77, 26, U], null, null] },
+  ruins:      { on: 'На стене', rows: [[10, 29, 34, C], [65, 89, 17, C], [65, 85, 17, C], [46, 29, 34, C], [10, 47, 34, C], [46, 47, 34, C]] },
+  fountain:   { on: 'На борту чаши', rows: [[15, 37, 15, S], [31, 37, 9, S], [7, 35, 7, S], [41, 35, 5, S], [18, 42, 14, S]] },
+  altar:      { on: 'На камне', rows: [[18, 22, 20, S], [17, 27, 22, S], [20, 32, 16, S], [9, 33, 5, S], [46, 31, 5, S]] },
+  pit:        { on: 'У края, по земле', rows: [[4, 29, 16, S], [22, 29, 16, S]] },
+  watchtower: { on: 'На досках', rows: [[3, 21, 4, S], [8, 21, 4, S], [13, 21, 4, S], [18, 21, 4, S], [23, 21, 4, S]] },
+  exit:       { on: 'На щите', rows: [[4, 9, 12, C], [4, 14, 12, C], [17, 8, 9, C], [17, 15, 9, C], [45, 27, 8, T, COAL], [10, 38, 16, S], [13, 43, 10, S]] },
+  theater:    { on: 'На доске объявлений', rows: [[16, 42, 10, U], [16, 46, 8, U]] },
+  riverbed:   { on: 'На дне, по глине', rows: [[22, 12, 16, S], [29, 19, 3, S], [8, 26, 22, S], [34, 26, 18, S], [10, 31, 40, S]] },
+  tent:       { on: 'На брезенте', rows: [[6, 9, 26, U], [34, 9, 26, U], [6, 14, 28, U], [38, 14, 22, T]] },
+  lake:       { on: 'На табличке', rows: [[84, 35, 6, U], null] },
+  train:      { on: 'На борту', rows: [[92, 27, 26, T, BONE], [12, 29, 17, C], [12, 34, 17, C], [32, 24, 13, C], [32, 29, 13, C]] },
+  billboard:  { on: 'На щите', rows: [[51, 14, 21, C], [55, 35, 22, C], [6, 43, 40, C], [50, 43, 40, C]] },
+  powerline:  { on: 'На земле', rows: [[2, 39, 24, S], [4, 44, 24, S], null] },
+  campfire:   { on: 'На земле', rows: [[4, 45, 22, S], [28, 45, 24, S], [8, 50, 40, S], [14, 55, 28, S]] },
+  raven:      { on: 'На стволе', rows: [[20, 22, 6, S], [20, 28, 6, S], [21, 34, 5, S]] },
+  posterwall: { on: 'На афишах', rows: [[5, 9, 14, U], [24, 9, 12, U], [42, 12, 14, U], [45, 24, 20, T], [45, 29, 20, T], [45, 34, 18, U], [5, 28, 16, U], [5, 32, 14, U], [24, 30, 14, U], [24, 34, 12, U], [8, 36, 12, U], [44, 16, 18, U], [6, 44, 56, T, BONE]] },
+  gates:      { on: 'На створке', rows: [[9, 22, 22, T, BONE], [11, 28, 18, T, BONE]] },
+  bus:        { on: 'На борту', rows: [[26, 27, 34, T, COAL], [26, 33, 16, U], [44, 33, 16, U]] },
+};
+// краска ряда по умолчанию — краска инструмента (мел — КОСТЬ, уголь — почти НОЧЬ, царапина — КОСТЬ с тенью, трафарет — КИНОВАРЬ)
+export const _colors = { BONE, ASH, COAL, CINNABAR };
+
 export function draw(camera, locations) {
   const ctx = X;
   for (const locId of Object.keys(hiddenInscriptions)) {
@@ -204,22 +257,22 @@ export function draw(camera, locations) {
 
     const lines = hiddenInscriptions[locId];
     const revealed = revealedOf(locId, lines.length);
-
-    ctx.font = '5px "Press Start 2P","VT323",monospace';         // для надписей над местами городка
+    const rows = l.archDraw ? null : (TOWN[locId] && TOWN[locId].rows) || [];
+    const lineAge = prox - SHOW_AT;
+    const alpha = Math.min(0.5, lineAge / 120) * 0.9;
     for (let i = 0; i < revealed; i++) {
-      const lineAge = prox - SHOW_AT;
-      const alpha = Math.min(0.5, lineAge / 120) * 0.9;
-      const flick = 0.85 + 0.15 * Math.sin(t * 0.01 + i * 2);
-      ctx.globalAlpha = alpha * flick;
-      ctx.fillStyle = locId === 'altar' ? P.toxic :
-                      (locId === 'graffiti' ? P.crimson :
-                       (locId === 'church' ? P.damber : P.bone));
-      // на постройке эпохи — по стене, в нижней трети, строка под строкой
-      if (l.archDraw) {
+      const A = alpha * (0.85 + 0.15 * Math.sin(t * 0.01 + i * 2));
+      const seed = i + locId.length * 7;
+      if (rows) {                                                  // место городка: свой ряд, свой инструмент
+        const r = rows[i];
+        if (r) handWrite(ctx, lines[i], l.x + r[0], l.y + r[1], seed, r[2], r[3], A, r[4]);
+      } else {                                                     // постройка эпохи: по стене, строка под строкой — мелом
         const w = wallPlace(l, i);
-        scribble(ctx, lines[i], w.lx, w.ly, i + locId.length * 7, w.mw);
-      } else ctx.fillText(lines[i], l.x + 4 + (i % 2) * (l.w - 50), l.y - 8 + Math.floor(i / 2) * 7);
-      ctx.globalAlpha = 1;
+        handWrite(ctx, lines[i], w.lx, w.ly, seed, w.mw, 'chalk', A);
+      }
     }
   }
 }
+// для проверок и листа-пробы: надпись места проступила целиком
+export function _revealNow(locId) { wallProx[locId] = SHOW_AT + 120; }
+export function _hideAll() { for (const k of Object.keys(wallProx)) delete wallProx[k]; }

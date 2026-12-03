@@ -131,6 +131,7 @@ For anyone who lets a model roam ardet and streams it.
 node hunt/sheet/sheet.mjs finds|fragments           # вещи поля: рисунок и он же «в земле»
 node hunt/sheet/sheet.mjs arch axial [south]        # постройки кольца и утварь дворов
 node hunt/sheet/sheet.mjs places [часть id]         # места со своим рисунком
+node hunt/sheet/sheet.mjs hand [часть id]           # рука: мел, уголь, царапина, трафарет на четырёх поверхностях; места городка с проступившими надписями
 node hunt/sheet/scheme.mjs [--rings 2] [--scale 20] # схема диска за секунды: кольца, дороги, река, озеро, горы, места, постройки, деревья
 node hunt/sheet/measure.mjs                         # цифры к плану: сколько чего стоит и как оно легло по кадрам
 node hunt/sheet/plan.mjs disc [--marks]             # план диска настоящими рисунками (при широких кольцах — полчаса и дольше)

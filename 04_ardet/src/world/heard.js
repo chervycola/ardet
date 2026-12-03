@@ -12,7 +12,7 @@
 // mossway.js (ночной шёпот пифоса).
 // ═══════════════════════════════════════
 import { WHISPERS } from './whisper.js';
-import { hiddenInscriptions } from './inscriptions.js';
+import { wallPhrases } from './inscriptions.js';
 import { MOSS_WHISPER } from './mossway.js';
 
 const MAX = 300;                                   // столько записей держит память; старшие уходят
@@ -32,17 +32,6 @@ export function thoughtOk(line) {
   if (count(s, '«') !== count(s, '»') || /,$/.test(s)) return false;     // обрывок цитаты
   return true;
 }
-// Стена — это строки; фраза бывает разбита на несколько. Сами собой склеиваются строки после
-// запятой в конце и внутри незакрытых «кавычек»; где фраза разбита без знаков, она записана здесь
-// руками: номера строк одной фразы (что не названо — отдельной строкой). Всю стену одной фразой — 'all'
-const GROUPS = {
-  tent: [[0, 1, 2], [3]], posterwall: [[0], [1], [2], [3], [4], [5], [6, 7, 8], [9, 10], [11], [12]],
-  ar_40: 'all', ar_43: 'all',
-  ar_2: 'all', ar_12: 'all', ar_16: 'all', ar_18: 'all', ar_21: [[0], [1, 2]], ar_25: 'all', ar_27: 'all', ar_30: [[0], [1, 2]],
-  ar_31: 'all', ar_41: 'all', ar_50: 'all', ar_63: 'all', ar_66: [[0, 1], [2]], ar_67: 'all', ar_68: 'all', ar_69: [[0], [1, 2]],
-  ar_70: 'all', ar_73: 'all', ar_78: 'all', ar_79: [[0], [1, 2]], ar_84: 'all', ar_85: [[0, 1], [2]],
-  ar_107: 'all', ar_109: 'all', ar_117: 'all', ar_118: 'all', ar_159: 'all',
-};
 // не мыслями: строки Беккета (охраняются до конца 2059 года — weave/VOICES.md; сцена построена на его
 // пьесах без слов, его слов на ней нет) и обращение к тому, кто стоит у стены, на других языках (как
 // «ты» и «вы» по-русски). Приветствие терминала «...how can I help you today?...» — исключение: его
@@ -50,22 +39,6 @@ const GROUPS = {
 const DENY = new Set(['не могу продолжать', 'продолжаю', 'HOSPES, HIC BENE MANEBIS', 'GYDA SEGIR AT THU GAKK HEIM',
   'QUAN JUN GENG JIN YI BEI JIU', 'ADMIROR, PARIES, TE NON CECIDISSE RUINIS', 'CACATOR CAVE MALUM']);
 const norm = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-// фразы стены: по ручной разметке или по запятым и кавычкам
-function wallPhrases(id) {
-  const lines = hiddenInscriptions[id] || [];
-  const g = GROUPS[id];
-  if (g === 'all') return lines.length ? [lines.join(' ')] : [];
-  if (Array.isArray(g)) return g.map(ix => ix.map(i => lines[i]).filter(Boolean).join(' ')).filter(Boolean);
-  const out = [];
-  let cur = null;
-  for (const l of lines) {
-    if (cur !== null) cur += ' ' + l; else cur = l;
-    const open = count(cur, '«') > count(cur, '»');
-    if (!open && !/,$/.test(String(l).trim())) { out.push(cur); cur = null; }
-  }
-  if (cur !== null) out.push(cur);
-  return out;
-}
 // годные фразы стены: без «ты», без обрывков, без запретного и без того, что место уже шептало ему
 // (если шёпот этого места слышан — его фраза со стены второй раз не идёт)
 const wallLinesOk = id => {

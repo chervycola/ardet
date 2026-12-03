@@ -4,6 +4,7 @@
 //   node hunt/sheet/sheet.mjs fragments           обломки эпох: то же
 //   node hunt/sheet/sheet.mjs arch axial [south]  постройки кольца (id или номер) по сторонам
 //   node hunt/sheet/sheet.mjs places [часть id]   места городка и колец со своим рисунком
+//   node hunt/sheet/sheet.mjs hand [часть id]     рука: четыре инструмента на трёх поверхностях и места городка с проступившими надписями
 // Общее: --scale 4, --out <файл>. Пишет в hunt-runs/sheet/ (в git не идёт).
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -92,7 +93,44 @@ if (set === 'finds' || set === 'fragments') {
     try { cells.push(shoot(loc.id, (c, x, g) => { setCtx(c); fn(x, g - loc.h); }, 900, 700, 300, 450, `${loc.w}×${loc.h}`)); } catch (e) { console.log('  не нарисовано:', loc.id, '—', e.message); }
   }
   save(cells, 'places.png', { scale: +arg('--scale', 2), maxw: 2000, title: 'места со своим рисунком' });
+} else if (set === 'hand') {
+  // рука (render/hand.js): чем пишут на стенах — образцы и то, как надписи городка легли на свои вещи
+  const H = await imp('render/hand.js');
+  const IN = await imp('world/inscriptions.js');
+  const { locations } = await imp('world/locations.js');
+  const LS = await imp('sprites/locations/index.js');
+  const cells = [];
+  if (!a1) {
+    const SURF = [['тёмное дерево', '#241c14'], ['камень', '#4a4844'], ['штукатурка', '#8a8478'], ['бумага', '#c8b89a']];
+    for (const A of [1, 0.45]) for (const tool of Object.keys(H.TOOLS)) {
+      cells.push({ title: `${H.TOOLS[tool].name} — ${A === 1 ? 'в полную силу' : 'как проступает надпись (сила 0,45)'}` });
+      for (const [sname, col] of SURF) {
+        const cv = makeCanvas(78, 44), c = cv.getContext('2d');
+        c.fillStyle = col; c.fillRect(0, 0, 78, 44);
+        H.handWrite(c, 'мох помнит → было', 4, 9, 3, 70, tool, A);
+        H.handWrite(c, 'ЗАКРЫТО НЕ БУДЕТ', 4, 16, 9, 70, tool, A);
+        H.handWrite(c, 'о чём, ████████', 4, 23, 5, 70, tool, A);
+        H.handLine(c, 5, 28, 34, 38, 2, tool, A); H.handLine(c, 5, 38, 20, 28, 6, tool, A);       // две черты накрест
+        H.handRing(c, 50, 33, 8, 5, 4, tool, A);
+        H.handPath(c, [62, 39, 66, 28, 70, 39, 74, 28], 8, tool, A);                                // ломаная
+        cells.push({ name: sname, sub: '', cv, gx: 0, gy: 44 });
+      }
+    }
+  }
+  cells.push({ title: 'места городка — надпись проступила (как в игре)' });
+  for (const l of locations) {
+    if (l.archDraw || !IN.hiddenInscriptions[l.id] || (a1 && !l.id.includes(a1))) continue;
+    const fn = LS['draw_' + l.id], PAD = 10, cv = makeCanvas(l.w + 2 * PAD, l.h + 2 * PAD + 10), c = cv.getContext('2d');
+    c.fillStyle = '#2e2a24'; c.fillRect(0, 0, cv.width, cv.height);
+    setCtx(c);
+    c.translate(PAD - l.x, PAD + 10 - l.y);
+    try { if (fn) fn(l.x, l.y); else if (l.drawSelf) l.drawSelf(c, l, 0); } catch (e) { console.log('  не нарисовано:', l.id, '—', e.message); }
+    IN._revealNow(l.id); IN.draw({ x: l.x - 100, y: l.y - 60 }, locations);
+    c.translate(-(PAD - l.x), -(PAD + 10 - l.y));
+    cells.push({ name: l.id, sub: IN.TOWN[l.id] ? IN.TOWN[l.id].on.toLowerCase() : '', cv, gx: 0, gy: cv.height });
+  }
+  save(cells, a1 ? `hand_${a1}.png` : 'hand.png', { scale: +arg('--scale', 4), maxw: 2000, man: false, title: 'рука: мел, уголь, царапина, трафарет' });
 } else {
-  console.error('sheet.mjs finds | fragments | arch <кольцо> [сторона] | places [часть id]');
+  console.error('sheet.mjs finds | fragments | arch <кольцо> [сторона] | places [часть id] | hand [часть id]');
   process.exit(1);
 }

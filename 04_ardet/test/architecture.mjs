@@ -784,7 +784,8 @@ test('пожары §9 (Сан-Франциско, Лос-Анджелес) — 
     eq(IN.wallLines(l.id).length, 0, 'проступило раньше 2,5 с');
     for (let i = 0; i < 90; i++) IN.updateProximity(pl, locations);
     eq(IN.wallLines(l.id).length, lines.length, 'к 2,5 с надпись не проступила вся');
-    assert(PT.lookText(l).includes(`«${lines[0]}»`) && PT.lookText(l).includes(`«${lines[1]}»`), 'в осмотре не все строки');
+    const shown = IN.wallShown(l.id);                                          // фразами: ряды одной фразы — через косую черту
+    assert(shown.length > 0 && PT.lookText(l).includes(`На стене, рукой: ${shown.join(' · ')}.`) && lines.every(ln => shown.join(' ').includes(ln.replace(/«/g, '„').replace(/»/g, '“'))), 'в осмотре не все строки');
     const c = fakeCtx(), n = { text: 0, rect: 0 };
     c.fillText = () => n.text++; c.fillRect = () => n.rect++;
     const prev = CX.X; CX.setCtx(c);

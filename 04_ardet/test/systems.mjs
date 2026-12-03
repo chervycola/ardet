@@ -479,6 +479,156 @@ setCtx(ctx);
   });
 }
 
+// ═══ ОДНА РУКА НА СТЕНАХ: мел, уголь, царапина, трафарет (render/hand.js); надписи городка — штрихом на вещи, слова — в осмотре ═══
+{
+  const H = await imp('render/hand.js');
+  const IN = await imp('world/inscriptions.js');
+  const PT = await imp('world/potemkin.js');
+  const CX = await imp('render/context.js');
+  const { locations } = await imp('world/locations.js');
+  const CANON = new Set([H.BONE, H.ASH, H.COAL, H.CINNABAR, H.MIST].map(c => c.toLowerCase()));
+  const fs0 = await import('node:fs');
+  // запись рисунка: [x, y, w, h, краска, сила]
+  const rec = () => { const r = []; const c = { ...fakeCtx(), fillText() { r.text = (r.text || 0) + 1; }, fillRect(x, y, w, h) { r.push([x, y, w, h, String(this.fillStyle).toLowerCase(), this.globalAlpha]); } }; return [c, r]; };
+  // прежний штрих стен колец (до набора): знак — стойка, перекладина, росчерк
+  const oldScribble = (text, x, y, seed, maxW) => {
+    const out = []; let px = 0;
+    for (let k = 0; k < text.length && px < maxW; k++) {
+      if (text[k] === ' ') { px += 3; continue; }
+      let h = (seed * 131 + k * 977 + text.charCodeAt(k) * 61) | 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177); h = (h ^ (h >>> 16)) >>> 0;
+      out.push([x + px, y - 3 + (h & 1), 1, 3 - (h & 1)]);
+      if (h & 2) out.push([x + px + 1, y - 2 + ((h >> 2) & 1), 1, 1]);
+      if ((h & 24) === 24) out.push([x + px, y - 4, 2, 1]);
+      px += 2 + ((h >> 5) & 1);
+    }
+    return out;
+  };
+
+  test('рука: четыре инструмента, краски — только канон, тёплой нет; мел — прежний штрих стен колец; знаки стоят в свои четыре точки', () => {
+    eq(Object.keys(H.TOOLS).join(' '), 'chalk coal scratch stencil', 'набор руки');
+    for (const [k, T] of Object.entries(H.TOOLS)) {
+      assert(CANON.has(T.color.toLowerCase()) && (!T.shade || CANON.has(T.shade.toLowerCase())), `${k}: краска не из канона`);
+      assert(T.color.toLowerCase() !== '#e28a3a', `${k}: тёплым на стенах не пишут`);
+    }
+    for (const [text, seed] of [['мох помнит', 3], ['QUOD NON FECERUNT', 11], ['полка 3.14 — было', 40], ['дѣло закрыто', 7]]) {
+      const [c, r] = rec();
+      const w = H.handWrite(c, text, 100, 50, seed, 999, 'chalk', 0.4);
+      eq(JSON.stringify(r.map(q => q.slice(0, 4))), JSON.stringify(oldScribble(text, 100, 50, seed, 999)), `мел пишет «${text}» не прежними штрихами`);
+      assert(r.every(q => q[4] === H.BONE.toLowerCase() && Math.abs(q[5] - 0.4) < 1e-9), 'мел — не костью или не той силы');
+      eq(w, H.handWidth(text, seed, 'chalk'), 'ширина строки мелом');
+      const [c2, r2] = rec(); H.handWrite(c2, text, 100, 50, seed, 999, 'chalk', 0.4);
+      eq(JSON.stringify(r2), JSON.stringify(r), 'та же надпись легла другими штрихами');
+    }
+    for (const tool of Object.keys(H.TOOLS)) {
+      const [c, r] = rec(), text = 'ОСТОРОЖНО: АСТРОНОМЫ и прочие';
+      const w = H.handWrite(c, text, 0, 20, 5, 999, tool, 0.45);
+      eq(w, H.handWidth(text, 5, tool), `${tool}: ширина`);
+      assert(r.length > text.length * 0.8, `${tool}: знаков мало`);
+      for (const [x, y, ww, hh, col, a] of r) {
+        assert(y >= 15 && y + hh <= 20 && x >= 0 && x + ww <= w + 1, `${tool}: знак вышел из строки (${x}, ${y}, ${ww}×${hh})`);
+        assert(CANON.has(col) && a > 0 && a <= 1, `${tool}: краска ${col}, сила ${a}`);
+      }
+      const short = rec(); H.handWrite(short[0], text, 0, 20, 5, 12, tool, 0.45);
+      assert(short[1].every(q => q[0] < 12 + 3), `${tool}: пишет дальше меры`);
+    }
+    // трафарет: знаки одной высоты; плотнее мела
+    const [cs, rs] = rec(); H.handWrite(cs, 'ЗАКРЫТО НЕ БУДЕТ', 0, 20, 9, 999, 'stencil', 0.45);
+    const cols = new Map(); for (const [x, y, w, h] of rs) for (let i = x; i < x + w; i++) cols.set(i, (cols.get(i) || 0) + h);
+    assert([...cols.values()].every(v => v >= 2 && v <= 4) && [...cols.values()].filter(v => v === 4).length > cols.size / 2, 'трафарет: знаки не одной высоты');
+    assert(rs.every(q => q[1] >= 16 && q[1] + q[3] <= 20) && rs[0][5] > 0.45, 'трафарет: не в строке или не плотнее мела');
+    // царапина: светлая черта и тень от неё
+    const [cc, rc] = rec(); H.handWrite(cc, 'продолжай', 0, 20, 2, 999, 'scratch', 0.45);
+    assert(rc.some(q => q[4] === H.BONE.toLowerCase()) && rc.some(q => q[4] === H.COAL.toLowerCase() && q[5] < 0.4), 'царапина без тени');
+  });
+
+  test('рука: стрелка остаётся стрелкой, вымаранное — сплошной плашкой; черта и кольцо для рисунков — тем же инструментом', () => {
+    for (const tool of Object.keys(H.TOOLS)) {
+      const [c, r] = rec(); H.handWrite(c, '→', 10, 20, 1, 99, tool, 0.5);
+      assert(r.some(q => q[0] === 10 && q[1] === 17 && q[2] === 5 && q[3] === 1) && r.length === 3, `${tool}: стрелка вправо не стрелкой`);
+      const [d, rd] = rec(); H.handWrite(d, '↓', 10, 20, 1, 99, tool, 0.5);
+      assert(rd.some(q => q[0] === 11 && q[2] === 1 && q[3] === 5) && rd.length === 3, `${tool}: стрелка вниз не стрелкой`);
+      const [b, rb] = rec(); const w = H.handWrite(b, '█████', 10, 20, 1, 99, tool, 0.5);
+      eq(w, 10, 'плашка: ширина');
+      const cover = new Set(); for (const [x, y, ww, hh, col] of rb) { eq(col, H.COAL.toLowerCase(), 'плашка — углём'); eq(hh, 4, 'плашка — в четыре точки'); for (let i = x; i < x + ww; i++) cover.add(i); }
+      eq(cover.size, 10, `${tool}: плашка с просветами`);
+    }
+    for (const tool of Object.keys(H.TOOLS)) {
+      const [c, r] = rec(); H.handLine(c, 5, 5, 40, 17, 3, tool, 0.5);
+      assert(r.length >= 28 && r.every(q => q[0] >= 5 && q[0] <= 42 && q[1] >= 5 && q[1] <= 18 && q[2] === 1 && q[3] === 1 && CANON.has(q[4])), `${tool}: черта вышла из своих концов`);
+      const [g, rg] = rec(); H.handRing(g, 50, 50, 9, 6, 4, tool, 0.5);
+      assert(rg.length > 30 && rg.every(q => Math.abs(q[0] - 50) <= 12 && Math.abs(q[1] - 50) <= 9), `${tool}: кольцо не кольцом`);
+      const top = Math.max(...rg.map(q => q[5])), main = rg.filter(q => q[5] === top && q[4] === H.TOOLS[tool].color.toLowerCase());   // сами точки черты, без мазков и теней
+      assert(new Set(main.map(q => q[0] + ':' + q[1])).size >= main.length - 3, `${tool}: кольцо кладёт точку дважды`);
+    }
+    const [cs, rs] = rec(); H.handLine(cs, 0, 0, 30, 0, 1, 'stencil', 0.5);
+    assert(rs.length < 31 && rs.length >= 24, 'трафарет: черта без перемычек');
+  });
+
+  test('надписи городка: у каждого места — своя запись (где и чем); ряд на строку, ряды не налезают друг на друга и лежат у своей вещи', () => {
+    const town = locations.filter(l => !l.archDraw && IN.hiddenInscriptions[l.id]);
+    assert(town.length >= 20, `мест городка с надписью: ${town.length}`);
+    const TOOLSET = new Set(Object.keys(H.TOOLS));
+    for (const l of town) {
+      const T = IN.TOWN[l.id], lines = IN.hiddenInscriptions[l.id];
+      assert(T && typeof T.on === 'string' && /^(На|У) /.test(T.on), `${l.id}: нет записи «где написано»`);
+      eq(T.rows.length, lines.length, `${l.id}: рядов и строк`);
+      const boxes = [];
+      T.rows.forEach((r, i) => {
+        if (!r) return;
+        assert(TOOLSET.has(r[3]), `${l.id}: ряд ${i} — инструмент ${r[3]}`);
+        assert(!r[4] || CANON.has(r[4].toLowerCase()), `${l.id}: ряд ${i} — краска не из канона`);
+        const w = Math.min(r[2], H.handWidth(lines[i], i + l.id.length * 7, r[3]));
+        assert(r[0] >= -2 && r[0] + w <= l.w + 3 && r[1] - 5 >= -2 && r[1] <= l.h + 6, `${l.id}: ряд ${i} ушёл от вещи (${r[0]}, ${r[1]}, ${w})`);
+        boxes.push([r[0], r[1] - 4, r[0] + w, r[1], i]);
+      });
+      assert(boxes.length >= Math.min(lines.length, 1), `${l.id}: ни одного ряда`);
+      for (const a of boxes) for (const b of boxes) if (a[4] < b[4]) assert(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], `${l.id}: ряды ${a[4]} и ${b[4]} налезают`);
+    }
+    for (const id of Object.keys(IN.TOWN)) assert(town.some(l => l.id === id), `${id}: запись без места`);
+  });
+
+  test('надписи: на вещи — штрихи красками канона, шрифта нет ни в городке, ни на кольцах; слова — в осмотре, когда проступили', () => {
+    IN._hideAll();
+    const town = locations.filter(l => !l.archDraw && IN.hiddenInscriptions[l.id]);
+    const ring = locations.filter(l => l.archDraw && IN.hiddenInscriptions[l.id]).slice(0, 12);
+    const prev = CX.X;
+    try {
+      for (const l of town.concat(ring)) {
+        const before = PT.lookText(l);
+        assert(!before.includes(', рукой: '), `${l.id}: слова в осмотре прежде, чем проступили`);
+        const [c0, r0] = rec(); CX.setCtx(c0); IN.draw({ x: l.x - 100, y: l.y - 60 }, locations);
+        eq(r0.length, 0, `${l.id}: штрихи видны, не постояв`);
+        IN._revealNow(l.id);
+        const [c, r] = rec(); CX.setCtx(c); IN.draw({ x: l.x - 100, y: l.y - 60 }, locations);
+        assert(!r.text, `${l.id}: на вещи — шрифт`);
+        assert(r.length > 2, `${l.id}: штрихов нет`);
+        for (const [x, y, w, h, col, a] of r) {
+          assert(CANON.has(col), `${l.id}: краска ${col} не из канона`);
+          assert(a > 0 && a <= 0.75, `${l.id}: проступившее слишком плотно (${a})`);
+          if (!l.archDraw) assert(x >= l.x - 4 && x + w <= l.x + l.w + 6 && y >= l.y - 8 && y + h <= l.y + l.h + 8, `${l.id}: штрих ушёл от вещи`);
+        }
+        const text = PT.lookText(l), shown = IN.wallShown(l.id);
+        assert(shown.length > 0 && text.includes(`${IN.wallWhere(l)}, рукой: ${shown.join(' · ')}.`), `${l.id}: слов в осмотре нет`);
+        eq(IN.wallWhere(l), l.archDraw ? 'На стене' : IN.TOWN[l.id].on, `${l.id}: где написано`);
+        IN._hideAll();
+      }
+    } finally { CX.setCtx(prev); IN._hideAll(); }
+    // фраза в несколько рядов — одной цитатой, ряды через косую черту; кавычки внутри — лапками
+    IN._revealNow('posterwall'); IN._revealNow('graffiti'); IN._revealNow('exit');
+    const pw = IN.wallShown('posterwall');
+    assert(pw.includes('«„я не согласен с вами, но отдам жизнь / за ваше право это говорить“ — вольтер / сверено: холл, 1906»'), 'фраза афишной стены не собрана');
+    assert(pw.every(q => q.startsWith('«') && q.endsWith('»') && !q.slice(1, -1).includes('«') && !q.slice(1, -1).includes('»')), 'кавычки в кавычках');
+    assert(IN.wallShown('graffiti').includes('«О ЧЁМ НЕВОЗМОЖНО ГОВОРИТЬ, / █████████████████████»'), 'вымаранная строка оторвана от своей');
+    // охраняемые строки (weave/VOICES.md §1): на вещи — царапиной, словами — нигде
+    const ex = locations.find(l => l.id === 'exit'), exText = PT.lookText(ex);
+    assert(IN.hiddenInscriptions.exit.includes('не могу продолжать') && !exText.includes('не могу продолжать') && !exText.includes('«продолжаю»'), 'охраняемая строка приведена словами');
+    assert(IN.TOWN.exit.rows[5] && IN.TOWN.exit.rows[5][3] === 'scratch', 'охраняемая строка — не царапиной');
+    IN._hideAll();
+    assert(!/fillText|Press Start|#3aff1a|toxic/.test(fs0.readFileSync(new URL('world/inscriptions.js', base), 'utf8')), 'в надписях стен остался шрифт или неон');
+  });
+}
+
 // ═══ MONSTERS ═══
 {
   const monsters = await imp('world/monsters.js');

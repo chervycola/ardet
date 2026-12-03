@@ -11,7 +11,7 @@
 import { t } from '../core/time.js';
 import { setCtx } from '../render/context.js';
 import { POTEMKIN_LOOKS, POTEMKIN_TENDER } from '../content/potemkin.js';
-import { wallLines } from './inscriptions.js';
+import { wallShown, wallWhere } from './inscriptions.js';
 
 export const STILL_DELAY = 150;   // кадров неподвижности до первого шва (~2.5 с)
 export const RISE = 1 / 90;       // проявление — полторы секунды
@@ -84,9 +84,9 @@ export function setRelook(fn) { relookOf = fn; }
 export function lookText(loc) {
   const base = (relookOf && loc && loc.id && relookOf(loc)) || loc.look || loc.name;
   const seam = seamOf(loc);
-  // надпись на стене постройки колец: на фасаде — штрихи, прочесть — здесь, если уже проступила
-  const wall = loc && loc.archDraw && loc.id ? wallLines(loc.id) : [];
-  const add = [seam && seamVisible(loc) ? seam : null, wall.length ? `На стене, рукой: ${wall.map(w => `«${w}»`).join(' · ')}.` : null].filter(Boolean);
+  // надпись на вещи (постройка колец, место городка): на ней — штрихи, прочесть — здесь, если уже проступила
+  const wall = loc && loc.id ? wallShown(loc.id) : [];
+  const add = [seam && seamVisible(loc) ? seam : null, wall.length ? `${wallWhere(loc)}, рукой: ${wall.join(' · ')}.` : null].filter(Boolean);
   if (!add.length) return base;
   const HINT = '\n\n— обойти:';
   const i = base.indexOf(HINT), tail = add.join('\n\n');
