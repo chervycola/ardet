@@ -4480,7 +4480,9 @@ setCtx(ctx);
     eq(p.gait.phase, ph0, 'стоя фаза шага идёт');
     go(p, 60, 2.6);
     const walk = p.gait.phase - ph0;
-    assert(walk > 1.8 && walk < 3.2, `за секунду хода шагов ${walk.toFixed(2)} (ждём ≈2,5)`);
+    // с 3.12 шаг тяжелее и реже (world/gait.js STRIDE): при 2,6 точки за тик — ≈1,9 шага в секунду, обычным ходом (1,7) — ≈1,4
+    assert(walk > 1.5 && walk < 2.4, `за секунду хода шагов ${walk.toFixed(2)} (ждём ≈1,9)`);
+    { const w = mk('E'); idle(w, 2); go(w, 60, 1.7); assert(w.gait.phase > 1.2 && w.gait.phase < 1.7, `обычным ходом за секунду шагов ${w.gait.phase.toFixed(2)} (ждём ≈1,4)`); }
     const s = mk('E'); idle(s, 2); go(s, 60, 4.3);
     const runSteps = s.gait.phase;
     assert(runSteps > walk && runSteps < walk * 1.7, `бег чаще шага, но не вдвое: ${runSteps.toFixed(2)} против ${walk.toFixed(2)}`);
@@ -4585,6 +4587,81 @@ setCtx(ctx);
     const fo = rec(c);
     const toeY = L => Math.min(...L.filter(([col, X, Y]) => col === '#5c564e' && Y >= Math.floor(c.y) + 18).map(r => r[2]));
     assert(Number.isFinite(toeY(cb)) && toeY(fo) <= toeY(cb) - 2, `нога пелерины не уехала назад: ${toeY(cb)} → ${toeY(fo)}`);
+  });
+  // ── манера хода (слово автора 3.12: «будто на него дует ветер или он в болоте»; world/wade.js) ──
+  const WD = await imp('world/wade.js'), WN = await imp('world/wind.js'), SU = await imp('world/surface.js');
+  // середина капюшона по ширине (три верхних ряда рисунка) и середина подола (нижний ряд ткани) — от оси ног
+  const lineOf = p => {
+    const L = rec(p).filter(([c, X, Y, Wd, H]) => !(c === '#0D0B0A' && Wd === 13 && H === 1)), x = Math.floor(p.x) + 7.5, y0 = Math.min(...L.map(q => q[2]));
+    const mid = rows => { let s = 0, n = 0; for (const [, X, Y, Wd, H] of L) for (let j = 0; j < H; j++) if (rows(Y + j)) { s += (X + Wd / 2) * Wd; n += Wd; } return n ? s / n - x : 0; };
+    const yb = Math.max(...L.map(q => q[2] + q[4] - 1));
+    return { top: y0 - Math.floor(p.y), hood: mid(Y => Y <= y0 + 3), hem: mid(Y => Y === yb), shadow: rec(p).some(([c, X, Y, Wd, H]) => c === '#0D0B0A' && X === Math.floor(p.x) + 1 && Y === Math.floor(p.y) + 23 && Wd === 13 && H === 1) };
+  };
+  test('манера хода: идёт вбок — верх впереди ног, подол отстаёт; к нам и от нас — голова ниже; встал — выпрямился; ноги стоят на своей точке земли', () => {
+    eq(WD.WADE, 1, 'сила манеры по умолчанию');
+    const keepWind = WN.wind.at; WN.wind.at = () => ({ x: 0, y: 0, s: 0 });   // штиль: ветер мира наклоняет сам (следующая проверка)
+    try {
+    const still = mk('S'); idle(still, 40); const s0 = lineOf(still);
+    assert(Math.abs(s0.hood) < 0.6, `стоя капюшон не над ногами: ${s0.hood}`);
+    for (const [face, dx, sg] of [['E', 1.7, 1], ['W', -1.7, -1]]) {
+      const p = mk(face); idle(p, 2); go(p, 40, dx);
+      let deep = 0, lagged = 0;
+      for (let i = 0; i < 90; i++) {
+        go(p, 1, dx); const q = lineOf(p);
+        assert(q.hood * sg >= 1.4, `идёт ${face}: капюшон не впереди ног (${q.hood.toFixed(1)})`);
+        assert(q.hood * sg <= 4.6, `идёт ${face}: фигура завалилась (${q.hood.toFixed(1)})`);
+        assert(q.shadow, `идёт ${face}: тень у ног сошла с точки земли`);
+        if (q.hood * sg >= 2.4) deep++;
+        if (q.hem * sg < q.hood * sg - 2.4) lagged++;
+      }
+      assert(deep > 8 && deep < 80, `идёт ${face}: на опоре не наваливается (${deep} кадров из 90)`);
+      assert(lagged > 20, `идёт ${face}: подол не отстаёт (${lagged})`);
+      idle(p, 40);
+      const P = PL.pose(p);
+      assert(P.shear === 0 && P.bow === 0 && P.lag === 0 && P.sway === 0 && P.sink === 0, `встал после ${face} — не выпрямился`);
+      assert(Math.abs(lineOf(p).hood) < 0.6, `встал после ${face}: капюшон не над ногами`);
+    }
+    for (const [face, dy] of [['S', 1.7], ['N', -1.7]]) {
+      const p = mk(face); idle(p, 2); go(p, 40, 0, dy);
+      let low = 0, side = 0;
+      for (let i = 0; i < 90; i++) {
+        go(p, 1, 0, dy); const q = lineOf(p);
+        assert(Math.abs(q.hood) <= 1.3, `идёт ${face}: фигура скошена вбок (${q.hood.toFixed(1)})`);
+        if (q.top >= s0.top + 1) low++;
+        if (Math.abs(q.hood) >= 0.8) side++;
+        assert(q.shadow, `идёт ${face}: тень у ног сошла с точки земли`);
+      }
+      assert(low > 75, `идёт ${face}: голова не ниже (${low} кадров из 90)`);
+      assert(side > 6 && side < 60, `идёт ${face}: вес с ноги на ногу не переносит (${side})`);
+    }
+    } finally { WN.wind.at = keepWind; }
+  });
+  test('манера хода: сила — одно число (?wade=): ноль — прежняя походка, без скоса и с прежним шагом; два — сильнее; «меньше движения» — без наклона; встречный ветер мира наклоняет глубже', () => {
+    const leanOf = (wade, o = {}, n = 120) => { WD._setWade(wade); const p = mk('E'); idle(p, 2); go(p, n, 1.7, 0, o); let m = 0; for (let i = 0; i < 60; i++) { go(p, 1, 1.7, 0, o); m = Math.max(m, lineOf(p).hood); } return { m, p }; };
+    const keep = WN.wind.at;
+    WN.wind.at = () => ({ x: 0, y: 0, s: 0 });                                     // штиль
+    try {
+      const z = leanOf(0);
+      assert(z.m < 0.6, `wade=0: фигура скошена (${z.m})`);
+      { WD._setWade(0); const p = mk('E'); idle(p, 2); go(p, 60, 2.6); assert(p.gait.phase > 2.3 && p.gait.phase < 2.7, `wade=0: шаг не прежний (${p.gait.phase.toFixed(2)} за секунду, было ≈2,5)`); }
+      const one = leanOf(1), two = leanOf(2);
+      assert(one.m >= 2.4 && two.m > one.m + 0.9 && two.m <= 4.6, `сила манеры: наклон ${one.m.toFixed(1)} при 1 и ${two.m.toFixed(1)} при 2`);
+      const red = leanOf(1, { reduced: true });
+      assert(red.m < 0.6, `«меньше движения»: фигура скошена (${red.m})`);
+      // встречный ветер: дует на запад, идём на восток — глубже; по ветру — как без ветра
+      WN.wind.at = () => ({ x: -0.6, y: 0, s: 0.6 });
+      const head = leanOf(1, {}, 200);
+      assert(head.p.gait.push > 0.9 && head.m > one.m + 0.6, `встречный ветер не наклоняет: ${head.m.toFixed(1)} против ${one.m.toFixed(1)}`);
+      WD._setWade(1); const tail = mk('W'); idle(tail, 2); go(tail, 200, -1.7);
+      assert(tail.gait.push < 0.05, 'попутный ветер наклоняет');
+    } finally { WN.wind.at = keep; WD._setWade(1); }
+  });
+  test('манера хода: скорость прежняя, тронуться труднее — на земле, тропе, гари и мусоре разгон на 40% дольше; вязкое, снег и лёд — как были', () => {
+    eq(SU.WALK, 1.7, 'скорость хода');
+    for (const s of ['ground', 'path', 'ash', 'rubble']) assert(Math.abs(SU.startK(s) - 0.6) < 1e-9, `${s}: разгон`);
+    for (const s of ['snow', 'ice', 'sand', 'mud', 'swamp', 'water', 'moss']) eq(SU.startK(s), 1, `${s}: разгон`);
+    try { WD._setWade(0); eq(SU.startK('ground'), 1, 'wade=0: разгон прежний'); WD._setWade(2); assert(SU.startK('ground') >= 0.35, 'разгон сошёл на нет'); } finally { WD._setWade(1); }
+    assert(/S\.accel \* startK\(surfName\)/.test(FS.readFileSync(new URL('main.js', base), 'utf8')), 'разгон в шаге героя — без манеры');
   });
   const WR = await imp('sprites/wardrobe.js');
   test('гардероб: каждый крой — лицом и спиной, в ходу, сидя, с ладонью, оступившись и без походки — в рамке маски; тепло — только огонёк и угольки; ноги — только у пелерины; дыхание ткань не рвёт; отсвет спиной — по краю ткани', () => {

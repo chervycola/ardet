@@ -12,6 +12,7 @@
 import { TOWN, RINGS_D, FIRE_W, warpedDist, ringOfD } from './disc.js';
 import { surfaceOf } from './arteries.js';
 import { waterAt } from './lake.js';
+import { WADE } from './wade.js';
 
 // Ход вязкий (слово автора 22.11: «чуть медленнее и вязкая»): шаг набирается
 // и гаснет не сразу — на земле и тропе разгон вдвое дольше прежнего, остановка мягче.
@@ -20,6 +21,11 @@ import { waterAt } from './lake.js';
 // разброс по земле шире: тропа заметно легче, песок, топь, брод и снег — заметно тяжелее.
 // Уклон — в main.js (slopeK): в гору медленнее, под гору чуть легче.
 export const WALK = 1.7, RUN = 3.3;
+// Слово автора 3.12: «будто на него дует ветер или он в болоте» — скорость прежняя, манера — в фигуре
+// (world/gait.js, sprites/player.js); здесь — только начало шага: на земле, тропе, гари и мусоре тронуться
+// труднее (разгон на 40% дольше при полной манере, world/wade.js). Вязкое, снег и лёд — как были.
+const SOFT_START = { ground: 1, path: 1, ash: 1, rubble: 1 };
+export const startK = surf => (SOFT_START[surf] ? Math.max(0.35, 1 - 0.4 * WADE) : 1);
 export const SURF = {
   ground: { name: 'земля',   accel: 0.13, decel: 0.22, max: 1.00, print: 'soft' },
   path:   { name: 'тропа',   accel: 0.15, decel: 0.26, max: 1.14, print: 'soft' },

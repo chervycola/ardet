@@ -60,16 +60,20 @@ const inG = (u, v) => u >= -OU && u < GW - OU && v >= -OV && v < GH - OV;
 const at = (u, v) => (inG(u, v) ? M[(v + OV) * GW + u + OU] : 0);
 // поза: верх (выше пояса) садится на опоре и дышит; голова — своё
 let BY = 0, HY = 0, CLIP = 99, SEAT = 0, STAND = 1;
+// манера хода (sprites/player.js pose): SHEAR — скос фигуры в ход, точек у макушки (ряд за рядом,
+// у земли — ноль); LAG — подол отстал (ряды у земли); SWAY — вес на опорную ногу (выше бедра)
+let SHEAR = 0, LAG = 0, SWAY = 0;
+const leanAt = v => q(SHEAR * Math.max(0, Math.min(1, (-v - 2) / 23))) + (v <= -9 ? SWAY : 0) + (v >= -4 ? LAG : 0);   // вес — вместе с кистями (ряды −10, −9)
 // рост: крои кладут подол в ряды −10…0, стоя он на две строки короче — ряды −5 и −8 сливаются с
 // соседними, всё выше опускается на две (слово автора 23.11: «чуть менее длинным»). Сидя низ
 // рисует seat(), там укорачивать нечего
 export const SHORT = 2;
 const short = v => (!STAND || v >= -4 ? 0 : v === -5 ? 1 : v >= -7 ? 1 : 2);
 function shift(v) {
-  const s = short(v);
-  if (v <= -19) return [0, BY + HY + s];
-  if (v <= -11 || SEAT) return [0, BY + s];                       // сидя опускается вся фигура
-  return [0, s];
+  const s = short(v), du = SEAT || !(SHEAR || LAG || SWAY) ? 0 : leanAt(v);
+  if (v <= -19) return [du, BY + HY + s];
+  if (v <= -11 || SEAT) return [du, BY + s];                      // сидя опускается вся фигура
+  return [du, s];
 }
 function put(u, v, m) {
   u = q(u); v = q(v);
@@ -151,6 +155,12 @@ function hem(P, l, r, m) {
   const pl = hemPush(P), lp = P.foot > 0 ? pl : 0, rp = P.foot < 0 ? pl : 0;
   if (lp) { put(l - 1, -1, m); put(l - 1, 0, m); } else put(l, 0, 0);
   if (rp) { put(r + 1, -1, m); put(r + 1, 0, m); } else put(r, 0, 0);
+  // пола по ветру (sprites/player.js pose: flap): край с подветренной стороны отходит на точку, в порыв — на две
+  if (P.flap) {
+    const e = P.flapSide < 0 ? l : r, d = P.flapSide < 0 ? -1 : 1;
+    put(e + d, -2, m); put(e + d, -1, m); put(e + d, 0, m); put(e, 0, m);
+    if (P.flap > 1) { put(e + 2 * d, -1, m); put(e + d, -3, m); }
+  }
 }
 
 // сидя спиной к зрителю (на сцене театра — лицом к залу): колен не видно — спина ткани до земли,
@@ -325,11 +335,14 @@ export function drawCut(player, P, name) {
   const peck = P.kind === 'stone' && P.tp > 0.6 ? 1 : 0;
   const down = peck || (P.kind === 'pit' && P.tp > 0.5) || (P.kind === 'fossil' && P.tp > 0.5) ? 1 : 0;
   P.down = down;
-  BY = P.dip - P.bSh + sitD + peck; HY = -P.bHd + down + P.dipH; SEAT = seated ? 1 : 0; STAND = seated ? 0 : 1;
+  BY = P.dip - P.bSh + sitD + peck + (P.sink || 0) + ((P.bow || 0) > 1 ? 1 : 0);
+  HY = -P.bHd + down + P.dipH + Math.min(1, P.bow || 0); SEAT = seated ? 1 : 0; STAND = seated ? 0 : 1;
+  SHEAR = seated ? 0 : P.shear || 0; LAG = seated || C.legs ? 0 : P.lag || 0; SWAY = seated ? 0 : P.sway || 0;   // у пелерины ноги на виду: опорная стоит, где встала
   // яма — проседает; вброд, в зыби, снегу и мху — низа не видно
   CLIP = P.kind === 'pit' ? -q(2 * P.tp) : !P.feet && P.sit < 0.5 ? -2 : 99;
   const PP = Object.assign({}, P);
   if (P.sit > 0.5) PP.walking = false;
+  if (C.staff && P.flapSide === (back ? 1 : -1)) PP.flap = 0;        // со стороны посоха пола не отходит: там посох
   const heart = C.front(PP, back);
   if (C.head === 'wrap') wrap(back); else hood(back);
   // ладонь козырьком (лицом к зрителю): плечо в сторону, предплечье стоймя, кисть над тьмой — «Г»
@@ -374,7 +387,8 @@ export function drawCut(player, P, name) {
     // по краю ткани: крайняя клетка ряда, не дальше шести от оси (у номада плечи уже)
     const gh = P.flick > 0.2 ? 3 : 2, [, ly] = scr(6, -15), gv = ly - PY;
     X.fillStyle = GL;
-    for (const sg of [-1, 1]) { let u = 6 * sg; while (u && !at(u, gv)) u -= sg; if (u) X.fillRect(PX + u, ly, 1, gh); }
+    const far = 6 + Math.abs(shift(-15)[0]);                      // в ходу фигура скошена: край ткани — на столько же дальше
+    for (const sg of [-1, 1]) { let u = far * sg; while (u && !at(u, gv)) u -= sg; if (u) X.fillRect(PX + u, ly, 1, gh); }
   }
   if (heart) { const [fx, fy] = scr(heart[0], heart[1]); ember(player, P, fx, fy); }
   if (!back && P.visorK < 1) {

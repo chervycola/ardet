@@ -5,6 +5,7 @@
 //   node hunt/sheet/sheet.mjs arch axial [south]  постройки кольца (id или номер) по сторонам
 //   node hunt/sheet/sheet.mjs places [часть id]   места городка и колец со своим рисунком
 //   node hunt/sheet/sheet.mjs hand [часть id]     рука: четыре инструмента на трёх поверхностях и места городка с проступившими надписями
+//   node hunt/sheet/sheet.mjs walk [крой]         походка: кадры шага в четыре стороны при трёх силах манеры (world/wade.js); --speed 1.7
 // Общее: --scale 4, --out <файл>. Пишет в hunt-runs/sheet/ (в git не идёт).
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -130,7 +131,34 @@ if (set === 'finds' || set === 'fragments') {
     cells.push({ name: l.id, sub: IN.TOWN[l.id] ? IN.TOWN[l.id].on.toLowerCase() : '', cv, gx: 0, gy: cv.height });
   }
   save(cells, a1 ? `hand_${a1}.png` : 'hand.png', { scale: +arg('--scale', 4), maxw: 2000, man: false, title: 'рука: мел, уголь, царапина, трафарет' });
+} else if (set === 'walk') {
+  // походка (world/gait.js, sprites/player.js): кадр через четыре тика, в четыре стороны; сила манеры — 0 (прежняя), 1, 2.
+  // Красная риска под фигурой — её точка земли: ноги стоят на ней, манера — выше
+  const { tick } = await imp('core/time.js');
+  const GT = await imp('world/gait.js'), PL = await imp('sprites/player.js'), WD = await imp('world/wade.js');
+  const cut = a1 || 'duster', speed = +arg('--speed', 1.7), FR = 12, EVERY = 4, CW = 34, CH = 44;
+  const cells = [];
+  for (const wade of [0, 1, 2]) for (const [name, dx, dy, face] of [['вправо', 1, 0, 'S'], ['влево', -1, 0, 'S'], ['к нам', 0, 1, 'S'], ['от нас', 0, -1, 'N']]) {
+    WD._setWade(wade);
+    const p = { x: 1000, y: 1000, vx: 0, vy: 0, face, dir: dx || 1, still: true, sit: 0, cut };
+    for (let i = 0; i < 5; i++) { tick(); GT.stepGait(p, {}); }
+    const step = () => { p.vx = dx * speed; p.vy = dy * speed; p.x += p.vx; p.y += p.vy; p.still = false; tick(); GT.stepGait(p, { stepping: true, surf: 'ground' }); };
+    for (let i = 0; i < 40; i++) step();
+    cells.push({ title: `${wade === 0 ? 'было (wade=0)' : wade === 1 ? 'стало (wade=1)' : 'сильнее (wade=2)'} — ${name}` });
+    for (let f = 0; f < FR; f++) {
+      for (let i = 0; i < EVERY; i++) step();
+      const cv = makeCanvas(CW, CH), c = cv.getContext('2d');
+      c.fillStyle = '#3a342c'; c.fillRect(0, 0, CW, CH);
+      c.fillStyle = '#4a4338'; c.fillRect(0, 37, CW, 1);
+      setCtx(c);
+      PL.drawPlayer({ ...p, fx: undefined, fy: undefined, x: 10, y: 13, gait: p.gait });
+      c.fillStyle = 'rgba(194,59,43,0.6)'; c.fillRect(17, 38, 1, 3);
+      cells.push({ name: '', sub: '', cv, gx: 0, gy: CH });
+    }
+  }
+  WD._setWade(1);
+  save(cells, `walk_${cut}.png`, { scale: +arg('--scale', 4), maxw: 1900, man: false, title: `походка: кадр через ${EVERY} тика, крой ${cut}, ход ${speed} точки за тик` });
 } else {
-  console.error('sheet.mjs finds | fragments | arch <кольцо> [сторона] | places [часть id] | hand [часть id]');
+  console.error('sheet.mjs finds | fragments | arch <кольцо> [сторона] | places [часть id] | hand [часть id] | walk [крой]');
   process.exit(1);
 }

@@ -16,7 +16,7 @@ import { stepGait, shiftGait } from './world/gait.js';
 import { reducedMotion } from './core/prefs.js';
 import { updateGeiger } from './audio/geiger.js';
 import { wind } from './world/wind.js';
-import { SURF, WALK, RUN, surfaceAt } from './world/surface.js';
+import { SURF, WALK, RUN, surfaceAt, startK } from './world/surface.js';
 import { drawGrass, stepGrass } from './render/grass.js';
 import { initBunting, drawBunting, buntingPasses } from './render/bunting.js';
 import { initMoonThread, drawMoonThread, moonThreadDepth, touchMoonThread } from './render/moonthread.js';
@@ -1689,7 +1689,7 @@ function nearFire() {
 function heroStep(dvx, dvy, drift = false) {
   const S = SURF[surfName];
   const cur = Math.hypot(player.vx, player.vy), want = Math.hypot(dvx, dvy);
-  const rate = want > 0.01 && want >= cur - 0.01 ? S.accel : S.decel;
+  const rate = want > 0.01 && want >= cur - 0.01 ? S.accel * startK(surfName) : S.decel;   // тронуться труднее (world/surface.js startK)
   const ex = dvx - player.vx, ey = dvy - player.vy, el = Math.hypot(ex, ey);
   if (el <= rate) { player.vx = dvx; player.vy = dvy; }
   else { player.vx += ex / el * rate; player.vy += ey / el * rate; }
@@ -1735,7 +1735,8 @@ function updateGame() {
   updateTeleportFade();
   // походка (world/gait.js): шаг — по пройденному за прошлый тик пути, только когда правят;
   // остановка, оборот к player.face, оступился — позой (sprites/player.js)
-  stepGait(player, { stepping: !player.still, surf: surfName, trip: house.active || under.active ? null : stumble.pose(), reduced: reducedMotion() });
+  stepGait(player, { stepping: !player.still, surf: surfName, trip: house.active || under.active ? null : stumble.pose(), reduced: reducedMotion(),
+    air: house.active || under.active || stage.active ? 0 : 1 });   // под крышей и под землёй ветра мира нет
   // на сцене: всё, что перехватило клавиши (бумага, карта, опись), требует нового шага, чтобы встать
   if (isFrozen()) { if (stage.active) stageArmed = false; stopHero(); updateBrainrot(player); return; }
   if (!state.is('game')) { if (stage.active) stageArmed = false; stopHero(); return; }
