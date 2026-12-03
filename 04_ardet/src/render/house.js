@@ -9,6 +9,8 @@
 // Тёплое — только огонёк у сердца. Свет слева, кромка пеплом справа.
 // ═══════════════════════════════════════
 import { HW, HH, WH, ROOM, PART, SENI, FRONT, DOOR, BED, BED2, STOOL, STOVE, WINDOW, BOOTS, house } from '../world/house.js';
+import { drawBeamDust } from './beams.js';
+import { t } from '../core/time.js';
 
 const NI = '#0D0B0A', AS = '#8A8D8F', BO = '#D9CFB8', KV = '#C23B2B';
 const K0 = '#15100c', K1 = '#241c14', K2 = '#2a2620', K4 = '#3a3328';
@@ -165,9 +167,11 @@ function windowGlass(sky) {
   const mx = x0 + Math.floor(w / 2);                                    // переплёт крестом
   r(mx, y0, 1, h, K1); r(x0, y0 + Math.floor(h / 2), w, 1, K1);
 }
+// сила света из окна: ночью — по луне, днём — серый; ею живут и квадрат на полу, и пыль в луче
+const windowLight = sky => { const night = !sky || !sky.sun; return night ? (sky ? sky.moon || 0 : 0) * 0.14 : 0.1; };
 // квадрат света от окна на полу: косо, к нам шире; ночью — луна, днём — серый
 function lightPatch(sky) {
-  const night = !sky || !sky.sun, k = night ? (sky ? sky.moon || 0 : 0) * 0.14 : 0.1;
+  const night = !sky || !sky.sun, k = windowLight(sky);
   if (k <= 0.01) return;
   G.globalAlpha = k; G.fillStyle = night ? BO : L1;
   for (let j = 0; j < 22; j++) {
@@ -180,6 +184,15 @@ function lightPatch(sky) {
   for (let j = 2; j < 22; j++) G.fillRect(cx + q(j * 0.68), ROOM.y0 + 2 + j, 1, 1);
   G.fillRect(WINDOW.x0 + 6, ROOM.y0 + 13, WINDOW.x1 - WINDOW.x0 + 4, 1);
   G.globalAlpha = 1;
+}
+// луч окна (render/beams.js): от стекла к концу квадрата на полу; пылинки поднимаются только в нём
+// (ART_BIBLE §09: «пыль в луче — частицы дрейфуют вверх»). Свет — луны или дня: тёплого здесь нет
+const BEAM = { win: { x0: WINDOW.x0 + 1, x1: WINDOW.x1 - 1, y0: WINDOW.y0 + 1, y1: WINDOW.y1 - 1 },
+  y0: ROOM.y0 + 2, y1: ROOM.y0 + 24, a0: WINDOW.x0 + 2, a1: WINDOW.x1 - 2, b0: WINDOW.x0 + 12, b1: WINDOW.x1 + 18,
+  color: [217, 207, 184], dust: 14 };
+function beamDust(sky) {
+  const k = Math.min(1, windowLight(sky) / 0.1);
+  if (k > 0.05) drawBeamDust(G, BEAM, 0, 0, t, k, 0.42);
 }
 // из-под двери днём — серая полоса на пол сеней
 function doorSpill(sky) {
@@ -211,5 +224,6 @@ export function drawHouseWorld(g, p, drawHero, sky) {
     if (it.hero) { drawHero(); G = g; continue; }
     G = g; it.f();
   }
+  G = g; beamDust(sky);                                                 // пыль висит в воздухе — поверх вещей
 }
 export const _bakeReset = () => { base = null; };

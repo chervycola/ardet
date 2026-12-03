@@ -8,6 +8,7 @@
 // ═══════════════════════════════════════
 import { RINGS_D, FIRE_W, warpedDist, rimPoint, rimPerim } from '../world/disc.js';
 import { wind } from '../world/wind.js';
+import { emberLit } from './breath.js';
 
 const D0 = RINGS_D + FIRE_W * 0.5;            // средняя линия кольца
 const GAP = 330, GAP_J = 110;                  // шаг костров по линии и его разброс
@@ -38,7 +39,9 @@ export function fireSitesAvoid(test) {
 }
 
 // свет костров — для освещения (main добавляет при запуске)
-export const fireLights = () => fireSites.map(f => ({ x: f.x, y: f.y - 6, r: 70, color: [226, 138, 58], flicker: 0.22 }));
+// вдох у каждого костра свой (ph — по зерну): свет и угли одного костра дышат вместе
+const phOf = f => (f.seed % 100) / 100;
+export const fireLights = () => fireSites.map(f => ({ x: f.x, y: f.y - 6, r: 70, color: [226, 138, 58], flicker: 0.22, breath: 0.3, ph: phOf(f) }));
 
 export function fireSitesInView(camX, camY, vw, vh) {
   return fireSites.filter(f => f.x > camX - 30 && f.x < camX + vw + 30 && f.y > camY - 10 && f.y < camY + vh + 40);
@@ -49,8 +52,8 @@ export function drawFireSite(ctx, f, t) {
   const lean = Math.max(-2.5, Math.min(2.5, wind.at(f.x, f.y).x * 0.8));
   ctx.fillStyle = CHAR; ctx.fillRect(f.x - 12, f.y - 2, 24, 4);
   ctx.fillStyle = N; ctx.fillRect(f.x - 10, f.y - 1, 20, 2);
-  for (let i = 0; i < 6; i++) {                                    // угли
-    if (((t * 0.05 + i * 1.7 + f.seed) % 3) < 1.2) { ctx.fillStyle = C; ctx.fillRect(f.x - 9 + i * 3 + (i & 1), f.y - (i & 1), 1, 1); }
+  for (let i = 0; i < 6; i++) {                                    // угли дышат: шесть секунд (render/breath.js)
+    if (emberLit(t, i, f.seed, phOf(f), 0.2, 0.85)) { ctx.fillStyle = C; ctx.fillRect(f.x - 9 + i * 3 + (i & 1), f.y - (i & 1), 1, 1); }
   }
   for (let k = 0; k < f.n; k++) {
     const bx = Math.round(f.x + (k - (f.n - 1) / 2) * 5);

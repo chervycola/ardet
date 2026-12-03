@@ -5,6 +5,7 @@
 // рогожей; горит — язык СВЕЧА с кромкой КИНОВАРИ, сплошной, дым по общему ветру.
 // ═══════════════════════════════════════
 import { wind } from '../world/wind.js';
+import { emberLit } from '../render/breath.js';
 
 const NI = '#0D0B0A', BO = '#D9CFB8', AS = '#8A8D8F', SV = '#E28A3A', KV = '#C23B2B';
 const K1 = '#241c14', K3 = '#34302a', BR2 = '#3a2818', L1 = '#c8b89a', L2 = '#b0a284', SEP = '#3A3026';
@@ -83,7 +84,7 @@ export function drawHearth(ctx, loc, state, t) {
   // зола и три закопчённых камня
   R(cx - 5, gy - 2, 11, 2, state === 'cold' ? AS : K3);
   for (const [dx, w] of [[-6, 3], [-1, 3], [4, 3]]) { R(cx + dx, gy - 3, w, 3, S0); R(cx + dx, gy - 3, w, 1, S2); }
-  if (state === 'embers') { R(cx - 2, gy - 2, 1, 1, SV); R(cx + 2, gy - 2, 1, 1, SV); return; }
+  if (state === 'embers') { R(cx - 2, gy - 2, 1, 1, emberLit(t, 0, 23, 0, 0.4, 1) ? SV : KV); R(cx + 2, gy - 2, 1, 1, emberLit(t, 1, 23, 0, 0.4, 1) ? SV : KV); return; }   // дышат: шесть секунд
   if (state !== 'lit') return;
   // язык огня сплошной: СВЕЧА у корня, КИНОВАРЬ по кромке; дышит
   const f = Math.sin(t * 0.21) > 0 ? 1 : 0, h = 7 + f;

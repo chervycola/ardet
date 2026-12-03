@@ -17,6 +17,7 @@ import { dayIndex, phaseAt, skyAt } from './sky.js';
 import { useTexts } from './useActions.js';
 import { wind } from './wind.js';
 import { isNamed } from './names.js';
+import { emberLit } from '../render/breath.js';
 
 // до знакомства фигуру не называют (world/names.js): «W» — после, «он» — до
 const W = s => s.replace(/\{W\}/g, isNamed('jester') ? 'W' : 'Он').replace(/\{w\}/g, isNamed('jester') ? 'W' : 'он');
@@ -181,7 +182,7 @@ export function drawGateFire(ctx, t) {
   for (let i = -CORR; i <= CORR; i += 5) {
     const x = Math.round(p.x + i), y = Math.round(p.y + Math.sin(i * 0.3) * 2);
     ctx.fillStyle = CHAR; ctx.fillRect(x - 2, y, 5, 2);
-    if (open) { if (((t >> 3) + i) % 7 === 0) { ctx.fillStyle = C; ctx.fillRect(x, y, 1, 1); } continue; }   // лёг: угли
+    if (open) { if (emberLit(t, i + CORR, 17, 0.4, 0.1, 0.45)) { ctx.fillStyle = C; ctx.fillRect(x, y, 1, 1); } continue; }   // лёг: угли дышат (render/breath.js)
     tongue(ctx, x, y, 9 + Math.round((Math.sin(t * 0.17 + i) + 1) * 4), Math.sin(t * 0.05 + i) * 1.5);
   }
 }

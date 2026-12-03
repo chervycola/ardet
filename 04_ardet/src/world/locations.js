@@ -9,7 +9,7 @@ export const locations = [
   // ── SETTLEMENT ──
   { id: 'campfire', name: 'Жертвенный костёр', x: 750, y: 780, w: 55, h: 50, zone: 'settlement',
     useAction: 'campfire_throw',
-    light: { r: 95, color: [255, 100, 20], flicker: 0.15 } },
+    light: { r: 95, color: [255, 100, 20], flicker: 0.15, breath: 0.26, ph: 0 } },   // дышит с углями: шесть секунд (render/breath.js)
   { id: 'jester_home', name: 'W', x: 810, y: 772, w: 18, h: 36, zone: 'settlement',
     npc: 'jester' },
   { id: 'firelog', name: 'Бревно', x: 714, y: 822, w: 30, h: 8, zone: 'settlement',
@@ -51,7 +51,7 @@ export const locations = [
   { id: 'pithos', name: 'Пифос', x: 700, y: 845, w: 24, h: 16, zone: 'settlement' },
   { id: 'lantern1', name: 'Погасший фонарь', x: 690, y: 720, w: 10, h: 44, zone: 'settlement' },
   { id: 'office', name: 'Канцелярия', x: 1080, y: 720, w: 52, h: 46, zone: 'settlement',
-    solid: true, light: { r: 22, color: [226, 138, 58], flicker: 0.04, dx: 13, dy: 22 } },   // окно №3 — всю ночь
+    solid: true, light: { r: 22, color: [226, 138, 58], flicker: 0.04, dx: 13, dy: 22, candle: true, beam: true } },   // окно №3 — всю ночь: свеча мерцает неровно, на землю ложится луч (main.js, render/beams.js)
   { id: 'gates', name: 'Врата', x: 1380, y: 820, w: 40, h: 56, zone: 'settlement',
     useAction: 'gates_pass' },
 

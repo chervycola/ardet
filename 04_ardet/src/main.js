@@ -4,7 +4,8 @@
 import { scaler } from './render/scaler.js';
 import { layers } from './render/layers.js';
 import { camera } from './render/camera.js';
-import { lighting, lightParticles, shines } from './render/lighting.js';
+import { lighting, lightParticles, shines, lightOf } from './render/lighting.js';
+import { addBeam, beamsInView, drawBeamPatch, drawBeamDust, officeBeam, BEAM_GROUND } from './render/beams.js';
 import { postfx } from './render/postfx.js';
 import { ink } from './render/ink.js';
 import { plate } from './render/plate.js';
@@ -84,6 +85,7 @@ import {
   getDiscovered as getDiscoveredGates,
   loadDiscovered as loadDiscoveredGates,
 } from './ui/worldmap.js';
+import { crackleDue, crackleVol } from './audio/crackle.js';
 import { initAudio, resumeAudio, startAmbient, playPickup, playClick, playDistantSound, playHeart, playMossGrow, playTick, playBlow, playInhale, playCrackle, playPour, playMurmur, playSigh, playRustle, playCreak, playCough, setPurr, playTone } from './audio/audio.js';
 import { beyond, stepPozemka, drawBeyondWorld, clearings as beyondClearings, drawHorizon } from './world/beyond.js';
 import { initEditor } from './ui/editor.js';
@@ -403,15 +405,13 @@ lighting.add({ x: CORE.x, y: CORE.y, r: 150, color: [217, 207, 184], flicker: 0,
 // Location lights
 for (const loc of locations) {
   if (!loc.light || loc.quiet) continue;                 // глубина II — без своего света
-  lighting.add({
-    x: loc.x + (loc.light.dx ?? loc.w / 2),          // свет — откуда светит (окно), иначе — середина
-    y: loc.y + (loc.light.dy ?? loc.h / 2),
-    r: loc.light.r,
-    color: loc.light.color,
-    flicker: loc.light.flicker,
-    bloom: loc.light.r > 50,
-    when: loc.light.when,                            // светит не всегда (очаг у дороги, world/clauses.js)
-  });
+  lighting.add(lightOf(loc));
+}
+// луч из окна №3: свет свечи ложится на землю перед фасадом канцелярии, переплёт режет его тенями,
+// пылинки поднимаются в луче (ART_BIBLE §09; render/beams.js). Тот же свет, что и окно: нового тёплого пятна не прибавляет
+{
+  const o = locations.find(l => l.id === 'office');
+  if (o && o.light && o.light.beam) addBeam(officeBeam(o));
 }
 
 // Огни доминант колец — видны из соседнего кольца
@@ -750,6 +750,10 @@ function render() {
   ink.drawMoon(bgCtx, { x: camX, y: camY });
   drawSmokeClouds(bgCtx, { x: camX, y: camY });
 
+  // темнота 0 днём … 1 глубокой ночью: ею живут огонёк странника, ночное зрение и луч из окна
+  const dark = Math.max(0, Math.min(1, (0.82 - skyAt(phaseAt(t)).light) / 0.42));
+  const beamsNow = dark > 0.05 ? beamsInView(camX, camY, vw, vh) : [];
+
   // ── WORLD: locations + player ──
   worldCtx.save();
   worldCtx.translate(-camX, -camY);
@@ -770,6 +774,7 @@ function render() {
     sun.a *= fade; sun.wash *= fade; if (fs) { fs.a *= fade; fs.wash *= fade; }
     castShadows(worldCtx, camX, camY, vw, vh, shadowCasters(camX, camY, vw, vh), sun, fs);
   }
+  for (const B of beamsNow) drawBeamPatch(worldCtx, B, 0, 0, dark, BEAM_GROUND);   // свет окна лежит на земле — под вещами, поверх теней
 
   // локации (с постройками эпох), заборы дворов и странник — по глубине:
   // за домом странника не видно, перед домом — видно
@@ -861,8 +866,7 @@ function render() {
   setCtx(worldCtx);
 
   // ── LIGHT: additive lighting ──
-  // темнота 0 днём … 1 глубокой ночью: ночью огонёк светит шире (55 → 90), вокруг — ночное зрение (Г2)
-  const dark = Math.max(0, Math.min(1, (0.82 - skyAt(phaseAt(t)).light) / 0.42));
+  // ночью огонёк светит шире (55 → 90), вокруг — ночное зрение (Г2)
   if (lighting.sources[0]) {
     lighting.sources[0].x = player.fx + 7;                   // огонёк — на оси фигуры (sprites/wardrobe.js), там, где она нарисована
     lighting.sources[0].y = player.fy + 10;
@@ -880,10 +884,13 @@ function render() {
   if (theirs.length) lighting.sources = lit.concat(theirs);
   lighting.render(lightCtx, { x: camX, y: camY }, ambient);
   lighting.sources = lit;
+  // луч из окна: вошедший в пятно освещён тем же светом, в сумерки и ночью (render/beams.js)
+  for (const B of beamsNow) drawBeamPatch(lightCtx, B, camX, camY, dark);
 
   // Atmospheric particles in lit areas (render on world layer for depth)
   const camObj = { x: camX, y: camY };
   lightParticles.draw(worldCtx, camObj);
+  for (const B of beamsNow) drawBeamDust(worldCtx, B, camX, camY, t, dark);   // пыль — только в луче
 
   // ── FX (additive): rain streaks, lightning, cracks, dying pixels ──
   const fxCtx = layers.ctx('fx');
@@ -964,6 +971,12 @@ function plateStorm() {
 // смотрит на мир: не разговор, не осмотр, не меню, не карта — только такому миру отвечает покой
 // (вопрос кота, мох на стекле, шёпот пифоса); за бумагой их счёт ждёт
 const lookingAtWorld = () => state.is('game') && !isMapOpen();
+// треск костра — вблизи (audio/crackle.js): от ног странника до углей. За бумагой мир стоит — молчит и костёр
+function stepCrackle(free) {
+  if (!FIRE || !free || !crackleDue(t)) return;
+  const v = crackleVol(Math.hypot(player.x + 6 - (FIRE.x + 27), player.y + 23 - (FIRE.y + 38)));
+  if (v > 0.02) playCrackle(v);
+}
 function stepFx() {
   weatherClock();                                    // расписание погоды — по шагам мира везде (за бумагой, в доме, внизу): сказанное о дожде сбывается
   // на сцене другие видят странника сидящим у театра в городке (зала у каждого свой)
@@ -978,6 +991,7 @@ function stepFx() {
   if (house.active) { stepFxHouse(); return; }
   if (stage.active) { stepFxStage(free); return; }
   if (under.active) { stepFxUnder(); return; }
+  stepCrackle(free);
   // сцена Театра Теней: далеко ли от театра — новый ли приход (world/stage.js; сидят — в декорации)
   stepStage(player.x + 6, player.y + 23, free, redNoon.active);
   const camX = camera.ix, camY = camera.iy;

@@ -18,6 +18,7 @@ import { ashTail } from '../../world/clauses.js';
 import { stageView } from '../../world/stage.js';
 import { redNoon } from '../../world/redNoon.js';
 import { plan, paint, MAT, FORM, tone } from '../arch/kit.js';
+import { emberLit } from '../../render/breath.js';
 
 const NI = '#0D0B0A', BO = '#D9CFB8', AS = '#8A8D8F', MG = '#3D4A3A', SV = '#E28A3A', KV = '#C23B2B';
 const K0 = '#15100c', K1 = '#241c14', K2 = '#2a2620', K3 = '#34302a', K4 = '#3a3328';
@@ -1072,7 +1073,8 @@ export function draw_campfire(x, y) {
   // сзади тонкие киноварные языки выше; сильнее над сгоревшей половиной; по
   // ветру клонится; под ним тлеющая подложка углями
   const base = y + 23, FW = 30, FX0 = x + 3;
-  for (let i = 0; i < 9; i++) r(x + 6 + i * 2 + q(hh(i, 3, 7)), base + 1 + (i & 1), 2, 1, ((t >> 3) + i) % 4 ? SV : KV);
+  // угли дышат шесть секунд, одним вдохом со светом костра: на вдохе горят почти все, на выдохе — немногие (render/breath.js)
+  for (let i = 0; i < 9; i++) r(x + 6 + i * 2 + q(hh(i, 3, 7)), base + 1 + (i & 1), 2, 1, emberLit(t, i, 5, 0) ? SV : KV);
   const TONG = [[5, 9, 2, 0], [8, 15, 3, 0], [11, 20, 4, 0], [14, 22, 4, 0], [17, 17, 3, 0], [20, 12, 3, 0], [23, 7, 2, 0],
     [9, 19, 1.5, 1], [13, 27, 1.5, 1], [16, 25, 1.5, 1], [19, 19, 1.5, 1]];
   flames(FX0, base, FW, TONG, wind.x * 4);

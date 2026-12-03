@@ -309,6 +309,176 @@ setCtx(ctx);
   });
 }
 
+// ═══ СВЕТ КАК ВЕЩЕСТВО: дыхание углей, свеча окна №3, луч и пыль в нём, треск костра (ART_BIBLE §09) ═══
+{
+  const BR = await imp('render/breath.js');
+  const BM = await imp('render/beams.js');
+  const CR = await imp('audio/crackle.js');
+  const { lighting, lightParticles, lightOf } = await imp('render/lighting.js');
+  const { locations } = await imp('world/locations.js');
+  const { fireLights } = await imp('render/fireRing.js');
+  const TT = await imp('core/time.js');
+  const fs = await import('node:fs');
+  const src = f => fs.readFileSync(new URL(f, base), 'utf8');
+  const fire = locations.find(l => l.id === 'campfire'), office = locations.find(l => l.id === 'office');
+
+  // сила света источника в этот шаг — по середине ореола (слой 0.7 r несёт 0.35 силы)
+  const shineOf = L => {
+    let out = null;
+    const c = { ...fakeCtx(), createRadialGradient: (x, y, r0, x1, y1, R) => ({ addColorStop: (o, col) => { if (o === 0 && Math.abs(R - L.r * 0.7) < 1e-6) out = +col.slice(col.lastIndexOf(',') + 1, -1) / 0.35; } }) };
+    const keep = lighting.sources; lighting.sources = [L];
+    lighting.render(c, { x: L.x - 100, y: L.y - 100 }, 0.4);
+    lighting.sources = keep;
+    return out;
+  };
+  // ход силы света за n шагов мира: ряд значений и число его вершин
+  const series = (L, n) => { const v = []; for (let i = 0; i < n; i++) { TT.tick(); v.push(shineOf(L)); } return v; };
+  const peaks = v => { let k = 0; for (let i = 1; i < v.length - 1; i++) if (v[i] > v[i - 1] && v[i] >= v[i + 1]) k++; return k; };
+
+  test('дыхание углей: шесть секунд, плавно; на выдохе горит мало углей, на вдохе — почти все; уголёк за вдох меняется не больше двух раз', () => {
+    eq(BR.BREATH, 360, 'вдох — шесть секунд при 60 шагах в секунду');
+    let maxStep = 0;
+    for (let q = 0; q < 720; q++) {
+      const a = BR.breathAt(q), b = BR.breathAt(q + 1);
+      assert(a >= 0 && a <= 1, 'вдох вне 0…1');
+      maxStep = Math.max(maxStep, Math.abs(b - a));
+      assert(Math.abs(BR.breathAt(q + 360) - a) < 1e-9, 'через шесть секунд вдох не тот же');
+    }
+    assert(maxStep < 0.01, `вдох идёт рывком: ${maxStep}`);
+    eq(BR.breathAt(0), 0, 'начало — выдох'); assert(Math.abs(BR.breathAt(180) - 1) < 1e-9, 'середина — вдох');
+    const share = q => { let n = 0; for (let k = 0; k < 400; k++) if (BR.emberLit(q, k, 5)) n++; return n / 400; };
+    assert(share(0) > 0.17 && share(0) < 0.33, `на выдохе горит ${share(0)}`);
+    assert(share(180) > 0.82 && share(180) < 0.97, `на вдохе горит ${share(180)}`);
+    for (let k = 0; k < 400; k++) {
+      let flips = 0, was = BR.emberLit(0, k, 5);
+      for (let q = 1; q <= 360; q++) { const now = BR.emberLit(q, k, 5); if (now !== was) flips++; was = now; }
+      assert(flips <= 2, `уголёк ${k} мигает: ${flips} перемен за вдох`);
+    }
+  });
+
+  test('костёр и огни кольца дышат шесть секунд вместе со своими углями; окно №3 — свеча: мерцает неровно и чаще', () => {
+    assert(fire.light.breath > 0.1 && fire.light.breath <= 0.35 && !fire.light.candle, 'костёр не дышит');
+    const F = lightOf(fire), v = series(F, 720);
+    eq(peaks(v), 2, 'вдохов за двенадцать секунд');
+    const lo = Math.min(...v), hi = Math.max(...v);
+    assert(Math.abs(hi - 1) < 0.01 && Math.abs(lo - (1 - fire.light.breath)) < 0.01, `свет костра ходит ${lo.toFixed(2)}…${hi.toFixed(2)}`);
+    for (let i = 1; i < v.length; i++) assert(Math.abs(v[i] - v[i - 1]) < 0.004, 'свет костра идёт рывком');
+    // угли костра горят гуще, когда свет ярче: в один вдох
+    const lit = q => { let n = 0; for (let k = 0; k < 40; k++) if (BR.emberLit(q, k, 5, fire.light.ph || 0)) n++; return n; };
+    const q0 = Math.round(((1 - (fire.light.ph || 0)) % 1) * BR.BREATH);                          // шаг выдоха у этого костра
+    assert(lit(q0 + 180) > lit(q0) + 10, 'угли не в один вдох со светом');
+    assert(/emberLit\(t, i, 5, 0\)/.test(src('sprites/locations/canon.js')), 'угли костра городка не на общем вдохе');
+    const ring = fireLights();
+    assert(ring.length > 4 && ring.every(L => L.breath > 0.1 && L.breath <= 0.35), 'огни кольца не дышат');
+    assert(new Set(ring.map(L => L.ph)).size > ring.length / 3, 'огни кольца дышат в ногу');
+    eq(peaks(series({ flicker: 0.1, intensity: 1, ...ring[0] }, 720)), 2, 'огонь кольца: вдохов за двенадцать секунд');
+    // свеча
+    assert(office.light.candle && office.light.beam && !office.light.breath, 'окно №3 — не свеча с лучом');
+    const w = series(lightOf(office), 720);
+    assert(peaks(w) > 20, `свеча не мерцает: вершин ${peaks(w)}`);
+    assert(Math.min(...w) > 0.55 && Math.max(...w) <= 1.001, `свеча ходит ${Math.min(...w).toFixed(2)}…${Math.max(...w).toFixed(2)}`);
+    const gaps = []; for (let i = 1, last = 0; i < w.length - 1; i++) if (w[i] > w[i - 1] && w[i] >= w[i + 1]) { if (last) gaps.push(i - last); last = i; }
+    assert(new Set(gaps).size > 2, 'свеча мерцает ровно, как лампа');
+  });
+
+  test('луч из окна №3: пятно — у стены под окном, шире к нам, в ореоле того же окна, нигде не сплошное; переплёт режет его тенями', () => {
+    const B = BM.officeBeam(office), L = lightOf(office), W = B.win;
+    assert(W.x0 >= office.x && W.x1 <= office.x + office.w && W.y0 >= office.y && W.y1 <= office.y + office.h, 'окно не на фасаде');
+    assert(Math.abs((W.x0 + W.x1) / 2 - L.x) <= 1 && Math.abs((W.y0 + W.y1) / 2 - L.y) <= 1, 'луч и свет окна — из разных мест');
+    assert(B.y0 >= office.y + office.h && B.y0 <= office.y + office.h + 2, 'пятно не у стены');
+    assert(B.a0 <= W.x0 && B.a1 >= W.x1, 'пятно не под окном');
+    assert(B.b1 - B.b0 > B.a1 - B.a0 && B.y1 - B.y0 >= 16, 'пятно не расходится к нам');
+    for (const [x, y] of [[B.a0, B.y0], [B.a1, B.y0], [B.b0, B.y1], [B.b1, B.y1]])
+      assert(Math.hypot(x - L.x, y - L.y) <= L.r * 2.5, `пятно вышло из ореола окна: ${Math.hypot(x - L.x, y - L.y).toFixed(1)} > ${L.r * 2.5}`);
+    assert(BM.BEAM_GROUND > 0.1 && BM.BEAM_GROUND <= 0.3 && BM.BEAM_LIGHT < 0.78, 'пятно горит сплошь — это было бы новое тёплое пятно');
+    // рисунок пятна: строки
+    const rows = new Map(); let maxA = 0;
+    const c = { ...fakeCtx(), fillRect(x, y, w, h) { const a = +this.fillStyle.slice(this.fillStyle.lastIndexOf(',') + 1, -1); maxA = Math.max(maxA, a); eq(h, 1, 'строка пятна'); (rows.get(y) || rows.set(y, []).get(y)).push([x, x + w, a]); } };
+    BM.drawBeamPatch(c, B, 0, 0, 1, BM.BEAM_GROUND);
+    assert(Math.abs(maxA - BM.BEAM_GROUND) < 1e-3, `самое яркое в пятне ${maxA}`);
+    const ys = [...rows.keys()].sort((a, b) => a - b);
+    assert(ys[0] === B.y0 && ys[ys.length - 1] < B.y1, 'пятно вышло за свои края');
+    let prev = 1, cutRow = 0;
+    for (let y = ys[0]; y <= ys[ys.length - 1]; y++) {
+      const segs = rows.get(y);
+      if (!segs) { cutRow++; continue; }
+      eq(segs.length, B.bars.length + 1, `строка ${y - B.y0}: кусков между стойками`);
+      for (let i = 1; i < segs.length; i++) eq(segs[i][0] - segs[i - 1][1], 1, 'тень стойки — в точку');
+      const u = (y - B.y0) / (B.y1 - B.y0), xl = B.a0 + (B.b0 - B.a0) * u, xr = B.a1 + (B.b1 - B.a1) * u;
+      assert(segs[0][0] >= xl - 1 && segs[segs.length - 1][1] <= xr + 1, 'строка вышла за края пятна');
+      assert(segs[0][2] <= prev + 1e-9, 'пятно к концу не гаснет'); prev = segs[0][2];
+    }
+    eq(cutRow, B.rows.length, 'тень поперечины');
+    let drawn = 0; BM.drawBeamPatch({ ...fakeCtx(), fillRect() { drawn++; } }, B, 0, 0, 0); eq(drawn, 0, 'днём луча нет');
+    // в кадре — когда видно пятно или окно
+    BM.beams.length = 0; BM.addBeam(B);
+    eq(BM.beamsInView(office.x - 300, office.y - 150, 640, 360).length, 1, 'луч в кадре не найден');
+    eq(BM.beamsInView(office.x + 700, office.y - 150, 640, 360).length, 0, 'луч найден вдали');
+    BM.beams.length = 0;
+    const m = src('main.js');
+    assert(/addBeam\(officeBeam\(o\)\)/.test(m) && /drawBeamPatch\(worldCtx, B, 0, 0, dark, BEAM_GROUND\)/.test(m) && /drawBeamPatch\(lightCtx, B, camX, camY, dark\)/.test(m)
+      && /drawBeamDust\(worldCtx, B, camX, camY, t, dark\)/.test(m), 'луч окна №3 в кадр не подключён');
+  });
+
+  test('пыль — только в луче: пылинки не выходят из него, поднимаются к окну медленно и без рывков, у краёв жизни тают; у окна с лучом других пылинок нет', () => {
+    const B = BM.officeBeam(office), W = B.win, wy = (W.y0 + W.y1) / 2;
+    let seen = 0;
+    for (let i = 0; i < B.dust; i++) {
+      let was = BM.moteAt(B, i, 0);
+      for (let q = 1; q <= 2400; q++) {
+        const m = BM.moteAt(B, i, q);
+        assert(m.a >= 0 && m.a <= 1 && m.v <= 1.0001, 'пылинка вне меры');
+        if (m.v >= 0.04 && m.a > 0.02) {
+          seen++;
+          const xl = W.x0 + (B.b0 - W.x0) * m.v, xr = W.x1 + (B.b1 - W.x1) * m.v;
+          assert(m.x >= xl - 1 && m.x <= xr + 1, `пылинка ${i} вышла из луча вбок`);
+          assert(m.y >= wy - 0.01 && m.y <= B.y1 + 0.01, `пылинка ${i} вышла из луча по высоте`);
+        }
+        if (m.v > was.v) assert(was.a < 0.05 && m.a < 0.05, `пылинка ${i} перескочила на виду`);   // новая жизнь — с невидимого
+        else {
+          assert(was.y - m.y >= 0 && was.y - m.y < 0.06, `пылинка ${i}: шаг по высоте ${was.y - m.y}`);                 // только вверх, не быстрее 3,6 точки в секунду
+          assert(Math.abs(m.x - was.x) < 0.04, `пылинка ${i}: рывок вбок ${m.x - was.x}`);
+        }
+        was = m;
+      }
+    }
+    assert(seen > B.dust * 1200, 'пылинок в луче почти не видно');
+    // рисунок: точка в точку, не ярче половины
+    let n = 0; const c = { ...fakeCtx(), fillRect(x, y, w, h) { n++; eq(w * h, 1, 'пылинка — точка'); assert(this.globalAlpha <= 0.5, 'пылинка ярче меры'); } };
+    BM.drawBeamDust(c, B, 0, 0, 777, 1); assert(n > 0 && n <= B.dust, 'пылинки не нарисованы');
+    n = 0; BM.drawBeamDust(c, B, 0, 0, 777, 0); eq(n, 0, 'днём пыли в луче нет');
+    // у окна с лучом пылинки огня не роятся
+    lightParticles.particles.length = 0;
+    const keep = lighting.sources; lighting.sources = [{ flicker: 0.1, intensity: 1, ...lightOf(office) }];
+    for (let f = 0; f < 600; f++) { TT.tick(); lightParticles.update({ x: office.x - 300, y: office.y - 150 }, lighting.sources); }
+    eq(lightParticles.particles.length, 0, 'вокруг окна с лучом роятся пылинки');
+    lighting.sources = keep; lightParticles.particles.length = 0;
+    // дом: пыль в луче окна — той же рукой
+    assert(/drawBeamDust\(G, BEAM, 0, 0, t, k, 0\.42\)/.test(src('render/house.js')), 'в доме пыль не в луче');
+  });
+
+  test('треск костра: вблизи слышен, с расстоянием тише, дальше меры — тишина; редко и не по часам; за бумагой молчит', () => {
+    assert(Math.abs(CR.crackleVol(0) - 0.9) < 1e-9 && CR.crackleVol(CR.CRACKLE_R) === 0 && CR.crackleVol(CR.CRACKLE_R * 3) === 0, 'громкость по краям');
+    for (let d = 1; d <= CR.CRACKLE_R; d++) assert(CR.crackleVol(d) < CR.crackleVol(d - 1), 'громкость не падает с расстоянием');
+    assert(CR.CRACKLE_R >= 150 && CR.CRACKLE_R <= 320, 'треск слышен не вблизи');           // меньше кадра (640): в кадре с костром, но не через весь городок
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    CR._crackleReset();
+    const at = []; for (let q = 0; q < 36000; q++) if (CR.crackleDue(q, rnd)) at.push(q);
+    const gaps = at.slice(1).map((q, i) => q - at[i]);
+    assert(at.length > 150 && at.length < 600, `щелчков за десять минут: ${at.length}`);       // раз в одну–четыре секунды
+    assert(Math.min(...gaps) >= 5 && Math.max(...gaps) <= 240, `промежутки ${Math.min(...gaps)}…${Math.max(...gaps)}`);
+    assert(new Set(gaps).size > 60, 'треск по часам');
+    // время мира начато заново — костёр не замолкает надолго
+    CR._crackleReset(); for (let q = 50000; q < 50400; q++) CR.crackleDue(q, rnd);
+    let again = -1; for (let q = 0; q < 400 && again < 0; q++) if (CR.crackleDue(q, rnd)) again = q;
+    assert(again >= 0 && again <= 240, 'после нового отсчёта костёр молчит');
+    CR._crackleReset();
+    const m = src('main.js');
+    assert(/function stepCrackle\(free\) \{\s*if \(!FIRE \|\| !free \|\| !crackleDue\(t\)\) return;/.test(m), 'треск не ждёт мира');
+    assert(/stepCrackle\(free\);/.test(m) && /crackleVol\(Math\.hypot\(player\.x \+ 6 - \(FIRE\.x \+ 27\), player\.y \+ 23 - \(FIRE\.y \+ 38\)\)\)/.test(m), 'треск не по расстоянию до костра');
+  });
+}
+
 // ═══ MONSTERS ═══
 {
   const monsters = await imp('world/monsters.js');

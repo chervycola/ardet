@@ -4,10 +4,25 @@
 import { scaler } from './scaler.js';
 import { t } from '../core/time.js';
 import { phaseAt, skyAt } from '../world/sky.js';
+import { breathAt, breathPhase } from './breath.js';
 
 // светит ли источник сейчас: окно, что зажигают в сумерки (render/archlights.js), днём тёмное —
 // ни ореола, ни искр, ни тёплого пятна для пера
 export const shines = L => !(L.night && skyAt(phaseAt(t)).name === 'день') && !(L.when && !L.when());
+
+// свет места (world/locations.js light) — источником для lighting.add
+export const lightOf = loc => ({
+  x: loc.x + (loc.light.dx ?? loc.w / 2),          // свет — откуда светит (окно), иначе — середина
+  y: loc.y + (loc.light.dy ?? loc.h / 2),
+  r: loc.light.r,
+  color: loc.light.color,
+  flicker: loc.light.flicker,
+  bloom: loc.light.r > 50,
+  when: loc.light.when,                            // светит не всегда (очаг у дороги, world/clauses.js)
+  candle: loc.light.candle,                        // свеча: мерцает неровно (окно №3)
+  breath: loc.light.breath, ph: loc.light.ph,      // костёр: дышит шесть секунд, вместе с углями (render/breath.js)
+  beam: loc.light.beam,                            // у окна луч: пыль — только в нём (render/beams.js)
+});
 
 export const lighting = {
   sources: [],
@@ -44,10 +59,12 @@ export const lighting = {
       const maxR = L.r * 2.5;
       if (sx < -maxR || sx > vw + maxR || sy < -maxR || sy > vh + maxR) continue;
 
-      // свеча дрожит неровно, лампа — плавно
+      // свеча дрожит неровно, лампа — плавно; костёр дышит: шесть секунд, вместе со своими углями
+      // (render/breath.js; breath — глубина выдоха, ph — сдвиг вдоха)
       const flick = L.candle
         ? 0.8 + 0.12 * Math.sin(t * 0.21 + L.x * 1.3) + 0.08 * Math.sin(t * 0.53 + L.y * 1.7)
-        : L.flicker ? (1 - L.flicker * 0.5 + Math.sin(t * 0.07 + L.x * 0.1) * L.flicker * 0.5) : 1;
+        : L.breath ? 1 - L.breath * (1 - breathAt(t, L.ph ?? (L.ph = breathPhase(L.x, L.y))))
+          : L.flicker ? (1 - L.flicker * 0.5 + Math.sin(t * 0.07 + L.x * 0.1) * L.flicker * 0.5) : 1;
       const intensity = (L.intensity || 1) * flick;
       const [r, g, b] = L.color || [255, 200, 100];
 
@@ -90,7 +107,7 @@ export const lightParticles = {
     if (this.particles.length < this.maxCount && t % 4 === 0) {
       // Pick a random visible light source
       const visible = lightSources.filter(L => {
-        if (!shines(L) || L.soft) return false;          // у ночного зрения пылинок нет
+        if (!shines(L) || L.soft || L.beam) return false;   // у ночного зрения пылинок нет; у окна с лучом пыль — только в луче (render/beams.js)
         const sx = L.x - cam.x, sy = L.y - cam.y;
         return sx > -L.r && sx < vw + L.r && sy > -L.r && sy < vh + L.r;
       });
