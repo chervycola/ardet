@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 727 436. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 727 436. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 730 490. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 730 490. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -919,7 +919,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='12778f4 · 2026-12-03';console.log('[оттиск]', '12778f4 · 2026-12-03');
+<script>window.ARDET_BUILD='b9b5fee · 2026-12-03';console.log('[оттиск]', 'b9b5fee · 2026-12-03');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_MOBILE=1;window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -933,12 +933,18 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
 //    localStorage) — открытый можно включить с радио из любого места;
 //  · выбор на радио — явное действие: включается сразу; по окончании
 //    радио возвращается в эфир локации;
-//  · пока файла трека нет — тихая процедурная заглушка (90 с и «конец»).
+//  · пока файла трека нет — тихая процедурная заглушка (90 с и «конец»);
+//  · тишина по расписанию (слово автора 3.12; разбор KRZ: «большую часть игры музыки нет»):
+//    между треками эфир молчит от полутора до трёх с половиной минут — слышен мир;
+//    в доме и изнанке новый трек не начинается: тот, что играл, доигрывает (правило первое),
+//    дальше тишина; вышел — эфир возвращается не сразу, через полминуты;
+//    выбор на радио и трек, открытый событием (брейнрот), — сразу, без паузы.
 // Файлы: assets/music/<id>.mp3 · Подключение:
 //   script src=../shared/ardet-audio.js (тег — в шаблоне страницы)
 //   ArdetAudio.unlock()        — в первом жесте (заставка)
 //   ArdetAudio.playOnce('title') — трек заставки (после него — эфир)
 //   ArdetAudio.setLocation(id) — локация сменилась (не обрывает)
+//   ArdetAudio.setQuiet(bool)  — дом, изнанка, сцена: эфир новых треков не начинает
 //   ArdetAudio.open(id)        — событие открыло трек (брейнрот): следующим
 //   ArdetFS.enter()            — на весь экран
 // ═══════════════════════════════════════════════════════════════════
@@ -961,6 +967,9 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
   };
   const VOL=0.5;                 // мастер; треки авторские — не душим
   const DRONE_LEN=90;            // сек «длительности» заглушки
+  const DRONE_GAIN=0.1;          // заглушка — тихая: не громче звуков мира (было 0,28)
+  const PAUSE_MIN=90, PAUSE_MAX=210;   // сек тишины между треками эфира
+  const QUIET_TAIL=30;           // сек: вышел из дома или из-под земли — эфир возвращается не сразу
   const LS_KEY='ardet_tracks_unlocked';
 
   let ctx=null, master=null, unlocked=false, volMul=1;   // volMul — «звук мира» из формы 0
@@ -1006,7 +1015,7 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
   // ── заглушка: конечный гул (пока нет файла) ──
   function makeDrone(cfg,onended){
     const g=ctx.createGain(); g.gain.value=0;
-    g.gain.linearRampToValueAtTime(0.28,ctx.currentTime+3);
+    g.gain.linearRampToValueAtTime(DRONE_GAIN,ctx.currentTime+3);
     const nodes=[];
     const voice=(f,det,lv,type)=>{ const o=ctx.createOscillator(); o.type=type||'triangle';
       o.frequency.value=f; o.detune.value=det;
@@ -1044,6 +1053,17 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
     if(radioPick){ const id=radioPick; radioPick=null; return id; }
     return locationId;
   }
+  // ── тишина по расписанию ──
+  // rested — пауза выдержана: эфиру можно начинать; quiet — дом, изнанка, сцена: новый трек не начинается
+  let quiet=false, rested=true, waitT=null;
+  function rest(sec){            // эфир молчит sec секунд, потом пробует начать
+    rested=false; clearTimeout(waitT);
+    waitT=setTimeout(()=>{ waitT=null; rested=true; airStart(); }, sec*1000);
+  }
+  function airStart(){           // начать трек локации, если тишина выдержана и место не тихое
+    if(!unlocked||!ctx||current||loadingId||quiet||!rested) return;
+    const id=nextId(); if(id) startTrack(id);
+  }
   async function startTrack(id){
     if(!ctx||!TRACKS[id]) return;
     loadingId=id;
@@ -1051,7 +1071,8 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
     if(loadingId!==id || current) return;     // пока грузили — план сменился
     loadingId=null;
     const onended=()=>{ current=null; ui.refresh();
-      const nid=nextId(); if(nid) startTrack(nid); };
+      if(radioPick){ const nid=nextId(); if(nid) startTrack(nid); }     // открытое событием — сразу следом
+      else rest(PAUSE_MIN+Math.random()*(PAUSE_MAX-PAUSE_MIN)); };       // иначе — тишина по расписанию
     current = buf ? makeFilePlayer(buf,onended) : makeDrone(TRACKS[id],onended);
     current.id=id;
     ui.refresh();
@@ -1163,7 +1184,7 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
       ensureCtx(); if(!ctx) return;
       if(ctx.state==='suspended') ctx.resume();
       unlocked=true; ui.build();
-      if(!current && locationId) startTrack(locationId);
+      airStart();
     },
     playOnce(id){                       // трек заставки: сразу, вне очереди
       if(!unlocked) this.unlock();
@@ -1174,9 +1195,16 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
       if(!TRACKS[id]) return;
       if(!collection.has(id)){ collection.add(id); saveCol(); ui.refresh(); }
       locationId=id;
-      if(unlocked && !current && !loadingId) startTrack(id); // тишина — начинаем
-      // если что-то играет — доиграет; локация подхватится после
+      airStart();                       // тишина выдержана и место не тихое — начинаем
+      // если что-то играет — доиграет; локация подхватится после паузы
     },
+    setQuiet(q){                        // дом, изнанка, сцена: эфир новых треков не начинает (играющий доиграет)
+      q=!!q; if(q===quiet) return;
+      quiet=q;
+      if(!quiet && rested) rest(QUIET_TAIL);   // вышел — эфир возвращается не сразу; пауза ещё идёт — идёт своим сроком
+    },
+    get quiet(){ return quiet; },
+    get resting(){ return !rested; },
     open(id){                           // событие открыло трек: в коллекцию + сыграть следующим
       if(!TRACKS[id]) return;               // (текущий не обрывается — доиграет)
       if(!collection.has(id)){ collection.add(id); saveCol(); ui.refresh(); }
@@ -48061,6 +48089,14 @@ System.register("render/fireRing", ["world/disc", "world/wind", "render/breath"]
                 fireSites.splice(i, 1);
     }
     exports_131("fireSitesAvoid", fireSitesAvoid);
+    // до ближнего костра кольца, точек (нет костров — бесконечность): треск слышен по расстоянию (audio/crackle.js)
+    function fireSiteDist(x, y) {
+        let best = Infinity;
+        for (const f of fireSites)
+            best = Math.min(best, Math.hypot(f.x - x, f.y - y));
+        return best;
+    }
+    exports_131("fireSiteDist", fireSiteDist);
     function fireSitesInView(camX, camY, vw, vh) {
         return fireSites.filter(f => f.x > camX - 30 && f.x < camX + vw + 30 && f.y > camY - 10 && f.y < camY + vh + 40);
     }
@@ -70625,7 +70661,7 @@ System.register("world/edges", ["core/time", "render/context", "render/scaler", 
 });
 System.register("audio/zoneAmbient", ["world/disc", "audio/audio"], function (exports_192, context_192) {
     "use strict";
-    var disc_js_58, audio_js_10, currentZone, nodes, ZONE_CONFIGS;
+    var disc_js_58, audio_js_10, currentZone, nodes, ZONE_CONFIGS, QUIET_ZONES;
     var __moduleName = context_192 && context_192.id;
     function createZoneSound(cfg) {
         const ctx = audio_js_10.getCtx();
@@ -70677,9 +70713,13 @@ System.register("audio/zoneAmbient", ["world/disc", "audio/audio"], function (ex
         stopNodes();
         const cfg = ZONE_CONFIGS[zone] || ZONE_CONFIGS.settlement;
         nodes = createZoneSound(cfg);
-        // треки: зона открывает свой трек и встаёт в эфир (без обрыва текущего)
-        if (window.ArdetAudio)
+        // треки: зона открывает свой трек и встаёт в эфир (без обрыва текущего); в доме, на сцене и в
+        // изнанке эфир новых треков не начинает — там слышно место (audio/ardet-tracks.js: тишина по расписанию)
+        if (window.ArdetAudio) {
+            if (window.ArdetAudio.setQuiet)
+                window.ArdetAudio.setQuiet(QUIET_ZONES.has(zone));
             window.ArdetAudio.setLocation(zone);
+        }
     }
     exports_192("updateZone", updateZone);
     function getZone(x, y) {
@@ -70718,6 +70758,7 @@ System.register("audio/zoneAmbient", ["world/disc", "audio/audio"], function (ex
                 under: { freq: 31, type: 'sine', filterFreq: 70, gain: 0.011 }, // изнанка: гул породы
                 house: { freq: 36, type: 'sine', filterFreq: 60, gain: 0.004 }, // пустой дом: тишина гудит еле-еле
             };
+            exports_192("QUIET_ZONES", QUIET_ZONES = new Set(['house', 'under'])); // дом (и сцена театра — тот же тихий гул) и изнанка
         }
     };
 });
@@ -82464,11 +82505,18 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             st += 1;
         return Math.min(1, st);
     }
-    // треск костра — вблизи (audio/crackle.js): от ног странника до углей. За бумагой мир стоит — молчит и костёр
+    // треск костра — вблизи (audio/crackle.js): от ног странника до углей жертвенного костра; у кольца огня
+    // трещит ближний его костёр и огонь поперёк дороги у костра Шута. За бумагой мир стоит — молчит и костёр
+    function fireNear(fx, fy) {
+        let d = FIRE ? Math.hypot(fx - (FIRE.x + 27), fy - (FIRE.y + 38)) : Infinity;
+        if (d >= crackle_js_1.CRACKLE_R)
+            d = Math.min(d, fireRing_js_1.fireSiteDist(fx, fy), jesterFire_js_3.FIRE ? Math.hypot(fx - jesterFire_js_3.FIRE.x, fy - (jesterFire_js_3.FIRE.y + 40)) : Infinity);
+        return d;
+    }
     function stepCrackle(free) {
-        if (!FIRE || !free || !crackle_js_1.crackleDue(time_js_54.t))
+        if (!free || !crackle_js_1.crackleDue(time_js_54.t))
             return;
-        const v = crackle_js_1.crackleVol(Math.hypot(player.x + 6 - (FIRE.x + 27), player.y + 23 - (FIRE.y + 38)));
+        const v = crackle_js_1.crackleVol(fireNear(player.x + 6, player.y + 23));
         if (v > 0.02)
             audio_js_13.playCrackle(v);
     }

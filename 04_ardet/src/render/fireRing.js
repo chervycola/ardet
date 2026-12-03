@@ -43,6 +43,13 @@ export function fireSitesAvoid(test) {
 const phOf = f => (f.seed % 100) / 100;
 export const fireLights = () => fireSites.map(f => ({ x: f.x, y: f.y - 6, r: 70, color: [226, 138, 58], flicker: 0.22, breath: 0.3, ph: phOf(f) }));
 
+// до ближнего костра кольца, точек (нет костров — бесконечность): треск слышен по расстоянию (audio/crackle.js)
+export function fireSiteDist(x, y) {
+  let best = Infinity;
+  for (const f of fireSites) best = Math.min(best, Math.hypot(f.x - x, f.y - y));
+  return best;
+}
+
 export function fireSitesInView(camX, camY, vw, vh) {
   return fireSites.filter(f => f.x > camX - 30 && f.x < camX + vw + 30 && f.y > camY - 10 && f.y < camY + vh + 40);
 }

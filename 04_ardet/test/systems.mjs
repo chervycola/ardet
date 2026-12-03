@@ -457,7 +457,7 @@ setCtx(ctx);
     assert(/drawBeamDust\(G, BEAM, 0, 0, t, k, 0\.42\)/.test(src('render/house.js')), 'в доме пыль не в луче');
   });
 
-  test('треск костра: вблизи слышен, с расстоянием тише, дальше меры — тишина; редко и не по часам; за бумагой молчит', () => {
+  await test('треск костра: вблизи слышен, с расстоянием тише, дальше меры — тишина; редко и не по часам; за бумагой молчит; у кольца огня трещит ближний костёр', async () => {
     assert(Math.abs(CR.crackleVol(0) - 0.9) < 1e-9 && CR.crackleVol(CR.CRACKLE_R) === 0 && CR.crackleVol(CR.CRACKLE_R * 3) === 0, 'громкость по краям');
     for (let d = 1; d <= CR.CRACKLE_R; d++) assert(CR.crackleVol(d) < CR.crackleVol(d - 1), 'громкость не падает с расстоянием');
     assert(CR.CRACKLE_R >= 150 && CR.CRACKLE_R <= 320, 'треск слышен не вблизи');           // меньше кадра (640): в кадре с костром, но не через весь городок
@@ -474,8 +474,15 @@ setCtx(ctx);
     assert(again >= 0 && again <= 240, 'после нового отсчёта костёр молчит');
     CR._crackleReset();
     const m = src('main.js');
-    assert(/function stepCrackle\(free\) \{\s*if \(!FIRE \|\| !free \|\| !crackleDue\(t\)\) return;/.test(m), 'треск не ждёт мира');
-    assert(/stepCrackle\(free\);/.test(m) && /crackleVol\(Math\.hypot\(player\.x \+ 6 - \(FIRE\.x \+ 27\), player\.y \+ 23 - \(FIRE\.y \+ 38\)\)\)/.test(m), 'треск не по расстоянию до костра');
+    assert(/function stepCrackle\(free\) \{\s*if \(!free \|\| !crackleDue\(t\)\) return;/.test(m), 'треск не ждёт мира');
+    assert(/stepCrackle\(free\);/.test(m) && /crackleVol\(fireNear\(player\.x \+ 6, player\.y \+ 23\)\)/.test(m)
+      && /Math\.hypot\(fx - \(FIRE\.x \+ 27\), fy - \(FIRE\.y \+ 38\)\)/.test(m) && /fireSiteDist\(fx, fy\)/.test(m), 'треск не по расстоянию до огня');
+    // у кольца огня трещит ближний костёр: расстояние до него — настоящее, вдали от кольца — далеко
+    const FR = await imp('render/fireRing.js');
+    assert(FR.fireSites.length > 50, 'костров кольца мало');
+    const f0 = FR.fireSites[7];
+    assert(FR.fireSiteDist(f0.x + 30, f0.y + 40) === 50 && FR.fireSiteDist(fire.x, fire.y) > 2000, 'до ближнего костра кольца — не то расстояние');
+    for (const [dx, dy] of [[0, 0], [100, -60], [-170, 90]]) { let want = Infinity; for (const f of FR.fireSites) want = Math.min(want, Math.hypot(f.x - (f0.x + dx), f.y - (f0.y + dy))); eq(FR.fireSiteDist(f0.x + dx, f0.y + dy), want, 'ближний костёр кольца найден не тот'); }
   });
 }
 

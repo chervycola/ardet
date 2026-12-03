@@ -18,6 +18,8 @@ const ZONE_CONFIGS = {
   house:      { freq: 36, type: 'sine', filterFreq: 60, gain: 0.004 },   // пустой дом: тишина гудит еле-еле
 };
 
+export const QUIET_ZONES = new Set(['house', 'under']);      // дом (и сцена театра — тот же тихий гул) и изнанка
+
 function createZoneSound(cfg) {
   const ctx = getCtx();
   if (!ctx) return null;
@@ -70,8 +72,12 @@ export function updateZone(zone) {
   stopNodes();
   const cfg = ZONE_CONFIGS[zone] || ZONE_CONFIGS.settlement;
   nodes = createZoneSound(cfg);
-  // треки: зона открывает свой трек и встаёт в эфир (без обрыва текущего)
-  if (window.ArdetAudio) window.ArdetAudio.setLocation(zone);
+  // треки: зона открывает свой трек и встаёт в эфир (без обрыва текущего); в доме, на сцене и в
+  // изнанке эфир новых треков не начинает — там слышно место (audio/ardet-tracks.js: тишина по расписанию)
+  if (window.ArdetAudio) {
+    if (window.ArdetAudio.setQuiet) window.ArdetAudio.setQuiet(QUIET_ZONES.has(zone));
+    window.ArdetAudio.setLocation(zone);
+  }
 }
 
 export function getZone(x, y) {

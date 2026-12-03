@@ -27,7 +27,7 @@ import { redNoon, stepRedNoon, triggerRedNoon, muteRedNoon } from './world/redNo
 import { pressAt, setPress, getPress, installPen, penComposite } from './render/pen.js';
 import { drawEtchedGround } from './render/etch.js';
 import { setReliefFlats, setReliefCarve, heightAt } from './world/relief.js';
-import { fireLights, fireSitesInView, drawFireSite, fireSitesAvoid } from './render/fireRing.js';
+import { fireLights, fireSitesInView, drawFireSite, fireSitesAvoid, fireSiteDist } from './render/fireRing.js';
 import { buildArteries, riverCarve, onArtery } from './world/arteries.js';
 import { buildArteryProps, arteryPropsIn } from './render/arteryProps.js';
 import { buildFlora, floraIn } from './world/flora.js';
@@ -85,7 +85,7 @@ import {
   getDiscovered as getDiscoveredGates,
   loadDiscovered as loadDiscoveredGates,
 } from './ui/worldmap.js';
-import { crackleDue, crackleVol } from './audio/crackle.js';
+import { crackleDue, crackleVol, CRACKLE_R } from './audio/crackle.js';
 import { stepStill, resetStill } from './world/stillFrame.js';
 import { doorCut, startCut, stepCut, cutPass } from './render/doorCut.js';
 import { initAudio, resumeAudio, startAmbient, playPickup, playClick, playDistantSound, playHeart, playMossGrow, playTick, playBlow, playInhale, playCrackle, playPour, playMurmur, playSigh, playRustle, playCreak, playCough, setPurr, playTone } from './audio/audio.js';
@@ -1023,10 +1023,16 @@ function plateStorm() {
 // смотрит на мир: не разговор, не осмотр, не меню, не карта — только такому миру отвечает покой
 // (вопрос кота, мох на стекле, шёпот пифоса); за бумагой их счёт ждёт
 const lookingAtWorld = () => state.is('game') && !isMapOpen();
-// треск костра — вблизи (audio/crackle.js): от ног странника до углей. За бумагой мир стоит — молчит и костёр
+// треск костра — вблизи (audio/crackle.js): от ног странника до углей жертвенного костра; у кольца огня
+// трещит ближний его костёр и огонь поперёк дороги у костра Шута. За бумагой мир стоит — молчит и костёр
+function fireNear(fx, fy) {
+  let d = FIRE ? Math.hypot(fx - (FIRE.x + 27), fy - (FIRE.y + 38)) : Infinity;
+  if (d >= CRACKLE_R) d = Math.min(d, fireSiteDist(fx, fy), JFIRE ? Math.hypot(fx - JFIRE.x, fy - (JFIRE.y + 40)) : Infinity);
+  return d;
+}
 function stepCrackle(free) {
-  if (!FIRE || !free || !crackleDue(t)) return;
-  const v = crackleVol(Math.hypot(player.x + 6 - (FIRE.x + 27), player.y + 23 - (FIRE.y + 38)));
+  if (!free || !crackleDue(t)) return;
+  const v = crackleVol(fireNear(player.x + 6, player.y + 23));
   if (v > 0.02) playCrackle(v);
 }
 function stepFx() {

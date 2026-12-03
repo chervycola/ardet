@@ -387,6 +387,93 @@ setCtx(fakeCtx());
   });
 }
 
+// ═══ ЭФИР: тишина по расписанию (audio/ardet-tracks.js; слово автора 3.12, разбор KRZ) ═══
+{
+  const fsA = await import('node:fs');
+  const code = fsA.readFileSync(new URL('audio/ardet-tracks.js', base), 'utf8');
+  // свой мир для эфира: часы в руках проверки, звук — заглушками, файлов треков нет (играют заглушки по 90 с)
+  function air() {
+    let now = 0, seq = 0; const timers = new Map();
+    const setT = (fn, ms) => { const id = ++seq; timers.set(id, { at: now + (ms || 0), fn }); return id; };
+    const clearT = id => { timers.delete(id); };
+    const param = () => ({ value: 0, linearRampToValueAtTime() {}, setValueAtTime() {} });
+    const node = () => ({ gain: param(), frequency: param(), detune: param(), connect() {}, disconnect() {}, start() {}, stop() {}, type: '', buffer: null, loop: false });
+    const AC = function () { return { state: 'running', currentTime: 0, sampleRate: 50, destination: {}, createGain: node, createOscillator: node, createBiquadFilter: node,
+      createBufferSource: node, createBuffer: (c, n) => ({ getChannelData: () => new Float32Array(n) }), resume() { this.state = 'running'; return Promise.resolve(); },
+      suspend() { this.state = 'suspended'; return Promise.resolve(); }, decodeAudioData: () => Promise.reject(new Error('нет')) }; };
+    const store = new Map();
+    const win = { AudioContext: AC }, doc = { readyState: 'complete', body: null, head: null, addEventListener() {}, createElement: () => ({ style: {}, appendChild() {}, addEventListener() {}, querySelectorAll: () => [] }) };
+    const ls = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+    new Function('window', 'document', 'localStorage', 'setTimeout', 'clearTimeout', 'fetch', 'screen', code)(win, doc, ls, setT, clearT, () => Promise.resolve({ ok: false }), {});
+    // время идёт: сек; между шагами — дать дойти обещаниям (загрузка трека — через await)
+    const run = async sec => {
+      const end = now + sec * 1000;
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      for (;;) {
+        let next = null; for (const [id, T] of timers) if (T.at <= end && (!next || T.at < next.at)) next = { id, ...T };
+        if (!next) break;
+        now = next.at; timers.delete(next.id); next.fn();
+        for (let i = 0; i < 20; i++) await Promise.resolve();
+      }
+      now = end;
+    };
+    return { A: win.ArdetAudio, run };
+  }
+  const tAsync = async (name, fn) => { try { await fn(); results.push({ name, status: 'pass' }); } catch (e) { results.push({ name, status: 'fail', msg: e.message, stack: e.stack }); } };
+
+  await tAsync('эфир: между треками — тишина по расписанию (полторы — три с половиной минуты); трек сменой места не обрывается', async () => {
+    const { A, run } = air();
+    A.unlock(); A.setLocation('settlement'); await run(1);
+    eq(A.nowPlaying, 'settlement', 'эфир локации не начался');
+    A.setLocation('forest'); await run(60);
+    eq(A.nowPlaying, 'settlement', 'смена места оборвала трек');
+    await run(35);                                            // заглушка — 90 с и «конец» (плюс затухание)
+    eq(A.nowPlaying, null, 'трек не кончился'); assert(A.resting, 'после трека нет тишины');
+    await run(80);
+    eq(A.nowPlaying, null, 'тишина между треками короче полутора минут');
+    await run(140);
+    eq(A.nowPlaying, 'forest', 'после тишины эфир не вернулся (ждали не дольше трёх с половиной минут)');
+    // пауза — не одна и та же
+    const lens = new Set();
+    for (let k = 0; k < 6; k++) { const B = air(); B.A.unlock(); B.A.setLocation('toxic'); await B.run(95); let s = 0; while (!B.A.nowPlaying && s < 400) { await B.run(5); s += 5; } lens.add(s); assert(s >= 85 && s <= 215, `тишина ${s} с`); }
+    assert(lens.size >= 3, 'тишина по часам: ' + [...lens]);
+  });
+  await tAsync('эфир: в доме и изнанке новый трек не начинается, играющий доигрывает; вышел — эфир возвращается через полминуты', async () => {
+    const { A, run } = air();
+    A.unlock(); A.playOnce('title'); await run(1);
+    A.setQuiet(true); A.setLocation('house');
+    eq(A.nowPlaying, 'title', 'тихое место оборвало трек');
+    await run(95); eq(A.nowPlaying, null, 'трек не кончился');
+    await run(400); eq(A.nowPlaying, null, 'в тихом месте эфир начал трек');
+    A.setQuiet(false); A.setLocation('quarter'); await run(20);
+    eq(A.nowPlaying, null, 'вышел — эфир вернулся сразу');
+    await run(15); eq(A.nowPlaying, 'quarter', 'через полминуты после выхода эфир не вернулся');
+    // вошёл и вышел, пока тишина между треками ещё идёт, — она идёт своим сроком
+    await run(95); eq(A.nowPlaying, null, 'трек не кончился');
+    A.setQuiet(true); await run(10); A.setQuiet(false); await run(40);
+    eq(A.nowPlaying, null, 'тишина между треками сократилась выходом из дома');
+    let waited = 50; while (!A.nowPlaying && waited < 230) { await run(5); waited += 5; }
+    eq(A.nowPlaying, 'quarter', 'эфир не вернулся'); assert(waited >= 90, `тишина между треками — ${waited} с`);
+  });
+  await tAsync('эфир: выбор на радио и трек, открытый событием, — сразу, и в тишине, и в тихом месте; заглушка не громче звуков мира', async () => {
+    const { A, run } = air();
+    A.unlock(); A.setLocation('settlement'); await run(95);
+    eq(A.nowPlaying, null, 'трек не кончился');
+    A.open('brainrot'); await run(1);
+    eq(A.nowPlaying, 'brainrot', 'открытое событием ждёт тишину');
+    await run(95); eq(A.nowPlaying, null, 'трек не кончился');
+    A.setQuiet(true); A.playOnce('title'); await run(1);
+    eq(A.nowPlaying, 'title', 'выбранное в тихом месте не играет');
+    // открытое событием, пока играет другой, — следом, без паузы
+    A.open('brainrot'); await run(95);
+    eq(A.nowPlaying, 'brainrot', 'открытое событием не сыграно следом');
+    const m = /const DRONE_GAIN=([\d.]+)/.exec(code);
+    assert(m && +m[1] <= 0.12 && /linearRampToValueAtTime\(DRONE_GAIN/.test(code), 'заглушка громче звуков мира');
+    const z = fsA.readFileSync(new URL('audio/zoneAmbient.js', base), 'utf8');
+    assert(/setQuiet\(QUIET_ZONES\.has\(zone\)\)/.test(z) && /QUIET_ZONES = new Set\(\['house', 'under'\]\)/.test(z), 'дом и изнанка эфиру не названы тихими');
+  });
+}
+
 // ═══ REPORT ═══
 const passed = results.filter(r => r.status === 'pass').length;
 const failed = results.filter(r => r.status === 'fail');

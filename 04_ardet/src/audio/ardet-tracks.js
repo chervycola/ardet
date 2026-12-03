@@ -7,12 +7,18 @@
 //    localStorage) — открытый можно включить с радио из любого места;
 //  · выбор на радио — явное действие: включается сразу; по окончании
 //    радио возвращается в эфир локации;
-//  · пока файла трека нет — тихая процедурная заглушка (90 с и «конец»).
+//  · пока файла трека нет — тихая процедурная заглушка (90 с и «конец»);
+//  · тишина по расписанию (слово автора 3.12; разбор KRZ: «большую часть игры музыки нет»):
+//    между треками эфир молчит от полутора до трёх с половиной минут — слышен мир;
+//    в доме и изнанке новый трек не начинается: тот, что играл, доигрывает (правило первое),
+//    дальше тишина; вышел — эфир возвращается не сразу, через полминуты;
+//    выбор на радио и трек, открытый событием (брейнрот), — сразу, без паузы.
 // Файлы: assets/music/<id>.mp3 · Подключение:
 //   script src=../shared/ardet-audio.js (тег — в шаблоне страницы)
 //   ArdetAudio.unlock()        — в первом жесте (заставка)
 //   ArdetAudio.playOnce('title') — трек заставки (после него — эфир)
 //   ArdetAudio.setLocation(id) — локация сменилась (не обрывает)
+//   ArdetAudio.setQuiet(bool)  — дом, изнанка, сцена: эфир новых треков не начинает
 //   ArdetAudio.open(id)        — событие открыло трек (брейнрот): следующим
 //   ArdetFS.enter()            — на весь экран
 // ═══════════════════════════════════════════════════════════════════
@@ -35,6 +41,9 @@
   };
   const VOL=0.5;                 // мастер; треки авторские — не душим
   const DRONE_LEN=90;            // сек «длительности» заглушки
+  const DRONE_GAIN=0.1;          // заглушка — тихая: не громче звуков мира (было 0,28)
+  const PAUSE_MIN=90, PAUSE_MAX=210;   // сек тишины между треками эфира
+  const QUIET_TAIL=30;           // сек: вышел из дома или из-под земли — эфир возвращается не сразу
   const LS_KEY='ardet_tracks_unlocked';
 
   let ctx=null, master=null, unlocked=false, volMul=1;   // volMul — «звук мира» из формы 0
@@ -80,7 +89,7 @@
   // ── заглушка: конечный гул (пока нет файла) ──
   function makeDrone(cfg,onended){
     const g=ctx.createGain(); g.gain.value=0;
-    g.gain.linearRampToValueAtTime(0.28,ctx.currentTime+3);
+    g.gain.linearRampToValueAtTime(DRONE_GAIN,ctx.currentTime+3);
     const nodes=[];
     const voice=(f,det,lv,type)=>{ const o=ctx.createOscillator(); o.type=type||'triangle';
       o.frequency.value=f; o.detune.value=det;
@@ -118,6 +127,17 @@
     if(radioPick){ const id=radioPick; radioPick=null; return id; }
     return locationId;
   }
+  // ── тишина по расписанию ──
+  // rested — пауза выдержана: эфиру можно начинать; quiet — дом, изнанка, сцена: новый трек не начинается
+  let quiet=false, rested=true, waitT=null;
+  function rest(sec){            // эфир молчит sec секунд, потом пробует начать
+    rested=false; clearTimeout(waitT);
+    waitT=setTimeout(()=>{ waitT=null; rested=true; airStart(); }, sec*1000);
+  }
+  function airStart(){           // начать трек локации, если тишина выдержана и место не тихое
+    if(!unlocked||!ctx||current||loadingId||quiet||!rested) return;
+    const id=nextId(); if(id) startTrack(id);
+  }
   async function startTrack(id){
     if(!ctx||!TRACKS[id]) return;
     loadingId=id;
@@ -125,7 +145,8 @@
     if(loadingId!==id || current) return;     // пока грузили — план сменился
     loadingId=null;
     const onended=()=>{ current=null; ui.refresh();
-      const nid=nextId(); if(nid) startTrack(nid); };
+      if(radioPick){ const nid=nextId(); if(nid) startTrack(nid); }     // открытое событием — сразу следом
+      else rest(PAUSE_MIN+Math.random()*(PAUSE_MAX-PAUSE_MIN)); };       // иначе — тишина по расписанию
     current = buf ? makeFilePlayer(buf,onended) : makeDrone(TRACKS[id],onended);
     current.id=id;
     ui.refresh();
@@ -237,7 +258,7 @@
       ensureCtx(); if(!ctx) return;
       if(ctx.state==='suspended') ctx.resume();
       unlocked=true; ui.build();
-      if(!current && locationId) startTrack(locationId);
+      airStart();
     },
     playOnce(id){                       // трек заставки: сразу, вне очереди
       if(!unlocked) this.unlock();
@@ -248,9 +269,16 @@
       if(!TRACKS[id]) return;
       if(!collection.has(id)){ collection.add(id); saveCol(); ui.refresh(); }
       locationId=id;
-      if(unlocked && !current && !loadingId) startTrack(id); // тишина — начинаем
-      // если что-то играет — доиграет; локация подхватится после
+      airStart();                       // тишина выдержана и место не тихое — начинаем
+      // если что-то играет — доиграет; локация подхватится после паузы
     },
+    setQuiet(q){                        // дом, изнанка, сцена: эфир новых треков не начинает (играющий доиграет)
+      q=!!q; if(q===quiet) return;
+      quiet=q;
+      if(!quiet && rested) rest(QUIET_TAIL);   // вышел — эфир возвращается не сразу; пауза ещё идёт — идёт своим сроком
+    },
+    get quiet(){ return quiet; },
+    get resting(){ return !rested; },
     open(id){                           // событие открыло трек: в коллекцию + сыграть следующим
       if(!TRACKS[id]) return;               // (текущий не обрывается — доиграет)
       if(!collection.has(id)){ collection.add(id); saveCol(); ui.refresh(); }
