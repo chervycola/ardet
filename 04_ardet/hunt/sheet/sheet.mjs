@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ЛИСТ РИСУНКОВ — вещи игры рядом, по линии земли, с фигурой для масштаба.
-//   node hunt/sheet/sheet.mjs corner              угловые находки: рисунок и он же «в земле» (с износом своего кольца)
+//   node hunt/sheet/sheet.mjs finds               находки поля: рисунок и он же «в земле» (с износом своего кольца)
 //   node hunt/sheet/sheet.mjs fragments           обломки эпох: то же
 //   node hunt/sheet/sheet.mjs arch axial [south]  постройки кольца (id или номер) по сторонам
 //   node hunt/sheet/sheet.mjs places [часть id]   места городка и колец со своим рисунком
@@ -25,14 +25,14 @@ const ringNo = s => /^\d+$/.test(s) ? +s : SEGMENTS.findIndex(x => x.id === s) +
 const save = (cells, name, opt) => { const sh = composeSheet(cells, opt); const f = outOf(name); savePNG(sh, f, 1, [46, 42, 36]); console.log(f, `${sh.width}×${sh.height}`); };
 const raw = (K, sub = '') => { try { return shoot(K.name, (c, x, g) => { setCtx(c); K.draw(c, x, g, 0); }, 200, 200, 100, 150, sub || `${K.w}×${K.h}`); } catch (e) { console.log('  не нарисовано:', K.name, '—', e.message); return null; } };
 
-if (set === 'corner' || set === 'fragments') {
+if (set === 'finds' || set === 'fragments') {
   const { thing, wearOf } = await imp('render/things.js');
   // вещь в земле своего кольца и стороны: тот же путь, что в игре (render/things.js), на пятне земли кольца
   const inGround = (K, ring, side, seed) => {
     const cv = makeCanvas(Math.max(40, K.w + 28), K.h + 26), c = cv.getContext('2d'), x = cv.width >> 1, gy = K.h + 14;
     c.fillStyle = SEGMENTS[ring - 1].palette.ground; c.fillRect(0, 0, cv.width, cv.height);
     setCtx(c);
-    thing({ x, gy, w: K.w, h: K.h, draw: K.draw, name: K.name, kind: 'tissue', wear: wearOf({ ring, side, d: D.ringD(ring, 100), seed }) }).draw(c);   // середина кольца (ringD — прежней мерой, 0…200)
+    thing({ x, gy, w: K.w, h: K.h, draw: K.draw, name: K.name, kind: 'tissue', float: !!K.flat, wear: wearOf({ ring, side, d: D.ringD(ring, 100), seed }) }).draw(c);   // середина кольца (ringD — прежней мерой, 0…200)
     return { name: K.name, sub: `кольцо ${ring} · ${SIDE_RU[side]}`, cv, gx: x, gy };
   };
   const cells = [], scale = +arg('--scale', 4);
@@ -44,16 +44,26 @@ if (set === 'corner' || set === 'fragments') {
     });
     save(cells, 'fragments.png', { scale, maxw: 1700, title: 'обломки эпох' });
   } else {
-    const { EPOCH_STONES, SIDE_PIECES, ODDITIES } = await imp('sprites/cornerPieces.js');
-    cells.push({ title: 'вехи эпох — рисунок' }); EPOCH_STONES.forEach(K => cells.push(raw(K)));
-    cells.push({ title: 'вехи эпох — в земле своего кольца (запад)' }); EPOCH_STONES.forEach((K, i) => cells.push(inGround(K, i + 1, 'west', 11 + i)));
-    for (const [side, list] of Object.entries(SIDE_PIECES)) {
-      cells.push({ title: `следы жизни · ${SIDE_RU[side]} — рисунок, затем в земле колец 2 и 7` });
-      for (const K of list) { cells.push(raw(K)); cells.push(inGround(K, 2, side, 5)); cells.push(inGround(K, 7, side, 9)); }
-    }
-    cells.push({ title: 'нечаянные находки — рисунок' }); ODDITIES.forEach(K => cells.push(raw(K)));
-    cells.push({ title: 'нечаянные находки — в земле (кольцо 3, равнина)' }); ODDITIES.forEach((K, i) => cells.push(inGround(K, 3, 'plain', 21 + i)));
-    save(cells, 'corner.png', { scale, maxw: 1700, title: 'угловые находки (sprites/cornerPieces.js)' });
+    const { FINDS, ODD, ruts } = await imp('sprites/finds.js');
+    const { findThing } = await imp('render/findProps.js');
+    // в земле — тем же путём, что в игре (render/findProps.js), в кольце и на стороне, где вещь стоит в мире
+    const placed = (id, K, ring, side, seed) => {
+      const cv = makeCanvas(Math.max(40, K.w + 28), K.h + 26), c = cv.getContext('2d'), x = cv.width >> 1, gy = K.h + 14;
+      c.fillStyle = SEGMENTS[ring - 1].palette.ground; c.fillRect(0, 0, cv.width, cv.height);
+      setCtx(c);
+      findThing(id, K, { x, gy, ring, side, d: D.ringD(ring, 100), seed }).draw(c);
+      return { name: K.name, sub: `кольцо ${ring} · ${SIDE_RU[side]}`, cv, gx: x, gy };
+    };
+    const pair = (id, ring, side, seed) => { const K = FINDS[id]; cells.push(raw(K)); cells.push(placed(id, K, ring, side, seed)); };
+    cells.push({ title: 'следы жизни — рисунок и он же в земле' });
+    pair('fireRing', 3, 'east', 3); pair('fishRack', 3, 'north', 4); pair('stumpAxe', 5, 'west', 5);
+    for (const [ux, uy] of [[1, 0], [0.7, -0.7]]) { const K = ruts(ux, uy, 58, 3); cells.push(raw(K, 'по ходу ' + ux + ', ' + uy)); cells.push(placed('ruts', K, 3, 'north', 6)); }
+    cells.push({ title: 'вещи эпох — рисунок и он же в земле своего кольца' });
+    pair('capital', 2, 'south', 7); pair('minaretStub', 4, 'south', 8); pair('headlessBust', 5, 'west', 9); pair('ventShaft', 8, 'east', 10); pair('serverRack', 9, 'north', 11);
+    cells.push({ title: 'нечаянности — по одной на мир: рисунок и он же в земле своего кольца (1 … 7)' });
+    const ODD_SIDE = ['north', 'north', 'south', 'south', 'south', 'north', 'west'];          // где стоят сейчас (world/finds.js ищет самое пустое место кольца)
+    ODD.forEach((id, i) => pair(id, i + 1, ODD_SIDE[i], 20 + i));
+    save(cells, 'finds.png', { scale, maxw: 1700, title: 'находки (sprites/finds.js)' });
   }
 } else if (set === 'arch') {
   const A = await imp('sprites/arch/index.js');
@@ -83,6 +93,6 @@ if (set === 'corner' || set === 'fragments') {
   }
   save(cells, 'places.png', { scale: +arg('--scale', 2), maxw: 2000, title: 'места со своим рисунком' });
 } else {
-  console.error('sheet.mjs corner | fragments | arch <кольцо> [сторона] | places [часть id]');
+  console.error('sheet.mjs finds | fragments | arch <кольцо> [сторона] | places [часть id]');
   process.exit(1);
 }

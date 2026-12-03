@@ -1446,7 +1446,7 @@ setCtx(ctx);
   test('стенд собирает мир, как main.js: сборка в hunt/sheet/world.mjs — дословно та же, кроме двух строк хода', () => {
     const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
     const stand = readFileSync(new URL('../hunt/sheet/world.mjs', import.meta.url), 'utf8');
-    const a = main.indexOf('attachContent(looks, dialogues);'), b = main.indexOf('buildTissue(', a);
+    const a = main.indexOf('attachContent(looks, dialogues);'), b = main.indexOf('buildFindProps(', a);
     assert(a > 0 && b > a, 'в main.js не найдена сборка мира');
     const game = norm(norm(main.slice(a, main.indexOf('\n', b))).replace(/setTerrainBlock\(.*?\);/, '').replace(/setCapOff\(.*?\);/, ''));
     const m = stand.match(/\/\/ >>> сборка мира[^\n]*\n([\s\S]*?)\/\/ <<< сборка мира/);
@@ -1469,7 +1469,8 @@ setCtx(ctx);
   const ART = await imp('world/arteries.js');
   const { ARCH_BY_RING } = await imp('sprites/arch/index.js');
   const { FRAGMENTS } = await imp('sprites/fragments.js');
-  const { EPOCH_STONES, SIDE_PIECES, ODDITIES } = await imp('sprites/cornerPieces.js');
+  const FI = await imp('world/finds.js');
+  const { FINDS, ODD, ruts } = await imp('sprites/finds.js');
   const { SEGMENTS } = await imp('content/ulitsa_db.js');
   GR.setTissueBlockers([...M.locations.map(l => ({ x0: l.x - 4, y0: l.y - 20, x1: l.x + l.w + 4, y1: l.y + l.h + 6 })), ...AG.archGroundRects()]);
   const yard = AG.archProps.filter(p => p.name);
@@ -1491,46 +1492,89 @@ setCtx(ctx);
       assert(!live || p.live, `«${p.name}» живая, а не помечена live`);
     }
   });
+  // мерка вещи поля: рисунок строго в своей рамке (±1 вбок), ниже земли — ничего, краски — двенадцать набора
+  const KIT12 = new Set(['#0D0B0A', '#D9CFB8', '#8A8D8F', '#3D4A3A', '#15100c', '#241c14', '#2a2620', '#34302a', '#3a3328', '#3a2818', '#c8b89a', '#b0a284'].map(c => c.toLowerCase()));
+  const strict = f => {
+    const r = rec(); f.draw(r.ctx, 100, 200, 0);
+    for (const [k, ...a] of r.log) {
+      if (k === '=fillStyle') assert(KIT12.has(String(a[0]).toLowerCase()), `«${f.name}»: краска ${a[0]} вне палитры`);
+      if (k !== 'fillRect') continue;
+      const [x, y, w, h] = a;
+      assert(x >= 100 - f.w / 2 - 1 && x + w <= 100 + f.w / 2 + 1, `«${f.name}» вылез вбок: ${x}..${x + w}`);
+      assert(y >= 200 - f.h - 1 && y + h <= 200, `«${f.name}» вылез по высоте: ${y}..${y + h}`);
+    }
+  };
   test('обломки эпох: по три на кольцо, рисунок в своей рамке, краски канона', () => {
-    const OK = new Set(['#0D0B0A', '#D9CFB8', '#8A8D8F', '#3D4A3A', '#15100c', '#241c14', '#2a2620', '#34302a', '#3a3328', '#3a2818', '#c8b89a', '#b0a284'].map(c => c.toLowerCase()));
     eq(FRAGMENTS.length, D.RINGS, 'колец');
     for (const ring of FRAGMENTS) {
       eq(ring.length, 3, 'обломков на кольцо');
-      for (const f of ring) {
-        const r = rec(); f.draw(r.ctx, 100, 200, 0);
-        for (const [k, ...a] of r.log) {
-          if (k === '=fillStyle') assert(OK.has(String(a[0]).toLowerCase()), `«${f.name}»: краска ${a[0]} вне палитры`);
-          if (k !== 'fillRect') continue;
-          const [x, y, w, h] = a;
-          assert(x >= 100 - f.w / 2 - 1 && x + w <= 100 + f.w / 2 + 1, `«${f.name}» вылез вбок: ${x}..${x + w}`);
-          assert(y >= 200 - f.h - 1 && y + h <= 200, `«${f.name}» вылез по высоте: ${y}..${y + h}`);
-        }
-      }
+      for (const f of ring) strict(f);
     }
   });
-  test('угловые штуки: вехи, следы, нечаянности — рисунок в рамке, краски канона', () => {
-    const OK = new Set(['#0d0b0a', '#8a8d8f', '#3d4a3a', '#15100c', '#241c14', '#2a2620', '#34302a', '#3a3328', '#3a2818', '#c8b89a', '#b0a284', '#4a3420', '#5a5650', '#3e3b36', '#4a5a42'].map(c => c.toLowerCase()));
-    const all = [...EPOCH_STONES, ...Object.values(SIDE_PIECES).flat(), ...ODDITIES];
-    eq(EPOCH_STONES.length, D.RINGS, 'вех по кольцам');
-    for (const f of all) {
-      const r2 = rec(); f.draw(r2.ctx, 100, 200, 0);
-      for (const [k, ...a] of r2.log) {
-        if (k === '=fillStyle') assert(OK.has(String(a[0]).toLowerCase()), `«${f.name}»: краска ${a[0]} вне палитры`);
-        if (k !== 'fillRect') continue;
-        const [x, y, w, h] = a;
-        assert(x >= 100 - f.w / 2 - 2 && x + w <= 100 + f.w / 2 + 2, `«${f.name}» вылез вбок: ${x}..${x + w}`);
-        assert(y >= 200 - f.h - 2 && y + h <= 200 + 1, `«${f.name}» вылез по высоте: ${y}..${y + h}`);
-      }
+  test('находки: рисунок — мерой обломков: в своей рамке, ниже земли ничего, те же двенадцать красок', () => {
+    for (const K of Object.values(FINDS)) strict(K);
+    for (const [ux, uy] of [[1, 0], [0, 1], [0.7, -0.7], [-0.6, 0.8]]) strict(ruts(ux, uy, FI.RUT_LEN, 3));
+  });
+  const finds = FI.buildFinds().map(f => ({ ...f }));
+  test('находки: редкие; у каждой причина места; нечаянности — по одной на мир, каждая в своём кольце; шов эпох не метят', () => {
+    assert(finds.length >= 16 && finds.length <= 32, `находок ${finds.length}`);
+    const by = k => finds.filter(f => f.kind === k);
+    const tall = F.flora.filter(q => FI.TALL.has(q.sp));
+    assert(by('fireRing').length >= 2 && by('fireRing').length <= 5, 'кострищ ' + by('fireRing').length);
+    eq(new Set(by('fireRing').map(f => f.ring + ':' + f.side)).size, by('fireRing').length, 'кострища — по одному на клетку');
+    for (const f of by('fireRing')) {
+      const tr = tall.find(q => Math.abs(q.x - f.x) <= 10 && Math.abs(q.gy - f.gy) <= 8);
+      assert(tr, `кострище (${f.x},${f.gy}) — не у дерева`);
+      assert(!tall.some(o => o !== tr && Math.abs(o.x - tr.x) < 140 && Math.abs(o.gy - tr.gy) < 80), 'дерево у кострища не одиноко');
+      assert(!ART.nearRoad(tr.x, tr.gy, 230), 'кострище у дороги');
     }
+    const ends = ART.lines.filter(l => l.kind === 'arc' && l.id !== 'arc:net').flatMap(l => [[l.pts[0], l.pts[6]], [l.pts[l.pts.length - 1], l.pts[l.pts.length - 7]]]);
+    assert(by('ruts').length >= 1 && by('ruts').length <= 4, 'колей ' + by('ruts').length);
+    for (const f of by('ruts')) {
+      const e = ends.find(([p]) => Math.hypot(p.x - f.x, p.y - f.gy) <= 130);
+      assert(e, `колея (${f.x},${f.gy}) — не у конца дуги`);
+      const [p, q] = e;
+      assert(((p.x - q.x) * f.ux + (p.y - q.y) * f.uy) / Math.hypot(p.x - q.x, p.y - q.y) > 0.95, 'колея не по ходу дуги');
+    }
+    const river = ART.lines.find(l => l.kind === 'river');
+    for (const f of by('fishRack')) { eq(f.side, 'north', 'сушилка — север'); assert(river.pts.some(p => p.ice && p.st === 'stream' && Math.hypot(p.x - f.x, p.y - f.gy) < p.hw + 24), 'сушилка не у замёрзшего ручья'); }
+    for (const f of by('stumpAxe')) {
+      eq(f.side, 'west', 'пень — запад');
+      assert(tall.filter(q => Math.abs(q.x - f.x) < 140 && Math.abs(q.gy - f.gy) < 90).length >= 5, 'пень не у рощи');
+      assert(!tall.some(q => Math.abs(q.x - f.x) < 10 && Math.abs(q.gy - f.gy) < 6), 'пень под деревом');
+    }
+    for (const f of by('capital')) assert(tissue.some(it => it.kind === 'колонна без капители' && Math.abs(it.thing.x - f.x) <= 18 && Math.abs(it.wy - f.gy) <= 6), 'капитель без колонны');
+    for (const f of by('minaretStub')) { eq(f.ring, 4, 'минарет — два очага'); assert(f.side === 'south' || f.side === 'east', 'минарет — юг или восток'); }
+    for (const f of by('headlessBust')) { eq(f.ring, 5, 'бюст — мелкий шрифт'); assert(F.flora.some(q => q.sp === 'poplar' && Math.hypot(q.x - f.x, q.gy - f.gy) < 20), 'бюст не в аллее'); }
+    for (const f of by('ventShaft')) assert(M.locations.some(l => (l.id === 'carriage_89' || l.id === 'park_freezer') && Math.hypot(l.x + l.w / 2 - f.x, l.y + l.h - f.gy) < 130), 'вентшахта не над ходом');
+    for (const f of by('serverRack')) { eq(f.ring, 9, 'сервер — сейчас'); assert(LM.landmarks.some(m => m.kind === 'celltower' && Math.hypot(m.x - f.x, m.gy - f.gy) < 30), 'сервер не у вышки'); }
+    ODD.forEach((k, i) => {
+      eq(by(k).length, 1, `«${FINDS[k].name}» — одна на мир`);
+      eq(by(k)[0].ring, i + 1, `«${FINDS[k].name}» — в своём кольце`);
+      assert(!ART.nearRoad(by(k)[0].x, by(k)[0].gy, 320), 'нечаянность у дороги');
+    });
+    for (const f of finds) if (f.kind === 'minaretStub' || ODD.includes(f.kind)) {
+      const fr = D.ringFrac(D.warpedDist(f.x, f.gy)) - (f.ring - 1);
+      assert(fr > 0.2 && fr < 0.8, `«${f.kind}» у шва эпох: ${fr.toFixed(2)}`);
+    }
+    for (let i = 0; i < finds.length; i++) for (let j = i + 1; j < finds.length; j++) {
+      const p = finds[i], q = finds[j];
+      if (ODD.includes(p.kind) || ODD.includes(q.kind)) assert(Math.abs(p.x - q.x) >= 640 || Math.abs(p.gy - q.gy) >= 360, `нечаянность в одном кадре с другой находкой: ${p.kind} и ${q.kind}`);
+    }
+  });
+  test('находки: не на дороге и не в реке, не на пашне, не на месте и не в воде; собираются одинаково', () => {
+    for (const f of finds) {
+      assert(!ART.onArtery(f.x, f.gy, 2), `«${f.kind}» на дороге или в реке`);
+      assert((FD.fieldAt(f.x, f.gy)?.kind ?? 'fallow') === 'fallow', `«${f.kind}» на пашне`);
+      assert(!GR.groundBlocked(f.x - 2, f.gy - 4, f.x + 2, f.gy + 1), `«${f.kind}» на месте, во дворе или в воде`);
+    }
+    eq(JSON.stringify(FI.buildFinds()), JSON.stringify(finds), 'вторая сборка дала другое');
   });
   test('ткань поля: вид своего кольца и стороны или обломок эпохи; не живое, не тёплое, не примета эпохи', () => {
     assert(tissue.length > 200, `вещей ткани ${tissue.length}`);
     for (const it of tissue) {
       const own = ARCH_BY_RING[SEGMENTS[it.pr - 1].id].props[it.side] || [];
-      const K = own.find(p => p.name === it.kind) || FRAGMENTS[it.pr - 1].find(f => f.name === it.kind)
-        || (EPOCH_STONES[it.pr - 1] && EPOCH_STONES[it.pr - 1].name === it.kind ? EPOCH_STONES[it.pr - 1] : null)
-        || (SIDE_PIECES[it.side] || []).find(p => p.name === it.kind)
-        || ODDITIES.find(p => p.name === it.kind);
+      const K = own.find(p => p.name === it.kind) || FRAGMENTS[it.pr - 1].find(f => f.name === it.kind);
       assert(K, `«${it.kind}» не из кольца ${it.pr} стороны ${it.side}`);
       assert(!K.live && !K.unique, `«${it.kind}» — живое или примета эпохи`);
       assert(!['кальян', 'самовар на столике', 'фонарь', 'лоток-ятай', 'ларёк'].includes(it.kind), `«${it.kind}» тёплое — брошенным не лежит`);

@@ -3,6 +3,7 @@
 //   node hunt/sheet/plan.mjs disc [--scale 6] [--marks]        весь диск, уменьшенный
 //   node hunt/sheet/plan.mjs cell axial:south [--scale 2] [--names]   клетка «кольцо:сторона» (кольцо — id или номер)
 //   node hunt/sheet/plan.mjs walk south [--scale 2]            кадры 640×360 вдоль дороги стороны, от городка к огню
+//   node hunt/sheet/plan.mjs finds [--zoom 2]                  находки на своих местах — кусок мира вокруг каждой
 //   node hunt/sheet/plan.mjs at 7571,6901 [960x540]            кусок мира вокруг точки
 // Общее: --phase 0.62 (доля суток для света земли), --out <файл>. Пишет в hunt-runs/sheet/ (в git не идёт).
 // Рисуется неподвижное (см. world.mjs): без света, теней, погоды и печати.
@@ -112,11 +113,25 @@ if (mode === 'disc') {
   });
   drawText(g, `проход: дорога стороны «${SIDE_RU[side]}», кадр за кадром от городка к огню · 1:${k} · неподвижное`, 6, 6, BONE);
   const f = outOf(`walk_${side}.png`); savePNG(out, f, 1, [13, 11, 10]); console.log(f, `${out.width}×${out.height}, кадров ${frames.length} · ${sec()}`); report();
+} else if (mode === 'finds') {
+  // находки на своих местах: кусок мира вокруг каждой (world/finds.js)
+  const { FINDS } = await imp('sprites/finds.js');
+  const list = W.FI.finds, cw = 320, chh = 200, cols = 4, rows = Math.ceil(list.length / cols), zoom = Math.max(1, +arg('--zoom', 2) | 0);
+  const out = makeCanvas(cols * (cw + 6) + 6, rows * (chh + 22) + 22), g = out.getContext('2d');
+  g.fillStyle = '#1c1915'; g.fillRect(0, 0, out.width, out.height);
+  list.forEach((f, i) => {
+    const cv = makeCanvas(cw, chh); W.drawWorld(cv, Math.round(f.x - cw / 2), Math.round(f.gy - chh * 0.62), { phase });
+    const px = 6 + (i % cols) * (cw + 6), py = 20 + Math.floor(i / cols) * (chh + 22);
+    g.drawImage(cv, px, py);
+    drawText(g, `${f.kind === 'ruts' ? 'колея' : FINDS[f.kind].name} · ${f.ring} ${SIDE_RU[f.side]} · ${f.why}`, px, py + chh + 4, ASH);
+  });
+  drawText(g, `находки на своих местах · ${list.length} на диск · ${zoom}:1 · неподвижное`, 6, 6, BONE);
+  const f = outOf('finds_places.png'); savePNG(out, f, zoom, [13, 11, 10]); console.log(f, `${out.width * zoom}×${out.height * zoom} · ${sec()}`); report();
 } else if (mode === 'at') {
   const [x, y] = what.split(',').map(Number), [w, h] = (argv[2] && /^\d+x\d+$/.test(argv[2]) ? argv[2] : '960x540').split('x').map(Number);
   const cv = makeCanvas(w, h); W.drawWorld(cv, Math.round(x - w / 2), Math.round(y - h / 2), { phase });
   const f = outOf(`at_${Math.round(x)}_${Math.round(y)}.png`); savePNG(cv, f, 1, [13, 11, 10]); console.log(f, sec()); report();
 } else {
-  console.error('plan.mjs disc | cell <кольцо:сторона> | walk <сторона> | at <x,y> [ШxВ]');
+  console.error('plan.mjs disc | cell <кольцо:сторона> | walk <сторона> | finds | at <x,y> [ШxВ]');
   process.exit(1);
 }

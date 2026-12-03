@@ -92,6 +92,8 @@ import { TOWN, TS, CORE, RINGS, OFF, GEO, fromOldGeo, ringD, trailPoint, ringAt,
 import { SEGMENTS as EPOCHS } from './content/ulitsa_db.js';
 import { drawGroundMarks, setTissueBlockers, buildTissue, tissueThingsIn } from './render/ground.js';
 import { thingCaster } from './render/things.js';
+import { buildFinds } from './world/finds.js';
+import { buildFindProps, findThingsIn } from './render/findProps.js';
 import { buildTown, onBridge } from './world/town.js';
 import { bridgePieces, townThingsIn } from './render/townProps.js';
 import { drawCastle, stepCastle, castleSeen } from './render/castle.js';
@@ -198,6 +200,7 @@ setTissueBlockers([
   ...archGroundRects(),
 ]);
 buildTissue(archProps.filter(p => p.name));    // утварь эпох в поле: не повторяет соседей и ближние дворы
+buildFinds(); buildFindProps();                // находки: редкие вещи поля, у каждой причина места (world/finds.js)
 initBunting(locations);                        // флаги Шута: гирлянда от фонаря к шесту
 initMoonThread(locations);                     // нить Лунного: от его руки по песку к палатке Старца
 initUI();
@@ -651,6 +654,7 @@ function shadowCasters(camX, camY, vw, vh) {
   for (const tr of floraIn(camX - pad, camY - 40, camX + vw + pad, camY + vh + pad)) if (!LOW.has(tr.sp)) out.push(treeCaster(tr, maskFrom));
   for (const p of landmarkPropsIn(camX - pad, camY - 40, camX + vw + pad, camY + vh + pad, t)) if (!FLATLM.has(p.kind)) out.push(propCaster(p));
   for (const T of tissueThingsIn(camX - pad, camY - 40, camX + vw + pad, camY + vh + pad)) out.push(thingCaster(T, maskFrom));   // ткань поля
+  for (const T of findThingsIn(camX - pad, camY - 40, camX + vw + pad, camY + vh + pad)) if (!T.flat) out.push(thingCaster(T, maskFrom));   // находки; лежащее в земле тени не даёт
   for (const T of townThingsIn(camX - pad, camY - 40, camX + vw + pad, camY + vh + pad)) out.push(thingCaster(T, maskFrom));     // квартал: стены, фонари
   for (const p of bridgePieces()) if (p.x + p.w > camX - pad && p.x - p.w < camX + vw + pad && p.gy > camY - 40 && p.gy - p.h < camY + vh + pad) out.push(propCaster(p));
   const hero = heroCaster((player.sit || 0) > 0.5);   // сел — и тень села
@@ -775,6 +779,7 @@ function render() {
   for (const tr of floraIn(camX - 18, camY - 4, camX + vw + 18, camY + vh + 46)) drawList.push({ k: tr.gy, tree: tr });   // рощи и камыш
   for (const p of landmarkPropsIn(camX - 20, camY - 4, camX + vw + 20, camY + vh + 40, t)) drawList.push({ k: p.gy, prop: p });   // приметы
   for (const T of tissueThingsIn(camX - 4, camY - 4, camX + vw + 4, camY + vh + 40)) drawList.push({ k: T.gy, prop: T });   // ткань поля — стоит в земле
+  for (const T of findThingsIn(camX - 4, camY - 4, camX + vw + 4, camY + vh + 60)) drawList.push({ k: T.flat ? T.gy - 1e6 : T.gy, prop: T });   // находки; кострище и колея — в самой земле, под всем
   for (const T of townThingsIn(camX - 4, camY - 4, camX + vw + 4, camY + vh + 40)) drawList.push({ k: T.gy, prop: T });     // квартал городка
   for (const p of bridgePieces()) if (camera.isVisible(p.x - p.w / 2, p.gy - p.h, p.w, p.h + 4)) drawList.push({ k: p.gy, prop: p });   // мост: дальние перила — за странником, ближние — перед
   for (const b of buntingPasses()) drawList.push({ k: b.k, bunting: b.pass });   // флаги Шута: перед костром, за Шутом

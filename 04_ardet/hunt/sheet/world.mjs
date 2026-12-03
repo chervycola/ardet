@@ -32,6 +32,9 @@ const { buildFlora, floraIn } = F;
 const { fireSitesAvoid, fireSitesInView, drawFireSite } = await imp('render/fireRing.js');
 const GR = await imp('render/ground.js');
 const { setTissueBlockers, buildTissue, tissueThingsIn } = GR;
+const FI = await imp('world/finds.js');
+const { buildFinds } = FI;
+const { buildFindProps, findThingsIn } = await imp('render/findProps.js');
 const { drawArch } = await imp('render/archbake.js');
 const { drawStreetSign } = await imp('sprites/streetSign.js');
 const LS = await imp('sprites/locations/index.js');
@@ -67,9 +70,10 @@ setTissueBlockers([
   ...archGroundRects(),
 ]);
 buildTissue(archProps.filter(p => p.name));
+buildFinds(); buildFindProps();
 // <<< сборка мира
 
-export { D, A, R, F, FD, LM, GR, locations, archEnsembles, archProps, landmarks };
+export { D, A, R, F, FD, LM, GR, FI, locations, archEnsembles, archProps, landmarks };
 export const RINGS = D.RINGS, WORLD_W = D.WORLD_W, WORLD_H = D.WORLD_H;
 
 // свет земли штрихом — как groundLight() в main.js, для заданной доли суток
@@ -123,7 +127,14 @@ export function drawWorld(cv, x0, y0, opt = {}) {
   if (opt.ground !== false) ground(ctx, x0, y0, w, h, lightAt(opt.phase ?? 0.62));
   const vis = (x, y, ww, hh) => x + ww > x0 && x < x0 + w && y + hh > y0 && y < y0 + h;
   ctx.save(); ctx.translate(-x0, -y0); setCtx(ctx);
-  try { drawArchGround(ctx, x0, y0, w, h); } catch (e) { fail('дворы', e); }
+  // игра запекает по одному двору за кадр, а стенд рисует кадр один раз: дворы в виду запекаю
+  // заранее на черновом холсте, иначе на листе была бы земля только первого из них
+  try {
+    const scratch = document.createElement('canvas'); scratch.width = 2; scratch.height = 2;
+    const sx = scratch.getContext('2d');
+    for (let i = 0; i < 24; i++) drawArchGround(sx, x0, y0, w, h);
+    drawArchGround(ctx, x0, y0, w, h);
+  } catch (e) { fail('дворы', e); }
   const list = [];
   for (const loc of locations) if (Number.isFinite(loc.x) && vis(loc.x - 32, loc.y - 64, loc.w + 64, loc.h + 72)) list.push({ k: depthOf(loc), loc });
   for (const p of archProps) if (vis(p.x - p.w / 2 - 2, p.gy - p.h, p.w + 4, p.h + 2)) list.push({ k: p.gy, prop: p, what: 'утварь ' + p.name });
@@ -131,6 +142,7 @@ export function drawWorld(cv, x0, y0, opt = {}) {
   for (const tr of floraIn(x0 - 18, y0 - 4, x0 + w + 18, y0 + h + 46)) list.push({ k: tr.gy, tree: tr });
   for (const p of landmarkPropsIn(x0 - 20, y0 - 4, x0 + w + 20, y0 + h + 40, step)) list.push({ k: p.gy, prop: p, what: 'примета ' + p.kind });
   for (const T of tissueThingsIn(x0 - 4, y0 - 4, x0 + w + 4, y0 + h + 40)) list.push({ k: T.gy, prop: T, what: 'ткань ' + T.name });
+  for (const T of findThingsIn(x0 - 4, y0 - 4, x0 + w + 4, y0 + h + 60)) list.push({ k: T.flat ? T.gy - 1e6 : T.gy, prop: T, what: 'находка ' + T.name });
   for (const T of townThingsIn(x0 - 4, y0 - 4, x0 + w + 4, y0 + h + 40)) list.push({ k: T.gy, prop: T, what: 'квартал ' + T.name });
   for (const p of bridgePieces()) if (vis(p.x - p.w / 2, p.gy - p.h, p.w, p.h + 4)) list.push({ k: p.gy, prop: p, what: 'мост' });
   for (const f of fireSitesInView(x0, y0, w, h)) list.push({ k: f.y, fire: f });

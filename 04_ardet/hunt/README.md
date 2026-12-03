@@ -127,7 +127,7 @@ For anyone who lets a model roam ardet and streams it.
 запуская игру. Нужен только Node; листы пишутся в `hunt-runs/sheet/`.
 
 ```
-node hunt/sheet/sheet.mjs corner|fragments          # вещи поля: рисунок и он же «в земле»
+node hunt/sheet/sheet.mjs finds|fragments           # вещи поля: рисунок и он же «в земле»
 node hunt/sheet/sheet.mjs arch axial [south]        # постройки кольца и утварь дворов
 node hunt/sheet/sheet.mjs places [часть id]         # места со своим рисунком
 node hunt/sheet/plan.mjs disc [--marks]             # план диска (несколько минут)
