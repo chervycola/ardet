@@ -30,7 +30,7 @@ const save = (cells, name, opt) => { const sh = composeSheet(cells, opt); const 
 const raw = (K, sub = '') => { try { return shoot(K.name, (c, x, g) => { setCtx(c); K.draw(c, x, g, 0); }, 200, 200, 100, 150, sub || `${K.w}×${K.h}`); } catch (e) { console.log('  не нарисовано:', K.name, '—', e.message); return null; } };
 
 if (set === 'after') {
-  const { AFTER, queueRing } = await imp('sprites/aftermath.js');
+  const { AFTER, queueRing, roadBalls } = await imp('sprites/aftermath.js');
   const { thing, wearOf } = await imp('render/things.js');
   const placed = (K, ring, side, seed, under) => {
     const cv = makeCanvas(Math.max(40, K.w + 28), K.h + 26 + (under ? 22 : 0)), c = cv.getContext('2d'), x = cv.width >> 1, gy = K.h + 14;
@@ -49,8 +49,17 @@ if (set === 'after') {
   cells.push({ title: 'показать — пролистать' });
   pair('am_quilt', 8, 'west'); pair('am_board', 9, 'west', (c, x, gy) => { for (const dy of [5, 12, 19]) queueRing(c, x, gy + dy); });
   cells.push({ title: 'отдельной нитью: возбудители, у которых есть автор' });
-  pair('am_floppy', 8, 'south'); pair('am_parcel', 9, 'north');
+  pair('am_floppy', 8, 'east'); pair('am_parcel', 9, 'north');
   save(cells, 'after.png', { scale, maxw: 1700, title: 'что осталось после четырёх · болезнь (sprites/aftermath.js)' });
+  // вторая линия — война, южной дорогой
+  cells.length = 0;
+  cells.push({ title: 'война сквозь кольца: задобрить — заговорить — отмолить' });
+  pair('am_trophy', 1, 'south'); pair('am_sling', 2, 'south'); pair('am_truce', 3, 'south');
+  cells.push({ title: 'сосчитать — рассчитать — починить' });
+  pair('am_oblivion', 4, 'south'); pair('am_wargame', 5, 'south'); pair('am_balls', 6, 'south', (c, x, gy) => roadBalls(c, x, gy + 20));
+  cells.push({ title: 'учесть — показать (знак убежища молчит; пролистать: блокпост девятого кольца уже стоит)' });
+  pair('am_stencil', 7, 'south'); pair('am_shelter', 8, 'south');
+  save(cells, 'after_war.png', { scale, maxw: 1700, title: 'что осталось после четырёх · война (sprites/aftermath.js)' });
 } else if (set === 'park') {
   const { PARK, walk, parterre } = await imp('sprites/ensembles.js');
   const { thing, wearOf } = await imp('render/things.js');

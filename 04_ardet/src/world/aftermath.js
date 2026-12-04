@@ -1,11 +1,15 @@
 // ═══════════════════════════════════════
 // ЧТО ОСТАЛОСЬ ПОСЛЕ ЧЕТЫРЁХ — раскладка (слова автора 4.12; замысел и слова — content/aftermath.js,
 // рисунок — sprites/aftermath.js).
+// Линия войны — южной дорогой, тем же порядком: трофей, пуля для пращи, доска перемирия, статья о забвении,
+// ящик военной игры, ядра у дороги (и на самой дороге — отдельной вещью в земле), надпись на стене, знак
+// убежища. В девятом кольце вещь эпохи уже стояла: блокпост на пустой дороге (улица, content/ulitsa_db.js) —
+// слой на него только ссылается. Дискета ушла с юга на восток восьмого кольца: южная дорога — войне.
 // Линия болезни идёт одной дорогой — западной, от городка к огню: в середине каждого кольца, у самой
 // дороги, стоит ответ эпохи. Идущий наружу читает их по порядку: задобрить, заговорить, отмолить,
 // сосчитать, рассчитать, (починить — колонка без рычага во дворе башни, тоже запад), учесть, показать,
 // пролистать. Одна вещь на кольцо; вся цепочка в один кадр не попадает никогда — между соседними
-// больше двух экранов. Нить «у возбудителя есть автор» — в стороне от дороги болезни: дискета на юге
+// больше двух экранов. Нить «у возбудителя есть автор» — в стороне от дороги болезни: дискета на востоке
 // восьмого кольца, посылка на севере девятого.
 // Говорящие вещи — места с осмотром (zone 'street'), без действия и разговора. Молчащие (content: mute) —
 // вещи поля, как находки: ни осмотра, ни имени в описи; в кадр их ставит render/aftermathProps.js.
@@ -23,9 +27,11 @@ import { sideAt } from './relief.js';
 export const AT = {
   am_votive: ['west', 1], am_abra: ['west', 2], am_squint: ['west', 3], am_door: ['west', 4], am_list: ['west', 5],
   am_dish: ['west', 7, 0.25], am_quilt: ['west', 8, 0.3], am_board: ['west', 9, 0.8],
-  am_floppy: ['south', 8], am_parcel: ['north', 9],
+  am_floppy: ['east', 8], am_parcel: ['north', 9],
+  am_trophy: ['south', 1], am_sling: ['south', 2], am_truce: ['south', 3], am_oblivion: ['south', 4], am_wargame: ['south', 5, 0.38],
+  am_balls: ['south', 6], am_stencil: ['south', 7, 0.35], am_shelter: ['south', 8],
 };
-export const ROAD_OF = { 'болезнь': 'west' };            // какой дорогой идёт линия явления
+export const ROAD_OF = { 'болезнь': 'west', 'война': 'south' };   // какой дорогой идёт линия явления
 
 // место у дороги стороны в середине кольца: от середины — в обе стороны по дороге, пока не найдётся свободное;
 // у обочины (в десяти точках), по ту или другую руку
@@ -42,7 +48,7 @@ function beside(side, ring, w, h, locations, frac = 0.5) {
       const cx = across ? p.x : p.x + dir * (gap + w / 2), gy = across ? (dir < 0 ? p.y - gap : p.y + gap + h) : p.y + 6;
       const box = { x: Math.round(cx - w / 2), y: Math.round(gy - h), w, h };
       if (ringAt(box.x + w / 2, box.y + h) !== ring) continue;
-      if (free(box, locations)) return box;
+      if (free(box, locations)) return { ...box, road: { x: Math.round(p.x), y: Math.round(p.y) } };
     }
   }
   return null;
@@ -63,7 +69,7 @@ function drawOf(id) {
 
 export const aftermath = [];        // говорящие: места с осмотром
 export const aftermathProps = [];   // молчащие: вещи поля { id, x — середина, gy, w, h, ring, side, d, seed }
-export const aftermathAll = [];     // все по порядку раскладки: { id, x, gy, w, h, ring, side, d, seed, mute }
+export const aftermathAll = [];     // все по порядку раскладки: { id, x, gy, w, h, ring, side, d, seed, mute, road — точка дороги рядом }
 // рамки молчащих вещей — в обход для дорог, запрет для пашни, деревьев и ткани поля
 export const aftermathRects = () => aftermathProps.map(p => ({ x0: p.x - p.w / 2 - 3, y0: p.gy - p.h - 3, x1: p.x + p.w / 2 + 3, y1: p.gy + 4 }));
 export function buildAftermath(locations) {
@@ -74,10 +80,12 @@ export function buildAftermath(locations) {
     const K = AFTER[id], T = AFTERMATH[id];
     k++;
     if (!K || !T) continue;
-    const box = beside(side, ring, K.w, K.h, [...locations, ...taken], frac);
-    if (!box) continue;
+    const found = beside(side, ring, K.w, K.h, [...locations, ...taken], frac);
+    if (!found) continue;
+    const box = { x: found.x, y: found.y, w: found.w, h: found.h };
+    const road = found.road;
     const x = box.x + box.w / 2, gy = box.y + box.h;
-    const it = { id, x, gy, w: K.w, h: K.h, ring: ringAt(x, gy), side: sideAt(x, gy), d: warpedDist(x, gy), seed: k * 97 + 5, mute: !!T.mute };
+    const it = { id, x, gy, w: K.w, h: K.h, ring: ringAt(x, gy), side: sideAt(x, gy), d: warpedDist(x, gy), seed: k * 97 + 5, mute: !!T.mute, road };
     aftermathAll.push(it);
     if (T.mute) { aftermathProps.push(it); taken.push(box); continue; }
     // осмотр — сразу при месте, как у вещей улицы; правка в редакторе приходит через общий словарь (attachContent)

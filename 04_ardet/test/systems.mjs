@@ -7067,10 +7067,14 @@ setCtx(ctx);
   const AG = await imp('render/archground.js');
   const places = locations.filter(l => l.aftermath), all = AM.aftermathAll, mute = AM.aftermathProps;
   const foot = l => (l.gy !== undefined ? { x: l.x, y: l.gy } : { x: l.x + l.w / 2, y: l.y + l.h });
-  const SPEAK = ['am_abra', 'am_door', 'am_list', 'am_dish', 'am_floppy'], MUTE = ['am_votive', 'am_squint', 'am_quilt', 'am_board', 'am_parcel'];
+  const SPEAK = ['am_abra', 'am_door', 'am_list', 'am_dish', 'am_floppy', 'am_trophy', 'am_sling', 'am_truce', 'am_oblivion', 'am_wargame', 'am_balls', 'am_stencil'];
+  const MUTE = ['am_votive', 'am_squint', 'am_quilt', 'am_board', 'am_parcel', 'am_shelter'];
+  const ofLine = name => all.filter(l => AC.AFTERMATH[l.id].of === name && !AC.AFTERMATH[l.id].made).sort((a, b) => AC.AFTERMATH[a.id].ring - AC.AFTERMATH[b.id].ring);
 
-  test('после четырёх: десять вещей болезни стоят; слова — у пяти, где есть мем, пять молчат (слово автора 4.12)', () => {
-    eq(all.length, 10, 'вещей линии');
+  test('после четырёх: вещи болезни (десять) и войны (восемь) стоят; слова — только где есть мем, прочие молчат (слово автора 4.12)', () => {
+    eq(all.length, 18, 'вещей слоя');
+    eq(all.filter(l => AC.AFTERMATH[l.id].of === 'болезнь').length, 10, 'вещей болезни');
+    eq(all.filter(l => AC.AFTERMATH[l.id].of === 'война').length, 8, 'вещей войны');
     eq(Object.keys(AM.AT).sort().join(), Object.keys(AC.AFTERMATH).sort().join(), 'раскладка и слова — о разном');
     eq(Object.keys(AS.AFTER).sort().join(), Object.keys(AM.AT).sort().join(), 'раскладка и рисунки — о разном');
     eq(places.map(l => l.id).sort().join(), SPEAK.slice().sort().join(), 'говорящие');
@@ -7079,7 +7083,7 @@ setCtx(ctx);
     for (const id of MUTE) { assert(AC.AFTERMATH[id].mute && !looks[id], `${id}: молчащая вещь с осмотром`); assert(!locations.some(l => l.id === id), `${id}: молчащая вещь стала местом`); assert(AC.AFTERMATH_UNSAID[id], `${id}: снятые слова потеряны`); }
     for (const l of places) {
       const T = AC.AFTERMATH[l.id];
-      eq(l.name, T.name); eq(l.aftermath, 'болезнь');
+      eq(l.name, T.name); eq(l.aftermath, T.of);
       assert(typeof looks[l.id] === 'string' && looks[l.id].length > 60 && looks[l.id].length < 420, `${l.id}: осмотр ${looks[l.id] && looks[l.id].length}`);
       eq(AC.AFTERMATH_LOOKS[l.id], looks[l.id], `${l.id}: осмотр не из словаря слоя`);
       eq(l.look, looks[l.id], `${l.id}: осмотр не при месте`);
@@ -7094,7 +7098,7 @@ setCtx(ctx);
     }
   });
 
-  test('после четырёх: молчащие вещи — в земле, как находки: дорога их обходит, пашня и ткань на них не ложатся; круги перед табло лежат в земле', () => {
+  test('после четырёх: молчащие вещи — в земле, как находки: дорога их обходит, пашня и ткань на них не ложатся; круги перед табло и ядра на дороге лежат в земле', () => {
     eq(AM.aftermathRects().length, mute.length);
     for (const p of mute) {
       assert(!ART2.onArtery(p.x, p.gy - 2, 0), `${p.id}: под дорогой`);
@@ -7102,8 +7106,14 @@ setCtx(ctx);
     }
     const T = AP2.buildAftermathProps();
     eq(T.filter(t => !t.flat).length, mute.length, 'молчащих вещей в кадре');
-    const q = T.filter(t => t.flat);
-    eq(q.length, 1, 'кругов перед табло'); assert(q[0].float && q[0].gy > mute.find(p => p.id === 'am_board').gy, 'круги не перед табло');
+    const q = T.filter(t => t.flat), flat = name => q.find(t => t.name === name);
+    eq(q.map(t => t.name).sort().join(), 'круги на земле,ядра на дороге', 'лежащее в земле');
+    assert(q.every(t => t.float), 'лежащее в земле — не плашмя');
+    assert(flat('круги на земле').gy > mute.find(p => p.id === 'am_board').gy, 'круги не перед табло');
+    // ядра — поперёк самой дороги, канава с ядрами — у обочины
+    const balls = all.find(p => p.id === 'am_balls');
+    assert(ART2.onArtery(flat('ядра на дороге').x, flat('ядра на дороге').gy - 8, 2), 'ядра не на дороге');
+    assert(!ART2.onArtery(balls.x, balls.gy - 2, 0), 'канава с ядрами под дорогой');
     for (const p of mute) assert(AP2.aftermathThingsIn(p.x - 20, p.gy - 30, p.x + 20, p.gy + 10).length >= 1, `${p.id}: в кадр не идёт`);
     eq(AP2.aftermathThingsIn(0, 0, 300, 300).length, 0);
     // говорящим рисунок места даёт та же вещь в земле (render/aftermathProps.js ставит её через setAftermathDraw);
@@ -7117,10 +7127,10 @@ setCtx(ctx);
 
   test('после четырёх: болезнь идёт одной дорогой — западной, по вещи на кольцо, у обочины; соседние в один кадр не попадают', () => {
     eq(AM.ROAD_OF['болезнь'], 'west');
-    const line = all.filter(l => !AC.AFTERMATH[l.id].made).sort((a, b) => AC.AFTERMATH[a.id].ring - AC.AFTERMATH[b.id].ring);
+    const line = ofLine('болезнь');
     eq(line.map(l => AC.AFTERMATH[l.id].ring).join(), '1,2,3,4,5,7,8,9', 'кольца линии');
     eq(line.map(l => AC.AFTERMATH[l.id].verb).join(' '), 'задобрить заговорить отмолить сосчитать рассчитать учесть показать пролистать', 'глаголы эпох');
-    eq(AC.AFTERMATH_STANDING[6].what, 'колонка без рычага');
+    eq(AC.AFTERMATH_STANDING.find(q => q.of === 'болезнь' && q.ring === 6).what, 'колонка без рычага');
     // шестое кольцо: вещь эпохи стоит в рисунке двора башни — слой на неё только ссылается
     assert(AG.archProps.some(p => p.name === 'колонка без рычага' && D.ringAt(p.x, p.gy) === 6), 'колонки без рычага в шестом кольце нет');
     let prev = null;
@@ -7139,7 +7149,34 @@ setCtx(ctx);
     // нить «у возбудителя есть автор» — в стороне от дороги болезни
     const made = all.filter(l => AC.AFTERMATH[l.id].made);
     eq(made.map(l => l.id).sort().join(), 'am_floppy,am_parcel');
-    for (const l of made) for (const o of line) assert(Math.hypot(foot(l).x - foot(o).x, foot(l).y - foot(o).y) > 1500, `${l.id} рядом с ${o.id}`);
+    for (const l of made) for (const o of [...line, ...ofLine('война')]) assert(Math.hypot(foot(l).x - foot(o).x, foot(l).y - foot(o).y) > 1500, `${l.id} рядом с ${o.id}`);
+  });
+
+  test('после четырёх: война идёт одной дорогой — южной, по вещи на кольцо, у обочины; соседние в один кадр не попадают', () => {
+    eq(AM.ROAD_OF['война'], 'south');
+    const line = ofLine('война');
+    eq(line.map(l => AC.AFTERMATH[l.id].ring).join(), '1,2,3,4,5,6,7,8', 'кольца линии');
+    eq(line.map(l => AC.AFTERMATH[l.id].verb).join(' '), 'задобрить заговорить отмолить сосчитать рассчитать починить учесть показать', 'глаголы эпох');
+    eq(line.filter(l => AC.AFTERMATH[l.id].mute).map(l => l.id).join(), 'am_shelter', 'молчит знак убежища');
+    // девятое кольцо: вещь эпохи стояла до слоя — блокпост на пустой дороге; слой на него только ссылается
+    eq(AC.AFTERMATH_STANDING.find(q => q.of === 'война' && q.ring === 9).what, 'блокпост');
+    const post = locations.find(l => l.name === 'блокпост');
+    assert(post && D.ringAt(post.x + post.w / 2, post.y + post.h) === 9 && post.streetSide === 'south', 'блокпоста на юге девятого кольца нет');
+    let prev = null;
+    for (const l of line) {
+      const f = foot(l);
+      let best = 1e9;
+      for (let d = 100; d < D.rk(3400); d += 10) { const p = D.trailPoint('south', d); best = Math.min(best, Math.hypot(p.x - f.x, p.y - f.y)); }
+      assert(best < 50, `${l.id}: от южной дороги ${best | 0}`);
+      eq(l.side, 'south', `${l.id}: сторона`);
+      if (prev) {
+        assert(f.y > foot(prev).y, `${l.id}: стоит ближе к городку, чем вещь прежней эпохи`);
+        assert(f.y - foot(prev).y > 700, `${l.id} и ${prev.id} — в одном кадре (и в высоком окне): ${(f.y - foot(prev).y) | 0}`);
+      }
+      prev = l;
+    }
+    // чужих вещей слоя на южной дороге нет: дискета ушла на восток
+    for (const l of all) if (AC.AFTERMATH[l.id].of !== 'война') assert(l.side !== 'south', `${l.id} стоит на дороге войны`);
   });
 
   test('после четырёх: рисунки — в своей рамке, краски — двенадцать набора и киноварь знака; тёплого нет', () => {
@@ -7158,7 +7195,7 @@ setCtx(ctx);
       const it = all.find(q => q.id === id);
       eq(it.w, K.w, `${id}: место не по рисунку`); eq(it.h, K.h);
     }
-    assert(red >= 2 && red <= 12, `киновари в знаках: ${red}`);          // крест на двери, лента на лоскуте — и только
+    assert(red >= 2 && red <= 20, `киновари в знаках: ${red}`);          // крест на двери, лента на лоскуте, печати договора, красные бруски — и только
   });
 
   test('после четырёх: слова — без названия слоя и без имён живых; документальные числа на месте; запись терминала читается', () => {
@@ -7169,6 +7206,12 @@ setCtx(ctx);
     assert(/«АБРАКАДАБРА»/.test(looks.am_abra), 'слово заговора не названо — мема нет');
     assert(/пять дюймов с четвертью/.test(looks.am_floppy) && /за вакцинацией обращайтесь к нам/.test(looks.am_floppy), 'у дискеты потеряна её строка');
     assert(/read made/.test(looks.am_floppy), 'дискета не ведёт к записи терминала');
+    // война: документальное на месте, спорное — через «говорят»
+    assert(/«ПОЛУЧИ»/.test(looks.am_sling) && /вечное забвение/.test(looks.am_oblivion) && /пять миллионов талеров/.test(looks.am_oblivion), 'у войны потеряно документальное слово');
+    assert(/С вечера среды до утра понедельника/.test(looks.am_truce) && /Говорят, на войну/.test(looks.am_truce), 'перемирие: дни или оговорка потеряны');
+    assert(/«Это не игра, это школа войны»/.test(looks.am_wargame) && /чинить и убирать запрещено/.test(looks.am_trophy), 'потеряна строка правила');
+    assert(/Снимков этого места два/.test(looks.am_balls) && /Говорят, для второго/.test(looks.am_balls), 'ядра: два снимка или оговорка потеряны');
+    assert(/«Граждане! При артобстреле эта сторона улицы наиболее опасна»/.test(looks.am_stencil) && /«Проверено\. Мин нет»/.test(looks.am_stencil), 'надпись на стене — не дословно');
     const rec = termDb.made;
     assert(rec && rec === AC.MADE_TERM.made, 'записи «ИЗГОТОВЛЕНО» в терминале нет');
     const lines = rec.text.split('\n');
