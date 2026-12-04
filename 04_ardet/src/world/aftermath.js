@@ -22,7 +22,7 @@
 // И те и другие стоят до прокладки дорог: дорога обходит их (main.js buildArteries — места и aftermathRects),
 // пашня, деревья и ткань поля на них не ложатся.
 // ═══════════════════════════════════════
-import { AFTERMATH, AFTERMATH_LOOKS, AFTERMATH_USE, PHONE, KNOCK, DICE, diceText } from '../content/aftermath.js';
+import { AFTERMATH, AFTERMATH_LOOKS, AFTERMATH_USE, PHONE, KNOCK, DICE, diceText, AGE } from '../content/aftermath.js';
 import { useTexts } from './useActions.js';
 import { AFTER, queueRing } from '../sprites/aftermath.js';
 import { free } from './recount.js';
@@ -147,6 +147,8 @@ useTexts.phone_say = { get title() { return PHONE.title; }, get text() { return 
 useTexts.door_knock = { get title() { return KNOCK.title; }, get text() { return KNOCK.text; } };
 // ящик военной игры: бросок — число выпадает настоящее (main.js); без случая (проверки) — единица
 useTexts.dice_roll = { get title() { return DICE.title; }, get text() { return diceText(1); } };
+// вывеска страхования: возраст называют в строке ответа (main.js); без неё — таблица висит, как висела
+useTexts.age_ask = { get title() { return AGE.title; }, get text() { return AGE.silent; } };
 const SAID_MAX = 3, SAY_LEN = 60, AWAY = 260, NEARBY = 70;
 let said = [], turn = 0, gone = false;
 export function sayToPhone(text) {

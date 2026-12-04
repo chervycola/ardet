@@ -7491,6 +7491,47 @@ setCtx(ctx);
     HG2._reset();
   });
 
+  // ── наполнение линии смерти ──
+  test('после четырёх · смерть: строки за приход — из документов; у вывески дело «назвать возраст» — отвечает таблица умерших; вывеска и лента висят', () => {
+    const R = RLK.RELOOKS, all3 = id => R[id].map(v => v.text).join('\n');
+    assert(/D·M — «богам-манам»/.test(all3('am_epitaph')) && /S·T·T·L/.test(all3('am_epitaph')) && /H·M·H·N·S/.test(all3('am_epitaph')), 'камень: сокращения потеряны');
+    assert(/Родился бедным, возведён в первые/.test(all3('am_transi')) && /приготовлен червям/.test(all3('am_transi')) && /коллегия/.test(all3('am_transi')), 'надгробие: надпись потеряна');
+    assert(/с первой картины/.test(all3('am_arcadia')) && /разбирают надпись/.test(all3('am_arcadia')), 'гробница: строки потеряны');
+    assert(/списки прислал пастор/.test(all3('am_policy')) && /пожизненной ренты/.test(all3('am_policy')), 'вывеска: строки потеряны');
+    assert(/положил цветы на один/.test(all3('am_unknown')) && /четыре, в другой — восемь/.test(all3('am_unknown')), 'плита: выбор потерян');
+    assert(/Вы уже поели\?/.test(all3('am_record')) && /программиста из маленького университетского городка/.test(all3('am_record')) && /детей планеты Земля/.test(all3('am_record')), 'пластинка: приветствия потеряны');
+    for (const id of ['am_epitaph', 'am_transi', 'am_arcadia', 'am_policy', 'am_unknown', 'am_record']) for (const v of R[id]) {
+      assert(v.text.length < 200, `${id}: подробность длинна (${v.text.length})`);
+      assert(!/всадник|апокалип/i.test(v.text) && !/чичел|chichele|пуссен|галлей|halley|нейман|саган|sagan/i.test(v.text), `${id}: назван слой или человек`);
+    }
+    // таблица умерших: числа самой таблицы, сверка по её же итогам
+    const H = AC.HALLEY;
+    eq(H.length, 84); eq(H[0], 1000); eq(H[29], 531); eq(H[83], 20);
+    for (let i = 1; i < H.length; i++) assert(H[i] < H[i - 1], `таблица не убывает на ${i + 1}-м году`);
+    const sums = []; for (let i = 0; i < 84; i += 7) sums.push(H.slice(i, i + 7).reduce((a, b) => a + b, 0));
+    eq(sums.join(), '5547,4584,4270,3964,3604,3178,2709,2194,1694,1204,692,253', 'суммы по семилетиям не сходятся с итогами таблицы');
+    eq(H.reduce((a, b) => a + b, 0) + 107, 34000, 'итог таблицы — не 34 000');
+    const pl = places.find(l => l.id === 'am_policy');
+    eq(pl.useAction, 'age_ask'); assert(/НАЗВАТЬ ВОЗРАСТ/.test(pl.useLabel), 'дело вывески не подписано'); eq(UI.menuActions(pl).join(), 'look,use');
+    assert(/Названо: 34\. В таблице против этого числа — 499/.test(AC.ageText('34')), 'строка таблицы не та');
+    assert(/Названо: 1\. В таблице против этого числа — 1000/.test(AC.ageText(' 1 ')) && /— 20:/.test(AC.ageText('84')), 'края таблицы потеряны');
+    assert(/сто семь человек/.test(AC.ageText('85')) && /сто семь человек/.test(AC.ageText('100')), 'старше 84 — не одна строка');
+    assert(/Такой строки в таблице нет/.test(AC.ageText('0')) && /Такой строки в таблице нет/.test(AC.ageText('101')), 'строка нашлась, где её нет');
+    for (const v of ['', null, undefined, 'x', '12a', '-3']) eq(AC.ageText(v), AC.AGE.silent, `не возраст принят за возраст: ${v}`);
+    eq(UA.useTexts.age_ask.text, AC.AGE.silent);
+    RLW._resetRelook();
+    RLW.noteLook('am_policy'); RLW.noteUse('am_policy'); RLW.noteLook('am_policy');
+    assert(/отметка ногтем/.test(RLW.relookText('am_policy', new Set())), 'после названного возраста осмотр — не об отметке');
+    RLW._resetRelook();
+    assert(WH.WHISPERS.am_record && /вы уже поели/.test(WH.WHISPERS.am_record), 'пластинка не шепчет');
+    assert(AS.AFTER.am_policy.live && AS.AFTER.am_unknown.live && !AS.AFTER.am_record.live && !AS.AFTER.am_epitaph.live, 'живое и неживое перепутаны');
+    HG2._reset();
+    const c = new Proxy({}, { get(o, k) { return k === 'fillRect' ? () => {} : o[k]; }, set(o, k, v) { o[k] = v; return true; } });
+    AS.AFTER.am_policy.draw(c, 500, 700, 0); AS.AFTER.am_unknown.draw(c, 500, 700, 0);
+    eq(HG2._count(), 2, 'вывеска или лента венка не висят');
+    HG2._reset();
+  });
+
   test('после четырёх: слова — без названия слоя и без имён живых; документальные числа на месте; запись терминала читается', () => {
     const all2 = Object.values(AC.AFTERMATH_LOOKS).join('\n') + '\n' + Object.values(AC.AFTERMATH_UNSAID).join('\n') + '\n' + AC.MADE_TERM.made.text;
     assert(!/всадник|апокалип|конь блед|четыр[её]х всадник/i.test(all2), 'слой назван по имени');

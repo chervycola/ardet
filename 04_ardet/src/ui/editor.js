@@ -13,7 +13,7 @@ import { SEGMENTS, TOWNLET } from '../content/ulitsa_db.js';
 import { termDb } from '../content/terminal_db.js';
 import { POTEMKIN_LOOKS } from '../content/potemkin.js';
 import { RELOOKS } from '../content/relooks.js';
-import { PHONE, KNOCK, DICE } from '../content/aftermath.js';
+import { PHONE, KNOCK, DICE, AGE } from '../content/aftermath.js';
 import { hiddenInscriptions } from '../world/inscriptions.js';
 import { WHISPERS } from '../world/whisper.js';
 import { menuInscriptions } from './ui.js';
@@ -57,6 +57,9 @@ function catalog() {
   }
   items.push({ key: 'fill:door:knock', cat: 'осмотры', label: 'заколоченная дверь · стук', get: () => KNOCK.text, set: (t) => { KNOCK.text = t; } });
   items.push({ key: 'fill:dice:roll', cat: 'осмотры', label: 'ящик военной игры · бросок ({n} — что выпало)', get: () => DICE.text, set: (t) => { DICE.text = t; } });
+  for (const [k, what] of [['row', 'строка ({a} — возраст, {n} — число)'], ['old', 'старше 84'], ['none', 'нет строки'], ['silent', 'промолчал']]) {
+    items.push({ key: `fill:age:${k}`, cat: 'осмотры', label: `вывеска страхования · таблица · ${what}`, get: () => AGE[k], set: (t) => { AGE[k] = t; } });
+  }
   for (const [locId, lines] of Object.entries(dialogues)) {
     lines.forEach((_, i) => items.push({
       key: `dlg:${locId}:${i}`, cat: 'диалоги',
