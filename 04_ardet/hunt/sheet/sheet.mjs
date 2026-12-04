@@ -43,8 +43,8 @@ if (set === 'park') {
   const pair = (K, seed) => { cells.push(raw(K)); cells.push(placed(K, seed)); };
   cells.push({ title: 'аллеи: спилы на равном шаге, один с порослью, одно дерево держит стрижку' });
   pair(PARK.stump, 3); pair(PARK.stumpShoots, 4); pair(PARK.topiary, 5);
-  cells.push({ title: 'у оси: фонари без стёкол, постаменты без статуй, скамья без досок' });
-  pair(PARK.lamp, 6); pair(PARK.lampDown, 7); pair(PARK.pedestal, 8); pair(PARK.pedestalFeet, 9); pair(PARK.bench, 10);
+  cells.push({ title: 'у оси: фонари без стёкол, статуи в зимних коробах' });
+  pair(PARK.lamp, 6); pair(PARK.lampDown, 7); pair(PARK.statueBox, 8); pair(PARK.statueBoxOpen, 9);
   cells.push({ title: 'терраса и ворота: балюстрада кусками, тумба с вазой, столб, створка' });
   pair(PARK.balustrade, 11); pair(PARK.balustradeEnd, 12); pair(PARK.urn, 13); pair(PARK.pier, 14); pair(PARK.gateLeaf, 15);
   cells.push({ title: 'в земле: чаша фонтана, ступени, дорожка, партер' });

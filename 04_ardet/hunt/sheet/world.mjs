@@ -35,6 +35,9 @@ const { setTissueBlockers, buildTissue, tissueThingsIn } = GR;
 const FI = await imp('world/finds.js');
 const { buildFinds } = FI;
 const { buildFindProps, findThingsIn } = await imp('render/findProps.js');
+const EN = await imp('world/ensembles.js');
+const { planEnsembles, buildEnsembles, ensembleRects } = EN;
+const { buildEnsembleProps, ensembleThingsIn } = await imp('render/ensembleProps.js');
 const { drawArch } = await imp('render/archbake.js');
 const { drawStreetSign } = await imp('sprites/streetSign.js');
 const LS = await imp('sprites/locations/index.js');
@@ -60,20 +63,23 @@ buildTown();
 setReliefCarve((x, y) => riverCarve(x, y) + landCarve(x, y));
 setReliefFlats(archGroundRects());
 buildArteryProps();
-buildFields(archGroundRects());
+planEnsembles();
+buildFields(archGroundRects(), ensembleRects());
 buildLandmarks(); buildLandmarkProps();
 buildFlora([...landmarkBoxes(), ...locations.map(l => ({ x0: l.x - 10, y0: l.y - 8, x1: l.x + l.w + 10, y1: l.y + l.h + 10 }))],
   landmarks.filter(l => l.kind === 'oasis'));
 fireSitesAvoid((x, y) => onArtery(x, y, 18));
+buildEnsembles(archProps); buildEnsembleProps();
 setTissueBlockers([
   ...locations.map(l => ({ x0: l.x - 4, y0: l.y - 20, x1: l.x + l.w + 4, y1: l.y + l.h + 6 })),
   ...archGroundRects(),
+  ...ensembleRects(),
 ]);
 buildTissue(archProps.filter(p => p.name));
 buildFinds(); buildFindProps();
 // <<< сборка мира
 
-export { D, A, R, F, FD, LM, GR, FI, locations, archEnsembles, archProps, landmarks };
+export { D, A, R, F, FD, LM, GR, FI, EN, locations, archEnsembles, archProps, landmarks };
 export const RINGS = D.RINGS, WORLD_W = D.WORLD_W, WORLD_H = D.WORLD_H;
 
 // свет земли штрихом — как groundLight() в main.js, для заданной доли суток
@@ -143,6 +149,7 @@ export function drawWorld(cv, x0, y0, opt = {}) {
   for (const p of landmarkPropsIn(x0 - 20, y0 - 4, x0 + w + 20, y0 + h + 40, step)) list.push({ k: p.gy, prop: p, what: 'примета ' + p.kind });
   for (const T of tissueThingsIn(x0 - 4, y0 - 4, x0 + w + 4, y0 + h + 40)) list.push({ k: T.gy, prop: T, what: 'ткань ' + T.name });
   for (const T of findThingsIn(x0 - 4, y0 - 4, x0 + w + 4, y0 + h + 60)) list.push({ k: T.flat ? T.gy - 1e6 : T.gy, prop: T, what: 'находка ' + T.name });
+  for (const T of ensembleThingsIn(x0 - 4, y0 - 4, x0 + w + 4, y0 + h + 60)) list.push({ k: T.flat ? T.gy - 1e6 : T.gy, prop: T, what: 'ансамбль ' + T.name });
   for (const T of townThingsIn(x0 - 4, y0 - 4, x0 + w + 4, y0 + h + 40)) list.push({ k: T.gy, prop: T, what: 'квартал ' + T.name });
   for (const p of bridgePieces()) if (vis(p.x - p.w / 2, p.gy - p.h, p.w, p.h + 4)) list.push({ k: p.gy, prop: p, what: 'мост' });
   for (const f of fireSitesInView(x0, y0, w, h)) list.push({ k: f.y, fire: f });

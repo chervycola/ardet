@@ -49,6 +49,8 @@ export function inField(f, x, y) {
   }
   return edge;
 }
+// где не пашут вовсе: парк у доминанты (world/ensembles.js). Дворы — другое: возле них пашут
+let keepOut = [];
 function fieldFree(f, own) {
   // по сетке внутри: не постройка, не двор, не дорога, не река, не другое поле;
   // шов эпох поле может задеть краем (не больше шестой части)
@@ -60,6 +62,7 @@ function fieldFree(f, own) {
     if (ringOfD(d) !== f.ring) off++;
     if (artBlock && blockedAt(artBlock, x, y)) return false;
     if (onArtery(x, y, 6)) return false;
+    for (const k of keepOut) if (x > k.x0 - 6 && x < k.x1 + 6 && y > k.y0 - 6 && y < k.y1 + 6) return false;
     for (const g of own) {
       if (x < g.x0 - 24 || x > g.x1 + 24 || y < g.y0 - 24 || y > g.y1 + 24) continue;   // далеко от рамки поля — заведомо не в нём
       if (inField(g, x, y) >= -8) return false;
@@ -68,9 +71,9 @@ function fieldFree(f, own) {
   return off <= n / 6;
 }
 
-// ── сборка: у дворов (yards: { x0, y0, x1, y1 }) и вдоль дорог ──
-export function buildFields(yards = []) {
-  fields.length = 0; grid.clear();
+// ── сборка: у дворов (yards: { x0, y0, x1, y1 }) и вдоль дорог; keep — где не пашут ──
+export function buildFields(yards = [], keep = []) {
+  fields.length = 0; grid.clear(); keepOut = keep;
   const tryAt = (cx, cy, ang, seed) => {
     const d = warpedDist(cx, cy);
     if (d <= 30 || d > RINGS_D - 20) return false;

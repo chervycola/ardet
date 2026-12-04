@@ -2254,10 +2254,13 @@ setCtx(ctx);
   const LM = await imp('world/landmarks.js');
   const AG = await imp('render/archground.js');
   const EP = await imp('render/etchPaths.js');
-  FD.buildFields(AG.archGroundRects());
+  const ENS = await imp('world/ensembles.js');
+  ENS.planEnsembles();                                   // как в main.js: место парка — до пашен
+  FD.buildFields(AG.archGroundRects(), ENS.ensembleRects());
   LM.buildLandmarks();
   const ML = (await imp('world/locations.js')).locations;
   F.buildFlora([...LM.landmarkBoxes(), ...ML.map(l => ({ x0: l.x - 10, y0: l.y - 8, x1: l.x + l.w + 10, y1: l.y + l.h + 10 }))], LM.landmarks.filter(l => l.kind === 'oasis'));   // как в main.js
+  ENS.buildEnsembles(AG.archProps); (await imp('render/ensembleProps.js')).buildEnsembleProps();   // как в main.js: после деревьев
   const river = A.lines.find(l => l.kind === 'river');
   const ALLEYS = new Set(['poplar', 'birch', 'palm']);
   test('растительность: вид по стороне и эпохе; не на постройках, дорогах и реке', () => {
@@ -2399,7 +2402,8 @@ setCtx(ctx);
   const FI = await imp('world/finds.js');
   const { FINDS, ODD, ruts } = await imp('sprites/finds.js');
   const { SEGMENTS } = await imp('content/ulitsa_db.js');
-  GR.setTissueBlockers([...M.locations.map(l => ({ x0: l.x - 4, y0: l.y - 20, x1: l.x + l.w + 4, y1: l.y + l.h + 6 })), ...AG.archGroundRects()]);
+  const ENS = await imp('world/ensembles.js');
+  GR.setTissueBlockers([...M.locations.map(l => ({ x0: l.x - 4, y0: l.y - 20, x1: l.x + l.w + 4, y1: l.y + l.h + 6 })), ...AG.archGroundRects(), ...ENS.ensembleRects()]);
   const yard = AG.archProps.filter(p => p.name);
   const tissue = GR.buildTissue(yard);
   // холст-самописец: что и чем рисовали
@@ -2496,6 +2500,83 @@ setCtx(ctx);
       assert(!GR.groundBlocked(f.x - 2, f.gy - 4, f.x + 2, f.gy + 1), `«${f.kind}» на месте, во дворе или в воде`);
     }
     eq(JSON.stringify(FI.buildFinds()), JSON.stringify(finds), 'вторая сборка дала другое');
+  });
+  // ── следы ансамбля: парк у башни (world/ensembles.js; слово автора 4.12) ──
+  const EPR = await imp('render/ensembleProps.js');
+  const PRK = await imp('sprites/ensembles.js');
+  const { THROUGH_ROUTES } = await imp('content/world_cells.js');
+  test('парк у башни: рисунки — мерой обломков (своя рамка, двенадцать красок, тёплого нет); вырез под дорогу — тоже', () => {
+    for (const K of Object.values(PRK.PARK)) strict(K);
+    strict(PRK.walk(22, 60, 3)); strict(PRK.parterre(56, 54, 5));
+    strict(PRK.walk(22, 60, 3, (dx, dy) => dy > 20 && dy < 34)); strict(PRK.parterre(56, 54, 5, (dx, dy) => dx + dy > 60));
+    // вырез: под дорогой ни точки
+    const r = rec(); PRK.walk(22, 60, 3, (dx, dy) => dy >= 20 && dy < 34).draw(r.ctx, 100, 200, 0);
+    for (const [k, x, y, w, h] of r.log) if (k === 'fillRect') assert(y + h <= 200 - 60 + 20 || y >= 200 - 60 + 34, `дорожка нарисована под дорогой: y ${y - 140}`);
+    assert(Object.values(PRK.PARK).every(K => !K.live), 'в парке живое: фонари не горят');
+  });
+  test('парк у башни: по оси доминанты, симметричен, ряды аллей на равном шаге; дорогу, утварь двора и деревья не трогает', () => {
+    const E = ENS.ensembles, items = ENS.ensembleItems;
+    eq(E.length, 1, 'ансамблей'); eq(E[0].kind, 'park'); eq(E[0].host.name, 'Эйфелева башня');
+    const X = E[0].x, G = E[0].gy, P = ENS.PARK;
+    eq(X, E[0].host.archX); eq(G, E[0].host.archGy);
+    assert(items.length >= 60 && items.length <= 110, `вещей парка ${items.length}`);
+    const FLAT = new Set(['walk', 'parterre', 'basin', 'steps']), stand = items.filter(it => !FLAT.has(it.kind));
+    for (const it of items) {
+      assert(PRK.PARK[it.kind] || it.kind === 'walk' || it.kind === 'parterre', `нет рисунка «${it.kind}»`);
+      const w = it.w || PRK.PARK[it.kind].w;
+      assert(it.x - w / 2 >= E[0].x0 - 2 && it.x + w / 2 <= E[0].x1 + 2 && it.gy >= E[0].y0 && it.gy <= E[0].y1 + 2, `«${it.kind}» вне места парка: ${it.x - X}, ${it.gy - G}`);
+      eq(it.ring, 6, `«${it.kind}» не в кольце башни`);
+    }
+    for (const it of stand) {
+      assert(!ART.onArtery(it.x, it.gy, 2), `«${it.kind}» на дороге: ${it.x - X}, ${it.gy - G}`);
+      assert(!F.floraIn(it.x - 3, it.gy - 3, it.x + 3, it.gy + 3).length, `«${it.kind}» в дереве`);
+      for (const p of AG.archProps) assert(!(Math.abs(p.x - it.x) < 6 && Math.abs(p.gy - it.gy) < 6), `«${it.kind}» на утвари двора «${p.name}»`);
+    }
+    // ряды: только на своих линиях и на равном шаге от первого дерева
+    const TREES = new Set(['stump', 'stumpShoots', 'topiary']), trees = stand.filter(it => TREES.has(it.kind));
+    assert(trees.length >= 30, `спилов и деревьев ${trees.length}`);
+    for (const t of trees) {
+      assert(P.rows.includes(Math.abs(t.x - X)), `дерево не в ряду: ${t.x - X}`);
+      eq((t.gy - G - 50) % P.pitch, 0, 'дерево не на шаге аллеи');
+    }
+    assert(trees.filter(t => t.kind === 'stump').length > trees.length / 2, 'спилено меньше половины');
+    assert(trees.some(t => t.kind === 'topiary') && trees.some(t => t.kind === 'stumpShoots'), 'нет ни стриженого, ни поросли');
+    // симметрия: у стоящего слева есть пара справа — кроме того, что срезала дорога (не меньше двух третей)
+    const key = it => (it.gy - G) + ':' + Math.abs(it.x - X), sides = new Map();
+    for (const it of stand) { if (Math.abs(it.x - X) < 4) continue; const k = key(it); sides.set(k, (sides.get(k) || 0) | (it.x < X ? 1 : 2)); }
+    const both = [...sides.values()].filter(v => v === 3).length;
+    assert(both >= sides.size * 0.6, `пар по оси ${both} из ${sides.size}`);
+    // по оси: чаша, ступени, дорожки; газонов — шесть; ворота внизу
+    eq(items.filter(it => it.kind === 'basin').length, 1); eq(items.filter(it => it.kind === 'steps').length, 1);
+    eq(items.filter(it => it.kind === 'parterre').length, 6);
+    for (const it of items.filter(it => ['basin', 'steps', 'walk'].includes(it.kind))) eq(it.x, X, `«${it.kind}» не на оси`);
+    const piers = stand.filter(it => it.kind === 'pier');
+    eq(piers.length, 2, 'воротных столбов'); assert(piers.every(p => p.gy > G + 300), 'ворота не у дальнего конца');
+    assert(items.filter(it => it.kind === 'lamp').length >= 5, 'фонарей мало');
+    // сборка повторима
+    const a = JSON.stringify(items);
+    ENS.buildEnsembles(AG.archProps);
+    eq(JSON.stringify(ENS.ensembleItems), a, 'вторая сборка дала другое');
+    eq(EPR.buildEnsembleProps().length, items.length);
+  });
+  test('парк у башни: на его месте не пашут и не роняют ткань поля; чужие места его не задевают; сквозных предметов канона в нём нет', () => {
+    const [E] = ENS.ensembles;
+    for (const f of FD.fields) for (const p of f.P) assert(!(p.x > E.x0 && p.x < E.x1 && p.y > E.y0 && p.y < E.y1), `пашня «${f.kind}» зашла в парк`);
+    for (const it of tissue) assert(!(it.thing.x > E.x0 && it.thing.x < E.x1 && it.thing.gy > E.y0 && it.thing.gy < E.y1), `ткань «${it.kind}» в парке`);
+    for (const l of M.locations) {
+      if (l === E.host) continue;
+      assert(!(l.x + l.w > E.x0 && l.x < E.x1 && l.y + l.h > E.y0 && l.y < E.y1), `место «${l.id}» в парке`);
+    }
+    for (const f of finds) assert(!ENS.inEnsemble(f.x, f.gy), `находка «${f.kind}» в парке`);
+    // пустой пьедестал и скамейка — сквозные предметы (не больше клетки на кольцо): в парке их быть не должно
+    const names = Object.values(PRK.PARK).map(K => K.name).join(' | ');
+    assert(THROUGH_ROUTES.some(r => r.what === 'пустой пьедестал') && THROUGH_ROUTES.some(r => /скамейка/.test(r.what)), 'канон сквозных предметов изменился — сверить парк');
+    assert(!/пьедестал|постамент|скамь|скамей/i.test(names), `в парке сквозной предмет канона: ${names}`);
+    // вещи парка — в кадре только рядом с ним
+    eq(EPR.ensembleThingsIn(0, 0, 400, 400).length, 0);
+    assert(EPR.ensembleThingsIn(E.x0, E.y0, E.x1, E.y1).length >= 60, 'у башни парка нет');
+    const flat = EPR.ensembleThings.filter(T => T.flat);
+    assert(flat.length >= 9 && flat.every(T => T.float), 'лежащее в земле — с тенью касания');
   });
   test('ткань поля: вид своего кольца и стороны или обломок эпохи; не живое, не тёплое, не примета эпохи', () => {
     assert(tissue.length > 200, `вещей ткани ${tissue.length}`);

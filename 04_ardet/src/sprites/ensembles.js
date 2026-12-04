@@ -2,9 +2,11 @@
 // СЛЕДЫ АНСАМБЛЯ — что осталось вокруг доминанты от того, чем она была окружена
 // (слово автора 4.12: «около эйфелевой башни могли остаться следы величественного парка»).
 // Раскладка — world/ensembles.js. Первый ансамбль — регулярный парк у башни: ось от подножия,
-// партеры с бордюром, сухая чаша фонтана, ряды спиленных аллей, фонари без стёкол, постаменты
-// без статуй, балюстрада кусками, воротные столбы. Величие читается по порядку: всё стоит
-// на своих местах и на равном шаге — а того, что стояло, нет.
+// партеры с бордюром, сухая чаша фонтана, ряды спиленных аллей, фонари без стёкол, статуи
+// в зимних коробах, которые никто не снял, балюстрада кусками, воротные столбы. Величие читается
+// по порядку: всё стоит на своих местах и на равном шаге — а того, что стояло, нет.
+// Пустого пьедестала и скамьи здесь нет: это сквозные предметы канона, в кольце «пар и тени»
+// у них свои клетки (content/world_cells.js THROUGH_ROUTES; второй экземпляр в кольце — брак).
 // Контракт обломков (sprites/fragments.js): x — середина, gy — линия земли, рисунок строго
 // в w×h; свет слева, кромка пеплом справа; краски — те же двенадцать. Тёплого нет: фонари не горят.
 // Лежащее в земле (flat) — без тени касания и подошвы: дорожка, бордюр партера, чаша, ступени.
@@ -68,34 +70,23 @@ function lampDown(c, X, G) {
   r(c, K4, x + 8, g - 4, 5, 1); r(c, K1, x + 8, g - 1, 5, 1); r(c, L2, x + 8, g - 4, 1, 4); r(c, AS, x + 12, g - 4, 1, 4);   // клетка
   r(c, MG, x + 10, g - 5, 1, 4); r(c, MG, x - 5, g - 4, 1, 2); r(c, MG, x + 1, g - 4, 1, 1);
 }
-// постамент без статуи: цоколь, тело с филёнкой, карниз; сверху — четыре гнезда от штырей
-function pedestal(c, X, G) {
+// статуя в зимнем коробе: дощатый футляр под двускатной крышкой на цоколе; укрыли на зиму — и не сняли
+function statueBox(c, X, G) {
   const x = q(X), g = q(G);
-  r(c, K4, x - 5, g - 2, 11, 2); r(c, L2, x - 5, g - 2, 11, 1); r(c, AS, x + 5, g - 2, 1, 2);
-  r(c, K3, x - 4, g - 10, 9, 8); r(c, L2, x - 4, g - 10, 1, 8); r(c, AS, x + 4, g - 10, 1, 8);
-  r(c, K2, x - 2, g - 8, 5, 4); r(c, K1, x - 2, g - 8, 5, 1); r(c, K1, x - 2, g - 8, 1, 4);    // филёнка — утоплена
-  r(c, K4, x - 5, g - 12, 11, 2); r(c, L2, x - 5, g - 12, 11, 1); r(c, AS, x + 5, g - 12, 1, 2);
-  r(c, L1, x - 4, g - 13, 8, 1); r(c, K0, x - 3, g - 13, 1, 1); r(c, K0, x + 2, g - 13, 1, 1);
+  r(c, K4, x - 5, g - 3, 11, 3); r(c, L2, x - 5, g - 3, 11, 1); r(c, AS, x + 5, g - 3, 1, 3);    // цоколь
+  r(c, BR2, x - 4, g - 16, 9, 13); r(c, L2, x - 4, g - 16, 1, 13); r(c, AS, x + 4, g - 16, 1, 13);   // доски
+  r(c, K1, x - 1, g - 16, 1, 13); r(c, K1, x + 2, g - 16, 1, 13);                                    // щели между досками
+  r(c, K4, x - 4, g - 13, 9, 1); r(c, L2, x - 4, g - 13, 3, 1); r(c, K4, x - 4, g - 7, 9, 1); r(c, L2, x - 4, g - 7, 3, 1);   // поперечины
+  r(c, K4, x - 5, g - 17, 11, 1); r(c, L2, x - 5, g - 17, 5, 1); r(c, AS, x + 5, g - 17, 1, 1);      // крышка: свес и два ската
+  r(c, BR2, x - 3, g - 18, 7, 1); r(c, L2, x - 3, g - 18, 2, 1); r(c, BR2, x - 1, g - 19, 3, 1);
 }
-// постамент, от статуи — ступни: левая нога по голень, правая по щиколотку
-function pedestalFeet(c, X, G) {
-  pedestal(c, X, G);
+// короб, доска оторвана: в щели — каменный локоть; остальное стоит заколоченным
+function statueBoxOpen(c, X, G) {
+  statueBox(c, X, G);
   const x = q(X), g = q(G);
-  r(c, L2, x - 3, g - 14, 3, 1); r(c, L1, x - 3, g - 17, 2, 3); r(c, AS, x - 2, g - 17, 1, 1);   // левая: ступня и голень, излом
-  r(c, L2, x + 1, g - 14, 3, 1); r(c, L1, x + 1, g - 15, 2, 1); r(c, AS, x + 3, g - 14, 1, 1);   // правая: ступня и обломок
-}
-// скамья: чугунные боковины стоят, от досок — одна сидельная и одна спинная, сорванная с болта
-function bench(c, X, G) {
-  const x = q(X), g = q(G);
-  for (const sd of [-1, 1]) {
-    const ex = sd < 0 ? x - 8 : x + 7, ix = sd < 0 ? x - 7 : x + 6, col = sd < 0 ? K4 : K3;
-    r(c, col, ex, g - 5, 1, 5); r(c, col, sd < 0 ? ex : ex - 1, g - 1, 2, 1);        // ножка и лапа
-    r(c, col, sd < 0 ? ex : ex - 2, g - 6, 3, 1);                                    // подлокотник
-    r(c, col, ix, g - 9, 1, 4);                                                      // стойка спинки
-  }
-  r(c, L2, x - 8, g - 6, 1, 2); r(c, L2, x - 7, g - 9, 1, 2); r(c, AS, x + 7, g - 5, 1, 3); r(c, AS, x + 6, g - 9, 1, 1);
-  r(c, BR2, x - 7, g - 5, 10, 1); r(c, L2, x - 7, g - 5, 4, 1); r(c, L1, x + 2, g - 5, 1, 1);   // сидельная — обломана у правой боковины
-  r(c, BR2, x - 6, g - 9, 4, 1); r(c, L2, x - 6, g - 9, 2, 1); r(c, BR2, x - 2, g - 8, 3, 1); r(c, BR2, x + 1, g - 7, 2, 1);   // спинная — повисла наискось
+  r(c, K0, x + 1, g - 12, 2, 5);                                                                      // щель на месте доски
+  r(c, L1, x + 1, g - 11, 2, 2); r(c, AS, x + 2, g - 9, 1, 1);                                        // локоть
+  r(c, BR2, x - 5, g - 4, 4, 1); r(c, L2, x - 5, g - 4, 1, 1);                                        // доска — на цоколе
 }
 // балюстрада, пролёт: цоколь, шесть балясин, поручень
 function balustrade(c, X, G) {
@@ -146,33 +137,37 @@ function gateLeaf(c, X, G) {
 }
 
 // ── лежащее в земле ──
-// дорожка: гравий сыпью между двух вросших бордюров; где трава взяла своё — просветы.
-// w × h — поперёк и вдоль; свой рисунок на каждое место
-export function walk(w, h, seed = 1) {
+// дорожка: гравий светлой лентой между двух вросших бордюров; где трава взяла своё — просветы.
+// w × h — поперёк и вдоль; свой рисунок на каждое место. hole(dx, dy) — где дорожки нет (dx — от оси,
+// dy — от верха): по парку позже прошла дорога, и лежащее под ней не рисуется
+export function walk(w, h, seed = 1, hole = null) {
   const dots = [], bands = [], hw = w >> 1;
   for (let y = 0; y < h; y++) {
     const gap = hh(Math.floor(y / 9), 3, seed) < 0.16;                                // трава поперёк — полосой
-    if (!gap) bands.push(y);
+    let run = null;
     for (let x = -hw; x < hw; x++) {
-      const edge = x === -hw || x === hw - 1;
+      const cut = hole && hole(x, y), edge = x === -hw || x === hw - 1;
+      if (!gap && !cut && !edge) { if (run === null) run = x; } else if (run !== null) { bands.push([run, y, x - run]); run = null; }
+      if (cut) continue;
       if (edge) { if (hh(Math.floor(y / 6), x, seed + 5) < 0.8) dots.push([x, y, x < 0 ? L2 : AS]); continue; }
       const v = hh(x, y, seed);
       if (gap) { if (v < 0.06) dots.push([x, y, MG]); continue; }
       if (v < 0.06) dots.push([x, y, L2]); else if (v < 0.1) dots.push([x, y, AS]); else if (v > 0.99) dots.push([x, y, MG]);
     }
+    if (run !== null) bands.push([run, y, hw - 1 - run]);
   }
   return { name: 'дорожка', w, h, flat: true,
     draw(c, X, G) {
       const bx = q(X), by = q(G) - h;
-      c.globalAlpha = 0.13; for (const y of bands) r(c, L2, bx - hw + 1, by + y, w - 2, 1); c.globalAlpha = 1;   // гравий — светлой лентой
+      c.globalAlpha = 0.13; for (const [x, y, n] of bands) r(c, L2, bx + x, by + y, n, 1); c.globalAlpha = 1;   // гравий — светлой лентой
       for (const [x, y, col] of dots) r(c, col, bx + x, by + y, 1, 1);
     } };
 }
 // партер: бордюр прямоугольником (вросший, с выпавшими камнями), угловые камни, внутри — овал клумбы
-// и середина; газон давно бурьян
-export function parterre(w, h, seed = 1) {
-  const dots = [], hw = w >> 1;
-  const put = (x, y, col) => dots.push([x, y, col]);
+// и середина; газон давно бурьян. hole — как у дорожки
+export function parterre(w, h, seed = 1, hole = null) {
+  const dots = [], lawn = [], hw = w >> 1;
+  const put = (x, y, col) => { if (!hole || !hole(x, y)) dots.push([x, y, col]); };
   for (let x = -hw; x < hw; x++) {
     if (hh(Math.floor(x / 6), 1, seed) < 0.82) put(x, 0, L2);
     if (hh(Math.floor(x / 6), 2, seed) < 0.78) put(x, h - 1, AS);
@@ -192,10 +187,17 @@ export function parterre(w, h, seed = 1) {
     const x = q((hh(i, 11, seed) - 0.5) * (w - 6)), y = 3 + Math.floor(hh(i, 13, seed) * (h - 6));
     put(x, y, MG); if (hh(i, 17, seed) < 0.5) put(x, y - 1, MG);
   }
+  for (let y = 1; y < h - 1; y++) {                                                    // газон: мглой по земле — полосами между вырезами
+    let run = null;
+    for (let x = -hw + 1; x < hw - 1; x++) {
+      if (!(hole && hole(x, y))) { if (run === null) run = x; } else if (run !== null) { lawn.push([run, y, x - run]); run = null; }
+    }
+    if (run !== null) lawn.push([run, y, hw - 1 - run]);
+  }
   return { name: 'партер', w, h, flat: true,
     draw(c, X, G) {
       const bx = q(X), by = q(G) - h;
-      c.globalAlpha = 0.16; r(c, MG, bx - hw + 1, by + 1, w - 2, h - 2); c.globalAlpha = 1;               // газон: мглой по земле
+      c.globalAlpha = 0.16; for (const [x, y, n] of lawn) r(c, MG, bx + x, by + y, n, 1); c.globalAlpha = 1;
       for (const [x, y, col] of dots) r(c, col, bx + x, by + y, 1, 1);
     } };
 }
@@ -236,9 +238,8 @@ export const PARK = {
   topiary: { name: 'стриженое дерево', w: 11, h: 22, draw: topiary },
   lamp: { name: 'фонарь без стёкол', w: 7, h: 24, draw: lamp },
   lampDown: { name: 'фонарь лежит', w: 26, h: 5, draw: lampDown },
-  pedestal: { name: 'постамент', w: 11, h: 13, draw: pedestal },
-  pedestalFeet: { name: 'постамент со ступнями', w: 11, h: 17, draw: pedestalFeet },
-  bench: { name: 'скамья без досок', w: 17, h: 9, draw: bench },
+  statueBox: { name: 'статуя в зимнем коробе', w: 11, h: 19, draw: statueBox },
+  statueBoxOpen: { name: 'короб, доска оторвана', w: 11, h: 19, draw: statueBoxOpen },
   balustrade: { name: 'балюстрада', w: 19, h: 8, draw: balustrade },
   balustradeEnd: { name: 'балюстрада, обрыв', w: 19, h: 8, draw: balustradeEnd },
   urn: { name: 'тумба с вазой', w: 9, h: 17, draw: urn },
