@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 931 524. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 931 524. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 941 806. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 941 806. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -919,7 +919,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='1d997ec · 2026-12-04';console.log('[оттиск]', '1d997ec · 2026-12-04');
+<script>window.ARDET_BUILD='5ee23e4 · 2026-12-04';console.log('[оттиск]', '5ee23e4 · 2026-12-04');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_MOBILE=1;window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -43590,7 +43590,7 @@ System.register("world/folkResidents", ["content/folk_residents", "sprites/npcs/
 });
 System.register("content/aftermath", ["content/looks"], function (exports_115, context_115) {
     "use strict";
-    var looks_js_2, AFTERMATH, AFTERMATH_SOURCES, AFTERMATH_STANDING, AFTERMATH_KIN, AFTERMATH_LOOKS, AFTERMATH_UNSAID, AFTERMATH_USE, KNOCK, PHONE, MADE_TERM;
+    var looks_js_2, AFTERMATH, AFTERMATH_SOURCES, AFTERMATH_STANDING, AFTERMATH_KIN, AFTERMATH_LOOKS, AFTERMATH_UNSAID, AFTERMATH_USE, DICE, diceText, KNOCK, PHONE, MADE_TERM;
     var __moduleName = context_115 && context_115.id;
     return {
         setters: [
@@ -43736,7 +43736,20 @@ System.register("content/aftermath", ["content/looks"], function (exports_115, c
             exports_115("AFTERMATH_USE", AFTERMATH_USE = {
                 am_phone: { action: 'phone_say', label: '<i>↑</i>СНЯТЬ ТРУБКУ' },
                 am_door: { action: 'door_knock', label: '<i>✦</i>ПОСТУЧАТЬ' },
+                am_wargame: { action: 'dice_roll', label: '<i>✦</i>БРОСИТЬ КУБИК' },
             });
+            // ящик военной игры: бросить кубик. {n} — что выпало, словом (в игре 1824 года кубик бросает посредник; исход
+            // по таблице зависит от рода войск, расстояния и местности)
+            exports_115("DICE", DICE = {
+                title: 'КУБИК',
+                faces: ['один', 'два', 'три', 'четыре', 'пять', 'шесть'],
+                text: `Ты бросаешь кубик на карту. Выпало: {n}.
+
+К этому числу таблице нужны род войск, расстояние и местность. Войск у тебя нет: строка не находится.
+
+По правилам бросает посредник. Его тоже нет.`,
+            });
+            exports_115("diceText", diceText = n => DICE.text.replace('{n}', DICE.faces[Math.max(1, Math.min(6, n | 0)) - 1]));
             // заколоченная дверь: постучать (предписания 1665 года: сторожей у дома двое, уходя по поручению — дом на ключ, ключ с собой)
             exports_115("KNOCK", KNOCK = {
                 title: 'СТУК',
@@ -43814,9 +43827,9 @@ System.register("content/aftermath", ["content/looks"], function (exports_115, c
         }
     };
 });
-System.register("sprites/aftermath", ["world/hang", "world/attention", "render/weather", "render/digital"], function (exports_116, context_116) {
+System.register("sprites/aftermath", ["world/hang", "world/attention", "render/weather", "render/digital", "world/sky"], function (exports_116, context_116) {
     "use strict";
-    var hang_js_11, attention_js_3, weather_js_2, digital_js_2, BO, AS, MG, KV, K0, K1, K2, K3, K4, BR2, L1, L2, q, INK, PANEL, AFTER;
+    var hang_js_11, attention_js_3, weather_js_2, digital_js_2, sky_js_14, BO, AS, MG, KV, K0, K1, K2, K3, K4, BR2, L1, L2, q, INK, PANEL, roadStrewn, stencilFresh, AFTER;
     var __moduleName = context_116 && context_116.id;
     function r(c, col, x, y, w, h) { c.fillStyle = col; c.fillRect(x, y, w, h); }
     // off(j) — сдвиг строки j вбок (полотнище на ветру косит построчно)
@@ -44217,212 +44230,265 @@ System.register("sprites/aftermath", ["world/hang", "world/attention", "render/w
         r(c, K4, x + 10, g - 4, 1, 2); // «верх», «не кантовать»
     }
     // ── ВОЙНА сквозь кольца (южная дорога) ──
-    // 1 · три огня — трофей: столб в доспехах побеждённого; чинить запрещено — щит уже на земле
+    // 1 · три огня — трофей: столб в доспехах побеждённого — шлем с гребнем, панцирь, меч на плече перекладины;
+    //    копьё у столба; щит на земле: чинить запрещено. Живое: обрывок ремня, на котором щит висел (world/hang.js)
     function trophy(c, X, G) {
         const x = q(X), g = q(G);
-        r(c, BR2, x - 1, g - 22, 2, 22);
-        r(c, L2, x - 1, g - 9, 1, 9); // столб
-        r(c, BR2, x - 7, g - 17, 14, 1); // перекладина — плечи
-        r(c, K1, x - 2, g - 28, 5, 1);
-        r(c, K1, x - 1, g - 27, 3, 1); // гребень шлема
-        r(c, L2, x - 3, g - 26, 6, 6);
-        r(c, L1, x - 3, g - 26, 2, 6);
-        r(c, AS, x + 2, g - 25, 1, 5);
-        r(c, BO, x - 2, g - 26, 2, 1); // шлем — бронза
-        r(c, K0, x - 2, g - 24, 4, 1);
-        r(c, K0, x, g - 23, 1, 3); // прорезь: глаза и нос
-        r(c, L2, x - 4, g - 17, 8, 8);
-        r(c, L1, x - 4, g - 17, 2, 8);
-        r(c, AS, x + 3, g - 16, 1, 7); // панцирь
-        r(c, K4, x - 1, g - 15, 2, 1);
-        r(c, K4, x, g - 14, 1, 3);
-        r(c, K1, x - 4, g - 11, 8, 1); // грудная черта и пояс
-        for (let i = 0; i < 4; i++)
-            r(c, K4, x - 4 + i * 2, g - 9, 1, 3); // птериги
-        r(c, K1, x + 6, g - 16, 1, 3); // обрывок ремня: щит висел здесь
-        r(c, L2, x + 3, g - 3, 7, 3);
-        r(c, L1, x + 3, g - 3, 7, 1);
-        r(c, AS, x + 9, g - 2, 1, 2);
-        r(c, K1, x + 5, g - 2, 3, 1); // щит — на земле
-        r(c, BR2, x - 9, g - 21, 1, 21);
-        r(c, AS, x - 9, g - 24, 1, 3); // копьё у столба
+        r(c, K4, x - 5, g - 2, 10, 2);
+        r(c, L2, x - 5, g - 2, 10, 1);
+        r(c, AS, x + 4, g - 1, 1, 1); // камни у подошвы
+        r(c, BR2, x - 1, g - 28, 2, 26);
+        r(c, L2, x - 1, g - 11, 1, 9); // столб
+        r(c, BR2, x - 9, g - 24, 18, 1);
+        r(c, L2, x - 9, g - 24, 5, 1); // перекладина — плечи
+        rows(c, x - 3, g - 35, ['.1111', '111111', 'blllsa', 'llllsa', 'l0000a', 'll0lsa', 'll0lsa', 'l....a']); // шлем с гребнем: прорезь, наносник, нащёчники
+        r(c, L2, x - 5, g - 23, 10, 9);
+        r(c, L1, x - 5, g - 23, 2, 9);
+        r(c, AS, x + 4, g - 22, 1, 8);
+        r(c, K1, x - 1, g - 23, 2, 1); // панцирь
+        r(c, K4, x - 3, g - 20, 3, 1);
+        r(c, K4, x + 1, g - 20, 2, 1);
+        r(c, K4, x, g - 19, 1, 4);
+        r(c, K1, x - 5, g - 14, 10, 1); // грудная черта, пояс
+        for (let i = 0; i < 5; i++)
+            r(c, K4, x - 5 + i * 2, g - 13, 1, 3); // птериги
+        r(c, BR2, x - 9, g - 23, 1, 2);
+        r(c, AS, x - 9, g - 21, 1, 8); // меч на левом плече
+        r(c, BR2, x - 12, g - 33, 1, 33);
+        r(c, AS, x - 12, g - 35, 1, 2); // копьё у столба
+        rows(c, x + 4, g - 4, ['..llllll', '.llbbllsa', 'lll1111ssa', '.ssssssaa']); // щит — на земле
+        const h = hang_js_11.hang(`trophy:${x}:${g}`, x + 8.5, g - 23, 5, { sail: 0.06, damp: 0.99, gy: g, r: 1 }); // обрывок ремня: щит висел здесь
+        const p = hang_js_11.tipOf(h);
+        for (let n = 0; n <= 5; n++)
+            r(c, K1, q(x + 8 + (p.x - 0.5 - (x + 8)) * n / 5), g - 23 + n, 1, 1);
     }
-    // 2 · портики — пуля для пращи: половина литейной формы с гнёздами, отлитые пули, праща
+    // 2 · портики — пуля для пращи: каменный верстак; половина литейной формы гнёздами вверх, литник; горка отлитых
+    //    пуль — каждая с миндалину; праща свесилась с края
     function sling(c, X, G) {
         const x = q(X), g = q(G);
-        r(c, K3, x - 9, g - 7, 9, 7);
-        r(c, L2, x - 9, g - 7, 9, 1);
-        r(c, L2, x - 9, g - 7, 1, 7);
-        r(c, AS, x - 1, g - 6, 1, 6); // форма — каменный брусок
-        r(c, K1, x - 5, g - 6, 1, 5); // литник
-        for (const [dx, dy] of [[-8, 5], [-8, 2], [-4, 5], [-4, 2]]) {
+        r(c, K3, x - 15, g - 6, 30, 6);
+        r(c, L2, x - 15, g - 6, 30, 1);
+        r(c, L2, x - 15, g - 6, 1, 6);
+        r(c, AS, x + 14, g - 5, 1, 5); // плита-верстак
+        r(c, K2, x - 6, g - 4, 1, 4);
+        r(c, K2, x + 5, g - 5, 1, 3); // швы
+        r(c, K4, x - 13, g - 13, 11, 7);
+        r(c, L2, x - 13, g - 13, 11, 1);
+        r(c, L2, x - 13, g - 13, 1, 7);
+        r(c, AS, x - 3, g - 12, 1, 6); // форма: брусок
+        r(c, K1, x - 8, g - 12, 1, 5); // литник
+        for (const [dx, dy, full] of [[-11, 11, 1], [-11, 9, 0], [-6, 11, 0], [-6, 9, 1]]) {
             r(c, K0, x + dx, g - dy, 2, 1);
-            r(c, AS, x + dx, g - dy, 1, 1);
-        } // гнёзда-миндалины, в них свинец
-        for (const [dx, dy] of [[0, 2], [4, 2], [2, 4]]) {
+            if (full)
+                r(c, AS, x + dx, g - dy, 1, 1);
+        } // гнёзда-миндалины; в двух — свинец
+        for (const [dx, dy] of [[0, 7], [4, 7], [8, 7], [2, 8], [6, 8], [4, 9]]) {
             r(c, AS, x + dx, g - dy, 3, 1);
             r(c, BO, x + dx + 1, g - dy, 1, 1);
-            r(c, AS, x + dx + 1, g - dy + 1, 1, 1);
-        } // пули — миндалиной
-        r(c, BR2, x + 1, g - 7, 7, 1);
-        r(c, BR2, x + 8, g - 7, 1, 6);
-        r(c, K4, x + 6, g - 2, 3, 2);
-        r(c, L2, x + 6, g - 2, 3, 1); // праща: ремень и ложе
+        } // горка пуль
+        r(c, K4, x + 10, g - 8, 3, 2);
+        r(c, BR2, x + 12, g - 7, 2, 1);
+        r(c, BR2, x + 13, g - 6, 1, 4);
+        r(c, L2, x + 13, g - 6, 1, 1); // праща: ложе и ремень через край
     }
-    // 3 · свет и сад — доска перемирия: неделя семью зарубками; дни, когда воевать нельзя, — с крестом; вторник затёрт
+    // 3 · свет и сад — доска перемирия: придорожная доска под двускатной кровелькой; неделя — семью зарубками;
+    //    над днями, когда воевать нельзя, — метка; вторник затёрт пальцами до блеска; рядом межевой камень с крестом
     function truce(c, X, G) {
         const x = q(X), g = q(G);
-        r(c, BR2, x - 1, g - 14, 2, 14);
-        r(c, L2, x - 1, g - 14, 1, 14);
-        r(c, K4, x - 3, g - 1, 6, 1); // столб и подошва
-        r(c, K4, x - 2, g - 25, 4, 1);
-        r(c, K4, x - 5, g - 24, 10, 1);
-        r(c, K4, x - 8, g - 23, 16, 1);
-        r(c, L2, x - 8, g - 23, 8, 1); // кровелька
-        r(c, K3, x - 8, g - 22, 16, 9);
-        r(c, L2, x - 8, g - 22, 1, 9);
-        r(c, AS, x + 7, g - 22, 1, 9); // доска
-        r(c, K4, x - 6, g - 20, 3, 6);
-        r(c, L2, x - 6, g - 17, 3, 2); // вторник затёрт пальцами
+        r(c, K4, x - 4, g - 2, 8, 2);
+        r(c, L2, x - 4, g - 2, 8, 1); // камни у подошвы
+        r(c, BR2, x - 1, g - 19, 2, 17);
+        r(c, L2, x - 1, g - 19, 1, 17); // столб
+        for (const [k, w] of [[35, 4], [34, 10], [33, 16], [32, 22], [31, 24]]) {
+            r(c, K4, x - w / 2, g - k, w, 1);
+            r(c, L2, x - w / 2, g - k, w / 2, 1);
+        } // кровелька
+        r(c, K3, x - 11, g - 30, 22, 12);
+        r(c, L2, x - 11, g - 30, 1, 12);
+        r(c, AS, x + 10, g - 30, 1, 12); // доска
+        r(c, L2, x - 7, g - 28, 3, 8); // вторник затёрт
         for (let i = 0; i < 7; i++) {
-            r(c, K0, x - 7 + i * 2, g - 20, 1, 5); // зарубка дня
+            const nx = x - 9 + i * 3;
+            r(c, K0, nx, g - 27, 1, 6); // зарубка дня
             if (i >= 3)
-                r(c, BO, x - 7 + i * 2, g - 21, 1, 1); // четверг — воскресенье: крест над зарубкой
+                r(c, BO, nx, g - 29, 1, 2); // четверг — воскресенье: воевать нельзя
+            else if (i !== 1)
+                r(c, L2, nx, g - 29, 1, 1); // среда с вечера, понедельник до утра
         }
+        r(c, K4, x + 8, g - 7, 5, 7);
+        r(c, L2, x + 8, g - 7, 5, 1);
+        r(c, L2, x + 8, g - 7, 1, 7);
+        r(c, AS, x + 12, g - 6, 1, 6); // межевой камень
+        r(c, BO, x + 10, g - 5, 1, 3);
+        r(c, BO, x + 9, g - 4, 3, 1); // крест на нём
     }
-    // 4 · два очага — статья о забвении: пюпитр, лист договора, печати на шнурах
+    // 4 · два очага — статья о забвении: пюпитр на точёной стойке, лист договора; под листом печати на шнурах —
+    //    висят по-настоящему (world/hang.js)
     function oblivion(c, X, G) {
         const x = q(X), g = q(G);
-        r(c, BR2, x - 1, g - 11, 2, 11);
-        r(c, L2, x - 1, g - 11, 1, 11);
-        r(c, K4, x - 4, g - 1, 8, 1); // стойка и подошва
-        r(c, K4, x - 7, g - 21, 14, 10);
-        r(c, L2, x - 7, g - 21, 14, 1);
-        r(c, L2, x - 7, g - 21, 1, 10);
-        r(c, AS, x + 6, g - 20, 1, 9); // доска пюпитра
-        r(c, BO, x - 5, g - 20, 10, 8); // лист
-        r(c, K4, x - 4, g - 19, 8, 1);
-        r(c, K4, x - 4, g - 17, 5, 1);
-        r(c, K4, x - 4, g - 15, 7, 1);
-        r(c, K4, x - 4, g - 13, 4, 1); // статьи
-        r(c, K1, x - 3, g - 12, 1, 3);
-        r(c, KV, x - 4, g - 9, 3, 2); // печать на шнуре
-        r(c, K1, x + 2, g - 12, 1, 4);
-        r(c, KV, x + 1, g - 8, 3, 2); // вторая
+        rows(c, x - 6, g - 3, ['....rrrr', '..rrrrrrrr', 'rrrrrrrrrrrr']); // подошва
+        r(c, BR2, x - 1, g - 15, 2, 12);
+        r(c, L2, x - 1, g - 15, 1, 12);
+        r(c, BR2, x - 2, g - 10, 4, 2);
+        r(c, BR2, x - 2, g - 5, 4, 1); // точёная стойка
+        r(c, K4, x - 11, g - 31, 22, 16);
+        r(c, L2, x - 11, g - 31, 22, 1);
+        r(c, L2, x - 11, g - 31, 1, 16);
+        r(c, AS, x + 10, g - 30, 1, 15); // доска пюпитра
+        r(c, L1, x - 12, g - 16, 24, 1);
+        r(c, K4, x - 12, g - 15, 24, 1); // полочка
+        r(c, BO, x - 9, g - 30, 18, 13); // лист
+        r(c, K1, x - 5, g - 29, 10, 1); // заголовок
+        for (const [i, w] of [[0, 14], [1, 12], [2, 14], [3, 9], [4, 13]])
+            r(c, K4, x - 7, g - 27 + i * 2, w, 1); // статьи
+        r(c, K1, x - 8, g - 25, 1, 1); // помета у второй
+        const h = hang_js_11.hang(`seals:${x}:${g}`, x, g - 17, 6, { sail: 0.04, damp: 0.99, gy: g, r: 4 });
+        const dx = Math.max(-2, Math.min(2, q(hang_js_11.tipOf(h).x - x)));
+        for (const sx of [-6, -1, 4]) {
+            r(c, K1, x + sx, g - 17, 1, 2);
+            r(c, K1, x + sx + Math.sign(dx), g - 15, 1, 2);
+            r(c, KV, x + sx - 1 + dx, g - 13, 3, 2);
+        } // шнур и печать
     }
-    // 5 · мелкий шрифт — ящик военной игры: стол-ящик, карта, войска брусками двух цветов, кубик; на крышке — правила
+    // 5 · мелкий шрифт — ящик военной игры: стол-ящик с двумя выдвижными; на столе карта в клетку, войска брусками —
+    //    красные и выцветшие синие, циркуль, кубик; крышка откинута, на ней правила
     function wargame(c, X, G) {
         const x = q(X), g = q(G);
-        r(c, K3, x - 10, g - 19, 20, 7);
-        r(c, L2, x - 10, g - 19, 20, 1);
-        r(c, L2, x - 10, g - 19, 1, 7);
-        r(c, AS, x + 9, g - 18, 1, 6); // откинутая крышка
-        r(c, BO, x - 5, g - 17, 9, 4);
-        r(c, K4, x - 4, g - 16, 7, 1);
-        r(c, K4, x - 4, g - 14, 5, 1); // на крышке — правила
-        r(c, L2, x - 10, g - 12, 20, 3); // карта на столе
-        for (let i = 0; i < 5; i++)
-            r(c, K4, x - 8 + i * 4, g - 12, 1, 3); // сетка
-        r(c, KV, x - 7, g - 12, 2, 1);
-        r(c, KV, x - 6, g - 10, 2, 1);
-        r(c, KV, x - 3, g - 11, 2, 1); // красные
-        r(c, AS, x + 2, g - 12, 2, 1);
-        r(c, AS, x + 5, g - 11, 2, 1);
-        r(c, AS, x + 2, g - 10, 2, 1); // синие — выцвели
-        r(c, BO, x + 7, g - 12, 2, 2);
-        r(c, K0, x + 7, g - 12, 1, 1); // кубик
-        r(c, K4, x - 10, g - 9, 20, 4);
-        r(c, L2, x - 10, g - 9, 20, 1);
-        r(c, AS, x + 9, g - 8, 1, 3); // ящик
-        r(c, K1, x - 2, g - 7, 4, 1); // ручка
-        r(c, BR2, x - 9, g - 5, 2, 5);
-        r(c, L2, x - 9, g - 5, 1, 5);
-        r(c, BR2, x + 7, g - 5, 2, 5); // ножки
+        for (const lx of [x - 15, x + 13]) {
+            r(c, BR2, lx, g - 9, 2, 9);
+            r(c, L2, lx, g - 9, 1, 9);
+        } // ножки
+        r(c, K1, x - 13, g - 4, 26, 1); // проножка
+        r(c, K4, x - 16, g - 15, 32, 6);
+        r(c, L2, x - 16, g - 15, 32, 1);
+        r(c, AS, x + 15, g - 14, 1, 5); // ящик
+        for (const dx of [-14, 1]) {
+            r(c, K1, x + dx, g - 13, 13, 3);
+            r(c, K4, x + dx + 1, g - 13, 11, 2);
+            r(c, AS, x + dx + 6, g - 12, 2, 1);
+        } // два выдвижных, ручки
+        r(c, K3, x - 16, g - 30, 32, 11);
+        r(c, L2, x - 16, g - 30, 32, 1);
+        r(c, L2, x - 16, g - 30, 1, 11);
+        r(c, AS, x + 15, g - 29, 1, 10); // откинутая крышка
+        r(c, BO, x - 10, g - 28, 15, 7);
+        r(c, K1, x - 6, g - 27, 7, 1);
+        r(c, K4, x - 8, g - 25, 11, 1);
+        r(c, K4, x - 8, g - 23, 8, 1); // на крышке — правила
+        r(c, L2, x - 16, g - 18, 32, 3);
+        r(c, L1, x - 16, g - 18, 32, 1); // карта на столе
+        for (let i = 1; i < 8; i++)
+            r(c, K4, x - 16 + i * 4, g - 17, 1, 2); // клетка
+        for (const [dx, dy] of [[-14, 18], [-10, 17], [-13, 16], [-7, 18]])
+            r(c, KV, x + dx, g - dy, 2, 1); // красные
+        for (const [dx, dy] of [[3, 18], [7, 17], [4, 16], [9, 18]])
+            r(c, AS, x + dx, g - dy, 2, 1); // синие — выцвели
+        r(c, AS, x - 2, g - 20, 1, 2);
+        r(c, AS, x, g - 20, 1, 2);
+        r(c, AS, x - 1, g - 21, 1, 1); // циркуль
+        r(c, BO, x + 12, g - 20, 2, 2);
+        r(c, K0, x + 12, g - 20, 1, 1); // кубик
     }
-    // 6 · пар и тени — ядра: в канаве у дороги…
     function ball(c, bx, by) { r(c, K0, bx, by + 1, 3, 1); r(c, AS, bx, by, 2, 2); r(c, BO, bx, by, 1, 1); } // чугун на свету: видно и на тёмной дороге
-    function balls(c, X, G) {
+    function balls(c, X, G, t = 0) {
         const x = q(X), g = q(G);
-        r(c, K1, x - 10, g - 2, 20, 2);
-        r(c, K0, x - 8, g - 1, 16, 1); // канава
-        for (const [dx, dy] of [[-9, 4], [-6, 5], [-3, 4], [0, 5], [3, 4], [6, 5], [8, 4], [-5, 7], [-1, 7], [4, 7], [1, 9]])
+        r(c, K1, x - 16, g - 3, 32, 3);
+        r(c, K0, x - 14, g - 2, 28, 1); // канава
+        r(c, K4, x - 17, g - 4, 4, 2);
+        r(c, L2, x - 17, g - 4, 3, 1);
+        r(c, K4, x + 13, g - 5, 4, 3);
+        r(c, L2, x + 13, g - 5, 3, 1); // камни откоса
+        rows(c, x - 16, g - 7, ['m', '.m', 'm']);
+        rows(c, x + 14, g - 8, ['.m', 'm', '.m']); // трава
+        for (const [dx, dy] of [[-13, 4], [-9, 5], [-5, 4], [-1, 5], [3, 4], [7, 5], [10, 4], [-7, 7], [-2, 7], [5, 7], [1, 9]])
             ball(c, x + dx, g - dy);
+        if (!roadStrewn(t))
+            for (const [dx, dy] of [[-11, 7], [9, 7], [-9, 9], [-4, 9], [5, 9], [-6, 11], [-1, 11], [3, 11], [0, 13]])
+                ball(c, x + dx, g - dy); // с дороги — тоже здесь
     }
-    // …и на самой дороге: лежат в земле отдельной вещью, поперёк колеи (render/aftermathProps.js)
-    function roadBalls(c, X, G) {
+    // …и на самой дороге: лежат в земле отдельной вещью, поперёк колеи (render/aftermathProps.js) — в свои сутки
+    function roadBalls(c, X, G, t = 0) {
+        if (!roadStrewn(t))
+            return;
         const x = q(X), g = q(G);
         for (const [dx, dy] of [[-12, 3], [-8, 8], [-5, 4], [-2, 11], [1, 6], [4, 3], [6, 9], [9, 5], [11, 12], [-10, 13], [-1, 15], [5, 14]])
             ball(c, x + dx, g - dy);
     }
     exports_116("roadBalls", roadBalls);
-    // 7 · век катастроф — надпись на стене: по трафарету — о стороне улицы, ниже мелом — о минах, и фамилия
-    function stencil(c, X, G) {
-        const x = q(X), g = q(G);
-        r(c, K3, x - 10, g - 23, 16, 23);
-        r(c, K3, x + 6, g - 15, 4, 15); // стена: правый край обломан ниже
-        r(c, L2, x - 10, g - 23, 1, 23);
-        r(c, L2, x - 10, g - 24, 15, 1);
-        r(c, L2, x + 6, g - 16, 3, 1);
-        r(c, AS, x + 5, g - 23, 1, 8);
-        r(c, AS, x + 9, g - 15, 1, 15);
-        for (const yy of [21, 12, 6])
-            r(c, K2, x - 9, g - yy, yy > 15 ? 14 : 18, 1); // швы
-        r(c, AS, x - 8, g - 20, 13, 7); // плашка трафарета
-        r(c, BO, x - 7, g - 19, 4, 1);
-        r(c, BO, x - 2, g - 19, 6, 1);
-        r(c, BO, x - 7, g - 17, 7, 1);
-        r(c, BO, x + 1, g - 17, 3, 1);
-        r(c, BO, x - 7, g - 15, 5, 1);
-        r(c, BO, x - 1, g - 15, 4, 1); // три строки
-        r(c, BO, x - 7, g - 10, 4, 1);
-        r(c, BO, x - 2, g - 10, 3, 1);
-        r(c, BO, x + 2, g - 10, 2, 1); // мелом, другой рукой
-        r(c, L1, x - 5, g - 8, 5, 1); // фамилия
-        r(c, K0, x + 7, g - 11, 1, 1);
-        r(c, K0, x + 7, g - 5, 2, 1);
-        r(c, K0, x - 9, g - 4, 1, 1); // выбоины
-        r(c, K4, x - 10, g - 2, 20, 2);
-        r(c, L2, x - 10, g - 2, 20, 1); // цоколь
+    function stencil(c, X, G, t = 0) {
+        const x = q(X), g = q(G), fresh = stencilFresh(t), ink = fresh ? BO : L2;
+        r(c, K3, x - 16, g - 33, 24, 30);
+        r(c, K3, x + 8, g - 22, 8, 19); // стена: правый край обломан ниже
+        r(c, L2, x - 16, g - 33, 1, 30);
+        r(c, L2, x - 16, g - 33, 24, 1);
+        r(c, L2, x + 8, g - 22, 8, 1);
+        r(c, AS, x + 7, g - 32, 1, 10);
+        r(c, AS, x + 15, g - 21, 1, 18);
+        r(c, K4, x - 15, g - 30, 22, 1); // тяга карниза
+        for (const [yy, off] of [[8, 3], [13, 8]]) {
+            r(c, K2, x - 15, g - yy, 30, 1);
+            for (let dx = off; dx < 30; dx += 10)
+                r(c, K2, x - 15 + dx, g - yy + 1, 1, 4);
+        } // руст цоколя
+        r(c, K4, x - 17, g - 3, 34, 3);
+        r(c, L2, x - 17, g - 3, 34, 1); // цоколь
+        r(c, K1, x - 13, g - 28, 19, 9);
+        r(c, AS, x - 13, g - 28, 19, 1);
+        r(c, AS, x - 13, g - 20, 19, 1);
+        r(c, AS, x - 13, g - 28, 1, 9);
+        r(c, AS, x + 5, g - 28, 1, 9); // плашка трафарета
+        for (const [yy, segs] of [[26, [[0, 6], [8, 7]]], [24, [[0, 9], [11, 4]]], [22, [[0, 5], [7, 6]]]])
+            for (const [a, w] of segs)
+                r(c, ink, x - 11 + a, g - yy, w, 1); // три строки
+        if (!fresh) {
+            r(c, K1, x - 8, g - 26, 1, 1);
+            r(c, K1, x - 3, g - 24, 2, 1);
+            r(c, K1, x - 1, g - 22, 1, 1);
+        } // выцвела
+        r(c, BO, x - 11, g - 17, 4, 1);
+        r(c, BO, x - 6, g - 17, 3, 1);
+        r(c, BO, x - 2, g - 17, 2, 1);
+        r(c, L1, x - 9, g - 15, 5, 1); // мелом, другой рукой; фамилия
+        r(c, K0, x + 11, g - 17, 1, 1);
+        r(c, K0, x + 10, g - 10, 2, 1);
+        r(c, K0, x - 14, g - 11, 1, 1);
+        r(c, K0, x + 3, g - 15, 1, 1); // выбоины
+        r(c, L1, x + 1, g - 13, 6, 3);
+        r(c, K4, x + 2, g - 12, 4, 1); // доска под надписью
+        rows(c, x - 2, g - 5, ['bmm.bmm', '..bmm']); // цветы на цоколе
     }
-    // 8 · неон — знак убежища: три треугольника в круге, число мест; у стены — жестянки и бочка
+    // 8 · неон — знак убежища: на щите круг, в нём три клина остриём вниз — два сверху, третий под ними, сомкнуты
+    //    в один; две строки и число мест; у стены запас — жестянки в три ряда и бочка с водой, на жестянках год
     function shelter(c, X, G) {
-        const x = q(X), g = q(G), ox = x - 11, oy = g - 20;
-        r(c, K3, x - 13, g - 22, 14, 22);
-        r(c, L2, x - 13, g - 22, 1, 22);
-        r(c, L2, x - 13, g - 23, 13, 1);
-        r(c, AS, x, g - 22, 1, 22); // стена
-        r(c, L1, x - 12, g - 21, 11, 15);
-        r(c, AS, x - 2, g - 20, 1, 14); // щит знака
-        r(c, K0, ox + 3, oy, 3, 1);
-        r(c, K0, ox + 1, oy + 1, 7, 2);
-        r(c, K0, ox, oy + 3, 9, 3);
-        r(c, K0, ox + 1, oy + 6, 7, 2);
-        r(c, K0, ox + 3, oy + 8, 3, 1); // круг
-        r(c, L1, ox + 2, oy + 1, 2, 1);
-        r(c, L1, ox + 1, oy + 2, 3, 2); // клин слева сверху
-        r(c, L1, ox + 5, oy + 1, 2, 1);
-        r(c, L1, ox + 5, oy + 2, 3, 2); // клин справа сверху
-        r(c, L1, ox + 4, oy + 5, 1, 1);
-        r(c, L1, ox + 3, oy + 6, 3, 1);
-        r(c, L1, ox + 2, oy + 7, 5, 1); // клин снизу: все три сходятся к середине
-        r(c, K0, x - 11, g - 10, 9, 1);
-        r(c, K0, x - 10, g - 8, 2, 1);
-        r(c, K0, x - 7, g - 8, 3, 1); // подпись и число мест
-        r(c, K4, x + 2, g - 6, 5, 6);
-        r(c, L2, x + 2, g - 6, 5, 1);
-        r(c, AS, x + 6, g - 5, 1, 5);
-        r(c, BO, x + 3, g - 4, 2, 1); // жестянка
-        r(c, K4, x + 3, g - 11, 4, 5);
-        r(c, L2, x + 3, g - 11, 4, 1);
-        r(c, AS, x + 6, g - 10, 1, 4);
-        r(c, BO, x + 4, g - 9, 2, 1); // вторая, на ней
-        r(c, K3, x + 9, g - 9, 3, 9);
-        r(c, L2, x + 9, g - 10, 3, 1);
-        r(c, L2, x + 9, g - 9, 1, 9);
-        r(c, AS, x + 9, g - 7, 3, 1);
-        r(c, AS, x + 9, g - 3, 3, 1); // бочка с водой
-        r(c, K4, x - 13, g - 2, 14, 2);
-        r(c, L2, x - 13, g - 2, 14, 1); // цоколь
+        const x = q(X), g = q(G);
+        r(c, K3, x - 16, g - 33, 19, 31);
+        r(c, L2, x - 16, g - 33, 1, 31);
+        r(c, L2, x - 16, g - 33, 19, 1);
+        r(c, AS, x + 2, g - 32, 1, 30); // стена
+        r(c, L1, x - 15, g - 32, 15, 21);
+        r(c, AS, x - 1, g - 31, 1, 20);
+        r(c, BO, x - 15, g - 32, 15, 1); // щит знака
+        rows(c, x - 13, g - 30, [
+            '...00000', '..0000000', '.000000000', '0llll0llll0', '00ll000ll00', '000lllll000', '0000lll0000', '00000l00000',
+            '.000000000', '..0000000', '...00000',
+        ]);
+        r(c, K0, x - 12, g - 18, 9, 1);
+        r(c, K0, x - 11, g - 16, 7, 1);
+        r(c, K0, x - 10, g - 14, 2, 1);
+        r(c, K0, x - 7, g - 14, 3, 1); // две строки и число мест
+        r(c, K4, x - 16, g - 2, 19, 2);
+        r(c, L2, x - 16, g - 2, 19, 1); // цоколь
+        const tin = (tx, ty) => { r(c, K4, tx, ty, 6, 6); r(c, L2, tx, ty, 6, 1); r(c, AS, tx + 5, ty + 1, 1, 5); r(c, BO, tx + 1, ty + 2, 3, 1); r(c, K1, tx + 1, ty + 4, 2, 1); };
+        tin(x + 4, g - 6);
+        tin(x + 4, g - 12);
+        tin(x + 5, g - 18); // жестянки: ярлык и год
+        r(c, K3, x + 11, g - 12, 5, 12);
+        r(c, L2, x + 11, g - 13, 5, 1);
+        r(c, L2, x + 11, g - 12, 1, 12);
+        r(c, AS, x + 15, g - 12, 1, 12); // бочка с водой
+        r(c, AS, x + 12, g - 9, 3, 1);
+        r(c, AS, x + 12, g - 4, 3, 1);
+        r(c, K1, x + 12, g - 7, 3, 1); // обручи, ярлык
     }
     // ── СМЕРТЬ сквозь кольца (северная дорога) ──
     // 2 · портики — камень в семь букв: надгробие, формула сокращена до первых букв; ниже — пусто
@@ -44877,6 +44943,9 @@ System.register("sprites/aftermath", ["world/hang", "world/attention", "render/w
             },
             function (digital_js_2_1) {
                 digital_js_2 = digital_js_2_1;
+            },
+            function (sky_js_14_1) {
+                sky_js_14 = sky_js_14_1;
             }
         ],
         execute: function () {
@@ -44894,6 +44963,13 @@ System.register("sprites/aftermath", ["world/hang", "world/attention", "render/w
                 'blll33l3llla', 'blll3333llla', 'blll3333llla', 'blllllllllla', 'blllllllllla', 'bkklllllllla', 'blklllllllla',
                 'bkklllllllla', 'blllllllllla', 'bsssssssssaa',
             ];
+            // 6 · пар и тени — ядра у дороги. Снимков этого места два, и вещь стоит в двух видах: в чётные сутки ядра лежат
+            //    и в канаве, и на самой дороге (известный снимок); в нечётные дорога пуста, а в канаве их больше
+            exports_116("roadStrewn", roadStrewn = t => ((sky_js_14.dayIndex(t) % 2) + 2) % 2 === 0);
+            // 7 · век катастроф — надпись на стене: стена с карнизом и рустом; плашка трафарета в три строки, ниже мелом —
+            //    о минах, и фамилия; выбоины; под надписью доска, на цоколе цветы. Надпись подновляют: раз в трое суток она
+            //    свежая, в прочие — выцвела, буквы с пропусками
+            exports_116("stencilFresh", stencilFresh = t => ((sky_js_14.dayIndex(t) % 3) + 3) % 3 === 0);
             // вид → { name, w, h, draw }
             exports_116("AFTER", AFTER = {
                 am_votive: { name: 'приношения у воды', w: 34, h: 22, draw: votive, live: true },
@@ -44906,14 +44982,14 @@ System.register("sprites/aftermath", ["world/hang", "world/attention", "render/w
                 am_floppy: { name: 'дискета', w: 26, h: 22, draw: floppy },
                 am_board: { name: 'табло', w: 30, h: 34, draw: board, live: true },
                 am_parcel: { name: 'посылка', w: 28, h: 34, draw: parcel },
-                am_trophy: { name: 'трофей', w: 22, h: 28, draw: trophy },
-                am_sling: { name: 'пуля для пращи', w: 20, h: 8, draw: sling },
-                am_truce: { name: 'доска перемирия', w: 18, h: 26, draw: truce },
-                am_oblivion: { name: 'статья о забвении', w: 16, h: 22, draw: oblivion },
-                am_wargame: { name: 'ящик военной игры', w: 22, h: 20, draw: wargame },
-                am_balls: { name: 'ядра у дороги', w: 22, h: 10, draw: balls },
-                am_stencil: { name: 'надпись на стене', w: 20, h: 25, draw: stencil },
-                am_shelter: { name: 'знак убежища', w: 26, h: 24, draw: shelter },
+                am_trophy: { name: 'трофей', w: 28, h: 36, draw: trophy, live: true },
+                am_sling: { name: 'пуля для пращи', w: 32, h: 14, draw: sling },
+                am_truce: { name: 'доска перемирия', w: 26, h: 36, draw: truce },
+                am_oblivion: { name: 'статья о забвении', w: 24, h: 32, draw: oblivion, live: true },
+                am_wargame: { name: 'ящик военной игры', w: 34, h: 31, draw: wargame },
+                am_balls: { name: 'ядра у дороги', w: 34, h: 14, draw: balls, live: true },
+                am_stencil: { name: 'надпись на стене', w: 34, h: 34, draw: stencil, live: true },
+                am_shelter: { name: 'знак убежища', w: 32, h: 34, draw: shelter },
                 am_epitaph: { name: 'камень в семь букв', w: 16, h: 21, draw: epitaph },
                 am_transi: { name: 'надгробие в два яруса', w: 26, h: 16, draw: transi },
                 am_arcadia: { name: 'гробница в поле', w: 22, h: 18, draw: arcadia },
@@ -45189,6 +45265,8 @@ System.register("world/aftermath", ["content/aftermath", "world/useActions", "sp
             useActions_js_8.useTexts.phone_say = { get title() { return aftermath_js_1.PHONE.title; }, get text() { return aftermath_js_1.PHONE.silent; } };
             // заколоченная дверь: стук — простое дело с одним ответом
             useActions_js_8.useTexts.door_knock = { get title() { return aftermath_js_1.KNOCK.title; }, get text() { return aftermath_js_1.KNOCK.text; } };
+            // ящик военной игры: бросок — число выпадает настоящее (main.js); без случая (проверки) — единица
+            useActions_js_8.useTexts.dice_roll = { get title() { return aftermath_js_1.DICE.title; }, get text() { return aftermath_js_1.diceText(1); } };
             SAID_MAX = 3, SAY_LEN = 60, AWAY = 260, NEARBY = 70;
             said = [], turn = 0, gone = false;
             exports_117("savePhone", savePhone = () => said.slice());
@@ -46815,7 +46893,7 @@ System.register("world/landmarks", ["world/disc", "world/relief", "world/arterie
 });
 System.register("render/things", ["world/disc", "content/ulitsa_db", "render/grass", "core/time", "world/sky"], function (exports_124, context_124) {
     "use strict";
-    var disc_js_42, ulitsa_db_js_8, grass_js_1, time_js_19, sky_js_14, NI, BO, AS, MG, L1, L2, K0, K1, K2, K4, EDGE, SOOT, PX, PT, PB, css, mix, GROUND, BURY, DAMP, WARM, CANDLE, SPOTS, NIGHT_T, baked, solid, mixPx, setPx;
+    var disc_js_42, ulitsa_db_js_8, grass_js_1, time_js_19, sky_js_15, NI, BO, AS, MG, L1, L2, K0, K1, K2, K4, EDGE, SOOT, PX, PT, PB, css, mix, GROUND, BURY, DAMP, WARM, CANDLE, SPOTS, NIGHT_T, baked, solid, mixPx, setPx;
     var __moduleName = context_124 && context_124.id;
     function ground(ring) {
         if (GROUND[ring])
@@ -46901,8 +46979,8 @@ System.register("render/things", ["world/disc", "content/ulitsa_db", "render/gra
             return SPOTS.get(draw);
         if (NIGHT_T < 0) {
             NIGHT_T = 0;
-            for (let q = 0; q < sky_js_14.DAY_LEN; q += 300)
-                if (sky_js_14.skyAt(sky_js_14.phaseAt(q)).name === 'ночь') {
+            for (let q = 0; q < sky_js_15.DAY_LEN; q += 300)
+                if (sky_js_15.skyAt(sky_js_15.phaseAt(q)).name === 'ночь') {
                     NIGHT_T = q;
                     break;
                 }
@@ -47276,8 +47354,8 @@ System.register("render/things", ["world/disc", "content/ulitsa_db", "render/gra
             function (time_js_19_1) {
                 time_js_19 = time_js_19_1;
             },
-            function (sky_js_14_1) {
-                sky_js_14 = sky_js_14_1;
+            function (sky_js_15_1) {
+                sky_js_15 = sky_js_15_1;
             }
         ],
         execute: function () {
@@ -53107,6 +53185,47 @@ System.register("content/relooks", [], function (exports_149, context_149) {
                     { text: 'Жёсткие диски он обходил: проверял, куда попал, и садился только на дискеты. Имя тома менял на своё.' },
                     { text: 'Адрес с дискеты действителен. Мастерская работает там же; теперь через неё выходят в сеть.' },
                 ],
+                // ── война: наполнение линии (нов.; сверено 4.12 по поисковым выдержкам) ──
+                // Трофей: просьба выдать убитых — признание поражения; бывало, трофеи ставили обе стороны
+                am_trophy: [
+                    { text: 'Побеждённые присылали глашатая — просить своих убитых. Просьбой и признавали поражение: другого акта не составлялось.' },
+                    { if: ['wind'], text: 'На ветру обрывок ремня качается на перекладине. Щита на нём давно нет. Вешать обратно запрещено тем же правилом.' },
+                    { if: ['n3'], text: 'Случалось, столбы ставили обе стороны, и обе же просили своих убитых. Победа тогда числилась за каждой.' },
+                ],
+                // Пуля для пращи: на пулях — «победа», имена начальников, возгласы («Ой!»), на одной из поздних — «выучи урок»
+                am_sling: [
+                    { text: 'На других пулях того же литья: «ПОБЕДА», имя начальника, «ОЙ». Последнее читает тот, в кого попало.' },
+                    { if: ['n3'], text: 'На одной из поздних вырезано: «ВЫУЧИ УРОК». Урок свинцовый, с миндалину.' },
+                ],
+                // Доска перемирия: собор 989 года — отлучение за овцу, быка, осла, корову, козу и свинью, отнятых у бедного,
+                // и за нападение на безоружного клирика; запретные дни посчитаны позже (с 1027 года)
+                am_truce: [
+                    { text: 'Запрет касался не только дней. У бедного нельзя отнять овцу, быка, осла, корову, козу и свинью: отлучат. Нельзя тронуть клирика, если он без оружия.' },
+                    { if: ['n3'], text: 'Список скота составлен на соборе раньше, чем посчитаны дни: сперва уберегли скот, потом — четверг.' },
+                ],
+                // Статья о забвении: съезд шёл четыре года в двух городах, сторон — 109, споры о церемониале не прекращались
+                am_oblivion: [
+                    { text: 'Договаривались четыре года, в двух городах сразу: в одном — с одними, в другом — с другими. Сторон — сто девять. О местах и титулах спорили до конца съезда.' },
+                    { if: ['wind'], text: 'На ветру печати качаются на шнурах и стукают о стойку. Воск цел.' },
+                ],
+                // Ящик военной игры (1824): кубиков пять, помечены римскими цифрами; потери — в очках; считает посредник
+                am_wargame: [
+                    { if: ['used'], text: 'Кубик лежит на карте той гранью, какой его оставили. Брусков не убыло.' },
+                    { text: 'На кубике римская цифра: по правилам их пять, каждый для своего рода боя. В ящике остался один.' },
+                    { if: ['n3'], text: 'Потери здесь считают очками: брусок стоит, пока очки не кончатся. Счёт ведёт посредник. Листа со счётом в ящике нет.' },
+                ],
+                // Ядра у дороги: фургон-лаборатория; письмо снимавшего («лежат, как ручей, по дну лощины»); аппарат стоял
+                // на одном месте. Сама вещь стоит в двух видах по суткам (sprites/aftermath.js roadStrewn)
+                am_balls: [
+                    { text: 'Снимавший возил с собой фургон и проявлял в нём. О лощине писал домой: ядра лежат по дну, как ручей, во всю длину.' },
+                    { if: ['n3'], text: 'Аппарат для обоих снимков стоял на одном месте. Между ними прошло столько, сколько нужно, чтобы сменить пластину — или переложить ядра.' },
+                ],
+                // Надпись на стене: северные и северо-восточные стороны улиц (обстрел с юга и юго-запада); одна восстановлена
+                // в 1962 году, под ней доска и цветы; в 2018 году её по ошибке смыли растворителем и восстановили
+                am_stencil: [
+                    { text: 'Писали на северных и северо-восточных сторонах улиц: стреляли с юга и юго-запада. Перейти улицу значило сменить сторону.' },
+                    { if: ['n3'], text: 'Одну такую надпись восстановили в шестьдесят втором году; под ней доска и цветы. Однажды её стёрли растворителем: отмывали стену. Восстановили ещё раз.' },
+                ],
             });
         }
     };
@@ -53683,7 +53802,7 @@ System.register("world/stage", ["world/relook", "assets/manifest"], function (ex
 });
 System.register("sprites/locations/canon", ["render/context", "core/time", "world/sky", "world/wind", "core/playerRef", "world/potemkin", "render/weather", "world/relook", "world/clauses", "world/stage", "world/redNoon", "sprites/arch/kit", "render/breath", "world/noonAct"], function (exports_153, context_153) {
     "use strict";
-    var context_js_11, time_js_30, sky_js_15, wind_js_22, playerRef_js_4, potemkin_js_3, weather_js_3, relook_js_2, clauses_js_3, stage_js_1, redNoon_js_7, kit_js_14, breath_js_5, noonAct_js_2, NI, BO, AS, MG, SV, KV, K0, K1, K2, K3, K4, BR2, L1, L2, SEP, S0, S1, S2, q, r, BAKED, PLANS, ACT_FADE, RUST, RUST_L, MG_L, MG_D, lean, BOIL, TR_T, TR_PH, CR_CX, CR_SPR, CR_R, crInArch, CRYPT, TH, tierOf, SHOW, showLen, THEATER, TD, TI, POLE, POLE_L, HUNG, BLOOD, SINGE, FX, FY, MOON, SPEAR, SKX, SKY, PIKE, SKIN, SKIN_S, PAL, SKULL_HALF, SKULL, BLADE, FACE, CLAY, CLAY_L, CH_CX, CH_G, inArch, CH_BRK, chGable, COLS, FALLEN, COL_SH, LB_T, LB_PH, LB_F, LB_A, LB_D, RADIO_TOP, RD_OX, RD_OY, RD_CX, rdHalf, TENT_RIB, GLYPH, SIGN, SIGN_X, SIGN_Y, pzTop, PZ_WIN, PZ_OPT, RU_G, RU_X0, RU_X1, RU_FL, ruTop, ruPlaster, RUINS, JK_DIGIT, BUS_G, BUS_T, BUS_PH, BB_W, BB_H, BB_Y, BB_GLYPH, APE, PW_X0, PW_X1, PW_G, PW_C, pwTop, PW_DRIPS, GRAF, ARDET, grTop, LK_CX, LK_CY, lkE, LK_DEEP, lkCell, LK_W0, LK_W1, LK_W2, LK_GL, LK_CR, ALT, MOSS_MARKS, mossReach, STENCIL, TV, TIRE, BAG_W, BAG_K, TARP_L, TARP_D, TARP_DD, BN_L, BN_R, BN_G, BN_TOP, TRP_W, TRP_H, TRP_X, TRP_Y, TIES, tarpTop, tarpBot, tarpTorn, tarpBurnt, TARP_RUNS, tarpRuns, BRUSH_GLYPH, FINE, FINE_LINES, fineW, brushWordW, BN_OX, BN_OY, TARPS, BANNER, BN_T, BN_PH, BN_FL, OV_C, OV_D, OV_L, OV_X0, OV_Y0, OV_W, OV_H, OV_CANVAS, VM_FX, VM_FW, VM_G, VM_T, VM_PH, BS_WL, EX_G, EX_T, EX_PH, RV_G, RV_T, RV_PH;
+    var context_js_11, time_js_30, sky_js_16, wind_js_22, playerRef_js_4, potemkin_js_3, weather_js_3, relook_js_2, clauses_js_3, stage_js_1, redNoon_js_7, kit_js_14, breath_js_5, noonAct_js_2, NI, BO, AS, MG, SV, KV, K0, K1, K2, K3, K4, BR2, L1, L2, SEP, S0, S1, S2, q, r, BAKED, PLANS, ACT_FADE, RUST, RUST_L, MG_L, MG_D, lean, BOIL, TR_T, TR_PH, CR_CX, CR_SPR, CR_R, crInArch, CRYPT, TH, tierOf, SHOW, showLen, THEATER, TD, TI, POLE, POLE_L, HUNG, BLOOD, SINGE, FX, FY, MOON, SPEAR, SKX, SKY, PIKE, SKIN, SKIN_S, PAL, SKULL_HALF, SKULL, BLADE, FACE, CLAY, CLAY_L, CH_CX, CH_G, inArch, CH_BRK, chGable, COLS, FALLEN, COL_SH, LB_T, LB_PH, LB_F, LB_A, LB_D, RADIO_TOP, RD_OX, RD_OY, RD_CX, rdHalf, TENT_RIB, GLYPH, SIGN, SIGN_X, SIGN_Y, pzTop, PZ_WIN, PZ_OPT, RU_G, RU_X0, RU_X1, RU_FL, ruTop, ruPlaster, RUINS, JK_DIGIT, BUS_G, BUS_T, BUS_PH, BB_W, BB_H, BB_Y, BB_GLYPH, APE, PW_X0, PW_X1, PW_G, PW_C, pwTop, PW_DRIPS, GRAF, ARDET, grTop, LK_CX, LK_CY, lkE, LK_DEEP, lkCell, LK_W0, LK_W1, LK_W2, LK_GL, LK_CR, ALT, MOSS_MARKS, mossReach, STENCIL, TV, TIRE, BAG_W, BAG_K, TARP_L, TARP_D, TARP_DD, BN_L, BN_R, BN_G, BN_TOP, TRP_W, TRP_H, TRP_X, TRP_Y, TIES, tarpTop, tarpBot, tarpTorn, tarpBurnt, TARP_RUNS, tarpRuns, BRUSH_GLYPH, FINE, FINE_LINES, fineW, brushWordW, BN_OX, BN_OY, TARPS, BANNER, BN_T, BN_PH, BN_FL, OV_C, OV_D, OV_L, OV_X0, OV_Y0, OV_W, OV_H, OV_CANVAS, VM_FX, VM_FW, VM_G, VM_T, VM_PH, BS_WL, EX_G, EX_T, EX_PH, RV_G, RV_T, RV_PH;
     var __moduleName = context_153 && context_153.id;
     function hh(a, b, s) {
         let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
@@ -53905,7 +54024,7 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
     function rect3(x, y) {
         r(x + 6, y + 16, 14, 12, NI);
         r(x + 7, y + 17, 12, 10, SV);
-        const ph = sky_js_15.phaseAt(time_js_30.t), tea = ph > 0.62 && ph < 0.635;
+        const ph = sky_js_16.phaseAt(time_js_30.t), tea = ph > 0.62 && ph < 0.635;
         if (tea) {
             r(x + 10, y + 19, 3, 3, NI);
             r(x + 9, y + 22, 6, 4, NI);
@@ -55571,7 +55690,7 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         bake('church2', x, y, -2, -28, 110, 122, churchBody);
         // днём пустые рамы кладут на пол узор: два ланцета и круг; ползёт за солнцем
         // и к вечеру доходит до алтаря (виден сквозь портал); ночью узора нет
-        const sky = sky_js_15.skyAt(sky_js_15.phaseAt(time_js_30.t));
+        const sky = sky_js_16.skyAt(sky_js_16.phaseAt(time_js_30.t));
         if (!sky.sun)
             return;
         const u = sky.sun.az / Math.PI, py = q(90 - u * 12), px = q(CH_CX - 4 + u * 3);
@@ -57653,7 +57772,7 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
         }
     }
     function draw_lake(x, y) {
-        const night = sky_js_15.skyAt(sky_js_15.phaseAt(time_js_30.t)).name === 'ночь';
+        const night = sky_js_16.skyAt(sky_js_16.phaseAt(time_js_30.t)).name === 'ночь';
         bake(night ? 'lake3n' : 'lake3', x, y, -10, -4, 123, 69, () => lakeBody(night));
         // дождь: капли ложатся шариками и не тонут — копятся, пока идёт
         if (weather_js_3.weather.state === 'toxicRain' && weather_js_3.weather.intensity > 0.15) {
@@ -58955,8 +59074,8 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             function (time_js_30_1) {
                 time_js_30 = time_js_30_1;
             },
-            function (sky_js_15_1) {
-                sky_js_15 = sky_js_15_1;
+            function (sky_js_16_1) {
+                sky_js_16 = sky_js_16_1;
             },
             function (wind_js_22_1) {
                 wind_js_22 = wind_js_22_1;
@@ -59645,7 +59764,7 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
 });
 System.register("sprites/locations/index", ["render/draw", "render/context", "core/time", "world/sky", "core/playerRef", "world/locations", "sprites/locations/canon"], function (exports_154, context_154) {
     "use strict";
-    var draw_js_8, context_js_12, time_js_31, sky_js_16, playerRef_js_5, locations_js_3, P, npcProximity;
+    var draw_js_8, context_js_12, time_js_31, sky_js_17, playerRef_js_5, locations_js_3, P, npcProximity;
     var __moduleName = context_154 && context_154.id;
     function drawBuildingSilhouette(x, y, w, h, roofColor) {
         draw_js_8.rect(context_js_12.X, x, y, w, h, P.dstone);
@@ -59776,8 +59895,8 @@ System.register("sprites/locations/index", ["render/draw", "render/context", "co
             function (time_js_31_1) {
                 time_js_31 = time_js_31_1;
             },
-            function (sky_js_16_1) {
-                sky_js_16 = sky_js_16_1;
+            function (sky_js_17_1) {
+                sky_js_17 = sky_js_17_1;
             },
             function (playerRef_js_5_1) {
                 playerRef_js_5 = playerRef_js_5_1;
@@ -60566,7 +60685,7 @@ System.register("world/opis", ["world/names", "world/placeStamp", "world/disc", 
 });
 System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core/events", "assets/loader", "content/ulitsa_db", "core/time", "world/sky", "ui/transitions", "audio/audio", "core/input", "world/useActions", "ui/pages", "ui/stream", "world/placeStamp", "world/thread", "ui/signature", "core/sessionMemory", "world/opis", "world/names"], function (exports_162, context_162) {
     "use strict";
-    var state_js_1, potemkin_js_5, redNoon_js_8, events_js_2, loader_js_1, ulitsa_db_js_14, time_js_32, sky_js_17, transitions_js_1, audio_js_8, input_js_1, useActions_js_9, pages_js_1, stream_js_1, placeStamp_js_4, thread_js_1, signature_js_2, sessionMemory_js_3, opis_js_1, names_js_4, SPECIAL_USE, menuEl, menuInsc, activeLoc, menuInscriptions, lookEl, lookPages, lookPageIdx, lookShownAt, lookTitle, lookBlank, blankLine, lookInsc, lookStamp, SIGN_SPOTS, lookLoc, lookSeen, opisArm, lpic, lpicKey, dlgEl, dlgLines, dlgIndex, dlgLoc, ORD, GEN, DLG_SKIN;
+    var state_js_1, potemkin_js_5, redNoon_js_8, events_js_2, loader_js_1, ulitsa_db_js_14, time_js_32, sky_js_18, transitions_js_1, audio_js_8, input_js_1, useActions_js_9, pages_js_1, stream_js_1, placeStamp_js_4, thread_js_1, signature_js_2, sessionMemory_js_3, opis_js_1, names_js_4, SPECIAL_USE, menuEl, menuInsc, activeLoc, menuInscriptions, lookEl, lookPages, lookPageIdx, lookShownAt, lookTitle, lookBlank, blankLine, lookInsc, lookStamp, SIGN_SPOTS, lookLoc, lookSeen, opisArm, lpic, lpicKey, dlgEl, dlgLines, dlgIndex, dlgLoc, ORD, GEN, DLG_SKIN;
     var __moduleName = context_162 && context_162.id;
     // Does this location actually do something on «использовать»?
     // Mirrors the dispatch in main.js's 'location.use' handler — keep in sync.
@@ -60847,7 +60966,7 @@ System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core
         // красный полдень: мир перестаёт быть текстом — буквы точками, строки на месте
         const noon = redNoon_js_8.redNoon.k > 0.5, blind = noon ? redNoon_js_8.smear : (x => x);
         const armed = opisArm === lookPageIdx + 1;
-        const ol = lookLoc ? opis_js_1.opisLine(opis_js_1.opisState(lookLoc, sky_js_17.dayIndex(time_js_32.t)), armed) : null;
+        const ol = lookLoc ? opis_js_1.opisLine(opis_js_1.opisState(lookLoc, sky_js_18.dayIndex(time_js_32.t)), armed) : null;
         if (opis) {
             opis.textContent = ol ? blind(ol.text) : '';
             if (ol && ol.mine && !noon && signature_js_2.hasSignature())
@@ -60907,7 +61026,7 @@ System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core
     function opisPress() {
         if (!lookLoc || redNoon_js_8.redNoon.k > 0.5)
             return false;
-        const today = sky_js_17.dayIndex(time_js_32.t), st = opis_js_1.opisState(lookLoc, today);
+        const today = sky_js_18.dayIndex(time_js_32.t), st = opis_js_1.opisState(lookLoc, today);
         if (!st || st.mine || !st.open)
             return false;
         audio_js_8.playClick();
@@ -61061,7 +61180,7 @@ System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core
             if (names_js_4.blankName(dlgLoc))
                 who.append(blankLine());
             when.className = 'dn-when';
-            when.textContent = protocolWhen(sky_js_17.skyAt(sky_js_17.phaseAt(time_js_32.t)).name, sky_js_17.dayIndex(time_js_32.t) + 1);
+            when.textContent = protocolWhen(sky_js_18.skyAt(sky_js_18.phaseAt(time_js_32.t)).name, sky_js_18.dayIndex(time_js_32.t) + 1);
             nameEl.append(who, when);
             drawPortrait(dlgLoc.npc);
         }
@@ -61229,8 +61348,8 @@ System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core
             function (time_js_32_1) {
                 time_js_32 = time_js_32_1;
             },
-            function (sky_js_17_1) {
-                sky_js_17 = sky_js_17_1;
+            function (sky_js_18_1) {
+                sky_js_18 = sky_js_18_1;
             },
             function (transitions_js_1_1) {
                 transitions_js_1 = transitions_js_1_1;
@@ -68173,6 +68292,7 @@ System.register("ui/editor", ["world/locations", "content/looks", "content/dialo
             items.push({ key: `fill:phone:${k}`, cat: 'осмотры', label: `будка с телефоном · трубка · ${what}`, get: () => aftermath_js_5.PHONE[k], set: (t) => { aftermath_js_5.PHONE[k] = t; } });
         }
         items.push({ key: 'fill:door:knock', cat: 'осмотры', label: 'заколоченная дверь · стук', get: () => aftermath_js_5.KNOCK.text, set: (t) => { aftermath_js_5.KNOCK.text = t; } });
+        items.push({ key: 'fill:dice:roll', cat: 'осмотры', label: 'ящик военной игры · бросок ({n} — что выпало)', get: () => aftermath_js_5.DICE.text, set: (t) => { aftermath_js_5.DICE.text = t; } });
         for (const [locId, lines] of Object.entries(dialogues_js_1.dialogues)) {
             lines.forEach((_, i) => items.push({
                 key: `dlg:${locId}:${i}`, cat: 'диалоги',
@@ -70969,7 +71089,7 @@ System.register("render/aftermathProps", ["world/aftermath", "sprites/aftermath"
             if (it.mute)
                 aftermathThings.push(T);
             for (const [F, fx, fgy] of flatsOf(it)) {
-                const Q = things_js_5.thing({ x: fx, gy: fgy, w: F.w, h: F.h, draw: F.draw, name: F.name, kind: 'find', float: true,
+                const Q = things_js_5.thing({ x: fx, gy: fgy, w: F.w, h: F.h, draw: F.draw, name: F.name, kind: 'find', float: true, live: !!F.live,
                     wear: things_js_5.wearOf({ ring: it.ring, side: it.side, d: it.d, seed: it.seed + 1, yard: true }) });
                 Q.flat = true;
                 aftermathThings.push(Q);
@@ -71002,7 +71122,7 @@ System.register("render/aftermathProps", ["world/aftermath", "sprites/aftermath"
             queueMarks = { name: 'круги на земле', w: 10, h: 20, flat: true,
                 draw(c, X, G) { for (const dy of RINGS_DY)
                     aftermath_js_7.queueRing(c, X, G - 20 + dy); } };
-            onRoad = { name: 'ядра на дороге', w: 28, h: 16, draw: aftermath_js_7.roadBalls };
+            onRoad = { name: 'ядра на дороге', w: 28, h: 16, draw: aftermath_js_7.roadBalls, live: true }; // в свои сутки (sprites/aftermath.js roadStrewn)
             byId = new Map(); // id → вещь (и говорящие, и молчащие)
             exports_188("aftermathThings", aftermathThings = []); // что идёт в кадр отсюда: молчащие и круги перед табло
             void aftermath_js_6.aftermathProps;
@@ -73823,7 +73943,7 @@ System.register("render/archground", ["content/ulitsa_db", "world/disc", "sprite
 });
 System.register("render/archlights", ["world/sky"], function (exports_199, context_199) {
     "use strict";
-    var sky_js_18, CANDLE, cache, stepOf;
+    var sky_js_19, CANDLE, cache, stepOf;
     var __moduleName = context_199 && context_199.id;
     // пятна свечи в рисунке: кластеры соседних пикселей, центр и размер; night — горит только не днём
     function candleSpots(draw, w, h) {
@@ -73840,7 +73960,7 @@ System.register("render/archlights", ["world/sky"], function (exports_199, conte
             const hit = new Uint8Array(W * H); // 1 — свеча и днём, 2 — только не днём
             const td = stepOf('день') ?? 0, tn = stepOf('ночь');
             for (const t of [td, td + 37, td + 100, td + 211, ...(tn === null ? [] : [tn])]) { // мерцающие огоньки — в разные мгновения дня; и ночью
-                const isDay = sky_js_18.skyAt(sky_js_18.phaseAt(t)).name === 'день';
+                const isDay = sky_js_19.skyAt(sky_js_19.phaseAt(t)).name === 'день';
                 x.clearRect(0, 0, W, H);
                 try {
                     draw(x, cx, gy, t);
@@ -73917,8 +74037,8 @@ System.register("render/archlights", ["world/sky"], function (exports_199, conte
     exports_199("archWindowLights", archWindowLights);
     return {
         setters: [
-            function (sky_js_18_1) {
-                sky_js_18 = sky_js_18_1;
+            function (sky_js_19_1) {
+                sky_js_19 = sky_js_19_1;
             }
         ],
         execute: function () {
@@ -73926,8 +74046,8 @@ System.register("render/archlights", ["world/sky"], function (exports_199, conte
             cache = new Map(); // draw → [{dx, dy, n, night?}] от (x, gy)
             // шаг, с которого небо name держится ещё 211 шагов (пробы мерцания): день — от старта по ?phase, ночь —
             // для окна, что загорается только в сумерки; днём пробы его не увидят
-            stepOf = name => { for (let t = 0; t < sky_js_18.DAY_LEN; t += 300)
-                if (sky_js_18.skyAt(sky_js_18.phaseAt(t)).name === name && sky_js_18.skyAt(sky_js_18.phaseAt(t + 211)).name === name)
+            stepOf = name => { for (let t = 0; t < sky_js_19.DAY_LEN; t += 300)
+                if (sky_js_19.skyAt(sky_js_19.phaseAt(t)).name === name && sky_js_19.skyAt(sky_js_19.phaseAt(t + 211)).name === name)
                     return t; return null; };
         }
     };
@@ -75627,7 +75747,7 @@ System.register("world/pets", ["core/time", "world/disc", "render/context", "ren
 });
 System.register("world/ravens", ["core/time", "render/draw", "world/wind", "world/disc", "world/surface", "audio/audio", "world/sky"], function (exports_209, context_209) {
     "use strict";
-    var time_js_44, draw_js_12, wind_js_26, disc_js_62, surface_js_2, audio_js_12, sky_js_19, CELL, NEAR, FORGET, LEASH, BIRD, SHEEN, flocks, overs, nextOver, lastCaw, lastFlash, grid, CIRCLE, CIRCLE_OUT, REACH, GRACE, SNEAK, gone, lightKey, ravenNews, BEAKS, near, boutOf, pending, anchors, ravenDepth, _BEAKS, _gone, _T, _flocks;
+    var time_js_44, draw_js_12, wind_js_26, disc_js_62, surface_js_2, audio_js_12, sky_js_20, CELL, NEAR, FORGET, LEASH, BIRD, SHEEN, flocks, overs, nextOver, lastCaw, lastFlash, grid, CIRCLE, CIRCLE_OUT, REACH, GRACE, SNEAK, gone, lightKey, ravenNews, BEAKS, near, boutOf, pending, anchors, ravenDepth, _BEAKS, _gone, _T, _flocks;
     var __moduleName = context_209 && context_209.id;
     // 0 — не уходила; 1 — ушла, свет тот же; 2 — свет сменился: возвращается (по воздуху)
     function goneState(key) {
@@ -76430,8 +76550,8 @@ System.register("world/ravens", ["core/time", "render/draw", "world/wind", "worl
             function (audio_js_12_1) {
                 audio_js_12 = audio_js_12_1;
             },
-            function (sky_js_19_1) {
-                sky_js_19 = sky_js_19_1;
+            function (sky_js_20_1) {
+                sky_js_20 = sky_js_20_1;
             }
         ],
         execute: function () {
@@ -76450,7 +76570,7 @@ System.register("world/ravens", ["core/time", "render/draw", "world/wind", "worl
             GRACE = 15; // поднял голову — столько кадров встать: на грани реакции, вернее считать клевки
             SNEAK = 0.9; // в круге шаг к стае — крадучись (шаг 2,4 дошёл бы за один заход клевков)
             gone = new Map(); // стая ушла от шага под взглядом: ключ → свет, при котором ушла
-            lightKey = () => sky_js_19.dayIndex(time_js_44.t) + ':' + sky_js_19.skyAt(sky_js_19.phaseAt(time_js_44.t)).name; // сутки сменяются на рассвете — ключ не рвётся посреди света
+            lightKey = () => sky_js_20.dayIndex(time_js_44.t) + ':' + sky_js_20.skyAt(sky_js_20.phaseAt(time_js_44.t)).name; // сутки сменяются на рассвете — ключ не рвётся посреди света
             // дошёл — строка в ленту (main.js), одна на приход; голову подняли — автоход встаёт (main.js)
             exports_209("ravenNews", ravenNews = { say: null, look: false });
             // что у птиц в клювах: вещи кольца, где стая живёт; цвет — пиксель у клюва
@@ -85171,7 +85291,7 @@ System.register("ui/title", ["assets/loader", "assets/manifest", "content/afisha
 });
 System.register("main", ["render/scaler", "render/layers", "render/camera", "render/lighting", "render/beams", "render/postfx", "render/ink", "render/plate", "render/lofi", "world/toxic", "world/stumble", "world/gait", "core/prefs", "audio/geiger", "world/wind", "world/surface", "render/grass", "render/bunting", "render/moonthread", "render/haze", "render/shadows", "world/sky", "world/redNoon", "render/pen", "render/etch", "world/relief", "render/fireRing", "world/arteries", "render/arteryProps", "world/flora", "world/fields", "world/landmarks", "render/landmarkProps", "render/floraProps", "audio/windSound", "world/hang", "world/mechanisms", "render/draw", "world/terrain", "world/locations", "world/physics", "world/landforms", "world/lake", "world/boat", "core/state", "core/events", "core/input", "core/time", "sprites/player", "sprites/wardrobe", "world/garments", "render/context", "sprites/npcs/jester", "sprites/npcs/sol", "sprites/npcs/elder", "sprites/npcs/nocturnal", "sprites/npcs/dumpster", "sprites/locations/index", "ui/ui", "world/relook", "world/quietSound", "content/looks", "content/dialogues", "world/lore", "content/worldmap_db", "world/threads", "ui/askbox", "world/clauses", "render/weather", "world/noonAct", "ui/inventory", "core/save", "core/playerRef", "render/metaFx", "ui/lorepopup", "terminal/terminal", "ui/shop", "world/street", "ui/worldmap", "audio/crackle", "world/stillFrame", "render/doorCut", "audio/audio", "world/beyond", "ui/editor", "ui/liaison", "sprites/streetSign", "world/disc", "content/ulitsa_db", "render/ground", "render/things", "world/finds", "render/findProps", "world/ensembles", "render/ensembleProps", "world/aftermath", "content/aftermath", "render/aftermathProps", "world/town", "render/townProps", "render/castle", "render/archlife", "render/archbake", "ui/stream", "render/archground", "render/archlights", "world/edges", "audio/zoneAmbient", "world/wandering", "world/inscriptions", "world/idle", "world/stage", "render/stage", "world/whisper", "world/heard", "render/particles", "render/puddles", "render/atmosphere", "ui/cursor", "world/pets", "world/ravens", "world/eyes", "world/silentCat", "core/sessionMemory", "world/useActions", "world/brainrot", "render/feedPanels", "world/feedPull", "world/placeStamp", "world/attention", "world/ending", "world/monsters", "world/potemkin", "world/opis", "render/quiet", "world/underside", "world/mossway", "world/townWell", "render/underside", "content/underside", "net/net", "render/net", "world/names", "world/stands", "ui/netui", "world/house", "render/house", "render/wakefx", "world/pithosLie", "world/climbOut", "render/mindfx", "world/dispatch", "world/thread", "world/folk", "world/jesterFire", "world/edgeJester", "world/edgeBarrier", "world/folkResidents", "ui/dispatchStrip", "content/dispatch_scenes", "ui/title", "assets/loader"], function (exports_239, context_239) {
     "use strict";
-    var scaler_js_27, layers_js_3, camera_js_1, lighting_js_1, beams_js_2, postfx_js_1, ink_js_2, plate_js_3, lofi_js_1, toxic_js_2, stumble_js_1, gait_js_2, prefs_js_10, geiger_js_1, wind_js_28, surface_js_3, grass_js_2, bunting_js_1, moonthread_js_1, haze_js_3, shadows_js_1, sky_js_20, redNoon_js_12, pen_js_1, etch_js_1, relief_js_18, fireRing_js_1, arteries_js_18, arteryProps_js_1, flora_js_5, fields_js_7, landmarks_js_4, landmarkProps_js_1, floraProps_js_1, windSound_js_1, hang_js_14, mechanisms_js_6, draw_js_13, terrain_js_5, locations_js_8, physics_js_4, landforms_js_3, lake_js_10, boat_js_1, state_js_9, events_js_8, input_js_2, time_js_53, player_js_4, wardrobe_js_4, garments_js_2, context_js_21, jester_js_2, sol_js_1, elder_js_1, nocturnal_js_1, dumpster_js_1, locSprites, ui_js_2, relook_js_4, quietSound_js_1, looks_js_4, dialogues_js_2, lore_js_4, worldmap_db_js_2, threads_js_2, askbox_js_1, clauses_js_5, weather_js_4, redNoon_js_13, noonAct_js_3, inventory_js_1, save_js_1, playerRef_js_8, metaFx_js_2, lorepopup_js_1, terminal_js_1, shop_js_1, street_js_3, worldmap_js_1, crackle_js_1, stillFrame_js_1, doorCut_js_1, audio_js_13, beyond_js_2, editor_js_1, liaison_js_1, streetSign_js_1, disc_js_69, ulitsa_db_js_18, ground_js_3, things_js_8, finds_js_4, findProps_js_1, ensembles_js_3, ensembleProps_js_1, aftermath_js_8, aftermath_js_9, aftermathProps_js_1, town_js_5, townProps_js_1, castle_js_1, archlife_js_1, archbake_js_1, stream_js_2, archground_js_1, archlights_js_1, edges_js_2, zoneAmbient_js_1, wandering_js_1, inscriptions_js_5, idle_js_2, stage_js_3, stage_js_4, whisper_js_7, heard_js_1, particles_js_3, puddles_js_1, atmosphere_js_1, weather_js_5, cursor_js_1, pets_js_1, ravens_js_2, eyes_js_2, silentCat_js_1, sessionMemory_js_5, useActions_js_10, brainrot_js_2, feedPanels_js_1, feedPull_js_2, placeStamp_js_6, attention_js_4, ending_js_1, monsters_js_1, potemkin_js_7, opis_js_2, quiet_js_1, underside_js_5, mossway_js_3, townWell_js_2, underside_js_6, underside_js_7, net_js_3, net_js_4, names_js_6, stands_js_4, netui_js_1, house_js_2, house_js_3, wakefx_js_1, pithosLie_js_1, climbOut_js_1, mindfx_js_1, dispatch_js_4, thread_js_2, folk_js_3, jesterFire_js_3, jester_js_3, edgeJester_js_1, edgeBarrier_js_1, folkResidents_js_2, dispatchStrip_js_1, dispatch_scenes_js_3, mainCanvas, grounded, MUTE_ATTEND, prefs_js_11, audio_js_14, title_js_1, loader_js_3, player, flags, sessionAge, shiftCfg, savedData, wokeOnce, lockHintAt, FIRE, NO_HOUSE, houseKeep, boatTold, BOAT_LINES, pithosIn, pithosMenuWait, logSeated, stageKeep, stageQuiet, stageArmed, stageShut, stageEar, lookClick, NO_STILL, NO_CUT, houseShift, time_js_54, FLAT, GROUND, INSIDE, insideHost, LIGHTS, casterOf, maskPass, heroCasters, LOW, FLATLM, warmSpots, fireLocS, npcDrawFn, jesterFirstTalk, NO_PLATE, NO_GRASS, NO_SHADOW, NO_CASTLE, stormTest, lookingAtWorld, ACT_HOST, GAZE_R, quietGazeId, LANDMARKS, DEBUG_HUD, SMOOTH, lastCrackFrame, lastLightning, FADE_HALF, teleportFade, loopBand, surfaceLights, surfName, stumbling, fireLoc, STEP, SLACK, MAX_STEPS, lastNow, acc, PERF, PF, BOOT_MS, quietStart, WAKE_FULL, WAKE_SHORT, wakeUp, entryDone, entryEnter, LOOK_PAUSE, STUCK_T, lookWait, stuckT, HAND, noonPaper, QUIET, quietHeard, quietLast, UNDER_PLACES, placeBelow, cap, SKY_TAG, WALK_GATES, DEV;
+    var scaler_js_27, layers_js_3, camera_js_1, lighting_js_1, beams_js_2, postfx_js_1, ink_js_2, plate_js_3, lofi_js_1, toxic_js_2, stumble_js_1, gait_js_2, prefs_js_10, geiger_js_1, wind_js_28, surface_js_3, grass_js_2, bunting_js_1, moonthread_js_1, haze_js_3, shadows_js_1, sky_js_21, redNoon_js_12, pen_js_1, etch_js_1, relief_js_18, fireRing_js_1, arteries_js_18, arteryProps_js_1, flora_js_5, fields_js_7, landmarks_js_4, landmarkProps_js_1, floraProps_js_1, windSound_js_1, hang_js_14, mechanisms_js_6, draw_js_13, terrain_js_5, locations_js_8, physics_js_4, landforms_js_3, lake_js_10, boat_js_1, state_js_9, events_js_8, input_js_2, time_js_53, player_js_4, wardrobe_js_4, garments_js_2, context_js_21, jester_js_2, sol_js_1, elder_js_1, nocturnal_js_1, dumpster_js_1, locSprites, ui_js_2, relook_js_4, quietSound_js_1, looks_js_4, dialogues_js_2, lore_js_4, worldmap_db_js_2, threads_js_2, askbox_js_1, clauses_js_5, weather_js_4, redNoon_js_13, noonAct_js_3, inventory_js_1, save_js_1, playerRef_js_8, metaFx_js_2, lorepopup_js_1, terminal_js_1, shop_js_1, street_js_3, worldmap_js_1, crackle_js_1, stillFrame_js_1, doorCut_js_1, audio_js_13, beyond_js_2, editor_js_1, liaison_js_1, streetSign_js_1, disc_js_69, ulitsa_db_js_18, ground_js_3, things_js_8, finds_js_4, findProps_js_1, ensembles_js_3, ensembleProps_js_1, aftermath_js_8, aftermath_js_9, aftermathProps_js_1, town_js_5, townProps_js_1, castle_js_1, archlife_js_1, archbake_js_1, stream_js_2, archground_js_1, archlights_js_1, edges_js_2, zoneAmbient_js_1, wandering_js_1, inscriptions_js_5, idle_js_2, stage_js_3, stage_js_4, whisper_js_7, heard_js_1, particles_js_3, puddles_js_1, atmosphere_js_1, weather_js_5, cursor_js_1, pets_js_1, ravens_js_2, eyes_js_2, silentCat_js_1, sessionMemory_js_5, useActions_js_10, brainrot_js_2, feedPanels_js_1, feedPull_js_2, placeStamp_js_6, attention_js_4, ending_js_1, monsters_js_1, potemkin_js_7, opis_js_2, quiet_js_1, underside_js_5, mossway_js_3, townWell_js_2, underside_js_6, underside_js_7, net_js_3, net_js_4, names_js_6, stands_js_4, netui_js_1, house_js_2, house_js_3, wakefx_js_1, pithosLie_js_1, climbOut_js_1, mindfx_js_1, dispatch_js_4, thread_js_2, folk_js_3, jesterFire_js_3, jester_js_3, edgeJester_js_1, edgeBarrier_js_1, folkResidents_js_2, dispatchStrip_js_1, dispatch_scenes_js_3, mainCanvas, grounded, MUTE_ATTEND, prefs_js_11, audio_js_14, title_js_1, loader_js_3, player, flags, sessionAge, shiftCfg, savedData, wokeOnce, lockHintAt, FIRE, NO_HOUSE, houseKeep, boatTold, BOAT_LINES, pithosIn, pithosMenuWait, logSeated, stageKeep, stageQuiet, stageArmed, stageShut, stageEar, lookClick, NO_STILL, NO_CUT, houseShift, time_js_54, FLAT, GROUND, INSIDE, insideHost, LIGHTS, casterOf, maskPass, heroCasters, LOW, FLATLM, warmSpots, fireLocS, npcDrawFn, jesterFirstTalk, NO_PLATE, NO_GRASS, NO_SHADOW, NO_CASTLE, stormTest, lookingAtWorld, ACT_HOST, GAZE_R, quietGazeId, LANDMARKS, DEBUG_HUD, SMOOTH, lastCrackFrame, lastLightning, FADE_HALF, teleportFade, loopBand, surfaceLights, surfName, stumbling, fireLoc, STEP, SLACK, MAX_STEPS, lastNow, acc, PERF, PF, BOOT_MS, quietStart, WAKE_FULL, WAKE_SHORT, wakeUp, entryDone, entryEnter, LOOK_PAUSE, STUCK_T, lookWait, stuckT, HAND, noonPaper, QUIET, quietHeard, quietLast, UNDER_PLACES, placeBelow, cap, SKY_TAG, WALK_GATES, DEV;
     var __moduleName = context_239 && context_239.id;
     // клетка «кольцо:сторона» для плана местности; в городке, огне и за краем — нет
     function walkedKey(loc) { const p = placeStamp_js_6.placeOf(loc); return p && p.ring >= 1 && p.ring <= ulitsa_db_js_18.SEGMENTS.length ? ulitsa_db_js_18.SEGMENTS[p.ring - 1].id + ':' + p.side : null; }
@@ -85186,7 +85306,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             // из-под земли сохраняемся там, где спустился: заново спуститься — два шага
             player: house_js_2.house.active ? house_js_2.doorOutside() : stage_js_3.stage.active ? { x: stage_js_3.DOOR.x, y: stage_js_3.DOOR.y } : underside_js_5.under.active && underside_js_5.under.ret ? { x: underside_js_5.under.ret.x, y: underside_js_5.under.ret.y } : climbOut_js_1.climb.on ? { x: climbOut_js_1.climb.end.x, y: climbOut_js_1.climb.end.y } : pithosLie_js_1.lie.on && pithosLie_js_1.lie.loc ? pithosLie_js_1.standOf(pithosLie_js_1.lie.loc) : boat_js_1.boat.ride && lake_js_10.PIERS[boat_js_1.boat.ride.from] ? { ...lake_js_10.PIERS[boat_js_1.boat.ride.from].stand } : { x: player.x, y: player.y }, off: disc_js_69.OFF, geo: disc_js_69.GEO, ws: disc_js_69.RING_WS,
             talkedTo: Array.from(flags.talkedTo),
-            clock: sky_js_20.worldClock(time_js_54.t),
+            clock: sky_js_21.worldClock(time_js_54.t),
             mail: threads_js_2.saveMail(),
             clauses: clauses_js_5.saveClauses(),
             noon: redNoon_js_13.saveNoon(),
@@ -85256,7 +85376,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         player.visor = false;
         whisper_js_7.clear(); // шёпот улицы остался на улице
         redNoon_js_12.muteRedNoon(true);
-        lighting_js_1.lighting.sources = house_js_2.houseLights(player.x + 7, player.y + 10, sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t)));
+        lighting_js_1.lighting.sources = house_js_2.houseLights(player.x + 7, player.y + 10, sky_js_21.skyAt(sky_js_21.phaseAt(time_js_54.t)));
     }
     function rideBoat(loc, alt = false) {
         const to = alt ? loc.altTo : loc.boatTo;
@@ -85348,13 +85468,13 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         player.face = 'S';
         player.sitBack = false;
         whisper_js_7.clear(); // шёпот улицы остался на улице
-        stage_js_3.stage.dust = sky_js_20.dayIndex(time_js_54.t);
+        stage_js_3.stage.dust = sky_js_21.dayIndex(time_js_54.t);
         relook_js_4.forgetTag('theater', 'stage'); // пыль у трещины стёрта — до утра мира (повторный осмотр)
         stageEar = -1;
         stageShut = 0;
         lookClick = null;
         if (stage_js_3.enterStage()) { // новый приход: что он сыграет, решено при посадке
-            const m = stage_js_3.stage.n <= 1 ? 2 : 1, today = sky_js_20.dayIndex(time_js_54.t);
+            const m = stage_js_3.stage.n <= 1 ? 2 : 1, today = sky_js_21.dayIndex(time_js_54.t);
             const boards = stage_js_3.takeBackdrops(m).map(id => { const l = locations_js_8.locationById[id], st = l ? opis_js_2.opisState(l, today) : null; return { id, solid: !!(st && st.mine) }; });
             stage_js_3.stage.ev = stage_js_3.planVisit(stage_js_3.stage.n, heard_js_1.takeThoughts(m), boards);
         }
@@ -85480,7 +85600,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
     }
     // клик в доме: к вещи — до места у неё, из комнаты в сени — через проём
     function walkHouse(gx, gy, at = null) {
-        const th = at || physics_js_4.findLocationAt(gx, gy, house_js_2.houseThings(!sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t)).sun), 4);
+        const th = at || physics_js_4.findLocationAt(gx, gy, house_js_2.houseThings(!sky_js_21.skyAt(sky_js_21.phaseAt(time_js_54.t)).sun), 4);
         const path = th ? house_js_2.houseRoute(player.x + 6, player.y + 23, th.at[0], th.at[1]) : house_js_2.houseRoute(player.x + 6, player.y + 23, gx, gy);
         if (!path.length)
             return;
@@ -85640,7 +85760,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
     // вдвое), сила дня (низкое солнце — резче; у горизонта гаснет), сила луны, нажим пера.
     // Красный полдень — час без теней: штрих теряет свет вместе с тенями
     function groundLight() {
-        const p = sky_js_20.phaseAt(time_js_54.t), sk = sky_js_20.skyAt(p), sh = sky_js_20.shadowAt(p), fade = 1 - redNoon_js_12.redNoon.k;
+        const p = sky_js_21.phaseAt(time_js_54.t), sk = sky_js_21.skyAt(p), sh = sky_js_21.shadowAt(p), fade = 1 - redNoon_js_12.redNoon.k;
         let day = 0;
         if (sk.sun) {
             const e = sk.sun.elev, k = Math.min(1, e / 0.12);
@@ -85687,7 +85807,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         ink_js_2.ink.drawMoon(bgCtx, { x: camX, y: camY });
         atmosphere_js_1.drawSmokeClouds(bgCtx, { x: camX, y: camY });
         // темнота 0 днём … 1 глубокой ночью: ею живут огонёк странника, ночное зрение и луч из окна
-        const dark = Math.max(0, Math.min(1, (0.82 - sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t)).light) / 0.42));
+        const dark = Math.max(0, Math.min(1, (0.82 - sky_js_21.skyAt(sky_js_21.phaseAt(time_js_54.t)).light) / 0.42));
         const beamsNow = dark > 0.05 ? beams_js_2.beamsInView(camX, camY, vw, vh) : [];
         // ── WORLD: locations + player ──
         worldCtx.save();
@@ -85704,8 +85824,8 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         if (!NO_GRASS)
             grass_js_2.drawGrass(worldCtx, { x: camX, y: camY }, player); // трава гнётся по ветру и расступается
         if (!NO_SHADOW) { // тени по времени суток и от костра
-            const sk = sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t)), fade = 1 - redNoon_js_12.redNoon.k; // красный полдень — час без теней
-            const sun = sky_js_20.shadowAt(sky_js_20.phaseAt(time_js_54.t)), fs = fireShadow(sk, camX, camY, vw, vh);
+            const sk = sky_js_21.skyAt(sky_js_21.phaseAt(time_js_54.t)), fade = 1 - redNoon_js_12.redNoon.k; // красный полдень — час без теней
+            const sun = sky_js_21.shadowAt(sky_js_21.phaseAt(time_js_54.t)), fs = fireShadow(sk, camX, camY, vw, vh);
             sun.a *= fade;
             sun.wash *= fade;
             if (fs) {
@@ -85876,7 +85996,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         // Readability floor: night was 0.28 (28% brightness through the
         // multiply layer) — dramatic on a desk, near-black on a phone in
         // daylight. 0.40 keeps lamps/campfire meaningful but terrain legible.
-        const ambient = sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t)).light; // сутки по канону: 0.40 ночь … 0.82 полдень
+        const ambient = sky_js_21.skyAt(sky_js_21.phaseAt(time_js_54.t)).light; // сутки по канону: 0.40 ночь … 0.82 полдень
         const lit = lighting_js_1.lighting.sources, theirs = net_js_4.otherLights('surface', camX, camY, vw, vh); // чужие огоньки — только на этот кадр
         if (theirs.length)
             lighting_js_1.lighting.sources = lit.concat(theirs);
@@ -85992,7 +86112,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         hang_js_14.stepHangs(player); // подвесы: колокола, вывески, плита на кране
         mechanisms_js_6.stepMechs(); // механизмы: флюгер, ветряк, маховик, ворот
         townWell_js_2.stepTownWell(player); // колодец у площади: мимо прошёл — ворот поскрипел
-        mossway_js_3.stepMossway(player, sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t)).moon > 0.5, sky_js_20.dayIndex(time_js_54.t), free); // пифос ночью шепчет тому, кто задержался
+        mossway_js_3.stepMossway(player, sky_js_21.skyAt(sky_js_21.phaseAt(time_js_54.t)).moon > 0.5, sky_js_21.dayIndex(time_js_54.t), free); // пифос ночью шепчет тому, кто задержался
         // за кольцом, на северной равнине: позёмка растра метёт и бормочет; неподвижный взгляд собирает кадр
         // …и если рядом кто-то смотрит из-под ладони туда же — черта видна двоим и держится
         beyond_js_2.beyond.step(player.x + 6, player.y + 23, player.moving, !state_js_9.state.is('game'), beyond_js_2.beyond.visor && net_js_3.lookingNear(player.x + 6, player.y + 23));
@@ -86018,7 +86138,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             lorepopup_js_1.showLore(beyond_js_2.beyond.say);
             beyond_js_2.beyond.say = null;
         }
-        if (underside_js_5.under.shadow && sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t)).sun)
+        if (underside_js_5.under.shadow && sky_js_21.skyAt(sky_js_21.phaseAt(time_js_54.t)).sun)
             underside_js_5.under.shadow = false; // тень цветка держится до первого дневного света
         castle_js_1.stepCastle(!player.moving && town_js_5.onBridge(player.x + 6, player.y + 23), !free); // кто стоит на мосту, тому туман расходится; за бумагой — ждёт
         silentCat_js_1.stepCats(player, locations_js_8.locations, free); // кот: пугается бегущего, к стоящему идёт греться; спрашивает смотрящего на мир
@@ -86029,9 +86149,9 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             ravens_js_2.ravenNews.say = null;
         } // дошёл до стаи: что в клювах
         puddles_js_1.stepPuddles(player, surfName, weather_js_5.weather, { x: camX, y: camY, vw: scaler_js_27.scaler.vw, vh: scaler_js_27.scaler.vh }, locations_js_8.locations);
-        pen_js_1.setPress(pen_js_1.pressAt(sky_js_20.phaseAt(time_js_54.t))); // перо: к ночи исписалось, на рассвете обмакнули
+        pen_js_1.setPress(pen_js_1.pressAt(sky_js_21.phaseAt(time_js_54.t))); // перо: к ночи исписалось, на рассвете обмакнули
         // красный полдень: очень редкий, около полудня; юг (у него киноварь всегда) почти не видит его глазом
-        redNoon_js_12.stepRedNoon(time_js_54.t, sky_js_20.phaseAt(time_js_54.t), sky_js_20.dayIndex(time_js_54.t));
+        redNoon_js_12.stepRedNoon(time_js_54.t, sky_js_21.phaseAt(time_js_54.t), sky_js_21.dayIndex(time_js_54.t));
         noonAct_js_3.stepActs(actBoardSeen(camX, camY)); // акт о полдне вешают, пока доска канцелярии вне кадра
         {
             const sx = player.x + 6, sy = player.y + 24, ds = sy - disc_js_69.TOWN.y1;
@@ -86465,8 +86585,8 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         const camX = camera_js_1.camera.ix, camY = camera_js_1.camera.iy;
         wind_js_28.wind.update('clear', 0, 0, true);
         windSound_js_1.updateWindSound(0.02);
-        pen_js_1.setPress(pen_js_1.pressAt(sky_js_20.phaseAt(time_js_54.t)));
-        redNoon_js_12.stepRedNoon(time_js_54.t, sky_js_20.phaseAt(time_js_54.t), sky_js_20.dayIndex(time_js_54.t));
+        pen_js_1.setPress(pen_js_1.pressAt(sky_js_21.phaseAt(time_js_54.t)));
+        redNoon_js_12.stepRedNoon(time_js_54.t, sky_js_21.phaseAt(time_js_54.t), sky_js_21.dayIndex(time_js_54.t));
         noonAct_js_3.stepActs(false);
         ink_js_2.ink.noon(redNoon_js_12.redNoon.k);
         ink_js_2.ink.sky(false);
@@ -86545,8 +86665,8 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         const camX = camera_js_1.camera.ix, camY = camera_js_1.camera.iy;
         wind_js_28.wind.update('clear', 0, 0, true);
         windSound_js_1.updateWindSound(0.02);
-        pen_js_1.setPress(pen_js_1.pressAt(sky_js_20.phaseAt(time_js_54.t)));
-        redNoon_js_12.stepRedNoon(time_js_54.t, sky_js_20.phaseAt(time_js_54.t), sky_js_20.dayIndex(time_js_54.t));
+        pen_js_1.setPress(pen_js_1.pressAt(sky_js_21.phaseAt(time_js_54.t)));
+        redNoon_js_12.stepRedNoon(time_js_54.t, sky_js_21.phaseAt(time_js_54.t), sky_js_21.dayIndex(time_js_54.t));
         noonAct_js_3.stepActs(false);
         ink_js_2.ink.noon(0);
         ink_js_2.ink.sky(false);
@@ -86568,7 +86688,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         player.sit = player.moving ? 0 : (player.sit || 0) + ((house_js_2.house.seated ? 1 : 0) - (player.sit || 0)) * 0.12;
         player.visor = false;
         whisper_js_7.stepWhisper();
-        lighting_js_1.lighting.sources = house_js_2.houseLights(player.x + 7, player.y + 10, sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t)));
+        lighting_js_1.lighting.sources = house_js_2.houseLights(player.x + 7, player.y + 10, sky_js_21.skyAt(sky_js_21.phaseAt(time_js_54.t)));
         lighting_js_1.lightParticles.update({ x: camX, y: camY }, lighting_js_1.lighting.sources);
         metaFx_js_2.dyingPixels.update();
         metaFx_js_2.screenMoss.update(player.moving, !lookingAtWorld()); // за бумагой мох ждёт
@@ -86578,8 +86698,8 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         const camX = camera_js_1.camera.ix, camY = camera_js_1.camera.iy;
         wind_js_28.wind.update('clear', 0, 0, true); // сквозняк вместо ветра
         windSound_js_1.updateWindSound(0.04);
-        pen_js_1.setPress(pen_js_1.pressAt(sky_js_20.phaseAt(time_js_54.t))); // перо устаёт по-прежнему: оно не от неба
-        redNoon_js_12.stepRedNoon(time_js_54.t, sky_js_20.phaseAt(time_js_54.t), sky_js_20.dayIndex(time_js_54.t));
+        pen_js_1.setPress(pen_js_1.pressAt(sky_js_21.phaseAt(time_js_54.t))); // перо устаёт по-прежнему: оно не от неба
+        redNoon_js_12.stepRedNoon(time_js_54.t, sky_js_21.phaseAt(time_js_54.t), sky_js_21.dayIndex(time_js_54.t));
         noonAct_js_3.stepActs(false);
         ink_js_2.ink.noon(0);
         ink_js_2.ink.sky(false);
@@ -86650,7 +86770,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         if (underside_js_5.under.pourSnd)
             audio_js_13.playPour(); // кипяток — в гранёный стакан
         underside_js_6.stepUnderLife(player);
-        const skyNow = sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t)); // из сухой цистерны нилометра видно небо
+        const skyNow = sky_js_21.skyAt(sky_js_21.phaseAt(time_js_54.t)); // из сухой цистерны нилометра видно небо
         lighting_js_1.lighting.sources = underside_js_5.underLights(player.x + 7, player.y + 10, { day: skyNow.sun ? Math.min(1, 0.3 + skyNow.sun.elev) : 0, moon: skyNow.moon });
         lighting_js_1.lightParticles.update({ x: camX, y: camY }, lighting_js_1.lighting.sources);
         metaFx_js_2.dyingPixels.update();
@@ -86661,7 +86781,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         layers_js_3.layers.clearAll();
         const bgCtx = layers_js_3.layers.ctx('bg'), worldCtx = layers_js_3.layers.ctx('world'), lightCtx = layers_js_3.layers.ctx('light');
         const fxCtx = layers_js_3.layers.ctx('fx'), uiCtx = layers_js_3.layers.ctx('ui'), postCtx = layers_js_3.layers.ctx('post');
-        const camX = camera_js_1.camera.ix, camY = camera_js_1.camera.iy, sky = sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t));
+        const camX = camera_js_1.camera.ix, camY = camera_js_1.camera.iy, sky = sky_js_21.skyAt(sky_js_21.phaseAt(time_js_54.t));
         bgCtx.fillStyle = '#0D0B0A';
         bgCtx.fillRect(0, 0, vw, vh);
         worldCtx.save();
@@ -86692,7 +86812,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         layers_js_3.layers.clearAll();
         const bgCtx = layers_js_3.layers.ctx('bg'), worldCtx = layers_js_3.layers.ctx('world'), lightCtx = layers_js_3.layers.ctx('light');
         const fxCtx = layers_js_3.layers.ctx('fx'), uiCtx = layers_js_3.layers.ctx('ui'), postCtx = layers_js_3.layers.ctx('post');
-        const camX = camera_js_1.camera.ix, camY = camera_js_1.camera.iy, sky = sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t));
+        const camX = camera_js_1.camera.ix, camY = camera_js_1.camera.iy, sky = sky_js_21.skyAt(sky_js_21.phaseAt(time_js_54.t));
         bgCtx.fillStyle = '#0D0B0A';
         bgCtx.fillRect(0, 0, vw, vh);
         worldCtx.save();
@@ -87237,11 +87357,11 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         dispatchStrip_js_1.stepDispatchStrip();
         if (clauses_js_5.stepClauses(player, !redNoon_js_12.redNoon.active && !brainrot_js_2.inLoop()))
             saveNow(); // «Последний пункт»: строка на ходу; сказанная правда (жребий, погода) — сразу в сохранение
-        whisper_js_7.check(player, locations_js_8.locations, sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t)).moon > 0.5 ? litAt : null); // ночью — только у света
+        whisper_js_7.check(player, locations_js_8.locations, sky_js_21.skyAt(sky_js_21.phaseAt(time_js_54.t)).moon > 0.5 ? litAt : null); // ночью — только у света
         // будка с телефоном возвращает сказанное вернувшемуся (world/aftermath.js): шёпот по случаю; ночью — как все, только у света
         {
             const w = aftermath_js_8.phoneReturn(player, player.still === true && !player.moving);
-            if (w && (sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t)).moon <= 0.5 || litAt(w.x, w.y + 10)) && whisper_js_7.sayAt(w.text, w.x, w.y))
+            if (w && (sky_js_21.skyAt(sky_js_21.phaseAt(time_js_54.t)).moon <= 0.5 || litAt(w.x, w.y + 10)) && whisper_js_7.sayAt(w.text, w.x, w.y))
                 aftermath_js_8.phoneAnswered();
         }
         particles_js_3.update();
@@ -87457,7 +87577,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             } // вплотную к двум — меньшая: табличка важнее дома
         };
         if (house_js_2.house.active)
-            for (const th of house_js_2.houseThings(!sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t)).sun))
+            for (const th of house_js_2.houseThings(!sky_js_21.skyAt(sky_js_21.phaseAt(time_js_54.t)).sun))
                 take(th, reach(th, th.at[0], th.at[1]), 'house');
         else if (underside_js_5.under.active)
             for (const th of underside_js_5.thingsNow())
@@ -87517,7 +87637,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
     }
     function lookTags() {
         const tags = new Set();
-        const sky = sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t));
+        const sky = sky_js_21.skyAt(sky_js_21.phaseAt(time_js_54.t));
         if (SKY_TAG[sky.name])
             tags.add(SKY_TAG[sky.name]);
         if (weather_js_5.weather.intensity > 0.3 && weather_js_5.weather.state === 'toxicRain')
@@ -87526,7 +87646,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             tags.add('sand');
         if (wind_js_28.wind.s > 0.45)
             tags.add('wind');
-        if (stage_js_3.stage.dust === sky_js_20.dayIndex(time_js_54.t))
+        if (stage_js_3.stage.dust === sky_js_21.dayIndex(time_js_54.t))
             tags.add('stage'); // сегодня сидел на сцене театра — пыль у трещины стёрта
         return tags;
     }
@@ -87700,8 +87820,8 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             function (shadows_js_1_1) {
                 shadows_js_1 = shadows_js_1_1;
             },
-            function (sky_js_20_1) {
-                sky_js_20 = sky_js_20_1;
+            function (sky_js_21_1) {
+                sky_js_21 = sky_js_21_1;
             },
             function (redNoon_js_12_1) {
                 redNoon_js_12 = redNoon_js_12_1;
@@ -88284,7 +88404,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
                 if (savedData.wardrobe)
                     garments_js_2.loadWardrobe(savedData.wardrobe);
                 if (savedData.clock != null)
-                    sky_js_20.setWorldClock(savedData.clock);
+                    sky_js_21.setWorldClock(savedData.clock);
                 if (savedData.mail)
                     threads_js_2.loadMail(savedData.mail); // окно «до востребования»: выдано ли, книга запросов   // сутки и час — с того места, где ушёл
                 // «Последний пункт»: подписанное и карман; жребий полудня и погода — чтобы сказанное не солгало после перезагрузки
@@ -88952,6 +89072,11 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
                 // будка с телефоном (слой «после четырёх»): снять трубку и сказать — слова остаются у будки и шепчутся потом
                 if (actionKey === 'phone_say') {
                     askbox_js_1.ask({ prompt: aftermath_js_9.PHONE.ask, ok: aftermath_js_9.PHONE.ok, max: 60, numeric: false }).then(v => { const kept = v ? aftermath_js_8.sayToPhone(v) : false; ui_js_2.showLook({ name: aftermath_js_9.PHONE.title, look: kept ? aftermath_js_9.PHONE.said : aftermath_js_9.PHONE.silent }); saveNow(); });
+                    return;
+                }
+                // ящик военной игры: бросить кубик — число выпадает настоящее, строки в таблице под него нет
+                if (actionKey === 'dice_roll') {
+                    ui_js_2.showLook({ name: aftermath_js_9.DICE.title, look: aftermath_js_9.diceText(1 + Math.floor(Math.random() * 6)) });
                     return;
                 }
                 if (actionKey === 'house_exit') {

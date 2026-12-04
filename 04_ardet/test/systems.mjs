@@ -7295,7 +7295,7 @@ setCtx(ctx);
   test('после четырёх · наполнение: у будки — дело «снять трубку»; сказанное остаётся у будки (три последние строки), шепчется по кругу со своей и идёт в сохранение', () => {
     const ph = places.find(l => l.id === 'am_phone');
     eq(ph.useAction, 'phone_say'); assert(/СНЯТЬ ТРУБКУ/.test(ph.useLabel), 'дело не подписано');
-    eq(Object.keys(AC.AFTERMATH_USE).join(), 'am_phone,am_door', 'дел у слоя — не два');
+    assert(AC.AFTERMATH_USE.am_phone && Object.keys(AC.AFTERMATH_USE).every(id => SPEAK.includes(id)), 'дело дано молчащей вещи или потеряно у будки');
     assert(AC.PHONE.said.length > 40 && AC.PHONE.silent.length > 40 && /Счёт не выставлен/.test(AC.PHONE.said), 'слова дела потеряны');
     assert(RLK.RELOOKS.am_phone.some(v => (v.if || []).join() === 'used') && RLK.RELOOKS.am_phone.some(v => !v.if), 'будка: нет подробности после снятой трубки');
     assert(typeof WH.setWhisperSource === 'function' && WH.WHISPERS.am_phone, 'будке нечем шептать');
@@ -7440,6 +7440,54 @@ setCtx(ctx);
     const hq = HG2.hang('quilt:500:700', 500, 673, 24, {});
     HG2.tipOf(hq).x += 5;
     assert(shot('am_quilt', 0).join(';') !== q0, 'полотнище не относит');
+    HG2._reset();
+  });
+
+  // ── наполнение линии войны ──
+  const SKY2 = await imp('world/sky.js');
+  test('после четырёх · война: строки за приход — из документов; у ящика дело «бросить кубик» — число настоящее, строки в таблице нет', () => {
+    const R = RLK.RELOOKS, all3 = id => R[id].map(v => v.text).join('\n');
+    assert(/просить своих убитых/.test(all3('am_trophy')) && /признавали поражение/.test(all3('am_trophy')), 'трофей: строка потеряна');
+    assert(/«ПОБЕДА», имя начальника, «ОЙ»/.test(all3('am_sling')) && /«ВЫУЧИ УРОК»/.test(all3('am_sling')), 'пуля: слова потеряны');
+    assert(/овцу, быка, осла, корову, козу и свинью/.test(all3('am_truce')) && /если он без оружия/.test(all3('am_truce')), 'перемирие: список собора потерян');
+    assert(/четыре года, в двух городах/.test(all3('am_oblivion')) && /сто девять/.test(all3('am_oblivion')), 'забвение: числа съезда потеряны');
+    assert(/их пять/.test(all3('am_wargame')) && /считают очками/.test(all3('am_wargame')) && /посредник/.test(all3('am_wargame')), 'ящик: правила потеряны');
+    assert(/как ручей/.test(all3('am_balls')) && /на одном месте/.test(all3('am_balls')), 'ядра: письмо или место аппарата потеряны');
+    assert(/северных и северо-восточных сторонах/.test(all3('am_stencil')) && /в шестьдесят втором году/.test(all3('am_stencil')), 'надпись: стороны или год потеряны');
+    for (const id of ['am_trophy', 'am_sling', 'am_truce', 'am_oblivion', 'am_wargame', 'am_balls', 'am_stencil']) for (const v of R[id]) {
+      assert(v.text.length < 200, `${id}: подробность длинна (${v.text.length})`);
+      assert(!/всадник|апокалип/i.test(v.text) && !/фентон|fenton|рейсвиц|мюффлинг|дудин/i.test(v.text), `${id}: назван слой или человек`);
+    }
+    const w = places.find(l => l.id === 'am_wargame');
+    eq(w.useAction, 'dice_roll'); assert(/БРОСИТЬ КУБИК/.test(w.useLabel), 'дело ящика не подписано');
+    eq(UI.menuActions(w).join(), 'look,use');
+    eq(AC.DICE.faces.length, 6); assert(AC.DICE.text.includes('{n}'), 'в словах броска нет места для числа');
+    for (let n = 1; n <= 6; n++) { const t3 = AC.diceText(n); assert(t3.includes(`Выпало: ${AC.DICE.faces[n - 1]}.`) && !t3.includes('{n}'), `бросок ${n} не назван`); }
+    assert(/Войск у тебя нет/.test(AC.diceText(3)) && /бросает посредник/.test(AC.diceText(3)), 'бросок: строка потеряна');
+    eq(UA.useTexts.dice_roll.title, 'КУБИК'); eq(UA.useTexts.dice_roll.text, AC.diceText(1));
+    RLW._resetRelook();
+    RLW.noteLook('am_wargame'); RLW.noteUse('am_wargame'); RLW.noteLook('am_wargame');
+    assert(/Кубик лежит на карте/.test(RLW.relookText('am_wargame', new Set())), 'после броска осмотр — не о кубике');
+    RLW._resetRelook();
+  });
+  test('после четырёх · война: ядра стоят в двух видах, как два снимка, — через сутки; надпись подновляют раз в трое суток; ремень и печати висят', () => {
+    const D = SKY2.DAY_LEN, shot = (fn, tt) => { const log = []; const c = new Proxy({}, { get(o, k) { return k === 'fillRect' ? (...a) => log.push(a.join()) : o[k]; }, set(o, k, v) { o[k] = v; return true; } }); fn(c, 500, 700, tt); return log; };
+    for (const id of ['am_trophy', 'am_oblivion', 'am_balls', 'am_stencil']) assert(AS.AFTER[id].live === true, `${id}: нарисовано намертво`);
+    for (const id of ['am_sling', 'am_truce', 'am_wargame', 'am_shelter']) assert(!AS.AFTER[id].live, `${id}: ожило без причины`);
+    const days = [0, 1, 2, 3, 4, 5].map(d => d * D + 10);
+    for (const tt of days) eq(AS.roadStrewn(tt), SKY2.dayIndex(tt) % 2 === 0, 'ядра на дороге — не по чётным суткам');
+    const on = days.find(tt => AS.roadStrewn(tt)), off = days.find(tt => !AS.roadStrewn(tt));
+    assert(shot(AS.roadBalls, on).length >= 12 * 3, 'в свои сутки ядер на дороге нет');
+    eq(shot(AS.roadBalls, off).length, 0, 'в чужие сутки дорога не пуста');
+    assert(shot(AS.AFTER.am_balls.draw, off).length > shot(AS.AFTER.am_balls.draw, on).length, 'с дороги ядра не вернулись в канаву');
+    for (const tt of days) eq(AS.stencilFresh(tt), SKY2.dayIndex(tt) % 3 === 0, 'надпись свежа не раз в трое суток');
+    const fr = days.find(tt => AS.stencilFresh(tt)), old = days.find(tt => !AS.stencilFresh(tt));
+    assert(shot(AS.AFTER.am_stencil.draw, fr).join(';') !== shot(AS.AFTER.am_stencil.draw, old).join(';'), 'выцветшая надпись не отличается от свежей');
+    const T = AP2.buildAftermathProps().find(t3 => t3.name === 'ядра на дороге');
+    assert(T && T.live && T.float, 'ядра на дороге запечены — второй вид не покажется');
+    HG2._reset();
+    shot(AS.AFTER.am_trophy.draw, 0); shot(AS.AFTER.am_oblivion.draw, 0);
+    eq(HG2._count(), 2, 'ремень или печати не висят');
     HG2._reset();
   });
 

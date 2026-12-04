@@ -14,7 +14,7 @@ const RINGS_DY = [5, 12, 19];                       // круги очереди
 const queueMarks = { name: 'круги на земле', w: 10, h: 20, flat: true,
   draw(c, X, G) { for (const dy of RINGS_DY) queueRing(c, X, G - 20 + dy); } };
 
-const onRoad = { name: 'ядра на дороге', w: 28, h: 16, draw: roadBalls };
+const onRoad = { name: 'ядра на дороге', w: 28, h: 16, draw: roadBalls, live: true };   // в свои сутки (sprites/aftermath.js roadStrewn)
 // лежащее в земле при вещи: что и где (x — середина, gy — нижний край)
 function flatsOf(it) {
   if (it.id === 'am_board') return [[queueMarks, it.x, it.gy + 20]];
@@ -37,7 +37,7 @@ export function buildAftermathProps() {
     byId.set(it.id, T);
     if (it.mute) aftermathThings.push(T);
     for (const [F, fx, fgy] of flatsOf(it)) {
-      const Q = thing({ x: fx, gy: fgy, w: F.w, h: F.h, draw: F.draw, name: F.name, kind: 'find', float: true,
+      const Q = thing({ x: fx, gy: fgy, w: F.w, h: F.h, draw: F.draw, name: F.name, kind: 'find', float: true, live: !!F.live,
         wear: wearOf({ ring: it.ring, side: it.side, d: it.d, seed: it.seed + 1, yard: true }) });
       Q.flat = true;
       aftermathThings.push(Q);

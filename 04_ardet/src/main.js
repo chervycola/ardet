@@ -103,7 +103,7 @@ import { buildFindProps, findThingsIn } from './render/findProps.js';
 import { planEnsembles, buildEnsembles, ensembleRects, inEnsemble } from './world/ensembles.js';
 import { buildEnsembleProps, ensembleThingsIn } from './render/ensembleProps.js';
 import { aftermathRects, aftermathAll, buildAftermathLate, aftermathKeep, sayToPhone, phoneWhisper, phoneReturn, phoneAnswered, savePhone, loadPhone, aftermathAttend } from './world/aftermath.js';
-import { PHONE } from './content/aftermath.js';
+import { PHONE, DICE, diceText } from './content/aftermath.js';
 import { buildAftermathProps, aftermathThingsIn } from './render/aftermathProps.js';
 import { buildTown, onBridge } from './world/town.js';
 import { bridgePieces, townThingsIn } from './render/townProps.js';
@@ -2563,6 +2563,8 @@ events.on('location.use', (loc) => {
     ask({ prompt: PHONE.ask, ok: PHONE.ok, max: 60, numeric: false }).then(v => { const kept = v ? sayToPhone(v) : false; showLook({ name: PHONE.title, look: kept ? PHONE.said : PHONE.silent }); saveNow(); });
     return;
   }
+  // ящик военной игры: бросить кубик — число выпадает настоящее, строки в таблице под него нет
+  if (actionKey === 'dice_roll') { showLook({ name: DICE.title, look: diceText(1 + Math.floor(Math.random() * 6)) }); return; }
   if (actionKey === 'house_exit') { leaveHouse(); return; }   // дом пробуждения: на улицу
   if (actionKey === 'house_enter') { enterHouse(); return; }  // …и обратно, в пустой тёмный дом
   if (actionKey === 'under_up') { goUp(loc); return; }      // изнанка: лестница своей комнаты
