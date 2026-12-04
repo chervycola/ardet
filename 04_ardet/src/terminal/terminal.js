@@ -345,11 +345,18 @@ function exec(cmd) {
     const entry = fileEntry(name);
     if (entry) {
       print(entry.text, entry.color);
+    } else if (freeText && freeText(trimmed)) {
+      // рабочая версия: строка ушла в канцелярию (ui/liaison.js); ответ придёт сюда же
     } else {
       print(`> команда не найдена: ${name}\n> введи help`, '#8b0000');
     }
   }
 }
+// рабочая версия (ui/liaison.js): куда уходит строка, не ставшая командой; и голос канцелярии в окне
+let freeText = null;
+export function setFreeText(fn) { freeText = fn; }
+export function termSay(text) { if (termEl.classList.contains('on')) print('> ' + String(text).replace(/\n/g, '\n> '), '#3fae3f'); }
+export const isTermOpen = () => termEl.classList.contains('on');
 
 export function open() {
   termEl.classList.add('on');

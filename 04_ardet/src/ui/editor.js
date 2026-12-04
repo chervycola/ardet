@@ -129,6 +129,41 @@ export function applyEdits() {
   if (applied) console.log(`[правка] применено правок: ${applied}`);
 }
 
+// ── для связи с канцелярией (ui/liaison.js) ──
+const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+// ключи записей, чей текст стоит на бумаге: по началу и по середине текста записи (страницы режут текст)
+export function keysOf(text) {
+  const t = norm(text);
+  if (t.length < 12) return [];
+  const out = [];
+  for (const it of ensureItems()) {
+    const v = norm(it.get());
+    if (v.length < 12) continue;
+    const head = v.slice(0, 60), mid = v.slice(Math.floor(v.length / 2), Math.floor(v.length / 2) + 60);
+    if (t.includes(head) || (v.length > 160 && t.includes(mid)) || v.includes(t.slice(0, 60))) out.push([it.key, v.length]);
+  }
+  return out.sort((a, b) => b[1] - a[1]).slice(0, 3).map(a => a[0]);
+}
+export function textOf(key) { const it = ensureItems().find(i => i.key === key); return it ? it.get() : null; }
+// принятая правка встаёт в мир сразу; записи ещё нет (новый осмотр, новый файл терминала) — заводится
+export function applyOne(key, text) {
+  let it = ensureItems().find(i => i.key === key);
+  if (!it) {
+    const m = /^(look|term):(.+)$/.exec(key);
+    if (!m) return false;
+    if (m[1] === 'look') { looks[m[2]] = text; attachContent(looks, dialogues); }
+    else termDb[m[2]] = { color: '#8a8d8f', text };
+    items = null;
+    return true;
+  }
+  it.set(text);
+  if (edits[key]) { delete edits[key]; saveEdits(); }          // принято в исходники — своя правка больше не висит поверх
+  return true;
+}
+let onSaved = null, hintKey = null;
+export function onEditSaved(fn) { onSaved = fn; }             // сохранили правку рукой — весть (из щелчка)
+export function setEditorHint(fn) { hintKey = fn; }           // на какой записи открыть редактор
+
 // ── UI ──
 let root = null, listEl = null, editEl = null, current = null, catFilter = '';
 
@@ -172,6 +207,7 @@ function build() {
     edits[current.key].text = t;
     saveEdits();
     renderList();
+    if (onSaved) onSaved({ key: current.key, label: `${current.cat} · ${current.label}`, text: t, orig: current._orig });
   });
   root.querySelector('#txed-revert').addEventListener('click', () => {
     if (!current) return;
@@ -246,11 +282,13 @@ function openItem(it) {
 let open = false;
 export function toggleEditor() { open ? closeEditor() : openEditor(); }
 export function openEditor() {
+  const k = hintKey ? hintKey() : null;     // спросить до паузы: открытая бумага закроется
   build();
   open = true;
   root.classList.add('on');
   state.transition('menu'); // мир на паузе ввода, esc-логика меню
-  renderList();
+  const it = k && ensureItems().find(i => i.key === k);
+  if (it) openItem(it); else renderList();
 }
 export function closeEditor() {
   if (!root) return;

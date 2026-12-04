@@ -80,6 +80,7 @@ function tabId() {
 }
 export function pickTransport(search, tab) {
   if (/[?&]net=off\b/.test(search)) return null;
+  if (typeof window !== 'undefined' && window.ARDET_NET === 'off') return null;   // лист рядом с разговором: чужих адресов площадка не пускает
   if (/[?&]net=local\b/.test(search)) return localTransport(tab);
   if (SUPABASE_URL && SUPABASE_KEY) return supabaseTransport(SUPABASE_URL, SUPABASE_KEY, tab);
   return null;

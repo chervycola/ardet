@@ -3,6 +3,10 @@
 // Сборка ardet: src/** → build/index.html (+ build/mobile.html).
 // Бандлер: esbuild, если установлен; иначе tsc (--module system)
 // + вшитый SystemJS-загрузчик из src/vendor (11 КБ).
+//   node build.js --liaison — ещё и рабочая версия для автора (src/ui/liaison.js): build/liaison.html —
+//   лист для площадки рядом с разговором (без своих <html>/<head>/<body>: площадка заворачивает сама),
+//   build/liaison-preview.html — тот же лист в обёртке площадки с подставными проводами
+//   (hunt/liaison-mock.js) для проверки харнессом. В git не идут.
 // ═══════════════════════════════════════════════════════════════════
 const fs = require('fs');
 const path = require('path');
@@ -11,6 +15,7 @@ const { execFileSync } = require('child_process');
 
 const TEMPLATE = fs.readFileSync('src/template.html', 'utf8');
 const PROD = process.argv.includes('--prod');
+const LIAISON = process.argv.includes('--liaison');
 
 // Copy src/assets/** → build/assets/** recursively (media only).
 function copyAssets(srcDir, dstDir) {
@@ -112,6 +117,33 @@ function renderHtml(js, flags) {
   return withOpis(html);
 }
 
+// ── рабочая версия для автора: лист площадки ──
+// Площадка заворачивает лист в свой <html><head><body>, адресных флагов не пропускает (вместо них — window.ARDET_*),
+// чужих адресов, кроме шрифтов, не пускает (сеть странников выключена), файлы рядом берёт из assets/.
+function renderLiaison(js) {
+  const stamp = buildStamp();
+  const flags = `window.ARDET_BUILD='${stamp}';window.ARDET_SIZES=${JSON.stringify(assetSizes())};`
+    + `window.ARDET_LIAISON=1;window.ARDET_NET='off';window.ARDET_BUILT_AT=${Date.now()};`;
+  const css = fs.readFileSync('src/style.css', 'utf8');
+  const audio = fs.readFileSync('src/audio/ardet-tracks.js', 'utf8').replace(/<\/script>/gi, '<\\/script>');
+  const font = (TEMPLATE.match(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/) || [''])[0];
+  const body = TEMPLATE.slice(TEMPLATE.indexOf('<body>') + 6, TEMPLATE.indexOf('</body>'))
+    .replace(/<noscript>[\s\S]*?<\/noscript>\s*/, '');
+  return `<title>Ardet интерактивная версия</title>\n${font}\n<style>/* __CSS__ */\n:root{color-scheme:dark}</style>\n${body}`
+    .replace('/* __CSS__ */', () => css)
+    .replace('/* __FLAGS__ */', () => flags)
+    .replace('/* __AUDIO__ */', () => audio)
+    .replace('/* __JS__ */', () => js);
+}
+// обёртка площадки для проверки: её скелет и подставные провода (window.claude) перед листом
+function liaisonPreview(page) {
+  const mock = fs.readFileSync('hunt/liaison-mock.js', 'utf8').replace(/<\/script>/gi, '<\\/script>');
+  return '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">'
+    + '<style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}'
+    + 'img{max-width:100%}[hidden]{display:none!important}</style></head><body>'
+    + `<script>${mock}</script>${page}</body></html>`;
+}
+
 // опись листа — в <head>, комментарием и описанием: знаков всего и видимых (вне <script>,
 // <style>, тегов и комментариев). Числа считает сборка, не рука: рука соврёт на следующей
 // сборке. Опись входит в лист и меняет его длину, поэтому подбирается до совпадения.
@@ -156,4 +188,10 @@ function withOpis(html) {
   const assetCount = copyAssets('src/assets', 'build/assets');
   const tail = assetCount ? ` · ${assetCount} asset${assetCount === 1 ? '' : 's'}` : '';
   console.log(`✓ build/index.html + mobile.html (${kb} KB, ${bundler})${tail}`);
+  if (LIAISON) {
+    const page = renderLiaison(js);
+    fs.writeFileSync('build/liaison.html', page);
+    fs.writeFileSync('build/liaison-preview.html', liaisonPreview(page));
+    console.log(`✓ build/liaison.html (${Math.round(Buffer.byteLength(page) / 1024)} KB) + liaison-preview.html — рабочая версия для автора`);
+  }
 })().catch(e => { console.error(e.message || e); process.exit(1); });

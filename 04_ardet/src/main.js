@@ -26,7 +26,7 @@ import { phaseAt, skyAt, shadowAt, dayIndex, worldClock, setWorldClock } from '.
 import { redNoon, stepRedNoon, triggerRedNoon, muteRedNoon } from './world/redNoon.js';
 import { pressAt, setPress, getPress, installPen, penComposite } from './render/pen.js';
 import { drawEtchedGround } from './render/etch.js';
-import { setReliefFlats, setReliefCarve, heightAt } from './world/relief.js';
+import { setReliefFlats, setReliefCarve, heightAt, sideAt } from './world/relief.js';
 import { fireLights, fireSitesInView, drawFireSite, fireSitesAvoid, fireSiteDist } from './render/fireRing.js';
 import { buildArteries, riverCarve, onArtery } from './world/arteries.js';
 import { buildArteryProps, arteryPropsIn } from './render/arteryProps.js';
@@ -59,7 +59,7 @@ import { drawNPC_elder } from './sprites/npcs/elder.js';
 import { drawNPC_nocturnal } from './sprites/npcs/nocturnal.js';
 import { drawDumpsterDemon } from './sprites/npcs/dumpster.js';
 import * as locSprites from './sprites/locations/index.js';
-import { showMenu, hideMenu, initUI, getActiveLoc, showLook, closeLook, menuInscriptions, openThing } from './ui/ui.js';
+import { showMenu, hideMenu, initUI, getActiveLoc, showLook, closeLook, menuInscriptions, openThing, onPaper, refreshLook } from './ui/ui.js';
 import { noteLook, noteUse, relookText, saveRelook, loadRelook, lookCount, forgetTag } from './world/relook.js';
 import { quietVoice } from './world/quietSound.js';
 import { looks } from './content/looks.js';
@@ -77,7 +77,7 @@ import { saveGame, loadGame, startAutoSave } from './core/save.js';
 import { setPlayer, setPosOverride } from './core/playerRef.js';
 import { screenMoss, crackedGlass, dyingPixels, initMetaFx } from './render/metaFx.js';
 import { showLore, draw as drawLorePopup, skipOrDismiss as dismissLore, isActive as loreActive, dismiss as hideLore } from './ui/lorepopup.js';
-import { init as initTerminal, open as openTerminal } from './terminal/terminal.js';
+import { init as initTerminal, open as openTerminal, setFreeText, termSay, isTermOpen } from './terminal/terminal.js';
 import { initShop, openShop } from './ui/shop.js';
 import { STREET_SPAWN, GATES_RETURN, STREET_X0, STREET_END_W, STREET_SHIFT, STREET_ROAD_Y, BRANCH_PLAIN, consumeGatesLine, worldSegmentAt } from './world/street.js';
 import {
@@ -91,7 +91,8 @@ import { stepStill, resetStill } from './world/stillFrame.js';
 import { doorCut, startCut, stepCut, cutPass } from './render/doorCut.js';
 import { initAudio, resumeAudio, startAmbient, setRoom, playPickup, playClick, playDistantSound, playHeart, playMossGrow, playTick, playBlow, playInhale, playCrackle, playPour, playMurmur, playSigh, playRustle, playCreak, playCough, setPurr, playTone } from './audio/audio.js';
 import { beyond, stepPozemka, drawBeyondWorld, clearings as beyondClearings, drawHorizon } from './world/beyond.js';
-import { initEditor } from './ui/editor.js';
+import { initEditor, keysOf, applyOne, onEditSaved, setEditorHint, openEditor } from './ui/editor.js';
+import { initLiaison, sendEdit, freeLine, liaisonOn } from './ui/liaison.js';
 import { drawStreetSign } from './sprites/streetSign.js';
 import { TOWN, TS, CORE, RINGS, OFF, GEO, RING_WS, fromSave, sameMeasure, ringD, trailPoint, ringAt, inCore, loopBandAt } from './world/disc.js';
 import { SEGMENTS as EPOCHS } from './content/ulitsa_db.js';
@@ -99,9 +100,9 @@ import { drawGroundMarks, setTissueBlockers, buildTissue, tissueThingsIn } from 
 import { thingCaster } from './render/things.js';
 import { buildFinds } from './world/finds.js';
 import { buildFindProps, findThingsIn } from './render/findProps.js';
-import { planEnsembles, buildEnsembles, ensembleRects } from './world/ensembles.js';
+import { planEnsembles, buildEnsembles, ensembleRects, inEnsemble } from './world/ensembles.js';
 import { buildEnsembleProps, ensembleThingsIn } from './render/ensembleProps.js';
-import { aftermathRects } from './world/aftermath.js';
+import { aftermathRects, aftermathAll } from './world/aftermath.js';
 import { buildAftermathProps, aftermathThingsIn } from './render/aftermathProps.js';
 import { buildTown, onBridge } from './world/town.js';
 import { bridgePieces, townThingsIn } from './render/townProps.js';
@@ -2107,6 +2108,7 @@ function loop(now) {
 // «FALL IN» — сразу пробуждение: табло клавиш перед ним снято (слово автора 18.11 — вайб).
 // Вход — жест странника, resumeAudio() остаётся в правилах автовоспроизведения. Тот же тап
 // не уходит в мир: веки пробуждения (#wakelids) лежат поверх и ловят его.
+let quietStart = false;
 function startGame() {
   const gw = document.getElementById('gw');
   gw.classList.add('on');
@@ -2123,7 +2125,7 @@ function startGame() {
     window.ArdetAudio.unlock();
     window.ArdetAudio.playOnce('title');
   }
-  wakeFx();
+  if (!quietStart) wakeFx();                       // лист обновился под рукой (ui/liaison.js) — странник не засыпал
   // Touch devices have no M key — give them an on-screen map button.
   if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
     const mb = document.getElementById('map-btn');
@@ -2662,6 +2664,88 @@ function sceneOrDown(actionKey) {
   if (action) {
     showLook({ name: action.title, look: action.text });
     if (down) under.seen.add(actionKey);
+  }
+}
+
+// ═══ СВЯЗЬ С КАНЦЕЛЯРИЕЙ — рабочая версия для автора (ui/liaison.js; слово автора 4.12) ═══
+// Только в листе рядом с разговором (window.ARDET_LIAISON ставит сборка листа): строка внизу кадра,
+// записка с местом и открытой бумагой уходит помощнику, ответ встаёт строкой терминала.
+function liaisonHere() {
+  const where = house.active ? 'house' : under.active ? 'under' : stage.active ? 'stage' : 'street';
+  const fx = Math.round(player.x + 6), fy = Math.round(player.y + 23), o = { where, x: fx, y: fy };
+  if (where !== 'street') {                          // под крышей и внизу — место на улице, куда выйдет
+    const r = house.active ? doorOutside() : under.active && under.ret ? under.ret : stage.active ? { x: STAGE_DOOR.x, y: STAGE_DOOR.y } : null;
+    if (r) { o.rx = Math.round(r.x + 6); o.ry = Math.round(r.y + 23); }
+    return o;
+  }
+  const ring = ringAt(fx, fy);
+  o.ring = ring;
+  if (ring >= 1 && ring <= RINGS) o.side = sideAt(fx, fy);
+  let best = null, bd = 1e9;
+  for (const l of locations) {
+    if (!Number.isFinite(l.x) || l.under || l.house) continue;
+    const d = Math.hypot(Math.max(l.x - fx, 0, fx - (l.x + l.w)), Math.max(l.y - fy, 0, fy - (l.y + l.h)));
+    if (d < bd) { bd = d; best = l; }
+  }
+  if (best && bd < 600) o.near = { id: best.id, name: best.name || '', d: Math.round(bd) };
+  let th = null, td = 90;                            // молчащая вещь слоя «после четырёх» — у неё нет места, только id
+  for (const a of aftermathAll) { const d = Math.hypot(a.x - fx, a.gy - fy); if (d < td) { td = d; th = a.id; } }
+  if (th) o.thing = th;
+  if (inEnsemble(fx, fy)) o.ens = 'park';            // следы ансамбля у доминанты (world/ensembles.js)
+  return o;
+}
+// перенос: к месту по id или в точку (ступни); изгородь городка открыта, как у ?at
+function liaisonJump(to) {
+  const l = typeof to === 'string' ? locations.find(q => q.id === to) : null;
+  const a = !l && typeof to === 'string' ? aftermathAll.find(q => q.id === to) : null;
+  const p = l ? frontOf(l) : a ? { x: Math.round(a.x - 6), y: Math.round(a.gy + 8 - 23) }
+    : to && Number.isFinite(to.x) && Number.isFinite(to.y) ? { x: Math.round(to.x) - 6, y: Math.round(to.y) - 23 } : null;
+  if (!p || (l && (l.under || l.house))) return false;
+  flags.talkedTo.add('jester');
+  if (state.is('look')) closeLook();
+  teleportWithFade(p.x, p.y, () => { if (house.active) outOfHouse(); if (under.active) surface(); });
+  return true;
+}
+// кадр мира — маленьким оттиском к записке
+function liaisonShot() {
+  try {
+    const c = document.getElementById('game');
+    if (!c || !c.width) return null;
+    const k = Math.min(1, 640 / c.width), o = document.createElement('canvas');
+    o.width = Math.max(1, Math.round(c.width * k)); o.height = Math.max(1, Math.round(c.height * k));
+    o.getContext('2d').drawImage(c, 0, 0, o.width, o.height);
+    return o.toDataURL('image/jpeg', 0.72);
+  } catch (e) { return null; }
+}
+if (liaisonOn()) {
+  const on = initLiaison({
+    here: liaisonHere, jump: liaisonJump, shot: liaisonShot, onPaper, refresh: refreshLook, keysOf, applyOne, announce,
+    termSay, termOpen: isTermOpen,
+    entered: () => entryDone,
+    editor: openEditor,
+    // лист обновился под рукой — странник там, где стоял: без заглавной и без пробуждения
+    resume: h => {
+      if (entryDone || !h || !Number.isFinite(h.x)) return;
+      const p = h.where === 'street' ? { x: h.x, y: h.y } : Number.isFinite(h.rx) ? { x: h.rx, y: h.ry } : null;
+      if (!p) return;                                // был дома — дома и проснётся, как всегда
+      quietStart = true;
+      entryEnter();
+      if (house.active) outOfHouse();
+      player.x = p.x - 6; player.y = p.y - 23; player.tx = player.x; player.ty = player.y;
+      player.moving = false; player.auto = false; player.vx = 0; player.vy = 0; player.sit = 0;
+      camera.x = player.x - scaler.vw / 2; camera.y = player.y - scaler.vh / 2; camera.clampToWorld(MW, MH);
+      camera.targetX = camera.x; camera.targetY = camera.y;
+      flags.talkedTo.add('jester');
+    },
+  });
+  if (on) {
+    setFreeText(freeLine);                           // окно терминала: строка, не ставшая командой, — тоже записка
+    onEditSaved(sendEdit);                           // правка рукой (F2) уходит дословно
+    setEditorHint(() => {                            // F2 над открытой бумагой — редактор на её записи
+      const pp = onPaper(), k = pp ? keysOf(pp.text)[0] : null;
+      if (pp && state.is('look')) closeLook();
+      return k || null;
+    });
   }
 }
 

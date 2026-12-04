@@ -242,6 +242,7 @@ let lookStamp = '';   // штамп места: «кольцо 6 · север �
 // места, где канцелярия узнаёт руку странника: строка текста → подпись под ним
 const SIGN_SPOTS = [['Рука знакомая', 'подпись принявшего'], ['рука знакомая', 'подпись'], ['Подпись легла', 'подпись'], ['Второй ты узнаёшь', 'второй почерк']];
 let lookLoc = null;   // вещь, которую осматривают: F из осмотра — использовать её же
+let lookSeen = null;  // место, чей осмотр открыт (и когда меню пропущено) — для записки в канцелярию (ui/liaison.js)
 let opisArm = 0;      // строка описи: первое нажатие (номер страницы + 1); второе — вписать; лист перевернул — сначала
 
 // direct — открыто мимо меню (одно действие, клавиша): надпись меню переходит в окно
@@ -252,6 +253,7 @@ export function showLook(loc, direct = false) {
   lookStamp = placeStamp(loc);
   lookInsc = direct && loc ? menuInscriptions[loc.id] || '' : '';
   lookLoc = activeLoc && activeLoc === loc ? loc : null;
+  lookSeen = loc || null;
   opisArm = 0;
 
   const lookData = lookText(loc);
@@ -457,10 +459,27 @@ export function closeLook() {
   state.transition('game');
   activeLoc = null;
   lookLoc = null;
+  lookSeen = null;
   opisArm = 0;
   lookInsc = '';
   lookPages = [];
   lookPageIdx = 0;
+}
+
+// что сейчас на бумаге — осмотр или протокол беседы (ui/liaison.js прикладывает это к записке)
+export function onPaper() {
+  if (lookEl && lookEl.classList.contains('on')) return { kind: 'look', loc: lookSeen, title: lookTitle, page: lookPageIdx + 1, pages: lookPages.length, text: lookPages.join('\n\n') };
+  if (dlgEl && dlgEl.classList.contains('on') && dlgLoc) return { kind: 'dlg', loc: dlgLoc, title: nameOf(dlgLoc), page: dlgIndex + 1, pages: dlgLines.length, text: dlgLines[dlgIndex] || '' };
+  return null;
+}
+// текст открытого осмотра переменился под рукой (правка принята) — лист перечитывается на месте
+export function refreshLook() {
+  if (!lookEl || !lookEl.classList.contains('on') || !lookSeen) return;
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const m = pageMeasure(window.innerWidth, window.innerHeight, coarse, STREAM);
+  lookPages = paginate(lookText(lookSeen), m.budget, m.nl);
+  lookPageIdx = Math.min(lookPageIdx, lookPages.length - 1);
+  renderLookPage();
 }
 
 // ── DIALOGUE ──
