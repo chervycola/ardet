@@ -462,6 +462,16 @@ const imp = p => import(new URL(p, base));
 // ── опись найденного (ui/inventory.js) ──
 {
   const INV = await imp('ui/inventory.js');
+  const fsI = await import('node:fs');
+  test('опись найденного: штамп листа — из набора канцелярии; изъятый гэг не возвращается (слово автора 4.12)', () => {
+    const code = fsI.readFileSync(new URL('ui/inventory.js', base), 'utf8').split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
+    const m = code.match(/class="inv-stamp">\$\{T\('([^']+)'\)\}/);
+    assert(m, 'штампа на листе описи нет');
+    // набор — NEUROSTYLE_ROTAPRINT §Печати канцелярии: штамп, который видят при каждом открытии, — оттуда и без «смысла»
+    const canon = fsI.readFileSync(new URL('assets/NEUROSTYLE_ROTAPRINT.md', base), 'utf8');
+    assert(canon.includes(`**«${m[1]}»**`), `штамп «${m[1]}» — не из набора канцелярии`);
+    assert(!/СМЫСЛА НЕТ/i.test(code), 'изъятый штамп остался в коде описи');
+  });
   test('опись найденного: записки по номерам, пустые графы не скрываются, заголовок не висит в конце листа', () => {
     const d = { notes: [{ n: 1, text: 'Конверт без адреса. Внутри — письмо «Отцу», дописанное двадцать раз, по строке в год.' }, { n: 2, text: 'Коротко.' }], total: 132, ways: [], rooms: ['Крипта, девятый ярус'], rites: ['Журнал учений — расписался.'] };
     const L = INV.inventoryLines(d);

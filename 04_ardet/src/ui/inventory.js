@@ -188,6 +188,9 @@ function render() {
     + `<div class="inv-body">${rows}</div>`
     + `<div class="inv-foot">${T(`итого записок: ${data.notes.length} · итого нужных: неизвестно`)}<br>${T('смысл — утерян, не возвращать')}<br>`
     + (hasSignature() && !blindOn ? T('опись составил:') + signatureSVG(20) : T('составитель от подписи уклонился')) + `</div>`
-    + `<div class="inv-stamp">${T('ПРОВЕРЕНО · СМЫСЛА НЕТ')}</div>`
+    // штамп листа виден при каждом открытии — поэтому сухой, из набора канцелярии (NEUROSTYLE §Печати: «постановление
+    // о реальности: никто не проверял, просто постановили»). Прежний «ПРОВЕРЕНО · СМЫСЛА НЕТ» канон изъял как гэг;
+    // слово автора 4.12: «слишком толстое заявление для частого штампа»
+    + `<div class="inv-stamp">${T('СЧИТАТЬ ДЕЙСТВИТЕЛЬНЫМ')}</div>`
     + `<div class="inv-nav">${many ? `<span data-inv="prev"${page ? '' : ' class="off"'}>← лист</span><span data-inv="next"${page < pages.length - 1 ? '' : ' class="off"'}>лист →</span>` : ''}<span data-inv="close">${close}</span></div>`;
 }
