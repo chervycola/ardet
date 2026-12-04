@@ -116,6 +116,10 @@ export function clear() {
 let heardHook = null;
 export function setHeardHook(fn) { heardHook = typeof fn === 'function' ? fn : null; }
 export function noteWhisperHeard(id, loc) { if (heardHook) heardHook('w', id, loc); }
+// у места может быть свой источник шёпота: что шептать в этот раз (null — строку из WHISPERS). Будка с телефоном
+// шепчет сказанное в трубку (world/aftermath.js phoneWhisper)
+const sources = {};
+export function setWhisperSource(id, fn) { sources[id] = fn; }
 
 // litAt(x, y) — ночью: светит ли тут чужой свет (уголь в груди не в счёт);
 // null — день, свет не нужен
@@ -131,7 +135,7 @@ export function check(player, locations, litAt = null) {
     if (Math.sqrt(dx * dx + dy * dy) < 70 && !player.moving) {
       // ночью шёпоты живут только у света: в темноте мир не отвечает
       if (litAt && !l.light && !litAt(l.x + l.w / 2, l.y + l.h / 2)) continue;
-      whisper = { text: WHISPERS[l.id], x: l.x + l.w / 2, y: l.y - 10, t0: t, prep: null };
+      whisper = { text: (sources[l.id] && sources[l.id]()) || WHISPERS[l.id], x: l.x + l.w / 2, y: l.y - 10, t0: t, prep: null };
       noteWhisperHeard(l.id, l);                 // начался рядом — услышан
       break;
     }

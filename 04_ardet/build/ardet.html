@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 902 952. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 902 952. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 917 403. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 917 403. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -919,7 +919,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='2e2793f · 2026-12-04';console.log('[оттиск]', '2e2793f · 2026-12-04');
+<script>window.ARDET_BUILD='02d1696 · 2026-12-04';console.log('[оттиск]', '02d1696 · 2026-12-04');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -8466,7 +8466,8 @@ System.register("world/attention", [], function (exports_36, context_36) {
         const dx = Math.max(b.x - x, 0, x - (b.x + b.w)), dy = Math.max(b.y - y, 0, y - (b.y + b.h));
         return Math.hypot(dx, dy);
     }
-    function stepAttention(player, locations, isStill) {
+    // extra — то, у чего можно постоять, хотя это не место (молчащие вещи слоя «после четырёх»): { id, x, y, w, h }
+    function stepAttention(player, locations, isStill, extra = null) {
         if (!isStill) {
             still = 0;
             stillAt = null;
@@ -8476,15 +8477,16 @@ System.register("world/attention", [], function (exports_36, context_36) {
             return; // раз в полсекунды ищем, у чего стоим
         const px = player.x + 6, py = player.y + 23;
         let best = null, bd = NEAR;
-        for (const l of locations) {
-            if (!l.id || l.under || l.house || l.net || !Number.isFinite(l.x))
-                continue;
-            const d = distTo(l, px, py);
-            if (d < bd) {
-                bd = d;
-                best = l;
+        for (const list of extra ? [locations, extra] : [locations])
+            for (const l of list) {
+                if (!l.id || l.under || l.house || l.net || !Number.isFinite(l.x))
+                    continue;
+                const d = distTo(l, px, py);
+                if (d < bd) {
+                    bd = d;
+                    best = l;
+                }
             }
-        }
         if (!best) {
             stillAt = null;
             return;
@@ -8610,7 +8612,7 @@ System.register("world/hang", ["world/wind", "audio/audio", "world/attention"], 
                 ax, ay, len, segs, pts, seen: frame,
                 sail: opt.sail ?? 0.03, damp: opt.damp ?? 0.995, gy: opt.gy ?? ay + len,
                 r: opt.r ?? 2, group: opt.group || null, tone: opt.tone || 0,
-                pin2: opt.pin2 || null, gy2: opt.gy2 ?? null, lift: opt.lift || null,
+                pin2: opt.pin2 || null, gy2: opt.gy2 ?? null, lift: opt.lift || null, self: !!opt.self, vs: 0, peak: 0, rang: -99,
                 fresh: /^(crane|cradle):/.test(key), // кран и люлька кольца «сейчас» — новое: внимания не знает
             };
             REG.set(key, h);
@@ -8706,6 +8708,22 @@ System.register("world/hang", ["world/wind", "audio/audio", "world/attention"], 
         if (h.pin2) {
             last.x = h.pin2.x;
             last.y = h.pin2.y;
+        }
+        // свой язык: колокольчик качнуло и ход переменился — язык догнал стенку, звякнул; чем резче ход, тем громче.
+        // Ровный ветер держит его на отвесе молча: звенит от толчка — задели, качнулся навстречу, ударил порыв
+        if (h.self && h.tone) {
+            const v = last.x - last.ox;
+            if (Math.abs(v) > h.peak)
+                h.peak = Math.abs(v);
+            if (h.vs && v * h.vs < 0) {
+                if (h.peak > 0.12 && frame - h.rang > 12) {
+                    h.rang = frame;
+                    ding(h.tone, Math.min(1, h.peak * 3), player ? Math.hypot(last.x - player.x, last.y - player.y) : 0);
+                }
+                h.peak = 0;
+            }
+            if (Math.abs(v) > 0.01)
+                h.vs = Math.sign(v);
         }
     }
     // колокола одной рамы: разойтись, а если ударились заметно — звякнуть
@@ -8819,6 +8837,7 @@ System.register("world/hang", ["world/wind", "audio/audio", "world/attention"], 
             //   gy    — земля под подвесом (странник задевает, только стоя рядом по глубине)
             //   r     — полуширина тела (столкновения, касание)
             //   group, tone — колокола одной рамы и их тон (без тона — молчит)
+            //   self  — колокольчик со своим языком: звякает сам, когда ход переменился (язык догнал стенку)
             //   pin2  — второй конец тоже прибит {x, y} (гирлянда между опорами);
             //           gy2 — земля под ним (глубина по тросу — между gy и gy2)
             //   lift  — тяга снизу {x, r, k}: над огнём горячий воздух поднимает и треплет
@@ -33875,7 +33894,7 @@ System.register("render/ghost", ["core/time", "core/prefs"], function (exports_8
 });
 System.register("world/whisper", ["core/time", "render/scaler", "world/redNoon", "render/ghost"], function (exports_81, context_81) {
     "use strict";
-    var time_js_10, scaler_js_12, redNoon_js_3, ghost_js_1, WHISPERS, INK, NIB, FONT_PX, FONT, PEN, LIFT, SPACE, LETTER, HOLD, FADE, QUENCH, WET, DRY_A, WET_A, NIB_A, COOLDOWN, whisper, lastWhisperEnd, hush, whisperText, whisperAt, heardHook, PEN_HOLD, PEN_FADE;
+    var time_js_10, scaler_js_12, redNoon_js_3, ghost_js_1, WHISPERS, INK, NIB, FONT_PX, FONT, PEN, LIFT, SPACE, LETTER, HOLD, FADE, QUENCH, WET, DRY_A, WET_A, NIB_A, COOLDOWN, whisper, lastWhisperEnd, hush, whisperText, whisperAt, heardHook, sources, PEN_HOLD, PEN_FADE;
     var __moduleName = context_81 && context_81.id;
     // шёпот по случаю, не по расписанию: пишется, если перо свободно и не красный полдень;
     // faint — на границе слышимости (чернила вдвое бледнее); follow() → [x, y] — шёпот
@@ -33931,6 +33950,8 @@ System.register("world/whisper", ["core/time", "render/scaler", "world/redNoon",
     function noteWhisperHeard(id, loc) { if (heardHook)
         heardHook('w', id, loc); }
     exports_81("noteWhisperHeard", noteWhisperHeard);
+    function setWhisperSource(id, fn) { sources[id] = fn; }
+    exports_81("setWhisperSource", setWhisperSource);
     // litAt(x, y) — ночью: светит ли тут чужой свет (уголь в груди не в счёт);
     // null — день, свет не нужен
     function check(player, locations, litAt = null) {
@@ -33949,7 +33970,7 @@ System.register("world/whisper", ["core/time", "render/scaler", "world/redNoon",
                 // ночью шёпоты живут только у света: в темноте мир не отвечает
                 if (litAt && !l.light && !litAt(l.x + l.w / 2, l.y + l.h / 2))
                     continue;
-                whisper = { text: WHISPERS[l.id], x: l.x + l.w / 2, y: l.y - 10, t0: time_js_10.t, prep: null };
+                whisper = { text: (sources[l.id] && sources[l.id]()) || WHISPERS[l.id], x: l.x + l.w / 2, y: l.y - 10, t0: time_js_10.t, prep: null };
                 noteWhisperHeard(l.id, l); // начался рядом — услышан
                 break;
             }
@@ -34218,6 +34239,9 @@ System.register("world/whisper", ["core/time", "render/scaler", "world/redNoon",
             exports_81("whisperAt", whisperAt = () => [whisper.x, whisper.y]);
             // услышанное (world/heard.js — мысли на сцене театра): ловушку ставит main.js
             heardHook = null;
+            // у места может быть свой источник шёпота: что шептать в этот раз (null — строку из WHISPERS). Будка с телефоном
+            // шепчет сказанное в трубку (world/aftermath.js phoneWhisper)
+            sources = {};
             exports_81("PEN_HOLD", PEN_HOLD = HOLD), exports_81("PEN_FADE", PEN_FADE = FADE);
         }
     };
@@ -43566,7 +43590,7 @@ System.register("world/folkResidents", ["content/folk_residents", "sprites/npcs/
 });
 System.register("content/aftermath", ["content/looks"], function (exports_115, context_115) {
     "use strict";
-    var looks_js_2, AFTERMATH, AFTERMATH_SOURCES, AFTERMATH_STANDING, AFTERMATH_KIN, AFTERMATH_LOOKS, AFTERMATH_UNSAID, MADE_TERM;
+    var looks_js_2, AFTERMATH, AFTERMATH_SOURCES, AFTERMATH_STANDING, AFTERMATH_KIN, AFTERMATH_LOOKS, AFTERMATH_UNSAID, AFTERMATH_USE, PHONE, MADE_TERM;
     var __moduleName = context_115 && context_115.id;
     return {
         setters: [
@@ -43706,6 +43730,15 @@ System.register("content/aftermath", ["content/looks"], function (exports_115, c
                 am_tithe: `Десять снопов в ряд. Десятый перевязан иначе: он не свой. Отдают до обмолота — чтобы и на тот год уродилось. Расписок не выдают.`,
                 am_parcel: `Коробка курьерской службы у двери, не вскрыта. На двери извещение: не застали. В описи вложения — части вируса, которого в природе больше нет; собирать полагалось здесь. В графе «цель» — вакцина. В графе «от чего» — болезнь, которой тоже больше нет.`,
             });
+            // ── НАПОЛНЕНИЕ (слово автора 4.12: «сделаем объекты более детальными и обдумаем их „наполнение"»; проба на трёх вещах) ──
+            // У вещи — свой запас: подробность за приход (повторный осмотр, content/relooks.js), одно дело, одна живая часть.
+            // Будка: трубку можно снять и сказать — слова остаются у будки и шепчутся потом вперемешку с чужими.
+            exports_115("AFTERMATH_USE", AFTERMATH_USE = { am_phone: { action: 'phone_say', label: '<i>↑</i>СНЯТЬ ТРУБКУ' } });
+            exports_115("PHONE", PHONE = {
+                title: 'ТРУБКА', ask: 'сказать в трубку', ok: 'сказать',
+                said: `Гудка нет. Сказанное ушло в трубку и дальше — куда уходит. Трубка положена на рычаг. Счёт не выставлен.`,
+                silent: `Трубка чёрная, тяжёлая. Гудка нет. Ты кладёшь её на рычаг, ничего не сказав. Так тоже приходят.`,
+            });
             Object.assign(looks_js_2.looks, AFTERMATH_LOOKS); // осмотры мест — одним словарём: attachContent и редактор берут их оттуда
             // терминал: read made — реестр возбудителей, у которых есть автор (в голосе досье фонда, content/eggs_transfer.js)
             exports_115("MADE_TERM", MADE_TERM = {
@@ -43771,11 +43804,24 @@ System.register("content/aftermath", ["content/looks"], function (exports_115, c
         }
     };
 });
-System.register("sprites/aftermath", [], function (exports_116, context_116) {
+System.register("sprites/aftermath", ["world/hang"], function (exports_116, context_116) {
     "use strict";
-    var BO, AS, MG, KV, K0, K1, K2, K3, K4, BR2, L1, L2, q, AFTER;
+    var hang_js_11, BO, AS, MG, KV, K0, K1, K2, K3, K4, BR2, L1, L2, q, INK, AFTER;
     var __moduleName = context_116 && context_116.id;
     function r(c, col, x, y, w, h) { c.fillStyle = col; c.fillRect(x, y, w, h); }
+    function rows(c, x, y, lines) {
+        lines.forEach((ln, j) => {
+            for (let i = 0; i < ln.length;) {
+                const ch = ln[i];
+                let n = 1;
+                while (i + n < ln.length && ln[i + n] === ch)
+                    n++;
+                if (INK[ch])
+                    r(c, INK[ch], x + i, y + j, n, 1);
+                i += n;
+            }
+        });
+    }
     // 1 · три огня — приношения у воды: камень с желобом, чаша, у чаши — глиняные стопа, ухо и ещё стопа
     function votive(c, X, G) {
         const x = q(X), g = q(G);
@@ -44326,28 +44372,64 @@ System.register("sprites/aftermath", [], function (exports_116, context_116) {
             r(c, K4, x, g - 11 + i * 2, 3 - (i > 1 ? 1 : 0), 1);
         } // возраст — взнос
     }
-    // 6 · пар и тени — колокольчик над могилой: труба из земли, шнур вниз, к руке
+    // 6 · пар и тени — колокольчик над могилой: холм в камнях, камень в головах, труба из земли, стойка с плечом;
+    //    колокольчик висит по-настоящему (world/hang.js): язык на шнуре, шнур уходит в трубу. Качнуло — звякнул
     function bell(c, X, G) {
         const x = q(X), g = q(G);
-        r(c, K2, x - 9, g - 2, 18, 2);
-        r(c, K3, x - 7, g - 4, 14, 2);
-        r(c, L2, x - 7, g - 4, 7, 1); // холм
-        r(c, K4, x - 9, g - 12, 5, 9);
-        r(c, L2, x - 9, g - 12, 1, 9);
-        r(c, L2, x - 8, g - 13, 3, 1);
-        r(c, AS, x - 5, g - 11, 1, 8); // камень в головах
-        r(c, K1, x - 8, g - 10, 3, 1);
-        r(c, K1, x - 8, g - 8, 2, 1);
-        r(c, AS, x + 2, g - 14, 2, 10);
-        r(c, BO, x + 2, g - 14, 1, 10); // труба
-        r(c, K1, x + 2, g - 19, 1, 5);
-        r(c, K1, x + 2, g - 19, 5, 1); // стойка колокольчика
-        r(c, L1, x + 5, g - 18, 3, 3);
-        r(c, BO, x + 5, g - 18, 1, 2);
-        r(c, L2, x + 4, g - 15, 5, 1);
-        r(c, K0, x + 6, g - 14, 1, 1); // колокольчик и язык
-        r(c, BR2, x + 4, g - 14, 1, 1);
-        r(c, BR2, x + 3, g - 15, 1, 1); // шнур — в трубу
+        // холм: свет по левому скату, пепел по правому
+        rows(c, x - 16, g - 7, [
+            '..........sss4ss4s',
+            '.......sss33333333444a',
+            '.....ss33333333333333344a',
+            '...ss333333333333333333344a',
+            '..s3333333333333333333222244a',
+            '.s333333333333333333332222224a',
+            '222222222222222222222222222222',
+        ]);
+        for (const [dx, w] of [[-15, 2], [-10, 1], [-6, 2], [-1, 1], [4, 2], [9, 1], [12, 1]]) {
+            r(c, L2, x + dx, g - 1, w, 1);
+            if (w > 1)
+                r(c, AS, x + dx + 1, g - 1, 1, 1);
+        } // камни по краю
+        rows(c, x - 19, g - 3, ['.m', 'm.m']);
+        rows(c, x + 14, g - 3, ['m.m', '.m']); // трава
+        // камень в головах
+        r(c, K4, x - 17, g - 16, 7, 13);
+        r(c, K4, x - 16, g - 17, 5, 1);
+        r(c, L2, x - 17, g - 16, 1, 13);
+        r(c, L1, x - 16, g - 17, 3, 1);
+        r(c, AS, x - 11, g - 16, 1, 13);
+        r(c, K1, x - 15, g - 14, 3, 1);
+        r(c, K1, x - 15, g - 12, 2, 1);
+        r(c, K1, x - 15, g - 9, 3, 1); // имя и две даты
+        r(c, MG, x - 12, g - 5, 2, 2); // мох у подошвы
+        // труба
+        r(c, AS, x + 1, g - 14, 3, 8);
+        r(c, BO, x + 1, g - 14, 1, 8);
+        r(c, K4, x + 3, g - 14, 1, 8);
+        r(c, K0, x + 2, g - 14, 1, 1);
+        r(c, K1, x, g - 11, 5, 1);
+        r(c, K1, x, g - 8, 5, 1); // хомуты
+        // стойка с плечом
+        r(c, BR2, x + 9, g - 27, 2, 26);
+        r(c, L2, x + 9, g - 27, 1, 26);
+        r(c, BR2, x - 1, g - 28, 12, 2);
+        r(c, L2, x - 1, g - 28, 12, 1);
+        rows(c, x + 5, g - 26, ['r', '.r', '..r', '...r']); // укосина
+        r(c, K1, x + 2, g - 26, 1, 1); // крюк
+        // живое: колокольчик на крюке, язык на шнуре
+        const ax = x + 2.5, ay = g - 25;
+        const hb = hang_js_11.hang(`gbell:${x}:${g}`, ax, ay, 4, { sail: 0.03, damp: 0.994, gy: g, r: 3, tone: 1480, self: true });
+        const hc = hang_js_11.hang(`gcord:${x}:${g}`, ax, ay, 7, { sail: 0.05, damp: 0.99, gy: g, r: 1 });
+        const b = hang_js_11.tipOf(hb), k = hang_js_11.tipOf(hc), bx = q(b.x - 0.5), by = q(b.y);
+        r(c, K1, bx, q(ay), 1, Math.max(1, by - q(ay) - 2)); // серьга
+        rows(c, bx - 2, by - 3, ['.lll.', 'lbbll', 'lblls', 'sllss']);
+        r(c, L2, bx - 3, by + 1, 7, 1);
+        r(c, AS, bx + 3, by + 1, 1, 1); // колокольчик
+        const kx = q(k.x - 0.5), ky = q(k.y);
+        r(c, K0, kx, ky - 1, 1, 2); // язык
+        for (let n = 1; n <= 3; n++)
+            r(c, AS, q(kx + (x + 2 - kx) * n / 4), q(ky + (g - 14 - ky) * n / 4), 1, 1); // шнур — в трубу
     }
     // 7 · век катастроф — плита без имени: гладкая, венок с лентой; караульная будка пуста
     function unknown(c, X, G) {
@@ -44399,26 +44481,47 @@ System.register("sprites/aftermath", [], function (exports_116, context_116) {
         for (let i = 0; i < 4; i++)
             r(c, K4, x + 1, g - 19 + i * 2, 2, 1); // счёт чёрточками
     }
-    // 9 · сейчас — будка с телефоном: стекло, телефон с диском; провод лежит на земле и никуда не идёт
+    // 9 · сейчас — будка с телефоном: белая рама, стекло в переплёте, глухой низ; за стеклом телефон на полке,
+    //    тетрадь на гвозде и карандаш на нитке; камни дорожки; провод выходит из-под порога и лежит на земле
     function phone(c, X, G) {
-        const x = q(X), g = q(G);
-        r(c, K2, x - 5, g - 25, 10, 24); // стекло
-        r(c, K3, x + 1, g - 24, 2, 6);
-        r(c, K3, x - 4, g - 7, 2, 5); // отсветы
-        r(c, L1, x - 7, g - 27, 14, 2);
-        r(c, BO, x - 7, g - 27, 14, 1); // кровля
-        r(c, BO, x - 6, g - 25, 1, 25);
-        r(c, L1, x + 5, g - 25, 1, 25); // стойки
-        r(c, L1, x - 5, g - 19, 10, 1);
-        r(c, L1, x - 5, g - 8, 10, 1); // переплёт
-        r(c, L2, x - 3, g - 12, 6, 1); // полка
-        r(c, K0, x - 2, g - 15, 4, 3);
-        r(c, AS, x - 1, g - 14, 2, 1);
-        r(c, K0, x - 3, g - 16, 6, 1); // телефон: диск, трубка на рычаге
-        r(c, K4, x - 7, g - 1, 14, 1); // порог
-        r(c, K0, x + 6, g - 3, 2, 1);
-        r(c, K0, x + 7, g - 2, 1, 1);
-        r(c, AS, x + 8, g - 2, 1, 1); // провод: конец на земле
+        const x = q(X), g = q(G), L = x - 13, T = g - 33;
+        r(c, L1, L + 5, T, 10, 1);
+        r(c, BO, L - 1, T + 1, 22, 1);
+        r(c, L2, L, T + 2, 20, 1); // кровля
+        r(c, K2, L + 1, T + 3, 18, 15); // стекло
+        rows(c, L + 2, T + 4, ['...3', '..3', '.3']);
+        rows(c, L + 12, T + 5, ['..3', '.3']); // отсветы
+        r(c, L1, L + 1, T + 18, 8, 12);
+        r(c, L1, L + 11, T + 18, 8, 12); // глухой низ
+        r(c, L2, L + 2, T + 20, 6, 8);
+        r(c, L2, L + 12, T + 20, 6, 8);
+        r(c, L1, L + 3, T + 21, 4, 6);
+        r(c, L1, L + 13, T + 21, 4, 6); // филёнки
+        r(c, BO, L, T + 3, 1, 27);
+        r(c, L1, L + 9, T + 3, 2, 27);
+        r(c, L2, L + 19, T + 3, 1, 27); // стойки
+        for (const dy of [3, 10, 17])
+            r(c, L1, L + 1, T + dy, 18, 1); // переплёт
+        r(c, K4, L - 1, T + 30, 22, 2);
+        r(c, L2, L - 1, T + 30, 10, 1); // порог
+        // телефон на полке
+        r(c, BR2, L + 2, T + 16, 6, 1);
+        rows(c, L + 2, T + 12, ['000000', '0.00.0', '.0a00.', '.0000.']);
+        // тетрадь на гвозде, карандаш на нитке
+        r(c, AS, L + 14, T + 11, 1, 1);
+        r(c, BO, L + 12, T + 12, 4, 4);
+        r(c, AS, L + 13, T + 13, 2, 1);
+        r(c, AS, L + 13, T + 15, 2, 1);
+        r(c, K1, L + 17, T + 12, 1, 3);
+        r(c, L1, L + 17, T + 15, 1, 1);
+        r(c, AS, L + 11, T + 23, 1, 2); // ручка двери
+        // у порога: камни дорожки, трава, провод с вилкой — втыкать не во что
+        r(c, L2, L + 3, g - 1, 3, 1);
+        r(c, AS, L + 6, g - 1, 1, 1);
+        r(c, L2, L + 12, g - 1, 2, 1);
+        rows(c, L - 1, g - 4, ['m', '.m']);
+        r(c, MG, L - 1, g - 2, 1, 1);
+        rows(c, L + 21, g - 2, ['00', '..00a']);
     }
     // ── ГОЛОД сквозь кольца (дорога равнины) ──
     // 1 · три огня — борода: горсть колосьев оставлена несжатой и завита узлом; под ней хлеб на тряпице
@@ -44443,21 +44546,50 @@ System.register("sprites/aftermath", [], function (exports_116, context_116) {
     }
     // 2 · портики — плита с ценами: обломок, строки «товар — цена» в два столбца
     function prices(c, X, G) {
-        const x = q(X), g = q(G);
-        r(c, K4, x - 10, g - 2, 20, 2);
-        r(c, L2, x - 10, g - 2, 20, 1); // подошва
-        r(c, K3, x - 9, g - 15, 18, 13);
-        r(c, K3, x - 9, g - 17, 6, 2);
-        r(c, K3, x - 1, g - 16, 5, 1); // плита, верх обломан
-        r(c, L2, x - 9, g - 17, 1, 15);
-        r(c, L2, x - 9, g - 18, 6, 1);
-        r(c, AS, x + 8, g - 15, 1, 13);
-        r(c, K1, x + 1, g - 15, 1, 12); // черта между столбцами
-        for (let i = 0; i < 6; i++) {
-            r(c, L1, x - 7, g - 14 + i * 2, 6 - (i % 3), 1);
-            r(c, BO, x + 3, g - 14 + i * 2, 2 + (i % 2), 1);
-        } // товар — цена
-        r(c, K0, x - 3, g - 8, 1, 5); // трещина
+        const x = q(X), g = q(G), L = x - 14, T = g - 31;
+        r(c, K4, L, g - 3, 26, 3);
+        r(c, L2, L, g - 3, 26, 1);
+        r(c, AS, L + 25, g - 2, 1, 2); // подошва в два камня
+        r(c, K1, L + 12, g - 2, 1, 2);
+        // плита: верх обломан наискось, правый край выше левого
+        r(c, K3, L + 2, T + 6, 22, 23);
+        rows(c, L + 2, T, [
+            '.............33333333',
+            '...........3333333333.',
+            '........33333333333333',
+            '.....33333333333333333',
+            '...3333333333333333333',
+            '.333333333333333333333',
+        ]);
+        r(c, L2, L + 2, T + 5, 1, 24);
+        r(c, AS, L + 23, T, 1, 29); // свет слева, кромка справа
+        rows(c, L + 3, T - 1, ['..........sssssssss', '........ss', '.....sss', '..sss', 'ss']); // излом на свету
+        r(c, K1, L + 13, T + 3, 1, 25); // черта между столбцами
+        // левый столбец — товары, правый — работы; слева название, справа число
+        for (let k = 0; k < 10; k++) {
+            const y = T + 8 + k * 2;
+            r(c, L1, L + 4, y, 4 + (k * 3) % 4, 1);
+            r(c, BO, L + 10 + (k % 2), y, 2 - (k % 2), 1);
+            if (k > 0) {
+                r(c, L1, L + 15, y - 2, 3 + (k * 5) % 3, 1);
+                r(c, BO, L + 20 + (k % 3 === 0 ? 1 : 0), y - 2, 2, 1);
+            }
+        }
+        r(c, K0, L + 8, T + 14, 1, 9);
+        r(c, K0, L + 9, T + 22, 1, 5);
+        r(c, K0, L + 7, T + 11, 1, 3); // трещина через столбец
+        r(c, MG, L + 3, T + 25, 3, 2);
+        r(c, MG, L + 20, T + 10, 2, 1);
+        r(c, MG, L + 21, T + 11, 2, 2); // лишайник
+        // отбитый кусок лежит у подошвы: на нём ещё три строки
+        r(c, K3, L + 16, g - 6, 11, 4);
+        r(c, L2, L + 16, g - 7, 9, 1);
+        r(c, AS, L + 26, g - 5, 1, 3);
+        r(c, K3, L + 18, g - 8, 5, 1);
+        r(c, L1, L + 17, g - 5, 4, 1);
+        r(c, BO, L + 23, g - 5, 2, 1);
+        r(c, L1, L + 17, g - 3, 5, 1);
+        r(c, BO, L + 24, g - 3, 1, 1);
     }
     // 3 · свет и сад — десятый сноп: девять в ряд, десятый перевязан иначе и стоит чуть поодаль
     function tithe(c, X, G) {
@@ -44586,32 +44718,18 @@ System.register("sprites/aftermath", [], function (exports_116, context_116) {
         r(c, K0, x + 4, g - 2, 3, 2); // колёса
     }
     return {
-        setters: [],
+        setters: [
+            function (hang_js_11_1) {
+                hang_js_11 = hang_js_11_1;
+            }
+        ],
         execute: function () {
-            // ═══════════════════════════════════════
-            // ЧТО ОСТАЛОСЬ ПОСЛЕ ЧЕТЫРЁХ — вещи, знаки и посылки, оставшиеся после голода, войны, болезни
-            // и смерти (слова автора 4.12). Каждая эпоха отвечала четырём по-своему, и ответ оставлял вещь.
-            // Первая линия — болезнь, сквозь кольца: приношения у воды, убывающее слово, низкое окно,
-            // заколоченная дверь с крестом, список привитых, (колонка без рычага — уже стоит у башни),
-            // чашка на подоконнике, лоскут, табло. Отдельной нитью — возбудители, у которых есть автор:
-            // дискета с адресом изготовителей, посылка с частями вымершего.
-            // Вторая линия — война, южной дорогой: трофей, пуля для пращи, доска перемирия, статья о забвении,
-            // ящик военной игры, ядра у дороги, надпись на стене, знак убежища (в девятом кольце стоит блокпост — он был).
-            // Третья линия — смерть, северной дорогой: камень в семь букв, надгробие в два яруса, гробница в поле,
-            // вывеска страхования, колокольчик над могилой, плита без имени, золочёная пластинка, будка с телефоном
-            // (в первом кольце у дороги уже стоит каменная ладья).
-            // Четвёртая линия — голод, дорогой равнины: борода из несжатых колосьев, плита с ценами, десятый сноп,
-            // голодный камень, грядка по наставлению, исправленное слово, колосья при деле, сетка на гвозде,
-            // контейнер под замком.
-            // Раскладка — world/aftermath.js, слова — content/aftermath.js (осмотр).
-            // Контракт вещей поля (sprites/fragments.js): x — середина, gy — линия земли, рисунок строго
-            // в w×h; свет слева, кромка пеплом справа. Краски — двенадцать набора и КИНОВАРЬ: ею ставили
-            // знак (крест на двери, лента). Тёплого нет.
-            // ═══════════════════════════════════════
             BO = '#D9CFB8', AS = '#8A8D8F', MG = '#3D4A3A', KV = '#C23B2B';
             K0 = '#15100c', K1 = '#241c14', K2 = '#2a2620', K3 = '#34302a', K4 = '#3a3328';
             BR2 = '#3a2818', L1 = '#c8b89a', L2 = '#b0a284';
             q = Math.round;
+            // строки точек для мелких деталей: знак — краска, точка и пробел — пусто; одинаковые подряд кладутся одним мазком
+            INK = { b: BO, a: AS, m: MG, k: KV, 0: K0, 1: K1, 2: K2, 3: K3, 4: K4, r: BR2, l: L1, s: L2 };
             // вид → { name, w, h, draw }
             exports_116("AFTER", AFTER = {
                 am_votive: { name: 'приношения у воды', w: 22, h: 14, draw: votive },
@@ -44636,12 +44754,12 @@ System.register("sprites/aftermath", [], function (exports_116, context_116) {
                 am_transi: { name: 'надгробие в два яруса', w: 26, h: 16, draw: transi },
                 am_arcadia: { name: 'гробница в поле', w: 22, h: 18, draw: arcadia },
                 am_policy: { name: 'вывеска страхования', w: 20, h: 28, draw: policy },
-                am_bell: { name: 'колокольчик над могилой', w: 20, h: 20, draw: bell },
+                am_bell: { name: 'колокольчик над могилой', w: 38, h: 30, draw: bell, live: true },
                 am_unknown: { name: 'плита без имени', w: 26, h: 22, draw: unknown },
                 am_record: { name: 'золочёная пластинка', w: 16, h: 23, draw: record },
-                am_phone: { name: 'будка с телефоном', w: 18, h: 28, draw: phone },
+                am_phone: { name: 'будка с телефоном', w: 28, h: 34, draw: phone },
                 am_beard: { name: 'борода', w: 16, h: 14, draw: beard },
-                am_prices: { name: 'плита с ценами', w: 20, h: 19, draw: prices },
+                am_prices: { name: 'плита с ценами', w: 30, h: 33, draw: prices },
                 am_tithe: { name: 'десятый сноп', w: 34, h: 9, draw: tithe },
                 am_hunger: { name: 'голодный камень', w: 22, h: 11, draw: hunger },
                 am_potato: { name: 'грядка по наставлению', w: 26, h: 14, draw: potato },
@@ -44653,9 +44771,9 @@ System.register("sprites/aftermath", [], function (exports_116, context_116) {
         }
     };
 });
-System.register("world/aftermath", ["content/aftermath", "sprites/aftermath", "world/recount", "world/disc", "world/relief"], function (exports_117, context_117) {
+System.register("world/aftermath", ["content/aftermath", "world/useActions", "sprites/aftermath", "world/recount", "world/disc", "world/relief"], function (exports_117, context_117) {
     "use strict";
-    var aftermath_js_1, aftermath_js_2, recount_js_9, disc_js_35, relief_js_8, AT, ROAD_OF, drawHook, LATE, aftermath, aftermathProps, aftermathAll, aftermathRects, aftermathKeep;
+    var aftermath_js_1, useActions_js_8, aftermath_js_2, recount_js_9, disc_js_35, relief_js_8, AT, ROAD_OF, drawHook, LATE, aftermath, aftermathProps, aftermathAll, aftermathRects, SAID_MAX, SAY_LEN, AWAY, NEARBY, said, turn, gone, savePhone, _resetPhone, aftermathAttend, aftermathKeep;
     var __moduleName = context_117 && context_117.id;
     // место у дороги стороны в середине кольца: от середины — в обе стороны по дороге, пока не найдётся свободное;
     // у обочины (в десяти точках), по ту или другую руку
@@ -44758,12 +44876,68 @@ System.register("world/aftermath", ["content/aftermath", "sprites/aftermath", "w
             }
             // осмотр — сразу при месте, как у вещей улицы; правка в редакторе приходит через общий словарь (attachContent)
             const l = { id, name: T.name, zone: 'street', ...box, look: aftermath_js_1.AFTERMATH_LOOKS[id], drawSelf: drawOf(id), aftermath: T.of };
+            const U = aftermath_js_1.AFTERMATH_USE[id];
+            if (U) {
+                l.useAction = U.action;
+                l.useLabel = U.label;
+            } // у вещи есть своё дело (наполнение)
             aftermath.push(l);
             locations.push(l);
         }
         return aftermath;
     }
     exports_117("buildAftermath", buildAftermath);
+    function sayToPhone(text) {
+        const s = String(text == null ? '' : text).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, SAY_LEN).trim();
+        if (!s)
+            return false;
+        said.push(s);
+        if (said.length > SAID_MAX)
+            said.shift();
+        turn = 0;
+        gone = false; // только что сказанное будка вернёт первым — когда вернёшься
+        return true;
+    }
+    exports_117("sayToPhone", sayToPhone);
+    // строка круга шёпотом: без заглавных и без знака в конце
+    function lineOf(k) {
+        const s = (said[said.length - 1 - k] || '').toLowerCase().replace(/^[.…\s]+|[.…!?\s]+$/g, '');
+        return s ? `...${s}...` : null;
+    }
+    // что шепчет будка по расписанию; null — свою строку
+    function phoneWhisper() {
+        if (!said.length)
+            return null;
+        const k = turn++ % (said.length + 1);
+        return k === said.length ? null : lineOf(k);
+    }
+    exports_117("phoneWhisper", phoneWhisper);
+    // вернулся ли сказавший: что шепнуть и где, или null. still — странник стоит
+    function phoneReturn(player, still) {
+        const b = said.length ? aftermath.find(l => l.id === 'am_phone') : null;
+        if (!b || !player)
+            return null;
+        const d = Math.hypot(player.x + 6 - (b.x + b.w / 2), player.y + 23 - (b.y + b.h));
+        if (d > AWAY) {
+            gone = true;
+            return null;
+        }
+        if (!gone || !still || d > NEARBY)
+            return null;
+        if (turn % (said.length + 1) === said.length)
+            turn++; // своя строка будки — по расписанию, здесь её очередь пропускается
+        const text = lineOf(turn % (said.length + 1));
+        return text ? { text, x: b.x + b.w / 2, y: b.y - 10 } : null;
+    }
+    exports_117("phoneReturn", phoneReturn);
+    function phoneAnswered() { turn++; gone = false; } // шёпот начат: этот приход отвечен
+    exports_117("phoneAnswered", phoneAnswered);
+    function loadPhone(d) {
+        said = Array.isArray(d) ? d.filter(x => typeof x === 'string' && x.trim()).map(x => x.slice(0, SAY_LEN)).slice(-SAID_MAX) : [];
+        turn = 0;
+        gone = said.length > 0; // вернулся в игру — вернулся
+    }
+    exports_117("loadPhone", loadPhone);
     // вещи дорог, проложенных под своим углом: зовётся сразу за buildArteries (main.js)
     function buildAftermathLate(locations, pts, onRoad = () => false, busy = []) {
         const ids = Object.keys(AT), taken = aftermathProps.map(p => ({ x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h }));
@@ -44784,6 +44958,11 @@ System.register("world/aftermath", ["content/aftermath", "sprites/aftermath", "w
                 continue;
             }
             const l = { id, name: T.name, zone: 'street', ...box, look: aftermath_js_1.AFTERMATH_LOOKS[id], drawSelf: drawOf(id), aftermath: T.of };
+            const U = aftermath_js_1.AFTERMATH_USE[id];
+            if (U) {
+                l.useAction = U.action;
+                l.useLabel = U.label;
+            } // у вещи есть своё дело (наполнение)
             aftermath.push(l);
             locations.push(l);
         }
@@ -44794,6 +44973,9 @@ System.register("world/aftermath", ["content/aftermath", "sprites/aftermath", "w
         setters: [
             function (aftermath_js_1_1) {
                 aftermath_js_1 = aftermath_js_1_1;
+            },
+            function (useActions_js_8_1) {
+                useActions_js_8 = useActions_js_8_1;
             },
             function (aftermath_js_2_1) {
                 aftermath_js_2 = aftermath_js_2_1;
@@ -44833,6 +45015,20 @@ System.register("world/aftermath", ["content/aftermath", "sprites/aftermath", "w
             exports_117("aftermathAll", aftermathAll = []); // все по порядку раскладки: { id, x, gy, w, h, ring, side, d, seed, mute, road — точка дороги рядом }
             // рамки молчащих вещей — в обход для дорог, запрет для пашни, деревьев и ткани поля
             exports_117("aftermathRects", aftermathRects = () => aftermathProps.map(p => ({ x0: p.x - p.w / 2 - 3, y0: p.gy - p.h - 3, x1: p.x + p.w / 2 + 3, y1: p.gy + 4 })));
+            // ── наполнение ──
+            // будка с телефоном помнит сказанное в трубку: три последние строки. Слова лежат в сохранении странника и никуда
+            // не уходят. Возвращает их будка шёпотом (world/whisper.js), двумя путями:
+            //   — вернувшемуся: сказал, ушёл дальше AWAY, вернулся и встал у будки — строка сказанного, раз на приход
+            //     (шёпот по случаю: phoneReturn → sayAt → phoneAnswered); сперва сказанное последним, потом прежнее;
+            //   — по общему расписанию шёпотов (раз в несколько минут): тот же круг, и в нём своя строка будки (phoneWhisper).
+            // без строки ответа (читающий без глаз, проверки): трубку снимают молча
+            useActions_js_8.useTexts.phone_say = { get title() { return aftermath_js_1.PHONE.title; }, get text() { return aftermath_js_1.PHONE.silent; } };
+            SAID_MAX = 3, SAY_LEN = 60, AWAY = 260, NEARBY = 70;
+            said = [], turn = 0, gone = false;
+            exports_117("savePhone", savePhone = () => said.slice());
+            exports_117("_resetPhone", _resetPhone = () => { said = []; turn = 0; gone = false; });
+            // молчащие вещи — не места, но постоять у них можно: рамки для внимания (world/attention.js) — вещь узнаёт вернувшегося
+            exports_117("aftermathAttend", aftermathAttend = () => aftermathProps.map(p => ({ id: p.id, x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h })));
             // где не пашут: места вещей, вставших после прокладки дорог (сетка артерий о них не знает — пашня легла бы поверх)
             exports_117("aftermathKeep", aftermathKeep = () => aftermathAll.filter(a => LATE.has(AT[a.id][0]))
                 .map(a => ({ x0: a.x - a.w / 2 - 10, y0: a.gy - a.h - 10, x1: a.x + a.w / 2 + 10, y1: a.gy + 10 })));
@@ -47782,7 +47978,7 @@ System.register("render/grass", ["world/wind", "world/disc", "render/draw", "ren
 });
 System.register("render/bunting", ["world/hang", "world/wind", "core/time"], function (exports_128, context_128) {
     "use strict";
-    var hang_js_11, wind_js_16, time_js_21, CIN, BONE, ROPE, POLE, POLE_LIT, POLE_H, SEGS, SLACK, LIFT_R, geo, buntingPasses, _geo;
+    var hang_js_12, wind_js_16, time_js_21, CIN, BONE, ROPE, POLE, POLE_LIT, POLE_H, SEGS, SLACK, LIFT_R, geo, buntingPasses, _geo;
     var __moduleName = context_128 && context_128.id;
     function initBunting(locations) {
         geo = null;
@@ -47812,7 +48008,7 @@ System.register("render/bunting", ["world/hang", "world/wind", "core/time"], fun
         const B = geo.box;
         if (B.x1 < cam.x || B.x0 > cam.x + vw || B.y1 < cam.y || B.y0 > cam.y + vh)
             return;
-        const h = hang_js_11.hang('bunting:jester', geo.a.x, geo.a.y, geo.len, {
+        const h = hang_js_12.hang('bunting:jester', geo.a.x, geo.a.y, geo.len, {
             segs: SEGS, pin2: geo.b, gy: geo.gyA, gy2: geo.gyB, sail: 0.05, damp: 0.99, r: 2,
             lift: geo.fireX !== null ? { x: geo.fireX, r: LIFT_R, k: 0.05 } : null,
         });
@@ -47831,14 +48027,14 @@ System.register("render/bunting", ["world/hang", "world/wind", "core/time"], fun
             ctx.fillStyle = BONE;
             ctx.fillRect(geo.poleX - 2, geo.b.y - 1, 4, 1);
             ctx.globalAlpha = 0.75;
-            hang_js_11.drawRope(ctx, P.slice(m), ROPE);
+            hang_js_12.drawRope(ctx, P.slice(m), ROPE);
             ctx.globalAlpha = 1;
             i0 = m;
             i1 = P.length - 2;
         }
         else {
             ctx.globalAlpha = 0.75;
-            hang_js_11.drawRope(ctx, P.slice(0, m + 1), ROPE);
+            hang_js_12.drawRope(ctx, P.slice(0, m + 1), ROPE);
             ctx.globalAlpha = 1;
         }
         for (let i = i0; i <= i1; i++) {
@@ -47868,8 +48064,8 @@ System.register("render/bunting", ["world/hang", "world/wind", "core/time"], fun
     exports_128("drawBunting", drawBunting);
     return {
         setters: [
-            function (hang_js_11_1) {
-                hang_js_11 = hang_js_11_1;
+            function (hang_js_12_1) {
+                hang_js_12 = hang_js_12_1;
             },
             function (wind_js_16_1) {
                 wind_js_16 = wind_js_16_1;
@@ -52689,6 +52885,19 @@ System.register("content/relooks", [], function (exports_149, context_149) {
                 library: [
                     { if: ['wind'], text: 'На ветру страницы листаются сами. Прижмёшь одну — на ней всегда середина фразы: начала и конца ветер не держит.' },
                     { text: 'Пустая верхняя полка подписана «Архив». Пыли на ней нет: её протирают, хотя класть нечего.' },
+                ],
+                // вещи слоя «после четырёх» (content/aftermath.js; проба наполнения, 4.12 — нов.): у вещи свой запас, по подробности за приход.
+                // Плита с ценами — строки самого эдикта (сверено 4.12: пшеница 100 за меру, цирюльнику 2, учителю грамоты 50 в месяц
+                // за ученика, говорящему в суде 1000 за дело, лев-самец 150 000 — старшая цена; младшая — 1, за зелёный корм)
+                am_prices: [
+                    { text: 'Левый столбец — товары. Пшеница, мера, — сто. Самая малая цена на плите — единица: за охапку зелёного корма.' },
+                    { text: 'Правый столбец — работы. Цирюльнику, с человека, — два. Учителю грамоты, за ученика в месяц, — пятьдесят. Говорящему в суде, за дело, — тысяча.' },
+                    { if: ['n3'], text: 'На отбитом куске у подошвы — звери. Лев, самец, — сто пятьдесят тысяч. Дороже на плите нет ничего.' },
+                ],
+                am_phone: [
+                    { if: ['used'], text: 'Трубка лежит на рычаге, как её положили. Диск возвращается с тем же треском, что и везде. Гудка нет и не было.' },
+                    { text: 'На гвозде у аппарата — тетрадь и карандаш на нитке: для тех, кто пришёл, а вслух не смог. Исписана с обеих сторон.' },
+                    { if: ['wind'], text: 'В ветер провод на земле шевелится. Вилка на конце цела. Втыкать её не во что.' },
                 ],
             });
         }
@@ -60149,7 +60358,7 @@ System.register("world/opis", ["world/names", "world/placeStamp", "world/disc", 
 });
 System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core/events", "assets/loader", "content/ulitsa_db", "core/time", "world/sky", "ui/transitions", "audio/audio", "core/input", "world/useActions", "ui/pages", "ui/stream", "world/placeStamp", "world/thread", "ui/signature", "core/sessionMemory", "world/opis", "world/names"], function (exports_162, context_162) {
     "use strict";
-    var state_js_1, potemkin_js_5, redNoon_js_8, events_js_2, loader_js_1, ulitsa_db_js_14, time_js_32, sky_js_17, transitions_js_1, audio_js_8, input_js_1, useActions_js_8, pages_js_1, stream_js_1, placeStamp_js_4, thread_js_1, signature_js_2, sessionMemory_js_3, opis_js_1, names_js_4, SPECIAL_USE, menuEl, menuInsc, activeLoc, menuInscriptions, lookEl, lookPages, lookPageIdx, lookShownAt, lookTitle, lookBlank, blankLine, lookInsc, lookStamp, SIGN_SPOTS, lookLoc, lookSeen, opisArm, lpic, lpicKey, dlgEl, dlgLines, dlgIndex, dlgLoc, ORD, GEN, DLG_SKIN;
+    var state_js_1, potemkin_js_5, redNoon_js_8, events_js_2, loader_js_1, ulitsa_db_js_14, time_js_32, sky_js_17, transitions_js_1, audio_js_8, input_js_1, useActions_js_9, pages_js_1, stream_js_1, placeStamp_js_4, thread_js_1, signature_js_2, sessionMemory_js_3, opis_js_1, names_js_4, SPECIAL_USE, menuEl, menuInsc, activeLoc, menuInscriptions, lookEl, lookPages, lookPageIdx, lookShownAt, lookTitle, lookBlank, blankLine, lookInsc, lookStamp, SIGN_SPOTS, lookLoc, lookSeen, opisArm, lpic, lpicKey, dlgEl, dlgLines, dlgIndex, dlgLoc, ORD, GEN, DLG_SKIN;
     var __moduleName = context_162 && context_162.id;
     // Does this location actually do something on «использовать»?
     // Mirrors the dispatch in main.js's 'location.use' handler — keep in sync.
@@ -60159,7 +60368,7 @@ System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core
         if (loc.useShown && !loc.useShown())
             return false; // пасхалка: действие проявляется не сразу (пифос — после шёпота)
         const key = loc.useAction || loc.id;
-        return SPECIAL_USE.has(key) || key.startsWith('lc_') || !!useActions_js_8.useTexts[key]; // lc_ — бумаги «Последнего пункта» (world/clauses.js)
+        return SPECIAL_USE.has(key) || key.startsWith('lc_') || !!useActions_js_9.useTexts[key]; // lc_ — бумаги «Последнего пункта» (world/clauses.js)
     }
     function showMenu(loc) {
         activeLoc = loc;
@@ -60824,8 +61033,8 @@ System.register("ui/ui", ["core/state", "world/potemkin", "world/redNoon", "core
             function (input_js_1_1) {
                 input_js_1 = input_js_1_1;
             },
-            function (useActions_js_8_1) {
-                useActions_js_8 = useActions_js_8_1;
+            function (useActions_js_9_1) {
+                useActions_js_9 = useActions_js_9_1;
             },
             function (pages_js_1_1) {
                 pages_js_1 = pages_js_1_1;
@@ -61581,6 +61790,7 @@ System.register("ui/askbox", ["core/state"], function (exports_166, context_166)
   #ardetAskBox .row{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
   #ardetAskBox button{background:rgba(58,48,38,.12);color:#3A3026;border:none;padding:7px 11px 8px;cursor:pointer;
     font:500 9px Montserrat,sans-serif;letter-spacing:3px;text-transform:uppercase}
+  #ardetAskBox.txt input{font-size:20px;letter-spacing:1px}
   .m #ardetAskBox{bottom:auto;top:9%}`;
         document.head.appendChild(css);
         box = document.createElement('div');
@@ -61631,6 +61841,7 @@ System.register("ui/askbox", ["core/state"], function (exports_166, context_166)
             }
             done = res;
             digits = numeric;
+            box.classList.toggle('txt', !numeric); // просят слова, а не номер, — строка плотнее
             title.textContent = prompt || '';
             okBtn.textContent = ok;
             field.value = '';
@@ -67716,9 +67927,9 @@ System.register("render/doorCut", [], function (exports_178, context_178) {
         }
     };
 });
-System.register("ui/editor", ["world/locations", "content/looks", "content/dialogues", "content/lore", "content/ulitsa_db", "content/terminal_db", "content/potemkin", "world/inscriptions", "world/whisper", "ui/ui", "core/state"], function (exports_179, context_179) {
+System.register("ui/editor", ["world/locations", "content/looks", "content/dialogues", "content/lore", "content/ulitsa_db", "content/terminal_db", "content/potemkin", "content/relooks", "content/aftermath", "world/inscriptions", "world/whisper", "ui/ui", "core/state"], function (exports_179, context_179) {
     "use strict";
-    var locations_js_5, looks_js_3, dialogues_js_1, lore_js_3, ulitsa_db_js_16, terminal_db_js_2, potemkin_js_6, inscriptions_js_3, whisper_js_3, ui_js_1, state_js_7, LS_KEY, edits, items, norm, onSaved, hintKey, root, listEl, editEl, current, catFilter, open;
+    var locations_js_5, looks_js_3, dialogues_js_1, lore_js_3, ulitsa_db_js_16, terminal_db_js_2, potemkin_js_6, relooks_js_2, aftermath_js_5, inscriptions_js_3, whisper_js_3, ui_js_1, state_js_7, LS_KEY, edits, items, norm, onSaved, hintKey, root, listEl, editEl, current, catFilter, open;
     var __moduleName = context_179 && context_179.id;
     // ── Каталог: плоский список редактируемых записей ──
     // Каждая: { key, cat, label, get(), set(text) }
@@ -67740,6 +67951,18 @@ System.register("ui/editor", ["world/locations", "content/looks", "content/dialo
                 get: () => potemkin_js_6.POTEMKIN_LOOKS[id],
                 set: (t) => { potemkin_js_6.POTEMKIN_LOOKS[id] = t; },
             });
+        }
+        // подробности повторного осмотра (content/relooks.js) и слова дела у будки с телефоном (content/aftermath.js)
+        for (const [id, list] of Object.entries(relooks_js_2.RELOOKS)) {
+            list.forEach((_, i) => items.push({
+                key: `relook:${id}:${i}`, cat: 'осмотры',
+                label: `${(locations_js_5.locations.find(l => l.id === id) || {}).name || id} · подробность ${i + 1}`,
+                get: () => relooks_js_2.RELOOKS[id][i].text,
+                set: (t) => { relooks_js_2.RELOOKS[id][i].text = t; },
+            }));
+        }
+        for (const [k, what] of [['said', 'сказал'], ['silent', 'промолчал']]) {
+            items.push({ key: `fill:phone:${k}`, cat: 'осмотры', label: `будка с телефоном · трубка · ${what}`, get: () => aftermath_js_5.PHONE[k], set: (t) => { aftermath_js_5.PHONE[k] = t; } });
         }
         for (const [locId, lines] of Object.entries(dialogues_js_1.dialogues)) {
             lines.forEach((_, i) => items.push({
@@ -68067,6 +68290,12 @@ System.register("ui/editor", ["world/locations", "content/looks", "content/dialo
             },
             function (potemkin_js_6_1) {
                 potemkin_js_6 = potemkin_js_6_1;
+            },
+            function (relooks_js_2_1) {
+                relooks_js_2 = relooks_js_2_1;
+            },
+            function (aftermath_js_5_1) {
+                aftermath_js_5 = aftermath_js_5_1;
             },
             function (inscriptions_js_3_1) {
                 inscriptions_js_3 = inscriptions_js_3_1;
@@ -70505,7 +70734,7 @@ System.register("render/ensembleProps", ["world/ensembles", "sprites/ensembles",
 });
 System.register("render/aftermathProps", ["world/aftermath", "sprites/aftermath", "render/things"], function (exports_188, context_188) {
     "use strict";
-    var aftermath_js_5, aftermath_js_6, things_js_5, RINGS_DY, queueMarks, onRoad, byId, aftermathThings;
+    var aftermath_js_6, aftermath_js_7, things_js_5, RINGS_DY, queueMarks, onRoad, byId, aftermathThings;
     var __moduleName = context_188 && context_188.id;
     // лежащее в земле при вещи: что и где (x — середина, gy — нижний край)
     function flatsOf(it) {
@@ -70517,15 +70746,15 @@ System.register("render/aftermathProps", ["world/aftermath", "sprites/aftermath"
     }
     // вещь слоя в земле — один путь для игры и для стенда
     function afterThing(it) {
-        const K = aftermath_js_6.AFTER[it.id];
-        return things_js_5.thing({ x: it.x, gy: it.gy, w: K.w, h: K.h, draw: K.draw, name: K.name, kind: 'find', fine: true,
+        const K = aftermath_js_7.AFTER[it.id];
+        return things_js_5.thing({ x: it.x, gy: it.gy, w: K.w, h: K.h, draw: K.draw, name: K.name, kind: 'find', fine: true, live: !!K.live, // живое (подвес) рисуется каждый кадр
             wear: things_js_5.wearOf({ ring: it.ring, side: it.side, d: it.d, seed: it.seed, yard: true }) });
     }
     exports_188("afterThing", afterThing);
     function buildAftermathProps() {
         byId.clear();
         aftermathThings.length = 0;
-        for (const it of aftermath_js_5.aftermathAll) {
+        for (const it of aftermath_js_6.aftermathAll) {
             const T = afterThing(it);
             byId.set(it.id, T);
             if (it.mute)
@@ -70537,7 +70766,7 @@ System.register("render/aftermathProps", ["world/aftermath", "sprites/aftermath"
                 aftermathThings.push(Q);
             }
         }
-        aftermath_js_5.setAftermathDraw((c, id) => { const T = byId.get(id); if (!T)
+        aftermath_js_6.setAftermathDraw((c, id) => { const T = byId.get(id); if (!T)
             return false; T.draw(c); return true; });
         return aftermathThings;
     }
@@ -70549,11 +70778,11 @@ System.register("render/aftermathProps", ["world/aftermath", "sprites/aftermath"
     exports_188("aftermathThingsIn", aftermathThingsIn);
     return {
         setters: [
-            function (aftermath_js_5_1) {
-                aftermath_js_5 = aftermath_js_5_1;
-            },
             function (aftermath_js_6_1) {
                 aftermath_js_6 = aftermath_js_6_1;
+            },
+            function (aftermath_js_7_1) {
+                aftermath_js_7 = aftermath_js_7_1;
             },
             function (things_js_5_1) {
                 things_js_5 = things_js_5_1;
@@ -70563,11 +70792,11 @@ System.register("render/aftermathProps", ["world/aftermath", "sprites/aftermath"
             RINGS_DY = [5, 12, 19]; // круги очереди: от подошвы табло вниз
             queueMarks = { name: 'круги на земле', w: 10, h: 20, flat: true,
                 draw(c, X, G) { for (const dy of RINGS_DY)
-                    aftermath_js_6.queueRing(c, X, G - 20 + dy); } };
-            onRoad = { name: 'ядра на дороге', w: 28, h: 16, draw: aftermath_js_6.roadBalls };
+                    aftermath_js_7.queueRing(c, X, G - 20 + dy); } };
+            onRoad = { name: 'ядра на дороге', w: 28, h: 16, draw: aftermath_js_7.roadBalls };
             byId = new Map(); // id → вещь (и говорящие, и молчащие)
             exports_188("aftermathThings", aftermathThings = []); // что идёт в кадр отсюда: молчащие и круги перед табло
-            void aftermath_js_5.aftermathProps;
+            void aftermath_js_6.aftermathProps;
         }
     };
 });
@@ -71751,7 +71980,7 @@ System.register("render/archlife", ["world/wind"], function (exports_194, contex
 });
 System.register("render/archbake", ["world/hang", "world/mechanisms"], function (exports_195, context_195) {
     "use strict";
-    var hang_js_12, mechanisms_js_5, TS, SHIFT, PAD, BAKE_PER_FRAME, MS_PER_FRAME, now, MAX, KIND, BAKED, IDS, nid, budget, spent, frameT, idOf, _bakeStats;
+    var hang_js_13, mechanisms_js_5, TS, SHIFT, PAD, BAKE_PER_FRAME, MS_PER_FRAME, now, MAX, KIND, BAKED, IDS, nid, budget, spent, frameT, idOf, _bakeStats;
     var __moduleName = context_195 && context_195.id;
     // запись рисунка: каждый вызов и каждая установка свойства — строкой; координаты
     // fillRect/drawImage/translate — со сдвигом (dx, dy), чтобы сравнить два места
@@ -71781,14 +72010,14 @@ System.register("render/archbake", ["world/hang", "world/mechanisms"], function 
             },
             set(o, k, v) { o[k] = v; log.push(String(k) + '=' + val(v)); return true; },
         });
-        const h0 = hang_js_12.hangTouches(), m0 = mechanisms_js_5.mechTouches();
+        const h0 = hang_js_13.hangTouches(), m0 = mechanisms_js_5.mechTouches();
         try {
             draw(ctx, x, gy, t);
         }
         catch (e) {
             log.push('error');
         }
-        return { log: log.join(';'), touched: hang_js_12.hangTouches() !== h0 || mechanisms_js_5.mechTouches() !== m0 };
+        return { log: log.join(';'), touched: hang_js_13.hangTouches() !== h0 || mechanisms_js_5.mechTouches() !== m0 };
     }
     // живое ли и одинаков ли рисунок на разных местах. Рисунок набора (kit.js) объявляет себя
     // сам — draw.static: неподвижен и от места не зависит; пробу (тысячи вызовов) пропускаем.
@@ -71898,8 +72127,8 @@ System.register("render/archbake", ["world/hang", "world/mechanisms"], function 
     exports_195("_resetBake", _resetBake);
     return {
         setters: [
-            function (hang_js_12_1) {
-                hang_js_12 = hang_js_12_1;
+            function (hang_js_13_1) {
+                hang_js_13 = hang_js_13_1;
             },
             function (mechanisms_js_5_1) {
                 mechanisms_js_5 = mechanisms_js_5_1;
@@ -84731,9 +84960,9 @@ System.register("ui/title", ["assets/loader", "assets/manifest", "content/afisha
         }
     };
 });
-System.register("main", ["render/scaler", "render/layers", "render/camera", "render/lighting", "render/beams", "render/postfx", "render/ink", "render/plate", "render/lofi", "world/toxic", "world/stumble", "world/gait", "core/prefs", "audio/geiger", "world/wind", "world/surface", "render/grass", "render/bunting", "render/moonthread", "render/haze", "render/shadows", "world/sky", "world/redNoon", "render/pen", "render/etch", "world/relief", "render/fireRing", "world/arteries", "render/arteryProps", "world/flora", "world/fields", "world/landmarks", "render/landmarkProps", "render/floraProps", "audio/windSound", "world/hang", "world/mechanisms", "render/draw", "world/terrain", "world/locations", "world/physics", "world/landforms", "world/lake", "world/boat", "core/state", "core/events", "core/input", "core/time", "sprites/player", "sprites/wardrobe", "world/garments", "render/context", "sprites/npcs/jester", "sprites/npcs/sol", "sprites/npcs/elder", "sprites/npcs/nocturnal", "sprites/npcs/dumpster", "sprites/locations/index", "ui/ui", "world/relook", "world/quietSound", "content/looks", "content/dialogues", "world/lore", "content/worldmap_db", "world/threads", "ui/askbox", "world/clauses", "render/weather", "world/noonAct", "ui/inventory", "core/save", "core/playerRef", "render/metaFx", "ui/lorepopup", "terminal/terminal", "ui/shop", "world/street", "ui/worldmap", "audio/crackle", "world/stillFrame", "render/doorCut", "audio/audio", "world/beyond", "ui/editor", "ui/liaison", "sprites/streetSign", "world/disc", "content/ulitsa_db", "render/ground", "render/things", "world/finds", "render/findProps", "world/ensembles", "render/ensembleProps", "world/aftermath", "render/aftermathProps", "world/town", "render/townProps", "render/castle", "render/archlife", "render/archbake", "ui/stream", "render/archground", "render/archlights", "world/edges", "audio/zoneAmbient", "world/wandering", "world/inscriptions", "world/idle", "world/stage", "render/stage", "world/whisper", "world/heard", "render/particles", "render/puddles", "render/atmosphere", "ui/cursor", "world/pets", "world/ravens", "world/eyes", "world/silentCat", "core/sessionMemory", "world/useActions", "world/brainrot", "render/feedPanels", "world/feedPull", "world/placeStamp", "world/attention", "world/ending", "world/monsters", "world/potemkin", "world/opis", "render/quiet", "world/underside", "world/mossway", "world/townWell", "render/underside", "content/underside", "net/net", "render/net", "world/names", "world/stands", "ui/netui", "world/house", "render/house", "render/wakefx", "world/pithosLie", "world/climbOut", "render/mindfx", "world/dispatch", "world/thread", "world/folk", "world/jesterFire", "world/edgeJester", "world/edgeBarrier", "world/folkResidents", "ui/dispatchStrip", "content/dispatch_scenes", "ui/title", "assets/loader"], function (exports_239, context_239) {
+System.register("main", ["render/scaler", "render/layers", "render/camera", "render/lighting", "render/beams", "render/postfx", "render/ink", "render/plate", "render/lofi", "world/toxic", "world/stumble", "world/gait", "core/prefs", "audio/geiger", "world/wind", "world/surface", "render/grass", "render/bunting", "render/moonthread", "render/haze", "render/shadows", "world/sky", "world/redNoon", "render/pen", "render/etch", "world/relief", "render/fireRing", "world/arteries", "render/arteryProps", "world/flora", "world/fields", "world/landmarks", "render/landmarkProps", "render/floraProps", "audio/windSound", "world/hang", "world/mechanisms", "render/draw", "world/terrain", "world/locations", "world/physics", "world/landforms", "world/lake", "world/boat", "core/state", "core/events", "core/input", "core/time", "sprites/player", "sprites/wardrobe", "world/garments", "render/context", "sprites/npcs/jester", "sprites/npcs/sol", "sprites/npcs/elder", "sprites/npcs/nocturnal", "sprites/npcs/dumpster", "sprites/locations/index", "ui/ui", "world/relook", "world/quietSound", "content/looks", "content/dialogues", "world/lore", "content/worldmap_db", "world/threads", "ui/askbox", "world/clauses", "render/weather", "world/noonAct", "ui/inventory", "core/save", "core/playerRef", "render/metaFx", "ui/lorepopup", "terminal/terminal", "ui/shop", "world/street", "ui/worldmap", "audio/crackle", "world/stillFrame", "render/doorCut", "audio/audio", "world/beyond", "ui/editor", "ui/liaison", "sprites/streetSign", "world/disc", "content/ulitsa_db", "render/ground", "render/things", "world/finds", "render/findProps", "world/ensembles", "render/ensembleProps", "world/aftermath", "content/aftermath", "render/aftermathProps", "world/town", "render/townProps", "render/castle", "render/archlife", "render/archbake", "ui/stream", "render/archground", "render/archlights", "world/edges", "audio/zoneAmbient", "world/wandering", "world/inscriptions", "world/idle", "world/stage", "render/stage", "world/whisper", "world/heard", "render/particles", "render/puddles", "render/atmosphere", "ui/cursor", "world/pets", "world/ravens", "world/eyes", "world/silentCat", "core/sessionMemory", "world/useActions", "world/brainrot", "render/feedPanels", "world/feedPull", "world/placeStamp", "world/attention", "world/ending", "world/monsters", "world/potemkin", "world/opis", "render/quiet", "world/underside", "world/mossway", "world/townWell", "render/underside", "content/underside", "net/net", "render/net", "world/names", "world/stands", "ui/netui", "world/house", "render/house", "render/wakefx", "world/pithosLie", "world/climbOut", "render/mindfx", "world/dispatch", "world/thread", "world/folk", "world/jesterFire", "world/edgeJester", "world/edgeBarrier", "world/folkResidents", "ui/dispatchStrip", "content/dispatch_scenes", "ui/title", "assets/loader"], function (exports_239, context_239) {
     "use strict";
-    var scaler_js_27, layers_js_3, camera_js_1, lighting_js_1, beams_js_2, postfx_js_1, ink_js_2, plate_js_3, lofi_js_1, toxic_js_2, stumble_js_1, gait_js_2, prefs_js_10, geiger_js_1, wind_js_28, surface_js_3, grass_js_2, bunting_js_1, moonthread_js_1, haze_js_3, shadows_js_1, sky_js_20, redNoon_js_12, pen_js_1, etch_js_1, relief_js_18, fireRing_js_1, arteries_js_18, arteryProps_js_1, flora_js_5, fields_js_7, landmarks_js_4, landmarkProps_js_1, floraProps_js_1, windSound_js_1, hang_js_13, mechanisms_js_6, draw_js_13, terrain_js_5, locations_js_8, physics_js_4, landforms_js_3, lake_js_10, boat_js_1, state_js_9, events_js_8, input_js_2, time_js_53, player_js_4, wardrobe_js_4, garments_js_2, context_js_21, jester_js_2, sol_js_1, elder_js_1, nocturnal_js_1, dumpster_js_1, locSprites, ui_js_2, relook_js_4, quietSound_js_1, looks_js_4, dialogues_js_2, lore_js_4, worldmap_db_js_2, threads_js_2, askbox_js_1, clauses_js_5, weather_js_3, redNoon_js_13, noonAct_js_3, inventory_js_1, save_js_1, playerRef_js_8, metaFx_js_2, lorepopup_js_1, terminal_js_1, shop_js_1, street_js_3, worldmap_js_1, crackle_js_1, stillFrame_js_1, doorCut_js_1, audio_js_13, beyond_js_2, editor_js_1, liaison_js_1, streetSign_js_1, disc_js_69, ulitsa_db_js_18, ground_js_3, things_js_8, finds_js_4, findProps_js_1, ensembles_js_3, ensembleProps_js_1, aftermath_js_7, aftermathProps_js_1, town_js_5, townProps_js_1, castle_js_1, archlife_js_1, archbake_js_1, stream_js_2, archground_js_1, archlights_js_1, edges_js_2, zoneAmbient_js_1, wandering_js_1, inscriptions_js_5, idle_js_2, stage_js_3, stage_js_4, whisper_js_7, heard_js_1, particles_js_3, puddles_js_1, atmosphere_js_1, weather_js_4, cursor_js_1, pets_js_1, ravens_js_2, eyes_js_2, silentCat_js_1, sessionMemory_js_5, useActions_js_9, brainrot_js_2, feedPanels_js_1, feedPull_js_2, placeStamp_js_6, attention_js_3, ending_js_1, monsters_js_1, potemkin_js_7, opis_js_2, quiet_js_1, underside_js_5, mossway_js_3, townWell_js_2, underside_js_6, underside_js_7, net_js_3, net_js_4, names_js_6, stands_js_4, netui_js_1, house_js_2, house_js_3, wakefx_js_1, pithosLie_js_1, climbOut_js_1, mindfx_js_1, dispatch_js_4, thread_js_2, folk_js_3, jesterFire_js_3, jester_js_3, edgeJester_js_1, edgeBarrier_js_1, folkResidents_js_2, dispatchStrip_js_1, dispatch_scenes_js_3, mainCanvas, grounded, prefs_js_11, audio_js_14, title_js_1, loader_js_3, player, flags, sessionAge, shiftCfg, savedData, wokeOnce, lockHintAt, FIRE, NO_HOUSE, houseKeep, boatTold, BOAT_LINES, pithosIn, pithosMenuWait, logSeated, stageKeep, stageQuiet, stageArmed, stageShut, stageEar, lookClick, NO_STILL, NO_CUT, houseShift, time_js_54, FLAT, GROUND, INSIDE, insideHost, LIGHTS, casterOf, maskPass, heroCasters, LOW, FLATLM, warmSpots, fireLocS, npcDrawFn, jesterFirstTalk, NO_PLATE, NO_GRASS, NO_SHADOW, NO_CASTLE, stormTest, lookingAtWorld, ACT_HOST, GAZE_R, quietGazeId, LANDMARKS, DEBUG_HUD, SMOOTH, lastCrackFrame, lastLightning, FADE_HALF, teleportFade, loopBand, surfaceLights, surfName, stumbling, fireLoc, STEP, SLACK, MAX_STEPS, lastNow, acc, PERF, PF, BOOT_MS, quietStart, WAKE_FULL, WAKE_SHORT, wakeUp, entryDone, entryEnter, LOOK_PAUSE, STUCK_T, lookWait, stuckT, HAND, noonPaper, QUIET, quietHeard, quietLast, UNDER_PLACES, placeBelow, cap, SKY_TAG, WALK_GATES, DEV;
+    var scaler_js_27, layers_js_3, camera_js_1, lighting_js_1, beams_js_2, postfx_js_1, ink_js_2, plate_js_3, lofi_js_1, toxic_js_2, stumble_js_1, gait_js_2, prefs_js_10, geiger_js_1, wind_js_28, surface_js_3, grass_js_2, bunting_js_1, moonthread_js_1, haze_js_3, shadows_js_1, sky_js_20, redNoon_js_12, pen_js_1, etch_js_1, relief_js_18, fireRing_js_1, arteries_js_18, arteryProps_js_1, flora_js_5, fields_js_7, landmarks_js_4, landmarkProps_js_1, floraProps_js_1, windSound_js_1, hang_js_14, mechanisms_js_6, draw_js_13, terrain_js_5, locations_js_8, physics_js_4, landforms_js_3, lake_js_10, boat_js_1, state_js_9, events_js_8, input_js_2, time_js_53, player_js_4, wardrobe_js_4, garments_js_2, context_js_21, jester_js_2, sol_js_1, elder_js_1, nocturnal_js_1, dumpster_js_1, locSprites, ui_js_2, relook_js_4, quietSound_js_1, looks_js_4, dialogues_js_2, lore_js_4, worldmap_db_js_2, threads_js_2, askbox_js_1, clauses_js_5, weather_js_3, redNoon_js_13, noonAct_js_3, inventory_js_1, save_js_1, playerRef_js_8, metaFx_js_2, lorepopup_js_1, terminal_js_1, shop_js_1, street_js_3, worldmap_js_1, crackle_js_1, stillFrame_js_1, doorCut_js_1, audio_js_13, beyond_js_2, editor_js_1, liaison_js_1, streetSign_js_1, disc_js_69, ulitsa_db_js_18, ground_js_3, things_js_8, finds_js_4, findProps_js_1, ensembles_js_3, ensembleProps_js_1, aftermath_js_8, aftermath_js_9, aftermathProps_js_1, town_js_5, townProps_js_1, castle_js_1, archlife_js_1, archbake_js_1, stream_js_2, archground_js_1, archlights_js_1, edges_js_2, zoneAmbient_js_1, wandering_js_1, inscriptions_js_5, idle_js_2, stage_js_3, stage_js_4, whisper_js_7, heard_js_1, particles_js_3, puddles_js_1, atmosphere_js_1, weather_js_4, cursor_js_1, pets_js_1, ravens_js_2, eyes_js_2, silentCat_js_1, sessionMemory_js_5, useActions_js_10, brainrot_js_2, feedPanels_js_1, feedPull_js_2, placeStamp_js_6, attention_js_3, ending_js_1, monsters_js_1, potemkin_js_7, opis_js_2, quiet_js_1, underside_js_5, mossway_js_3, townWell_js_2, underside_js_6, underside_js_7, net_js_3, net_js_4, names_js_6, stands_js_4, netui_js_1, house_js_2, house_js_3, wakefx_js_1, pithosLie_js_1, climbOut_js_1, mindfx_js_1, dispatch_js_4, thread_js_2, folk_js_3, jesterFire_js_3, jester_js_3, edgeJester_js_1, edgeBarrier_js_1, folkResidents_js_2, dispatchStrip_js_1, dispatch_scenes_js_3, mainCanvas, grounded, MUTE_ATTEND, prefs_js_11, audio_js_14, title_js_1, loader_js_3, player, flags, sessionAge, shiftCfg, savedData, wokeOnce, lockHintAt, FIRE, NO_HOUSE, houseKeep, boatTold, BOAT_LINES, pithosIn, pithosMenuWait, logSeated, stageKeep, stageQuiet, stageArmed, stageShut, stageEar, lookClick, NO_STILL, NO_CUT, houseShift, time_js_54, FLAT, GROUND, INSIDE, insideHost, LIGHTS, casterOf, maskPass, heroCasters, LOW, FLATLM, warmSpots, fireLocS, npcDrawFn, jesterFirstTalk, NO_PLATE, NO_GRASS, NO_SHADOW, NO_CASTLE, stormTest, lookingAtWorld, ACT_HOST, GAZE_R, quietGazeId, LANDMARKS, DEBUG_HUD, SMOOTH, lastCrackFrame, lastLightning, FADE_HALF, teleportFade, loopBand, surfaceLights, surfName, stumbling, fireLoc, STEP, SLACK, MAX_STEPS, lastNow, acc, PERF, PF, BOOT_MS, quietStart, WAKE_FULL, WAKE_SHORT, wakeUp, entryDone, entryEnter, LOOK_PAUSE, STUCK_T, lookWait, stuckT, HAND, noonPaper, QUIET, quietHeard, quietLast, UNDER_PLACES, placeBelow, cap, SKY_TAG, WALK_GATES, DEV;
     var __moduleName = context_239 && context_239.id;
     // клетка «кольцо:сторона» для плана местности; в городке, огне и за краем — нет
     function walkedKey(loc) { const p = placeStamp_js_6.placeOf(loc); return p && p.ring >= 1 && p.ring <= ulitsa_db_js_18.SEGMENTS.length ? ulitsa_db_js_18.SEGMENTS[p.ring - 1].id + ':' + p.side : null; }
@@ -84777,6 +85006,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             well: townWell_js_2.saveTownWell(),
             woke: wokeOnce,
             looks: relook_js_4.saveRelook(),
+            phone: aftermath_js_8.savePhone(),
             wardrobe: garments_js_2.saveWardrobe(),
         };
     }
@@ -84849,7 +85079,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         if (!pithosLie_js_1.lie.loc)
             return;
         if (!pithosIn || pithosIn.of !== pithosLie_js_1.lie.loc) {
-            const p = pithosLie_js_1.lie.loc, tx = useActions_js_9.useTexts.pithos_lie;
+            const p = pithosLie_js_1.lie.loc, tx = useActions_js_10.useTexts.pithos_lie;
             pithosIn = { id: 'pithos_in', of: p, name: p.name, x: p.x, y: p.y, w: p.w, h: p.h, zone: p.zone,
                 look: tx ? tx.text : '', useAction: 'pithos_sleep', useLabel: '<i>☾</i>УСНУТЬ',
                 altNow: () => (pithosLie_js_1.lie.on && pithosLie_js_1.lie.phase === 'in' ? { key: 'pithos_out', label: '<i>⇡</i>ВЫЛЕЗТИ' } : null) };
@@ -85550,7 +85780,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         wind_js_28.wind.update(weather_js_4.weather.state, weather_js_4.weather.intensity, ring, disc_js_69.inCore(player.x + 6, player.y + 24));
         windSound_js_1.updateWindSound(wind_js_28.wind.at(player.x + 6, player.y + 10).s * (1 - 0.8 * redNoon_js_12.redNoon.k) * (1 - 0.75 * beyond_js_2.beyond.hK)); // в полдень в ушах тихо; при горизонте — тоже
         grass_js_2.stepGrass(player);
-        hang_js_13.stepHangs(player); // подвесы: колокола, вывески, плита на кране
+        hang_js_14.stepHangs(player); // подвесы: колокола, вывески, плита на кране
         mechanisms_js_6.stepMechs(); // механизмы: флюгер, ветряк, маховик, ворот
         townWell_js_2.stepTownWell(player); // колодец у площади: мимо прошёл — ворот поскрипел
         mossway_js_3.stepMossway(player, sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t)).moon > 0.5, sky_js_20.dayIndex(time_js_54.t), free); // пифос ночью шепчет тому, кто задержался
@@ -86774,7 +87004,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             threads_js_2.stepMail(player.x + 6, player.y + 23);
             opis_js_2.stepOpis(disc_js_69.ringAt(player.x + 6, player.y + 23));
         } // обмер — ногами; врата по пройденному; створка окна
-        attention_js_3.stepAttention(player, locations_js_8.locations, player.still); // постоять у вещи — тоже внимание
+        attention_js_3.stepAttention(player, locations_js_8.locations, player.still, MUTE_ATTEND); // постоять у вещи — тоже внимание (и у молчащей вещи слоя)
         if (time_js_53.t % 15 === 0)
             quietGazeId = nearestQuietId(); // ближняя тихая вещь: ей — взгляд (render/quiet.js)
         monsters_js_1.update(player);
@@ -86799,6 +87029,12 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         if (clauses_js_5.stepClauses(player, !redNoon_js_12.redNoon.active && !brainrot_js_2.inLoop()))
             saveNow(); // «Последний пункт»: строка на ходу; сказанная правда (жребий, погода) — сразу в сохранение
         whisper_js_7.check(player, locations_js_8.locations, sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t)).moon > 0.5 ? litAt : null); // ночью — только у света
+        // будка с телефоном возвращает сказанное вернувшемуся (world/aftermath.js): шёпот по случаю; ночью — как все, только у света
+        {
+            const w = aftermath_js_8.phoneReturn(player, player.still === true && !player.moving);
+            if (w && (sky_js_20.skyAt(sky_js_20.phaseAt(time_js_54.t)).moon <= 0.5 || litAt(w.x, w.y + 10)) && whisper_js_7.sayAt(w.text, w.x, w.y))
+                aftermath_js_8.phoneAnswered();
+        }
         particles_js_3.update();
         weather_js_4.update(zoneAmbient_js_1.getZone(player.x, player.y));
         updateCrackTriggers(player);
@@ -87050,7 +87286,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         const notes = lore_js_4.getCollectedIds().map(id => lore_js_4.loreTextOf(id)).filter(Boolean).map((text, i) => ({ n: i + 1, text }));
         const incoming = thread_js_2.incomingNotes(); // входящие без подписи — записки из следующего кольца (world/thread.js)
         const ways = [...underside_js_5.under.seen].filter(k => underside_js_5.DESCENTS[k]).map(k => {
-            const th = underside_js_5.thingById(underside_js_5.DESCENTS[k]), t = useActions_js_9.useTexts[k];
+            const th = underside_js_5.thingById(underside_js_5.DESCENTS[k]), t = useActions_js_10.useTexts[k];
             return `${cap(t ? t.title : k)} → ${(th && placeBelow(th.room)) || 'вниз'}`;
         });
         const rooms = [...new Set([...underside_js_5.under.found].map(placeBelow).filter(Boolean))];
@@ -87098,11 +87334,11 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
     // спуск — пасхалка, не кнопка: сцена места уже показана — повторное «использовать» ведёт вниз
     function sceneOrDown(actionKey) {
         if (underside_js_5.LOCKED[actionKey]?.()) {
-            const l = useActions_js_9.useTexts[actionKey + '_locked'];
+            const l = useActions_js_10.useTexts[actionKey + '_locked'];
             ui_js_2.showLook({ name: l.title, look: l.text });
             return;
         } // заперто до поры
-        const action = names_js_6.byName(useActions_js_9.useTexts[actionKey]), down = underside_js_5.DESCENTS[actionKey]; // фигура не представилась — в тексте без имени
+        const action = names_js_6.byName(useActions_js_10.useTexts[actionKey]), down = underside_js_5.DESCENTS[actionKey]; // фигура не представилась — в тексте без имени
         if (down && underside_js_5.under.seen.has(actionKey)) {
             goUnder(down);
             return;
@@ -87144,7 +87380,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
         if (best && bd < 600)
             o.near = { id: best.id, name: best.name || '', d: Math.round(bd) };
         let th = null, td = 90; // молчащая вещь слоя «после четырёх» — у неё нет места, только id
-        for (const a of aftermath_js_7.aftermathAll) {
+        for (const a of aftermath_js_8.aftermathAll) {
             const d = Math.hypot(a.x - fx, a.gy - fy);
             if (d < td) {
                 td = d;
@@ -87160,7 +87396,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
     // перенос: к месту по id или в точку (ступни); изгородь городка открыта, как у ?at
     function liaisonJump(to) {
         const l = typeof to === 'string' ? locations_js_8.locations.find(q => q.id === to) : null;
-        const a = !l && typeof to === 'string' ? aftermath_js_7.aftermathAll.find(q => q.id === to) : null;
+        const a = !l && typeof to === 'string' ? aftermath_js_8.aftermathAll.find(q => q.id === to) : null;
         const p = l ? frontOf(l) : a ? { x: Math.round(a.x - 6), y: Math.round(a.gy + 8 - 23) }
             : to && Number.isFinite(to.x) && Number.isFinite(to.y) ? { x: Math.round(to.x) - 6, y: Math.round(to.y) - 23 } : null;
         if (!p || (l && (l.under || l.house)))
@@ -87298,8 +87534,8 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             function (windSound_js_1_1) {
                 windSound_js_1 = windSound_js_1_1;
             },
-            function (hang_js_13_1) {
-                hang_js_13 = hang_js_13_1;
+            function (hang_js_14_1) {
+                hang_js_14 = hang_js_14_1;
             },
             function (mechanisms_js_6_1) {
                 mechanisms_js_6 = mechanisms_js_6_1;
@@ -87482,8 +87718,11 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             function (ensembleProps_js_1_1) {
                 ensembleProps_js_1 = ensembleProps_js_1_1;
             },
-            function (aftermath_js_7_1) {
-                aftermath_js_7 = aftermath_js_7_1;
+            function (aftermath_js_8_1) {
+                aftermath_js_8 = aftermath_js_8_1;
+            },
+            function (aftermath_js_9_1) {
+                aftermath_js_9 = aftermath_js_9_1;
             },
             function (aftermathProps_js_1_1) {
                 aftermathProps_js_1 = aftermathProps_js_1_1;
@@ -87566,8 +87805,8 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             function (sessionMemory_js_5_1) {
                 sessionMemory_js_5 = sessionMemory_js_5_1;
             },
-            function (useActions_js_9_1) {
-                useActions_js_9 = useActions_js_9_1;
+            function (useActions_js_10_1) {
+                useActions_js_10 = useActions_js_10_1;
             },
             function (brainrot_js_2_1) {
                 brainrot_js_2 = brainrot_js_2_1;
@@ -87699,12 +87938,12 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
                 ...grounded.map(l => ({ x0: l.x - 4, y0: l.y - 12, x1: l.x + l.w + 4, y1: l.y + l.h + 6 })),
                 ...archground_js_1.archGroundRects(),
                 ...archground_js_1.archProps.map(p => ({ x0: p.x - p.w / 2 - 2, y0: p.gy - 8, x1: p.x + p.w / 2 + 2, y1: p.gy + 3 })),
-                ...aftermath_js_7.aftermathRects(), // молчащие вещи слоя «после четырёх»: стоят у обочины, дорога их обходит
+                ...aftermath_js_8.aftermathRects(), // молчащие вещи слоя «после четырёх»: стоят у обочины, дорога их обходит
                 ...lake_js_10.basinCores(), // Тёплое озеро: дороги — в обход воды (world/lake.js)
             ], [...grounded, ...archground_js_1.archProps.filter(p => p.name && !p.wet).map(p => ({ x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h }))]
                 .map(l => ({ x0: l.x + 1, x1: l.x + l.w - 1, y: l.y + l.h }))); // подножия у тропы: дорога их обходит (плавучее — не подножие)
             // линия голода — у дороги равнины: её угол выбирает сама дорога, вещи встают у обочины, когда она уже легла
-            aftermath_js_7.buildAftermathLate(locations_js_8.locations, (arteries_js_18.lines.find(l => l.id === 'road:plain') || { pts: [] }).pts, arteries_js_18.onArtery, [...archground_js_1.archGroundRects(), ...archground_js_1.archProps.map(p => ({ x0: p.x - p.w / 2 - 2, y0: p.gy - p.h, x1: p.x + p.w / 2 + 2, y1: p.gy + 3 }))]);
+            aftermath_js_8.buildAftermathLate(locations_js_8.locations, (arteries_js_18.lines.find(l => l.id === 'road:plain') || { pts: [] }).pts, arteries_js_18.onArtery, [...archground_js_1.archGroundRects(), ...archground_js_1.archProps.map(p => ({ x0: p.x - p.w / 2 - 2, y0: p.gy - p.h, x1: p.x + p.w / 2 + 2, y1: p.gy + 3 }))]);
             town_js_5.buildTown(); // городок по канону: высохшее русло через посёлок, мост над ним
             relief_js_18.setReliefCarve((x, y) => arteries_js_18.riverCarve(x, y) + landforms_js_3.landCarve(x, y)); // река промыла себе долину; горы, каньоны и чаша пруда (world/landforms.js)
             // в глубокую воду озера не войти — только лодкой; наружу через огонь края — только у костра Шута, когда огонь лёг
@@ -87713,10 +87952,10 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             relief_js_18.setReliefFlats(archground_js_1.archGroundRects()); // под дворами и водой земля выровнена
             arteryProps_js_1.buildArteryProps(); // поднятое: акведуки, аркады, ЛЭП, эстакада, мосты
             ensembles_js_3.planEnsembles(); // следы ансамбля у доминанты (парк у башни): место — до пашен и ткани поля
-            fields_js_7.buildFields(archground_js_1.archGroundRects(), [...ensembles_js_3.ensembleRects(), ...aftermath_js_7.aftermathKeep()]); // поля у дворов и вдоль дорог — бороздами в землю; в парке и на местах линии голода не пашут
+            fields_js_7.buildFields(archground_js_1.archGroundRects(), [...ensembles_js_3.ensembleRects(), ...aftermath_js_8.aftermathKeep()]); // поля у дворов и вдоль дорог — бороздами в землю; в парке и на местах линии голода не пашут
             landmarks_js_4.buildLandmarks();
             landmarkProps_js_1.buildLandmarkProps(); // приметы: у реки, на вершинах, где дуга примыкает к дороге
-            flora_js_5.buildFlora([...landmarks_js_4.landmarkBoxes(), ...aftermath_js_7.aftermathRects(), ...locations_js_8.locations.map(l => ({ x0: l.x - 10, y0: l.y - 8, x1: l.x + l.w + 10, y1: l.y + l.h + 10 }))], landmarks_js_4.landmarks.filter(l => l.kind === 'oasis')); // рощи, аллеи, камыш, пальмы оазисов; у мест — поляны
+            flora_js_5.buildFlora([...landmarks_js_4.landmarkBoxes(), ...aftermath_js_8.aftermathRects(), ...locations_js_8.locations.map(l => ({ x0: l.x - 10, y0: l.y - 8, x1: l.x + l.w + 10, y1: l.y + l.h + 10 }))], landmarks_js_4.landmarks.filter(l => l.kind === 'oasis')); // рощи, аллеи, камыш, пальмы оазисов; у мест — поляны
             fireRing_js_1.fireSitesAvoid((x, y) => arteries_js_18.onArtery(x, y, 18)); // дорога проходит огонь насквозь
             ensembles_js_3.buildEnsembles(archground_js_1.archProps);
             ensembleProps_js_1.buildEnsembleProps(); // парк по оси башни: дорогу, утварь двора и деревья не трогает (world/ensembles.js)
@@ -87725,12 +87964,15 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
                 ...locations_js_8.locations.map(l => ({ x0: l.x - 4, y0: l.y - 20, x1: l.x + l.w + 4, y1: l.y + l.h + 6 })),
                 ...archground_js_1.archGroundRects(),
                 ...ensembles_js_3.ensembleRects(),
-                ...aftermath_js_7.aftermathRects(),
+                ...aftermath_js_8.aftermathRects(),
             ]);
             aftermathProps_js_1.buildAftermathProps(); // вещи слоя «после четырёх» в земле: молчащие — в кадр, говорящим — рисунок места
             ground_js_3.buildTissue(archground_js_1.archProps.filter(p => p.name)); // утварь эпох в поле: не повторяет соседей и ближние дворы
             finds_js_4.buildFinds();
             findProps_js_1.buildFindProps(); // находки: редкие вещи поля, у каждой причина места (world/finds.js)
+            // наполнение вещей слоя «после четырёх» (не сборка мира — стенд её не повторяет)
+            MUTE_ATTEND = aftermath_js_8.aftermathAttend(); // у молчащей вещи тоже можно постоять: она узнаёт вернувшегося (world/attention.js)
+            whisper_js_7.setWhisperSource('am_phone', aftermath_js_8.phoneWhisper); // будка шепчет и сказанное в трубку (world/aftermath.js)
             bunting_js_1.initBunting(locations_js_8.locations); // флаги Шута: гирлянда от фонаря к шесту
             moonthread_js_1.initMoonThread(locations_js_8.locations); // нить Лунного: от его руки по песку к палатке Старца
             ui_js_2.initUI();
@@ -87824,10 +88066,12 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
                     townWell_js_2.loadTownWell(savedData.well);
                 if (savedData.looks)
                     relook_js_4.loadRelook(savedData.looks);
+                if (savedData.phone)
+                    aftermath_js_8.loadPhone(savedData.phone);
                 if (savedData.walked)
                     savedData.walked.forEach(k => flags.walked.add(k));
                 if (savedData.attn)
-                    attention_js_3.loadAttention(savedData.attn, locations_js_8.locations);
+                    attention_js_3.loadAttention(savedData.attn, [...locations_js_8.locations, ...MUTE_ATTEND]);
                 if (savedData.wardrobe)
                     garments_js_2.loadWardrobe(savedData.wardrobe);
                 if (savedData.clock != null)
@@ -88436,7 +88680,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
                 if (underside_js_5.DESCENTS[a.key])
                     sceneOrDown(a.key); // ходы с колец: спуск на втором действии постройки (за алтарь, в крипту)
                 if (a.key === 'town_well_give' && townWell_js_2.giveTownWell()) {
-                    const s = useActions_js_9.useTexts.town_well_give;
+                    const s = useActions_js_10.useTexts.town_well_give;
                     ui_js_2.showLook({ name: s.title, look: s.text });
                 } // своё — в ведро общего дна
                 if (a.key === 'horizon_join')
@@ -88496,6 +88740,11 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
                     saveNow();
                     return;
                 } // костёр Шута: просить — отказ на вечер; поддаться — «Не смей»
+                // будка с телефоном (слой «после четырёх»): снять трубку и сказать — слова остаются у будки и шепчутся потом
+                if (actionKey === 'phone_say') {
+                    askbox_js_1.ask({ prompt: aftermath_js_9.PHONE.ask, ok: aftermath_js_9.PHONE.ok, max: 60, numeric: false }).then(v => { const kept = v ? aftermath_js_8.sayToPhone(v) : false; ui_js_2.showLook({ name: aftermath_js_9.PHONE.title, look: kept ? aftermath_js_9.PHONE.said : aftermath_js_9.PHONE.silent }); saveNow(); });
+                    return;
+                }
                 if (actionKey === 'house_exit') {
                     leaveHouse();
                     return;
@@ -88680,7 +88929,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
                 }
                 // костёр: с седьмого приношения, если странник был у мохового алтаря и карманы пусты, говорит огонь
                 if (actionKey === 'campfire_throw' && clauses_js_5.fireSpeaks(sessionMemory_js_5.addOffering(), flags.visited.has('altar'))) {
-                    const s = names_js_6.byName(useActions_js_9.useTexts.campfire_sermon);
+                    const s = names_js_6.byName(useActions_js_10.useTexts.campfire_sermon);
                     ui_js_2.showLook({ name: s.title, look: s.text });
                     return;
                 }

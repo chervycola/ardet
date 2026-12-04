@@ -41,12 +41,13 @@ function distTo(b, x, y) {
 
 // постоять рядом: неподвижность у вещи копится в очки
 let still = 0, stillAt = null;
-export function stepAttention(player, locations, isStill) {
+// extra — то, у чего можно постоять, хотя это не место (молчащие вещи слоя «после четырёх»): { id, x, y, w, h }
+export function stepAttention(player, locations, isStill, extra = null) {
   if (!isStill) { still = 0; stillAt = null; return; }
   if (++still % 30) return;                                   // раз в полсекунды ищем, у чего стоим
   const px = player.x + 6, py = player.y + 23;
   let best = null, bd = NEAR;
-  for (const l of locations) {
+  for (const list of extra ? [locations, extra] : [locations]) for (const l of list) {
     if (!l.id || l.under || l.house || l.net || !Number.isFinite(l.x)) continue;
     const d = distTo(l, px, py);
     if (d < bd) { bd = d; best = l; }

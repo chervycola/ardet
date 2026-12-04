@@ -21,6 +21,7 @@ function build() {
   #ardetAskBox .row{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
   #ardetAskBox button{background:rgba(58,48,38,.12);color:#3A3026;border:none;padding:7px 11px 8px;cursor:pointer;
     font:500 9px Montserrat,sans-serif;letter-spacing:3px;text-transform:uppercase}
+  #ardetAskBox.txt input{font-size:20px;letter-spacing:1px}
   .m #ardetAskBox{bottom:auto;top:9%}`;
   document.head.appendChild(css);
   box = document.createElement('div'); box.id = 'ardetAskBox';
@@ -52,6 +53,7 @@ export function ask({ prompt, ok = 'назвать', max = 4, numeric = true } =
     build();
     if (!box || done || !state.is('game') || !state.transition('typing')) { res(null); return; }
     done = res; digits = numeric;
+    box.classList.toggle('txt', !numeric);          // просят слова, а не номер, — строка плотнее
     title.textContent = prompt || ''; okBtn.textContent = ok;
     field.value = ''; field.maxLength = max; field.inputMode = numeric ? 'numeric' : 'text';
     box.style.display = 'block';

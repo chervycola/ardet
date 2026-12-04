@@ -26,6 +26,7 @@ let frame = 0;
 //   gy    — земля под подвесом (странник задевает, только стоя рядом по глубине)
 //   r     — полуширина тела (столкновения, касание)
 //   group, tone — колокола одной рамы и их тон (без тона — молчит)
+//   self  — колокольчик со своим языком: звякает сам, когда ход переменился (язык догнал стенку)
 //   pin2  — второй конец тоже прибит {x, y} (гирлянда между опорами);
 //           gy2 — земля под ним (глубина по тросу — между gy и gy2)
 //   lift  — тяга снизу {x, r, k}: над огнём горячий воздух поднимает и треплет
@@ -51,7 +52,7 @@ export function hang(key, ax, ay, len, opt = {}) {
       ax, ay, len, segs, pts, seen: frame,
       sail: opt.sail ?? 0.03, damp: opt.damp ?? 0.995, gy: opt.gy ?? ay + len,
       r: opt.r ?? 2, group: opt.group || null, tone: opt.tone || 0,
-      pin2: opt.pin2 || null, gy2: opt.gy2 ?? null, lift: opt.lift || null,
+      pin2: opt.pin2 || null, gy2: opt.gy2 ?? null, lift: opt.lift || null, self: !!opt.self, vs: 0, peak: 0, rang: -99,
       fresh: /^(crane|cradle):/.test(key),    // кран и люлька кольца «сейчас» — новое: внимания не знает
     };
     REG.set(key, h);
@@ -119,6 +120,20 @@ function sim(h, player) {
   }
   P[0].x = h.ax; P[0].y = h.ay;
   if (h.pin2) { last.x = h.pin2.x; last.y = h.pin2.y; }
+  // свой язык: колокольчик качнуло и ход переменился — язык догнал стенку, звякнул; чем резче ход, тем громче.
+  // Ровный ветер держит его на отвесе молча: звенит от толчка — задели, качнулся навстречу, ударил порыв
+  if (h.self && h.tone) {
+    const v = last.x - last.ox;
+    if (Math.abs(v) > h.peak) h.peak = Math.abs(v);
+    if (h.vs && v * h.vs < 0) {
+      if (h.peak > 0.12 && frame - h.rang > 12) {
+        h.rang = frame;
+        ding(h.tone, Math.min(1, h.peak * 3), player ? Math.hypot(last.x - player.x, last.y - player.y) : 0);
+      }
+      h.peak = 0;
+    }
+    if (Math.abs(v) > 0.01) h.vs = Math.sign(v);
+  }
 }
 
 // колокола одной рамы: разойтись, а если ударились заметно — звякнуть

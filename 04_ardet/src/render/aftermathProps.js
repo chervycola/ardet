@@ -25,7 +25,7 @@ function flatsOf(it) {
 // вещь слоя в земле — один путь для игры и для стенда
 export function afterThing(it) {
   const K = AFTER[it.id];
-  return thing({ x: it.x, gy: it.gy, w: K.w, h: K.h, draw: K.draw, name: K.name, kind: 'find', fine: true,
+  return thing({ x: it.x, gy: it.gy, w: K.w, h: K.h, draw: K.draw, name: K.name, kind: 'find', fine: true, live: !!K.live,   // живое (подвес) рисуется каждый кадр
     wear: wearOf({ ring: it.ring, side: it.side, d: it.d, seed: it.seed, yard: true }) });
 }
 const byId = new Map();                              // id → вещь (и говорящие, и молчащие)

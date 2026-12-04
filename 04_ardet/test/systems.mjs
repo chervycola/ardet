@@ -7094,8 +7094,10 @@ setCtx(ctx);
       assert(typeof looks[l.id] === 'string' && looks[l.id].length > 60 && looks[l.id].length < 420, `${l.id}: осмотр ${looks[l.id] && looks[l.id].length}`);
       eq(AC.AFTERMATH_LOOKS[l.id], looks[l.id], `${l.id}: осмотр не из словаря слоя`);
       eq(l.look, looks[l.id], `${l.id}: осмотр не при месте`);
-      assert(typeof l.drawSelf === 'function' && !l.npc && !l.solid && !l.useAction, `${l.id}: не просто вещь с осмотром`);
-      eq(UI.menuActions(l).join(), 'look', `${l.id}: действий больше одного`);
+      assert(typeof l.drawSelf === 'function' && !l.npc && !l.solid, `${l.id}: не просто вещь с осмотром`);
+      const U = AC.AFTERMATH_USE[l.id];                      // наполнение: у вещи может быть одно своё дело
+      if (U) { eq(l.useAction, U.action, `${l.id}: дело не то`); eq(l.useLabel, U.label); eq(UI.menuActions(l).join(), 'look,use', `${l.id}: дело не в меню`); }
+      else { assert(!l.useAction, `${l.id}: дело без записи в наполнении`); eq(UI.menuActions(l).join(), 'look', `${l.id}: действий больше одного`); }
     }
     for (const it of all) {
       eq(D.ringAt(it.x, it.gy), AC.AFTERMATH[it.id].ring, `${it.id}: не в своём кольце`);
@@ -7268,6 +7270,103 @@ setCtx(ctx);
       eq(it.w, K.w, `${id}: место не по рисунку`); eq(it.h, K.h);
     }
     assert(red >= 2 && red <= 24, `киновари в знаках: ${red}`);          // крест на двери, лента на лоскуте, печати договора, красные бруски — и только
+  });
+
+  // ── наполнение (слово автора 4.12: «сделаем объекты более детальными и обдумаем их „наполнение"»; проба на трёх) ──
+  const RLK = await imp('content/relooks.js');
+  const RLW = await imp('world/relook.js');
+  const ATT = await imp('world/attention.js');
+  const HG2 = await imp('world/hang.js');
+  test('после четырёх · наполнение: плита с ценами отдаёт строки по одной за приход — числа самого эдикта', () => {
+    const P = RLK.RELOOKS.am_prices;
+    assert(P && P.length === 3, 'подробностей плиты не три');
+    assert(/Пшеница, мера, — сто/.test(P[0].text) && /единица: за охапку зелёного корма/.test(P[0].text), 'левый столбец: числа потеряны');
+    assert(/Цирюльнику, с человека, — два/.test(P[1].text) && /за ученика в месяц, — пятьдесят/.test(P[1].text) && /за дело, — тысяча/.test(P[1].text), 'правый столбец: числа потеряны');
+    assert(/Лев, самец, — сто пятьдесят тысяч/.test(P[2].text) && (P[2].if || []).join() === 'n3', 'отбитый кусок: старшая цена потеряна');
+    RLW._resetRelook();
+    const none = new Set(), got = [];
+    RLW.noteLook('am_prices'); eq(RLW.relookText('am_prices', none), null, 'первый осмотр — свой текст плиты');
+    for (let i = 0; i < 3; i++) { RLW.noteLook('am_prices'); got.push(RLW.relookText('am_prices', none)); }
+    eq(got.join('|'), P.map(v => v.text).join('|'), 'строки плиты идут не по одной за приход');
+    RLW.noteLook('am_prices'); eq(RLW.relookText('am_prices', none), null, 'все строки прочитаны — снова первый текст');
+    RLW._resetRelook();
+    for (const v of [...P, ...RLK.RELOOKS.am_phone]) assert(!/всадник|апокалип/i.test(v.text) && v.text.length < 260, 'подробность длинна или называет слой');
+  });
+  test('после четырёх · наполнение: у будки — дело «снять трубку»; сказанное остаётся у будки (три последние строки), шепчется по кругу со своей и идёт в сохранение', () => {
+    const ph = places.find(l => l.id === 'am_phone');
+    eq(ph.useAction, 'phone_say'); assert(/СНЯТЬ ТРУБКУ/.test(ph.useLabel), 'дело не подписано');
+    eq(Object.keys(AC.AFTERMATH_USE).join(), 'am_phone', 'дело в пробе — у одной вещи');
+    assert(AC.PHONE.said.length > 40 && AC.PHONE.silent.length > 40 && /Счёт не выставлен/.test(AC.PHONE.said), 'слова дела потеряны');
+    assert(RLK.RELOOKS.am_phone.some(v => (v.if || []).join() === 'used') && RLK.RELOOKS.am_phone.some(v => !v.if), 'будка: нет подробности после снятой трубки');
+    assert(typeof WH.setWhisperSource === 'function' && WH.WHISPERS.am_phone, 'будке нечем шептать');
+    AM._resetPhone();
+    eq(AM.phoneWhisper(), null, 'ничего не сказано — будка шепчет своё');
+    assert(!AM.sayToPhone('   ') && !AM.sayToPhone(null) && !AM.sayToPhone('\n\t'), 'пустое принято за сказанное');
+    assert(AM.sayToPhone('  Привет,\n это   я! '), 'сказанное не принято');
+    eq(AM.savePhone().join('|'), 'Привет, это я!', 'сказанное не вычищено');
+    eq(AM.phoneWhisper(), '...привет, это я...', 'только что сказанное будка возвращает первым — шёпотом');
+    eq(AM.phoneWhisper(), null, 'после сказанного — своя строка будки');
+    eq(AM.phoneWhisper(), '...привет, это я...', 'круг не замкнулся');
+    for (const w of ['раз', 'два', 'три']) AM.sayToPhone(w);
+    eq(AM.savePhone().join('|'), 'раз|два|три', 'будка держит не три последние строки');
+    eq([1, 2, 3, 4].map(() => AM.phoneWhisper() || '—').join('|'), '...три...|...два...|...раз...|—', 'порядок шёпота: последнее первым, своё — в конце круга');
+    AM.sayToPhone('д'.repeat(200)); eq(AM.savePhone()[2].length, 60, 'строка длиннее меры');
+    const sv = JSON.parse(JSON.stringify(AM.savePhone()));
+    AM._resetPhone(); AM.loadPhone(sv); eq(AM.savePhone().join('|'), sv.join('|'), 'сохранение не помнит сказанного');
+    AM.loadPhone(['а', 5, ' ', 'б', null, 'в', 'г']); eq(AM.savePhone().join('|'), 'б|в|г', 'из сохранения взято лишнее');
+    AM.loadPhone('мусор'); eq(AM.savePhone().length, 0);
+    // вернувшемуся: сказал — ушёл — вернулся и встал; раз на приход, сказанное последним — первым
+    AM._resetPhone();
+    const at = (dx, dy) => ({ x: ph.x + ph.w / 2 - 6 + dx, y: ph.y + ph.h - 23 + dy });
+    eq(AM.phoneReturn(at(0, 5), true), null, 'будке нечего возвращать, а она шепчет');
+    AM.sayToPhone('Первое'); AM.sayToPhone('Второе.');
+    eq(AM.phoneReturn(at(0, 5), true), null, 'будка вернула сказанное, не дав уйти');
+    eq(AM.phoneReturn(at(400, 0), true), null, 'шепчет издалека');
+    eq(AM.phoneReturn(at(0, 5), false), null, 'шепчет идущему');
+    const w1 = AM.phoneReturn(at(0, 5), true);
+    assert(w1 && w1.text === '...второе...' && Math.abs(w1.x - (ph.x + ph.w / 2)) < 1 && w1.y < ph.y, 'вернувшемуся будка не шепнула сказанное последним');
+    eq(AM.phoneReturn(at(0, 5), true).text, '...второе...', 'перо было занято — строка потерялась');
+    AM.phoneAnswered();
+    eq(AM.phoneReturn(at(0, 5), true), null, 'за один приход — второй шёпот');
+    AM.phoneReturn(at(400, 0), true);
+    eq(AM.phoneReturn(at(0, 5), true).text, '...первое...', 'во второй приход — не прежняя строка');
+    AM.phoneAnswered(); AM.phoneReturn(at(400, 0), true);
+    eq(AM.phoneReturn(at(0, 5), true).text, '...второе...', 'круг вернувшемуся: своя строка будки пропускается');
+    AM.loadPhone(['после загрузки']);
+    eq(AM.phoneReturn(at(0, 5), true).text, '...после загрузки...', 'вернулся в игру — не вернулся');
+    AM._resetPhone();
+  });
+  test('после четырёх · наполнение: колокольчик над могилой висит по-настоящему; постоявшего у могилы узнаёт — качнётся навстречу и звякнет', () => {
+    assert(AS.AFTER.am_bell.live === true, 'колокольчик нарисован намертво');
+    const it = mute.find(p => p.id === 'am_bell');
+    const T = AP2.buildAftermathProps().find(t => t.name === 'колокольчик над могилой');
+    assert(T && T.live, 'живая вещь запечена в кадр');
+    const boxes = AM.aftermathAttend();
+    eq(boxes.map(b => b.id).sort().join(), MUTE.slice().sort().join(), 'постоять можно не у всех молчащих');
+    const box = boxes.find(b => b.id === 'am_bell');
+    ATT._resetAttention(); HG2._reset();
+    const c = new Proxy({}, { get(t, k) { return k === 'fillRect' ? () => {} : t[k]; }, set(t, k, v) { t[k] = v; return true; } });
+    const draw = () => AS.AFTER.am_bell.draw(c, it.x, it.gy, 0);
+    const key = `gbell:${Math.round(it.x)}:${Math.round(it.gy)}`;
+    draw();
+    const hb = HG2.hang(key, Math.round(it.x) + 2.5, Math.round(it.gy) - 25, 4, {});
+    assert(hb.self && hb.tone > 0, 'у колокольчика нет своего языка');
+    const far = { x: it.x + 3000, y: it.gy, vx: 0, vy: 0 }, near = { x: it.x + 34, y: it.gy - 22, vx: 0, vy: 0 };   // подошёл справа, не задевая
+    for (let i = 0; i < 240; i++) { draw(); HG2.stepHangs(far); }
+    // незнакомому не отвечает
+    let x0 = HG2.tipOf(hb).x, m0 = 0;
+    for (let i = 0; i < 40; i++) { draw(); HG2.stepHangs(near); m0 = Math.max(m0, Math.abs(HG2.tipOf(hb).x - x0)); }
+    assert(m0 < 0.3, `колокольчик ответил незнакомому (${m0.toFixed(2)})`);
+    // постоял у могилы трижды по восемь секунд — узнаёт
+    const stand = { x: box.x + box.w / 2 - 6, y: box.y + box.h - 23 + 6 };
+    for (let i = 0; i < 480 * 3 + 60; i++) ATT.stepAttention(stand, [], true, boxes);
+    eq(ATT.levelOf('am_bell'), 1, 'колокольчик не узнал простоявшего у могилы');
+    for (let i = 0; i < 240; i++) { draw(); HG2.stepHangs(far); }
+    x0 = HG2.tipOf(hb).x; const r0 = hb.rang; let m1 = 0;
+    for (let i = 0; i < 90; i++) { draw(); HG2.stepHangs(near); m1 = Math.max(m1, HG2.tipOf(hb).x - x0); }
+    assert(m1 > 0.3, `колокольчик не качнулся навстречу (${m1.toFixed(2)})`);
+    assert(hb.rang > r0, 'качнулся, но не звякнул');
+    ATT._resetAttention(); HG2._reset();
   });
 
   test('после четырёх: слова — без названия слоя и без имён живых; документальные числа на месте; запись терминала читается', () => {

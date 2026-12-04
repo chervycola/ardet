@@ -22,7 +22,8 @@
 // И те и другие стоят до прокладки дорог: дорога обходит их (main.js buildArteries — места и aftermathRects),
 // пашня, деревья и ткань поля на них не ложатся.
 // ═══════════════════════════════════════
-import { AFTERMATH, AFTERMATH_LOOKS } from '../content/aftermath.js';
+import { AFTERMATH, AFTERMATH_LOOKS, AFTERMATH_USE, PHONE } from '../content/aftermath.js';
+import { useTexts } from './useActions.js';
 import { AFTER, queueRing } from '../sprites/aftermath.js';
 import { free } from './recount.js';
 import { ringAt, trailPoint, rk, warpedDist } from './disc.js';
@@ -128,10 +129,61 @@ export function buildAftermath(locations) {
     if (T.mute) { aftermathProps.push(it); taken.push(box); continue; }
     // осмотр — сразу при месте, как у вещей улицы; правка в редакторе приходит через общий словарь (attachContent)
     const l = { id, name: T.name, zone: 'street', ...box, look: AFTERMATH_LOOKS[id], drawSelf: drawOf(id), aftermath: T.of };
+    const U = AFTERMATH_USE[id];
+    if (U) { l.useAction = U.action; l.useLabel = U.label; }       // у вещи есть своё дело (наполнение)
     aftermath.push(l); locations.push(l);
   }
   return aftermath;
 }
+// ── наполнение ──
+// будка с телефоном помнит сказанное в трубку: три последние строки. Слова лежат в сохранении странника и никуда
+// не уходят. Возвращает их будка шёпотом (world/whisper.js), двумя путями:
+//   — вернувшемуся: сказал, ушёл дальше AWAY, вернулся и встал у будки — строка сказанного, раз на приход
+//     (шёпот по случаю: phoneReturn → sayAt → phoneAnswered); сперва сказанное последним, потом прежнее;
+//   — по общему расписанию шёпотов (раз в несколько минут): тот же круг, и в нём своя строка будки (phoneWhisper).
+// без строки ответа (читающий без глаз, проверки): трубку снимают молча
+useTexts.phone_say = { get title() { return PHONE.title; }, get text() { return PHONE.silent; } };
+const SAID_MAX = 3, SAY_LEN = 60, AWAY = 260, NEARBY = 70;
+let said = [], turn = 0, gone = false;
+export function sayToPhone(text) {
+  const s = String(text == null ? '' : text).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, SAY_LEN).trim();
+  if (!s) return false;
+  said.push(s); if (said.length > SAID_MAX) said.shift();
+  turn = 0; gone = false;                                     // только что сказанное будка вернёт первым — когда вернёшься
+  return true;
+}
+// строка круга шёпотом: без заглавных и без знака в конце
+function lineOf(k) {
+  const s = (said[said.length - 1 - k] || '').toLowerCase().replace(/^[.…\s]+|[.…!?\s]+$/g, '');
+  return s ? `...${s}...` : null;
+}
+// что шепчет будка по расписанию; null — свою строку
+export function phoneWhisper() {
+  if (!said.length) return null;
+  const k = turn++ % (said.length + 1);
+  return k === said.length ? null : lineOf(k);
+}
+// вернулся ли сказавший: что шепнуть и где, или null. still — странник стоит
+export function phoneReturn(player, still) {
+  const b = said.length ? aftermath.find(l => l.id === 'am_phone') : null;
+  if (!b || !player) return null;
+  const d = Math.hypot(player.x + 6 - (b.x + b.w / 2), player.y + 23 - (b.y + b.h));
+  if (d > AWAY) { gone = true; return null; }
+  if (!gone || !still || d > NEARBY) return null;
+  if (turn % (said.length + 1) === said.length) turn++;      // своя строка будки — по расписанию, здесь её очередь пропускается
+  const text = lineOf(turn % (said.length + 1));
+  return text ? { text, x: b.x + b.w / 2, y: b.y - 10 } : null;
+}
+export function phoneAnswered() { turn++; gone = false; }      // шёпот начат: этот приход отвечен
+export const savePhone = () => said.slice();
+export function loadPhone(d) {
+  said = Array.isArray(d) ? d.filter(x => typeof x === 'string' && x.trim()).map(x => x.slice(0, SAY_LEN)).slice(-SAID_MAX) : [];
+  turn = 0; gone = said.length > 0;                           // вернулся в игру — вернулся
+}
+export const _resetPhone = () => { said = []; turn = 0; gone = false; };
+// молчащие вещи — не места, но постоять у них можно: рамки для внимания (world/attention.js) — вещь узнаёт вернувшегося
+export const aftermathAttend = () => aftermathProps.map(p => ({ id: p.id, x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h }));
+
 // где не пашут: места вещей, вставших после прокладки дорог (сетка артерий о них не знает — пашня легла бы поверх)
 export const aftermathKeep = () => aftermathAll.filter(a => LATE.has(AT[a.id][0]))
   .map(a => ({ x0: a.x - a.w / 2 - 10, y0: a.gy - a.h - 10, x1: a.x + a.w / 2 + 10, y1: a.gy + 10 }));
@@ -149,6 +201,8 @@ export function buildAftermathLate(locations, pts, onRoad = () => false, busy = 
     aftermathAll.push(it);
     if (T.mute) { aftermathProps.push(it); taken.push(box); continue; }
     const l = { id, name: T.name, zone: 'street', ...box, look: AFTERMATH_LOOKS[id], drawSelf: drawOf(id), aftermath: T.of };
+    const U = AFTERMATH_USE[id];
+    if (U) { l.useAction = U.action; l.useLabel = U.label; }       // у вещи есть своё дело (наполнение)
     aftermath.push(l); locations.push(l);
   }
   return aftermath;

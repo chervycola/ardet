@@ -413,8 +413,11 @@ test('утварь: мелочь (fine) после запекания цела �
 });
 
 const { RELOOKS } = await imp('content/relooks.js');
+// вещи слоя «после четырёх» у дороги равнины встают после дорог (world/aftermath.js LATE) — в этой проверке мир
+// без дорог, поэтому говорящая вещь слоя считается местом по своему словарю (её раскладку сверяет test/systems.mjs)
+const { AFTERMATH: AFTER_WORDS } = await imp('content/aftermath.js');
 test('повторный осмотр: каждая вещь пробника — место мира', () => {
-  for (const id of Object.keys(RELOOKS)) assert(locations.some(l => l.id === id), `нет места ${id}`);
+  for (const id of Object.keys(RELOOKS)) assert(locations.some(l => l.id === id) || (AFTER_WORDS[id] && !AFTER_WORDS[id].mute), `нет места ${id}`);
 });
 
 const ARCH_BACKS = ARCH_BACKS_ALL;

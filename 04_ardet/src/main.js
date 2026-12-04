@@ -102,7 +102,8 @@ import { buildFinds } from './world/finds.js';
 import { buildFindProps, findThingsIn } from './render/findProps.js';
 import { planEnsembles, buildEnsembles, ensembleRects, inEnsemble } from './world/ensembles.js';
 import { buildEnsembleProps, ensembleThingsIn } from './render/ensembleProps.js';
-import { aftermathRects, aftermathAll, buildAftermathLate, aftermathKeep } from './world/aftermath.js';
+import { aftermathRects, aftermathAll, buildAftermathLate, aftermathKeep, sayToPhone, phoneWhisper, phoneReturn, phoneAnswered, savePhone, loadPhone, aftermathAttend } from './world/aftermath.js';
+import { PHONE } from './content/aftermath.js';
 import { buildAftermathProps, aftermathThingsIn } from './render/aftermathProps.js';
 import { buildTown, onBridge } from './world/town.js';
 import { bridgePieces, townThingsIn } from './render/townProps.js';
@@ -120,7 +121,7 @@ import { update as updateIdle, draw as drawIdle, announce, setSeen as setIdleSee
 import { stage, stepStage, standStage, stageAlt, stageView, saveStage, loadStage, placeStage, enterStage, exitStage, quadSteps, QUAD2_FROM, STAGE_C, DOOR as STAGE_DOOR, DW, DH, SEAT_D,
   planVisit, takeBackdrops, noteLookedPlace, cuesAt, faceHall, stepGaze, hearHall, REMARKS } from './world/stage.js';
 import { drawStageWorld, stageLights, STAGE_AMBIENT, hallSeatPan, lastAppeared } from './render/stage.js';
-import { check as checkWhisper, draw as drawWhisper, sayAt, quench as quenchWhisper, clear as clearWhisper, stepWhisper, drift as driftWhisper, whisperText, setHeardHook } from './world/whisper.js';
+import { check as checkWhisper, draw as drawWhisper, sayAt, quench as quenchWhisper, clear as clearWhisper, stepWhisper, drift as driftWhisper, whisperText, setHeardHook, setWhisperSource } from './world/whisper.js';
 import { noteHeard, takeThoughts, saveHeard, loadHeard } from './world/heard.js';
 import { update as updateParticles, draw as drawParticles, footstepDust, ashPuff, pickupSparkle, fireEmber } from './render/particles.js';
 import { stepPuddles, drawPuddles, wetKind, usedWet } from './render/puddles.js';
@@ -220,6 +221,9 @@ setTissueBlockers([
 buildAftermathProps();                         // вещи слоя «после четырёх» в земле: молчащие — в кадр, говорящим — рисунок места
 buildTissue(archProps.filter(p => p.name));    // утварь эпох в поле: не повторяет соседей и ближние дворы
 buildFinds(); buildFindProps();                // находки: редкие вещи поля, у каждой причина места (world/finds.js)
+// наполнение вещей слоя «после четырёх» (не сборка мира — стенд её не повторяет)
+const MUTE_ATTEND = aftermathAttend();         // у молчащей вещи тоже можно постоять: она узнаёт вернувшегося (world/attention.js)
+setWhisperSource('am_phone', phoneWhisper);    // будка шепчет и сказанное в трубку (world/aftermath.js)
 initBunting(locations);                        // флаги Шута: гирлянда от фонаря к шесту
 initMoonThread(locations);                     // нить Лунного: от его руки по песку к палатке Старца
 initUI();
@@ -313,8 +317,9 @@ if (savedData) {
   if (savedData.under) under.load(savedData.under);
   if (savedData.well) loadTownWell(savedData.well);
   if (savedData.looks) loadRelook(savedData.looks);
+  if (savedData.phone) loadPhone(savedData.phone);
   if (savedData.walked) savedData.walked.forEach(k => flags.walked.add(k));
-  if (savedData.attn) loadAttention(savedData.attn, locations);
+  if (savedData.attn) loadAttention(savedData.attn, [...locations, ...MUTE_ATTEND]);
   if (savedData.wardrobe) loadWardrobe(savedData.wardrobe);
   if (savedData.clock != null) setWorldClock(savedData.clock);
   if (savedData.mail) loadMail(savedData.mail);              // окно «до востребования»: выдано ли, книга запросов   // сутки и час — с того места, где ушёл
@@ -382,6 +387,7 @@ function saveData() {
   well: saveTownWell(),
   woke: wokeOnce,
   looks: saveRelook(),
+  phone: savePhone(),
   wardrobe: saveWardrobe(),
   };
 }
@@ -2048,7 +2054,7 @@ function updateWorldSystems() {
     if (stepStands(player.x + 6, player.y + 23, { active: !isFrozen() && !inBrainrotLoop(), still: player.still === true, moving: player.moving === true, level: brainrotLevel(), calm: calmOf() })) saveNow();
   }
   if (_t % 30 === 0) { const k = walkedKey({ x: player.x + 6, y: player.y + 23 }); if (k) flags.walked.add(k); checkWalkGates(); stepMail(player.x + 6, player.y + 23); stepOpis(ringAt(player.x + 6, player.y + 23)); }   // обмер — ногами; врата по пройденному; створка окна
-  stepAttention(player, locations, player.still);   // постоять у вещи — тоже внимание
+  stepAttention(player, locations, player.still, MUTE_ATTEND);   // постоять у вещи — тоже внимание (и у молчащей вещи слоя)
   if (_t % 15 === 0) quietGazeId = nearestQuietId();   // ближняя тихая вещь: ей — взгляд (render/quiet.js)
   updateMonsters(player);
   updateZone(getZone(player.x, player.y));
@@ -2059,6 +2065,9 @@ function updateWorldSystems() {
   stepDispatchStrip();
   if (stepClauses(player, !redNoon.active && !inBrainrotLoop())) saveNow();   // «Последний пункт»: строка на ходу; сказанная правда (жребий, погода) — сразу в сохранение
   checkWhisper(player, locations, skyAt(phaseAt(t)).moon > 0.5 ? litAt : null);   // ночью — только у света
+  // будка с телефоном возвращает сказанное вернувшемуся (world/aftermath.js): шёпот по случаю; ночью — как все, только у света
+  { const w = phoneReturn(player, player.still === true && !player.moving);
+    if (w && (skyAt(phaseAt(t)).moon <= 0.5 || litAt(w.x, w.y + 10)) && sayAt(w.text, w.x, w.y)) phoneAnswered(); }
   updateParticles();
   updateWeather(getZone(player.x, player.y));
   updateCrackTriggers(player);
@@ -2549,6 +2558,11 @@ events.on('location.use', (loc) => {
   if (actionKey === 'net_cert') { netVote(loc.net, 'cert').then(r => showLore(r.error ? VOTE_ERR[r.error] || VOTE_ERR.refused : 'Заверено. На записке теперь красная точка печати.')); return; }
   if (actionKey === 'net_mute') { const off = !net.muted.has(loc.net); mute(loc.net, off); showLore(off ? 'Слова этого странника больше не доходят.' : 'Этого странника снова слышно.'); return; }
   if (actionKey === 'fire_ask' || actionKey === 'fire_yield') { showLook({ name: 'У огня', look: actionKey === 'fire_ask' ? jfAsk(t) : jfYield(t) }); saveNow(); return; }   // костёр Шута: просить — отказ на вечер; поддаться — «Не смей»
+  // будка с телефоном (слой «после четырёх»): снять трубку и сказать — слова остаются у будки и шепчутся потом
+  if (actionKey === 'phone_say') {
+    ask({ prompt: PHONE.ask, ok: PHONE.ok, max: 60, numeric: false }).then(v => { const kept = v ? sayToPhone(v) : false; showLook({ name: PHONE.title, look: kept ? PHONE.said : PHONE.silent }); saveNow(); });
+    return;
+  }
   if (actionKey === 'house_exit') { leaveHouse(); return; }   // дом пробуждения: на улицу
   if (actionKey === 'house_enter') { enterHouse(); return; }  // …и обратно, в пустой тёмный дом
   if (actionKey === 'under_up') { goUp(loc); return; }      // изнанка: лестница своей комнаты

@@ -12,6 +12,8 @@ import { loreItems } from '../content/lore.js';
 import { SEGMENTS, TOWNLET } from '../content/ulitsa_db.js';
 import { termDb } from '../content/terminal_db.js';
 import { POTEMKIN_LOOKS } from '../content/potemkin.js';
+import { RELOOKS } from '../content/relooks.js';
+import { PHONE } from '../content/aftermath.js';
 import { hiddenInscriptions } from '../world/inscriptions.js';
 import { WHISPERS } from '../world/whisper.js';
 import { menuInscriptions } from './ui.js';
@@ -40,6 +42,18 @@ function catalog() {
       get: () => POTEMKIN_LOOKS[id],
       set: (t) => { POTEMKIN_LOOKS[id] = t; },
     });
+  }
+  // подробности повторного осмотра (content/relooks.js) и слова дела у будки с телефоном (content/aftermath.js)
+  for (const [id, list] of Object.entries(RELOOKS)) {
+    list.forEach((_, i) => items.push({
+      key: `relook:${id}:${i}`, cat: 'осмотры',
+      label: `${(locations.find(l => l.id === id) || {}).name || id} · подробность ${i + 1}`,
+      get: () => RELOOKS[id][i].text,
+      set: (t) => { RELOOKS[id][i].text = t; },
+    }));
+  }
+  for (const [k, what] of [['said', 'сказал'], ['silent', 'промолчал']]) {
+    items.push({ key: `fill:phone:${k}`, cat: 'осмотры', label: `будка с телефоном · трубка · ${what}`, get: () => PHONE[k], set: (t) => { PHONE[k] = t; } });
   }
   for (const [locId, lines] of Object.entries(dialogues)) {
     lines.forEach((_, i) => items.push({
