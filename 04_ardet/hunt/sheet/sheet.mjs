@@ -2,6 +2,7 @@
 // ЛИСТ РИСУНКОВ — вещи игры рядом, по линии земли, с фигурой для масштаба.
 //   node hunt/sheet/sheet.mjs finds               находки поля: рисунок и он же «в земле» (с износом своего кольца)
 //   node hunt/sheet/sheet.mjs fragments           обломки эпох: то же
+//   node hunt/sheet/sheet.mjs park                следы ансамбля у доминанты (sprites/ensembles.js): рисунок и он же в земле кольца башни
 //   node hunt/sheet/sheet.mjs arch axial [south]  постройки кольца (id или номер) по сторонам
 //   node hunt/sheet/sheet.mjs places [часть id]   места городка и колец со своим рисунком
 //   node hunt/sheet/sheet.mjs hand [часть id]     рука: четыре инструмента на трёх поверхностях и места городка с проступившими надписями
@@ -27,7 +28,29 @@ const ringNo = s => /^\d+$/.test(s) ? +s : SEGMENTS.findIndex(x => x.id === s) +
 const save = (cells, name, opt) => { const sh = composeSheet(cells, opt); const f = outOf(name); savePNG(sh, f, 1, [46, 42, 36]); console.log(f, `${sh.width}×${sh.height}`); };
 const raw = (K, sub = '') => { try { return shoot(K.name, (c, x, g) => { setCtx(c); K.draw(c, x, g, 0); }, 200, 200, 100, 150, sub || `${K.w}×${K.h}`); } catch (e) { console.log('  не нарисовано:', K.name, '—', e.message); return null; } };
 
-if (set === 'finds' || set === 'fragments') {
+if (set === 'park') {
+  const { PARK, walk, parterre } = await imp('sprites/ensembles.js');
+  const { thing, wearOf } = await imp('render/things.js');
+  const RING = 6, SIDE = 'west';                       // у башни: «пар и тени», запад
+  const placed = (K, seed) => {
+    const cv = makeCanvas(Math.max(40, K.w + 28), K.h + 26), c = cv.getContext('2d'), x = cv.width >> 1, gy = K.h + 14;
+    c.fillStyle = SEGMENTS[RING - 1].palette.ground; c.fillRect(0, 0, cv.width, cv.height);
+    setCtx(c);
+    thing({ x, gy, w: K.w, h: K.h, draw: K.draw, name: K.name, kind: 'find', float: !!K.flat, wear: wearOf({ ring: RING, side: SIDE, d: D.ringD(RING, 100), seed, yard: !!K.flat }) }).draw(c);
+    return { name: K.name, sub: `в земле · кольцо ${RING}`, cv, gx: x, gy };
+  };
+  const cells = [], scale = +arg('--scale', 4);
+  const pair = (K, seed) => { cells.push(raw(K)); cells.push(placed(K, seed)); };
+  cells.push({ title: 'аллеи: спилы на равном шаге, один с порослью, одно дерево держит стрижку' });
+  pair(PARK.stump, 3); pair(PARK.stumpShoots, 4); pair(PARK.topiary, 5);
+  cells.push({ title: 'у оси: фонари без стёкол, постаменты без статуй, скамья без досок' });
+  pair(PARK.lamp, 6); pair(PARK.lampDown, 7); pair(PARK.pedestal, 8); pair(PARK.pedestalFeet, 9); pair(PARK.bench, 10);
+  cells.push({ title: 'терраса и ворота: балюстрада кусками, тумба с вазой, столб, створка' });
+  pair(PARK.balustrade, 11); pair(PARK.balustradeEnd, 12); pair(PARK.urn, 13); pair(PARK.pier, 14); pair(PARK.gateLeaf, 15);
+  cells.push({ title: 'в земле: чаша фонтана, ступени, дорожка, партер' });
+  pair(PARK.basin, 16); pair(PARK.steps, 17); pair(walk(22, 48, 3), 18); pair(parterre(56, 44, 5), 19);
+  save(cells, 'park.png', { scale, maxw: 1700, title: 'следы ансамбля: парк у башни (sprites/ensembles.js)' });
+} else if (set === 'finds' || set === 'fragments') {
   const { thing, wearOf } = await imp('render/things.js');
   // вещь в земле своего кольца и стороны: тот же путь, что в игре (render/things.js), на пятне земли кольца
   const inGround = (K, ring, side, seed) => {
@@ -159,6 +182,6 @@ if (set === 'finds' || set === 'fragments') {
   WD._setWade(1);
   save(cells, `walk_${cut}.png`, { scale: +arg('--scale', 4), maxw: 1900, man: false, title: `походка: кадр через ${EVERY} тика, крой ${cut}, ход ${speed} точки за тик` });
 } else {
-  console.error('sheet.mjs finds | fragments | arch <кольцо> [сторона] | places [часть id] | hand [часть id] | walk [крой]');
+  console.error('sheet.mjs finds | fragments | park | arch <кольцо> [сторона] | places [часть id] | hand [часть id] | walk [крой]');
   process.exit(1);
 }

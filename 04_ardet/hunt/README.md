@@ -129,6 +129,7 @@ For anyone who lets a model roam ardet and streams it.
 
 ```
 node hunt/sheet/sheet.mjs finds|fragments           # вещи поля: рисунок и он же «в земле»
+node hunt/sheet/sheet.mjs park                      # следы ансамбля у доминанты: парк у башни — рисунок и он же в земле её кольца
 node hunt/sheet/sheet.mjs arch axial [south]        # постройки кольца и утварь дворов
 node hunt/sheet/sheet.mjs places [часть id]         # места со своим рисунком
 node hunt/sheet/sheet.mjs hand [часть id]           # рука: мел, уголь, царапина, трафарет на четырёх поверхностях; места городка с проступившими надписями
