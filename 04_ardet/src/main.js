@@ -28,7 +28,7 @@ import { pressAt, setPress, getPress, installPen, penComposite } from './render/
 import { drawEtchedGround } from './render/etch.js';
 import { setReliefFlats, setReliefCarve, heightAt, sideAt } from './world/relief.js';
 import { fireLights, fireSitesInView, drawFireSite, fireSitesAvoid, fireSiteDist } from './render/fireRing.js';
-import { buildArteries, riverCarve, onArtery } from './world/arteries.js';
+import { buildArteries, riverCarve, onArtery, lines as arteryLines } from './world/arteries.js';
 import { buildArteryProps, arteryPropsIn } from './render/arteryProps.js';
 import { buildFlora, floraIn } from './world/flora.js';
 import { buildFields } from './world/fields.js';
@@ -102,7 +102,7 @@ import { buildFinds } from './world/finds.js';
 import { buildFindProps, findThingsIn } from './render/findProps.js';
 import { planEnsembles, buildEnsembles, ensembleRects, inEnsemble } from './world/ensembles.js';
 import { buildEnsembleProps, ensembleThingsIn } from './render/ensembleProps.js';
-import { aftermathRects, aftermathAll } from './world/aftermath.js';
+import { aftermathRects, aftermathAll, buildAftermathLate, aftermathKeep } from './world/aftermath.js';
 import { buildAftermathProps, aftermathThingsIn } from './render/aftermathProps.js';
 import { buildTown, onBridge } from './world/town.js';
 import { bridgePieces, townThingsIn } from './render/townProps.js';
@@ -194,6 +194,8 @@ buildArteries([
   ...basinCores(),                               // Тёплое озеро: дороги — в обход воды (world/lake.js)
 ], [...grounded, ...archProps.filter(p => p.name && !p.wet).map(p => ({ x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h }))]
   .map(l => ({ x0: l.x + 1, x1: l.x + l.w - 1, y: l.y + l.h })));   // подножия у тропы: дорога их обходит (плавучее — не подножие)
+// линия голода — у дороги равнины: её угол выбирает сама дорога, вещи встают у обочины, когда она уже легла
+buildAftermathLate(locations, (arteryLines.find(l => l.id === 'road:plain') || { pts: [] }).pts, onArtery, [...archGroundRects(), ...archProps.map(p => ({ x0: p.x - p.w / 2 - 2, y0: p.gy - p.h, x1: p.x + p.w / 2 + 2, y1: p.gy + 3 }))]);
 buildTown();                                   // городок по канону: высохшее русло через посёлок, мост над ним
 setReliefCarve((x, y) => riverCarve(x, y) + landCarve(x, y));   // река промыла себе долину; горы, каньоны и чаша пруда (world/landforms.js)
 // в глубокую воду озера не войти — только лодкой; наружу через огонь края — только у костра Шута, когда огонь лёг
@@ -202,7 +204,7 @@ setCapOff(jfCapOff);                            // ночью у огня W гр
 setReliefFlats(archGroundRects());             // под дворами и водой земля выровнена
 buildArteryProps();                            // поднятое: акведуки, аркады, ЛЭП, эстакада, мосты
 planEnsembles();                               // следы ансамбля у доминанты (парк у башни): место — до пашен и ткани поля
-buildFields(archGroundRects(), ensembleRects());   // поля у дворов и вдоль дорог — бороздами в землю; в парке не пашут
+buildFields(archGroundRects(), [...ensembleRects(), ...aftermathKeep()]);   // поля у дворов и вдоль дорог — бороздами в землю; в парке и на местах линии голода не пашут
 buildLandmarks(); buildLandmarkProps();        // приметы: у реки, на вершинах, где дуга примыкает к дороге
 buildFlora([...landmarkBoxes(), ...aftermathRects(), ...locations.map(l => ({ x0: l.x - 10, y0: l.y - 8, x1: l.x + l.w + 10, y1: l.y + l.h + 10 }))],
   landmarks.filter(l => l.kind === 'oasis'));   // рощи, аллеи, камыш, пальмы оазисов; у мест — поляны

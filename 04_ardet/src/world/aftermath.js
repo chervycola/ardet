@@ -1,6 +1,8 @@
 // ═══════════════════════════════════════
 // ЧТО ОСТАЛОСЬ ПОСЛЕ ЧЕТЫРЁХ — раскладка (слова автора 4.12; замысел и слова — content/aftermath.js,
 // рисунок — sprites/aftermath.js).
+// Линия голода — дорогой равнины: борода из несжатых колосьев, плита с ценами, десятый сноп, голодный
+// камень, грядка по наставлению, исправленное слово, колосья при деле, сетка на гвозде, контейнер под замком.
 // Линия смерти — северной дорогой: камень в семь букв, надгробие в два яруса, гробница в поле, вывеска
 // страхования, колокольчик над могилой, плита без имени, золочёная пластинка, будка с телефоном; в первом
 // кольце у дороги уже стоит каменная ладья (постройка). Посылка ушла с севера на восток девятого кольца:
@@ -36,8 +38,10 @@ export const AT = {
   am_balls: ['south', 6], am_stencil: ['south', 7, 0.35], am_shelter: ['south', 8],
   am_epitaph: ['north', 2], am_transi: ['north', 3], am_arcadia: ['north', 4], am_policy: ['north', 5], am_bell: ['north', 6],
   am_unknown: ['north', 7, 0.52], am_record: ['north', 8], am_phone: ['north', 9, 0.6],
+  am_beard: ['plain', 1], am_prices: ['plain', 2], am_tithe: ['plain', 3], am_hunger: ['plain', 4], am_potato: ['plain', 5],
+  am_word: ['plain', 6], am_ears: ['plain', 7, 0.35], am_net: ['plain', 8], am_bin: ['plain', 9, 0.6],
 };
-export const ROAD_OF = { 'болезнь': 'west', 'война': 'south', 'смерть': 'north' };   // какой дорогой идёт линия явления
+export const ROAD_OF = { 'болезнь': 'west', 'война': 'south', 'смерть': 'north', 'голод': 'plain' };   // какой дорогой идёт линия явления
 
 // место у дороги стороны в середине кольца: от середины — в обе стороны по дороге, пока не найдётся свободное;
 // у обочины (в десяти точках), по ту или другую руку
@@ -73,6 +77,34 @@ function drawOf(id) {
   };
 }
 
+// Дорога равнины ложится под углом, где свободнее (world/arteries.js plainAngle): до прокладки её линии нет.
+// Вещи таких дорог встают у обочины уже проложенной дороги — buildAftermathLate, сразу за артериями.
+export const LATE = new Set(['plain']);
+// место у проложенной дороги: pts — её точки от городка; onRoad(x, y, запас) — занято ли артерией; busy — дворы и утварь
+function alongRoad(pts, ring, w, h, locations, frac, onRoad, busy) {
+  const idx = [];
+  for (let i = 0; i < pts.length; i++) if (ringAt(pts[i].x, pts[i].y) === ring) idx.push(i);
+  if (!idx.length) return null;
+  const mid = idx[Math.min(idx.length - 1, Math.floor(idx.length * frac))];
+  idx.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b);
+  const clear = box => {
+    if (!free(box, locations)) return false;
+    for (const [fx, fy] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5], [0.5, 1]]) if (onRoad(box.x + box.w * fx, box.y + box.h * fy, 4)) return false;
+    return !busy.some(r => box.x < r.x1 + 3 && box.x + box.w > r.x0 - 3 && box.y < r.y1 + 3 && box.y + box.h > r.y0 - 3);
+  };
+  for (let n = 0; n < idx.length; n += 3) {                  // точки дороги — через шесть: шаг в три точки
+    const i = idx[n], p = pts[i], a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)];
+    const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
+    for (const gap of [14, 22, 32]) for (const dir of [-1, 1]) {
+      const r = gap + Math.max(w, h) / 2, cx = p.x + nx * r * dir, cy = p.y + ny * r * dir;
+      const box = { x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), w, h };
+      if (ringAt(box.x + w / 2, box.y + h) !== ring) continue;
+      if (clear(box)) return { ...box, road: { x: Math.round(p.x), y: Math.round(p.y) } };
+    }
+  }
+  return null;
+}
+
 export const aftermath = [];        // говорящие: места с осмотром
 export const aftermathProps = [];   // молчащие: вещи поля { id, x — середина, gy, w, h, ring, side, d, seed }
 export const aftermathAll = [];     // все по порядку раскладки: { id, x, gy, w, h, ring, side, d, seed, mute, road — точка дороги рядом }
@@ -85,7 +117,7 @@ export function buildAftermath(locations) {
   for (const [id, [side, ring, frac]] of Object.entries(AT)) {
     const K = AFTER[id], T = AFTERMATH[id];
     k++;
-    if (!K || !T) continue;
+    if (!K || !T || LATE.has(side)) continue;                // дорога равнины ещё не проложена — её вещи встанут позже
     const found = beside(side, ring, K.w, K.h, [...locations, ...taken], frac);
     if (!found) continue;
     const box = { x: found.x, y: found.y, w: found.w, h: found.h };
@@ -95,6 +127,27 @@ export function buildAftermath(locations) {
     aftermathAll.push(it);
     if (T.mute) { aftermathProps.push(it); taken.push(box); continue; }
     // осмотр — сразу при месте, как у вещей улицы; правка в редакторе приходит через общий словарь (attachContent)
+    const l = { id, name: T.name, zone: 'street', ...box, look: AFTERMATH_LOOKS[id], drawSelf: drawOf(id), aftermath: T.of };
+    aftermath.push(l); locations.push(l);
+  }
+  return aftermath;
+}
+// где не пашут: места вещей, вставших после прокладки дорог (сетка артерий о них не знает — пашня легла бы поверх)
+export const aftermathKeep = () => aftermathAll.filter(a => LATE.has(AT[a.id][0]))
+  .map(a => ({ x0: a.x - a.w / 2 - 10, y0: a.gy - a.h - 10, x1: a.x + a.w / 2 + 10, y1: a.gy + 10 }));
+// вещи дорог, проложенных под своим углом: зовётся сразу за buildArteries (main.js)
+export function buildAftermathLate(locations, pts, onRoad = () => false, busy = []) {
+  const ids = Object.keys(AT), taken = aftermathProps.map(p => ({ x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h }));
+  for (const [id, [side, ring, frac = 0.5]] of Object.entries(AT)) {
+    const K = AFTER[id], T = AFTERMATH[id];
+    if (!K || !T || !LATE.has(side) || aftermathAll.some(a => a.id === id)) continue;
+    const found = alongRoad(pts, ring, K.w, K.h, [...locations, ...taken], frac, onRoad, busy);
+    if (!found) continue;
+    const box = { x: found.x, y: found.y, w: found.w, h: found.h };
+    const x = box.x + box.w / 2, gy = box.y + box.h;
+    const it = { id, x, gy, w: K.w, h: K.h, ring: ringAt(x, gy), side: sideAt(x, gy), d: warpedDist(x, gy), seed: (ids.indexOf(id) + 1) * 97 + 5, mute: !!T.mute, road: found.road };
+    aftermathAll.push(it);
+    if (T.mute) { aftermathProps.push(it); taken.push(box); continue; }
     const l = { id, name: T.name, zone: 'street', ...box, look: AFTERMATH_LOOKS[id], drawSelf: drawOf(id), aftermath: T.of };
     aftermath.push(l); locations.push(l);
   }

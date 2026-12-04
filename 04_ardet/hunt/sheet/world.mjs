@@ -15,7 +15,7 @@ const { dialogues } = await imp('content/dialogues.js');
 const { buildHouse } = await imp('world/house.js');
 const { prepareArchGround, drawArchGround, drawArchFoot, drawArchChar, archProps, archGroundRects } = await imp('render/archground.js');
 const A = await imp('world/arteries.js');
-const { buildArteries, riverCarve, onArtery } = A;
+const { buildArteries, riverCarve, onArtery, lines: arteryLines } = A;
 const { basinCores, propsIn, drawProp } = await imp('world/lake.js');
 const { buildTown } = await imp('world/town.js');
 const R = await imp('world/relief.js');
@@ -39,7 +39,7 @@ const EN = await imp('world/ensembles.js');
 const { planEnsembles, buildEnsembles, ensembleRects } = EN;
 const { buildEnsembleProps, ensembleThingsIn } = await imp('render/ensembleProps.js');
 const AMW = await imp('world/aftermath.js');
-const { aftermathRects } = AMW;
+const { aftermathRects, buildAftermathLate, aftermathKeep } = AMW;
 const { buildAftermathProps, aftermathThingsIn } = await imp('render/aftermathProps.js');
 const { drawArch } = await imp('render/archbake.js');
 const { drawStreetSign } = await imp('sprites/streetSign.js');
@@ -63,12 +63,13 @@ buildArteries([
   ...basinCores(),
 ], [...grounded, ...archProps.filter(p => p.name && !p.wet).map(p => ({ x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h }))]
   .map(l => ({ x0: l.x + 1, x1: l.x + l.w - 1, y: l.y + l.h })));
+buildAftermathLate(locations, (arteryLines.find(l => l.id === 'road:plain') || { pts: [] }).pts, onArtery, [...archGroundRects(), ...archProps.map(p => ({ x0: p.x - p.w / 2 - 2, y0: p.gy - p.h, x1: p.x + p.w / 2 + 2, y1: p.gy + 3 }))]);
 buildTown();
 setReliefCarve((x, y) => riverCarve(x, y) + landCarve(x, y));
 setReliefFlats(archGroundRects());
 buildArteryProps();
 planEnsembles();
-buildFields(archGroundRects(), ensembleRects());
+buildFields(archGroundRects(), [...ensembleRects(), ...aftermathKeep()]);
 buildLandmarks(); buildLandmarkProps();
 buildFlora([...landmarkBoxes(), ...aftermathRects(), ...locations.map(l => ({ x0: l.x - 10, y0: l.y - 8, x1: l.x + l.w + 10, y1: l.y + l.h + 10 }))],
   landmarks.filter(l => l.kind === 'oasis'));

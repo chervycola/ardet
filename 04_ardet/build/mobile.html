@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 884 304. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 884 304. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 902 974. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 902 974. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -919,7 +919,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='b8400a5 · 2026-12-04';console.log('[оттиск]', 'b8400a5 · 2026-12-04');
+<script>window.ARDET_BUILD='2e2793f · 2026-12-04';console.log('[оттиск]', '2e2793f · 2026-12-04');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_MOBILE=1;window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -43605,6 +43605,16 @@ System.register("content/aftermath", ["content/looks"], function (exports_115, c
                 am_unknown: { of: 'смерть', ring: 7, verb: 'учесть', name: 'Плита без имени' },
                 am_record: { of: 'смерть', ring: 8, verb: 'показать', name: 'Золочёная пластинка' },
                 am_phone: { of: 'смерть', ring: 9, verb: 'пролистать', name: 'Будка с телефоном' },
+                // голод — дорогой равнины
+                am_beard: { of: 'голод', ring: 1, verb: 'задобрить', name: 'Борода', mute: true },
+                am_prices: { of: 'голод', ring: 2, verb: 'узаконить', name: 'Плита с ценами' },
+                am_tithe: { of: 'голод', ring: 3, verb: 'отмолить', name: 'Десятый сноп', mute: true },
+                am_hunger: { of: 'голод', ring: 4, verb: 'сосчитать', name: 'Голодный камень' },
+                am_potato: { of: 'голод', ring: 5, verb: 'рассчитать', name: 'Грядка по наставлению' },
+                am_word: { of: 'голод', ring: 6, verb: 'починить', name: 'Исправленное слово' },
+                am_ears: { of: 'голод', ring: 7, verb: 'учесть', name: 'Колосья при деле' },
+                am_net: { of: 'голод', ring: 8, verb: 'запасти', name: 'Сетка на гвозде' },
+                am_bin: { of: 'голод', ring: 9, verb: 'пролистать', name: 'Контейнер под замком' },
             });
             // на что опирается каждая вещь: место, год, что именно (сверено 4.12); image — образ по событию, не документ
             exports_115("AFTERMATH_SOURCES", AFTERMATH_SOURCES = {
@@ -43633,6 +43643,15 @@ System.register("content/aftermath", ["content/looks"], function (exports_115, c
                 am_unknown: { where: 'Лондон; Арлингтон', year: '1920; 1998', what: 'неизвестный выбран из нескольких тел (четырёх или шести) офицером, не знавшим, откуда они; в 1998 году одного неизвестного установили по ДНК и выдали семье — его склеп с тех пор пуст' },
                 am_record: { where: 'мыс Канаверал', year: '1977', what: 'золочёная пластинка на двух аппаратах: приветствия на 55 языках, звуки (гром, смех), музыка; на крышке — как слушать; игла приложена. Поцелуй среди звуков и срок «миллиард лет» — по общему знанию, в этой сверке не подтверждены' },
                 am_phone: { where: 'Оцути, Япония', year: '2010; 2011', what: 'будка с отключённым телефоном в саду на холме: поставлена после смерти двоюродного брата хозяина; после волны 2011 года открыта всем, приходили десятки тысяч' },
+                am_beard: { image: true, where: 'восточные славяне', year: 'записано в XIX–XX вв.', what: 'конец жатвы: горсть колосьев оставляют несжатой и завивают «по солнышку» — «борода» («Волосова», «Спасова»); хлеб на тряпице под ней — по описаниям обряда, в этой сверке не подтверждён' },
+                am_prices: { where: 'Римская империя, восточные провинции', year: '301', what: 'эдикт о предельных ценах: около тысячи товаров и работ (по другим счётам — до тысячи четырёхсот), смерть и продавцу, и покупателю, и придержавшему товар; сохранился обломками в камне; о том, что товар ушёл с рынка, пишет враждебный современник — оттого «говорят»' },
+                am_tithe: { image: true, where: 'Европа', year: 'IX–XVIII вв.', what: 'десятина натурой: каждый десятый сноп — церкви; сам ряд снопов — образ' },
+                am_hunger: { where: 'Дечин, Эльба', year: '1616; 1904', what: 'камень, видный только в засуху: годы низкой воды с XV века, старший читаемый — 1616; строку «Wenn du mich siehst, dann weine» выбили в 1904 году' },
+                am_potato: { where: 'Россия', year: '1765; 1834, 1840–1844', what: 'наставление о разведении «земляных яблок» на случай неурожая хлеба (дата наставления — по общему знанию, не сверялась); бунты удельных (1834) и государственных (1840–1844) крестьян в Пермской, Оренбургской, Вятской, Казанской, Саратовской губерниях' },
+                am_word: { where: 'Россия', year: '1891–1892', what: 'по пересказам, власти избегали слова «голод», говорили «неурожай» и сдерживали печать — оттого «говорят»; бесплатные столовые в неурожайных губерниях открывал писатель, считали в них по тысячам едоков' },
+                am_ears: { where: 'СССР', year: '1932; 1936', what: 'постановление 7 августа 1932 года: за хищение колхозного имущества — обычно пять — десять лет; к началу 1933 года, за пять месяцев, осуждено 54 645 человек; в 1936 году пересмотрено четыре приговора из пяти' },
+                am_net: { where: 'СССР', year: '1930-е — 1980-е', what: 'сетчатая сумка, которую носили при себе на случай; названа по слову «авось» (в тридцатые слово обыграно со сцены; бытовало, возможно, и раньше)' },
+                am_bin: { image: true, where: 'повсюду', year: '2011 — сейчас', what: 'по оценке 2011 года, теряется и выбрасывается около трети произведённой еды (в этой сверке не искалась); запертый контейнер у магазина — образ' },
                 am_shelter: { where: 'США', year: '1961', what: 'знак противорадиационного укрытия: три треугольника в круге; укрытия от пятидесяти мест, запас на две недели (жестянки с галетами и бочки с водой — по общему знанию)' },
             });
             // где вещь эпохи уже стояла до слоя (в рисунке двора, без осмотра)
@@ -43666,6 +43685,13 @@ System.register("content/aftermath", ["content/looks"], function (exports_115, c
                 am_unknown: `Плита гладкая: имя не выбито. Под ней тот, кого не смогли назвать: выбирали из нескольких таких же, не глядя. Числится один за всех. Одного из таких позже установили и выдали родным; его место числится свободным.`,
                 am_record: `Пластинка золочёная, в крышке; игла приложена. На крышке рисунком показано, как слушать. Записано: приветствия на пятидесяти пяти языках, гром, смех, поцелуй. Срок хранения по расчёту — миллиард лет. Срок хранения отправителя не указан. Копия; подлинник в пути.`,
                 am_phone: `Будка у дороги, внутри телефон с диском. Провод никуда не идёт. Поставил её садовник — поговорить с двоюродным братом; после большой воды пришли остальные. Договорив, трубку кладут на рычаг. Счёт за разговоры не выставляется.`,
+                am_prices: `Обломок плиты с ценами. Перечислено больше тысячи товаров и работ: пшеница, яйцо, стрижка, урок грамоты. Брать дороже запрещено под страхом смерти; платить дороже — тоже. Товар, говорят, с рынка ушёл. Плита осталась: по ней сверяют, что тогда ели.`,
+                am_hunger: `Камень на дне русла. Виден только в сухие годы; годы на нём выбиты, старший читаемый — 1616. Ниже, позднейшей рукой: «Увидишь меня — плачь». Сейчас виден весь.`,
+                am_potato: `Грядка, огорожена. На доске наставление: земляные яблоки сажать всем, на случай неурожая хлеба; сколько и как — расписано. Через семьдесят лет за то же самое бунтовали в пяти губерниях. Ещё через поколение сажали без наставления. Доска не снята.`,
+                am_word: `Газетный лист на доске. В заметке одно слово вымарано, сверху вписано: «неурожай». То слово, говорят, к печати не допускалось. Бесплатные столовые в тот год открывал писатель — под разрешённым словом. Едоков считали тысячами. Слово возвращено позже.`,
+                am_ears: `Узелок с колосьями: собраны на убранном поле. К узелку подшита выписка: за пять месяцев по этой статье осуждено пятьдесят четыре тысячи шестьсот сорок пять человек, срок — до десяти лет. Через четыре года четыре приговора из пяти пересмотрены. Колосья приобщены к делу и хранятся.`,
+                am_net: `Плетёная сетка с двумя ручками, висит на гвозде. Носили при себе всегда — на случай, если где-нибудь что-нибудь дадут. По этому случаю и названа. В сетке сейчас ничего. Сетка исправна.`,
+                am_bin: `Контейнер у магазина. Внутри хлеб: срок вышел вчера. На крышке замок — чтобы не брали. По подсчёту, так уходит треть всего выращенного. Замок новый.`,
                 am_floppy: `Дискета, пять дюймов с четвертью. В первом секторе — приветствие, строка «берегитесь этого вируса» и ниже: «за вакцинацией обращайтесь к нам», с названием мастерской, адресом и тремя телефонами. Писали, по их словам, от воров. Звонили им отовсюду. На конверте карандашом: read made.`,
             });
             // снятые слова молчащих вещей — на случай, если автор вернёт им голос (в мир не идут)
@@ -43676,6 +43702,8 @@ System.register("content/aftermath", ["content/looks"], function (exports_115, c
                 am_board: `Табло в три строки: «выявлено», «выздоровело», «умерло». Числа меняли раз в сутки, в один и тот же час. Под табло — окошко, ставня опущена; к нему по земле круги через полтора метра. Последнее обновление — без даты. Круги не стёрлись.`,
                 am_shelter: `Знак: три треугольника в круге, ниже — число мест. У стены жестянки с галетами и бочка с водой: запас на две недели. На жестянках год. Галеты пережили всё, от чего их запасли.`,
                 am_bell: `Могила с трубой. Над трубой колокольчик, шнур уходит вниз, к руке. Таких устройств запатентовано больше тридцати. Спасённых не записано. Звонок от ветра не считается.`,
+                am_beard: `Горсть колосьев оставлена несжатой и завита узлом, по солнцу. Под ней, на тряпице, хлеб. Оставляют полю — чтобы на тот год отдало. Зовут бородой. Чьей — отвечают по-разному.`,
+                am_tithe: `Десять снопов в ряд. Десятый перевязан иначе: он не свой. Отдают до обмолота — чтобы и на тот год уродилось. Расписок не выдают.`,
                 am_parcel: `Коробка курьерской службы у двери, не вскрыта. На двери извещение: не застали. В описи вложения — части вируса, которого в природе больше нет; собирать полагалось здесь. В графе «цель» — вакцина. В графе «от чего» — болезнь, которой тоже больше нет.`,
             });
             Object.assign(looks_js_2.looks, AFTERMATH_LOOKS); // осмотры мест — одним словарём: attachContent и редактор берут их оттуда
@@ -44392,6 +44420,171 @@ System.register("sprites/aftermath", [], function (exports_116, context_116) {
         r(c, K0, x + 7, g - 2, 1, 1);
         r(c, AS, x + 8, g - 2, 1, 1); // провод: конец на земле
     }
+    // ── ГОЛОД сквозь кольца (дорога равнины) ──
+    // 1 · три огня — борода: горсть колосьев оставлена несжатой и завита узлом; под ней хлеб на тряпице
+    function beard(c, X, G) {
+        const x = q(X), g = q(G);
+        for (const dx of [-3, -1, 1, 3])
+            r(c, L2, x + dx, g - 6, 1, 6); // стебли от земли
+        r(c, L1, x - 2, g - 8, 5, 2);
+        r(c, BO, x - 1, g - 8, 2, 1); // узел: завито по солнцу
+        r(c, L2, x - 4, g - 10, 2, 1);
+        r(c, L1, x - 6, g - 9, 2, 4);
+        r(c, BO, x - 6, g - 9, 1, 1); // колос свисает влево
+        r(c, L2, x + 3, g - 10, 2, 1);
+        r(c, L1, x + 5, g - 9, 2, 4);
+        r(c, BO, x + 5, g - 9, 1, 1); // и вправо
+        r(c, L1, x - 1, g - 12, 1, 4);
+        r(c, L1, x + 1, g - 13, 1, 5);
+        r(c, BO, x + 1, g - 13, 1, 1); // два — вверх
+        r(c, BO, x - 7, g - 1, 4, 1);
+        r(c, BR2, x - 7, g - 3, 3, 2);
+        r(c, L2, x - 7, g - 3, 3, 1); // тряпица и хлеб
+    }
+    // 2 · портики — плита с ценами: обломок, строки «товар — цена» в два столбца
+    function prices(c, X, G) {
+        const x = q(X), g = q(G);
+        r(c, K4, x - 10, g - 2, 20, 2);
+        r(c, L2, x - 10, g - 2, 20, 1); // подошва
+        r(c, K3, x - 9, g - 15, 18, 13);
+        r(c, K3, x - 9, g - 17, 6, 2);
+        r(c, K3, x - 1, g - 16, 5, 1); // плита, верх обломан
+        r(c, L2, x - 9, g - 17, 1, 15);
+        r(c, L2, x - 9, g - 18, 6, 1);
+        r(c, AS, x + 8, g - 15, 1, 13);
+        r(c, K1, x + 1, g - 15, 1, 12); // черта между столбцами
+        for (let i = 0; i < 6; i++) {
+            r(c, L1, x - 7, g - 14 + i * 2, 6 - (i % 3), 1);
+            r(c, BO, x + 3, g - 14 + i * 2, 2 + (i % 2), 1);
+        } // товар — цена
+        r(c, K0, x - 3, g - 8, 1, 5); // трещина
+    }
+    // 3 · свет и сад — десятый сноп: девять в ряд, десятый перевязан иначе и стоит чуть поодаль
+    function tithe(c, X, G) {
+        const x = q(X), g = q(G);
+        r(c, K1, x - 15, g - 1, 31, 1); // тень по стерне
+        for (let i = 0; i < 10; i++) {
+            const sx = x - 15 + i * 3 + (i === 9 ? 1 : 0);
+            r(c, L2, sx, g - 6, 2, 5);
+            r(c, L1, sx, g - 8, 2, 2);
+            r(c, BO, sx, g - 8, 1, 1); // сноп и колосья
+            r(c, i === 9 ? KV : K4, sx, g - 4, 2, 1); // перевясло; у десятого — знак
+        }
+    }
+    // 4 · два очага — голодный камень: лежит на дне сухого русла, на нём годы и строка
+    function hunger(c, X, G) {
+        const x = q(X), g = q(G);
+        r(c, K1, x - 11, g - 1, 22, 1);
+        r(c, K1, x - 10, g - 2, 1, 1);
+        r(c, K1, x + 9, g - 2, 1, 1);
+        r(c, K1, x - 6, g, 1, 0); // растрескавшееся дно
+        r(c, K3, x - 5, g - 10, 10, 1);
+        r(c, K3, x - 8, g - 9, 16, 7);
+        r(c, K4, x - 9, g - 2, 18, 1); // камень
+        r(c, L2, x - 5, g - 10, 6, 1);
+        r(c, L2, x - 8, g - 9, 1, 6);
+        r(c, AS, x + 7, g - 8, 1, 6);
+        for (let i = 0; i < 4; i++)
+            r(c, L1, x - 5 + (i % 2) * 5, g - 8 + (i >> 1) * 2, 3, 1); // годы
+        r(c, BO, x - 5, g - 4, 4, 1);
+        r(c, BO, x, g - 4, 5, 1); // строка ниже, другой рукой
+    }
+    // 5 · мелкий шрифт — грядка по наставлению: огорожена, на столбе доска с листом
+    function potato(c, X, G) {
+        const x = q(X), g = q(G);
+        r(c, K1, x - 11, g - 3, 17, 3); // грядка
+        for (let i = 0; i < 5; i++) {
+            r(c, MG, x - 10 + i * 3, g - 5, 2, 2);
+            r(c, K2, x - 10 + i * 3, g - 3, 2, 1);
+        } // ботва и гребни
+        for (let i = 0; i < 7; i++)
+            r(c, BR2, x - 12 + i * 3, g - 6, 1, 6); // колья
+        r(c, BR2, x - 12, g - 5, 19, 1);
+        r(c, L2, x - 12, g - 5, 7, 1); // жердь
+        r(c, BR2, x + 9, g - 13, 1, 13);
+        r(c, K4, x + 6, g - 13, 6, 6);
+        r(c, L2, x + 6, g - 13, 6, 1); // столб и доска
+        r(c, BO, x + 7, g - 12, 4, 4);
+        r(c, K4, x + 7, g - 11, 3, 1);
+        r(c, K4, x + 7, g - 9, 2, 1); // лист наставления
+    }
+    // 6 · пар и тени — исправленное слово: газетный лист на доске, одно слово вымарано, сверху вписано другое
+    function word(c, X, G) {
+        const x = q(X), g = q(G);
+        r(c, BR2, x - 1, g - 10, 2, 10);
+        r(c, L2, x - 1, g - 10, 1, 10);
+        r(c, K4, x - 3, g - 1, 6, 1); // столб
+        r(c, K4, x - 7, g - 23, 14, 14);
+        r(c, L2, x - 7, g - 23, 14, 1);
+        r(c, L2, x - 7, g - 23, 1, 14);
+        r(c, AS, x + 6, g - 22, 1, 13); // доска
+        r(c, BO, x - 6, g - 22, 12, 12); // лист
+        r(c, K0, x - 5, g - 21, 8, 1); // шапка
+        r(c, K4, x - 5, g - 19, 10, 1);
+        r(c, K4, x - 5, g - 16, 3, 1);
+        r(c, K0, x - 1, g - 16, 4, 1);
+        r(c, K4, x + 4, g - 16, 1, 1); // строка с вымаранным словом
+        r(c, KV, x - 1, g - 17, 4, 1); // вписано сверху, красным карандашом
+        r(c, K4, x - 5, g - 14, 9, 1);
+        r(c, K4, x - 5, g - 12, 6, 1);
+    }
+    // 7 · век катастроф — колосья при деле: узелок с колосьями на табурете, к узелку подшита выписка
+    function ears(c, X, G) {
+        const x = q(X), g = q(G);
+        r(c, BR2, x - 6, g - 7, 12, 1);
+        r(c, L2, x - 6, g - 8, 12, 1);
+        r(c, BR2, x - 5, g - 6, 1, 6);
+        r(c, BR2, x + 4, g - 6, 1, 6); // табурет
+        r(c, L2, x - 4, g - 12, 6, 4);
+        r(c, BO, x - 4, g - 12, 6, 1);
+        r(c, BO, x - 2, g - 14, 2, 2); // узелок
+        r(c, L1, x - 3, g - 17, 1, 4);
+        r(c, L1, x - 1, g - 18, 1, 4);
+        r(c, L1, x + 1, g - 17, 1, 3); // колосья
+        r(c, BO, x - 3, g - 17, 1, 1);
+        r(c, BO, x - 1, g - 18, 1, 1);
+        r(c, BO, x + 1, g - 17, 1, 1);
+        r(c, K1, x + 5, g - 8, 1, 2);
+        r(c, BO, x + 4, g - 6, 3, 4);
+        r(c, K4, x + 4, g - 5, 2, 1);
+        r(c, K4, x + 4, g - 3, 2, 1); // выписка на нитке
+    }
+    // 8 · неон — сетка на гвозде: висит пустая
+    function net(c, X, G) {
+        const x = q(X), g = q(G);
+        r(c, K3, x - 5, g - 21, 10, 21);
+        r(c, L2, x - 5, g - 21, 1, 21);
+        r(c, AS, x + 4, g - 21, 1, 21);
+        r(c, L2, x - 5, g - 22, 9, 1); // доска забора
+        r(c, AS, x, g - 18, 1, 1); // гвоздь
+        r(c, L2, x - 1, g - 17, 1, 3);
+        r(c, L2, x + 1, g - 17, 1, 3); // ручки
+        for (let yy = 14; yy >= 6; yy--) { // сетка: пустая, обвисла
+            const half = yy > 11 ? 1 : yy > 7 ? 2 : 1;
+            for (let dx = -half; dx <= half; dx++)
+                if ((dx + yy) % 2 === 0)
+                    r(c, L1, x + dx, g - yy, 1, 1);
+        }
+        r(c, L1, x, g - 5, 1, 1);
+    }
+    // 9 · сейчас — контейнер под замком: из-под крышки виден хлеб
+    function bin(c, X, G) {
+        const x = q(X), g = q(G);
+        r(c, K3, x - 8, g - 13, 16, 11);
+        r(c, L2, x - 8, g - 13, 1, 11);
+        r(c, AS, x + 7, g - 13, 1, 11); // короб
+        r(c, K2, x - 4, g - 12, 1, 9);
+        r(c, K2, x + 3, g - 12, 1, 9); // рёбра
+        r(c, K4, x - 9, g - 16, 18, 3);
+        r(c, L2, x - 9, g - 16, 18, 1); // крышка
+        r(c, BR2, x - 6, g - 14, 4, 1);
+        r(c, L2, x - 6, g - 14, 2, 1); // хлеб под крышкой
+        r(c, AS, x - 1, g - 13, 3, 1);
+        r(c, BO, x - 1, g - 12, 3, 3);
+        r(c, K0, x, g - 11, 1, 1); // накладка и замок
+        r(c, K0, x - 7, g - 2, 3, 2);
+        r(c, K0, x + 4, g - 2, 3, 2); // колёса
+    }
     return {
         setters: [],
         execute: function () {
@@ -44407,6 +44600,9 @@ System.register("sprites/aftermath", [], function (exports_116, context_116) {
             // Третья линия — смерть, северной дорогой: камень в семь букв, надгробие в два яруса, гробница в поле,
             // вывеска страхования, колокольчик над могилой, плита без имени, золочёная пластинка, будка с телефоном
             // (в первом кольце у дороги уже стоит каменная ладья).
+            // Четвёртая линия — голод, дорогой равнины: борода из несжатых колосьев, плита с ценами, десятый сноп,
+            // голодный камень, грядка по наставлению, исправленное слово, колосья при деле, сетка на гвозде,
+            // контейнер под замком.
             // Раскладка — world/aftermath.js, слова — content/aftermath.js (осмотр).
             // Контракт вещей поля (sprites/fragments.js): x — середина, gy — линия земли, рисунок строго
             // в w×h; свет слева, кромка пеплом справа. Краски — двенадцать набора и КИНОВАРЬ: ею ставили
@@ -44444,13 +44640,22 @@ System.register("sprites/aftermath", [], function (exports_116, context_116) {
                 am_unknown: { name: 'плита без имени', w: 26, h: 22, draw: unknown },
                 am_record: { name: 'золочёная пластинка', w: 16, h: 23, draw: record },
                 am_phone: { name: 'будка с телефоном', w: 18, h: 28, draw: phone },
+                am_beard: { name: 'борода', w: 16, h: 14, draw: beard },
+                am_prices: { name: 'плита с ценами', w: 20, h: 19, draw: prices },
+                am_tithe: { name: 'десятый сноп', w: 34, h: 9, draw: tithe },
+                am_hunger: { name: 'голодный камень', w: 22, h: 11, draw: hunger },
+                am_potato: { name: 'грядка по наставлению', w: 26, h: 14, draw: potato },
+                am_word: { name: 'исправленное слово', w: 16, h: 24, draw: word },
+                am_ears: { name: 'колосья при деле', w: 16, h: 19, draw: ears },
+                am_net: { name: 'сетка на гвозде', w: 12, h: 23, draw: net },
+                am_bin: { name: 'контейнер под замком', w: 20, h: 17, draw: bin },
             });
         }
     };
 });
 System.register("world/aftermath", ["content/aftermath", "sprites/aftermath", "world/recount", "world/disc", "world/relief"], function (exports_117, context_117) {
     "use strict";
-    var aftermath_js_1, aftermath_js_2, recount_js_9, disc_js_35, relief_js_8, AT, ROAD_OF, drawHook, aftermath, aftermathProps, aftermathAll, aftermathRects;
+    var aftermath_js_1, aftermath_js_2, recount_js_9, disc_js_35, relief_js_8, AT, ROAD_OF, drawHook, LATE, aftermath, aftermathProps, aftermathAll, aftermathRects, aftermathKeep;
     var __moduleName = context_117 && context_117.id;
     // место у дороги стороны в середине кольца: от середины — в обе стороны по дороге, пока не найдётся свободное;
     // у обочины (в десяти точках), по ту или другую руку
@@ -44494,6 +44699,39 @@ System.register("world/aftermath", ["content/aftermath", "sprites/aftermath", "w
             K.draw(c, x, gy);
         };
     }
+    // место у проложенной дороги: pts — её точки от городка; onRoad(x, y, запас) — занято ли артерией; busy — дворы и утварь
+    function alongRoad(pts, ring, w, h, locations, frac, onRoad, busy) {
+        const idx = [];
+        for (let i = 0; i < pts.length; i++)
+            if (disc_js_35.ringAt(pts[i].x, pts[i].y) === ring)
+                idx.push(i);
+        if (!idx.length)
+            return null;
+        const mid = idx[Math.min(idx.length - 1, Math.floor(idx.length * frac))];
+        idx.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b);
+        const clear = box => {
+            if (!recount_js_9.free(box, locations))
+                return false;
+            for (const [fx, fy] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5], [0.5, 1]])
+                if (onRoad(box.x + box.w * fx, box.y + box.h * fy, 4))
+                    return false;
+            return !busy.some(r => box.x < r.x1 + 3 && box.x + box.w > r.x0 - 3 && box.y < r.y1 + 3 && box.y + box.h > r.y0 - 3);
+        };
+        for (let n = 0; n < idx.length; n += 3) { // точки дороги — через шесть: шаг в три точки
+            const i = idx[n], p = pts[i], a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)];
+            const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
+            for (const gap of [14, 22, 32])
+                for (const dir of [-1, 1]) {
+                    const r = gap + Math.max(w, h) / 2, cx = p.x + nx * r * dir, cy = p.y + ny * r * dir;
+                    const box = { x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), w, h };
+                    if (disc_js_35.ringAt(box.x + w / 2, box.y + h) !== ring)
+                        continue;
+                    if (clear(box))
+                        return { ...box, road: { x: Math.round(p.x), y: Math.round(p.y) } };
+                }
+        }
+        return null;
+    }
     function buildAftermath(locations) {
         aftermath.length = 0;
         aftermathProps.length = 0;
@@ -44503,8 +44741,8 @@ System.register("world/aftermath", ["content/aftermath", "sprites/aftermath", "w
         for (const [id, [side, ring, frac]] of Object.entries(AT)) {
             const K = aftermath_js_2.AFTER[id], T = aftermath_js_1.AFTERMATH[id];
             k++;
-            if (!K || !T)
-                continue;
+            if (!K || !T || LATE.has(side))
+                continue; // дорога равнины ещё не проложена — её вещи встанут позже
             const found = beside(side, ring, K.w, K.h, [...locations, ...taken], frac);
             if (!found)
                 continue;
@@ -44526,6 +44764,32 @@ System.register("world/aftermath", ["content/aftermath", "sprites/aftermath", "w
         return aftermath;
     }
     exports_117("buildAftermath", buildAftermath);
+    // вещи дорог, проложенных под своим углом: зовётся сразу за buildArteries (main.js)
+    function buildAftermathLate(locations, pts, onRoad = () => false, busy = []) {
+        const ids = Object.keys(AT), taken = aftermathProps.map(p => ({ x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h }));
+        for (const [id, [side, ring, frac = 0.5]] of Object.entries(AT)) {
+            const K = aftermath_js_2.AFTER[id], T = aftermath_js_1.AFTERMATH[id];
+            if (!K || !T || !LATE.has(side) || aftermathAll.some(a => a.id === id))
+                continue;
+            const found = alongRoad(pts, ring, K.w, K.h, [...locations, ...taken], frac, onRoad, busy);
+            if (!found)
+                continue;
+            const box = { x: found.x, y: found.y, w: found.w, h: found.h };
+            const x = box.x + box.w / 2, gy = box.y + box.h;
+            const it = { id, x, gy, w: K.w, h: K.h, ring: disc_js_35.ringAt(x, gy), side: relief_js_8.sideAt(x, gy), d: disc_js_35.warpedDist(x, gy), seed: (ids.indexOf(id) + 1) * 97 + 5, mute: !!T.mute, road: found.road };
+            aftermathAll.push(it);
+            if (T.mute) {
+                aftermathProps.push(it);
+                taken.push(box);
+                continue;
+            }
+            const l = { id, name: T.name, zone: 'street', ...box, look: aftermath_js_1.AFTERMATH_LOOKS[id], drawSelf: drawOf(id), aftermath: T.of };
+            aftermath.push(l);
+            locations.push(l);
+        }
+        return aftermath;
+    }
+    exports_117("buildAftermathLate", buildAftermathLate);
     return {
         setters: [
             function (aftermath_js_1_1) {
@@ -44555,15 +44819,23 @@ System.register("world/aftermath", ["content/aftermath", "sprites/aftermath", "w
                 am_balls: ['south', 6], am_stencil: ['south', 7, 0.35], am_shelter: ['south', 8],
                 am_epitaph: ['north', 2], am_transi: ['north', 3], am_arcadia: ['north', 4], am_policy: ['north', 5], am_bell: ['north', 6],
                 am_unknown: ['north', 7, 0.52], am_record: ['north', 8], am_phone: ['north', 9, 0.6],
+                am_beard: ['plain', 1], am_prices: ['plain', 2], am_tithe: ['plain', 3], am_hunger: ['plain', 4], am_potato: ['plain', 5],
+                am_word: ['plain', 6], am_ears: ['plain', 7, 0.35], am_net: ['plain', 8], am_bin: ['plain', 9, 0.6],
             });
-            exports_117("ROAD_OF", ROAD_OF = { 'болезнь': 'west', 'война': 'south', 'смерть': 'north' }); // какой дорогой идёт линия явления
+            exports_117("ROAD_OF", ROAD_OF = { 'болезнь': 'west', 'война': 'south', 'смерть': 'north', 'голод': 'plain' }); // какой дорогой идёт линия явления
             // рисунок места: вещь в земле, если её дали (render/aftermathProps.js через setAftermathDraw), иначе — как нарисована
             drawHook = null;
+            // Дорога равнины ложится под углом, где свободнее (world/arteries.js plainAngle): до прокладки её линии нет.
+            // Вещи таких дорог встают у обочины уже проложенной дороги — buildAftermathLate, сразу за артериями.
+            exports_117("LATE", LATE = new Set(['plain']));
             exports_117("aftermath", aftermath = []); // говорящие: места с осмотром
             exports_117("aftermathProps", aftermathProps = []); // молчащие: вещи поля { id, x — середина, gy, w, h, ring, side, d, seed }
             exports_117("aftermathAll", aftermathAll = []); // все по порядку раскладки: { id, x, gy, w, h, ring, side, d, seed, mute, road — точка дороги рядом }
             // рамки молчащих вещей — в обход для дорог, запрет для пашни, деревьев и ткани поля
             exports_117("aftermathRects", aftermathRects = () => aftermathProps.map(p => ({ x0: p.x - p.w / 2 - 3, y0: p.gy - p.h - 3, x1: p.x + p.w / 2 + 3, y1: p.gy + 4 })));
+            // где не пашут: места вещей, вставших после прокладки дорог (сетка артерий о них не знает — пашня легла бы поверх)
+            exports_117("aftermathKeep", aftermathKeep = () => aftermathAll.filter(a => LATE.has(AT[a.id][0]))
+                .map(a => ({ x0: a.x - a.w / 2 - 10, y0: a.gy - a.h - 10, x1: a.x + a.w / 2 + 10, y1: a.gy + 10 })));
         }
     };
 });
@@ -87431,6 +87703,8 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
                 ...lake_js_10.basinCores(), // Тёплое озеро: дороги — в обход воды (world/lake.js)
             ], [...grounded, ...archground_js_1.archProps.filter(p => p.name && !p.wet).map(p => ({ x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h }))]
                 .map(l => ({ x0: l.x + 1, x1: l.x + l.w - 1, y: l.y + l.h }))); // подножия у тропы: дорога их обходит (плавучее — не подножие)
+            // линия голода — у дороги равнины: её угол выбирает сама дорога, вещи встают у обочины, когда она уже легла
+            aftermath_js_7.buildAftermathLate(locations_js_8.locations, (arteries_js_18.lines.find(l => l.id === 'road:plain') || { pts: [] }).pts, arteries_js_18.onArtery, [...archground_js_1.archGroundRects(), ...archground_js_1.archProps.map(p => ({ x0: p.x - p.w / 2 - 2, y0: p.gy - p.h, x1: p.x + p.w / 2 + 2, y1: p.gy + 3 }))]);
             town_js_5.buildTown(); // городок по канону: высохшее русло через посёлок, мост над ним
             relief_js_18.setReliefCarve((x, y) => arteries_js_18.riverCarve(x, y) + landforms_js_3.landCarve(x, y)); // река промыла себе долину; горы, каньоны и чаша пруда (world/landforms.js)
             // в глубокую воду озера не войти — только лодкой; наружу через огонь края — только у костра Шута, когда огонь лёг
@@ -87439,7 +87713,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             relief_js_18.setReliefFlats(archground_js_1.archGroundRects()); // под дворами и водой земля выровнена
             arteryProps_js_1.buildArteryProps(); // поднятое: акведуки, аркады, ЛЭП, эстакада, мосты
             ensembles_js_3.planEnsembles(); // следы ансамбля у доминанты (парк у башни): место — до пашен и ткани поля
-            fields_js_7.buildFields(archground_js_1.archGroundRects(), ensembles_js_3.ensembleRects()); // поля у дворов и вдоль дорог — бороздами в землю; в парке не пашут
+            fields_js_7.buildFields(archground_js_1.archGroundRects(), [...ensembles_js_3.ensembleRects(), ...aftermath_js_7.aftermathKeep()]); // поля у дворов и вдоль дорог — бороздами в землю; в парке и на местах линии голода не пашут
             landmarks_js_4.buildLandmarks();
             landmarkProps_js_1.buildLandmarkProps(); // приметы: у реки, на вершинах, где дуга примыкает к дороге
             flora_js_5.buildFlora([...landmarks_js_4.landmarkBoxes(), ...aftermath_js_7.aftermathRects(), ...locations_js_8.locations.map(l => ({ x0: l.x - 10, y0: l.y - 8, x1: l.x + l.w + 10, y1: l.y + l.h + 10 }))], landmarks_js_4.landmarks.filter(l => l.kind === 'oasis')); // рощи, аллеи, камыш, пальмы оазисов; у мест — поляны

@@ -69,6 +69,15 @@ if (set === 'after') {
   cells.push({ title: 'показать — пролистать' });
   pair('am_record', 8, 'north'); pair('am_phone', 9, 'north');
   save(cells, 'after_death.png', { scale, maxw: 1700, title: 'что осталось после четырёх · смерть (sprites/aftermath.js)' });
+  // четвёртая линия — голод, дорогой равнины
+  cells.length = 0;
+  cells.push({ title: 'голод сквозь кольца: задобрить (молчит) — узаконить — отмолить (молчит)' });
+  pair('am_beard', 1, 'plain'); pair('am_prices', 2, 'plain'); pair('am_tithe', 3, 'plain');
+  cells.push({ title: 'сосчитать — рассчитать — починить' });
+  pair('am_hunger', 4, 'plain'); pair('am_potato', 5, 'plain'); pair('am_word', 6, 'plain');
+  cells.push({ title: 'учесть — запасти — пролистать' });
+  pair('am_ears', 7, 'plain'); pair('am_net', 8, 'plain'); pair('am_bin', 9, 'plain');
+  save(cells, 'after_famine.png', { scale, maxw: 1700, title: 'что осталось после четырёх · голод (sprites/aftermath.js)' });
 } else if (set === 'park') {
   const { PARK, walk, parterre } = await imp('sprites/ensembles.js');
   const { thing, wearOf } = await imp('render/things.js');
