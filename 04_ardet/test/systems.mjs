@@ -7049,6 +7049,104 @@ setCtx(ctx);
   });
 }
 
+// ═══ ЧТО ОСТАЛОСЬ ПОСЛЕ ЧЕТЫРЁХ: линия болезни сквозь кольца (world/aftermath.js; слова автора 4.12) ═══
+{
+  const AM = await imp('world/aftermath.js');
+  const AC = await imp('content/aftermath.js');
+  const AS = await imp('sprites/aftermath.js');
+  const D = await imp('world/disc.js');
+  const { locations } = await imp('world/locations.js');
+  const { looks } = await imp('content/looks.js');
+  const { termDb } = await imp('content/terminal_db.js');
+  const UI = await imp('ui/ui.js');
+  const AG = await imp('render/archground.js');
+  const places = locations.filter(l => l.aftermath);
+  const byId = id => places.find(l => l.id === id);
+  const foot = l => ({ x: l.x + l.w / 2, y: l.y + l.h });
+
+  test('после четырёх: десять вещей болезни стоят, у каждой рисунок, имя и осмотр; действие одно — осмотреть', () => {
+    eq(places.length, 10, 'вещей линии');
+    eq(Object.keys(AM.AT).sort().join(), Object.keys(AC.AFTERMATH).sort().join(), 'раскладка и слова — о разном');
+    eq(Object.keys(AS.AFTER).sort().join(), Object.keys(AM.AT).sort().join(), 'раскладка и рисунки — о разном');
+    for (const l of places) {
+      const T = AC.AFTERMATH[l.id];
+      eq(l.name, T.name); eq(l.aftermath, 'болезнь');
+      assert(typeof looks[l.id] === 'string' && looks[l.id].length > 60 && looks[l.id].length < 420, `${l.id}: осмотр ${looks[l.id] && looks[l.id].length}`);
+      eq(AC.AFTERMATH_LOOKS[l.id], looks[l.id], `${l.id}: осмотр не из словаря слоя`);
+      assert(typeof l.drawSelf === 'function' && !l.npc && !l.solid && !l.useAction, `${l.id}: не просто вещь с осмотром`);
+      eq(UI.menuActions(l).join(), 'look', `${l.id}: действий больше одного`);
+      eq(D.ringAt(foot(l).x, foot(l).y), T.ring, `${l.id}: не в своём кольце`);
+      assert(AC.AFTERMATH_SOURCES[l.id] && AC.AFTERMATH_SOURCES[l.id].year, `${l.id}: не сказано, на что опирается`);
+      for (const o of locations) if (o !== l) assert(!(l.x < o.x + o.w + 2 && l.x + l.w + 2 > o.x && l.y < o.y + o.h + 2 && l.y + l.h + 2 > o.y), `${l.id} налез на ${o.id}`);
+    }
+  });
+
+  test('после четырёх: болезнь идёт одной дорогой — западной, по вещи на кольцо, у обочины; соседние в один кадр не попадают', () => {
+    eq(AM.ROAD_OF['болезнь'], 'west');
+    const line = places.filter(l => !AC.AFTERMATH[l.id].made).sort((a, b) => AC.AFTERMATH[a.id].ring - AC.AFTERMATH[b.id].ring);
+    eq(line.map(l => AC.AFTERMATH[l.id].ring).join(), '1,2,3,4,5,7,8,9', 'кольца линии');
+    eq(line.map(l => AC.AFTERMATH[l.id].verb).join(' '), 'задобрить заговорить отмолить сосчитать рассчитать учесть показать пролистать', 'глаголы эпох');
+    eq(AC.AFTERMATH_STANDING[6].what, 'колонка без рычага');
+    // шестое кольцо: вещь эпохи стоит в рисунке двора башни — слой на неё только ссылается
+    assert(AG.archProps.some(p => p.name === 'колонка без рычага' && D.ringAt(p.x, p.gy) === 6), 'колонки без рычага в шестом кольце нет');
+    let prev = null;
+    for (const l of line) {
+      const f = foot(l);
+      // у обочины: до дороги стороны — не дальше полусотни точек
+      let best = 1e9;
+      for (let d = 100; d < D.rk(3400); d += 10) { const p = D.trailPoint('west', d); best = Math.min(best, Math.hypot(p.x - f.x, p.y - f.y)); }
+      assert(best < 50, `${l.id}: от западной дороги ${best | 0}`);
+      if (prev) {
+        assert(f.x < foot(prev).x, `${l.id}: стоит ближе к городку, чем вещь прежней эпохи`);
+        assert(Math.abs(f.x - foot(prev).x) > 860, `${l.id} и ${prev.id} — в одном кадре (и в широком окне): ${Math.abs(f.x - foot(prev).x) | 0}`);
+      }
+      prev = l;
+    }
+    // нить «у возбудителя есть автор» — в стороне от дороги болезни
+    const made = places.filter(l => AC.AFTERMATH[l.id].made);
+    eq(made.map(l => l.id).sort().join(), 'am_floppy,am_parcel');
+    for (const l of made) for (const o of line) assert(Math.hypot(foot(l).x - foot(o).x, foot(l).y - foot(o).y) > 1500, `${l.id} рядом с ${o.id}`);
+  });
+
+  test('после четырёх: рисунки — в своей рамке, краски — двенадцать набора и киноварь знака; тёплого нет', () => {
+    const OK = new Set(['#0D0B0A', '#D9CFB8', '#8A8D8F', '#3D4A3A', '#15100c', '#241c14', '#2a2620', '#34302a', '#3a3328', '#3a2818', '#c8b89a', '#b0a284', '#C23B2B'].map(c => c.toLowerCase()));
+    let red = 0;
+    for (const [id, K] of Object.entries(AS.AFTER)) {
+      const log = [];
+      const c = new Proxy({}, { get(t, k) { return k === 'fillRect' ? (...a) => log.push(['rect', ...a]) : t[k]; }, set(t, k, v) { if (k === 'fillStyle') log.push(['col', String(v).toLowerCase()]); t[k] = v; return true; } });
+      K.draw(c, 100, 200);
+      assert(log.filter(e => e[0] === 'rect').length > 12, `${id}: рисунка нет`);
+      for (const e of log) {
+        if (e[0] === 'col') { assert(OK.has(e[1]), `${id}: краска ${e[1]} вне набора`); if (e[1] === '#c23b2b') red++; continue; }
+        const [, x, y, w, h] = e;
+        assert(x >= 100 - K.w / 2 - 1 && x + w <= 100 + K.w / 2 + 1 && y >= 200 - K.h - 1 && y + h <= 200, `${id} вылез из рамки: ${x - 100}, ${y - 200}`);
+      }
+      const l = byId(id);
+      eq(l.w, K.w, `${id}: место не по рисунку`); eq(l.h, K.h);
+    }
+    assert(red >= 2 && red <= 12, `киновари в знаках: ${red}`);          // крест на двери, лента на лоскуте — и только
+  });
+
+  test('после четырёх: слова — без названия слоя и без имён живых; документальные числа на месте; запись терминала читается', () => {
+    const all = Object.values(AC.AFTERMATH_LOOKS).join('\n') + '\n' + AC.MADE_TERM.made.text;
+    assert(!/всадник|апокалип|конь блед|четыр[её]х всадник/i.test(all), 'слой назван по имени');
+    assert(!/алви|basit|amjad|басит|амджад|430791|nizam/i.test(all), 'названы живые люди или их адрес');
+    assert(/от чумы — 7165/.test(looks.am_door) && /три года и два месяца/.test(looks.am_list) && /одиннадцать раз/.test(looks.am_abra), 'документальное число потеряно');
+    assert(/девяносто на сто восемьдесят/.test(looks.am_quilt) && /пять дюймов с четвертью/.test(looks.am_floppy), 'мера вещи потеряна');
+    assert(/Говорят/.test(looks.am_squint) && /Говорят/.test(looks.am_quilt), 'спорное — без «говорят»');
+    assert(/read made/.test(looks.am_floppy), 'дискета не ведёт к записи терминала');
+    const rec = termDb.made;
+    assert(rec && rec === AC.MADE_TERM.made, 'записи «ИЗГОТОВЛЕНО» в терминале нет');
+    const lines = rec.text.split('\n');
+    eq(lines[0], '> read ИЗГОТОВЛЕНО');
+    for (const ln of lines) { assert(ln.startsWith('>'), `строка терминала без приглашения: ${ln}`); assert(ln.length <= 30, `строка терминала длинна: ${ln}`); }
+    for (const y of ['1971', '1972', '1977', '1978', '1986', '2002', '2005', '2017']) assert(rec.text.includes(y + ':') || rec.text.includes(y + ' года'), `в реестре нет ${y}`);
+    assert(/примечание канцелярии:/.test(rec.text) && /нарушений нет$/.test(rec.text), 'реестр без примечания канцелярии');
+    // техники в реестре нет: только что, когда и зачем
+    assert(!/олигонуклеотид|нуклеотид|плазмид|праймер|пар оснований|синтезатор|протокол сборки/i.test(all), 'в текст попала техника');
+  });
+}
+
 const passed = results.filter(r => r.status === 'pass').length;
 const failed = results.filter(r => r.status === 'fail');
 console.log('\n── SYSTEMS TESTS ──');

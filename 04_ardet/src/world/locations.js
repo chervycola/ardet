@@ -275,6 +275,9 @@ buildFireShields(locations);
 // жители пула FOLK (волна III): фигура, вещь сцены, разговор; Дежурный — в изнанке (world/underside.js)
 import { buildResidents } from './folkResidents.js';
 buildResidents(locations);
+// что осталось после четырёх: линия болезни вдоль западной дороги, по вещи на кольцо (world/aftermath.js)
+import { buildAftermath } from './aftermath.js';
+buildAftermath(locations);
 
 // проход глубины: на клетку — три громких и пятнадцать позиций на виду, прочее —
 // в тени, проступает вблизи (world/depth.js; weave/SCALE.md)

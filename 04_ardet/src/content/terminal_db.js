@@ -2921,6 +2921,10 @@ Object.assign(termDb, EGG_TERM);
 import { COVER_TERM } from './cover_layer.js';
 Object.assign(termDb, COVER_TERM);
 
+// что осталось после четырёх — запись «ИЗГОТОВЛЕНО» (read made): возбудители, у которых есть автор
+import { MADE_TERM } from './aftermath.js';
+Object.assign(termDb, MADE_TERM);
+
 // кот отзывается и по-русски
 termDb['кот'] = termDb.cat;
 

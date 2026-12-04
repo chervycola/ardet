@@ -3,6 +3,7 @@
 //   node hunt/sheet/sheet.mjs finds               находки поля: рисунок и он же «в земле» (с износом своего кольца)
 //   node hunt/sheet/sheet.mjs fragments           обломки эпох: то же
 //   node hunt/sheet/sheet.mjs park                следы ансамбля у доминанты (sprites/ensembles.js): рисунок и он же в земле кольца башни
+//   node hunt/sheet/sheet.mjs after               что осталось после четырёх (sprites/aftermath.js): линия болезни сквозь кольца — рисунок и он же в земле своего кольца
 //   node hunt/sheet/sheet.mjs arch axial [south]  постройки кольца (id или номер) по сторонам
 //   node hunt/sheet/sheet.mjs places [часть id]   места городка и колец со своим рисунком
 //   node hunt/sheet/sheet.mjs hand [часть id]     рука: четыре инструмента на трёх поверхностях и места городка с проступившими надписями
@@ -28,7 +29,29 @@ const ringNo = s => /^\d+$/.test(s) ? +s : SEGMENTS.findIndex(x => x.id === s) +
 const save = (cells, name, opt) => { const sh = composeSheet(cells, opt); const f = outOf(name); savePNG(sh, f, 1, [46, 42, 36]); console.log(f, `${sh.width}×${sh.height}`); };
 const raw = (K, sub = '') => { try { return shoot(K.name, (c, x, g) => { setCtx(c); K.draw(c, x, g, 0); }, 200, 200, 100, 150, sub || `${K.w}×${K.h}`); } catch (e) { console.log('  не нарисовано:', K.name, '—', e.message); return null; } };
 
-if (set === 'park') {
+if (set === 'after') {
+  const { AFTER, queueRing } = await imp('sprites/aftermath.js');
+  const { thing, wearOf } = await imp('render/things.js');
+  const placed = (K, ring, side, seed, under) => {
+    const cv = makeCanvas(Math.max(40, K.w + 28), K.h + 26 + (under ? 22 : 0)), c = cv.getContext('2d'), x = cv.width >> 1, gy = K.h + 14;
+    c.fillStyle = SEGMENTS[ring - 1].palette.ground; c.fillRect(0, 0, cv.width, cv.height);
+    setCtx(c);
+    if (under) under(c, x, gy);
+    thing({ x, gy, w: K.w, h: K.h, draw: K.draw, name: K.name, kind: 'find', fine: true, wear: wearOf({ ring, side, d: D.ringD(ring, 100), seed, yard: true }) }).draw(c);
+    return { name: K.name, sub: `кольцо ${ring} · ${SEGMENTS[ring - 1].name}`, cv, gx: x, gy };
+  };
+  const cells = [], scale = +arg('--scale', 4);
+  const pair = (id, ring, side, under) => { cells.push(raw(AFTER[id])); cells.push(placed(AFTER[id], ring, side, ring * 7, under)); };
+  cells.push({ title: 'болезнь сквозь кольца: задобрить — заговорить — отмолить' });
+  pair('am_votive', 1, 'west'); pair('am_abra', 2, 'west'); pair('am_squint', 3, 'west');
+  cells.push({ title: 'сосчитать — рассчитать (починить: колонка без рычага уже стоит у башни) — учесть' });
+  pair('am_door', 4, 'west'); pair('am_list', 5, 'west'); pair('am_dish', 7, 'west');
+  cells.push({ title: 'показать — пролистать' });
+  pair('am_quilt', 8, 'west'); pair('am_board', 9, 'west', (c, x, gy) => { for (const dy of [5, 12, 19]) queueRing(c, x, gy + dy); });
+  cells.push({ title: 'отдельной нитью: возбудители, у которых есть автор' });
+  pair('am_floppy', 8, 'south'); pair('am_parcel', 9, 'north');
+  save(cells, 'after.png', { scale, maxw: 1700, title: 'что осталось после четырёх · болезнь (sprites/aftermath.js)' });
+} else if (set === 'park') {
   const { PARK, walk, parterre } = await imp('sprites/ensembles.js');
   const { thing, wearOf } = await imp('render/things.js');
   const RING = 6, SIDE = 'west';                       // у башни: «пар и тени», запад
@@ -182,6 +205,6 @@ if (set === 'park') {
   WD._setWade(1);
   save(cells, `walk_${cut}.png`, { scale: +arg('--scale', 4), maxw: 1900, man: false, title: `походка: кадр через ${EVERY} тика, крой ${cut}, ход ${speed} точки за тик` });
 } else {
-  console.error('sheet.mjs finds | fragments | park | arch <кольцо> [сторона] | places [часть id] | hand [часть id] | walk [крой]');
+  console.error('sheet.mjs finds | fragments | park | after | arch <кольцо> [сторона] | places [часть id] | hand [часть id] | walk [крой]');
   process.exit(1);
 }

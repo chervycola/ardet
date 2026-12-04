@@ -52,6 +52,12 @@ export function inField(f, x, y) {
 // где не пашут вовсе: парк у доминанты (world/ensembles.js). Дворы — другое: возле них пашут
 let keepOut = [];
 function fieldFree(f, own) {
+  // где не пашут: ни углом поля внутрь, ни углом запрета в поле (сетка ниже углов не видит — они сбиты наружу)
+  for (const k of keepOut) {
+    if (f.x1 < k.x0 || f.x0 > k.x1 || f.y1 < k.y0 || f.y0 > k.y1) continue;
+    for (const p of f.P) if (p.x > k.x0 && p.x < k.x1 && p.y > k.y0 && p.y < k.y1) return false;
+    for (const [x, y] of [[k.x0, k.y0], [k.x1, k.y0], [k.x1, k.y1], [k.x0, k.y1]]) if (inField(f, x, y) >= 0) return false;
+  }
   // по сетке внутри: не постройка, не двор, не дорога, не река, не другое поле;
   // шов эпох поле может задеть краем (не больше шестой части)
   let off = 0, n = 0;
