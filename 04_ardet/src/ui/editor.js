@@ -13,7 +13,7 @@ import { SEGMENTS, TOWNLET } from '../content/ulitsa_db.js';
 import { termDb } from '../content/terminal_db.js';
 import { POTEMKIN_LOOKS } from '../content/potemkin.js';
 import { RELOOKS } from '../content/relooks.js';
-import { PHONE } from '../content/aftermath.js';
+import { PHONE, KNOCK } from '../content/aftermath.js';
 import { hiddenInscriptions } from '../world/inscriptions.js';
 import { WHISPERS } from '../world/whisper.js';
 import { menuInscriptions } from './ui.js';
@@ -55,6 +55,7 @@ function catalog() {
   for (const [k, what] of [['said', 'сказал'], ['silent', 'промолчал']]) {
     items.push({ key: `fill:phone:${k}`, cat: 'осмотры', label: `будка с телефоном · трубка · ${what}`, get: () => PHONE[k], set: (t) => { PHONE[k] = t; } });
   }
+  items.push({ key: 'fill:door:knock', cat: 'осмотры', label: 'заколоченная дверь · стук', get: () => KNOCK.text, set: (t) => { KNOCK.text = t; } });
   for (const [locId, lines] of Object.entries(dialogues)) {
     lines.forEach((_, i) => items.push({
       key: `dlg:${locId}:${i}`, cat: 'диалоги',

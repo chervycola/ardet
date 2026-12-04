@@ -7295,7 +7295,7 @@ setCtx(ctx);
   test('после четырёх · наполнение: у будки — дело «снять трубку»; сказанное остаётся у будки (три последние строки), шепчется по кругу со своей и идёт в сохранение', () => {
     const ph = places.find(l => l.id === 'am_phone');
     eq(ph.useAction, 'phone_say'); assert(/СНЯТЬ ТРУБКУ/.test(ph.useLabel), 'дело не подписано');
-    eq(Object.keys(AC.AFTERMATH_USE).join(), 'am_phone', 'дело в пробе — у одной вещи');
+    eq(Object.keys(AC.AFTERMATH_USE).join(), 'am_phone,am_door', 'дел у слоя — не два');
     assert(AC.PHONE.said.length > 40 && AC.PHONE.silent.length > 40 && /Счёт не выставлен/.test(AC.PHONE.said), 'слова дела потеряны');
     assert(RLK.RELOOKS.am_phone.some(v => (v.if || []).join() === 'used') && RLK.RELOOKS.am_phone.some(v => !v.if), 'будка: нет подробности после снятой трубки');
     assert(typeof WH.setWhisperSource === 'function' && WH.WHISPERS.am_phone, 'будке нечем шептать');
@@ -7367,6 +7367,80 @@ setCtx(ctx);
     assert(m1 > 0.3, `колокольчик не качнулся навстречу (${m1.toFixed(2)})`);
     assert(hb.rang > r0, 'качнулся, но не звякнул');
     ATT._resetAttention(); HG2._reset();
+  });
+
+  // ── наполнение линии болезни (слово автора 4.12: «схема годится, продолжай с болезни, остальное да») ──
+  const UA = await imp('world/useActions.js');
+  const WTH = await imp('render/weather.js');
+  test('после четырёх · мерка рисунка — человеческая: ни одна вещь слоя не выше полутора странников (слово автора 4.12)', () => {
+    for (const [id, K] of Object.entries(AS.AFTER)) assert(K.h <= 36, `${id}: ${K.h} точек — выше полутора странников`);
+  });
+  test('после четырёх · болезнь: убывающее слово считает осмотры — каждый раз строка на букву короче, до одной «А»; потом круг заново', () => {
+    const L = RLK.RELOOKS.am_abra, W = 'АБРАКАДАБРА';
+    eq(L.length, 10, 'строк у слова не десять (со второй по одиннадцатую)');
+    L.forEach((v, i) => { assert(!v.if, 'строка слова — по условию'); const m = v.text.match(/: ([А-Я]+)\./); assert(m && m[1] === W.slice(0, 10 - i), `строка ${i + 2}: ${v.text}`); });
+    RLW._resetRelook();
+    const none = new Set(), got = [];
+    RLW.noteLook('am_abra'); eq(RLW.relookText('am_abra', none), null, 'первый осмотр — свой текст');
+    for (let i = 0; i < 10; i++) { RLW.noteLook('am_abra'); got.push(RLW.relookText('am_abra', none)); }
+    eq(got.join('|'), L.map(v => v.text).join('|'), 'строки идут не подряд');
+    RLW.noteLook('am_abra'); eq(RLW.relookText('am_abra', none), null, 'после одной «А» — снова первый текст');
+    RLW.noteLook('am_abra'); eq(RLW.relookText('am_abra', none), L[0].text, 'круг не начался заново');
+    RLW._resetRelook();
+  });
+  test('после четырёх · болезнь: строки за приход — из документов; у двери дело «постучать», после стука — своя подробность; молчащим — ни строк, ни дел', () => {
+    const R = RLK.RELOOKS, all3 = id => R[id].map(v => v.text).join('\n');
+    assert(/против «зубов» — сто двадцать один/.test(all3('am_door')) && /против «испуга» — трое/.test(all3('am_door')) && /восемь тысяч двести девяносто семь/.test(all3('am_door')), 'ведомость: числа потеряны');
+    assert(/сторожей двое: дневной и ночной/.test(all3('am_door')) && /запирают на месяц/.test(all3('am_door')) && /приведённые к присяге/.test(all3('am_door')), 'дверь: предписание потеряно');
+    assert(/мальчик восьми лет, сын садовника/.test(all3('am_list')) && /Не принялась/.test(all3('am_list')) && /шкура висит в библиотеке/.test(all3('am_list')), 'список: строки потеряны');
+    assert(/«Плесень, которая первой дала пенициллин»/.test(all3('am_dish')) && /продан с торгов/.test(all3('am_dish')), 'чашка: строки потеряны');
+    assert(/Жёсткие диски он обходил/.test(all3('am_floppy')) && /Адрес с дискеты действителен/.test(all3('am_floppy')), 'дискета: строки потеряны');
+    for (const id of ['am_door', 'am_list', 'am_dish', 'am_floppy', 'am_abra']) for (const v of R[id]) {
+      assert(v.text.length < 200, `${id}: подробность длинна (${v.text.length})`);
+      assert(!/всадник|апокалип/i.test(v.text) && !/алви|basit|amjad|басит|амджад|флеминг|дженнер|черчилл|дитрих/i.test(v.text), `${id}: назван слой или человек`);
+    }
+    const d = places.find(l => l.id === 'am_door');
+    eq(d.useAction, 'door_knock'); assert(/ПОСТУЧАТЬ/.test(d.useLabel), 'дело двери не подписано');
+    eq(UI.menuActions(d).join(), 'look,use', 'стука нет в меню');
+    eq(UA.useTexts.door_knock.text, AC.KNOCK.text); eq(UA.useTexts.door_knock.title, 'СТУК');
+    assert(/Ключ, по предписанию, при нём/.test(AC.KNOCK.text), 'стук: строка предписания потеряна');
+    RLW._resetRelook();
+    RLW.noteLook('am_door'); RLW.noteUse('am_door'); RLW.noteLook('am_door');
+    assert(/На стук не отвечают/.test(RLW.relookText('am_door', new Set())), 'после стука осмотр — не о стуке');
+    RLW._resetRelook();
+    for (const id of MUTE) assert(!R[id] && !AC.AFTERMATH_USE[id], `${id}: молчащей вещи даны слова или дело`);
+  });
+  test('после четырёх · болезнь: живые части — капля у воды (чаще тому, кто у воды стоял; в дождь чаша полна), трещотка у окна, полотнище; новое не узнаёт', () => {
+    for (const id of ['am_votive', 'am_squint', 'am_quilt', 'am_board']) assert(AS.AFTER[id].live === true, `${id}: нарисовано намертво`);
+    assert(!AS.AFTER.am_parcel.live, 'посылка ожила');
+    const shot = (id, tt) => { const log = []; const c = new Proxy({}, { get(o, k) { return k === 'fillRect' ? (...a) => log.push(a.join()) : o[k]; }, set(o, k, v) { o[k] = v; return true; } }); AS.AFTER[id].draw(c, 500, 700, tt); return log; };
+    ATT._resetAttention(); HG2._reset();
+    const base = shot('am_votive', 200).length;
+    eq(shot('am_votive', 8).length, base + 1, 'капля не падает');
+    eq(shot('am_votive', 30).length, base + 2, 'круг по воде не расходится');
+    eq(shot('am_votive', 158).length, base, 'незнакомому капает чаще, чем раз в шесть секунд');
+    assert(shot('am_votive', 8).join(';') !== shot('am_votive', 12).join(';'), 'капля стоит в воздухе');
+    ATT.noteAttention({ id: 'am_votive', x: 0, y: 0, w: 1, h: 1 }, 3);
+    eq(shot('am_votive', 158).length, base + 1, 'знакомому вода не идёт чаще');
+    ATT.noteAttention({ id: 'am_votive', x: 0, y: 0, w: 1, h: 1 }, 4);
+    eq(shot('am_votive', 200).length, base + 3, 'своему — не струйка');
+    ATT._resetAttention();
+    const st = WTH.weather.state, it = WTH.weather.intensity;
+    WTH.weather.state = 'toxicRain'; WTH.weather.intensity = 0.6;
+    const wet = shot('am_votive', 200);
+    WTH.weather.state = st; WTH.weather.intensity = it;
+    assert(wet.length > base && wet.join(';') !== shot('am_votive', 200).join(';'), 'в дождь чаша не полна');
+    // трещотка и полотнище висят по-настоящему; табло и посылка — нет (новое не узнаёт)
+    HG2._reset();
+    shot('am_squint', 0); shot('am_quilt', 0);
+    eq(HG2._count(), 2, 'висит не двое');
+    shot('am_board', 0); shot('am_parcel', 0);
+    eq(HG2._count(), 2, 'табло или посылка повисли');
+    const q0 = shot('am_quilt', 0).join(';');
+    const hq = HG2.hang('quilt:500:700', 500, 673, 24, {});
+    HG2.tipOf(hq).x += 5;
+    assert(shot('am_quilt', 0).join(';') !== q0, 'полотнище не относит');
+    HG2._reset();
   });
 
   test('после четырёх: слова — без названия слоя и без имён живых; документальные числа на месте; запись терминала читается', () => {

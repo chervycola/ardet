@@ -22,7 +22,7 @@
 // И те и другие стоят до прокладки дорог: дорога обходит их (main.js buildArteries — места и aftermathRects),
 // пашня, деревья и ткань поля на них не ложатся.
 // ═══════════════════════════════════════
-import { AFTERMATH, AFTERMATH_LOOKS, AFTERMATH_USE, PHONE } from '../content/aftermath.js';
+import { AFTERMATH, AFTERMATH_LOOKS, AFTERMATH_USE, PHONE, KNOCK } from '../content/aftermath.js';
 import { useTexts } from './useActions.js';
 import { AFTER, queueRing } from '../sprites/aftermath.js';
 import { free } from './recount.js';
@@ -143,6 +143,8 @@ export function buildAftermath(locations) {
 //   — по общему расписанию шёпотов (раз в несколько минут): тот же круг, и в нём своя строка будки (phoneWhisper).
 // без строки ответа (читающий без глаз, проверки): трубку снимают молча
 useTexts.phone_say = { get title() { return PHONE.title; }, get text() { return PHONE.silent; } };
+// заколоченная дверь: стук — простое дело с одним ответом
+useTexts.door_knock = { get title() { return KNOCK.title; }, get text() { return KNOCK.text; } };
 const SAID_MAX = 3, SAY_LEN = 60, AWAY = 260, NEARBY = 70;
 let said = [], turn = 0, gone = false;
 export function sayToPhone(text) {
