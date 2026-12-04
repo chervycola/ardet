@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 952 494. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 952 494. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 960 694. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 960 694. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -919,7 +919,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='c1d7574 · 2026-12-04';console.log('[оттиск]', 'c1d7574 · 2026-12-04');
+<script>window.ARDET_BUILD='d4696c3 · 2026-12-04';console.log('[оттиск]', 'd4696c3 · 2026-12-04');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -43591,7 +43591,7 @@ System.register("world/folkResidents", ["content/folk_residents", "sprites/npcs/
 });
 System.register("content/aftermath", ["content/looks"], function (exports_115, context_115) {
     "use strict";
-    var looks_js_2, AFTERMATH, AFTERMATH_SOURCES, AFTERMATH_STANDING, AFTERMATH_KIN, AFTERMATH_LOOKS, AFTERMATH_UNSAID, AFTERMATH_USE, HALLEY, AGE, DICE, diceText, KNOCK, PHONE, MADE_TERM;
+    var looks_js_2, AFTERMATH, AFTERMATH_SOURCES, AFTERMATH_STANDING, AFTERMATH_KIN, AFTERMATH_LOOKS, AFTERMATH_UNSAID, AFTERMATH_USE, LOCK, HALLEY, AGE, DICE, diceText, KNOCK, PHONE, MADE_TERM;
     var __moduleName = context_115 && context_115.id;
     // что ответит таблица на названный возраст (строка из строки ответа; пусто — промолчал)
     function ageText(v) {
@@ -43750,6 +43750,14 @@ System.register("content/aftermath", ["content/looks"], function (exports_115, c
                 am_door: { action: 'door_knock', label: '<i>✦</i>ПОСТУЧАТЬ' },
                 am_wargame: { action: 'dice_roll', label: '<i>✦</i>БРОСИТЬ КУБИК' },
                 am_policy: { action: 'age_ask', label: '<i>✦</i>НАЗВАТЬ ВОЗРАСТ' },
+                am_bin: { action: 'bin_lock', label: '<i>✦</i>ДЁРНУТЬ ЗАМОК' },
+            });
+            // контейнер под замком: дёрнуть замок
+            exports_115("LOCK", LOCK = {
+                title: 'ЗАМОК',
+                text: `Ты дёргаешь замок. Замок держит: он новый.
+
+Хлеб под крышкой лежит по сроку — вчерашнему.`,
             });
             // вывеска страхования: назвать возраст — в ответ строка таблицы умерших города Бреслау (Галлей, 1693): сколько
             // живёт на таком-то году жизни, если на первом — тысяча. Годы 1…84; суммы по семилетиям сходятся с итогами таблицы
@@ -43860,7 +43868,7 @@ System.register("content/aftermath", ["content/looks"], function (exports_115, c
 });
 System.register("sprites/aftermath", ["world/hang", "world/attention", "render/weather", "render/digital", "world/sky"], function (exports_116, context_116) {
     "use strict";
-    var hang_js_11, attention_js_3, weather_js_2, digital_js_2, sky_js_14, BO, AS, MG, KV, K0, K1, K2, K3, K4, BR2, L1, L2, q, INK, PANEL, roadStrewn, stencilFresh, AFTER;
+    var hang_js_11, attention_js_3, weather_js_2, digital_js_2, sky_js_14, BO, AS, MG, KV, K0, K1, K2, K3, K4, BR2, L1, L2, q, INK, PANEL, roadStrewn, stencilFresh, NET_HALF, AFTER;
     var __moduleName = context_116 && context_116.id;
     function r(c, col, x, y, w, h) { c.fillStyle = col; c.fillRect(x, y, w, h); }
     // off(j) — сдвиг строки j вбок (полотнище на ветру косит построчно)
@@ -44832,25 +44840,38 @@ System.register("sprites/aftermath", ["world/hang", "world/attention", "render/w
         rows(c, L + 21, g - 2, ['00', '..00a']);
     }
     // ── ГОЛОД сквозь кольца (дорога равнины) ──
-    // 1 · три огня — борода: горсть колосьев оставлена несжатой и завита узлом; под ней хлеб на тряпице
+    // 1 · три огня — борода: горсть колосьев оставлена несжатой и завита узлом; колосья висят и торчат во все
+    //    стороны; под ней хлеб на тряпице, рядом серп; стерня. Живое: колосья качаются (world/hang.js)
     function beard(c, X, G) {
         const x = q(X), g = q(G);
+        for (const dx of [-12, -9, 6, 12, -5])
+            r(c, L2, x + dx, g - 2, 1, 2); // стерня
         for (const dx of [-3, -1, 1, 3])
-            r(c, L2, x + dx, g - 6, 1, 6); // стебли от земли
-        r(c, L1, x - 2, g - 8, 5, 2);
-        r(c, BO, x - 1, g - 8, 2, 1); // узел: завито по солнцу
-        r(c, L2, x - 4, g - 10, 2, 1);
-        r(c, L1, x - 6, g - 9, 2, 4);
-        r(c, BO, x - 6, g - 9, 1, 1); // колос свисает влево
-        r(c, L2, x + 3, g - 10, 2, 1);
-        r(c, L1, x + 5, g - 9, 2, 4);
-        r(c, BO, x + 5, g - 9, 1, 1); // и вправо
-        r(c, L1, x - 1, g - 12, 1, 4);
-        r(c, L1, x + 1, g - 13, 1, 5);
-        r(c, BO, x + 1, g - 13, 1, 1); // два — вверх
-        r(c, BO, x - 7, g - 1, 4, 1);
-        r(c, BR2, x - 7, g - 3, 3, 2);
-        r(c, L2, x - 7, g - 3, 3, 1); // тряпица и хлеб
+            r(c, L2, x + dx, g - 11, 1, 11); // стебли от земли
+        r(c, L1, x - 2, g - 13, 5, 2);
+        r(c, BO, x - 1, g - 13, 2, 1);
+        r(c, K4, x - 2, g - 12, 5, 1); // узел: завито по солнцу
+        const h = hang_js_11.hang(`beard:${x}:${g}`, x, g - 21, 6, { sail: 0.07, damp: 0.985, gy: g, r: 5 });
+        const sway = Math.max(-3, Math.min(3, hang_js_11.tipOf(h).x - x));
+        const ear = (x0, lean, top, base) => {
+            for (let y = base; y >= top; y--) {
+                const k = (base - y) / (base - top), xx = q(x0 + lean * k * k + sway * k);
+                r(c, y <= top + 2 ? BO : y <= top + 4 ? L1 : L2, xx, g - (g - y), 1, 1);
+                if (y <= top + 2 && y > top)
+                    r(c, L1, xx + (lean < 0 ? -1 : 1), y, 1, 1); // колос толще стебля
+            }
+        };
+        ear(x - 1, -1, g - 21, g - 14);
+        ear(x + 1, 1, g - 22 + 1, g - 14);
+        ear(x - 2, -4, g - 19, g - 14);
+        ear(x + 2, 4, g - 19, g - 14);
+        ear(x - 3, -4, g - 17, g - 13);
+        ear(x + 3, 4, g - 17, g - 13);
+        r(c, BO, x - 11, g - 1, 6, 1);
+        r(c, BR2, x - 10, g - 3, 4, 2);
+        r(c, L2, x - 10, g - 3, 4, 1); // тряпица и хлеб
+        r(c, BR2, x + 6, g - 1, 3, 1);
+        rows(c, x + 9, g - 6, ['.a', '..a', '..a', '.a', 'a']); // серп
     }
     // 2 · портики — плита с ценами: обломок, строки «товар — цена» в два столбца
     function prices(c, X, G) {
@@ -44899,131 +44920,194 @@ System.register("sprites/aftermath", ["world/hang", "world/attention", "render/w
         r(c, L1, L + 17, g - 3, 5, 1);
         r(c, BO, L + 24, g - 3, 1, 1);
     }
-    // 3 · свет и сад — десятый сноп: девять в ряд, десятый перевязан иначе и стоит чуть поодаль
+    // 3 · свет и сад — десятый сноп: девять в ряд по стерне, десятый перевязан иначе и стоит чуть поодаль
     function tithe(c, X, G) {
         const x = q(X), g = q(G);
-        r(c, K1, x - 15, g - 1, 31, 1); // тень по стерне
+        r(c, K1, x - 17, g - 1, 35, 1); // тень по стерне
         for (let i = 0; i < 10; i++) {
-            const sx = x - 15 + i * 3 + (i === 9 ? 1 : 0);
-            r(c, L2, sx, g - 6, 2, 5);
-            r(c, L1, sx, g - 8, 2, 2);
-            r(c, BO, sx, g - 8, 1, 1); // сноп и колосья
-            r(c, i === 9 ? KV : K4, sx, g - 4, 2, 1); // перевясло; у десятого — знак
+            const sx = x - 17 + i * 3 + (i === 9 ? 5 : 0);
+            r(c, L2, sx, g - 8, 2, 7);
+            r(c, K4, sx + 1, g - 7, 1, 6); // сноп: свет слева
+            r(c, L1, sx, g - 11, 2, 3);
+            r(c, BO, sx, g - 12, 1, 1);
+            r(c, L1, sx + 1, g - 12, 1, 1); // колосья
+            r(c, i === 9 ? KV : K1, sx, g - 5, 2, 1); // перевясло; у десятого — знак
         }
+        for (const dx of [-15, -6, 3])
+            r(c, L2, x + dx, g - 1, 1, 1); // стерня
     }
-    // 4 · два очага — голодный камень: лежит на дне сухого русла, на нём годы и строка
+    // 4 · два очага — голодный камень: лежит на дне сухого русла; на нём годы и строка другой рукой; по верху —
+    //    ссадины от якорей; дно в трещинах. Живое: в дождь вода поднимается и первой заливает строку (render/weather.js)
     function hunger(c, X, G) {
         const x = q(X), g = q(G);
-        r(c, K1, x - 11, g - 1, 22, 1);
-        r(c, K1, x - 10, g - 2, 1, 1);
-        r(c, K1, x + 9, g - 2, 1, 1);
-        r(c, K1, x - 6, g, 1, 0); // растрескавшееся дно
-        r(c, K3, x - 5, g - 10, 10, 1);
-        r(c, K3, x - 8, g - 9, 16, 7);
-        r(c, K4, x - 9, g - 2, 18, 1); // камень
-        r(c, L2, x - 5, g - 10, 6, 1);
-        r(c, L2, x - 8, g - 9, 1, 6);
-        r(c, AS, x + 7, g - 8, 1, 6);
-        for (let i = 0; i < 4; i++)
-            r(c, L1, x - 5 + (i % 2) * 5, g - 8 + (i >> 1) * 2, 3, 1); // годы
-        r(c, BO, x - 5, g - 4, 4, 1);
-        r(c, BO, x, g - 4, 5, 1); // строка ниже, другой рукой
+        r(c, K1, x - 17, g - 1, 35, 1);
+        rows(c, x - 16, g - 3, ['..1.......1........1.....1....1', '.1.1.....1.1......1.1...1.....1']); // растрескавшееся дно
+        for (const dx of [-15, -13, 13, 16])
+            r(c, L2, x + dx, g - 1, 1, 1); // галька
+        rows(c, x - 11, g - 14, ['.......ssssss', '....sss333333aa', '..ss33333333333aa', '.s33333333333333334a']); // камень: верх
+        r(c, K3, x - 11, g - 10, 22, 9);
+        r(c, L2, x - 11, g - 10, 1, 9);
+        r(c, AS, x + 10, g - 10, 1, 9);
+        r(c, K4, x - 12, g - 1, 24, 1);
+        r(c, AS, x - 6, g - 12, 3, 1);
+        r(c, AS, x - 2, g - 13, 2, 1); // ссадины от якорей: старшие годы стёрты
+        for (let i = 0; i < 6; i++)
+            r(c, L1, x - 8 + (i % 3) * 6, g - 10 + (i / 3 | 0) * 2, 4, 1); // годы
+        r(c, BO, x - 8, g - 5, 5, 1);
+        r(c, BO, x - 2, g - 5, 4, 1);
+        r(c, BO, x + 3, g - 5, 5, 1); // строка ниже, другой рукой
+        r(c, MG, x + 7, g - 3, 2, 2); // тина у подошвы
+        const rain = weather_js_2.weather.state === 'toxicRain' ? weather_js_2.weather.intensity : 0, up = Math.min(6, Math.round(rain * 8));
+        if (up > 0) { // вода: от дна вверх
+            r(c, K0, x - 17, g - up, 35, up);
+            for (let i = 0; i < 4; i++)
+                r(c, AS, x - 15 + ((i * 11 + (Math.floor(weather_js_2.weather.intensity * 40) % 7)) % 31), g - up, 2, 1);
+        }
     }
-    // 5 · мелкий шрифт — грядка по наставлению: огорожена, на столбе доска с листом
+    // 5 · мелкий шрифт — грядка по наставлению: плетень, гряды с ботвой, заступ в земле; на столбе под кровелькой —
+    //    доска с листом наставления
     function potato(c, X, G) {
         const x = q(X), g = q(G);
-        r(c, K1, x - 11, g - 3, 17, 3); // грядка
+        r(c, K1, x - 16, g - 4, 24, 4); // грядка
         for (let i = 0; i < 5; i++) {
-            r(c, MG, x - 10 + i * 3, g - 5, 2, 2);
-            r(c, K2, x - 10 + i * 3, g - 3, 2, 1);
+            rows(c, x - 15 + i * 5, g - 8, ['.m', 'mmm', '.m.m']);
+            r(c, K2, x - 15 + i * 5, g - 4, 3, 1);
         } // ботва и гребни
+        r(c, BR2, x - 2, g - 15, 1, 9);
+        r(c, L2, x - 2, g - 15, 1, 3);
+        r(c, AS, x - 3, g - 6, 3, 3);
+        r(c, BO, x - 3, g - 6, 1, 3); // заступ
         for (let i = 0; i < 7; i++)
-            r(c, BR2, x - 12 + i * 3, g - 6, 1, 6); // колья
-        r(c, BR2, x - 12, g - 5, 19, 1);
-        r(c, L2, x - 12, g - 5, 7, 1); // жердь
-        r(c, BR2, x + 9, g - 13, 1, 13);
-        r(c, K4, x + 6, g - 13, 6, 6);
-        r(c, L2, x + 6, g - 13, 6, 1); // столб и доска
-        r(c, BO, x + 7, g - 12, 4, 4);
-        r(c, K4, x + 7, g - 11, 3, 1);
-        r(c, K4, x + 7, g - 9, 2, 1); // лист наставления
+            r(c, BR2, x - 17 + i * 4, g - 9, 1, 9); // колья плетня
+        r(c, L2, x - 17, g - 7, 25, 1);
+        r(c, BR2, x - 17, g - 5, 25, 1);
+        r(c, L2, x - 17, g - 3, 25, 1); // прутья
+        r(c, BR2, x + 12, g - 21, 2, 21);
+        r(c, L2, x + 12, g - 21, 1, 21); // столб
+        r(c, K4, x + 6, g - 23, 12, 1);
+        r(c, L2, x + 6, g - 23, 6, 1); // кровелька
+        r(c, K4, x + 7, g - 22, 11, 10);
+        r(c, L2, x + 7, g - 22, 1, 10);
+        r(c, AS, x + 17, g - 22, 1, 10); // доска
+        r(c, BO, x + 8, g - 21, 9, 8); // лист наставления
+        r(c, K1, x + 9, g - 20, 6, 1);
+        for (const [i, w] of [[0, 7], [1, 5], [2, 7]])
+            r(c, K4, x + 9, g - 18 + i * 2, w, 1);
     }
-    // 6 · пар и тени — исправленное слово: газетный лист на доске, одно слово вымарано, сверху вписано другое
+    // 6 · пар и тени — исправленное слово: уличная витрина для газет на двух столбах, под козырьком; лист в два
+    //    столбца, одно слово вымарано, сверху вписано другое — красным карандашом
     function word(c, X, G) {
         const x = q(X), g = q(G);
-        r(c, BR2, x - 1, g - 10, 2, 10);
-        r(c, L2, x - 1, g - 10, 1, 10);
-        r(c, K4, x - 3, g - 1, 6, 1); // столб
-        r(c, K4, x - 7, g - 23, 14, 14);
-        r(c, L2, x - 7, g - 23, 14, 1);
-        r(c, L2, x - 7, g - 23, 1, 14);
-        r(c, AS, x + 6, g - 22, 1, 13); // доска
-        r(c, BO, x - 6, g - 22, 12, 12); // лист
-        r(c, K0, x - 5, g - 21, 8, 1); // шапка
-        r(c, K4, x - 5, g - 19, 10, 1);
-        r(c, K4, x - 5, g - 16, 3, 1);
-        r(c, K0, x - 1, g - 16, 4, 1);
-        r(c, K4, x + 4, g - 16, 1, 1); // строка с вымаранным словом
-        r(c, KV, x - 1, g - 17, 4, 1); // вписано сверху, красным карандашом
-        r(c, K4, x - 5, g - 14, 9, 1);
-        r(c, K4, x - 5, g - 12, 6, 1);
+        for (const lx of [x - 11, x + 9]) {
+            r(c, BR2, lx, g - 31, 2, 31);
+            r(c, L2, lx, g - 31, 1, 31);
+        } // столбы
+        r(c, K4, x - 13, g - 33, 26, 2);
+        r(c, L2, x - 13, g - 33, 26, 1); // козырёк
+        r(c, K4, x - 9, g - 30, 18, 20);
+        r(c, AS, x + 8, g - 30, 1, 20);
+        r(c, K1, x - 9, g - 11, 18, 1); // рама
+        r(c, BO, x - 8, g - 29, 16, 18); // лист
+        r(c, K0, x - 7, g - 28, 10, 2);
+        r(c, K4, x + 4, g - 27, 3, 1); // шапка, число
+        r(c, K4, x - 7, g - 25, 14, 1);
+        r(c, K4, x, g - 24, 1, 12); // линейка, колонки
+        for (let i = 0; i < 5; i++) {
+            if (i !== 1)
+                r(c, K4, x - 7, g - 22 + i * 2, 6 - (i % 2), 1);
+            r(c, K4, x + 2, g - 22 + i * 2, 5 - (i % 3 === 2 ? 2 : 0), 1);
+        }
+        r(c, K4, x - 7, g - 20, 1, 1);
+        r(c, K0, x - 5, g - 20, 4, 1); // строка с вымаранным словом
+        r(c, KV, x - 5, g - 21, 4, 1); // вписано сверху, красным карандашом
     }
-    // 7 · век катастроф — колосья при деле: узелок с колосьями на табурете, к узелку подшита выписка
+    // 7 · век катастроф — колосья при деле: казённый стол; на нём узелок с колосьями, к узелку на нитке подшита
+    //    выписка; рядом папка дела, завязана
     function ears(c, X, G) {
         const x = q(X), g = q(G);
-        r(c, BR2, x - 6, g - 7, 12, 1);
-        r(c, L2, x - 6, g - 8, 12, 1);
-        r(c, BR2, x - 5, g - 6, 1, 6);
-        r(c, BR2, x + 4, g - 6, 1, 6); // табурет
-        r(c, L2, x - 4, g - 12, 6, 4);
-        r(c, BO, x - 4, g - 12, 6, 1);
-        r(c, BO, x - 2, g - 14, 2, 2); // узелок
-        r(c, L1, x - 3, g - 17, 1, 4);
-        r(c, L1, x - 1, g - 18, 1, 4);
-        r(c, L1, x + 1, g - 17, 1, 3); // колосья
-        r(c, BO, x - 3, g - 17, 1, 1);
-        r(c, BO, x - 1, g - 18, 1, 1);
-        r(c, BO, x + 1, g - 17, 1, 1);
-        r(c, K1, x + 5, g - 8, 1, 2);
-        r(c, BO, x + 4, g - 6, 3, 4);
-        r(c, K4, x + 4, g - 5, 2, 1);
-        r(c, K4, x + 4, g - 3, 2, 1); // выписка на нитке
+        r(c, BR2, x - 12, g - 12, 24, 1);
+        r(c, L2, x - 12, g - 13, 24, 1);
+        r(c, K1, x - 11, g - 11, 22, 1); // столешница
+        r(c, BR2, x - 11, g - 10, 1, 10);
+        r(c, BR2, x + 10, g - 10, 1, 10);
+        r(c, K4, x - 10, g - 10, 20, 3);
+        r(c, AS, x - 1, g - 9, 2, 1); // ножки, ящик стола, ручка
+        r(c, L2, x - 9, g - 18, 8, 5);
+        r(c, BO, x - 9, g - 18, 8, 1);
+        r(c, L1, x - 9, g - 17, 1, 4);
+        r(c, BO, x - 6, g - 20, 2, 2); // узелок
+        for (const [dx, top] of [[-8, 24], [-6, 25], [-4, 24], [-3, 22]]) {
+            r(c, L1, x + dx, g - top, 1, top - 18);
+            r(c, BO, x + dx, g - top, 1, 2);
+        } // колосья
+        r(c, K1, x - 1, g - 17, 1, 2);
+        r(c, BO, x - 2, g - 16, 4, 3);
+        r(c, K4, x - 1, g - 15, 2, 1); // выписка на нитке
+        r(c, L1, x + 3, g - 24, 8, 11);
+        r(c, BO, x + 3, g - 24, 8, 1);
+        r(c, L2, x + 10, g - 23, 1, 10); // папка дела
+        r(c, K0, x + 5, g - 22, 4, 1);
+        r(c, K4, x + 4, g - 20, 6, 1);
+        r(c, K4, x + 4, g - 18, 4, 1); // «дело», номер
+        r(c, K1, x + 3, g - 16, 8, 1);
+        r(c, K1, x + 6, g - 15, 2, 1); // завязки
     }
-    // 8 · неон — сетка на гвозде: висит пустая
     function net(c, X, G) {
         const x = q(X), g = q(G);
-        r(c, K3, x - 5, g - 21, 10, 21);
-        r(c, L2, x - 5, g - 21, 1, 21);
-        r(c, AS, x + 4, g - 21, 1, 21);
-        r(c, L2, x - 5, g - 22, 9, 1); // доска забора
-        r(c, AS, x, g - 18, 1, 1); // гвоздь
-        r(c, L2, x - 1, g - 17, 1, 3);
-        r(c, L2, x + 1, g - 17, 1, 3); // ручки
-        for (let yy = 14; yy >= 6; yy--) { // сетка: пустая, обвисла
-            const half = yy > 11 ? 1 : yy > 7 ? 2 : 1;
-            for (let dx = -half; dx <= half; dx++)
-                if ((dx + yy) % 2 === 0)
-                    r(c, L1, x + dx, g - yy, 1, 1);
-        }
-        r(c, L1, x, g - 5, 1, 1);
+        r(c, K3, x - 8, g - 31, 8, 31);
+        r(c, K3, x + 1, g - 30, 7, 30);
+        r(c, L2, x - 8, g - 31, 1, 31);
+        r(c, L2, x - 8, g - 31, 8, 1);
+        r(c, L2, x + 1, g - 30, 7, 1);
+        r(c, AS, x + 7, g - 29, 1, 29); // две доски
+        r(c, K2, x - 5, g - 20, 1, 6);
+        r(c, K2, x + 4, g - 12, 1, 5);
+        r(c, K0, x - 3, g - 8, 2, 1); // волокно, сучок
+        r(c, AS, x, g - 27, 1, 1); // гвоздь
+        const h = hang_js_11.hang(`net:${x}:${g}`, x + 0.5, g - 26, 14, { sail: 0.05, damp: 0.99, gy: g, r: 3 });
+        const dx = Math.max(-3, Math.min(3, hang_js_11.tipOf(h).x - (x + 0.5)));
+        for (let j = 0; j < 4; j++) {
+            const o = q(dx * j / 17);
+            r(c, L2, x - (j > 1 ? 1 : 0) + o, g - 26 + j, 1, 1);
+            r(c, L2, x + (j > 1 ? 1 : 0) + o, g - 26 + j, 1, 1);
+        } // ручки сходятся к гвоздю
+        NET_HALF.forEach((half, j) => {
+            const o = q(dx * (j + 4) / 17);
+            for (let k = -half; k <= half; k++)
+                if ((k + j) % 2 === 0)
+                    r(c, L1, x + k + o, g - 22 + j, 1, 1);
+        });
     }
-    // 9 · сейчас — контейнер под замком: из-под крышки виден хлеб
+    // 9 · сейчас — контейнер под замком: короб на колёсах, крышка приподнята с угла — виден хлеб; на петле
+    //    накладка, замок новый; на борту табличка
     function bin(c, X, G) {
         const x = q(X), g = q(G);
-        r(c, K3, x - 8, g - 13, 16, 11);
-        r(c, L2, x - 8, g - 13, 1, 11);
-        r(c, AS, x + 7, g - 13, 1, 11); // короб
-        r(c, K2, x - 4, g - 12, 1, 9);
-        r(c, K2, x + 3, g - 12, 1, 9); // рёбра
-        r(c, K4, x - 9, g - 16, 18, 3);
-        r(c, L2, x - 9, g - 16, 18, 1); // крышка
-        r(c, BR2, x - 6, g - 14, 4, 1);
-        r(c, L2, x - 6, g - 14, 2, 1); // хлеб под крышкой
-        r(c, AS, x - 1, g - 13, 3, 1);
-        r(c, BO, x - 1, g - 12, 3, 3);
-        r(c, K0, x, g - 11, 1, 1); // накладка и замок
-        r(c, K0, x - 7, g - 2, 3, 2);
-        r(c, K0, x + 4, g - 2, 3, 2); // колёса
+        r(c, K0, x - 12, g - 2, 3, 2);
+        r(c, K0, x + 9, g - 2, 3, 2);
+        r(c, AS, x - 11, g - 2, 1, 1);
+        r(c, AS, x + 10, g - 2, 1, 1); // колёса
+        r(c, K3, x - 13, g - 17, 26, 15);
+        r(c, L2, x - 13, g - 17, 1, 15);
+        r(c, AS, x + 12, g - 17, 1, 15); // короб
+        for (const dx of [-7, 6])
+            r(c, K2, x + dx, g - 16, 1, 13); // рёбра
+        r(c, K4, x - 14, g - 20, 28, 3);
+        r(c, L2, x - 14, g - 20, 28, 1);
+        r(c, K1, x - 13, g - 18, 26, 1); // крышка
+        r(c, K0, x - 12, g - 18, 7, 1);
+        r(c, BR2, x - 11, g - 19, 4, 2);
+        r(c, L2, x - 11, g - 19, 4, 1);
+        r(c, BR2, x - 6, g - 18, 2, 1); // щель с угла: хлеб
+        r(c, AS, x - 1, g - 18, 3, 2);
+        r(c, BO, x - 1, g - 16, 3, 3);
+        r(c, L1, x - 1, g - 16, 1, 3);
+        r(c, K0, x, g - 15, 1, 1);
+        r(c, AS, x - 1, g - 17, 1, 1);
+        r(c, AS, x + 1, g - 17, 1, 1); // накладка, дужка, замок
+        r(c, BO, x + 3, g - 12, 7, 5);
+        r(c, K4, x + 4, g - 11, 5, 1);
+        r(c, K4, x + 4, g - 9, 3, 1); // табличка
+        r(c, K1, x - 13, g - 3, 26, 1);
     }
     return {
         setters: [
@@ -45065,6 +45149,9 @@ System.register("sprites/aftermath", ["world/hang", "world/attention", "render/w
             //    о минах, и фамилия; выбоины; под надписью доска, на цоколе цветы. Надпись подновляют: раз в трое суток она
             //    свежая, в прочие — выцвела, буквы с пропусками
             exports_116("stencilFresh", stencilFresh = t => ((sky_js_14.dayIndex(t) % 3) + 3) % 3 === 0);
+            // 8 · неон — сетка на гвозде: две доски забора, гвоздь; сетка висит пустая, обвисла.
+            //    Живое: висит по-настоящему (world/hang.js)
+            NET_HALF = [1, 1, 1, 2, 2, 3, 3, 3, 3, 3, 2, 2, 1, 0];
             // вид → { name, w, h, draw }
             exports_116("AFTER", AFTER = {
                 am_votive: { name: 'приношения у воды', w: 34, h: 22, draw: votive, live: true },
@@ -45093,15 +45180,15 @@ System.register("sprites/aftermath", ["world/hang", "world/attention", "render/w
                 am_unknown: { name: 'плита без имени', w: 36, h: 30, draw: unknown, live: true },
                 am_record: { name: 'золочёная пластинка', w: 20, h: 34, draw: record },
                 am_phone: { name: 'будка с телефоном', w: 28, h: 34, draw: phone },
-                am_beard: { name: 'борода', w: 16, h: 14, draw: beard },
+                am_beard: { name: 'борода', w: 26, h: 22, draw: beard, live: true },
                 am_prices: { name: 'плита с ценами', w: 30, h: 33, draw: prices },
-                am_tithe: { name: 'десятый сноп', w: 34, h: 9, draw: tithe },
-                am_hunger: { name: 'голодный камень', w: 22, h: 11, draw: hunger },
-                am_potato: { name: 'грядка по наставлению', w: 26, h: 14, draw: potato },
-                am_word: { name: 'исправленное слово', w: 16, h: 24, draw: word },
-                am_ears: { name: 'колосья при деле', w: 16, h: 19, draw: ears },
-                am_net: { name: 'сетка на гвозде', w: 12, h: 23, draw: net },
-                am_bin: { name: 'контейнер под замком', w: 20, h: 17, draw: bin },
+                am_tithe: { name: 'десятый сноп', w: 36, h: 13, draw: tithe },
+                am_hunger: { name: 'голодный камень', w: 36, h: 15, draw: hunger, live: true },
+                am_potato: { name: 'грядка по наставлению', w: 36, h: 24, draw: potato },
+                am_word: { name: 'исправленное слово', w: 26, h: 34, draw: word },
+                am_ears: { name: 'колосья при деле', w: 26, h: 26, draw: ears },
+                am_net: { name: 'сетка на гвозде', w: 18, h: 32, draw: net, live: true },
+                am_bin: { name: 'контейнер под замком', w: 30, h: 21, draw: bin },
             });
         }
     };
@@ -45364,6 +45451,8 @@ System.register("world/aftermath", ["content/aftermath", "world/useActions", "sp
             useActions_js_8.useTexts.dice_roll = { get title() { return aftermath_js_1.DICE.title; }, get text() { return aftermath_js_1.diceText(1); } };
             // вывеска страхования: возраст называют в строке ответа (main.js); без неё — таблица висит, как висела
             useActions_js_8.useTexts.age_ask = { get title() { return aftermath_js_1.AGE.title; }, get text() { return aftermath_js_1.AGE.silent; } };
+            // контейнер под замком: рывок — простое дело с одним ответом
+            useActions_js_8.useTexts.bin_lock = { get title() { return aftermath_js_1.LOCK.title; }, get text() { return aftermath_js_1.LOCK.text; } };
             SAID_MAX = 3, SAY_LEN = 60, AWAY = 260, NEARBY = 70;
             said = [], turn = 0, gone = false;
             exports_117("savePhone", savePhone = () => said.slice());
@@ -53357,6 +53446,40 @@ System.register("content/relooks", [], function (exports_149, context_149) {
                     { text: 'Одно из приветствий: «Друзья из космоса, как вы там? Вы уже поели? Заходите, если будет время».' },
                     { text: 'Другое: «Привет от программиста из маленького университетского городка на планете Земля».' },
                     { if: ['n3'], text: 'Есть и детский голос: «Привет от детей планеты Земля». Говорившему, говорят, было шесть лет.' },
+                ],
+                // ── голод: наполнение линии (нов.; сверено 4.12 по поисковым выдержкам). Вещам о суде и голоде XX века —
+                //    только строки документа ──
+                // Голодный камень: старшие зарубки (1417 и 1473) стёрты якорями, читается с 1616 года; в дождь вода поднимается
+                am_hunger: [
+                    { if: ['rain'], text: 'В дождь русло темнеет и наполняется. Строку заливает первой, годы — потом.' },
+                    { text: 'Старшие зарубки — 1417 и 1473 годов — стёрты: по камню били якоря. Читается с 1616-го.' },
+                ],
+                // Грядка по наставлению: указ и наставление Сената 1765 года; про бочонки и мороз — по пересказам
+                am_potato: [
+                    { text: 'Вместе с наставлением разослали и сами клубни: в бочонках, санным путём. По дороге, говорят, почти все помёрзли.' },
+                ],
+                // Исправленное слово: по отчёту самого писателя, столовых в четырёх округах стало 187; открывали по просьбе
+                // деревень, через старосту
+                am_word: [
+                    { text: 'Столовых, по отчёту того же писателя, к весне стало сто восемьдесят семь. Открывали по просьбе деревень: приходил староста.' },
+                ],
+                // Колосья при деле: в постановлении — амнистия по этим делам не применяется; при пересмотре 1936 года
+                // освобождено 37 425 человек
+                am_ears: [
+                    { text: 'В самом постановлении — отдельной строкой: амнистия по таким делам не применяется.' },
+                    { if: ['n3'], text: 'При пересмотре на свободу вышли тридцать семь тысяч четыреста двадцать пять человек.' },
+                ],
+                // Сетка на гвозде: сетку придумал торговец сетками для волос; имя закрепилось со сцены («авось-ка что-нибудь
+                // в ней принесу»), хотя слово, по одному свидетельству, ходило и раньше — в строке через «говорят»
+                am_net: [
+                    { text: 'Сетку придумал торговец сетками для волос: товар не шёл, и он приделал к сетке ручки.' },
+                    { if: ['n3'], text: 'Имя ей, говорят, дали со сцены: артист вышел с такой и сказал — авось-ка что-нибудь в ней принесу.' },
+                ],
+                // Контейнер под замком: закон 2016 года запретил портить непроданную еду (прежде её заливали хлоркой)
+                // и обязал большие магазины отдавать её
+                am_bin: [
+                    { if: ['used'], text: 'Замок после рывка висит так же. Петля не погнута.' },
+                    { text: 'В одной стране выброшенное заливали хлоркой — чтобы не брали. Потом это запретили законом и велели отдавать. Замок под запрет не попал.' },
                 ],
             });
         }
@@ -68424,6 +68547,7 @@ System.register("ui/editor", ["world/locations", "content/looks", "content/dialo
             items.push({ key: `fill:phone:${k}`, cat: 'осмотры', label: `будка с телефоном · трубка · ${what}`, get: () => aftermath_js_5.PHONE[k], set: (t) => { aftermath_js_5.PHONE[k] = t; } });
         }
         items.push({ key: 'fill:door:knock', cat: 'осмотры', label: 'заколоченная дверь · стук', get: () => aftermath_js_5.KNOCK.text, set: (t) => { aftermath_js_5.KNOCK.text = t; } });
+        items.push({ key: 'fill:bin:lock', cat: 'осмотры', label: 'контейнер под замком · рывок', get: () => aftermath_js_5.LOCK.text, set: (t) => { aftermath_js_5.LOCK.text = t; } });
         items.push({ key: 'fill:dice:roll', cat: 'осмотры', label: 'ящик военной игры · бросок ({n} — что выпало)', get: () => aftermath_js_5.DICE.text, set: (t) => { aftermath_js_5.DICE.text = t; } });
         for (const [k, what] of [['row', 'строка ({a} — возраст, {n} — число)'], ['old', 'старше 84'], ['none', 'нет строки'], ['silent', 'промолчал']]) {
             items.push({ key: `fill:age:${k}`, cat: 'осмотры', label: `вывеска страхования · таблица · ${what}`, get: () => aftermath_js_5.AGE[k], set: (t) => { aftermath_js_5.AGE[k] = t; } });

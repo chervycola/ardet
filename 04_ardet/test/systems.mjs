@@ -7532,6 +7532,43 @@ setCtx(ctx);
     HG2._reset();
   });
 
+  // ── наполнение линии голода ──
+  test('после четырёх · голод: строки за приход — из документов; у контейнера дело «дёрнуть замок»; камень в дождь уходит под воду; борода и сетка висят', () => {
+    const R = RLK.RELOOKS, all3 = id => R[id].map(v => v.text).join('\n');
+    assert(/1417 и 1473 годов — стёрты/.test(all3('am_hunger')) && /Читается с 1616-го/.test(all3('am_hunger')) && R.am_hunger.some(v => (v.if || []).join() === 'rain'), 'голодный камень: годы или дождь потеряны');
+    assert(/в бочонках, санным путём/.test(all3('am_potato')) && /говорят, почти все помёрзли/.test(all3('am_potato')), 'грядка: строка или оговорка потеряны');
+    assert(/сто восемьдесят семь/.test(all3('am_word')) && /приходил староста/.test(all3('am_word')), 'слово: счёт столовых потерян');
+    assert(/амнистия по таким делам не применяется/.test(all3('am_ears')) && /тридцать семь тысяч четыреста двадцать пять/.test(all3('am_ears')), 'колосья: строки документа потеряны');
+    assert(/торговец сетками для волос/.test(all3('am_net')) && /говорят, дали со сцены/.test(all3('am_net')), 'сетка: строка или оговорка потеряны');
+    assert(/заливали хлоркой/.test(all3('am_bin')) && /Замок под запрет не попал/.test(all3('am_bin')), 'контейнер: строка потеряна');
+    for (const id of ['am_hunger', 'am_potato', 'am_word', 'am_ears', 'am_net', 'am_bin']) for (const v of R[id]) {
+      assert(v.text.length < 200, `${id}: подробность длинна (${v.text.length})`);
+      assert(!/всадник|апокалип/i.test(v.text) && !/толст|райкин|поляков|сталин|крчил/i.test(v.text), `${id}: назван слой или человек`);
+    }
+    // вещам о суде и голоде XX века — только строки документа: ни дела, ни живой части
+    for (const id of ['am_ears', 'am_word']) assert(!AC.AFTERMATH_USE[id] && !AS.AFTER[id].live, `${id}: с вещью затеяна игра`);
+    const b = places.find(l => l.id === 'am_bin');
+    eq(b.useAction, 'bin_lock'); assert(/ДЁРНУТЬ ЗАМОК/.test(b.useLabel), 'дело контейнера не подписано'); eq(UI.menuActions(b).join(), 'look,use');
+    eq(UA.useTexts.bin_lock.text, AC.LOCK.text); assert(/Замок держит/.test(AC.LOCK.text), 'рывок: строка потеряна');
+    RLW._resetRelook();
+    RLW.noteLook('am_bin'); RLW.noteUse('am_bin'); RLW.noteLook('am_bin');
+    assert(/Замок после рывка/.test(RLW.relookText('am_bin', new Set())), 'после рывка осмотр — не о замке');
+    RLW._resetRelook();
+    // живое: борода и сетка висят; камень в дождь заливает
+    for (const id of ['am_beard', 'am_hunger', 'am_net']) assert(AS.AFTER[id].live === true, `${id}: нарисовано намертво`);
+    for (const id of ['am_tithe', 'am_potato', 'am_bin']) assert(!AS.AFTER[id].live, `${id}: ожило без причины`);
+    const shot = id => { const log = []; const c = new Proxy({}, { get(o, k) { return k === 'fillRect' ? (...a) => log.push(a.join()) : o[k]; }, set(o, k, v) { o[k] = v; return true; } }); AS.AFTER[id].draw(c, 500, 700, 0); return log; };
+    HG2._reset();
+    shot('am_beard'); shot('am_net');
+    eq(HG2._count(), 2, 'борода или сетка не висят');
+    const dry = shot('am_hunger'), st = WTH.weather.state, it = WTH.weather.intensity;
+    WTH.weather.state = 'toxicRain'; WTH.weather.intensity = 0.7;
+    const wet = shot('am_hunger');
+    WTH.weather.state = st; WTH.weather.intensity = it;
+    assert(wet.length > dry.length, 'в дождь вода в русле не поднялась');
+    HG2._reset();
+  });
+
   test('после четырёх: слова — без названия слоя и без имён живых; документальные числа на месте; запись терминала читается', () => {
     const all2 = Object.values(AC.AFTERMATH_LOOKS).join('\n') + '\n' + Object.values(AC.AFTERMATH_UNSAID).join('\n') + '\n' + AC.MADE_TERM.made.text;
     assert(!/всадник|апокалип|конь блед|четыр[её]х всадник/i.test(all2), 'слой назван по имени');
