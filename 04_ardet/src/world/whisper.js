@@ -16,6 +16,7 @@ import { tremble, ghostShift, flicker, ghostSeed, GHOST_A } from '../render/ghos
 
 export const WHISPERS = {
   church: '...lasciate ogni speranza...',
+  am_phone: '...алло... это я... у нас всё по-старому...',   // будка с отключённым телефоном (content/aftermath.js): сюда приходят говорить с теми, кого нет
   crypt: '...девять ярусов вниз...',
   lake: '...удочку оставь... всё равно запрещено...',
   luna_tag: '...занавески задёрни... светит же...',

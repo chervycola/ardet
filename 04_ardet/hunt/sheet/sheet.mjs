@@ -60,6 +60,15 @@ if (set === 'after') {
   cells.push({ title: 'учесть — показать (знак убежища молчит; пролистать: блокпост девятого кольца уже стоит)' });
   pair('am_stencil', 7, 'south'); pair('am_shelter', 8, 'south');
   save(cells, 'after_war.png', { scale, maxw: 1700, title: 'что осталось после четырёх · война (sprites/aftermath.js)' });
+  // третья линия — смерть, северной дорогой
+  cells.length = 0;
+  cells.push({ title: 'смерть сквозь кольца (задобрить: каменная ладья первого кольца уже стоит): заговорить — отмолить — сосчитать' });
+  pair('am_epitaph', 2, 'north'); pair('am_transi', 3, 'north'); pair('am_arcadia', 4, 'north');
+  cells.push({ title: 'рассчитать — починить (молчит) — учесть' });
+  pair('am_policy', 5, 'north'); pair('am_bell', 6, 'north'); pair('am_unknown', 7, 'north');
+  cells.push({ title: 'показать — пролистать' });
+  pair('am_record', 8, 'north'); pair('am_phone', 9, 'north');
+  save(cells, 'after_death.png', { scale, maxw: 1700, title: 'что осталось после четырёх · смерть (sprites/aftermath.js)' });
 } else if (set === 'park') {
   const { PARK, walk, parterre } = await imp('sprites/ensembles.js');
   const { thing, wearOf } = await imp('render/things.js');

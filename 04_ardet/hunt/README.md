@@ -130,7 +130,7 @@ For anyone who lets a model roam ardet and streams it.
 ```
 node hunt/sheet/sheet.mjs finds|fragments           # вещи поля: рисунок и он же «в земле»
 node hunt/sheet/sheet.mjs park                      # следы ансамбля у доминанты: парк у башни — рисунок и он же в земле её кольца
-node hunt/sheet/sheet.mjs after                     # что осталось после четырёх: болезнь (after.png) и война (after_war.png) — рисунок и он же в земле своего кольца
+node hunt/sheet/sheet.mjs after                     # что осталось после четырёх: болезнь (after.png), война (after_war.png), смерть (after_death.png) — рисунок и он же в земле своего кольца
 node build.js --liaison && node hunt/harness.mjs --url "file://$PWD/build/liaison-preview.html?nohouse&at=am_abra&dbg"   # рабочая версия для автора на подставной площадке (weave/LIAISON_2026-12-04.md)
 node hunt/sheet/sheet.mjs arch axial [south]        # постройки кольца и утварь дворов
 node hunt/sheet/sheet.mjs places [часть id]         # места со своим рисунком
