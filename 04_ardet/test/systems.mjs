@@ -2041,7 +2041,8 @@ setCtx(ctx);
   const locBoxes = L.map(l => ({ x0: l.x - 4, y0: l.y - 12, x1: l.x + l.w + 4, y1: l.y + l.h + 6 }));
   const LF = await imp('world/landforms.js');
   const LK = await imp('world/lake.js');
-  A.buildArteries([...locBoxes, ...AG.archGroundRects(), ...AG.archProps.map(p => ({ x0: p.x - p.w / 2 - 2, y0: p.gy - 8, x1: p.x + p.w / 2 + 2, y1: p.gy + 3 })), ...LK.basinCores()],
+  const AMR = (await imp('world/aftermath.js')).aftermathRects();   // как в main.js: молчащие вещи слоя «после четырёх» дорога обходит
+  A.buildArteries([...locBoxes, ...AG.archGroundRects(), ...AG.archProps.map(p => ({ x0: p.x - p.w / 2 - 2, y0: p.gy - 8, x1: p.x + p.w / 2 + 2, y1: p.gy + 3 })), ...AMR, ...LK.basinCores()],
     [...L, ...AG.archProps.filter(p => p.name && !p.wet).map(p => ({ x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h }))].map(l => ({ x0: l.x + 1, x1: l.x + l.w - 1, y: l.y + l.h })));
   (await imp('world/town.js')).buildTown();                       // как в main.js: русло, тропы и улицы городка — сразу за артериями
   const line = id => A.lines.find(l => l.id === id);
@@ -2259,7 +2260,7 @@ setCtx(ctx);
   FD.buildFields(AG.archGroundRects(), ENS.ensembleRects());
   LM.buildLandmarks();
   const ML = (await imp('world/locations.js')).locations;
-  F.buildFlora([...LM.landmarkBoxes(), ...ML.map(l => ({ x0: l.x - 10, y0: l.y - 8, x1: l.x + l.w + 10, y1: l.y + l.h + 10 }))], LM.landmarks.filter(l => l.kind === 'oasis'));   // как в main.js
+  F.buildFlora([...LM.landmarkBoxes(), ...(await imp('world/aftermath.js')).aftermathRects(), ...ML.map(l => ({ x0: l.x - 10, y0: l.y - 8, x1: l.x + l.w + 10, y1: l.y + l.h + 10 }))], LM.landmarks.filter(l => l.kind === 'oasis'));   // как в main.js
   ENS.buildEnsembles(AG.archProps); (await imp('render/ensembleProps.js')).buildEnsembleProps();   // как в main.js: после деревьев
   const river = A.lines.find(l => l.kind === 'river');
   const ALLEYS = new Set(['poplar', 'birch', 'palm']);
@@ -2403,7 +2404,8 @@ setCtx(ctx);
   const { FINDS, ODD, ruts } = await imp('sprites/finds.js');
   const { SEGMENTS } = await imp('content/ulitsa_db.js');
   const ENS = await imp('world/ensembles.js');
-  GR.setTissueBlockers([...M.locations.map(l => ({ x0: l.x - 4, y0: l.y - 20, x1: l.x + l.w + 4, y1: l.y + l.h + 6 })), ...AG.archGroundRects(), ...ENS.ensembleRects()]);
+  GR.setTissueBlockers([...M.locations.map(l => ({ x0: l.x - 4, y0: l.y - 20, x1: l.x + l.w + 4, y1: l.y + l.h + 6 })), ...AG.archGroundRects(), ...ENS.ensembleRects(), ...(await imp('world/aftermath.js')).aftermathRects()]);
+  (await imp('render/aftermathProps.js')).buildAftermathProps();   // как в main.js
   const yard = AG.archProps.filter(p => p.name);
   const tissue = GR.buildTissue(yard);
   // холст-самописец: что и чем рисовали
@@ -7054,36 +7056,68 @@ setCtx(ctx);
   const AM = await imp('world/aftermath.js');
   const AC = await imp('content/aftermath.js');
   const AS = await imp('sprites/aftermath.js');
+  const AP2 = await imp('render/aftermathProps.js');
   const D = await imp('world/disc.js');
+  const ART2 = await imp('world/arteries.js');
+  const FD2 = await imp('world/fields.js');
   const { locations } = await imp('world/locations.js');
   const { looks } = await imp('content/looks.js');
   const { termDb } = await imp('content/terminal_db.js');
   const UI = await imp('ui/ui.js');
   const AG = await imp('render/archground.js');
-  const places = locations.filter(l => l.aftermath);
-  const byId = id => places.find(l => l.id === id);
-  const foot = l => ({ x: l.x + l.w / 2, y: l.y + l.h });
+  const places = locations.filter(l => l.aftermath), all = AM.aftermathAll, mute = AM.aftermathProps;
+  const foot = l => (l.gy !== undefined ? { x: l.x, y: l.gy } : { x: l.x + l.w / 2, y: l.y + l.h });
+  const SPEAK = ['am_abra', 'am_door', 'am_list', 'am_dish', 'am_floppy'], MUTE = ['am_votive', 'am_squint', 'am_quilt', 'am_board', 'am_parcel'];
 
-  test('после четырёх: десять вещей болезни стоят, у каждой рисунок, имя и осмотр; действие одно — осмотреть', () => {
-    eq(places.length, 10, 'вещей линии');
+  test('после четырёх: десять вещей болезни стоят; слова — у пяти, где есть мем, пять молчат (слово автора 4.12)', () => {
+    eq(all.length, 10, 'вещей линии');
     eq(Object.keys(AM.AT).sort().join(), Object.keys(AC.AFTERMATH).sort().join(), 'раскладка и слова — о разном');
     eq(Object.keys(AS.AFTER).sort().join(), Object.keys(AM.AT).sort().join(), 'раскладка и рисунки — о разном');
+    eq(places.map(l => l.id).sort().join(), SPEAK.slice().sort().join(), 'говорящие');
+    eq(mute.map(p => p.id).sort().join(), MUTE.slice().sort().join(), 'молчащие');
+    eq(Object.keys(AC.AFTERMATH_LOOKS).sort().join(), SPEAK.slice().sort().join(), 'осмотры — не у говорящих');
+    for (const id of MUTE) { assert(AC.AFTERMATH[id].mute && !looks[id], `${id}: молчащая вещь с осмотром`); assert(!locations.some(l => l.id === id), `${id}: молчащая вещь стала местом`); assert(AC.AFTERMATH_UNSAID[id], `${id}: снятые слова потеряны`); }
     for (const l of places) {
       const T = AC.AFTERMATH[l.id];
       eq(l.name, T.name); eq(l.aftermath, 'болезнь');
       assert(typeof looks[l.id] === 'string' && looks[l.id].length > 60 && looks[l.id].length < 420, `${l.id}: осмотр ${looks[l.id] && looks[l.id].length}`);
       eq(AC.AFTERMATH_LOOKS[l.id], looks[l.id], `${l.id}: осмотр не из словаря слоя`);
+      eq(l.look, looks[l.id], `${l.id}: осмотр не при месте`);
       assert(typeof l.drawSelf === 'function' && !l.npc && !l.solid && !l.useAction, `${l.id}: не просто вещь с осмотром`);
       eq(UI.menuActions(l).join(), 'look', `${l.id}: действий больше одного`);
-      eq(D.ringAt(foot(l).x, foot(l).y), T.ring, `${l.id}: не в своём кольце`);
-      assert(AC.AFTERMATH_SOURCES[l.id] && AC.AFTERMATH_SOURCES[l.id].year, `${l.id}: не сказано, на что опирается`);
-      for (const o of locations) if (o !== l) assert(!(l.x < o.x + o.w + 2 && l.x + l.w + 2 > o.x && l.y < o.y + o.h + 2 && l.y + l.h + 2 > o.y), `${l.id} налез на ${o.id}`);
     }
+    for (const it of all) {
+      eq(D.ringAt(it.x, it.gy), AC.AFTERMATH[it.id].ring, `${it.id}: не в своём кольце`);
+      assert(AC.AFTERMATH_SOURCES[it.id] && AC.AFTERMATH_SOURCES[it.id].year, `${it.id}: не сказано, на что опирается`);
+      const box = { x: it.x - it.w / 2, y: it.gy - it.h, w: it.w, h: it.h };
+      for (const o of locations) if (o.id !== it.id) assert(!(box.x < o.x + o.w + 2 && box.x + box.w + 2 > o.x && box.y < o.y + o.h + 2 && box.y + box.h + 2 > o.y), `${it.id} налез на ${o.id}`);
+    }
+  });
+
+  test('после четырёх: молчащие вещи — в земле, как находки: дорога их обходит, пашня и ткань на них не ложатся; круги перед табло лежат в земле', () => {
+    eq(AM.aftermathRects().length, mute.length);
+    for (const p of mute) {
+      assert(!ART2.onArtery(p.x, p.gy - 2, 0), `${p.id}: под дорогой`);
+      assert((FD2.fieldAt(p.x, p.gy - 2)?.kind ?? 'fallow') === 'fallow', `${p.id}: на пашне`);
+    }
+    const T = AP2.buildAftermathProps();
+    eq(T.filter(t => !t.flat).length, mute.length, 'молчащих вещей в кадре');
+    const q = T.filter(t => t.flat);
+    eq(q.length, 1, 'кругов перед табло'); assert(q[0].float && q[0].gy > mute.find(p => p.id === 'am_board').gy, 'круги не перед табло');
+    for (const p of mute) assert(AP2.aftermathThingsIn(p.x - 20, p.gy - 30, p.x + 20, p.gy + 10).length >= 1, `${p.id}: в кадр не идёт`);
+    eq(AP2.aftermathThingsIn(0, 0, 300, 300).length, 0);
+    // говорящим рисунок места даёт та же вещь в земле (render/aftermathProps.js ставит её через setAftermathDraw);
+    // без неё место рисуется как нарисовано — так в стенде до сборки вещей
+    AM.setAftermathDraw(() => false);
+    const log = []; const c = new Proxy({}, { get(t, k) { return k === 'fillRect' ? (...a) => log.push(a) : t[k]; }, set(t, k, v) { t[k] = v; return true; } });
+    for (const l of places) l.drawSelf(c, l, 0);
+    assert(log.length > 60, 'место без вещи в земле не нарисовалось');
+    AP2.buildAftermathProps();                               // вернуть вещи на место
   });
 
   test('после четырёх: болезнь идёт одной дорогой — западной, по вещи на кольцо, у обочины; соседние в один кадр не попадают', () => {
     eq(AM.ROAD_OF['болезнь'], 'west');
-    const line = places.filter(l => !AC.AFTERMATH[l.id].made).sort((a, b) => AC.AFTERMATH[a.id].ring - AC.AFTERMATH[b.id].ring);
+    const line = all.filter(l => !AC.AFTERMATH[l.id].made).sort((a, b) => AC.AFTERMATH[a.id].ring - AC.AFTERMATH[b.id].ring);
     eq(line.map(l => AC.AFTERMATH[l.id].ring).join(), '1,2,3,4,5,7,8,9', 'кольца линии');
     eq(line.map(l => AC.AFTERMATH[l.id].verb).join(' '), 'задобрить заговорить отмолить сосчитать рассчитать учесть показать пролистать', 'глаголы эпох');
     eq(AC.AFTERMATH_STANDING[6].what, 'колонка без рычага');
@@ -7103,7 +7137,7 @@ setCtx(ctx);
       prev = l;
     }
     // нить «у возбудителя есть автор» — в стороне от дороги болезни
-    const made = places.filter(l => AC.AFTERMATH[l.id].made);
+    const made = all.filter(l => AC.AFTERMATH[l.id].made);
     eq(made.map(l => l.id).sort().join(), 'am_floppy,am_parcel');
     for (const l of made) for (const o of line) assert(Math.hypot(foot(l).x - foot(o).x, foot(l).y - foot(o).y) > 1500, `${l.id} рядом с ${o.id}`);
   });
@@ -7121,19 +7155,19 @@ setCtx(ctx);
         const [, x, y, w, h] = e;
         assert(x >= 100 - K.w / 2 - 1 && x + w <= 100 + K.w / 2 + 1 && y >= 200 - K.h - 1 && y + h <= 200, `${id} вылез из рамки: ${x - 100}, ${y - 200}`);
       }
-      const l = byId(id);
-      eq(l.w, K.w, `${id}: место не по рисунку`); eq(l.h, K.h);
+      const it = all.find(q => q.id === id);
+      eq(it.w, K.w, `${id}: место не по рисунку`); eq(it.h, K.h);
     }
     assert(red >= 2 && red <= 12, `киновари в знаках: ${red}`);          // крест на двери, лента на лоскуте — и только
   });
 
   test('после четырёх: слова — без названия слоя и без имён живых; документальные числа на месте; запись терминала читается', () => {
-    const all = Object.values(AC.AFTERMATH_LOOKS).join('\n') + '\n' + AC.MADE_TERM.made.text;
-    assert(!/всадник|апокалип|конь блед|четыр[её]х всадник/i.test(all), 'слой назван по имени');
-    assert(!/алви|basit|amjad|басит|амджад|430791|nizam/i.test(all), 'названы живые люди или их адрес');
+    const all2 = Object.values(AC.AFTERMATH_LOOKS).join('\n') + '\n' + Object.values(AC.AFTERMATH_UNSAID).join('\n') + '\n' + AC.MADE_TERM.made.text;
+    assert(!/всадник|апокалип|конь блед|четыр[её]х всадник/i.test(all2), 'слой назван по имени');
+    assert(!/алви|basit|amjad|басит|амджад|430791|nizam/i.test(all2), 'названы живые люди или их адрес');
     assert(/от чумы — 7165/.test(looks.am_door) && /три года и два месяца/.test(looks.am_list) && /одиннадцать раз/.test(looks.am_abra), 'документальное число потеряно');
-    assert(/девяносто на сто восемьдесят/.test(looks.am_quilt) && /пять дюймов с четвертью/.test(looks.am_floppy), 'мера вещи потеряна');
-    assert(/Говорят/.test(looks.am_squint) && /Говорят/.test(looks.am_quilt), 'спорное — без «говорят»');
+    assert(/«АБРАКАДАБРА»/.test(looks.am_abra), 'слово заговора не названо — мема нет');
+    assert(/пять дюймов с четвертью/.test(looks.am_floppy) && /за вакцинацией обращайтесь к нам/.test(looks.am_floppy), 'у дискеты потеряна её строка');
     assert(/read made/.test(looks.am_floppy), 'дискета не ведёт к записи терминала');
     const rec = termDb.made;
     assert(rec && rec === AC.MADE_TERM.made, 'записи «ИЗГОТОВЛЕНО» в терминале нет');
@@ -7143,7 +7177,7 @@ setCtx(ctx);
     for (const y of ['1971', '1972', '1977', '1978', '1986', '2002', '2005', '2017']) assert(rec.text.includes(y + ':') || rec.text.includes(y + ' года'), `в реестре нет ${y}`);
     assert(/примечание канцелярии:/.test(rec.text) && /нарушений нет$/.test(rec.text), 'реестр без примечания канцелярии');
     // техники в реестре нет: только что, когда и зачем
-    assert(!/олигонуклеотид|нуклеотид|плазмид|праймер|пар оснований|синтезатор|протокол сборки/i.test(all), 'в текст попала техника');
+    assert(!/олигонуклеотид|нуклеотид|плазмид|праймер|пар оснований|синтезатор|протокол сборки/i.test(all2), 'в текст попала техника');
   });
 }
 

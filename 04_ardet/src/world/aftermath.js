@@ -7,13 +7,16 @@
 // пролистать. Одна вещь на кольцо; вся цепочка в один кадр не попадает никогда — между соседними
 // больше двух экранов. Нить «у возбудителя есть автор» — в стороне от дороги болезни: дискета на юге
 // восьмого кольца, посылка на севере девятого.
-// Вещи — места с осмотром (zone 'street'), без действия и разговора. Стоят до прокладки дорог: дорога
-// обходит их, как любое место (main.js buildArteries).
+// Говорящие вещи — места с осмотром (zone 'street'), без действия и разговора. Молчащие (content: mute) —
+// вещи поля, как находки: ни осмотра, ни имени в описи; в кадр их ставит render/aftermathProps.js.
+// И те и другие стоят до прокладки дорог: дорога обходит их (main.js buildArteries — места и aftermathRects),
+// пашня, деревья и ткань поля на них не ложатся.
 // ═══════════════════════════════════════
 import { AFTERMATH, AFTERMATH_LOOKS } from '../content/aftermath.js';
 import { AFTER, queueRing } from '../sprites/aftermath.js';
 import { free } from './recount.js';
-import { ringAt, trailPoint, rk } from './disc.js';
+import { ringAt, trailPoint, rk, warpedDist } from './disc.js';
+import { sideAt } from './relief.js';
 
 // где стоит: дорога стороны, кольцо и доля пути через кольцо (0 — у внутренней кромки, по умолчанию — середина).
 // Последние кольца узки: вещи седьмого — девятого разведены по своим кольцам, иначе в широком окне соседние сошлись бы в кадре
@@ -45,23 +48,38 @@ function beside(side, ring, w, h, locations, frac = 0.5) {
   return null;
 }
 
+// рисунок места: вещь в земле, если её дали (render/aftermathProps.js через setAftermathDraw), иначе — как нарисована
+let drawHook = null;
+export function setAftermathDraw(fn) { drawHook = fn; }
 function drawOf(id) {
   const K = AFTER[id];
   return (c, l) => {
+    if (drawHook && drawHook(c, l.id)) return;
     const x = l.x + l.w / 2, gy = l.y + l.h;
     if (id === 'am_board') for (const dy of [5, 12, 19]) queueRing(c, x, gy + dy);   // круги на земле — перед табло, к окошку
     K.draw(c, x, gy);
   };
 }
 
-export const aftermath = [];        // поставленные места
+export const aftermath = [];        // говорящие: места с осмотром
+export const aftermathProps = [];   // молчащие: вещи поля { id, x — середина, gy, w, h, ring, side, d, seed }
+export const aftermathAll = [];     // все по порядку раскладки: { id, x, gy, w, h, ring, side, d, seed, mute }
+// рамки молчащих вещей — в обход для дорог, запрет для пашни, деревьев и ткани поля
+export const aftermathRects = () => aftermathProps.map(p => ({ x0: p.x - p.w / 2 - 3, y0: p.gy - p.h - 3, x1: p.x + p.w / 2 + 3, y1: p.gy + 4 }));
 export function buildAftermath(locations) {
-  aftermath.length = 0;
+  aftermath.length = 0; aftermathProps.length = 0; aftermathAll.length = 0;
+  const taken = [];                                        // молчащие — не места: их рамки помним сами
+  let k = 0;
   for (const [id, [side, ring, frac]] of Object.entries(AT)) {
     const K = AFTER[id], T = AFTERMATH[id];
+    k++;
     if (!K || !T) continue;
-    const box = beside(side, ring, K.w, K.h, locations, frac);
+    const box = beside(side, ring, K.w, K.h, [...locations, ...taken], frac);
     if (!box) continue;
+    const x = box.x + box.w / 2, gy = box.y + box.h;
+    const it = { id, x, gy, w: K.w, h: K.h, ring: ringAt(x, gy), side: sideAt(x, gy), d: warpedDist(x, gy), seed: k * 97 + 5, mute: !!T.mute };
+    aftermathAll.push(it);
+    if (T.mute) { aftermathProps.push(it); taken.push(box); continue; }
     // осмотр — сразу при месте, как у вещей улицы; правка в редакторе приходит через общий словарь (attachContent)
     const l = { id, name: T.name, zone: 'street', ...box, look: AFTERMATH_LOOKS[id], drawSelf: drawOf(id), aftermath: T.of };
     aftermath.push(l); locations.push(l);

@@ -101,6 +101,8 @@ import { buildFinds } from './world/finds.js';
 import { buildFindProps, findThingsIn } from './render/findProps.js';
 import { planEnsembles, buildEnsembles, ensembleRects } from './world/ensembles.js';
 import { buildEnsembleProps, ensembleThingsIn } from './render/ensembleProps.js';
+import { aftermathRects } from './world/aftermath.js';
+import { buildAftermathProps, aftermathThingsIn } from './render/aftermathProps.js';
 import { buildTown, onBridge } from './world/town.js';
 import { bridgePieces, townThingsIn } from './render/townProps.js';
 import { drawCastle, stepCastle, castleSeen } from './render/castle.js';
@@ -187,6 +189,7 @@ buildArteries([
   ...grounded.map(l => ({ x0: l.x - 4, y0: l.y - 12, x1: l.x + l.w + 4, y1: l.y + l.h + 6 })),
   ...archGroundRects(),
   ...archProps.map(p => ({ x0: p.x - p.w / 2 - 2, y0: p.gy - 8, x1: p.x + p.w / 2 + 2, y1: p.gy + 3 })),
+  ...aftermathRects(),                           // молчащие вещи слоя «после четырёх»: стоят у обочины, дорога их обходит
   ...basinCores(),                               // Тёплое озеро: дороги — в обход воды (world/lake.js)
 ], [...grounded, ...archProps.filter(p => p.name && !p.wet).map(p => ({ x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h }))]
   .map(l => ({ x0: l.x + 1, x1: l.x + l.w - 1, y: l.y + l.h })));   // подножия у тропы: дорога их обходит (плавучее — не подножие)
@@ -200,7 +203,7 @@ buildArteryProps();                            // поднятое: акведу
 planEnsembles();                               // следы ансамбля у доминанты (парк у башни): место — до пашен и ткани поля
 buildFields(archGroundRects(), ensembleRects());   // поля у дворов и вдоль дорог — бороздами в землю; в парке не пашут
 buildLandmarks(); buildLandmarkProps();        // приметы: у реки, на вершинах, где дуга примыкает к дороге
-buildFlora([...landmarkBoxes(), ...locations.map(l => ({ x0: l.x - 10, y0: l.y - 8, x1: l.x + l.w + 10, y1: l.y + l.h + 10 }))],
+buildFlora([...landmarkBoxes(), ...aftermathRects(), ...locations.map(l => ({ x0: l.x - 10, y0: l.y - 8, x1: l.x + l.w + 10, y1: l.y + l.h + 10 }))],
   landmarks.filter(l => l.kind === 'oasis'));   // рощи, аллеи, камыш, пальмы оазисов; у мест — поляны
 fireSitesAvoid((x, y) => onArtery(x, y, 18));  // дорога проходит огонь насквозь
 buildEnsembles(archProps); buildEnsembleProps();   // парк по оси башни: дорогу, утварь двора и деревья не трогает (world/ensembles.js)
@@ -209,7 +212,9 @@ setTissueBlockers([
   ...locations.map(l => ({ x0: l.x - 4, y0: l.y - 20, x1: l.x + l.w + 4, y1: l.y + l.h + 6 })),
   ...archGroundRects(),
   ...ensembleRects(),
+  ...aftermathRects(),
 ]);
+buildAftermathProps();                         // вещи слоя «после четырёх» в земле: молчащие — в кадр, говорящим — рисунок места
 buildTissue(archProps.filter(p => p.name));    // утварь эпох в поле: не повторяет соседей и ближние дворы
 buildFinds(); buildFindProps();                // находки: редкие вещи поля, у каждой причина места (world/finds.js)
 initBunting(locations);                        // флаги Шута: гирлянда от фонаря к шесту
@@ -715,6 +720,7 @@ function shadowCasters(camX, camY, vw, vh) {
   for (const T of tissueThingsIn(camX - pad, camY - 40, camX + vw + pad, camY + vh + pad)) out.push(thingCaster(T, maskFrom));   // ткань поля
   for (const T of findThingsIn(camX - pad, camY - 40, camX + vw + pad, camY + vh + pad)) if (!T.flat) out.push(thingCaster(T, maskFrom));   // находки; лежащее в земле тени не даёт
   for (const T of ensembleThingsIn(camX - pad, camY - 40, camX + vw + pad, camY + vh + pad)) if (!T.flat) out.push(thingCaster(T, maskFrom));   // следы ансамбля: то же
+  for (const T of aftermathThingsIn(camX - pad, camY - 40, camX + vw + pad, camY + vh + pad)) if (!T.flat) out.push(thingCaster(T, maskFrom));  // молчащие вещи слоя «после четырёх»
   for (const T of townThingsIn(camX - pad, camY - 40, camX + vw + pad, camY + vh + pad)) out.push(thingCaster(T, maskFrom));     // квартал: стены, фонари
   for (const p of bridgePieces()) if (p.x + p.w > camX - pad && p.x - p.w < camX + vw + pad && p.gy > camY - 40 && p.gy - p.h < camY + vh + pad) out.push(propCaster(p));
   const hero = heroCaster((player.sit || 0) > 0.5);   // сел — и тень села
@@ -850,6 +856,7 @@ function render() {
   for (const T of tissueThingsIn(camX - 4, camY - 4, camX + vw + 4, camY + vh + 40)) drawList.push({ k: T.gy, prop: T });   // ткань поля — стоит в земле
   for (const T of findThingsIn(camX - 4, camY - 4, camX + vw + 4, camY + vh + 60)) drawList.push({ k: T.flat ? T.gy - 1e6 : T.gy, prop: T });   // находки; кострище и колея — в самой земле, под всем
   for (const T of ensembleThingsIn(camX - 4, camY - 4, camX + vw + 4, camY + vh + 60)) drawList.push({ k: T.flat ? T.gy - 1e6 : T.gy, prop: T });   // следы ансамбля у доминанты
+  for (const T of aftermathThingsIn(camX - 4, camY - 4, camX + vw + 4, camY + vh + 60)) drawList.push({ k: T.flat ? T.gy - 1e6 : T.gy, prop: T });  // молчащие вещи слоя «после четырёх»
   for (const T of townThingsIn(camX - 4, camY - 4, camX + vw + 4, camY + vh + 40)) drawList.push({ k: T.gy, prop: T });     // квартал городка
   for (const p of bridgePieces()) if (camera.isVisible(p.x - p.w / 2, p.gy - p.h, p.w, p.h + 4)) drawList.push({ k: p.gy, prop: p });   // мост: дальние перила — за странником, ближние — перед
   for (const b of buntingPasses()) drawList.push({ k: b.k, bunting: b.pass });   // флаги Шута: перед костром, за Шутом
