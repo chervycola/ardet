@@ -135,7 +135,7 @@ cd docs
 | `origin/claude/review-last-day-concept-HWbFa` | `955461a` (серийные файлы — `59fb95e`, 2026-05-12) | 2026-07-18 | Баннеры CONTEXT NOTE / HISTORICAL SNAPSHOT по Decision 06/07 в `audit/02`, `10`, `11`, `12`, `13`, `20`, `21`, `22` и `fixes/01` (в линии SS их не было); `history/SYSTEM_SUICIDE_v3.0_HWbFa.md`. `docs/last_day_tutorial.html` относится только к Last Day и уходит в `../02_last_day/` |
 | `origin/claude/add-system-suicide-docs-0in5C` | `54d8669` | 2026-07-07 | Сверено: серийные файлы = `1b5250d`, предок SS. Ничего сверх SS |
 | `origin/claude/review-reverberator-data-KKkgX` | `052fe07` | 2026-07-15 | Сверено: серийные файлы = `f407179`, предок SS. `last_night_tutorial.html` уходит в `../01_last_night/` |
-| `origin/claude/jolly-gates-KxAP2` | `051f6c7` | 2026-10-19 | Сверено: decisions не меняет, на ветке только `is_my/` (уходит в `../03_is_my/`) |
+| `origin/claude/jolly-gates-KxAP2` | `90f5790` | 2026-11-12 | Сверено 2026-12-09: decisions не меняет, на ветке только `is_my/` (уходит в `../03_is_my/`) |
 
 **Правки при сборке** (все точечные):
 - Пути, сломанные переездом в `03_pedals/`: в `decisions/03`, `08`, `11`, `13` `../01_last_night/…` заменено на `../../01_last_night/…`; в `decisions/10` и `11` к путям `cartridges/…`, `PCB_DESIGN_SPEC.md`, `HANDOFF_BRIEF.md` добавлен префикс `../../01_last_night/`; в `decisions/14`, `15`, `audit/30` `../i_show_you_light/` заменено на `../../05_i_show_you_light/`, а `../PCB_DESIGN_SPEC.md` — на `../../01_last_night/PCB_DESIGN_SPEC.md`; в `SYSTEM_SUICIDE.md` поправлены пути к `03_is_my/`, `05_i_show_you_light/` и `cartridges/`; в `docs/SYSTEM_SUICIDE_GUIDE.md` — путь к `03_is_my/`.
