@@ -17,21 +17,22 @@
 | 3 | **All Bones Dust** | Waveshaper / distortion / VCA | Трансформатор + механический раттл | 10 |
 | 4 | **Be Careful** | Резонансный фильтр | Стеклянная пластина + exciter/piezo | 14 |
 | 5 | **Fuck Abandoned Sleep** | LFO / модулятор | Физический маятник + оптика | 14 |
-| 6 | **Is My** | MOSFET shaper · VCA · ring · gate + пилотный пульт | MOSFET-каскад из ESC FPV-дрона + DJI C5 донор пульта | 14 |
+| 6 | **Is My** | MOSFET-фузз (shaper · ring · gate) → фильтр и VCA «Поливокса» + пилотный пульт | MOSFET-каскад из ESC FPV-дрона + DJI C5 донор пульта | 20 (не меньше, D16) |
 | 7 | **Last Day** | Delay / Amp / EQ финализатор (предапокалипсис) | Oil-can delay + Solar amp + Tongue resonator + hot palette FX | 40 (+ pedal SKU) |
 | 8 | **And My** | **TBD** (см. Decision 13) | TBD | TBD |
 | 9 | **Last Night** | Reverb финализатор (постапокалипсис) | Сменные пластины + cold palette FX + always-on phaser + Gate/Crush | 40 (+ pedal SKU) |
 
-**Итого (Phase 1–4, без BBAS, And My = TBD)**: 16 + 10 + 14 + 14 + 14 + 40 + 0 + 40 = **148 HP** + резерв под And My.
-**Итого с BBAS (Phase 5, опц.)**: 148 + 20 = **168 HP** + резерв под And My.
+**Итого (Phase 1–4, без BBAS, And My = TBD)**: 16 + 10 + 14 + 14 + 20 + 40 + 0 + 40 = **154 HP** + резерв под And My (после Decision 16: Is My 20 HP вместо 14).
+**Итого с BBAS (Phase 5, опц.)**: 154 + 20 = **174 HP** + резерв под And My.
 
 Helps fit:
-- **148 HP без BBAS + And My** — два ряда 84HP (168 HP total). Диапазон под And My: 6–14 HP укладывается.
-- **168 HP с BBAS** — And My + BBAS вместе выпадают из двух рядов. Нужен третий ряд, skiff, или один из финализаторов в pedal-SKU.
+- **154 HP без BBAS + And My** — два ряда 84HP (168 HP total). Резерв под And My: до 14 HP укладывается впритык.
+- **174 HP с BBAS** — And My + BBAS вместе выпадают из двух рядов. Нужен третий ряд, skiff, или один из финализаторов в pedal-SKU.
 
 > **Slot 6 (Is My) и slot 8 (And My) — re-spec 2026-05/07**: Is My перенесена с оптического кроссфейдера на MOSFET-shaper + пилотный пульт (Decision 12; полная техспека — [`03_pedals/03_is_my/`](../03_is_my/README.md), снапшот ветки `origin/claude/jolly-gates-KxAP2`). And My возвращена в TBD (Decision 13) — старый Day↔Night crossfader концепт не соответствует принципу серии «электроника обслуживает физику».
+> **Уточнение 2026-12-09 (Decision 16)**: база тракта Is My — фильтр и выходной усилитель по заводским схемам «Поливокса», MOSFET-ядро — фузз перед ними с тремя режимами; ширина не меньше 20 HP; DRIVE и BIAS — потенциометрами и на модуле, и на пульте; входы и выходы стерео/моно (IN L/R, OUT L/R); педальная версия с IN/OUT 6,35 мм и педалью экспрессии.
 
-> **Примечание о форм-факторе** (per Decision 08 consolidated base): и **Last Night**, и **Last Day** выпускаются **в двух SKU каждый** — Eurorack 40HP **и** big-box Pedal (~203×140×40мм, Strymon BigSky / Eventide H9 Max class). Identical schematic, identical sound, identical cartridges. Customer выбирает enclosure по контексту использования. Остальные модули серии — Eurorack only. Last Day pedal version имеет solar cell window на передней панели + tongue resonator slot (mechanical extends ~10мм за enclosure depth — учтено в big-box формате).
+> **Примечание о форм-факторе** (per Decision 08 consolidated base): и **Last Night**, и **Last Day** выпускаются **в двух SKU каждый** — Eurorack 40HP **и** big-box Pedal (~203×140×40мм, Strymon BigSky / Eventide H9 Max class). Identical schematic, identical sound, identical cartridges. Customer выбирает enclosure по контексту использования. **Is My** по Decision 16 (2026-12-09) — тоже в двух версиях: Eurorack-модуль (IN L/R, OUT L/R, стерео с моно-режимом) и педаль (IN/OUT 6,35 мм моно + вход педали экспрессии); исполнение педали открыто. Остальные модули серии — Eurorack only. Last Day pedal version имеет solar cell window на передней панели + tongue resonator slot (mechanical extends ~10мм за enclosure depth — учтено в big-box формате).
 
 > Поэтический строй фразы распадается так:
 > *Я покажу тебе свет. Кровь и пот, пыль всех тел. Будь осторожен. Похуй бесполезный сон. Это мой последний день, и моя последняя ночь*
@@ -378,7 +379,9 @@ SUSTAIN ──→ Электромагнит ────┘ (подталкив
 
 ## 6. IS MY — MOSFET-shaper + пилотный пульт (edition of 13)
 
-> **Re-spec 2026-05/07 (Decision 12).** Vactrol crossfader (старая архитектура) снят с этого слота. Полная канoническая техспека модуля живёт на ветке `origin/claude/jolly-gates-KxAP2` в директории `is_my/` — см. также локальную копию в `../03_is_my/` этого репо. Ниже — концептуальный обзор.
+> **Re-spec 2026-05/07 (Decision 12).** Vactrol crossfader (старая архитектура) снят с этого слота. Полная канoническая техспека модуля живёт в `../03_is_my/` этого репо (до 2026-12-09 — на ветке `origin/claude/jolly-gates-KxAP2`, директория `is_my/`). Ниже — концептуальный обзор.
+>
+> **Уточнение 2026-12-09 (Decision 16, `decisions/16_is_my_polivoks_base.md`).** Фильтр — заводская схема «Поливокса» (блок У4, К140УД12 ×2), выходной усилитель — двухкаскадный VCA по блоку У5 (К118УД1Б ×2); MOSFET-ядро — фузз перед ними, три режима остаются. Ширина — не меньше 20 HP (ниже в схеме и таблице — уже 20). DRIVE и BIAS — потенциометрами и на модуле (база + аттенювертер), и на пульте. Видео из тракта убрано (R13 закрыт).
 
 ### Суть
 VCA-сатуратор-шейпер на MOSFET-каскаде из ESC FPV-дрона (силовая электроника, прошедшая боевое применение). Три режима работы (SHAPER / RING / GATE), управляется выносным пилотным пультом по USB-C (USB-MIDI). Модуль — единственный в линейке с физическим интерфейсом, который держат в руках. Занимает место исполнителя в стихе — «Is My» между строкой сна (Fuck Abandoned Sleep) и строкой дня (Last Day). Edition of 13 с документированным провенансом.
@@ -391,7 +394,7 @@ VCA-сатуратор-шейпер на MOSFET-каскаде из ESC FPV-др
 ### Сигнальная цепь
 
 ```
-┌─ МОДУЛЬ (Eurorack 3U, 14HP) ───────────────────────┐
+┌─ МОДУЛЬ (Eurorack 3U, 20HP) ───────────────────────┐
 │                                                     │
 │  AUDIO IN → buffer → INPUT DRIVE → pre-HPF(var) ──┐ │
 │                                                    │ │
@@ -445,9 +448,9 @@ VCA-сатуратор-шейпер на MOSFET-каскаде из ESC FPV-др
 | **Y-оси стика** | Rate-режим (интегратор) | Пружины DJI не мешают: стик = скорость, значение держится |
 | **X-оси стика** | Momentary (absolute, возврат в 0) | Живут «в руке», модулируют вокруг baseline |
 | **MCU обоих устройств** | STM32G431 (LQFP48/32) | 12-bit ADC × 16 oversample, USB FS device, дёшев |
-| **Ядро модуля** | MOSFET-каскад двухкаскадный + Polivoks-VCF pre/post | Вся нелинейность — в MOSFET; фильтр pre определяет, что искажается, post — режет грязь |
-| **Выходной VCA** | OTA («грязный»), не clean-buffer | Отдельная тембральная краска на выходе |
-| **Video path** | Отложен, JACK снят с панели (R13) | Оставить путь для v2 без блокирования MVP |
+| **Ядро модуля** | MOSFET-каскад двухкаскадный (фузз) + фильтр по заводской схеме «Поливокса» pre/post (D16) | Вся нелинейность — в MOSFET; фильтр pre определяет, что искажается, post — режет грязь |
+| **Выходной VCA** | Двухкаскадный по схеме усилителя «Поливокса» (К118УД1Б ×2), первый каскад — LEVEL, второй — mute/ARM (D16) | Отдельная тембральная краска на выходе; мягкое насыщение пары |
+| **Video path** | Убран из тракта (R13 закрыт) | Модуль чисто звуковой |
 
 ### Три режима работы (MODE slider = DJI Cine/Normal/Sport)
 
@@ -1180,9 +1183,9 @@ Premium ritual piece. $250.
 - Perform FX subset: KILL + FREEZE + DRAG + HAZE.
 - Retail $700–900.
 
-**Is My** (MOSFET-shaper + пилотный пульт, edition of 13, 14HP module + standalone remote):
+**Is My** (MOSFET-фузз + фильтр и VCA «Поливокса» + пилотный пульт, edition of 13, модуль не меньше 20HP + standalone remote; Decision 16):
 - Донор пульта: DJI C5 (RC-N1/RC231), teardown первого экземпляра — открывает It-1 работу над гимбалами.
-- MOSFET-каскад из донорского ESC FPV-дрона (SHAPER/RING/GATE), Polivoks-VCF pre/post, dirty OTA-VCA out.
+- MOSFET-каскад из донорского ESC FPV-дрона (SHAPER/RING/GATE), фильтр по заводской схеме «Поливокса» pre/post, выходной VCA по схеме усилителя «Поливокса» (D16).
 - STM32G431 в обоих устройствах, MAX3421E USB-host на модуле, USB-C линк.
 - Провенанс каждого экземпляра: фото платы ESC + координаты + дата + модель.
 - R&D-окно увеличено относительно других модулей: teardown, USB-MIDI host stack, firmware для двух устройств. Точная оценка — открытый вопрос.

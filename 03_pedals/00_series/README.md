@@ -21,12 +21,12 @@ Last Day («день») и Last Night («ночь») образуют пару �
 | 3 | **All Bones Dust** | Waveshaper / distortion / VCA: трансформатор + механический раттл | 10 | 1 (M1–9) | Концепт в каноне, §3; самый простой модуль, идёт в Phase 1 вместе с Last Night | только канон |
 | 4 | **Be Careful** | Резонансный фильтр: стеклянная пластина + exciter/piezo | 14 | 4 (M27–33) | Концепт в каноне, §4 (D01 §1: стеклянная пластина) | только канон |
 | 5 | **Fuck Abandoned Sleep** | LFO / модулятор: физический маятник + оптическое считывание | 14 | 3 (M21–33) | Концепт в каноне, §5 | только канон |
-| 6 | **Is My** | MOSFET-shaper (SHAPER / RING / GATE) на каскаде из ESC FPV-дрона + выносной пилотный пульт на доноре DJI C5 | 14 | 2 (M9–21) | **LOCKED** ([D12](decisions/12_is_my_shaper_respec.md)); edition of 13, €2480; схемотехника и прошивки в работе | [`../03_is_my/`](../03_is_my/) |
+| 6 | **Is My** | Фильтр и выходной VCA по заводским схемам «Поливокса», перед ними MOSFET-фузз (SHAPER / RING / GATE) на каскаде из ESC FPV-дрона + выносной пилотный пульт на доноре DJI C5, линк USB-C | не меньше 20 (D16; в D12 было 14) + педальная версия (D16, исполнение открыто) | 2 (M9–21) | **LOCKED** ([D12](decisions/12_is_my_shaper_respec.md) + [D16](decisions/16_is_my_polivoks_base.md)); edition of 13, €2480; этап 0 закрыт, закупка под макет | [`../03_is_my/`](../03_is_my/) |
 | 7 | **Last Day** | Финализатор «предапокалипсис»: oil-can delay + solar amp + tongue-резонатор + hot palette FX | 40 + pedal SKU | 2 (M9–21) | Combine-концепт **LOCKED** ([D06](decisions/06_last_day_combine_concept.md) → [D08](decisions/08_consolidated_base.md)); R&D, план из 4 bench rigs | [`../02_last_day/`](../02_last_day/) |
 | 8 | **And My** | **TBD** | TBD (резерв 6–14) | вне roadmap до появления концепта | **TBD** ([D13](decisions/13_and_my_tbd.md), LOCKED). В D15 для слота есть proposal: материальный секвенсор (см. ниже) | [`../06_and_my/`](../06_and_my/) |
 | 9 | **Last Night** | Финализатор «постапокалипсис»: ревербератор на сменных пластинах (material resonator) + cold palette FX | 40 + pedal SKU | 1 ship (M1–9) | Design lock v6.5 ([D09](decisions/09_hybrid_lock.md) + [D11](decisions/11_cartridge_architecture_lock.md)); перед PCB и закупками обязателен Stage 0 bench gate; headline €3640 | [`../01_last_night/`](../01_last_night/) |
 
-HP-бюджет по канону: **148 HP** без BBAS и And My, то есть два ряда по 84 HP с резервом 6–14 HP под And My. С BBAS — **168 HP**.
+HP-бюджет по канону после D16 (Is My 20 HP вместо 14): **154 HP** без BBAS и And My, то есть два ряда по 84 HP с резервом до 14 HP под And My. С BBAS — **174 HP**.
 
 Соседние проекты, которые не входят в 9-модульную серию: генеративный секвенсор LITHOSEQ — [`../04_sequencer_lithoseq/`](../04_sequencer_lithoseq/), маркетинг-сайт серии — [`../site/`](../site/).
 
@@ -94,7 +94,7 @@ HP-бюджет по канону: **148 HP** без BBAS и And My, то ест
 3. `audit/` — сохранённый исторический анализ, часть выводов устарела после Decision 08.
 4. `fixes/` — список правок до Decision 08, большей частью применён или поглощён Decision 08.
 
-Для серии в целом источник — `SYSTEM_SUICIDE.md`. По картриджу — `decisions/11`, по Is My, And My и ISYL — `decisions/12`–`15`.
+Для серии в целом источник — `SYSTEM_SUICIDE.md`. По картриджу — `decisions/11`, по Is My, And My и ISYL — `decisions/12`–`16`.
 
 ### Открытые задачи
 
