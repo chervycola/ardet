@@ -115,6 +115,7 @@
   <div class="meta-row">
     <span class="lbl"><b>собрано по</b> ветка <code>claude/jolly-gates-KxAP2</code> @ <code>90f5790</code> (2026-11-12, этап 0 выполнен)</span>
     <span class="lbl"><b>Decision 16</b> (2026-12-09, locked): база — фильтр и усилитель «Поливокса», MOSFET-фузз с тремя режимами, USB-C, не меньше 20 HP, DRIVE и BIAS потенциометрами на модуле и на пульте, стерео/моно IN L/R и OUT L/R; педальная версия — IN/OUT 6,35 мм моно + педаль экспрессии + все CV; играть можно без пульта — ARM и MODE на модуле</span>
+    <span class="lbl"><b>Decision 17</b> (2026-12-09, locked): MIDI наружу — по USB (второе гнездо USB-C, модуль — USB-MIDI device); ARM и MODE на модуле — тумблеры, без LED режима</span>
     <span class="lbl"><b>дата</b> 2026-12-09</span>
   </div>
   <p class="lede" style="margin-top:14px">Это не финальная панель, а карта: каждый орган подписан тем, что он делает, что приходит в него без кабеля, в каком диапазоне, и помечен, если по нему есть открытый вопрос. Нажимайте на органы. Красные и жёлтые «?» — вопросы из раздела 04. База принята (D16): фильтр и усилитель «Поливокса», MOSFET-фузз с тремя режимами перед ними, пульт по USB-C, не меньше 20 HP, DRIVE и BIAS — сдвоенные ручки «база + аттенювертер» и потенциометры на пульте.</p>
@@ -174,15 +175,15 @@
 <!-- ================= 05 PEDAL ================= -->
 <section id="pedal">
   <div class="sec-head"><span class="sec-num">05</span><h2>Педальная версия · эскиз к R26 (гнёзда — по D16 п. 6)</h2></div>
-  <p class="lede">По D16 п. 6 педальная версия есть: автор задал её гнёзда — два моно 6,35 мм (IN, OUT) и вход для педали экспрессии; по п. 8 на ней остаются все CV-гнёзда модуля. Остальное исполнение (питание, уровни, ножные переключатели, корпус) не решено — R26. Ниже — тот же набор органов в напольном корпусе как отправная точка для разговора.</p>
+  <p class="lede">По D16 п. 6 педальная версия есть: автор задал её гнёзда — два моно 6,35 мм (IN, OUT) и вход для педали экспрессии; по п. 8 на ней остаются все CV-гнёзда модуля; по D17 — второе гнездо USB-C «MIDI», ARM — ножной фиксируемый, MODE — трёхпозиционный тумблер. Остальное исполнение (питание, уровни, корпус) не решено — R26. Ниже — тот же набор органов в напольном корпусе как отправная точка для разговора.</p>
   <div class="stage">
     <div class="draw"><div id="pedalsvg"></div></div>
     <aside class="insp">
       <h3>Что тянет за собой педаль</h3>
       <div class="row"><b>Питание</b>Тракт двуполярный ±12 В (ОУ, фильтр и VCA «Поливокса», CV ±5 В). От 9–12 В DC нужен внутренний DC-DC на ±12 В — ещё один узел и источник шума рядом с ЦАП.</div>
       <div class="row"><b>Уровни</b>Гитара даёт ~0,1–1 В, тракт рассчитан на ±5 В: входной усилитель ×10 и выходной делитель, либо переключатель «inst / line».</div>
-      <div class="row"><b>Ножные переключатели</b>ARM (фиксируемый) и GATE (моментальный) ногой; на модуле ARM теперь кнопка (D16 п. 10), GATE в SHAPER/RING всё ещё ничего не делает со звуком — Q7.</div>
-      <div class="row"><b>Гнёзда (решено, D16 п. 6)</b>IN и OUT — моно 6,35 мм по бокам; вход педали экспрессии — 6,35 мм TRS; USB-C для пульта; DC. Педаль экспрессии читается ADC модуля и назначается на канал ЦАП, по умолчанию DRIVE (рекомендация, R29).</div>
+      <div class="row"><b>Ножные переключатели</b>ARM (фиксируемый) и GATE (моментальный) ногой; на модуле ARM — тумблер (D17), ножной фиксируемый на педали — его аналог; GATE в SHAPER/RING всё ещё ничего не делает со звуком — Q7.</div>
+      <div class="row"><b>Гнёзда (решено, D16 п. 6)</b>IN и OUT — моно 6,35 мм по бокам; вход педали экспрессии — 6,35 мм TRS; USB-C для пульта, второй USB-C «MIDI» (D17); DC. Педаль экспрессии читается ADC модуля и назначается на канал ЦАП, по умолчанию DRIVE (рекомендация, R29).</div>
       <div class="row"><b>Патч-поле (решено, D16 п. 8)</b>Все CV-гнёзда модуля остаются: 8 CV IN с нормалями от пульта и 3 CV OUT. На верхней кромке 1590DD это впритык — корпус и расстановка решаются вместе с R26.</div>
       <div class="row"><b>Канон</b>Педальная версия Is My записана в D16; исполнение — следующим decisions-документом. Цена €2480 для педали не пересчитана.</div>
     </aside>
@@ -197,7 +198,7 @@
       <ul>
         <li><b>Decision 16 (2026-12-09):</b> база — фильтр и усилитель «Поливокса», MOSFET-ядро как фузз перед ними с тремя режимами, шнур от пульта USB-C, не меньше 20 HP, DRIVE и BIAS — потенциометрами на модуле (база + аттенювертер) и на пульте. Ветка jolly-gates хранится, работа в папке.</li>
         <li>Два устройства, один кабель USB-C: модуль — host и питание, пульт — class-compliant USB-MIDI.</li>
-        <li>Органы модуля: 9 ручек, 2 свитча, кнопки ARM и MODE с LED (D16 п. 10), 8 CV-in, 3 CV-out, USB-C, аудио IN L/R и OUT L/R (D16), 2 LED. Роли ручек (D2) и полярности (D1) одинаковы в 02, 03, 05, svg и в <code>dac8568.h</code>.</li>
+        <li>Органы модуля: 9 ручек, 4 свитча (MODE-F, ROUTE, ARM, MODE — D17), 8 CV-in, 3 CV-out, USB-C ×2 (PULT и MIDI — D17), аудио IN L/R и OUT L/R (D16), 2 LED. Роли ручек (D2) и полярности (D1) одинаковы в 02, 03, 05, svg и в <code>dac8568.h</code>.</li>
         <li>Карта пульта: 4 оси, слайдер MODE, RTH = ARM, Fn = LINK, Shutter = GATE, колёсико = MIX, Power = сервис, 4 LED.</li>
         <li>Порядок тракта: вход → буфер → (чистый отвод) → HPF → INPUT DRIVE → [ядро ⇄ фильтр] → TONE → BASS → MIX → VCA ×2 → выход.</li>
         <li>Скелеты прошивок и хост-тесты: собираются и проходят на обеих версиях (проверено 2026-12-09); на ветке тестов больше, плюс ASan/UBSan.</li>
@@ -207,7 +208,7 @@
     <div class="card open"><h3>Не сходится или не понятно</h3>
       <ul>
         <li><b>Потенциометры DRIVE и BIAS на пульте</b> (Q15, R28): тип, место, сверловка, суммирование со стиком — после разбора донора. Прочтение пункта D16 п. 5 — исполнителя, подтвердить.</li>
-        <li>Играть без пульта: решено (D16 п. 10), на модуле кнопка ARM и кнопка MODE с тремя LED; исполнение и место — R30 при разводке. MIDI наружу исполнимо (Q4), вариант и место гнезда не выбраны.</li>
+        <li>Играть без пульта и MIDI наружу — решены (D16 п. 10, D17): тумблеры ARM и MODE, второе гнездо USB-C «MIDI» (модуль — USB-MIDI device). Открыты место гнезда и тумблеров (разводка) и земляная петля через USB (Q18 / R31).</li>
         <li>Педальная версия решена (D16 п. 6, п. 8: IN/OUT 6,35 мм моно + педаль экспрессии + все CV), её питание, уровни, ножные переключатели и корпус открыты (R26). Стерео на моно-тракте и педаль экспрессии подтверждены (п. 9).</li>
         <li>Исполнение сдвоенных DRIVE/BIAS на модуле: концентрический потенциометр в той же сетке или две ручки с ростом сверх 20 HP (R6, при разводке).</li>
         <li>CV OUT Y — не положение стика, а накопленный DRIVE; правый стик в систему не выходит (Q6). Кнопка GATE в SHAPER/RING в звуке модуля ничего не делает (Q7). LINK не определён (Q8).</li>
@@ -304,9 +305,12 @@ const MOD=[
   what:"<b>Накопленное значение DRIVE</b>, а не положение стика: отпущенный стик держит величину, толчок вверх её растит. По смыслу это «сколько сейчас DRIVE», отданное наружу.",normal:"канал A ЦАП, тот же, что кормит нормаль DRIVE",range:"0…+5 В",doc:"02 A6.3 · 03 S9.1"},
  {id:"gate_out",kind:"jout",label:"GATE",sec:"CV OUT",x:C[2],y:113.5,status:"open",q:["Q7"],stages:[],ch:"E",rng:"0/+5",
   what:"Кнопка Shutter пульта наружу: 0/+5 В, фронт ≈ 0,2 мс (RC на выходе ЦАП). При потере линка гейт отпускается. Внутри модуля сигнал используется только в GATE-режиме как опция принудительного открытия.",normal:"канал E ЦАП",range:"0 / +5 В",doc:"02 A6.4 · 03 S4.6, S9.1"},
- {id:"usb",kind:"usb",label:"PULT · USB-C",sec:"LINK",x:C[3],y:113.5,status:"open",q:["Q4"],stages:[],
-  what:"Единственный разъём связи. Модуль — USB-host, пульт — USB-MIDI device; тот же кабель питает пульт (+5 В, ключ TPS2553 500 мА). VBUS включается только после детекта пульта на линиях CC (Rp 36k, окно 0,2…1,6 В) — в чужой компьютер модуль 5 В не подаст. Host-часть: STM32G431 + MAX3421E или RP2040 + TinyUSB — выбор на It-2 (D6).",
+ {id:"usb",kind:"usb",label:"PULT · USB-C",short:"PULT",sec:"LINK",x:C[3],y:113.5,status:"ok",stages:[],
+  what:"Гнездо пульта (host). Модуль — USB-host, пульт — USB-MIDI device; тот же кабель питает пульт (+5 В, ключ TPS2553 500 мА). VBUS включается только после детекта пульта на линиях CC (Rp 36k, окно 0,2…1,6 В) — в чужой компьютер модуль 5 В не подаст. Host-часть: STM32G431 + MAX3421E или RP2040 + TinyUSB — выбор на It-2 (D6).",
   normal:"пропажа устройства либо тишина > 500 мс = линк потерян: оси держатся, GATE отпускается, ACT мигает",range:"USB 2.0 full-speed, кабель с линиями данных, 1,5–2 м",doc:"02 A6.1 · 03 S11 · 05 §4"},
+ {id:"usb_midi",kind:"usb",label:"MIDI · USB-C",short:"MIDI",sec:"MIDI",x:93.5,y:113.5,status:"open",q:["Q4","Q18"],stages:[],
+  what:"<b>MIDI наружу по USB</b> (D17 — «нужен миди протокол, но юсб выход»): второе гнездо USB-C, в нём модуль — class-compliant USB-MIDI device к компьютеру, DAW или любому USB-host. Наружу — зеркало потока пульта (оси, dial, ARM, MODE, LINK, нота C2) и события тумблеров модуля (CC#64 / CC#80), на педали — педаль экспрессии CC#11. Внутрь — та же карта CC: DAW играет модулем без пульта по правилу «последний выигрывает». TRS/DIN не делается. Роль — только device: синтезатор-device подключается через компьютер или внешний USB-host.",
+  normal:"self-powered: VBUS только детект host, Rd 5,1k ×2 на CC, ESD USBLC6-2SC6; место под изолятор ADuM3160 (Q18 / R31)",range:"USB 2.0 full-speed, USB-MIDI 1.0, один кабель in/out",doc:"02 A6.1a, C3 · 03 S11 · D17 · R27, R31"},
  // ---- audio
  {id:"ain_l",kind:"jin",label:"IN L",sec:"AUDIO",x:C[0],y:124.5,status:"open",q:["Q16"],stages:["in","buf"],ch:"",rng:"",
   what:"Левый вход (D16 п. 6: стерео с моно-режимом). Модульный уровень ±5 В (запас до ±10 В), Zin 100 кОм, буфер ×1, кламп к рельсам. Тракт один: L и R суммируются перед буфером (R29). Моно-кабель сюда — моно-режим, R берётся отсюда по нормали.",normal:"—",range:"±5 В ном.",doc:"02 A2 · 03 S2 · D16 п. 6"},
@@ -320,11 +324,11 @@ const MOD=[
  {id:"act",kind:"led",label:"ACT",sec:"ИНДИКАЦИЯ",x:11,y:7.8,status:"open",q:["Q12"],stages:[],
   what:"Активность: вспыхивает на MIDI-трафике и жестах. Без пульта мигает «нет линка» — после D16 п. 10 модуль без пульта играет штатно, так что мигать вечно ей незачем (Q12).",normal:"—",range:"амбер",doc:"02 A6.2 · module/bsp.h"},
  {id:"arm",kind:"led",label:"ARM",sec:"ИНДИКАЦИЯ",x:90.6,y:7.8,status:"ok",q:["Q1"],stages:["vca"],
-  what:"Истинное состояние ARM, откуда бы оно ни пришло: кнопка слева или RTH на пульте (CC#64). ARM off = второй каскад VCA в нуле = тишина. При старте — mute.",normal:"—",range:"зелёный",doc:"02 A7, C3 · D16 п. 10"},
- {id:"arm_btn",kind:"btn",label:"ARM · кнопка",sec:"ИНДИКАЦИЯ",x:83,y:7.8,status:"open",q:["Q1"],stages:["vca"],
-  what:"<b>Кнопка ARM на модуле</b> (D16 п. 10): toggle второго каскада VCA, LED справа показывает истинное состояние. С пультом — последний выигрывает: RTH и эта кнопка переключают одно и то же. При подключении пульта ARM из его снапшота не применяется, чтобы не заглушить играющий модуль. Без пульта модуль включается этой кнопкой. Исполнение и место — R30.",normal:"—",range:"toggle",doc:"02 A6.2, A7, C3 · 05 §2.2 · D16 п. 10 · R30"},
- {id:"mode_sel",kind:"mode",label:"MODE · кнопка + 3 LED",sec:"MODULATION",x:18,y:61,status:"open",q:["Q1"],stages:["core"],
-  what:"<b>Выбор режима ядра на модуле</b> (D16 п. 10): кнопка перебирает SHAPER → RING → GATE, три LED показывают истинный режим. Смена идёт через тот же mute-автомат, что и со слайдера пульта (A7). С пультом — последний выигрывает; при подключении пульта применяется положение его слайдера (у него есть физическое положение), кнопка модуля — относительная. Это же — ответ на «выбор режима клиппинга»: режим ядра теперь есть на модуле; отдельного переключателя характера клипа нет (Q17).",normal:"—",range:"SHAPER / RING / GATE",doc:"02 A6.2, A7, A9, C3 · D16 п. 10 · R30"},
+  what:"Истинное состояние ARM, откуда бы оно ни пришло: тумблер ARM в колонке MODULATION, RTH на пульте или CC#64 с порта MIDI. ARM off = второй каскад VCA в нуле = тишина. При включении питания — по тумблеру после стартового mute (D17).",normal:"—",range:"зелёный",doc:"02 A7, C3 · D16 п. 10 · D17"},
+ {id:"arm_sw",kind:"sw",label:"ARM",sub:["on","off"],col:"#d9d4cc",sec:"MODULATION",x:15,y:61,status:"open",q:["Q1"],stages:["vca"],
+  what:"<b>Тумблер ARM на модуле</b> (D16 п. 10, D17 — «используем свитчи»): ON/OFF второго каскада VCA; LED ARM в строке шильдика показывает истинное состояние. С пультом и DAW — последний выигрывает по фронту: RTH, CC#64 с порта MIDI и этот тумблер переключают одно и то же; подключение пульта и потеря линка ARM не меняют. При включении питания — по положению тумблера.",normal:"—",range:"ON / OFF",doc:"02 A6.2, A7, C3 · 05 §2.2 · D17"},
+ {id:"mode_sw",kind:"sw",label:"MODE",sub:["SHAPER","RING","GATE"],col:"#d9d4cc",sec:"MODULATION",x:31,y:61,status:"open",q:["Q1"],stages:["core"],
+  what:"<b>Трёхпозиционный тумблер режима ядра</b> (D17): SHAPER / RING / GATE, без LED — режим виден по положению. Смена идёт через тот же mute-автомат, что и со слайдера пульта (A7). Последний выигрывает: слайдер пульта, CC#80 с порта MIDI и этот тумблер — равноправные источники по фронту; снапшот пульта при подключении режим не меняет. Отдельного переключателя характера клипа нет — Q17.",normal:"—",range:"SHAPER / RING / GATE",doc:"02 A6.2, A7, A9, C3 · D17"},
  {id:"title",kind:"meta",label:"IS MY · SYSTEM SUICIDE — No. 6",sec:"ШИЛЬДИК",x:50.8,y:9,status:"open",q:["Q10","Q5"],stages:[],
   what:"Название и номер в серии. В <code>panel_module.svg</code>, в подвале инфографики и в <code>midi_map.h</code> до сих пор «No. 8» — историческая нумерация периода And My. Канонический слот — 6 (D12). Здесь написано 6.",normal:"—",range:"20 HP по рабочим документам, 14 HP по канону",doc:"README · D12 · SYSTEM_SUICIDE.md §6"}
 ];
@@ -388,10 +392,10 @@ const CHAIN=[
 
 /* ===================== DATA: QUESTIONS ===================== */
 const Q=[
- {id:"Q1",sev:3,title:"ARM и MODE только на пульте — закрыт D16 п. 10: играть можно без пульта",
-  text:"Было: без пульта модуль молчал (ARM только с RTH), режим задавался только слайдером. Решение автора «пусть играть можно без пульта»: на модуле кнопка ARM у LED и кнопка MODE с тремя LED SHAPER / RING / GATE (на макете — в строке шильдика и под LEVEL/TONE). Правило «последний выигрывает»; при подключении пульта применяется только положение его слайдера, ARM — только нажатием RTH, чтобы подключение не глушило играющий модуль. Исполнение (кнопки или свитчи, место) — R30, при разводке.",
-  where:"строка шильдика · колонка MODULATION",
-  prop:"— (выполнено; R30 при разводке)"},
+ {id:"Q1",sev:3,title:"ARM и MODE только на пульте — закрыт D16 п. 10 и D17: тумблеры на модуле",
+  text:"Было: без пульта модуль молчал (ARM только с RTH), режим задавался только слайдером. Решения автора: «пусть играть можно без пульта» (D16 п. 10) и «используем свитчи по р30» (D17): тумблер ARM ON/OFF и трёхпозиционный тумблер MODE SHAPER / RING / GATE в колонке MODULATION под LEVEL/TONE, без LED режима; LED ARM показывает истинное состояние. Правило «последний выигрывает» по фронту любого органа (тумблеры, пульт, порт MIDI); подключение пульта и потеря линка ничего не меняют; при включении питания — по тумблерам.",
+  where:"колонка MODULATION · LED ARM",
+  prop:"— (выполнено; место тумблеров — при разводке)"},
  {id:"Q2",sev:3,title:"DRIVE и BIAS без пульта не регулируются — закрыт D16",
   text:"Было: по D2 ручки DRIVE и BIAS — аттенюверторы без собственной базы, без пульта крутить нечего. Решение автора (D16 п. 5): у DRIVE и BIAS появляется база на модуле — сдвоенная ручка «база + аттенювертер» (на макете нарисована концентрической), а на пульте — свои потенциометры. Исполнение на модуле (концентрик в той же сетке или две ручки с ростом ширины) — при разводке, R6.",
   where:"ручки DRIVE, BIAS · гнёзда DRIVE, BIAS",
@@ -400,10 +404,10 @@ const Q=[
   text:"Автор задал гнёзда педали: два моно 6,35 мм (IN, OUT), вход для педали экспрессии, и все CV-гнёзда модуля остаются (п. 8). Значит, педальная версия будет — две версии, как у Last Day и Last Night. Не решено исполнение: питание ±12 В из DC-адаптера, инструментальные уровни и inst/line, ножные ARM и GATE, корпус.",
   where:"раздел 05 этой страницы · 02 §13 R26",
   prop:"Следующий decisions-документ (или раздел в 02) по исполнению педали. Эскиз в разделе 05 — отправная точка для разговора."},
- {id:"Q4",sev:2,title:"«Управлять другими синтезаторами по MIDI» — исполнимо, вариант не выбран (R27)",
-  text:"Пульт — USB-MIDI device и видит ровно одного хоста. У модуля MIDI-выхода нет; в систему жест выходит только через CV OUT X / Y / GATE. Исполнить можно: (а) TRS MIDI OUT 3,5 мм Type A на модуле — UART TX через буфер и два резистора, +1 гнездо; модуль ретранслирует поток пульта и своё состояние (MODE/ARM с панели), работает с любым синтезатором с MIDI IN; (б) второе гнездо USB-C «к компьютеру», модуль как USB-MIDI device — у STM32G431 родной USB-device свободен (host на MAX3421E), у RP2040 host через PIO-USB, device родной; даёт и приём CC из DAW (CC#7/74 зарезервированы); (в) оба.",
-  where:"USB-C на модуле · панель",
-  prop:"Рекомендация: (а) сейчас, (б) как прошивочная функция после It-2. Нужны выбор автора и место гнезда — в 20 HP есть место справа от OUT R только если сдвинуть USB-C."},
+ {id:"Q4",sev:3,title:"«Управлять другими синтезаторами по MIDI» — закрыт D17: MIDI по USB",
+  text:"Решение автора: «нужен миди протокол, но юсб выход». Второе гнездо USB-C «MIDI», модуль — class-compliant USB-MIDI device: к компьютеру, DAW или любому USB-host. Наружу — зеркало потока пульта и события тумблеров модуля (CC#64 / CC#80; на педали — педаль экспрессии CC#11); внутрь — та же карта CC, DAW играет модулем без пульта по правилу «последний выигрывает». TRS/DIN MIDI OUT не делается. Роль порта — только device: синтезатор, у которого MIDI есть только по USB-device, подключается через компьютер или внешний USB-host. В прошивке — защита от самопетли (host не открывает устройство со своими VID/PID).",
+  where:"USB-C MIDI · ряд CV OUT, справа от PULT",
+  prop:"— (выполнено; место гнезда — панель рядом с PULT, как на эскизе, или торец платы — при разводке; развязка — Q18)"},
  {id:"Q5",sev:3,title:"Ширина 14 HP против 20 HP — закрыт D16: не меньше 20 HP",
   text:"Было: 14 HP в каноне и D12, 20 HP в рабочих документах. Решение автора: не меньше 20 HP; база разводки — 20 HP, рост допускается, если сдвоенные DRIVE/BIAS не встанут в сетку. HP-бюджет серии пересчитан: 148 → 154 без BBAS.",
   where:"вся панель",
@@ -452,6 +456,10 @@ const Q=[
   text:"Вопрос автора. Сейчас характер клипа задают непрерывно: DRIVE (мягкое насыщение первого каскада → жёсткий клип второго об рельс +9 В), BIAS (симметрия: чёт/нечёт), HPF (что именно клипуется), ROUTE (фильтр до/после); у фильтра — клип об рельсы ±12 В при резонансе. Дискретного переключателя характера нет: пуризм D7/R14 — только MOSFET, без диодов. Режим ядра SHAPER / RING / GATE после D16 п. 10 есть и на модуле. Если нужен ещё орган: (а) SOFT/HARD — обход второго каскада одним ключом или реле; (б) выбор рельса ядра +9/+5 В — потолок клипа; (в) диодные клампы — против пуризма.",
   where:"ядро S4 · панель",
   prop:"Если интересно — проверить (а) на It-4a, где подбираются делители и рабочая точка ядра. Без ответа автора на панель не ставим."},
+ {id:"Q18",sev:2,title:"Порт MIDI: земляная петля через USB и роль только device (R31)",
+  text:"Земля компьютера через кабель USB приходит на землю Eurorack — классический источник гула (у настольных компьютеров земля USB связана с защитным заземлением). Порт — только device: без компьютера или внешнего USB-host к синтезатору-device его не подключить; dual-role (OTG) не делаем.",
+  where:"USB-C MIDI · цифровая секция S11",
+  prop:"Место на плате под изолятор ADuM3160 (full-speed: upstream-сторона от VBUS компьютера, downstream — от модуля, DC-DC не нужен). Ставить по результату теста на гул на It-2 / It-6. Если прямой кабель к синтезатору без компьютера нужен — отдельное решение про dual-role."},
  {id:"Q15",sev:2,title:"Потенциометры DRIVE и BIAS на пульте (D16 п. 5, R28)",
   text:"Автор: «драйв и биас в т.ч. на пульте должны быть (со специальными потенциометрами)». Записано как: на пульте два отдельных потенциометра — база DRIVE и база BIAS, стик играет поверх; прошивка пульта складывает их со стиком в прежние CC (альтернатива — отдельные CC для баз). «Специальные» — компактные под корпус донора: колёсико по типу gimbal dial, слайдер или малый потенциометр. На макете они поставлены на верхнюю кромку условно. Если под «специальными потенциометрами» имелось в виду другое — правится D16.",
   where:"пульт, верхняя кромка · 05 §2.3",
@@ -533,12 +541,19 @@ function renderModule(){
      }
      g.appendChild(el("circle",{class:"hit",cx:m.x,cy:m.y,r:7.6}));
    } else if(m.kind==="sw"){
-     g.appendChild(txt(m.x,m.y-5.5,m.label,{"font-size":1.7,fill:"#6f9aa8"}));
+     const lc=m.col||"#6f9aa8", on=m.col?"#e8e3da":"#9fb8c2", off=m.col?"#8a837a":"#6a7d84";
+     g.appendChild(txt(m.x,m.y-5.5,m.label,{"font-size":1.7,fill:lc}));
      g.appendChild(el("rect",{x:m.x-1.9,y:m.y-3.6,width:3.8,height:7.2,rx:1.6,fill:"#0c0a09",stroke:"#4a433d","stroke-width":.3}));
      g.appendChild(el("circle",{cx:m.x,cy:m.y-1.7,r:1.55,fill:"#b9b2a6",stroke:"#5c574f","stroke-width":.2}));
-     g.appendChild(txt(m.x+4,m.y-2,m.sub[0],{"text-anchor":"start","font-size":1.5,fill:"#9fb8c2"}));
-     g.appendChild(txt(m.x+4,m.y+2.5,m.sub[1],{"text-anchor":"start","font-size":1.5,fill:"#6a7d84"}));
-     g.appendChild(el("rect",{class:"hit",x:m.x-3,y:m.y-6.5,width:12,height:12,rx:1}));
+     if(m.sub.length===3){
+       g.appendChild(txt(m.x+4,m.y-2.2,m.sub[0],{"text-anchor":"start","font-size":1.4,fill:on}));
+       g.appendChild(txt(m.x+4,m.y+0.6,m.sub[1],{"text-anchor":"start","font-size":1.4,fill:off}));
+       g.appendChild(txt(m.x+4,m.y+3.4,m.sub[2],{"text-anchor":"start","font-size":1.4,fill:off}));
+     } else {
+       g.appendChild(txt(m.x+4,m.y-2,m.sub[0],{"text-anchor":"start","font-size":1.5,fill:on}));
+       g.appendChild(txt(m.x+4,m.y+2.5,m.sub[1],{"text-anchor":"start","font-size":1.5,fill:off}));
+     }
+     g.appendChild(el("rect",{class:"hit",x:m.x-3,y:m.y-6.5,width:14,height:12,rx:1}));
    } else if(m.kind==="jin"||m.kind==="jout"){
      g.appendChild(el("circle",{cx:m.x,cy:m.y,r:3.5,fill:"#0c0a09"}));
      g.appendChild(el("circle",{cx:m.x,cy:m.y,r:3.3,fill:"#b9b2a6",stroke:"#5c574f","stroke-width":.2}));
@@ -557,25 +572,12 @@ function renderModule(){
    } else if(m.kind==="usb"){
      g.appendChild(el("rect",{x:m.x-4.8,y:m.y-1.9,width:9.6,height:3.8,rx:1.9,fill:"#0a0908",stroke:"#7fa3b0","stroke-width":.35}));
      g.appendChild(el("rect",{x:m.x-3.3,y:m.y-.9,width:6.6,height:1.8,rx:.9,fill:"#15120f",stroke:"#46403a","stroke-width":.2}));
-     g.appendChild(txt(m.x,m.y-4.4,"PULT · USB-C",{"font-size":1.4,fill:"#7fa3b0"}));
+     g.appendChild(txt(m.x,m.y-4.4,m.short||m.label,{"font-size":1.4,fill:"#7fa3b0"}));
      g.appendChild(el("rect",{class:"hit",x:m.x-6,y:m.y-3.2,width:12,height:6.4,rx:2}));
    } else if(m.kind==="led"){
      g.appendChild(el("circle",{cx:m.x,cy:m.y,r:1.7,fill:m.id==="act"?"url(#la)":"url(#lg)"}));
-     g.appendChild(txt(m.id==="arm"?m.x-3.8:m.x,m.y+4.8,m.label,{"font-size":1.5,fill:"#8a837a"}));
+     g.appendChild(txt(m.x,m.y+4.8,m.label,{"font-size":1.5,fill:"#8a837a"}));
      g.appendChild(el("circle",{class:"hit",cx:m.x,cy:m.y+1,r:3.6}));
-   } else if(m.kind==="btn"){
-     g.appendChild(el("circle",{cx:m.x,cy:m.y,r:2.9,fill:"#0c0a09",stroke:"#4a433d","stroke-width":.3}));
-     g.appendChild(el("circle",{cx:m.x,cy:m.y,r:2.0,fill:"#b9b2a6",stroke:"#5c574f","stroke-width":.2}));
-     g.appendChild(el("circle",{class:"hit",cx:m.x,cy:m.y,r:3.6}));
-   } else if(m.kind==="mode"){
-     g.appendChild(txt(31,54.8,"MODE",{"font-size":1.7,fill:"#d9d4cc","font-weight":600}));
-     g.appendChild(el("circle",{cx:m.x,cy:m.y,r:2.9,fill:"#0c0a09",stroke:"#4a433d","stroke-width":.3}));
-     g.appendChild(el("circle",{cx:m.x,cy:m.y,r:2.0,fill:"#b9b2a6",stroke:"#5c574f","stroke-width":.2}));
-     [["SHAPER",29,true],["RING",36,false],["GATE",43,false]].forEach(([n,x,lit])=>{
-       g.appendChild(el("circle",{cx:x,cy:m.y-1,r:1.2,fill:lit?"url(#la)":"#2a2521",stroke:"#000","stroke-width":.15}));
-       g.appendChild(txt(x,m.y+3.2,n,{"font-size":1.15,fill:lit?"#e0a23a":"#8a837a"}));
-     });
-     g.appendChild(el("rect",{class:"hit",x:10,y:52,width:38,height:14,rx:1}));
    } else if(m.kind==="meta"){
      g.appendChild(txt(50.8,9,"IS MY",{"font-size":6,"font-weight":700,"letter-spacing":2,fill:"#e6e1d8"}));
      g.appendChild(txt(50.8,12.6,"SYSTEM SUICIDE — No. 6",{"font-size":1.8,"letter-spacing":.9,fill:"#8a837a"}));
@@ -586,8 +588,8 @@ function renderModule(){
    if(m.q&&m.q.length){
      const sev=Math.min(...m.q.map(id=>Qmap[id].sev));
      const isAudio=m.sec==="AUDIO";
-     const bx=m.kind==="meta"?71:m.kind==="usb"?m.x+7.2:m.kind==="led"?m.x+(m.id==="act"?3.2:3.0):m.kind==="btn"?m.x-3.0:m.kind==="mode"?46.5:isAudio?m.x+4.2:m.x+(m.kind==="sw"?8:(m.kind==="jin"||m.kind==="jout")?3.4:5.6);
-     const by=m.kind==="meta"?6:m.kind==="led"?m.y-2.6:m.kind==="btn"?m.y-2.6:m.kind==="mode"?54.5:isAudio?m.y+1.5:m.kind==="usb"?m.y+2.2:m.y-(m.kind==="sw"?5.5:(m.kind==="jin"||m.kind==="jout")?3.4:5.6);
+     const bx=m.kind==="meta"?71:m.kind==="usb"?m.x+4.6:m.kind==="led"?m.x+(m.id==="act"?3.2:-3.2):isAudio?m.x+4.2:m.x+(m.kind==="sw"?(m.sub&&m.sub.length===3?10.5:8):(m.kind==="jin"||m.kind==="jout")?3.4:5.6);
+     const by=m.kind==="meta"?6:m.kind==="led"?m.y-2.6:isAudio?m.y+1.5:m.kind==="usb"?m.y-4.2:m.y-(m.kind==="sw"?5.5:(m.kind==="jin"||m.kind==="jout")?3.4:5.6);
      const b=el("g",{class:"badge"});
      b.appendChild(el("circle",{cx:bx,cy:by,r:1.7,fill:sev===1?"#d9534f":sev===2?"#e0a23a":"#6f685f",stroke:"#000","stroke-width":.2}));
      b.appendChild(txt(bx,by+.65,"?",{"font-size":2.1,"font-weight":700,fill:"#14110f"}));
@@ -683,10 +685,11 @@ function renderPedal(){
  svg.appendChild(el("rect",{x:34,y:26,width:292,height:242,rx:6,fill:"none",stroke:"#37312b","stroke-width":.8}));
  // top edge jacks: 11 cv + usb + dc
  const cvs=["DRV","BIAS","CUT","RESO","HPF","MIX","LVL","TONE","X","Y","GATE"];
- cvs.forEach((n,i)=>{const x=46+i*22;svg.appendChild(el("circle",{cx:x,cy:40,r:5,fill:"#b9b2a6",stroke:"#5c574f"}));svg.appendChild(el("circle",{cx:x,cy:40,r:2.2,fill:"#000"}));svg.appendChild(txt(x,52,n,{"font-size":5,fill:i>=8?"#d9d4cc":i<4?"#7fa3b0":"#8a837a"}));});
- svg.appendChild(el("rect",{x:292,y:35,width:14,height:7,rx:3.5,fill:"#0a0908",stroke:"#7fa3b0"}));svg.appendChild(txt(299,52,"USB-C",{"font-size":5,fill:"#7fa3b0"}));
- svg.appendChild(el("circle",{cx:318,cy:40,r:5,fill:"#0a0908",stroke:"#e0a23a"}));svg.appendChild(txt(318,52,"12V DC",{"font-size":5,fill:"#e0a23a"}));
- svg.appendChild(txt(180,61,"все CV-гнёзда модуля остаются и на педали (D16 п. 8) — верхняя кромка 1590DD впритык",{"font-size":5.5,fill:"#e0a23a"}));
+ cvs.forEach((n,i)=>{const x=44+i*21;svg.appendChild(el("circle",{cx:x,cy:40,r:5,fill:"#b9b2a6",stroke:"#5c574f"}));svg.appendChild(el("circle",{cx:x,cy:40,r:2.2,fill:"#000"}));svg.appendChild(txt(x,52,n,{"font-size":5,fill:i>=8?"#d9d4cc":i<4?"#7fa3b0":"#8a837a"}));});
+ svg.appendChild(el("rect",{x:263,y:35,width:14,height:7,rx:3.5,fill:"#0a0908",stroke:"#7fa3b0"}));svg.appendChild(txt(270,52,"PULT",{"font-size":5,fill:"#7fa3b0"}));
+ svg.appendChild(el("rect",{x:281,y:35,width:14,height:7,rx:3.5,fill:"#0a0908",stroke:"#7fa3b0"}));svg.appendChild(txt(288,52,"MIDI",{"font-size":5,fill:"#7fa3b0"}));
+ svg.appendChild(el("circle",{cx:310,cy:40,r:5,fill:"#0a0908",stroke:"#e0a23a"}));svg.appendChild(txt(310,52,"12V DC",{"font-size":5,fill:"#e0a23a"}));
+ svg.appendChild(txt(180,61,"все CV-гнёзда модуля и второй USB-C MIDI (D16 п. 8, D17) — верхняя кромка 1590DD впритык",{"font-size":5.5,fill:"#e0a23a"}));
  // knobs: 3 groups
  const kn=[["DRIVE",60,90,"#d9d4cc"],["BIAS",100,90,"#d9d4cc"],["LEVEL",60,135,"#d9d4cc"],["TONE",100,135,"#d9d4cc"],
            ["HPF",160,90,"#e8c9a8"],["MIX",200,90,"#e8c9a8"],["BASS",180,135,"#e8c9a8"],
@@ -694,12 +697,10 @@ function renderPedal(){
  kn.forEach(([n,x,y,c])=>{svg.appendChild(el("circle",{cx:x,cy:y,r:13,fill:"#0c0a09"}));svg.appendChild(el("circle",{cx:x,cy:y,r:11.5,fill:"url(#kg2)",stroke:"#4a433d","stroke-width":.6}));svg.appendChild(el("line",{x1:x,y1:y,x2:x-6,y2:y-8.5,stroke:c,"stroke-width":1.6,"stroke-linecap":"round"}));svg.appendChild(txt(x,y-16,n,{"font-size":6,"font-weight":600,fill:c}));});
  const defs=el("defs");defs.innerHTML='<radialGradient id="kg2" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#3a342e"/><stop offset="1" stop-color="#171411"/></radialGradient>';svg.appendChild(defs);
  // switches
- [["LP/BP",262,135],["pre/post",302,135],["inst/line",120,180]].forEach(([n,x,y])=>{svg.appendChild(el("rect",{x:x-4,y:y-8,width:8,height:16,rx:3.5,fill:"#0c0a09",stroke:"#4a433d","stroke-width":.6}));svg.appendChild(el("circle",{cx:x,cy:y-4,r:3,fill:"#b9b2a6"}));svg.appendChild(txt(x,y+16,n,{"font-size":5.5,fill:n==="inst/line"?"#e0a23a":"#9fb8c2"}));});
+ [["LP/BP",262,135],["pre/post",302,135],["inst/line",120,180],["SHAPER / RING / GATE",205,180]].forEach(([n,x,y])=>{svg.appendChild(el("rect",{x:x-4,y:y-8,width:8,height:16,rx:3.5,fill:"#0c0a09",stroke:"#4a433d","stroke-width":.6}));svg.appendChild(el("circle",{cx:x,cy:y-4,r:3,fill:"#b9b2a6"}));svg.appendChild(txt(x,y+16,n,{"font-size":5.5,fill:n==="inst/line"?"#e0a23a":"#9fb8c2"}));});
  // mode LEDs
- ["SHAPER","RING","GATE"].forEach((n,i)=>{svg.appendChild(el("circle",{cx:160+i*30,cy:178,r:3.5,fill:i===0?"url(#la2)":"#2a2521"}));svg.appendChild(txt(160+i*30,190,n,{"font-size":5,fill:"#8a837a"}));});
  const d2=el("defs");d2.innerHTML='<radialGradient id="la2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd27a"/><stop offset=".5" stop-color="#e0a23a"/><stop offset="1" stop-color="#7a5410"/></radialGradient>';svg.appendChild(d2);
- svg.appendChild(txt(205,164,"MODE: кнопка + три LED — как на модуле (D16 п. 10)",{"font-size":5.5,fill:"#e0a23a"}));
- svg.appendChild(el("circle",{cx:252,cy:178,r:5,fill:"#0c0a09",stroke:"#4a433d"}));svg.appendChild(txt(252,190,"кнопка",{"font-size":5,fill:"#8a837a"}));
+ svg.appendChild(txt(205,164,"MODE: трёхпозиционный тумблер — как на модуле (D17)",{"font-size":5.5,fill:"#e0a23a"}));
  // footswitches
  [["ARM · фиксируемый",90,232],["GATE · моментальный",270,232]].forEach(([n,x,y])=>{svg.appendChild(el("circle",{cx:x,cy:y,r:16,fill:"#0c0a09",stroke:"#5c574f","stroke-width":1}));svg.appendChild(el("circle",{cx:x,cy:y,r:9,fill:"#b9b2a6",stroke:"#000"}));svg.appendChild(txt(x,y+27,n,{"font-size":6,fill:"#e8e2d6","font-weight":600}));});
  svg.appendChild(el("circle",{cx:118,cy:232,r:3.5,fill:"url(#lg2)"}));svg.appendChild(txt(118,243,"ARM",{"font-size":5,fill:"#8a837a"}));
@@ -708,7 +709,7 @@ function renderPedal(){
  svg.appendChild(el("circle",{cx:30,cy:150,r:7,fill:"#b9b2a6",stroke:"#5c574f"}));svg.appendChild(el("circle",{cx:30,cy:150,r:3,fill:"#000"}));svg.appendChild(txt(14,153,"IN",{"font-size":6,fill:"#8a837a"}));
  svg.appendChild(el("circle",{cx:330,cy:150,r:7,fill:"#b9b2a6",stroke:"#5c574f"}));svg.appendChild(el("circle",{cx:330,cy:150,r:3,fill:"#000"}));svg.appendChild(txt(348,153,"OUT",{"font-size":6,fill:"#8a837a"}));
  svg.appendChild(el("circle",{cx:30,cy:195,r:7,fill:"#b9b2a6",stroke:"#7fa3b0"}));svg.appendChild(el("circle",{cx:30,cy:195,r:3,fill:"#000"}));svg.appendChild(txt(14,198,"EXP",{"font-size":6,fill:"#7fa3b0"}));
- svg.appendChild(txt(180,290,"IN / OUT 6,35 мм моно и EXP (TRS) по бокам — D16 п. 6 · ножные ARM и GATE, inst/line, DC-DC на ±12 В — предложения к R26",{"font-size":6,fill:"#8a837a"}));
+ svg.appendChild(txt(180,290,"IN / OUT и EXP по бокам — D16 п. 6 · USB-C MIDI и тумблер MODE — D17 · ножные ARM и GATE, inst/line, DC-DC ±12 В — к R26",{"font-size":6,fill:"#8a837a"}));
  document.getElementById("pedalsvg").appendChild(svg);
 }
 
@@ -742,7 +743,7 @@ function qlinks(ids){return (ids||[]).map(id=>`<a class="qlink" href="#${id}" on
 function showMod(id){
  const m=MOD.find(x=>x.id===id);if(!m)return;
  document.querySelectorAll("#modsvg .ctl").forEach(g=>g.classList.toggle("active",g.dataset.id===id));
- const kindName={att:"сдвоенная ручка · база + аттенювертер (D16)",btn:"кнопка",mode:"кнопка + 3 LED",base:"ручка · база + CV ×1",knob:"ручка, без CV",sw:"свитч",jin:"гнездо · вход",jout:"гнездо · выход",usb:"разъём",led:"индикатор",meta:"шильдик"}[m.kind];
+ const kindName={att:"сдвоенная ручка · база + аттенювертер (D16)",base:"ручка · база + CV ×1",knob:"ручка, без CV",sw:"свитч",jin:"гнездо · вход",jout:"гнездо · выход",usb:"разъём",led:"индикатор",meta:"шильдик"}[m.kind];
  const [sc,st]=stat[m.status];
  let h=`<h3>${m.label}</h3><div><span class="tag">${kindName}</span><span class="tag ${m.sec==="FILTER"?"filt":m.sec==="SATURATE"?"voice":"blue"}">${m.sec}</span><span class="tag ${sc}">${st}</span></div>`;
  h+=`<div class="row"><b>Что делает</b>${m.what}</div>`;
@@ -776,7 +777,7 @@ function defaultInsp(){
  const n={open:0,conflict:0,ok:0};MOD.forEach(m=>n[m.status]++);
  document.getElementById("insp-mod").innerHTML=`<h3>Инспектор</h3><div class="row mut">Нажмите на ручку, гнездо, свитч или LED. Здесь появится: что делает, что приходит без кабеля, диапазон, поведение по режимам, где описано и какие вопросы висят.</div>
  <div class="row"><b>Органов на панели</b>${MOD.length} · сходится: ${n.ok} · открыто: ${n.open} · расходится: ${n.conflict}</div>
- <div class="row"><b>Правило панели</b>Пульт играет (четыре оси, колёсико, кнопки), модуль лепит голос (ручки и свитчи) и после D16 п. 10 играет и сам: ARM и MODE есть на панели, пульт добавляет жест. DRIVE и BIAS — сдвоенные ручки «база + аттенювертер» над жестом (D16), остальные ручки — базы, CV складывается с ними ×1 (D2). Накапливающие оси DRIVE и CUTOFF — 0…+5 В, пружинящие BIAS, RESO и колёсико — ±5 В (D1).</div>`;
+ <div class="row"><b>Правило панели</b>Пульт играет (четыре оси, колёсико, кнопки), модуль лепит голос (ручки и свитчи) и после D16 п. 10 / D17 играет и сам: тумблеры ARM и MODE на панели, пульт добавляет жест; наружу — USB-MIDI (гнездо MIDI). DRIVE и BIAS — сдвоенные ручки «база + аттенювертер» над жестом (D16), остальные ручки — базы, CV складывается с ними ×1 (D2). Накапливающие оси DRIVE и CUTOFF — 0…+5 В, пружинящие BIAS, RESO и колёсико — ±5 В (D1).</div>`;
  document.getElementById("insp-pult").innerHTML=`<h3>Инспектор</h3><div class="row mut">Нажмите на стик, кнопку, слайдер или колёсико.</div>
  <div class="row"><b>Правило пульта</b>Пульт отдаёт сырой жест, глубину и знак задаёт модуль. Rate-оси считают время, а не вызовы; при подаче питания вертикали стартуют с нуля, горизонтали — с центра, и пульт сразу шлёт снапшот состояния. Heartbeat 0xFE каждые 250 мс.</div>
  <div class="row"><b>Органы</b>2 стика (4 оси), слайдер MODE, RTH, Fn, Shutter, колёсико, Power, 4 LED, USB-C и по D16 два потенциометра баз DRIVE и BIAS (место условно, Q15). Батареи, CV-выходов и педали нет; сверловка — только если родных окон не хватит.</div>`;

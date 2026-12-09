@@ -12,7 +12,7 @@ Last Day («день») и Last Night («ночь») образуют пару �
 
 ## Модули серии
 
-Данные взяты из канона [`SYSTEM_SUICIDE.md`](SYSTEM_SUICIDE.md) (v3.1) и decisions 01–15. Phase — по сводке сроков в каноне (раздел «Дорожная карта прототипирования»).
+Данные взяты из канона [`SYSTEM_SUICIDE.md`](SYSTEM_SUICIDE.md) (v3.1) и decisions 01–17. Phase — по сводке сроков в каноне (раздел «Дорожная карта прототипирования»).
 
 | # | Модуль | Что это | HP | Phase | Статус | Материалы |
 |---|--------|---------|----|-------|--------|-----------|
@@ -41,7 +41,7 @@ HP-бюджет по канону после D16 (Is My 20 HP вместо 14): 
 | Путь | Что это |
 |------|---------|
 | [`SYSTEM_SUICIDE.md`](SYSTEM_SUICIDE.md) | Канон-бриф серии v3.1: 9 модулей, сигнальная цепь, HP-бюджет, сценарии, дорожная карта. Source of truth по серии. В §1 есть сноска о re-spec I Show You Light (D14) |
-| [`decisions/`](decisions/) | Вся цепочка design decisions 01–15, включая отменённые и относящиеся к одной педали (Last Night, Last Day, Is My, ISYL). Подробный индекс — [`decisions/00_README.md`](decisions/00_README.md), таблица статусов — [`decisions/README.md`](decisions/README.md) |
+| [`decisions/`](decisions/) | Вся цепочка design decisions 01–17, включая отменённые и относящиеся к одной педали (Last Night, Last Day, Is My, ISYL). Подробный индекс — [`decisions/00_README.md`](decisions/00_README.md), таблица статусов — [`decisions/README.md`](decisions/README.md) |
 | [`audit/`](audit/) | Критический аудит серии (апрель 2026): Last Night v2.1, Last Day, остальные модули, риски BOM, питание/тепло/EMI, противоречия, HTML-каркас схемы Last Night v2.0. Документ исторический: баннеры в начале файлов отсылают к более поздним decisions |
 | [`fixes/`](fixes/) | Правки по итогам аудита для Last Night v2.1: 15 фиксов схемы, BOM delta, правила разводки PCB, протокол тестирования прототипа |
 | [`docs/`](docs/) | Иллюстрированный гид по серии ([`SYSTEM_SUICIDE_GUIDE.md`](docs/SYSTEM_SUICIDE_GUIDE.md)) и скрипт сборки в HTML/DOCX/PDF через pandoc |
@@ -52,7 +52,7 @@ HP-бюджет по канону после D16 (Is My 20 HP вместо 14): 
 **Чтобы понять серию:**
 1. [`SYSTEM_SUICIDE.md`](SYSTEM_SUICIDE.md) — обзор системы, затем разделы модулей §1–§9.
 2. [`docs/SYSTEM_SUICIDE_GUIDE.md`](docs/SYSTEM_SUICIDE_GUIDE.md) — концептуальный гид без инженерных деталей.
-3. [`decisions/00_README.md`](decisions/00_README.md) — что решено и что отменено (01 → 15).
+3. [`decisions/00_README.md`](decisions/00_README.md) — что решено и что отменено (01 → 17).
 4. [`audit/01_executive_summary.md`](audit/01_executive_summary.md) и [`audit/02_system_architecture.md`](audit/02_system_architecture.md) — исторический контекст рисков.
 5. Дальше — папка нужного модуля (таблица выше).
 
@@ -94,7 +94,7 @@ HP-бюджет по канону после D16 (Is My 20 HP вместо 14): 
 3. `audit/` — сохранённый исторический анализ, часть выводов устарела после Decision 08.
 4. `fixes/` — список правок до Decision 08, большей частью применён или поглощён Decision 08.
 
-Для серии в целом источник — `SYSTEM_SUICIDE.md`. По картриджу — `decisions/11`, по Is My, And My и ISYL — `decisions/12`–`16`.
+Для серии в целом источник — `SYSTEM_SUICIDE.md`. По картриджу — `decisions/11`, по Is My, And My и ISYL — `decisions/12`–`17`.
 
 ### Открытые задачи
 
