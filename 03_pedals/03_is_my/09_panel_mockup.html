@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IS MY — макет лицевой стороны v0</title>
+<style>
+  :root{
+    --paper:#14110f; --panel:#1c1815; --panel2:#211d19; --line:#37312b; --line2:#2a2521;
+    --ink:#e8e2d6; --muted:#8a837a; --dim:#6f685f;
+    --amber:#e0a23a; --amber2:#a07a5c; --voice:#e8c9a8; --blue:#7fa3b0; --blue2:#4f6e7a; --filt:#bfe3ee;
+    --green:#4fbf6a; --warn:#c96a4a; --red:#d9534f;
+    --mono:ui-monospace,"JetBrains Mono","Cascadia Mono","IBM Plex Mono",Consolas,Menlo,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    color-scheme:dark;
+  }
+  html{background:var(--paper);}
+  body{margin:0;color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 22px 80px;}
+  a{color:var(--blue);}
+  h1,h2,h3,.lbl{font-family:var(--mono);}
+  h1{font-size:clamp(1.6rem,4vw,2.4rem);letter-spacing:.3em;margin:.2em 0 0;font-weight:700;}
+  h2{font-size:.95rem;letter-spacing:.22em;text-transform:uppercase;margin:0;}
+  h3{font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;margin:0 0 .4em;color:var(--ink);}
+  .lbl{font-size:.66rem;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);}
+  .mut{color:var(--muted);}
+  code{font-family:var(--mono);font-size:.85em;background:var(--panel2);border:1px solid var(--line2);border-radius:3px;padding:.05em .3em;}
+  header{border-bottom:1px solid var(--line);padding:38px 0 20px;margin-bottom:10px;}
+  .meta-row{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:12px;align-items:baseline;}
+  section{padding:30px 0 10px;border-bottom:1px solid var(--line2);}
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:8px;}
+  .sec-num{font-family:var(--mono);color:var(--amber);font-size:.85rem;letter-spacing:.1em;}
+  .lede{color:var(--muted);max-width:76ch;margin:.3em 0 1em;}
+  .tag{display:inline-block;font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;border:1px solid var(--line);border-radius:3px;padding:.15em .5em;color:var(--muted);text-transform:uppercase;margin-right:4px;}
+  .tag.amber{color:var(--amber);border-color:#5c4a26;}
+  .tag.blue{color:var(--blue);border-color:#3a5560;}
+  .tag.voice{color:var(--voice);border-color:#6b5240;}
+  .tag.filt{color:var(--filt);border-color:#3f6675;}
+  .tag.ok{color:var(--green);border-color:#2a5a38;}
+  .tag.open{color:var(--amber);border-color:#5c4a26;}
+  .tag.conflict{color:var(--warn);border-color:#6b3a2a;}
+  .tag.q{color:var(--red);border-color:#6b2a2a;}
+
+  /* two-column stage: drawing + inspector */
+  .stage{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:22px;align-items:start;}
+  @media(max-width:900px){.stage{grid-template-columns:1fr;}}
+  .draw{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;}
+  .draw svg{width:100%;height:auto;display:block;}
+  .insp{position:sticky;top:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;min-height:200px;}
+  .insp h3{color:var(--amber);font-size:.95rem;letter-spacing:.12em;}
+  .insp .row{margin:.55em 0;font-size:.92rem;}
+  .insp .row b{color:var(--muted);font-weight:600;font-family:var(--mono);font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;display:block;margin-bottom:.15em;}
+  .insp table{border-collapse:collapse;width:100%;font-size:.86rem;margin:.3em 0;}
+  .insp td{border-top:1px solid var(--line2);padding:.3em .4em;vertical-align:top;}
+  .insp td:first-child{font-family:var(--mono);color:var(--amber);font-size:.72rem;letter-spacing:.1em;white-space:nowrap;}
+  .insp .qlink{display:block;color:var(--warn);text-decoration:none;font-size:.88rem;margin:.2em 0;}
+  .insp .qlink:hover{text-decoration:underline;}
+  .toolbar{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:6px 0 12px;font-size:.85rem;color:var(--muted);}
+  .toolbar label{cursor:pointer;user-select:none;}
+  .toolbar input{vertical-align:-2px;margin-right:5px;accent-color:var(--amber);}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 0;font-size:.8rem;color:var(--muted);}
+  .sw{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:5px;border:1px solid #000;}
+
+  /* svg interaction */
+  .ctl{cursor:pointer;}
+  .ctl .hit{fill:transparent;stroke:transparent;stroke-width:.6;transition:stroke .12s;}
+  .ctl:hover .hit{stroke:#ffd27a;}
+  .ctl.active .hit{stroke:#ffd27a;stroke-width:.9;}
+  .badge{pointer-events:none;}
+  .layer{transition:opacity .15s;}
+  .layer.off{opacity:0;pointer-events:none;}
+
+  /* chain */
+  .chain{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin:10px 0 4px;}
+  .st{flex:1 1 86px;min-width:86px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:8px 8px 6px;cursor:pointer;transition:border-color .12s,background .12s;}
+  .st b{display:block;font-family:var(--mono);font-size:.74rem;letter-spacing:.1em;color:var(--ink);}
+  .st span{display:block;font-size:.74rem;color:var(--muted);margin-top:2px;line-height:1.3;}
+  .st.hot{border-color:var(--amber);background:#2a2217;}
+  .st.vcf{border-color:#3f6675;} .st.vcf.hot{border-color:var(--filt);background:#15252c;}
+  .st.vca{border-color:#5c4a26;}
+  .arrow{align-self:center;color:var(--dim);font-size:.9rem;}
+  .route{display:flex;gap:6px;flex:2 1 190px;background:#181613;border:1px dashed #9a8f80;border-radius:6px;padding:6px;}
+  .route .st{flex:1 1 80px;min-width:80px;}
+  .route .lbl{width:100%;text-align:center;margin-bottom:4px;}
+
+  /* questions */
+  .qlist{display:grid;gap:10px;margin:12px 0;}
+  .q{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;scroll-margin-top:12px;}
+  .q.hot{border-color:var(--amber);}
+  .q h4{margin:0 0 .3em;font-family:var(--mono);font-size:.86rem;letter-spacing:.08em;}
+  .q h4 .sev{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:0;}
+  .sev.s1{background:var(--red);} .sev.s2{background:var(--amber);} .sev.s3{background:#6f685f;}
+  .q p{margin:.3em 0;font-size:.9rem;max-width:90ch;}
+  .q .prop{color:var(--muted);}
+  .q .prop b{color:var(--green);font-weight:600;}
+  .q .where{font-family:var(--mono);font-size:.7rem;letter-spacing:.12em;color:var(--dim);text-transform:uppercase;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  @media(max-width:820px){.grid2{grid-template-columns:1fr;}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;font-size:.92rem;}
+  .card ul{margin:.3em 0 0 1.1em;padding:0;}
+  .card li{margin:.25em 0;}
+  .card.ok h3{color:var(--green);} .card.open h3{color:var(--amber);}
+  .foot{color:var(--dim);font-size:.8rem;margin-top:30px;font-family:var(--mono);letter-spacing:.06em;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="lbl">System Suicide · слот 6 · макет лицевой стороны · v0, предварительный</div>
+  <h1>IS MY</h1>
+  <div class="sub mut" style="font-family:var(--mono);font-size:.8rem;letter-spacing:.12em;margin-top:8px">
+    модуль 20 HP + пульт DJI RC-N1 — что где стоит, откуда управляется, где не сходится
+  </div>
+  <div class="meta-row">
+    <span class="lbl"><b>собрано по</b> ветка <code>claude/jolly-gates-KxAP2</code> @ <code>90f5790</code> (2026-11-12, этап 0 выполнен)</span>
+    <span class="lbl"><b>сверено с</b> <code>main</code> @ <code>992d1e2</code> (2026-12-09, снапшот 051f6c7 + правка §0)</span>
+    <span class="lbl"><b>дата</b> 2026-12-09</span>
+  </div>
+  <p class="lede" style="margin-top:14px">Это не финальная панель, а карта: каждый орган подписан тем, что он делает, что приходит в него без кабеля, в каком диапазоне, и помечен, если по нему есть открытый вопрос. Нажимайте на органы. Красные и жёлтые «?» — вопросы из раздела 04.</p>
+</header>
+
+<!-- ================= 01 MODULE ================= -->
+<section id="module">
+  <div class="sec-head"><span class="sec-num">01</span><h2>Модуль · Eurorack 3U · 20 HP</h2></div>
+  <p class="lede">Три колонки: <b style="color:#d9d4cc">MODULATION</b> (жест пульта и уровень/тон), <b style="color:var(--voice)">SATURATE</b> (формовка клипа), <b style="color:var(--filt)">FILTER</b> (фильтр по схеме «Поливокса»). Внизу патч-поле: 8 CV-входов, 3 CV-выхода, USB-C пульта, аудио. Геометрия — как в <code>panel_module.svg</code> (101,6 × 128,5 мм).</p>
+  <div class="toolbar">
+    <span class="lbl">слои:</span>
+    <label><input type="checkbox" data-layer="normals" checked>нормали от пульта</label>
+    <label><input type="checkbox" data-layer="ranges">диапазоны CV</label>
+    <label><input type="checkbox" data-layer="dac">каналы ЦАП</label>
+    <label><input type="checkbox" data-layer="q" checked>вопросы</label>
+  </div>
+  <div class="stage">
+    <div class="draw"><div id="modsvg"></div>
+      <div class="legend">
+        <span><i class="sw" style="background:#3a342e"></i>MODULATION</span>
+        <span><i class="sw" style="background:#42332a"></i>SATURATE</span>
+        <span><i class="sw" style="background:#2c3a42"></i>FILTER</span>
+        <span><i class="sw" style="background:var(--blue)"></i>подпись гнезда: без кабеля слушает пульт</span>
+        <span><i class="sw" style="background:#8a837a"></i>нормали нет (0 В)</span>
+        <span><i class="sw" style="background:var(--red)"></i>вопрос</span>
+      </div>
+    </div>
+    <aside class="insp" id="insp-mod"></aside>
+  </div>
+</section>
+
+<!-- ================= 02 PULT ================= -->
+<section id="pult">
+  <div class="sec-head"><span class="sec-num">02</span><h2>Пульт · донор DJI RC-N1 (C5)</h2></div>
+  <p class="lede">Корпус не сверлится: все органы родные, снаружи только USB-C. Вертикали стиков работают в rate-режиме (толкнул — растёт, отпустил — стоит), горизонтали — momentary (живут в руке, пружина возвращает к базе). Расположение органов — схематично, по памяти о RC-N1; точные места и тип сенсоров подтверждает разбор донора (R18).</p>
+  <div class="stage">
+    <div class="draw"><div id="pultsvg"></div></div>
+    <aside class="insp" id="insp-pult"></aside>
+  </div>
+</section>
+
+<!-- ================= 03 CHAIN ================= -->
+<section id="chain">
+  <div class="sec-head"><span class="sec-num">03</span><h2>Тракт · кто за что отвечает</h2></div>
+  <p class="lede">Порядок блоков после этапа 0: HPF стоит до INPUT DRIVE, чистый отвод берётся сразу после буфера. Нажмите орган выше — подсветится его блок; нажмите блок — список его органов.</p>
+  <div class="chain" id="chainbox"></div>
+  <div class="card" id="chaininfo" style="margin-top:8px;color:var(--muted)">Ядро и фильтр меняются местами свитчем ROUTE. В RING и GATE транзисторы ядра перекоммутируются реле в ключи нижнего плеча — усилительных каскадов там нет.</div>
+</section>
+
+<!-- ================= 04 QUESTIONS ================= -->
+<section id="questions">
+  <div class="sec-head"><span class="sec-num">04</span><h2>Что не сходится или не решено</h2></div>
+  <p class="lede"><span class="sev s1" style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px"></span>мешает нарисовать панель · <span class="sev s2" style="display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 6px 0 10px"></span>решить до разводки · <span class="sev s3" style="display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 6px 0 10px"></span>косметика и подписи</p>
+  <div class="qlist" id="qlist"></div>
+</section>
+
+<!-- ================= 05 PEDAL ================= -->
+<section id="pedal">
+  <div class="sec-head"><span class="sec-num">05</span><h2>А если педальный формат? · эскиз к вопросу Q3</h2></div>
+  <p class="lede">Правка в <code>02_technical.md</code> от 2026-12-09 называет прибор «педалью эффектов в модуле еврорек или гитарного формата». По канону серии педальные версии есть только у Last Day и Last Night. Ниже — тот же набор органов в напольном корпусе, чтобы было видно, что меняется. Это эскиз для разговора, не решение.</p>
+  <div class="stage">
+    <div class="draw"><div id="pedalsvg"></div></div>
+    <aside class="insp">
+      <h3>Что тянет за собой педаль</h3>
+      <div class="row"><b>Питание</b>Тракт двуполярный ±12 В (ОУ, фильтр и VCA «Поливокса», CV ±5 В). От 9–12 В DC нужен внутренний DC-DC на ±12 В — ещё один узел и источник шума рядом с ЦАП.</div>
+      <div class="row"><b>Уровни</b>Гитара даёт ~0,1–1 В, тракт рассчитан на ±5 В: входной усилитель ×10 и выходной делитель, либо переключатель «inst / line».</div>
+      <div class="row"><b>Ножные переключатели</b>Дают то, чего сейчас нет на модуле: ARM (фиксируемый) и GATE (моментальный) без пульта — см. Q1 и Q7.</div>
+      <div class="row"><b>Патч-поле</b>11 гнёзд 3,5 мм на педали — спорно. Минимум для педали: DRIVE, BIAS, CUTOFF, RESO (стики) и CV OUT X/Y/GATE; остальные CV — только в еврорек-версии.</div>
+      <div class="row"><b>Канон</b>D12 требует decisions-документ на любое изменение архитектуры Is My; pedal SKU меняет и HP-бюджет, и цену (€2480).</div>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= 06 STATE ================= -->
+<section id="state">
+  <div class="sec-head"><span class="sec-num">06</span><h2>Состояние источников · что понятно, что нет</h2></div>
+  <div class="grid2">
+    <div class="card ok"><h3>Сходится (по ветке jolly-gates)</h3>
+      <ul>
+        <li>Два устройства, один кабель USB-C: модуль — host и питание, пульт — class-compliant USB-MIDI.</li>
+        <li>Органы модуля: 9 ручек, 2 свитча, 8 CV-in, 3 CV-out, USB-C, аудио вход/выход, 2 LED. Роли ручек (D2) и полярности (D1) одинаковы в 02, 03, 05, svg и в <code>dac8568.h</code>.</li>
+        <li>Карта пульта: 4 оси, слайдер MODE, RTH = ARM, Fn = LINK, Shutter = GATE, колёсико = MIX, Power = сервис, 4 LED.</li>
+        <li>Порядок тракта: вход → буфер → (чистый отвод) → HPF → INPUT DRIVE → [ядро ⇄ фильтр] → TONE → BASS → MIX → VCA ×2 → выход.</li>
+        <li>Скелеты прошивок и хост-тесты: собираются и проходят на обеих версиях (проверено 2026-12-09); на ветке тестов больше, плюс ASan/UBSan.</li>
+        <li>План: этап 0 закрыт, этап 1 (закупка, 63 позиции) начат; дальше It-4a ∥ It-1.</li>
+      </ul>
+    </div>
+    <div class="card open"><h3>Не сходится или не понятно</h3>
+      <ul>
+        <li><b>main отстаёт от ветки на 8 коммитов</b> (02.11–12.11): видео убрано, фильтр и VCA переведены на «Поливокс», этап 0 выполнен, список закупки. На main всё это отсутствует, а правка §0 от 09.12 частично дублирует то, что ветка переписала целиком.</li>
+        <li>Без пульта модуль молчит: ARM и MODE есть только на пульте (Q1). DRIVE и BIAS без пульта не регулируются (Q2).</li>
+        <li>Два новых тезиса из правки 09.12 — педальный формат (Q3) и управление другими MIDI-синтезаторами (Q4) — ни в одном документе не разобраны.</li>
+        <li>Ширина: 14 HP в каноне и D12 против 20 HP в рабочих документах и svg (Q5).</li>
+        <li>CV OUT Y — не положение стика, а накопленный DRIVE; правый стик в систему не выходит (Q6). Кнопка GATE в SHAPER/RING в звуке модуля ничего не делает (Q7). LINK не определён (Q8).</li>
+        <li>Всё аналоговое пока расчётное: ни один узел не собирался. Главный риск по-прежнему R14 (плотность клипа на MOSFET под порогом).</li>
+      </ul>
+    </div>
+  </div>
+  <p class="foot">Документы: 02_technical (A5, A6.3, A7, A9, §13), 03_schematics (S1–S11), 05_pult_dji_c5, 07_review_and_plan §6–8, firmware/module/main.c (safe-state), firmware/common/midi_map.h. Сверка main ↔ ветка: 09_sync_review.md.</p>
+</section>
+
+</div>
+
+<script>
+/* ===================== DATA: MODULE ===================== */
+const MOD_W=101.6, MOD_H=128.5;
+const C=[18,39.5,61,82.5];
+const MODE_TBL=(a,b,c)=>[["SHAPER",a],["RING",b],["GATE",c]];
+const MOD=[
+ // ---- pots row 1
+ {id:"drive",kind:"att",label:"DRIVE",sec:"MODULATION",x:C[0],y:27,cls:"pot",status:"open",q:["Q2"],stages:["drive"],
+  what:"Глубина захода в нелинейность ядра: насколько жёстко сигнал влетает в первый MOSFET-каскад. На панели это не уровень, а <b>аттенювертер над жестом пульта</b>: середина — стик ничего не делает, вправо — глубина, влево — инверсия (имеет смысл только с внешним биполярным CV). Собственной базы на панели нет.",
+  normal:"Вход DRIVE CV ← канал A ЦАП: левый стик, вертикаль, rate-режим, 0…+5 В. Без пульта и без кабеля DRIVE стоит на полу: INPUT DRIVE отдаёт −27 дБ, ядро на границе клипа, чистого режима у него нет — чистоту даёт MIX.",
+  range:"усиление INPUT DRIVE ×1…×22 (−27…0 дБ относительно входа)",
+  modes:MODE_TBL("глубина сатурации","частота несущей 200 Гц…10 кГц; усиление INPUT DRIVE фиксируется","верхний порог лимитера: Q2 клипует об рельсы 0/+9 В"),
+  doc:"02 A2.5, A3.7, A5 · 03 S1, S2, S9.2"},
+ {id:"bias",kind:"att",label:"BIAS",sec:"MODULATION",x:C[1],y:27,cls:"pot",status:"open",q:["Q2"],stages:["core"],
+  what:"Смещение рабочей точки обоих каскадов поверх термосервы: симметрия клипа, баланс чётных и нечётных гармоник. <b>Аттенювертер</b> над жестом: глубина и знак отклонения стика. Базы нет: без жеста BIAS стоит в точке сервы.",
+  normal:"Вход BIAS CV ← канал B: левый стик, горизонталь, momentary ±5 В, пружина = возврат к симметрии. Серва держит средний ток и на сильном клипе «дышит» вслед за игрой (E15, слушаем на It-4a).",
+  range:"±5 В вокруг точки сервы, через 100k в узел затвора",
+  modes:MODE_TBL("симметрия клипа, чёт ↔ нечёт","скважность ШИМ: подмес прямого сигнала и его знак","нижний порог гейта: 0,5 В + Bias/10"),
+  doc:"02 A3.1, A3.4 · 03 S4.1–S4.3, S4.5, S4.6"},
+ {id:"hpf",kind:"base",label:"HPF",sec:"SATURATE",x:C[2],y:27,cls:"potv",status:"ok",stages:["hpf"],
+  what:"ВЧ-фильтр 1-го порядка <b>до</b> усиления и ядра, 20 Гц…2 кГц. Влево — весь низ летит в клип (жирно), вправо — остаётся тонкий «осиный» fuzz. Это главный тембральный контроль сатуратора. Потенциометр логарифмический, управление линейно по герцам.",
+  normal:"Нормали нет (0 В). Ручка = база, вход HPF CV суммируется ×1.",
+  range:"срез 20 Гц…2 кГц, Iabc 6,4…640 мкА",
+  doc:"02 A2.5 · 03 S3"},
+ {id:"cutoff",kind:"base",label:"CUTOFF",sec:"FILTER",x:C[3],y:27,cls:"potf",status:"ok",stages:["vcf"],
+  what:"Срез фильтра по заводской схеме блока У4 «Поливокса»: два программируемых ОУ без конденсаторов, экспонента на одном транзисторе. Ручка — около десяти октав. Ручка = база, CV приходят токами в узел управления.",
+  normal:"Вход CUTOFF CV ← канал C: правый стик, вертикаль, rate, 0…+5 В — до пяти октав <b>поверх</b> ручки. Внешнее CV может быть и отрицательным: −5 В опускают срез на пять октав ниже.",
+  range:"~20 Гц…20 кГц; дрейф без компенсации ≈ 1,5 полутона/°C (R16)",
+  doc:"02 A3a · 03 S5, S9.3 · refs/polivoks_vcf_vca.md"},
+ // ---- pots row 2
+ {id:"level",kind:"base",label:"LEVEL",sec:"MODULATION",x:C[0],y:44,cls:"pot",status:"ok",stages:["vca"],
+  what:"Уровень выхода: ток хвоста <b>первого каскада</b> выходного VCA по схеме блока У5 «Поливокса» (К118УД1Б). На штатном уровне пара почти линейна, горячий сигнал мягко её насыщает — это и есть «характер» выхода.",
+  normal:"Нормали нет (0 В): с пульта LEVEL не приходит (у DJI нет свободной ручки). Ручка = база, вход LEVEL CV ×1.",
+  range:"0…+6 В на управлении; в начале хода мёртвая зона (порог зеркала ≈ 0,65 В), убирается смещением",
+  doc:"02 A3b, A8 · 03 S8"},
+ {id:"tone",kind:"base",label:"TONE",sec:"MODULATION",x:C[1],y:44,cls:"pot",status:"ok",stages:["tone"],
+  what:"Наклон спектра вокруг ~700 Гц (tilt): влево — больше низа и меньше верха, вправо — наоборот. Один ОУ, CV через OTA в плече.",
+  normal:"Нормали нет (0 В). Ручка = база, вход TONE CV ×1.",
+  range:"tilt ±, pivot ≈ 723 Гц",
+  doc:"02 A3.5 · 03 S7"},
+ {id:"mix",kind:"base",label:"MIX",sec:"SATURATE",x:C[2],y:44,cls:"potv",status:"open",q:["Q9"],stages:["mix"],
+  what:"Кроссфейд между чистым отводом (сразу после входного буфера, с целым низом и транзиентами) и обработанным сигналом. Две OTA в противофазе. Спасает фундамент под тяжёлой сатурацией.",
+  normal:"Вход MIX CV ← канал H: <b>колёсико пульта</b>, ±5 В, середина = без сдвига. Подпружинено ли колёсико, покажет разбор (It-1) — от этого зависит, momentary оно или rate.",
+  range:"dry ↔ wet; фаза wet/dry сведена (Tone и Bass инвертирующие)",
+  doc:"02 A8 · 03 S8, S9.2 · 05 §2.2"},
+ {id:"reso",kind:"base",label:"RESO",sec:"FILTER",x:C[3],y:44,cls:"potf",status:"ok",stages:["vcf"],
+  what:"Демпфирование заводской петли резонанса; вместо потенциометра оригинала — половина LM13700, чтобы остались CV-вход и стик. Ноль демпфирования — самовозбуждение. Ограничителей нет: на высоком резонансе ядро упирается в рельсы ±12 В (Filter Drive).",
+  normal:"Вход RESO CV ← канал D: правый стик, горизонталь, momentary ±5 В <b>вокруг</b> ручки.",
+  range:"от спокойного до самовозбуждения; OTA линейна до ~1 В на BP (R25)",
+  doc:"02 A3a · 03 S5"},
+ // ---- row 3
+ {id:"bass",kind:"knob",label:"BASS",sec:"SATURATE",x:C[2],y:61,cls:"potv",status:"ok",stages:["bass"],
+  what:"Низкочастотный шельф ~120 Гц, ±12 дБ: вернуть или убрать тело после клипа. Дополняет TONE: тот крутит баланс верх/низ, BASS — абсолютный уровень низа.",
+  normal:"Только ручка, CV-входа нет.",range:"±12 дБ @ ~120 Гц",doc:"02 A3.5 · 03 S7"},
+ {id:"modef",kind:"sw",label:"MODE-F",sub:["LP","BP"],sec:"FILTER",x:78,y:59,status:"ok",stages:["vcf"],
+  what:"Выход фильтра: LP (выход U3, 12 дБ/окт) или BP (выход U2). Чисто аналоговый свитч, MCU его не видит.",
+  normal:"—",range:"LP / BP",doc:"02 A3a · 03 S5"},
+ {id:"route",kind:"sw",label:"ROUTE",sub:["pre","post"],sec:"FILTER",x:78,y:72.5,status:"ok",stages:["route"],
+  what:"Порядок блоков: <b>pre</b> — фильтр до ядра (свип решает, что искажается), <b>post</b> — после (классика, режем грязь). Единственный орган панели, который читает MCU: три SPDT DG333A переключаются под mute тем же автоматом, что и MODE — рампа вниз 30 мс → переключение → пауза 10 мс → рампа вверх.",
+  normal:"—",range:"pre / post",doc:"02 A3a, A7 · 03 S6"},
+ // ---- CV IN
+ {id:"cv_drive",kind:"jin",label:"DRIVE",blue:true,sec:"CV IN",x:C[0],y:86,status:"ok",q:["Q2"],stages:["drive"],ch:"A",rng:"0…+5",
+  what:"Вход CV с размыкателем. Через аттенювертер DRIVE.",normal:"← канал A: левый стик Y (rate), 0…+5 В. Тот же канал идёт на гнездо CV OUT Y.",range:"внешнее CV любое, через аттенювертер −1…+1",doc:"02 A5 · 03 S9.2"},
+ {id:"cv_bias",kind:"jin",label:"BIAS",blue:true,sec:"CV IN",x:C[1],y:86,status:"ok",q:["Q2"],stages:["core"],ch:"B",rng:"±5",
+  what:"Вход CV с размыкателем. Через аттенювертер BIAS.",normal:"← канал B: левый стик X (momentary), ±5 В. Тот же канал идёт на CV OUT X.",range:"внешнее CV любое, через аттенювертер",doc:"02 A5 · 03 S9.2"},
+ {id:"cv_hpf",kind:"jin",label:"HPF",sec:"CV IN",x:C[2],y:86,status:"ok",stages:["hpf"],ch:"—",rng:"",
+  what:"Вход CV с размыкателем. Суммируется с ручкой ×1.",normal:"Нормали нет (0 В).",range:"ручка + CV, линейно по герцам",doc:"03 S3, S9.2"},
+ {id:"cv_cutoff",kind:"jin",label:"CUTOFF",blue:true,sec:"CV IN",x:C[3],y:86,status:"ok",stages:["vcf"],ch:"C",rng:"0…+5",
+  what:"Вход CV с размыкателем. Суммируется с ручкой токами, 1 В/окт после подстройки TR_S.",normal:"← канал C: правый стик Y (rate), 0…+5 В = до пяти октав поверх ручки.",range:"±5 В ↔ ±5 октав",doc:"03 S5, S9.2"},
+ {id:"cv_level",kind:"jin",label:"LEVEL",sec:"CV IN",x:C[0],y:97,status:"ok",stages:["vca"],ch:"—",rng:"",
+  what:"Вход CV с размыкателем. Суммируется с ручкой ×1 в управление первым каскадом VCA.",normal:"Нормали нет (0 В).",range:"отрицательные значения отсекаются",doc:"03 S8, S9.2"},
+ {id:"cv_tone",kind:"jin",label:"TONE",sec:"CV IN",x:C[1],y:97,status:"ok",stages:["tone"],ch:"—",rng:"",
+  what:"Вход CV с размыкателем. Суммируется с ручкой ×1.",normal:"Нормали нет (0 В).",range:"—",doc:"03 S7, S9.2"},
+ {id:"cv_mix",kind:"jin",label:"MIX",blue:true,sec:"CV IN",x:C[2],y:97,status:"open",q:["Q9"],stages:["mix"],ch:"H",rng:"±5",
+  what:"Вход CV с размыкателем. Суммируется с ручкой ×1.",normal:"← канал H: колёсико пульта (CC#20), ±5 В, 64 = без сдвига.",range:"±5 В",doc:"03 S8, S9.1 · 05 §2.2"},
+ {id:"cv_reso",kind:"jin",label:"RESO",blue:true,sec:"CV IN",x:C[3],y:97,status:"ok",stages:["vcf"],ch:"D",rng:"±5",
+  what:"Вход CV с размыкателем. Суммируется с ручкой ×1 в ток OTA-демпфера.",normal:"← канал D: правый стик X (momentary), ±5 В вокруг ручки.",range:"±5 В",doc:"03 S5, S9.2"},
+ // ---- CV OUT
+ {id:"x_out",kind:"jout",label:"X",sec:"CV OUT",x:C[0],y:113.5,status:"ok",stages:[],ch:"B",rng:"±5",
+  what:"Жест пульта дальше в систему: <b>положение левого стика по горизонтали</b> (то, что модулирует BIAS). Центр стика = 0 В.",normal:"канал B ЦАП, тот же, что кормит нормаль BIAS",range:"±5 В, 1 кОм + клампы",doc:"02 A6.3, A6.4"},
+ {id:"y_out",kind:"jout",label:"Y",sec:"CV OUT",x:C[1],y:113.5,status:"open",q:["Q6"],stages:[],ch:"A",rng:"0…+5",
+  what:"<b>Накопленное значение DRIVE</b>, а не положение стика: отпущенный стик держит величину, толчок вверх её растит. По смыслу это «сколько сейчас DRIVE», отданное наружу.",normal:"канал A ЦАП, тот же, что кормит нормаль DRIVE",range:"0…+5 В",doc:"02 A6.3 · 03 S9.1"},
+ {id:"gate_out",kind:"jout",label:"GATE",sec:"CV OUT",x:C[2],y:113.5,status:"open",q:["Q7"],stages:[],ch:"E",rng:"0/+5",
+  what:"Кнопка Shutter пульта наружу: 0/+5 В, фронт ≈ 0,2 мс (RC на выходе ЦАП). При потере линка гейт отпускается. Внутри модуля сигнал используется только в GATE-режиме как опция принудительного открытия.",normal:"канал E ЦАП",range:"0 / +5 В",doc:"02 A6.4 · 03 S4.6, S9.1"},
+ {id:"usb",kind:"usb",label:"PULT · USB-C",sec:"LINK",x:C[3],y:113.5,status:"open",q:["Q4"],stages:[],
+  what:"Единственный разъём связи. Модуль — USB-host, пульт — USB-MIDI device; тот же кабель питает пульт (+5 В, ключ TPS2553 500 мА). VBUS включается только после детекта пульта на линиях CC (Rp 36k, окно 0,2…1,6 В) — в чужой компьютер модуль 5 В не подаст. Host-часть: STM32G431 + MAX3421E или RP2040 + TinyUSB — выбор на It-2 (D6).",
+  normal:"пропажа устройства либо тишина > 500 мс = линк потерян: оси держатся, GATE отпускается, ACT мигает",range:"USB 2.0 full-speed, кабель с линиями данных, 1,5–2 м",doc:"02 A6.1 · 03 S11 · 05 §4"},
+ // ---- audio
+ {id:"ain",kind:"jin",label:"AUDIO IN",sec:"AUDIO",x:C[1],y:124.5,status:"ok",stages:["in","buf"],ch:"",rng:"",
+  what:"Модульный уровень ±5 В (запас до ±10 В), Zin 100 кОм, буфер ×1, кламп к рельсам. Гнездо с размыкателем — контакт пригодится для индикации кабеля.",normal:"—",range:"±5 В ном.",doc:"02 A2 · 03 S2"},
+ {id:"aout",kind:"jout",label:"AUDIO OUT",sec:"AUDIO",x:C[2],y:124.5,status:"ok",stages:["out"],ch:"",rng:"",
+  what:"После двухкаскадного VCA и буфера ×2, 1 кОм последовательно, развязка по постоянному току. С резонансом размах доходит до ±10 В.",normal:"—",range:"±5 В ном.",doc:"02 A8 · 03 S8"},
+ // ---- LEDs & meta
+ {id:"act",kind:"led",label:"ACT",sec:"ИНДИКАЦИЯ",x:11,y:7.8,status:"open",q:["Q1","Q12"],stages:[],
+  what:"Активность: вспыхивает на MIDI-трафике и жестах. Без пульта мигает «нет линка» — то есть у модуля без пульта она мигает всегда.",normal:"—",range:"амбер",doc:"02 A6.2 · module/bsp.h"},
+ {id:"arm",kind:"led",label:"ARM",sec:"ИНДИКАЦИЯ",x:90.6,y:7.8,status:"conflict",q:["Q1"],stages:["vca"],
+  what:"Зеркало ARM (CC#64 с кнопки RTH пульта). ARM off = второй каскад VCA в нуле = тишина. Прошивка стартует в mute и ждёт снапшот пульта. <b>На панели нет органа, чтобы включить ARM</b>, и нет индикации режима SHAPER / RING / GATE.",normal:"—",range:"зелёный",doc:"02 A7 · module/main.c module_init()"},
+ {id:"title",kind:"meta",label:"IS MY · SYSTEM SUICIDE — No. 6",sec:"ШИЛЬДИК",x:50.8,y:9,status:"open",q:["Q10","Q5"],stages:[],
+  what:"Название и номер в серии. В <code>panel_module.svg</code>, в подвале инфографики и в <code>midi_map.h</code> до сих пор «No. 8» — историческая нумерация периода And My. Канонический слот — 6 (D12). Здесь написано 6.",normal:"—",range:"20 HP по рабочим документам, 14 HP по канону",doc:"README · D12 · SYSTEM_SUICIDE.md §6"}
+];
+
+/* ===================== DATA: PULT ===================== */
+const PULT=[
+ {id:"ls",kind:"stick",label:"Левый стик",x:105,y:150,status:"ok",
+  what:"<b>Вертикаль ↑ = DRIVE</b>, rate-режим: отклонение задаёт скорость изменения, отпустил — значение стоит (deadzone 5 %, экспо, полный ход ≈ 1,2 с; интегратор считает время, а не вызовы). <b>Горизонталь ↔ = BIAS</b>, momentary: ± вокруг центра, пружина возвращает к симметрии клипа.",
+  midi:"DRIVE: CC#17/49 (14 бит, накопленное 0…16383) · BIAS: CC#16/48 (8192 = центр)",
+  note:"При подаче питания по кабелю DRIVE стартует с нуля — то есть с пола. Значение живёт в RAM пульта.",doc:"05 §2.1 · pult/main.c · midi_map.h"},
+ {id:"rs",kind:"stick",label:"Правый стик",x:235,y:150,status:"ok",
+  what:"<b>Вертикаль ↑ = CUTOFF</b>, rate: «открыл и стоит», до пяти октав поверх ручки модуля. <b>Горизонталь ↔ = RESO</b>, momentary: ± вокруг ручки RESO модуля.",
+  midi:"CUTOFF: CC#18/50 · RESO: CC#19/51 (14 бит)",
+  note:"Правый стик в систему (CV OUT) не выходит — канал H занят колёсиком (Q6).",doc:"05 §2.1 · 02 A6.3"},
+ {id:"mode",kind:"slider",label:"Слайдер Cine / Normal / Sport",x:92,y:78,status:"conflict",q:["Q1"],
+  what:"<b>MODE = SHAPER / RING / GATE</b> — буквальное совпадение трёх позиций. Смена режима идёт через mute-автомат модуля (~70 мс). На модуле режим не показан и не переключается.",
+  midi:"CC#80: 0 / 64 / 127",doc:"05 §2.2 · 02 A7"},
+ {id:"rth",kind:"btn",label:"Кнопка RTH",x:248,y:78,status:"conflict",q:["Q1"],
+  what:"<b>ARM</b> — программный toggle. ARM off → второй каскад VCA в нуле (тишина). Это единственный способ включить звук модуля: без нажатия RTH модуль молчит.",
+  midi:"CC#64: 0 / 127 · LED на пульте и на модуле",doc:"05 §2.2 · module/main.c"},
+ {id:"fn",kind:"btn",label:"Кнопка Fn",x:290,y:222,status:"open",q:["Q8"],
+  what:"<b>LINK</b> — toggle «связи осей». Семантика с мая 2026 не определена: пульт шлёт CC#81, модуль запоминает бит и ничего с ним не делает, индикации нет.",
+  midi:"CC#81: 0 / 127",doc:"05 §2.2 · 02 §13 R4"},
+ {id:"shutter",kind:"btn",label:"Shutter / Record (плечо)",x:300,y:58,status:"open",q:["Q7"],
+  what:"<b>GATE</b> — momentary. Нажал — нота C2 on, отпустил — off. На модуле это гнездо CV OUT GATE (0/+5 В) и, в GATE-режиме, опция принудительного открытия гейта. В SHAPER и RING в звуке самого модуля кнопка ничего не меняет.",
+  midi:"Note C2 (36) on/off",doc:"05 §2.2 · 03 S4.6"},
+ {id:"dial",kind:"dial",label:"Колёсико гимбала (плечо)",x:40,y:58,status:"open",q:["Q9"],
+  what:"<b>Сдвиг MIX</b>: идёт на нормаль входа MIX CV, ±5 В, середина = без сдвига. Подпружинено ли колёсико у RC-N1 — проверить на разборе; если да, решить на It-1: momentary или rate.",
+  midi:"CC#20 (7 бит, 64 = центр)",doc:"05 §2.2 · 03 S9.1"},
+ {id:"power",kind:"btn",label:"Кнопка Power",x:50,y:222,status:"ok",
+  what:"Сервис: удержание при подключении кабеля — калибровка осей (прогнать по краям, Power ещё раз; центр усредняется); двойное нажатие — MIDI panic. Питания пульт сам не включает: он живёт, пока вставлен кабель.",
+  midi:"—",doc:"05 §2.2 · 02 C2"},
+ {id:"leds",kind:"leds",label:"4 LED (бывшие батарейные)",x:170,y:222,status:"ok",
+  what:"USB-ok · activity · ARM · сервис (калибровка, долгий простой). Батареи нет, индикатор заряда не нужен.",midi:"—",doc:"05 §2.2"},
+ {id:"pusb",kind:"usb",label:"USB-C (родное окно порта)",x:170,y:244,status:"ok",
+  what:"Единственный разъём: питание от VBUS модуля (~50–80 мА) и USB-MIDI. В компьютер пульт втыкается как обычный class-compliant контроллер — тот же маппинг, DAW пишет автоматизацию четырёх осей. Если родной разъём на убитой плате — мини-плата с гнездом в родное окно, без сверловки.",
+  midi:"Active Sensing 0xFE каждые 250 мс как heartbeat",doc:"05 §3 · 03 S11.2"},
+ {id:"holder",kind:"meta",label:"Держатель телефона",x:170,y:48,status:"open",q:["Q11"],
+  what:"Родной выдвижной держатель смартфона. В документах не упоминается: оставить как семиотику донора, снять или использовать (например, под шпаргалку управления) — не решено.",midi:"—",doc:"—"}
+];
+
+/* ===================== DATA: CHAIN ===================== */
+const CHAIN=[
+ {id:"in",name:"AUDIO IN",sub:"±5 В, Zin 100k"},
+ {id:"buf",name:"BUF",sub:"×1 · чистый отвод → MIX"},
+ {id:"hpf",name:"PRE-HPF",sub:"20 Гц…2 кГц · бас ↔ fuzz"},
+ {id:"drive",name:"INPUT DRIVE",sub:"сухой путь + OTA · ×1…×22"},
+ {route:true,items:[{id:"core",name:"MOSFET CORE",sub:"S1 → S2 · SHAPER / RING / GATE"},{id:"vcf",name:"VCF «Поливокс»",sub:"LP / BP · резонанс",cls:"vcf"}]},
+ {id:"tone",name:"TONE",sub:"tilt ~700 Гц"},
+ {id:"bass",name:"BASS",sub:"шельф ~120 Гц"},
+ {id:"mix",name:"MIX",sub:"dry / wet"},
+ {id:"vca",name:"VCA ×2",sub:"LEVEL · mute / ARM",cls:"vca"},
+ {id:"out",name:"AUDIO OUT",sub:"буфер ×2, 1k"}
+];
+
+/* ===================== DATA: QUESTIONS ===================== */
+const Q=[
+ {id:"Q1",sev:1,title:"ARM и MODE живут только на пульте — без пульта модуль молчит",
+  text:"Прошивка модуля стартует в mute и держит второй каскад VCA в нуле, пока пульт не пришлёт ARM (кнопка RTH). Режим SHAPER / RING / GATE задаётся только слайдером пульта. На панели модуля нет ни органа ARM, ни органа или индикации MODE. Это противоречит концепту (01 §8.3: «модуль может работать без пульта, управление с лицевой панели и внешних CV»), а для перформанса значит: отвалился кабель — и ничего не включить руками.",
+  where:"LED ARM · LED ACT · слайдер и RTH на пульте",
+  prop:"Добавить на панель кнопку ARM (toggle, с LED) с правилом «пульт и кнопка — последний выигрывает», либо правило в прошивке «нет линка → ARM on». Для MODE — либо три LED, либо панельный свитч, который пульт перекрывает. Любой вариант — плюс 1–2 органа на 20 HP; место есть в колонке MODULATION под LEVEL/TONE."},
+ {id:"Q2",sev:2,title:"DRIVE и BIAS без пульта не регулируются",
+  text:"По решению D2 ручки DRIVE и BIAS — аттенюверторы над жестом стика, собственной базы у них нет. Без пульта и без внешнего CV DRIVE стоит на полу (−27 дБ, ядро на границе клипа), BIAS — в точке сервы; крутить нечего. С пультом левая половина хода DRIVE ничего не делает (сигнал униполярный).",
+  where:"ручки DRIVE, BIAS · гнёзда DRIVE, BIAS",
+  prop:"Самый дешёвый вариант — в прошивке: при потере линка каналы A и B выставляются в +5 В, и аттенювертер превращается в обычную ручку (DRIVE 0…макс на правой половине, BIAS ±5 В на всём ходу). Панель не меняется. Альтернатива — сдвоенные ручки «база + глубина» или два лишних потенциометра."},
+ {id:"Q3",sev:2,title:"Педальный формат: новый тезис, не разобран",
+  text:"Правка 02 §0 от 2026-12-09: «педаль эффектов в модуле еврорек или гитарного формата». Канон (03_pedals/README, D12): Is My — только Eurorack, pedal SKU есть у Last Day и Last Night. Педаль меняет питание (нужны ±12 В из DC), уровни (инструмент вместо ±5 В), гнёзда, даёт ножные ARM/GATE, ставит под вопрос 8 CV-входов.",
+  where:"раздел 05 этой страницы",
+  prop:"Решить отдельным decisions-документом: (а) только Eurorack, как в каноне; (б) две версии, как у финализаторов; (в) педаль вместо модуля. До решения панель рисуем под Eurorack 20 HP."},
+ {id:"Q4",sev:2,title:"«Управлять другими синтезаторами по MIDI» — сейчас некуда",
+  text:"Та же правка §0 добавляет: «возможность изменять параметры других синтезаторов, принимающих MIDI». Пульт — USB-MIDI device и видит ровно одного хоста: либо модуль, либо компьютер. У модуля MIDI-выхода нет; в систему жест выходит только через CV OUT X / Y / GATE.",
+  where:"USB-C на модуле",
+  prop:"Три варианта, все влияют на панель: (а) TRS MIDI OUT 3,5 мм на модуле — модуль ретранслирует поток пульта (UART TX + два резистора, +1 гнездо); (б) второе гнездо USB-C «к компьютеру», модуль как device: ретрансляция в DAW и приём CC из DAW (прошивка уже оставляет CC#7/74 под это); (в) ничего не добавлять, хаб — только CV. Рекомендую (а): дёшево и совместимо с любым синтезатором."},
+ {id:"Q5",sev:2,title:"Ширина 14 HP (канон, D12) против 20 HP (рабочие документы, svg)",
+  text:"На 14 HP (71,1 мм) не встают 9 ручек, 2 свитча и 13 гнёзд в текущей сетке 21,5 мм. Расхождение отмечено в README и не закрыто ни на main, ни на ветке.",
+  where:"вся панель",
+  prop:"Зафиксировать 20 HP decisions-документом с пересчётом HP-бюджета серии (D12 считал +6 HP, станет +12 относительно старых 6 HP). Если 14 HP принципиальны — резать: CV-входы LEVEL/TONE/HPF и ручку BASS под первый нож."},
+ {id:"Q6",sev:3,title:"CV OUT Y — это накопленный DRIVE, а правый стик наружу не выходит",
+  text:"Выход Y кормится тем же каналом A, что и нормаль DRIVE: это не положение стика, а величина, которую стик накопил (0…+5 В). Правый стик (CUTOFF/RESO) в систему не идёт — канал H отдан колёсику. В 05 §4.2 раньше канал H назывался кандидатом на выход правого стика.",
+  where:"гнёзда X, Y",
+  prop:"Подписать на панели честно: «Y = DRIVE». Решить, нужен ли четвёртый выход (правый стик) — тогда либо ЦАП на 8 каналов не хватит (все заняты), либо колёсико уходит в MIDI-only."},
+ {id:"Q7",sev:3,title:"Кнопка GATE в SHAPER и RING ничего не делает со звуком модуля",
+  text:"Shutter → нота C2 → гнездо CV OUT GATE и опция принудительного открытия гейта только в GATE-режиме. Концепт обещал «нажатие = GATE trigger» и «звук появляется только при взаимодействии с пультом».",
+  where:"гнездо GATE · Shutter на пульте",
+  prop:"Определить: GATE = momentary un-mute второго каскада VCA во всех режимах (ARM держит, GATE пробивает) — это бесплатно в прошивке и делает кнопку игровой."},
+ {id:"Q8",sev:3,title:"LINK (Fn): кнопка есть, смысла нет",
+  text:"«Связь осей» (независимо / синхронно) не определена с мая. Пульт шлёт CC#81, модуль запоминает бит и не использует, индикации нет (R4).",
+  where:"Fn на пульте",
+  prop:"Либо дать смысл (например: LINK = правый стик дублирует левый, или LINK = заморозить rate-оси), либо освободить кнопку под ARM-подтверждение/панику и убрать CC#81."},
+ {id:"Q9",sev:3,title:"Колёсико: подпружинено ли, momentary или rate",
+  text:"От механики колёсика RC-N1 зависит, как работает сдвиг MIX: держится или возвращается. Запланировано проверить на разборе (R18, It-1).",
+  where:"ручка MIX · гнездо MIX · колёсико",
+  prop:"Ничего не решать до разбора; в макете MIX подписан как «ручка + колёсико ±5 В»."},
+ {id:"Q10",sev:3,title:"Шильдик «No. 8» вместо слота 6",
+  text:"panel_module.svg, подвал 06_tutorial_infographic.html и midi_map.h подписаны «System Suicide 8» — историческая нумерация периода And My. Канонический слот — 6 (D12).",
+  where:"шильдик",
+  prop:"Поправить в трёх местах одним коммитом."},
+ {id:"Q11",sev:3,title:"Держатель телефона на RC-N1",
+  text:"Родной выдвижной держатель в документах не упоминается: оставить, снять или использовать.",
+  where:"пульт",
+  prop:"Оставить до It-7; решить по весу и балансу вместе с батареей-балластом (05 §3)."},
+ {id:"Q12",sev:3,title:"ACT мигает «нет пульта» — постоянно, если пульта нет",
+  text:"Если модуль осознанно используется без пульта (Q1), индикация «нет линка» становится шумом.",
+  where:"LED ACT",
+  prop:"Мигать только первые ~10 с после потери линка, дальше гореть тускло."},
+ {id:"Q13",sev:1,title:"Папка на main отстаёт от ветки на 8 коммитов",
+  text:"main/03_pedals/03_is_my — снапшот ветки на 051f6c7 (2026-10-19) плюс правка 02 §0 от 2026-12-09. Ветка claude/jolly-gates-KxAP2 с тех пор: видео убрано (R13 закрыт), фильтр и VCA переведены на заводские схемы «Поливокса», этап 0 выполнен (прошивка E1–E5, E18; схемы E6–E18; документы C1–C8; svg), собран список закупки 08. Правка §0 на main говорит про USB-C там, где ветка уже переписала §0 целиком; два новых тезиса (педаль, MIDI наружу) — Q3 и Q4.",
+  where:"репозиторий",
+  prop:"Перенести is_my/ с ветки в папку байт в байт (как при сборке монорепо), поверх вернуть два тезиса из правки 09.12 как явные вопросы в 02 §13 (R26, R27) и работать дальше на main."}
+];
+
+/* ===================== RENDER HELPERS ===================== */
+const svgNS="http://www.w3.org/2000/svg";
+function el(tag,attrs,children){const e=document.createElementNS(svgNS,tag);for(const k in attrs||{})e.setAttribute(k,attrs[k]);(children||[]).forEach(c=>e.appendChild(typeof c==="string"?document.createTextNode(c):c));return e;}
+function txt(x,y,s,attrs){return el("text",Object.assign({x,y,"text-anchor":"middle"},attrs||{}),[s]);}
+const Qmap=Object.fromEntries(Q.map(q=>[q.id,q]));
+const stat={ok:["ok","сходится"],open:["open","открытый вопрос"],conflict:["conflict","расходится"]};
+
+/* ===================== MODULE SVG ===================== */
+function renderModule(){
+ const svg=el("svg",{viewBox:`0 0 ${MOD_W} ${MOD_H}`,"font-family":"Helvetica, Arial, sans-serif"});
+ const defs=el("defs");
+ defs.innerHTML=`
+  <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#211d19"/><stop offset=".5" stop-color="#1a1714"/><stop offset="1" stop-color="#100e0c"/></linearGradient>
+  <radialGradient id="kg" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#3a342e"/><stop offset="1" stop-color="#171411"/></radialGradient>
+  <radialGradient id="kv" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#42332a"/><stop offset="1" stop-color="#1c1310"/></radialGradient>
+  <radialGradient id="kf" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#2c3a42"/><stop offset="1" stop-color="#101a1f"/></radialGradient>
+  <radialGradient id="la" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd27a"/><stop offset=".5" stop-color="#e0a23a"/><stop offset="1" stop-color="#7a5410"/></radialGradient>
+  <radialGradient id="lg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#b6f5c4"/><stop offset=".5" stop-color="#4fbf6a"/><stop offset="1" stop-color="#16602c"/></radialGradient>`;
+ svg.appendChild(defs);
+ svg.appendChild(el("rect",{x:0,y:0,width:MOD_W,height:MOD_H,rx:1.2,fill:"url(#sheen)",stroke:"#000","stroke-width":.4}));
+ svg.appendChild(el("rect",{x:1.2,y:1.2,width:MOD_W-2.4,height:MOD_H-2.4,rx:.8,fill:"none",stroke:"#37312b","stroke-width":.25}));
+ [[7.5,3.2],[94.1,3.2],[7.5,125.3],[94.1,125.3]].forEach(([x,y])=>svg.appendChild(el("rect",{x:x-2.5,y:y-1.6,width:5,height:3.2,rx:1.6,fill:"#0a0908",stroke:"#3a342e","stroke-width":.2})));
+ // headers / dividers
+ svg.appendChild(el("line",{x1:4,y1:15.5,x2:97.6,y2:15.5,stroke:"#37312b","stroke-width":.3}));
+ svg.appendChild(txt(28.7,17.6,"MODULATION",{"font-size":1.8,"letter-spacing":.6,fill:"#6f685f"}));
+ svg.appendChild(txt(61,17.6,"SATURATE",{"font-size":1.8,"letter-spacing":.6,fill:"#a07a5c"}));
+ svg.appendChild(txt(82.5,17.6,"FILTER",{"font-size":1.8,"letter-spacing":.6,fill:"#6f9aa8"}));
+ svg.appendChild(el("line",{x1:50.5,y1:20,x2:50.5,y2:99,stroke:"#2a2521","stroke-width":.25,"stroke-dasharray":"1.2 1.2"}));
+ svg.appendChild(el("line",{x1:71.5,y1:20,x2:71.5,y2:99,stroke:"#2a2521","stroke-width":.25,"stroke-dasharray":"1.2 1.2"}));
+ svg.appendChild(el("line",{x1:4,y1:78,x2:68,y2:78,stroke:"#37312b","stroke-width":.3}));
+ svg.appendChild(txt(4.5,81,"CV IN · attenuverted: DRIVE BIAS · синие ◂ пульт",{"text-anchor":"start","font-size":1.7,"letter-spacing":.4,fill:"#6f685f"}));
+ svg.appendChild(el("line",{x1:4,y1:106,x2:97.6,y2:106,stroke:"#37312b","stroke-width":.3}));
+ svg.appendChild(txt(4.5,109,"CV OUT · левый стик: X ±5V · Y = DRIVE 0…+5V · GATE",{"text-anchor":"start","font-size":1.7,"letter-spacing":.4,fill:"#6f685f"}));
+ svg.appendChild(el("line",{x1:4,y1:121,x2:97.6,y2:121,stroke:"#2a2521","stroke-width":.25}));
+ // layers (below controls for lines, above for labels)
+ const Lnorm=el("g",{id:"layer-normals",class:"layer"});
+ const Lrng=el("g",{id:"layer-ranges",class:"layer off"});
+ const Ldac=el("g",{id:"layer-dac",class:"layer off"});
+ const Lq=el("g",{id:"layer-q",class:"layer"});
+ svg.appendChild(Lnorm);
+ const G=el("g");svg.appendChild(G);
+ svg.appendChild(Lrng);svg.appendChild(Ldac);svg.appendChild(Lq);
+ // normals: from USB to blue jacks
+ const usb=MOD.find(m=>m.id==="usb");
+ MOD.filter(m=>m.kind==="jin"&&m.blue).forEach(j=>{
+   const d=`M${usb.x-5},${usb.y-1.9} L${usb.x-5},${j.y+(j.y>90?7.6:6.6)} L${j.x},${j.y+(j.y>90?7.6:6.6)} L${j.x},${j.y+3.6}`;
+   Lnorm.appendChild(el("path",{d,fill:"none",stroke:"#7fa3b0","stroke-width":.3,"stroke-dasharray":"1 .8",opacity:.75}));
+ });
+ Lnorm.appendChild(txt(49,105.2,"синие гнёзда без кабеля → пульт",{"font-size":1.3,fill:"#7fa3b0","text-anchor":"end",opacity:.9}));
+ // controls
+ MOD.forEach(m=>{
+   const g=el("g",{class:"ctl","data-id":m.id});
+   const col=m.sec==="FILTER"?"#bfe3ee":m.sec==="SATURATE"?"#e8c9a8":"#d9d4cc";
+   if(m.kind==="att"||m.kind==="base"||m.kind==="knob"){
+     const grad=m.cls==="potv"?"url(#kv)":m.cls==="potf"?"url(#kf)":"url(#kg)";
+     const strk=m.cls==="potv"?"#6b5240":m.cls==="potf"?"#3f6675":"#4a433d";
+     const ptr=m.cls==="potv"?"#e8c9a8":m.cls==="potf"?"#bfe3ee":"#d9d4cc";
+     g.appendChild(txt(m.x,m.y-6.6,m.label,{"font-size":2.3,"font-weight":600,fill:col}));
+     g.appendChild(el("circle",{cx:m.x,cy:m.y,r:6.6,fill:"#0c0a09"}));
+     g.appendChild(el("circle",{cx:m.x,cy:m.y,r:5.8,fill:grad,stroke:strk,"stroke-width":.3}));
+     const ang=m.kind==="att"?0:-120;const a=(ang-90)*Math.PI/180;
+     g.appendChild(el("line",{x1:m.x,y1:m.y,x2:m.x+4.6*Math.cos(a),y2:m.y+4.6*Math.sin(a),stroke:ptr,"stroke-width":.9,"stroke-linecap":"round"}));
+     g.appendChild(el("circle",{cx:m.x,cy:m.y,r:.7,fill:"#0c0a09"}));
+     if(m.kind==="att"){g.appendChild(txt(m.x-7.7,m.y+6.9,"−",{"font-size":1.9,fill:"#8a837a"}));g.appendChild(txt(m.x+7.7,m.y+6.9,"+",{"font-size":1.9,fill:"#8a837a"}));}
+     g.appendChild(el("circle",{class:"hit",cx:m.x,cy:m.y,r:7.6}));
+   } else if(m.kind==="sw"){
+     g.appendChild(txt(m.x,m.y-5.5,m.label,{"font-size":1.7,fill:"#6f9aa8"}));
+     g.appendChild(el("rect",{x:m.x-1.9,y:m.y-3.6,width:3.8,height:7.2,rx:1.6,fill:"#0c0a09",stroke:"#4a433d","stroke-width":.3}));
+     g.appendChild(el("circle",{cx:m.x,cy:m.y-1.7,r:1.55,fill:"#b9b2a6",stroke:"#5c574f","stroke-width":.2}));
+     g.appendChild(txt(m.x+4,m.y-2,m.sub[0],{"text-anchor":"start","font-size":1.5,fill:"#9fb8c2"}));
+     g.appendChild(txt(m.x+4,m.y+2.5,m.sub[1],{"text-anchor":"start","font-size":1.5,fill:"#6a7d84"}));
+     g.appendChild(el("rect",{class:"hit",x:m.x-3,y:m.y-6.5,width:12,height:12,rx:1}));
+   } else if(m.kind==="jin"||m.kind==="jout"){
+     g.appendChild(el("circle",{cx:m.x,cy:m.y,r:3.5,fill:"#0c0a09"}));
+     g.appendChild(el("circle",{cx:m.x,cy:m.y,r:3.3,fill:"#b9b2a6",stroke:"#5c574f","stroke-width":.2}));
+     g.appendChild(el("circle",{cx:m.x,cy:m.y,r:2.4,fill:"#15120f"}));
+     g.appendChild(el("circle",{cx:m.x,cy:m.y,r:1.1,fill:"#000"}));
+     if(m.sec==="AUDIO"){
+       if(m.id==="ain") g.appendChild(txt(m.x-10.5,m.y+1.1,"AUDIO IN ▸",{"font-size":1.4,fill:"#8a837a"}));
+       else {g.appendChild(el("rect",{x:45.5,y:123,width:10,height:2.5,rx:.5,fill:"#cfc9bf"}));g.appendChild(txt(50.5,124.85,"AUDIO OUT",{"font-size":1.5,"font-weight":700,fill:"#14110f"}));}
+     } else if(m.kind==="jout"){
+       g.appendChild(txt(m.x,m.y+5.1,m.label,{"font-size":2,"font-weight":600,fill:"#d9d4cc"}));
+     } else {
+       g.appendChild(txt(m.x,m.y+5,m.label,{"font-size":1.4,fill:m.blue?"#7fa3b0":"#8a837a"}));
+     }
+     g.appendChild(el("circle",{class:"hit",cx:m.x,cy:m.y,r:4.3}));
+     if(m.rng){Lrng.appendChild(txt(m.x,m.y-4.3,m.rng,{"font-size":1.25,fill:"#e0a23a"}));}
+     if(m.ch&&m.ch!=="—"){Ldac.appendChild(txt(m.x+4.2,m.y-2.6,m.ch,{"font-size":1.4,"font-weight":700,fill:"#ffd27a"}));}
+   } else if(m.kind==="usb"){
+     g.appendChild(el("rect",{x:m.x-4.8,y:m.y-1.9,width:9.6,height:3.8,rx:1.9,fill:"#0a0908",stroke:"#7fa3b0","stroke-width":.35}));
+     g.appendChild(el("rect",{x:m.x-3.3,y:m.y-.9,width:6.6,height:1.8,rx:.9,fill:"#15120f",stroke:"#46403a","stroke-width":.2}));
+     g.appendChild(txt(m.x,m.y+5.1,"PULT · USB-C",{"font-size":1.4,fill:"#7fa3b0"}));
+     g.appendChild(el("rect",{class:"hit",x:m.x-6,y:m.y-3.2,width:12,height:6.4,rx:2}));
+   } else if(m.kind==="led"){
+     g.appendChild(el("circle",{cx:m.x,cy:m.y,r:1.7,fill:m.id==="act"?"url(#la)":"url(#lg)"}));
+     g.appendChild(txt(m.x,m.y+4.8,m.label,{"font-size":1.5,fill:"#8a837a"}));
+     g.appendChild(el("circle",{class:"hit",cx:m.x,cy:m.y+1,r:3.6}));
+   } else if(m.kind==="meta"){
+     g.appendChild(txt(50.8,9,"IS MY",{"font-size":6,"font-weight":700,"letter-spacing":2,fill:"#e6e1d8"}));
+     g.appendChild(txt(50.8,12.6,"SYSTEM SUICIDE — No. 6",{"font-size":1.8,"letter-spacing":.9,fill:"#8a837a"}));
+     g.appendChild(el("rect",{class:"hit",x:30,y:3,width:41.6,height:11,rx:1}));
+   }
+   G.appendChild(g);
+   // question badges
+   if(m.q&&m.q.length){
+     const sev=Math.min(...m.q.map(id=>Qmap[id].sev));
+     const bx=m.kind==="meta"?71:m.kind==="usb"?m.x+6:m.kind==="led"?m.x+(m.id==="act"?3.2:-3.2):m.x+(m.kind==="sw"?8:(m.kind==="jin"||m.kind==="jout")?3.4:5.6);
+     const by=m.kind==="meta"?6:m.kind==="led"?m.y-2.6:m.y-(m.kind==="sw"?5.5:(m.kind==="jin"||m.kind==="jout")?3.4:5.6);
+     const b=el("g",{class:"badge"});
+     b.appendChild(el("circle",{cx:bx,cy:by,r:1.7,fill:sev===1?"#d9534f":sev===2?"#e0a23a":"#6f685f",stroke:"#000","stroke-width":.2}));
+     b.appendChild(txt(bx,by+.65,"?",{"font-size":2.1,"font-weight":700,fill:"#14110f"}));
+     Lq.appendChild(b);
+   }
+ });
+ // width marker (Q5) at top-left
+ const w=el("g",{class:"badge"});w.appendChild(txt(4.5,19.2,"20 HP",{"text-anchor":"start","font-size":1.4,fill:"#e0a23a"}));Lq.appendChild(w);
+ document.getElementById("modsvg").appendChild(svg);
+}
+
+/* ===================== PULT SVG ===================== */
+function renderPult(){
+ const svg=el("svg",{viewBox:"0 0 340 292","font-family":"Helvetica, Arial, sans-serif"});
+ // shoulders / top edge
+ svg.appendChild(el("rect",{x:28,y:44,width:284,height:24,rx:10,fill:"#15120f",stroke:"#2a2521"}));
+ svg.appendChild(txt(170,41,"верхняя кромка (плечи)",{"font-size":7,fill:"#6f685f"}));
+ // body
+ svg.appendChild(el("rect",{x:20,y:60,width:300,height:184,rx:26,fill:"#1a1714",stroke:"#000"}));
+ svg.appendChild(el("rect",{x:24,y:64,width:292,height:176,rx:23,fill:"none",stroke:"#37312b","stroke-width":.8}));
+ svg.appendChild(txt(300,262,"нижняя кромка",{"font-size":7,fill:"#6f685f","text-anchor":"end"}));
+ const G=el("g");svg.appendChild(G);const Lq=el("g");svg.appendChild(Lq);
+ PULT.forEach(p=>{
+   const g=el("g",{class:"ctl","data-id":p.id});
+   if(p.kind==="stick"){
+     g.appendChild(el("circle",{cx:p.x,cy:p.y,r:42,fill:"#14110f",stroke:"#46403a"}));
+     g.appendChild(el("circle",{cx:p.x,cy:p.y,r:17,fill:"#2a2521",stroke:"#5c574f"}));
+     g.appendChild(el("circle",{cx:p.x,cy:p.y,r:5,fill:"#0c0a09"}));
+     // arrows
+     g.appendChild(el("line",{x1:p.x,y1:p.y-20,x2:p.x,y2:p.y-33,stroke:"#e0a23a","stroke-width":1.4}));
+     g.appendChild(el("polygon",{points:`${p.x-4},${p.y-31} ${p.x},${p.y-39} ${p.x+4},${p.y-31}`,fill:"#e0a23a"}));
+     g.appendChild(el("line",{x1:p.x-20,y1:p.y,x2:p.x-33,y2:p.y,stroke:"#7fa3b0","stroke-width":1.4}));
+     g.appendChild(el("polygon",{points:`${p.x-31},${p.y-4} ${p.x-39},${p.y} ${p.x-31},${p.y+4}`,fill:"#7fa3b0"}));
+     g.appendChild(el("line",{x1:p.x+20,y1:p.y,x2:p.x+33,y2:p.y,stroke:"#7fa3b0","stroke-width":1.4}));
+     g.appendChild(el("polygon",{points:`${p.x+31},${p.y-4} ${p.x+39},${p.y} ${p.x+31},${p.y+4}`,fill:"#7fa3b0"}));
+     const isL=p.id==="ls";
+     g.appendChild(txt(p.x,p.y+56,isL?"↑ DRIVE · rate":"↑ CUTOFF · rate",{"font-size":8,fill:"#e0a23a","font-weight":600}));
+     g.appendChild(txt(p.x,p.y+66,isL?"↔ BIAS · momentary":"↔ RESO · momentary",{"font-size":8,fill:"#7fa3b0","font-weight":600}));
+     g.appendChild(el("circle",{class:"hit",cx:p.x,cy:p.y,r:44}));
+   } else if(p.kind==="slider"){
+     g.appendChild(el("rect",{x:p.x-22,y:p.y-5,width:44,height:10,rx:5,fill:"#0c0a09",stroke:"#4a433d","stroke-width":.8}));
+     g.appendChild(el("rect",{x:p.x-20,y:p.y-3.5,width:12,height:7,rx:3.5,fill:"#b9b2a6"}));
+     g.appendChild(txt(p.x-22,p.y-9,"C · N · S  →  SHAPER · RING · GATE",{"font-size":6.5,fill:"#8a837a","text-anchor":"start"}));
+     g.appendChild(txt(p.x,p.y+14,"MODE",{"font-size":7.5,fill:"#e8e2d6","font-weight":600}));
+     g.appendChild(el("rect",{class:"hit",x:p.x-26,y:p.y-16,width:52,height:34,rx:4}));
+   } else if(p.kind==="btn"){
+     g.appendChild(el("circle",{cx:p.x,cy:p.y,r:7,fill:"#0c0a09",stroke:"#4a433d","stroke-width":.8}));
+     const lab={rth:"RTH → ARM",fn:"Fn → LINK",shutter:"Shutter → GATE",power:"Power → сервис"}[p.id];
+     g.appendChild(txt(p.x,p.y+(p.id==="shutter"?-11:15),lab,{"font-size":7.5,fill:"#e8e2d6","font-weight":600}));
+     g.appendChild(el("circle",{class:"hit",cx:p.x,cy:p.y,r:10}));
+   } else if(p.kind==="dial"){
+     g.appendChild(el("rect",{x:p.x-13,y:p.y-5,width:26,height:10,rx:5,fill:"#0c0a09",stroke:"#4a433d","stroke-width":.8}));
+     [-8,-4,0,4,8].forEach(d=>g.appendChild(el("line",{x1:p.x+d,y1:p.y-3,x2:p.x+d,y2:p.y+3,stroke:"#3a342e","stroke-width":.8})));
+     g.appendChild(txt(p.x,p.y-11,"колёсико → MIX",{"font-size":7.5,fill:"#e8e2d6","font-weight":600}));
+     g.appendChild(el("rect",{class:"hit",x:p.x-16,y:p.y-9,width:32,height:18,rx:4}));
+   } else if(p.kind==="leds"){
+     [0,1,2,3].forEach(i=>g.appendChild(el("rect",{x:p.x-14+i*8,y:p.y-3,width:5,height:6,rx:1,fill:["#4fbf6a","#e0a23a","#4fbf6a","#3a342e"][i]})));
+     g.appendChild(txt(p.x,p.y+15,"USB · ACT · ARM · сервис",{"font-size":6.5,fill:"#8a837a"}));
+     g.appendChild(el("rect",{class:"hit",x:p.x-18,y:p.y-8,width:36,height:16,rx:3}));
+   } else if(p.kind==="usb"){
+     g.appendChild(el("rect",{x:p.x-15,y:p.y-4.5,width:30,height:9,rx:4.5,fill:"#0a0908",stroke:"#7fa3b0"}));
+     g.appendChild(txt(p.x,p.y+16,"USB-C: данные + питание · единственный разъём",{"font-size":6.5,fill:"#7fa3b0"}));
+     g.appendChild(el("rect",{class:"hit",x:p.x-18,y:p.y-8,width:36,height:16,rx:4}));
+   } else if(p.kind==="meta"){
+     g.appendChild(el("rect",{x:p.x-40,y:p.y-14,width:80,height:30,rx:6,fill:"#0f0d0b",stroke:"#2a2521"}));
+     g.appendChild(txt(p.x,p.y+3,"держатель телефона",{"font-size":6.5,fill:"#6f685f"}));
+     g.appendChild(el("rect",{class:"hit",x:p.x-40,y:p.y-14,width:80,height:30,rx:6}));
+   }
+   G.appendChild(g);
+   if(p.q&&p.q.length){
+     const sev=Math.min(...p.q.map(id=>Qmap[id].sev));
+     const off={stick:[30,-30],meta:[36,-10],slider:[28,2],dial:[16,8],btn:[12,-8]}; let [ox,oy]=off[p.kind]||[12,-8]; if(p.id==="shutter"){ox=11;oy=9;} const bx=p.x+ox, by=p.y+oy;
+     const b=el("g",{class:"badge"});
+     b.appendChild(el("circle",{cx:bx,cy:by,r:5.5,fill:sev===1?"#d9534f":sev===2?"#e0a23a":"#6f685f",stroke:"#000","stroke-width":.6}));
+     b.appendChild(txt(bx,by+2.3,"?",{"font-size":7,"font-weight":700,fill:"#14110f"}));
+     Lq.appendChild(b);
+   }
+ });
+ document.getElementById("pultsvg").appendChild(svg);
+}
+
+/* ===================== PEDAL SKETCH ===================== */
+function renderPedal(){
+ const svg=el("svg",{viewBox:"0 0 360 300","font-family":"Helvetica, Arial, sans-serif"});
+ svg.appendChild(txt(180,14,"корпус ~190 × 120 мм (1590DD-класс), вид сверху, не в масштабе",{"font-size":7,fill:"#6f685f"}));
+ svg.appendChild(el("rect",{x:30,y:22,width:300,height:250,rx:8,fill:"#1a1714",stroke:"#000"}));
+ svg.appendChild(el("rect",{x:34,y:26,width:292,height:242,rx:6,fill:"none",stroke:"#37312b","stroke-width":.8}));
+ // top edge jacks: 11 cv + usb + dc
+ const cvs=["DRV","BIAS","CUT","RESO","HPF","MIX","LVL","TONE","X","Y","GATE"];
+ cvs.forEach((n,i)=>{const x=46+i*22;svg.appendChild(el("circle",{cx:x,cy:40,r:5,fill:"#b9b2a6",stroke:"#5c574f"}));svg.appendChild(el("circle",{cx:x,cy:40,r:2.2,fill:"#000"}));svg.appendChild(txt(x,52,n,{"font-size":5,fill:i>=8?"#d9d4cc":i<4?"#7fa3b0":"#8a837a"}));});
+ svg.appendChild(el("rect",{x:292,y:35,width:14,height:7,rx:3.5,fill:"#0a0908",stroke:"#7fa3b0"}));svg.appendChild(txt(299,52,"USB-C",{"font-size":5,fill:"#7fa3b0"}));
+ svg.appendChild(el("circle",{cx:318,cy:40,r:5,fill:"#0a0908",stroke:"#e0a23a"}));svg.appendChild(txt(318,52,"12V DC",{"font-size":5,fill:"#e0a23a"}));
+ svg.appendChild(txt(180,61,"8 CV in + 3 CV out на верхней кромке — тесно даже на 1590DD; для педали их пришлось бы резать",{"font-size":5.5,fill:"#c96a4a"}));
+ // knobs: 3 groups
+ const kn=[["DRIVE",60,90,"#d9d4cc"],["BIAS",100,90,"#d9d4cc"],["LEVEL",60,135,"#d9d4cc"],["TONE",100,135,"#d9d4cc"],
+           ["HPF",160,90,"#e8c9a8"],["MIX",200,90,"#e8c9a8"],["BASS",180,135,"#e8c9a8"],
+           ["CUTOFF",262,90,"#bfe3ee"],["RESO",302,90,"#bfe3ee"]];
+ kn.forEach(([n,x,y,c])=>{svg.appendChild(el("circle",{cx:x,cy:y,r:13,fill:"#0c0a09"}));svg.appendChild(el("circle",{cx:x,cy:y,r:11.5,fill:"url(#kg2)",stroke:"#4a433d","stroke-width":.6}));svg.appendChild(el("line",{x1:x,y1:y,x2:x-6,y2:y-8.5,stroke:c,"stroke-width":1.6,"stroke-linecap":"round"}));svg.appendChild(txt(x,y-16,n,{"font-size":6,"font-weight":600,fill:c}));});
+ const defs=el("defs");defs.innerHTML='<radialGradient id="kg2" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#3a342e"/><stop offset="1" stop-color="#171411"/></radialGradient>';svg.appendChild(defs);
+ // switches
+ [["LP/BP",262,135],["pre/post",302,135],["inst/line",120,180]].forEach(([n,x,y])=>{svg.appendChild(el("rect",{x:x-4,y:y-8,width:8,height:16,rx:3.5,fill:"#0c0a09",stroke:"#4a433d","stroke-width":.6}));svg.appendChild(el("circle",{cx:x,cy:y-4,r:3,fill:"#b9b2a6"}));svg.appendChild(txt(x,y+16,n,{"font-size":5.5,fill:n==="inst/line"?"#e0a23a":"#9fb8c2"}));});
+ // mode LEDs
+ ["SHAPER","RING","GATE"].forEach((n,i)=>{svg.appendChild(el("circle",{cx:160+i*30,cy:178,r:3.5,fill:i===0?"url(#la2)":"#2a2521"}));svg.appendChild(txt(160+i*30,190,n,{"font-size":5,fill:"#8a837a"}));});
+ const d2=el("defs");d2.innerHTML='<radialGradient id="la2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd27a"/><stop offset=".5" stop-color="#e0a23a"/><stop offset="1" stop-color="#7a5410"/></radialGradient>';svg.appendChild(d2);
+ svg.appendChild(txt(205,164,"MODE: три LED + кнопка (пульт перекрывает) — закрывает Q1",{"font-size":5.5,fill:"#e0a23a"}));
+ svg.appendChild(el("circle",{cx:252,cy:178,r:5,fill:"#0c0a09",stroke:"#4a433d"}));svg.appendChild(txt(252,190,"кнопка",{"font-size":5,fill:"#8a837a"}));
+ // footswitches
+ [["ARM · фиксируемый",90,232],["GATE · моментальный",270,232]].forEach(([n,x,y])=>{svg.appendChild(el("circle",{cx:x,cy:y,r:16,fill:"#0c0a09",stroke:"#5c574f","stroke-width":1}));svg.appendChild(el("circle",{cx:x,cy:y,r:9,fill:"#b9b2a6",stroke:"#000"}));svg.appendChild(txt(x,y+27,n,{"font-size":6,fill:"#e8e2d6","font-weight":600}));});
+ svg.appendChild(el("circle",{cx:118,cy:232,r:3.5,fill:"url(#lg2)"}));svg.appendChild(txt(118,243,"ARM",{"font-size":5,fill:"#8a837a"}));
+ const d3=el("defs");d3.innerHTML='<radialGradient id="lg2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#b6f5c4"/><stop offset=".5" stop-color="#4fbf6a"/><stop offset="1" stop-color="#16602c"/></radialGradient>';svg.appendChild(d3);
+ // side jacks
+ svg.appendChild(el("circle",{cx:30,cy:150,r:7,fill:"#b9b2a6",stroke:"#5c574f"}));svg.appendChild(el("circle",{cx:30,cy:150,r:3,fill:"#000"}));svg.appendChild(txt(14,153,"IN",{"font-size":6,fill:"#8a837a"}));
+ svg.appendChild(el("circle",{cx:330,cy:150,r:7,fill:"#b9b2a6",stroke:"#5c574f"}));svg.appendChild(el("circle",{cx:330,cy:150,r:3,fill:"#000"}));svg.appendChild(txt(348,153,"OUT",{"font-size":6,fill:"#8a837a"}));
+ svg.appendChild(txt(180,290,"6,35 мм вход/выход по бокам · ножные ARM и GATE · переключатель уровня inst/line · внутри DC-DC на ±12 В",{"font-size":6,fill:"#8a837a"}));
+ document.getElementById("pedalsvg").appendChild(svg);
+}
+
+/* ===================== CHAIN ===================== */
+function renderChain(){
+ const box=document.getElementById("chainbox");
+ const mk=s=>{const d=document.createElement("div");d.className="st"+(s.cls?" "+s.cls:"");d.dataset.stage=s.id;d.innerHTML=`<b>${s.name}</b><span>${s.sub}</span>`;d.onclick=()=>stageInfo(s.id);return d;};
+ CHAIN.forEach((s,i)=>{
+   if(i){const a=document.createElement("div");a.className="arrow";a.textContent="▶";box.appendChild(a);}
+   if(s.route){const r=document.createElement("div");r.className="route";const l=document.createElement("div");l.className="lbl";l.textContent="ROUTE: pre ↔ post";r.appendChild(l);s.items.forEach(it=>r.appendChild(mk(it)));box.appendChild(r);}
+   else box.appendChild(mk(s));
+ });
+}
+function hiStages(ids){document.querySelectorAll(".st").forEach(d=>d.classList.toggle("hot",ids.includes(d.dataset.stage)));}
+function stageInfo(id){
+ hiStages([id]);
+ const owners=MOD.filter(m=>m.stages.includes(id)).map(m=>m.label);
+ const names={in:"Вход",buf:"Входной буфер",hpf:"PRE-HPF",drive:"INPUT DRIVE",core:"MOSFET-ядро",vcf:"Фильтр «Поливокс»",tone:"TONE",bass:"BASS",mix:"MIX",vca:"Выходной VCA",out:"Выход"};
+ const extra={core:"Два донорских MOSFET на сокетах; в SHAPER — два усилительных каскада с термосервами, в RING — два ключа нижнего плеча в противофазе (балансный модулятор), в GATE — Q2 лимитер, Q1 ключ-гейт. Перекоммутация реле + DG333A под mute.",
+   vcf:"Два К140УД12 без конденсаторов, резонанс как демпфирование через ½ LM13700, клип об рельсы без диодов. Дрейф ≈ 1,5 полутона/°C (R16). Детали — из старых запасов (R24).",
+   vca:"Два каскада К118УД1Б + вычитатели TL072: первый — LEVEL (ручка + CV), второй — mute/ARM от канала F ЦАП. ARM off = тишина.",
+   drive:"Сухой путь ×1 плюс OTA: при DRIVE = 0 отдаёт пол (−27 дБ), не тишину (E9). В RING усиление фиксируется.",
+   hpf:"Интегратор на OTA с диодами и вычитатель; стоит до усиления, чтобы видеть номинальные ±5 В (E8).",
+   mix:"Две OTA в противофазе; wet приходит в фазе с dry (две инверсии в Tone/Bass).",
+   buf:"OPA1642 ×1, кламп, отсюда же чистый отвод в MIX."};
+ document.getElementById("chaininfo").innerHTML=`<b style="color:var(--amber);font-family:var(--mono);letter-spacing:.1em">${names[id]||id}</b> · органы на панели: ${owners.length?owners.join(", "):"— (нет прямых органов)"}${extra[id]?"<br><span class='mut'>"+extra[id]+"</span>":""}`;
+}
+
+/* ===================== INSPECTOR ===================== */
+function qlinks(ids){return (ids||[]).map(id=>`<a class="qlink" href="#${id}" onclick="hotQ('${id}')">${id} · ${Qmap[id].title}</a>`).join("");}
+function showMod(id){
+ const m=MOD.find(x=>x.id===id);if(!m)return;
+ document.querySelectorAll("#modsvg .ctl").forEach(g=>g.classList.toggle("active",g.dataset.id===id));
+ const kindName={att:"ручка · аттенювертер",base:"ручка · база + CV ×1",knob:"ручка, без CV",sw:"свитч",jin:"гнездо · вход",jout:"гнездо · выход",usb:"разъём",led:"индикатор",meta:"шильдик"}[m.kind];
+ const [sc,st]=stat[m.status];
+ let h=`<h3>${m.label}</h3><div><span class="tag">${kindName}</span><span class="tag ${m.sec==="FILTER"?"filt":m.sec==="SATURATE"?"voice":"blue"}">${m.sec}</span><span class="tag ${sc}">${st}</span></div>`;
+ h+=`<div class="row"><b>Что делает</b>${m.what}</div>`;
+ if(m.normal&&m.normal!=="—")h+=`<div class="row"><b>Без кабеля / источник</b>${m.normal}</div>`;
+ if(m.range&&m.range!=="—")h+=`<div class="row"><b>Диапазон</b>${m.range}</div>`;
+ if(m.modes){h+=`<div class="row"><b>По режимам</b><table>${m.modes.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table></div>`;}
+ h+=`<div class="row"><b>Где описано</b><span class="mut">${m.doc}</span></div>`;
+ if(m.q&&m.q.length)h+=`<div class="row"><b>Вопросы</b>${qlinks(m.q)}</div>`;
+ document.getElementById("insp-mod").innerHTML=h;
+ hiStages(m.stages||[]);
+}
+function showPult(id){
+ const p=PULT.find(x=>x.id===id);if(!p)return;
+ document.querySelectorAll("#pultsvg .ctl").forEach(g=>g.classList.toggle("active",g.dataset.id===id));
+ const [sc,st]=stat[p.status];
+ let h=`<h3>${p.label}</h3><div><span class="tag blue">пульт</span><span class="tag ${sc}">${st}</span></div>`;
+ h+=`<div class="row"><b>Что делает</b>${p.what}</div>`;
+ if(p.midi&&p.midi!=="—")h+=`<div class="row"><b>MIDI</b><span class="mut">${p.midi}</span></div>`;
+ if(p.note)h+=`<div class="row"><b>Заметка</b>${p.note}</div>`;
+ h+=`<div class="row"><b>Где описано</b><span class="mut">${p.doc}</span></div>`;
+ if(p.q&&p.q.length)h+=`<div class="row"><b>Вопросы</b>${qlinks(p.q)}</div>`;
+ document.getElementById("insp-pult").innerHTML=h;
+}
+function hotQ(id){document.querySelectorAll(".q").forEach(q=>q.classList.toggle("hot",q.id===id));}
+function renderQ(){
+ const box=document.getElementById("qlist");
+ Q.forEach(q=>{const d=document.createElement("div");d.className="q";d.id=q.id;
+   d.innerHTML=`<h4><span class="sev s${q.sev}"></span>${q.id} · ${q.title}</h4><div class="where">${q.where}</div><p>${q.text}</p><p class="prop"><b>Предложение:</b> ${q.prop}</p>`;box.appendChild(d);});
+}
+function defaultInsp(){
+ const n={open:0,conflict:0,ok:0};MOD.forEach(m=>n[m.status]++);
+ document.getElementById("insp-mod").innerHTML=`<h3>Инспектор</h3><div class="row mut">Нажмите на ручку, гнездо, свитч или LED. Здесь появится: что делает, что приходит без кабеля, диапазон, поведение по режимам, где описано и какие вопросы висят.</div>
+ <div class="row"><b>Органов на панели</b>${MOD.length} · сходится: ${n.ok} · открыто: ${n.open} · расходится: ${n.conflict}</div>
+ <div class="row"><b>Правило панели</b>Пульт играет (четыре оси, колёсико, кнопки), модуль лепит голос (ручки и свитчи). DRIVE и BIAS — аттенюверторы над жестом, остальные ручки — базы, CV складывается с ними ×1 (D2). Накапливающие оси DRIVE и CUTOFF — 0…+5 В, пружинящие BIAS, RESO и колёсико — ±5 В (D1).</div>`;
+ document.getElementById("insp-pult").innerHTML=`<h3>Инспектор</h3><div class="row mut">Нажмите на стик, кнопку, слайдер или колёсико.</div>
+ <div class="row"><b>Правило пульта</b>Пульт отдаёт сырой жест, глубину и знак задаёт модуль. Rate-оси считают время, а не вызовы; при подаче питания вертикали стартуют с нуля, горизонтали — с центра, и пульт сразу шлёт снапшот состояния. Heartbeat 0xFE каждые 250 мс.</div>
+ <div class="row"><b>Органы</b>2 стика (4 оси), слайдер MODE, RTH, Fn, Shutter, колёсико, Power, 4 LED, USB-C. Батареи, CV-выходов, педали и сверловки нет.</div>`;
+}
+
+/* ===================== INIT ===================== */
+renderModule();renderPult();renderPedal();renderChain();renderQ();defaultInsp();
+document.querySelectorAll("#modsvg .ctl").forEach(g=>g.addEventListener("click",()=>showMod(g.dataset.id)));
+document.querySelectorAll("#pultsvg .ctl").forEach(g=>g.addEventListener("click",()=>showPult(g.dataset.id)));
+document.querySelectorAll(".toolbar input[data-layer]").forEach(cb=>cb.addEventListener("change",()=>{document.getElementById("layer-"+cb.dataset.layer).classList.toggle("off",!cb.checked);}));
+if(location.hash&&Qmap[location.hash.slice(1)])hotQ(location.hash.slice(1));
+</script>
+</body>
+</html>
