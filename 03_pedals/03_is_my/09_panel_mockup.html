@@ -176,14 +176,14 @@
 <!-- ================= 05 PEDAL ================= -->
 <section id="pedal">
   <div class="sec-head"><span class="sec-num">05</span><h2>Педальная версия · эскиз к R26 (гнёзда — по D16 п. 6)</h2></div>
-  <p class="lede">По D16 п. 6 педальная версия есть: автор задал её гнёзда — два моно 6,35 мм (IN, OUT) и вход для педали экспрессии; по п. 8 на ней остаются все CV-гнёзда модуля; по D17 — тумблер MODE; по D18 — TRS MIDI OUT, адаптер 12 В DC, ножные фиксируемые ON/OFF (= ARM) и LP/BP. Остаток исполнения (уровни inst/line, корпус) — R26. Ниже — тот же набор органов в напольном корпусе как отправная точка для разговора.</p>
+  <p class="lede">По D16 п. 6 педальная версия есть: автор задал её гнёзда — два моно 6,35 мм (IN, OUT) и вход для педали экспрессии; по п. 8 на ней остаются все CV-гнёзда модуля; по D17 — тумблер MODE; по D18 — TRS MIDI OUT, адаптер 12 В DC, ножной ON/OFF = true bypass на реле («выкл на педали — bypass») и ножной LP/BP; ARM и MODE — тумблеры, как на модуле. Остаток исполнения (уровни inst/line, корпус) — R26. Ниже — тот же набор органов в напольном корпусе как отправная точка для разговора.</p>
   <div class="stage">
     <div class="draw"><div id="pedalsvg"></div></div>
     <aside class="insp">
       <h3>Что тянет за собой педаль</h3>
       <div class="row"><b>Питание (решено, D18)</b>Адаптер 12 В DC (5,5/2,1 мм, центр — минус, ≥ 1 А). +12 В тракта — с адаптера через фильтр и защиту от переполюсовки; −12 В — инвертирующий DC-DC на ≥ 200 мА (бюджет ≈ 100 мА; зарядовая помпа ICL7660 не тянет); +9 В ядра и +5 В цифры — как на модуле. Выбор инвертора — при разводке.</div>
       <div class="row"><b>Уровни</b>Гитара даёт ~0,1–1 В, тракт рассчитан на ±5 В: входной усилитель ×10 и выходной делитель, либо переключатель «inst / line».</div>
-      <div class="row"><b>Ножные переключатели (решено, D18)</b>ON/OFF — фиксируемый, это ARM педали (OFF = тишина, как на модуле; LED ARM рядом) и LP/BP — фиксируемый режим фильтра (тумблера MODE-F на педали нет). Ножного GATE нет: GATE — с пульта (Shutter) и по CV. Если «выкл» должен пропускать сухой сигнал (bypass) — это другой узел, R26.</div>
+      <div class="row"><b>Ножные переключатели (решено, D18)</b>ON/OFF — true bypass на реле DPDT (NC = bypass: обесточенная педаль пропускает сигнал); сам переключатель momentary через MCU, перед переключением мьют-рампа wet-пути, LED ON рядом. В bypass пульт, CV OUT и MIDI OUT продолжают работать — педаль остаётся контроллером. LP/BP — фиксируемый режим фильтра (тумблера MODE-F на педали нет). Ножного GATE нет: GATE — с пульта (Shutter) и по CV. ARM — тумблер с LED, как на модуле (прочтение исполнителя, D18 п. 10).</div>
       <div class="row"><b>Гнёзда (решено, D16 п. 6)</b>IN и OUT — моно 6,35 мм по бокам; вход педали экспрессии — 6,35 мм TRS; USB-C для пульта, TRS MIDI OUT 3,5 мм (D18); DC 12 В. Педаль экспрессии читается ADC модуля и назначается на канал ЦАП, по умолчанию DRIVE (рекомендация, R29).</div>
       <div class="row"><b>Патч-поле (решено, D16 п. 8)</b>Все CV-гнёзда модуля остаются: 8 CV IN с нормалями от пульта и 3 CV OUT. На верхней кромке 1590DD это впритык — корпус и расстановка решаются вместе с R26.</div>
       <div class="row"><b>Канон</b>Педальная версия Is My записана в D16; питание и ножные переключатели — D18; остаток R26 (уровни, корпус) — при разводке. Цена €2480 для педали не пересчитана.</div>
@@ -401,9 +401,9 @@ const Q=[
   where:"ручки DRIVE, BIAS · гнёзда DRIVE, BIAS",
   prop:"— (выполнено; потенциометры пульта — Q15)"},
  {id:"Q3",sev:2,title:"Педальная версия — есть (D16 п. 6, D18); открыты уровни и корпус (R26)",
-  text:"Автор задал гнёзда педали: два моно 6,35 мм (IN, OUT), вход для педали экспрессии, все CV-гнёзда модуля остаются (п. 8), TRS MIDI OUT (D18). Значит, педальная версия будет — две версии, как у Last Day и Last Night. По D18: питание — адаптер 12 В DC (−12 В внутренним инвертором ≥ 200 мА), ножные фиксируемые ON/OFF (= ARM) и LP/BP; ножного GATE нет. Не решено: уровни (гитара ~0,1–1 В против ±5 В тракта — inst/line), корпус и расстановка, «выкл» = тишина (ARM) или bypass с сухим сигналом.",
-  where:"раздел 05 · 02 §13 R26 · D18",
-  prop:"Уровни и корпус — при разводке педали; про «выкл» (тишина или bypass) — ответ автора."},
+  text:"Автор задал гнёзда педали: два моно 6,35 мм (IN, OUT), вход для педали экспрессии, все CV-гнёзда модуля остаются (п. 8), TRS MIDI OUT (D18). Значит, педальная версия будет — две версии, как у Last Day и Last Night. По D18: питание — адаптер 12 В DC (−12 В внутренним инвертором ≥ 200 мА); ножной ON/OFF = true bypass на реле («выкл на педали — bypass»: NC = bypass, momentary + MCU + мьют-рампа, LED ON); ножной фиксируемый LP/BP; ножного GATE нет; ARM и MODE — тумблеры, как на модуле. Сводка — 02 A9a. Не решено: уровни (гитара ~0,1–1 В против ±5 В тракта — inst/line), корпус и расстановка, щелчок реле.",
+  where:"раздел 05 · 02 A9a, §13 R26 · D18",
+  prop:"Уровни и корпус — при разводке педали; тумблер ARM на педали — прочтение исполнителя, подтвердить."},
  {id:"Q4",sev:3,title:"«Управлять другими синтезаторами по MIDI» — закрыт D18: TRS MIDI OUT 3,5 мм",
   text:"Решение автора: «миди выход на модуле пусть будет trs midi jack 3,5». Гнездо TRS 3,5 мм Type A, только выход: зеркало потока пульта и события тумблеров модуля (CC#64 / CC#80; на педали — педаль экспрессии CC#11), к любому синтезатору с MIDI IN напрямую, без компьютера. Порт USB-MIDI из D17 отменён (USB-device для DAW или прошивки — не на панели, если понадобится). Электрика по MIDI 1.0: вентиль 74AHCT125 на +5 В и 220 Ω ×2. Оси прорежены до ≤ 100 Гц (R32).",
   where:"TRS MIDI OUT · ряд CV OUT, справа от PULT",
@@ -699,19 +699,20 @@ function renderPedal(){
  kn.forEach(([n,x,y,c])=>{svg.appendChild(el("circle",{cx:x,cy:y,r:13,fill:"#0c0a09"}));svg.appendChild(el("circle",{cx:x,cy:y,r:11.5,fill:"url(#kg2)",stroke:"#4a433d","stroke-width":.6}));svg.appendChild(el("line",{x1:x,y1:y,x2:x-6,y2:y-8.5,stroke:c,"stroke-width":1.6,"stroke-linecap":"round"}));svg.appendChild(txt(x,y-16,n,{"font-size":6,"font-weight":600,fill:c}));});
  const defs=el("defs");defs.innerHTML='<radialGradient id="kg2" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#3a342e"/><stop offset="1" stop-color="#171411"/></radialGradient>';svg.appendChild(defs);
  // switches
- [["pre/post",282,135],["inst/line",120,180],["SHAPER / RING / GATE",205,180]].forEach(([n,x,y])=>{svg.appendChild(el("rect",{x:x-4,y:y-8,width:8,height:16,rx:3.5,fill:"#0c0a09",stroke:"#4a433d","stroke-width":.6}));svg.appendChild(el("circle",{cx:x,cy:y-4,r:3,fill:"#b9b2a6"}));svg.appendChild(txt(x,y+16,n,{"font-size":5.5,fill:n==="inst/line"?"#e0a23a":"#9fb8c2"}));});
+ [["pre/post",282,135],["inst/line",120,180],["ARM",160,180],["SHAPER / RING / GATE",205,180]].forEach(([n,x,y])=>{svg.appendChild(el("rect",{x:x-4,y:y-8,width:8,height:16,rx:3.5,fill:"#0c0a09",stroke:"#4a433d","stroke-width":.6}));svg.appendChild(el("circle",{cx:x,cy:y-4,r:3,fill:"#b9b2a6"}));svg.appendChild(txt(x,y+16,n,{"font-size":5.5,fill:n==="inst/line"?"#e0a23a":"#9fb8c2"}));});
  // mode LEDs
  const d2=el("defs");d2.innerHTML='<radialGradient id="la2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd27a"/><stop offset=".5" stop-color="#e0a23a"/><stop offset="1" stop-color="#7a5410"/></radialGradient>';svg.appendChild(d2);
  svg.appendChild(txt(205,164,"MODE: трёхпозиционный тумблер — как на модуле (D17)",{"font-size":5.5,fill:"#e0a23a"}));
  // footswitches
- [["ON / OFF · фиксируемый (ARM)",90,232],["LP / BP · фиксируемый",270,232]].forEach(([n,x,y])=>{svg.appendChild(el("circle",{cx:x,cy:y,r:16,fill:"#0c0a09",stroke:"#5c574f","stroke-width":1}));svg.appendChild(el("circle",{cx:x,cy:y,r:9,fill:"#b9b2a6",stroke:"#000"}));svg.appendChild(txt(x,y+27,n,{"font-size":6,fill:"#e8e2d6","font-weight":600}));});
- svg.appendChild(el("circle",{cx:118,cy:232,r:3.5,fill:"url(#lg2)"}));svg.appendChild(txt(118,243,"ARM",{"font-size":5,fill:"#8a837a"}));
+ [["ON / OFF · bypass (реле)",90,232],["LP / BP · фиксируемый",270,232]].forEach(([n,x,y])=>{svg.appendChild(el("circle",{cx:x,cy:y,r:16,fill:"#0c0a09",stroke:"#5c574f","stroke-width":1}));svg.appendChild(el("circle",{cx:x,cy:y,r:9,fill:"#b9b2a6",stroke:"#000"}));svg.appendChild(txt(x,y+27,n,{"font-size":6,fill:"#e8e2d6","font-weight":600}));});
+ svg.appendChild(el("circle",{cx:118,cy:232,r:3.5,fill:"url(#lg2)"}));svg.appendChild(txt(118,243,"ON",{"font-size":5,fill:"#8a837a"}));
+ svg.appendChild(el("circle",{cx:171,cy:177,r:3,fill:"url(#lg2)"}));
  const d3=el("defs");d3.innerHTML='<radialGradient id="lg2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#b6f5c4"/><stop offset=".5" stop-color="#4fbf6a"/><stop offset="1" stop-color="#16602c"/></radialGradient>';svg.appendChild(d3);
  // side jacks
  svg.appendChild(el("circle",{cx:30,cy:150,r:7,fill:"#b9b2a6",stroke:"#5c574f"}));svg.appendChild(el("circle",{cx:30,cy:150,r:3,fill:"#000"}));svg.appendChild(txt(14,153,"IN",{"font-size":6,fill:"#8a837a"}));
  svg.appendChild(el("circle",{cx:330,cy:150,r:7,fill:"#b9b2a6",stroke:"#5c574f"}));svg.appendChild(el("circle",{cx:330,cy:150,r:3,fill:"#000"}));svg.appendChild(txt(348,153,"OUT",{"font-size":6,fill:"#8a837a"}));
  svg.appendChild(el("circle",{cx:30,cy:195,r:7,fill:"#b9b2a6",stroke:"#7fa3b0"}));svg.appendChild(el("circle",{cx:30,cy:195,r:3,fill:"#000"}));svg.appendChild(txt(14,198,"EXP",{"font-size":6,fill:"#7fa3b0"}));
- svg.appendChild(txt(180,290,"IN/OUT и EXP по бокам — D16 п. 6 · MODE — D17 · TRS MIDI OUT, 12 В DC, ножные ON/OFF и LP/BP — D18 · уровни, корпус — R26",{"font-size":5.4,fill:"#8a837a"}));
+ svg.appendChild(txt(180,290,"IN/OUT и EXP по бокам — D16 п. 6 · MODE — D17 · TRS MIDI OUT, 12 В DC, ножные bypass и LP/BP — D18 · уровни, корпус — R26",{"font-size":5.4,fill:"#8a837a"}));
  document.getElementById("pedalsvg").appendChild(svg);
 }
 
