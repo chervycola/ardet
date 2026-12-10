@@ -1,0 +1,1230 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IS MY — методичка: макет и закупка</title>
+<style>
+  :root{
+    --paper:#14110f; --panel:#1c1815; --panel2:#211d19; --line:#37312b; --line2:#2a2521;
+    --ink:#e8e2d6; --muted:#8a837a; --dim:#6f685f;
+    --amber:#e0a23a; --amber2:#a07a5c; --blue:#7fa3b0; --blue2:#4f6e7a; --green:#4fbf6a; --warn:#c96a4a;
+    --mono:ui-monospace,"JetBrains Mono","Cascadia Mono","IBM Plex Mono",Consolas,Menlo,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    color-scheme:dark;
+  }
+  body.light{
+    --paper:#f4efe6; --panel:#fbf8f2; --panel2:#efe9dd; --line:#cfc5b4; --line2:#ddd4c4;
+    --ink:#1d1915; --muted:#5e564c; --dim:#7a7166;
+    --amber:#9a6410; --amber2:#7a5a3c; --blue:#2f6a7c; --blue2:#4f6e7a; --green:#237a3a; --warn:#a43f22;
+    color-scheme:light;
+  }
+  html{background:var(--paper);}
+  body{margin:0;color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;
+       -webkit-font-smoothing:antialiased;background:var(--paper);}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 24px 96px;}
+  ::selection{background:var(--amber);color:#14110f;}
+  h1,h2,h3,h4,.lbl{font-family:var(--mono);text-wrap:balance;}
+  h1{font-size:clamp(2rem,5vw,3.2rem);letter-spacing:.3em;margin:.1em 0 0;font-weight:700;}
+  h2{font-size:1.05rem;letter-spacing:.2em;text-transform:uppercase;font-weight:700;margin:0;}
+  h3{font-size:.9rem;letter-spacing:.12em;text-transform:uppercase;font-weight:700;margin:1.6em 0 .5em;}
+  h4{font-size:.82rem;letter-spacing:.08em;font-weight:700;margin:1.2em 0 .4em;color:var(--amber);}
+  p{max-width:76ch;margin:.6em 0;}
+  li{max-width:76ch;}
+  .lbl{font-size:.68rem;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);}
+  .mut{color:var(--muted);}
+  a{color:var(--blue);}
+  code{font-family:var(--mono);font-size:.85em;background:var(--panel2);border:1px solid var(--line2);
+       border-radius:3px;padding:.06em .35em;}
+  header{border-bottom:1px solid var(--line);padding:48px 0 26px;margin-bottom:8px;}
+  .meta-row{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:16px;align-items:baseline;}
+  .meta-row .lbl b{color:var(--muted);font-weight:600;}
+  .sub{color:var(--muted);font-family:var(--mono);letter-spacing:.12em;font-size:.8rem;margin-top:10px;}
+  section{padding:40px 0 14px;border-bottom:1px solid var(--line2);}
+  .sec-head{display:flex;align-items:baseline;gap:16px;margin-bottom:6px;flex-wrap:wrap;}
+  .sec-num{font-family:var(--mono);color:var(--amber);font-size:.9rem;letter-spacing:.1em;}
+  .sec-head .tag{margin-left:auto;}
+  .lede{color:var(--muted);max-width:76ch;}
+  nav.toc{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--paper) 92%,transparent);
+      backdrop-filter:blur(6px);border-bottom:1px solid var(--line2);padding:8px 0;margin:0 -24px;padding-left:24px;padding-right:24px;}
+  nav.toc .row{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;}
+  nav.toc a{font-family:var(--mono);font-size:.68rem;letter-spacing:.08em;text-decoration:none;color:var(--muted);
+      border:1px solid var(--line2);border-radius:3px;padding:.15em .5em;white-space:nowrap;}
+  nav.toc a:hover{color:var(--ink);border-color:var(--amber);}
+  nav.toc a.b{color:var(--amber);border-color:#5c4a26;}
+  nav.toc button{margin-left:auto;font-family:var(--mono);font-size:.68rem;letter-spacing:.08em;background:none;color:var(--muted);
+      border:1px solid var(--line2);border-radius:3px;padding:.2em .6em;cursor:pointer;}
+  nav.toc button:hover{color:var(--ink);border-color:var(--amber);}
+  .grid{display:grid;gap:14px;margin:18px 0;}
+  .g2{grid-template-columns:repeat(2,1fr);}
+  .g3{grid-template-columns:repeat(3,1fr);}
+  @media(max-width:860px){.g2,.g3{grid-template-columns:1fr;}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px 18px;}
+  .card h4{margin-top:0;}
+  .card p{font-size:.92rem;margin:.4em 0 0;color:var(--muted);}
+  .card p b,.card li b{color:var(--ink);}
+  .card ul{margin:.4em 0 0;padding-left:1.2em;font-size:.92rem;color:var(--muted);}
+  .tag{display:inline-block;font-family:var(--mono);font-size:.62rem;letter-spacing:.14em;
+       border:1px solid var(--line);border-radius:3px;padding:.18em .5em;color:var(--muted);text-transform:uppercase;vertical-align:middle;}
+  .tag.amber{color:var(--amber);border-color:#5c4a26;}
+  .tag.green{color:var(--green);border-color:#2b5a37;}
+  .tag.warn{color:var(--warn);border-color:#5c3326;}
+  .tag.blue{color:var(--blue);border-color:#355460;}
+  figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 14px 10px;overflow-x:auto;}
+  figure svg{display:block;max-width:100%;height:auto;}
+  figcaption{font-family:var(--mono);font-size:.72rem;letter-spacing:.1em;color:var(--dim);margin-top:8px;line-height:1.5;}
+  figcaption b{color:var(--muted);font-weight:600;}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:.9rem;}
+  th{font-family:var(--mono);font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);
+     text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600;}
+  td{padding:7px 10px;border-bottom:1px solid var(--line2);vertical-align:top;color:var(--muted);}
+  td b{color:var(--ink);font-weight:600;}
+  td.v,th.v{font-family:var(--mono);font-size:.84rem;color:var(--amber);white-space:nowrap;}
+  td.m{font-family:var(--mono);font-size:.82rem;}
+  tr.grp td{background:var(--panel2);color:var(--ink);font-family:var(--mono);font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;padding:9px 10px;}
+  .steps{counter-reset:st;list-style:none;padding:0;margin:14px 0;}
+  .steps>li{counter-increment:st;position:relative;padding:12px 14px 12px 56px;border:1px solid var(--line2);border-radius:6px;margin:8px 0;background:var(--panel);max-width:none;}
+  .steps>li::before{content:counter(st);position:absolute;left:14px;top:10px;font-family:var(--mono);font-weight:700;color:var(--amber);font-size:1.3rem;}
+  .steps>li b.h{display:block;color:var(--ink);font-family:var(--mono);font-size:.9rem;letter-spacing:.04em;margin-bottom:.25em;}
+  .steps>li p{margin:.3em 0;font-size:.93rem;color:var(--muted);}
+  .steps>li p b{color:var(--ink);}
+  .meas{display:flex;flex-wrap:wrap;gap:6px 10px;margin:.4em 0;}
+  .meas span{font-family:var(--mono);font-size:.74rem;border:1px dashed var(--line);border-radius:3px;padding:.15em .5em;color:var(--muted);}
+  .meas span b{color:var(--amber);font-weight:600;}
+  .chk{list-style:none;padding:0;margin:10px 0;}
+  .chk li{display:flex;gap:10px;align-items:flex-start;padding:5px 0;border-bottom:1px dashed var(--line2);font-size:.92rem;color:var(--muted);max-width:none;}
+  .chk li input{margin-top:5px;accent-color:var(--amber);flex:none;}
+  .chk li.done{color:var(--dim);text-decoration:line-through;text-decoration-color:var(--line);}
+  .chk li b{color:var(--ink);}
+  .chk li.done b{color:var(--dim);}
+  .prog{font-family:var(--mono);font-size:.7rem;letter-spacing:.1em;color:var(--dim);margin-top:4px;}
+  .callout{border-left:3px solid var(--amber);background:var(--panel);padding:10px 16px;margin:14px 0;border-radius:0 6px 6px 0;font-size:.93rem;color:var(--muted);}
+  .callout b{color:var(--ink);}
+  .callout.warn{border-left-color:var(--warn);}
+  .callout.green{border-left-color:var(--green);}
+  .callout.blue{border-left-color:var(--blue);}
+  .srcgrid .card{position:relative;}
+  .kbd{font-family:var(--mono);font-size:.8em;background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:.05em .4em;color:var(--ink);white-space:nowrap;}
+  .filter{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0;}
+  .filter input[type=search]{font-family:var(--mono);font-size:.85rem;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:.4em .7em;min-width:260px;}
+  .filter label{font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;color:var(--muted);display:flex;gap:5px;align-items:center;}
+  .filter label input{accent-color:var(--amber);}
+  #buytbl td:first-child{width:28px;}
+  #buytbl input{accent-color:var(--amber);}
+  #buytbl tr.done td{color:var(--dim);}
+  #buytbl tr.done td b{color:var(--dim);text-decoration:line-through;}
+  footer{padding:36px 0 0;color:var(--dim);font-size:.85rem;}
+  footer ul{padding-left:1.2em;}
+  /* ---- svg schematic classes ---- */
+  svg .w{stroke:var(--ink);stroke-width:1.3;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+  svg .w.thin{stroke-width:.9;stroke:var(--muted);}
+  svg .w.dash{stroke-dasharray:3 3;stroke:var(--dim);stroke-width:1;}
+  svg .w.sig{stroke:var(--amber);}
+  svg .w.cv{stroke:var(--blue);}
+  svg .sym{stroke:var(--ink);stroke-width:1.3;fill:var(--panel);}
+  svg .fillink{fill:var(--ink);}
+  svg .t{font-family:var(--mono);font-size:10px;fill:var(--ink);}
+  svg .n{fill:var(--muted);}
+  svg .v{fill:var(--amber);}
+  svg .s{font-size:8.6px;}
+  svg .big{font-size:11.5px;font-weight:700;}
+  svg .pw{fill:var(--warn);}
+  svg .cvt{fill:var(--blue);}
+  svg .ok{fill:var(--green);}
+  svg .tp{fill:none;stroke:var(--amber);stroke-width:1.3;}
+  svg .bx{fill:var(--panel2);stroke:var(--line);stroke-width:1;}
+  svg .bx2{fill:var(--panel);stroke:var(--amber2);stroke-width:1;stroke-dasharray:4 3;}
+  svg .bb{fill:var(--panel2);stroke:var(--amber2);stroke-width:1.2;}
+  svg .pb{fill:var(--panel2);stroke:var(--blue2);stroke-width:1.2;stroke-dasharray:5 3;}
+  svg .railp{stroke:var(--warn);stroke-width:2;}
+  svg .railn{stroke:var(--blue);stroke-width:2;}
+  svg .railg{stroke:var(--muted);stroke-width:2;}
+  svg .arrow{fill:var(--ink);}
+  svg .arrow.sig{fill:var(--amber);}
+  svg .arrow.cv{fill:var(--blue);}
+  @media print{
+    body{background:#fff;color:#111;}
+    nav.toc{display:none;}
+    section{break-inside:avoid-page;}
+    figure{break-inside:avoid;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="lbl">SYSTEM SUICIDE · слот 6 · методичка этапа макета</div>
+  <h1>IS&nbsp;MY</h1>
+  <div class="sub">МАКЕТ НА BREADBOARD · МОНО-ПРОТОТИП · ЗАКУПКА В РОССИИ</div>
+  <div class="meta-row">
+    <span class="lbl"><b>Опирается на</b> 03_schematics S0–S11 · 04_prototyping It-0…It-6 · 08_purchase_list</span>
+    <span class="lbl"><b>Решения</b> D16 · D17 · D18 · D19 (моно-прототип первым)</span>
+    <span class="lbl"><b>Ревизия</b> 2026-12-10</span>
+    <span class="lbl"><b>Статус</b> It-0 — стенд и закупка</span>
+  </div>
+  <p class="lede" style="margin-top:14px">Что делать руками и в каком порядке, что мерить и какие цифры ждать, где это купить
+  в России и на что смотреть при приёмке. Номиналы — стартовые из <code>03_schematics.md</code>, чек-листы — из
+  <code>04_prototyping.md</code>. Если здесь и там разное, правы они, а сюда вносится правка. Галочки в чек-листах
+  сохраняются в браузере.</p>
+</header>
+
+<nav class="toc"><div class="row">
+  <a href="#s00">00 Как читать</a><a href="#s01">01 Стенд</a><a href="#s02">02 Карта макеток</a><a href="#s03">03 Приёмка</a>
+  <a href="#s04" class="b">04 It-4a Ядро</a><a href="#s05">05 Пред-тракт</a><a href="#s06">06 Ячейка-ключ</a><a href="#s07">07 It-5 RING·GATE</a>
+  <a href="#s08" class="b">08 It-6 Фильтр</a><a href="#s09">09 It-6 Усилитель</a><a href="#s10">10 Цифра</a>
+  <a href="#s11" class="b">11 Где купить</a><a href="#s12">12 Чек-лист закупки</a><a href="#s13">13 Ошибки</a>
+  <button id="theme" type="button">тема: тёмная</button>
+</div></nav>
+
+<!-- ============================================================ 00 -->
+<section id="s00">
+  <div class="sec-head"><span class="sec-num">00</span><h2>Как читать методичку</h2></div>
+  <p class="lede">Один прибор, две части. <b>Часть A</b> (разделы 01–10) — сборка моно-прототипа на макетных платах по итерациям,
+  от стенда до полного тракта. <b>Часть B</b> (11–13) — закупка: где в России брать каждую группу деталей, какие строки
+  вбивать в поиск и чего не покупать.</p>
+
+  <div class="grid g3">
+    <div class="card"><h4>Правило 1 · итерация = результат</h4><p>Каждый шаг заканчивается измерением или записью звука. Не «собрал», а «увидел на скопе
+      то, что ждали». Ожидаемые значения стоят рядом с каждым шагом в рамках <span class="meas"><span>вот <b>таких</b></span></span>.</p></div>
+    <div class="card"><h4>Правило 2 · номиналы стартовые</h4><p>Линейные узлы (буфер, HPF, DRIVE, VCA) собираются как нарисовано. Нелинейные (ядро, ключи,
+      drive фильтра) — рабочая точка по измерениям, тембр по звуку. Что подобрали — записать в <code>03_schematics</code>.</p></div>
+    <div class="card"><h4>Правило 3 · сначала токи, потом сигнал</h4><p>Новый узел включается без микросхем: шины, затем ток покоя при ограничении
+      100 мА на БП, затем микросхемы, затем сигнал. Ничего не вставлять под питанием.</p></div>
+  </div>
+
+  <figure id="f-legend"></figure>
+
+  <div class="callout blue"><b>Что и куда записывать.</b> Кривые Id(Vgs), подобранные делители, токи фильтра — в <code>03_schematics.md</code>
+  (сводка S10). Закрытые пункты чек-листов — в <code>04_prototyping.md</code>. Вердикты по рискам — в <code>02_technical.md</code> §13.
+  Записи звука (A/B) — в папку <code>audio/</code> рядом, именем <code>itN_узел_что.wav</code>.</div>
+</section>
+
+<!-- ============================================================ 01 -->
+<section id="s01">
+  <div class="sec-head"><span class="sec-num">01</span><h2>Стенд и питание</h2><span class="tag">It-0</span></div>
+  <p class="lede">Стенд — это измерительный инструмент. Без двухканального скопа и FFT на звуковой карте
+  ядро не настраивается: половина проверок It-4a — это «увидеть асимметрию» и «посмотреть гармоники».</p>
+
+  <table>
+    <tr><th>Инструмент</th><th>Какой</th><th>Зачем именно здесь</th></tr>
+    <tr><td><b>Осциллограф</b></td><td>2 канала, от 25 МГц, любой DSO</td><td>Клип ядра, фронты затворов (≈ 2 мкс), рампа mute, ступеньки ЦАП</td></tr>
+    <tr><td><b>Мультиметр ×2</b></td><td>любые с режимом мВ</td><td>Кривые Id(Vgs): ток и напряжение одновременно; опора серв 45 и 10 мВ</td></tr>
+    <tr><td><b>Лабораторный БП</b></td><td>двухполярный ±12 В с ограничением тока, или Eurorack-БП + удлинитель шины</td><td>Питание макета. Ограничение 100 мА спасает микросхему при ошибке монтажа</td></tr>
+    <tr><td><b>Звуковая карта</b></td><td>линейный вход и выход, софт с FFT (Audacity, REW, любой DAW)</td><td>Генератор синуса, запись A/B, спектр гармоник. Уровни — через переходную плату ниже</td></tr>
+    <tr><td><b>Логический анализатор</b></td><td>8 каналов, любой на CY7C68013</td><td>SPI к ЦАП, отладка линка (It-2, It-3)</td></tr>
+    <tr><td><b>Паяльная станция, фен</b></td><td>+ флюс, оплётка</td><td>Перфорированные платы ячеек и серв; фен — снимать транзисторы с ESC и греть транзистор при проверке сервы</td></tr>
+    <tr><td><b>Тестер компонентов</b></td><td>LCR-T4 / TC1</td><td>Быстрый входной контроль MOSFET: порог и ёмкость затвора</td></tr>
+    <tr><td><b>Антистатический браслет</b></td><td>любой</td><td>Затворы MOSFET и советские микросхемы</td></tr>
+    <tr><td><b>MIDI-монитор</b></td><td>MIDI-OX, ReceiveMIDI, DAW</td><td>It-1: поток пульта</td></tr>
+  </table>
+
+  <h3>Дерево питания макета</h3>
+  <figure id="f-power"></figure>
+
+  <div class="grid g2">
+    <div class="card"><h4>Шины на макетках — одно соглашение для всех плат</h4>
+      <ul>
+        <li><b>Верхняя пара шин:</b> красная = <b>+12A</b>, синяя = <b>AGND</b>.</li>
+        <li><b>Нижняя пара:</b> синяя = <b>−12A</b>, красная = <b>третья шина платы</b>: +9C на плате ядра, +5A на плате ЦАП, +6 В-узел на плате усилителя.</li>
+        <li>Пометить шины малярным скотчем с надписью. Перепутанные ±12 убивают К140УД12 мгновенно.</li>
+        <li>У входа каждой платы: <b>47 µF + 100 nF</b> на каждую шину. У каждого вывода питания микросхемы — <b>100 nF</b> вплотную.</li>
+        <li>Земля — звезда: все AGND макеток сходятся в одной точке у БП; цифровая земля (Nucleo/Pico) — туда же через феррит или перемычку.</li>
+      </ul></div>
+    <div class="card"><h4>Порядок включения новой платы</h4>
+      <ul>
+        <li>Ограничение тока БП на 100 мА, микросхемы вынуты из панелек.</li>
+        <li>Включить, проверить ±12 на шинах и +9C / +5A на третьей шине, потом выключить.</li>
+        <li>Вставить микросхемы (браслет), включить, смотреть ток: холостой ток платы ядра ≈ 15 мА, фильтра ≈ 10 мА.</li>
+        <li>Коснуться корпусов через минуту: горячий корпус = ошибка монтажа.</li>
+        <li>Только потом — сигнал. Генератор на −20 дБ от номинала, затем поднимать.</li>
+      </ul></div>
+  </div>
+
+  <h3>Переходная плата к звуковой карте</h3>
+  <p>Карта даёт ±1,7…±4 В, а номинал тракта ±5 В. Между ними — усилитель ×3 на вход макета и делитель на вход карты.
+  Собирается один раз на перфорированной плате и живёт весь проект.</p>
+  <figure id="f-sound"></figure>
+</section>
+
+<!-- ============================================================ 02 -->
+<section id="s02">
+  <div class="sec-head"><span class="sec-num">02</span><h2>Карта макеток</h2><span class="tag">It-4a → It-6</span></div>
+  <p class="lede">Пять беспаечных плат на 830 точек и три паяные перфорированные. Разбивка по узлам,
+  а не по порядку сборки: плата ядра собирается первой и больше не трогается, остальное пристраивается вокруг.</p>
+  <figure id="f-boards"></figure>
+
+  <h3>Сигналы между платами</h3>
+  <p>Имена — из <code>03_schematics</code>. Между платами — короткие провода, не длиннее 15 см; у аудио-сигналов рядом идёт провод земли.</p>
+  <table>
+    <tr><th>Сигнал</th><th>Откуда → куда</th><th class="v">Номинал</th><th>Примечание</th></tr>
+    <tr><td class="m"><b>AUDIO IN</b></td><td>звуковая карта через ×3 → BB1 буфер</td><td class="v">±5 В</td><td>Zin 100k, C1 1 µF</td></tr>
+    <tr><td class="m"><b>buf_out</b> / clean tap</td><td>BB1 буфер → PRE-HPF; и → BB5 MIX (dry)</td><td class="v">±5 В</td><td>сухой путь берётся до HPF</td></tr>
+    <tr><td class="m"><b>hpf_out</b></td><td>BB1 → INPUT DRIVE</td><td class="v">±5 В</td><td>постоянка снята конденсатором 2µ2</td></tr>
+    <tr><td class="m"><b>drive_out = pre_in</b></td><td>BB1 → ROUTE (BB4)</td><td class="v">±0,22…±5 В</td><td>пол DRIVE −27 дБ</td></tr>
+    <tr><td class="m"><b>core_in / core_out</b></td><td>ROUTE → BB2 (+PB1) → ROUTE</td><td class="v">вход ±0,22…±5, выход до ±4,5 В</td><td>в RING/GATE выход — сумматор ячеек</td></tr>
+    <tr><td class="m"><b>vcf_in / vcf_out</b></td><td>ROUTE → BB4 → ROUTE</td><td class="v">±5, до ±10 В на резонансе</td><td>FILTER GAIN перед R_in</td></tr>
+    <tr><td class="m"><b>post_out → tilt → bass → MIX → VCA</b></td><td>BB4 → BB5 → AUDIO OUT</td><td class="v">±5 В</td><td>выходной буфер ×2, 1k последовательно</td></tr>
+    <tr><td class="m"><b>V_drive, V_hpf, V_cutoff</b></td><td>PB2 ЦАП (или CV-имитатор) → узлы</td><td class="v">0…+5 В</td><td>в V→I конвертеры и экспоненту</td></tr>
+    <tr><td class="m"><b>V_bias, V_reso, V_mix</b></td><td>то же</td><td class="v">±5 В</td><td>центр = 0</td></tr>
+    <tr><td class="m"><b>mute (кан. F)</b></td><td>ЦАП → VCA каскад 2 (R18 68k)</td><td class="v">0…4,096 В</td><td>до It-3 — потенциометр от +5A</td></tr>
+    <tr><td class="m"><b>Vref_q1 / Vref_q2</b></td><td>кан. G через делитель → сервы</td><td class="v">45 мВ / 10 мВ</td><td>до It-3 — подстроечник от +5A</td></tr>
+    <tr><td class="m"><b>SW1 SW2 SW3 ROUTE</b></td><td>MCU или тумблеры → ADG333A, реле</td><td class="v">0 / 3,3 В</td><td>реле через 2N3904 и диод</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ 03 -->
+<section id="s03">
+  <div class="sec-head"><span class="sec-num">03</span><h2>Приёмка деталей</h2><span class="tag">It-0 → как пришло</span></div>
+  <p class="lede">Полчаса с мультиметром в день получения посылки экономят вечер поиска «почему не работает». Сюда же — отбор транзисторов: сервы проверяются на пяти экземплярах с разным порогом.</p>
+
+  <div class="grid g2">
+    <figure id="f-vth"></figure>
+    <figure id="f-ud12"></figure>
+  </div>
+
+  <ul class="chk" data-group="acc">
+    <li><input type="checkbox" data-k="acc1"><span><b>ЦАП DAC8568</b>: на корпусе грейд <b>A</b> (маркировка «8568A» / артикул IAPW). C и D — усиление ×2, с опорой 4,096 В не работают; B и D стартуют с середины шкалы.</span></li>
+    <li><input type="checkbox" data-k="acc2"><span><b>BS170 и 2N7000</b>: порог каждого (затвор на сток, ток 1 мА — схема выше). Записать, отобрать пять с наибольшим разбросом: на них проверяется захват серв. Помнить про зеркальную цоколёвку: BS170 — сток-затвор-исток, 2N7000 — исток-затвор-сток.</span></li>
+    <li><input type="checkbox" data-k="acc3"><span><b>IRLZ44N / IRLB8721</b>: порог тем же методом; тестером — ёмкость затвора (у IRLZ44N несколько нФ — это и есть «большой заряд» для теста тика).</span></li>
+    <li><input type="checkbox" data-k="acc4"><span><b>КР140УД1208 / К140УД12</b>: каждый — повторителем с резистором 1 МОм от вывода 8 на −12 В, синус 1 кГц. Мёртвые и шумящие — отложить. Сверить: 1208, а не 1408 (это аналог LM308, другая микросхема).</span></li>
+    <li><input type="checkbox" data-k="acc5"><span><b>К118УД1Б</b>: группа именно <b>Б</b>. Прозвонить переходы диодной шкалой по цоколёвке из <code>refs/polivoks_vcf_vca.md</code>: входы 3 и 10, выходы 5 и 9, плюс 7, общий 14, управление 12.</span></li>
+    <li><input type="checkbox" data-k="acc6"><span><b>Реле G5V-2-H1</b>: щёлкает от 12 В; сопротивление замкнутого контакта меньше 0,1 Ω (режим мΩ или мостом); ряды выводов 7,62 мм — встаёт в макетку.</span></li>
+    <li><input type="checkbox" data-k="acc7"><span><b>ADG333A</b>: суффикс <b>BNZ</b> (DIP-20). Если пришёл BRZ (SOIC-20 wide) — нужен переходник SOIC-20W → DIP, обычный узкий не подойдёт.</span></li>
+    <li><input type="checkbox" data-k="acc8"><span><b>TC4428</b>: именно 4428 (канал A инверсный, B прямой). 4426 и 4427 — оба канала одинаковые, не годятся.</span></li>
+    <li><input type="checkbox" data-k="acc9"><span><b>Пульты DJI RC-N1</b>: стики возвращаются в центр без люфта, кнопки и слайдер щёлкают, колёсико возвращается, порт USB-C цел. Тот, что пойдёт в прибор, — не вскрывать до It-7.</span></li>
+    <li><input type="checkbox" data-k="acc10"><span><b>Преобразователь 12 → 5 В</b>: выставить 5,0 В без нагрузки. Включать с нагрузкой 100 Ω, смотреть пульсации на скопе (ожидание &lt; 50 мВ).</span></li>
+    <li><input type="checkbox" data-k="acc11"><span><b>Платы USB-C</b>: на плате выведены D+, D−, CC1, CC2 (прозвонить к контактам гнезда). Кабели USB-C: прозвонить D+ между концами — зарядные кабели без линий данных не годятся.</span></li>
+    <li><input type="checkbox" data-k="acc12"><span><b>Конденсаторы 1n и 2n2</b> для VCO и HPF: тестером проверить ёмкость; X7R — не ставить, только C0G/NP0 или плёнка.</span></li>
+  </ul>
+  <div class="prog" data-for="acc"></div>
+</section>
+
+<!-- ============================================================ 04 -->
+<section id="s04">
+  <div class="sec-head"><span class="sec-num">04</span><h2>It-4a · MOSFET-ядро SHAPER на суррогатах</h2><span class="tag amber">главный риск R14</span></div>
+  <p class="lede">Два каскада на BS170 / 2N7000, две термосервы, шина +9C. Стартует параллельно с пультом,
+  как только пришли транзисторы: цифра не нужна, управляющие напряжения даёт CV-имитатор (раздел 05).
+  Если клип без диодов не убеждает — пересматриваем ядро здесь, до доноров и до плат.</p>
+
+  <ol class="steps">
+    <li><b class="h">Кривые Id(Vgs) у пяти транзисторов</b>
+      <p>Схема — раздел 03. Для каждого из пяти отобранных: Vgs при Id = 0,1 / 0,2 / 0,45 / 1,0 мА. При токах покоя ядра транзистор сидит
+      под порогом, передача экспоненциальная: ≈ 60–90 мВ на удвоение тока. Из кривых выбрать Iq, Rd и Vdd обоих каскадов и записать (R21).</p>
+      <div class="meas"><span>Vgs(0,45 мА) <b>1,5…2,5 В</b> у BS170</span><span>наклон <b>60…90 мВ/октаву тока</b></span><span>разброс пяти штук <b>≥ 0,3 В</b> — иначе отобрать другие</span></div></li>
+    <li><b class="h">Stage 1 и серва 1 — сначала без сигнала</b>
+      <p>Собрать по рисунку ниже. Опора Vref_q1 = 45 мВ — с подстроечника от +5A (делитель 100k → 1k, подстроечник 2k). Включить без сигнала:
+      серва должна за 1–3 с привести ток покоя к 0,45 мА. Греть транзистор феном или пальцем — сток не должен уплывать.</p>
+      <div class="meas"><span>V_Rs1 <b>45 мВ</b></span><span>Vdrain1 <b>+4,5 В ± 0,3</b></span><span>выход сервы <b>1…4 В</b>, не в рельсе</span><span>при нагреве <b>ΔVdrain &lt; 0,3 В</b></span></div>
+      <p><b>Если серва улетела в рельсу:</b> сенс стоит на истоке, а не на стоке? Полярность: V_Rs вырос → выход интегратора вниз. Поменять местами входы OPA2188, если наоборот.</p></li>
+    <li><b class="h">Синус через Stage 1</b>
+      <p>100 Гц и 1 кГц с карты через ×3, уровень от ±0,22 до ±5 В (это диапазон INPUT DRIVE). На скопе — асимметрия: вниз сток упирается
+      резко, вверх уходит плавно. На FFT — чётные гармоники. Подобрать входной делитель (старт 39k/10k): на минимуме уровня каскад на границе клипа, не чистый.</p>
+      <div class="meas"><span>2-я гармоника на ±1 В входа <b>−20…−30 дБ</b></span><span>на ±5 В — <b>меандр с плавным верхом</b></span></div></li>
+    <li><b class="h">Stage 2, серва 2, буфер, anti-fizz</b>
+      <p>Межкаскадный делитель 100k/4k7 (÷22): второй каскад начинает клипповать, когда первый раскачан до ±1 В. Без делителя Q2 — компаратор.
+      Буфер после стока обязателен: сток 22k высокоомный. Anti-fizz 2k2/4n7 — срез 15 кГц. Искать зону period-doubling (саб-октава) по Cs12 и записать (R2).</p>
+      <div class="meas"><span>V_Rs2 <b>≈ 10 мВ</b></span><span>Vdrain2 <b>+4,5 В</b></span><span>core_out на максимуме <b>±4,5 В</b>, клип об 0 / +9</span><span>−3 дБ anti-fizz <b>15 кГц</b></span></div></li>
+    <li><b class="h">Пред-тракт перед ядром</b>
+      <p>PRE-HPF, затем INPUT DRIVE с сухим путём, BIAS-CV в суммирование затворов — раздел 05. После этого ядро слушается целиком:
+      HPF CCW — жирный бас-клип, CW — тонкий fuzz; BIAS по центру и в краях меняет картину гармоник на FFT.</p></li>
+    <li><b class="h">Отдельно — ячейка-ключ на одном транзисторе</b>
+      <p>Раздел 06. Узел 47 Ω, затвор 0/+9 В от TC4428, сток и исток через реле. Повторить на IRLZ44N и послушать тик (R22).</p></li>
+  </ol>
+
+  <figure id="f-stage1"></figure>
+  <figure id="f-stage2"></figure>
+
+  <div class="callout"><b>«Дыхание» сервы (E15).</b> Серва держит средний ток, а не рабочую точку. На сильном клипе средний ток смещается, и серва за секунду
+  подтягивает смещение обратно — симметрия клипа дышит вслед за динамикой. Проверка: затухающий аккорд на максимуме DRIVE, слушать первую секунду.
+  Характер или помеха — решается здесь, запись в A/B.</div>
+
+  <h3>Чек-лист It-4a</h3>
+  <ul class="chk" data-group="it4a">
+    <li><input type="checkbox" data-k="it4a-1"><span>Кривые Id(Vgs) сняты, рабочая область и делители выбраны и записаны в <code>03_schematics</code> (R21)</span></li>
+    <li><input type="checkbox" data-k="it4a-2"><span>Сервы: Iq в номинале на 5 разных экземплярах без подстройки (разброс Vth эмулирует доноров)</span></li>
+    <li><input type="checkbox" data-k="it4a-3"><span>Серва не «дышит» на басу 30 Гц (τ = 1 с достаточна, низ не проседает)</span></li>
+    <li><input type="checkbox" data-k="it4a-4"><span>«Дыхание» на клипе (E15): затухающий аккорд на максимуме DRIVE — характер или помеха, записать</span></li>
+    <li><input type="checkbox" data-k="it4a-5"><span>BIAS реально морфит чёт/нечёт: FFT при BIAS по центру и в краях — картина гармоник меняется</span></li>
+    <li><input type="checkbox" data-k="it4a-6"><span>DRIVE: на нуле — сигнал на границе клипа, не тишина; до жёсткого клипа без мёртвых зон; постоянка на выходе INPUT DRIVE сведена TR_off (R23)</span></li>
+    <li><input type="checkbox" data-k="it4a-7"><span>PRE-HPF: CCW жирный бас-клип / CW тонкий fuzz — слышимая разница; срез 20 Гц…2 кГц</span></li>
+    <li><input type="checkbox" data-k="it4a-8"><span>Period-doubling: найдена зона саб-октавы, подобраны Cs12 / ОС (R2), номиналы записаны</span></li>
+    <li><input type="checkbox" data-k="it4a-9"><span>Ячейка-ключ: закрытый транзистор не искажает ±0,1 В на узле, открытый давит не хуже 40 дБ; повторено на силовом MOSFET, тик послушан (R22)</span></li>
+    <li><input type="checkbox" data-k="it4a-10"><span><b>Вердикт R14</b>: клип на подпороговом MOSFET достаточно плотный без диодов? A/B-примеры записаны</span></li>
+  </ul>
+  <div class="prog" data-for="it4a"></div>
+</section>
+
+<!-- ============================================================ 05 -->
+<section id="s05">
+  <div class="sec-head"><span class="sec-num">05</span><h2>Пред-тракт · буфер, PRE-HPF, INPUT DRIVE</h2><span class="tag">It-4a шаг 5 · плата BB1</span></div>
+  <p class="lede">Порядок: буфер → PRE-HPF → INPUT DRIVE. Оба звена линейны, HPF стоит первым, чтобы всегда видеть номинальные ±5 В.
+  Сухой сигнал для MIX снимается сразу после буфера, до HPF — с целым низом. HPF и DRIVE — две половины одного LM13700.</p>
+
+  <figure id="f-buf"></figure>
+  <figure id="f-hpf"></figure>
+  <figure id="f-drive"></figure>
+
+  <div class="callout warn"><b>V→I конвертер — транзистор PNP.</b> Вывод Iabc у LM13700 сидит на −12 + 1,4 В, и ток в него надо <i>вталкивать</i>.
+  Ток V_ctrl / R_conv приходит в узел виртуальной земли ОУ и уходит в эмиттер PNP (2N3906), коллектор — на вывод Iabc. Отрицательное
+  управляющее напряжение конвертер отсекает сам: Iabc = 0. В <code>03_schematics</code> S2 стояло «ОУ + NPN» — исправлено на PNP; 2N3904 остаются
+  в экспоненте фильтра и на катушках реле, где транзистор ток <i>стягивает</i>.</div>
+
+  <h3>CV-имитатор для It-4a</h3>
+  <p>До It-3 ЦАПа нет. Четыре потенциометра 100k на обрезке макетки дают все управляющие напряжения ядра и пред-тракта.</p>
+  <figure id="f-cvsim"></figure>
+
+  <h3>Что мерить</h3>
+  <table>
+    <tr><th>Узел</th><th>Как</th><th class="v">Ожидание</th></tr>
+    <tr><td><b>Буфер</b></td><td>синус 1 кГц ±5 В на вход, скоп на buf_out</td><td class="v">×1,0; срез по НЧ ≈ 1,6 Гц</td></tr>
+    <tr><td><b>PRE-HPF</b></td><td>свип 10 Гц…5 кГц при V_hpf = 0 и = +5 В; точка −3 дБ</td><td class="v">20 Гц ↔ 6,4 мкА; 2 кГц ↔ 640 мкА</td></tr>
+    <tr><td><b>PRE-HPF постоянка</b></td><td>вольтметр на lp (выход интегратора)</td><td class="v">до ±1…2 В — норма, выход развязан 2µ2</td></tr>
+    <tr><td><b>INPUT DRIVE пол</b></td><td>V_drive = 0, вход ±5 В</td><td class="v">drive_out ±0,22 В (−27 дБ)</td></tr>
+    <tr><td><b>INPUT DRIVE максимум</b></td><td>V_drive = +5 В (Iabc 0,5 мА)</td><td class="v">drive_out ±5 В (×1,0), без клипа</td></tr>
+    <tr><td><b>TR_off</b></td><td>крутить DRIVE, вольтметр на выходе OTA до конденсатора</td><td class="v">постоянка не ходит за DRIVE</td></tr>
+    <tr><td><b>I_D диодов</b></td><td>напряжение на R_D 10k</td><td class="v">≈ 10 В → 1 мА</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ 06 -->
+<section id="s06">
+  <div class="sec-head"><span class="sec-num">06</span><h2>Ячейка-ключ · реле, драйвер, сумматор</h2><span class="tag">It-4a шаг 6 → It-5 · плата PB1 (пайка)</span></div>
+  <p class="lede">В RING и GATE транзистор работает так же, как работал в регуляторе: ключ нижнего плеча, исток на земле, затвор 0/+9 В.
+  Узел ячейки низкоомный (±0,1 В на 47 Ω), поэтому <b>его нельзя собирать на беспаечной макетке</b>: контакты сами дают доли ома и шумят.
+  Только пайка, короткие выводы, земля звездой.</p>
+
+  <figure id="f-cell"></figure>
+
+  <div class="grid g2">
+    <div class="card"><h4>Проверка ячейки на одном транзисторе</h4>
+      <ul>
+        <li>Затвор на 0 В: канал A у TC4428 инверсный, поэтому на вход драйвера подаётся лог. 1 (+3,3 В). Синус ±5 В на вход ячейки: на узле <b>±0,1 В</b> без искажений, на выходе сумматора <b>±4,7 В</b>.</li>
+        <li>Затвор на +9 В: сигнал на узле падает <b>не меньше чем на 40 дБ</b> (ожидание ≈ 50 дБ: доли ома против 47 Ω).</li>
+        <li>Меандр 1 кГц на вход драйвера: фронт на затворе <b>≈ 2 мкс</b>; на выходе сумматора при входе ячейки = 0 — тик от заряда затвора. Записать его амплитуду для BS170 и для IRLZ44N.</li>
+        <li>R2 задаёт громкость тика: 47 Ω — старт, меньше — тише. Реальные доноры — заряд в сотни раз больше BS170, тик оценивать только на силовом MOSFET (R22).</li>
+      </ul></div>
+    <div class="card"><h4>Перекоммутация и правила</h4>
+      <ul>
+        <li>Реле K1 (Q1) и K2 (Q2) — DPDT G5V-2-H1 DC12: одна группа перебрасывает <b>сток</b> (Rd ↔ узел ячейки), вторая — <b>исток</b> (Rs ↔ AGND напрямую). Катушка через 2N3904 от SW-линии, диод 1N4148 на катушке.</li>
+        <li>Затвор, вход ячейки и hold сервы — аналоговые ключи ADG333A (±15 В, логика от 3,3 В): два корпуса на режимы, третий — ROUTE.</li>
+        <li>Переключать <b>только под mute</b>: рампа вниз 30 мс → реле → пауза 10 мс → рампа вверх. На макете до MCU — руками: mute-ручка на VCA (пока простой OTA) в ноль, щёлкнуть тумблер, поднять.</li>
+        <li>Сумматор ячеек ×47: смещение ОУ вырастает до десятых долей вольта — поэтому выход через 1 µF. TR_null 200 Ω сводит баланс ячеек A и B.</li>
+      </ul></div>
+  </div>
+</section>
+
+<!-- ============================================================ 07 -->
+<section id="s07">
+  <div class="sec-head"><span class="sec-num">07</span><h2>It-5 · RING, GATE и переключение режимов</h2><span class="tag">R22 · R17 · платы BB3 + PB1</span></div>
+  <p class="lede">Три режима на тех же двух транзисторах. RING — два ключа в противофазе с несущей от DRIVE. GATE — Q2 лимитирует как усилитель,
+  Q1 гейтит как ключ по огибающей. Диодов в звуковом пути нет; диоды детектора — измерение, не звук.</p>
+
+  <table>
+    <tr><th></th><th>SHAPER</th><th>RING</th><th>GATE</th></tr>
+    <tr><td><b>Q1 (реле K1)</b></td><td>усилитель Stage 1</td><td>ключ, ячейка A</td><td>ключ, ячейка A</td></tr>
+    <tr><td><b>Q2 (реле K2)</b></td><td>усилитель Stage 2</td><td>ключ, ячейка B</td><td>усилитель-лимитер</td></tr>
+    <tr><td><b>затвор Q1 / Q2</b></td><td>bias1 + вход / bias2 + сток Q1</td><td>драйвер A / драйвер B</td><td>драйвер A / bias2 + вход ядра (÷4,9)</td></tr>
+    <tr><td><b>серва 1 / 2</b></td><td>работает / работает</td><td>hold / hold</td><td>hold / работает</td></tr>
+    <tr><td><b>вход ячейки A / B</b></td><td>—</td><td>+in / −in</td><td>выход лимитера / AGND</td></tr>
+    <tr><td><b>INPUT DRIVE</b></td><td>от DRIVE</td><td>фиксирован на максимуме (+5 В на конвертер)</td><td>от DRIVE</td></tr>
+    <tr><td><b>импульсы на драйвер</b></td><td>—</td><td>ШИМ-компаратор</td><td>компаратор гейта</td></tr>
+    <tr><td><b>выход ядра</b></td><td>буфер после стока Q2</td><td>сумматор ячеек</td><td>сумматор ячеек</td></tr>
+    <tr><td class="m">линии MCU</td><td colspan="3" class="m">SW1 = не SHAPER (K1, затвор Q1, hold 1, выбор выхода) · SW2 = RING (K2, затвор Q2, hold 2, фиксация DRIVE, вход B) · SW3 = GATE (источник Q2, вход A, какой компаратор активен)</td></tr>
+  </table>
+
+  <figure id="f-ring"></figure>
+  <figure id="f-gate"></figure>
+
+  <h3>Чек-лист It-5</h3>
+  <ul class="chk" data-group="it5">
+    <li><input type="checkbox" data-k="it5-1"><span>RING: несущая 200 Гц–10 кГц от DRIVE, боковые полосы на FFT; при скважности 50 % прямой сигнал подавлен, TR_null сводит остаток</span></li>
+    <li><input type="checkbox" data-k="it5-2"><span>BIAS подмешивает прямой сигнал, глубина ШИМ (TR_pwm) добавляет самомодуляцию — оба слышны и управляемы</span></li>
+    <li><input type="checkbox" data-k="it5-3"><span>Две физики RING на слух: переворот полярности на двух ключах и «класс D» (+5 В на ячейку A, B отключена) — A/B записан, выбор сделан (R22)</span></li>
+    <li><input type="checkbox" data-k="it5-4"><span>Тик затворов на донорах из It-4b: слышен на низкой несущей, не забивает сигнал на высокой; сопротивление узла подобрано</span></li>
+    <li><input type="checkbox" data-k="it5-5"><span>Громкость в RING не ходит за DRIVE (усиление INPUT DRIVE зафиксировано)</span></li>
+    <li><input type="checkbox" data-k="it5-6"><span>GATE: лимитер на Q2 упирается в рельсы, порог от DRIVE; порог гейта от BIAS чёткий, гистерезис без дребезга; открытие ≈ 0,5 мс, закрытие 10–30 мс</span></li>
+    <li><input type="checkbox" data-k="it5-7"><span>Гейт закрывается и открывается без хлопка по постоянке; если щёлкает — RC на затвор в этом режиме</span></li>
+    <li><input type="checkbox" data-k="it5-8"><span>Сервы после возврата в SHAPER встают сразу (hold работает), без секунд повторного захвата</span></li>
+    <li><input type="checkbox" data-k="it5-9"><span>Переключение MODE под mute: запись переходов — нет щелчков выше −60 дБ от сигнала; паузы 10 мс хватает реле</span></li>
+    <li><input type="checkbox" data-k="it5-10"><span>100 переключений подряд (скрипт на MCU), в том числе посреди рампы — ни одного залипания реле, ключей или FSM</span></li>
+  </ul>
+  <div class="prog" data-for="it5"></div>
+</section>
+
+<!-- ============================================================ 08 -->
+<section id="s08">
+  <div class="sec-head"><span class="sec-num">08</span><h2>It-6 · Фильтр по схеме «Поливокса»</h2><span class="tag amber">R16 · R24 · R25 · плата BB4</span></div>
+  <p class="lede">Блок У4 один в один: два программируемых ОУ К140УД12 без конденсаторов, экспонента среза на одном транзисторе.
+  Отступления: R_in 330k и выходной усилитель под ±5 В, резонанс через половину LM13700 (чтобы остался CV и правый стик),
+  TL071 и 2N3904 вместо КР140УД8Б и КТ315Г, по D19 — ручка FILTER GAIN перед R_in.</p>
+
+  <figure id="f-vcf"></figure>
+
+  <div class="grid g2">
+    <div class="card"><h4>Цоколёвка (сверить с даташитом перед включением)</h4>
+      <ul>
+        <li><b>КР140УД1208, DIP-8</b> — как µA776: 2 — инв. вход, 3 — неинв. вход, 4 — −12, 6 — выход, 7 — +12, <b>8 — ток программирования</b>, 1 и 5 — балансировка.</li>
+        <li><b>К140УД12 в металле</b> — круглый корпус, нумерация от ключа; раскладка в <code>refs/polivoks_vcf_vca.md</code>. На макет — через цанговую линейку.</li>
+        <li>Шаг выводов советских корпусов 2,5 мм: в макетку 2,54 мм встают, но туго — не давить, подогнуть выводы.</li>
+        <li>Замены для сравнения (R24): µA776, MC1776, NTE888M — та же цоколёвка; LM4250 — с пересчётом R5/R8.</li>
+      </ul></div>
+    <div class="card"><h4>Порядок настройки</h4>
+      <ul>
+        <li><b>Ток покоя.</b> Без сигнала, CUTOFF в ноль, CV = 0: напряжение на R5 110k делить на 110k — это ток программирования одного ОУ. TR_F — чтобы в сумме в узле было ≈ 136 мкА (расчётные 20 Гц).</li>
+        <li><b>Привязка к частоте.</b> RESO на максимум до самовозбуждения, частотомер на BP. Ориентир по сборке Brown на том же ядре: 150 мкА ≈ 100 Гц, 117 мкА ≈ 2 Гц. У КР140УД1208 чуть ниже, чем у NTE888M.</li>
+        <li><b>1 В/окт.</b> Подать на CUTOFF CV 0, +1, +2 В: частота самовозбуждения должна удваиваться. TR_S (старт 150k + 50k, расчёт ≈ 168k, у Brown 175k).</li>
+        <li><b>Резонанс.</b> При Iabc ≈ 52 мкА демпфирование равно заводскому «потенциометр на максимуме + 47k». Меньше — злее, ноль — генерация. OTA насыщается выше 1 В на BP: если резонанс слишком злой — включить диоды LM13700 (R25).</li>
+        <li><b>FILTER GAIN.</b> Ручка ×0,1…×3 перед R_in: от чистого фильтра до клипа ядра об рельсы на резонансе. Закон (лог) и диапазон — по слуху, при обоих ROUTE.</li>
+        <li><b>Дрейф.</b> Фен на корпус U2/U3: ожидание ≈ +9 % тока на градус, около 1,5 полутона/°C. Вердикт R16: характер или компенсировать.</li>
+      </ul></div>
+  </div>
+
+  <div class="meas"><span>I узла управления <b>136 мкА ↔ 20 Гц</b></span><span>наклон <b>≈ 6 мкА/окт</b></span><span>потолок <b>≈ 100 мкА на ОУ</b> (дальше Q1 насыщается)</span><span>vcf_out на резонансе <b>до ±10 В</b></span><span>усиление в полосе <b>47k/330k × 150k/22k ≈ ×1</b></span></div>
+
+  <h3>Чек-лист It-6 · фильтр и ROUTE</h3>
+  <ul class="chk" data-group="it6f">
+    <li><input type="checkbox" data-k="it6f-1"><span>VCF: ядро на двух К140УД12 запускается без конденсаторов; зависимость среза от тока снята; TR_F и TR_S настроены</span></li>
+    <li><input type="checkbox" data-k="it6f-2"><span>Резонанс через OTA: от спокойного до самовозбуждения, на нём ядро упирается в рельсы — есть и звучит. OTA без диодов и с ними сравнены (R25)</span></li>
+    <li><input type="checkbox" data-k="it6f-3"><span>Уровни: R_in и усиление выхода подобраны под ±5 В; на нижних частотах среза выходной усилитель не просаживает ядро (R25)</span></li>
+    <li><input type="checkbox" data-k="it6f-4"><span>FILTER GAIN (D19): закон и диапазон ручки — от чистого фильтра до клипа об рельсы; при обоих ROUTE</span></li>
+    <li><input type="checkbox" data-k="it6f-5"><span>Аттенюаторы CUTOFF / RESO (±) и HPF / TONE (0…1) по D19: глубина стика и внешнего CV; инверсия на CUTOFF / RESO не ломает 1 В/окт</span></li>
+    <li><input type="checkbox" data-k="it6f-6"><span>Термодрейф среза замерен при прогреве → вердикт R16</span></li>
+    <li><input type="checkbox" data-k="it6f-7"><span>Замены (R24): К140УД12 против LM4250 / NTE888M — записи A/B, вердикт</span></li>
+    <li><input type="checkbox" data-k="it6f-8"><span>ROUTE pre/post меняет характер радикально (свип до клипа против после) — под mute, без щелчков</span></li>
+  </ul>
+  <div class="prog" data-for="it6f"></div>
+</section>
+
+<!-- ============================================================ 09 -->
+<section id="s09">
+  <div class="sec-head"><span class="sec-num">09</span><h2>It-6 · Tone, Bass, MIX и усилитель У5</h2><span class="tag">R17 · R24 · R25 · плата BB5</span></div>
+  <p class="lede">Хвост тракта. Tone — tilt вокруг 700 Гц, Bass — шельф 120 Гц, оба на инвертирующих ОУ (две инверсии, фаза сохранена).
+  MIX — две OTA в противофазе. Выходной усилитель — заводской блок У5 «Поливокса»: два каскада на К118УД1Б, первый — LEVEL, второй — mute и ARM.</p>
+
+  <figure id="f-mix"></figure>
+  <figure id="f-vca"></figure>
+
+  <div class="grid g2">
+    <div class="card"><h4>Порядок настройки усилителя</h4>
+      <ul>
+        <li><b>Узел +6 В</b> первым: повторитель на BC547, на эмиттере +5,8…+6,2 В, не плывёт под нагрузкой четырёх резисторов 200 Ω.</li>
+        <li><b>Коллекторы</b> К118УД1Б (выводы 5 и 9) в покое ≈ <b>+11,7 В</b> — в 0,3 В от шины. Входы вычитателя стоят почти на плюсе питания, поэтому TL072 (полевой вход), не OPA1642 и не NE5532.</li>
+        <li><b>Баланс TR1</b>: V_level крутить 0 → +6 В, вольтметр на выходе U2a — минимум сдвига постоянки. Потом <b>TR2</b> по рампе mute: минимум щелчка.</li>
+        <li><b>Порог зеркала ≈ 0,65 В</b>: ниже каскад закрыт. Для mute это тишина; для LEVEL — мёртвый ход в начале ручки, убирается смещением.</li>
+        <li><b>Сквозное усиление</b> двух каскадов ≈ 0,5 — выходной буфер OPA1642 ×2 добирает до ±5 В. Подобрать R2 150k и усиление буфера (R25).</li>
+        <li>Если TL072 защёлкивается у плюсовой шины — ОУ с rail-to-rail входом (OPA2192) вместо него (R25).</li>
+      </ul></div>
+    <div class="card"><h4>Фаза wet / dry и MIX</h4>
+      <ul>
+        <li>На средних положениях MIX основной тон не должен проваливаться. Счёт инверсий wet (SHAPER, post, LP): ядро 2, фильтр 2, Tone+Bass 2 → в фазе с dry.</li>
+        <li>Проверка: синус 100 Гц, MIX в середину, вращать — амплитуда не должна падать ниже уровня при крайних положениях.</li>
+        <li>В BP фаза зависит от частоты, в RING её нет по смыслу — там MIX работает как параллельная обработка.</li>
+        <li>Идея из Godeater для It-6: второй закон MIX «clean добавляется», не кроссфейд. Слушать на макете, свитч не ставить, пока не решено (10_signal_chain_qa §9).</li>
+      </ul></div>
+  </div>
+
+  <h3>Чек-лист It-6 · усилитель, MIX, сквозной тракт</h3>
+  <ul class="chk" data-group="it6v">
+    <li><input type="checkbox" data-k="it6v-1"><span>VCA: баланс TR1/TR2 сведён — щелчок mute-рампы ниже −60 дБ; LEVEL закрывается в тишину; R2 и усиление буфера подобраны под ±5 В (R25)</span></li>
+    <li><input type="checkbox" data-k="it6v-2"><span>Вычитатели на TL072 работают со входами у плюсовой шины без искажений и защёлкивания; иначе — rail-to-rail ОУ (R25)</span></li>
+    <li><input type="checkbox" data-k="it6v-3"><span>Замена (R24): К118УД1Б против сборки CA3046 / AS3046 / THAT300 — записи A/B, вердикт</span></li>
+    <li><input type="checkbox" data-k="it6v-4"><span>MIX: clean blend спасает низ на тяжёлой сатурации (A/B на бас-линии); на средних положениях основной тон не проваливается</span></li>
+    <li><input type="checkbox" data-k="it6v-5"><span>Сквозной шум тракта в тишине (ARM on, вход заглушен) ≤ −70 дБ от ±5 В</span></li>
+    <li><input type="checkbox" data-k="it6v-6"><span>Потребление по ±12 замерено фактически, с пультом на VBUS и в RING (оба реле) — таблица §10 обновлена</span></li>
+    <li><input type="checkbox" data-k="it6v-7"><span>Полный тракт записан (демо-сессия), номиналы S5 и S8 зафиксированы</span></li>
+  </ul>
+  <div class="prog" data-for="it6v"></div>
+</section>
+
+<!-- ============================================================ 10 -->
+<section id="s10">
+  <div class="sec-head"><span class="sec-num">10</span><h2>Цифра на столе · It-1, It-2, It-3</h2><span class="tag">плата PB2 + Nucleo / Pico</span></div>
+  <p class="lede">Цифровая часть — измерительный стенд для аналоговой, но на макет она приходит позже ядра. Здесь только то, что
+  нужно знать, собирая аналог: что ЦАП отдаёт, через что, и как подключаются тумблеры и MIDI OUT. Полные чек-листы — <code>04_prototyping.md</code>.</p>
+
+  <figure id="f-dac"></figure>
+
+  <div class="grid g3">
+    <div class="card"><h4>It-1 · пульт</h4><p>Nucleo-G431KB читает четыре оси гимбалов разобранного RC-N1 и шлёт USB-MIDI: пары CC 16/48, 17/49, 18/50, 19/51 (MSB перед LSB),
+      MODE CC80, ARM CC64, GATE нота C2, dial CC20, Active Sensing каждые 250 мс. Проверка — MIDI-монитор на компьютере.</p></div>
+    <div class="card"><h4>It-2 · линк</h4><p>Модуль — USB-host. Ветка A: вторая Nucleo + плата MAX3421E по SPI. Ветка B: Pico + TinyUSB host (D± с TP2/TP3 через 27 Ω).
+      VBUS только по детекту устройства на CC (Rp 36k к +3,3 В, окно 0,2…1,6 В), ключ TPS2553 на 500 мА. Побеждает та ветка, что стабильнее (D6).</p></div>
+    <div class="card"><h4>It-3 · MIDI → CV</h4><p>DAC8568 грейда A от +5A (78L05), опора REF3040 4,096 В, SPI через 74AHCT125. Каналы: A DRIVE и C CUTOFF 0…+5 В (×1,22);
+      B BIAS, D RESO, H dial ±5 В (×2,44 − 5 В); E GATE 0/+5; F mute 0…4,096 прямо в VCA; G опора серв. RC 1k + 100n на каждом.</p></div>
+  </div>
+
+  <div class="callout"><b>Тумблеры и MIDI OUT (D17, D18).</b> ARM — тумблер ON/OFF на один GPIO с подтяжкой; MODE — ON-OFF-ON на два GPIO. Правило
+  «последний выигрывает», стартовый снапшот пульта по CC64/80 игнорируется. MIDI OUT — гнездо TRS 3,5 мм Type A: UART TX → свободный вентиль
+  того же 74AHCT125 → 220 Ω → Tip (DIN 5); +5 В → 220 Ω → Ring (DIN 4); Sleeve — цифровая земля. Наружу идёт зеркало потока пульта плюс события тумблеров.</div>
+</section>
+
+<!-- ============================================================ 11 -->
+<section id="s11">
+  <div class="sec-head"><span class="sec-num">11</span><h2>Часть B · Где купить в России</h2><span class="tag amber">It-0</span></div>
+  <p class="lede">Пять разных корзин, и класть в них надо разное. Оригинальные микросхемы — только у дистрибьюторов с точным артикулом.
+  Механику, расходники и готовые модули — на маркетплейсах. Советские микросхемы — у торговцев старыми запасами. Пульты и доноры — с рук.
+  Цен здесь нет намеренно: они меняются быстрее, чем документ; ссылки в конце — на то, что нашлось при проверке 10.12.2026.</p>
+
+  <div class="grid g3 srcgrid">
+    <div class="card"><h4><span class="tag green">корзина 1</span> Дистрибьюторы компонентов</h4>
+      <p><b>ЧипДип</b> (chipdip.ru, розница по городам, дорого, но есть почти всё), <b>Терраэлектроника</b>, <b>Промэлектроника</b> (promelec.ru, Екатеринбург, карточка LM13700N/NOPB есть),
+      <b>Электронщик</b> (возобновил работу после 2023 года, проверить условия), <b>Платан</b>, <b>Компэл</b> (в основном юрлица), мелкие — telemetrya.ru, onelec.ru.</p>
+      <p><b>Сюда:</b> все ОУ и OTA, ADG333A, TC4428, LM311, ЦАП, опора, стабилизаторы, транзисторы, диоды, реле, Nucleo, C0G-конденсаторы.</p>
+      <p><b>Ловушки:</b> ЧипДип показывает <b>DAC8568ICPW</b> — это грейд C, не брать; российские карточки ADG333A — в основном <b>ABRZ</b> (SOIC), под макет нужен ABNZ или переходник SOIC-20W.</p></div>
+    <div class="card"><h4><span class="tag green">корзина 2</span> Маркетплейсы</h4>
+      <p><b>Ozon</b>, <b>Wildberries</b>, <b>Яндекс Маркет</b>, <b>AliExpress</b>. Цены на механику ниже дистрибьюторских в разы, доставка в пункт выдачи.</p>
+      <p><b>Сюда:</b> макетки MB-102, перфорированные платы, перемычки, переходники SOIC/TSSOP/SOT-23 → DIP, панельки, подстроечники 3296W, потенциометры, наборы резисторов E24 и плёночных конденсаторов,
+      электролиты, DC-DC модули, платы USB-C, кабели, гнёзда 3,5 мм, Pico, плата MAX3421E, тестер компонентов.</p>
+      <p><b>Ловушки:</b> микросхемы здесь — перемаркировка и брак (LM13700, OPA1642, DAC8568 брать нельзя); платы USB-C «только питание» без D±; зарядные кабели без данных.</p></div>
+    <div class="card"><h4><span class="tag green">корзина 3</span> Старые запасы</h4>
+      <p><b>Авито</b>, <b>Мешок</b> (meshok.net), профильные магазины радиодеталей со складами СССР (радиодетали почтой, radiodetali.perm.ru и подобные), радиорынки: Митинский (Москва), «Юнона» (Петербург).</p>
+      <p><b>Сюда:</b> КР140УД1208 / К140УД12, К118УД1Б, КР140УД8Б, КТ315Г; западные снятые: LM4250, NTE888M, µA776, CA3046 / LM3046.</p>
+      <p><b>Ловушки:</b> 1208 ≠ 1408; группа Б у К118УД1; продавцы пишут и кириллицей, и латиницей — искать обоими способами; брать с запасом на отбор, часть будет мёртвой.</p></div>
+    <div class="card"><h4><span class="tag green">корзина 4</span> С рук: пульты</h4>
+      <p><b>Авито</b>: «DJI RC-N1», «RC231», «пульт DJI Mini 2 / Air 2S / Mavic 3». Нужны два: один в прибор, один на разбор.</p>
+      <p>Годятся с мёртвой электроникой и без батареи: важна механика — стики, кнопки, слайдер, колёсико, корпус, порт USB-C. Просить видео возврата стиков в центр. На eBay б/у идут от ≈ 25 $ — ориентир торга.</p></div>
+    <div class="card"><h4><span class="tag green">корзина 5</span> Доноры ядра</h4>
+      <p><b>Авито</b> и FPV-сообщества: «ESC 4in1 неисправный», «регулятор дрона битый», «плата ESC BLHeli». До закрытия R14 — не больше двух-трёх плат на обмер.</p>
+      <p>До разборки: фото платы, место и дата — это идёт в сертификат экземпляра. Транзисторы предпочтительно в DPAK или SO-8: такие садятся в панельку на переходнике, DFN — хуже.</p></div>
+    <div class="card"><h4><span class="tag blue">за рубежом</span> Если есть канал</h4>
+      <p>LCSC (клон LM13700N от HGSEMI — ≈ 0,5 $), DigiKey / Mouser (DAC8568IAPW, ADG333ABNZ ≈ 9,5 $). Напрямую в РФ не везут — только через посредников и карго; считать сроки 3–6 недель.</p>
+      <p><b>Alfa Rpar</b> (Латвия): AS13700 вместо снятого LM13700N, AS3046 вместо CA3046 — живые клоны, через европейские магазины модульных деталей (Thonk и подобные) и посредников.</p></div>
+  </div>
+
+  <h3>Строки для поиска</h3>
+  <p>Что вбивать, чтобы найти именно то. Для дистрибьюторов — точный артикул, для маркетплейсов — описательная строка, для старых запасов — оба написания.</p>
+  <table>
+    <tr><th>Что</th><th>Строка</th><th>На что смотреть в карточке</th></tr>
+    <tr><td><b>Макетка</b></td><td class="m">макетная плата 830 точек MB-102 breadboard</td><td>с двумя парами шин; набор с проводами удобнее</td></tr>
+    <tr><td><b>Перфорированные</b></td><td class="m">монтажная плата 7×9 двухсторонняя луженая · stripboard</td><td>шаг 2,54, металлизация с двух сторон</td></tr>
+    <tr><td><b>Переходники</b></td><td class="m">переходник SOIC-8 DIP-8 плата · TSSOP-16 DIP · SOT-23-6 DIP · SOP-20 wide DIP</td><td>под ADG333ABRZ — именно wide (7,5 мм)</td></tr>
+    <tr><td><b>Панельки</b></td><td class="m">панелька DIP-8 цанговая · DIP-16 · DIP-20 · цанговая линейка SIP 40</td><td>цанговые, не ножевые: под советские корпуса 2,5 мм и транзисторы</td></tr>
+    <tr><td><b>Подстроечники</b></td><td class="m">подстроечный резистор 3296W 100k (50k, 10k, 2k, 200)</td><td>многооборотные, выводы под макетку</td></tr>
+    <tr><td><b>Потенциометры</b></td><td class="m">потенциометр B100K линейный 15 мм · A100K логарифмический · B10K</td><td>A = лог (под HPF), B = лин; на макет — любые с выводами под провод</td></tr>
+    <tr><td><b>DC-DC</b></td><td class="m">понижающий преобразователь MP1584 модуль · LM2596 модуль</td><td>регулируемый, от 1 А; ЦАП от него не питать</td></tr>
+    <tr><td><b>USB-C платы</b></td><td class="m">разъём USB Type-C 16 pin на плате с выводами CC1 CC2 D+ D-</td><td>в описании и на фото — контакты D+, D−, CC1, CC2; «power only» не брать</td></tr>
+    <tr><td><b>Кабели</b></td><td class="m">кабель USB-C USB-C 2.0 480 Мбит с передачей данных 1 м / 2 м</td><td>явно «передача данных»; прозвонить D+ по приходу</td></tr>
+    <tr><td><b>Гнёзда 3,5</b></td><td class="m">гнездо 3.5 мм моно на плату PJ-301M · PJ398SM Thonkiconn · WQP-PJ301M-12</td><td>моно с размыкателем (нормаль) — для CV-входов обязательно</td></tr>
+    <tr><td><b>Советские ОУ</b></td><td class="m">КР140УД1208 · 140УД12 · К140УД12 · KR140UD1208 · K140UD12</td><td>не 1408; год и завод не важны, важно живые</td></tr>
+    <tr><td><b>К118УД1Б</b></td><td class="m">К118УД1Б · 118УД1Б · K118UD1B · микросхема 118УД1</td><td>буква Б (питание ±6,3 В); группа А рассчитана на ±4 В</td></tr>
+    <tr><td><b>Пульт</b></td><td class="m">DJI RC-N1 · RC231 · пульт DJI Mini 2 · пульт Air 2S</td><td>механика целая; электроника неважна</td></tr>
+    <tr><td><b>Доноры</b></td><td class="m">ESC 4in1 неисправный · регулятор оборотов дрона 4 в 1 битый</td><td>фото платы до разбора — в провенанс</td></tr>
+  </table>
+
+  <h3>Порядок заказов</h3>
+  <ol>
+    <li><b>Первый заказ, дистрибьютор:</b> группы 1 и 2 целиком (ядро, пред-тракт, ключи, реле), две Nucleo, ESD и TPS2553. Без этого не начинается It-4a.</li>
+    <li><b>Первый заказ, маркетплейсы:</b> группы 7 и 8 (пассив, механика), платы USB-C, кабели, DC-DC. Приходят быстрее дистрибьютора.</li>
+    <li><b>Сразу:</b> искать два пульта RC-N1 с рук и старые микросхемы группы 3 — ищутся дольше всего, нужны к It-6.</li>
+    <li><b>Второй заказ:</b> группы 5 и 6 (ЦАП, опора, 74AHCT125, 78L05, MCP1700), Pico, плата MAX3421E — к It-2 и It-3.</li>
+    <li><b>Не покупать сейчас:</b> серийный запас старых микросхем (по 26 штук К140УД12 и К118УД1Б — после вердикта It-6), панельные детали на серию, SMD-версии под плату, реле TQ2 / G6K, платы и панель, доноры сверх двух-трёх плат.</li>
+  </ol>
+</section>
+
+<!-- ============================================================ 12 -->
+<section id="s12">
+  <div class="sec-head"><span class="sec-num">12</span><h2>Чек-лист закупки · 63 позиции</h2><span class="tag">из 08_purchase_list · с корзинами для России</span></div>
+  <p class="lede">Тот же список, что в <code>08_purchase_list.csv</code>, плюс колонка «где в России» и строка поиска. Галочки сохраняются в браузере;
+  поле фильтра ищет по любому слову. Отметка здесь не заменяет отметку в CSV — он остаётся документом закупки в репозитории.</p>
+  <div class="filter">
+    <input type="search" id="buyq" placeholder="фильтр: ADG333, макетка, It-6, Авито…">
+    <label><input type="checkbox" id="buyhide"> скрыть купленное</label>
+    <span class="prog" id="buyprog"></span>
+  </div>
+  <table id="buytbl"></table>
+</section>
+
+<!-- ============================================================ 13 -->
+<section id="s13">
+  <div class="sec-head"><span class="sec-num">13</span><h2>Типичные ошибки</h2></div>
+  <div class="grid g2">
+    <div class="card"><h4>При покупке</h4><ul>
+      <li><b>DAC8568 не того грейда.</b> Нужен A (IAPW). ICPW на витрине ЧипДипа — грейд C, усиление ×2, с опорой 4,096 В не работает.</li>
+      <li><b>ADG333ABRZ вместо ABNZ.</b> SOIC-20 wide в макетку не встаёт; нужен DIP или переходник SOP-20 wide.</li>
+      <li><b>TC4426 / TC4427 вместо TC4428.</b> Нужен один инверсный и один прямой канал.</li>
+      <li><b>LM13700 с маркетплейса.</b> TI снял DIP-версию с производства, остатки дорожают, подделок много. Брать у дистрибьютора, альтернатива — AS13700 (Alfa).</li>
+      <li><b>Плата USB-C без линий данных</b> и <b>зарядный кабель</b> — линк не заработает, а виновата будет прошивка.</li>
+      <li><b>X7R на место C0G.</b> Частота HPF и несущей VCO поедет от температуры и напряжения.</li>
+      <li><b>КР140УД1408 вместо 1208.</b> Это аналог LM308, у него нет вывода тока программирования — фильтр не соберётся.</li>
+      <li><b>К118УД1А вместо Б.</b> Другое питание, другие токи.</li>
+    </ul></div>
+    <div class="card"><h4>При сборке</h4><ul>
+      <li><b>Узел 47 Ω на беспаечной макетке.</b> Контакты дают доли ома и шумят — ячейка-ключ только паяная.</li>
+      <li><b>Сенс сервы по стоку.</b> В этой топологии даёт положительную ОС — серва улетает в рельсу. Сенсить исток.</li>
+      <li><b>Делители ядра не поставлены.</b> Без ÷4,9 и ÷22 второй каскад всегда в меандре, «клип не настраивается».</li>
+      <li><b>Anti-fizz прямо на стоке.</b> Сток 22k — высокоомный; без буфера фильтр съедает усиление и сдвигает срез.</li>
+      <li><b>CV резистором прямо в Iabc.</b> Вывод сидит на −10,6 В, ток не доходит до нуля. Только через V→I на PNP.</li>
+      <li><b>OPA1642 в вычитателе VCA.</b> Входы стоят на +11,7 В; нужен TL072 или rail-to-rail ОУ.</li>
+      <li><b>ЦАП от buck-преобразователя.</b> Шум уходит во все восемь CV. Только +5A от 78L05.</li>
+      <li><b>SPI на ЦАП прямо с 3,3 В.</b> Порог единицы у DAC8568 от 5 В — 3,5 В. Через 74AHCT125.</li>
+      <li><b>BS170 вставлен как 2N7000.</b> Цоколёвки зеркальны; транзистор обычно выживает, но серва «не захватывает».</li>
+      <li><b>Переключение режима без mute.</b> Щелчок и ступенька по постоянке — всегда через рампу.</li>
+    </ul></div>
+  </div>
+</section>
+
+<footer>
+  <h3>Источники проверки 10.12.2026</h3>
+  <ul>
+    <li>Российские карточки: <a href="https://promelec.ru/product/130350">LM13700N/NOPB на Промэлектронике</a> ·
+      <a href="https://www.chipdip.ru/product/adg333abr">ADG333ABRZ на ЧипДипе</a> ·
+      <a href="https://chipdip.ru/product0/8004997836">DAC8568ICPW на ЧипДипе (грейд C — не наш)</a> ·
+      <a href="https://telemetrya.ru/elektronnye-komponenty/mikroskhemy/analogovye-kommutatory-multipleksory-demultipleksory/adg333abrz-analogovyy-pereklyuchatel-4-kanal-ov-spdt-45-om-3v-to-20v-3v-to-30v-wsoic/">ADG333ABRZ на telemetrya.ru</a> ·
+      <a href="https://onelec.ru/products/adg333abrz">ADG333ABRZ на onelec.ru</a> ·
+      <a href="https://market.yandex.ru/category/breadboard">макетные платы на Яндекс Маркете</a>.</li>
+    <li>Зарубежные ориентиры: <a href="https://www.digikey.com/en/products/detail/texas-instruments/DAC8568IAPW/2057580">DAC8568IAPW на DigiKey</a> ·
+      <a href="https://www.digikey.com/en/products/detail/analog-devices-inc/ADG333ABNZ/936561">ADG333ABNZ на DigiKey</a> ·
+      <a href="https://www.digikey.com.mx/en/products/detail/texas-instruments/LM13700N-NOPB/228996">LM13700N/NOPB на DigiKey (obsolete)</a> ·
+      <a href="https://www.lcsc.com/product-detail/Operational-Amplifier_HGSEMI-LM13700N_C5160099.html">HGSEMI LM13700N на LCSC</a> ·
+      <a href="https://www.ebay.com/itm/194221418083">DJI RC-N1 б/у на eBay</a>.</li>
+    <li>Справочники: <a href="https://elektrotanya.com/sites/default/files/comment/2020/05/orosz_ussr_analog_digit_ic_crossreference_2.pdf">таблица аналогов советских микросхем</a> (140УД12 ↔ µA776) ·
+      <a href="https://www.radiodetali.perm.ru/goodstech/18121_29564.pdf">radiodetali.perm.ru</a> (пример магазина старых запасов).</li>
+    <li>Документы проекта: <code>03_schematics.md</code> · <code>04_prototyping.md</code> · <code>08_purchase_list.md</code> · <code>10_signal_chain_qa.md</code> · <code>refs/polivoks_vcf_vca.md</code> · decisions 16–19.</li>
+  </ul>
+  <p class="mut">Файл самодостаточный, сеть не нужна. Галочки лежат в localStorage этого браузера; кнопка «сбросить галочки» — внизу страницы.
+  <button id="reset" type="button" style="font:inherit;background:none;color:var(--warn);border:1px solid var(--line);border-radius:3px;padding:.1em .5em;cursor:pointer">сбросить галочки</button></p>
+</footer>
+
+</div>
+
+<script>
+(function(){
+'use strict';
+/* ---------------- schematic kit ---------------- */
+const NS='http://www.w3.org/2000/svg';
+function mk(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs){if(attrs[k]!==undefined)e.setAttribute(k,attrs[k]);}if(parent)parent.appendChild(e);return e;}
+class Sch{
+  constructor(svg){this.s=svg;}
+  w(pts,cls){mk('polyline',{points:pts.map(p=>p[0]+','+p[1]).join(' '),class:'w'+(cls?' '+cls:'')},this.s);}
+  dot(x,y){mk('circle',{cx:x,cy:y,r:2.3,class:'fillink'},this.s);}
+  t(x,y,str,o){o=o||{};const e=mk('text',{x:x,y:y,class:'t'+(o.c?' '+o.c:''),'text-anchor':o.a||'middle'},this.s);e.textContent=str;return e;}
+  tt(x,y,lines,o){lines.forEach((l,i)=>this.t(x,y+i*11.5,l,o));}
+  head(x1,y1,x2,y2,cls,L,W){L=L||7;W=W||3.2;const a=Math.atan2(y2-y1,x2-x1);
+    const p1=[x2-L*Math.cos(a)+W*Math.sin(a),y2-L*Math.sin(a)-W*Math.cos(a)],p2=[x2-L*Math.cos(a)-W*Math.sin(a),y2-L*Math.sin(a)+W*Math.cos(a)];
+    mk('polygon',{points:`${x2},${y2} ${p1[0]},${p1[1]} ${p2[0]},${p2[1]}`,class:'arrow'+(cls?' '+cls:'')},this.s);}
+  ar(x1,y1,x2,y2,cls){this.w([[x1,y1],[x2,y2]],cls);this.head(x1,y1,x2,y2,cls);}
+  arp(pts,cls){this.w(pts,cls);const n=pts.length;this.head(pts[n-2][0],pts[n-2][1],pts[n-1][0],pts[n-1][1],cls);}
+  R(x,y,dir,name,val,o){o=o||{};
+    if(dir==='h'){this.w([[x-16,y],[x-11,y]]);mk('rect',{x:x-11,y:y-4,width:22,height:8,class:'sym'},this.s);this.w([[x+11,y],[x+16,y]]);
+      if(name)this.t(x,y-7,name,{c:'n s'});if(val)this.t(x,y+16,val,{c:'v s'});return{a:[x-16,y],b:[x+16,y]};}
+    this.w([[x,y-16],[x,y-11]]);mk('rect',{x:x-4,y:y-11,width:8,height:22,class:'sym'},this.s);this.w([[x,y+11],[x,y+16]]);
+    const sd=o.left?-1:1,an=sd>0?'start':'end';if(name)this.t(x+sd*8,y-2,name,{c:'n s',a:an});if(val)this.t(x+sd*8,y+9,val,{c:'v s',a:an});return{a:[x,y-16],b:[x,y+16]};}
+  C(x,y,dir,name,val,o){o=o||{};
+    if(dir==='h'){this.w([[x-16,y],[x-2.5,y]]);this.w([[x-2.5,y-7],[x-2.5,y+7]]);this.w([[x+2.5,y-7],[x+2.5,y+7]]);this.w([[x+2.5,y],[x+16,y]]);
+      if(o.pol)this.t(x-9,y-9,'+',{c:'n s'});if(name)this.t(x,y-11,name,{c:'n s'});if(val)this.t(x,y+19,val,{c:'v s'});return{a:[x-16,y],b:[x+16,y]};}
+    this.w([[x,y-16],[x,y-2.5]]);this.w([[x-7,y-2.5],[x+7,y-2.5]]);this.w([[x-7,y+2.5],[x+7,y+2.5]]);this.w([[x,y+2.5],[x,y+16]]);
+    const sd=o.left?-1:1,an=sd>0?'start':'end';if(o.pol)this.t(x-11,y-5,'+',{c:'n s'});if(name)this.t(x+sd*10,y-2,name,{c:'n s',a:an});if(val)this.t(x+sd*10,y+9,val,{c:'v s',a:an});return{a:[x,y-16],b:[x,y+16]};}
+  D(x,y,dir,name){const L=16,tr=5.5;
+    if(dir==='r'||dir==='l'){const s=dir==='r'?1:-1;this.w([[x-s*L,y],[x-s*5,y]]);mk('polygon',{points:`${x-s*5},${y-tr} ${x-s*5},${y+tr} ${x+s*5},${y}`,class:'sym'},this.s);this.w([[x+s*5,y-tr],[x+s*5,y+tr]]);this.w([[x+s*5,y],[x+s*L,y]]);if(name)this.t(x,y-9,name,{c:'n s'});}
+    else{const s=dir==='d'?1:-1;this.w([[x,y-s*L],[x,y-s*5]]);mk('polygon',{points:`${x-tr},${y-s*5} ${x+tr},${y-s*5} ${x},${y+s*5}`,class:'sym'},this.s);this.w([[x-tr,y+s*5],[x+tr,y+s*5]]);this.w([[x,y+s*5],[x,y+s*L]]);if(name)this.t(x+9,y+3,name,{c:'n s',a:'start'});}}
+  G(x,y){this.w([[x,y],[x,y+6]]);this.w([[x-7,y+6],[x+7,y+6]]);this.w([[x-4.5,y+9.5],[x+4.5,y+9.5]]);this.w([[x-2,y+13],[x+2,y+13]]);}
+  V(x,y,label,cls){this.w([[x,y],[x,y-8]]);this.w([[x-5,y-8],[x+5,y-8]]);this.t(x,y-12,label,{c:(cls||'pw')+' s'});}
+  VN(x,y,label,cls){this.w([[x,y],[x,y+8]]);this.w([[x-5,y+8],[x+5,y+8]]);this.t(x,y+19,label,{c:(cls||'cvt')+' s'});}
+  OA(x,y,o){o=o||{};const h=18,f=o.flip?-1:1;
+    mk('polygon',{points:`${x},${y-h} ${x},${y+h} ${x+f*34},${y}`,class:'sym'},this.s);
+    const top=o.minusTop?'−':'+',bot=o.minusTop?'+':'−';
+    this.t(x+f*5,y-5,top,{a:f>0?'start':'end',c:'s'});this.t(x+f*5,y+14,bot,{a:f>0?'start':'end',c:'s'});
+    if(o.name)this.t(x+f*14,o.nameBelow?y+30:y-23,o.name,{c:'n s'});
+    this.w([[x-f*8,y-10],[x,y-10]]);this.w([[x-f*8,y+10],[x,y+10]]);this.w([[x+f*34,y],[x+f*42,y]]);
+    const P=o.minusTop?[x-f*8,y+10]:[x-f*8,y-10],M=o.minusTop?[x-f*8,y-10]:[x-f*8,y+10];
+    return{p:P,m:M,o:[x+f*42,y],x:x,y:y,f:f,top:[x+f*14,y-11],bot:[x+f*14,y+11]};}
+  OTA(x,y,o){o=o||{};const r=this.OA(x,y,o),f=r.f;this.w([[x+f*13,y+11],[x+f*13,y+24]]);this.t(x+f*17,y+25,'Iabc',{a:f>0?'start':'end',c:'n s'});r.i=[x+f*13,y+24];
+    if(o.diodes){this.w([[x+f*13,y-11],[x+f*13,y-24]]);this.t(x+f*17,y-19,'D',{a:f>0?'start':'end',c:'n s'});r.d=[x+f*13,y-24];}return r;}
+  NM(x,y,name,o){o=o||{};const g=o.flip?1:-1;
+    this.w([[x+g*14,y],[x+g*7,y]]);this.w([[x+g*7,y-9],[x+g*7,y+9]]);
+    this.w([[x+g*3,y-9],[x+g*3,y-4]]);this.w([[x+g*3,y-2.5],[x+g*3,y+2.5]]);this.w([[x+g*3,y+4],[x+g*3,y+9]]);
+    this.w([[x+g*3,y-7],[x,y-7],[x,y-18]]);this.w([[x+g*3,y+7],[x,y+7],[x,y+18]]);this.w([[x+g*3,y],[x,y],[x,y+7]]);
+    mk('polygon',{points:`${x+g*3},${y} ${x-g*1.5},${y-3} ${x-g*1.5},${y+3}`,class:'fillink'},this.s);
+    if(name)this.t(x-g*7,y+3.5,name,{a:g>0?'end':'start',c:'n s'});return{g:[x+g*14,y],d:[x,y-18],s:[x,y+18]};}
+  BJT(x,y,type,name,o){o=o||{};const g=o.flip?1:-1;
+    this.w([[x+g*14,y],[x+g*5,y]]);this.w([[x+g*5,y-9],[x+g*5,y+9]]);
+    this.w([[x+g*5,y-4],[x,y-10],[x,y-18]]);this.w([[x+g*5,y+4],[x,y+10],[x,y+18]]);
+    const bx=x+g*5,by=y+4,ex=x,ey=y+10;
+    if(type==='npn')this.head(bx,by,ex,ey,'',6,2.8);else this.head(ex,ey,bx,by,'',6,2.8);
+    if(name)this.t(x-g*7,y+3.5,name,{a:g>0?'end':'start',c:'n s'});return{b:[x+g*14,y],c:[x,y-18],e:[x,y+18]};}
+  POT(x,y,dir,name,val,o){o=o||{};const r=this.R(x,y,dir,name,val,o);
+    if(dir==='h'){const up=o.up?-1:1;this.ar(x,y+up*17,x,y+up*5);r.wp=[x,y+up*17];return r;}
+    const ws=o.wleft?-1:1;this.ar(x+ws*19,y,x+ws*5,y);r.wp=[x+ws*19,y];return r;}
+  SP(x,y,name){this.w([[x-14,y],[x-6,y]]);this.w([[x-6,y],[x+6,y-7]]);mk('circle',{cx:x-6,cy:y,r:1.6,class:'fillink'},this.s);mk('circle',{cx:x+6,cy:y,r:1.6,class:'fillink'},this.s);this.w([[x+6,y],[x+14,y]]);if(name)this.t(x,y+13,name,{c:'n s'});return{a:[x-14,y],b:[x+14,y]};}
+  // relay / analog switch contact: pole at (px,py), throws t1,t2; lever closed to t1
+  CT(px,py,t1,t2,name){this.dot(px,py);this.w([[px,py],[t1[0],t1[1]]]);mk('circle',{cx:t1[0],cy:t1[1],r:1.8,class:'fillink'},this.s);mk('circle',{cx:t2[0],cy:t2[1],r:1.8,class:'fillink'},this.s);if(name)this.t(px,py+(t1[1]<py?16:-9),name,{c:'n s'});}
+  BOX(x,y,w,h,lines,cls){mk('rect',{x:x,y:y,width:w,height:h,rx:3,class:cls||'bx'},this.s);const n=lines.length;lines.forEach((l,i)=>this.t(x+w/2,y+h/2+(i-(n-1)/2)*11.5+3.5,l,{c:i===0?'':'n s'}));}
+  TP(x,y,label,o){o=o||{};mk('circle',{cx:x,cy:y,r:4,class:'tp'},this.s);if(label){const dx=o.dx===undefined?8:o.dx,dy=o.dy===undefined?-6:o.dy;this.t(x+dx,y+dy,label,{a:o.a||'start',c:'v s'});}}
+  meter(x,y,lbl){mk('circle',{cx:x,cy:y,r:10,class:'sym'},this.s);this.t(x,y+3.5,lbl,{c:'s'});}
+}
+function fig(id,w,h,cap,fn){const f=document.getElementById(id);if(!f)return;const svg=mk('svg',{viewBox:`0 0 ${w} ${h}`,width:w,height:h,role:'img'});f.appendChild(svg);const S=new Sch(svg);try{fn(S);}catch(e){console.error(id,e);}
+  if(cap){const c=document.createElement('figcaption');c.innerHTML=cap;f.appendChild(c);}}
+
+/* ---------------- figures ---------------- */
+fig('f-legend',1040,130,'<b>Условные обозначения.</b> Номиналы — янтарным, имена элементов — серым. Жёлтые линии — аудио, синие — управляющие напряжения (CV), белые — питание и постоянные цепи. Кружок с янтарной обводкой — точка измерения.',S=>{
+  const y=42;
+  S.R(50,y,'h','R','10k');S.t(50,80,'резистор',{c:'n s'});
+  S.C(130,y,'h','C','100n');S.t(130,80,'конденсатор',{c:'n s'});
+  S.C(205,y,'h','C','10µ',{pol:true});S.t(205,80,'электролит',{c:'n s'});
+  S.D(280,y,'r','1N4148');S.t(280,80,'диод',{c:'n s'});
+  S.NM(360,y,'Q');S.t(360,86,'N-MOSFET',{c:'n s'});
+  S.BJT(430,y,'npn','NPN');S.BJT(480,y,'pnp','PNP',{flip:true});S.t(455,86,'биполярные',{c:'n s'});
+  S.OA(530,y,{name:'ОУ'});S.t(551,86,'операционный',{c:'n s'});
+  S.OTA(610,y,{name:'OTA',diodes:true});S.t(631,86,'LM13700 (½)',{c:'n s'});
+  S.POT(720,y,'h','TR','100k');S.t(720,86,'потенциометр',{c:'n s'});
+  S.CT(790,y,[814,y-8],[814,y+8],'K / SW');S.t(808,86,'контакт реле / ключ',{c:'n s'});
+  S.G(878,y-6);S.t(878,80,'AGND',{c:'n s'});
+  S.V(922,y+6,'+12');S.t(922,80,'шина',{c:'n s'});
+  S.TP(985,y,'TP',{dx:8,dy:4});S.t(985,80,'точка измерения',{c:'n s'});
+  S.w([[30,112],[90,112]],'sig');S.t(96,115,'аудио',{a:'start',c:'n s'});
+  S.w([[150,112],[210,112]],'cv');S.t(216,115,'CV / управление',{a:'start',c:'n s'});
+  S.w([[320,112],[380,112]]);S.t(386,115,'питание, постоянные цепи',{a:'start',c:'n s'});
+  S.w([[540,112],[600,112]],'dash');S.t(606,115,'связь, нарисованная условно',{a:'start',c:'n s'});
+});
+
+fig('f-power',980,300,'<b>Рис. 01 · Дерево питания макета.</b> +5A (ЦАП, опора) и +5B (цифра, VBUS) не смешивать: шум преобразователя попал бы во все CV. Buck держать у входа платы, подальше от ядра и фильтра. AGND = 0 В, размах сигнала ±5 В.',S=>{
+  S.BOX(20,110,120,66,['ЛБП ±12 В','или шлейф Eurorack','ограничение 100 мА']);
+  S.w([[140,128],[180,128]]);S.t(160,124,'+12',{c:'pw s'});S.w([[140,143],[180,143]]);S.t(160,154,'0',{c:'n s'});S.w([[140,158],[180,158]]);S.t(160,170,'−12',{c:'cvt s'});
+  S.BOX(180,110,140,66,['LC-фильтр','феррит + 47µ + 100n','на каждую шину']);
+  S.w([[320,128],[360,128]]);S.dot(360,128);S.t(372,124,'+12A',{a:'start',c:'pw s'});
+  S.w([[320,158],[950,158]]);S.t(960,161,'−12A',{a:'start',c:'cvt s'});S.t(640,170,'−12A → ОУ, OTA, К140УД12, TR1/TR2',{c:'n s'});
+  S.w([[320,143],[345,143],[345,264]]);S.dot(345,264);S.t(345,282,'звезда AGND у входного разъёма',{c:'n s'});
+  S.w([[360,128],[360,40],[400,40]]);S.BOX(400,22,120,36,['78L09 / LM317L','+9C, 7…10 В']);S.w([[520,40],[560,40]]);S.t(566,44,'+9C: ядро (Rd1, Rd2), TC4428 — ≈ 10 мА. На входе RC 10 Ω + 100µ',{a:'start',c:'s'});
+  S.w([[360,128],[360,88],[400,88]]);S.dot(360,88);S.BOX(400,70,120,36,['78L05','+5A линейный']);S.w([[520,88],[590,88]]);S.BOX(590,70,110,36,['REF3040','Vref 4,096 В']);
+  S.w([[700,88],[740,88]]);S.t(746,84,'ЦАП DAC8568, опора серв (кан. G),',{a:'start',c:'s'});S.t(746,96,'74AHCT125, CV-имитатор, LM4040 на макете',{a:'start',c:'n s'});
+  S.w([[360,128],[400,128]]);S.t(380,124,'',{});
+  S.w([[160,128],[160,96],[20,96],[20,215],[400,215]],'thin');S.t(60,210,'+12 до LC — на buck',{a:'start',c:'n s'});
+  S.BOX(400,197,130,36,['buck 12 → 5','модуль MP1584 / TPS54202']);S.w([[530,215],[590,215]]);S.t(560,211,'+5B',{c:'pw s'});
+  S.BOX(590,197,110,36,['MCP1700','+3.3D']);S.w([[700,215],[740,215]]);S.t(746,211,'+3.3D: MCU, MAX3421E, логика ADG333A',{a:'start',c:'s'});
+  S.t(560,244,'+5B: VBUS пульта через TPS2553 (≈ 50–100 мА), Nucleo / Pico',{c:'n s'});
+  S.w([[645,233],[645,264],[560,264]]);S.R(540,264,'h','феррит','');S.w([[524,264],[345,264]]);S.t(645,278,'DGND',{c:'n s'});
+});
+
+fig('f-sound',640,185,'<b>Рис. 02 · Переходная плата к звуковой карте.</b> Выход карты ±1,7…±4 В усиливается ×3 до ±5 В (TL072, Rf 20k / Rg 10k); сигнал с макета делится 10k / 4k7 до ±1,6 В на линейный вход. Собрать один раз на перфорированной плате.',S=>{
+  S.t(20,66,'карта OUT',{a:'start',c:'n s'});S.t(20,77,'±1,7…±4 В',{a:'start',c:'n s'});S.w([[20,90],[54,90]],'sig');
+  S.C(70,90,'h','','1µ');S.w([[86,90],[110,90],[110,80],[142,80]],'sig');S.dot(110,90);S.R(110,112,'v','','100k',{left:true});S.G(110,128);
+  const a=S.OA(150,90,{name:'½ TL072'});S.t(167,122,'×3',{c:'v s'});
+  S.w([[200,90],[240,90]],'sig');S.dot(200,90);S.w([[200,90],[200,140],[181,140]]);S.R(165,140,'h','Rf','20k');S.w([[149,140],[125,140],[125,100],[142,100]]);S.dot(125,140);S.R(125,160,'v','Rg','10k',{left:true});S.G(125,176);
+  S.t(246,93,'на макет ±5 В',{a:'start',c:'s'});
+  S.t(360,86,'с макета ±5 В',{a:'start',c:'n s'});S.w([[360,90],[404,90]],'sig');S.R(420,90,'h','','10k');S.w([[436,90],[460,90]],'sig');S.dot(460,90);S.R(460,122,'v','','4k7');S.G(460,138);
+  S.w([[460,90],[500,90]],'sig');S.t(506,86,'в карту LINE IN',{a:'start',c:'s'});S.t(506,98,'±1,6 В (÷3,1)',{a:'start',c:'n s'});
+});
+
+fig('f-boards',1040,580,'<b>Рис. 03 · Карта макеток моно-прототипа.</b> Сплошные — беспаечные 830 точек (BB), штриховые — паяные перфорированные (PB). Жёлтые стрелки — аудио, синие — CV. ROUTE (ADG333A) живёт на плате фильтра: он коммутирует вход ядра, вход фильтра и выход блока.',S=>{
+  function board(x,y,title,lines,pb){mk('rect',{x:x,y:y,width:230,height:160,rx:5,class:pb?'pb':'bb'},S.s);S.t(x+10,y+20,title,{a:'start',c:'big'});
+    lines.forEach((l,i)=>S.t(x+10,y+40+i*13,l,{a:'start',c:'n s'}));
+    S.w([[x+10,y+146],[x+220,y+146]],'railp');S.w([[x+10,y+152],[x+220,y+152]],'railg');}
+  board(20,40,'BB1 · Пред-тракт',['OPA1642 — входной буфер, буфер lp','LM13700 #1 — HPF (½) + INPUT DRIVE (½)','TL072 — вычитатель HPF','TL072 + 2N3906 — V→I ×2','TR_off 10k, R_D 10k ×2, кламп BAT85','clean tap → BB5 (dry)']);
+  board(270,40,'BB2 · Ядро',['Q1, Q2 — цанговые панельки (сокет)','делители 39k/10k, 100k/4k7, Cs12 100n','OPA2188 — сервы 1, 2 (переходник SOIC)','½ OPA1642 — буфер стока + anti-fizz','78L09 / LM317L → +9C (третья шина)','сток / исток Q1, Q2 → реле на PB1']);
+  board(520,40,'PB1 · Ячейки-ключи (пайка)',['K1, K2 — G5V-2-H1 DC12, 2N3904, 1N4148','узлы 2k2 / 47 Ω ×2 — короткие выводы','TC4428 (+9C) + R_g 220 ×2','сумматор ×47 (OPA1642), TR_null 200','LPF восстановления 2k2 / 10n','земля звездой, не через макетку'],true);
+  board(770,40,'BB3 · Управление RING / GATE',['LM13700 #2 (½) — VCO, C_vco 1n C0G','LM311 ×3 — Шмитт, ШИМ, гейт','½ OPA1642 — выпрямитель + детектор','ADG333A ×2 — затворы, входы, hold серв','SW1–SW3 — тумблеры, потом GPIO MCU','TR_pwm 100k, Rh 1M']);
+  board(270,300,'BB4 · Фильтр «Поливокса»',['U2, U3 — КР140УД1208, цанговые панельки','U1 TL071 + Q1 2N3904 — экспонента среза','TR_F 100k, TR_S 50k, R5/R8 110k','½ LM13700 #2 — демпфер резонанса','OPA1642 — выход ×6,8; F-GAIN 100k лог','ADG333A — ROUTE pre/post']);
+  board(520,300,'BB5 · Tone / Bass / MIX / VCA',['TL072 — tilt 700 Гц + шельф 120 Гц','LM13700 #3 — MIX (2 OTA в противофазе)','U1, U3 — К118УД1Б в цанговых панельках','TL072 — U2a, U2b; TR1, TR2 100k','BC547 — узел +6 В (20k/20k, 10µ, 6k2)','OPA1642 — выходной буфер ×2, 1k']);
+  board(770,300,'PB2 · Цифра: MIDI → CV (пайка)',['DAC8568 грейд A — переходник TSSOP-16','74AHCT125, REF3040, 78L05 → +5A','TL072 ×4 — масштабаторы ×1,22, ×2,44−5','RC 1k + 100n ×8; кан. F → VCA, G → сервы','TRS MIDI OUT: 220 Ω ×2 (D18)','SPI с MCU, 3,3 В → 5 В'],true);
+  mk('rect',{x:770,y:490,width:230,height:62,rx:5,class:'bx'},S.s);S.t(780,510,'MCU: Nucleo-G431KB (A) + MAX3421E',{a:'start',c:'s'});S.t(780,524,'или Raspberry Pi Pico (B), TinyUSB host',{a:'start',c:'n s'});S.t(780,538,'USB-C гнездо на платке, TPS2553, Rp 36k',{a:'start',c:'n s'});
+  S.arp([[885,490],[885,460]],'cv');S.t(896,478,'SPI',{a:'start',c:'n s'});
+  mk('rect',{x:20,y:300,width:230,height:80,rx:5,class:'bx2'},S.s);S.t(30,320,'CV-имитатор (до It-3)',{a:'start',c:'s'});S.t(30,336,'4 × 100k от +5A и −5 (инвертор TL072):',{a:'start',c:'n s'});S.t(30,349,'V_drive, V_hpf 0…+5 · V_bias, V_reso ±5',{a:'start',c:'n s'});S.t(30,362,'подстроечники 2k → Vref_q 45 / 10 мВ',{a:'start',c:'n s'});
+  mk('rect',{x:20,y:400,width:230,height:120,rx:5,class:'bx'},S.s);S.t(30,420,'Шины на каждой плате',{a:'start',c:'s'});
+  S.w([[30,436],[70,436]],'railp');S.t(76,439,'+12A (верхняя пара, красная)',{a:'start',c:'n s'});
+  S.w([[30,452],[70,452]],'railg');S.t(76,455,'AGND (верхняя пара, синяя)',{a:'start',c:'n s'});
+  S.w([[30,468],[70,468]],'railn');S.t(76,471,'−12A (нижняя пара)',{a:'start',c:'n s'});
+  S.w([[30,484],[70,484]],'railp');S.t(76,487,'третья: +9C (BB2) · +5A (PB2) · +6 В (BB5)',{a:'start',c:'n s'});
+  S.t(30,506,'47µ + 100n у входа платы, 100n у каждого ОУ',{a:'start',c:'n s'});
+  // audio arrows
+  S.arp([[2,120],[20,120]],'sig');S.t(2,112,'IN',{a:'start',c:'v s'});
+  S.arp([[250,120],[270,120]],'sig');S.t(260,112,'drive_out',{c:'v s'});
+  S.w([[500,110],[520,110]],'sig');S.head(500,110,520,110,'sig');S.head(520,130,500,130,'sig');S.w([[500,130],[520,130]],'sig');
+  S.arp([[770,150],[750,150]]);S.t(760,166,'PWM / gate → TC4428',{c:'n s'});
+  S.arp([[330,200],[330,300]],'sig');S.t(323,250,'core_out → ROUTE (post) → vcf_in',{a:'end',c:'v s'});
+  S.arp([[135,200],[135,270],[635,270],[635,300]],'sig');S.t(560,264,'clean tap (dry) → MIX',{c:'v s'});
+  S.arp([[500,380],[520,380]],'sig');S.t(510,372,'vcf_out',{c:'v s'});
+  S.arp([[635,460],[635,500]],'sig');S.t(645,490,'AUDIO OUT ±5 В',{a:'start',c:'v s'});
+  S.arp([[770,330],[750,330],[750,236],[440,236],[440,300]],'cv');S.t(600,230,'8 × CV → BB1 (DRIVE, HPF), BB2 (BIAS, Vref_q), BB4 (CUTOFF, RESO), BB5 (MIX, mute)',{c:'cvt s'});
+  S.arp([[250,340],[270,340]],'cv');S.t(260,332,'или',{c:'n s'});
+});
+
+fig('f-vth',520,240,'<b>Рис. 04 · Порог и кривая Id(Vgs).</b> Для порога (приёмка): затвор соединить со стоком вместо потенциометра и поднимать питание, пока на Rs не станет 100 мВ (1 мА) — это и есть Vth. Для кривой: четыре точки тока покоя.',S=>{
+  S.V(300,40,'+9 В');S.R(300,60,'v','Rd','10k');S.w([[300,76],[300,80]]);
+  const q=S.NM(300,98,'BS170');S.dot(300,80);
+  S.w([[300,116],[300,122]]);S.dot(300,122);S.R(300,142,'v','Rs','100 Ω');S.G(300,158);
+  S.V(150,60,'+5A');S.POT(150,98,'v','','100k',{left:true});S.G(150,114);S.w([[169,98],[286,98]],'cv');S.dot(230,98);
+  S.meter(360,142,'V');S.w([[350,142],[330,142],[330,126],[300,126]]);S.w([[350,142],[350,158],[300,158]]);S.t(380,138,'Id = V / 100 Ω',{a:'start',c:'v s'});
+  S.meter(230,165,'V');S.w([[230,155],[230,98]]);S.w([[230,175],[230,195],[320,195],[320,122],[300,122]]);S.t(245,172,'Vgs',{a:'start',c:'v s'});
+  S.tt(20,150,['Кривая It-4a (R21):','Vgs при Id = 0,1 / 0,2 /','0,45 / 1,0 мА — записать','для пяти экземпляров'],{a:'start',c:'n s'});
+  S.tt(380,60,['под порогом передача','экспоненциальная:','≈ 60–90 мВ на удвоение Id'],{a:'start',c:'n s'});
+});
+
+fig('f-ud12',520,250,'<b>Рис. 05 · Приёмка К140УД12 / КР140УД1208.</b> Повторитель: резистор программирования 1 МОм с вывода 8 на −12 В, синус 1 кГц ±1 В на вход. Выход повторяет вход; мёртвые и шумящие экземпляры — отложить.',S=>{
+  const a=S.OA(220,100,{name:'КР140УД1208 (цоколёвка µA776)'});
+  S.t(60,86,'генератор 1 кГц ±1 В',{a:'start',c:'n s'});S.w([[60,90],[212,90]],'sig');
+  S.w([[262,100],[290,100],[290,135],[205,135],[205,110],[212,110]]);S.dot(290,100);
+  S.w([[290,100],[330,100]],'sig');S.t(336,96,'скоп: повторяет вход,',{a:'start',c:'s'});S.t(336,108,'без шума и ступенек',{a:'start',c:'n s'});
+  S.w([[234,111],[234,150]]);S.t(240,140,'выв. 8',{a:'start',c:'n s'});S.R(234,166,'v','R_set','1M',{left:true});S.VN(234,182,'−12');
+  S.w([[234,82],[234,66]]);S.V(234,66,'+12 (выв. 7)');S.t(300,156,'выв. 4 → −12',{a:'start',c:'n s'});
+  S.tt(20,228,['Сверить: 1208, не 1408 (аналог LM308 — без вывода тока программирования).'],{a:'start',c:'n s'});
+});
+
+fig('f-stage1',800,340,'<b>Рис. 06 · Stage 1 (насыщение) и термосерва 1.</b> Делитель ÷4,9 приводит ±0,22…±5 В к ±45 мВ…±1 В на затворе. Серва сенсит ток на резисторе <b>истока</b> (сенс по стоку даёт положительную ОС); τ = 1 с. BIAS и серва суммируются на затворе через 100k каждый.',S=>{
+  S.t(20,108,'core_in',{a:'start',c:'n s'});S.w([[20,120],[52,120]],'sig');S.R(68,120,'h','R_a','39k');S.w([[84,120],[102,120]],'sig');S.dot(92,120);S.R(92,152,'v','R_b','10k',{left:true});S.G(92,168);
+  S.C(118,120,'h','Cg1','100n');S.w([[134,120],[150,120]],'sig');S.w([[128,120],[170,120]],'sig');S.dot(150,120);
+  const q=S.NM(184,120,'Q1');
+  S.R(150,152,'v','Rg1','1M');S.w([[150,168],[150,200]]);S.dot(150,200);S.TP(150,200,'bias1 1…4 В',{dx:9,dy:-8});
+  S.w([[184,102],[184,94]]);S.dot(184,98);S.R(184,78,'v','Rd1','10k');S.V(184,62,'+9C');S.w([[184,98],[260,98]],'sig');S.t(266,101,'drain1 → Stage 2',{a:'start',c:'s'});S.TP(184,98,'Vdrain1 ≈ +4,5 В',{dx:-9,dy:-9,a:'end'});
+  S.w([[184,138],[184,156]]);S.dot(184,150);S.R(184,172,'v','Rs1','100 Ω');S.G(184,188);S.TP(184,150,'V_Rs1 = 45 мВ',{dx:12,dy:-6});
+  S.w([[184,150],[330,150]]);S.SP(344,150,'hold');S.R(380,150,'h','R_i','1M');S.w([[396,150],[560,150],[560,205],[508,205]]);S.dot(560,205);
+  S.t(344,176,'ключ hold (ADG333A): замкнут в SHAPER,',{c:'n s'});S.t(344,187,'разомкнут, когда Q1 — ключ',{c:'n s'});
+  const u=S.OA(500,215,{minusTop:true,flip:true,name:'U_servo ½ OPA2188',nameBelow:true});
+  S.w([[458,215],[340,215]]);S.dot(440,215);S.w([[440,215],[440,282],[484,282]]);S.C(500,282,'h','Cs','1µ');S.w([[516,282],[560,282],[560,205]]);
+  S.R(316,215,'h','R','100k');S.w([[300,215],[150,215],[150,200]]);
+  S.w([[508,225],[600,225]],'cv');S.t(606,228,'Vref_q1 = 45 мВ',{a:'start',c:'v s'});S.t(606,240,'кан. G ЦАП через делитель;',{a:'start',c:'n s'});S.t(606,251,'на макете — подстроечник от +5A',{a:'start',c:'n s'});
+  S.t(80,204,'BIAS CV ±5 В',{a:'end',c:'cvt s'});S.w([[82,200],[89,200]],'cv');S.R(105,200,'h','R','100k');S.w([[121,200],[150,200]],'cv');
+  S.tt(20,312,['Рабочая точка: Iq1 = 0,45 мА → Vdrain1 ≈ 9 − 0,45 мА·10k ≈ +4,5 В. Серва: Iq вырос → V_Rs > Vref → выход вниз → Iq вниз (отрицательная ОС).','Чистого режима у каскада нет: уже на полу DRIVE он красит чётными гармониками; чистоту даёт MIX.'],{a:'start',c:'n s'});
+});
+
+fig('f-stage2',760,300,'<b>Рис. 07 · Stage 2 (жёсткий клип), буфер и anti-fizz.</b> Межкаскадный делитель ÷22: Q2 начинает клипповать, когда Q1 раскачан до ±1 В — без него Q2 всегда компаратор. Буфер после стока обязателен (сток 22k высокоомный), anti-fizz 2k2 / 4n7 ≈ 15 кГц.',S=>{
+  S.t(20,116,'drain1',{a:'start',c:'n s'});S.w([[20,120],[52,120]],'sig');S.R(68,120,'h','R_c','100k');S.w([[84,120],[102,120]],'sig');S.dot(92,120);S.R(92,152,'v','R_d','4k7',{left:true});S.G(92,168);
+  S.C(118,120,'h','Cs12','100n');S.w([[134,120],[170,120]],'sig');S.dot(150,120);
+  S.NM(184,120,'Q2');
+  S.R(150,152,'v','Rg2','1M');S.w([[150,168],[150,185]]);S.dot(150,185);S.t(158,189,'bias2 ← серва 2 + BIAS',{a:'start',c:'n s'});
+  S.w([[184,102],[184,94]]);S.dot(184,98);S.R(184,78,'v','Rd2','22k');S.V(184,62,'+9C');S.TP(184,98,'Vdrain2 ≈ +4,5 В',{dx:-9,dy:-9,a:'end'});
+  S.w([[184,98],[230,98]],'sig');S.C(246,98,'h','','100n');S.w([[262,98],[280,98],[280,88],[292,88]],'sig');S.dot(280,98);S.R(280,130,'v','','1M',{left:true});S.G(280,146);
+  const b=S.OA(300,98,{name:'½ OPA1642'});S.w([[342,98],[352,98],[352,120],[292,120],[292,108]]);S.dot(352,98);
+  S.w([[352,98],[362,98]],'sig');S.R(378,98,'h','Rlp','2k2');S.w([[394,98],[440,98]],'sig');S.dot(400,98);S.R(400,130,'v','Clp','4n7');S.G(400,146);
+  S.t(446,101,'core_out (SHAPER)',{a:'start',c:'s'});S.TP(440,98,'',{});
+  S.w([[184,138],[184,156]]);S.dot(184,150);S.R(184,172,'v','Rs2','47 Ω');S.G(184,188);S.TP(184,150,'V_Rs2 ≈ 10 мВ',{dx:10,dy:-8});
+  S.w([[184,150],[215,150],[215,205],[470,205]]);S.BOX(470,180,250,60,['серва 2 — как серва 1','Vref_q2 ≈ 10 мВ (Iq2 0,2 мА × 47 Ω)','hold в RING; в GATE работает']);
+  S.w([[470,225],[430,225],[430,250],[150,250],[150,185]],'dash');S.t(300,246,'bias2',{c:'n s'});
+  S.tt(20,272,['На больших DRIVE — period-doubling (саб-октава): зависит от Cs12 и паразитной ОС, подбор на макете (R2).','В GATE на Cs12 подаётся вход ядра через свой делитель 39k/10k.'],{a:'start',c:'n s'});
+});
+
+fig('f-buf',600,200,'<b>Рис. 08 · Входной буфер.</b> ×1, Zin 100k, срез 1,6 Гц. Два Шоттки клампят вход к рельсам (на плате — BAT54S, на макете выводные BAT85). Сухой отвод для MIX — сразу после буфера, до HPF.',S=>{
+  S.t(20,96,'AUDIO IN',{a:'start',c:'n s'});S.w([[20,100],[74,100]],'sig');S.C(90,100,'h','C1','1µ плёнка');S.w([[106,100],[136,100]],'sig');S.dot(120,100);S.R(120,132,'v','R1','100k',{left:true});S.G(120,148);
+  S.R(152,100,'h','R2','1k');S.w([[168,100],[190,100],[190,90],[222,90]],'sig');S.dot(180,100);
+  S.D(180,72,'u','BAT85');S.V(180,56,'+12');S.D(180,130,'u','BAT85');S.VN(180,146,'−12');
+  const a=S.OA(230,100,{name:'½ OPA1642'});S.w([[272,100],[290,100],[290,122],[216,122],[216,110],[222,110]]);S.dot(290,100);S.t(284,136,'R3 = 0 (повторитель)',{c:'n s'});
+  S.w([[290,100],[350,100]],'sig');S.t(356,96,'buf_out → PRE-HPF',{a:'start',c:'s'});S.dot(320,100);S.w([[320,100],[320,150],[350,150]],'sig');S.t(356,153,'clean tap → MIX (dry)',{a:'start',c:'s'});
+  S.tt(20,185,['Zin 100k задаёт нагрузку источнику; OTA-узлы за буфером с входными 22k источник не видят.'],{a:'start',c:'n s'});
+});
+
+fig('f-hpf',780,300,'<b>Рис. 09 · PRE-HPF.</b> Интегратор на OTA даёт НЧ-составляющую lp, вычитатель убирает её из сигнала. Диоды LM13700 включены (R_D 10k от +12, I_D ≈ 1 мА); оба входа OTA — R_sh 1k на AGND (не нарисованы). Ручка HPF — логарифмическая: управление линейно по герцам.',S=>{
+  S.t(20,76,'buf_out',{a:'start',c:'n s'});S.w([[20,80],[52,80]],'sig');S.dot(40,80);S.R(68,80,'h','','22k');S.w([[84,80],[112,80]],'sig');
+  const o=S.OTA(120,90,{diodes:true});S.t(150,58,'½ LM13700 #1',{a:'start',c:'n s'});
+  S.w([[50,175],[50,110],[64,110]]);S.R(80,110,'h','','22k');S.w([[96,110],[104,110],[104,100],[112,100]]);
+  S.w([[133,66],[133,60],[130,60]]);S.R(114,60,'h','R_D','10k');S.w([[98,60],[90,60]]);S.V(90,60,'+12');S.t(150,44,'I_D ≈ 1 мА',{a:'start',c:'n s'});
+  S.w([[133,114],[133,140]],'cv');S.head(133,120,133,114,'cv');S.t(140,156,'Iabc 6,4…640 мкА ← V→I от V_hpf',{a:'start',c:'cvt s'});
+  S.w([[162,90],[205,90],[205,80],[222,80]]);S.dot(180,90);S.C(180,122,'v','C','2n2 C0G');S.G(180,138);
+  const b=S.OA(230,90,{name:'½ OPA1642'});S.w([[272,90],[285,90],[285,175],[50,175]]);S.dot(285,90);S.dot(285,118);S.w([[285,118],[216,118],[216,100],[222,100]]);
+  S.t(50,190,'lp — НЧ-составляющая; до ±2 В постоянки на ней — норма',{a:'start',c:'n s'});S.TP(285,90,'lp',{dx:8,dy:-6});
+  S.w([[40,80],[40,28],[320,28],[320,120],[324,120]],'sig');S.R(340,120,'h','10k','');S.w([[356,120],[392,120]],'sig');S.dot(380,120);S.R(380,152,'v','10k','',{left:true});S.G(380,168);
+  S.dot(285,140);S.w([[285,140],[324,140]]);S.R(340,140,'h','10k','');S.w([[356,140],[445,140],[445,110],[462,110]]);S.dot(445,140);
+  const u=S.OA(470,130,{minusTop:true,name:'½ TL072 — вычитатель',nameBelow:true});
+  S.w([[512,130],[525,130],[525,190],[436,190]]);S.R(420,190,'h','10k','');S.w([[404,190],[386,190],[386,140]]);S.dot(386,140);
+  S.w([[525,130],[544,130]],'sig');S.dot(525,130);S.C(560,130,'h','','2µ2');S.w([[576,130],[610,130]],'sig');S.t(616,133,'hpf_out → INPUT DRIVE',{a:'start',c:'s'});
+  S.tt(20,262,['f_c ≈ 0,95 · Iabc / (2π · 22k · 2n2 · 1 мА) → 3,1 Гц на 1 мкА. 20 Гц…2 кГц ↔ Iabc 6,4…640 мкА; смещение на нижнюю границу — постоянный ток 6,4 мкА в узел V→I.','CCW — срез 20 Гц, весь низ идёт в клип (жирно). CW — срез растёт, остаётся тонкий fuzz. HPF и INPUT DRIVE — две половины одного корпуса.'],{a:'start',c:'n s'});
+});
+
+fig('f-drive',840,350,'<b>Рис. 10 · INPUT DRIVE и V→I конвертер.</b> Сухой путь ×1/22 плюс OTA с диодами: при DRIVE = 0 каскад не закрывается, а отдаёт «пол» −27 дБ; на максимуме ×1,0. Конвертер: ток V_ctrl / R_conv приходит в узел виртуальной земли и уходит в эмиттер PNP, коллектор вталкивает его в вывод Iabc.',S=>{
+  S.t(46,76,'hpf_out',{a:'end',c:'n s'});S.w([[20,80],[56,80]],'sig');S.dot(50,80);S.R(72,80,'h','R_in','22k');S.w([[88,80],[142,80]],'sig');
+  const o=S.OTA(150,90,{diodes:true});S.t(216,52,'½ LM13700 #1',{a:'start',c:'n s'});
+  S.V(50,112,'+12');S.POT(50,128,'v','TR_off','10k',{left:true});S.VN(50,144,'−12');S.w([[69,128],[76,128],[76,100],[84,100]]);S.R(100,100,'h','','120k');S.w([[116,100],[142,100]]);S.dot(130,100);S.R(130,132,'v','','22k');S.G(130,148);
+  S.w([[163,66],[163,60],[130,60]]);S.R(114,60,'h','R_D','10k');S.w([[98,60],[90,60]]);S.V(90,60,'+12');
+  S.w([[50,80],[50,30],[174,30]],'sig');S.R(190,30,'h','R_dry','1M');S.w([[206,30],[210,30],[210,90]],'sig');
+  S.w([[192,90],[270,90],[270,80],[282,80]],'sig');S.dot(210,90);S.R(210,122,'v','R_load','47k');S.G(210,138);
+  const b=S.OA(290,90,{name:'½ OPA1642'});S.w([[332,90],[345,90],[345,112],[276,112],[276,100],[282,100]]);S.dot(345,90);
+  S.w([[345,90],[354,90]],'sig');S.C(370,90,'h','','1µ');S.w([[386,90],[420,90]],'sig');S.t(426,93,'drive_out → ROUTE',{a:'start',c:'s'});
+  S.w([[163,114],[163,167]],'cv');S.head(163,120,163,114,'cv');
+  const q=S.BJT(163,185,'pnp','2N3906',{flip:true});
+  S.w([[163,203],[163,215],[68,215]]);S.dot(163,215);
+  const u=S.OA(60,225,{flip:true,minusTop:true,name:'½ TL072',nameBelow:true});
+  S.w([[68,235],[78,235]]);S.G(78,235);
+  S.w([[18,225],[10,225],[10,285],[177,285],[177,185]]);
+  S.w([[163,215],[204,215]],'cv');S.R(220,215,'h','R_conv','10k');S.w([[236,215],[260,215]],'cv');S.t(266,218,'V_drive_ctrl 0…+5 В (аттенювертер DRIVE / стик)',{a:'start',c:'cvt s'});
+  S.t(266,233,'Iabc = V_ctrl / R_conv = 0…0,5 мА; V_ctrl < 0 → Iabc = 0',{a:'start',c:'n s'});
+  S.t(266,245,'тот же конвертер — для HPF (смещение 6,4 мкА), RESO, MIX, VCO (62k)',{a:'start',c:'n s'});
+  S.tt(20,315,['drive_out = hpf_out · (1/22) · (1 + 43 · Iabc[мА]): DRIVE = 0 → ×0,045 (−27 дБ, только сухой путь); Iabc 0,5 мА → ×1,0. Ход усиления ×1…×22.','TR_off сводит постоянку OTA: крутить DRIVE, вольтметр на выходе OTA до конденсатора — постоянка не должна ходить. В RING ключ подаёт на конвертер +5 В.'],{a:'start',c:'n s'});
+});
+
+fig('f-cvsim',760,170,'<b>Рис. 11 · CV-имитатор для It-4a.</b> Пока ЦАПа нет: два потенциометра от +5A дают униполярные V_drive и V_hpf, инвертор на TL072 делает −5 В, два потенциометра между +5A и −5 дают биполярные V_bias и V_reso. Опоры серв 45 / 10 мВ — подстроечники 2k от +5A через 100k.',S=>{
+  S.V(60,64,'+5A');S.POT(60,80,'v','','100k');S.G(60,96);S.t(84,70,'V_drive 0…+5',{a:'start',c:'cvt s'});S.t(84,80,'',{});
+  S.V(190,64,'+5A');S.POT(190,80,'v','','100k');S.G(190,96);S.t(214,70,'V_hpf 0…+5 (и V_cutoff)',{a:'start',c:'cvt s'});
+  S.V(370,70,'+5A');S.w([[370,70],[384,70]]);S.R(400,70,'h','','100k');S.w([[416,70],[422,70]]);
+  const u=S.OA(430,80,{minusTop:true,name:'½ TL072 ×(−1)'});S.w([[422,90],[422,96]]);S.G(422,96);
+  S.w([[472,80],[482,80],[482,125],[466,125]]);S.R(450,125,'h','','100k');S.w([[434,125],[416,125],[416,70]]);S.dot(416,70);S.dot(482,80);
+  S.w([[482,80],[510,80]],'cv');S.t(514,84,'−5 В',{a:'start',c:'cvt s'});
+  S.V(590,64,'+5A');S.POT(590,80,'v','','100k');S.VN(590,96,'−5');S.t(614,70,'V_bias ±5',{a:'start',c:'cvt s'});
+  S.V(680,64,'+5A');S.POT(680,80,'v','','100k');S.VN(680,96,'−5');S.t(704,70,'V_reso ±5',{a:'start',c:'cvt s'});
+  S.tt(20,150,['Центр биполярных потенциометров — 0 В ± 50 мВ (проверить вольтметром), иначе BIAS «по центру» будет не по центру.'],{a:'start',c:'n s'});
+});
+
+fig('f-cell',920,340,'<b>Рис. 12 · Ячейка-ключ на Q1, реле K1, драйвер и сумматор ячеек.</b> Узел ±0,1 В на 47 Ω: закрытый транзистор его не искажает (диод не открывается), открытый закорачивает (≈ 50 дБ). Для Q2 — та же схема с K2 и выходом B драйвера. Собирается только на паяной плате.',S=>{
+  S.t(20,82,'вход ячейки',{a:'start',c:'n s'});S.w([[20,100],[64,100]],'sig');S.R(80,100,'h','R1','2k2');S.w([[96,100],[246,100],[246,104]],'sig');S.dot(110,100);S.R(110,132,'v','R2','47 Ω',{left:true});S.G(110,148);S.TP(110,100,'узел ±0,1 В',{dx:8,dy:-10});
+  S.dot(190,100);S.w([[190,100],[190,20],[400,20],[400,110],[404,110]],'sig');S.t(300,16,'узел A → сумматор',{c:'v s'});
+  S.CT(260,122,[246,106],[274,106],'');S.t(300,126,'K1 (сток)',{a:'start',c:'n s'});S.w([[274,104],[274,80]]);S.R(274,64,'v','Rd1','10k');S.V(274,48,'+9C');S.t(282,96,'усилитель (SHAPER)',{a:'start',c:'n s'});
+  S.w([[260,122],[260,132]]);
+  const q=S.NM(260,150,'Q1');
+  S.w([[260,168],[260,178]]);S.CT(260,178,[246,194],[274,194],'');S.t(300,186,'K1 (исток)',{a:'start',c:'n s'});S.w([[274,196],[274,210]]);S.G(274,210);S.t(284,224,'AGND напрямую (ключ)',{a:'start',c:'n s'});
+  S.w([[246,196],[246,206]]);S.R(246,222,'v','Rs1','100 Ω',{left:true});S.G(246,238);S.t(246,258,'усилитель',{c:'n s'});
+  S.R(222,150,'h','R_g','220');S.w([[238,150],[246,150]]);S.CT(200,150,[170,142],[170,158],'');S.w([[200,150],[206,150]]);S.t(185,128,'SW1 → ADG333A',{c:'n s'});
+  S.w([[170,158],[140,158]]);S.t(136,161,'bias1 + вход (SHAPER)',{a:'end',c:'n s'});
+  S.w([[170,142],[186,142],[186,245],[180,245]]);
+  S.BOX(20,230,160,50,['TC4428','+9C · A инверсный, B прямой']);S.t(20,218,'IN ← ШИМ / гейт (монтажное И)',{a:'start',c:'n s'});
+  S.w([[180,265],[196,265],[196,300]]);S.t(202,304,'выход B → R_g 220 → затвор Q2 (ячейка B, K2 — так же)',{a:'start',c:'n s'});
+  S.t(176,242,'A',{a:'end',c:'s'});S.t(176,269,'B',{a:'end',c:'s'});
+  S.R(420,110,'h','','1k');S.w([[436,110],[462,110]],'sig');S.dot(445,110);
+  S.t(400,148,'узел B (ячейка Q2)',{c:'n s'});S.w([[350,160],[364,160]],'sig');S.R(380,160,'h','','910');S.R(416,160,'h','TR_null','200');S.w([[432,160],[445,160],[445,110]],'sig');
+  const u=S.OA(470,120,{minusTop:true,name:'U_sum OPA1642 ×47'});
+  S.w([[462,130],[458,130]]);S.G(458,130);
+  S.w([[512,120],[525,120],[525,70],[506,70]]);S.R(490,70,'h','Rf','47k');S.w([[474,70],[445,70],[445,110]]);S.dot(525,120);
+  S.w([[525,120],[534,120]],'sig');S.C(550,120,'h','','1µ');S.w([[566,120],[574,120]],'sig');S.R(590,120,'h','R_rec','2k2');S.w([[606,120],[660,120]],'sig');S.dot(620,120);S.C(620,152,'v','C_rec','10n');S.G(620,168);S.t(640,185,'≈ 7 кГц, 1-й порядок',{c:'n s'});
+  S.t(666,123,'core_out (RING / GATE)',{a:'start',c:'s'});
+  S.tt(560,220,['Заряд затвора при каждом переключении впрыскивает в узел ток —','это тик, его громкость задаёт R2: 47 Ω старт, меньше — тише.','У доноров заряд в сотни раз больше BS170: оценивать на IRLZ44N.','Катушки K1, K2: 2N3904 от SW-линии, 1N4148 на катушке.'],{a:'start',c:'n s'});
+});
+
+fig('f-ring',980,310,'<b>Рис. 13 · RING: несущий VCO и ШИМ-компаратор с драйвером затворов.</b> Треугольник ±2 В сравнивается с сигналом: скважность d = 0,5 + v / (2·A). При BIAS = 0 и TR_pwm в нуле — чистый балансный модулятор, прямой сигнал подавлен. Компаратор гейта (рис. 14) сидит на той же линии монтажным И.',S=>{
+  S.t(60,36,'VCO: f_c ≈ Iabc / (4 · C_vco · V_hys) → 200 Гц…10 кГц',{a:'start',c:'s'});
+  S.w([[355,100],[355,48],[120,48],[120,90],[134,90]]);S.R(150,90,'h','','100k');S.w([[166,90],[182,90]]);
+  const o=S.OTA(190,100,{name:'½ LM13700 #2'});S.w([[182,110],[172,110]]);S.G(172,110);
+  S.BOX(150,172,110,40,['V→I 62k','Iabc 1,6…80 мкА']);S.w([[203,172],[203,124]],'cv');S.head(203,130,203,124,'cv');S.arp([[100,192],[150,192]],'cv');S.t(98,196,'DRIVE 0…+5 В',{a:'end',c:'cvt s'});
+  S.w([[232,100],[290,100],[290,110],[292,110]]);S.dot(250,100);S.C(250,140,'v','C_vco','1n C0G',{left:true});S.G(250,156);S.TP(262,100,'tri_out ±2 В',{dx:-6,dy:-9,a:'end'});
+  const sc=S.OA(300,100,{minusTop:true,name:'LM311 Шмитт',nameBelow:true});S.w([[292,90],[280,90],[280,106]]);S.dot(280,90);S.R(280,122,'v','','100k',{left:true});S.G(280,138);
+  S.w([[342,100],[355,100]]);S.dot(355,100);S.w([[280,90],[280,70],[302,70]]);S.R(318,70,'h','Rh 100k','');S.w([[334,70],[355,70]]);S.dot(355,70);
+  S.t(330,182,'V_hys ≈ 2 В (делитель 100k/100k)',{c:'n s'});
+  // PWM
+  S.t(470,66,'in (аудио)',{a:'end',c:'n s'});S.w([[472,70],[484,70]],'sig');S.R(500,70,'h','TR_pwm','100k');S.w([[516,70],[560,70],[560,100]],'sig');
+  S.t(470,104,'BIAS ±5 В',{a:'end',c:'cvt s'});S.w([[472,100],[484,100]],'cv');S.R(500,100,'h','','33k');S.w([[516,100],[560,100]]);S.dot(560,100);S.R(560,132,'v','','10k',{left:true});S.G(560,148);
+  S.w([[560,100],[580,100],[580,90],[592,90]]);
+  const pw=S.OA(600,100,{name:'LM311 ШИМ (откр. колл.)',nameBelow:true});S.w([[592,110],[585,110],[585,180],[480,180]],'dash');S.t(476,183,'tri_out ← от VCO',{a:'end',c:'n s'});
+  S.w([[642,100],[690,100]]);S.dot(670,100);S.R(670,68,'v','','4k7',{left:true});S.V(670,52,'+9C');
+  S.BOX(690,78,130,44,['TC4428 (+9C)','A инв. → Q1, B → Q2']);
+  S.w([[820,88],[850,88]]);S.t(856,91,'R_g 220 → затвор Q1',{a:'start',c:'s'});S.w([[820,112],[850,112]]);S.t(856,115,'R_g 220 → затвор Q2',{a:'start',c:'s'});
+  S.tt(690,150,['монтажное И: сюда же выход компаратора гейта;','ненужный компаратор MCU глушит выводом strobe'],{a:'start',c:'n s'});
+  S.tt(60,260,['PWM = 1: Q1 закрыт, Q2 открыт — слышна ячейка A (+in); PWM = 0 — ячейка B (−in). out = in · (2d − 1) + боковые полосы вокруг гармоник несущей.','BIAS подмешивает прямой сигнал и задаёт его знак, TR_pwm добавляет квадрат сигнала (самомодуляцию), TR_null (рис. 12) сводит баланс ячеек.','Запасная физика «класс D» для A/B на It-5: на ячейку A подать +5 В, ячейку B отключить — ключ рубит постоянный уровень, звук несёт только скважность.'],{a:'start',c:'n s'});
+});
+
+fig('f-gate',920,258,'<b>Рис. 14 · GATE: детектор огибающей и компаратор нижнего порога.</b> Детектор слушает вход ядра до лимитера. Лимитер — Q2 в усилительном включении (вход через делитель 39k/10k, клип об 0 / +9), его порог задаёт DRIVE; порог гейта задаёт BIAS. Открытие ≈ 0,5 мс, закрытие 10–30 мс.',S=>{
+  S.t(20,86,'core_in',{a:'start',c:'n s'});S.w([[20,90],[60,90]],'sig');S.BOX(60,70,140,40,['прец. выпрямитель','½ OPA1642 + 2×1N4148']);
+  S.w([[200,90],[232,90],[232,80],[242,80]],'sig');
+  const pk=S.OA(250,90,{name:'пиковый детектор (½ OPA1642)'});S.w([[292,90],[294,90]]);S.D(310,90,'r','1N4148');S.w([[326,90],[329,90]]);S.R(345,90,'h','','4k7');
+  S.w([[361,90],[430,90]]);S.dot(380,90);S.w([[380,90],[380,150],[236,150],[236,100],[242,100]]);
+  S.dot(400,90);S.C(400,122,'v','','100n',{left:true});S.G(400,138);S.dot(430,90);S.R(430,122,'v','','100k');S.G(430,138);
+  S.w([[430,90],[472,90]],'sig');S.TP(455,90,'env',{dx:-4,dy:-9});S.dot(465,90);
+  const cmp=S.OA(480,100,{name:'LM311 гейт',nameBelow:true});
+  S.w([[472,110],[455,110],[455,170]]);S.t(455,186,'Bias_thr = 0,5 В + V_bias / 10 (делитель от +5A и BIAS)',{c:'cvt s'});
+  S.w([[522,100],[535,100],[535,60],[516,60]]);S.R(500,60,'h','Rh','1M');S.w([[484,60],[465,60],[465,90]]);S.dot(535,100);
+  S.w([[535,100],[580,100]]);S.t(586,103,'→ линия Q1 драйвера (монтажное И с ШИМ):',{a:'start',c:'s'});S.t(586,115,'env > порога → Q1 закрыт → звук идёт',{a:'start',c:'s'});
+  S.t(586,130,'(опция It-5) кнопка GATE пульта, кан. E ЦАП,',{a:'start',c:'n s'});S.t(586,141,'через диод в env — принудительно открыть',{a:'start',c:'n s'});
+  S.tt(20,214,['Атака ≈ 0,5 мс (4k7 · 100n), спад τ = 10 мс (100k · 100n), закрытие через 10–30 мс с гистерезисом.','Закрытие приходится на малый уровень и почти не щёлкает; если щёлкает — RC на затвор только в этом режиме.'],{a:'start',c:'n s'});
+});
+
+fig('f-vcf',1040,510,'<b>Рис. 15 · Резонансный VCF — блок У4 «Поливокса».</b> Интегратор — сам программируемый ОУ: частота пропорциональна току на выводе 8. Делители 47k/1k ослабляют ошибку в 48 раз. U2 инвертирует, U3 нет; R3 замыкает двухполюсную петлю, BP с U2, LP с U3. Резонанс — ток OTA в узел входа (демпфирование). FILTER GAIN (D19) — аттенюатор перед R_in, без CV.',S=>{
+  const yc=320;
+  S.t(20,24,'УПРАВЛЕНИЕ СРЕЗОМ — экспонента на одном транзисторе',{a:'start',c:'s'});
+  S.V(40,44,'+12');S.w([[40,44],[114,44]]);S.R(130,44,'h','R1','100k');S.w([[146,44],[260,44]]);
+  S.V(40,78,'+12');S.w([[40,78],[56,78]]);S.POT(72,78,'h','TR_F','100k');S.w([[88,78],[96,78]]);S.G(96,78);S.w([[72,95],[72,100],[114,100]]);S.R(130,100,'h','','220k');S.w([[146,100],[260,100]]);
+  S.t(4,130,'CUTOFF 0…+12 В',{a:'start',c:'cvt s'});S.w([[96,126],[114,126]],'cv');S.R(130,126,'h','','200k');S.w([[146,126],[292,126]],'cv');
+  S.t(4,154,'CUTOFF CV ±5 В',{a:'start',c:'cvt s'});S.w([[96,150],[114,150]],'cv');S.R(130,150,'h','','150k');S.R(170,150,'h','TR_S','50k');S.w([[186,150],[260,150]],'cv');
+  S.w([[260,44],[260,150]]);S.dot(260,44);S.dot(260,100);S.dot(260,126);S.dot(260,150);S.TP(260,126,'',{});
+  const u1=S.OA(300,136,{minusTop:true,name:'U1 TL071',nameBelow:true});S.w([[292,146],[284,146]]);S.G(284,146);
+  S.w([[342,136],[360,136]]);S.dot(360,136);S.w([[360,136],[360,98],[346,98]]);S.R(330,98,'h','R2','3k');S.w([[314,98],[275,98],[275,126]]);S.dot(275,126);
+  const q1=S.BJT(330,198,'npn','Q1 2N3904');S.w([[260,150],[260,198],[316,198]]);S.w([[360,136],[360,228],[330,228],[330,216]]);
+  S.w([[330,180],[330,172],[420,172]]);S.dot(420,172);S.R(440,172,'h','R5','110k');S.w([[456,172],[500,172]]);S.t(506,175,'→ выв. 8 U2 (ток программирования)',{a:'start',c:'n s'});
+  S.w([[420,172],[420,198],[424,198]]);S.R(440,198,'h','R8','110k');S.w([[456,198],[500,198]]);S.t(506,201,'→ выв. 8 U3',{a:'start',c:'n s'});
+  S.TP(478,172,'',{});S.tt(560,60,['узел (−) U1: ≈ 136 мкА ↔ 20 Гц, +6 мкА / окт,','потолок ≈ 100 мкА на ОУ (дальше Q1 насыщается).','R5 — точка измерения тока: U(R5) / 110k.','1 В/окт: CV 0, +1, +2 В → частота самовозбуждения удваивается (TR_S).'],{a:'start',c:'v s'});
+  S.t(20,yc-62,'ЯДРО — конденсаторов нет; питание U2, U3 — ±12',{a:'start',c:'s'});
+  S.t(20,yc-4,'vcf_in',{a:'start',c:'n s'});S.w([[20,yc],[60,yc],[60,yc+4]],'sig');S.POT(60,yc+20,'v','F-GAIN','100k лог',{left:true});S.G(60,yc+36);S.w([[79,yc+20],[94,yc+20]],'sig');S.R(110,yc+20,'h','R_in','330k');
+  S.w([[126,yc+20],[150,yc+20],[150,yc],[170,yc],[170,yc-10],[182,yc-10]],'sig');S.dot(132,yc+20);S.dot(142,yc+20);S.dot(150,yc);S.R(150,yc+52,'v','R4','1k',{left:true});S.G(150,yc+68);S.TP(150,yc,'узел входа M',{dx:-9,dy:-9,a:'end'});
+  const u2=S.OA(190,yc,{minusTop:true,name:'U2 К140УД12',nameBelow:true});S.w([[182,yc+10],[175,yc+10]]);S.G(175,yc+10);S.w([[204,yc-11],[204,yc-24]]);S.t(209,yc-20,'8 ← R5',{a:'start',c:'n s'});
+  S.w([[232,yc],[264,yc]],'sig');S.dot(250,yc);S.TP(250,yc,'BP',{dx:-4,dy:-9});S.R(280,yc,'h','R6','47k');S.w([[296,yc],[370,yc],[370,yc-10],[378,yc-10]],'sig');S.dot(310,yc);S.R(310,yc+32,'v','R7','1k');S.G(310,yc+48);
+  const u3=S.OA(386,yc,{name:'U3 К140УД12',nameBelow:true});S.w([[378,yc+10],[371,yc+10]]);S.G(371,yc+10);S.w([[400,yc-11],[400,yc-24]]);S.t(405,yc-20,'8 ← R8',{a:'start',c:'n s'});
+  S.w([[428,yc],[445,yc]],'sig');S.dot(445,yc);S.TP(445,yc,'LP',{dx:-4,dy:-9});
+  S.w([[445,yc],[445,yc-50],[316,yc-50]]);S.R(300,yc-50,'h','R3','47k');S.w([[284,yc-50],[142,yc-50],[142,yc+20]]);
+  S.w([[250,yc],[250,yc+60]],'sig');S.dot(250,yc+50);S.R(250,yc+76,'v','','100k');S.w([[250,yc+92],[250,yc+100],[216,yc+100],[216,yc+90],[208,yc+90]],'sig');S.dot(250,yc+100);S.R(250,yc+116,'v','','2k2');S.G(250,yc+132);
+  S.w([[208,yc+110],[216,yc+110],[216,yc+120]]);S.G(216,yc+120);
+  const ot=S.OTA(200,yc+100,{flip:true});S.t(160,yc+134,'½ LM13700 #2 — демпфер',{a:'end',c:'n s'});
+  S.w([[158,yc+100],[132,yc+100],[132,yc+20]],'sig');
+  S.w([[187,yc+124],[187,yc+140]],'cv');S.head(187,yc+130,187,yc+124,'cv');S.t(300,yc+150,'Iabc = (5 В − V_reso) / 100k через V→I; 52 мкА = заводское демпфирование (47k), 0 → генерация',{a:'start',c:'cvt s'});
+  S.CT(614,yc,[590,yc-8],[590,yc+8],'');S.t(614,yc-18,'MODE-F LP / BP',{c:'n s'});S.w([[445,yc],[575,yc],[575,yc-8],[590,yc-8]],'sig');
+  S.w([[250,yc+50],[575,yc+50],[575,yc+8],[590,yc+8]],'sig');
+  S.w([[614,yc],[624,yc]],'sig');S.C(640,yc,'h','','1µ');S.w([[656,yc],[664,yc]],'sig');S.R(680,yc,'h','','22k');S.w([[696,yc],[705,yc],[705,yc-10],[717,yc-10]],'sig');S.dot(705,yc-10);
+  const uo=S.OA(725,yc,{minusTop:true,name:'OPA1642 ×6,8',nameBelow:true});S.w([[717,yc+10],[709,yc+10]]);S.G(709,yc+10);
+  S.w([[767,yc],[780,yc],[780,yc-40],[761,yc-40]]);S.R(745,yc-40,'h','','150k');S.w([[729,yc-40],[705,yc-40],[705,yc-10]]);S.dot(780,yc);
+  S.w([[780,yc],[820,yc]],'sig');S.t(826,yc+3,'vcf_out ±5 В (до ±10 на резонансе)',{a:'start',c:'s'});
+  S.tt(560,yc+80,['Уровни: ядро работает на ~0,5 В, как в оригинале: R_in 330k даёт 47k/330k ≈ 1/7,','выход 150k/22k возвращает ×6,8. Усилитель инвертирующий, 22k грузит ядро как в оригинале.','Отступления от заводской схемы: R_in и выходной усилитель; потенциометр резонанса → OTA;','TL071 и 2N3904 вместо КР140УД8Б и КТ315Г; своя сеть управляющих токов.'],{a:'start',c:'n s'});
+});
+
+fig('f-mix',760,250,'<b>Рис. 16 · MIX — две OTA в противофазе.</b> Iabc_W пропорционален V_mix, Iabc_D — (Vmax − V_mix); выходы складываются на инвертирующем сумматоре. Без кабеля во входе MIX CV туда приходит колёсико пульта (кан. H, ±5 В).',S=>{
+  S.t(20,52,'wet (Tone / Bass)',{a:'start',c:'n s'});S.w([[20,60],[112,60]],'sig');
+  const w=S.OTA(120,70,{name:''});S.t(150,46,'OTA_W · ½ LM13700 #3',{a:'start',c:'n s'});S.w([[112,80],[104,80]]);S.G(104,80);S.w([[133,94],[133,106]],'cv');S.t(140,106,'Iabc_W ∝ V_mix',{a:'start',c:'cvt s'});
+  S.t(20,130,'dry (clean tap)',{a:'start',c:'n s'});S.w([[20,138],[112,138]],'sig');
+  const d=S.OTA(120,148,{name:''});S.t(134,124,'OTA_D',{c:'n s'});S.w([[112,158],[104,158]]);S.G(104,158);S.w([[133,172],[133,184]],'cv');S.t(140,184,'Iabc_D ∝ (Vmax − V_mix)',{a:'start',c:'cvt s'});
+  S.w([[162,70],[184,70]],'sig');S.R(200,70,'h','','47k');S.w([[216,70],[262,70]],'sig');S.dot(240,70);
+  S.w([[162,148],[184,148]],'sig');S.R(200,148,'h','','47k');S.w([[216,148],[240,148],[240,70]],'sig');
+  const s=S.OA(270,80,{minusTop:true,name:'½ TL072 сумматор',nameBelow:true});S.w([[262,90],[255,90]]);S.G(255,90);
+  S.w([[312,80],[325,80],[325,40],[306,40]]);S.R(290,40,'h','','47k');S.w([[274,40],[250,40],[250,70]]);S.dot(250,70);S.dot(325,80);
+  S.w([[325,80],[370,80]],'sig');S.t(376,83,'MIX_out → VCA (каскад 1)',{a:'start',c:'s'});
+  S.tt(20,214,['Входы OTA — через 22k с диодами, как в S2. Противофаза: (Vmax − V_mix) — инвертор на TL072, оба тока через V→I.','V_mix = ручка MIX + MIX-CV. Фаза wet / dry проверяется на 100 Гц: в середине хода основной тон не проваливается.','Второй закон MIX (clean добавляется, как у Godeater) — послушать на It-6, свитч пока не ставить.'],{a:'start',c:'n s'});
+});
+
+fig('f-vca',1040,440,'<b>Рис. 17 · Выходной усилитель — блок У5 «Поливокса».</b> Два каскада: дифференциальная пара К118УД1Б и ОУ-вычитатель на TL072 в каждом. Усиление пары пропорционально току хвоста, управляющее напряжение входит в базу токозадающего транзистора (вывод 12). Каскад 1 — LEVEL, каскад 2 — mute и ARM от канала F ЦАП.',S=>{
+  const X=40;
+  function ud(x,y,name,sub){mk('rect',{x:x,y:y,width:110,height:110,rx:3,class:'bx'},S.s);S.t(x+55,y+48,'К118УД1Б',{});S.t(x+55,y+62,name,{c:'n s'});S.t(x+55,y+74,sub,{c:'n s'});
+    S.t(x+4,y+47,'3',{a:'start',c:'s'});S.t(x+4,y+77,'10',{a:'start',c:'s'});S.t(x+106,y+27,'5',{a:'end',c:'s'});S.t(x+106,y+67,'9',{a:'end',c:'s'});S.t(x+60,y+10,'7',{a:'start',c:'s'});S.t(x+60,y+106,'14',{a:'start',c:'s'});S.t(x+96,y+106,'12',{a:'end',c:'s'});
+    S.w([[x+55,y],[x+55,y-8]]);S.V(x+55,y-8,'+12');S.w([[x+55,y+110],[x+55,y+118]]);S.G(x+55,y+118);}
+  S.t(20,108,'MIX_out',{a:'start',c:'n s'});S.w([[20,120],[X+44,120]],'sig');S.C(X+60,120,'h','C1','10µ',{pol:true});S.w([[X+76,120],[X+94,120]],'sig');S.R(X+110,120,'h','R2','150k');S.w([[X+126,120],[X+160,120]],'sig');S.dot(X+135,120);S.R(X+135,88,'v','R4','200',{left:true});S.V(X+135,72,'+6 В');
+  S.V(X+60,144,'+12');S.POT(X+60,160,'v','TR1','100k',{left:true});S.VN(X+60,176,'−12');S.w([[X+79,160],[X+84,160]]);S.R(X+100,160,'h','R3','20k');S.w([[X+116,160],[X+150,160],[X+150,150],[X+160,150]]);S.dot(X+150,150);S.R(X+150,182,'v','R5','200');S.VN(X+150,198,'+6 В','pw');
+  ud(X+160,70,'U1 · каскад 1','LEVEL');
+  S.w([[X+250,180],[X+250,240],[X+274,240]]);S.R(X+290,240,'h','R6','100k');S.w([[X+306,240],[X+330,240]],'cv');S.t(X+336,243,'V_level 0…+6 В (ручка LEVEL + CV)',{a:'start',c:'cvt s'});
+  S.w([[X+270,97],[X+300,97],[X+300,90],[X+312,90]],'sig');S.w([[X+270,137],[X+305,137],[X+305,110],[X+312,110]],'sig');S.dot(X+290,137);S.R(X+290,169,'v','R8','200k',{left:true});S.G(X+290,185);
+  const a=S.OA(X+320,100,{minusTop:true,name:'U2a TL072',nameBelow:true});S.w([[X+362,100],[X+375,100],[X+375,60],[X+356,60]]);S.R(X+340,60,'h','R9','200k');S.w([[X+324,60],[X+300,60],[X+300,90]]);S.dot(X+300,90);S.dot(X+375,100);
+  S.TP(X+270,97,'≈ +11,7 В',{dx:-2,dy:-9,a:'end'});
+  S.w([[X+375,100],[X+390,100],[X+390,120],[X+394,120]],'sig');S.R(X+410,120,'h','R13','20k');S.w([[X+426,120],[X+460,120]],'sig');S.dot(X+440,120);S.R(X+440,88,'v','R16','200',{left:true});S.V(X+440,72,'+6 В');
+  S.V(X+370,160,'+12');S.POT(X+370,176,'v','TR2','100k',{left:true});S.VN(X+370,192,'−12');S.w([[X+389,176],[X+394,176]]);S.R(X+410,176,'h','R15','20k');S.w([[X+426,176],[X+452,176],[X+452,150],[X+460,150]]);S.dot(X+452,176);S.R(X+452,192,'v','R17','200');S.VN(X+452,208,'+6 В','pw');
+  ud(X+460,70,'U3 · каскад 2','MUTE / ARM');
+  S.w([[X+550,180],[X+550,222],[X+584,222]]);S.R(X+600,222,'h','R18','68k');S.w([[X+616,222],[X+640,222]],'cv');S.t(X+646,225,'ЦАП кан. F 0…4,096 В (mute / ARM), после RC 1k + 100n',{a:'start',c:'cvt s'});
+  S.w([[X+570,97],[X+600,97],[X+600,90],[X+612,90]],'sig');S.w([[X+570,137],[X+605,137],[X+605,110],[X+612,110]],'sig');S.dot(X+590,137);S.R(X+590,169,'v','R19','200k',{left:true});S.G(X+590,185);
+  const b=S.OA(X+620,100,{minusTop:true,name:'U2b TL072',nameBelow:true});S.w([[X+662,100],[X+675,100],[X+675,60],[X+656,60]]);S.R(X+640,60,'h','R20','200k');S.w([[X+624,60],[X+600,60],[X+600,90]]);S.dot(X+600,90);S.dot(X+675,100);
+  S.w([[X+675,100],[X+684,100]],'sig');S.C(X+700,100,'h','C3','10µ',{pol:true});S.w([[X+716,100],[X+724,100]],'sig');S.BOX(X+724,84,70,32,['буфер ×2','OPA1642']);S.w([[X+794,100],[X+804,100]],'sig');S.R(X+820,100,'h','','1k');S.w([[X+836,100],[X+870,100]],'sig');S.t(X+876,103,'AUDIO OUT ±5 В',{a:'start',c:'s'});
+  S.t(20,290,'УЗЕЛ +6 В — эмиттерный повторитель',{a:'start',c:'s'});
+  S.V(60,312,'+12');S.R(60,328,'v','','20k',{left:true});S.w([[60,344],[60,352]]);S.dot(60,352);S.R(60,374,'v','','20k',{left:true});S.G(60,390);
+  S.w([[60,352],[106,352]]);S.dot(85,352);S.C(85,376,'v','','10µ',{pol:true});S.G(85,392);
+  const t=S.BJT(120,352,'npn','BC547');S.w([[120,334],[120,326]]);S.V(120,326,'+12');S.w([[120,370],[120,382]]);S.dot(120,382);S.R(120,398,'v','','6k2');S.G(120,414);
+  S.w([[120,382],[170,382]]);S.t(176,385,'+6 В → R4, R5, R16, R17 (по 200 Ω)',{a:'start',c:'s'});
+  S.tt(300,300,['Токи управления: 6 В / 100k и 4,096 В / 68k ≈ 50 мкА — как огибающая 0…+6 В оригинала. Порог зеркала ≈ 0,65 В: ниже каскад закрыт.','Баланс: TR1 — минимум постоянки на выходе U2a при вращении LEVEL; TR2 — минимум щелчка на mute-рампе.','Отступления: R2 150k вместо 20k; R7 24k не ставится (оба каскада закрываются в ноль); R18 68k вместо 100k;','C3 10µ вместо 50µ; TL072 и BC547 вместо КР140УД8Б и КТ315Г, подстроечники 100k вместо 68k.','Замена К118УД1Б — сборка CA3046 / AS3046 / THAT300 с четырьмя резисторами (refs/polivoks_vcf_vca.md §3).'],{a:'start',c:'n s'});
+});
+
+fig('f-dac',1060,375,'<b>Рис. 18 · Мост MIDI → CV и MIDI OUT.</b> SPI от MCU 3,3 В идёт через 74AHCT125 с питанием 5 В (порог единицы у ЦАП — 3,5 В). Униполярные каналы — неинвертирующий ×1,22, биполярные — ×2,44 со сдвигом −5 В от Vref. RC 1k + 100n на каждом канале давит ступеньки и формирует фронт GATE.',S=>{
+  S.BOX(20,60,120,56,['MCU 3,3 В','STM32G431 / RP2040']);S.w([[140,78],[190,78]],'cv');S.w([[140,88],[190,88]],'cv');S.w([[140,98],[190,98]],'cv');S.t(165,50,'SCLK DIN SYNC',{c:'n s'});
+  S.BOX(190,55,130,66,['74AHCT125','+5A · 3 вентиля SPI','4-й вентиль → MIDI OUT']);S.w([[320,78],[370,78]],'cv');S.w([[320,88],[370,88]],'cv');S.w([[320,98],[370,98]],'cv');
+  S.BOX(370,40,150,100,['DAC8568 грейд A','+5A · Vref 4,096 В','8 каналов 16 бит','после сброса — нули']);
+  S.BOX(370,190,110,40,['REF3040','4,096 В']);S.w([[425,190],[425,140]]);S.BOX(200,190,120,40,['78L05 ← +12A','+5A линейный']);S.w([[320,210],[345,210],[345,120],[370,120]]);S.w([[345,210],[370,210]]);S.dot(345,210);
+  S.t(260,245,'ЦАП и опору — только от +5A, не от buck',{c:'n s'});
+  // channels
+  S.w([[520,60],[544,60]],'cv');S.R(560,60,'h','','1k');S.w([[576,60],[590,60]],'cv');S.dot(590,60);S.C(590,84,'v','','100n',{left:true});S.G(590,100);S.w([[590,60],[602,60]],'cv');S.BOX(602,46,90,28,['×1,22','неинв. ОУ']);S.w([[692,60],[720,60]],'cv');S.t(726,63,'0…+5 В: A DRIVE, C CUTOFF, E GATE (0 / +5)',{a:'start',c:'cvt s'});
+  S.w([[520,130],[544,130]],'cv');S.R(560,130,'h','','1k');S.w([[576,130],[590,130]],'cv');S.dot(590,130);S.C(590,154,'v','','100n',{left:true});S.G(590,170);S.w([[590,130],[602,130]],'cv');S.BOX(602,116,90,28,['×2,44 − 5 В','сумматор с Vref']);S.w([[692,130],[720,130]],'cv');S.t(726,133,'±5 В, центр = 0: B BIAS, D RESO, H dial (→ MIX)',{a:'start',c:'cvt s'});
+  S.w([[520,200],[544,200]],'cv');S.R(560,200,'h','','1k');S.w([[576,200],[590,200]],'cv');S.dot(590,200);S.C(590,224,'v','','100n',{left:true});S.G(590,240);S.w([[590,200],[720,200]],'cv');S.t(726,203,'F: 0…4,096 В → VCA каскад 2 (mute, рампа 30 мс)',{a:'start',c:'cvt s'});
+  S.t(726,220,'G: через делитель → Vref_q1 / q2 серв (45 / 10 мВ)',{a:'start',c:'n s'});
+  S.t(726,236,'Нейтраль без пульта: A, C → 0 В; B, D, H → 0 В',{a:'start',c:'n s'});S.t(726,247,'(середина кода); F → 0 (mute)',{a:'start',c:'n s'});
+  // MIDI OUT
+  S.t(20,285,'MIDI OUT (D18)',{a:'start',c:'s'});S.BOX(20,295,100,34,['UART TX','MCU 3,3 В']);S.w([[120,312],[150,312]],'cv');S.BOX(150,295,110,34,['¼ 74AHCT125','+5 В']);S.w([[260,312],[284,312]],'cv');S.R(300,312,'h','','220 Ω');S.w([[316,312],[380,312]],'cv');
+  mk('circle',{cx:392,cy:312,r:5,class:'sym'},S.s);S.t(402,315,'Tip — DIN 5',{a:'start',c:'s'});
+  S.w([[360,332],[380,332]],'cv');S.R(344,332,'h','','220 Ω');S.w([[328,332],[318,332]]);S.VN(318,332,'+5','pw');mk('circle',{cx:392,cy:332,r:5,class:'sym'},S.s);S.t(402,335,'Ring — DIN 4',{a:'start',c:'s'});
+  mk('circle',{cx:392,cy:352,r:5,class:'sym'},S.s);S.w([[387,352],[370,352]]);S.G(370,352);S.t(402,355,'Sleeve — DIN 2, земля цифры',{a:'start',c:'s'});
+  S.tt(560,300,['Гнездо TRS 3,5 мм, Type A. Наружу — зеркало потока пульта','(оси прорежены до 100 Гц, R32) плюс события тумблеров ARM / MODE.','Тумблеры: ARM — 1 GPIO, MODE ON-OFF-ON — 2 GPIO, подтяжки.'],{a:'start',c:'n s'});
+});
+
+/* ---------------- purchase checklist ---------------- */
+const SRC={D:'дистрибьютор',M:'маркетплейс',S:'старые запасы',V:'с рук (Авито)',P:'по провенансу','D/M':'дистрибьютор / маркетплейс'};
+const GROUPS={1:'1 · Ядро и пред-тракт — первый заказ',2:'2 · Ключи, реле, RING и GATE — первый заказ',3:'3 · Фильтр и усилитель «Поливокса» — искать сразу, нужны к It-6',4:'4 · Цифра: пульт и линк',5:'5 · Цифра: мост MIDI → CV — второй заказ',6:'6 · Питание макета',7:'7 · Пассив — первый заказ',8:'8 · Макетная механика и расходники — первый заказ',9:'9 · Доноры ядра — не раньше It-4b'};
+const ITEMS=[
+[1,'N-MOSFET малосигнальный, суррогат донора','BS170, TO-92',10,'It-4a','D','BS170','цоколёвка зеркальна 2N7000; из десяти отобрать пять по порогу'],
+[1,'N-MOSFET малосигнальный, второй тип','2N7000, TO-92',10,'It-4a','D','2N7000','другой разброс порогов — серва должна захватить любой'],
+[1,'Силовой logic-level MOSFET, большой заряд затвора','IRLZ44N, TO-220',2,'It-4a, It-5','D','IRLZ44N','тик затвора — худший случай (до 48 нКл)'],
+[1,'Силовой logic-level MOSFET, умеренный заряд','IRLB8721, TO-220',2,'It-4a, It-5','D','IRLB8721','ближе к транзисторам ESC (≈ 8 нКл)'],
+[1,'ОУ прецизионный сдвоенный','OPA2188AID, SOIC-8',2,'It-4a','D','OPA2188AID','сервы (опора 10 мВ); переходник SOIC-8'],
+[1,'OTA сдвоенный','LM13700N, DIP-16',6,'It-4a…It-6','D','LM13700N/NOPB · NJM13700D · AS13700','TI снял DIP — остатки у дистрибьюторов; не с маркетплейса'],
+[1,'ОУ сдвоенный с полевым входом','TL072CP, DIP-8',20,'It-3…It-6','D','TL072CP','TL082, LF353; вычитатели VCA — только он'],
+[1,'ОУ сдвоенный малошумящий','OPA1642AID, SOIC-8',4,'It-4a…It-6','D','OPA1642AID','переходник SOIC-8; на Ali — подделки'],
+[1,'ОУ одиночный с полевым входом','TL071CP, DIP-8',3,'It-6','D','TL071CP','экспонента среза фильтра'],
+[1,'Стабилизатор +9 В','L78L09, TO-92',2,'It-4a','D','L78L09ACZ','шина +9C ядра'],
+[1,'Стабилизатор регулируемый','LM317LZ, TO-92',2,'It-4a','D','LM317LZ','+ 240 Ω и подстроечник 2k: Vdd ядра 7…10 В'],
+[1,'Транзистор NPN','2N3904, TO-92',20,'It-4a…It-6','D','2N3904','экспонента фильтра, ключи катушек реле'],
+[1,'Транзистор NPN','BC547B, TO-92',10,'It-6','D','BC547B','узел +6 В усилителя'],
+[1,'Транзистор PNP','2N3906, TO-92',10,'It-4a…It-6','D','2N3906','V→I конвертеры OTA: ток вталкивается в вывод Iabc'],
+[1,'Диод импульсный','1N4148',50,'все','D/M','1N4148','детектор гейта, катушки реле, защита'],
+[1,'Диод Шоттки выводной','BAT85 или BAT43',10,'It-4a','D','BAT85','кламп входного буфера; на плате — BAT54S'],
+[2,'Аналоговый ключ, четыре SPDT, ±15 В','ADG333ABNZ, DIP-20',4,'It-5, It-6','D','ADG333ABNZ · (ADG333ABRZ + переходник SOP-20W)','DG333ADJ снят; MAX333ACPP тоже годится; цоколёвку сверить'],
+[2,'Реле сигнальное DPDT под макет','Omron G5V-2-H1 DC12',3,'It-4a, It-5','D/M','G5V-2-H1 DC12 · HK19F-DC12V','ряды выводов 7,62 мм; TQ2 / G6K в макетку не встают'],
+[2,'Драйвер затворов: один инверсный, один прямой канал','TC4428CPA / TC4428EPA, DIP-8',3,'It-4a, It-5','D','TC4428CPA · MIC4428','не TC4426 и не TC4427'],
+[2,'Компаратор','LM311P, DIP-8',5,'It-5','D','LM311P','Шмитт VCO, ШИМ, гейт, запас'],
+[3,'Программируемый ОУ','КР140УД1208, DIP-8',6,'It-6','S','КР140УД1208 · 140УД12 · KR140UD1208','не 1408! два на макет, остальное — отбор'],
+[3,'Программируемый ОУ в металле','К140УД12',4,'It-6','S','К140УД12 · K140UD12','по желанию: кандидат для серии'],
+[3,'Дифференциальный усилитель','К118УД1Б',6,'It-6','S','К118УД1Б · 118УД1Б · K118UD1B','именно группа Б (±6,3 В); А — на ±4 В'],
+[3,'Замена программируемого ОУ','LM4250CN, NTE888M или µA776, DIP-8',2,'It-6','S','LM4250CN · NTE888M · UA776','сравнение на слух (R24); LM4250 — пересчёт R5/R8'],
+[3,'Транзисторная сборка','CA3046, CA3086 или LM3046N, DIP-14',2,'It-6','S','CA3046 · LM3046N · AS3046 · THAT300','CA3046 и LM3046 сняты; живые клоны — AS3046 (Alfa), THAT300'],
+[3,'Оригинальная обвязка блоков','КР140УД8Б ×4, КТ315Г ×4',8,'It-6','S','КР140УД8Б · КТ315Г','по желанию, стоят копейки'],
+[4,'Отладочная плата STM32','NUCLEO-G431KB',2,'It-1, It-2','D','NUCLEO-G431KB','USB самого MCU (PA11, PA12) — на отдельное гнездо'],
+[4,'Отладочная плата RP2040','Raspberry Pi Pico H',2,'It-2','D/M','Raspberry Pi Pico H','не W; D± с площадок TP2 / TP3'],
+[4,'USB-host контроллер','плата USB Host Shield Mini на MAX3421E, 3,3 В',1,'It-2','M','USB Host Shield Mini MAX3421E','линию VBUS платы не использовать'],
+[4,'Гнездо USB-C на плате-переходнике','16 или 24 контакта, выведены D+, D−, CC1, CC2',3,'It-1, It-2','M','разъём USB Type-C 16 pin плата CC1 CC2 D+ D-','платы «только питание» не годятся'],
+[4,'Ключ VBUS с лимитом тока','TPS2553DBVR, SOT-23-6',3,'It-2','D','TPS2553DBVR','EN прямой (у TPS2552 инверсный); переходник SOT-23-6'],
+[4,'ESD-защита USB','USBLC6-2SC6, SOT-23-6',2,'It-2','D','USBLC6-2SC6','на макете по желанию, на плате обязательна'],
+[4,'Кабель USB-C ↔ USB-C с линиями данных','1 м и 2 м',2,'It-1…It-7','M','кабель USB-C USB-C 2.0 480 Мбит передача данных','зарядные кабели без данных не годятся'],
+[4,'Кабель USB-A → USB-C','—',1,'It-1','M','кабель USB-A USB-C данные','пульт в компьютер: MIDI-монитор'],
+[4,'Кабель USB-A со штекером, второй конец отрезан','—',1,'It-2','M','кабель USB-A','D± от MAX3421E к гнезду; VBUS не подключать'],
+[4,'Кабель micro-USB','—',2,'It-1, It-2','M','кабель micro USB данные','отладчик Nucleo, прошивка Pico'],
+[4,'Пульт-донор','DJI RC-N1 (RC231), б/у',2,'It-1, It-7','V','DJI RC-N1 · RC231 · пульт DJI Mini 2 / Air 2S','годится с мёртвой электроникой; механика цела; один не вскрывать до It-7'],
+[5,'ЦАП 8 каналов, 16 бит','DAC8568IAPW, TSSOP-16',2,'It-3','D','DAC8568IAPW','только грейд A; ICPW (грейд C) не брать; переходник TSSOP-16'],
+[5,'Буфер уровней','SN74AHCT125N, DIP-14',2,'It-3','D','SN74AHCT125N','SPI 3,3 → 5 В; четвёртый вентиль — MIDI OUT'],
+[5,'Опорное напряжение 4,096 В','REF3040AIDBZ, SOT-23',2,'It-3','D','REF3040AIDBZ · LM4040AIZ-4.1','на макет удобнее LM4040 в TO-92'],
+[5,'Стабилизатор +5 В линейный','L78L05, TO-92',2,'It-3','D','L78L05ACZ','+5A для ЦАП и опоры; не от buck'],
+[5,'ОУ для буфера опоры','OPA192, SOIC-8 или SOT-23-5',1,'It-3','D','OPA192IDBVR','на макете годится половина OPA2188'],
+[6,'Понижающий преобразователь 12 → 5 В, модуль','MP1584 / LM2596, от 1 А',2,'It-2','M','DC-DC понижающий MP1584 модуль','выставить 5,0 В до подключения нагрузки'],
+[6,'Стабилизатор 3,3 В','MCP1700-3302E/TO, TO-92',3,'It-2, It-3','D','MCP1700-3302E/TO','шина +3.3D'],
+[6,'Источник ±12 В','лабораторный двухполярный или Eurorack-БП со шлейфом',1,'It-3…It-6','M','лабораторный блок питания двухполярный ±12 В','если нет; с ограничением тока'],
+[7,'Резисторы 1 %, 0,25 Вт, набор ряда E24','10 Ω…1 MΩ, от 20 шт на номинал',1,'все','M','набор резисторов 1% E24 0.25 Вт','именно E24: нужны 110k, 36k, 62k, 910, 3k, 5k1, 6k2, 200'],
+[7,'Резисторы ходовых номиналов пачками','47 Ω, 1k, 10k, 22k, 47k, 100k, 200k, 1M — по 50',8,'все','M','резисторы 1% 0.25 Вт 100 шт','расходуются быстрее набора'],
+[7,'Конденсаторы плёночные, шаг 5 мм','1µ ×10, 2µ2 ×5, 100n ×20, 22n ×5, 10n ×10, 4n7 ×10',60,'It-4a…It-6','M','конденсаторы пленочные набор шаг 5 мм','разделительные, anti-fizz, tilt'],
+[7,'Конденсаторы со стабильной ёмкостью','C0G или плёнка: 2n2 ×5, 1n ×10',15,'It-4a, It-5','D','конденсатор керамический NP0 C0G 1nF 2.2nF','интегратор HPF и VCO; X7R не годится'],
+[7,'Керамика блокировочная','100n ×50',50,'все','M','конденсатор керамический 100nF 50 шт','по одному на каждый вывод питания'],
+[7,'Электролиты 25 В','10µ ×20, 47µ ×10, 100µ ×10, 220µ ×5',45,'все','M','набор электролитических конденсаторов 25 В','питание, связи усилителя, узел +6 В'],
+[7,'Подстроечники многооборотные','3296W: 100k ×6, 50k ×2, 10k ×3, 2k ×2, 200 Ω ×2',15,'It-4a…It-6','M','подстроечный резистор 3296W','TR_F, TR_S, TR1, TR2, TR_pwm, TR_off, TR_null, LM317L, Vref_q'],
+[7,'Потенциометры на макет','лин. 100k ×8, 10k ×2; лог. 100k ×2',12,'It-4a…It-6','M','потенциометр B100K · A100K · B10K','лог (A) — под HPF и FILTER GAIN; панельные на серию — позже'],
+[7,'Гнёзда 3,5 мм моно','PJ398SM или на платках',8,'It-3…It-6','M','гнездо 3.5 мм моно на плату PJ-301M Thonkiconn','с размыкателем — для нормали CV-входов'],
+[7,'Тумблеры SPDT ×3, кнопки тактовые ×5, светодиоды ×10','—',18,'все','M','тумблер MTS-102 · кнопка тактовая 6×6 · светодиод 3 мм','MODE-F, ROUTE, SW1–SW3, отладка'],
+[8,'Макетные платы без пайки','830 точек',5,'все','M','макетная плата 830 точек MB-102 breadboard','тракт большой: пять плат по узлам (рис. 03)'],
+[8,'Макетные платы под пайку','stripboard или perfboard',5,'It-4a…It-6','M','монтажная плата 7×9 двухсторонняя луженая','ячейки-ключи с реле, сервы, цифра'],
+[8,'Переходники под SMD-корпуса','SOIC-8 → DIP ×10, TSSOP-16 → DIP ×3, SOT-23 (3 и 6) → DIP ×10',23,'It-2…It-4a','M','переходник SOIC-8 DIP-8 · TSSOP-16 DIP · SOT-23-6 DIP','плюс SOP-20 wide, если ADG333A пришёл в SOIC'],
+[8,'Цанговые линейки (SIP) и панельки DIP','линейки ×5, панельки DIP-8/14/16/20 по 5',25,'It-4a…It-6','M','панелька цанговая DIP-8 · линейка SIP цанговая','суррогаты, доноры, советские корпуса 2,5 мм'],
+[8,'Перемычки, одножильный провод 0,5 мм, гребёнки','—',1,'все','M','перемычки breadboard набор · провод монтажный 0.5 мм','—'],
+[8,'Патч-кабели 3,5 мм и переходники к звуковой карте','кабели ×4',4,'It-4a…It-6','M','кабель 3.5 мм моно папа-папа · переходник 6.3 мм 3.5 мм','сигнал на макет и запись с него'],
+[9,'Платы ESC с FPV-дронов','—',3,'It-4b','P','ESC 4in1 неисправный · регулятор дрона битый','до разборки — фото, место и дата: в сертификат экземпляра'],
+[9,'Переходники под корпус донорского транзистора','PQFN 5×6 / SO-8 → DIP, PQFN 3×3 → DIP',10,'It-4b','M','переходник DFN 5x6 DIP · PQFN 3x3 DIP','заказывать после разбора первого ESC']
+];
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+function renderBuy(){
+  const tbl=document.getElementById('buytbl');if(!tbl)return;
+  let h='<tr><th></th><th>Позиция</th><th>Обозначение / корпус</th><th class="v">Кол-во</th><th>К итерации</th><th>Где в России</th><th>Строка поиска</th><th>На что смотреть</th></tr>';
+  let g=0;
+  ITEMS.forEach((it,i)=>{
+    if(it[0]!==g){g=it[0];h+=`<tr class="grp" data-g="${g}"><td colspan="8">${esc(GROUPS[g])}</td></tr>`;}
+    h+=`<tr data-g="${g}"><td><input type="checkbox" data-k="buy-${i+1}"></td><td><b>${esc(it[1])}</b></td><td class="m">${esc(it[2])}</td><td class="v">${esc(it[3])}</td><td class="m">${esc(it[4])}</td><td>${esc(SRC[it[5]]||it[5])}</td><td class="m">${esc(it[6])}</td><td>${esc(it[7])}</td></tr>`;
+  });
+  tbl.innerHTML=h;
+}
+function filterBuy(){
+  const q=(document.getElementById('buyq').value||'').trim().toLowerCase(),hide=document.getElementById('buyhide').checked;
+  const rows=document.querySelectorAll('#buytbl tr[data-g]:not(.grp)');const vis={};
+  rows.forEach(r=>{const ok=(!q||r.textContent.toLowerCase().includes(q))&&!(hide&&r.classList.contains('done'));r.style.display=ok?'':'none';if(ok)vis[r.dataset.g]=1;});
+  document.querySelectorAll('#buytbl tr.grp').forEach(r=>{r.style.display=vis[r.dataset.g]?'':'none';});
+}
+
+/* ---------------- checklists persisted in localStorage ---------------- */
+const LS='ismy11:';
+function mark(cb){const li=cb.closest('li,tr');if(li)li.classList.toggle('done',cb.checked);}
+function progress(){
+  document.querySelectorAll('.prog[data-for]').forEach(p=>{const ul=document.querySelector('.chk[data-group="'+p.dataset.for+'"]');if(!ul)return;
+    const all=ul.querySelectorAll('input'),d=ul.querySelectorAll('input:checked');p.textContent='закрыто '+d.length+' / '+all.length+(all.length&&d.length===all.length?' — итерация закрыта, перенести в 04_prototyping':'');});
+  const bt=document.getElementById('buytbl'),bp=document.getElementById('buyprog');
+  if(bt&&bp){const all=bt.querySelectorAll('input'),d=bt.querySelectorAll('input:checked');bp.textContent='куплено '+d.length+' / '+all.length;}
+}
+function bindChecks(){
+  document.querySelectorAll('input[type=checkbox][data-k]').forEach(cb=>{const k=LS+cb.dataset.k;
+    try{cb.checked=localStorage.getItem(k)==='1';}catch(e){}
+    mark(cb);
+    cb.addEventListener('change',()=>{try{localStorage.setItem(k,cb.checked?'1':'0');}catch(e){}mark(cb);progress();filterBuy();});
+  });
+  progress();
+}
+renderBuy();bindChecks();
+document.getElementById('buyq').addEventListener('input',filterBuy);
+document.getElementById('buyhide').addEventListener('change',filterBuy);
+document.getElementById('reset').addEventListener('click',()=>{if(!confirm('Снять все галочки на этой странице?'))return;
+  try{Object.keys(localStorage).filter(k=>k.startsWith(LS)&&k!==LS+'theme').forEach(k=>localStorage.removeItem(k));}catch(e){}
+  document.querySelectorAll('input[type=checkbox][data-k]').forEach(cb=>{cb.checked=false;mark(cb);});progress();filterBuy();});
+
+/* ---------------- theme ---------------- */
+const tb=document.getElementById('theme');
+function applyTheme(t){document.body.classList.toggle('light',t==='light');tb.textContent='тема: '+(t==='light'?'светлая':'тёмная');}
+let theme='dark';try{theme=localStorage.getItem(LS+'theme')||'dark';}catch(e){}
+applyTheme(theme);
+tb.addEventListener('click',()=>{theme=theme==='light'?'dark':'light';try{localStorage.setItem(LS+'theme',theme);}catch(e){}applyTheme(theme);});
+})();
+</script>
+</body>
+</html>
