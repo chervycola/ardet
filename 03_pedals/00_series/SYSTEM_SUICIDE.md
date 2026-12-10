@@ -17,7 +17,7 @@
 | 3 | **All Bones Dust** | Waveshaper / distortion / VCA | Трансформатор + механический раттл | 10 |
 | 4 | **Be Careful** | Резонансный фильтр | Стеклянная пластина + exciter/piezo | 14 |
 | 5 | **Fuck Abandoned Sleep** | LFO / модулятор | Физический маятник + оптика | 14 |
-| 6 | **Is My** | MOSFET-фузз (shaper · ring · gate) → фильтр и VCA «Поливокса» + пилотный пульт | MOSFET-каскад из ESC FPV-дрона + DJI C5 донор пульта | 20 (не меньше, D16) |
+| 6 | **Is My** | MOSFET-фузз (shaper · ring · gate) → фильтр и VCA «Поливокса» + пилотный пульт | MOSFET-каскад из ESC FPV-дрона + DJI C5 донор пульта | 20 (не меньше, D16; 22 при варианте S по D19) |
 | 7 | **Last Day** | Delay / Amp / EQ финализатор (предапокалипсис) | Oil-can delay + Solar amp + Tongue resonator + hot palette FX | 40 (+ pedal SKU) |
 | 8 | **And My** | **TBD** (см. Decision 13) | TBD | TBD |
 | 9 | **Last Night** | Reverb финализатор (постапокалипсис) | Сменные пластины + cold palette FX + always-on phaser + Gate/Crush | 40 (+ pedal SKU) |
@@ -31,6 +31,7 @@ Helps fit:
 
 > **Slot 6 (Is My) и slot 8 (And My) — re-spec 2026-05/07**: Is My перенесена с оптического кроссфейдера на MOSFET-shaper + пилотный пульт (Decision 12; полная техспека — [`03_pedals/03_is_my/`](../03_is_my/README.md), снапшот ветки `origin/claude/jolly-gates-KxAP2`). And My возвращена в TBD (Decision 13) — старый Day↔Night crossfader концепт не соответствует принципу серии «электроника обслуживает физику».
 > **Уточнение 2026-12-09 (Decision 16)**: база тракта Is My — фильтр и выходной усилитель по заводским схемам «Поливокса», MOSFET-ядро — фузз перед ними с тремя режимами; ширина не меньше 20 HP; DRIVE и BIAS — потенциометрами и на модуле, и на пульте; входы и выходы стерео/моно (IN L/R, OUT L/R); педальная версия с IN/OUT 6,35 мм и педалью экспрессии.
+> **Уточнение 2026-12-10 (Decision 19, `decisions/19_is_my_attenuators_filter_gain_mono_first.md`)**: аттенюаторы у DRIVE, BIAS, CUTOFF, RESO (±) и HPF, TONE (0…1) — два варианта исполнения, концентрические (20 HP) или отдельные ручки (22 HP), выбор после макета (R34); FILTER GAIN на панели без CV; прототип — моно-тракт, true stereo — следующий этап (R35).
 
 > **Примечание о форм-факторе** (per Decision 08 consolidated base): и **Last Night**, и **Last Day** выпускаются **в двух SKU каждый** — Eurorack 40HP **и** big-box Pedal (~203×140×40мм, Strymon BigSky / Eventide H9 Max class). Identical schematic, identical sound, identical cartridges. Customer выбирает enclosure по контексту использования. **Is My** по Decision 16 (2026-12-09) — тоже в двух версиях: Eurorack-модуль (IN L/R, OUT L/R, стерео с моно-режимом) и педаль (IN/OUT 6,35 мм моно + вход педали экспрессии); исполнение педали открыто. Остальные модули серии — Eurorack only. Last Day pedal version имеет solar cell window на передней панели + tongue resonator slot (mechanical extends ~10мм за enclosure depth — учтено в big-box формате).
 
@@ -446,6 +447,8 @@ VCA-сатуратор-шейпер на MOSFET-каскаде из ESC FPV-др
 | **Линк пульт↔модуль** | USB-C (модуль = USB-host на MAX3421E) | Пульт работает и как class-compliant USB-MIDI для DAW; никаких доработок корпуса DJI |
 | **MIDI наружу** | TRS MIDI OUT 3,5 мм (Type A) на модуле и педали (D18) | Другие синтезаторы получают жест пульта и состояние модуля напрямую, без компьютера; входа MIDI, кроме пульта, нет |
 | **ARM / MODE на модуле** | Тумблеры ON/OFF и ON-OFF-ON SHAPER / RING / GATE (D16 п. 10, D17) | Модуль играет без пульта; «последний выигрывает» между тумблерами и пультом |
+| **Аттенюаторы и FILTER GAIN** | DRIVE, BIAS, CUTOFF, RESO — аттенювертеры; HPF, TONE — аттенюаторы 0…1; FILTER GAIN без CV (D19); исполнение K (концентрические, 20 HP) / S (отдельные, 22 HP) — R34 | Глубина жеста пульта и внешнего CV задаётся на модуле; Filter Drive «Поливокса» — отдельной ручкой |
+| **Стерео** | Прототип — моно-тракт со стерео-гнёздами (D16 п. 6); true stereo — следующий этап It-9 (D19) | Риски ядра и фильтра закрываются на одном тракте; второй канал — второй аналоговой платой на общей шине управления |
 | **Питание пульта** | От VBUS модуля (5В/500 мА) | Убивает всю секцию LiPo/заряд/boost/fuel-gauge — минимум электроники в пульте |
 | **Y-оси стика** | Rate-режим (интегратор) | Пружины DJI не мешают: стик = скорость, значение держится |
 | **X-оси стика** | Momentary (absolute, возврат в 0) | Живут «в руке», модулируют вокруг baseline |
