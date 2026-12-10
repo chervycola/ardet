@@ -56,7 +56,7 @@
 
   <!-- title -->
   <text x="50.8" y="9.0" text-anchor="middle" font-size="6.0" font-weight="700" letter-spacing="2.0" fill="#e6e1d8">IS MY</text>
-  <text x="50.8" y="12.6" text-anchor="middle" font-size="1.8" letter-spacing="0.9" fill="#8a837a">SYSTEM SUICIDE — No. 8</text>
+  <text x="50.8" y="12.6" text-anchor="middle" font-size="1.8" letter-spacing="0.9" fill="#8a837a">SYSTEM SUICIDE — No. 6</text>
   <circle cx="11.0" cy="7.8" r="1.7" fill="url(#ledAmber)"/><text x="11.0" y="12.6" text-anchor="middle" font-size="1.5" fill="#8a837a">ACT</text>
   <circle cx="90.6" cy="7.8" r="1.7" fill="url(#ledGreen)"/><text x="90.6" y="12.6" text-anchor="middle" font-size="1.5" fill="#8a837a">ARM</text>
 

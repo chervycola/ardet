@@ -3,7 +3,8 @@
  * Включает pult/main.c целиком, BSP — заглушки; гоняет настоящий шаг
  * главного цикла pult_step().
  *
- * Проверяет: стартовый снапшот, rate-ось считает время, а не вызовы (E5),
+ * Проверяет: отсутствие стартового снапшота (D20 п. 9), HOLD по кнопке Fn
+ * (D20 п. 17), rate-ось считает время, а не вызовы (E5),
  * потолок dt после провала цикла, deadzone, momentary-ось и возврат в центр,
  * защиту от битой калибровки и саму калибровку (усреднение центра, отказ),
  * Active Sensing (E4), порядок MSB -> LSB.
@@ -47,7 +48,8 @@ static uint16_t dial_raw = 2048;
 uint16_t bsp_dial_read(void) { return dial_raw; }
 uint8_t  bsp_sw_mode(void)   { return 0; }
 bool bsp_btn_arm(void)  { return false; }
-bool bsp_btn_link(void) { return false; }
+static bool btn_hold;
+bool bsp_btn_link(void) { return btn_hold; }
 bool bsp_btn_gate(void) { return false; }
 
 /* Power: сценарий калибровки по счётчику вызовов */
@@ -91,7 +93,8 @@ void bsp_midi_send(const uint8_t *b, uint8_t len)
     }
 }
 
-void bsp_led(uint8_t idx, bool on) { (void)idx; (void)on; }
+static bool led[4];
+void bsp_led(uint8_t idx, bool on) { if (idx < 4) led[idx] = on; }
 void bsp_led_activity_pulse(void)  {}
 static int flash_saves;
 bool bsp_flash_load(void *d, uint32_t l)       { (void)d; (void)l; return false; }
@@ -117,19 +120,25 @@ static void settle_axis(int i, uint16_t raw)
 
 int main(void)
 {
-    /* ============ старт и снапшот ============ */
+    /* ============ старт: снапшота нет (D20 п. 9) ============ */
     pult_init();
     CHECK(axis_cal_valid(&s_cal.lx) && axis_cal_valid(&s_cal.ry));   /* дефолты годны */
-    CHECK(seen_cc[CC_ARM] && last_cc[CC_ARM] == 0);
-    CHECK(seen_cc[CC_LINK] && seen_cc[CC_MODE] && seen_cc[CC_DIAL]);
+    /* после энумерации пульт молчит: изначальные положения модуль берёт со своей панели */
+    CHECK(msg_count == 0);
+    CHECK(!seen_cc[CC_ARM] && !seen_cc[CC_HOLD] && !seen_cc[CC_MODE] && !seen_cc[CC_DIAL]);
     /* sent14[] идёт по номерам CC: 16 BIAS, 17 DRIVE, 18 CUTOFF, 19 RESO */
-    CHECK(sent14_n[0] == 1 && sent14[0] == AXIS14_CENTER);    /* BIAS в центре   */
-    CHECK(sent14_n[1] == 1 && sent14[1] == 0);                /* DRIVE с нуля    */
-    CHECK(sent14_n[2] == 1 && sent14[2] == 0);                /* CUTOFF с нуля   */
-    CHECK(sent14_n[3] == 1 && sent14[3] == AXIS14_CENTER);    /* RESO в центре   */
+    CHECK(sent14_n[0] == 0 && sent14_n[1] == 0 && sent14_n[2] == 0 && sent14_n[3] == 0);
 
     for (int i = 0; i < 4; i++) settle_axis(i, 32500);
     run(50, 1);
+    CHECK(msg_count == 0);                                    /* стики в центре, органы не трогали — тишина */
+    /* первое движение dial шлёт CC#20 уже с нового значения, без «стартового» */
+    dial_raw = 2048 + 96;                                     /* 64 -> 67, больше гистерезиса */
+    run(30, 1);
+    CHECK(seen_cc[CC_DIAL] && last_cc[CC_DIAL] == 67 && msg_count == 1);
+    dial_raw = 2048;
+    run(30, 1);
+    CHECK(last_cc[CC_DIAL] == DIAL7_CENTER);
 
     /* ============ E5: rate-ось считает время, а не вызовы ============ */
     /* полное отклонение 600 мс = половина шкалы (полный ход за RATE_FULL_MS) */
@@ -185,6 +194,42 @@ int main(void)
 
     CHECK(order_ok);                                          /* MSB -> LSB нигде не разорваны */
 
+    /* ============ HOLD (D20 п. 17): Fn замораживает оси ============ */
+    {
+        for (int i = 0; i < 4; i++) settle_axis(i, 32500);
+        run(100, 1);
+        settle_axis(LY, 63000);                               /* копим DRIVE */
+        run(300, 1);
+        CHECK(s_ax[IDX_DRIVE].pos_q16 > 0);
+
+        btn_hold = true;  run(40, 1);                         /* нажали Fn: toggle после дебаунса */
+        CHECK(seen_cc[CC_HOLD] && last_cc[CC_HOLD] == 127);
+        CHECK(led[LED_AUX]);
+        btn_hold = false; run(40, 1);                         /* отпустили — HOLD остаётся */
+        CHECK(last_cc[CC_HOLD] == 127 && led[LED_AUX]);
+        /* снимок берём уже под HOLD: до срабатывания дебаунса ось ещё копила */
+        int32_t  held = s_ax[IDX_DRIVE].pos_q16;
+        uint16_t sent_before = sent14[1];
+        CHECK(held > 0 && sent_before > 0);
+
+        msg_count = 0;
+        run(500, 1);                                          /* стик отклонён — ничего не копится и не шлётся */
+        CHECK(s_ax[IDX_DRIVE].pos_q16 == held && sent14[1] == sent_before);
+        raw_ax[LX] = 2000; run(200, 1);                       /* momentary-ось тоже заморожена */
+        CHECK(sent14[0] == AXIS14_CENTER);
+        CHECK(msg_count == 0);
+
+        btn_hold = true;  run(40, 1);                         /* второе нажатие: HOLD off */
+        btn_hold = false; run(40, 1);
+        CHECK(last_cc[CC_HOLD] == 0 && !led[LED_AUX]);
+        run(300, 1);
+        CHECK(sent14[0] == 0);                                /* BIAS ушёл к реальному положению стика */
+        CHECK(s_ax[IDX_DRIVE].pos_q16 > held);                /* DRIVE снова копит */
+        CHECK(order_ok);
+
+        raw_ax[LX] = 32500; settle_axis(LY, 32500); run(300, 1);
+    }
+
     /* ============ битая калибровка не роняет пересчёт ============ */
     CHECK(!axis_cal_valid(&(axis_cal_t){ 1000, 1000, 1000 }));          /* нет хода */
     CHECK(!axis_cal_valid(&(axis_cal_t){ 1000, 60000, 1000 }));         /* центр = min: было деление на 0 */
@@ -232,7 +277,8 @@ int main(void)
     CHECK(as_count == 4);
     CHECK(msg_count == 0);                                    /* стики неподвижны: кроме heartbeat — тишина */
 
-    printf("pult smoke OK (snapshot, time-based rate axis, dt clamp, hold, momentary + deadzone, "
+    printf("pult smoke OK (no start snapshot (D20), time-based rate axis, dt clamp, value hold, "
+           "momentary + deadzone, HOLD button freezes axes, "
            "calibration guards and averaging, active sensing, MSB->LSB order)\n");
     return 0;
 }

@@ -3,8 +3,13 @@
  *
  * Линк с пультом — USB (модуль = host, 05_pult_dji_c5.md §4.1): BSP отдаёт
  * сырые MIDI-байты. Здесь: парсер (running status, 14-bit пары MSB->LSB
- * с таймаутом), калибровка -> DAC8568, FSM mute для MODE и ROUTE, ARM как
- * глобальный gate enable, контроль линка, питание пульта по детекту CC.
+ * с таймаутом), калибровка -> DAC8568, FSM mute для MODE, ROUTE и CLIP, ARM
+ * как глобальный gate enable, контроль линка, питание пульта по детекту CC.
+ *
+ * Тумблеры панели ARM / MODE / ROUTE / CLIP: изначальные положения — с них
+ * (D17 п. 2, D20 п. 9); ARM и MODE есть и на пульте — последний фронт любого
+ * органа выигрывает. Стартового снапшота от пульта нет, и SNAPSHOT_IGNORE_MS
+ * после энумерации любой CC отбрасывается. ACT — по правилу D20 п. 18.
  *
  * Safe-state при старте: mute, оси в нейтрали, VBUS выключен.
  */
@@ -17,6 +22,8 @@
 #define CTRL_TICK_MS      1u        /* контрольный цикл ~1 кГц (ramp/таймауты)      */
 #define RAMP_MS           30u       /* mute ramp down/up (A7: 20-40 мс)             */
 #define SWITCH_SETTLE_MS  10u       /* реле и ключи топологии успокаиваются в тишине */
+#define SNAPSHOT_IGNORE_MS 300u     /* D20 п. 9: после энумерации пульта CC не применяются   */
+#define LINK_LOST_BLINK_MS 10000u   /* D20 п. 18: ACT мигает после потери линка, затем тихо  */
 
 /* ---------------- калибровка каналов (flash) ----------------
  * На It-3 достаточно scale/offset на канал; полноценный LUT — при сборке
@@ -85,17 +92,25 @@ static pair_t *pair_by_lsb(uint8_t cc)
 /* ---------------- состояние параметров ---------------- */
 typedef struct {
     bool     arm;
-    bool     link;                  /* LINK-тумблер пульта (логика связи осей — на пульте) */
+    bool     hold;                  /* HOLD пульта (CC#81): оси морозит сам пульт, здесь — состояние */
     bool     gate;                  /* shutter-кнопка   */
     uint32_t last_rx_ms;            /* последний принятый байт, включая realtime */
     bool     usb_up_prev;
     bool     link_ok;               /* пульт на связи */
+    bool     ever_linked;           /* пульт хоть раз был на связи с включения (D20 п. 18) */
+    uint32_t lost_ms;               /* момент потери линка                                 */
+    uint8_t  led_link;              /* текущее состояние ACT: LED_LINK_*                    */
+    bool     snap_guard;            /* окно после энумерации: CC не применяются (D20 п. 9)  */
+    uint32_t snap_guard_t0;
     bool     vbus_on;
 } params_t;
 
 static params_t s_p;
 
-/* ---------------- FSM mute (MODE + ROUTE, A7) ----------------
+/* тумблеры панели: ARM и MODE — по фронту (последний выигрывает), ROUTE и CLIP — по уровню */
+static struct { bool arm_prev; uint8_t mode_prev; } s_sw;
+
+/* ---------------- FSM mute (MODE + ROUTE + CLIP, A7) ----------------
  * Запросы только выставляют цели (mode_req/route_req). Автомат сам уходит
  * в цикл «вниз -> переключение -> пауза -> вверх», когда цель расходится
  * с текущим состоянием, и перепроверяет цели, вернувшись в RUN: запрос,
@@ -111,6 +126,7 @@ static struct {
     uint16_t    ramp_to;            /* цель рампы вверх, защёлкнута на входе  */
     uint8_t     mode_now,  mode_req;
     bool        route_now, route_req;
+    bool        clip_now,  clip_req;    /* CLIP: true = HARD (D20 п. 19)          */
 } s_fsm = { .st = FSM_RUN };
 
 static uint16_t mute_target(void)
@@ -144,7 +160,14 @@ static void fsm_tick(uint32_t now)
 {
     switch (s_fsm.st) {
     case FSM_RUN: {
-        if (s_fsm.mode_req != s_fsm.mode_now || s_fsm.route_req != s_fsm.route_now) {
+        /* CLIP слышен только в SHAPER: в RING / GATE Q2 — ключ или лимитер,
+         * там переключаем сразу, без рампы (D20 п. 19, S4.4a)               */
+        if (s_fsm.clip_req != s_fsm.clip_now && s_fsm.mode_now != 0u) {
+            bsp_mux_set_clip(s_fsm.clip_req);
+            s_fsm.clip_now = s_fsm.clip_req;
+        }
+        if (s_fsm.mode_req != s_fsm.mode_now || s_fsm.route_req != s_fsm.route_now
+            || s_fsm.clip_req != s_fsm.clip_now) {
             s_fsm.ramp_from = s_fsm.level_now;
             s_fsm.t0 = now;
             s_fsm.st = FSM_DOWN;
@@ -172,8 +195,10 @@ static void fsm_tick(uint32_t now)
             mute_write(0);
             bsp_mux_set_mode(s_fsm.mode_req);
             bsp_mux_set_route(s_fsm.route_req);
+            if (s_fsm.clip_req != s_fsm.clip_now) bsp_mux_set_clip(s_fsm.clip_req);
             s_fsm.mode_now  = s_fsm.mode_req;
             s_fsm.route_now = s_fsm.route_req;
+            s_fsm.clip_now  = s_fsm.clip_req;
             /* TODO: сброс узлов нового режима (фаза VCO, детектор GATE) */
             s_fsm.t0 = now;
             s_fsm.st = FSM_SETTLE;
@@ -267,6 +292,14 @@ static void midi_byte(uint8_t b, uint32_t now)
 
 static void on_cc(uint8_t cc, uint8_t val, uint32_t now)
 {
+    /* D20 п. 9: стартового снапшота у пульта нет, а если старая прошивка
+     * пульта его всё же пришлёт — SNAPSHOT_IGNORE_MS после энумерации любой
+     * CC отбрасывается: изначальные положения берутся с панели модуля.    */
+    if (s_p.snap_guard) {
+        if ((now - s_p.snap_guard_t0) < SNAPSHOT_IGNORE_MS) return;
+        s_p.snap_guard = false;
+    }
+
     /* --- 14-bit пары (таблица s_pairs): MSB кэшируется, применяется по LSB --- */
     pair_t *pm = pair_by_msb(cc);
     if (pm) {
@@ -296,7 +329,7 @@ static void on_cc(uint8_t cc, uint8_t val, uint32_t now)
     case CC_MODE:                                  /* цель; FSM сам сравнит с текущим */
         s_fsm.mode_req = (val < 32u) ? 0u : (val < 96u) ? 1u : 2u;
         break;
-    case CC_LINK: s_p.link = (val >= 64u); break;  /* линк-логика на пульте */
+    case CC_HOLD: s_p.hold = (val >= 64u); break;  /* оси морозит пульт; здесь — состояние */
     case CC_DIAL:                                  /* dial -> нормаль MIX-in */
         dac8568_write(DAC_CH_DIAL, apply_cal(DAC_CH_DIAL, (uint16_t)val << 7));
         break;
@@ -318,18 +351,38 @@ static void on_note(uint8_t note, bool on)
 /* Линк жив, если USB-стек видит устройство И байты (хотя бы Active Sensing)
  * идут чаще MIDI_LINK_TIMEOUT_MS. При потере значения осей держим как есть,
  * но GATE отпускаем — иначе нажатая в момент обрыва кнопка залипнет.       */
+static void led_link_set(uint8_t st)
+{
+    if (st != s_p.led_link) { s_p.led_link = st; bsp_led_link(st); }
+}
+
 static void link_task(uint32_t now)
 {
     bool up = bsp_midi_link_up();
-    if (up && !s_p.usb_up_prev) s_p.last_rx_ms = now;   /* свежая энумерация */
+    if (up && !s_p.usb_up_prev) {                       /* свежая энумерация */
+        s_p.last_rx_ms   = now;
+        s_p.snap_guard   = true;                        /* окно D20 п. 9 */
+        s_p.snap_guard_t0 = now;
+    }
     s_p.usb_up_prev = up;
 
     bool ok = up && (now - s_p.last_rx_ms) < MIDI_LINK_TIMEOUT_MS;
     if (ok != s_p.link_ok) {
         s_p.link_ok = ok;
-        bsp_led_link(ok);
-        if (!ok && s_p.gate) { s_p.gate = false; gate_apply(); }
+        if (ok) {
+            s_p.ever_linked = true;
+            led_link_set(LED_LINK_OK);
+        } else {
+            s_p.lost_ms = now;
+            /* D20 п. 18: мигать есть о чём, только если связь была и пропала */
+            led_link_set(s_p.ever_linked ? LED_LINK_LOST : LED_LINK_IDLE);
+            if (s_p.gate) { s_p.gate = false; gate_apply(); }
+        }
     }
+    if (!ok && s_p.led_link == LED_LINK_LOST && (now - s_p.lost_ms) >= LINK_LOST_BLINK_MS)
+        led_link_set(LED_LINK_IDLE);                    /* отмигала ~10 с — тихо */
+    if (s_p.snap_guard && (now - s_p.snap_guard_t0) >= SNAPSHOT_IGNORE_MS)
+        s_p.snap_guard = false;
 }
 
 /* VBUS подаём только настоящему устройству: Rd на CC (S11.2, E18). */
@@ -342,6 +395,20 @@ static void usb_power_task(void)
     }
 }
 
+/* Тумблеры панели. ARM и MODE есть и на пульте: применяется последний фронт
+ * любого органа (D17 п. 3, D20 п. 9) — положение тумблера само по себе ничего
+ * не навязывает, пока его не перекинули. ROUTE и CLIP — только на панели,
+ * читаются по уровню и идут в ту же FSM, что и MODE.                       */
+static void panel_task(void)
+{
+    bool a = bsp_sw_arm();
+    if (a != s_sw.arm_prev) { s_sw.arm_prev = a; s_p.arm = a; bsp_led_arm(a); }
+    uint8_t m = (uint8_t)(bsp_sw_mode() % 3u);
+    if (m != s_sw.mode_prev) { s_sw.mode_prev = m; s_fsm.mode_req = m; }
+    s_fsm.route_req = bsp_sw_route_pre();
+    s_fsm.clip_req  = bsp_sw_clip_hard();
+}
+
 /* ---------------- init / шаг главного цикла ---------------- */
 static uint32_t s_t_ctrl;
 
@@ -351,7 +418,8 @@ static void module_init(void)
         cal_defaults();
 
     bsp_vbus_enable(false);                     /* до детекта CC порт обесточен */
-    bsp_led_link(false);
+    s_p.led_link = LED_LINK_IDLE;
+    bsp_led_link(LED_LINK_IDLE);                /* пульта ещё не было — ACT тихий (D20 п. 18) */
 
     dac8568_init_external_ref();
     dac8568_write(DAC_CH_MUTE, 0);              /* safe-state: mute */
@@ -360,12 +428,20 @@ static void module_init(void)
     dac8568_write(DAC_CH_DIAL, apply_cal(DAC_CH_DIAL, (uint16_t)DIAL7_CENTER << 7));
     apply_axes();                               /* оси в нейтрали (D1) */
 
-    /* топология: SHAPER; порядок блоков — как стоит панельный свитч */
+    /* изначальные положения — с панели (D17 п. 2, D20 п. 9): ARM, MODE, ROUTE,
+     * CLIP как стоят тумблеры; при ARM on mute поднимется уже в RUN рампой  */
+    s_sw.arm_prev  = bsp_sw_arm();
+    s_sw.mode_prev = (uint8_t)(bsp_sw_mode() % 3u);
+    s_p.arm = s_sw.arm_prev;
+    bsp_led_arm(s_p.arm);
     bool rp = bsp_sw_route_pre();
-    bsp_mux_set_mode(0);
+    bool ch = bsp_sw_clip_hard();
+    bsp_mux_set_mode(s_sw.mode_prev);
     bsp_mux_set_route(rp);
-    s_fsm.mode_now  = s_fsm.mode_req  = 0;
+    bsp_mux_set_clip(ch);
+    s_fsm.mode_now  = s_fsm.mode_req  = s_sw.mode_prev;
     s_fsm.route_now = s_fsm.route_req = rp;
+    s_fsm.clip_now  = s_fsm.clip_req  = ch;
 
     s_t_ctrl = s_fsm.t_prev = bsp_millis();
 }
@@ -384,7 +460,7 @@ static void module_step(uint32_t now)
 
     if (now - s_t_ctrl >= CTRL_TICK_MS) {
         s_t_ctrl = now;
-        s_fsm.route_req = bsp_sw_route_pre();   /* панельный ROUTE -> та же FSM, что и MODE */
+        panel_task();                           /* тумблеры панели -> ARM и цели FSM */
         fsm_tick(now);
         link_task(now);
         usb_power_task();

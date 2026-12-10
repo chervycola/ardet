@@ -3,10 +3,12 @@
  * Включает module/main.c целиком (static-функции доступны), BSP — заглушки.
  * Гоняет настоящий шаг главного цикла module_step() с шагом 1 мс.
  *
- * Проверяет: стартовую нейтраль, 4× 14-bit пары, running status, таймаут LSB,
- * форму mute-рампы (E1), FSM MODE/ROUTE без потери запросов (E3), ARM,
- * мгновенный GATE (E2), realtime-байты и контроль линка (E4), VBUS по CC (E18),
- * dial, deprecated CC, фильтр канала.
+ * Проверяет: стартовую нейтраль, ACT тихий без пульта и окно после энумерации
+ * (D20 пп. 9, 18), 4× 14-bit пары, running status, таймаут LSB, форму
+ * mute-рампы (E1), FSM MODE/ROUTE/CLIP без потери запросов (E3), ARM, тумблеры
+ * панели по правилу «последний фронт выигрывает» (D17 п. 3), мгновенный GATE
+ * (E2), realtime-байты и контроль линка (E4), VBUS по CC (E18), dial,
+ * deprecated CC, фильтр канала.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,12 +57,19 @@ static uint32_t mute_at_switch = 0xFFFFFFFFu;
 void bsp_mux_set_mode(uint8_t m) { mux_mode = m; mux_calls++; mute_at_switch = last_dac[DAC_CH_MUTE]; }
 void bsp_mux_set_route(bool p)   { mux_pre = p; }
 
-static bool sw_route;
-bool bsp_sw_route_pre(void)      { return sw_route; }
+static bool sw_route, sw_arm, sw_clip;
+static uint8_t sw_mode;
+bool    bsp_sw_route_pre(void)   { return sw_route; }
+bool    bsp_sw_arm(void)         { return sw_arm; }
+uint8_t bsp_sw_mode(void)        { return sw_mode; }
+bool    bsp_sw_clip_hard(void)   { return sw_clip; }
+static bool mux_clip; static int mux_clip_calls; static uint32_t mute_at_clip = 0xFFFFFFFFu;
+void bsp_mux_set_clip(bool h)    { mux_clip = h; mux_clip_calls++; mute_at_clip = last_dac[DAC_CH_MUTE]; }
 void bsp_led_activity_pulse(void){}
-void bsp_led_arm(bool on)        { (void)on; }
-static bool led_link;
-void bsp_led_link(bool ok)       { led_link = ok; }
+static bool led_arm;
+void bsp_led_arm(bool on)        { led_arm = on; }
+static uint8_t led_link = 99;
+void bsp_led_link(uint8_t st)    { led_link = st; }
 bool bsp_flash_load(void *d, uint32_t l)       { (void)d; (void)l; return false; }
 bool bsp_flash_save(const void *s, uint32_t l) { (void)s; (void)l; return true;  }
 
@@ -104,6 +113,7 @@ int main(void)
 {
     /* ============ старт: safe-state и нейтраль осей (D1) ============ */
     sw_route = false;
+    usb_up = false;                                       /* пульт ещё не подключён */
     module_init();
     CHECK(vbus_on == false && vbus_calls == 1);          /* порт обесточен до детекта CC */
     CHECK(last_dac[DAC_CH_MUTE] == 0);                    /* mute */
@@ -115,6 +125,33 @@ int main(void)
     CHECK(last_dac[DAC_CH_DIAL]    == 32768);             /* dial в центре: MIX без офсета */
     CHECK(last_dac[DAC_CH_IQREF]   == 720);
     CHECK(mux_mode == 0 && mux_pre == false);
+    CHECK(mux_clip == false && !s_p.arm);                 /* тумблеры панели: SOFT, ARM off, SHAPER */
+    CHECK(led_link == LED_LINK_IDLE);
+
+    /* ============ D20 п. 18: пульта с включения не было — ACT тихий ============ */
+    run(2000);
+    CHECK(!s_p.link_ok && led_link == LED_LINK_IDLE);
+
+    /* ============ D20 п. 9: после энумерации 300 мс CC не применяются ============ */
+    usb_up = true;
+    step();                                               /* USB-стек увидел пульт */
+    CHECK(s_p.link_ok && led_link == LED_LINK_OK && s_p.snap_guard);
+    push(MIDI_ST_CC(0));
+    push(CC_ARM);  push(127);                             /* «снапшот» старой прошивки пульта */
+    push(CC_DIAL); push(100);
+    push(CC_JOY_Y_MSB); push(64); push(CC_JOY_Y_LSB); push(0);
+    run_alive(10);
+    CHECK(!s_p.arm);                                      /* всё отброшено */
+    CHECK(last_dac[DAC_CH_DIAL] == 32768);
+    CHECK(last_dac[DAC_CH_Y_DRIVE] == 0 && s_pairs[1].v14 == 0);
+    run_alive((int)SNAPSHOT_IGNORE_MS);
+    CHECK(!s_p.snap_guard);
+    push(CC_DIAL); push(100);                             /* окно закрылось: CC действуют */
+    step();
+    CHECK(last_dac[DAC_CH_DIAL] == apply_cal(DAC_CH_DIAL, 100u << 7));
+    push(CC_DIAL); push(DIAL7_CENTER);
+    step();
+    CHECK(last_dac[DAC_CH_DIAL] == 32768);
 
     /* ============ E1: форма рампы ============ */
     {
@@ -257,6 +294,66 @@ int main(void)
     run_alive(100);
     CHECK(last_dac[DAC_CH_MUTE] == 0);
 
+    /* ============ тумблеры панели: последний фронт выигрывает (D17 п. 3, D20 п. 9) ============ */
+    {
+        /* сейчас: ARM off и RING по CC; тумблер ARM физически в OFF, MODE в SHAPER */
+        sw_arm = true;                                    /* перекинули ARM на панели */
+        (void)run_watch_mute(60, 65535u / RAMP_MS + 64u);
+        CHECK(s_p.arm && led_arm && last_dac[DAC_CH_MUTE] == 0xFFFFu);
+        push(CC_ARM); push(0);                            /* пульт сказал OFF — он последний */
+        (void)run_watch_mute(60, 65535u / RAMP_MS + 64u);
+        CHECK(!s_p.arm && !led_arm && last_dac[DAC_CH_MUTE] == 0);
+        run_alive(50);
+        CHECK(!s_p.arm);                                  /* тумблер всё ещё в ON — без фронта не навязывает */
+        sw_arm = false; run_alive(5);                     /* фронт в OFF: и так OFF */
+        CHECK(!s_p.arm);
+        sw_arm = true;                                    /* новый фронт — ON */
+        (void)run_watch_mute(60, 65535u / RAMP_MS + 64u);
+        CHECK(s_p.arm && last_dac[DAC_CH_MUTE] == 0xFFFFu);
+
+        mux_calls = 0; mute_at_switch = 0xFFFFFFFFu;
+        sw_mode = 2;                                      /* тумблер MODE -> GATE: та же FSM под mute */
+        {
+            int turns = run_watch_mute(120, MAX_RAMP_STEP);
+            CHECK(turns == 1);
+        }
+        CHECK(mux_calls == 1 && mux_mode == 2 && s_fsm.mode_now == 2 && mute_at_switch == 0);
+        push(CC_MODE); push(MODEVAL_SHAPER);              /* слайдер пульта — последний */
+        step();
+        (void)run_watch_mute(120, MAX_RAMP_STEP);
+        CHECK(mux_mode == 0 && s_fsm.mode_now == 0);
+        CHECK(last_dac[DAC_CH_MUTE] == 0xFFFFu);
+    }
+
+    /* ============ CLIP SOFT/HARD (D20 п. 19): под mute в SHAPER, сразу в RING/GATE ============ */
+    {
+        mux_calls = 0; mux_clip_calls = 0; mute_at_clip = 0xFFFFFFFFu;
+        sw_clip = true;                                   /* SOFT -> HARD в SHAPER */
+        {
+            int turns = run_watch_mute(120, MAX_RAMP_STEP);
+            CHECK(turns == 1);                            /* один провал: вниз и обратно */
+        }
+        CHECK(mux_clip && mux_clip_calls == 1 && mute_at_clip == 0);
+        CHECK(mux_mode == 0 && s_fsm.mode_now == 0);      /* режим остался SHAPER */
+        CHECK(last_dac[DAC_CH_MUTE] == 0xFFFFu);
+
+        push(CC_MODE); push(MODEVAL_RING);                /* в RING CLIP не слышен */
+        step();
+        (void)run_watch_mute(120, MAX_RAMP_STEP);
+        CHECK(s_fsm.mode_now == 1 && last_dac[DAC_CH_MUTE] == 0xFFFFu);
+        mux_clip_calls = 0;
+        sw_clip = false;
+        {
+            int turns = run_watch_mute(60, MAX_RAMP_STEP);
+            CHECK(turns == 0);                            /* без рампы, звук не проваливается */
+        }
+        CHECK(!mux_clip && mux_clip_calls == 1 && last_dac[DAC_CH_MUTE] == 0xFFFFu);
+        push(CC_MODE); push(MODEVAL_SHAPER);
+        step();
+        (void)run_watch_mute(120, MAX_RAMP_STEP);
+        CHECK(s_fsm.mode_now == 0 && !mux_clip);
+    }
+
     /* ============ E2: GATE — сразу и одной записью ============ */
     {
         int w0 = dac_writes[DAC_CH_GATE];
@@ -288,7 +385,7 @@ int main(void)
 
     /* ============ E4: линк ============ */
     run_alive(50);
-    CHECK(s_p.link_ok && led_link);
+    CHECK(s_p.link_ok && led_link == LED_LINK_OK);
     /* стики неподвижны, но heartbeat идёт: линк жив сколько угодно */
     run_alive(3000);
     CHECK(s_p.link_ok);
@@ -301,24 +398,29 @@ int main(void)
         run((int)MIDI_LINK_TIMEOUT_MS - 10);
         CHECK(s_p.link_ok);                               /* ещё не таймаут */
         run(20);
-        CHECK(!s_p.link_ok && !led_link);
+        CHECK(!s_p.link_ok && led_link == LED_LINK_LOST); /* связь была и пропала — мигаем */
         CHECK(last_dac[DAC_CH_GATE] == 0);                /* не залип */
         CHECK(last_dac[DAC_CH_Y_DRIVE] == drive_before);  /* значения держим */
         CHECK(last_dac[DAC_CH_CUTOFF]  == cut_before);
     }
+    /* D20 п. 18: мигание ~10 с, дальше тихо */
+    run((int)LINK_LOST_BLINK_MS - 100);
+    CHECK(led_link == LED_LINK_LOST);
+    run(200);
+    CHECK(led_link == LED_LINK_IDLE && !s_p.link_ok);
     /* один realtime-байт возвращает линк */
     push(MIDI_RT_ACTIVE_SENSE);
     step();
-    CHECK(s_p.link_ok && led_link);
+    CHECK(s_p.link_ok && led_link == LED_LINK_OK);
     /* USB-стек сообщил об отключении: линк падает сразу, не дожидаясь таймаута */
     usb_up = false;
     step();
-    CHECK(!s_p.link_ok);
-    /* переподключение: свежая энумерация даёт таймауту новый отсчёт */
+    CHECK(!s_p.link_ok && led_link == LED_LINK_LOST);
+    /* переподключение: свежая энумерация даёт таймауту новый отсчёт и окно D20 п. 9 */
     run(2000);
     usb_up = true;
     step();
-    CHECK(s_p.link_ok);
+    CHECK(s_p.link_ok && led_link == LED_LINK_OK && s_p.snap_guard);
 
     /* ============ E18: VBUS только по детекту Rd на CC ============ */
     vbus_calls = 0;
@@ -333,8 +435,9 @@ int main(void)
     step();
     CHECK(vbus_on == false && vbus_calls == 2);
 
-    printf("module smoke OK (neutral start, 4 pairs, running status + realtime, LSB timeout, "
-           "ramp shape, FSM MODE/ROUTE incl. mid-ramp requests, ARM, instant GATE, link, VBUS/CC, "
-           "dial, deprecated CC, channel filter)\n");
+    printf("module smoke OK (neutral start, ACT idle without pult + post-enumeration CC window (D20), "
+           "4 pairs, running status + realtime, LSB timeout, ramp shape, FSM MODE/ROUTE/CLIP incl. "
+           "mid-ramp requests, ARM, panel toggles last-edge-wins, instant GATE, link + ACT blink rule, "
+           "VBUS/CC, dial, deprecated CC, channel filter)\n");
     return 0;
 }

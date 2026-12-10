@@ -1,5 +1,5 @@
 /*
- * midi_map.h — Is My (System Suicide #8)
+ * midi_map.h — Is My (System Suicide, слот 6)
  *
  * ЕДИНСТВЕННЫЙ источник истины по MIDI-маппингу (02_technical.md §C1).
  * Подключается обеими прошивками (pult/, module/). Менять здесь — и только здесь.
@@ -50,7 +50,8 @@
 /* ---- Тумблеры ----------------------------------------------------------*/
 #define CC_ARM                  64u         /* 0 / 127          */
 #define CC_MODE                 80u         /* 0 / 64 / 127     */
-#define CC_LINK                 81u         /* 0 / 127          */
+#define CC_LINK                 81u         /* 0 / 127 — историческое имя кнопки Fn   */
+#define CC_HOLD                 CC_LINK     /* D20 п. 17: Fn = HOLD, заморозка осей    */
 
 /* Значения CC_MODE */
 #define MODEVAL_SHAPER          0u

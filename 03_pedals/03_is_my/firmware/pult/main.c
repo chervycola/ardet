@@ -6,11 +6,15 @@
  *   левый  X -> BIAS   : MOMENTARY (± вокруг центра, пружина = возврат)
  *   правый Y -> CUTOFF : RATE
  *   правый X -> RESO   : MOMENTARY
- * Кнопки: RTH=ARM(toggle), Fn=LINK(toggle), Shutter=GATE(momentary),
+ * Кнопки: RTH=ARM(toggle), Fn=HOLD(toggle, D20 п. 17), Shutter=GATE(momentary),
  * слайдер 3-поз = MODE, dial = CC#20, Power при включении = калибровка.
  * Питания/батареи нет — VBUS. LEVEL/TONE — ручки модуля, пульт их не шлёт.
- * Пульт шлёт только изменения; чтобы модуль отличал тишину от обрыва,
- * каждые MIDI_ACTIVE_SENSE_MS уходит Active Sensing (0xFE).
+ * Пульт шлёт только изменения; стартового снапшота нет (D20 п. 9): изначальные
+ * положения модуль берёт со своей панели, пульт вступает с первого движения
+ * любого органа. Чтобы модуль отличал тишину от обрыва, каждые
+ * MIDI_ACTIVE_SENSE_MS уходит Active Sensing (0xFE).
+ * HOLD: пока включён, четыре оси заморожены — не считаются и не шлются,
+ * LED_AUX горит; выключили — оси продолжают с замороженных значений.
  */
 #include <string.h>
 #include "../common/midi_map.h"
@@ -175,6 +179,7 @@ static uint32_t s_last_activity_ms;        /* для LED_AUX-индикации 
 static void touch_activity(uint32_t now) { s_last_activity_ms = now; }
 
 static uint32_t s_axis_t_prev;             /* время прошлого прохода осей */
+static bool s_arm, s_hold;                 /* toggle-состояния кнопок RTH и Fn */
 
 static void axis_task(uint32_t now)
 {
@@ -182,6 +187,7 @@ static void axis_task(uint32_t now)
     s_axis_t_prev = now;
     if (dt == 0u) dt = 1u;
     if (dt > RATE_DT_MAX_MS) dt = RATE_DT_MAX_MS;
+    if (s_hold) return;                     /* HOLD: оси заморожены (D20 п. 17) */
 
     for (int i = 0; i < 4; i++) {
         axis_t *a = &s_ax[i];
@@ -211,12 +217,12 @@ static bool debounce(deb_t *d, bool raw, uint32_t now)
     return false;
 }
 
-static bool s_arm, s_link;
+/* слайдер и dial: последнее отправленное; в pult_init запоминаются без отправки (D20 п. 9) */
+static uint8_t s_mode_prev, s_dial7;
 
 static void slow_task(uint32_t now)
 {
-    static deb_t d_arm, d_link, d_gate;
-    static uint8_t mode_prev = 0xFF, dial7 = 0xFF;
+    static deb_t d_arm, d_hold, d_gate;
 
     /* momentary-кнопки DJI -> toggle-состояния */
     if (debounce(&d_arm, bsp_btn_arm(), now) && d_arm.state) {
@@ -225,9 +231,9 @@ static void slow_task(uint32_t now)
         bsp_led(LED_ARM, s_arm);
         touch_activity(now);
     }
-    if (debounce(&d_link, bsp_btn_link(), now) && d_link.state) {
-        s_link = !s_link;
-        midi_cc(CC_LINK, s_link ? 127u : 0u);
+    if (debounce(&d_hold, bsp_btn_link(), now) && d_hold.state) {
+        s_hold = !s_hold;                   /* HOLD: axis_task замораживает оси */
+        midi_cc(CC_HOLD, s_hold ? 127u : 0u);
         touch_activity(now);
     }
     /* shutter -> GATE momentary */
@@ -238,8 +244,8 @@ static void slow_task(uint32_t now)
 
     /* слайдер MODE (3-поз, дебаунс уровня в bsp) */
     uint8_t mode = bsp_sw_mode();
-    if (mode != mode_prev) {
-        mode_prev = mode;
+    if (mode != s_mode_prev) {
+        s_mode_prev = mode;
         static const uint8_t mv[3] = { MODEVAL_SHAPER, MODEVAL_RING, MODEVAL_GATE };
         midi_cc(CC_MODE, mv[mode % 3u]);
         touch_activity(now);
@@ -247,14 +253,14 @@ static void slow_task(uint32_t now)
 
     /* gimbal dial -> CC#20 (7-bit, гистерезис) */
     uint8_t dv = (uint8_t)(bsp_dial_read() >> 5);
-    if (dial7 == 0xFF || (uint8_t)(dv > dial7 ? dv - dial7 : dial7 - dv) >= KNOB_HYST) {
-        dial7 = dv;
+    if ((uint8_t)(dv > s_dial7 ? dv - s_dial7 : s_dial7 - dv) >= KNOB_HYST) {
+        s_dial7 = dv;
         midi_cc(CC_DIAL, dv);
         touch_activity(now);
     }
 
-    /* LED_AUX: мигает при простое > 5 мин (пульт жив, но забыт) */
-    bsp_led(LED_AUX, ((now - s_last_activity_ms) > 300000u) && ((now >> 9) & 1u));
+    /* LED_AUX: горит при HOLD; мигает при простое > 5 мин (пульт жив, но забыт) */
+    bsp_led(LED_AUX, s_hold || (((now - s_last_activity_ms) > 300000u) && ((now >> 9) & 1u)));
 }
 
 /* ---------------- сервисная калибровка ----------------
@@ -318,13 +324,12 @@ static void pult_init(void)
 
     bsp_led(LED_USB, true);                 /* питание есть = USB есть */
 
-    /* стартовый снапшот состояния — синхронизировать модуль после энумерации */
+    /* Стартового снапшота нет (D20 п. 9): слайдер и dial запоминаем как есть
+     * и ничего не шлём — модуль стартует с положений своей панели, а пульт
+     * вступает с первого движения любого органа.                           */
     uint32_t now = bsp_millis();
-    midi_cc(CC_ARM,  s_arm  ? 127u : 0u);
-    midi_cc(CC_LINK, s_link ? 127u : 0u);
-    slow_task(now);
-    for (int i = 0; i < 4; i++)
-        midi_cc14(s_ax[i].cc_msb, s_ax[i].cc_lsb, s_ax[i].last_sent14);
+    s_mode_prev = bsp_sw_mode();
+    s_dial7     = (uint8_t)(bsp_dial_read() >> 5);
 
     s_t_axis = s_t_slow = s_t_sense = s_axis_t_prev = now;
 }
