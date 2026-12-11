@@ -24,6 +24,7 @@ import { Mesh } from './mesh.js';
 import { fireStatic, fireLive, fireSparks, buildW, makeWSim, stepWSim, buildLog, buildSmallFire, BUILDS, BUILD_K, GROW, SHIFT } from './models.js';
 import { FIGURES, buildFolk, folkOn, folkYaw } from './figures.js';
 import { buildTree, treeFoot, TREE_SMALL } from './trees.js';
+import { buildTrain, buildSteam, buildMachinist, trainPoint, TRAIN_K, TRAIN_CAB, TRAIN_STACK, TRAIN_FEET, buildDumpster, buildDumpsterLive, stepDemon, DUMP_FEET } from './wrecks.js';
 import { createRenderer, shadowMatrices, V3 } from './render.js';
 import { RAISED } from '../src/world/arteries.js';
 import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
@@ -81,6 +82,7 @@ let cardsAll = null, cardsVol = null, live = null;       // карточки: в
 let figs = [];                                           // фигуры места — формами (figures.js): пересобираются на каждом кадре
 let trees = [0, 0, 0];                                   // деревьев формами: вблизи, вдали, граней
 let who = null;                                          // где в сцене встал тот, к кому пришли (сцена «житель»): к нему встаём лицом
+let windTk = -1;                                         // до какого шага мира ветер игры уже досчитан
 const figMesh = new Mesh();
 
 // высота земли под точкой мира — по сетке, которую видит глаз
@@ -238,6 +240,32 @@ async function loadScene(key, first = false) {
       if (F) figs.push({ p: [p[0] + 2.5 * k, p[1] + 67.6 * k, p[2] - 6 * k], yaw: folkYaw(F.o), l, build: (m, tk) => { const G = folkOn(id, l, tk); if (G) buildFolk(m, G.o, tk); } });
     }
   }
+  // поезд и горящая мусорка — формами (wrecks.js): фигура там живёт внутри вещи. Машинист — в будке, на своём месте,
+  // в свой рост (поезд крупнее рисунка в TRAIN_K раз); из трубы идёт пар. У мусорки огонь, дым и бес: дым собирается
+  // в него, когда идущий ближе 150 точек, и расходится, когда отошёл
+  { const l = loc('train'), c = byId('train');
+    if (l && c) {
+      const k = TRAIN_K, gx = l.x + l.w / 2, gy = l.y + l.h, p = at(gx, gy), P = q => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k];
+      place(gx, gy, m => buildTrain(m), k);
+      hidden.add(c); c.tf = { k, rot: 0, X: p[0], Y: p[1], Z: p[2], half: 0, ax0: l.x + l.w / 2 }; c.model = true;
+      for (const r of TRAIN_FEET) foot(gx, gy, k, r);
+      const cab = P(trainPoint(TRAIN_CAB.x, TRAIN_CAB.floor, TRAIN_CAB.z)), stack = P(trainPoint(TRAIN_STACK[0], TRAIN_STACK[1])), eye = P(trainPoint(TRAIN_CAB.eye[0], TRAIN_CAB.eye[1], 8.2));
+      figs.push({ p: cab, yaw: -Math.PI / 2, l, build: (m, tk) => buildMachinist(m, tk) });          // лицом вперёд — к носу
+      figs.push({ p: stack, yaw: 0, l, build: (m, tk) => buildSteam(m, tk, W.wind.x) });
+      if (c.thing.look) targets.push({ X: eye[0], Y: eye[1], Z: eye[2], name: c.thing.name, look: c.thing.look, r: 70 });
+      if (l.id === whoId) who = [eye[0], eye[2]];
+      lights.push({ X: cab[0], Y: cab[1] + 30, Z: cab[2] - 4, r: 52, k: 0.55, warm: false, breath: 0, ph: 0, flicker: 0.03 });   // тусклый свет места — в будке: машиниста видно и ночью
+    } }
+  { const l = loc('dumpster'), c = byId('dumpster');
+    if (l && c) {
+      const gx = l.x + l.w / 2, gy = l.y + l.h + 3, p = at(gx, gy), st = { pres: 0, last: -1 };
+      place(gx, gy, m => buildDumpster(m, W.STENCIL));
+      hidden.add(c); c.tf = { k: 1, rot: 0, X: p[0], Y: p[1], Z: p[2], half: 0, ax0: l.x + l.w / 2 }; c.model = true;
+      for (const r of DUMP_FEET) foot(gx, gy, 1, r);
+      figs.push({ p, yaw: 0, l, build: (m, tk) => buildDumpsterLive(m, tk, stepDemon(st, tk, Math.hypot(S.x - gx, (S.y - gy) * ZS) < 150), W.wind.x) });
+      if (c.thing.look) targets.push({ X: p[0], Y: p[1] + 30, Z: p[2] + 12, name: c.thing.name, look: c.thing.look, r: 60 });
+      if (l.id === whoId) who = [p[0], p[2]];
+    } }
   // фигуры — формами: кто стоит в этом месте (figures.js); их карточки прячутся. Тело стоит, к идущему не поворачивается.
   // Имён фигуры не носят; у жителей название — это название места (бюро, будка), оно остаётся
   for (const c of cards) {
@@ -266,6 +294,7 @@ async function loadScene(key, first = false) {
     hidden.add(c);
     if (l.id === whoId) who = [p[0], p[2]];
     if (F.rect) foot(gx, gy, 1, F.rect); else if (F.r) blockers.push({ x: gx, y: gy, r: F.r });
+    if (F.light) lights.push({ X: p[0] + F.light.x, Y: p[1] + F.light.y, Z: p[2] + F.light.z, r: F.light.r, k: F.light.k, warm: true, breath: 0.2, ph: 0.3, flicker: 0.12 });   // пламя в руке светит
     if (T.look) targets.push({ X: p[0], Y: p[1] + F.h, Z: p[2], name: F.named ? T.name : '', look: T.look, r: 36 });
   }
   // деревья — формами по породам игры (trees.js): ближние подробно, дальний круг — проще и без мелочи
@@ -357,7 +386,7 @@ async function loadScene(key, first = false) {
     const T = c.thing, t = c.tf || { k: 1, rot: 0, X: c.X, Y: c.Y, Z: c.Z, half: 0, ax0: c.wx0 + c.w / 2 }, cr = Math.cos(t.rot), sr = Math.sin(t.rot);
     // точка вещи в мире: x — по карте игры, up — над землёй (в мерах рисунка), f — перед лицом
     const pt = (x, up, f) => { const lx = (x - t.ax0) * t.k, z = t.half + f; return [t.X + lx * cr + z * sr, t.Y + up * t.k, t.Z - lx * sr + z * cr]; };
-    if (T.light && !(T.id === 'campfire' && live)) {
+    if (T.light && !(T.id === 'campfire' && live) && T.id !== 'train') {                     // свет поезда — в будке (выше)
       const warm = T.light.color && T.light.color[0] > 180 && T.light.color[2] < 120, p = pt(T.light.x, Math.max(3, T.gy - T.light.y), T.id === 'office' ? 4 : 1);
       lights.push({ X: p[0], Y: p[1], Z: p[2], r: T.light.r * 2.1 * Math.sqrt(t.k), k: warm ? 1 : 0.45, warm, breath: T.light.breath || 0, ph: T.light.ph || 0, flicker: T.light.flicker || 0 });
       continue;
@@ -419,7 +448,7 @@ async function loadScene(key, first = false) {
   S.wHead = 0;
   $('p3load').hidden = true;
   caption();
-  window.__p3 = { S, cards: list.length, failed: atlas.failed, things: all.length, atlasSize: AS, tris: statics.count, ready: false, blockers, targets, center: [CX, CY], figs: figs.length, trees, scene: S.scene };   // для проверок снаружи (shot.mjs и ходовые)
+  window.__p3 = { S, wind: W.wind, cards: list.length, failed: atlas.failed, things: all.length, atlasSize: AS, tris: statics.count, ready: false, blockers, targets, center: [CX, CY], figs: figs.length, trees, scene: S.scene };   // для проверок снаружи (shot.mjs и ходовые)
   S.busy = false;
 }
 
@@ -609,6 +638,14 @@ function draw() {
   const tanY = Math.tan(FOV_Y / 2), tanX = tanY * R.w / R.h;
   const sm = shadowMatrices(sky.dir, [eye[0] + fwd[0] * 420, eye[1] - EYE, eye[2] + fwd[2] * 420], 900, 7000);
   const tk = TK !== null ? TK : S.t * 60;                 // шаги мира: живое идёт в том же темпе, что в игре
+  // ветер — тот же, что в игре (world/wind.js): шаг в шаг, по 60 в секунду; под ногами — своё кольцо, у костра тише.
+  // С первого кадра — уже устоявшийся (десять секунд счёта); при остановленном шаге (?tk=) стоит и он
+  {
+    const n = Math.floor(tk), ring = W.D.ringAt(S.x, S.y), core = W.D.inCore(S.x, S.y);
+    for (let i = windTk < 0 ? 600 : Math.min(8, Math.max(0, n - windTk)); i > 0; i--) W.wind.update('clear', 0, ring, core);
+    windTk = n;
+  }
+  const wnd = W.wind, wca = Math.cos(wnd.ang), wsa = Math.sin(wnd.ang);
 
   // живое: огонь (сердцевина и оболочка), W — пересобираются на каждом кадре
   const vol = S.vol;
@@ -651,6 +688,8 @@ function draw() {
     sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
     lights: lightBuf, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
     haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, fireZ: 7000, idZ: 900,
+    // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
+    wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
   });
 }
 

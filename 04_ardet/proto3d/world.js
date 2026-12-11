@@ -44,6 +44,8 @@ import { drawNPC_sol } from '../src/sprites/npcs/sol.js';
 import { drawNPC_elder } from '../src/sprites/npcs/elder.js';
 import { drawNPC_nocturnal } from '../src/sprites/npcs/nocturnal.js';
 import { RESIDENTS, RESIDENT_PROPS } from '../src/world/folkResidents.js';
+import { wind } from '../src/world/wind.js';                 // ветер — один на весь мир (игра): проба качает им деревья
+import { STENCIL } from '../src/sprites/locations/canon.js';   // буквы трафарета на баке мусорки
 
 // фигуры у своих мест игра рисует своими рисовальщиками (main.js npcDrawFn)
 const NPC_DRAW = { jester: drawNPC_jester, sol: drawNPC_sol, elder: drawNPC_elder, nocturnal: drawNPC_nocturnal };
@@ -86,7 +88,7 @@ buildTissue(archProps.filter(p => p.name));
 buildFinds(); buildFindProps();
 // <<< сборка мира
 
-export { D, R, locations, arteryLines, surfaceOf, onArtery, fireSites, skyAt, shadowAt, isBlocked, setCtx };
+export { D, R, locations, arteryLines, surfaceOf, onArtery, fireSites, skyAt, shadowAt, isBlocked, setCtx, wind, STENCIL };
 export const heightAt = R.heightAt;
 export const treesIn = (x0, y0, x1, y1) => floraIn(x0, y0, x1, y1);   // деревья игры: { sp, x, gy, v, snow }
 

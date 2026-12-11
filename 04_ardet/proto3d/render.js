@@ -256,8 +256,33 @@ layout(location=1) in vec3 aNrm;
 layout(location=2) in vec4 aAtt;
 layout(location=3) in vec4 aPat;
 uniform mat4 uVP;
+uniform vec4 uWind;   // ветер игры: куда дует (cos, sin), сила, тик
+uniform vec4 uGust;   // полосы порывов: сдвиг вдоль и поперёк ветра; начало осей сцены на карте (x) — для своей фазы дерева
 out vec3 vW; out vec3 vN; flat out vec4 vAtt; out vec4 vPat;
-void main() { vW = aPos; vN = aNrm; vAtt = aAtt; vPat = aPat; gl_Position = uVP * vec4(aPos, 1.0); }`;
+// шум порывов — тот же, что в игре (world/wind.js noise2): полосы посильнее идут по ветру
+float wh(vec2 i) { return fract(sin(i.x * 127.1 + i.y * 311.7) * 43758.5453); }
+float wn(vec2 p) {
+  vec2 i = floor(p), f = fract(p), s = f * f * (3.0 - 2.0 * f);
+  float a = wh(i), b = wh(i + vec2(1.0, 0.0)), c = wh(i + vec2(0.0, 1.0)), d = wh(i + vec2(1.0, 1.0));
+  return a + (b - a) * s.x + (c - a) * s.y + (a - b - c + d) * s.x * s.y;
+}
+void main() {
+  vec3 p = aPos; vec4 pat = aPat;
+  // дерево: в графе узора — основание (x, z), −размах пряди, вес качания (trees.js buildTree). Ствол стоит, крону ведёт
+  // ветер — наклон по силе порыва и свой качок (числа рисунка игры: 2,2 и 1,4), чуть поперёк и мелкая дрожь листвы
+  if (aPat.w != 0.0 || aPat.z < 0.0) {
+    vec2 dir = uWind.xy, across = vec2(-dir.y, dir.x), piv = aPat.xy;
+    float n = wn(vec2((dot(piv, dir) + uGust.x) / 170.0, (dot(piv, across) + uGust.y) / 300.0));
+    float s = uWind.z * (0.55 + 0.9 * n * n * (3.0 - 2.0 * n)), t = uWind.w, ph = (piv.x + uGust.z) * 0.07;
+    vec2 d = dir * (s * 2.2 + sin(t * 0.035 + ph) * s * 1.4) * aPat.w;
+    d += across * sin(t * 0.023 + ph * 1.7) * s * 0.6 * aPat.w;
+    d += vec2(sin(t * 0.19 + aPos.x * 0.8 + aPos.y * 0.6), cos(t * 0.17 + aPos.z * 0.8 + aPos.y * 0.5)) * s * 0.3 * aPat.w;
+    float ws = max(-aPat.z, 0.0);                           // прядь ивы: низ гуляет и в тихую погоду
+    if (ws > 0.0) d += dir * (s * 1.65 + sin(t * 0.03 + aPos.x * 0.37 + aPos.z * 0.29) * (0.5 + s * 1.6)) * ws;
+    p.xz += d; pat = vec4(0.0);
+  }
+  vW = p; vN = aNrm; vAtt = aAtt; vPat = pat; gl_Position = uVP * vec4(p, 1.0);
+}`;
 
 const MODEL_FS = `#version 300 es
 precision highp float;
@@ -666,6 +691,7 @@ export function createRenderer(canvas) {
       const pm = depthOnly ? P.modelD : P.model;
       gl.useProgram(pm.p);
       gl.uniformMatrix4fv(pm.u.uVP, false, VP);
+      { const w = F.wind || [1, 0, 0, 0], g = F.gust || [0, 0, 0, 0]; gl.uniform4f(pm.u.uWind, w[0], w[1], w[2], w[3]); gl.uniform4f(pm.u.uGust, g[0], g[1], g[2], g[3]); }   // тень качается вместе с деревом
       if (!depthOnly) { setLight(pm, F); gl.uniform1f(pm.u.uHatch, F.hatch ? 1 : 0); }
       for (const m of R.models.values()) {
         if (!m.on || !m.n || (depthOnly && !m.shadow)) continue;

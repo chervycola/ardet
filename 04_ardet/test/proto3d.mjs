@@ -3,7 +3,8 @@
 // раскладка листа рисунков, сетка земли по высоте игры, объём из рисунка (с поворотом и мерой), сборщик форм
 // и сами формы (костёр, W, постройки и вещи у костра), физика деталей (цепочки), фигуры (Sol, Старец, Лунный, жители —
 // и те, что по всему миру: фигура по таблице игры, вещь рисунком), сцена «житель», малый костёр W у края, деревья по породам
-// игры, следы выросших построек на карте мира; и сборка листа:
+// игры и ветер в них, Sol по референсам автора, поезд с машинистом и горящая мусорка с бесом,
+// следы выросших построек на карте мира; и сборка листа:
 // без своих <html>/<head>/<body>, без чужих адресов. Сам кадр (WebGL) проверяется снимком:
 // node proto3d/shot.mjs. Run: node build.js --proto3d && node test/proto3d.mjs
 // ═══════════════════════════════════════
@@ -24,6 +25,10 @@ const { JUGGLE } = await import('../src/sprites/npcs/jester.js');
 const W = await import('../proto3d/world.js');                // мир пробы — тот же, что в игре: по нему сверяются следы построек
 const TR = await import('../proto3d/trees.js');
 const FR = await import('../src/world/folkResidents.js');     // таблица жителей игры: фигура и вещь каждого
+const WR = await import('../proto3d/wrecks.js');
+const GWIND = await import('../src/world/wind.js');            // ветер игры — проба качает им деревья
+const GFLORA = await import('../src/render/floraProps.js');   // гибкость пород
+const GCANON = await import('../src/sprites/locations/canon.js');   // буквы трафарета
 
 let pass = 0, fail = 0;
 function test(name, fn) {
@@ -392,16 +397,33 @@ test('постройки у костра крупнее рисунка и сто
   }
 });
 
-test('фигуры объёмом: Sol, Старец, Лунный — в мерах рисунков, со своими красками и своей жизнью', () => {
+test('фигуры объёмом: Sol (по референсам автора), Старец, Лунный — со своими красками и своей жизнью', () => {
   const codeN = (m, c) => m.a.filter((v, k) => k % 4 === 1 && v === c).length;
-  // Sol: диск вместо головы, четырнадцать лучей, свеча — сплошным и без контура; с изнанки диска лица нет
-  const sol = FG.buildSol(new Mesh(), 500), bs = bounds(sol);
-  ok(sol.count > 500 && bs[3] > 46 && bs[3] < 50 && bs[0] > -14 && bs[1] < 16, 'Sol (28×44, лучи выше): ' + bs);
-  ok(codeN(sol, C.CANDLE) > 150, 'золото Sol — свечой');
-  const o = sol.out(), is = (v, c) => Math.abs(v - c) < 1e-4; let rays = 0, backMarks = 0;
-  for (let k = 0; k < o.att.length; k += 4) { const i = (k / 4) * 3, y = o.pos[i + 1], z = o.pos[i + 2], r = Math.hypot(o.pos[i], y - 37); if (is(o.att[k + 1], C.CANDLE) && Math.abs(z) < 1e-6 && r > 7.9) { rays++; ok(o.att[k + 3] > 1.5, 'луч без своего света — по нему пойдёт контур'); } if (y > 29.5 && y < 44.5 && r < 7.3 && z < -0.5 && (is(o.att[k + 1], C.CANDLE) || is(o.att[k + 1], C.NIGHT) || is(o.att[k + 1], C.BONE))) backMarks++; }
-  eq(rays, 14 * 3, 'четырнадцать лучей (число несущее):'); eq(backMarks, 0, 'на изнанке диска отметины лица:');
-  const s2 = FG.buildSol(new Mesh(), 2500); ok(sol.p.some((v, k) => Math.abs(v - s2.p[k]) > 0.3), 'лучи вращаются');
+  // Sol — по референсам автора (слово 11.12: «Сола ближе к этим рефам»): маска-солнце с лицом и слезами, четырнадцать
+  // длинных лучей с короткими меж ними и кольцом нимба; рёбра, ноги-кости, ветка в пламени, раскрытая ладонь.
+  // Выше рисунка игры (там 44 с лучами): правило изменено вместе с фигурой
+  const { HY, R } = FG.SOL, sol = FG.buildSol(new Mesh(), 500), bs = bounds(sol);
+  ok(sol.count > 3000 && bs[3] > 62 && bs[3] < 72 && bs[0] > -16.5 && bs[1] < 18 && bs[2] === 0, 'Sol: от земли до верха пламени, ладонь слева, ветка справа: ' + bs);
+  ok(HY - R > 42 && HY + R < 57 && R > 5 && R < 6.5, 'маска — над плечами (плечи — 39)');
+  ok(codeN(sol, C.CANDLE) > 600, 'золото Sol — свечой'); eq([codeN(sol, C.CINNABAR), codeN(sol, C.CINNABAR_RASTER)], [0, 0], 'киновари у Sol нет:');
+  const o = sol.out(), is = (v, c) => Math.abs(v - c) < 1e-4; let long = 0, ring = 0, backMarks = 0, warmOff = 0, tears = 0, neckGold = 0;
+  for (let k = 0; k < o.att.length; k += 4) {
+    const i = (k / 4) * 3, x = o.pos[i], y = o.pos[i + 1], z = o.pos[i + 2], r = Math.hypot(x, y - HY), gold = is(o.att[k + 1], C.CANDLE);
+    if (gold) ok(o.att[k + 3] > 1.5, 'золото без своего света — по нему пойдёт контур');
+    if (gold && is(z, -0.5) && r > R * 2.55) long++;                                    // остриё длинного луча
+    if (gold && is(z, -0.5) && Math.abs(r - R * 2.02) < R * 0.04) ring++;               // кольцо нимба
+    if (r < R * 0.99 && z < -0.05 && (is(o.att[k + 1], C.NIGHT) || is(o.att[k + 1], C.BONE))) backMarks++;   // лицо — только спереди
+    if (gold && x > -4 && x < 4 && y < 38 && !is(z, -0.5)) warmOff++;                   // на теле ниже шеи золота нет (лучи за спиной — не тело)
+    if (is(o.att[k + 1], C.BONE) && r < R && z > 0.3 && y < HY - R * 0.05) tears++;      // слёзы костью — по маске
+    if (gold && Math.abs(x) < 1.2 && y > 39 && y < 45.2 && z > -0.2 && z < 0.8) neckGold++;   // и золотом — по шее
+  }
+  eq(long, 14, 'четырнадцать длинных лучей (число несущее):'); ok(ring >= 36 * 4, 'кольцо нимба: ' + ring);
+  eq(backMarks, 0, 'на изнанке маски отметины лица:'); eq(warmOff, 0, 'золото на теле ниже шеи:'); ok(tears > 40 && neckGold > 20, 'слёзы: по маске ' + tears + ', по шее ' + neckGold);
+  const s2 = FG.buildSol(new Mesh(), 2500); ok(sol.p.length === s2.p.length && sol.p.some((v, k) => Math.abs(v - s2.p[k]) > 0.3), 'лучи вращаются, пламя и лохмотья живут');
+  const sA = FG.buildSol(new Mesh(), 240), sB = FG.buildSol(new Mesh(), 720); let ribMove = 0;
+  for (let k = 0; k < sA.p.length; k += 3) if (sA.p[k + 1] > 30 && sA.p[k + 1] < 39 && Math.abs(sA.p[k]) < 5.6 && sA.p[k + 2] > 1.5 && sA.p[k + 2] < 3.2 && Math.abs(sA.p[k + 2] - sB.p[k + 2]) > 0.05) ribMove++;
+  ok(ribMove > 20, 'рёбра дышат (вдох на шестнадцать секунд): ' + ribMove);
+  ok(FG.FIGURES.sol.light && FG.FIGURES.sol.light.y > 50 && FG.FIGURES.sol.r >= 9, 'пламя ветки светит; упор — по подолу');
   // Старец: сидит, без золота и киновари; под капюшоном — тьма сплошной ночью; перо ходит
   const el = FG.buildElder(new Mesh(), 100), be = bounds(el);
   ok(el.count > 500 && be[3] > 31 && be[3] < 36.5 && be[0] > -22 && be[1] < 27, 'Старец с книгами и стопкой: ' + be);
@@ -478,7 +500,7 @@ test('сцена «житель»: к каждой фигуре можно пр�
   ok(/const WHO = W\.locations\.filter\(l => l\.npc && l\.id !== 'jester_home'/.test(mn), 'список тех, к кому можно прийти');
   ok(/who\(\) \{[^}]*loadScene\('who:' \+ WHO\[\(i \+ 1\) % WHO\.length\]\)/.test(mn) && /e\.code === 'Digit6'\) ACT\.who\(\)/.test(mn) && /\['p3bWho', ACT\.who\]/.test(mn), 'клавиша 6 и кнопка ведут к следующему');
   ok(/id="p3bWho"[^>]*>житель</.test(pg), 'кнопка «житель» на листе');
-  eq((mn.match(/if \(l\.id === whoId\) who = /g) || []).length, 3, 'встаём к тому, кого выбрали (W у края, фигура со своей формой, житель общего кроя):');
+  eq((mn.match(/if \(l\.id === whoId\) who = /g) || []).length, 5, 'встаём к тому, кого выбрали (поезд, мусорка, W у края, фигура со своей формой, житель общего кроя):');
   ok(/whoId = SCENES\[key\] \? null : String\(key\)\.slice\(4\)/.test(mn), 'кого выбрали — из названия сцены');
   ok(/if \(groundY\(px, py\) > hf \+ \(he - hf\) \* k \/ 9 - 0\.5\) return false;/.test(mn), 'гребень между нами и его ногами — место не годится');
   // к кому придём: все фигуры мира, кроме W у костра городка (он — место «у костра»)
@@ -530,6 +552,100 @@ test('деревья объёмом: у каждой породы мира — �
   const mn = read('../proto3d/main.js');
   ok(/buildTree\(tm, [^)]*, 1\)/.test(mn) && /buildTree\(tm, [^)]*, 0\)/.test(mn) && /TREE_SMALL\.has\(/.test(mn), 'ближние — подробно, дальний круг — проще и без мелочи');
   ok(/R\.setModel\('trees', tm\.out\(\)\)/.test(mn) && /\['trees', vol\]/.test(mn), 'деревья — одной формой; клавиша 3 возвращает карточки');
+});
+
+test('ветер в деревьях: ветер — тот же, что в игре; ствол стоит, крону ведёт ветер, гибкие сильнее; пряди ив гуляют низом', () => {
+  const GW = GWIND.wind, rn = read('../proto3d/render.js'), mn = read('../proto3d/main.js');
+  ok(W.wind === GW, 'ветер пробы — не тот же предмет, что в игре');
+  // гибкость пород — числа рисунка игры
+  for (const [sp, f] of Object.entries(GFLORA.FLEX)) eq(TR.FLEX[sp], f, 'гибкость ' + sp + ' — как в игре:');
+  ok(TR.FLEX.reed > TR.FLEX.bamboo && TR.FLEX.log === 0 && TR.FLEX.stump === 0 && TR.FLEX.snag === 0, 'камыш гнётся сильнее всех; бурелом и пень стоят');
+  // вес качания: у основания — ноль, у макушки — гибкость × мера × SWAY; основание дерева — в графе узора
+  const tree = (sp, x = 300, y = 50, z = -200) => { const m = new Mesh(); m.push().move(x, y, z); TR.buildTree(m, { sp, x: 7, gy: 9, v: 1 }, 1); m.pop(); return m; };
+  const wts = m => { let top = 0, base = 1e9, yTop = -1e9; for (let i = 0; i < m.p.length / 3; i++) { const w = m.q[i * 4 + 3], y = m.p[i * 3 + 1]; top = Math.max(top, w); if (y < 50.6) base = Math.min(base, w); yTop = Math.max(yTop, y); } return { top, base, yTop }; };
+  const birch = tree('birch'), wb = wts(birch);
+  near(wb.top, TR.FLEX.birch * TR.treeScale('birch') * TR.SWAY, 1e-6, 'макушка берёзы:'); ok(wb.base < 0.02, 'ствол у земли качается: ' + wb.base);
+  for (let i = 0; i < birch.p.length / 3; i++) { near(birch.q[i * 4], 300, 1e-9, 'основание x:'); near(birch.q[i * 4 + 1], -200, 1e-9, 'основание z:'); ok(birch.q[i * 4 + 2] <= 0, 'узора на дереве нет'); }
+  ok(wts(tree('oak')).top < wb.top && wb.top < wts(tree('bamboo')).top, 'дуб качается меньше берёзы, бамбук — больше');
+  ok(TR.swayAt(0) === 0 && TR.swayAt(1) === 1 && TR.swayAt(0.5) < 0.4, 'вес растёт к макушке круче прямой');
+  for (const sp of ['stump', 'log', 'snag']) { const m = tree(sp); ok(m.q.every((v, k) => k % 4 !== 3 || v === 0), sp + ' стоит: веса нет'); }
+  // пряди плакучей ивы: размах — со знаком минус в третьей графе, растёт к концу; вес пряди — как у купола над ней
+  const wp = tree('weeper'); let strands = 0, maxSw = 0; const byW = new Set();
+  for (let i = 0; i < wp.p.length / 3; i++) if (wp.q[i * 4 + 2] < 0) { strands++; maxSw = Math.max(maxSw, -wp.q[i * 4 + 2]); byW.add(wp.q[i * 4 + 3].toFixed(4)); }
+  ok(strands > 100 && Math.abs(maxSw - TR.treeScale('weeper')) < 1e-6 && byW.size === 1, 'пряди: ' + strands + ', размах до ' + maxSw + ', весов ' + byW.size);
+  // краска качает сама: шум порывов и числа рисунка игры; тень качается вместе с деревом
+  ok(/uniform vec4 uWind;/.test(rn) && /uniform vec4 uGust;/.test(rn) && /if \(aPat\.w != 0\.0 \|\| aPat\.z < 0\.0\)/.test(rn), 'краска форм читает вес качания');
+  ok(/s \* 2\.2 \+ sin\(t \* 0\.035 \+ ph\) \* s \* 1\.4/.test(rn) && /\/ 170\.0/.test(rn) && /\/ 300\.0/.test(rn) && /0\.55 \+ 0\.9 \* n \* n \* \(3\.0 - 2\.0 \* n\)/.test(rn), 'наклон, качок и полосы порывов — числами игры');
+  ok(/gl\.uniform4f\(pm\.u\.uWind/.test(rn) && /gl\.uniform4f\(pm\.u\.uGust/.test(rn), 'ветер идёт и в краску, и в тень');
+  ok(/W\.wind\.update\('clear', 0, ring, core\)/.test(mn) && /wind: \[wca, wsa, wnd\.s, tk\], gust: \[CX \* wca \+ CY \* wsa - wnd\.phase, -CX \* wsa \+ CY \* wca, CX, 0\]/.test(mn), 'ветер игры шагает с миром и уходит в кадр');
+  // порыв в краске — тот же шум, что в игре: сверяем счёт на точках (в краске он посчитан в осях сцены)
+  const h2 = (ix, iy) => { const n = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453; return n - Math.floor(n); };
+  const n2 = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), a = h2(ix, iy), b = h2(ix + 1, iy), c = h2(ix, iy + 1), d = h2(ix + 1, iy + 1); return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy; };
+  for (let i = 0; i < 40; i++) GW.update('clear', 0, 0, false);
+  const ca = Math.cos(GW.ang), sa = Math.sin(GW.ang), CX = 12000, CY = 11000, gust = [CX * ca + CY * sa - GW.phase, -CX * sa + CY * ca];
+  for (const [X, Z] of [[0, 0], [150, -80], [-900, 400]]) { const n = n2((X * ca + Z * sa + gust[0]) / 170, (-X * sa + Z * ca + gust[1]) / 300), s = GW.s * (0.55 + 0.9 * n * n * (3 - 2 * n)); near(s, GW.at(CX + X, CY + Z).s, 1e-9, 'порыв в точке сцены — как в игре:'); }
+});
+
+test('поезд объёмом: паровоз с креном, будка с протёртым кругом, машинист на своём месте, вагоны на боку; пар идёт', () => {
+  const tr = WR.buildTrain(new Mesh()), b = bounds(tr);
+  ok(tr.count > 2000 && b[0] > -75 && b[1] < 64 && b[3] > 36 && b[3] < 44 && b[2] > -6, 'поезд в мерах рисунка места (120×50): ' + b);
+  near(WR.TRAIN_LEAN, Math.atan(0.2), 1e-12, 'крен — 0,2 на точку:'); ok(WR.TRAIN_K > 1.3 && WR.TRAIN_K < 2, 'в мире поезд крупнее рисунка');
+  // крен: нос ниже, корма выше; ось пути — где вытравлены рельсы
+  const nose = WR.trainPoint(-1, 21.5), cab = WR.trainPoint(47, 21.5), mid = WR.trainPoint(24, 0);
+  ok(nose[1] < 17.5 && cab[1] > 25.5, 'нос ниже, корма задрана: ' + nose[1].toFixed(1) + ' и ' + cab[1].toFixed(1)); near(mid[0], -36, 1e-9); near(mid[1], 0, 1e-9); near(mid[2] * WR.TRAIN_K, -7, 1e-9, 'ось пути — в 7 точках к северу от низа места:');
+  // окно будки: в ближнем стекле протёрт круг — в нём нет ни одной грани стекла; дальнее стекло светлее
+  const eye = WR.trainPoint(WR.TRAIN_CAB.eye[0], WR.TRAIN_CAB.eye[1], 8.1), o = tr.out(); let inHole = 0, glass = 0;
+  for (let k = 0; k < o.idx.length; k += 3) {
+    const c = [0, 0, 0]; let tone = 0; for (let q = 0; q < 3; q++) { const v = o.idx[k + q]; c[0] += o.pos[v * 3] / 3; c[1] += o.pos[v * 3 + 1] / 3; c[2] += o.pos[v * 3 + 2] / 3; tone = o.att[v * 4]; }
+    const d = Math.hypot(c[0] - eye[0], c[1] - eye[1]);
+    if (Math.abs(c[2] - eye[2]) < 0.25 && d < 2.2) inHole++;
+    if (Math.abs(c[2] - eye[2]) < 0.25 && d > 2.8 && d < 7 && Math.abs(tone - 0.46) < 1e-6) glass++;
+  }
+  eq(inHole, 0, 'в протёртом круге стекла:'); ok(glass > 10, 'пыльного стекла вокруг круга нет: ' + glass);
+  ok(tr.a.some((v, k) => k % 4 === 1 && v === C.CINNABAR), 'красная ручка у руки машиниста');
+  ok(tr.a.some((v, k) => k % 4 === 1 && v === C.BONE), 'мел на вагоне');
+  // машинист: фуражка, на своём месте — головой у протёртого круга; стоит по крену будки; дышит
+  eq([WR.MACHINIST.head, WR.MACHINIST.act], ['peaked', 'idle'], 'машинист — в фуражке, на своём месте:');
+  const mm = WR.buildMachinist(new Mesh(), 500), bm = bounds(mm); ok(mm.count > 150 && bm[3] > 22 && bm[3] < 27 && bm[5] > 4, 'машинист в свой рост, наклонён вперёд с будкой: ' + bm);
+  const foot = WR.trainPoint(WR.TRAIN_CAB.x, WR.TRAIN_CAB.floor, WR.TRAIN_CAB.z), head = foot[1] * WR.TRAIN_K + 22.5 * Math.cos(WR.TRAIN_LEAN);
+  near(head, eye[1] * WR.TRAIN_K, 3.2, 'голова машиниста — у протёртого круга:');
+  // пар: клубы растут, сносятся ветром, тают
+  const s0 = WR.buildSteam(new Mesh(), 500, 0), s1 = WR.buildSteam(new Mesh(), 530, 0), sw = WR.buildSteam(new Mesh(), 500, 1);
+  ok(s0.count > 100 && (s0.p.length !== s1.p.length || s0.p.some((v, k) => Math.abs(v - s1.p[k]) > 0.3)), 'пар идёт');
+  const mx = m => { let a = 0; for (let k = 0; k < m.p.length; k += 3) a += m.p[k]; return a / (m.p.length / 3); }; ok(mx(sw) > mx(s0) + 3, 'пар сносит ветром: ' + mx(s0).toFixed(1) + ' → ' + mx(sw).toFixed(1));
+  eq(WR.TRAIN_FEET.length, 3, 'следы: паровоз и два вагона —');
+  const mn = read('../proto3d/main.js');
+  ok(/place\(gx, gy, m => buildTrain\(m\), k\);/.test(mn) && /figs\.push\(\{ p: cab, yaw: -Math\.PI \/ 2, l, build: \(m, tk\) => buildMachinist\(m, tk\) \}\)/.test(mn), 'поезд стоит формой, машинист — лицом к носу');
+  ok(/buildSteam\(m, tk, W\.wind\.x\)/.test(mn) && /T\.id !== 'train'/.test(mn), 'пар сносит ветер игры; свет места — в будке');
+});
+
+test('горящая мусорка объёмом: бак с трафаретом игры, огонь, дым; бес собирается из дыма, когда подходишь', () => {
+  const d = WR.buildDumpster(new Mesh(), GCANON.STENCIL), b = bounds(d);
+  ok(d.count > 800 && b[0] > -48 && b[1] < 49 && b[3] > 40 && b[3] < 46 && b[2] >= 0, 'мусорка в мерах рисунка (куча 92, бак 39×27, крышка выше): ' + b);
+  // трафарет — буквами игры: сколько точек в буквах, столько отметин костью
+  let px = 0; for (const [word] of WR.DUMP_WORDS) for (const ch of word) for (const row of GCANON.STENCIL[ch]) for (const c of row) if (c === 'X') px++;
+  eq(WR.DUMP_WORDS.map(w => w[0]), ['SYSTEM', 'SUICIDE'], 'слова трафарета — из рисунка игры:');
+  eq(d.a.filter((v, k) => k % 4 === 1 && v === C.BONE).length, px * 4, 'точек трафарета:');
+  ok(WR.buildDumpster(new Mesh(), null).count < d.count, 'без букв игры трафарета нет');
+  // живое: огонь — свечой и киноварью, без контура; дым идёт всегда
+  const l0 = WR.buildDumpsterLive(new Mesh(), 500, 0, 0), l1 = WR.buildDumpsterLive(new Mesh(), 500, 1, 0), bl0 = bounds(l0), bl1 = bounds(l1);
+  const codeN = (m, c) => m.a.filter((v, k) => k % 4 === 1 && v === c).length;
+  ok(codeN(l0, C.CANDLE) > 100 && codeN(l0, C.CINNABAR) > 300, 'огонь: низ свечой, верх киноварью');
+  ok(l0.a.every((v, k) => k % 4 !== 3 || v === 0 || v === 2), 'свой свет — только у огня');
+  ok(bl0[3] > 70 && bl0[3] < 95, 'столб дыма над баком: ' + bl0[3]);
+  // бес: собран — рога до 113, глаза тлеют киноварью; не собран — только дым
+  ok(l1.count > l0.count + 600 && bl1[3] > 108 && bl1[3] < 116 && bl1[0] < -22 && bl1[1] > 22, 'бес над баком: руки подняты, рога — выше всего: ' + bl1);
+  const eyes = m => { let n = 0; for (let k = 0; k < m.a.length; k += 4) if (m.a[k + 1] === C.CINNABAR && m.p[(k / 4) * 3 + 1] > 96) n++; return n; };
+  eq([eyes(l0), eyes(l1)], [0, 8], 'глаза беса тлеют, только когда он собран:');
+  const half = WR.buildDumpsterLive(new Mesh(), 500, 0.5, 0), bh = bounds(half); ok(half.count > l0.count && half.count <= l1.count && bh[3] < bl1[3] - 2 && bh[3] > bl0[3], 'пока не собран — меньше и ниже: ' + bh[3]);
+  // память беса: подошёл — собирается за три секунды, отошёл — тает за четыре; издали проступает ненадолго
+  const st = { pres: 0, last: -1 }; eq(WR.stepDemon(st, 1000, true), 1, 'первый кадр рядом — как застали:');
+  let k = 1; for (let t = 1001; t <= 1000 + 240; t++) k = WR.stepDemon(st, t, false); ok(k < 0.35 && k > 0.02, 'отошёл — тает: ' + k.toFixed(2));
+  for (let t = 1241; t <= 1241 + 180; t++) k = WR.stepDemon(st, t, true); ok(k > 0.6, 'подошёл — собирается: ' + k.toFixed(2));
+  const far = { pres: 0, last: -1 }; ok(WR.stepDemon(far, 100, false) > 0.5 && WR.stepDemon({ pres: 0, last: -1 }, 900, false) === 0, 'издали — раз в полминуты ненадолго');
+  const mn = read('../proto3d/main.js');
+  ok(/place\(gx, gy, m => buildDumpster\(m, W\.STENCIL\)\);/.test(mn) && W.STENCIL === GCANON.STENCIL, 'буквы трафарета — из игры');
+  ok(/stepDemon\(st, tk, Math\.hypot\(S\.x - gx, \(S\.y - gy\) \* ZS\) < 150\)/.test(mn), 'бес собирается, когда идущий ближе 150 точек (как в игре)');
 });
 
 test('правила пробы по слову автора 11.12: растр по экрану и вещи объёмом — с порога; вещи к идущему не поворачиваются', () => {

@@ -233,7 +233,7 @@ const DRAW = {
     blob(c, x, g - 4, 5, 3, v, v % 2 ? LEAF : DRY, snow);
   },
 };
-const FLEX = { weeper: 0.55, oak: 0.25, birch: 0.6, spruce: 0.2, pine: 0.35, cypress: 0.3, palm: 0.55, olive: 0.2, bamboo: 0.9, willow: 0.5, poplar: 0.45, fruit: 0.3, street: 0.3, dead: 0.05, stump: 0, bush: 0.25, deadspruce: 0.04, snag: 0, log: 0, deadreed: 0.5 };
+export const FLEX = { weeper: 0.55, oak: 0.25, birch: 0.6, spruce: 0.2, pine: 0.35, cypress: 0.3, palm: 0.55, olive: 0.2, bamboo: 0.9, willow: 0.5, poplar: 0.45, fruit: 0.3, street: 0.3, dead: 0.05, stump: 0, bush: 0.25, deadspruce: 0.04, snag: 0, log: 0, deadreed: 0.5 };
 const CROWN = { weeper: 14, oak: 12, birch: 10, spruce: 8, pine: 10, cypress: 6, palm: 14, olive: 5, bamboo: 12, willow: 8, poplar: 8, fruit: 5, street: 9, dead: 99, stump: 99, bush: 99, deadspruce: 99, snag: 99, log: 99, deadreed: 4 };   // где кончается ствол (снизу)
 
 // холст вида и варианта

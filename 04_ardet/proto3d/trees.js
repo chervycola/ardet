@@ -5,7 +5,9 @@
 // в рост с небольшим, в объёме ему положено быть деревом. Крона — тёмной массой гранями (свет кладёт по ним
 // штрих, контур — только по силуэту кома), ствол — бурым, берёза — костью в чёрных штрихах; мёртвое — углём;
 // на севере с третьего кольца — снег по верху (tr.snow). d: 1 — вблизи, полная форма; 0 — вдали, проще.
-// Деревья стоят: ветер их здесь не качает (в игре крону ведёт ветер — не перенесено).
+// Ветер (слово автора 11.12: «делай ветер в деревьях»): как в рисунке игры — ствол стоит, крону ведёт ветер, гибкие
+// сильнее; пряди ив гуляют низом. Дерево — одна неподвижная форма, поэтому качает его краска (render.js MODEL_VS):
+// у каждой вершины в графе узора лежат основание дерева (x, z), размах пряди (со знаком минус) и вес качания.
 // ═══════════════════════════════════════
 import { T, hh, BONE, BONE_D, NIGHT } from './models.js';
 
@@ -49,6 +51,9 @@ function spindle(m, y0, h, wMax, pw, v, d, ink) {
   m.lathe(prof, d ? 7 : 5, { ...ink, ph: v, id: m.id() });
 }
 const dot = (m, x, y, z, r, ink) => m.box(x - r, y - r, z - r, x + r, y + r, z + r, { ...ink, id: m.id() });
+// прядь ивы: вершины от s0 до конца — висят от высоты top на длину len (меры рисунка); buildTree даст им размах
+let STRANDS = null;
+const strand = (m, s0, top, len) => { if (STRANDS) STRANDS.push([s0, m.p.length / 3, top, len]); };
 
 // породы: m — сборщик, v — вариант 0…5, d — подробно ли, snow — снег
 const SPEC = {
@@ -113,7 +118,7 @@ const SPEC = {
     m.tube([[0, 0, 0], [0.4, 5, 0], [0, 10, 0]], u => 1.7 - 0.4 * u, d ? 6 : 4, BARK);
     blob(m, 0, 16, 0, 10, 6, 9, v, FOL, d, snow);
     const n = d ? 12 : 4;                                                        // плакучие пряди до земли: тонкие — контур делает из них светлую нить
-    for (let k = 0; k < n; k++) { const a = k / n * TAU + v, len = 6 + hh(v, k, 7) * 7, x = Math.cos(a) * 8.6, z = Math.sin(a) * 7.8; m.tube([[x, 13.5, z], [x * 1.04, 13.5 - len, z * 1.04]], 0.17, 3, FOL); }
+    for (let k = 0; k < n; k++) { const a = k / n * TAU + v, len = 6 + hh(v, k, 7) * 7, x = Math.cos(a) * 8.6, z = Math.sin(a) * 7.8, s0 = m.p.length / 3; m.tube([[x, 13.5, z], [x * 1.04, 13.5 - len, z * 1.04]], 0.17, 3, FOL); strand(m, s0, 13.5, len); }
   },
   weeper(m, v, d, snow) {
     // плакучая ива у Тёплого озера: ствол с развилкой, широкий низкий купол, пряди до воды
@@ -122,7 +127,7 @@ const SPEC = {
     m.tube([[lean * 1.8, 15, 0], [-7, 20.5, 1]], 0.7, 4, BARK); m.tube([[lean * 1.8, 15, 0], [8.5, 20, -1]], 0.7, 4, BARK);
     blob(m, -9, 22, 0.6, 8, 4, 7, v, FOL, d, snow); blob(m, 9, 22, -0.6, 8, 4, 7, v + 1, FOL, d, snow); blob(m, 0, 26, 0, 14, 5, 11, v + 2, FOL, d, snow);
     const n = d ? 16 : 5;
-    for (let k = 0; k < n; k++) { const a = k / n * TAU + v * 0.7, x = Math.cos(a) * 13.5, z = Math.sin(a) * 10.5, len = 12 + hh(v, k, 4) * 8; m.tube([[x, 22.5, z], [x * 1.03, 22.5 - len * 0.5, z * 1.03], [x * 1.02, 22.5 - len, z * 1.02]], 0.16, 3, k % 3 ? FOL_D : FOL); }
+    for (let k = 0; k < n; k++) { const a = k / n * TAU + v * 0.7, x = Math.cos(a) * 13.5, z = Math.sin(a) * 10.5, len = 12 + hh(v, k, 4) * 8, s0 = m.p.length / 3; m.tube([[x, 22.5, z], [x * 1.03, 22.5 - len * 0.5, z * 1.03], [x * 1.02, 22.5 - len, z * 1.02]], 0.16, 3, k % 3 ? FOL_D : FOL); strand(m, s0, 22.5, len); }
   },
   fruit(m, v, d, snow) {
     m.tube([[0.5, 0, 0], [0.8, 6.5, 0]], 0.9, d ? 5 : 3, BARK);
@@ -207,11 +212,37 @@ export const TREE_SMALL = new Set(['stump', 'bush', 'log', 'snag', 'reed', 'dead
 const TRUNK = { oak: 1.7, birch: 1.0, spruce: 1.0, pine: 1.1, cypress: 1.2, poplar: 1.2, palm: 1.15, olive: 2.2, bamboo: 0, willow: 1.7, weeper: 1.8, fruit: 0.9, street: 0.8, dead: 1.2, deadspruce: 0.85, snag: 1.6, stump: 3.2 };
 export const treeFoot = tr => (TRUNK[tr.sp] || 0) * treeScale(tr.sp);
 
-// дерево в начале осей: tr — запись игры { sp, x, gy, v, snow }; поворот — свой у каждого (по месту)
+// гибкость пород — числа рисунка игры (render/floraProps.js FLEX): ствол стоит, крону ведёт ветер, гибкие сильнее;
+// камыш в игре гнётся своей строкой, чуть сильнее кроны, — здесь он в той же таблице
+export const FLEX = { weeper: 0.55, oak: 0.25, birch: 0.6, spruce: 0.2, pine: 0.35, cypress: 0.3, palm: 0.55, olive: 0.2, bamboo: 0.9, willow: 0.5, poplar: 0.45, fruit: 0.3, street: 0.3, dead: 0.05, stump: 0, bush: 0.25, deadspruce: 0.04, snag: 0, log: 0, deadreed: 0.5, reed: 1.1 };
+// размах в объёме: в рисунке крона ходит на точку-другую при росте в тридцать — в объёме дерево крупнее (своя мера k)
+// и качается во столько же раз шире; сверх того — ещё в SWAY раз, иначе издали ветра не видно
+export const SWAY = 3.5;
+// вес качания по высоте (0 — у земли, 1 — у макушки): ствол почти стоит, крона идёт вся, макушка — дальше
+export const swayAt = t => Math.pow(Math.max(0, Math.min(1, t)), 1.6);
+
+// дерево в начале осей: tr — запись игры { sp, x, gy, v, snow }; поворот — свой у каждого (по месту).
+// Графа узора вершин дерева (узора на деревьях нет): [основание x, основание z, −размах пряди, вес качания] — в мерах
+// сцены на единицу «точки рисунка»; читает её краска (render.js MODEL_VS), ветер — общий, из игры
 export function buildTree(m, tr, d = 1) {
-  const sp = SPEC[tr.sp] ? tr.sp : 'bush', k = treeScale(sp);
+  const sp = SPEC[tr.sp] ? tr.sp : 'bush', k = treeScale(sp), v0 = m.p.length / 3;
   m.push().rotY(hh(Math.round(tr.x), Math.round(tr.gy), 7) * TAU).scale(k);
+  const px = m.M[9], by = m.M[10], pz = m.M[11];
+  STRANDS = [];
   SPEC[sp](m, tr.v | 0, d, !!tr.snow);
   m.pop();
+  const strands = STRANDS, flex = FLEX[sp] || 0, v1 = m.p.length / 3;
+  STRANDS = null;
+  if (flex > 0) {
+    let H = 1;
+    for (let i = v0; i < v1; i++) H = Math.max(H, (m.p[i * 3 + 1] - by) / k);
+    const w = yl => flex * k * SWAY * swayAt(yl / H);
+    for (let i = v0; i < v1; i++) { const q = i * 4; m.q[q] = px; m.q[q + 1] = pz; m.q[q + 2] = 0; m.q[q + 3] = w((m.p[i * 3 + 1] - by) / k); }
+    // прядь едет вместе с куполом (вес — по высоте её верха) и гуляет низом: размах растёт к концу квадратом
+    for (const [s0, s1, top, len] of strands) for (let i = s0; i < s1; i++) {
+      const t = Math.max(0, Math.min(1, (top - (m.p[i * 3 + 1] - by) / k) / len));
+      m.q[i * 4 + 2] = -k * t * t; m.q[i * 4 + 3] = w(top);
+    }
+  }
   return m;
 }
