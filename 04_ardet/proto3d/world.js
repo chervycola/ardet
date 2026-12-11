@@ -15,7 +15,7 @@ import { buildHouse } from '../src/world/house.js';
 import { prepareArchGround, drawArchGround, drawArchFoot, drawArchChar, archProps, archGroundRects } from '../src/render/archground.js';
 import { buildArteries, riverCarve, onArtery, lines as arteryLines, surfaceOf } from '../src/world/arteries.js';
 import { basinCores, propsIn, drawProp } from '../src/world/lake.js';
-import { buildTown } from '../src/world/town.js';
+import { buildTown, flyover as townFly } from '../src/world/town.js';
 import * as R from '../src/world/relief.js';
 import { landCarve } from '../src/world/landforms.js';
 import { buildArteryProps, arteryPropsIn } from '../src/render/arteryProps.js';
@@ -90,6 +90,7 @@ buildFinds(); buildFindProps();
 
 export { D, R, locations, arteryLines, surfaceOf, onArtery, fireSites, skyAt, shadowAt, isBlocked, setCtx, wind, STENCIL };
 export const heightAt = R.heightAt;
+export const townFlyover = () => townFly;                    // линия эстакады городка (за «Обрушенным мостом»): { pts: [{ x, y, s, ok }] }
 export const treesIn = (x0, y0, x1, y1) => floraIn(x0, y0, x1, y1);   // деревья игры: { sp, x, gy, v, snow }
 
 // лежит на земле (в игре рисуется под всеми): в объёме — пятном на земле, а не карточкой

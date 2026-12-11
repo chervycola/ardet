@@ -30,7 +30,9 @@ const FR = await import('../src/world/folkResidents.js');     // таблица 
 const WR = await import('../proto3d/wrecks.js');
 const LF = await import('../proto3d/life.js');
 const TFR = await import('../proto3d/townfar.js');             // дальний круг городка и земля (этап 1б)
-const ROAD_ALL = [...(await import('../proto3d/townroad_a.js')).ROAD_A, ...(await import('../proto3d/townroad_b.js')).ROAD_B];   // трасса на востоке (этап 1в)
+const ROAD_ALL = [...(await import('../proto3d/townroad_a.js')).ROAD_A, ...(await import('../proto3d/townroad_b.js')).ROAD_B];
+const FLY = await import('../proto3d/flyover.js');             // эстакада за «Обрушенным мостом»
+const FLY_JOIN = (await import('../proto3d/townroad_b.js')).OV_JOIN;   // трасса на востоке (этап 1в)
 const TWN = await import('../proto3d/town.js');                // места городка формами (этап 1 плана моделирования)                 // распорядок фигур: чистые правила, без браузера
 const GWIND = await import('../src/world/wind.js');            // ветер игры — проба качает им деревья
 const GFLORA = await import('../src/render/floraProps.js');   // гибкость пород
@@ -994,6 +996,39 @@ test('места городка формами, этап 1б: дальний к�
   const tour = JSON.parse(mn.match(/const TOUR = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
   for (const r of all) if (r[0] !== 'house_mailbox') ok(tour.includes(r[0]), r[0] + ': нет в обходе');
   for (const id of tour) ok(W.locations.some(l => l.id === id), id + ': в обходе, а в мире нет');
+});
+
+// краски мест трассы: где в рисунке есть свеча и киноварь (остальным — нельзя)
+const ROAD_CANDLE = ['rocket'], ROAD_CINNABAR = ['overpass', 'junkyard', 'pizzeria'];
+test('места городка формами, этап 1в: трасса на востоке — формы собираются на любой земле, краски по рисункам, проходы открыты; эстакада за мостом', () => {
+  const B = Object.fromEntries(ROAD_ALL.map(r => [r[0], r])), ids = Object.keys(B);
+  for (const id of ['overpass', 'rocket', 'junkyard', 'pizzeria']) ok(ids.includes(id), id + ': не стоит формой');
+  for (const id of ids) ok(W.locations.some(l => l.id === id), id + ': такого места в мире нет');
+  const flat = () => Object.assign(() => 0, { tone: 0.38 }), slope = () => Object.assign((x, z) => x * 0.06 - z * 0.05, { tone: 0.38 });
+  const M = {}, bb = {};
+  for (const id of ids) { M[id] = B[id][1](new Mesh(), flat()); bb[id] = bounds(M[id]); bounds(B[id][1](new Mesh(), slope())); ok(M[id].count > 20 && M[id].count < 20000, id + ': граней ' + M[id].count); }
+  const vs = (m, f) => { let n = 0; for (let k = 0; k < m.p.length; k += 3) if (f(m.p[k], m.p[k + 1], m.p[k + 2], m.a[k / 3 * 4 + 1])) n++; return n; };
+  // краски: свеча — только иллюминатор ракеты; киноварь — сердце на опоре моста, лампы пресса и фонарь машины, «В» вывески и зев печи
+  for (const id of ids) { eq(M[id].a.some((v, k) => k % 4 === 1 && v === C.CANDLE), ROAD_CANDLE.includes(id), id + ', свеча:'); eq(M[id].a.some((v, k) => k % 4 === 1 && (v === C.CINNABAR || v === C.CINNABAR_RASTER)), ROAD_CINNABAR.includes(id), id + ', киноварь:'); }
+  // мост: настил на тридцати, низ на двадцати четырёх; под уцелевшими пролётами — проход; щит на столбе выше настила
+  ok(vs(M.overpass, (x, y, z) => Math.abs(y - 30) < 1e-6 && Math.abs(z + 9) <= 8.01) >= 60, 'настил моста не на тридцати'); near(bb.overpass[3], 52, 0.5, 'щит на столбе:');
+  eq(vs(M.overpass, (x, y, z) => x > -41 && x < -20 && y > 1 && y < 23 && z > -16.5 && z < -1.5), 0, 'под западным пролётом не пройти:'); eq(vs(M.overpass, (x, y, z) => x > 37.5 && x < 49 && y > 1 && y < 23 && z > -16.5 && z < -1.5), 0, 'под восточным пролётом не пройти:');
+  eq(FLY_JOIN, { x: 50, z: -9, hw: 8, top: 30, und: 24 }, 'стык моста с эстакадой:');
+  // ракета выше моста; пресс с «3000» — самое высокое на кладбище машин; пиццерия в два этажа с обломанным третьим
+  ok(bb.rocket[3] > 48 && bb.rocket[3] < 53, 'ракета: ' + bb.rocket[3]); ok(bb.junkyard[3] > 78 && bb.junkyard[3] < 86, 'пресс: ' + bb.junkyard[3]); ok(bb.pizzeria[3] > 76 && bb.pizzeria[3] < 84, 'пиццерия: ' + bb.pizzeria[3]);
+  eq(B.pizzeria[6].holes[0].length - 1, 4, 'площадка под пиццерией:');
+  // эстакада: раскладка — пролёты втрое длиннее игровых, две последние опоры рухнули, настил висит на 0,35 пролёта; занятую опору сдвигаем
+  const plan = FLY.flyoverPlan(680, 114); eq([plan.n, plan.piers.length], [6, 4], 'пролётов и опор:'); near(plan.end, 680 / 6 * 4.35, 1e-6, 'обрыв настила:'); near(plan.piers[3], 680 / 6 * 4, 1e-6, 'последняя стоящая опора:');
+  near(FLY.flyoverPlan(680, 114, sv => !(sv > 100 && sv < 125)).piers[0], 680 / 6 + 20, 1e-6, 'опора с рельсов не сдвинута:'); eq(FLY.flyoverPlan(120, 114).piers.length, 0, 'короткая эстакада — без опор:');
+  const P = Array.from({ length: 70 }, (_, i) => ({ X: i * 10, Z: Math.sin(i / 9) * 40, s: 0 })); let len = 0; for (let i = 1; i < P.length; i++) { len += Math.hypot(P[i].X - P[i - 1].X, P[i].Z - P[i - 1].Z); P[i].s = len; }
+  const pl = FLY.flyoverPlan(len, 114), fm = new Mesh(), feet = FLY.buildFlyover(fm, P, { und: 72, top: 90, hw: 24, k: 3, plan: pl, ground: X => Math.sin(X / 50) * 6 }), fb = bounds(fm);
+  eq(feet.length, pl.piers.length, 'упоров опор:'); ok(fb[2] < -5 && fb[2] > -14 && fb[3] > 99 && fb[3] < 102, 'эстакада: опоры до земли, перила над настилом: ' + [fb[2], fb[3]]);
+  ok(vs(fm, (x, y) => Math.abs(y - 72) < 1e-6) > 80 && vs(fm, (x, y) => Math.abs(y - 90) < 1e-6) > 80, 'настил эстакады не на высоте моста');
+  { const e = FLY.flyAt(P, pl.end); ok(vs(fm, (x, y, z) => Math.hypot(x - e.X, z - e.Z) > 26 && (x - e.X) * e.tx + (z - e.Z) * e.tz > 2 && y > 60) > 0 && fb[1] < e.X + 40, 'из обрыва не торчит арматура или настил идёт дальше обрыва'); }
+  const mn = read('../proto3d/main.js'), wl = read('../proto3d/world.js');
+  ok(/buildFlyover\(statics, flyPath, \{ und: base \+ OV_JOIN\.und \* k, top: base \+ OV_JOIN\.top \* k, hw: OV_JOIN\.hw \* k/.test(mn) && /!W\.onArtery\(q\.X \+ CX, q\.Z \/ ZS \+ CY, 7 \* k, line\)/.test(mn), 'эстакада не в мере моста или опоры ставятся на рельсы');
+  ok(/if \(T\.kind !== 'линия неба' \|\| !inTown\(T\.ax, T\.gy\)\) continue; hidden\.add\(c\);/.test(mn) && /export const townFlyover = \(\) => townFly;/.test(wl), 'карточки эстакады не спрятаны под формой');
+  ok(/T\.light\.color\[0\] > 180 && T\.light\.color\[1\] > 100 && T\.light\.color\[2\] < 120/.test(mn), 'киноварный свет ставится тёплой точкой (тёплое — только свеча)');
 });
 
 test('правила пробы по слову автора 11.12: растр по экрану и вещи объёмом — с порога; вещи к идущему не поворачиваются', () => {

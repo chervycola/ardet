@@ -30,7 +30,8 @@ import { buildTree, treeFoot, TREE_SMALL } from './trees.js';
 import { TOWN_BUILDS as TOWN_NEAR, radioLight } from './town.js';
 import { FAR_BUILDS } from './townfar.js';
 import { ROAD_A } from './townroad_a.js';
-import { ROAD_B } from './townroad_b.js';
+import { ROAD_B, OV_JOIN } from './townroad_b.js';
+import { buildFlyover, flyoverPlan, flyAt } from './flyover.js';
 const TOWN_BUILDS = [...TOWN_NEAR, ...FAR_BUILDS, ...ROAD_A, ...ROAD_B];   // места городка, вставшие формой: ближний круг, дальний круг и земля, трасса на востоке
 import { buildTrain, buildSteam, buildMachinist, trainPoint, TRAIN_K, TRAIN_CAB, TRAIN_STACK, TRAIN_FEET, buildDumpster, buildDumpsterLive, stepDemon, DUMP_FEET } from './wrecks.js';
 import { timeOf, condOf, folkLife, easeTo, turnTo, workPhase, wMode, demonWind } from './life.js';
@@ -388,6 +389,26 @@ async function loadScene(key, first = false) {
     trees = [nNear, nFar, tm.count];
   }
   for (const c of cards) { const T = c.thing; if (T.kind !== 'место' && T.kind !== 'дерево' && T.kind !== 'вещь жителя' && !hidden.has(c) && inClear(c.wx0 + c.w / 2, T.gy)) { hidden.add(c); c.volOnly = true; } }
+  // эстакада городка: за «Обрушенным мостом» настил идёт дальше формой, в мере моста (flyover.js). Стык — восточный
+  // торец настила моста; оттуда плавной дугой — на линию карты; опоры — не на рельсах и не на трассе
+  let flyPath = null;
+  { const row = TOWN_BUILDS.find(b => b[0] === 'overpass'), ol = loc('overpass'), line = W.townFlyover();
+    if (row && ol && line && line.pts.length > 2 && formed.has('overpass')) {
+      const k = row[2], gx = ol.x + ol.w / 2 + row[3][0], gy = ol.y + ol.h + row[3][1], base = groundY(gx, gy);
+      const J = [gx + OV_JOIN.x * k, gy + OV_JOIN.z * k / ZS], rest = line.pts.filter(q => q.x > J[0] + 44), F = rest[0];
+      if (F) {
+        const map = [J]; for (let i = 1; i <= 6; i++) { const u = i / 7, cx = J[0] + 34, cy = J[1]; map.push([(1 - u) * (1 - u) * J[0] + 2 * u * (1 - u) * cx + u * u * F.x, (1 - u) * (1 - u) * J[1] + 2 * u * (1 - u) * cy + u * u * F.y]); }
+        for (const q of rest) map.push([q.x, q.y]);
+        let s = 0; flyPath = map.map((q, i) => { if (i) s += Math.hypot(q[0] - map[i - 1][0], (q[1] - map[i - 1][1]) * ZS); return { X: q[0] - CX, Z: (q[1] - CY) * ZS, s }; });
+        const plan = flyoverPlan(s, 38 * k, sv => { const q = flyAt(flyPath, sv); return !W.onArtery(q.X + CX, q.Z / ZS + CY, 7 * k, line) && !blockedAt(q.X + CX, q.Z / ZS + CY, 6 * k); });
+        const feet = buildFlyover(statics, flyPath, { und: base + OV_JOIN.und * k, top: base + OV_JOIN.top * k, hw: OV_JOIN.hw * k, k, plan, ground: (X, Z) => groundY(X + CX, Z / ZS + CY) });
+        for (const f of feet) blockers.push({ x: f.X + CX, y: f.Z / ZS + CY, r: f.r });
+        flyPath.end = plan.end;
+      }
+    }
+  }
+  // карточки эстакады из игры (линия неба над городком) под формой не нужны: прячутся там, где встала форма
+  if (flyPath) for (const c of cards) { const T = c.thing; if (T.kind !== 'линия неба' || !inTown(T.ax, T.gy)) continue; hidden.add(c); }
   R.setHoles(holes); if (R.holes.dropped) console.warn('проёмов больше, чем берёт земля:', R.holes.dropped);
   solidLocs = W.locations.filter(q => !formed.has(q.id));                             // в портал церкви войти можно: плоская рамка места больше не держит
   if (statics.count) R.setModel('statics', statics.out());
@@ -480,8 +501,9 @@ async function loadScene(key, first = false) {
     const T = c.thing, t = c.tf || { k: 1, rot: 0, X: c.X, Y: c.Y, Z: c.Z, half: 0, ax0: c.wx0 + c.w / 2 }, cr = Math.cos(t.rot), sr = Math.sin(t.rot);
     // точка вещи в мире: x — по карте игры, up — над землёй (в мерах рисунка), f — перед лицом
     const pt = (x, up, f) => { const lx = (x - t.ax0) * t.k, z = t.half + f; return [t.X + lx * cr + z * sr, t.Y + up * t.k, t.Z - lx * sr + z * cr]; };
+    // тёплое — только свеча: киноварный свет (огонь мачты, буква вывески) тёплой точкой не ставится — красное горит на самой форме
     if (T.light && !(T.id === 'campfire' && live) && T.id !== 'train') {                     // свет поезда — в будке (выше)
-      const warm = T.light.color && T.light.color[0] > 180 && T.light.color[2] < 120, p = pt(T.light.x, Math.max(3, T.gy - T.light.y), T.id === 'office' ? 4 : 1);
+      const warm = T.light.color && T.light.color[0] > 180 && T.light.color[1] > 100 && T.light.color[2] < 120, p = pt(T.light.x, Math.max(3, T.gy - T.light.y), T.id === 'office' ? 4 : 1);
       lights.push({ X: p[0], Y: p[1], Z: p[2], r: T.light.r * 2.1 * Math.sqrt(t.k), k: warm ? 1 : 0.45, warm, breath: T.light.breath || 0, ph: T.light.ph || 0, flicker: T.light.flicker || 0 });
       continue;
     }
