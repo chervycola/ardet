@@ -536,7 +536,7 @@ export const FIGURES = {
       f.mem.key = L.key; if (f.light) f.light.Y = f.lightY - 7 * L.arm;
       return buildSol(m, tk, L);
     } },
-  elder: { at: l => [l.x + 12, l.y + 35 + 10], yaw: 0, r: 12, h: 24, build: (m, tk) => buildElder(m, tk) },   // на десять точек ближе: сидит у входа, перед полотном палатки
+  elder: { at: l => [l.x + 12, l.y + 28], yaw: 0, r: 12, h: 24, build: (m, tk) => buildElder(m, tk) },   // сидит внутри палатки (она теперь формой, town.js): в восьми точках за её стойками
   nocturnal: { at: l => [l.x + 16, l.y + 62], yaw: 0, r: 9, h: 40, build: (m, tk) => buildNocturnal(m, tk) },
   folk_lostfound: { at: l => [l.x + l.w / 2, l.y + l.h], yaw: 0, rect: [-21, 21, -26, 2], h: 26, named: true, build: (m, tk) => buildAnnex(m, tk, 2) },
   folk_prompter: { at: l => [l.x + l.w / 2, l.y + l.h], yaw: 0, r: 8, h: 6, named: true, build: (m, tk) => buildPrompterBox(m, tk) },

@@ -4,7 +4,8 @@
 // и сами формы (костёр, W, постройки и вещи у костра), физика деталей (цепочки), фигуры (Sol, Старец, Лунный, жители —
 // и те, что по всему миру: фигура по таблице игры, вещь рисунком), сцена «житель», малый костёр W у края, деревья по породам
 // игры и ветер в них, Sol по референсам автора, поезд с машинистом и горящая мусорка с бесом,
-// руки W (каскад по настоящей механике, покой и пуск), распорядок фигур (условия, занятия жителей, Sol за солнцем),
+// руки W (каскад по настоящей механике, остановка и пуск, нож на пальце, у огня), распорядок фигур (условия, занятия
+// жителей, Sol за солнцем), места городка формами (этап 1а плана: крест, дом, церковь, театр, палатка, радио, врата, фонтан),
 // следы выросших построек на карте мира; и сборка листа:
 // без своих <html>/<head>/<body>, без чужих адресов. Сам кадр (WebGL) проверяется снимком:
 // node proto3d/shot.mjs. Run: node build.js --proto3d && node test/proto3d.mjs
@@ -27,7 +28,8 @@ const W = await import('../proto3d/world.js');                // мир проб
 const TR = await import('../proto3d/trees.js');
 const FR = await import('../src/world/folkResidents.js');     // таблица жителей игры: фигура и вещь каждого
 const WR = await import('../proto3d/wrecks.js');
-const LF = await import('../proto3d/life.js');                 // распорядок фигур: чистые правила, без браузера
+const LF = await import('../proto3d/life.js');
+const TWN = await import('../proto3d/town.js');                // места городка формами (этап 1 плана моделирования)                 // распорядок фигур: чистые правила, без браузера
 const GWIND = await import('../src/world/wind.js');            // ветер игры — проба качает им деревья
 const GFLORA = await import('../src/render/floraProps.js');   // гибкость пород
 const GCANON = await import('../src/sprites/locations/canon.js');   // буквы трафарета
@@ -376,7 +378,8 @@ test('постройки у костра крупнее рисунка и сто
   const L = id => W.locations.find(l => l.id === id), K = Object.fromEntries(MD.BUILDS.map(r => [r[0], r[2]]));
   eq([K.office, K.folk_beacon, K.ruins, K.library], [2, 3.4, 4, 2.4], 'во сколько раз (дом и Каланча подросли по слову автора «некоторые здания можно больше»):');
   ok(MD.BUILD_K >= 2, 'постройки эпох (рисунком в толщину) тоже крупнее');
-  eq(MD.GROW, { theater: 2.4, church: 3, radio: 4 }, 'постройки посёлка рисунком в толщину:'); ok(!('tent' in MD.GROW) && !('bus' in MD.GROW), 'палатка и автобус — не дома, не растут');
+  // театр, церковь и радио теперь стоят формами (town.js) — в тех же мерах, что были у рисунка в толщину; палатка — в меру рисунка
+  eq(MD.GROW, {}, 'постройки посёлка рисунком в толщину:'); eq(Object.fromEntries(TWN.TOWN_BUILDS.filter(r => ['theater', 'church', 'radio', 'tent'].includes(r[0])).map(r => [r[0], r[2]])), { church: 3, theater: 2.4, tent: 1, radio: 4 }, 'меры форм городка:'); ok(!('bus' in MD.GROW), 'автобус — не дом, не растёт');
   const feet = [];
   for (const [id, fn, k, [dx, dy], rects] of MD.BUILDS) {
     const l = L(id); ok(l, 'в мире нет места ' + id); eq(typeof fn, 'function');
@@ -876,6 +879,47 @@ test('распорядок подключён к кадру: фигурам ид
   ok(!/Math\.random|Date\.now|performance\.now|from '\.\.\/src/.test(lf), 'life.js берёт время, случай или модули игры');
   // новых слов нет: тексты жителей в игре — как были (распорядок их не трогает)
   ok(!/life\.js|folkLife|NPC_LIFE/.test(read('../src/world/folkResidents.js') + read('../src/content/folk_residents.js')), 'игра знает о распорядке пробы');
+});
+
+test('места городка формами, этап 1а: крест, дом с ящиком, церковь, театр, палатка, радиовышка, врата, фонтан — в мерах рисунков', () => {
+  const B = Object.fromEntries(TWN.TOWN_BUILDS.map(r => [r[0], r])), mk = id => B[id][1](new Mesh());
+  eq(Object.keys(B), ['cross', 'wake_house', 'house_mailbox', 'church', 'theater', 'tent', 'radio', 'gates', 'fountain'], 'что стоит формой:');
+  for (const id of Object.keys(B)) ok(W.locations.some(l => l.id === id), id + ': такого места в мире нет');
+  const M = Object.fromEntries(Object.keys(B).map(id => [id, mk(id)])), bb = Object.fromEntries(Object.keys(B).map(id => [id, bounds(M[id])]));
+  const vs = (m, f) => { let n = 0; for (let k = 0; k < m.p.length; k += 3) if (f(m.p[k], m.p[k + 1], m.p[k + 2])) n++; return n; };
+  // крест: столб 46, перекладина 27 — «слишком большой для могильного»; дом: стены 36, конёк 36, труба выше конька
+  near(bb.cross[3], 46.4, 0.1, 'крест, верх:'); ok(vs(M.cross, (x, y) => Math.abs(Math.abs(x) - 13.5) < 0.01 && y > 31 && y < 37) >= 8, 'перекладина креста не в двадцать семь');
+  ok(bb.wake_house[0] > -19.6 && bb.wake_house[1] < 19.6 && vs(M.wake_house, (x, y, z) => Math.abs(y - 36.5) < 0.6 && Math.abs(z + 13) < 1) >= 4, 'дом: конёк не на тридцати шести'); near(bb.wake_house[3], 43, 0.1, 'труба дома:');
+  near(bb.house_mailbox[3], 18.3, 0.05, 'ящик:');
+  // церковь: щипец обломан наискось (уцелел слева до 115), левый пинакль цел, правый сломан; крыши нет; портал и окно — насквозь
+  ok(bb.church[3] > 118 && bb.church[3] < 120, 'пинакль церкви: ' + bb.church[3]);
+  ok(vs(M.church, (x, y, z) => x > 6 && y > 96 && z > -4 && Math.abs(x) < 30) === 0 && vs(M.church, (x, y, z) => x < -1 && x > -8 && y > 110 && z > -4) > 0, 'щипец не обломан справа');
+  ok(vs(M.church, (x, y) => x > 39 && y > 96) === 0 && vs(M.church, (x, y) => x < -39 && y > 100) > 0, 'правый пинакль цел или левый сломан');
+  eq(vs(M.church, (x, y, z) => Math.abs(x) < 26 && z < -8 && z > -78 && y > 6), 0, 'над нефом что-то есть (крыши нет, зал пуст):');
+  eq(vs(M.church, (x, y, z) => Math.abs(x) < 5 && y > 1 && y < 19 && z > -3.01 && z < 0.01), 0, 'портал заложен:'); eq(vs(M.church, (x, y, z) => Math.abs(x) > 1.2 && Math.abs(x) < 9 && y > 50 && y < 60 && z > -3.01 && z < 0.01 && Math.abs(Math.abs(x) - 5.5) > 4.6), 0, 'окно заложено:');
+  // театр: шесть ярусов дугами, сцена кругом, четыре тени на сцене — ночью, плоские
+  near(bb.theater[3], 2.5 + 3 * 5 + 6 + 2.6, 0.5, 'гребень холма над верхним ярусом:');
+  { const m = M.theater, ids = new Set(); for (let k = 0; k < m.p.length / 3; k++) { const x = m.p[k * 3], y = m.p[k * 3 + 1], z = m.p[k * 3 + 2]; if (m.a[k * 4 + 1] === C.NIGHT && Math.hypot(x, z + 10) < 12 && y > 2.5 && y < 14) ids.add(m.a[k * 4 + 2]); } ok(ids.size >= 4, 'теней на сцене: ' + ids.size); }
+  // палатка: пять дуг, свес 39, конёк 51, длинная сторона открыта; радио: 125 до колпака, огонь наверху мигает
+  near(bb.tent[3], 51.35, 0.1, 'конёк палатки:'); eq(vs(M.tent, (x, y, z) => Math.abs(x) < 24 && y > 3 && y < 30 && z > -1 && z < 3), 0, 'палатка закрыта спереди (полог откинут к левой стойке):');
+  near(bb.radio[3], 133, 0.1, 'радио, громоотвод:'); ok(Math.abs(bb.radio[0] + 27) < 2 && Math.abs(bb.radio[1] - 27) < 2, 'растяжки радио: ' + [bb.radio[0], bb.radio[1]]);
+  const on = TWN.radioLight(new Mesh(), 10), off = TWN.radioLight(new Mesh(), 80);
+  ok(on.a.some((v, k) => k % 4 === 1 && v === C.CINNABAR) && on.a.some((v, k) => k % 4 === 3 && v === 2) && !off.a.some((v, k) => k % 4 === 1 && v === C.CINNABAR), 'огонь радио не мигает');
+  // врата: открыты всегда — между пилонами пройти можно; шары на пилонах; фонтан: чаша в двадцать, ангел без головы
+  near(bb.gates[3], 55.8, 0.1, 'шары на пилонах:'); eq(vs(M.gates, (x, y, z) => Math.abs(x) < 10 && y > 1 && y < 38 && Math.abs(z) < 2.5), 0, 'врата закрыты:');
+  near(bb.fountain[3], 30.6, 0.1, 'ангел — без головы, шея сколом:'); ok(vs(M.fountain, (x, y, z) => Math.abs(Math.hypot(x, z + 16) - 20) < 0.01) > 30, 'чаша фонтана не в двадцать');
+  // краски: тёплого в этих местах нет; киноварь — только там, где она в рисунке
+  for (const [id, m] of Object.entries(M)) { ok(!m.a.some((v, k) => k % 4 === 1 && v === C.CANDLE), id + ': свеча'); eq(m.a.some((v, k) => k % 4 === 1 && v === C.CINNABAR), ['church', 'theater', 'fountain'].includes(id), id + ', киноварь:'); }
+  // поляны выросших форм не налезают друг на друга (театр и радио разведены); Старец сидит внутри палатки
+  const rect = id => { const [, , k, [dx, dy], , c] = B[id], l = W.locations.find(q => q.id === id), gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy; return c ? [gx + c[0] * k, gx + c[1] * k, gy + c[2] * k, gy + c[3] * k] : null; };
+  const ids = Object.keys(B).filter(id => B[id][5]);
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) { const a = rect(ids[i]), b = rect(ids[j]); ok(!(a[0] < b[1] && b[0] < a[1] && a[2] < b[3] && b[2] < a[3]), ids[i] + ' и ' + ids[j] + ' въехали друг в друга'); }
+  const tl = W.locations.find(q => q.id === 'tent'), el = W.locations.find(q => q.npc === 'elder'), eg = FG.FIGURES.elder.at(el), dz = eg[1] - (tl.y + tl.h), dx = eg[0] - (tl.x + tl.w / 2);
+  ok(dz < -2 && dz > -26 && Math.abs(dx) < 28, 'Старец не внутри палатки: ' + [dx, dz]);
+  const mn = read('../proto3d/main.js');
+  ok(/of \[\.\.\.BUILDS, \.\.\.TOWN_BUILDS\]\) \{/.test(mn) && /if \(clear\) clears\.push\(/.test(mn) && /if \(inClear\(tr\.x, tr\.gy\)\)/.test(mn) && /radioLight\(m, tk\)/.test(mn), 'места городка не подключены к кадру');
+  // игра отдаёт пробе шаги плана набора — и только: поведение то же
+  const kit = read('../src/sprites/arch/kit.js'); ok(/P\.log = log;/.test(kit) && /export function tapPaint\(fn\) \{ TAP = fn; \}/.test(kit) && /if \(TAP\) TAP\(ctx, X0, Y0, P, o\);/.test(kit), 'набор не отдаёт шаги плана');
 });
 
 test('правила пробы по слову автора 11.12: растр по экрану и вещи объёмом — с порога; вещи к идущему не поворачиваются', () => {

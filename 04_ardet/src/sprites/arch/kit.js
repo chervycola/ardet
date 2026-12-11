@@ -390,6 +390,7 @@ export function plan(w, h) {
     if (!Q) cache.set(key, Q = replay(log, w, h, k, ox, oy));
     return Q;
   };
+  P.log = log;                                         // шаги плана — для пробы в объёме (proto3d): объём строится по ним
   return P;
 }
 // план в k раз крупнее: те же шаги, углы — по масштабу; фактура материала остаётся в точку
@@ -482,7 +483,11 @@ function rawPlan(w, h) {
 
 // ── краска: свет по соседям, фактура, износ ──
 // o: { seed, snow: 0..1, moss: 0..1, soot: [[x,y,w,h]], drips: [[x,y,len]], cracks: n, chip: 0..1, ao: 2 }
+// проба в объёме (proto3d) слушает, какие планы и где красятся: по ним она строит объём постройки. В игре не задано
+let TAP = null;
+export function tapPaint(fn) { TAP = fn; }
 export function paint(ctx, X0, Y0, P, o = {}) {
+  if (TAP) TAP(ctx, X0, Y0, P, o);
   if (ctx && ctx.__grand === true) {                  // крупно: план строится заново в k раз больше, краска — в точку
     const k = ctx.__k, [rx, ry] = ctx.__map(X0, Y0), [ox, oy] = ctx.__off(X0, Y0), S = v => Math.round(v * k);
     const o2 = { ...o, k, cracks: o.cracks ? Math.round(o.cracks * k) : 0,

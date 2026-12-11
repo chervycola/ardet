@@ -27,6 +27,7 @@ import { Mesh } from './mesh.js';
 import { fireStatic, fireLive, fireSparks, buildW, makeWSim, stepWSim, jugDrive, sitOf, balOf, SIT, BAL, buildBonePile, buildLog, buildSmallFire, BUILDS, BUILD_K, GROW, SHIFT } from './models.js';
 import { FIGURES, buildFolk, folkOn, folkYaw, folkStill } from './figures.js';
 import { buildTree, treeFoot, TREE_SMALL } from './trees.js';
+import { TOWN_BUILDS, radioLight } from './town.js';
 import { buildTrain, buildSteam, buildMachinist, trainPoint, TRAIN_K, TRAIN_CAB, TRAIN_STACK, TRAIN_FEET, buildDumpster, buildDumpsterLive, stepDemon, DUMP_FEET } from './wrecks.js';
 import { timeOf, condOf, folkLife, easeTo, turnTo, workPhase, wMode, demonWind } from './life.js';
 import { createRenderer, shadowMatrices, V3 } from './render.js';
@@ -89,6 +90,7 @@ let figs = [];                                           // фигуры мес�
 let trees = [0, 0, 0];                                   // деревьев формами: вблизи, вдали, граней
 let who = null;                                          // где в сцене встал тот, к кому пришли (сцена «житель»): к нему встаём лицом
 let windTk = -1;                                         // до какого шага мира ветер игры уже досчитан
+let solidLocs = W.locations;                             // чьи плоские рамки из игры ещё держат идущего: у мест, вставших формой, держат упоры формы
 const figMesh = new Mesh();
 
 // высота земли под точкой мира — по сетке, которую видит глаз
@@ -99,7 +101,7 @@ function groundY(x, y) {
 
 // стоит ли точка карты внутри упора (стена, ствол, фигура) — для выбора места, где встать
 function blockedAt(x, y, pad = 5) {
-  if (W.isBlocked(x - 6, y - 23, W.locations, null)) return true;
+  if (W.isBlocked(x - 6, y - 23, solidLocs, null)) return true;
   for (const b of blockers) {
     if (b.r !== undefined) { if (Math.hypot(x - b.x, (y - b.y) * ZS) < b.r + pad) return true; }
     else if (b.slab) { const dx = x - CX - b.X, dz = (y - CY) * ZS - b.Z, lx = dx * b.cr - dz * b.sr, lz = dx * b.sr + dz * b.cr, i = Math.floor(lx / b.k + b.w / 2); if (Math.abs(lz) <= b.half + pad && i >= 0 && i < b.w && b.cols[i] === 1) return true; }
@@ -132,7 +134,7 @@ async function loadScene(key, first = false) {
   S.busy = true; S.scene = key;
   const SC = sceneOf(key), whoId = SCENES[key] ? null : String(key).slice(4);
   CX = SC.cx; CY = SC.cy;
-  R.reset(); levels = []; targets = []; lights = []; blockers = []; live = null; figs = []; who = null; S.focus = null; closeLook();
+  R.reset(); levels = []; targets = []; lights = []; blockers = []; solidLocs = W.locations; live = null; figs = []; who = null; S.focus = null; closeLook();
   $('p3name').hidden = true; $('p3bLook').hidden = true;
   say('земля: высота по рельефу игры');
   await nextFrame();
@@ -236,14 +238,19 @@ async function loadScene(key, first = false) {
   }
   // у каждой вещи в объёме — своя привязка (tf): где стоит ось, во сколько раз крупнее рисунка, как повёрнута;
   // по ней ставятся её свет и взгляд на неё
-  for (const [id, fn, k, [dx, dy], rects] of BUILDS) {
+  // поляны: где форма встала крупнее своего рисунка, деревья и мелочь поля убираются (игра сажала их вокруг рисунка)
+  const clears = [], inClear = (x, y) => clears.some(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1), formed = new Set();
+  for (const [id, fn, k, [dx, dy], rects, clear] of [...BUILDS, ...TOWN_BUILDS]) {
     const l = loc(id), c = byId(id); if (!l || !c) continue;
     const gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy, p = at(gx, gy);
+    if (rects.length) formed.add(id);
+    if (clear) clears.push({ x0: gx + clear[0] * k, x1: gx + clear[1] * k, y0: gy + clear[2] * k / ZS, y1: gy + clear[3] * k / ZS });
     place(gx, gy, m => fn(m), k);
     hidden.add(c);
     c.tf = { k, rot: 0, X: p[0], Y: p[1], Z: p[2], half: 0, ax0: l.x + l.w / 2 }; c.model = true;
     for (const r of rects) if (r.length === 4) foot(gx, gy, k, r); else blockers.push({ x: gx + r[0] * k, y: gy + r[1] * k / ZS, r: r[2] * k });
     grow(c, k);
+    if (id === 'radio') figs.push({ p, yaw: 0, l, build: (m, tk) => { m.push().scale(k); radioLight(m, tk); m.pop(); } });   // красный огонь на верхушке мигает
     if (id === 'folk_beacon') {
       // смотритель на площадке — фигурой в свой рост (крой и работа — из таблицы жителей игры)
       const F = folkOn(id, l, 0);
@@ -325,17 +332,20 @@ async function loadScene(key, first = false) {
     let nNear = 0, nFar = 0;
     for (const c of cards) {
       const tr = c.thing.kind === 'дерево' ? c.thing.tree : null; if (!tr) continue;
+      if (inClear(tr.x, tr.gy)) { hidden.add(c); c.volOnly = true; continue; }
       const p = at(tr.x, tr.gy); tm.push().move(p[0], p[1], p[2]); buildTree(tm, tr, 1); tm.pop();
       hidden.add(c); nNear++;
       const r = treeFoot(tr); if (r) blockers.push({ x: tr.x, y: tr.gy, r, tree: true });      // ствол — упор
     }
     for (const tr of W.treesIn(L1.x0, L1.y0, L1.x1, L1.y1)) {
-      if (TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3])) continue;
+      if (TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3]) || inClear(tr.x, tr.gy)) continue;
       const p = at(tr.x, tr.gy); tm.push().move(p[0], p[1], p[2]); buildTree(tm, tr, 0); tm.pop(); nFar++;
     }
     if (tm.count) R.setModel('trees', tm.out());
     trees = [nNear, nFar, tm.count];
   }
+  for (const c of cards) { const T = c.thing; if (T.kind !== 'место' && T.kind !== 'дерево' && T.kind !== 'вещь жителя' && !hidden.has(c) && inClear(c.wx0 + c.w / 2, T.gy)) { hidden.add(c); c.volOnly = true; } }
+  solidLocs = W.locations.filter(q => !formed.has(q.id));                             // в портал церкви войти можно: плоская рамка места больше не держит
   if (statics.count) R.setModel('statics', statics.out());
   // Прочие места — рисунком, выдавленным в толщину: стоят неподвижно, к идущему не поворачиваются; постройки — крупнее
   // рисунка. В городке вещь стоит лицом на юг, как нарисована. За городком — лицом к городку: оттуда к ней идут
@@ -580,7 +590,7 @@ function step(dt) {
       }
       return false;
     };
-    const free = (x, y) => !W.isBlocked(x - 6, y - 23, W.locations, cur) && !ring(x, y) && (groundY(x, y) - h0) / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * ZS)) < 2.4;
+    const free = (x, y) => !W.isBlocked(x - 6, y - 23, solidLocs, cur) && !ring(x, y) && (groundY(x, y) - h0) / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * ZS)) < 2.4;
     if (free(nx, ny)) { S.x = nx; S.y = ny; }
     else if (free(nx, S.y)) { S.x = nx; S.vz *= 0.5; }
     else if (free(S.x, ny)) { S.y = ny; S.vx *= 0.5; }
