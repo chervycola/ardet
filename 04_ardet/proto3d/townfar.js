@@ -1,0 +1,396 @@
+// ═══════════════════════════════════════
+// МЕСТА ГОРОДКА В ОБЪЁМЕ · дальний круг и земля — этап 1б плана (weave/MODEL_PLAN_2026-12-11.md; слово автора 11.12:
+// «да, доделывай городок»). Формы собраны по рисункам игры (sprites/locations/canon.js, index.js), в их мерах:
+// единица — точка рисунка; оси — как в town.js (x вправо, y вверх, z к смотрящему; начало — середина низа места).
+// Что лежит в земле (кратер, пропасть, озеро, русло, подвал, лестница крипты), лежит в ней и здесь: в земле пробы под
+// формой вырезан проём (строка таблицы: holes), землю в нём даёт сама форма — от высоты земли по кромке (g) вниз.
+// Где по форме можно пройти ниже земли (чаша кратера, дно русла, ступени), у неё свой пол под ногами (floor).
+// Краски — канона; тёплого нет; киноварь — только там, где она в рисунке (вентиль, черта на табличке).
+// ═══════════════════════════════════════
+import { C } from './mesh.js';
+import { T, wall, hh, BONE, BONE_D, NIGHT, WOOD, IRON, RED_S } from './models.js';
+import { STONE, MOSS, RUST, SHADE, ball, courses, arc } from './town.js';
+
+const TAU = Math.PI * 2;
+// грань-земля: растром, как земля пробы (mesh.js: C.GROUND); номер 0 — без контура на стыке с землёй
+const G = (tone, more) => ({ tone, code: C.GROUND, emis: 0, ...more }), LINE = { tone: 1, code: C.BONE, emis: 0 };
+const lerp = (a, b, t) => a + (b - a) * t, sm = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+// нормаль грани (по Ньюэллу, без длины) и её середина
+const nrm = pts => { let nx = 0, ny = 0, nz = 0; for (let k = 0; k < pts.length; k++) { const u = pts[k], v = pts[(k + 1) % pts.length]; nx += (u[1] - v[1]) * (u[2] + v[2]); ny += (u[2] - v[2]) * (u[0] + v[0]); nz += (u[0] - v[0]) * (u[1] + v[1]); } return [nx, ny, nz]; };
+const mid = pts => pts.reduce((a, q) => [a[0] + q[0] / pts.length, a[1] + q[1] / pts.length, a[2] + q[2] / pts.length], [0, 0, 0]);
+// грань лицом к точке at; без at — лицом вверх (земля, вода). Обход подбирается сам
+export const face = (m, pts, ink, at) => { const n = nrm(pts), c = at ? mid(pts) : null, d = at ? n[0] * (at[0] - c[0]) + n[1] * (at[1] - c[1]) + n[2] * (at[2] - c[2]) : n[1]; return m.poly(d >= 0 ? pts : pts.slice().reverse(), ink); };
+// полоса между двумя замкнутыми контурами равной длины; ink — краска или функция номера звена
+export const band = (m, A, B, ink, at) => { for (let k = 0; k < A.length; k++) { const k2 = (k + 1) % A.length; face(m, [A[k], A[k2], B[k2], B[k]], typeof ink === 'function' ? ink(k) : ink, at); } };
+// овал на земле: n точек; y — число или функция (x, z, k)
+export const oval = (n, cx, cz, rx, rz, y = 0) => Array.from({ length: n }, (_, k) => { const u = k / n * TAU, x = cx + Math.sin(u) * rx, z = cz + Math.cos(u) * rz; return [x, typeof y === 'function' ? y(x, z, k) : y, z]; });
+// самая низкая земля по овалу — от неё меряется дно и вода
+const lowest = (g, cx, cz, rx, rz, n = 20) => Math.min(...oval(n, cx, cz, rx, rz, g).map(p => p[1]));
+// труба вдоль x: гладкая, один номер; r — число или функция номера пояса; skip(k, j) — какие клетки пропустить
+function pipeX(m, xs, cy, cz, r, n, ink, skip) {
+  const a = m.st8({ ...ink, id: ink.id ?? m.id() }), R = typeof r === 'function' ? r : () => r;
+  const rows = xs.map((x, j) => Array.from({ length: n + 1 }, (_, k) => { const an = k / n * TAU, rr = R(j); return m.vert(m.V(x, cy + Math.sin(an) * rr, cz + Math.cos(an) * rr), m.D(0, Math.sin(an), Math.cos(an)), a); }));
+  for (let j = 0; j < xs.length - 1; j++) for (let k = 0; k < n; k++) { if (skip && skip(k, j)) continue; const A = rows[j], B = rows[j + 1]; m.i.push(A[k], B[k], B[k + 1], A[k], B[k + 1], A[k + 1]); }
+}
+const discX = (m, x, cy, cz, r, n, ink, dir) => face(m, Array.from({ length: n }, (_, k) => [x, cy + Math.sin(k / n * TAU) * r, cz + Math.cos(k / n * TAU) * r]), ink, [x + dir * 50, cy, cz]);
+// упоры овала кругами вдоль длинной оси (в мерах формы): идущий в воду и в пропасть не заходит
+const ovalStops = (cx, cz, rx, rz) => [0, 0.3, -0.3, 0.56, -0.56, 0.78, -0.78].map(t => [cx + rx * t, cz, rz * Math.sqrt(1 - t * t) * 0.98]);
+
+// ── РЖАВЫЙ ТРУБОПРОВОД ── «Труба большого диаметра. Немецкая сталь. Этикетки содраны, уцелела одна… В боку — пробоина.
+// Края оплавлены внутрь. На бетоне рядом, мелом: дата, час, место. Под чертой — четыре версии, кто сделал. Все четыре
+// перечёркнуты. Пятая строка — пустая». Сцена «Вентиль»: красное колесо, приржавело. Меры — с рисунка: ось на тринадцати,
+// радиус шесть; швы сварки через двадцать; слева глухой фланец, справа переход на малую трубу; три бетонные опоры
+const PIPE = { CY: 13, R: 6 };
+export function buildPipeline(m) {
+  const { CY, R } = PIPE, N = 16, cuts = [-39, -22, -2, 18, 34];
+  for (let s = 0; s < 4; s++) {
+    const xs = []; for (let x = cuts[s]; x <= cuts[s + 1] + 1e-6; x += 2) xs.push(x);
+    // пробоина — в третьем звене, в боку к идущему, чуть выше оси
+    pipeX(m, xs, CY, 0, R, N, T(0.3 + (s & 1 ? 0.05 : 0)), s === 2 ? (k, j) => xs[j] >= 4 && xs[j] < 10 && (k === 0 || k === 1 || k === N - 1) : null);
+  }
+  pipeX(m, [-2, 18], CY, 0, R - 0.45, N, SHADE); for (const [x, d] of [[-2, 1], [18, -1]]) discX(m, x, CY, 0, R - 0.45, N, SHADE, d);   // нутро: темно
+  { const id = m.id(), o = T(0.6, { id }), P = (x, an, r) => [x, CY + Math.sin(an) * r, Math.cos(an) * r], a0 = -TAU / N, a1 = 2 * TAU / N, at = [7, CY + 2, 30];   // края оплавлены внутрь
+    face(m, [P(4, a1, R), P(10, a1, R), P(9.6, a1 - 0.14, R - 1.5), P(4.4, a1 - 0.14, R - 1.5)], o, at); face(m, [P(4, a0, R), P(10, a0, R), P(9.4, a0 + 0.12, R - 1.4), P(4.6, a0 + 0.12, R - 1.4)], o, at);
+    face(m, [P(4, a0, R), P(4, a1, R), P(4.7, a1 - 0.14, R - 1.5), P(4.7, a0 + 0.12, R - 1.4)], T(0.44, { id }), at); face(m, [P(10, a0, R), P(10, a1, R), P(9.3, a1 - 0.14, R - 1.5), P(9.3, a0 + 0.12, R - 1.4)], T(0.5, { id }), at);
+    for (const [x, an] of [[5.4, a1], [7.6, a0], [8.8, a1]]) m.tube([P(x, an, R - 0.2), P(x + 0.2, an + (an > 0 ? -0.2 : 0.16), R - 2.6)], 0.22, 3, o); }                              // капли стали — внутрь
+  for (const x of [-22, -2, 18]) pipeX(m, [x - 0.6, x + 0.6], CY, 0, R + 0.45, N, T(0.44));                                                 // швы сварки
+  pipeX(m, [-41, -39], CY, 0, 7.6, N, T(0.36)); discX(m, -41, CY, 0, 7.6, N, T(0.4), -1); discX(m, -39, CY, 0, 7.6, N, T(0.3), 1);            // глухой фланец
+  { const id = m.id(); for (let k = 0; k < 8; k++) { const an = (k + 0.5) / 8 * TAU, y = CY + Math.sin(an) * 6.6, z = Math.cos(an) * 6.6; m.box(-41.6, y - 0.45, z - 0.45, -41, y + 0.45, z + 0.45, T(0.2, { id })); } }   // болты
+  pipeX(m, [34, 41], CY, 0, j => (j ? 3 : R), N, T(0.24)); pipeX(m, [41, 45], CY, 0, 3, N, T(0.2)); discX(m, 45, CY, 0, 2.6, N, SHADE, 1); pipeX(m, [44.4, 45.2], CY, 0, 3.3, N, T(0.34));   // переход на малую
+  for (const cx of [-28, 0, 28]) { m.box(cx - 4, -6, -7.5, cx + 4, 9, 7.5, STONE(-0.04)); m.box(cx - 4.6, -6, -8.4, cx + 4.6, 2, 8.4, STONE(-0.12)); }   // бетонные опоры — ложементом
+  // уцелевшая этикетка и два клочка от содранных
+  { const lab = (x0, x1, an, hh2, ink) => { const r = R + 0.1, c = [0, CY + Math.sin(an) * r, Math.cos(an) * r], t = [0, Math.cos(an), -Math.sin(an)]; face(m, [[x0, c[1] - t[1] * hh2, c[2] - t[2] * hh2], [x1, c[1] - t[1] * hh2, c[2] - t[2] * hh2], [x1, c[1] + t[1] * hh2, c[2] + t[2] * hh2], [x0, c[1] + t[1] * hh2, c[2] + t[2] * hh2]], ink, [x0, c[1] + Math.sin(an) * 20, c[2] + Math.cos(an) * 20]); };
+    lab(-16, -10, 0.45, 2, { ...BONE_D, id: m.id() }); { const id = m.id(); lab(-15.2, -12.6, 0.52, 0.28, { ...NIGHT, id }); lab(-12, -10.8, 0.52, 0.28, { ...NIGHT, id }); lab(-15.2, -11.6, 0.36, 0.2, { ...NIGHT, id }); }
+    lab(-33, -31.4, 0.3, 0.9, T(0.56)); lab(24, 26.2, 0.7, 0.7, T(0.5)); }
+  // вентиль на трубе: шток, красное колесо — приржавело
+  m.box(-10.6, CY + R - 0.4, -0.6, -9.4, CY + R + 4.4, 0.6, IRON); m.box(-11.4, CY + R - 0.2, -1.4, -8.6, CY + R + 1, 1.4, T(0.22));
+  { const y = CY + R + 4.6, pts = Array.from({ length: 13 }, (_, k) => [-10 + Math.sin(k / 12 * TAU) * 3.6, y, Math.cos(k / 12 * TAU) * 3.6]); m.tube(pts, 0.5, 4, { ...RED_S, id: m.id() });
+    for (let k = 0; k < 3; k++) { const an = k / 3 * TAU + 0.4; m.tube([[-10, y, 0], [-10 + Math.sin(an) * 3.4, y, Math.cos(an) * 3.4]], 0.3, 3, IRON); } }
+  // бетон рядом, наклонён к идущему: мелом — три строки, черта, четыре версии (все перечёркнуты), пятая пустая
+  m.push().move(5, 2.4, 13.5).rotX(0.5); m.box(-15, 0, -5.5, 15, 3, 5.5, STONE(0.04));
+  { const id = m.id(), ch = { ...BONE, id }, y = 3.03, row = (z, x0, n, w = 1.3) => { for (let k = 0; k < n; k++) if (hh(k, z * 10, 5) > 0.12) m.box(x0 + k * (w + 0.5), y, z - 0.22, x0 + k * (w + 0.5) + w, y + 0.03, z + 0.22, ch); };
+    row(-4.4, -12, 7); row(-3.4, -12, 4); row(-2.4, -12, 11);                                    // дата, час, место
+    m.box(-13, y, -1.75, 8, y + 0.03, -1.55, ch);                                                // черта
+    for (let k = 0; k < 5; k++) { const z = -0.7 + k * 1.15; m.box(-13.4, y, z - 0.2, -12.9, y + 0.03, z + 0.2, ch); if (k < 4) { row(z, -12, 5 + (k * 3) % 4, 1.5); m.box(-12.4, y + 0.03, z - 0.07, -1 + (k * 3) % 4 * 2, y + 0.06, z + 0.07, ch); } } }   // версии — перечёркнуты; пятая — пусто
+  m.pop();
+  return m;
+}
+
+// ── КРАТЕР ── «Монета расплавила песок… Жар сплавил стороны в одну поверхность. Ни орла, ни решки — гладкий диск…
+// В центре — мох. Гуще всего там, где было горячее всего». Чаша в песке: вал по кромке, склоны, дно спеклось в стекло —
+// блик полосой, трещины лучами; в середине монета плашмя, вокруг мох. На карте чаша овалом (карта сжимает глубину),
+// здесь — круглая (п). Вал поднят над землёй, дно — ниже земли: в чашу можно сойти
+const CR = { Z: -20, R0: 19.5, RC: 15, RI: 14, RF: 8.5, RIM: 2.6, DEEP: 5.5 };
+// высота чаши (в мерах формы, от её начала); g — земля под формой; за подошвой вала — undefined: там земля
+export function craterY(x, z, g) {
+  const dz = z - CR.Z, r = Math.hypot(x, dz); if (r >= CR.R0) return undefined;
+  const ux = r > 1e-6 ? x / r : 1, uz = r > 1e-6 ? dz / r : 0, at = q => g(ux * q, CR.Z + uz * q);
+  const floor = (g.crFloor ??= lowest(g, 0, CR.Z, CR.RC, CR.RC) - CR.DEEP), crest = at(CR.RC) + CR.RIM;
+  if (r >= CR.RC) return lerp(crest, at(CR.R0), sm((r - CR.RC) / (CR.R0 - CR.RC)));
+  if (r >= CR.RI) return crest;
+  if (r >= CR.RF) return lerp(crest, floor, sm((CR.RI - r) / (CR.RI - CR.RF)));
+  return floor;
+}
+export function buildCrater(m, g) {
+  const N = 32, Y = (x, z) => craterY(x, z, g), t0 = g.tone ?? 0.34;                                 // песок спёкся: вал светлее земли, склон чаши темнее
+  const rings = [[CR.R0 + 0.6, t0, (x, z) => g(x, z) - 0.5], [CR.R0 - 0.01, t0], [17.2, t0 + 0.06], [CR.RC, t0 + 0.14], [CR.RI, t0 + 0.24], [12.6, t0 - 0.02], [11.2, t0 - 0.08], [9.8, t0 - 0.13], [CR.RF, t0 - 0.18]];
+  let A = null; const ids = [0, m.id(), m.id()];
+  for (let j = 0; j < rings.length; j++) { const [r, tone, yf] = rings[j], B = oval(N, 0, CR.Z, r, r, yf || Y);
+    if (A) band(m, A, B, G(tone, { id: ids[j <= 3 ? 0 : j === 4 ? 1 : 2] })); A = B; }
+  const fl = craterY(0, CR.Z, g), gid = m.id();
+  face(m, oval(N, 0, CR.Z, CR.RF, CR.RF, fl), G(0.1, { id: gid }));                                  // дно — стекло
+  m.push().move(0, fl, CR.Z);
+  { const id = gid; for (let k = 0; k < 7; k++) { const u = k / 7 * TAU + 0.3, c = Math.cos(u), s = Math.sin(u); face(m, [[c * 3.8 - s * 0.12, 0.03, s * 3.8 + c * 0.12], [c * 6.6 - s * 0.05, 0.03, s * 6.6 + c * 0.05], [c * 6.6 + s * 0.05, 0.03, s * 6.6 - c * 0.05], [c * 3.8 + s * 0.12, 0.03, s * 3.8 - c * 0.12]], { ...SHADE, id }); } }   // трещины лучами
+  { const id = gid; for (let k = 0; k < 8; k++) { const x = -5.6 + k * 1.1, z = -2.4 + k * 0.32; m.box(x, 0.03, z - (k > 1 && k < 6 ? 0.3 : 0.14), x + 1.1, 0.06, z + (k > 1 && k < 6 ? 0.3 : 0.14), { ...LINE, id }); } for (const [dx, dz] of [[-4.4, 1.6], [5.2, -1.6], [3, 2.4]]) m.box(dx, 0.03, dz, dx + 0.4, 0.06, dz + 0.4, { ...LINE, id }); }   // блик полосой, искры неба
+  { const id = gid; for (let k = 0; k < 46; k++) { const u = hh(k, 1, 3) * TAU, d = 1.9 + Math.pow(hh(k, 1, 5), 1.6) * 3.6, w = d < 3 ? 0.55 : 0.4, x = Math.cos(u) * d, z = Math.sin(u) * d; m.box(x - w, 0.03, z - w, x + w, d < 3 ? 0.5 : 0.25, z + w, G(d < 3 ? 0.42 : 0.3, { id })); } }   // мох — к монете гуще
+  m.lathe([[1.9, 0], [1.9, 0.34]], 14, { smooth: true, ...T(0.46) }); m.poly(m.ring(14, 0.34, 1.9), { ...LINE, id: m.id() });   // монета: гладкий диск — ни орла, ни решки
+  m.pop();
+  return m;
+}
+
+// ── ПРОПАСТЬ ── «Дыра в земле шириной с уставной окоп на отделение. Края обвалились — но обвал слишком ровный, будто
+// копали изнутри. Из темноты тянет: сырость, казённая каша, хлорка…» Овал, как на карте (окоп длинен); стенки вниз
+// пластами, каждый темнее, дно — ночь; по кромке камни обвала — через равный шаг
+const PIT = { Z: -15, RX: 22, RZ: 12, DEEP: 46 };
+export function buildPit(m, g) {
+  const { Z, RX, RZ, DEEP } = PIT, N = 28, at = [0, -DEEP / 2, Z];
+  const rim = oval(N, 0, Z, RX * 1.012, RZ * 1.012, (x, z) => g(x, z) - 0.05), y0 = Math.min(...rim.map(p => p[1]));
+  let A = rim;
+  for (const [f, d, tone] of [[0.975, -2.6, 0.4], [0.955, -7, 0.3], [0.94, -14, 0.2], [0.93, -25, 0.11], [0.93, -DEEP, 0.045]]) { const B = oval(N, 0, Z, RX * f, RZ * f, y0 + d), id = m.id(); band(m, A, B, k => T(tone + (hh(k, d, 7) - 0.5) * 0.05, { id }), at); A = B; }
+  m.poly(A, SHADE);                                                                                 // дно: ночь
+  { const id = m.id(); for (let k = 0; k < 16; k++) { const u = (k + 0.5) / 16 * TAU, x = Math.sin(u) * RX * 1.09, z = Z + Math.cos(u) * RZ * 1.14, y = g(x, z); m.push().move(x, y - 0.3, z).rotY(u); m.box(-1.3, 0, -0.8, 1.3, 1.5, 0.8, STONE(k & 1 ? -0.06 : 0.04)); m.pop();
+    const xi = Math.sin(u + 0.2) * RX * 0.95, zi = Z + Math.cos(u + 0.2) * RZ * 0.95; m.box(xi - 0.7, y0 - 7.6, zi - 0.5, xi + 0.7, y0 - 6.8, zi + 0.5, T(0.36, { id })); } }   // обвал — слишком ровный: камень через равный шаг, и на уступе под каждым — такой же
+  return m;
+}
+
+// ── ТОКСИЧНОЕ ОЗЕРО ── «Неподвижная зелёная поверхность химического супа. На берегу скелеты рыб… На столбе у воды
+// табличка: „ВОДОЁМ ЗАРЫБЛЕН. ЛОВ ЗАПРЕЩЁН“». Контур — как в рисунке (lkE); вода лежит ниже земли: берег спускается
+// к ней от высоты земли; гладь стоит — блики длинными строками, корка у воды белёсая; на иле — скелеты головами к воде;
+// столб с табличкой — в мелкой воде: рыба под киноварной чертой
+const LK = { CX: 1, CZ: -30, RX: 46, RZ: 26, HOLE: 1.14 };
+const lkK = a => 1 + 0.05 * Math.sin(a * 3 + 0.4) + 0.03 * Math.sin(a * 5 + 2) + 0.02 * Math.sin(a * 9 + 1);
+const lkP = (a, e) => [LK.CX + Math.cos(a) * LK.RX * e * lkK(a), LK.CZ + Math.sin(a) * LK.RZ * e * lkK(a)];
+export function buildLake(m, g) {
+  const N = 40, A = k => k / N * TAU, ell = (f, dy) => Array.from({ length: N }, (_, k) => { const x = LK.CX + Math.cos(A(k)) * LK.RX * f, z = LK.CZ + Math.sin(A(k)) * LK.RZ * f; return [x, g(x, z) + dy, z]; });
+  const blob = (e, y) => Array.from({ length: N }, (_, k) => { const [x, z] = lkP(A(k), e); return [x, y, z]; });
+  const wl = Math.min(...blob(1.02, 0).map(p => g(p[0], p[2]))) - 1.4;                              // гладь — ниже самого низкого берега
+  const S = ell(LK.HOLE + 0.06, -0.6), H = ell(LK.HOLE, 0.03), M = blob(1.06, wl + 0.8), W1 = blob(1.0, wl + 0.1), W0 = blob(0.992, wl), W2 = blob(0.86, wl), W3 = blob(0.5, wl);
+  const mud = m.id(), wat = m.id();
+  const t0 = g.tone ?? 0.27;
+  band(m, S, H, G(t0, { id: 0 })); band(m, H, M, k => G(t0 - 0.03 + (hh(k >> 1, 3, 191) - 0.5) * 0.05, { id: 0 })); band(m, M, W1, k => G(t0 - 0.1 + (hh(k, 5, 193) < 0.3 ? 0.05 : 0), { id: mud }));   // берег: к воде — сырой ил
+  band(m, W1, W0, k => (hh(k, 1, 197) < 0.7 ? G(0.7, { id: mud }) : G(t0 - 0.1, { id: mud })));     // корка у воды — белёсая, с прорехами
+  band(m, W0, W2, k => G(hh(k >> 1, 2, 196) < 0.25 ? 0.16 : 0.13, { id: wat })); band(m, W2, W3, G(0.08, { id: wat })); face(m, W3, G(0.05, { id: wat }));   // у берега светлее, глубь темна
+  const inE = (x, z) => { const a = Math.atan2(z - LK.CZ, x - LK.CX); return Math.hypot((x - LK.CX) / LK.RX, (z - LK.CZ) / LK.RZ) / lkK(a); };
+  { const id = m.id(); for (let k = 0; k < 13; k++) { const x = LK.CX - 34 + hh(k, 1, 194) * 56, z = LK.CZ - 19 + k * 3.1, L = 7 + hh(k, 2, 194) * 9; if (inE(x, z) < 0.78 && inE(x + L, z) < 0.78) m.box(x, wl + 0.02, z - 0.12, x + L, wl + 0.05, z + 0.12, { ...LINE, id: wat }); } }   // блики — строками, длинно: гладь не рябит
+  { const id = m.id(); for (let k = 0; k < 26; k++) { const [x, z] = lkP(hh(k, 3, 199) * TAU, 0.86 + hh(k, 4, 201) * 0.08); m.box(x - 0.6, wl + 0.02, z - 0.3, x + 0.6, wl + 0.05, z + 0.3, G(0.5, { id: wat })); } }   // пена у берега — тусклыми клочьями
+  { const id = m.id(); for (let s = 0; s < 3; s++) { const ox = LK.CX - 22 + s * 20, oz = LK.CZ - 6 + (s % 2) * 9, R0 = 4 + s * 1.5; let p0 = null;                  // нефть разводами
+      for (let k = 0; k <= 16; k++) { const u = k / 16 * TAU * 0.8 + s * 1.3, rr = R0 + k * 0.14, p = [ox + Math.cos(u) * rr * 1.6, oz + Math.sin(u) * rr * 0.6]; if (p0 && inE(p[0], p[1]) < 0.8) face(m, [[p0[0], wl + 0.03, p0[1] - 0.14], [p[0], wl + 0.03, p[1] - 0.14], [p[0], wl + 0.03, p[1] + 0.14], [p0[0], wl + 0.03, p0[1] + 0.14]], G(0.3, { id: wat })); p0 = p; } } }
+  // скелеты на берегу — головами к воде: хребет, рёбра, череп, хвост вилкой
+  for (const a of [2.5, 1.9, 1.2, 0.35, -0.5, 3.6]) { const [hx, hz] = lkP(a, 1.012), [tx, tz] = lkP(a, 1.1), id = m.id(), o = { ...BONE, id };
+    m.push().move(hx, wl + 0.36, hz).rotY(-Math.atan2(tz - hz, tx - hx)).rotZ(0.1); m.box(0, 0, -0.16, 5.6, 0.3, 0.16, o); for (const x of [1.6, 2.8, 4]) m.box(x - 0.15, 0, -1, x + 0.15, 0.25, 1, o);
+    m.box(-1.3, 0, -0.55, 0, 0.7, 0.55, o); m.box(-1, 0.25, 0.56, -0.6, 0.5, 0.6, NIGHT); m.box(5.6, 0, 0.1, 6.7, 0.25, 0.9, o); m.box(5.6, 0, -0.9, 6.7, 0.25, -0.1, o); m.pop(); }
+  // столб у воды: в мелкой воде; табличка — рыба под чертой, строки
+  { const x = 34, z = -11; m.box(x - 1, wl - 2, z - 1, x + 1, wl + 12.5, z + 1, WOOD); m.box(x - 8, wl + 12, z + 0.4, x + 7, wl + 20, z + 1.1, T(0.2)); m.box(x - 7.5, wl + 12.5, z + 1.1, x + 6.5, wl + 19.5, z + 1.18, { ...BONE_D, tone: 0.8, id: m.id() });
+    const f = z + 1.18, id = m.id(), n = { ...SHADE, id }; m.box(x - 6, wl + 14.6, f, x - 2, wl + 16.6, f + 0.06, n); m.box(x - 7, wl + 15.1, f, x - 6, wl + 16.1, f + 0.06, n); m.box(x - 2, wl + 15.6, f, x - 1.2, wl + 16.2, f + 0.06, n);   // рыба
+    { const rid = m.id(); for (let k = 0; k < 6; k++) m.box(x - 7 + k, wl + 13.6 + k, f + 0.06, x - 6 + k, wl + 14.6 + k, f + 0.12, { ...RED_S, id: rid }); }                                                                                              // черта
+    { const lid = m.id(); for (let k = 0; k < 5; k++) { if (hh(k, 1, 205) < 0.8) m.box(x + k, wl + 17.4, f, x + k + 0.7, wl + 18, f + 0.06, T(0.2, { id: lid })); if (hh(k, 2, 207) < 0.7) m.box(x + k, wl + 15.4, f, x + k + 0.7, wl + 16, f + 0.06, T(0.2, { id: lid })); } }
+    face(m, oval(10, x, z, 3.4, 1.7, wl + 0.03), G(0.22, { id: wat })); }                                                                                                                                                            // кольцо мути у основания
+  return m;
+}
+
+// ── РАВНИНА ЛУННОГО ── «Выжженная равнина. Чёрный песок… зерно к зерну одного размера, как просеянный. На песке —
+// борозды. Ветра здесь нет. Борозды — от того, что песок когда-то пытался двигаться и перестал». Пятно чёрного песка
+// с неровной кромкой лежит по земле, как она идёт; борозды — застывшими волнами, гребень ловит свет
+const NP = { CX: 0, CZ: -48, RX: 32, RZ: 50 };
+const npK = a => 1 + 0.12 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 7);
+const npD = (x, z) => Math.hypot((x - NP.CX) / NP.RX, (z - NP.CZ) / NP.RZ) / npK(Math.atan2(z - NP.CZ, x - NP.CX));
+export function buildPlain(m, g) {
+  const N = 48, sand = { tone: 0.02, code: C.NIGHT, emis: 0, id: m.id() };
+  const ring = (e, dy) => Array.from({ length: N }, (_, k) => { const a = k / N * TAU, x = NP.CX + Math.cos(a) * NP.RX * e * npK(a), z = NP.CZ + Math.sin(a) * NP.RZ * e * npK(a); return [x, g(x, z) + dy, z]; });
+  let A = ring(1.05, -0.4);
+  for (const e of [0.98, 0.88, 0.74, 0.58, 0.42, 0.26, 0.12]) { const B = ring(e, 0.45); band(m, A, B, sand); A = B; }
+  face(m, A, sand);
+  { const id = m.id(); for (let k = 0; k < 9; k++) { const bz = 14 + k * 9.5 - 100, ph = hh(k, 5, 7) * 6, amp = 1.2 + hh(k, 5, 9) * 1.5; let p0 = null;                       // борозды
+      for (let x = -28; x <= 28; x += 2) { const z = bz + Math.sin((x + 30) * 0.11 + ph) * amp + x * x * 0.002, ok = npD(x, z) < 0.9 && hh(x, k, 11) >= 0.08, p = ok ? [x, g(x, z) + 0.62, z] : null;
+        if (p && p0) { face(m, [[p0[0], p0[1], p0[2] - 0.3], [p[0], p[1], p[2] - 0.3], [p[0], p[1], p[2] + 0.3], [p0[0], p0[1], p0[2] + 0.3]], G(0.34, { id: sand.id })); } p0 = p; } } }
+  return m;
+}
+
+// ── ВЫСОХШЕЕ РУСЛО ── «Река ушла. Оставила трещины, ракушки, велосипедное колесо. На берегу — щит: „КУПАНИЕ ЗАПРЕЩЕНО.
+// ГЛУБИНА 4 м“. Буква „м“ закрашена в тон щита. На дне — лужа глубиной четыре сантиметра». Рисунка русла в игре нет
+// (только лужа по земле): ложбина собрана по словам осмотра (нов.) — длинная, пологая, глина в трещинах; в неё можно сойти
+const RB = { Z: -15, RX: 27, RZ: 10, DEEP: 3.4, FLAT: 0.55 };
+export function riverY(x, z, g) {
+  const e = Math.hypot(x / RB.RX, (z - RB.Z) / RB.RZ); if (e >= 1) return undefined;
+  const a = Math.atan2((z - RB.Z) / RB.RZ, x / RB.RX), edge = g(Math.cos(a) * RB.RX, RB.Z + Math.sin(a) * RB.RZ), floor = (g.rbFloor ??= lowest(g, 0, RB.Z, RB.RX, RB.RZ) - RB.DEEP);
+  return e <= RB.FLAT ? floor : lerp(floor, edge, sm((e - RB.FLAT) / (1 - RB.FLAT)));
+}
+export function buildRiverbed(m, g) {
+  const N = 36, Y = (x, z) => riverY(x, z, g), ov = (f, y) => oval(N, 0, RB.Z, RB.RX * f, RB.RZ * f, y), bank = m.id(), clay = m.id();
+  let A = ov(1.07, (x, z) => g(x, z) - 0.5); const t0 = g.tone ?? 0.34;
+  for (const [f, dt, id] of [[0.999, 0, 0], [0.86, -0.02, 0], [0.7, -0.07, bank], [RB.FLAT, -0.03, bank]]) { const B = ov(f, Y); band(m, A, B, G(t0 + dt, { id })); A = B; }
+  const fl = riverY(0, RB.Z, g); face(m, A, G(t0 + 0.1, { id: clay }));                                // дно: глина, светлее земли
+  m.push().move(0, fl, RB.Z);
+  { const id = m.id(), ln = (x0, z0, x1, z1) => { const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, px = -dz / l * 0.1, pz = dx / l * 0.1; face(m, [[x0 - px, 0.03, z0 - pz], [x1 - px, 0.03, z1 - pz], [x1 + px, 0.03, z1 + pz], [x0 + px, 0.03, z0 + pz]], { ...SHADE, id: clay }); };   // трещины — плитами
+    const P = (i, j) => [-13 + i * 3.4 + (hh(i, j, 21) - 0.5) * 1.8 + (j & 1) * 1.6, -4.2 + j * 2.1 + (hh(i, j, 23) - 0.5) * 1.1];
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 9; i++) { const p = P(i, j); if (Math.hypot(p[0] / (RB.RX * RB.FLAT), p[1] / (RB.RZ * RB.FLAT)) > 0.86) continue; if (i < 8) { const q = P(i + 1, j); if (Math.hypot(q[0] / (RB.RX * RB.FLAT), q[1] / (RB.RZ * RB.FLAT)) <= 0.92) ln(p[0], p[1], q[0], q[1]); } if (j < 4 && hh(i, j, 25) < 0.7) { const q = P(i, j + 1); if (Math.hypot(q[0] / (RB.RX * RB.FLAT), q[1] / (RB.RZ * RB.FLAT)) <= 0.92) ln(p[0], p[1], q[0], q[1]); } } }
+  face(m, oval(14, -5, 0.6, 4.6, 1.7, 0.04), G(0.06, { id: m.id() })); { const id = m.id(); for (const [x, w] of [[-7.4, 2.2], [-4.6, 1.2]]) m.box(x, 0.05, 0.3, x + w, 0.07, 0.5, { ...BONE_D, id }); }   // лужа: четыре сантиметра; небо в ней — строкой
+  { const id = m.id(); for (let k = 0; k < 9; k++) { const x = -11 + hh(k, 1, 31) * 22, z = -3.6 + hh(k, 2, 33) * 7; m.push().move(x, 0, z).rotY(hh(k, 3, 35) * 6); m.taper(-0.5, -0.35, 0.5, 0.35, 0, -0.15, -0.1, 0.15, 0.1, 0.4, { ...BONE, id }); m.pop(); } }   // ракушки
+  // велосипедное колесо: наполовину в глине, набок
+  m.push().move(9.5, 0.5, -1.4).rotY(0.5).rotX(1.15); { const o = T(0.2, { id: m.id() }), R = 3.6; m.tube(Array.from({ length: 17 }, (_, k) => [Math.cos(k / 16 * TAU) * R, Math.sin(k / 16 * TAU) * R, 0]), 0.3, 4, o);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; m.tube([[0, 0, 0], [Math.cos(a) * R, Math.sin(a) * R, 0]], 0.07, 3, T(0.5, { id: o.id })); } m.box(-0.4, -0.4, -0.5, 0.4, 0.4, 0.5, IRON); } m.pop();
+  m.pop();
+  // щит на берегу (на северном, лицом к идущему с юга): две строки; «м» закрашена в тон щита — видно только пятно
+  { const x = -15, z = RB.Z - RB.RZ - 3, y = g(x, z); for (const px of [x - 6, x + 6]) m.box(px - 0.5, y - 1, z - 0.5, px + 0.5, y + 13, z + 0.5, WOOD);
+    m.box(x - 9, y + 7, z + 0.5, x + 9, y + 15, z + 1, T(0.26)); const f = z + 1, bd = { ...BONE_D, tone: 0.78, id: m.id() }; m.box(x - 8.5, y + 7.5, f, x + 8.5, y + 14.5, f + 0.08, bd);
+    const id = m.id(); for (let k = 0; k < 15; k++) if (k !== 7) m.box(x - 7.6 + k, y + 11.6, f + 0.08, x - 6.9 + k, y + 13.4, f + 0.14, { ...NIGHT, id });
+    for (let k = 0; k < 9; k++) if (k !== 7) m.box(x - 7.6 + k, y + 8.6, f + 0.08, x - 6.9 + k, y + 10.4, f + 0.14, { ...NIGHT, id });
+    m.box(x + 2.2, y + 8.4, f + 0.08, x + 3.9, y + 10.6, f + 0.15, { ...BONE_D, tone: 0.7, id: m.id() }); }                                              // закрашено в тон щита
+  return m;
+}
+
+// ── ЗАТОПЛЕННЫЙ ПОДВАЛ ── «Бетонный спуск в темноту. Вода стоит по пояс. На стене — граффити: „Iä! Iä! Shub—“.
+// Надпись обрывается. Углов в подвале — пять». Дом над подвалом сошёл — подвал открыт: плита по кромке, проём в пять
+// углов (пятый — к идущему с юга). Задняя стена в опалубке, по ней марш вниз слева направо, перила ржавые, у воды
+// оборваны; нижние ступени под водой. В дальнем правом углу — дверь из досок, по пояс в воде, над ней карандашом.
+// Меры — с рисунка: кромка — вершины BS.P, вода — на четырнадцать ниже кромки, ступень — три на два.
+// По маршу можно сойти до воды (п): в игре спуск — словами сцены
+const BS = { P: [[-17, -35], [17, -35], [21, -20], [0, -7], [-21, -20]], C: [0, -23.4], WL: -14, RIM: 0.8, BOT: -27, SZ: -30.4 };
+export function basementY(x, z) {
+  if (z < -35 || z > BS.SZ || x < -17 || x > 6) return undefined;
+  return x < -14 ? -0.5 : Math.max(BS.WL + 0.9, -(1 + (x + 14) * 2 / 3));
+}
+export function buildBasement(m, g) {
+  const { P, C: cc, WL, RIM, BOT } = BS, at = [cc[0], WL, cc[1]], n = P.length, Q = P.map(([x, z]) => [cc[0] + (x - cc[0]) * 1.3, cc[1] + (z - cc[1]) * 1.3]);
+  // стены: задняя — рядами опалубки, к низу темнее; левая в тени, правая к свету; две ближние сходятся пятым углом
+  for (let e = 0; e < n; e++) { const a = P[e], b = P[(e + 1) % n], base = e === 0 ? 0.5 : e === 1 ? 0.56 : e === 4 ? 0.34 : 0.42;
+    for (let y = RIM, j = 0; y > BOT; y -= 4, j++) { const y1 = Math.max(BOT, y - 4), dk = Math.min(0.3, j * 0.045) + (j & 1 ? 0.04 : 0); face(m, [[a[0], y, a[1]], [b[0], y, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], T(base - dk, { id: 30 + e * 8 + (j >> 1) }), at); } }
+  face(m, P.map(([x, z]) => [x, WL, z]), G(0.045, { id: m.id() }));                                  // вода стоит — без ряби
+  // плита по кромке: верх, наружная грань вниз под землю; у ближнего правого края угол отбит — арматура
+  { const id = m.id(), mid2 = [cc[0], RIM + 40, cc[1]];
+    for (let e = 0; e < n; e++) { const a = P[e], b = P[(e + 1) % n], A = Q[e], B = Q[(e + 1) % n];
+      face(m, [[a[0], RIM, a[1]], [b[0], RIM, b[1]], [B[0], RIM, B[1]], [A[0], RIM, A[1]]], T(e === 0 ? 0.66 : 0.6, { id }));
+      face(m, [[A[0], RIM, A[1]], [B[0], RIM, B[1]], [B[0], -7, B[1]], [A[0], -7, A[1]]], T(0.4, { id: id }), [A[0] * 3 - cc[0] * 2, 0, A[1] * 3 - cc[1] * 2]); }
+    void mid2; }
+  { const id = m.id(); for (let k = 0; k < 22; k++) { const e = k % n, t = hh(k, 1, 537), w = 0.25 + hh(k, 2, 539) * 0.5, a = P[e], b = P[(e + 1) % n], A = Q[e], B = Q[(e + 1) % n], x = lerp(lerp(a[0], b[0], t), lerp(A[0], B[0], t), w), z = lerp(lerp(a[1], b[1], t), lerp(A[1], B[1], t), w); m.box(x - 0.4, RIM, z - 0.4, x + 0.4, RIM + 0.06, z + 0.4, k % 3 === 0 ? { ...MOSS, id } : k % 3 === 1 ? { ...BONE_D, id } : T(0.36, { id })); } }   // соль, мох
+  m.box(9.5, RIM, -15, 13.5, RIM + 0.1, -12, T(0.16, { id: m.id() })); { const id = m.id(); for (const [x, z, h] of [[10.5, -14, 3.4], [12.4, -13, 4.6], [11.4, -12.6, 2.6]]) m.tube([[x, RIM, z], [x + 0.5, RIM + h * 0.6, z + 0.3], [x + 0.1, RIM + h, z + 0.8]], 0.13, 3, { ...RUST, id }); }   // угол отбит: земля, арматура
+  // марш вдоль задней стены: площадка, девять ступеней — ребро к свету, косоур в тени; низ — под водой
+  m.box(-17, -6, -35, -14, -0.5, BS.SZ, T(0.5)); m.box(-17, -0.5, -35, -14, -0.42, BS.SZ, T(0.74));
+  for (let k = 0; k < 9; k++) { const x = -14 + 3 * k, y = -(1 + 2 * k); m.box(x, y - 6, -35, x + 3, y, BS.SZ, T(0.32, { id: 90 + k })); m.box(x, y, -35, x + 3, y + 0.08, BS.SZ, T(0.74, { id: 100 + k })); }
+  // перила: ржавая труба, стойки через ступень; у воды оборваны — конец висит
+  { const rail = []; for (let k = 0; k <= 5; k++) rail.push([-14 + 3 * k, -(1 + 2 * k) + 7.4, BS.SZ + 0.3]); m.tube([[-16.6, 7, BS.SZ + 0.3], ...rail], 0.3, 4, RUST); m.tube([rail[5], [2.2, -5, BS.SZ + 0.5], [2.6, -8.2, BS.SZ + 0.9]], 0.26, 3, T(0.3));
+    for (const k of [0, 2, 4]) m.tube([[-13.6 + 3 * k, -(1 + 2 * k), BS.SZ + 0.3], [-13.6 + 3 * k, -(1 + 2 * k) + 7.3, BS.SZ + 0.3]], 0.24, 3, RUST); m.tube([[-16.6, -0.4, BS.SZ + 0.3], [-16.6, 7, BS.SZ + 0.3]], 0.24, 3, RUST); }
+  // задняя стена: мокрая полоса над водой, соль выше — вода была выше; надпись пеплом — два всплеска и строка в четыре знака, оборвана
+  { const z = -34.94, id = m.id(); m.box(-13, WL, -35, 17, WL + 1.6, z, T(0.12, { id })); for (let x = -12; x < 17; x += 1) if (hh(x, 9, 533) < 0.6) m.box(x, -9, -35, x + 0.8, -8.7, z, { ...BONE_D, id }); }
+  { const z = -34.9, id = m.id(), o = T(0.62, { id }), d = T(0.2, { id }), r = (x, y, w, h, ink = o) => m.box(x, -y - h, -35, x + w, -y, z, ink);
+    for (const ox of [-2, 4]) { r(ox, 1, 1, 4); r(ox + 2, 3, 2, 2); r(ox + 3, 5, 1, 1, d); r(ox + 4, 1, 1, 3); r(ox + 4, 5, 1, 1); }
+    r(2, 7, 2, 1); r(1, 8, 1, 1); r(2, 9, 1, 1); r(1, 10, 2, 1); r(4, 7, 1, 4); r(5, 9, 1, 2); r(7, 9, 1, 2); r(8, 10, 1, 1); r(9, 8, 1, 3);
+    r(1, 11, 1, 2, d); r(4, 11, 1, 1, d); r(7, 11, 1, 2, d); }                                          // потёки
+  // дверь в дальнем углу: доски, по пояс в воде, низ разбух; над ней карандашом — две строки
+  { const z = -34.6, id = m.id(); m.box(10, WL - 1, -35, 16, -6, z, { ...WOOD, tone: 0.26, id }); for (const x of [11.8, 14]) m.box(x, WL, z, x + 0.3, -6, z + 0.05, { ...NIGHT, id }); m.box(10, -6.5, -35, 16, -6, z + 0.15, RUST); m.box(9.6, WL, -35, 10, -6, z + 0.15, RUST);
+    m.box(10.8, -10.4, z, 15.2, -9.7, z + 0.2, T(0.14)); m.box(11, -11.2, z + 0.2, 11.6, -10.6, z + 0.5, T(0.56)); m.box(10, WL, -35, 16, WL + 1.8, z + 0.2, { ...MOSS, tone: 0.2 });
+    const pid = m.id(); for (const [x0, y, nn] of [[10, -2.2, 5], [11, -4, 4]]) for (let k = 0; k < nn; k++) if (hh(k, y, 535) > 0.15) m.box(x0 + k, y, -35, x0 + k + 0.6, y + 0.4, -34.95, { ...BONE_D, id: pid }); }
+  { const id = m.id(); for (let k = 2; k < 7; k++) { const x = -14 + 3 * k; m.box(x + 0.6, WL + 0.01, BS.SZ + 1.5 + k * 0.5, x + 2.6, WL + 0.03, BS.SZ + 1.9 + k * 0.5, G(k > 4 ? 0.3 : 0.2, { id })); } }   // ступени — в воде бликом
+  return m;
+}
+
+// ── ВХОД В КРИПТУ ── «Каменные ступени уходят вниз. Снизу поднимается холодный воздух… На каждом ярусе табличка».
+// Портал из грубого камня: ряды разной высоты, скат плитой по верху, стрельчатая арка клинчатым камнем. За аркой —
+// спуск под каменным сводом-скатом (нов.: в рисунке виден только портал): ступени вниз и вглубь, дальше темно. На стене
+// у первого яруса табличка, глубже — ещё одна, тусклее; на нижних ступенях иней. Меры — с рисунка: проём двадцать,
+// пята на восемнадцати, дуги радиусом двенадцать из точек в двух от оси
+const CRY = { W: 17, HW: 10, SPR: 18, R: 12, H: 31, D: 5, BACK: -36, STEP: [3, 2.2] };
+const cryHalf = Y => (Y <= CRY.SPR ? CRY.HW : Math.max(0, Math.sqrt(Math.max(0, CRY.R * CRY.R - (Y - CRY.SPR) * (Y - CRY.SPR))) - 2));
+const cryStair = z => -Math.max(0, (-CRY.D - z)) * CRY.STEP[1] / CRY.STEP[0];                           // пол спуска — скатом по ступеням
+export function cryptY(x, z) { return Math.abs(x) < CRY.HW && z < -CRY.D + 1 && z > CRY.BACK ? Math.max(-13, cryStair(z)) : undefined; }
+export function buildCrypt(m) {
+  const { W, HW, SPR, R, H, D, BACK } = CRY, rows = [0, 1, 4, 7, 10, 12, 15, 18, 20, 23, 26, 28, H];
+  // портал: ряды разной высоты, камни разной длины; в каждом ряду — куски по сторонам проёма
+  for (let ri = 0; ri < rows.length - 1; ri++) { const y0 = rows[ri], y1 = rows[ri + 1], hw = Math.max(cryHalf(y0), cryHalf(y1)), id = 40 + ri;
+    for (const [a, b] of hw > 0.01 ? [[-W, -hw], [hw, W]] : [[-W, W]]) for (let x = a, bi = 0; x < b - 0.01; bi++) { const w = Math.min(b - x, 3 + Math.floor(hh(bi, ri, 351) * 4)), v = hh(bi + (a > 0 ? 9 : 0), ri, 353); m.box(x, y0, -D, x + w, y1, 0, T(v > 0.85 ? 0.6 : v < 0.22 ? 0.42 : 0.5, { id })); x += w; } }
+  m.box(-W - 1, H, -D - 1.5, W + 1, H + 2, 1.5, T(0.6)); m.box(-8, H + 2, -D - 1.5, 8, H + 3, 1.5, T(0.64));   // скат плитой, к оси выше
+  { const o = T(0.62, { id: m.id() }), a1 = Math.acos(2 / (R + 0.6));                                // клинчатый камень по двум дугам, замок
+    arc(m, 2, SPR, R + 0.6, R + 0.6, Math.PI, Math.PI - a1, 0.2, 0.7, o, 9); arc(m, -2, SPR, R + 0.6, R + 0.6, 0, a1, 0.2, 0.7, o, 9);
+    for (const s of [-1, 1]) m.box(s * (HW + 0.6) - 0.7, 0, -0.5, s * (HW + 0.6) + 0.7, SPR, 0.9, o); m.box(-1.2, SPR + R - 1.4, -0.4, 1.2, SPR + R + 1.2, 1.1, T(0.7)); }
+  m.box(-12, -1, 0, 12, 0.7, 3, T(0.62)); m.box(-5, 0.7, 0.2, 5, 0.74, 2.8, T(0.5));                     // порог: плита истёрта посередине
+  for (const [x, w] of [[-17, 3], [13, 4]]) m.box(x, 0, 0, x + w, 2, 0.5, MOSS);
+  // свод-скат за порталом: боковые стены ниже и ниже, плита сверху уходит в землю; задняя стенка
+  const top = z => lerp(H, 5, (-D - z) / (-D - BACK));
+  for (const s of [-1, 1]) { const x0 = s < 0 ? -W : HW + 0.5, x1 = s < 0 ? -HW - 0.5 : W; for (let k = 0; k < 6; k++) { const za = -D - k * 5.17, zb = za - 5.17; m.taper(x0, zb, x1, za, -2, x0, zb, x1, za, top(zb), { ...T(s < 0 ? 0.5 : 0.4, { id: 60 + k }), skip: 'ud' }); m.quad(...(s < 0 ? [[x0, top(za), za], [x1, top(za), za], [x1, top(zb), zb], [x0, top(zb), zb]] : [[x0, top(za), za], [x1, top(za), za], [x1, top(zb), zb], [x0, top(zb), zb]]), T(0.56)); } }
+  { const id = m.id(); for (let k = 0; k < 6; k++) { const za = -D - k * 5.17, zb = za - 5.17; face(m, [[-W - 1, top(za) + 0.2, za], [W + 1, top(za) + 0.2, za], [W + 1, top(zb) + 0.2, zb], [-W - 1, top(zb) + 0.2, zb]], T(k > 3 ? 0.3 : 0.58, { id: k > 3 ? id : 70 + k })); face(m, [[-HW - 0.5, top(za) - 0.6, za], [HW + 0.5, top(za) - 0.6, za], [HW + 0.5, top(zb) - 0.6, zb], [-HW - 0.5, top(zb) - 0.6, zb]], T(0.1), [0, -10, -20]); } }
+  m.box(-W, -2, BACK - 3, W, 5.2, BACK, T(0.44));
+  // спуск: ступени, стены колодца темнеют вглубь; дальше — темно
+  for (let k = 0; k < 10; k++) { const z = -D - k * 3, y = -k * 2.2, dk = Math.min(0.5, k * 0.055); m.box(-HW, y - 2.2, z - 3, HW, y - 2.2 + 0.001 + 2.2, z, { ...T(0.5 - dk * 0.8, { id: 110 + k }), skip: 'dlrb' }); m.box(-HW, y - 2.26, z - 3, HW, y - 2.2, z, { ...T(0.66 - dk, { id: 120 + k }), skip: 'dlrbf' });
+    if (k > 3) { const fid = 130 + k; for (let q = 0; q < 9; q++) if (hh(q, k, 353) < 0.5) m.box(-HW + 1 + q * 2.1, y - 2.2, z - 2.4 + hh(q, k, 5) * 1.2, -HW + 2.3 + q * 2.1, y - 2.14, z - 1.6 + hh(q, k, 5) * 1.2, { ...BONE_D, tone: 0.86, id: fid }); } }   // иней на нижних ступенях
+  for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const za = -D - k * 5.17, zb = za - 5.17; face(m, [[s * HW, top(za) - 0.6, za], [s * HW, top(zb) - 0.6, zb], [s * HW, -24, zb], [s * HW, -24, za]], T((s < 0 ? 0.34 : 0.26) - k * 0.045, { id: 140 + k }), [0, 0, (za + zb) / 2]); }
+  m.poly([[-HW, -24, BACK + 0.4], [HW, -24, BACK + 0.4], [HW, 6, BACK + 0.4], [-HW, 6, BACK + 0.4]], SHADE); m.poly([[-HW, -22, -D - 30.2], [HW, -22, -D - 30.2], [HW, -22, BACK], [-HW, -22, BACK]], SHADE);
+  // таблички ярусов: первая — у ближних ступеней, слева; четвёртая — глубже, справа, тусклее
+  { const id = m.id(); m.box(-HW, 6, -11, -HW + 0.3, 9.5, -7, { ...BONE_D, tone: 0.8, id }); for (const [y, n] of [[8.4, 3], [7.2, 2]]) for (let k = 0; k < n; k++) m.box(-HW + 0.3, y, -10.4 + k * 1.1, -HW + 0.36, y + 0.5, -9.7 + k * 1.1, { ...NIGHT, id }); }
+  { const id = m.id(); m.box(HW - 0.3, -3, -20, HW, 0, -16.5, T(0.5, { id })); m.box(HW - 0.36, -1.6, -19.4, HW - 0.3, -1.1, -17.2, { ...NIGHT, id }); }
+  for (let k = 0; k < 6; k++) { const x = -18 + hh(k, 1, 355) * 36; m.box(x, 0, 0.4 + (k & 1), x + 0.5, 2 + hh(k, 2, 3), 0.8 + (k & 1), T(0.26)); }   // сорняк у порога
+  return m;
+}
+
+// ── ГНЕЗДО ВОРОНА ── «Огромное гнездо из проволоки и веток на мёртвом дубе. Внутри — блокноты, кассеты, книга
+// с вырванными страницами… Мох на корешке тёплый». Дуб мёртвый, кора сошла — древесина серая; ствол перекручен, у земли
+// корни-лапы, дупло; сучья обломаны, нижний слева — длинный. Гнездо в развилке — шире кроны: прутья накрест, проволока
+// петлями; из гнезда торчат блокноты, кассета (плёнка свисает), книга; под дубом — вырванные листы. На краю — Ворон
+export function buildRaven(m, g) {
+  const wood = T(0.52), tw = h => Math.sin((40 - h) * 0.35) * 1.2;
+  m.tube([[tw(0), -3, 0], ...[0, 3, 6, 10, 14, 18, 22, 26, 29].map(h => [tw(h), h, 0])], u => (u < 0.2 ? lerp(5.2, 3.2, u / 0.2) : lerp(3.2, 2.6, u)), 8, wood);   // ствол перекручен
+  for (const [dir, len, zz] of [[-1, 9, 1.5], [1, 10, 0.5], [0.2, 6, 4], [-0.3, 5, -4]]) m.tube([[tw(2), 3.4, 0], [dir * len * 0.5 + zz * 0.1, 1.3, zz * 0.6], [dir * len, -0.6, zz]], u => lerp(2.2, 0.7, u), 5, T(0.44));   // корни-лапы
+  m.box(-0.9 + tw(13), 12, 2.3, 0.9 + tw(13), 15.4, 3.2, SHADE); m.box(-1.3 + tw(13), 11.6, 2.2, 1.3 + tw(13), 12, 3.3, T(0.6));   // дупло
+  { const id = m.id(); for (const h of [5, 9, 16, 20, 24]) m.box(tw(h) - 0.2, h, 2.6, tw(h) + 0.2, h + 2.4, 3.05, { ...NIGHT, id }); }                      // трещины — вдоль
+  m.tube([[tw(18) - 1.5, 18, 0], [-8, 18.6, 0.6], [-14.5, 19.6, 0.4]], u => lerp(1.3, 0.8, u), 5, wood); m.box(-15.4, 19.2, -0.2, -14.3, 20.4, 0.9, T(0.3));   // нижний сук слева: длинный; обломан
+  m.tube([[tw(20) + 1.5, 20, 0], [6, 22, -0.5], [10.5, 24, -0.3]], u => lerp(1.1, 0.7, u), 5, T(0.4)); m.box(10.2, 23.6, -0.8, 11.2, 24.8, 0.2, T(0.62));     // правый — обломан
+  for (const s of [-1, 1]) m.tube([[tw(26) + s, 25.5, 0], [s * 5, 28.5, 0], [s * 9, 31, 0]], u => lerp(1.7, 1.2, u), 6, s < 0 ? wood : T(0.4));                // развилка: два сука в гнездо
+  // гнездо: чаша; прутья по боку и за край; проволока петлями
+  m.push().move(0, 0, 0);
+  m.lathe([[7, 27], [11, 28], [14.5, 29.5], [16.5, 31.5], [17, 33.5], [16, 35.2], [14, 36]], 18, { smooth: true, ...T(0.2) }); m.lathe([[14, 36], [11.5, 34.6], [7, 33.4], [0, 33]], 18, { smooth: true, ...T(0.12) });
+  { const id = m.id(); for (let k = 0; k < 46; k++) { const a = hh(k, 4, 569) * TAU, h = 28.4 + hh(k, 3, 567) * 7, r = h < 30 ? 9 + (h - 27) * 2.6 : 16.6 - Math.max(0, h - 33.5) * 0.9, d = k & 1 ? 1 : -1, L = 2.5 + hh(k, 5, 571) * 3.5;
+      const P = (aa, hh2, rr) => [Math.sin(aa) * rr, hh2, Math.cos(aa) * rr]; m.tube([P(a, h, r + 0.25), P(a + 0.22, h + d * L * 0.4, r + 0.45), P(a + 0.4, h + d * L * 0.7, r + (k % 5 === 0 ? 2.4 : 0.3))], 0.26, 3, T(k % 3 === 0 ? 0.66 : k % 3 === 1 ? 0.4 : 0.28, { id })); } }
+  { const id = m.id(); for (let k = 0; k < 14; k++) { const a = k / 14 * TAU + 0.2, r = 15.4; m.tube([[Math.sin(a) * r, 35.6, Math.cos(a) * r], [Math.sin(a) * (r + 2.6), 37.4 + hh(k, 1, 3) * 2.4, Math.cos(a) * (r + 2.6)]], 0.24, 3, T(k & 1 ? 0.6 : 0.34, { id })); } }   // прутья торчат за край
+  { const o = { ...LINE, id: m.id() }; for (const [a0, h] of [[0.4, 31], [2.2, 33], [3.9, 30.5], [5.2, 33.6]]) m.tube(Array.from({ length: 7 }, (_, k) => { const a = a0 + k * 0.11, r = 17.3 - Math.abs(h - 32.5) * 0.5; return [Math.sin(a) * r, h + (k === 0 || k === 6 ? 0 : (k & 1 ? -0.7 : 0.7)), Math.cos(a) * r]; }), 0.14, 3, o); }   // проволока бликует
+  // что торчит из гнезда: блокноты, кассеты (вторая — косо на краю, плёнка свисает), книга с мхом на корешке
+  m.box(-13, 35.4, 2, -9, 38.6, 5, { ...BONE_D, tone: 0.8, id: m.id() }); m.box(-12.4, 37.2, 5, -10, 37.6, 5.06, NIGHT);
+  m.push().move(-6.5, 36, 4).rotZ(0.3); m.box(-1.5, 0, -1.4, 1.5, 3.2, 1.4, { ...BONE_D, id: m.id() }); m.pop();
+  { const id = m.id(); m.box(5.5, 35.6, 3, 10.5, 38.6, 5.4, T(0.3, { id })); for (const x of [6.6, 8.6]) m.box(x, 36.6, 5.4, x + 0.9, 37.5, 5.46, { ...BONE_D, id }); }
+  m.push().move(-16.4, 34.2, 4).rotZ(0.5); { const id = m.id(); m.box(-2, 0, -1.2, 2, 2.2, 1.2, T(0.3, { id })); for (const x of [-1.2, 0.5]) m.box(x, 0.7, 1.2, x + 0.8, 1.5, 1.26, { ...BONE_D, id }); } m.pop();
+  m.tube([[-17.6, 33.6, 4.6], [-18.4, 31, 5], [-18, 28.4, 5.2], [-18.9, 26.4, 5]], 0.14, 3, T(0.1));                                                    // плёнка вытянута, свисает
+  { const id = m.id(); m.box(-4, 35.2, 6, 3, 39.2, 8, T(0.16, { id })); m.box(-4.4, 35.2, 5.8, -4, 39.2, 8.2, { ...MOSS, tone: 0.34 }); for (const [x, y] of [[-2, 38], [0, 38], [-1, 37], [1, 37]]) m.box(x, y, 8, x + 0.7, y + 0.7, 8.06, { ...BONE_D, id }); m.box(3, 36, 6.3, 3.3, 38.6, 7.7, { ...BONE_D, tone: 0.8, id: m.id() }); }
+  // Ворон на краю гнезда: крупный, клюв тяжёлый, глаз костью; смотрит на идущего с юга
+  m.push().move(12.5, 36.2, 6.5).rotY(-0.5); { const id = m.id(), o = { ...SHADE, id };
+    m.push().rotX(-0.25); m.lathe([[0.6, 0], [2.1, 1.4], [2.5, 3.4], [1.9, 5.4], [1.1, 6.4]], 8, { smooth: true, sz: 1.25, ...o }); m.pop();                 // тело
+    ball(m, 0, 7.3, 1.6, 1.55, o, 8); m.taper(-0.55, 2.4, 0.55, 3.4, 6.7, -0.12, 4.8, 0.12, 5.1, 6.4, T(0.3, { id })); m.box(-0.5, 7.2, 2.4, 0.5, 7.7, 3.5, T(0.36, { id }));   // голова, клюв тяжёлый
+    for (const s of [-1, 1]) m.box(s * 1.05 - 0.2, 7.5, 2.3, s * 1.05 + 0.2, 7.9, 2.7, { ...LINE, id: m.id() });                                             // глаз — костью
+    m.taper(-1.2, -4.4, 1.2, -2.6, 0.2, -0.9, -1.4, 0.9, -0.2, 2.2, o);                                                                                     // хвост — назад и вниз
+    { const sid = m.id(); m.box(-1.6, 4.6, -0.4, 1.6, 5, 1.2, T(0.34, { id: sid })); m.box(-0.5, 8.75, 1, 0.5, 8.9, 2, T(0.4, { id: sid })); }                 // отлив: спина, темя
+    for (const s of [-1, 1]) m.tube([[s * 0.8, 0.4, 0.8], [s * 0.9, -0.9, 1.2]], 0.16, 3, T(0.3)); } m.pop();
+  m.pop();
+  // под дубом — вырванные листы; перья, сор
+  { const id = m.id(); for (const [x, z, w] of [[-19, 6, 3], [-13, 9, 2], [9, 8, 3], [15, 4, 2], [19, 9, 2], [-8, 11, 2], [4, 13, 2.4]]) { const y = g(x, z); m.push().move(x, y + 0.12, z).rotY(hh(x, z, 3) * 3); m.box(-w / 2, 0, -1, w / 2, 0.06, 1, { ...BONE_D, tone: 0.84, id }); m.pop(); } }
+  for (let k = 0; k < 9; k++) { const x = -20 + hh(k, 6, 573) * 40, z = 2 + hh(k, 7, 573) * 10; m.box(x, g(x, z), z, x + 1.2, g(x, z) + 0.1, z + 0.3, T(0.14)); }
+  return m;
+}
+
+// ── МХОВЫЙ АЛТАРЬ ── «В центре — низкий плоский камень, метра полтора в поперечнике. Мох покрыл его полностью…
+// Тонкие нити тянутся от него в стороны: к мёртвым стволам, в землю… Трещина в мхе — тоже форма. На поверхности мха —
+// узор. Спирали, точки, стрелки». Камень гранитом, мох ярусами — кромка за кромкой; нити лучами по земле; вокруг — валуны
+const AL = { X: 0.5, Z: -20.5, R: 11.5 };
+export function buildAltar(m, g) {
+  const { X, Z } = AL, y0 = g(X, Z) + 0.4;                                  // камень лежит на склоне: снизу виден его бок, сверху он врос
+  m.push().move(X, y0, Z);
+  m.lathe([[10.4, -9], [11.5, 1], [11.5, 3.2], [10.6, 4.3]], 16, { smooth: true, ...T(0.44) });                                                               // камень: бок
+  { const tiers = [[10.9, 4.2, 0.24], [9.2, 5.1, 0.3], [6.6, 5.8, 0.36], [3.6, 6.25, 0.42], [0, 6.4, 0.46]]; for (let j = 0; j < tiers.length - 1; j++) { const [r0, h0, tn] = tiers[j], [r1, h1] = tiers[j + 1]; m.lathe([[r0, h0], [r0 - 0.5, h0 + 0.5], [r1 + 0.2, h1]], 16, { smooth: true, ...T(tn) }); } m.poly(m.ring(12, 6.3, 3.8), T(0.46)); }   // мох ярусами
+  { const id = m.id(); for (let k = 0; k < 9; k++) { const x = -8 + k * 2, z = Math.sin(k) * 1.6; m.box(x, 4.4, z - 0.14, x + 2.02, 6.9 - Math.abs(x + 1) * 0.22, z + 0.14, { ...SHADE, id }); } }   // трещина в мхе — тоже форма
+  { const id = m.id(), mk = [[[0, 0], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [2, -1]], [[0, 0]], [[0, 0], [1, 0], [2, 0], [1, -1], [1, 1]]];                 // узор: спираль, точка, стрелка
+    for (let k = 0; k < 7; k++) { const mx = -7 + ((k * 5) % 15), mz = 2.4 + ((k * 3) % 5) * 0.9 - (k & 1) * 6.4, hy = 6.75 - Math.hypot(mx, mz) * 0.2; for (const [dx, dz] of mk[k % 3]) m.box(mx + dx * 0.55, hy, mz + dz * 0.55, mx + dx * 0.55 + 0.45, hy + 0.06, mz + dz * 0.55 + 0.45, { ...BONE_D, tone: 0.6, id }); } }
+  m.pop();
+  // нити в стороны: по земле, извиваясь; концы уходят в землю
+  { const id = m.id(); for (let k = 0; k < 11; k++) { const a = k / 11 * TAU + 0.2, L = 15 + hh(k, 1, 3) * 13, pts = []; for (let s = 0; s <= 6; s++) { const d = 10.6 + (L - 10.6) * s / 6, wv = Math.sin(s * 1.9 + k) * 0.9, x = X + Math.cos(a) * d - Math.sin(a) * wv, z = Z + Math.sin(a) * d + Math.cos(a) * wv; pts.push([x, g(x, z) + (s === 6 ? -0.3 : 0.22), z]); } m.tube(pts, 0.2, 3, T(k % 4 ? 0.26 : 0.36, { id })); } }
+  for (const [x, z, r] of [[-17.5, -13.5, 2.6], [18.5, -15.5, 2.9], [-11.5, -27, 2.3], [14.5, -28, 2.5]]) ball(m, x, g(x, z) + r * 0.45, z, r, STONE(hh(x, z, 3) * 0.1 - 0.06), 7);   // валуны вокруг
+  return m;
+}
+
+// ── СМОТРОВАЯ ВЫШКА ── «Деревянная платформа на четырёх ногах. Бинокль направлен внутрь поселения. На платформе —
+// термос, ещё тёплый. Журнал наблюдений… раскрыт. Рядом — смартфон экраном вниз… Лестница ещё скрипит». Четыре ноги
+// брусом, раскосы крестом, схватка; настил досками, перила; лестница спереди. Под вышкой можно пройти
+const WT = { HW: 11, Z0: -8, Z1: 5, PY: 40, PT: 44, RAIL: 53 };
+export function buildWatchtower(m) {
+  const { HW, Z0, Z1, PY, PT, RAIL } = WT, tim = T(0.34), lit = T(0.5), L = [[-HW, Z1], [HW, Z1], [HW, Z0], [-HW, Z0]];
+  for (const [x, z] of L) m.box(x - 1, -3, z - 1, x + 1, PY, z + 1, z > 0 ? tim : T(0.26));                                   // ноги: задние — в тени
+  { const id = m.id(); for (let e = 0; e < 4; e++) { const a = L[e], b = L[(e + 1) % 4]; m.tube([[a[0], 20, a[1]], [b[0], 20, b[1]]], 0.7, 4, T(0.4, { id }));      // схватка и раскосы крестом
+      for (const [ya, yb] of [[4, 20], [20, 36]]) { m.tube([[a[0], ya, a[1]], [b[0], yb, b[1]]], 0.45, 3, T(e === 0 ? 0.56 : 0.3, { id })); m.tube([[b[0], ya, b[1]], [a[0], yb, a[1]]], 0.45, 3, T(e === 0 ? 0.44 : 0.24, { id })); } } }
+  m.box(-HW - 3.5, PY, Z0 - 2.5, HW + 3.5, PT, Z1 + 2.5, T(0.42)); { const id = m.id(); for (let x = -HW - 3.5; x < HW + 3; x += 3.6) { m.box(x, PT, Z0 - 2.5, x + 3.4, PT + 0.12, Z1 + 2.5, T(0.5 + (hh(x, 1, 3) - 0.5) * 0.12, { id })); m.box(x + 3.4, PY + 0.4, Z1 + 2.5, x + 3.6, PT, Z1 + 2.56, { ...NIGHT, id }); } }   // настил: доски, торцы
+  { const id = m.id(), C4 = [[-HW - 3, Z1 + 2], [HW + 3, Z1 + 2], [HW + 3, Z0 - 2], [-HW - 3, Z0 - 2]]; for (let e = 0; e < 4; e++) { const a = C4[e], b = C4[(e + 1) % 4]; m.box(a[0] - 0.5, PT, a[1] - 0.5, a[0] + 0.5, RAIL, a[1] + 0.5, lit);
+      for (const y of [RAIL, PT + 5]) { if (e === 0) { m.tube([[a[0], y, a[1]], [-5.5, y, a[1]]], 0.4, 3, T(0.5, { id })); m.tube([[3.5, y, a[1]], [b[0], y, b[1]]], 0.4, 3, T(0.5, { id })); } else m.tube([[a[0], y, a[1]], [b[0], y, b[1]]], 0.4, 3, T(0.42, { id })); } }
+    for (const x of [-5.5, 3.5]) m.box(x - 0.5, PT, Z1 + 1.5, x + 0.5, RAIL, Z1 + 2.5, lit); m.box(-0.5, PT, Z0 - 2.5, 0.5, RAIL, Z0 - 1.5, T(0.3)); }
+  // лестница: тетивы и перекладины — спереди, к проёму в перилах
+  { const id = m.id(), z = Z1 + 3.2; for (const x of [-4.5, 2.5]) m.box(x - 0.4, -1, z - 0.4, x + 0.4, PT + 6, z + 0.4, T(0.3, { id })); for (let y = 3; y < PT; y += 4) m.box(-4.5, y, z - 0.3, 2.5, y + 0.6, z + 0.3, T(0.56, { id })); }
+  // на платформе: бинокль на треноге — внутрь поселения (влево и вниз); термос; журнал раскрыт; телефон экраном вниз
+  m.push().move(-8, PT + 0.1, -1); for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + 0.5; m.tube([[Math.sin(a) * 1.8, 0, Math.cos(a) * 1.8], [0, 4.2, 0]], 0.16, 3, T(0.14)); }
+  m.push().move(0, 4.8, 0).rotY(-1.15).rotX(0.32); { const id = m.id(); for (const s of [-1, 1]) { m.box(s * 0.9 - 0.75, -0.7, -1.6, s * 0.9 + 0.75, 0.7, 2.6, T(0.16, { id })); m.box(s * 0.9 - 0.5, -0.5, 2.6, s * 0.9 + 0.5, 0.5, 2.7, { ...BONE_D, tone: 0.6, id: m.id() }); } m.box(-0.5, -0.2, -0.4, 0.5, 0.4, 1.2, T(0.3, { id })); } m.pop(); m.pop();
+  m.push().move(7, PT + 0.12, -0.5).lathe([[1, 0], [1, 4.2], [0.7, 4.8]], 8, { smooth: true, ...T(0.62) }); m.lathe([[0.75, 4.8], [0.75, 5.6]], 8, { smooth: true, cap: 'u', ...T(0.14) }); m.pop();
+  m.push().move(10.5, PT + 0.14, 2.2).rotY(0.2); { const id = m.id(); for (const s of [-1, 1]) { m.push().rotZ(s * 0.12); m.box(s > 0 ? 0 : -2.2, 0, -1.5, s > 0 ? 2.2 : 0, 0.3, 1.5, { ...BONE_D, tone: 0.84, id }); for (let q = 0; q < 3; q++) m.box(s > 0 ? 0.4 : -1.9, 0.3, -1 + q * 0.8, s > 0 ? 1.9 : -0.4, 0.34, -0.75 + q * 0.8, { ...NIGHT, id }); m.pop(); } } m.pop();
+  m.box(1, PT + 0.12, 2.4, 4.2, PT + 0.5, 4, T(0.1)); m.box(1.3, PT + 0.5, 3.3, 2, PT + 0.54, 3.8, SHADE);                                                // камера заклеена
+  return m;
+}
+
+// ── ТАБЛИЦА · дальний круг и земля. Строка — как в TOWN_BUILDS: [место, сборщик, мера, сдвиг, упоры, поляна, o];
+// o.holes — проёмы в земле, o.floor — пол под ногами (см. main.js) ──
+export const FAR_BUILDS = [
+  ['pipeline', buildPipeline, 1.6, [0, 0], [[-41.5, 45.5, -7.8, 7.8], [-10, 20, 8.5, 19]], [-46, 50, -13, 22]],
+  ['crater', buildCrater, 2, [0, 0], [], [-22, 22, -42, 2], { holes: [['e', 0, CR.Z, CR.RC + 0.3, CR.RC + 0.3]], floor: craterY, view: [62, -6] }],
+  ['pit', buildPit, 2.5, [0, 0], ovalStops(0, PIT.Z, PIT.RX + 1, PIT.RZ + 1), [-26, 26, -30, 0], { holes: [['e', 0, PIT.Z, PIT.RX, PIT.RZ]] }],
+  ['lake', buildLake, 2, [0, 0], [...ovalStops(LK.CX, LK.CZ, LK.RX, LK.RZ), [34, -11, 2]], [-60, 62, -64, 4], { holes: [['e', LK.CX, LK.CZ, LK.RX * LK.HOLE, LK.RZ * LK.HOLE]] }],
+  ['nocturnal', buildPlain, 2, [0, 0], [], [-36, 36, -104, 6], { holes: [['e', NP.CX, NP.CZ, NP.RX * 0.78, NP.RZ * 0.78]] }],
+  ['riverbed', buildRiverbed, 2, [0, 0], [[-15, RB.Z - RB.RZ - 3, 7.5]], [-32, 32, -32, 4], { holes: [['e', 0, RB.Z, RB.RX, RB.RZ]], floor: riverY }],
+  // подвал: вдоль кромки — упоры кругами (края проёма идут наискось); у заднего левого угла кромка открыта — там площадка марша
+  ['basement', buildBasement, 2, [0, 0], [[-12.5, 18, -39, -35.2], [-18, 22, BS.SZ, BS.SZ + 3], [6.4, 18, -35.2, BS.SZ], ...[0.1, 0.3, 0.5, 0.7, 0.9].flatMap(t => [[lerp(-21, 0, t), lerp(-20, -7, t), 3], [lerp(21, 0, t), lerp(-20, -7, t), 3]]), ...[0.2, 0.5, 0.8].flatMap(t => [[lerp(17, 21, t) + 1, lerp(-35, -20, t), 3], [lerp(-17, -21, t) - 1.5, lerp(-30, -20, t), 2.6]])],
+    [-29, 29, -41, -2], { holes: [['p', ...BS.P]], floor: basementY, floorBox: [-17, 6.5, -35, BS.SZ], view: [92, -8] }],
+  ['crypt', buildCrypt, 1.5, [0, 0], [[-17, -CRY.HW, -CRY.D, 0], [CRY.HW, 17, -CRY.D, 0], [-17, -CRY.HW, CRY.BACK, -CRY.D], [CRY.HW, 17, CRY.BACK, -CRY.D], [-17, 17, CRY.BACK - 4, CRY.BACK], [-CRY.HW, CRY.HW, CRY.BACK, -23]],
+    [-21, 21, -41, 6], { holes: [['p', [-CRY.HW, -CRY.D + 0.6], [CRY.HW, -CRY.D + 0.6], [CRY.HW, CRY.BACK], [-CRY.HW, CRY.BACK]]], floor: cryptY, floorBox: [-CRY.HW, CRY.HW, CRY.BACK, -CRY.D + 1] }],
+  ['raven', buildRaven, 3, [0, 0], [[0, 0, 4.4]], [-21, 21, -16, 15], { view: [175, 13] }],
+  ['altar', buildAltar, 1, [0, 0], [[AL.X, AL.Z, AL.R]], [-30, 31, -42, -2]],
+  ['watchtower', buildWatchtower, 2, [0, 0], [[-WT.HW, WT.Z1, 1.6], [WT.HW, WT.Z1, 1.6], [WT.HW, WT.Z0, 1.6], [-WT.HW, WT.Z0, 1.6], [-5.5, 3.5, WT.Z1 + 2, WT.Z1 + 4.4]], [-17, 17, -13, 11], { view: [165, 12] }],
+];

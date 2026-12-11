@@ -506,7 +506,7 @@ test('сцена «житель»: к каждой фигуре можно пр�
   ok(/who\(\) \{[^}]*loadScene\('who:' \+ WHO\[\(i \+ 1\) % WHO\.length\]\)/.test(mn) && /e\.code === 'Digit6'\) ACT\.who\(\)/.test(mn) && /\['p3bWho', ACT\.who\]/.test(mn), 'клавиша 6 и кнопка ведут к следующему');
   ok(/id="p3bWho"[^>]*>житель</.test(pg), 'кнопка «житель» на листе');
   eq((mn.match(/if \(l\.id === whoId\) who = /g) || []).length, 5, 'встаём к тому, кого выбрали (поезд, мусорка, W у края, фигура со своей формой, житель общего кроя):');
-  ok(/whoId = SCENES\[key\] \? null : String\(key\)\.slice\(4\)/.test(mn), 'кого выбрали — из названия сцены');
+  ok(/whoId = String\(key\)\.startsWith\('who:'\) \? String\(key\)\.slice\(4\) : null/.test(mn), 'кого выбрали — из названия сцены «житель»; сцена обхода (at:) никого не выбирает');
   ok(/if \(groundY\(px, py\) > hf \+ \(he - hf\) \* k \/ 9 - 0\.5\) return false;/.test(mn), 'гребень между нами и его ногами — место не годится');
   // к кому придём: все фигуры мира, кроме W у костра городка (он — место «у костра»)
   const who = W.locations.filter(l => l.npc && l.id !== 'jester_home' && Number.isFinite(l.x));

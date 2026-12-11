@@ -10,15 +10,15 @@ import { C } from './mesh.js';
 import { T, wall, hh, BONE, BONE_D, NIGHT, WOOD, STEEL_D, IRON, RED_S } from './models.js';
 
 const TAU = Math.PI * 2;
-const STONE = (v = 0, more) => T(0.5 + v, more), TURF = T(0.2), MOSS = T(0.3), RUST = T(0.24), DIM = { ...NIGHT, tone: 0.03 };
-const SHADE = { tone: 0, code: C.NIGHT, emis: 0 };                                          // тень: сплошная ночь, свет её не берёт
-const ball = (m, x, y, z, r, ink, n = 8) => m.push().move(x, y, z).lathe([[0, -r], [r * 0.72, -r * 0.7], [r, 0], [r * 0.72, r * 0.7], [0, r]], n, { smooth: true, ...ink }).pop();
+export const STONE = (v = 0, more) => T(0.5 + v, more), TURF = T(0.2), MOSS = T(0.3), RUST = T(0.24), DIM = { ...NIGHT, tone: 0.03 };
+export const SHADE = { tone: 0, code: C.NIGHT, emis: 0 };                                          // тень: сплошная ночь, свет её не берёт
+export const ball = (m, x, y, z, r, ink, n = 8) => m.push().move(x, y, z).lathe([[0, -r], [r * 0.72, -r * 0.7], [r, 0], [r * 0.72, r * 0.7], [0, r]], n, { smooth: true, ...ink }).pop();
 // кладка рядами: брус из рядов высотой step; ряды через один темнее, у каждого свой номер — контур ложится по швам
-function courses(m, x0, z0, x1, z1, y0, y1, step, tone, seed = 0, skip = '') {
+export function courses(m, x0, z0, x1, z1, y0, y1, step, tone, seed = 0, skip = '') {
   for (let y = y0, k = 0; y < y1 - 1e-6; y += step, k++) m.box(x0, y, z0, x1, Math.min(y1, y + step), z1, { ...T(tone + (k % 2 ? -0.06 : 0) + (hh(k, seed, 3) - 0.5) * 0.05), skip: skip + (k ? 'd' : '') });
 }
 // дуга трубой: от угла a0 до a1 вокруг (cx, cy) в плоскости z; радиус по x и по y
-const arc = (m, cx, cy, rx, ry, a0, a1, z, rad, ink, n = 10) => m.tube(Array.from({ length: n + 1 }, (_, k) => { const a = a0 + (a1 - a0) * k / n; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, z]; }), rad, 4, ink);
+export const arc = (m, cx, cy, rx, ry, a0, a1, z, rad, ink, n = 10) => m.tube(Array.from({ length: n + 1 }, (_, k) => { const a = a0 + (a1 - a0) * k / n; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, z]; }), rad, 4, ink);
 
 // ── КРЕСТ НА ХОЛМЕ ── «Слишком большой для могильного… четыре зарубки. Три перечёркнуты. Одна — нет. Трава у подножия
 // вытоптана по кругу. Круг не размыкается». Вкопан глубже, чем нужно кресту; у основания — камни подпорой

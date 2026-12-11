@@ -95,6 +95,26 @@ void spriteTone(vec3 c, out float lum, out float code) {
 }
 `;
 
+// проёмы в земле: где место лежит ниже земли (подвал, пропасть, чаша кратера, вода) или стоит на своей площадке,
+// сетки земли нет — землю там даёт форма. Эллипсы и выпуклые многоугольники (до восьми сторон) в осях сцены
+export const HOLE_N = 12;
+const HOLES_GLSL = `
+uniform vec4 uHoleE[${HOLE_N}];
+uniform vec3 uHoleC[${HOLE_N}];
+uniform vec3 uHoleP[${HOLE_N * 8}];
+uniform int uHoleNE, uHoleNP;
+bool inHole(vec2 p) {
+  for (int i = 0; i < ${HOLE_N}; i++) { if (i >= uHoleNE) break; vec2 d = (p - uHoleE[i].xy) * uHoleE[i].zw; if (dot(d, d) < 1.0) return true; }
+  for (int i = 0; i < ${HOLE_N}; i++) {
+    if (i >= uHoleNP) break;
+    vec2 d = p - uHoleC[i].xy; if (dot(d, d) > uHoleC[i].z) continue;
+    bool inside = true;
+    for (int k = 0; k < 8; k++) { vec3 e = uHoleP[i * 8 + k]; if (e.x * p.x + e.y * p.y + e.z > 0.0) { inside = false; break; } }
+    if (inside) return true;
+  }
+  return false;
+}`;
+
 const TERRAIN_VS = `#version 300 es
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNrm;
@@ -129,7 +149,9 @@ float heightSmooth(vec2 uv) {
 }
 ${LIGHT_GLSL}
 ${TONE_GLSL}
+${HOLES_GLSL}
 void main() {
+  if (inHole(vW.xz)) discard;
   float tone = texture(uTone, vUV).r;
   vec3 n = normalize(vN);
   float ndl = max(dot(n, uSunDir), 0.0);
@@ -161,6 +183,12 @@ void main() {
 const DEPTH_FS = `#version 300 es
 precision highp float;
 void main() {}`;
+
+const TERRAIN_DEPTH_FS = `#version 300 es
+precision highp float;
+in vec3 vW;
+${HOLES_GLSL}
+void main() { if (inHole(vW.xz)) discard; }`;
 
 const CARD_VS = `#version 300 es
 layout(location=0) in vec2 aCorner;
@@ -315,6 +343,10 @@ void main() {
     return;
   }
   float ndl = max(dot(n, uSunDir), 0.0);
+  if (code > 0.02 && code < 0.1) {                                  // грань-земля: свет и растр — как у земли пробы
+    o = vec4(curve(vAtt.x * (uAmb + uSun * sunOn(ndl) * shadowAt(vW + n * 0.8) + pointLights(vW))), 0.0, id, 1.0);
+    return;
+  }
   // выдержка по ровной земле делает стену в полдень почти чёрной: стене — среднее между ней и прямым счётом
   float sw = mix(sunOn(ndl), min(ndl * 1.7, 2.2), 0.5);
   float l = uAmb + uSun * sw * shadowAt(vW + n * 0.7 + uSunDir * 0.5) + pointLightsN(vW, n);
@@ -497,13 +529,33 @@ export function createRenderer(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('WebGL2 недоступен');
   const P = {
-    terrain: program(gl, TERRAIN_VS, TERRAIN_FS), terrainD: program(gl, TERRAIN_VS, DEPTH_FS),
+    terrain: program(gl, TERRAIN_VS, TERRAIN_FS), terrainD: program(gl, TERRAIN_VS, TERRAIN_DEPTH_FS),
     card: program(gl, CARD_VS, CARD_FS), cardD: program(gl, CARD_VS, CARD_DEPTH_FS),
     solid: program(gl, SOLID_VS, SOLID_FS), solidD: program(gl, SOLID_VS, SOLID_DEPTH_FS),
     model: program(gl, MODEL_VS, MODEL_FS), modelD: program(gl, MODEL_VS, MODEL_DEPTH_FS),
     point: program(gl, POINT_VS, POINT_FS), post: program(gl, POST_VS, POST_FS),
   };
   const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, sparks: null, w: 0, h: 0 };
+  const noHoles = () => ({ ne: 0, np: 0, e: new Float32Array(HOLE_N * 4), c: new Float32Array(HOLE_N * 3), p: new Float32Array(HOLE_N * 24) });
+  R.holes = noHoles();
+  // проёмы сцены: ellipses — [x, z, rx, rz]; polys — [[x, z], …] выпуклые, до восьми вершин. Лишнее сверх HOLE_N не берётся
+  R.setHoles = ({ ellipses = [], polys = [] } = {}) => {
+    const Hh = noHoles();
+    for (const [x, z, rx, rz] of ellipses.slice(0, HOLE_N)) { Hh.e.set([x, z, 1 / rx, 1 / rz], Hh.ne * 4); Hh.ne++; }
+    for (const poly of polys.slice(0, HOLE_N)) {
+      const n = Math.min(8, poly.length), cx = poly.slice(0, n).reduce((a, q) => a + q[0], 0) / n, cz = poly.slice(0, n).reduce((a, q) => a + q[1], 0) / n;
+      let r2 = 0;
+      for (let k = 0; k < 8; k++) {
+        if (k >= n) { Hh.p.set([0, 0, -1], (Hh.np * 8 + k) * 3); continue; }
+        const a = poly[k], b = poly[(k + 1) % n]; let nx = b[1] - a[1], nz = -(b[0] - a[0]); const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
+        let d = -(nx * a[0] + nz * a[1]); if (nx * cx + nz * cz + d > 0) { nx = -nx; nz = -nz; d = -d; }
+        Hh.p.set([nx, nz, d], (Hh.np * 8 + k) * 3); r2 = Math.max(r2, (a[0] - cx) ** 2 + (a[1] - cz) ** 2);
+      }
+      Hh.c.set([cx, cz, r2 + 1], Hh.np * 3); Hh.np++;
+    }
+    R.holes = Hh; R.holes.dropped = Math.max(0, ellipses.length - HOLE_N) + Math.max(0, polys.length - HOLE_N);
+    return R.holes;
+  };
 
   const tex = (unit, target = gl.TEXTURE_2D) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, t); return t; };
   const params = (min, mag, wrap) => {
@@ -608,7 +660,7 @@ export function createRenderer(canvas) {
     for (const m of R.models.values()) { delVao(m); for (const b of [m.bp, m.bn, m.ba, m.bq, m.bi]) gl.deleteBuffer(b); }
     delVao(R.cards); delVao(R.points); delVao(R.sparks);
     if (R.cards && R.cards.atlasTex) gl.deleteTexture(R.cards.atlasTex);
-    R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.sparks = null;
+    R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.sparks = null; R.holes = noHoles();
   };
   R.setPoints = data => {                               // по 4 числа: x, y, z, величина
     const v = vao();
@@ -656,6 +708,10 @@ export function createRenderer(canvas) {
     const pt = depthOnly ? P.terrainD : P.terrain;
     gl.useProgram(pt.p);
     gl.uniformMatrix4fv(pt.u.uVP, false, VP);
+    const hOn = R.holesOn !== false;                                                    // вещи карточками — земля целая
+    gl.uniform1i(pt.u.uHoleNE, hOn ? R.holes.ne : 0); gl.uniform1i(pt.u.uHoleNP, hOn ? R.holes.np : 0);
+    if (R.holes.ne) gl.uniform4fv(pt.u.uHoleE, R.holes.e);
+    if (R.holes.np) { gl.uniform3fv(pt.u.uHoleC, R.holes.c); gl.uniform3fv(pt.u.uHoleP, R.holes.p); }
     if (!depthOnly) {
       setLight(pt, F);
       gl.uniform1i(pt.u.uTone, 0); gl.uniform1i(pt.u.uDecal, 1); gl.uniform1i(pt.u.uHeight, 8);
