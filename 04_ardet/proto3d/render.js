@@ -155,7 +155,7 @@ void main() {
       else lum *= 1.0 - min(0.5, fw) * 0.6;
     }
   }
-  o = vec4(lum, code, 0.0, 1.0);
+  o = vec4(lum, code, 0.0, code > 0.5 ? 0.0 : 1.0);
 }`;
 
 const DEPTH_FS = `#version 300 es
@@ -198,7 +198,7 @@ void main() {
   if (t.a < 0.4) discard;
   float lum, code;
   spriteTone(t.rgb / t.a, lum, code);
-  o = vec4(smoothstep(0.10, 0.85, lum * vLight), code, 0.0, 1.0);
+  o = vec4(smoothstep(0.10, 0.85, lum * vLight), code, 0.0, code > 0.5 ? 0.0 : 1.0);
 }`;
 
 const CARD_DEPTH_FS = `#version 300 es
@@ -224,51 +224,107 @@ uniform sampler2D uAtlas;
 ${LIGHT_GLSL}
 ${TONE_GLSL}
 void main() {
-  vec4 t = texture(uAtlas, vUV);
+  bool back = vUV.x > 1.5;                                          // изнанка рисунка: к u прибавлено 2 (solid.js)
+  vec4 t = texture(uAtlas, vec2(back ? vUV.x - 2.0 : vUV.x, vUV.y));
   if (t.a < 0.4) discard;
   float lum, code;
   spriteTone(t.rgb / t.a, lum, code);
   vec3 n = normalize(vN);
   float ndl = max(dot(n, uSunDir), 0.0);
-  float l = uAmb + uSun * (0.2 + 1.2 * ndl) * shadowAt(vW + n * 1.2 + uSunDir * 0.6) + pointLights(vW);
-  // изнанка (лицо рисунка смотрит на юг): в тени и без сплошных красок — надпись с лица задом наперёд не читается
-  if (vN.z < -0.5) { code = 0.0; lum = 0.3 + lum * 0.12; l *= 0.6; }
-  o = vec4(curve(lum * l), code, 0.0, 1.0);
+  // рисунок несёт свою светотень: свет по наклону — вполсилы, иначе лицо, стоящее к солнцу спиной, слепнет
+  float l = uAmb + uSun * (0.42 + 0.98 * ndl) * shadowAt(vW + n * 1.2 + uSunDir * 0.6) + pointLights(vW);
+  // изнанка: в тени и без сплошных красок — надпись с лица задом наперёд не читается
+  if (back) { code = 0.0; lum = 0.3 + lum * 0.12; l *= 0.6; }
+  o = vec4(curve(lum * l), code, 0.0, code > 0.5 ? 0.0 : 1.0);
 }`;
 
 const SOLID_DEPTH_FS = `#version 300 es
 precision highp float;
 in vec3 vW; in vec3 vN; in vec2 vUV;
 uniform sampler2D uAtlas;
-void main() { if (texture(uAtlas, vUV).a < 0.4) discard; }`;
+void main() { if (texture(uAtlas, vec2(vUV.x > 1.5 ? vUV.x - 2.0 : vUV.x, vUV.y)).a < 0.4) discard; }`;
 
-// формы из граней (mesh.js): тон, сплошная краска, номер грани, свой свет — у каждой вершины
+// формы из граней (mesh.js): тон, сплошная краска, номер грани, свой свет — у каждой вершины; узор — по развёртке.
+// Штрих по форме (как в гравюре): тень кладётся линиями — срезами по высоте, в густой тени добавляется косой
+// перекрёстный срез; линии сидят на вещи (не на стекле), их густота на экране держится от 2,5 до 5 точек:
+// вдали мелкие линии выпадают через одну. Светлая вещь — тёмный штрих по кости (или по киновари), тёмная —
+// костяной штрих по чёрному. В кадр сцены: R — тон вещи (для выбора краски контура), G — краска, B — номер грани,
+// A — 1, если поверх можно вести контур (огонь и тёплое — 0).
 const MODEL_VS = `#version 300 es
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNrm;
 layout(location=2) in vec4 aAtt;
+layout(location=3) in vec4 aPat;
 uniform mat4 uVP;
-out vec3 vW; out vec3 vN; flat out vec4 vAtt;
-void main() { vW = aPos; vN = aNrm; vAtt = aAtt; gl_Position = uVP * vec4(aPos, 1.0); }`;
+out vec3 vW; out vec3 vN; flat out vec4 vAtt; out vec4 vPat;
+void main() { vW = aPos; vN = aNrm; vAtt = aAtt; vPat = aPat; gl_Position = uVP * vec4(aPos, 1.0); }`;
 
 const MODEL_FS = `#version 300 es
 precision highp float;
-in vec3 vW; in vec3 vN; flat in vec4 vAtt;
+in vec3 vW; in vec3 vN; flat in vec4 vAtt; in vec4 vPat;
 layout(location=0) out vec4 o;
+uniform float uHatch;
 ${LIGHT_GLSL}
+const float HT = 2.5, HW0 = 0.3;
+// линии семейства f; D — темнота 0…1: чем темнее, тем более мелкие линии входят в рисунок
+float strokes(float f, float D) {
+  if (D <= 0.04) return 0.0;
+  float g = max(fwidth(f), 1e-6);
+  float w = HW0 * exp2(max(0.0, ceil(log2(g * HT / HW0))));
+  float s = w / g, q = f / w, i = floor(q + 0.5);
+  if (abs(q - i) * s > 0.5) return 0.0;
+  float r = 0.0, ii = abs(i);
+  if (mod(ii, 2.0) < 0.5) { r = 1.0; if (mod(ii, 4.0) < 0.5) { r = 2.0; if (mod(ii, 8.0) < 0.5) r = 3.0; } }
+  float P = s * exp2(r);
+  float thr = clamp(0.64 - 0.17 * log2(P / 3.0), 0.06, 1.0);
+  thr = mix(1.0, thr, smoothstep(HT, HT * 1.5, P));
+  return D > thr ? 1.0 : 0.0;
+}
 void main() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
+  float code = vAtt.y, id = vAtt.z;
+  if (code > 0.1 && code < 0.9) {                                   // сплошная краска: свеча, киноварь, кость, ночь
+    float t = code > 0.7 ? 0.6 : code > 0.5 ? 0.9 : code > 0.3 ? 1.0 : 0.0;
+    o = vec4(t, code, id, code > 0.5 && (code < 0.7 || vAtt.w > 1.5) ? 0.0 : 1.0);
+    return;
+  }
   float ndl = max(dot(n, uSunDir), 0.0);
   // выдержка по ровной земле делает стену в полдень почти чёрной: стене — среднее между ней и прямым счётом
   float sw = mix(sunOn(ndl), min(ndl * 1.7, 2.2), 0.5);
   float l = uAmb + uSun * sw * shadowAt(vW + n * 0.7 + uSunDir * 0.5) + pointLightsN(vW, n);
-  o = vec4(curve(vAtt.x * l + vAtt.w), vAtt.y, vAtt.z, 1.0);
+  float lum = curve(vAtt.x * l + vAtt.w);
+  bool red = code > 0.9;
+  if (uHatch < 0.5) { o = vec4(lum, code, id, 1.0); return; }
+  bool paper = vAtt.x >= 0.28 || red;
+  bool alt = false;
+  if (vPat.z > 0.5) { float c = floor(vPat.x + vPat.y) + floor(vPat.x - vPat.y); alt = mod(c, 2.0) > 0.5; }
+  float f1, f2;
+  if (abs(n.y) < 0.8) { f1 = vW.y; f2 = ((abs(n.z) > abs(n.x) ? vW.x : vW.z) + vW.y) * 0.7071; }
+  else { f1 = (vW.x + vW.z) * 0.7071; f2 = (vW.x - vW.z) * 0.7071; }
+  float ink = 0.0, tone, pc, ic;
+  if (paper) {
+    float D = 1.0 - lum;
+    pc = red ? 0.8 : 0.4; ic = 0.2;
+    if (D > 0.94 && !red) {
+      // глухая тень: сплошная ночь, по ней редкий светлый штрих по форме — чем светлее вещь, тем он чаще (ступени и стены в тени читаются)
+      ink = strokes(f1, vAtt.x * 0.34); pc = 0.2; ic = 0.4; tone = 0.03;
+    } else {
+      ink = D > 0.94 ? 1.0 : max(strokes(f1, D), strokes(f2, (D - 0.5) * 1.7));
+      tone = D > 0.94 ? 0.0 : 0.3 + 0.7 * lum;
+    }
+  } else {
+    ink = strokes(f1, lum * 1.5);
+    pc = 0.2; ic = 0.4;
+    tone = lum * 0.4;
+  }
+  if (alt) { pc = paper ? 0.2 : 0.4; ink = 0.0; tone = paper ? 0.0 : 1.0; }
+  o = vec4(tone, ink > 0.5 ? ic : pc, id, 1.0);
 }`;
 
 const MODEL_DEPTH_FS = `#version 300 es
 precision highp float;
-in vec3 vW; in vec3 vN; flat in vec4 vAtt;
+in vec3 vW; in vec3 vN; flat in vec4 vAtt; in vec4 vPat;
 void main() {}`;
 
 const POINT_VS = `#version 300 es
@@ -282,7 +338,7 @@ void main() {
 const POINT_FS = `#version 300 es
 precision highp float;
 layout(location=0) out vec4 o;
-void main() { o = vec4(1.0, 0.6, 0.0, 1.0); }`;
+void main() { o = vec4(1.0, 0.6, 0.0, 0.0); }`;
 
 const POST_VS = `#version 300 es
 void main() {
@@ -315,7 +371,8 @@ vec3 dirQ(vec3 d) {
   uv = atan(uv) * 1.2732395;
   return vec3((uv * 0.5 + 0.5) * (2.0 * uPat) + f * vec2(17.0, 41.0), f);
 }
-float lumOf(vec4 s) { return s.g > 0.9 ? s.r * 0.7 : s.g > 0.7 ? 0.6 : s.g > 0.5 ? 0.9 : s.g > 0.3 ? 1.0 : s.g > 0.1 ? 0.0 : s.r; }
+// тон точки для выбора краски контура: у форм он записан в R, у земли и карточек — по краске
+float lumOf(vec4 s) { if (s.b > 0.0015) return s.r; return s.g > 0.9 ? s.r * 0.7 : s.g > 0.7 ? 0.6 : s.g > 0.5 ? 0.9 : s.g > 0.3 ? 1.0 : s.g > 0.1 ? 0.0 : s.r; }
 
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
@@ -360,7 +417,7 @@ void main() {
       float dn = texelFetch(uDepth, pn, 0).r, dop = texelFetch(uDepth, po, 0).r;
       if (dn - (2.0 * d - dop) > tol && dn - d > tol) { far = dn >= 1.0 ? 0.0 : lumOf(texelFetch(uScene, pn, 0)); }
     }
-    bool solidInk = code > 0.5 && code < 0.9;
+    bool solidInk = s.a < 0.5;                                        // огонь и тёплое — без контура
     if (far >= 0.0) { if (!solidInk) code = far < 0.5 ? 0.4 : 0.2; }
     else if (!solidInk) {
       // контур по смене номера грани (ребро формы) — вблизи; вдали рёбра слились бы в рябь
@@ -372,7 +429,7 @@ void main() {
           vec4 sn = texelFetch(uScene, pn, 0);
           if (abs(sn.b - s.b) > 0.002) {
             float other = texelFetch(uDepth, pn, 0).r >= 1.0 ? 0.0 : lumOf(sn);
-            if (abs(mine - other) < 0.55) code = max(mine, other) < 0.5 ? 0.4 : 0.2;
+            if (abs(mine - other) < 0.55) code = max(mine, other) < 0.25 ? 0.4 : 0.2;
           }
         }
       }
@@ -496,6 +553,7 @@ export function createRenderer(canvas) {
       m.bp = buf(mesh.pos, gl.ARRAY_BUFFER, usage); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
       m.bn = buf(mesh.nrm, gl.ARRAY_BUFFER, usage); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
       m.ba = buf(mesh.att, gl.ARRAY_BUFFER, usage); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+      m.bq = buf(mesh.pat, gl.ARRAY_BUFFER, usage); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
       m.bi = buf(mesh.idx, gl.ELEMENT_ARRAY_BUFFER, usage);
       gl.bindVertexArray(null);
       R.models.set(key, m);
@@ -504,6 +562,7 @@ export function createRenderer(canvas) {
       gl.bindBuffer(gl.ARRAY_BUFFER, m.bp); gl.bufferData(gl.ARRAY_BUFFER, mesh.pos, usage);
       gl.bindBuffer(gl.ARRAY_BUFFER, m.bn); gl.bufferData(gl.ARRAY_BUFFER, mesh.nrm, usage);
       gl.bindBuffer(gl.ARRAY_BUFFER, m.ba); gl.bufferData(gl.ARRAY_BUFFER, mesh.att, usage);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.bq); gl.bufferData(gl.ARRAY_BUFFER, mesh.pat, usage);
       gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bi); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.idx, usage);
       gl.bindVertexArray(null);
     }
@@ -521,7 +580,7 @@ export function createRenderer(canvas) {
     const delVao = o => { if (o && o.vao) gl.deleteVertexArray(o.vao); };
     for (const L of R.levels) { delVao(L); for (const t of [L.toneTex, L.decalTex, L.heightTex]) if (t) gl.deleteTexture(t); }
     for (const S of R.solids) delVao(S);
-    for (const m of R.models.values()) { delVao(m); for (const b of [m.bp, m.bn, m.ba, m.bi]) gl.deleteBuffer(b); }
+    for (const m of R.models.values()) { delVao(m); for (const b of [m.bp, m.bn, m.ba, m.bq, m.bi]) gl.deleteBuffer(b); }
     delVao(R.cards); delVao(R.points); delVao(R.sparks);
     if (R.cards && R.cards.atlasTex) gl.deleteTexture(R.cards.atlasTex);
     R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.sparks = null;
@@ -607,7 +666,7 @@ export function createRenderer(canvas) {
       const pm = depthOnly ? P.modelD : P.model;
       gl.useProgram(pm.p);
       gl.uniformMatrix4fv(pm.u.uVP, false, VP);
-      if (!depthOnly) setLight(pm, F);
+      if (!depthOnly) { setLight(pm, F); gl.uniform1f(pm.u.uHatch, F.hatch ? 1 : 0); }
       for (const m of R.models.values()) {
         if (!m.on || !m.n || (depthOnly && !m.shadow)) continue;
         if (m.cull === 'front') { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); }

@@ -3,7 +3,8 @@
 // тело вращения, многоугольник. У каждой грани свой тон, своя «сплошная краска» и свой номер:
 // по смене номера оттиск проводит контур (ребро видно линией, как в гравюре).
 //   tone — насколько грань светла на свету (0 ночь … 1 кость); code — сплошная краска (C.*), 0 — растр;
-//   id   — номер грани для контура (одинаковый — без линии между гранями); emis — свой свет.
+//   id   — номер грани для контура (одинаковый — без линии между гранями); emis — свой свет;
+//   узор (pat) — ромбы арлекина по развёртке трубы: рисовальщик красит клетки через одну.
 // Оси формы: x — вправо для смотрящего вещи в лицо, y — вверх, z — к смотрящему.
 // Обход грани — против часовой, если смотреть снаружи: нормаль наружу.
 // ═══════════════════════════════════════
@@ -22,12 +23,12 @@ export function inkOf(hex) {
 
 export class Mesh {
   constructor() {
-    this.p = []; this.n = []; this.a = []; this.i = [];
+    this.p = []; this.n = []; this.a = []; this.q = []; this.i = [];
     this.M = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];           // столбцы поворота и сдвиг
     this.st = []; this.idc = 0; this.o = { tone: 0.5, code: 0, emis: 0 };
   }
   get count() { return this.i.length / 3; }
-  clear() { this.p.length = 0; this.n.length = 0; this.a.length = 0; this.i.length = 0; this.idc = 0; this.M = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]; this.st.length = 0; return this; }
+  clear() { this.p.length = 0; this.n.length = 0; this.a.length = 0; this.q.length = 0; this.i.length = 0; this.idc = 0; this.M = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]; this.st.length = 0; return this; }
   // ── положение ──
   push() { this.st.push(this.M.slice()); return this; }
   pop() { this.M = this.st.pop(); return this; }
@@ -48,7 +49,7 @@ export class Mesh {
   ink(o) { this.o = { ...this.o, ...o }; return this; }
   st8(o) { const q = o ? { ...this.o, ...o } : this.o; return [q.tone, q.code || 0, (q.id ?? this.id()) / 255, q.emis || 0]; }
   // ── грани ──
-  vert(w, n, a) { this.p.push(w[0], w[1], w[2]); this.n.push(n[0], n[1], n[2]); this.a.push(a[0], a[1], a[2], a[3]); return this.p.length / 3 - 1; }
+  vert(w, n, a, pu = 0, pv = 0, pk = 0) { this.p.push(w[0], w[1], w[2]); this.n.push(n[0], n[1], n[2]); this.a.push(a[0], a[1], a[2], a[3]); this.q.push(pu, pv, pk, 0); return this.p.length / 3 - 1; }
   // выпуклый многоугольник (точки — в осях формы), одна грань
   poly(pts, o) {
     const w = pts.map(q => this.V(q[0], q[1], q[2])), a = this.st8(o);
@@ -122,25 +123,27 @@ export class Mesh {
   // o.flat — сплющить поперёк (доля), o.cap — закрыть концы
   tube(pts, rad, n = 5, o = {}) {
     const one = { ...o, id: o.id ?? this.id() }, a = this.st8(one), R = typeof rad === 'function' ? rad : () => rad, rings = [];
-    let up = [0, 1, 0];
+    const pk = o.pat || 0, pn = o.patN ?? 3, pl = o.patL ?? 2.5;       // узор: клеток по окружности, длина клетки вдоль
+    let up = [0, 1, 0], arc = 0;
     for (let k = 0; k < pts.length; k++) {
       const p = pts[k], q0 = pts[Math.max(0, k - 1)], q1 = pts[Math.min(pts.length - 1, k + 1)];
+      if (k) arc += Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1], p[2] - pts[k - 1][2]);
       let t = [q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2]]; const tl = Math.hypot(t[0], t[1], t[2]) || 1; t = [t[0] / tl, t[1] / tl, t[2] / tl];
       if (Math.abs(t[0] * up[0] + t[1] * up[1] + t[2] * up[2]) > 0.95) up = Math.abs(t[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
       let u = [up[1] * t[2] - up[2] * t[1], up[2] * t[0] - up[0] * t[2], up[0] * t[1] - up[1] * t[0]]; const ul = Math.hypot(u[0], u[1], u[2]) || 1; u = [u[0] / ul, u[1] / ul, u[2] / ul];
       const v = [t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0]];
       up = v;
       const r = R(pts.length > 1 ? k / (pts.length - 1) : 0), fl = o.flat ?? 1, ring = [];
-      for (let s = 0; s < n; s++) {
+      for (let s = 0; s <= n; s++) {
         const an = s / n * Math.PI * 2, cu = Math.cos(an), cv = Math.sin(an) * fl;
         const d = [u[0] * cu + v[0] * cv, u[1] * cu + v[1] * cv, u[2] * cu + v[2] * cv];
-        ring.push(this.vert(this.V(p[0] + d[0] * r, p[1] + d[1] * r, p[2] + d[2] * r), this.D(d[0], d[1], d[2]), a));
+        ring.push(this.vert(this.V(p[0] + d[0] * r, p[1] + d[1] * r, p[2] + d[2] * r), this.D(d[0], d[1], d[2]), a, s / n * pn, arc / pl, pk));
       }
       rings.push(ring);
     }
     for (let k = 0; k < rings.length - 1; k++) for (let s = 0; s < n; s++) {
-      const s2 = (s + 1) % n, A = rings[k], B = rings[k + 1];
-      this.i.push(A[s], B[s2], B[s], A[s], A[s2], B[s2]);
+      const A = rings[k], B = rings[k + 1];
+      this.i.push(A[s], B[s + 1], B[s], A[s], A[s + 1], B[s + 1]);
     }
     if (o.cap) for (const [ring, flip] of [[rings[0], true], [rings[rings.length - 1], false]]) for (let s = 1; s < n - 1; s++) flip ? this.i.push(ring[0], ring[s + 1], ring[s]) : this.i.push(ring[0], ring[s], ring[s + 1]);
     return this;
@@ -174,5 +177,5 @@ export class Mesh {
     return this;
   }
   // готовые массивы для рисовальщика
-  out() { return { pos: new Float32Array(this.p), nrm: new Float32Array(this.n), att: new Float32Array(this.a), idx: new Uint32Array(this.i) }; }
+  out() { return { pos: new Float32Array(this.p), nrm: new Float32Array(this.n), att: new Float32Array(this.a), pat: new Float32Array(this.q), idx: new Uint32Array(this.i) }; }
 }

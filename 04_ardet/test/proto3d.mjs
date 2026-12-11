@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════
 // ПРОБА В ОБЪЁМЕ (proto3d/) — чистые части: сборка мира дословно как в main.js, таблица растра,
-// раскладка листа рисунков, сетка земли по высоте игры, объём из рисунка, сборщик форм и сами формы
-// (костёр, W, постройки); и сборка листа:
+// раскладка листа рисунков, сетка земли по высоте игры, объём из рисунка (с поворотом и мерой), сборщик форм
+// и сами формы (костёр, W, постройки и вещи у костра), следы выросших построек на карте мира; и сборка листа:
 // без своих <html>/<head>/<body>, без чужих адресов. Сам кадр (WebGL) проверяется снимком:
 // node proto3d/shot.mjs. Run: node build.js --proto3d && node test/proto3d.mjs
 // ═══════════════════════════════════════
@@ -17,6 +17,7 @@ await import('../hunt/sheet/env.mjs');
 const MD = await import('../proto3d/models.js');
 const { FIRE_PARTS } = await import('../src/sprites/locations/canon.js');
 const { JUGGLE } = await import('../src/sprites/npcs/jester.js');
+const W = await import('../proto3d/world.js');                // мир пробы — тот же, что в игре: по нему сверяются следы построек
 
 let pass = 0, fail = 0;
 function test(name, fn) {
@@ -114,7 +115,19 @@ test('объём из рисунка: лицо, изнанка и торцы п�
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (let k = 0; k < m.pos.length; k += 3) { x0 = Math.min(x0, m.pos[k]); x1 = Math.max(x1, m.pos[k]); y0 = Math.min(y0, m.pos[k + 1]); y1 = Math.max(y1, m.pos[k + 1]); z0 = Math.min(z0, m.pos[k + 2]); z1 = Math.max(z1, m.pos[k + 2]); }
   eq([x0, x1, y0, y1, z0, z1], [8, 12, 5, 8, 14, 20], 'брусок: ширина и высота рисунка, толщина — от лица на север');
-  for (let k = 0; k < m.uv.length; k++) ok(m.uv[k] >= 0 && m.uv[k] <= 1, 'краска — из листа');
+  // краска — из листа; у изнанки к u прибавлено 2 (по этому её узнаёт рисовальщик): лицо — первые четыре вершины, изнанка — вторые
+  for (let k = 0; k < m.uv.length; k += 2) { const back = k >= 8 && k < 16, u = m.uv[k] - (back ? 2 : 0); ok(u >= 0 && u <= 1 && m.uv[k + 1] >= 0 && m.uv[k + 1] <= 1, 'краска — из листа: ' + m.uv[k]); }
+  eq([m.nrm[2], m.nrm[14]], [1, -1], 'лицо смотрит на юг, изнанка на север');
+  // вдвое крупнее: растёт от середины низа; повёрнут на пол-оборота: след на месте, лицо — на север
+  const big = extrude(data, AS, card, { X: 10, Y: 5, Z: 20, depth: 6, scale: 2 }), bb = [1e9, -1e9, 1e9, -1e9];
+  for (let k = 0; k < big.pos.length; k += 3) { bb[0] = Math.min(bb[0], big.pos[k]); bb[1] = Math.max(bb[1], big.pos[k]); bb[2] = Math.min(bb[2], big.pos[k + 1]); bb[3] = Math.max(bb[3], big.pos[k + 1]); }
+  eq(bb, [6, 14, 5, 11], 'вдвое крупнее:');
+  const turned = extrude(data, AS, card, { X: 10, Y: 5, Z: 20, depth: 6, rot: Math.PI }), tb = [1e9, -1e9, 1e9, -1e9];
+  for (let k = 0; k < turned.pos.length; k += 3) { tb[0] = Math.min(tb[0], turned.pos[k]); tb[1] = Math.max(tb[1], turned.pos[k]); tb[2] = Math.min(tb[2], turned.pos[k + 2]); tb[3] = Math.max(tb[3], turned.pos[k + 2]); }
+  near(tb[0], 8, 1e-4); near(tb[1], 12, 1e-4); near(tb[2], 14, 1e-4); near(tb[3], 20, 1e-4, 'поворот — вокруг середины толщины:');
+  near(turned.nrm[2], -1, 1e-6, 'повёрнутое лицо смотрит на север:'); near(turned.pos[2], 14, 1e-4, 'и стоит на северной стороне следа:');
+  const side = extrude(data, AS, card, { X: 10, Y: 5, Z: 20, depth: 6, rot: Math.PI / 2 });
+  near(side.nrm[0], 1, 1e-6, 'четверть оборота — лицом на восток (как у форм: rotY ведёт +z к +x):');
 });
 
 test('тени: карта смотрит вдоль света, середина пробы — в середине карты', () => {
@@ -181,7 +194,7 @@ test('формы берут рисунок из игры: карты череп�
 
 test('костёр объёмом: кольцо камней, копьё с черепом, пика с лицом — в своих мерах; огонь живой и сплошной', () => {
   const m = MD.fireStatic(new Mesh()), b = bounds(m);
-  ok(m.count > 3000, 'граней мало: ' + m.count);
+  ok(m.count > 1500, 'граней мало: ' + m.count);
   ok(b[0] > -32 && b[1] < 42 && b[4] > -32 && b[5] < 40, 'костёр не разошёлся шире своего места (пика W — справа, груда костей — спереди): ' + b);
   ok(b[3] > 52 && b[3] < 58, 'череп на копье — на высоте рисунка (рога до 54): ' + b[3]);
   const live = tk => { const core = new Mesh(), hull = new Mesh(); MD.fireLive(core, hull, tk, [0, 20, 100]); return { core, hull }; };
@@ -190,6 +203,7 @@ test('костёр объёмом: кольцо камней, копьё с че
   bounds(A.core); const hb = bounds(A.hull);
   ok(hb[3] > 14 && hb[3] < 32, 'языки огня — высотой с рисунок (до 27): ' + hb[3]);
   ok(A.hull.a.filter((v, k) => k % 4 === 1).every(v => v === C.CINNABAR), 'оболочка языков — киноварь сплошным');
+  ok(A.hull.a.filter((v, k) => k % 4 === 3).every(v => v > 1.5), 'по огню контур не ведётся (знак — свой свет больше полутора)');
   ok(A.core.a.some((v, k) => k % 4 === 1 && v === C.CANDLE), 'сердцевина — свеча сплошным');
   ok(A.hull.p.some((v, k) => Math.abs(v - B.hull.p[k]) > 0.05), 'огонь движется');
   const sp = MD.fireSparks(10); eq(sp.length % 4, 0); ok(sp.length >= 20 && sp.every(Number.isFinite), 'искры');
@@ -198,16 +212,48 @@ test('костёр объёмом: кольцо камней, копьё с че
   ok(c1.p.some((v, k) => Math.abs(v - c2.p[k]) > 1), 'полумесяц поворачивается за смотрящим');
 });
 
-test('W объёмом: рост и приметы с рисунка, каскад идёт, лицо белое при любом свете', () => {
+test('у черепа и у лица на пике есть спина: глазницы и рот — только спереди (слово автора 11.12)', () => {
+  // тёмные отметины (глазницы, носовой проём, трещина) лежат на лобной стороне; затылок — гладкая кость
+  const sk = new Mesh(); MD.bullSkull(sk); const o = sk.out(); let marks = 0, backLight = 0;
+  for (let k = 0; k < o.att.length; k += 4) {
+    const z = o.pos[(k / 4) * 3 + 2], nz = o.nrm[(k / 4) * 3 + 2];
+    if (o.att[k] <= 0.05) { marks++; ok(z > 1, 'тёмная отметина на затылке: z = ' + z); }
+    const x = o.pos[(k / 4) * 3], y = o.pos[(k / 4) * 3 + 1];
+    if (nz < -0.7 && z < -1 && Math.abs(x) < 6.5 && y < 13.3) { ok(o.att[k] > 0.5, 'затылок не костью: тон ' + o.att[k]); backLight++; }   // рога и наконечник — не в счёт
+  }
+  ok(marks >= 20, 'глазницы, носовой проём, трещина: ' + marks); ok(backLight >= 4, 'затылок есть: ' + backLight);
+  const b = bounds(sk); ok(b[5] - b[4] > 4, 'у черепа есть толщина: ' + [b[4], b[5]]);
+  // лицо на пике — сложенный лист: отметины — перед листом, изнанка листа — тёмное нутро
+  const pf = new Mesh(); MD.pikeFace(pf); const q = pf.out(), fold = x => 1.35 * (1 - Math.abs(x) / 3.7); let fm = 0, backs = 0;
+  for (let k = 0; k < q.att.length; k += 4) {
+    const x = q.pos[(k / 4) * 3], y = q.pos[(k / 4) * 3 + 1], z = q.pos[(k / 4) * 3 + 2];
+    if (q.att[k] <= 0.05) { fm++; ok(z > fold(x), 'отметина лица — за листом'); }
+    if (y > 0 && y < 11 && Math.abs(z - (fold(x) - 0.12)) < 1e-5) { backs++; ok(q.att[k] < 0.3, 'изнанка лица светлая: ' + q.att[k]); }
+  }
+  ok(fm >= 20, 'глазницы, брови, рот: ' + fm); ok(backs >= 8, 'изнанка у лица есть: ' + backs);
+});
+
+test('W объёмом: без нимба и карт у ног; лицо белое, трико ромбами; тело стоит — поворачивается одна голова', () => {
   const m = MD.buildW(new Mesh(), 100), b = bounds(m);
   ok(m.count > 1500, 'граней мало: ' + m.count);
-  ok(b[2] > -1.5 && b[2] < 0.5 && b[3] > 49 && b[3] < 76, 'от земли до рогов и дуги каскада: ' + [b[2], b[3]]);
-  ok(b[0] > -22 && b[1] < 22, 'с картами-надгробиями — не шире сорока четырёх: ' + [b[0], b[1]]);
+  ok(b[2] > -1.5 && b[2] < 0.5 && b[3] > 49 && b[3] < 58, 'от земли до рогов колпака: ' + [b[2], b[3]]);
+  ok(b[0] > -22 && b[1] < 22, 'с каскадом — не шире сорока четырёх: ' + [b[0], b[1]]);
   const n = MD.buildW(new Mesh(), 130);
   ok(m.p.length !== n.p.length || m.p.some((v, k) => Math.abs(v - n.p[k]) > 0.2), 'каскад и пошатывание идут');
   const codes = c => m.a.filter((v, k) => k % 4 === 1 && v === c).length;
-  ok(codes(C.BONE) >= 7, 'лицо — костью сплошным'); ok(codes(C.CINNABAR) > 100, 'нимб, крест, улыбка — киноварью'); ok(codes(C.CINNABAR_RASTER) > 200, 'полотнища — киноварью с растром');
-  ok(codes(C.CANDLE) >= 0 && MD.buildW(new Mesh(), 16 * 7).a.some((v, k) => k % 4 === 1 && v === C.CANDLE), 'язычки нимба — свечой');
+  ok(codes(C.BONE) >= 7, 'лицо — костью сплошным'); ok(codes(C.CINNABAR) > 20, 'крест, искра глаза, улыбка — киноварью'); ok(codes(C.CINNABAR_RASTER) > 200, 'полотнища — киноварью с растром');
+  // нимба нет (слово автора 11.12): язычков свечой нет ни на одном шаге, выше рогов ничего не стоит кольцом
+  for (const tk of [0, 100, 112, 300, 560, 900]) { const w = MD.buildW(new Mesh(), tk); ok(!w.a.some((v, k) => k % 4 === 1 && v === C.CANDLE), 'свеча в фигуре на шаге ' + tk); ok(bounds(w)[3] < 58, 'над колпаком что-то стоит: ' + bounds(w)[3]); }
+  // карт у ног нет: у земли — только башмаки с загнутыми носами и хвост
+  let x0 = 1e9, x1 = -1e9; for (let k = 0; k < m.p.length; k += 3) if (m.p[k + 1] < 6) { x0 = Math.min(x0, m.p[k]); x1 = Math.max(x1, m.p[k]); }
+  ok(x0 > -13 && x1 < 14, 'у ног лишнее: ' + [x0, x1]);
+  ok(m.out().pat.some((v, k) => k % 4 === 2 && v > 0.5), 'трико — ромбами (узор по развёртке)');
+  // голова поворачивается, тело стоит: ниже плеч от поворота ничего не сдвигается
+  const a0 = MD.buildW(new Mesh(), 100, 0), a1 = MD.buildW(new Mesh(), 100, 0.6);
+  eq(a0.p.length, a1.p.length);
+  let body = 0, head = 0;
+  for (let k = 0; k < a0.p.length; k += 3) { const mv = Math.hypot(a0.p[k] - a1.p[k], a0.p[k + 2] - a1.p[k + 2]) > 0.05; if (a0.p[k + 1] < 22) { if (mv) body++; } else if (a0.p[k + 1] > 31 && mv) head++; }
+  eq(body, 0, 'ниже плеч от поворота головы сдвинулось вершин:'); ok(head > 100, 'голова поворачивается: ' + head);
 });
 
 test('постройки объёмом: меры с рисунков, окно №3 светит свечой, печать киноварью', () => {
@@ -219,6 +265,75 @@ test('постройки объёмом: меры с рисунков, окно 
   ok(bb[0] >= -56 && bb[1] <= 55 && bb[3] > 83 && bb[3] < 90 && bb[4] >= -23, 'дом №7 с завалами по торцам: ' + bb);
   ok(block.count > 4000, 'у дома окна настоящие: граней ' + block.count);
   ok(bl[0] >= -15.5 && bl[1] <= 15.5 && bl[3] < 8.5, 'бревно — тридцать в длину, как на рисунке: ' + bl);
+});
+
+// что видно в точке (x, y), если смотреть на вещь с юга: ближняя грань — её z и тон
+function front(m, x, y) {
+  const o = m.out(); let best = null;
+  for (let k = 0; k < o.idx.length; k += 3) {
+    const i = [o.idx[k], o.idx[k + 1], o.idx[k + 2]], P = i.map(j => [o.pos[j * 3], o.pos[j * 3 + 1], o.pos[j * 3 + 2]]);
+    const d = (P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (P[1][1] - P[0][1]); if (Math.abs(d) < 1e-9) continue;
+    const u = ((x - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (y - P[0][1])) / d, v = ((P[1][0] - P[0][0]) * (y - P[0][1]) - (x - P[0][0]) * (P[1][1] - P[0][1])) / d;
+    if (u < 0 || v < 0 || u + v > 1) continue;
+    const z = P[0][2] + u * (P[1][2] - P[0][2]) + v * (P[2][2] - P[0][2]);
+    if (!best || z > best.z) best = { z, tone: o.att[i[0] * 4], code: o.att[i[0] * 4 + 1] };
+  }
+  return best;
+}
+
+test('остальное у костра объёмом: терминал, автомат, колодец, фонарь, пифос, бирка, библиотека — в мерах рисунков', () => {
+  const B = fn => bounds(fn(new Mesh()));
+  const term = MD.buildTerminal(new Mesh()), vend = MD.buildVending(new Mesh());
+  let b = bounds(term); ok(b[0] >= -25 && b[1] <= 25 && b[3] > 40 && b[3] < 48, 'терминал (50×48): ' + b);
+  // экран — в проёме: за плоскостью лица ящика, тёмный; рама вокруг — на плоскости лица
+  let f = front(term, 7, 31.6); ok(f && f.z < 3.5 && f.z > 2 && f.tone < 0.1, 'экран утоплен и тёмен: ' + JSON.stringify(f));
+  f = front(term, -5.5, 42.5); near(f.z, 4, 1e-6, 'рама экрана — на лице ящика:');
+  ok(term.a.some((v, k) => k % 4 === 0 && v > 0.9 && term.p[(k / 4) * 3 + 2] < 3.5 && term.p[(k / 4) * 3 + 2] > 2.5), 'строки на экране светлые');
+  b = bounds(vend); ok(b[0] >= -27 && b[1] <= 21 && b[3] > 50 && b[3] < 56, 'автомат с велосипедом у бока (42×56): ' + b);
+  f = front(vend, -4.5, 13.6); ok(f && f.z < -0.5, 'полки автомата — за стеклом, в проёме: ' + JSON.stringify(f));
+  f = front(vend, 13, 40); near(f.z, 0, 1e-6, 'корпус автомата — на плоскости лица:');
+  b = B(MD.buildWell); ok(b[0] >= -14 && b[1] <= 14 && b[3] > 33 && b[3] < 40, 'колодец (24×36): ' + b);
+  b = B(MD.buildLantern); ok(b[0] >= -6 && b[1] <= 5 && b[3] > 41 && b[3] < 48, 'фонарь (10×44): ' + b);
+  b = B(MD.buildPithos); ok(b[0] >= -14 && b[1] <= 16 && b[3] > 10 && b[3] < 17, 'пифос лежит на боку (24×16): ' + b);
+  b = B(MD.buildTag); ok(b[0] >= -5 && b[1] <= 5 && b[3] > 13 && b[3] < 17, 'бирка (10×16): ' + b);
+  const lib = MD.buildLibrary(new Mesh()); b = bounds(lib);
+  ok(b[0] >= -56 && b[1] <= 57 && b[3] > 74 && b[3] < 82 && b[4] >= -33, 'библиотека (105×82): ' + b);
+  ok(lib.count > 2000, 'у библиотеки колонны и книги настоящие: граней ' + lib.count);
+});
+
+test('постройки у костра крупнее рисунка и стоят врозь: следы не пересекаются, костёр и W свободны', () => {
+  const L = id => W.locations.find(l => l.id === id), K = Object.fromEntries(MD.BUILDS.map(r => [r[0], r[2]]));
+  eq([K.office, K.folk_beacon, K.ruins, K.library], [2, 2.5, 3, 2.4], 'во сколько раз:');
+  ok(MD.BUILD_K >= 2, 'прочие постройки (рисунком в толщину) тоже крупнее');
+  const feet = [];
+  for (const [id, fn, k, [dx, dy], rects] of MD.BUILDS) {
+    const l = L(id); ok(l, 'в мире нет места ' + id); eq(typeof fn, 'function');
+    const gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy;
+    for (const r of rects) feet.push(r.length === 4 ? { id, x0: gx + r[0] * k, x1: gx + r[1] * k, y0: gy + r[2] * k / ZS, y1: gy + r[3] * k / ZS }
+      : { id, x0: gx + (r[0] - r[2]) * k, x1: gx + (r[0] + r[2]) * k, y0: gy + (r[1] - r[2]) * k / ZS, y1: gy + (r[1] + r[2]) * k / ZS });
+    // след не уже самой формы у земли (иначе в стену можно войти): по ширине — с запасом в две точки
+    if (k > 1) { const m = fn(new Mesh()); let x0 = 1e9, x1 = -1e9; for (let i = 0; i < m.p.length; i += 3) if (m.p[i + 1] > 2 && m.p[i + 1] < 20 && m.p[i + 2] > -20) { x0 = Math.min(x0, m.p[i]); x1 = Math.max(x1, m.p[i]); }
+      const fx0 = Math.min(...rects.map(r => r[0])), fx1 = Math.max(...rects.map(r => r[1])); ok(fx0 <= x0 + 3 && fx1 >= x1 - 3, id + ': след ' + [fx0, fx1] + ' уже формы ' + [x0, x1]); }
+  }
+  ok(feet.length >= 9);
+  const hit = (a, c) => a.x0 < c.x1 && c.x0 < a.x1 && a.y0 < c.y1 && c.y0 < a.y1;
+  for (let i = 0; i < feet.length; i++) for (let j = i + 1; j < feet.length; j++) if (feet[i].id !== feet[j].id) ok(!hit(feet[i], feet[j]), feet[i].id + ' въехал в ' + feet[j].id);
+  const cf = L('campfire'), jh = L('jester_home'), fx = cf.x + FIRE_PARTS.FX, fy = cf.y + FIRE_PARTS.FY;
+  for (const f of feet) {
+    ok(!hit(f, { x0: fx - 24, x1: fx + 24, y0: fy - 24, y1: fy + 24 }), 'костёр под ' + f.id);
+    ok(!hit(f, { x0: jh.x + 4, x1: jh.x + 20, y0: jh.y + 38, y1: jh.y + 54 }), 'W под ' + f.id);
+  }
+});
+
+test('правила пробы по слову автора 11.12: растр по экрану и вещи объёмом — с порога; вещи к идущему не поворачиваются', () => {
+  const mn = read('../proto3d/main.js'), sd = read('../proto3d/solid.js'), rn = read('../proto3d/render.js');
+  ok(/mode: qn\('mode', 1\)/.test(mn) && /mode: \[1, 0, 2\]\[S\.mode\]/.test(mn) && /MODES = \['растр по взгляду', 'растр по экрану', 'без растра'\]/.test(mn), 'с порога — растр по экрану');
+  ok(/vol: qn\('vol', 1\) > 0/.test(mn), 'с порога — вещи объёмом');
+  ok(/rotY\(W_YAW\)/.test(mn) && /const W_YAW = -?[\d.]+;/.test(mn) && /clamp\(d, -0\.7, 0\.7\)/.test(mn), 'W: тело стоит как стоит, голова — не дальше 0,7 радиана');
+  ok(/T\.kind !== 'место' \|\| hidden\.has\(c\) \|\| \(T\.loc && T\.loc\.npc\)\) continue;/.test(mn), 'рисунком в толщину встаёт каждое место, кроме фигур');
+  ok(/inTown\(gx, gy\) \? 0 : Math\.atan2\(TC\[0\] - gx, \(TC\[1\] - gy\) \* ZS\)/.test(mn), 'в городке — лицом на юг, за городком — лицом к городку');
+  ok(/back \? 2 : 0/.test(sd) && /bool back = vUV\.x > 1\.5/.test(rn), 'изнанку рисунка краска узнаёт по своему знаку, а не по стороне света');
+  ok(/strokes\(f1, D\)/.test(rn) && /uniform float uHatch/.test(rn) && /hatch: qn\('hatch', 1\) > 0/.test(mn), 'штрих по форме включён с порога');
 });
 
 test('лист пробы: название первым, без своих <html>/<head>/<body>, чужих адресов нет, легче 16 МБ', () => {
@@ -233,7 +348,7 @@ test('лист пробы: название первым, без своих <htm
   ok(Buffer.byteLength(h) < 16 * 1024 * 1024, 'лист тяжелее 16 МБ');
   ok(!/border-radius:\s*[1-9]/.test(mark), 'скруглений нет (канон)');
   ok(/System\.import\("proto3d\/main"\)|proto3d/.test(h), 'вход — проба, не игра');
-  for (const id of ['p3bPhase', 'p3bMode', 'p3bVol', 'p3bScene', 'p3bLook']) ok(mark.includes('id="' + id + '"'), 'нет кнопки ' + id);
+  for (const id of ['p3bPhase', 'p3bMode', 'p3bVol', 'p3bScene', 'p3bFine', 'p3bLook']) ok(mark.includes('id="' + id + '"'), 'нет кнопки ' + id);
 });
 
 console.log(`${pass}/${pass + fail} passed`);

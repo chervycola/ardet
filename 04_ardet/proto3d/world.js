@@ -40,6 +40,12 @@ import { skyAt, shadowAt } from '../src/world/sky.js';
 import { isBlocked } from '../src/world/physics.js';
 import { lightOf } from '../src/render/lighting.js';
 import { drawNPC_jester } from '../src/sprites/npcs/jester.js';
+import { drawNPC_sol } from '../src/sprites/npcs/sol.js';
+import { drawNPC_elder } from '../src/sprites/npcs/elder.js';
+import { drawNPC_nocturnal } from '../src/sprites/npcs/nocturnal.js';
+
+// фигуры у своих мест игра рисует своими рисовальщиками (main.js npcDrawFn)
+const NPC_DRAW = { jester: drawNPC_jester, sol: drawNPC_sol, elder: drawNPC_elder, nocturnal: drawNPC_nocturnal };
 
 const { setReliefFlats, setReliefCarve } = R;
 
@@ -95,7 +101,7 @@ function drawLoc(ctx, loc, step) {
   }
   if (loc.streetForm) { drawStreetSign(ctx, loc); return; }
   if (loc.drawSelf) { loc.drawSelf(ctx, loc, step); return; }
-  if (loc.npc === 'jester') { drawNPC_jester(loc.x, loc.y); return; }   // фигуру у костра игра рисует своим рисовальщиком (main.js npcDrawFn)
+  if (NPC_DRAW[loc.npc]) { NPC_DRAW[loc.npc](loc.x, loc.y); return; }
   const fn = LS['draw_' + loc.id];
   if (fn) fn(loc.x, loc.y);
 }
@@ -109,7 +115,7 @@ export function thingsIn(x0, y0, x1, y1, step = 0) {
     if (!Number.isFinite(loc.x) || !inb(loc.x + loc.w / 2, loc.y + loc.h)) continue;
     out.push({
       kind: 'место', id: loc.id, name: loc.name || '', look: loc.look || '', loc,
-      x0: loc.x - 32, y0: loc.y - 64, w: loc.w + 64, h: loc.h + (loc.npc === 'jester' ? 84 : 72),
+      x0: loc.x - 32, y0: loc.y - 64, w: loc.w + 64, h: loc.h + (NPC_DRAW[loc.npc] ? 84 : 72),
       ax: loc.archDraw ? loc.archX : loc.x + loc.w / 2, gy: loc.archDraw ? loc.archGy : loc.npc === 'jester' ? loc.y + 46 : loc.y + loc.h,
       flat: GROUND.has(loc.id), arch: !!loc.archDraw, big: loc.w * loc.h,
       light: loc.light ? lightOf(loc) : null,
