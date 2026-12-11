@@ -92,7 +92,7 @@ export function craterY(x, z, g) {
   return floor;
 }
 export function buildCrater(m, g) {
-  const N = 32, Y = (x, z) => craterY(x, z, g), t0 = g.tone ?? 0.34;                                 // песок спёкся: вал светлее земли, склон чаши темнее
+  const N = 48, Y = (x, z) => craterY(x, z, g), t0 = g.tone ?? 0.34;                                 // песок спёкся: вал светлее земли, склон чаши темнее
   const rings = [[CR.R0 + 0.6, t0, (x, z) => g(x, z) - 0.5], [CR.R0 - 0.01, t0], [17.2, t0 + 0.06], [CR.RC, t0 + 0.14], [CR.RI, t0 + 0.24], [12.6, t0 - 0.02], [11.2, t0 - 0.08], [9.8, t0 - 0.13], [CR.RF, t0 - 0.18]];
   let A = null; const ids = [0, m.id(), m.id()];
   for (let j = 0; j < rings.length; j++) { const [r, tone, yf] = rings[j], B = oval(N, 0, CR.Z, r, r, yf || Y);
@@ -113,7 +113,7 @@ export function buildCrater(m, g) {
 // пластами, каждый темнее, дно — ночь; по кромке камни обвала — через равный шаг
 const PIT = { Z: -15, RX: 22, RZ: 12, DEEP: 46 };
 export function buildPit(m, g) {
-  const { Z, RX, RZ, DEEP } = PIT, N = 28, at = [0, -DEEP / 2, Z], t0 = g.tone ?? 0.27;
+  const { Z, RX, RZ, DEEP } = PIT, N = 96, at = [0, -DEEP / 2, Z], t0 = g.tone ?? 0.27;   // кромка — часто: пропасть лежит у вала, земля там круто ходит
   const rim = oval(N, 0, Z, RX * 1.012, RZ * 1.012, (x, z) => g(x, z) - 0.05), y0 = Math.min(...rim.map(p => p[1]));
   let A = rim;                                                                                      // стенки — земля: пласт за пластом темнее
   for (const [f, d, ink] of [[0.975, -2.6, G(t0 * 0.95)], [0.955, -7, T(0.26)], [0.94, -14, T(0.2)], [0.93, -25, T(0.13)], [0.93, -DEEP, T(0.06)]]) { const B = oval(N, 0, Z, RX * f, RZ * f, y0 + d); band(m, A, B, { ...ink, id: m.id() }, at); A = B; }   // верх — земля, ниже — тёмная стена в светлый штрих: пласты
@@ -133,14 +133,14 @@ const LK = { CX: 1, CZ: -30, RX: 46, RZ: 26, HOLE: 1.14 };
 const lkK = a => 1 + 0.05 * Math.sin(a * 3 + 0.4) + 0.03 * Math.sin(a * 5 + 2) + 0.02 * Math.sin(a * 9 + 1);
 const lkP = (a, e) => [LK.CX + Math.cos(a) * LK.RX * e * lkK(a), LK.CZ + Math.sin(a) * LK.RZ * e * lkK(a)];
 export function buildLake(m, g) {
-  const N = 40, A = k => k / N * TAU, ell = (f, dy) => Array.from({ length: N }, (_, k) => { const x = LK.CX + Math.cos(A(k)) * LK.RX * f, z = LK.CZ + Math.sin(A(k)) * LK.RZ * f; return [x, g(x, z) + dy, z]; });
+  const N = 96, A = k => k / N * TAU, ell = (f, dy) => Array.from({ length: N }, (_, k) => { const x = LK.CX + Math.cos(A(k)) * LK.RX * f, z = LK.CZ + Math.sin(A(k)) * LK.RZ * f; return [x, g(x, z) + dy, z]; });
   const blob = (e, y) => Array.from({ length: N }, (_, k) => { const [x, z] = lkP(A(k), e); return [x, y, z]; });
   const wl = Math.min(...blob(1.02, 0).map(p => g(p[0], p[2]))) - 1.4;                              // гладь — ниже самого низкого берега
   const S = ell(LK.HOLE + 0.06, -0.6), H = ell(LK.HOLE, 0.03), M = blob(1.06, wl + 0.8), W1 = blob(1.0, wl + 0.1), W0 = blob(0.992, wl), W2 = blob(0.86, wl), W3 = blob(0.5, wl);
   const mud = m.id(), wat = m.id();
   const t0 = g.tone ?? 0.27;
   band(m, S, H, G(t0, { id: 0 })); band(m, H, M, k => G(t0 - 0.03 + (hh(k >> 1, 3, 191) - 0.5) * 0.05, { id: 0 })); band(m, M, W1, k => G(t0 - 0.1 + (hh(k, 5, 193) < 0.3 ? 0.05 : 0), { id: mud }));   // берег: к воде — сырой ил
-  band(m, W1, W0, k => (hh(k, 1, 197) < 0.7 ? G(0.7, { id: mud }) : G(t0 - 0.1, { id: mud })));     // корка у воды — белёсая, с прорехами
+  band(m, W1, W0, k => (hh(k >> 1, 1, 197) < 0.7 ? G(0.7, { id: mud }) : G(t0 - 0.1, { id: mud })));     // корка у воды — белёсая, с прорехами
   band(m, W0, W2, k => G(hh(k >> 1, 2, 196) < 0.25 ? 0.16 : 0.13, { id: wat })); band(m, W2, W3, G(0.08, { id: wat })); face(m, W3, G(0.05, { id: wat }));   // у берега светлее, глубь темна
   const inE = (x, z) => { const a = Math.atan2(z - LK.CZ, x - LK.CX); return Math.hypot((x - LK.CX) / LK.RX, (z - LK.CZ) / LK.RZ) / lkK(a); };
   { const id = m.id(); for (let k = 0; k < 13; k++) { const x = LK.CX - 34 + hh(k, 1, 194) * 56, z = LK.CZ - 19 + k * 3.1, L = 7 + hh(k, 2, 194) * 9; if (inE(x, z) < 0.78 && inE(x + L, z) < 0.78) m.box(x, wl + 0.02, z - 0.12, x + L, wl + 0.05, z + 0.12, { ...LINE, id: wat }); } }   // блики — строками, длинно: гладь не рябит
@@ -167,10 +167,10 @@ const NP = { CX: 0, CZ: -48, RX: 32, RZ: 50 };
 const npK = a => 1 + 0.12 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 7);
 const npD = (x, z) => Math.hypot((x - NP.CX) / NP.RX, (z - NP.CZ) / NP.RZ) / npK(Math.atan2(z - NP.CZ, x - NP.CX));
 export function buildPlain(m, g) {
-  const N = 48, sand = { tone: 0.02, code: C.NIGHT, emis: 0, id: m.id() };
+  const N = 72, sand = { tone: 0.02, code: C.NIGHT, emis: 0, id: m.id() };
   const ring = (e, dy) => Array.from({ length: N }, (_, k) => { const a = k / N * TAU, x = NP.CX + Math.cos(a) * NP.RX * e * npK(a), z = NP.CZ + Math.sin(a) * NP.RZ * e * npK(a); return [x, g(x, z) + dy, z]; });
   let A = ring(1.05, -0.4);
-  for (const e of [0.98, 0.88, 0.74, 0.58, 0.42, 0.26, 0.12]) { const B = ring(e, 0.45); band(m, A, B, sand); A = B; }
+  for (const e of [0.99, 0.94, 0.89, 0.84, 0.79, 0.74, 0.58, 0.42, 0.26, 0.12]) { const B = ring(e, 0.45); band(m, A, B, sand); A = B; }   // у кромки — часто: под ней ещё лежит земля
   face(m, A, sand);
   { const id = m.id(); for (let k = 0; k < 9; k++) { const bz = 14 + k * 9.5 - 100, ph = hh(k, 5, 7) * 6, amp = 1.2 + hh(k, 5, 9) * 1.5; let p0 = null;                       // борозды
       for (let x = -28; x <= 28; x += 2) { const z = bz + Math.sin((x + 30) * 0.11 + ph) * amp + x * x * 0.002, ok = npD(x, z) < 0.9 && hh(x, k, 11) >= 0.08, p = ok ? [x, g(x, z) + 0.62, z] : null;
@@ -188,7 +188,7 @@ export function riverY(x, z, g) {
   return e <= RB.FLAT ? floor : lerp(floor, edge, sm((e - RB.FLAT) / (1 - RB.FLAT)));
 }
 export function buildRiverbed(m, g) {
-  const N = 36, Y = (x, z) => riverY(x, z, g), ov = (f, y) => oval(N, 0, RB.Z, RB.RX * f, RB.RZ * f, y), bank = m.id(), clay = m.id();
+  const N = 56, Y = (x, z) => riverY(x, z, g), ov = (f, y) => oval(N, 0, RB.Z, RB.RX * f, RB.RZ * f, y), bank = m.id(), clay = m.id();
   let A = ov(1.07, (x, z) => g(x, z) - 0.5); const t0 = g.tone ?? 0.34;
   for (const [f, dt, id] of [[0.999, 0, 0], [0.86, -0.02, 0], [0.7, -0.07, bank], [RB.FLAT, -0.03, bank]]) { const B = ov(f, Y); band(m, A, B, G(t0 + dt, { id })); A = B; }
   const fl = riverY(0, RB.Z, g); face(m, A, G(t0 + 0.1, { id: clay }));                                // дно: глина, светлее земли
@@ -229,12 +229,12 @@ export function buildBasement(m, g) {
     for (let y = RIM, j = 0; y > BOT; y -= 4, j++) { const y1 = Math.max(BOT, y - 4), dk = Math.min(0.3, j * 0.045) + (j & 1 ? 0.04 : 0); face(m, [[a[0], y, a[1]], [b[0], y, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], T(base - dk, { id: 30 + e * 8 + (j >> 1) }), at); } }
   face(m, P.map(([x, z]) => [x, WL, z]), G(0.045, { id: m.id() }));                                  // вода стоит — без ряби
   // плита по кромке: верх, наружная грань вниз под землю; у ближнего правого края угол отбит — арматура
-  { const id = m.id(), mid2 = [cc[0], RIM + 40, cc[1]];
+  { const id = 29;
     for (let e = 0; e < n; e++) { const a = P[e], b = P[(e + 1) % n], A = Q[e], B = Q[(e + 1) % n];
       face(m, [[a[0], RIM, a[1]], [b[0], RIM, b[1]], [B[0], RIM, B[1]], [A[0], RIM, A[1]]], T(e === 0 ? 0.66 : 0.6, { id }));
-      face(m, [[A[0], RIM, A[1]], [B[0], RIM, B[1]], [B[0], -7, B[1]], [A[0], -7, A[1]]], T(0.4, { id: id }), [A[0] * 3 - cc[0] * 2, 0, A[1] * 3 - cc[1] * 2]); }
-    void mid2; }
-  { const id = m.id(); for (let k = 0; k < 22; k++) { const e = k % n, t = hh(k, 1, 537), w = 0.25 + hh(k, 2, 539) * 0.5, a = P[e], b = P[(e + 1) % n], A = Q[e], B = Q[(e + 1) % n], x = lerp(lerp(a[0], b[0], t), lerp(A[0], B[0], t), w), z = lerp(lerp(a[1], b[1], t), lerp(A[1], B[1], t), w); m.box(x - 0.4, RIM, z - 0.4, x + 0.4, RIM + 0.06, z + 0.4, k % 3 === 0 ? { ...MOSS, id } : k % 3 === 1 ? { ...BONE_D, id } : T(0.36, { id })); } }   // соль, мох
+      face(m, [[A[0], RIM, A[1]], [B[0], RIM, B[1]], [B[0], -7, B[1]], [A[0], -7, A[1]]], T(0.4, { id: id }), [A[0] * 3 - cc[0] * 2, 0, A[1] * 3 - cc[1] * 2]); } }
+  { const id = 29; for (let k = 0; k < 22; k++) { const e = k % n, t = hh(k, 1, 537), w = 0.25 + hh(k, 2, 539) * 0.5, a = P[e], b = P[(e + 1) % n], A = Q[e], B = Q[(e + 1) % n], x = lerp(lerp(a[0], b[0], t), lerp(A[0], B[0], t), w), z = lerp(lerp(a[1], b[1], t), lerp(A[1], B[1], t), w); m.box(x - 0.4, RIM, z - 0.4, x + 0.4, RIM + 0.06, z + 0.4, k % 3 === 0 ? { ...SHADE, id } : k % 3 === 1 ? G(0.3, { id }) : G(0.5, { id })); }
+    for (const [e, t0, t1, w0, w1] of [[2, 0.2, 0.5, 0.15, 0.9], [3, 0.3, 0.42, 0.9, 0.1], [4, 0.5, 0.62, 0.1, 0.8], [0, 0.6, 0.66, 0.05, 0.95]]) { const a = P[e], b = P[(e + 1) % n], A = Q[e], B = Q[(e + 1) % n], pt = (t, w) => [lerp(lerp(a[0], b[0], t), lerp(A[0], B[0], t), w), RIM + 0.03, lerp(lerp(a[1], b[1], t), lerp(A[1], B[1], t), w)], p0 = pt(t0, w0), p1 = pt(t1, w1); face(m, [p0, [p0[0] + 0.18, p0[1], p0[2] + 0.1], [p1[0] + 0.18, p1[1], p1[2] + 0.1], p1], { ...SHADE, id }); } }   // соль, мох; трещины по плите
   m.box(9.5, RIM, -15, 13.5, RIM + 0.1, -12, T(0.16, { id: m.id() })); { const id = m.id(); for (const [x, z, h] of [[10.5, -14, 3.4], [12.4, -13, 4.6], [11.4, -12.6, 2.6]]) m.tube([[x, RIM, z], [x + 0.5, RIM + h * 0.6, z + 0.3], [x + 0.1, RIM + h, z + 0.8]], 0.13, 3, { ...RUST, id }); }   // угол отбит: земля, арматура
   // марш вдоль задней стены: площадка, девять ступеней — ребро к свету, косоур в тени; низ — под водой
   m.box(-17, -6, -35, -14, -0.5, BS.SZ, T(0.5)); m.box(-17, -0.5, -35, -14, -0.42, BS.SZ, T(0.74));
@@ -383,7 +383,8 @@ export function buildWatchtower(m) {
 export const FAR_BUILDS = [
   ['pipeline', buildPipeline, 1.6, [0, 0], [[-41.5, 45.5, -7.8, 7.8], [-10, 20, 8.5, 19]], [-46, 50, -13, 22]],
   ['crater', buildCrater, 2, [0, 0], [], [-22, 22, -42, 2], { holes: [['e', 0, CR.Z, CR.RC + 0.3, CR.RC + 0.3]], floor: craterY, view: [62, -6] }],
-  ['pit', buildPit, 2.5, [0, 0], ovalStops(0, PIT.Z, PIT.RX + 1, PIT.RZ + 1), [-26, 26, -30, 0], { holes: [['e', 0, PIT.Z, PIT.RX, PIT.RZ]] }],
+  // пропасть в рисунке стоит у самого вала городка; выросшая, она врезалась бы в вал и ров — сдвинута на тридцать восемь точек к востоку (п)
+  ['pit', buildPit, 2, [38, 0], ovalStops(0, PIT.Z, PIT.RX + 1, PIT.RZ + 1), [-26, 26, -30, 0], { holes: [['e', 0, PIT.Z, PIT.RX, PIT.RZ]], view: [70, -12] }],
   ['lake', buildLake, 2, [0, 0], [...ovalStops(LK.CX, LK.CZ, LK.RX, LK.RZ), [34, -11, 2]], [-60, 62, -64, 4], { holes: [['e', LK.CX, LK.CZ, LK.RX * LK.HOLE, LK.RZ * LK.HOLE]] }],
   ['nocturnal', buildPlain, 2, [0, 0], [], [-36, 36, -104, 6], { holes: [['e', NP.CX, NP.CZ, NP.RX * 0.78, NP.RZ * 0.78]] }],
   ['riverbed', buildRiverbed, 2, [0, 0], [[-15, RB.Z - RB.RZ - 3, 7.5]], [-32, 32, -32, 4], { holes: [['e', 0, RB.Z, RB.RX, RB.RZ]], floor: riverY }],
