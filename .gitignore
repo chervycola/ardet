@@ -3,3 +3,5 @@
 # build/ здесь не игнорируется: в 04_ardet/build/ закоммичена играбельная сборка.
 node_modules/
 .DS_Store
+# Временные рабочие копии помощников (git worktree): в репозиторий не идут
+.claude/worktrees/
