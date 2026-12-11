@@ -15,7 +15,7 @@ import { blueNoise, bayer } from '../proto3d/noise.js';
 import { shelfPack, tightBox } from '../proto3d/atlas.js';
 import { ZS, makeLevel, levelHeight } from '../proto3d/terrain.js';
 import { extrude } from '../proto3d/solid.js';
-import { M4, shadowMatrices } from '../proto3d/render.js';
+import { M4, shadowMatrices, packHoles, inHoles, HOLE_N } from '../proto3d/render.js';
 import { Mesh, C, inkOf } from '../proto3d/mesh.js';
 // формы берут карты точек и каскад из модулей игры — тем нужен браузер: заглушки стенда
 await import('../hunt/sheet/env.mjs');
@@ -29,6 +29,8 @@ const TR = await import('../proto3d/trees.js');
 const FR = await import('../src/world/folkResidents.js');     // таблица жителей игры: фигура и вещь каждого
 const WR = await import('../proto3d/wrecks.js');
 const LF = await import('../proto3d/life.js');
+const TFR = await import('../proto3d/townfar.js');             // дальний круг городка и земля (этап 1б)
+const ROAD_ALL = [...(await import('../proto3d/townroad_a.js')).ROAD_A, ...(await import('../proto3d/townroad_b.js')).ROAD_B];   // трасса на востоке (этап 1в)
 const TWN = await import('../proto3d/town.js');                // места городка формами (этап 1 плана моделирования)                 // распорядок фигур: чистые правила, без браузера
 const GWIND = await import('../src/world/wind.js');            // ветер игры — проба качает им деревья
 const GFLORA = await import('../src/render/floraProps.js');   // гибкость пород
@@ -177,7 +179,7 @@ function bounds(m) {
   for (let k = 0; k < o.pos.length; k += 3) for (let a = 0; a < 3; a++) { const v = o.pos[k + a]; if (!Number.isFinite(v)) throw new Error('в форме не число'); b[a * 2] = Math.min(b[a * 2], v); b[a * 2 + 1] = Math.max(b[a * 2 + 1], v); }
   for (let k = 0; k < o.nrm.length; k++) if (!Number.isFinite(o.nrm[k])) throw new Error('в нормалях не число');
   const codes = new Set(Object.values(C).map(v => v.toFixed(1)));
-  for (let k = 0; k < o.att.length; k += 4) { if (!codes.has(o.att[k + 1].toFixed(1))) throw new Error('краска не из набора: ' + o.att[k + 1]); const id = o.att[k + 2] * 255; if (id < 0.5 || id > 250.5) throw new Error('номер грани вне 1…250: ' + id); }
+  for (let k = 0; k < o.att.length; k += 4) { if (!codes.has(o.att[k + 1].toFixed(1))) throw new Error('краска не из набора: ' + o.att[k + 1]); const id = o.att[k + 2] * 255; if ((id < 0.5 && Math.abs(o.att[k + 1] - C.GROUND) > 0.01) || id > 250.5) throw new Error('номер грани вне 1…250: ' + id); }   // ноль — только у грани-земли: она сливается с землёй без контура
   return b.map(v => +v.toFixed(1));
 }
 
@@ -920,6 +922,78 @@ test('места городка формами, этап 1а: крест, дом
   ok(/of \[\.\.\.BUILDS, \.\.\.TOWN_BUILDS\]\) \{/.test(mn) && /if \(clear\) clears\.push\(/.test(mn) && /if \(inClear\(tr\.x, tr\.gy\)\)/.test(mn) && /radioLight\(m, tk\)/.test(mn), 'места городка не подключены к кадру');
   // игра отдаёт пробе шаги плана набора — и только: поведение то же
   const kit = read('../src/sprites/arch/kit.js'); ok(/P\.log = log;/.test(kit) && /export function tapPaint\(fn\) \{ TAP = fn; \}/.test(kit) && /if \(TAP\) TAP\(ctx, X0, Y0, P, o\);/.test(kit), 'набор не отдаёт шаги плана');
+});
+
+test('места городка формами, этап 1б: дальний круг и земля — трубопровод, кратер, пропасть, озеро, равнина, русло, подвал, крипта, гнездо, алтарь, вышка', () => {
+  const B = Object.fromEntries(TFR.FAR_BUILDS.map(r => [r[0], r])), ids = Object.keys(B);
+  eq(ids, ['pipeline', 'crater', 'pit', 'lake', 'nocturnal', 'riverbed', 'basement', 'crypt', 'raven', 'altar', 'watchtower'], 'что стоит формой:');
+  for (const id of ids) ok(W.locations.some(l => l.id === id), id + ': такого места в мире нет');
+  // земля под формой — ровная и склоном: форма собирается на любой, чисел не теряет
+  const flat = () => Object.assign(() => 0, { tone: 0.3 }), slope = () => Object.assign((x, z) => x * 0.08 - z * 0.05, { tone: 0.3 });
+  const M = {}, bb = {};
+  for (const id of ids) { M[id] = B[id][1](new Mesh(), flat()); bb[id] = bounds(M[id]); bounds(B[id][1](new Mesh(), slope())); ok(M[id].count > 20 && M[id].count < 20000, id + ': граней ' + M[id].count); }
+  const vs = (m, f) => { let n = 0; for (let k = 0; k < m.p.length; k += 3) if (f(m.p[k], m.p[k + 1], m.p[k + 2], m.a[k / 3 * 4 + 1])) n++; return n; };
+  const tris = (m, f) => { let n = 0; for (let k = 0; k < m.i.length; k += 3) if ([0, 1, 2].every(q => { const v = m.i[k + q] * 3; return f(m.p[v], m.p[v + 1], m.p[v + 2]); })) n++; return n; };
+  const isG = c => Math.abs(c - C.GROUND) < 0.01;
+  // трубопровод: ось на тринадцати, радиус шесть; фланец слева, малая труба справа; вентиль наверху; в боку — пробоина насквозь
+  near(bb.pipeline[0], -41.6, 0.05, 'фланец:'); near(bb.pipeline[1], 45.2, 0.05, 'малая труба:'); near(bb.pipeline[3], 24.1, 0.15, 'колесо вентиля:');
+  const shell = (x0, x1) => tris(M.pipeline, (x, y, z) => x >= x0 - 0.01 && x <= x1 + 0.01 && Math.abs(Math.hypot(y - 13, z) - 6) < 0.02 && z > 4 && y > 10.6 && y < 17.4);
+  eq(shell(4, 10), 0, 'пробоины в боку нет:'); ok(shell(10, 16) > 0, 'труба рядом с пробоиной не цела');
+  // кратер: вал поднят, дно ниже земли; за подошвой вала — земля; в чашу сходят
+  const gC = flat(); near(TFR.craterY(0, -20, gC), -5.5, 1e-6, 'дно кратера:'); near(TFR.craterY(14.5, -20, gC), 2.6, 1e-6, 'гребень вала:'); eq(TFR.craterY(19.6, -20, gC), undefined, 'за валом:');
+  { let prev = 9; for (let r = 14; r >= 8.5; r -= 0.5) { const y = TFR.craterY(r, -20, gC); ok(y <= prev + 1e-9, 'склон чаши не идёт вниз'); prev = y; } }
+  eq(B.crater[6].floor, TFR.craterY, 'пол кратера:'); ok(B.crater[6].holes[0][3] > 15 && B.crater[6].holes[0][3] < 19.5, 'проём кратера — внутри вала');
+  ok(vs(M.crater, (x, y, z, c) => Math.abs(c - C.BONE) < 0.01 && Math.hypot(x, z + 20) < 2) > 0, 'монета не костью');
+  // пропасть: дно — ночь, на сорок шесть ниже кромки; упоры закрывают весь овал
+  near(bb.pit[2], -46.05, 0.05, 'дно пропасти:'); eq(B.pit[6].holes[0], ['e', 0, -15, 22, 12], 'проём пропасти:');
+  for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = Math.sin(a) * 22 * 0.86, z = -15 + Math.cos(a) * 12 * 0.86; ok(B.pit[4].some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r), 'в пропасть можно зайти: ' + [x.toFixed(1), z.toFixed(1)]); }
+  // озеро: гладь ниже берега; столб с табличкой — рыба под киноварной чертой; в воду не зайти
+  near(bb.lake[2], -3.4, 0.05, 'низ столба в воде:'); near(bb.lake[3], 18.6, 0.05, 'верх таблички:'); ok(vs(M.lake, (x, y, z, c) => isG(c) && Math.abs(y + 1.4) < 1e-6) > 60, 'глади нет');
+  for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = 1 + Math.sin(a) * 46 * 0.8, z = -30 + Math.cos(a) * 26 * 0.8; ok(B.lake[4].some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r), 'в воду можно зайти: ' + [x.toFixed(1), z.toFixed(1)]); }
+  // равнина: чёрный песок лежит по земле; борозды
+  ok(bb.nocturnal[2] >= -0.41 && bb.nocturnal[3] <= 0.63, 'песок не по земле: ' + [bb.nocturnal[2], bb.nocturnal[3]]); ok(vs(M.nocturnal, (x, y, z, c) => Math.abs(c - C.NIGHT) < 0.01) > 300 && vs(M.nocturnal, (x, y, z, c) => isG(c)) > 200, 'нет песка или борозд');
+  // русло: ложбина, в неё сходят; щит на берегу
+  const gR = flat(); near(TFR.riverY(0, -15, gR), -3.4, 1e-6, 'дно русла:'); eq(TFR.riverY(27.2, -15, gR), undefined, 'за берегом:'); near(TFR.riverY(26.9, -15, gR), 0, 0.02, 'у берега — земля:'); near(bb.riverbed[3], 15, 0.01, 'щит:');
+  // подвал: пять углов; вода на четырнадцать ниже кромки; по маршу — до воды и не глубже
+  eq(B.basement[6].holes[0].length - 1, 5, 'углов в подвале:'); near(bb.basement[2], -27, 0.01, 'дно подвала:'); ok(vs(M.basement, (x, y, z, c) => isG(c) && Math.abs(y + 14) < 1e-6) >= 5, 'воды нет');
+  near(TFR.basementY(-15, -33), -0.5, 1e-9, 'площадка:'); near(TFR.basementY(4, -33), -13, 1e-9, 'марш:'); near(TFR.basementY(5.9, -33), -13.1, 1e-9, 'у воды:'); eq(TFR.basementY(7, -33), undefined, 'в воде пола нет:'); eq(TFR.basementY(0, -29), undefined, 'мимо марша:');
+  { let prev = 0; for (let x = -17; x <= 6; x += 0.5) { const y = TFR.basementY(x, -33); ok(y <= prev + 1e-9 && y >= -13.1 - 1e-9, 'марш не вниз или ниже воды'); prev = y; } }
+  // крипта: проём арки свободен, ступени вниз; дальше — темно
+  near(bb.crypt[3], 34, 0.01, 'скат плитой:'); eq(tris(M.crypt, (x, y, z) => Math.abs(x) < 9.2 && y > 1 && y < 17 && z > -5.01 && z < 0.3), 0, 'арка заложена:');
+  near(TFR.cryptY(0, -5), 0, 1e-9, 'порог:'); near(TFR.cryptY(0, -20), -11, 1e-9, 'ступени:'); near(TFR.cryptY(0, -30), -13, 1e-9, 'ниже не сходят:'); eq(TFR.cryptY(11, -10), undefined, 'в стене пола нет:');
+  ok(vs(M.crypt, (x, y, z, c) => Math.abs(c - C.NIGHT) < 0.01 && z < -30) >= 8, 'в глубине не темно');
+  // гнездо: дуб в двадцать девять, чаша шире кроны, Ворон на краю — ночью, глаз костью
+  ok(bb.raven[3] > 44.5 && bb.raven[3] < 46, 'Ворон на краю гнезда: ' + bb.raven[3]); ok(vs(M.raven, (x, y, z) => y > 31 && y < 35 && Math.hypot(x, z) > 16.5) > 20, 'чаша гнезда не в семнадцать');
+  ok(vs(M.raven, (x, y, z, c) => Math.abs(c - C.NIGHT) < 0.01 && y > 36) > 30 && vs(M.raven, (x, y, z, c) => Math.abs(c - C.BONE) < 0.01 && y > 43) >= 8, 'Ворон не ночью или без глаза');
+  // алтарь: низкий плоский камень, мох ярусами; вышка: настил на сорока, перила, под ней — проход
+  ok(bb.altar[3] > 6.7 && bb.altar[3] < 7.6, 'алтарь не низкий: ' + bb.altar[3]); ok(vs(M.altar, (x, y, z) => Math.abs(Math.hypot(x - 0.5, z + 20.5) - 11.5) < 0.02) >= 16, 'камень не в одиннадцать с половиной');
+  near(bb.watchtower[3], 53.3, 0.15, 'перила вышки:'); ok(vs(M.watchtower, (x, y) => Math.abs(y - 44) < 1e-6) > 8, 'настила нет'); eq(vs(M.watchtower, (x, y, z) => Math.abs(x) < 9 && y > 1 && y < 19 && z > -6 && z < 3), 0, 'под вышкой не пройти:');
+  // краски: тёплого нет; киноварь — только вентиль и черта на табличке; земля — у того, что лежит в земле
+  for (const id of ids) { ok(!M[id].a.some((v, k) => k % 4 === 1 && v === C.CANDLE), id + ': свеча'); eq(M[id].a.some((v, k) => k % 4 === 1 && v === C.CINNABAR), ['pipeline', 'lake'].includes(id), id + ', киноварь:'); }
+  for (const id of ['crater', 'pit', 'lake', 'nocturnal', 'riverbed', 'basement']) ok(M[id].a.some((v, k) => k % 4 === 1 && isG(v)), id + ': нет граней-земли');
+  // проёмы: выпуклые, не больше восьми вершин, внутри поляны; пол — у тех, куда сходят
+  let ne = 0, np = 0;
+  for (const id of ids) { const [, , , , , cl, o = {}] = B[id]; for (const h of o.holes || []) { if (h[0] === 'e') { ne++; ok(h[1] - h[3] >= cl[0] && h[1] + h[3] <= cl[1] && h[2] - h[4] >= cl[2] && h[2] + h[4] <= cl[3], id + ': проём вне поляны'); } else { np++; const P = h.slice(1); ok(P.length >= 3 && P.length <= 8, id + ': вершин ' + P.length);
+        let sg = 0; for (let k = 0; k < P.length; k++) { const a = P[k], b = P[(k + 1) % P.length], c = P[(k + 2) % P.length], cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); ok(sg === 0 || Math.sign(cr) === sg, id + ': проём не выпуклый'); sg = Math.sign(cr) || sg; } } } }
+  eq(ids.filter(id => B[id][6] && B[id][6].floor), ['crater', 'riverbed', 'basement', 'crypt'], 'куда сходят:'); ok(ne <= HOLE_N && np <= HOLE_N, 'проёмов больше, чем берёт земля');
+  // счёт проёмов — тот же, что в шейдере земли: пятиугольник подвала и овал пропасти
+  const Hh = packHoles({ ellipses: [[100, 50, 22, 12]], polys: [B.basement[6].holes[0].slice(1)] });
+  eq([Hh.ne, Hh.np, Hh.dropped], [1, 1, 0], 'проёмы:'); ok(inHoles(Hh, 0, -23) && inHoles(Hh, -16, -34) && !inHoles(Hh, -20, -33) && !inHoles(Hh, 0, -5) && !inHoles(Hh, 12, -10), 'пятиугольник режется не так');
+  ok(inHoles(Hh, 100, 50) && inHoles(Hh, 121, 50) && !inHoles(Hh, 123, 50) && !inHoles(Hh, 100, 63) && !inHoles(Hh, 117, 59), 'овал режется не так'); eq(packHoles({ ellipses: Array.from({ length: HOLE_N + 2 }, () => [0, 0, 1, 1]) }).dropped, 2, 'лишние проёмы:');
+  // поляны всех мест городка не налезают друг на друга
+  const all = [...TWN.TOWN_BUILDS, ...TFR.FAR_BUILDS, ...ROAD_ALL], rect = r => { const [id, , k, [dx, dy], , c] = r, l = W.locations.find(q => q.id === id), gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy; return c ? [gx + c[0] * k, gx + c[1] * k, gy + c[2] * k, gy + c[3] * k] : null; };
+  const rs = all.filter(r => r[5]);
+  for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rect(rs[i]), b = rect(rs[j]); ok(!(a[0] < b[1] && b[0] < a[1] && a[2] < b[3] && b[2] < a[3]), rs[i][0] + ' и ' + rs[j][0] + ' въехали друг в друга'); }
+  // подключение: проёмы режет шейдер земли (и её тень); пол — под ногами идущего; место формой берётся всегда; обход — клавишей 8
+  const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js'), pg = read('../proto3d/page.html');
+  eq((rn.match(/if \(inHole\(vW\.xz\)\) discard;/g) || []).length, 2, 'проём в земле и в её тени:'); ok(/terrainD: program\(gl, TERRAIN_VS, TERRAIN_DEPTH_FS\)/.test(rn) && /const hOn = R\.holesOn !== false;/.test(rn), 'тень земли без проёмов или проёмы при карточках');
+  ok(/if \(code > 0\.02 && code < 0\.1\) \{/.test(rn) && C.GROUND === 0.05, 'грань-земля не красится как земля');
+  ok(/function footY\(x, y\) \{\s*if \(!S\.vol\) return groundY\(x, y\);/.test(mn) && /const h0 = footY\(S\.x, S\.y\);/.test(mn) && /const want = footY\(S\.x, S\.y\) \+ EYE;/.test(mn), 'пол формы не под ногами');
+  ok(/R\.setHoles\(holes\);/.test(mn) && /const isForm = T => T\.kind === 'место' && FORM_IDS\.has\(T\.id\);/.test(mn) && /flat = near\.filter\(T => T\.flat && !isForm\(T\)\)/.test(mn), 'проёмы не идут в кадр или лежачее кладётся рисунком под форму');
+  ok(/tour\(\) \{[^}]*loadScene\('at:' \+ TOUR\[\(i \+ 1\) % TOUR\.length\]\)/.test(mn) && /e\.code === 'Digit8'\) ACT\.tour\(\)/.test(mn) && /id="p3bTour"[^>]*>обход</.test(pg), 'обхода нет');
+  const tour = JSON.parse(mn.match(/const TOUR = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
+  for (const r of all) if (r[0] !== 'house_mailbox') ok(tour.includes(r[0]), r[0] + ': нет в обходе');
+  for (const id of tour) ok(W.locations.some(l => l.id === id), id + ': в обходе, а в мире нет');
 });
 
 test('правила пробы по слову автора 11.12: растр по экрану и вещи объёмом — с порога; вещи к идущему не поворачиваются', () => {

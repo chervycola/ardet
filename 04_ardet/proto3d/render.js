@@ -115,6 +115,32 @@ bool inHole(vec2 p) {
   return false;
 }`;
 
+// проёмы — в числа для рисовальщика (чистый счёт, проверяется в node): эллипс — середина и обратные полуоси;
+// многоугольник — охват (середина, квадрат радиуса) и до восьми сторон (nx, nz, d): точка внутри, где все отрицательны.
+// Лишнее сверх HOLE_N не берётся — сколько не взято, в dropped
+export function packHoles({ ellipses = [], polys = [] } = {}) {
+  const Hh = { ne: 0, np: 0, e: new Float32Array(HOLE_N * 4), c: new Float32Array(HOLE_N * 3), p: new Float32Array(HOLE_N * 24), dropped: Math.max(0, ellipses.length - HOLE_N) + Math.max(0, polys.length - HOLE_N) };
+  for (const [x, z, rx, rz] of ellipses.slice(0, HOLE_N)) { Hh.e.set([x, z, 1 / rx, 1 / rz], Hh.ne * 4); Hh.ne++; }
+  for (const poly of polys.slice(0, HOLE_N)) {
+    const n = Math.min(8, poly.length), cx = poly.slice(0, n).reduce((a, q) => a + q[0], 0) / n, cz = poly.slice(0, n).reduce((a, q) => a + q[1], 0) / n;
+    let r2 = 0;
+    for (let k = 0; k < 8; k++) {
+      if (k >= n) { Hh.p.set([0, 0, -1], (Hh.np * 8 + k) * 3); continue; }
+      const a = poly[k], b = poly[(k + 1) % n]; let nx = b[1] - a[1], nz = -(b[0] - a[0]); const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
+      let d = -(nx * a[0] + nz * a[1]); if (nx * cx + nz * cz + d > 0) { nx = -nx; nz = -nz; d = -d; }
+      Hh.p.set([nx, nz, d], (Hh.np * 8 + k) * 3); r2 = Math.max(r2, (a[0] - cx) ** 2 + (a[1] - cz) ** 2);
+    }
+    Hh.c.set([cx, cz, r2 + 1], Hh.np * 3); Hh.np++;
+  }
+  return Hh;
+}
+// тот же счёт, что в шейдере земли (inHole): для проверок
+export function inHoles(Hh, x, z) {
+  for (let i = 0; i < Hh.ne; i++) { const dx = (x - Hh.e[i * 4]) * Hh.e[i * 4 + 2], dz = (z - Hh.e[i * 4 + 1]) * Hh.e[i * 4 + 3]; if (dx * dx + dz * dz < 1) return true; }
+  for (let i = 0; i < Hh.np; i++) { if ((x - Hh.c[i * 3]) ** 2 + (z - Hh.c[i * 3 + 1]) ** 2 > Hh.c[i * 3 + 2]) continue; let inside = true; for (let k = 0; k < 8 && inside; k++) { const o = (i * 8 + k) * 3; if (Hh.p[o] * x + Hh.p[o + 1] * z + Hh.p[o + 2] > 0) inside = false; } if (inside) return true; }
+  return false;
+}
+
 const TERRAIN_VS = `#version 300 es
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNrm;
@@ -536,26 +562,9 @@ export function createRenderer(canvas) {
     point: program(gl, POINT_VS, POINT_FS), post: program(gl, POST_VS, POST_FS),
   };
   const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, sparks: null, w: 0, h: 0 };
-  const noHoles = () => ({ ne: 0, np: 0, e: new Float32Array(HOLE_N * 4), c: new Float32Array(HOLE_N * 3), p: new Float32Array(HOLE_N * 24) });
-  R.holes = noHoles();
-  // проёмы сцены: ellipses — [x, z, rx, rz]; polys — [[x, z], …] выпуклые, до восьми вершин. Лишнее сверх HOLE_N не берётся
-  R.setHoles = ({ ellipses = [], polys = [] } = {}) => {
-    const Hh = noHoles();
-    for (const [x, z, rx, rz] of ellipses.slice(0, HOLE_N)) { Hh.e.set([x, z, 1 / rx, 1 / rz], Hh.ne * 4); Hh.ne++; }
-    for (const poly of polys.slice(0, HOLE_N)) {
-      const n = Math.min(8, poly.length), cx = poly.slice(0, n).reduce((a, q) => a + q[0], 0) / n, cz = poly.slice(0, n).reduce((a, q) => a + q[1], 0) / n;
-      let r2 = 0;
-      for (let k = 0; k < 8; k++) {
-        if (k >= n) { Hh.p.set([0, 0, -1], (Hh.np * 8 + k) * 3); continue; }
-        const a = poly[k], b = poly[(k + 1) % n]; let nx = b[1] - a[1], nz = -(b[0] - a[0]); const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
-        let d = -(nx * a[0] + nz * a[1]); if (nx * cx + nz * cz + d > 0) { nx = -nx; nz = -nz; d = -d; }
-        Hh.p.set([nx, nz, d], (Hh.np * 8 + k) * 3); r2 = Math.max(r2, (a[0] - cx) ** 2 + (a[1] - cz) ** 2);
-      }
-      Hh.c.set([cx, cz, r2 + 1], Hh.np * 3); Hh.np++;
-    }
-    R.holes = Hh; R.holes.dropped = Math.max(0, ellipses.length - HOLE_N) + Math.max(0, polys.length - HOLE_N);
-    return R.holes;
-  };
+  R.holes = packHoles();
+  // проёмы сцены: ellipses — [x, z, rx, rz]; polys — [[x, z], …] выпуклые, до восьми вершин
+  R.setHoles = (h = {}) => { R.holes = packHoles(h); return R.holes; };
 
   const tex = (unit, target = gl.TEXTURE_2D) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, t); return t; };
   const params = (min, mag, wrap) => {
@@ -660,7 +669,7 @@ export function createRenderer(canvas) {
     for (const m of R.models.values()) { delVao(m); for (const b of [m.bp, m.bn, m.ba, m.bq, m.bi]) gl.deleteBuffer(b); }
     delVao(R.cards); delVao(R.points); delVao(R.sparks);
     if (R.cards && R.cards.atlasTex) gl.deleteTexture(R.cards.atlasTex);
-    R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.sparks = null; R.holes = noHoles();
+    R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.sparks = null; R.holes = packHoles();
   };
   R.setPoints = data => {                               // по 4 числа: x, y, z, величина
     const v = vao();

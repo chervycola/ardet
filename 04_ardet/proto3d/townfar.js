@@ -113,13 +113,15 @@ export function buildCrater(m, g) {
 // пластами, каждый темнее, дно — ночь; по кромке камни обвала — через равный шаг
 const PIT = { Z: -15, RX: 22, RZ: 12, DEEP: 46 };
 export function buildPit(m, g) {
-  const { Z, RX, RZ, DEEP } = PIT, N = 28, at = [0, -DEEP / 2, Z];
+  const { Z, RX, RZ, DEEP } = PIT, N = 28, at = [0, -DEEP / 2, Z], t0 = g.tone ?? 0.27;
   const rim = oval(N, 0, Z, RX * 1.012, RZ * 1.012, (x, z) => g(x, z) - 0.05), y0 = Math.min(...rim.map(p => p[1]));
-  let A = rim;
-  for (const [f, d, tone] of [[0.975, -2.6, 0.4], [0.955, -7, 0.3], [0.94, -14, 0.2], [0.93, -25, 0.11], [0.93, -DEEP, 0.045]]) { const B = oval(N, 0, Z, RX * f, RZ * f, y0 + d), id = m.id(); band(m, A, B, k => T(tone + (hh(k, d, 7) - 0.5) * 0.05, { id }), at); A = B; }
+  let A = rim;                                                                                      // стенки — земля: пласт за пластом темнее
+  for (const [f, d, ink] of [[0.975, -2.6, G(t0 * 0.95)], [0.955, -7, T(0.26)], [0.94, -14, T(0.2)], [0.93, -25, T(0.13)], [0.93, -DEEP, T(0.06)]]) { const B = oval(N, 0, Z, RX * f, RZ * f, y0 + d); band(m, A, B, { ...ink, id: m.id() }, at); A = B; }   // верх — земля, ниже — тёмная стена в светлый штрих: пласты
   m.poly(A, SHADE);                                                                                 // дно: ночь
-  { const id = m.id(); for (let k = 0; k < 16; k++) { const u = (k + 0.5) / 16 * TAU, x = Math.sin(u) * RX * 1.09, z = Z + Math.cos(u) * RZ * 1.14, y = g(x, z); m.push().move(x, y - 0.3, z).rotY(u); m.box(-1.3, 0, -0.8, 1.3, 1.5, 0.8, STONE(k & 1 ? -0.06 : 0.04)); m.pop();
-    const xi = Math.sin(u + 0.2) * RX * 0.95, zi = Z + Math.cos(u + 0.2) * RZ * 0.95; m.box(xi - 0.7, y0 - 7.6, zi - 0.5, xi + 0.7, y0 - 6.8, zi + 0.5, T(0.36, { id })); } }   // обвал — слишком ровный: камень через равный шаг, и на уступе под каждым — такой же
+  // обвал — слишком ровный, будто копали изнутри: отвал по кромке одинаковыми кучками через равный шаг; под каждой на уступе — комья
+  for (let k = 0; k < 16; k++) { const u = (k + 0.5) / 16 * TAU, x = Math.sin(u) * RX * 1.13, z = Z + Math.cos(u) * RZ * 1.22, y = g(x, z);
+    m.push().move(x, y - 0.25, z).lathe([[2.3, 0], [1.5, 0.9], [0.5, 1.45], [0, 1.5]], 7, { smooth: true, ...G(t0 + 0.07) }); m.pop();
+    const xi = Math.sin(u + 0.08) * RX * 0.955, zi = Z + Math.cos(u + 0.08) * RZ * 0.955; m.box(xi - 0.6, y0 - 7.4, zi - 0.45, xi + 0.6, y0 - 6.8, zi + 0.45, G(t0 * 0.9, { id: m.id() })); }
   return m;
 }
 
