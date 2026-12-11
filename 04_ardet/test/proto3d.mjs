@@ -999,16 +999,16 @@ test('места городка формами, этап 1б: дальний к�
 });
 
 // краски мест трассы: где в рисунке есть свеча и киноварь (остальным — нельзя)
-const ROAD_CANDLE = ['rocket'], ROAD_CINNABAR = ['overpass', 'junkyard', 'pizzeria'];
+const ROAD_CANDLE = ['rocket'], ROAD_CINNABAR = ['bus', 'overpass', 'junkyard', 'pizzeria'];
 test('места городка формами, этап 1в: трасса на востоке — формы собираются на любой земле, краски по рисункам, проходы открыты; эстакада за мостом', () => {
   const B = Object.fromEntries(ROAD_ALL.map(r => [r[0], r])), ids = Object.keys(B);
-  for (const id of ['overpass', 'rocket', 'junkyard', 'pizzeria']) ok(ids.includes(id), id + ': не стоит формой');
+  eq(ids, ['bus', 'exit', 'billboard', 'powerline', 'lc_gate', 'overpass', 'rocket', 'junkyard', 'pizzeria'], 'что стоит формой:');
   for (const id of ids) ok(W.locations.some(l => l.id === id), id + ': такого места в мире нет');
   const flat = () => Object.assign(() => 0, { tone: 0.38 }), slope = () => Object.assign((x, z) => x * 0.06 - z * 0.05, { tone: 0.38 });
   const M = {}, bb = {};
   for (const id of ids) { M[id] = B[id][1](new Mesh(), flat()); bb[id] = bounds(M[id]); bounds(B[id][1](new Mesh(), slope())); ok(M[id].count > 20 && M[id].count < 20000, id + ': граней ' + M[id].count); }
   const vs = (m, f) => { let n = 0; for (let k = 0; k < m.p.length; k += 3) if (f(m.p[k], m.p[k + 1], m.p[k + 2], m.a[k / 3 * 4 + 1])) n++; return n; };
-  // краски: свеча — только иллюминатор ракеты; киноварь — сердце на опоре моста, лампы пресса и фонарь машины, «В» вывески и зев печи
+  // краски: свеча — только иллюминатор ракеты; киноварь — третий ранец в автобусе, сердце на опоре моста, лампы пресса и фонарь машины, «В» вывески и зев печи
   for (const id of ids) { eq(M[id].a.some((v, k) => k % 4 === 1 && v === C.CANDLE), ROAD_CANDLE.includes(id), id + ', свеча:'); eq(M[id].a.some((v, k) => k % 4 === 1 && (v === C.CINNABAR || v === C.CINNABAR_RASTER)), ROAD_CINNABAR.includes(id), id + ', киноварь:'); }
   // мост: настил на тридцати, низ на двадцати четырёх; под уцелевшими пролётами — проход; щит на столбе выше настила
   ok(vs(M.overpass, (x, y, z) => Math.abs(y - 30) < 1e-6 && Math.abs(z + 9) <= 8.01) >= 60, 'настил моста не на тридцати'); near(bb.overpass[3], 52, 0.5, 'щит на столбе:');
@@ -1017,6 +1017,10 @@ test('места городка формами, этап 1в: трасса на 
   // ракета выше моста; пресс с «3000» — самое высокое на кладбище машин; пиццерия в два этажа с обломанным третьим
   ok(bb.rocket[3] > 48 && bb.rocket[3] < 53, 'ракета: ' + bb.rocket[3]); ok(bb.junkyard[3] > 78 && bb.junkyard[3] < 86, 'пресс: ' + bb.junkyard[3]); ok(bb.pizzeria[3] > 76 && bb.pizzeria[3] < 84, 'пиццерия: ' + bb.pizzeria[3]);
   eq(B.pizzeria[6].holes[0].length - 1, 4, 'площадка под пиццерией:');
+  // автобус в полтора с лишним роста; щит указателя на стойках — под ним проходят; билборд упал и лежит — на него всходят; столб ЛЭП — выше всего на трассе
+  ok(bb.bus[3] > 38 && bb.bus[3] < 43, 'автобус: ' + bb.bus[3]); ok(bb.exit[3] > 36 && bb.exit[3] < 40 && B.exit[4].every(r => r.length === 3), 'указатель: под щитом не пройти');
+  ok(bb.billboard[3] < 12 && typeof B.billboard[6].floor === 'function' && B.billboard[6].floor(0, -25, flat()) > 2, 'билборд не лежит или на него не взойти'); eq(B.billboard[6].floor(0, 20, flat()), undefined, 'пол билборда за его краем:');
+  ok(bb.powerline[3] > 110 && bb.powerline[3] < 118, 'столб ЛЭП: ' + bb.powerline[3]); ok(bb.lc_gate[3] > 24 && bb.lc_gate[3] < 28, 'лист условий: ' + bb.lc_gate[3]);
   // эстакада: раскладка — пролёты втрое длиннее игровых, две последние опоры рухнули, настил висит на 0,35 пролёта; занятую опору сдвигаем
   const plan = FLY.flyoverPlan(680, 114); eq([plan.n, plan.piers.length], [6, 4], 'пролётов и опор:'); near(plan.end, 680 / 6 * 4.35, 1e-6, 'обрыв настила:'); near(plan.piers[3], 680 / 6 * 4, 1e-6, 'последняя стоящая опора:');
   near(FLY.flyoverPlan(680, 114, sv => !(sv > 100 && sv < 125)).piers[0], 680 / 6 + 20, 1e-6, 'опора с рельсов не сдвинута:'); eq(FLY.flyoverPlan(120, 114).piers.length, 0, 'короткая эстакада — без опор:');
