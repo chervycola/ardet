@@ -168,6 +168,8 @@ function weapon(kind, cx, cy, a) {
 // каскад: вещь летит FLY шагов (выше головы), в руке лежит HOLD; бросок каждые S шагов,
 // руки по очереди — каждая бросает раз в 2S; вещь возвращается в ту же руку через 2(FLY+HOLD)
 const FLY = 45, HOLD = 30, S = (FLY + HOLD) / 3, HIGH = 34;
+// для пробы в объёме (proto3d/models.js): тот же каскад и то же оружие
+export const JUGGLE = { FLY, HOLD, S, HIGH, WEAPONS, KINDS };
 // точки петли кисти от плеча: бросок — у пояса ближе к середине, ловля — снаружи и чуть
 // выше, низ подхвата — между ними; dir — наружу (−1 левая, +1 правая)
 const hand = (sh, dir) => ({ throwP: { x: sh.x + dir * 2, y: sh.y + 8 }, catchP: { x: sh.x + dir * 8, y: sh.y + 6 }, low: { x: sh.x + dir * 5, y: sh.y + 11 } });

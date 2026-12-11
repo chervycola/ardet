@@ -68,17 +68,29 @@ float pointLights(vec3 wp) {
   }
   return l;
 }
+float pointLightsN(vec3 wp, vec3 n) {
+  float l = 0.0;
+  for (int i = 0; i < 8; i++) {
+    vec3 d = uLights[i].xyz - wp;
+    float r = uLights[i].w, d2 = dot(d, d);
+    float k = max(0.0, 1.0 - d2 / (r * r));
+    l += uLightK[i] * k * k * (0.2 + 0.8 * max(dot(n, d * inversesqrt(max(d2, 1e-4))), 0.0));
+  }
+  return l;
+}
 `;
 
-// краска рисунка → яркость и «сплошная краска»: 0.75 — СВЕЧА, 1.0 — КИНОВАРЬ
+// «сплошная краска» в кадре сцены (канал G): 0 — растр по яркости, 0.2 — НОЧЬ, 0.4 — КОСТЬ, 0.6 — СВЕЧА,
+// 0.8 — КИНОВАРЬ, 1.0 — КИНОВАРЬ с растром (красная краска по яркости, вместо кости). Те же числа — в mesh.js (C).
+// краска рисунка → яркость и «сплошная краска»
 const TONE_GLSL = `
 void spriteTone(vec3 c, out float lum, out float code) {
   float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
   float sat = mx > 0.001 ? (mx - mn) / mx : 0.0;
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   code = 0.0;
-  if (c.r > 0.66 && sat > 0.52 && c.g > 0.34 && c.g < 0.72 && c.b < 0.42) code = 0.75;
-  else if (c.r > 0.5 && sat > 0.6 && c.g < 0.36 && c.b < 0.34) code = 1.0;
+  if (c.r > 0.66 && sat > 0.52 && c.g > 0.34 && c.g < 0.72 && c.b < 0.42) code = 0.6;
+  else if (c.r > 0.5 && sat > 0.6 && c.g < 0.36 && c.b < 0.34) code = 0.8;
   lum = clamp(pow(l, 0.8) * 1.25, 0.0, 1.0);
 }
 `;
@@ -136,10 +148,10 @@ void main() {
     float hs = hh / uStep, fw = fwidth(hs);
     float dist = abs(fract(hs + 0.5) - 0.5) / max(fw, 1e-6);
     if (lum < 0.42) {
-      if (fw < 0.40) { if (dist < 0.5) code = 0.5; }
+      if (fw < 0.40) { if (dist < 0.5) code = 0.4; }
       else lum = mix(lum, 1.0, min(0.5, fw) * 0.5);
     } else if (lum < 0.8) {
-      if (fw < 0.40) { if (dist < 0.5) code = 0.25; }
+      if (fw < 0.40) { if (dist < 0.5) code = 0.2; }
       else lum *= 1.0 - min(0.5, fw) * 0.6;
     }
   }
@@ -219,6 +231,8 @@ void main() {
   vec3 n = normalize(vN);
   float ndl = max(dot(n, uSunDir), 0.0);
   float l = uAmb + uSun * (0.2 + 1.2 * ndl) * shadowAt(vW + n * 1.2 + uSunDir * 0.6) + pointLights(vW);
+  // изнанка (лицо рисунка смотрит на юг): в тени и без сплошных красок — надпись с лица задом наперёд не читается
+  if (vN.z < -0.5) { code = 0.0; lum = 0.3 + lum * 0.12; l *= 0.6; }
   o = vec4(curve(lum * l), code, 0.0, 1.0);
 }`;
 
@@ -227,6 +241,35 @@ precision highp float;
 in vec3 vW; in vec3 vN; in vec2 vUV;
 uniform sampler2D uAtlas;
 void main() { if (texture(uAtlas, vUV).a < 0.4) discard; }`;
+
+// формы из граней (mesh.js): тон, сплошная краска, номер грани, свой свет — у каждой вершины
+const MODEL_VS = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNrm;
+layout(location=2) in vec4 aAtt;
+uniform mat4 uVP;
+out vec3 vW; out vec3 vN; flat out vec4 vAtt;
+void main() { vW = aPos; vN = aNrm; vAtt = aAtt; gl_Position = uVP * vec4(aPos, 1.0); }`;
+
+const MODEL_FS = `#version 300 es
+precision highp float;
+in vec3 vW; in vec3 vN; flat in vec4 vAtt;
+layout(location=0) out vec4 o;
+${LIGHT_GLSL}
+void main() {
+  vec3 n = normalize(vN);
+  if (!gl_FrontFacing) n = -n;
+  float ndl = max(dot(n, uSunDir), 0.0);
+  // выдержка по ровной земле делает стену в полдень почти чёрной: стене — среднее между ней и прямым счётом
+  float sw = mix(sunOn(ndl), min(ndl * 1.7, 2.2), 0.5);
+  float l = uAmb + uSun * sw * shadowAt(vW + n * 0.7 + uSunDir * 0.5) + pointLightsN(vW, n);
+  o = vec4(curve(vAtt.x * l + vAtt.w), vAtt.y, vAtt.z, 1.0);
+}`;
+
+const MODEL_DEPTH_FS = `#version 300 es
+precision highp float;
+in vec3 vW; in vec3 vN; flat in vec4 vAtt;
+void main() {}`;
 
 const POINT_VS = `#version 300 es
 layout(location=0) in vec4 aPos;
@@ -239,7 +282,7 @@ void main() {
 const POINT_FS = `#version 300 es
 precision highp float;
 layout(location=0) out vec4 o;
-void main() { o = vec4(1.0, 0.75, 0.0, 1.0); }`;
+void main() { o = vec4(1.0, 0.6, 0.0, 1.0); }`;
 
 const POST_VS = `#version 300 es
 void main() {
@@ -254,7 +297,7 @@ uniform highp sampler2D uDepth;
 uniform sampler2D uNoise;
 uniform vec2 uRes, uTan;
 uniform mat3 uCamRot;
-uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uDisc, uEdges, uStars, uFireZ;
+uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uDisc, uEdges, uStars, uFireZ, uIdZ;
 uniform vec3 uSunDir;
 uniform int uMode;
 out vec4 o;
@@ -272,7 +315,7 @@ vec3 dirQ(vec3 d) {
   uv = atan(uv) * 1.2732395;
   return vec3((uv * 0.5 + 0.5) * (2.0 * uPat) + f * vec2(17.0, 41.0), f);
 }
-float lumOf(vec4 s) { return s.g > 0.875 ? 0.6 : s.g > 0.625 ? 0.9 : s.g > 0.375 ? 1.0 : s.g > 0.125 ? 0.0 : s.r; }
+float lumOf(vec4 s) { return s.g > 0.9 ? s.r * 0.7 : s.g > 0.7 ? 0.6 : s.g > 0.5 ? 0.9 : s.g > 0.3 ? 1.0 : s.g > 0.1 ? 0.0 : s.r; }
 
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
@@ -297,12 +340,12 @@ void main() {
     vec2 cell = floor(q.xy / 9.0);
     float h = hash(cell + q.z * 57.0);
     vec2 sp = cell * 9.0 + floor(vec2(hash(cell + 3.7), hash(cell + 9.1)) * 9.0);
-    if (el > 0.02 && h < uStars && floor(q.xy) == sp) code = 0.5;
-    if (dot(dir, uSunDir) > uDisc) code = 0.5;
+    if (el > 0.02 && h < uStars && floor(q.xy) == sp) code = 0.4;
+    if (dot(dir, uSunDir) > uDisc) code = 0.4;
     // край диска горит: там, где небо встречает дальнюю землю, — нитка сплошного тепла
     float db = texelFetch(uDepth, clamp(p - ivec2(0, 1), ivec2(0), mx), 0).r;
-    if (db < 1.0 && uNear * uFar / (uFar - db * (uFar - uNear)) > uFireZ) code = 0.75;
-  } else if (code < 0.125) {
+    if (db < 1.0 && uNear * uFar / (uFar - db * (uFar - uNear)) > uFireZ) code = 0.6;
+  } else if (code < 0.1 || code > 0.9) {
     float z = uNear * uFar / (uFar - d * (uFar - uNear));
     lum = mix(uFogLum, lum, exp(-z / uFogD));
   }
@@ -317,14 +360,31 @@ void main() {
       float dn = texelFetch(uDepth, pn, 0).r, dop = texelFetch(uDepth, po, 0).r;
       if (dn - (2.0 * d - dop) > tol && dn - d > tol) { far = dn >= 1.0 ? 0.0 : lumOf(texelFetch(uScene, pn, 0)); }
     }
-    if (far >= 0.0 && code < 0.625) code = far < 0.5 ? 0.5 : 0.25;
+    bool solidInk = code > 0.5 && code < 0.9;
+    if (far >= 0.0) { if (!solidInk) code = far < 0.5 ? 0.4 : 0.2; }
+    else if (!solidInk) {
+      // контур по смене номера грани (ребро формы) — вблизи; вдали рёбра слились бы в рябь
+      float z = uNear * uFar / (uFar - d * (uFar - uNear));
+      if (z < uIdZ) {
+        float mine = lumOf(s);
+        for (int i = 0; i < 2; i++) {
+          ivec2 pn = clamp(p + (i == 0 ? ivec2(1, 0) : ivec2(0, 1)), ivec2(0), mx);
+          vec4 sn = texelFetch(uScene, pn, 0);
+          if (abs(sn.b - s.b) > 0.002) {
+            float other = texelFetch(uDepth, pn, 0).r >= 1.0 ? 0.0 : lumOf(sn);
+            if (abs(mine - other) < 0.55) code = max(mine, other) < 0.5 ? 0.4 : 0.2;
+          }
+        }
+      }
+    }
   }
 
   vec3 col;
-  if (code > 0.875) col = CINN;
-  else if (code > 0.625) col = CANDLE;
-  else if (code > 0.375) col = BONE;
-  else if (code > 0.125) col = NIGHT;
+  if (code > 0.9) col = uMode == 2 ? mix(NIGHT, CINN, clamp(lum, 0.0, 1.0)) : (lum > th ? CINN : NIGHT);
+  else if (code > 0.7) col = CINN;
+  else if (code > 0.5) col = CANDLE;
+  else if (code > 0.3) col = BONE;
+  else if (code > 0.1) col = NIGHT;
   else if (uMode == 2) col = mix(NIGHT, BONE, clamp(lum, 0.0, 1.0));
   else col = lum > th ? BONE : NIGHT;
   o = vec4(col, 1.0);
@@ -358,9 +418,10 @@ export function createRenderer(canvas) {
     terrain: program(gl, TERRAIN_VS, TERRAIN_FS), terrainD: program(gl, TERRAIN_VS, DEPTH_FS),
     card: program(gl, CARD_VS, CARD_FS), cardD: program(gl, CARD_VS, CARD_DEPTH_FS),
     solid: program(gl, SOLID_VS, SOLID_FS), solidD: program(gl, SOLID_VS, SOLID_DEPTH_FS),
+    model: program(gl, MODEL_VS, MODEL_FS), modelD: program(gl, MODEL_VS, MODEL_DEPTH_FS),
     point: program(gl, POINT_VS, POINT_FS), post: program(gl, POST_VS, POST_FS),
   };
-  const R = { gl, P, levels: [], cards: null, solids: [], points: null, w: 0, h: 0 };
+  const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, sparks: null, w: 0, h: 0 };
 
   const tex = (unit, target = gl.TEXTURE_2D) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, t); return t; };
   const params = (min, mag, wrap) => {
@@ -410,10 +471,10 @@ export function createRenderer(canvas) {
   R.setCards = (data, count, atlasTex) => {            // data: по 12 чисел на карточку
     const v = vao();
     buf(quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    buf(data);
+    const cb = buf(data, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW);
     for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(1 + i); gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(1 + i, 1); }
     gl.bindVertexArray(null);
-    R.cards = { vao: v, count, atlasTex };
+    R.cards = { vao: v, count, atlasTex, buf: cb };
   };
   R.addSolid = (mesh, atlasTex) => {                    // mesh: pos, nrm, uv, idx
     const v = vao();
@@ -424,6 +485,46 @@ export function createRenderer(canvas) {
     gl.bindVertexArray(null);
     R.solids.push({ vao: v, n: mesh.idx.length, atlasTex, on: true });
     return R.solids[R.solids.length - 1];
+  };
+  // формы: key — имя (по нему включают и обновляют); dynamic — пересобирается каждый кадр (огонь, фигура);
+  // cull: 'front' — видна только изнанка (оболочка огня: кайма вокруг сердцевины); shadow: false — тени не даёт
+  R.setModel = (key, mesh, { dynamic = false, cull = 'none', shadow = true } = {}) => {
+    const usage = dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW;
+    let m = R.models.get(key);
+    if (!m) {
+      m = { vao: vao(), on: true, cull, shadow, n: 0 };
+      m.bp = buf(mesh.pos, gl.ARRAY_BUFFER, usage); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      m.bn = buf(mesh.nrm, gl.ARRAY_BUFFER, usage); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+      m.ba = buf(mesh.att, gl.ARRAY_BUFFER, usage); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
+      m.bi = buf(mesh.idx, gl.ELEMENT_ARRAY_BUFFER, usage);
+      gl.bindVertexArray(null);
+      R.models.set(key, m);
+    } else {
+      gl.bindVertexArray(null);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.bp); gl.bufferData(gl.ARRAY_BUFFER, mesh.pos, usage);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.bn); gl.bufferData(gl.ARRAY_BUFFER, mesh.nrm, usage);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.ba); gl.bufferData(gl.ARRAY_BUFFER, mesh.att, usage);
+      gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bi); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.idx, usage);
+      gl.bindVertexArray(null);
+    }
+    m.n = mesh.idx.length;
+    return m;
+  };
+  R.updateCards = data => { if (!R.cards) return; gl.bindBuffer(gl.ARRAY_BUFFER, R.cards.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); };
+  R.setSparks = data => {                               // искры: по 4 числа, каждый кадр
+    if (!R.sparks) { const v = vao(); const b = buf(data, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); R.sparks = { vao: v, buf: b, n: 0 }; }
+    else { gl.bindBuffer(gl.ARRAY_BUFFER, R.sparks.buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); }
+    R.sparks.n = data.length / 4;
+  };
+  // сцену — долой (перед сборкой другого места): буферы и картинки прежней освобождаются
+  R.reset = () => {
+    const delVao = o => { if (o && o.vao) gl.deleteVertexArray(o.vao); };
+    for (const L of R.levels) { delVao(L); for (const t of [L.toneTex, L.decalTex, L.heightTex]) if (t) gl.deleteTexture(t); }
+    for (const S of R.solids) delVao(S);
+    for (const m of R.models.values()) { delVao(m); for (const b of [m.bp, m.bn, m.ba, m.bi]) gl.deleteBuffer(b); }
+    delVao(R.cards); delVao(R.points); delVao(R.sparks);
+    if (R.cards && R.cards.atlasTex) gl.deleteTexture(R.cards.atlasTex);
+    R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.sparks = null;
   };
   R.setPoints = data => {                               // по 4 числа: x, y, z, величина
     const v = vao();
@@ -501,6 +602,20 @@ export function createRenderer(canvas) {
       gl.bindVertexArray(S.vao);
       gl.drawElements(gl.TRIANGLES, S.n, gl.UNSIGNED_INT, 0);
     }
+    // формы из граней
+    if (R.models.size) {
+      const pm = depthOnly ? P.modelD : P.model;
+      gl.useProgram(pm.p);
+      gl.uniformMatrix4fv(pm.u.uVP, false, VP);
+      if (!depthOnly) setLight(pm, F);
+      for (const m of R.models.values()) {
+        if (!m.on || !m.n || (depthOnly && !m.shadow)) continue;
+        if (m.cull === 'front') { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); }
+        gl.bindVertexArray(m.vao);
+        gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
+        if (m.cull === 'front') gl.disable(gl.CULL_FACE);
+      }
+    }
     // карточки
     if (R.cards && R.cards.count) {
       const pc = depthOnly ? P.cardD : P.card;
@@ -545,6 +660,13 @@ export function createRenderer(canvas) {
       gl.bindVertexArray(R.points.vao);
       gl.drawArrays(gl.POINTS, 0, R.points.n);
     }
+    if (R.sparks && R.sparks.n) {
+      gl.useProgram(P.point.p);
+      gl.uniformMatrix4fv(P.point.u.uVP, false, VP);
+      gl.uniform1f(P.point.u.uPx, (R.h / 2) / F.tanY);
+      gl.bindVertexArray(R.sparks.vao);
+      gl.drawArrays(gl.POINTS, 0, R.sparks.n);
+    }
     // 3 · оттиск
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, R.w, R.h);
@@ -561,7 +683,7 @@ export function createRenderer(canvas) {
     gl.uniform1f(pp.u.uPat, (Math.PI / 4) * (R.h / 2) / F.tanY);
     gl.uniform1f(pp.u.uNight, F.night ? 1 : 0); gl.uniform1f(pp.u.uHaze, F.haze);
     gl.uniform1f(pp.u.uFogD, F.fogD); gl.uniform1f(pp.u.uFogLum, F.fogLum);
-    gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform1f(pp.u.uDisc, F.disc); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars);
+    gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform1f(pp.u.uIdZ, F.idZ ?? 900); gl.uniform1f(pp.u.uDisc, F.disc); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars);
     gl.uniform3fv(pp.u.uSunDir, F.sunDir);
     gl.uniform1i(pp.u.uMode, F.mode);
     gl.bindVertexArray(null);

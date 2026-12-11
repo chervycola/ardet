@@ -1,5 +1,5 @@
 <title>Ardet в объёме</title>
-<meta name="claude:search" content="Проба игры ardet в объёме: прогулка от первого лица по границе городка и пустыни — вал, проход, дюны, пилон с обелиском, костры края на горизонте. Картинка в две краски с растром, тёплые огни сплошным пятном. Ходить клавишами WASD и мышью, на телефоне — пальцами; можно менять время суток и вид растра.">
+<meta name="claude:search" content="Проба игры ardet в объёме: прогулка от первого лица по двум местам — у жертвенного костра в посёлке (огонь, фигура в колпаке, Канцелярия, каланча, панельный дом) и на границе городка с пустыней (вал, дюны, пилон с обелиском). Картинка в две краски с растром, тёплые огни сплошным пятном. Ходить клавишами WASD и мышью, на телефоне — пальцами; можно менять место, время суток, вид растра и сравнить вещи объёмом и карточками.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Montserrat:wght@300;500&display=swap">
 <style>
@@ -23,7 +23,7 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 #p3at { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
 #p3name { background: rgba(13, 11, 10, 0.78); padding: 6px 9px; }
 #p3keys { color: var(--ash); background: rgba(13, 11, 10, 0.6); padding: 4px 8px; text-align: center; }
-#p3look { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(560px, calc(100% - 32px)); max-height: 60%; overflow: auto;
+#p3look { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(560px, calc(100% - 32px)); max-height: 78%; overflow: auto; box-sizing: border-box;
   background: var(--paper); color: var(--sepia); padding: 16px 18px 18px; box-shadow: 0 0 0 1px var(--sepia), 6px 6px 0 rgba(13, 11, 10, 0.55); cursor: pointer; user-select: text; -webkit-user-select: text; }
 #p3lookName { font: 500 11px/1.3 var(--ui); letter-spacing: 0.16em; text-transform: uppercase; border-bottom: 1px solid var(--sepia); padding-bottom: 7px; margin-bottom: 10px; }
 #p3lookText { font: 400 15px/1.55 var(--text); white-space: pre-line; text-wrap: pretty; }
@@ -34,22 +34,24 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 @media (hover: none) { #p3keys { display: none; } }
 @media (hover: hover) { #p3bLook { display: none; } }
 @media (max-width: 520px) { #p3 button { padding: 9px 8px; letter-spacing: 0.08em; } #p3cap { top: calc(52px + env(safe-area-inset-top, 0px)); max-width: calc(100% - 32px); } }
+@media (max-height: 430px) { #p3look { padding: 10px 14px 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); } #p3lookText { font-size: 13px; line-height: 1.45; } }
 @media (prefers-reduced-motion: reduce) { #p3cap { transition: none; } }
 </style>
 <div id="p3">
-  <canvas id="p3c" tabindex="0" aria-label="Вид от первого лица: граница городка и пустыни"></canvas>
+  <canvas id="p3c" tabindex="0" aria-label="Вид от первого лица: мир игры в объёме"></canvas>
   <div id="p3load" class="lab">собираю мир игры — несколько секунд</div>
   <div id="p3cap" class="lab"></div>
   <div id="p3bar">
     <button id="p3bPhase" type="button" title="Клавиша 1">сутки</button>
     <button id="p3bMode" type="button" title="Клавиша 2">растр</button>
     <button id="p3bVol" type="button" title="Клавиша 3">объём</button>
+    <button id="p3bScene" type="button" title="Клавиша 4">место</button>
   </div>
   <div id="p3stick" hidden><div id="p3knob"></div></div>
   <div id="p3look" hidden><div id="p3lookName"></div><div id="p3lookText"></div></div>
   <div id="p3foot">
     <div id="p3at"><div id="p3name" class="lab" hidden></div><button id="p3bLook" type="button" hidden>осмотреть</button></div>
-    <div id="p3keys" class="lab">WASD — идти · мышь — смотреть · Shift — быстрее · E — осмотреть · 1 сутки · 2 растр · 3 объём</div>
+    <div id="p3keys" class="lab">WASD — идти · мышь — смотреть · Shift — быстрее · E — осмотреть · 1 сутки · 2 растр · 3 объём · 4 место</div>
   </div>
 </div>
 <script>/* __JS__ */</script>

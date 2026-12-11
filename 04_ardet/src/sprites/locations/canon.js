@@ -998,6 +998,8 @@ const FACE = [
   '...bfb...',
   '...b.b...',
 ];
+// для пробы в объёме (proto3d/models.js): те же карты точек и места — костёр там собран объёмом по этому рисунку
+export const FIRE_PARTS = { SKULL, BLADE, FACE, PAL, MOON, SPEAR, PIKE, SKX, SKY, FX, FY };
 function campfireBody() {
   // полумесяц над костром — низко, цвета запёкшейся крови
   const [mx, my] = MOON;

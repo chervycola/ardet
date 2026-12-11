@@ -1,14 +1,18 @@
 // ═══════════════════════════════════════
-// ПРОБА В ОБЪЁМЕ — граница городка и пустыни от первого лица, в одну краску с растром.
-// Слово автора 4.12: «объём и вид, делай пробу границы городка и пустыни».
+// ПРОБА В ОБЪЁМЕ — мир игры от первого лица, в одну краску с растром.
+// Слова автора: «объём и вид, делай пробу границы городка и пустыни»; «давай на тестовом попробуем
+// улучшить качество объектов — костра, шута, некоторых зданий».
 // Отдельная страница: игру не трогает, но мир берёт её же — расстановку, рисунки, высоту земли,
 // солнце и луну, слова осмотра. Собирается: node build.js --proto3d → build/proto3d.html.
-//   земля    — сетка по world/relief.js (вал со рвом у городка, проход у тропы, дюны юга);
+//   два места: у костра в посёлке и граница городка с пустыней (клавиша 4);
+//   земля    — сетка по world/relief.js;
 //   вещи     — карточками лицом к идущему, рисунки — те же функции, что в игре;
-//   доминанта (пилон с обелиском) — объёмом: рисунок выдавлен в толщину; клавиша 3 — сравнить с карточкой;
-//   вид      — НОЧЬ и КОСТЬ с растром, тепло сплошным пятном; клавиша 2 — растр по экрану / по взгляду / без;
+//   объёмом  — костёр с живым огнём, W, Канцелярия, Каланча, дом №7 (формы из граней, models.js),
+//              пилон с обелиском и стены (рисунок, выдавленный в толщину); клавиша 3 — сравнить с карточками;
+//   вид      — НОЧЬ и КОСТЬ с растром, тепло сплошным пятном; клавиша 2 — растр по взгляду / по экрану / без;
 //   сутки    — солнце и луна из world/sky.js (те же направления теней); клавиша 1 — вечер / ночь / день / утро.
-// Адрес (только для проверки, площадка адресных флагов не пропускает): ?x=&y=&yaw=&pitch=&phase=&mode=&vol=&ui=0
+// Адрес (только для проверки, площадка адресных флагов не пропускает):
+//   ?scene=fire|edge&x=&y=&yaw=&pitch=&phase=&mode=&vol=&ui=0&tk= (шаг мира — остановить живое на кадре)
 // ═══════════════════════════════════════
 import './shim.js';
 import * as W from './world.js';
@@ -16,8 +20,12 @@ import { ZS, makeLevel, levelHeight, makeToneAt, toneCanvas } from './terrain.js
 import { buildAtlas } from './atlas.js';
 import { extrude } from './solid.js';
 import { blueNoise } from './noise.js';
+import { Mesh } from './mesh.js';
+import { fireStatic, fireLive, fireSparks, buildW, buildOffice, buildTower, buildBlock, buildLog } from './models.js';
 import { createRenderer, shadowMatrices, V3 } from './render.js';
 import { RAISED } from '../src/world/arteries.js';
+import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
+import { breathAt } from '../src/render/breath.js';
 
 const $ = id => document.getElementById(id);
 const Q = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
@@ -27,8 +35,6 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
 // ── мера ──
-const SP = W.D.trailPoint('south', 0);                 // где южная тропа выходит из городка (проход в вале)
-const CX = Math.round(SP.x), CY = Math.round(W.D.TOWN.y1);   // середина пробы — на кромке городка
 const EYE = 21;                                        // глаз: странник — 24 точки ростом
 const WALK = 46, RUN = 104;                            // единиц в секунду (в игре шаг 102 — в объёме это бег)
 const NEAR = 2, FAR = 220000;
@@ -36,13 +42,26 @@ const FOV_Y = 58 * Math.PI / 180;
 const PHASES = [[0.40, 'вечер'], [0.70, 'ночь'], [0.21, 'день'], [0.03, 'утро']];
 const MODES = ['растр по взгляду', 'растр по экрану', 'без растра'];   // в рисовальщике: 1, 0, 2
 
-const S = {
-  x: qn('x', CX - 5), y: qn('y', CY - 100), yaw: qn('yaw', -10) * Math.PI / 180, pitch: qn('pitch', -1) * Math.PI / 180,
-  vx: 0, vz: 0, camY: 0, bob: 0, phaseI: 0, phase: qn('phase', PHASES[0][0]), mode: qn('mode', 0), vol: qn('vol', 1) > 0,
-  t: 0, focus: null, lookOpen: false,
+// ── места пробы ──
+const loc = id => W.locations.find(l => l.id === id);
+const SP = W.D.trailPoint('south', 0);                 // где южная тропа выходит из городка (проход в вале)
+const CF = loc('campfire');
+const SCENES = {
+  fire: { name: 'у костра', cx: Math.round(CF.x + FIRE_PARTS.FX), cy: Math.round(CF.y + FIRE_PARTS.FY), start: { x: 34, y: 86, yaw: 172, pitch: 3 }, phase: 1 },
+  edge: { name: 'граница', cx: Math.round(SP.x), cy: Math.round(W.D.TOWN.y1), start: { x: -5, y: -100, yaw: -10, pitch: -1 }, phase: 0 },
 };
+const SCENE_KEYS = Object.keys(SCENES);
+let CX = 0, CY = 0;                                     // середина места: начало осей сцены
 
-let R, levels = [], targets = [], lights = [], noiseTex, pylonSolid = null, pylonCardIndex = -1, cardData = null, cardCount = 0, atlasTex = null;
+const S = {
+  scene: SCENES[Q.get('scene')] ? Q.get('scene') : 'fire',
+  x: 0, y: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, camY: 0, bob: 0, phaseI: 0, phase: 0, mode: qn('mode', 0), vol: qn('vol', 1) > 0,
+  t: 0, focus: null, lookOpen: false, wYaw: 0, busy: false,
+};
+const TK = Q.get('tk') !== null && !isNaN(+Q.get('tk')) ? +Q.get('tk') : null;   // остановить живое на шаге (для снимков)
+
+let R, noiseTex, levels = [], targets = [], lights = [], blockers = [];
+let cardsAll = null, cardsVol = null, live = null;       // карточки: все и без тех, что заменены объёмом; живые формы места
 
 // высота земли под точкой мира — по сетке, которую видит глаз
 function groundY(x, y) {
@@ -50,16 +69,36 @@ function groundY(x, y) {
   return W.heightAt(x, y);
 }
 
-function say(msg) { const el = $('p3load'); if (el) el.textContent = msg; }
+function say(msg) { const el = $('p3load'); if (el) { el.hidden = false; el.textContent = msg; } }
 
 async function boot() {
   const canvas = $('p3c');
   R = createRenderer(canvas);
   resize();
+  noiseTex = R.noiseTexture(blueNoise(64), 64);
+  if (qn('ui', 1) === 0) $('p3').classList.add('bare');
+  bindInput(canvas);
+  await loadScene(S.scene, true);
+  let last = performance.now();
+  const loop = now => {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (!S.busy) { step(dt); draw(); window.__p3.ready = true; }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+// ── сборка места: земля вокруг его середины, вещи карточками, объёмы, свет ──
+async function loadScene(key, first = false) {
+  S.busy = true; S.scene = key;
+  const SC = SCENES[key];
+  CX = SC.cx; CY = SC.cy;
+  R.reset(); levels = []; targets = []; lights = []; blockers = []; live = null; S.focus = null; closeLook();
+  $('p3name').hidden = true; $('p3bLook').hidden = true;
   say('земля: высота по рельефу игры');
   await nextFrame();
   const H = W.heightAt;
-  // у самого прохода — клетка вдвое мельче: вал крут, крупной клеткой он гранёный
+  // у самой середины — клетка вдвое мельче (вал, камни костра); дальше — крупнее, ярус в ярусе
   const LA = makeLevel(H, CX, CY, { x0: CX - 240, y0: CY - 120, nx: 160, ny: 160, sx: 3, sy: 1.5 });
   const L0 = makeLevel(H, CX, CY, { x0: CX - 960, y0: CY - 432, nx: 320, ny: 320, sx: 6, sy: 3, hole: LA });
   await nextFrame();
@@ -102,8 +141,8 @@ async function boot() {
   let atlas = buildAtlas(upright, W.setCtx, 2048);
   if (atlas.canvases.length > 1) atlas = buildAtlas(upright, W.setCtx, 4096);
   if (atlas.failed.length) console.warn('не нарисовалось:', atlas.failed.slice(0, 12));
-  const AS = atlas.size;
-  atlasTex = R.canvasTexture(atlas.canvases[0], { mip: true, nearest: true });
+  const AS = atlas.size, AD = atlas.datas[0];
+  const atlasTex = R.canvasTexture(atlas.canvases[0], { mip: true, nearest: true });
 
   say('сцена');
   await nextFrame();
@@ -112,68 +151,110 @@ async function boot() {
   R.addLevel({ ...L1, rect: rectOf(L1), shadow: false }, R.canvasTexture(tones[1]), null);
   R.addLevel({ ...L2, rect: rectOf(L2), shadow: false }, R.canvasTexture(tones[2]), null);
 
-  const cards = atlas.cards.filter(c => c.page === 0);
-  cardData = new Float32Array(cards.length * 12);
-  cards.forEach((c, i) => {
-    const T = c.thing, ax = c.wx0 + c.w / 2, gy = T.gy, gY = groundY(ax, gy);
-    cardData.set([ax - CX, gY, (gy - CY) * ZS, c.w, c.h, gy - (c.wy0 + c.h), i, 0, c.u0 / AS, c.v0 / AS, c.u1 / AS, c.v1 / AS], i * 12);
-    c.X = ax - CX; c.Y = gY; c.Z = (gy - CY) * ZS;
-    if (T.name && T.look && !(T.loc && T.loc.npc)) targets.push({ X: c.X, Y: gY + Math.min(c.h, 30) * 0.5, Z: c.Z, name: T.name, look: T.look, r: Math.max(30, c.w * 0.7) });
-    if (T.light) {
-      const warm = T.light.color && T.light.color[0] > 180 && T.light.color[2] < 120;
-      lights.push({ X: T.light.x - CX, Y: gY + Math.max(3, gy - T.light.y), Z: c.Z, r: T.light.r * 2.1, k: warm ? 1 : 0.45, warm, breath: T.light.breath || 0, ph: T.light.ph || 0, flicker: T.light.flicker || 0 });
-    }
-  });
-  cardCount = cards.length;
-  // тёплое в рисунке светит: жаровня, огонь, окно — свет на землю и на соседние вещи («свет как вещество»)
-  const AD = atlas.datas[0];
+  // ── карточки ──
+  const cards = atlas.cards.filter(c => c.page === 0), extra = [];
+  const row = (c, i) => [c.X, c.Y, c.Z, c.w, c.h, c.dy, i, 0, c.u0 / AS, c.v0 / AS, c.u1 / AS, c.v1 / AS];
   for (const c of cards) {
-    if (c.thing.light) continue;
+    const T = c.thing, ax = c.wx0 + c.w / 2;
+    c.X = ax - CX; c.Y = groundY(ax, T.gy); c.Z = (T.gy - CY) * ZS; c.dy = T.gy - (c.wy0 + c.h);
+    if (T.name && T.look && !(T.loc && T.loc.npc)) targets.push({ X: c.X, Y: c.Y + Math.min(c.h, 30) * 0.5, Z: c.Z, name: T.name, look: T.look, r: Math.max(30, c.w * 0.7) });
+  }
+  const byId = id => cards.find(c => c.thing.id === id);
+
+  // ── объёмы: что есть в этом месте, собирается; его карточка в объёмном виде прячется ──
+  const hidden = new Set(), statics = new Mesh();
+  const at = (gx, gy) => [gx - CX, groundY(gx, gy), (gy - CY) * ZS];
+  const place = (gx, gy, fn) => { const p = at(gx, gy); statics.push().move(p[0], p[1], p[2]); fn(statics, p); statics.pop(); };
+  const solidOf = (id, depth) => {                      // рисунок, выдавленный в толщину: стены, пилон
+    const c = byId(id); if (!c) return;
+    const s = R.addSolid(extrude(AD, AS, c, { X: c.X, Y: c.Y + c.dy, Z: c.Z, depth }), atlasTex); s.vol = true; hidden.add(c);
+  };
+  for (const [id, depth] of [['ar_3', 34], ['graffiti', 4], ['posterwall', 5]]) solidOf(id, depth);
+
+  const cf = byId('campfire');
+  if (cf) {
+    const fcx = CF.x + FIRE_PARTS.FX, fcy = CF.y + FIRE_PARTS.FY, base = at(fcx, fcy);
+    const g = (x, z) => groundY(fcx + x, fcy + z / ZS) - base[1];
+    place(fcx, fcy, m => fireStatic(m, g));
+    hidden.add(cf);
+    blockers.push({ x: fcx, y: fcy, r: 20 });
+    live = { fire: base, core: new Mesh(), hull: new Mesh(), wm: new Mesh(), w: null };
+    lights.push({ X: base[0], Y: base[1] + 9, Z: base[2], r: 215, k: 1.25, warm: true, breath: 0.26, ph: 0, flicker: 0.1, fire: true });
+    const lg = loc('firelog'), lc = byId('firelog');
+    if (lg && lc) { place(lg.x + 15, lg.y + lg.h - 2, m => buildLog(m)); hidden.add(lc); }
+  }
+  const jh = loc('jester_home'), jc = byId('jester_home');
+  if (jh && live) {
+    live.w = at(jh.x + 12, jh.y + 46);
+    if (jc) hidden.add(jc);
+    blockers.push({ x: jh.x + 12, y: jh.y + 46, r: 7 });
+    targets.push({ X: live.w[0], Y: live.w[1] + 30, Z: live.w[2], name: '', look: jh.look || '', r: 34 });
+  }
+  const builds = [['office', buildOffice, l => [l.x + l.w / 2, l.y + l.h]], ['folk_beacon', buildTower, l => [l.x + l.w / 2, l.y + l.h]], ['ruins', buildBlock, l => [l.x + l.w / 2, l.y + l.h]]];
+  for (const [id, fn, where] of builds) {
+    const l = loc(id), c = byId(id); if (!l || !c) continue;
+    const [gx, gy] = where(l);
+    place(gx, gy, m => fn(m));
+    hidden.add(c);
+    if (id === 'folk_beacon') {
+      blockers.push({ x: gx, y: gy - 6, r: 9 });
+      // смотритель с вышки — своей карточкой, вырезанной из того же рисунка: стоит на площадке
+      const ox = Math.floor(c.thing.x0), oy = Math.floor(c.thing.y0), fx0 = l.x + 5, fx1 = l.x + 24, fy1 = l.y + l.h - 68, fy0 = fy1 - 25;
+      const u0 = c.slot.x + (fx0 - ox), v0 = c.slot.y + (fy0 - oy);
+      extra.push({ X: (fx0 + fx1) / 2 - CX, Y: c.Y + 68.6, Z: c.Z - 6, w: fx1 - fx0, h: fy1 - fy0, dy: 0, u0, v0, u1: u0 + (fx1 - fx0), v1: v0 + (fy1 - fy0), volOnly: true });
+    }
+  }
+  if (statics.count) R.setModel('statics', statics.out());
+
+  // ── свет ──
+  for (const c of cards) {
+    const T = c.thing;
+    if (T.light && !(T.id === 'campfire' && live)) {
+      const warm = T.light.color && T.light.color[0] > 180 && T.light.color[2] < 120;
+      lights.push({ X: T.light.x - CX, Y: c.Y + Math.max(3, T.gy - T.light.y), Z: c.Z + (T.id === 'office' ? 4 : 0), r: T.light.r * 2.1, k: warm ? 1 : 0.45, warm, breath: T.light.breath || 0, ph: T.light.ph || 0, flicker: T.light.flicker || 0 });
+      continue;
+    }
+    if (T.light || hidden.has(c) && T.id !== 'ar_3') continue;
+    // тёплое в рисунке светит: жаровня, огонь, окно — свет на землю и на соседние вещи («свет как вещество»)
     let n = 0, sx = 0, sy = 0;
     for (let y = c.v0; y < c.v1; y++) for (let x = c.u0; x < c.u1; x++) {
-      const k = (y * AS + x) * 4, r = AD[k], g = AD[k + 1], b = AD[k + 2];
-      if (AD[k + 3] > 200 && r > 168 && g > 87 && g < 184 && b < 107 && (r - Math.min(g, b)) / r > 0.52) { n++; sx += x - c.u0; sy += y - c.v0; }
+      const k = (y * AS + x) * 4, r = AD[k], gch = AD[k + 1], b = AD[k + 2];
+      if (AD[k + 3] > 200 && r > 168 && gch > 87 && gch < 184 && b < 107 && (r - Math.min(gch, b)) / r > 0.52) { n++; sx += x - c.u0; sy += y - c.v0; }
     }
     if (n < 6) continue;
-    lights.push({ X: c.X + sx / n - c.w / 2, Y: c.Y + (c.thing.gy - (c.wy0 + c.h)) + c.h - sy / n, Z: c.Z + 2, r: 46 + 7 * Math.sqrt(n), k: Math.min(1, 0.35 + n / 60), warm: true, breath: 0.2, ph: (c.X * 0.013) % 1, flicker: 0.05 });
+    lights.push({ X: c.X + sx / n - c.w / 2, Y: c.Y + c.dy + c.h - sy / n, Z: c.Z + 2, r: 46 + 7 * Math.sqrt(n), k: Math.min(1, 0.35 + n / 60), warm: true, breath: 0.2, ph: (c.X * 0.013) % 1, flicker: 0.05 });
   }
 
-  // доминанта — объёмом: рисунок выдавлен в толщину (карточка той же вещи уходит в конец списка и выключается)
-  const pi = cards.findIndex(c => c.thing.id === 'ar_3');
-  if (pi >= 0) {
-    const c = cards[pi], last = cards.length - 1;
-    if (pi !== last) {                                  // карточку пилона — в конец: её можно не рисовать
-      const a = cardData.slice(pi * 12, pi * 12 + 12), b = cardData.slice(last * 12, last * 12 + 12);
-      cardData.set(b, pi * 12); cardData.set(a, last * 12);
-    }
-    pylonCardIndex = last;
-    const mesh = extrude(atlas.datas[0], AS, c, { X: c.X, Y: c.Y + (c.thing.gy - (c.wy0 + c.h)), Z: c.Z, depth: 34 });
-    pylonSolid = R.addSolid(mesh, atlasTex);
-  }
-  R.setCards(cardData, cardCount, atlasTex);
+  // карточки двумя наборами: все — и без тех, что заменены объёмом (у них ширина ноль)
+  const list = [...cards, ...extra];
+  cardsAll = new Float32Array(list.length * 12); cardsVol = new Float32Array(list.length * 12);
+  list.forEach((c, i) => {
+    const r = row(c, i), zero = r.slice(); zero[3] = 0; zero[4] = 0;
+    cardsAll.set(c.volOnly ? zero : r, i * 12);
+    cardsVol.set(hidden.has(c) ? zero : r, i * 12);
+  });
+  R.setCards(S.vol ? cardsVol : cardsAll, list.length, atlasTex);
 
   // кольцо огня: костры края — тёплыми точками на горизонте; тёплый свет мест — тоже точкой издалека
   const pts = [];
   for (const f of W.fireSites) pts.push(f.x - CX, W.heightAt(f.x, f.y) + 9, (f.y - CY) * ZS, 24);
-  for (const L of lights) if (L.warm) pts.push(L.X, L.Y, L.Z, 5);
+  for (const L of lights) if (L.warm && !L.fire) pts.push(L.X, L.Y, L.Z, 5);
   R.setPoints(new Float32Array(pts));
 
-  noiseTex = R.noiseTexture(blueNoise(64), 64);
-  S.camY = groundY(S.x, S.y) + EYE;
-  const pi0 = PHASES.findIndex(p => Math.abs(p[0] - S.phase) < 1e-6); S.phaseI = pi0 >= 0 ? pi0 : 0;
+  // где встать
+  const st = SC.start;
+  S.x = first ? qn('x', CX + st.x) : CX + st.x; S.y = first ? qn('y', CY + st.y) : CY + st.y;
+  S.yaw = (first ? qn('yaw', st.yaw) : st.yaw) * Math.PI / 180; S.pitch = (first ? qn('pitch', st.pitch) : st.pitch) * Math.PI / 180;
+  S.vx = 0; S.vz = 0; S.camY = groundY(S.x, S.y) + EYE;
+  if (first) {
+    const ph = qn('phase', PHASES[SC.phase][0]), pi0 = PHASES.findIndex(p => Math.abs(p[0] - ph) < 1e-6);
+    S.phase = ph; S.phaseI = pi0 >= 0 ? pi0 : 0;
+  }
+  if (live && live.w) S.wYaw = Math.atan2(S.x - CX - live.w[0], (S.y - CY) * ZS - live.w[2]);
   $('p3load').hidden = true;
-  if (qn('ui', 1) === 0) $('p3').classList.add('bare');
-  bindInput(canvas);
   caption();
-  window.__p3 = { S, cards: cardCount, failed: atlas.failed, things: all.length, atlasSize: AS, ready: false };
-  let last = performance.now();
-  const loop = now => {
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    step(dt); draw();
-    window.__p3.ready = true;
-    requestAnimationFrame(loop);
-  };
-  requestAnimationFrame(loop);
+  window.__p3 = { S, cards: list.length, failed: atlas.failed, things: all.length, atlasSize: AS, tris: statics.count, ready: false };
+  S.busy = false;
 }
 
 // ── кадр подстраивается под окно: точка кадра — целое число точек экрана, растр не мнётся ──
@@ -227,7 +308,9 @@ function step(dt) {
     const k = rise > 0 ? 1 / (1 + 1.5 * rise) : 1 + 0.12 * Math.min(1, -rise);
     nx = S.x + S.vx * dt * k; ny = S.y + S.vz * dt * k / ZS;
     const cur = { x: S.x - 6, y: S.y - 23 };
-    const free = (x, y) => !W.isBlocked(x - 6, y - 23, W.locations, cur) && (groundY(x, y) - h0) / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * ZS)) < 2.4;
+    // объёмные вещи не пускают в себя (в объёмном виде): кто уже внутри — выйти может
+    const ring = (x, y) => { if (!S.vol) return false; for (const b of blockers) { const d = Math.hypot(x - b.x, (y - b.y) * ZS); if (d < b.r && d < Math.hypot(S.x - b.x, (S.y - b.y) * ZS)) return true; } return false; };
+    const free = (x, y) => !W.isBlocked(x - 6, y - 23, W.locations, cur) && !ring(x, y) && (groundY(x, y) - h0) / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * ZS)) < 2.4;
     if (free(nx, ny)) { S.x = nx; S.y = ny; }
     else if (free(nx, S.y)) { S.x = nx; S.vz *= 0.5; }
     else if (free(S.x, ny)) { S.y = ny; S.vx *= 0.5; }
@@ -236,6 +319,12 @@ function step(dt) {
   }
   const want = groundY(S.x, S.y) + EYE;
   S.camY += (want - S.camY) * (1 - Math.exp(-dt / 0.085));
+  // W поворачивается к идущему — не сразу
+  if (live && live.w) {
+    const a = Math.atan2(S.x - CX - live.w[0], (S.y - CY) * ZS - live.w[2]);
+    let d = a - S.wYaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    S.wYaw += clamp(d, -1.1 * dt, 1.1 * dt);
+  }
   focus();
 }
 
@@ -254,7 +343,7 @@ function focus() {
   if (best !== S.focus) {
     S.focus = best;
     $('p3name').textContent = best ? best.name : '';
-    $('p3name').hidden = !best;
+    $('p3name').hidden = !best || !best.name;
     $('p3bLook').hidden = !best;
     if (!best && S.lookOpen) closeLook();
   }
@@ -262,6 +351,7 @@ function focus() {
 function openLook() {
   if (!S.focus) return;
   $('p3lookName').textContent = S.focus.name;
+  $('p3lookName').hidden = !S.focus.name;               // имя — по знакомству: до него в графе пусто
   $('p3lookText').textContent = String(S.focus.look).replace(/<[^>]+>/g, '');
   $('p3look').hidden = false; S.lookOpen = true; $('p3').classList.add('looking');
 }
@@ -270,20 +360,21 @@ function closeLook() { $('p3look').hidden = true; S.lookOpen = false; $('p3').cl
 let capTimer = 0;
 function caption() {
   const el = $('p3cap');
-  el.textContent = PHASES[S.phaseI][1] + ' · ' + MODES[S.mode] + ' · доминанта ' + (S.vol ? 'объёмом' : 'карточкой');
+  el.textContent = SCENES[S.scene].name + ' · ' + PHASES[S.phaseI][1] + ' · ' + MODES[S.mode] + ' · вещи ' + (S.vol ? 'объёмом' : 'карточками');
   el.classList.add('on'); clearTimeout(capTimer); capTimer = setTimeout(() => el.classList.remove('on'), 3200);
 }
 const ACT = {
   phase() { S.phaseI = (S.phaseI + 1) % PHASES.length; S.phase = PHASES[S.phaseI][0]; caption(); },
   mode() { S.mode = (S.mode + 1) % MODES.length; caption(); },
-  vol() { S.vol = !S.vol; caption(); },
+  vol() { S.vol = !S.vol; if (cardsAll) R.updateCards(S.vol ? cardsVol : cardsAll); caption(); },
   look() { if (S.lookOpen) closeLook(); else openLook(); },
+  scene() { if (S.busy) return; loadScene(SCENE_KEYS[(SCENE_KEYS.indexOf(S.scene) + 1) % SCENE_KEYS.length]).catch(fail); },
 };
 
 function bindInput(canvas) {
   window.addEventListener('resize', resize);
   window.addEventListener('keydown', e => {
-    if (e.code === 'Digit1') ACT.phase(); else if (e.code === 'Digit2') ACT.mode(); else if (e.code === 'Digit3') ACT.vol();
+    if (e.code === 'Digit1') ACT.phase(); else if (e.code === 'Digit2') ACT.mode(); else if (e.code === 'Digit3') ACT.vol(); else if (e.code === 'Digit4') ACT.scene();
     else if (e.code === 'KeyE' || e.code === 'Enter') ACT.look(); else if (e.code === 'Escape') closeLook();
     keys.add(e.code);
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
@@ -321,7 +412,7 @@ function bindInput(canvas) {
     if (document.pointerLockElement === canvas) turn(e.movementX, e.movementY, 0.0024);
     else if (mouseDown) turn(e.movementX, e.movementY, 0.0042);
   });
-  for (const [id, fn] of [['p3bPhase', ACT.phase], ['p3bMode', ACT.mode], ['p3bVol', ACT.vol], ['p3bLook', ACT.look]]) {
+  for (const [id, fn] of [['p3bPhase', ACT.phase], ['p3bMode', ACT.mode], ['p3bVol', ACT.vol], ['p3bScene', ACT.scene], ['p3bLook', ACT.look]]) {
     const b = $(id); if (b) b.addEventListener('click', e => { e.preventDefault(); fn(); b.blur(); });
   }
   $('p3look').addEventListener('click', closeLook);
@@ -329,7 +420,7 @@ function bindInput(canvas) {
 function showStick(on, x, y) { const el = $('p3stick'); el.hidden = !on; if (on) { el.style.left = x + 'px'; el.style.top = y + 'px'; moveStick(0, 0); } }
 function moveStick(dx, dy) { $('p3knob').style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; }
 
-const lightBuf = new Float32Array(32), lightK = new Float32Array(8);
+const lightBuf = new Float32Array(32), lightK = new Float32Array(8), EMPTY = new Mesh().out();
 function draw() {
   const sky = skyLight();
   const cp = Math.cos(S.pitch), sp = Math.sin(S.pitch), sn = Math.sin(S.yaw), cs = Math.cos(S.yaw);
@@ -338,25 +429,47 @@ function draw() {
   const eye = [S.x - CX, S.camY + Math.sin(S.bob * Math.PI * 2) * 0.45 * Math.min(1, moving), (S.y - CY) * ZS];
   const tanY = Math.tan(FOV_Y / 2), tanX = tanY * R.w / R.h;
   const sm = shadowMatrices(sky.dir, [eye[0] + fwd[0] * 420, eye[1] - EYE, eye[2] + fwd[2] * 420], 900, 7000);
+  const tk = TK !== null ? TK : S.t * 60;                 // шаги мира: живое идёт в том же темпе, что в игре
+
+  // живое: огонь (сердцевина и оболочка), W — пересобираются на каждом кадре
+  const vol = S.vol;
+  for (const [key, on] of [['statics', vol]]) { const m = R.models.get(key); if (m) m.on = on; }
+  for (const s of R.solids) if (s.vol) s.on = vol;
+  if (live) {
+    if (vol) {
+      const f = live.fire;
+      live.core.clear().move(f[0], f[1], f[2]); live.hull.clear().move(f[0], f[1], f[2]);
+      fireLive(live.core, live.hull, tk, [eye[0] - f[0], eye[1] - f[1], eye[2] - f[2]]);
+      R.setModel('fire-core', live.core.out(), { dynamic: true, shadow: false });
+      R.setModel('fire-hull', live.hull.out(), { dynamic: true, cull: 'front', shadow: false });
+      const sp4 = fireSparks(tk); for (let k = 0; k < sp4.length; k += 4) { sp4[k] += f[0]; sp4[k + 1] += f[1]; sp4[k + 2] += f[2]; }
+      R.setSparks(new Float32Array(sp4));
+      if (live.w) { live.wm.clear().move(live.w[0], live.w[1], live.w[2]).rotY(S.wYaw); buildW(live.wm, tk); R.setModel('w', live.wm.out(), { dynamic: true }); }
+    } else {
+      for (const key of ['fire-core', 'fire-hull', 'w']) if (R.models.get(key)) R.setModel(key, EMPTY, { dynamic: true });
+      R.setSparks(new Float32Array(0));
+    }
+  }
+
   // восемь ближних огней; костёр дышит шесть секунд (как угли в игре)
   const near = lights.map(L => ({ L, d: Math.hypot(L.X - eye[0], L.Z - eye[2]) })).sort((a, b) => a.d - b.d).slice(0, 8);
   lightBuf.fill(0); lightK.fill(0);
   near.forEach(({ L }, i) => {
-    const br = 1 - L.breath * (0.5 + 0.5 * Math.sin((S.t / 6 + L.ph) * Math.PI * 2)) - L.flicker * 0.3 * Math.sin(S.t * 9.1 + i * 2.3);
+    const br = L.fire ? 1 - L.breath * (1 - breathAt(tk, L.ph)) - L.flicker * 0.25 * Math.sin(tk * 0.31) * Math.sin(tk * 0.117)
+      : 1 - L.breath * (0.5 + 0.5 * Math.sin((tk / 360 + L.ph) * Math.PI * 2)) - L.flicker * 0.3 * Math.sin(tk * 0.15 + i * 2.3);
     lightBuf.set([L.X, L.Y, L.Z, L.r], i * 4); lightK[i] = L.k * br * (sky.night ? 1.25 : 0.4 + 0.5 * (1 - sky.sun));
   });
-  if (pylonSolid) pylonSolid.on = S.vol;
   R.frame({
     eye, right, up, fwd, tanX, tanY, near: NEAR, far: FAR,
     sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
     lights: lightBuf, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true,
-    haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, fireZ: 7000,
-    cardCount: pylonSolid && S.vol && pylonCardIndex >= 0 ? cardCount - 1 : cardCount,
+    haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, fireZ: 7000, idZ: 900,
   });
 }
 
-boot().catch(e => {
+function fail(e) {
   console.error(e);
   const el = $('p3load'); if (el) { el.hidden = false; el.textContent = 'проба не собралась: ' + (e && e.message || e); }
   window.__p3 = { error: String(e && e.stack || e) };
-});
+}
+boot().catch(fail);
