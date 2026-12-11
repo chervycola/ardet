@@ -9,6 +9,7 @@
 import { C, inkOf } from './mesh.js';
 import { T, wall, spot, disc, hh, BONE, BONE_D, ASH, NIGHT, DARK, RED_S, CANDLE, FLAME, WOOD } from './models.js';
 import { RESIDENTS } from '../src/world/folkResidents.js';
+import { folkLife, condOf, solLife, solEase } from './life.js';
 
 const TAU = Math.PI * 2;
 const NIGHT_S = { tone: 0, code: C.NIGHT, emis: 0 }, BONE_S = { tone: 1, code: C.BONE, emis: 0 };
@@ -35,7 +36,10 @@ const strokeOn = (m, pts, w, zf, ink, e = 0.06) => {
     m.quad([x0 - nx, y0 - ny, zf(x0 - nx, y0 - ny) + e], [x1 - nx, y1 - ny, zf(x1 - nx, y1 - ny) + e], [x1 + nx, y1 + ny, zf(x1 + nx, y1 + ny) + e], [x0 + nx, y0 + ny, zf(x0 + nx, y0 + ny) + e], ink);
   }
 };
-export function buildSol(m, tk) {
+// life — распорядок (life.js solLife): face — поворот головы за солнцем, bow — наклон, arm — насколько опущена ветка,
+// rot — поворот лучей (нет — идут по шагу мира)
+export function buildSol(m, tk, life = null) {
+  const LF = life || {}, face = LF.face || 0, bowH = LF.bow || 0, armDown = (LF.arm || 0) * 7, rot0 = LF.rot !== undefined ? LF.rot : tk * 0.0008;
   const { HY, R, DOME } = SOL, BN = T(0.9), BND = T(0.7), EMBER = T(0.1), GOLD = { ...CANDLE, emis: 2 }, RZK = 0.66;
   const breath = 0.5 + 0.5 * Math.sin(tk * TAU / 960);                                  // вдох на шестнадцать секунд
   const sway = (k, t) => Math.sin(tk * 0.021 + k * 1.3) * 0.75 * t * t + Math.sin(tk * 0.047 + k * 2.1) * 0.2 * t;   // лохмотья ходят понизу
@@ -146,7 +150,7 @@ export function buildSol(m, tk) {
     }
   };
   // рука с веткой (справа для смотрящего): плечо вниз и в сторону, предплечье кверху; кисть вокруг ветки
-  { const S = [6.2, 38.6, 0.2], E = [10.2, 33.0, 1.4], Wr = [11.4, 39.8, 2.8];
+  { const S = [6.2, 38.6, 0.2], E = [10.2, 33.0, 1.4], Wr = [11.4, 39.8 - armDown, 2.8];
     m.tube([S, E], 0.5, 5, BN); ball(m, E[0], E[1], E[2], 0.7, BND, 5);
     m.tube([E, Wr], 0.36, 4, BN); m.tube([[E[0] + 0.5, E[1] + 0.1, E[2] - 0.3], [Wr[0] + 0.45, Wr[1] - 0.2, Wr[2] - 0.3]], 0.26, 3, BND);
     ball(m, Wr[0] + 0.1, Wr[1] + 0.9, Wr[2], 0.8, BN, 5);
@@ -166,6 +170,7 @@ export function buildSol(m, tk) {
   }
 
   // ветка: сухая, с сучьями; горит, не сгорает — пламя за ней, сучья читаются поверх
+  m.push().move(0, -armDown, 0);                                                          // ночью ветка опущена
   const stem = [[11.0, 34.0, 3.0], [11.5, 40.2, 3.3], [12.3, 46.5, 3.1], [11.9, 52.5, 2.9], [12.9, 58, 3.1], [12.5, 63, 2.9]];
   m.tube(stem, u => 0.55 - 0.33 * u, 5, { ...EMBER, cap: true });
   { const tw = (p, q, r2) => m.tube([p, q, r2], u => 0.3 - 0.16 * u, 3, { ...EMBER, cap: true });
@@ -186,6 +191,8 @@ export function buildSol(m, tk) {
     for (const [x, y, z, H, r, ph] of [[12.2, 49.5, 1.6, 9.5, 1.7, 0], [14.6, 51.5, 1.7, 8.2, 1.3, 1.7], [10.2, 51.0, 1.5, 7.6, 1.2, 3.1], [12.7, 56.5, 1.5, 10.5, 1.6, 4.4], [9.4, 56.8, 1.3, 6.2, 1.0, 5.2], [14.9, 59.5, 1.6, 7.0, 1.1, 2.6], [12.4, 61.5, 1.4, 8.0, 1.2, 0.9]]) tongue(x, y, z, H, r, ph, { ...GOLD, id: gid });
     for (const [x, y, z, H, r, ph] of [[12.3, 50.6, 2.2, 5.0, 0.65, 0.4], [12.8, 57.4, 2.1, 5.5, 0.6, 4.8]]) tongue(x, y, z, H, r, ph, { ...BONE_S, id: m.id() });   // сердцевина светлее
   }
+
+  m.pop();
 
   // шея в жилах; слёзы сошли с подбородка и застыли на шее золотом
   m.tube([[0, 39.4, -0.6], [0, 45.6, -0.9]], 1.1, 6, T(0.26));
@@ -213,8 +220,10 @@ export function buildSol(m, tk) {
     mark(m, -0.6, cy + 0.02, -0.18, cy + 0.46, z + 0.05, ey); mark(m, 0.18, cy + 0.02, 0.6, cy + 0.46, z + 0.05, ey); mark(m, -0.1, cy - 0.36, 0.1, cy - 0.08, z + 0.05, ey);
     for (const x of [-0.28, 0, 0.28]) mark(m, x - 0.04, cy - 1.1, x + 0.04, cy - 0.72, z + 0.05, ey); }
 
+  // голова на шее: днём лицо идёт за солнцем, ночью опущено (тело стоит как стоит)
+  m.push().move(0, 44.6, 0).rotY(face).rotX(bowH).move(0, -44.6, 0);
   // лучи за маской: четырнадцать длинных (число несущее), между ними короткие волнистые; тонкое кольцо нимба
-  { const rot = tk * 0.0008, zr = -0.5, g = { ...GOLD, id: m.id() };
+  { const rot = rot0, zr = -0.5, g = { ...GOLD, id: m.id() };
     for (let i = 0; i < 14; i++) {
       const a = i / 14 * TAU + rot + Math.PI / 2, c = Math.cos(a), s = Math.sin(a), r0 = R * 0.9, r1 = R * 2.6, w = R * 0.1;
       m.tri([c * r0 - s * w, HY + s * r0 + c * w, zr], [c * r0 + s * w, HY + s * r0 - c * w, zr], [c * r1, HY + s * r1, zr], g);
@@ -256,6 +265,7 @@ export function buildSol(m, tk) {
       spot(m, F([[sd * 3.75, -2.4], [sd * 4.05, -2.9], [sd * 3.75, -3.5], [sd * 3.45, -2.9]]), (x, y) => zM(x, y) + 0.1, TEAR);
     }
   }
+  m.pop();
   return m;
 }
 
@@ -385,6 +395,10 @@ function folkHand(o, tk) {
     case 'flip': { const k = ((u % 240) + 240) % 240 / 240, up = k < 0.2 ? k / 0.2 : k < 0.35 ? 1 : 0; return { f: 5 + up, y: 12 + up * 3, s: up }; }
     case 'leaf': { const k = ((u % 300) + 300) % 300 / 300, e = k < 0.5 ? k * 2 : 1; return { f: -3 + e * 8, y: 13 + Math.sin(e * Math.PI) * 3, s: e }; }
     case 'salute': return { f: 2, y: 23, s: 1 };
+    case 'hold': return { f: 3.2, y: 20.5, s: 0 };                                          // держится (за лестницу, трос)
+    case 'give': { const b = Math.sin(u * 0.03) * 0.4; return { f: 6.4, y: 16 + b, s: 0 }; }       // протягивает
+    case 'shake': return { f: 1.4, y: 13.6 + Math.sin(u * 0.45) * 0.5, s: 0 };                    // позванивает ключами
+    case 'press': return { f: 4.2, y: 12.2, s: 0 };                                              // прижимает ладонью (лист, стопку)
     case 'grease': { const a = u * 0.08; return { f: 5 + Math.cos(a), y: 20 - Math.sin(a), s: 0 }; }
     default: return { f: 0.6, y: 11, s: 0 };
   }
@@ -393,10 +407,14 @@ export function buildFolk(m, o, tk) {
   // одежда теплом не красится: жёлтая каска — светлая, не «свеча» (тепло — только у огня и света); киноварь на одежде остаётся
   const ink = (hex, d) => { const k = inkOf(hex || d); return { tone: k.tone, code: k.code === C.CINNABAR ? k.code : 0, emis: 0 }; };
   const coat = ink(o.coat, '#3a3328'), coat2 = ink(o.coat2, '#2a2620'), legs = ink(o.legs, '#241c14'), skin = ink(o.skin, '#c8b89a'), hc = ink(o.headC, '#3a3328'), hair = ink(o.hair, '#2a2620');
-  const long = o.len === 'long', breath = (((tk + (o.ph || 0) * 131) % 360) + 360) % 360 < 40 ? 0.5 : 0, bend = o.act === 'flip' ? 2 : 0;
-  const top = 25 - breath - bend, sh = top - 6, hem = long ? 1 : 6, h = folkHand(o, tk);
+  // распорядок (life.js) правит крой: o.sit — сидит (на земле, ступени, в лодке), o.look и o.nod — голова повёрнута и наклонена
+  // (тело стоит как стоит), o.hold — свободная рука держит убор (ветер)
+  const long = o.len === 'long', breath = (((tk + (o.ph || 0) * 131) % 360) + 360) % 360 < 40 ? 0.5 : 0, bend = o.act === 'flip' ? 2 : 0, sit = o.sit ? 1 : 0, drop = sit * (long ? 7.6 : 5.4);
+  const top = 25 - breath - bend - drop, sh = top - 6, hem = long ? 1 : sit ? 0.8 : 6, h0 = folkHand(o, tk), h = { f: h0.f, y: h0.y - drop, s: h0.s };
   // ноги (под длинным пальто не видны): марш — колено по очереди
-  if (!long) {
+  if (sit) {                                                                                  // сидит: колени вверх, ступни вперёд
+    for (const sd of [-1, 1]) { m.tube([[sd * 1.5, 1.3, 0.8], [sd * 1.7, 5.0, 4.2]], 0.85, 4, long ? coat : legs); m.tube([[sd * 1.7, 5.0, 4.2], [sd * 1.7, 0.5, 6.2]], 0.75, 4, long ? coat2 : legs); m.box(sd * 1.7 - 0.8, 0, 5.6, sd * 1.7 + 0.8, 0.8, 7.8, { ...NIGHT, id: m.id() }); }
+  } else if (!long) {
     const mk = o.act === 'march' ? Math.sin((tk + (o.ph || 0) * 131) * 0.12) : 0;
     for (const sd of [-1, 1]) { const lift = (sd < 0 ? mk > 0.3 : mk < -0.3) ? 4 : 0; m.tube([[sd * 1.5, lift, lift * 0.6], [sd * 1.5, 6.4, 0]], 0.75, 4, legs); m.box(sd * 1.5 - 0.8, lift, -0.7 + lift * 0.6, sd * 1.5 + 0.8, lift + 0.8, 1.8 + lift * 0.6, { ...NIGHT, id: m.id() }); }
   } else m.box(-3, 0, -1.4, 3.2, 0.7, 2.0, { ...NIGHT, id: m.id() });
@@ -406,9 +424,10 @@ export function buildFolk(m, o, tk) {
   m.lathe([[wHem, hem], [3.5, sh - 0.6], [2.7, sh + 0.5]], 8, { ...coat, sz: 0.62, cap: 'u', inks: k => (k >= 2 && k <= 5 ? coat2 : coat) });
   if (o.len === 'apron' || o.apronC) m.quad([-2.2, hem + (long ? 0 : -1), 2.5 + (long ? 1.1 : 0.4)], [2.4, hem + (long ? 0 : -1), 2.5 + (long ? 1.1 : 0.4)], [2.2, sh - 5, 2.45], [-2.0, sh - 5, 2.45], { ...ink(o.apronC, '#8a7a5a'), id: m.id() });
   if (o.belt) m.lathe([[3.75, sh - 6.6], [3.75, sh - 5.6]], 8, { smooth: true, sz: 0.64, ...ink(o.belt) });
-  // голова и убор
+  // голова и убор: поворачивается на шее (к идущему, к небу, к работе)
   m.tube([[0, sh + 0.3, 0], [0, sh + 1.4, 0.1]], 0.8, 4, skin);
   const hy = top - 2.5;
+  m.push().move(0, sh + 1, 0).rotY(o.look || 0).rotX(-(o.nod || 0)).move(0, -(sh + 1), 0);
   ball(m, 0, hy, 0.2, 2.6, skin, 7);
   switch (o.head) {
     case 'kerchief': m.push().move(0, hy + 0.5, 0).lathe([[2.9, -0.6], [2.95, 0.8], [2.0, 2.2], [0, 2.5]], 7, { smooth: true, ...hc }).pop(); m.tube([[0, hy - 0.2, -2.6], [0.4, hy - 2.6, -3.0]], u => 0.9 - 0.4 * u, 4, hc); break;
@@ -422,9 +441,12 @@ export function buildFolk(m, o, tk) {
     default: m.push().move(0, hy + 1.2, -0.2).lathe([[2.7, -0.3], [2.4, 0.9], [0, 1.5]], 7, { smooth: true, ...hair }).pop(); break;
   }
   m.pop();
-  // руки: свободная — вдоль тела, рабочая — к вещи
+  m.pop();
+  // руки: свободная — вдоль тела (в ветер — держит убор), рабочая — к вещи
   const S0 = [-3.4, sh, 0.2], S1 = [3.4, sh, 0.2], H = [2.6, h.y - bend * 0.4, 2.4 + h.f];
-  m.tube([S0, [-4.0, sh - 4, 0.6], [-3.9, sh - 7.2, 0.8]], 0.7, 4, coat2); ball(m, -3.9, sh - 7.6, 0.8, 0.7, skin, 4);
+  if (o.hold) { m.tube([S0, [-4.7, sh + 1.4, 1.5], [-2.6, top - 0.9, 1.9]], 0.7, 4, coat2); ball(m, -2.6, top - 0.6, 2.0, 0.7, skin, 4); }
+  else if (sit) { m.tube([S0, [-4.0, sh - 3.4, 1.4], [-2.6, sh - 5.6, 3.4]], 0.7, 4, coat2); ball(m, -2.4, sh - 5.8, 3.7, 0.7, skin, 4); }   // сидит — рука на колене
+  else { m.tube([S0, [-4.0, sh - 4, 0.6], [-3.9, sh - 7.2, 0.8]], 0.7, 4, coat2); ball(m, -3.9, sh - 7.6, 0.8, 0.7, skin, 4); }
   m.tube([S1, [(S1[0] + H[0]) / 2 + 0.8, (S1[1] + H[1]) / 2 - 1.4, (S1[2] + H[2]) / 2], H], 0.7, 4, coat2); ball(m, H[0], H[1], H[2], 0.75, skin, 4);
   if (o.act === 'salute') m.tube([H, [1.2, top - 1.4, 2.6]], 0.5, 3, skin);
   // вещь в руке
@@ -442,6 +464,8 @@ export function buildFolk(m, o, tk) {
     case 'leaf': m.quad([hx - 1, hy2 - 1, hz + 0.6], [hx + 1, hy2 - 1, hz + 0.6], [hx + 1, hy2 + 1.2, hz + 0.6], [hx - 1, hy2 + 1.2, hz + 0.6], { ...RED_S, id: m.id() }); break;
     case 'keys': { const id = m.id(); for (const kx of [-0.7, 0, 0.7]) m.box(hx + kx - 0.15, hy2 - 3 - Math.abs(kx), hz + 0.3, hx + kx + 0.15, hy2 - 0.9, hz + 0.5, T(0.5, { id })); break; }
     case 'stamp': m.box(hx - 0.7, hy2 - 0.4, hz - 0.2, hx + 0.7, hy2 + 2.4, hz + 1.2, WD); m.box(hx - 0.9, hy2 - 1.0, hz - 0.4, hx + 0.9, hy2 - 0.4, hz + 1.4, { ...RED_S, id: m.id() }); break;
+    case 'letter': m.quad([hx - 1.5, hy2 - 0.2, hz + 0.6], [hx + 1.5, hy2 - 0.2, hz + 0.6], [hx + 1.5, hy2 + 1.8, hz + 0.9], [hx - 1.5, hy2 + 1.8, hz + 0.9], { ...BONE, id: m.id() }); break;
+    case 'cup': m.box(hx - 0.7, hy2 - 0.2, hz + 0.3, hx + 0.7, hy2 + 1.3, hz + 1.7, { ...BONE, id: m.id() }); break;
     case 'oilcan': m.box(hx - 0.9, hy2 - 0.2, hz + 0.2, hx + 0.9, hy2 + 1.6, hz + 1.8, IR); m.tube([[hx, hy2 + 1.2, hz + 1.8], [hx, hy2 + 3, hz + 4.2]], 0.16, 3, IR); break;
     default: break;
   }
@@ -503,14 +527,31 @@ const resident = id => RESIDENTS.find(r => r.id === id);
 const folkOf = (id, l, tk) => { const S = resident(id), F = S && S.fig ? S.fig(l, tk) : null; return F ? { x: F.x - (l.x + l.w / 2), up: -F.gy, o: F.o } : null; };
 const folkYaw = o => (o.dir || 1) * (o.act && o.act !== 'idle' ? 1.15 : 0.45);                   // работает — боком к работе, стоит — вполоборота
 export const FIGURES = {
-  sol: { at: l => [l.x + 14, l.y + 44], yaw: 0, r: 9, h: 44, light: { x: 12.4, y: 56, z: 3, r: 92, k: 0.85 }, build: (m, tk) => buildSol(m, tk) },   // свет — от пламени ветки
+  // свет — от пламени ветки. Распорядок (life.js): днём лицо идёт за солнцем, ночью маска опущена, лучи стоят, ветка ниже
+  sol: { at: l => [l.x + 14, l.y + 44], yaw: 0, r: 9, h: 44, light: { x: 12.4, y: 56, z: 3, r: 92, k: 0.85 },
+    build: (m, tk, l, E, f) => {
+      if (!E || !f) return buildSol(m, tk);
+      const c = Math.cos(f.yaw), sn = Math.sin(f.yaw), sun = E.sun ? [E.sun[0] * c - E.sun[2] * sn, E.sun[1], E.sun[0] * sn + E.sun[2] * c] : null;   // солнце — в осях фигуры
+      const L = solEase(f.mem, solLife(E.time, sun), tk);
+      f.mem.key = L.key; if (f.light) f.light.Y = f.lightY - 7 * L.arm;
+      return buildSol(m, tk, L);
+    } },
   elder: { at: l => [l.x + 12, l.y + 35 + 10], yaw: 0, r: 12, h: 24, build: (m, tk) => buildElder(m, tk) },   // на десять точек ближе: сидит у входа, перед полотном палатки
   nocturnal: { at: l => [l.x + 16, l.y + 62], yaw: 0, r: 9, h: 40, build: (m, tk) => buildNocturnal(m, tk) },
   folk_lostfound: { at: l => [l.x + l.w / 2, l.y + l.h], yaw: 0, rect: [-21, 21, -26, 2], h: 26, named: true, build: (m, tk) => buildAnnex(m, tk, 2) },
   folk_prompter: { at: l => [l.x + l.w / 2, l.y + l.h], yaw: 0, r: 8, h: 6, named: true, build: (m, tk) => buildPrompterBox(m, tk) },
   folk_kiln: { at: l => [l.x + l.w / 2, l.y + l.h], yaw: 0, r: 0, h: 16, named: true,
-    build: (m, tk, l) => { m.push().move(13 - l.w / 2, 0, 0); buildKilnRows(m, tk); m.pop(); const F = folkOf('folk_kiln', l, tk); if (F) { m.push().move(F.x, F.up, 1).rotY(folkYaw(F.o)); buildFolk(m, F.o, tk); m.pop(); } } },
+    build: (m, tk, l, E, f) => {
+      m.push().move(13 - l.w / 2, 0, 0); buildKilnRows(m, tk); m.pop();
+      const F = folkOf('folk_kiln', l, tk); if (!F) return;
+      const o = E && f ? folkStill('folk_kiln', F, f, E, tk) : F.o;
+      m.push().move(F.x, F.up, 1).rotY(folkYaw(o)); buildFolk(m, o, tk); m.pop();
+    } },
 };
+// житель, который с места не сходит (у рядов табличек, на Каланче): распорядок правит только крой — чем занят, как держит голову
+export function folkStill(id, F, f, E, tk) {
+  return folkLife(id, F, F, condOf(f.mem, { time: E.time, wind: E.wind, dist: Math.hypot(E.ex - f.p[0], E.ez - f.p[2]), tk }), f.mem).o;
+}
 // житель на своей вещи, собранной отдельно (смотритель на Каланче): только фигура — в осях места, выше земли на up
 export function folkOn(id, l, tk) { return folkOf(id, l, tk); }
 export { folkYaw };

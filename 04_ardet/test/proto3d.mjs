@@ -4,6 +4,7 @@
 // и сами формы (костёр, W, постройки и вещи у костра), физика деталей (цепочки), фигуры (Sol, Старец, Лунный, жители —
 // и те, что по всему миру: фигура по таблице игры, вещь рисунком), сцена «житель», малый костёр W у края, деревья по породам
 // игры и ветер в них, Sol по референсам автора, поезд с машинистом и горящая мусорка с бесом,
+// руки W (каскад по настоящей механике, покой и пуск), распорядок фигур (условия, занятия жителей, Sol за солнцем),
 // следы выросших построек на карте мира; и сборка листа:
 // без своих <html>/<head>/<body>, без чужих адресов. Сам кадр (WebGL) проверяется снимком:
 // node proto3d/shot.mjs. Run: node build.js --proto3d && node test/proto3d.mjs
@@ -26,6 +27,7 @@ const W = await import('../proto3d/world.js');                // мир проб
 const TR = await import('../proto3d/trees.js');
 const FR = await import('../src/world/folkResidents.js');     // таблица жителей игры: фигура и вещь каждого
 const WR = await import('../proto3d/wrecks.js');
+const LF = await import('../proto3d/life.js');                 // распорядок фигур: чистые правила, без браузера
 const GWIND = await import('../src/world/wind.js');            // ветер игры — проба качает им деревья
 const GFLORA = await import('../src/render/floraProps.js');   // гибкость пород
 const GCANON = await import('../src/sprites/locations/canon.js');   // буквы трафарета
@@ -516,8 +518,8 @@ test('W у огня края: свой костёр поменьше стоит 
   ok(f0.a.every((v, i) => i % 4 !== 3 || v === 0 || v === 2), 'огонь сплошной: свой свет — только у языков');
   ok(f0.p.some((v, k) => Math.abs(v - f1.p[k]) > 0.2), 'языки дышат');
   const mn = read('../proto3d/main.js');
-  ok(/figs\.push\(\{ p: fp, yaw: 0, l, build: \(m, tk\) => buildSmallFire\(m, tk\) \}\);/.test(mn) && /const fp = at\(l\.x - 16, l\.y \+ 46\);/.test(mn), 'костёр — на месте из игры (FIRE: на 16 точек левее места)');
-  ok(/yaw: a0 \+ Math\.sign\(da\) \* Math\.min\(Math\.abs\(da\), -W_YAW\)/.test(mn) && /a0 = faceOf\(l\.x \+ 12, l\.y \+ 46\)/.test(mn), 'W за городком — лицом к городку, к костру вполоборота');
+  ok(/figs\.push\(\{ p: fp, yaw: 0, l, build: \(m, tk\) => buildSmallFire\(m, tk\) \}\);/.test(mn) && /const fp = at\(l\.x - 16, l\.y \+ 46\),/.test(mn), 'костёр — на месте из игры (FIRE: на 16 точек левее места)');
+  ok(/wyaw = a0 \+ Math\.sign\(da\) \* Math\.min\(Math\.abs\(da\), -W_YAW\)/.test(mn) && /figs\.push\(\{ p, yaw: wyaw, l, mem,/.test(mn) && /a0 = faceOf\(l\.x \+ 12, l\.y \+ 46\)/.test(mn), 'W за городком — лицом к городку, к костру вполоборота');
 });
 
 test('деревья объёмом: у каждой породы мира — своя форма в мерах рисунка; вдали проще; крона тёмная со светлым штрихом', () => {
@@ -577,7 +579,7 @@ test('ветер в деревьях: ветер — тот же, что в иг
   ok(/uniform vec4 uWind;/.test(rn) && /uniform vec4 uGust;/.test(rn) && /if \(aPat\.w != 0\.0 \|\| aPat\.z < 0\.0\)/.test(rn), 'краска форм читает вес качания');
   ok(/s \* 2\.2 \+ sin\(t \* 0\.035 \+ ph\) \* s \* 1\.4/.test(rn) && /\/ 170\.0/.test(rn) && /\/ 300\.0/.test(rn) && /0\.55 \+ 0\.9 \* n \* n \* \(3\.0 - 2\.0 \* n\)/.test(rn), 'наклон, качок и полосы порывов — числами игры');
   ok(/gl\.uniform4f\(pm\.u\.uWind/.test(rn) && /gl\.uniform4f\(pm\.u\.uGust/.test(rn), 'ветер идёт и в краску, и в тень');
-  ok(/W\.wind\.update\('clear', 0, ring, core\)/.test(mn) && /wind: \[wca, wsa, wnd\.s, tk\], gust: \[CX \* wca \+ CY \* wsa - wnd\.phase, -CX \* wsa \+ CY \* wca, CX, 0\]/.test(mn), 'ветер игры шагает с миром и уходит в кадр');
+  ok(/W\.wind\.update\(GALES\[S\.gale\]\[1\], GALES\[S\.gale\]\[2\], ring, core\)/.test(mn) && /const GALES = \[\['ветер как есть', 'clear', 0\], \['ветер сильный', 'toxicRain', 0\.5\], \['буря', 'sandstorm', 0\.9\]\];/.test(mn) && /wind: \[wca, wsa, wnd\.s, tk\], gust: \[CX \* wca \+ CY \* wsa - wnd\.phase, -CX \* wsa \+ CY \* wca, CX, 0\]/.test(mn), 'ветер игры шагает с миром и уходит в кадр');
   // порыв в краске — тот же шум, что в игре: сверяем счёт на точках (в краске он посчитан в осях сцены)
   const h2 = (ix, iy) => { const n = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453; return n - Math.floor(n); };
   const n2 = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), a = h2(ix, iy), b = h2(ix + 1, iy), c = h2(ix, iy + 1), d = h2(ix + 1, iy + 1); return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy; };
@@ -648,13 +650,207 @@ test('горящая мусорка объёмом: бак с трафарето
   ok(/stepDemon\(st, tk, Math\.hypot\(S\.x - gx, \(S\.y - gy\) \* ZS\) < 150\)/.test(mn), 'бес собирается, когда идущий ближе 150 точек (как в игре)');
 });
 
+test('руки W: вещь летит одной тяжестью и ложится в хват; кисть идёт гладко; рука — две кости постоянной длины', () => {
+  const J = MD.JUG, d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  near(J.G, 8 * JUGGLE.HIGH / (JUGGLE.FLY * JUGGLE.FLY), 1e-9, 'тяжесть — по высоте дуги из игры:');
+  eq([J.S, J.CYC, J.CATCH], [JUGGLE.S, 2 * JUGGLE.S, 2 * JUGGLE.S - JUGGLE.HOLD], 'счёт рук — из игры:');
+  // вершина дуги — на HIGH выше хорды (как в игре): середина полёта
+  for (const d of [-1, 1]) { const p = J.PT(d), v = J.v0(d), t = JUGGLE.FLY / 2, y = p[1] + v[1] * t - J.G * t * t / 2, chord = (J.PT(d)[1] + J.PC(-d)[1]) / 2; near(y - chord, JUGGLE.HIGH, 0.01, 'вершина дуги над хордой:'); }
+  // кисть: в миг броска — в точке броска, в миг ловли — в точке ловли; путь гладкий
+  for (const d of [-1, 1]) {
+    const off = d < 0 ? 0 : J.S;
+    ok(d3(MD.jugHand(d, off).pos, J.TH(d)) < 1e-6 && d3(MD.jugHand(d, off + J.CATCH).pos, J.CA(d)) < 1e-6, 'кисть в точках броска и ловли');
+    let worst = 0; for (let t = 0; t < 200; t += 0.25) worst = Math.max(worst, d3(MD.jugHand(d, t).pos, MD.jugHand(d, t + 0.25).pos));
+    ok(worst < 0.5, 'кисть дёргается: за четверть шага ' + worst.toFixed(2));
+    // хват: с вещью — сжата, пустая в полёте — раскрыта
+    ok(MD.jugHand(d, off + J.CATCH + 10).curl > 0.95 && MD.jugHand(d, off + 10).curl < 0.45, 'пальцы: сжаты на рукояти, раскрыты пустые');
+    ok(MD.jugHand(d, off + J.CATCH + 10).hold && !MD.jugHand(d, off + 10).hold, 'держит и не держит');
+  }
+  // вещи: путь без скачков (и в полёте, и в руке, и в миг ловли); в воздухе всегда одна или две; каждая вертится ровно один оборот
+  let worst = 0, air = new Set();
+  for (let t = 0; t < 450; t += 0.25) {
+    let n = 0;
+    for (let i = 0; i < 3; i++) { const a = MD.jugThing(i, t), b = MD.jugThing(i, t + 0.25); worst = Math.max(worst, d3(a.mid, b.mid)); if (!a.in) n++; }
+    air.add(n);
+  }
+  ok(worst < 0.9, 'вещь скачет: за четверть шага ' + worst.toFixed(2)); eq([...air].sort(), [1, 2], 'в воздухе:');
+  for (const d of [-1, 1]) near(J.spin(d) * JUGGLE.FLY, J.AC(-d) + d * Math.PI * 2 - J.AT(d), 1e-9, 'оборот за полёт:');
+  // вышла рукоятью — рукоятью и легла: в миг ловли середина вещи — там, где её ждёт хват
+  for (let i = 0; i < 3; i++) { const k = 3 + i, t = k * J.S + JUGGLE.FLY, a = MD.jugThing(i, t - 1e-6), h = MD.jugHand(-a.from, t); ok(!a.in && d3(a.mid, J.mid(h.pos, h.ang)) < 1e-3 && Math.abs(a.ang - h.ang - Math.round((a.ang - h.ang) / (2 * Math.PI)) * 2 * Math.PI) < 1e-3, 'вещь ' + i + ' легла мимо хвата'); }
+  // рука — две кости: длины постоянны, локоть согнут (кисть не на пределе), и в каскаде, и в покое
+  const st = { stop: MD.jugStopAt(1000), start: null };
+  let reachMax = 0, reachMin = 1e9;
+  for (let t = 900; t < 1200; t += 0.5) for (const d of [-1, 1]) {
+    const h = MD.wHand(d, t, st), A = J.SHO(d), r = MD.elbowOf(A, h.pos, J.L1, J.L2, J.POLE(d)), len = d3(A, h.pos);
+    near(d3(A, r.E), J.L1, 1e-6, 'плечевая кость:'); near(d3(r.E, r.C), J.L2, 1e-6, 'предплечье:');
+    reachMax = Math.max(reachMax, len); reachMin = Math.min(reachMin, len);
+  }
+  ok(reachMax < J.L1 + J.L2 - 0.6 && reachMin > 6, 'рука вытянута в струну или сложена: ' + [reachMin.toFixed(2), reachMax.toFixed(2)]);
+  // не дотянулась бы — кисть встаёт на пределе, кости целы
+  const far = MD.elbowOf([0, 0, 0], [40, 0, 0], 7, 7, [0, -1, 0]); near(d3([0, 0, 0], far.C), 14 * 0.995, 1e-6, 'предел руки:');
+  // в самой фигуре: перчатки костью, по четыре пальца и большой на руку; собирается без дыр
+  const m = MD.buildW(new Mesh(), 1000); bounds(m);
+});
+
+test('W: покой — каскад останавливается и пускается без рывка; вещи в руках; распорядок ведёт его сам', () => {
+  const J = MD.JUG, d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), stop = MD.jugStopAt(1000);
+  eq(stop, 1012, 'остановка — с ближайшего шага цикла:'); eq(MD.jugStartAt(stop, 1300), 1312, 'пуск — через целое число шестёрок бросков:');
+  const st = { stop, start: null };
+  eq([0, 1, 2].map(i => MD.wThing(i, stop + 50, st).in).sort(), [-1, 1, 1], 'всё долетело: одна в левой, две в правой');
+  near(MD.restOf(st, stop + 100), 1, 1e-9, 'руки опущены:'); eq(MD.restOf(st, stop - 1), 0, 'до остановки покоя нет:');
+  for (const d of [-1, 1]) { const h = MD.wHand(d, stop + 120, st); ok(h.pos[1] < 13 && Math.abs(h.pos[0]) > 8 && h.hold && h.curl > 0.99, 'рука ' + d + ' не вдоль тела: ' + h.pos); ok(Math.sin(h.ang) < -0.9, 'остриё не вниз'); }
+  // переходы гладкие: остановка, покой, пуск — кисти и вещи без скачков
+  const go = { stop, start: MD.jugStartAt(stop, 1300) };
+  let wh = 0, wt = 0;
+  const midOf = (i, t) => { const th = MD.wThing(i, t, go); if (!th.in) return th.mid; const h = MD.wHand(th.in, t, go); return J.mid(h.pos, h.ang); };
+  for (let t = 990; t < 1420; t += 0.5) {
+    for (const d of [-1, 1]) wh = Math.max(wh, d3(MD.wHand(d, t, go).pos, MD.wHand(d, t + 0.5, go).pos));
+    for (let i = 0; i < 3; i++) wt = Math.max(wt, d3(midOf(i, t), midOf(i, t + 0.5)));
+  }
+  ok(wh < 0.9, 'кисть дёрнулась: за полшага ' + wh.toFixed(2)); ok(wt < 1.9, 'вещь скакнула: за полшага ' + wt.toFixed(2));
+  // после пуска счёт чистый: всё как в обычном каскаде
+  for (let i = 0; i < 3; i++) { const a = MD.wThing(i, go.start + 90, go), b = MD.jugThing(i, go.start + 90); eq(a.in, b.in); ok(d3(a.mid, b.mid) < 1e-9, 'после пуска вещь не на своём месте'); }
+  // распорядок ведёт каскад (jugDrive): застал ночью одного — уже стоит; захотел покоя — остановка; подошли — пуск; потом счёт чистый
+  const a = { stop: null, start: null }, ma = {};
+  MD.jugDrive(a, ma, true, 5000); ok(a.stop < 5000 - 300 && a.start === null && MD.restOf(a, 5000) === 1, 'первый кадр ночью: W уже стоит');
+  const b = { stop: null, start: null }, mb = {};
+  MD.jugDrive(b, mb, false, 1000); eq([b.stop, b.start], [null, null], 'каскад идёт:');
+  MD.jugDrive(b, mb, true, 1001); eq(b.stop, 1012); MD.jugDrive(b, mb, true, 1100); eq([b.stop, b.start], [1012, null], 'стоит:');
+  MD.jugDrive(b, mb, false, 1101); eq(b.start, 1162, 'пуск не раньше, чем руки опустились и поднялись:');
+  MD.jugDrive(b, mb, true, 1150); eq(b.start, 1162, 'пуск не отменяется на полпути:');
+  MD.jugDrive(b, mb, false, 1243); eq([b.stop, b.start], [null, null], 'после пуска счёт чистый:');
+  // в фигуре: в покое над короной ничего не летит, голова опущена; в каскаде — летит
+  const top = mm => { let t = 0; for (let k = 1; k < mm.p.length; k += 3) t = Math.max(t, mm.p[k]); return t; };
+  const sim = MD.makeWSim(); sim.jug = { stop: MD.jugStopAt(600), start: null };
+  const rest = MD.buildW(new Mesh(), 1000, 0, MD.settleWSim(sim, 1000, 0)), casc = MD.buildW(new Mesh(), 1000);
+  bounds(rest); ok(top(rest) < 49 && top(casc) > 50, 'в покое над короной что-то летит: ' + [top(rest).toFixed(1), top(casc).toFixed(1)]);
+  eq(MD.buildW(new Mesh(), 1000, 0, MD.settleWSim(sim, 1000, 0)).p.length > 4000, true, 'фигура в покое собрана');
+});
+
+test('распорядок: условия — сутки, ветер, странник рядом или далеко; занятие не дёргается; на новое место идут ногами', () => {
+  eq([LF.timeOf(null, 0), LF.timeOf(1, 0), LF.timeOf(0.15, 2), LF.timeOf(0.22, -1.3)], ['ночь', 'день', 'вечер', 'утро'], 'сутки по небу пробы:');
+  // те же сутки — по небу игры на четырёх часах пробы
+  eq([0.40, 0.70, 0.21, 0.03].map(ph => { const sk = W.skyAt(ph); return LF.timeOf(sk.sun ? sk.sun.elev : null, W.shadowAt(ph).dx); }), ['вечер', 'ночь', 'день', 'утро'], 'часы пробы:');
+  // «рядом» и «далеко» — с запасом: на границе занятие не мигает
+  const mem = {}, c = (dist, wind = 0) => LF.condOf(mem, { time: 'день', wind, dist, tk: 0 });
+  eq([c(300).near, c(120).near, c(105).near, c(140).near, c(160).near], [false, false, true, true, false], 'рядом:');
+  eq([c(100).far, c(170).far, c(200).far, c(160).far, c(140).far], [false, false, true, true, false], 'далеко:');
+  eq([c(0, 0.25).windy, c(0, 0.31).windy, c(0, 0.25).windy, c(0, 0.2).windy], [false, true, true, false], 'ветер:');
+  eq([c(0, 0.6).storm, c(0, 0.8).storm, c(0, 0.6).storm, c(0, 0.5).storm], [false, true, true, false], 'буря:');
+  eq(LF.condOf({}, { time: 'ночь', dist: 120, farAt: LF.W_FAR }).far, false); eq(LF.condOf({}, { time: 'ночь', dist: 150, farAt: LF.W_FAR }).far, true, 'у W «далеко» ближе:');
+  // выбор: первое подходящее правило, последнее — «иначе»; не чаще, чем раз в DWELL шагов
+  const rules = [['а', q => q.night], ['б', q => q.windy], ['в', () => true]], pm = {};
+  eq(LF.pick(rules, { night: false, windy: false, tk: 0 }, pm), 'в'); eq(LF.pick(rules, { night: true, windy: true, tk: 10 }, pm), 'в', 'рано менять:');
+  eq(LF.pick(rules, { night: true, windy: true, tk: LF.DWELL }, pm), 'а'); eq(LF.pick(rules, { night: false, windy: true, tk: LF.DWELL * 2 }, pm), 'б');
+  eq(LF.pick(rules, { night: false, windy: false, tk: 5 }, pm), 'в', 'шаг мира ушёл назад — занятие сразу по правилу:');
+  // плавно к месту: первый кадр — на месте; дальше не быстрее шага; дошёл — стоит; скачок шага мира — сразу на месте
+  const em = {};
+  eq(LF.easeTo(em, [0, 0, 0], 100), [0, 0, 0]); const p1 = LF.easeTo(em, [10, 0, 0], 110);
+  near(p1[0], 2, 1e-9, 'за десять шагов — две точки:'); eq(em.go, 1, 'идёт вправо:');
+  for (let t = 111; t < 200; t++) LF.easeTo(em, [10, 0, 0], t);
+  eq([em.pos, em.go], [[10, 0, 0], 0], 'дошёл:'); eq(LF.easeTo(em, [-30, 0, 5], 5000), [-30, 0, 5], 'скачок шага:');
+  // голова: не быстрее 0,02 радиана за шаг
+  const hm = {}; eq(LF.turnTo(hm, 'head', 0.5, 0), 0.5); near(LF.turnTo(hm, 'head', -0.5, 10), 0.3, 1e-9, 'голова поворачивается не рывком:');
+  // работа быстрее: прибавка копится без скачка
+  const wm = {}; eq(LF.workPhase(wm, 1.8, 0), 0); near(LF.workPhase(wm, 1.8, 97), 0.8, 1e-9); near(LF.workPhase(wm, 1, 200), 0.8, 1e-9, 'обычный темп — прибавка стоит:');
+  // W: каскад — на людях; ночью один — покой
+  const wl = (time, dist) => LF.pick(LF.W_LIFE, LF.condOf({}, { time, dist, farAt: LF.W_FAR }), {});
+  eq([wl('ночь', 200), wl('ночь', 60), wl('день', 200), wl('вечер', 200)], ['покой', 'каскад', 'каскад', 'каскад'], 'W:');
+  // бес: ветер рвёт дым
+  eq([LF.demonWind(0.2), LF.demonWind(0.45), LF.demonWind(0.8), LF.demonWind(1.2)], [1, 1, 0, 0], 'бес и ветер:'); ok(LF.demonWind(0.6) > 0.4 && LF.demonWind(0.6) < 0.7);
+});
+
+test('занятия жителей: у каждого правила — своё условие и свой вид; все достижимы; фигура собирается в каждом', () => {
+  const ids = Object.keys(LF.FOLK_LIFE);
+  eq(ids.length, 16, 'жителей с распорядком:');
+  const grid = [];
+  for (const time of ['день', 'вечер', 'ночь', 'утро']) for (const wind of [0.1, 0.45, 0.95]) for (const dist of [60, 400]) for (const tk of [0, 200, 400]) grid.push({ time, wind, dist, tk });
+  let total = 0;
+  for (const id of ids) {
+    const rules = LF.FOLK_LIFE[id], l = W.locations.find(q => q.id === id);
+    ok(l, id + ': места в мире нет');
+    eq(new Set(rules.map(r => r[0])).size, rules.length, id + ': занятия названы по-разному');
+    ok(rules[rules.length - 1][1]({}) === true, id + ': последнее правило — «иначе»');
+    const G0 = FG.folkOn(id, l, 0), seen = new Map();
+    for (const g of grid) {
+      const mem = {}, Q = FG.folkOn(id, l, g.tk), Lf = LF.folkLife(id, Q, G0, LF.condOf(mem, g), mem);
+      if (!seen.has(Lf.key)) seen.set(Lf.key, { Lf, g });
+    }
+    for (const r of rules) ok(seen.has(r[0]), id + ': занятие «' + r[0] + '» не наступает ни при каких условиях');
+    for (const [key, { Lf, g }] of seen) {
+      ok([Lf.x, Lf.z, Lf.up].every(Number.isFinite), id + ' / ' + key + ': место');
+      const m = FG.buildFolk(new Mesh(), Lf.o, g.tk), b = bounds(m);
+      ok(m.count > 150 && b[3] - b[2] > 12 && b[3] - b[2] < 44, id + ' / ' + key + ': фигура не собралась: ' + [m.count, b[2], b[3]]);
+      total++;
+    }
+  }
+  ok(total >= 52, 'занятий всего: ' + total);
+  // на странника смотрит только тот, кому это по работе, и только когда он рядом
+  const look = (id, dist) => { const l = W.locations.find(q => q.id === id), G = FG.folkOn(id, l, 0), mem = {}; return LF.folkLife(id, G, G, LF.condOf(mem, { time: 'день', dist, tk: 0 }), mem).look; };
+  eq([look('folk_postwoman', 60), look('folk_postwoman', 400), look('folk_examiner', 60), look('folk_beacon', 60), look('folk_neon', 60)], [true, false, false, false, false], 'кто поворачивает голову:');
+  // пограничник вечером спускает флаги: марширует вдоль черты и отдаёт честь, как в игре; днём стоит на посту
+  const bl = W.locations.find(q => q.id === 'folk_border'), B0 = FG.folkOn('folk_border', bl, 0), bm = {}, xs = [], acts = new Set();
+  for (let tk = 0; tk < LF.CEREMONY; tk += 20) { const r = LF.folkLife('folk_border', B0, B0, LF.condOf(bm, { time: 'вечер', dist: 400, tk }), bm); eq(r.key, 'спускает флаги'); xs.push(r.x); acts.add(r.o.act); }
+  ok(Math.max(...xs) - Math.min(...xs) > 16 && acts.has('march') && acts.has('salute'), 'церемония: ' + [Math.min(...xs), Math.max(...xs), [...acts]]);
+  const day = LF.folkLife('folk_border', B0, B0, LF.condOf({}, { time: 'день', dist: 400, tk: 0 }), {}); eq([day.key, day.x, day.o.act], ['на посту', B0.x, 'idle'], 'днём:');
+  // крой умеет то, что нужно распорядку: сидит ниже, чем стоит; голова поворачивается — тело нет; рука держит убор
+  const o = FG.folkOn('folk_postwoman', W.locations.find(q => q.id === 'folk_postwoman'), 0).o;
+  const stand = FG.buildFolk(new Mesh(), { ...o, act: 'idle' }, 0), sit = FG.buildFolk(new Mesh(), { ...o, act: 'idle', sit: 1 }, 0);
+  ok(bounds(stand)[3] - bounds(sit)[3] > 4.5 && bounds(sit)[5] > bounds(stand)[5] + 2, 'сидит: ниже и ноги вперёд');
+  const turned = FG.buildFolk(new Mesh(), { ...o, act: 'idle', look: 0.9 }, 0);
+  eq(turned.p.length, stand.p.length); let low = 0, high = 0;
+  for (let k = 0; k < stand.p.length; k += 3) { const mv = Math.hypot(stand.p[k] - turned.p[k], stand.p[k + 2] - turned.p[k + 2]) > 0.05; if (stand.p[k + 1] < 18) { if (mv) low++; } else if (mv) high++; }
+  eq(low, 0, 'от поворота головы ниже плеч сдвинулось вершин:'); ok(high > 30, 'голова не повернулась: ' + high);
+  const hold = FG.buildFolk(new Mesh(), { ...o, act: 'idle', hold: true }, 0);
+  ok(hold.p.some((v, k) => k % 3 === 0 && v < -1.5 && v > -3.6 && hold.p[k + 1] > 23), 'рука не у убора');
+  // новые вещи в руке и новые дела руки
+  const cnt = tool => FG.buildFolk(new Mesh(), { ...o, act: 'give', tool }, 0).count;
+  ok(cnt('letter') > cnt(null) && cnt('cup') > cnt(null), 'конверта и чашки нет');
+});
+
+test('Sol: днём лицо идёт за солнцем, ночью маска опущена, лучи стоят, ветка ниже', () => {
+  const night = LF.solLife('ночь', null); eq([night.key, night.face, night.spin, night.arm], ['спит стоя', 0, 0, 1]); ok(night.bow > 0.2, 'ночью маска опущена');
+  const sunOf = ph => { const sh = W.shadowAt(ph), v = [-sh.dx, 1, -sh.dy], l = Math.hypot(...v); return v.map(q => q / l); };
+  const eve = LF.solLife('вечер', sunOf(0.40)), noon = LF.solLife('день', sunOf(0.21)), morn = LF.solLife('утро', sunOf(0.03));
+  ok(eve.face < -0.5 && morn.face > 0.4, 'вечером — к западу, утром — к востоку: ' + [eve.face, morn.face]);
+  ok(Math.abs(noon.face) < 0.1 && noon.bow < -0.3, 'в полдень лицо запрокинуто: ' + [noon.face, noon.bow]);
+  eq([eve.spin, eve.arm], [1, 0], 'днём лучи вращаются, ветка поднята:');
+  // плавно: первый кадр — сразу, дальше — не рывком; лучи ночью стоят, где встали
+  const mem = {}, a = LF.solEase(mem, noon, 1000); near(a.face, noon.face, 1e-9); near(a.rot, 0.8, 1e-9, 'лучи с шага мира:');
+  const b = LF.solEase(mem, eve, 1010); ok(Math.abs(b.face - a.face) <= 0.081 && b.face < a.face, 'голова идёт не рывком: ' + [a.face, b.face]);
+  for (let t = 1011; t < 1011 + 600; t++) LF.solEase(mem, night, t);
+  const r0 = mem.rot; LF.solEase(mem, night, 1700); eq(mem.rot, r0, 'ночью лучи стоят:'); near(mem.bow, night.bow, 1e-9, 'маска опущена:');
+  // в фигуре: повернул лицо — золото маски ушло в ту сторону; опустил ветку — пламя ниже
+  // (маска сидит чуть впереди оси головы: её середина уходит в сторону поворота)
+  const gx = L => { const m = FG.buildSol(new Mesh(), 500, L); let sx = 0, n = 0; for (let k = 0; k < m.count * 3; k++) { const i = k * 3; if (m.a[k * 4 + 1] === C.CANDLE && m.p[i + 1] > 45 && m.p[i + 1] < 56 && Math.hypot(m.p[i], m.p[i + 2]) < 7) { sx += m.p[i]; n++; } } return sx / n; };
+  ok(gx({ face: -0.8, bow: 0, arm: 0, rot: 0 }) < -0.6 && gx({ face: 0.8, bow: 0, arm: 0, rot: 0 }) > 0.6 && Math.abs(gx({ face: 0, bow: 0, arm: 0, rot: 0 })) < 0.2, 'лицо не повернулось');
+  const fy = L => { const m = FG.buildSol(new Mesh(), 500, L); let t = 0; for (let k = 0; k < m.count * 3; k++) if (m.a[k * 4 + 1] === C.CANDLE && m.p[k * 3] > 10.5) t = Math.max(t, m.p[k * 3 + 1]); return t; };   // верх пламени: правее лучей маски
+  near(fy({ face: 0, bow: 0, arm: 0, rot: 0 }) - fy({ face: 0, bow: 0, arm: 1, rot: 0 }), 7, 0.6, 'ветка опущена:');
+  bounds(FG.buildSol(new Mesh(), 500, { face: 0.6, bow: 0.3, arm: 0.5, rot: 1.1 }));
+});
+
+test('распорядок подключён к кадру: фигурам идёт обстановка; клавиша 7 — ветер; слов в игру не добавлено', () => {
+  const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html'), lf = read('../proto3d/life.js');
+  ok(/const E = \{ time: sky\.time, wind: wnd\.s, ex: eye\[0\], ez: eye\[2\], sun: sky\.night \? null : sky\.dir, tk \};/.test(mn) && /f\.build\(figMesh, tk, f\.l, E, f\)/.test(mn), 'обстановка не идёт фигурам');
+  ok(/folkLife\(l\.npc, Q2, G, condOf\(mem, \{ time: E\.time, wind: E\.wind, dist:/.test(mn) && /easeTo\(mem, \[tx, /.test(mn) && /o\.look = turnTo\(mem, 'head', Lf\.look \? clamp\(d, -1, 1\) : 0, tk\)/.test(mn), 'жители общего кроя не живут по распорядку');
+  ok(/jugDrive\(live\.sim\.jug, live\.mem, pick\(W_LIFE, condOf\(live\.mem, \{ time: skyLight\(\)\.time, wind: W\.wind\.s, dist, tk: tkN, farAt: W_FAR \}\), live\.mem\) === 'покой', tkN\)/.test(mn), 'W у костра не ведёт распорядок');
+  ok(/const still = restOf\(live\.sim\.jug, tkN\) > 0\.5;/.test(mn) && /still \? Math\.atan2\(live\.fire\[0\] - live\.w\[0\], live\.fire\[2\] - live\.w\[2\]\)/.test(mn), 'в покое W не смотрит в огонь');
+  ok(/stepDemon\(st, tk, Math\.hypot\(S\.x - gx, \(S\.y - gy\) \* ZS\) < 150\) \* demonWind\(E\.wind\)/.test(mn), 'бес не знает о ветре');
+  ok(/e\.code === 'Digit7'\) ACT\.gale\(\)/.test(mn) && /id="p3bGale"/.test(pg) && /7 ветер/.test(pg), 'клавиши и кнопки ветра нет');
+  ok(/time: timeOf\(sk\.sun\.elev, sh\.dx\)/.test(mn) && /time: 'ночь' \};/.test(mn), 'сутки словом');
+  // правила чистые: ни времени, ни случая сами не берут; игру не трогают
+  ok(!/Math\.random|Date\.now|performance\.now|from '\.\.\/src/.test(lf), 'life.js берёт время, случай или модули игры');
+  // новых слов нет: тексты жителей в игре — как были (распорядок их не трогает)
+  ok(!/life\.js|folkLife|NPC_LIFE/.test(read('../src/world/folkResidents.js') + read('../src/content/folk_residents.js')), 'игра знает о распорядке пробы');
+});
+
 test('правила пробы по слову автора 11.12: растр по экрану и вещи объёмом — с порога; вещи к идущему не поворачиваются', () => {
   const mn = read('../proto3d/main.js'), sd = read('../proto3d/solid.js'), rn = read('../proto3d/render.js');
   ok(/mode: qn\('mode', 1\)/.test(mn) && /mode: \[1, 0, 2\]\[S\.mode\]/.test(mn) && /MODES = \['растр по взгляду', 'растр по экрану', 'без растра'\]/.test(mn), 'с порога — растр по экрану');
   ok(/vol: qn\('vol', 1\) > 0/.test(mn), 'с порога — вещи объёмом');
   ok(/rotY\(W_YAW\)/.test(mn) && /const W_YAW = -?[\d.]+;/.test(mn) && /clamp\(d, -0\.7, 0\.7\)/.test(mn), 'W: тело стоит как стоит, голова — не дальше 0,7 радиана');
   ok(/T\.kind !== 'место' \|\| hidden\.has\(c\) \|\| \(T\.loc && T\.loc\.npc\)\) continue;/.test(mn), 'рисунком в толщину встаёт каждое место, кроме фигур');
-  ok(/const F = FIGURES\[l\.npc\];/.test(mn) && /if \(!F\) continue;/.test(mn) && /figs\.push\(\{ p, yaw: F\.yaw, l, build: F\.build \}\);\s*hidden\.add\(c\);/.test(mn), 'фигуры встают формами, их карточки прячутся');
+  ok(/const F = FIGURES\[l\.npc\];/.test(mn) && /if \(!F\) continue;/.test(mn) && /const fig = \{ p, yaw: F\.yaw, l, mem: \{\}, build: F\.build \};\s*figs\.push\(fig\);\s*hidden\.add\(c\);/.test(mn), 'фигуры встают формами, их карточки прячутся');
   ok(/name: F\.named \? T\.name : ''/.test(mn), 'фигуры без имён: название остаётся только у места');
   ok(/stepWSim\(live\.sim, tk, S\.wHead\)/.test(mn) && /buildW\(live\.wm, tk, S\.wHead, live\.sim\)/.test(mn), 'цепочки W считаются в кадре');
   ok(/inTown\(gx, gy\) \? 0 : Math\.atan2\(TC\[0\] - gx, \(TC\[1\] - gy\) \* ZS\)/.test(mn), 'в городке — лицом на юг, за городком — лицом к городку');
