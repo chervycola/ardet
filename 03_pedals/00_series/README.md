@@ -12,7 +12,7 @@ Last Day («день») и Last Night («ночь») образуют пару �
 
 ## Модули серии
 
-Данные взяты из канона [`SYSTEM_SUICIDE.md`](SYSTEM_SUICIDE.md) (v3.1) и decisions 01–15. Phase — по сводке сроков в каноне (раздел «Дорожная карта прототипирования»).
+Данные взяты из канона [`SYSTEM_SUICIDE.md`](SYSTEM_SUICIDE.md) (v3.1) и decisions 01–19. Phase — по сводке сроков в каноне (раздел «Дорожная карта прототипирования»).
 
 | # | Модуль | Что это | HP | Phase | Статус | Материалы |
 |---|--------|---------|----|-------|--------|-----------|
@@ -21,12 +21,12 @@ Last Day («день») и Last Night («ночь») образуют пару �
 | 3 | **All Bones Dust** | Waveshaper / distortion / VCA: трансформатор + механический раттл | 10 | 1 (M1–9) | Концепт в каноне, §3; самый простой модуль, идёт в Phase 1 вместе с Last Night | только канон |
 | 4 | **Be Careful** | Резонансный фильтр: стеклянная пластина + exciter/piezo | 14 | 4 (M27–33) | Концепт в каноне, §4 (D01 §1: стеклянная пластина) | только канон |
 | 5 | **Fuck Abandoned Sleep** | LFO / модулятор: физический маятник + оптическое считывание | 14 | 3 (M21–33) | Концепт в каноне, §5 | только канон |
-| 6 | **Is My** | MOSFET-shaper (SHAPER / RING / GATE) на каскаде из ESC FPV-дрона + выносной пилотный пульт на доноре DJI C5 | 14 | 2 (M9–21) | **LOCKED** ([D12](decisions/12_is_my_shaper_respec.md)); edition of 13, €2480; схемотехника и прошивки в работе | [`../03_is_my/`](../03_is_my/) |
+| 6 | **Is My** | Фильтр и выходной VCA по заводским схемам «Поливокса», перед ними MOSFET-фузз (SHAPER / RING / GATE) на каскаде из ESC FPV-дрона + выносной пилотный пульт на доноре DJI C5, линк USB-C | не меньше 20 (D16; в D12 было 14) + педальная версия (D16, исполнение открыто) | 2 (M9–21) | **LOCKED** ([D12](decisions/12_is_my_shaper_respec.md) + [D16](decisions/16_is_my_polivoks_base.md)); edition of 13, €2480; этап 0 закрыт, закупка под макет | [`../03_is_my/`](../03_is_my/) |
 | 7 | **Last Day** | Финализатор «предапокалипсис»: oil-can delay + solar amp + tongue-резонатор + hot palette FX | 40 + pedal SKU | 2 (M9–21) | Combine-концепт **LOCKED** ([D06](decisions/06_last_day_combine_concept.md) → [D08](decisions/08_consolidated_base.md)); R&D, план из 4 bench rigs | [`../02_last_day/`](../02_last_day/) |
 | 8 | **And My** | **TBD** | TBD (резерв 6–14) | вне roadmap до появления концепта | **TBD** ([D13](decisions/13_and_my_tbd.md), LOCKED). В D15 для слота есть proposal: материальный секвенсор (см. ниже) | [`../06_and_my/`](../06_and_my/) |
 | 9 | **Last Night** | Финализатор «постапокалипсис»: ревербератор на сменных пластинах (material resonator) + cold palette FX | 40 + pedal SKU | 1 ship (M1–9) | Design lock v6.5 ([D09](decisions/09_hybrid_lock.md) + [D11](decisions/11_cartridge_architecture_lock.md)); перед PCB и закупками обязателен Stage 0 bench gate; headline €3640 | [`../01_last_night/`](../01_last_night/) |
 
-HP-бюджет по канону: **148 HP** без BBAS и And My, то есть два ряда по 84 HP с резервом 6–14 HP под And My. С BBAS — **168 HP**.
+HP-бюджет по канону после D16 (Is My 20 HP вместо 14): **154 HP** без BBAS и And My, то есть два ряда по 84 HP с резервом до 14 HP под And My. С BBAS — **174 HP**.
 
 Соседние проекты, которые не входят в 9-модульную серию: генеративный секвенсор LITHOSEQ — [`../04_sequencer_lithoseq/`](../04_sequencer_lithoseq/), маркетинг-сайт серии — [`../site/`](../site/).
 
@@ -41,7 +41,7 @@ HP-бюджет по канону: **148 HP** без BBAS и And My, то ест
 | Путь | Что это |
 |------|---------|
 | [`SYSTEM_SUICIDE.md`](SYSTEM_SUICIDE.md) | Канон-бриф серии v3.1: 9 модулей, сигнальная цепь, HP-бюджет, сценарии, дорожная карта. Source of truth по серии. В §1 есть сноска о re-spec I Show You Light (D14) |
-| [`decisions/`](decisions/) | Вся цепочка design decisions 01–15, включая отменённые и относящиеся к одной педали (Last Night, Last Day, Is My, ISYL). Подробный индекс — [`decisions/00_README.md`](decisions/00_README.md), таблица статусов — [`decisions/README.md`](decisions/README.md) |
+| [`decisions/`](decisions/) | Вся цепочка design decisions 01–19, включая отменённые и относящиеся к одной педали (Last Night, Last Day, Is My, ISYL). Подробный индекс — [`decisions/00_README.md`](decisions/00_README.md), таблица статусов — [`decisions/README.md`](decisions/README.md) |
 | [`audit/`](audit/) | Критический аудит серии (апрель 2026): Last Night v2.1, Last Day, остальные модули, риски BOM, питание/тепло/EMI, противоречия, HTML-каркас схемы Last Night v2.0. Документ исторический: баннеры в начале файлов отсылают к более поздним decisions |
 | [`fixes/`](fixes/) | Правки по итогам аудита для Last Night v2.1: 15 фиксов схемы, BOM delta, правила разводки PCB, протокол тестирования прототипа |
 | [`docs/`](docs/) | Иллюстрированный гид по серии ([`SYSTEM_SUICIDE_GUIDE.md`](docs/SYSTEM_SUICIDE_GUIDE.md)) и скрипт сборки в HTML/DOCX/PDF через pandoc |
@@ -52,7 +52,7 @@ HP-бюджет по канону: **148 HP** без BBAS и And My, то ест
 **Чтобы понять серию:**
 1. [`SYSTEM_SUICIDE.md`](SYSTEM_SUICIDE.md) — обзор системы, затем разделы модулей §1–§9.
 2. [`docs/SYSTEM_SUICIDE_GUIDE.md`](docs/SYSTEM_SUICIDE_GUIDE.md) — концептуальный гид без инженерных деталей.
-3. [`decisions/00_README.md`](decisions/00_README.md) — что решено и что отменено (01 → 15).
+3. [`decisions/00_README.md`](decisions/00_README.md) — что решено и что отменено (01 → 18).
 4. [`audit/01_executive_summary.md`](audit/01_executive_summary.md) и [`audit/02_system_architecture.md`](audit/02_system_architecture.md) — исторический контекст рисков.
 5. Дальше — папка нужного модуля (таблица выше).
 
@@ -94,7 +94,7 @@ HP-бюджет по канону: **148 HP** без BBAS и And My, то ест
 3. `audit/` — сохранённый исторический анализ, часть выводов устарела после Decision 08.
 4. `fixes/` — список правок до Decision 08, большей частью применён или поглощён Decision 08.
 
-Для серии в целом источник — `SYSTEM_SUICIDE.md`. По картриджу — `decisions/11`, по Is My, And My и ISYL — `decisions/12`–`15`.
+Для серии в целом источник — `SYSTEM_SUICIDE.md`. По картриджу — `decisions/11`, по Is My, And My и ISYL — `decisions/12`–`19`.
 
 ### Открытые задачи
 
@@ -135,7 +135,7 @@ cd docs
 | `origin/claude/review-last-day-concept-HWbFa` | `955461a` (серийные файлы — `59fb95e`, 2026-05-12) | 2026-07-18 | Баннеры CONTEXT NOTE / HISTORICAL SNAPSHOT по Decision 06/07 в `audit/02`, `10`, `11`, `12`, `13`, `20`, `21`, `22` и `fixes/01` (в линии SS их не было); `history/SYSTEM_SUICIDE_v3.0_HWbFa.md`. `docs/last_day_tutorial.html` относится только к Last Day и уходит в `../02_last_day/` |
 | `origin/claude/add-system-suicide-docs-0in5C` | `54d8669` | 2026-07-07 | Сверено: серийные файлы = `1b5250d`, предок SS. Ничего сверх SS |
 | `origin/claude/review-reverberator-data-KKkgX` | `052fe07` | 2026-07-15 | Сверено: серийные файлы = `f407179`, предок SS. `last_night_tutorial.html` уходит в `../01_last_night/` |
-| `origin/claude/jolly-gates-KxAP2` | `051f6c7` | 2026-10-19 | Сверено: decisions не меняет, на ветке только `is_my/` (уходит в `../03_is_my/`) |
+| `origin/claude/jolly-gates-KxAP2` | `90f5790` | 2026-11-12 | Сверено 2026-12-09: decisions не меняет, на ветке только `is_my/` (уходит в `../03_is_my/`) |
 
 **Правки при сборке** (все точечные):
 - Пути, сломанные переездом в `03_pedals/`: в `decisions/03`, `08`, `11`, `13` `../01_last_night/…` заменено на `../../01_last_night/…`; в `decisions/10` и `11` к путям `cartridges/…`, `PCB_DESIGN_SPEC.md`, `HANDOFF_BRIEF.md` добавлен префикс `../../01_last_night/`; в `decisions/14`, `15`, `audit/30` `../i_show_you_light/` заменено на `../../05_i_show_you_light/`, а `../PCB_DESIGN_SPEC.md` — на `../../01_last_night/PCB_DESIGN_SPEC.md`; в `SYSTEM_SUICIDE.md` поправлены пути к `03_is_my/`, `05_i_show_you_light/` и `cartridges/`; в `docs/SYSTEM_SUICIDE_GUIDE.md` — путь к `03_is_my/`.

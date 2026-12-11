@@ -34,7 +34,7 @@ ardet/
 |---|---|---|---|
 | [**01 · Баклажания**](01_baklazhania/README.md) | Материалы интернет-магазина «Баклажания», стратегического партнёра форума «Дискрет»: юридические шаблоны для сайта и логотип | Шаблоны — черновики: реквизиты оператора не заполнены, юрист не проверял. Публиковать в текущем виде нельзя | ~0,4 МБ |
 | [**02 · Дискрет**](02_discret/README.md) | Всё, что сделано для форума ДИСКРЕТ ([diskret.space](http://diskret.space/), дискрет.рф): визуальная система, готовые карточки и афиши для Telegram, Instagram и печати, мини-приложение Telegram (оно же сайт) с онлайн-формой, бот, пресс-тексты | Форум прошёл, работа завершена фотоотчётом 27.09.2026 | ~70 МБ |
-| [**03 · Педали**](03_pedals/README.md) | Серия SYSTEM SUICIDE — 9 модулей физического синтеза; папки по разработкам, общесерийные документы, соседний секвенсор LITHOSEQ и сайт серии | Активная разработка: Last Night перед стендом Stage 0, Last Day в R&D, Is My — в прошивках и вычитке | ~5 МБ |
+| [**03 · Педали**](03_pedals/README.md) | Серия SYSTEM SUICIDE — 9 модулей физического синтеза; папки по разработкам, общесерийные документы, соседний секвенсор LITHOSEQ и сайт серии | Активная разработка: Last Night перед стендом Stage 0, Last Day в R&D, Is My — этап 0 закрыт, идёт закупка под макет | ~5 МБ |
 | [**04 · Ardet Wasteland**](04_ardet/README.md) | Браузерная игра о горящем мире, нарисованная как офорт и казённая бумага: модульные исходники, сборка, тесты, мастерская мира, архив монолитных версий | Активная разработка, последние правки основной линии — 2026-10-24 | ~138 МБ |
 
 Педали серии по папкам:
@@ -111,7 +111,7 @@ npm test                      # 8 наборов тестов; ещё 3 — от
 | `03_pedals/00_series/`, `03_pedals/01_last_night/`, `03_pedals/02_last_day/` | `SS` | `6d20ae1`, 2026-07-07 | не меняется |
 | `03_pedals/01_last_night/last_night_tutorial.html` | `claude/review-reverberator-data-KKkgX` | `052fe07`, 2026-07-15 | не меняется |
 | `03_pedals/02_last_day/tutorial/`, `03_pedals/00_series/history/`, баннеры в `03_pedals/00_series/audit/` | `claude/review-last-day-concept-HWbFa` | `955461a`, 2026-07-18 | не меняется |
-| `03_pedals/03_is_my/` | `claude/jolly-gates-KxAP2` | `051f6c7`, 2026-10-19 | **живая** |
+| `03_pedals/03_is_my/` | `claude/jolly-gates-KxAP2` | `90f5790`, 2026-11-12 (перенесено 2026-12-09) | **живая**; с 2026-12-09 работа ведётся в папке |
 | `03_pedals/04_sequencer_lithoseq/` | `claude/eurorack-sequencer-design-3wu8wb` | `72671ad`, 2026-07-18 | не меняется |
 | `03_pedals/05_i_show_you_light/`, decisions 14–15 | `claude/docs-preparation-xuki5v` | `a3455f4`, 2026-07-07 | не меняется |
 | `03_pedals/06_and_my/` | `claude/melody-algorithm-illustration-9brvyf` | `95a2fa7`, 2026-07-08 | не меняется |
@@ -126,7 +126,7 @@ npm test                      # 8 наборов тестов; ещё 3 — от
 
 ```bash
 git fetch origin
-git log --oneline 051f6c7..origin/claude/jolly-gates-KxAP2      # пример для 03_pedals/03_is_my/
+git log --oneline 90f5790..origin/claude/jolly-gates-KxAP2      # пример для 03_pedals/03_is_my/
 ```
 
 - Вывод пустой — снапшот актуален, папку можно править.
