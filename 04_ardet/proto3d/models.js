@@ -4,13 +4,16 @@
 //   костёр — sprites/locations/canon.js (draw_campfire): кольцо закопчённых камней, скелет поперёк огня,
 //            груды костей, копьё с черепом, пика с лицом, полумесяц; череп и лицо — рельефом из тех же карт точек;
 //            огонь — языками: сердцевина свечой, кайма и верх киноварью, сплошным (тепло не растрируется);
-//   W      — sprites/npcs/jester.js: колпак с тремя рогами и бубенцами, белое лицо, крест в глазнице,
-//            ворот, камзол, баска, трико накрест, башмаки, хвост с лезвием, горящий нимб; жонглирует
-//            тем же каскадом (JUGGLE) и пошатывается с тем же периодом;
-//   постройки — Канцелярия, Каланча, Жилой дом №7 (sprites/locations/canon.js, world/folkResidents.js).
+//   W      — sprites/npcs/jester.js и гравюры-референсы автора: на капюшоне старая корона, из-под неё хвосты колпака
+//            с бубенцами; белое лицо, крест в глазнице, ворот, камзол, рваный подол, ленты рукавов, трико без узора
+//            (серая нога и чёрная), башмаки, хвост с лезвием; жонглирует тем же каскадом (JUGGLE) и пошатывается
+//            с тем же периодом; всё, что висит, — на цепочках (phys.js);
+//   постройки и вещи — Канцелярия, Каланча, Жилой дом №7, библиотека, терминал, автомат, колодец, фонарь, пифос,
+//            бирка (sprites/locations/canon.js, world/folkResidents.js); фигуры — в figures.js.
 // Оси формы: x — вправо, y — вверх, z — к смотрящему (в мире — на юг). tk — шаги мира, 60 в секунду.
 // ═══════════════════════════════════════
 import { C } from './mesh.js';
+import { Chain, outOfEllipse } from './phys.js';
 import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
 import { JUGGLE } from '../src/sprites/npcs/jester.js';
 import { emberLit } from '../src/render/breath.js';
@@ -214,10 +217,12 @@ export function fireSparks(tk, out = []) {
 }
 
 // ── W ──
-// По рисунку игры (sprites/npcs/jester.js) и по гравюре-референсу автора (references/шут, гравюра — прорисовка.webp):
-// колпак о трёх рогах с бубенцами, белое лицо (глазницы, крест в левой, красные губы — улыбка как форма), ворот
-// зубцами с бубенцами, гладкий камзол, рваный подол с бубенцами, трико ромбами накрест, башмаки с загнутыми
-// носами, хвост с лезвием, кисти с пальцами; оружие каскада — формой. Нимба и карт у ног нет (слово автора 11.12).
+// По рисунку игры (sprites/npcs/jester.js) и по двум гравюрам-референсам автора (references/шут, гравюра — …):
+// на капюшоне — старая корона, из-под неё два хвоста колпака с бубенцами; белое лицо (глазницы, крест в левой,
+// красные губы — улыбка как форма), ворот зубцами с бубенцами на нитках, гладкий камзол, рваный подол, от локтей —
+// ленты рукавов, трико без узора (серая нога и чёрная), башмаки с загнутыми носами, хвост с лезвием, кисти с
+// пальцами; оружие каскада — формой. Нимба и карт у ног нет (слово автора 11.12). Всё, что висит, — на цепочках
+// (phys.js): отстаёт от тела, качается и докачивается.
 // каскад — как в игре: вещь летит FLY шагов, в руке лежит HOLD; руки в противофазе; кисть ходит петлёй
 const { FLY, HOLD, S: THROW, HIGH, KINDS } = JUGGLE;
 const hand = (sh, dir) => ({ throwP: { x: sh.x + dir * 2, y: sh.y + 8 }, catchP: { x: sh.x + dir * 8, y: sh.y + 6 }, low: { x: sh.x + dir * 5, y: sh.y + 11 } });
@@ -268,64 +273,158 @@ const WEAPON = {
     m.quad([-1, 2.2, 0.18], [6.1, 2.2, 0.18], [6.1, 2.2, -0.18], [-1, 2.2, -0.18], { ...IRON, id });
   },
 };
-// рога колпака: осевая линия [x от середины головы, высота над макушкой]; z — от корня к кончику; бубенец под кончиком
-const HORNS = [
-  { ink: RED, pts: [[-2.4, 0.2], [-3.6, 2.1], [-4.2, 3.7], [-5.4, 5.0], [-7.0, 6.2], [-8.9, 6.9], [-10.6, 6.6], [-11.8, 5.3]], z: [0, 1.4], bell: [-12.1, 4.0] },
-  { ink: { ...NIGHT, tone: 0.07 }, pts: [[0, 0.3], [0.1, 3], [0.2, 5.4], [0, 7.4], [-0.8, 9.0], [-2.2, 9.9], [-3.7, 9.6], [-4.6, 8.3]], z: [0, -1.6], bell: [-4.9, 7.0] },
-  { ink: RED, pts: [[2.4, 0.2], [3.6, 2.1], [4.2, 3.7], [5.4, 5.0], [7.0, 6.2], [8.9, 6.9], [10.6, 6.6], [11.8, 5.3]], z: [0, 1.4], bell: [12.1, 4.0] },
-];
 const bell = (m, x, y, z, r = 0.6) => m.push().move(x, y, z).lathe([[0, -r], [r, -r * 0.25], [r * 0.85, r * 0.55], [0, r]], 5, { smooth: true, ...BONE }).pop();
 
-// фигура в своих осях: ноги на земле в начале, лицом по +z; head — поворот головы (тело стоит как стоит).
-// Высоты — с рисунка: земля — ноль, голова — 29…42
-export function buildW(m, tk, head = 0) {
-  const sw = Math.sin(tk * 0.0045), hip = sw, sh = -sw * 0.8, hd = Math.sin(tk * 0.0045 - 0.8), tc = (hip + sh) / 2, hx = sh + hd * 0.6;
-  const DKN = { ...NIGHT, tone: 0.07 };
+
+// ── W: поза, всё, что на нём висит, и сама фигура ──
+// поза на шаге tk: пошатывание (как в игре) и присед в такт каскаду — каждый бросок чуть подгибает колени
+function wPose(tk) {
+  const sw = Math.sin(tk * 0.0045), hip = sw, sh = -sw * 0.8, hd = Math.sin(tk * 0.0045 - 0.8);
+  return { hip, sh, tc: (hip + sh) / 2, hx: sh + hd * 0.6, by: -0.28 * (0.5 - 0.5 * Math.cos(tk / THROW * TAU)) };
+}
+const W_UP = y => 42 - y;                                // из осей рисунка (y — вниз от макушки) — в высоту над землёй
+// руки: плечо A, локоть B, кисть C — в осях фигуры; кисть ходит петлёй каскада, локоть — следом
+function wArms(P, tk) {
+  const sL = { x: P.tc - 6, y: 17 }, sR = { x: P.tc + 6, y: 17 }, hL = handAt(sL, -1, tk, 0), hR = handAt(sR, 1, tk, THROW);
+  return [[sL, hL, -1], [sR, hR, 1]].map(([s0, h, dir]) => {
+    const el = { x: s0.x + dir * 2 + (h.x - s0.x - dir * 5) * 0.3, y: s0.y + 6 + (h.y - s0.y - 9) * 0.25 };
+    return { s0, h, dir, A: [s0.x, W_UP(s0.y) + P.by, 0.4], B: [el.x, W_UP(el.y) + P.by, 1.9], C: [h.x, W_UP(h.y) + P.by, 4.3] };
+  });
+}
+const COLLAR_N = 10, DAG_N = 10, HEM_R = 7.6, HEM_SZ = 0.72, HOOD = [[2.3, 29.5], [4.4, 31.2], [5.5, 33.5], [5.7, 38.6], [4.8, 40.8], [2.9, 42.0], [0, 42.6]];
+const dagLen = k => 1.6 + hh(k, 4, 2) * 4.6, dagAt = k => -Math.PI / DAG_N + (k + 0.35 + hh(k, 6, 2) * 0.3) / DAG_N * TAU;
+const hoodR = y => { for (let k = 0; k < HOOD.length - 1; k++) if (y <= HOOD[k + 1][1]) { const a = HOOD[k], b = HOOD[k + 1]; return a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); } return 0; };
+// корни всего, что висит, на шаге tk при повороте головы head (в осях фигуры)
+function wRoots(tk, head) {
+  const P = wPose(tk), arms = wArms(P, tk), c = Math.cos(head), s = Math.sin(head), c2 = Math.cos(head / 2), s2 = Math.sin(head / 2);
+  const H = (x, y, z) => [P.hx + x * c + z * s, y + P.by, -x * s + z * c];                     // точка из осей головы
+  const tails = [-1, 1].map(sd => [H(sd * 4.3, 41.9, -1.3), H(sd * 6.5, 43.0, -2.0)]);        // хвосты колпака: из-под обода короны, начало жёсткое
+  const collar = [], dags = [];
+  for (let k = 0; k < COLLAR_N; k++) { const um = k / COLLAR_N * TAU, x = Math.sin(um) * 8.7 + P.sh - P.hx, z = Math.cos(um) * 8.7 * 0.75; collar.push([P.hx + x * c2 + z * s2, 24.9 + P.by, -x * s2 + z * c2]); }
+  for (let k = 0; k < DAG_N; k++) { const u = dagAt(k); dags.push([P.hip + Math.sin(u) * HEM_R, 13.0 + P.by, Math.cos(u) * HEM_R * HEM_SZ]); }
+  return { P, arms, tails, collar, dags, elbows: arms.map(a => a.B), tail: [P.hip + 1.6, 16.6 + P.by, -3.0] };
+}
+// ветер у костра: тянет к востоку порывами; у каждой вещи своя рябь (ph)
+const wWind = (tk, ph, a) => {
+  const gust = 0.55 + 0.45 * Math.sin(tk * 0.011 + 1.3) * Math.sin(tk * 0.0043 + ph * 0.3);
+  a[0] = 26 * gust + 9 * Math.sin(tk * 0.07 + ph * 1.9); a[1] = 3 * Math.sin(tk * 0.05 + ph); a[2] = -7 * gust + 6 * Math.sin(tk * 0.043 + ph * 2.7);
+};
+// что на W висит и качается: хвосты колпака, бубенцы ворота на нитках, клинья подола, ленты рукавов, хвост.
+// Счёт — в осях фигуры (она стоит на месте): корни ведут тело, голова и руки, цепочки отстают (phys.js)
+export function makeWSim() {
+  const G = 220;                                         // тяжесть в мерах рисунка: маятник в ладонь качается за секунду
+  return {
+    tk: null, head: 0,
+    tails: [-1, 1].map(sd => new Chain(6, k => 2.3 - k * 0.1, { g: G, tip: 3, wind: 0.7, damp: 0.975, bend: 0.5, dir: [sd * 0.35, -0.93, -0.1] })),
+    collar: Array.from({ length: COLLAR_N }, () => new Chain(1, 1.3, { g: G, wind: 0.25, damp: 0.985 })),
+    dags: Array.from({ length: DAG_N }, (_, k) => new Chain(1, dagLen(k), { g: G, wind: 0.9, damp: 0.96, dir: [Math.sin(dagAt(k)) * 0.3, -0.95, Math.cos(dagAt(k)) * 0.22] })),
+    tippets: [-1, 1].map(sd => new Chain(5, 1.7, { g: G, tip: 2.2, wind: 1, damp: 0.94, bend: 0.4, dir: [sd * 0.15, -0.98, -0.1] })),
+    tail: new Chain(13, 1.45, { g: G, tip: 2, wind: 1, damp: 0.93, ground: 0.5, bend: 0.6, dir: [0.6, -0.8, -0.05] }),
+  };
+}
+function wStepOnce(sim, tk, head, dt) {
+  const R = wRoots(tk, head), P = R.P, c = Math.cos(head), s = Math.sin(head), q = [0, 0, 0];
+  // голова не пропускает хвосты колпака, камзол с подолом — ленты рукавов
+  const headHit = (p, i) => {
+    const y = p[i + 1] - P.by;
+    if (y > 29.5 && y < 42.6) {
+      const dx = p[i] - P.hx, dz = p[i + 2], r = hoodR(y) + 0.9;
+      q[0] = dx * c - dz * s; q[2] = dx * s + dz * c;
+      if (outOfEllipse(q, 0, 0, 0, r, r * 0.84)) { p[i] = P.hx + q[0] * c + q[2] * s; p[i + 2] = -q[0] * s + q[2] * c; }
+    } else if (y > 17 && y <= 29.5) outOfEllipse(p, i, P.tc, 0, 6.6, 4.3);
+  };
+  const bodyHit = (p, i) => {
+    const y = p[i + 1] - P.by;
+    if (y > 11.5 && y < 17.5) { const r = 4.4 + (17.3 - Math.max(13, y)) / 4.3 * 3.2 + 0.7; outOfEllipse(p, i, P.hip, 0, r, r * HEM_SZ); }
+    else if (y >= 17.5 && y < 28) outOfEllipse(p, i, P.tc, 0, 6.2, 4.1);
+  };
+  const wind = ph => (j, a) => wWind(tk, ph + j * 0.4, a);
+  sim.tails.forEach((ch, k) => ch.step(R.tails[k][1][0], R.tails[k][1][1], R.tails[k][1][2], dt, wind(k * 3), headHit));
+  sim.collar.forEach((ch, k) => ch.step(R.collar[k][0], R.collar[k][1], R.collar[k][2], dt, wind(7 + k)));
+  sim.dags.forEach((ch, k) => ch.step(R.dags[k][0], R.dags[k][1], R.dags[k][2], dt, wind(20 + k)));
+  sim.tippets.forEach((ch, k) => ch.step(R.elbows[k][0], R.elbows[k][1], R.elbows[k][2], dt, wind(40 + k * 5), bodyHit));
+  // хвост живой: держится вбок, конец загибает кверху, по нему бежит волна; остальное — тяжесть, пол и трение
+  const n = sim.tail.n;
+  sim.tail.step(R.tail[0], R.tail[1], R.tail[2], dt, (j, a) => {
+    wWind(tk, 60, a); a[0] *= 0.25; a[1] = 0; a[2] *= 0.25;
+    a[0] += (j > 2 && j < n - 2 ? 150 : 0) + 70 * Math.sin(tk * 0.05 - j * 0.6) * (j / n);
+    a[1] += Math.max(0, (j - (n - 5)) / 5) * 220 * 1.75;
+    a[2] += 60 * Math.cos(tk * 0.037 - j * 0.5) * (j / n);
+  });
+}
+// в покой на шаге tk: последние n шагов проживаются заново — снимок с остановленным шагом показывает честный миг качания
+export function settleWSim(sim, tk, head = 0, n = 150) {
+  const R = wRoots(tk - n, head);
+  sim.tails.forEach((ch, k) => ch.reset(...R.tails[k][1])); sim.collar.forEach((ch, k) => ch.reset(...R.collar[k]));
+  sim.dags.forEach((ch, k) => ch.reset(...R.dags[k])); sim.tippets.forEach((ch, k) => ch.reset(...R.elbows[k])); sim.tail.reset(...R.tail);
+  for (let k = n - 1; k >= 0; k--) wStepOnce(sim, tk - k, head, 1 / 60);
+  sim.tk = tk; sim.head = head;
+  return sim;
+}
+// довести до шага tk (в кадре — раз в кадр): длинный кадр дробится; скачок шага — заново в покой
+export function stepWSim(sim, tk, head = 0) {
+  const d = tk - (sim.tk === null ? NaN : sim.tk);
+  if (d === 0 && head === sim.head) return sim;
+  if (!(d > 0) || d > 20) return settleWSim(sim, tk, head);
+  const n = Math.max(1, Math.min(8, Math.round(d))), h0 = sim.head, t0 = sim.tk;
+  for (let k = 1; k <= n; k++) wStepOnce(sim, t0 + d * k / n, h0 + (head - h0) * k / n, d / n / 60);
+  sim.tk = tk; sim.head = head;
+  return sim;
+}
+
+// зубец короны: ромб в основании (широкий вдоль обода, тонкий поперёк), сходится к острию
+function spike(m, base, tip, tan, rad, w, th, ink) {
+  const L = [base[0] - tan[0] * w, base[1], base[2] - tan[2] * w], Rr = [base[0] + tan[0] * w, base[1], base[2] + tan[2] * w];
+  const F = [base[0] + rad[0] * th, base[1], base[2] + rad[2] * th], Bk = [base[0] - rad[0] * th, base[1], base[2] - rad[2] * th], o = { ...ink, id: m.id() };
+  m.tri(L, F, tip, o); m.tri(F, Rr, tip, o); m.tri(Rr, Bk, tip, { ...o, tone: o.tone * 0.7 }); m.tri(Bk, L, tip, { ...o, tone: o.tone * 0.7 });
+}
+
+// фигура в своих осях: ноги на земле в начале, лицом по +z; head — поворот головы (тело стоит как стоит);
+// sim — её цепочки (makeWSim, stepWSim); без них — честный покой на шаге tk. Высоты — с рисунка: земля — ноль, голова — 29…42
+export function buildW(m, tk, head = 0, sim = null) {
+  if (!sim) sim = settleWSim(makeWSim(), tk, head);
+  const R = wRoots(tk, head), { hip, sh, tc, hx, by } = R.P;
+  const DKN = { ...NIGHT, tone: 0.07 }, GREY = { tone: 0.5, code: 0, emis: 0.2 };          // серая нога серой и остаётся — в тени не чернеет
   // башмаки с длинными загнутыми носами и бубенцами: левый (для смотрящего) — киноварь, правый — ночь
   for (const [side, lx, ink] of [[-1, hip - 2.6, RED], [1, hip + 3, DKN]]) {
-    const dx = side * 0.78, dz = 0.62, P = (s, y) => [lx + dx * s, y, 0.2 + dz * s];
-    m.tube([P(-1.9, 0.95), P(1.5, 1.1), P(5, 1.0), P(8, 1.25), P(10.3, 2.3), P(11.2, 4.0), P(10.5, 5.4)], u => 1.38 - 1.1 * Math.pow(u, 1.3), 5, { ...ink, flat: 0.8, cap: true });
-    const b = P(10.2, 6.1); bell(m, b[0], b[1], b[2], 0.6);
+    const dx = side * 0.78, dz = 0.62, Pp = (t, y) => [lx + dx * t, y, 0.2 + dz * t];
+    m.tube([Pp(-1.9, 0.95), Pp(1.5, 1.1), Pp(5, 1.0), Pp(8, 1.25), Pp(10.3, 2.3), Pp(11.2, 4.0), Pp(10.5, 5.4)], u => 1.38 - 1.1 * Math.pow(u, 1.3), 5, { ...ink, flat: 0.8, cap: true });
+    const b = Pp(10.2, 6.1); bell(m, b[0], b[1], b[2], 0.6);
     m.push().move(lx, 0, 0.2).lathe([[1.25, 2.4], [2.1, 3.9]], 6, { ...ink, sz: 1 }).pop();      // отворот у щиколотки
   }
-  // ноги: трико ромбами накрест — левая кость с ночью, правая киноварь с ночью
-  m.tube([[hip - 2.6, 2.0, 0.1], [hip - 2.8, 8.3, 0.6], [hip - 2.2, 13.8, 0]], u => 1.15 + 0.35 * u, 6, { ...BONE, pat: 1, patN: 3, patL: 1.5 });
-  m.tube([[hip + 3, 2.0, 0.1], [hip + 3.2, 8.3, 0.6], [hip + 2.4, 13.8, 0]], u => 1.15 + 0.35 * u, 6, { ...RED, pat: 1, patN: 3, patL: 1.5 });
-  // хвост с лезвием — из-за спины, вьётся
+  // ноги: трико без узора — левая серая, правая чёрная (слово автора 11.12: «штаны без ромбов, просто серо-чёрные»); колени ходят с приседом
+  m.tube([[hip - 2.6, 2.0, 0.1], [hip - 2.8, 8.3 + by * 0.5, 0.6 - by * 1.5], [hip - 2.2, 13.8 + by, 0]], u => 1.15 + 0.35 * u, 6, GREY);
+  m.tube([[hip + 3, 2.0, 0.1], [hip + 3.2, 8.3 + by * 0.5, 0.6 - by * 1.5], [hip + 2.4, 13.8 + by, 0]], u => 1.15 + 0.35 * u, 6, DKN);
+  // хвост с лезвием — цепочкой: свисает из-за спины, ложится на землю, конец держит кверху
   {
-    const tw = Math.sin(tk * 0.01) * 1.5, pts = [];
-    for (let k = 0; k <= 13; k++) pts.push([4 + hip + k * 0.95 + Math.sin(k * 0.5) * 1.5 + tw * k / 13, 17 - k * 0.95 + Math.max(0, k - 8) * 1.5, -2.4 - Math.pow(k, 0.8) * 0.3]);
+    const pts = sim.tail.points(), a = pts[pts.length - 2], e = pts[pts.length - 1];
     m.tube(pts, u => 0.8 - 0.42 * u, 4, { tone: 0.16, code: 0, emis: 0 });
-    const e = pts[13], id = m.id();
-    m.tri([e[0], e[1] - 0.5, e[2]], [e[0] + 1.5, e[1] + 1.4, e[2]], [e[0], e[1] + 4.6, e[2]], { ...STEEL, id }); m.tri([e[0], e[1] - 0.5, e[2]], [e[0], e[1] + 4.6, e[2]], [e[0] - 1.5, e[1] + 1.4, e[2]], { ...STEEL_D, id });
+    let d = [e[0] - a[0], e[1] - a[1], e[2] - a[2]]; const dl = Math.hypot(d[0], d[1], d[2]) || 1; d = [d[0] / dl, d[1] / dl, d[2] / dl];
+    const sl = Math.hypot(d[0], d[1]), w = sl < 0.05 ? [1, 0, 0] : [d[1] / sl, -d[0] / sl, 0];
+    const at = (f, g) => [e[0] + d[0] * f + w[0] * g, e[1] + d[1] * f + w[1] * g, e[2] + d[2] * f + w[2] * g], id = m.id();
+    m.tri(at(-0.5, 0), at(1.4, 1.5), at(4.6, 0), { ...STEEL, id }); m.tri(at(-0.5, 0), at(4.6, 0), at(1.4, -1.5), { ...STEEL_D, id });
   }
-  // подол: колоколом, клинья накрест; край рваный — зубцы разной длины, на длинных бубенцы
-  m.push().move(hip, 0, 0);
+  // подол: колоколом, клинья накрест; край рваный — клинья разной длины висят и качаются, на длинных бубенцы
   {
-    const n = 10, sz = 0.72, ph = -Math.PI / n, ink = k => (k % 2 ? RED : DKN);
-    m.lathe([[7.6, 13.0], [5.6, 15.3], [4.4, 17.3]], n, { sz, ph, inks: k => ink(k) });
-    const A = m.ring(n, 13.0, 7.6, 7.6 * sz, ph);
+    const n = DAG_N, ph = -Math.PI / n, ink = k => (k % 2 ? RED : DKN);
+    m.push().move(hip, by, 0).lathe([[HEM_R, 13.0], [5.6, 15.3], [4.4, 17.3]], n, { sz: HEM_SZ, ph, inks: k => ink(k) }).pop();
     for (let k = 0; k < n; k++) {
-      const len = 1.6 + hh(k, 4, 2) * 4.6, um = ph + (k + 0.35 + hh(k, 6, 2) * 0.3) / n * TAU, tip = [Math.sin(um) * 8.4, 13.0 - len, Math.cos(um) * 8.4 * sz];
-      m.tri(A[k], tip, A[(k + 1) % n], ink(k));
-      if (len > 3.6) bell(m, tip[0], tip[1] - 0.5, tip[2], 0.5);
+      const u0 = ph + k / n * TAU, u1 = ph + (k + 1) / n * TAU, tip = sim.dags[k].point(1);
+      m.tri([hip + Math.sin(u0) * HEM_R, 13 + by, Math.cos(u0) * HEM_R * HEM_SZ], tip, [hip + Math.sin(u1) * HEM_R, 13 + by, Math.cos(u1) * HEM_R * HEM_SZ], ink(k));
+      if (dagLen(k) > 3.6) bell(m, tip[0], tip[1] - 0.5, tip[2], 0.5);
     }
   }
-  m.pop();
   // камзол: гладкий, ночь, к талии уже; три пуговицы костью; пояс с пряжкой
-  m.push().move(tc, 0, 0);
+  m.push().move(tc, by, 0);
   m.lathe([[4.3, 17.2], [4.4, 19], [5.3, 22.5], [5.6, 25.2], [4.4, 26.6]], 8, { smooth: true, sz: 0.62, cap: 'u', ...DKN, tone: 0.06 });
   m.lathe([[4.6, 16.9], [4.6, 18.1]], 8, { smooth: true, sz: 0.64, ...DARK });
   m.box(-0.65, 17.0, 2.95, 0.65, 18.0, 3.15, { ...BONE_D, id: m.id() });
   for (const [y, z] of [[24.9, 3.5], [22.9, 3.36], [20.9, 3.05]]) m.box(-0.38, y - 0.38, z, 0.38, y + 0.38, z + 0.14, { ...BONE, id: m.id() });
   m.pop();
-  // руки: кисть ходит петлёй, локти у тела; рукава накрест ногам; у плеча буф; манжета и перчатка с пальцами — костью
-  // (в осях рисунка: x — от середины, y — вниз от верха головы)
-  const sL = { x: tc - 6, y: 17 }, sR = { x: tc + 6, y: 17 }, hL = handAt(sL, -1, tk, 0), hR = handAt(sR, 1, tk, THROW);
-  const up = y => 42 - y;
-  for (const [s0, h, dir, ink] of [[sL, hL, -1, RED], [sR, hR, 1, DKN]]) {
-    const el = { x: s0.x + dir * 2 + (h.x - s0.x - dir * 5) * 0.3, y: s0.y + 6 + (h.y - s0.y - 9) * 0.25 };
-    const A = [s0.x, up(s0.y), 0.4], B = [el.x, up(el.y), 1.9], Cc = [h.x, up(h.y), 4.3];
+  // руки: кисть ходит петлёй, локти у тела; рукава накрест; у плеча буф; манжета и перчатка с пальцами — костью;
+  // от локтя — лента рукава с бубенцом: рука бросает — лента отстаёт и качается
+  R.arms.forEach(({ s0, dir, A, B, C: Cc }, ai) => {
+    const ink = dir < 0 ? RED : DKN;
     m.tube([A, B, Cc], u => 1.0 - 0.3 * u, 5, ink);
     const at = t => [B[0] + (Cc[0] - B[0]) * t, B[1] + (Cc[1] - B[1]) * t, B[2] + (Cc[2] - B[2]) * t];
     m.tube([at(0.7), at(0.88)], 1.0, 5, BONE);
@@ -337,16 +436,18 @@ export function buildW(m, tk, head = 0) {
       const c = Math.cos(an), s = Math.sin(an), dir2 = [d[0] * c - d[1] * s, d[1] * c + d[0] * s], base = [Cc[0] + d[0] * 0.55 + pp[0] * off, Cc[1] + d[1] * 0.55 + pp[1] * off, Cc[2] + 0.15];
       m.tube([base, [base[0] + dir2[0] * len * 0.55, base[1] + dir2[1] * len * 0.55, base[2] + 0.35], [base[0] + dir2[0] * len, base[1] + dir2[1] * len, base[2] + 0.2]], u => 0.24 - 0.12 * u, 3, BONE);
     }
-    m.push().move(s0.x - dir * 0.3, up(s0.y) + 0.6, 0).lathe([[0, -1.7], [1.6, -0.9], [2.0, 0], [1.6, 0.9], [0, 1.7]], 6, { smooth: true, ...ink }).pop();
-  }
+    m.push().move(s0.x - dir * 0.3, W_UP(s0.y) + 0.6 + by, 0).lathe([[0, -1.7], [1.6, -0.9], [2.0, 0], [1.6, 0.9], [0, 1.7]], 6, { smooth: true, ...ink }).pop();
+    const tp = sim.tippets[ai].points(), te = tp[tp.length - 1];
+    m.tube(tp, u => 0.95 - 0.6 * u, 4, { ...ink, flat: 0.4 });
+    bell(m, te[0], te[1] - 0.45, te[2], 0.5);
+  });
   // ── голова: поворачивается на шее, тело стоит ──
-  m.push().move(hx, 0, 0).rotY(head);
+  m.push().move(hx, by, 0).rotY(head);
   // ворот зубцами — на плечах, поворачивается с головой вполовину
   m.push().rotY(-head * 0.5).move(sh - hx, 0, 0);
-  for (let k = 0; k < 10; k++) {
-    const u0 = (k - 0.5) / 10 * TAU, u1 = (k + 0.5) / 10 * TAU, um = k / 10 * TAU, Pt = (u, r, y) => [Math.sin(u) * r, y, Math.cos(u) * r * 0.75], tip = Pt(um, 8.7, 24.9);
-    m.tri(Pt(u0, 2.5, 28.7), tip, Pt(u1, 2.5, 28.7), k % 2 ? RED : { ...BONE, emis: 0.4 });
-    bell(m, tip[0], tip[1] - 0.45, tip[2], 0.42);
+  for (let k = 0; k < COLLAR_N; k++) {
+    const u0 = (k - 0.5) / COLLAR_N * TAU, u1 = (k + 0.5) / COLLAR_N * TAU, um = k / COLLAR_N * TAU, Pt = (u, r, y) => [Math.sin(u) * r, y, Math.cos(u) * r * 0.75];
+    m.tri(Pt(u0, 2.5, 28.7), Pt(um, 8.7, 24.9), Pt(u1, 2.5, 28.7), k % 2 ? RED : { ...BONE, emis: 0.4 });
   }
   m.pop();
   // капюшон накрест — левая половина киноварь, правая ночь
@@ -371,24 +472,52 @@ export function buildW(m, tk, head = 0) {
     const lip = [[-2.5, 32.0], [-1.3, 31.3], [0, 31.1], [1.3, 31.3], [2.5, 32.0]];
     for (let k = 0; k < lip.length - 1; k++) { const a = lip[k], b = lip[k + 1]; spot(m, [[a[0], a[1] - 0.2], [b[0], b[1] - 0.2], [b[0], b[1] + 0.2], [a[0], a[1] + 0.2]], G, Rd); }
   }
-  // колпак: три рога с бубенцами; кончики качаются
-  const hs = Math.sin(tk * 0.009) * 0.8;
-  for (const H of HORNS) {
-    const n = H.pts.length, pts = H.pts.map(([x, y], k) => [x + hs * y / 8, 41.5 + y, H.z[0] + (H.z[1] - H.z[0]) * k / (n - 1)]);
-    m.tube(pts, u => 1.7 - 1.3 * Math.pow(u, 0.8), 6, { ...H.ink, cap: true });
-    bell(m, H.bell[0] + hs * H.bell[1] / 8, 41.5 + H.bell[1], H.z[1], 0.75);
+  // корона — старая, мятая, сидит набекрень поверх капюшона (слово автора 11.12: «колпак типа винтажной старой короны»):
+  // обод в заплатах, пять зубцов с шишками — один погнут, один обломан; камни — тёмные гнёзда, спереди — киноварь
+  m.push().move(0.25, 40.6, -0.1).rotZ(-0.12).rotX(0.05);
+  {
+    const CR = 5.0, CZ = 0.9, n = 10, METAL = k => T(0.5 + hh(k, 3, 9) * 0.28);
+    m.lathe([[CR - 0.25, 0], [CR, 0.45], [CR, 2.0], [CR - 0.2, 2.5]], n, { sz: CZ, inks: (k, j) => METAL(k + j * 3) });
+    m.lathe([[CR - 0.6, 2.5], [CR - 0.6, 0.2]], n, { sz: CZ, inks: () => ({ ...NIGHT, tone: 0.05 }) });                 // нутро обода — тёмное
+    { const id = m.id(), A = m.ring(n, 2.5, CR - 0.2, (CR - 0.2) * CZ), B = m.ring(n, 2.5, CR - 0.6, (CR - 0.6) * CZ); for (let k = 0; k < n; k++) m.quad(A[k], A[(k + 1) % n], B[(k + 1) % n], B[k], { ...METAL(k + 20), id }); }
+    for (let k = 0; k < 5; k++) {
+      const u = k / 5 * TAU, sx = Math.sin(u), cz = Math.cos(u), rad = [sx, 0, cz * CZ], tan = [cz, 0, -sx * CZ], base = [sx * (CR - 0.1), 2.4, cz * (CR - 0.1) * CZ];
+      const broken = k === 3, bent = k === 1, h = broken ? 1.5 : 3.6 + hh(k, 2, 5) * 0.5, out = bent ? 2.1 : 0.3;
+      const tip = [base[0] + sx * out + (broken ? cz * 0.5 : 0), 2.4 + h * (bent ? 0.7 : 1), base[2] + cz * out * CZ - (broken ? sx * 0.5 : 0)];
+      spike(m, base, tip, tan, rad, broken ? 0.85 : 1.05, 0.32, METAL(k + 7));
+      if (!broken) m.push().move(tip[0], tip[1] + 0.3, tip[2]).lathe([[0, -0.55], [0.55, 0], [0, 0.55]], 5, { smooth: true, ...BONE }).pop();
+      // камень в гнезде под зубцом
+      const gx = sx * (CR + 0.07), gz = cz * (CR + 0.07) * CZ;
+      m.quad([gx - tan[0] * 0.6, 1.2, gz - tan[2] * 0.6], [gx, 0.55, gz], [gx + tan[0] * 0.6, 1.2, gz + tan[2] * 0.6], [gx, 1.85, gz], { ...(k === 0 ? RED_S : NIGHT), id: m.id() });
+    }
+    for (let k = 0; k < 5; k++) {                                                                 // между зубцами — низкие зубчики
+      const u = (k + 0.5) / 5 * TAU, sx = Math.sin(u), cz = Math.cos(u), base = [sx * (CR - 0.1), 2.4, cz * (CR - 0.1) * CZ];
+      spike(m, base, [base[0] + sx * 0.15, 3.7, base[2] + cz * 0.15 * CZ], [cz, 0, -sx * CZ], [sx, 0, cz * CZ], 0.75, 0.28, METAL(k + 13));
+    }
+    m.quad([-2.4, 0.5, CR * CZ * 0.8 + 0.5], [-2.1, 0.5, CR * CZ * 0.8 + 0.62], [-1.5, 2.3, CR * CZ * 0.86 + 0.4], [-1.8, 2.3, CR * CZ * 0.86 + 0.3], { ...NIGHT, id: m.id() });   // трещина по ободу
   }
   m.pop();
-  // каскад: три вещи накрест из руки в руку; каждая вертится в полёте, в руке лежит остриём вверх
-  const k0 = Math.floor(tk / THROW);
+  m.pop();
+  // вне головы, в осях фигуры: бубенцы ворота на нитках и хвосты колпака из-под короны — левый киноварь, правый ночь
+  for (let k = 0; k < COLLAR_N; k++) { const b = sim.collar[k].point(1); bell(m, b[0], b[1], b[2], 0.42); }
+  sim.tails.forEach((ch, i) => {
+    const pts = [R.tails[i][0], ...ch.points()], e = pts[pts.length - 1];
+    m.tube(pts, u => 1.2 - 0.82 * u, 5, { ...(i ? DKN : RED), cap: true });
+    bell(m, e[0], e[1] - 0.7, e[2], 0.8);
+  });
+  // каскад: три вещи накрест из руки в руку. Летит по дуге броска (парабола), вертится ровно: вышла из руки рукоятью —
+  // рукоятью и легла в другую; в руке лежит остриём вверх
+  const [aL, aR] = R.arms, HOLD_L = -Math.PI / 2 - 0.25, HOLD_R = -Math.PI / 2 + 0.25, k0 = Math.floor(tk / THROW);
   for (let i = 0; i < 3; i++) {
-    const k = k0 - (((k0 - i) % 3) + 3) % 3, dt = tk - k * THROW, n = (k - i) / 3, fromL = (k & 1) === 0;
-    const a = fromL ? hand(sL, -1) : hand(sR, 1), b = fromL ? hand(sR, 1) : hand(sL, -1);
-    const kind = KINDS[(((Math.floor(n / 6) * 3 + i) % KINDS.length) + KINDS.length) % KINDS.length];
-    let wx, wy, ang;
-    if (dt < FLY) { const u = dt / FLY, Hh = fromL ? HIGH : HIGH - 5; wx = a.throwP.x + (b.catchP.x - a.throwP.x) * u; wy = a.throwP.y + (b.catchP.y - a.throwP.y) * u - Math.sin(u * Math.PI) * Hh; ang = u * TAU * (fromL ? 1 : -1) + i * 2.1 - Math.PI / 2; }
-    else { const h = fromL ? hR : hL; wx = h.x; wy = h.y - 2; ang = -Math.PI / 2 + (fromL ? 0.25 : -0.25); }
-    m.push().move(wx, up(wy), 5.0 + i * 0.35).rotZ(-ang).move(1.6, 0, 0);
+    const k = k0 - (((k0 - i) % 3) + 3) % 3, dt = tk - k * THROW, nn = (k - i) / 3, fromL = (k & 1) === 0;
+    const a = fromL ? hand(aL.s0, -1) : hand(aR.s0, 1), b = fromL ? hand(aR.s0, 1) : hand(aL.s0, -1);
+    const kind = KINDS[(((Math.floor(nn / 6) * 3 + i) % KINDS.length) + KINDS.length) % KINDS.length];
+    let wx, wy, ang, lift = 0;
+    if (dt < FLY) {
+      const u = dt / FLY, Hh = fromL ? HIGH : HIGH - 5, a0 = fromL ? HOLD_L : HOLD_R, a1 = fromL ? HOLD_R + TAU : HOLD_L - TAU;
+      wx = a.throwP.x + (b.catchP.x - a.throwP.x) * u; wy = a.throwP.y - 2 + (b.catchP.y - a.throwP.y) * u - 4 * u * (1 - u) * Hh; ang = a0 + (a1 - a0) * u;
+    } else { const h = fromL ? aR.h : aL.h; wx = h.x; wy = h.y - 2; ang = fromL ? HOLD_R : HOLD_L; lift = by; }
+    m.push().move(wx, W_UP(wy) + lift, 5.0 + i * 0.35).rotZ(-ang).move(1.6, 0, 0);
     (WEAPON[kind] || WEAPON['кинжал'])(m);
     m.pop();
   }
@@ -742,8 +871,8 @@ export function buildLibrary(m) {
 // чтобы крупные не въехали друг в друга. [место, сборщик, во сколько раз, сдвиг места, упоры: [x0, x1, z0, z1] или [x, z, радиус]]
 export const BUILDS = [
   ['office', buildOffice, 2.0, [0, 0], [[-26, 28, -31, 7], [29.4, 41.8, -4, -2], [28.2, 46.3, 8.4, 10.8]]],   // дом, доска актов, лента очереди
-  ['folk_beacon', buildTower, 2.5, [-107, 0], [[-7, 7, -13, 1]]],
-  ['ruins', buildBlock, 3.0, [0, 0], [[-51, 31, -23, 1], [30, 54, -17, 5]]],   // дом с завалом у левого торца, завал справа
+  ['folk_beacon', buildTower, 3.4, [-41, 66], [[-7, 7, -13, 1]]],   // переставлена вперёд, в проём между библиотекой и домом: на прежнем месте её закрыл выросший дом
+  ['ruins', buildBlock, 4.0, [0, 0], [[-51, 31, -23, 1], [30, 54, -17, 5]]],   // дом с завалом у левого торца, завал справа
   ['library', buildLibrary, 2.4, [0, 0], [[-54, 56, -31, 7]]],
   ['terminal', buildTerminal, 1, [0, 0], [[-23, 23, -9, 9]]],
   ['vending', buildVending, 1, [0, 0], [[-13, 18, -17, 1]]],
@@ -752,4 +881,12 @@ export const BUILDS = [
   ['pithos', buildPithos, 1, [0, 0], [[-1.5, 0, 8]]],
   ['luna_tag', buildTag, 1, [0, 0], []],
 ];
-export const BUILD_K = 2.4;                                   // прочие постройки (рисунком в толщину) — во столько раз
+export const BUILD_K = 2.4;                                   // постройки эпох (рисунком в толщину) — во столько раз
+// Слово автора 11.12: «некоторые здания можно больше» — выросли те, чей настоящий рост это велит (п): дом в девять этажей
+// (этаж — в рост с третью), Каланча, мачта радио, церковь. Постройки посёлка, что стоят рисунком в толщину, — по этой таблице;
+// прочие места — в меру рисунка: палатка, автобус и подвал — не дома
+export const GROW = { theater: 2.4, church: 3, radio: 4 };
+export const SHIFT = { folk_lostfound: [74, 0], folk_prompter: [58, 6] };   // кого подвинуть из-под выросшего соседа (точки мира): флигель бюро — за ленту очереди, будку суфлёра — за угол выросшего театра
+
+// краски и приёмы — для фигур (figures.js)
+export { T, wall, recess, spot, disc, bell, hh, BONE, BONE_D, ASH, NIGHT, DARK, RED, RED_S, CANDLE, FLAME, WOOD, STEEL, STEEL_D, IRON };

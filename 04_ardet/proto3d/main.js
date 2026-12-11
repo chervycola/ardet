@@ -21,7 +21,8 @@ import { buildAtlas } from './atlas.js';
 import { extrude } from './solid.js';
 import { blueNoise } from './noise.js';
 import { Mesh } from './mesh.js';
-import { fireStatic, fireLive, fireSparks, buildW, buildLog, BUILDS, BUILD_K } from './models.js';
+import { fireStatic, fireLive, fireSparks, buildW, makeWSim, stepWSim, buildLog, BUILDS, BUILD_K, GROW, SHIFT } from './models.js';
+import { FIGURES, buildFolk, folkOn, folkYaw } from './figures.js';
 import { createRenderer, shadowMatrices, V3 } from './render.js';
 import { RAISED } from '../src/world/arteries.js';
 import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
@@ -43,7 +44,6 @@ const PHASES = [[0.40, 'вечер'], [0.70, 'ночь'], [0.21, 'день'], [0
 const MODES = ['растр по взгляду', 'растр по экрану', 'без растра'];   // в рисовальщике: 1, 0, 2
 const W_YAW = -0.32;                                   // W стоит вполоборота к огню
 const SLAB = { ar_3: 34, graffiti: 4, posterwall: 5 }; // толщина выдавленного рисунка, где она известна
-const SHIFT = { folk_lostfound: [62, 0] };             // кого подвинуть из-под выросшего соседа (точки мира)
 
 // ── места пробы ──
 const loc = id => W.locations.find(l => l.id === id);
@@ -65,6 +65,8 @@ const TK = Q.get('tk') !== null && !isNaN(+Q.get('tk')) ? +Q.get('tk') : null;  
 
 let R, noiseTex, levels = [], targets = [], lights = [], blockers = [];
 let cardsAll = null, cardsVol = null, live = null;       // карточки: все и без тех, что заменены объёмом; живые формы места
+let figs = [];                                           // фигуры места — формами (figures.js): пересобираются на каждом кадре
+const figMesh = new Mesh();
 
 // высота земли под точкой мира — по сетке, которую видит глаз
 function groundY(x, y) {
@@ -96,7 +98,7 @@ async function loadScene(key, first = false) {
   S.busy = true; S.scene = key;
   const SC = SCENES[key];
   CX = SC.cx; CY = SC.cy;
-  R.reset(); levels = []; targets = []; lights = []; blockers = []; live = null; S.focus = null; closeLook();
+  R.reset(); levels = []; targets = []; lights = []; blockers = []; live = null; figs = []; S.focus = null; closeLook();
   $('p3name').hidden = true; $('p3bLook').hidden = true;
   say('земля: высота по рельефу игры');
   await nextFrame();
@@ -169,7 +171,8 @@ async function loadScene(key, first = false) {
   const at = (gx, gy) => [gx - CX, groundY(gx, gy), (gy - CY) * ZS];
   const place = (gx, gy, fn, k = 1) => { const p = at(gx, gy); statics.push().move(p[0], p[1], p[2]); if (k !== 1) statics.scale(k); fn(statics, p); statics.pop(); };
   // упор по следу вещи: прямоугольник в её осях (x вправо, z на юг) — в точки мира
-  const foot = (gx, gy, k, [x0, x1, z0, z1]) => blockers.push({ x0: gx + x0 * k, x1: gx + x1 * k, y0: gy + z0 * k / ZS, y1: gy + z1 * k / ZS });
+  const feet = [];                                       // следы выросших вещей на карте — чтобы следующая не въехала в прежнюю
+  const foot = (gx, gy, k, [x0, x1, z0, z1]) => { const f = { x0: gx + x0 * k, x1: gx + x1 * k, y0: gy + z0 * k / ZS, y1: gy + z1 * k / ZS }; blockers.push(f); feet.push(f); };
   const grow = (c, k) => { const tg = targets.find(t => t.card === c); if (tg) { tg.X = c.tf.X; tg.Z = c.tf.Z; tg.Y = c.tf.Y + Math.min(c.h * k, 44) * 0.5; tg.r = Math.max(tg.r, c.w * k * 0.6); } };
 
   const cf = byId('campfire');
@@ -179,7 +182,7 @@ async function loadScene(key, first = false) {
     place(fcx, fcy, m => fireStatic(m, g));
     hidden.add(cf);
     blockers.push({ x: fcx, y: fcy, r: 20 });
-    live = { fire: base, core: new Mesh(), hull: new Mesh(), wm: new Mesh(), w: null };
+    live = { fire: base, core: new Mesh(), hull: new Mesh(), wm: new Mesh(), w: null, sim: makeWSim() };
     lights.push({ X: base[0], Y: base[1] + 9, Z: base[2], r: 215, k: 1.25, warm: true, breath: 0.26, ph: 0, flicker: 0.1, fire: true });
     const lg = loc('firelog'), lc = byId('firelog');
     if (lg && lc) { place(lg.x + 15, lg.y + lg.h - 2, m => buildLog(m)); hidden.add(lc); }
@@ -202,11 +205,22 @@ async function loadScene(key, first = false) {
     for (const r of rects) if (r.length === 4) foot(gx, gy, k, r); else blockers.push({ x: gx + r[0] * k, y: gy + r[1] * k / ZS, r: r[2] * k });
     grow(c, k);
     if (id === 'folk_beacon') {
-      // смотритель с вышки — своей карточкой, вырезанной из того же рисунка: стоит на площадке (человек остаётся в свой рост)
-      const ox = Math.floor(c.thing.x0), oy = Math.floor(c.thing.y0), fx0 = l.x + 5, fx1 = l.x + 24, fy1 = l.y + l.h - 68, fy0 = fy1 - 25;
-      const u0 = c.slot.x + (fx0 - ox), v0 = c.slot.y + (fy0 - oy);
-      extra.push({ X: gx + 2.5 * k - CX, Y: p[1] + 67.6 * k, Z: p[2] - 6 * k, w: fx1 - fx0, h: fy1 - fy0, dy: 0, u0, v0, u1: u0 + (fx1 - fx0), v1: v0 + (fy1 - fy0), volOnly: true });
+      // смотритель на площадке — фигурой в свой рост (крой и работа — из таблицы жителей игры)
+      const F = folkOn(id, l, 0);
+      if (F) figs.push({ p: [p[0] + 2.5 * k, p[1] + 67.6 * k, p[2] - 6 * k], yaw: folkYaw(F.o), l, build: (m, tk) => { const G = folkOn(id, l, tk); if (G) buildFolk(m, G.o, tk); } });
     }
+  }
+  // фигуры — формами: кто стоит в этом месте (figures.js); их карточки прячутся. Тело стоит, к идущему не поворачивается.
+  // Имён фигуры не носят; у жителей название — это название места (бюро, будка), оно остаётся
+  for (const c of cards) {
+    const T = c.thing, l = T.loc;
+    if (!l || !l.npc || hidden.has(c)) continue;
+    const F = FIGURES[l.npc]; if (!F) continue;
+    const g0 = F.at(l), sh = SHIFT[T.id] || [0, 0], gx = g0[0] + sh[0], gy = g0[1] + sh[1], p = at(gx, gy);
+    figs.push({ p, yaw: F.yaw, l, build: F.build });
+    hidden.add(c);
+    if (F.rect) foot(gx, gy, 1, F.rect); else if (F.r) blockers.push({ x: gx, y: gy, r: F.r });
+    if (T.look) targets.push({ X: p[0], Y: p[1] + F.h, Z: p[2], name: F.named ? T.name : '', look: T.look, r: 36 });
   }
   if (statics.count) R.setModel('statics', statics.out());
   // Прочие места — рисунком, выдавленным в толщину: стоят неподвижно, к идущему не поворачиваются; постройки — крупнее
@@ -216,17 +230,26 @@ async function loadScene(key, first = false) {
   for (const c of cards) {
     const T = c.thing;
     if (T.kind !== 'место' || hidden.has(c) || (T.loc && T.loc.npc)) continue;
-    const k = T.arch || (T.loc && T.loc.solid && T.big >= 2000) ? BUILD_K : 1, sh = SHIFT[T.id] || [0, 0];
+    const want = T.arch ? BUILD_K : (GROW[T.id] || 1), sh = SHIFT[T.id] || [0, 0];
     if (sh[0] || sh[1]) { c.X += sh[0]; c.Z += sh[1] * ZS; }
     const gx = c.wx0 + c.w / 2 + sh[0], gy = T.gy + sh[1];
-    const depth = (SLAB[T.id] ?? clamp(Math.min(c.w, c.h) * 0.32, 2, 26)) * k;
     const rot = inTown(gx, gy) ? 0 : Math.atan2(TC[0] - gx, (TC[1] - gy) * ZS);
+    const depthOf = q => (SLAB[T.id] ?? clamp(Math.min(c.w, c.h) * 0.32, 2, 26)) * q;
+    // след на карте при мере q: брусок рисунка, повёрнутый на rot, — его рамка по осям карты
+    const boxOf = q => { const d = depthOf(q), hw = (Math.abs(Math.cos(rot)) * c.w * q + Math.abs(Math.sin(rot)) * d) / 2, hd = (Math.abs(Math.sin(rot)) * c.w * q + Math.abs(Math.cos(rot)) * d) / 2 / ZS, cy = gy - d / 2 / ZS; return { x0: gx - hw, x1: gx + hw, y0: cy - hd, y1: cy + hd }; };
+    const clash = f => feet.some(o => f.x0 < o.x1 && o.x0 < f.x1 && f.y0 < o.y1 && o.y0 < f.y1);
+    // растёт, пока не упрётся в соседа: въехала — убавляет на десятую, но ниже полутора не сжимается
+    let k = want; while (k > 1.5 && clash(boxOf(k))) k = Math.max(1.5, k * 0.9);
+    if (k > 1) feet.push(boxOf(k));
+    const depth = depthOf(k);
     const s = R.addSolid(extrude(AD, AS, c, { X: c.X, Y: c.Y + c.dy * k, Z: c.Z, depth, scale: k, rot }), atlasTex); s.vol = true; hidden.add(c);
     c.tf = { k, rot, X: c.X, Y: c.Y, Z: c.Z - depth / 2, half: depth / 2, ax0: c.wx0 + c.w / 2 };
     if (k !== 1) {
       // упор выросшей постройки: по столбцам рисунка — где у земли есть краска, там стена (в ворота пилона пройти можно)
       const cols = new Uint8Array(c.w);
       for (let x = 0; x < c.w; x++) { let n = 0; for (let y = c.h - 1; y >= Math.max(0, c.h - 16); y--) if (AD[((c.v0 + y) * AS + c.u0 + x) * 4 + 3] >= 102) n++; cols[x] = n >= 4 ? 1 : 0; }
+      // щель уже восьми точек рисунка (между обелиском и пилоном) — не проход: в неё не протиснуться
+      for (let x = 0; x < c.w;) { if (cols[x]) { x++; continue; } let e = x; while (e < c.w && !cols[e]) e++; if (x > 0 && e < c.w && e - x < 8) cols.fill(1, x, e); x = e; }
       blockers.push({ slab: true, X: c.tf.X, Z: c.tf.Z, cr: Math.cos(rot), sr: Math.sin(rot), k, w: c.w, half: depth / 2 + 4, cols });
       grow(c, k);
     }
@@ -283,7 +306,7 @@ async function loadScene(key, first = false) {
   S.wHead = 0;
   $('p3load').hidden = true;
   caption();
-  window.__p3 = { S, cards: list.length, failed: atlas.failed, things: all.length, atlasSize: AS, tris: statics.count, ready: false, blockers, targets, center: [CX, CY] };   // для проверок снаружи (shot.mjs и ходовые)
+  window.__p3 = { S, cards: list.length, failed: atlas.failed, things: all.length, atlasSize: AS, tris: statics.count, ready: false, blockers, targets, center: [CX, CY], figs: figs.length };   // для проверок снаружи (shot.mjs и ходовые)
   S.busy = false;
 }
 
@@ -477,6 +500,11 @@ function draw() {
   const vol = S.vol;
   for (const [key, on] of [['statics', vol]]) { const m = R.models.get(key); if (m) m.on = on; }
   for (const s of R.solids) if (s.vol) s.on = vol;
+  if (figs.length || R.models.get('figs')) {
+    figMesh.clear();
+    if (vol) for (const f of figs) { figMesh.push().move(f.p[0], f.p[1], f.p[2]).rotY(f.yaw); f.build(figMesh, tk, f.l); figMesh.pop(); }
+    R.setModel('figs', vol && figMesh.count ? figMesh.out() : EMPTY, { dynamic: true });
+  }
   if (live) {
     if (vol) {
       const f = live.fire;
@@ -486,7 +514,10 @@ function draw() {
       R.setModel('fire-hull', live.hull.out(), { dynamic: true, cull: 'front', shadow: false });
       const sp4 = fireSparks(tk); for (let k = 0; k < sp4.length; k += 4) { sp4[k] += f[0]; sp4[k + 1] += f[1]; sp4[k + 2] += f[2]; }
       R.setSparks(new Float32Array(sp4));
-      if (live.w) { live.wm.clear().move(live.w[0], live.w[1], live.w[2]).rotY(W_YAW); buildW(live.wm, tk, S.wHead); R.setModel('w', live.wm.out(), { dynamic: true }); }
+      if (live.w) {
+        stepWSim(live.sim, tk, S.wHead);                 // что на W висит — докачивается до этого шага (phys.js)
+        live.wm.clear().move(live.w[0], live.w[1], live.w[2]).rotY(W_YAW); buildW(live.wm, tk, S.wHead, live.sim); R.setModel('w', live.wm.out(), { dynamic: true });
+      }
     } else {
       for (const key of ['fire-core', 'fire-hull', 'w']) if (R.models.get(key)) R.setModel(key, EMPTY, { dynamic: true });
       R.setSparks(new Float32Array(0));
