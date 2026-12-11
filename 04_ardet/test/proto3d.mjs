@@ -1,8 +1,9 @@
 // ═══════════════════════════════════════
 // ПРОБА В ОБЪЁМЕ (proto3d/) — чистые части: сборка мира дословно как в main.js, таблица растра,
 // раскладка листа рисунков, сетка земли по высоте игры, объём из рисунка (с поворотом и мерой), сборщик форм
-// и сами формы (костёр, W, постройки и вещи у костра), физика деталей (цепочки), фигуры (Sol, Старец, Лунный, жители),
-// следы выросших построек на карте мира; и сборка листа:
+// и сами формы (костёр, W, постройки и вещи у костра), физика деталей (цепочки), фигуры (Sol, Старец, Лунный, жители —
+// и те, что по всему миру: фигура по таблице игры, вещь рисунком), сцена «житель», малый костёр W у края, деревья по породам
+// игры, следы выросших построек на карте мира; и сборка листа:
 // без своих <html>/<head>/<body>, без чужих адресов. Сам кадр (WebGL) проверяется снимком:
 // node proto3d/shot.mjs. Run: node build.js --proto3d && node test/proto3d.mjs
 // ═══════════════════════════════════════
@@ -21,6 +22,8 @@ const { Chain, outOfEllipse } = await import('../proto3d/phys.js');
 const { FIRE_PARTS } = await import('../src/sprites/locations/canon.js');
 const { JUGGLE } = await import('../src/sprites/npcs/jester.js');
 const W = await import('../proto3d/world.js');                // мир пробы — тот же, что в игре: по нему сверяются следы построек
+const TR = await import('../proto3d/trees.js');
+const FR = await import('../src/world/folkResidents.js');     // таблица жителей игры: фигура и вещь каждого
 
 let pass = 0, fail = 0;
 function test(name, fn) {
@@ -444,13 +447,98 @@ test('жители объёмом: общий крой по таблице иг�
   eq(Object.keys(FG.FIGURES).sort(), ['elder', 'folk_kiln', 'folk_lostfound', 'folk_prompter', 'nocturnal', 'sol']);
 });
 
+test('остальные жители объёмом: у каждого жителя игры — фигура по таблице и своя вещь рисунком; одежда теплом не красится', () => {
+  const withFig = FR.RESIDENTS.filter(r => r.fig);
+  ok(withFig.length >= 15, 'жителей с фигурой в игре: ' + withFig.length);
+  for (const r of withFig) ok(typeof FR.RESIDENT_PROPS[r.id] === 'function', r.id + ': игра не отдаёт вещь жителя без фигуры');
+  // в мире пробы у каждого такого жителя рядом с местом лежит «вещь жителя» — тот же рисунок без фигуры
+  const all = W.thingsIn(0, 0, W.D.WORLD_W, W.D.WORLD_H), props = all.filter(t => t.kind === 'вещь жителя');
+  const homes = W.locations.filter(l => l.npc && withFig.some(r => r.id === l.npc));
+  eq(props.map(t => t.of).sort(), homes.map(l => l.id).sort(), 'вещь жителя — у каждого жителя с фигурой:');
+  for (const t of props) ok(typeof t.draw === 'function' && t.loc && t.loc.npc, t.id + ': рисунка нет');
+  // фигура каждого — по таблице игры, в любой миг целая
+  for (const l of homes) for (const tk of [0, 500, 4321]) {
+    const G = FG.folkOn(l.npc, l, tk); ok(G && Number.isFinite(G.x) && Number.isFinite(G.up) && G.o, l.npc + ': места в таблице нет');
+    const b = bounds(FG.buildFolk(new Mesh(), G.o, tk)); ok(b[3] > 20 && b[3] < 46 && b[2] > -14, l.npc + ': рост (с шестом и граблями — выше; шест уходит в воду) ' + b[2] + '…' + b[3]);
+  }
+  // жёлтая каска — светлая, не «свеча»: тепло — только у огня и света (фонарь в руке — светит)
+  const neon = FR.RESIDENTS.find(r => r.id === 'folk_neon'), o = neon.fig({ x: 0, y: 0, w: 22, h: 74 }, 0).o;
+  eq(o.head, 'helmet', 'ремонтник вывески — в каске:');
+  const hm = FG.buildFolk(new Mesh(), o, 0); ok(!hm.a.some((v, k) => k % 4 === 1 && v === C.CANDLE), 'каска покрашена свечой');
+  ok(FG.buildFolk(new Mesh(), { tool: 'lantern', lit: true }, 0).a.some((v, k) => k % 4 === 1 && v === C.CANDLE), 'фонарь в руке не светит');
+  const mn = read('../proto3d/main.js');
+  ok(/if \(T\.kind !== 'место' \|\| !l \|\| !l\.npc \|\| hidden\.has\(c\)\) continue;/.test(mn), 'фигуру ставит место, а не вещь жителя (иначе фигур две)');
+  ok(/const outOf = \(x, y\) =>/.test(mn) && /o2 = outOf\(g0x, g0y\)/.test(mn), 'кого накрыла выросшая постройка — выводим перед её лицо');
+  ok(/const own = G\.up \? 0 : groundY\(wx \+ CX, wz \/ ZS \+ CY\) - piv\[1\];/.test(mn), 'кто стоит на земле — стоит на своей земле');
+  ok(/if \(c\.thing\.kind === 'вещь жителя'\) \{ c\.volOnly = true; hidden\.add\(c\); \}/.test(mn), 'вещь жителя карточкой в кадр не идёт');
+});
+
+test('сцена «житель»: к каждой фигуре можно прийти; встаём к тому, кого выбрали, и видим его с ног', () => {
+  const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html');
+  ok(/const WHO = W\.locations\.filter\(l => l\.npc && l\.id !== 'jester_home'/.test(mn), 'список тех, к кому можно прийти');
+  ok(/who\(\) \{[^}]*loadScene\('who:' \+ WHO\[\(i \+ 1\) % WHO\.length\]\)/.test(mn) && /e\.code === 'Digit6'\) ACT\.who\(\)/.test(mn) && /\['p3bWho', ACT\.who\]/.test(mn), 'клавиша 6 и кнопка ведут к следующему');
+  ok(/id="p3bWho"[^>]*>житель</.test(pg), 'кнопка «житель» на листе');
+  eq((mn.match(/if \(l\.id === whoId\) who = /g) || []).length, 3, 'встаём к тому, кого выбрали (W у края, фигура со своей формой, житель общего кроя):');
+  ok(/whoId = SCENES\[key\] \? null : String\(key\)\.slice\(4\)/.test(mn), 'кого выбрали — из названия сцены');
+  ok(/if \(groundY\(px, py\) > hf \+ \(he - hf\) \* k \/ 9 - 0\.5\) return false;/.test(mn), 'гребень между нами и его ногами — место не годится');
+  // к кому придём: все фигуры мира, кроме W у костра городка (он — место «у костра»)
+  const who = W.locations.filter(l => l.npc && l.id !== 'jester_home' && Number.isFinite(l.x));
+  ok(who.length >= 20 && who.some(l => l.id === 'jester_fire') && who.some(l => l.id === 'folk_ferryman'), 'фигур мира: ' + who.length);
+});
+
+test('W у огня края: свой костёр поменьше стоит формой; W — лицом к городку, вполоборота к костру', () => {
+  const f0 = MD.buildSmallFire(new Mesh(), 0), f1 = MD.buildSmallFire(new Mesh(), 23), b = bounds(f0);
+  ok(b[0] >= -8.5 && b[1] <= 8.5 && b[3] > 9 && b[3] < 14.5, 'костёр 16 точек шириной, средний язык выше: ' + b);
+  const codes = k => f0.a.filter((v, i) => i % 4 === 1 && v === k).length;
+  ok(codes(C.CANDLE) > 20 && codes(C.CINNABAR) > 20, 'языки: низ свечой, верх киноварью');
+  ok(f0.a.every((v, i) => i % 4 !== 3 || v === 0 || v === 2), 'огонь сплошной: свой свет — только у языков');
+  ok(f0.p.some((v, k) => Math.abs(v - f1.p[k]) > 0.2), 'языки дышат');
+  const mn = read('../proto3d/main.js');
+  ok(/figs\.push\(\{ p: fp, yaw: 0, l, build: \(m, tk\) => buildSmallFire\(m, tk\) \}\);/.test(mn) && /const fp = at\(l\.x - 16, l\.y \+ 46\);/.test(mn), 'костёр — на месте из игры (FIRE: на 16 точек левее места)');
+  ok(/yaw: a0 \+ Math\.sign\(da\) \* Math\.min\(Math\.abs\(da\), -W_YAW\)/.test(mn) && /a0 = faceOf\(l\.x \+ 12, l\.y \+ 46\)/.test(mn), 'W за городком — лицом к городку, к костру вполоборота');
+});
+
+test('деревья объёмом: у каждой породы мира — своя форма в мерах рисунка; вдали проще; крона тёмная со светлым штрихом', () => {
+  // породы — из раскладки игры: всё, что растёт в мире, имеет форму
+  const world = W.treesIn(0, 0, W.D.WORLD_W, W.D.WORLD_H), sps = [...new Set(world.map(t => t.sp))].sort();
+  ok(world.length > 5000 && sps.length >= 15, 'деревьев в мире: ' + world.length + ', пород: ' + sps.length);
+  for (const sp of sps) ok(TR.TREE_SPECIES.includes(sp), 'у породы нет формы: ' + sp);
+  for (const sp of TR.TREE_SPECIES) for (const v of [0, 1, 2, 3, 4, 5]) for (const snow of [false, true]) {
+    const near = TR.buildTree(new Mesh(), { sp, x: 100 + v, gy: 200, v, snow }, 1), far = TR.buildTree(new Mesh(), { sp, x: 100 + v, gy: 200, v, snow }, 0);
+    const bn = bounds(near), bf = bounds(far);
+    ok(near.count > 0 && far.count > 0 && far.count <= near.count, sp + ': вдали не проще (' + far.count + ' против ' + near.count + ')');
+    ok(bn[2] > -2.2 * TR.treeScale(sp) && bf[3] > 0, sp + ': ушло в землю глубже вывороченного корня: ' + bn);
+  }
+  // меры: дуб в рисунке — около 32 точек, в мире — в три с половиной раза выше; пень и куст — ниже странника в два роста
+  const oak = bounds(TR.buildTree(new Mesh(), { sp: 'oak', x: 0, gy: 0, v: 0 }, 1)); ok(oak[3] > 95 && oak[3] < 125, 'дуб — в пять ростов странника: ' + oak[3]);
+  const stump = bounds(TR.buildTree(new Mesh(), { sp: 'stump', x: 0, gy: 0, v: 0 }, 1)); ok(stump[3] < 22, 'пень ниже глаз: ' + stump[3]);
+  near(TR.treeScale('oak'), TR.TREE_K, 1e-9); ok(TR.treeScale('bush') < TR.TREE_K && TR.treeScale('reed') < TR.treeScale('bush'), 'мелочь растёт меньше');
+  // упор — ствол: у дерева есть, у куста, камыша и бурелома нет; мелочь вдали не ставится
+  ok(TR.treeFoot({ sp: 'oak' }) > 4 && TR.treeFoot({ sp: 'oak' }) < 8 && TR.treeFoot({ sp: 'bush' }) === 0 && TR.treeFoot({ sp: 'reed' }) === 0 && TR.treeFoot({ sp: 'stump' }) > 5, 'упоры стволов');
+  for (const sp of ['stump', 'bush', 'log', 'snag', 'reed', 'deadreed']) ok(TR.TREE_SMALL.has(sp), sp + ': мелочь');
+  ok(!TR.TREE_SMALL.has('oak') && !TR.TREE_SMALL.has('dead'), 'дерево — не мелочь');
+  // краска: крона — тёмная (тон ниже 0,28: светлый штрих по ночи) со своим малым светом; горелое — уголь без света; снег — светлый
+  const tones = m => { const t = new Map(); for (let i = 0; i < m.a.length; i += 4) t.set(m.a[i].toFixed(2) + '/' + m.a[i + 3].toFixed(2), 1); return [...t.keys()]; };
+  const oakT = tones(TR.buildTree(new Mesh(), { sp: 'oak', x: 0, gy: 0, v: 1 }, 1));
+  ok(oakT.some(k => { const [t, e] = k.split('/').map(Number); return t > 0.2 && t < 0.28 && e > 0.1; }), 'крона дуба — тёмная со своим светом: ' + oakT);
+  const deadT = tones(TR.buildTree(new Mesh(), { sp: 'dead', x: 0, gy: 0, v: 1 }, 1)); ok(deadT.every(k => Number(k.split('/')[0]) < 0.1), 'горелое — углём: ' + deadT);
+  const snowT = tones(TR.buildTree(new Mesh(), { sp: 'spruce', x: 0, gy: 0, v: 1, snow: true }, 1)), bareT = tones(TR.buildTree(new Mesh(), { sp: 'spruce', x: 0, gy: 0, v: 1 }, 1));
+  ok(snowT.some(k => Number(k.split('/')[0]) > 0.9) && !bareT.some(k => Number(k.split('/')[0]) > 0.9), 'снег лежит только там, где он есть в игре');
+  // у каждого дерева свой поворот — по месту, а не случайный: то же место — то же дерево
+  const t1 = TR.buildTree(new Mesh(), { sp: 'pine', x: 500, gy: 700, v: 2 }, 1), t2 = TR.buildTree(new Mesh(), { sp: 'pine', x: 500, gy: 700, v: 2 }, 1), t3 = TR.buildTree(new Mesh(), { sp: 'pine', x: 540, gy: 700, v: 2 }, 1);
+  eq(t1.p.slice(0, 30), t2.p.slice(0, 30), 'то же место — то же дерево:'); ok(t1.p.some((v, k) => Math.abs(v - t3.p[k]) > 0.5), 'соседнее дерево повёрнуто иначе');
+  const mn = read('../proto3d/main.js');
+  ok(/buildTree\(tm, [^)]*, 1\)/.test(mn) && /buildTree\(tm, [^)]*, 0\)/.test(mn) && /TREE_SMALL\.has\(/.test(mn), 'ближние — подробно, дальний круг — проще и без мелочи');
+  ok(/R\.setModel\('trees', tm\.out\(\)\)/.test(mn) && /\['trees', vol\]/.test(mn), 'деревья — одной формой; клавиша 3 возвращает карточки');
+});
+
 test('правила пробы по слову автора 11.12: растр по экрану и вещи объёмом — с порога; вещи к идущему не поворачиваются', () => {
   const mn = read('../proto3d/main.js'), sd = read('../proto3d/solid.js'), rn = read('../proto3d/render.js');
   ok(/mode: qn\('mode', 1\)/.test(mn) && /mode: \[1, 0, 2\]\[S\.mode\]/.test(mn) && /MODES = \['растр по взгляду', 'растр по экрану', 'без растра'\]/.test(mn), 'с порога — растр по экрану');
   ok(/vol: qn\('vol', 1\) > 0/.test(mn), 'с порога — вещи объёмом');
   ok(/rotY\(W_YAW\)/.test(mn) && /const W_YAW = -?[\d.]+;/.test(mn) && /clamp\(d, -0\.7, 0\.7\)/.test(mn), 'W: тело стоит как стоит, голова — не дальше 0,7 радиана');
   ok(/T\.kind !== 'место' \|\| hidden\.has\(c\) \|\| \(T\.loc && T\.loc\.npc\)\) continue;/.test(mn), 'рисунком в толщину встаёт каждое место, кроме фигур');
-  ok(/const F = FIGURES\[l\.npc\]; if \(!F\) continue;/.test(mn) && /figs\.push\(\{ p, yaw: F\.yaw, l, build: F\.build \}\);\s*hidden\.add\(c\);/.test(mn), 'фигуры встают формами, их карточки прячутся');
+  ok(/const F = FIGURES\[l\.npc\];/.test(mn) && /if \(!F\) continue;/.test(mn) && /figs\.push\(\{ p, yaw: F\.yaw, l, build: F\.build \}\);\s*hidden\.add\(c\);/.test(mn), 'фигуры встают формами, их карточки прячутся');
   ok(/name: F\.named \? T\.name : ''/.test(mn), 'фигуры без имён: название остаётся только у места');
   ok(/stepWSim\(live\.sim, tk, S\.wHead\)/.test(mn) && /buildW\(live\.wm, tk, S\.wHead, live\.sim\)/.test(mn), 'цепочки W считаются в кадре');
   ok(/inTown\(gx, gy\) \? 0 : Math\.atan2\(TC\[0\] - gx, \(TC\[1\] - gy\) \* ZS\)/.test(mn), 'в городке — лицом на юг, за городком — лицом к городку');
@@ -470,7 +558,7 @@ test('лист пробы: название первым, без своих <htm
   ok(Buffer.byteLength(h) < 16 * 1024 * 1024, 'лист тяжелее 16 МБ');
   ok(!/border-radius:\s*[1-9]/.test(mark), 'скруглений нет (канон)');
   ok(/System\.import\("proto3d\/main"\)|proto3d/.test(h), 'вход — проба, не игра');
-  for (const id of ['p3bPhase', 'p3bMode', 'p3bVol', 'p3bScene', 'p3bFine', 'p3bLook']) ok(mark.includes('id="' + id + '"'), 'нет кнопки ' + id);
+  for (const id of ['p3bPhase', 'p3bMode', 'p3bVol', 'p3bScene', 'p3bFine', 'p3bWho', 'p3bLook']) ok(mark.includes('id="' + id + '"'), 'нет кнопки ' + id);
 });
 
 console.log(`${pass}/${pass + fail} passed`);

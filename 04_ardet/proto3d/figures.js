@@ -219,7 +219,8 @@ function folkHand(o, tk) {
   }
 }
 export function buildFolk(m, o, tk) {
-  const ink = (hex, d) => { const k = inkOf(hex || d); return { tone: k.tone, code: k.code === C.CANDLE || k.code === C.CINNABAR ? k.code : 0, emis: 0 }; };
+  // одежда теплом не красится: жёлтая каска — светлая, не «свеча» (тепло — только у огня и света); киноварь на одежде остаётся
+  const ink = (hex, d) => { const k = inkOf(hex || d); return { tone: k.tone, code: k.code === C.CINNABAR ? k.code : 0, emis: 0 }; };
   const coat = ink(o.coat, '#3a3328'), coat2 = ink(o.coat2, '#2a2620'), legs = ink(o.legs, '#241c14'), skin = ink(o.skin, '#c8b89a'), hc = ink(o.headC, '#3a3328'), hair = ink(o.hair, '#2a2620');
   const long = o.len === 'long', breath = (((tk + (o.ph || 0) * 131) % 360) + 360) % 360 < 40 ? 0.5 : 0, bend = o.act === 'flip' ? 2 : 0;
   const top = 25 - breath - bend, sh = top - 6, hem = long ? 1 : 6, h = folkHand(o, tk);

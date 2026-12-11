@@ -43,6 +43,7 @@ import { drawNPC_jester } from '../src/sprites/npcs/jester.js';
 import { drawNPC_sol } from '../src/sprites/npcs/sol.js';
 import { drawNPC_elder } from '../src/sprites/npcs/elder.js';
 import { drawNPC_nocturnal } from '../src/sprites/npcs/nocturnal.js';
+import { RESIDENTS, RESIDENT_PROPS } from '../src/world/folkResidents.js';
 
 // фигуры у своих мест игра рисует своими рисовальщиками (main.js npcDrawFn)
 const NPC_DRAW = { jester: drawNPC_jester, sol: drawNPC_sol, elder: drawNPC_elder, nocturnal: drawNPC_nocturnal };
@@ -87,6 +88,7 @@ buildFinds(); buildFindProps();
 
 export { D, R, locations, arteryLines, surfaceOf, onArtery, fireSites, skyAt, shadowAt, isBlocked, setCtx };
 export const heightAt = R.heightAt;
+export const treesIn = (x0, y0, x1, y1) => floraIn(x0, y0, x1, y1);   // деревья игры: { sp, x, gy, v, snow }
 
 // лежит на земле (в игре рисуется под всеми): в объёме — пятном на земле, а не карточкой
 const GROUND = new Set(['riverbed', 'crater', 'lake', 'pit', 'nocturnal', 'trap_puddle', 'lake_pier_east', 'lake_pier_west', 'lake_pier_isle', 'lake_spring']);
@@ -121,6 +123,13 @@ export function thingsIn(x0, y0, x1, y1, step = 0) {
       light: loc.light ? lightOf(loc) : null,
       draw: ctx => drawLoc(ctx, loc, step),
     });
+    // житель: его вещь — ещё и отдельным рисунком, без фигуры (в объёме фигура встаёт формой, вещь — неподвижным рисунком в толщину)
+    const RS = loc.npc ? RESIDENTS.find(r => r.id === loc.npc) : null;
+    if (RS && RS.fig && RESIDENT_PROPS[RS.id]) out.push({
+      kind: 'вещь жителя', id: loc.id + ':вещь', of: loc.id, name: '', look: '', loc, flat: false,
+      x0: loc.x - 32, y0: loc.y - 64, w: loc.w + 64, h: loc.h + 72, ax: loc.x + loc.w / 2, gy: loc.y + loc.h, big: loc.w * loc.h,
+      draw: ctx => { const gy = loc.y + loc.h; RESIDENT_PROPS[RS.id](ctx, loc, gy, step); if (RS.over) RS.over(ctx, loc, gy, step); },
+    });
   }
   const prop = (p, kind, mx = 6, up = 6) => out.push({
     kind, name: p.name || p.kind || '', look: p.look || '', flat: !!p.flat,
@@ -141,7 +150,7 @@ export function thingsIn(x0, y0, x1, y1, step = 0) {
     x0: p.x - 30, y0: p.gy - 60, w: 60, h: 66, ax: p.x, gy: p.gy, big: 100, draw: ctx => drawProp(ctx, p, step),
   });
   for (const tr of floraIn(x0, y0, x1, y1)) out.push({
-    kind: 'дерево', name: tr.sp || '', look: '', flat: false,
+    kind: 'дерево', name: tr.sp || '', look: '', flat: false, tree: tr,
     x0: tr.x - 22, y0: tr.gy - 50, w: 44, h: 54, ax: tr.x, gy: tr.gy, big: 400, draw: ctx => drawTree(ctx, tr, step),
   });
   return out;

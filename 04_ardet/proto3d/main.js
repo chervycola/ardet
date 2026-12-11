@@ -21,8 +21,9 @@ import { buildAtlas } from './atlas.js';
 import { extrude } from './solid.js';
 import { blueNoise } from './noise.js';
 import { Mesh } from './mesh.js';
-import { fireStatic, fireLive, fireSparks, buildW, makeWSim, stepWSim, buildLog, BUILDS, BUILD_K, GROW, SHIFT } from './models.js';
+import { fireStatic, fireLive, fireSparks, buildW, makeWSim, stepWSim, buildLog, buildSmallFire, BUILDS, BUILD_K, GROW, SHIFT } from './models.js';
 import { FIGURES, buildFolk, folkOn, folkYaw } from './figures.js';
+import { buildTree, treeFoot, TREE_SMALL } from './trees.js';
 import { createRenderer, shadowMatrices, V3 } from './render.js';
 import { RAISED } from '../src/world/arteries.js';
 import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
@@ -54,10 +55,22 @@ const SCENES = {
   edge: { name: 'граница', cx: Math.round(SP.x), cy: Math.round(W.D.TOWN.y1), start: { x: -5, y: -100, yaw: -10, pitch: -1 }, phase: 0 },
 };
 const SCENE_KEYS = Object.keys(SCENES);
+// к кому можно прийти (клавиша 6 — «житель»): сперва жители, потом прочие фигуры; W у костра — это место «у костра».
+// Сцена встаёт вокруг него: в городке — смотрим с юга, за городком — со стороны городка (туда вещи стоят лицом)
+const WHO = W.locations.filter(l => l.npc && l.id !== 'jester_home' && Number.isFinite(l.x)).sort((a, b) => (b.npc.startsWith('folk_') ? 1 : 0) - (a.npc.startsWith('folk_') ? 1 : 0)).map(l => l.id);
+function sceneOf(key) {
+  if (SCENES[key]) return SCENES[key];
+  const l = W.locations.find(q => q.id === String(key).slice(4));
+  if (!l) return null;
+  const TW = W.D.TOWN, gx = l.x + l.w / 2, gy = l.y + l.h, inT = gx > TW.x0 && gx < TW.x1 && gy > TW.y0 && gy < TW.y1;
+  const a = inT ? 0 : Math.atan2((TW.x0 + TW.x1) / 2 - gx, ((TW.y0 + TW.y1) / 2 - gy) * ZS), fx = Math.sin(a), fz = Math.cos(a);
+  const sx = fx * 78 + fz * 30, sy = (fz * 78 - fx * 30) / ZS;
+  return { name: l.npc.startsWith('folk_') ? (l.name || 'житель').toLowerCase() : 'фигура', cx: Math.round(gx), cy: Math.round(gy), start: { x: sx, y: sy, yaw: Math.atan2(sx, -sy * ZS) * 180 / Math.PI, pitch: 4 }, phase: 2 };
+}
 let CX = 0, CY = 0;                                     // середина места: начало осей сцены
 
 const S = {
-  scene: SCENES[Q.get('scene')] ? Q.get('scene') : 'fire',
+  scene: sceneOf(Q.get('scene')) ? Q.get('scene') : 'fire',
   x: 0, y: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, camY: 0, bob: 0, phaseI: 0, phase: 0, mode: qn('mode', 1), vol: qn('vol', 1) > 0, hatch: qn('hatch', 1) > 0, fine: qn('fine', 1) > 0,
   t: 0, focus: null, lookOpen: false, wHead: 0, busy: false,
 };
@@ -66,12 +79,25 @@ const TK = Q.get('tk') !== null && !isNaN(+Q.get('tk')) ? +Q.get('tk') : null;  
 let R, noiseTex, levels = [], targets = [], lights = [], blockers = [];
 let cardsAll = null, cardsVol = null, live = null;       // карточки: все и без тех, что заменены объёмом; живые формы места
 let figs = [];                                           // фигуры места — формами (figures.js): пересобираются на каждом кадре
+let trees = [0, 0, 0];                                   // деревьев формами: вблизи, вдали, граней
+let who = null;                                          // где в сцене встал тот, к кому пришли (сцена «житель»): к нему встаём лицом
 const figMesh = new Mesh();
 
 // высота земли под точкой мира — по сетке, которую видит глаз
 function groundY(x, y) {
   for (const L of levels) { const h = levelHeight(L, x, y); if (h !== null) return h; }
   return W.heightAt(x, y);
+}
+
+// стоит ли точка карты внутри упора (стена, ствол, фигура) — для выбора места, где встать
+function blockedAt(x, y, pad = 5) {
+  if (W.isBlocked(x - 6, y - 23, W.locations, null)) return true;
+  for (const b of blockers) {
+    if (b.r !== undefined) { if (Math.hypot(x - b.x, (y - b.y) * ZS) < b.r + pad) return true; }
+    else if (b.slab) { const dx = x - CX - b.X, dz = (y - CY) * ZS - b.Z, lx = dx * b.cr - dz * b.sr, lz = dx * b.sr + dz * b.cr, i = Math.floor(lx / b.k + b.w / 2); if (Math.abs(lz) <= b.half + pad && i >= 0 && i < b.w && b.cols[i] === 1) return true; }
+    else if (x > b.x0 - pad && x < b.x1 + pad && y > b.y0 - pad && y < b.y1 + pad) return true;
+  }
+  return false;
 }
 
 function say(msg) { const el = $('p3load'); if (el) { el.hidden = false; el.textContent = msg; } }
@@ -96,9 +122,9 @@ async function boot() {
 // ── сборка места: земля вокруг его середины, вещи карточками, объёмы, свет ──
 async function loadScene(key, first = false) {
   S.busy = true; S.scene = key;
-  const SC = SCENES[key];
+  const SC = sceneOf(key), whoId = SCENES[key] ? null : String(key).slice(4);
   CX = SC.cx; CY = SC.cy;
-  R.reset(); levels = []; targets = []; lights = []; blockers = []; live = null; figs = []; S.focus = null; closeLook();
+  R.reset(); levels = []; targets = []; lights = []; blockers = []; live = null; figs = []; who = null; S.focus = null; closeLook();
   $('p3name').hidden = true; $('p3bLook').hidden = true;
   say('земля: высота по рельефу игры');
   await nextFrame();
@@ -175,6 +201,8 @@ async function loadScene(key, first = false) {
   const foot = (gx, gy, k, [x0, x1, z0, z1]) => { const f = { x0: gx + x0 * k, x1: gx + x1 * k, y0: gy + z0 * k / ZS, y1: gy + z1 * k / ZS }; blockers.push(f); feet.push(f); };
   const grow = (c, k) => { const tg = targets.find(t => t.card === c); if (tg) { tg.X = c.tf.X; tg.Z = c.tf.Z; tg.Y = c.tf.Y + Math.min(c.h * k, 44) * 0.5; tg.r = Math.max(tg.r, c.w * k * 0.6); } };
 
+  const TW = W.D.TOWN, TC = [(TW.x0 + TW.x1) / 2, (TW.y0 + TW.y1) / 2], inTown = (x, y) => x > TW.x0 && x < TW.x1 && y > TW.y0 && y < TW.y1;
+  const faceOf = (gx, gy) => (inTown(gx, gy) ? 0 : Math.atan2(TC[0] - gx, (TC[1] - gy) * ZS));   // в городке — лицом на юг, за городком — к городку
   const cf = byId('campfire');
   if (cf) {
     const fcx = CF.x + FIRE_PARTS.FX, fcy = CF.y + FIRE_PARTS.FY, base = at(fcx, fcy);
@@ -214,19 +242,53 @@ async function loadScene(key, first = false) {
   // Имён фигуры не носят; у жителей название — это название места (бюро, будка), оно остаётся
   for (const c of cards) {
     const T = c.thing, l = T.loc;
-    if (!l || !l.npc || hidden.has(c)) continue;
-    const F = FIGURES[l.npc]; if (!F) continue;
+    if (T.kind !== 'место' || !l || !l.npc || hidden.has(c)) continue;      // вещь жителя (отдельный рисунок) фигуру не ставит
+    const F = FIGURES[l.npc];
+    if (!F && l.npc === 'jester') {
+      // W у огня края — та же фигура со своими цепочками; тело стоит, голова прямо
+      // за городком — лицом к городку (как все вещи там), вполоборота к своему костру (он от него к западу)
+      const p = at(l.x + 12, l.y + 46), sim = makeWSim(), a0 = faceOf(l.x + 12, l.y + 46);
+      let da = -Math.PI / 2 - a0; da = Math.atan2(Math.sin(da), Math.cos(da));
+      figs.push({ p, yaw: a0 + Math.sign(da) * Math.min(Math.abs(da), -W_YAW), l, build: (m, tk) => { stepWSim(sim, tk, 0); buildW(m, tk, 0, sim); } });
+      hidden.add(c); blockers.push({ x: l.x + 12, y: l.y + 46, r: 7 });
+      if (l.id === whoId) who = [p[0], p[2]];
+      if (T.look) targets.push({ X: p[0], Y: p[1] + 30, Z: p[2], name: '', look: T.look, r: 34 });
+      // его костёр поменьше — слева от него (в игре он на том же рисунке, что и W: вместе с карточкой он бы пропал)
+      const fp = at(l.x - 16, l.y + 46);
+      figs.push({ p: fp, yaw: 0, l, build: (m, tk) => buildSmallFire(m, tk) });
+      blockers.push({ x: l.x - 16, y: l.y + 46, r: 7 });
+      lights.push({ X: fp[0], Y: fp[1] + 6, Z: fp[2], r: 120, k: 1.0, warm: true, breath: 0.26, ph: 0.4, flicker: 0.1, fire: true });
+      continue;
+    }
+    if (!F) continue;                                         // житель общего кроя — ниже, когда встанут выросшие постройки
     const g0 = F.at(l), sh = SHIFT[T.id] || [0, 0], gx = g0[0] + sh[0], gy = g0[1] + sh[1], p = at(gx, gy);
     figs.push({ p, yaw: F.yaw, l, build: F.build });
     hidden.add(c);
+    if (l.id === whoId) who = [p[0], p[2]];
     if (F.rect) foot(gx, gy, 1, F.rect); else if (F.r) blockers.push({ x: gx, y: gy, r: F.r });
     if (T.look) targets.push({ X: p[0], Y: p[1] + F.h, Z: p[2], name: F.named ? T.name : '', look: T.look, r: 36 });
+  }
+  // деревья — формами по породам игры (trees.js): ближние подробно, дальний круг — проще и без мелочи
+  {
+    const tm = new Mesh(), nb = [L0.x0 - 200, L0.y0 - 300, L0.x1 + 200, L0.y1 + 200];
+    let nNear = 0, nFar = 0;
+    for (const c of cards) {
+      const tr = c.thing.kind === 'дерево' ? c.thing.tree : null; if (!tr) continue;
+      const p = at(tr.x, tr.gy); tm.push().move(p[0], p[1], p[2]); buildTree(tm, tr, 1); tm.pop();
+      hidden.add(c); nNear++;
+      const r = treeFoot(tr); if (r) blockers.push({ x: tr.x, y: tr.gy, r, tree: true });      // ствол — упор
+    }
+    for (const tr of W.treesIn(L1.x0, L1.y0, L1.x1, L1.y1)) {
+      if (TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3])) continue;
+      const p = at(tr.x, tr.gy); tm.push().move(p[0], p[1], p[2]); buildTree(tm, tr, 0); tm.pop(); nFar++;
+    }
+    if (tm.count) R.setModel('trees', tm.out());
+    trees = [nNear, nFar, tm.count];
   }
   if (statics.count) R.setModel('statics', statics.out());
   // Прочие места — рисунком, выдавленным в толщину: стоят неподвижно, к идущему не поворачиваются; постройки — крупнее
   // рисунка. В городке вещь стоит лицом на юг, как нарисована. За городком — лицом к городку: оттуда к ней идут
   // (на плоской карте всё видно с юга; в объёме вышедший из городка на юг видел бы одни спины). Фигуры остаются карточками
-  const TW = W.D.TOWN, TC = [(TW.x0 + TW.x1) / 2, (TW.y0 + TW.y1) / 2], inTown = (x, y) => x > TW.x0 && x < TW.x1 && y > TW.y0 && y < TW.y1;
   for (const c of cards) {
     const T = c.thing;
     if (T.kind !== 'место' || hidden.has(c) || (T.loc && T.loc.npc)) continue;
@@ -255,6 +317,40 @@ async function loadScene(key, first = false) {
     }
   }
   for (const c of cards) { const sh = SHIFT[c.thing.id]; if (sh && c.thing.loc && c.thing.loc.npc) { c.X += sh[0]; c.Z += sh[1] * ZS; } }
+  // жители общего кроя: фигура — формой (крой и работа — из таблицы игры), вещь жителя — рисунком в толщину, неподвижно.
+  // Выросшая постройка могла накрыть того, кто стоял у её стены: такого выводим перед её лицо
+  const outOf = (x, y) => {
+    for (const b of blockers) if (b.slab) {
+      const dx = x - CX - b.X, dz = (y - CY) * ZS - b.Z, lx = dx * b.cr - dz * b.sr, lz = dx * b.sr + dz * b.cr;
+      if (Math.abs(lx) < b.w * b.k / 2 + 10 && lz < b.half + 16 && lz > -b.half - 60) { const d = b.half + 18 - lz; return [x + d * b.sr, y + d * b.cr / ZS]; }
+    }
+    return [x, y];
+  };
+  for (const c of cards) {
+    const T = c.thing, l = T.loc;
+    if (T.kind !== 'место' || !l || !l.npc || hidden.has(c) || FIGURES[l.npc]) continue;
+    const G = folkOn(l.npc, l, 0); if (!G) continue;
+    const g0x = l.x + l.w / 2, g0y = l.y + l.h, o2 = outOf(g0x, g0y), mx = o2[0] - g0x, my = o2[1] - g0y;
+    const gx = g0x + mx, gy = g0y + my, rot = faceOf(gx, gy), pc = cards.find(q => q.thing.kind === 'вещь жителя' && q.thing.of === T.id);
+    let piv = at(gx, gy), half = 0, ax0 = g0x;
+    if (pc) {
+      pc.X += mx; pc.Z += my * ZS; pc.Y = groundY(pc.wx0 + pc.w / 2 + mx, gy);
+      const depth = clamp(Math.min(pc.w, pc.h) * 0.3, 1.5, 12);
+      const sld = R.addSolid(extrude(AD, AS, pc, { X: pc.X, Y: pc.Y + pc.dy, Z: pc.Z, depth, scale: 1, rot }), atlasTex); sld.vol = true;
+      half = depth / 2; ax0 = pc.wx0 + pc.w / 2; piv = [pc.X, pc.Y, pc.Z - half];
+      c.tf = { k: 1, rot, X: piv[0], Y: piv[1], Z: piv[2], half, ax0 };                      // свет жителя (фонарь) — по той же привязке
+    }
+    const lx = g0x + G.x - ax0, lz = half + 2.5, wx = piv[0] + lx * Math.cos(rot) + lz * Math.sin(rot), wz = piv[2] - lx * Math.sin(rot) + lz * Math.cos(rot);
+    // кто стоит на земле — стоит на своей земле (вещь рядом могла встать выше по склону); кто на вещи (лодка, лестница) — по вещи
+    const own = G.up ? 0 : groundY(wx + CX, wz / ZS + CY) - piv[1];
+    figs.push({ p: piv, yaw: rot, l, build: (m, tk) => { const Q2 = folkOn(l.npc, l, tk); if (!Q2) return; m.push().move(g0x + Q2.x - ax0, Q2.up + own, half + 2.5).rotY(folkYaw(Q2.o)); buildFolk(m, Q2.o, tk); m.pop(); } });
+    hidden.add(c); c.X += mx; c.Z += my * ZS;
+    blockers.push({ x: wx + CX, y: wz / ZS + CY, r: 4 });
+    if (T.look) targets.push({ X: wx, Y: piv[1] + own + G.up + 16, Z: wz, name: T.name, look: T.look, r: 40 });
+    if (l.id === whoId) who = [wx, wz];
+  }
+  // вещь жителя без фигуры в кадр сама не идёт: либо встала рисунком в толщину (выше), либо у жителя своя форма
+  for (const c of cards) if (c.thing.kind === 'вещь жителя') { c.volOnly = true; hidden.add(c); }
 
   // ── свет ──
   for (const c of cards) {
@@ -266,7 +362,7 @@ async function loadScene(key, first = false) {
       lights.push({ X: p[0], Y: p[1], Z: p[2], r: T.light.r * 2.1 * Math.sqrt(t.k), k: warm ? 1 : 0.45, warm, breath: T.light.breath || 0, ph: T.light.ph || 0, flicker: T.light.flicker || 0 });
       continue;
     }
-    if (T.light || c.model) continue;
+    if (T.light || c.model || T.kind === 'вещь жителя') continue;
     // тёплое в рисунке светит: жаровня, огонь, окно — свет на землю и на соседние вещи («свет как вещество»)
     let n = 0, sx = 0, sy = 0;
     for (let y = c.v0; y < c.v1; y++) for (let x = c.u0; x < c.u1; x++) {
@@ -294,8 +390,25 @@ async function loadScene(key, first = false) {
   for (const L of lights) if (L.warm && !L.fire) pts.push(L.X, L.Y, L.Z, 5);
   R.setPoints(new Float32Array(pts));
 
-  // где встать
-  const st = SC.start;
+  // где встать: у жителя — напротив лица, чуть сбоку; если там стена или между нами что-то стоит — обходим кругом
+  let st = SC.start;
+  if (!SCENES[key]) {
+    const fx = who ? who[0] : 0, fy = who ? who[1] / ZS : 0, a0 = Math.atan2(st.x, st.y * ZS);
+    const hf = groundY(CX + fx, CY + fy) + 3;                                           // ноги того, к кому пришли
+    const clear = (x, y) => {
+      const he = groundY(CX + x, CY + y) + EYE;
+      for (let k = 1; k <= 8; k++) {
+        const px = CX + fx + (x - fx) * k / 9, py = CY + fy + (y - fy) * k / 9;
+        if (k > 1 && blockedAt(px, py, 2)) return false;
+        if (groundY(px, py) > hf + (he - hf) * k / 9 - 0.5) return false;               // гребень дюны закрывает ноги
+      }
+      return !blockedAt(CX + x, CY + y);
+    };
+    search: for (const d of [84, 110, 64, 140, 180]) for (const da of [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
+      const x = fx + Math.sin(a0 + da) * d, y = fy + Math.cos(a0 + da) * d / ZS;
+      if (clear(x, y)) { st = { x, y, yaw: Math.atan2(x - fx, -(y - fy) * ZS) * 180 / Math.PI, pitch: st.pitch }; break search; }
+    }
+  }
   S.x = first ? qn('x', CX + st.x) : CX + st.x; S.y = first ? qn('y', CY + st.y) : CY + st.y;
   S.yaw = (first ? qn('yaw', st.yaw) : st.yaw) * Math.PI / 180; S.pitch = (first ? qn('pitch', st.pitch) : st.pitch) * Math.PI / 180;
   S.vx = 0; S.vz = 0; S.camY = groundY(S.x, S.y) + EYE;
@@ -306,7 +419,7 @@ async function loadScene(key, first = false) {
   S.wHead = 0;
   $('p3load').hidden = true;
   caption();
-  window.__p3 = { S, cards: list.length, failed: atlas.failed, things: all.length, atlasSize: AS, tris: statics.count, ready: false, blockers, targets, center: [CX, CY], figs: figs.length };   // для проверок снаружи (shot.mjs и ходовые)
+  window.__p3 = { S, cards: list.length, failed: atlas.failed, things: all.length, atlasSize: AS, tris: statics.count, ready: false, blockers, targets, center: [CX, CY], figs: figs.length, trees, scene: S.scene };   // для проверок снаружи (shot.mjs и ходовые)
   S.busy = false;
 }
 
@@ -424,7 +537,7 @@ function closeLook() { $('p3look').hidden = true; S.lookOpen = false; $('p3').cl
 let capTimer = 0;
 function caption() {
   const el = $('p3cap');
-  el.textContent = SCENES[S.scene].name + ' · ' + PHASES[S.phaseI][1] + ' · ' + MODES[S.mode] + ' · вещи ' + (S.vol ? 'объёмом' : 'карточками') + ' · точка ' + (S.fine ? 'мелкая' : 'крупная');
+  el.textContent = sceneOf(S.scene).name + ' · ' + PHASES[S.phaseI][1] + ' · ' + MODES[S.mode] + ' · вещи ' + (S.vol ? 'объёмом' : 'карточками') + ' · точка ' + (S.fine ? 'мелкая' : 'крупная');
   el.classList.add('on'); clearTimeout(capTimer); capTimer = setTimeout(() => el.classList.remove('on'), 3200);
 }
 const ACT = {
@@ -433,13 +546,14 @@ const ACT = {
   vol() { S.vol = !S.vol; if (cardsAll) R.updateCards(S.vol ? cardsVol : cardsAll); caption(); },
   look() { if (S.lookOpen) closeLook(); else openLook(); },
   scene() { if (S.busy) return; loadScene(SCENE_KEYS[(SCENE_KEYS.indexOf(S.scene) + 1) % SCENE_KEYS.length]).catch(fail); },
+  who() { if (S.busy || !WHO.length) return; const i = WHO.indexOf(String(S.scene).slice(4)); loadScene('who:' + WHO[(i + 1) % WHO.length]).catch(fail); },
   fine() { S.fine = !S.fine; resize(); caption(); },
 };
 
 function bindInput(canvas) {
   window.addEventListener('resize', resize);
   window.addEventListener('keydown', e => {
-    if (e.code === 'Digit1') ACT.phase(); else if (e.code === 'Digit2') ACT.mode(); else if (e.code === 'Digit3') ACT.vol(); else if (e.code === 'Digit4') ACT.scene(); else if (e.code === 'Digit5') ACT.fine();
+    if (e.code === 'Digit1') ACT.phase(); else if (e.code === 'Digit2') ACT.mode(); else if (e.code === 'Digit3') ACT.vol(); else if (e.code === 'Digit4') ACT.scene(); else if (e.code === 'Digit5') ACT.fine(); else if (e.code === 'Digit6') ACT.who();
     else if (e.code === 'KeyE' || e.code === 'Enter') ACT.look(); else if (e.code === 'Escape') closeLook();
     keys.add(e.code);
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
@@ -477,7 +591,7 @@ function bindInput(canvas) {
     if (document.pointerLockElement === canvas) turn(e.movementX, e.movementY, 0.0024);
     else if (mouseDown) turn(e.movementX, e.movementY, 0.0042);
   });
-  for (const [id, fn] of [['p3bPhase', ACT.phase], ['p3bMode', ACT.mode], ['p3bVol', ACT.vol], ['p3bScene', ACT.scene], ['p3bFine', ACT.fine], ['p3bLook', ACT.look]]) {
+  for (const [id, fn] of [['p3bPhase', ACT.phase], ['p3bMode', ACT.mode], ['p3bVol', ACT.vol], ['p3bScene', ACT.scene], ['p3bFine', ACT.fine], ['p3bWho', ACT.who], ['p3bLook', ACT.look]]) {
     const b = $(id); if (b) b.addEventListener('click', e => { e.preventDefault(); fn(); b.blur(); });
   }
   $('p3look').addEventListener('click', closeLook);
@@ -498,7 +612,7 @@ function draw() {
 
   // живое: огонь (сердцевина и оболочка), W — пересобираются на каждом кадре
   const vol = S.vol;
-  for (const [key, on] of [['statics', vol]]) { const m = R.models.get(key); if (m) m.on = on; }
+  for (const [key, on] of [['statics', vol], ['trees', vol]]) { const m = R.models.get(key); if (m) m.on = on; }
   for (const s of R.solids) if (s.vol) s.on = vol;
   if (figs.length || R.models.get('figs')) {
     figMesh.clear();

@@ -176,6 +176,7 @@ const PROPS = {
 
 // ── жители: где, как одеты, что делают ──
 const D = { dir: 1 };
+export const RESIDENT_PROPS = PROPS;   // вещь жителя без фигуры — для пробы в объёме (proto3d): там фигура встаёт формой
 export const RESIDENTS = [
   { id: 'folk_lamplighter', w: 34, h: 46, at: { ring: 6, side: 'west', near: /газов|ящик в газовом|пансион|касса/i },
     fig: (l, t) => R.lamp ? { x: l.x + 22, gy: 0, o: { coat: '#2b3550', coat2: '#1d2438', head: 'kerchief', headC: '#5a4a3a', len: 'long', act: 'idle', dir: -1, belt: '#3a2818' } }

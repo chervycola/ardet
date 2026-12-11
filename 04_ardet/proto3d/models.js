@@ -534,6 +534,26 @@ export function buildLog(m) {
   return m;
 }
 
+// ── КОСТЁР ПОМЕНЬШЕ — свой, у самой кромки огня края (игра: world/jesterFire.js drawCampfire): обугленное пятно,
+// две головни накрест и три языка — низ свечой, верх киноварью, средний выше. Языки дышат и клонятся по tk ──
+export function buildSmallFire(m, tk) {
+  m.lathe([[8, 0.05], [7, 0.55], [0, 0.7]], 9, { ...SOOT, sz: 0.7, id: m.id() });
+  m.tube([[-6, 1.0, 1.4], [5.6, 1.5, -1.5]], 0.85, 5, { ...WOOD, cap: true });
+  m.tube([[-5, 1.1, -1.7], [6, 1.7, 1.6]], 0.8, 5, { ...SOOT, cap: true });
+  const lean = Math.sin(tk * 0.004) * 0.9 + Math.sin(tk * 0.011) * 0.4, lo = m.id(), hi = m.id();
+  for (let k = 0; k < 3; k++) {
+    const H = 7 + (k === 1 ? 4 : 0) + Math.sin(tk * 0.21 + k * 2) * 1.5, x0 = -3 + k * 3, z0 = (k - 1) * 0.5, J = 6, N = 5;
+    let prev = null;
+    for (let j = 0; j <= J; j++) {
+      const u = j / J, r = j === J ? 0.06 : 1.6 * Math.pow(1 - u, 0.8) + 0.15, cx = x0 + lean * u * u + Math.sin(tk * 0.07 + k * 1.9 + u * 3) * 0.35 * u, ring = [];
+      for (let q = 0; q < N; q++) { const an = q / N * TAU + k; ring.push([cx + Math.sin(an) * r, 0.9 + u * H, z0 + Math.cos(an) * r * 0.8]); }
+      if (prev) for (let q = 0; q < N; q++) { const q2 = (q + 1) % N; m.quad(prev[q], prev[q2], ring[q2], ring[q], u <= 0.36 ? { ...CANDLE, emis: 2, id: lo } : { ...FLAME, id: hi }); }
+      prev = ring;
+    }
+  }
+  return m;
+}
+
 // ── ПОСТРОЙКИ ──
 // стена лицом по +z в плоскости z: от x0 до x1, от y0 до y1; проёмы вырезаются, у каждого — откосы и дно
 function wall(m, x0, x1, y0, y1, z, holes, ink) {
