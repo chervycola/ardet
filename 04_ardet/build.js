@@ -7,6 +7,8 @@
 //   лист для площадки рядом с разговором (без своих <html>/<head>/<body>: площадка заворачивает сама),
 //   build/liaison-preview.html — тот же лист в обёртке площадки с подставными проводами
 //   (hunt/liaison-mock.js) для проверки харнессом. В git не идут.
+//   node build.js --proto3d — только проба в объёме (proto3d/main.js): build/proto3d.html — лист для площадки,
+//   build/proto3d-preview.html — он же в обёртке площадки, для проверки. Игру не собирает и не трогает. В git не идут.
 // ═══════════════════════════════════════════════════════════════════
 const fs = require('fs');
 const path = require('path');
@@ -16,6 +18,7 @@ const { execFileSync } = require('child_process');
 const TEMPLATE = fs.readFileSync('src/template.html', 'utf8');
 const PROD = process.argv.includes('--prod');
 const LIAISON = process.argv.includes('--liaison');
+const PROTO3D = process.argv.includes('--proto3d');
 
 // Copy src/assets/** → build/assets/** recursively (media only).
 function copyAssets(srcDir, dstDir) {
@@ -36,10 +39,10 @@ function copyAssets(srcDir, dstDir) {
   return copied;
 }
 
-async function bundleWithEsbuild() {
+async function bundleWithEsbuild(entry = 'src/main.js') {
   const esbuild = require('esbuild');
   const result = await esbuild.build({
-    entryPoints: ['src/main.js'],
+    entryPoints: [entry],
     bundle: true,
     minify: PROD,
     format: 'iife',
@@ -50,13 +53,15 @@ async function bundleWithEsbuild() {
   return result.outputFiles[0].text;
 }
 
-function bundleWithTsc() {
-  const out = path.join(os.tmpdir(), 'ardet-system-bundle.js');
+// entry — вход; name — имя входного модуля в бандле (путь от общего корня файлов, без .js);
+// start — чем запустить (по умолчанию сразу)
+function bundleWithTsc(entry = 'src/main.js', name = 'main', start = n => `System.import("${n}");`) {
+  const out = path.join(os.tmpdir(), `ardet-system-bundle-${name.replace(/\W/g, '_')}.js`);
   const args = [
     '--allowJs', '--checkJs', 'false',
     '--module', 'system', '--target', 'es2020',
     '--moduleResolution', 'node', '--skipLibCheck',
-    '--outFile', out, 'src/main.js',
+    '--outFile', out, entry,
   ];
   const candidates = [
     path.join(__dirname, 'node_modules', 'typescript', 'bin', 'tsc'),
@@ -78,7 +83,7 @@ function bundleWithTsc() {
   const named = fs.readFileSync('src/vendor/named-register.min.js', 'utf8');
   const bundle = fs.readFileSync(out, 'utf8');
   fs.unlinkSync(out);
-  return `${sys}\n${named}\n${bundle}\nSystem.import("main");`;
+  return `${sys}\n${named}\n${bundle}\n${start(name)}`;
 }
 
 function buildStamp() {
@@ -144,6 +149,25 @@ function liaisonPreview(page) {
     + `<script>${mock}</script>${page}</body></html>`;
 }
 
+// ── проба в объёме: отдельный лист (proto3d/page.html), игра в него не входит — только её мир ──
+// Сборка мира идёт несколько секунд без передышки: запуск — после первого кадра, чтобы строка «собираю» успела показаться.
+const skeleton = page => '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">'
+  + '<style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}'
+  + 'img{max-width:100%}[hidden]{display:none!important}</style></head><body>' + page + '</body></html>';
+async function buildProto3d() {
+  let js, bundler;
+  const later = body => `requestAnimationFrame(function(){setTimeout(function(){${body}},30);});`;
+  try { js = later(await bundleWithEsbuild('proto3d/main.js')); bundler = 'esbuild'; }
+  catch (e) { js = bundleWithTsc('proto3d/main.js', 'proto3d/main', n => later(`System.import("${n}");`)); bundler = 'tsc+systemjs'; }
+  const lb = js.match(/.{0,40}\(\?<[=!].{0,20}/);
+  if (lb) { console.error('✗ в бандле пробы lookbehind: …' + lb[0] + '…'); process.exit(1); }
+  const page = fs.readFileSync('proto3d/page.html', 'utf8').replace('/* __JS__ */', () => js.replace(/<\/script>/gi, '<\\/script>'));
+  fs.mkdirSync('build', { recursive: true });
+  fs.writeFileSync('build/proto3d.html', page);
+  fs.writeFileSync('build/proto3d-preview.html', skeleton(page));
+  console.log(`✓ build/proto3d.html (${Math.round(Buffer.byteLength(page) / 1024)} KB, ${bundler}) + proto3d-preview.html — проба в объёме`);
+}
+
 // опись листа — в <head>, комментарием и описанием: знаков всего и видимых (вне <script>,
 // <style>, тегов и комментариев). Числа считает сборка, не рука: рука соврёт на следующей
 // сборке. Опись входит в лист и меняет его длину, поэтому подбирается до совпадения.
@@ -166,6 +190,7 @@ function withOpis(html) {
 }
 
 (async () => {
+  if (PROTO3D) { await buildProto3d(); return; }
   let js, bundler;
   try {
     js = await bundleWithEsbuild();

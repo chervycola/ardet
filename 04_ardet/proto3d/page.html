@@ -1,0 +1,55 @@
+<title>Ardet в объёме</title>
+<meta name="claude:search" content="Проба игры ardet в объёме: прогулка от первого лица по границе городка и пустыни — вал, проход, дюны, пилон с обелиском, костры края на горизонте. Картинка в две краски с растром, тёплые огни сплошным пятном. Ходить клавишами WASD и мышью, на телефоне — пальцами; можно менять время суток и вид растра.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Montserrat:wght@300;500&display=swap">
+<style>
+/* один кадр на всё окно; подписи — поверх, красками канона: НОЧЬ, КОСТЬ, ПЕПЕЛ, СВЕЧА; бумага осмотра — как в игре */
+:root { --night: #0D0B0A; --bone: #D9CFB8; --ash: #8A8D8F; --candle: #E28A3A; --paper: #E8DCC3; --sepia: #3A3026;
+  --ui: 'Montserrat', 'Helvetica Neue', Arial, sans-serif; --text: 'Literata', Georgia, 'Times New Roman', serif; color-scheme: dark; }
+html, body { height: 100%; background: var(--night); color: var(--bone); overflow: hidden; }
+#p3 { position: fixed; inset: 0; overflow: hidden; background: var(--night); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#p3c { position: absolute; left: 0; top: 0; display: block; image-rendering: crisp-edges; image-rendering: pixelated; touch-action: none; cursor: crosshair; outline: none; }
+#p3 .lab { font: 500 11px/1.35 var(--ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--bone); }
+#p3load { position: absolute; left: 0; right: 0; top: 46%; text-align: center; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#p3cap { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); background: rgba(13, 11, 10, 0.78); padding: 5px 8px; opacity: 0; transition: opacity 0.5s; pointer-events: none; max-width: 60%; }
+#p3cap.on { opacity: 1; }
+#p3bar { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); display: flex; gap: 6px; }
+#p3 button { font: 500 11px/1 var(--ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--bone); background: rgba(13, 11, 10, 0.78); border: 1px solid var(--ash); border-radius: 0; padding: 9px 10px; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#p3 button:hover { border-color: var(--bone); }
+#p3 button:focus-visible { outline: 1px solid var(--candle); outline-offset: 2px; }
+#p3 button:active { background: var(--bone); color: var(--night); }
+#p3foot { position: absolute; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#p3at { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
+#p3name { background: rgba(13, 11, 10, 0.78); padding: 6px 9px; }
+#p3keys { color: var(--ash); background: rgba(13, 11, 10, 0.6); padding: 4px 8px; text-align: center; }
+#p3look { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(560px, calc(100% - 32px)); max-height: 60%; overflow: auto;
+  background: var(--paper); color: var(--sepia); padding: 16px 18px 18px; box-shadow: 0 0 0 1px var(--sepia), 6px 6px 0 rgba(13, 11, 10, 0.55); cursor: pointer; user-select: text; -webkit-user-select: text; }
+#p3lookName { font: 500 11px/1.3 var(--ui); letter-spacing: 0.16em; text-transform: uppercase; border-bottom: 1px solid var(--sepia); padding-bottom: 7px; margin-bottom: 10px; }
+#p3lookText { font: 400 15px/1.55 var(--text); white-space: pre-line; text-wrap: pretty; }
+#p3stick { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border: 1px solid var(--ash); pointer-events: none; }
+#p3knob { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; background: var(--bone); }
+#p3.bare #p3bar, #p3.bare #p3foot, #p3.bare #p3cap { display: none; }
+#p3.looking #p3foot { visibility: hidden; }
+@media (hover: none) { #p3keys { display: none; } }
+@media (hover: hover) { #p3bLook { display: none; } }
+@media (max-width: 520px) { #p3 button { padding: 9px 8px; letter-spacing: 0.08em; } #p3cap { top: calc(52px + env(safe-area-inset-top, 0px)); max-width: calc(100% - 32px); } }
+@media (prefers-reduced-motion: reduce) { #p3cap { transition: none; } }
+</style>
+<div id="p3">
+  <canvas id="p3c" tabindex="0" aria-label="Вид от первого лица: граница городка и пустыни"></canvas>
+  <div id="p3load" class="lab">собираю мир игры — несколько секунд</div>
+  <div id="p3cap" class="lab"></div>
+  <div id="p3bar">
+    <button id="p3bPhase" type="button" title="Клавиша 1">сутки</button>
+    <button id="p3bMode" type="button" title="Клавиша 2">растр</button>
+    <button id="p3bVol" type="button" title="Клавиша 3">объём</button>
+  </div>
+  <div id="p3stick" hidden><div id="p3knob"></div></div>
+  <div id="p3look" hidden><div id="p3lookName"></div><div id="p3lookText"></div></div>
+  <div id="p3foot">
+    <div id="p3at"><div id="p3name" class="lab" hidden></div><button id="p3bLook" type="button" hidden>осмотреть</button></div>
+    <div id="p3keys" class="lab">WASD — идти · мышь — смотреть · Shift — быстрее · E — осмотреть · 1 сутки · 2 растр · 3 объём</div>
+  </div>
+</div>
+<script>/* __JS__ */</script>

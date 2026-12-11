@@ -1,0 +1,156 @@
+// ═══════════════════════════════════════
+// МИР ДЛЯ ПРОБЫ В ОБЪЁМЕ — тот же мир, что собирает игра: те же модули, та же расстановка,
+// те же рисунки и та же высота земли (world/relief.js). main.js здесь не запускается, поэтому
+// сборка мира повторена дословно (как в стенде hunt/sheet/world.mjs); за тем, чтобы повтор
+// не разошёлся с main.js, следит test/proto3d.mjs.
+// Отсюда проба берёт: вещи вокруг точки (что стоит, где, чем рисуется), землю и свет.
+// ═══════════════════════════════════════
+import './shim.js';
+import { setCtx } from '../src/render/context.js';
+import * as D from '../src/world/disc.js';
+import { locations, attachContent, archEnsembles } from '../src/world/locations.js';
+import { looks } from '../src/content/looks.js';
+import { dialogues } from '../src/content/dialogues.js';
+import { buildHouse } from '../src/world/house.js';
+import { prepareArchGround, drawArchGround, drawArchFoot, drawArchChar, archProps, archGroundRects } from '../src/render/archground.js';
+import { buildArteries, riverCarve, onArtery, lines as arteryLines, surfaceOf } from '../src/world/arteries.js';
+import { basinCores, propsIn, drawProp } from '../src/world/lake.js';
+import { buildTown } from '../src/world/town.js';
+import * as R from '../src/world/relief.js';
+import { landCarve } from '../src/world/landforms.js';
+import { buildArteryProps, arteryPropsIn } from '../src/render/arteryProps.js';
+import { buildFields } from '../src/world/fields.js';
+import { buildLandmarks, landmarks, landmarkBoxes } from '../src/world/landmarks.js';
+import { buildLandmarkProps, landmarkPropsIn } from '../src/render/landmarkProps.js';
+import { buildFlora, floraIn } from '../src/world/flora.js';
+import { fireSitesAvoid, fireSites, drawFireSite } from '../src/render/fireRing.js';
+import { setTissueBlockers, buildTissue, tissueThingsIn } from '../src/render/ground.js';
+import { buildFinds } from '../src/world/finds.js';
+import { buildFindProps, findThingsIn } from '../src/render/findProps.js';
+import { planEnsembles, buildEnsembles, ensembleRects } from '../src/world/ensembles.js';
+import { buildEnsembleProps, ensembleThingsIn } from '../src/render/ensembleProps.js';
+import { aftermathRects, buildAftermathLate, aftermathKeep } from '../src/world/aftermath.js';
+import { buildAftermathProps, aftermathThingsIn } from '../src/render/aftermathProps.js';
+import { drawArch } from '../src/render/archbake.js';
+import { drawStreetSign } from '../src/sprites/streetSign.js';
+import * as LS from '../src/sprites/locations/index.js';
+import { drawTree } from '../src/render/floraProps.js';
+import { bridgePieces, townThingsIn } from '../src/render/townProps.js';
+import { skyAt, shadowAt } from '../src/world/sky.js';
+import { isBlocked } from '../src/world/physics.js';
+import { lightOf } from '../src/render/lighting.js';
+
+const { setReliefFlats, setReliefCarve } = R;
+
+// >>> сборка мира: дословно main.js (INIT), кроме двух строк хода — setTerrainBlock и setCapOff
+attachContent(looks, dialogues);
+buildHouse(locations);
+prepareArchGround(archEnsembles, locations);
+const grounded = locations.filter(l => !l.overTrail);
+buildArteries([
+  ...grounded.map(l => ({ x0: l.x - 4, y0: l.y - 12, x1: l.x + l.w + 4, y1: l.y + l.h + 6 })),
+  ...archGroundRects(),
+  ...archProps.map(p => ({ x0: p.x - p.w / 2 - 2, y0: p.gy - 8, x1: p.x + p.w / 2 + 2, y1: p.gy + 3 })),
+  ...aftermathRects(),
+  ...basinCores(),
+], [...grounded, ...archProps.filter(p => p.name && !p.wet).map(p => ({ x: p.x - p.w / 2, y: p.gy - p.h, w: p.w, h: p.h }))]
+  .map(l => ({ x0: l.x + 1, x1: l.x + l.w - 1, y: l.y + l.h })));
+buildAftermathLate(locations, (arteryLines.find(l => l.id === 'road:plain') || { pts: [] }).pts, onArtery, [...archGroundRects(), ...archProps.map(p => ({ x0: p.x - p.w / 2 - 2, y0: p.gy - p.h, x1: p.x + p.w / 2 + 2, y1: p.gy + 3 }))]);
+buildTown();
+setReliefCarve((x, y) => riverCarve(x, y) + landCarve(x, y));
+setReliefFlats(archGroundRects());
+buildArteryProps();
+planEnsembles();
+buildFields(archGroundRects(), [...ensembleRects(), ...aftermathKeep()]);
+buildLandmarks(); buildLandmarkProps();
+buildFlora([...landmarkBoxes(), ...aftermathRects(), ...locations.map(l => ({ x0: l.x - 10, y0: l.y - 8, x1: l.x + l.w + 10, y1: l.y + l.h + 10 }))],
+  landmarks.filter(l => l.kind === 'oasis'));
+fireSitesAvoid((x, y) => onArtery(x, y, 18));
+buildEnsembles(archProps); buildEnsembleProps();
+setTissueBlockers([
+  ...locations.map(l => ({ x0: l.x - 4, y0: l.y - 20, x1: l.x + l.w + 4, y1: l.y + l.h + 6 })),
+  ...archGroundRects(),
+  ...ensembleRects(),
+  ...aftermathRects(),
+]);
+buildAftermathProps();
+buildTissue(archProps.filter(p => p.name));
+buildFinds(); buildFindProps();
+// <<< сборка мира
+
+export { D, R, locations, arteryLines, surfaceOf, onArtery, fireSites, skyAt, shadowAt, isBlocked, setCtx };
+export const heightAt = R.heightAt;
+
+// лежит на земле (в игре рисуется под всеми): в объёме — пятном на земле, а не карточкой
+const GROUND = new Set(['riverbed', 'crater', 'lake', 'pit', 'nocturnal', 'trap_puddle', 'lake_pier_east', 'lake_pier_west', 'lake_pier_isle', 'lake_spring']);
+
+// место — как drawLocationPlain() в main.js (и drawLoc стенда)
+function drawLoc(ctx, loc, step) {
+  if (loc.archDraw) {
+    if (loc.archFlip) loc.archDraw(ctx, loc.archX, loc.archGy, step);
+    else drawArch(ctx, loc, step, false);
+    drawArchChar(ctx, loc); drawArchFoot(ctx, loc);
+    return;
+  }
+  if (loc.streetForm) { drawStreetSign(ctx, loc); return; }
+  if (loc.drawSelf) { loc.drawSelf(ctx, loc, step); return; }
+  const fn = LS['draw_' + loc.id];
+  if (fn) fn(loc.x, loc.y);
+}
+
+// Вещи в прямоугольнике мира. У каждой: рамка рисунка (x0, y0, w, h — с запасом), точка опоры
+// (ax — середина, gy — линия земли), чем рисуется, лежит ли на земле; у мест — имя и слова осмотра.
+export function thingsIn(x0, y0, x1, y1, step = 0) {
+  const out = [];
+  const inb = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+  for (const loc of locations) {
+    if (!Number.isFinite(loc.x) || !inb(loc.x + loc.w / 2, loc.y + loc.h)) continue;
+    out.push({
+      kind: 'место', id: loc.id, name: loc.name || '', look: loc.look || '', loc,
+      x0: loc.x - 32, y0: loc.y - 64, w: loc.w + 64, h: loc.h + 72,
+      ax: loc.archDraw ? loc.archX : loc.x + loc.w / 2, gy: loc.archDraw ? loc.archGy : loc.y + loc.h,
+      flat: GROUND.has(loc.id), arch: !!loc.archDraw, big: loc.w * loc.h,
+      light: loc.light ? lightOf(loc) : null,
+      draw: ctx => drawLoc(ctx, loc, step),
+    });
+  }
+  const prop = (p, kind, mx = 6, up = 6) => out.push({
+    kind, name: p.name || p.kind || '', look: p.look || '', flat: !!p.flat,
+    x0: p.x - p.w / 2 - mx, y0: p.gy - p.h - up, w: p.w + mx * 2, h: p.h + up + 6, ax: p.x, gy: p.gy, big: p.w * p.h,
+    draw: ctx => p.draw(ctx),
+  });
+  for (const p of archProps) if (inb(p.x, p.gy)) prop(p, 'утварь');
+  for (const p of arteryPropsIn(x0, y0, x1, y1)) prop(p, 'линия неба', 4, 4);
+  for (const p of landmarkPropsIn(x0, y0, x1, y1, step)) prop(p, 'примета', 8, 24);
+  for (const p of tissueThingsIn(x0, y0, x1, y1)) prop(p, 'ткань');
+  for (const p of findThingsIn(x0, y0, x1, y1)) prop(p, 'находка');
+  for (const p of ensembleThingsIn(x0, y0, x1, y1)) prop(p, 'ансамбль');
+  for (const p of aftermathThingsIn(x0, y0, x1, y1)) prop(p, 'после четырёх', 8, 10);
+  for (const p of townThingsIn(x0, y0, x1, y1)) prop(p, 'квартал');
+  for (const p of bridgePieces()) if (inb(p.x, p.gy)) prop(p, 'мост');
+  for (const p of propsIn(x0, y0, x1, y1)) out.push({
+    kind: 'озеро', name: p.kind || '', look: '', flat: false,
+    x0: p.x - 30, y0: p.gy - 60, w: 60, h: 66, ax: p.x, gy: p.gy, big: 100, draw: ctx => drawProp(ctx, p, step),
+  });
+  for (const tr of floraIn(x0, y0, x1, y1)) out.push({
+    kind: 'дерево', name: tr.sp || '', look: '', flat: false,
+    x0: tr.x - 22, y0: tr.gy - 50, w: 44, h: 54, ax: tr.x, gy: tr.gy, big: 400, draw: ctx => drawTree(ctx, tr, step),
+  });
+  return out;
+}
+
+// дворы построек — рисунком на земле (игра печёт по одному двору за кадр: здесь — пока не испекутся)
+export function drawYards(ctx, x0, y0, w, h) {
+  const scratch = document.createElement('canvas'); scratch.width = 2; scratch.height = 2;
+  const sx = scratch.getContext('2d');
+  for (let i = 0; i < 24; i++) drawArchGround(sx, x0, y0, w, h);
+  drawArchGround(ctx, x0, y0, w, h);
+}
+
+// костёр кольца огня — рисунком (ближние) и точкой (дальние)
+export const drawFire = (ctx, f, step) => drawFireSite(ctx, f, step);
+
+// свет мест: костёр, окна, огни (world/locations.js light) — для света в объёме
+export function lightsOf(list) {
+  return list.filter(T => T.light).map(T => ({ ...T.light, id: T.id }));
+}

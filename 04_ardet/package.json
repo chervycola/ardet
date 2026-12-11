@@ -15,7 +15,9 @@
     "test:ulitsa": "node test/ulitsa.mjs",
     "test:potemkin": "node test/potemkin.mjs && node test/architecture.mjs",
     "test:architecture": "node test/architecture.mjs",
-    "test:liaison": "node build.js --liaison && node test/liaison.mjs"
+    "test:liaison": "node build.js --liaison && node test/liaison.mjs",
+    "build:proto3d": "node build.js --proto3d",
+    "test:proto3d": "node build.js --proto3d && node test/proto3d.mjs"
   },
   "repository": {
     "type": "git",
