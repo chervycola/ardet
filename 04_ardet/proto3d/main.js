@@ -11,10 +11,11 @@
 //              пилон с обелиском и стены (рисунок, выдавленный в толщину); клавиша 3 — сравнить с карточками;
 //   вид      — НОЧЬ и КОСТЬ с растром, тепло сплошным пятном; клавиша 2 — растр по взгляду / по экрану / без;
 //   сутки    — солнце и луна из world/sky.js (те же направления теней); клавиша 1 — вечер / ночь / день / утро;
-//   распорядок — фигуры меняют занятие по суткам, ветру и тому, рядом ли странник (life.js); клавиша 7 — ветер:
+//   распорядок — фигуры меняют занятие по суткам, ветру и тому, рядом ли странник (life.js); у W — свой ритм:
+//              каскад, нож на пальце, у огня (от странника не зависит); клавиша 7 — ветер:
 //              как есть / сильный / буря (погода игры: ясно, дождь, песчаная буря — только сила ветра, без самой погоды).
 // Адрес (только для проверки, площадка адресных флагов не пропускает):
-//   ?scene=fire|edge&x=&y=&yaw=&pitch=&phase=&mode=&vol=&ui=0&gale=0|1|2&fov=&wstop=&wstart=&tk= (шаг мира — остановить живое на кадре)
+//   ?scene=fire|edge&x=&y=&yaw=&pitch=&phase=&mode=&vol=&ui=0&gale=0|1|2&fov=&tk= (шаг мира — остановить живое на кадре)
 // ═══════════════════════════════════════
 import './shim.js';
 import * as W from './world.js';
@@ -23,11 +24,11 @@ import { buildAtlas } from './atlas.js';
 import { extrude } from './solid.js';
 import { blueNoise } from './noise.js';
 import { Mesh } from './mesh.js';
-import { fireStatic, fireLive, fireSparks, buildW, makeWSim, stepWSim, jugDrive, jugStopAt, jugStartAt, restOf, buildLog, buildSmallFire, BUILDS, BUILD_K, GROW, SHIFT } from './models.js';
+import { fireStatic, fireLive, fireSparks, buildW, makeWSim, stepWSim, jugDrive, sitOf, balOf, SIT, BAL, buildBonePile, buildLog, buildSmallFire, BUILDS, BUILD_K, GROW, SHIFT } from './models.js';
 import { FIGURES, buildFolk, folkOn, folkYaw, folkStill } from './figures.js';
 import { buildTree, treeFoot, TREE_SMALL } from './trees.js';
 import { buildTrain, buildSteam, buildMachinist, trainPoint, TRAIN_K, TRAIN_CAB, TRAIN_STACK, TRAIN_FEET, buildDumpster, buildDumpsterLive, stepDemon, DUMP_FEET } from './wrecks.js';
-import { timeOf, condOf, pick, folkLife, easeTo, turnTo, workPhase, W_LIFE, W_FAR, demonWind } from './life.js';
+import { timeOf, condOf, folkLife, easeTo, turnTo, workPhase, wMode, demonWind } from './life.js';
 import { createRenderer, shadowMatrices, V3 } from './render.js';
 import { RAISED } from '../src/world/arteries.js';
 import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
@@ -218,13 +219,17 @@ async function loadScene(key, first = false) {
     hidden.add(cf);
     blockers.push({ x: fcx, y: fcy, r: 20 });
     live = { fire: base, core: new Mesh(), hull: new Mesh(), wm: new Mesh(), w: null, sim: makeWSim(), mem: {} };
-    lights.push({ X: base[0], Y: base[1] + 9, Z: base[2], r: 215, k: 1.25, warm: true, breath: 0.26, ph: 0, flicker: 0.1, fire: true });
+    live.light = { X: base[0], Y: base[1] + 9, Z: base[2], r: 215, k: 1.25, warm: true, breath: 0.26, ph: 0, flicker: 0.1, fire: true };
+    lights.push(live.light);
     const lg = loc('firelog'), lc = byId('firelog');
     if (lg && lc) { place(lg.x + 15, lg.y + lg.h - 2, m => buildLog(m)); hidden.add(lc); }
   }
   const jh = loc('jester_home'), jc = byId('jester_home');
   if (jh && live) {
     live.w = at(jh.x + 12, jh.y + 46);
+    // у огня он садится лицом к нему (чуть вполоборота); кости, которые он подкидывает, лежат у его бедра — в мире, не при фигуре
+    { const seat = wSeat(live.w, live.fire, W_YAW); live.turn = seat.turn; live.sim.jug.fire = seat.fire; live.yaw = W_YAW;
+      const bp = at(jh.x + 12 + seat.pile[0], jh.y + 46 + seat.pile[1] / ZS); statics.push().move(bp[0], bp[1], bp[2]).rotY(W_YAW + seat.turn); buildBonePile(statics); statics.pop(); }
     if (jc) hidden.add(jc);
     blockers.push({ x: jh.x + 12, y: jh.y + 46, r: 7 });
     targets.push({ X: live.w[0], Y: live.w[1] + 30, Z: live.w[2], name: '', look: jh.look || '', r: 34 });
@@ -285,19 +290,23 @@ async function loadScene(key, first = false) {
       let da = -Math.PI / 2 - a0; da = Math.atan2(Math.sin(da), Math.cos(da));
       // его костёр поменьше — слева от него (в игре он на том же рисунке, что и W: вместе с карточкой он бы пропал)
       const fp = at(l.x - 16, l.y + 46), wyaw = a0 + Math.sign(da) * Math.min(Math.abs(da), -W_YAW);
-      let df = Math.atan2(fp[0] - p[0], fp[2] - p[2]) - wyaw; df = Math.atan2(Math.sin(df), Math.cos(df));
-      // распорядок — тот же, что у костра в городке: ночью, когда странник поодаль, стоит и смотрит в свой огонь
-      figs.push({ p, yaw: wyaw, l, mem, build: (m, tk, _l, E) => {
-        jugDrive(sim.jug, mem, pick(W_LIFE, condOf(mem, { time: E.time, wind: E.wind, dist: Math.hypot(E.ex - p[0], E.ez - p[2]), tk, farAt: W_FAR }), mem) === 'покой', tk);
-        const head = turnTo(mem, 'head', restOf(sim.jug, tk) > 0.5 ? clamp(df, -0.7, 0.7) : 0, tk, 0.015);
-        stepWSim(sim, tk, head); buildW(m, tk, head, sim);
+      // распорядок — тот же, что у костра в городке, со своим сдвигом круга: каскад, нож на пальце, у своего огня
+      const seat = wSeat(p, fp, wyaw), fl = { X: fp[0], Y: fp[1] + 6, Z: fp[2], r: 120, k: 1.0, warm: true, breath: 0.26, ph: 0.4, flicker: 0.1, fire: true };
+      sim.jug.fire = seat.fire;
+      { const bp = at(l.x + 12 + seat.pile[0], l.y + 46 + seat.pile[1] / ZS); statics.push().move(bp[0], bp[1], bp[2]).rotY(wyaw + seat.turn); buildBonePile(statics); statics.pop(); }
+      figs.push({ p, yaw: 0, l, mem, build: (m, tk, _l, E) => {
+        jugDrive(sim.jug, mem, t => wMode(t, E.time === 'ночь', 0.37), tk);
+        const yaw = wyaw + seat.turn * sitOf(sim.jug);
+        const head = turnTo(mem, 'head', wHeadWant(sim.jug, yaw, Math.atan2(fp[0] - p[0], fp[2] - p[2]), null), tk, 0.015);
+        fl.boost = tossFlare(sim.jug, tk);
+        m.push().rotY(yaw); stepWSim(sim, tk, head); buildW(m, tk, head, sim); m.pop();
       } });
       hidden.add(c); blockers.push({ x: l.x + 12, y: l.y + 46, r: 7 });
       if (l.id === whoId) who = [p[0], p[2]];
       if (T.look) targets.push({ X: p[0], Y: p[1] + 30, Z: p[2], name: '', look: T.look, r: 34 });
       figs.push({ p: fp, yaw: 0, l, build: (m, tk) => buildSmallFire(m, tk) });
       blockers.push({ x: l.x - 16, y: l.y + 46, r: 7 });
-      lights.push({ X: fp[0], Y: fp[1] + 6, Z: fp[2], r: 120, k: 1.0, warm: true, breath: 0.26, ph: 0.4, flicker: 0.1, fire: true });
+      lights.push(fl);
       continue;
     }
     if (!F) continue;                                         // житель общего кроя — ниже, когда встанут выросшие постройки
@@ -480,7 +489,7 @@ async function loadScene(key, first = false) {
   $('p3load').hidden = true;
   caption();
   window.__p3 = { S, wind: W.wind, cards: list.length, failed: atlas.failed, things: all.length, atlasSize: AS, tris: statics.count, ready: false, blockers, targets, center: [CX, CY], figs: figs.length, trees, scene: S.scene, who,
-    life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])] };   // для проверок снаружи (shot.mjs и ходовые)
+    life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug };   // для проверок снаружи (shot.mjs и ходовые)
   S.busy = false;
 }
 
@@ -493,6 +502,30 @@ function resize() {
   const w = Math.ceil(dw / pix), h = Math.ceil(dh / pix), cv = $('p3c');
   cv.style.width = (w * pix / dpr) + 'px'; cv.style.height = (h * pix / dpr) + 'px';
   if (R) R.resize(w, h);
+}
+
+// ── W у огня: куда он садится лицом, где огонь и кости в его осях ──
+// w и fire — места в сцене, yaw0 — как он стоит. Садится так, чтобы огонь был чуть справа от лица (SIT.FACE)
+function wSeat(w, fire, yaw0) {
+  const aF = Math.atan2(fire[0] - w[0], fire[2] - w[2]);
+  let turn = aF + SIT.FACE - yaw0; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+  const y = yaw0 + turn, c = Math.cos(y), sn = Math.sin(y), dx = fire[0] - w[0], dz = fire[2] - w[2];
+  return { turn, fire: [dx * c - dz * sn, fire[1] - w[1], dx * sn + dz * c], pile: [SIT.PILE[0] * c + SIT.PILE[2] * sn, -SIT.PILE[0] * sn + SIT.PILE[2] * c] };   // кости — сдвиг на карте (x, z)
+}
+// куда W поворачивает голову (в осях тела, не дальше 0,7): у огня — к огню, с ножом — к ножу, иначе — к идущему, если он близко
+function wHeadWant(J, yaw, aFire, aWalker) {
+  let a = 0;
+  if (sitOf(J) > 0.5) a = aFire - yaw;
+  else if (balOf(J) > 0.5) a = Math.atan2(BAL.HOME[0], BAL.HOME[2]) * 0.6;
+  else if (aWalker !== null) a = aWalker - yaw;
+  else return 0;
+  return clamp(Math.atan2(Math.sin(a), Math.cos(a)), -0.7, 0.7);
+}
+// огонь вздыхает, когда в него падает кость: множитель его света на полторы секунды
+function tossFlare(J, tk) {
+  if (J.tossAt === null || J.tossAt === undefined) return 1;
+  const u = tk - (J.tossAt + SIT.TOSS_REL + SIT.TOSS_FLY);
+  return u >= 0 && u < 90 ? 1 + 0.22 * (1 - u / 90) * Math.min(1, u / 6) : 1;
 }
 
 // ── свет суток: направление — по тени игры (world/sky.js shadowAt): тень на карте ложится туда же и той же длины ──
@@ -557,17 +590,15 @@ function step(dt) {
   const want = groundY(S.x, S.y) + EYE;
   S.camY += (want - S.camY) * (1 - Math.exp(-dt / 0.085));
   // W стоит как стоит (вполоборота к огню); за идущим поворачивает только голову — немного и не сразу.
-  // Распорядок (life.js): ночью, когда странник поодаль, каскад останавливается — всё ложится в руки, руки вниз,
-  // голова к огню; подошёл — каскад идёт снова
+  // Занят он по своему ритму (life.js wMode): каскад, нож на пальце, у огня; от того, рядом ли странник, это не зависит
   if (live && live.w) {
-    const ex = S.x - CX, ez = (S.y - CY) * ZS, dist = Math.hypot(ex - live.w[0], ez - live.w[2]), tkN = TK !== null ? TK : S.t * 60, first = live.mem.tkJ === undefined;
-    jugDrive(live.sim.jug, live.mem, pick(W_LIFE, condOf(live.mem, { time: skyLight().time, wind: W.wind.s, dist, tk: tkN, farAt: W_FAR }), live.mem) === 'покой', tkN);
-    // ?wstop=&wstart= — только для проверки: остановить и пустить каскад на заданных шагах (снять переход по кадрам)
-    if (first && Q.get('wstop') !== null) { live.sim.jug.stop = jugStopAt(qn('wstop', 0)); live.sim.jug.start = Q.get('wstart') !== null ? jugStartAt(live.sim.jug.stop, qn('wstart', 0)) : null; }
-    const still = restOf(live.sim.jug, tkN) > 0.5;
-    let d = (still ? Math.atan2(live.fire[0] - live.w[0], live.fire[2] - live.w[2]) : Math.atan2(ex - live.w[0], ez - live.w[2])) - W_YAW; d = Math.atan2(Math.sin(d), Math.cos(d));
-    const want = still || dist < 420 ? clamp(d, -0.7, 0.7) : 0;
+    const ex = S.x - CX, ez = (S.y - CY) * ZS, tkN = TK !== null ? TK : S.t * 60, first = live.mem.tkJ === undefined, night = skyLight().time === 'ночь', J = live.sim.jug;
+    jugDrive(J, live.mem, t => wMode(t, night), tkN);
+    live.yaw = W_YAW + live.turn * sitOf(J);                                            // садясь, поворачивается к огню
+    const near = Math.hypot(ex - live.w[0], ez - live.w[2]) < 420 ? Math.atan2(ex - live.w[0], ez - live.w[2]) : null;
+    const want = wHeadWant(J, live.yaw, Math.atan2(live.fire[0] - live.w[0], live.fire[2] - live.w[2]), near);
     S.wHead = first ? want : S.wHead + clamp(want - S.wHead, -0.9 * dt, 0.9 * dt);
+    live.light.boost = tossFlare(J, tkN);
   }
   focus();
 }
@@ -708,7 +739,7 @@ function draw() {
       R.setSparks(new Float32Array(sp4));
       if (live.w) {
         stepWSim(live.sim, tk, S.wHead);                 // что на W висит — докачивается до этого шага (phys.js)
-        live.wm.clear().move(live.w[0], live.w[1], live.w[2]).rotY(W_YAW); buildW(live.wm, tk, S.wHead, live.sim); R.setModel('w', live.wm.out(), { dynamic: true });
+        live.wm.clear().move(live.w[0], live.w[1], live.w[2]).rotY(live.yaw); buildW(live.wm, tk, S.wHead, live.sim); R.setModel('w', live.wm.out(), { dynamic: true });
       }
     } else {
       for (const key of ['fire-core', 'fire-hull', 'w']) if (R.models.get(key)) R.setModel(key, EMPTY, { dynamic: true });
@@ -722,7 +753,7 @@ function draw() {
   near.forEach(({ L }, i) => {
     const br = L.fire ? 1 - L.breath * (1 - breathAt(tk, L.ph)) - L.flicker * 0.25 * Math.sin(tk * 0.31) * Math.sin(tk * 0.117)
       : 1 - L.breath * (0.5 + 0.5 * Math.sin((tk / 360 + L.ph) * Math.PI * 2)) - L.flicker * 0.3 * Math.sin(tk * 0.15 + i * 2.3);
-    lightBuf.set([L.X, L.Y, L.Z, L.r], i * 4); lightK[i] = L.k * br * (sky.night ? 1.25 : 0.4 + 0.5 * (1 - sky.sun));
+    lightBuf.set([L.X, L.Y, L.Z, L.r], i * 4); lightK[i] = L.k * br * (L.boost || 1) * (sky.night ? 1.25 : 0.4 + 0.5 * (1 - sky.sun));
   });
   R.frame({
     eye, right, up, fwd, tanX, tanY, near: NEAR, far: FAR,

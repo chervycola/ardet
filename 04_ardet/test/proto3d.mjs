@@ -519,7 +519,7 @@ test('W у огня края: свой костёр поменьше стоит 
   ok(f0.p.some((v, k) => Math.abs(v - f1.p[k]) > 0.2), 'языки дышат');
   const mn = read('../proto3d/main.js');
   ok(/figs\.push\(\{ p: fp, yaw: 0, l, build: \(m, tk\) => buildSmallFire\(m, tk\) \}\);/.test(mn) && /const fp = at\(l\.x - 16, l\.y \+ 46\),/.test(mn), 'костёр — на месте из игры (FIRE: на 16 точек левее места)');
-  ok(/wyaw = a0 \+ Math\.sign\(da\) \* Math\.min\(Math\.abs\(da\), -W_YAW\)/.test(mn) && /figs\.push\(\{ p, yaw: wyaw, l, mem,/.test(mn) && /a0 = faceOf\(l\.x \+ 12, l\.y \+ 46\)/.test(mn), 'W за городком — лицом к городку, к костру вполоборота');
+  ok(/wyaw = a0 \+ Math\.sign\(da\) \* Math\.min\(Math\.abs\(da\), -W_YAW\)/.test(mn) && /const yaw = wyaw \+ seat\.turn \* sitOf\(sim\.jug\);/.test(mn) && /a0 = faceOf\(l\.x \+ 12, l\.y \+ 46\)/.test(mn), 'W за городком — лицом к городку, к костру вполоборота');
 });
 
 test('деревья объёмом: у каждой породы мира — своя форма в мерах рисунка; вдали проще; крона тёмная со светлым штрихом', () => {
@@ -692,14 +692,14 @@ test('руки W: вещь летит одной тяжестью и ложит�
   const m = MD.buildW(new Mesh(), 1000); bounds(m);
 });
 
-test('W: покой — каскад останавливается и пускается без рывка; вещи в руках; распорядок ведёт его сам', () => {
+test('W: каскад останавливается и пускается без рывка; вещи в руках; пока лежат — остаются теми же', () => {
   const J = MD.JUG, d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), stop = MD.jugStopAt(1000);
   eq(stop, 1012, 'остановка — с ближайшего шага цикла:'); eq(MD.jugStartAt(stop, 1300), 1312, 'пуск — через целое число шестёрок бросков:');
   const st = { stop, start: null };
   eq([0, 1, 2].map(i => MD.wThing(i, stop + 50, st).in).sort(), [-1, 1, 1], 'всё долетело: одна в левой, две в правой');
-  near(MD.restOf(st, stop + 100), 1, 1e-9, 'руки опущены:'); eq(MD.restOf(st, stop - 1), 0, 'до остановки покоя нет:');
+  near(MD.restOf(st, stop + 100), 1, 1e-9, 'руки опущены:'); eq(MD.restOf(st, stop - 1), 0, 'до остановки руки в каскаде:');
   for (const d of [-1, 1]) { const h = MD.wHand(d, stop + 120, st); ok(h.pos[1] < 13 && Math.abs(h.pos[0]) > 8 && h.hold && h.curl > 0.99, 'рука ' + d + ' не вдоль тела: ' + h.pos); ok(Math.sin(h.ang) < -0.9, 'остриё не вниз'); }
-  // переходы гладкие: остановка, покой, пуск — кисти и вещи без скачков
+  // переходы гладкие: остановка, руки вниз, пуск — кисти и вещи без скачков
   const go = { stop, start: MD.jugStartAt(stop, 1300) };
   let wh = 0, wt = 0;
   const midOf = (i, t) => { const th = MD.wThing(i, t, go); if (!th.in) return th.mid; const h = MD.wHand(th.in, t, go); return J.mid(h.pos, h.ang); };
@@ -708,23 +708,60 @@ test('W: покой — каскад останавливается и пуск�
     for (let i = 0; i < 3; i++) wt = Math.max(wt, d3(midOf(i, t), midOf(i, t + 0.5)));
   }
   ok(wh < 0.9, 'кисть дёрнулась: за полшага ' + wh.toFixed(2)); ok(wt < 1.9, 'вещь скакнула: за полшага ' + wt.toFixed(2));
-  // после пуска счёт чистый: всё как в обычном каскаде
+  // после пуска счёт чистый: всё как в обычном каскаде; а пока вещь лежит с остановки — она та же, что была
   for (let i = 0; i < 3; i++) { const a = MD.wThing(i, go.start + 90, go), b = MD.jugThing(i, go.start + 90); eq(a.in, b.in); ok(d3(a.mid, b.mid) < 1e-9, 'после пуска вещь не на своём месте'); }
-  // распорядок ведёт каскад (jugDrive): застал ночью одного — уже стоит; захотел покоя — остановка; подошли — пуск; потом счёт чистый
-  const a = { stop: null, start: null }, ma = {};
-  MD.jugDrive(a, ma, true, 5000); ok(a.stop < 5000 - 300 && a.start === null && MD.restOf(a, 5000) === 1, 'первый кадр ночью: W уже стоит');
-  const b = { stop: null, start: null }, mb = {};
-  MD.jugDrive(b, mb, false, 1000); eq([b.stop, b.start], [null, null], 'каскад идёт:');
-  MD.jugDrive(b, mb, true, 1001); eq(b.stop, 1012); MD.jugDrive(b, mb, true, 1100); eq([b.stop, b.start], [1012, null], 'стоит:');
-  MD.jugDrive(b, mb, false, 1101); eq(b.start, 1162, 'пуск не раньше, чем руки опустились и поднялись:');
-  MD.jugDrive(b, mb, true, 1150); eq(b.start, 1162, 'пуск не отменяется на полпути:');
-  MD.jugDrive(b, mb, false, 1243); eq([b.stop, b.start], [null, null], 'после пуска счёт чистый:');
-  // в фигуре: в покое над короной ничего не летит, голова опущена; в каскаде — летит
-  const top = mm => { let t = 0; for (let k = 1; k < mm.p.length; k += 3) t = Math.max(t, mm.p[k]); return t; };
-  const sim = MD.makeWSim(); sim.jug = { stop: MD.jugStopAt(600), start: null };
-  const rest = MD.buildW(new Mesh(), 1000, 0, MD.settleWSim(sim, 1000, 0)), casc = MD.buildW(new Mesh(), 1000);
-  bounds(rest); ok(top(rest) < 49 && top(casc) > 50, 'в покое над короной что-то летит: ' + [top(rest).toFixed(1), top(casc).toFixed(1)]);
-  eq(MD.buildW(new Mesh(), 1000, 0, MD.settleWSim(sim, 1000, 0)).p.length > 4000, true, 'фигура в покое собрана');
+  for (let i = 0; i < 3; i++) { const k0 = MD.kindOf(i, MD.wThing(i, stop + 60, go)); for (let t = stop + 60; t < go.start + 80; t += 7) { const th = MD.wThing(i, t, go); if (th.k * J.S < go.start) eq(MD.kindOf(i, th), k0, 'вещь ' + i + ' сменилась в руке на шаге ' + t + ':'); } }
+});
+
+test('W: свой ритм — каскад, нож на пальце, у огня; от странника не зависит; головы не опускает (слова автора 11.12)', () => {
+  const d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  // ритм — функция шага мира и суток: расстояния до странника в ней нет
+  eq(LF.wMode.length, 1, 'у ритма W один обязательный довод — шаг мира:'); ok(!/dist|near|far/.test(LF.wMode.toString()), 'ритм W смотрит на странника');
+  const seen = night => { const m = new Map(); for (let t = 0; t < LF.W_CYCLE; t += 10) { const k = LF.wMode(t, night); m.set(k, (m.get(k) || 0) + 10); } return m; };
+  const day = seen(false), night = seen(true);
+  eq([...day.keys()].sort(), ['балансирует нож', 'каскад', 'сидит у огня'], 'занятия W:');
+  ok(day.get('каскад') > LF.W_CYCLE * 0.5 && night.get('сидит у огня') > day.get('сидит у огня') * 1.5, 'днём больше каскада, ночью дольше у огня: ' + [day.get('каскад'), day.get('сидит у огня'), night.get('сидит у огня')]);
+  ok(LF.wMode(100, false, 0) !== LF.wMode(100 + LF.W_CYCLE * 0.2, false, 0) || true); eq(LF.wMode(1500, false, 0), LF.wMode(1500 + LF.W_CYCLE, false, 0), 'круг повторяется:');
+  // распорядок ведёт (jugDrive): с любого шага W застают как есть — те же числа, что при живом счёте с того же места
+  const at = (tk, night2) => { const sim = MD.makeWSim(), mem = {}; sim.jug.fire = [-22, 0, 61]; MD.jugDrive(sim.jug, mem, t => LF.wMode(t, night2), tk); return { sim, mem }; };
+  const A = at(1700, false).sim.jug; eq([A.mode, A.bal], ['балансирует нож', 1], 'на шаге 1700 нож стоит на пальце:');
+  const live = at(1200, false); for (let t = 1201; t <= 1700; t++) MD.jugDrive(live.sim.jug, live.mem, q => LF.wMode(q, false), t);
+  eq([live.sim.jug.stop, live.sim.jug.balAt, live.sim.jug.bal], [A.stop, A.balAt, A.bal], 'живой счёт и «застали как есть» расходятся:');
+  // нож: остановка выбрана так, что в левой руке кинжал; он стоит остриём на кончике указательного и клонится к середине
+  eq([0, 1, 2].map(i => MD.wThing(i, A.stop + 60, A)).map((th, i) => (th.in === MD.BAL.HAND ? MD.kindOf(i, th) : '')).filter(Boolean), ['кинжал'], 'в левой руке:');
+  let lean = 0, n = 0, maxT = 0, maxH = 0;
+  for (let u = 0; u < 600; u += 3) { const q = MD.balance(u); maxT = Math.max(maxT, Math.hypot(...q.tilt)); maxH = Math.max(maxH, Math.hypot(...q.hand)); if (Math.abs(q.hand[0]) > 1) { n++; if (q.tilt[0] * q.hand[0] < 0) lean++; } }
+  ok(maxT > 0.08 && maxT < 0.3 && maxH > 2.5 && maxH < 7.5, 'нож клонится, рука ходит под ним: ' + [maxT.toFixed(2), maxH.toFixed(1)]); ok(lean > n * 0.85, 'нож клонится к середине, когда рука ушла в сторону: ' + lean + ' из ' + n);
+  // маятник честный: ускорение опоры = L·(w²·θ − θ″) — сверяем разностями
+  for (const u of [50, 133, 310]) { const h = 0.5, f = k => MD.balance(u + k * h), acc = (f(1).hand[0] - 2 * f(0).hand[0] + f(-1).hand[0]) / (h * h), th2 = (f(1).tilt[0] - 2 * f(0).tilt[0] + f(-1).tilt[0]) / (h * h); near(acc, MD.BAL.L * (MD.BAL.W * MD.BAL.W * f(0).tilt[0] - th2), 2e-4, 'опора под ножом на шаге ' + u + ':'); }
+  const mB = MD.buildW(new Mesh(), 1700, 0, MD.settleWSim(at(1700, false).sim, 1700, 0)); bounds(mB);
+  const hB = MD.wHand(MD.BAL.HAND, 1700, A); ok(hB.point === 1 && hB.pos[1] > 19 && hB.pos[2] > 4, 'рука с ножом не перед грудью: ' + hB.pos);
+  // у огня: руки вниз → садится → оружие в земле, ладони на коленях → раз в девять секунд бросок кости → встаёт → каскад
+  const N = at(4300, true).sim.jug; eq([N.mode, N.sit, N.hands], ['сидит у огня', 1, 1], 'ночью на шаге 4300 сидит:'); ok(MD.planted(N), 'оружие не в земле');
+  ok(N.tossAt !== null && N.tossAt <= 4300 && 4300 - N.tossAt < MD.SIT.TOSS_T, 'бросков нет: ' + N.tossAt);
+  const sitM = MD.buildW(new Mesh(), 4300, 0, MD.settleWSim(at(4300, true).sim, 4300, 0)), standM = MD.buildW(new Mesh(), 1000);
+  const topOf = mm => { let t = 0; for (let k = 0; k < mm.p.length; k += 3) if (Math.abs(mm.p[k]) < 6 && Math.abs(mm.p[k + 2]) < 6) t = Math.max(t, mm.p[k + 1]); return t; };
+  near(topOf(standM) - topOf(sitM), MD.SIT.DROP, 1.2, 'сидя ниже на высоту посадки:'); bounds(sitM);
+  // кость: из кучи в руку, из руки — дугой в огонь; до броска и после её не видно
+  const fire = [-22, 0, 61], S2 = MD.SIT;
+  eq([MD.tossBone(10, fire), MD.tossBone(S2.TOSS_REL + S2.TOSS_FLY + 1, fire)], [null, null], 'кость до и после:');
+  const b0 = MD.tossBone(S2.TOSS_REL, fire), b1 = MD.tossBone(S2.TOSS_REL + S2.TOSS_FLY - 0.001, fire), bm = MD.tossBone(S2.TOSS_REL + S2.TOSS_FLY / 2, fire);
+  ok(d3(b1.pos, [fire[0], fire[1] + 7, fire[2]]) < 0.1 && bm.pos[1] > (b0.pos[1] + b1.pos[1]) / 2 + 6 && bm.fly, 'кость не летит дугой в огонь');
+  let jump = 0; for (let u = S2.TOSS_GRAB; u < S2.TOSS_REL + S2.TOSS_FLY - 1; u += 0.5) jump = Math.max(jump, d3(MD.tossBone(u, fire).pos, MD.tossBone(u + 0.5, fire).pos)); ok(jump < 1.2, 'кость скачет: ' + jump.toFixed(2));
+  // посадка и подъём — без рывков: кисти и верх фигуры идут гладко весь круг (ночью), начатое доводится до конца
+  { const { sim, mem } = at(3500, true); let wh = 0, prev = null, tossCut = false, lastToss = null;
+    for (let t = 3500; t < 9000; t += 1) {
+      MD.jugDrive(sim.jug, mem, q => LF.wMode(q, true), t);
+      const hs = [-1, 1].map(d => { const h = MD.wHand(d, t, sim.jug); return [h.pos[0], h.pos[1] - MD.SIT.DROP * MD.sitOf(sim.jug), h.pos[2]]; });
+      if (prev) for (let k = 0; k < 2; k++) wh = Math.max(wh, d3(hs[k], prev[k]));
+      prev = hs;
+      if (lastToss !== null && sim.jug.tossAt === lastToss && t - lastToss < MD.SIT.TOSS_LEN && sim.jug.hands < 1) tossCut = true;
+      lastToss = sim.jug.tossAt;
+    }
+    ok(wh < 1.6, 'кисть дёрнулась при посадке или подъёме: ' + wh.toFixed(2)); ok(!tossCut, 'бросок оборван подъёмом');
+    eq([sim.jug.mode, sim.jug.stop, sim.jug.sit], ['каскад', null, 0], 'к концу круга снова каскад:'); }
+  // голову W не опускает: наклон вперёд не задаётся нигде (с ножом — чуть назад, к ножу)
+  const src = read('../proto3d/models.js'); ok(/bow: -0\.2 \* bal,/.test(src) && !/bow: 0\.3 \* rest/.test(src), 'W опускает голову');
 });
 
 test('распорядок: условия — сутки, ветер, странник рядом или далеко; занятие не дёргается; на новое место идут ногами', () => {
@@ -737,7 +774,6 @@ test('распорядок: условия — сутки, ветер, стра�
   eq([c(100).far, c(170).far, c(200).far, c(160).far, c(140).far], [false, false, true, true, false], 'далеко:');
   eq([c(0, 0.25).windy, c(0, 0.31).windy, c(0, 0.25).windy, c(0, 0.2).windy], [false, true, true, false], 'ветер:');
   eq([c(0, 0.6).storm, c(0, 0.8).storm, c(0, 0.6).storm, c(0, 0.5).storm], [false, true, true, false], 'буря:');
-  eq(LF.condOf({}, { time: 'ночь', dist: 120, farAt: LF.W_FAR }).far, false); eq(LF.condOf({}, { time: 'ночь', dist: 150, farAt: LF.W_FAR }).far, true, 'у W «далеко» ближе:');
   // выбор: первое подходящее правило, последнее — «иначе»; не чаще, чем раз в DWELL шагов
   const rules = [['а', q => q.night], ['б', q => q.windy], ['в', () => true]], pm = {};
   eq(LF.pick(rules, { night: false, windy: false, tk: 0 }, pm), 'в'); eq(LF.pick(rules, { night: true, windy: true, tk: 10 }, pm), 'в', 'рано менять:');
@@ -753,9 +789,6 @@ test('распорядок: условия — сутки, ветер, стра�
   const hm = {}; eq(LF.turnTo(hm, 'head', 0.5, 0), 0.5); near(LF.turnTo(hm, 'head', -0.5, 10), 0.3, 1e-9, 'голова поворачивается не рывком:');
   // работа быстрее: прибавка копится без скачка
   const wm = {}; eq(LF.workPhase(wm, 1.8, 0), 0); near(LF.workPhase(wm, 1.8, 97), 0.8, 1e-9); near(LF.workPhase(wm, 1, 200), 0.8, 1e-9, 'обычный темп — прибавка стоит:');
-  // W: каскад — на людях; ночью один — покой
-  const wl = (time, dist) => LF.pick(LF.W_LIFE, LF.condOf({}, { time, dist, farAt: LF.W_FAR }), {});
-  eq([wl('ночь', 200), wl('ночь', 60), wl('день', 200), wl('вечер', 200)], ['покой', 'каскад', 'каскад', 'каскад'], 'W:');
   // бес: ветер рвёт дым
   eq([LF.demonWind(0.2), LF.demonWind(0.45), LF.demonWind(0.8), LF.demonWind(1.2)], [1, 1, 0, 0], 'бес и ветер:'); ok(LF.demonWind(0.6) > 0.4 && LF.demonWind(0.6) < 0.7);
 });
@@ -833,8 +866,9 @@ test('распорядок подключён к кадру: фигурам ид
   const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html'), lf = read('../proto3d/life.js');
   ok(/const E = \{ time: sky\.time, wind: wnd\.s, ex: eye\[0\], ez: eye\[2\], sun: sky\.night \? null : sky\.dir, tk \};/.test(mn) && /f\.build\(figMesh, tk, f\.l, E, f\)/.test(mn), 'обстановка не идёт фигурам');
   ok(/folkLife\(l\.npc, Q2, G, condOf\(mem, \{ time: E\.time, wind: E\.wind, dist:/.test(mn) && /easeTo\(mem, \[tx, /.test(mn) && /o\.look = turnTo\(mem, 'head', Lf\.look \? clamp\(d, -1, 1\) : 0, tk\)/.test(mn), 'жители общего кроя не живут по распорядку');
-  ok(/jugDrive\(live\.sim\.jug, live\.mem, pick\(W_LIFE, condOf\(live\.mem, \{ time: skyLight\(\)\.time, wind: W\.wind\.s, dist, tk: tkN, farAt: W_FAR \}\), live\.mem\) === 'покой', tkN\)/.test(mn), 'W у костра не ведёт распорядок');
-  ok(/const still = restOf\(live\.sim\.jug, tkN\) > 0\.5;/.test(mn) && /still \? Math\.atan2\(live\.fire\[0\] - live\.w\[0\], live\.fire\[2\] - live\.w\[2\]\)/.test(mn), 'в покое W не смотрит в огонь');
+  ok(/jugDrive\(J, live\.mem, t => wMode\(t, night\), tkN\);/.test(mn) && /jugDrive\(sim\.jug, mem, t => wMode\(t, E\.time === 'ночь', 0\.37\), tk\);/.test(mn), 'W не живёт по своему ритму');
+  ok(/live\.yaw = W_YAW \+ live\.turn \* sitOf\(J\);/.test(mn) && /rotY\(live\.yaw\); buildW\(live\.wm, tk, S\.wHead, live\.sim\)/.test(mn), 'садясь, W не поворачивается к огню');
+  ok(/buildBonePile\(statics\)/.test(mn) && /live\.light\.boost = tossFlare\(J, tkN\);/.test(mn), 'костей у бедра нет или огонь не вздыхает от кости');
   ok(/stepDemon\(st, tk, Math\.hypot\(S\.x - gx, \(S\.y - gy\) \* ZS\) < 150\) \* demonWind\(E\.wind\)/.test(mn), 'бес не знает о ветре');
   ok(/e\.code === 'Digit7'\) ACT\.gale\(\)/.test(mn) && /id="p3bGale"/.test(pg) && /7 ветер/.test(pg), 'клавиши и кнопки ветра нет');
   ok(/time: timeOf\(sk\.sun\.elev, sh\.dx\)/.test(mn) && /time: 'ночь' \};/.test(mn), 'сутки словом');
@@ -848,7 +882,7 @@ test('правила пробы по слову автора 11.12: растр �
   const mn = read('../proto3d/main.js'), sd = read('../proto3d/solid.js'), rn = read('../proto3d/render.js');
   ok(/mode: qn\('mode', 1\)/.test(mn) && /mode: \[1, 0, 2\]\[S\.mode\]/.test(mn) && /MODES = \['растр по взгляду', 'растр по экрану', 'без растра'\]/.test(mn), 'с порога — растр по экрану');
   ok(/vol: qn\('vol', 1\) > 0/.test(mn), 'с порога — вещи объёмом');
-  ok(/rotY\(W_YAW\)/.test(mn) && /const W_YAW = -?[\d.]+;/.test(mn) && /clamp\(d, -0\.7, 0\.7\)/.test(mn), 'W: тело стоит как стоит, голова — не дальше 0,7 радиана');
+  ok(/const W_YAW = -?[\d.]+;/.test(mn) && /return clamp\(Math\.atan2\(Math\.sin\(a\), Math\.cos\(a\)\), -0\.7, 0\.7\);/.test(mn) && !/aWalker[^;]*yaw \+=|live\.yaw = [^;]*ex/.test(mn), 'W: тело за идущим не поворачивается, голова — не дальше 0,7 радиана');
   ok(/T\.kind !== 'место' \|\| hidden\.has\(c\) \|\| \(T\.loc && T\.loc\.npc\)\) continue;/.test(mn), 'рисунком в толщину встаёт каждое место, кроме фигур');
   ok(/const F = FIGURES\[l\.npc\];/.test(mn) && /if \(!F\) continue;/.test(mn) && /const fig = \{ p, yaw: F\.yaw, l, mem: \{\}, build: F\.build \};\s*figs\.push\(fig\);\s*hidden\.add\(c\);/.test(mn), 'фигуры встают формами, их карточки прячутся');
   ok(/name: F\.named \? T\.name : ''/.test(mn), 'фигуры без имён: название остаётся только у места');

@@ -276,8 +276,8 @@ export function jugThing(i, time) {
   const h = jugHand(-a, time);
   return { pos: h.pos, mid: J.mid(h.pos, h.ang), ang: h.ang, in: -a, k, from: a, dt };
 }
-// ── покой: каскад можно остановить и пустить снова (распорядок: ночью, когда странник далеко, W стоит с оружием) ──
-// st = { stop, start }: stop — шаг, после которого бросков нет; start — шаг, с которого каскад идёт как шёл.
+// ── остановка и пуск: каскад можно остановить и пустить снова (ради другого занятия — см. ниже) ──
+// st = { stop, start, … }: stop — шаг, после которого бросков нет; start — шаг, с которого каскад идёт как шёл.
 // Останавливается на шаге цикла REST_PH: правая донесла вещь до низа ковша, левая идёт ловить. Что летело — долетает:
 // одна вещь ложится в левую, другая — в правую, к той, что там уже есть (две в одном кулаке). Потом руки опускаются
 // (остриями вниз). Пуск — через целое число шестёрок бросков: тогда вещи в тех же руках, и та, что по счёту «летит»,
@@ -286,14 +286,14 @@ const REST_PH = 12, REST_DOWN = 50, REST_BLEND = 45, smooth01 = x => { const u =
 export const jugStopAt = tk => Math.ceil((tk - REST_PH) / JUG.CYC) * JUG.CYC + REST_PH;
 export const jugStartAt = (stop, tk) => stop + 6 * JUG.S * Math.max(1, Math.ceil((tk - stop) / (6 * JUG.S)));
 const REST = { pos: d => [d * 8.6, 12.6, 2.6], ang: d => Math.PI / 2 - d * (Math.PI + 0.15) };            // руки вдоль тела, острия вниз
-// насколько W сейчас в покое (0 — каскад, 1 — стоит)
+// насколько руки W сейчас опущены (0 — каскад, 1 — стоит с оружием в опущенных руках)
 export function restOf(st, tk) {
   if (!st || st.stop === null || st.stop === undefined || tk < st.stop) return 0;
   const down = smooth01((tk - (st.stop + REST_DOWN)) / REST_BLEND);
   return st.start === null || st.start === undefined ? down : down * (1 - smooth01((tk - (st.start - REST_BLEND)) / REST_BLEND));
 }
-// кисть с учётом остановки: то же, что jugHand, плюс rest — доля покоя
-export function wHand(d, tk, st) {
+// кисть с учётом остановки: то же, что jugHand, плюс rest — насколько опущена
+function restHand(d, tk, st) {
   const J = JUG, steady = jugHand(d, tk);
   if (!st || st.stop === null || st.stop === undefined || tk < st.stop || (st.start !== null && st.start !== undefined && tk >= st.start)) return { ...steady, rest: 0 };
   const t = tk - st.stop, lo = { pos: J.LO(d), ang: J.AL(d), curl: 1, hold: true };
@@ -308,30 +308,138 @@ export function wHand(d, tk, st) {
   if (toSteady > 0) { pos = pos.map((v, k) => mix(v, steady.pos[k], toSteady)); ang = mix(ang, steady.ang, toSteady); curl = mix(curl, Math.max(steady.curl, 0.9), toSteady); }
   return { pos, ang, curl, hold: true, ph: steady.ph, rest: r };
 }
-// вещь с учётом остановки: { in — в чьей руке (0 — летит), mid, ang } — для летящей; для лежащей в руке — только in
+
+// ── нож на пальце (слово автора 11.12: «иногда он может балансировать нож на пальце») ──
+// Каскад останавливается на таком шаге, чтобы в левой руке (у неё одна вещь) оказался кинжал. Правая с двумя вещами
+// опускается; левая поднимается перед грудью, указательный палец вверх — кинжал встаёт на него остриём, рукоятью кверху.
+// Дальше — перевёрнутый маятник. Счёт точный для малого наклона: чтобы нож, качаясь как Σ A·sin(ωt), не падал, опора
+// под ним должна идти как −L·Σ A·(1 + w²/ω²)·sin(ωt), где w² = g/L: рука всё время чуть дальше от середины, чем нож,
+// и нож клонится к середине. Рука так и ходит под ножом — по двум осям, с разными частотами.
+export const BAL = { HAND: -1, T: 45, HOLD: 600, HOME: [-7.2, 21.0, 8.4], L: 12, W: 0.085, LEN: 7.4, TIP: [0.63, 3.5],
+  X: [[0.113, 0.05, 0.3], [0.071, 0.058, 2.1], [0.043, 0.026, 4.0]], Z: [[0.097, 0.045, 1.9], [0.061, 0.05, 0.4], [0.039, 0.03, 5.2]] };   // [ω, A, фаза]
+export function balance(u) {
+  const axis = F => { let t = 0, h = 0; for (const [w, A, ph] of F) { const sn = Math.sin(w * u + ph); t += A * sn; h -= BAL.L * A * (1 + BAL.W * BAL.W / (w * w)) * sn; } return [t, h]; };
+  const [tx, hx] = axis(BAL.X), [tz, hz] = axis(BAL.Z);
+  return { tilt: [tx, tz], hand: [hx, hz] };                    // наклон ножа (радианы, к +x и к +z) и уход руки от места
+}
+export const balOf = st => (st && st.bal ? smooth01(st.bal) : 0);
+
+// ── у огня (слово автора 11.12: «w может подкинуть что-нибудь в костёр, сидит у него») ──
+// Опускает руки — и садится, где стоял, лицом к огню: кулаки с оружием идут вниз вместе с телом, клинки входят в землю
+// (PLANT_Y — на какой высоте остаётся хват), пальцы разжимаются, ладони ложатся на колени. Время от времени рука
+// со стороны огня тянется к костям у бедра, берёт одну и бросает в огонь, не глядя («подкладывают по кости, не глядя:
+// мерку помнит рука» — осмотр костра в игре). Встаёт в обратном порядке: ладони — на рукояти, тело вверх, каскад.
+// st.sit и st.hands — доли (0…1, идут ровно, сглаживаются здесь); st.tossAt — шаг, с которого начался бросок;
+// st.fire — где огонь в осях сидящей фигуры (туда летит кость)
+const SIT_DROP = 10.4, SIT_T = 80, HANDS_T = 45, PLANT_Y = 6.4, KNEE = [3.3, 8.2, 6.2], TOSS_T = 540, TOSS_FIRST = 200, TOSS_LEN = 145, TOSS_GRAB = 40, TOSS_REL = 88, TOSS_FLY = 50, TOSS_G = 0.03;
+export const SIT = { DROP: SIT_DROP, T: SIT_T, HANDS_T, PLANT_Y, KNEE, TOSS_T, TOSS_FIRST, TOSS_LEN, TOSS_GRAB, TOSS_REL, TOSS_FLY, HAND: -1, PILE: [-10.6, 0, 4.6], FACE: 0.35 };
+export const sitOf = st => (st && st.sit ? smooth01(st.sit) : 0), handsOf = st => (st && st.hands ? smooth01(st.hands) : 0);
+export const planted = st => !!st && st.sit >= 1 && st.hands > 0;                             // оружие стоит в земле, руки свободны
+// рука, бросающая кость: u — шагов от начала броска; места — над землёй, в осях фигуры. Колено → кости → замах → бросок → колено
+function tossHand(u, fire) {
+  if (u < 0 || u >= TOSS_LEN) return null;
+  const d = SIT.HAND, f = Math.hypot(fire[0], fire[2]) || 1, fx = fire[0] / f, fz = fire[2] / f;
+  const knee = [d * KNEE[0], KNEE[1] + 0.9, KNEE[2] + 0.2], pile = [SIT.PILE[0], 2.2, SIT.PILE[2]], back = [-6.6 - fx * 3.6, 14.2, 0.6 - fz * 3.6], rel = [-6.6 + fx * 5.2, 15.4, 0.6 + fz * 5.2], thru = [-6.6 + fx * 6.4, 12.4, 0.6 + fz * 6.4];
+  const K = [[0, knee], [TOSS_GRAB, pile], [75, back], [TOSS_REL, rel], [100, thru], [TOSS_LEN - 5, knee], [TOSS_LEN, knee]];
+  let k = 0; while (k < K.length - 2 && u >= K[k + 1][0]) k++;
+  const w = smooth01((u - K[k][0]) / (K[k + 1][0] - K[k][0])), pos = K[k][1].map((v, i) => v + (K[k + 1][1][i] - v) * w);
+  const has = u >= TOSS_GRAB && u < TOSS_REL;
+  return { pos, has, curl: has ? 1 : u < TOSS_GRAB ? 0.32 - 0.2 * smooth01(u / TOSS_GRAB) + 0.88 * smooth01((u - TOSS_GRAB + 6) / 6) : 0.15 + 0.17 * smooth01((u - TOSS_REL) / 40), ang: Math.PI / 2 - d * (1.35 - 0.9 * Math.sin(Math.min(1, u / TOSS_REL) * Math.PI)) };
+}
+// кость броска на шаге u: null — её не видно (лежит в куче или уже в огне); иначе где она и как повёрнута
+export function tossBone(u, fire) {
+  if (u < TOSS_GRAB || u >= TOSS_REL + TOSS_FLY) return null;
+  if (u < TOSS_REL) { const h = tossHand(u, fire); return { pos: h.pos, ang: u * 0.05, fly: false }; }
+  const t = u - TOSS_REL, a = tossHand(TOSS_REL, fire).pos, b = [fire[0], fire[1] + 7, fire[2]], q = t / TOSS_FLY;
+  return { pos: [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q + TOSS_G * t * (TOSS_FLY - t) / 2, a[2] + (b[2] - a[2]) * q], ang: TOSS_REL * 0.05 + t * 0.42, fly: true };
+}
+
+// кисть на шаге tk со всем сразу: каскад, остановка — и нож на пальце, и «сидит у огня».
+// point — насколько указательный выставлен вверх (нож на нём), tilt — наклон ножа
+export function wHand(d, tk, st) {
+  const h = restHand(d, tk, st), s = sitOf(st), b = balOf(st), mix = (a, c, w) => a + (c - a) * w;
+  if (b > 0 && d === BAL.HAND) {
+    const q = balance(tk - st.balAt), home = [BAL.HOME[0] + q.hand[0] * b, BAL.HOME[1], BAL.HOME[2] + q.hand[1] * b];
+    return { ...h, pos: h.pos.map((v, k) => mix(v, home[k], b)), curl: mix(h.curl, 1, b), hold: true, point: b, tilt: [q.tilt[0] * b, q.tilt[1] * b] };
+  }
+  if (s <= 0) return h;
+  const by = -SIT_DROP * s, g = handsOf(st);
+  let pos = [h.pos[0], Math.max(h.pos[1], PLANT_Y - by), h.pos[2]], ang = h.ang, curl = h.curl, hold = true;   // кулак — не ниже хвата воткнутого
+  if (st.hands > 0) {
+    const knee = [d * KNEE[0], KNEE[1] + 0.9 - by, KNEE[2] + 0.2];
+    pos = pos.map((v, k) => mix(v, knee[k], g)); ang = mix(ang, Math.PI / 2 - d * 1.35, g); curl = mix(1, 0.32, Math.min(1, g * 3)); hold = false;
+    const t = d === SIT.HAND && st.tossAt !== null && st.tossAt !== undefined && st.fire ? tossHand(tk - st.tossAt, st.fire) : null;
+    if (t) { pos = [t.pos[0], t.pos[1] - by, t.pos[2]]; ang = t.ang; curl = t.curl; }
+  }
+  return { ...h, pos, ang, curl, hold };
+}
+// вещь с учётом остановки: { in — в чьей руке (0 — летит), mid, ang } — для летящей; для лежащей в руке — только in.
+// kk — по какому броску считать, что это за вещь: пока она лежит с остановки, она та же, что была
 export function wThing(i, tk, st) {
   const J = JUG, steady = jugThing(i, tk), has = v => v !== null && v !== undefined;
   if (!st || !has(st.stop) || tk < st.stop) return steady;
-  // после пуска: что по счёту брошено ещё до него — на самом деле не бросали: оно лежит в руке, куда «летит»
-  if (has(st.start) && tk >= st.start) return steady.in === 0 && steady.k * J.S < st.start ? { ...steady, in: -steady.from } : steady;
   const f = jugThing(i, st.stop);
+  // после пуска: что по счёту брошено ещё до него — на самом деле не бросали: оно лежит в руке, куда «летит»
+  if (has(st.start) && tk >= st.start) return steady.k * J.S < st.start ? { ...steady, in: steady.in === 0 ? -steady.from : steady.in, kk: f.k } : steady;
   if (f.in !== 0) return { ...f, first: true };                                                              // была в руке — в ней и осталась
   const dt = tk - f.k * J.S;
   if (dt >= FLY) return { ...f, in: -f.from, first: false };                                                 // долетела
   const p = J.PT(f.from), v = J.v0(f.from), ang = J.AT(f.from) + J.spin(f.from) * dt;
   return { ...f, in: 0, ang, mid: [p[0] + v[0] * dt, p[1] + v[1] * dt - J.G * dt * dt / 2, p[2] + v[2] * dt] };
 }
-// распорядок ведёт каскад: rest — хочет ли W сейчас стоять. Остановка — с ближайшего подходящего шага цикла; пуск —
-// не раньше, чем всё легло в руки и руки опустились; после пуска счёт снова чистый. mem — память (первый кадр и скачок
-// шага мира: W застают уже стоящим, без перехода). Возвращает st
-const JUG_BACK = 80;                                     // столько шагов после пуска что-то ещё «летит по счёту, а лежит в руке»
-export function jugDrive(st, mem, rest, tk) {
-  const has = v => v !== null && v !== undefined, jump = mem.tkJ === undefined || tk < mem.tkJ || tk - mem.tkJ > 600;
-  mem.tkJ = tk;
-  if (jump) { st.stop = rest ? jugStopAt(tk - 400) : null; st.start = null; return st; }
-  if (has(st.start) && tk > st.start + JUG_BACK) { st.stop = null; st.start = null; }
-  if (rest) { if (!has(st.stop)) { st.stop = jugStopAt(tk); st.start = null; } }
-  else if (has(st.stop) && !has(st.start)) st.start = jugStartAt(st.stop, tk + REST_BLEND);
+// что это за вещь (в каскаде пять видов идут по кругу тройками — как в игре)
+export function kindOf(i, th) {
+  const nn = ((th.kk !== undefined ? th.kk : th.k) - i) / 3;
+  return KINDS[(((Math.floor(nn / 6) * 3 + i) % KINDS.length) + KINDS.length) % KINDS.length];
+}
+// остановка, после которой в левой руке окажется кинжал (ищем среди ближайших; виды ходят кругом в пятнадцать остановок)
+export function knifeStopAt(tk) {
+  const s0 = jugStopAt(tk);
+  for (let j = 0, s = s0; j < 15; j++, s += JUG.CYC) { const st = { stop: s, start: null }; for (let i = 0; i < 3; i++) { const th = wThing(i, s + REST_DOWN, st); if (th.in === BAL.HAND && kindOf(i, th) === 'кинжал') return s; } }
+  return s0;
+}
+
+// ── распорядок ведёт W: mode(t) — чем он занят по своему ритму на шаге t (life.js wMode):
+// 'каскад' | 'балансирует нож' | 'сидит у огня'. Всё идёт через остановку каскада и его пуск; начатое доводится до конца:
+// нож стоит на пальце положенные десять секунд, бросок кости долетает. После пуска счёт снова чистый.
+// Первый кадр и скачок шага мира: последние две с половиной минуты проживаются заново — W застают как есть.
+const JUG_BACK = 80, DRIVE_LEAD = 9000;                  // после пуска что-то ещё «летит по счёту, а лежит в руке»; сколько проживать заново
+export const W_MODES = ['каскад', 'балансирует нож', 'сидит у огня'];
+function driveStep(st, want, tk, d) {
+  const has = v => v !== null && v !== undefined;
+  if (has(st.start) && tk > st.start + JUG_BACK) { st.stop = null; st.start = null; st.mode = 'каскад'; st.balAt = null; st.seated = null; st.tossAt = null; }
+  if (has(st.start)) return;                                                          // пуск идёт — доиграет
+  if (!has(st.stop)) {                                                                // каскад: пора ли остановиться
+    if (want === 'сидит у огня') { st.stop = jugStopAt(tk); st.mode = want; }
+    else if (want === 'балансирует нож') { st.stop = knifeStopAt(tk); st.mode = want; }
+    return;
+  }
+  if (st.mode === 'балансирует нож') {
+    if (tk < st.stop + REST_DOWN) return;                                             // ещё ловит
+    if (!has(st.balAt)) st.balAt = tk;
+    if (tk - st.balAt < BAL.HOLD) { st.bal = Math.min(1, st.bal + d / BAL.T); return; }
+    if (st.bal > 0) { st.bal = Math.max(0, st.bal - d / BAL.T); return; }
+    st.start = jugStartAt(st.stop, tk + REST_BLEND);
+  } else if (st.mode === 'сидит у огня' && want === st.mode) {
+    if (restOf(st, tk) < 1) return;                                                   // руки ещё не опущены
+    if (st.sit < 1) { st.sit = Math.min(1, st.sit + d / SIT_T); return; }
+    if (st.hands < 1) { st.hands = Math.min(1, st.hands + d / HANDS_T); if (st.hands >= 1) st.seated = tk; return; }
+    if (!(has(st.tossAt) && tk - st.tossAt < TOSS_LEN) && tk - st.seated >= TOSS_FIRST && (!has(st.tossAt) || tk - st.tossAt >= TOSS_T)) st.tossAt = tk;
+  } else {
+    if (has(st.tossAt) && tk - st.tossAt < TOSS_LEN) return;                          // бросок доводит до конца
+    if (st.hands > 0) { st.hands = Math.max(0, st.hands - d / HANDS_T); return; }
+    if (st.sit > 0) { st.sit = Math.max(0, st.sit - d / SIT_T); return; }
+    st.start = jugStartAt(st.stop, tk + REST_BLEND);
+  }
+}
+export function jugDrive(st, mem, modeAt, tk) {
+  if (mem.tkJ === undefined || tk < mem.tkJ || tk - mem.tkJ > 600) {
+    Object.assign(st, { stop: null, start: null, mode: 'каскад', sit: 0, hands: 0, seated: null, tossAt: null, bal: 0, balAt: null });
+    const t0 = Math.floor(tk) - DRIVE_LEAD;
+    for (let t = t0; t < tk; t++) driveStep(st, modeAt(t), t, 1);
+    driveStep(st, modeAt(tk), tk, tk - Math.max(t0, Math.ceil(tk) - 1));
+  } else driveStep(st, modeAt(tk), tk, tk - mem.tkJ);
+  mem.tkJ = tk; mem.key = st.mode;
   return st;
 }
 // локоть по двум костям: плечо A, кисть T, длины L1 и L2; pole — куда смотрит локоть. Не дотянулась — кисть на пределе
@@ -384,20 +492,29 @@ const bell = (m, x, y, z, r = 0.6) => m.push().move(x, y, z).lathe([[0, -r], [r,
 
 // ── W: поза, всё, что на нём висит, и сама фигура ──
 // поза на шаге tk: пошатывание (как в игре) и присед в такт каскаду — каждый бросок чуть подгибает колени
-function wPose(tk, rest = 0) {
-  const sw = Math.sin(tk * 0.0045), hip = sw, sh = -sw * 0.8, hd = Math.sin(tk * 0.0045 - 0.8);
-  return { hip, sh, tc: (hip + sh) / 2, hx: sh + hd * 0.6, by: -0.28 * (0.5 - 0.5 * Math.cos(tk / THROW * TAU)) * (1 - rest), bow: 0.3 * rest };   // в покое не приседает; голова опущена
+function wPose(tk, rest = 0, sit = 0, bal = 0) {
+  const still = Math.max(sit, bal), sw = Math.sin(tk * 0.0045) * (1 - 0.65 * still), hip = sw * (1 - sit), sh = -sw * 0.8, hd = Math.sin(tk * 0.0045 - 0.8) * (1 - 0.65 * still);
+  // руки опущены — не приседает; сидя — таз у земли, плечи ещё ходят; с ножом на пальце голова чуть запрокинута.
+  // Головы W не опускает никогда (слово автора 11.12)
+  return { hip, sh, tc: (hip + sh) / 2, hx: sh + hd * 0.6, by: -0.28 * (0.5 - 0.5 * Math.cos(tk / THROW * TAU)) * (1 - rest) - SIT_DROP * sit, bow: -0.2 * bal, sit };
 }
 // руки на шаге tk: плечо A, локоть B, ладонь C, хват H (точка на рукояти) и оси кисти — в осях фигуры.
 // Оси кисти: ax — вдоль рукояти к острию, pn — куда смотрит ладонь (внутрь, к середине), fw — куда идут пальцы (к смотрящему)
 function wArms(P, tk, st = null) {
   return [-1, 1].map(d => {
-    const J = JUG, hd = wHand(d, tk, st), H = [P.tc + hd.pos[0], hd.pos[1] + P.by, hd.pos[2]], ax = J.u(hd.ang);
+    const J = JUG, hd = wHand(d, tk, st), H = [P.tc + hd.pos[0], hd.pos[1] + P.by, hd.pos[2]], pt = hd.point || 0;
+    let ax = J.u(hd.ang);
     const pd = -d * ax[0]; let pn = [-d - ax[0] * pd, -ax[1] * pd, 0]; const pl = Math.hypot(pn[0], pn[1]) || 1; pn = [pn[0] / pl, pn[1] / pl, 0];
-    const fw = [0, 0, 1], palm = [H[0] - pn[0] * 0.55, H[1] - pn[1] * 0.55, H[2] - 0.15];
+    let fw = [0, 0, 1];
+    if (pt > 0) {                                                                    // нож на пальце: кисть ребром к груди, пальцы вверх, ладонь к себе
+      const to = (v, w) => { const q = v.map((x, k) => x + (w[k] - x) * pt), l = Math.hypot(q[0], q[1], q[2]) || 1; return q.map(x => x / l); };
+      ax = to(ax, [-d, 0, 0]); fw = to(fw, [0, 1, 0]); pn = to(pn, [0, 0, -1]);
+    }
+    const palm = [H[0] - pn[0] * 0.55 - fw[0] * 0.15, H[1] - pn[1] * 0.55 - fw[1] * 0.15, H[2] - pn[2] * 0.55 - fw[2] * 0.15];
     const sh = J.SHO(d), A = [P.tc + sh[0], sh[1] + P.by + 0.3 * Math.max(-1, Math.min(1, (hd.pos[1] - 17.5) / 5)), sh[2]];       // плечо чуть ходит за кистью
     const { E, C } = elbowOf(A, palm, J.L1, J.L2, J.POLE(d));
-    return { dir: d, A, B: E, C, H, ax, pn, fw, curl: hd.curl, ang: hd.ang, hold: hd.hold, ph: hd.ph };
+    const tip = [0, 1, 2].map(k => C[k] + ax[k] * BAL.TIP[0] + fw[k] * BAL.TIP[1]);   // кончик выставленного указательного
+    return { dir: d, A, B: E, C, H, ax, pn, fw, curl: hd.curl, ang: hd.ang, hold: hd.hold, ph: hd.ph, point: pt, tilt: hd.tilt || [0, 0], tip };
   });
 }
 const NECK = 29.5;                                       // где голова W сидит на шее: вокруг этой высоты она наклоняется
@@ -406,7 +523,7 @@ const dagLen = k => 1.6 + hh(k, 4, 2) * 4.6, dagAt = k => -Math.PI / DAG_N + (k 
 const hoodR = y => { for (let k = 0; k < HOOD.length - 1; k++) if (y <= HOOD[k + 1][1]) { const a = HOOD[k], b = HOOD[k + 1]; return a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); } return 0; };
 // корни всего, что висит, на шаге tk при повороте головы head (в осях фигуры)
 function wRoots(tk, head, st = null) {
-  const P = wPose(tk, restOf(st, tk)), arms = wArms(P, tk, st), c = Math.cos(head), s = Math.sin(head), c2 = Math.cos(head / 2), s2 = Math.sin(head / 2), cb = Math.cos(P.bow), sb = Math.sin(P.bow);
+  const P = wPose(tk, restOf(st, tk), sitOf(st), balOf(st)), arms = wArms(P, tk, st), c = Math.cos(head), s = Math.sin(head), c2 = Math.cos(head / 2), s2 = Math.sin(head / 2), cb = Math.cos(P.bow), sb = Math.sin(P.bow);
   // точка из осей головы: голова наклоняется на шее (NECK), потом поворачивается
   const H = (x, y, z) => { const yb = y - NECK, y2 = yb * cb - z * sb, z2 = yb * sb + z * cb; return [P.hx + x * c + z2 * s, NECK + y2 + P.by, -x * s + z2 * c]; };
   const tails = [-1, 1].map(sd => [H(sd * 4.3, 41.9, -1.3), H(sd * 6.5, 43.0, -2.0)]);        // хвосты колпака: из-под обода короны, начало жёсткое
@@ -425,7 +542,7 @@ const wWind = (tk, ph, a) => {
 export function makeWSim() {
   const G = 220;                                         // тяжесть в мерах рисунка: маятник в ладонь качается за секунду
   return {
-    tk: null, head: 0, jug: { stop: null, start: null },      // jug — остановка и пуск каскада (распорядок)
+    tk: null, head: 0, jug: { stop: null, start: null, mode: 'каскад', sit: 0, hands: 0, seated: null, tossAt: null, bal: 0, balAt: null, fire: null },      // jug — остановка и пуск каскада, нож на пальце, посадка у огня (распорядок)
     tails: [-1, 1].map(sd => new Chain(6, k => 2.3 - k * 0.1, { g: G, tip: 3, wind: 0.7, damp: 0.975, bend: 0.5, dir: [sd * 0.35, -0.93, -0.1] })),
     collar: Array.from({ length: COLLAR_N }, () => new Chain(1, 1.3, { g: G, wind: 0.25, damp: 0.985 })),
     dags: Array.from({ length: DAG_N }, (_, k) => new Chain(1, dagLen(k), { g: G, wind: 0.9, damp: 0.96, dir: [Math.sin(dagAt(k)) * 0.3, -0.95, Math.cos(dagAt(k)) * 0.22] })),
@@ -497,15 +614,20 @@ export function buildW(m, tk, head = 0, sim = null) {
   const R = wRoots(tk, head, sim.jug), { hip, sh, tc, hx, by, bow } = R.P;
   const DKN = { ...NIGHT, tone: 0.07 }, GREY = { tone: 0.5, code: 0, emis: 0.2 };          // серая нога серой и остаётся — в тени не чернеет
   // башмаки с длинными загнутыми носами и бубенцами: левый (для смотрящего) — киноварь, правый — ночь
-  for (const [side, lx, ink] of [[-1, hip - 2.6, RED], [1, hip + 3, DKN]]) {
-    const dx = side * 0.78, dz = 0.62, Pp = (t, y) => [lx + dx * t, y, 0.2 + dz * t];
+  const sit = R.P.sit, st = sim.jug, FOOT_Z = 7.6 * sit;                                     // сидя — ступни впереди, колени кверху
+  for (const [side, lx, ink] of [[-1, hip - 2.6 - 0.9 * sit, RED], [1, hip + 3 + 0.9 * sit, DKN]]) {
+    const dx = side * 0.78, dz = 0.62, Pp = (t, y) => [lx + dx * t, y, 0.2 + FOOT_Z + dz * t];
     m.tube([Pp(-1.9, 0.95), Pp(1.5, 1.1), Pp(5, 1.0), Pp(8, 1.25), Pp(10.3, 2.3), Pp(11.2, 4.0), Pp(10.5, 5.4)], u => 1.38 - 1.1 * Math.pow(u, 1.3), 5, { ...ink, flat: 0.8, cap: true });
     const b = Pp(10.2, 6.1); bell(m, b[0], b[1], b[2], 0.6);
-    m.push().move(lx, 0, 0.2).lathe([[1.25, 2.4], [2.1, 3.9]], 6, { ...ink, sz: 1 }).pop();      // отворот у щиколотки
+    m.push().move(lx, 0, 0.2 + FOOT_Z).lathe([[1.25, 2.4], [2.1, 3.9]], 6, { ...ink, sz: 1 }).pop();      // отворот у щиколотки
   }
   // ноги: трико без узора — левая серая, правая чёрная (слово автора 11.12: «штаны без ромбов, просто серо-чёрные»); колени ходят с приседом
-  m.tube([[hip - 2.6, 2.0, 0.1], [hip - 2.8, 8.3 + by * 0.5, 0.6 - by * 1.5], [hip - 2.2, 13.8 + by, 0]], u => 1.15 + 0.35 * u, 6, GREY);
-  m.tube([[hip + 3, 2.0, 0.1], [hip + 3.2, 8.3 + by * 0.5, 0.6 - by * 1.5], [hip + 2.4, 13.8 + by, 0]], u => 1.15 + 0.35 * u, 6, DKN);
+  // (стоя колено чуть ходит с приседом каскада; сидя — колено вверху перед грудью, бедро идёт к нему от таза у земли)
+  { const sq = by + SIT_DROP * sit, mixk = (a, b2) => a + (b2 - a) * sit;
+    for (const [lx, hx2, ink] of [[hip - 2.6 - 0.9 * sit, hip - 2.2, GREY], [hip + 3 + 0.9 * sit, hip + 2.4, DKN]]) {
+      const knee = [mixk(lx + Math.sign(lx - hip) * 0.2, lx * 1.12), mixk(8.3 + sq * 0.5, SIT.KNEE[1]), mixk(0.6 - sq * 1.5, SIT.KNEE[2])];
+      m.tube([[lx, 2.0, 0.1 + FOOT_Z], knee, [hx2, 13.8 + by, 0]], u => 1.15 + 0.35 * u, 6, ink);
+    } }
   // хвост с лезвием — цепочкой: свисает из-за спины, ложится на землю, конец держит кверху
   {
     const pts = sim.tail.points(), a = pts[pts.length - 2], e = pts[pts.length - 1];
@@ -520,7 +642,7 @@ export function buildW(m, tk, head = 0, sim = null) {
     const n = DAG_N, ph = -Math.PI / n, ink = k => (k % 2 ? RED : DKN);
     m.push().move(hip, by, 0).lathe([[HEM_R, 13.0], [5.6, 15.3], [4.4, 17.3]], n, { sz: HEM_SZ, ph, inks: k => ink(k) }).pop();
     for (let k = 0; k < n; k++) {
-      const u0 = ph + k / n * TAU, u1 = ph + (k + 1) / n * TAU, tip = sim.dags[k].point(1);
+      const u0 = ph + k / n * TAU, u1 = ph + (k + 1) / n * TAU, tip = sim.dags[k].point(1); if (tip[1] < 0.35) tip[1] = 0.35;
       m.tri([hip + Math.sin(u0) * HEM_R, 13 + by, Math.cos(u0) * HEM_R * HEM_SZ], tip, [hip + Math.sin(u1) * HEM_R, 13 + by, Math.cos(u1) * HEM_R * HEM_SZ], ink(k));
       if (dagLen(k) > 3.6) bell(m, tip[0], tip[1] - 0.5, tip[2], 0.5);
     }
@@ -534,7 +656,7 @@ export function buildW(m, tk, head = 0, sim = null) {
   m.pop();
   // руки: две кости (плечо и предплечье — рукавами накрест), у плеча буф, манжета и перчатка — костью; пальцы
   // смыкаются на рукояти и раскрываются веером; от локтя — лента рукава с бубенцом: рука бросает — лента отстаёт
-  R.arms.forEach(({ dir, A, B, C: Cc, ax, pn, fw, curl }, ai) => {
+  R.arms.forEach(({ dir, A, B, C: Cc, ax, pn, fw, curl, point }, ai) => {
     const ink = dir < 0 ? RED : DKN, lp = (a, b2, t) => [a[0] + (b2[0] - a[0]) * t, a[1] + (b2[1] - a[1]) * t, a[2] + (b2[2] - a[2]) * t];
     m.tube([A, B], u => 1.3 - 0.32 * u, 6, ink); m.tube([B, lp(B, Cc, 0.8)], u => 0.98 - 0.22 * u, 6, ink);
     m.push().move(B[0], B[1], B[2]).lathe([[0, -0.95], [0.8, -0.5], [0.98, 0], [0.8, 0.5], [0, 0.95]], 5, { smooth: true, ...ink }).pop();   // локоть
@@ -543,10 +665,12 @@ export function buildW(m, tk, head = 0, sim = null) {
     m.tube([V(-0.8, 0, 0), V(0.8, 0, 0)], 0.64, 5, { ...BONE, id: gid, cap: true });                                                    // ладонь — вдоль рукояти
     for (let f = 0; f < 4; f++) {                                                                                                       // пальцы: мизинец … указательный
       const t = f - 1.5, a0 = t * 0.42, mix = (o, c) => o + (c - o) * curl, len = 1 - Math.abs(t) * 0.1;
+      // нож на пальце: указательный (последний) выставлен прямо — по нему и стоит остриё
+      const up = f === 3 ? point : 0, sx = (v, w) => v + (w - v) * up;
       m.tube([V(a0, 0.5, 0),
-        V(a0 + mix(0.35 + t * 0.12, 0), 0.5 + mix(0.75, 0.45) * len, mix(0, 0.35)),
-        V(a0 + mix(0.8 + t * 0.28, 0), 0.5 + mix(1.35, 0.3) * len, mix(0.05, 1.05)),
-        V(a0 + mix(1.25 + t * 0.42, 0), 0.5 + mix(1.8, -0.35) * len, mix(0.15, 1.1))], u => 0.25 - 0.11 * u, 3, { ...BONE, id: gid, cap: true });
+        V(sx(a0 + mix(0.35 + t * 0.12, 0), a0), sx(0.5 + mix(0.75, 0.45) * len, 1.5), sx(mix(0, 0.35), 0)),
+        V(sx(a0 + mix(0.8 + t * 0.28, 0), a0), sx(0.5 + mix(1.35, 0.3) * len, 2.5), sx(mix(0.05, 1.05), 0)),
+        V(sx(a0 + mix(1.25 + t * 0.42, 0), a0), sx(0.5 + mix(1.8, -0.35) * len, BAL.TIP[1]), sx(mix(0.15, 1.1), 0))], u => 0.25 - 0.11 * u, 3, { ...BONE, id: gid, cap: true });
     }
     { const mix = (o, c) => o + (c - o) * curl;                                                                                         // большой — с другой стороны рукояти
       m.tube([V(0.85, -0.15, 0.1), V(0.85 + mix(0.5, 0), mix(-0.15, -0.25), mix(0.8, 0.85)), V(0.85 + mix(1.0, -0.25), mix(-0.1, 0.4), mix(1.3, 1.2))], u => 0.27 - 0.1 * u, 3, { ...BONE, id: gid, cap: true }); }
@@ -620,18 +744,45 @@ export function buildW(m, tk, head = 0, sim = null) {
     bell(m, e[0], e[1] - 0.7, e[2], 0.8);
   });
   // каскад: три вещи накрест из руки в руку (wThing): летит — одной тяжестью, вертится вокруг своей середины;
-  // в руке — лежит рукоятью в хвате и идёт с кистью; в покое две в одном кулаке — веером
-  { const inHand = { '-1': 0, '1': 0 }, things = [0, 1, 2].map(i => wThing(i, tk, sim.jug)).map((th, i) => ({ th, i })).sort((a, b2) => (b2.th.first ? 1 : 0) - (a.th.first ? 1 : 0));
+  // в руке — лежит рукоятью в хвате и идёт с кистью; с остановки две в одном кулаке — веером. Нож на пальце стоит
+  // остриём на кончике указательного и клонится, как маятник; у огня оружие стоит воткнутым в землю у бёдер
+  { const inHand = { '-1': 0, '1': 0 }, things = [0, 1, 2].map(i => wThing(i, tk, st)).map((th, i) => ({ th, i })).sort((a, b2) => (b2.th.first ? 1 : 0) - (a.th.first ? 1 : 0));
+    const stuck = planted(st);
     for (const { th, i } of things) {
-      const nn = (th.k - i) / 3, kind = KINDS[(((Math.floor(nn / 6) * 3 + i) % KINDS.length) + KINDS.length) % KINDS.length];
+      const kind = kindOf(i, th);
       if (th.in) {
-        const arm = R.arms[th.in < 0 ? 0 : 1], n = inHand[th.in]++, ang = arm.ang - th.in * n * 0.4, q = JUG.u(ang);
-        m.push().move(arm.H[0] + q[0] * JUG.GRIP, arm.H[1] + q[1] * JUG.GRIP, arm.H[2] + n * 0.5).rotZ(ang);
+        const arm = R.arms[th.in < 0 ? 0 : 1], n = inHand[th.in]++;
+        if (stuck) {                                                                   // в земле: там, где кулак его оставил
+          const ang = REST.ang(th.in) - th.in * n * 0.4, q = JUG.u(ang), g = REST.pos(th.in);
+          m.push().move(g[0] + q[0] * JUG.GRIP, PLANT_Y + q[1] * JUG.GRIP, g[2] + n * 0.5).rotZ(ang);
+        } else if (arm.point > 0 && n === 0) {                                         // на пальце: остриё на кончике, рукоять кверху
+          const [tx, tz] = arm.tilt, al = Math.hypot(Math.sin(tx), 1, Math.sin(tz)), axis = [Math.sin(tx) / al, 1 / al, Math.sin(tz) / al], w = arm.point, q = JUG.u(arm.ang);
+          const grip = [arm.H[0] + q[0] * JUG.GRIP, arm.H[1] + q[1] * JUG.GRIP, arm.H[2]], stand = [0, 1, 2].map(k => arm.tip[k] + axis[k] * BAL.LEN);
+          let a0 = arm.ang % TAU; if (a0 < 0) a0 += TAU;                                // переворот — короткой дорогой: остриём вниз
+          m.push().move(grip[0] + (stand[0] - grip[0]) * w, grip[1] + (stand[1] - grip[1]) * w, grip[2] + (stand[2] - grip[2]) * w).rotX(tz * w).rotZ(a0 + (1.5 * Math.PI - tx - a0) * w);
+        } else { const ang = arm.ang - th.in * n * 0.4, q = JUG.u(ang); m.push().move(arm.H[0] + q[0] * JUG.GRIP, arm.H[1] + q[1] * JUG.GRIP, arm.H[2] + n * 0.5).rotZ(ang); }
       } else m.push().move(tc + th.mid[0], th.mid[1] + by, th.mid[2] + (i - 1) * 0.12).rotZ(th.ang);
       (WEAPON[kind] || WEAPON['кинжал'])(m);
       m.pop();
     }
   }
+  // кость — в руке и в полёте к огню (у огня, «подкладывают по кости»)
+  if (st && st.fire && st.tossAt !== null && st.tossAt !== undefined) {
+    const bn = tossBone(tk - st.tossAt, st.fire);
+    if (bn) { m.push().move(bn.pos[0], bn.pos[1], bn.pos[2]).rotY(0.4).rotZ(bn.ang); bone(m); m.pop(); }
+  }
+  return m;
+}
+
+// кость (берцовая, в ладонь с лишним): ось по x; и кучка таких у места W — их он подкидывает в огонь
+function bone(m, L = 2.4) {
+  const id = m.id();
+  m.tube([[-L, 0, 0], [L, 0, 0]], 0.38, 4, { ...BONE, id });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.push().move(sx * L, 0, sz * 0.36).lathe([[0, -0.44], [0.46, 0], [0, 0.44]], 4, { smooth: true, ...BONE, id }).pop();
+}
+// кучка костей: стоит в мире на своём месте (не в осях фигуры: W поворачивается к огню, кости лежат)
+export function buildBonePile(m) {
+  for (const [x, y, z, ry, rz] of [[0, 0.4, 0, 0.3, 0.05], [0.9, 0.45, 1.1, 1.5, -0.08], [-1.0, 0.4, 0.9, -0.7, 0.1], [0.2, 1.0, 0.5, 2.3, 0.25], [-0.5, 0.42, -1.2, 0.9, 0]]) { m.push().move(x, y, z).rotY(ry).rotZ(rz); bone(m); m.pop(); }
   return m;
 }
 

@@ -14,11 +14,10 @@ export const DWELL = 180;                                // занятие не 
 // время суток по небу пробы: солнца нет — ночь; высоко — день; низко — вечер (тень на восток) или утро
 export const timeOf = (sunElev, shadowDx) => (sunElev === null || sunElev === undefined ? 'ночь' : sunElev >= 0.3 ? 'день' : shadowDx > 0 ? 'вечер' : 'утро');
 
-// условия у фигуры: time — 'утро' | 'день' | 'вечер' | 'ночь'; wind — сила ветра в её точке; dist — до странника;
-// nearAt, farAt — свои пороги «рядом» и «далеко» (у W сцена ближе: её должно быть видно)
-export function condOf(mem, { time, wind = 0, dist = 1e9, tk = 0, nearAt = NEAR, farAt = FAR }) {
-  mem.near = dist < nearAt[0] ? true : dist > nearAt[1] ? false : !!mem.near;
-  mem.far = dist > farAt[1] ? true : dist < farAt[0] ? false : !!mem.far;
+// условия у фигуры: time — 'утро' | 'день' | 'вечер' | 'ночь'; wind — сила ветра в её точке; dist — до странника
+export function condOf(mem, { time, wind = 0, dist = 1e9, tk = 0 }) {
+  mem.near = dist < NEAR[0] ? true : dist > NEAR[1] ? false : !!mem.near;
+  mem.far = dist > FAR[1] ? true : dist < FAR[0] ? false : !!mem.far;
   mem.windy = wind > WINDY[0] ? true : wind < WINDY[1] ? false : !!mem.windy;
   mem.storm = wind > STORM[0] ? true : wind < STORM[1] ? false : !!mem.storm;
   return { time, night: time === 'ночь', eve: time === 'вечер', morn: time === 'утро', day: time === 'день', wind, windy: mem.windy, storm: mem.storm, near: mem.near, far: mem.far, dist, tk };
@@ -186,12 +185,17 @@ export function workPhase(mem, speed, tk) {
   return mem.work / 97;
 }
 
-// ── W: каскад — на людях; ночью, когда странник далеко, стоит с оружием и смотрит в огонь. Подошёл — каскад идёт ──
-export const W_FAR = [105, 140];                            // W «один»: странник отошёл дальше 140; перестал — подошёл ближе 105
-export const W_LIFE = [
-  ['покой', c => c.night && c.far],
-  ['каскад', calm],
-];
+// ── W: свой ритм, от странника не зависит (слова автора 11.12: «в моменте, когда мы отходим, шут не должен
+// останавливаться и опускать голову»; «иногда он может балансировать нож на пальце»; «может подкинуть что-нибудь
+// в костёр, сидит у него»). Круг — две с половиной минуты: каскад, нож на пальце, каскад, у огня, каскад.
+// Ночью у огня сидит дольше. ph — сдвиг круга (у W у огня края — свой), чтобы двое не шли в ногу
+export const W_CYCLE = 9000;
+export function wMode(tk, night = false, ph = 0) {
+  const b = (((tk / W_CYCLE + ph) % 1) + 1) % 1;
+  if (b >= 0.14 && b < 0.21) return 'балансирует нож';
+  if (night ? b >= 0.40 && b < 0.92 : b >= 0.55 && b < 0.85) return 'сидит у огня';
+  return 'каскад';
+}
 // ── Sol: днём лицо идёт за солнцем; ночью маска опущена, лучи стоят ──
 // face — поворот головы (к солнцу, не дальше 0,9), bow — наклон (ночью вниз, в зенит — вверх), spin — доля вращения лучей
 export function solLife(time, sunDir) {
