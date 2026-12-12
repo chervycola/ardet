@@ -11,7 +11,9 @@
 //   build/proto3d-preview.html — он же в обёртке площадки, для проверки. Игру не собирает и не трогает. В git не идут.
 //   node build.js --ardet3d — игра в объёме (слово автора 12.12: «переходим полностью на 3д версию»): тот же мир пробы
 //   с оболочкой игры (proto3d/shell.js) — заглавная, музыка, связь с канцелярией: build/ardet3d.html — лист для площадки,
-//   build/ardet3d-preview.html — он же в обёртке площадки с подставными проводами. В git не идут.
+//   build/ardet3d-preview.html — он же в обёртке площадки с подставными проводами.
+//   build/ardet3d-site.html — она же для сайта: полный документ с шапкой игры, без строки записок; в корень сайта
+//   её кладёт site.js --3d под именами index.html и mobile.html (npm run site:3d). В git не идут.
 // ═══════════════════════════════════════════════════════════════════
 const fs = require('fs');
 const path = require('path');
@@ -189,13 +191,16 @@ function titleCss() {
   return ":root{--font-pixel:'Press Start 2P',monospace}\n" + css.slice(a + 1, b + end.length) + '\n' + stamp[0]
     + '\n#entry{touch-action:manipulation}\n@keyframes dispatchCaret{50%{opacity:0}}';
 }
-function renderArdet3d(js) {
+function renderArdet3d(js, site = false) {
   const stamp = buildStamp();
   const entry = (TEMPLATE.match(/<div id="entry">[\s\S]*?<div id="build-stamp"><\/div><\/div>/) || [''])[0];
   const font = (TEMPLATE.match(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/) || [''])[0];
   if (!entry || !font) throw new Error('в src/template.html не найдена заглавная или шрифты');
-  const flags = `window.ARDET_BUILD='${stamp}';window.ARDET_SIZES=${JSON.stringify(assetSizes())};`
-    + `window.ARDET_3D=1;window.ARDET_LIAISON=1;window.ARDET_BUILT_AT=${Date.now()};window.ARDET_MUSIC_BASE='assets/music/';`;
+  // лист площадки: связь с канцелярией и музыка строго рядом с листом. Сайт: проводов площадки нет — строки записок нет;
+  // музыку и картины страница ищет как игра (assets/ рядом, затем ../assets/); кнопки пробы — по ?dev (ARDET_SITE)
+  const flags = `window.ARDET_BUILD='${stamp}';window.ARDET_SIZES=${JSON.stringify(assetSizes())};window.ARDET_3D=1;`
+    + (site ? `window.ARDET_SITE=1;console.log('[оттиск]', '${stamp}');`
+      : `window.ARDET_LIAISON=1;window.ARDET_BUILT_AT=${Date.now()};window.ARDET_MUSIC_BASE='assets/music/';`);
   const audio = fs.readFileSync('src/audio/ardet-tracks.js', 'utf8').replace(/<\/script>/gi, '<\\/script>');
   let page = fs.readFileSync('proto3d/page.html', 'utf8');
   const swap = (re, to) => { if (!re.test(page)) throw new Error('в proto3d/page.html нет места: ' + re); page = page.replace(re, () => to); };
@@ -206,7 +211,17 @@ function renderArdet3d(js) {
   swap(/<!-- __SHELL_IN__ -->/, '<button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>');
   swap(/<!-- __SHELL_BODY__ -->/, entry);
   swap(/<!-- __SHELL_SCRIPTS__ -->/, `<script>${flags}</script>\n<script>${audio}</script>`);
-  return page.replace('/* __JS__ */', () => js);
+  if (!site) return page.replace('/* __JS__ */', () => js);
+  // сайт: лист — полным документом. Шапка — шаблона игры (название, опись-описание, значки, предзагрузка заглавной, шрифты),
+  // дверь <noscript> в /walk/ — её же; сброс стилей, который листу даёт площадка, страница несёт сама
+  const headEnd = TEMPLATE.indexOf('<style>/* __CSS__ */</style>');
+  const noscript = (TEMPLATE.match(/<noscript>[\s\S]*?<\/noscript>/) || [''])[0];
+  const a = page.indexOf('<style>'), b = page.indexOf('</style>') + '</style>'.length;
+  if (headEnd < 0 || !noscript || a < 0 || b < a) throw new Error('страница для сайта: не найдены шапка шаблона, <noscript> или стили листа');
+  const reset = '<style>:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}'
+    + 'img{max-width:100%}[hidden]{display:none!important}</style>';
+  const doc = `${TEMPLATE.slice(0, headEnd)}${reset}\n${page.slice(a, b)}\n</head>\n<body>\n${noscript}${page.slice(b)}</body>\n</html>\n`;
+  return withOpis(doc.replace('/* __JS__ */', () => js));
 }
 async function buildArdet3d() {
   const { js, bundler } = await bundleProto3d();
@@ -215,6 +230,10 @@ async function buildArdet3d() {
   fs.writeFileSync('build/ardet3d.html', page);
   fs.writeFileSync('build/ardet3d-preview.html', liaisonPreview(page));
   console.log(`✓ build/ardet3d.html (${Math.round(Buffer.byteLength(page) / 1024)} KB, ${bundler}) + ardet3d-preview.html — игра в объёме`);
+  // она же для сайта: site.js --3d кладёт её в корень под именами index.html и mobile.html (weave/DEPLOY.md)
+  const sitePage = renderArdet3d(js, true);
+  fs.writeFileSync('build/ardet3d-site.html', sitePage);
+  console.log(`✓ build/ardet3d-site.html (${Math.round(Buffer.byteLength(sitePage) / 1024)} KB) — игра в объёме для сайта: без строки записок, с шапкой игры`);
 }
 
 // опись листа — в <head>, комментарием и описанием: знаков всего и видимых (вне <script>,

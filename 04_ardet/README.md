@@ -34,6 +34,11 @@ node build.js        # src/ → build/index.html, build/mobile.html, build/ardet
 node build.js --prod # то же, с минификацией (только esbuild)
 ```
 
+Игра в объёме (слово автора 12.12 — переходим на неё): `node build.js --ardet3d` → лист площадки
+`build/ardet3d.html` и страница для сайта `build/ardet3d-site.html`; папка сайта с ней под именами `index.html`
+и `mobile.html` — `npm run site:3d` ([`weave/DEPLOY.md`](weave/DEPLOY.md), «Сайт в объёме»;
+[`weave/GAME3D_2026-12-12.md`](weave/GAME3D_2026-12-12.md)).
+
 Без esbuild `build.js` сам переключается на запасной путь — `tsc --module system` +
 вшитый SystemJS из `src/vendor/` (нужен TypeScript: в `node_modules/` или глобальный —
 список мест, где его ищет сборка, в `build.js`, функция `bundleWithTsc`). Результат

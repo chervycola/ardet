@@ -52,6 +52,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const GAME = gameOn();                                 // лист игры (build.js --ardet3d): мир ждёт за заглавной, кнопки пробы убраны
 const RECENTER = 720;                                  // игра: ушёл от середины места на столько — мир дособирается вокруг идущего
+// сайт (build.js --ardet3d → ardet3d-site.html: window.ARDET_SITE): кнопок пробы у гостя нет — они по ?dev, как отладка у игры;
+// строка записок есть только в листе автора (ARDET_LIAISON) — на сайте проводов площадки нет, подпись клавиш о ней молчит
+const DEV = !GAME || !window.ARDET_SITE || Q.has('dev');
+const NOTES = GAME && !!window.ARDET_LIAISON;
 let shell = null, worldUp = false;
 
 // ── мера ──
@@ -814,7 +818,7 @@ function bindInput(canvas) {
   window.addEventListener('resize', resize);
   window.addEventListener('keydown', e => {
     if (S.held || S.busy) return;                           // заглавная (вход — её клавишами) или мир дособирается
-    if (GAME && e.code === 'Digit0') { $('p3').classList.toggle('dbg'); return; }
+    if (GAME && DEV && e.code === 'Digit0') { $('p3').classList.toggle('dbg'); return; }
     if (!dbgOn() && /^Digit[1-9]$/.test(e.code)) return;      // цифры — дела пробы: в игре молчат, пока её кнопки убраны
     if (e.code === 'Digit1') ACT.phase(); else if (e.code === 'Digit2') ACT.mode(); else if (e.code === 'Digit3') ACT.vol(); else if (e.code === 'Digit4') ACT.scene(); else if (e.code === 'Digit5') ACT.fine(); else if (e.code === 'Digit6') ACT.who(); else if (e.code === 'Digit8') ACT.tour(); else if (e.code === 'Digit7') ACT.gale();
     else if (e.code === 'KeyE' || e.code === 'Enter') ACT.look(); else if (e.code === 'KeyF') ACT.use(); else if (e.code === 'Escape') closeLook();
@@ -988,8 +992,8 @@ const HOOKS = {
 };
 // игра: кнопки пробы убраны (⋯ или 0 — показать), подсказка короче
 function gameUi() {
-  const k = $('p3keys'); if (k) k.textContent = 'WASD — идти · мышь — смотреть · Shift — быстрее · E — осмотреть · F — дело · Ё — записка';
-  const m = $('p3bMore'); if (m) m.addEventListener('click', () => { $('p3').classList.toggle('dbg'); m.blur(); });
+  const k = $('p3keys'); if (k) k.textContent = 'WASD — идти · мышь — смотреть · Shift — быстрее · E — осмотреть · F — дело' + (NOTES ? ' · Ё — записка' : '');
+  const m = $('p3bMore'); if (m) { if (DEV) m.addEventListener('click', () => { $('p3').classList.toggle('dbg'); m.blur(); }); else m.hidden = true; }
 }
 const dbgOn = () => !GAME || $('p3').classList.contains('dbg');
 

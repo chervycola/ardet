@@ -11,6 +11,7 @@
 // Сам кадр (WebGL) проверяется снимком: node proto3d/shot.mjs. Run: node build.js --proto3d --ardet3d && node test/proto3d.mjs
 // ═══════════════════════════════════════
 import { readFileSync, existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { blueNoise, bayer } from '../proto3d/noise.js';
 import { shelfPack, tightBox } from '../proto3d/atlas.js';
 import { ZS, makeLevel, levelHeight } from '../proto3d/terrain.js';
@@ -44,6 +45,7 @@ const GWAKE = await import('../src/render/wakefx.js');        // расписа�
 const GSKY = await import('../src/world/sky.js');             // где стоит луна игры
 const SH = await import('../proto3d/shell.js');               // игра в объёме: оболочка (заглавная, музыка, связь)
 const GZONE = await import('../src/audio/zoneAmbient.js');    // зона под ногами — как у звука игры
+const SITE = createRequire(import.meta.url)('../site.js');     // папка сайта: что кладётся в корень под каким именем
 
 let pass = 0, fail = 0;
 function test(name, fn) {
@@ -1384,6 +1386,56 @@ test('лист игры в объёме: название, заглавная и
   const bj = read('../build.js'), pk = read('../package.json');
   ok(/if \(PROTO3D \|\| ARDET3D\) \{ if \(PROTO3D\) await buildProto3d\(\); if \(ARDET3D\) await buildArdet3d\(\); return; \}/.test(bj) && /fs\.writeFileSync\('build\/ardet3d-preview\.html', liaisonPreview\(page\)\);/.test(bj), 'сборка листа игры');
   ok(/"test:proto3d": "node build\.js --proto3d --ardet3d && node test\/proto3d\.mjs"/.test(pk), 'проверки пробы собирают не оба листа');
+});
+
+// Слово автора 12.12: «раньше у нас файлы назывались index и mobile. мне переименовать?» — нет: лист площадки для сайта
+// не годится (строка записок без проводов, шапки сайта нет); сборка пишет страницу для сайта, папка сайта кладёт её
+// под прежними именами
+test('игра в объёме для сайта: полный документ с шапкой игры, без строки записок и кнопок пробы; в папке сайта — под именами index и mobile', () => {
+  ok(existsSync(new URL('../build/ardet3d-site.html', import.meta.url)), 'нет build/ardet3d-site.html — сперва node build.js --ardet3d');
+  const h = read('../build/ardet3d-site.html'), sheet = read('../build/ardet3d.html'), tpl = read('../src/template.html');
+  // шапка — шаблона игры, дословно до её стилей; опись посчитана сборкой и сходится с листом
+  const opis = (h.match(/<meta name="description" content="([^"]*)">/) || [])[1] || '';
+  const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  ok(/^опись листа\. знаков: [\d ]+\. из них видимых: [\d ]+\. остальное отдано холсту\. то же место текстом: \/walk\/$/.test(opis), 'опись: ' + opis);
+  ok(opis.includes('знаков: ' + fmt([...h].length) + '.'), 'опись не сходится с длиной листа: ' + opis + ' / ' + [...h].length);
+  const headTpl = tpl.slice(0, tpl.indexOf('<style>/* __CSS__ */</style>'));
+  ok(headTpl.startsWith('<!DOCTYPE html>\n<html lang="ru">\n<head>') && h.startsWith(headTpl.split('/* __OPIS__ */').join(opis)), 'шапка — не шаблона игры');
+  ok(/<title>ARDET<\/title>/.test(h) && /href="assets\/icons\/favicon-32\.png"/.test(h) && /<link rel="preload" as="image" href="assets\/scenes\/entry-wide\.webp"/.test(h), 'название, значок или предзагрузка заглавной');
+  ok(!/claude:search|claude:viewport-fit-sides/.test(h), 'в странице сайта — строки площадки');
+  // сброс стилей, который листу даёт площадка, страница несёт сама; дверь для читающих без скриптов — та же, что у игры
+  ok(/\[hidden\]\{display:none!important\}<\/style>\n<style>\n/.test(h), 'сброса стилей перед стилями листа нет');
+  const ns = tpl.match(/<noscript>[\s\S]*?<\/noscript>/)[0];
+  ok(/href="\/walk\/"/.test(ns) && h.includes('</head>\n<body>\n' + ns), 'двери <noscript> в /walk/ нет');
+  const out = h.replace(/<script>[\s\S]*?<\/script>/g, '');
+  for (const t of ['<title>', '<head>', '</head>', '<body>', '</body>', '</html>']) eq(out.split(t).length - 1, 1, 'тегов ' + t + ':');
+  ok(h.endsWith('</body>\n</html>\n') && !/__SHELL_|__JS__|__CSS__|__OPIS__|__FLAGS__|__AUDIO__/.test(h), 'документ не закрыт или остались пустые места сборки');
+  const links = [...out.matchAll(/(?:href|src)="(https?:[^"]+)"/g)].map(m => m[1]);
+  ok(links.length > 0 && links.every(u => u.startsWith('https://fonts.googleapis.com')), 'чужие адреса в разметке: ' + links.join(' '));
+  // флаги: сайт; связи с канцелярией нет (на сайте нет её проводов), музыка — обычным поиском игры (assets/ рядом, затем ../assets/)
+  const scripts = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]), sh = [...sheet.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+  eq(scripts.length, 3, 'тегов script:');
+  ok(/^window\.ARDET_BUILD='[^']+';window\.ARDET_SIZES=\{[^;]*\};window\.ARDET_3D=1;window\.ARDET_SITE=1;console\.log\('\[оттиск\]', '[^']+'\);$/.test(scripts[0]), 'флаги страницы сайта: ' + scripts[0].slice(-120));
+  ok(!/ARDET_LIAISON|ARDET_MUSIC_BASE|ARDET_BUILT_AT/.test(scripts[0]) && !/window\.ARDET_SITE/.test(sh[0]), 'связь или адрес музыки — на сайте, или флаг сайта — в листе площадки');
+  // всё остальное — то же, что в листе площадки: кадр с заглавной, треки игры, бандл
+  const body = s => s.slice(s.indexOf('<div id="p3">'), s.indexOf('<script>'));
+  ok(body(h).includes('id="entry-btn"') && body(h).includes('id="p3foot"') && body(h) === body(sheet), 'кадр и заглавная страницы сайта разошлись с листом');
+  ok(scripts[1] === sh[1] && scripts[2] === sh[2], 'треки или бандл страницы сайта — не те, что в листе');
+  ok(/const BASES=\[ \(window\.ARDET_MUSIC_BASE\|\|null\), 'assets\/music\/', '\.\.\/assets\/music\/'/.test(scripts[1]), 'обычный поиск музыки изменился');
+  // мир: кнопки пробы у гостя сайта — только по ?dev; подпись клавиш молчит о записке там, где строки нет
+  const mn = read('../proto3d/main.js');
+  ok(/\nconst DEV = !GAME \|\| !window\.ARDET_SITE \|\| Q\.has\('dev'\);\nconst NOTES = GAME && !!window\.ARDET_LIAISON;/.test(mn), 'флагов сайта в мире нет');
+  ok(mn.indexOf('\nconst Q = ') > 0 && mn.indexOf('\nconst Q = ') < mn.indexOf('\nconst GAME = ') && mn.indexOf('\nconst GAME = ') < mn.indexOf('\nconst DEV = ') && mn.indexOf('\nconst DEV = ') < mn.indexOf('\nconst S = '), 'порядок: Q, GAME, DEV — до состояния (бандл поднимает объявления, значение было бы пустым)');
+  ok(/if \(GAME && DEV && e\.code === 'Digit0'\) \{ \$\('p3'\)\.classList\.toggle\('dbg'\); return; \}/.test(mn), 'клавиша 0 открывает кнопки пробы гостю сайта');
+  ok(/if \(m\) \{ if \(DEV\) m\.addEventListener\('click', \(\) => \{ \$\('p3'\)\.classList\.toggle\('dbg'\); m\.blur\(\); \}\); else m\.hidden = true; \}/.test(mn), 'кнопка «⋯» видна гостю сайта');
+  ok(/F — дело' \+ \(NOTES \? ' · Ё — записка' : ''\);/.test(mn), 'подпись клавиш зовёт писать записку там, где строки нет');
+  // папка сайта: под именами index и mobile — игра в объёме (одна страница на оба: палец она узнаёт сама), прежняя игра — рядом;
+  // обычная папка сайта — без перемен
+  eq(SITE.pagesOf(true), [['ardet3d-site.html', 'index.html'], ['ardet3d-site.html', 'mobile.html'], ['index.html', '2d.html']], 'сайт в объёме:');
+  eq(SITE.pagesOf(false), [['index.html', 'index.html'], ['mobile.html', 'mobile.html']], 'прежний сайт:');
+  const bj = read('../build.js'), pk = read('../package.json');
+  ok(/const sitePage = renderArdet3d\(js, true\);\n  fs\.writeFileSync\('build\/ardet3d-site\.html', sitePage\);/.test(bj), 'сборка не пишет страницу для сайта');
+  ok(/"site": "node build\.js && node site\.js",\n    "site:3d": "node build\.js && node build\.js --ardet3d && node site\.js --3d",/.test(pk), 'команды папки сайта');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

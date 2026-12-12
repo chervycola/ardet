@@ -7,6 +7,7 @@
     "test": "node test/smoke-sprites.mjs && node test/logic.mjs && node test/systems.mjs && node test/content.mjs && node test/effects.mjs && node test/ulitsa.mjs && node test/potemkin.mjs && node test/architecture.mjs",
     "build": "node build.js",
     "site": "node build.js && node site.js",
+    "site:3d": "node build.js && node build.js --ardet3d && node site.js --3d",
     "test:sprites": "node test/smoke-sprites.mjs",
     "test:logic": "node test/logic.mjs",
     "test:systems": "node test/systems.mjs",
