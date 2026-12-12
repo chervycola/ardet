@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 960 694. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 960 694. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 969 929. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 969 929. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -919,7 +919,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='d4696c3 · 2026-12-04';console.log('[оттиск]', 'd4696c3 · 2026-12-04');
+<script>window.ARDET_BUILD='7796cfe · 2026-12-12';console.log('[оттиск]', '7796cfe · 2026-12-12');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -8850,7 +8850,7 @@ System.register("world/hang", ["world/wind", "audio/audio", "world/attention"], 
 });
 System.register("sprites/arch/kit", [], function (exports_38, context_38) {
     "use strict";
-    var NI, BO, AS, MG, KV, SEP, hex, css, mix, ramp, S0, RUST, MAT, FORM, RAMP, RIM, tone, _RAMP;
+    var NI, BO, AS, MG, KV, SEP, hex, css, mix, ramp, S0, RUST, MAT, FORM, RAMP, RIM, TAP, tone, _RAMP;
     var __moduleName = context_38 && context_38.id;
     function hh(a, b, s) {
         let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
@@ -9159,6 +9159,7 @@ System.register("sprites/arch/kit", [], function (exports_38, context_38) {
                 cache.set(key, Q = replay(log, w, h, k, ox, oy));
             return Q;
         };
+        P.log = log; // шаги плана — для пробы в объёме (proto3d): объём строится по ним
         return P;
     }
     exports_38("plan", plan);
@@ -9271,9 +9272,11 @@ System.register("sprites/arch/kit", [], function (exports_38, context_38) {
         };
         return P;
     }
-    // ── краска: свет по соседям, фактура, износ ──
-    // o: { seed, snow: 0..1, moss: 0..1, soot: [[x,y,w,h]], drips: [[x,y,len]], cracks: n, chip: 0..1, ao: 2 }
+    function tapPaint(fn) { TAP = fn; }
+    exports_38("tapPaint", tapPaint);
     function paint(ctx, X0, Y0, P, o = {}) {
+        if (TAP)
+            TAP(ctx, X0, Y0, P, o);
         if (ctx && ctx.__grand === true) { // крупно: план строится заново в k раз больше, краска — в точку
             const k = ctx.__k, [rx, ry] = ctx.__map(X0, Y0), [ox, oy] = ctx.__off(X0, Y0), S = v => Math.round(v * k);
             const o2 = { ...o, k, cracks: o.cracks ? Math.round(o.cracks * k) : 0,
@@ -9661,6 +9664,10 @@ System.register("sprites/arch/kit", [], function (exports_38, context_38) {
             RAMP[MAT.OILCLAY] = ramp(mix(mix(SEP, BO, 0.24), KV, 0.05), mix(BO, SEP, 0.15));
             RAMP[MAT.SPON] = ramp(mix(mix(SEP, NI, 0.36), AS, 0.06), mix(AS, BO, 0.3));
             RIM = AS; // кромка справа — пеплом (канон)
+            // ── краска: свет по соседям, фактура, износ ──
+            // o: { seed, snow: 0..1, moss: 0..1, soot: [[x,y,w,h]], drips: [[x,y,len]], cracks: n, chip: 0..1, ao: 2 }
+            // проба в объёме (proto3d) слушает, какие планы и где красятся: по ним она строит объём постройки. В игре не задано
+            TAP = null;
             // ступень тона материала (0 — глубь … 5 — блик): для рисунка поверх набора теми же красками
             exports_38("tone", tone = (mat, st) => RAMP[mat][st]);
             exports_38("_RAMP", _RAMP = RAMP);
@@ -42937,7 +42944,7 @@ System.register("world/lore", ["content/lore", "core/events", "sprites/eggObject
 });
 System.register("world/folkResidents", ["content/folk_residents", "sprites/npcs/folkFigure", "world/useActions", "world/recount", "world/disc", "world/relief", "world/arteries", "world/sky", "world/placeStamp", "world/lore"], function (exports_114, context_114) {
     "use strict";
-    var folk_residents_js_1, folkFigure_js_1, useActions_js_7, recount_js_8, disc_js_34, relief_js_7, arteries_js_6, sky_js_13, placeStamp_js_1, lore_js_2, q, r, phaseName, isNight, isDusk, R, WOOD, WOOD2, IRON, CLAY, CLAY2, STONE, STONE2, PROPS, D, RESIDENTS, footOf, ringOk, nowT, nileLevel, EXAM_SIT, GARDEN_SEE, CENSUS_STILL, CEN_IN, CEN_STAY, CEN_OUT, byId, saveResidents;
+    var folk_residents_js_1, folkFigure_js_1, useActions_js_7, recount_js_8, disc_js_34, relief_js_7, arteries_js_6, sky_js_13, placeStamp_js_1, lore_js_2, q, r, phaseName, isNight, isDusk, R, WOOD, WOOD2, IRON, CLAY, CLAY2, STONE, STONE2, PROPS, D, RESIDENT_PROPS, RESIDENTS, footOf, ringOk, nowT, nileLevel, EXAM_SIT, GARDEN_SEE, CENSUS_STILL, CEN_IN, CEN_STAY, CEN_OUT, byId, saveResidents;
     var __moduleName = context_114 && context_114.id;
     function ellipseRing(c, cx, cy, rx, ry, col, a) {
         c.globalAlpha = a;
@@ -43527,6 +43534,7 @@ System.register("world/folkResidents", ["content/folk_residents", "sprites/npcs/
             };
             // ── жители: где, как одеты, что делают ──
             D = { dir: 1 };
+            exports_114("RESIDENT_PROPS", RESIDENT_PROPS = PROPS); // вещь жителя без фигуры — для пробы в объёме (proto3d): там фигура встаёт формой
             exports_114("RESIDENTS", RESIDENTS = [
                 { id: 'folk_lamplighter', w: 34, h: 46, at: { ring: 6, side: 'west', near: /газов|ящик в газовом|пансион|касса/i },
                     fig: (l, t) => R.lamp ? { x: l.x + 22, gy: 0, o: { coat: '#2b3550', coat2: '#1d2438', head: 'kerchief', headC: '#5a4a3a', len: 'long', act: 'idle', dir: -1, belt: '#3a2818' } }
@@ -51687,7 +51695,7 @@ System.register("render/floraProps", ["world/flora", "world/wind"], function (ex
                     blob(c, x, g - 4, 5, 3, v, v % 2 ? LEAF : DRY, snow);
                 },
             };
-            FLEX = { weeper: 0.55, oak: 0.25, birch: 0.6, spruce: 0.2, pine: 0.35, cypress: 0.3, palm: 0.55, olive: 0.2, bamboo: 0.9, willow: 0.5, poplar: 0.45, fruit: 0.3, street: 0.3, dead: 0.05, stump: 0, bush: 0.25, deadspruce: 0.04, snag: 0, log: 0, deadreed: 0.5 };
+            exports_138("FLEX", FLEX = { weeper: 0.55, oak: 0.25, birch: 0.6, spruce: 0.2, pine: 0.35, cypress: 0.3, palm: 0.55, olive: 0.2, bamboo: 0.9, willow: 0.5, poplar: 0.45, fruit: 0.3, street: 0.3, dead: 0.05, stump: 0, bush: 0.25, deadspruce: 0.04, snag: 0, log: 0, deadreed: 0.5 });
             CROWN = { weeper: 14, oak: 12, birch: 10, spruce: 8, pine: 10, cypress: 6, palm: 14, olive: 5, bamboo: 12, willow: 8, poplar: 8, fruit: 5, street: 9, dead: 99, stump: 99, bush: 99, deadspruce: 99, snag: 99, log: 99, deadreed: 4 }; // где кончается ствол (снизу)
             // холст вида и варианта
             cache = new Map();
@@ -52304,7 +52312,7 @@ System.register("sprites/player", ["core/time", "render/context", "world/wind", 
 });
 System.register("sprites/npcs/jester", ["core/time", "render/context"], function (exports_144, context_144) {
     "use strict";
-    var time_js_25, context_js_6, NI, BO, AS, SV, KV, K0, K1, K3, K4, BR2, L1, L2, S0, S1, KD, BLOOD, q, r, line, npcProximity, PAL, SPR, HEAD, HEAD_BLINK, HORN_L, HORN_M, HORN_R, BELLS, COLLAR, DOUBLET, PEPLUM, BLADE, PUFF_L, PUFF_R, SHOE_L, SHOE_R, HALO_R, RING, HALO, WEAPONS, KINDS, FLY, HOLD, S, HIGH, hand, CAP_OFF;
+    var time_js_25, context_js_6, NI, BO, AS, SV, KV, K0, K1, K3, K4, BR2, L1, L2, S0, S1, KD, BLOOD, q, r, line, npcProximity, PAL, SPR, HEAD, HEAD_BLINK, HORN_L, HORN_M, HORN_R, BELLS, COLLAR, DOUBLET, PEPLUM, BLADE, PUFF_L, PUFF_R, SHOE_L, SHOE_R, HALO_R, RING, HALO, WEAPONS, KINDS, FLY, HOLD, S, HIGH, JUGGLE, hand, CAP_OFF;
     var __moduleName = context_144 && context_144.id;
     function hh(a, b, s) {
         let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
@@ -52647,6 +52655,8 @@ System.register("sprites/npcs/jester", ["core/time", "render/context"], function
             // каскад: вещь летит FLY шагов (выше головы), в руке лежит HOLD; бросок каждые S шагов,
             // руки по очереди — каждая бросает раз в 2S; вещь возвращается в ту же руку через 2(FLY+HOLD)
             FLY = 45, HOLD = 30, S = (FLY + HOLD) / 3, HIGH = 34;
+            // для пробы в объёме (proto3d/models.js): тот же каскад и то же оружие
+            exports_144("JUGGLE", JUGGLE = { FLY, HOLD, S, HIGH, WEAPONS, KINDS });
             // точки петли кисти от плеча: бросок — у пояса ближе к середине, ловля — снаружи и чуть
             // выше, низ подхвата — между ними; dir — наружу (−1 левая, +1 правая)
             hand = (sh, dir) => ({ throwP: { x: sh.x + dir * 2, y: sh.y + 8 }, catchP: { x: sh.x + dir * 8, y: sh.y + 6 }, low: { x: sh.x + dir * 5, y: sh.y + 11 } });
@@ -54057,7 +54067,7 @@ System.register("world/stage", ["world/relook", "assets/manifest"], function (ex
 });
 System.register("sprites/locations/canon", ["render/context", "core/time", "world/sky", "world/wind", "core/playerRef", "world/potemkin", "render/weather", "world/relook", "world/clauses", "world/stage", "world/redNoon", "sprites/arch/kit", "render/breath", "world/noonAct"], function (exports_153, context_153) {
     "use strict";
-    var context_js_11, time_js_30, sky_js_16, wind_js_22, playerRef_js_4, potemkin_js_3, weather_js_3, relook_js_2, clauses_js_3, stage_js_1, redNoon_js_7, kit_js_14, breath_js_5, noonAct_js_2, NI, BO, AS, MG, SV, KV, K0, K1, K2, K3, K4, BR2, L1, L2, SEP, S0, S1, S2, q, r, BAKED, PLANS, ACT_FADE, RUST, RUST_L, MG_L, MG_D, lean, BOIL, TR_T, TR_PH, CR_CX, CR_SPR, CR_R, crInArch, CRYPT, TH, tierOf, SHOW, showLen, THEATER, TD, TI, POLE, POLE_L, HUNG, BLOOD, SINGE, FX, FY, MOON, SPEAR, SKX, SKY, PIKE, SKIN, SKIN_S, PAL, SKULL_HALF, SKULL, BLADE, FACE, CLAY, CLAY_L, CH_CX, CH_G, inArch, CH_BRK, chGable, COLS, FALLEN, COL_SH, LB_T, LB_PH, LB_F, LB_A, LB_D, RADIO_TOP, RD_OX, RD_OY, RD_CX, rdHalf, TENT_RIB, GLYPH, SIGN, SIGN_X, SIGN_Y, pzTop, PZ_WIN, PZ_OPT, RU_G, RU_X0, RU_X1, RU_FL, ruTop, ruPlaster, RUINS, JK_DIGIT, BUS_G, BUS_T, BUS_PH, BB_W, BB_H, BB_Y, BB_GLYPH, APE, PW_X0, PW_X1, PW_G, PW_C, pwTop, PW_DRIPS, GRAF, ARDET, grTop, LK_CX, LK_CY, lkE, LK_DEEP, lkCell, LK_W0, LK_W1, LK_W2, LK_GL, LK_CR, ALT, MOSS_MARKS, mossReach, STENCIL, TV, TIRE, BAG_W, BAG_K, TARP_L, TARP_D, TARP_DD, BN_L, BN_R, BN_G, BN_TOP, TRP_W, TRP_H, TRP_X, TRP_Y, TIES, tarpTop, tarpBot, tarpTorn, tarpBurnt, TARP_RUNS, tarpRuns, BRUSH_GLYPH, FINE, FINE_LINES, fineW, brushWordW, BN_OX, BN_OY, TARPS, BANNER, BN_T, BN_PH, BN_FL, OV_C, OV_D, OV_L, OV_X0, OV_Y0, OV_W, OV_H, OV_CANVAS, VM_FX, VM_FW, VM_G, VM_T, VM_PH, BS_WL, EX_G, EX_T, EX_PH, RV_G, RV_T, RV_PH;
+    var context_js_11, time_js_30, sky_js_16, wind_js_22, playerRef_js_4, potemkin_js_3, weather_js_3, relook_js_2, clauses_js_3, stage_js_1, redNoon_js_7, kit_js_14, breath_js_5, noonAct_js_2, NI, BO, AS, MG, SV, KV, K0, K1, K2, K3, K4, BR2, L1, L2, SEP, S0, S1, S2, q, r, BAKED, PLANS, ACT_FADE, RUST, RUST_L, MG_L, MG_D, lean, BOIL, TR_T, TR_PH, CR_CX, CR_SPR, CR_R, crInArch, CRYPT, TH, tierOf, SHOW, showLen, THEATER, TD, TI, POLE, POLE_L, HUNG, BLOOD, SINGE, FX, FY, MOON, SPEAR, SKX, SKY, PIKE, SKIN, SKIN_S, PAL, SKULL_HALF, SKULL, BLADE, FACE, FIRE_PARTS, CLAY, CLAY_L, CH_CX, CH_G, inArch, CH_BRK, chGable, COLS, FALLEN, COL_SH, LB_T, LB_PH, LB_F, LB_A, LB_D, RADIO_TOP, RD_OX, RD_OY, RD_CX, rdHalf, TENT_RIB, GLYPH, SIGN, SIGN_X, SIGN_Y, pzTop, PZ_WIN, PZ_OPT, RU_G, RU_X0, RU_X1, RU_FL, ruTop, ruPlaster, RUINS, JK_DIGIT, BUS_G, BUS_T, BUS_PH, BB_W, BB_H, BB_Y, BB_GLYPH, APE, PW_X0, PW_X1, PW_G, PW_C, pwTop, PW_DRIPS, GRAF, ARDET, grTop, LK_CX, LK_CY, lkE, LK_DEEP, lkCell, LK_W0, LK_W1, LK_W2, LK_GL, LK_CR, ALT, MOSS_MARKS, mossReach, STENCIL, TV, TIRE, BAG_W, BAG_K, TARP_L, TARP_D, TARP_DD, BN_L, BN_R, BN_G, BN_TOP, TRP_W, TRP_H, TRP_X, TRP_Y, TIES, tarpTop, tarpBot, tarpTorn, tarpBurnt, TARP_RUNS, tarpRuns, BRUSH_GLYPH, FINE, FINE_LINES, fineW, brushWordW, BN_OX, BN_OY, TARPS, BANNER, BN_T, BN_PH, BN_FL, OV_C, OV_D, OV_L, OV_X0, OV_Y0, OV_W, OV_H, OV_CANVAS, VM_FX, VM_FW, VM_G, VM_T, VM_PH, BS_WL, EX_G, EX_T, EX_PH, RV_G, RV_T, RV_PH;
     var __moduleName = context_153 && context_153.id;
     function hh(a, b, s) {
         let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
@@ -59576,6 +59586,8 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
                 '...bfb...',
                 '...b.b...',
             ];
+            // для пробы в объёме (proto3d/models.js): те же карты точек и места — костёр там собран объёмом по этому рисунку
+            exports_153("FIRE_PARTS", FIRE_PARTS = { SKULL, BLADE, FACE, PAL, MOON, SPEAR, PIKE, SKX, SKY, FX, FY });
             // ── ПИФОС ──
             // «Пустая бочка Диогена. Выметено. Жилец не оставил адреса...» По ART_BIBLE
             // §04 — глиняная бочка на боку, пустая, выметенная; жилец ушёл. Не деревянная
@@ -59841,10 +59853,10 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
             // языками одним силуэтом (свеча и киноварь, сплошной). Трафарет — буквами
             // осмотра; табличка мелко — штрихами, слева на колышке; ящик мерча — справа.
             // Демон — дым над баком (sprites/npcs/dumpster.js).
-            STENCIL = {
+            exports_153("STENCIL", STENCIL = {
                 S: ['XXX', 'X..', 'XXX', '..X', 'XXX'], Y: ['X.X', 'X.X', '.X.', '.X.', '.X.'], T: ['XXX', '.X.', '.X.', '.X.', '.X.'], E: ['XXX', 'X..', 'XX.', 'X..', 'XXX'],
                 M: ['X.X', 'XXX', 'X.X', 'X.X', 'X.X'], U: ['X.X', 'X.X', 'X.X', 'X.X', 'XXX'], I: ['XXX', '.X.', '.X.', '.X.', 'XXX'], C: ['XXX', 'X..', 'X..', 'X..', 'XXX'], D: ['XX.', 'X.X', 'X.X', 'X.X', 'XX.'],
-            };
+            });
             // хлам кучи — пиксельными картами (pix, PAL: B L l k d n w … , g — корпус, o — экран)
             TV = [
                 '.dddddddddddd.',
@@ -59918,14 +59930,14 @@ System.register("sprites/locations/canon", ["render/context", "core/time", "worl
                 G: [14, [[[13, 3], [10, 0], [4, 0], [1, 3], [0, 8], [0, 16], [1, 21], [4, 24], [10, 24], [13, 21], [14, 14], [8, 14]]]],
                 S: [13, [[[13, 3], [10, 0], [4, 0], [1, 3], [1, 8], [4, 11], [9, 13], [12, 15], [13, 20], [10, 24], [4, 24], [0, 21]]]],
             };
-            // мелко — заглавные 3×5 (Д, Л и М шире)
-            FINE = {
+            // мелко — заглавные 3×5 (Д, Л и М шире); наружу — пробе в объёме: надпись над ручкой двери (proto3d/wakehouse.js)
+            exports_153("FINE", FINE = {
                 'А': ['.#.', '#.#', '###', '#.#', '#.#'], 'Д': ['.###.', '.#.#.', '.#.#.', '#####', '#...#'], 'Т': ['###', '.#.', '.#.', '.#.', '.#.'],
                 'У': ['#.#', '#.#', '.##', '..#', '##.'], 'О': ['.#.', '#.#', '#.#', '#.#', '.#.'], 'Ч': ['#.#', '#.#', '.##', '..#', '..#'],
                 'Н': ['#.#', '#.#', '###', '#.#', '#.#'], 'Я': ['.##', '#.#', '.##', '#.#', '#.#'], 'Е': ['###', '#..', '##.', '#..', '###'],
                 'С': ['.##', '#..', '#..', '#..', '.##'], 'М': ['#...#', '##.##', '#.#.#', '#...#', '#...#'], 'Р': ['##.', '#.#', '##.', '#..', '#..'],
                 'Л': ['.###', '.#.#', '.#.#', '.#.#', '##.#'], 'Ь': ['#..', '#..', '##.', '#.#', '##.'], '.': ['.', '.', '.', '.', '#'],
-            };
+            });
             FINE_LINES = ['ДАТА УТОЧНЯЕТСЯ.', 'МЕСТО УТОЧНЯЕТСЯ.', 'РЕАЛЬНОСТЬ УТОЧНЯЕТСЯ.'];
             fineW = s => [...s].reduce((a, ch) => a + (ch === ' ' ? 3 : FINE[ch][0].length + 1), 0) - 1;
             brushWordW = (txt, sc) => [...txt].reduce((a, ch) => a + (ch === ' ' ? 12 : BRUSH_GLYPH[ch][0] + 6) * sc, 0) - 6 * sc;
@@ -60233,11 +60245,29 @@ System.register("assets/loader", ["assets/manifest"], function (exports_155, con
     var __moduleName = context_155 && context_155.id;
     // Где лежат картины: на сайте — assets/ рядом со страницей (как музыка и значки),
     // в локальной сборке build/index.html — ../assets/ (корневая папка репозитория).
+    // Прежняя версия живёт в своей папке (сайт: /2d/, сборка: build/2d/) — её картины уровнем и двумя выше:
+    // ../assets/ и ../../assets/ (музыка ищется так же — audio/ardet-tracks.js).
     // window.ARDET_ASSET_BASE — свой адрес, если положили иначе.
     function bases() {
         const own = typeof window !== 'undefined' && window.ARDET_ASSET_BASE;
-        return [own, '', '../'].filter(b => b !== false && b !== null && b !== undefined);
+        return [own, '', '../', '../../'].filter(b => b !== false && b !== null && b !== undefined);
     }
+    // адреса картины по порядку баз, без повторов: в корне сайта «../» даёт тот же адрес, что и «» — дважды не спрашиваем
+    function urlsOf(path, list = bases(), href = typeof location !== 'undefined' ? location.href : null) {
+        const out = [];
+        for (const b of list) {
+            let url = b + path;
+            if (href)
+                try {
+                    url = new URL(url, href).href;
+                }
+                catch (e) { /* адрес страницы не разобрать — как есть */ }
+            if (!out.includes(url))
+                out.push(url);
+        }
+        return out;
+    }
+    exports_155("urlsOf", urlsOf);
     // Probe an image path. Returns the loaded Image on success, or null
     // once we've confirmed the file isn't there (under every base).
     function probe(path) {
@@ -60251,7 +60281,7 @@ System.register("assets/loader", ["assets/manifest"], function (exports_155, con
                 resolve(null);
                 return;
             }
-            const list = bases();
+            const list = urlsOf(path);
             const next = i => {
                 if (i >= list.length) {
                     cache.set(path, null);
@@ -60261,7 +60291,7 @@ System.register("assets/loader", ["assets/manifest"], function (exports_155, con
                 const img = new Image();
                 img.onload = () => { cache.set(path, img); resolve(img); };
                 img.onerror = () => next(i + 1);
-                img.src = list[i] + path;
+                img.src = list[i];
             };
             next(0);
         });
@@ -60272,14 +60302,7 @@ System.register("assets/loader", ["assets/manifest"], function (exports_155, con
     // и консоли; на хостинге без DevTools видно, лежит ли файл там, где его ищет страница
     async function whyMissing(path) {
         const out = [];
-        for (const b of bases()) {
-            let url = b + path;
-            try {
-                url = new URL(url, location.href).href;
-            }
-            catch (e) { /* без location — как есть */ }
-            if (out.some(o => o.url === url))
-                continue;
+        for (const url of urlsOf(path)) {
             let r = null;
             try {
                 r = await fetch(url, { method: 'HEAD', cache: 'no-store' });
@@ -83030,8 +83053,75 @@ System.register("ui/netui", ["core/state", "net/net", "net/filter"], function (e
 });
 System.register("world/house", ["world/folk", "world/town"], function (exports_227, context_227) {
     "use strict";
-    var folk_js_2, town_js_4, HW, HH, WH, ROOM, PART, SENI, FRONT, DOOR, BED, BED2, STOOL, STOVE, WINDOW, BOOTS, BLOCKS, WAKE, ENTRY, house, inSeni, WINDOW_NIGHT, WINDOW_DAY, THINGS, AMBIENT, NI, AS, K0, K1, K2, K4, BR2, L1, L2, S1, S2, R, HOUSE_W, HOUSE_H, OUT_LOOK, home, wakeHouse, doorOutside;
+    var folk_js_2, town_js_4, HW, HH, WH, ROOM, PART, SENI, FRONT, DOOR, BED, BED2, STOOL, STOVE, WINDOW, BOOTS, BLOCKS, WAKE, ENTRY, house, DUST, dust, r1, inSeni, WINDOW_NIGHT, WINDOW_DAY, THINGS, AMBIENT, NI, AS, K0, K1, K2, K4, BR2, L1, L2, S1, S2, R, HOUSE_W, HOUSE_H, OUT_LOOK, home, wakeHouse, doorOutside;
     var __moduleName = context_227 && context_227.id;
+    // старая цепочка — той же дорогой, какой ходят из комнаты в сени (houseRoute): от кровати к проёму и к порогу
+    function oldTrail() {
+        const mid = (PART.g0 + PART.g1) / 2 + 2;
+        const path = [[WAKE.x + 2, WAKE.y + 3], [PART.x0 - 8, mid], [PART.x1 + 8, mid], [ENTRY.x - 1, ENTRY.y - 3]], out = [];
+        let left = true, carry = 0;
+        for (let i = 0; i < path.length - 1; i++) {
+            const [ax, ay] = path[i], [bx, by] = path[i + 1], L = Math.hypot(bx - ax, by - ay), a = Math.atan2(bx - ax, -(by - ay));
+            let s = carry;
+            for (; s < L; s += DUST.STEP) {
+                const u = s / L, k = left ? -1 : 1;
+                out.push([r1(ax + (bx - ax) * u + Math.cos(a) * k * DUST.HALF), r1(ay + (by - ay) * u + Math.sin(a) * k * DUST.HALF), +a.toFixed(2), left ? 1 : 0, 0, 1]);
+                left = !left;
+            }
+            carry = s - L;
+        }
+        return out;
+    }
+    exports_227("oldTrail", oldTrail);
+    // шаг: ноги сдвинулись — прошёл шаг, лёг след (левый, правый…). Перенос (вошёл, проснулся) — не шаг
+    function dustStep(x, y, shod) {
+        const m = dust.mem;
+        if (m.x === undefined) {
+            m.x = x;
+            m.y = y;
+            m.far = 0;
+            return false;
+        }
+        const dx = x - m.x, dy = y - m.y, d = Math.hypot(dx, dy);
+        if (d < 0.01)
+            return false;
+        m.x = x;
+        m.y = y;
+        if (d > 12) {
+            m.far = 0;
+            return false;
+        }
+        m.far += d;
+        if (m.far < DUST.STEP)
+            return false;
+        m.far = 0;
+        m.left = !m.left;
+        const a = Math.atan2(dx, -dy), k = m.left ? -1 : 1;
+        dust.prints.push([r1(x + Math.cos(a) * k * DUST.HALF), r1(y + Math.sin(a) * k * DUST.HALF), +a.toFixed(2), m.left ? 1 : 0, shod ? 1 : 0, 0]);
+        while (dust.prints.length > DUST.MAX)
+            dust.prints.shift();
+        dust.ver++;
+        return true;
+    }
+    exports_227("dustStep", dustStep);
+    // проснулся: перенос на кровать — не шаг, счёт шага — заново. Сами следы пробуждение не трогает
+    function dustWake() { dust.mem = {}; }
+    // упал за краем: пыль помнит вдвое меньше — пара следов остаётся, пара стёрта
+    function forgetDust() { dust.prints = dust.prints.filter((_, i) => (i >> 1) % 2 === 0); dust.ver++; }
+    exports_227("forgetDust", forgetDust);
+    function saveDust() { return { prints: dust.prints.map(p => p.slice()) }; }
+    exports_227("saveDust", saveDust);
+    function loadDust(d) {
+        if (!d || !Array.isArray(d.prints))
+            return;
+        dust.prints = d.prints.filter(p => Array.isArray(p) && p.length === 6 && p.every(Number.isFinite) && p[0] >= 0 && p[0] <= HW && p[1] >= 0 && p[1] <= HH)
+            .slice(-DUST.MAX).map(p => [r1(p[0]), r1(p[1]), +p[2].toFixed(2), p[3] ? 1 : 0, p[4] ? 1 : 0, p[5] ? 1 : 0]);
+        dust.mem = {};
+        dust.ver++;
+    }
+    exports_227("loadDust", loadDust);
+    function _resetDust() { dust.prints = oldTrail(); dust.mem = {}; dust.ver++; }
+    exports_227("_resetDust", _resetDust);
     // ноги (x, y) — можно ли тут стоять
     function walkable(x, y) {
         const inR = R => x >= R.x0 + 4 && x <= R.x1 - 4 && y >= R.y0 + 3 && y <= R.y1 - 2;
@@ -83221,10 +83311,26 @@ System.register("world/house", ["world/folk", "world/town"], function (exports_2
                 boots: false, // ботинки у порога: только после пробуждения
                 wakes: 0, // сколько раз просыпался здесь (за этот заход)
                 // проснулся: свет, сидя на кровати; ботинки у порога
-                wake() { this.active = true; this.seated = true; this.boots = true; this.wakes++; },
-                enter() { this.active = true; this.seated = false; },
-                leave() { this.active = false; this.seated = false; this.boots = false; }, // вышел — обулся
+                wake() { this.active = true; this.seated = true; this.boots = true; this.wakes++; dustWake(); },
+                enter() { this.active = true; this.seated = false; dust.mem = {}; },
+                leave() { this.active = false; this.seated = false; this.boots = false; dust.mem = {}; }, // вышел — обулся
             });
+            // ── следы в пыли (слово автора 12.12: «следы оставляй, переноси в игру»; разбор — weave/WAKE_ROOM_2026-12-12.md) ──
+            // Пол в пыли, и пыль помнит, где прошли: «следы на пыли — единственная биография» (ART_BIBLE, Странник). Журнал пуст —
+            // пол нет: «цифровое стираемо, биологическое нет; мир помнит тело» (DRAMATURGY). Слов у следов нет.
+            //  · След: [x, y, куда (радианы от севера по часовой), левый ли, обут ли, старый ли]; точки дома, под ногами.
+            //  · Проснувшийся ходит босым (ботинки у порога), вошедший с улицы — в ботинках.
+            //  · Пока память пуста, в пыли уже лежит цепочка от своей кровати к двери: её прошли раньше, чем помнится.
+            //    Ко второй кровати она не подходит.
+            //  · Следы лежат как легли: новое пробуждение их не трогает (слово автора 12.12: «старение, которые ты сам ввёл
+            //    не надо»). Старой остаётся только цепочка, пройденная раньше, чем помнится.
+            //  · После падения за краем пыль помнит вдвое меньше, как вещи (attention.js forget): следы редеют через шаг —
+            //    пара остаётся, пара стёрта.
+            // Рисует render/house.js; хранит сохранение (main.js: dust).
+            exports_227("DUST", DUST = { STEP: 5, HALF: 1.4, MAX: 160 });
+            exports_227("dust", dust = { prints: [], mem: {}, ver: 0 });
+            r1 = v => Math.round(v * 10) / 10;
+            dust.prints = oldTrail();
             inSeni = x => x >= PART.x1;
             // ── вещи: осмотр, у иных — действие ──
             WINDOW_NIGHT = 'Окно. За стеклом — пустая улица и мёртвый фонарь; луна стоит низко, свет от неё лежит на полу квадратом.';
@@ -83268,7 +83374,7 @@ System.register("world/house", ["world/folk", "world/town"], function (exports_2
 });
 System.register("render/house", ["world/house", "render/beams", "core/time"], function (exports_228, context_228) {
     "use strict";
-    var house_js_1, beams_js_1, time_js_51, NI, AS, BO, KV, K0, K1, K2, K4, BR1, BR2, BR3, L1, L2, L3, S0, S1, S2, q, G, r, base, windowLight, BEAM, _bakeReset;
+    var house_js_1, beams_js_1, time_js_51, NI, AS, BO, KV, K0, K1, K2, K4, BR1, BR2, BR3, L1, L2, L3, S0, S1, S2, q, G, r, base, FOOT, windowLight, BEAM, _bakeReset;
     var __moduleName = context_228 && context_228.id;
     function hh(a, b, s) {
         let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
@@ -83471,6 +83577,44 @@ System.register("render/house", ["world/house", "render/beams", "core/time"], fu
         r(x, gy + 1, 6, 1, AS); // лежит на боку
         r(x + 2, gy - 1, 1, 1, S1);
     }
+    // точки следа на полу: [[x, y]…] — целые точки дома, без повторов
+    function footCells(p) {
+        const [x, y, a, left, shod, old] = p, k = left ? -1 : 1, rx = Math.cos(a), ry = Math.sin(a), fx = Math.sin(a), fy = -Math.cos(a);
+        const pts = shod ? FOOT.shod : old ? FOOT.bare.slice(1) : FOOT.bare, out = [], seen = new Set();
+        for (const [u, v] of pts) {
+            const cx = Math.floor(x + u * k * rx - v * fx), cy = Math.floor(y + u * k * ry - v * fy), key = cx * 1000 + cy;
+            if (seen.has(key))
+                continue;
+            seen.add(key);
+            out.push([cx, cy]);
+        }
+        return out;
+    }
+    exports_228("footCells", footCells);
+    // пыль, сдвинутая стопой, ложится валиком у наружного края следа: светлая точка рядом с тёмной — след виден и в полутьме
+    function footRim(p) {
+        const [x, y, a, left] = p, k = left ? -1 : 1, rx = Math.cos(a), ry = Math.sin(a), fx = Math.sin(a), fy = -Math.cos(a);
+        return [Math.floor(x + 1.5 * k * rx + 0.5 * fx), Math.floor(y + 1.5 * k * ry + 0.5 * fy)];
+    }
+    exports_228("footRim", footRim);
+    function drawDust() {
+        if (!house_js_1.dust.prints.length)
+            return;
+        for (const p of house_js_1.dust.prints) {
+            G.fillStyle = K0;
+            G.globalAlpha = p[5] ? 0.78 : 0.92;
+            const cells = footCells(p);
+            for (const [cx, cy] of cells)
+                G.fillRect(cx, cy, 1, 1);
+            const [qx, qy] = footRim(p);
+            if (!cells.some(c => c[0] === qx && c[1] === qy)) {
+                G.fillStyle = L3;
+                G.globalAlpha = p[5] ? 0.14 : 0.3;
+                G.fillRect(qx, qy, 1, 1);
+            }
+        }
+        G.globalAlpha = 1;
+    }
     // окно сейчас: ночь — темень и луна; день — пыльный серый
     function windowGlass(sky) {
         const night = !sky || !sky.sun, x0 = house_js_1.WINDOW.x0 + 1, y0 = house_js_1.WINDOW.y0 + 1, w = house_js_1.WINDOW.x1 - house_js_1.WINDOW.x0 - 1, h = house_js_1.WINDOW.y1 - house_js_1.WINDOW.y0 - 1;
@@ -83537,6 +83681,7 @@ System.register("render/house", ["world/house", "render/beams", "core/time"], fu
         else
             drawStatic();
         G = g;
+        drawDust(); // следы — на полу, под светом и под вещами
         windowGlass(sky);
         lightPatch(sky);
         doorSpill(sky);
@@ -83585,6 +83730,13 @@ System.register("render/house", ["world/house", "render/beams", "core/time"], fu
             r = (x, y, w, h, c) => { G.fillStyle = c; G.fillRect(x, y, w, h); };
             // ── статичное: стены, пол, перегородка, передняя стена; печётся раз ──
             base = null;
+            // ── следы в пыли: стопа сверху, две точки в ширину, четыре в длину. Точки — (поперёк, вдоль); вдоль с минусом — к носку,
+            // поперёк с минусом — к середине тела (у правой ноги). Босой: большой палец, подушечка, свод по наружному краю, пятка.
+            // Обутый: подошва и каблук порознь. Старый след (цепочка, пройденная раньше, чем помнится): бледнее, пальца не видно ──
+            FOOT = {
+                bare: [[-0.5, -1.5], [-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [0.5, 1.5]],
+                shod: [[-0.5, -1.5], [0.5, -1.5], [-0.5, -0.5], [0.5, -0.5], [-0.5, 1.5], [0.5, 1.5]],
+            };
             // сила света из окна: ночью — по луне, днём — серый; ею живут и квадрат на полу, и пыль в луче
             windowLight = sky => { const night = !sky || !sky.sun; return night ? (sky ? sky.moon || 0 : 0) * 0.14 : 0.1; };
             // луч окна (render/beams.js): от стекла к концу квадрата на полу; пылинки поднимаются только в нём
@@ -85584,6 +85736,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             visited: Array.from(flags.visited),
             walked: Array.from(flags.walked),
             attn: attention_js_4.saveAttention(),
+            dust: house_js_2.saveDust(),
             observersSeen: Array.from(flags.observersSeen),
             collectedLore: lore_js_4.getCollectedIds(),
             graffiti: wandering_js_1.getGraffiti(),
@@ -87170,8 +87323,10 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             return 0;
         }
         const ox = player.x, oy = player.y;
-        if (house_js_2.house.active)
+        if (house_js_2.house.active) {
             house_js_2.houseMove(player, player.vx, player.vy);
+            house_js_2.dustStep(player.x + 6, player.y + 23, !house_js_2.house.boots);
+        } // пол в пыли: шаг — след; босой, пока ботинки у порога
         else if (underside_js_5.under.active)
             underside_js_5.underMove(player, player.vx, player.vy);
         else
@@ -88660,6 +88815,8 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
                     savedData.walked.forEach(k => flags.walked.add(k));
                 if (savedData.attn)
                     attention_js_4.loadAttention(savedData.attn, [...locations_js_8.locations, ...MUTE_ATTEND]);
+                if (savedData.dust)
+                    house_js_2.loadDust(savedData.dust); // следы в пыли дома: пол помнит, где прошли
                 if (savedData.wardrobe)
                     garments_js_2.loadWardrobe(savedData.wardrobe);
                 if (savedData.clock != null)
@@ -89174,6 +89331,7 @@ System.register("main", ["render/scaler", "render/layers", "render/camera", "ren
             } });
             // лента отнимает внимание: после падения механизмы забывают половину (world/attention.js)
             events_js_8.events.on('brainrot.freeze', attention_js_4.forget);
+            events_js_8.events.on('brainrot.freeze', house_js_2.forgetDust); // и пыль в доме помнит вдвое меньше
             // упал за огнём: от тебя остаётся цепочка, конец съеден растром (world/stands.js); своё — в базу, если сеть есть.
             // Сохранится уже дома: сохранение посреди падения вернуло бы странника на край
             events_js_8.events.on('brainrot.freeze', () => { if (!brainrot_js_2.inLoop())
