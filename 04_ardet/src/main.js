@@ -158,7 +158,7 @@ import { othersToDraw, otherLights, drawNotes, drawStands, drawVoices, noteAt, o
 import { nameOf, byName, isNamed, saveNames, loadNames, BLANK } from './world/names.js';
 import { stepStands, onStandFall, standBack, standClearings, dentAhead, setStandNet, saveStands, loadStands } from './world/stands.js';
 import { initNetUI, refreshNetUI, open as openNetInput, noteMenu, otherMenu, VOTE_ERR } from './ui/netui.js';
-import { house, buildHouse, houseMove, houseRoute, houseThings, houseLights, AMBIENT as HOUSE_AMBIENT, HW, HH, WAKE, ENTRY, DOOR, FRONT, doorOutside, wakeHouse } from './world/house.js';
+import { house, buildHouse, houseMove, houseRoute, houseThings, houseLights, AMBIENT as HOUSE_AMBIENT, HW, HH, WAKE, ENTRY, DOOR, FRONT, doorOutside, wakeHouse, dustStep, forgetDust, saveDust, loadDust } from './world/house.js';
 import { drawHouseWorld } from './render/house.js';
 import { wakefx, wakePass } from './render/wakefx.js';
 import { lie, startLie, startOut, stepLie, wantOut, stopLie, drawLying, isLying, sitOf, standOf } from './world/pithosLie.js';
@@ -320,6 +320,7 @@ if (savedData) {
   if (savedData.phone) loadPhone(savedData.phone);
   if (savedData.walked) savedData.walked.forEach(k => flags.walked.add(k));
   if (savedData.attn) loadAttention(savedData.attn, [...locations, ...MUTE_ATTEND]);
+  if (savedData.dust) loadDust(savedData.dust);            // следы в пыли дома: пол помнит, где прошли
   if (savedData.wardrobe) loadWardrobe(savedData.wardrobe);
   if (savedData.clock != null) setWorldClock(savedData.clock);
   if (savedData.mail) loadMail(savedData.mail);              // окно «до востребования»: выдано ли, книга запросов   // сутки и час — с того места, где ушёл
@@ -377,6 +378,7 @@ function saveData() {
   visited: Array.from(flags.visited),
   walked: Array.from(flags.walked),
   attn: saveAttention(),
+  dust: saveDust(),
   observersSeen: Array.from(flags.observersSeen),
   collectedLore: getCollectedIds(),
   graffiti: getGraffiti(),
@@ -1786,7 +1788,7 @@ function heroStep(dvx, dvy, drift = false) {
   else { player.vx += ex / el * rate; player.vy += ey / el * rate; }
   if (want < 0.01 && Math.hypot(player.vx, player.vy) < 0.03) { stopHero(); return 0; }
   const ox = player.x, oy = player.y;
-  if (house.active) houseMove(player, player.vx, player.vy);
+  if (house.active) { houseMove(player, player.vx, player.vy); dustStep(player.x + 6, player.y + 23, !house.boots); }   // пол в пыли: шаг — след; босой, пока ботинки у порога
   else if (under.active) underMove(player, player.vx, player.vy);
   else tryMove(player, player.vx, player.vy, locations, {
     canLeaveSettlement: canLeaveSettlement(), onLock: lockHint,
@@ -2459,6 +2461,7 @@ events.on(E.LOCATION_VISIT, noteGarment);   // дошёл до места, гд�
 events.on('location.use', loc => { if (loc && loc.id) { noteUse(loc.id); noteAttention(loc); } });
 // лента отнимает внимание: после падения механизмы забывают половину (world/attention.js)
 events.on('brainrot.freeze', forgetAttention);
+events.on('brainrot.freeze', forgetDust);            // и пыль в доме помнит вдвое меньше
 // упал за огнём: от тебя остаётся цепочка, конец съеден растром (world/stands.js); своё — в базу, если сеть есть.
 // Сохранится уже дома: сохранение посреди падения вернуло бы странника на край
 events.on('brainrot.freeze', () => { if (!inBrainrotLoop()) onStandFall(player.x + 6, player.y + 23); });

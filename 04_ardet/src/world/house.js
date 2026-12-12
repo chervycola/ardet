@@ -11,6 +11,7 @@
 //    сени с дверью на улицу. Темно: светит огонёк у сердца, окно (ночью — луна)
 //    и щель двери. Снаружи — единственный целый дом квартала, окна тёмные.
 //  · Ботинки у порога — только после пробуждения: вышел — значит, обулся.
+//  · Пол в пыли, и пыль помнит, где прошли (слово автора 12.12): следы — ниже, «следы в пыли».
 // Дом — свой слой, как изнанка: своя карта (точки дома 0..HW × 0..HH), свой ход,
 // свои вещи с меню. Рисует render/house.js.
 // ═══════════════════════════════════════
@@ -44,10 +45,71 @@ export const house = {
   boots: false,        // ботинки у порога: только после пробуждения
   wakes: 0,            // сколько раз просыпался здесь (за этот заход)
   // проснулся: свет, сидя на кровати; ботинки у порога
-  wake() { this.active = true; this.seated = true; this.boots = true; this.wakes++; },
-  enter() { this.active = true; this.seated = false; },
-  leave() { this.active = false; this.seated = false; this.boots = false; },   // вышел — обулся
+  wake() { this.active = true; this.seated = true; this.boots = true; this.wakes++; dustWake(); },
+  enter() { this.active = true; this.seated = false; dust.mem = {}; },
+  leave() { this.active = false; this.seated = false; this.boots = false; dust.mem = {}; },   // вышел — обулся
 };
+
+// ── следы в пыли (слово автора 12.12: «следы оставляй, переноси в игру»; разбор — weave/WAKE_ROOM_2026-12-12.md) ──
+// Пол в пыли, и пыль помнит, где прошли: «следы на пыли — единственная биография» (ART_BIBLE, Странник). Журнал пуст —
+// пол нет: «цифровое стираемо, биологическое нет; мир помнит тело» (DRAMATURGY). Слов у следов нет.
+//  · След: [x, y, куда (радианы от севера по часовой), левый ли, обут ли, старый ли]; точки дома, под ногами.
+//  · Проснувшийся ходит босым (ботинки у порога), вошедший с улицы — в ботинках.
+//  · Пока память пуста, в пыли уже лежит цепочка от своей кровати к двери: её прошли раньше, чем помнится.
+//    Ко второй кровати она не подходит.
+//  · Новое пробуждение — прежние следы затянуло пылью: они старые. После падения за краем пыль помнит вдвое
+//    меньше, как вещи (attention.js forget): следы редеют через шаг — пара остаётся, пара стёрта.
+// Рисует render/house.js; хранит сохранение (main.js: dust).
+export const DUST = { STEP: 5, HALF: 1.4, MAX: 160 };
+export const dust = { prints: [], mem: {}, ver: 0 };
+const r1 = v => Math.round(v * 10) / 10;
+// старая цепочка — той же дорогой, какой ходят из комнаты в сени (houseRoute): от кровати к проёму и к порогу
+export function oldTrail() {
+  const mid = (PART.g0 + PART.g1) / 2 + 2;
+  const path = [[WAKE.x + 2, WAKE.y + 3], [PART.x0 - 8, mid], [PART.x1 + 8, mid], [ENTRY.x - 1, ENTRY.y - 3]], out = [];
+  let left = true, carry = 0;
+  for (let i = 0; i < path.length - 1; i++) {
+    const [ax, ay] = path[i], [bx, by] = path[i + 1], L = Math.hypot(bx - ax, by - ay), a = Math.atan2(bx - ax, -(by - ay));
+    let s = carry;
+    for (; s < L; s += DUST.STEP) {
+      const u = s / L, k = left ? -1 : 1;
+      out.push([r1(ax + (bx - ax) * u + Math.cos(a) * k * DUST.HALF), r1(ay + (by - ay) * u + Math.sin(a) * k * DUST.HALF), +a.toFixed(2), left ? 1 : 0, 0, 1]);
+      left = !left;
+    }
+    carry = s - L;
+  }
+  return out;
+}
+dust.prints = oldTrail();
+// шаг: ноги сдвинулись — прошёл шаг, лёг след (левый, правый…). Перенос (вошёл, проснулся) — не шаг
+export function dustStep(x, y, shod) {
+  const m = dust.mem;
+  if (m.x === undefined) { m.x = x; m.y = y; m.far = 0; return false; }
+  const dx = x - m.x, dy = y - m.y, d = Math.hypot(dx, dy);
+  if (d < 0.01) return false;
+  m.x = x; m.y = y;
+  if (d > 12) { m.far = 0; return false; }
+  m.far += d;
+  if (m.far < DUST.STEP) return false;
+  m.far = 0; m.left = !m.left;
+  const a = Math.atan2(dx, -dy), k = m.left ? -1 : 1;
+  dust.prints.push([r1(x + Math.cos(a) * k * DUST.HALF), r1(y + Math.sin(a) * k * DUST.HALF), +a.toFixed(2), m.left ? 1 : 0, shod ? 1 : 0, 0]);
+  while (dust.prints.length > DUST.MAX) dust.prints.shift();
+  dust.ver++;
+  return true;
+}
+// проснулся: что было в пыли — затянуло; счёт шага — заново
+function dustWake() { for (const p of dust.prints) p[5] = 1; dust.mem = {}; dust.ver++; }
+// упал за краем: пыль помнит вдвое меньше — пара следов остаётся, пара стёрта
+export function forgetDust() { dust.prints = dust.prints.filter((_, i) => (i >> 1) % 2 === 0); dust.ver++; }
+export function saveDust() { return { prints: dust.prints.map(p => p.slice()) }; }
+export function loadDust(d) {
+  if (!d || !Array.isArray(d.prints)) return;
+  dust.prints = d.prints.filter(p => Array.isArray(p) && p.length === 6 && p.every(Number.isFinite) && p[0] >= 0 && p[0] <= HW && p[1] >= 0 && p[1] <= HH)
+    .slice(-DUST.MAX).map(p => [r1(p[0]), r1(p[1]), +p[2].toFixed(2), p[3] ? 1 : 0, p[4] ? 1 : 0, p[5] ? 1 : 0]);
+  dust.mem = {}; dust.ver++;
+}
+export function _resetDust() { dust.prints = oldTrail(); dust.mem = {}; dust.ver++; }
 
 // ноги (x, y) — можно ли тут стоять
 export function walkable(x, y) {

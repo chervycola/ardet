@@ -7,8 +7,9 @@
 // порога, дверь на улицу — в передней стене, днём из-под неё серая полоса.
 // Окно: ночью — темень и луна, на полу квадрат лунного света; днём — пыльный серый.
 // Тёплое — только огонёк у сердца. Свет слева, кромка пеплом справа.
+// В пыли на полу — следы (world/house.js dust): тёмная доска из-под пыли.
 // ═══════════════════════════════════════
-import { HW, HH, WH, ROOM, PART, SENI, FRONT, DOOR, BED, BED2, STOOL, STOVE, WINDOW, BOOTS, house } from '../world/house.js';
+import { HW, HH, WH, ROOM, PART, SENI, FRONT, DOOR, BED, BED2, STOOL, STOVE, WINDOW, BOOTS, house, dust } from '../world/house.js';
 import { drawBeamDust } from './beams.js';
 import { t } from '../core/time.js';
 
@@ -156,6 +157,40 @@ function boots() {
   r(x, gy - 2, 6, 3, K1); r(x, gy - 2, 6, 1, K4); r(x + 5, gy - 3, 2, 2, K2); r(x, gy + 1, 6, 1, AS);   // лежит на боку
   r(x + 2, gy - 1, 1, 1, S1);
 }
+// ── следы в пыли: стопа сверху, две точки в ширину, четыре в длину. Точки — (поперёк, вдоль); вдоль с минусом — к носку,
+// поперёк с минусом — к середине тела (у правой ноги). Босой: большой палец, подушечка, свод по наружному краю, пятка.
+// Обутый: подошва и каблук порознь. Старый след затянуло: бледнее, у босого пальца не видно ──
+const FOOT = {
+  bare: [[-0.5, -1.5], [-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [0.5, 1.5]],
+  shod: [[-0.5, -1.5], [0.5, -1.5], [-0.5, -0.5], [0.5, -0.5], [-0.5, 1.5], [0.5, 1.5]],
+};
+// точки следа на полу: [[x, y]…] — целые точки дома, без повторов
+export function footCells(p) {
+  const [x, y, a, left, shod, old] = p, k = left ? -1 : 1, rx = Math.cos(a), ry = Math.sin(a), fx = Math.sin(a), fy = -Math.cos(a);
+  const pts = shod ? FOOT.shod : old ? FOOT.bare.slice(1) : FOOT.bare, out = [], seen = new Set();
+  for (const [u, v] of pts) {
+    const cx = Math.floor(x + u * k * rx - v * fx), cy = Math.floor(y + u * k * ry - v * fy), key = cx * 1000 + cy;
+    if (seen.has(key)) continue;
+    seen.add(key); out.push([cx, cy]);
+  }
+  return out;
+}
+// пыль, сдвинутая стопой, ложится валиком у наружного края следа: светлая точка рядом с тёмной — след виден и в полутьме
+export function footRim(p) {
+  const [x, y, a, left] = p, k = left ? -1 : 1, rx = Math.cos(a), ry = Math.sin(a), fx = Math.sin(a), fy = -Math.cos(a);
+  return [Math.floor(x + 1.5 * k * rx + 0.5 * fx), Math.floor(y + 1.5 * k * ry + 0.5 * fy)];
+}
+function drawDust() {
+  if (!dust.prints.length) return;
+  for (const p of dust.prints) {
+    G.fillStyle = K0; G.globalAlpha = p[5] ? 0.78 : 0.92;
+    const cells = footCells(p);
+    for (const [cx, cy] of cells) G.fillRect(cx, cy, 1, 1);
+    const [qx, qy] = footRim(p);
+    if (!cells.some(c => c[0] === qx && c[1] === qy)) { G.fillStyle = L3; G.globalAlpha = p[5] ? 0.14 : 0.3; G.fillRect(qx, qy, 1, 1); }
+  }
+  G.globalAlpha = 1;
+}
 // окно сейчас: ночь — темень и луна; день — пыльный серый
 function windowGlass(sky) {
   const night = !sky || !sky.sun, x0 = WINDOW.x0 + 1, y0 = WINDOW.y0 + 1, w = WINDOW.x1 - WINDOW.x0 - 1, h = WINDOW.y1 - WINDOW.y0 - 1;
@@ -209,6 +244,7 @@ export function drawHouseWorld(g, p, drawHero, sky) {
   const b = bake();
   if (b) g.drawImage(b, 0, 0); else drawStatic();
   G = g;
+  drawDust();                                                           // следы — на полу, под светом и под вещами
   windowGlass(sky);
   lightPatch(sky);
   doorSpill(sky);

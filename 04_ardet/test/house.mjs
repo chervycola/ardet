@@ -1,6 +1,7 @@
 // ═══════════════════════════════════════
 // ДОМ ПРОБУЖДЕНИЯ — пол и мебель, ход из комнаты в сени, ботинки у порога,
-// окно по времени суток, свет, дом снаружи в квартале, кадр без ошибок.
+// окно по времени суток, свет, дом снаружи в квартале, кадр без ошибок;
+// следы в пыли (слово автора 12.12): старая цепочка, шаг, босой и обутый, память, падение.
 // Run: node test/house.mjs
 // ═══════════════════════════════════════
 const noop = () => {};
@@ -230,6 +231,116 @@ await test('пробуждение: проход без холста (прове
   WF.wakefx.start();
   WF.wakePass(fakeCtx(), null, 2);
   WF.wakePass(fakeCtx(), { width: 1280, height: 720 }, 2);
+});
+
+// ── следы в пыли (слово автора 12.12: «следы оставляй, переноси в игру»; разбор — weave/WAKE_ROOM_2026-12-12.md) ──
+const walk = (x0, y0, x1, y1, shod, n = 200) => { let put = 0; for (let i = 0; i <= n; i++) if (H.dustStep(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, shod)) put++; return put; };
+await test('следы: пока память пуста, в пыли лежит старая цепочка — от своей кровати через проём к порогу; ко второй кровати не подходит', () => {
+  H._resetDust();
+  const T = H.oldTrail(), D = H.DUST;
+  eq(JSON.stringify(H.dust.prints), JSON.stringify(T), 'пыль до первого сохранения');
+  assert(T.length >= 20 && T.length <= 40, 'следов в цепочке: ' + T.length);
+  assert(Math.hypot(T[0][0] - H.WAKE.x, T[0][1] - H.WAKE.y) < 6, 'начало — у своей кровати');
+  assert(Math.hypot(T[T.length - 1][0] - H.ENTRY.x, T[T.length - 1][1] - H.ENTRY.y) < 9, 'конец — у порога');
+  T.forEach((q, i) => {
+    assert(q.length === 6 && q.every(Number.isFinite), 'след ' + i + ' записан не так');
+    assert(H.walkable(q[0], q[1]), 'след ' + i + ' — в стене или в мебели: ' + q[0] + ', ' + q[1]);
+    eq(q[4], 0, 'след ' + i + ' обут'); eq(q[5], 1, 'след ' + i + ' не старый');
+    if (i) { assert(q[3] !== T[i - 1][3], 'два следа одной ноги подряд на ' + i); const d = Math.hypot(q[0] - T[i - 1][0], q[1] - T[i - 1][1]); assert(d > D.STEP - 2.5 && d < D.STEP + 3.5, 'шаг в цепочке: ' + d.toFixed(1)); }
+  });
+  assert(T.some(q => q[0] > H.PART.x0 && q[0] < H.PART.x1 && q[1] > H.PART.g0 && q[1] < H.PART.g1), 'цепочка идёт не через проём');
+  assert(!T.some(q => q[0] > H.BED2.x0 - 6 && q[0] < H.BED2.x1 + 6 && q[1] < H.BED2.y1 + 6), 'цепочка подходит ко второй кровати');
+});
+await test('следы: шаг кладёт след — левый за правым, носком по ходу; проснувшийся — босой, вошедший с улицы — обутый', () => {
+  H._resetDust(); H.house.wake();
+  const n0 = H.dust.prints.length;
+  assert(H.dust.prints.every(q => q[5] === 1), 'прежние следы после пробуждения — старые');
+  eq(H.dustStep(H.WAKE.x, H.WAKE.y, !H.house.boots), false, 'первая точка — не шаг');
+  const put = walk(H.WAKE.x, H.WAKE.y, H.WAKE.x + 30, H.WAKE.y + 40, !H.house.boots);
+  eq(put, 50 / H.DUST.STEP, 'следов на пятидесяти точках пути');
+  const fresh = H.dust.prints.slice(n0);
+  assert(fresh.every((q, i) => q[4] === 0 && q[5] === 0 && (!i || q[3] !== fresh[i - 1][3])), 'свежие следы — не босые или одной ногой');
+  assert(Math.abs(fresh[2][2] - Math.atan2(30, -40)) < 0.011, 'след смотрит не по ходу: ' + fresh[2][2]);
+  for (const q of fresh) { const d = Math.abs((q[0] - H.WAKE.x) * 40 - (q[1] - H.WAKE.y) * 30) / 50; assert(Math.abs(d - H.DUST.HALF) < 0.2, 'след не сбоку от хода: ' + d.toFixed(2)); }
+  // стоит — следов нет; перенос (вошёл с улицы) — не шаг
+  eq(walk(100, 90, 100, 90, false), 0, 'стоя на месте');
+  H.house.leave(); H.house.enter();
+  eq(H.dustStep(H.ENTRY.x, H.ENTRY.y, !H.house.boots), false, 'вошёл — перенос, не шаг');
+  const n1 = H.dust.prints.length;
+  assert(walk(H.ENTRY.x, H.ENTRY.y, H.ENTRY.x - 20, H.ENTRY.y - 30, !H.house.boots) >= 6, 'вошедший следов не оставил');
+  assert(H.dust.prints.slice(n1).every(q => q[4] === 1), 'вошёл с улицы — след не от ботинка');
+  eq(H.dustStep(40, 100, true), false, 'скачок через дом — не шаг');
+  // пыль помнит не больше меры
+  for (let i = 0; i < 40; i++) walk(60, 100, 140, 100, false, 100);
+  eq(H.dust.prints.length, H.DUST.MAX, 'пыль помнит больше меры');
+  H.house.leave();
+});
+await test('следы: новое пробуждение — прежние затянуло пылью; после падения пыль помнит вдвое меньше — парами', () => {
+  H._resetDust(); H.house.wake();
+  walk(H.WAKE.x, H.WAKE.y, 120, 95, false);
+  const before = H.dust.prints.map(q => q.slice()), n = before.length;
+  assert(before.some(q => q[5] === 0), 'свежих следов нет');
+  H.forgetDust();
+  const half = H.dust.prints;
+  eq(half.length, Math.ceil(n / 4) * 2 - (n % 4 === 1 ? 1 : 0), 'после падения следов');
+  half.forEach((q, i) => eq(JSON.stringify(q), JSON.stringify(before[(i >> 1) * 4 + (i & 1)]), 'остался не тот след ' + i));
+  for (let i = 0; i + 1 < half.length; i += 2) assert(half[i][3] !== half[i + 1][3], 'в оставшейся паре — одна нога');
+  H.house.wake();
+  assert(H.dust.prints.every(q => q[5] === 1), 'после пробуждения остались свежие следы');
+  for (let i = 0; i < 12; i++) H.forgetDust();
+  assert(H.dust.prints.length <= 2, 'пыль не забывает');
+  H.house.leave();
+});
+await test('следы: сохранение помнит пыль; чужое и битое в неё не попадает; пустая пыль остаётся пустой', async () => {
+  H._resetDust(); H.house.wake();
+  walk(H.WAKE.x, H.WAKE.y, 100, 100, false);
+  const saved = JSON.parse(JSON.stringify(H.saveDust())), was = JSON.stringify(H.dust.prints);
+  H._resetDust(); H.loadDust(saved);
+  eq(JSON.stringify(H.dust.prints), was, 'после загрузки');
+  H.loadDust(null); H.loadDust({}); H.loadDust({ prints: 'x' });
+  eq(JSON.stringify(H.dust.prints), was, 'битое сохранение стёрло пыль');
+  H.loadDust({ prints: [[50, 70, 0.5, 1, 0, 0], [NaN, 1, 1, 1, 1, 1], [50, 70, 0.5], 'след', [-5, 70, 0, 0, 0, 0], [50, 999, 0, 0, 0, 0], [60.04, 80.06, 1.234, 7, 0, 3]] });
+  eq(JSON.stringify(H.dust.prints), JSON.stringify([[50, 70, 0.5, 1, 0, 0], [60, 80.1, 1.23, 1, 0, 1]]), 'в пыль попало чужое');
+  H.loadDust({ prints: Array.from({ length: 400 }, (_, i) => [50 + (i % 9), 70, 0, i & 1, 0, 0]) });
+  eq(H.dust.prints.length, H.DUST.MAX, 'мера при загрузке');
+  H.loadDust({ prints: [] });
+  eq(H.dust.prints.length, 0, 'пустая пыль после загрузки не пуста');
+  // в кадре игры: сохранение несёт пыль, загрузка её ставит, шаг в доме кладёт след, падение редит
+  const { readFileSync } = await import('node:fs');
+  const mn = readFileSync(new URL('main.js', base), 'utf8');
+  assert(/if \(savedData\.dust\) loadDust\(savedData\.dust\);/.test(mn) && /\n  dust: saveDust\(\),\n/.test(mn), 'пыль не в сохранении');
+  assert(/if \(house\.active\) \{ houseMove\(player, player\.vx, player\.vy\); dustStep\(player\.x \+ 6, player\.y \+ 23, !house\.boots\); \}/.test(mn), 'шаг в доме не кладёт след');
+  assert(/events\.on\('brainrot\.freeze', forgetDust\);/.test(mn), 'падение пыль не трогает');
+  H._resetDust();
+});
+await test('следы в кадре: стопа сверху — у босого палец, подушечка, свод, пятка; у обутого подошва и каблук порознь; старый — бледнее; у края — валик пыли', () => {
+  const cells = q => RH.footCells(q).map(c => c.join(',')).sort().join(' ');
+  // на север, правая нога, стоит на (50, 70): две точки в ширину — 49 и 50; носок вверх
+  eq(cells([50, 70, 0, 0, 0, 0]), ['49,68', '49,69', '50,69', '50,70', '50,71'].sort().join(' '), 'босой правый на север');
+  eq(cells([50, 70, 0, 1, 0, 0]), ['50,68', '49,69', '50,69', '49,70', '49,71'].sort().join(' '), 'босой левый — зеркалом');
+  eq(cells([50, 70, 0, 0, 1, 0]), ['49,68', '50,68', '49,69', '50,69', '49,71', '50,71'].sort().join(' '), 'обутый: подошва, пусто, каблук');
+  eq(RH.footCells([50, 70, 0, 0, 0, 1]).length, 4, 'старый босой — без пальца');
+  // на восток: носок вправо; на юг: носок вниз
+  assert(RH.footCells([50, 70, Math.PI / 2, 0, 0, 0]).some(c => c[0] === 51) && !RH.footCells([50, 70, Math.PI / 2, 0, 0, 0]).some(c => c[0] < 48), 'след на восток');
+  assert(RH.footCells([50, 70, Math.PI, 0, 0, 0]).some(c => c[1] === 71) && RH.footCells([50, 70, Math.PI, 0, 0, 0]).every(c => c[1] >= 68), 'след на юг');
+  for (let a = 0; a < 6.3; a += 0.3) for (const sh of [0, 1]) { const c = RH.footCells([50.3, 70.7, a, 1, sh, 0]); assert(c.length >= 4 && c.length <= 6 && c.every(q => Math.hypot(q[0] + 0.5 - 50.3, q[1] + 0.5 - 70.7) < 2.6), 'след расползся на ' + a.toFixed(1)); }
+  // кадр: следы кладутся до света и вещей; старые — бледнее свежих
+  H._resetDust(); H.house.wake();
+  walk(H.WAKE.x, H.WAKE.y, 100, 100, false);
+  const log = [], ctx = fakeCtx(); let alpha = 1;
+  Object.defineProperty(ctx, 'globalAlpha', { get: () => alpha, set: v => { alpha = v; } });
+  const rims = [];
+  ctx.fillRect = (x, y, w, h) => { if (w !== 1 || h !== 1) return; if (ctx.fillStyle === '#15100c') log.push(alpha); else if (ctx.fillStyle === '#968a72' && alpha < 0.35) rims.push(alpha); };
+  ctx.drawImage = () => { log.push('база'); };
+  RH._bakeReset();
+  RH.drawHouseWorld(ctx, { x: 100 - 6, y: 100 - 23 }, noop, { sun: null, moon: 1 });
+  const old = log.filter(v => v === 0.78).length, fresh = log.filter(v => v === 0.92).length;
+  assert(old >= H.oldTrail().length * 4 - 8 && fresh >= 40, 'следов в кадре: старых точек ' + old + ', свежих ' + fresh);
+  // у следа — точка сдвинутой пыли: с наружного края, не на самом следе; у старого — бледнее
+  assert(rims.filter(v => v === 0.3).length >= 8 && rims.filter(v => v === 0.14).length >= H.oldTrail().length - 4, 'валика пыли нет: ' + rims.length);
+  for (const q of [[50, 70, 0, 0, 0, 0], [50, 70, 0, 1, 0, 0], [50.4, 70.2, 2.1, 1, 1, 0]]) { const [rx, ry] = RH.footRim(q); assert(!RH.footCells(q).some(c => c[0] === rx && c[1] === ry), 'валик лёг на след'); assert(Math.hypot(rx + 0.5 - q[0], ry + 0.5 - q[1]) < 2.4, 'валик далеко от следа'); }
+  eq(RH.footRim([50, 70, 0, 0, 0, 0])[0], 51, 'у правой ноги валик — справа'); eq(RH.footRim([50, 70, 0, 1, 0, 0])[0], 48, 'у левой — слева');
+  H.house.leave(); H._resetDust();
 });
 
 const passed = results.filter(r => r.status === 'pass').length;
