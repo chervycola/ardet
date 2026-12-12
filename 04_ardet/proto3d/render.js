@@ -275,20 +275,28 @@ precision highp float;
 in vec3 vW; in vec3 vN; in vec2 vUV;
 layout(location=0) out vec4 o;
 uniform sampler2D uAtlas;
+uniform float uOwn;                                                  // объём постройки из плана: грань, стоящая к солнцу спиной, своей тенью не гасится
 ${LIGHT_GLSL}
 ${TONE_GLSL}
 void main() {
-  bool back = vUV.x > 1.5;                                          // изнанка рисунка: к u прибавлено 2 (solid.js)
-  vec4 t = texture(uAtlas, vec2(back ? vUV.x - 2.0 : vUV.x, vUV.y));
+  bool rear = vUV.x > 3.5;                                          // спина объёма из плана: к u прибавлено 4 (archvol.js)
+  bool back = !rear && vUV.x > 1.5;                                 // изнанка рисунка: к u прибавлено 2 (solid.js)
+  vec4 t = texture(uAtlas, vec2(rear ? vUV.x - 4.0 : back ? vUV.x - 2.0 : vUV.x, vUV.y));
   if (t.a < 0.4) discard;
   float lum, code;
   spriteTone(t.rgb / t.a, lum, code);
   vec3 n = normalize(vN);
   float ndl = max(dot(n, uSunDir), 0.0);
-  // рисунок несёт свою светотень: свет по наклону — вполсилы, иначе лицо, стоящее к солнцу спиной, слепнет
-  float l = uAmb + uSun * (0.42 + 0.98 * ndl) * shadowAt(vW + n * 1.2 + uSunDir * 0.6) + pointLights(vW);
+  // рисунок несёт свою светотень: свет по наклону — вполсилы, иначе лицо, стоящее к солнцу спиной, слепнет.
+  // У объёма из плана такое лицо закрыто от солнца самим телом постройки — этой собственной тени ему не считаем
+  // (тень от соседей на освещённых гранях остаётся): лицо в полутени, а не в черноте
+  float sh = shadowAt(vW + n * 1.2 + uSunDir * 0.6);
+  if (uOwn > 0.5) sh = mix(1.0, sh, smoothstep(0.0, 0.2, dot(n, uSunDir)));
+  float l = uAmb + uSun * (0.42 + 0.98 * ndl) * sh + pointLights(vW);
   // изнанка: в тени и без сплошных красок — надпись с лица задом наперёд не читается
   if (back) { code = 0.0; lum = 0.3 + lum * 0.12; l *= 0.6; }
+  // спина объёма — та же стена: краска лица без сплошных красок (вывеска задом наперёд не горит), чуть темнее
+  if (rear) { code = 0.0; l *= 0.9; }
   o = vec4(curve(lum * l), code, 0.0, code > 0.5 ? 0.0 : 1.0);
 }`;
 
@@ -296,7 +304,7 @@ const SOLID_DEPTH_FS = `#version 300 es
 precision highp float;
 in vec3 vW; in vec3 vN; in vec2 vUV;
 uniform sampler2D uAtlas;
-void main() { if (texture(uAtlas, vec2(vUV.x > 1.5 ? vUV.x - 2.0 : vUV.x, vUV.y)).a < 0.4) discard; }`;
+void main() { if (texture(uAtlas, vec2(vUV.x > 3.5 ? vUV.x - 4.0 : vUV.x > 1.5 ? vUV.x - 2.0 : vUV.x, vUV.y)).a < 0.4) discard; }`;
 
 // формы из граней (mesh.js): тон, сплошная краска, номер грани, свой свет — у каждой вершины; узор — по развёртке.
 // Штрих по форме (как в гравюре): тень кладётся линиями — срезами по высоте, в густой тени добавляется косой
@@ -757,6 +765,7 @@ export function createRenderer(canvas) {
     for (const S of R.solids) {
       if (!S.on) continue;
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, S.atlasTex);
+      if (!depthOnly) gl.uniform1f(ps.u.uOwn, S.own ? 1 : 0);
       gl.bindVertexArray(S.vao);
       gl.drawElements(gl.TRIANGLES, S.n, gl.UNSIGNED_INT, 0);
     }

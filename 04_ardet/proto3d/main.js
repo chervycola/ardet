@@ -23,6 +23,7 @@ import * as W from './world.js';
 import { ZS, makeLevel, levelHeight, makeToneAt, toneCanvas } from './terrain.js';
 import { buildAtlas } from './atlas.js';
 import { extrude } from './solid.js';
+import { archVolume, archDepth } from './archvol.js';        // объём постройки эпохи из плана набора (этап 2 плана моделирования)
 import { blueNoise } from './noise.js';
 import { Mesh } from './mesh.js';
 import { fireStatic, fireLive, fireSparks, buildW, makeWSim, stepWSim, jugDrive, sitOf, balOf, SIT, BAL, buildBonePile, buildLog, buildSmallFire, BUILDS, BUILD_K, GROW, SHIFT } from './models.js';
@@ -56,6 +57,9 @@ const RECENTER = 720;                                  // игра: ушёл о�
 // строка записок есть только в листе автора (ARDET_LIAISON) — на сайте проводов площадки нет, подпись клавиш о ней молчит
 const DEV = !GAME || !window.ARDET_SITE || Q.has('dev');
 const NOTES = GAME && !!window.ARDET_LIAISON;
+// постройки эпох объёмом из плана набора (proto3d/archvol.js): до какого кольца. Идём от центра наружу, кольцо за кольцом —
+// по слову автора; дальше этого кольца постройки пока стоят рисунком в толщину. ?archvol=0 — нигде, ?archvol=9 — везде (смотреть)
+const ARCHVOL = clamp(Math.round(qn('archvol', 1)), 0, 9);
 let shell = null, worldUp = false;
 
 // ── мера ──
@@ -100,8 +104,20 @@ function sceneOf(key) {
   if (at) {
     const row = [...TOWN_BUILDS, ...BUILDS].find(b => b[0] === l.id), k = row ? row[2] : 1, sh = row ? row[3] : [0, 0], cl = row && row[5] ? row[5] : [-l.w / 2, l.w / 2, -l.h * 0.3, 0];
     const vw = row && row[6] && row[6].view;                                                // строка таблицы может сама сказать, откуда смотреть: [далеко, вверх]
-    const far = vw ? vw[0] : Math.max(74, (cl[1] - cl[0]) * k * 0.6), sx = far * 0.28, sy = (vw ? 0 : Math.max(0, cl[3]) * k) / ZS + far / ZS;
-    return { name: (l.name || l.id).toLowerCase(), cx: Math.round(l.x + l.w / 2 + sh[0]), cy: Math.round(l.y + l.h + sh[1]), start: { x: sx, y: sy, yaw: Math.atan2(sx, -sy * ZS) * 180 / Math.PI, pitch: vw ? vw[1] : 3 }, phase: 0, at: true };
+    const far = vw ? vw[0] : Math.max(74, (cl[1] - cl[0]) * k * 0.6);
+    let sx = far * 0.28, sy = (vw ? 0 : Math.max(0, cl[3]) * k) / ZS + far / ZS, pitch = vw ? vw[1] : 3;
+    // за городком вещь стоит лицом к городку (оттуда к ней идут): встаём с той стороны, а не с юга. Постройка эпохи крупнее рисунка;
+    // у объёма из плана лицо далеко от линии земли рисунка (тело стоит за ней и повёрнуто вокруг своей середины) — целимся в лицо
+    const TW = W.D.TOWN, gx = l.x + l.w / 2 + sh[0], gy = l.y + l.h + sh[1];
+    let face = null;
+    if (!row && !(gx > TW.x0 && gx < TW.x1 && gy > TW.y0 && gy < TW.y1)) {
+      const a = Math.atan2((TW.x0 + TW.x1) / 2 - gx, ((TW.y0 + TW.y1) / 2 - gy) * ZS), fx = Math.sin(a), fz = Math.cos(a), big = l.archDraw ? BUILD_K : 1;
+      const ring = l.archDraw && ARCHVOL ? W.D.ringAt(gx, gy) : 0, plans = ring >= 1 && ring <= ARCHVOL ? W.archPlans(l) : [];
+      const dep = (plans.length ? archDepth(plans) : clamp(Math.min(l.w, l.h) * 0.32, 2, 26)) * big, d = Math.max(96, l.w * big * 0.85 + l.h * big * 0.35);
+      face = [fx * dep / 2, (-dep / 2 + fz * dep / 2) / ZS];
+      sx = face[0] + fx * d + fz * d * 0.22; sy = face[1] + (fz * d - fx * d * 0.22) / ZS; pitch = Math.min(14, 2 + l.h * big / d * 9);
+    }
+    return { name: (l.name || l.id).toLowerCase(), cx: Math.round(gx), cy: Math.round(gy), start: { x: sx, y: sy, yaw: Math.atan2(sx - (face ? face[0] : 0), -(sy - (face ? face[1] : 0)) * ZS) * 180 / Math.PI, pitch }, phase: 0, at: true, face };
   }
   if (!l.npc) return null;
   const TW = W.D.TOWN, gx = l.x + l.w / 2, gy = l.y + l.h, inT = gx > TW.x0 && gx < TW.x1 && gy > TW.y0 && gy < TW.y1;
@@ -136,6 +152,7 @@ const TK = Q.get('tk') !== null && !isNaN(+Q.get('tk')) ? +Q.get('tk') : null;  
 const CLOCK = TK === null && (GAME ? qn('clock', 1) !== 0 : qn('clock', 0) > 0);
 
 let R, noiseTex, levels = [], targets = [], lights = [], blockers = [];
+let archVols = 0;                                         // сколько построек эпох в сцене встало объёмом из плана набора
 let cardsAll = null, cardsVol = null, live = null;       // карточки: все и без тех, что заменены объёмом; живые формы места
 let figs = [];                                           // фигуры места — формами (figures.js): пересобираются на каждом кадре
 let trees = [0, 0, 0];                                   // деревьев формами: вблизи, вдали, граней
@@ -198,6 +215,7 @@ async function loadScene(key, first = false) {
   CX = SC.cx; CY = SC.cy;
   R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = W.locations; live = null; figs = []; who = null; S.focus = null; closeLook();
   HST.at = null; HST.heart = null; HST.fill = null; HST.lamps = []; HST.inside = false;
+  archVols = 0;
   $('p3name').hidden = true; $('p3bLook').hidden = true; $('p3bUse').hidden = true;
   say('земля: высота по рельефу игры');
   await nextFrame();
@@ -474,7 +492,10 @@ async function loadScene(key, first = false) {
     if (sh[0] || sh[1]) { c.X += sh[0]; c.Z += sh[1] * ZS; }
     const gx = c.wx0 + c.w / 2 + sh[0], gy = T.gy + sh[1];
     const rot = inTown(gx, gy) ? 0 : Math.atan2(TC[0] - gx, (TC[1] - gy) * ZS);
-    const depthOf = q => (SLAB[T.id] ?? clamp(Math.min(c.w, c.h) * 0.32, 2, 26)) * q;
+    // постройка эпохи в кольце, до которого дошёл объём: её планы и глубина по ним
+    const ring = T.arch && ARCHVOL ? W.D.ringAt(gx, gy) : 0, plans = ring >= 1 && ring <= ARCHVOL ? W.archPlans(T.loc).map(pl => ({ ox: pl.X0 - c.wx0, oy: pl.Y0 - c.wy0, w: pl.w, h: pl.h, log: pl.log })) : [];
+    const volD = plans.length ? archDepth(plans) : 0;
+    const depthOf = q => (volD || (SLAB[T.id] ?? clamp(Math.min(c.w, c.h) * 0.32, 2, 26))) * q;
     // след на карте при мере q: брусок рисунка, повёрнутый на rot, — его рамка по осям карты
     const boxOf = q => { const d = depthOf(q), hw = (Math.abs(Math.cos(rot)) * c.w * q + Math.abs(Math.sin(rot)) * d) / 2, hd = (Math.abs(Math.sin(rot)) * c.w * q + Math.abs(Math.cos(rot)) * d) / 2 / ZS, cy = gy - d / 2 / ZS; return { x0: gx - hw, x1: gx + hw, y0: cy - hd, y1: cy + hd }; };
     const clash = f => feet.some(o => f.x0 < o.x1 && o.x0 < f.x1 && f.y0 < o.y1 && o.y0 < f.y1);
@@ -482,7 +503,9 @@ async function loadScene(key, first = false) {
     let k = want; while (k > 1.5 && clash(boxOf(k))) k = Math.max(1.5, k * 0.9);
     if (k > 1) feet.push(boxOf(k));
     const depth = depthOf(k);
-    const s = R.addSolid(extrude(AD, AS, c, { X: c.X, Y: c.Y + c.dy * k, Z: c.Z, depth, scale: k, rot }), atlasTex); s.vol = true; hidden.add(c);
+    const place = { X: c.X, Y: c.Y + c.dy * k, Z: c.Z, depth, scale: k, rot };
+    const vol = volD ? archVolume(AD, AS, c, place, plans) : null;                                  // объём из плана; не вышел — рисунок в толщину
+    const s = R.addSolid(vol || extrude(AD, AS, c, place), atlasTex); s.vol = true; hidden.add(c); if (vol) { archVols++; s.own = true; }
     c.tf = { k, rot, X: c.X, Y: c.Y, Z: c.Z - depth / 2, half: depth / 2, ax0: c.wx0 + c.w / 2 };
     if (k !== 1) {
       // упор выросшей постройки: по столбцам рисунка — где у земли есть краска, там стена (в ворота пилона пройти можно)
@@ -590,7 +613,7 @@ async function loadScene(key, first = false) {
   // где встать: у жителя — напротив лица, чуть сбоку; если там стена или между нами что-то стоит — обходим кругом
   let st = SC.start;
   if (!SCENES[key] && !SC.xy) {                           // «точка» — встать ровно в неё, места не искать
-    const fx = who ? who[0] : 0, fy = who ? who[1] / ZS : 0, a0 = Math.atan2(st.x, st.y * ZS);
+    const fx = who ? who[0] : SC.face ? SC.face[0] : 0, fy = who ? who[1] / ZS : SC.face ? SC.face[1] : 0, a0 = Math.atan2(st.x - fx, (st.y - fy) * ZS);   // к кому или к чьему лицу пришли
     const hf = groundY(CX + fx, CY + fy) + 3;                                           // ноги того, к кому пришли
     const clear = (x, y) => {
       const he = groundY(CX + x, CY + y) + EYE;
@@ -601,7 +624,7 @@ async function loadScene(key, first = false) {
       }
       return !blockedAt(CX + x, CY + y);
     };
-    const d0 = Math.hypot(st.x, st.y * ZS);
+    const d0 = Math.hypot(st.x - fx, (st.y - fy) * ZS);
     search: for (const d of SC.at ? [d0, d0 * 1.25, d0 * 0.8, d0 * 1.6, d0 * 2] : [84, 110, 64, 140, 180]) for (const da of [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
       const x = fx + Math.sin(a0 + da) * d, y = fy + Math.cos(a0 + da) * d / ZS;
       if (clear(x, y)) { st = { x, y, yaw: Math.atan2(x - fx, -(y - fy) * ZS) * 180 / Math.PI, pitch: st.pitch }; break search; }
@@ -624,7 +647,7 @@ async function loadScene(key, first = false) {
   S.wHead = 0;
   $('p3load').hidden = true;
   caption();
-  window.__p3 = { S, wind: W.wind, cards: list.length, failed: atlas.failed, things: all.length, atlasSize: AS, tris: statics.count, ready: false, blockers, targets, center: [CX, CY], figs: figs.length, trees, scene: S.scene, who,
+  window.__p3 = { S, wind: W.wind, cards: list.length, failed: atlas.failed, things: all.length, archVols, atlasSize: AS, tris: statics.count, ready: false, blockers, targets, center: [CX, CY], figs: figs.length, trees, scene: S.scene, who,
     house: HST,
     life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug };   // для проверок снаружи (shot.mjs и ходовые)
   S.busy = false;
@@ -668,7 +691,9 @@ function tossFlare(J, tk) {
 // ── свет суток: направление — по тени игры (world/sky.js shadowAt): тень на карте ложится туда же и той же длины ──
 function skyLight() {
   const sk = W.skyAt(S.phase), sh = W.shadowAt(S.phase);
-  const dir = V3.norm([-sh.dx, 1, -ZS * sh.dy]);
+  let dir = V3.norm([-sh.dx, 1, -ZS * sh.dy]);
+  // ?lit=1 (стенд) — свет от смотрящего: рассмотреть форму, которая стоит к солнцу спиной. В игре не задаётся
+  if (!GAME && qn('lit', 0) > 0) dir = V3.norm([Math.sin(S.yaw) * 0.8 - Math.cos(S.yaw) * 0.45, 0.75, -Math.cos(S.yaw) * 0.8 - Math.sin(S.yaw) * 0.45]);
   if (sk.sun) {
     const k = smooth(sk.sun.elev / 0.12);
     return { dir, sun: 0.75 * k, amb: 0.30, night: false, moon: 0, day: 1, haze: 0.0, fogLum: 0.03, fogD: 9000, stars: 0, disc: Math.cos(0.035), name: sk.name, time: timeOf(sk.sun.elev, sh.dx), az: sk.sun.az, el: sk.sun.elev };

@@ -32,6 +32,7 @@ import { buildEnsembleProps, ensembleThingsIn } from '../src/render/ensembleProp
 import { aftermathRects, buildAftermathLate, aftermathKeep } from '../src/world/aftermath.js';
 import { buildAftermathProps, aftermathThingsIn } from '../src/render/aftermathProps.js';
 import { drawArch } from '../src/render/archbake.js';
+import { tapPaint } from '../src/sprites/arch/kit.js';      // набор построек называет планы, которые красит: по ним встаёт объём
 import { drawStreetSign } from '../src/sprites/streetSign.js';
 import * as LS from '../src/sprites/locations/index.js';
 import { drawTree } from '../src/render/floraProps.js';
@@ -95,6 +96,19 @@ export const treesIn = (x0, y0, x1, y1) => floraIn(x0, y0, x1, y1);   // дер�
 
 // лежит на земле (в игре рисуется под всеми): в объёме — пятном на земле, а не карточкой
 const GROUND = new Set(['riverbed', 'crater', 'lake', 'pit', 'nocturnal', 'trap_puddle', 'lake_pier_east', 'lake_pier_west', 'lake_pier_isle', 'lake_spring']);
+
+// планы постройки эпохи (шаги набора — src/sprites/arch/kit.js): постройка рисуется всухую, мимо запечённого холста игры
+// (render/archbake.js рисует её один раз на вид), и набор называет каждый план и его место. X0, Y0 — угол плана в точках мира.
+// По ним встаёт объём (proto3d/archvol.js). Игра этого не зовёт
+let dryCtx = null;
+export function archPlans(loc, step = 0) {
+  if (!loc || !loc.archDraw) return [];
+  if (!dryCtx) { const cv = document.createElement('canvas'); cv.width = cv.height = 2; dryCtx = cv.getContext('2d'); }
+  const got = [];
+  tapPaint((c, X0, Y0, P) => { if (c && c.__grand === true) return; if (P && P.log) got.push({ X0, Y0, w: P.w, h: P.h, log: P.log }); });
+  try { loc.archDraw(dryCtx, loc.archX, loc.archGy, step); } catch (e) { got.length = 0; } finally { tapPaint(null); }
+  return got;
+}
 
 // место — как drawLocationPlain() в main.js (и drawLoc стенда)
 function drawLoc(ctx, loc, step) {

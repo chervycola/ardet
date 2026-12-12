@@ -46,6 +46,8 @@ const GSKY = await import('../src/world/sky.js');             // где стои
 const SH = await import('../proto3d/shell.js');               // игра в объёме: оболочка (заглавная, музыка, связь)
 const GZONE = await import('../src/audio/zoneAmbient.js');    // зона под ногами — как у звука игры
 const SITE = createRequire(import.meta.url)('../site.js');     // папка сайта: что кладётся в корень под каким именем
+const AVL = await import('../proto3d/archvol.js');            // объём постройки эпохи из плана набора (этап 2 плана моделирования)
+const KIT = await import('../src/sprites/arch/kit.js');
 
 let pass = 0, fail = 0;
 function test(name, fn) {
@@ -1161,7 +1163,7 @@ test('правила пробы по слову автора 11.12: растр �
   ok(/name: F\.named \? T\.name : ''/.test(mn), 'фигуры без имён: название остаётся только у места');
   ok(/stepWSim\(live\.sim, tk, S\.wHead\)/.test(mn) && /buildW\(live\.wm, tk, S\.wHead, live\.sim\)/.test(mn), 'цепочки W считаются в кадре');
   ok(/inTown\(gx, gy\) \? 0 : Math\.atan2\(TC\[0\] - gx, \(TC\[1\] - gy\) \* ZS\)/.test(mn), 'в городке — лицом на юг, за городком — лицом к городку');
-  ok(/back \? 2 : 0/.test(sd) && /bool back = vUV\.x > 1\.5/.test(rn), 'изнанку рисунка краска узнаёт по своему знаку, а не по стороне света');
+  ok(/back \? 2 : 0/.test(sd) && /bool back = !rear && vUV\.x > 1\.5/.test(rn), 'изнанку рисунка краска узнаёт по своему знаку, а не по стороне света');   // у спины объёма из плана знак свой (4): она — стена, а не изнанка листа
   ok(/strokes\(f1, D\)/.test(rn) && /uniform float uHatch/.test(rn) && /hatch: qn\('hatch', 1\) > 0/.test(mn), 'штрих по форме включён с порога');
 });
 
@@ -1503,6 +1505,116 @@ test('игра в объёме: сутки идут сами — круг за �
   // лист обновился под рукой — час тот же: место уходит с часом и с ним возвращается
   ok(/if \(Number\.isFinite\(ph\)\) o\.phase = Math\.round\(ph \* 1000\) \/ 1000;/.test(sh) && /resume = \{ x: r\.x, y: r\.y, phase: r\.phase \};/.test(sh) && /h\.jump\(\{ x: r\.x, y: r\.y, phase: r\.phase \}, true\)/.test(sh), 'оболочка не несёт час с местом');
   ok(/if \(to && Number\.isFinite\(to\.phase\)\) S\.phase = \(\(to\.phase % 1\) \+ 1\) % 1;/.test(mn) && /phase: \(\) => S\.phase,/.test(mn), 'мир не принимает час при переносе');
+});
+
+// Этап 2 плана моделирования (weave/MODEL_PLAN_2026-12-11.md; слово автора 11.12: «начинай от центра эпохам»,
+// 12.12: «ты всю площадь мира сделал?» — нет: кольца стояли рисунком в толщину). Постройка эпохи встаёт объёмом
+// по шагам своего плана из набора игры
+test('объём из плана набора: шаг плана — часть со своей фигурой; набор отдаёт шаги и у крупного плана', () => {
+  const log = [['box', [0, 60, 40, 10, 1]], ['wedge', [20, 10, 30, 4, 36, 8]], ['trap', [50, 69, 54, 65, 20, 69, 1, 0]], ['round', [90, 50, 69, 20, 2]], ['cut', [10, 62, 6, 8]], ['poly', [[[0, 0], [0, 10], [10, 10]], 3, 0]], ['shade', [1]], ['clear', [1, 1, 2, 2]]];
+  const P = AVL.partsOf(log);
+  eq(P.map(q => q.op), ['box', 'wedge', 'trap', 'round', 'cut', 'poly', 'clear'], 'части:');
+  eq([P[0].x0, P[0].y0, P[0].x1, P[0].y1], [0, 60, 40, 70], 'рамка бруса:'); ok(P[0].rect && !P[1].rect && P[1].quad && P[2].quad, 'признаки фигур');
+  eq(P[1].poly, [[18, 10], [22, 10], [38, 31], [2, 31]], 'клин — трапеция от верха к подошве (строки включительно):');
+  eq(P[2].poly, [[54, 20], [66, 20], [70, 70], [50, 70]], 'трапеция башни:');
+  ok(P[3].rows.length >= 3 && P[3].rows[0].xr - P[3].rows[0].xl < P[3].rows[P[3].rows.length - 1].xr - P[3].rows[P[3].rows.length - 1].xl && Math.abs(P[3].x1 - P[3].x0 - 20) < 1e-9 && P[3].form === 1, 'валун: скруглённый верх, плоский низ');
+  ok(P[5].dim === 1 && P.every(q => { let a = 0; for (let i = 0; i < q.poly.length; i++) { const u = q.poly[i], v = q.poly[(i + 1) % q.poly.length]; a += u[0] * v[1] - v[0] * u[1]; } return a > 0; }), 'грань в тени не помечена или фигура идёт против часовой');
+  ok(AVL.inPoly(P[1].poly, 20, 20) && !AVL.inPoly(P[1].poly, 3, 12), 'точка в клине');
+  // набор: шаги записаны у исходного плана и у крупного (его красит игра у увеличенных построек)
+  const K = KIT.plan(40, 30).box(0, 20, 40, 10, KIT.MAT.ASHLAR).wedge(20, 4, 19, 2, 40, KIT.MAT.TILE).cut(16, 22, 6, 8), big = K.scaled(1.5);
+  eq(K.log.map(q => q[0]), ['box', 'wedge', 'cut'], 'шаги плана:'); eq(big.log.map(q => q[0]), ['box', 'wedge', 'cut'], 'шаги крупного плана:');
+  eq([big.w, big.h, big.log[0][1].slice(0, 4)], [60, 45, [0, 30, 60, 15]], 'крупный план — в полтора раза:');
+  ok(/export function tapPaint\(fn\) \{ TAP = fn; \}/.test(read('../src/sprites/arch/kit.js')) && /if \(TAP\) TAP\(ctx, X0, Y0, P, o\);/.test(read('../src/sprites/arch/kit.js')), 'набор не называет планы, которые красит');
+});
+
+test('объём из плана набора: расклад — тело, колонны перед отступившей стеной, щипец, башня, шатёр, ниша, накладка, круглый дом', () => {
+  const M = KIT.MAT;
+  // храм: подошва, шесть колонн (каннелюры) с капителями перед тёмным проёмом, балка, фронтон; рядом — хижина с дверью
+  const T = [['box', [0, 68, 74, 8, M.RUBBLE]], ['cut', [6, 27, 62, 41]]];
+  for (let i = 0; i < 6; i++) T.push(['box', [4 + i * 12, 29, 6, 39, M.MARBLE, 2]], ['box', [3 + i * 12, 27, 8, 2, M.MARBLE]]);
+  T.push(['box', [3, 18, 68, 9, M.MARBLE]], ['wedge', [37, 5, 17, 4, 72, M.MARBLE]], ['box', [80, 62, 14, 14, M.MUD]], ['cut', [84, 66, 5, 10]]);
+  const L = AVL.layoutOf(T, 76), by = k => L.parts.filter(q => q.kind === k);
+  eq(L.masses.length, 2, 'масс (храм и хижина врозь):');
+  const D = L.masses.find(m => m.W > 50).D; near(D, 74 * AVL.AV.BODY, 1e-9, 'глубина храма — доля ширины:'); near(L.D, D, 1e-9, 'глубина постройки — самой глубокой массы:');
+  eq([by('lathe').length, by('cap').length, by('recess').length, by('roof').length, by('niche').length], [6, 6, 1, 1, 1], 'колонн, капителей, отступивших стен, кровель, ниш:');
+  const col = by('lathe')[0], cap = by('cap')[0], rec = by('recess')[0], base = L.parts[0], beam = L.parts.find(q => q.op === 'box' && q.w === 68), roof = by('roof')[0];
+  near(col.d, 6, 1e-9, 'колонна — круглая: глубина — её ширина:'); ok(col.zf <= 0 && col.zf >= base.zf - 4 && by('lathe').every(q => q.zf === col.zf), 'колонны не в один ряд у лица');
+  ok(cap.d > col.d && Math.abs(cap.zc - col.zc) < 1e-9, 'капитель — не шире колонны по глубине или не над ней');
+  ok(rec.zf < col.zb - 1 && rec.zb > -D && rec.zf - rec.zb > D * 0.3, 'стена за колоннами не отступила: ' + [rec.zf, col.zb, rec.zb]);
+  ok(base.kind === 'body' && Math.abs(base.zf) < 1e-9 && Math.abs(base.zb + D) < 1e-9 && beam.kind === 'body' && beam.d < base.d && Math.abs(beam.zc + D / 2) < 1e-9, 'тела: глубина — по ширине, середина — середина массы');
+  ok(Math.abs(roof.dB - roof.dT) < 1e-9 && roof.dB > D * 0.9, 'фронтон — не щипец во всю глубину: ' + [roof.dB, roof.dT]);
+  const hut = L.parts.find(q => q.op === 'box' && q.w === 14), door = by('niche')[0];
+  ok(hut.kind === 'body' && door.wall === hut && door.zf < hut.zf && door.zf >= hut.zf - 5 && hut.niches.includes(door), 'дверь хижины — не ниша в её стене');
+  // башня с откосом и шатром, карниз на ней; наличник на стене — накладка; пирамида на земле; круглый дом
+  const B = AVL.layoutOf([['box', [0, 40, 60, 40, M.ASHLAR]], ['box', [24, 50, 12, 30, M.TIMBER]], ['trap', [70, 89, 73, 86, 10, 79, M.ASHLAR, 0]], ['box', [71, 7, 18, 3, M.ASHLAR]], ['wedge', [80, 0, 6, 0, 16, M.TILE]]], 80);
+  const tower = B.parts[2], frame = B.parts[1], cornice = B.parts[3], tent = B.parts[4];
+  ok(tower.kind === 'tower' && tower.dB > tower.dT && tower.dT > 0 && tower.dB <= 20 * AVL.AV.TOWER + 1e-9, 'башня с откосом: ' + [tower.kind, tower.dB, tower.dT]);
+  ok(frame.kind === 'relief' && frame.zf > B.parts[0].zf && frame.zf <= B.parts[0].zf + 3 + 1e-9, 'наличник — не накладка на стене: ' + [frame.kind, frame.zf]);
+  ok(cornice.kind === 'cap' && Math.abs(cornice.zc - tower.zc) < 1e-9 && tent.kind === 'roof' && tent.dT < 0.01 && tent.dB > 1, 'карниз башни или шатёр: ' + [cornice.kind, tent.kind, tent.dB, tent.dT]);
+  const Py = AVL.layoutOf([['wedge', [50, 10, 79, 0, 100, M.ASHLAR]]], 80).parts[0];
+  ok(Py.kind === 'roof' && Py.dT < 0.01 && Py.dB >= 50, 'пирамида на земле: ' + [Py.dB, Py.dT]);
+  const R = AVL.layoutOf([['box', [8, 54, 81, 27, M.WATTLE || 1]], ['poly', [[[2, 60], [95, 60], [50, 6], [47, 6]], M.THATCH, 1]], ['box', [39, 53, 18, 28, M.TIMBER]], ['cut', [41, 54, 15, 27]]], 81);
+  ok(R.parts[0].kind === 'lathe' && R.parts[1].kind === 'lathe' && R.parts[2].kind === 'relief', 'круглый дом: стена под конусом — не тело вращения, или дверь — не накладка: ' + R.parts.map(q => q.kind));
+});
+
+test('объём из плана набора: меш — числа, краска с листа, изнанка помечена; поворот к городку; что мимо плана — листом по лицу', () => {
+  const M = KIT.MAT, log = [['box', [0, 20, 40, 20, M.ASHLAR]], ['wedge', [20, 4, 19, 2, 40, M.TILE]], ['cut', [16, 26, 8, 14]]];
+  const card = { u0: 100, v0: 200, w: 60, h: 50 }, AS = 1024, plans = [{ ox: 10, oy: 8, w: 40, h: 40, log }];
+  const m = AVL.archVolume(null, AS, card, { X: 500, Y: 30, Z: -40, scale: 2, rot: 0 }, plans);
+  ok(m && m.quads > 10 && m.pos.length % 3 === 0 && m.pos.length / 3 === m.nrm.length / 3 && m.pos.length / 3 === m.uv.length / 2 && m.idx.length % 3 === 0, 'меш не собран');
+  ok([...m.pos, ...m.nrm, ...m.uv].every(Number.isFinite) && Math.max(...m.idx) < m.pos.length / 3, 'в меше не числа или индекс за краем');
+  near(m.D, 40 * AVL.AV.BODY, 1e-9, 'глубина в точках рисунка:'); near(m.depth, m.D * 2, 1e-9, 'глубина в мире — по мере:'); near(AVL.archDepth(plans), m.D, 1e-9, 'глубина до сборки:');
+  const xs = [], ys = [], zs = []; for (let i = 0; i < m.pos.length; i += 3) { xs.push(m.pos[i]); ys.push(m.pos[i + 1]); zs.push(m.pos[i + 2]); }
+  // лицо — на линии рисунка (Z), тело — за ней; ширина и высота — по рисунку в мере; подошва уходит в землю
+  near(Math.max(...zs), -40, 0.01, 'лицо:'); near(Math.min(...zs), -40 - m.depth, 0.01, 'спина:');
+  near(Math.min(...xs), 500 + (10 - 30) * 2, 0.01, 'левый край:'); near(Math.max(...xs), 500 + (50 - 30) * 2, 0.01, 'правый край:');
+  near(Math.max(...ys), 30 + (50 - 12) * 2, 0.01, 'конёк:'); near(Math.min(...ys), 30 + (50 - 48 - AVL.AV.SKIRT) * 2, 0.01, 'подошва в земле:');
+  // краска: точки рисунка в рамке на листе; у спины объёма к u прибавлено 4 (та же стена, без сплошных красок), изнанки листа (2) у тела нет
+  let face = 0, back = 0; for (let i = 0; i < m.uv.length; i += 2) { const add = m.uv[i] > 3.5 ? 4 : m.uv[i] > 1.5 ? 2 : 0, u = (m.uv[i] - add) * AS, v = m.uv[i + 1] * AS; ok(u >= 100 && u <= 160 && v >= 200 && v <= 250, 'краска вне рамки рисунка: ' + [u, v]); ok(add !== 2, 'у тела — изнанка листа'); add ? back++ : face++; }
+  ok(back > 6 && face > back && AVL.REAR === 4 && AVL.SHEET_BACK === 2, 'спина не помечена: лиц ' + face + ', спины ' + back);
+  // ниша: в лице стены дыра, дно глубже лица
+  const nicheZ = zs.filter(z => z < -40.5 && z > -40 - 5 * 2 - 0.5); ok(nicheZ.length >= 4, 'у ниши нет дна');
+  // поворот: к городку — вокруг середины глубины; след на земле остаётся на месте
+  const r = AVL.archVolume(null, AS, card, { X: 500, Y: 30, Z: -40, scale: 2, rot: Math.PI }, plans), rz = []; for (let i = 2; i < r.pos.length; i += 3) rz.push(r.pos[i]);
+  near(Math.max(...rz), -40, 0.01, 'повёрнутый: дальний край следа:'); near(Math.min(...rz), -40 - m.depth, 0.01, 'повёрнутый: ближний край следа:');
+  let fn = null; for (let i = 0; i < r.nrm.length; i += 3) if (Math.abs(r.nrm[i + 2]) > 0.99 && r.uv[(i / 3) * 2] < 1.5) { fn = r.nrm[i + 2]; break; } near(fn, -1, 0.01, 'лицо после поворота смотрит не туда:');
+  // лист: закрашенная точка мимо плана встаёт тонким листом по лицу; пустой лист — ничего
+  const data = new Uint8Array(AS * AS * 4), put = (x, y) => { data[((card.v0 + y) * AS + card.u0 + x) * 4 + 3] = 255; };
+  for (let y = 8; y < 48; y++) for (let x = 10; x < 50; x++) put(x, y);
+  const sheetBackOf = q => { let n = 0; for (let i = 0; i < q.uv.length; i += 2) if (q.uv[i] > 1.5 && q.uv[i] < 3.5) n++; return n; };
+  const m0 = AVL.archVolume(data, AS, card, { X: 500, Y: 30, Z: -40, scale: 2, rot: 0 }, plans), q0 = m0.quads; put(4, 30); put(5, 30); put(4, 31);
+  const m1 = AVL.archVolume(data, AS, card, { X: 500, Y: 30, Z: -40, scale: 2, rot: 0 }, plans), q1 = m1.quads; eq(q1 - q0, 2, 'строк мимо плана:');
+  eq(sheetBackOf(m1) - sheetBackOf(m0), 8, 'вершин изнанки у листа мимо плана (две строки):'); ok(sheetBackOf(m) === 0, 'без листа изнанки нет');
+  // спина стены — без ниш (в нишу со спины не заглянуть), и горит в шейдере без сплошных красок
+  const rd = read('../proto3d/render.js');
+  ok(/bool rear = vUV\.x > 3\.5;/.test(rd) && /if \(rear\) \{ code = 0\.0; l \*= 0\.9; \}/.test(rd) && /vUV\.x > 3\.5 \? vUV\.x - 4\.0 : vUV\.x > 1\.5 \? vUV\.x - 2\.0 : vUV\.x/.test(rd), 'шейдер не знает спины объёма');
+  eq(AVL.archVolume(null, AS, card, { X: 0, Y: 0, Z: 0 }, [{ ox: 0, oy: 0, w: 10, h: 10, log: [] }]), null, 'пустой план:');
+});
+
+test('объём из плана набора: у всех 160 построек эпох есть планы и из них выходит меш; в мире — пока первое кольцо', () => {
+  const arch = W.locations.filter(l => l.archDraw && Number.isFinite(l.x)), kinds = {};
+  eq(arch.length, 160, 'построек эпох:');
+  let steps = 0, quads = 0;
+  for (const l of arch) {
+    const plans = W.archPlans(l); ok(plans.length >= 1 && plans.every(pl => pl.log.length && pl.w > 0 && pl.h > 0 && Number.isFinite(pl.X0) && Number.isFinite(pl.Y0)), 'нет планов у ' + l.id);
+    steps += plans.reduce((a, pl) => a + pl.log.length, 0);
+    const m = AVL.archVolume(null, 2048, { u0: 0, v0: 0, w: l.w + 64, h: l.h + 72 }, { X: 0, Y: 0, Z: 0, scale: 2.4, rot: 0.3 }, plans.map(pl => ({ ox: pl.X0 - (l.x - 32), oy: pl.Y0 - (l.y - 64), w: pl.w, h: pl.h, log: pl.log })));
+    ok(m && m.quads > 0 && m.D >= AVL.AV.MIN && m.D <= Math.max(l.w, l.h) * 1.05 && [...m.pos].every(Number.isFinite), 'меш не вышел у ' + l.id + ' (' + l.name + ')');
+    quads += m.quads;
+    for (const pl of plans) for (const q of AVL.layoutOf(pl.log, pl.h).parts) kinds[q.kind || q.op] = (kinds[q.kind || q.op] || 0) + 1;
+  }
+  ok(steps > 6000 && quads > 20000 && quads < 400000, 'шагов ' + steps + ', граней ' + quads);
+  for (const k of ['body', 'lathe', 'pillar', 'cap', 'roof', 'tower', 'niche', 'relief', 'recess']) ok(kinds[k] > 0, 'ни одной части вида ' + k + ': ' + JSON.stringify(kinds));
+  // мир: объём — до кольца ARCHVOL (от центра наружу, по слову автора), дальше — рисунок в толщину; не вышел — тоже
+  const mn = read('../proto3d/main.js'), wd = read('../proto3d/world.js'), rd = read('../proto3d/render.js');
+  ok(/\nconst ARCHVOL = clamp\(Math\.round\(qn\('archvol', 1\)\), 0, 9\);/.test(mn) && mn.indexOf('\nconst ARCHVOL = ') < mn.indexOf('\nfunction sceneOf('), 'до какого кольца объём — не первое, или флаг объявлен после первой сцены');
+  ok(/const ring = T\.arch && ARCHVOL \? W\.D\.ringAt\(gx, gy\) : 0, plans = ring >= 1 && ring <= ARCHVOL \? W\.archPlans\(T\.loc\)/.test(mn) && /const vol = volD \? archVolume\(AD, AS, c, place, plans\) : null;/.test(mn) && /R\.addSolid\(vol \|\| extrude\(AD, AS, c, place\), atlasTex\)/.test(mn), 'объём не подключён или без запасного рисунка в толщину');
+  ok(/const depthOf = q => \(volD \|\| \(SLAB\[T\.id\] \?\? clamp\(Math\.min\(c\.w, c\.h\) \* 0\.32, 2, 26\)\)\) \* q;/.test(mn), 'след и упор постройки — не по глубине объёма');
+  ok(/export function archPlans\(loc, step = 0\)/.test(wd) && /loc\.archDraw\(dryCtx, loc\.archX, loc\.archGy, step\)/.test(wd) && /if \(c && c\.__grand === true\) return;/.test(wd), 'планы берутся не всухую или вместе с обёрткой крупного плана');
+  // лицо, стоящее к солнцу спиной, — в полутени: только у объёмов из плана (у прочих рисунков в толщину — как было)
+  ok(/if \(uOwn > 0\.5\) sh = mix\(1\.0, sh, smoothstep\(0\.0, 0\.2, dot\(n, uSunDir\)\)\);/.test(rd) && /gl\.uniform1f\(ps\.u\.uOwn, S\.own \? 1 : 0\);/.test(rd) && /if \(vol\) \{ archVols\+\+; s\.own = true; \}/.test(mn), 'полутень лица — не только у объёмов из плана');
+  // «к месту» за городком: со стороны городка, целясь в лицо постройки
+  ok(/face = \[fx \* dep \/ 2, \(-dep \/ 2 \+ fz \* dep \/ 2\) \/ ZS\];/.test(mn) && /const fx = who \? who\[0\] : SC\.face \? SC\.face\[0\] : 0/.test(mn), 'перенос к месту за городком смотрит не в лицо');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

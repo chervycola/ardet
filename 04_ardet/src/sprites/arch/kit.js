@@ -396,24 +396,25 @@ export function plan(w, h) {
 // план в k раз крупнее: те же шаги, углы — по масштабу; фактура материала остаётся в точку
 function replay(log, w, h, k, ox, oy) {
   const X = v => Math.round((v + ox) * k) - Math.round(ox * k), Y = v => Math.round((v + oy) * k) - Math.round(oy * k);
-  const Q = rawPlan(X(w), Y(h));
+  const Q = rawPlan(X(w), Y(h)), out = [];
+  const put = (op, ...a) => { out.push([op, a]); Q[op](...a); };     // шаги крупного плана записаны так же, как у исходного (P.log)
   for (const [op, a] of log) {
     if (op === 'box' || op === 'cut' || op === 'clear') {
       const x = Math.round(a[0]), y = Math.round(a[1]), x0 = X(x), y0 = Y(y);
-      Q[op](x0, y0, Math.max(1, X(x + a[2]) - x0), Math.max(1, Y(y + a[3]) - y0), ...a.slice(4));
+      put(op, x0, y0, Math.max(1, X(x + a[2]) - x0), Math.max(1, Y(y + a[3]) - y0), ...a.slice(4));
     } else if (op === 'wedge') {
       const [cx, yT, yB, wT, wB, mat] = a;
-      Q.wedge(X(cx), Y(yT), Y(yB + 1) - 1, wT * k, wB * k, mat);
+      put('wedge', X(cx), Y(yT), Y(yB + 1) - 1, wT * k, wB * k, mat);
     } else if (op === 'trap') {
       const [xl0, xr0, xl1, xr1, yT, yB, mat, form] = a;
-      Q.trap(X(xl0), X(xr0 + 1) - 1, X(xl1), X(xr1 + 1) - 1, Y(yT), Y(yB + 1) - 1, mat, form);
+      put('trap', X(xl0), X(xr0 + 1) - 1, X(xl1), X(xr1 + 1) - 1, Y(yT), Y(yB + 1) - 1, mat, form);
     } else if (op === 'round') {
       const [cx, yT, yB, ww, mat] = a;
-      Q.round(X(cx), Y(yT), Y(yB + 1) - 1, ww * k, mat);
-    } else if (op === 'poly') Q.poly(a[0].map(([x, y]) => [X(x), Y(y)]), a[1], a[2]);
-    else if (op === 'shade') Q.shade(...a);
+      put('round', X(cx), Y(yT), Y(yB + 1) - 1, ww * k, mat);
+    } else if (op === 'poly') put('poly', a[0].map(([x, y]) => [X(x), Y(y)]), a[1], a[2]);
+    else if (op === 'shade') put('shade', ...a);
   }
-  Q.k = k;
+  Q.k = k; Q.log = out;                               // шаги — для пробы в объёме (proto3d/archvol.js): объём строится по ним
   return Q;
 }
 function rawPlan(w, h) {
