@@ -228,7 +228,8 @@ ${LIGHT_GLSL}
 out vec2 vUV; out float vLight; out float vGlow;
 void main() {
   vec3 base = aPosW.xyz;
-  vec3 d = uToLight > 0.5 ? vec3(uSunDir.x, 0.0, uSunDir.z) : vec3(uCam.x - base.x, 0.0, uCam.z - base.z);
+  float a = aBox.z;
+  vec3 d = vec3(sin(a), 0.0, cos(a));
   d = normalize(d + vec3(1e-5, 0.0, 0.0));
   vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), d));
   vec3 w = base + right * (aCorner.x * aPosW.w) + vec3(0.0, aBox.y + aCorner.y * aBox.x, 0.0);

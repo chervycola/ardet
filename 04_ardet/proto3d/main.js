@@ -59,7 +59,7 @@ const DEV = !GAME || !window.ARDET_SITE || Q.has('dev');
 const NOTES = GAME && !!window.ARDET_LIAISON;
 // постройки эпох объёмом из плана набора (proto3d/archvol.js): до какого кольца. Идём от центра наружу, кольцо за кольцом —
 // по слову автора; дальше этого кольца постройки пока стоят рисунком в толщину. ?archvol=0 — нигде, ?archvol=9 — везде (смотреть)
-const ARCHVOL = clamp(Math.round(qn('archvol', 1)), 0, 9);
+const ARCHVOL = clamp(Math.round(qn('archvol', 9)), 0, 9);
 let shell = null, worldUp = false;
 
 // ── мера ──
@@ -278,7 +278,7 @@ async function loadScene(key, first = false) {
 
   // ── карточки ──
   const cards = atlas.cards.filter(c => c.page === 0), extra = [];
-  const row = (c, i) => [c.X, c.Y, c.Z, c.w, c.h, c.dy, i, 0, c.u0 / AS, c.v0 / AS, c.u1 / AS, c.v1 / AS];
+  const row = (c) => { const t = c.tf || { rot: faceOf(c.wx0 + c.w / 2, c.thing.gy) }; return [c.X, c.Y, c.Z, c.w, c.h, c.dy, t.rot, 0, c.u0 / AS, c.v0 / AS, c.u1 / AS, c.v1 / AS]; };
   for (const c of cards) {
     const T = c.thing, ax = c.wx0 + c.w / 2;
     c.X = ax - CX; c.Y = groundY(ax, T.gy); c.Z = (T.gy - CY) * ZS; c.dy = T.gy - (c.wy0 + c.h);
@@ -598,7 +598,7 @@ async function loadScene(key, first = false) {
   const list = [...cards, ...extra];
   cardsAll = new Float32Array(list.length * 12); cardsVol = new Float32Array(list.length * 12);
   list.forEach((c, i) => {
-    const r = row(c, i), zero = r.slice(); zero[3] = 0; zero[4] = 0;
+    const r = row(c), zero = r.slice(); zero[3] = 0; zero[4] = 0;
     cardsAll.set(c.volOnly ? zero : r, i * 12);
     cardsVol.set(hidden.has(c) ? zero : r, i * 12);
   });
