@@ -284,7 +284,10 @@ async function loadScene(key, first = false) {
     gm.tone = toneAt(gx, gy, W.heightAt(gx, gy));                                          // тон земли под формой: её берег и вал красятся в него
     if (rects.length || o.holes) formed.add(id);
     if (clear) clears.push({ x0: gx + clear[0] * k, x1: gx + clear[1] * k, y0: gy + clear[2] * k / ZS, y1: gy + clear[3] * k / ZS });
-    place(gx, gy, m => fn(m, gm), k);
+    // живое формы (o.live): то, что в рисунке игры движется, собирается каждый кадр отдельной фигурой — в мерах формы,
+    // на её месте; неподвижный сборщик тогда это пропускает (третий довод: { live: true })
+    place(gx, gy, m => fn(m, gm, { live: !!o.live }), k);
+    if (o.live) figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k }, gm, f.mem); m.pop(); } });
     for (const h of o.holes || []) { if (h[0] === 'e') holes.ellipses.push([p[0] + h[1] * k, p[2] + h[2] * k, h[3] * k, h[4] * k]); else holes.polys.push(h.slice(1).map(([x, z]) => [p[0] + x * k, p[2] + z * k])); }
     if (o.floor) { const b = o.floorBox || clear;
       floors.push({ x0: gx + b[0] * k, x1: gx + b[1] * k, y0: gy + b[2] * k / ZS, y1: gy + b[3] * k / ZS, f: (wx, wy) => { const v = o.floor((wx - gx) / k, (wy - gy) * ZS / k, gm); return v === undefined || v === null ? null : p[1] + v * k; } }); }
@@ -611,7 +614,7 @@ function skyLight() {
   const dir = V3.norm([-sh.dx, 1, -ZS * sh.dy]);
   if (sk.sun) {
     const k = smooth(sk.sun.elev / 0.12);
-    return { dir, sun: 0.75 * k, amb: 0.30, night: false, haze: 0.0, fogLum: 0.03, fogD: 9000, stars: 0, disc: Math.cos(0.035), name: sk.name, time: timeOf(sk.sun.elev, sh.dx) };
+    return { dir, sun: 0.75 * k, amb: 0.30, night: false, haze: 0.0, fogLum: 0.03, fogD: 9000, stars: 0, disc: Math.cos(0.035), name: sk.name, time: timeOf(sk.sun.elev, sh.dx), az: sk.sun.az, el: sk.sun.elev };
   }
   const m = sk.moon;                                       // 0 — ещё светло, 1 — ночь
   return { dir, sun: 0.24 * m, amb: 0.30 - 0.19 * m, night: m > 0.5, haze: 0.0, fogLum: 0.03, fogD: 9000 - 5000 * m, stars: 0.16 * smooth((m - 0.4) / 0.6), disc: Math.cos(0.03), name: sk.name, time: 'ночь' };
@@ -802,7 +805,7 @@ function draw() {
   if (figs.length || R.models.get('figs')) {
     figMesh.clear();
     // обстановка фигурам (распорядок): сутки, сила ветра, где странник, где солнце
-    const E = { time: sky.time, wind: wnd.s, ex: eye[0], ez: eye[2], sun: sky.night ? null : sky.dir, tk };
+    const E = { time: sky.time, wind: wnd.s, wx: wnd.x, ex: eye[0], ez: eye[2], sun: sky.night ? null : sky.dir, az: sky.az ?? null, el: sky.el ?? 0, tk };
     if (vol) for (const f of figs) { figMesh.push().move(f.p[0], f.p[1], f.p[2]).rotY(f.yaw); f.build(figMesh, tk, f.l, E, f); figMesh.pop(); }
     R.setModel('figs', vol && figMesh.count ? figMesh.out() : EMPTY, { dynamic: true });
   }

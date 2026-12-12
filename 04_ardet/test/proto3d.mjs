@@ -31,6 +31,7 @@ const WR = await import('../proto3d/wrecks.js');
 const LF = await import('../proto3d/life.js');
 const TFR = await import('../proto3d/townfar.js');             // дальний круг городка и земля (этап 1б)
 const ROAD_ALL = [...(await import('../proto3d/townroad_a.js')).ROAD_A, ...(await import('../proto3d/townroad_b.js')).ROAD_B];
+const RDA = await import('../proto3d/townroad_a.js'), RDB = await import('../proto3d/townroad_b.js');   // живое трассы: чистые части
 const FLY = await import('../proto3d/flyover.js');             // эстакада за «Обрушенным мостом»
 const FLY_JOIN = (await import('../proto3d/townroad_b.js')).OV_JOIN;   // трасса на востоке (этап 1в)
 const TWN = await import('../proto3d/town.js');                // места городка формами (этап 1 плана моделирования)                 // распорядок фигур: чистые правила, без браузера
@@ -871,7 +872,7 @@ test('Sol: днём лицо идёт за солнцем, ночью маска
 
 test('распорядок подключён к кадру: фигурам идёт обстановка; клавиша 7 — ветер; слов в игру не добавлено', () => {
   const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html'), lf = read('../proto3d/life.js');
-  ok(/const E = \{ time: sky\.time, wind: wnd\.s, ex: eye\[0\], ez: eye\[2\], sun: sky\.night \? null : sky\.dir, tk \};/.test(mn) && /f\.build\(figMesh, tk, f\.l, E, f\)/.test(mn), 'обстановка не идёт фигурам');
+  ok(/const E = \{ time: sky\.time, wind: wnd\.s, wx: wnd\.x, ex: eye\[0\], ez: eye\[2\], sun: sky\.night \? null : sky\.dir, az: sky\.az \?\? null, el: sky\.el \?\? 0, tk \};/.test(mn) && /f\.build\(figMesh, tk, f\.l, E, f\)/.test(mn), 'обстановка не идёт фигурам');
   ok(/folkLife\(l\.npc, Q2, G, condOf\(mem, \{ time: E\.time, wind: E\.wind, dist:/.test(mn) && /easeTo\(mem, \[tx, /.test(mn) && /o\.look = turnTo\(mem, 'head', Lf\.look \? clamp\(d, -1, 1\) : 0, tk\)/.test(mn), 'жители общего кроя не живут по распорядку');
   ok(/jugDrive\(J, live\.mem, t => wMode\(t, night\), tkN\);/.test(mn) && /jugDrive\(sim\.jug, mem, t => wMode\(t, E\.time === 'ночь', 0\.37\), tk\);/.test(mn), 'W не живёт по своему ритму');
   ok(/live\.yaw = W_YAW \+ live\.turn \* sitOf\(J\);/.test(mn) && /rotY\(live\.yaw\); buildW\(live\.wm, tk, S\.wHead, live\.sim\)/.test(mn), 'садясь, W не поворачивается к огню');
@@ -1033,6 +1034,112 @@ test('места городка формами, этап 1в: трасса на 
   ok(/buildFlyover\(statics, flyPath, \{ und: base \+ OV_JOIN\.und \* k, top: base \+ OV_JOIN\.top \* k, hw: OV_JOIN\.hw \* k/.test(mn) && /!W\.onArtery\(q\.X \+ CX, q\.Z \/ ZS \+ CY, 7 \* k, line\)/.test(mn), 'эстакада не в мере моста или опоры ставятся на рельсы');
   ok(/if \(T\.kind !== 'линия неба' \|\| !inTown\(T\.ax, T\.gy\)\) continue; hidden\.add\(c\);/.test(mn) && /export const townFlyover = \(\) => townFly;/.test(wl), 'карточки эстакады не спрятаны под формой');
   ok(/T\.light\.color\[0\] > 180 && T\.light\.color\[1\] > 100 && T\.light\.color\[2\] < 120/.test(mn), 'киноварный свет ставится тёплой точкой (тёплое — только свеча)');
+});
+
+// ── городок живёт (слово автора 12.12: «сначала оживи городок») ──
+// что в рисунках игры движется, в пробе собирается каждый кадр отдельной фигурой (строка таблицы: o.live); неподвижный
+// сборщик это тогда пропускает. SPLIT — у кого живое вынуто из формы; OVER — у кого живое ложится поверх
+const LIVE_SPLIT = ['ruins', 'library', 'terminal', 'vending', 'theater', 'raven', 'altar', 'bus', 'exit', 'powerline', 'overpass', 'rocket', 'junkyard', 'pizzeria'];
+const LIVE_OVER = ['church', 'radio', 'fountain', 'pit', 'lake', 'riverbed', 'crypt', 'watchtower'];
+test('городок живёт: у двадцати двух мест живая часть собирается каждый кадр; неподвижная форма её не дублирует', () => {
+  const rows = [...MD.BUILDS, ...TWN.TOWN_BUILDS, ...TFR.FAR_BUILDS, ...ROAD_ALL], B = Object.fromEntries(rows.map(r => [r[0], r]));
+  eq(rows.filter(r => r[6] && r[6].live).map(r => r[0]).sort(), [...LIVE_SPLIT, ...LIVE_OVER].sort(), 'у кого есть живая часть:');
+  const flat = () => Object.assign(() => 0, { tone: 0.38 }), slope = () => Object.assign((x, z) => x * 0.05 - z * 0.04, { tone: 0.38 });
+  const day = { time: 'день', wind: 0.3, wx: 0.2, az: 1.5, el: 1, x: 10, z: 60 }, night = { time: 'ночь', wind: 0.05, wx: -0.02, az: null, el: 0, x: -30, z: 40 };
+  for (const id of [...LIVE_SPLIT, ...LIVE_OVER]) {
+    const [, fn, , , , , o] = B[id], full = fn(new Mesh(), flat()).count, bare = fn(new Mesh(), flat(), { live: true }).count;
+    if (LIVE_SPLIT.includes(id)) ok(bare < full, id + ': живое осталось и в неподвижной форме (' + bare + ' из ' + full + ')'); else eq(bare, full, id + ', неподвижная форма:');
+    for (const g of [flat(), slope()]) for (const E of [day, night]) { const mem = {}, m = new Mesh(); let most = 0;
+      for (const tk of [0, 7, 20, 55, 100, 160, 200, 330, 398, 700, 1300, 3083, 60000, 60017.5]) { m.clear(); o.live(m, tk, E, g, mem); most = Math.max(most, m.count); ok(!m.p.some(v => v !== v), id + ': в живой части не число на шаге ' + tk); }
+      ok(most > 0 || (id === 'church' && E.az === null), id + ': живая часть пуста'); ok(most < 1500, id + ': живая часть тяжела — ' + most + ' граней'); }
+  }
+  // у кого число граней живого не меняется — оно ровно то, что вынуто из формы
+  for (const id of ['overpass', 'rocket', 'bus', 'exit', 'powerline']) { const [, fn, , , , , o] = B[id], m = new Mesh(); o.live(m, 40, day, flat(), {}); eq(m.count, fn(new Mesh(), flat()).count - fn(new Mesh(), flat(), { live: true }).count, id + ', вынуто и собрано живым:'); }
+  // подключено к кадру: сборщик узнаёт, что живое соберут отдельно; живая часть стоит в мере формы и знает, где идущий, ветер и солнце
+  const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js');
+  ok(/place\(gx, gy, m => fn\(m, gm, \{ live: !!o\.live \}\), k\);/.test(mn) && /if \(o\.live\) figs\.push\(\{ p, yaw: 0, l, mem: \{\}, build: \(m, tk, _l, E, f\) => \{ m\.push\(\)\.scale\(k\); o\.live\(m, tk, \{ time: E\.time, wind: E\.wind, wx: E\.wx, az: E\.az, el: E\.el, sun: E\.sun, x: \(E\.ex - p\[0\]\) \/ k, z: \(E\.ez - p\[2\]\) \/ k \}, gm, f\.mem\); m\.pop\(\); \} \}\);/.test(mn), 'живые части не подключены к кадру');
+  ok(/az: sk\.sun\.az, el: sk\.sun\.elev \};/.test(mn), 'живым частям не идёт место солнца');
+  // пар и свет растром: у грани-земли со своим светом контура нет — и сосед линии не даёт
+  ok(/vAtt\.w > 0\.001 \? 0\.0 : 1\.0\);/.test(rn) && /if \(abs\(sn\.b - s\.b\) > 0\.002 && sn\.a > 0\.5\) \{/.test(rn), 'у тающего пара остаётся рамка');
+});
+
+test('живое ближнего круга: театр — тени по очереди, круг короче прежнего; зритель моргает; пузырь фонтана; узор рам в церкви идёт за солнцем; лента телефона', () => {
+  eq([0, 359, 360, 1079, 1080, 1439].map(t => TWN.showTurn(t).turn), [0, 0, 1, 2, 3, 3], 'чей черёд:'); eq([TWN.showTurn(0).k, TWN.showTurn(1440).k, TWN.showTurn(1440 + 1418).k], [47, 48, 49], 'который круг:');
+  ok(TWN.showTurn(1e7).k > 150 && TWN.showTurn(1e7).turn <= 3 && TWN.showTurn(-5).turn === 0, 'представление не идёт дальше или ломается до начала');
+  eq([TWN.viewerEyes(3), TWN.viewerEyes(120), TWN.viewerEyes(7203), TWN.viewerEyes(7240), TWN.viewerEyes(690), TWN.viewerEyes(700)], [false, true, false, true, false, true], 'зритель моргает:');
+  { const a = new Mesh(), b = new Mesh(); TWN.liveTheater(a, 112); TWN.liveTheater(b, 120); ok(a.p.length === b.p.length && a.p.some((v, i) => v !== b.p[i]), 'смеющаяся тень не трясётся'); }
+  { const a = new Mesh(), b = new Mesh(); TWN.liveTheater(a, 400); TWN.liveTheater(b, 1150); ok(!TWN.viewerEyes(400) && !TWN.viewerEyes(1150) && bounds(a)[3] > bounds(b)[3] + 1.5, 'в свой черёд тень не горит выше'); }   // оба шага — на моргании: глаза зрителя мерку не сбивают
+  eq(TWN.fountainBubble(100), null, 'пузырь не в свой срок:'); { const b = TWN.fountainBubble(320), c = TWN.fountainBubble(335);
+    ok(b && !b.pop && c.pop && c.r > b.r && c.y > b.y, 'пузырь не растёт и не лопается'); for (let n = 0; n < 12; n++) { const q = TWN.fountainBubble(n * 300 + 5); ok((q.x / 12) ** 2 + ((q.z + 16) / 9) ** 2 < 1 && (Math.abs(q.x) > 3.6 || q.z + 16 > 3.6), 'пузырь не на жиже: ' + [q.x, q.z]); } }
+  eq(TWN.churchLight(null), null, 'ночью узора нет:'); near(TWN.churchLight(0, 0).u, 0, 1e-9); near(TWN.churchLight(Math.PI, 0.2).u, 1, 1e-9); ok(TWN.churchLight(1.5, 1).a > TWN.churchLight(3, 0.1).a, 'в полдень узор не ярче');
+  { const am = new Mesh(), pm = new Mesh(), nt = new Mesh(); TWN.liveChurch(am, 0, { az: 0.2, el: 0.3 }); TWN.liveChurch(pm, 0, { az: 3, el: 0.15 }); TWN.liveChurch(nt, 0, { az: null });
+    eq(nt.count, 0, 'ночью:'); const A = bounds(am), P = bounds(pm); ok(P[4] < A[4] - 30 && P[4] > -75 && A[5] < -10, 'узор не идёт к алтарю или вышел из нефа: ' + [A[4], A[5], P[4], P[5]]); ok(Math.max(Math.abs(A[0]), Math.abs(A[1]), Math.abs(P[0]), Math.abs(P[1])) < 20, 'узор не в нефе');
+    ok(am.a.every((v, k) => k % 4 !== 1 || v === C.GROUND), 'в тени узор не растром');
+    // крыши нет: в полдень солнце стоит над нефом — пол светел, узор ложится костью; утром и вечером неф в тени стен
+    const noon = [0.05, 0.99, 0.1], eve = [-0.9, 0.3, 0.3], lit = new Mesh(); eq([TWN.churchSunlit(0, -40, noon), TWN.churchSunlit(0, -40, eve), TWN.churchSunlit(0, -40, [0.9, 0.3, 0.3]), TWN.churchSunlit(0, -40, null), TWN.churchSunlit(15, -40, [0, 0.5, 0.86])], [true, false, false, false, false], 'солнце в нефе:');
+    ok(TWN.churchSunlit(0, -40, [0, 0.5, 0.86]) && TWN.churchSunlit(3, -40, [0, 0.86, 0.5]), 'сквозь портал и окно лицевой стены солнце в неф не проходит'); TWN.liveChurch(lit, 0, { az: 1.5, el: 1, sun: noon }); ok(lit.a.every((v, k) => k % 4 !== 1 || v === C.BONE), 'на солнце узор не костью'); }
+  eq([0, 16, 32, 48, 64].map(TWN.phoneSlot), [0, 1, 2, 3, 0], 'лента телефона:');
+});
+
+test('живое дальнего круга: дыхание крипты, скелет в озере, мох алтаря и нить к стоящему, Ворон ведёт голову, пар, круг на луже, пропасть тянет', () => {
+  eq([TFR.cryptBreath(0), TFR.cryptBreath(70), TFR.cryptBreath(359)], [0, null, null], 'дыхание крипты:'); near(TFR.cryptBreath(360 + 35), 0.5, 1e-9);
+  near(TFR.lakeFish(55), 1, 1e-9); eq([TFR.lakeFish(0), TFR.lakeFish(110), TFR.lakeFish(300)], [0, 0, 0], 'скелет не в свой срок:'); near(TFR.lakeFish(480 + 55), 1, 1e-9);
+  ok(TFR.altarBreath(130) > 0.9 && TFR.altarBreath(300) === 0, 'мох не дышит');
+  // нить: стоишь рядом — за одиннадцать секунд дорастает; пошёл или ушёл — втягивается быстрее, чем росла
+  { let r = 0, n = 0; while (r < 1 && n < 2000) { r = TFR.altarReach(r, true, true, 1); n++; } ok(n > 600 && n < 720, 'нить растёт не одиннадцать секунд: ' + n); let k = 0; while (r > 0 && k < 2000) { r = TFR.altarReach(r, true, false, 1); k++; } ok(k < n / 2, 'нить втягивается не быстрее'); eq(TFR.altarReach(0.5, false, true, 1e6), 0, 'издали:'); eq(TFR.altarReach(0.5, true, true, 1e6), 1, 'предел:'); }
+  { const row = TFR.FAR_BUILDS.find(r => r[0] === 'altar'), g = Object.assign(() => 0, { tone: 0.3 }), mem = {}, m = new Mesh(), E = { x: 30, z: 4, wind: 0, wx: 0 }; const bare = new Mesh();
+    for (let tk = 0; tk <= 900; tk += 10) { m.clear(); row[6].live(m, tk, E, g, mem); }
+    near(mem.reach, 1, 1e-9, 'у стоящего нить:'); row[6].live(bare, 900, E, g, {}); ok(m.count > bare.count + 20, 'нить не собрана'); near(bounds(m)[1], 30, 1.5, 'нить не дошла до ног:');
+    for (let tk = 910; tk <= 1300; tk += 10) { m.clear(); row[6].live(m, tk, { ...E, x: 30 + (tk - 900) * 0.4 }, g, mem); } bare.clear(); row[6].live(bare, 1300, { ...E, x: 190 }, g, {}); ok(mem.reach === 0 && m.count === bare.count, 'идущего нить не отпустила'); }
+  // Ворон: голова — к идущему, не дальше шеи; моргает полсекунды из тридцати; переминается; голову ведёт не рывком
+  { const fwd = [12.5 + Math.sin(-0.5) * 50, 6.5 + Math.cos(-0.5) * 50]; near(TFR.ravenHead(fwd[0], fwd[1]), 0, 1e-9, 'прямо перед ним:'); eq(TFR.ravenHead(12.5 - Math.sin(-0.5) * 50, 6.5 - Math.cos(-0.5) * 50) ** 2, TFR.RAVEN_NECK ** 2, 'за спиной:'); ok(TFR.ravenHead(90, 6.5) > 0.5 && TFR.ravenHead(-90, 6.5) < -0.5, 'голова не к идущему'); }
+  eq([TFR.ravenBlink(10), TFR.ravenBlink(100), TFR.ravenBlink(1820 + 10)], [true, false, true], 'Ворон моргает:'); eq([TFR.ravenStep(30), TFR.ravenStep(90), TFR.ravenStep(1000)], [0, 0.6, 0], 'переминается:');
+  { const row = TFR.FAR_BUILDS.find(r => r[0] === 'raven'), g = Object.assign(() => 0, { tone: 0.3 }), mem = {}, m = new Mesh(); row[6].live(m, 100, { x: 60, z: 40, wind: 0, wx: 0 }, g, mem); const h0 = mem.head; near(h0, TFR.ravenHead(60, 40), 1e-9, 'первый взгляд:');
+    m.clear(); row[6].live(m, 102, { x: -60, z: 40, wind: 0, wx: 0 }, g, mem); const want = TFR.ravenHead(-60, 40); ok(Math.abs(mem.head - h0) < Math.abs(want - h0) * 0.2 && mem.head !== h0, 'голову ведёт рывком');
+    for (let tk = 104; tk < 400; tk += 2) { m.clear(); row[6].live(m, tk, { x: -60, z: 40, wind: 0, wx: 0 }, g, mem); } near(mem.head, want, 0.01, 'довёл:'); }
+  eq([TFR.pitDraft(5), TFR.pitDraft(25), TFR.pitDraft(45)], [0.25, null, 0.25], 'из пропасти тянет:'); ok(TFR.pitGlow(0) > 0.05 && TFR.pitGlow(393) > TFR.pitGlow(1178) && TFR.pitGlow(1178) > 0.05, 'глубина не дышит');
+  // пар тает — слабее порога не рисуется вовсе (от него осталась бы рамка); ветер относит пар термоса
+  { const row = TFR.FAR_BUILDS.find(r => r[0] === 'crypt'), g = Object.assign(() => 0, { tone: 0.3 }), a = new Mesh(), b = new Mesh(); row[6].live(a, 10, {}, g, {}); row[6].live(b, 69, {}, g, {}); ok(a.count > 0 && b.count < a.count, 'дыхание не тает'); ok(bounds(TFR.FAR_BUILDS.find(r => r[0] === 'crypt')[6].live(a, 50, {}, g, {}) || a)[3] > 5, 'дыхание не поднимается'); }
+  { const row = TFR.FAR_BUILDS.find(r => r[0] === 'watchtower'), g = Object.assign(() => 0, { tone: 0.3 }), a = new Mesh(), b = new Mesh(); row[6].live(a, 150, { wx: 0 }, g, {}); row[6].live(b, 150, { wx: 0.6 }, g, {}); ok(a.count > 0 && bounds(b)[1] > bounds(a)[1] + 0.3, 'ветер не относит пар');
+    ok(a.a.every((v, k) => k % 4 !== 1 || v === C.GROUND), 'пар не растром'); }
+});
+
+test('живое трассы: канат и верёвка моста, пресс и свежий куб, «В» мигает и печь дышит, свеча ракеты, рупор, срезанные провода, гудящий провод', () => {
+  { const calm = RDB.ovSway(393, 0), windy = RDB.ovSway(393, 0.8); near(calm.rope, 0.6 * Math.sin(393 * 0.004), 1e-9); ok(windy.rope > calm.rope * 2 && Math.abs(RDB.ovSway(0, 0.5).rope) < 1e-9 && Math.abs(calm.bar(0)) <= 1.2 && calm.bar(0) !== calm.bar(1), 'канат не ходит по ветру или арматура качается разом'); }
+  { const row = ROAD_ALL.find(r => r[0] === 'overpass'), g = Object.assign(() => 0, { tone: 0.3 }), a = new Mesh(), b = new Mesh(); const c = new Mesh(); row[6].live(a, 393, { wind: 0.6 }, g, {}); row[6].live(b, 1178, { wind: 0.6 }, g, {}); row[6].live(c, 393, { wind: 0 }, g, {}); const dif = (p, q) => { let d = 0; for (let i = 0; i < p.p.length; i++) d = Math.max(d, Math.abs(p.p[i] - q.p[i])); return d; };
+    eq([a.count, c.count], [b.count, b.count], 'канат, верёвка и арматура — те же:'); ok(dif(a, b) > 1.5 && dif(a, c) > 0.5 && dif(a, b) < 6, 'канат стоит или рвётся: ' + [dif(a, b), dif(a, c)]); }
+  // пресс: шесть секунд — вниз, стоит, вверх, наверху; ход — до обода воронки; куб выезжает после удара и стоит до следующего
+  eq([0, 75, 150, 169, 225, 280, 359, 360].map(t => +RDB.pressDown(t).toFixed(3)), [0, 0.5, 1, 1, 0.5, 0, 0, 0], 'ход пресса:');
+  eq([100, 170, 205, 240, 300].map(t => +RDB.pressCube(t).u.toFixed(3)), [1, 0, 0.5, 1, 1], 'выезд куба:'); ok(RDB.pressCube(200).v !== RDB.pressCube(560).v && RDB.pressCube(100).v === RDB.pressCube(-5).v, 'куб всякий раз тот же или меняется до удара');
+  for (let t = 0; t < 5000; t += 37) { const v = RDB.pressCube(t).v; ok(v >= 9 && v <= 15 && Number.isInteger(v), 'вид куба: ' + v); }
+  { const row = ROAD_ALL.find(r => r[0] === 'junkyard'), g = Object.assign(() => 0, { tone: 0.3 }), up = new Mesh(), dn = new Mesh(), mid = new Mesh(); row[6].live(up, 0, {}, g, {}); row[6].live(dn, 160, {}, g, {}); row[6].live(mid, 205, {}, g, {});
+    near(bounds(up)[3], 82.2, 1e-6, 'траверса наверху:'); near(bounds(dn)[3], 82.2 - RDB.JK_STROKE, 1e-6, 'траверса внизу:'); ok(RDB.JK_STROKE < 7 && RDB.JK_STROKE > 6, 'плита бьёт сквозь обод'); near(bounds(up)[1] - bounds(mid)[1], RDB.JK_SLIDE / 2, 0.8, 'куб на полпути:'); }
+  // вывеска: горит, гаснет, вспыхивает на миг, гаснет; погасла — без сплошной киновари; мёртвые искрят на миг раз в минуту
+  eq([50, 100, 108, 120, 150 + 50].map(RDB.signOn), [true, false, true, false, true], '«В» мигает:'); eq([RDB.signSpark(3083, 1) >= 0, RDB.signSpark(100, 1), RDB.signSpark(3083 + 3600, 1) >= 0, RDB.signSpark(3083, 2)], [true, -1, true, -1], 'искры:');
+  ok(RDB.ovenGlow(90) > 0.99 && RDB.ovenGlow(270) < 0.01, 'печь не дышит');
+  { const row = ROAD_ALL.find(r => r[0] === 'pizzeria'), g = Object.assign(() => 0, { tone: 0.3 }), on = new Mesh(), off = new Mesh(); row[6].live(on, 50, {}, g, {}); row[6].live(off, 100, {}, g, {}); const has = (m, c) => m.a.some((v, k) => k % 4 === 1 && v === c);
+    ok(has(on, C.CINNABAR) && has(on, C.BONE) && !has(off, C.CINNABAR) && !has(off, C.BONE) && has(off, C.CINNABAR_RASTER), 'погасшая «В» светит или горящая не киноварью'); eq(on.count, off.count, 'та же буква:'); }
+  // свеча ракеты — единственное тёплое: язык садится на миг; рупор дрожит без малого секунду из одиннадцати; провода
+  eq([RDB.rocketFlame(10), RDB.rocketFlame(40), RDB.rocketFlame(60)], [true, false, true], 'свеча:');
+  { const row = ROAD_ALL.find(r => r[0] === 'rocket'), a = new Mesh(), b = new Mesh(); row[6].live(a, 10, {}, null, {}); row[6].live(b, 40, {}, null, {}); ok(bounds(a)[3] > bounds(b)[3] + 0.3 && a.a.every((v, k) => k % 4 !== 1 || v === C.CANDLE), 'язык свечи не садится или свеча не свечой'); }
+  eq([0, 4, 49, 50, 300, 660].map(RDA.busAlarm), [-1, 1, -1, 0, 0, 1], 'рупор:');
+  ok(RDA.exitPhase(0, 0.6, 100) > RDA.exitPhase(0, 0, 100) * 2 && Math.abs(RDA.exitSway(1, 0.6, 3)) > Math.abs(RDA.exitSway(1, 0, 3)) * 2, 'срезанные провода не слышат ветра');
+  { const row = ROAD_ALL.find(r => r[0] === 'exit'), g = Object.assign(() => 0, { tone: 0.3 }), mem = {}, m = new Mesh(); row[6].live(m, 0, { wind: 0.5 }, g, mem); const b0 = bounds(m).join(); for (let tk = 10; tk <= 600; tk += 10) { m.clear(); row[6].live(m, tk, { wind: 0.5 }, g, mem); } ok(mem.ph > 2 && bounds(m).join() !== b0, 'провода указателя стоят'); }
+  eq([RDA.plHum(2), RDA.plHum(4), RDA.plHum(66), RDA.plHum(100), RDA.plHum(242)], [0.8, 0, 0.8, 0, 0.8], 'провод гудит:'); ok(Math.abs(RDA.plSway(100, 0.6, -24)) > Math.abs(RDA.plSway(100, 0, -24)) * 2, 'оборванные провода не слышат ветра');
+});
+
+test('живое у костра: экран терминала, колесо и мериты автомата, кот в окне дома №7, книга и листы у библиотеки', () => {
+  eq([MD.termCursor(40), MD.termCursor(70), MD.termDip(398), MD.termDip(100)], [true, false, true, false], 'курсор и провал экрана:');
+  { const a = new Mesh(), b = new Mesh(), c = new Mesh(); MD.liveTerminal(a, 40); MD.liveTerminal(b, 70); MD.liveTerminal(c, 398); eq([a.count - b.count, c.count], [2, 0], 'курсор — одна клетка; в провал экран пуст:'); ok(a.a.every((v, k) => k % 4 !== 1 || v === C.BONE), 'строки экрана не костью'); }
+  { const st = t => MD.vendState(t); eq([st(0).sp, st(16).sp, st(32).sp], [0, 1, 0], 'спицы:'); eq([0, 50, 100, 250, 300].map(t => st(t).n), [0, 1, 2, 5, 0], 'мериты:'); let off = 0; for (let t = 0; t < 7000; t += 7) if (!st(t).on) off++; ok(off > 10 && off < 120, 'экран автомата не проваливается или проваливается часто: ' + off);
+    const a = new Mesh(), b = new Mesh(); MD.liveVending(a, 16 * 2 + 1); MD.liveVending(b, 16 * 3 + 1); ok(a.count === b.count && a.count > 20 && a.p.some((v, i) => v !== b.p[i]), 'колесо не крутится'); }
+  eq([5, 10, 20, 100, 305].map(MD.catTail), [1, 2, 1, 0, 1], 'хвост кота:');
+  { const row = MD.BUILDS.find(r => r[0] === 'ruins'), a = new Mesh(), b = new Mesh(); row[6].live(a, 100); row[6].live(b, 10); eq(b.count - a.count, 2, 'хвост вздёрнут — одна клетка:'); const bb = bounds(a); ok(bb[0] > 18 && bb[1] < 27 && bb[2] > 21 && bb[3] < 27, 'кот не в окне кв. 42: ' + bb.slice(0, 4)); }
+  // листы: размах идёт за ветром плавно; книга листается раз в полминуты в штиль и каждые несколько секунд на ветру
+  { const calm = {}, windy = {}; let fc = 0, fw = 0; for (let tk = 0; tk <= 3700; tk += 2) { MD.libStep(calm, tk, 0.02, 0.01); if (calm.f === 0) fc++; MD.libStep(windy, tk, 0.5, -0.3); if (windy.f === 0) fw++; }
+    eq(fc, 2, 'в штиль за минуту:'); ok(fw > 6 && fw < 24, 'на ветру книга листается не чаще: ' + fw); ok(calm.A < 0.06 && windy.A > 0.95 && windy.d === -1, 'размах листов не за ветром'); }
+  { const row = MD.BUILDS.find(r => r[0] === 'library'), g = Object.assign(() => 0, { tone: 0.3 }), mc = {}, mw = {}, a = new Mesh(), b = new Mesh(); for (let tk = 0; tk <= 900; tk += 3) { a.clear(); row[6].live(a, tk, { wind: 0.02, wx: 0 }, g, mc); b.clear(); row[6].live(b, tk, { wind: 0.5, wx: 0.3 }, g, mw); }
+    ok(bounds(a)[3] < 13 && bounds(b)[3] > 20, 'листы в штиль не лежат или на ветру не поднимаются: ' + [bounds(a)[3], bounds(b)[3]]); }
 });
 
 test('правила пробы по слову автора 11.12: растр по экрану и вещи объёмом — с порога; вещи к идущему не поворачиваются', () => {

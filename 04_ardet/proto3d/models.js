@@ -937,8 +937,19 @@ export function buildTower(m) {
 }
 
 // ── ЖИЛОЙ ДОМ №7: панельный, девять этажей, шесть окон в ряду; верх обрушен; у правого торца — завал ──
-export function buildBlock(m) {
-  const X0 = -45.7, X1 = 30, D = 22, COLS = 6, ROWS = 8, G = 10.5, PW = (X1 - X0) / COLS, PH = (82 - G) / ROWS;
+// кв. 42: занавеска на свету, кот силуэтом — уши торчком; изредка дёргает хвостом (игра: ruinsBody, draw_ruins).
+// Окно — второй ряд, шестое; меры окна — как в facade
+const BLK = { X0: -45.7, X1: 30, D: 22, COLS: 6, ROWS: 8, G: 10.5 };
+const blkCatWin = () => { const pw = (BLK.X1 - BLK.X0) / BLK.COLS, PH = (82 - BLK.G) / BLK.ROWS; return [BLK.X0 + 5 * pw + (pw - 5.6) / 2, BLK.G + PH + 1.9]; };
+function blockCat(m, tail) {                                               // tail: 0 — хвост лежит, 1 и 2 — вздёрнут (кончик выше)
+  const [wx, wy] = blkCatWin(), z = -0.66, o = { ...NIGHT, tone: 0.02, id: m.id() }, q = (x0, y0, x1, y1) => m.quad([wx + x0, wy + y0, z], [wx + x1, wy + y0, z], [wx + x1, wy + y1, z], [wx + x0, wy + y1, z], o);
+  q(3.3, 2.2, 4.7, 3.7); q(3.3, 3.7, 3.7, 4.2); q(4.3, 3.7, 4.7, 4.2);    // тело, уши
+  q(4.7, 2.2, 5.2, 2.6); if (tail) q(4.9, 2.6, 5.2, 3.0 + tail * 0.35);    // хвост у самого бока; вздёрнут
+}
+export const catTail = tk => { const p = Math.floor(Math.max(0, tk)) % 300; return p < 24 ? 1 + ((p >> 3) & 1) : 0; };   // раз в пять секунд, на треть секунды
+export function liveBlock(m, tk) { faceOf(m, 'f', BLK.X0, BLK.X1, BLK.D, () => blockCat(m, catTail(tk))); }
+export function buildBlock(m, g, opt = {}) {
+  const { X0, X1, D, COLS, ROWS, G } = BLK, PW = (X1 - X0) / COLS, PH = (82 - G) / ROWS;
   const top = [82, 80.2, 83.2, 81.4, 78.6, 82.6], PANEL = [0.74, 0.66, 0.8, 0.7];
   const facade = (a, b, front) => {
     const pw = (b - a) / COLS;
@@ -956,6 +967,7 @@ export function buildBlock(m) {
   };
   faceOf(m, 'f', X0, X1, D, ([a, b]) => {
     facade(a, b, true);
+    if (!opt.live) blockCat(m, 0);
     // первый этаж: слева заложено досками, растяжка, дверь под козырьком, шахматная решётка, панели
     wall(m, a, b, 0, G, 0, [{ x0: -11.4, x1: -4.3, y0: 0, y1: 8, depth: 1.5, back: T(0.03) }], T(0.52));
     { let y = 0.3; for (let k = 0; k < 5; k++) { m.box(a + 1, y, 0, -13, y + 1.7, 0.5, T(0.2 + (k % 2) * 0.04)); y += 1.9; } }
@@ -992,7 +1004,18 @@ export function buildBlock(m) {
 // Вещи стоят неподвижно, лицом на юг — как нарисованы в игре; начало у каждой — середина места на линии земли.
 
 // ржавый терминал: стол, на нём ящик экрана и клавиатура; на экране — строки (экран светит)
-export function buildTerminal(m) {
+// экран терминала живёт: четыре записи сессии, нижняя ждёт ввода — курсор мигает; изредка экран проседает на миг
+// (игра: draw_terminal). Строки собираются и неподвижной формой (без курсора), и живой частью
+function termLines(m, cursor) {
+  const id = m.id(), z = 4 - 1.2 + 0.08, ink = { tone: 1, code: C.BONE, emis: 0, id };                // строки на экране: нижняя — ярче (ждёт ввода)
+  for (let r = 0; r < 4; r++) { let x = -1.8; const y = 36.6 - r * 3.6;
+    for (let k = 0; k < 5; k++) { const w = 1.4 + hh(r, k, 3) * 2.2; if (x + w > 16) break; if (hh(r, k, 5) > 0.22 || r === 3) m.quad([x, y, z], [x + w, y, z], [x + w, y + 0.9, z], [x, y + 0.9, z], ink); x += w + 0.9; }
+    if (r === 3 && cursor) m.quad([x, y - 0.3, z], [x + 1.1, y - 0.3, z], [x + 1.1, y + 1.2, z], [x, y + 1.2, z], ink); }
+}
+export const termCursor = tk => ((Math.floor(Math.max(0, tk)) >> 5) & 1) === 1;                       // курсор: полсекунды есть, полсекунды нет
+export const termDip = tk => Math.floor(Math.max(0, tk)) % 397 < 3;                                   // экран проседает: на миг, раз в шесть с половиной секунд
+export function liveTerminal(m, tk) { if (!termDip(tk)) termLines(m, termCursor(tk)); }
+export function buildTerminal(m, g, opt = {}) {
   const METAL = T(0.42), DKW = T(0.18);
   m.box(-23, 15.5, -8, 23, 19.5, 8, T(0.3));                                       // столешница
   for (const x of [-20.5, 19]) for (const z of [-6.5, 5]) m.box(x, 0, z, x + 1.6, 15.5, z + 1.6, DKW);
@@ -1002,15 +1025,25 @@ export function buildTerminal(m) {
   m.box(-7, 19.5, -8, 23, 45, 4, { ...METAL, skip: 'f' });                         // ящик экрана; лицо — стеной с проёмом
   m.box(-7.4, 44.2, -8.3, 23.4, 45.2, 4.3, T(0.8));
   wall(m, -7, 23, 19.5, 45, 4, [{ x0: -3.5, x1: 17.5, y0: 23, y1: 40, depth: 1.2, back: { ...NIGHT, tone: 0.02 }, jamb: T(0.2) }], METAL);
-  { const id = m.id(), z = 4 - 1.2 + 0.08;                                          // строки на экране: нижняя — ярче (ждёт ввода)
-    for (let r = 0; r < 4; r++) { let x = -1.8; for (let k = 0; k < 5; k++) { const w = 1.4 + hh(r, k, 3) * 2.2; if (x + w > 16) break; if (hh(r, k, 5) > 0.22 || r === 3) m.quad([x, 36.6 - r * 3.6, z], [x + w, 36.6 - r * 3.6, z], [x + w, 37.5 - r * 3.6, z], [x, 37.5 - r * 3.6, z], { tone: 1, code: C.BONE, emis: 0, id }); x += w + 0.9; } } }
+  if (!opt.live) termLines(m, false);
   m.box(19.2, 21.5, 4, 21.4, 23.2, 4.5, T(0.75)); m.box(-6, 30, 4, -4.6, 34, 4.4, DKW);   // лампочка питания, решётка
   { const id = m.id(); for (const [x, z, w] of [[-19, 2, 5], [-14, -3, 6], [-8, 4, 4]]) m.box(x, 0, z, x + w, 0.5, z + 3.4, T(0.7, { id })); }   // бумаги под столом
   return m;
 }
 
 // торговый автомат: ящик со стеклом, полки, табло, кнопки, лоток; у бока — велосипед
-export function buildVending(m) {
+// экран автомата: колесо крутится — спицы то крестом, то накрест; мериты набираются столбиком, ноль… пять, и сгорают;
+// изредка экран проваливается (игра: draw_vending)
+function vendScreen(m, sp, n) {
+  const id = m.id(), N = 12, z = -0.72, ink = { ...BONE_D, id }, P = (u, r) => [-4.5 + Math.cos(u) * r, 39 + Math.sin(u) * r, z];
+  for (let k = 0; k < N; k++) { const u0 = k / N * TAU, u1 = (k + 1) / N * TAU; m.quad(P(u0, 2.4), P(u0, 3.2), P(u1, 3.2), P(u1, 2.4), ink); }
+  if (sp) { m.quad([-6.9, 38.65, z], [-2.1, 38.65, z], [-2.1, 39.35, z], [-6.9, 39.35, z], ink); m.quad([-4.85, 36.6, z], [-4.15, 36.6, z], [-4.15, 41.4, z], [-4.85, 41.4, z], ink); }
+  else { m.quad([-6.6, 37.2, z], [-6.1, 36.7, z], [-2.4, 40.8, z], [-2.9, 41.3, z], ink); m.quad([-6.6, 40.8, z], [-2.9, 36.7, z], [-2.4, 37.2, z], [-6.1, 41.3, z], ink); }
+  if (n >= 0) for (let k = 0; k < 5; k++) { const y = 35 + k * 1.75; m.quad([-0.2, y, z], [0.8, y, z], [0.8, y + 1.1, z], [-0.2, y + 1.1, z], k < n ? ink : T(0.2, { id })); }
+}
+export const vendState = tk => { const t = Math.max(0, tk); return { on: hh(Math.floor(t / 7), 3, 523) > 0.05, sp: Math.floor(t / 16) & 1, n: Math.floor(t / 50) % 6 }; };
+export function liveVending(m, tk) { const v = vendState(tk); if (v.on) vendScreen(m, v.sp, v.n); }
+export function buildVending(m, g, opt = {}) {
   const X0 = -12, X1 = 16.7, D = 16, BODY = T(0.5);
   m.box(X0, 0, -D, X1, 6, 0, T(0.3)); m.box(X0, 6, -D, X1, 51, 0, { ...BODY, skip: 'f' }); m.box(X0 - 0.5, 51, -D - 0.5, X1 + 0.5, 53, 0.5, T(0.36));
   // лицо: табло, щит с клеймом, полки за стеклом, монетоприёмник, лоток
@@ -1022,8 +1055,7 @@ export function buildVending(m) {
     { x0: -10.5, x1: 9.5, y0: 6.8, y1: 9.8, depth: 2, back: T(0.03) },
   ], BODY);
   { const id = m.id(); for (let k = 0; k < 7; k++) if (hh(k, 2, 7) > 0.3) m.quad([-9.6 + k * 2.7, 46.8, -0.5], [-8.2 + k * 2.7, 46.8, -0.5], [-8.2 + k * 2.7 + (hh(k, 1, 1) - 0.5), 49.2, -0.5], [-9.6 + k * 2.7, 49.2, -0.5], { ...BONE, id }); }
-  { const id = m.id(), N = 12; for (let k = 0; k < N; k++) { const u0 = k / N * TAU, u1 = (k + 1) / N * TAU, P = (u, r) => [-4.5 + Math.cos(u) * r, 39 + Math.sin(u) * r, -0.72]; m.quad(P(u0, 2.4), P(u0, 3.2), P(u1, 3.2), P(u1, 2.4), { ...BONE_D, id }); }
-    m.quad([-6.6, 37.2, -0.72], [-6.1, 36.7, -0.72], [-2.4, 40.8, -0.72], [-2.9, 41.3, -0.72], { ...BONE_D, id }); m.quad([-6.6, 40.8, -0.72], [-2.9, 36.7, -0.72], [-2.4, 37.2, -0.72], [-6.1, 41.3, -0.72], { ...BONE_D, id }); }
+  if (!opt.live) vendScreen(m, 0, -1);                                             // колесо на экране — живое (vendScreen)
   { const id = m.id(); for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { if (hh(r, k, 9) < 0.35) continue; const x = -9.6 + k * 2.8, y = 11.4 + r * 5.2, h = 2 + hh(r, k, 4) * 2.2; m.box(x, y, -2.0, x + 1.9, y + h, -1.2, T(hh(r, k, 6) > 0.5 ? 0.8 : 0.3, { id: m.id() })); }
     m.box(-7, 22, -2.0, -6, 23, -1.2, { ...RED_S, id }); }
   m.box(4, 36, 0, 10.5, 43, 0.3, T(0.9)); m.quad([5.4, 37.6, 0.36], [9, 37.6, 0.36], [9, 41.6, 0.36], [5.4, 41.6, 0.36], NIGHT);   // ярлык
@@ -1096,7 +1128,36 @@ export function buildTag(m) {
 }
 
 // разрушенная библиотека: ступени, колонны (одна упала), антаблемент с проломом, полфронтона; за колоннами — полки с книгами
-export function buildLibrary(m) {
+// у библиотеки на ступенях — раскрытая книга: листается сама, на ветру чаще, в штиль раз в полминуты; два отдельных
+// листа: в штиль лежат у колонн и чуть вздрагивают, на ветру поднимаются и ходят (игра: draw_library)
+const LIB_BOOK = [-28, 9, 0.6], LIB_PAGES = [[-18, 9, 0.8], [15, 9, -0.6]];
+function libBook(m, flip) {                                                // flip: null — лежит; иначе { u, d } — лист в полёте, доля и сторона
+  const [x, y, z] = LIB_BOOK, id = m.id();
+  m.push().move(x, y, z).rotY(0.3);
+  m.box(-3.1, 0, -2, -0.1, 0.5, 2, { ...BONE_D, tone: 0.8, id }); m.box(0.1, 0, -2, 3.1, 0.5, 2, { ...BONE_D, tone: 0.86, id }); m.box(-0.1, 0, -2, 0.1, 0.34, 2, T(0.24, { id }));   // два блока страниц, корешок
+  { const lid = m.id(); for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) m.box(sx * (0.6 + 0.2) + (sx < 0 ? -1.9 : 0), 0.5, -1.3 + k * 1.1, sx * (0.6 + 0.2) + (sx < 0 ? 0 : 1.9), 0.54, -1 + k * 1.1, T(0.3, { id: lid })); }   // строки
+  if (flip) { const a = Math.PI * flip.u, dx = Math.cos(a) * 3 * -flip.d, dy = Math.sin(a) * 3; m.quad([0, 0.5, -1.9], [0, 0.5, 1.9], [dx, 0.5 + dy, 1.9], [dx, 0.5 + dy, -1.9], { ...BONE, id: m.id() }); }
+  m.pop();
+}
+function libPage(m, i, A, a, wx) {                                         // A — размах 0…1 (по ветру), a — фаза листа
+  const [x, y, z] = LIB_PAGES[i], px = x + (Math.sin(a) * 6 + wx * 8) * A, py = y + 0.08 + (24 + Math.sin(a * 1.7 + i) * 9) * A + (A < 0.05 ? Math.max(0, Math.sin(a * 3)) * 0.12 : 0), pz = z + Math.sin(a * 0.9 + i * 2) * 5 * A;
+  m.push().move(px, py, pz).rotY(0.5 + i * 1.3 + a * 0.7 * A).rotZ(Math.sin(a * 2.3 + i) * 1.2 * A); m.box(-1.5, 0, -2, 1.5, 0.05, 2, { ...BONE, id: m.id() }); m.pop();
+}
+// состояние листов копится в памяти фигуры (как LB_* в игре): размах идёт за ветром плавно; фаза книги — скорее на ветру
+export function libStep(mem, tk, wind, wx) {
+  const dt = mem.tk === undefined ? 0 : Math.max(0, Math.min(240, tk - mem.tk)); mem.tk = tk;
+  mem.A = (mem.A || 0) + (Math.min(1, wind * 2.5) - (mem.A || 0)) * Math.min(1, dt * 0.01);
+  const n0 = Math.floor(mem.ph || 0); mem.ph = (mem.ph || 0) + dt * (wind < 0.06 ? 1 / 1800 : (0.25 + wind) / 150);
+  if (mem.f === undefined) mem.f = 24;
+  if (Math.floor(mem.ph) !== n0) { mem.f = 0; mem.d = wx < 0 ? -1 : 1; } else if (mem.f < 24) mem.f += dt;
+  return mem;
+}
+export function liveLibrary(m, tk, E, g, mem) {
+  const w = E.wind || 0, wx = E.wx || 0; libStep(mem, tk, w, wx);
+  libBook(m, mem.f < 24 ? { u: mem.f / 24, d: mem.d || 1 } : null);
+  for (let i = 0; i < 2; i++) libPage(m, i, mem.A, Math.max(0, tk) * (0.006 + i * 0.0013) + i * 2.1, wx);
+}
+export function buildLibrary(m, g, opt = {}) {
   const STN = T(0.72), STN_D = T(0.5), SHELF = T(0.2);
   for (const [k, e] of [[0, 0], [1, 2], [2, 4]]) m.box(-53.5 + e, k * 3, -30, 55.5 - e - (k === 2 ? 1 : 0), k * 3 + 3, 6 - k * 2, T(0.6 + k * 0.08));   // ступени
   m.box(45, 0.2, 0.5, 54.5, 6, 6.5, { ...NIGHT, tone: 0.02 });                     // ход в подвал
@@ -1144,6 +1205,7 @@ export function buildLibrary(m) {
   }
   m.box(-32.4, 37.6, -6.9, -31.2, 41.4, -6.3, { tone: 1, code: 0, emis: 0.5 });       // свеча на полке
   m.box(0.2, 49.6, -8.5, 3.8, 51.4, -8.2, T(0.9));                                  // табличка
+  if (!opt.live) { libBook(m, null); for (let i = 0; i < 2; i++) libPage(m, i, 0, 0, 0); }   // книга на ступенях и два листа — живые (liveLibrary)
   return m;
 }
 
@@ -1154,10 +1216,10 @@ export function buildLibrary(m) {
 export const BUILDS = [
   ['office', buildOffice, 2.0, [0, 0], [[-26, 28, -31, 7], [29.4, 41.8, -4, -2], [28.2, 46.3, 8.4, 10.8]]],   // дом, доска актов, лента очереди
   ['folk_beacon', buildTower, 3.4, [-41, 66], [[-7, 7, -13, 1]]],   // переставлена вперёд, в проём между библиотекой и домом: на прежнем месте её закрыл выросший дом
-  ['ruins', buildBlock, 4.0, [0, 0], [[-51, 31, -23, 1], [30, 54, -17, 5]]],   // дом с завалом у левого торца, завал справа
-  ['library', buildLibrary, 2.4, [0, 0], [[-54, 56, -31, 7]]],
-  ['terminal', buildTerminal, 1, [0, 0], [[-23, 23, -9, 9]]],
-  ['vending', buildVending, 1, [0, 0], [[-13, 18, -17, 1]]],
+  ['ruins', buildBlock, 4.0, [0, 0], [[-51, 31, -23, 1], [30, 54, -17, 5]], null, { live: liveBlock }],   // дом с завалом у левого торца, завал справа
+  ['library', buildLibrary, 2.4, [0, 0], [[-54, 56, -31, 7]], null, { live: liveLibrary }],
+  ['terminal', buildTerminal, 1, [0, 0], [[-23, 23, -9, 9]], null, { live: liveTerminal }],
+  ['vending', buildVending, 1, [0, 0], [[-13, 18, -17, 1]], null, { live: liveVending }],
   ['town_well', buildWell, 1, [0, 0], [[0, 0, 10]]],
   ['lantern1', buildLantern, 1, [0, 0], [[-2.5, 0, 3.2]]],
   ['pithos', buildPithos, 1, [0, 0], [[-1.5, 0, 8]]],

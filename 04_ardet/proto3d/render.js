@@ -370,7 +370,8 @@ void main() {
   }
   float ndl = max(dot(n, uSunDir), 0.0);
   if (code > 0.02 && code < 0.1) {                                  // грань-земля: свет и растр — как у земли пробы
-    o = vec4(curve(vAtt.x * (uAmb + uSun * sunOn(ndl) * shadowAt(vW + n * 0.8) + pointLights(vW))), 0.0, id, 1.0);
+    // + свой свет: пар и дыхание видны и в темноте; у светящейся грани-земли контура нет — пар тает, а не остаётся рамкой
+    o = vec4(curve(vAtt.x * (uAmb + uSun * sunOn(ndl) * shadowAt(vW + n * 0.8) + pointLights(vW)) + vAtt.w), 0.0, id, vAtt.w > 0.001 ? 0.0 : 1.0);
     return;
   }
   // выдержка по ровной земле делает стену в полдень почти чёрной: стене — среднее между ней и прямым счётом
@@ -510,7 +511,7 @@ void main() {
         for (int i = 0; i < 2; i++) {
           ivec2 pn = clamp(p + (i == 0 ? ivec2(1, 0) : ivec2(0, 1)), ivec2(0), mx);
           vec4 sn = texelFetch(uScene, pn, 0);
-          if (abs(sn.b - s.b) > 0.002) {
+          if (abs(sn.b - s.b) > 0.002 && sn.a > 0.5) {               // сосед без контура (огонь, пар) линии не даёт и с этой стороны
             float other = texelFetch(uDepth, pn, 0).r >= 1.0 ? 0.0 : lumOf(sn);
             if (abs(mine - other) < 0.55) code = max(mine, other) < 0.25 ? 0.4 : 0.2;
           }

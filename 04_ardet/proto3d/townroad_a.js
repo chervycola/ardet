@@ -42,7 +42,12 @@ function wheel(m, cx, cy, z0, z1, r, out) {
 // за ними спинки и ранцы; два стекла выбиты. Дверь-гармошка, в стекле — инструкция с пробоиной; рупор на крыше.
 // Колёса спущены — осел. Меры — с рисунка (busBody): борт от 7 до 32, крыша до 35, окна от 22 до 29
 const BUS = { X0: -24, X1: 33, D: 19, BOT: 7, TOP: 32, ROOF: 35, FLOOR: 9, HOOD: -34, HTOP: 23, WIN: [22, 29], WHEELS: [-27, 22] };
-export function buildBus(m, g = FLAT) {
+const pos = v => Math.max(0, v);
+// рупор на крыше: раз в одиннадцать секунд — «учебная тревога»: без малого секунду дрожит (игра: draw_bus)
+export const busAlarm = tk => { const t = pos(tk); return t % 660 < 50 ? (Math.floor(t / 4) & 1 ? 1 : -1) : 0; };
+function busHorn(m, j) { m.push().move(20.4 + j * 0.25, BUS.ROOF + 3.4 + j * 0.15, -9.6).rotZ(-Math.PI / 2); m.lathe([[0.8, 0], [1.1, 2.4], [2.7, 4.4]], 9, { smooth: true, ...T(0.5) }); m.poly(m.ring(9, 4.3, 2.3).reverse(), SHADE); m.pop(); }
+export function liveBus(m, tk) { busHorn(m, busAlarm(tk)); }
+export function buildBus(m, g = FLAT, opt = {}) {
   const { X0, X1, D, BOT, TOP, ROOF, FLOOR, HOOD, HTOP, WIN } = BUS, paint = T(0.64), rusty = T(0.3), dark = T(0.07);
   const wins = k => [-9 + 7 * k, -4 + 7 * k, WIN[0], WIN[1]], door = [-16, -10, BOT, 31], drv = [-22.5, -18.5, WIN[0], WIN[1]], archR = [16, 28, BOT, 13.2], archF = [X0, -21, BOT, 13.2], rearW = [28, 30.5, WIN[0], WIN[1]];
   const near = [door, drv, archR, archF, rearW, ...[0, 1, 2, 3, 4].map(wins)], far = [archR, archF, ...[-2, -1, 0, 1, 2, 3, 4].map(wins)];
@@ -83,7 +88,7 @@ export function buildBus(m, g = FLAT) {
   m.box(X0 + 0.6, TOP, -D + 0.5, X1 - 0.6, ROOF, -0.5, T(0.76)); { const id = m.id(); for (let x = X0 + 1; x <= X1 - 1.5; x += 7) m.box(x, ROOF, -D + 0.5, x + 0.7, ROOF + 0.35, -0.5, T(0.6, { id })); }
   m.box(1, ROOF, -13.5, 9, ROOF + 0.9, -5.5, T(0.7)); m.box(1.6, ROOF + 0.9, -6.2, 8.4, ROOF + 0.96, -5.9, { ...NIGHT, id: m.id() });
   // рупор на крыше: кронштейн, раструб — к корме
-  m.box(19.6, ROOF, -10, 20.4, ROOF + 3.2, -9.2, T(0.14)); m.push().move(20.4, ROOF + 3.4, -9.6).rotZ(-Math.PI / 2); m.lathe([[0.8, 0], [1.1, 2.4], [2.7, 4.4]], 9, { smooth: true, ...T(0.5) }); m.poly(m.ring(9, 4.3, 2.3).reverse(), SHADE); m.pop();
+  m.box(19.6, ROOF, -10, 20.4, ROOF + 3.2, -9.2, T(0.14)); if (!opt.live) busHorn(m, 0);
   // капот: ниже кабины, уже кузова; шов, решётка, фары мёртвые, бампер на носу; зеркало на кронштейне
   { const z0 = -D + 2, z1 = -2, hh2 = [[HOOD + 1, -21, BOT, 13.2]], plate = m.id();
     panel(m, HOOD, X0, BOT, HTOP, z1, hh2, paint, 1); panel(m, HOOD, X0, BOT, HTOP, z0, hh2, paint, -1);
@@ -118,7 +123,18 @@ export function buildBus(m, g = FLAT) {
 // указатель на двух стойках: щит выцвел, кайма костью, стрелка — наружу (на восток), строки стёрты — пятна по месту
 // букв, угол загнут. Правее — последний столб линии связи: траверса, изоляторы, провода срезаны и висят; на столбе
 // жестяная табличка на двух гвоздях, ржавая: «@» и строка — почти стёрто. Меры — с рисунка (exitBody)
-export function buildExit(m, g = FLAT) {
+// срезанные провода висят от изоляторов и чуть ходят на ветру: фаза копится быстрее в ветер (игра: draw_exit)
+const EX_PX = 19.5, EX_WIRES = [[-6.5, 9, -1], [0.5, 13, 1], [6.5, 7, 1]];    // [от столба, длина, в какую сторону отвис]
+function exWires(m, sway) {                                                // sway(x) — насколько конец провода ушёл по ветру
+  for (const [dx, L, sd] of EX_WIRES) { const x = EX_PX + dx, sw = sway(x), pts = []; for (let k = 0; k <= 5; k++) { const u = k / 5; pts.push([x + sd * u * 2 + u * u * sw, 35.6 - u * L, 0.9 + u * 0.4]); } m.tube(pts, 0.14, 3, T(0.1)); }
+}
+export const exitPhase = (ph, wind, dt) => ph + dt * (0.002 + wind * 0.006);
+export const exitSway = (ph, wind, x) => Math.sin(ph + x) * (0.5 + wind * 1.5);
+export function liveExit(m, tk, E, g, mem) {
+  const w = E.wind || 0, dt = mem.tk === undefined ? 0 : Math.max(0, Math.min(240, tk - mem.tk)); mem.tk = tk; mem.ph = exitPhase(mem.ph || 0, w, dt);
+  exWires(m, x => exitSway(mem.ph, w, x));
+}
+export function buildExit(m, g = FLAT, opt = {}) {
   const steel = T(0.42), BX0 = -28, BX1 = 6, BY0 = 24, BY1 = 37, zf = 0.5;
   for (const x of [-22, 0]) { const y = g(x, 0); m.box(x - 1, y - 3, -1.6, x + 1, 36, -0.5, steel); { const id = m.id(); for (let k = 0; k < 4; k++) m.box(x - 1.02 + (k & 1) * 1.04, y + 3 + k * 5, -1.62, x - 0.02 + (k & 1) * 1.04, y + 5 + k * 5, -0.48, T(0.26, { id })); } }   // стойки, ржа с креплений
   // щит: тёмный (выцветшая зелень трасс), кайма костью; угол справа сверху загнут — изнанкой
@@ -132,14 +148,14 @@ export function buildExit(m, g = FLAT) {
     // строки стёрты: по месту букв — пятна краски
     for (const y of [34.2, 26.2]) for (let k = 0; k < 5; k++) if (hh(k, y, 543) > 0.25) { const x = BX0 + 3 + k * 4; m.box(x, y, zf, x + 2 + (k & 1), y + 0.9, zf + 0.04, T(x < BX0 + 12 ? 0.12 : 0.34, { id })); } }
   // последний столб: брус, траверса, изоляторы, подкос, скобы
-  const PX = 19.5, py = g(PX, 0);
+  const PX = EX_PX, py = g(PX, 0);
   m.box(PX - 1.5, py - 3, -1.5, PX + 1.5, 38, 1.5, T(0.22)); m.box(PX - 1.5, 38, -1.5, PX + 1.5, 38.1, 1.5, T(0.12));
   m.box(PX - 8.5, 32, -1, PX + 8.5, 34, 1, T(0.24)); for (const s of [-1, 1]) m.box(PX + s * 8.5 - 0.5, 31, -1, PX + s * 8.5 + 0.5, 32, 1, T(0.12));
   for (const x of [PX - 6.5, PX + 0.5, PX + 6.5]) { m.box(x - 0.4, 34, -0.4, x + 0.4, 34.6, 0.4, T(0.2)); m.push().move(x, 34.6, 0).lathe([[1, 0], [1.1, 0.8], [0.6, 1.5], [0.6, 1.9]], 7, { smooth: true, cap: 'u', ...BONE_D }); m.pop(); }
   m.tube([[PX - 5, 32, 0], [PX - 1.5, 28, 0]], 0.5, 4, T(0.26));
   { const id = m.id(); for (let y = 6; y < 30; y += 5) m.box(PX - 2.4, py + y, -0.3, PX - 1.5, py + y + 0.5, 0.3, T(0.56, { id })); }
-  // срезанные провода висят от изоляторов
-  for (const [x, L, s] of [[PX - 6.5, 9, -1], [PX + 0.5, 13, 1], [PX + 6.5, 7, 1]]) { const pts = []; for (let k = 0; k <= 5; k++) { const u = k / 5; pts.push([x + s * u * 2 + u * u * 0.6, 35.6 - u * L, 0.9 + u * 0.4]); } m.tube(pts, 0.14, 3, T(0.1)); }
+  // срезанные провода висят от изоляторов (в живой части — ходят на ветру)
+  if (!opt.live) exWires(m, () => 0.6);
   // жестяная табличка: ржавая, на двух гвоздях; «@» и строка — нацарапано, почти стёрто
   { const id = m.id(), z = 1.5, x0 = PX - 4, y0 = 13; m.box(x0, y0, z, x0 + 8, y0 + 5, z + 0.2, T(0.25, { id })); const f = z + 0.2;
     for (let k = 0; k < 9; k++) m.box(x0 + hh(k, 9, 549) * 7.2, y0 + hh(k, 10, 551) * 4.3, f, x0 + hh(k, 9, 549) * 7.2 + 0.8, y0 + hh(k, 10, 551) * 4.3 + 0.7, f + 0.03, T(k & 1 ? 0.12 : 0.18, { id }));
@@ -250,31 +266,47 @@ export function buildBillboard(m, g = FLAT) {
 // Форма собрана в точках мира (строка таблицы — мера 1): провод привязан к поезду, а поезд стоит в своей мере 1,6
 // (wrecks.js TRAIN_K); столбы — втрое крупнее рисунка (PL.K)
 const PL = { K: 3, Z: -70, XL: -48, XR: 48, HL: 108, HR: 102, LEAN: 30, SAG: 14, TRAIN: [12, -18], TK: 1.6 };
-export function buildPowerline(m, g = FLAT) {
+// где что у столбов — считается и неподвижной формой, и живой частью
+function plGeom(g) {
+  const { Z, XL, XR, HL, HR, LEAN } = PL, yl = g(XL, Z), topL = yl + HL, zp = Z + 7.1, armL = topL - 11;
+  const yr = g(XR, Z), rise = Math.sqrt(HR * HR - LEAN * LEAN), topR = [XR + LEAN, yr + 16 + rise, zp], armR = topR[1] - 11, hung = [topR[0] - 6, armR - 26, zp + 1];
+  return { yl, topL, zp, armL, yr, rise, topR, armR, hung };
+}
+// два оборванных провода левого столба: висят; на ветру концы ходят (п — в рисунке игры они неподвижны)
+function plHang(m, armL, zp, sway) { for (const [dx, L] of [[-24, 36], [-3, 21]]) { const sw = sway(dx); m.tube(Array.from({ length: 8 }, (_, k) => { const u = k / 7; return [PL.XL + dx + Math.sin(u * L * 0.12) * 4.2 * u + sw * u * u, armL + 9.6 - u * L, zp + 1.2 + u]; }), 0.4, 3, T(0.1)); } }
+// оборванный провод: с повисшей половины — на вагон (он лёг набок к северу от пути), по его днищу вниз и к ногам; там
+// свернулся. Гудит — дрожит (hum): на боку вагона провод уходит вбок и возвращается
+function plWire(m, g, hung, hum) {
+  const [tx, tz] = PL.TRAIN, ty = g(tx, tz), far = [49, ty + 22.2, tz - 22.1], near = [45.5, ty + 17.5, tz - 6.6], gy = (x, z) => g(x, z) + 0.45;
+  const pts = [[hung[0], hung[1] - 6, hung[2]], [hung[0] - 6, lerp(hung[1], far[1], 0.6), lerp(hung[2], far[2], 0.45)], [far[0] + 3, far[1] + 4, far[2] - 5], far, [47.2, lerp(far[1], near[1], 0.5) + 0.2, lerp(far[2], near[2], 0.5)], near,
+    [44.6 + hum, near[1] - 5, near[2] + 0.9], [43.6 + hum, ty + 6, near[2] + 1.4], [42.6, gy(42.6, tz - 4.6), tz - 4.6], [36, gy(36, -17), -17], [24, gy(24, -11), -11], [12, gy(12, -8), -8], [4, gy(4, -5.5), -5.5]];
+  for (let k = 0; k <= 30; k++) { const u = k / 30, a = u * TAU * 2.35 + 0.4, r = lerp(7, 3.4, u), x = -4 + Math.cos(a) * r, z = -5 + Math.sin(a) * r; pts.push([x, gy(x, z) + u * 1.3, z]); }   // свернулся
+  m.tube(pts, 0.45, 4, { ...T(0.14), id: m.id() });
+  { const id = m.id(); for (let k = 3; k < 12; k += 2) { const p = pts[k + 5 < pts.length ? k + 5 : k]; m.box(p[0] - 0.55, p[1] - 0.5, p[2] - 0.55, p[0] + 0.55, p[1] + 0.5, p[2] + 0.55, T(0.24, { id })); } }   // медь в рыжих пятнах
+}
+// гудит: секунду с небольшим из четырёх провод дрожит (игра: draw_powerline)
+export const plHum = tk => { const t = Math.floor(pos(tk)); return t % 240 < 70 && ((t >> 1) & 1) ? 0.8 : 0; };
+export const plSway = (tk, wind, dx) => Math.sin(pos(tk) * 0.004 + dx) * (0.5 + wind * 3);
+export function livePowerline(m, tk, E, g) { const G = plGeom(g), w = E.wind || 0; plHang(m, G.armL, G.zp, dx => plSway(tk, w, dx)); plWire(m, g, G.hung, plHum(tk)); }
+export function buildPowerline(m, g = FLAT, opt = {}) {
   const { K, Z, XL, XR, HL, HR, LEAN, SAG } = PL, wood = T(0.3), wire = T(0.1);
   const insul = (x, y, z, up = 1) => { m.push().move(x, y, z); if (up < 0) m.rotZ(Math.PI); m.box(-1.6, 0, -1, 1.6, 1.2, 1, T(0.12)); m.lathe([[1.5, 1.2], [1.7, 3.4], [1, 5], [1, 6]], 7, { smooth: true, cap: 'u', ...BONE_D }); m.pop(); };
   const stub = (x, y) => { m.box(x - 4.5, y - 4, Z - 4.5, x + 4.5, y + 18, Z + 4.5, STONE(-0.06)); m.box(x - 4.5, y + 18, Z - 4.5, x + 4.5, y + 18.2, Z + 4.5, STONE(0.14)); for (const h of [6, 14]) m.box(x - 4.8, y + h, Z - 4.8, x + 4.8, y + h + 1.2, Z + 4.8, T(0.14, { id: m.id() })); };
   // левый столб цел: пасынок, траверса, три изолятора; два провода оборваны и висят
-  const yl = g(XL, Z), topL = yl + HL;
+  const { yl, topL, zp, armL, yr, rise, topR, armR, hung } = plGeom(g);
   stub(XL, yl); m.tube([[XL, yl + 2, Z + 4.5 + 2.6], [XL, topL, Z + 4.5 + 2.6]], u => lerp(2.8, 2.3, u), 7, { ...wood, cap: true });
-  const zp = Z + 7.1, armL = topL - 11; m.box(XL - 27, armL, zp - 2, XL + 27, armL + 4, zp + 2, T(0.28)); for (const s of [-1, 1]) m.box(XL + s * 25, armL - 4, zp - 1.5, XL + s * 25 + 4 * s, armL, zp + 1.5, T(0.12));
+  m.box(XL - 27, armL, zp - 2, XL + 27, armL + 4, zp + 2, T(0.28)); for (const s of [-1, 1]) m.box(XL + s * 25, armL - 4, zp - 1.5, XL + s * 25 + 4 * s, armL, zp + 1.5, T(0.12));
   for (const dx of [-24, -3, 21]) insul(XL + dx, armL + 4, zp);
-  for (const [dx, L] of [[-24, 36], [-3, 21]]) m.tube(Array.from({ length: 8 }, (_, k) => { const u = k / 7; return [XL + dx + Math.sin(u * L * 0.12) * 4.2 * u, armL + 9.6 - u * L, zp + 1.2 + u]; }), 0.4, 3, wire);
+  if (!opt.live) plHang(m, armL, zp, () => 0);
   // правый надломлен у земли, клонится вправо; половина траверсы повисла
-  const yr = g(XR, Z), rise = Math.sqrt(HR * HR - LEAN * LEAN), topR = [XR + LEAN, yr + 16 + rise, zp];
   stub(XR, yr); m.tube([[XR + 1, yr + 14, zp], [XR + LEAN * 0.5, yr + 16 + rise * 0.5, zp], topR], u => lerp(2.8, 2.3, u), 7, { ...wood, cap: true });
   m.box(XR - 3.4, yr + 6, zp - 3, XR + 2, yr + 15, zp + 3, T(0.24)); face(m, [[XR - 3, yr + 15, zp + 3.1], [XR + 2.4, yr + 15, zp + 3.1], [XR + 0.6, yr + 21, zp + 2.4]], T(0.7, { id: m.id() }), [XR, yr + 16, zp + 40]);   // надлом: щепа светлая
-  const armR = topR[1] - 11; m.box(topR[0], armR, zp - 2, topR[0] + 27, armR + 4, zp + 2, T(0.28)); insul(topR[0] + 24, armR + 4, zp);
-  const hung = [topR[0] - 6, armR - 26, zp + 1]; m.tube([[topR[0] - 1, armR + 2, zp], [topR[0] - 3.4, armR - 12, zp + 0.5], hung], 2, 4, { ...T(0.26), flat: 0.6 }); insul(hung[0], hung[1], hung[2], -1);
+  m.box(topR[0], armR, zp - 2, topR[0] + 27, armR + 4, zp + 2, T(0.28)); insul(topR[0] + 24, armR + 4, zp);
+  m.tube([[topR[0] - 1, armR + 2, zp], [topR[0] - 3.4, armR - 12, zp + 0.5], hung], 2, 4, { ...T(0.26), flat: 0.6 }); insul(hung[0], hung[1], hung[2], -1);
   // пролёт — парабола
   { const a = [XL + 21, armL + 9.6, zp], b = [topR[0] + 24, armR + 9.6, zp]; m.tube(Array.from({ length: 21 }, (_, k) => { const u = k / 20; return [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - 4 * SAG * u * (1 - u), zp]; }), 0.4, 3, wire); }
-  // оборванный провод: с повисшей половины — на вагон (он лёг набок к северу от пути), по его днищу вниз и к ногам; там свернулся
-  { const [tx, tz] = PL.TRAIN, ty = g(tx, tz), far = [49, ty + 22.2, tz - 22.1], near = [45.5, ty + 17.5, tz - 6.6], gy = (x, z) => g(x, z) + 0.45;
-    const pts = [[hung[0], hung[1] - 6, hung[2]], [hung[0] - 6, lerp(hung[1], far[1], 0.6), lerp(hung[2], far[2], 0.45)], [far[0] + 3, far[1] + 4, far[2] - 5], far, [47.2, lerp(far[1], near[1], 0.5) + 0.2, lerp(far[2], near[2], 0.5)], near,
-      [44.6, near[1] - 5, near[2] + 0.9], [43.6, ty + 6, near[2] + 1.4], [42.6, gy(42.6, tz - 4.6), tz - 4.6], [36, gy(36, -17), -17], [24, gy(24, -11), -11], [12, gy(12, -8), -8], [4, gy(4, -5.5), -5.5]];
-    for (let k = 0; k <= 30; k++) { const u = k / 30, a = u * TAU * 2.35 + 0.4, r = lerp(7, 3.4, u), x = -4 + Math.cos(a) * r, z = -5 + Math.sin(a) * r; pts.push([x, gy(x, z) + u * 1.3, z]); }   // свернулся
-    m.tube(pts, 0.45, 4, { ...T(0.14), id: m.id() });
-    { const id = m.id(); for (let k = 3; k < 12; k += 2) { const p = pts[k + 5 < pts.length ? k + 5 : k]; m.box(p[0] - 0.55, p[1] - 0.5, p[2] - 0.55, p[0] + 0.55, p[1] + 0.5, p[2] + 0.55, T(0.24, { id })); } } }   // медь в рыжих пятнах
+  // оборванный провод — через вагон к ногам (plWire); в живой части он гудит
+  if (!opt.live) plWire(m, g, hung, 0);
   return m;
 }
 
@@ -293,10 +325,10 @@ export function buildClause(m, g = FLAT) {
 // Меры (п): автобус ×1,6 — как поезд (при ×2 дверь выходила в два роста); указатель ×2; билборд ×2 (щит 14 на 5 метров —
 // как настоящий у трассы); столбы ЛЭП — ×3 внутри формы, сама строка в мере 1; лист на столбе ×1,5
 export const ROAD_A = [
-  ['bus', buildBus, 1.6, [0, 0], [[BUS.HOOD - 1.4, BUS.X1 + 1.2, -BUS.D - 0.5, 0.8]], [-40, 38, -25, 6], { view: [118, 4] }],
-  ['exit', buildExit, 2, [0, 0], [[-22, -1, 1.7], [0, -1, 1.7], [19.5, 0, 2.3]], [-31, 31, -6, 6], { view: [120, 9] }],
+  ['bus', buildBus, 1.6, [0, 0], [[BUS.HOOD - 1.4, BUS.X1 + 1.2, -BUS.D - 0.5, 0.8]], [-40, 38, -25, 6], { view: [118, 4], live: liveBus }],
+  ['exit', buildExit, 2, [0, 0], [[-22, -1, 1.7], [0, -1, 1.7], [19.5, 0, 2.3]], [-31, 31, -6, 6], { view: [120, 9], live: liveExit }],
   ['billboard', buildBillboard, 2, [0, 0], [[-26, -44.4, 3.4], [30, -49, 3.4]], [-54, 56, -52, 1], { floor: billboardY, floorBox: [-54, 52, -48, -3], view: [118, -9] }],
   // поляна столбов — узкой полосой: севернее сразу идёт поляна «Обрушенного моста»
-  ['powerline', buildPowerline, 1, [0, 0], [[PL.XL, PL.Z, 6.6], [PL.XR, PL.Z, 6.6]], [-58, 112, -78, -60], { view: [175, 13] }],
+  ['powerline', buildPowerline, 1, [0, 0], [[PL.XL, PL.Z, 6.6], [PL.XR, PL.Z, 6.6]], [-58, 112, -78, -60], { view: [175, 13], live: livePowerline }],
   ['lc_gate', buildClause, 1.5, [0, 0], [[0, 0, 1.7]], [-2.6, 2.6, -2, 2], { view: [42, 3] }],
 ];

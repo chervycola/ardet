@@ -132,10 +132,11 @@ export function buildPit(m, g) {
 const LK = { CX: 1, CZ: -30, RX: 46, RZ: 26, HOLE: 1.14 };
 const lkK = a => 1 + 0.05 * Math.sin(a * 3 + 0.4) + 0.03 * Math.sin(a * 5 + 2) + 0.02 * Math.sin(a * 9 + 1);
 const lkP = (a, e) => [LK.CX + Math.cos(a) * LK.RX * e * lkK(a), LK.CZ + Math.sin(a) * LK.RZ * e * lkK(a)];
+const lakeLevel = g => (g.lkWl ??= Math.min(...Array.from({ length: 96 }, (_, k) => { const [x, z] = lkP(k / 96 * TAU, 1.02); return g(x, z); })) - 1.4);   // гладь — ниже самого низкого берега
 export function buildLake(m, g) {
   const N = 96, A = k => k / N * TAU, ell = (f, dy) => Array.from({ length: N }, (_, k) => { const x = LK.CX + Math.cos(A(k)) * LK.RX * f, z = LK.CZ + Math.sin(A(k)) * LK.RZ * f; return [x, g(x, z) + dy, z]; });
   const blob = (e, y) => Array.from({ length: N }, (_, k) => { const [x, z] = lkP(A(k), e); return [x, y, z]; });
-  const wl = Math.min(...blob(1.02, 0).map(p => g(p[0], p[2]))) - 1.4;                              // гладь — ниже самого низкого берега
+  const wl = lakeLevel(g);                              // гладь — ниже самого низкого берега
   const S = ell(LK.HOLE + 0.06, -0.6), H = ell(LK.HOLE, 0.03), M = blob(1.06, wl + 0.8), W1 = blob(1.0, wl + 0.1), W0 = blob(0.992, wl), W2 = blob(0.86, wl), W3 = blob(0.5, wl);
   const mud = m.id(), wat = m.id();
   const t0 = g.tone ?? 0.27;
@@ -297,7 +298,7 @@ export function buildCrypt(m) {
 // с вырванными страницами… Мох на корешке тёплый». Дуб мёртвый, кора сошла — древесина серая; ствол перекручен, у земли
 // корни-лапы, дупло; сучья обломаны, нижний слева — длинный. Гнездо в развилке — шире кроны: прутья накрест, проволока
 // петлями; из гнезда торчат блокноты, кассета (плёнка свисает), книга; под дубом — вырванные листы. На краю — Ворон
-export function buildRaven(m, g) {
+export function buildRaven(m, g, opt = {}) {
   const wood = T(0.52), tw = h => Math.sin((40 - h) * 0.35) * 1.2;
   m.tube([[tw(0), -3, 0], ...[0, 3, 6, 10, 14, 18, 22, 26, 29].map(h => [tw(h), h, 0])], u => (u < 0.2 ? lerp(5.2, 3.2, u / 0.2) : lerp(3.2, 2.6, u)), 8, wood);   // ствол перекручен
   for (const [dir, len, zz] of [[-1, 9, 1.5], [1, 10, 0.5], [0.2, 6, 4], [-0.3, 5, -4]]) m.tube([[tw(2), 3.4, 0], [dir * len * 0.5 + zz * 0.1, 1.3, zz * 0.6], [dir * len, -0.6, zz]], u => lerp(2.2, 0.7, u), 5, T(0.44));   // корни-лапы
@@ -320,14 +321,8 @@ export function buildRaven(m, g) {
   m.push().move(-16.4, 34.2, 4).rotZ(0.5); { const id = m.id(); m.box(-2, 0, -1.2, 2, 2.2, 1.2, T(0.3, { id })); for (const x of [-1.2, 0.5]) m.box(x, 0.7, 1.2, x + 0.8, 1.5, 1.26, { ...BONE_D, id }); } m.pop();
   m.tube([[-17.6, 33.6, 4.6], [-18.4, 31, 5], [-18, 28.4, 5.2], [-18.9, 26.4, 5]], 0.14, 3, T(0.1));                                                    // плёнка вытянута, свисает
   { const id = m.id(); m.box(-4, 35.2, 6, 3, 39.2, 8, T(0.16, { id })); m.box(-4.4, 35.2, 5.8, -4, 39.2, 8.2, { ...MOSS, tone: 0.34 }); for (const [x, y] of [[-2, 38], [0, 38], [-1, 37], [1, 37]]) m.box(x, y, 8, x + 0.7, y + 0.7, 8.06, { ...BONE_D, id }); m.box(3, 36, 6.3, 3.3, 38.6, 7.7, { ...BONE_D, tone: 0.8, id: m.id() }); }
-  // Ворон на краю гнезда: крупный, клюв тяжёлый, глаз костью; смотрит на идущего с юга
-  m.push().move(12.5, 36.2, 6.5).rotY(-0.5); { const id = m.id(), o = { ...SHADE, id };
-    m.push().rotX(-0.25); m.lathe([[0.6, 0], [2.1, 1.4], [2.5, 3.4], [1.9, 5.4], [1.1, 6.4]], 8, { smooth: true, sz: 1.25, ...o }); m.pop();                 // тело
-    ball(m, 0, 7.3, 1.6, 1.55, o, 8); m.taper(-0.55, 2.4, 0.55, 3.4, 6.7, -0.12, 4.8, 0.12, 5.1, 6.4, T(0.3, { id })); m.box(-0.5, 7.2, 2.4, 0.5, 7.7, 3.5, T(0.36, { id }));   // голова, клюв тяжёлый
-    for (const s of [-1, 1]) m.box(s * 1.05 - 0.2, 7.5, 2.3, s * 1.05 + 0.2, 7.9, 2.7, { ...LINE, id: m.id() });                                             // глаз — костью
-    m.taper(-1.2, -4.4, 1.2, -2.6, 0.2, -0.9, -1.4, 0.9, -0.2, 2.2, o);                                                                                     // хвост — назад и вниз
-    { const sid = m.id(); m.box(-1.6, 4.6, -0.4, 1.6, 5, 1.2, T(0.34, { id: sid })); m.box(-0.5, 8.75, 1, 0.5, 8.9, 2, T(0.4, { id: sid })); }                 // отлив: спина, темя
-    for (const s of [-1, 1]) m.tube([[s * 0.8, 0.4, 0.8], [s * 0.9, -0.9, 1.2]], 0.16, 3, T(0.3)); } m.pop();
+  // Ворон на краю гнезда — живой (ravenBird): в неподвижной форме сидит прямо, глаза открыты
+  if (!opt.live) ravenBird(m, 0, true, 0);
   m.pop();
   // под дубом — вырванные листы; перья, сор
   { const id = m.id(); for (const [x, z, w] of [[-19, 6, 3], [-13, 9, 2], [9, 8, 3], [15, 4, 2], [19, 9, 2], [-8, 11, 2], [4, 13, 2.4]]) { const y = g(x, z); m.push().move(x, y + 0.12, z).rotY(hh(x, z, 3) * 3); m.box(-w / 2, 0, -1, w / 2, 0.06, 1, { ...BONE_D, tone: 0.84, id }); m.pop(); } }
@@ -339,14 +334,13 @@ export function buildRaven(m, g) {
 // Тонкие нити тянутся от него в стороны: к мёртвым стволам, в землю… Трещина в мхе — тоже форма. На поверхности мха —
 // узор. Спирали, точки, стрелки». Камень гранитом, мох ярусами — кромка за кромкой; нити лучами по земле; вокруг — валуны
 const AL = { X: 0.5, Z: -20.5, R: 11.5 };
-export function buildAltar(m, g) {
+export function buildAltar(m, g, opt = {}) {
   const { X, Z } = AL, y0 = g(X, Z) + 0.4;                                  // камень лежит на склоне: снизу виден его бок, сверху он врос
   m.push().move(X, y0, Z);
   m.lathe([[10.4, -9], [11.5, 1], [11.5, 3.2], [10.6, 4.3]], 16, { smooth: true, ...T(0.44) });                                                               // камень: бок
   { const tiers = [[10.9, 4.2, 0.24], [9.2, 5.1, 0.3], [6.6, 5.8, 0.36], [3.6, 6.25, 0.42], [0, 6.4, 0.46]]; for (let j = 0; j < tiers.length - 1; j++) { const [r0, h0, tn] = tiers[j], [r1, h1] = tiers[j + 1]; m.lathe([[r0, h0], [r0 - 0.5, h0 + 0.5], [r1 + 0.2, h1]], 16, { smooth: true, ...T(tn) }); } m.poly(m.ring(12, 6.3, 3.8), T(0.46)); }   // мох ярусами
   { const id = m.id(); for (let k = 0; k < 9; k++) { const x = -8 + k * 2, z = Math.sin(k) * 1.6; m.box(x, 4.4, z - 0.14, x + 2.02, 6.9 - Math.abs(x + 1) * 0.22, z + 0.14, { ...SHADE, id }); } }   // трещина в мхе — тоже форма
-  { const id = m.id(), mk = [[[0, 0], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [2, -1]], [[0, 0]], [[0, 0], [1, 0], [2, 0], [1, -1], [1, 1]]];                 // узор: спираль, точка, стрелка
-    for (let k = 0; k < 7; k++) { const mx = -7 + ((k * 5) % 15), mz = 2.4 + ((k * 3) % 5) * 0.9 - (k & 1) * 6.4, hy = 6.75 - Math.hypot(mx, mz) * 0.2; for (const [dx, dz] of mk[k % 3]) m.box(mx + dx * 0.55, hy, mz + dz * 0.55, mx + dx * 0.55 + 0.45, hy + 0.06, mz + dz * 0.55 + 0.45, { ...BONE_D, tone: 0.6, id }); } }
+  if (!opt.live) altarMarks(m, 0);                                                                // узор на мху — живой: смещается раз в десять секунд
   m.pop();
   // нити в стороны: по земле, извиваясь; концы уходят в землю
   { const id = m.id(); for (let k = 0; k < 11; k++) { const a = k / 11 * TAU + 0.2, L = 15 + hh(k, 1, 3) * 13, pts = []; for (let s = 0; s <= 6; s++) { const d = 10.6 + (L - 10.6) * s / 6, wv = Math.sin(s * 1.9 + k) * 0.9, x = X + Math.cos(a) * d - Math.sin(a) * wv, z = Z + Math.sin(a) * d + Math.cos(a) * wv; pts.push([x, g(x, z) + (s === 6 ? -0.3 : 0.22), z]); } m.tube(pts, 0.2, 3, T(k % 4 ? 0.26 : 0.36, { id })); } }
@@ -378,22 +372,129 @@ export function buildWatchtower(m) {
   return m;
 }
 
+// ═══ ЖИВОЕ дальнего круга ═══ (слово автора 12.12: «сначала оживи городок»). То, что в рисунках игры движется —
+// рисуется поверх запечённого (sprites/locations/canon.js, index.js), — здесь собирается каждый кадр отдельной фигурой
+// (строка таблицы: o.live). Счёт — от шага tk (шестидесятая секунды) и обстановки E (ветер, где идущий — в мерах формы);
+// память mem — только где без неё нельзя: нить мха растёт, пока стоишь; Ворон ведёт голову не рывком
+const pos = v => Math.max(0, v);
+const steam = (a, more) => ({ tone: 0, code: C.GROUND, emis: a, id: 0, ...more });                  // пар и дыхание: растром, своим светом — видны и в темноте
+const FAINT = 0.12;                                                                                  // слабее этого пар не рисуется: растр его уже не показал бы, а форма заслонила бы то, что за ней
+
+// крипта: снизу — холодный воздух ровными толчками, раз в шесть секунд: три пряди идут из глубины к арке и тают
+export const cryptBreath = tk => { const p = pos(tk) % 360; return p < 70 ? p / 70 : null; };
+export function liveCrypt(m, tk) {
+  const k = cryptBreath(tk); if (k === null) return;
+  for (let i = 0; i < 3; i++) { const x = -7 + i * 4 + Math.sin(k * 3 + i) * 1.5, y = -3 + k * 24 + i * 2, z = -17 + k * 13 - i * 1.5, w = 4 + k * 4, h = 1 + (k > 0.5 ? 1 : 0), a = (1 - k) * (0.5 - i * 0.11); if (a < FAINT) continue;
+    m.box(x, y, z, x + w, y + h, z + 0.12, steam(a)); if (a * 0.7 >= FAINT) m.box(x + w * 0.3, y + h, z, x + w * 0.85, y + h + 0.5, z + 0.12, steam(a * 0.7)); }   // прядь: полоса и клок над ней
+}
+
+// пропасть: из темноты тянет — клок сырости поднимается к кромке и тает, раз за разом; в глубине слабо светится
+// и дышит (игра: draw_pit — зелёный отсвет снизу и пар; зелёного в красках пробы нет — растром)
+export const pitDraft = tk => { const p = pos(tk) % 40; return p < 20 ? p / 20 : null; };
+export const pitGlow = tk => 0.2 + 0.08 * Math.sin(pos(tk) * 0.004);
+export function livePit(m, tk, E, g) {
+  const { Z, RX, RZ, DEEP } = PIT, y0 = lowest(g, 0, Z, RX, RZ);
+  m.poly(oval(24, 0, Z, RX * 0.6, RZ * 0.6, y0 - DEEP * 0.62), steam(pitGlow(tk)));                 // отсвет в глубине
+  const u = pitDraft(tk); if (u !== null) { const a = 0.36 * (1 - u); if (a >= FAINT) ball(m, -3 + Math.sin(pos(tk) * 0.01) * 3, y0 - 9 + u * 7, Z + 1, 1.5 + u, steam(a), 6); }
+}
+
+// вышка: термос ещё тёплый — три облачка пара поднимаются и тают; ветер относит
+export function liveWatchtower(m, tk, E) {
+  for (let i = 0; i < 3; i++) { const u = ((pos(tk) * 0.3 + i * 22) % 66) / 66, x = 7 + (Math.sin(u * 5 + i) + u * (E.wx || 0) * 6) * 0.5, y = WT.PT + 5.9 + u * 6, sz = 0.3 + u * 0.3;
+    const a = 0.6 * (1 - u); if (a >= FAINT) ball(m, x, y + sz, -0.5, sz * 1.2, steam(a), 6); }
+}
+
+// озеро: живой скелет — раз в восемь секунд, на одном и том же месте, поднимается к глади и уходит; радуга нефти
+// бежит по костям (в её красках есть и киноварь)
+export const lakeFish = tk => { const p = pos(tk) % 480; return p < 110 ? Math.sin(p / 110 * Math.PI) : 0; };
+export function liveLake(m, tk, E, g) {
+  const rise = lakeFish(tk); if (rise <= 0) return;
+  const y = lakeLevel(g) + 0.3 * (2 * rise - 1), sh = Math.floor(pos(tk) / 7), film = [RED_S, LINE, T(0.6), T(0.42), T(0.3)], oil = k => ({ ...film[(k + sh) % 5], id: 200 + (k + sh) % 5 });
+  m.push().move(-12, y, -33);
+  for (let k = 0; k < 7; k++) m.box(k, 0, -0.16, k + 1, 0.3, 0.16, oil(k));                           // хребет
+  for (const k of [1, 3, 5]) { m.box(k + 0.35, 0, -1, k + 0.65, 0.25, -0.16, oil(k + 2)); m.box(k + 0.35, 0, 0.16, k + 0.65, 0.25, 1, oil(k + 3)); }   // рёбра
+  m.box(7, 0, -0.55, 8.3, 0.7, 0.55, { ...LINE, id: 206 }); m.box(7.5, 0.3, 0.56, 7.9, 0.55, 0.6, { ...NIGHT, id: 206 });   // череп
+  m.box(-1.1, 0, 0.1, 0, 0.25, 0.9, oil(6)); m.box(-1.1, 0, -0.9, 0, 0.25, -0.1, oil(7));              // хвост вилкой
+  if (rise > 0.6) m.box(2.6, 0.3, -0.08, 3.6, 1.1, 0.08, T(0.5, { id: 207 }));                          // плавник — нитка
+  m.pop();
+}
+
+// русло: по луже раз в две секунды расходится круг
+export function liveRiverbed(m, tk, E, g) {
+  const p = pos(tk) % 120; if (p >= 30) return;
+  const u = p / 30, a = 0.75 * (1 - u); if (a < FAINT) return;
+  const fl = riverY(0, RB.Z, g), n = 14, ink = steam(a), P = (an, f) => [-5 + Math.cos(an) * 4.6 * f, fl + 0.06, RB.Z + 0.6 + Math.sin(an) * 1.7 * f];
+  for (let k = 0; k < n; k++) { const a0 = k / n * TAU, a1 = (k + 0.7) / n * TAU; face(m, [P(a0, u), P(a1, u), P(a1, u + 0.08), P(a0, u + 0.08)], ink); }
+}
+
+// алтарь: мох — ярусами, по нему узор: спираль, точка, стрелка; смещается раз в десять секунд (sh — номер сдвига)
+const MOSS_MARKS = [[[0, 0], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [2, -1]], [[0, 0]], [[0, 0], [1, 0], [2, 0], [1, -1], [1, 1]]];
+const mossY = r => (r < 3.1 ? 6.4 + r * 0.113 : r < 3.7 ? 6.75 - (r - 3.1) * 0.83 : r < 6.1 ? 6.3 : r < 6.7 ? 6.3 - (r - 6.1) * 0.83 : 5.8 - (r - 6.7) * 0.1);   // верх мха на расстоянии r от середины камня
+function altarMarks(m, sh) {                                                                         // в осях камня
+  const id = m.id();
+  for (let k = 0; k < 7; k++) { const mk = MOSS_MARKS[(k + sh) % 3], X = (-9 + ((k * 5 + sh * 2) % 19)) * 0.56, Z = (-3 + ((k * 3 + sh) % 6)) * 1.05;
+    for (const [dx, dz] of mk) { const x = X + dx * 0.55, z = Z + dz * 0.55, y = mossY(Math.hypot(x + 0.22, z + 0.22)) + 0.04; m.box(x, y, z, x + 0.45, y + 0.06, z + 0.45, { ...BONE_D, tone: 0.6, id }); } }
+}
+export const altarBreath = tk => Math.max(0, (Math.sin(pos(tk) * 0.012) - 0.2) / 0.8);             // вдох мха: 0 — кайма лежит, 1 — поднята
+// нить к ботинкам: растёт, пока идущий стоит ближе восьмидесяти точек (за одиннадцать секунд — до ног); ушёл или пошёл —
+// втягивается, быстрее, чем росла. reach — доля пути 0…1; dt — шагов с прошлого кадра
+export const altarReach = (reach, near, still, dt) => Math.max(0, Math.min(1, reach + (near && still ? 0.0015 : -0.004) * dt));
+export function liveAltar(m, tk, E, g, mem) {
+  const { X, Z } = AL, y0 = g(X, Z) + 0.4, t = pos(tk);
+  m.push().move(X, y0, Z);
+  altarMarks(m, Math.floor(t / 600));
+  { const up = altarBreath(t); if (up > 0) m.lathe([[11.05, 4.15], [11.15, 4.3 + up * 0.5], [10.5, 4.75 + up * 0.45], [10.2, 4.85]], 16, { smooth: true, ...T(0.5) }); }   // мох дышит: кайма по краю поднимается и опадает
+  m.pop();
+  const dx = E.x - X, dz = E.z - Z, d = Math.hypot(dx, dz) || 1, dt = mem.tk === undefined ? 0 : Math.max(0, Math.min(30, tk - mem.tk));
+  const still = mem.x !== undefined && Math.hypot(E.x - mem.x, E.z - mem.z) < 0.02 * Math.max(1, dt);
+  mem.reach = altarReach(mem.reach || 0, d < 80, still, dt); mem.tk = tk; mem.x = E.x; mem.z = E.z;
+  if (mem.reach > 0 && d > 13) { const ux = dx / d, uz = dz / d, Ln = (d - 11.4) * mem.reach, n = Math.max(2, Math.ceil(Ln / 2)), pts = [];
+    for (let i = 0; i <= n; i++) { const sv = Ln * i / n, w = Math.sin(sv * 0.6) * 0.8 * Math.min(1, sv / 3), x = X + ux * (11.4 + sv) - uz * w, z = Z + uz * (11.4 + sv) + ux * w; pts.push([x, g(x, z) + 0.22, z]); }
+    m.tube(pts, 0.2, 3, T(0.3, { id: m.id() })); }
+}
+
+// Ворон: тело стоит, голова поворачивается к идущему — на шее, не дальше, чем шее положено; моргает редко; изредка
+// переминается. head — поворот головы от оси тела, eye — открыт ли глаз, up — приподнялся ли
+function ravenBird(m, head, eye, up) {
+  m.push().move(12.5, 36.2 + up, 6.5).rotY(-0.5); const id = m.id(), o = { ...SHADE, id };
+  m.push().rotX(-0.25); m.lathe([[0.6, 0], [2.1, 1.4], [2.5, 3.4], [1.9, 5.4], [1.1, 6.4]], 8, { smooth: true, sz: 1.25, ...o }); m.pop();                 // тело
+  m.push().move(0, 0, 0.9).rotY(head).move(0, 0, -0.9);                                                                                              // голова — на шее
+  ball(m, 0, 7.3, 1.6, 1.55, o, 8); m.taper(-0.55, 2.4, 0.55, 3.4, 6.7, -0.12, 4.8, 0.12, 5.1, 6.4, T(0.3, { id })); m.box(-0.5, 7.2, 2.4, 0.5, 7.7, 3.5, T(0.36, { id }));   // клюв тяжёлый
+  if (eye) for (const sd of [-1, 1]) m.box(sd * 1.05 - 0.2, 7.5, 2.3, sd * 1.05 + 0.2, 7.9, 2.7, { ...LINE, id: m.id() });                            // глаз — костью
+  m.box(-0.5, 8.75, 1, 0.5, 8.9, 2, T(0.4, { id: m.id() })); m.pop();                                                                                    // отлив на темени
+  m.taper(-1.2, -4.4, 1.2, -2.6, 0.2, -0.9, -1.4, 0.9, -0.2, 2.2, o);                                                                                     // хвост — назад и вниз
+  m.box(-1.6, 4.6, -0.4, 1.6, 5, 1.2, T(0.34, { id: m.id() }));                                                                                          // отлив на спине
+  for (const sd of [-1, 1]) m.tube([[sd * 0.8, 0.4, 0.8], [sd * 0.9, -0.9 - up, 1.2]], 0.16, 3, T(0.3)); m.pop();                                        // лапы на прутьях
+}
+export const ravenBlink = tk => Math.floor(pos(tk) / 7) % 260 <= 3;                                  // моргнул: полсекунды из тридцати
+export const ravenStep = tk => (Math.floor(pos(tk) / 900) % 7 === 0 && Math.floor(pos(tk) / 60) % 2 ? 0.6 : 0);   // переминается: четверть минуты из двух без малого
+export const RAVEN_NECK = 1.9;
+export function ravenHead(x, z) { let a = Math.atan2(x - 12.5, z - 6.5) + 0.5; a = Math.atan2(Math.sin(a), Math.cos(a)); return Math.max(-RAVEN_NECK, Math.min(RAVEN_NECK, a)); }   // куда смотреть: угол от оси тела
+export function liveRaven(m, tk, E, g, mem) {
+  const want = ravenHead(E.x, E.z), dt = mem.tk === undefined ? -1 : Math.max(0, Math.min(30, tk - mem.tk));
+  mem.head = dt < 0 ? want : mem.head + (want - mem.head) * (1 - Math.pow(0.94, dt)); mem.tk = tk;
+  ravenBird(m, mem.head, !ravenBlink(tk), ravenStep(tk));
+  // лист под дубом: ветер поднимает и кладёт
+  const lift = Math.max(0, Math.sin(pos(tk) * 0.004 + 1.3)) * (0.4 + (E.wind || 0) * 2.2), dir = (E.wx || 0) < 0 ? -1 : 1, x = 14 + lift * 3 * dir, z = 6;
+  m.push().move(x, g(x, z) + 0.14 + lift * 2, z).rotY(0.7).rotZ(lift * 0.5 * dir); m.box(-1.5, 0, -1, 1.5, 0.06, 1, { ...BONE_D, tone: 0.84, id: m.id() }); m.pop();
+}
+
 // ── ТАБЛИЦА · дальний круг и земля. Строка — как в TOWN_BUILDS: [место, сборщик, мера, сдвиг, упоры, поляна, o];
 // o.holes — проёмы в земле, o.floor — пол под ногами (см. main.js) ──
 export const FAR_BUILDS = [
   ['pipeline', buildPipeline, 1.6, [0, 0], [[-41.5, 45.5, -7.8, 7.8], [-10, 20, 8.5, 19]], [-46, 50, -13, 22]],
   ['crater', buildCrater, 2, [0, 0], [], [-22, 22, -42, 2], { holes: [['e', 0, CR.Z, CR.RC + 0.3, CR.RC + 0.3]], floor: craterY, view: [62, -6] }],
   // пропасть в рисунке стоит у самого вала городка; выросшая, она врезалась бы в вал и ров — сдвинута на тридцать восемь точек к востоку (п)
-  ['pit', buildPit, 2, [38, 0], ovalStops(0, PIT.Z, PIT.RX + 1, PIT.RZ + 1), [-26, 26, -30, 0], { holes: [['e', 0, PIT.Z, PIT.RX, PIT.RZ]], view: [70, -12] }],
-  ['lake', buildLake, 2, [0, 0], [...ovalStops(LK.CX, LK.CZ, LK.RX, LK.RZ), [34, -11, 2]], [-60, 62, -64, 4], { holes: [['e', LK.CX, LK.CZ, LK.RX * LK.HOLE, LK.RZ * LK.HOLE]] }],
+  ['pit', buildPit, 2, [38, 0], ovalStops(0, PIT.Z, PIT.RX + 1, PIT.RZ + 1), [-26, 26, -30, 0], { holes: [['e', 0, PIT.Z, PIT.RX, PIT.RZ]], view: [70, -12], live: livePit }],
+  ['lake', buildLake, 2, [0, 0], [...ovalStops(LK.CX, LK.CZ, LK.RX, LK.RZ), [34, -11, 2]], [-60, 62, -64, 4], { holes: [['e', LK.CX, LK.CZ, LK.RX * LK.HOLE, LK.RZ * LK.HOLE]], live: liveLake }],
   ['nocturnal', buildPlain, 2, [0, 0], [], [-36, 36, -104, 6], { holes: [['e', NP.CX, NP.CZ, NP.RX * 0.78, NP.RZ * 0.78]] }],
-  ['riverbed', buildRiverbed, 2, [0, 0], [[-15, RB.Z - RB.RZ - 3, 7.5]], [-32, 32, -32, 4], { holes: [['e', 0, RB.Z, RB.RX, RB.RZ]], floor: riverY }],
+  ['riverbed', buildRiverbed, 2, [0, 0], [[-15, RB.Z - RB.RZ - 3, 7.5]], [-32, 32, -32, 4], { holes: [['e', 0, RB.Z, RB.RX, RB.RZ]], floor: riverY, live: liveRiverbed }],
   // подвал: вдоль кромки — упоры кругами (края проёма идут наискось); у заднего левого угла кромка открыта — там площадка марша
   ['basement', buildBasement, 2, [0, 0], [[-12.5, 18, -39, -35.2], [-18, 22, BS.SZ, BS.SZ + 3], [6.4, 18, -35.2, BS.SZ], ...[0.1, 0.3, 0.5, 0.7, 0.9].flatMap(t => [[lerp(-21, 0, t), lerp(-20, -7, t), 3], [lerp(21, 0, t), lerp(-20, -7, t), 3]]), ...[0.2, 0.5, 0.8].flatMap(t => [[lerp(17, 21, t) + 1, lerp(-35, -20, t), 3], [lerp(-17, -21, t) - 1.5, lerp(-30, -20, t), 2.6]])],
     [-29, 29, -41, -2], { holes: [['p', ...BS.P]], floor: basementY, floorBox: [-17, 6.5, -35, BS.SZ], view: [92, -8] }],
   ['crypt', buildCrypt, 1.5, [0, 0], [[-17, -CRY.HW, -CRY.D, 0], [CRY.HW, 17, -CRY.D, 0], [-17, -CRY.HW, CRY.BACK, -CRY.D], [CRY.HW, 17, CRY.BACK, -CRY.D], [-17, 17, CRY.BACK - 4, CRY.BACK], [-CRY.HW, CRY.HW, CRY.BACK, -23]],
-    [-21, 21, -41, 6], { holes: [['p', [-CRY.HW, -CRY.D + 0.6], [CRY.HW, -CRY.D + 0.6], [CRY.HW, CRY.BACK], [-CRY.HW, CRY.BACK]]], floor: cryptY, floorBox: [-CRY.HW, CRY.HW, CRY.BACK, -CRY.D + 1] }],
-  ['raven', buildRaven, 3, [0, 0], [[0, 0, 4.4]], [-21, 21, -16, 15], { view: [175, 13] }],
-  ['altar', buildAltar, 1, [0, 0], [[AL.X, AL.Z, AL.R]], [-30, 31, -42, -2]],
-  ['watchtower', buildWatchtower, 2, [0, 0], [[-WT.HW, WT.Z1, 1.6], [WT.HW, WT.Z1, 1.6], [WT.HW, WT.Z0, 1.6], [-WT.HW, WT.Z0, 1.6], [-5.5, 3.5, WT.Z1 + 2, WT.Z1 + 4.4]], [-17, 17, -13, 11], { view: [165, 12] }],
+    [-21, 21, -41, 6], { holes: [['p', [-CRY.HW, -CRY.D + 0.6], [CRY.HW, -CRY.D + 0.6], [CRY.HW, CRY.BACK], [-CRY.HW, CRY.BACK]]], floor: cryptY, floorBox: [-CRY.HW, CRY.HW, CRY.BACK, -CRY.D + 1], live: liveCrypt }],
+  ['raven', buildRaven, 3, [0, 0], [[0, 0, 4.4]], [-21, 21, -16, 15], { view: [175, 13], live: liveRaven }],
+  ['altar', buildAltar, 1, [0, 0], [[AL.X, AL.Z, AL.R]], [-30, 31, -42, -2], { live: liveAltar }],
+  ['watchtower', buildWatchtower, 2, [0, 0], [[-WT.HW, WT.Z1, 1.6], [WT.HW, WT.Z1, 1.6], [WT.HW, WT.Z0, 1.6], [-WT.HW, WT.Z0, 1.6], [-5.5, 3.5, WT.Z1 + 2, WT.Z1 + 4.4]], [-17, 17, -13, 11], { view: [165, 12], live: liveWatchtower }],
 ];

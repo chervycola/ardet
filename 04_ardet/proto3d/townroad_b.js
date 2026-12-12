@@ -35,7 +35,27 @@ const dashes = (m, x0, y, z, n, on, ink, w = 0.7, h = 0.8, step = 1) => { for (l
 const OV = { ZC: -9, HW: 8, TOP: 30, UND: 24, PW: 6.5 };
 // стык с эстакадой (flyover.js): восточный торец настила — где он и каков, в мерах формы
 export const OV_JOIN = { x: 50, z: OV.ZC, hw: OV.HW, top: OV.TOP, und: OV.UND };
-export function buildOverpass(m, g) {
+// то, что на мосту движется (в игре — поверх запечённого): канат над провалом, верёвка с края, арматура с восточной кромки.
+// Собирается и неподвижной формой (всё в покое), и живой частью (liveOverpass) — одними и теми же сборщиками
+function ovRope(m, sw) {                                                  // sw — насколько канат сейчас провис глубже и ушёл вбок
+  const { ZC, TOP } = OV, id = m.id(), P = k => { const q = Math.sin(Math.PI * k / 32); return [-6 + k, TOP + 1 - (6 + sw) * q, ZC + 3 + sw * 1.4 * q]; };
+  for (let k = 0; k < 32; k++) { const edge = Math.min(k, 31 - k); if (edge > 6 && hh(k, 1, 183) < 0.3) continue; const a = P(k), b = P(k + 1); m.tube([a, b], edge < 4 ? 0.34 : 0.13, 3, T(edge < 4 ? 0.5 : 0.74, { id })); if (edge < 4) m.tube([[a[0], a[1] - 0.7, a[2] + 0.3], [b[0], b[1] - 0.7, b[2] + 0.3]], 0.26, 3, T(0.34, { id })); }
+}
+function ovHang(m, vs) {                                                  // vs — насколько перетёртый конец ушёл в сторону
+  const { ZC, HW, TOP } = OV, z = ZC + HW - 0.2, id = m.id();
+  const pts = [[-7.4, TOP + 2, z + 0.5, 0], [-7.1, TOP - 6, z + 0.8, 0.4], [-7.6, TOP - 13, z + 0.7, 0.75], [-7.2, TOP - 18, z + 0.9, 1]].map(([x, y, zz, u]) => [x + vs * u, y, zz + vs * 0.4 * u]);
+  m.tube(pts, 0.3, 4, T(0.56, { id }));
+  const e = pts[3]; for (const [dx, dz] of [[-0.5, 0], [0.4, 0.3], [0, -0.4]]) m.tube([e, [e[0] + dx, e[1] - 1.6, e[2] + dz]], 0.1, 3, T(0.7, { id }));
+}
+function ovRebar(m, sway) {                                               // sway(i) — куда ушёл нижний конец i-го прута
+  const { ZC, HW, UND } = OV, z0 = ZC - HW, id = m.id();
+  for (let i = 0; i < 5; i++) { const z = z0 + 1.6 + i * 3.2, len = 4 + (i % 3) * 2; m.tube([[27.4, UND + 1.2, z], [25.2 - (i & 1), UND + 0.4, z], [24.6 - (i & 1) + sway(i), UND + 0.4 - len, z + 0.3]], 0.2, 3, { ...RUST, id }); }
+}
+const pos = v => Math.max(0, v);
+// канат чуть ходит, верёвка качается, арматура покачивается — на ветру сильнее (счёт игры: draw_overpass)
+export const ovSway = (tk, wind = 0) => ({ rope: Math.sin(pos(tk) * 0.004) * (0.6 + wind), hang: Math.sin(pos(tk) * 0.003 + 1) * (0.8 + wind), bar: i => Math.sin(pos(tk) * 0.005 + i * 2) * 1.2 });
+export function liveOverpass(m, tk, E) { const q = ovSway(tk, E.wind || 0); ovRope(m, q.rope); ovHang(m, q.hang); ovRebar(m, q.bar); }
+export function buildOverpass(m, g, opt = {}) {
   const { ZC, HW, TOP, UND, PW } = OV, z0 = ZC - HW, z1 = ZC + HW;
   // устой и остаток насыпи за ним; опоры с оголовками — бетон в опалубке рядами
   courses(m, -50, z0 - 0.5, -42, z1 + 0.5, -6, UND, 4, 0.5, 3);
@@ -52,8 +72,8 @@ export function buildOverpass(m, g) {
   // кромки обломаны; отбойник оборван и свис; арматура из излома — с восточной кромки висит
   { const id = m.id(); for (let k = 0; k < 6; k++) { const dw = hh(k, 1, 175) < 0.5 ? 1.5 : 0.5, de = hh(k, 2, 177) < 0.5 ? 1.4 : 0.4; m.box(-7, UND + k, z0, -7 + dw, UND + k + 1, z1, CONC(k & 1 ? 0 : -0.14, { id })); m.box(27 - de, UND + k, z0, 27, UND + k + 1, z1, CONC(k & 1 ? -0.14 : 0, { id })); } }
   for (const z of [z0 + 0.7, z1 - 0.7]) { m.tube([[-8.2, TOP + 3.2, z], [-5.8, TOP + 2.4, z + 0.2], [-4.9, TOP + 0.3, z + 0.3]], 0.3, 4, T(0.5)); m.tube([[28.2, TOP + 2, z], [26, TOP + 1.2, z - 0.2], [25.4, TOP - 0.8, z]], 0.3, 4, T(0.4)); }
-  { const id = m.id(); for (let i = 0; i < 5; i++) { const z = z0 + 1.6 + i * 3.2, len = 4 + (i % 3) * 2; m.tube([[27.4, UND + 1.2, z], [25.2 - (i & 1), UND + 0.4, z], [24.6 - (i & 1), UND + 0.4 - len, z + 0.3]], 0.2, 3, { ...RUST, id });
-      if (i < 4) m.tube([[-7.4, UND + 4, z + 1], [-4.8, UND + 3.2, z + 1], [-3.8, UND + 1 - (i & 1), z + 1.2]], 0.2, 3, { ...RUST, id }); } }
+  { const id = m.id(); for (let i = 0; i < 4; i++) { const z = z0 + 2.6 + i * 3.2; m.tube([[-7.4, UND + 4, z], [-4.8, UND + 3.2, z], [-3.8, UND + 1 - (i & 1), z + 0.2]], 0.2, 3, { ...RUST, id }); } }   // с западной — короткие, не качаются
+  if (!opt.live) ovRebar(m, () => 0);
   // рухнувший пролёт — надвое: одна плита лежит, чуть наклонно, другая легла на восточную опору; по ним — стёртая разметка
   { const ga = g(2.5, ZC), gb = g(18.5, ZC);
     m.push().move(2.5, ga + 4.4, ZC).rotZ(-0.12); m.box(-8.6, -2.5, -HW, 8.6, 2.5, HW, CONC(0.02)); m.box(-8.6, 2.5, -HW + 1.4, 8.6, 2.56, HW - 1.4, T(0.22)); { const id = m.id(); for (const x of [-6.4, -0.6]) m.box(x, 2.56, -0.4, x + 3.6, 2.6, 0.4, { ...BONE_D, tone: 0.6, id }); } m.pop();
@@ -70,12 +90,10 @@ export function buildOverpass(m, g) {
     px(36, 44, { ...RED_S, id }, 1, 2);
     const mid = m.id(); for (const [gx, gy] of [[33, 47], [34, 46], [35, 47], [36, 47], [38, 46], [39, 47]]) px(gx, gy, { ...SHADE, id: mid });
     const nid = m.id(); m.box(-13, 5, zf, -9, 10, zf + 0.12, { ...BONE, id: nid }); m.box(-12, 7, zf + 0.12, -10, 7.5, zf + 0.18, { ...NIGHT, id: nid }); m.box(-12, 6, zf + 0.12, -11, 6.5, zf + 0.18, { ...NIGHT, id: nid }); }
-  // канат над провалом: у краёв в две пряди, к середине — нитка с пропусками
-  { const id = m.id(), P = k => [-6 + k, TOP + 1 - 6 * Math.sin(Math.PI * k / 32), ZC + 3];
-    for (let k = 0; k < 32; k++) { const edge = Math.min(k, 31 - k); if (edge > 6 && hh(k, 1, 183) < 0.3) continue; const a = P(k), b = P(k + 1); m.tube([a, b], edge < 4 ? 0.34 : 0.13, 3, T(edge < 4 ? 0.5 : 0.74, { id })); if (edge < 4) m.tube([[a[0], a[1] - 0.7, a[2] + 0.3], [b[0], b[1] - 0.7, b[2] + 0.3]], 0.26, 3, T(0.34, { id })); } }
-  // верёвка с края у опоры: узел на отбойнике — морской; конец перетёрт
-  { const z = z1 - 0.2, id = m.id(); ball(m, -7.4, TOP + 2.2, z + 0.4, 0.9, T(0.5, { id }), 6); m.tube([[-7.4, TOP + 2, z + 0.5], [-7.1, TOP - 6, z + 0.8], [-7.6, TOP - 13, z + 0.7], [-7.2, TOP - 18, z + 0.9]], 0.3, 4, T(0.56, { id }));
-    for (const [dx, dz] of [[-0.5, 0], [0.4, 0.3], [0, -0.4]]) m.tube([[-7.2, TOP - 18, z + 0.9], [-7.2 + dx, TOP - 19.6, z + 0.9 + dz]], 0.1, 3, T(0.7, { id })); }
+  // канат над провалом: у краёв в две пряди, к середине — нитка с пропусками (ovRope); верёвка с края у опоры:
+  // узел на отбойнике — морской; конец перетёрт (ovHang). Оба ходят — в живой части
+  ball(m, -7.4, TOP + 2.2, z1 + 0.2, 0.9, T(0.5), 6);
+  if (!opt.live) { ovRope(m, 0); ovHang(m, 0); }
   return m;
 }
 
@@ -83,7 +101,12 @@ export function buildOverpass(m, g) {
 // Пассажиры зашли. По списку — сорок один. Старт — pending. Они всё ещё внутри». Подделка целиком: вместо сопел — жесть,
 // пламя писано по ней сепией; настоящее в ней одно — свеча пассажиров в среднем иллюминаторе. Корпус с креном
 // (на точку за десять), обтекатель, три иллюминатора, стабилизаторы; у основания — столбик с табличкой и баллончик
-export function buildRocket(m) {
+// свеча пассажиров: язык длинный — три четверти времени, на миг садится (игра: t % 50 < 38); кончик чуть ходит
+const RK_PORT = 26;                                                       // высота среднего иллюминатора
+function rkFlame(m, tall, lean) { const h = RK_PORT, tip = tall ? 0.9 : 0.42; m.push().move(0, 0, 5.16); plate(m, [[-0.32, h - 0.2], [0.32, h - 0.2], [0.1 + lean, h + tip], [-0.1 + lean, h + tip]], 0.06, { ...CANDLE, emis: 2, id: m.id() }); m.pop(); }
+export const rocketFlame = tk => pos(tk) % 50 < 38;
+export function liveRocket(m, tk) { m.push().rotZ(-0.1); rkFlame(m, rocketFlame(tk), Math.sin(pos(tk) * 0.13) * 0.05); m.pop(); }
+export function buildRocket(m, g, opt = {}) {
   m.push().rotZ(-0.1);
   for (let k = 0; k < 4; k++) { m.push().rotY(k * TAU / 4 + TAU / 8); plate(m, [[4.7, 2], [9.6, 0], [9.6, 3.2], [4.9, 10.6]], 0.5, T(0.3)); m.box(8.8, -2.5, -1, 10.6, 0.4, 1, T(0.3)); m.pop(); }   // стабилизаторы, пятки
   m.lathe([[5.9, 1.6], [5.6, 7.7]], 14, { smooth: true, ...T(0.58) }); m.lathe([[5.6, 7.7], [5, 8.2]], 14, { smooth: true, ...T(0.3) }); m.poly(m.ring(14, 1.6, 5.9).reverse(), SHADE);   // жесть вместо сопел
@@ -93,7 +116,7 @@ export function buildRocket(m) {
   { const id = m.id(); for (let k = 0; k < 40; k++) { const a = hh(k, 1, 9) * TAU, h = 9 + hh(k, 0, 7) * 31; m.push().rotY(a); m.box(-0.6 - hh(k, 2, 3) * 1.1, h, 4.9, 0.6 + hh(k, 3, 3) * 1, h + 1 + hh(k, 4, 3) * 2.6, 5.08, T(k % 3 ? 0.14 : 0.2, { id })); m.pop(); } }   // ржа пятнами
   m.lathe([[5, 42], [4.5, 43.6], [3.2, 46.6], [1.7, 49.1], [0.3, 50.6]], 14, { smooth: true, ...T(0.22) });   // обтекатель — темнее корпуса
   // иллюминаторы; в среднем — свеча: единственное настоящее
-  for (const [k, h] of [[0, 34], [1, 26], [2, 18]]) { disc(m, 0, h, 5.02, 2.5, 12, T(0.6)); disc(m, 0, h, 5.08, 1.9, 12, { ...SHADE, id: m.id() }); if (k === 1) { m.box(-0.22, h - 1, 5.1, 0.22, h - 0.2, 5.16, { ...BONE_D, id: m.id() }); m.push().move(0, 0, 5.16); plate(m, [[-0.32, h - 0.2], [0.32, h - 0.2], [0.1, h + 0.9], [-0.1, h + 0.9]], 0.06, { ...CANDLE, emis: 2, id: m.id() }); m.pop(); } }
+  for (const [k, h] of [[0, 34], [1, 26], [2, 18]]) { disc(m, 0, h, 5.02, 2.5, 12, T(0.6)); disc(m, 0, h, 5.08, 1.9, 12, { ...SHADE, id: m.id() }); if (k === 1) { m.box(-0.22, h - 1, 5.1, 0.22, h - 0.2, 5.16, { ...BONE_D, id: m.id() }); if (!opt.live) rkFlame(m, true, 0); } }
   m.pop();
   // табличка у основания: две строки; под ней — баллончик
   m.box(-17.5, -2, 2.5, -16.5, 12.2, 3.5, T(0.14)); m.box(-20.2, 11.8, 2.4, -11.8, 16.2, 3, T(0.2)); m.box(-19.8, 12.2, 3, -12.2, 15.8, 3.08, { ...BONE_D, tone: 0.82, id: m.id() });
@@ -132,7 +155,20 @@ function wheel(m, x, y, z, r, w, alongX, hub = 0.5) {
   m.lathe([[r * 0.55, -w], [r, -w * 0.8], [r, w * 0.8], [r * 0.55, w]], 10, { smooth: true, ...T(0.1) }); m.lathe([[0, -w * 0.7], [r * 0.55, -w * 0.9]], 8, { ...T(hub) }); m.lathe([[r * 0.55, w * 0.9], [0, w * 0.7]], 8, { ...T(hub) });
   m.pop();
 }
-export function buildJunkyard(m, g) {
+// пресс: ход — шесть секунд (игра: draw_junkyard): две с половиной вниз, треть секунды стоит, без малого две вверх,
+// остальное — наверху. pressDown — доля хода вниз 0…1
+export const pressDown = tk => { const c = pos(tk) % 360; return c < 150 ? c / 150 : c < 170 ? 1 : c < 280 ? 1 - (c - 170) / 110 : 0; };
+// свежий куб: после удара выезжает из жёлоба на рольганг и стоит до следующего; u — доля выезда, v — его вид (всякий раз другой)
+export const pressCube = tk => { const t = pos(tk), c = t % 360; return { u: c >= 170 ? Math.min(1, (c - 170) / 70) : 1, v: 9 + ((Math.floor((t - 170) / 360) % 7) + 7) % 7 }; };
+const jkY0 = g => g((JK.PX0 + JK.PX1) / 2, (JK.PZ0 + JK.PZ1) / 2);
+function jkPress(m, Y, d) {                                               // штоки, траверса, шток плиты, плита — опущены на d
+  for (const x of [-44, -19]) m.box(x - 0.7, Y(65), -14.7, x + 0.7, Y(80 - d), -13.3, T(0.62));
+  m.box(-46, Y(80 - d), -16, -15, Y(82.2 - d), -12, T(0.3)); m.box(-31.6, Y(73 - d), -15, -29.4, Y(80 - d), -13, T(0.5)); m.box(-43, Y(72 - d), JK.PZ0 + 3, -18, Y(73.2 - d), JK.PZ1 - 3, T(0.2));
+}
+const JK_CUBE_Z = -1.3;                                                   // куб — чуть вглубь от лицевой стенки жёлоба: внутри короба его не видно
+export const JK_STROKE = 6.8, JK_SLIDE = 12;                              // ход плиты — до обода воронки; выезд куба — как в рисунке
+export function liveJunkyard(m, tk, E, g) { const y0 = jkY0(g), Y = v => y0 + v, c = pressCube(tk); jkPress(m, Y, JK_STROKE * pressDown(tk)); jCube(m, -13.9 - (1 - c.u) * JK_SLIDE, Y(8.4), JK_CUBE_Z, c.v, false); }
+export function buildJunkyard(m, g, opt = {}) {
   const { PX0, PX1, PZ0, PZ1, TX0, TX1, TZ0, TZ1, FL, TT, CAR, WALL_Z } = JK;
   // ── стена кубов позади: семь рядов, верх ступенькой ──
   { const y0 = g(16, WALL_Z); for (let t = 0; t < 7; t++) { const n = t < 5 ? 6 : t === 5 ? 5 : 3, x0 = t < 5 ? -9.8 : t === 5 ? -4.6 : 5.8; for (let k = 0; k < n; k++) jCube(m, x0 + k * 10.4, y0 + t * 10.15 - (t ? 0 : 0), WALL_Z, 20 + t * 7 + k, true); }
@@ -152,13 +188,13 @@ export function buildJunkyard(m, g) {
     m.push().move(-30.6, Y(67.4), -12).rotY(0.3); m.tube(Array.from({ length: 13 }, (_, k) => [Math.cos(k / 12 * TAU) * 2.3, Math.sin(k / 12 * TAU) * 2.3, 0]), 0.75, 5, T(0.1)); m.box(-0.5, -0.5, -0.4, 0.5, 0.5, 0.4, T(0.6)); m.pop();
     m.push().move(-22.4, Y(66), -8).rotZ(-0.1); m.box(-4.6, -1, -0.6, 4.6, 1, 0.6, T(0.6)); m.pop();
     m.tube([[-23.4, Y(62), -17], [-22.6, Y(73.4), -15.6]], 1, 6, { ...RUST, cap: true });
-    // штоки и траверса с плитой: ход — шесть секунд; здесь — стоит в верхней точке
-    for (const x of [-44, -19]) m.box(x - 0.7, Y(65), -14.7, x + 0.7, Y(80), -13.3, T(0.62));
-    m.box(-46, Y(80), -16, -15, Y(82.2), -12, T(0.3)); m.box(-31.6, Y(73), -15, -29.4, Y(80), -13, T(0.5)); m.box(-43, Y(72), PZ0 + 3, -18, Y(73.2), PZ1 - 3, T(0.2));
+    // штоки и траверса с плитой: ход — шесть секунд (живая часть); в неподвижной форме — стоит в верхней точке
+    if (!opt.live) jkPress(m, Y, 0);
     // жёлоб и рольганг: оттуда выходит куб — свежий стоит на роликах
-    m.box(-32, Y(-4), -7, PX1, Y(18), PZ1 + 6, T(0.3)); m.box(-30, Y(4), PZ1 + 6, -20, Y(16), PZ1 + 6.08, { ...SHADE, id: m.id() }); m.box(-30, Y(16), PZ1 + 6, -20, Y(16.6), PZ1 + 6.2, T(0.5)); m.box(PX1, Y(5.2), -6, PX1 + 0.08, Y(16.6), PZ1 + 5, { ...SHADE, id: m.id() });
+    // (короб жёлоба и зев — в рост куба: он выезжает из зева, не сквозь стенку)
+    m.box(-32, Y(-4), -7, PX1, Y(19.4), PZ1 + 6, T(0.3)); m.box(-30, Y(4), PZ1 + 6, -20, Y(16), PZ1 + 6.08, { ...SHADE, id: m.id() }); m.box(-30, Y(16), PZ1 + 6, -20, Y(16.6), PZ1 + 6.2, T(0.5)); m.box(PX1, Y(5.2), -6.4, PX1 + 0.08, Y(18.8), PZ1 + 6, { ...SHADE, id: m.id() });
     { const id = m.id(); for (const z of [-6.2, 3.4]) m.box(PX1, Y(4), z, -8.5, Y(5.6), z + 0.8, T(0.3, { id })); for (let x = PX1 + 1; x < -9; x += 2.3) m.tube([[x, Y(5.3), -5.8], [x, Y(5.3), 3.8]], 0.55, 5, T(0.62, { id })); for (const x of [PX1 + 1.4, -10]) for (const z of [-5.8, 3.8]) m.box(x - 0.4, Y(-4), z - 0.4, x + 0.4, Y(4), z + 0.4, T(0.2, { id })); }
-    jCube(m, -13.9, Y(8.4), -1, 9, false); }
+    if (!opt.live) jCube(m, -13.9, Y(8.4), JK_CUBE_Z, 9, false); }
   // ── фура без тягача: короб гофрой, рама, опоры, колёса; в борту к идущему — пробоина ──
   { const y0 = g(24, -48), Y = v => y0 + v, top = x => FL + 14 - Math.abs(x - 25) * 0.35, iron = T(0.4);
     m.box(TX0, Y(FL), TZ0, TX1, Y(TT), TZ1, { ...iron, skip: 'f' }); m.box(TX0, Y(6), TZ0 + 1, TX1, Y(FL), TZ1 - 1, T(0.26));
@@ -222,7 +258,24 @@ function seams(m, x0, x1, y0, y1, z, holes, step, ink) {
   for (let y = y0 + step; y < y1 - 0.01; y += step) { let x = x0; const hs = holes.filter(h => h.y0 < y + 0.14 && h.y1 > y).sort((a, b) => a.x0 - b.x0);
     for (const h of [...hs, { x0: x1, x1 }]) { if (h.x0 > x + 0.01) m.quad([x, y, z], [h.x0, y, z], [h.x0, y + 0.14, z], [x, y + 0.14, z], ink); x = Math.max(x, h.x1); } }
 }
-export function buildPizzeria(m, g) {
+// вывеска: «В» мигает одиннадцать лет — горит, гаснет, вспыхивает на миг, гаснет (игра: draw_pizzeria); мёртвые буквы
+// по очереди искрят — раз в минуту, на миг; печь внутри тёплая — зев дышит медленно, шесть секунд, как угли
+export const signOn = tk => { const q = pos(tk) % 150; return q < 96 || (q > 104 && q < 112); };
+export const signSpark = (tk, i) => { const q = (Math.floor(pos(tk)) + i * 517) % 3600; return q < 5 ? q : -1; };
+export const ovenGlow = tk => 0.5 + 0.5 * Math.sin(pos(tk) / 360 * TAU);
+function pzB(m, on) {                                                     // «В»: горит — киноварью, верх костью; погасла — тёмно-красным
+  const z1 = PZ.ZF + 3.6, lit = m.id(), rid = m.id();
+  GLYPH['В'].forEach((row, j) => { for (let c = 0; c < 4; c++) if (row[c] === 'X') { const x = -20 + c, y = 37 - j; m.box(x, y, z1, x + 1, y + 1, z1 + 0.3, !on ? { ...DULL_RED, id: rid } : j === 0 ? { ...LINE, id: lit } : { ...RED_S, id: rid }); } });
+}
+const pzOven = (m, a) => { m.push().move(-16, 1, -27.5); m.box(-1.2, 1.5, 6.06, 1.2, 2.5, 6.1, { ...DULL_RED, tone: 0.25 + 0.75 * a, id: m.id() }); m.pop(); };
+export function livePizzeria(m, tk) {
+  m.push().move(0, PZ.LIFT, 0);
+  pzB(m, signOn(tk));
+  for (let i = 1; i < 7; i++) { const q = signSpark(tk, i); if (q >= 0) { const x = -20 + i * 5 + (q & 3), y = 36 - (i & 3); m.box(x, y, PZ.ZF + 3.8, x + 1, y + 1, PZ.ZF + 3.9, { ...LINE, id: m.id() }); } }
+  pzOven(m, ovenGlow(tk));
+  m.pop();
+}
+export function buildPizzeria(m, g, opt = {}) {
   const { W, WU, D, F1, FR, ZF } = PZ, brick = T(0.42), plaster = T(0.62), conc = T(0.72), mort = { ...T(0.2), id: m.id() };
   m.push().move(0, PZ.LIFT, 0);                                                                          // дом — на своей площадке, чуть выше земли у порога
   // окна верхних этажей: [x0, низ, верх, этаж, номер]; третий — до пролома
@@ -273,7 +326,7 @@ export function buildPizzeria(m, g) {
       if (row > 0) { m.box(tx - 4.4, fy + 3, z - 1, tx - 2.8, fy + 3.4, z + 1, T(0.2, { id: tid })); m.box(tx - 4.5, fy, z - 1, tx - 4.2, fy + 7, z + 1, T(0.2, { id: tid })); } }   // стул
     m.push().move(-16, fy, -27.5); m.lathe([[6, 0], [6, 4.6], [5.5, 7.2], [4, 9.4], [2, 10.5], [0, 10.9]], 12, { smooth: true, ...T(0.4) }); m.box(-6.2, 4.3, -6.2, 6.2, 4.9, 6.2, T(0.5));   // печь куполом
     { const id = m.id(), P = (a, r, y) => [Math.sin(a) * r * 1.02, y, Math.cos(a) * r * 1.02]; m.poly([P(0.5, 5.5, 7.2), P(1.3, 5.5, 7.2), P(1.4, 4, 9.4), P(0.9, 2.6, 10.2), P(0.4, 4, 9.4)], { ...SHADE, id }); m.poly([P(0.9, 2.6, 10.2), P(1.4, 4, 9.4), P(1.9, 3.4, 9.7)], { ...SHADE, id }); }   // в куполе пролом
-    m.box(-2, 1.4, 5.5, 2, 5.6, 6.06, { ...SHADE, id: m.id() }); m.box(-1.2, 1.5, 6.06, 1.2, 2.5, 6.1, { ...DULL_RED, tone: 0.7, id: m.id() }); m.pop(); }   // зев; тепло
+    m.box(-2, 1.4, 5.5, 2, 5.6, 6.06, { ...SHADE, id: m.id() }); m.pop(); if (!opt.live) pzOven(m, 0.6); }   // зев; тепло — дышит (живая часть)
   // дверь: косяки светлые — на них счёт карандашом: пятёрки гроздьями, девять и ещё две; коврик
   { const zb = ZF - 2.4, id = m.id(); m.box(8, 0, zb - 0.5, 20, 24, zb + 0.06, { ...T(0.3), id }); m.box(8, 0, zb + 0.06, 8.6, 24, zb + 0.14, T(0.16, { id })); m.box(19.4, 0, zb + 0.06, 20, 24, zb + 0.14, T(0.12, { id }));
     m.box(9, 15, zb + 0.06, 19, 22, zb + 0.12, T(0.14, { id })); m.box(10, 16, zb + 0.12, 18, 21, zb + 0.16, { ...SHADE, id }); m.box(18, 11, zb + 0.06, 18.8, 13, zb + 0.5, T(0.7));   // окошко двери — темно; ручка
@@ -285,12 +338,13 @@ export function buildPizzeria(m, g) {
   { const id = m.id(); for (let k = 0; k < 4; k++) { const y = 22 - k * 5; m.box(28.5, y, ZF - 0.5, 59.5, y + 2, ZF + 0.3, T(0.34, { id: (id + k) % 250 + 1 })); m.box(30.5 + (k & 1) * 24, y + 0.8, ZF + 0.3, 31.1 + (k & 1) * 24, y + 1.4, ZF + 0.38, T(0.7, { id })); }
     for (const s of [-1, 1]) { m.push().move(44, 16, ZF + 0.6).rotZ(s * 0.588); m.box(-18, -1, -0.3, 18, 1, 0.3, T(s < 0 ? 0.4 : 0.3)); m.pop(); } }
   // ── вывеска: короб на кронштейнах, провод по низу; «В» живая — киноварью, верх костью; мёртвые трубки серые, кое-где битые ──
-  { const z0 = ZF + 1.4, z1 = ZF + 3.6, lit = m.id(), rid = m.id(), dead = m.id();
+  { const z0 = ZF + 1.4, z1 = ZF + 3.6, dead = m.id();
     m.box(-23, 31, z0, 17, 40, z1, T(0.12)); m.box(-23, 40, z0, 17, 40.4, z1 + 0.2, T(0.3)); for (const x of [-21, 15]) m.box(x - 0.4, 28, ZF + 0.6, x + 0.4, 31, z0 + 1, T(0.2));
     { const id = m.id(); for (let k = 0; k < 35; k += 3) m.box(-20 + k, 31.4, z1, -18.2 + k, 31.9, z1 + 0.08, T(0.3, { id })); }
     [...'ВАВИЛОН'].forEach((ch, i) => GLYPH[ch].forEach((row, j) => { for (let c = 0; c < 4; c++) { if (row[c] !== 'X') continue; const x = -20 + i * 5 + c, y = 37 - j;
-      if (i === 0) m.box(x, y, z1, x + 1, y + 1, z1 + 0.3, j === 0 ? { ...LINE, id: lit } : { ...RED_S, id: rid });
-      else if (hh(x + 70, 88 - y, 221) >= 0.06) m.box(x, y, z1, x + 1, y + 1, z1 + 0.2, T(j === 0 ? 0.62 : 0.44, { id: dead })); } })); }
+      if (i === 0) continue;                                                // «В» — живая (pzB)
+      if (hh(x + 70, 88 - y, 221) >= 0.06) m.box(x, y, z1, x + 1, y + 1, z1 + 0.2, T(j === 0 ? 0.62 : 0.44, { id: dead })); } }));
+    if (!opt.live) pzB(m, true); }
   m.pop();
   // ── справа в кустах — пирамида коробок от пиццы; на верхней — чек ──
   { const bx = 49, bz = 6, y0 = g(61, 18);
@@ -305,13 +359,13 @@ export function buildPizzeria(m, g) {
 // ── ТАБЛИЦА · трасса на востоке, часть вторая: [место, сборщик, мера, сдвиг, упоры, поляна, o] ──
 export const ROAD_B = [
   // мост: поезд стоит прямо перед западным пролётом (рельсы идут под эстакадой) — смотреть лучше с юго-востока
-  ['overpass', buildOverpass, 3, [0, 0], [[-66, -42, OV.ZC - 9, OV.ZC + 9], [-20, -6, OV.ZC - 8, OV.ZC + 8], [27, 37, OV.ZC - 8, OV.ZC + 8], [-6.5, 27, OV.ZC - 8, OV.ZC + 8]], [-68, 52, OV.ZC - 12.5, 4.5], { view: [150, 13] }],
+  ['overpass', buildOverpass, 3, [0, 0], [[-66, -42, OV.ZC - 9, OV.ZC + 9], [-20, -6, OV.ZC - 8, OV.ZC + 8], [27, 37, OV.ZC - 8, OV.ZC + 8], [-6.5, 27, OV.ZC - 8, OV.ZC + 8]], [-68, 52, OV.ZC - 12.5, 4.5], { view: [150, 13], live: liveOverpass }],
   // ракета отодвинута от настила на шаг к северо-востоку (п): в мере ×3 стабилизаторы вставали под самую кромку моста
-  ['rocket', buildRocket, 3, [6, -18], [[0, 0, 7.5], [-17, 3, 1.6]], [-23, 12, -11, 9], { view: [140, 16] }],
+  ['rocket', buildRocket, 3, [6, -18], [[0, 0, 7.5], [-17, 3, 1.6]], [-23, 12, -11, 9], { view: [140, 16], live: liveRocket }],
   // кладбище машин: между прессом, штабелем, машиной и фурой можно ходить
   ['junkyard', buildJunkyard, 2, [0, 0], [[JK.PX0 - 3, JK.PX1, JK.PZ0 - 3, JK.PZ1 + 6.5], [JK.PX1, -8, -6.6, 4.6], [-8.6, 12.2, -8.4, 4], [12, 39, -45, 6.5], [39.8, 50.6, -6.4, 4.4], [JK.TX0, JK.TX1 + 1, JK.TZ0 - 0.5, JK.TZ1 + 0.5], [-15.5, 47.5, JK.WALL_Z - 5.5, JK.WALL_Z + 5.5]],
-    [-49, 53, -72, 14], { view: [190, 9] }],
+    [-49, 53, -72, 14], { view: [190, 9], live: liveJunkyard }],
   // пиццерия: под домом земля вырезана (дом стоит на своей площадке; зал за витриной — со своим полом)
   ['pizzeria', buildPizzeria, 2, [0, 0], [[-PZ.W - 1, PZ.W + 1, -PZ.D - 2, PZ.ZF + 1], [47.5, 74.5, 5, 31]], [-74, 82, -48, 36],
-    { holes: [['p', [-PZ.W, -PZ.D - 1], [PZ.W, -PZ.D - 1], [PZ.W, PZ.ZF], [-PZ.W, PZ.ZF]]], view: [235, 10] }],
+    { holes: [['p', [-PZ.W, -PZ.D - 1], [PZ.W, -PZ.D - 1], [PZ.W, PZ.ZF], [-PZ.W, PZ.ZF]]], view: [235, 10], live: livePizzeria }],
 ];
