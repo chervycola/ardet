@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 424 442. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 424 442. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 424 467. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 424 467. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -161,7 +161,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='3d78c53 · 2026-12-12';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '3d78c53 · 2026-12-12');</script>
+<script>window.ARDET_BUILD='70fb2e2 · 2026-12-12';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '70fb2e2 · 2026-12-12');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -70104,7 +70104,8 @@ ${LIGHT_GLSL}
 out vec2 vUV; out float vLight; out float vGlow;
 void main() {
   vec3 base = aPosW.xyz;
-  vec3 d = uToLight > 0.5 ? vec3(uSunDir.x, 0.0, uSunDir.z) : vec3(uCam.x - base.x, 0.0, uCam.z - base.z);
+  float a = aBox.z;
+  vec3 d = vec3(sin(a), 0.0, cos(a));
   d = normalize(d + vec3(1e-5, 0.0, 0.0));
   vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), d));
   vec3 w = base + right * (aCorner.x * aPosW.w) + vec3(0.0, aBox.y + aCorner.y * aBox.x, 0.0);
@@ -72224,7 +72225,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         R.addLevel({ ...L2, rect: rectOf(L2), shadow: false }, R.canvasTexture(tones[2]), null);
         // ── карточки ──
         const cards = atlas.cards.filter(c => c.page === 0), extra = [];
-        const row = (c, i) => [c.X, c.Y, c.Z, c.w, c.h, c.dy, i, 0, c.u0 / AS, c.v0 / AS, c.u1 / AS, c.v1 / AS];
+        const row = (c) => { const t = c.tf || { rot: faceOf(c.wx0 + c.w / 2, c.thing.gy) }; return [c.X, c.Y, c.Z, c.w, c.h, c.dy, t.rot, 0, c.u0 / AS, c.v0 / AS, c.u1 / AS, c.v1 / AS]; };
         for (const c of cards) {
             const T = c.thing, ax = c.wx0 + c.w / 2;
             c.X = ax - CX;
@@ -72753,7 +72754,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         cardsAll = new Float32Array(list.length * 12);
         cardsVol = new Float32Array(list.length * 12);
         list.forEach((c, i) => {
-            const r = row(c, i), zero = r.slice();
+            const r = row(c), zero = r.slice();
             zero[3] = 0;
             zero[4] = 0;
             cardsAll.set(c.volOnly ? zero : r, i * 12);
@@ -73553,7 +73554,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             NOTES = GAME && !!window.ARDET_LIAISON;
             // постройки эпох объёмом из плана набора (proto3d/archvol.js): до какого кольца. Идём от центра наружу, кольцо за кольцом —
             // по слову автора; дальше этого кольца постройки пока стоят рисунком в толщину. ?archvol=0 — нигде, ?archvol=9 — везде (смотреть)
-            ARCHVOL = clamp(Math.round(qn('archvol', 1)), 0, 9);
+            ARCHVOL = clamp(Math.round(qn('archvol', 9)), 0, 9);
             shell = null, worldUp = false;
             // ── мера ──
             EYE = 21; // глаз: странник — 24 точки ростом
