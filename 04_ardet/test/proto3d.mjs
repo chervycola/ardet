@@ -1285,6 +1285,8 @@ test('следы в пыли: старая цепочка — от своей к
   // память — у браузера, под своим ключом; в первый раз в пыли уже есть цепочка
   ok(DUST.KEY === 'ardet_p3_dust' && /try \{ const raw = localStorage\.getItem\(DUST\.KEY\)/.test(mn) && /if \(!dustKept\) HST\.dust = oldTrail\(\);/.test(mn) && /const saveDust = \(\) => \{ try \{ localStorage\.setItem\(DUST\.KEY, JSON\.stringify\(\{ prints: HST\.dust, woke: !HST\.first \}\)\); \} catch \(e\) \{\} \};/.test(mn), 'следы не помнятся');
   ok(/if \(HST\.dirty && \(S\.t - HST\.saved > 2 \|\| !HST\.inside\)\) \{ HST\.saved = S\.t; HST\.dirty = false; saveDust\(\); \}/.test(mn) && /addEventListener\('pagehide', \(\) => \{ if \(HST\.dirty\) saveDust\(\); \}\);/.test(mn) && /HST\.first = !d\.woke;/.test(mn), 'последний шаг не запоминается, или первое пробуждение не помнится отдельно от следов');
+  // сохранённые следы возвращаются как легли: пробуждение их не старит (слово автора 12.12: «старение, которые ты сам ввёл не надо»)
+  ok(/\.map\(p => \[p\[0\], p\[1\], p\[2\], p\[3\], p\[4\], p\[5\] \? 1 : 0\]\); dustKept = true;/.test(mn) && !/p\[4\], 1\]\)/.test(mn), 'сохранённые следы при входе становятся старыми');
 });
 
 test('свет окна: луна игры — на северо-востоке, на 45°; квадрат с тенью переплёта ложится к своей кровати, до второй не достаёт; пыль в луче поднимается', () => {
@@ -1388,12 +1390,14 @@ test('лист игры в объёме: название, заглавная и
   ok(/"test:proto3d": "node build\.js --proto3d --ardet3d && node test\/proto3d\.mjs"/.test(pk), 'проверки пробы собирают не оба листа');
 });
 
-// Слово автора 12.12: «раньше у нас файлы назывались index и mobile. мне переименовать?» — нет: лист площадки для сайта
-// не годится (строка записок без проводов, шапки сайта нет); сборка пишет страницу для сайта, папка сайта кладёт её
-// под прежними именами
-test('игра в объёме для сайта: полный документ с шапкой игры, без строки записок и кнопок пробы; в папке сайта — под именами index и mobile', () => {
-  ok(existsSync(new URL('../build/ardet3d-site.html', import.meta.url)), 'нет build/ardet3d-site.html — сперва node build.js --ardet3d');
-  const h = read('../build/ardet3d-site.html'), sheet = read('../build/ardet3d.html'), tpl = read('../src/template.html');
+// Слова автора 12.12: «раньше у нас файлы назывались index и mobile. мне переименовать?» — «клади всё на гитхаб» —
+// «оставь старую версию в отдельной папке». Имена index.html и mobile.html — игра в объёме (страница для сайта: лист
+// площадки для сайта не годится — в нём строка записок без проводов и нет шапки сайта); прежняя игра — в папке 2d/;
+// страницы и папка сайта целиком идут в git
+test('игра в объёме под именами index и mobile: полный документ с шапкой игры, без строки записок и кнопок пробы', () => {
+  ok(existsSync(new URL('../build/index.html', import.meta.url)), 'нет build/index.html — сперва node build.js --ardet3d');
+  const h = read('../build/index.html'), sheet = read('../build/ardet3d.html'), tpl = read('../src/template.html');
+  ok(read('../build/mobile.html') === h, 'build/mobile.html — не та же страница, что build/index.html');
   // шапка — шаблона игры, дословно до её стилей; опись посчитана сборкой и сходится с листом
   const opis = (h.match(/<meta name="description" content="([^"]*)">/) || [])[1] || '';
   const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -1421,7 +1425,7 @@ test('игра в объёме для сайта: полный документ 
   const body = s => s.slice(s.indexOf('<div id="p3">'), s.indexOf('<script>'));
   ok(body(h).includes('id="entry-btn"') && body(h).includes('id="p3foot"') && body(h) === body(sheet), 'кадр и заглавная страницы сайта разошлись с листом');
   ok(scripts[1] === sh[1] && scripts[2] === sh[2], 'треки или бандл страницы сайта — не те, что в листе');
-  ok(/const BASES=\[ \(window\.ARDET_MUSIC_BASE\|\|null\), 'assets\/music\/', '\.\.\/assets\/music\/'/.test(scripts[1]), 'обычный поиск музыки изменился');
+  ok(/const BASES=\[ \(window\.ARDET_MUSIC_BASE\|\|null\), 'assets\/music\/', '\.\.\/assets\/music\/', '\.\.\/\.\.\/assets\/music\/' \]/.test(scripts[1]), 'обычный поиск музыки изменился');
   // мир: кнопки пробы у гостя сайта — только по ?dev; подпись клавиш молчит о записке там, где строки нет
   const mn = read('../proto3d/main.js');
   ok(/\nconst DEV = !GAME \|\| !window\.ARDET_SITE \|\| Q\.has\('dev'\);\nconst NOTES = GAME && !!window\.ARDET_LIAISON;/.test(mn), 'флагов сайта в мире нет');
@@ -1429,13 +1433,39 @@ test('игра в объёме для сайта: полный документ 
   ok(/if \(GAME && DEV && e\.code === 'Digit0'\) \{ \$\('p3'\)\.classList\.toggle\('dbg'\); return; \}/.test(mn), 'клавиша 0 открывает кнопки пробы гостю сайта');
   ok(/if \(m\) \{ if \(DEV\) m\.addEventListener\('click', \(\) => \{ \$\('p3'\)\.classList\.toggle\('dbg'\); m\.blur\(\); \}\); else m\.hidden = true; \}/.test(mn), 'кнопка «⋯» видна гостю сайта');
   ok(/F — дело' \+ \(NOTES \? ' · Ё — записка' : ''\);/.test(mn), 'подпись клавиш зовёт писать записку там, где строки нет');
-  // папка сайта: под именами index и mobile — игра в объёме (одна страница на оба: палец она узнаёт сама), прежняя игра — рядом;
-  // обычная папка сайта — без перемен
-  eq(SITE.pagesOf(true), [['ardet3d-site.html', 'index.html'], ['ardet3d-site.html', 'mobile.html'], ['index.html', '2d.html']], 'сайт в объёме:');
-  eq(SITE.pagesOf(false), [['index.html', 'index.html'], ['mobile.html', 'mobile.html']], 'прежний сайт:');
-  const bj = read('../build.js'), pk = read('../package.json');
-  ok(/const sitePage = renderArdet3d\(js, true\);\n  fs\.writeFileSync\('build\/ardet3d-site\.html', sitePage\);/.test(bj), 'сборка не пишет страницу для сайта');
-  ok(/"site": "node build\.js && node site\.js",\n    "site:3d": "node build\.js && node build\.js --ardet3d && node site\.js --3d",/.test(pk), 'команды папки сайта');
+});
+
+test('прежняя версия — в своей папке; страницы и папка сайта — в git: раскладка сборки, сайта и правил', () => {
+  const bj = read('../build.js'), pk = read('../package.json'), gi = read('../.gitignore'), hs = read('../hunt/harness.mjs');
+  // сборка: имена index и mobile пишет только игра в объёме; прежняя игра — в build/2d/ (и её историческое имя там же)
+  ok(/const sitePage = renderArdet3d\(js, true\);\n  fs\.writeFileSync\('build\/index\.html', sitePage\);\n  fs\.writeFileSync\('build\/mobile\.html', sitePage\);/.test(bj), 'игра в объёме не пишется под именами index и mobile');
+  ok(/fs\.mkdirSync\('build\/2d', \{ recursive: true \}\);/.test(bj) && /fs\.writeFileSync\('build\/2d\/index\.html', desktop\);\n  fs\.writeFileSync\('build\/2d\/ardet\.html', desktop\);[^\n]*\n  fs\.writeFileSync\('build\/2d\/mobile\.html', mobile\);/.test(bj), 'прежняя игра пишется не в свою папку');
+  eq((bj.match(/writeFileSync\('build\/(?:index|mobile|ardet)\.html'/g) || []).length, 2, 'кто ещё пишет главные имена:');
+  ok(!/ardet3d-site/.test(bj + pk + read('../site.js')), 'осталось прежнее имя страницы сайта');
+  ok(/"build": "node build\.js --ardet3d && node build\.js",/.test(pk) && /"site": "node build\.js --ardet3d && node build\.js && node site\.js",/.test(pk) && !/"site:3d"/.test(pk), 'команды сборки и папки сайта');
+  // харнесс прежней игры открывает её в новой папке; картины она находит и уровнем, и двумя выше
+  ok(/\/build\/2d\/index\.html\?stream/.test(hs) && !/\/build\/index\.html\?stream/.test(hs), 'харнесс открывает не прежнюю игру');
+  // собранные страницы прежней игры: не объём; у телефонной — флаг; историческое имя — та же страница
+  for (const f of ['index.html', 'mobile.html', 'ardet.html']) ok(existsSync(new URL('../build/2d/' + f, import.meta.url)), 'нет build/2d/' + f + ' — сперва node build.js');
+  const old = read('../build/2d/index.html'), oldM = read('../build/2d/mobile.html');
+  ok(/<canvas id="game">/.test(old) && !/window\.ARDET_3D=1/.test(old) && !old.includes('window.ARDET_MOBILE=1;'), 'build/2d/index.html — не прежняя игра');
+  ok(/window\.ARDET_MOBILE=1;/.test(oldM) && oldM.replace('window.ARDET_MOBILE=1;', '').length === oldM.length - 'window.ARDET_MOBILE=1;'.length && read('../build/2d/ardet.html') === old, 'телефонная страница без флага, или историческое имя — другая страница');
+  // правила git: из build/ идут только страницы сайта и README; папка сайта — целиком
+  for (const line of ['build/*', '!build/README.md', '!build/index.html', '!build/mobile.html', '!build/2d/', 'build/2d/*', '!build/2d/index.html', '!build/2d/mobile.html', '!build/2d/ardet.html'])
+    ok(gi.split('\n').includes(line), 'в .gitignore нет правила: ' + line);
+  ok(!gi.split('\n').some(l => /^site\/?$/.test(l.trim())) && !gi.split('\n').includes('build/'), 'папка сайта или все сборки закрыты от git');
+  // раскладка папки сайта: корень — игра в объёме, 2d/ — прежняя; прежней рядом — то, что её шапка зовёт от себя
+  eq(SITE.PAGES, ['index.html', 'mobile.html', '2d/index.html', '2d/mobile.html'], 'страницы сайта:'); eq(SITE.OLD, '2d', 'папка прежней версии:');
+  eq(SITE.headAssets(old), ['assets/icons/apple-touch-icon.png', 'assets/icons/favicon-32.png', 'assets/icons/icon-512.png', 'assets/scenes/entry-wide.webp'], 'что шапка прежней игры ищет от себя:');
+  eq(SITE.headAssets('<head><link href="assets/a.png"><link href="https://x/assets/b.png"><link href="assets/a.png"></head><a href="assets/c.png">'), ['assets/a.png'], 'пути шапки:');
+  // сама папка сайта (собрана и лежит в git): страницы на местах, общие картины и музыка — в корне, у прежней версии рядом значки и заглавная
+  const S = f => new URL('../site/' + f, import.meta.url);
+  for (const f of ['index.html', 'mobile.html', '2d/index.html', '2d/mobile.html', '2d/assets/icons/favicon-32.png', '2d/assets/scenes/entry-wide.webp', 'assets/scenes/entry-wide.webp',
+    'assets/music/title.mp3', 'assets/icons/favicon-32.png', 'walk/index.html', '404.html', '.htaccess', 'robots.txt']) ok(existsSync(S(f)), 'в папке сайта нет ' + f + ' — npm run site');
+  const si = readFileSync(S('index.html'), 'utf8'), so = readFileSync(S('2d/index.html'), 'utf8');
+  ok(/window\.ARDET_3D=1;window\.ARDET_SITE=1;/.test(si) && !/ARDET_LIAISON=1/.test(si) && readFileSync(S('mobile.html'), 'utf8') === si, 'в корне папки сайта — не игра в объёме, или mobile.html — другая страница');
+  ok(/<canvas id="game">/.test(so) && !/window\.ARDET_3D=1/.test(so) && /window\.ARDET_MOBILE=1;/.test(readFileSync(S('2d/mobile.html'), 'utf8')), 'в 2d/ папки сайта — не прежняя игра');
+  ok(!existsSync(S('2d.html')) && !existsSync(S('2d/assets/music')) && !existsSync(S('2d/assets/portraits')), 'в папке сайта — прежняя раскладка или лишние копии музыки и портретов');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

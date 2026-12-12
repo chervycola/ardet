@@ -26,4 +26,4 @@ Ardet Wasteland начинался как один HTML-файл `ardet_wastelan
 ## Как открыть
 
 Любой файл открывается напрямую в браузере, сборка не нужна. Актуальная игра — не здесь:
-`../build/index.html` (см. [`../README.md`](../README.md)).
+`../build/index.html` — игра в объёме, `../build/2d/index.html` — прежняя (см. [`../README.md`](../README.md)).

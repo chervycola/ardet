@@ -13,10 +13,22 @@ const pending = new Map();      // path → Promise<Image|null>
 
 // Где лежат картины: на сайте — assets/ рядом со страницей (как музыка и значки),
 // в локальной сборке build/index.html — ../assets/ (корневая папка репозитория).
+// Прежняя версия живёт в своей папке (сайт: /2d/, сборка: build/2d/) — её картины уровнем и двумя выше:
+// ../assets/ и ../../assets/ (музыка ищется так же — audio/ardet-tracks.js).
 // window.ARDET_ASSET_BASE — свой адрес, если положили иначе.
 function bases() {
   const own = typeof window !== 'undefined' && window.ARDET_ASSET_BASE;
-  return [own, '', '../'].filter(b => b !== false && b !== null && b !== undefined);
+  return [own, '', '../', '../../'].filter(b => b !== false && b !== null && b !== undefined);
+}
+// адреса картины по порядку баз, без повторов: в корне сайта «../» даёт тот же адрес, что и «» — дважды не спрашиваем
+export function urlsOf(path, list = bases(), href = typeof location !== 'undefined' ? location.href : null) {
+  const out = [];
+  for (const b of list) {
+    let url = b + path;
+    if (href) try { url = new URL(url, href).href; } catch (e) { /* адрес страницы не разобрать — как есть */ }
+    if (!out.includes(url)) out.push(url);
+  }
+  return out;
 }
 
 // Probe an image path. Returns the loaded Image on success, or null
@@ -30,13 +42,13 @@ function probe(path) {
       resolve(null);
       return;
     }
-    const list = bases();
+    const list = urlsOf(path);
     const next = i => {
       if (i >= list.length) { cache.set(path, null); resolve(null); return; }
       const img = new Image();
       img.onload = () => { cache.set(path, img); resolve(img); };
       img.onerror = () => next(i + 1);
-      img.src = list[i] + path;
+      img.src = list[i];
     };
     next(0);
   });
@@ -48,10 +60,7 @@ function probe(path) {
 // и консоли; на хостинге без DevTools видно, лежит ли файл там, где его ищет страница
 export async function whyMissing(path) {
   const out = [];
-  for (const b of bases()) {
-    let url = b + path;
-    try { url = new URL(url, location.href).href; } catch (e) { /* без location — как есть */ }
-    if (out.some(o => o.url === url)) continue;
+  for (const url of urlsOf(path)) {
     let r = null;
     try {
       r = await fetch(url, { method: 'HEAD', cache: 'no-store' });

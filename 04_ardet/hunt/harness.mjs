@@ -10,7 +10,8 @@
 //   (--serve: вместо stdin — HTTP на 127.0.0.1, одно действие на запрос; клиент — hunt/act.mjs)
 //   (--size, --dpr: окно браузера, по умолчанию 1280x720 при плотности 1 — чтобы увидеть кадр в окне не 16:9)
 //
-// По умолчанию — локальная сборка build/index.html в режиме ?stream.
+// По умолчанию — локальная сборка прежней игры build/2d/index.html в режиме ?stream
+// (имена build/index.html и build/mobile.html с 12.12 — игра в объёме; её снимают proto3d/shot.mjs и листы).
 // Каждая строка на вход — одно действие, на выход — одно наблюдение:
 //   {"do":"observe"}                          — просто посмотреть
 //   {"do":"walk","dir":"up|down|left|right","ms":800,"sprint":false}
@@ -40,7 +41,7 @@ async function localUrl() {
   const { readFile } = await import('node:fs/promises');
   const root = resolve(here, '..');
   const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mp3': 'audio/mpeg',
-    '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.css': 'text/css', '.woff2': 'font/woff2' };
+    '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.css': 'text/css', '.woff2': 'font/woff2' };
   const srv = createServer(async (req, res) => {
     const p = resolve(root, '.' + decodeURIComponent(new URL(req.url, 'http://x').pathname));
     if (!p.startsWith(root)) { res.statusCode = 403; return res.end(); }
@@ -49,7 +50,7 @@ async function localUrl() {
   });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const extra = arg('--query', '');               // проверка сборки руками: --query under=moss — сразу в ход мха
-  return `http://127.0.0.1:${srv.address().port}/build/index.html?stream${extra ? '&' + extra : ''}`;
+  return `http://127.0.0.1:${srv.address().port}/build/2d/index.html?stream${extra ? '&' + extra : ''}`;
 }
 const URL_ = arg('--url', null) || await localUrl();
 const OUT = resolve(arg('--out', join('hunt-runs', new Date().toISOString().replace(/[:.]/g, '-'))));

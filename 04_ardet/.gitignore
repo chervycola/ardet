@@ -1,4 +1,16 @@
 node_modules/
-build/
 hunt-runs/
-site/
+# build/: в git идут только страницы для сайта и README —
+#   index.html, mobile.html — игра в объёме;
+#   2d/ — прежняя игра в своей папке (index.html, mobile.html, ardet.html).
+# Листы площадки (liaison, proto3d, ardet3d и их *-preview), build/sheet/, build/assets/ — нет.
+build/*
+!build/README.md
+!build/index.html
+!build/mobile.html
+!build/2d/
+build/2d/*
+!build/2d/index.html
+!build/2d/mobile.html
+!build/2d/ardet.html
+# site/ — папка сайта целиком (то, что лежит в корне хостинга) — в git идёт: weave/DEPLOY.md

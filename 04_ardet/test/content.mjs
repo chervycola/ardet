@@ -421,6 +421,21 @@ setCtx(fakeCtx());
     eq(loader.getPortrait('jester'), null, 'cached null returned synchronously');
   });
 
+  // Слово автора 12.12: «оставь старую версию в отдельной папке» — прежняя игра живёт в /2d/ (сайт) и build/2d/ (сборка):
+  // картины она находит уровнем и двумя выше; одинаковые адреса дважды не спрашиваются
+  test('loader: картина ищется рядом со страницей, затем уровнем и двумя выше — без повторных запросов', () => {
+    const B = ['', '../', '../../'], P = 'assets/scenes/entry-wide.webp';
+    eq(JSON.stringify(loader.urlsOf(P, B, 'https://ardet.art/')), JSON.stringify(['https://ardet.art/' + P]), 'корень сайта');
+    eq(JSON.stringify(loader.urlsOf(P, B, 'https://ardet.art/mobile.html?x=1')), JSON.stringify(['https://ardet.art/' + P]), 'страница в корне');
+    eq(JSON.stringify(loader.urlsOf(P, B, 'https://ardet.art/2d/')), JSON.stringify(['https://ardet.art/2d/' + P, 'https://ardet.art/' + P]), 'прежняя версия на сайте');
+    eq(JSON.stringify(loader.urlsOf(P, B, 'http://127.0.0.1:8000/build/2d/index.html?stream')),
+      JSON.stringify(['http://127.0.0.1:8000/build/2d/' + P, 'http://127.0.0.1:8000/build/' + P, 'http://127.0.0.1:8000/' + P]), 'прежняя версия в сборке');
+    eq(JSON.stringify(loader.urlsOf(P, B, 'http://127.0.0.1:8000/build/index.html')), JSON.stringify(['http://127.0.0.1:8000/build/' + P, 'http://127.0.0.1:8000/' + P]), 'игра в объёме в сборке');
+    eq(JSON.stringify(loader.urlsOf(P, ['https://cdn.example/a/', ''], 'https://ardet.art/')), JSON.stringify(['https://cdn.example/a/' + P, 'https://ardet.art/' + P]), 'свой адрес — первым');
+    eq(JSON.stringify(loader.urlsOf(P, B, null)), JSON.stringify([P, '../' + P, '../../' + P]), 'без адреса страницы — как есть');
+    assert(loader.urlsOf(P).length === 3, 'поиск по умолчанию — не три уровня');
+  });
+
   test('loader: getPortrait("nonsense_npc") gracefully returns null', () => {
     eq(loader.getPortrait('nonsense_npc'), null);
     eq(loader.getScene('nonexistent_scene'), null);

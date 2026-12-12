@@ -3,8 +3,9 @@
 ES-модули без фреймворков, рисование на canvas. Точка входа — `main.js`. Сборка
 `../build.js` склеивает всё в один HTML: бандл JS (esbuild или, без него, tsc + SystemJS
 из `vendor/`), `style.css`, плеер музыки `audio/ardet-tracks.js` — подставляются в
-`template.html`. Результат — `../build/index.html`, `../build/mobile.html`,
-`../build/ardet.html`.
+`template.html`. Результат — прежняя игра: `../build/2d/index.html`, `../build/2d/mobile.html`,
+`../build/2d/ardet.html`. Игра в объёме (`../proto3d/`, сборка `--ardet3d`) берёт отсюда мир, тексты, заглавную
+и музыку; её страницы — `../build/index.html`, `../build/mobile.html`.
 
 ## Карта по подсистемам
 

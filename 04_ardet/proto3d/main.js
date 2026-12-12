@@ -123,7 +123,7 @@ const HST = { door: 0, want: 0, boots: false, shod: true, inside: false, near: f
 // память — у браузера: следы и то, что первое пробуждение уже было (woke). Нет памяти — в пыли уже есть цепочка
 // от кровати к двери: её прошли раньше, чем помнится
 let dustKept = false;
-try { const raw = localStorage.getItem(DUST.KEY), d = raw ? JSON.parse(raw) : null; if (d && Array.isArray(d.prints)) { HST.dust = d.prints.filter(p => Array.isArray(p) && p.length === 6 && p.every(Number.isFinite)).slice(-DUST.MAX).map(p => [p[0], p[1], p[2], p[3], p[4], 1]); dustKept = true; HST.first = !d.woke; } }   // новое пробуждение — прежние следы затянуло пылью (как в игре)
+try { const raw = localStorage.getItem(DUST.KEY), d = raw ? JSON.parse(raw) : null; if (d && Array.isArray(d.prints)) { HST.dust = d.prints.filter(p => Array.isArray(p) && p.length === 6 && p.every(Number.isFinite)).slice(-DUST.MAX).map(p => [p[0], p[1], p[2], p[3], p[4], p[5] ? 1 : 0]); dustKept = true; HST.first = !d.woke; } }   // следы возвращаются как легли: пробуждение их не старит (слово автора 12.12)
 catch (e) { HST.first = false; }                        // памяти нет совсем — длинное пробуждение не повторяем при каждом входе
 if (!dustKept) HST.dust = oldTrail();
 const saveDust = () => { try { localStorage.setItem(DUST.KEY, JSON.stringify({ prints: HST.dust, woke: !HST.first })); } catch (e) {} };

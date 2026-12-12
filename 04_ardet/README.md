@@ -7,20 +7,31 @@
 и цифр нет: внимание — единственный ресурс, состояние показывает сам рисунок (свет, чернила,
 растр). Тон — меланхолия и канцелярская ирония: мир смешон, потому что не знает об этом.
 
-Игра — одна HTML-страница, собранная из ES-модулей `src/`. Сайт: ardet.art.
+Игра — одна HTML-страница, собранная из ES-модулей. Сайт: ardet.art.
+
+С 12.12 игра переходит в объём (слово автора: «теперь будем переходить полностью на 3д версию игры»): имена
+`index.html` и `mobile.html` — игра в объёме (`proto3d/` поверх мира и текстов `src/`), прежняя игра целиком лежит
+в отдельной папке `2d/`. Что уже перенесено в объём и что ещё нет — [`weave/GAME3D_2026-12-12.md`](weave/GAME3D_2026-12-12.md).
 
 ## Быстрый старт
 
-**Поиграть без сборки.** Открыть [`build/index.html`](build/index.html) (телефон —
-`build/mobile.html`). Музыку игра подгружает из `assets/` (запросом `fetch`, с `file://` он не
+**Поиграть без сборки.** Игра в объёме — [`build/index.html`](build/index.html) (на телефоне она же,
+`build/mobile.html`); прежняя игра — [`build/2d/index.html`](build/2d/index.html) (телефон —
+`build/2d/mobile.html`). Музыку игра подгружает из `assets/` (запросом `fetch`, с `file://` он не
 работает), поэтому надёжнее через локальный сервер из этой папки:
 
 ```bash
 python3 -m http.server 8000
-# http://localhost:8000/build/index.html
+# http://localhost:8000/build/index.html      — игра в объёме
+# http://localhost:8000/build/2d/index.html   — прежняя игра
 ```
 
-Управление: WASD или стрелки — идти, Shift — быстрее, клик — подойти и осмотреть, правый
+Готовая папка для хостинга лежит в репозитории: [`site/`](site/) — [`weave/DEPLOY.md`](weave/DEPLOY.md).
+
+Игра в объёме: WASD — идти, мышь — смотреть, Shift — быстрее, E — осмотреть, F — дело; на телефоне — палец слева
+ведёт, справа смотрит. `?dev` — кнопки пробы.
+
+Прежняя игра: WASD или стрелки — идти, Shift — быстрее, клик — подойти и осмотреть, правый
 клик — использовать, E / F — осмотреть / использовать рядом, M — карта, I — опись
 найденного, Esc — назад. Ключи адреса: `?stream` (режим охоты), `?editor` (редактор
 текстов, также F2), `?dev` (отладочные клавиши), `?nohouse` (старт с места сохранения),
@@ -29,15 +40,12 @@ python3 -m http.server 8000
 **Собрать.** Нужен Node 18+ (проверено на 22). Все команды — из папки `04_ardet/`:
 
 ```bash
-npm ci               # ставит esbuild 0.28 (единственная зависимость)
-node build.js        # src/ → build/index.html, build/mobile.html, build/ardet.html
-node build.js --prod # то же, с минификацией (только esbuild)
+npm ci                   # ставит esbuild 0.28 (единственная зависимость)
+node build.js --ardet3d  # игра в объёме → build/index.html, build/mobile.html (и лист площадки build/ardet3d.html)
+node build.js            # прежняя игра → build/2d/index.html, build/2d/mobile.html, build/2d/ardet.html
+node build.js --prod     # прежняя игра с минификацией (только esbuild)
+npm run site             # обе игры и папка сайта site/ — то, что лежит в корне хостинга
 ```
-
-Игра в объёме (слово автора 12.12 — переходим на неё): `node build.js --ardet3d` → лист площадки
-`build/ardet3d.html` и страница для сайта `build/ardet3d-site.html`; папка сайта с ней под именами `index.html`
-и `mobile.html` — `npm run site:3d` ([`weave/DEPLOY.md`](weave/DEPLOY.md), «Сайт в объёме»;
-[`weave/GAME3D_2026-12-12.md`](weave/GAME3D_2026-12-12.md)).
 
 Без esbuild `build.js` сам переключается на запасной путь — `tsc --module system` +
 вшитый SystemJS из `src/vendor/` (нужен TypeScript: в `node_modules/` или глобальный —
@@ -58,7 +66,9 @@ npm test             # 8 наборов, ~20 с; ещё 3 отдельно: node
 |---|---|
 | [`src/`](src/) | Исходники игры по подсистемам: `core`, `world` (мир-диск и механики), `render`, `content` (тексты), `sprites`, `ui`, `terminal`, `audio`, `net`, `assets` (канон в документах + манифест картинок), `vendor`. Карта — [`src/README.md`](src/README.md) |
 | [`test/`](test/) | 11 наборов тестов на чистом Node |
-| [`build/`](build/) | Собранная игра; три HTML закоммичены, чтобы играть без сборки |
+| [`build/`](build/) | Собранные страницы: `index.html`, `mobile.html` — игра в объёме, `2d/` — прежняя игра; лежат в git |
+| [`site/`](site/) | Папка сайта целиком — то, что лежит в корне хостинга; лежит в git ([`weave/DEPLOY.md`](weave/DEPLOY.md)) |
+| [`proto3d/`](proto3d/) | Игра в объёме: мир от первого лица (WebGL2 без библиотек), оболочка игры — заглавная, музыка |
 | `build.js`, `package.json`, `package-lock.json` | Сборка (esbuild или tsc+SystemJS) и скрипты тестов |
 | [`assets/`](assets/) | Медиа рядом со сборкой: значки, эмблема, музыка; сюда же лягут портреты |
 | [`weave/`](weave/) | Мастерская мира: задания и расчёты, аудиты текста, промты генерации, эталонные картинки, отчёты охот. Начинать с `weave/HANDOFF.md` |

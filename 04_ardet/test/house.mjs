@@ -254,7 +254,7 @@ await test('следы: пока память пуста, в пыли лежит
 await test('следы: шаг кладёт след — левый за правым, носком по ходу; проснувшийся — босой, вошедший с улицы — обутый', () => {
   H._resetDust(); H.house.wake();
   const n0 = H.dust.prints.length;
-  assert(H.dust.prints.every(q => q[5] === 1), 'прежние следы после пробуждения — старые');
+  assert(H.dust.prints.every(q => q[5] === 1), 'в пустой памяти — не одна старая цепочка');
   eq(H.dustStep(H.WAKE.x, H.WAKE.y, !H.house.boots), false, 'первая точка — не шаг');
   const put = walk(H.WAKE.x, H.WAKE.y, H.WAKE.x + 30, H.WAKE.y + 40, !H.house.boots);
   eq(put, 50 / H.DUST.STEP, 'следов на пятидесяти точках пути');
@@ -275,7 +275,7 @@ await test('следы: шаг кладёт след — левый за пра�
   eq(H.dust.prints.length, H.DUST.MAX, 'пыль помнит больше меры');
   H.house.leave();
 });
-await test('следы: новое пробуждение — прежние затянуло пылью; после падения пыль помнит вдвое меньше — парами', () => {
+await test('следы: новое пробуждение их не трогает — лежат как легли (слово автора 12.12: старения не надо); после падения пыль помнит вдвое меньше — парами', () => {
   H._resetDust(); H.house.wake();
   walk(H.WAKE.x, H.WAKE.y, 120, 95, false);
   const before = H.dust.prints.map(q => q.slice()), n = before.length;
@@ -285,8 +285,12 @@ await test('следы: новое пробуждение — прежние з�
   eq(half.length, Math.ceil(n / 4) * 2 - (n % 4 === 1 ? 1 : 0), 'после падения следов');
   half.forEach((q, i) => eq(JSON.stringify(q), JSON.stringify(before[(i >> 1) * 4 + (i & 1)]), 'остался не тот след ' + i));
   for (let i = 0; i + 1 < half.length; i += 2) assert(half[i][3] !== half[i + 1][3], 'в оставшейся паре — одна нога');
+  // новое пробуждение: ни один след не изменился — свежие остались свежими, старая цепочка — старой; перенос на кровать — не шаг
+  const kept = JSON.stringify(H.dust.prints), ver = H.dust.ver;
   H.house.wake();
-  assert(H.dust.prints.every(q => q[5] === 1), 'после пробуждения остались свежие следы');
+  eq(JSON.stringify(H.dust.prints), kept, 'пробуждение тронуло следы:'); eq(H.dust.ver, ver, 'пробуждение перерисовало пыль:');
+  assert(H.dust.prints.some(q => q[5] === 0) && H.dust.prints.some(q => q[5] === 1), 'после пробуждения нет свежих следов или нет старой цепочки');
+  eq(H.dustStep(H.WAKE.x, H.WAKE.y, false), false, 'после пробуждения первая точка — шаг');
   for (let i = 0; i < 12; i++) H.forgetDust();
   assert(H.dust.prints.length <= 2, 'пыль не забывает');
   H.house.leave();

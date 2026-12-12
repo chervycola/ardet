@@ -1,32 +1,40 @@
 #!/usr/bin/env node
 // ═══════════════════════════════════════════════════════════════════
-// Папка сайта: build/*.html + assets/** → site/ — ровно то, что лежит
-// в корне хостинга ardet.art (weave/DEPLOY.md). Сначала node build.js.
-// Картины, музыку и значки игра ищет по путям от страницы: assets/…
+// Папка сайта: site/ — ровно то, что лежит в корне хостинга ardet.art
+// (weave/DEPLOY.md). В git идёт целиком (слово автора 12.12: «клади всё
+// на гитхаб»): её берут с GitHub и заливают как есть.
 //
-//   node site.js       — сайт прежней игры: index.html, mobile.html
-//   node site.js --3d  — сайт игры в объёме (слово автора 12.12: «переходим
-//                        полностью на 3д версию»): под именами index.html
-//                        и mobile.html лежит она (build/ardet3d-site.html,
-//                        одна страница на оба имени: палец она узнаёт сама),
-//                        прежняя игра — рядом, 2d.html. Сначала node build.js
-//                        и node build.js --ardet3d (npm run site:3d).
+//   корень — игра в объёме: index.html и mobile.html (одна страница
+//            на оба имени: палец она узнаёт сама);
+//   2d/    — прежняя игра в своей папке (слово автора 12.12: «оставь
+//            старую версию в отдельной папке»): index.html, mobile.html.
+//            Рядом с ней лежит только то, что её шапка ищет от себя
+//            (значки, заглавная); музыку и портреты она берёт из общей
+//            assets/ уровнем выше;
+//   assets/, walk/, 404.html, .htaccess, robots.txt — общие.
+//
+// Сначала обе сборки: node build.js --ardet3d && node build.js
+// (всё разом — npm run site). Картины, музыку и значки страницы ищут
+// по путям от себя: assets/…, затем ../assets/…
 // ═══════════════════════════════════════════════════════════════════
 const fs = require('fs');
 const path = require('path');
 
 const OUT = 'site';
+const OLD = '2d';
 const MEDIA = /\.(png|jpe?g|webp|gif|svg|mp3|ogg|m4a|wav)$/i;
-// страницы корня: [файл в build/, имя на сайте]
-const pagesOf = in3d => (in3d
-  ? [['ardet3d-site.html', 'index.html'], ['ardet3d-site.html', 'mobile.html'], ['index.html', '2d.html']]
-  : [['index.html', 'index.html'], ['mobile.html', 'mobile.html']]);
+// страницы: путь в build/ — он же путь на сайте
+const PAGES = ['index.html', 'mobile.html', `${OLD}/index.html`, `${OLD}/mobile.html`];
+// что шапка страницы ищет от себя (значки, предзагрузка заглавной): пути вида assets/… из её <head>
+function headAssets(html) {
+  const head = html.slice(0, html.indexOf('</head>') + 1 || 4000);
+  return [...new Set([...head.matchAll(/href="(assets\/[^"]+)"/g)].map(m => m[1]))];
+}
 
-function run(in3d) {
-  const PAGES = pagesOf(in3d);
-  for (const [src] of PAGES) {
-    if (!fs.existsSync(path.join('build', src))) {
-      console.error(`нет build/${src} — сначала ${/^ardet3d/.test(src) ? 'node build.js --ardet3d' : 'node build.js'}`); process.exit(1);
+function run() {
+  for (const p of PAGES) {
+    if (!fs.existsSync(path.join('build', p))) {
+      console.error(`нет build/${p} — сначала ${p.startsWith(OLD + '/') ? 'node build.js' : 'node build.js --ardet3d'} (всё разом — npm run site)`); process.exit(1);
     }
   }
   fs.rmSync(OUT, { recursive: true, force: true });
@@ -43,7 +51,9 @@ function run(in3d) {
     const n = fs.statSync(dst).size;
     bytes += n; list.push([path.relative(OUT, dst), n]);
   };
-  for (const [src, name] of PAGES) put(path.join('build', src), path.join(OUT, name));
+  for (const p of PAGES) put(path.join('build', p), path.join(OUT, p));
+  // прежней игре — её значки и заглавная рядом: шапка страницы зовёт их от себя
+  for (const a of headAssets(fs.readFileSync(path.join('build', OLD, 'index.html'), 'utf8'))) if (fs.existsSync(a)) put(a, path.join(OUT, OLD, a));
   // мир текстом — для читающих без глаз (prototype/walk, дверь из <noscript> заглавной)
   const WALK = path.join('prototype', 'walk', 'town');
   if (fs.existsSync(WALK)) for (const f of fs.readdirSync(WALK)) if (/\.html$/.test(f)) put(path.join(WALK, f), path.join(OUT, 'walk', f));
@@ -66,9 +76,10 @@ function run(in3d) {
   })('assets');
 
   const mb = n => (n / 1048576).toFixed(n < 1048576 ? 2 : 1) + ' МБ';
-  for (const [f, n] of list) console.log(`  ${f.padEnd(36)} ${mb(n)}`);
-  console.log(`✓ ${OUT}/: ${list.length} файлов, ${mb(bytes)} — ${in3d ? 'игра в объёме (index.html, mobile.html), прежняя — 2d.html; ' : ''}залить содержимое в корень сайта`);
+  for (const [f, n] of list) if (!f.startsWith('walk' + path.sep)) console.log(`  ${f.padEnd(40)} ${mb(n)}`);
+  console.log(`  walk/                                    ${list.filter(([f]) => f.startsWith('walk' + path.sep)).length} страниц`);
+  console.log(`✓ ${OUT}/: ${list.length} файлов, ${mb(bytes)} — корень: игра в объёме; ${OLD}/: прежняя игра. Залить содержимое в корень сайта`);
 }
 
-module.exports = { pagesOf };
-if (require.main === module) run(process.argv.includes('--3d'));
+module.exports = { PAGES, OLD, headAssets };
+if (require.main === module) run();

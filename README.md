@@ -88,9 +88,10 @@ cd 03_pedals/site && npm ci && npm run dev                    # сайт сер�
 
 ```bash
 cd 04_ardet
-python3 -m http.server 8000   # поиграть без сборки: http://localhost:8000/build/index.html
+python3 -m http.server 8000   # поиграть без сборки: http://localhost:8000/build/index.html (игра в объёме),
+                              # прежняя игра — http://localhost:8000/build/2d/index.html
 npm ci                        # esbuild — единственная зависимость (Node 18+)
-node build.js                 # src/ → build/index.html, build/mobile.html, build/ardet.html
+npm run site                  # обе игры (build/index.html, build/mobile.html, build/2d/…) и папка сайта site/
 npm test                      # 8 наборов тестов; ещё 3 — отдельно, см. test/README.md
 ```
 

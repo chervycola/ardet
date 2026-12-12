@@ -1,19 +1,24 @@
 #!/usr/bin/env node
 // ═══════════════════════════════════════════════════════════════════
-// Сборка ardet: src/** → build/index.html (+ build/mobile.html).
+// Сборка ardet. С 12.12 игра — в объёме (слова автора: «теперь будем переходить полностью на 3д версию игры»,
+// «клади всё на гитхаб», «оставь старую версию в отдельной папке»): имена index.html и mobile.html — она,
+// прежняя игра лежит в своей папке build/2d/. Эти страницы идут в git; из них site.js собирает папку сайта.
 // Бандлер: esbuild, если установлен; иначе tsc (--module system)
 // + вшитый SystemJS-загрузчик из src/vendor (11 КБ).
-//   node build.js --liaison — ещё и рабочая версия для автора (src/ui/liaison.js): build/liaison.html —
+//   node build.js           — прежняя игра (src/main.js): build/2d/index.html, build/2d/mobile.html (то же с флагом
+//   телефона), build/2d/ardet.html (историческое имя). В git идут.
+//   node build.js --ardet3d — игра в объёме: мир пробы (proto3d/main.js) с оболочкой игры (proto3d/shell.js) —
+//   заглавная, музыка. build/index.html и build/mobile.html — страница для сайта (одна на оба имени: палец она
+//   узнаёт сама): полный документ с шапкой игры, без строки записок. В git идут. Заодно — лист для площадки:
+//   build/ardet3d.html (со связью с канцелярией) и build/ardet3d-preview.html (он же в обёртке площадки
+//   с подставными проводами). В git не идут.
+//   node build.js --liaison — прежняя игра и рабочая версия для автора (src/ui/liaison.js): build/liaison.html —
 //   лист для площадки рядом с разговором (без своих <html>/<head>/<body>: площадка заворачивает сама),
 //   build/liaison-preview.html — тот же лист в обёртке площадки с подставными проводами
 //   (hunt/liaison-mock.js) для проверки харнессом. В git не идут.
 //   node build.js --proto3d — только проба в объёме (proto3d/main.js): build/proto3d.html — лист для площадки,
-//   build/proto3d-preview.html — он же в обёртке площадки, для проверки. Игру не собирает и не трогает. В git не идут.
-//   node build.js --ardet3d — игра в объёме (слово автора 12.12: «переходим полностью на 3д версию»): тот же мир пробы
-//   с оболочкой игры (proto3d/shell.js) — заглавная, музыка, связь с канцелярией: build/ardet3d.html — лист для площадки,
-//   build/ardet3d-preview.html — он же в обёртке площадки с подставными проводами.
-//   build/ardet3d-site.html — она же для сайта: полный документ с шапкой игры, без строки записок; в корень сайта
-//   её кладёт site.js --3d под именами index.html и mobile.html (npm run site:3d). В git не идут.
+//   build/proto3d-preview.html — он же в обёртке площадки, для проверки. В git не идут.
+//   Всё для сайта разом: npm run site (обе игры и папка site/ — weave/DEPLOY.md).
 // ═══════════════════════════════════════════════════════════════════
 const fs = require('fs');
 const path = require('path');
@@ -230,10 +235,11 @@ async function buildArdet3d() {
   fs.writeFileSync('build/ardet3d.html', page);
   fs.writeFileSync('build/ardet3d-preview.html', liaisonPreview(page));
   console.log(`✓ build/ardet3d.html (${Math.round(Buffer.byteLength(page) / 1024)} KB, ${bundler}) + ardet3d-preview.html — игра в объёме`);
-  // она же для сайта: site.js --3d кладёт её в корень под именами index.html и mobile.html (weave/DEPLOY.md)
+  // она же для сайта — под главными именами (одна страница на оба: палец она узнаёт сама); в корень сайта их кладёт site.js
   const sitePage = renderArdet3d(js, true);
-  fs.writeFileSync('build/ardet3d-site.html', sitePage);
-  console.log(`✓ build/ardet3d-site.html (${Math.round(Buffer.byteLength(sitePage) / 1024)} KB) — игра в объёме для сайта: без строки записок, с шапкой игры`);
+  fs.writeFileSync('build/index.html', sitePage);
+  fs.writeFileSync('build/mobile.html', sitePage);
+  console.log(`✓ build/index.html + mobile.html (${Math.round(Buffer.byteLength(sitePage) / 1024)} KB) — игра в объёме для сайта: без строки записок, с шапкой игры`);
 }
 
 // опись листа — в <head>, комментарием и описанием: знаков всего и видимых (вне <script>,
@@ -271,16 +277,17 @@ function withOpis(html) {
   // и на телефоне — пустая заглавная. Такой сборки не выпускать
   const lb = js.match(/.{0,40}\(\?<[=!].{0,20}/);
   if (lb) { console.error('✗ в бандле lookbehind (старые Safari/iOS не загрузят игру): …' + lb[0] + '…'); process.exit(1); }
-  fs.mkdirSync('build', { recursive: true });
+  // прежняя игра — в своей папке (слово автора 12.12: «оставь старую версию в отдельной папке»)
+  fs.mkdirSync('build/2d', { recursive: true });
   const desktop = renderHtml(js, '');
   const mobile = renderHtml(js, 'window.ARDET_MOBILE=1;');
-  fs.writeFileSync('build/index.html', desktop);
-  fs.writeFileSync('build/ardet.html', desktop); // историческое имя
-  fs.writeFileSync('build/mobile.html', mobile);
+  fs.writeFileSync('build/2d/index.html', desktop);
+  fs.writeFileSync('build/2d/ardet.html', desktop); // историческое имя
+  fs.writeFileSync('build/2d/mobile.html', mobile);
   const kb = Math.round(Buffer.byteLength(desktop) / 1024);
   const assetCount = copyAssets('src/assets', 'build/assets');
   const tail = assetCount ? ` · ${assetCount} asset${assetCount === 1 ? '' : 's'}` : '';
-  console.log(`✓ build/index.html + mobile.html (${kb} KB, ${bundler})${tail}`);
+  console.log(`✓ build/2d/index.html + mobile.html (${kb} KB, ${bundler})${tail} — прежняя игра`);
   if (LIAISON) {
     const page = renderLiaison(js);
     fs.writeFileSync('build/liaison.html', page);

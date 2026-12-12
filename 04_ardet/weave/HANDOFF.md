@@ -9,18 +9,22 @@
 - Атрибуция коммитов — строго по system-reminder текущей сессии
   (`Co-Authored-By: …` + `Claude-Session: …`); она меняется от сессии к сессии.
   Идентификатор модели — только в чате, НЕ в коде и текстах.
-- Сборка: `node build.js` (esbuild или tsc+SystemJS из src/vendor). Выход:
-  `build/index.html`, `build/mobile.html`, `build/ardet.html`. build/ в .gitignore —
-  коммитить через `git add -f build/*.html`. Оттиск версии виден на заставке.
+- Сборка (esbuild или tsc+SystemJS из src/vendor). С 12.12 имена `build/index.html` и `build/mobile.html` —
+  игра в объёме (`node build.js --ardet3d`), прежняя игра — в своей папке: `build/2d/index.html`,
+  `build/2d/mobile.html`, `build/2d/ardet.html` (`node build.js`). Слова автора 12.12: «клади всё на гитхаб»,
+  «оставь старую версию в отдельной папке» — эти страницы и папка сайта `site/` целиком идут в git
+  (правила — `.gitignore`; листы площадки — нет). Порядок выпуска: коммит исходников → `npm run site`
+  (обе игры и `site/`) → коммит собранного: в оттиске на заставке — коммит исходников.
+  Харнесс прежней игры (`hunt/harness.mjs`) открывает `build/2d/index.html`.
 - Тесты: `npm test` (6 наборов). Держать зелёными перед пушем.
 - Проверка в браузере: playwright `/opt/node22/lib/node_modules/playwright`,
   chrome `/opt/pw-browsers/chromium-1194/chrome-linux/chrome`; поднять
   `python3 -m http.server PORT` в /home/user/ardet, вход = клик #entry-btn,
   затем клик #howto, подождать ~16.3с (похмельная прогрузка), потом играть.
   Старт — в доме пробуждения (weave/HOUSE.md); `?nohouse` — с места сохранения, как раньше.
-- Деплой на ardet.art — weave/DEPLOY.md: `npm run site` → залить содержимое site/ в корень сайта
-  (сайт игры в объёме — `npm run site:3d`: под именами index.html и mobile.html лежит она, прежняя игра — 2d.html;
-  лист площадки `build/ardet3d.html` на сайт не кладётся — DEPLOY.md, «Сайт в объёме»)
+- Деплой на ardet.art — weave/DEPLOY.md: папка `site/` лежит в git готовой (корень — игра в объёме: index.html,
+  mobile.html; `2d/` — прежняя игра); автор берёт её с GitHub и заливает содержимое в корень сайта. Собрать заново —
+  `npm run site`. Лист площадки `build/ardet3d.html` на сайт не кладётся.
   ardet.fun — отдельный хостинг, глушит JS (CSP), нужен 301-редирект на art.
 
 ## Мир (открытый диск) — src/world/disc.js
@@ -632,10 +636,11 @@
     первый кадр пробы, вход в доме и все пасхалки приняты). `world/house.js`: `dust` (следы), `dustStep` (шаг в доме
     кладёт след: босой, пока ботинки у порога; обутый — вошедшему с улицы), `oldTrail` (пока память пуста — цепочка
     от своей кровати к порогу), `forgetDust` (после падения — вдвое меньше, парами; событие `brainrot.freeze`, как
-    у `attention.js forget`), старение при каждом пробуждении (`house.wake`), `saveDust`/`loadDust` (ключ `dust`
+    у `attention.js forget`), `saveDust`/`loadDust` (ключ `dust`
     сохранения). `render/house.js`: `footCells`, `footRim`, `drawDust` — на полу, под светом и вещами. Описание —
-    `weave/HOUSE.md`, «Следы в пыли»; проверки — `node test/house.mjs` (21). В пробе загруженные следы теперь тоже
-    старые;
+    `weave/HOUSE.md`, «Следы в пыли»; проверки — `node test/house.mjs` (21). Старения следов нет (слово автора 12.12:
+    «старение, которые ты сам ввёл не надо»): пробуждение их не трогает, в объёме сохранённые следы возвращаются
+    как легли; старой остаётся только цепочка, пройденная раньше, чем помнится;
   - **игра в объёме — лист «Ardet 3D»** (слово автора 12.12: «теперь будем переходить полностью на 3д версию игры.
     сделай вариант с заглавной страницей, музыкой и тд, как в интерактивной версии»): https://claude.ai/artifact/TGjcidT69RDPEN4bC5Ftyf.
     Мир пробы с оболочкой игры (`proto3d/shell.js`): заглавная (`src/ui/title.js`), треки (`src/audio/ardet-tracks.js`),
