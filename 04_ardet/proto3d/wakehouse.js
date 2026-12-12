@@ -398,11 +398,12 @@ export function liveWakeHouse(m, tk, E) {
 // так она стоит и для комнаты: свет ложится на простыню, где лежал, на пол между кроватью и табуретом и краем на журнал;
 // до второй кровати не достаёт. Небо пробы держит луну чуть выше и восточнее (глубина мира сжата, как на карте):
 // sky — взять её оттуда. Днём — серый свет неба с той же стороны, слабее (в игре квадрат на полу есть и днём).
-// null — света нет (сумерки, луны ещё нет)
+// day — доля дневного света (life.js daylightOf: 1 — день, 0 — ночь): сутки идут сами, и свет окна переходит
+// из лунного в дневной и обратно без скачков — луна встаёт, квадрат на полу набирает силу
 export const ROOM_MOON = [0.5, 0.7071, -0.5];
-export function houseBeam(night, moon, sky = null) {
-  if (!night) return { dir: ROOM_MOON, a: 0.34 };
-  return moon > 0.3 ? { dir: sky || ROOM_MOON, a: 0.3 + 0.95 * moon } : null;
+export function houseBeam(day, moon, sky = null) {
+  const d = Math.max(0, Math.min(1, +day || 0));
+  return { dir: d < 0.5 ? (sky || ROOM_MOON) : ROOM_MOON, a: (0.3 + 0.95 * moon) * (1 - d) + 0.34 * d };
 }
 
 // ── что в доме можно осмотреть: id вещи игры (world/house.js THINGS — слова оттуда), где на неё смотреть, как близко ──
@@ -416,9 +417,10 @@ export const HOUSE_TARGETS = [
   { id: 'h_door', x: 0, y: 7.5, z: -0.9, r: 4.5, use: 'door' },
 ];
 // свет дома, кроме огонька у сердца: окно комнаты — луной или серым днём; щель двери
-export function houseLights(night, moon) {
-  return [{ x: -3.5, y: 9.5, z: -26.4, r: 24, k: night ? 0.08 + 0.14 * moon : 0.3, warm: false },
-    { x: 0, y: 1.6, z: -2.6, r: 8, k: night ? 0.1 : 0.3, warm: false }];
+export function houseLights(day, moon) {
+  const d = Math.max(0, Math.min(1, +day || 0)), mix = (n, dd) => n + (dd - n) * d;
+  return [{ x: -3.5, y: 9.5, z: -26.4, r: 24, k: mix(0.08 + 0.14 * moon, 0.3), warm: false },
+    { x: 0, y: 1.6, z: -2.6, r: 8, k: mix(0.1, 0.3), warm: false }];
 }
 
 // ── пробуждение (канон — weave/HOUSE.md, render/wakefx.js): веки открываются четыре раза (8, 28, 58 и 84% сцены),

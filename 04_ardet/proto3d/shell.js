@@ -49,7 +49,7 @@ export function hereOf(W, x, y, inHouse) {
 export const lookKey = id => (id ? 'look:' + id : null);
 
 // ── всё ниже — лист в браузере ──
-// h — что знает мир (main.js): { W, ready(), enter({ quiet }), waking(), inHouse(), pos(), jump(to), shot(), paper(), patch(id, text), refresh() }
+// h — что знает мир (main.js): { W, ready(), enter({ quiet }), waking(), inHouse(), pos(), phase(), jump(to), shot(), paper(), patch(id, text), refresh() }
 export function initShell(h) {
   const $ = id => document.getElementById(id);
   const entry = $('entry'), stamp = $('build-stamp');
@@ -73,7 +73,7 @@ export function initShell(h) {
     if (entry) entry.style.display = 'none';
     document.documentElement.classList.add('p3in');
     const r = resume; resume = null;
-    if (r && h.jump({ x: r.x, y: r.y }, true)) return;          // лист обновился под рукой: на то же место, без пробуждения
+    if (r && h.jump({ x: r.x, y: r.y, phase: r.phase }, true)) return;   // лист обновился под рукой: на то же место и в тот же час, без пробуждения
     h.enter({ quiet: false });
   }
   initTitle({ onGo: go });
@@ -81,7 +81,8 @@ export function initShell(h) {
   // связь с канцелярией — тот же модуль, что в интерактивной версии
   if (liaisonOn()) {
     initLiaison({
-      here: () => { if (!entered) return { where: 'house', x: 0, y: 0 }; const p = h.pos(); return hereOf(h.W, p.x, p.y, h.inHouse()); },   // до входа странник нигде: дом
+      // до входа странник нигде: дом. С местом уходит час мира (сутки идут сами): лист обновился под рукой — час тот же
+      here: () => { if (!entered) return { where: 'house', x: 0, y: 0 }; const p = h.pos(), o = hereOf(h.W, p.x, p.y, h.inHouse()), ph = h.phase ? h.phase() : NaN; if (Number.isFinite(ph)) o.phase = Math.round(ph * 1000) / 1000; return o; },
       jump: to => (entered ? h.jump(to, false) : false),
       shot: h.shot,
       onPaper: h.paper,
@@ -94,7 +95,7 @@ export function initShell(h) {
       // лист обновился под рукой — странник там, где стоял: без заглавной и без пробуждения; был дома — проснётся дома
       resume: r => {
         if (entered || !r || r.where !== 'street' || !Number.isFinite(r.x) || !Number.isFinite(r.y)) return;
-        resume = { x: r.x, y: r.y }; want = true;
+        resume = { x: r.x, y: r.y, phase: r.phase }; want = true;
         // жеста входа не было — звук разблокирует первое же нажатие (заставка при этом не играет: эфир — по месту)
         const wake = () => { try { if (window.ArdetAudio) window.ArdetAudio.unlock(); } catch (e) { /* звука нет */ } for (const ev of ['pointerdown', 'keydown']) window.removeEventListener(ev, wake, true); };
         for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, wake, true);

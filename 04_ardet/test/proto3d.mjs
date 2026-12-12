@@ -880,7 +880,7 @@ test('Sol: днём лицо идёт за солнцем, ночью маска
 
 test('распорядок подключён к кадру: фигурам идёт обстановка; клавиша 7 — ветер; слов в игру не добавлено', () => {
   const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html'), lf = read('../proto3d/life.js');
-  ok(/const E = \{ time: sky\.time, wind: wnd\.s, wx: wnd\.x, ex: eye\[0\], ez: eye\[2\], sun: sky\.night \? null : sky\.dir, az: sky\.az \?\? null, el: sky\.el \?\? 0, tk \};/.test(mn) && /f\.build\(figMesh, tk, f\.l, E, f\)/.test(mn), 'обстановка не идёт фигурам');
+  ok(/const E = \{ time: sky\.time, wind: wnd\.s, wx: wnd\.x, ex: eye\[0\], ez: eye\[2\], sun: sky\.az === undefined \? null : sky\.dir, az: sky\.az \?\? null, el: sky\.el \?\? 0, tk \};/.test(mn) && /f\.build\(figMesh, tk, f\.l, E, f\)/.test(mn), 'обстановка не идёт фигурам');   // солнце — только когда оно в небе: сутки идут сами, в сумерках свет — уже луна
   ok(/folkLife\(l\.npc, Q2, G, condOf\(mem, \{ time: E\.time, wind: E\.wind, dist:/.test(mn) && /easeTo\(mem, \[tx, /.test(mn) && /o\.look = turnTo\(mem, 'head', Lf\.look \? clamp\(d, -1, 1\) : 0, tk\)/.test(mn), 'жители общего кроя не живут по распорядку');
   ok(/jugDrive\(J, live\.mem, t => wMode\(t, night\), tkN\);/.test(mn) && /jugDrive\(sim\.jug, mem, t => wMode\(t, E\.time === 'ночь', 0\.37\), tk\);/.test(mn), 'W не живёт по своему ритму');
   ok(/live\.yaw = W_YAW \+ live\.turn \* sitOf\(J\);/.test(mn) && /rotY\(live\.yaw\); buildW\(live\.wm, tk, S\.wHead, live\.sim\)/.test(mn), 'садясь, W не поворачивается к огню');
@@ -1234,7 +1234,7 @@ test('вещи дома — вещи игры: имена и слова осмо
   ok(/if \(was && !HST\.inside && hz > 0\) \{ HST\.boots = false; HST\.shod = true; \}/.test(mn), 'вышел — и не обулся');
   ok(/if \(!!T\.room !== HST\.inside \|\| \(T\.shown && !T\.shown\(\)\)\) continue;/.test(mn), 'вещи дома видны сквозь стену');
   // свет: тёплое пятно одно — огонёк у сердца, и только в доме; окно и щель двери — не тёплые
-  ok(WH.houseLights(true, 1).concat(WH.houseLights(false, 0)).every(L => L.warm === false), 'в доме второй тёплый свет');
+  ok(WH.houseLights(0, 1).concat(WH.houseLights(1, 0), WH.houseLights(0.5, 0.5)).every(L => L.warm === false), 'в доме второй тёплый свет');
   ok(/HST\.heart = \{[^}]*warm: true[^}]*indoor: true, heart: true \}/.test(mn) && /HST\.heart\.k = on \* /.test(mn), 'огонёк у сердца светит не только в доме');
 });
 
@@ -1306,9 +1306,10 @@ test('свет окна: луна игры — на северо-востоке,
   { const ts = 3.3 / D[1], sx0 = HS.STOOL.x - 1.5 - D[0] * ts, sx1 = sx0 + 3, sz0 = HS.STOOL.z - 1.5 - D[2] * ts, sz1 = sz0 + 3;   // тень табурета — в квадрате её нет
     for (const p of at(F + 0.04)) { const c = [0, 2].map(k => p.reduce((a, v) => a + v[k], 0) / p.length); ok(!(c[0] > sx0 + 0.01 && c[0] < sx1 - 0.01 && c[1] > sz0 + 0.01 && c[1] < sz1 - 0.01), 'свет лежит в тени табурета'); } }
   ok(WH.moonPanes([0.55, 0.78, -0.28]).length >= 4 && Math.max(...WH.moonPanes([0.55, 0.78, -0.28]).flat().map(v => v[0])) < HS.BED2.x0, 'луна неба пробы: света нет или он на второй кровати');
-  // свет сейчас: полная луна — сплошным, днём — слабее, в сумерках — нет
-  const full = WH.houseBeam(true, 1), day = WH.houseBeam(false, 0);
-  ok(full.dir === D && full.a >= 0.85 && day.a < 0.5 && day.a > 0.2 && WH.houseBeam(true, 0.2) === null && WH.houseBeam(true, 1, [0.55, 0.78, -0.28]).dir[1] === 0.78, 'свет окна по суткам');
+  // свет сейчас — по доле дневного света (сутки идут сами): полная луна — сплошным, днём — слабее, в сумерках — между ними, без провала
+  const full = WH.houseBeam(0, 1), day = WH.houseBeam(1, 0), dusk = WH.houseBeam(0.5, 0.5);
+  ok(full.dir === D && full.a >= 0.85 && day.a < 0.5 && day.a > 0.2 && day.dir === D && WH.houseBeam(0, 1, [0.55, 0.78, -0.28]).dir[1] === 0.78 && WH.houseBeam(1, 0, [0.55, 0.78, -0.28]).dir === D, 'свет окна по суткам');
+  ok(dusk && dusk.a > day.a && dusk.a < full.a, 'в сумерках свет окна — не между дневным и лунным: ' + (dusk && dusk.a));
   // пыль: четырнадцать; каждая — в луче; поднимается
   eq(WH.MOTES, 14, 'пылинок:'); const x0 = panes[0][0], x1 = panes[3][1], y0 = panes[0][2], y1 = panes[3][3]; let seen = 0, up = 0, down = 0;
   for (let k = 0; k < WH.MOTES; k++) { let prev = null; for (let tk = 0; tk < 6000; tk += 30) { const q = WH.motePoint(D, tk, k); if (!q) { prev = null; continue; } seen++;
@@ -1466,6 +1467,42 @@ test('прежняя версия — в своей папке; страницы
   ok(/window\.ARDET_3D=1;window\.ARDET_SITE=1;/.test(si) && !/ARDET_LIAISON=1/.test(si) && readFileSync(S('mobile.html'), 'utf8') === si, 'в корне папки сайта — не игра в объёме, или mobile.html — другая страница');
   ok(/<canvas id="game">/.test(so) && !/window\.ARDET_3D=1/.test(so) && /window\.ARDET_MOBILE=1;/.test(readFileSync(S('2d/mobile.html'), 'utf8')), 'в 2d/ папки сайта — не прежняя игра');
   ok(!existsSync(S('2d.html')) && !existsSync(S('2d/assets/music')) && !existsSync(S('2d/assets/portraits')), 'в папке сайта — прежняя раскладка или лишние копии музыки и портретов');
+});
+
+// Следующий шаг переноса (слово автора 12.12: «давай пока без сохранения места…» — из первого шага остаётся ход суток):
+// в игре в объёме час больше не стоит
+test('игра в объёме: сутки идут сами — круг за двенадцать минут, как в прежней игре; свет дома и сила огней на границах суток не скачут', () => {
+  const { clockStep, daylightOf, lampGain, timeOf } = LF, DAY = GSKY.DAY_LEN, mn = read('../proto3d/main.js'), sh = read('../proto3d/shell.js');
+  eq(DAY, 43200, 'шагов в сутках игры:'); eq(W.DAY_LEN, DAY, 'мир пробы отдаёт не ту длину суток:');
+  // круг: 720 секунд — ровно сутки; шаг кадра — его доля; через край — с начала
+  near(clockStep(0.7, 720, DAY), 0.7, 1e-9, 'сутки за 12 минут:'); near(clockStep(0.7, 1 / 60, DAY) - 0.7, 1 / DAY, 1e-12, 'шаг кадра:');
+  near(clockStep(0.999, 7.2, DAY), 0.009, 1e-9, 'через полночь круга:'); ok(clockStep(0.2, 0, DAY) === 0.2, 'время стоит — час ушёл');
+  let p = 0.7; for (let i = 0; i < 60 * 720; i++) p = clockStep(p, 1 / 60, DAY); near(p, 0.7, 1e-6, 'сутки шагами кадра:');
+  // доля дня: день — 1, ночь — 0; прежние четыре часа пробы (вечер, ночь, день, утро) светят дому так же, как светили
+  eq([0.40, 0.70, 0.21, 0.03].map(q => daylightOf(GSKY.skyAt(q))), [1, 0, 1, 1], 'доля дня в четыре часа пробы:');
+  eq(WH.houseLights(0, 1).map(L => +L.k.toFixed(3)), [0.22, 0.1], 'лампы дома ночью:'); eq(WH.houseLights(1, 0).map(L => +L.k.toFixed(3)), [0.3, 0.3], 'лампы дома днём:');
+  near(WH.houseBeam(0, 1).a, 1.25, 1e-9, 'луна в окне:'); near(WH.houseBeam(1, 0).a, 0.34, 1e-9, 'день в окне:');
+  near(lampGain(0.75, 0), 0.525, 1e-9, 'огонь в полдень:'); near(lampGain(0.24, 1), 1.25, 1e-9, 'огонь ночью:'); near(lampGain(0, 0), 0.9, 1e-9, 'огонь на закате:');
+  // без скачков: весь круг мелким шагом — соседние значения близки (и через край суток тоже)
+  const sm = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+  const at = q => { const sk = GSKY.skyAt(q), d = daylightOf(sk), m = sk.moon || 0, sun = sk.sun ? 0.75 * sm(sk.sun.elev / 0.12) : 0.24 * m, HL = WH.houseLights(d, m);
+    return { lamp0: HL[0].k, lamp1: HL[1].k, beam: WH.houseBeam(d, m).a, fill: 0.12 + 0.06 * d, slit: (0.14 + 0.12 * m) * (1 - d) + 0.42 * d, fire: lampGain(sun, sk.sun ? 0 : m), sun, amb: sk.sun ? 0.30 : 0.30 - 0.19 * m }; };
+  const N = 20000, worst = {}; let prev = at((N - 1) / N);
+  for (let i = 0; i < N; i++) { const cur = at(i / N); for (const k in cur) worst[k] = Math.max(worst[k] || 0, Math.abs(cur[k] - prev[k])); prev = cur; }
+  for (const k in worst) ok(worst[k] < 0.01, 'скачок на границе суток — ' + k + ': ' + worst[k].toFixed(4));
+  // жителям — та же смена: утро, день, вечер, ночь, по кругу
+  const names = []; for (let i = 0; i < 2000; i++) { const q = i / 2000, sk = GSKY.skyAt(q), n = timeOf(sk.sun ? sk.sun.elev : null, GSKY.shadowAt(q).dx); if (names[names.length - 1] !== n) names.push(n); }
+  eq(names, ['утро', 'день', 'вечер', 'ночь'], 'часы суток по кругу:');
+  // мир: в игре сутки идут, в пробе час стоит; на остановленном шаге — стоит; час ставится только первой сценой
+  ok(/\nconst CLOCK = TK === null && \(GAME \? qn\('clock', 1\) !== 0 : qn\('clock', 0\) > 0\);/.test(mn), 'флага хода суток нет');
+  ok(mn.indexOf('\nconst GAME = ') < mn.indexOf('\nconst TK = ') && mn.indexOf('\nconst TK = ') < mn.indexOf('\nconst CLOCK = ') && mn.indexOf('\nconst CLOCK = ') < mn.indexOf('\nfunction step('), 'порядок: GAME, TK, CLOCK — до шага мира');
+  ok(/function step\(dt\) \{\n  S\.t \+= dt;\n  if \(CLOCK\) S\.phase = clockStep\(S\.phase, dt, W\.DAY_LEN\);/.test(mn), 'шаг мира не ведёт час');
+  ok(/if \(first\) \{\n    const ph = qn\('phase', PHASES\[SC\.phase\]\[0\]\)/.test(mn), 'час переставляется при досборке мира');
+  ok(/lightK\[i\] = L\.k \* br \* \(L\.boost \|\| 1\) \* \(L\.indoor \? 1\.25 : lampGain\(sky\.sun, sky\.moon\)\);/.test(mn) && /HL = houseLights\(dl, mo\);/.test(mn) && /HST\.beam = houseBeam\(dl, mo,/.test(mn), 'свет дома или сила огней — по-прежнему ступенькой');
+  ok(/sun: sky\.az === undefined \? null : sky\.dir,/.test(mn), 'жителям в сумерках солнцем отдают луну');
+  // лист обновился под рукой — час тот же: место уходит с часом и с ним возвращается
+  ok(/if \(Number\.isFinite\(ph\)\) o\.phase = Math\.round\(ph \* 1000\) \/ 1000;/.test(sh) && /resume = \{ x: r\.x, y: r\.y, phase: r\.phase \};/.test(sh) && /h\.jump\(\{ x: r\.x, y: r\.y, phase: r\.phase \}, true\)/.test(sh), 'оболочка не несёт час с местом');
+  ok(/if \(to && Number\.isFinite\(to\.phase\)\) S\.phase = \(\(to\.phase % 1\) \+ 1\) % 1;/.test(mn) && /phase: \(\) => S\.phase,/.test(mn), 'мир не принимает час при переносе');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

@@ -36,7 +36,7 @@ import { drawStreetSign } from '../src/sprites/streetSign.js';
 import * as LS from '../src/sprites/locations/index.js';
 import { drawTree } from '../src/render/floraProps.js';
 import { bridgePieces, townThingsIn } from '../src/render/townProps.js';
-import { skyAt, shadowAt } from '../src/world/sky.js';
+import { skyAt, shadowAt, DAY_LEN } from '../src/world/sky.js';
 import { isBlocked } from '../src/world/physics.js';
 import { lightOf } from '../src/render/lighting.js';
 import { drawNPC_jester } from '../src/sprites/npcs/jester.js';
@@ -88,7 +88,7 @@ buildTissue(archProps.filter(p => p.name));
 buildFinds(); buildFindProps();
 // <<< сборка мира
 
-export { D, R, locations, arteryLines, surfaceOf, onArtery, fireSites, skyAt, shadowAt, isBlocked, setCtx, wind, STENCIL };
+export { D, R, locations, arteryLines, surfaceOf, onArtery, fireSites, skyAt, shadowAt, DAY_LEN, isBlocked, setCtx, wind, STENCIL };
 export const heightAt = R.heightAt;
 export const townFlyover = () => townFly;                    // линия эстакады городка (за «Обрушенным мостом»): { pts: [{ x, y, s, ok }] }
 export const treesIn = (x0, y0, x1, y1) => floraIn(x0, y0, x1, y1);   // деревья игры: { sp, x, gy, v, snow }

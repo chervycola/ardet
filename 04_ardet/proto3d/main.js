@@ -37,7 +37,7 @@ import { ROAD_B, OV_JOIN } from './townroad_b.js';
 import { buildFlyover, flyoverPlan, flyAt } from './flyover.js';
 const TOWN_BUILDS = [...TOWN_NEAR, ...FAR_BUILDS, ...ROAD_A, ...ROAD_B];   // места городка, вставшие формой: ближний круг, дальний круг и земля, трасса на востоке
 import { buildTrain, buildSteam, buildMachinist, trainPoint, TRAIN_K, TRAIN_CAB, TRAIN_STACK, TRAIN_FEET, buildDumpster, buildDumpsterLive, stepDemon, DUMP_FEET } from './wrecks.js';
-import { timeOf, condOf, folkLife, easeTo, turnTo, workPhase, wMode, demonWind } from './life.js';
+import { timeOf, condOf, folkLife, easeTo, turnTo, workPhase, wMode, demonWind, clockStep, daylightOf, lampGain } from './life.js';
 import { createRenderer, shadowMatrices, V3 } from './render.js';
 import { RAISED } from '../src/world/arteries.js';
 import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
@@ -131,6 +131,9 @@ try { addEventListener('pagehide', () => { if (HST.dirty) saveDust(); }); } catc
 const houseNow = () => ({ door: HST.door, boots: HST.boots, dust: HST.dust, near: HST.near, slit: HST.slit, beam: HST.beam });
 const CALM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 const TK = Q.get('tk') !== null && !isNaN(+Q.get('tk')) ? +Q.get('tk') : null;   // остановить живое на шаге (для снимков)
+// сутки идут сами — в игре (как в прежней: 12 минут на круг, world/sky.js); в пробе час стоит, пока его не сменят кнопкой
+// (?clock=1 — пустить и там; ?clock=0 — остановить в игре). На остановленном шаге (?tk) час тоже стоит
+const CLOCK = TK === null && (GAME ? qn('clock', 1) !== 0 : qn('clock', 0) > 0);
 
 let R, noiseTex, levels = [], targets = [], lights = [], blockers = [];
 let cardsAll = null, cardsVol = null, live = null;       // карточки: все и без тех, что заменены объёмом; живые формы места
@@ -337,7 +340,7 @@ async function loadScene(key, first = false) {
       for (const t of HOUSE_TARGETS) { const th = HOUSE_THINGS.find(q => q.id === t.id); if (!th) continue;
         targets.push({ id: th.id, X: p[0] + t.x * k, Y: p[1] + t.y * k, Z: p[2] + t.z * k, name: th.name, get look() { houseThings(!W.skyAt(S.phase).sun); return th.look; }, r: t.r * k, room: true, shown: t.boots ? () => HST.boots : null, use: t.use || null, stamp: th.stamp || null }); }
       const out = targets.find(t => t.card === c); if (out) out.use = 'door';                // снаружи: осмотр дома и «войти»
-      HST.lamps = houseLights(true, 1).map(L => ({ X: p[0] + L.x * k, Y: p[1] + L.y * k, Z: p[2] + L.z * k, r: L.r * k, k: L.k, warm: false, breath: 0, ph: 0, flicker: 0, indoor: true }));
+      HST.lamps = houseLights(0, 1).map(L => ({ X: p[0] + L.x * k, Y: p[1] + L.y * k, Z: p[2] + L.z * k, r: L.r * k, k: L.k, warm: false, breath: 0, ph: 0, flicker: 0, indoor: true }));
       // огонёк у сердца: единственное тёплое в доме — светит от идущего; с ним — рассеянный свет на стенах (как в игре)
       HST.heart = { X: 0, Y: 0, Z: 0, r: 64, k: 0, warm: true, breath: 0.1, ph: 0.2, flicker: 0.05, indoor: true, heart: true };
       HST.fill = { X: 0, Y: 0, Z: 0, r: 170, k: 0, warm: false, breath: 0, ph: 0, flicker: 0, indoor: true };
@@ -668,10 +671,10 @@ function skyLight() {
   const dir = V3.norm([-sh.dx, 1, -ZS * sh.dy]);
   if (sk.sun) {
     const k = smooth(sk.sun.elev / 0.12);
-    return { dir, sun: 0.75 * k, amb: 0.30, night: false, haze: 0.0, fogLum: 0.03, fogD: 9000, stars: 0, disc: Math.cos(0.035), name: sk.name, time: timeOf(sk.sun.elev, sh.dx), az: sk.sun.az, el: sk.sun.elev };
+    return { dir, sun: 0.75 * k, amb: 0.30, night: false, moon: 0, day: 1, haze: 0.0, fogLum: 0.03, fogD: 9000, stars: 0, disc: Math.cos(0.035), name: sk.name, time: timeOf(sk.sun.elev, sh.dx), az: sk.sun.az, el: sk.sun.elev };
   }
   const m = sk.moon;                                       // 0 — ещё светло, 1 — ночь
-  return { dir, sun: 0.24 * m, amb: 0.30 - 0.19 * m, night: m > 0.5, haze: 0.0, fogLum: 0.03, fogD: 9000 - 5000 * m, stars: 0.16 * smooth((m - 0.4) / 0.6), disc: Math.cos(0.03), name: sk.name, time: 'ночь' };
+  return { dir, sun: 0.24 * m, amb: 0.30 - 0.19 * m, night: m > 0.5, moon: m, day: daylightOf(sk), haze: 0.0, fogLum: 0.03, fogD: 9000 - 5000 * m, stars: 0.16 * smooth((m - 0.4) / 0.6), disc: Math.cos(0.03), name: sk.name, time: 'ночь' };
 }
 
 // ── ход: вязкий, как в игре (разгон и остановка не сразу), в гору медленнее ──
@@ -697,6 +700,7 @@ function houseStep(dt) {
 }
 function step(dt) {
   S.t += dt;
+  if (CLOCK) S.phase = clockStep(S.phase, dt, W.DAY_LEN);   // сутки идут сами: за заглавной и пока мир дособирается шага нет — час стоит
   if (GAME && !S.wake && !HST.inside && Math.hypot(S.x - CX, S.y - CY) > RECENTER) { moveTo({ x: S.x, y: S.y }, false, true); return; }   // ушёл далеко от середины места — мир дособирается вокруг, идущий идёт дальше
   houseStep(dt);
   let f = 0, s = 0;
@@ -797,7 +801,7 @@ let capTimer = 0;
 function caption() {
   if (!dbgOn()) return;
   const el = $('p3cap');
-  el.textContent = sceneOf(S.scene).name + ' · ' + PHASES[S.phaseI][1] + ' · ' + MODES[S.mode] + ' · вещи ' + (S.vol ? 'объёмом' : 'карточками') + ' · точка ' + (S.fine ? 'мелкая' : 'крупная') + ' · ' + GALES[S.gale][0];
+  el.textContent = sceneOf(S.scene).name + ' · ' + (CLOCK ? skyLight().time : PHASES[S.phaseI][1]) + ' · ' + MODES[S.mode] + ' · вещи ' + (S.vol ? 'объёмом' : 'карточками') + ' · точка ' + (S.fine ? 'мелкая' : 'крупная') + ' · ' + GALES[S.gale][0];
   el.classList.add('on'); clearTimeout(capTimer); capTimer = setTimeout(() => el.classList.remove('on'), 3200);
 }
 const ACT = {
@@ -897,7 +901,7 @@ function draw() {
   if (figs.length || R.models.get('figs')) {
     figMesh.clear();
     // обстановка фигурам (распорядок): сутки, сила ветра, где странник, где солнце
-    const E = { time: sky.time, wind: wnd.s, wx: wnd.x, ex: eye[0], ez: eye[2], sun: sky.night ? null : sky.dir, az: sky.az ?? null, el: sky.el ?? 0, tk };
+    const E = { time: sky.time, wind: wnd.s, wx: wnd.x, ex: eye[0], ez: eye[2], sun: sky.az === undefined ? null : sky.dir, az: sky.az ?? null, el: sky.el ?? 0, tk };
     if (vol) for (const f of figs) { figMesh.push().move(f.p[0], f.p[1], f.p[2]).rotY(f.yaw); f.build(figMesh, tk, f.l, E, f); figMesh.pop(); }
     R.setModel('figs', vol && figMesh.count ? figMesh.out() : EMPTY, { dynamic: true });
   }
@@ -921,16 +925,16 @@ function draw() {
   }
 
   // дом: огонёк у сердца идёт с идущим и светит только в доме; окно — луной или серым днём; из-под двери — полоса
-  if (HST.at && HST.heart) { const on = HST.inside ? 1 : 0, sk = W.skyAt(S.phase), HL = houseLights(!sk.sun, sk.moon || 0);
-    HST.heart.X = eye[0]; HST.heart.Y = eye[1] - 5; HST.heart.Z = eye[2]; HST.heart.k = on * qn('hk', 0.8); HST.heart.r = qn('hr', 52); HST.fill.X = eye[0]; HST.fill.Y = eye[1] + 3; HST.fill.Z = eye[2]; HST.fill.k = on * qn('fk', sk.sun ? 0.18 : 0.12);
-    HST.lamps.forEach((L, i) => { L.k = HL[i].k; }); HST.slit = sk.sun ? 0.42 : 0.14 + 0.12 * (sk.moon || 0); HST.beam = houseBeam(!sk.sun, sk.moon || 0, Q.get('beam') === 'sky' ? sky.dir : null); }
+  if (HST.at && HST.heart) { const on = HST.inside ? 1 : 0, sk = W.skyAt(S.phase), dl = daylightOf(sk), mo = sk.moon || 0, HL = houseLights(dl, mo);
+    HST.heart.X = eye[0]; HST.heart.Y = eye[1] - 5; HST.heart.Z = eye[2]; HST.heart.k = on * qn('hk', 0.8); HST.heart.r = qn('hr', 52); HST.fill.X = eye[0]; HST.fill.Y = eye[1] + 3; HST.fill.Z = eye[2]; HST.fill.k = on * qn('fk', 0.12 + 0.06 * dl);
+    HST.lamps.forEach((L, i) => { L.k = HL[i].k; }); HST.slit = (0.14 + 0.12 * mo) * (1 - dl) + 0.42 * dl; HST.beam = houseBeam(dl, mo, Q.get('beam') === 'sky' ? sky.dir : null); }
   // восемь ближних огней; костёр дышит шесть секунд (как угли в игре)
   const near = lights.map(L => ({ L, d: Math.hypot(L.X - eye[0], L.Z - eye[2]) })).sort((a, b) => a.d - b.d).slice(0, 8);
   lightBuf.fill(0); lightK.fill(0);
   near.forEach(({ L }, i) => {
     const br = L.fire ? 1 - L.breath * (1 - breathAt(tk, L.ph)) - L.flicker * 0.25 * Math.sin(tk * 0.31) * Math.sin(tk * 0.117)
       : 1 - L.breath * (0.5 + 0.5 * Math.sin((tk / 360 + L.ph) * Math.PI * 2)) - L.flicker * 0.3 * Math.sin(tk * 0.15 + i * 2.3);
-    lightBuf.set([L.X, L.Y, L.Z, L.r], i * 4); lightK[i] = L.k * br * (L.boost || 1) * (sky.night || L.indoor ? 1.25 : 0.4 + 0.5 * (1 - sky.sun));   // в доме темно и днём
+    lightBuf.set([L.X, L.Y, L.Z, L.r], i * 4); lightK[i] = L.k * br * (L.boost || 1) * (L.indoor ? 1.25 : lampGain(sky.sun, sky.moon));   // в доме темно и днём
   });
   R.frame({
     eye, right, up, fwd, tanX, tanY, near: NEAR, far: FAR,
@@ -951,6 +955,7 @@ function moveTo(to, quiet, keep = false) {
   else if (to && Number.isFinite(to.x) && Number.isFinite(to.y)) key = 'xy:' + Math.round(to.x * 10) / 10 + ',' + Math.round(to.y * 10) / 10;
   if (!key || S.busy) return false;
   if (!keep) { keys.clear(); stick.on = false; showStick(false); }
+  if (to && Number.isFinite(to.phase)) S.phase = ((to.phase % 1) + 1) % 1;   // лист обновился под рукой — час тот же, что был
   loadScene(key, false).then(() => { S.held = false; S.wakeDue = false; if (quiet) { S.seated = false; S.wake = null; } }, fail);
   return true;
 }
@@ -987,6 +992,7 @@ const HOOKS = {
   waking: () => !!S.wake,
   inHouse: () => { const A = HST.at; return !!A && S.vol && houseInside((S.x - A.gx) / A.k, (S.y - A.gy) * ZS / A.k); },
   pos: () => ({ x: S.x, y: S.y }),
+  phase: () => S.phase,                                   // час мира — записке и возвращению на то же место
   jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,
   refresh: () => { if (S.lookOpen && S.focus) openLook(); },
 };

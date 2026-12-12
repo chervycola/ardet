@@ -13,6 +13,15 @@ export const DWELL = 180;                                // занятие не 
 
 // время суток по небу пробы: солнца нет — ночь; высоко — день; низко — вечер (тень на восток) или утро
 export const timeOf = (sunElev, shadowDx) => (sunElev === null || sunElev === undefined ? 'ночь' : sunElev >= 0.3 ? 'день' : shadowDx > 0 ? 'вечер' : 'утро');
+// сутки идут сами (игра в объёме): тот же круг, что у прежней игры, — dayLen шагов по 1/60 с (world/sky.js DAY_LEN,
+// 12 минут). phase — доля суток 0…1
+export const clockStep = (phase, dt, dayLen) => { const p = (phase + dt * 60 / dayLen) % 1; return p < 0 ? p + 1 : p; };
+// сколько дневного света в небе: 1 — день, 0 — ночь; через сумерки и рассвет — плавно, по свету неба игры
+// (world/sky.js skyAt: 0.40 ночь … 0.66 край дня). Им меряется свет в доме: на границах суток он не скачет
+export const daylightOf = sk => Math.max(0, Math.min(1, ((sk && sk.light) - 0.40) / 0.26)) || 0;
+// сила огня и ламп под открытым небом: днём огонь бледнее (тем бледнее, чем выше солнце), ночью — в полную силу;
+// луна встаёт (moon 0…1) — сила растёт плавно
+export const lampGain = (sun, moon) => { const d = 0.4 + 0.5 * (1 - sun), m = Math.max(0, Math.min(1, moon || 0)), k = m * m * (3 - 2 * m); return d + (1.25 - d) * k; };
 
 // условия у фигуры: time — 'утро' | 'день' | 'вечер' | 'ночь'; wind — сила ветра в её точке; dist — до странника
 export function condOf(mem, { time, wind = 0, dist = 1e9, tk = 0 }) {
