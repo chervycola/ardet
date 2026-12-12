@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 381 546. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 381 546. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 384 085. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 384 085. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -161,7 +161,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='7796cfe · 2026-12-12';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '7796cfe · 2026-12-12');</script>
+<script>window.ARDET_BUILD='95e6906 · 2026-12-12';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '95e6906 · 2026-12-12');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -59630,6 +59630,7 @@ System.register("proto3d/world", ["proto3d/shim", "src/render/context", "src/wor
             exports_147("fireSites", fireRing_js_1.fireSites);
             exports_147("skyAt", sky_js_18.skyAt);
             exports_147("shadowAt", sky_js_18.shadowAt);
+            exports_147("DAY_LEN", sky_js_18.DAY_LEN);
             exports_147("isBlocked", physics_js_3.isBlocked);
             exports_147("wind", wind_js_19.wind);
             exports_147("STENCIL", canon_js_2.STENCIL);
@@ -62382,7 +62383,7 @@ System.register("proto3d/models", ["proto3d/mesh", "proto3d/phys", "src/sprites/
 });
 System.register("proto3d/life", [], function (exports_155, context_155) {
     "use strict";
-    var NEAR, FAR, WINDY, STORM, DWELL, timeOf, calm, FOLK_LIFE, CEREMONY, W_CYCLE, demonWind;
+    var NEAR, FAR, WINDY, STORM, DWELL, timeOf, clockStep, daylightOf, lampGain, calm, FOLK_LIFE, CEREMONY, W_CYCLE, demonWind;
     var __moduleName = context_155 && context_155.id;
     // условия у фигуры: time — 'утро' | 'день' | 'вечер' | 'ночь'; wind — сила ветра в её точке; dist — до странника
     function condOf(mem, { time, wind = 0, dist = 1e9, tk = 0 }) {
@@ -62530,6 +62531,15 @@ System.register("proto3d/life", [], function (exports_155, context_155) {
             exports_155("DWELL", DWELL = 180); // занятие не меняется чаще, чем раз в три секунды
             // время суток по небу пробы: солнца нет — ночь; высоко — день; низко — вечер (тень на восток) или утро
             exports_155("timeOf", timeOf = (sunElev, shadowDx) => (sunElev === null || sunElev === undefined ? 'ночь' : sunElev >= 0.3 ? 'день' : shadowDx > 0 ? 'вечер' : 'утро'));
+            // сутки идут сами (игра в объёме): тот же круг, что у прежней игры, — dayLen шагов по 1/60 с (world/sky.js DAY_LEN,
+            // 12 минут). phase — доля суток 0…1
+            exports_155("clockStep", clockStep = (phase, dt, dayLen) => { const p = (phase + dt * 60 / dayLen) % 1; return p < 0 ? p + 1 : p; });
+            // сколько дневного света в небе: 1 — день, 0 — ночь; через сумерки и рассвет — плавно, по свету неба игры
+            // (world/sky.js skyAt: 0.40 ночь … 0.66 край дня). Им меряется свет в доме: на границах суток он не скачет
+            exports_155("daylightOf", daylightOf = sk => Math.max(0, Math.min(1, ((sk && sk.light) - 0.40) / 0.26)) || 0);
+            // сила огня и ламп под открытым небом: днём огонь бледнее (тем бледнее, чем выше солнце), ночью — в полную силу;
+            // луна встаёт (moon 0…1) — сила растёт плавно
+            exports_155("lampGain", lampGain = (sun, moon) => { const d = 0.4 + 0.5 * (1 - sun), m = Math.max(0, Math.min(1, moon || 0)), k = m * m * (3 - 2 * m); return d + (1.25 - d) * k; });
             // ── ЖИТЕЛИ ОБЩЕГО КРОЯ ──
             // [занятие, когда, правка]. Правка: o — поверх кроя из игры (act, tool, sit, nod, hold…); up — высота ног над землёй
             // (нет — как в игре: на лестнице, в лодке, в люльке); dx, dz — сдвиг; walk [rx, rz, w] — ходит по кругу;
@@ -64456,16 +64466,16 @@ System.register("proto3d/wakehouse", ["proto3d/mesh", "proto3d/models", "src/spr
         }
     }
     exports_158("liveWakeHouse", liveWakeHouse);
-    function houseBeam(night, moon, sky = null) {
-        if (!night)
-            return { dir: ROOM_MOON, a: 0.34 };
-        return moon > 0.3 ? { dir: sky || ROOM_MOON, a: 0.3 + 0.95 * moon } : null;
+    function houseBeam(day, moon, sky = null) {
+        const d = Math.max(0, Math.min(1, +day || 0));
+        return { dir: d < 0.5 ? (sky || ROOM_MOON) : ROOM_MOON, a: (0.3 + 0.95 * moon) * (1 - d) + 0.34 * d };
     }
     exports_158("houseBeam", houseBeam);
     // свет дома, кроме огонька у сердца: окно комнаты — луной или серым днём; щель двери
-    function houseLights(night, moon) {
-        return [{ x: -3.5, y: 9.5, z: -26.4, r: 24, k: night ? 0.08 + 0.14 * moon : 0.3, warm: false },
-            { x: 0, y: 1.6, z: -2.6, r: 8, k: night ? 0.1 : 0.3, warm: false }];
+    function houseLights(day, moon) {
+        const d = Math.max(0, Math.min(1, +day || 0)), mix = (n, dd) => n + (dd - n) * d;
+        return [{ x: -3.5, y: 9.5, z: -26.4, r: 24, k: mix(0.08 + 0.14 * moon, 0.3), warm: false },
+            { x: 0, y: 1.6, z: -2.6, r: 8, k: mix(0.1, 0.3), warm: false }];
     }
     exports_158("houseLights", houseLights);
     function wakeLid(u) {
@@ -64586,7 +64596,8 @@ System.register("proto3d/wakehouse", ["proto3d/mesh", "proto3d/models", "src/spr
             // так она стоит и для комнаты: свет ложится на простыню, где лежал, на пол между кроватью и табуретом и краем на журнал;
             // до второй кровати не достаёт. Небо пробы держит луну чуть выше и восточнее (глубина мира сжата, как на карте):
             // sky — взять её оттуда. Днём — серый свет неба с той же стороны, слабее (в игре квадрат на полу есть и днём).
-            // null — света нет (сумерки, луны ещё нет)
+            // day — доля дневного света (life.js daylightOf: 1 — день, 0 — ночь): сутки идут сами, и свет окна переходит
+            // из лунного в дневной и обратно без скачков — луна встаёт, квадрат на полу набирает силу
             exports_158("ROOM_MOON", ROOM_MOON = [0.5, 0.7071, -0.5]);
             // ── что в доме можно осмотреть: id вещи игры (world/house.js THINGS — слова оттуда), где на неё смотреть, как близко ──
             exports_158("HOUSE_TARGETS", HOUSE_TARGETS = [
@@ -71256,7 +71267,7 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
     }
     exports_171("hereOf", hereOf);
     // ── всё ниже — лист в браузере ──
-    // h — что знает мир (main.js): { W, ready(), enter({ quiet }), waking(), inHouse(), pos(), jump(to), shot(), paper(), patch(id, text), refresh() }
+    // h — что знает мир (main.js): { W, ready(), enter({ quiet }), waking(), inHouse(), pos(), phase(), jump(to), shot(), paper(), patch(id, text), refresh() }
     function initShell(h) {
         const $ = id => document.getElementById(id);
         const entry = $('entry'), stamp = $('build-stamp');
@@ -71299,16 +71310,18 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
             document.documentElement.classList.add('p3in');
             const r = resume;
             resume = null;
-            if (r && h.jump({ x: r.x, y: r.y }, true))
-                return; // лист обновился под рукой: на то же место, без пробуждения
+            if (r && h.jump({ x: r.x, y: r.y, phase: r.phase }, true))
+                return; // лист обновился под рукой: на то же место и в тот же час, без пробуждения
             h.enter({ quiet: false });
         }
         title_js_1.initTitle({ onGo: go });
         // связь с канцелярией — тот же модуль, что в интерактивной версии
         if (liaison_js_1.liaisonOn()) {
             liaison_js_1.initLiaison({
+                // до входа странник нигде: дом. С местом уходит час мира (сутки идут сами): лист обновился под рукой — час тот же
                 here: () => { if (!entered)
-                    return { where: 'house', x: 0, y: 0 }; const p = h.pos(); return hereOf(h.W, p.x, p.y, h.inHouse()); }, // до входа странник нигде: дом
+                    return { where: 'house', x: 0, y: 0 }; const p = h.pos(), o = hereOf(h.W, p.x, p.y, h.inHouse()), ph = h.phase ? h.phase() : NaN; if (Number.isFinite(ph))
+                    o.phase = Math.round(ph * 1000) / 1000; return o; },
                 jump: to => (entered ? h.jump(to, false) : false),
                 shot: h.shot,
                 onPaper: h.paper,
@@ -71324,7 +71337,7 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
                 resume: r => {
                     if (entered || !r || r.where !== 'street' || !Number.isFinite(r.x) || !Number.isFinite(r.y))
                         return;
-                    resume = { x: r.x, y: r.y };
+                    resume = { x: r.x, y: r.y, phase: r.phase };
                     want = true;
                     // жеста входа не было — звук разблокирует первое же нажатие (заставка при этом не играет: эфир — по месту)
                     const wake = () => { try {
@@ -71378,7 +71391,7 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
 });
 System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/sprites/locations/canon", "src/render/breath", "proto3d/shell"], function (exports_172, context_172) {
     "use strict";
-    var W, terrain_js_2, atlas_js_1, solid_js_1, noise_js_1, mesh_js_9, models_js_10, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, canon_js_5, breath_js_7, shell_js_1, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, DEV, NOTES, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, dustKept, saveDust, houseNow, CALM, TK, R, noiseTex, levels, targets, lights, blockers, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, figMesh, floors, pix, keys, stick, lookTouch, capTimer, ACT, lightBuf, lightK, EMPTY, HOOKS, dbgOn;
+    var W, terrain_js_2, atlas_js_1, solid_js_1, noise_js_1, mesh_js_9, models_js_10, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, canon_js_5, breath_js_7, shell_js_1, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, DEV, NOTES, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, dustKept, saveDust, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, figMesh, floors, pix, keys, stick, lookTouch, capTimer, ACT, lightBuf, lightK, EMPTY, HOOKS, dbgOn;
     var __moduleName = context_172 && context_172.id;
     function sceneOf(key) {
         if (SCENES[key])
@@ -71706,7 +71719,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 const out = targets.find(t => t.card === c);
                 if (out)
                     out.use = 'door'; // снаружи: осмотр дома и «войти»
-                HST.lamps = wakehouse_js_2.houseLights(true, 1).map(L => ({ X: p[0] + L.x * k, Y: p[1] + L.y * k, Z: p[2] + L.z * k, r: L.r * k, k: L.k, warm: false, breath: 0, ph: 0, flicker: 0, indoor: true }));
+                HST.lamps = wakehouse_js_2.houseLights(0, 1).map(L => ({ X: p[0] + L.x * k, Y: p[1] + L.y * k, Z: p[2] + L.z * k, r: L.r * k, k: L.k, warm: false, breath: 0, ph: 0, flicker: 0, indoor: true }));
                 // огонёк у сердца: единственное тёплое в доме — светит от идущего; с ним — рассеянный свет на стенах (как в игре)
                 HST.heart = { X: 0, Y: 0, Z: 0, r: 64, k: 0, warm: true, breath: 0.1, ph: 0.2, flicker: 0.05, indoor: true, heart: true };
                 HST.fill = { X: 0, Y: 0, Z: 0, r: 170, k: 0, warm: false, breath: 0, ph: 0, flicker: 0, indoor: true };
@@ -72223,10 +72236,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         const dir = render_js_1.V3.norm([-sh.dx, 1, -terrain_js_2.ZS * sh.dy]);
         if (sk.sun) {
             const k = smooth(sk.sun.elev / 0.12);
-            return { dir, sun: 0.75 * k, amb: 0.30, night: false, haze: 0.0, fogLum: 0.03, fogD: 9000, stars: 0, disc: Math.cos(0.035), name: sk.name, time: life_js_2.timeOf(sk.sun.elev, sh.dx), az: sk.sun.az, el: sk.sun.elev };
+            return { dir, sun: 0.75 * k, amb: 0.30, night: false, moon: 0, day: 1, haze: 0.0, fogLum: 0.03, fogD: 9000, stars: 0, disc: Math.cos(0.035), name: sk.name, time: life_js_2.timeOf(sk.sun.elev, sh.dx), az: sk.sun.az, el: sk.sun.elev };
         }
         const m = sk.moon; // 0 — ещё светло, 1 — ночь
-        return { dir, sun: 0.24 * m, amb: 0.30 - 0.19 * m, night: m > 0.5, haze: 0.0, fogLum: 0.03, fogD: 9000 - 5000 * m, stars: 0.16 * smooth((m - 0.4) / 0.6), disc: Math.cos(0.03), name: sk.name, time: 'ночь' };
+        return { dir, sun: 0.24 * m, amb: 0.30 - 0.19 * m, night: m > 0.5, moon: m, day: life_js_2.daylightOf(sk), haze: 0.0, fogLum: 0.03, fogD: 9000 - 5000 * m, stars: 0.16 * smooth((m - 0.4) / 0.6), disc: Math.cos(0.03), name: sk.name, time: 'ночь' };
     }
     // проснуться сразу (не в первый раз): муть и шатание сходят за полсекунды
     function wakeSkip() { if (S.wake && !S.wake.first)
@@ -72281,6 +72294,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
     }
     function step(dt) {
         S.t += dt;
+        if (CLOCK)
+            S.phase = life_js_2.clockStep(S.phase, dt, W.DAY_LEN); // сутки идут сами: за заглавной и пока мир дособирается шага нет — час стоит
         if (GAME && !S.wake && !HST.inside && Math.hypot(S.x - CX, S.y - CY) > RECENTER) {
             moveTo({ x: S.x, y: S.y }, false, true);
             return;
@@ -72453,7 +72468,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         if (!dbgOn())
             return;
         const el = $('p3cap');
-        el.textContent = sceneOf(S.scene).name + ' · ' + PHASES[S.phaseI][1] + ' · ' + MODES[S.mode] + ' · вещи ' + (S.vol ? 'объёмом' : 'карточками') + ' · точка ' + (S.fine ? 'мелкая' : 'крупная') + ' · ' + GALES[S.gale][0];
+        el.textContent = sceneOf(S.scene).name + ' · ' + (CLOCK ? skyLight().time : PHASES[S.phaseI][1]) + ' · ' + MODES[S.mode] + ' · вещи ' + (S.vol ? 'объёмом' : 'карточками') + ' · точка ' + (S.fine ? 'мелкая' : 'крупная') + ' · ' + GALES[S.gale][0];
         el.classList.add('on');
         clearTimeout(capTimer);
         capTimer = setTimeout(() => el.classList.remove('on'), 3200);
@@ -72635,7 +72650,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         if (figs.length || R.models.get('figs')) {
             figMesh.clear();
             // обстановка фигурам (распорядок): сутки, сила ветра, где странник, где солнце
-            const E = { time: sky.time, wind: wnd.s, wx: wnd.x, ex: eye[0], ez: eye[2], sun: sky.night ? null : sky.dir, az: sky.az ?? null, el: sky.el ?? 0, tk };
+            const E = { time: sky.time, wind: wnd.s, wx: wnd.x, ex: eye[0], ez: eye[2], sun: sky.az === undefined ? null : sky.dir, az: sky.az ?? null, el: sky.el ?? 0, tk };
             if (vol)
                 for (const f of figs) {
                     figMesh.push().move(f.p[0], f.p[1], f.p[2]).rotY(f.yaw);
@@ -72675,7 +72690,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         }
         // дом: огонёк у сердца идёт с идущим и светит только в доме; окно — луной или серым днём; из-под двери — полоса
         if (HST.at && HST.heart) {
-            const on = HST.inside ? 1 : 0, sk = W.skyAt(S.phase), HL = wakehouse_js_2.houseLights(!sk.sun, sk.moon || 0);
+            const on = HST.inside ? 1 : 0, sk = W.skyAt(S.phase), dl = life_js_2.daylightOf(sk), mo = sk.moon || 0, HL = wakehouse_js_2.houseLights(dl, mo);
             HST.heart.X = eye[0];
             HST.heart.Y = eye[1] - 5;
             HST.heart.Z = eye[2];
@@ -72684,10 +72699,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             HST.fill.X = eye[0];
             HST.fill.Y = eye[1] + 3;
             HST.fill.Z = eye[2];
-            HST.fill.k = on * qn('fk', sk.sun ? 0.18 : 0.12);
+            HST.fill.k = on * qn('fk', 0.12 + 0.06 * dl);
             HST.lamps.forEach((L, i) => { L.k = HL[i].k; });
-            HST.slit = sk.sun ? 0.42 : 0.14 + 0.12 * (sk.moon || 0);
-            HST.beam = wakehouse_js_2.houseBeam(!sk.sun, sk.moon || 0, Q.get('beam') === 'sky' ? sky.dir : null);
+            HST.slit = (0.14 + 0.12 * mo) * (1 - dl) + 0.42 * dl;
+            HST.beam = wakehouse_js_2.houseBeam(dl, mo, Q.get('beam') === 'sky' ? sky.dir : null);
         }
         // восемь ближних огней; костёр дышит шесть секунд (как угли в игре)
         const near = lights.map(L => ({ L, d: Math.hypot(L.X - eye[0], L.Z - eye[2]) })).sort((a, b) => a.d - b.d).slice(0, 8);
@@ -72697,7 +72712,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             const br = L.fire ? 1 - L.breath * (1 - breath_js_7.breathAt(tk, L.ph)) - L.flicker * 0.25 * Math.sin(tk * 0.31) * Math.sin(tk * 0.117)
                 : 1 - L.breath * (0.5 + 0.5 * Math.sin((tk / 360 + L.ph) * Math.PI * 2)) - L.flicker * 0.3 * Math.sin(tk * 0.15 + i * 2.3);
             lightBuf.set([L.X, L.Y, L.Z, L.r], i * 4);
-            lightK[i] = L.k * br * (L.boost || 1) * (sky.night || L.indoor ? 1.25 : 0.4 + 0.5 * (1 - sky.sun)); // в доме темно и днём
+            lightK[i] = L.k * br * (L.boost || 1) * (L.indoor ? 1.25 : life_js_2.lampGain(sky.sun, sky.moon)); // в доме темно и днём
         });
         R.frame({
             eye, right, up, fwd, tanX, tanY, near: NEAR, far: FAR,
@@ -72727,6 +72742,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             stick.on = false;
             showStick(false);
         }
+        if (to && Number.isFinite(to.phase))
+            S.phase = ((to.phase % 1) + 1) % 1; // лист обновился под рукой — час тот же, что был
         loadScene(key, false).then(() => { S.held = false; S.wakeDue = false; if (quiet) {
             S.seated = false;
             S.wake = null;
@@ -72963,6 +72980,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 return false;
             } })();
             TK = Q.get('tk') !== null && !isNaN(+Q.get('tk')) ? +Q.get('tk') : null; // остановить живое на шаге (для снимков)
+            // сутки идут сами — в игре (как в прежней: 12 минут на круг, world/sky.js); в пробе час стоит, пока его не сменят кнопкой
+            // (?clock=1 — пустить и там; ?clock=0 — остановить в игре). На остановленном шаге (?tk) час тоже стоит
+            CLOCK = TK === null && (GAME ? qn('clock', 1) !== 0 : qn('clock', 0) > 0);
             levels = [], targets = [], lights = [], blockers = [];
             cardsAll = null, cardsVol = null, live = null; // карточки: все и без тех, что заменены объёмом; живые формы места
             figs = []; // фигуры места — формами (figures.js): пересобираются на каждом кадре
@@ -73014,6 +73034,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 waking: () => !!S.wake,
                 inHouse: () => { const A = HST.at; return !!A && S.vol && wakehouse_js_2.houseInside((S.x - A.gx) / A.k, (S.y - A.gy) * terrain_js_2.ZS / A.k); },
                 pos: () => ({ x: S.x, y: S.y }),
+                phase: () => S.phase, // час мира — записке и возвращению на то же место
                 jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,
                 refresh: () => { if (S.lookOpen && S.focus)
                     openLook(); },
