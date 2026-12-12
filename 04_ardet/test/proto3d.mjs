@@ -7,8 +7,8 @@
 // руки W (каскад по настоящей механике, остановка и пуск, нож на пальце, у огня), распорядок фигур (условия, занятия
 // жителей, Sol за солнцем), места городка формами (этап 1а плана: крест, дом, церковь, театр, палатка, радио, врата, фонтан),
 // следы выросших построек на карте мира; и сборка листа:
-// без своих <html>/<head>/<body>, без чужих адресов. Сам кадр (WebGL) проверяется снимком:
-// node proto3d/shot.mjs. Run: node build.js --proto3d && node test/proto3d.mjs
+// без своих <html>/<head>/<body>, без чужих адресов; игра в объёме — оболочка (заглавная, музыка, связь) и её лист.
+// Сам кадр (WebGL) проверяется снимком: node proto3d/shot.mjs. Run: node build.js --proto3d --ardet3d && node test/proto3d.mjs
 // ═══════════════════════════════════════
 import { readFileSync, existsSync } from 'node:fs';
 import { blueNoise, bayer } from '../proto3d/noise.js';
@@ -42,6 +42,8 @@ const WH = await import('../proto3d/wakehouse.js');           // дом проб
 const GHOUSE = await import('../src/world/house.js');         // вещи дома игры: имена и слова осмотра
 const GWAKE = await import('../src/render/wakefx.js');        // расписание пробуждения игры
 const GSKY = await import('../src/world/sky.js');             // где стоит луна игры
+const SH = await import('../proto3d/shell.js');               // игра в объёме: оболочка (заглавная, музыка, связь)
+const GZONE = await import('../src/audio/zoneAmbient.js');    // зона под ногами — как у звука игры
 
 let pass = 0, fail = 0;
 function test(name, fn) {
@@ -1174,6 +1176,7 @@ test('лист пробы: название первым, без своих <htm
   ok(!/border-radius:\s*[1-9]/.test(mark), 'скруглений нет (канон)');
   ok(/System\.import\("proto3d\/main"\)|proto3d/.test(h), 'вход — проба, не игра');
   for (const id of ['p3bPhase', 'p3bMode', 'p3bVol', 'p3bScene', 'p3bFine', 'p3bWho', 'p3bLook']) ok(mark.includes('id="' + id + '"'), 'нет кнопки ' + id);
+  ok(!/__SHELL_/.test(h) && !/id="entry"/.test(mark) && !/window\.ARDET_3D=1/.test(h), 'в листе пробы — оболочка игры или её пустые места');
 });
 
 // ── ДОМ ПРОБУЖДЕНИЯ ИЗНУТРИ (слово автора 12.12: «проработай подробно комнату пробуждения, дверь, пасхалки и связь
@@ -1311,6 +1314,76 @@ test('свет окна: луна игры — на северо-востоке,
   // в кадре: свет и пыль — живой частью; издали — нет
   const base = homeLive({ door: 0, near: true }).count; ok(homeLive({ door: 0, near: true, beam: full }).count > base + lit.length && homeLive({ door: 0, near: false, beam: full }).count === base, 'свет окна не собирается или собирается издали');
   ok(homeLive({ door: 0, near: true, slit: 0.42 }).count > homeLive({ door: 0, near: true, slit: 0.05 }).count, 'полосы из-под двери нет');
+});
+
+// ── ИГРА В ОБЪЁМЕ (слово автора 12.12: «теперь будем переходить полностью на 3д версию игры. сделай вариант
+// с заглавной страницей, музыкой и тд, как в интерактивной версии»; запись — weave/GAME3D_2026-12-12.md) ──
+test('игра в объёме, оболочка: зона — как у звука игры; где странник, ближайшее место, ключ правки', () => {
+  const D = W.D, T = D.TOWN;
+  for (let i = 0; i < 400; i++) { const x = T.x0 - 900 + (i * 7919) % (T.x1 - T.x0 + 1800), y = T.y0 - 700 + (i * 104729) % (T.y1 - T.y0 + 1400); eq(SH.zoneOf(D, x, y), GZONE.getZone(x, y), 'зона в точке ' + x + ', ' + y + ':'); }
+  const house = W.locations.find(l => l.id === 'wake_house'), fire = W.locations.find(l => l.id === 'campfire');
+  const hx = house.x + house.w / 2, hy = house.y + house.h + 6, fx = fire.x + fire.w / 2, fy = fire.y + fire.h + 12;
+  eq([SH.zoneOf(D, hx, hy), SH.zoneOf(D, fx, fy), SH.zoneOf(D, T.x1 + 600, (T.y0 + T.y1) / 2)], ['quarter', 'settlement', 'street'], 'зоны дома, костра и поля:');
+  // у дома на улице: городок (кольцо 0), рядом — дом; в доме — только «дом» и точка: обновился лист — проснётся дома
+  const out = SH.hereOf(W, hx, hy, false), inn = SH.hereOf(W, hx, hy - 20, true);
+  ok(out.where === 'street' && out.ring === 0 && out.near && out.near.id === 'wake_house' && out.near.d < 20 && out.side === undefined, 'у дома: ' + JSON.stringify(out));
+  eq(Object.keys(inn).sort(), ['where', 'x', 'y'], 'в доме записке идёт:'); eq(inn.where, 'house', 'в доме:');
+  const far = SH.hereOf(W, T.x1 + 900, (T.y0 + T.y1) / 2, false);
+  ok(far.ring >= 1 && far.ring <= D.RINGS && far.side === 'east', 'в поле к востоку: ' + JSON.stringify(far));
+  eq(SH.nearOf(W.locations, 100, 100), null, 'далеко от всего — ближайшего нет:');
+  ok(SH.nearOf(W.locations, fx, fy).id === 'campfire', 'у костра ближайшее — не костёр');
+  eq([SH.lookKey('h_door'), SH.lookKey(''), SH.lookKey(null)], ['look:h_door', null, null], 'ключ правки осмотра:');
+  // оболочка спит без флага листа игры; берёт заглавную и связь у игры, а не пишет свои
+  eq(SH.gameOn(), false, 'оболочка без листа игры:');
+  const sh = read('../proto3d/shell.js');
+  ok(/import \{ initTitle \} from '\.\.\/src\/ui\/title\.js';/.test(sh) && /import \{ initLiaison, liaisonOn, isLiaisonOpen \} from '\.\.\/src\/ui\/liaison\.js';/.test(sh), 'заглавная или связь — не модулями игры');
+  ok(/A\.unlock\(\); if \(!resume\) A\.playOnce\('title'\);/.test(sh) && /if \(A\.setQuiet\) A\.setQuiet\(home\);/.test(sh) && /A\.setLocation\(zoneOf\(h\.W\.D, p\.x, p\.y\)\);/.test(sh), 'музыка: заставка по входу, зона по месту, дом — тихо');
+  ok(/entered: \(\) => entered && !h\.waking\(\),/.test(sh) && /if \(!entered\) return \{ where: 'house', x: 0, y: 0 \};/.test(sh), 'до открытия глаз строка записки открывается или странник до входа «где-то»');
+});
+
+test('игра в объёме, мир: ждёт за заглавной, пробуждение — со входом; перенос и досборка вокруг идущего; что знает оболочка', () => {
+  const mn = read('../proto3d/main.js'), shim = read('../proto3d/shim.js');
+  // флаг игры читается раньше, чем по нему ставится состояние (в сборке без подъёма объявлений иначе — ошибка)
+  const iG = mn.indexOf('const GAME = gameOn();'), iS = mn.indexOf('const S = {');
+  ok(iG > 0 && iS > iG, 'флаг игры объявлен после состояния мира');
+  ok(/held: GAME, wakeDue: false,/.test(mn) && /if \(!S\.busy\) \{ if \(!S\.held\) \{ step\(dt\); draw\(\); \} window\.__p3\.ready = true; \}/.test(mn), 'мир не ждёт за заглавной');
+  ok(/if \(GAME\) \{ \$\('p3'\)\.classList\.add\('game'\); gameUi\(\); shell = initShell\(HOOKS\); \}/.test(mn) && /worldUp = true; if \(shell\) shell\.worldReady\(\);/.test(mn), 'оболочка не поднята до сборки мира');
+  ok(/\{ if \(S\.held\) S\.wakeDue = true; else S\.wake = \{ t: 0, len: HST\.first \? WAKE\.FIRST : WAKE\.AGAIN, first: HST\.first \}; \}/.test(mn)
+    && /enter: \(\{ quiet \}\) => \{ S\.held = false; if \(S\.wakeDue && !quiet\) S\.wake = \{ t: 0, len: HST\.first \? WAKE\.FIRST : WAKE\.AGAIN, first: HST\.first \}; S\.wakeDue = false; \},/.test(mn), 'пробуждение начинается с загрузкой листа, а не со входом');
+  ok(/if \(S\.held \|\| S\.busy\) return;/.test(mn) && /if \(!dbgOn\(\) && \/\^Digit\[1-9\]\$\/\.test\(e\.code\)\) return;/.test(mn), 'клавиши мира слышны на заглавной или цифры пробы — в игре');
+  ok(/const xy = \/\^xy:/.test(mn) && /if \(!\(SC\.xy && !first\)\) \{ S\.yaw = /.test(mn), 'сцены «точка» нет или взгляд в ней сбрасывается');
+  ok(/if \(GAME && !S\.wake && !HST\.inside && Math\.hypot\(S\.x - CX, S\.y - CY\) > RECENTER\) \{ moveTo\(\{ x: S\.x, y: S\.y \}, false, true\); return; \}/.test(mn) && /const RECENTER = 720;/.test(mn), 'мир не дособирается вокруг идущего');
+  ok(/if \(!SCENES\[key\] && !SC\.xy\) \{/.test(mn) && /if \(!keep\) \{ keys\.clear\(\); stick\.on = false; showStick\(false\); \}/.test(mn), 'в «точке» странника сдвигает поиск места, или досборка мира отпускает клавиши');
+  ok(/jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,/.test(mn) && /draw\(\);\n    const c = \$\('p3c'\), k = Math\.min\(1, 640 \/ c\.width\)/.test(mn), 'оболочке не отдан перенос, кадр, бумага или правка');
+  ok(/GAME \? 'собираю мир игры — несколько секунд' : msg/.test(mn), 'в игре строка сборки — рабочая');
+  // у вещей для осмотра есть id — по нему записка называет бумагу и правка находит текст
+  eq((mn.match(/targets\.push\(\{ id: /g) || []).length, 8, 'вещей для осмотра с id:');
+  // заглушка пробы не выдаёт пустой холст за веки пробуждения: связь ждёт с ответом, пока они есть
+  ok(/const ABSENT = new Set\(\['wakelids'\]\);/.test(shim) && /if \(el \|\| ABSENT\.has\(id\)\) return el;/.test(shim), 'заглушка подменяет веки пробуждения');
+});
+
+test('лист игры в объёме: название, заглавная игры, треки до бандла, флаги; без своих <html>/<head>/<body>, чужих адресов нет', () => {
+  ok(existsSync(new URL('../build/ardet3d.html', import.meta.url)), 'нет build/ardet3d.html — сперва node build.js --ardet3d');
+  const h = read('../build/ardet3d.html'), i1 = h.indexOf('<script>'), mark = h.slice(0, i1), tpl = read('../src/template.html');
+  ok(/^<title>Ardet 3D<\/title>/.test(h), 'лист начинается с названия'); ok(!/<!doctype|<html[\s>]|<head[\s>]|<body[\s>]/i.test(mark), 'своих <html>/<head>/<body> нет');
+  ok(/color-scheme:\s*dark/.test(mark) && /<meta name="claude:search"/.test(mark) && /<meta name="claude:viewport-fit-sides" content="cover">/.test(mark), 'схема, строка поиска или поля');
+  const links = [...h.replace(/<script>[\s\S]*?<\/script>/g, '').matchAll(/(?:href|src)="(https?:[^"]+)"/g)].map(m => m[1]);
+  ok(links.length > 0 && links.every(u => u.startsWith('https://fonts.googleapis.com/')), 'чужие адреса в разметке: ' + links.join(' '));
+  ok(Buffer.byteLength(h) < 16 * 1024 * 1024, 'лист тяжелее 16 МБ'); ok(!/__SHELL_|__JS__|__CSS__/.test(h), 'в листе остались пустые места сборки');
+  // заглавная — разметкой и стилями игры, дословно
+  const entry = tpl.match(/<div id="entry">[\s\S]*?<div id="build-stamp"><\/div><\/div>/)[0];
+  ok(mark.includes(entry), 'заглавная — не разметкой игры'); ok(/#entry-btn \{\n  position: absolute; z-index: 2; left: 50\.75%; top: 42%;/.test(mark) && /--font-pixel:'Press Start 2P'/.test(mark) && /Press\+Start\+2P/.test(mark), 'стили или шрифт заглавной не взяты');
+  ok(mark.indexOf('id="entry"') > mark.indexOf('id="p3foot"') && /id="p3bMore"/.test(mark) && /id="p3live" aria-live="polite"/.test(mark), 'заглавная внутри кадра, или нет кнопки ⋯ и строки для чтения вслух');
+  // три тега: флаги, треки игры, бандл — в этом порядке
+  const scripts = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+  eq(scripts.length, 3, 'тегов script:');
+  ok(/window\.ARDET_3D=1;window\.ARDET_LIAISON=1;window\.ARDET_BUILT_AT=\d+;window\.ARDET_MUSIC_BASE='assets\/music\/';/.test(scripts[0]) && /window\.ARDET_BUILD='/.test(scripts[0]), 'флаги листа игры');
+  ok(scripts[1].includes('window.ArdetAudio') && scripts[1].includes("title:       { file:'title.mp3'"), 'треки — не модулем игры'); ok(/proto3d\/main/.test(scripts[2]) && scripts[2].length > 1e6, 'бандл мира');
+  ok(!/border-radius:\s*[1-9]/.test(mark), 'скруглений нет (канон)');
+  // сборка: одна на пробу и игру; обёртка для проверки — с подставными проводами площадки
+  const bj = read('../build.js'), pk = read('../package.json');
+  ok(/if \(PROTO3D \|\| ARDET3D\) \{ if \(PROTO3D\) await buildProto3d\(\); if \(ARDET3D\) await buildArdet3d\(\); return; \}/.test(bj) && /fs\.writeFileSync\('build\/ardet3d-preview\.html', liaisonPreview\(page\)\);/.test(bj), 'сборка листа игры');
+  ok(/"test:proto3d": "node build\.js --proto3d --ardet3d && node test\/proto3d\.mjs"/.test(pk), 'проверки пробы собирают не оба листа');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

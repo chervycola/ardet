@@ -9,6 +9,9 @@
 //   (hunt/liaison-mock.js) для проверки харнессом. В git не идут.
 //   node build.js --proto3d — только проба в объёме (proto3d/main.js): build/proto3d.html — лист для площадки,
 //   build/proto3d-preview.html — он же в обёртке площадки, для проверки. Игру не собирает и не трогает. В git не идут.
+//   node build.js --ardet3d — игра в объёме (слово автора 12.12: «переходим полностью на 3д версию»): тот же мир пробы
+//   с оболочкой игры (proto3d/shell.js) — заглавная, музыка, связь с канцелярией: build/ardet3d.html — лист для площадки,
+//   build/ardet3d-preview.html — он же в обёртке площадки с подставными проводами. В git не идут.
 // ═══════════════════════════════════════════════════════════════════
 const fs = require('fs');
 const path = require('path');
@@ -19,6 +22,7 @@ const TEMPLATE = fs.readFileSync('src/template.html', 'utf8');
 const PROD = process.argv.includes('--prod');
 const LIAISON = process.argv.includes('--liaison');
 const PROTO3D = process.argv.includes('--proto3d');
+const ARDET3D = process.argv.includes('--ardet3d');
 
 // Copy src/assets/** → build/assets/** recursively (media only).
 function copyAssets(srcDir, dstDir) {
@@ -154,18 +158,63 @@ function liaisonPreview(page) {
 const skeleton = page => '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">'
   + '<style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}'
   + 'img{max-width:100%}[hidden]{display:none!important}</style></head><body>' + page + '</body></html>';
-async function buildProto3d() {
+async function bundleProto3d() {
   let js, bundler;
   const later = body => `requestAnimationFrame(function(){setTimeout(function(){${body}},30);});`;
   try { js = later(await bundleWithEsbuild('proto3d/main.js')); bundler = 'esbuild'; }
   catch (e) { js = bundleWithTsc('proto3d/main.js', 'proto3d/main', n => later(`System.import("${n}");`)); bundler = 'tsc+systemjs'; }
   const lb = js.match(/.{0,40}\(\?<[=!].{0,20}/);
   if (lb) { console.error('✗ в бандле пробы lookbehind: …' + lb[0] + '…'); process.exit(1); }
-  const page = fs.readFileSync('proto3d/page.html', 'utf8').replace('/* __JS__ */', () => js.replace(/<\/script>/gi, '<\\/script>'));
+  return { js: js.replace(/<\/script>/gi, '<\\/script>'), bundler };
+}
+// лист пробы: места оболочки игры пусты
+const bareProto = page => page.replace('/* __SHELL_CSS__ */', '').replace(/\s*<!-- __SHELL_IN__ -->/, '').replace(/<!-- __SHELL_BODY__ -->\n/, '').replace(/<!-- __SHELL_SCRIPTS__ -->\n/, '');
+async function buildProto3d() {
+  const { js, bundler } = await bundleProto3d();
+  const page = bareProto(fs.readFileSync('proto3d/page.html', 'utf8')).replace('/* __JS__ */', () => js);
   fs.mkdirSync('build', { recursive: true });
   fs.writeFileSync('build/proto3d.html', page);
   fs.writeFileSync('build/proto3d-preview.html', skeleton(page));
   console.log(`✓ build/proto3d.html (${Math.round(Buffer.byteLength(page) / 1024)} KB, ${bundler}) + proto3d-preview.html — проба в объёме`);
+}
+
+// ── игра в объёме: лист пробы с оболочкой игры (proto3d/shell.js) ──
+// Заглавная — разметкой и стилями игры (src/template.html, src/style.css): берутся оттуда, не переписываются.
+// Музыка — тем же модулем, что у игры, отдельным тегом до бандла. Связь — флагом ARDET_LIAISON (ui/liaison.js).
+function titleCss() {
+  const css = fs.readFileSync('src/style.css', 'utf8');
+  const end = '@media (prefers-reduced-motion: reduce) { #entry-canvas, #entry-glitch, #entry-btn { transition: none; } }';
+  const a = css.indexOf('\n#entry {'), b = css.indexOf(end, a), stamp = css.match(/#build-stamp\{[^}]*\}/);
+  if (a < 0 || b < 0 || !stamp) throw new Error('в src/style.css не найдены стили заглавной');
+  return ":root{--font-pixel:'Press Start 2P',monospace}\n" + css.slice(a + 1, b + end.length) + '\n' + stamp[0]
+    + '\n#entry{touch-action:manipulation}\n@keyframes dispatchCaret{50%{opacity:0}}';
+}
+function renderArdet3d(js) {
+  const stamp = buildStamp();
+  const entry = (TEMPLATE.match(/<div id="entry">[\s\S]*?<div id="build-stamp"><\/div><\/div>/) || [''])[0];
+  const font = (TEMPLATE.match(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/) || [''])[0];
+  if (!entry || !font) throw new Error('в src/template.html не найдена заглавная или шрифты');
+  const flags = `window.ARDET_BUILD='${stamp}';window.ARDET_SIZES=${JSON.stringify(assetSizes())};`
+    + `window.ARDET_3D=1;window.ARDET_LIAISON=1;window.ARDET_BUILT_AT=${Date.now()};window.ARDET_MUSIC_BASE='assets/music/';`;
+  const audio = fs.readFileSync('src/audio/ardet-tracks.js', 'utf8').replace(/<\/script>/gi, '<\\/script>');
+  let page = fs.readFileSync('proto3d/page.html', 'utf8');
+  const swap = (re, to) => { if (!re.test(page)) throw new Error('в proto3d/page.html нет места: ' + re); page = page.replace(re, () => to); };
+  swap(/<title>[^<]*<\/title>/, '<title>Ardet 3D</title>');
+  swap(/<meta name="claude:search" content="[^"]*">/, '<meta name="claude:search" content="Игра ardet в объёме: заглавная с картиной и кнопкой FALL IN, пробуждение в доме, прогулка от первого лица по городку и кольцам эпох. Картинка в две краски с растром, тёплые огни сплошным пятном. Музыка — ярлык ♫. Клавиша Ё — записка в канцелярию с местом и кадром.">');
+  swap(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^>]*>/, font);
+  swap(/\/\* __SHELL_CSS__ \*\//, titleCss());
+  swap(/<!-- __SHELL_IN__ -->/, '<button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>');
+  swap(/<!-- __SHELL_BODY__ -->/, entry);
+  swap(/<!-- __SHELL_SCRIPTS__ -->/, `<script>${flags}</script>\n<script>${audio}</script>`);
+  return page.replace('/* __JS__ */', () => js);
+}
+async function buildArdet3d() {
+  const { js, bundler } = await bundleProto3d();
+  const page = renderArdet3d(js);
+  fs.mkdirSync('build', { recursive: true });
+  fs.writeFileSync('build/ardet3d.html', page);
+  fs.writeFileSync('build/ardet3d-preview.html', liaisonPreview(page));
+  console.log(`✓ build/ardet3d.html (${Math.round(Buffer.byteLength(page) / 1024)} KB, ${bundler}) + ardet3d-preview.html — игра в объёме`);
 }
 
 // опись листа — в <head>, комментарием и описанием: знаков всего и видимых (вне <script>,
@@ -190,7 +239,7 @@ function withOpis(html) {
 }
 
 (async () => {
-  if (PROTO3D) { await buildProto3d(); return; }
+  if (PROTO3D || ARDET3D) { if (PROTO3D) await buildProto3d(); if (ARDET3D) await buildArdet3d(); return; }
   let js, bundler;
   try {
     js = await bundleWithEsbuild();

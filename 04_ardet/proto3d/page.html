@@ -44,6 +44,19 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 @media (max-width: 520px) { #p3 button { padding: 9px 8px; letter-spacing: 0.08em; } #p3cap { top: calc(52px + env(safe-area-inset-top, 0px)); max-width: calc(100% - 32px); } }
 @media (max-height: 430px) { #p3look { padding: 10px 14px 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); } #p3lookText { font-size: 13px; line-height: 1.45; } }
 @media (prefers-reduced-motion: reduce) { #p3cap { transition: none; } }
+/* лист игры (build.js --ardet3d; proto3d/shell.js): кнопки пробы убраны, пока не позвали (⋯ или 0); справа — ярлык музыки */
+#p3.game #p3bar, #p3.game #p3cap { display: none; }
+#p3.game.dbg #p3bar { display: flex; right: calc(58px + env(safe-area-inset-right, 0px)); left: calc(52px + env(safe-area-inset-left, 0px)); }
+#p3.game.dbg #p3cap { display: block; top: calc(96px + env(safe-area-inset-top, 0px)); }
+#p3bMore { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); min-width: 34px; opacity: 0.6; }
+#p3.waking #p3bMore, #p3.bare #p3bMore { visibility: hidden; }
+#p3live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html:not(.p3in) #liaisonBtn, html:not(.p3in) #ardetRadioWrap { display: none; }   /* заглавная: сперва войти */
+html.p3wake #liaisonBtn, html.p3wake #ardetRadioWrap, html.p3wake #ardetRadioPanel { visibility: hidden; }   /* пробуждение: на экране ни строки */
+/* строка записки в кадре — бумага осмотра и подписи встают выше неё */
+body:has(#liaison.on) #p3look { bottom: calc(126px + env(safe-area-inset-bottom, 0px)); }
+body:has(#liaison.on) #p3foot { bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
+/* __SHELL_CSS__ */
 </style>
 <div id="p3">
   <canvas id="p3c" tabindex="0" aria-label="Вид от первого лица: мир игры в объёме"></canvas>
@@ -65,5 +78,8 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
     <div id="p3at"><div id="p3name" class="lab" hidden></div><button id="p3bLook" type="button" hidden>осмотреть</button><button id="p3bUse" type="button" hidden title="Клавиша F">⌂ выйти</button></div>
     <div id="p3keys" class="lab">WASD — идти · мышь — смотреть · Shift — быстрее · E — осмотреть · F — дело · 1 сутки · 2 растр · 3 объём · 4 место · 5 точка · 6 житель · 7 ветер · 8 обход городка</div>
   </div>
+  <!-- __SHELL_IN__ -->
 </div>
+<!-- __SHELL_BODY__ -->
+<!-- __SHELL_SCRIPTS__ -->
 <script>/* __JS__ */</script>
