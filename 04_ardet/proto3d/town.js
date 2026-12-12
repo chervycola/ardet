@@ -8,6 +8,7 @@
 // ═══════════════════════════════════════
 import { C } from './mesh.js';
 import { T, wall, hh, BONE, BONE_D, NIGHT, WOOD, STEEL_D, IRON, RED_S } from './models.js';
+import { buildWakeHouse, liveWakeHouse, houseFloor, HOUSE_BLOCKERS, HOUSE_CLEAR, HOUSE_HOLE } from './wakehouse.js';
 
 const TAU = Math.PI * 2;
 export const STONE = (v = 0, more) => T(0.5 + v, more), TURF = T(0.2), MOSS = T(0.3), RUST = T(0.24), DIM = { ...NIGHT, tone: 0.03 };
@@ -37,33 +38,7 @@ export function buildCross(m) {
   return m;
 }
 
-// ── ДОМ ── «Единственный целый дом на старых улицах: стены, крыша, дверь. Окна тёмные, внутри никого».
-// Камень светлее земли квартала, крыша скатом к улице, труба холодная. Стены — 22, конёк — 36, дверь посередине
-export function buildHouse(m) {
-  const W = 18, D = 26, H = 22, RH = 14, wall0 = T(0.62);
-  const win = x0 => ({ x0, x1: x0 + 7, y0: 10, y1: 17, depth: 0.9, back: DIM, mx: [x0 + 3.5], my: [13.5], bar: T(0.16), jamb: T(0.5) });
-  const door = { x0: -4, x1: 4, y0: 0, y1: 14, depth: 0.8, back: { ...WOOD, tone: 0.22 }, mx: [-1.4, 1.4], bar: T(0.1), barW: 0.25, jamb: T(0.16) };
-  const holes = [win(-14), win(7), door];
-  wall(m, -W, W, 0, H, 0, holes, wall0);
-  for (const [a, b] of [[-W, -4], [4, W]]) m.box(a, 0, 0, b, 4, 0.12, T(0.34));                // цоколь потемнее
-  m.box(-W, 0, -D, W, H, 0, { ...wall0, tone: 0.5, skip: 'fu' });
-  { const id = m.id();                                                                         // швы кладки по лицу: ряды по четыре
-    for (let y = 8; y < H; y += 4) for (const [a, b] of [[-W, W]]) { let x = a; for (const h of holes.filter(q => q.y0 < y && q.y1 > y).sort((p, q) => p.x0 - q.x0)) { if (h.x0 > x) m.box(x, y - 0.12, 0, h.x0 - 1, y + 0.12, 0.06, { ...T(0.34), id }); x = h.x1 + 1; } if (x < b) m.box(x, y - 0.12, 0, b, y + 0.12, 0.06, { ...T(0.34), id }); } }
-  for (const h of [holes[0], holes[1]]) { const id = m.id(), f = T(0.56, { id });                 // рамы пеплом, подоконник
-    m.box(h.x0 - 1, h.y0 - 1, 0, h.x1 + 1, h.y0, 0.3, f); m.box(h.x0 - 1, h.y1, 0, h.x1 + 1, h.y1 + 1, 0.3, f); m.box(h.x0 - 1, h.y0, 0, h.x0, h.y1, 0.3, f); m.box(h.x1, h.y0, 0, h.x1 + 1, h.y1, 0.3, f);
-    m.box(h.x0 - 1.2, h.y0 - 1.7, 0, h.x1 + 1.2, h.y0 - 1, 0.9, T(0.78)); }
-  m.box(2.2, 6.6, -0.75, 2.8, 7.4, -0.55, T(0.56)); m.box(-6, 0, 0, 6, 0.6, 2, T(0.68));            // ручка-кольцо, порог
-  // крыша: скат к улице и скат назад, черепица рядами; щипцы по бокам; конёк
-  for (const s of [1, -1]) { const id0 = m.id(), n = 7;
-    for (let k = 0; k < n; k++) { const u0 = k / n, u1 = (k + 1) / n, P = u => [H - 0.6 + (RH + 0.6) * u, s > 0 ? 2.2 - (D / 2 + 2.2) * u : -D - 2.2 + (D / 2 + 2.2) * u];
-      const [y0, z0] = P(u0), [y1, z1] = P(u1), o = T(k % 2 ? 0.1 : 0.15, { id: (id0 + k) % 250 + 1 });
-      s > 0 ? m.quad([-W - 1, y0, z0], [W + 1, y0, z0], [W + 1, y1, z1], [-W - 1, y1, z1], o) : m.quad([W + 1, y0, z0], [-W - 1, y0, z0], [-W - 1, y1, z1], [W + 1, y1, z1], o); } }
-  for (const sx of [-1, 1]) { const x = sx * W; sx < 0 ? m.tri([x, H, -D], [x, H, 0], [x, H + RH, -D / 2], T(0.5)) : m.tri([x, H, 0], [x, H, -D], [x, H + RH, -D / 2], T(0.44)); }
-  m.box(-W - 1, H + RH - 0.3, -D / 2 - 0.5, W + 1, H + RH + 0.5, -D / 2 + 0.5, T(0.22));
-  m.box(7, H + 4, -D / 2 - 5.5, 12, H + RH + 6, -D / 2 - 0.5, STONE(-0.14)); m.box(6.2, H + RH + 6, -D / 2 - 6.3, 12.8, H + RH + 7, -D / 2 + 0.3, T(0.16));   // труба холодная
-  for (let k = 0; k < 9; k++) { const x = -W + hh(k, 1, 5) * 2 * W; m.box(x, 0, 1 + hh(k, 2, 5) * 3, x + 1.2, 0.7, 2 + hh(k, 2, 5) * 3, STONE(k % 3 ? -0.1 : 0.06)); }   // щебень у подошвы
-  return m;
-}
+// ── ДОМ ПРОБУЖДЕНИЯ ── настоящий изнутри: proto3d/wakehouse.js (комната, сени, дверь, вещи, следы в пыли)
 // почтовый ящик у дома: столбик, ящик, щель; уголок извещения торчит
 export function buildMailbox(m) {
   m.box(-1, 0, -1, 1, 12, 1, T(0.16)); m.box(-5, 11, -2.6, 5, 18, 2.6, T(0.32)); m.box(-5, 18, -2.6, 5, 18.3, 2.6, T(0.44));
@@ -361,7 +336,8 @@ export function buildFountain(m) {
 const ring = (r, n, a0, a1, rr) => Array.from({ length: n }, (_, k) => { const a = a0 + (a1 - a0) * k / (n - 1); return [Math.cos(a) * r, TH.Z - Math.sin(a) * r, rr]; });
 export const TOWN_BUILDS = [
   ['cross', buildCross, 1.5, [0, 0], [[0, 0, 3.2], [12, 6.5, 3.2]], [-16, 16, -16, 16]],
-  ['wake_house', buildHouse, 2, [0, 0], [[-18.5, 18.5, -26.5, 0.5]], [-20, 20, -29, 4]],
+  // дом пробуждения: земля под ним вырезана — пол свой; упоры — стены с проёмами и мебель; дверь держит main.js, пока закрыта
+  ['wake_house', buildWakeHouse, 2, [0, 0], HOUSE_BLOCKERS, HOUSE_CLEAR, { holes: [['p', ...HOUSE_HOLE]], floor: houseFloor, floorBox: [-18.6, 18.6, -30.6, 2.2], live: liveWakeHouse, view: [112, 6] }],
   ['house_mailbox', buildMailbox, 1, [0, 0], [[0, 0, 2.2]]],
   ['church', buildChurch, 3, [0, 0], [[-30.5, -6, -3, 0], [6, 30.5, -3, 0], [-30.5, -27.5, -84, -3], [27.5, 30.5, -84, -3], [-30.5, 30.5, -84, -81], [-38.5, -30.5, -84, 0], [30.5, 38.5, -84, 0], [-51, -39, -8, 8], [39, 51, -8, 8], [-4.5, 4.5, -80, -75]], [-53, 53, -87, 10], { live: liveChurch }],
   // театр и радио в рисунке — соседи; выросшие, они въехали бы друг в друга: театр сдвинут на двадцать восемь точек

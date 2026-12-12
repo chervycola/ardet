@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Montserrat:wght@300;500&display=swap">
 <style>
 /* один кадр на всё окно; подписи — поверх, красками канона: НОЧЬ, КОСТЬ, ПЕПЕЛ, СВЕЧА; бумага осмотра — как в игре */
-:root { --night: #0D0B0A; --bone: #D9CFB8; --ash: #8A8D8F; --candle: #E28A3A; --paper: #E8DCC3; --sepia: #3A3026;
+:root { --night: #0D0B0A; --bone: #D9CFB8; --ash: #8A8D8F; --candle: #E28A3A; --cinnabar: #C23B2B; --paper: #E8DCC3; --sepia: #3A3026;
   --ui: 'Montserrat', 'Helvetica Neue', Arial, sans-serif; --text: 'Literata', Georgia, 'Times New Roman', serif; color-scheme: dark; }
 html, body { height: 100%; background: var(--night); color: var(--bone); overflow: hidden; }
 #p3 { position: fixed; inset: 0; overflow: hidden; background: var(--night); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -29,10 +29,15 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
   background: var(--paper); color: var(--sepia); padding: 16px 18px 18px; box-shadow: 0 0 0 1px var(--sepia), 6px 6px 0 rgba(13, 11, 10, 0.55); cursor: pointer; user-select: text; -webkit-user-select: text; }
 #p3lookName { font: 500 11px/1.3 var(--ui); letter-spacing: 0.16em; text-transform: uppercase; border-bottom: 1px solid var(--sepia); padding-bottom: 7px; margin-bottom: 10px; }
 #p3lookText { font: 400 15px/1.55 var(--text); white-space: pre-line; text-wrap: pretty; }
+/* своя печать вещи — крупно, поперёк слов осмотра (как в игре: дверь дома — «выхода нет», надпись над ручкой) */
+#p3look.stamped { padding-bottom: 58px; overflow: hidden; }
+#p3lookStamp { position: absolute; left: 50%; top: 60%; transform: translate(-50%, -50%) rotate(-9deg); padding: 8px 18px 6px; border: 3px solid var(--cinnabar); outline: 1px solid var(--cinnabar); outline-offset: 3px;
+  font: 700 clamp(18px, 6vw, 30px)/1.1 var(--ui); letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap; color: var(--cinnabar); opacity: 0.84; mix-blend-mode: multiply; pointer-events: none; }
 #p3stick { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border: 1px solid var(--ash); pointer-events: none; }
 #p3knob { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; background: var(--bone); }
 #p3.bare #p3bar, #p3.bare #p3foot, #p3.bare #p3cap { display: none; }
 #p3.looking #p3foot { visibility: hidden; }
+#p3.waking #p3bar, #p3.waking #p3foot, #p3.waking #p3cap { visibility: hidden; }   /* пробуждение: до открытия глаз на экране ни строки */
 @media (hover: none) { #p3keys { display: none; } }
 @media (max-width: 620px) { #p3cap { top: calc(88px + env(safe-area-inset-top, 0px)); max-width: calc(100% - 32px); } }   /* подпись — под двумя рядами кнопок */
 @media (hover: hover) { #p3bLook { display: none; } }
@@ -55,10 +60,10 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
     <button id="p3bTour" type="button" title="Клавиша 8">обход</button>
   </div>
   <div id="p3stick" hidden><div id="p3knob"></div></div>
-  <div id="p3look" hidden><div id="p3lookName"></div><div id="p3lookText"></div></div>
+  <div id="p3look" hidden><div id="p3lookName"></div><div id="p3lookText"></div><div id="p3lookStamp" hidden></div></div>
   <div id="p3foot">
-    <div id="p3at"><div id="p3name" class="lab" hidden></div><button id="p3bLook" type="button" hidden>осмотреть</button></div>
-    <div id="p3keys" class="lab">WASD — идти · мышь — смотреть · Shift — быстрее · E — осмотреть · 1 сутки · 2 растр · 3 объём · 4 место · 5 точка · 6 житель · 7 ветер · 8 обход городка</div>
+    <div id="p3at"><div id="p3name" class="lab" hidden></div><button id="p3bLook" type="button" hidden>осмотреть</button><button id="p3bUse" type="button" hidden title="Клавиша F">⌂ выйти</button></div>
+    <div id="p3keys" class="lab">WASD — идти · мышь — смотреть · Shift — быстрее · E — осмотреть · F — дело · 1 сутки · 2 растр · 3 объём · 4 место · 5 точка · 6 житель · 7 ветер · 8 обход городка</div>
   </div>
 </div>
 <script>/* __JS__ */</script>

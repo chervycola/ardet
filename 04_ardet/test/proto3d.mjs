@@ -38,6 +38,10 @@ const TWN = await import('../proto3d/town.js');                // места г�
 const GWIND = await import('../src/world/wind.js');            // ветер игры — проба качает им деревья
 const GFLORA = await import('../src/render/floraProps.js');   // гибкость пород
 const GCANON = await import('../src/sprites/locations/canon.js');   // буквы трафарета
+const WH = await import('../proto3d/wakehouse.js');           // дом пробуждения изнутри (слово автора 12.12)
+const GHOUSE = await import('../src/world/house.js');         // вещи дома игры: имена и слова осмотра
+const GWAKE = await import('../src/render/wakefx.js');        // расписание пробуждения игры
+const GSKY = await import('../src/world/sky.js');             // где стоит луна игры
 
 let pass = 0, fail = 0;
 function test(name, fn) {
@@ -894,7 +898,7 @@ test('места городка формами, этап 1а: крест, дом
   const vs = (m, f) => { let n = 0; for (let k = 0; k < m.p.length; k += 3) if (f(m.p[k], m.p[k + 1], m.p[k + 2])) n++; return n; };
   // крест: столб 46, перекладина 27 — «слишком большой для могильного»; дом: стены 36, конёк 36, труба выше конька
   near(bb.cross[3], 46.4, 0.1, 'крест, верх:'); ok(vs(M.cross, (x, y) => Math.abs(Math.abs(x) - 13.5) < 0.01 && y > 31 && y < 37) >= 8, 'перекладина креста не в двадцать семь');
-  ok(bb.wake_house[0] > -19.6 && bb.wake_house[1] < 19.6 && vs(M.wake_house, (x, y, z) => Math.abs(y - 36.5) < 0.6 && Math.abs(z + 13) < 1) >= 4, 'дом: конёк не на тридцати шести'); near(bb.wake_house[3], 43, 0.1, 'труба дома:');
+  ok(bb.wake_house[0] > -19.6 && bb.wake_house[1] < 19.6 && vs(M.wake_house, (x, y, z) => Math.abs(y - 36.5) < 0.6 && Math.abs(z + 15) < 1) >= 4, 'дом: конёк не на тридцати шести'); near(bb.wake_house[3], 43, 0.1, 'труба дома:');
   near(bb.house_mailbox[3], 18.3, 0.05, 'ящик:');
   // церковь: щипец обломан наискось (уцелел слева до 115), левый пинакль цел, правый сломан; крыши нет; портал и окно — насквозь
   ok(bb.church[3] > 118 && bb.church[3] < 120, 'пинакль церкви: ' + bb.church[3]);
@@ -914,7 +918,7 @@ test('места городка формами, этап 1а: крест, дом
   near(bb.gates[3], 55.8, 0.1, 'шары на пилонах:'); eq(vs(M.gates, (x, y, z) => Math.abs(x) < 10 && y > 1 && y < 38 && Math.abs(z) < 2.5), 0, 'врата закрыты:');
   near(bb.fountain[3], 30.6, 0.1, 'ангел — без головы, шея сколом:'); ok(vs(M.fountain, (x, y, z) => Math.abs(Math.hypot(x, z + 16) - 20) < 0.01) > 30, 'чаша фонтана не в двадцать');
   // краски: тёплого в этих местах нет; киноварь — только там, где она в рисунке
-  for (const [id, m] of Object.entries(M)) { ok(!m.a.some((v, k) => k % 4 === 1 && v === C.CANDLE), id + ': свеча'); eq(m.a.some((v, k) => k % 4 === 1 && v === C.CINNABAR), ['church', 'theater', 'fountain'].includes(id), id + ', киноварь:'); }
+  for (const [id, m] of Object.entries(M)) { ok(!m.a.some((v, k) => k % 4 === 1 && v === C.CANDLE), id + ': свеча'); eq(m.a.some((v, k) => k % 4 === 1 && v === C.CINNABAR), ['wake_house', 'church', 'theater', 'fountain'].includes(id), id + ', киноварь:'); }
   // поляны выросших форм не налезают друг на друга (театр и радио разведены); Старец сидит внутри палатки
   const rect = id => { const [, , k, [dx, dy], , c] = B[id], l = W.locations.find(q => q.id === id), gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy; return c ? [gx + c[0] * k, gx + c[1] * k, gy + c[2] * k, gy + c[3] * k] : null; };
   const ids = Object.keys(B).filter(id => B[id][5]);
@@ -991,7 +995,7 @@ test('места городка формами, этап 1б: дальний к�
   const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js'), pg = read('../proto3d/page.html');
   eq((rn.match(/if \(inHole\(vW\.xz\)\) discard;/g) || []).length, 2, 'проём в земле и в её тени:'); ok(/terrainD: program\(gl, TERRAIN_VS, TERRAIN_DEPTH_FS\)/.test(rn) && /const hOn = R\.holesOn !== false;/.test(rn), 'тень земли без проёмов или проёмы при карточках');
   ok(/if \(code > 0\.02 && code < 0\.1\) \{/.test(rn) && C.GROUND === 0.05, 'грань-земля не красится как земля');
-  ok(/function footY\(x, y\) \{\s*if \(!S\.vol\) return groundY\(x, y\);/.test(mn) && /const h0 = footY\(S\.x, S\.y\);/.test(mn) && /const want = footY\(S\.x, S\.y\) \+ EYE;/.test(mn), 'пол формы не под ногами');
+  ok(/function footY\(x, y\) \{\s*if \(!S\.vol\) return groundY\(x, y\);/.test(mn) && /const h0 = footY\(S\.x, S\.y\);/.test(mn) && /const want = footY\(S\.x, S\.y\) \+ \(S\.seated \? EYE_SIT : EYE\);/.test(mn), 'пол формы не под ногами');
   ok(/R\.setHoles\(holes\);/.test(mn) && /const isForm = T => T\.kind === 'место' && FORM_IDS\.has\(T\.id\);/.test(mn) && /flat = near\.filter\(T => T\.flat && !isForm\(T\)\)/.test(mn), 'проёмы не идут в кадр или лежачее кладётся рисунком под форму');
   ok(/tour\(\) \{[^}]*loadScene\('at:' \+ TOUR\[\(i \+ 1\) % TOUR\.length\]\)/.test(mn) && /e\.code === 'Digit8'\) ACT\.tour\(\)/.test(mn) && /id="p3bTour"[^>]*>обход</.test(pg), 'обхода нет');
   const tour = JSON.parse(mn.match(/const TOUR = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
@@ -1041,14 +1045,15 @@ test('места городка формами, этап 1в: трасса на 
 // сборщик это тогда пропускает. SPLIT — у кого живое вынуто из формы; OVER — у кого живое ложится поверх
 const LIVE_SPLIT = ['ruins', 'library', 'terminal', 'vending', 'theater', 'raven', 'altar', 'bus', 'exit', 'powerline', 'overpass', 'rocket', 'junkyard', 'pizzeria'];
 const LIVE_OVER = ['church', 'radio', 'fountain', 'pit', 'lake', 'riverbed', 'crypt', 'watchtower'];
-test('городок живёт: у двадцати двух мест живая часть собирается каждый кадр; неподвижная форма её не дублирует', () => {
+const LIVE_HOME = ['wake_house'];                             // дом пробуждения: дверь, ботинки, следы, свет окна — своя проверка ниже
+test('городок живёт: у двадцати двух мест и у дома пробуждения живая часть собирается каждый кадр; неподвижная форма её не дублирует', () => {
   const rows = [...MD.BUILDS, ...TWN.TOWN_BUILDS, ...TFR.FAR_BUILDS, ...ROAD_ALL], B = Object.fromEntries(rows.map(r => [r[0], r]));
-  eq(rows.filter(r => r[6] && r[6].live).map(r => r[0]).sort(), [...LIVE_SPLIT, ...LIVE_OVER].sort(), 'у кого есть живая часть:');
+  eq(rows.filter(r => r[6] && r[6].live).map(r => r[0]).sort(), [...LIVE_SPLIT, ...LIVE_OVER, ...LIVE_HOME].sort(), 'у кого есть живая часть:');
   const flat = () => Object.assign(() => 0, { tone: 0.38 }), slope = () => Object.assign((x, z) => x * 0.05 - z * 0.04, { tone: 0.38 });
   const day = { time: 'день', wind: 0.3, wx: 0.2, az: 1.5, el: 1, x: 10, z: 60 }, night = { time: 'ночь', wind: 0.05, wx: -0.02, az: null, el: 0, x: -30, z: 40 };
-  for (const id of [...LIVE_SPLIT, ...LIVE_OVER]) {
+  for (const id of [...LIVE_SPLIT, ...LIVE_OVER, ...LIVE_HOME]) {
     const [, fn, , , , , o] = B[id], full = fn(new Mesh(), flat()).count, bare = fn(new Mesh(), flat(), { live: true }).count;
-    if (LIVE_SPLIT.includes(id)) ok(bare < full, id + ': живое осталось и в неподвижной форме (' + bare + ' из ' + full + ')'); else eq(bare, full, id + ', неподвижная форма:');
+    if (!LIVE_OVER.includes(id)) ok(bare < full, id + ': живое осталось и в неподвижной форме (' + bare + ' из ' + full + ')'); else eq(bare, full, id + ', неподвижная форма:');
     for (const g of [flat(), slope()]) for (const E of [day, night]) { const mem = {}, m = new Mesh(); let most = 0;
       for (const tk of [0, 7, 20, 55, 100, 160, 200, 330, 398, 700, 1300, 3083, 60000, 60017.5]) { m.clear(); o.live(m, tk, E, g, mem); most = Math.max(most, m.count); ok(!m.p.some(v => v !== v), id + ': в живой части не число на шаге ' + tk); }
       ok(most > 0 || (id === 'church' && E.az === null), id + ': живая часть пуста'); ok(most < 1500, id + ': живая часть тяжела — ' + most + ' граней'); }
@@ -1057,7 +1062,7 @@ test('городок живёт: у двадцати двух мест жива�
   for (const id of ['overpass', 'rocket', 'bus', 'exit', 'powerline']) { const [, fn, , , , , o] = B[id], m = new Mesh(); o.live(m, 40, day, flat(), {}); eq(m.count, fn(new Mesh(), flat()).count - fn(new Mesh(), flat(), { live: true }).count, id + ', вынуто и собрано живым:'); }
   // подключено к кадру: сборщик узнаёт, что живое соберут отдельно; живая часть стоит в мере формы и знает, где идущий, ветер и солнце
   const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js');
-  ok(/place\(gx, gy, m => fn\(m, gm, \{ live: !!o\.live \}\), k\);/.test(mn) && /if \(o\.live\) figs\.push\(\{ p, yaw: 0, l, mem: \{\}, build: \(m, tk, _l, E, f\) => \{ m\.push\(\)\.scale\(k\); o\.live\(m, tk, \{ time: E\.time, wind: E\.wind, wx: E\.wx, az: E\.az, el: E\.el, sun: E\.sun, x: \(E\.ex - p\[0\]\) \/ k, z: \(E\.ez - p\[2\]\) \/ k \}, gm, f\.mem\); m\.pop\(\); \} \}\);/.test(mn), 'живые части не подключены к кадру');
+  ok(/place\(gx, gy, m => fn\(m, gm, \{ live: !!o\.live \}\), k\);/.test(mn) && /if \(o\.live\) figs\.push\(\{ p, yaw: 0, l, mem: \{\}, build: \(m, tk, _l, E, f\) => \{ m\.push\(\)\.scale\(k\); o\.live\(m, tk, \{ time: E\.time, wind: E\.wind, wx: E\.wx, az: E\.az, el: E\.el, sun: E\.sun, x: \(E\.ex - p\[0\]\) \/ k, z: \(E\.ez - p\[2\]\) \/ k, house: id === 'wake_house' \? houseNow\(\) : undefined \}, gm, f\.mem\); m\.pop\(\); \} \}\);/.test(mn), 'живые части не подключены к кадру');
   ok(/az: sk\.sun\.az, el: sk\.sun\.elev \};/.test(mn), 'живым частям не идёт место солнца');
   // пар и свет растром: у грани-земли со своим светом контура нет — и сосед линии не даёт
   ok(/vAtt\.w > 0\.001 \? 0\.0 : 1\.0\);/.test(rn) && /if \(abs\(sn\.b - s\.b\) > 0\.002 && sn\.a > 0\.5\) \{/.test(rn), 'у тающего пара остаётся рамка');
@@ -1169,6 +1174,143 @@ test('лист пробы: название первым, без своих <htm
   ok(!/border-radius:\s*[1-9]/.test(mark), 'скруглений нет (канон)');
   ok(/System\.import\("proto3d\/main"\)|proto3d/.test(h), 'вход — проба, не игра');
   for (const id of ['p3bPhase', 'p3bMode', 'p3bVol', 'p3bScene', 'p3bFine', 'p3bWho', 'p3bLook']) ok(mark.includes('id="' + id + '"'), 'нет кнопки ' + id);
+});
+
+// ── ДОМ ПРОБУЖДЕНИЯ ИЗНУТРИ (слово автора 12.12: «проработай подробно комнату пробуждения, дверь, пасхалки и связь
+// с концепциями»; разбор — weave/WAKE_ROOM_2026-12-12.md) ──
+const houseFree = open => { const bl = [...WH.HOUSE_BLOCKERS, ...(open ? [] : [WH.DOOR_BLOCK])];
+  return (x, z) => !bl.some(b => (b.length === 3 ? Math.hypot(x - b[0], z - b[1]) < b[2] : x > b[0] && x < b[1] && z > b[2] && z < b[3])); };
+// куда дойдёшь от точки: клетки в полшага, дом и улица перед ним
+const houseReach = (open, from) => { const free = houseFree(open), key = (i, j) => i + ',' + j, cell = v => Math.round(v * 2), seen = new Set([key(cell(from[0]), cell(from[1]))]), q = [[cell(from[0]), cell(from[1])]];
+  while (q.length) { const [i, j] = q.pop(); for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj, k = key(a, b); if (seen.has(k) || Math.abs(a) > 44 || b < -64 || b > 20 || !free(a / 2, b / 2)) continue; seen.add(k); q.push([a, b]); } }
+  return (x, z) => seen.has(key(cell(x), cell(z))); };
+const homeLive = (H, tk = 500) => { const m = new Mesh(); WH.liveWakeHouse(m, tk, { house: H }); return m; };
+
+test('дом пробуждения — настоящий изнутри: стены с проёмами, свой пол, упоры; на улицу — только через дверь', () => {
+  const { HS } = WH, row = TWN.TOWN_BUILDS.find(r => r[0] === 'wake_house'), [, fn, k, sh, bl, clear, o] = row;
+  ok(fn === WH.buildWakeHouse && k === 2 && bl === WH.HOUSE_BLOCKERS && o.floor === WH.houseFloor && o.live === WH.liveWakeHouse && o.holes.length === 1 && sh[0] === 0 && sh[1] === 0, 'дом стоит не своей строкой');
+  const m = fn(new Mesh(), () => 0, { live: true }), full = fn(new Mesh(), () => 0);
+  ok(m.count > 2400 && m.count < 5000, 'граней в доме: ' + m.count); ok(full.count > m.count, 'без живой части дверь и ботинки не стоят в форме'); ok(!m.p.some(v => v !== v), 'в форме дома не число');
+  const vs = f => { let n = 0; for (let i = 0; i < m.p.length; i += 3) if (f(m.p[i], m.p[i + 1], m.p[i + 2])) n++; return n; };
+  // проёмы настоящие: в створе двери пусто (створка — живая часть); в окне комнаты — только переплёт
+  eq(vs((x, y, z) => z > -1.01 && z < 0.21 && Math.abs(x) < 3.9 && y > 1 && y < 13.8), 0, 'в створе двери стоит стена:');
+  eq(vs((x, y, z) => z > -30.01 && z < -28.99 && x > -6.9 && x < -0.1 && y > 7.1 && y < 13.9 && Math.abs(x + 3.5) > 0.16 && Math.abs(y - 10.5) > 0.16), 0, 'в окне комнаты стоит стена:');
+  for (const [x0, x1] of HS.WIN_S) eq(vs((x, y, z) => z > -0.99 && z < -0.01 && x > x0 + 0.1 && x < x1 - 0.1 && y > 7.1 && y < 13.9 && Math.abs(x - (x0 + x1) / 2) > 0.16 && Math.abs(y - 10.5) > 0.16 && Math.abs(z + 0.5) > 0.13), 0, 'в окне фасада стоит стена:');
+  // где дом, где улица; пол свой, вровень с порогом
+  ok(WH.houseInside(HS.SEAT.x, HS.SEAT.z) && WH.houseInside(0, -0.5) && !WH.houseInside(0, 3) && !WH.houseInside(0, -31) && !WH.houseInside(19, -10), 'где дом — определено неверно');
+  eq([WH.houseFloor(0, -15), WH.houseFloor(0, 1), WH.houseFloor(0, 10), WH.houseFloor(30, -10)], [HS.FL, HS.FL, undefined, undefined], 'пол дома:');
+  // упоры: проснувшийся не в упоре; на улицу — через дверь, и только когда открыта; до каждой вещи можно дойти
+  const free = houseFree(false), shut = houseReach(false, [HS.SEAT.x, HS.SEAT.z]), open = houseReach(true, [HS.SEAT.x, HS.SEAT.z]);
+  ok(free(HS.SEAT.x, HS.SEAT.z), 'место пробуждения — в упоре'); ok(!shut(0, 6) && open(0, 6), 'на улицу: при закрытой двери ' + shut(0, 6) + ', при открытой ' + open(0, 6));
+  ok(shut(0, -5) && shut(-2.5, -12), 'в сени из комнаты не пройти');
+  ok(!free((HS.BED2.x0 + HS.BED2.x1) / 2, -22) && !free((HS.STOVE.x0 + HS.STOVE.x1) / 2, (HS.STOVE.z0 + HS.STOVE.z1) / 2) && !free(HS.STOOL.x, HS.STOOL.z), 'сквозь кровать, печь или табурет можно пройти');
+  for (const t of WH.HOUSE_TARGETS) { let near = false; for (let dx = -t.r - 2; dx <= t.r + 2 && !near; dx += 0.5) for (let dz = -t.r - 2; dz <= t.r + 2; dz += 0.5) if (Math.hypot(dx, dz) <= t.r + 2 && shut(t.x + dx, t.z + dz)) { near = true; break; } ok(near, t.id + ': к вещи не подойти'); }
+  // две кровати, пара крючков — и одни ботинки (канон: «вторая кровать… не объясняется никогда»)
+  ok(HS.BED.x1 < HS.STOOL.x && HS.STOOL.x < HS.BED2.x0 && HS.WIN_N[0] <= HS.STOOL.x && HS.STOOL.x <= HS.WIN_N[1], 'табурет с журналом — не между кроватями под окном');
+});
+
+test('вещи дома — вещи игры: имена и слова осмотра оттуда; над ручкой двери — её печать; дверь открывается на улицу', () => {
+  const T = GHOUSE.THINGS, mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html');
+  eq(WH.HOUSE_TARGETS.map(t => t.id).sort(), T.map(t => t.id).sort(), 'вещи дома:');
+  ok(/const th = HOUSE_THINGS\.find\(q => q\.id === t\.id\);/.test(mn) && /name: th\.name, get look\(\) \{ houseThings\(!W\.skyAt\(S\.phase\)\.sun\); return th\.look; \}/.test(mn) && /stamp: th\.stamp \|\| null/.test(mn), 'слова осмотра — не из игры');
+  const door = T.find(t => t.id === 'h_door');
+  eq(WH.DOOR_WORDS, door.stamp.toUpperCase(), 'надпись над ручкой:');
+  let cells = 0; for (const ch of WH.DOOR_WORDS) { if (ch === ' ') continue; const G = WH.DOOR_GLYPHS[ch]; ok(G && G.length === 5 && G.every(r => r.length === G[0].length), 'нет буквы «' + ch + '»'); cells += G.join('').split('#').length - 1; }
+  const shut = homeLive({ door: 0, slit: 0 }), wide = homeLive({ door: 1, slit: 0 }), bb = bounds(shut), bw = bounds(wide);
+  ok(bb[0] > -4.05 && bb[1] < 4.05 && bb[4] > -1.1 && bb[5] < 0.1, 'закрытая дверь не в своём проёме: ' + bb.map(v => +v.toFixed(2)));
+  ok(bw[5] > 6.5 && bw[4] > -1 && bw[0] > -6.3, 'открытая дверь не ушла на улицу: ' + bw.map(v => +v.toFixed(2)));
+  let n = 0; for (let i = 0; i < shut.p.length; i += 3) if (Math.abs(shut.p[i + 2] + 0.725) < 0.004 && shut.p[i + 1] > 8.5 && shut.p[i + 1] < 9.5) n++;
+  eq(n, cells * 4, 'точек надписи на двери:');
+  // ботинки — пока не обулся; печать — на карточке осмотра, киноварью; дело двери — клавишей и кнопкой
+  ok(homeLive({ door: 0, slit: 0, boots: true }).count > shut.count + 60, 'ботинок у порога нет');
+  ok(/id="p3lookStamp"/.test(pg) && /--cinnabar: #C23B2B/.test(pg) && /st\.textContent = S\.focus\.stamp \|\| ''; st\.hidden = !S\.focus\.stamp;/.test(mn), 'печати двери нет на карточке');
+  ok(/id="p3bUse"/.test(pg) && /use\(\) \{ if \(S\.focus && S\.focus\.use === 'door'\) \{ HST\.want = HST\.door > 0\.5 \? 0 : 1;/.test(mn) && /e\.code === 'KeyF'\) ACT\.use\(\)/.test(mn), 'двери нет дела');
+  ok(/on: \(\) => HST\.door < 0\.6, door: true \}\);/.test(mn) && /if \(b\.door && x > b\.x0 && x < b\.x1 && y > b\.y0 && y < b\.y1\) \{ HST\.want = 1; return true; \}/.test(mn), 'дверь заперта');
+  ok(/if \(was && !HST\.inside && hz > 0\) \{ HST\.boots = false; HST\.shod = true; \}/.test(mn), 'вышел — и не обулся');
+  ok(/if \(!!T\.room !== HST\.inside \|\| \(T\.shown && !T\.shown\(\)\)\) continue;/.test(mn), 'вещи дома видны сквозь стену');
+  // свет: тёплое пятно одно — огонёк у сердца, и только в доме; окно и щель двери — не тёплые
+  ok(WH.houseLights(true, 1).concat(WH.houseLights(false, 0)).every(L => L.warm === false), 'в доме второй тёплый свет');
+  ok(/HST\.heart = \{[^}]*warm: true[^}]*indoor: true, heart: true \}/.test(mn) && /HST\.heart\.k = on \* /.test(mn), 'огонёк у сердца светит не только в доме');
+});
+
+test('пробуждение — по расписанию игры: веки четыре раза, кадр собирается блоками, шатание затихает; первое — 24 секунды, дальше — 9', () => {
+  const { WAKE } = WH, mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js');
+  eq(WAKE.FIRST * 60, GWAKE.LEN, 'первое пробуждение, шагов:'); eq(WAKE.OPEN.map(f => Math.round(f * GWAKE.LEN)), GWAKE.OPEN, 'веки открываются:');
+  near(WAKE.BUILD, GWAKE.BUILT / GWAKE.LEN, 0.02, 'кадр собран к доле:'); eq(WAKE.BLOCKS[0], GWAKE.blockAt(0), 'первый блок:'); eq(WAKE.BLOCKS[WAKE.BLOCKS.length - 1], 1, 'последний блок:');
+  ok(WAKE.AGAIN === 9 && WAKE.AGAIN < WAKE.FIRST, 'короткое пробуждение');
+  // веки: закрыты до первого открытия; каждое открытие шире прежнего; между ними снова смыкаются; после четвёртого — открыты
+  eq([WH.wakeLid(0), WH.wakeLid(WAKE.OPEN[0] - 0.001), WH.wakeLid(0.9), WH.wakeLid(1)], [1, 1, 0, 0], 'веки:');
+  let wide = 0; WAKE.OPEN.forEach((o, i) => { const l = WH.wakeLid(o + 0.031); near(l, 1 - WAKE.WIDE[i], 0.001, 'веко на открытии ' + i + ':'); ok(1 - l > wide, 'открытие ' + i + ' не шире прежнего'); wide = 1 - l;
+    if (i < 3) near(WH.wakeLid(o + WAKE.HOLD[i] + 0.04), 1, 0.001, 'веко после открытия ' + i + ':'); });
+  for (let u = 0; u <= 1.0001; u += 0.002) { const l = WH.wakeLid(u); ok(l >= 0 && l <= 1, 'веко вне меры на ' + u); }
+  // блоки: от крупных к мелким; на открытии век кадр на миг дробится снова; в конце — точка в точку
+  eq(WH.wakeBlocks(0), { coarse: 16, fine: 8, scan: 0 }, 'начало сборки:'); eq(WH.wakeBlocks(1), { coarse: 1, fine: 1, scan: 1 }, 'конец:');
+  let prev = 99; for (let u = 0; u < WAKE.BUILD; u += 0.01) { const b = WH.wakeBlocks(u); ok(b.coarse <= prev && b.fine < b.coarse && b.scan >= 0 && b.scan <= 1, 'сборка пошла вспять на ' + u.toFixed(2)); prev = b.coarse; }
+  for (const o of WAKE.OPEN.filter(q => q > WAKE.BUILD)) { ok(WH.wakeBlocks(o + 0.005).coarse > 1, 'на открытии век кадр не дробится'); eq(WH.wakeBlocks(o + 0.03).coarse, 1, 'после открытия кадр не собран:'); }
+  // шатание: не больше трёх градусов, к концу — ноль
+  let top = 0; for (let u = 0; u < 1; u += 0.01) for (let sec = 0; sec < 24; sec += 0.37) top = Math.max(top, Math.abs(WH.wakeSway(u, sec)));
+  ok(top > 0.03 && top <= 0.0524, 'шатание, радиан: ' + top); eq(WH.wakeSway(1, 5), 0, 'шатание в конце:'); ok(Math.abs(WH.wakeSway(0.9, 0.83)) < Math.abs(WH.wakeSway(0.1, 0.83)) / 20, 'шатание не затихает');
+  // в кадре: сидя на краю кровати (глаз ниже); первое — целиком, дальше — короче и можно проснуться сразу; «меньше движения» — без шатания
+  ok(/const EYE_SIT = 17;/.test(mn) && /S\.wake = \{ t: 0, len: HST\.first \? WAKE\.FIRST : WAKE\.AGAIN, first: HST\.first \};/.test(mn), 'пробуждение не по расписанию');
+  ok(/function wakeSkip\(\) \{ if \(S\.wake && !S\.wake\.first\) S\.wake\.t = Math\.max\(S\.wake\.t, S\.wake\.len - 0\.5\); \}/.test(mn), 'первое пробуждение можно пропустить, или короткое — нельзя');
+  ok(/const roll = S\.wake && !CALM \? wakeSway\(wu, S\.wake\.t\) : 0;/.test(mn) && /prefers-reduced-motion: reduce/.test(mn), '«меньше движения» не снимает шатание');
+  ok(/uniform vec4 uWake;/.test(rn) && /if \(uWake\.x > 0\.001\)/.test(rn) && /gl\.uniform4fv\(pp\.u\.uWake, F\.wake \|\| \[0, 1, 1, 1\]\);/.test(rn), 'веки и блоки не дошли до оттиска');
+  ok(/scene: sceneOf\(Q\.get\('scene'\)\) \? Q\.get\('scene'\) : 'wake',/.test(mn) && /wake: \{ name: 'дом',[^\n]*wake: true \},\n  fire:/.test(mn), 'вход в мир — не в доме');
+});
+
+test('следы в пыли: старая цепочка — от своей кровати к двери; шаг кладёт след, левый за правым; босой в доме, обутый с улицы', () => {
+  const { HS, DUST } = WH, old = WH.oldTrail(), free = houseFree(true), mn = read('../proto3d/main.js');
+  ok(old.length >= 7 && old.length <= 14, 'следов в старой цепочке: ' + old.length);
+  ok(Math.hypot(old[0][0] - HS.SEAT.x, old[0][1] - HS.SEAT.z) < 3.2, 'цепочка начинается не у кровати'); ok(Math.hypot(old[old.length - 1][0], old[old.length - 1][1] + 1) < 3.6, 'цепочка кончается не у двери');
+  old.forEach((q, i) => { ok(q.length === 6 && q.every(Number.isFinite), 'след ' + i + ' записан не так'); ok(WH.houseInside(q[0], q[1]) && free(q[0], q[1]), 'след ' + i + ' — в стене или за домом');
+    eq([q[4], q[5]], [0, 1], 'след ' + i + ' (обут, старый):'); if (i) { ok(q[3] !== old[i - 1][3], 'два следа одной ноги подряд'); const d = Math.hypot(q[0] - old[i - 1][0], q[1] - old[i - 1][1]); ok(d > 1.2 && d < 4.2, 'шаг в цепочке: ' + d.toFixed(2)); } });
+  ok(!old.some(q => q[0] > HS.BED2.x0 - 1 && q[1] < HS.BED2.z1 + 1), 'старая цепочка подходит ко второй кровати');
+  // шаг: прошёл DUST.STEP — лёг след; ноги чередуются; за домом следов нет; пыль помнит не больше DUST.MAX
+  const dust = [], mem = {}; let put = 0;
+  for (let t = 0; t <= 1; t += 0.01) if (WH.dustStep(dust, mem, -9 + 6 * t, -20 + 8 * t, false)) put++;
+  near(put, 10 / DUST.STEP, 1.01, 'следов на десяти точках пути:'); ok(dust.every((q, i) => q[4] === 0 && q[5] === 0 && (!i || q[3] !== dust[i - 1][3])), 'свежие следы — не босые или одной ногой');
+  near(dust[1][2], Math.atan2(6, -8), 0.01, 'куда смотрит след:');
+  const n0 = dust.length; for (let t = 0; t <= 1; t += 0.01) WH.dustStep(dust, mem, -3 + 3 * t, -12 + 6 * t, true); ok(dust.length > n0 && dust.slice(n0).every(q => q[4] === 1), 'вошёл обутым — след не от ботинка');
+  ok(!WH.dustStep(dust, mem, 0, 5, true) && mem.x === undefined, 'след на улице');
+  for (let i = 0; i < 2000; i++) WH.dustStep(dust, mem, -8 + (i % 2) * 5, -14, false); ok(dust.length === DUST.MAX, 'пыль помнит больше меры: ' + dust.length);
+  // след рисуется стопой: босой — пятка, подушечка, свод и пять пальцев; старый — три пальца; обутый — подошва и каблук
+  const cnt = p => homeLive({ door: 0, dust: [p], near: true }).count - homeLive({ door: 0, dust: [], near: true }).count;
+  eq([cnt([0, -10, 0, 1, 0, 0]), cnt([0, -10, 0, 0, 0, 1]), cnt([0, -10, 0, 1, 1, 0])], [8 + 6 + 2 + 5 * 3, 8 + 6 + 2 + 3 * 3, 8 + 6], 'граней в следе (босой, старый, обутый):');
+  eq(homeLive({ door: 0, dust: old, near: false }).count, homeLive({ door: 0, dust: [], near: true }).count, 'издали следы собираются:');
+  // память — у браузера, под своим ключом; в первый раз в пыли уже есть цепочка
+  ok(DUST.KEY === 'ardet_p3_dust' && /try \{ const raw = localStorage\.getItem\(DUST\.KEY\)/.test(mn) && /if \(!dustKept\) HST\.dust = oldTrail\(\);/.test(mn) && /const saveDust = \(\) => \{ try \{ localStorage\.setItem\(DUST\.KEY, JSON\.stringify\(\{ prints: HST\.dust, woke: !HST\.first \}\)\); \} catch \(e\) \{\} \};/.test(mn), 'следы не помнятся');
+  ok(/if \(HST\.dirty && \(S\.t - HST\.saved > 2 \|\| !HST\.inside\)\) \{ HST\.saved = S\.t; HST\.dirty = false; saveDust\(\); \}/.test(mn) && /addEventListener\('pagehide', \(\) => \{ if \(HST\.dirty\) saveDust\(\); \}\);/.test(mn) && /HST\.first = !d\.woke;/.test(mn), 'последний шаг не запоминается, или первое пробуждение не помнится отдельно от следов');
+});
+
+test('свет окна: луна игры — на северо-востоке, на 45°; квадрат с тенью переплёта ложится к своей кровати, до второй не достаёт; пыль в луче поднимается', () => {
+  const { HS, ROOM_MOON: D } = WH, sh = GSKY.shadowAt(0.7);
+  ok(sh.from === 'луна' && sh.dx < 0 && sh.dy > 0, 'луна игры — не на северо-востоке'); near(Math.atan2(D[0], -D[2]), Math.PI / 4, 0.01, 'луна комнаты, от севера к востоку:'); near(Math.asin(D[1]), Math.PI / 4, 0.01, 'луна комнаты, над землёй:');
+  // до внутренней грани стены: четыре стекла, между ними тень переплёта; стена в единицу толщиной режет край
+  const panes = WH.windowPanes(D); eq(panes.length, 4, 'стёкол света:');
+  ok(panes.every(q => q[0] >= HS.WIN_N[0] && q[1] <= HS.WIN_N[1] && q[2] >= HS.WIN_Y[0] && q[3] <= HS.WIN_Y[1] && q[1] - q[0] > 1.5 && q[3] - q[2] > 1.5), 'стёкла вне проёма');
+  near(panes[2][0] - panes[0][1], 0.3, 0.01, 'тень переплёта, ширина:'); ok(panes[3][1] < HS.WIN_N[1] - 0.5 && panes[3][3] < HS.WIN_Y[1] - 0.5, 'толщина стены света не режет');
+  eq(WH.windowPanes([0, 0.9, 0.44]), [], 'свет с юга в северное окно:'); eq(WH.windowPanes(null), [], 'без светила:');
+  // где лёг: на полу у кровати — рядом с проснувшимся, на простыне, на журнале; всё — в комнате; вторая кровать — в темноте
+  const lit = WH.moonPanes(D), F = HS.FL, at = y => lit.filter(p => p.every(v => Math.abs(v[1] - y) < 0.011));
+  ok(lit.length >= 8 && lit.every(p => p.length >= 3 && p.every(v => v.every(Number.isFinite) && v[0] > -17 && v[0] < 17 && v[2] > -29.01 && v[2] < -1)), 'свет вышел из комнаты');
+  ok(Math.max(...lit.flat().map(v => v[0])) < HS.STOOL.x + 1.6, 'свет ушёл за табурет — ко второй кровати');
+  ok(at(F + 0.04).length >= 2 && at(F + 0.04).flat().some(v => Math.hypot(v[0] - HS.SEAT.x, v[2] - HS.SEAT.z) < 2.5), 'квадрат — не у ног проснувшегося');
+  ok(at(F + 3.44).length >= 1 && at(F + 3.44).flat().every(v => v[0] < HS.BED.x1 && v[2] > HS.BED.z0), 'на простыне света нет'); ok(at(F + 3.83).length >= 1, 'на журнале света нет');
+  { const ts = 3.3 / D[1], sx0 = HS.STOOL.x - 1.5 - D[0] * ts, sx1 = sx0 + 3, sz0 = HS.STOOL.z - 1.5 - D[2] * ts, sz1 = sz0 + 3;   // тень табурета — в квадрате её нет
+    for (const p of at(F + 0.04)) { const c = [0, 2].map(k => p.reduce((a, v) => a + v[k], 0) / p.length); ok(!(c[0] > sx0 + 0.01 && c[0] < sx1 - 0.01 && c[1] > sz0 + 0.01 && c[1] < sz1 - 0.01), 'свет лежит в тени табурета'); } }
+  ok(WH.moonPanes([0.55, 0.78, -0.28]).length >= 4 && Math.max(...WH.moonPanes([0.55, 0.78, -0.28]).flat().map(v => v[0])) < HS.BED2.x0, 'луна неба пробы: света нет или он на второй кровати');
+  // свет сейчас: полная луна — сплошным, днём — слабее, в сумерках — нет
+  const full = WH.houseBeam(true, 1), day = WH.houseBeam(false, 0);
+  ok(full.dir === D && full.a >= 0.85 && day.a < 0.5 && day.a > 0.2 && WH.houseBeam(true, 0.2) === null && WH.houseBeam(true, 1, [0.55, 0.78, -0.28]).dir[1] === 0.78, 'свет окна по суткам');
+  // пыль: четырнадцать; каждая — в луче; поднимается
+  eq(WH.MOTES, 14, 'пылинок:'); const x0 = panes[0][0], x1 = panes[3][1], y0 = panes[0][2], y1 = panes[3][3]; let seen = 0, up = 0, down = 0;
+  for (let k = 0; k < WH.MOTES; k++) { let prev = null; for (let tk = 0; tk < 6000; tk += 30) { const q = WH.motePoint(D, tk, k); if (!q) { prev = null; continue; } seen++;
+    const w = (q[2] + 29) / -D[2], xw = q[0] + D[0] * w, yw = q[1] + D[1] * w; ok(xw > x0 - 0.01 && xw < x1 + 0.01 && yw > y0 - 0.01 && yw < y1 + 0.01 && q[1] > F, 'пылинка ' + k + ' вне луча');
+    if (prev && Math.abs(q[1] - prev[1]) < 0.4) { if (q[1] > prev[1]) up++; else down++; } prev = q; } }
+  ok(seen > 600 && up > 300 && down === 0, 'пыль не поднимается: вверх ' + up + ', вниз ' + down + ', видно ' + seen); ok(WH.beamMotes(D, 500).length <= WH.MOTES && WH.beamMotes(D, 500).length >= 3, 'пылинок в кадре: ' + WH.beamMotes(D, 500).length);
+  // в кадре: свет и пыль — живой частью; издали — нет
+  const base = homeLive({ door: 0, near: true }).count; ok(homeLive({ door: 0, near: true, beam: full }).count > base + lit.length && homeLive({ door: 0, near: false, beam: full }).count === base, 'свет окна не собирается или собирается издали');
+  ok(homeLive({ door: 0, near: true, slit: 0.42 }).count > homeLive({ door: 0, near: true, slit: 0.05 }).count, 'полосы из-под двери нет');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

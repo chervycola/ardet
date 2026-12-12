@@ -438,6 +438,7 @@ uniform sampler2D uNoise;
 uniform vec2 uRes, uTan;
 uniform mat3 uCamRot;
 uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uDisc, uEdges, uStars, uFireZ, uIdZ;
+uniform vec4 uWake;                                          // пробуждение: веки (1 — закрыты), клетка ниже строки развёртки, клетка выше, строка (0…1 сверху)
 uniform vec3 uSunDir;
 uniform int uMode;
 out vec4 o;
@@ -461,9 +462,14 @@ float lumOf(vec4 s) { if (s.b > 0.0015) return s.r; return s.g > 0.9 ? s.r * 0.7
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   ivec2 mx = ivec2(uRes) - 1;
+  // пробуждение: кадр собирается заново блоками — ниже строки развёртки крупнее, выше уже мельче
+  if (uWake.y > 1.5 || uWake.z > 1.5) {
+    float B = (1.0 - gl_FragCoord.y / uRes.y) < uWake.w ? uWake.z : uWake.y;
+    if (B > 1.5) p = clamp(ivec2(floor(gl_FragCoord.xy / B) * B + B * 0.5), ivec2(0), mx);
+  }
   vec4 s = texelFetch(uScene, p, 0);
   float d = texelFetch(uDepth, p, 0).r;
-  vec2 ndc = (gl_FragCoord.xy / uRes) * 2.0 - 1.0;
+  vec2 ndc = ((vec2(p) + 0.5) / uRes) * 2.0 - 1.0;
   vec3 dir = normalize(uCamRot * vec3(ndc.x * uTan.x, ndc.y * uTan.y, 1.0));
   vec3 q = dirQ(dir);
   float th = uMode == 0 ? texelFetch(uNoise, p & 63, 0).r : texelFetch(uNoise, ivec2(mod(floor(q.xy), 64.0)), 0).r;
@@ -528,6 +534,8 @@ void main() {
   else if (code > 0.1) col = NIGHT;
   else if (uMode == 2) col = mix(NIGHT, BONE, clamp(lum, 0.0, 1.0));
   else col = lum > th ? BONE : NIGHT;
+  // веки: ночь сверху и снизу, краем по дуге
+  if (uWake.x > 0.001) { vec2 nd = (gl_FragCoord.xy / uRes) * 2.0 - 1.0; if (abs(nd.y) > (1.0 - uWake.x) * (1.0 - 0.2 * nd.x * nd.x)) col = NIGHT; }
   o = vec4(col, 1.0);
 }`;
 
@@ -837,6 +845,7 @@ export function createRenderer(canvas) {
     gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform1f(pp.u.uIdZ, F.idZ ?? 900); gl.uniform1f(pp.u.uDisc, F.disc); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars);
     gl.uniform3fv(pp.u.uSunDir, F.sunDir);
     gl.uniform1i(pp.u.uMode, F.mode);
+    gl.uniform4fv(pp.u.uWake, F.wake || [0, 1, 1, 1]);
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
