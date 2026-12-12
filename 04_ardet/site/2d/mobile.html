@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 969 951. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 969 951. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 970 217. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 970 217. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -919,7 +919,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='7796cfe · 2026-12-12';console.log('[оттиск]', '7796cfe · 2026-12-12');
+<script>window.ARDET_BUILD='3d78c53 · 2026-12-12';console.log('[оттиск]', '3d78c53 · 2026-12-12');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_MOBILE=1;window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -9166,30 +9166,32 @@ System.register("sprites/arch/kit", [], function (exports_38, context_38) {
     // план в k раз крупнее: те же шаги, углы — по масштабу; фактура материала остаётся в точку
     function replay(log, w, h, k, ox, oy) {
         const X = v => Math.round((v + ox) * k) - Math.round(ox * k), Y = v => Math.round((v + oy) * k) - Math.round(oy * k);
-        const Q = rawPlan(X(w), Y(h));
+        const Q = rawPlan(X(w), Y(h)), out = [];
+        const put = (op, ...a) => { out.push([op, a]); Q[op](...a); }; // шаги крупного плана записаны так же, как у исходного (P.log)
         for (const [op, a] of log) {
             if (op === 'box' || op === 'cut' || op === 'clear') {
                 const x = Math.round(a[0]), y = Math.round(a[1]), x0 = X(x), y0 = Y(y);
-                Q[op](x0, y0, Math.max(1, X(x + a[2]) - x0), Math.max(1, Y(y + a[3]) - y0), ...a.slice(4));
+                put(op, x0, y0, Math.max(1, X(x + a[2]) - x0), Math.max(1, Y(y + a[3]) - y0), ...a.slice(4));
             }
             else if (op === 'wedge') {
                 const [cx, yT, yB, wT, wB, mat] = a;
-                Q.wedge(X(cx), Y(yT), Y(yB + 1) - 1, wT * k, wB * k, mat);
+                put('wedge', X(cx), Y(yT), Y(yB + 1) - 1, wT * k, wB * k, mat);
             }
             else if (op === 'trap') {
                 const [xl0, xr0, xl1, xr1, yT, yB, mat, form] = a;
-                Q.trap(X(xl0), X(xr0 + 1) - 1, X(xl1), X(xr1 + 1) - 1, Y(yT), Y(yB + 1) - 1, mat, form);
+                put('trap', X(xl0), X(xr0 + 1) - 1, X(xl1), X(xr1 + 1) - 1, Y(yT), Y(yB + 1) - 1, mat, form);
             }
             else if (op === 'round') {
                 const [cx, yT, yB, ww, mat] = a;
-                Q.round(X(cx), Y(yT), Y(yB + 1) - 1, ww * k, mat);
+                put('round', X(cx), Y(yT), Y(yB + 1) - 1, ww * k, mat);
             }
             else if (op === 'poly')
-                Q.poly(a[0].map(([x, y]) => [X(x), Y(y)]), a[1], a[2]);
+                put('poly', a[0].map(([x, y]) => [X(x), Y(y)]), a[1], a[2]);
             else if (op === 'shade')
-                Q.shade(...a);
+                put('shade', ...a);
         }
         Q.k = k;
+        Q.log = out; // шаги — для пробы в объёме (proto3d/archvol.js): объём строится по ним
         return Q;
     }
     function rawPlan(w, h) {
