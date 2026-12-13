@@ -1265,30 +1265,12 @@ test('пробуждение — по расписанию игры: веки ч
   ok(/scene: sceneOf\(Q\.get\('scene'\)\) \? Q\.get\('scene'\) : 'wake',/.test(mn) && /wake: \{ name: 'дом',[^\n]*wake: true \},\n  fire:/.test(mn), 'вход в мир — не в доме');
 });
 
-test('следы в пыли: старая цепочка — от своей кровати к двери; шаг кладёт след, левый за правым; босой в доме, обутый с улицы', () => {
-  const { HS, DUST } = WH, old = WH.oldTrail(), free = houseFree(true), mn = read('../proto3d/main.js');
-  ok(old.length >= 7 && old.length <= 14, 'следов в старой цепочке: ' + old.length);
-  ok(Math.hypot(old[0][0] - HS.SEAT.x, old[0][1] - HS.SEAT.z) < 3.2, 'цепочка начинается не у кровати'); ok(Math.hypot(old[old.length - 1][0], old[old.length - 1][1] + 1) < 3.6, 'цепочка кончается не у двери');
-  old.forEach((q, i) => { ok(q.length === 6 && q.every(Number.isFinite), 'след ' + i + ' записан не так'); ok(WH.houseInside(q[0], q[1]) && free(q[0], q[1]), 'след ' + i + ' — в стене или за домом');
-    eq([q[4], q[5]], [0, 1], 'след ' + i + ' (обут, старый):'); if (i) { ok(q[3] !== old[i - 1][3], 'два следа одной ноги подряд'); const d = Math.hypot(q[0] - old[i - 1][0], q[1] - old[i - 1][1]); ok(d > 1.2 && d < 4.2, 'шаг в цепочке: ' + d.toFixed(2)); } });
-  ok(!old.some(q => q[0] > HS.BED2.x0 - 1 && q[1] < HS.BED2.z1 + 1), 'старая цепочка подходит ко второй кровати');
-  // шаг: прошёл DUST.STEP — лёг след; ноги чередуются; за домом следов нет; пыль помнит не больше DUST.MAX
-  const dust = [], mem = {}; let put = 0;
-  for (let t = 0; t <= 1; t += 0.01) if (WH.dustStep(dust, mem, -9 + 6 * t, -20 + 8 * t, false)) put++;
-  near(put, 10 / DUST.STEP, 1.01, 'следов на десяти точках пути:'); ok(dust.every((q, i) => q[4] === 0 && q[5] === 0 && (!i || q[3] !== dust[i - 1][3])), 'свежие следы — не босые или одной ногой');
-  near(dust[1][2], Math.atan2(6, -8), 0.01, 'куда смотрит след:');
-  const n0 = dust.length; for (let t = 0; t <= 1; t += 0.01) WH.dustStep(dust, mem, -3 + 3 * t, -12 + 6 * t, true); ok(dust.length > n0 && dust.slice(n0).every(q => q[4] === 1), 'вошёл обутым — след не от ботинка');
-  ok(!WH.dustStep(dust, mem, 0, 5, true) && mem.x === undefined, 'след на улице');
-  for (let i = 0; i < 2000; i++) WH.dustStep(dust, mem, -8 + (i % 2) * 5, -14, false); ok(dust.length === DUST.MAX, 'пыль помнит больше меры: ' + dust.length);
-  // след рисуется стопой: босой — пятка, подушечка, свод и пять пальцев; старый — три пальца; обутый — подошва и каблук
-  const cnt = p => homeLive({ door: 0, dust: [p], near: true }).count - homeLive({ door: 0, dust: [], near: true }).count;
-  eq([cnt([0, -10, 0, 1, 0, 0]), cnt([0, -10, 0, 0, 0, 1]), cnt([0, -10, 0, 1, 1, 0])], [8 + 6 + 2 + 5 * 3, 8 + 6 + 2 + 3 * 3, 8 + 6], 'граней в следе (босой, старый, обутый):');
-  eq(homeLive({ door: 0, dust: old, near: false }).count, homeLive({ door: 0, dust: [], near: true }).count, 'издали следы собираются:');
-  // память — у браузера, под своим ключом; в первый раз в пыли уже есть цепочка
-  ok(DUST.KEY === 'ardet_p3_dust' && /try \{ const raw = localStorage\.getItem\(DUST\.KEY\)/.test(mn) && /if \(!dustKept\) HST\.dust = oldTrail\(\);/.test(mn) && /const saveDust = \(\) => \{ try \{ localStorage\.setItem\(DUST\.KEY, JSON\.stringify\(\{ prints: HST\.dust, woke: !HST\.first \}\)\); \} catch \(e\) \{\} \};/.test(mn), 'следы не помнятся');
-  ok(/if \(HST\.dirty && \(S\.t - HST\.saved > 2 \|\| !HST\.inside\)\) \{ HST\.saved = S\.t; HST\.dirty = false; saveDust\(\); \}/.test(mn) && /addEventListener\('pagehide', \(\) => \{ if \(HST\.dirty\) saveDust\(\); \}\);/.test(mn) && /HST\.first = !d\.woke;/.test(mn), 'последний шаг не запоминается, или первое пробуждение не помнится отдельно от следов');
-  // сохранённые следы возвращаются как легли: пробуждение их не старит (слово автора 12.12: «старение, которые ты сам ввёл не надо»)
-  ok(/\.map\(p => \[p\[0\], p\[1\], p\[2\], p\[3\], p\[4\], p\[5\] \? 1 : 0\]\); dustKept = true;/.test(mn) && !/p\[4\], 1\]\)/.test(mn), 'сохранённые следы при входе становятся старыми');
+test('следы в пыли убраны (слово автора 13.12: «они отвлекают»); первое пробуждение помнится', () => {
+  const mn = read('../proto3d/main.js');
+  ok(!/dustStep/.test(mn) && !/oldTrail/.test(mn), 'dustStep или oldTrail всё ещё в main.js');
+  ok(!/HST\.dust/.test(mn) && !/HST\.dirty/.test(mn), 'следы всё ещё в состоянии дома');
+  ok(/const saveWoke = \(\) =>/.test(mn), 'saveWoke не найден');
+  ok(/localStorage\.setItem\(DUST\.KEY, JSON\.stringify\(\{ woke: true \}\)\)/.test(mn), 'память первого пробуждения сломана');
 });
 
 test('свет окна: луна игры — на северо-востоке, на 45°; квадрат с тенью переплёта ложится к своей кровати, до второй не достаёт; пыль в луче поднимается', () => {
@@ -1591,7 +1573,7 @@ test('объём из плана набора: меш — числа, краск
   eq(AVL.archVolume(null, AS, card, { X: 0, Y: 0, Z: 0 }, [{ ox: 0, oy: 0, w: 10, h: 10, log: [] }]), null, 'пустой план:');
 });
 
-test('объём из плана набора: у всех 160 построек эпох есть планы и из них выходит меш; в мире — пока первое кольцо', () => {
+test('объём из плана набора: у всех 160 построек эпох есть планы и из них выходит меш; в мире — все девять колец', () => {
   const arch = W.locations.filter(l => l.archDraw && Number.isFinite(l.x)), kinds = {};
   eq(arch.length, 160, 'построек эпох:');
   let steps = 0, quads = 0;
@@ -1607,7 +1589,7 @@ test('объём из плана набора: у всех 160 построек 
   for (const k of ['body', 'lathe', 'pillar', 'cap', 'roof', 'tower', 'niche', 'relief', 'recess']) ok(kinds[k] > 0, 'ни одной части вида ' + k + ': ' + JSON.stringify(kinds));
   // мир: объём — до кольца ARCHVOL (от центра наружу, по слову автора), дальше — рисунок в толщину; не вышел — тоже
   const mn = read('../proto3d/main.js'), wd = read('../proto3d/world.js'), rd = read('../proto3d/render.js');
-  ok(/\nconst ARCHVOL = clamp\(Math\.round\(qn\('archvol', 1\)\), 0, 9\);/.test(mn) && mn.indexOf('\nconst ARCHVOL = ') < mn.indexOf('\nfunction sceneOf('), 'до какого кольца объём — не первое, или флаг объявлен после первой сцены');
+  ok(/\nconst ARCHVOL = clamp\(Math\.round\(qn\('archvol', 9\)\), 0, 9\);/.test(mn) && mn.indexOf('\nconst ARCHVOL = ') < mn.indexOf('\nfunction sceneOf('), 'до какого кольца объём — не девять, или флаг объявлен после первой сцены');
   ok(/const ring = T\.arch && ARCHVOL \? W\.D\.ringAt\(gx, gy\) : 0, plans = ring >= 1 && ring <= ARCHVOL \? W\.archPlans\(T\.loc\)/.test(mn) && /const vol = volD \? archVolume\(AD, AS, c, place, plans\) : null;/.test(mn) && /R\.addSolid\(vol \|\| extrude\(AD, AS, c, place\), atlasTex\)/.test(mn), 'объём не подключён или без запасного рисунка в толщину');
   ok(/const depthOf = q => \(volD \|\| \(SLAB\[T\.id\] \?\? clamp\(Math\.min\(c\.w, c\.h\) \* 0\.32, 2, 26\)\)\) \* q;/.test(mn), 'след и упор постройки — не по глубине объёма');
   ok(/export function archPlans\(loc, step = 0\)/.test(wd) && /loc\.archDraw\(dryCtx, loc\.archX, loc\.archGy, step\)/.test(wd) && /if \(c && c\.__grand === true\) return;/.test(wd), 'планы берутся не всухую или вместе с обёрткой крупного плана');
