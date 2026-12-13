@@ -31,7 +31,7 @@ import { FIGURES, buildFolk, folkOn, folkYaw, folkStill } from './figures.js';
 import { buildTree, treeFoot, TREE_SMALL } from './trees.js';
 import { TOWN_BUILDS as TOWN_NEAR, radioLight } from './town.js';
 import { FAR_BUILDS } from './townfar.js';
-import { HS, houseInside, HOUSE_TARGETS, houseLights, houseBeam, DOOR_BLOCK, dustStep, oldTrail, DUST, WAKE, wakeLid, wakeBlocks, wakeSway } from './wakehouse.js';
+import { HS, houseInside, HOUSE_TARGETS, houseLights, houseBeam, DOOR_BLOCK, DUST, WAKE, wakeLid, wakeBlocks, wakeSway } from './wakehouse.js';
 import { THINGS as HOUSE_THINGS, houseThings } from '../src/world/house.js';   // слова осмотра вещей дома — из игры
 import { ROAD_A } from './townroad_a.js';
 import { ROAD_B, OV_JOIN } from './townroad_b.js';
@@ -134,17 +134,11 @@ const S = {
   held: GAME, wakeDue: false,                            // игра: пока заглавная — мир стоит; пробуждение начнётся со входом
 };
 // ── дом пробуждения: что с ним сейчас. Дверь (0 — закрыта, 1 — открыта), ботинки у порога (только после пробуждения),
-// обут ли идущий, в доме ли он; следы в пыли — помнит браузер: журнал пуст, а следы остаются ──
-const HST = { door: 0, want: 0, boots: false, shod: true, inside: false, near: false, slit: 0.2, dust: [], mem: {}, saved: 0, first: true, at: null, heart: null, fill: null, lamps: [] };
-// память — у браузера: следы и то, что первое пробуждение уже было (woke). Нет памяти — в пыли уже есть цепочка
-// от кровати к двери: её прошли раньше, чем помнится
-let dustKept = false;
-try { const raw = localStorage.getItem(DUST.KEY), d = raw ? JSON.parse(raw) : null; if (d && Array.isArray(d.prints)) { HST.dust = d.prints.filter(p => Array.isArray(p) && p.length === 6 && p.every(Number.isFinite)).slice(-DUST.MAX).map(p => [p[0], p[1], p[2], p[3], p[4], p[5] ? 1 : 0]); dustKept = true; HST.first = !d.woke; } }   // следы возвращаются как легли: пробуждение их не старит (слово автора 12.12)
-catch (e) { HST.first = false; }                        // памяти нет совсем — длинное пробуждение не повторяем при каждом входе
-if (!dustKept) HST.dust = oldTrail();
-const saveDust = () => { try { localStorage.setItem(DUST.KEY, JSON.stringify({ prints: HST.dust, woke: !HST.first })); } catch (e) {} };
-try { addEventListener('pagehide', () => { if (HST.dirty) saveDust(); }); } catch (e) {}
-const houseNow = () => ({ door: HST.door, boots: HST.boots, dust: HST.dust, near: HST.near, slit: HST.slit, beam: HST.beam });
+// обут ли идущий, в доме ли он ──
+const HST = { door: 0, want: 0, boots: false, shod: true, inside: false, near: false, slit: 0.2, first: true, at: null, heart: null, fill: null, lamps: [] };
+try { const raw = localStorage.getItem(DUST.KEY), d = raw ? JSON.parse(raw) : null; if (d && d.woke) HST.first = false; } catch (e) { HST.first = false; }
+const saveWoke = () => { try { localStorage.setItem(DUST.KEY, JSON.stringify({ woke: true })); } catch (e) {} };
+const houseNow = () => ({ door: HST.door, boots: HST.boots, near: HST.near, slit: HST.slit, beam: HST.beam });
 const CALM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 const TK = Q.get('tk') !== null && !isNaN(+Q.get('tk')) ? +Q.get('tk') : null;   // остановить живое на шаге (для снимков)
 // сутки идут сами — в игре (как в прежней: 12 минут на круг, world/sky.js); в пробе час стоит, пока его не сменят кнопкой
@@ -710,7 +704,7 @@ const lookTouch = { id: -1, x: 0, y: 0 };
 function wakeSkip() { if (S.wake && !S.wake.first) S.wake.t = Math.max(S.wake.t, S.wake.len - 0.5); }
 // дом за шаг: веки, дверь, ботинки, следы
 function houseStep(dt) {
-  if (S.wake) { S.wake.t += dt; if (S.wake.t >= S.wake.len) { S.wake = null; if (HST.first) { HST.first = false; saveDust(); } } }
+  if (S.wake) { S.wake.t += dt; if (S.wake.t >= S.wake.len) { S.wake = null; if (HST.first) { HST.first = false; saveWoke(); } } }
   { const w = !!S.wake, el = $('p3'); if (el.classList.contains('waking') !== w) { el.classList.toggle('waking', w); document.documentElement.classList.toggle('p3wake', w); if (w) closeLook(); } }   // до открытия глаз на экране ни строки (слово автора 29.10)
   const A = HST.at;
   if (!A) { HST.inside = false; return; }
@@ -718,8 +712,7 @@ function houseStep(dt) {
   HST.inside = S.vol && houseInside(hx, hz);
   if (was && !HST.inside && hz > 0) { HST.boots = false; HST.shod = true; }             // вышел — значит, обулся
   HST.near = Math.hypot(hx, hz + 15) < 60;
-  if (HST.inside) { if (dustStep(HST.dust, HST.mem, hx, hz, HST.shod)) HST.dirty = true; } else HST.mem.x = undefined;
-  if (HST.dirty && (S.t - HST.saved > 2 || !HST.inside)) { HST.saved = S.t; HST.dirty = false; saveDust(); }   // пыль запоминает не каждый шаг, но последний — всегда
+  // следы в пыли убраны (слово автора 13.12: «они отвлекают»)
   if (HST.want === 1 && HST.door > 0.5 && Math.hypot(hx, hz + 0.5) > 34) HST.want = 0;   // ушёл далеко — дверь прикрылась
   HST.door += clamp(HST.want - HST.door, -dt / 0.8, dt / 0.8);
 }
