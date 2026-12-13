@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 424 467. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 424 467. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 423 088. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 423 088. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -161,7 +161,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='70fb2e2 · 2026-12-12';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '70fb2e2 · 2026-12-12');</script>
+<script>window.ARDET_BUILD='bf230d3 · 2026-12-13';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', 'bf230d3 · 2026-12-13');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -72009,7 +72009,7 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
 });
 System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/sprites/locations/canon", "src/render/breath", "proto3d/shell"], function (exports_173, context_173) {
     "use strict";
-    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_9, models_js_10, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, canon_js_5, breath_js_7, shell_js_1, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, dustKept, saveDust, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, figMesh, floors, pix, keys, stick, lookTouch, capTimer, ACT, lightBuf, lightK, EMPTY, HOOKS, dbgOn;
+    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_9, models_js_10, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, canon_js_5, breath_js_7, shell_js_1, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, figMesh, floors, pix, keys, stick, lookTouch, capTimer, ACT, lightBuf, lightK, EMPTY, HOOKS, dbgOn;
     var __moduleName = context_173 && context_173.id;
     function sceneOf(key) {
         if (SCENES[key])
@@ -72897,7 +72897,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 S.wake = null;
                 if (HST.first) {
                     HST.first = false;
-                    saveDust();
+                    saveWoke();
                 }
             }
         }
@@ -72922,17 +72922,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             HST.shod = true;
         } // вышел — значит, обулся
         HST.near = Math.hypot(hx, hz + 15) < 60;
-        if (HST.inside) {
-            if (wakehouse_js_2.dustStep(HST.dust, HST.mem, hx, hz, HST.shod))
-                HST.dirty = true;
-        }
-        else
-            HST.mem.x = undefined;
-        if (HST.dirty && (S.t - HST.saved > 2 || !HST.inside)) {
-            HST.saved = S.t;
-            HST.dirty = false;
-            saveDust();
-        } // пыль запоминает не каждый шаг, но последний — всегда
+        // следы в пыли убраны (слово автора 13.12: «они отвлекают»)
         if (HST.want === 1 && HST.door > 0.5 && Math.hypot(hx, hz + 0.5) > 34)
             HST.want = 0; // ушёл далеко — дверь прикрылась
         HST.door += clamp(HST.want - HST.door, -dt / 0.8, dt / 0.8);
@@ -73596,34 +73586,21 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 held: GAME, wakeDue: false, // игра: пока заглавная — мир стоит; пробуждение начнётся со входом
             };
             // ── дом пробуждения: что с ним сейчас. Дверь (0 — закрыта, 1 — открыта), ботинки у порога (только после пробуждения),
-            // обут ли идущий, в доме ли он; следы в пыли — помнит браузер: журнал пуст, а следы остаются ──
-            HST = { door: 0, want: 0, boots: false, shod: true, inside: false, near: false, slit: 0.2, dust: [], mem: {}, saved: 0, first: true, at: null, heart: null, fill: null, lamps: [] };
-            // память — у браузера: следы и то, что первое пробуждение уже было (woke). Нет памяти — в пыли уже есть цепочка
-            // от кровати к двери: её прошли раньше, чем помнится
-            dustKept = false;
+            // обут ли идущий, в доме ли он ──
+            HST = { door: 0, want: 0, boots: false, shod: true, inside: false, near: false, slit: 0.2, first: true, at: null, heart: null, fill: null, lamps: [] };
             try {
                 const raw = localStorage.getItem(wakehouse_js_2.DUST.KEY), d = raw ? JSON.parse(raw) : null;
-                if (d && Array.isArray(d.prints)) {
-                    HST.dust = d.prints.filter(p => Array.isArray(p) && p.length === 6 && p.every(Number.isFinite)).slice(-wakehouse_js_2.DUST.MAX).map(p => [p[0], p[1], p[2], p[3], p[4], p[5] ? 1 : 0]);
-                    dustKept = true;
-                    HST.first = !d.woke;
-                }
-            } // следы возвращаются как легли: пробуждение их не старит (слово автора 12.12)
+                if (d && d.woke)
+                    HST.first = false;
+            }
             catch (e) {
                 HST.first = false;
-            } // памяти нет совсем — длинное пробуждение не повторяем при каждом входе
-            if (!dustKept)
-                HST.dust = wakehouse_js_2.oldTrail();
-            saveDust = () => { try {
-                localStorage.setItem(wakehouse_js_2.DUST.KEY, JSON.stringify({ prints: HST.dust, woke: !HST.first }));
+            }
+            saveWoke = () => { try {
+                localStorage.setItem(wakehouse_js_2.DUST.KEY, JSON.stringify({ woke: true }));
             }
             catch (e) { } };
-            try {
-                addEventListener('pagehide', () => { if (HST.dirty)
-                    saveDust(); });
-            }
-            catch (e) { }
-            houseNow = () => ({ door: HST.door, boots: HST.boots, dust: HST.dust, near: HST.near, slit: HST.slit, beam: HST.beam });
+            houseNow = () => ({ door: HST.door, boots: HST.boots, near: HST.near, slit: HST.slit, beam: HST.beam });
             CALM = (() => { try {
                 return matchMedia('(prefers-reduced-motion: reduce)').matches;
             }
