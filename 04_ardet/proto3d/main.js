@@ -690,10 +690,10 @@ function skyLight() {
   if (!GAME && qn('lit', 0) > 0) dir = V3.norm([Math.sin(S.yaw) * 0.8 - Math.cos(S.yaw) * 0.45, 0.75, -Math.cos(S.yaw) * 0.8 - Math.sin(S.yaw) * 0.45]);
   if (sk.sun) {
     const k = smooth(sk.sun.elev / 0.12);
-    return { dir, sun: 0.75 * k, amb: 0.30, night: false, moon: 0, day: 1, haze: 0.0, fogLum: 0.03, fogD: 9000, stars: 0, disc: Math.cos(0.035), name: sk.name, time: timeOf(sk.sun.elev, sh.dx), az: sk.sun.az, el: sk.sun.elev };
+    return { dir, sun: 0.75 * k, amb: 0.30, night: false, moon: 0, day: 1, haze: 0.08 * (1 - k), fogLum: 0.55 * (1 - k) + 0.03 * k, fogD: 2200 + 2800 * k, stars: 0, disc: Math.cos(0.035), name: sk.name, time: timeOf(sk.sun.elev, sh.dx), az: sk.sun.az, el: sk.sun.elev };
   }
   const m = sk.moon;                                       // 0 — ещё светло, 1 — ночь
-  return { dir, sun: 0.24 * m, amb: 0.30 - 0.19 * m, night: m > 0.5, moon: m, day: daylightOf(sk), haze: 0.0, fogLum: 0.03, fogD: 9000 - 5000 * m, stars: 0.16 * smooth((m - 0.4) / 0.6), disc: Math.cos(0.03), name: sk.name, time: 'ночь' };
+  return { dir, sun: 0.24 * m, amb: 0.30 - 0.19 * m, night: m > 0.5, moon: m, day: daylightOf(sk), haze: 0.08 * m, fogLum: 0.03, fogD: 2200 - 800 * m, stars: 0.16 * smooth((m - 0.4) / 0.6), disc: Math.cos(0.03), name: sk.name, time: 'ночь' };
 }
 
 // ── ход: вязкий, как в игре (разгон и остановка не сразу), в гору медленнее ──
@@ -898,6 +898,13 @@ function draw() {
   // пробуждение: веки, сборка кадра блоками, голову ведёт маятником (wakehouse.js); «меньше движения» — без шатания
   const wu = S.wake ? S.wake.t / S.wake.len : 1, wb = wakeBlocks(wu), wakeF = [wakeLid(wu), wb.coarse, wb.fine, wb.scan];
   { const roll = S.wake && !CALM ? wakeSway(wu, S.wake.t) : 0; if (roll) { const c = Math.cos(roll), q = Math.sin(roll), r0 = right, u0 = up; right = [r0[0] * c + u0[0] * q, r0[1] * c + u0[1] * q, r0[2] * c + u0[2] * q]; up = [u0[0] * c - r0[0] * q, u0[1] * c - r0[1] * q, u0[2] * c - r0[2] * q]; } }
+  // дыхание камеры: едва заметный крен и качок (не во время пробуждения)
+  if (!S.wake) {
+    const br = 0.003 * Math.sin(tk * 0.013) + 0.002 * Math.sin(tk * 0.0071);
+    const c = Math.cos(br), q = Math.sin(br), r0 = right, u0 = up;
+    right = [r0[0] * c + u0[0] * q, r0[1] * c + u0[1] * q, r0[2] * c + u0[2] * q];
+    up = [u0[0] * c - r0[0] * q, u0[1] * c - r0[1] * q, u0[2] * c - r0[2] * q];
+  }
   const moving = Math.hypot(S.vx, S.vz) / WALK;
   const eye = [S.x - CX, S.camY + Math.sin(S.bob * Math.PI * 2) * 0.45 * Math.min(1, moving), (S.y - CY) * ZS];
   const tanY = Math.tan(FOV_Y / 2), tanX = tanY * R.w / R.h;
@@ -959,6 +966,7 @@ function draw() {
     sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
     lights: lightBuf, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
     haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, fireZ: 7000, idZ: 900, wake: wakeF,
+    grain: 0.06, vign: 0.45, tick: tk,
     // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
     wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
   });

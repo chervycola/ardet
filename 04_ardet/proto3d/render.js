@@ -294,6 +294,9 @@ void main() {
   float sh = shadowAt(vW + n * 1.2 + uSunDir * 0.6);
   if (uOwn > 0.5) sh = mix(1.0, sh, smoothstep(0.0, 0.2, dot(n, uSunDir)));
   float l = uAmb + uSun * (0.42 + 0.98 * ndl) * sh + pointLights(vW);
+  // контактная тень: у земли стены темнее — основание утоплено в грунт
+  float ao = smoothstep(0.0, 7.0, vW.y);
+  l *= 0.65 + 0.35 * ao;
   // изнанка: в тени и без сплошных красок — надпись с лица задом наперёд не читается
   if (back) { code = 0.0; lum = 0.3 + lum * 0.12; l *= 0.6; }
   // спина объёма — та же стена: краска лица без сплошных красок (вывеска задом наперёд не горит), чуть темнее
@@ -386,6 +389,7 @@ void main() {
   // выдержка по ровной земле делает стену в полдень почти чёрной: стене — среднее между ней и прямым счётом
   float sw = mix(sunOn(ndl), min(ndl * 1.7, 2.2), 0.5);
   float l = uAmb + uSun * sw * shadowAt(vW + n * 0.7 + uSunDir * 0.5) + pointLightsN(vW, n);
+  l *= 0.7 + 0.3 * smoothstep(0.0, 5.0, vW.y);
   float lum = curve(vAtt.x * l + vAtt.w);
   bool red = code > 0.9;
   if (uHatch < 0.5) { o = vec4(lum, code, id, 1.0); return; }
@@ -447,6 +451,7 @@ uniform sampler2D uNoise;
 uniform vec2 uRes, uTan;
 uniform mat3 uCamRot;
 uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uDisc, uEdges, uStars, uFireZ, uIdZ;
+uniform float uGrain, uVign, uTick;
 uniform vec4 uWake;                                          // пробуждение: веки (1 — закрыты), клетка ниже строки развёртки, клетка выше, строка (0…1 сверху)
 uniform vec3 uSunDir;
 uniform int uMode;
@@ -503,7 +508,9 @@ void main() {
     if (db < 1.0 && uNear * uFar / (uFar - db * (uFar - uNear)) > uFireZ) code = 0.6;
   } else if (code < 0.1 || code > 0.9) {
     float z = uNear * uFar / (uFar - d * (uFar - uNear));
-    lum = mix(uFogLum, lum, exp(-z / uFogD));
+    float fog = 1.0 - exp(-z / uFogD);
+    lum = mix(lum, uFogLum, fog);
+    if (fog > 0.01 && code < 0.1) code = 0.0;
   }
 
   // контур: скачок глубины, которого не объясняет наклон плоскости (глубина в буфере линейна по экрану)
@@ -543,6 +550,17 @@ void main() {
   else if (code > 0.1) col = NIGHT;
   else if (uMode == 2) col = mix(NIGHT, BONE, clamp(lum, 0.0, 1.0));
   else col = lum > th ? BONE : NIGHT;
+  // виньетка: затемнение к краям кадра
+  if (uVign > 0.0) {
+    vec2 vn = (gl_FragCoord.xy / uRes) * 2.0 - 1.0;
+    float v = dot(vn, vn);
+    col = mix(col, NIGHT, uVign * smoothstep(0.4, 1.8, v));
+  }
+  // зерно плёнки: мелкий шум, сдвигающийся каждый кадр
+  if (uGrain > 0.0) {
+    float g = hash(gl_FragCoord.xy + uTick * 1.37) * 2.0 - 1.0;
+    col += col * g * uGrain;
+  }
   // веки: ночь сверху и снизу, краем по дуге
   if (uWake.x > 0.001) { vec2 nd = (gl_FragCoord.xy / uRes) * 2.0 - 1.0; if (abs(nd.y) > (1.0 - uWake.x) * (1.0 - 0.2 * nd.x * nd.x)) col = NIGHT; }
   o = vec4(col, 1.0);
@@ -855,6 +873,7 @@ export function createRenderer(canvas) {
     gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform1f(pp.u.uIdZ, F.idZ ?? 900); gl.uniform1f(pp.u.uDisc, F.disc); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars);
     gl.uniform3fv(pp.u.uSunDir, F.sunDir);
     gl.uniform1i(pp.u.uMode, F.mode);
+    gl.uniform1f(pp.u.uGrain, F.grain ?? 0); gl.uniform1f(pp.u.uVign, F.vign ?? 0); gl.uniform1f(pp.u.uTick, F.tick ?? 0);
     gl.uniform4fv(pp.u.uWake, F.wake || [0, 1, 1, 1]);
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
