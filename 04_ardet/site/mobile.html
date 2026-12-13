@@ -161,7 +161,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='8273f06 · 2026-12-13';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '8273f06 · 2026-12-13');</script>
+<script>window.ARDET_BUILD='78f23e3 · 2026-12-13';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '78f23e3 · 2026-12-13');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -73268,6 +73268,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         const cp = Math.cos(S.pitch), sp = Math.sin(S.pitch), sn = Math.sin(S.yaw), cs = Math.cos(S.yaw);
         const fwd = [-sn * cp, sp, cs * cp];
         let right = [-cs, 0, -sn], up = render_js_1.V3.cross(right, fwd);
+        const tk = TK !== null ? TK : S.t * 60; // шаги мира: живое идёт в том же темпе, что в игре
         // пробуждение: веки, сборка кадра блоками, голову ведёт маятником (wakehouse.js); «меньше движения» — без шатания
         const wu = S.wake ? S.wake.t / S.wake.len : 1, wb = wakehouse_js_2.wakeBlocks(wu), wakeF = [wakehouse_js_2.wakeLid(wu), wb.coarse, wb.fine, wb.scan];
         {
@@ -73289,7 +73290,6 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         const eye = [S.x - CX, S.camY + Math.sin(S.bob * Math.PI * 2) * 0.45 * Math.min(1, moving), (S.y - CY) * terrain_js_2.ZS];
         const tanY = Math.tan(FOV_Y / 2), tanX = tanY * R.w / R.h;
         const sm = render_js_1.shadowMatrices(sky.dir, [eye[0] + fwd[0] * 420, eye[1] - EYE, eye[2] + fwd[2] * 420], 900, 7000);
-        const tk = TK !== null ? TK : S.t * 60; // шаги мира: живое идёт в том же темпе, что в игре
         // ветер — тот же, что в игре (world/wind.js): шаг в шаг, по 60 в секунду; под ногами — своё кольцо, у костра тише.
         // С первого кадра — уже устоявшийся (десять секунд счёта); при остановленном шаге (?tk=) стоит и он
         {
