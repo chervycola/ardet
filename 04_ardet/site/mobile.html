@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 424 462. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 424 462. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 512 576. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 512 576. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -161,7 +161,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='78f23e3 · 2026-12-13';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '78f23e3 · 2026-12-13');</script>
+<script>window.ARDET_BUILD='1c3aaa0 · 2026-12-13';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '1c3aaa0 · 2026-12-13');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -68722,10 +68722,1823 @@ System.register("proto3d/townroad_b", ["proto3d/mesh", "proto3d/models", "proto3
         }
     };
 });
-System.register("proto3d/flyover", ["proto3d/models", "proto3d/town", "proto3d/townfar"], function (exports_164, context_164) {
+System.register("proto3d/field", ["proto3d/mesh", "proto3d/models"], function (exports_164, context_164) {
     "use strict";
-    var models_js_8, town_js_8, townfar_js_2;
+    var mesh_js_8, models_js_8, hh, TAU, BONE, BONE_D, ASH, NIGHT, DARK, RED_S, CANDLE, WOOD, STONE, SOOT, STEEL, IRON, RUST, T, FIELD_BUILDS;
     var __moduleName = context_164 && context_164.id;
+    // ── ЖЕРТВЕННЫЙ КОСТЁР: обёртка fireStatic + fireLive для BUILDS ──
+    function buildCampfire(m, g) { models_js_8.fireStatic(m, g); return m; }
+    exports_164("buildCampfire", buildCampfire);
+    function liveCampfire(m, tk, E, g, mem) {
+        models_js_8.fireLive(m, m, tk, [E.x || 0, 20, E.z || 100]);
+    }
+    exports_164("liveCampfire", liveCampfire);
+    // ── ТРАНСПАРАНТ: два столба, верёвки, полотнище между ними; буквы на ткани ──
+    function buildBanner(m, g) {
+        const H = 52, W2 = 110, PW = 2.4, PD = 2.4;
+        for (const sx of [-1, 1]) {
+            const px = sx * W2;
+            m.box(px - PW, 0, -PD, px + PW, H, PD, T(0.2));
+            m.box(px - PW - 0.4, H, -PD - 0.4, px + PW + 0.4, H + 1.4, PD + 0.4, T(0.3));
+            for (let y = 8; y < H; y += 12)
+                m.box(px - PW - 0.3, y, -PD - 0.3, px + PW + 0.3, y + 0.6, PD + 0.3, T(0.14));
+        }
+        // полотнище: плоская полоса между столбами, чуть провисает
+        const TY = 36, TH = 18, id = m.id();
+        for (let col = -W2 + PW + 1; col < W2 - PW; col += 3) {
+            const u = (col + W2) / (2 * W2);
+            const sag = 2.6 * Math.sin(Math.PI * u);
+            const tone = 0.76 + hh(col, 1, 3) * 0.14;
+            m.quad([col, TY + TH - sag, 0.1], [col + 3, TY + TH - sag, 0.1], [col + 3, TY - sag, 0.1], [col, TY - sag, 0.1], T(tone, { id }));
+            m.quad([col + 3, TY + TH - sag, -0.1], [col, TY + TH - sag, -0.1], [col, TY - sag, -0.1], [col + 3, TY - sag, -0.1], T(tone * 0.85, { id }));
+        }
+        // верёвка: от столба к столбу вверху полотна
+        m.tube([[-W2 + PW, TY + TH + 0.5, 0], [-W2 * 0.5, TY + TH - 0.8, 0], [0, TY + TH - 1.4, 0], [W2 * 0.5, TY + TH - 0.8, 0], [W2 - PW, TY + TH + 0.5, 0]], 0.35, 3, T(0.14));
+        // штрихи букв на полотне
+        const lid = m.id();
+        for (let k = 0; k < 28; k++) {
+            const x = -68 + k * 5 + hh(k, 2, 7) * 2;
+            const w = 1.4 + hh(k, 3, 7) * 1.8, h = 2.6 + hh(k, 5, 7) * 4.2;
+            const y = TY + 4 + hh(k, 7, 7) * 6, u = (x + W2) / (2 * W2), sag = 2.6 * Math.sin(Math.PI * u);
+            m.quad([x, y + h - sag, 0.16], [x + w, y + h - sag, 0.16], [x + w, y - sag, 0.16], [x, y - sag, 0.16], T(0.14, { id: lid }));
+        }
+        return m;
+    }
+    exports_164("buildBanner", buildBanner);
+    // ── ПИЦЦЕРИЯ «ВАВИЛОН»: кирпичное одноэтажное здание с дверью и зевом печи ──
+    function buildPizzeria(m, g) {
+        const X0 = -55, X1 = 55, D = 44, WH = 42;
+        m.box(X0, 0, -D, X1, 3, 0, T(0.3));
+        const WALL = T(0.6);
+        const door = { x0: -8, x1: 8, y0: 3, y1: 22, depth: 1.5, back: T(0.04) };
+        const oven = { x0: 20, x1: 36, y0: 7, y1: 17, depth: 2, back: { ...CANDLE } };
+        const wl = { x0: -40, x1: -26, y0: 14, y1: 26, depth: 0.8, back: T(0.1), mx: [-33], my: [20] };
+        const wr = { x0: 40, x1: 52, y0: 14, y1: 26, depth: 0.8, back: T(0.1), mx: [46], my: [20] };
+        // фасад
+        const faceF = (m, a, b) => {
+            const holes = [door, oven, wl, wr].map(h => ({ ...h, x0: h.x0 + (b + a) / 2, x1: h.x1 + (b + a) / 2 }));
+            // простая стена без wall() — чтобы не делать импорт
+            m.box(a, 3, 0, b, WH, 0.8, WALL);
+            for (const h of holes) {
+                m.box(h.x0, h.y0, -h.depth, h.x1, h.y1, 0, { ...(h.back || T(0.04)) });
+            }
+        };
+        m.box(X0, 3, -D, X1, WH, 0, { ...WALL, skip: 'f' });
+        m.box(X0, 3, 0, X1, WH, 0.8, WALL);
+        // дверь
+        m.box(-8, 3, -1.5, 8, 22, 0, T(0.04));
+        m.box(-8.6, 22, 0, 8.6, 23, 1.0, T(0.82));
+        // печь
+        m.box(20, 7, -2, 36, 17, 0, { ...CANDLE });
+        m.box(19.4, 17, 0, 36.6, 18, 1.0, T(0.3));
+        // окна
+        for (const [x0, x1] of [[-40, -26], [40, 52]]) {
+            m.box(x0, 14, -0.8, x1, 26, 0, T(0.1));
+            m.box(x0 - 0.6, 26, 0, x1 + 0.6, 27, 1.0, T(0.82));
+        }
+        // крыша
+        m.box(X0 - 1.5, WH, -D - 1.5, X1 + 1.5, WH + 2, 1.5, T(0.24));
+        // вывеска ВАВИЛОН: щит над дверью
+        m.box(-28, 28, 0.9, 28, 38, 1.4, T(0.86));
+        const lid = m.id();
+        for (let k = 0; k < 7; k++) {
+            const x = -22 + k * 6.8, y = 30, w = 3.2, h = 5.4;
+            if (k === 0)
+                m.quad([x, y, 1.46], [x + w, y, 1.46], [x + w, y + h, 1.46], [x, y + h, 1.46], { ...RED_S, id: lid });
+            else
+                m.quad([x, y, 1.46], [x + w, y, 1.46], [x + w, y + h, 1.46], [x, y + h, 1.46], T(0.14, { id: lid }));
+        }
+        // мёртвые буквы — искорки
+        for (let k = 1; k < 7; k++)
+            if (hh(k, 9, 3) < 0.4)
+                m.quad([-22 + k * 6.8 + 1, 31, 1.5], [-22 + k * 6.8 + 2, 31, 1.5], [-22 + k * 6.8 + 2, 32, 1.5], [-22 + k * 6.8 + 1, 32, 1.5], T(0.9));
+        // козырёк над дверью
+        m.box(-14, 23, 0, 14, 24, 7, T(0.3));
+        return m;
+    }
+    exports_164("buildPizzeria", buildPizzeria);
+    // ── КЛАДБИЩЕ МАШИН: пресс, куча раздавленных кубов, рольганг ──
+    function buildJunkyard(m, g) {
+        // рама пресса
+        m.box(-20, 0, -16, 20, 56, 16, { ...T(0.3), skip: 'f' });
+        m.box(-20, 0, 16, 20, 4, 17, T(0.4));
+        // направляющие
+        for (const sx of [-1, 1]) {
+            m.box(sx * 16, 4, -15, sx * 16 + sx * 2, 56, 15, T(0.26));
+            m.box(sx * 18, 56, -15.5, sx * 18 + sx * 2, 58, 15.5, T(0.4));
+        }
+        // штоки
+        for (const x of [-12, 12])
+            m.box(x - 1.5, 24, -1.5, x + 1.5, 54, 1.5, T(0.6));
+        // траверса
+        m.box(-16, 20, -14, 16, 24, 14, T(0.42));
+        // воронка под прессом
+        m.box(-14, 0, -12, 14, 4, 12, T(0.14));
+        // рольганг — валы на раме
+        const rid = m.id();
+        for (let k = 0; k < 8; k++) {
+            const z = 18 + k * 5;
+            m.tube([[-12, 4, z], [12, 4, z]], 1.2, 6, T(0.4, { id: rid }));
+        }
+        m.box(-13, 0, 17, -11, 4.5, 56, T(0.2));
+        m.box(11, 0, 17, 13, 4.5, 56, T(0.2));
+        // куб на рольганге
+        m.box(-5, 4, 36, 5, 14, 46, T(0.52));
+        // кучи раздавленных кубов справа
+        for (let k = 0; k < 6; k++) {
+            const x = 26 + hh(k, 1, 5) * 20, z = -8 + hh(k, 2, 5) * 24, h = 4 + hh(k, 3, 5) * 10, w = 6 + hh(k, 4, 5) * 4;
+            m.box(x - w, 0, z - w, x + w, h, z + w, T(0.2 + hh(k, 5, 5) * 0.4));
+        }
+        // кран
+        m.box(-3, 56, -3, 3, 72, 3, T(0.3));
+        m.box(-24, 70, -2, 24, 72, 2, T(0.36));
+        return m;
+    }
+    exports_164("buildJunkyard", buildJunkyard);
+    // ── ОБРУШЕННЫЙ МОСТ: две опоры, обломки пролёта, канат над провалом ──
+    function buildOverpass(m, g) {
+        const W = 44, D = 24, PH = 32;
+        // левая опора — целая
+        m.box(-W, 0, -D, -W + 8, PH, D, T(0.5));
+        m.box(-W - 1, PH, -D - 1, -W + 9, PH + 2, D + 1, T(0.6));
+        // пролёт слева: настил до провала
+        m.box(-W + 8, PH - 2, -D, -6, PH, D, T(0.4));
+        // балки под настилом
+        for (const z of [-D + 4, 0, D - 4])
+            m.box(-W + 8, PH - 6, z - 1, -6, PH - 2, z + 1, T(0.26));
+        // правая опора — частично обрушена
+        m.box(W - 8, 0, -D, W, PH * 0.7, D, T(0.44));
+        for (let k = 0; k < 5; k++) {
+            const y = PH * 0.7 + hh(k, 1, 3) * 4, x = W - 7 + hh(k, 2, 3) * 6, z = -D + hh(k, 3, 3) * 2 * D;
+            m.tube([[x, y, z], [x + hh(k, 4, 3) * 3, y + 2 + hh(k, 5, 3) * 5, z]], 0.4, 3, T(0.2));
+        }
+        // пролёт справа: упавший кусок — наклонён вниз
+        for (let k = 0; k < 4; k++) {
+            const x0 = 6 + k * 6, y0 = PH - 4 - k * 5, x1 = x0 + 7, y1 = y0 - 4;
+            m.box(x0, y1, -D + 2, x1, y0, D - 2, T(0.3 + hh(k, 7, 3) * 0.2));
+        }
+        // обломки на земле
+        for (let k = 0; k < 8; k++) {
+            const x = -4 + hh(k, 1, 7) * 36, z = -D + 2 + hh(k, 2, 7) * (2 * D - 4), w = 2 + hh(k, 3, 7) * 4, h = 1 + hh(k, 4, 7) * 3;
+            m.box(x - w, 0, z - w * 0.6, x + w, h, z + w * 0.6, T(0.22 + hh(k, 5, 7) * 0.2));
+        }
+        // отбойники на целом пролёте
+        m.box(-W + 8, PH, -D, -6, PH + 3, -D + 1.5, T(0.3));
+        m.box(-W + 8, PH, D - 1.5, -6, PH + 3, D, T(0.3));
+        // канат через провал
+        m.tube([[-7, PH + 1, 0], [-2, PH - 1, 0], [4, PH - 3, 0], [10, PH - 6, 0], [18, PH * 0.7 - 1, 0]], 0.3, 3, T(0.14));
+        return m;
+    }
+    exports_164("buildOverpass", buildOverpass);
+    // ── УПАВШИЙ БИЛБОРД: щит лежит лицом вверх, подломленные ноги ──
+    function buildBillboard(m, g) {
+        // щит лежит почти плоско, чуть приподнят у дальнего края
+        const SW = 48, SH = 30, TH = 1.2;
+        m.box(-SW, 1.5, -SH, SW, 1.5 + TH, SH, T(0.4));
+        m.box(-SW + 0.5, 1.5 + TH, -SH + 0.5, SW - 0.5, 1.5 + TH + 0.1, SH - 0.5, T(0.14));
+        // рёбра щита
+        for (const z of [-SH + 1, 0, SH - 1])
+            m.box(-SW + 1, 0.5, z - 0.5, SW - 1, 1.5, z + 0.5, T(0.3));
+        // подломленные двутавры
+        m.box(-SW + 10, 0, SH, -SW + 12, 14, SH + 2, T(0.26));
+        m.tube([[-SW + 11, 14, SH + 1], [-SW + 14, 18, SH + 3], [-SW + 18, 16, SH + 5]], 1.2, 4, T(0.22));
+        m.box(SW - 12, 0, SH, SW - 10, 8, SH + 2, T(0.26));
+        m.tube([[SW - 11, 8, SH + 1], [SW - 8, 11, SH + 2], [SW - 5, 7, SH + 4]], 1.0, 4, T(0.22));
+        // решётка упавшего мостка перед щитом
+        const gid = m.id();
+        for (let k = 0; k < 12; k++) {
+            const x = -SW + 4 + k * 8, z = -SH - 3;
+            m.box(x, 0, z, x + 0.6, 4 + hh(k, 1, 3) * 3, z + 0.6, T(0.18, { id: gid }));
+        }
+        for (const y of [2, 5])
+            m.box(-SW + 4, y, -SH - 3, SW - 4, y + 0.5, -SH - 2.4, T(0.2, { id: gid }));
+        // принты-обезьяны — мелкие прямоугольники на жести
+        const pid = m.id();
+        for (let r = 0; r < 4; r++)
+            for (let c = 0; c < 5; c++) {
+                if (hh(r, c, 11) < 0.15)
+                    continue;
+                const x = -36 + c * 14 + hh(r, c, 1) * 4, z = -18 + r * 10 + hh(r, c, 3) * 3;
+                m.quad([x, 1.5 + TH + 0.12, z], [x + 5, 1.5 + TH + 0.12, z], [x + 5, 1.5 + TH + 0.12, z + 6], [x, 1.5 + TH + 0.12, z + 6], T(0.8, { id: pid }));
+            }
+        return m;
+    }
+    exports_164("buildBillboard", buildBillboard);
+    // ── СТЕНА АФИШ: бетонная плита, слои афиш, пять свечей ──
+    function buildPosterwall(m, g) {
+        const W = 32, H = 42, D = 3;
+        // плита
+        m.box(-W, 0, -D, W, H, D, T(0.52));
+        m.box(-W - 0.5, H, -D - 0.5, W + 0.5, H + 1, D + 0.5, T(0.4));
+        // арматура сверху справа — обломан
+        for (let k = 0; k < 4; k++) {
+            const x = W - 8 + k * 2.5;
+            m.tube([[x, H, 0], [x + hh(k, 1, 3) * 1.5, H + 3 + hh(k, 2, 3) * 4, hh(k, 3, 3) - 0.5]], 0.3, 3, T(0.18));
+        }
+        // слои афиш — прямоугольники на лице стены
+        const aid = m.id();
+        for (let k = 0; k < 14; k++) {
+            const x = -W + 3 + hh(k, 1, 5) * (2 * W - 14), y = 4 + hh(k, 2, 5) * (H - 18);
+            const w = 6 + hh(k, 3, 5) * 10, h = 7 + hh(k, 4, 5) * 12;
+            const tone = 0.5 + hh(k, 5, 5) * 0.4;
+            const z = D + 0.08 + k * 0.04;
+            m.quad([x, y, z], [x + w, y, z], [x + w, y + h, z], [x, y + h, z], T(tone, { id: aid }));
+        }
+        // пять свечей у основания
+        const sid = m.id();
+        for (let k = 0; k < 5; k++) {
+            const x = -18 + k * 9, z = D + 1.5;
+            m.box(x - 0.6, 0, z - 0.6, x + 0.6, 3.5 + hh(k, 7, 3) * 1.5, z + 0.6, T(0.9, { id: sid }));
+            m.quad([x - 0.3, 3.5 + hh(k, 7, 3) * 1.5 + 0.5, z], [x + 0.3, 3.5 + hh(k, 7, 3) * 1.5 + 0.5, z], [x, 3.5 + hh(k, 7, 3) * 1.5 + 2, z], [x, 3.5 + hh(k, 7, 3) * 1.5 + 2, z], { ...CANDLE, id: sid });
+        }
+        // надпись мелом у основания
+        const cid = m.id();
+        for (let k = 0; k < 12; k++) {
+            const x = -16 + k * 2.5 + hh(k, 9, 3) * 0.8, y = 1.5;
+            m.quad([x, y, D + 0.1], [x + 1.4, y, D + 0.1], [x + 1.4, y + 1.1, D + 0.1], [x, y + 1.1, D + 0.1], T(0.84, { id: cid }));
+        }
+        return m;
+    }
+    exports_164("buildPosterwall", buildPosterwall);
+    // ── ШКОЛЬНЫЙ АВТОБУС: корпус с окнами, облезлая краска, рупор на крыше ──
+    function buildBus(m, g) {
+        const L = 36, W = 10, H = 18, GH = 4;
+        // рама
+        m.box(-L, 0, -W, L, GH, W, T(0.18));
+        // колёса — цилиндры
+        for (const [x, z] of [[-L + 6, W], [-L + 6, -W], [L - 6, W], [L - 6, -W]]) {
+            m.push().move(x, 2.5, z).rotX(Math.PI / 2);
+            m.lathe([[2.5, -1.5], [2.5, 1.5]], 8, { cap: 'ud', ...T(0.1) });
+            m.pop();
+        }
+        // кузов: борта, крыша, зад, капот
+        const BDY = T(0.72);
+        m.box(-L, GH, -W, L, H, -W + 0.8, BDY);
+        m.box(-L, GH, W - 0.8, L, H, W, BDY);
+        m.box(-L, GH, -W, -L + 0.8, H, W, BDY);
+        m.box(L - 8, GH, -W, L, H - 4, W, T(0.5));
+        // крыша с рёбрами
+        const rid = m.id();
+        for (let k = 0; k < 8; k++) {
+            const x = -L + 4 + k * (2 * L - 16) / 7;
+            m.box(x - 0.4, H, -W + 0.5, x + 0.4, H + 0.6, W - 0.5, T(0.6, { id: rid }));
+        }
+        m.box(-L, H, -W, L - 8, H + 0.6, W, T(0.56));
+        // окна — проёмы по борту
+        const wid = m.id();
+        for (let k = 0; k < 6; k++) {
+            const x = -L + 4 + k * 9.5;
+            for (const z of [-W + 0.1, W - 0.9])
+                m.box(x, GH + 6, z, x + 6, H - 2, z + 0.8, T(0.04, { id: wid }));
+        }
+        // чёрные полосы по борту
+        for (const z of [-W + 0.82, W - 0.02]) {
+            m.quad([-L + 1, GH + 2, z], [L - 9, GH + 2, z], [L - 9, GH + 3.5, z], [-L + 1, GH + 3.5, z], T(0.08));
+            m.quad([-L + 1, H - 3, z], [L - 9, H - 3, z], [L - 9, H - 1.5, z], [-L + 1, H - 1.5, z], T(0.08));
+        }
+        // ржавчина по низу бортов
+        const ruid = m.id();
+        for (let k = 0; k < 14; k++) {
+            const x = -L + 2 + k * 5, z = k & 1 ? W - 0.01 : -W + 0.81, h = 2 + hh(k, 1, 3) * 3;
+            m.quad([x, GH, z], [x + 3, GH, z], [x + 3, GH + h, z], [x, GH + h, z], T(0.32, { id: ruid }));
+        }
+        // рупор на крыше
+        m.box(16, H + 0.6, -1, 18, H + 0.6 + 2.5, 1, T(0.3));
+        m.tube([[18, H + 2.4, 0], [22, H + 3.2, 0]], u => 0.6 + u * 1.4, 5, T(0.56));
+        return m;
+    }
+    exports_164("buildBus", buildBus);
+    // ── СТЕНА ГРАФФИТИ: бетонная стена, слои краски, мох на ARDET ──
+    function buildGraffiti(m, g) {
+        const W = 28, H = 36, D = 2.5;
+        // плита бетона
+        m.box(-W, 0, -D, W, H, D, T(0.5));
+        // скол вверху
+        for (let k = 0; k < 6; k++) {
+            const x = W - 12 + k * 3;
+            m.box(x, H - hh(k, 1, 3) * 4, -D + 0.5, x + 2, H, D - 0.5, T(0.4));
+        }
+        // «СИСТЕМА МЕРТВА» — киноварью
+        const rid = m.id();
+        for (let k = 0; k < 14; k++) {
+            const x = -24 + k * 3.4, y = 22;
+            if (hh(k, 2, 7) > 0.15)
+                m.quad([x, y, D + 0.06], [x + 2.2, y, D + 0.06], [x + 2.2, y + 3.4, D + 0.06], [x, y + 3.4, D + 0.06], { ...RED_S, id: rid });
+        }
+        // «МЫ СВОБОДНЫ» — белым
+        const wid = m.id();
+        for (let k = 0; k < 10; k++) {
+            const x = -18 + k * 3.8, y = 14;
+            m.quad([x, y, D + 0.04], [x + 2.4, y, D + 0.04], [x + 2.4, y + 3, D + 0.04], [x, y + 3, D + 0.04], T(0.9, { id: wid }));
+        }
+        // «ARDET» — чёрным крупно
+        const aid = m.id();
+        for (let k = 0; k < 5; k++) {
+            const x = -16 + k * 7, y = 6, w = 4.5, h = 7;
+            m.quad([x, y, D + 0.08], [x + w, y, D + 0.08], [x + w, y + h, D + 0.08], [x, y + h, D + 0.08], T(0.06, { id: aid }));
+        }
+        // мох поверх ARDET — зелёноватый (мгла)
+        const mid = m.id(), MGLA = { tone: 0.46, code: mesh_js_8.C.BONE, emis: 0 };
+        for (let k = 0; k < 12; k++) {
+            const x = -14 + k * 3 + hh(k, 1, 5) * 2, y = 6 + hh(k, 2, 5) * 6, r = 1.2 + hh(k, 3, 5) * 2;
+            m.quad([x - r, y - r, D + 0.1], [x + r, y - r, D + 0.1], [x + r, y + r, D + 0.1], [x - r, y + r, D + 0.1], { ...MGLA, id: mid });
+        }
+        // баллон на земле
+        m.push().move(-W + 4, 0, D + 2).rotZ(Math.PI / 2);
+        m.tube([[0, 0, 0], [4, 0, 0]], 1.1, 5, T(0.3));
+        m.pop();
+        return m;
+    }
+    exports_164("buildGraffiti", buildGraffiti);
+    // ── ВЫХОД В ПУСТОШЬ: КПП — будка, шлагбаум, колючка, изоляторы ──
+    function buildExit(m, g) {
+        // будка
+        m.box(-16, 0, -10, 16, 22, 10, T(0.5));
+        m.box(-17, 22, -11, 17, 24, 11, T(0.4));
+        // окно на фасаде
+        m.box(-6, 10, 10, 6, 18, 10.8, T(0.04));
+        m.box(-6.6, 18, 10, 6.6, 18.8, 11, T(0.6));
+        // дверь сбоку
+        m.box(16, 0, -4, 16.8, 16, 4, T(0.08));
+        // шлагбаум: столб + перекладина
+        m.box(20, 0, -2, 23, 18, 2, T(0.3));
+        m.box(23, 15, -0.8, 54, 16.5, 0.8, T(0.82));
+        m.box(54, 14.5, -1, 55, 17, 1, T(0.72));
+        // штрихи на шлагбауме
+        const sid = m.id();
+        for (let k = 0; k < 6; k++)
+            m.quad([26 + k * 5, 15.1, 0.82], [28 + k * 5, 15.1, 0.82], [28 + k * 5, 16.4, 0.82], [26 + k * 5, 16.4, 0.82], { ...RED_S, id: sid });
+        // столбы с проволокой
+        for (const x of [-26, -18]) {
+            m.box(x - 0.8, 0, -1, x + 0.8, 28, 1, T(0.26));
+            // изоляторы
+            for (const y of [20, 24, 28])
+                m.box(x - 1.4, y, -0.3, x + 1.4, y + 1.2, 0.3, T(0.7));
+        }
+        // провода оборваны — огрызки
+        m.tube([[-26, 20.6, 0], [-22, 20.4, 0], [-18, 20.6, 0]], 0.2, 3, T(0.14));
+        m.tube([[-26, 24.6, 0], [-22, 24.3, 0], [-18, 24.6, 0]], 0.2, 3, T(0.14));
+        return m;
+    }
+    exports_164("buildExit", buildExit);
+    // ── СЛОМАННЫЙ СТОЛБ ЛЭП: бетонный столб, сломан, траверса, провод до земли ──
+    function buildPowerline(m, g) {
+        // столб: снизу до перелома
+        m.box(-1.8, 0, -1.8, 1.8, 36, 1.8, T(0.56));
+        // верх: наклонён и сломан
+        m.push().move(0, 36, 0).rotZ(0.3);
+        m.box(-1.6, 0, -1.6, 1.6, 12, 1.6, T(0.5));
+        // траверса
+        m.box(-10, 10, -1, 10, 11.5, 1, T(0.4));
+        // изоляторы
+        for (const x of [-8, 0, 8])
+            m.box(x - 0.8, 11.5, -0.5, x + 0.8, 13, 0.5, T(0.72));
+        m.pop();
+        // вагон-трансформатор у основания
+        m.box(6, 0, -4, 18, 8, 4, T(0.3));
+        m.box(6, 8, -4, 18, 9, 4, T(0.4));
+        // провод оборванный — от траверсы к вагону
+        const sx = Math.sin(0.3) * 10 - 8, sy = 36 + Math.cos(0.3) * 10 + 11.5;
+        m.tube([[sx, sy, 0], [sx - 2, sy - 8, 0], [sx - 4, sy - 16, 0], [10, 10, 0], [12, 4, 0]], 0.25, 3, T(0.14));
+        return m;
+    }
+    exports_164("buildPowerline", buildPowerline);
+    // ── РАКЕТА: потёмкинская ракета, стоит криво; свеча в среднем иллюминаторе ──
+    function buildRocket(m, g) {
+        const H = 42, R = 5;
+        // корпус — цилиндр с конусом
+        m.push().rotZ(-0.08);
+        m.lathe([[R, 0], [R, H - 10]], 8, { cap: 'd', ...T(0.46) });
+        m.lathe([[R, H - 10], [R * 0.8, H - 6], [R * 0.4, H - 2], [0, H]], 8, T(0.34));
+        // стабилизаторы
+        for (let k = 0; k < 4; k++) {
+            const a = k / 4 * TAU;
+            m.push().rotY(a);
+            m.box(-0.4, 0, R, 0.4, 10, R + 4, T(0.22));
+            m.pop();
+        }
+        // ржавчина полосами
+        const rid = m.id();
+        for (let k = 0; k < 6; k++) {
+            const y = 4 + k * 6, a = hh(k, 1, 3) * TAU;
+            const x = Math.cos(a) * (R + 0.1), z = Math.sin(a) * (R + 0.1);
+            m.quad([x - 1, y, z], [x + 1, y, z], [x + 1, y + 2, z], [x - 1, y + 2, z], T(0.32, { id: rid }));
+        }
+        // иллюминаторы
+        for (const [k, y] of [[0, 10], [1, 18], [2, 26]]) {
+            m.box(-2, y, R + 0.1, 2, y + 4, R + 0.5, T(0.04));
+            if (k === 1)
+                m.quad([0, y + 2, R + 0.52], [0.8, y + 2, R + 0.52], [0.8, y + 3, R + 0.52], [0, y + 3, R + 0.52], { ...CANDLE });
+        }
+        m.pop();
+        // тень на земле
+        m.quad([-6, 0.1, -6], [6, 0.1, -6], [6, 0.1, 6], [-6, 0.1, 6], T(0.08));
+        return m;
+    }
+    exports_164("buildRocket", buildRocket);
+    return {
+        setters: [
+            function (mesh_js_8_1) {
+                mesh_js_8 = mesh_js_8_1;
+            },
+            function (models_js_8_1) {
+                models_js_8 = models_js_8_1;
+            }
+        ],
+        execute: function () {
+            hh = (a, b, s) => { const v = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+            TAU = Math.PI * 2;
+            BONE = { tone: 0.95, code: 0, emis: 0 }, BONE_D = { tone: 0.72, code: 0, emis: 0 }, ASH = { tone: 0.5, code: 0, emis: 0 };
+            NIGHT = { tone: 0.04, code: 0, emis: 0 }, DARK = { tone: 0.12, code: 0, emis: 0 };
+            RED_S = { tone: 1, code: mesh_js_8.C.CINNABAR, emis: 0 };
+            CANDLE = { tone: 1, code: mesh_js_8.C.CANDLE, emis: 0 };
+            WOOD = { tone: 0.2, code: 0, emis: 0 }, STONE = { tone: 0.36, code: 0, emis: 0 }, SOOT = { tone: 0.09, code: 0, emis: 0 };
+            STEEL = { tone: 0.46, code: 0, emis: 0 }, IRON = { tone: 0.28, code: 0, emis: 0 };
+            RUST = { tone: 0.32, code: 0, emis: 0 };
+            T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
+            // ── ТАБЛИЦА ──
+            exports_164("FIELD_BUILDS", FIELD_BUILDS = [
+                ['campfire', buildCampfire, 1, [0, 0], [[-22, 22, -22, 22], [0, 36, 10]], null, { live: liveCampfire }],
+                ['banner', buildBanner, 1.2, [0, 0], [[-110, -106, -3, 3], [106, 110, -3, 3]], [-114, 114, -4, 4]],
+                ['pizzeria', buildPizzeria, 1.2, [0, 0], [[-56, 56, -45, 1]], [-58, 58, -46, 2]],
+                ['junkyard', buildJunkyard, 1.2, [0, 0], [[-21, 21, -17, 17]], [-22, 22, -18, 58]],
+                ['overpass', buildOverpass, 1.2, [0, 0], [[-45, -36, -25, 25], [32, 44, -25, 25]], [-46, 56, -26, 26]],
+                ['billboard', buildBillboard, 1, [0, 0], [[-49, 49, -31, 32]], [-50, 50, -34, 34]],
+                ['posterwall', buildPosterwall, 1, [0, 0], [[-33, 33, -4, 4]], [-34, 34, -5, 8]],
+                ['bus', buildBus, 1, [0, 0], [[-37, 37, -11, 11]], [-38, 38, -12, 12]],
+                ['graffiti', buildGraffiti, 1, [0, 0], [[-29, 29, -3, 3]], [-30, 30, -4, 6]],
+                ['exit', buildExit, 1, [0, 0], [[-17, 56, -11, 11]], [-27, 56, -12, 12]],
+                ['powerline', buildPowerline, 1, [0, 0], [[-2, 19, -5, 5]], [-11, 20, -5, 5]],
+                ['rocket', buildRocket, 1, [0, 0], [[0, 0, 6]], [-8, 8, -8, 8]],
+            ]);
+        }
+    };
+});
+System.register("proto3d/field2", ["proto3d/mesh"], function (exports_165, context_165) {
+    "use strict";
+    var mesh_js_9, hh, TAU, q, BONE, BONE_D, ASH, NIGHT, DARK, RED_S, CANDLE, WOOD, STONE, SOOT, STEEL, IRON, RUST, MGLA, MGLA_L, T, FIELD2_BUILDS;
+    var __moduleName = context_165 && context_165.id;
+    // ── ОСТРОВ САЗАН: скала из воды, маяк, вилла, ворота тоннеля, причал ──
+    function buildSazan(m, g) {
+        // водная поверхность у подножия
+        const wid = m.id();
+        m.quad([-56, 0.3, -38], [56, 0.3, -38], [56, 0.3, 38], [-56, 0.3, 38], T(0.18, { id: wid }));
+        // скала: неровный массив
+        for (let k = 0; k < 14; k++) {
+            const x = -42 + k * 6 + hh(k, 1, 801) * 3;
+            const w = 5 + hh(k, 2, 801) * 4;
+            const h = 12 + hh(k, 3, 801) * 18 + (k > 4 && k < 10 ? 8 : 0);
+            const d = 10 + hh(k, 4, 801) * 12;
+            m.box(x - w, 0, -d, x + w, h, d, T(0.4 + hh(k, 5, 801) * 0.16));
+        }
+        // плато — плоская вершина
+        m.box(-36, 24, -20, 42, 26, 18, T(0.52));
+        // маяк на правом краю
+        m.box(34, 26, -4, 40, 50, 4, T(0.72));
+        m.box(33, 50, -5, 41, 52, 5, T(0.56));
+        m.box(35, 52, -3, 39, 56, 3, T(0.5));
+        m.box(36.5, 56, -1.5, 37.5, 57, 1.5, T(0.86));
+        // дом смотрителя у маяка
+        m.box(24, 26, -6, 33, 32, 4, T(0.72));
+        m.box(23.5, 32, -6.5, 33.5, 33, 4.5, T(0.5));
+        m.box(26, 28, 4, 30, 31, 4.6, T(0.08));
+        // вилла на плато: белые объёмы, стекло
+        m.box(-30, 26, -16, 10, 36, 14, T(0.86));
+        m.box(-30, 36, -16, 10, 37, 14, T(0.72));
+        for (let k = 0; k < 5; k++) {
+            const x = -26 + k * 8;
+            m.box(x, 28, 14, x + 5, 34, 14.6, T(0.06));
+        }
+        // второй этаж — уже
+        m.box(-20, 37, -12, 8, 46, 10, T(0.9));
+        m.box(-20, 46, -12, 8, 47, 10, T(0.72));
+        for (let k = 0; k < 3; k++) {
+            const x = -16 + k * 8;
+            m.box(x, 39, 10, x + 5, 44, 10.6, T(0.06));
+        }
+        // бассейн у края обрыва
+        m.box(-34, 25, 14, -10, 27, 20, T(0.18, { code: mesh_js_9.C.GROUND }));
+        m.box(-34, 27, 14, -10, 27.6, 14.5, T(0.72));
+        m.box(-34, 27, 19.5, -10, 27.6, 20, T(0.72));
+        // ворота тоннеля у воды
+        m.box(-48, 0, -6, -38, 16, 6, T(0.44));
+        m.box(-46, 2, -4, -40, 12, 4, NIGHT);
+        // ржавая створка
+        m.box(-46, 2, -4, -44, 12, -3.5, T(0.3));
+        // причал
+        const pid = m.id();
+        m.box(-8, 0, -4, 0, 1.5, 4, T(0.3, { id: pid }));
+        for (const z of [-3, 3])
+            m.box(-1, 0, z - 0.5, -0.2, 3, z + 0.5, T(0.16));
+        // пальма на склоне
+        m.tube([[-28, 10, 16], [-26, 20, 17], [-25, 28, 16]], 0.6, 4, T(0.22));
+        for (let k = 0; k < 8; k++) {
+            const a = k / 8 * TAU, r = 3 + hh(k, 1, 803) * 2;
+            m.quad([-25, 28, 16], [-25 + Math.cos(a) * r, 26 - hh(k, 2, 803) * 3, 16 + Math.sin(a) * r], [-25 + Math.cos(a) * r, 26 - hh(k, 2, 803) * 3, 16 + Math.sin(a) * r], [-25, 28, 16], MGLA_L);
+        }
+        // доты на склоне
+        for (const [dx, dz, dy] of [[0, -14, 16], [10, 10, 20], [-14, 8, 12]]) {
+            m.lathe([[3, 0], [3, 2], [2, 3.5], [0, 4]], 6, { cap: 'u', ...T(0.4) });
+            m.move(dx, dy, dz);
+        }
+        return m;
+    }
+    exports_165("buildSazan", buildSazan);
+    // ── КРАСНАЯ КОЛОННАДА: ряд колонн, арка, красный кирпич ──
+    function buildColonnade(m, g) {
+        const W = 28, D = 20, H = 38;
+        // основание
+        m.box(-W, 0, -D, W, 3, D, T(0.4));
+        // колонны — 6 штук в ряд по фасаду
+        for (let k = 0; k < 6; k++) {
+            const x = -W + 4 + k * (2 * W - 8) / 5;
+            m.lathe([[1.6, 3], [1.8, 5], [1.5, H - 3], [1.8, H - 1], [1.8, H]], 6, { cap: 'u', ...T(0.55, { code: mesh_js_9.C.CINNABAR }) });
+            m.move(x, 0, D);
+        }
+        // антаблемент — горизонтальная перемычка
+        m.box(-W, H, D - 3, W, H + 3, D + 1, T(0.52));
+        m.box(-W - 0.5, H + 3, D - 3.5, W + 0.5, H + 4, D + 1.5, T(0.44));
+        // стена за колоннами
+        m.box(-W, 3, -D, W, H, D - 2, T(0.48));
+        // арка по центру
+        m.box(-6, 3, D - 3, 6, 24, D, NIGHT);
+        m.box(-7, 24, D - 3.5, 7, 26, D + 0.5, T(0.6));
+        // боковые ниши
+        for (const sx of [-1, 1]) {
+            const cx = sx * 16;
+            m.box(cx - 4, 6, D - 3, cx + 4, 18, D - 1, T(0.08));
+        }
+        // ступени перед входом
+        for (let s = 0; s < 3; s++) {
+            m.box(-8 - s * 2, 0, D + s * 2 + 1, 8 + s * 2, 3 - s, D + s * 2 + 3, T(0.52));
+        }
+        return m;
+    }
+    exports_165("buildColonnade", buildColonnade);
+    // ── ВАГОН 89 6: товарный вагон, дверь сбоку, ступеньки у задней двери ──
+    function buildCarriage(m, g) {
+        const L = 28, W = 8, H = 20, GH = 5;
+        // рама
+        m.box(-L, 0, -W, L, GH, W, T(0.16));
+        // колёсные тележки
+        for (const x of [-L + 6, L - 6]) {
+            for (const z of [-W, W]) {
+                m.push().move(x, 3, z).rotX(Math.PI / 2);
+                m.lathe([[2.5, -1.2], [2.5, 1.2]], 6, { cap: 'ud', ...T(0.1) });
+                m.pop();
+            }
+        }
+        // кузов — железный
+        m.box(-L, GH, -W, L, H, W, T(0.36));
+        m.box(-L, H, -W, L, H + 1, W, T(0.28));
+        // дверь-сдвижная на борту
+        m.box(-6, GH, W - 0.1, 6, GH + 12, W + 0.3, T(0.2));
+        m.box(-6, GH + 12, W, 6, GH + 12.5, W + 0.4, T(0.3));
+        // проём двери — тёмный
+        m.box(7, GH, W - 0.3, 16, GH + 12, W, NIGHT);
+        // задняя дверь со ступеньками
+        m.box(-5, GH, -W - 0.3, 5, GH + 14, -W, T(0.2));
+        for (let s = 0; s < 3; s++)
+            m.box(-3, s * 2, -W - 2 - s * 1.5, 3, s * 2 + 1.5, -W, T(0.3));
+        // номер «89» — штрихи на борту
+        const nid = m.id();
+        for (let k = 0; k < 4; k++) {
+            const x = -16 + k * 4;
+            m.quad([x, H - 5, W + 0.1], [x + 2.5, H - 5, W + 0.1], [x + 2.5, H - 2, W + 0.1], [x, H - 2, W + 0.1], T(0.8, { id: nid }));
+        }
+        // ржавчина
+        for (let k = 0; k < 8; k++) {
+            const x = -L + 2 + hh(k, 1, 821) * (2 * L - 4), z = (k & 1 ? 1 : -1) * (W + 0.05);
+            m.quad([x, GH, z], [x + 5, GH, z], [x + 5, GH + 4, z], [x, GH + 4, z], T(0.3));
+        }
+        return m;
+    }
+    exports_165("buildCarriage", buildCarriage);
+    // ── ЛУННЫЙ ДОМ: высокий узкий дом, тёмная штукатурка, луна на стене ──
+    function buildNocturnal(m, g) {
+        const W = 12, D = 10, H = 48;
+        // стены
+        m.box(-W, 0, -D, W, H, D, T(0.3));
+        // крыша двускатная
+        m.push().move(0, H, 0);
+        m.box(-W - 0.5, 0, -D - 0.5, W + 0.5, 1, D + 0.5, T(0.24));
+        for (let k = 0; k < 6; k++) {
+            const y = 1 + k * 1.5;
+            const shrink = k * 1.8;
+            m.box(-W + shrink, y, -D - 0.3, W - shrink, y + 1.5, D + 0.3, T(0.22));
+        }
+        m.pop();
+        // дверь
+        m.box(-4, 0, D, 4, 16, D + 0.6, T(0.08));
+        m.box(-4.5, 16, D, 4.5, 17, D + 0.8, T(0.4));
+        // окна: два ряда
+        for (const y of [20, 34]) {
+            for (const sx of [-1, 1]) {
+                m.box(sx * 5 - 3, y, D, sx * 5 + 3, y + 5, D + 0.4, T(0.06));
+                m.box(sx * 5 - 3.3, y + 5, D, sx * 5 + 3.3, y + 5.5, D + 0.6, T(0.44));
+            }
+        }
+        // луна на стене: круглый квад
+        const lid = m.id();
+        for (let k = 0; k < 8; k++) {
+            const a = k / 8 * TAU, r = 4;
+            const a2 = (k + 1) / 8 * TAU;
+            m.quad([0, 42, D + 0.1], [Math.cos(a) * r, 42 + Math.sin(a) * r, D + 0.1], [Math.cos(a2) * r, 42 + Math.sin(a2) * r, D + 0.1], [0, 42, D + 0.1], T(0.86, { id: lid }));
+        }
+        // труба на крыше
+        m.box(W - 4, H + 6, -2, W - 1, H + 14, 2, T(0.2));
+        return m;
+    }
+    exports_165("buildNocturnal", buildNocturnal);
+    // ── ГАЗОВЫЙ ФОНАРЬ: чугунный столб, стекло наверху, решётка у основания ──
+    function buildGasLamp(m, g) {
+        const H = 42;
+        // основание — квадратное
+        m.box(-3, 0, -3, 3, 4, 3, T(0.3));
+        // столб
+        m.lathe([[1.4, 4], [1.2, 10], [1.0, H - 8], [1.2, H - 4]], 6, T(0.26));
+        // рёбра у основания
+        for (let k = 0; k < 4; k++) {
+            const a = k / 4 * TAU + Math.PI / 4;
+            const dx = Math.cos(a) * 2.5, dz = Math.sin(a) * 2.5;
+            m.box(dx - 0.3, 0, dz - 0.3, dx + 0.3, 6, dz + 0.3, T(0.22));
+        }
+        // фонарь наверху: стеклянная коробка
+        m.box(-2.5, H - 4, -2.5, 2.5, H + 4, 2.5, T(0.08));
+        m.box(-2.8, H + 4, -2.8, 2.8, H + 5, 2.8, T(0.3));
+        m.box(-2.8, H - 5, -2.8, 2.8, H - 4, 2.8, T(0.3));
+        // пламя внутри
+        m.quad([-0.5, H - 2, 0], [0.5, H - 2, 0], [0.5, H + 2, 0], [-0.5, H + 2, 0], { ...CANDLE });
+        // решётка в земле — спуск
+        m.box(-6, -0.5, -6, 6, 0.5, 6, T(0.2));
+        const gid = m.id();
+        for (let k = 0; k < 5; k++) {
+            const x = -4.5 + k * 2.2;
+            m.box(x, -0.3, -4.5, x + 0.6, 0.6, 4.5, T(0.16, { id: gid }));
+        }
+        return m;
+    }
+    exports_165("buildGasLamp", buildGasLamp);
+    // ── ЗАКЛЕЕННЫЙ ВХОД МЕТРО: лестница вниз, козырёк, заклейка лентой ──
+    function buildMetro(m, g) {
+        const W = 22, D = 16;
+        // козырёк входа
+        m.box(-W, 0, -2, W, 3, D + 2, T(0.44));
+        m.box(-W, 20, -2, W, 22, D + 4, T(0.4));
+        // стены спуска
+        m.box(-W, 0, D, -W + 2, 22, D + 2, T(0.48));
+        m.box(W - 2, 0, D, W, 22, D + 2, T(0.48));
+        // задняя стена
+        m.box(-W, 0, -2, W, 22, 0, T(0.46));
+        // ступени — уходят вниз
+        for (let s = 0; s < 7; s++) {
+            const y = -s * 2.5, z = D - s * 2;
+            m.box(-W + 2, y, z - 2, W - 2, y + 1.5, z, T(0.5 - s * 0.05));
+        }
+        // темнота внизу
+        m.box(-W + 2, -18, -2, W - 2, 0, D - 12, NIGHT);
+        // перила
+        for (const sx of [-1, 1]) {
+            const x = sx * (W - 1);
+            m.box(x - 0.4, 0, D + 2, x + 0.4, 24, D + 2.8, T(0.3));
+            m.tube([[x, 24, D + 2.4], [x, 20, D - 2], [x, 14, D - 8]], 0.3, 3, T(0.26));
+        }
+        // лента-заклейка: X-образно
+        const tid = m.id();
+        m.quad([-W + 1, 4, D + 2.1], [W - 1, 4, D + 2.1], [W - 1, 6, D + 2.1], [-W + 1, 6, D + 2.1], T(0.86, { id: tid }));
+        m.quad([-W + 1, 10, D + 2.1], [W - 1, 10, D + 2.1], [W - 1, 12, D + 2.1], [-W + 1, 12, D + 2.1], T(0.86, { id: tid }));
+        m.quad([-W + 1, 16, D + 2.1], [W - 1, 16, D + 2.1], [W - 1, 18, D + 2.1], [-W + 1, 18, D + 2.1], T(0.86, { id: tid }));
+        // буква М над входом
+        const mid = m.id();
+        m.quad([-4, 18, D + 2.2], [4, 18, D + 2.2], [4, 20, D + 2.2], [-4, 20, D + 2.2], { ...RED_S, id: mid });
+        return m;
+    }
+    exports_165("buildMetro", buildMetro);
+    // ── ПОДСОБКА ПАРКА: деревянная будка, дверь-морозилка, снег внутри ──
+    function buildFreezer(m, g) {
+        const W = 18, D = 14, H = 20;
+        // стены
+        m.box(-W, 0, -D, W, H, D, T(0.28));
+        // крыша — плоская, чуть свесы
+        m.box(-W - 1, H, -D - 1, W + 1, H + 1.5, D + 1, T(0.2));
+        // дверь: массивная, с ручкой-рычагом
+        m.box(-5, 0, D, 5, 14, D + 0.8, T(0.46));
+        m.box(3, 7, D + 0.9, 4.5, 9, D + 2, T(0.3));
+        m.box(-5.5, 14, D, 5.5, 14.8, D + 1, T(0.36));
+        // окошко сбоку
+        m.box(W, 8, -4, W + 0.4, 14, 4, T(0.06));
+        m.box(W, 14, -4.5, W + 0.5, 14.6, 4.5, T(0.36));
+        // иней на пороге
+        const fid = m.id();
+        for (let k = 0; k < 6; k++) {
+            const x = -4 + k * 1.6, z = D + 0.1;
+            m.quad([x, 0, z], [x + 1, 0, z], [x + 1, 1, z], [x, 1, z], T(0.88, { id: fid }));
+        }
+        // надпись — штрихи над дверью
+        const lid = m.id();
+        for (let k = 0; k < 8; k++) {
+            const x = -8 + k * 2;
+            m.quad([x, 15.5, D + 0.1], [x + 1.2, 15.5, D + 0.1], [x + 1.2, 17, D + 0.1], [x, 17, D + 0.1], T(0.14, { id: lid }));
+        }
+        // снег на крыше — неровные пятна
+        for (let k = 0; k < 8; k++) {
+            const x = -W + 2 + hh(k, 1, 841) * (2 * W - 4), z = -D + 2 + hh(k, 2, 841) * (2 * D - 4);
+            const w = 2 + hh(k, 3, 841) * 3, d = 2 + hh(k, 4, 841) * 2;
+            m.box(x, H + 1.5, z, x + w, H + 2 + hh(k, 5, 841) * 0.8, z + d, T(0.9));
+        }
+        return m;
+    }
+    exports_165("buildFreezer", buildFreezer);
+    // ── КРИПТА: каменный портал со стрельчатой аркой, ступени вниз в темноту ──
+    function buildCrypt(m, g) {
+        const W = 16, D = 14, H = 28;
+        // портал — грубый камень
+        m.box(-W, 0, -D, W, H, D, T(0.44));
+        // скат по верху
+        m.box(-W - 1, H, -D - 1, W + 1, H + 2, D + 1, T(0.4));
+        m.box(-W + 2, H + 2, -D + 2, W - 2, H + 3.5, D - 2, T(0.38));
+        // арка — проём
+        m.box(-6, 0, D - 2, 6, 20, D + 1, NIGHT);
+        // камни арки: клинья
+        const aid = m.id();
+        for (let k = 0; k < 8; k++) {
+            const a = k / 8 * Math.PI;
+            const x = Math.cos(a) * 7, y = 20 + Math.sin(a) * 4;
+            m.box(x - 1.5, y - 1, D - 0.5, x + 1.5, y + 1, D + 0.5, T(0.5 + hh(k, 1, 851) * 0.1, { id: aid }));
+        }
+        // ступени вниз — видны через арку
+        for (let s = 0; s < 6; s++) {
+            const y = -s * 3, z = D - 2 - s * 2;
+            const tone = 0.48 - s * 0.06;
+            m.box(-5, y, z - 2, 5, y + 1.5, z, T(tone));
+        }
+        // таблички на стенах
+        m.quad([-W + 1, 12, D + 0.1], [-W + 5, 12, D + 0.1], [-W + 5, 15, D + 0.1], [-W + 1, 15, D + 0.1], T(0.72));
+        m.quad([W - 5, 8, D + 0.1], [W - 1, 8, D + 0.1], [W - 1, 11, D + 0.1], [W - 5, 11, D + 0.1], T(0.56));
+        // иней на нижних ступенях
+        const fid = m.id();
+        for (let s = 3; s < 6; s++) {
+            const y = -s * 3 + 1.6, z = D - 2 - s * 2;
+            for (let k = 0; k < 4; k++) {
+                const x = -4 + k * 2.5 + hh(k, s, 853) * 0.5;
+                m.quad([x, y, z - 0.1], [x + 1.5, y, z - 0.1], [x + 1.5, y + 0.4, z - 0.1], [x, y + 0.4, z - 0.1], T(0.88, { id: fid }));
+            }
+        }
+        // мох у порога
+        for (let k = 0; k < 4; k++) {
+            const x = -8 + hh(k, 1, 855) * 16, z = D + 1 + hh(k, 2, 855) * 2;
+            m.box(x, 0, z, x + 2 + hh(k, 3, 855) * 2, 0.8, z + 1.5, MGLA);
+        }
+        return m;
+    }
+    exports_165("buildCrypt", buildCrypt);
+    // ── НИЛОМЕТР: каменная колонна с отметками, ступенями к воде ──
+    function buildNilometer(m, g) {
+        const R = 3, H = 32;
+        // ступени бассейна
+        for (let s = 0; s < 4; s++) {
+            const r = 10 - s * 1.5;
+            m.box(-r, -s * 3, -r, r, -s * 3 + 1.5, r, T(0.46 - s * 0.04));
+        }
+        // столб с отметками
+        m.lathe([[R, 0], [R, H]], 6, T(0.56));
+        // шапка
+        m.lathe([[R + 0.3, H], [R + 0.5, H + 1], [R + 0.3, H + 2]], 6, T(0.5));
+        // отметки на столбе
+        const mid = m.id();
+        for (let k = 0; k < 8; k++) {
+            const y = 4 + k * 3.5, a = hh(k, 1, 861) * TAU;
+            const x = Math.cos(a) * (R + 0.1), z = Math.sin(a) * (R + 0.1);
+            m.quad([x - 0.8, y, z], [x + 0.8, y, z], [x + 0.8, y + 0.4, z], [x - 0.8, y + 0.4, z], T(0.14, { id: mid }));
+        }
+        // вода в бассейне
+        m.quad([-8.5, -10, -8.5], [8.5, -10, -8.5], [8.5, -10, 8.5], [-8.5, -10, 8.5], T(0.18, { code: mesh_js_9.C.GROUND }));
+        return m;
+    }
+    exports_165("buildNilometer", buildNilometer);
+    return {
+        setters: [
+            function (mesh_js_9_1) {
+                mesh_js_9 = mesh_js_9_1;
+            }
+        ],
+        execute: function () {
+            hh = (a, b, s) => { const v = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+            TAU = Math.PI * 2, q = Math.floor;
+            BONE = { tone: 0.95, code: 0, emis: 0 }, BONE_D = { tone: 0.72, code: 0, emis: 0 };
+            ASH = { tone: 0.5, code: 0, emis: 0 }, NIGHT = { tone: 0.04, code: 0, emis: 0 };
+            DARK = { tone: 0.12, code: 0, emis: 0 };
+            RED_S = { tone: 1, code: mesh_js_9.C.CINNABAR, emis: 0 };
+            CANDLE = { tone: 1, code: mesh_js_9.C.CANDLE, emis: 0 };
+            WOOD = { tone: 0.2, code: 0, emis: 0 }, STONE = { tone: 0.36, code: 0, emis: 0 };
+            SOOT = { tone: 0.09, code: 0, emis: 0 }, STEEL = { tone: 0.46, code: 0, emis: 0 };
+            IRON = { tone: 0.28, code: 0, emis: 0 }, RUST = { tone: 0.32, code: 0, emis: 0 };
+            MGLA = { tone: 0.26, code: 0, emis: 0 }, MGLA_L = { tone: 0.34, code: 0, emis: 0 };
+            T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
+            // ── ТАБЛИЦА ──
+            exports_165("FIELD2_BUILDS", FIELD2_BUILDS = [
+                ['sazan', buildSazan, 1, [0, 0], [[-44, 44, -22, 22]], [-56, 56, -38, 38]],
+                ['colonnade', buildColonnade, 1.2, [0, 0], [[-29, 29, -21, 22]], [-30, 30, -22, 24]],
+                ['carriage_89', buildCarriage, 1, [0, 0], [[-29, 29, -9, 9]], [-30, 30, -10, 12]],
+                ['nocturnal_home', buildNocturnal, 1, [0, 0], [[-13, 13, -11, 11]], [-14, 14, -12, 12]],
+                ['gas_grate', buildGasLamp, 1, [0, 0], [[-4, 4, -4, 4]], [-8, 8, -8, 8], { light: true }],
+                ['metro_sealed', buildMetro, 1, [0, 0], [[-23, 23, -3, 19]], [-24, 24, -4, 20]],
+                ['park_freezer', buildFreezer, 1, [0, 0], [[-19, 19, -15, 15]], [-20, 20, -16, 16]],
+                ['crypt', buildCrypt, 1, [0, 0], [[-17, 17, -15, 15]], [-18, 18, -16, 16]],
+                ['nilometer', buildNilometer, 1, [0, 0], [[-4, 4, -4, 4]], [-11, 11, -11, 11]],
+            ]);
+        }
+    };
+});
+System.register("proto3d/field3", ["proto3d/mesh"], function (exports_166, context_166) {
+    "use strict";
+    var mesh_js_10, hh, TAU, q, BONE, BONE_D, ASH, NIGHT, DARK, RED_S, CANDLE, WOOD, STONE, SOOT, STEEL, IRON, RUST, MGLA, MGLA_L, T, FIELD3_BUILDS;
+    var __moduleName = context_166 && context_166.id;
+    // ── РУИНЫ: обломки большого здания, рухнувшие стены, щебень ──
+    function buildRuins(m, g) {
+        const W = 54, D = 44;
+        // фундамент
+        m.box(-W, 0, -D, W, 2, D, T(0.4));
+        // левая стена — стоит, но с проломом
+        m.box(-W, 2, -D, -W + 4, 36, D, T(0.46));
+        m.box(-W, 36, -D, -W + 4, 40, -10, T(0.44));
+        // правая стена — обрушена до половины
+        m.box(W - 4, 2, -D, W, 24, D, T(0.44));
+        for (let k = 0; k < 6; k++) {
+            const z = -D + 8 + k * 12;
+            const h = 24 + hh(k, 1, 901) * 8 - k * 2;
+            m.box(W - 4, 24, z, W, h, z + 6, T(0.42 + hh(k, 2, 901) * 0.06));
+        }
+        // задняя стена — частично стоит
+        m.box(-W, 2, -D, W, 30, -D + 4, T(0.48));
+        m.box(-20, 30, -D, 10, 42, -D + 4, T(0.46));
+        // передняя стена — почти вся рухнула, остался дверной проём
+        m.box(-10, 2, D - 4, 10, 28, D, T(0.44));
+        m.box(-10, 28, D - 4, 10, 30, D, T(0.4));
+        m.box(-4, 2, D - 4, 4, 22, D, NIGHT);
+        // арка над дверью
+        m.box(-5, 22, D - 4.5, 5, 24, D + 0.5, T(0.5));
+        // обломки стен на земле
+        for (let k = 0; k < 12; k++) {
+            const x = -40 + hh(k, 1, 903) * 80, z = -30 + hh(k, 2, 903) * 60;
+            const w = 3 + hh(k, 3, 903) * 8, d = 2 + hh(k, 4, 903) * 5;
+            const h = 1 + hh(k, 5, 903) * 4;
+            m.box(x, 0, z, x + w, h, z + d, T(0.4 + hh(k, 6, 903) * 0.12));
+        }
+        // окна в левой стене
+        for (let k = 0; k < 3; k++) {
+            const z = -30 + k * 20;
+            m.box(-W - 0.3, 14, z, -W + 0.3, 26, z + 8, T(0.06));
+            m.box(-W - 0.5, 26, z - 0.5, -W + 0.5, 27, z + 8.5, T(0.5));
+        }
+        // колонны внутри — одна стоит, одна упала
+        m.lathe([[2, 2], [2.2, 4], [1.8, 28], [2.2, 30]], 6, T(0.52));
+        m.move(-20, 0, 0);
+        // упавшая колонна: цилиндрические обломки
+        for (let k = 0; k < 5; k++) {
+            const x = 10 + k * 5, z = -8 + hh(k, 1, 905) * 4;
+            m.box(x, 0, z, x + 4, 3.5, z + 3.5, T(0.48 + hh(k, 2, 905) * 0.08));
+        }
+        // мох
+        for (let k = 0; k < 8; k++) {
+            const x = -50 + hh(k, 1, 907) * 100, z = -40 + hh(k, 2, 907) * 80;
+            m.box(x, 0, z, x + 2 + hh(k, 3, 907) * 3, 0.6, z + 2, MGLA);
+        }
+        return m;
+    }
+    exports_166("buildRuins", buildRuins);
+    // ── ЦЕРКОВЬ: готический собор, контрфорсы, стрельчатый портал, розетка ──
+    function buildChurch(m, g) {
+        const W = 52, D = 46, H = 60;
+        // неф — основной объём
+        m.box(-W, 0, -D, W, H, D, T(0.5));
+        // двускатная крыша
+        for (let k = 0; k < 8; k++) {
+            const y = H + k * 2;
+            const shrink = k * 5.5;
+            m.box(-W + shrink, y, -D - 0.5, W - shrink, y + 2, D + 0.5, T(0.42 - k * 0.02));
+        }
+        // контрфорсы — по 3 с каждой стороны
+        for (let k = 0; k < 3; k++) {
+            const z = -D + 10 + k * 24;
+            // левый
+            m.box(-W - 6, 0, z, -W, H - 10 - k * 4, z + 8, T(0.48));
+            m.box(-W - 7, H - 10 - k * 4, z - 0.5, -W + 0.5, H - 8 - k * 4, z + 8.5, T(0.44));
+            // правый
+            m.box(W, 0, z, W + 6, H - 10 - k * 4, z + 8, T(0.46));
+            m.box(W - 0.5, H - 10 - k * 4, z - 0.5, W + 7, H - 8 - k * 4, z + 8.5, T(0.42));
+        }
+        // портал на фасаде: стрельчатая арка
+        m.box(-12, 0, D - 2, 12, 36, D + 1, NIGHT);
+        m.box(-13, 36, D - 2.5, 13, 38, D + 1.5, T(0.56));
+        // архивольты арки
+        for (let k = 0; k < 6; k++) {
+            const a = k / 6 * Math.PI;
+            const x = Math.cos(a) * 14, y = 36 + Math.sin(a) * 6;
+            m.box(x - 2, y - 1, D - 1, x + 2, y + 1, D + 0.5, T(0.52 + hh(k, 1, 911) * 0.08));
+        }
+        // розетка над порталом
+        const rid = m.id();
+        for (let k = 0; k < 12; k++) {
+            const a = k / 12 * TAU, r = 8;
+            const a2 = (k + 1) / 12 * TAU;
+            m.quad([0, 50, D + 0.2], [Math.cos(a) * r, 50 + Math.sin(a) * r, D + 0.2], [Math.cos(a2) * r, 50 + Math.sin(a2) * r, D + 0.2], [0, 50, D + 0.2], T(0.08, { id: rid }));
+        }
+        // обрамление розетки
+        for (let k = 0; k < 12; k++) {
+            const a = k / 12 * TAU, r = 9;
+            const x = Math.cos(a) * r, y = 50 + Math.sin(a) * r;
+            m.box(x - 0.6, y - 0.3, D + 0.1, x + 0.6, y + 0.3, D + 0.5, T(0.56));
+        }
+        // окно нефа — ланцет на боковой стене
+        m.box(-W - 0.3, 24, 0, -W + 0.3, 48, 12, T(0.06));
+        m.box(-W - 0.5, 48, -0.5, -W + 0.5, 49, 12.5, T(0.5));
+        // пинакль слева: шпиль
+        m.box(-W - 3, H - 10, D - 2, -W - 1, H + 20, D + 2, T(0.44));
+        for (let k = 0; k < 4; k++) {
+            const y = H + 20 + k * 3, s = 1 - k * 0.2;
+            m.box(-W - 2 - s, y, D - s, -W - 2 + s, y + 3, D + s, T(0.42));
+        }
+        // правый пинакль — сломан
+        m.box(W + 1, H - 10, D - 2, W + 3, H + 6, D + 2, T(0.44));
+        // обломки пинакля у подножия
+        for (let k = 0; k < 4; k++) {
+            const x = W + 2 + hh(k, 1, 913) * 8, z = D + 3 + hh(k, 2, 913) * 4;
+            m.box(x, 0, z, x + 3, 1 + hh(k, 3, 913) * 2, z + 2, T(0.44));
+        }
+        // граффити киноварью на правом контрфорсе
+        const gid = m.id();
+        for (let k = 0; k < 6; k++) {
+            const y = 20 + k * 3 + hh(k, 1, 915) * 2;
+            m.quad([W + 6.1, y, 12], [W + 6.1, y, 15], [W + 6.1, y + 2, 15], [W + 6.1, y + 2, 12], { ...RED_S, id: gid });
+        }
+        // порог
+        m.box(-14, 0, D, 14, 1.5, D + 3, T(0.52));
+        // ступени перед порталом
+        for (let s = 0; s < 3; s++) {
+            m.box(-16 - s * 2, 0, D + 3 + s * 2, 16 + s * 2, 1.5 - s * 0.5, D + 5 + s * 2, T(0.48));
+        }
+        // мох у основания
+        for (let k = 0; k < 6; k++) {
+            const x = -50 + hh(k, 1, 917) * 100, z = D + hh(k, 2, 917) * 6;
+            m.box(x, 0, z, x + 3, 1, z + 2, MGLA);
+        }
+        return m;
+    }
+    exports_166("buildChurch", buildChurch);
+    // ── БИБЛИОТЕКА: портик с колоннами, одна упала, стеллажи за ними ──
+    function buildLibrary(m, g) {
+        const W = 52, D = 40, H = 50;
+        // основание — ступени
+        for (let s = 0; s < 4; s++) {
+            m.box(-W - s * 2, 0, D - s, W + s * 2, 2 + s * 2, D + s * 2 + 2, T(0.52 - s * 0.02));
+        }
+        // стена за колоннами
+        m.box(-W, 8, -D, W, H, -D + 4, T(0.48));
+        // стеллажи: три яруса, видны за колоннами
+        for (let row = 0; row < 3; row++) {
+            const y0 = 10 + row * 12;
+            // полка
+            m.box(-W + 2, y0, -D + 1, W - 2, y0 + 1, -D + 10, T(0.3));
+            // корешки книг
+            for (let k = 0; k < 20; k++) {
+                const x = -W + 4 + k * 5;
+                const h = 4 + hh(k, row, 921) * 7;
+                const burned = hh(k, row + 10, 921) < 0.3;
+                const tone = burned ? 0.1 + hh(k, row + 20, 921) * 0.08 : 0.3 + hh(k, row + 30, 921) * 0.3;
+                if (row === 1 && k === 14) {
+                    // полка 3.14 — одна светлая книга
+                    m.box(x, y0 + 1, -D + 2, x + 3, y0 + 1 + 9, -D + 5, T(0.88));
+                }
+                else if (row === 2) {
+                    // верхний ярус «Архив» — пустая, чистая полка
+                    if (k === 0)
+                        m.quad([-W + 3, y0 + 1, -D + 0.1], [-W + 10, y0 + 1, -D + 0.1], [-W + 10, y0 + 3, -D + 0.1], [-W + 3, y0 + 3, -D + 0.1], T(0.72));
+                }
+                else {
+                    m.box(x, y0 + 1, -D + 2, x + 3, y0 + 1 + h, -D + 5, T(tone));
+                }
+            }
+        }
+        // копоть на верхней части стены
+        for (let k = 0; k < 10; k++) {
+            const x = -W + 4 + hh(k, 1, 923) * (2 * W - 8);
+            m.box(x, H - 8, -D - 0.1, x + 6, H, -D + 0.1, SOOT);
+        }
+        // 6 колонн в ряд по фасаду
+        for (let k = 0; k < 6; k++) {
+            if (k === 4)
+                continue; // четвёртая упала
+            const x = -W + 8 + k * (2 * W - 16) / 5;
+            m.lathe([[2.5, 8], [2.8, 10], [2.2, H - 4], [2.8, H - 2], [2.8, H]], 8, T(0.56));
+            m.move(x, 0, D - 4);
+        }
+        // упавшая колонна — барабаны на ступенях
+        const fx = -W + 8 + 4 * (2 * W - 16) / 5;
+        for (let k = 0; k < 6; k++) {
+            const x = fx + 2 + k * 5, z = D + 2 + k * 1.5;
+            m.box(x, 0, z, x + 4, 4, z + 4, T(0.5 + hh(k, 1, 925) * 0.08));
+        }
+        // антаблемент — проломлен над упавшей колонной
+        m.box(-W, H, D - 6, fx - 2, H + 3, D + 1, T(0.48));
+        m.box(fx + 10, H, D - 6, W, H + 3, D + 1, T(0.48));
+        // фронтон — обрушен справа
+        for (let k = 0; k < 5; k++) {
+            const y = H + 3 + k * 2;
+            const shrink = k * 8;
+            if (-W + shrink < fx - 2) {
+                m.box(-W + shrink, y, D - 5, Math.min(W - shrink, fx - 2), y + 2, D, T(0.44));
+            }
+        }
+        // книга на ступенях — раскрытая
+        m.box(0, 8, D + 4, 6, 8.6, D + 8, T(0.86));
+        m.box(0, 8.6, D + 4, 2.8, 9, D + 8, T(0.82));
+        m.box(3.2, 8.6, D + 4, 6, 9, D + 8, T(0.82));
+        return m;
+    }
+    exports_166("buildLibrary", buildLibrary);
+    // ── ТЕАТР: фасад с колоннами, маркиза, зал со стульями видно изнутри ──
+    function buildTheater(m, g) {
+        const W = 40, D = 30, H = 38;
+        // основной объём
+        m.box(-W, 0, -D, W, H, D, T(0.44));
+        // крыша
+        m.box(-W - 1, H, -D - 1, W + 1, H + 2, D + 1, T(0.38));
+        // колонны по фасаду — 4
+        for (let k = 0; k < 4; k++) {
+            const x = -W + 8 + k * (2 * W - 16) / 3;
+            m.lathe([[2, 0], [2.4, 2], [1.8, H - 4], [2.4, H - 2]], 6, T(0.52));
+            m.move(x, 0, D + 2);
+        }
+        // перекрытие над колоннами
+        m.box(-W, H - 2, D, W, H, D + 4, T(0.46));
+        m.box(-W - 0.5, H, D - 0.5, W + 0.5, H + 0.5, D + 4.5, T(0.42));
+        // входной проём
+        m.box(-8, 0, D - 1, 8, 24, D + 0.5, NIGHT);
+        m.box(-9, 24, D - 1.5, 9, 25.5, D + 1, T(0.52));
+        // маркиза/козырёк
+        m.box(-14, 24, D + 4, 14, 25, D + 10, T(0.3));
+        // ступени
+        for (let s = 0; s < 3; s++) {
+            m.box(-12 - s * 2, 0, D + 4 + s * 2, 12 + s * 2, 2 - s * 0.6, D + 6 + s * 2, T(0.5));
+        }
+        // окна — два на фасаде
+        for (const sx of [-1, 1]) {
+            const cx = sx * 24;
+            m.box(cx - 5, 14, D, cx + 5, 28, D + 0.4, T(0.08));
+            m.box(cx - 5.5, 28, D, cx + 5.5, 29, D + 0.6, T(0.48));
+        }
+        // ряды стульев видны через проём
+        for (let row = 0; row < 3; row++) {
+            const z = -D + 6 + row * 8;
+            for (let k = 0; k < 8; k++) {
+                const x = -28 + k * 7;
+                m.box(x, 0, z, x + 4, 4, z + 3, T(0.2));
+                m.box(x, 4, z, x + 4, 7, z + 0.8, T(0.22));
+            }
+        }
+        // сцена в глубине
+        m.box(-30, 0, -D, 30, 6, -D + 10, T(0.3));
+        return m;
+    }
+    exports_166("buildTheater", buildTheater);
+    // ── ПАЛАТКА СТАРЦА: брезент, колья, клапан входа ──
+    function buildTent(m, g) {
+        const W = 32, D = 26, H = 24;
+        // центральный шест
+        m.box(-0.5, 0, -0.5, 0.5, H, 0.5, T(0.2));
+        // брезент: конусообразная форма — пирамидой из коробок
+        for (let k = 0; k < 6; k++) {
+            const y = k * 3;
+            const r = W - k * 4;
+            const rd = D - k * 3;
+            m.box(-r, y, -rd, r, y + 3.5, rd, T(0.36 + hh(k, 1, 931) * 0.06));
+        }
+        // вершина
+        m.box(-4, H - 2, -3, 4, H + 1, 3, T(0.34));
+        // колья по периметру
+        for (let k = 0; k < 8; k++) {
+            const a = k / 8 * TAU;
+            const x = Math.cos(a) * (W + 2), z = Math.sin(a) * (D + 2);
+            m.box(x - 0.3, 0, z - 0.3, x + 0.3, 3, z + 0.3, T(0.18));
+        }
+        // вход: отогнутый клапан
+        m.box(-6, 0, D - 1, 6, 12, D + 2, T(0.4));
+        m.box(-6, 12, D + 1, -2, 16, D + 3, T(0.38));
+        // тёмный проём
+        m.box(-4, 0, D - 2, 4, 10, D - 1, DARK);
+        // коврик перед входом
+        m.box(-8, 0, D + 2, 8, 0.5, D + 6, T(0.28));
+        return m;
+    }
+    exports_166("buildTent", buildTent);
+    // ── РАДИОВЫШКА: решётчатая башня, антенна, красный огонь ──
+    function buildRadio(m, g) {
+        const H = 80;
+        // четыре ноги
+        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+            const bx = sx * 10, bz = sz * 10;
+            const tx = sx * 2, tz = sz * 2;
+            m.tube([[bx, 0, bz], [(bx + tx) / 2, H / 2, (bz + tz) / 2], [tx, H, tz]], 0.6, 3, T(0.3));
+        }
+        // горизонтальные связи каждые 16 единиц
+        for (let y = 16; y < H; y += 16) {
+            const f = 1 - y / H;
+            const r = 2 + f * 8;
+            for (const [x0, z0, x1, z1] of [[-r, -r, r, -r], [r, -r, r, r], [r, r, -r, r], [-r, r, -r, -r]]) {
+                m.tube([[x0, y, z0], [x1, y, z1]], 0.3, 3, T(0.28));
+            }
+        }
+        // диагональные раскосы
+        for (let k = 0; k < 4; k++) {
+            const a = k / 4 * TAU + Math.PI / 4;
+            const r0 = 10, r1 = 6;
+            const x0 = Math.cos(a) * r0, z0 = Math.sin(a) * r0;
+            const x1 = Math.cos(a + Math.PI / 4) * r1, z1 = Math.sin(a + Math.PI / 4) * r1;
+            m.tube([[x0, 0, z0], [x1, H * 0.5, z1]], 0.25, 3, T(0.26));
+        }
+        // антенна наверху
+        m.box(-0.4, H, -0.4, 0.4, H + 16, 0.4, T(0.34));
+        // площадка
+        m.box(-4, H - 2, -4, 4, H, 4, T(0.32));
+        // красный огонь наверху
+        m.box(-0.8, H + 14, -0.8, 0.8, H + 16, 0.8, { ...RED_S });
+        // оттяжки
+        for (let k = 0; k < 4; k++) {
+            const a = k / 4 * TAU + Math.PI / 4;
+            const gx = Math.cos(a) * 24, gz = Math.sin(a) * 24;
+            m.tube([[0, H, 0], [gx, 0, gz]], 0.15, 3, T(0.2));
+        }
+        return m;
+    }
+    exports_166("buildRadio", buildRadio);
+    // ── АЛТАРЬ: каменная плита, подсвечник, тёмные камни вокруг ──
+    function buildAltar(m, g) {
+        const W = 26, D = 22;
+        // основание — круг из камней
+        for (let k = 0; k < 12; k++) {
+            const a = k / 12 * TAU;
+            const x = Math.cos(a) * 16, z = Math.sin(a) * 16;
+            const w = 2 + hh(k, 1, 941) * 2, h = 1 + hh(k, 2, 941) * 3;
+            m.box(x - w, 0, z - w, x + w, h, z + w, T(0.36 + hh(k, 3, 941) * 0.08));
+        }
+        // плита алтаря
+        m.box(-8, 0, -6, 8, 6, 6, T(0.44));
+        m.box(-9, 6, -7, 9, 7.5, 7, T(0.5));
+        // подсвечник
+        m.lathe([[0.6, 7.5], [0.4, 10], [0.3, 14], [0.8, 15], [0.8, 15.5]], 4, T(0.28));
+        m.move(0, 0, 0);
+        // пламя свечи
+        m.quad([-0.3, 16, 0], [0.3, 16, 0], [0.3, 17.5, 0], [-0.3, 17.5, 0], { ...CANDLE });
+        // чаша для подношений
+        m.box(-3, 7.5, -2, 3, 8.5, 2, T(0.3));
+        m.box(-2.5, 8.5, -1.5, 2.5, 9, 1.5, DARK);
+        return m;
+    }
+    exports_166("buildAltar", buildAltar);
+    // ── ТЕРМИНАЛ: ржавый компьютер, монитор, клавиатура, кабели ──
+    function buildTerminal(m, g) {
+        // стол
+        m.box(-12, 0, -8, 12, 10, 8, T(0.24));
+        // ножки стола
+        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+            m.box(sx * 11 - 1, 0, sz * 7 - 1, sx * 11 + 1, 10, sz * 7 + 1, T(0.2));
+        }
+        // системный блок под столом
+        m.box(4, 0, -6, 11, 8, 2, T(0.28));
+        // монитор — ЭЛТ
+        m.box(-8, 10, -4, 4, 24, 6, T(0.32));
+        // экран
+        m.box(-6, 12, 6, 2, 22, 6.4, T(0.06));
+        // рамка экрана
+        m.box(-7, 11, 5.8, 3, 23, 6.2, T(0.28));
+        // клавиатура
+        m.box(-10, 10, 7, 4, 11, 12, T(0.3));
+        // клавиши — штрихи
+        const kid = m.id();
+        for (let row = 0; row < 3; row++) {
+            for (let k = 0; k < 6; k++) {
+                const x = -9 + k * 2.2, z = 7.5 + row * 1.4;
+                m.quad([x, 11.1, z], [x + 1.5, 11.1, z], [x + 1.5, 11.1, z + 1], [x, 11.1, z + 1], T(0.22, { id: kid }));
+            }
+        }
+        // кабели — от блока к монитору
+        m.tube([[8, 8, 2], [8, 10, 4], [4, 12, 4]], 0.3, 3, T(0.14));
+        // ржавчина на корпусе
+        for (let k = 0; k < 4; k++) {
+            const y = 12 + hh(k, 1, 951) * 8;
+            m.quad([-8.1, y, -2 + hh(k, 2, 951) * 4], [-8.1, y, -2 + hh(k, 2, 951) * 4 + 3], [-8.1, y + 2, -2 + hh(k, 2, 951) * 4 + 3], [-8.1, y + 2, -2 + hh(k, 2, 951) * 4], T(0.3));
+        }
+        return m;
+    }
+    exports_166("buildTerminal", buildTerminal);
+    // ── КАНЦЕЛЯРИЯ: бюрократическое здание, дверь, окна, вывеска ──
+    function buildOffice(m, g) {
+        const W = 26, D = 22, H = 32;
+        // стены
+        m.box(-W, 0, -D, W, H, D, T(0.42));
+        // крыша плоская
+        m.box(-W - 0.5, H, -D - 0.5, W + 0.5, H + 1.5, D + 0.5, T(0.36));
+        // дверь
+        m.box(-4, 0, D, 4, 16, D + 0.6, T(0.14));
+        m.box(-4.5, 16, D, 4.5, 17, D + 0.8, T(0.46));
+        // окна: два ряда по три
+        for (const y0 of [8, 20]) {
+            for (let k = 0; k < 3; k++) {
+                const x = -18 + k * 14;
+                m.box(x, y0, D, x + 6, y0 + 8, D + 0.4, T(0.08));
+                m.box(x - 0.3, y0 + 8, D, x + 6.3, y0 + 8.6, D + 0.6, T(0.44));
+            }
+        }
+        // вывеска над дверью
+        const sid = m.id();
+        m.box(-10, 18, D + 0.1, 10, 20, D + 0.6, T(0.72, { id: sid }));
+        // ступеньки
+        m.box(-6, 0, D, 6, 1, D + 2, T(0.48));
+        return m;
+    }
+    exports_166("buildOffice", buildOffice);
+    // ── АВТОМАТ: торговый автомат, стекло, монетоприёмник ──
+    function buildVending(m, g) {
+        const W = 10, D = 8, H = 36;
+        // корпус
+        m.box(-W, 0, -D, W, H, D, T(0.3));
+        // стекло на фасаде
+        m.box(-W + 2, 10, D, W - 2, H - 4, D + 0.4, T(0.08));
+        // рамка стекла
+        m.box(-W + 1.5, 9.5, D - 0.1, W - 1.5, H - 3.5, D + 0.1, T(0.26));
+        // полки внутри
+        for (let row = 0; row < 4; row++) {
+            const y = 12 + row * 5.5;
+            m.box(-W + 3, y, D - 3, W - 3, y + 0.5, D, T(0.34));
+        }
+        // монетоприёмник
+        m.box(W - 4, 18, D + 0.1, W - 2, 22, D + 1, T(0.26));
+        m.box(W - 3.5, 19, D + 1, W - 2.5, 20, D + 1.4, DARK);
+        // щель выдачи
+        m.box(-4, 4, D, 4, 8, D + 0.5, DARK);
+        // верх — чуть скошен
+        m.box(-W - 0.3, H, -D - 0.3, W + 0.3, H + 0.8, D + 0.3, T(0.26));
+        return m;
+    }
+    exports_166("buildVending", buildVending);
+    // ── ФОНТАН: бассейн, колонна, чаша ──
+    function buildFountain(m, g) {
+        // бассейн — восьмиугольник из коробок
+        for (let k = 0; k < 8; k++) {
+            const a = k / 8 * TAU;
+            const x = Math.cos(a) * 16, z = Math.sin(a) * 16;
+            const a2 = (k + 1) / 8 * TAU;
+            const x2 = Math.cos(a2) * 16, z2 = Math.sin(a2) * 16;
+            // стенка бортика
+            const mx = (x + x2) / 2, mz = (z + z2) / 2;
+            const nx = -(z2 - z), nz = x2 - x;
+            const len = Math.sqrt(nx * nx + nz * nz);
+            m.box(Math.min(x, x2) - 1, 0, Math.min(z, z2) - 1, Math.max(x, x2) + 1, 4, Math.max(z, z2) + 1, T(0.48));
+        }
+        // вода внутри
+        m.quad([-14, 2, -14], [14, 2, -14], [14, 2, 14], [-14, 2, 14], T(0.18, { code: mesh_js_10.C.GROUND }));
+        // центральная колонна
+        m.lathe([[2, 0], [2.4, 2], [1.5, 16], [2, 18]], 6, T(0.52));
+        // чаша наверху
+        m.lathe([[0, 18], [4, 19], [5, 20], [4.5, 21], [3, 21.5]], 6, T(0.5));
+        return m;
+    }
+    exports_166("buildFountain", buildFountain);
+    // ── ВОРОТА: два столба, железная решётка, арка ──
+    function buildGates(m, g) {
+        const W = 20, H = 36;
+        // столбы
+        m.box(-W - 3, 0, -3, -W + 3, H, 3, T(0.44));
+        m.box(W - 3, 0, -3, W + 3, H, 3, T(0.44));
+        // шапки столбов
+        m.box(-W - 4, H, -4, -W + 4, H + 3, 4, T(0.48));
+        m.box(W - 4, H, -4, W + 4, H + 3, 4, T(0.48));
+        // арка — перемычка
+        m.box(-W + 3, H - 4, -1.5, W - 3, H, 1.5, T(0.42));
+        // решётка
+        const gid = m.id();
+        for (let k = 0; k < 8; k++) {
+            const x = -W + 5 + k * (2 * W - 10) / 7;
+            m.box(x - 0.3, 0, -0.3, x + 0.3, H - 4, 0.3, T(0.26, { id: gid }));
+        }
+        // горизонтальные перекладины
+        for (const y of [8, 16, 24]) {
+            m.box(-W + 3, y, -0.4, W - 3, y + 0.8, 0.4, T(0.24));
+        }
+        // пики наверху решётки
+        for (let k = 0; k < 8; k++) {
+            const x = -W + 5 + k * (2 * W - 10) / 7;
+            m.box(x - 0.5, H - 6, -0.5, x + 0.5, H - 3, 0.5, T(0.28));
+        }
+        return m;
+    }
+    exports_166("buildGates", buildGates);
+    // ── КРАТЕР: воронка в земле, обожжённые края, обломки ──
+    function buildCrater(m, g) {
+        // насыпь по краю
+        for (let k = 0; k < 16; k++) {
+            const a = k / 16 * TAU;
+            const r = 18 + hh(k, 1, 971) * 4;
+            const x = Math.cos(a) * r, z = Math.sin(a) * r;
+            const w = 3 + hh(k, 2, 971) * 3, h = 1 + hh(k, 3, 971) * 3;
+            m.box(x - w, 0, z - w, x + w, h, z + w, T(0.34 + hh(k, 4, 971) * 0.1));
+        }
+        // впадина — ступенчатая
+        for (let s = 0; s < 4; s++) {
+            const r = 14 - s * 3;
+            m.box(-r, -s * 3, -r, r, -s * 3 + 1, r, T(0.28 - s * 0.04));
+        }
+        // дно — тёмное, обожжённое
+        m.box(-4, -13, -4, 4, -12, 4, SOOT);
+        // обломки — выбросы
+        for (let k = 0; k < 6; k++) {
+            const a = hh(k, 1, 973) * TAU;
+            const r = 20 + hh(k, 2, 973) * 8;
+            const x = Math.cos(a) * r, z = Math.sin(a) * r;
+            m.box(x, 0, z, x + 2 + hh(k, 3, 973) * 2, 0.5 + hh(k, 4, 973), z + 2, T(0.32));
+        }
+        return m;
+    }
+    exports_166("buildCrater", buildCrater);
+    // ── ТРУБОПРОВОД: длинная горизонтальная труба, опоры, вентили ──
+    function buildPipeline(m, g) {
+        const L = 40, R = 3, H = 10;
+        // труба
+        m.tube([[-L, H, 0], [0, H, 0], [L, H, 0]], R, 6, T(0.34));
+        // опоры — 5 штук
+        for (let k = 0; k < 5; k++) {
+            const x = -L + 4 + k * (2 * L - 8) / 4;
+            m.box(x - 2, 0, -2, x + 2, H - R, 2, T(0.3));
+            m.box(x - 3, H - R, -3, x + 3, H - R + 1, 3, T(0.28));
+        }
+        // вентили
+        for (const x of [-20, 10]) {
+            m.box(x - 1, H + R, -1.5, x + 1, H + R + 4, 1.5, T(0.26));
+            m.box(x - 2.5, H + R + 3, -0.5, x + 2.5, H + R + 4.5, 0.5, T(0.3));
+        }
+        // ржавчина
+        for (let k = 0; k < 6; k++) {
+            const x = -L + 4 + hh(k, 1, 981) * (2 * L - 8), a = hh(k, 2, 981) * Math.PI;
+            const dx = Math.cos(a) * (R + 0.1), dy = Math.sin(a) * (R + 0.1);
+            m.quad([x, H + dy, dx], [x + 4, H + dy, dx], [x + 4, H + dy + 2, dx], [x, H + dy + 2, dx], T(0.3));
+        }
+        // подтёки
+        for (let k = 0; k < 3; k++) {
+            const x = -L + 8 + hh(k, 1, 983) * (2 * L - 16);
+            m.box(x, H - R, -0.3, x + 0.6, H - R - 2 - hh(k, 2, 983) * 3, 0.3, MGLA);
+        }
+        return m;
+    }
+    exports_166("buildPipeline", buildPipeline);
+    // ── СТОРОЖЕВАЯ ВЫШКА: каркасная башня, площадка наверху, лестница ──
+    function buildWatchtower(m, g) {
+        const H = 56;
+        // четыре стойки
+        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+            m.box(sx * 6 - 0.6, 0, sz * 6 - 0.6, sx * 6 + 0.6, H, sz * 6 + 0.6, T(0.26));
+        }
+        // горизонтальные связи
+        for (let y = 0; y < H; y += 10) {
+            for (const z of [-6, 6]) {
+                m.box(-6, y, z - 0.3, 6, y + 0.6, z + 0.3, T(0.24));
+            }
+            for (const x of [-6, 6]) {
+                m.box(x - 0.3, y, -6, x + 0.3, y + 0.6, 6, T(0.24));
+            }
+        }
+        // диагональные раскосы на фасаде
+        for (let k = 0; k < 4; k++) {
+            const y0 = k * 14;
+            m.tube([[-6, y0, 6], [6, y0 + 14, 6]], 0.2, 3, T(0.22));
+        }
+        // площадка наверху
+        m.box(-8, H, -8, 8, H + 1.5, 8, T(0.3));
+        // перила
+        for (const [x, z, x2, z2] of [[-8, -8, 8, -8], [8, -8, 8, 8], [8, 8, -8, 8], [-8, 8, -8, -8]]) {
+            m.tube([[x, H + 1.5, z], [x2, H + 1.5, z2]], 0.3, 3, T(0.24));
+            m.tube([[x, H + 6, z], [x2, H + 6, z2]], 0.3, 3, T(0.24));
+        }
+        // стойки перил
+        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+            m.box(sx * 8 - 0.3, H + 1.5, sz * 8 - 0.3, sx * 8 + 0.3, H + 6, sz * 8 + 0.3, T(0.26));
+        }
+        // лестница
+        for (let s = 0; s < 14; s++) {
+            const y = s * 4;
+            m.box(6, y, -1, 7.5, y + 0.6, 1, T(0.28));
+        }
+        // крыша площадки
+        m.box(-9, H + 6, -9, 9, H + 7, 9, T(0.24));
+        return m;
+    }
+    exports_166("buildWatchtower", buildWatchtower);
+    return {
+        setters: [
+            function (mesh_js_10_1) {
+                mesh_js_10 = mesh_js_10_1;
+            }
+        ],
+        execute: function () {
+            hh = (a, b, s) => { const v = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+            TAU = Math.PI * 2, q = Math.floor;
+            BONE = { tone: 0.95, code: 0, emis: 0 }, BONE_D = { tone: 0.72, code: 0, emis: 0 };
+            ASH = { tone: 0.5, code: 0, emis: 0 }, NIGHT = { tone: 0.04, code: 0, emis: 0 };
+            DARK = { tone: 0.12, code: 0, emis: 0 };
+            RED_S = { tone: 1, code: mesh_js_10.C.CINNABAR, emis: 0 };
+            CANDLE = { tone: 1, code: mesh_js_10.C.CANDLE, emis: 0 };
+            WOOD = { tone: 0.2, code: 0, emis: 0 }, STONE = { tone: 0.36, code: 0, emis: 0 };
+            SOOT = { tone: 0.09, code: 0, emis: 0 }, STEEL = { tone: 0.46, code: 0, emis: 0 };
+            IRON = { tone: 0.28, code: 0, emis: 0 }, RUST = { tone: 0.32, code: 0, emis: 0 };
+            MGLA = { tone: 0.26, code: 0, emis: 0 }, MGLA_L = { tone: 0.34, code: 0, emis: 0 };
+            T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
+            // ── ТАБЛИЦА ──
+            exports_166("FIELD3_BUILDS", FIELD3_BUILDS = [
+                ['ruins', buildRuins, 1, [0, 0], [[-55, 55, -45, 45]], [-56, 56, -46, 46]],
+                ['church', buildChurch, 1, [0, 0], [[-60, 60, -48, 50]], [-62, 62, -50, 52]],
+                ['library', buildLibrary, 1, [0, 0], [[-56, 56, -42, 48]], [-58, 58, -44, 50]],
+                ['theater', buildTheater, 1, [0, 0], [[-42, 42, -32, 38]], [-44, 44, -34, 40]],
+                ['tent', buildTent, 1, [0, 0], [[-34, 34, -28, 28]], [-36, 36, -30, 32]],
+                ['radio', buildRadio, 1, [0, 0], [[-12, 12, -12, 12]], [-26, 26, -26, 26]],
+                ['altar', buildAltar, 1, [0, 0], [[-10, 10, -8, 8]], [-20, 20, -20, 20]],
+                ['terminal', buildTerminal, 1, [0, 0], [[-13, 13, -9, 13]], [-14, 14, -10, 14]],
+                ['office', buildOffice, 1, [0, 0], [[-27, 27, -23, 23]], [-28, 28, -24, 24]],
+                ['vending', buildVending, 1, [0, 0], [[-11, 11, -9, 9]], [-12, 12, -10, 10]],
+                ['fountain', buildFountain, 1, [0, 0], [[-18, 18, -18, 18]], [-20, 20, -20, 20]],
+                ['gates', buildGates, 1, [0, 0], [[-24, 24, -4, 4]], [-26, 26, -6, 6]],
+                ['crater', buildCrater, 1, [0, 0], [[-22, 22, -22, 22]], [-24, 24, -24, 24]],
+                ['pipeline', buildPipeline, 1, [0, 0], [[-42, 42, -4, 4]], [-44, 44, -6, 6]],
+                ['watchtower', buildWatchtower, 1, [0, 0], [[-8, 8, -8, 8]], [-10, 10, -10, 10]],
+            ]);
+        }
+    };
+});
+System.register("proto3d/field4", ["proto3d/mesh"], function (exports_167, context_167) {
+    "use strict";
+    var mesh_js_11, hh, TAU, BONE, BONE_D, ASH, NIGHT, DARK, CANDLE, WOOD, STONE, SOOT, STEEL, IRON, RUST, HAZE, T, FIELD4_BUILDS;
+    var __moduleName = context_167 && context_167.id;
+    // ── ТОКСИЧНОЕ ОЗЕРО: впадина с мёртвой водой, бетонная набережная, трубы ──
+    function buildLake(m) {
+        // бассейн — впалая поверхность воды
+        const RX = 180, RZ = 110, DEPTH = 8;
+        const wid = m.id();
+        // тёмная вода — кольцо плоских полигонов
+        const N = 24;
+        for (let k = 0; k < N; k++) {
+            const a0 = k / N * TAU, a1 = (k + 1) / N * TAU;
+            const r0 = RX * 0.3, r1 = RX;
+            const rz0 = RZ * 0.3, rz1 = RZ;
+            // внутренний кусок
+            m.quad([Math.sin(a0) * r0, -DEPTH, Math.cos(a0) * rz0], [Math.sin(a1) * r0, -DEPTH, Math.cos(a1) * rz0], [0, -DEPTH - 1, 0], [0, -DEPTH - 1, 0], T(0.06, { id: wid }));
+            // внешнее кольцо
+            m.quad([Math.sin(a0) * r1, -DEPTH + 0.3, Math.cos(a0) * rz1], [Math.sin(a1) * r1, -DEPTH + 0.3, Math.cos(a1) * rz1], [Math.sin(a1) * r0, -DEPTH, Math.cos(a1) * rz0], [Math.sin(a0) * r0, -DEPTH, Math.cos(a0) * rz0], T(0.09, { id: wid }));
+        }
+        // берег: бетонные плиты вокруг
+        const slabs = m.id();
+        for (let k = 0; k < N; k++) {
+            const a0 = k / N * TAU, a1 = (k + 1) / N * TAU;
+            const tone = 0.32 + hh(k, 3, 1) * 0.08;
+            m.quad([Math.sin(a0) * (RX + 12), 0, Math.cos(a0) * (RZ + 12)], [Math.sin(a1) * (RX + 12), 0, Math.cos(a1) * (RZ + 12)], [Math.sin(a1) * RX, -DEPTH + 0.3, Math.cos(a1) * RZ], [Math.sin(a0) * RX, -DEPTH + 0.3, Math.cos(a0) * RZ], T(tone, { id: slabs }));
+        }
+        // ограда: столбики и цепь
+        for (let k = 0; k < 16; k++) {
+            const a = (k + 0.5) / 16 * TAU;
+            const px = Math.sin(a) * (RX + 16), pz = Math.cos(a) * (RZ + 16);
+            m.box(px - 1.2, 0, pz - 1.2, px + 1.2, 14, pz + 1.2, T(0.3));
+            m.box(px - 1.6, 14, pz - 1.6, px + 1.6, 15.2, pz + 1.6, T(0.36));
+        }
+        // трубы, торчащие из берега
+        for (const [a, len] of [[0.8, 32], [2.2, 26], [4.0, 38], [5.4, 28]]) {
+            const sx = Math.sin(a), sz = Math.cos(a);
+            const bx = sx * (RX + 6), bz = sz * (RZ + 6);
+            const ex = sx * (RX + 6 + len), ez = sz * (RZ + 6 + len);
+            m.tube([[bx, 3, bz], [(bx + ex) / 2, 4.5, (bz + ez) / 2], [ex, 2, ez]], 3.2, 6, T(0.22));
+            // подтёки из трубы
+            m.box(bx - 2, -DEPTH + 0.4, bz - 2, bx + 2, 2, bz + 2, T(0.1));
+        }
+        // знак «ОПАСНО»: столб + щит
+        m.box(-4, 0, RZ + 22, 4, 36, RZ + 24, T(0.3));
+        m.box(-14, 28, RZ + 24, 14, 42, RZ + 25.5, T(0.82));
+        m.box(-11, 30, RZ + 25.6, 11, 40, RZ + 26, T(0.14));
+        return m;
+    }
+    exports_167("buildLake", buildLake);
+    function liveLake(m, tk) {
+        // лёгкая рябь: покачивание глубины воды
+        const wobble = Math.sin(tk * 0.008) * 0.3;
+        // only visual through shader time — no mesh rebuild needed
+    }
+    exports_167("liveLake", liveLake);
+    // ── РАВНИНА ЛУННОГО: плоская круглая площадка с камнями и туманной колонной ──
+    function buildNocturnal(m) {
+        const R = 120, H = 180;
+        // плоская каменная площадка
+        const pid = m.id();
+        const NS = 20;
+        for (let k = 0; k < NS; k++) {
+            const a0 = k / NS * TAU, a1 = (k + 1) / NS * TAU;
+            m.quad([Math.sin(a0) * R, 0.5, Math.cos(a0) * R], [Math.sin(a1) * R, 0.5, Math.cos(a1) * R], [Math.sin(a1) * R * 0.3, 0.3, Math.cos(a1) * R * 0.3], [Math.sin(a0) * R * 0.3, 0.3, Math.cos(a0) * R * 0.3], T(0.22, { id: pid }));
+        }
+        // менгиры (вертикальные камни) по кругу
+        for (let k = 0; k < 7; k++) {
+            const a = k / 7 * TAU + 0.3;
+            const px = Math.sin(a) * (R * 0.65), pz = Math.cos(a) * (R * 0.65);
+            const h = 20 + hh(k, 1, 5) * 24, w = 3 + hh(k, 2, 5) * 3;
+            const tilt = (hh(k, 3, 5) - 0.5) * 0.08;
+            m.push().move(px, 0, pz).rotZ(tilt);
+            m.box(-w, 0, -w * 0.6, w, h, w * 0.6, T(0.28 + hh(k, 4, 5) * 0.1));
+            m.box(-w - 0.4, h, -w * 0.6 - 0.3, w + 0.4, h + 1.6, w * 0.6 + 0.3, T(0.32));
+            m.pop();
+        }
+        // центральная колонна: высокий столб тумана (каменный обелиск)
+        m.push().move(0, 0, 0);
+        m.lathe([[8, 0], [7.5, 10], [6, H * 0.4], [4.5, H * 0.7], [3, H * 0.9], [1.5, H], [0.5, H + 8]], 8, T(0.34));
+        // основание
+        m.box(-12, 0, -12, 12, 5, 12, T(0.26));
+        m.box(-10, 5, -10, 10, 8, 10, T(0.3));
+        m.pop();
+        // разбитые камни у подножия
+        for (let k = 0; k < 12; k++) {
+            const a = hh(k, 7, 1) * TAU, r = 14 + hh(k, 8, 1) * 30;
+            const px = Math.sin(a) * r, pz = Math.cos(a) * r;
+            const w = 2 + hh(k, 9, 1) * 4, h = 1.5 + hh(k, 10, 1) * 3;
+            m.box(px - w, 0, pz - w * 0.7, px + w, h, pz + w * 0.7, T(0.24 + hh(k, 11, 1) * 0.1));
+        }
+        return m;
+    }
+    exports_167("buildNocturnal", buildNocturnal);
+    // ── ЗАТОПЛЕННЫЙ ПОДВАЛ: бетонный короб, лестница вниз, тёмная вода внутри ──
+    function buildBasement(m) {
+        const X = 90, Z = 80, WH = 32, WT = 4, WATER = 6;
+        // стены: П-образный короб (задняя + боковые), без передней
+        m.box(-X, 0, -Z, X, WH, -Z + WT, STONE); // задняя
+        m.box(-X, 0, -Z, -X + WT, WH, 0, STONE); // левая
+        m.box(X - WT, 0, -Z, X, WH, 0, STONE); // правая
+        // передняя стена с проёмом (лестница)
+        m.box(-X, 0, -WT, -20, WH, 0, STONE);
+        m.box(20, 0, -WT, X, WH, 0, STONE);
+        m.box(-20, 18, -WT, 20, WH, 0, STONE); // перемычка над проёмом
+        // пол подвала (утоплен)
+        m.box(-X + WT, -12, -Z + WT, X - WT, -12 + 1, -WT, T(0.18));
+        // тёмная вода внутри
+        const wid = m.id();
+        m.quad([-X + WT + 1, -12 + WATER, -Z + WT + 1], [X - WT - 1, -12 + WATER, -Z + WT + 1], [X - WT - 1, -12 + WATER, -WT - 1], [-X + WT + 1, -12 + WATER, -WT - 1], T(0.06, { id: wid }));
+        // лестница вниз: ступени от проёма
+        for (let s = 0; s < 6; s++) {
+            const sy = -s * 2, sz = -WT - s * 5;
+            m.box(-14, sy - 2, sz - 5, 14, sy, sz, T(0.3));
+        }
+        // арматура торчит из стен
+        for (let k = 0; k < 8; k++) {
+            const side = k % 2 === 0 ? -X + WT : X - WT;
+            const y = 8 + hh(k, 1, 3) * 16;
+            const z = -Z + WT + 10 + hh(k, 2, 3) * (Z - 20);
+            const len = 6 + hh(k, 3, 3) * 8;
+            const dx = k % 2 === 0 ? 1 : -1;
+            m.tube([[side, y, z], [side + dx * len, y + 2, z]], 0.5, 4, { ...RUST });
+        }
+        // обломки на полу
+        for (let k = 0; k < 6; k++) {
+            const px = -60 + hh(k, 5, 2) * 120, pz = -Z + 12 + hh(k, 6, 2) * 50;
+            const w = 3 + hh(k, 7, 2) * 5, h = 1 + hh(k, 8, 2) * 3;
+            m.box(px - w, -12 + WATER + 0.1, pz - w, px + w, -12 + WATER + h, pz + w, T(0.2 + hh(k, 9, 2) * 0.1));
+        }
+        return m;
+    }
+    exports_167("buildBasement", buildBasement);
+    // ── ВЫСОХШЕЕ РУСЛО: извилистая канава с камнями и сухими берегами ──
+    function buildRiverbed(m) {
+        const L = 110, D = 6, BW = 14;
+        // канава — серия сегментов
+        const pts = [];
+        for (let k = 0; k <= 20; k++) {
+            const u = k / 20;
+            const x = (u - 0.5) * L * 2;
+            const z = Math.sin(u * 3.5) * 18;
+            pts.push([x, z]);
+        }
+        const rid = m.id();
+        for (let k = 0; k < pts.length - 1; k++) {
+            const [x0, z0] = pts[k], [x1, z1] = pts[k + 1];
+            const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz) || 1;
+            const nx = -dz / len * BW, nz = dx / len * BW;
+            // берег
+            m.quad([x0 + nx, 0, z0 + nz], [x1 + nx, 0, z1 + nz], [x1, -D, z1], [x0, -D, z0], T(0.28 + hh(k, 1, 4) * 0.08, { id: rid }));
+            m.quad([x0, -D, z0], [x1, -D, z1], [x1 - nx, 0, z1 - nz], [x0 - nx, 0, z0 - nz], T(0.26 + hh(k, 2, 4) * 0.08, { id: rid }));
+            // дно
+            m.quad([x0 - nx * 0.3, -D - 1, z0 - nz * 0.3], [x1 - nx * 0.3, -D - 1, z1 - nz * 0.3], [x1 + nx * 0.3, -D - 1, z1 + nz * 0.3], [x0 + nx * 0.3, -D - 1, z0 + nz * 0.3], T(0.16, { id: rid }));
+        }
+        // камни на дне и берегах
+        for (let k = 0; k < 20; k++) {
+            const idx = Math.floor(hh(k, 1, 7) * (pts.length - 1));
+            const [bx, bz] = pts[idx];
+            const off = (hh(k, 2, 7) - 0.5) * BW * 1.4;
+            const nx = -1; // approximate
+            const px = bx + off * 0.5, pz = bz + off * 0.3;
+            const w = 1.5 + hh(k, 3, 7) * 4, h = 1 + hh(k, 4, 7) * 3;
+            const y = hh(k, 5, 7) < 0.5 ? -D : -1;
+            m.box(px - w, y, pz - w * 0.7, px + w, y + h, pz + w * 0.7, T(0.3 + hh(k, 6, 7) * 0.12));
+        }
+        // сухая трава на берегах (вертикальные полоски)
+        for (let k = 0; k < 14; k++) {
+            const idx = Math.floor(hh(k, 10, 7) * (pts.length - 1));
+            const [bx, bz] = pts[idx];
+            const side = hh(k, 11, 7) < 0.5 ? 1 : -1;
+            const px = bx + side * (BW + 4 + hh(k, 12, 7) * 8);
+            const pz = bz + side * (hh(k, 13, 7) - 0.5) * 10;
+            const h = 4 + hh(k, 14, 7) * 6;
+            m.box(px - 0.3, 0, pz - 0.3, px + 0.3, h, pz + 0.3, T(0.26 + hh(k, 15, 7) * 0.14));
+        }
+        return m;
+    }
+    exports_167("buildRiverbed", buildRiverbed);
+    // ── ГНЕЗДО ВОРОНА: высокое мёртвое дерево с гнездом наверху ──
+    function buildRaven(m) {
+        const TH = 90, TR = 5;
+        // ствол — сухое скрученное дерево
+        m.lathe([[TR, 0], [TR * 0.95, 10], [TR * 0.85, 30], [TR * 0.7, 50], [TR * 0.5, 70], [TR * 0.3, TH]], 7, T(0.18));
+        // основание: корни
+        for (let k = 0; k < 5; k++) {
+            const a = k / 5 * TAU + 0.4;
+            const rx = Math.sin(a), rz = Math.cos(a);
+            m.tube([[rx * TR, 2, rz * TR], [rx * (TR + 10), 0.5, rz * (TR + 10)], [rx * (TR + 16), -1, rz * (TR + 16)]], 1.8, 4, T(0.15));
+        }
+        // ветки: голые сучья
+        const branches = [[0.4, 50, 22, 0.1], [1.6, 60, 18, -0.15], [2.8, 55, 20, 0.08], [4.2, 65, 16, -0.12], [5.1, 45, 24, 0.14]];
+        for (const [a, by, len, tilt] of branches) {
+            const sx = Math.sin(a), sz = Math.cos(a);
+            m.tube([
+                [sx * TR * 0.6, by, sz * TR * 0.6],
+                [sx * (TR + len * 0.5), by + tilt * len * 0.5 + 4, sz * (TR + len * 0.5)],
+                [sx * (TR + len), by + tilt * len + 2, sz * (TR + len)]
+            ], 1.2, 4, T(0.16));
+            // суб-ветка
+            if (hh(a, 1, 5) > 0.3) {
+                const ex = sx * (TR + len * 0.7), ez = sz * (TR + len * 0.7), ey = by + tilt * len * 0.7 + 3;
+                m.tube([[ex, ey, ez], [ex + sx * 8, ey + 5, ez + sz * 8]], 0.6, 3, T(0.14));
+            }
+        }
+        // гнездо: переплетённая чаша наверху ствола
+        const GY = TH - 4, GR = 10;
+        // чаша из палочек
+        for (let k = 0; k < 12; k++) {
+            const a0 = k / 12 * TAU, a1 = (k + 2) / 12 * TAU;
+            m.tube([
+                [Math.sin(a0) * GR, GY, Math.cos(a0) * GR],
+                [Math.sin((a0 + a1) / 2) * GR * 0.7, GY + 3, Math.cos((a0 + a1) / 2) * GR * 0.7],
+                [Math.sin(a1) * GR, GY, Math.cos(a1) * GR]
+            ], 0.6, 3, T(0.14));
+        }
+        // обод гнезда
+        const nestPts = [];
+        for (let k = 0; k <= 12; k++) {
+            const a = k / 12 * TAU;
+            nestPts.push([Math.sin(a) * GR, GY + 4, Math.cos(a) * GR]);
+        }
+        m.tube(nestPts, 1.2, 4, T(0.16));
+        return m;
+    }
+    exports_167("buildRaven", buildRaven);
+    // ── КРЕСТ НА ХОЛМЕ: каменное основание, железный крест, мох ──
+    function buildCross(m) {
+        const CH = 80, CW = 36, CT = 4, AH = 56;
+        // холм (пирамидальный постамент)
+        m.box(-24, 0, -24, 24, 12, 24, T(0.3));
+        m.box(-18, 12, -18, 18, 20, 18, T(0.32));
+        m.box(-12, 20, -12, 12, 26, 12, T(0.34));
+        // крест
+        const y0 = 26;
+        // вертикальная балка
+        m.box(-CT / 2, y0, -CT / 2, CT / 2, y0 + CH, CT / 2, T(0.42));
+        // горизонтальная балка
+        m.box(-CW / 2, y0 + AH, -CT / 2, CW / 2, y0 + AH + CT, CT / 2, T(0.42));
+        // рёбра жёсткости на перекрестии
+        m.box(-CT / 2 - 1, y0 + AH - 1, -CT / 2 - 0.5, CT / 2 + 1, y0 + AH + CT + 1, CT / 2 + 0.5, T(0.38));
+        // основание креста: плита
+        m.box(-CT - 2, y0, -CT - 2, CT + 2, y0 + 3, CT + 2, T(0.36));
+        // мох на камнях (зеленоватые пятна)
+        for (let k = 0; k < 6; k++) {
+            const px = -16 + hh(k, 1, 9) * 32, pz = -16 + hh(k, 2, 9) * 32;
+            const y = hh(k, 3, 9) < 0.5 ? 12.1 : 20.1;
+            const w = 2 + hh(k, 4, 9) * 4;
+            m.quad([px - w, y, pz - w], [px + w, y, pz - w], [px + w, y, pz + w], [px - w, y, pz + w], T(0.22));
+        }
+        return m;
+    }
+    exports_167("buildCross", buildCross);
+    // ── ПРОПАСТЬ: трещина в земле, камни у краёв, тьма внутри ──
+    function buildPit(m) {
+        const L = 70, W = 50, D = 40;
+        // края пропасти: неровные стены вниз
+        const pid = m.id();
+        const NP = 16;
+        for (let k = 0; k < NP; k++) {
+            const a0 = k / NP * TAU, a1 = (k + 1) / NP * TAU;
+            const r0x = L * (0.8 + hh(k, 1, 6) * 0.4);
+            const r0z = W * (0.8 + hh(k, 1, 6) * 0.4);
+            const r1x = L * (0.8 + hh(k + 1, 1, 6) * 0.4);
+            const r1z = W * (0.8 + hh(k + 1, 1, 6) * 0.4);
+            // стена пропасти
+            m.quad([Math.sin(a0) * r0x, 0, Math.cos(a0) * r0z], [Math.sin(a1) * r1x, 0, Math.cos(a1) * r1z], [Math.sin(a1) * r1x * 0.6, -D, Math.cos(a1) * r1z * 0.6], [Math.sin(a0) * r0x * 0.6, -D, Math.cos(a0) * r0z * 0.6], T(0.14 + hh(k, 2, 6) * 0.1, { id: pid }));
+        }
+        // дно — тьма
+        m.quad([-L * 0.4, -D, -W * 0.4], [L * 0.4, -D, -W * 0.4], [L * 0.4, -D, W * 0.4], [-L * 0.4, -D, W * 0.4], T(0.03, { id: pid }));
+        // камни у края
+        for (let k = 0; k < 10; k++) {
+            const a = hh(k, 5, 6) * TAU;
+            const r = L * 0.9 + hh(k, 6, 6) * 16;
+            const rz = W * 0.9 + hh(k, 6, 6) * 16;
+            const px = Math.sin(a) * r, pz = Math.cos(a) * rz;
+            const w = 2 + hh(k, 7, 6) * 5, h = 1.5 + hh(k, 8, 6) * 4;
+            m.box(px - w, -1, pz - w * 0.7, px + w, h, pz + w * 0.7, T(0.24 + hh(k, 9, 6) * 0.1));
+        }
+        // пара корней свисает в пропасть
+        for (let k = 0; k < 3; k++) {
+            const a = k / 3 * TAU + 1;
+            const sx = Math.sin(a), sz = Math.cos(a);
+            m.tube([
+                [sx * L * 0.85, 0, sz * W * 0.85],
+                [sx * L * 0.6, -D * 0.4, sz * W * 0.6],
+                [sx * L * 0.5, -D * 0.7, sz * W * 0.5]
+            ], 0.8, 4, T(0.14));
+        }
+        return m;
+    }
+    exports_167("buildPit", buildPit);
+    // ── ПОЖАРЫ: горящий район — остов здания в пламени ──
+    function buildFire(m, g, opt) {
+        // каркас здания
+        const BX = 46, BZ = 36, BH = 48;
+        m.box(-BX, 0, -BZ, BX, 4, BZ, T(0.18)); // фундамент
+        // стены с дырами (частично обрушены)
+        for (const [fx, fz, fw, fh] of [[-BX, BZ, BX * 2, BH], [BX, BZ, 0, BH], [-BX, -BZ, BX * 2, BH], [-BX, BZ, 0, BH]]) {
+            // упрощённый фасад
+        }
+        // упрощённые стойки по углам
+        for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+            m.box(sx * (BX - 3), 4, sz * (BZ - 3), sx * BX, BH, sz * BZ, T(0.16));
+        }
+        // обломки стен
+        for (let k = 0; k < 6; k++) {
+            const px = -BX + 6 + hh(k, 1, 8) * (BX * 2 - 12);
+            const pz = -BZ + 6 + hh(k, 2, 8) * (BZ * 2 - 12);
+            const w = 4 + hh(k, 3, 8) * 8, h = 6 + hh(k, 4, 8) * 20;
+            m.box(px - w / 2, 4, pz - 1.5, px + w / 2, 4 + h, pz + 1.5, T(0.14 + hh(k, 5, 8) * 0.08));
+        }
+        // крыша провалена — остатки перекрытия
+        for (let k = 0; k < 4; k++) {
+            const pz = -BZ + 8 + k * (BZ * 2 - 16) / 3;
+            m.box(-BX + 3, BH - 2, pz - 1, BX - 3, BH, pz + 1, T(0.2));
+        }
+        // огонь: тёплые пятна (свечные боксы)
+        const fid = m.id();
+        for (let k = 0; k < 8; k++) {
+            const px = -BX + 8 + hh(k, 10, 8) * (BX * 2 - 16);
+            const pz = -BZ + 8 + hh(k, 11, 8) * (BZ * 2 - 16);
+            const fy = 4 + hh(k, 12, 8) * (BH - 16);
+            const fw = 3 + hh(k, 13, 8) * 5, fh = 4 + hh(k, 14, 8) * 8;
+            m.box(px - fw, fy, pz - 1, px + fw, fy + fh, pz + 1, { ...CANDLE, id: fid });
+        }
+        return m;
+    }
+    exports_167("buildFire", buildFire);
+    return {
+        setters: [
+            function (mesh_js_11_1) {
+                mesh_js_11 = mesh_js_11_1;
+            }
+        ],
+        execute: function () {
+            hh = (a, b, s) => { const v = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+            TAU = Math.PI * 2;
+            BONE = { tone: 0.95, code: 0, emis: 0 }, BONE_D = { tone: 0.72, code: 0, emis: 0 };
+            ASH = { tone: 0.5, code: 0, emis: 0 };
+            NIGHT = { tone: 0.04, code: 0, emis: 0 }, DARK = { tone: 0.12, code: 0, emis: 0 };
+            CANDLE = { tone: 1, code: mesh_js_11.C.CANDLE, emis: 0 };
+            WOOD = { tone: 0.2, code: 0, emis: 0 }, STONE = { tone: 0.36, code: 0, emis: 0 };
+            SOOT = { tone: 0.09, code: 0, emis: 0 };
+            STEEL = { tone: 0.46, code: 0, emis: 0 }, IRON = { tone: 0.28, code: 0, emis: 0 };
+            RUST = { tone: 0.32, code: 0, emis: 0 };
+            HAZE = { tone: 0.24, code: 0, emis: 0 };
+            T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
+            exports_167("FIELD4_BUILDS", FIELD4_BUILDS = [
+                ['lake', buildLake, 1, [0, 0], [[-190, 190, -120, 120]], [-192, 192, -122, 122]],
+                ['nocturnal', buildNocturnal, 1, [0, 0], [[-124, 124, -124, 124]], [-126, 126, -126, 126]],
+                ['basement', buildBasement, 1, [0, 0], [[-92, 92, -82, 2]], [-94, 94, -84, 2]],
+                ['riverbed', buildRiverbed, 1, [0, 0], [[-112, 112, -32, 32]], [-114, 114, -34, 34]],
+                ['raven', buildRaven, 1, [0, 0], [[-8, 8, -8, 8]], [-18, 18, -18, 18]],
+                ['cross', buildCross, 1, [0, 0], [[-26, 26, -26, 26]], [-28, 28, -28, 28]],
+                ['pit', buildPit, 1, [0, 0], [[-72, 72, -52, 52]], [-74, 74, -54, 54]],
+                ['fire_sf', buildFire, 1, [0, 0], [[-48, 48, -38, 38]], [-50, 50, -40, 40]],
+                ['fire_la', buildFire, 1, [0, 0], [[-48, 48, -38, 38]], [-50, 50, -40, 40]],
+            ]);
+        }
+    };
+});
+System.register("proto3d/flyover", ["proto3d/models", "proto3d/town", "proto3d/townfar"], function (exports_168, context_168) {
+    "use strict";
+    var models_js_9, town_js_8, townfar_js_2;
+    var __moduleName = context_168 && context_168.id;
     // точка линии на длине s и её ход (единичный)
     function flyAt(P, s) {
         let i = 1;
@@ -68734,7 +70547,7 @@ System.register("proto3d/flyover", ["proto3d/models", "proto3d/town", "proto3d/t
         const a = P[i - 1], b = P[i], t = b.s > a.s ? Math.max(0, Math.min(1, (s - a.s) / (b.s - a.s))) : 0, dx = b.X - a.X, dz = b.Z - a.Z, l = Math.hypot(dx, dz) || 1;
         return { X: a.X + dx * t, Z: a.Z + dz * t, tx: dx / l, tz: dz / l };
     }
-    exports_164("flyAt", flyAt);
+    exports_168("flyAt", flyAt);
     // раскладка: пролётов n (по span), опоры стоят на всех стыках, кроме двух последних; настил кончается на 0,35 пролёта
     // за последней стоящей опорой. free(s) — можно ли ставить опору на длине s (не на рельсах, не на трассе): занятую
     // опору сдвигаем вдоль линии, не дальше четверти пролёта
@@ -68752,7 +70565,7 @@ System.register("proto3d/flyover", ["proto3d/models", "proto3d/town", "proto3d/t
         }
         return { n, step, piers, end: step * (n - 2) + step * 0.35 };
     }
-    exports_164("flyoverPlan", flyoverPlan);
+    exports_168("flyoverPlan", flyoverPlan);
     // P — точки линии в осях сцены [{ X, Z, s }] от стыка с мостом; o: und, top — низ и верх настила (высоты сцены),
     // hw — полуширина настила, ground(X, Z) — земля, plan — раскладка (flyoverPlan), k — мера моста
     function buildFlyover(m, P, o) {
@@ -68777,35 +70590,35 @@ System.register("proto3d/flyover", ["proto3d/models", "proto3d/town", "proto3d/t
         const deck = m.id(), sideId = m.id(), rail = m.id(), up = [0, top + 500, 0];
         for (let i = 0; i < S.length - 1; i++) {
             const a = S[i], b = S[i + 1], mid = [(a.X + b.X) / 2, und, (a.Z + b.Z) / 2];
-            townfar_js_2.face(m, [E(a, -1, top), E(a, 1, top), E(b, 1, top), E(b, -1, top)], models_js_8.T(0.22, { id: deck }), up); // полотно
-            townfar_js_2.face(m, [E(a, -1, und), E(a, 1, und), E(b, 1, und), E(b, -1, und)], models_js_8.T(0.3, { id: deck }), [mid[0], und - 500, mid[2]]); // низ
+            townfar_js_2.face(m, [E(a, -1, top), E(a, 1, top), E(b, 1, top), E(b, -1, top)], models_js_9.T(0.22, { id: deck }), up); // полотно
+            townfar_js_2.face(m, [E(a, -1, und), E(a, 1, und), E(b, 1, und), E(b, -1, und)], models_js_9.T(0.3, { id: deck }), [mid[0], und - 500, mid[2]]); // низ
             for (const sd of [-1, 1]) {
                 const out = [mid[0] + a.mx * sd * 900, (und + top) / 2, mid[2] + a.mz * sd * 900];
-                townfar_js_2.face(m, [E(a, sd, und), E(b, sd, und), E(b, sd, top), E(a, sd, top)], models_js_8.T(0.54, { id: sideId }), out); // кромка настила
+                townfar_js_2.face(m, [E(a, sd, und), E(b, sd, und), E(b, sd, top), E(a, sd, top)], models_js_9.T(0.54, { id: sideId }), out); // кромка настила
                 // отбойник: брус по краю и труба над ним
-                townfar_js_2.face(m, [E(a, sd, top), E(b, sd, top), E(b, sd, top + 0.7 * k), E(a, sd, top + 0.7 * k)], models_js_8.T(0.62, { id: rail }), out);
-                townfar_js_2.face(m, [E(a, sd, top, hw - 1.4 * k), E(b, sd, top, hw - 1.4 * k), E(b, sd, top + 0.7 * k, hw - 1.4 * k), E(a, sd, top + 0.7 * k, hw - 1.4 * k)], models_js_8.T(0.4, { id: rail }), [mid[0], top, mid[2]]);
-                townfar_js_2.face(m, [E(a, sd, top + 0.7 * k), E(b, sd, top + 0.7 * k), E(b, sd, top + 0.7 * k, hw - 1.4 * k), E(a, sd, top + 0.7 * k, hw - 1.4 * k)], models_js_8.T(0.66, { id: rail }), up);
-                m.tube([E(a, sd, top + 3.2 * k, hw - 0.7 * k), E(b, sd, top + 3.2 * k, hw - 0.7 * k)], 0.32 * k, 4, models_js_8.T(0.62, { id: rail }));
+                townfar_js_2.face(m, [E(a, sd, top), E(b, sd, top), E(b, sd, top + 0.7 * k), E(a, sd, top + 0.7 * k)], models_js_9.T(0.62, { id: rail }), out);
+                townfar_js_2.face(m, [E(a, sd, top, hw - 1.4 * k), E(b, sd, top, hw - 1.4 * k), E(b, sd, top + 0.7 * k, hw - 1.4 * k), E(a, sd, top + 0.7 * k, hw - 1.4 * k)], models_js_9.T(0.4, { id: rail }), [mid[0], top, mid[2]]);
+                townfar_js_2.face(m, [E(a, sd, top + 0.7 * k), E(b, sd, top + 0.7 * k), E(b, sd, top + 0.7 * k, hw - 1.4 * k), E(a, sd, top + 0.7 * k, hw - 1.4 * k)], models_js_9.T(0.66, { id: rail }), up);
+                m.tube([E(a, sd, top + 3.2 * k, hw - 0.7 * k), E(b, sd, top + 3.2 * k, hw - 0.7 * k)], 0.32 * k, 4, models_js_9.T(0.62, { id: rail }));
                 if (i % 2 === 0)
-                    m.tube([E(a, sd, top + 0.7 * k, hw - 0.7 * k), E(a, sd, top + 3.2 * k, hw - 0.7 * k)], 0.3 * k, 3, models_js_8.T(0.4, { id: rail }));
+                    m.tube([E(a, sd, top + 0.7 * k, hw - 0.7 * k), E(a, sd, top + 3.2 * k, hw - 0.7 * k)], 0.3 * k, 3, models_js_9.T(0.4, { id: rail }));
             }
             if (i % 3 === 0) {
                 const sid = m.id();
                 for (const sd of [-1, 1])
-                    townfar_js_2.face(m, [E(a, sd, und - 0.1, hw + 0.15), [E(a, sd, und, hw + 0.15)[0] + a.tx * 1.2, und - 0.1, E(a, sd, und, hw + 0.15)[2] + a.tz * 1.2], [E(a, sd, top, hw + 0.15)[0] + a.tx * 1.2, top - 3, E(a, sd, top, hw + 0.15)[2] + a.tz * 1.2], E(a, sd, top - 3, hw + 0.15)], { ...models_js_8.NIGHT, id: sid }, [a.X + a.mx * sd * 900, und, a.Z + a.mz * sd * 900]);
+                    townfar_js_2.face(m, [E(a, sd, und - 0.1, hw + 0.15), [E(a, sd, und, hw + 0.15)[0] + a.tx * 1.2, und - 0.1, E(a, sd, und, hw + 0.15)[2] + a.tz * 1.2], [E(a, sd, top, hw + 0.15)[0] + a.tx * 1.2, top - 3, E(a, sd, top, hw + 0.15)[2] + a.tz * 1.2], E(a, sd, top - 3, hw + 0.15)], { ...models_js_9.NIGHT, id: sid }, [a.X + a.mx * sd * 900, und, a.Z + a.mz * sd * 900]);
             } // швы плит
             if (i % 2 === 0)
-                townfar_js_2.face(m, [E(a, -1, top + 0.05, 0.5 * k), E(a, 1, top + 0.05, 0.5 * k), [E(a, 1, top + 0.05, 0.5 * k)[0] + a.tx * 6, top + 0.05, E(a, 1, top + 0.05, 0.5 * k)[2] + a.tz * 6], [E(a, -1, top + 0.05, 0.5 * k)[0] + a.tx * 6, top + 0.05, E(a, -1, top + 0.05, 0.5 * k)[2] + a.tz * 6]], models_js_8.T(0.7, { id: deck }), up); // разметка — стёрта, штрихом
+                townfar_js_2.face(m, [E(a, -1, top + 0.05, 0.5 * k), E(a, 1, top + 0.05, 0.5 * k), [E(a, 1, top + 0.05, 0.5 * k)[0] + a.tx * 6, top + 0.05, E(a, 1, top + 0.05, 0.5 * k)[2] + a.tz * 6], [E(a, -1, top + 0.05, 0.5 * k)[0] + a.tx * 6, top + 0.05, E(a, -1, top + 0.05, 0.5 * k)[2] + a.tz * 6]], models_js_9.T(0.7, { id: deck }), up); // разметка — стёрта, штрихом
         }
         // обрыв: излом настила, арматура торчит и свисает
         {
             const e = S[S.length - 1];
-            townfar_js_2.face(m, [E(e, -1, und), E(e, 1, und), E(e, 1, top), E(e, -1, top)], models_js_8.T(0.34, { id: m.id() }), [e.X + e.tx * 900, und, e.Z + e.tz * 900]);
+            townfar_js_2.face(m, [E(e, -1, und), E(e, 1, und), E(e, 1, top), E(e, -1, top)], models_js_9.T(0.34, { id: m.id() }), [e.X + e.tx * 900, und, e.Z + e.tz * 900]);
             const id = m.id();
             for (let j = 0; j < 7; j++) {
-                const w = (j / 6 * 2 - 1) * hw * 0.86, y = und + 3 + models_js_8.hh(j, 3, 7) * (top - und - 6), p0 = [e.X + e.mx * w, y, e.Z + e.mz * w], L = 9 + models_js_8.hh(j, 5, 9) * 16, sag = 4 + models_js_8.hh(j, 7, 11) * 14;
-                m.tube([p0, [p0[0] + e.tx * L * 0.5, y - sag * 0.2, p0[2] + e.tz * L * 0.5], [p0[0] + e.tx * L + e.mx * (models_js_8.hh(j, 9, 3) - 0.5) * 6, y - sag, p0[2] + e.tz * L + e.mz * (models_js_8.hh(j, 9, 3) - 0.5) * 6]], 0.5, 3, { ...town_js_8.RUST, id });
+                const w = (j / 6 * 2 - 1) * hw * 0.86, y = und + 3 + models_js_9.hh(j, 3, 7) * (top - und - 6), p0 = [e.X + e.mx * w, y, e.Z + e.mz * w], L = 9 + models_js_9.hh(j, 5, 9) * 16, sag = 4 + models_js_9.hh(j, 7, 11) * 14;
+                m.tube([p0, [p0[0] + e.tx * L * 0.5, y - sag * 0.2, p0[2] + e.tz * L * 0.5], [p0[0] + e.tx * L + e.mx * (models_js_9.hh(j, 9, 3) - 0.5) * 6, y - sag, p0[2] + e.tz * L + e.mz * (models_js_9.hh(j, 9, 3) - 0.5) * 6]], 0.5, 3, { ...town_js_8.RUST, id });
             }
         }
         // опоры: столб рядами опалубки и оголовок; стоят по ходу линии, до земли и чуть в неё
@@ -68814,17 +70627,17 @@ System.register("proto3d/flyover", ["proto3d/models", "proto3d/town", "proto3d/t
             const q = flyAt(P, s), g = ground(q.X, q.Z), a = Math.atan2(q.tx, q.tz) - Math.PI / 2, pl = 6 * k, pw = 6.5 * k;
             m.push().move(q.X, g - 2 * k, q.Z).rotY(a);
             town_js_8.courses(m, -pl, -pw, pl, pw, 0, und - (g - 2 * k) - 2 * k, 4 * k, 0.5, Math.round(s));
-            m.box(-pl - k, und - (g - 2 * k) - 2 * k, -pw - 1.4 * k, pl + k, und - (g - 2 * k), pw + 1.4 * k, models_js_8.T(0.62));
+            m.box(-pl - k, und - (g - 2 * k) - 2 * k, -pw - 1.4 * k, pl + k, und - (g - 2 * k), pw + 1.4 * k, models_js_9.T(0.62));
             m.pop();
             feet.push({ X: q.X, Z: q.Z, r: Math.hypot(pl, pw) * 0.82 });
         }
         return feet;
     }
-    exports_164("buildFlyover", buildFlyover);
+    exports_168("buildFlyover", buildFlyover);
     return {
         setters: [
-            function (models_js_8_1) {
-                models_js_8 = models_js_8_1;
+            function (models_js_9_1) {
+                models_js_9 = models_js_9_1;
             },
             function (town_js_8_1) {
                 town_js_8 = town_js_8_1;
@@ -68837,10 +70650,10 @@ System.register("proto3d/flyover", ["proto3d/models", "proto3d/town", "proto3d/t
         }
     };
 });
-System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/figures"], function (exports_165, context_165) {
+System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/figures"], function (exports_169, context_169) {
     "use strict";
-    var mesh_js_8, models_js_9, figures_js_1, TAU, NIGHT_S, BONE_S, RED_S, lerp, ball, cloud, mark, flick, TRAIN_K, TRAIN_LEAN, ZT, LX, TRAIN_CAB, TRAIN_STACK, MACHINIST, TRAIN_FEET, DUMP_WORDS, DX, DY, zFront, DUMP_FEET;
-    var __moduleName = context_165 && context_165.id;
+    var mesh_js_12, models_js_10, figures_js_1, TAU, NIGHT_S, BONE_S, RED_S, lerp, ball, cloud, mark, flick, TRAIN_K, TRAIN_LEAN, ZT, LX, TRAIN_CAB, TRAIN_STACK, MACHINIST, TRAIN_FEET, DUMP_WORDS, DX, DY, zFront, DUMP_FEET;
+    var __moduleName = context_169 && context_169.id;
     // язык огня: оболочка кольцами; низ одной краской, верх другой (доля split); клонится и вьётся по шагу мира
     function tongue(m, bx, by, bz, H, hw, i, tk, lean, lo, hi, split = 0.55) {
         const J = 6, N = 5;
@@ -68865,7 +70678,7 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
         const c = Math.cos(TRAIN_LEAN), s = Math.sin(TRAIN_LEAN);
         return [LX + (x - LX) * c - y * s - 60, (x - LX) * s + y * c, ZT + z];
     }
-    exports_165("trainPoint", trainPoint);
+    exports_169("trainPoint", trainPoint);
     // плита с круглым проёмом (пыльное стекло с протёртым кругом): прямоугольник в плоскости z минус круг
     function plateWithHole(m, x0, y0, x1, y1, z, cx, cy, r, ink, n = 16) {
         const as = [];
@@ -68888,20 +70701,20 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
     }
     // колесо: ось вдоль z; обод светлее, восемь спиц и ступица — отметинами по наружной стороне (sd — с какой стороны)
     function wheel(m, x, y, R, zc, sd) {
-        const DARK = models_js_9.T(0.11), RIM = models_js_9.T(0.4), z0 = zc - 0.6;
+        const DARK = models_js_10.T(0.11), RIM = models_js_10.T(0.4), z0 = zc - 0.6;
         m.push().move(x, y, z0).rotX(Math.PI / 2).lathe([[R, 0], [R, 1.2]], 12, { ...DARK, smooth: true, cap: 'ud', id: m.id() }).pop();
         m.push().move(x, y, z0 + 0.25).rotX(Math.PI / 2).lathe([[R + 0.35, 0], [R + 0.35, 0.7]], 12, { ...RIM, smooth: true, id: m.id() }).pop();
         const zf = zc + sd * 0.66, id = m.id();
         for (let a = 0; a < 8; a++) {
             const u = a * Math.PI / 4, c = Math.cos(u), s = Math.sin(u), w = 0.22;
-            m.quad([x - s * w, y + c * w, zf], [x + c * (R - 0.5) - s * w, y + s * (R - 0.5) + c * w, zf], [x + c * (R - 0.5) + s * w, y + s * (R - 0.5) - c * w, zf], [x + s * w, y - c * w, zf], models_js_9.T(0.46, { id }));
+            m.quad([x - s * w, y + c * w, zf], [x + c * (R - 0.5) - s * w, y + s * (R - 0.5) + c * w, zf], [x + c * (R - 0.5) + s * w, y + s * (R - 0.5) - c * w, zf], [x + s * w, y - c * w, zf], models_js_10.T(0.46, { id }));
         }
-        m.poly(Array.from({ length: 6 }, (_, k) => [x + Math.cos(k / 6 * TAU) * 0.8, y + Math.sin(k / 6 * TAU) * 0.8, zf + sd * 0.03]), models_js_9.T(0.7, { id: m.id() }));
+        m.poly(Array.from({ length: 6 }, (_, k) => [x + Math.cos(k / 6 * TAU) * 0.8, y + Math.sin(k / 6 * TAU) * 0.8, zf + sd * 0.03]), models_js_10.T(0.7, { id: m.id() }));
     }
     // вагон на боку: x0 — начало, len — длина; ближняя сторона (z = zn) — днище с тележками, осями торчком и колёсами плашмя;
     // верх — бок в выцветшей краске с окнами без стёкол и дверью; на одном — мел штрихами
     function wagon(m, x0, len, zn, v, chalk, roll = 0) {
-        const H = 11, D = 10, zb = zn - D, MG = models_js_9.T(0.3), MG_L = models_js_9.T(0.4), UND = models_js_9.T(0.13);
+        const H = 11, D = 10, zb = zn - D, MG = models_js_10.T(0.3), MG_L = models_js_10.T(0.4), UND = models_js_10.T(0.13);
         m.push().move(0, 0, zn).rotX(roll).move(0, 0, -zn); // привалился: дальний край приподнят
         m.box(x0, 0, zb, x0 + len, H, zn, { ...UND, skip: 'u', id: m.id() });
         // бок, ставший верхом: слева краска светлее; окна — в ряд, у крыши (дальний край); дверь посередине
@@ -68915,18 +70728,18 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
             for (let k = 0; x0 + 3 + k * 5 + 3 < x0 + len - 2; k++) {
                 const wx = x0 + 3 + k * 5;
                 m.quad([wx, e, zb + 3.6], [wx + 3, e, zb + 3.6], [wx + 3, e, zb + 1.2], [wx, e, zb + 1.2], { ...NIGHT_S, id });
-                if (models_js_9.hh(k, v, 3) < 0.35)
-                    m.quad([wx + 2, e + 0.03, zb + 2.6], [wx + 3, e + 0.03, zb + 2.6], [wx + 3, e + 0.03, zb + 1.6], [wx + 2, e + 0.03, zb + 1.6], models_js_9.T(0.6, { id: m.id() }));
+                if (models_js_10.hh(k, v, 3) < 0.35)
+                    m.quad([wx + 2, e + 0.03, zb + 2.6], [wx + 3, e + 0.03, zb + 2.6], [wx + 3, e + 0.03, zb + 1.6], [wx + 2, e + 0.03, zb + 1.6], models_js_10.T(0.6, { id: m.id() }));
             } // осколок
             const dx = x0 + (len >> 1) - 2;
-            m.quad([dx, e, zb + 8.6], [dx + 5, e, zb + 8.6], [dx + 5, e, zb + 1.2], [dx, e, zb + 1.2], models_js_9.T(0.2, { id: m.id() }));
+            m.quad([dx, e, zb + 8.6], [dx + 5, e, zb + 8.6], [dx + 5, e, zb + 1.2], [dx, e, zb + 1.2], models_js_10.T(0.2, { id: m.id() }));
             m.quad([dx + 4, e + 0.03, zb + 8], [dx + 4.5, e + 0.03, zb + 8], [dx + 4.5, e + 0.03, zb + 1.8], [dx + 4, e + 0.03, zb + 1.8], { ...NIGHT_S, id: m.id() });
         }
         if (chalk) {
             const id = m.id(), e = H + 0.06;
             for (const [row, from, to, s0] of [[zb + 6.2, 2, len - 3, 21], [zb + 8, 4, len - 10, 23]])
                 for (let cx = x0 + from, k = 0; cx < x0 + to; k++) {
-                    const h = models_js_9.hh(k, v, s0);
+                    const h = models_js_10.hh(k, v, s0);
                     if (h < 0.16) {
                         cx += 2;
                         continue;
@@ -68936,33 +70749,33 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
                 }
         }
         // крыша ушла от нас: дальняя стенка — выпуклая кромка
-        m.box(x0 + 0.5, 1, zb - 1.2, x0 + len - 0.5, H - 1, zb, { ...models_js_9.T(0.2), id: m.id() });
+        m.box(x0 + 0.5, 1, zb - 1.2, x0 + len - 0.5, H - 1, zb, { ...models_js_10.T(0.2), id: m.id() });
         // днище к нам: настил досками, балки по краям
         {
             const id = m.id(), z = zn + 0.05;
             for (let k = 2; k < len - 1; k += 3)
                 mark(m, x0 + k, 1.2, x0 + k + 0.35, H - 1.2, z, { ...NIGHT_S, id });
-            mark(m, x0, H - 1, x0 + len, H, z, models_js_9.T(0.3, { id: m.id() }));
-            mark(m, x0, 0, x0 + len, 1, z, models_js_9.T(0.2, { id: m.id() }));
+            mark(m, x0, H - 1, x0 + len, H, z, models_js_10.T(0.3, { id: m.id() }));
+            mark(m, x0, 0, x0 + len, 1, z, models_js_10.T(0.2, { id: m.id() }));
         }
         for (const ex of [x0 - 2, x0 + len])
             for (const y of [2.2, 5.6])
-                m.box(ex, y, zn - 3.2, ex + 2, y + 2, zn - 1.2, { ...models_js_9.T(0.24), id: m.id() }); // буфера
+                m.box(ex, y, zn - 3.2, ex + 2, y + 2, zn - 1.2, { ...models_js_10.T(0.24), id: m.id() }); // буфера
         const bogies = [x0 + 3, x0 + len - 11], mid = x0 + (len >> 1);
-        m.box(mid - 4, 4, zn, mid + 3, 8, zn + 1.5, { ...models_js_9.T(0.15), id: m.id() }); // ящик меж тележек
-        m.tube([[bogies[0] + 8, 2.6, zn + 0.8], [mid, 1.2, zn + 1.1], [bogies[1], 2.6, zn + 0.8]], 0.25, 3, models_js_9.T(0.1)); // тяга провисла
+        m.box(mid - 4, 4, zn, mid + 3, 8, zn + 1.5, { ...models_js_10.T(0.15), id: m.id() }); // ящик меж тележек
+        m.tube([[bogies[0] + 8, 2.6, zn + 0.8], [mid, 1.2, zn + 1.1], [bogies[1], 2.6, zn + 0.8]], 0.25, 3, models_js_10.T(0.1)); // тяга провисла
         for (const bx of bogies) {
-            m.box(bx, 3, zn, bx + 8, 8, zn + 2, { ...models_js_9.T(0.2), id: m.id() });
+            m.box(bx, 3, zn, bx + 8, 8, zn + 2, { ...models_js_10.T(0.2), id: m.id() });
             {
                 const id = m.id();
                 for (let k = 0; k < 3; k++)
-                    mark(m, bx + 2, 4.2 + k * 1.1, bx + 6 - (k === 1 ? 0 : 1), 4.8 + k * 1.1, zn + 2.05, models_js_9.T(k === 1 ? 0.1 : 0.34, { id }));
+                    mark(m, bx + 2, 4.2 + k * 1.1, bx + 6 - (k === 1 ? 0 : 1), 4.8 + k * 1.1, zn + 2.05, models_js_10.T(k === 1 ? 0.1 : 0.34, { id }));
             } // рессора листами
             for (const ax of [bx + 1.5, bx + 6.5]) {
-                m.tube([[ax, 0.6, zn + 2.6], [ax, H - 0.4, zn + 2.6]], 0.4, 5, models_js_9.T(0.3)); // ось торчком
+                m.tube([[ax, 0.6, zn + 2.6], [ax, H - 0.4, zn + 2.6]], 0.4, 5, models_js_10.T(0.3)); // ось торчком
                 for (const wy of [H - 1.4, 0.3]) {
-                    m.push().move(ax, wy, zn + 2.6).lathe([[2.9, 0], [2.9, 0.9]], 10, { ...models_js_9.T(0.12), smooth: true, cap: 'ud', id: m.id() }).pop();
-                    m.push().move(ax, wy + 0.92, zn + 2.6).lathe([[2.0, 0], [0.5, 0.02]], 8, { ...models_js_9.T(0.34), id: m.id() }).pop();
+                    m.push().move(ax, wy, zn + 2.6).lathe([[2.9, 0], [2.9, 0.9]], 10, { ...models_js_10.T(0.12), smooth: true, cap: 'ud', id: m.id() }).pop();
+                    m.push().move(ax, wy + 0.92, zn + 2.6).lathe([[2.0, 0], [0.5, 0.02]], 8, { ...models_js_10.T(0.34), id: m.id() }).pop();
                 } // колёса плашмя, сверху ржа
             }
         }
@@ -68970,10 +70783,10 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
     }
     // поезд: неподвижное. Начало осей — низ места посередине (как у всех форм мест); мера — точки рисунка (в мир — ×TRAIN_K)
     function buildTrain(m) {
-        const BOIL = models_js_9.T(0.17), BAND = models_js_9.T(0.09), SMOKE = models_js_9.T(0.12), FRAME = models_js_9.T(0.3), CAB = models_js_9.T(0.2), ROOF = models_js_9.T(0.4), TANK = models_js_9.T(0.22), RUST = models_js_9.T(0.32), STEEL = models_js_9.T(0.55);
+        const BOIL = models_js_10.T(0.17), BAND = models_js_10.T(0.09), SMOKE = models_js_10.T(0.12), FRAME = models_js_10.T(0.3), CAB = models_js_10.T(0.2), ROOF = models_js_10.T(0.4), TANK = models_js_10.T(0.22), RUST = models_js_10.T(0.32), STEEL = models_js_10.T(0.55);
         m.push().move(-60, 0, ZT);
         // земля у носа: отвал
-        m.push().move(-4, 0, 0).lathe([[7.5, 0], [5.2, 1.8], [2.4, 3], [0, 3.3]], 8, { ...models_js_9.T(0.2), sz: 0.75, id: m.id() }).pop();
+        m.push().move(-4, 0, 0).lathe([[7.5, 0], [5.2, 1.8], [2.4, 3], [0, 3.3]], 8, { ...models_js_10.T(0.2), sz: 0.75, id: m.id() }).pop();
         // ── паровоз: всё, что ниже, стоит с креном ──
         m.push().move(LX, 0, 0).rotZ(TRAIN_LEAN).move(-LX, 0, 0);
         const W2 = 7.2;
@@ -68985,25 +70798,25 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
                 wheel(m, wx, 6, 5, zc, sd); // ведущие: задние висят над рельсом
             const zr = sd * (W2 + 0.35);
             m.box(12, 6.4, Math.min(zr, zr + sd * 0.6), 37, 7.4, Math.max(zr, zr + sd * 0.6), { ...STEEL, id: m.id() }); // спарник
-            m.box(-1, 7, Math.min(sd * (W2 - 0.8), sd * (W2 + 2.2)), 7, 11, Math.max(sd * (W2 - 0.8), sd * (W2 + 2.2)), { ...models_js_9.T(0.24), id: m.id() }); // цилиндр
+            m.box(-1, 7, Math.min(sd * (W2 - 0.8), sd * (W2 + 2.2)), 7, 11, Math.max(sd * (W2 - 0.8), sd * (W2 + 2.2)), { ...models_js_10.T(0.24), id: m.id() }); // цилиндр
             m.box(7, 8.7, Math.min(zr, zr + sd * 0.5), 13, 9.3, Math.max(zr, zr + sd * 0.5), { ...STEEL, id: m.id() }); // шток к ведущему
             // бак сбоку: короб с заклёпками, горловина; ржа пятнами
             const z0 = sd * 5.6, z1 = sd * 8.6, zo = z1 + sd * 0.05;
             m.box(10, 14, Math.min(z0, z1), 30, 22, Math.max(z0, z1), { ...TANK, id: m.id() });
-            m.box(24, 22, Math.min(sd * 6.2, sd * 8), 27, 23, Math.max(sd * 6.2, sd * 8), { ...models_js_9.T(0.28), id: m.id() });
+            m.box(24, 22, Math.min(sd * 6.2, sd * 8), 27, 23, Math.max(sd * 6.2, sd * 8), { ...models_js_10.T(0.28), id: m.id() });
             {
                 const id = m.id();
                 for (let k = 0; k < 9; k++) {
-                    mark(m, 12 + k * 2, 20.2, 12.5 + k * 2, 20.7, zo, models_js_9.T(0.5, { id }));
-                    mark(m, 12 + k * 2, 15.2, 12.5 + k * 2, 15.7, zo, models_js_9.T(0.4, { id }));
+                    mark(m, 12 + k * 2, 20.2, 12.5 + k * 2, 20.7, zo, models_js_10.T(0.5, { id }));
+                    mark(m, 12 + k * 2, 15.2, 12.5 + k * 2, 15.7, zo, models_js_10.T(0.4, { id }));
                 }
             }
             {
                 const id = m.id();
                 for (let k = 0; k < 12; k++)
-                    if (models_js_9.hh(k, sd + 2, 5) < 0.6) {
-                        const x = 11 + models_js_9.hh(k, sd + 2, 7) * 17, y = 15 + models_js_9.hh(k, sd + 2, 9) * 5;
-                        mark(m, x, y, x + 0.8 + models_js_9.hh(k, 1, 3), y + 0.8 + (models_js_9.hh(k, 2, 3) < 0.3 ? 1 : 0), zo + sd * 0.02, { ...RUST, id });
+                    if (models_js_10.hh(k, sd + 2, 5) < 0.6) {
+                        const x = 11 + models_js_10.hh(k, sd + 2, 7) * 17, y = 15 + models_js_10.hh(k, sd + 2, 9) * 5;
+                        mark(m, x, y, x + 0.8 + models_js_10.hh(k, 1, 3), y + 0.8 + (models_js_10.hh(k, 2, 3) < 0.3 ? 1 : 0), zo + sd * 0.02, { ...RUST, id });
                     }
             }
         }
@@ -69012,19 +70825,19 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
         for (const bx of [9, 16, 23])
             m.push().move(bx, 21.5, 0).rotZ(-Math.PI / 2).lathe([[7.62, 0], [7.62, 1]], 14, { ...BAND, smooth: true, id: m.id() }).pop();
         m.push().move(-1, 21.5, 0).rotZ(-Math.PI / 2).lathe([[7.7, 0], [7.7, 4]], 14, { ...SMOKE, smooth: true, cap: 'd', id: m.id() }).pop();
-        m.push().move(-1.3, 21.5, 0).rotZ(-Math.PI / 2).lathe([[5.6, 0], [5.6, 0.3]], 12, { ...models_js_9.T(0.2), smooth: true, cap: 'd', id: m.id() }).pop();
-        m.box(-1.9, 21.1, -0.4, -1.3, 21.9, 5.2, { ...models_js_9.T(0.4), id: m.id() }); // засов дверцы
-        m.box(-0.5, 29.2, -1.5, 2.5, 33.2, 1.5, { ...models_js_9.T(0.08), id: m.id() });
-        m.quad([-0.56, 30, 1], [-0.56, 30, -1], [-0.56, 32.4, -1], [-0.56, 32.4, 1], models_js_9.T(0.55, { id: m.id() }));
+        m.push().move(-1.3, 21.5, 0).rotZ(-Math.PI / 2).lathe([[5.6, 0], [5.6, 0.3]], 12, { ...models_js_10.T(0.2), smooth: true, cap: 'd', id: m.id() }).pop();
+        m.box(-1.9, 21.1, -0.4, -1.3, 21.9, 5.2, { ...models_js_10.T(0.4), id: m.id() }); // засов дверцы
+        m.box(-0.5, 29.2, -1.5, 2.5, 33.2, 1.5, { ...models_js_10.T(0.08), id: m.id() });
+        m.quad([-0.56, 30, 1], [-0.56, 30, -1], [-0.56, 32.4, -1], [-0.56, 32.4, 1], models_js_10.T(0.55, { id: m.id() }));
         // труба раструбом, внутри темно; ржа поясом
-        m.push().move(7, 0, 0).lathe([[2, 28], [2, 37], [3.2, 38], [4, 40.2]], 10, { ...models_js_9.T(0.2), smooth: true, id: m.id() }).pop();
+        m.push().move(7, 0, 0).lathe([[2, 28], [2, 37], [3.2, 38], [4, 40.2]], 10, { ...models_js_10.T(0.2), smooth: true, id: m.id() }).pop();
         m.push().move(7, 0, 0).lathe([[2.06, 32.4], [2.06, 33.6]], 10, { ...RUST, smooth: true, id: m.id() }).pop();
         m.poly(m.ring(10, 40.1, 3.5, 3.5).map(([x, y, z]) => [x + 7, y, z]), { ...NIGHT_S, id: m.id() });
         // сухопарник и песочница — куполами; свисток
-        m.push().move(17, 0, 0).lathe([[3, 28.3], [3, 31], [2.2, 32.4], [0, 33]], 10, { ...models_js_9.T(0.22), smooth: true, id: m.id() }).pop();
-        m.push().move(23.5, 0, 0).lathe([[2.5, 28.3], [2.5, 30.3], [1.8, 31.4], [0, 31.8]], 10, { ...models_js_9.T(0.22), smooth: true, id: m.id() }).pop();
-        m.tube([[28.2, 28, 0], [28.2, 34, 0]], 0.35, 4, models_js_9.T(0.5));
-        m.box(27.2, 34, -1, 29.2, 35, 1, { ...models_js_9.T(0.4), id: m.id() });
+        m.push().move(17, 0, 0).lathe([[3, 28.3], [3, 31], [2.2, 32.4], [0, 33]], 10, { ...models_js_10.T(0.22), smooth: true, id: m.id() }).pop();
+        m.push().move(23.5, 0, 0).lathe([[2.5, 28.3], [2.5, 30.3], [1.8, 31.4], [0, 31.8]], 10, { ...models_js_10.T(0.22), smooth: true, id: m.id() }).pop();
+        m.tube([[28.2, 28, 0], [28.2, 34, 0]], 0.35, 4, models_js_10.T(0.5));
+        m.box(27.2, 34, -1, 29.2, 35, 1, { ...models_js_10.T(0.4), id: m.id() });
         // будка: стены с оконными проёмами, крыша навесом; ближнее стекло в пыли с протёртым кругом, дальнее — светлое
         {
             const X0 = 29, X1 = 47, Y0 = 14, Y1 = 36, ZW = 8.2, wx0 = 32, wx1 = 44, wy0 = 24, wy1 = 34;
@@ -69036,43 +70849,43 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
                 w(X0, wy1, X1, Y1);
                 w(X0, wy0, wx0, wy1);
                 w(wx1, wy0, X1, wy1);
-                const fid = m.id(), zo = z + sd * 0.25, fr = (a, b, c, d) => m.box(a, b, Math.min(z, zo), c, d, Math.max(z, zo), { ...models_js_9.T(0.5), id: fid }); // рама окна
+                const fid = m.id(), zo = z + sd * 0.25, fr = (a, b, c, d) => m.box(a, b, Math.min(z, zo), c, d, Math.max(z, zo), { ...models_js_10.T(0.5), id: fid }); // рама окна
                 fr(wx0 - 0.6, wy1, wx1 + 0.6, wy1 + 0.6);
                 fr(wx0 - 0.6, wy0 - 0.6, wx1 + 0.6, wy0);
                 fr(wx0 - 0.6, wy0, wx0, wy1);
                 fr(wx1, wy0, wx1 + 0.6, wy1);
                 if (sd > 0)
-                    plateWithHole(m, wx0, wy0, wx1, wy1, z - 0.1, TRAIN_CAB.eye[0], TRAIN_CAB.eye[1], 2.7, models_js_9.T(0.46, { id: m.id() }));
+                    plateWithHole(m, wx0, wy0, wx1, wy1, z - 0.1, TRAIN_CAB.eye[0], TRAIN_CAB.eye[1], 2.7, models_js_10.T(0.46, { id: m.id() }));
                 else
-                    m.quad([wx0, wy0, z + 0.1], [wx1, wy0, z + 0.1], [wx1, wy1, z + 0.1], [wx0, wy1, z + 0.1], models_js_9.T(0.78, { id: m.id() }));
+                    m.quad([wx0, wy0, z + 0.1], [wx1, wy0, z + 0.1], [wx1, wy1, z + 0.1], [wx0, wy1, z + 0.1], models_js_10.T(0.78, { id: m.id() }));
                 // табличка под окном — номер стёрт; поручень; подножки
-                mark(m, 34, 18, 42, 22, z + sd * 0.06, models_js_9.T(0.3, { id: m.id() }));
+                mark(m, 34, 18, 42, 22, z + sd * 0.06, models_js_10.T(0.3, { id: m.id() }));
                 {
                     const nid = m.id();
                     for (let k = 0; k < 3; k++)
-                        mark(m, 36 + k * 2, 19.6, 36.7 + k * 2, 20.3, z + sd * 0.1, models_js_9.T(0.5, { id: nid }));
+                        mark(m, 36 + k * 2, 19.6, 36.7 + k * 2, 20.3, z + sd * 0.1, models_js_10.T(0.5, { id: nid }));
                 }
                 m.tube([[44.6, 15, z + sd * 0.5], [44.6, 30, z + sd * 0.5]], 0.25, 4, STEEL);
-                m.box(41, 7, Math.min(z, z + sd * 2.2), 45, 7.8, Math.max(z, z + sd * 2.2), { ...models_js_9.T(0.2), id: m.id() });
-                m.box(42, 9.6, Math.min(z, z + sd * 2), 45, 10.4, Math.max(z, z + sd * 2), { ...models_js_9.T(0.2), id: m.id() });
+                m.box(41, 7, Math.min(z, z + sd * 2.2), 45, 7.8, Math.max(z, z + sd * 2.2), { ...models_js_10.T(0.2), id: m.id() });
+                m.box(42, 9.6, Math.min(z, z + sd * 2), 45, 10.4, Math.max(z, z + sd * 2), { ...models_js_10.T(0.2), id: m.id() });
             }
             m.box(X0 - 1, Y1, -ZW - 1.1, X1 + 1, Y1 + 0.9, ZW + 1.1, { ...ROOF, id: m.id() });
             m.box(X0, Y1 + 0.9, -ZW * 0.6, X1, Y1 + 1.6, ZW * 0.6, { ...ROOF, id: m.id() });
-            m.box(34, 14, 2.4, 41, 15.2, 7.6, { ...models_js_9.T(0.16), id: m.id() }); // подножка: с неё машинист достаёт до протёртого круга
+            m.box(34, 14, 2.4, 41, 15.2, 7.6, { ...models_js_10.T(0.16), id: m.id() }); // подножка: с неё машинист достаёт до протёртого круга
             // красная ручка у руки машиниста и пломба — цела
-            m.box(29.3, 27.4, 4.4, 30.6, 28.1, 5.1, { ...models_js_9.FLAME, id: m.id() });
-            m.box(30.3, 28.1, 4.5, 30.8, 29.6, 5.0, { ...models_js_9.FLAME, id: m.id() });
+            m.box(29.3, 27.4, 4.4, 30.6, 28.1, 5.1, { ...models_js_10.FLAME, id: m.id() });
+            m.box(30.3, 28.1, 4.5, 30.8, 29.6, 5.0, { ...models_js_10.FLAME, id: m.id() });
             m.box(30.2, 26.4, 4.5, 30.7, 26.9, 5.0, { ...RED_S, id: m.id() });
         }
         // путеочиститель — в земле; буферный брус; сцепка сзади перекручена
         {
             const id = m.id();
             for (let k = 0; k < 5; k++)
-                m.box(-5 + k, 6 + k * 0.2, -6.5, -4.4 + k, 12 - k, 6.5, models_js_9.T(k & 1 ? 0.14 : 0.1, { id }));
+                m.box(-5 + k, 6 + k * 0.2, -6.5, -4.4 + k, 12 - k, 6.5, models_js_10.T(k & 1 ? 0.14 : 0.1, { id }));
         }
-        m.box(-3, 13, -7.5, 0, 16, 7.5, { ...models_js_9.T(0.26), id: m.id() });
-        m.box(47, 10.5, -0.6, 50, 11.6, 0.6, { ...models_js_9.T(0.1), id: m.id() });
-        m.box(49.4, 8.6, -0.5, 50.2, 10.6, 0.5, { ...models_js_9.T(0.5), id: m.id() });
+        m.box(-3, 13, -7.5, 0, 16, 7.5, { ...models_js_10.T(0.26), id: m.id() });
+        m.box(47, 10.5, -0.6, 50, 11.6, 0.6, { ...models_js_10.T(0.1), id: m.id() });
+        m.box(49.4, 8.6, -0.5, 50.2, 10.6, 0.5, { ...models_js_10.T(0.5), id: m.id() });
         m.pop();
         // ── вагоны легли набок — с пути, к северу; сцепка оборвана ──
         const zn = (-12 + 7) / TRAIN_K;
@@ -69081,18 +70894,18 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
         m.pop();
         return m;
     }
-    exports_165("buildTrain", buildTrain);
+    exports_169("buildTrain", buildTrain);
     // пар из трубы — идёт, как шёл: клубы растут, сносятся ветром и тают (wx — ветер игры вдоль x); меры мира
     function buildSteam(m, tk, wx = 0) {
         for (let i = 0; i < 12; i++) {
             const age = (tk * 0.3 + i * 9) % 108, u = age / 108, r = (1.1 + 2.8 * u) * (1 - u * u * u) * TRAIN_K * 0.8;
             if (r < 0.3)
                 continue;
-            cloud(m, age * wx * 0.6 * TRAIN_K + Math.sin(age * 0.11 + i) * (1 + u * 2) * 1.2, age * 0.3 * TRAIN_K + 1, Math.cos(age * 0.07 + i * 2.1) * (0.6 + u * 1.5), r, models_js_9.T(u < 0.4 ? 0.92 : 0.7), i);
+            cloud(m, age * wx * 0.6 * TRAIN_K + Math.sin(age * 0.11 + i) * (1 + u * 2) * 1.2, age * 0.3 * TRAIN_K + 1, Math.cos(age * 0.07 + i * 2.1) * (0.6 + u * 1.5), r, models_js_10.T(u < 0.4 ? 0.92 : 0.7), i);
         }
         return m;
     }
-    exports_165("buildSteam", buildSteam);
+    exports_169("buildSteam", buildSteam);
     // машинист: на своём месте, лицом вперёд (к носу), стоит по крену будки; дышит — и только
     function buildMachinist(m, tk) {
         m.push().rotX(TRAIN_LEAN);
@@ -69100,29 +70913,29 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
         m.pop();
         return m;
     }
-    exports_165("buildMachinist", buildMachinist);
+    exports_169("buildMachinist", buildMachinist);
     function buildDumpster(m, font = null) {
-        const PLATE = models_js_9.T(0.24), DK = models_js_9.T(0.12);
+        const PLATE = models_js_10.T(0.24), DK = models_js_10.T(0.12);
         // куча: тёмный холм хлама вокруг бака, мелкие светлые обломки
-        m.lathe([[46, 0], [38, 3.4], [26, 6.4], [14, 8.4], [0, 9]], 12, { ...models_js_9.T(0.1), sz: 0.5, id: m.id() });
+        m.lathe([[46, 0], [38, 3.4], [26, 6.4], [14, 8.4], [0, 9]], 12, { ...models_js_10.T(0.1), sz: 0.5, id: m.id() });
         {
             const id = m.id();
             for (let k = 0; k < 34; k++) {
-                const a = models_js_9.hh(k, 1, 71) * TAU, q = 0.3 + models_js_9.hh(k, 2, 71) * 0.62, x = Math.sin(a) * 46 * q, z = Math.cos(a) * 23 * q, y = 9 * (1 - q) * 0.95 + 0.1, s = 0.5 + models_js_9.hh(k, 3, 71) * 0.8;
+                const a = models_js_10.hh(k, 1, 71) * TAU, q = 0.3 + models_js_10.hh(k, 2, 71) * 0.62, x = Math.sin(a) * 46 * q, z = Math.cos(a) * 23 * q, y = 9 * (1 - q) * 0.95 + 0.1, s = 0.5 + models_js_10.hh(k, 3, 71) * 0.8;
                 if (Math.abs(x) < 21 && Math.abs(z) < 12.5)
                     continue;
-                m.box(x - s, y, z - s * 0.6, x + s, y + 0.5, z + s * 0.6, models_js_9.T(models_js_9.hh(k, 4, 71) < 0.5 ? 0.7 : 0.5, { id }));
+                m.box(x - s, y, z - s * 0.6, x + s, y + 0.5, z + s * 0.6, models_js_10.T(models_js_10.hh(k, 4, 71) < 0.5 ? 0.7 : 0.5, { id }));
             }
         }
         // бак: шире кверху, без верха; изнутри закопчён; рёбра жёсткости; край
         m.taper(-17.5, -10, 17.5, 10, 8, -19.5, -11.5, 19.5, 11.5, 35, { ...PLATE, skip: 'ud', id: m.id() });
-        m.taper(-16.9, -9.4, 16.9, 9.4, 8.2, -18.9, -10.9, 18.9, 10.9, 34.9, { ...models_js_9.NIGHT, skip: 'u', id: m.id() }); // нутро — тьма
+        m.taper(-16.9, -9.4, 16.9, 9.4, 8.2, -18.9, -10.9, 18.9, 10.9, 34.9, { ...models_js_10.NIGHT, skip: 'u', id: m.id() }); // нутро — тьма
         {
             const id = m.id();
             for (const x of [-16, -8, 0, 8, 16])
                 for (const sd of [-1, 1]) {
                     const z0 = sd * (10 + 0.05), z1 = sd * (11.5 + 0.05);
-                    m.quad([x - 0.3, 8, z0], [x + 0.3, 8, z0], [x + 0.3, 34, z1], [x - 0.3, 34, z1], models_js_9.T(0.14, { id }));
+                    m.quad([x - 0.3, 8, z0], [x + 0.3, 8, z0], [x + 0.3, 34, z1], [x - 0.3, 34, z1], models_js_10.T(0.14, { id }));
                 }
         }
         {
@@ -69134,8 +70947,8 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
         {
             const id = m.id();
             for (let k = 0; k < 26; k++) {
-                const x = DX(6 + models_js_9.hh(k, 1, 3) * 36), y = DY(14 + models_js_9.hh(k, 1, 5) * 24);
-                mark(m, x, y, x + 1 + (k & 1), y + 1, zFront(y) + 0.05, models_js_9.T(models_js_9.hh(k, 1, 7) < 0.5 ? 0.24 : 0.12, { id }));
+                const x = DX(6 + models_js_10.hh(k, 1, 3) * 36), y = DY(14 + models_js_10.hh(k, 1, 5) * 24);
+                mark(m, x, y, x + 1 + (k & 1), y + 1, zFront(y) + 0.05, models_js_10.T(models_js_10.hh(k, 1, 7) < 0.5 ? 0.24 : 0.12, { id }));
             }
         }
         // трафарет: буквы костью, краска потекла
@@ -69146,9 +70959,9 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
                     if (row[k] === 'X') {
                         const x = DX(x0 + i * 4 + k), y = DY(y0 + j);
                         mark(m, x, y - 1, x + 1, y, zFront(y) + 0.09, { ...BONE_S, id });
-                    } }); if (models_js_9.hh(i, x0, 3) < 0.45) {
+                    } }); if (models_js_10.hh(i, x0, 3) < 0.45) {
                     const x = DX(x0 + i * 4 + (i % 3)), y = DY(y0 + 5);
-                    mark(m, x, y - 1 - (i & 1), x + 1, y, zFront(y) + 0.09, models_js_9.T(0.6, { id }));
+                    mark(m, x, y - 1 - (i & 1), x + 1, y, zFront(y) + 0.09, models_js_10.T(0.6, { id }));
                 } });
         }
         // крышка откинута назад: стоит за баком, рёбра к нам
@@ -69156,60 +70969,60 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
         {
             const id = m.id();
             for (let k = 0; k < 4; k++)
-                m.box(-16 + k * 9, 35.5, -12.4, -14 + k * 9, 41.5, -11.9, models_js_9.T(0.2, { id }));
+                m.box(-16 + k * 9, 35.5, -12.4, -14 + k * 9, 41.5, -11.9, models_js_10.T(0.2, { id }));
         }
         // хлам привалили к баку
         {
             const id = m.id();
             for (let x = -20; x <= 20; x += 2) {
-                const h = 3 + models_js_9.hh(x, 9, 5) * 4;
-                m.box(x, 7, 10.2, x + 2, 7 + h, 12.2 + models_js_9.hh(x, 3, 5) * 1.5, models_js_9.T(models_js_9.hh(x, 1, 7) < 0.12 ? 0.6 : models_js_9.hh(x, 2, 5) < 0.5 ? 0.3 : 0.14, { id }));
+                const h = 3 + models_js_10.hh(x, 9, 5) * 4;
+                m.box(x, 7, 10.2, x + 2, 7 + h, 12.2 + models_js_10.hh(x, 3, 5) * 1.5, models_js_10.T(models_js_10.hh(x, 1, 7) < 0.12 ? 0.6 : models_js_10.hh(x, 2, 5) < 0.5 ? 0.3 : 0.14, { id }));
             }
         }
         // палки торчат; бумаги
         for (const [ax, ay, bx, by, z] of [[-12, 36, -4, 28, 13], [50, 38, 58, 30, 10], [30, 44, 37, 36, 17], [-2, 44, 4, 40, 18]])
-            m.tube([[DX(ax), DY(ay) - 2, z], [DX(bx), DY(by), z - 1.5]], 0.35, 3, { ...models_js_9.T(0.3), cap: true });
+            m.tube([[DX(ax), DY(ay) - 2, z], [DX(bx), DY(by), z - 1.5]], 0.35, 3, { ...models_js_10.T(0.3), cap: true });
         {
             const id = m.id();
             for (const [px, py, w, z] of [[-16, 42, 4, 15], [18, 44, 3, 19], [44, 45, 4, 16], [60, 41, 3, 9], [-6, 30, 3, 12.6], [52, 33, 3, 6]]) {
                 const x = DX(px), y = Math.max(0.3, DY(py) - 3);
-                m.quad([x, y, z + 1.2], [x + w, y, z + 1.2], [x + w, y + 0.4, z - 1], [x, y + 0.4, z - 1], models_js_9.T(0.9, { id }));
+                m.quad([x, y, z + 1.2], [x + w, y, z + 1.2], [x + w, y + 0.4, z - 1], [x, y + 0.4, z - 1], models_js_10.T(0.9, { id }));
             }
         }
         // кинескоп — слева спереди: экран мёртвый, трещина
         {
             const x0 = DX(-14), x1 = DX(0), y0 = 3, y1 = 14, z0 = 12, z1 = 20;
-            m.box(x0, y0, z0, x1, y1, z1, { ...models_js_9.T(0.14), id: m.id() });
-            mark(m, x0 + 2, y0 + 3, x1 - 3, y1 - 2, z1 + 0.05, models_js_9.T(0.74, { id: m.id() }));
+            m.box(x0, y0, z0, x1, y1, z1, { ...models_js_10.T(0.14), id: m.id() });
+            mark(m, x0 + 2, y0 + 3, x1 - 3, y1 - 2, z1 + 0.05, models_js_10.T(0.74, { id: m.id() }));
             const id = m.id();
             for (let k = 0; k < 3; k++)
-                mark(m, x0 + 5 + k, y1 - 4 - k, x0 + 6 + k, y1 - 3 - k, z1 + 0.1, models_js_9.T(0.3, { id }));
+                mark(m, x0 + 5 + k, y1 - 4 - k, x0 + 6 + k, y1 - 3 - k, z1 + 0.1, models_js_10.T(0.3, { id }));
         }
         // покрышка — справа, привалена набок
-        m.push().move(DX(51), 7, 13).rotX(Math.PI / 2 - 0.35).rotZ(0.2).lathe([[3.4, -1.6], [6.6, -1.6], [7, 0], [6.6, 1.6], [3.4, 1.6], [3.4, -1.6]], 12, { ...models_js_9.T(0.1), id: m.id() }).pop();
+        m.push().move(DX(51), 7, 13).rotX(Math.PI / 2 - 0.35).rotZ(0.2).lathe([[3.4, -1.6], [6.6, -1.6], [7, 0], [6.6, 1.6], [3.4, 1.6], [3.4, -1.6]], 12, { ...models_js_10.T(0.1), id: m.id() }).pop();
         // мешки: белый спереди, чёрный рядом
-        m.push().move(DX(6.5), 0, 16).lathe([[0.3, 0], [4.2, 1], [4.6, 4], [3, 6.6], [0.8, 8]], 7, { ...models_js_9.T(0.86), smooth: true, id: m.id() }).pop();
-        m.push().move(DX(30.5), 0, 17).lathe([[0.3, 0], [4.2, 1], [4.4, 3.6], [2.8, 6], [0.6, 7.2]], 7, { ...models_js_9.T(0.07), smooth: true, id: m.id() }).pop();
+        m.push().move(DX(6.5), 0, 16).lathe([[0.3, 0], [4.2, 1], [4.6, 4], [3, 6.6], [0.8, 8]], 7, { ...models_js_10.T(0.86), smooth: true, id: m.id() }).pop();
+        m.push().move(DX(30.5), 0, 17).lathe([[0.3, 0], [4.2, 1], [4.4, 3.6], [2.8, 6], [0.6, 7.2]], 7, { ...models_js_10.T(0.07), smooth: true, id: m.id() }).pop();
         // вывеска мелким шрифтом — на колышке слева; ящик мерча — справа: футболки с трафаретом, ценник
-        m.box(DX(-19) - 0.4, 0, 8.6, DX(-19) + 0.4, 17, 9.4, { ...models_js_9.T(0.3), id: m.id() });
-        m.box(DX(-23), 16, 9.4, DX(-14), 21, 9.9, { ...models_js_9.T(0.88), id: m.id() });
+        m.box(DX(-19) - 0.4, 0, 8.6, DX(-19) + 0.4, 17, 9.4, { ...models_js_10.T(0.3), id: m.id() });
+        m.box(DX(-23), 16, 9.4, DX(-14), 21, 9.9, { ...models_js_10.T(0.88), id: m.id() });
         {
             const id = m.id();
             for (let k = 0; k < 7; k++)
-                mark(m, DX(-22 + k), 18 - (k & 1), DX(-22 + k) + 0.7, 18.7 - (k & 1), 9.95, models_js_9.T(0.14, { id }));
+                mark(m, DX(-22 + k), 18 - (k & 1), DX(-22 + k) + 0.7, 18.7 - (k & 1), 9.95, models_js_10.T(0.14, { id }));
         }
-        m.box(DX(60), 0, 2, DX(72), 11, 10, { ...models_js_9.T(0.3), id: m.id() });
+        m.box(DX(60), 0, 2, DX(72), 11, 10, { ...models_js_10.T(0.3), id: m.id() });
         {
             const id = m.id(), rid = m.id();
             for (const fx of [61, 65, 68]) {
-                m.box(DX(fx), 11, 4, DX(fx) + 3, 13, 8, models_js_9.T(0.05, { id }));
+                m.box(DX(fx), 11, 4, DX(fx) + 3, 13, 8, models_js_10.T(0.05, { id }));
                 mark(m, DX(fx) + 1, 11.6, DX(fx) + 2, 12.6, 8.05, { ...RED_S, id: rid });
             }
         }
-        m.box(DX(70), 11, 5, DX(72), 13.4, 5.4, { ...models_js_9.T(0.9), id: m.id() });
+        m.box(DX(70), 11, 5, DX(72), 13.4, 5.4, { ...models_js_10.T(0.9), id: m.id() });
         return m;
     }
-    exports_165("buildDumpster", buildDumpster);
+    exports_169("buildDumpster", buildDumpster);
     // что у мусорки живёт: раскалённый край, огонь из бака и очаги по куче, искры, столб дыма и бес.
     // st — память беса: { pres, last }; near — рядом ли идущий (ближе 150); wx — ветер игры вдоль x
     function stepDemon(st, tk, near) {
@@ -69222,21 +71035,21 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
         st.last = Math.floor(tk);
         return st.pres * st.pres * (3 - 2 * st.pres);
     }
-    exports_165("stepDemon", stepDemon);
+    exports_169("stepDemon", stepDemon);
     function buildDumpsterLive(m, tk, k = 0, wx = 0) {
-        const GOLD = { ...models_js_9.CANDLE, emis: 2 }, lean = wx * 4;
+        const GOLD = { ...models_js_10.CANDLE, emis: 2 }, lean = wx * 4;
         // раскалённый край: тлеет пятнами
         {
             const cid = m.id(), rid = m.id(), ph = (Math.floor(tk) >> 4) & 7;
             for (let q = 0; q < 40; q += 2)
-                if (models_js_9.hh(q, ph, 3) < 0.6) {
+                if (models_js_10.hh(q, ph, 3) < 0.6) {
                     const x = DX(4 + q);
-                    m.box(x, 35.3, 11.4, x + 2, 35.7, 12.5, models_js_9.hh(q, Math.floor(tk) >> 4, 5) < 0.3 ? { ...GOLD, id: cid } : { ...models_js_9.FLAME, id: rid });
+                    m.box(x, 35.3, 11.4, x + 2, 35.7, 12.5, models_js_10.hh(q, Math.floor(tk) >> 4, 5) < 0.3 ? { ...GOLD, id: cid } : { ...models_js_10.FLAME, id: rid });
                 }
         }
         // огонь из бака: дальние языки — выше и тоньше, целиком киноварью; ближние — низ свечой
         {
-            const lo = { ...GOLD, id: m.id() }, hi = { ...models_js_9.FLAME, id: m.id() };
+            const lo = { ...GOLD, id: m.id() }, hi = { ...models_js_10.FLAME, id: m.id() };
             [[11, 21, 1.5], [18, 25, 1.5], [24, 23, 1.5], [30, 18, 1.5]].forEach(([bx, hb, wb], i) => tongue(m, DX(4 + bx), 34, -4, hb * flick(tk, i + 7), wb * 0.9, i + 7, tk, lean, hi, hi));
             [[3, 8, 3], [8, 13, 4], [14, 17, 5], [20, 19, 5], [26, 15, 4], [32, 11, 4], [37, 7, 3]].forEach(([bx, hb, wb], i) => tongue(m, DX(4 + bx), 34, 2 + (i & 1) * 2.5, hb * flick(tk, i), wb * 0.62, i, tk, lean, lo, hi));
             [[3, 6, 2], [6, 9, 3], [9, 5, 2]].forEach(([bx, hb, wb], i) => tongue(m, DX(-12 + bx), 13.5, 14, hb * flick(tk, i + 12), wb * 0.6, i + 12, tk, lean * 0.75, lo, hi)); // за кинескопом
@@ -69247,11 +71060,11 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
             const cid = m.id(), rid = m.id();
             for (let i = 0; i < 5; i++) {
                 const a = ((tk * 0.6 + i * 19) % 60) / 60, x = DX(12 + i * 6) + Math.sin(a * 6 + i) * 3 + a * wx * 16, y = 49 + a * 30, s = 0.45 * (1 - a * 0.6);
-                m.box(x - s, y - s, 1 - s, x + s, y + s, 1 + s, a < 0.4 ? { ...GOLD, id: cid } : { ...models_js_9.FLAME, id: rid });
+                m.box(x - s, y - s, 1 - s, x + s, y + s, 1 + s, a < 0.4 ? { ...GOLD, id: cid } : { ...models_js_10.FLAME, id: rid });
             }
         }
         // столб дыма от бака — всегда; выше — шире, его сносит ветром
-        const SL = models_js_9.T(0.55), SM = models_js_9.T(0.37), SD = models_js_9.T(0.19);
+        const SL = models_js_10.T(0.55), SM = models_js_10.T(0.37), SD = models_js_10.T(0.19);
         for (let i = 0; i < 14; i++) {
             const age = (tk * 0.35 + i * 13) % 90, u = age / 90, r = (2 + u * 3.5) * (0.45 + 0.55 * (1 - u)) * (1 - 0.3 * k);
             cloud(m, Math.sin(age * 0.09 + i) * (2 + u * 5) + u * u * wx * 26, 43 + age * (k > 0.3 ? 0.36 : 0.5), -3 + Math.cos(age * 0.07 + i * 1.9) * (1 + u * 3), r, u < 0.5 ? SM : SD, i);
@@ -69266,7 +71079,7 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
         for (let i = 0; i <= 7; i++) { // торс: к поясу тает в дым — клочья, не бочка
             const u = i / 7, y = lerp(S.waist[1], S.chest[1], u) + Math.sin(tk * 0.03 + i) * 0.6, w = lerp(2, 6, u);
             for (const s of [-1, 1])
-                puff(ox + s * w * (0.5 + 0.3 * models_js_9.hh(i, s, 3)) + j(i, s), y, (models_js_9.hh(i, s, 7) - 0.5) * 2.4, lerp(1.8, 3.2, u), k * lerp(0.18, 0.6, u) * (0.75 + 0.25 * models_js_9.hh(i, s, 5)));
+                puff(ox + s * w * (0.5 + 0.3 * models_js_10.hh(i, s, 3)) + j(i, s), y, (models_js_10.hh(i, s, 7) - 0.5) * 2.4, lerp(1.8, 3.2, u), k * lerp(0.18, 0.6, u) * (0.75 + 0.25 * models_js_10.hh(i, s, 5)));
             if (i > 2)
                 puff(ox + j(i, 0), y, 0.9, lerp(1.5, 2.6, u), k * lerp(0.2, 0.55, u));
         }
@@ -69274,7 +71087,7 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
             const id = m.id();
             for (let i = 0; i < 2; i++)
                 for (const s of [-1, 1])
-                    m.box(ox + (s < 0 ? -4.6 : 1.6), S.chest[1] - 3.6 - i * 3, 2.6, ox + (s < 0 ? -1.6 : 4.6), S.chest[1] - 2.8 - i * 3, 3.3, models_js_9.T(0.1, { id }));
+                    m.box(ox + (s < 0 ? -4.6 : 1.6), S.chest[1] - 3.6 - i * 3, 2.6, ox + (s < 0 ? -1.6 : 4.6), S.chest[1] - 2.8 - i * 3, 3.3, models_js_10.T(0.1, { id }));
         } // рёбра — тощий
         const limb = (a, b, n, rad, side) => {
             for (let i = 0; i <= n; i++)
@@ -69317,7 +71130,7 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
                 m.tube(hp, u => (1.05 - 0.85 * u) * g, 4, { ...SD, cap: true }); // рог серпом: вверх-наружу, кончик внутрь
                 m.tri([hx + s * 5.2 * g, hy + 0.2 * g, 0.4], [hx + s * 5.6 * g, hy + 2.2 * g, 0.4], [hx + s * 8.6 * g, hy + 3.4 * g, 0], { ...SL, id: m.id() }); // ухо острое
             }
-            const z = zf + 0.06, dk = { ...NIGHT_S, id: m.id() }, eye = { ...models_js_9.FLAME, id: m.id() };
+            const z = zf + 0.06, dk = { ...NIGHT_S, id: m.id() }, eye = { ...models_js_10.FLAME, id: m.id() };
             for (const s of [-1, 1]) {
                 mark(m, hx + (s < 0 ? -3.4 : 1.2) * g, hy + 2.7 * g, hx + (s < 0 ? -1.2 : 3.4) * g, hy + 3.3 * g, z, dk);
                 mark(m, hx + (s < 0 ? -3.2 : 1.6) * g, hy + 1.5 * g, hx + (s < 0 ? -1.6 : 3.2) * g, hy + 2.3 * g, z + 0.04, eye);
@@ -69330,14 +71143,14 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
         }
         return m;
     }
-    exports_165("buildDumpsterLive", buildDumpsterLive);
+    exports_169("buildDumpsterLive", buildDumpsterLive);
     return {
         setters: [
-            function (mesh_js_8_1) {
-                mesh_js_8 = mesh_js_8_1;
+            function (mesh_js_12_1) {
+                mesh_js_12 = mesh_js_12_1;
             },
-            function (models_js_9_1) {
-                models_js_9 = models_js_9_1;
+            function (models_js_10_1) {
+                models_js_10 = models_js_10_1;
             },
             function (figures_js_1_1) {
                 figures_js_1 = figures_js_1_1;
@@ -69345,7 +71158,7 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
         ],
         execute: function () {
             TAU = Math.PI * 2;
-            NIGHT_S = { tone: 0, code: mesh_js_8.C.NIGHT, emis: 0 }, BONE_S = { tone: 1, code: mesh_js_8.C.BONE, emis: 0 }, RED_S = { tone: 1, code: mesh_js_8.C.CINNABAR, emis: 0 };
+            NIGHT_S = { tone: 0, code: mesh_js_12.C.NIGHT, emis: 0 }, BONE_S = { tone: 1, code: mesh_js_12.C.BONE, emis: 0 }, RED_S = { tone: 1, code: mesh_js_12.C.CINNABAR, emis: 0 };
             lerp = (a, b, u) => a + (b - a) * u;
             ball = (m, x, y, z, r, ink, n = 6) => m.push().move(x, y, z).lathe([[0, -r], [r * 0.8, -r * 0.6], [r, 0], [r * 0.8, r * 0.6], [0, r]], n, { smooth: true, ...ink }).pop();
             // клуб пара или дыма: три кома под одним номером — контур обводит весь клуб, а не шарик
@@ -69357,21 +71170,21 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
             mark = (m, x0, y0, x1, y1, z, ink) => m.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], ink);
             flick = (tk, i) => 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(tk * (0.07 + i * 0.013) + i * 2.3) * Math.sin(tk * 0.029 + i * 1.7)); // высота языка — как в игре
             // ── ПОЕЗД ──
-            exports_165("TRAIN_K", TRAIN_K = 1.6);
-            exports_165("TRAIN_LEAN", TRAIN_LEAN = Math.atan(0.2)); // крен паровоза: 0,2 точки на точку, нос ниже (рисунок: lean)
+            exports_169("TRAIN_K", TRAIN_K = 1.6);
+            exports_169("TRAIN_LEAN", TRAIN_LEAN = Math.atan(0.2)); // крен паровоза: 0,2 точки на точку, нос ниже (рисунок: lean)
             ZT = -7 / TRAIN_K; // ось пути: вытравленные в земле рельсы — в 7 точках к северу от низа места
             LX = 24; // где крен равен нулю (вторая ведущая ось)
-            exports_165("TRAIN_CAB", TRAIN_CAB = { x: 37.5, floor: 15.2, z: 5.0, eye: [36, 29.5] }); // где стоит машинист (на подножке у ближнего окна); середина протёртого круга в окне
-            exports_165("TRAIN_STACK", TRAIN_STACK = [7, 40.6]); // верх трубы — оттуда пар
-            exports_165("MACHINIST", MACHINIST = { coat: '#2a2a2a', coat2: '#1a1a1a', head: 'peaked', headC: '#1a1a1a', len: 'short', act: 'idle', dir: 1, ph: 2 }); // фуражка; стоит на своём месте
+            exports_169("TRAIN_CAB", TRAIN_CAB = { x: 37.5, floor: 15.2, z: 5.0, eye: [36, 29.5] }); // где стоит машинист (на подножке у ближнего окна); середина протёртого круга в окне
+            exports_169("TRAIN_STACK", TRAIN_STACK = [7, 40.6]); // верх трубы — оттуда пар
+            exports_169("MACHINIST", MACHINIST = { coat: '#2a2a2a', coat2: '#1a1a1a', head: 'peaked', headC: '#1a1a1a', len: 'short', act: 'idle', dir: 1, ph: 2 }); // фуражка; стоит на своём месте
             // следы поезда на земле (в мерах формы): паровоз и два вагона
-            exports_165("TRAIN_FEET", TRAIN_FEET = [[-65, -11, ZT - 9, ZT + 9], [-9.5, 26.5, ZT + (-12 + 7) / TRAIN_K - 11.5, ZT + (-12 + 7) / TRAIN_K + 3], [28.5, 60.5, ZT + (-12 + 7) / TRAIN_K - 11.5, ZT + (-12 + 7) / TRAIN_K + 3]]);
+            exports_169("TRAIN_FEET", TRAIN_FEET = [[-65, -11, ZT - 9, ZT + 9], [-9.5, 26.5, ZT + (-12 + 7) / TRAIN_K - 11.5, ZT + (-12 + 7) / TRAIN_K + 3], [28.5, 60.5, ZT + (-12 + 7) / TRAIN_K - 11.5, ZT + (-12 + 7) / TRAIN_K + 3]]);
             // ── ГОРЯЩАЯ МУСОРКА ──
             // трафарет на баке — буквами игры (sprites/locations/canon.js STENCIL; main.js передаёт их сюда)
-            exports_165("DUMP_WORDS", DUMP_WORDS = [['SYSTEM', 12, 18], ['SUICIDE', 10, 25]]);
+            exports_169("DUMP_WORDS", DUMP_WORDS = [['SYSTEM', 12, 18], ['SUICIDE', 10, 25]]);
             DX = x => x - 24, DY = y => 47 - y; // рисунок места → оси формы: середина бака, земля кучи
             zFront = y => 10 + (y - 8) / 27 * 1.5; // передняя стенка бака на высоте y: кверху шире
-            exports_165("DUMP_FEET", DUMP_FEET = [[-21, 21, -14, 13], [-38.5, -23.5, 11, 21], [35.5, 48.5, 1, 11]]); // бак, кинескоп, ящик
+            exports_169("DUMP_FEET", DUMP_FEET = [[-21, 21, -14, 13], [-38.5, -23.5, 11, 21], [35.5, 48.5, 1, 11]]); // бак, кинескоп, ящик
         }
     };
 });
@@ -69384,10 +71197,10 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
 // Растр двух видов: по экрану (стоит на стекле, мир под ним плывёт) и по направлению взгляда
 // (узор натянут на сферу вокруг глаза: при повороте головы едет вместе с миром).
 // ═══════════════════════════════════════
-System.register("proto3d/render", [], function (exports_166, context_166) {
+System.register("proto3d/render", [], function (exports_170, context_170) {
     "use strict";
     var M4, cross, norm, V3, LIGHT_GLSL, TONE_GLSL, HOLE_N, HOLES_GLSL, TERRAIN_VS, TERRAIN_FS, DEPTH_FS, TERRAIN_DEPTH_FS, CARD_VS, CARD_FS, CARD_DEPTH_FS, SOLID_VS, SOLID_FS, SOLID_DEPTH_FS, MODEL_VS, MODEL_FS, MODEL_DEPTH_FS, POINT_VS, POINT_FS, POST_VS, POST_FS, SHADOW_SIZE;
-    var __moduleName = context_166 && context_166.id;
+    var __moduleName = context_170 && context_170.id;
     // проёмы — в числа для рисовальщика (чистый счёт, проверяется в node): эллипс — середина и обратные полуоси;
     // многоугольник — охват (середина, квадрат радиуса) и до восьми сторон (nx, nz, d): точка внутри, где все отрицательны.
     // Лишнее сверх HOLE_N не берётся — сколько не взято, в dropped
@@ -69424,7 +71237,7 @@ System.register("proto3d/render", [], function (exports_166, context_166) {
         }
         return Hh;
     }
-    exports_166("packHoles", packHoles);
+    exports_170("packHoles", packHoles);
     // тот же счёт, что в шейдере земли (inHole): для проверок
     function inHoles(Hh, x, z) {
         for (let i = 0; i < Hh.ne; i++) {
@@ -69446,7 +71259,7 @@ System.register("proto3d/render", [], function (exports_166, context_166) {
         }
         return false;
     }
-    exports_166("inHoles", inHoles);
+    exports_170("inHoles", inHoles);
     function compile(gl, type, src) {
         const sh = gl.createShader(type);
         gl.shaderSource(sh, src);
@@ -69901,7 +71714,7 @@ System.register("proto3d/render", [], function (exports_166, context_166) {
         };
         return R;
     }
-    exports_166("createRenderer", createRenderer);
+    exports_170("createRenderer", createRenderer);
     // карта теней: прямоугольная проекция вдоль света вокруг точки c, шаг привязан к точкам карты (тень не дрожит на ходу)
     function shadowMatrices(sunDir, c, radius = 900, depth = 6000) {
         const f = [-sunDir[0], -sunDir[1], -sunDir[2]];
@@ -69914,12 +71727,12 @@ System.register("proto3d/render", [], function (exports_166, context_166) {
         const bias = new Float32Array([0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0.5, 0.5, 0.5, 1]);
         return { VP, mat: M4.mul(bias, VP) };
     }
-    exports_166("shadowMatrices", shadowMatrices);
+    exports_170("shadowMatrices", shadowMatrices);
     return {
         setters: [],
         execute: function () {
             // ── матрицы (по столбцам, как в GL) ──
-            exports_166("M4", M4 = {
+            exports_170("M4", M4 = {
                 mul(a, b) {
                     const o = new Float32Array(16);
                     for (let c = 0; c < 4; c++)
@@ -69945,7 +71758,7 @@ System.register("proto3d/render", [], function (exports_166, context_166) {
             });
             cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
             norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-            exports_166("V3", V3 = { cross, norm });
+            exports_170("V3", V3 = { cross, norm });
             LIGHT_GLSL = `
 uniform vec3 uSunDir;
 uniform float uAmb, uSun, uShadowOn, uShadowTexel;
@@ -70007,7 +71820,7 @@ void spriteTone(vec3 c, out float lum, out float code) {
 `;
             // проёмы в земле: где место лежит ниже земли (подвал, пропасть, чаша кратера, вода) или стоит на своей площадке,
             // сетки земли нет — землю там даёт форма. Эллипсы и выпуклые многоугольники (до восьми сторон) в осях сцены
-            exports_166("HOLE_N", HOLE_N = 12);
+            exports_170("HOLE_N", HOLE_N = 12);
             HOLES_GLSL = `
 uniform vec4 uHoleE[${HOLE_N}];
 uniform vec3 uHoleC[${HOLE_N}];
@@ -70433,14 +72246,14 @@ void main() {
   if (uWake.x > 0.001) { vec2 nd = (gl_FragCoord.xy / uRes) * 2.0 - 1.0; if (abs(nd.y) > (1.0 - uWake.x) * (1.0 - 0.2 * nd.x * nd.x)) col = NIGHT; }
   o = vec4(col, 1.0);
 }`;
-            exports_166("SHADOW_SIZE", SHADOW_SIZE = 2048);
+            exports_170("SHADOW_SIZE", SHADOW_SIZE = 2048);
         }
     };
 });
-System.register("src/assets/loader", ["src/assets/manifest"], function (exports_167, context_167) {
+System.register("src/assets/loader", ["src/assets/manifest"], function (exports_171, context_171) {
     "use strict";
     var manifest_js_2, cache, pending, loadAsset, placePath, _test;
-    var __moduleName = context_167 && context_167.id;
+    var __moduleName = context_171 && context_171.id;
     // Где лежат картины: на сайте — assets/ рядом со страницей (как музыка и значки),
     // в локальной сборке build/index.html — ../assets/ (корневая папка репозитория).
     // Прежняя версия живёт в своей папке (сайт: /2d/, сборка: build/2d/) — её картины уровнем и двумя выше:
@@ -70465,7 +72278,7 @@ System.register("src/assets/loader", ["src/assets/manifest"], function (exports_
         }
         return out;
     }
-    exports_167("urlsOf", urlsOf);
+    exports_171("urlsOf", urlsOf);
     // Probe an image path. Returns the loaded Image on success, or null
     // once we've confirmed the file isn't there (under every base).
     function probe(path) {
@@ -70521,7 +72334,7 @@ System.register("src/assets/loader", ["src/assets/manifest"], function (exports_
         }
         return out;
     }
-    exports_167("whyMissing", whyMissing);
+    exports_171("whyMissing", whyMissing);
     // Public: ask for a portrait by NPC id; returns Image|null synchronously
     // if already cached, or a Promise if it's the first request. Drawing
     // code can call get() and skip drawing when it's null.
@@ -70535,18 +72348,18 @@ System.register("src/assets/loader", ["src/assets/manifest"], function (exports_
         probe(path);
         return null;
     }
-    exports_167("getPortrait", getPortrait);
+    exports_171("getPortrait", getPortrait);
     // то же, но дождаться: портрет пришёл позже, чем открылся разговор
     function loadPortrait(npcId) {
         const path = manifest_js_2.PORTRAITS[npcId];
         return path ? probe(path) : Promise.resolve(null);
     }
-    exports_167("loadPortrait", loadPortrait);
+    exports_171("loadPortrait", loadPortrait);
     function loadPlace(key) {
         const path = placePath(key);
         return path ? probe(path) : Promise.resolve(null);
     }
-    exports_167("loadPlace", loadPlace);
+    exports_171("loadPlace", loadPlace);
     function getScene(id) {
         const path = manifest_js_2.SCENES[id];
         if (!path)
@@ -70556,14 +72369,14 @@ System.register("src/assets/loader", ["src/assets/manifest"], function (exports_
         probe(path);
         return null;
     }
-    exports_167("getScene", getScene);
+    exports_171("getScene", getScene);
     // Preload everything declared in the manifest. Useful at game boot so
     // the first dialogue doesn't open with a blank portrait frame.
     function preloadAll() {
         const paths = [...Object.values(manifest_js_2.PORTRAITS), ...Object.values(manifest_js_2.SCENES)];
         return Promise.all(paths.map(probe));
     }
-    exports_167("preloadAll", preloadAll);
+    exports_171("preloadAll", preloadAll);
     return {
         setters: [
             function (manifest_js_2_1) {
@@ -70574,12 +72387,12 @@ System.register("src/assets/loader", ["src/assets/manifest"], function (exports_
             cache = new Map(); // path → Image | null (null = known missing)
             pending = new Map(); // path → Promise<Image|null>
             // любая картинка по пути от корня ассетов (окна диалога — weave/WINDOWS.md)
-            exports_167("loadAsset", loadAsset = path => probe(path));
+            exports_171("loadAsset", loadAsset = path => probe(path));
             // картина места для вклейки в осмотр: путь по ключу; null — нет такой (или ещё грузится — тогда Promise)
-            exports_167("placePath", placePath = key => (key && manifest_js_2.PLACES[key]) || null);
+            exports_171("placePath", placePath = key => (key && manifest_js_2.PLACES[key]) || null);
             // Test handle — let tests inspect the cache without prodding internals
             // from the outside.
-            exports_167("_test", _test = {
+            exports_171("_test", _test = {
                 cache,
                 clear() { cache.clear(); pending.clear(); },
                 seed(path, value) { cache.set(path, value); },
@@ -70587,10 +72400,10 @@ System.register("src/assets/loader", ["src/assets/manifest"], function (exports_
         }
     };
 });
-System.register("src/content/afisha", [], function (exports_168, context_168) {
+System.register("src/content/afisha", [], function (exports_172, context_172) {
     "use strict";
     var SHOWS;
-    var __moduleName = context_168 && context_168.id;
+    var __moduleName = context_172 && context_172.id;
     return {
         setters: [],
         execute: function () {
@@ -70600,14 +72413,14 @@ System.register("src/content/afisha", [], function (exports_168, context_168) {
             // помещается четыре-пять строк.
             // Пример: { date: '12.11', place: 'Москва · клуб «Х»' }
             // ═══════════════════════════════════════
-            exports_168("SHOWS", SHOWS = []);
+            exports_172("SHOWS", SHOWS = []);
         }
     };
 });
-System.register("src/ui/titleglitch", ["src/core/prefs"], function (exports_169, context_169) {
+System.register("src/ui/titleglitch", ["src/core/prefs"], function (exports_173, context_173) {
     "use strict";
     var prefs_js_3, BO, AS, KV, FONT, LEFT_SKY, LEFT_GROUND, SKY_TO, RIGHT, RAMP_R, EDGE, EDGE_W, STRIPE, LEVELS, RASTER, RASTER_BAND, HOLD_A, HOLD_D, WIPE, RELOAD, cl, hitsKeep, lcg, span, snapC, midC, faces, smalls, smear, raf, layer;
-    var __moduleName = context_169 && context_169.id;
+    var __moduleName = context_173 && context_173.id;
     function hh(a, b, s) {
         let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
         h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -70633,7 +72446,7 @@ System.register("src/ui/titleglitch", ["src/core/prefs"], function (exports_169,
         const j = Math.floor(y / STRIPE), d = hh(j, 1, L.seed);
         return w + (d - 0.5) * 0.36 + (hh(j, 2, L.seed) < 0.12 ? 0.3 : 0); // полоса глубже или мельче соседних
     }
-    exports_169("weightAt", weightAt);
+    exports_173("weightAt", weightAt);
     // полоса сбоя на строках y..y+h: слева — от края до a, справа — от b до края (по весу,
     // у всех строк сразу — сорванная строка не заедет на щит)
     function band(L, y, h) {
@@ -70824,7 +72637,7 @@ System.register("src/ui/titleglitch", ["src/core/prefs"], function (exports_169,
         face(1, L, faceRaster);
         show(cv, 0);
     }
-    exports_169("bake", bake);
+    exports_173("bake", bake);
     function show(cv, i) {
         const g = cv.getContext('2d');
         g.save();
@@ -70839,7 +72652,7 @@ System.register("src/ui/titleglitch", ["src/core/prefs"], function (exports_169,
         if (layer)
             layer.getContext('2d').clearRect(0, 0, layer.width, layer.height);
     }
-    exports_169("stop", stop);
+    exports_173("stop", stop);
     function run(cv, over, L, shown) {
         stop();
         layer = over;
@@ -70968,7 +72781,7 @@ System.register("src/ui/titleglitch", ["src/core/prefs"], function (exports_169,
         };
         raf = requestAnimationFrame(frame);
     }
-    exports_169("run", run);
+    exports_173("run", run);
     return {
         setters: [
             function (prefs_js_3_1) {
@@ -71001,10 +72814,10 @@ System.register("src/ui/titleglitch", ["src/core/prefs"], function (exports_169,
         }
     };
 });
-System.register("src/ui/title", ["src/assets/loader", "src/assets/manifest", "src/content/afisha", "src/ui/titleglitch"], function (exports_170, context_170) {
+System.register("src/ui/title", ["src/assets/loader", "src/assets/manifest", "src/content/afisha", "src/ui/titleglitch"], function (exports_174, context_174) {
     "use strict";
     var loader_js_1, manifest_js_3, afisha_js_1, titleglitch_js_1, esc, entry, busy, shown, KEY;
-    var __moduleName = context_170 && context_170.id;
+    var __moduleName = context_174 && context_174.id;
     // щит: даты выступлений; нет их — «скоро»
     function fillAfisha(el) {
         if (!el)
@@ -71152,7 +72965,7 @@ System.register("src/ui/title", ["src/assets/loader", "src/assets/manifest", "sr
                 go();
         });
     }
-    exports_170("initTitle", initTitle);
+    exports_174("initTitle", initTitle);
     return {
         setters: [
             function (loader_js_1_1) {
@@ -71198,14 +73011,14 @@ System.register("src/ui/title", ["src/assets/loader", "src/assets/manifest", "sr
 // Вне листа (сайт, обычная сборка) модуль спит: window.ARDET_LIAISON не задан — ни клавиши, ни кнопки.
 // Чистые части (clean, payload, accept, parseLine) — без DOM: test/liaison.mjs.
 // ═══════════════════════════════════════
-System.register("src/ui/liaison", [], function (exports_171, context_171) {
+System.register("src/ui/liaison", [], function (exports_175, context_175) {
     "use strict";
     var NOTE_MAX, SEND_MAX, KEEP, LS, BAD, short, noteId, WHO, SIDE, NOTE_LIKE, TYPE_MS, HOLD_MS, api, room, db, canSend, root, linesEl, field, hintEl, btn, open, hist, typing, hideAt, idle, pending, mem, builtAt, liaisonOn, isLiaisonOpen, held, awake, lastSig, _liaison;
-    var __moduleName = context_171 && context_171.id;
+    var __moduleName = context_175 && context_175.id;
     function clean(s, max = 4000) {
         return String(s == null ? '' : s).replace(/\r\n?/g, '\n').replace(BAD, '').slice(0, max);
     }
-    exports_171("clean", clean);
+    exports_175("clean", clean);
     function bytes(s) {
         let n = 0;
         for (const ch of String(s)) {
@@ -71214,7 +73027,7 @@ System.register("src/ui/liaison", [], function (exports_171, context_171) {
         }
         return n;
     }
-    exports_171("bytes", bytes);
+    exports_175("bytes", bytes);
     // записка для разговора. note: { n, id, text, kind, here, paper, key, build }
     //   here  — { where, x, y, ring, side, near: { id, name, d }, thing, ens }
     //   paper — { kind: 'look'|'dlg', id, title, page, keys: [...], text }
@@ -71282,7 +73095,7 @@ System.register("src/ui/liaison", [], function (exports_171, context_171) {
         }
         return p;
     }
-    exports_171("payload", payload);
+    exports_175("payload", payload);
     // ответ из db: показывать ли и какие правки ставить.
     //   seen    — { id: метка ответа, показанная в прошлый раз }
     //   builtAt — когда собран лист (мс): правка старше сборки уже в сборке, её не трогаем
@@ -71295,7 +73108,7 @@ System.register("src/ui/liaison", [], function (exports_171, context_171) {
         const show = typeof r.text === 'string' && !!r.text.trim() && (seen[id] || 0) < mark;
         return { show, patches, mark, goto: show ? r.goto || null : null };
     }
-    exports_171("accept", accept);
+    exports_175("accept", accept);
     // строка автора: «/к am_door», «/где», «/правка», «/кадр» — дела листа; прочее — записка
     function parseLine(raw) {
         const s = String(raw || '').trim();
@@ -71315,7 +73128,7 @@ System.register("src/ui/liaison", [], function (exports_171, context_171) {
             return { cmd: 'help' };
         return { cmd: 'note', text: s };
     }
-    exports_171("parseLine", parseLine);
+    exports_175("parseLine", parseLine);
     function load() {
         try {
             const m = JSON.parse(localStorage.getItem(LS) || 'null');
@@ -71501,7 +73314,7 @@ System.register("src/ui/liaison", [], function (exports_171, context_171) {
             attached(); }, () => { canSend = 'off'; lamp(); });
     }
     function toggle() { open ? shut() : show(); }
-    exports_171("toggle", toggle);
+    exports_175("toggle", toggle);
     function show() {
         if (!root)
             return;
@@ -71571,7 +73384,7 @@ System.register("src/ui/liaison", [], function (exports_171, context_171) {
         post({ n, id, text: s, here: api.here(), paper: null, build: (typeof window !== 'undefined' && window.ARDET_BUILD) || '' });
         return true;
     }
-    exports_171("freeLine", freeLine);
+    exports_175("freeLine", freeLine);
     // сохранённая в редакторе правка (ui/editor.js) — дословно, тем же ходом; зовётся из щелчка «сохранить»
     function sendEdit({ key, label, text, orig }) {
         if (!api)
@@ -71581,7 +73394,7 @@ System.register("src/ui/liaison", [], function (exports_171, context_171) {
         say('s', `правка рукой: ${label || key}`, false);
         post(note, { orig });
     }
-    exports_171("sendEdit", sendEdit);
+    exports_175("sendEdit", sendEdit);
     function post(note, extra = null) {
         const data = payload(note), okLink = canSend === 'available' || canSend === 'available_if_summoned';
         let sent = false;
@@ -71813,13 +73626,13 @@ System.register("src/ui/liaison", [], function (exports_171, context_171) {
             window.addEventListener('focus', recheck);
         return true;
     }
-    exports_171("initLiaison", initLiaison);
+    exports_175("initLiaison", initLiaison);
     return {
         setters: [],
         execute: function () {
-            exports_171("NOTE_MAX", NOTE_MAX = 1500); // знаков в записке
-            exports_171("SEND_MAX", SEND_MAX = 3800); // байт JSON в разговор (площадка берёт до 4096)
-            exports_171("KEEP", KEEP = 40); // строк переписки помнит лист
+            exports_175("NOTE_MAX", NOTE_MAX = 1500); // знаков в записке
+            exports_175("SEND_MAX", SEND_MAX = 3800); // байт JSON в разговор (площадка берёт до 4096)
+            exports_175("KEEP", KEEP = 40); // строк переписки помнит лист
             LS = 'ardet_liaison';
             // площадка не берёт управляющие и невидимые знаки — убираем; перенос строки и табуляция остаются
             // знаки, которых площадка не берёт (класс собран из номеров: в исходнике таких знаков нет)
@@ -71828,7 +73641,7 @@ System.register("src/ui/liaison", [], function (exports_171, context_171) {
                 .map(([a, b]) => '\\u' + a.toString(16).padStart(4, '0') + (b > a ? '-\\u' + b.toString(16).padStart(4, '0') : '')).join('') + ']', 'g');
             short = (s, n) => { const a = Array.from(String(s)); return a.length <= n ? a.join('') : a.slice(0, Math.max(0, n - 1)).join('') + '…'; };
             // номер входящего → имя документа
-            exports_171("noteId", noteId = (n, salt = '') => 'n' + String(n).padStart(4, '0') + (salt ? '-' + salt : ''));
+            exports_175("noteId", noteId = (n, salt = '') => 'n' + String(n).padStart(4, '0') + (salt ? '-' + salt : ''));
             // ── всё ниже — лист в браузере ──
             WHO = { s: 'странник', t: 'терминал' };
             SIDE = { north: 'север', south: 'юг', east: 'восток', west: 'запад', plain: 'равнина' };
@@ -71841,8 +73654,8 @@ System.register("src/ui/liaison", [], function (exports_171, context_171) {
             pending = new Set(); // записки без ответа: лампа на кнопке мигает
             mem = { n: 0, seen: {}, hist: [], here: null, at: 0 };
             builtAt = () => (typeof window !== 'undefined' && +window.ARDET_BUILT_AT) || 0;
-            exports_171("liaisonOn", liaisonOn = () => typeof window !== 'undefined' && !!window.ARDET_LIAISON);
-            exports_171("isLiaisonOpen", isLiaisonOpen = () => open);
+            exports_175("liaisonOn", liaisonOn = () => typeof window !== 'undefined' && !!window.ARDET_LIAISON);
+            exports_175("isLiaisonOpen", isLiaisonOpen = () => open);
             // ответ канцелярии. Пока странник на заглавной или просыпается, ответ ждёт: скажется, когда тот откроет глаза
             held = [];
             awake = () => !api.entered || (api.entered() && !document.getElementById('wakelids'));
@@ -71852,14 +73665,14 @@ System.register("src/ui/liaison", [], function (exports_171, context_171) {
                 for (const ev of ['keydown', 'keyup', 'keypress'])
                     window.addEventListener(ev, onKey, true);
             }
-            exports_171("_liaison", _liaison = { get hist() { return hist; }, get mem() { return mem; }, onReply, say });
+            exports_175("_liaison", _liaison = { get hist() { return hist; }, get mem() { return mem; }, onReply, say });
         }
     };
 });
-System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (exports_172, context_172) {
+System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (exports_176, context_176) {
     "use strict";
     var title_js_1, liaison_js_1, gameOn, lookKey;
-    var __moduleName = context_172 && context_172.id;
+    var __moduleName = context_176 && context_176.id;
     // зона под ногами — та же, что у звука игры (audio/zoneAmbient.js getZone): по ней встаёт трек
     function zoneOf(D, x, y) {
         if (D.townDist(x, y) > 0)
@@ -71874,7 +73687,7 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
             return 'highway';
         return 'settlement';
     }
-    exports_172("zoneOf", zoneOf);
+    exports_176("zoneOf", zoneOf);
     // ближайшее место мира к ногам — как в игре (main.js liaisonHere): { id, name, d } или null
     function nearOf(locations, fx, fy, max = 600) {
         let best = null, bd = 1e9;
@@ -71889,7 +73702,7 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
         }
         return best && bd < max ? { id: best.id, name: best.name || '', d: Math.round(bd) } : null;
     }
-    exports_172("nearOf", nearOf);
+    exports_176("nearOf", nearOf);
     // где странник — записке и присутствию. В доме — без точки выхода: обновился лист — проснётся дома, как всегда
     function hereOf(W, x, y, inHouse) {
         const fx = Math.round(x), fy = Math.round(y), o = { where: inHouse ? 'house' : 'street', x: fx, y: fy };
@@ -71904,7 +73717,7 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
             o.near = near;
         return o;
     }
-    exports_172("hereOf", hereOf);
+    exports_176("hereOf", hereOf);
     // ── всё ниже — лист в браузере ──
     // h — что знает мир (main.js): { W, ready(), enter({ quiet }), waking(), inHouse(), pos(), phase(), jump(to), shot(), paper(), patch(id, text), refresh() }
     function initShell(h) {
@@ -72011,7 +73824,7 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
         }, 1000);
         return { worldReady() { waitLine(false); tryEnter(); }, entered: () => entered };
     }
-    exports_172("initShell", initShell);
+    exports_176("initShell", initShell);
     return {
         setters: [
             function (title_js_1_1) {
@@ -72022,16 +73835,16 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
             }
         ],
         execute: function () {
-            exports_172("gameOn", gameOn = () => typeof window !== 'undefined' && !!window.ARDET_3D);
+            exports_176("gameOn", gameOn = () => typeof window !== 'undefined' && !!window.ARDET_3D);
             // ключ текста осмотра в каталоге правки игры: вещь дома и место мира — «look:<id>»
-            exports_172("lookKey", lookKey = id => (id ? 'look:' + id : null));
+            exports_176("lookKey", lookKey = id => (id ? 'look:' + id : null));
         }
     };
 });
-System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/sprites/locations/canon", "src/render/breath", "proto3d/shell"], function (exports_173, context_173) {
+System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/sprites/locations/canon", "src/render/breath", "proto3d/shell"], function (exports_177, context_177) {
     "use strict";
-    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_9, models_js_10, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, canon_js_5, breath_js_7, shell_js_1, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, figMesh, floors, pix, keys, stick, lookTouch, capTimer, ACT, lightBuf, lightK, EMPTY, HOOKS, dbgOn;
-    var __moduleName = context_173 && context_173.id;
+    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_13, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, canon_js_5, breath_js_7, shell_js_1, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, figMesh, floors, pix, keys, stick, lookTouch, capTimer, ACT, lightBuf, lightK, EMPTY, HOOKS, dbgOn;
+    var __moduleName = context_177 && context_177.id;
     function sceneOf(key) {
         if (SCENES[key])
             return SCENES[key];
@@ -72042,7 +73855,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         if (!l || !Number.isFinite(l.x))
             return null;
         if (at) {
-            const row = [...TOWN_BUILDS, ...models_js_10.BUILDS].find(b => b[0] === l.id), k = row ? row[2] : 1, sh = row ? row[3] : [0, 0], cl = row && row[5] ? row[5] : [-l.w / 2, l.w / 2, -l.h * 0.3, 0];
+            const row = [...TOWN_BUILDS, ...models_js_11.BUILDS].find(b => b[0] === l.id), k = row ? row[2] : 1, sh = row ? row[3] : [0, 0], cl = row && row[5] ? row[5] : [-l.w / 2, l.w / 2, -l.h * 0.3, 0];
             const vw = row && row[6] && row[6].view; // строка таблицы может сама сказать, откуда смотреть: [далеко, вверх]
             const far = vw ? vw[0] : Math.max(74, (cl[1] - cl[0]) * k * 0.6);
             let sx = far * 0.28, sy = (vw ? 0 : Math.max(0, cl[3]) * k) / terrain_js_2.ZS + far / terrain_js_2.ZS, pitch = vw ? vw[1] : 3;
@@ -72051,7 +73864,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             const TW = W.D.TOWN, gx = l.x + l.w / 2 + sh[0], gy = l.y + l.h + sh[1];
             let face = null;
             if (!row && !(gx > TW.x0 && gx < TW.x1 && gy > TW.y0 && gy < TW.y1)) {
-                const a = Math.atan2((TW.x0 + TW.x1) / 2 - gx, ((TW.y0 + TW.y1) / 2 - gy) * terrain_js_2.ZS), fx = Math.sin(a), fz = Math.cos(a), big = l.archDraw ? models_js_10.BUILD_K : 1;
+                const a = Math.atan2((TW.x0 + TW.x1) / 2 - gx, ((TW.y0 + TW.y1) / 2 - gy) * terrain_js_2.ZS), fx = Math.sin(a), fz = Math.cos(a), big = l.archDraw ? models_js_11.BUILD_K : 1;
                 const ring = l.archDraw && ARCHVOL ? W.D.ringAt(gx, gy) : 0, plans = ring >= 1 && ring <= ARCHVOL ? W.archPlans(l) : [];
                 const dep = (plans.length ? archvol_js_1.archDepth(plans) : clamp(Math.min(l.w, l.h) * 0.32, 2, 26)) * big, d = Math.max(96, l.w * big * 0.85 + l.h * big * 0.35);
                 face = [fx * dep / 2, (-dep / 2 + fz * dep / 2) / terrain_js_2.ZS];
@@ -72258,7 +74071,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         }
         const byId = id => cards.find(c => c.thing.id === id);
         // ── объёмы: что есть в этом месте, собирается; его карточка в объёмном виде прячется ──
-        const hidden = new Set(), statics = new mesh_js_9.Mesh();
+        const hidden = new Set(), statics = new mesh_js_13.Mesh();
         const at = (gx, gy) => [gx - CX, groundY(gx, gy), (gy - CY) * terrain_js_2.ZS];
         const place = (gx, gy, fn, k = 1) => { const p = at(gx, gy); statics.push().move(p[0], p[1], p[2]); if (k !== 1)
             statics.scale(k); fn(statics, p); statics.pop(); };
@@ -72277,15 +74090,15 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         if (cf) {
             const fcx = CF.x + canon_js_5.FIRE_PARTS.FX, fcy = CF.y + canon_js_5.FIRE_PARTS.FY, base = at(fcx, fcy);
             const g = (x, z) => groundY(fcx + x, fcy + z / terrain_js_2.ZS) - base[1];
-            place(fcx, fcy, m => models_js_10.fireStatic(m, g));
+            place(fcx, fcy, m => models_js_11.fireStatic(m, g));
             hidden.add(cf);
             blockers.push({ x: fcx, y: fcy, r: 20 });
-            live = { fire: base, core: new mesh_js_9.Mesh(), hull: new mesh_js_9.Mesh(), wm: new mesh_js_9.Mesh(), w: null, sim: models_js_10.makeWSim(), mem: {} };
+            live = { fire: base, core: new mesh_js_13.Mesh(), hull: new mesh_js_13.Mesh(), wm: new mesh_js_13.Mesh(), w: null, sim: models_js_11.makeWSim(), mem: {} };
             live.light = { X: base[0], Y: base[1] + 9, Z: base[2], r: 215, k: 1.25, warm: true, breath: 0.26, ph: 0, flicker: 0.1, fire: true };
             lights.push(live.light);
             const lg = loc('firelog'), lc = byId('firelog');
             if (lg && lc) {
-                place(lg.x + 15, lg.y + lg.h - 2, m => models_js_10.buildLog(m));
+                place(lg.x + 15, lg.y + lg.h - 2, m => models_js_11.buildLog(m));
                 hidden.add(lc);
             }
         }
@@ -72300,7 +74113,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 live.yaw = W_YAW;
                 const bp = at(jh.x + 12 + seat.pile[0], jh.y + 46 + seat.pile[1] / terrain_js_2.ZS);
                 statics.push().move(bp[0], bp[1], bp[2]).rotY(W_YAW + seat.turn);
-                models_js_10.buildBonePile(statics);
+                models_js_11.buildBonePile(statics);
                 statics.pop();
             }
             if (jc)
@@ -72317,7 +74130,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         // в мерах формы от её начала либо undefined — «тут пола нет»), в пределах floorBox (по умолчанию — поляна).
         // Сборщику вторым доводом идёт g(x, z) — высота земли под точкой формы, в её мерах, от её начала
         const holes = { ellipses: [], polys: [] };
-        for (const [id, fn, k, [dx, dy], rects, clear, o = {}] of [...models_js_10.BUILDS, ...TOWN_BUILDS]) {
+        for (const [id, fn, k, [dx, dy], rects, clear, o = {}] of [...models_js_11.BUILDS, ...TOWN_BUILDS]) {
             const l = loc(id);
             if (!l || !Number.isFinite(l.x))
                 continue;
@@ -72440,7 +74253,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             if (!F && l.npc === 'jester') {
                 // W у огня края — та же фигура со своими цепочками; тело стоит, голова прямо
                 // за городком — лицом к городку (как все вещи там), вполоборота к своему костру (он от него к западу)
-                const p = at(l.x + 12, l.y + 46), sim = models_js_10.makeWSim(), a0 = faceOf(l.x + 12, l.y + 46), mem = {};
+                const p = at(l.x + 12, l.y + 46), sim = models_js_11.makeWSim(), a0 = faceOf(l.x + 12, l.y + 46), mem = {};
                 let da = -Math.PI / 2 - a0;
                 da = Math.atan2(Math.sin(da), Math.cos(da));
                 // его костёр поменьше — слева от него (в игре он на том же рисунке, что и W: вместе с карточкой он бы пропал)
@@ -72451,17 +74264,17 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 {
                     const bp = at(l.x + 12 + seat.pile[0], l.y + 46 + seat.pile[1] / terrain_js_2.ZS);
                     statics.push().move(bp[0], bp[1], bp[2]).rotY(wyaw + seat.turn);
-                    models_js_10.buildBonePile(statics);
+                    models_js_11.buildBonePile(statics);
                     statics.pop();
                 }
                 figs.push({ p, yaw: 0, l, mem, build: (m, tk, _l, E) => {
-                        models_js_10.jugDrive(sim.jug, mem, t => life_js_2.wMode(t, E.time === 'ночь', 0.37), tk);
-                        const yaw = wyaw + seat.turn * models_js_10.sitOf(sim.jug);
+                        models_js_11.jugDrive(sim.jug, mem, t => life_js_2.wMode(t, E.time === 'ночь', 0.37), tk);
+                        const yaw = wyaw + seat.turn * models_js_11.sitOf(sim.jug);
                         const head = life_js_2.turnTo(mem, 'head', wHeadWant(sim.jug, yaw, Math.atan2(fp[0] - p[0], fp[2] - p[2]), null), tk, 0.015);
                         fl.boost = tossFlare(sim.jug, tk);
                         m.push().rotY(yaw);
-                        models_js_10.stepWSim(sim, tk, head);
-                        models_js_10.buildW(m, tk, head, sim);
+                        models_js_11.stepWSim(sim, tk, head);
+                        models_js_11.buildW(m, tk, head, sim);
                         m.pop();
                     } });
                 hidden.add(c);
@@ -72470,14 +74283,14 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     who = [p[0], p[2]];
                 if (T.look)
                     targets.push({ id: T.id || null, X: p[0], Y: p[1] + 30, Z: p[2], name: '', look: T.look, r: 34 });
-                figs.push({ p: fp, yaw: 0, l, build: (m, tk) => models_js_10.buildSmallFire(m, tk) });
+                figs.push({ p: fp, yaw: 0, l, build: (m, tk) => models_js_11.buildSmallFire(m, tk) });
                 blockers.push({ x: l.x - 16, y: l.y + 46, r: 7 });
                 lights.push(fl);
                 continue;
             }
             if (!F)
                 continue; // житель общего кроя — ниже, когда встанут выросшие постройки
-            const g0 = F.at(l), sh = models_js_10.SHIFT[T.id] || [0, 0], gx = g0[0] + sh[0], gy = g0[1] + sh[1], p = at(gx, gy);
+            const g0 = F.at(l), sh = models_js_11.SHIFT[T.id] || [0, 0], gx = g0[0] + sh[0], gy = g0[1] + sh[1], p = at(gx, gy);
             const fig = { p, yaw: F.yaw, l, mem: {}, build: F.build };
             figs.push(fig);
             hidden.add(c);
@@ -72497,7 +74310,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         }
         // деревья — формами по породам игры (trees.js): ближние подробно, дальний круг — проще и без мелочи
         {
-            const tm = new mesh_js_9.Mesh(), nb = [L0.x0 - 200, L0.y0 - 300, L0.x1 + 200, L0.y1 + 200];
+            const tm = new mesh_js_13.Mesh(), nb = [L0.x0 - 200, L0.y0 - 300, L0.x1 + 200, L0.y1 + 200];
             let nNear = 0, nFar = 0;
             for (const c of cards) {
                 const tr = c.thing.kind === 'дерево' ? c.thing.tree : null;
@@ -72586,7 +74399,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             const T = c.thing;
             if (T.kind !== 'место' || hidden.has(c) || (T.loc && T.loc.npc))
                 continue;
-            const want = T.arch ? models_js_10.BUILD_K : (models_js_10.GROW[T.id] || 1), sh = models_js_10.SHIFT[T.id] || [0, 0];
+            const want = T.arch ? models_js_11.BUILD_K : (models_js_11.GROW[T.id] || 1), sh = models_js_11.SHIFT[T.id] || [0, 0];
             if (sh[0] || sh[1]) {
                 c.X += sh[0];
                 c.Z += sh[1] * terrain_js_2.ZS;
@@ -72645,7 +74458,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             }
         }
         for (const c of cards) {
-            const sh = models_js_10.SHIFT[c.thing.id];
+            const sh = models_js_11.SHIFT[c.thing.id];
             if (sh && c.thing.loc && c.thing.loc.npc) {
                 c.X += sh[0];
                 c.Z += sh[1] * terrain_js_2.ZS;
@@ -72868,18 +74681,18 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
     // w и fire — места в сцене, yaw0 — как он стоит. Садится так, чтобы огонь был чуть справа от лица (SIT.FACE)
     function wSeat(w, fire, yaw0) {
         const aF = Math.atan2(fire[0] - w[0], fire[2] - w[2]);
-        let turn = aF + models_js_10.SIT.FACE - yaw0;
+        let turn = aF + models_js_11.SIT.FACE - yaw0;
         turn = Math.atan2(Math.sin(turn), Math.cos(turn));
         const y = yaw0 + turn, c = Math.cos(y), sn = Math.sin(y), dx = fire[0] - w[0], dz = fire[2] - w[2];
-        return { turn, fire: [dx * c - dz * sn, fire[1] - w[1], dx * sn + dz * c], pile: [models_js_10.SIT.PILE[0] * c + models_js_10.SIT.PILE[2] * sn, -models_js_10.SIT.PILE[0] * sn + models_js_10.SIT.PILE[2] * c] }; // кости — сдвиг на карте (x, z)
+        return { turn, fire: [dx * c - dz * sn, fire[1] - w[1], dx * sn + dz * c], pile: [models_js_11.SIT.PILE[0] * c + models_js_11.SIT.PILE[2] * sn, -models_js_11.SIT.PILE[0] * sn + models_js_11.SIT.PILE[2] * c] }; // кости — сдвиг на карте (x, z)
     }
     // куда W поворачивает голову (в осях тела, не дальше 0,7): у огня — к огню, с ножом — к ножу, иначе — к идущему, если он близко
     function wHeadWant(J, yaw, aFire, aWalker) {
         let a = 0;
-        if (models_js_10.sitOf(J) > 0.5)
+        if (models_js_11.sitOf(J) > 0.5)
             a = aFire - yaw;
-        else if (models_js_10.balOf(J) > 0.5)
-            a = Math.atan2(models_js_10.BAL.HOME[0], models_js_10.BAL.HOME[2]) * 0.6;
+        else if (models_js_11.balOf(J) > 0.5)
+            a = Math.atan2(models_js_11.BAL.HOME[0], models_js_11.BAL.HOME[2]) * 0.6;
         else if (aWalker !== null)
             a = aWalker - yaw;
         else
@@ -72890,7 +74703,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
     function tossFlare(J, tk) {
         if (J.tossAt === null || J.tossAt === undefined)
             return 1;
-        const u = tk - (J.tossAt + models_js_10.SIT.TOSS_REL + models_js_10.SIT.TOSS_FLY);
+        const u = tk - (J.tossAt + models_js_11.SIT.TOSS_REL + models_js_11.SIT.TOSS_FLY);
         return u >= 0 && u < 90 ? 1 + 0.22 * (1 - u / 90) * Math.min(1, u / 6) : 1;
     }
     // ── свет суток: направление — по тени игры (world/sky.js shadowAt): тень на карте ложится туда же и той же длины ──
@@ -73058,8 +74871,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         // Занят он по своему ритму (life.js wMode): каскад, нож на пальце, у огня; от того, рядом ли странник, это не зависит
         if (live && live.w) {
             const ex = S.x - CX, ez = (S.y - CY) * terrain_js_2.ZS, tkN = TK !== null ? TK : S.t * 60, first = live.mem.tkJ === undefined, night = skyLight().time === 'ночь', J = live.sim.jug;
-            models_js_10.jugDrive(J, live.mem, t => life_js_2.wMode(t, night), tkN);
-            live.yaw = W_YAW + live.turn * models_js_10.sitOf(J); // садясь, поворачивается к огню
+            models_js_11.jugDrive(J, live.mem, t => life_js_2.wMode(t, night), tkN);
+            live.yaw = W_YAW + live.turn * models_js_11.sitOf(J); // садясь, поворачивается к огню
             const near = Math.hypot(ex - live.w[0], ez - live.w[2]) < 420 ? Math.atan2(ex - live.w[0], ez - live.w[2]) : null;
             const want = wHeadWant(J, live.yaw, Math.atan2(live.fire[0] - live.w[0], live.fire[2] - live.w[2]), near);
             S.wHead = first ? want : S.wHead + clamp(want - S.wHead, -0.9 * dt, 0.9 * dt);
@@ -73327,10 +75140,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 const f = live.fire;
                 live.core.clear().move(f[0], f[1], f[2]);
                 live.hull.clear().move(f[0], f[1], f[2]);
-                models_js_10.fireLive(live.core, live.hull, tk, [eye[0] - f[0], eye[1] - f[1], eye[2] - f[2]]);
+                models_js_11.fireLive(live.core, live.hull, tk, [eye[0] - f[0], eye[1] - f[1], eye[2] - f[2]]);
                 R.setModel('fire-core', live.core.out(), { dynamic: true, shadow: false });
                 R.setModel('fire-hull', live.hull.out(), { dynamic: true, cull: 'front', shadow: false });
-                const sp4 = models_js_10.fireSparks(tk);
+                const sp4 = models_js_11.fireSparks(tk);
                 for (let k = 0; k < sp4.length; k += 4) {
                     sp4[k] += f[0];
                     sp4[k + 1] += f[1];
@@ -73338,9 +75151,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 }
                 R.setSparks(new Float32Array(sp4));
                 if (live.w) {
-                    models_js_10.stepWSim(live.sim, tk, S.wHead); // что на W висит — докачивается до этого шага (phys.js)
+                    models_js_11.stepWSim(live.sim, tk, S.wHead); // что на W висит — докачивается до этого шага (phys.js)
                     live.wm.clear().move(live.w[0], live.w[1], live.w[2]).rotY(live.yaw);
-                    models_js_10.buildW(live.wm, tk, S.wHead, live.sim);
+                    models_js_11.buildW(live.wm, tk, S.wHead, live.sim);
                     R.setModel('w', live.wm.out(), { dynamic: true });
                 }
             }
@@ -73497,11 +75310,11 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             function (noise_js_1_1) {
                 noise_js_1 = noise_js_1_1;
             },
-            function (mesh_js_9_1) {
-                mesh_js_9 = mesh_js_9_1;
+            function (mesh_js_13_1) {
+                mesh_js_13 = mesh_js_13_1;
             },
-            function (models_js_10_1) {
-                models_js_10 = models_js_10_1;
+            function (models_js_11_1) {
+                models_js_11 = models_js_11_1;
             },
             function (figures_js_2_1) {
                 figures_js_2 = figures_js_2_1;
@@ -73526,6 +75339,18 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             },
             function (townroad_b_js_1_1) {
                 townroad_b_js_1 = townroad_b_js_1_1;
+            },
+            function (field_js_1_1) {
+                field_js_1 = field_js_1_1;
+            },
+            function (field2_js_1_1) {
+                field2_js_1 = field2_js_1_1;
+            },
+            function (field3_js_1_1) {
+                field3_js_1 = field3_js_1_1;
+            },
+            function (field4_js_1_1) {
+                field4_js_1 = field4_js_1_1;
             },
             function (flyover_js_1_1) {
                 flyover_js_1 = flyover_js_1_1;
@@ -73553,7 +75378,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             }
         ],
         execute: function () {
-            TOWN_BUILDS = [...town_js_9.TOWN_BUILDS, ...townfar_js_3.FAR_BUILDS, ...townroad_a_js_1.ROAD_A, ...townroad_b_js_1.ROAD_B]; // места городка, вставшие формой: ближний круг, дальний круг и земля, трасса на востоке
+            TOWN_BUILDS = [...town_js_9.TOWN_BUILDS, ...townfar_js_3.FAR_BUILDS, ...townroad_a_js_1.ROAD_A, ...townroad_b_js_1.ROAD_B, ...field_js_1.FIELD_BUILDS, ...field2_js_1.FIELD2_BUILDS, ...field3_js_1.FIELD3_BUILDS, ...field4_js_1.FIELD4_BUILDS]; // места городка, вставшие формой: ближний круг, дальний круг и земля, трасса на востоке, вещи колец
             $ = id => document.getElementById(id);
             Q = (() => { try {
                 return new URLSearchParams(location.search);
@@ -73587,7 +75412,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             GALES = [['ветер как есть', 'clear', 0], ['ветер сильный', 'toxicRain', 0.5], ['буря', 'sandstorm', 0.9]];
             W_YAW = -0.32; // W стоит вполоборота к огню
             SLAB = { ar_3: 34, graffiti: 4, posterwall: 5, banner: 3 }; // толщина выдавленного рисунка, где она известна (транспарант — полотно)
-            FORM_IDS = new Set([...models_js_10.BUILDS, ...TOWN_BUILDS].map(b => b[0]));
+            FORM_IDS = new Set([...models_js_11.BUILDS, ...TOWN_BUILDS].map(b => b[0]));
             // ── места пробы ──
             loc = id => W.locations.find(l => l.id === id);
             SP = W.D.trailPoint('south', 0); // где южная тропа выходит из городка (проход в вале)
@@ -73648,7 +75473,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             who = null; // где в сцене встал тот, к кому пришли (сцена «житель»): к нему встаём лицом
             windTk = -1; // до какого шага мира ветер игры уже досчитан
             solidLocs = W.locations; // чьи плоские рамки из игры ещё держат идущего: у мест, вставших формой, держат упоры формы
-            figMesh = new mesh_js_9.Mesh();
+            figMesh = new mesh_js_13.Mesh();
             // пол под ногами: у места, вставшего формой со своим полом (чаша кратера, ступени крипты, дно русла), — пол формы;
             // иначе — земля. Вещи по-прежнему ставятся на землю (groundY): пол — только для идущего
             floors = [];
@@ -73682,7 +75507,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 fine() { S.fine = !S.fine; resize(); caption(); },
                 gale() { S.gale = (S.gale + 1) % GALES.length; caption(); },
             };
-            lightBuf = new Float32Array(32), lightK = new Float32Array(8), EMPTY = new mesh_js_9.Mesh().out();
+            lightBuf = new Float32Array(32), lightK = new Float32Array(8), EMPTY = new mesh_js_13.Mesh().out();
             HOOKS = {
                 W,
                 ready: () => worldUp && !S.busy,
