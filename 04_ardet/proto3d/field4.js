@@ -378,6 +378,53 @@ export function buildFire(m, g, opt) {
   return m;
 }
 
+// ── БРЕВНО У КОСТРА: лежит комлем к огню, кора стёрта сверху ──
+export function buildFirelog(m) {
+  const L = 56, R0 = 5, R1 = 7;
+  const N = 8;
+  const prof = [];
+  for (let i = 0; i <= 20; i++) {
+    const t = i / 20;
+    const r = R0 + (R1 - R0) * t;
+    prof.push([r, -L / 2 + L * t]);
+  }
+  m.push();
+  m.rotX(Math.PI / 2);
+  m.rotY(Math.PI / 2);
+  m.ink(WOOD);
+  m.lathe(prof, N, { cap: 'ud', smooth: true });
+  m.pop();
+
+  // стёртая кора сверху — светлая полоса
+  const sid = m.id();
+  m.ink(BONE_D);
+  for (let i = 0; i < 6; i++) {
+    const lx = -L / 2 + 6 + i * 7;
+    m.box(lx, R0 + 1.5, -2, lx + 5, R0 + 2.8, 2, { id: sid });
+  }
+
+  // спил — годовые кольца
+  m.ink(T(0.3));
+  m.box(-L / 2 - 0.5, -R0, -R0, -L / 2, R0, R0, {});
+
+  // комель — кромка пеплом
+  m.ink(ASH);
+  m.box(L / 2, -R1, -R1, L / 2 + 0.5, R1, R1, {});
+
+  // трещины коры
+  const cid = m.id();
+  m.ink(NIGHT);
+  for (let i = 0; i < 5; i++) {
+    const cx = -L / 2 + 5 + hh(i, 77, 3) * (L - 10);
+    const ca = hh(i, 78, 3) * TAU;
+    const cr = R0 + (R1 - R0) * ((cx + L / 2) / L) - 0.5;
+    m.box(cx - 0.3, cr * Math.sin(ca) - 0.5, cr * Math.cos(ca) - 0.3,
+          cx + 0.3, cr * Math.sin(ca) + 1.5, cr * Math.cos(ca) + 0.3, { id: cid });
+  }
+
+  return m;
+}
+
 export const FIELD4_BUILDS = [
   ['lake', buildLake, 1, [0, 0], [[-190, 190, -120, 120]], [-192, 192, -122, 122]],
   ['nocturnal', buildNocturnal, 1, [0, 0], [[-124, 124, -124, 124]], [-126, 126, -126, 126]],
@@ -388,4 +435,5 @@ export const FIELD4_BUILDS = [
   ['pit', buildPit, 1, [0, 0], [[-72, 72, -52, 52]], [-74, 74, -54, 54]],
   ['fire_sf', buildFire, 1, [0, 0], [[-48, 48, -38, 38]], [-50, 50, -40, 40]],
   ['fire_la', buildFire, 1, [0, 0], [[-48, 48, -38, 38]], [-50, 50, -40, 40]],
+  ['firelog', buildFirelog, 1, [0, 0], [[-30, 30, -8, 8]], [-32, 32, -10, 10]],
 ];
