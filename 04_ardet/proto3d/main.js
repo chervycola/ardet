@@ -37,8 +37,9 @@ import { ROAD_A } from './townroad_a.js';
 import { ROAD_B, OV_JOIN } from './townroad_b.js';
 import { FIELD_BUILDS } from './field.js';
 import { FIELD2_BUILDS } from './field2.js';
+import { FIELD3_BUILDS } from './field3.js';
 import { buildFlyover, flyoverPlan, flyAt } from './flyover.js';
-const TOWN_BUILDS = [...TOWN_NEAR, ...FAR_BUILDS, ...ROAD_A, ...ROAD_B, ...FIELD_BUILDS, ...FIELD2_BUILDS];   // места городка, вставшие формой: ближний круг, дальний круг и земля, трасса на востоке, вещи колец
+const TOWN_BUILDS = [...TOWN_NEAR, ...FAR_BUILDS, ...ROAD_A, ...ROAD_B, ...FIELD_BUILDS, ...FIELD2_BUILDS, ...FIELD3_BUILDS];   // места городка, вставшие формой: ближний круг, дальний круг и земля, трасса на востоке, вещи колец
 import { buildTrain, buildSteam, buildMachinist, trainPoint, TRAIN_K, TRAIN_CAB, TRAIN_STACK, TRAIN_FEET, buildDumpster, buildDumpsterLive, stepDemon, DUMP_FEET } from './wrecks.js';
 import { timeOf, condOf, folkLife, easeTo, turnTo, workPhase, wMode, demonWind, clockStep, daylightOf, lampGain } from './life.js';
 import { createRenderer, shadowMatrices, V3 } from './render.js';
