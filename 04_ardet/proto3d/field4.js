@@ -10,6 +10,7 @@ const TAU = Math.PI * 2;
 const BONE = { tone: 0.95, code: 0, emis: 0 }, BONE_D = { tone: 0.72, code: 0, emis: 0 };
 const ASH = { tone: 0.5, code: 0, emis: 0 };
 const NIGHT = { tone: 0.04, code: 0, emis: 0 }, DARK = { tone: 0.12, code: 0, emis: 0 };
+const WA = (tone, more) => ({ tone, code: C.WATER, emis: 0, ...more });
 const CANDLE = { tone: 1, code: C.CANDLE, emis: 0 };
 const WOOD = { tone: 0.2, code: 0, emis: 0 }, STONE = { tone: 0.36, code: 0, emis: 0 };
 const SOOT = { tone: 0.09, code: 0, emis: 0 };
@@ -150,7 +151,7 @@ export function buildBasement(m) {
     [X - WT - 1, -12 + WATER, -Z + WT + 1],
     [X - WT - 1, -12 + WATER, -WT - 1],
     [-X + WT + 1, -12 + WATER, -WT - 1],
-    T(0.06, { id: wid })
+    WA(0.06, { id: wid })
   );
   // лестница вниз: ступени от проёма
   for (let s = 0; s < 6; s++) {

@@ -13,7 +13,7 @@ import { STONE, MOSS, RUST, SHADE, ball, courses, arc } from './town.js';
 
 const TAU = Math.PI * 2;
 // грань-земля: растром, как земля пробы (mesh.js: C.GROUND); номер 0 — без контура на стыке с землёй
-const G = (tone, more) => ({ tone, code: C.GROUND, emis: 0, ...more }), LINE = { tone: 1, code: C.BONE, emis: 0 };
+const G = (tone, more) => ({ tone, code: C.GROUND, emis: 0, ...more }), WA = (tone, more) => ({ tone, code: C.WATER, emis: 0, ...more }), LINE = { tone: 1, code: C.BONE, emis: 0 };
 const lerp = (a, b, t) => a + (b - a) * t, sm = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 // нормаль грани (по Ньюэллу, без длины) и её середина
 const nrm = pts => { let nx = 0, ny = 0, nz = 0; for (let k = 0; k < pts.length; k++) { const u = pts[k], v = pts[(k + 1) % pts.length]; nx += (u[1] - v[1]) * (u[2] + v[2]); ny += (u[2] - v[2]) * (u[0] + v[0]); nz += (u[0] - v[0]) * (u[1] + v[1]); } return [nx, ny, nz]; };
@@ -142,7 +142,7 @@ export function buildLake(m, g) {
   const t0 = g.tone ?? 0.27;
   band(m, S, H, G(t0, { id: 0 })); band(m, H, M, k => G(t0 - 0.03 + (hh(k >> 1, 3, 191) - 0.5) * 0.05, { id: 0 })); band(m, M, W1, k => G(t0 - 0.1 + (hh(k, 5, 193) < 0.3 ? 0.05 : 0), { id: mud }));   // берег: к воде — сырой ил
   band(m, W1, W0, k => (hh(k >> 1, 1, 197) < 0.7 ? G(0.7, { id: mud }) : G(t0 - 0.1, { id: mud })));     // корка у воды — белёсая, с прорехами
-  band(m, W0, W2, k => G(hh(k >> 1, 2, 196) < 0.25 ? 0.16 : 0.13, { id: wat })); band(m, W2, W3, G(0.08, { id: wat })); face(m, W3, G(0.05, { id: wat }));   // у берега светлее, глубь темна
+  band(m, W0, W2, k => WA(hh(k >> 1, 2, 196) < 0.25 ? 0.16 : 0.13, { id: wat })); band(m, W2, W3, WA(0.08, { id: wat })); face(m, W3, WA(0.05, { id: wat }));   // у берега светлее, глубь темна
   const inE = (x, z) => { const a = Math.atan2(z - LK.CZ, x - LK.CX); return Math.hypot((x - LK.CX) / LK.RX, (z - LK.CZ) / LK.RZ) / lkK(a); };
   { const id = m.id(); for (let k = 0; k < 13; k++) { const x = LK.CX - 34 + hh(k, 1, 194) * 56, z = LK.CZ - 19 + k * 3.1, L = 7 + hh(k, 2, 194) * 9; if (inE(x, z) < 0.78 && inE(x + L, z) < 0.78) m.box(x, wl + 0.02, z - 0.12, x + L, wl + 0.05, z + 0.12, { ...LINE, id: wat }); } }   // блики — строками, длинно: гладь не рябит
   { const id = m.id(); for (let k = 0; k < 26; k++) { const [x, z] = lkP(hh(k, 3, 199) * TAU, 0.86 + hh(k, 4, 201) * 0.08); m.box(x - 0.6, wl + 0.02, z - 0.3, x + 0.6, wl + 0.05, z + 0.3, G(0.5, { id: wat })); } }   // пена у берега — тусклыми клочьями

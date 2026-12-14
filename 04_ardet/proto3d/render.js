@@ -379,9 +379,10 @@ void main() {
     return;
   }
   float ndl = max(dot(n, uSunDir), 0.0);
-  if (code > 0.02 && code < 0.1) {                                  // грань-земля: свет и растр — как у земли пробы
+  if (code > 0.02 && code < 0.1) {                                  // грань-земля: свет и растр — как у земли пробы; вода (0.03) помечается отдельно для отражений
     // + свой свет: пар и дыхание видны и в темноте; у светящейся грани-земли контура нет — пар тает, а не остаётся рамкой
-    o = vec4(curve(vAtt.x * (uAmb + uSun * sunOn(ndl) * shadowAt(vW + n * 0.8) + pointLights(vW)) + vAtt.w), 0.0, id, vAtt.w > 0.001 ? 0.0 : 1.0);
+    float gc = code < 0.04 ? 0.03 : 0.0;
+    o = vec4(curve(vAtt.x * (uAmb + uSun * sunOn(ndl) * shadowAt(vW + n * 0.8) + pointLights(vW)) + vAtt.w), gc, id, vAtt.w > 0.001 ? 0.0 : 1.0);
     return;
   }
   // выдержка по ровной земле делает стену в полдень почти чёрной: стене — среднее между ней и прямым счётом
@@ -493,6 +494,7 @@ void main() {
 
   float lum = s.r, code = s.g;
   bool sky = d >= 1.0;
+  bool isWater = !sky && code > 0.01 && code < 0.05;
   if (sky) {
     code = 0.0;
     float el = dir.y;
@@ -547,6 +549,25 @@ void main() {
         }
       }
     }
+  }
+
+  // вода: тёмная гладь с отражением неба и рябью; code=0.03 — помечено MODEL_FS
+  if (!sky && code > 0.02 && code < 0.04) {
+    float el = reflect(dir, vec3(0.0, 1.0, 0.0)).y;
+    float skyRef = uHaze * max(0.0, 1.0 - el * 3.0);
+    float ripple = sin(gl_FragCoord.x * 0.13 + uTick * 0.9) * sin(gl_FragCoord.y * 0.09 + uTick * 0.7);
+    lum = lum * 0.4 + skyRef * 0.25 + ripple * 0.03;
+    code = 0.0;
+  }
+  // отражение неба в воде: зеркало от направления взгляда, размыто зерном; Френель — на скользящем угле больше
+  if (isWater) {
+    vec3 rDir = vec3(dir.x, abs(dir.y), dir.z);
+    float rEl = rDir.y;
+    float rBand = max(0.0, 1.0 - rEl * 3.5);
+    float skyRef = uHaze * rBand * rBand;
+    float fresnel = pow(1.0 - clamp(abs(dir.y), 0.0, 1.0), 3.0);
+    float n2 = hash(gl_FragCoord.xy * 0.37 + uTick * 0.19) * 0.12;
+    lum = mix(lum, clamp(skyRef + n2, 0.0, 1.0), 0.35 + 0.45 * fresnel);
   }
 
   vec3 col;

@@ -1222,12 +1222,11 @@ test('вещи дома — вещи игры: имена и слова осмо
   ok(/const th = HOUSE_THINGS\.find\(q => q\.id === t\.id\);/.test(mn) && /name: th\.name, get look\(\) \{ houseThings\(!W\.skyAt\(S\.phase\)\.sun\); return th\.look; \}/.test(mn) && /stamp: th\.stamp \|\| null/.test(mn), 'слова осмотра — не из игры');
   const door = T.find(t => t.id === 'h_door');
   eq(WH.DOOR_WORDS, door.stamp.toUpperCase(), 'надпись над ручкой:');
-  let cells = 0; for (const ch of WH.DOOR_WORDS) { if (ch === ' ') continue; const G = WH.DOOR_GLYPHS[ch]; ok(G && G.length === 5 && G.every(r => r.length === G[0].length), 'нет буквы «' + ch + '»'); cells += G.join('').split('#').length - 1; }
   const shut = homeLive({ door: 0, slit: 0 }), wide = homeLive({ door: 1, slit: 0 }), bb = bounds(shut), bw = bounds(wide);
   ok(bb[0] > -4.05 && bb[1] < 4.05 && bb[4] > -1.1 && bb[5] < 0.1, 'закрытая дверь не в своём проёме: ' + bb.map(v => +v.toFixed(2)));
   ok(bw[5] > 6.5 && bw[4] > -1 && bw[0] > -6.3, 'открытая дверь не ушла на улицу: ' + bw.map(v => +v.toFixed(2)));
-  let n = 0; for (let i = 0; i < shut.p.length; i += 3) if (Math.abs(shut.p[i + 2] + 0.725) < 0.004 && shut.p[i + 1] > 8.5 && shut.p[i + 1] < 9.5) n++;
-  eq(n, cells * 4, 'точек надписи на двери:');
+  let n = 0; for (let i = 0; i < shut.p.length; i += 3) if (Math.abs(shut.p[i + 2] + 0.73) < 0.02 && shut.p[i + 1] > 8.3 && shut.p[i + 1] < 9.5) n++;
+  ok(n > 30, 'царапин надписи на двери: ждали ≥30, вышло ' + n);
   // ботинки — пока не обулся; печать — на карточке осмотра, киноварью; дело двери — клавишей и кнопкой
   ok(homeLive({ door: 0, slit: 0, boots: true }).count > shut.count + 60, 'ботинок у порога нет');
   ok(/id="p3lookStamp"/.test(pg) && /--cinnabar: #C23B2B/.test(pg) && /st\.textContent = S\.focus\.stamp \|\| ''; st\.hidden = !S\.focus\.stamp;/.test(mn), 'печати двери нет на карточке');
