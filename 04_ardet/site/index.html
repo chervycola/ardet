@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 517 914. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 517 914. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 518 323. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 518 323. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -161,7 +161,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='32a409f · 2026-12-14';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '32a409f · 2026-12-14');</script>
+<script>window.ARDET_BUILD='c9eb897 · 2026-12-14';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', 'c9eb897 · 2026-12-14');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -71782,6 +71782,7 @@ System.register("proto3d/render", [], function (exports_170, context_170) {
             gl.uniform1f(pp.u.uDisc, F.disc);
             gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0);
             gl.uniform1f(pp.u.uStars, F.stars);
+            gl.uniform1f(pp.u.uMoonPhase, F.moonPhase ?? 0);
             gl.uniform3fv(pp.u.uSunDir, F.sunDir);
             gl.uniform1i(pp.u.uMode, F.mode);
             gl.uniform1f(pp.u.uGrain, F.grain ?? 0);
@@ -72151,7 +72152,7 @@ void main() {
   // выдержка по ровной земле делает стену в полдень почти чёрной: стене — среднее между ней и прямым счётом
   float sw = mix(sunOn(ndl), min(ndl * 1.7, 2.2), 0.5);
   float l = uAmb + uSun * sw * shadowAt(vW + n * 0.7 + uSunDir * 0.5) + pointLightsN(vW, n);
-  l *= 0.7 + 0.3 * smoothstep(0.0, 5.0, vW.y);
+  l *= (0.7 + 0.3 * smoothstep(0.0, 5.0, vW.y)) * (0.75 + 0.25 * smoothstep(0.0, 1.5, vW.y));
   float lum = curve(vAtt.x * l + vAtt.w);
   bool red = code > 0.9;
   if (uHatch < 0.5) { o = vec4(lum, code, id, 1.0); return; }
@@ -72212,7 +72213,7 @@ uniform highp sampler2D uDepth;
 uniform sampler2D uNoise;
 uniform vec2 uRes, uTan;
 uniform mat3 uCamRot;
-uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uDisc, uEdges, uStars, uFireZ, uIdZ;
+uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uDisc, uEdges, uStars, uFireZ, uIdZ, uMoonPhase;
 uniform float uGrain, uVign, uTick;
 uniform vec4 uWake;                                          // пробуждение: веки (1 — закрыты), клетка ниже строки развёртки, клетка выше, строка (0…1 сверху)
 uniform vec3 uSunDir;
@@ -72256,15 +72257,20 @@ void main() {
   if (sky) {
     code = 0.0;
     float el = dir.y;
-    lum = uHaze * max(0.0, 1.0 - el * 9.0);
-    lum *= lum;
+    float hBand = max(0.0, 1.0 - el * 3.5);
+    lum = uHaze * hBand * hBand;
     if (el < 0.0) lum = uFogLum;
     // звёзды: по одной точке в клетке узора, не каждая клетка
     vec2 cell = floor(q.xy / 9.0);
     float h = hash(cell + q.z * 57.0);
     vec2 sp = cell * 9.0 + floor(vec2(hash(cell + 3.7), hash(cell + 9.1)) * 9.0);
     if (el > 0.02 && h < uStars && floor(q.xy) == sp) code = 0.4;
-    if (dot(dir, uSunDir) > uDisc) code = 0.4;
+    float moonDot = dot(dir, uSunDir);
+    if (moonDot > uDisc) {
+      if (uMoonPhase < 0.05) { code = 0.4; }
+      else { vec3 pd = normalize(cross(uSunDir, vec3(0.0, 1.0, 0.0)));
+        if (dot(dir, normalize(uSunDir + pd * uMoonPhase * 0.06)) <= uDisc) code = 0.4; }
+    }
     // край диска горит: там, где небо встречает дальнюю землю, — нитка сплошного тепла
     float db = texelFetch(uDepth, clamp(p - ivec2(0, 1), ivec2(0), mx), 0).r;
     if (db < 1.0 && uNear * uFar / (uFar - db * (uFar - uNear)) > uFireZ) code = 0.6;
@@ -74796,10 +74802,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             dir = render_js_1.V3.norm([Math.sin(S.yaw) * 0.8 - Math.cos(S.yaw) * 0.45, 0.75, -Math.cos(S.yaw) * 0.8 - Math.sin(S.yaw) * 0.45]);
         if (sk.sun) {
             const k = smooth(sk.sun.elev / 0.12);
-            return { dir, sun: 0.75 * k, amb: 0.30, night: false, moon: 0, day: 1, haze: 0.08 * (1 - k), fogLum: 0.55 * (1 - k) + 0.03 * k, fogD: 2200 + 2800 * k, stars: 0, disc: Math.cos(0.035), name: sk.name, time: life_js_2.timeOf(sk.sun.elev, sh.dx), az: sk.sun.az, el: sk.sun.elev };
+            return { dir, sun: 0.75 * k, amb: 0.30, night: false, moon: 0, day: 1, haze: 0.12 * (1 - k), fogLum: 0.55 * (1 - k) + 0.03 * k, fogD: 2200 + 2800 * k, stars: 0, disc: Math.cos(0.035), name: sk.name, time: life_js_2.timeOf(sk.sun.elev, sh.dx), az: sk.sun.az, el: sk.sun.elev };
         }
         const m = sk.moon; // 0 — ещё светло, 1 — ночь
-        return { dir, sun: 0.24 * m, amb: 0.30 - 0.19 * m, night: m > 0.5, moon: m, day: life_js_2.daylightOf(sk), haze: 0.08 * m, fogLum: 0.03, fogD: 2200 - 800 * m, stars: 0.16 * smooth((m - 0.4) / 0.6), disc: Math.cos(0.03), name: sk.name, time: 'ночь' };
+        return { dir, sun: 0.24 * m, amb: 0.30 - 0.19 * m, night: m > 0.5, moon: m, day: life_js_2.daylightOf(sk), haze: 0.12 * m, fogLum: 0.03, fogD: 2200 - 800 * m, stars: 0.16 * smooth((m - 0.4) / 0.6), disc: Math.cos(0.03), name: sk.name, time: 'ночь' };
     }
     // проснуться сразу (не в первый раз): муть и шатание сходят за полсекунды
     function wakeSkip() { if (S.wake && !S.wake.first)
@@ -75293,7 +75299,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             eye, right, up, fwd, tanX, tanY, near: NEAR, far: FAR,
             sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
             lights: lightBuf, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
-            haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, fireZ: 7000, idZ: 900, wake: wakeF,
+            haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, fireZ: 7000, idZ: 900, wake: wakeF,
             grain: 0.06, vign: 0.45, tick: tk,
             // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
             wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],

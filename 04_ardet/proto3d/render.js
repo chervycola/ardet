@@ -387,7 +387,7 @@ void main() {
   // выдержка по ровной земле делает стену в полдень почти чёрной: стене — среднее между ней и прямым счётом
   float sw = mix(sunOn(ndl), min(ndl * 1.7, 2.2), 0.5);
   float l = uAmb + uSun * sw * shadowAt(vW + n * 0.7 + uSunDir * 0.5) + pointLightsN(vW, n);
-  l *= 0.7 + 0.3 * smoothstep(0.0, 5.0, vW.y);
+  l *= (0.7 + 0.3 * smoothstep(0.0, 5.0, vW.y)) * (0.75 + 0.25 * smoothstep(0.0, 1.5, vW.y));
   float lum = curve(vAtt.x * l + vAtt.w);
   bool red = code > 0.9;
   if (uHatch < 0.5) { o = vec4(lum, code, id, 1.0); return; }
@@ -452,7 +452,7 @@ uniform highp sampler2D uDepth;
 uniform sampler2D uNoise;
 uniform vec2 uRes, uTan;
 uniform mat3 uCamRot;
-uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uDisc, uEdges, uStars, uFireZ, uIdZ;
+uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uDisc, uEdges, uStars, uFireZ, uIdZ, uMoonPhase;
 uniform float uGrain, uVign, uTick;
 uniform vec4 uWake;                                          // пробуждение: веки (1 — закрыты), клетка ниже строки развёртки, клетка выше, строка (0…1 сверху)
 uniform vec3 uSunDir;
@@ -496,15 +496,20 @@ void main() {
   if (sky) {
     code = 0.0;
     float el = dir.y;
-    lum = uHaze * max(0.0, 1.0 - el * 9.0);
-    lum *= lum;
+    float hBand = max(0.0, 1.0 - el * 3.5);
+    lum = uHaze * hBand * hBand;
     if (el < 0.0) lum = uFogLum;
     // звёзды: по одной точке в клетке узора, не каждая клетка
     vec2 cell = floor(q.xy / 9.0);
     float h = hash(cell + q.z * 57.0);
     vec2 sp = cell * 9.0 + floor(vec2(hash(cell + 3.7), hash(cell + 9.1)) * 9.0);
     if (el > 0.02 && h < uStars && floor(q.xy) == sp) code = 0.4;
-    if (dot(dir, uSunDir) > uDisc) code = 0.4;
+    float moonDot = dot(dir, uSunDir);
+    if (moonDot > uDisc) {
+      if (uMoonPhase < 0.05) { code = 0.4; }
+      else { vec3 pd = normalize(cross(uSunDir, vec3(0.0, 1.0, 0.0)));
+        if (dot(dir, normalize(uSunDir + pd * uMoonPhase * 0.06)) <= uDisc) code = 0.4; }
+    }
     // край диска горит: там, где небо встречает дальнюю землю, — нитка сплошного тепла
     float db = texelFetch(uDepth, clamp(p - ivec2(0, 1), ivec2(0), mx), 0).r;
     if (db < 1.0 && uNear * uFar / (uFar - db * (uFar - uNear)) > uFireZ) code = 0.6;
@@ -884,7 +889,7 @@ export function createRenderer(canvas) {
     gl.uniform1f(pp.u.uPat, (Math.PI / 4) * (R.h / 2) / F.tanY);
     gl.uniform1f(pp.u.uNight, F.night ? 1 : 0); gl.uniform1f(pp.u.uHaze, F.haze);
     gl.uniform1f(pp.u.uFogD, F.fogD); gl.uniform1f(pp.u.uFogLum, F.fogLum);
-    gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform1f(pp.u.uIdZ, F.idZ ?? 900); gl.uniform1f(pp.u.uDisc, F.disc); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars);
+    gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform1f(pp.u.uIdZ, F.idZ ?? 900); gl.uniform1f(pp.u.uDisc, F.disc); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars); gl.uniform1f(pp.u.uMoonPhase, F.moonPhase ?? 0);
     gl.uniform3fv(pp.u.uSunDir, F.sunDir);
     gl.uniform1i(pp.u.uMode, F.mode);
     gl.uniform1f(pp.u.uGrain, F.grain ?? 0); gl.uniform1f(pp.u.uVign, F.vign ?? 0); gl.uniform1f(pp.u.uTick, F.tick ?? 0);
