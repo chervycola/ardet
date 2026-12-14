@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 970 217. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 970 217. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 971 660. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 971 660. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -919,7 +919,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='fd5fccf · 2026-12-13';console.log('[оттиск]', 'fd5fccf · 2026-12-13');
+<script>window.ARDET_BUILD='32a409f · 2026-12-14';console.log('[оттиск]', '32a409f · 2026-12-14');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_MOBILE=1;window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -28703,6 +28703,19 @@ System.register("content/wasteland", [], function (exports_59, context_59) {
                 { side: 'west', depth: 0.42, along: 0.4, name: 'чемодан «Сад Эдема»', sprite: 'geck_case',
                     facade: `Чемоданчик-набор: «САД ЭДЕМА. ВСЁ ДЛЯ НОВОЙ ЖИЗНИ». Комплектность проверена: полная.`,
                     backyard: `Инструкция, пункт первый: добавить воды. Вода в комплект не входит. За чемоданом ходили всей деревней; нёс один.` },
+                // ── север, лёд и тишина ──
+                { side: 'north', depth: 0.2, along: 0.3, name: 'часовой', sprite: 'sentry',
+                    facade: `Фигура в шинели, стоит по стойке «смирно». Не шевелится. Пост не подписан.`,
+                    backyard: `Смена караула: (прочерк). Последний приказ: стоять. Выполнение приказа проверено: выполняется.` },
+                { side: 'north', depth: 0.4, along: 0.22, name: 'библиотека тишины', sprite: 'silence_lib',
+                    facade: `Шкаф с книгами. Все корешки чистые. На столе — открытая книга, пустые страницы. Штамп: «ПРОЧИТАНО».`,
+                    backyard: `Формуляр: выдана ни разу. Возвращена ни разу. Расхождение: отсутствует.` },
+                { side: 'north', depth: 0.65, along: 0.72, name: 'радио', form: 'surface',
+                    facade: `Приёмник, шкала настроена между станциями. Щёлкает. Кабель от антенны оборван на первом метре.`,
+                    backyard: `Эфир пуст. Щёлканье — помехи от самого приёмника. Комиссия рекомендовала не чинить: качество приёма не изменится.` },
+                { side: 'north', depth: 0.8, along: 0.48, name: 'зеркальная комната', sprite: 'mirror_room',
+                    facade: `Четыре зеркала лицом друг к другу. Между ними — никого.`,
+                    backyard: `В описи числится как смотровая площадка. Вид: внутренний. Посещений за отчётный период: не установлено (зеркала не различают).` },
             ]);
         }
     };

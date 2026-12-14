@@ -895,6 +895,8 @@ function showStick(on, x, y) { const el = $('p3stick'); el.hidden = !on; if (on)
 function moveStick(dx, dy) { $('p3knob').style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; }
 
 const lightBuf = new Float32Array(32), lightK = new Float32Array(8), EMPTY = new Mesh().out();
+let dustBuf = null;
+function hashF(n) { n = ((n >>> 0) * 2654435761) >>> 0; return (n & 0xffff) / 0x10000; }
 function draw() {
   const sky = skyLight();
   const cp = Math.cos(S.pitch), sp = Math.sin(S.pitch), sn = Math.sin(S.yaw), cs = Math.cos(S.yaw);
@@ -943,6 +945,19 @@ function draw() {
       R.setModel('fire-hull', live.hull.out(), { dynamic: true, cull: 'front', shadow: false });
       const sp4 = fireSparks(tk); for (let k = 0; k < sp4.length; k += 4) { sp4[k] += f[0]; sp4[k + 1] += f[1]; sp4[k + 2] += f[2]; }
       R.setSparks(new Float32Array(sp4));
+      // пылинки в воздухе: ~48 крупинок вокруг глаза, дрейфуют на ветру
+      { const N = 48, d = dustBuf || (dustBuf = new Float32Array(N * 4));
+        for (let i = 0; i < N; i++) {
+          const h = hashF(i * 7 + 3), h2 = hashF(i * 13 + 1), h3 = hashF(i * 19 + 11);
+          const period = 18 + h * 24, phase = h2 * period;
+          const t = ((tk + phase) % period) / period;
+          const rx = (h - 0.5) * 320, rz = (h2 - 0.5) * 320, ry = 2 + h3 * 50;
+          d[i * 4]     = eye[0] + rx + wca * wnd.s * 0.6 * Math.sin(t * Math.PI);
+          d[i * 4 + 1] = ry + 8 * Math.sin(t * Math.PI * 2.3 + h * 6);
+          d[i * 4 + 2] = eye[2] + rz + wsa * wnd.s * 0.6 * Math.sin(t * Math.PI);
+          d[i * 4 + 3] = 0.3 + h3 * 0.5;
+        }
+        R.setDust(d); }
       if (live.w) {
         stepWSim(live.sim, tk, S.wHead);                 // что на W висит — докачивается до этого шага (phys.js)
         live.wm.clear().move(live.w[0], live.w[1], live.w[2]).rotY(live.yaw); buildW(live.wm, tk, S.wHead, live.sim); R.setModel('w', live.wm.out(), { dynamic: true });
@@ -950,6 +965,7 @@ function draw() {
     } else {
       for (const key of ['fire-core', 'fire-hull', 'w']) if (R.models.get(key)) R.setModel(key, EMPTY, { dynamic: true });
       R.setSparks(new Float32Array(0));
+      if (R.dustPts) R.setDust(new Float32Array(0));
     }
   }
 

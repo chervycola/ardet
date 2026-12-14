@@ -46,13 +46,11 @@ float shadowAt(vec3 wp) {
   vec3 s = (uShadowMat * vec4(wp, 1.0)).xyz;
   if (s.x <= 0.0 || s.x >= 1.0 || s.y <= 0.0 || s.y >= 1.0 || s.z >= 1.0 || s.z <= 0.0) return 1.0;
   float e = uShadowTexel, sum = 0.0;
-  sum += texture(uShadow, vec3(s.xy + vec2(-0.5, -0.5) * e, s.z));
-  sum += texture(uShadow, vec3(s.xy + vec2(0.5, -0.5) * e, s.z));
-  sum += texture(uShadow, vec3(s.xy + vec2(-0.5, 0.5) * e, s.z));
-  sum += texture(uShadow, vec3(s.xy + vec2(0.5, 0.5) * e, s.z));
+  for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++)
+    sum += texture(uShadow, vec3(s.xy + vec2(float(dx), float(dy)) * e, s.z));
   vec2 b = min(s.xy, 1.0 - s.xy);
   float fade = clamp(min(b.x, b.y) * 14.0, 0.0, 1.0);
-  return mix(1.0, sum * 0.25, fade);
+  return mix(1.0, sum / 9.0, fade);
 }
 // выдержка — по ровной земле: она на свету всегда «1»; склон к светилу светлее, от него — темнее
 float sunOn(float ndl) { return min(ndl / max(uSunDir.y, 0.2), 2.2); }
@@ -436,6 +434,10 @@ const POINT_FS = `#version 300 es
 precision highp float;
 layout(location=0) out vec4 o;
 void main() { o = vec4(1.0, 0.6, 0.0, 0.0); }`;
+const DUST_FS = `#version 300 es
+precision highp float;
+layout(location=0) out vec4 o;
+void main() { o = vec4(0.55, 0.0, 0.0, 1.0); }`;
 
 const POST_VS = `#version 300 es
 void main() {
@@ -595,9 +597,9 @@ export function createRenderer(canvas) {
     card: program(gl, CARD_VS, CARD_FS), cardD: program(gl, CARD_VS, CARD_DEPTH_FS),
     solid: program(gl, SOLID_VS, SOLID_FS), solidD: program(gl, SOLID_VS, SOLID_DEPTH_FS),
     model: program(gl, MODEL_VS, MODEL_FS), modelD: program(gl, MODEL_VS, MODEL_DEPTH_FS),
-    point: program(gl, POINT_VS, POINT_FS), post: program(gl, POST_VS, POST_FS),
+    point: program(gl, POINT_VS, POINT_FS), dust: program(gl, POINT_VS, DUST_FS), post: program(gl, POST_VS, POST_FS),
   };
-  const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, sparks: null, w: 0, h: 0 };
+  const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, sparks: null, dustPts: null, w: 0, h: 0 };
   R.holes = packHoles();
   // проёмы сцены: ellipses — [x, z, rx, rz]; polys — [[x, z], …] выпуклые, до восьми вершин
   R.setHoles = (h = {}) => { R.holes = packHoles(h); return R.holes; };
@@ -697,15 +699,20 @@ export function createRenderer(canvas) {
     else { gl.bindBuffer(gl.ARRAY_BUFFER, R.sparks.buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); }
     R.sparks.n = data.length / 4;
   };
+  R.setDust = data => {
+    if (!R.dustPts) { const v = vao(); const b = buf(data, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); R.dustPts = { vao: v, buf: b, n: 0 }; }
+    else { gl.bindBuffer(gl.ARRAY_BUFFER, R.dustPts.buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); }
+    R.dustPts.n = data.length / 4;
+  };
   // сцену — долой (перед сборкой другого места): буферы и картинки прежней освобождаются
   R.reset = () => {
     const delVao = o => { if (o && o.vao) gl.deleteVertexArray(o.vao); };
     for (const L of R.levels) { delVao(L); for (const t of [L.toneTex, L.decalTex, L.heightTex]) if (t) gl.deleteTexture(t); }
     for (const S of R.solids) delVao(S);
     for (const m of R.models.values()) { delVao(m); for (const b of [m.bp, m.bn, m.ba, m.bq, m.bi]) gl.deleteBuffer(b); }
-    delVao(R.cards); delVao(R.points); delVao(R.sparks);
+    delVao(R.cards); delVao(R.points); delVao(R.sparks); delVao(R.dustPts);
     if (R.cards && R.cards.atlasTex) gl.deleteTexture(R.cards.atlasTex);
-    R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.sparks = null; R.holes = packHoles();
+    R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.sparks = null; R.dustPts = null; R.holes = packHoles();
   };
   R.setPoints = data => {                               // по 4 числа: x, y, z, величина
     const v = vao();
@@ -853,6 +860,13 @@ export function createRenderer(canvas) {
       gl.uniform1f(P.point.u.uPx, (R.h / 2) / F.tanY);
       gl.bindVertexArray(R.sparks.vao);
       gl.drawArrays(gl.POINTS, 0, R.sparks.n);
+    }
+    if (R.dustPts && R.dustPts.n) {
+      gl.useProgram(P.dust.p);
+      gl.uniformMatrix4fv(P.dust.u.uVP, false, VP);
+      gl.uniform1f(P.dust.u.uPx, (R.h / 2) / F.tanY);
+      gl.bindVertexArray(R.dustPts.vao);
+      gl.drawArrays(gl.POINTS, 0, R.dustPts.n);
     }
     // 3 · оттиск
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

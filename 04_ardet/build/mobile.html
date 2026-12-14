@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 514 192. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 514 192. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 517 914. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 517 914. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -161,7 +161,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='fd5fccf · 2026-12-13';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', 'fd5fccf · 2026-12-13');</script>
+<script>window.ARDET_BUILD='32a409f · 2026-12-14';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '32a409f · 2026-12-14');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -24285,6 +24285,19 @@ System.register("src/content/wasteland", [], function (exports_42, context_42) {
                 { side: 'west', depth: 0.42, along: 0.4, name: 'чемодан «Сад Эдема»', sprite: 'geck_case',
                     facade: `Чемоданчик-набор: «САД ЭДЕМА. ВСЁ ДЛЯ НОВОЙ ЖИЗНИ». Комплектность проверена: полная.`,
                     backyard: `Инструкция, пункт первый: добавить воды. Вода в комплект не входит. За чемоданом ходили всей деревней; нёс один.` },
+                // ── север, лёд и тишина ──
+                { side: 'north', depth: 0.2, along: 0.3, name: 'часовой', sprite: 'sentry',
+                    facade: `Фигура в шинели, стоит по стойке «смирно». Не шевелится. Пост не подписан.`,
+                    backyard: `Смена караула: (прочерк). Последний приказ: стоять. Выполнение приказа проверено: выполняется.` },
+                { side: 'north', depth: 0.4, along: 0.22, name: 'библиотека тишины', sprite: 'silence_lib',
+                    facade: `Шкаф с книгами. Все корешки чистые. На столе — открытая книга, пустые страницы. Штамп: «ПРОЧИТАНО».`,
+                    backyard: `Формуляр: выдана ни разу. Возвращена ни разу. Расхождение: отсутствует.` },
+                { side: 'north', depth: 0.65, along: 0.72, name: 'радио', form: 'surface',
+                    facade: `Приёмник, шкала настроена между станциями. Щёлкает. Кабель от антенны оборван на первом метре.`,
+                    backyard: `Эфир пуст. Щёлканье — помехи от самого приёмника. Комиссия рекомендовала не чинить: качество приёма не изменится.` },
+                { side: 'north', depth: 0.8, along: 0.48, name: 'зеркальная комната', sprite: 'mirror_room',
+                    facade: `Четыре зеркала лицом друг к другу. Между ними — никого.`,
+                    backyard: `В описи числится как смотровая площадка. Вид: внутренний. Посещений за отчётный период: не установлено (зеркала не различают).` },
             ]);
         }
     };
@@ -71241,7 +71254,7 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
 // ═══════════════════════════════════════
 System.register("proto3d/render", [], function (exports_170, context_170) {
     "use strict";
-    var M4, cross, norm, V3, LIGHT_GLSL, TONE_GLSL, HOLE_N, HOLES_GLSL, TERRAIN_VS, TERRAIN_FS, DEPTH_FS, TERRAIN_DEPTH_FS, CARD_VS, CARD_FS, CARD_DEPTH_FS, SOLID_VS, SOLID_FS, SOLID_DEPTH_FS, MODEL_VS, MODEL_FS, MODEL_DEPTH_FS, POINT_VS, POINT_FS, POST_VS, POST_FS, SHADOW_SIZE;
+    var M4, cross, norm, V3, LIGHT_GLSL, TONE_GLSL, HOLE_N, HOLES_GLSL, TERRAIN_VS, TERRAIN_FS, DEPTH_FS, TERRAIN_DEPTH_FS, CARD_VS, CARD_FS, CARD_DEPTH_FS, SOLID_VS, SOLID_FS, SOLID_DEPTH_FS, MODEL_VS, MODEL_FS, MODEL_DEPTH_FS, POINT_VS, POINT_FS, DUST_FS, POST_VS, POST_FS, SHADOW_SIZE;
     var __moduleName = context_170 && context_170.id;
     // проёмы — в числа для рисовальщика (чистый счёт, проверяется в node): эллипс — середина и обратные полуоси;
     // многоугольник — охват (середина, квадрат радиуса) и до восьми сторон (nx, nz, d): точка внутри, где все отрицательны.
@@ -71335,9 +71348,9 @@ System.register("proto3d/render", [], function (exports_170, context_170) {
             card: program(gl, CARD_VS, CARD_FS), cardD: program(gl, CARD_VS, CARD_DEPTH_FS),
             solid: program(gl, SOLID_VS, SOLID_FS), solidD: program(gl, SOLID_VS, SOLID_DEPTH_FS),
             model: program(gl, MODEL_VS, MODEL_FS), modelD: program(gl, MODEL_VS, MODEL_DEPTH_FS),
-            point: program(gl, POINT_VS, POINT_FS), post: program(gl, POST_VS, POST_FS),
+            point: program(gl, POINT_VS, POINT_FS), dust: program(gl, POINT_VS, DUST_FS), post: program(gl, POST_VS, POST_FS),
         };
-        const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, sparks: null, w: 0, h: 0 };
+        const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, sparks: null, dustPts: null, w: 0, h: 0 };
         R.holes = packHoles();
         // проёмы сцены: ellipses — [x, z, rx, rz]; polys — [[x, z], …] выпуклые, до восьми вершин
         R.setHoles = (h = {}) => { R.holes = packHoles(h); return R.holes; };
@@ -71482,6 +71495,21 @@ System.register("proto3d/render", [], function (exports_170, context_170) {
             }
             R.sparks.n = data.length / 4;
         };
+        R.setDust = data => {
+            if (!R.dustPts) {
+                const v = vao();
+                const b = buf(data, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW);
+                gl.enableVertexAttribArray(0);
+                gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+                gl.bindVertexArray(null);
+                R.dustPts = { vao: v, buf: b, n: 0 };
+            }
+            else {
+                gl.bindBuffer(gl.ARRAY_BUFFER, R.dustPts.buf);
+                gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+            }
+            R.dustPts.n = data.length / 4;
+        };
         // сцену — долой (перед сборкой другого места): буферы и картинки прежней освобождаются
         R.reset = () => {
             const delVao = o => { if (o && o.vao)
@@ -71502,6 +71530,7 @@ System.register("proto3d/render", [], function (exports_170, context_170) {
             delVao(R.cards);
             delVao(R.points);
             delVao(R.sparks);
+            delVao(R.dustPts);
             if (R.cards && R.cards.atlasTex)
                 gl.deleteTexture(R.cards.atlasTex);
             R.levels = [];
@@ -71510,6 +71539,7 @@ System.register("proto3d/render", [], function (exports_170, context_170) {
             R.cards = null;
             R.points = null;
             R.sparks = null;
+            R.dustPts = null;
             R.holes = packHoles();
         };
         R.setPoints = data => {
@@ -71715,6 +71745,13 @@ System.register("proto3d/render", [], function (exports_170, context_170) {
                 gl.bindVertexArray(R.sparks.vao);
                 gl.drawArrays(gl.POINTS, 0, R.sparks.n);
             }
+            if (R.dustPts && R.dustPts.n) {
+                gl.useProgram(P.dust.p);
+                gl.uniformMatrix4fv(P.dust.u.uVP, false, VP);
+                gl.uniform1f(P.dust.u.uPx, (R.h / 2) / F.tanY);
+                gl.bindVertexArray(R.dustPts.vao);
+                gl.drawArrays(gl.POINTS, 0, R.dustPts.n);
+            }
             // 3 · оттиск
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
             gl.viewport(0, 0, R.w, R.h);
@@ -71813,13 +71850,11 @@ float shadowAt(vec3 wp) {
   vec3 s = (uShadowMat * vec4(wp, 1.0)).xyz;
   if (s.x <= 0.0 || s.x >= 1.0 || s.y <= 0.0 || s.y >= 1.0 || s.z >= 1.0 || s.z <= 0.0) return 1.0;
   float e = uShadowTexel, sum = 0.0;
-  sum += texture(uShadow, vec3(s.xy + vec2(-0.5, -0.5) * e, s.z));
-  sum += texture(uShadow, vec3(s.xy + vec2(0.5, -0.5) * e, s.z));
-  sum += texture(uShadow, vec3(s.xy + vec2(-0.5, 0.5) * e, s.z));
-  sum += texture(uShadow, vec3(s.xy + vec2(0.5, 0.5) * e, s.z));
+  for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++)
+    sum += texture(uShadow, vec3(s.xy + vec2(float(dx), float(dy)) * e, s.z));
   vec2 b = min(s.xy, 1.0 - s.xy);
   float fade = clamp(min(b.x, b.y) * 14.0, 0.0, 1.0);
-  return mix(1.0, sum * 0.25, fade);
+  return mix(1.0, sum / 9.0, fade);
 }
 // выдержка — по ровной земле: она на свету всегда «1»; склон к светилу светлее, от него — темнее
 float sunOn(float ndl) { return min(ndl / max(uSunDir.y, 0.2), 2.2); }
@@ -72161,6 +72196,10 @@ void main() {
 precision highp float;
 layout(location=0) out vec4 o;
 void main() { o = vec4(1.0, 0.6, 0.0, 0.0); }`;
+            DUST_FS = `#version 300 es
+precision highp float;
+layout(location=0) out vec4 o;
+void main() { o = vec4(0.55, 0.0, 0.0, 1.0); }`;
             POST_VS = `#version 300 es
 void main() {
   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
@@ -73885,7 +73924,7 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
 });
 System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/sprites/locations/canon", "src/render/breath", "proto3d/shell"], function (exports_177, context_177) {
     "use strict";
-    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_13, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, canon_js_5, breath_js_7, shell_js_1, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, figMesh, floors, pix, keys, stick, lookTouch, capTimer, ACT, lightBuf, lightK, EMPTY, HOOKS, dbgOn;
+    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_13, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, canon_js_5, breath_js_7, shell_js_1, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, figMesh, floors, pix, keys, stick, lookTouch, capTimer, ACT, lightBuf, lightK, EMPTY, dustBuf, HOOKS, dbgOn;
     var __moduleName = context_177 && context_177.id;
     function sceneOf(key) {
         if (SCENES[key])
@@ -75118,6 +75157,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         moveStick(0, 0);
     } }
     function moveStick(dx, dy) { $('p3knob').style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; }
+    function hashF(n) { n = ((n >>> 0) * 2654435761) >>> 0; return (n & 0xffff) / 0x10000; }
     function draw() {
         const sky = skyLight();
         const cp = Math.cos(S.pitch), sp = Math.sin(S.pitch), sn = Math.sin(S.yaw), cs = Math.cos(S.yaw);
@@ -75192,6 +75232,21 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     sp4[k + 2] += f[2];
                 }
                 R.setSparks(new Float32Array(sp4));
+                // пылинки в воздухе: ~48 крупинок вокруг глаза, дрейфуют на ветру
+                {
+                    const N = 48, d = dustBuf || (dustBuf = new Float32Array(N * 4));
+                    for (let i = 0; i < N; i++) {
+                        const h = hashF(i * 7 + 3), h2 = hashF(i * 13 + 1), h3 = hashF(i * 19 + 11);
+                        const period = 18 + h * 24, phase = h2 * period;
+                        const t = ((tk + phase) % period) / period;
+                        const rx = (h - 0.5) * 320, rz = (h2 - 0.5) * 320, ry = 2 + h3 * 50;
+                        d[i * 4] = eye[0] + rx + wca * wnd.s * 0.6 * Math.sin(t * Math.PI);
+                        d[i * 4 + 1] = ry + 8 * Math.sin(t * Math.PI * 2.3 + h * 6);
+                        d[i * 4 + 2] = eye[2] + rz + wsa * wnd.s * 0.6 * Math.sin(t * Math.PI);
+                        d[i * 4 + 3] = 0.3 + h3 * 0.5;
+                    }
+                    R.setDust(d);
+                }
                 if (live.w) {
                     models_js_11.stepWSim(live.sim, tk, S.wHead); // что на W висит — докачивается до этого шага (phys.js)
                     live.wm.clear().move(live.w[0], live.w[1], live.w[2]).rotY(live.yaw);
@@ -75204,6 +75259,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     if (R.models.get(key))
                         R.setModel(key, EMPTY, { dynamic: true });
                 R.setSparks(new Float32Array(0));
+                if (R.dustPts)
+                    R.setDust(new Float32Array(0));
             }
         }
         // дом: огонёк у сердца идёт с идущим и светит только в доме; окно — луной или серым днём; из-под двери — полоса
@@ -75550,6 +75607,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 gale() { S.gale = (S.gale + 1) % GALES.length; caption(); },
             };
             lightBuf = new Float32Array(32), lightK = new Float32Array(8), EMPTY = new mesh_js_13.Mesh().out();
+            dustBuf = null;
             HOOKS = {
                 W,
                 ready: () => worldUp && !S.busy,
