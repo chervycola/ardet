@@ -551,23 +551,16 @@ void main() {
     }
   }
 
-  // вода: тёмная гладь с отражением неба и рябью; code=0.03 — помечено MODEL_FS
-  if (!sky && code > 0.02 && code < 0.04) {
-    float el = reflect(dir, vec3(0.0, 1.0, 0.0)).y;
-    float skyRef = uHaze * max(0.0, 1.0 - el * 3.0);
-    float ripple = sin(gl_FragCoord.x * 0.13 + uTick * 0.9) * sin(gl_FragCoord.y * 0.09 + uTick * 0.7);
-    lum = lum * 0.4 + skyRef * 0.25 + ripple * 0.03;
-    code = 0.0;
-  }
-  // отражение неба в воде: зеркало от направления взгляда, размыто зерном; Френель — на скользящем угле больше
+  // вода: тёмная гладь, отражение неба, рябь; code=0.03 — из MODEL_FS
   if (isWater) {
-    vec3 rDir = vec3(dir.x, abs(dir.y), dir.z);
-    float rEl = rDir.y;
-    float rBand = max(0.0, 1.0 - rEl * 3.5);
-    float skyRef = uHaze * rBand * rBand;
+    float rEl = reflect(dir, vec3(0.0, 1.0, 0.0)).y;
+    float skyRef = uHaze * max(0.0, 1.0 - rEl * 3.0);
     float fresnel = pow(1.0 - clamp(abs(dir.y), 0.0, 1.0), 3.0);
-    float n2 = hash(gl_FragCoord.xy * 0.37 + uTick * 0.19) * 0.12;
-    lum = mix(lum, clamp(skyRef + n2, 0.0, 1.0), 0.35 + 0.45 * fresnel);
+    float ripple = sin(gl_FragCoord.x * 0.13 + uTick * 0.9) * sin(gl_FragCoord.y * 0.09 + uTick * 0.7) * 0.03;
+    float n2 = hash(gl_FragCoord.xy * 0.37 + uTick * 0.19) * 0.08;
+    float refl = clamp(skyRef + ripple + n2, 0.0, 1.0);
+    lum = mix(lum * 0.5, refl, 0.3 + 0.5 * fresnel);
+    code = 0.0;
   }
 
   vec3 col;
