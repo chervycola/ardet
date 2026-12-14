@@ -45,6 +45,7 @@ import { buildTrain, buildSteam, buildMachinist, trainPoint, TRAIN_K, TRAIN_CAB,
 import { timeOf, condOf, folkLife, easeTo, turnTo, workPhase, wMode, demonWind, clockStep, daylightOf, lampGain } from './life.js';
 import { createRenderer, shadowMatrices, V3 } from './render.js';
 import { RAISED } from '../src/world/arteries.js';
+import { ringAt, TOWN } from '../src/world/disc.js';
 import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
 import { breathAt } from '../src/render/breath.js';
 import { gameOn, initShell } from './shell.js';        // игра в объёме: заглавная, музыка, связь (в листе пробы спит)
@@ -56,7 +57,17 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const GAME = gameOn();                                 // лист игры (build.js --ardet3d): мир ждёт за заглавной, кнопки пробы убраны
-const RECENTER = 720;                                  // игра: ушёл от середины места на столько — мир дособирается вокруг идущего
+const RECENTER = 2400;                                 // запас: мир дособирается при смене зоны (кольцо или сторона), это — подстраховка
+// зона мира: кольцо (0 — городок, 1–9 — эпохи, 10+ — за огнём) и сторона (south, north, east, west, plain)
+function sideOf(x, y) {
+  if (x > TOWN.x1 && y < TOWN.y0) { const a = Math.atan2(TOWN.y0 - y, x - TOWN.x1) / (Math.PI / 2); if (a > 0.2 && a < 0.8) return 'plain'; }
+  const dn = TOWN.y0 - y, ds = y - TOWN.y1, dw = TOWN.x0 - x, de = x - TOWN.x1;
+  const m = Math.max(dn, ds, dw, de);
+  return m === dn ? 'north' : m === ds ? 'south' : m === dw ? 'west' : 'east';
+}
+function zoneOf(x, y) { const r = ringAt(x, y); return { ring: r, side: r >= 1 ? sideOf(x, y) : 'town' }; }
+let curZone = { ring: -1, side: '' };
+let glitchT = 0;
 // сайт (build.js --ardet3d → ardet3d-site.html: window.ARDET_SITE): кнопок пробы у гостя нет — они по ?dev, как отладка у игры;
 // строка записок есть только в листе автора (ARDET_LIAISON) — на сайте проводов площадки нет, подпись клавиш о ней молчит
 const DEV = !GAME || !window.ARDET_SITE || Q.has('dev');
@@ -321,13 +332,14 @@ async function loadScene(key, first = false) {
   // у каждой вещи в объёме — своя привязка (tf): где стоит ось, во сколько раз крупнее рисунка, как повёрнута;
   // по ней ставятся её свет и взгляд на неё
   // поляны: где форма встала крупнее своего рисунка, деревья и мелочь поля убираются (игра сажала их вокруг рисунка)
-  const clears = [], inClear = (x, y) => clears.some(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1), formed = new Set();
+  const clears = [], inClear = (x, y) => clears.some(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1), formed = new Set(), seenBuild = new Set();
   // o — что форме нужно от земли: holes — проёмы в земле (['e', x, z, rx, rz] — эллипс, ['p', [x, z], …] — выпуклый
   // многоугольник; в мерах формы): землю там даёт сама форма; floor(x, z, g) — её пол под ногами идущего (высота
   // в мерах формы от её начала либо undefined — «тут пола нет»), в пределах floorBox (по умолчанию — поляна).
   // Сборщику вторым доводом идёт g(x, z) — высота земли под точкой формы, в её мерах, от её начала
   const holes = { ellipses: [], polys: [] };
   for (const [id, fn, k, [dx, dy], rects, clear, o = {}] of [...BUILDS, ...TOWN_BUILDS]) {
+    if (seenBuild.has(id)) continue; seenBuild.add(id);
     const l = loc(id); if (!l || !Number.isFinite(l.x)) continue;
     const gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy;
     if (gx < L1.x0 || gx > L1.x1 || gy < L1.y0 || gy > L1.y1) continue;                     // за дальним ярусом земли место не собирается
@@ -648,6 +660,7 @@ async function loadScene(key, first = false) {
   window.__p3 = { S, wind: W.wind, cards: list.length, failed: atlas.failed, things: all.length, archVols, atlasSize: AS, tris: statics.count, ready: false, blockers, targets, center: [CX, CY], figs: figs.length, trees, scene: S.scene, who,
     house: HST,
     life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug };   // для проверок снаружи (shot.mjs и ходовые)
+  curZone = zoneOf(CX, CY);
   S.busy = false;
 }
 
@@ -722,8 +735,14 @@ function houseStep(dt) {
 }
 function step(dt) {
   S.t += dt;
+  if (glitchT > 0) glitchT = Math.max(0, glitchT - dt);
   if (CLOCK) S.phase = clockStep(S.phase, dt, W.DAY_LEN);   // сутки идут сами: за заглавной и пока мир дособирается шага нет — час стоит
-  if (GAME && !S.wake && !HST.inside && Math.hypot(S.x - CX, S.y - CY) > RECENTER) { moveTo({ x: S.x, y: S.y }, false, true); return; }   // ушёл далеко от середины места — мир дособирается вокруг, идущий идёт дальше
+  // смена зоны (кольцо или сторона) — мир дособирается; глитч при переходе сходит за 3 с
+  if (GAME && !S.wake && !HST.inside) {
+    const z = zoneOf(S.x, S.y);
+    if (curZone.ring >= 0 && (z.ring !== curZone.ring || z.side !== curZone.side)) { glitchT = 3.0; moveTo({ x: S.x, y: S.y }, false, true); return; }
+    if (Math.hypot(S.x - CX, S.y - CY) > RECENTER) { moveTo({ x: S.x, y: S.y }, false, true); return; }
+  }
   houseStep(dt);
   let f = 0, s = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
@@ -986,7 +1005,7 @@ function draw() {
     sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
     lights: lightBuf, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
     haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, fireZ: 7000, idZ: 900, wake: wakeF,
-    grain: 0.06, vign: 0.45, tick: tk,
+    grain: 0.06, vign: 0.45, tick: tk, glitch: Math.max(0, glitchT) / 3,
     // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
     wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
   });

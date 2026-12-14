@@ -453,7 +453,7 @@ uniform sampler2D uNoise;
 uniform vec2 uRes, uTan;
 uniform mat3 uCamRot;
 uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uDisc, uEdges, uStars, uFireZ, uIdZ, uMoonPhase;
-uniform float uGrain, uVign, uTick;
+uniform float uGrain, uVign, uTick, uGlitch;
 uniform vec4 uWake;                                          // пробуждение: веки (1 — закрыты), клетка ниже строки развёртки, клетка выше, строка (0…1 сверху)
 uniform vec3 uSunDir;
 uniform int uMode;
@@ -557,6 +557,20 @@ void main() {
   else if (code > 0.1) col = NIGHT;
   else if (uMode == 2) col = mix(NIGHT, BONE, clamp(lum, 0.0, 1.0));
   else col = lum > th ? BONE : NIGHT;
+  // глитч при переходе между зонами мира: полосы развёртки, сдвиг каналов, блоки шума — сходит за 3 с
+  if (uGlitch > 0.01) {
+    float g = uGlitch;
+    float scan = sin(gl_FragCoord.y * 1.7 + uTick * 4.3) * sin(gl_FragCoord.y * 0.3 - uTick * 1.1);
+    col = mix(col, col * (0.7 + 0.3 * scan), g * 0.6);
+    float shift = g * 6.0 * (hash(vec2(floor(gl_FragCoord.y / 3.0), uTick * 0.7)) - 0.5);
+    vec4 sr = texelFetch(uScene, clamp(ivec2(gl_FragCoord.xy + vec2(shift, 0.0)), ivec2(0), mx), 0);
+    vec4 sb = texelFetch(uScene, clamp(ivec2(gl_FragCoord.xy - vec2(shift, 0.0)), ivec2(0), mx), 0);
+    float rr = sr.r > th ? 1.0 : 0.0, bb = sb.r > th ? 1.0 : 0.0;
+    col.r = mix(col.r, mix(NIGHT.r, BONE.r, rr), g * 0.35);
+    col.b = mix(col.b, mix(NIGHT.b, BONE.b, bb), g * 0.35);
+    float blk = step(0.92, hash(vec2(floor(gl_FragCoord.x / 24.0), floor(gl_FragCoord.y / 16.0) + floor(uTick * 3.0))));
+    col = mix(col, NIGHT, blk * g * 0.5);
+  }
   // виньетка: затемнение к краям кадра
   if (uVign > 0.0) {
     vec2 vn = (gl_FragCoord.xy / uRes) * 2.0 - 1.0;
@@ -894,6 +908,7 @@ export function createRenderer(canvas) {
     gl.uniform1i(pp.u.uMode, F.mode);
     gl.uniform1f(pp.u.uGrain, F.grain ?? 0); gl.uniform1f(pp.u.uVign, F.vign ?? 0); gl.uniform1f(pp.u.uTick, F.tick ?? 0);
     gl.uniform4fv(pp.u.uWake, F.wake || [0, 1, 1, 1]);
+    gl.uniform1f(pp.u.uGlitch, F.glitch ?? 0);
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };

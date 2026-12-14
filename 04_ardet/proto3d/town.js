@@ -345,6 +345,6 @@ export const TOWN_BUILDS = [
   ['theater', buildTheater, 2.4, [28, 0], [[0, TH.Z, 11.5], ...ring(27, 7, 0, Math.PI, 13), ...ring(48, 11, -0.15, Math.PI + 0.15, 12), [-19, -1, 6.5], [22, -3, 3], [27, -3, 3.5]], [-61, 61, -72, 3], { live: liveTheater }],
   ['tent', buildTent, 1, [0, 0], [[-30, 30, -29, -26], [-31, -29, -28, 1], [29, 31, -28, 1]], [-32, 32, -30, 7]],
   ['radio', buildRadio, 4, [-45, 0], [[-16, RADIO.Z - 16, 2.5], [16, RADIO.Z - 16, 2.5], [-16, RADIO.Z + 16, 2.5], [16, RADIO.Z + 16, 2.5], [6, 17, RADIO.Z + 17, RADIO.Z + 23], [-11.5, RADIO.Z + 21, 5]], [-28, 28, RADIO.Z - 19, RADIO.Z + 25], { live: liveRadioPhone }],
-  ['gates', buildGates, 1, [0, 0], [[-21, -11, -5, 5], [11, 21, -5, 5], [26, 38, -11, 0]], [-23, 40, -33, 14]],
+  ['gates', buildGates, 1, [0, 0], [[-21, -11, -5, 5], [11, 21, -5, 5], [26, 34, -11, 0]], [-23, 34, -33, 14]],
   ['fountain', buildFountain, 1.5, [0, 0], [[0, -16, 20.5]], [-25, 25, -41, 9], { live: liveFountain }],
 ];

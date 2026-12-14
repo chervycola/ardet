@@ -1341,7 +1341,7 @@ test('игра в объёме, мир: ждёт за заглавной, про
     && /enter: \(\{ quiet \}\) => \{ S\.held = false; if \(S\.wakeDue && !quiet\) S\.wake = \{ t: 0, len: HST\.first \? WAKE\.FIRST : WAKE\.AGAIN, first: HST\.first \}; S\.wakeDue = false; \},/.test(mn), 'пробуждение начинается с загрузкой листа, а не со входом');
   ok(/if \(S\.held \|\| S\.busy\) return;/.test(mn) && /if \(!dbgOn\(\) && \/\^Digit\[1-9\]\$\/\.test\(e\.code\)\) return;/.test(mn), 'клавиши мира слышны на заглавной или цифры пробы — в игре');
   ok(/const xy = \/\^xy:/.test(mn) && /if \(!\(SC\.xy && !first\)\) \{ S\.yaw = /.test(mn), 'сцены «точка» нет или взгляд в ней сбрасывается');
-  ok(/if \(GAME && !S\.wake && !HST\.inside && Math\.hypot\(S\.x - CX, S\.y - CY\) > RECENTER\) \{ moveTo\(\{ x: S\.x, y: S\.y \}, false, true\); return; \}/.test(mn) && /const RECENTER = 720;/.test(mn), 'мир не дособирается вокруг идущего');
+  ok(/if \(GAME && !S\.wake && !HST\.inside\)/.test(mn) && /Math\.hypot\(S\.x - CX, S\.y - CY\) > RECENTER\) \{ moveTo\(\{ x: S\.x, y: S\.y \}, false, true\); return; \}/.test(mn) && /const RECENTER = /.test(mn), 'мир не дособирается вокруг идущего');
   ok(/if \(!SCENES\[key\] && !SC\.xy\) \{/.test(mn) && /if \(!keep\) \{ keys\.clear\(\); stick\.on = false; showStick\(false\); \}/.test(mn), 'в «точке» странника сдвигает поиск места, или досборка мира отпускает клавиши');
   ok(/jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,/.test(mn) && /draw\(\);\n    const c = \$\('p3c'\), k = Math\.min\(1, 640 \/ c\.width\)/.test(mn), 'оболочке не отдан перенос, кадр, бумага или правка');
   ok(/GAME \? 'собираю мир игры — несколько секунд' : msg/.test(mn), 'в игре строка сборки — рабочая');
@@ -1480,7 +1480,7 @@ test('игра в объёме: сутки идут сами — круг за �
   // мир: в игре сутки идут, в пробе час стоит; на остановленном шаге — стоит; час ставится только первой сценой
   ok(/\nconst CLOCK = TK === null && \(GAME \? qn\('clock', 1\) !== 0 : qn\('clock', 0\) > 0\);/.test(mn), 'флага хода суток нет');
   ok(mn.indexOf('\nconst GAME = ') < mn.indexOf('\nconst TK = ') && mn.indexOf('\nconst TK = ') < mn.indexOf('\nconst CLOCK = ') && mn.indexOf('\nconst CLOCK = ') < mn.indexOf('\nfunction step('), 'порядок: GAME, TK, CLOCK — до шага мира');
-  ok(/function step\(dt\) \{\n  S\.t \+= dt;\n  if \(CLOCK\) S\.phase = clockStep\(S\.phase, dt, W\.DAY_LEN\);/.test(mn), 'шаг мира не ведёт час');
+  ok(/function step\(dt\) \{\n  S\.t \+= dt;\n/.test(mn) && /if \(CLOCK\) S\.phase = clockStep\(S\.phase, dt, W\.DAY_LEN\);/.test(mn), 'шаг мира не ведёт час');
   ok(/if \(first\) \{\n    const ph = qn\('phase', PHASES\[SC\.phase\]\[0\]\)/.test(mn), 'час переставляется при досборке мира');
   ok(/lightK\[i\] = L\.k \* br \* \(L\.boost \|\| 1\) \* \(L\.indoor \? 1\.25 : lampGain\(sky\.sun, sky\.moon\)\);/.test(mn) && /HL = houseLights\(dl, mo\);/.test(mn) && /HST\.beam = houseBeam\(dl, mo,/.test(mn), 'свет дома или сила огней — по-прежнему ступенькой');
   ok(/sun: sky\.az === undefined \? null : sky\.dir,/.test(mn), 'жителям в сумерках солнцем отдают луну');
