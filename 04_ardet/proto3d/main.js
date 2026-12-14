@@ -53,7 +53,7 @@ import { gameOn, initShell } from './shell.js';        // игра в объём
 const $ = id => document.getElementById(id);
 const Q = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
 const qn = (k, d) => { const v = Q.get(k); return v !== null && v !== '' && !isNaN(+v) ? +v : d; };
-const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+const nextFrame = () => new Promise(r => { const id = requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 100); });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const GAME = gameOn();                                 // лист игры (build.js --ardet3d): мир ждёт за заглавной, кнопки пробы убраны
@@ -718,7 +718,7 @@ const keys = new Set();
 const stick = { on: false, id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
 const lookTouch = { id: -1, x: 0, y: 0 };
 // проснуться сразу (не в первый раз): муть и шатание сходят за полсекунды
-function wakeSkip() { if (S.wake && !S.wake.first) S.wake.t = Math.max(S.wake.t, S.wake.len - 0.5); }
+function wakeSkip() { if (S.wake && (!S.wake.first || S.wake.t > 3)) S.wake.t = Math.max(S.wake.t, S.wake.len - 0.5); }
 // дом за шаг: веки, дверь, ботинки, следы
 function houseStep(dt) {
   if (S.wake) { S.wake.t += dt; if (S.wake.t >= S.wake.len) { S.wake = null; if (HST.first) { HST.first = false; saveWoke(); } } }
@@ -828,15 +828,29 @@ function focus() {
     if (!best && S.lookOpen) closeLook();
   }
 }
+let lookLines = [], lookLine = 0;
 function openLook() {
   if (!S.focus) return;
+  const raw = String(S.focus.look || '').replace(/<[^>]+>/g, '');
+  lookLines = raw.split('\n\n').filter(s => s.trim());
+  if (!lookLines.length) lookLines = [raw];
+  lookLine = 0;
   $('p3lookName').textContent = S.focus.name;
-  $('p3lookName').hidden = !S.focus.name;               // имя — по знакомству: до него в графе пусто
-  $('p3lookText').textContent = String(S.focus.look).replace(/<[^>]+>/g, '');
-  { const st = $('p3lookStamp'); st.textContent = S.focus.stamp || ''; st.hidden = !S.focus.stamp; $('p3look').classList.toggle('stamped', !!S.focus.stamp); }   // своя печать вещи — как в игре
+  $('p3lookName').hidden = !S.focus.name;
+  $('p3lookText').textContent = lookLines[0];
+  $('p3look').classList.toggle('more', lookLines.length > 1);
+  { const st = $('p3lookStamp'); st.textContent = S.focus.stamp || ''; st.hidden = !S.focus.stamp; $('p3look').classList.toggle('stamped', !!S.focus.stamp); }
   $('p3look').hidden = false; S.lookOpen = true; $('p3').classList.add('looking');
 }
-function closeLook() { $('p3look').hidden = true; S.lookOpen = false; $('p3').classList.remove('looking'); }
+function advanceLook() {
+  if (!S.lookOpen) return;
+  if (lookLine < lookLines.length - 1) {
+    lookLine++;
+    $('p3lookText').textContent = lookLines[lookLine];
+    $('p3look').classList.toggle('more', lookLine < lookLines.length - 1);
+  } else closeLook();
+}
+function closeLook() { $('p3look').hidden = true; S.lookOpen = false; $('p3').classList.remove('looking'); lookLines = []; lookLine = 0; }
 
 let capTimer = 0;
 function caption() {
@@ -849,7 +863,7 @@ const ACT = {
   phase() { S.phaseI = (S.phaseI + 1) % PHASES.length; S.phase = PHASES[S.phaseI][0]; caption(); },
   mode() { S.mode = (S.mode + 1) % MODES.length; caption(); },
   vol() { S.vol = !S.vol; if (cardsAll) R.updateCards(S.vol ? cardsVol : cardsAll); caption(); },
-  look() { if (S.lookOpen) closeLook(); else if (!S.wake) openLook(); },
+  look() { if (S.lookOpen) advanceLook(); else if (!S.wake) openLook(); },
   // дело у вещи: у двери дома — открыть её или прикрыть (она не заперта)
   use() { if (S.focus && S.focus.use === 'door') { HST.want = HST.door > 0.5 ? 0 : 1; closeLook(); } },
   scene() { if (S.busy) return; loadScene(SCENE_KEYS[(SCENE_KEYS.indexOf(S.scene) + 1) % SCENE_KEYS.length]).catch(fail); },
@@ -877,7 +891,7 @@ function bindInput(canvas) {
   let mouseDown = false;
   canvas.addEventListener('pointerdown', e => {
     wakeSkip();
-    if (S.lookOpen) { closeLook(); return; }
+    if (S.lookOpen) { advanceLook(); return; }
     if (e.pointerType === 'touch') {
       const r = canvas.getBoundingClientRect();
       if (e.clientX - r.left < r.width * 0.42 && !stick.on) { stick.on = true; stick.id = e.pointerId; stick.x0 = e.clientX; stick.y0 = e.clientY; stick.dx = 0; stick.dy = 0; showStick(true, e.clientX, e.clientY); }
@@ -908,7 +922,7 @@ function bindInput(canvas) {
   for (const [id, fn] of [['p3bPhase', ACT.phase], ['p3bMode', ACT.mode], ['p3bVol', ACT.vol], ['p3bScene', ACT.scene], ['p3bFine', ACT.fine], ['p3bWho', ACT.who], ['p3bGale', ACT.gale], ['p3bTour', ACT.tour], ['p3bLook', ACT.look], ['p3bUse', ACT.use]]) {
     const b = $(id); if (b) b.addEventListener('click', e => { e.preventDefault(); fn(); b.blur(); });
   }
-  $('p3look').addEventListener('click', closeLook);
+  $('p3look').addEventListener('click', advanceLook);
 }
 function showStick(on, x, y) { const el = $('p3stick'); el.hidden = !on; if (on) { el.style.left = x + 'px'; el.style.top = y + 'px'; moveStick(0, 0); } }
 function moveStick(dx, dy) { $('p3knob').style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; }

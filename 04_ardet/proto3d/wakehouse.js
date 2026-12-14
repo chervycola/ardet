@@ -10,7 +10,6 @@
 // ═══════════════════════════════════════
 import { C } from './mesh.js';
 import { T, hh, BONE, BONE_D, NIGHT, RED_S } from './models.js';
-import { FINE } from '../src/sprites/locations/canon.js';      // мелкие заглавные 3×5 — буквы игры (транспарант)
 
 const SHADE = { tone: 0, code: C.NIGHT, emis: 0 };
 const STONE = (v = 0, more) => T(0.5 + v, more);
@@ -226,7 +225,6 @@ const floorId = z => 60 + Math.max(0, Math.min(14, Math.floor((z - IN.z0) / 2)))
 // ── дверь на улицу: доски, две шпонки, ручка-кольцо; над ручкой изнутри — «ВЫХОДА НЕТ». Не заперта ──
 // open 0…1: створка уходит наружу, на улицу. Петли — на западном косяке
 export const DOOR_SWING = 1.75;
-export const DOOR_GLYPHS = { ...FINE, 'В': ['##.', '#.#', '##.', '#.#', '##.'], 'Ы': ['#...#', '#...#', '##..#', '#.#.#', '##..#'], 'Х': ['#.#', '#.#', '.#.', '#.#', '#.#'] };   // трёх букв у игры не было — в том же штрихе
 export const DOOR_WORDS = 'ВЫХОДА НЕТ';
 function doorLeaf(m, open) {
   const { DOOR, FL } = HS, w = DOOR.x1 - DOOR.x0, y0 = FL + 0.3, y1 = DOOR.y1 - 0.15;

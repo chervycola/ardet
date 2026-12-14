@@ -1258,7 +1258,7 @@ test('пробуждение — по расписанию игры: веки ч
   ok(top > 0.03 && top <= 0.0524, 'шатание, радиан: ' + top); eq(WH.wakeSway(1, 5), 0, 'шатание в конце:'); ok(Math.abs(WH.wakeSway(0.9, 0.83)) < Math.abs(WH.wakeSway(0.1, 0.83)) / 20, 'шатание не затихает');
   // в кадре: сидя на краю кровати (глаз ниже); первое — целиком, дальше — короче и можно проснуться сразу; «меньше движения» — без шатания
   ok(/const EYE_SIT = 17;/.test(mn) && /S\.wake = \{ t: 0, len: HST\.first \? WAKE\.FIRST : WAKE\.AGAIN, first: HST\.first \};/.test(mn), 'пробуждение не по расписанию');
-  ok(/function wakeSkip\(\) \{ if \(S\.wake && !S\.wake\.first\) S\.wake\.t = Math\.max\(S\.wake\.t, S\.wake\.len - 0\.5\); \}/.test(mn), 'первое пробуждение можно пропустить, или короткое — нельзя');
+  ok(/function wakeSkip\(\) \{ if \(S\.wake && \(!S\.wake\.first \|\| S\.wake\.t > 3\)\) S\.wake\.t = Math\.max\(S\.wake\.t, S\.wake\.len - 0\.5\); \}/.test(mn), 'первое пробуждение — после 3 с можно пропустить; короткое — нельзя');
   ok(/const roll = S\.wake && !CALM \? wakeSway\(wu, S\.wake\.t\) : 0;/.test(mn) && /prefers-reduced-motion: reduce/.test(mn), '«меньше движения» не снимает шатание');
   ok(/uniform vec4 uWake;/.test(rn) && /if \(uWake\.x > 0\.001\)/.test(rn) && /gl\.uniform4fv\(pp\.u\.uWake, F\.wake \|\| \[0, 1, 1, 1\]\);/.test(rn), 'веки и блоки не дошли до оттиска');
   ok(/scene: sceneOf\(Q\.get\('scene'\)\) \? Q\.get\('scene'\) : 'wake',/.test(mn) && /wake: \{ name: 'дом',[^\n]*wake: true \},\n  fire:/.test(mn), 'вход в мир — не в доме');
