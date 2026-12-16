@@ -237,9 +237,6 @@ test('костёр объёмом: кольцо камней, копьё с че
   ok(A.core.a.some((v, k) => k % 4 === 1 && v === C.CANDLE), 'сердцевина — свеча сплошным');
   ok(A.hull.p.some((v, k) => Math.abs(v - B.hull.p[k]) > 0.05), 'огонь движется');
   const sp = MD.fireSparks(10); eq(sp.length % 4, 0); ok(sp.length >= 20 && sp.every(Number.isFinite), 'искры');
-  // полумесяц держится лицом к смотрящему: с двух сторон — разный
-  const c1 = new Mesh(), c2 = new Mesh(); MD.fireLive(c1, new Mesh(), 0, [0, 20, 100]); MD.fireLive(c2, new Mesh(), 0, [100, 20, 0]);
-  ok(c1.p.some((v, k) => Math.abs(v - c2.p[k]) > 1), 'полумесяц поворачивается за смотрящим');
 });
 
 test('у черепа и у лица на пике есть спина: глазницы и рот — только спереди (слово автора 11.12)', () => {

@@ -189,22 +189,6 @@ export function fireLive(core, hull, tk, cam = [0, 20, 100]) {
       prev = cur;
     }
   }
-  // полумесяц над костром — низко, цвета запёкшейся крови; лицом к смотрящему
-  {
-    const [mx, my] = FIRE_PARTS.MOON, cx = fx(mx), cy = 23 - my, id = core.id();
-    core.push().move(cx, cy, 0).rotY(Math.atan2(cam[0] - cx, cam[2]));
-    const R2 = 72, C2 = 52, STEP = 0.5;
-    const edge = y => { const o = R2 - y * y; if (o <= 0) return null; const xl = -Math.sqrt(o), xo = Math.sqrt(o), c = C2 - (y - 1) * (y - 1); return [xl, c > 0 ? Math.min(xo, 4 - Math.sqrt(c)) : xo]; };
-    for (let y = -8.5; y < 8.5; y += STEP) {
-      const a = edge(y), b = edge(y + STEP);
-      if (!a || !b || a[1] <= a[0] || b[1] <= b[0]) continue;
-      const split = -5.2, body = { tone: 1, code: C.CINNABAR_RASTER, emis: 0.42, id };
-      const part = (x0a, x1a, x0b, x1b, ink) => { if (x1a > x0a || x1b > x0b) core.quad([x0a, y, 0], [Math.max(x0a, x1a), y, 0], [Math.max(x0b, x1b), y + STEP, 0], [x0b, y + STEP, 0], ink); };
-      part(a[0], Math.min(a[1], split), b[0], Math.min(b[1], split), { ...FLAME, id });
-      part(Math.max(a[0], split), a[1], Math.max(b[0], split), b[1], body);
-    }
-    core.pop();
-  }
 }
 
 // искры к луне: [x, y, z, величина] на каждую — относительно середины огня
@@ -617,8 +601,8 @@ export function buildW(m, tk, head = 0, sim = null) {
   const sit = R.P.sit, st = sim.jug, FOOT_Z = 7.6 * sit;                                     // сидя — ступни впереди, колени кверху
   for (const [side, lx, ink] of [[-1, hip - 2.6 - 0.9 * sit, RED], [1, hip + 3 + 0.9 * sit, DKN]]) {
     const dx = side * 0.78, dz = 0.62, Pp = (t, y) => [lx + dx * t, y, 0.2 + FOOT_Z + dz * t];
-    m.tube([Pp(-1.9, 0.95), Pp(1.5, 1.1), Pp(5, 1.0), Pp(8, 1.25), Pp(10.3, 2.3), Pp(11.2, 4.0), Pp(10.5, 5.4)], u => 1.38 - 1.1 * Math.pow(u, 1.3), 5, { ...ink, flat: 0.8, cap: true });
-    const b = Pp(10.2, 6.1); bell(m, b[0], b[1], b[2], 0.6);
+    m.tube([Pp(-1.9, 0.95), Pp(1.5, 1.1), Pp(5, 1.0), Pp(7.2, 1.25), Pp(8.5, 2.3), Pp(9.2, 3.8), Pp(8.8, 5.0)], u => 1.38 - 1.1 * Math.pow(u, 1.3), 5, { ...ink, flat: 0.8, cap: true });
+    const b = Pp(8.6, 5.7); bell(m, b[0], b[1], b[2], 0.6);
     m.push().move(lx, 0, 0.2 + FOOT_Z).lathe([[1.25, 2.4], [2.1, 3.9]], 6, { ...ink, sz: 1 }).pop();      // отворот у щиколотки
   }
   // ноги: трико без узора — левая серая, правая чёрная (слово автора 11.12: «штаны без ромбов, просто серо-чёрные»); колени ходят с приседом

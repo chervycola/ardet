@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 524 417. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 524 417. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 523 034. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 523 034. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -165,7 +165,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='02e41fd · 2026-12-16';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '02e41fd · 2026-12-16');</script>
+<script>window.ARDET_BUILD='f5ce1c4 · 2026-12-16';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', 'f5ce1c4 · 2026-12-16');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -61397,25 +61397,6 @@ System.register("proto3d/models", ["proto3d/mesh", "proto3d/phys", "src/sprites/
                 prev = cur;
             }
         }
-        // полумесяц над костром — низко, цвета запёкшейся крови; лицом к смотрящему
-        {
-            const [mx, my] = canon_js_3.FIRE_PARTS.MOON, cx = fx(mx), cy = 23 - my, id = core.id();
-            core.push().move(cx, cy, 0).rotY(Math.atan2(cam[0] - cx, cam[2]));
-            const R2 = 72, C2 = 52, STEP = 0.5;
-            const edge = y => { const o = R2 - y * y; if (o <= 0)
-                return null; const xl = -Math.sqrt(o), xo = Math.sqrt(o), c = C2 - (y - 1) * (y - 1); return [xl, c > 0 ? Math.min(xo, 4 - Math.sqrt(c)) : xo]; };
-            for (let y = -8.5; y < 8.5; y += STEP) {
-                const a = edge(y), b = edge(y + STEP);
-                if (!a || !b || a[1] <= a[0] || b[1] <= b[0])
-                    continue;
-                const split = -5.2, body = { tone: 1, code: mesh_js_1.C.CINNABAR_RASTER, emis: 0.42, id };
-                const part = (x0a, x1a, x0b, x1b, ink) => { if (x1a > x0a || x1b > x0b)
-                    core.quad([x0a, y, 0], [Math.max(x0a, x1a), y, 0], [Math.max(x0b, x1b), y + STEP, 0], [x0b, y + STEP, 0], ink); };
-                part(a[0], Math.min(a[1], split), b[0], Math.min(b[1], split), { ...FLAME, id });
-                part(Math.max(a[0], split), a[1], Math.max(b[0], split), b[1], body);
-            }
-            core.pop();
-        }
     }
     exports_155("fireLive", fireLive);
     // искры к луне: [x, y, z, величина] на каждую — относительно середины огня
@@ -61848,8 +61829,8 @@ System.register("proto3d/models", ["proto3d/mesh", "proto3d/phys", "src/sprites/
         const sit = R.P.sit, st = sim.jug, FOOT_Z = 7.6 * sit; // сидя — ступни впереди, колени кверху
         for (const [side, lx, ink] of [[-1, hip - 2.6 - 0.9 * sit, RED], [1, hip + 3 + 0.9 * sit, DKN]]) {
             const dx = side * 0.78, dz = 0.62, Pp = (t, y) => [lx + dx * t, y, 0.2 + FOOT_Z + dz * t];
-            m.tube([Pp(-1.9, 0.95), Pp(1.5, 1.1), Pp(5, 1.0), Pp(8, 1.25), Pp(10.3, 2.3), Pp(11.2, 4.0), Pp(10.5, 5.4)], u => 1.38 - 1.1 * Math.pow(u, 1.3), 5, { ...ink, flat: 0.8, cap: true });
-            const b = Pp(10.2, 6.1);
+            m.tube([Pp(-1.9, 0.95), Pp(1.5, 1.1), Pp(5, 1.0), Pp(7.2, 1.25), Pp(8.5, 2.3), Pp(9.2, 3.8), Pp(8.8, 5.0)], u => 1.38 - 1.1 * Math.pow(u, 1.3), 5, { ...ink, flat: 0.8, cap: true });
+            const b = Pp(8.6, 5.7);
             bell(m, b[0], b[1], b[2], 0.6);
             m.push().move(lx, 0, 0.2 + FOOT_Z).lathe([[1.25, 2.4], [2.1, 3.9]], 6, { ...ink, sz: 1 }).pop(); // отворот у щиколотки
         }
@@ -74237,7 +74218,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         } };
         const TW = W.D.TOWN, TC = [(TW.x0 + TW.x1) / 2, (TW.y0 + TW.y1) / 2], inTown = (x, y) => x > TW.x0 && x < TW.x1 && y > TW.y0 && y < TW.y1;
         const faceOf = (gx, gy) => (inTown(gx, gy) ? 0 : Math.atan2(TC[0] - gx, (TC[1] - gy) * terrain_js_2.ZS)); // в городке — лицом на юг, за городком — к городку
-        const seenBuild = new Set();
+        const seenBuild = new Set(['campfire', 'firelog']);
         const cf = byId('campfire');
         if (cf) {
             const fcx = CF.x + canon_js_4.FIRE_PARTS.FX, fcy = CF.y + canon_js_4.FIRE_PARTS.FY, base = at(fcx, fcy);
@@ -74253,8 +74234,6 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 place(lg.x + 15, lg.y + lg.h - 2, m => models_js_11.buildLog(m));
                 hidden.add(lc);
             }
-            seenBuild.add('campfire');
-            seenBuild.add('firelog');
         }
         const jh = loc('jester_home'), jc = byId('jester_home');
         if (jh && live) {
@@ -75082,7 +75061,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             S.focus = best;
             $('p3name').textContent = best ? best.name : '';
             $('p3name').hidden = !best || !best.name;
-            $('p3hint').hidden = !best || !best.name;
+            $('p3hint').hidden = !best;
             $('p3bLook').hidden = !best;
             const ub = $('p3bUse');
             ub.hidden = !(best && best.use);

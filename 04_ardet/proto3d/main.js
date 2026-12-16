@@ -307,7 +307,7 @@ async function loadScene(key, first = false) {
 
   const TW = W.D.TOWN, TC = [(TW.x0 + TW.x1) / 2, (TW.y0 + TW.y1) / 2], inTown = (x, y) => x > TW.x0 && x < TW.x1 && y > TW.y0 && y < TW.y1;
   const faceOf = (gx, gy) => (inTown(gx, gy) ? 0 : Math.atan2(TC[0] - gx, (TC[1] - gy) * ZS));   // в городке — лицом на юг, за городком — к городку
-  const seenBuild = new Set();
+  const seenBuild = new Set(['campfire', 'firelog']);
   const cf = byId('campfire');
   if (cf) {
     const fcx = CF.x + FIRE_PARTS.FX, fcy = CF.y + FIRE_PARTS.FY, base = at(fcx, fcy);
@@ -320,7 +320,6 @@ async function loadScene(key, first = false) {
     lights.push(live.light);
     const lg = loc('firelog'), lc = byId('firelog');
     if (lg && lc) { place(lg.x + 15, lg.y + lg.h - 2, m => buildLog(m)); hidden.add(lc); }
-    seenBuild.add('campfire'); seenBuild.add('firelog');
   }
   const jh = loc('jester_home'), jc = byId('jester_home');
   if (jh && live) {
@@ -829,7 +828,7 @@ function focus() {
     S.focus = best;
     $('p3name').textContent = best ? best.name : '';
     $('p3name').hidden = !best || !best.name;
-    $('p3hint').hidden = !best || !best.name;
+    $('p3hint').hidden = !best;
     $('p3bLook').hidden = !best;
     const ub = $('p3bUse'); ub.hidden = !(best && best.use); if (best && best.use) ub.textContent = best.room ? '⌂ выйти' : '⌂ войти';
     if (!best && S.lookOpen) closeLook();
