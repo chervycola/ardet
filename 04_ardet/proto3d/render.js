@@ -275,6 +275,8 @@ in vec3 vW; in vec3 vN; in vec2 vUV;
 layout(location=0) out vec4 o;
 uniform sampler2D uAtlas;
 uniform float uOwn;                                                  // объём постройки из плана: грань, стоящая к солнцу спиной, своей тенью не гасится
+uniform int uRevealN;
+uniform vec4 uReveal[4];
 ${LIGHT_GLSL}
 ${TONE_GLSL}
 void main() {
@@ -300,13 +302,49 @@ void main() {
   // спина объёма — та же стена: краска лица без сплошных красок (вывеска задом наперёд не горит), чуть темнее
   if (rear) { code = 0.0; l *= 0.9; }
   o = vec4(curve(lum * l), code, 0.0, code > 0.5 ? 0.0 : 1.0);
+  // показуха: неподвижный взгляд вблизи подделки проявляет шов
+  if (uRevealN > 0 && code < 0.55) {
+    float rk = 0.0;
+    for (int i = 0; i < 4; i++) {
+      if (i >= uRevealN) break;
+      float d = length(vW.xz - uReveal[i].xz);
+      float R = uReveal[i].w;
+      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+    }
+    if (rk > 0.01) {
+      const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+      int bx = int(gl_FragCoord.x) & 3, by = int(gl_FragCoord.y) & 3;
+      float thr = float(BAYER[by * 4 + bx]) / 16.0;
+      if (thr < rk * 0.4) discard;
+      o.g = mix(o.g, 0.0, rk * 0.6);
+      o.r = mix(o.r, o.r * 0.4, rk * 0.5);
+    }
+  }
 }`;
 
 const SOLID_DEPTH_FS = `#version 300 es
 precision highp float;
 in vec3 vW; in vec3 vN; in vec2 vUV;
 uniform sampler2D uAtlas;
-void main() { if (texture(uAtlas, vec2(vUV.x > 3.5 ? vUV.x - 4.0 : vUV.x > 1.5 ? vUV.x - 2.0 : vUV.x, vUV.y)).a < 0.4) discard; }`;
+uniform int uRevealN;
+uniform vec4 uReveal[4];
+void main() {
+  if (texture(uAtlas, vec2(vUV.x > 3.5 ? vUV.x - 4.0 : vUV.x > 1.5 ? vUV.x - 2.0 : vUV.x, vUV.y)).a < 0.4) discard;
+  if (uRevealN > 0) {
+    float rk = 0.0;
+    for (int i = 0; i < 4; i++) {
+      if (i >= uRevealN) break;
+      float d = length(vW.xz - uReveal[i].xz);
+      float R = uReveal[i].w;
+      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+    }
+    if (rk > 0.01) {
+      const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+      int bx = int(gl_FragCoord.x) & 3, by = int(gl_FragCoord.y) & 3;
+      if (float(BAYER[by * 4 + bx]) / 16.0 < rk * 0.4) discard;
+    }
+  }
+}`;
 
 // формы из граней (mesh.js): тон, сплошная краска, номер грани, свой свет — у каждой вершины; узор — по развёртке.
 // Штрих по форме (как в гравюре): тень кладётся линиями — срезами по высоте, в густой тени добавляется косой
@@ -353,8 +391,11 @@ precision highp float;
 in vec3 vW; in vec3 vN; flat in vec4 vAtt; in vec4 vPat;
 layout(location=0) out vec4 o;
 uniform float uHatch;
+uniform int uRevealN;
+uniform vec4 uReveal[4];
 ${LIGHT_GLSL}
 const float HT = 2.5, HW0 = 0.3;
+const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
 // линии семейства f; D — темнота 0…1: чем темнее, тем более мелкие линии входят в рисунок
 float strokes(float f, float D) {
   if (D <= 0.04) return 0.0;
@@ -416,12 +457,47 @@ void main() {
   }
   if (alt) { pc = paper ? 0.2 : 0.4; ink = 0.0; tone = paper ? 0.0 : 1.0; }
   o = vec4(tone, ink > 0.5 ? ic : pc, id, 1.0);
+  // показуха: неподвижный взгляд вблизи подделки проявляет шов — дыры по Байеру, краска в пепел; свеча не редеет
+  if (uRevealN > 0 && o.g < 0.55) {
+    float rk = 0.0;
+    for (int i = 0; i < 4; i++) {
+      if (i >= uRevealN) break;
+      float d = length(vW.xz - uReveal[i].xz);
+      float R = uReveal[i].w;
+      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+    }
+    if (rk > 0.01) {
+      int bx = int(gl_FragCoord.x) & 3, by = int(gl_FragCoord.y) & 3;
+      float thr = float(BAYER[by * 4 + bx]) / 16.0;
+      float holes = rk * 0.4;
+      if (thr < holes) discard;
+      o.g = mix(o.g, 0.0, rk * 0.6);
+      o.r = mix(o.r, o.r * 0.4, rk * 0.5);
+    }
+  }
 }`;
 
 const MODEL_DEPTH_FS = `#version 300 es
 precision highp float;
 in vec3 vW; in vec3 vN; flat in vec4 vAtt; in vec4 vPat;
-void main() {}`;
+uniform int uRevealN;
+uniform vec4 uReveal[4];
+void main() {
+  if (uRevealN > 0) {
+    float rk = 0.0;
+    for (int i = 0; i < 4; i++) {
+      if (i >= uRevealN) break;
+      float d = length(vW.xz - uReveal[i].xz);
+      float R = uReveal[i].w;
+      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+    }
+    if (rk > 0.01) {
+      const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+      int bx = int(gl_FragCoord.x) & 3, by = int(gl_FragCoord.y) & 3;
+      if (float(BAYER[by * 4 + bx]) / 16.0 < rk * 0.4) discard;
+    }
+  }
+}`;
 
 const POINT_VS = `#version 300 es
 layout(location=0) in vec4 aPos;
@@ -821,6 +897,7 @@ export function createRenderer(canvas) {
     gl.uniformMatrix4fv(ps.u.uVP, false, VP);
     gl.uniform1i(ps.u.uAtlas, 3);
     if (!depthOnly) setLight(ps, F);
+    { const rn = F.revealN || 0; gl.uniform1i(ps.u.uRevealN, rn); if (rn) gl.uniform4fv(ps.u.uReveal, F.reveal); }
     for (const S of R.solids) {
       if (!S.on) continue;
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, S.atlasTex);
@@ -835,6 +912,7 @@ export function createRenderer(canvas) {
       gl.uniformMatrix4fv(pm.u.uVP, false, VP);
       { const w = F.wind || [1, 0, 0, 0], g = F.gust || [0, 0, 0, 0]; gl.uniform4f(pm.u.uWind, w[0], w[1], w[2], w[3]); gl.uniform4f(pm.u.uGust, g[0], g[1], g[2], g[3]); }   // тень качается вместе с деревом
       if (!depthOnly) { setLight(pm, F); gl.uniform1f(pm.u.uHatch, F.hatch ? 1 : 0); }
+      { const rn = F.revealN || 0; gl.uniform1i(pm.u.uRevealN, rn); if (rn) gl.uniform4fv(pm.u.uReveal, F.reveal); }
       for (const m of R.models.values()) {
         if (!m.on || !m.n || (depthOnly && !m.shadow)) continue;
         if (m.cull === 'front') { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); }

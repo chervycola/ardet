@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 523 034. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 523 034. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 528 357. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 528 357. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -165,7 +165,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='f5ce1c4 · 2026-12-16';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', 'f5ce1c4 · 2026-12-16');</script>
+<script>window.ARDET_BUILD='925345c · 2026-12-16';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '925345c · 2026-12-16');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -71653,6 +71653,12 @@ System.register("proto3d/render", [], function (exports_170, context_170) {
             gl.uniform1i(ps.u.uAtlas, 3);
             if (!depthOnly)
                 setLight(ps, F);
+            {
+                const rn = F.revealN || 0;
+                gl.uniform1i(ps.u.uRevealN, rn);
+                if (rn)
+                    gl.uniform4fv(ps.u.uReveal, F.reveal);
+            }
             for (const S of R.solids) {
                 if (!S.on)
                     continue;
@@ -71676,6 +71682,12 @@ System.register("proto3d/render", [], function (exports_170, context_170) {
                 if (!depthOnly) {
                     setLight(pm, F);
                     gl.uniform1f(pm.u.uHatch, F.hatch ? 1 : 0);
+                }
+                {
+                    const rn = F.revealN || 0;
+                    gl.uniform1i(pm.u.uRevealN, rn);
+                    if (rn)
+                        gl.uniform4fv(pm.u.uReveal, F.reveal);
                 }
                 for (const m of R.models.values()) {
                     if (!m.on || !m.n || (depthOnly && !m.shadow))
@@ -72048,6 +72060,8 @@ in vec3 vW; in vec3 vN; in vec2 vUV;
 layout(location=0) out vec4 o;
 uniform sampler2D uAtlas;
 uniform float uOwn;                                                  // объём постройки из плана: грань, стоящая к солнцу спиной, своей тенью не гасится
+uniform int uRevealN;
+uniform vec4 uReveal[4];
 ${LIGHT_GLSL}
 ${TONE_GLSL}
 void main() {
@@ -72073,12 +72087,48 @@ void main() {
   // спина объёма — та же стена: краска лица без сплошных красок (вывеска задом наперёд не горит), чуть темнее
   if (rear) { code = 0.0; l *= 0.9; }
   o = vec4(curve(lum * l), code, 0.0, code > 0.5 ? 0.0 : 1.0);
+  // показуха: неподвижный взгляд вблизи подделки проявляет шов
+  if (uRevealN > 0 && code < 0.55) {
+    float rk = 0.0;
+    for (int i = 0; i < 4; i++) {
+      if (i >= uRevealN) break;
+      float d = length(vW.xz - uReveal[i].xz);
+      float R = uReveal[i].w;
+      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+    }
+    if (rk > 0.01) {
+      const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+      int bx = int(gl_FragCoord.x) & 3, by = int(gl_FragCoord.y) & 3;
+      float thr = float(BAYER[by * 4 + bx]) / 16.0;
+      if (thr < rk * 0.4) discard;
+      o.g = mix(o.g, 0.0, rk * 0.6);
+      o.r = mix(o.r, o.r * 0.4, rk * 0.5);
+    }
+  }
 }`;
             SOLID_DEPTH_FS = `#version 300 es
 precision highp float;
 in vec3 vW; in vec3 vN; in vec2 vUV;
 uniform sampler2D uAtlas;
-void main() { if (texture(uAtlas, vec2(vUV.x > 3.5 ? vUV.x - 4.0 : vUV.x > 1.5 ? vUV.x - 2.0 : vUV.x, vUV.y)).a < 0.4) discard; }`;
+uniform int uRevealN;
+uniform vec4 uReveal[4];
+void main() {
+  if (texture(uAtlas, vec2(vUV.x > 3.5 ? vUV.x - 4.0 : vUV.x > 1.5 ? vUV.x - 2.0 : vUV.x, vUV.y)).a < 0.4) discard;
+  if (uRevealN > 0) {
+    float rk = 0.0;
+    for (int i = 0; i < 4; i++) {
+      if (i >= uRevealN) break;
+      float d = length(vW.xz - uReveal[i].xz);
+      float R = uReveal[i].w;
+      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+    }
+    if (rk > 0.01) {
+      const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+      int bx = int(gl_FragCoord.x) & 3, by = int(gl_FragCoord.y) & 3;
+      if (float(BAYER[by * 4 + bx]) / 16.0 < rk * 0.4) discard;
+    }
+  }
+}`;
             // формы из граней (mesh.js): тон, сплошная краска, номер грани, свой свет — у каждой вершины; узор — по развёртке.
             // Штрих по форме (как в гравюре): тень кладётся линиями — срезами по высоте, в густой тени добавляется косой
             // перекрёстный срез; линии сидят на вещи (не на стекле), их густота на экране держится от 2,5 до 5 точек:
@@ -72123,8 +72173,11 @@ precision highp float;
 in vec3 vW; in vec3 vN; flat in vec4 vAtt; in vec4 vPat;
 layout(location=0) out vec4 o;
 uniform float uHatch;
+uniform int uRevealN;
+uniform vec4 uReveal[4];
 ${LIGHT_GLSL}
 const float HT = 2.5, HW0 = 0.3;
+const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
 // линии семейства f; D — темнота 0…1: чем темнее, тем более мелкие линии входят в рисунок
 float strokes(float f, float D) {
   if (D <= 0.04) return 0.0;
@@ -72186,11 +72239,46 @@ void main() {
   }
   if (alt) { pc = paper ? 0.2 : 0.4; ink = 0.0; tone = paper ? 0.0 : 1.0; }
   o = vec4(tone, ink > 0.5 ? ic : pc, id, 1.0);
+  // показуха: неподвижный взгляд вблизи подделки проявляет шов — дыры по Байеру, краска в пепел; свеча не редеет
+  if (uRevealN > 0 && o.g < 0.55) {
+    float rk = 0.0;
+    for (int i = 0; i < 4; i++) {
+      if (i >= uRevealN) break;
+      float d = length(vW.xz - uReveal[i].xz);
+      float R = uReveal[i].w;
+      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+    }
+    if (rk > 0.01) {
+      int bx = int(gl_FragCoord.x) & 3, by = int(gl_FragCoord.y) & 3;
+      float thr = float(BAYER[by * 4 + bx]) / 16.0;
+      float holes = rk * 0.4;
+      if (thr < holes) discard;
+      o.g = mix(o.g, 0.0, rk * 0.6);
+      o.r = mix(o.r, o.r * 0.4, rk * 0.5);
+    }
+  }
 }`;
             MODEL_DEPTH_FS = `#version 300 es
 precision highp float;
 in vec3 vW; in vec3 vN; flat in vec4 vAtt; in vec4 vPat;
-void main() {}`;
+uniform int uRevealN;
+uniform vec4 uReveal[4];
+void main() {
+  if (uRevealN > 0) {
+    float rk = 0.0;
+    for (int i = 0; i < 4; i++) {
+      if (i >= uRevealN) break;
+      float d = length(vW.xz - uReveal[i].xz);
+      float R = uReveal[i].w;
+      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+    }
+    if (rk > 0.01) {
+      const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+      int bx = int(gl_FragCoord.x) & 3, by = int(gl_FragCoord.y) & 3;
+      if (float(BAYER[by * 4 + bx]) / 16.0 < rk * 0.4) discard;
+    }
+  }
+}`;
             POINT_VS = `#version 300 es
 layout(location=0) in vec4 aPos;
 uniform mat4 uVP;
@@ -73961,9 +74049,9 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
         }
     };
 });
-System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/world/disc", "src/sprites/locations/canon", "src/render/breath", "proto3d/shell"], function (exports_177, context_177) {
+System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/world/disc", "src/sprites/locations/canon", "src/content/potemkin", "src/render/breath", "proto3d/shell"], function (exports_177, context_177) {
     "use strict";
-    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_13, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, disc_js_48, canon_js_4, breath_js_7, shell_js_1, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, curZone, glitchT, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, figMesh, floors, pix, keys, stick, lookTouch, lookLines, lookLine, capTimer, ACT, lightBuf, lightK, EMPTY, dustBuf, HOOKS, dbgOn;
+    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_13, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, disc_js_48, canon_js_4, potemkin_js_4, breath_js_7, shell_js_1, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, curZone, glitchT, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, potFakes, potReveal, potStill, revealBuf, figMesh, floors, pix, keys, stick, lookTouch, lookLines, lookLine, capTimer, ACT, lightBuf, lightK, EMPTY, dustBuf, HOOKS, dbgOn;
     var __moduleName = context_177 && context_177.id;
     // зона мира: кольцо (0 — городок, 1–9 — эпохи, 10+ — за огнём) и сторона (south, north, east, west, plain)
     function sideOf(x, y) {
@@ -74810,6 +74898,12 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             house: HST,
             life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug }; // для проверок снаружи (shot.mjs и ходовые)
         curZone = zoneOf(CX, CY);
+        // показуха: собрать подделки из целей сцены
+        potFakes = targets.filter(t => t.id && potemkin_js_4.POTEMKIN_LOOKS[t.id]).map(t => ({
+            id: t.id, X: t.X, Z: t.Z, tender: potemkin_js_4.POTEMKIN_TENDER.has(t.id), seam: potemkin_js_4.POTEMKIN_LOOKS[t.id], target: t
+        }));
+        potReveal.clear();
+        potStill = 0;
         S.busy = false;
     }
     function resize() {
@@ -75274,6 +75368,33 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         }
         const moving = Math.hypot(S.vx, S.vz) / WALK;
         const eye = [S.x - CX, S.camY + Math.sin(S.bob * Math.PI * 2) * 0.45 * Math.min(1, moving), (S.y - CY) * terrain_js_2.ZS];
+        // показуха: неподвижный взгляд вблизи подделки проявляет шов
+        let potN = 0;
+        if (potFakes.length) {
+            potStill = moving < 0.05 ? potStill + 1 : 0;
+            for (const f of potFakes) {
+                const d = Math.hypot(f.X - eye[0], f.Z - eye[2]);
+                let r = potReveal.get(f.id) || 0;
+                if (d < POT_R && potStill > POT_STILL)
+                    r = Math.min(1, r + POT_RISE);
+                else if (r > 0)
+                    r = Math.max(0, r - POT_FALL);
+                if (r > 0)
+                    potReveal.set(f.id, r);
+                else
+                    potReveal.delete(f.id);
+            }
+            revealBuf.fill(0);
+            const active = potFakes.filter(f => potReveal.has(f.id)).sort((a, b) => Math.hypot(a.X - eye[0], a.Z - eye[2]) - Math.hypot(b.X - eye[0], b.Z - eye[2]));
+            potN = Math.min(4, active.length);
+            for (let i = 0; i < potN; i++) {
+                const f = active[i], r = potReveal.get(f.id);
+                revealBuf[i * 4] = f.X;
+                revealBuf[i * 4 + 1] = 0;
+                revealBuf[i * 4 + 2] = f.Z;
+                revealBuf[i * 4 + 3] = r;
+            }
+        }
         const tanY = Math.tan(FOV_Y / 2), tanX = tanY * R.w / R.h;
         const sm = render_js_1.shadowMatrices(sky.dir, [eye[0] + fwd[0] * 420, eye[1] - EYE, eye[2] + fwd[2] * 420], 900, 7000);
         // ветер — тот же, что в игре (world/wind.js): шаг в шаг, по 60 в секунду; под ногами — своё кольцо, у костра тише.
@@ -75388,6 +75509,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             grain: 0.06, vign: 0.45, tick: tk, glitch: Math.max(0, glitchT) / 3,
             // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
             wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
+            revealN: potN, reveal: revealBuf,
         });
     }
     // ═══ ИГРА В ОБЪЁМЕ — что знает мир (оболочке: shell.js) ═══
@@ -75563,6 +75685,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             function (canon_js_4_1) {
                 canon_js_4 = canon_js_4_1;
             },
+            function (potemkin_js_4_1) {
+                potemkin_js_4 = potemkin_js_4_1;
+            },
             function (breath_js_7_1) {
                 breath_js_7 = breath_js_7_1;
             },
@@ -75668,6 +75793,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             who = null; // где в сцене встал тот, к кому пришли (сцена «житель»): к нему встаём лицом
             windTk = -1; // до какого шага мира ветер игры уже досчитан
             solidLocs = W.locations; // чьи плоские рамки из игры ещё держат идущего: у мест, вставших формой, держат упоры формы
+            // показуха: неподвижный взгляд вблизи подделки проявляет шов (src/world/potemkin.js → шейдер)
+            POT_STILL = 150, POT_RISE = 1 / 90, POT_FALL = 1 / 40, POT_SEAM = 0.5, POT_R = 100;
+            potFakes = [], potReveal = new Map(), potStill = 0;
+            revealBuf = new Float32Array(16);
             figMesh = new mesh_js_13.Mesh();
             // пол под ногами: у места, вставшего формой со своим полом (чаша кратера, ступени крипты, дно русла), — пол формы;
             // иначе — земля. Вещи по-прежнему ставятся на землю (groundY): пол — только для идущего

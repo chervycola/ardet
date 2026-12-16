@@ -47,6 +47,7 @@ import { createRenderer, shadowMatrices, V3 } from './render.js';
 import { RAISED } from '../src/world/arteries.js';
 import { ringAt, TOWN } from '../src/world/disc.js';
 import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
+import { POTEMKIN_LOOKS, POTEMKIN_TENDER } from '../src/content/potemkin.js';
 import { breathAt } from '../src/render/breath.js';
 import { gameOn, initShell } from './shell.js';        // игра в объёме: заглавная, музыка, связь (в листе пробы спит)
 
@@ -169,6 +170,10 @@ let trees = [0, 0, 0];                                   // деревьев ф�
 let who = null;                                          // где в сцене встал тот, к кому пришли (сцена «житель»): к нему встаём лицом
 let windTk = -1;                                         // до какого шага мира ветер игры уже досчитан
 let solidLocs = W.locations;                             // чьи плоские рамки из игры ещё держат идущего: у мест, вставших формой, держат упоры формы
+// показуха: неподвижный взгляд вблизи подделки проявляет шов (src/world/potemkin.js → шейдер)
+const POT_STILL = 150, POT_RISE = 1 / 90, POT_FALL = 1 / 40, POT_SEAM = 0.5, POT_R = 100;
+let potFakes = [], potReveal = new Map(), potStill = 0;
+const revealBuf = new Float32Array(16);
 const figMesh = new Mesh();
 
 // высота земли под точкой мира — по сетке, которую видит глаз
@@ -667,6 +672,11 @@ async function loadScene(key, first = false) {
     house: HST,
     life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug };   // для проверок снаружи (shot.mjs и ходовые)
   curZone = zoneOf(CX, CY);
+  // показуха: собрать подделки из целей сцены
+  potFakes = targets.filter(t => t.id && POTEMKIN_LOOKS[t.id]).map(t => ({
+    id: t.id, X: t.X, Z: t.Z, tender: POTEMKIN_TENDER.has(t.id), seam: POTEMKIN_LOOKS[t.id], target: t
+  }));
+  potReveal.clear(); potStill = 0;
   S.busy = false;
 }
 
@@ -953,6 +963,26 @@ function draw() {
   }
   const moving = Math.hypot(S.vx, S.vz) / WALK;
   const eye = [S.x - CX, S.camY + Math.sin(S.bob * Math.PI * 2) * 0.45 * Math.min(1, moving), (S.y - CY) * ZS];
+  // показуха: неподвижный взгляд вблизи подделки проявляет шов
+  let potN = 0;
+  if (potFakes.length) {
+    potStill = moving < 0.05 ? potStill + 1 : 0;
+    for (const f of potFakes) {
+      const d = Math.hypot(f.X - eye[0], f.Z - eye[2]);
+      let r = potReveal.get(f.id) || 0;
+      if (d < POT_R && potStill > POT_STILL) r = Math.min(1, r + POT_RISE);
+      else if (r > 0) r = Math.max(0, r - POT_FALL);
+      if (r > 0) potReveal.set(f.id, r); else potReveal.delete(f.id);
+    }
+    revealBuf.fill(0);
+    const active = potFakes.filter(f => potReveal.has(f.id)).sort((a, b) =>
+      Math.hypot(a.X - eye[0], a.Z - eye[2]) - Math.hypot(b.X - eye[0], b.Z - eye[2]));
+    potN = Math.min(4, active.length);
+    for (let i = 0; i < potN; i++) {
+      const f = active[i], r = potReveal.get(f.id);
+      revealBuf[i * 4] = f.X; revealBuf[i * 4 + 1] = 0; revealBuf[i * 4 + 2] = f.Z; revealBuf[i * 4 + 3] = r;
+    }
+  }
   const tanY = Math.tan(FOV_Y / 2), tanX = tanY * R.w / R.h;
   const sm = shadowMatrices(sky.dir, [eye[0] + fwd[0] * 420, eye[1] - EYE, eye[2] + fwd[2] * 420], 900, 7000);
   // ветер — тот же, что в игре (world/wind.js): шаг в шаг, по 60 в секунду; под ногами — своё кольцо, у костра тише.
@@ -1028,6 +1058,7 @@ function draw() {
     grain: 0.06, vign: 0.45, tick: tk, glitch: Math.max(0, glitchT) / 3,
     // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
     wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
+    revealN: potN, reveal: revealBuf,
   });
 }
 
