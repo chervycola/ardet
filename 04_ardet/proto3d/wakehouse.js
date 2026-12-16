@@ -238,12 +238,12 @@ function doorLeaf(m, open, near = 1) {
   // надпись нацарапана ключом или ногтём — тонкие кривые царапины в дереве, проступает светлое дерево под тёмной поверхностью
   // видна только вблизи (near > 0): при подходе проступает, издалека — просто дверь
   if (near > 0) {
-  const id = m.id(), ink = T(0.42, { id, alpha: near * 0.7 }), px = 0.055, dp = -0.22;
-  const jit = (k, s) => (Math.sin(k * 127.1 + s * 311.7) * 43758.5) % 1 * 0.012 - 0.006;
+  const id = m.id(), ink = T(0.42, { id, alpha: near * 0.55 }), px = 0.04, dp = -0.22;
+  const jit = (k, s) => (Math.sin(k * 127.1 + s * 311.7) * 43758.5) % 1 * 0.015 - 0.0075;
   const scratch = (x0, y0, x1, y1, k) => {
     const pts = [];
-    for (let i = 0; i <= 5; i++) { const t = i / 5; pts.push([x0 + (x1 - x0) * t + jit(k + i, 1), y0 + (y1 - y0) * t + jit(k + i, 2), dp + jit(k + i, 3) * 0.1]); }
-    m.tube(pts, 0.003, 3, ink);
+    for (let i = 0; i <= 6; i++) { const t = i / 6; pts.push([x0 + (x1 - x0) * t + jit(k + i, 1), y0 + (y1 - y0) * t + jit(k + i, 2), dp + jit(k + i, 3) * 0.08]); }
+    m.tube(pts, 0.002, 3, ink);
   };
   const STROKES = {
     'В': [[0,0,0,4],[0,4,2,4],[2,4,2,2.5],[2,2.5,0,2],[0,2,2,2],[2,2,2,0],[2,0,0,0]],

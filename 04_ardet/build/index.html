@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 524 127. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 524 127. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 524 417. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 524 417. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -38,7 +38,7 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 #p3at { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
 #p3name { background: rgba(13, 11, 10, 0.78); padding: 6px 9px; }
-#p3hint { font: 400 10px/1 var(--ui); color: var(--ash); background: rgba(13, 11, 10, 0.6); padding: 3px 6px; letter-spacing: 0.1em; }
+#p3hint { font: 400 11px/1 var(--ui); color: var(--bone); background: rgba(13, 11, 10, 0.78); padding: 4px 7px; letter-spacing: 0.12em; border: 1px solid rgba(217,207,184,0.3); }
 @media (hover: none) { #p3hint { display: none; } }
 #p3keys { color: var(--ash); background: rgba(13, 11, 10, 0.6); padding: 4px 8px; text-align: center; }
 #p3look { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(560px, calc(100% - 32px)); max-height: 78%; overflow: auto; box-sizing: border-box;
@@ -165,7 +165,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='ec1efba · 2026-12-16';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', 'ec1efba · 2026-12-16');</script>
+<script>window.ARDET_BUILD='02e41fd · 2026-12-16';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '02e41fd · 2026-12-16');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -64863,15 +64863,15 @@ System.register("proto3d/wakehouse", ["proto3d/mesh", "proto3d/models"], functio
         // надпись нацарапана ключом или ногтём — тонкие кривые царапины в дереве, проступает светлое дерево под тёмной поверхностью
         // видна только вблизи (near > 0): при подходе проступает, издалека — просто дверь
         if (near > 0) {
-            const id = m.id(), ink = models_js_3.T(0.42, { id, alpha: near * 0.7 }), px = 0.055, dp = -0.22;
-            const jit = (k, s) => (Math.sin(k * 127.1 + s * 311.7) * 43758.5) % 1 * 0.012 - 0.006;
+            const id = m.id(), ink = models_js_3.T(0.42, { id, alpha: near * 0.55 }), px = 0.04, dp = -0.22;
+            const jit = (k, s) => (Math.sin(k * 127.1 + s * 311.7) * 43758.5) % 1 * 0.015 - 0.0075;
             const scratch = (x0, y0, x1, y1, k) => {
                 const pts = [];
-                for (let i = 0; i <= 5; i++) {
-                    const t = i / 5;
-                    pts.push([x0 + (x1 - x0) * t + jit(k + i, 1), y0 + (y1 - y0) * t + jit(k + i, 2), dp + jit(k + i, 3) * 0.1]);
+                for (let i = 0; i <= 6; i++) {
+                    const t = i / 6;
+                    pts.push([x0 + (x1 - x0) * t + jit(k + i, 1), y0 + (y1 - y0) * t + jit(k + i, 2), dp + jit(k + i, 3) * 0.08]);
                 }
-                m.tube(pts, 0.003, 3, ink);
+                m.tube(pts, 0.002, 3, ink);
             };
             const STROKES = {
                 'В': [[0, 0, 0, 4], [0, 4, 2, 4], [2, 4, 2, 2.5], [2, 2.5, 0, 2], [0, 2, 2, 2], [2, 2, 2, 0], [2, 0, 0, 0]],
@@ -74470,6 +74470,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             const tm = new mesh_js_13.Mesh(), nb = [L0.x0 - 200, L0.y0 - 300, L0.x1 + 200, L0.y1 + 200];
             let nNear = 0, nFar = 0;
             const TOWN_SP = new Set(['palm', 'bamboo', 'dead', 'stump']);
+            const hx = WHL.x + WHL.w / 2, hy = WHL.y + WHL.h / 2, HOUSE_VIEW = 400;
+            const nearHouse = (x, y) => Math.abs(x - hx) < HOUSE_VIEW && Math.abs(y - hy) < HOUSE_VIEW;
             for (const c of cards) {
                 const tr = c.thing.kind === 'дерево' ? c.thing.tree : null;
                 if (!tr)
@@ -74479,7 +74481,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     c.volOnly = true;
                     continue;
                 }
-                if (inTown(tr.x, tr.gy) && TOWN_SP.has(tr.sp)) {
+                if ((inTown(tr.x, tr.gy) || nearHouse(tr.x, tr.gy)) && TOWN_SP.has(tr.sp)) {
                     hidden.add(c);
                     c.volOnly = true;
                     continue;
@@ -74495,7 +74497,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     blockers.push({ x: tr.x, y: tr.gy, r, tree: true }); // ствол — упор
             }
             for (const tr of W.treesIn(L1.x0, L1.y0, L1.x1, L1.y1)) {
-                if (trees_js_1.TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3]) || inClear(tr.x, tr.gy) || (inTown(tr.x, tr.gy) && TOWN_SP.has(tr.sp)))
+                if (trees_js_1.TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3]) || inClear(tr.x, tr.gy) || ((inTown(tr.x, tr.gy) || nearHouse(tr.x, tr.gy)) && TOWN_SP.has(tr.sp)))
                     continue;
                 const p = at(tr.x, tr.gy);
                 tm.push().move(p[0], p[1], p[2]);

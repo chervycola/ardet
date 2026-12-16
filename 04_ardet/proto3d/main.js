@@ -458,16 +458,18 @@ async function loadScene(key, first = false) {
     const tm = new Mesh(), nb = [L0.x0 - 200, L0.y0 - 300, L0.x1 + 200, L0.y1 + 200];
     let nNear = 0, nFar = 0;
     const TOWN_SP = new Set(['palm', 'bamboo', 'dead', 'stump']);
+    const hx = WHL.x + WHL.w / 2, hy = WHL.y + WHL.h / 2, HOUSE_VIEW = 400;
+    const nearHouse = (x, y) => Math.abs(x - hx) < HOUSE_VIEW && Math.abs(y - hy) < HOUSE_VIEW;
     for (const c of cards) {
       const tr = c.thing.kind === 'дерево' ? c.thing.tree : null; if (!tr) continue;
       if (inClear(tr.x, tr.gy)) { hidden.add(c); c.volOnly = true; continue; }
-      if (inTown(tr.x, tr.gy) && TOWN_SP.has(tr.sp)) { hidden.add(c); c.volOnly = true; continue; }
+      if ((inTown(tr.x, tr.gy) || nearHouse(tr.x, tr.gy)) && TOWN_SP.has(tr.sp)) { hidden.add(c); c.volOnly = true; continue; }
       const p = at(tr.x, tr.gy); tm.push().move(p[0], p[1], p[2]); buildTree(tm, tr, 1); tm.pop();
       hidden.add(c); nNear++;
       const r = treeFoot(tr); if (r) blockers.push({ x: tr.x, y: tr.gy, r, tree: true });      // ствол — упор
     }
     for (const tr of W.treesIn(L1.x0, L1.y0, L1.x1, L1.y1)) {
-      if (TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3]) || inClear(tr.x, tr.gy) || (inTown(tr.x, tr.gy) && TOWN_SP.has(tr.sp))) continue;
+      if (TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3]) || inClear(tr.x, tr.gy) || ((inTown(tr.x, tr.gy) || nearHouse(tr.x, tr.gy)) && TOWN_SP.has(tr.sp))) continue;
       const p = at(tr.x, tr.gy); tm.push().move(p[0], p[1], p[2]); buildTree(tm, tr, 0); tm.pop(); nFar++;
     }
     if (tm.count) R.setModel('trees', tm.out());
