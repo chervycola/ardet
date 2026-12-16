@@ -24,6 +24,8 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 #p3at { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
 #p3name { background: rgba(13, 11, 10, 0.78); padding: 6px 9px; }
+#p3hint { font: 400 10px/1 var(--ui); color: var(--ash); background: rgba(13, 11, 10, 0.6); padding: 3px 6px; letter-spacing: 0.1em; }
+@media (hover: none) { #p3hint { display: none; } }
 #p3keys { color: var(--ash); background: rgba(13, 11, 10, 0.6); padding: 4px 8px; text-align: center; }
 #p3look { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(560px, calc(100% - 32px)); max-height: 78%; overflow: auto; box-sizing: border-box;
   background: var(--paper); color: var(--sepia); padding: 16px 18px 18px; box-shadow: 0 0 0 1px var(--sepia), 6px 6px 0 rgba(13, 11, 10, 0.55); cursor: pointer; user-select: text; -webkit-user-select: text; }
@@ -77,7 +79,7 @@ body:has(#liaison.on) #p3foot { bottom: calc(108px + env(safe-area-inset-bottom,
   <div id="p3stick" hidden><div id="p3knob"></div></div>
   <div id="p3look" hidden><div id="p3lookName"></div><div id="p3lookText"></div><div id="p3lookStamp" hidden></div></div>
   <div id="p3foot">
-    <div id="p3at"><div id="p3name" class="lab" hidden></div><button id="p3bLook" type="button" hidden>осмотреть</button><button id="p3bUse" type="button" hidden title="Клавиша F">⌂ выйти</button></div>
+    <div id="p3at"><div id="p3name" class="lab" hidden></div><div id="p3hint" hidden>E</div><button id="p3bLook" type="button" hidden>осмотреть</button><button id="p3bUse" type="button" hidden title="Клавиша F">⌂ выйти</button></div>
     <div id="p3keys" class="lab">WASD — идти · мышь — смотреть · Shift — быстрее · E — осмотреть · F — дело · 1 сутки · 2 растр · 3 объём · 4 место · 5 точка · 6 житель · 7 ветер · 8 обход городка</div>
   </div>
   <!-- __SHELL_IN__ -->

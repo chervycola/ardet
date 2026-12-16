@@ -153,7 +153,8 @@ const S = {
 const HST = { door: 0, want: 0, boots: false, shod: true, inside: false, near: false, slit: 0.2, first: true, at: null, heart: null, fill: null, lamps: [] };
 try { const raw = localStorage.getItem(DUST.KEY), d = raw ? JSON.parse(raw) : null; if (d && d.woke) HST.first = false; } catch (e) { HST.first = false; }
 const saveWoke = () => { try { localStorage.setItem(DUST.KEY, JSON.stringify({ woke: true })); } catch (e) {} };
-const houseNow = () => ({ door: HST.door, boots: HST.boots, near: HST.near, slit: HST.slit, beam: HST.beam });
+const houseNow = () => ({ door: HST.door, boots: HST.boots, near: HST.near, slit: HST.slit, beam: HST.beam, dist: HST.dist });
+
 const CALM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 const TK = Q.get('tk') !== null && !isNaN(+Q.get('tk')) ? +Q.get('tk') : null;   // остановить живое на шаге (для снимков)
 // сутки идут сами — в игре (как в прежней: 12 минут на круг, world/sky.js); в пробе час стоит, пока его не сменят кнопкой
@@ -306,6 +307,7 @@ async function loadScene(key, first = false) {
 
   const TW = W.D.TOWN, TC = [(TW.x0 + TW.x1) / 2, (TW.y0 + TW.y1) / 2], inTown = (x, y) => x > TW.x0 && x < TW.x1 && y > TW.y0 && y < TW.y1;
   const faceOf = (gx, gy) => (inTown(gx, gy) ? 0 : Math.atan2(TC[0] - gx, (TC[1] - gy) * ZS));   // в городке — лицом на юг, за городком — к городку
+  const seenBuild = new Set();
   const cf = byId('campfire');
   if (cf) {
     const fcx = CF.x + FIRE_PARTS.FX, fcy = CF.y + FIRE_PARTS.FY, base = at(fcx, fcy);
@@ -318,6 +320,7 @@ async function loadScene(key, first = false) {
     lights.push(live.light);
     const lg = loc('firelog'), lc = byId('firelog');
     if (lg && lc) { place(lg.x + 15, lg.y + lg.h - 2, m => buildLog(m)); hidden.add(lc); }
+    seenBuild.add('campfire'); seenBuild.add('firelog');
   }
   const jh = loc('jester_home'), jc = byId('jester_home');
   if (jh && live) {
@@ -327,12 +330,12 @@ async function loadScene(key, first = false) {
       const bp = at(jh.x + 12 + seat.pile[0], jh.y + 46 + seat.pile[1] / ZS); statics.push().move(bp[0], bp[1], bp[2]).rotY(W_YAW + seat.turn); buildBonePile(statics); statics.pop(); }
     if (jc) hidden.add(jc);
     blockers.push({ x: jh.x + 12, y: jh.y + 46, r: 7 });
-    targets.push({ id: 'jester_home', X: live.w[0], Y: live.w[1] + 30, Z: live.w[2], name: '', look: jh.look || '', r: 34 });
+    targets.push({ id: 'jester_home', X: live.w[0], Y: live.w[1] + 30, Z: live.w[2], name: 'W', look: jh.look || 'Сидит у костра.', r: 34 });
   }
   // у каждой вещи в объёме — своя привязка (tf): где стоит ось, во сколько раз крупнее рисунка, как повёрнута;
   // по ней ставятся её свет и взгляд на неё
   // поляны: где форма встала крупнее своего рисунка, деревья и мелочь поля убираются (игра сажала их вокруг рисунка)
-  const clears = [], inClear = (x, y) => clears.some(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1), formed = new Set(), seenBuild = new Set();
+  const clears = [], inClear = (x, y) => clears.some(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1), formed = new Set();
   // o — что форме нужно от земли: holes — проёмы в земле (['e', x, z, rx, rz] — эллипс, ['p', [x, z], …] — выпуклый
   // многоугольник; в мерах формы): землю там даёт сама форма; floor(x, z, g) — её пол под ногами идущего (высота
   // в мерах формы от её начала либо undefined — «тут пола нет»), в пределах floorBox (по умолчанию — поляна).
@@ -428,7 +431,7 @@ async function loadScene(key, first = false) {
       figs.push({ p, yaw: 0, l, mem, build: (m, tk, _l, E) => {
         jugDrive(sim.jug, mem, t => wMode(t, E.time === 'ночь', 0.37), tk);
         const yaw = wyaw + seat.turn * sitOf(sim.jug);
-        const head = turnTo(mem, 'head', wHeadWant(sim.jug, yaw, Math.atan2(fp[0] - p[0], fp[2] - p[2]), null), tk, 0.015);
+        const head = turnTo(mem, 'head', wHeadWant(sim.jug, yaw, Math.atan2(fp[0] - p[0], fp[2] - p[2])), tk, 0.015);
         fl.boost = tossFlare(sim.jug, tk);
         m.push().rotY(yaw); stepWSim(sim, tk, head); buildW(m, tk, head, sim); m.pop();
       } });
@@ -454,15 +457,17 @@ async function loadScene(key, first = false) {
   {
     const tm = new Mesh(), nb = [L0.x0 - 200, L0.y0 - 300, L0.x1 + 200, L0.y1 + 200];
     let nNear = 0, nFar = 0;
+    const TOWN_SP = new Set(['palm', 'bamboo', 'dead', 'stump']);
     for (const c of cards) {
       const tr = c.thing.kind === 'дерево' ? c.thing.tree : null; if (!tr) continue;
       if (inClear(tr.x, tr.gy)) { hidden.add(c); c.volOnly = true; continue; }
+      if (inTown(tr.x, tr.gy) && TOWN_SP.has(tr.sp)) { hidden.add(c); c.volOnly = true; continue; }
       const p = at(tr.x, tr.gy); tm.push().move(p[0], p[1], p[2]); buildTree(tm, tr, 1); tm.pop();
       hidden.add(c); nNear++;
       const r = treeFoot(tr); if (r) blockers.push({ x: tr.x, y: tr.gy, r, tree: true });      // ствол — упор
     }
     for (const tr of W.treesIn(L1.x0, L1.y0, L1.x1, L1.y1)) {
-      if (TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3]) || inClear(tr.x, tr.gy)) continue;
+      if (TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3]) || inClear(tr.x, tr.gy) || (inTown(tr.x, tr.gy) && TOWN_SP.has(tr.sp))) continue;
       const p = at(tr.x, tr.gy); tm.push().move(p[0], p[1], p[2]); buildTree(tm, tr, 0); tm.pop(); nFar++;
     }
     if (tm.count) R.setModel('trees', tm.out());
@@ -683,12 +688,11 @@ function wSeat(w, fire, yaw0) {
   const y = yaw0 + turn, c = Math.cos(y), sn = Math.sin(y), dx = fire[0] - w[0], dz = fire[2] - w[2];
   return { turn, fire: [dx * c - dz * sn, fire[1] - w[1], dx * sn + dz * c], pile: [SIT.PILE[0] * c + SIT.PILE[2] * sn, -SIT.PILE[0] * sn + SIT.PILE[2] * c] };   // кости — сдвиг на карте (x, z)
 }
-// куда W поворачивает голову (в осях тела, не дальше 0,7): у огня — к огню, с ножом — к ножу, иначе — к идущему, если он близко
-function wHeadWant(J, yaw, aFire, aWalker) {
+// куда W поворачивает голову (в осях тела, не дальше 0,7): у огня — к огню, с ножом — к ножу, иначе — прямо перед собой
+function wHeadWant(J, yaw, aFire) {
   let a = 0;
   if (sitOf(J) > 0.5) a = aFire - yaw;
   else if (balOf(J) > 0.5) a = Math.atan2(BAL.HOME[0], BAL.HOME[2]) * 0.6;
-  else if (aWalker !== null) a = aWalker - yaw;
   else return 0;
   return clamp(Math.atan2(Math.sin(a), Math.cos(a)), -0.7, 0.7);
 }
@@ -729,6 +733,7 @@ function houseStep(dt) {
   HST.inside = S.vol && houseInside(hx, hz);
   if (was && !HST.inside && hz > 0) { HST.boots = false; HST.shod = true; }             // вышел — значит, обулся
   HST.near = Math.hypot(hx, hz + 15) < 60;
+  HST.dist = Math.hypot(hx - 5, hz + 1);
   // следы в пыли убраны (слово автора 13.12: «они отвлекают»)
   if (HST.want === 1 && HST.door > 0.5 && Math.hypot(hx, hz + 0.5) > 34) HST.want = 0;   // ушёл далеко — дверь прикрылась
   HST.door += clamp(HST.want - HST.door, -dt / 0.8, dt / 0.8);
@@ -797,8 +802,7 @@ function step(dt) {
     const ex = S.x - CX, ez = (S.y - CY) * ZS, tkN = TK !== null ? TK : S.t * 60, first = live.mem.tkJ === undefined, night = skyLight().time === 'ночь', J = live.sim.jug;
     jugDrive(J, live.mem, t => wMode(t, night), tkN);
     live.yaw = W_YAW + live.turn * sitOf(J);                                            // садясь, поворачивается к огню
-    const near = Math.hypot(ex - live.w[0], ez - live.w[2]) < 420 ? Math.atan2(ex - live.w[0], ez - live.w[2]) : null;
-    const want = wHeadWant(J, live.yaw, Math.atan2(live.fire[0] - live.w[0], live.fire[2] - live.w[2]), near);
+    const want = wHeadWant(J, live.yaw, Math.atan2(live.fire[0] - live.w[0], live.fire[2] - live.w[2]));
     S.wHead = first ? want : S.wHead + clamp(want - S.wHead, -0.9 * dt, 0.9 * dt);
     live.light.boost = tossFlare(J, tkN);
   }
@@ -823,6 +827,7 @@ function focus() {
     S.focus = best;
     $('p3name').textContent = best ? best.name : '';
     $('p3name').hidden = !best || !best.name;
+    $('p3hint').hidden = !best || !best.name;
     $('p3bLook').hidden = !best;
     const ub = $('p3bUse'); ub.hidden = !(best && best.use); if (best && best.use) ub.textContent = best.room ? '⌂ выйти' : '⌂ войти';
     if (!best && S.lookOpen) closeLook();

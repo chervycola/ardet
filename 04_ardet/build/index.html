@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 523 366. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 523 366. из них видимых: 371. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 524 127. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 524 127. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -38,6 +38,8 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 #p3at { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
 #p3name { background: rgba(13, 11, 10, 0.78); padding: 6px 9px; }
+#p3hint { font: 400 10px/1 var(--ui); color: var(--ash); background: rgba(13, 11, 10, 0.6); padding: 3px 6px; letter-spacing: 0.1em; }
+@media (hover: none) { #p3hint { display: none; } }
 #p3keys { color: var(--ash); background: rgba(13, 11, 10, 0.6); padding: 4px 8px; text-align: center; }
 #p3look { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(560px, calc(100% - 32px)); max-height: 78%; overflow: auto; box-sizing: border-box;
   background: var(--paper); color: var(--sepia); padding: 16px 18px 18px; box-shadow: 0 0 0 1px var(--sepia), 6px 6px 0 rgba(13, 11, 10, 0.55); cursor: pointer; user-select: text; -webkit-user-select: text; }
@@ -157,13 +159,13 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <div id="p3stick" hidden><div id="p3knob"></div></div>
   <div id="p3look" hidden><div id="p3lookName"></div><div id="p3lookText"></div><div id="p3lookStamp" hidden></div></div>
   <div id="p3foot">
-    <div id="p3at"><div id="p3name" class="lab" hidden></div><button id="p3bLook" type="button" hidden>осмотреть</button><button id="p3bUse" type="button" hidden title="Клавиша F">⌂ выйти</button></div>
+    <div id="p3at"><div id="p3name" class="lab" hidden></div><div id="p3hint" hidden>E</div><button id="p3bLook" type="button" hidden>осмотреть</button><button id="p3bUse" type="button" hidden title="Клавиша F">⌂ выйти</button></div>
     <div id="p3keys" class="lab">WASD — идти · мышь — смотреть · Shift — быстрее · E — осмотреть · F — дело · 1 сутки · 2 растр · 3 объём · 4 место · 5 точка · 6 житель · 7 ветер · 8 обход городка</div>
   </div>
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='76d815c · 2026-12-14';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '76d815c · 2026-12-14');</script>
+<script>window.ARDET_BUILD='ec1efba · 2026-12-16';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', 'ec1efba · 2026-12-16');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -64842,7 +64844,7 @@ System.register("proto3d/wakehouse", ["proto3d/mesh", "proto3d/models"], functio
         return m;
     }
     exports_159("buildWakeHouse", buildWakeHouse);
-    function doorLeaf(m, open) {
+    function doorLeaf(m, open, near = 1) {
         const { DOOR, FL } = HS, w = DOOR.x1 - DOOR.x0, y0 = FL + 0.3, y1 = DOOR.y1 - 0.15;
         m.push().move(DOOR.x0, 0, -0.5).rotY(-DOOR_SWING * open);
         const bid = m.id();
@@ -64859,16 +64861,17 @@ System.register("proto3d/wakehouse", ["proto3d/mesh", "proto3d/models"], functio
             m.tube(Array.from({ length: 9 }, (_, k) => [w - 1.3 + Math.sin(k / 8 * Math.PI * 2) * 0.55, 6.6 + Math.cos(k / 8 * Math.PI * 2) * 0.55, z + s * 0.12]), 0.09, 3, models_js_3.T(0.56, { id }));
         }
         // надпись нацарапана ключом или ногтём — тонкие кривые царапины в дереве, проступает светлое дерево под тёмной поверхностью
-        {
-            const id = m.id(), ink = models_js_3.T(0.48, { id }), px = 0.12, dp = -0.23;
-            const jit = (k, s) => (Math.sin(k * 127.1 + s * 311.7) * 43758.5) % 1 * 0.03 - 0.015;
+        // видна только вблизи (near > 0): при подходе проступает, издалека — просто дверь
+        if (near > 0) {
+            const id = m.id(), ink = models_js_3.T(0.42, { id, alpha: near * 0.7 }), px = 0.055, dp = -0.22;
+            const jit = (k, s) => (Math.sin(k * 127.1 + s * 311.7) * 43758.5) % 1 * 0.012 - 0.006;
             const scratch = (x0, y0, x1, y1, k) => {
                 const pts = [];
-                for (let i = 0; i <= 3; i++) {
-                    const t = i / 3;
-                    pts.push([x0 + (x1 - x0) * t + jit(k + i, 1), y0 + (y1 - y0) * t + jit(k + i, 2), dp + jit(k + i, 3) * 0.3]);
+                for (let i = 0; i <= 5; i++) {
+                    const t = i / 5;
+                    pts.push([x0 + (x1 - x0) * t + jit(k + i, 1), y0 + (y1 - y0) * t + jit(k + i, 2), dp + jit(k + i, 3) * 0.1]);
                 }
-                m.tube(pts, 0.018, 3, ink);
+                m.tube(pts, 0.003, 3, ink);
             };
             const STROKES = {
                 'В': [[0, 0, 0, 4], [0, 4, 2, 4], [2, 4, 2, 2.5], [2, 2.5, 0, 2], [0, 2, 2, 2], [2, 2, 2, 0], [2, 0, 0, 0]],
@@ -64890,7 +64893,7 @@ System.register("proto3d/wakehouse", ["proto3d/mesh", "proto3d/models"], functio
                     continue;
                 }
                 for (const [ax, ay, bx, by] of st)
-                    scratch(cx - bx * px, 9.0 - (4 - ay) * px, cx - ax * px, 9.0 - (4 - by) * px, seed++);
+                    scratch(cx - bx * px, 8.5 - (4 - ay) * px, cx - ax * px, 8.5 - (4 - by) * px, seed++);
                 cx -= px * (ch === 'Ы' ? 4.2 : 3.2);
             }
         }
@@ -65083,7 +65086,8 @@ System.register("proto3d/wakehouse", ["proto3d/mesh", "proto3d/models"], functio
     // beam: свет окна — { dir: на светило, a: сила } или null }
     function liveWakeHouse(m, tk, E) {
         const H = E.house || {}, open = H.door || 0;
-        doorLeaf(m, open);
+        const dist = H.dist ?? 999, near = dist < 8 ? 1 : dist < 18 ? (18 - dist) / 10 : 0;
+        doorLeaf(m, open, near);
         if (H.boots)
             boots(m);
         if (H.near !== false)
@@ -74233,6 +74237,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         } };
         const TW = W.D.TOWN, TC = [(TW.x0 + TW.x1) / 2, (TW.y0 + TW.y1) / 2], inTown = (x, y) => x > TW.x0 && x < TW.x1 && y > TW.y0 && y < TW.y1;
         const faceOf = (gx, gy) => (inTown(gx, gy) ? 0 : Math.atan2(TC[0] - gx, (TC[1] - gy) * terrain_js_2.ZS)); // в городке — лицом на юг, за городком — к городку
+        const seenBuild = new Set();
         const cf = byId('campfire');
         if (cf) {
             const fcx = CF.x + canon_js_4.FIRE_PARTS.FX, fcy = CF.y + canon_js_4.FIRE_PARTS.FY, base = at(fcx, fcy);
@@ -74248,6 +74253,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 place(lg.x + 15, lg.y + lg.h - 2, m => models_js_11.buildLog(m));
                 hidden.add(lc);
             }
+            seenBuild.add('campfire');
+            seenBuild.add('firelog');
         }
         const jh = loc('jester_home'), jc = byId('jester_home');
         if (jh && live) {
@@ -74266,12 +74273,12 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             if (jc)
                 hidden.add(jc);
             blockers.push({ x: jh.x + 12, y: jh.y + 46, r: 7 });
-            targets.push({ id: 'jester_home', X: live.w[0], Y: live.w[1] + 30, Z: live.w[2], name: '', look: jh.look || '', r: 34 });
+            targets.push({ id: 'jester_home', X: live.w[0], Y: live.w[1] + 30, Z: live.w[2], name: 'W', look: jh.look || 'Сидит у костра.', r: 34 });
         }
         // у каждой вещи в объёме — своя привязка (tf): где стоит ось, во сколько раз крупнее рисунка, как повёрнута;
         // по ней ставятся её свет и взгляд на неё
         // поляны: где форма встала крупнее своего рисунка, деревья и мелочь поля убираются (игра сажала их вокруг рисунка)
-        const clears = [], inClear = (x, y) => clears.some(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1), formed = new Set(), seenBuild = new Set();
+        const clears = [], inClear = (x, y) => clears.some(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1), formed = new Set();
         // o — что форме нужно от земли: holes — проёмы в земле (['e', x, z, rx, rz] — эллипс, ['p', [x, z], …] — выпуклый
         // многоугольник; в мерах формы): землю там даёт сама форма; floor(x, z, g) — её пол под ногами идущего (высота
         // в мерах формы от её начала либо undefined — «тут пола нет»), в пределах floorBox (по умолчанию — поляна).
@@ -74420,7 +74427,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 figs.push({ p, yaw: 0, l, mem, build: (m, tk, _l, E) => {
                         models_js_11.jugDrive(sim.jug, mem, t => life_js_2.wMode(t, E.time === 'ночь', 0.37), tk);
                         const yaw = wyaw + seat.turn * models_js_11.sitOf(sim.jug);
-                        const head = life_js_2.turnTo(mem, 'head', wHeadWant(sim.jug, yaw, Math.atan2(fp[0] - p[0], fp[2] - p[2]), null), tk, 0.015);
+                        const head = life_js_2.turnTo(mem, 'head', wHeadWant(sim.jug, yaw, Math.atan2(fp[0] - p[0], fp[2] - p[2])), tk, 0.015);
                         fl.boost = tossFlare(sim.jug, tk);
                         m.push().rotY(yaw);
                         models_js_11.stepWSim(sim, tk, head);
@@ -74462,11 +74469,17 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         {
             const tm = new mesh_js_13.Mesh(), nb = [L0.x0 - 200, L0.y0 - 300, L0.x1 + 200, L0.y1 + 200];
             let nNear = 0, nFar = 0;
+            const TOWN_SP = new Set(['palm', 'bamboo', 'dead', 'stump']);
             for (const c of cards) {
                 const tr = c.thing.kind === 'дерево' ? c.thing.tree : null;
                 if (!tr)
                     continue;
                 if (inClear(tr.x, tr.gy)) {
+                    hidden.add(c);
+                    c.volOnly = true;
+                    continue;
+                }
+                if (inTown(tr.x, tr.gy) && TOWN_SP.has(tr.sp)) {
                     hidden.add(c);
                     c.volOnly = true;
                     continue;
@@ -74482,7 +74495,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     blockers.push({ x: tr.x, y: tr.gy, r, tree: true }); // ствол — упор
             }
             for (const tr of W.treesIn(L1.x0, L1.y0, L1.x1, L1.y1)) {
-                if (trees_js_1.TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3]) || inClear(tr.x, tr.gy))
+                if (trees_js_1.TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3]) || inClear(tr.x, tr.gy) || (inTown(tr.x, tr.gy) && TOWN_SP.has(tr.sp)))
                     continue;
                 const p = at(tr.x, tr.gy);
                 tm.push().move(p[0], p[1], p[2]);
@@ -74837,15 +74850,13 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         const y = yaw0 + turn, c = Math.cos(y), sn = Math.sin(y), dx = fire[0] - w[0], dz = fire[2] - w[2];
         return { turn, fire: [dx * c - dz * sn, fire[1] - w[1], dx * sn + dz * c], pile: [models_js_11.SIT.PILE[0] * c + models_js_11.SIT.PILE[2] * sn, -models_js_11.SIT.PILE[0] * sn + models_js_11.SIT.PILE[2] * c] }; // кости — сдвиг на карте (x, z)
     }
-    // куда W поворачивает голову (в осях тела, не дальше 0,7): у огня — к огню, с ножом — к ножу, иначе — к идущему, если он близко
-    function wHeadWant(J, yaw, aFire, aWalker) {
+    // куда W поворачивает голову (в осях тела, не дальше 0,7): у огня — к огню, с ножом — к ножу, иначе — прямо перед собой
+    function wHeadWant(J, yaw, aFire) {
         let a = 0;
         if (models_js_11.sitOf(J) > 0.5)
             a = aFire - yaw;
         else if (models_js_11.balOf(J) > 0.5)
             a = Math.atan2(models_js_11.BAL.HOME[0], models_js_11.BAL.HOME[2]) * 0.6;
-        else if (aWalker !== null)
-            a = aWalker - yaw;
         else
             return 0;
         return clamp(Math.atan2(Math.sin(a), Math.cos(a)), -0.7, 0.7);
@@ -74907,6 +74918,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             HST.shod = true;
         } // вышел — значит, обулся
         HST.near = Math.hypot(hx, hz + 15) < 60;
+        HST.dist = Math.hypot(hx - 5, hz + 1);
         // следы в пыли убраны (слово автора 13.12: «они отвлекают»)
         if (HST.want === 1 && HST.door > 0.5 && Math.hypot(hx, hz + 0.5) > 34)
             HST.want = 0; // ушёл далеко — дверь прикрылась
@@ -75035,8 +75047,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             const ex = S.x - CX, ez = (S.y - CY) * terrain_js_2.ZS, tkN = TK !== null ? TK : S.t * 60, first = live.mem.tkJ === undefined, night = skyLight().time === 'ночь', J = live.sim.jug;
             models_js_11.jugDrive(J, live.mem, t => life_js_2.wMode(t, night), tkN);
             live.yaw = W_YAW + live.turn * models_js_11.sitOf(J); // садясь, поворачивается к огню
-            const near = Math.hypot(ex - live.w[0], ez - live.w[2]) < 420 ? Math.atan2(ex - live.w[0], ez - live.w[2]) : null;
-            const want = wHeadWant(J, live.yaw, Math.atan2(live.fire[0] - live.w[0], live.fire[2] - live.w[2]), near);
+            const want = wHeadWant(J, live.yaw, Math.atan2(live.fire[0] - live.w[0], live.fire[2] - live.w[2]));
             S.wHead = first ? want : S.wHead + clamp(want - S.wHead, -0.9 * dt, 0.9 * dt);
             live.light.boost = tossFlare(J, tkN);
         }
@@ -75069,6 +75080,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             S.focus = best;
             $('p3name').textContent = best ? best.name : '';
             $('p3name').hidden = !best || !best.name;
+            $('p3hint').hidden = !best || !best.name;
             $('p3bLook').hidden = !best;
             const ub = $('p3bUse');
             ub.hidden = !(best && best.use);
@@ -75656,7 +75668,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 localStorage.setItem(wakehouse_js_2.DUST.KEY, JSON.stringify({ woke: true }));
             }
             catch (e) { } };
-            houseNow = () => ({ door: HST.door, boots: HST.boots, near: HST.near, slit: HST.slit, beam: HST.beam });
+            houseNow = () => ({ door: HST.door, boots: HST.boots, near: HST.near, slit: HST.slit, beam: HST.beam, dist: HST.dist });
             CALM = (() => { try {
                 return matchMedia('(prefers-reduced-motion: reduce)').matches;
             }

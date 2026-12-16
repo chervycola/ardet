@@ -226,7 +226,7 @@ const floorId = z => 60 + Math.max(0, Math.min(14, Math.floor((z - IN.z0) / 2)))
 // open 0…1: створка уходит наружу, на улицу. Петли — на западном косяке
 export const DOOR_SWING = 1.75;
 export const DOOR_WORDS = 'ВЫХОДА НЕТ';
-function doorLeaf(m, open) {
+function doorLeaf(m, open, near = 1) {
   const { DOOR, FL } = HS, w = DOOR.x1 - DOOR.x0, y0 = FL + 0.3, y1 = DOOR.y1 - 0.15;
   m.push().move(DOOR.x0, 0, -0.5).rotY(-DOOR_SWING * open);
   const bid = m.id();
@@ -236,29 +236,31 @@ function doorLeaf(m, open) {
     m.box(w - 1.5, 7.2, Math.min(z, z + s * 0.1), w - 1.1, 7.6, Math.max(z, z + s * 0.1), T(0.5, { id }));
     m.tube(Array.from({ length: 9 }, (_, k) => [w - 1.3 + Math.sin(k / 8 * Math.PI * 2) * 0.55, 6.6 + Math.cos(k / 8 * Math.PI * 2) * 0.55, z + s * 0.12]), 0.09, 3, T(0.56, { id })); }
   // надпись нацарапана ключом или ногтём — тонкие кривые царапины в дереве, проступает светлое дерево под тёмной поверхностью
-  { const id = m.id(), ink = T(0.48, { id }), px = 0.12, dp = -0.23;
-    const jit = (k, s) => (Math.sin(k * 127.1 + s * 311.7) * 43758.5) % 1 * 0.03 - 0.015;
-    const scratch = (x0, y0, x1, y1, k) => {
-      const pts = [];
-      for (let i = 0; i <= 3; i++) { const t = i / 3; pts.push([x0 + (x1 - x0) * t + jit(k + i, 1), y0 + (y1 - y0) * t + jit(k + i, 2), dp + jit(k + i, 3) * 0.3]); }
-      m.tube(pts, 0.018, 3, ink);
-    };
-    const STROKES = {
-      'В': [[0,0,0,4],[0,4,2,4],[2,4,2,2.5],[2,2.5,0,2],[0,2,2,2],[2,2,2,0],[2,0,0,0]],
-      'Ы': [[0,0,0,4],[0,0,1.5,0],[1.5,0,1.5,2],[1.5,2,0,2],[3,0,3,4]],
-      'Х': [[0,0,2,4],[2,0,0,4]],
-      'О': [[0,0,2,0],[2,0,2,4],[2,4,0,4],[0,4,0,0]],
-      'Д': [[0,0,0.3,-1],[0.3,-1,1.7,-1],[1.7,-1,2,0],[0,0,1,4],[1,4,2,0]],
-      'А': [[0,0,1,4],[1,4,2,0],[0.3,1.5,1.7,1.5]],
-      'Н': [[0,0,0,4],[2,0,2,4],[0,2,2,2]],
-      'Е': [[0,0,0,4],[0,4,2,4],[0,2,1.5,2],[0,0,2,0]],
-      'Т': [[0,4,2,4],[1,0,1,4]],
-      ' ': [],
-    };
-    let cx = w - 0.5, seed = 0;
-    for (const ch of DOOR_WORDS) { const st = STROKES[ch]; if (!st) { cx -= px * 2; continue; }
-      for (const [ax, ay, bx, by] of st) scratch(cx - bx * px, 9.0 - (4 - ay) * px, cx - ax * px, 9.0 - (4 - by) * px, seed++);
-      cx -= px * (ch === 'Ы' ? 4.2 : 3.2); } }
+  // видна только вблизи (near > 0): при подходе проступает, издалека — просто дверь
+  if (near > 0) {
+  const id = m.id(), ink = T(0.42, { id, alpha: near * 0.7 }), px = 0.055, dp = -0.22;
+  const jit = (k, s) => (Math.sin(k * 127.1 + s * 311.7) * 43758.5) % 1 * 0.012 - 0.006;
+  const scratch = (x0, y0, x1, y1, k) => {
+    const pts = [];
+    for (let i = 0; i <= 5; i++) { const t = i / 5; pts.push([x0 + (x1 - x0) * t + jit(k + i, 1), y0 + (y1 - y0) * t + jit(k + i, 2), dp + jit(k + i, 3) * 0.1]); }
+    m.tube(pts, 0.003, 3, ink);
+  };
+  const STROKES = {
+    'В': [[0,0,0,4],[0,4,2,4],[2,4,2,2.5],[2,2.5,0,2],[0,2,2,2],[2,2,2,0],[2,0,0,0]],
+    'Ы': [[0,0,0,4],[0,0,1.5,0],[1.5,0,1.5,2],[1.5,2,0,2],[3,0,3,4]],
+    'Х': [[0,0,2,4],[2,0,0,4]],
+    'О': [[0,0,2,0],[2,0,2,4],[2,4,0,4],[0,4,0,0]],
+    'Д': [[0,0,0.3,-1],[0.3,-1,1.7,-1],[1.7,-1,2,0],[0,0,1,4],[1,4,2,0]],
+    'А': [[0,0,1,4],[1,4,2,0],[0.3,1.5,1.7,1.5]],
+    'Н': [[0,0,0,4],[2,0,2,4],[0,2,2,2]],
+    'Е': [[0,0,0,4],[0,4,2,4],[0,2,1.5,2],[0,0,2,0]],
+    'Т': [[0,4,2,4],[1,0,1,4]],
+    ' ': [],
+  };
+  let cx = w - 0.5, seed = 0;
+  for (const ch of DOOR_WORDS) { const st = STROKES[ch]; if (!st) { cx -= px * 2; continue; }
+    for (const [ax, ay, bx, by] of st) scratch(cx - bx * px, 8.5 - (4 - ay) * px, cx - ax * px, 8.5 - (4 - by) * px, seed++);
+    cx -= px * (ch === 'Ы' ? 4.2 : 3.2); } }
   m.pop();
 }
 // ботинок: пятка — у начала, носок — на +z; подошва светлее (ребро читается линией), головка скошена к носку,
@@ -398,7 +400,8 @@ export function beamMotes(dir, tk) {
 // beam: свет окна — { dir: на светило, a: сила } или null }
 export function liveWakeHouse(m, tk, E) {
   const H = E.house || {}, open = H.door || 0;
-  doorLeaf(m, open);
+  const dist = H.dist ?? 999, near = dist < 8 ? 1 : dist < 18 ? (18 - dist) / 10 : 0;
+  doorLeaf(m, open, near);
   if (H.boots) boots(m);
   if (H.near !== false) for (const p of H.dust || []) footprint(m, p);
   const a = (H.slit ?? 0.3) * (1 - open * 0.6);                                   // из-под двери — полоса на пол сеней
