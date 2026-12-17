@@ -24,7 +24,7 @@ export function seamSound(A, ev, z) {
   if (!A) return;
   if (ev === 'start') { if (A.seam) A.seam(z && z.kind); return; }
   if (A.seamEnd) A.seamEnd();
-  if (ev !== 'arrive' || !z) return;
+  if (ev !== 'arrive' || !z || z.under) return;                  // спустился в изнанку: эфира там нет — трека не открывают
   const id = ringTrack(z.ring);
   if (A.has && !A.has(id)) A.open(id);
   A.setLocation(id);
@@ -54,7 +54,7 @@ export function hereOf(W, x, y, inHouse) {
 export const lookKey = id => (id ? 'look:' + id : null);
 
 // ── всё ниже — лист в браузере ──
-// h — что знает мир (main.js): { W, ready(), enter({ quiet }), waking(), inHouse(), pos(), zone(), seaming(), phase(), jump(to), shot(), paper(), patch(id, text), refresh() }
+// h — что знает мир (main.js): { W, ready(), enter({ quiet }), waking(), inHouse(), pos(), zone(), seaming(), under(), phase(), jump(to), shot(), paper(), patch(id, text), refresh() }
 export function initShell(h) {
   const $ = id => document.getElementById(id);
   const entry = $('entry'), stamp = $('build-stamp');
@@ -116,9 +116,9 @@ export function initShell(h) {
       if (isLiaisonOpen() && document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       const A = window.ArdetAudio;
       if (!entered || !A || !h.ready()) return;
-      const home = h.inHouse();
-      if (A.setQuiet) A.setQuiet(home);
-      if (!home && !h.seaming()) A.setLocation(ringTrack(h.zone().ring));
+      const home = h.inHouse(), under = h.under();      // в доме и в изнанке эфир новых треков не начинает (канон)
+      if (A.setQuiet) A.setQuiet(home || under);
+      if (!home && !under && !h.seaming()) A.setLocation(ringTrack(h.zone().ring));
     } catch (e) { /* оболочка мир не роняет */ }
   }, 1000);
 

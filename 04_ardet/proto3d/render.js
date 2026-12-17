@@ -539,6 +539,7 @@ uniform vec4 uWake;                                          // пробужде
 uniform vec4 uSeam;                                          // шов между зонами (seam.js): распущено, нити изнанки, поворот ткани (0 лицо · 1 изнанка · 2 лицо), часы шва, с
 uniform vec4 uMed[4];                                        // носитель эпохи: [0], [1] — новый, [2], [3] — прежний; штрих, офорт, точка, строка | блоки, дрейф, зерно, —
 uniform float uMedLine;                                      // новый носитель лёг выше этой строки (0…1 сверху); без шва — весь кадр
+uniform vec4 uDark;                                          // изнанка (under.js): x — темно, y — круг уголька, z — волна стука (радиус), w — её сила
 uniform vec3 uSunDir;
 uniform int uMode;
 out vec4 o;
@@ -662,6 +663,7 @@ void main() {
   }
 
   // контур: скачок глубины, которого не объясняет наклон плоскости (глубина в буфере линейна по экрану)
+  bool edge = false;
   if (uEdges > 0.5 && !sky) {
     float tol = 0.055 * (1.0 - d) + 2e-7;
     ivec2 offs[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
@@ -672,7 +674,7 @@ void main() {
       if (dn - (2.0 * d - dop) > tol && dn - d > tol) { far = dn >= 1.0 ? 0.0 : lumOf(texelFetch(uScene, pn, 0)); }
     }
     bool solidInk = s.a < 0.5;                                        // огонь и тёплое — без контура
-    if (far >= 0.0) { if (!solidInk) code = far < 0.5 ? 0.4 : 0.2; }
+    if (far >= 0.0) { if (!solidInk) { code = far < 0.5 ? 0.4 : 0.2; edge = true; } }
     else if (!solidInk) {
       // контур по смене номера грани (ребро формы) — вблизи; вдали рёбра слились бы в рябь
       float z = uNear * uFar / (uFar - d * (uFar - uNear));
@@ -683,7 +685,7 @@ void main() {
           vec4 sn = texelFetch(uScene, pn, 0);
           if (abs(sn.b - s.b) > 0.002 && sn.a > 0.5) {               // сосед без контура (огонь, пар) линии не даёт и с этой стороны
             float other = texelFetch(uDepth, pn, 0).r >= 1.0 ? 0.0 : lumOf(sn);
-            if (abs(mine - other) < 0.55) code = max(mine, other) < 0.25 ? 0.4 : 0.2;
+            if (abs(mine - other) < 0.55) { code = max(mine, other) < 0.25 ? 0.4 : 0.2; edge = true; }
           }
         }
       }
@@ -700,6 +702,16 @@ void main() {
     float refl = clamp(skyRef + ripple + n2, 0.0, 1.0);
     lum = mix(lum * 0.5, refl, 0.3 + 0.5 * fresnel);
     code = 0.0;
+  }
+
+  // изнанка: свет — только уголёк; за его кругом ночь (тепло и своя светлая краска видны и там);
+  // волна стука на миг проводит по темноте контуры — дальняя стена позже ближней (эхолот)
+  if (uDark.x > 0.5 && !sky) {
+    float z = uNear * uFar / (uFar - d * (uFar - uNear));
+    float vis = smoothstep(uDark.y * 1.05, uDark.y * 0.65, z);
+    bool own = (code > 0.5 && code < 0.7) || (code > 0.43 && code < 0.48);
+    if (!own && hash(gl_FragCoord.xy * 0.73 + 5.1) >= vis) { lum = 0.0; code = 0.0; }
+    if (edge && uDark.w > 0.01 && hash(gl_FragCoord.xy + uTick * 0.61) < 1.6 * uDark.w * (1.0 - smoothstep(0.0, 24.0, abs(z - uDark.z)))) code = 0.4;
   }
 
   vec3 col;
@@ -1086,6 +1098,7 @@ export function createRenderer(canvas) {
     gl.uniform4fv(pp.u.uSeam, F.seam || [0, 0, 0, 0]);
     gl.uniform4fv(pp.u.uMed, F.med || MED0);
     gl.uniform1f(pp.u.uMedLine, F.medLine ?? 1);
+    gl.uniform4fv(pp.u.uDark, F.dark || [0, 0, 0, 0]);
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

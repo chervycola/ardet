@@ -37,10 +37,8 @@ export const MEDIUM_KEYS = ['line', 'etch', 'dots', 'scan', 'blocks', 'drift', '
 export const RING_MEDIUM = ['engraving', 'engraving', 'engraving', 'engraving', 'fine', 'fine', 'etching', 'halftone', 'video', 'blocks', 'edge', 'beyond'];
 export const mediumName = ring => RING_MEDIUM[clamp(Math.round(ring) || 0, 0, RING_MEDIUM.length - 1)];
 // восемь чисел для оттиска: line, etch, dots, scan | blocks, drift, grain, 0
-export function mediumOf(ring) {
-  const m = MEDIA[mediumName(ring)];
-  return MEDIUM_KEYS.map(k => m[k] || 0).concat(0);
-}
+export const mediumByName = name => MEDIUM_KEYS.map(k => (MEDIA[name] || MEDIA.engraving)[k] || 0).concat(0);
+export const mediumOf = ring => mediumByName(mediumName(ring));
 
 // трек кольца: городок, эпохи по своим id, у огня и за ним — край
 export const ringTrack = ring => (ring >= EPOCHS.length - 1 ? 'edge' : EPOCHS[clamp(Math.round(ring) || 0, 0, EPOCHS.length - 1)].id);

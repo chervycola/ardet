@@ -50,7 +50,9 @@ import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
 import { POTEMKIN_LOOKS, POTEMKIN_TENDER } from '../src/content/potemkin.js';
 import { breathAt } from '../src/render/breath.js';
 import { gameOn, initShell } from './shell.js';        // игра в объёме: заглавная, музыка, связь (в листе пробы спит)
-import { SEAM, seamKind, seamFrame, mediumOf } from './seam.js';   // шов между зонами и носитель эпохи
+import { SEAM, seamKind, seamFrame, mediumOf, mediumByName } from './seam.js';   // шов между зонами и носитель эпохи
+import { U5, U5_MEDIUM, U5_TEXT, U5_WHISPERS, u5Floor, u5Area, u5Targets, buildU5, buildTicket, buildEmber, emberLight, flareAt, GREET, knockWave, trainStep, trainLights, TRAIN, WHISPER } from './under.js';   // изнанка: метро
+import * as USND from './undersound.js';                // звук изнанки (без музыки)
 
 const $ = id => document.getElementById(id);
 const Q = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
@@ -74,6 +76,17 @@ let seam = null, lastF = null;
 const medBuf = new Float32Array(16);                    // носитель: новый (0–7), прежний (8–15)
 const MED_Q = Q.get('med') !== null && Q.get('med') !== '' && !isNaN(+Q.get('med')) ? clamp(Math.round(+Q.get('med')), 0, 11) : null;   // ?med=7 — носитель кольца (для снимков)
 const SEAM_Q = (() => { const m = /^(unravel|under|turn|assemble):([\d.]+)$/.exec(Q.get('seam') || ''); return m ? { stage: m[1], k: +m[2] } : null; })();   // ?seam=under:0.7 — такт шва на снимке
+// изнанка (under.js): пока странник внизу — UND; карман (билет «до колодца. туда.») помнится в браузере
+let UND = null;
+const UNDER_Q = Q.get('under') === 'u5' ? 'u5' : null;  // ?under=u5 — сразу вниз, на площадку под лентой (для снимков и проверок)
+const UND_KEY = 'ardet3d_under';
+const pocket = (() => { try { const d = JSON.parse(localStorage.getItem(UND_KEY) || '{}'); return { ticket: !!d.ticket }; } catch (e) { return { ticket: false }; } })();
+const savePocket = () => { try { localStorage.setItem(UND_KEY, JSON.stringify({ ticket: pocket.ticket })); } catch (e) { /* не помнится */ } };
+const seenScenes = new Set();                           // сцены спусков, показанные за этот заход: первое дело — сцена, второе — вниз
+const DARK_SKY = { dir: [0, 1, 0], sun: 0, amb: 0, night: true, moon: 0, day: 0, haze: 0, fogLum: 0, fogD: 900, stars: 0, disc: 2, name: 'изнанка', time: 'ночь' };   // внизу мира сверху нет
+let lid = { v: 0, to: 0, sp: 1, say: null };            // веки по воле мира (поезд забрал): 1 — закрыты
+const emberMesh = new Mesh();
+let whisperTimer = 0;
 // сайт (build.js --ardet3d → ardet3d-site.html: window.ARDET_SITE): кнопок пробы у гостя нет — они по ?dev, как отладка у игры;
 // строка записок есть только в листе автора (ARDET_LIAISON) — на сайте проводов площадки нет, подпись клавиш о ней молчит
 const DEV = !GAME || !window.ARDET_SITE || Q.has('dev');
@@ -191,6 +204,7 @@ function groundY(x, y) {
 // иначе — земля. Вещи по-прежнему ставятся на землю (groundY): пол — только для идущего
 let floors = [];
 function footY(x, y) {
+  if (UND) { const v = u5Floor(x - CX, (y - CY) * ZS); return v !== null ? v : (u5Floor(S.x - CX, (S.y - CY) * ZS) ?? 0); }   // изнанка: пол станции; мимо пола — тот, где стоит
   if (!S.vol) return groundY(x, y);
   for (const F of floors) if (x > F.x0 && x < F.x1 && y > F.y0 && y < F.y1) { const v = F.f(x, y); if (v !== null) return v; }
   return groundY(x, y);
@@ -198,6 +212,7 @@ function footY(x, y) {
 
 // стоит ли точка карты внутри упора (стена, ствол, фигура) — для выбора места, где встать
 function blockedAt(x, y, pad = 5) {
+  if (UND) return u5Floor(x - CX, (y - CY) * ZS) === null;
   if (W.isBlocked(x - 6, y - 23, solidLocs, null)) return true;
   for (const b of blockers) {
     if (b.r !== undefined) { if (Math.hypot(x - b.x, (y - b.y) * ZS) < b.r + pad) return true; }
@@ -217,7 +232,7 @@ async function boot() {
   if (qn('ui', 1) === 0) $('p3').classList.add('bare');
   bindInput(canvas);
   if (GAME) { $('p3').classList.add('game'); gameUi(); shell = initShell(HOOKS); }   // заглавная встаёт сразу; мир собирается за ней
-  await loadScene(S.scene, true);
+  await (UNDER_Q ? loadUnder(UNDER_Q, true) : loadScene(S.scene, true));   // ?under=u5 — сразу вниз
   worldUp = true; if (shell) shell.worldReady();
   let last = performance.now();
   const loop = now => {
@@ -232,6 +247,7 @@ async function boot() {
 // ── сборка места: земля вокруг его середины, вещи карточками, объёмы, свет ──
 async function loadScene(key, first = false) {
   S.busy = true; S.scene = key;
+  if (UND) { UND = null; USND.roomOn(false); USND.trainStop(); underUi(); }   // поднялся (или поезд привёз) — внизу больше никого
   const SC = sceneOf(key), whoId = String(key).startsWith('who:') ? String(key).slice(4) : null;
   CX = SC.cx; CY = SC.cy;
   R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = W.locations; live = null; figs = []; who = null; S.focus = null; closeLook();
@@ -684,7 +700,132 @@ async function loadScene(key, first = false) {
     id: t.id, X: t.X, Z: t.Z, tender: POTEMKIN_TENDER.has(t.id), seam: POTEMKIN_LOOKS[t.id], target: t
   }));
   potReveal.clear(); potStill = 0;
+  // спуск — дело у места (канон: «спуск — пасхалка, не кнопка»): у заклеенного входа метро — «под ленту»
+  for (const T of targets) if (T.id === 'metro_sealed') { T.use = 'metro'; T.useLabel = '↓ под ленту'; }
   S.busy = false;
+}
+
+// ── ИЗНАНКА (under.js): сцена-подземелье. Земли, неба и погоды нет; свет — уголёк у руки; начало осей — у заклеенного
+// входа наверху: на карте мира странник там, где спустился (канон) ──
+async function loadUnder(key, first = false) {
+  S.busy = true; S.scene = 'under:' + key;
+  const ent = W.locations.find(l => l.id === 'metro_sealed');
+  CX = Math.round(ent.x + ent.w / 2); CY = Math.round(ent.y + ent.h);
+  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = []; live = null; figs = []; who = null; S.focus = null; closeLook();
+  HST.at = null; HST.heart = null; HST.fill = null; HST.lamps = []; HST.inside = false;
+  archVols = 0; cardsAll = null; cardsVol = null; potFakes = []; potReveal.clear(); trees = [0, 0, 0];
+  $('p3name').hidden = true; $('p3bLook').hidden = true; $('p3bUse').hidden = true;
+  say('изнанка');
+  await nextFrame();
+  const st = new Mesh(); buildU5(st);
+  R.setModel('statics', st.out());
+  UND = { key, t: 0, greetAt: -1, inhaled: false, greeted: false, knocks: [], answerAt: 0, train: { still: 0, pass: 0, seen: false, bench: false },
+    whisperAt: WHISPER.FIRST, drip: 6 + Math.random() * 8, ride: false, shake: 0,
+    ember: { X: 0, Y: 0, Z: 0, r: 150, k: 1, breath: 0, flicker: 0.12, ph: 0, indoor: true } };
+  lights = [UND.ember];
+  // вещи станции: билет видно, пока лежит на скамье; подуть на уголёк — пока не поздоровался за этот спуск
+  targets = u5Targets().map(T => {
+    const o = { ...T };
+    if (T.use === 'blow') Object.defineProperty(o, 'use', { get: () => (UND && UND.greetAt < 0 ? 'blow' : null) });
+    if (T.ticket) o.shown = () => !!UND && UND.train.bench && !pocket.ticket;
+    return o;
+  });
+  R.setModel('ticket', new Mesh().out(), { dynamic: true });
+  S.x = CX + U5.START.x; S.y = CY + U5.START.z / ZS; S.yaw = U5.START.yaw * Math.PI / 180; S.pitch = U5.START.pitch * Math.PI / 180;
+  S.vx = 0; S.vz = 0; S.seated = false; S.wake = null; S.camY = footY(S.x, S.y) + EYE;
+  if (first) { S.phase = qn('phase', 0.5); S.phaseI = 0; }
+  $('p3load').hidden = true;
+  underUi();
+  USND.roomOn(true);
+  window.__p3 = { S, cards: 0, failed: [], things: 0, archVols: 0, atlasSize: 0, tris: st.count, ready: false, blockers, targets, center: [CX, CY], zs: ZS, figs: 0, trees, scene: S.scene, who: null, house: HST,
+    life: () => [], w: () => null, zone: () => ({ ring: curZone.ring, side: curZone.side }), seam: () => seam && { kind: seam.kind, stage: seam.stage, k: seam.k, t: seam.t },
+    under: () => UND && { key: UND.key, t: UND.t, area: u5Area(S.x - CX, (S.y - CY) * ZS), greeted: UND.greeted, train: { ...UND.train }, ticket: pocket.ticket, ride: UND.ride, knock: knockWave(UND.knocks, UND.t) } };
+  S.busy = false;
+}
+// подпись клавиш и кнопка стука: внизу — «Q — стук»
+function underUi() {
+  const k = $('p3keys'); if (k && GAME) k.textContent = 'WASD — идти · мышь — смотреть · Shift — быстрее · E — осмотреть · F — дело' + (UND ? ' · Q — стук' : '') + (NOTES ? ' · Ё — записка' : '');
+  const b = $('p3bKnock'); if (b) b.hidden = !UND;
+}
+// спуск: кадр поворачивается изнанкой — и за ней уже подземелье (тот же шов, что между зонами; эфира нет — под землёй тишина)
+function goUnder(key) {
+  if (S.busy || seam || UND) return;
+  closeLook(); USND.tape();
+  seam = { kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf(curZone.ring), medTo: null, to: null };
+  loadUnder(key).catch(fail);
+}
+// подъём эскалатором — к заклеенному входу
+function goUp() {
+  if (S.busy || seam || !UND) return;
+  closeLook(); USND.tape();
+  seam = { kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumByName(U5_MEDIUM), medTo: null, to: null };
+  loadScene('at:metro_sealed').catch(fail);
+}
+// билет — в карман (канон: «Взять» кладёт билет в карман; он сохраняется)
+function takeTicket() {
+  if (!UND || !UND.train.bench) return;
+  pocket.ticket = true; savePocket(); UND.train.bench = false; closeLook(); dropFocus();
+  R.setModel('ticket', new Mesh().out(), { dynamic: true });
+}
+// вдох на пороге: подул — через секунду из глубины вдох, пламя встаёт свечкой; бумажка — ещё через полторы
+function greet() {
+  if (!UND || UND.greetAt >= 0) return;
+  UND.greetAt = UND.t; closeLook(); dropFocus(); USND.exhale();
+}
+// дело сделано — подписи у вещи снимаются сразу; на следующем шаге взгляд найдёт, что перед ним, заново
+function dropFocus() { S.focus = null; for (const id of ['p3name', 'p3hint', 'p3bLook', 'p3bUse']) { const el = $(id); if (el) el.hidden = true; } }
+// стук — эхолот; иногда из темноты стучат в ответ
+function knock() {
+  if (!UND || UND.ride) return;
+  UND.knocks.push(UND.t); if (UND.knocks.length > 6) UND.knocks.shift();
+  USND.knock();
+  if (!UND.answerAt && Math.random() < 0.18) UND.answerAt = UND.t + 2 + Math.random() * 1.5;
+}
+// поезд забрал: веки сходятся под гул — наверху, у колодца, открываются; билет погашен (в один конец)
+function rideToWell() {
+  pocket.ticket = false; savePocket();
+  UND.ride = true; closeLook();
+  lid = { v: lid.v, to: 1, sp: 1 / 1.6, say: U5_TEXT.back, go: 'at:town_well' };
+}
+// шёпот: обрывок строки места, пишется пером при страннике; кто поздоровался — у дальней стены, кто нет — у самого уха
+function whisper(text, near) {
+  const el = $('p3whisper'); if (!el) return;
+  clearTimeout(whisperTimer);
+  el.className = near ? 'near' : 'wall';
+  el.style.left = near ? '50%' : (Math.random() < 0.5 ? 16 + Math.random() * 14 : 70 + Math.random() * 14) + '%';
+  el.style.top = near ? '64%' : (18 + Math.random() * 24) + '%';
+  el.hidden = false;
+  let i = 0;
+  const step = () => {
+    el.textContent = text.slice(0, ++i); el.dataset.t = el.textContent;
+    if (i < text.length) whisperTimer = setTimeout(step, 70);
+    else whisperTimer = setTimeout(() => { el.classList.add('out'); whisperTimer = setTimeout(() => { el.hidden = true; el.classList.remove('out'); }, 1600); }, 3400);
+  };
+  step();
+}
+// изнанка на шаге: поезд, порог, стук в ответ, капель, шёпоты
+function underStep(dt, moved) {
+  UND.t += dt;
+  const X = S.x - CX, Z = (S.y - CY) * ZS, area = u5Area(X, Z);
+  const fz = Math.cos(S.yaw);                                                         // взгляд вдоль Z: к путям — плюс
+  const ev = trainStep(UND.train, dt, { platform: area === 'platform', back: fz < -0.5, moving: moved || UND.ride, ticket: pocket.ticket });
+  if (ev === 'come') USND.trainCome(pocket.ticket, TRAIN.PASS);
+  else if (ev === 'gone') USND.trainStop();
+  else if (ev === 'ticket') { openText({ name: '', look: U5_TEXT.pass }); const m = new Mesh(); buildTicket(m); R.setModel('ticket', m.out(), { dynamic: true }); }
+  else if (ev === 'ride') rideToWell();
+  UND.shake = UND.train.pass > 0 ? Math.sin(Math.PI * UND.train.pass / TRAIN.PASS) : UND.ride ? 1 : 0;
+  if (UND.greetAt >= 0) {
+    const s = UND.t - UND.greetAt;
+    if (!UND.inhaled && s >= GREET.INHALE) { UND.inhaled = true; USND.inhale(); }
+    if (!UND.greeted && s >= GREET.LINE) { UND.greeted = true; openText({ name: '', look: U5_TEXT.greet }); }
+  }
+  if (UND.answerAt && UND.t >= UND.answerAt) { UND.answerAt = 0; USND.answer(); }
+  if (UND.t >= UND.drip) { UND.drip = UND.t + 7 + Math.random() * 14; USND.drip(); }
+  if (UND.t >= UND.whisperAt && !UND.ride && UND.train.pass <= 0) {
+    const lines = U5_WHISPERS[area] || U5_WHISPERS.landing;
+    whisper(lines[Math.floor(Math.random() * lines.length)], !UND.greeted);
+    UND.whisperAt = UND.t + WHISPER.MIN + Math.random() * (WHISPER.MAX - WHISPER.MIN);
+  }
 }
 
 // ── кадр подстраивается под окно: точка кадра — целое число точек экрана, растр не мнётся ──
@@ -788,8 +929,8 @@ function seamUnder(dt) {
   if (seam.close !== undefined) {
     seam.close += turn ? dt / (turn * 0.5) : 1;
     if (seam.close >= 1) {
-      seam.stage = 'assemble'; seam.t = 0; seam.close = undefined; seam.medTo = mediumOf(curZone.ring);
-      if (shell && SEAM[seam.kind].sound) shell.seam('arrive', { ring: curZone.ring, side: curZone.side, kind: seam.kind });
+      seam.stage = 'assemble'; seam.t = 0; seam.close = undefined; seam.medTo = UND ? mediumByName(U5_MEDIUM) : mediumOf(curZone.ring);
+      if (shell && SEAM[seam.kind].sound) shell.seam('arrive', UND ? { under: true } : { ring: curZone.ring, side: curZone.side, kind: seam.kind });
       return;
     }
   }
@@ -812,12 +953,16 @@ function step(dt) {
   S.t += dt;
   if (CLOCK) S.phase = clockStep(S.phase, dt, W.DAY_LEN);   // сутки идут сами: за заглавной и пока мир дособирается шага нет — час стоит
   // смена зоны (кольцо или сторона) — шов: кадр распускается, за изнанкой мир дособирается; ушёл далеко — тихая досборка
-  if (GAME && !S.wake && !HST.inside && !seam) {
+  if (GAME && !S.wake && !HST.inside && !seam && !UND) {
     const z = zoneOf(S.x, S.y);
     if (curZone.ring >= 0 && (z.ring !== curZone.ring || z.side !== curZone.side)) seamStart(seamKind(curZone, z));
     else if (Math.hypot(S.x - CX, S.y - CY) > RECENTER) seamStart('recenter');
   }
   if (seam && seamStep(dt)) return;                      // распустился — мир пошёл собираться
+  // веки по воле мира (поезд забрал): сошлись — место сменилось; открылись — слово места
+  if (lid.v !== lid.to) lid.v = lid.to > lid.v ? Math.min(lid.to, lid.v + dt * lid.sp) : Math.max(lid.to, lid.v - dt * lid.sp);
+  if (lid.go && lid.v >= 1) { const go = lid.go; lid = { v: 1, to: 0, sp: 1 / 1.8, say: lid.say, go: null }; loadScene(go).catch(fail); return; }
+  if (lid.say && lid.to === 0 && lid.v < 0.4) { openText({ name: '', look: lid.say }); lid.say = null; }
   houseStep(dt);
   let f = 0, s = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
@@ -827,6 +972,7 @@ function step(dt) {
   if (keys.has('ArrowLeft')) S.yaw -= 1.7 * dt;
   if (keys.has('ArrowRight')) S.yaw += 1.7 * dt;
   if (stick.on) { f += -stick.dy; s += stick.dx; }
+  if (UND) { const moved = Math.hypot(f, s) > 0.01 || Math.hypot(S.vx, S.vz) > 3; if (UND.ride) { f = 0; s = 0; } underStep(dt, moved); if (!UND) return; }
   // сидит на краю кровати, пока не шагнул: шагнул — встал. В первое пробуждение — не раньше, чем веки открылись совсем
   if (S.seated) { if (Math.hypot(f, s) > 0.01 && (!S.wake || !S.wake.first || S.wake.t / S.wake.len > 0.87)) { S.seated = false; wakeSkip(); } else { f = 0; s = 0; } }
   const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
@@ -857,7 +1003,8 @@ function step(dt) {
       }
       return false;
     };
-    const free = (x, y) => !W.isBlocked(x - 6, y - 23, solidLocs, cur) && !ring(x, y) && (footY(x, y) - h0) / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * ZS)) < 2.4;
+    const free = UND ? (x, y) => { const v = u5Floor(x - CX, (y - CY) * ZS); return v !== null && (v - h0) / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * ZS)) < 2.4; }   // изнанка: сквозь породу не ходят
+      : (x, y) => !W.isBlocked(x - 6, y - 23, solidLocs, cur) && !ring(x, y) && (footY(x, y) - h0) / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * ZS)) < 2.4;
     if (free(nx, ny)) { S.x = nx; S.y = ny; }
     else if (free(nx, S.y)) { S.x = nx; S.vz *= 0.5; }
     else if (free(S.x, ny)) { S.y = ny; S.vx *= 0.5; }
@@ -899,22 +1046,23 @@ function focus() {
     $('p3name').hidden = !best || !best.name;
     $('p3hint').hidden = !best;
     $('p3bLook').hidden = !best;
-    const ub = $('p3bUse'); ub.hidden = !(best && best.use); if (best && best.use) ub.textContent = best.room ? '⌂ выйти' : '⌂ войти';
+    const ub = $('p3bUse'); ub.hidden = !(best && best.use); if (best && best.use) ub.textContent = best.useLabel || (best.room ? '⌂ выйти' : '⌂ войти');
     if (!best && S.lookOpen) closeLook();
   }
 }
 let lookLines = [], lookLine = 0;
-function openLook() {
-  if (!S.focus) return;
-  const raw = String(S.focus.look || '').replace(/<[^>]+>/g, '');
+function openLook() { if (S.focus) openText(S.focus); }
+// бумага: слова вещи или сцены ({ name, look, stamp }); абзацы — по одному, дальше — нажатием
+function openText(o) {
+  const raw = String(o.look || '').replace(/<[^>]+>/g, '');
   lookLines = raw.split('\n\n').filter(s => s.trim());
   if (!lookLines.length) lookLines = [raw];
   lookLine = 0;
-  $('p3lookName').textContent = S.focus.name;
-  $('p3lookName').hidden = !S.focus.name;
+  $('p3lookName').textContent = o.name || '';
+  $('p3lookName').hidden = !o.name;
   $('p3lookText').textContent = lookLines[0];
   $('p3look').classList.toggle('more', lookLines.length > 1);
-  { const st = $('p3lookStamp'); st.textContent = S.focus.stamp || ''; st.hidden = !S.focus.stamp; $('p3look').classList.toggle('stamped', !!S.focus.stamp); }
+  { const st = $('p3lookStamp'); st.textContent = o.stamp || ''; st.hidden = !o.stamp; $('p3look').classList.toggle('stamped', !!o.stamp); }
   $('p3look').hidden = false; S.lookOpen = true; $('p3').classList.add('looking');
 }
 function advanceLook() {
@@ -939,8 +1087,17 @@ const ACT = {
   mode() { S.mode = (S.mode + 1) % MODES.length; caption(); },
   vol() { S.vol = !S.vol; if (cardsAll) R.updateCards(S.vol ? cardsVol : cardsAll); caption(); },
   look() { if (S.lookOpen) advanceLook(); else if (!S.wake) openLook(); },
-  // дело у вещи: у двери дома — открыть её или прикрыть (она не заперта)
-  use() { if (S.focus && S.focus.use === 'door') { HST.want = HST.door > 0.5 ? 0 : 1; closeLook(); } },
+  // дело у вещи: у двери дома — открыть её или прикрыть (она не заперта); у заклеенного входа метро — первое дело
+  // показывает сцену, второе ведёт вниз (канон); внизу — подуть на уголёк, взять билет, подняться эскалатором
+  use() {
+    const f = S.focus, u = f && f.use;
+    if (u === 'door') { HST.want = HST.door > 0.5 ? 0 : 1; closeLook(); }
+    else if (u === 'metro') { if (seenScenes.has('metro_sealed')) goUnder('u5'); else { seenScenes.add('metro_sealed'); openText({ name: U5_TEXT.sealed.title, look: U5_TEXT.sealed.text }); USND.tape(); } }
+    else if (u === 'up') goUp();
+    else if (u === 'blow') greet();
+    else if (u === 'ticket') takeTicket();
+  },
+  knock() { knock(); },
   scene() { if (S.busy) return; loadScene(SCENE_KEYS[(SCENE_KEYS.indexOf(S.scene) + 1) % SCENE_KEYS.length]).catch(fail); },
   who() { if (S.busy || !WHO.length) return; const i = String(S.scene).startsWith('who:') ? WHO.indexOf(String(S.scene).slice(4)) : -1; loadScene('who:' + WHO[(i + 1) % WHO.length]).catch(fail); },
   tour() { if (S.busy || !TOUR.length) return; const i = String(S.scene).startsWith('at:') ? TOUR.indexOf(String(S.scene).slice(3)) : -1; loadScene('at:' + TOUR[(i + 1) % TOUR.length]).catch(fail); },
@@ -955,7 +1112,7 @@ function bindInput(canvas) {
     if (GAME && DEV && e.code === 'Digit0') { $('p3').classList.toggle('dbg'); return; }
     if (!dbgOn() && /^Digit[1-9]$/.test(e.code)) return;      // цифры — дела пробы: в игре молчат, пока её кнопки убраны
     if (e.code === 'Digit1') ACT.phase(); else if (e.code === 'Digit2') ACT.mode(); else if (e.code === 'Digit3') ACT.vol(); else if (e.code === 'Digit4') ACT.scene(); else if (e.code === 'Digit5') ACT.fine(); else if (e.code === 'Digit6') ACT.who(); else if (e.code === 'Digit8') ACT.tour(); else if (e.code === 'Digit7') ACT.gale();
-    else if (e.code === 'KeyE' || e.code === 'Enter') ACT.look(); else if (e.code === 'KeyF') ACT.use(); else if (e.code === 'Escape') closeLook();
+    else if (e.code === 'KeyE' || e.code === 'Enter') ACT.look(); else if (e.code === 'KeyF') ACT.use(); else if (e.code === 'KeyQ') ACT.knock(); else if (e.code === 'Escape') closeLook();
     wakeSkip();
     keys.add(e.code);
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
@@ -994,7 +1151,7 @@ function bindInput(canvas) {
     if (document.pointerLockElement === canvas) turn(e.movementX, e.movementY, 0.0024);
     else if (mouseDown) turn(e.movementX, e.movementY, 0.0042);
   });
-  for (const [id, fn] of [['p3bPhase', ACT.phase], ['p3bMode', ACT.mode], ['p3bVol', ACT.vol], ['p3bScene', ACT.scene], ['p3bFine', ACT.fine], ['p3bWho', ACT.who], ['p3bGale', ACT.gale], ['p3bTour', ACT.tour], ['p3bLook', ACT.look], ['p3bUse', ACT.use]]) {
+  for (const [id, fn] of [['p3bPhase', ACT.phase], ['p3bMode', ACT.mode], ['p3bVol', ACT.vol], ['p3bScene', ACT.scene], ['p3bFine', ACT.fine], ['p3bWho', ACT.who], ['p3bGale', ACT.gale], ['p3bTour', ACT.tour], ['p3bLook', ACT.look], ['p3bUse', ACT.use], ['p3bKnock', ACT.knock]]) {
     const b = $(id); if (b) b.addEventListener('click', e => { e.preventDefault(); fn(); b.blur(); });
   }
   $('p3look').addEventListener('click', advanceLook);
@@ -1007,7 +1164,7 @@ let dustBuf = null;
 function hashF(n) { n = ((n >>> 0) * 2654435761) >>> 0; return (n & 0xffff) / 0x10000; }
 function draw() {
   if (S.busy) return;                                     // мир собирается (сцена сброшена): кадр не трогаем — по нему печатается изнанка
-  const sky = skyLight();
+  const sky = UND ? DARK_SKY : skyLight();                // внизу мира сверху нет: ни неба, ни луны, ни погоды
   const cp = Math.cos(S.pitch), sp = Math.sin(S.pitch), sn = Math.sin(S.yaw), cs = Math.cos(S.yaw);
   const fwd = [-sn * cp, sp, cs * cp]; let right = [-cs, 0, -sn], up = V3.cross(right, fwd);
   const tk = TK !== null ? TK : S.t * 60;                 // шаги мира: живое идёт в том же темпе, что в игре
@@ -1023,6 +1180,7 @@ function draw() {
   }
   const moving = Math.hypot(S.vx, S.vz) / WALK;
   const eye = [S.x - CX, S.camY + Math.sin(S.bob * Math.PI * 2) * 0.45 * Math.min(1, moving), (S.y - CY) * ZS];
+  if (UND && UND.shake > 0 && !CALM) { eye[0] += (Math.random() - 0.5) * 0.9 * UND.shake; eye[1] += (Math.random() - 0.5) * 0.7 * UND.shake; }   // поезд прошёл сзади — кадр трясётся
   // показуха: неподвижный взгляд вблизи подделки проявляет шов
   let potN = 0;
   if (potFakes.length) {
@@ -1102,6 +1260,20 @@ function draw() {
   if (HST.at && HST.heart) { const on = HST.inside ? 1 : 0, sk = W.skyAt(S.phase), dl = daylightOf(sk), mo = sk.moon || 0, HL = houseLights(dl, mo);
     HST.heart.X = eye[0]; HST.heart.Y = eye[1] - 5; HST.heart.Z = eye[2]; HST.heart.k = on * qn('hk', 0.8); HST.heart.r = qn('hr', 52); HST.fill.X = eye[0]; HST.fill.Y = eye[1] + 3; HST.fill.Z = eye[2]; HST.fill.k = on * qn('fk', 0.12 + 0.06 * dl);
     HST.lamps.forEach((L, i) => { L.k = HL[i].k; }); HST.slit = (0.14 + 0.12 * mo) * (1 - dl) + 0.42 * dl; HST.beam = houseBeam(dl, mo, Q.get('beam') === 'sky' ? sky.dir : null); }
+  // изнанка: свет — уголёк у руки (тёплая сердцевина и круг света); сквозняк того, кто не поздоровался, жмёт круг;
+  // поезд за спиной гонит по стенам окна
+  let darkF = null;
+  if (UND) {
+    const draft = UND.greeted ? 0 : UND.train.pass > 0 ? 1 : 0.35 * (0.5 + 0.5 * Math.sin(UND.t * 1.7));
+    const em = emberLight(UND.t, UND.greetAt >= 0 ? flareAt(UND.t - UND.greetAt) : 0, draft);
+    const hand = [0, 1, 2].map(i => eye[i] + right[i] * 5.5 - up[i] * 6.5 + fwd[i] * 12);
+    Object.assign(UND.ember, { X: hand[0], Y: hand[1] + 2, Z: hand[2], r: em.r, k: em.k / 1.25 });
+    lights = [UND.ember, ...trainLights(UND.train.pass).map(o => ({ ...o, breath: 0, flicker: 0, ph: 0, indoor: true }))];
+    emberMesh.clear(); emberMesh.push().move(hand[0], hand[1], hand[2]).scale(0.42); buildEmber(emberMesh, em.h * (1 + 0.08 * Math.sin(tk * 0.4))); emberMesh.pop();
+    R.setModel('ember', emberMesh.out(), { dynamic: true });
+    const kw = knockWave(UND.knocks, UND.t);
+    darkF = [1, em.r, kw.r, kw.a];
+  }
   // восемь ближних огней; костёр дышит шесть секунд (как угли в игре)
   const near = lights.map(L => ({ L, d: Math.hypot(L.X - eye[0], L.Z - eye[2]) })).sort((a, b) => a.d - b.d).slice(0, 8);
   lightBuf.fill(0); lightK.fill(0);
@@ -1112,16 +1284,17 @@ function draw() {
   });
   // шов на ходу (распускается, сборка) и носитель эпохи: по кольцу, где собран мир; ?med=, ?seam= — для снимков пробы
   const sw = seam ? seamFrame(seam, CALM) : SEAM_Q ? seamShow(SEAM_Q) : null;
-  const medNow = mediumOf(MED_Q !== null ? MED_Q : curZone.ring);
+  const medNow = UND ? mediumByName(U5_MEDIUM) : mediumOf(MED_Q !== null ? MED_Q : curZone.ring);   // внизу — носитель пласта
   if (seam) setMed(seam.stage === 'assemble' && seam.medTo ? seam.medTo : seam.med, seam.med);
   else setMed(medNow, SEAM_Q && SEAM_Q.stage === 'assemble' ? mediumOf(0) : medNow);
+  const wk = sw && !S.wake ? sw.wake : wakeF, wakeAll = lid.v > 0 ? [Math.max(wk[0], lid.v), wk[1], wk[2], wk[3]] : wk;   // веки по воле мира — поверх
   const F = {
     eye, right, up, fwd, tanX, tanY, near: NEAR, far: FAR,
     sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
     lights: lightBuf, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
-    haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, fireZ: 7000, idZ: 900,
-    wake: sw && !S.wake ? sw.wake : wakeF,
-    grain: 0.06, vign: 0.45, tick: tk, glitch: sw ? sw.glitch : 0, seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1,
+    haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, fireZ: UND ? 1e9 : 7000, idZ: 900,
+    wake: wakeAll,
+    grain: 0.06, vign: 0.45, tick: tk, glitch: sw ? sw.glitch : 0, seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1, dark: darkF,
     // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
     wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
     revealN: potN, reveal: revealBuf,
@@ -1177,6 +1350,7 @@ const HOOKS = {
   pos: () => ({ x: S.x, y: S.y }),
   zone: () => ({ ring: curZone.ring, side: curZone.side }),   // где собран мир — по нему встаёт трек кольца
   seaming: () => !!seam,                                  // идёт шов: эфир места не меняют, трек — по прибытии
+  under: () => !!UND,                                     // внизу эфира нет: новых треков не начинают (канон)
   phase: () => S.phase,                                   // час мира — записке и возвращению на то же место
   jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,
   refresh: () => { if (S.lookOpen && S.focus) openLook(); },

@@ -45,6 +45,7 @@ const GWAKE = await import('../src/render/wakefx.js');        // расписа�
 const GSKY = await import('../src/world/sky.js');             // где стоит луна игры
 const SH = await import('../proto3d/shell.js');               // игра в объёме: оболочка (заглавная, музыка, связь)
 const SM = await import('../proto3d/seam.js');                // шов между зонами и носитель эпохи (слово автора 17.12)
+const UN = await import('../proto3d/under.js');               // изнанка в объёме: метро U5 (слово автора 17.12)
 const WEAVE = await import('../src/content/world_weave.js');  // эпохи колец: имена треков
 const SITE = createRequire(import.meta.url)('../site.js');     // папка сайта: что кладётся в корень под каким именем
 const AVL = await import('../proto3d/archvol.js');            // объём постройки эпохи из плана набора (этап 2 плана моделирования)
@@ -999,7 +1000,7 @@ test('места городка формами, этап 1б: дальний к�
   const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js'), pg = read('../proto3d/page.html');
   eq((rn.match(/if \(inHole\(vW\.xz\)\) discard;/g) || []).length, 2, 'проём в земле и в её тени:'); ok(/terrainD: program\(gl, TERRAIN_VS, TERRAIN_DEPTH_FS\)/.test(rn) && /const hOn = R\.holesOn !== false;/.test(rn), 'тень земли без проёмов или проёмы при карточках');
   ok(/if \(code > 0\.02 && code < 0\.1\) \{/.test(rn) && C.GROUND === 0.05, 'грань-земля не красится как земля');
-  ok(/function footY\(x, y\) \{\s*if \(!S\.vol\) return groundY\(x, y\);/.test(mn) && /const h0 = footY\(S\.x, S\.y\);/.test(mn) && /const want = footY\(S\.x, S\.y\) \+ \(S\.seated \? EYE_SIT : EYE\);/.test(mn), 'пол формы не под ногами');
+  ok(/function footY\(x, y\) \{\s*if \(UND\) \{ const v = u5Floor\(x - CX, \(y - CY\) \* ZS\);[^\n]*\n\s*if \(!S\.vol\) return groundY\(x, y\);/.test(mn) && /const h0 = footY\(S\.x, S\.y\);/.test(mn) && /const want = footY\(S\.x, S\.y\) \+ \(S\.seated \? EYE_SIT : EYE\);/.test(mn), 'пол формы не под ногами');
   ok(/R\.setHoles\(holes\);/.test(mn) && /const isForm = T => T\.kind === 'место' && FORM_IDS\.has\(T\.id\);/.test(mn) && /flat = near\.filter\(T => T\.flat && !isForm\(T\)\)/.test(mn), 'проёмы не идут в кадр или лежачее кладётся рисунком под форму');
   ok(/tour\(\) \{[^}]*loadScene\('at:' \+ TOUR\[\(i \+ 1\) % TOUR\.length\]\)/.test(mn) && /e\.code === 'Digit8'\) ACT\.tour\(\)/.test(mn) && /id="p3bTour"[^>]*>обход</.test(pg), 'обхода нет');
   const tour = JSON.parse(mn.match(/const TOUR = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
@@ -1227,8 +1228,8 @@ test('вещи дома — вещи игры: имена и слова осмо
   ok(n > 30, 'царапин надписи на двери: ждали ≥30, вышло ' + n);
   // ботинки — пока не обулся; печать — на карточке осмотра, киноварью; дело двери — клавишей и кнопкой
   ok(homeLive({ door: 0, slit: 0, boots: true, dist: 5 }).count > shut.count + 60, 'ботинок у порога нет');
-  ok(/id="p3lookStamp"/.test(pg) && /--cinnabar: #C23B2B/.test(pg) && /st\.textContent = S\.focus\.stamp \|\| ''; st\.hidden = !S\.focus\.stamp;/.test(mn), 'печати двери нет на карточке');
-  ok(/id="p3bUse"/.test(pg) && /use\(\) \{ if \(S\.focus && S\.focus\.use === 'door'\) \{ HST\.want = HST\.door > 0\.5 \? 0 : 1;/.test(mn) && /e\.code === 'KeyF'\) ACT\.use\(\)/.test(mn), 'двери нет дела');
+  ok(/id="p3lookStamp"/.test(pg) && /--cinnabar: #C23B2B/.test(pg) && /st\.textContent = o\.stamp \|\| ''; st\.hidden = !o\.stamp;/.test(mn) && /function openLook\(\) \{ if \(S\.focus\) openText\(S\.focus\); \}/.test(mn), 'печати двери нет на карточке');
+  ok(/id="p3bUse"/.test(pg) && /const f = S\.focus, u = f && f\.use;\n\s*if \(u === 'door'\) \{ HST\.want = HST\.door > 0\.5 \? 0 : 1;/.test(mn) && /e\.code === 'KeyF'\) ACT\.use\(\)/.test(mn), 'двери нет дела');
   ok(/on: \(\) => HST\.door < 0\.6, door: true \}\);/.test(mn) && /if \(b\.door && x > b\.x0 && x < b\.x1 && y > b\.y0 && y < b\.y1\) \{ HST\.want = 1; return true; \}/.test(mn), 'дверь заперта');
   ok(/if \(was && !HST\.inside && hz > 0\) \{ HST\.boots = false; HST\.shod = true; \}/.test(mn), 'вышел — и не обулся');
   ok(/if \(!!T\.room !== HST\.inside \|\| \(T\.shown && !T\.shown\(\)\)\) continue;/.test(mn), 'вещи дома видны сквозь стену');
@@ -1327,7 +1328,7 @@ test('игра в объёме, оболочка: трек — по кольцу
   eq(SH.gameOn(), false, 'оболочка без листа игры:');
   const sh = read('../proto3d/shell.js');
   ok(/import \{ initTitle \} from '\.\.\/src\/ui\/title\.js';/.test(sh) && /import \{ initLiaison, liaisonOn, isLiaisonOpen \} from '\.\.\/src\/ui\/liaison\.js';/.test(sh), 'заглавная или связь — не модулями игры');
-  ok(/A\.unlock\(\); if \(!resume\) A\.playOnce\('title'\);/.test(sh) && /if \(A\.setQuiet\) A\.setQuiet\(home\);/.test(sh) && /if \(!home && !h\.seaming\(\)\) A\.setLocation\(ringTrack\(h\.zone\(\)\.ring\)\);/.test(sh)
+  ok(/A\.unlock\(\); if \(!resume\) A\.playOnce\('title'\);/.test(sh) && /if \(A\.setQuiet\) A\.setQuiet\(home \|\| under\);/.test(sh) && /if \(!home && !under && !h\.seaming\(\)\) A\.setLocation\(ringTrack\(h\.zone\(\)\.ring\)\);/.test(sh)
     && /seam\(ev, z\) \{ try \{ if \(entered\) seamSound\(window\.ArdetAudio, ev, z\); \}/.test(sh), 'музыка: заставка по входу, трек — по кольцу, на шве ждёт прибытия, звук шва — оболочке; или по месту, дом — тихо');
   ok(/entered: \(\) => entered && !h\.waking\(\),/.test(sh) && /if \(!entered\) return \{ where: 'house', x: 0, y: 0 \};/.test(sh), 'до открытия глаз строка записки открывается или странник до входа «где-то»');
 });
@@ -1343,7 +1344,7 @@ test('игра в объёме, мир: ждёт за заглавной, про
     && /enter: \(\{ quiet \}\) => \{ S\.held = false; if \(S\.wakeDue && !quiet\) S\.wake = \{ t: 0, len: HST\.first \? WAKE\.FIRST : WAKE\.AGAIN, first: HST\.first \}; S\.wakeDue = false; \},/.test(mn), 'пробуждение начинается с загрузкой листа, а не со входом');
   ok(/if \(S\.held \|\| S\.busy\) return;/.test(mn) && /if \(!dbgOn\(\) && \/\^Digit\[1-9\]\$\/\.test\(e\.code\)\) return;/.test(mn), 'клавиши мира слышны на заглавной или цифры пробы — в игре');
   ok(/const xy = \/\^xy:/.test(mn) && /if \(!\(SC\.xy && !first\)\) \{ S\.yaw = /.test(mn), 'сцены «точка» нет или взгляд в ней сбрасывается');
-  ok(/if \(GAME && !S\.wake && !HST\.inside && !seam\) \{/.test(mn) && /else if \(Math\.hypot\(S\.x - CX, S\.y - CY\) > RECENTER\) seamStart\('recenter'\);/.test(mn) && /const RECENTER = /.test(mn)
+  ok(/if \(GAME && !S\.wake && !HST\.inside && !seam && !UND\) \{/.test(mn) && /else if \(Math\.hypot\(S\.x - CX, S\.y - CY\) > RECENTER\) seamStart\('recenter'\);/.test(mn) && /const RECENTER = /.test(mn)
     && /if \(!moveTo\(\{ x: S\.x, y: S\.y \}, false, true\)\)/.test(mn), 'мир не дособирается вокруг идущего');
   ok(/if \(!SCENES\[key\] && !SC\.xy\) \{/.test(mn) && /if \(!keep\) \{ keys\.clear\(\); stick\.on = false; showStick\(false\); \}/.test(mn), 'в «точке» странника сдвигает поиск места, или досборка мира отпускает клавиши');
   ok(/jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,/.test(mn) && /draw\(\);\n    const c = \$\('p3c'\), k = Math\.min\(1, 640 \/ c\.width\)/.test(mn), 'оболочке не отдан перенос, кадр, бумага или правка');
@@ -1403,7 +1404,7 @@ test('шов между зонами в листе: кадр, оттиск по�
   ok(/function draw\(\) \{\n  if \(S\.busy\) return;/.test(mn), 'кадр рисуется по сброшенной сцене');
   ok(/function say\(msg\) \{ if \(seam\) return;/.test(mn) && !/glitchT/.test(mn), 'на шве — строка сборки или прежний глитч');
   ok(/curZone = zoneOf\(S\.x, S\.y\);/.test(mn), 'зона после сборки — не по ногам (у границы шов пошёл бы снова)');
-  ok(/zone: \(\) => \(\{ ring: curZone\.ring, side: curZone\.side \}\),/.test(mn) && /seaming: \(\) => !!seam,/.test(mn) && /shell\.seam\('arrive', \{ ring: curZone\.ring, side: curZone\.side, kind: seam\.kind \}\)/.test(mn), 'оболочке не отданы зона, шов или прибытие');
+  ok(/zone: \(\) => \(\{ ring: curZone\.ring, side: curZone\.side \}\),/.test(mn) && /seaming: \(\) => !!seam,/.test(mn) && /shell\.seam\('arrive', UND \? \{ under: true \} : \{ ring: curZone\.ring, side: curZone\.side, kind: seam\.kind \}\)/.test(mn), 'оболочке не отданы зона, шов или прибытие');
   // оттиск: шов, носитель (новый выше строки, прежний ниже) и один оттиск поверх последнего кадра
   ok(/uniform vec4 uSeam;/.test(rd) && /uniform vec4 uMed\[4\];/.test(rd) && /uniform float uMedLine;/.test(rd) && /R\.post = F => postPass\(F\);/.test(rd), 'в оттиске нет шва, носителя или печати поверх кадра');
   ok(/gl\.uniform4fv\(pp\.u\.uSeam, F\.seam \|\| \[0, 0, 0, 0\]\);/.test(rd) && /gl\.uniform4fv\(pp\.u\.uMed, F\.med \|\| MED0\);/.test(rd), 'шов или носитель не доходят до оттиска');
@@ -1423,6 +1424,83 @@ test('шов между зонами в листе: кадр, оттиск по�
   // трек не обрывается: на шве плёнка тянется и выправляется, у заглушки и у файла
   eq((at.match(/function bend\(c,sec\)\{/g) || []).length, 2, 'тянуть плёнку умеют:');
   ok(/if\(current&&current\.bend\) current\.bend\(-180,/.test(at) && /if\(current&&current\.bend\) current\.bend\(0,1\.6\);/.test(at) && !/seam\(kind\)\{[^}]*hardSwitch/.test(at), 'на шве трек обрывается или не выправляется');
+});
+
+// ── ИЗНАНКА В ОБЪЁМЕ (слово автора 17.12: «Движок изнанки и метро»; план — weave/UNDERGROUND_3D_2026-12-17.md §8, этап 2;
+// канон — weave/UNDERGROUND.md: метро и ритуалы тоннелей) ──
+test('изнанка, метро U5: пол — от площадки под лентой до платформы без разрывов; сквозь породу, балюстраду и пути не пройти', () => {
+  const U = UN.U5;
+  const path = [[16, -8], ...Array.from({ length: 73 }, (_, i) => [16, 20 + i * 5]), [16, 400], [0, 450], [0, 520], [0, 560], [0, 610], [0, 650], [-200, 650], [200, 690]];
+  let prev = null;
+  for (const [X, Z] of path) {
+    const y = UN.u5Floor(X, Z); ok(y !== null, 'пола нет в ' + X + ', ' + Z);
+    if (prev) ok(Math.abs(y - prev[2]) / Math.max(1, Math.hypot(X - prev[0], Z - prev[1])) < 2.4, 'ступень круче шага в ' + X + ', ' + Z);
+    prev = [X, Z, y];
+  }
+  eq([UN.u5Floor(16, -8), UN.u5Floor(0, 650)], [U.TOP, U.FLOOR], 'площадка и платформа на своих высотах:');
+  ok(U.ESC.drop / (U.ESC.z1 - U.ESC.z0) < 2.4 && U.FLOOR > 0, 'эскалатор круче шага или пол станции у нуля (там шейдер форм прижимает тень к земле)');
+  for (const [X, Z, what] of [[0, 200, 'балюстрада'], [40, 200, 'стена эскалатора'], [0, 720, 'пути'], [0, 760, 'пути'], [400, 650, 'тоннель за торцом'], [0, -40, 'бумага входа'], [100, 450, 'стена вестибюля'], [30, 560, 'стена перехода']]) eq(UN.u5Floor(X, Z), null, what + ':');
+  eq([UN.u5Area(0, 0), UN.u5Area(16, 200), UN.u5Area(0, 450), UN.u5Area(0, 560), UN.u5Area(0, 650)], ['landing', 'escalator', 'vestibule', 'passage', 'platform'], 'где стоит:');
+});
+
+test('изнанка: уголёк сжимается на четверть за четыре минуты и не гаснет; вдох на пороге — пламя свечкой и опадает; стук — волна, частый мутит эхо', () => {
+  const E = UN.EMBER;
+  near(UN.emberLight(0).r, E.R, 1e-9, 'круг в начале:'); near(UN.emberLight(E.FADE).r, E.R * 0.75, 1e-9, 'через четыре минуты:'); near(UN.emberLight(E.FADE * 10).r, E.R * 0.75, 1e-9, 'не гаснет:');
+  ok(UN.emberLight(10, 0, 1).r < UN.emberLight(10).r, 'сквозняк не жмёт круг');
+  near(UN.flareAt(0.5), 0, 1e-9, 'пламя до вдоха:'); near(UN.flareAt(UN.GREET.INHALE + 0.4), 1, 1e-9, 'пламя свечой:'); near(UN.flareAt(UN.GREET.INHALE + 3.41), 0, 1e-9, 'пламя опало:');
+  ok(UN.emberLight(10, 1).r > UN.emberLight(10).r * 1.4 && UN.emberLight(10, 1).h > 2 && UN.GREET.LINE > UN.GREET.INHALE, 'вспышка не шире, не выше или бумажка раньше вдоха');
+  const w1 = UN.knockWave([0], 0.5), w2 = UN.knockWave([0], 1.5);
+  ok(w2.r > w1.r && w2.a < w1.a && w1.a <= 1, 'волна не идёт или не гаснет');
+  eq([UN.knockWave([0], UN.KNOCK.LIFE + 0.1), UN.knockWave([], 1)], [{ r: 0, a: 0 }, { r: 0, a: 0 }], 'после волны и без стука:');
+  ok(UN.knockWave([0, 0.3, 0.6], 0.8).a < UN.knockWave([0.6], 0.8).a / 2.5, 'частый стук не мутит эхо');
+});
+
+test('изнанка: поезд к тому, кто не смотрит — спиной к путям пять секунд; шевельнулся — поезда не было; билет на скамье; с билетом — забирает', () => {
+  const run = (c, sec, Tr = { still: 0, pass: 0, seen: false, bench: false }) => { const evs = []; for (let t = 0; t < sec; t += 0.05) { const e = UN.trainStep(Tr, 0.05, c); if (e) evs.push(e); } return { Tr, evs }; };
+  const still = { platform: true, back: true, moving: false, ticket: false };
+  eq([run({ ...still, back: false }, 20).evs, run({ ...still, platform: false }, 20).evs], [[], []], 'смотрит в тоннель или не на платформе:');
+  const a = run(still, 12);
+  eq(a.evs, ['come', 'ticket'], 'стоит спиной:'); ok(a.Tr.bench && a.Tr.seen, 'билета на скамье нет');
+  eq(run(still, 20, a.Tr).evs, [], 'без билета второй раз за спуск:');
+  const b = { still: 0, pass: 0, seen: false, bench: false }; run(still, 5.2, b);
+  eq(UN.trainStep(b, 0.05, { ...still, moving: true }), 'gone', 'шевельнулся:'); ok(!b.bench && b.seen, 'после «шевельнулся» — билет или новый поезд');
+  eq(run({ ...still, ticket: true }, 12, a.Tr).evs, ['come', 'ride'], 'с билетом в кармане:');
+  ok(UN.trainLights(2).every(l => l.Z > UN.U5.TRACK.z0 && l.Z < UN.U5.TRACK.z1) && [0.5, 1, 1.5, 2, 2.5, 3, 3.5].some(s => { const L = UN.trainLights(s); return L.some(l => l.k < 0.2) && L.some(l => l.k > 0.5); }), 'окна поезда не вдоль путей или не мелькают');
+  eq([UN.trainLights(0).length, UN.trainLights(UN.TRAIN.PASS).length], [0, 0], 'окна вне прохода:');
+});
+
+test('изнанка: слова — канон дословно, новых строк нет; вещи станции с делом; станция собирается; в оттиске — темнота и волна стука', () => {
+  const T = UN.U5_TEXT;
+  ok(T.sealed.title === 'ЗАКЛЕЕННЫЙ ВХОД' && /Ты пролезаешь под лентой/.test(T.sealed.text), 'сцена входа — не та');
+  eq([T.top.look, T.tunnel.look, T.greet], ['Эскалатор стоит. Снизу тянет сквозняком.', 'Из тоннеля тянет сквозняком. Далёкий свет не приближается.', 'Посетитель поздоровался. Отмечено всеми.'], 'строки канона:');
+  ok(/до колодца\. туда\./.test(T.ticket.look) && /лампы на балюстраде мёртвые/.test(T.escalator.look), 'билет или эскалатор — не канон');
+  ok(read('../src/world/underside.js').includes(T.pass) && read('../src/main.js').includes(T.back), 'строка поезда или колодца разошлась с прежней игрой');
+  ok(UN.U5_WHISPERS.vestibule.includes('...сквозь бумагу светло...') && UN.U5_WHISPERS.platform.includes('...обратно все и так доезжают...'), 'шёпоты не канон');
+  const tg = UN.u5Targets();
+  ok(tg.every(t => t.name && t.look), 'вещь без слов');
+  eq(tg.filter(t => t.use).map(t => t.use).sort(), ['blow', 'ticket', 'up'], 'дела станции:');
+  for (const t of tg) ok(UN.u5Floor(t.X, t.Z) !== null || Math.abs(t.Z - UN.U5.LAND.back) < 4 || t.Z > UN.U5.PLAT.edge || (t.ticket && t.X > UN.U5.BENCH.x0 && t.X < UN.U5.BENCH.x1), 'вещь ' + t.id + ' в породе');
+  const m = new Mesh(); UN.buildU5(m); ok(m.count > 2000, 'станция мала: ' + m.count);
+  ok(m.out().att.some((v, i) => i % 4 === 1 && Math.abs(v - C.LIT) < 1e-6), 'бумаги на проёме входа (своя светлая краска) нет');
+  const mt = new Mesh(); UN.buildTicket(mt); ok(mt.count >= 12, 'билета нет');
+  const me = new Mesh(); UN.buildEmber(me, 1); ok(me.count > 6 && Math.abs(me.out().att[1] - C.CANDLE) < 1e-6, 'уголёк не свечой');
+  eq(UN.U5_MEDIUM, 'video', 'носитель пласта «переход»:');
+  const rd = read('../proto3d/render.js');
+  ok(/uniform vec4 uDark;/.test(rd) && /bool own = \(code > 0\.5 && code < 0\.7\) \|\| \(code > 0\.43 && code < 0\.48\);/.test(rd) && /if \(edge && uDark\.w > 0\.01/.test(rd), 'в оттиске нет темноты изнанки или волны стука');
+});
+
+test('изнанка в листе: спуск — дело у заклеенного входа (сцена, потом вниз) швом; внизу — пол станции, свет уголька, стук на Q; эфир молчит; поезд — к колодцу', () => {
+  const mn = read('../proto3d/main.js'), sh = read('../proto3d/shell.js'), pg = read('../proto3d/page.html');
+  ok(/for \(const T of targets\) if \(T\.id === 'metro_sealed'\) \{ T\.use = 'metro'; T\.useLabel = '↓ под ленту'; \}/.test(mn), 'у входа нет дела «под ленту»');
+  ok(/if \(seenScenes\.has\('metro_sealed'\)\) goUnder\('u5'\); else \{ seenScenes\.add\('metro_sealed'\); openText/.test(mn), 'первое дело не показывает сцену или второе не ведёт вниз');
+  ok(/seam = \{ kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf\(curZone\.ring\)/.test(mn) && /loadUnder\(key\)\.catch\(fail\)/.test(mn), 'спуск не швом');
+  ok(/if \(UND\) \{ const v = u5Floor\(x - CX, \(y - CY\) \* ZS\);/.test(mn) && /const free = UND \?/.test(mn), 'внизу пол или стены — верхние');
+  ok(/const sky = UND \? DARK_SKY : skyLight\(\);/.test(mn) && /darkF = \[1, em\.r, kw\.r, kw\.a\];/.test(mn) && /dark: darkF/.test(mn), 'внизу видно небо или нет темноты');
+  ok(/else if \(e\.code === 'KeyQ'\) ACT\.knock\(\);/.test(mn) && /\['p3bKnock', ACT\.knock\]/.test(mn), 'стука нет на клавише или кнопке');
+  ok(/if \(GAME && !S\.wake && !HST\.inside && !seam && !UND\)/.test(mn), 'внизу мир ищет смену зоны');
+  ok(/lid = \{ v: lid\.v, to: 1, sp: 1 \/ 1\.6, say: U5_TEXT\.back, go: 'at:town_well' \};/.test(mn) && /pocket\.ticket = false; savePocket\(\);/.test(mn), 'поезд не везёт к колодцу или билет не гасится');
+  ok(/const home = h\.inHouse\(\), under = h\.under\(\);/.test(sh) && /if \(A\.setQuiet\) A\.setQuiet\(home \|\| under\);/.test(sh) && /under: \(\) => !!UND,/.test(mn), 'внизу эфир начинает новые треки');
+  ok(/<div id="p3whisper" hidden aria-hidden="true"><\/div>/.test(pg) && /<button id="p3bKnock" type="button" hidden title="Клавиша Q">стук<\/button>/.test(pg), 'на листе нет шёпота или кнопки стука');
 });
 
 test('лист игры в объёме: название, заглавная игры, треки до бандла, флаги; без своих <html>/<head>/<body>, чужих адресов нет', () => {
