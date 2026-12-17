@@ -1,0 +1,95 @@
+// ═══════════════════════════════════════
+// ШОВ МЕЖДУ ЗОНАМИ (слово автора 17.12: «сделать их более долгими, насыщенными эффектами будет грамотно в плане
+// иллюстрирования идеи, что поменялась локация, а, значит, и этап. так заодно можно будет менять графику к более
+// современному времени и локациям брейнрота, и открывать новые треки, актуальные к месту»; «Начать с переходов»;
+// план — weave/UNDERGROUND_3D_2026-12-17.md §7).
+// Мир дособирается на смене кольца или стороны света (с 14.12). Сборку не прячут, её показывают — швом в три такта:
+//   1 · кадр распускается — идёшь, а уток ползёт по рядам, часть рядов ложится протяжкой; шагнул назад — стянулся;
+//   2 · изнанка — кадр переворачивается, как ткань: исподний рисунок зеркально, нитями — уток, основа, протяжки,
+//       узелки; за ним собирается новое место; изнанка встаёт ребром — и за ней уже новое;
+//   3 · сборка — новое лицо поворачивается к глазу, блоки мельчают строкой развёртки; где строка прошла,
+//       лёг носитель новой эпохи.
+// Носитель — чем отпечатан кадр: гравюра (городок, кольца 1–3), штрих резца тоньше (4–5), офорт с литографским
+// зерном (6), газетный растр (7), видеострока (8), блоки сжатия (9), у огня и за ним растр плывёт.
+// Звук шва — эфир между станциями (src/audio/ardet-tracks.js: seam, seamEnd), трек кольца — по ringTrack.
+// Чистые части — без DOM: test/proto3d.mjs.
+// ═══════════════════════════════════════
+import { EPOCHS } from '../src/content/world_weave.js';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+
+// узоры носителя — веса в оттиске (render.js POST_FS, uMed): line — штрих резца, etch — сетка офорта,
+// dots — газетная точка, scan — видеострока, blocks — блоки сжатия, drift — растр плывёт, grain — литографское зерно.
+// Все нули — гравюра как есть (синий шум на сфере взгляда)
+export const MEDIA = {
+  engraving: {},
+  fine:      { line: 0.7 },
+  etching:   { etch: 0.65, grain: 0.45 },
+  halftone:  { dots: 0.9 },
+  video:     { scan: 0.9 },
+  blocks:    { blocks: 0.85 },
+  edge:      { drift: 0.5 },
+  beyond:    { drift: 0.95 },
+};
+export const MEDIUM_KEYS = ['line', 'etch', 'dots', 'scan', 'blocks', 'drift', 'grain'];
+// кольцо → носитель: 0 — городок (вне времени), 1–9 — эпохи, 10 — кольцо огня, 11 — за огнём
+export const RING_MEDIUM = ['engraving', 'engraving', 'engraving', 'engraving', 'fine', 'fine', 'etching', 'halftone', 'video', 'blocks', 'edge', 'beyond'];
+export const mediumName = ring => RING_MEDIUM[clamp(Math.round(ring) || 0, 0, RING_MEDIUM.length - 1)];
+// восемь чисел для оттиска: line, etch, dots, scan | blocks, drift, grain, 0
+export function mediumOf(ring) {
+  const m = MEDIA[mediumName(ring)];
+  return MEDIUM_KEYS.map(k => m[k] || 0).concat(0);
+}
+
+// трек кольца: городок, эпохи по своим id, у огня и за ним — край
+export const ringTrack = ring => (ring >= EPOCHS.length - 1 ? 'edge' : EPOCHS[clamp(Math.round(ring) || 0, 0, EPOCHS.length - 1)].id);
+
+// какой шов: сменилось кольцо — долгий, сторона — короткий; ни то ни другое — тихая досборка (ушёл далеко)
+export function seamKind(from, to) {
+  if (!from || !to) return 'recenter';
+  if (from.ring !== to.ring) return 'ring';
+  if (from.side !== to.side) return 'side';
+  return 'recenter';
+}
+
+// сроки, с: unravel — распускается (идёшь), under — изнанка не короче (мир собирается за ней, бывает и дольше),
+// turn — поворот ткани, assemble — сборка (идёшь); blocks — клетки сборки, проход за проходом; glitch — сбой на сборке.
+// Кольцо: 1,8 + ≥2,6 + 3,4 ≈ 8 с, из них мир стоит ≈ 3; сторона: ≈ 3,4 с; досборка — без поворота и без звука
+export const SEAM = {
+  ring:     { unravel: 1.8, under: 2.6, turn: 0.8, assemble: 3.4, blocks: [16, 8, 4, 2, 1], glitch: 0.5, sound: true },
+  side:     { unravel: 0.8, under: 0.9, turn: 0.5, assemble: 1.7, blocks: [8, 3, 1], glitch: 0.3, sound: true },
+  recenter: { unravel: 0.5, under: 0, turn: 0, assemble: 0.8, blocks: [], glitch: 0, sound: false },
+};
+
+// шов в числа оттиска. sm: { kind, stage: unravel | under | assemble, k (распущено, 0…1), t (с в такте),
+// close (изнанка встаёт ребром, 0…1), clock (с от начала шва) }; calm — «меньше движения»: поворот почти мгновенный,
+// ряды ползут втрое тише. Отдаёт u = [распущено, нити изнанки, поворот (0 лицо · 1 изнанка · 2 лицо), часы],
+// wake = [0, клетка ниже строки, клетка выше, строка], glitch и medLine — до какой строки лёг новый носитель
+export function seamFrame(sm, calm = false) {
+  const P = SEAM[sm.kind] || SEAM.recenter, turn = P.turn > 0 ? (calm ? 0.06 : P.turn) : 0;
+  const ease = calm ? 0.35 : 1;
+  const out = { u: [0, 0, 0, sm.clock || 0], wake: [0, 1, 1, 1], glitch: 0, medLine: 1 };
+  if (sm.stage === 'unravel') { out.u[0] = smooth(sm.k) * ease; return out; }
+  if (sm.stage === 'under') {
+    if (!turn) { out.u[0] = ease; return out; }
+    const z = sm.close !== undefined ? 1 + 0.5 * clamp(sm.close, 0, 1) : clamp(sm.t / turn, 0, 1);
+    out.u[0] = z < 0.5 ? ease : 0;
+    out.u[1] = smooth((sm.t - turn * 0.5) / 0.6);
+    out.u[2] = z;
+    return out;
+  }
+  // сборка
+  if (!turn) { out.u[0] = (1 - smooth(sm.t / P.assemble)) * ease; return out; }
+  const half = turn * 0.5;
+  out.u[2] = sm.t < half ? 1.5 + 0.5 * (sm.t / half) : 0;
+  out.glitch = P.glitch * Math.pow(1 - clamp(sm.t / P.assemble, 0, 1), 2);
+  const B = P.blocks, n = B.length - 1;
+  if (n < 1) return out;
+  const s = clamp((sm.t - half) / Math.max(0.01, P.assemble - half), 0, 1) * n;
+  if (s >= n) return out;
+  const i = Math.min(n - 1, Math.floor(s));
+  out.wake = [0, B[i], B[i + 1], s - i];
+  out.medLine = i === 0 ? s : 1;
+  return out;
+}

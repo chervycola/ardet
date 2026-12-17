@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 528 357. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 528 357. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 564 191. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 564 191. из них видимых: 373. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -165,7 +165,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='925345c · 2026-12-16';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '925345c · 2026-12-16');</script>
+<script>window.ARDET_BUILD='fcaf763 · 2026-12-17';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', 'fcaf763 · 2026-12-17');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -188,7 +188,12 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
 //   ArdetAudio.setLocation(id) — локация сменилась (не обрывает)
 //   ArdetAudio.setQuiet(bool)  — дом, изнанка, сцена: эфир новых треков не начинает
 //   ArdetAudio.open(id)        — событие открыло трек (брейнрот): следующим
+//   ArdetAudio.has(id)         — трек уже в коллекции (найден)
+//   ArdetAudio.seam(kind) / seamEnd() — шов между зонами в объёме (proto3d/seam.js): эфир между станциями,
+//                                играющий трек тянется, как плёнка; seamEnd — эфир сходит, трек выправляется (не обрывается)
 //   ArdetFS.enter()            — на весь экран
+// В объёме (window.ARDET_3D) эфир — по кольцам эпох: в описи — заставка, городок, девять колец, край, брейнрот;
+// кольцо, где странник впервые, открывает свой трек (proto3d/shell.js seamSound). Зоны старой игры — в её описи.
 // ═══════════════════════════════════════════════════════════════════
 (function(){
   const TRACKS = {
@@ -206,7 +211,22 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
     quarter:     { file:'quarter.mp3',     name:'квартал',    hz:38,  fifth:false, noise:0.07 },
     // открывается падением в брейнрот (не локацией)
     brainrot:    { file:'brainrot.mp3',    name:'брейнрот',   hz:41.2,fifth:false, noise:0.16 },
+    // кольца эпох — игра в объёме (имена — EPOCHS из content/world_weave.js); пока файла нет — свой гул:
+    // интервал над басом (iv) от чистой квинты к тритону и полутону, шума больше к нашему времени
+    axial:        { file:'axial.mp3',        name:'три огня',       hz:55,  fifth:true,  noise:0.03 },
+    porticoes:    { file:'porticoes.mp3',    name:'портики и сады', hz:61.7,fifth:false, iv:4/3,   noise:0.03 },
+    lightgarden:  { file:'lightgarden.mp3',  name:'свет и сад',     hz:49,  fifth:true,  noise:0.02 },
+    twohearths:   { file:'twohearths.mp3',   name:'два очага',      hz:58.3,fifth:false, iv:6/5,   noise:0.04 },
+    enlightenment:{ file:'enlightenment.mp3',name:'мелкий шрифт',   hz:65.4,fifth:false, iv:5/4,   noise:0.03 },
+    steamshadows: { file:'steamshadows.mp3', name:'пар и тени',     hz:43.7,fifth:false, iv:45/32, noise:0.08 },
+    catastrophes: { file:'catastrophes.mp3', name:'век катастроф',  hz:38.9,fifth:false, iv:16/15, noise:0.10 },
+    neon:         { file:'neon.mp3',         name:'неон',           hz:73.4,fifth:true,  noise:0.06 },
+    now:          { file:'now.mp3',          name:'сейчас',         hz:46.2,fifth:false, iv:9/8,   noise:0.12 },
   };
+  // опись эфира — по порядку; в объёме своя (кольца), в прежней игре — как была
+  const ORDER_2D=['title','townlet','bridge','edge','axial_south','settlement','street','highway','forest','toxic','quarter','brainrot'];
+  const ORDER_3D=['title','townlet','axial','porticoes','lightgarden','twohearths','enlightenment','steamshadows','catastrophes','neon','now','edge','brainrot'];
+  const order=()=>window.ARDET_3D?ORDER_3D:ORDER_2D;
   const VOL=0.5;                 // мастер; треки авторские — не душим
   const DRONE_LEN=90;            // сек «длительности» заглушки
   const DRONE_GAIN=0.1;          // заглушка — тихая: не громче звуков мира (было 0,28)
@@ -258,13 +278,14 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   function makeDrone(cfg,onended){
     const g=ctx.createGain(); g.gain.value=0;
     g.gain.linearRampToValueAtTime(DRONE_GAIN,ctx.currentTime+3);
-    const nodes=[];
+    const nodes=[], oscs=[];
     const voice=(f,det,lv,type)=>{ const o=ctx.createOscillator(); o.type=type||'triangle';
       o.frequency.value=f; o.detune.value=det;
       const og=ctx.createGain(); og.gain.value=lv; o.connect(og); og.connect(g);
-      o.start(); nodes.push(o); };
+      o.start(); nodes.push(o); oscs.push({o,det}); };
     voice(cfg.hz,-6,0.3); voice(cfg.hz,7,0.3); voice(cfg.hz*2,-3,0.1,'sine');
     if(cfg.fifth) voice(cfg.hz*1.5,4,0.14,'sine');
+    else if(cfg.iv) voice(cfg.hz*cfg.iv,4,0.12,'sine');
     if(cfg.noise>0){
       const len=ctx.sampleRate*2, nb=ctx.createBuffer(1,len,ctx.sampleRate);
       const d=nb.getChannelData(0);
@@ -281,14 +302,58 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
     },DRONE_LEN*1000);
     function kill(){ clearTimeout(endT); nodes.forEach(n=>{try{n.stop();}catch(e){}});
       setTimeout(()=>g.disconnect(),100); }
-    return { stop:kill, isDrone:true };
+    // плёнка тянется: все голоса ниже на c центов за sec; bend(0) — выправиться
+    function bend(c,sec){ const t=ctx.currentTime; oscs.forEach(v=>{ const d=v.o.detune;
+      d.cancelScheduledValues(t); d.setValueAtTime(d.value,t); d.linearRampToValueAtTime(v.det+c,t+sec); }); }
+    return { stop:kill, bend, isDrone:true };
   }
   function makeFilePlayer(buf,onended){
     const g=ctx.createGain(); g.gain.value=1; g.connect(master);
     const src=ctx.createBufferSource(); src.buffer=buf; src.loop=false;
     src.connect(g); src.onended=()=>{ setTimeout(()=>g.disconnect(),100); onended&&onended(); };
     src.start();
-    return { stop(){ try{src.onended=null;src.stop();}catch(e){} setTimeout(()=>g.disconnect(),100); }, isDrone:false };
+    // плёнка тянется: скорость и высота вместе, как у магнитофона; трек не обрывается
+    function bend(c,sec){ const t=ctx.currentTime, r=src.playbackRate;
+      r.cancelScheduledValues(t); r.setValueAtTime(r.value,t); r.linearRampToValueAtTime(Math.pow(2,c/1200),t+sec); }
+    return { stop(){ try{src.onended=null;src.stop();}catch(e){} setTimeout(()=>g.disconnect(),100); }, bend, isDrone:false };
+  }
+
+  // ── шов между зонами: эфир между станциями (слово автора 17.12 — переходы «насыщенными эффектами»).
+  //    Шорох сквозь узкий фильтр — ручку крутят, частота ходит; мимо проскакивают свисты станций; редкий треск.
+  //    Тихо, через общий ползунок «музыка»; сам сходит, если прибытия не дождался ──
+  const DIAL_GAIN=0.07;
+  let dial=null;
+  function dialStart(kind){
+    if(!ctx||!unlocked||ctx.state!=='running') return;
+    dialStop(0.2);
+    const t0=ctx.currentTime, len=kind==='ring'?7:3;
+    const g=ctx.createGain(); g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(DIAL_GAIN,t0+0.8); g.connect(master);
+    const nodes=[];
+    const nlen=ctx.sampleRate*2, nb=ctx.createBuffer(1,nlen,ctx.sampleRate), nd=nb.getChannelData(0);
+    for(let i=0;i<nlen;i++) nd[i]=Math.random()*2-1;
+    const src=ctx.createBufferSource(); src.buffer=nb; src.loop=true;
+    const bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=6;
+    let f=500+Math.random()*900; bp.frequency.setValueAtTime(f,t0);
+    for(let t=0.3;t<len;t+=0.25+Math.random()*0.5){ f=Math.max(180,Math.min(3200,f*(0.6+Math.random()*0.9))); bp.frequency.setTargetAtTime(f,t0+t,0.12); }
+    src.connect(bp); bp.connect(g); src.start(t0); nodes.push(src);
+    const o=ctx.createOscillator(); o.type='sine';
+    const og=ctx.createGain(); og.gain.setValueAtTime(0,t0);
+    for(let t=0.6;t<len-0.5;t+=0.9+Math.random()*1.4){
+      const a=900+Math.random()*1800;
+      o.frequency.setValueAtTime(a,t0+t); o.frequency.linearRampToValueAtTime(a*(0.55+Math.random()*0.3),t0+t+0.45);
+      og.gain.setValueAtTime(0,t0+t); og.gain.linearRampToValueAtTime(0.12,t0+t+0.08); og.gain.linearRampToValueAtTime(0,t0+t+0.45);
+    }
+    o.connect(og); og.connect(g); o.start(t0); nodes.push(o);
+    const cl=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*len),ctx.sampleRate), cd=cl.getChannelData(0);
+    for(let i=0;i<len*14;i++) cd[Math.floor(Math.random()*cd.length)]=(Math.random()*2-1)*0.8;
+    const cs=ctx.createBufferSource(); cs.buffer=cl; cs.connect(g); cs.start(t0); nodes.push(cs);
+    dial={g,nodes,auto:setTimeout(()=>dialStop(1.5),len*1000)};
+  }
+  function dialStop(sec){
+    if(!dial||!ctx) return;
+    const D=dial; dial=null; clearTimeout(D.auto);
+    const t=ctx.currentTime; D.g.gain.cancelScheduledValues(t); D.g.gain.setValueAtTime(D.g.gain.value,t); D.g.gain.linearRampToValueAtTime(0,t+sec);
+    setTimeout(()=>{ D.nodes.forEach(n=>{try{n.stop();}catch(e){}}); try{D.g.disconnect();}catch(e){} },sec*1000+120);
   }
 
   function nextId(){ // что играть, когда текущий закончился
@@ -399,7 +464,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
       let h=`<div class="hd"><h4>опись эфира</h4><button class="pause" data-id="__pause" title="${pz?'продолжить':'пауза'}">${pz?'\u25ba':'\u275a\u275a'}</button></div>`;
       h+=`<button data-id="__auto"${(!radioPick&&current&&current.id===locationId)?' class="now"':''}>эфир локации</button>`;
       // весь эфир на своих местах: найденное — названием, ненайденное — прочерком (место занято)
-      for(const id of Object.keys(TRACKS)){
+      for(const id of order()){
         if(collection.has(id)) h+=`<button data-id="${id}"${current&&current.id===id?' class="now"':''}>${TRACKS[id].name}</button>`;
         else h+='<div class="none">\u2014</div>';
       }
@@ -452,6 +517,15 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
       if(!collection.has(id)){ collection.add(id); saveCol(); ui.refresh(); }
       radioPick=id;
       if(unlocked && !current && !loadingId) startTrack(nextId());
+    },
+    has(id){ return collection.has(id); },
+    seam(kind){                         // шов начался: эфир между станциями, играющий трек тянется (не обрывается)
+      dialStart(kind);
+      if(current&&current.bend) current.bend(-180,kind==='ring'?1.8:0.8);
+    },
+    seamEnd(){                          // прибыл или шагнул назад: эфир сходит, трек выправляется
+      dialStop(1.2);
+      if(current&&current.bend) current.bend(0,1.6);
     },
     setVolume(f){                       // звук мира: 1 — как задумано, 0.4 — тихо, 0 — без звука
       volMul=Math.max(0,Math.min(1,+f||0));
@@ -71255,6 +71329,10 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
 //      и КИНОВАРЬ идут сплошным пятном («тепло не растрируется»); по скачкам глубины — контур.
 // Растр двух видов: по экрану (стоит на стекле, мир под ним плывёт) и по направлению взгляда
 // (узор натянут на сферу вокруг глаза: при повороте головы едет вместе с миром).
+// Носитель эпохи (seam.js, uMed): узор порога по кольцу — гравюра, штрих резца, офорт с зерном, газетная точка,
+// видеострока, блоки сжатия, плывущий растр. Шов между зонами (uSeam): кадр распускается, ткань поворачивается
+// изнанкой (уток, протяжки, узелки), новое лицо собирается блоками; R.post — один оттиск поверх последнего кадра,
+// пока мир дособирается.
 // ═══════════════════════════════════════
 System.register("proto3d/render", [], function (exports_170, context_170) {
     "use strict";
@@ -71769,9 +71847,17 @@ System.register("proto3d/render", [], function (exports_170, context_170) {
                 gl.drawArrays(gl.POINTS, 0, R.dustPts.n);
             }
             // 3 · оттиск
+            postPass(F);
+        };
+        // только оттиск — поверх последнего кадра: сцена и глубина остаются от прошлого R.frame (R.reset их не трогает).
+        // Пока мир дособирается, так печатается изнанка шва (main.js seamUnder)
+        R.post = F => postPass(F);
+        const MED0 = new Float32Array(16);
+        function postPass(F) {
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
             gl.viewport(0, 0, R.w, R.h);
             gl.disable(gl.DEPTH_TEST);
+            gl.disable(gl.BLEND);
             const pp = P.post;
             gl.useProgram(pp.p);
             gl.activeTexture(gl.TEXTURE4);
@@ -71806,9 +71892,12 @@ System.register("proto3d/render", [], function (exports_170, context_170) {
             gl.uniform1f(pp.u.uTick, F.tick ?? 0);
             gl.uniform4fv(pp.u.uWake, F.wake || [0, 1, 1, 1]);
             gl.uniform1f(pp.u.uGlitch, F.glitch ?? 0);
+            gl.uniform4fv(pp.u.uSeam, F.seam || [0, 0, 0, 0]);
+            gl.uniform4fv(pp.u.uMed, F.med || MED0);
+            gl.uniform1f(pp.u.uMedLine, F.medLine ?? 1);
             gl.bindVertexArray(null);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
-        };
+        }
         return R;
     }
     exports_170("createRenderer", createRenderer);
@@ -72309,7 +72398,10 @@ uniform vec2 uRes, uTan;
 uniform mat3 uCamRot;
 uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uDisc, uEdges, uStars, uFireZ, uIdZ, uMoonPhase;
 uniform float uGrain, uVign, uTick, uGlitch;
-uniform vec4 uWake;                                          // пробуждение: веки (1 — закрыты), клетка ниже строки развёртки, клетка выше, строка (0…1 сверху)
+uniform vec4 uWake;                                          // пробуждение и сборка после шва: веки (1 — закрыты), клетка ниже строки развёртки, клетка выше, строка (0…1 сверху)
+uniform vec4 uSeam;                                          // шов между зонами (seam.js): распущено, нити изнанки, поворот ткани (0 лицо · 1 изнанка · 2 лицо), часы шва, с
+uniform vec4 uMed[4];                                        // носитель эпохи: [0], [1] — новый, [2], [3] — прежний; штрих, офорт, точка, строка | блоки, дрейф, зерно, —
+uniform float uMedLine;                                      // новый носитель лёг выше этой строки (0…1 сверху); без шва — весь кадр
 uniform vec3 uSunDir;
 uniform int uMode;
 out vec4 o;
@@ -72317,6 +72409,8 @@ const vec3 NIGHT = vec3(13.0, 11.0, 10.0) / 255.0, BONE = vec3(217.0, 207.0, 184
 const vec3 CANDLE = vec3(226.0, 138.0, 58.0) / 255.0, CINN = vec3(194.0, 59.0, 43.0) / 255.0;
 
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+// порог синего шума в точке узора (клетка 64×64 повторяется)
+float nz(vec2 c) { return (texelFetch(uNoise, ivec2(mod(floor(c), 64.0)), 0).r * 255.0 + 0.5) / 256.0; }
 
 // узор на сфере вокруг глаза: шесть граней, развёртка равноугольная (точки узора почти равны)
 vec3 dirQ(vec3 d) {
@@ -72331,20 +72425,73 @@ vec3 dirQ(vec3 d) {
 float lumOf(vec4 s) { if (s.b > 0.0015) return s.r; return s.g > 0.9 ? s.r * 0.7 : s.g > 0.7 ? 0.6 : s.g > 0.5 ? 0.9 : s.g > 0.3 ? 1.0 : s.g > 0.1 ? 0.0 : s.r; }
 
 void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy);
   ivec2 mx = ivec2(uRes) - 1;
-  // пробуждение: кадр собирается заново блоками — ниже строки развёртки крупнее, выше уже мельче
+  vec2 fc = gl_FragCoord.xy;
+  // ── шов: ткань кадра поворачивается; на изнанке — уток рядами по три точки, протяжки, узелки ──
+  bool turning = uSeam.z > 0.001 && uSeam.z < 1.999;
+  float cz = turning ? cos(3.14159265 * uSeam.z) : 1.0;
+  bool back = cz < 0.0, offCloth = false, gapRow = false, warp = false, knot = false;
+  if (back && uSeam.y > 0.001) {
+    float a = uSeam.y, band = floor(fc.y / 3.0);
+    float st = floor(uSeam.w * 1.3 + hash(vec2(band, 2.0)) * 5.0);               // стежок лёг иначе — шагом, не плавно
+    float L = 1.0 + floor(hash(vec2(band, st)) * 18.0 * a);                        // протяжка: нить держит одну точку
+    float sh = floor(hash(vec2(band, st + 9.0)) * L);
+    float x0 = floor((fc.x + sh) / L) * L - sh;
+    knot = L > 5.0 && fc.x - x0 < 1.0 && mod(fc.y, 3.0) >= 1.0 && hash(vec2(x0, band)) < 0.6 * a;
+    fc.x = x0 + 0.5;
+    gapRow = mod(gl_FragCoord.y, 3.0) < 1.0;
+    warp = mod(gl_FragCoord.x, 4.0) < 1.0;
+  }
+  if (turning) {                                                                   // ткань ребром — уже; за краем ночь; изнанка — зеркально
+    float hw = uRes.x * 0.5, x = (fc.x - hw) / max(abs(cz), 1e-3);
+    offCloth = abs(x) > hw;
+    fc.x = hw + (back ? -x : x);
+  }
+  // кадр распускается: уток ползёт по рядам, основа — слабее; часть рядов ложится протяжкой
+  if (uSeam.x > 0.001 && !back) {
+    float k = uSeam.x, row = floor(gl_FragCoord.y), hr = hash(vec2(row, 7.0));
+    float dx = k * k * 9.0 * sin(row * 0.23 + uSeam.w * 1.7 + hr * 6.283) * (0.35 + hr);
+    float dy = k * k * k * 3.0 * (hash(vec2(floor(gl_FragCoord.x), 3.0)) - 0.5);
+    float L = 6.0 + floor(28.0 * hash(vec2(row, 11.0)));
+    if (hash(vec2(row, floor(uSeam.w * 1.5))) < k * k * 0.3) dx -= mod(gl_FragCoord.x + floor(hr * 40.0), L);
+    fc += vec2(dx, dy);
+  }
+  ivec2 p = clamp(ivec2(fc), ivec2(0), mx);
+  // носитель эпохи: выше строки — новый, ниже — прежний (без шва строка внизу — носитель один)
+  bool fresh = (1.0 - gl_FragCoord.y / uRes.y) < uMedLine;
+  vec4 mA = fresh ? uMed[0] : uMed[2], mB = fresh ? uMed[1] : uMed[3];
+  ivec2 cb = ivec2(gl_FragCoord.xy) / 8;
+  if (mA.w > 0.001 && hash(vec2(floor(gl_FragCoord.y / 5.0), floor(uTick * 0.03))) < 0.015 * mA.w) p.x = min(p.x + 3, mx.x);   // видеострока: ряд уехал — развёртка теряет синхрон
+  if (mB.x > 0.001 && hash(vec2(cb) + floor(uTick * 0.012) * 13.0) < 0.3 * mB.x) p = clamp(cb * 8 + 4, ivec2(0), mx);         // блоки сжатия: клетка — одной точкой
+  // пробуждение и сборка после шва: кадр собирается заново блоками — ниже строки развёртки крупнее, выше уже мельче
   if (uWake.y > 1.5 || uWake.z > 1.5) {
     float B = (1.0 - gl_FragCoord.y / uRes.y) < uWake.w ? uWake.z : uWake.y;
-    if (B > 1.5) p = clamp(ivec2(floor(gl_FragCoord.xy / B) * B + B * 0.5), ivec2(0), mx);
+    if (B > 1.5) p = clamp(ivec2(floor(vec2(p) / B) * B + B * 0.5), ivec2(0), mx);
   }
   vec4 s = texelFetch(uScene, p, 0);
   float d = texelFetch(uDepth, p, 0).r;
   vec2 ndc = ((vec2(p) + 0.5) / uRes) * 2.0 - 1.0;
   vec3 dir = normalize(uCamRot * vec3(ndc.x * uTan.x, ndc.y * uTan.y, 1.0));
   vec3 q = dirQ(dir);
-  float th = uMode == 0 ? texelFetch(uNoise, p & 63, 0).r : texelFetch(uNoise, ivec2(mod(floor(q.xy), 64.0)), 0).r;
-  th = (th * 255.0 + 0.5) / 256.0;
+  vec2 qq = uMode == 0 ? vec2(p) : q.xy;                                            // узор: у экрана (режим 0) или на сфере взгляда
+  float th = nz(qq);
+  // носитель: порог — смесь узоров по весам; все нули — гравюра как есть
+  float ws = mA.x + mA.y + mA.z + mA.w + mB.x + mB.y;
+  if (ws > 0.001) {
+    float t = th * max(0.0, 1.0 - ws);
+    if (mA.x > 0.0) t += mA.x * abs(2.0 * fract((qq.x + qq.y) / 3.0) - 1.0);                                   // штрих резца: косой, шаг три точки
+    if (mA.y > 0.0) { float m = min(abs(2.0 * fract((qq.x + qq.y) / 4.0) - 1.0), abs(2.0 * fract((qq.x - qq.y) / 4.0) - 1.0));
+      t += mA.y * (1.0 - (1.0 - m) * (1.0 - m)); }                                                              // офорт: сетка двух штрихов
+    if (mA.z > 0.0) { vec2 g = fract(vec2(qq.x + qq.y, qq.x - qq.y) * (0.70710678 / 4.5)) - 0.5;
+      t += mA.z * clamp(3.14159265 * dot(g, g), 0.0, 1.0); }                                                    // газетный растр: точка под 45°
+    if (mA.w > 0.0) t += mA.w * nz(vec2(floor(qq.x * 0.5), qq.y) + 23.0);                                       // видеострока: точка вдвое шире
+    if (mB.x > 0.0) { vec2 f = (vec2(ivec2(gl_FragCoord.xy) - cb * 8) + 0.5) / 8.0;
+      float bu = floor(hash(vec2(cb) + 0.7) * 3.0), bv = floor(hash(vec2(cb) + 5.3) * 3.0);
+      t += mB.x * (bu + bv < 0.5 ? 0.5 : 0.5 + 0.45 * cos(3.14159265 * bu * f.x) * cos(3.14159265 * bv * f.y)); }  // блоки сжатия: в клетке — своя волна
+    if (mB.y > 0.0) t += mB.y * nz(qq + vec2(uTick * 0.02, 7.0 * sin(uTick * 0.0021)));                         // растр плывёт
+    th = t;
+  }
+  if (mB.z > 0.0) th = mix(th, nz(floor(qq * 0.5) + 41.0), mB.z * 0.6);                                          // литографское зерно: комьями
 
   float lum = s.r, code = s.g;
   bool sky = d >= 1.0;
@@ -72425,7 +72572,21 @@ void main() {
   else if (code > 0.1) col = NIGHT;
   else if (uMode == 2) col = mix(NIGHT, BONE, clamp(lum, 0.0, 1.0));
   else col = lum > th ? BONE : NIGHT;
-  // глитч при переходе между зонами мира: полосы развёртки, сдвиг каналов, блоки шума — сходит за 3 с
+  // видеострока: строки развёртки темнее через одну; тёплая краска сползает на точку вправо (точками, краской канона)
+  if (mA.w > 0.001) {
+    if (mod(gl_FragCoord.y, 2.0) >= 1.0) col = mix(col, NIGHT, 0.45 * mA.w);
+    float cl = texelFetch(uScene, clamp(p - ivec2(1, 0), ivec2(0), mx), 0).g;
+    if (cl > 0.5 && cl < 0.9 && code < 0.5 && hash(gl_FragCoord.xy + 3.1) < 0.5 * mA.w) col = cl > 0.7 ? CINN : CANDLE;
+  }
+  // изнанка: между рядами утка — ночь, основа проступает через четыре точки, на концах светлых протяжек — узелки
+  if (back && uSeam.y > 0.001) {
+    bool lit = col.r > 0.5;
+    if (gapRow) col = mix(col, NIGHT, 0.8 * uSeam.y);
+    else if (warp) col = mix(col, NIGHT, 0.3 * uSeam.y);
+    if (knot && lit) col = NIGHT;
+  }
+  if (offCloth) col = NIGHT;
+  // глитч на сборке после шва: полосы развёртки, сдвиг каналов, блоки шума — сходит вместе со сборкой
   if (uGlitch > 0.01) {
     float g = uGlitch;
     float scan = sin(gl_FragCoord.y * 1.7 + uTick * 4.3) * sin(gl_FragCoord.y * 0.3 - uTick * 1.1);
@@ -73877,25 +74038,276 @@ System.register("src/ui/liaison", [], function (exports_175, context_175) {
         }
     };
 });
-System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (exports_176, context_176) {
+System.register("src/content/world_weave", [], function (exports_176, context_176) {
     "use strict";
-    var title_js_1, liaison_js_1, gameOn, lookKey;
+    var GEOMETRY, EPOCHS, SIDES, KNOWN, CELLS, RING_ROADS, UNDERSIDE, WAVES, BEYOND;
     var __moduleName = context_176 && context_176.id;
-    // зона под ногами — та же, что у звука игры (audio/zoneAmbient.js getZone): по ней встаёт трек
-    function zoneOf(D, x, y) {
-        if (D.townDist(x, y) > 0)
-            return 'street';
-        if (y < D.TOWN.y0 + 340 * D.TS)
-            return 'forest';
-        if (y > D.TOWN.y0 + 1140 * D.TS)
-            return 'toxic';
-        if (x < D.TOWN.x0 + 400 * D.TS)
-            return 'quarter';
-        if (x > D.TOWN.x0 + 1800 * D.TS)
-            return 'highway';
-        return 'settlement';
+    function cellKey(c) { return `${c.epoch}:${c.side}`; }
+    exports_176("cellKey", cellKey);
+    function progress() {
+        const t = CELLS.length, done = CELLS.filter(c => c.status !== 'нет').length;
+        return `${done}/${t} клеток имеют кадры`;
     }
-    exports_176("zoneOf", zoneOf);
+    exports_176("progress", progress);
+    return {
+        setters: [],
+        execute: function () {
+            // ═══════════════════════════════════════
+            // WORLD WEAVE — машинная опись ткани мира
+            // ДИСК: радиус = время (кольца-эпохи), азимут = сторона света.
+            // Городок в центре, край — внешнее кольцо огня, общее для всех.
+            // Клетка = сектор кольца. Река Гераклита — спираль через диск.
+            // Правила и промт-библиотека: src/assets/WORLD_WEAVE.md
+            // ═══════════════════════════════════════
+            exports_176("GEOMETRY", GEOMETRY = { type: 'disc', center: 'townlet', radiusAxis: 'эпохи', azimuthAxis: 'стороны света', rim: 'edge' });
+            exports_176("EPOCHS", EPOCHS = [
+                { id: 'townlet', name: 'городок', era: 'вне времени' },
+                { id: 'axial', name: 'три огня', era: 'осевое время' },
+                { id: 'porticoes', name: 'портики и сады', era: 'III до — V н.э.' },
+                { id: 'lightgarden', name: 'свет и сад', era: 'VI–XVI вв.' },
+                { id: 'twohearths', name: 'два очага', era: 'XVII век' },
+                { id: 'enlightenment', name: 'мелкий шрифт', era: 'XVIII век' },
+                { id: 'steamshadows', name: 'пар и тени', era: 'XIX век' },
+                { id: 'catastrophes', name: 'век катастроф', era: 'XX век' },
+                { id: 'neon', name: 'неон', era: '1960–90-е' },
+                { id: 'now', name: 'сейчас', era: '2000-е —' },
+                { id: 'edge', name: 'край', era: 'дальше пока нечего' },
+            ]);
+            // сторона = культурный вектор; колорит — тональный грейд сектора.
+            // ВРЕМЯ СУТОК ГЛОБАЛЬНОЕ: сутки идут для всего диска одинаково и не
+            // зависят от направления движения (v3.3). Погода — случайные события.
+            exports_176("SIDES", SIDES = [
+                { id: 'south', name: 'юг · древние пути', flavor: 'полуденный грейд', scope: 'Египет (до-осевой фундамент), Месопотамия, Средиземноморье, шёлковый и благовонный пути' },
+                { id: 'east', name: 'восток · Азия', flavor: 'утренний жемчужный грейд', scope: 'Индия, Китай, Япония; чань/дзен; китайско-японские распри в XX' },
+                { id: 'west', name: 'запад · европейская мысль', flavor: 'вечерний газовый грейд', scope: 'схоласты → Возрождение → Просвещение → модерн' },
+                { id: 'north', name: 'север · северные народы', flavor: 'полуночный грейд', scope: 'Скандинавия, саамы, кельты островов, поморы; эдды → Кьеркегор → льды' },
+                { id: 'plain', name: 'северо-восток · СНГ-пространство', flavor: 'предрассветный грейд', scope: 'Русь → империя → СССР → панельная тишина; космисты' },
+            ]);
+            // клетка: 4–6 экранов панорамы. status: 'есть' | 'частично' | 'нет'
+            // refs: файлы в корне репо (позже переезжают в weave/)
+            KNOWN = {
+                'axial:south': { status: 'частично', refs: ['сократики эпоха.jpg'] },
+                'porticoes:south': { status: 'частично', refs: ['римская эпоха начало.jpg', '29a32b2e2e980db5035e7caf3807c67d.jpg', 'd767094e24a6771e19e0c00383172710.jpg'] },
+                'lightgarden:west': { status: 'частично', refs: ['пустая европа.jpg', '0f415e34e39a635675822b90fff1c3d9.jpg', 'c1b31ab67aadf1493c4b54e3abe1005a.jpg', 'c687bcd5522c0998f570726f58690c2f.jpg'] },
+                'steamshadows:west': { status: 'частично', refs: ['реф город 1.jpg'] },
+                'catastrophes:plain': { status: 'частично', refs: ['территория завода.jpg', 'b23ef0ce9da47368d45494a860b604f9.jpg', '5f05e478e86cc2b9946ecc3252741913.jpg', '7c4519b96fcf9ef88c4b8ebf4def464f.jpg', 'дороги электрический цепей.jpg', 'bc836d6ec4d1015f53f4f38395748dcd.jpg'] },
+                'neon:east': { status: 'частично', refs: ['555816c63b878b86a67df15fafface46.jpg', '7fee1fd98135ca5d439927989c383d16.jpg'] },
+                'now:east': { status: 'частично', refs: ['плоский новый мир, граница нашего времени.jpg'] },
+                'now:west': { status: 'частично', refs: ['a959eeea58c1594b719a700c334025ac.jpg', 'мелкие билборды.jpg'] },
+                'now:south': { status: 'частично', refs: ['8c40aad853c2e7994c2e0b32153510fa.jpg'] },
+                'edge:all': { status: 'частично', refs: ['дыра огня.jpg'] },
+            };
+            exports_176("CELLS", CELLS = []);
+            for (const e of EPOCHS) {
+                if (e.id === 'townlet') {
+                    CELLS.push({ epoch: e.id, side: 'all', screens: 6, status: 'есть', refs: ['weave/G0_1_v2_dark.png (ЭТАЛОН мира: масштаб, зерно, палитра)', 'weave/G0_1_pano.png (панорама 21:9)', 'weave/G0_1_v1.png (арт: вечерний план)', 'процедурный городок (etching-game)'] });
+                    continue;
+                }
+                if (e.id === 'edge') {
+                    CELLS.push({ epoch: e.id, side: 'all', screens: 2, ...(KNOWN['edge:all'] || { status: 'нет', refs: [] }) });
+                    continue;
+                }
+                for (const s of SIDES) {
+                    const k = `${e.id}:${s.id}`;
+                    CELLS.push({ epoch: e.id, side: s.id, screens: 5, ...(KNOWN[k] || { status: 'нет', refs: [] }) });
+                }
+            }
+            // радиальные швы: эпоха n → n+1 вдоль луча (везде, где обе клетки будут)
+            // кольцевые дороги: ДУГИ с географией (v3.3), не полные кольца.
+            // arc — географическое положение дуги; pairs — кого сшивает.
+            // УЗЕЛ = одна сцена обмена на шве смежной пары, оба соседа описывают её
+            // идентично; сцены узлов — src/content/world_cells.js: RING_NODES (v3.4).
+            exports_176("RING_ROADS", RING_ROADS = [
+                { epoch: 'axial', name: 'шёлковый путь', arc: 'южная дуга + степная ветка (узел без дороги на меже север|равнина)',
+                    pairs: [['east', 'south'], ['north', 'plain']],
+                    nodes: { 'east|south': 'весовая при заставе Лао-цзы (+ столб золотого правила Ж9 — каноническая клетка)', 'north|plain': 'янтарный камень немого торга' } },
+                { epoch: 'lightgarden', name: 'караваны', arc: 'юго-западная дуга + санная ветка (зимник) + волок',
+                    pairs: [['south', 'west'], ['north', 'plain'], ['plain', 'east']],
+                    nodes: { 'south|west': 'хан с двумя воротами (во дворе — толедский стол)', 'north|plain': 'ганзейские весы', 'plain|east': 'волок у сарая «Полупустой тюк»' } },
+                { epoch: 'steamshadows', name: 'железная дорога', arc: 'северо-восточная дуга (СНГ)',
+                    pairs: [['north', 'plain'], ['plain', 'east']],
+                    nodes: { 'north|plain': 'таможня двух часов (без домкратов)', 'plain|east': 'станция перестановки тележек (1520/1435)' } },
+                { epoch: 'now', name: 'сеть', arc: 'полное кольцо',
+                    pairs: [['east', 'west'], ['south', 'north'], ['plain', 'east'], ['south', 'plain']],
+                    nodes: { 'east|west': 'аэропорт-хаб на насыпном острове', 'south|north': 'кабельный берег', 'plain|east': 'контейнерный рынок у вышки' } },
+            ]);
+            // изнанка: тоннели сшивают несмежное; вход — пасхалка, не кнопка
+            exports_176("UNDERSIDE", UNDERSIDE = [
+                { id: 'U1', layer: 'крипта', from: { cell: 'lightgarden:north', entry: 'дверца за алтарём' },
+                    to: { cell: 'axial:south', exit: 'сухая цистерна у бассейна' } },
+                { id: 'U2', layer: 'катакомбы', from: { cell: 'porticoes:south', entry: 'тёмная дверь за колоннадой' },
+                    to: { cell: 'lightgarden:west', exit: 'крипта собора' } },
+                { id: 'U3', layer: 'канализация', from: { cell: 'steamshadows:west', entry: 'решётка у газового фонаря' },
+                    to: { cell: 'catastrophes:plain', exit: 'люк на территории завода' } },
+                { id: 'U4', layer: 'бомбоубежище', from: { cell: 'catastrophes:plain', entry: 'дверь в подвале' },
+                    to: { cell: 'neon:east', exit: 'задняя дверь вагона 89 6' } },
+                { id: 'U5', layer: 'метро', from: { cell: 'now:east', entry: 'заклеенный вход метро' },
+                    to: { cell: 'townlet:all', exit: 'колодец городка' } },
+                { id: 'U6', layer: 'ход мха', from: { cell: 'townlet:all', entry: 'пифос (лечь и уснуть)' },
+                    to: { cell: 'edge:all', exit: 'нора у подножия огня' } },
+                // U7 — тупик-святилище: не сшивает, а ведёт в одну комнату.
+                // Нить — энергия: единственная гудящая ЛЭП мира жары ведёт сюда.
+                { id: 'U7', layer: 'кабельный коллектор («холодная жила»)',
+                    from: { cell: 'neon:west', entry: 'морозилка в подсобке парка (иней стрелкой вниз)' },
+                    to: { cell: 'twohearths:west', exit: 'КРИОСКЛЕП «WD» — тупик под двумя очагами' },
+                    deadEnd: true,
+                    room: {
+                        name: 'криосклеп',
+                        rule: 'ноль тёплых пятен — единственная комната мира без тепла; иней-растр инверсией, пар изо рта странника, уголёк тускнеет вдвое быстрее',
+                        lore: 'по документам — кремирован. по счетам — охлаждается',
+                    } },
+                // U8 — слово автора 25.10: остров у входа в залив (табличка «остров с бункерами»), вниз —
+                // тоннели острова; сшит с бункером на всякий случай (тот больше не тупик). Не виток, а
+                // отвод: наверх выходит один конец, другой — зал под городком, не выход в чужой клетке.
+                // Витков — по-прежнему семь
+                { id: 'U8', layer: 'тоннели острова', branch: true, from: { cell: 'now:west', entry: 'ворота тоннеля для катеров' },
+                    to: { cell: 'townlet:all', exit: 'бункер на всякий случай' } },
+            ]);
+            // волны заполнения (не генерим клетку, пока не готовы кромки соседей волны)
+            exports_176("WAVES", WAVES = [
+                { n: 1, what: 'хребет по времени: юг (осевое→портики) + запад (свет и сад→сейчас)' },
+                { n: 2, what: 'поперечные узлы: шёлковый путь, железная дорога' },
+                { n: 3, what: 'стороны целиком: восток, север, равнина' },
+                { n: 4, what: 'изнанка U1–U6' },
+            ]);
+            // за кольцом огня: проход у костра Шута (сцена, не формула),
+            // пустыня рассыпанного времени, брейнрот = RASTER, blackout → дом.
+            exports_176("BEYOND", BEYOND = {
+                pass: { at: 'костёр Шута у кольца', how: 'художественная сцена: играть, не просить' },
+                desert: { arteries: 'нет — рассыпанное вневременье', decay: 'brainrot → RASTER 0..1' },
+                fall: 'blackout → дома: журнал пуст, ботинки стоптаны сильнее, чем помнишь',
+                jesterLine: 'С возвращением. Как самочувствие?', // канон v3.2
+            });
+        }
+    };
+});
+System.register("proto3d/seam", ["src/content/world_weave"], function (exports_177, context_177) {
+    "use strict";
+    var world_weave_js_1, clamp, smooth, MEDIA, MEDIUM_KEYS, RING_MEDIUM, mediumName, ringTrack, SEAM;
+    var __moduleName = context_177 && context_177.id;
+    // восемь чисел для оттиска: line, etch, dots, scan | blocks, drift, grain, 0
+    function mediumOf(ring) {
+        const m = MEDIA[mediumName(ring)];
+        return MEDIUM_KEYS.map(k => m[k] || 0).concat(0);
+    }
+    exports_177("mediumOf", mediumOf);
+    // какой шов: сменилось кольцо — долгий, сторона — короткий; ни то ни другое — тихая досборка (ушёл далеко)
+    function seamKind(from, to) {
+        if (!from || !to)
+            return 'recenter';
+        if (from.ring !== to.ring)
+            return 'ring';
+        if (from.side !== to.side)
+            return 'side';
+        return 'recenter';
+    }
+    exports_177("seamKind", seamKind);
+    // шов в числа оттиска. sm: { kind, stage: unravel | under | assemble, k (распущено, 0…1), t (с в такте),
+    // close (изнанка встаёт ребром, 0…1), clock (с от начала шва) }; calm — «меньше движения»: поворот почти мгновенный,
+    // ряды ползут втрое тише. Отдаёт u = [распущено, нити изнанки, поворот (0 лицо · 1 изнанка · 2 лицо), часы],
+    // wake = [0, клетка ниже строки, клетка выше, строка], glitch и medLine — до какой строки лёг новый носитель
+    function seamFrame(sm, calm = false) {
+        const P = SEAM[sm.kind] || SEAM.recenter, turn = P.turn > 0 ? (calm ? 0.06 : P.turn) : 0;
+        const ease = calm ? 0.35 : 1;
+        const out = { u: [0, 0, 0, sm.clock || 0], wake: [0, 1, 1, 1], glitch: 0, medLine: 1 };
+        if (sm.stage === 'unravel') {
+            out.u[0] = smooth(sm.k) * ease;
+            return out;
+        }
+        if (sm.stage === 'under') {
+            if (!turn) {
+                out.u[0] = ease;
+                return out;
+            }
+            const z = sm.close !== undefined ? 1 + 0.5 * clamp(sm.close, 0, 1) : clamp(sm.t / turn, 0, 1);
+            out.u[0] = z < 0.5 ? ease : 0;
+            out.u[1] = smooth((sm.t - turn * 0.5) / 0.6);
+            out.u[2] = z;
+            return out;
+        }
+        // сборка
+        if (!turn) {
+            out.u[0] = (1 - smooth(sm.t / P.assemble)) * ease;
+            return out;
+        }
+        const half = turn * 0.5;
+        out.u[2] = sm.t < half ? 1.5 + 0.5 * (sm.t / half) : 0;
+        out.glitch = P.glitch * Math.pow(1 - clamp(sm.t / P.assemble, 0, 1), 2);
+        const B = P.blocks, n = B.length - 1;
+        if (n < 1)
+            return out;
+        const s = clamp((sm.t - half) / Math.max(0.01, P.assemble - half), 0, 1) * n;
+        if (s >= n)
+            return out;
+        const i = Math.min(n - 1, Math.floor(s));
+        out.wake = [0, B[i], B[i + 1], s - i];
+        out.medLine = i === 0 ? s : 1;
+        return out;
+    }
+    exports_177("seamFrame", seamFrame);
+    return {
+        setters: [
+            function (world_weave_js_1_1) {
+                world_weave_js_1 = world_weave_js_1_1;
+            }
+        ],
+        execute: function () {
+            clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+            smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+            // узоры носителя — веса в оттиске (render.js POST_FS, uMed): line — штрих резца, etch — сетка офорта,
+            // dots — газетная точка, scan — видеострока, blocks — блоки сжатия, drift — растр плывёт, grain — литографское зерно.
+            // Все нули — гравюра как есть (синий шум на сфере взгляда)
+            exports_177("MEDIA", MEDIA = {
+                engraving: {},
+                fine: { line: 0.7 },
+                etching: { etch: 0.65, grain: 0.45 },
+                halftone: { dots: 0.9 },
+                video: { scan: 0.9 },
+                blocks: { blocks: 0.85 },
+                edge: { drift: 0.5 },
+                beyond: { drift: 0.95 },
+            });
+            exports_177("MEDIUM_KEYS", MEDIUM_KEYS = ['line', 'etch', 'dots', 'scan', 'blocks', 'drift', 'grain']);
+            // кольцо → носитель: 0 — городок (вне времени), 1–9 — эпохи, 10 — кольцо огня, 11 — за огнём
+            exports_177("RING_MEDIUM", RING_MEDIUM = ['engraving', 'engraving', 'engraving', 'engraving', 'fine', 'fine', 'etching', 'halftone', 'video', 'blocks', 'edge', 'beyond']);
+            exports_177("mediumName", mediumName = ring => RING_MEDIUM[clamp(Math.round(ring) || 0, 0, RING_MEDIUM.length - 1)]);
+            // трек кольца: городок, эпохи по своим id, у огня и за ним — край
+            exports_177("ringTrack", ringTrack = ring => (ring >= world_weave_js_1.EPOCHS.length - 1 ? 'edge' : world_weave_js_1.EPOCHS[clamp(Math.round(ring) || 0, 0, world_weave_js_1.EPOCHS.length - 1)].id));
+            // сроки, с: unravel — распускается (идёшь), under — изнанка не короче (мир собирается за ней, бывает и дольше),
+            // turn — поворот ткани, assemble — сборка (идёшь); blocks — клетки сборки, проход за проходом; glitch — сбой на сборке.
+            // Кольцо: 1,8 + ≥2,6 + 3,4 ≈ 8 с, из них мир стоит ≈ 3; сторона: ≈ 3,4 с; досборка — без поворота и без звука
+            exports_177("SEAM", SEAM = {
+                ring: { unravel: 1.8, under: 2.6, turn: 0.8, assemble: 3.4, blocks: [16, 8, 4, 2, 1], glitch: 0.5, sound: true },
+                side: { unravel: 0.8, under: 0.9, turn: 0.5, assemble: 1.7, blocks: [8, 3, 1], glitch: 0.3, sound: true },
+                recenter: { unravel: 0.5, under: 0, turn: 0, assemble: 0.8, blocks: [], glitch: 0, sound: false },
+            });
+        }
+    };
+});
+System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison", "proto3d/seam"], function (exports_178, context_178) {
+    "use strict";
+    var title_js_1, liaison_js_1, seam_js_1, gameOn, lookKey;
+    var __moduleName = context_178 && context_178.id;
+    // звук шва (main.js зовёт shell.seam): start — эфир между станциями и плёнка тянется; arrive — эфир сходит, трек кольца:
+    // впервые здесь — открыть (играет сразу или следом), иначе — эфир места; cancel — шагнул назад, всё как было
+    function seamSound(A, ev, z) {
+        if (!A)
+            return;
+        if (ev === 'start') {
+            if (A.seam)
+                A.seam(z && z.kind);
+            return;
+        }
+        if (A.seamEnd)
+            A.seamEnd();
+        if (ev !== 'arrive' || !z)
+            return;
+        const id = seam_js_1.ringTrack(z.ring);
+        if (A.has && !A.has(id))
+            A.open(id);
+        A.setLocation(id);
+    }
+    exports_178("seamSound", seamSound);
     // ближайшее место мира к ногам — как в игре (main.js liaisonHere): { id, name, d } или null
     function nearOf(locations, fx, fy, max = 600) {
         let best = null, bd = 1e9;
@@ -73910,7 +74322,7 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
         }
         return best && bd < max ? { id: best.id, name: best.name || '', d: Math.round(bd) } : null;
     }
-    exports_176("nearOf", nearOf);
+    exports_178("nearOf", nearOf);
     // где странник — записке и присутствию. В доме — без точки выхода: обновился лист — проснётся дома, как всегда
     function hereOf(W, x, y, inHouse) {
         const fx = Math.round(x), fy = Math.round(y), o = { where: inHouse ? 'house' : 'street', x: fx, y: fy };
@@ -73925,9 +74337,9 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
             o.near = near;
         return o;
     }
-    exports_176("hereOf", hereOf);
+    exports_178("hereOf", hereOf);
     // ── всё ниже — лист в браузере ──
-    // h — что знает мир (main.js): { W, ready(), enter({ quiet }), waking(), inHouse(), pos(), phase(), jump(to), shot(), paper(), patch(id, text), refresh() }
+    // h — что знает мир (main.js): { W, ready(), enter({ quiet }), waking(), inHouse(), pos(), zone(), seaming(), phase(), jump(to), shot(), paper(), patch(id, text), refresh() }
     function initShell(h) {
         const $ = id => document.getElementById(id);
         const entry = $('entry'), stamp = $('build-stamp');
@@ -73936,7 +74348,7 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
             stamp.textContent = 'оттиск ' + (window.ARDET_BUILD || 'локальный');
         const waitLine = on => { if (stamp)
             stamp.textContent = on ? 'собираю мир — несколько секунд' : 'оттиск ' + (window.ARDET_BUILD || 'локальный'); };
-        // вход: жест разблокирует звук, заставка играет целиком, дальше эфир — трек зоны (как в игре: main.js startGame)
+        // вход: жест разблокирует звук, заставка играет целиком, дальше эфир — трек кольца (как в игре: main.js startGame)
         function go() {
             want = true;
             const A = window.ArdetAudio;
@@ -74012,7 +74424,8 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
                 },
             });
         }
-        // раз в секунду: трек по зоне; в доме эфир новых треков не начинает. Строка открыта — мышь отпущена
+        // раз в секунду: трек кольца, где собран мир; в доме эфир новых треков не начинает; на шве — ждёт прибытия
+        // (трек кольца, где странник впервые, открывает прибытие). Строка открыта — мышь отпущена
         setInterval(() => {
             try {
                 if (liaison_js_1.isLiaisonOpen() && document.pointerLockElement && document.exitPointerLock)
@@ -74023,16 +74436,21 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
                 const home = h.inHouse();
                 if (A.setQuiet)
                     A.setQuiet(home);
-                if (!home) {
-                    const p = h.pos();
-                    A.setLocation(zoneOf(h.W.D, p.x, p.y));
-                }
+                if (!home && !h.seaming())
+                    A.setLocation(seam_js_1.ringTrack(h.zone().ring));
             }
             catch (e) { /* оболочка мир не роняет */ }
         }, 1000);
-        return { worldReady() { waitLine(false); tryEnter(); }, entered: () => entered };
+        return {
+            worldReady() { waitLine(false); tryEnter(); }, entered: () => entered,
+            seam(ev, z) { try {
+                if (entered)
+                    seamSound(window.ArdetAudio, ev, z);
+            }
+            catch (e) { /* звук мир не роняет */ } },
+        };
     }
-    exports_176("initShell", initShell);
+    exports_178("initShell", initShell);
     return {
         setters: [
             function (title_js_1_1) {
@@ -74040,19 +74458,22 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison"], function (e
             },
             function (liaison_js_1_1) {
                 liaison_js_1 = liaison_js_1_1;
+            },
+            function (seam_js_1_1) {
+                seam_js_1 = seam_js_1_1;
             }
         ],
         execute: function () {
-            exports_176("gameOn", gameOn = () => typeof window !== 'undefined' && !!window.ARDET_3D);
+            exports_178("gameOn", gameOn = () => typeof window !== 'undefined' && !!window.ARDET_3D);
             // ключ текста осмотра в каталоге правки игры: вещь дома и место мира — «look:<id>»
-            exports_176("lookKey", lookKey = id => (id ? 'look:' + id : null));
+            exports_178("lookKey", lookKey = id => (id ? 'look:' + id : null));
         }
     };
 });
-System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/world/disc", "src/sprites/locations/canon", "src/content/potemkin", "src/render/breath", "proto3d/shell"], function (exports_177, context_177) {
+System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/world/disc", "src/sprites/locations/canon", "src/content/potemkin", "src/render/breath", "proto3d/shell", "proto3d/seam"], function (exports_179, context_179) {
     "use strict";
-    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_13, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, disc_js_48, canon_js_4, potemkin_js_4, breath_js_7, shell_js_1, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, curZone, glitchT, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, potFakes, potReveal, potStill, revealBuf, figMesh, floors, pix, keys, stick, lookTouch, lookLines, lookLine, capTimer, ACT, lightBuf, lightK, EMPTY, dustBuf, HOOKS, dbgOn;
-    var __moduleName = context_177 && context_177.id;
+    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_13, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, disc_js_48, canon_js_4, potemkin_js_4, breath_js_7, shell_js_1, seam_js_2, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, curZone, seam, lastF, medBuf, MED_Q, SEAM_Q, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, potFakes, potReveal, potStill, revealBuf, figMesh, floors, pix, keys, stick, lookTouch, lookLines, lookLine, capTimer, ACT, lightBuf, lightK, EMPTY, dustBuf, HOOKS, dbgOn;
+    var __moduleName = context_179 && context_179.id;
     // зона мира: кольцо (0 — городок, 1–9 — эпохи, 10+ — за огнём) и сторона (south, north, east, west, plain)
     function sideOf(x, y) {
         if (x > disc_js_48.TOWN.x1 && y < disc_js_48.TOWN.y0) {
@@ -74140,10 +74561,11 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         }
         return false;
     }
-    function say(msg) { const el = $('p3load'); if (el) {
+    function say(msg) { if (seam)
+        return; const el = $('p3load'); if (el) {
         el.hidden = false;
         el.textContent = GAME ? 'собираю мир игры — несколько секунд' : msg;
-    } }
+    } } // на шве сборку показывает изнанка, не строка
     async function boot() {
         const canvas = $('p3c');
         R = render_js_1.createRenderer(canvas);
@@ -74165,7 +74587,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         const loop = now => {
             const dt = Math.min(0.1, (now - last) / 1000);
             last = now;
-            if (!S.busy) {
+            if (seam && seam.stage === 'under')
+                seamUnder(dt);
+            else if (!S.busy) {
                 if (!S.held) {
                     step(dt);
                     draw();
@@ -74896,8 +75320,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         caption();
         window.__p3 = { S, wind: W.wind, cards: list.length, failed: atlas.failed, things: all.length, archVols, atlasSize: AS, tris: statics.count, ready: false, blockers, targets, center: [CX, CY], figs: figs.length, trees, scene: S.scene, who,
             house: HST,
-            life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug }; // для проверок снаружи (shot.mjs и ходовые)
-        curZone = zoneOf(CX, CY);
+            life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug,
+            zone: () => ({ ring: curZone.ring, side: curZone.side }), seam: () => seam && { kind: seam.kind, stage: seam.stage, k: seam.k, t: seam.t } }; // для проверок снаружи (shot.mjs и ходовые)
+        curZone = zoneOf(S.x, S.y); // зона — по ногам: середина сцены округлена, у самой границы она бывает по ту сторону
         // показуха: собрать подделки из целей сцены
         potFakes = targets.filter(t => t.id && potemkin_js_4.POTEMKIN_LOOKS[t.id]).map(t => ({
             id: t.id, X: t.X, Z: t.Z, tender: potemkin_js_4.POTEMKIN_TENDER.has(t.id), seam: potemkin_js_4.POTEMKIN_LOOKS[t.id], target: t
@@ -74999,25 +75424,106 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             HST.want = 0; // ушёл далеко — дверь прикрылась
         HST.door += clamp(HST.want - HST.door, -dt / 0.8, dt / 0.8);
     }
-    function step(dt) {
-        S.t += dt;
-        if (glitchT > 0)
-            glitchT = Math.max(0, glitchT - dt);
-        if (CLOCK)
-            S.phase = life_js_2.clockStep(S.phase, dt, W.DAY_LEN); // сутки идут сами: за заглавной и пока мир дособирается шага нет — час стоит
-        // смена зоны (кольцо или сторона) — мир дособирается; глитч при переходе сходит за 3 с
-        if (GAME && !S.wake && !HST.inside) {
-            const z = zoneOf(S.x, S.y);
-            if (curZone.ring >= 0 && (z.ring !== curZone.ring || z.side !== curZone.side)) {
-                glitchT = 3.0;
-                moveTo({ x: S.x, y: S.y }, false, true);
-                return;
+    // ── шов между зонами (seam.js): кадр распускается на ходу → изнанка, пока мир собирается → сборка на ходу ──
+    function seamStart(kind) {
+        seam = { kind, stage: 'unravel', k: 0, t: 0, clock: 0, med: seam_js_2.mediumOf(curZone.ring), medTo: null, to: null };
+        if (shell && seam_js_2.SEAM[kind].sound)
+            shell.seam('start', { kind });
+    }
+    // такты на ходу; true — распустился, мир пошёл собираться (шаг кончается тут)
+    function seamStep(dt) {
+        const P = seam_js_2.SEAM[seam.kind];
+        seam.clock += dt;
+        seam.t += dt;
+        if (seam.stage === 'unravel') {
+            const z = zoneOf(S.x, S.y), away = seam.kind === 'recenter' || z.ring !== curZone.ring || z.side !== curZone.side;
+            seam.k = clamp(seam.k + (away ? dt : -2 * dt) / P.unravel, 0, 1);
+            if (!away && seam.k <= 0) {
+                seam = null;
+                if (shell)
+                    shell.seam('cancel', {});
+                return false;
+            } // шагнул назад — кадр стянулся
+            if (seam.k < 1)
+                return false;
+            const was = seam.kind;
+            seam.kind = seam_js_2.seamKind(curZone, z); // пока распускался, мог уйти дальше — шов по тому, где стоит
+            if (shell && !seam_js_2.SEAM[was].sound && seam_js_2.SEAM[seam.kind].sound)
+                shell.seam('start', { kind: seam.kind });
+            seam.to = z;
+            seam.stage = 'under';
+            seam.t = 0;
+            if (!moveTo({ x: S.x, y: S.y }, false, true)) {
+                seam = null;
+                if (shell)
+                    shell.seam('cancel', {});
+                return false;
             }
-            if (Math.hypot(S.x - CX, S.y - CY) > RECENTER) {
-                moveTo({ x: S.x, y: S.y }, false, true);
+            return true;
+        }
+        if (seam.stage === 'assemble' && seam.t >= P.assemble)
+            seam = null;
+        return false;
+    }
+    // изнанка: мир собирается — шага нет, изнанка печатается поверх последнего кадра; собрался и срок вышел — ткань встаёт ребром,
+    // и за ребром уже новое место
+    function seamUnder(dt) {
+        const P = seam_js_2.SEAM[seam.kind], turn = CALM && P.turn ? 0.06 : P.turn;
+        seam.clock += dt;
+        seam.t += dt;
+        if (!S.busy && seam.t >= P.under && seam.close === undefined)
+            seam.close = 0;
+        if (seam.close !== undefined) {
+            seam.close += turn ? dt / (turn * 0.5) : 1;
+            if (seam.close >= 1) {
+                seam.stage = 'assemble';
+                seam.t = 0;
+                seam.close = undefined;
+                seam.medTo = seam_js_2.mediumOf(curZone.ring);
+                if (shell && seam_js_2.SEAM[seam.kind].sound)
+                    shell.seam('arrive', { ring: curZone.ring, side: curZone.side, kind: seam.kind });
                 return;
             }
         }
+        if (!lastF)
+            return;
+        const f = seam_js_2.seamFrame(seam, CALM);
+        setMed(seam.med, seam.med);
+        R.post({ ...lastF, tick: lastF.tick + seam.t * 60, seam: f.u, wake: f.wake, glitch: f.glitch, med: medBuf, medLine: 1 });
+    }
+    function setMed(a, b) { medBuf.set(a, 0); medBuf.set(b, 8); }
+    // ?seam=такт:доля — такт шва на снимке пробы: unravel:0.8, turn:1.3 (поворот 0…2), under:0.7 (нити изнанки), assemble:0.3
+    function seamShow(q) {
+        const k = clamp(q.k, 0, 2), u = [0, 0, 0, S.t];
+        if (q.stage === 'assemble')
+            return seam_js_2.seamFrame({ kind: 'ring', stage: 'assemble', t: clamp(k, 0, 1) * seam_js_2.SEAM.ring.assemble, clock: S.t });
+        if (q.stage === 'unravel')
+            u[0] = clamp(k, 0, 1);
+        else if (q.stage === 'turn') {
+            u[2] = k;
+            u[0] = k < 0.5 ? 1 : 0;
+            u[1] = k > 0.5 && k < 1.5 ? 1 : 0;
+        }
+        else {
+            u[2] = 1;
+            u[1] = clamp(k, 0, 1);
+        }
+        return { u, wake: [0, 1, 1, 1], glitch: 0, medLine: 1 };
+    }
+    function step(dt) {
+        S.t += dt;
+        if (CLOCK)
+            S.phase = life_js_2.clockStep(S.phase, dt, W.DAY_LEN); // сутки идут сами: за заглавной и пока мир дособирается шага нет — час стоит
+        // смена зоны (кольцо или сторона) — шов: кадр распускается, за изнанкой мир дособирается; ушёл далеко — тихая досборка
+        if (GAME && !S.wake && !HST.inside && !seam) {
+            const z = zoneOf(S.x, S.y);
+            if (curZone.ring >= 0 && (z.ring !== curZone.ring || z.side !== curZone.side))
+                seamStart(seam_js_2.seamKind(curZone, z));
+            else if (Math.hypot(S.x - CX, S.y - CY) > RECENTER)
+                seamStart('recenter');
+        }
+        if (seam && seamStep(dt))
+            return; // распустился — мир пошёл собираться
         houseStep(dt);
         let f = 0, s = 0;
         if (keys.has('KeyW') || keys.has('ArrowUp'))
@@ -75344,6 +75850,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
     function moveStick(dx, dy) { $('p3knob').style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; }
     function hashF(n) { n = ((n >>> 0) * 2654435761) >>> 0; return (n & 0xffff) / 0x10000; }
     function draw() {
+        if (S.busy)
+            return; // мир собирается (сцена сброшена): кадр не трогаем — по нему печатается изнанка
         const sky = skyLight();
         const cp = Math.cos(S.pitch), sp = Math.sin(S.pitch), sn = Math.sin(S.yaw), cs = Math.cos(S.yaw);
         const fwd = [-sn * cp, sp, cs * cp];
@@ -75501,16 +76009,26 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             lightBuf.set([L.X, L.Y, L.Z, L.r], i * 4);
             lightK[i] = L.k * br * (L.boost || 1) * (L.indoor ? 1.25 : life_js_2.lampGain(sky.sun, sky.moon)); // в доме темно и днём
         });
-        R.frame({
+        // шов на ходу (распускается, сборка) и носитель эпохи: по кольцу, где собран мир; ?med=, ?seam= — для снимков пробы
+        const sw = seam ? seam_js_2.seamFrame(seam, CALM) : SEAM_Q ? seamShow(SEAM_Q) : null;
+        const medNow = seam_js_2.mediumOf(MED_Q !== null ? MED_Q : curZone.ring);
+        if (seam)
+            setMed(seam.stage === 'assemble' && seam.medTo ? seam.medTo : seam.med, seam.med);
+        else
+            setMed(medNow, SEAM_Q && SEAM_Q.stage === 'assemble' ? seam_js_2.mediumOf(0) : medNow);
+        const F = {
             eye, right, up, fwd, tanX, tanY, near: NEAR, far: FAR,
             sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
             lights: lightBuf, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
-            haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, fireZ: 7000, idZ: 900, wake: wakeF,
-            grain: 0.06, vign: 0.45, tick: tk, glitch: Math.max(0, glitchT) / 3,
+            haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, fireZ: 7000, idZ: 900,
+            wake: sw && !S.wake ? sw.wake : wakeF,
+            grain: 0.06, vign: 0.45, tick: tk, glitch: sw ? sw.glitch : 0, seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1,
             // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
             wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
             revealN: potN, reveal: revealBuf,
-        });
+        };
+        R.frame(F);
+        lastF = F;
     }
     // ═══ ИГРА В ОБЪЁМЕ — что знает мир (оболочке: shell.js) ═══
     // перенос: к месту по id или в точку { x, y } (ступни); мир собирается заново вокруг. quiet — без пробуждения
@@ -75542,8 +76060,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
     // кадр мира — маленьким оттиском к записке: рисуем и тут же читаем холст (после показа кадра холст пуст)
     function frameShot() {
         try {
-            if (S.busy || S.held)
-                return null;
+            if (S.busy || S.held || (seam && seam.stage === 'under'))
+                return null; // на изнанке кадр не перерисовываем: по нему она печатается
             draw();
             const c = $('p3c'), k = Math.min(1, 640 / c.width), o = document.createElement('canvas');
             o.width = Math.max(1, Math.round(c.width * k));
@@ -75693,6 +76211,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             },
             function (shell_js_1_1) {
                 shell_js_1 = shell_js_1_1;
+            },
+            function (seam_js_2_1) {
+                seam_js_2 = seam_js_2_1;
             }
         ],
         execute: function () {
@@ -75711,7 +76232,11 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             GAME = shell_js_1.gameOn(); // лист игры (build.js --ardet3d): мир ждёт за заглавной, кнопки пробы убраны
             RECENTER = 2400; // запас: мир дособирается при смене зоны (кольцо или сторона), это — подстраховка
             curZone = { ring: -1, side: '' };
-            glitchT = 0;
+            // шов (seam.js): кадр распускается → изнанка, пока мир собирается → сборка; lastF — последний кадр, по нему печатается изнанка
+            seam = null, lastF = null;
+            medBuf = new Float32Array(16); // носитель: новый (0–7), прежний (8–15)
+            MED_Q = Q.get('med') !== null && Q.get('med') !== '' && !isNaN(+Q.get('med')) ? clamp(Math.round(+Q.get('med')), 0, 11) : null; // ?med=7 — носитель кольца (для снимков)
+            SEAM_Q = (() => { const m = /^(unravel|under|turn|assemble):([\d.]+)$/.exec(Q.get('seam') || ''); return m ? { stage: m[1], k: +m[2] } : null; })(); // ?seam=under:0.7 — такт шва на снимке
             // сайт (build.js --ardet3d → ardet3d-site.html: window.ARDET_SITE): кнопок пробы у гостя нет — они по ?dev, как отладка у игры;
             // строка записок есть только в листе автора (ARDET_LIAISON) — на сайте проводов площадки нет, подпись клавиш о ней молчит
             DEV = !GAME || !window.ARDET_SITE || Q.has('dev');
@@ -75843,6 +76368,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 waking: () => !!S.wake,
                 inHouse: () => { const A = HST.at; return !!A && S.vol && wakehouse_js_2.houseInside((S.x - A.gx) / A.k, (S.y - A.gy) * terrain_js_2.ZS / A.k); },
                 pos: () => ({ x: S.x, y: S.y }),
+                zone: () => ({ ring: curZone.ring, side: curZone.side }), // где собран мир — по нему встаёт трек кольца
+                seaming: () => !!seam, // идёт шов: эфир места не меняют, трек — по прибытии
                 phase: () => S.phase, // час мира — записке и возвращению на то же место
                 jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,
                 refresh: () => { if (S.lookOpen && S.focus)

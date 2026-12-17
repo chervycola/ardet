@@ -50,6 +50,7 @@ import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
 import { POTEMKIN_LOOKS, POTEMKIN_TENDER } from '../src/content/potemkin.js';
 import { breathAt } from '../src/render/breath.js';
 import { gameOn, initShell } from './shell.js';        // игра в объёме: заглавная, музыка, связь (в листе пробы спит)
+import { SEAM, seamKind, seamFrame, mediumOf } from './seam.js';   // шов между зонами и носитель эпохи
 
 const $ = id => document.getElementById(id);
 const Q = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
@@ -68,7 +69,11 @@ function sideOf(x, y) {
 }
 function zoneOf(x, y) { const r = ringAt(x, y); return { ring: r, side: r >= 1 ? sideOf(x, y) : 'town' }; }
 let curZone = { ring: -1, side: '' };
-let glitchT = 0;
+// шов (seam.js): кадр распускается → изнанка, пока мир собирается → сборка; lastF — последний кадр, по нему печатается изнанка
+let seam = null, lastF = null;
+const medBuf = new Float32Array(16);                    // носитель: новый (0–7), прежний (8–15)
+const MED_Q = Q.get('med') !== null && Q.get('med') !== '' && !isNaN(+Q.get('med')) ? clamp(Math.round(+Q.get('med')), 0, 11) : null;   // ?med=7 — носитель кольца (для снимков)
+const SEAM_Q = (() => { const m = /^(unravel|under|turn|assemble):([\d.]+)$/.exec(Q.get('seam') || ''); return m ? { stage: m[1], k: +m[2] } : null; })();   // ?seam=under:0.7 — такт шва на снимке
 // сайт (build.js --ardet3d → ardet3d-site.html: window.ARDET_SITE): кнопок пробы у гостя нет — они по ?dev, как отладка у игры;
 // строка записок есть только в листе автора (ARDET_LIAISON) — на сайте проводов площадки нет, подпись клавиш о ней молчит
 const DEV = !GAME || !window.ARDET_SITE || Q.has('dev');
@@ -202,7 +207,7 @@ function blockedAt(x, y, pad = 5) {
   return false;
 }
 
-function say(msg) { const el = $('p3load'); if (el) { el.hidden = false; el.textContent = GAME ? 'собираю мир игры — несколько секунд' : msg; } }
+function say(msg) { if (seam) return; const el = $('p3load'); if (el) { el.hidden = false; el.textContent = GAME ? 'собираю мир игры — несколько секунд' : msg; } }   // на шве сборку показывает изнанка, не строка
 
 async function boot() {
   const canvas = $('p3c');
@@ -217,7 +222,8 @@ async function boot() {
   let last = performance.now();
   const loop = now => {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (!S.busy) { if (!S.held) { step(dt); draw(); } window.__p3.ready = true; }
+    if (seam && seam.stage === 'under') seamUnder(dt);
+    else if (!S.busy) { if (!S.held) { step(dt); draw(); } window.__p3.ready = true; }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
@@ -670,8 +676,9 @@ async function loadScene(key, first = false) {
   caption();
   window.__p3 = { S, wind: W.wind, cards: list.length, failed: atlas.failed, things: all.length, archVols, atlasSize: AS, tris: statics.count, ready: false, blockers, targets, center: [CX, CY], figs: figs.length, trees, scene: S.scene, who,
     house: HST,
-    life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug };   // для проверок снаружи (shot.mjs и ходовые)
-  curZone = zoneOf(CX, CY);
+    life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug,
+    zone: () => ({ ring: curZone.ring, side: curZone.side }), seam: () => seam && { kind: seam.kind, stage: seam.stage, k: seam.k, t: seam.t } };   // для проверок снаружи (shot.mjs и ходовые)
+  curZone = zoneOf(S.x, S.y);                            // зона — по ногам: середина сцены округлена, у самой границы она бывает по ту сторону
   // показуха: собрать подделки из целей сцены
   potFakes = targets.filter(t => t.id && POTEMKIN_LOOKS[t.id]).map(t => ({
     id: t.id, X: t.X, Z: t.Z, tender: POTEMKIN_TENDER.has(t.id), seam: POTEMKIN_LOOKS[t.id], target: t
@@ -749,16 +756,68 @@ function houseStep(dt) {
   if (HST.want === 1 && HST.door > 0.5 && Math.hypot(hx, hz + 0.5) > 34) HST.want = 0;   // ушёл далеко — дверь прикрылась
   HST.door += clamp(HST.want - HST.door, -dt / 0.8, dt / 0.8);
 }
+// ── шов между зонами (seam.js): кадр распускается на ходу → изнанка, пока мир собирается → сборка на ходу ──
+function seamStart(kind) {
+  seam = { kind, stage: 'unravel', k: 0, t: 0, clock: 0, med: mediumOf(curZone.ring), medTo: null, to: null };
+  if (shell && SEAM[kind].sound) shell.seam('start', { kind });
+}
+// такты на ходу; true — распустился, мир пошёл собираться (шаг кончается тут)
+function seamStep(dt) {
+  const P = SEAM[seam.kind];
+  seam.clock += dt; seam.t += dt;
+  if (seam.stage === 'unravel') {
+    const z = zoneOf(S.x, S.y), away = seam.kind === 'recenter' || z.ring !== curZone.ring || z.side !== curZone.side;
+    seam.k = clamp(seam.k + (away ? dt : -2 * dt) / P.unravel, 0, 1);
+    if (!away && seam.k <= 0) { seam = null; if (shell) shell.seam('cancel', {}); return false; }   // шагнул назад — кадр стянулся
+    if (seam.k < 1) return false;
+    const was = seam.kind; seam.kind = seamKind(curZone, z);                  // пока распускался, мог уйти дальше — шов по тому, где стоит
+    if (shell && !SEAM[was].sound && SEAM[seam.kind].sound) shell.seam('start', { kind: seam.kind });
+    seam.to = z; seam.stage = 'under'; seam.t = 0;
+    if (!moveTo({ x: S.x, y: S.y }, false, true)) { seam = null; if (shell) shell.seam('cancel', {}); return false; }
+    return true;
+  }
+  if (seam.stage === 'assemble' && seam.t >= P.assemble) seam = null;
+  return false;
+}
+// изнанка: мир собирается — шага нет, изнанка печатается поверх последнего кадра; собрался и срок вышел — ткань встаёт ребром,
+// и за ребром уже новое место
+function seamUnder(dt) {
+  const P = SEAM[seam.kind], turn = CALM && P.turn ? 0.06 : P.turn;
+  seam.clock += dt; seam.t += dt;
+  if (!S.busy && seam.t >= P.under && seam.close === undefined) seam.close = 0;
+  if (seam.close !== undefined) {
+    seam.close += turn ? dt / (turn * 0.5) : 1;
+    if (seam.close >= 1) {
+      seam.stage = 'assemble'; seam.t = 0; seam.close = undefined; seam.medTo = mediumOf(curZone.ring);
+      if (shell && SEAM[seam.kind].sound) shell.seam('arrive', { ring: curZone.ring, side: curZone.side, kind: seam.kind });
+      return;
+    }
+  }
+  if (!lastF) return;
+  const f = seamFrame(seam, CALM);
+  setMed(seam.med, seam.med);
+  R.post({ ...lastF, tick: lastF.tick + seam.t * 60, seam: f.u, wake: f.wake, glitch: f.glitch, med: medBuf, medLine: 1 });
+}
+function setMed(a, b) { medBuf.set(a, 0); medBuf.set(b, 8); }
+// ?seam=такт:доля — такт шва на снимке пробы: unravel:0.8, turn:1.3 (поворот 0…2), under:0.7 (нити изнанки), assemble:0.3
+function seamShow(q) {
+  const k = clamp(q.k, 0, 2), u = [0, 0, 0, S.t];
+  if (q.stage === 'assemble') return seamFrame({ kind: 'ring', stage: 'assemble', t: clamp(k, 0, 1) * SEAM.ring.assemble, clock: S.t });
+  if (q.stage === 'unravel') u[0] = clamp(k, 0, 1);
+  else if (q.stage === 'turn') { u[2] = k; u[0] = k < 0.5 ? 1 : 0; u[1] = k > 0.5 && k < 1.5 ? 1 : 0; }
+  else { u[2] = 1; u[1] = clamp(k, 0, 1); }
+  return { u, wake: [0, 1, 1, 1], glitch: 0, medLine: 1 };
+}
 function step(dt) {
   S.t += dt;
-  if (glitchT > 0) glitchT = Math.max(0, glitchT - dt);
   if (CLOCK) S.phase = clockStep(S.phase, dt, W.DAY_LEN);   // сутки идут сами: за заглавной и пока мир дособирается шага нет — час стоит
-  // смена зоны (кольцо или сторона) — мир дособирается; глитч при переходе сходит за 3 с
-  if (GAME && !S.wake && !HST.inside) {
+  // смена зоны (кольцо или сторона) — шов: кадр распускается, за изнанкой мир дособирается; ушёл далеко — тихая досборка
+  if (GAME && !S.wake && !HST.inside && !seam) {
     const z = zoneOf(S.x, S.y);
-    if (curZone.ring >= 0 && (z.ring !== curZone.ring || z.side !== curZone.side)) { glitchT = 3.0; moveTo({ x: S.x, y: S.y }, false, true); return; }
-    if (Math.hypot(S.x - CX, S.y - CY) > RECENTER) { moveTo({ x: S.x, y: S.y }, false, true); return; }
+    if (curZone.ring >= 0 && (z.ring !== curZone.ring || z.side !== curZone.side)) seamStart(seamKind(curZone, z));
+    else if (Math.hypot(S.x - CX, S.y - CY) > RECENTER) seamStart('recenter');
   }
+  if (seam && seamStep(dt)) return;                      // распустился — мир пошёл собираться
   houseStep(dt);
   let f = 0, s = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
@@ -947,6 +1006,7 @@ const lightBuf = new Float32Array(32), lightK = new Float32Array(8), EMPTY = new
 let dustBuf = null;
 function hashF(n) { n = ((n >>> 0) * 2654435761) >>> 0; return (n & 0xffff) / 0x10000; }
 function draw() {
+  if (S.busy) return;                                     // мир собирается (сцена сброшена): кадр не трогаем — по нему печатается изнанка
   const sky = skyLight();
   const cp = Math.cos(S.pitch), sp = Math.sin(S.pitch), sn = Math.sin(S.yaw), cs = Math.cos(S.yaw);
   const fwd = [-sn * cp, sp, cs * cp]; let right = [-cs, 0, -sn], up = V3.cross(right, fwd);
@@ -1050,16 +1110,23 @@ function draw() {
       : 1 - L.breath * (0.5 + 0.5 * Math.sin((tk / 360 + L.ph) * Math.PI * 2)) - L.flicker * 0.3 * Math.sin(tk * 0.15 + i * 2.3);
     lightBuf.set([L.X, L.Y, L.Z, L.r], i * 4); lightK[i] = L.k * br * (L.boost || 1) * (L.indoor ? 1.25 : lampGain(sky.sun, sky.moon));   // в доме темно и днём
   });
-  R.frame({
+  // шов на ходу (распускается, сборка) и носитель эпохи: по кольцу, где собран мир; ?med=, ?seam= — для снимков пробы
+  const sw = seam ? seamFrame(seam, CALM) : SEAM_Q ? seamShow(SEAM_Q) : null;
+  const medNow = mediumOf(MED_Q !== null ? MED_Q : curZone.ring);
+  if (seam) setMed(seam.stage === 'assemble' && seam.medTo ? seam.medTo : seam.med, seam.med);
+  else setMed(medNow, SEAM_Q && SEAM_Q.stage === 'assemble' ? mediumOf(0) : medNow);
+  const F = {
     eye, right, up, fwd, tanX, tanY, near: NEAR, far: FAR,
     sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
     lights: lightBuf, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
-    haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, fireZ: 7000, idZ: 900, wake: wakeF,
-    grain: 0.06, vign: 0.45, tick: tk, glitch: Math.max(0, glitchT) / 3,
+    haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, fireZ: 7000, idZ: 900,
+    wake: sw && !S.wake ? sw.wake : wakeF,
+    grain: 0.06, vign: 0.45, tick: tk, glitch: sw ? sw.glitch : 0, seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1,
     // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
     wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
     revealN: potN, reveal: revealBuf,
-  });
+  };
+  R.frame(F); lastF = F;
 }
 
 // ═══ ИГРА В ОБЪЁМЕ — что знает мир (оболочке: shell.js) ═══
@@ -1078,7 +1145,7 @@ function moveTo(to, quiet, keep = false) {
 // кадр мира — маленьким оттиском к записке: рисуем и тут же читаем холст (после показа кадра холст пуст)
 function frameShot() {
   try {
-    if (S.busy || S.held) return null;
+    if (S.busy || S.held || (seam && seam.stage === 'under')) return null;   // на изнанке кадр не перерисовываем: по нему она печатается
     draw();
     const c = $('p3c'), k = Math.min(1, 640 / c.width), o = document.createElement('canvas');
     o.width = Math.max(1, Math.round(c.width * k)); o.height = Math.max(1, Math.round(c.height * k));
@@ -1108,6 +1175,8 @@ const HOOKS = {
   waking: () => !!S.wake,
   inHouse: () => { const A = HST.at; return !!A && S.vol && houseInside((S.x - A.gx) / A.k, (S.y - A.gy) * ZS / A.k); },
   pos: () => ({ x: S.x, y: S.y }),
+  zone: () => ({ ring: curZone.ring, side: curZone.side }),   // где собран мир — по нему встаёт трек кольца
+  seaming: () => !!seam,                                  // идёт шов: эфир места не меняют, трек — по прибытии
   phase: () => S.phase,                                   // час мира — записке и возвращению на то же место
   jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,
   refresh: () => { if (S.lookOpen && S.focus) openLook(); },

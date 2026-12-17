@@ -20,7 +20,12 @@
 //   ArdetAudio.setLocation(id) — локация сменилась (не обрывает)
 //   ArdetAudio.setQuiet(bool)  — дом, изнанка, сцена: эфир новых треков не начинает
 //   ArdetAudio.open(id)        — событие открыло трек (брейнрот): следующим
+//   ArdetAudio.has(id)         — трек уже в коллекции (найден)
+//   ArdetAudio.seam(kind) / seamEnd() — шов между зонами в объёме (proto3d/seam.js): эфир между станциями,
+//                                играющий трек тянется, как плёнка; seamEnd — эфир сходит, трек выправляется (не обрывается)
 //   ArdetFS.enter()            — на весь экран
+// В объёме (window.ARDET_3D) эфир — по кольцам эпох: в описи — заставка, городок, девять колец, край, брейнрот;
+// кольцо, где странник впервые, открывает свой трек (proto3d/shell.js seamSound). Зоны старой игры — в её описи.
 // ═══════════════════════════════════════════════════════════════════
 (function(){
   const TRACKS = {
@@ -38,7 +43,22 @@
     quarter:     { file:'quarter.mp3',     name:'квартал',    hz:38,  fifth:false, noise:0.07 },
     // открывается падением в брейнрот (не локацией)
     brainrot:    { file:'brainrot.mp3',    name:'брейнрот',   hz:41.2,fifth:false, noise:0.16 },
+    // кольца эпох — игра в объёме (имена — EPOCHS из content/world_weave.js); пока файла нет — свой гул:
+    // интервал над басом (iv) от чистой квинты к тритону и полутону, шума больше к нашему времени
+    axial:        { file:'axial.mp3',        name:'три огня',       hz:55,  fifth:true,  noise:0.03 },
+    porticoes:    { file:'porticoes.mp3',    name:'портики и сады', hz:61.7,fifth:false, iv:4/3,   noise:0.03 },
+    lightgarden:  { file:'lightgarden.mp3',  name:'свет и сад',     hz:49,  fifth:true,  noise:0.02 },
+    twohearths:   { file:'twohearths.mp3',   name:'два очага',      hz:58.3,fifth:false, iv:6/5,   noise:0.04 },
+    enlightenment:{ file:'enlightenment.mp3',name:'мелкий шрифт',   hz:65.4,fifth:false, iv:5/4,   noise:0.03 },
+    steamshadows: { file:'steamshadows.mp3', name:'пар и тени',     hz:43.7,fifth:false, iv:45/32, noise:0.08 },
+    catastrophes: { file:'catastrophes.mp3', name:'век катастроф',  hz:38.9,fifth:false, iv:16/15, noise:0.10 },
+    neon:         { file:'neon.mp3',         name:'неон',           hz:73.4,fifth:true,  noise:0.06 },
+    now:          { file:'now.mp3',          name:'сейчас',         hz:46.2,fifth:false, iv:9/8,   noise:0.12 },
   };
+  // опись эфира — по порядку; в объёме своя (кольца), в прежней игре — как была
+  const ORDER_2D=['title','townlet','bridge','edge','axial_south','settlement','street','highway','forest','toxic','quarter','brainrot'];
+  const ORDER_3D=['title','townlet','axial','porticoes','lightgarden','twohearths','enlightenment','steamshadows','catastrophes','neon','now','edge','brainrot'];
+  const order=()=>window.ARDET_3D?ORDER_3D:ORDER_2D;
   const VOL=0.5;                 // мастер; треки авторские — не душим
   const DRONE_LEN=90;            // сек «длительности» заглушки
   const DRONE_GAIN=0.1;          // заглушка — тихая: не громче звуков мира (было 0,28)
@@ -90,13 +110,14 @@
   function makeDrone(cfg,onended){
     const g=ctx.createGain(); g.gain.value=0;
     g.gain.linearRampToValueAtTime(DRONE_GAIN,ctx.currentTime+3);
-    const nodes=[];
+    const nodes=[], oscs=[];
     const voice=(f,det,lv,type)=>{ const o=ctx.createOscillator(); o.type=type||'triangle';
       o.frequency.value=f; o.detune.value=det;
       const og=ctx.createGain(); og.gain.value=lv; o.connect(og); og.connect(g);
-      o.start(); nodes.push(o); };
+      o.start(); nodes.push(o); oscs.push({o,det}); };
     voice(cfg.hz,-6,0.3); voice(cfg.hz,7,0.3); voice(cfg.hz*2,-3,0.1,'sine');
     if(cfg.fifth) voice(cfg.hz*1.5,4,0.14,'sine');
+    else if(cfg.iv) voice(cfg.hz*cfg.iv,4,0.12,'sine');
     if(cfg.noise>0){
       const len=ctx.sampleRate*2, nb=ctx.createBuffer(1,len,ctx.sampleRate);
       const d=nb.getChannelData(0);
@@ -113,14 +134,58 @@
     },DRONE_LEN*1000);
     function kill(){ clearTimeout(endT); nodes.forEach(n=>{try{n.stop();}catch(e){}});
       setTimeout(()=>g.disconnect(),100); }
-    return { stop:kill, isDrone:true };
+    // плёнка тянется: все голоса ниже на c центов за sec; bend(0) — выправиться
+    function bend(c,sec){ const t=ctx.currentTime; oscs.forEach(v=>{ const d=v.o.detune;
+      d.cancelScheduledValues(t); d.setValueAtTime(d.value,t); d.linearRampToValueAtTime(v.det+c,t+sec); }); }
+    return { stop:kill, bend, isDrone:true };
   }
   function makeFilePlayer(buf,onended){
     const g=ctx.createGain(); g.gain.value=1; g.connect(master);
     const src=ctx.createBufferSource(); src.buffer=buf; src.loop=false;
     src.connect(g); src.onended=()=>{ setTimeout(()=>g.disconnect(),100); onended&&onended(); };
     src.start();
-    return { stop(){ try{src.onended=null;src.stop();}catch(e){} setTimeout(()=>g.disconnect(),100); }, isDrone:false };
+    // плёнка тянется: скорость и высота вместе, как у магнитофона; трек не обрывается
+    function bend(c,sec){ const t=ctx.currentTime, r=src.playbackRate;
+      r.cancelScheduledValues(t); r.setValueAtTime(r.value,t); r.linearRampToValueAtTime(Math.pow(2,c/1200),t+sec); }
+    return { stop(){ try{src.onended=null;src.stop();}catch(e){} setTimeout(()=>g.disconnect(),100); }, bend, isDrone:false };
+  }
+
+  // ── шов между зонами: эфир между станциями (слово автора 17.12 — переходы «насыщенными эффектами»).
+  //    Шорох сквозь узкий фильтр — ручку крутят, частота ходит; мимо проскакивают свисты станций; редкий треск.
+  //    Тихо, через общий ползунок «музыка»; сам сходит, если прибытия не дождался ──
+  const DIAL_GAIN=0.07;
+  let dial=null;
+  function dialStart(kind){
+    if(!ctx||!unlocked||ctx.state!=='running') return;
+    dialStop(0.2);
+    const t0=ctx.currentTime, len=kind==='ring'?7:3;
+    const g=ctx.createGain(); g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(DIAL_GAIN,t0+0.8); g.connect(master);
+    const nodes=[];
+    const nlen=ctx.sampleRate*2, nb=ctx.createBuffer(1,nlen,ctx.sampleRate), nd=nb.getChannelData(0);
+    for(let i=0;i<nlen;i++) nd[i]=Math.random()*2-1;
+    const src=ctx.createBufferSource(); src.buffer=nb; src.loop=true;
+    const bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=6;
+    let f=500+Math.random()*900; bp.frequency.setValueAtTime(f,t0);
+    for(let t=0.3;t<len;t+=0.25+Math.random()*0.5){ f=Math.max(180,Math.min(3200,f*(0.6+Math.random()*0.9))); bp.frequency.setTargetAtTime(f,t0+t,0.12); }
+    src.connect(bp); bp.connect(g); src.start(t0); nodes.push(src);
+    const o=ctx.createOscillator(); o.type='sine';
+    const og=ctx.createGain(); og.gain.setValueAtTime(0,t0);
+    for(let t=0.6;t<len-0.5;t+=0.9+Math.random()*1.4){
+      const a=900+Math.random()*1800;
+      o.frequency.setValueAtTime(a,t0+t); o.frequency.linearRampToValueAtTime(a*(0.55+Math.random()*0.3),t0+t+0.45);
+      og.gain.setValueAtTime(0,t0+t); og.gain.linearRampToValueAtTime(0.12,t0+t+0.08); og.gain.linearRampToValueAtTime(0,t0+t+0.45);
+    }
+    o.connect(og); og.connect(g); o.start(t0); nodes.push(o);
+    const cl=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*len),ctx.sampleRate), cd=cl.getChannelData(0);
+    for(let i=0;i<len*14;i++) cd[Math.floor(Math.random()*cd.length)]=(Math.random()*2-1)*0.8;
+    const cs=ctx.createBufferSource(); cs.buffer=cl; cs.connect(g); cs.start(t0); nodes.push(cs);
+    dial={g,nodes,auto:setTimeout(()=>dialStop(1.5),len*1000)};
+  }
+  function dialStop(sec){
+    if(!dial||!ctx) return;
+    const D=dial; dial=null; clearTimeout(D.auto);
+    const t=ctx.currentTime; D.g.gain.cancelScheduledValues(t); D.g.gain.setValueAtTime(D.g.gain.value,t); D.g.gain.linearRampToValueAtTime(0,t+sec);
+    setTimeout(()=>{ D.nodes.forEach(n=>{try{n.stop();}catch(e){}}); try{D.g.disconnect();}catch(e){} },sec*1000+120);
   }
 
   function nextId(){ // что играть, когда текущий закончился
@@ -231,7 +296,7 @@
       let h=`<div class="hd"><h4>опись эфира</h4><button class="pause" data-id="__pause" title="${pz?'продолжить':'пауза'}">${pz?'\u25ba':'\u275a\u275a'}</button></div>`;
       h+=`<button data-id="__auto"${(!radioPick&&current&&current.id===locationId)?' class="now"':''}>эфир локации</button>`;
       // весь эфир на своих местах: найденное — названием, ненайденное — прочерком (место занято)
-      for(const id of Object.keys(TRACKS)){
+      for(const id of order()){
         if(collection.has(id)) h+=`<button data-id="${id}"${current&&current.id===id?' class="now"':''}>${TRACKS[id].name}</button>`;
         else h+='<div class="none">\u2014</div>';
       }
@@ -284,6 +349,15 @@
       if(!collection.has(id)){ collection.add(id); saveCol(); ui.refresh(); }
       radioPick=id;
       if(unlocked && !current && !loadingId) startTrack(nextId());
+    },
+    has(id){ return collection.has(id); },
+    seam(kind){                         // шов начался: эфир между станциями, играющий трек тянется (не обрывается)
+      dialStart(kind);
+      if(current&&current.bend) current.bend(-180,kind==='ring'?1.8:0.8);
+    },
+    seamEnd(){                          // прибыл или шагнул назад: эфир сходит, трек выправляется
+      dialStop(1.2);
+      if(current&&current.bend) current.bend(0,1.6);
     },
     setVolume(f){                       // звук мира: 1 — как задумано, 0.4 — тихо, 0 — без звука
       volMul=Math.max(0,Math.min(1,+f||0));

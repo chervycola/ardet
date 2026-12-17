@@ -6,6 +6,10 @@
 //      и КИНОВАРЬ идут сплошным пятном («тепло не растрируется»); по скачкам глубины — контур.
 // Растр двух видов: по экрану (стоит на стекле, мир под ним плывёт) и по направлению взгляда
 // (узор натянут на сферу вокруг глаза: при повороте головы едет вместе с миром).
+// Носитель эпохи (seam.js, uMed): узор порога по кольцу — гравюра, штрих резца, офорт с зерном, газетная точка,
+// видеострока, блоки сжатия, плывущий растр. Шов между зонами (uSeam): кадр распускается, ткань поворачивается
+// изнанкой (уток, протяжки, узелки), новое лицо собирается блоками; R.post — один оттиск поверх последнего кадра,
+// пока мир дособирается.
 // ═══════════════════════════════════════
 
 // ── матрицы (по столбцам, как в GL) ──
@@ -531,7 +535,10 @@ uniform vec2 uRes, uTan;
 uniform mat3 uCamRot;
 uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uDisc, uEdges, uStars, uFireZ, uIdZ, uMoonPhase;
 uniform float uGrain, uVign, uTick, uGlitch;
-uniform vec4 uWake;                                          // пробуждение: веки (1 — закрыты), клетка ниже строки развёртки, клетка выше, строка (0…1 сверху)
+uniform vec4 uWake;                                          // пробуждение и сборка после шва: веки (1 — закрыты), клетка ниже строки развёртки, клетка выше, строка (0…1 сверху)
+uniform vec4 uSeam;                                          // шов между зонами (seam.js): распущено, нити изнанки, поворот ткани (0 лицо · 1 изнанка · 2 лицо), часы шва, с
+uniform vec4 uMed[4];                                        // носитель эпохи: [0], [1] — новый, [2], [3] — прежний; штрих, офорт, точка, строка | блоки, дрейф, зерно, —
+uniform float uMedLine;                                      // новый носитель лёг выше этой строки (0…1 сверху); без шва — весь кадр
 uniform vec3 uSunDir;
 uniform int uMode;
 out vec4 o;
@@ -539,6 +546,8 @@ const vec3 NIGHT = vec3(13.0, 11.0, 10.0) / 255.0, BONE = vec3(217.0, 207.0, 184
 const vec3 CANDLE = vec3(226.0, 138.0, 58.0) / 255.0, CINN = vec3(194.0, 59.0, 43.0) / 255.0;
 
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+// порог синего шума в точке узора (клетка 64×64 повторяется)
+float nz(vec2 c) { return (texelFetch(uNoise, ivec2(mod(floor(c), 64.0)), 0).r * 255.0 + 0.5) / 256.0; }
 
 // узор на сфере вокруг глаза: шесть граней, развёртка равноугольная (точки узора почти равны)
 vec3 dirQ(vec3 d) {
@@ -553,20 +562,73 @@ vec3 dirQ(vec3 d) {
 float lumOf(vec4 s) { if (s.b > 0.0015) return s.r; return s.g > 0.9 ? s.r * 0.7 : s.g > 0.7 ? 0.6 : s.g > 0.5 ? 0.9 : s.g > 0.3 ? 1.0 : s.g > 0.1 ? 0.0 : s.r; }
 
 void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy);
   ivec2 mx = ivec2(uRes) - 1;
-  // пробуждение: кадр собирается заново блоками — ниже строки развёртки крупнее, выше уже мельче
+  vec2 fc = gl_FragCoord.xy;
+  // ── шов: ткань кадра поворачивается; на изнанке — уток рядами по три точки, протяжки, узелки ──
+  bool turning = uSeam.z > 0.001 && uSeam.z < 1.999;
+  float cz = turning ? cos(3.14159265 * uSeam.z) : 1.0;
+  bool back = cz < 0.0, offCloth = false, gapRow = false, warp = false, knot = false;
+  if (back && uSeam.y > 0.001) {
+    float a = uSeam.y, band = floor(fc.y / 3.0);
+    float st = floor(uSeam.w * 1.3 + hash(vec2(band, 2.0)) * 5.0);               // стежок лёг иначе — шагом, не плавно
+    float L = 1.0 + floor(hash(vec2(band, st)) * 18.0 * a);                        // протяжка: нить держит одну точку
+    float sh = floor(hash(vec2(band, st + 9.0)) * L);
+    float x0 = floor((fc.x + sh) / L) * L - sh;
+    knot = L > 5.0 && fc.x - x0 < 1.0 && mod(fc.y, 3.0) >= 1.0 && hash(vec2(x0, band)) < 0.6 * a;
+    fc.x = x0 + 0.5;
+    gapRow = mod(gl_FragCoord.y, 3.0) < 1.0;
+    warp = mod(gl_FragCoord.x, 4.0) < 1.0;
+  }
+  if (turning) {                                                                   // ткань ребром — уже; за краем ночь; изнанка — зеркально
+    float hw = uRes.x * 0.5, x = (fc.x - hw) / max(abs(cz), 1e-3);
+    offCloth = abs(x) > hw;
+    fc.x = hw + (back ? -x : x);
+  }
+  // кадр распускается: уток ползёт по рядам, основа — слабее; часть рядов ложится протяжкой
+  if (uSeam.x > 0.001 && !back) {
+    float k = uSeam.x, row = floor(gl_FragCoord.y), hr = hash(vec2(row, 7.0));
+    float dx = k * k * 9.0 * sin(row * 0.23 + uSeam.w * 1.7 + hr * 6.283) * (0.35 + hr);
+    float dy = k * k * k * 3.0 * (hash(vec2(floor(gl_FragCoord.x), 3.0)) - 0.5);
+    float L = 6.0 + floor(28.0 * hash(vec2(row, 11.0)));
+    if (hash(vec2(row, floor(uSeam.w * 1.5))) < k * k * 0.3) dx -= mod(gl_FragCoord.x + floor(hr * 40.0), L);
+    fc += vec2(dx, dy);
+  }
+  ivec2 p = clamp(ivec2(fc), ivec2(0), mx);
+  // носитель эпохи: выше строки — новый, ниже — прежний (без шва строка внизу — носитель один)
+  bool fresh = (1.0 - gl_FragCoord.y / uRes.y) < uMedLine;
+  vec4 mA = fresh ? uMed[0] : uMed[2], mB = fresh ? uMed[1] : uMed[3];
+  ivec2 cb = ivec2(gl_FragCoord.xy) / 8;
+  if (mA.w > 0.001 && hash(vec2(floor(gl_FragCoord.y / 5.0), floor(uTick * 0.03))) < 0.015 * mA.w) p.x = min(p.x + 3, mx.x);   // видеострока: ряд уехал — развёртка теряет синхрон
+  if (mB.x > 0.001 && hash(vec2(cb) + floor(uTick * 0.012) * 13.0) < 0.3 * mB.x) p = clamp(cb * 8 + 4, ivec2(0), mx);         // блоки сжатия: клетка — одной точкой
+  // пробуждение и сборка после шва: кадр собирается заново блоками — ниже строки развёртки крупнее, выше уже мельче
   if (uWake.y > 1.5 || uWake.z > 1.5) {
     float B = (1.0 - gl_FragCoord.y / uRes.y) < uWake.w ? uWake.z : uWake.y;
-    if (B > 1.5) p = clamp(ivec2(floor(gl_FragCoord.xy / B) * B + B * 0.5), ivec2(0), mx);
+    if (B > 1.5) p = clamp(ivec2(floor(vec2(p) / B) * B + B * 0.5), ivec2(0), mx);
   }
   vec4 s = texelFetch(uScene, p, 0);
   float d = texelFetch(uDepth, p, 0).r;
   vec2 ndc = ((vec2(p) + 0.5) / uRes) * 2.0 - 1.0;
   vec3 dir = normalize(uCamRot * vec3(ndc.x * uTan.x, ndc.y * uTan.y, 1.0));
   vec3 q = dirQ(dir);
-  float th = uMode == 0 ? texelFetch(uNoise, p & 63, 0).r : texelFetch(uNoise, ivec2(mod(floor(q.xy), 64.0)), 0).r;
-  th = (th * 255.0 + 0.5) / 256.0;
+  vec2 qq = uMode == 0 ? vec2(p) : q.xy;                                            // узор: у экрана (режим 0) или на сфере взгляда
+  float th = nz(qq);
+  // носитель: порог — смесь узоров по весам; все нули — гравюра как есть
+  float ws = mA.x + mA.y + mA.z + mA.w + mB.x + mB.y;
+  if (ws > 0.001) {
+    float t = th * max(0.0, 1.0 - ws);
+    if (mA.x > 0.0) t += mA.x * abs(2.0 * fract((qq.x + qq.y) / 3.0) - 1.0);                                   // штрих резца: косой, шаг три точки
+    if (mA.y > 0.0) { float m = min(abs(2.0 * fract((qq.x + qq.y) / 4.0) - 1.0), abs(2.0 * fract((qq.x - qq.y) / 4.0) - 1.0));
+      t += mA.y * (1.0 - (1.0 - m) * (1.0 - m)); }                                                              // офорт: сетка двух штрихов
+    if (mA.z > 0.0) { vec2 g = fract(vec2(qq.x + qq.y, qq.x - qq.y) * (0.70710678 / 4.5)) - 0.5;
+      t += mA.z * clamp(3.14159265 * dot(g, g), 0.0, 1.0); }                                                    // газетный растр: точка под 45°
+    if (mA.w > 0.0) t += mA.w * nz(vec2(floor(qq.x * 0.5), qq.y) + 23.0);                                       // видеострока: точка вдвое шире
+    if (mB.x > 0.0) { vec2 f = (vec2(ivec2(gl_FragCoord.xy) - cb * 8) + 0.5) / 8.0;
+      float bu = floor(hash(vec2(cb) + 0.7) * 3.0), bv = floor(hash(vec2(cb) + 5.3) * 3.0);
+      t += mB.x * (bu + bv < 0.5 ? 0.5 : 0.5 + 0.45 * cos(3.14159265 * bu * f.x) * cos(3.14159265 * bv * f.y)); }  // блоки сжатия: в клетке — своя волна
+    if (mB.y > 0.0) t += mB.y * nz(qq + vec2(uTick * 0.02, 7.0 * sin(uTick * 0.0021)));                         // растр плывёт
+    th = t;
+  }
+  if (mB.z > 0.0) th = mix(th, nz(floor(qq * 0.5) + 41.0), mB.z * 0.6);                                          // литографское зерно: комьями
 
   float lum = s.r, code = s.g;
   bool sky = d >= 1.0;
@@ -647,7 +709,21 @@ void main() {
   else if (code > 0.1) col = NIGHT;
   else if (uMode == 2) col = mix(NIGHT, BONE, clamp(lum, 0.0, 1.0));
   else col = lum > th ? BONE : NIGHT;
-  // глитч при переходе между зонами мира: полосы развёртки, сдвиг каналов, блоки шума — сходит за 3 с
+  // видеострока: строки развёртки темнее через одну; тёплая краска сползает на точку вправо (точками, краской канона)
+  if (mA.w > 0.001) {
+    if (mod(gl_FragCoord.y, 2.0) >= 1.0) col = mix(col, NIGHT, 0.45 * mA.w);
+    float cl = texelFetch(uScene, clamp(p - ivec2(1, 0), ivec2(0), mx), 0).g;
+    if (cl > 0.5 && cl < 0.9 && code < 0.5 && hash(gl_FragCoord.xy + 3.1) < 0.5 * mA.w) col = cl > 0.7 ? CINN : CANDLE;
+  }
+  // изнанка: между рядами утка — ночь, основа проступает через четыре точки, на концах светлых протяжек — узелки
+  if (back && uSeam.y > 0.001) {
+    bool lit = col.r > 0.5;
+    if (gapRow) col = mix(col, NIGHT, 0.8 * uSeam.y);
+    else if (warp) col = mix(col, NIGHT, 0.3 * uSeam.y);
+    if (knot && lit) col = NIGHT;
+  }
+  if (offCloth) col = NIGHT;
+  // глитч на сборке после шва: полосы развёртки, сдвиг каналов, блоки шума — сходит вместе со сборкой
   if (uGlitch > 0.01) {
     float g = uGlitch;
     float scan = sin(gl_FragCoord.y * 1.7 + uTick * 4.3) * sin(gl_FragCoord.y * 0.3 - uTick * 1.1);
@@ -980,9 +1056,16 @@ export function createRenderer(canvas) {
       gl.drawArrays(gl.POINTS, 0, R.dustPts.n);
     }
     // 3 · оттиск
+    postPass(F);
+  };
+  // только оттиск — поверх последнего кадра: сцена и глубина остаются от прошлого R.frame (R.reset их не трогает).
+  // Пока мир дособирается, так печатается изнанка шва (main.js seamUnder)
+  R.post = F => postPass(F);
+  const MED0 = new Float32Array(16);
+  function postPass(F) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, R.w, R.h);
-    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     const pp = P.post;
     gl.useProgram(pp.p);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, sceneTex);
@@ -1001,9 +1084,12 @@ export function createRenderer(canvas) {
     gl.uniform1f(pp.u.uGrain, F.grain ?? 0); gl.uniform1f(pp.u.uVign, F.vign ?? 0); gl.uniform1f(pp.u.uTick, F.tick ?? 0);
     gl.uniform4fv(pp.u.uWake, F.wake || [0, 1, 1, 1]);
     gl.uniform1f(pp.u.uGlitch, F.glitch ?? 0);
+    gl.uniform4fv(pp.u.uSeam, F.seam || [0, 0, 0, 0]);
+    gl.uniform4fv(pp.u.uMed, F.med || MED0);
+    gl.uniform1f(pp.u.uMedLine, F.medLine ?? 1);
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-  };
+  }
   return R;
 }
 

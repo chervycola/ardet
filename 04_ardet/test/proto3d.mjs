@@ -44,7 +44,8 @@ const GHOUSE = await import('../src/world/house.js');         // вещи дом
 const GWAKE = await import('../src/render/wakefx.js');        // расписание пробуждения игры
 const GSKY = await import('../src/world/sky.js');             // где стоит луна игры
 const SH = await import('../proto3d/shell.js');               // игра в объёме: оболочка (заглавная, музыка, связь)
-const GZONE = await import('../src/audio/zoneAmbient.js');    // зона под ногами — как у звука игры
+const SM = await import('../proto3d/seam.js');                // шов между зонами и носитель эпохи (слово автора 17.12)
+const WEAVE = await import('../src/content/world_weave.js');  // эпохи колец: имена треков
 const SITE = createRequire(import.meta.url)('../site.js');     // папка сайта: что кладётся в корень под каким именем
 const AVL = await import('../proto3d/archvol.js');            // объём постройки эпохи из плана набора (этап 2 плана моделирования)
 const KIT = await import('../src/sprites/arch/kit.js');
@@ -1303,12 +1304,16 @@ test('свет окна: луна игры — на северо-востоке,
 
 // ── ИГРА В ОБЪЁМЕ (слово автора 12.12: «теперь будем переходить полностью на 3д версию игры. сделай вариант
 // с заглавной страницей, музыкой и тд, как в интерактивной версии»; запись — weave/GAME3D_2026-12-12.md) ──
-test('игра в объёме, оболочка: зона — как у звука игры; где странник, ближайшее место, ключ правки', () => {
+test('игра в объёме, оболочка: трек — по кольцу; звук шва; где странник, ближайшее место, ключ правки', () => {
   const D = W.D, T = D.TOWN;
-  for (let i = 0; i < 400; i++) { const x = T.x0 - 900 + (i * 7919) % (T.x1 - T.x0 + 1800), y = T.y0 - 700 + (i * 104729) % (T.y1 - T.y0 + 1400); eq(SH.zoneOf(D, x, y), GZONE.getZone(x, y), 'зона в точке ' + x + ', ' + y + ':'); }
   const house = W.locations.find(l => l.id === 'wake_house'), fire = W.locations.find(l => l.id === 'campfire');
   const hx = house.x + house.w / 2, hy = house.y + house.h + 6, fx = fire.x + fire.w / 2, fy = fire.y + fire.h + 12;
-  eq([SH.zoneOf(D, hx, hy), SH.zoneOf(D, fx, fy), SH.zoneOf(D, T.x1 + 600, (T.y0 + T.y1) / 2)], ['quarter', 'settlement', 'street'], 'зоны дома, костра и поля:');
+  // трек — кольца, где собран мир: городок, эпохи, у огня и за ним — край
+  eq([0, 1, 5, 9, 10, 11].map(SM.ringTrack), ['townlet', 'axial', 'enlightenment', 'now', 'edge', 'edge'], 'треки колец:');
+  // звук шва: эфир между станциями; прибыл — эфир сходит; кольцо, где впервые, открывает трек; шагнул назад — всё как было
+  const calls = [], A = { has: id => id === 'townlet', open: id => calls.push('open:' + id), setLocation: id => calls.push('loc:' + id), seam: k => calls.push('seam:' + k), seamEnd: () => calls.push('end') };
+  SH.seamSound(A, 'start', { kind: 'ring' }); SH.seamSound(A, 'arrive', { ring: 1, side: 'east' }); SH.seamSound(A, 'arrive', { ring: 0, side: 'town' }); SH.seamSound(A, 'cancel', {}); SH.seamSound(null, 'start', {});
+  eq(calls, ['seam:ring', 'end', 'open:axial', 'loc:axial', 'end', 'loc:townlet', 'end'], 'звук шва:');
   // у дома на улице: городок (кольцо 0), рядом — дом; в доме — только «дом» и точка: обновился лист — проснётся дома
   const out = SH.hereOf(W, hx, hy, false), inn = SH.hereOf(W, hx, hy - 20, true);
   ok(out.where === 'street' && out.ring === 0 && out.near && out.near.id === 'wake_house' && out.near.d < 20 && out.side === undefined, 'у дома: ' + JSON.stringify(out));
@@ -1322,7 +1327,8 @@ test('игра в объёме, оболочка: зона — как у зву�
   eq(SH.gameOn(), false, 'оболочка без листа игры:');
   const sh = read('../proto3d/shell.js');
   ok(/import \{ initTitle \} from '\.\.\/src\/ui\/title\.js';/.test(sh) && /import \{ initLiaison, liaisonOn, isLiaisonOpen \} from '\.\.\/src\/ui\/liaison\.js';/.test(sh), 'заглавная или связь — не модулями игры');
-  ok(/A\.unlock\(\); if \(!resume\) A\.playOnce\('title'\);/.test(sh) && /if \(A\.setQuiet\) A\.setQuiet\(home\);/.test(sh) && /A\.setLocation\(zoneOf\(h\.W\.D, p\.x, p\.y\)\);/.test(sh), 'музыка: заставка по входу, зона по месту, дом — тихо');
+  ok(/A\.unlock\(\); if \(!resume\) A\.playOnce\('title'\);/.test(sh) && /if \(A\.setQuiet\) A\.setQuiet\(home\);/.test(sh) && /if \(!home && !h\.seaming\(\)\) A\.setLocation\(ringTrack\(h\.zone\(\)\.ring\)\);/.test(sh)
+    && /seam\(ev, z\) \{ try \{ if \(entered\) seamSound\(window\.ArdetAudio, ev, z\); \}/.test(sh), 'музыка: заставка по входу, трек — по кольцу, на шве ждёт прибытия, звук шва — оболочке; или по месту, дом — тихо');
   ok(/entered: \(\) => entered && !h\.waking\(\),/.test(sh) && /if \(!entered\) return \{ where: 'house', x: 0, y: 0 \};/.test(sh), 'до открытия глаз строка записки открывается или странник до входа «где-то»');
 });
 
@@ -1337,7 +1343,8 @@ test('игра в объёме, мир: ждёт за заглавной, про
     && /enter: \(\{ quiet \}\) => \{ S\.held = false; if \(S\.wakeDue && !quiet\) S\.wake = \{ t: 0, len: HST\.first \? WAKE\.FIRST : WAKE\.AGAIN, first: HST\.first \}; S\.wakeDue = false; \},/.test(mn), 'пробуждение начинается с загрузкой листа, а не со входом');
   ok(/if \(S\.held \|\| S\.busy\) return;/.test(mn) && /if \(!dbgOn\(\) && \/\^Digit\[1-9\]\$\/\.test\(e\.code\)\) return;/.test(mn), 'клавиши мира слышны на заглавной или цифры пробы — в игре');
   ok(/const xy = \/\^xy:/.test(mn) && /if \(!\(SC\.xy && !first\)\) \{ S\.yaw = /.test(mn), 'сцены «точка» нет или взгляд в ней сбрасывается');
-  ok(/if \(GAME && !S\.wake && !HST\.inside\)/.test(mn) && /Math\.hypot\(S\.x - CX, S\.y - CY\) > RECENTER\) \{ moveTo\(\{ x: S\.x, y: S\.y \}, false, true\); return; \}/.test(mn) && /const RECENTER = /.test(mn), 'мир не дособирается вокруг идущего');
+  ok(/if \(GAME && !S\.wake && !HST\.inside && !seam\) \{/.test(mn) && /else if \(Math\.hypot\(S\.x - CX, S\.y - CY\) > RECENTER\) seamStart\('recenter'\);/.test(mn) && /const RECENTER = /.test(mn)
+    && /if \(!moveTo\(\{ x: S\.x, y: S\.y \}, false, true\)\)/.test(mn), 'мир не дособирается вокруг идущего');
   ok(/if \(!SCENES\[key\] && !SC\.xy\) \{/.test(mn) && /if \(!keep\) \{ keys\.clear\(\); stick\.on = false; showStick\(false\); \}/.test(mn), 'в «точке» странника сдвигает поиск места, или досборка мира отпускает клавиши');
   ok(/jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,/.test(mn) && /draw\(\);\n    const c = \$\('p3c'\), k = Math\.min\(1, 640 \/ c\.width\)/.test(mn), 'оболочке не отдан перенос, кадр, бумага или правка');
   ok(/GAME \? 'собираю мир игры — несколько секунд' : msg/.test(mn), 'в игре строка сборки — рабочая');
@@ -1345,6 +1352,77 @@ test('игра в объёме, мир: ждёт за заглавной, про
   eq((mn.match(/targets\.push\(\{ id: /g) || []).length, 8, 'вещей для осмотра с id:');
   // заглушка пробы не выдаёт пустой холст за веки пробуждения: связь ждёт с ответом, пока они есть
   ok(/const ABSENT = new Set\(\['wakelids'\]\);/.test(shim) && /if \(el \|\| ABSENT\.has\(id\)\) return el;/.test(shim), 'заглушка подменяет веки пробуждения');
+});
+
+// ── ПЕРЕХОДЫ (слово автора 17.12: «сделать их более долгими, насыщенными эффектами… менять графику к более современному
+// времени и локациям брейнрота, и открывать новые треки, актуальные к месту»; «Начать с переходов»; план —
+// weave/UNDERGROUND_3D_2026-12-17.md §7) ──
+test('шов между зонами: носитель по кольцам, три такта в своих сроках, сбой сходит, «меньше движения» — без поворота', () => {
+  // носитель: у каждого кольца от городка до «за огнём»; городок и кольца 1–3 — гравюра как есть, дальше — узор новее
+  eq(SM.RING_MEDIUM.length, 12, 'носителей колец:');
+  for (let r = 0; r < 12; r++) {
+    const m = SM.mediumOf(r);
+    eq(m.length, 8, 'чисел носителя кольца ' + r + ':');
+    ok(m.every(v => v >= 0 && v <= 1) && m[0] + m[1] + m[2] + m[3] + m[4] + m[5] <= 1, 'веса узоров кольца ' + r + ' вне меры: ' + m);
+  }
+  eq([0, 1, 2, 3].map(r => SM.mediumOf(r).some(v => v > 0)), [false, false, false, false], 'городок и кольца 1–3 — не гравюра:');
+  eq([4, 5, 6, 7, 8, 9, 10, 11].map(SM.mediumName), ['fine', 'fine', 'etching', 'halftone', 'video', 'blocks', 'edge', 'beyond'], 'носители колец 4–11:');
+  const at = { line: 0, etch: 1, dots: 2, scan: 3, blocks: 4, drift: 5, grain: 6 };
+  eq([[4, 'line'], [6, 'etch'], [6, 'grain'], [7, 'dots'], [8, 'scan'], [9, 'blocks'], [11, 'drift']].filter(([r, k]) => !(SM.mediumOf(r)[at[k]] > 0.4)), [], 'узор кольца не главный:');
+  ok(SM.mediumOf(10)[at.drift] < SM.mediumOf(11)[at.drift], 'у огня растр плывёт не слабее, чем за ним');
+  eq([SM.mediumOf(-3), SM.mediumOf(40)], [SM.mediumOf(0), SM.mediumOf(11)], 'кольцо вне диска:');
+  // какой шов: кольцо — долгий, сторона — короткий, ни то ни другое — тихая досборка
+  eq([SM.seamKind({ ring: 0, side: 'town' }, { ring: 1, side: 'east' }), SM.seamKind({ ring: 3, side: 'east' }, { ring: 3, side: 'north' }), SM.seamKind({ ring: 3, side: 'east' }, { ring: 3, side: 'east' }), SM.seamKind(null, { ring: 1 })],
+    ['ring', 'side', 'recenter', 'recenter'], 'шов по смене:');
+  // сроки (слово автора: «не такими частыми, но подольше»): кольцо — 6–10 с, сторона — 3–4 с; мир стоит только на изнанке
+  const tot = k => SM.SEAM[k].unravel + SM.SEAM[k].under + SM.SEAM[k].assemble;
+  ok(tot('ring') >= 6 && tot('ring') <= 10 && tot('side') >= 3 && tot('side') <= 4, 'шов кольца ' + tot('ring') + ' с, стороны ' + tot('side') + ' с');
+  ok(SM.SEAM.recenter.turn === 0 && !SM.SEAM.recenter.sound && SM.SEAM.ring.sound && SM.SEAM.side.sound, 'досборка без поворота и звука, швы — со звуком');
+  for (const k of ['ring', 'side']) { const P = SM.SEAM[k]; ok(P.under >= P.turn && P.blocks[P.blocks.length - 1] === 1 && P.blocks.every((b, i) => i === 0 || b < P.blocks[i - 1]), 'сборка ' + k + ': изнанка короче поворота или клетки не мельчают до точки'); }
+  // такты: распускается → изнанка (к изнанке, нити, ребро) → сборка (лицо, блоки строкой, новый носитель, сбой сходит)
+  const P = SM.SEAM.ring, F = (stage, t, x = {}) => SM.seamFrame({ kind: 'ring', stage, t, k: 0, clock: t, ...x });
+  ok(F('unravel', 0, { k: 1 }).u[0] === 1 && F('unravel', 0, { k: 0 }).u[0] === 0 && F('unravel', 0, { k: 0.5 }).u[2] === 0, 'распускается не так');
+  ok(F('under', 0).u[2] === 0 && F('under', P.turn / 4).u[0] === 1 && F('under', P.turn).u[2] === 1 && F('under', P.turn).u[0] === 0, 'изнанка: поворот к изнанке не так');
+  ok(F('under', 0).u[1] === 0 && F('under', P.turn + 0.6).u[1] === 1, 'нити изнанки не проступают');
+  ok(F('under', P.under + 1, { close: 1 }).u[2] === 1.5 && F('under', P.under + 1, { close: 0.5 }).u[2] === 1.25, 'изнанка не встаёт ребром');
+  const a0 = F('assemble', 0), aT = F('assemble', P.assemble);
+  ok(a0.u[2] === 1.5 && a0.wake[1] === P.blocks[0] && a0.medLine === 0 && a0.glitch === P.glitch, 'сборка начинается не с ребра, крупных клеток и прежнего носителя: ' + JSON.stringify(a0));
+  eq([aT.u, aT.wake, aT.medLine, aT.glitch], [[0, 0, 0, P.assemble], [0, 1, 1, 1], 1, 0], 'сборка кончилась не чисто:');
+  let pl = 0, pg = 1;
+  for (let t = 0; t <= P.assemble + 1e-9; t += 0.05) { const f = F('assemble', t); ok(f.medLine >= pl - 1e-9 && f.glitch <= pg + 1e-9, 'новый носитель отступил или сбой вырос на ' + t.toFixed(2)); pl = f.medLine; pg = f.glitch; }
+  // «меньше движения»: поворот почти мгновенный, ряды ползут тише; досборка — без поворота, кадр стягивается
+  ok(SM.seamFrame({ kind: 'ring', stage: 'under', t: 0.1, clock: 0.1 }, true).u[2] === 1 && SM.seamFrame({ kind: 'ring', stage: 'unravel', k: 1, t: 0, clock: 0 }, true).u[0] < 0.5, '«меньше движения» — с медленным поворотом');
+  ok(SM.seamFrame({ kind: 'recenter', stage: 'under', t: 0.3, clock: 1 }).u[2] === 0 && SM.seamFrame({ kind: 'recenter', stage: 'assemble', t: SM.SEAM.recenter.assemble, clock: 1 }).u[0] === 0, 'досборка поворачивает или не стягивается');
+});
+
+test('шов между зонами в листе: кадр, оттиск поверх последнего кадра, трек кольца в эфире; строка сборки на шве молчит', () => {
+  const mn = read('../proto3d/main.js'), rd = read('../proto3d/render.js'), at = read('../src/audio/ardet-tracks.js');
+  // кадр: шов — по смене кольца или стороны; изнанка печатается, пока мир собирается; сцена сброшена — кадр не трогаем
+  ok(/if \(curZone\.ring >= 0 && \(z\.ring !== curZone\.ring \|\| z\.side !== curZone\.side\)\) seamStart\(seamKind\(curZone, z\)\);/.test(mn) && /if \(seam && seamStep\(dt\)\) return;/.test(mn), 'шов не начинается со сменой зоны');
+  ok(/if \(seam && seam\.stage === 'under'\) seamUnder\(dt\);\n    else if \(!S\.busy\)/.test(mn) && /R\.post\(\{ \.\.\.lastF, /.test(mn) && /R\.frame\(F\); lastF = F;/.test(mn), 'изнанка не печатается поверх последнего кадра');
+  ok(/function draw\(\) \{\n  if \(S\.busy\) return;/.test(mn), 'кадр рисуется по сброшенной сцене');
+  ok(/function say\(msg\) \{ if \(seam\) return;/.test(mn) && !/glitchT/.test(mn), 'на шве — строка сборки или прежний глитч');
+  ok(/curZone = zoneOf\(S\.x, S\.y\);/.test(mn), 'зона после сборки — не по ногам (у границы шов пошёл бы снова)');
+  ok(/zone: \(\) => \(\{ ring: curZone\.ring, side: curZone\.side \}\),/.test(mn) && /seaming: \(\) => !!seam,/.test(mn) && /shell\.seam\('arrive', \{ ring: curZone\.ring, side: curZone\.side, kind: seam\.kind \}\)/.test(mn), 'оболочке не отданы зона, шов или прибытие');
+  // оттиск: шов, носитель (новый выше строки, прежний ниже) и один оттиск поверх последнего кадра
+  ok(/uniform vec4 uSeam;/.test(rd) && /uniform vec4 uMed\[4\];/.test(rd) && /uniform float uMedLine;/.test(rd) && /R\.post = F => postPass\(F\);/.test(rd), 'в оттиске нет шва, носителя или печати поверх кадра');
+  ok(/gl\.uniform4fv\(pp\.u\.uSeam, F\.seam \|\| \[0, 0, 0, 0\]\);/.test(rd) && /gl\.uniform4fv\(pp\.u\.uMed, F\.med \|\| MED0\);/.test(rd), 'шов или носитель не доходят до оттиска');
+  // эфир: трек каждого кольца есть, файл — по id, имя — эпохи; опись в объёме — по кольцам, в прежней игре — как была
+  const T = {}; for (const m of at.matchAll(/^\s+(\w+):\s*\{ file:'([\w.]+)',\s*name:'([^']+)'/gm)) T[m[1]] = { file: m[2], name: m[3] };
+  const list = re => (at.match(re) || ['', ''])[1].split(',').map(s => s.trim().replace(/'/g, ''));
+  const O3 = list(/const ORDER_3D=\[([^\]]+)\]/), O2 = list(/const ORDER_2D=\[([^\]]+)\]/);
+  for (let r = 0; r <= 11; r++) {
+    const id = SM.ringTrack(r), ep = WEAVE.EPOCHS[Math.min(r, WEAVE.EPOCHS.length - 1)];
+    ok(T[id] && T[id].file === id + '.mp3' && O3.includes(id), 'трека кольца ' + r + ' (' + id + ') нет в эфире или описи объёма');
+    eq(T[id].name, ep.name, 'имя трека кольца ' + r + ':');
+  }
+  eq(O3, ['title', 'townlet', ...WEAVE.EPOCHS.slice(1, 10).map(e => e.id), 'edge', 'brainrot'], 'опись эфира в объёме:');
+  eq(O2, ['title', 'townlet', 'bridge', 'edge', 'axial_south', 'settlement', 'street', 'highway', 'forest', 'toxic', 'quarter', 'brainrot'], 'опись прежней игры:');
+  ok(O3.concat(O2).every(id => T[id]), 'в описи — трек без записи');
+  ok(/for\(const id of order\(\)\)\{/.test(at) && /has\(id\)\{ return collection\.has\(id\); \},/.test(at) && /seam\(kind\)\{/.test(at) && /seamEnd\(\)\{/.test(at), 'у эфира нет описи по порядку или звука шва');
+  // трек не обрывается: на шве плёнка тянется и выправляется, у заглушки и у файла
+  eq((at.match(/function bend\(c,sec\)\{/g) || []).length, 2, 'тянуть плёнку умеют:');
+  ok(/if\(current&&current\.bend\) current\.bend\(-180,/.test(at) && /if\(current&&current\.bend\) current\.bend\(0,1\.6\);/.test(at) && !/seam\(kind\)\{[^}]*hardSwitch/.test(at), 'на шве трек обрывается или не выправляется');
 });
 
 test('лист игры в объёме: название, заглавная игры, треки до бандла, флаги; без своих <html>/<head>/<body>, чужих адресов нет', () => {
