@@ -584,13 +584,13 @@ void main() {
     offCloth = abs(x) > hw;
     fc.x = hw + (back ? -x : x);
   }
-  // кадр распускается: уток ползёт по рядам, основа — слабее; часть рядов ложится протяжкой
+  // кадр распускается — вязко: ряды утка сползают на несколько точек, основа — едва; редкий ряд ложится протяжкой
   if (uSeam.x > 0.001 && !back) {
     float k = uSeam.x, row = floor(gl_FragCoord.y), hr = hash(vec2(row, 7.0));
-    float dx = k * k * 9.0 * sin(row * 0.23 + uSeam.w * 1.7 + hr * 6.283) * (0.35 + hr);
-    float dy = k * k * k * 3.0 * (hash(vec2(floor(gl_FragCoord.x), 3.0)) - 0.5);
-    float L = 6.0 + floor(28.0 * hash(vec2(row, 11.0)));
-    if (hash(vec2(row, floor(uSeam.w * 1.5))) < k * k * 0.3) dx -= mod(gl_FragCoord.x + floor(hr * 40.0), L);
+    float dx = k * k * 4.0 * sin(row * 0.11 + uSeam.w * 0.6 + hr * 6.283) * (0.25 + hr);
+    float dy = k * k * k * 1.5 * (hash(vec2(floor(gl_FragCoord.x), 3.0)) - 0.5);
+    float L = 4.0 + floor(12.0 * hash(vec2(row, 11.0)));
+    if (hash(vec2(row, floor(uSeam.w * 0.7))) < k * k * 0.12) dx -= mod(gl_FragCoord.x + floor(hr * 40.0), L);
     fc += vec2(dx, dy);
   }
   ivec2 p = clamp(ivec2(fc), ivec2(0), mx);
@@ -599,7 +599,7 @@ void main() {
   vec4 mA = fresh ? uMed[0] : uMed[2], mB = fresh ? uMed[1] : uMed[3];
   ivec2 cb = ivec2(gl_FragCoord.xy) / 8;
   if (mA.w > 0.001 && hash(vec2(floor(gl_FragCoord.y / 5.0), floor(uTick * 0.03))) < 0.015 * mA.w) p.x = min(p.x + 3, mx.x);   // видеострока: ряд уехал — развёртка теряет синхрон
-  if (mB.x > 0.001 && hash(vec2(cb) + floor(uTick * 0.012) * 13.0) < 0.3 * mB.x) p = clamp(cb * 8 + 4, ivec2(0), mx);         // блоки сжатия: клетка — одной точкой
+  if (mB.x > 0.001 && hash(vec2(cb) + floor(uTick * 0.012) * 13.0) < 0.16 * mB.x) p = clamp(cb * 8 + 4, ivec2(0), mx);        // блоки сжатия: клетка — одной точкой
   // пробуждение и сборка после шва: кадр собирается заново блоками — ниже строки развёртки крупнее, выше уже мельче
   if (uWake.y > 1.5 || uWake.z > 1.5) {
     float B = (1.0 - gl_FragCoord.y / uRes.y) < uWake.w ? uWake.z : uWake.y;
@@ -624,10 +624,11 @@ void main() {
     if (mA.w > 0.0) t += mA.w * nz(vec2(floor(qq.x * 0.5), qq.y) + 23.0);                                       // видеострока: точка вдвое шире
     if (mB.x > 0.0) { vec2 f = (vec2(ivec2(gl_FragCoord.xy) - cb * 8) + 0.5) / 8.0;
       float bu = floor(hash(vec2(cb) + 0.7) * 3.0), bv = floor(hash(vec2(cb) + 5.3) * 3.0);
-      t += mB.x * (bu + bv < 0.5 ? 0.5 : 0.5 + 0.45 * cos(3.14159265 * bu * f.x) * cos(3.14159265 * bv * f.y)); }  // блоки сжатия: в клетке — своя волна
+      t += mB.x * (hash(vec2(cb) + 2.2) < 0.45 ? th : bu + bv < 0.5 ? 0.5 : 0.5 + 0.35 * cos(3.14159265 * bu * f.x) * cos(3.14159265 * bv * f.y)); }  // блоки сжатия: в части клеток — своя волна
     if (mB.y > 0.0) t += mB.y * nz(qq + vec2(uTick * 0.02, 7.0 * sin(uTick * 0.0021)));                         // растр плывёт
     th = t;
   }
+  if (uSeam.x > 0.001 && !back) th = mix(th, nz(qq + vec2(uSeam.w * 2.5, 31.0)), 0.6 * uSeam.x);              // кадр распускается — узор носителя ползёт
   if (mB.z > 0.0) th = mix(th, nz(floor(qq * 0.5) + 41.0), mB.z * 0.6);                                          // литографское зерно: комьями
 
   float lum = s.r, code = s.g;
@@ -728,12 +729,10 @@ void main() {
     float g = uGlitch;
     float scan = sin(gl_FragCoord.y * 1.7 + uTick * 4.3) * sin(gl_FragCoord.y * 0.3 - uTick * 1.1);
     col = mix(col, col * (0.7 + 0.3 * scan), g * 0.6);
+    // сдвинутый ряд проступает призраком — точками ночи и кости, без чужих красок
     float shift = g * 6.0 * (hash(vec2(floor(gl_FragCoord.y / 3.0), uTick * 0.7)) - 0.5);
     vec4 sr = texelFetch(uScene, clamp(ivec2(gl_FragCoord.xy + vec2(shift, 0.0)), ivec2(0), mx), 0);
-    vec4 sb = texelFetch(uScene, clamp(ivec2(gl_FragCoord.xy - vec2(shift, 0.0)), ivec2(0), mx), 0);
-    float rr = sr.r > th ? 1.0 : 0.0, bb = sb.r > th ? 1.0 : 0.0;
-    col.r = mix(col.r, mix(NIGHT.r, BONE.r, rr), g * 0.35);
-    col.b = mix(col.b, mix(NIGHT.b, BONE.b, bb), g * 0.35);
+    if (code < 0.5 && hash(gl_FragCoord.xy + uTick * 0.37) < g * 0.35) col = sr.r > th ? BONE : NIGHT;
     float blk = step(0.92, hash(vec2(floor(gl_FragCoord.x / 24.0), floor(gl_FragCoord.y / 16.0) + floor(uTick * 3.0))));
     col = mix(col, NIGHT, blk * g * 0.5);
   }

@@ -28,7 +28,7 @@ export const MEDIA = {
   etching:   { etch: 0.65, grain: 0.45 },
   halftone:  { dots: 0.9 },
   video:     { scan: 0.9 },
-  blocks:    { blocks: 0.85 },
+  blocks:    { blocks: 0.7 },
   edge:      { drift: 0.5 },
   beyond:    { drift: 0.95 },
 };
@@ -57,8 +57,8 @@ export function seamKind(from, to) {
 // turn — поворот ткани, assemble — сборка (идёшь); blocks — клетки сборки, проход за проходом; glitch — сбой на сборке.
 // Кольцо: 1,8 + ≥2,6 + 3,4 ≈ 8 с, из них мир стоит ≈ 3; сторона: ≈ 3,4 с; досборка — без поворота и без звука
 export const SEAM = {
-  ring:     { unravel: 1.8, under: 2.6, turn: 0.8, assemble: 3.4, blocks: [16, 8, 4, 2, 1], glitch: 0.5, sound: true },
-  side:     { unravel: 0.8, under: 0.9, turn: 0.5, assemble: 1.7, blocks: [8, 3, 1], glitch: 0.3, sound: true },
+  ring:     { unravel: 1.8, under: 2.6, turn: 0.8, assemble: 3.4, blocks: [8, 4, 2, 1], glitch: 0.35, sound: true },
+  side:     { unravel: 0.8, under: 0.9, turn: 0.5, assemble: 1.7, blocks: [4, 2, 1], glitch: 0.2, sound: true },
   recenter: { unravel: 0.5, under: 0, turn: 0, assemble: 0.8, blocks: [], glitch: 0, sound: false },
 };
 
