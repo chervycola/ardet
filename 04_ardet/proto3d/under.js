@@ -277,9 +277,13 @@ export function buildTicket(m) {
   m.box(x - 2.6, y, z - 1.6, x + 2.6, y + 0.25, z + 1.6, T(0.86, { id: 80 }));
   return m;
 }
-// уголёк у руки: язычок пламени свечой (тепло — сплошным); h — высота язычка
-export function buildEmber(m, h = 1) {
+// уголёк у руки: язычок пламени свечой (тепло — сплошным); h — высота язычка; ash — в криосклепе огонёк становится пеплом
+// (канон: «тёплых пятен ноль: огонёк странника становится пеплом, свет холодный и меньше»)
+export function buildEmber(m, h = 1, ash = false) {
   const prof = [[0, -0.6], [0.7, -0.2], [0.8, 0.5], [0.55, 1.4 * h], [0.25, 2.2 * h], [0, 2.9 * h]];
-  m.lathe(prof, 6, { tone: 0.9, code: C.CANDLE, id: 90 });
+  m.lathe(prof, 6, ash ? { tone: 0.7, code: C.BONE, id: 90 } : { tone: 0.9, code: C.CANDLE, id: 90 });
   return m;
 }
+
+// ── место для движка изнанки (main.js): вход наверху, старт, пол, где стоит, мороз, вещи, формы, носитель, шёпоты ──
+export const PLACE_U5 = { key: 'u5', entrance: 'metro_sealed', start: U5.START, floor: u5Floor, area: u5Area, cold: () => 0, targets: u5Targets, build: buildU5, medium: () => U5_MEDIUM, whispers: a => U5_WHISPERS[a] || U5_WHISPERS.landing };

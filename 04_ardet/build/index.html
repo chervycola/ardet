@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 613 227. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 613 227. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 661 904. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 661 904. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -68,6 +68,12 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
   font: italic 400 19px/1.3 'Cormorant Garamond', Georgia, serif; color: var(--bone); opacity: 0.86; letter-spacing: 0.02em;
   text-shadow: 0 0 6px rgba(13, 11, 10, 0.9); transition: opacity 1.5s; animation: p3ghost 2.6s ease-in-out infinite; }
 #p3whisper.wall { font-size: 14px; opacity: 0.58; }
+/* опись инеем: иней пишет строку тем же пером, но это запись на стене — стоит твёрдо, без двойника; выдохнул — тает */
+#p3whisper.frost { font-style: normal; font-weight: 600; font-size: 21px; opacity: 0.95; letter-spacing: 0.05em; animation: none;
+  text-shadow: 0 0 1px #0D0B0A, 0 0 1px #0D0B0A, 0 0 2px #0D0B0A, 0 0 2px #0D0B0A, 0 0 4px rgba(13, 11, 10, 0.8), 0 0 10px rgba(13, 11, 10, 0.6);
+  padding: 8px 28px; background: radial-gradient(ellipse at center, rgba(13, 11, 10, 0.72) 0%, rgba(13, 11, 10, 0.5) 48%, rgba(13, 11, 10, 0) 72%); }   /* у светлой стены — тушевая кайма и тень под строкой: читается на любом */
+#p3whisper.frost::after { content: none; }
+#p3whisper.frost.melt { opacity: 0.25; filter: blur(1.2px); transition: opacity 0.6s, filter 0.6s; }
 #p3whisper.out { opacity: 0; }
 #p3whisper::after { content: attr(data-t); position: absolute; left: 1.6px; top: -1.2px; opacity: 0.32; }
 @keyframes p3ghost { 0%, 100% { transform: translate(-50%, -50%); } 50% { transform: translate(calc(-50% + 0.7px), calc(-50% - 0.5px)); } }
@@ -177,7 +183,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='bea11d1 · 2026-12-17';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', 'bea11d1 · 2026-12-17');</script>
+<script>window.ARDET_BUILD='67939f6 · 2026-12-17';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '67939f6 · 2026-12-17');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -71909,6 +71915,7 @@ System.register("proto3d/render", [], function (exports_170, context_170) {
             gl.uniform4fv(pp.u.uMed, F.med || MED0);
             gl.uniform1f(pp.u.uMedLine, F.medLine ?? 1);
             gl.uniform4fv(pp.u.uDark, F.dark || [0, 0, 0, 0]);
+            gl.uniform1f(pp.u.uFrost, F.frost || 0);
             gl.bindVertexArray(null);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
         }
@@ -72417,6 +72424,7 @@ uniform vec4 uSeam;                                          // шов межд�
 uniform vec4 uMed[4];                                        // носитель эпохи: [0], [1] — новый, [2], [3] — прежний; штрих, офорт, точка, строка | блоки, дрейф, зерно, —
 uniform float uMedLine;                                      // новый носитель лёг выше этой строки (0…1 сверху); без шва — весь кадр
 uniform vec4 uDark;                                          // изнанка (under.js): x — темно, y — круг уголька, z — волна стука (радиус), w — её сила
+uniform float uFrost;                                        // иней на стекле кадра (криосклеп, under7.js): ползёт от краёв — растр инверсией
 uniform vec3 uSunDir;
 uniform int uMode;
 out vec4 o;
@@ -72426,6 +72434,9 @@ const vec3 CANDLE = vec3(226.0, 138.0, 58.0) / 255.0, CINN = vec3(194.0, 59.0, 4
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 // порог синего шума в точке узора (клетка 64×64 повторяется)
 float nz(vec2 c) { return (texelFetch(uNoise, ivec2(mod(floor(c), 64.0)), 0).r * 255.0 + 0.5) / 256.0; }
+// тот же шум, но гладко между точками: пятна без квадратных краёв (зёрна инея)
+float snz(vec2 c) { vec2 i = floor(c), f = fract(c); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(nz(i), nz(i + vec2(1.0, 0.0)), f.x), mix(nz(i + vec2(0.0, 1.0)), nz(i + vec2(1.0, 1.0)), f.x), f.y); }
 
 // узор на сфере вокруг глаза: шесть граней, развёртка равноугольная (точки узора почти равны)
 vec3 dirQ(vec3 d) {
@@ -72624,6 +72635,21 @@ void main() {
     if (code < 0.5 && hash(gl_FragCoord.xy + uTick * 0.37) < g * 0.35) col = sr.r > th ? BONE : NIGHT;
     float blk = step(0.92, hash(vec2(floor(gl_FragCoord.x / 24.0), floor(gl_FragCoord.y / 16.0) + floor(uTick * 3.0))));
     col = mix(col, NIGHT, blk * g * 0.5);
+  }
+  // иней на стекле кадра (канон, криосклеп «WD»): растёт от краёв к середине. Где лёг — бумага, а на ней иглы тушью, как
+  // гравёр рисует иней на окне: три направления через шестьдесят градусов (лёд шестигранный), зёрна разной ориентации,
+  // иглы рвутся на штрихи. У кромки оттиск ещё просвечивает сквозь иней точками; глубже иглы гуще
+  if (uFrost > 0.001) {
+    vec2 p = gl_FragCoord.xy, fv = (p / uRes) * 2.0 - 1.0;
+    float e = max(abs(fv.x), abs(fv.y));
+    float d = uFrost * 1.3 - (1.0 - e) * 1.7 - (0.7 * snz(p * 0.035 + 7.0) + 0.3 * snz(p * 0.16 + 3.0));
+    if (d > 0.0 && (d > 0.06 || hash(p * 0.71 + 9.0) < d / 0.06)) {
+      float sel = snz(p * 0.022 + 41.0);
+      vec2 dir = sel < 0.42 ? vec2(1.0, 0.0) : sel < 0.58 ? vec2(0.5, 0.866) : vec2(-0.5, 0.866);
+      float s = dot(p, vec2(-dir.y, dir.x)), along = dot(p, dir);
+      bool ink = abs(fract(s / 5.0) - 0.5) < 0.1 && hash(vec2(floor(s / 5.0), floor(along / 15.0) + 0.5)) < 0.25 + d;
+      col = ink ? NIGHT : BONE;
+    }
   }
   // виньетка: затемнение к краям кадра
   if (uVign > 0.0) {
@@ -74285,6 +74311,8 @@ System.register("proto3d/seam", ["src/content/world_weave"], function (exports_1
                 blocks: { blocks: 0.7 },
                 edge: { drift: 0.5 },
                 beyond: { drift: 0.95 },
+                // изнанка (план §5.1): подсобка — фотозерно (зерно комьями поверх синего шума)
+                photo: { grain: 0.85 },
             });
             exports_177("MEDIUM_KEYS", MEDIUM_KEYS = ['line', 'etch', 'dots', 'scan', 'blocks', 'drift', 'grain']);
             // кольцо → носитель: 0 — городок (вне времени), 1–9 — эпохи, 10 — кольцо огня, 11 — за огнём
@@ -74494,7 +74522,7 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison", "proto3d/sea
 });
 System.register("proto3d/under", ["proto3d/mesh", "src/content/underside", "src/world/underside", "src/world/useActions"], function (exports_179, context_179) {
     "use strict";
-    var mesh_js_13, underside_js_3, underside_js_4, useActions_js_9, T, U5, escY, U5_MEDIUM, EMBER, GREET, flareAt, KNOCK, TRAIN, WHISPER, U5_WHISPERS, half, U5_TEXT;
+    var mesh_js_13, underside_js_3, underside_js_4, useActions_js_9, T, U5, escY, U5_MEDIUM, EMBER, GREET, flareAt, KNOCK, TRAIN, WHISPER, U5_WHISPERS, half, U5_TEXT, PLACE_U5;
     var __moduleName = context_179 && context_179.id;
     // пол под ногами: высота или null — там не стоят (стена, балюстрада, пути, порода)
     function u5Floor(X, Z) {
@@ -74765,10 +74793,11 @@ System.register("proto3d/under", ["proto3d/mesh", "src/content/underside", "src/
         return m;
     }
     exports_179("buildTicket", buildTicket);
-    // уголёк у руки: язычок пламени свечой (тепло — сплошным); h — высота язычка
-    function buildEmber(m, h = 1) {
+    // уголёк у руки: язычок пламени свечой (тепло — сплошным); h — высота язычка; ash — в криосклепе огонёк становится пеплом
+    // (канон: «тёплых пятен ноль: огонёк странника становится пеплом, свет холодный и меньше»)
+    function buildEmber(m, h = 1, ash = false) {
         const prof = [[0, -0.6], [0.7, -0.2], [0.8, 0.5], [0.55, 1.4 * h], [0.25, 2.2 * h], [0, 2.9 * h]];
-        m.lathe(prof, 6, { tone: 0.9, code: mesh_js_13.C.CANDLE, id: 90 });
+        m.lathe(prof, 6, ash ? { tone: 0.7, code: mesh_js_13.C.BONE, id: 90 } : { tone: 0.9, code: mesh_js_13.C.CANDLE, id: 90 });
         return m;
     }
     exports_179("buildEmber", buildEmber);
@@ -74836,13 +74865,501 @@ System.register("proto3d/under", ["proto3d/mesh", "src/content/underside", "src/
                 pass: 'Что-то длинное прошло сзади и стихло. На скамье рядом лежит картонный билет.', // src/world/underside.js, ритуал метро
                 back: 'Обратных не выдаём. Обратно все и так доезжают.', // src/main.js, выход у колодца
             });
+            // ── место для движка изнанки (main.js): вход наверху, старт, пол, где стоит, мороз, вещи, формы, носитель, шёпоты ──
+            exports_179("PLACE_U5", PLACE_U5 = { key: 'u5', entrance: 'metro_sealed', start: U5.START, floor: u5Floor, area: u5Area, cold: () => 0, targets: u5Targets, build: buildU5, medium: () => U5_MEDIUM, whispers: a => U5_WHISPERS[a] || U5_WHISPERS.landing });
         }
     };
 });
-System.register("proto3d/undersound", [], function (exports_180, context_180) {
+System.register("proto3d/under7", ["proto3d/mesh", "src/content/underside", "src/world/underside", "src/world/useActions"], function (exports_180, context_180) {
+    "use strict";
+    var mesh_js_14, underside_js_5, underside_js_6, useActions_js_10, T, clamp, U7, driftY, STEAM, u7Medium, U7_WHISPERS, BREATH, FROST_R, frostTime, frostSpots, DUTY, capsuleLook, CIRCLE, circleStep, frostThin, STOVE_NEAR, STOVE_MEND, half, U7_TEXT, DUTY_SCALE, KETTLE, kettle, PUFF_LIFE, puffR, PLACE_U7;
+    var __moduleName = context_180 && context_180.id;
+    // пол под ногами: высота или null — там порода, стена, катушка, печка, капсула, трубы
+    function u7Floor(X, Z) {
+        const D = U7.DRIFT, V = U7.VEIN, K = U7.KAPT, W = U7.WD, H = U7.HEAT, F = U7.FLOOR;
+        if (X > D.x0 && X < D.x1 && Z > D.z0 + 2 && Z <= D.z1)
+            return driftY(Z);
+        if (X > V.x0 + 4 && X < V.x1 - 2 && Z > V.z0 + 4 && Z < V.z1 - 4)
+            return F;
+        if (X > K.x0 + 4 && X < K.x1 - 4 && Z >= V.z1 - 4 && Z < K.z1 - 4) {
+            if (Math.hypot(X - U7.REEL.x, Z - U7.REEL.z) < U7.REEL.r + 3)
+                return null;
+            const S = U7.STOVE;
+            if (X > S.x0 - 3 && X < S.x1 + 3 && Z > S.z0 - 3 && Z < S.z1 + 3)
+                return null;
+            return F;
+        }
+        if (X >= V.x1 - 2 && X <= W.x0 + 4 && Z > W.d0 + 2 && Z < W.d1 - 2)
+            return F; // проём двери
+        if (X > W.x0 + 2 && X < W.x1 - 4 && Z > W.z0 + 4 && Z < W.z1 - 4) {
+            const P = U7.CAPS;
+            if (X > P.x0 - 3 && X < P.x1 + 3 && Z > P.z0 - 3 && Z < P.z1 + 3)
+                return null;
+            return F;
+        }
+        if (X > H.pipes[0] + H.pr + 4 && X < H.pipes[1] - H.pr - 4 && Z >= V.z1 - 4 && Z < H.z1 - 4)
+            return F;
+        return null;
+    }
+    exports_180("u7Floor", u7Floor);
+    // где стоит: лаз, жила, каптёрка, криосклеп, теплотрасса
+    function u7Area(X, Z) {
+        if (Z <= U7.VEIN.z0 && X > U7.DRIFT.x0 - 4 && X < U7.DRIFT.x1 + 4)
+            return 'drift';
+        if (X >= U7.WD.x0)
+            return 'wd';
+        if (Z >= U7.VEIN.z1 - 4 && X > U7.KAPT.x0 && X < U7.KAPT.x1)
+            return 'kapt';
+        if (Z >= U7.VEIN.z1 - 4 && X > U7.HEAT.x0 && X < U7.HEAT.x1)
+            return 'heat';
+        return 'vein';
+    }
+    exports_180("u7Area", u7Area);
+    // мороз: 0 — тепло, 1 — криосклеп. Жила стынет от тёплого конца к каптёрке; в каптёрке и у труб тепло (канон: «инея нет,
+    // пара изо рта нет»); в лазе — снег под ногами и пар
+    function u7Cold(X, Z) {
+        const a = u7Area(X, Z);
+        if (a === 'kapt' || a === 'heat')
+            return 0;
+        if (a === 'wd')
+            return 1;
+        if (a === 'drift')
+            return 0.55;
+        return clamp(0.12 + 0.78 * X / 360, 0.06, 0.9);
+    }
+    exports_180("u7Cold", u7Cold);
+    function breathStep(B, dt, moving) {
+        B.t += dt;
+        if (B.t < (moving ? BREATH.WALK : BREATH.HOLD))
+            return false;
+        B.t = 0;
+        return true;
+    }
+    exports_180("breathStep", breathStep);
+    function frostStep(F, dt, { exhaled, away, cold }) {
+        if (away || (exhaled && cold >= STEAM))
+            return 'melt';
+        F.t += dt;
+        return F.t >= frostTime(F.text) ? 'kept' : null;
+    }
+    exports_180("frostStep", frostStep);
+    function dutyStep(D, dt, d, moving) {
+        D.t += dt;
+        if (D.st === 'sit') {
+            if (d < DUTY.NEAR && moving) {
+                D.st = 'up';
+                D.t = 0;
+            }
+            return null;
+        }
+        if (D.st === 'up') {
+            if (D.t >= DUTY.UP) {
+                D.st = D.poured ? 'wait' : 'pour';
+                D.t = 0;
+            }
+            return null;
+        }
+        if (D.st === 'pour') {
+            if (D.t >= DUTY.POUR) {
+                D.st = 'wait';
+                D.t = 0;
+                D.poured = true;
+                return 'poured';
+            }
+            return null;
+        }
+        if (d > DUTY.FAR) {
+            D.away += dt;
+            if (D.away > DUTY.AWAY) {
+                D.st = 'sit';
+                D.t = 0;
+                D.away = 0;
+            }
+        }
+        else
+            D.away = 0;
+        return null;
+    }
+    exports_180("dutyStep", dutyStep);
+    // разговор: строка описи, сохранённая в прошлый спуск, встречает странника здесь — одна за разговор, каждая раз (канон, нов.);
+    // сохранённая в этот же спуск до него ещё не дошла. Дальше — его смена и прочерк
+    function dutyTalk(kept, keptNow, met) {
+        const said = kept.find(s => !met.includes(s) && !keptNow.includes(s)) || null;
+        return { said, lines: [...(said ? [underside_js_6.metLine(said)] : []), underside_js_6.DUTY_SHIFT, underside_js_6.DUTY_LINE] };
+    }
+    exports_180("dutyTalk", dutyTalk);
+    // вещи для осмотра и дела (оси сцены)
+    function u7Targets() {
+        const F = U7.FLOOR, V = U7.VEIN;
+        return [
+            { id: 'u7_up', X: 0, Y: U7.TOP + 26, Z: U7.DRIFT.z0 + 2, r: 20, ...U7_TEXT.up, use: 'up', useLabel: '↑ наверх' },
+            { id: 'u7_top', X: 0, Y: U7.TOP + 4, Z: 26, r: 22, ...U7_TEXT.top, use: 'blow', useLabel: '☼ подуть на уголёк' },
+            { id: 'u_frost', X: 160, Y: F + 18, Z: V.z1 - 2, r: 40, ...U7_TEXT.frost },
+            { id: 'u_watchman', X: U7.STOOL.x, Y: F + 22, Z: U7.STOOL.z, r: 20, ...U7_TEXT.watchman, use: 'talk', useLabel: 'говорить' },
+            { id: 'u_duty_log', X: U7.REEL.x, Y: F + U7.REEL.h + 1, Z: U7.REEL.z, r: 14, ...U7_TEXT.log },
+            { id: 'u_vatnik', X: 446, Y: F + 20, Z: U7.KAPT.z1 - 2, r: 14, ...U7_TEXT.vatnik },
+            { id: 'u_frost_line', X: V.x1 - 2, Y: F + 34, Z: (U7.WD.d0 + U7.WD.d1) / 2, r: 24, ...U7_TEXT.frostLine, use: 'read', useLabel: '❄ дочитать, не выдохнув' },
+            { id: 'u_capsule', X: (U7.CAPS.x0 + U7.CAPS.x1) / 2, Y: F + 16, Z: (U7.CAPS.z0 + U7.CAPS.z1) / 2, r: 34, name: underside_js_5.UNDER_TEXT.u_capsule.name, look: underside_js_5.UNDER_TEXT.u_capsule.look, capsule: true },
+            { id: 'u_meter', X: U7.METER.x - 2, Y: F + U7.METER.y - 6, Z: U7.METER.z, r: 14, ...U7_TEXT.meter },
+        ];
+    }
+    exports_180("u7Targets", u7Targets);
+    // ── формы ──
+    // стена, пол, свод — одним номером на поверхность; иней — светлее к криосклепу (тон по морозу)
+    function buildU7(m) {
+        const F = U7.FLOOR, D = U7.DRIFT, V = U7.VEIN, K = U7.KAPT, W = U7.WD, H = U7.HEAT;
+        const wallX = (x, z0, z1, y0, y1, o) => m.quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], o);
+        const wallZ = (z, x0, x1, y0, y1, o) => m.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], o);
+        const floorQ = (x0, x1, z0, z1, y, o) => m.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], o);
+        const frostTone = c => 0.4 + 0.42 * c; // бетон в инее: белеет к морозу
+        // кабели на кронштейнах вдоль стены жилы (канон: «кабели на кронштейнах»)
+        const cablesX = (z, x0, x1, side) => {
+            for (const y of [14, 18, 22])
+                m.tube([[x0, F + y, z - side * 2], [x1, F + y, z - side * 2]], 0.9, 4, T(0.22, { id: 30 }));
+            for (let x = x0 + 10; x < x1; x += V.rib)
+                m.box(x - 0.6, F + 12, z - side * 4, x + 0.6, F + 24, z, T(0.3, { id: 31 }));
+        };
+        // ── лаз: под дном морозилки площадка, скобы вверх, иней стрелкой вниз; штрек вниз к жиле, по стенам кабели «прочего» ──
+        for (let z = D.z0; z < D.z1; z += 8) {
+            const za = z, zb = Math.min(z + 8, D.z1), ya = driftY(za), yb = driftY(zb), c = 0.55;
+            m.quad([-D.wall, ya, za], [D.wall, ya, za], [D.wall, yb, zb], [-D.wall, yb, zb], T(0.7, { id: 10 })); // снег под ногами
+            m.quad([-D.wall, ya + D.h, za], [D.wall, ya + D.h, za], [D.wall, yb + D.h, zb], [-D.wall, yb + D.h, zb], T(frostTone(c), { id: 11 }));
+            for (const s of [-1, 1])
+                m.quad([s * D.wall, ya, za], [s * D.wall, yb, zb], [s * D.wall, yb + D.h, zb], [s * D.wall, ya + D.h, za], T(frostTone(c), { id: 12 }));
+            for (const s of [-1, 1])
+                for (const dy of [8, 12])
+                    m.tube([[s * (D.wall - 1.5), ya + dy, za], [s * (D.wall - 1.5), yb + dy, zb]], 0.8, 4, T(0.22, { id: 13 }));
+        }
+        wallZ(D.z0, -D.wall, D.wall, U7.TOP, U7.TOP + D.h, T(frostTone(0.6), { id: 14 }));
+        floorQ(-10, 10, D.z0, D.z0 + 14, U7.TOP + D.h - 0.5, T(0.84, { id: 15 })); // дно морозилки над головой: эмаль в инее
+        for (let y = U7.TOP + 3; y < U7.TOP + D.h - 2; y += 5)
+            m.box(-4, y, D.z0, 4, y + 0.8, D.z0 + 2.2, T(0.36, { id: 16 })); // скобы
+        const arrow = [[-1.2, 22], [1.2, 22], [1.2, 12], [4, 12], [0, 6], [-4, 12], [-1.2, 12]]; // иней стрелкой вниз
+        m.poly(arrow.map(([x, y]) => [x + 8, U7.TOP + y, D.z0 + 0.3]), { tone: 0.95, code: mesh_js_14.C.BONE, id: 17 });
+        // ── жила: кабельный коллектор, свод, иней гуще к востоку; на южной стене — опись инеем ──
+        for (let x = V.x0; x < V.x1; x += 40) {
+            const xa = x, xb = Math.min(x + 40, V.x1), c = u7Cold((xa + xb) / 2, (V.z0 + V.z1) / 2), o = T(frostTone(c), { id: 20 });
+            floorQ(xa, xb, V.z0, V.z1, F, T(0.28 + 0.4 * c, { id: 21 }));
+            floorQ(xa, xb, V.z0, V.z1, F + V.h, o);
+            if (xb <= -D.wall || xa >= D.wall)
+                wallZ(V.z0, xa, xb, F, F + V.h, o);
+            else {
+                if (xa < -D.wall)
+                    wallZ(V.z0, xa, -D.wall, F, F + V.h, o);
+                if (xb > D.wall)
+                    wallZ(V.z0, D.wall, xb, F, F + V.h, o);
+                wallZ(V.z0, -D.wall, D.wall, F + D.h, F + V.h, o);
+            }
+            const opens = [[K.x0, K.x1], [H.x0, H.x1]];
+            let segs = [[xa, xb]];
+            for (const [a, b] of opens)
+                segs = segs.flatMap(([p, q]) => (q <= a || p >= b) ? [[p, q]] : [...(p < a ? [[p, a]] : []), ...(q > b ? [[b, q]] : [])]);
+            for (const [p, q] of segs)
+                wallZ(V.z1, p, q, F, F + V.h, o);
+            for (const [a, b] of opens)
+                if (xa < b && xb > a)
+                    wallZ(V.z1, Math.max(xa, a), Math.min(xb, b), F + (a === K.x0 ? K.h : H.h), F + V.h, o);
+        }
+        cablesX(V.z0, V.x0, V.x1, -1);
+        // западный конец — решётка (к крипте; не пройти); восточный — стена с проёмом криосклепа
+        wallX(V.x0, V.z0, V.z1, F, F + V.h, T(0.4, { id: 22 }));
+        for (let z = V.z0 + 4; z < V.z1; z += 5)
+            m.box(V.x0 + 1, F, z - 0.5, V.x0 + 2, F + V.h - 2, z + 0.5, T(0.2, { id: 23 }));
+        const eo = T(frostTone(0.95), { id: 24 });
+        wallX(V.x1, V.z0, W.d0, F, F + V.h, eo);
+        wallX(V.x1, W.d1, V.z1, F, F + V.h, eo);
+        wallX(V.x1, W.d0, W.d1, F + 30, F + V.h, eo);
+        // опись инеем: белые полосы ворса на стене там, где иней пишет строки; над дверью — чужая
+        for (const x of U7.FROST_X)
+            m.quad([x - 16, F + 17, V.z1 - 0.3], [x + 16, F + 17, V.z1 - 0.3], [x + 16, F + 21, V.z1 - 0.3], [x - 16, F + 21, V.z1 - 0.3], T(0.92, { id: 25 }));
+        m.quad([V.x1 - 0.3, F + 32, W.d0 - 6], [V.x1 - 0.3, F + 32, W.d1 + 6], [V.x1 - 0.3, F + 35, W.d1 + 6], [V.x1 - 0.3, F + 35, W.d0 - 6], T(0.95, { id: 26 }));
+        // ── каптёрка: ниша без инея; катушка вместо стола, журнал, стакан, табурет, буржуйка с чайником, труба в темноту;
+        // на дальней стене график дежурств на кнопках и ватник на гвозде ──
+        const ko = T(0.42, { id: 40 });
+        floorQ(K.x0, K.x1, V.z1, K.z1, F, T(0.3, { id: 41 }));
+        floorQ(K.x0, K.x1, V.z1, K.z1, F + K.h, ko);
+        wallX(K.x0, V.z1, K.z1, F, F + K.h, ko);
+        wallX(K.x1, V.z1, K.z1, F, F + K.h, ko);
+        wallZ(K.z1, K.x0, K.x1, F, F + K.h, ko);
+        cablesX(K.z1, K.x0, K.x1, 1);
+        const R = U7.REEL;
+        m.push().move(R.x, F, R.z);
+        m.lathe([[R.r, 0], [R.r, 1.6], [4, 1.6], [4, R.h - 1.6], [R.r, R.h - 1.6], [R.r, R.h]], 10, { tone: 0.46, code: 0, id: 42, cap: 'u' });
+        m.pop();
+        m.box(R.x - 6, F + R.h, R.z - 2, R.x + 2, F + R.h + 0.6, R.z + 4, T(0.16, { id: 43 })); // журнал: обложка
+        m.box(R.x - 5.6, F + R.h + 0.6, R.z - 1.6, R.x + 1.6, F + R.h + 0.9, R.z + 3.6, T(0.84, { id: 44 })); // страницы — одни прочерки
+        for (let k = 0; k < 4; k++)
+            m.box(R.x - 4.8, F + R.h + 0.95, R.z - 1 + k * 1.2, R.x - 2.4, F + R.h + 1.0, R.z - 0.7 + k * 1.2, T(0.18, { id: 45 }));
+        m.push().move(U7.GLASS.x, F + R.h, U7.GLASS.z);
+        m.lathe([[1.2, 0], [1.5, 3.4], [1.2, 3.4], [0.9, 0.4]], 8, { tone: 0.74, code: 0, id: 46 }); // гранёный стакан
+        m.pop();
+        m.box(U7.STOOL.x - 4, F, U7.STOOL.z - 4, U7.STOOL.x + 4, F + 9, U7.STOOL.z + 4, T(0.3, { id: 47 })); // табурет
+        const S = U7.STOVE;
+        for (const [x, z] of [[S.x0 + 1, S.z0 + 1], [S.x1 - 2, S.z0 + 1], [S.x0 + 1, S.z1 - 2], [S.x1 - 2, S.z1 - 2]])
+            m.box(x, F, z, x + 1, F + 4, z + 1, T(0.16, { id: 48 }));
+        m.box(S.x0, F + 4, S.z0, S.x1, F + S.y1, S.z1, T(0.2, { id: 49 })); // буржуйка
+        m.quad([S.x0 - 0.2, F + 7, S.z0 + 5], [S.x0 - 0.2, F + 7, S.z1 - 5], [S.x0 - 0.2, F + 13, S.z1 - 5], [S.x0 - 0.2, F + 13, S.z0 + 5], { tone: 0.9, code: mesh_js_14.C.CANDLE, id: 50 }); // жар в дверце
+        for (let k = 0; k < 4; k++)
+            m.box(S.x0 - 0.6, F + 7, S.z0 + 5.5 + k * 2.2, S.x0 - 0.2, F + 13, S.z0 + 6.2 + k * 2.2, T(0.14, { id: 51 })); // решётка дверцы
+        // чайник — живой: стоит на буржуйке, пока Дежурный не нальёт (buildDuty)
+        m.tube([[(S.x0 + S.x1) / 2 - 4, F + S.y1, (S.z0 + S.z1) / 2 + 3], [(S.x0 + S.x1) / 2 - 4, F + K.h + 40, (S.z0 + S.z1) / 2 + 3]], 1.6, 6, T(0.24, { id: 53 })); // труба уходит в темноту
+        for (let k = 0; k < 6; k++)
+            m.box(392 + (k % 3) * 7, F + 18 + Math.floor(k / 3) * 6, K.z1 - 0.6, 397 + (k % 3) * 7, F + 22 + Math.floor(k / 3) * 6, K.z1 - 0.3, T(0.84, { id: 54 })); // график на кнопках
+        m.box(445.6, F + 25, K.z1 - 1, 446.4, F + 26, K.z1, T(0.5, { id: 55 })); // гвоздь
+        m.push().move(446, F + 24.5, K.z1 - 1.6);
+        m.lathe([[1.4, -12], [5.2, -11], [5.4, -4], [4.4, 0]], 7, { tone: 0.2, code: 0, id: 56, sz: 0.4 }); // ватник на гвозде
+        m.pop();
+        // ── криосклеп «WD»: дверь, всё под инеем; капсула на постаменте, окошко на торце к двери, табличка; счётчик крутится ──
+        const wo = T(0.82, { id: 60 });
+        floorQ(W.x0, W.x1, W.z0, W.z1, F, T(0.72, { id: 61 }));
+        floorQ(W.x0, W.x1, W.z0, W.z1, F + W.h, wo);
+        wallX(W.x0, W.z0, W.d0, F, F + W.h, wo);
+        wallX(W.x0, W.d1, W.z1, F, F + W.h, wo);
+        wallX(W.x0, W.d0, W.d1, F + 30, F + W.h, wo);
+        wallX(W.x1, W.z0, W.z1, F, F + W.h, wo);
+        wallZ(W.z0, W.x0, W.x1, F, F + W.h, wo);
+        wallZ(W.z1, W.x0, W.x1, F, F + W.h, wo);
+        floorQ(V.x1, W.x0, W.d0, W.d1, F, T(0.6, { id: 62 }));
+        floorQ(V.x1, W.x0, W.d0, W.d1, F + 30, T(0.7, { id: 62 }));
+        wallZ(W.d0, V.x1, W.x0, F, F + 30, T(0.7, { id: 63 }));
+        wallZ(W.d1, V.x1, W.x0, F, F + 30, T(0.7, { id: 63 }));
+        m.box(W.x0 + 1, F, W.d1 + 1, W.x0 + 4, F + 29, W.d1 + 20, T(0.5, { id: 64 })); // гермодверь отведена к стене
+        const P = U7.CAPS;
+        m.box(P.x0 + 4, F, P.z0 + 4, P.x1 - 4, F + 6, P.z1 - 4, T(0.4, { id: 65 })); // постамент
+        m.box(P.x0, F + 6, P.z0, P.x1, F + P.y1, P.z1, T(0.86, { id: 66 })); // капсула под инеем
+        for (const z of [P.z0 + 8, P.z1 - 8])
+            m.box(P.x0 - 0.2, F + 6, z - 0.4, P.x1 + 0.2, F + P.y1 + 0.2, z + 0.4, T(0.5, { id: 67 }));
+        const N = U7.WIN;
+        m.quad([N.x - 0.1, F + N.y - N.h, N.z - N.w], [N.x - 0.1, F + N.y - N.h, N.z + N.w], [N.x - 0.1, F + N.y + N.h, N.z + N.w], [N.x - 0.1, F + N.y + N.h, N.z - N.w], { tone: 0.05, code: mesh_js_14.C.NIGHT, id: 68 }); // тёмное стекло
+        m.box(N.x - 0.6, F + N.y - 2, N.z + N.w + 2, N.x, F + N.y + 1, N.z + N.w + 7, T(0.28, { id: 69 })); // табличка «WD»
+        const M = U7.METER;
+        m.box(M.x - 2, F + M.y - 10, M.z - 5, M.x + 2, F + M.y + 2, M.z + 5, T(0.62, { id: 70 })); // счётчик
+        m.tube([[M.x, F + M.y + 2, M.z], [M.x, F + W.h, M.z]], 0.8, 4, T(0.3, { id: 71 }));
+        // ── теплотрасса (нов., без слов): две трубы в изоляции вдоль низкого хода; тепло, которое никто не выдавал ──
+        const ho = T(0.4, { id: 80 });
+        floorQ(H.x0, H.x1, V.z1, H.z1, F, T(0.3, { id: 81 }));
+        floorQ(H.x0, H.x1, V.z1, H.z1, F + H.h, ho);
+        wallX(H.x0, V.z1, H.z1, F, F + H.h, ho);
+        wallX(H.x1, V.z1, H.z1, F, F + H.h, ho);
+        wallZ(H.z1, H.x0, H.x1, F, F + H.h, ho);
+        for (const px of H.pipes) {
+            m.tube([[px, F + H.py, V.z1 - 6], [px, F + H.py, H.z1]], H.pr, 8, T(0.5, { id: 82 }));
+            for (let z = V.z1 + 4; z < H.z1; z += 20)
+                m.tube([[px, F + H.py, z], [px, F + H.py, z + 1.2]], H.pr + 0.4, 8, T(0.34, { id: 83 }));
+            for (let z = V.z1 + 14; z < H.z1; z += 40)
+                m.box(px - 2, F, z - 1, px + 2, F + H.py - H.pr + 0.5, z + 1, T(0.26, { id: 84 }));
+        }
+        // спящие на трубах — под пальто, с головой; кот на трубе — калачиком (неподвижны, дышат еле заметно — не нужно)
+        for (const s of U7.SLEEPERS) {
+            const y = F + H.py + H.pr - 1;
+            m.push().move(s.x, y, s.z).rotX(Math.PI / 2);
+            m.lathe([[0, -12], [3.6, -10], [4.6, -2], [4.2, 6], [2.6, 11], [0, 12]], 8, { tone: 0.22, code: 0, id: 85, sz: 0.7 });
+            m.pop();
+            m.push().move(s.x, y + 2.2, s.z - 14);
+            m.lathe([[0, -2.4], [2.4, -1.4], [2.6, 0.6], [1.8, 2.2], [0, 2.6]], 7, { tone: 0.3, code: 0, id: 86 });
+            m.pop();
+        }
+        const ct = U7.CAT, cy = F + H.py + H.pr - 0.6;
+        m.push().move(ct.x, cy, ct.z);
+        m.lathe([[0, 0], [2.6, 0.4], [2.9, 1.4], [2.2, 2.4], [0, 2.8]], 9, { tone: 0.2, code: 0, id: 87, sz: 0.8 }); // калачик
+        m.pop();
+        m.push().move(ct.x + 1.6, cy + 2.2, ct.z - 1.6);
+        m.lathe([[0, -1], [1.3, -0.6], [1.3, 0.4], [0, 1]], 7, { tone: 0.2, code: 0, id: 87 }); // голова на лапах
+        m.tri([0.6, 0.6, -0.4], [1.2, 0.6, 0.4], [1.0, 1.8, 0], { tone: 0.2, code: 0, id: 87 });
+        m.tri([-0.6, 0.6, -0.4], [-1.2, 0.6, 0.4], [-1.0, 1.8, 0], { tone: 0.2, code: 0, id: 87 });
+        m.pop();
+        m.tube([[ct.x - 2.4, cy + 0.6, ct.z + 1], [ct.x - 1, cy + 0.6, ct.z + 3], [ct.x + 1.6, cy + 0.5, ct.z + 2.6]], 0.55, 4, T(0.2, { id: 87 })); // хвост обёрнут
+        return m;
+    }
+    exports_180("buildU7", buildU7);
+    function buildDuty(m, k = 0, pour = 0, tk = 0, hold = false) {
+        const CL = T(0.15), CL2 = T(0.19), F = U7.FLOOR, S = U7.STOOL, O = U7.STOVE, G = U7.GLASS;
+        const sit = 1 - k, breath = Math.sin(tk * 0.02) * 0.3;
+        const aSit = Math.atan2((O.x0 + O.x1) / 2 - S.x, (O.z0 + O.z1) / 2 - S.z), aStand = Math.atan2(G.x - S.x, G.z - S.z);
+        const yaw = aSit + (aStand - aSit) * k, step = 3 * k;
+        if (!hold) {
+            m.push().move((O.x0 + O.x1) / 2 + 3, F + O.y1, (O.z0 + O.z1) / 2 - 2);
+            kettle(m);
+            m.pop();
+        } // чайник на буржуйке
+        m.push().move(S.x + Math.sin(aStand) * step, F, S.z + Math.cos(aStand) * step).rotY(yaw).scale(DUTY_SCALE); // лицом к печке; встал — к катушке, к стакану
+        // плащ: сидит — ниспадает с табурета; стоит — до земли
+        m.lathe(sit > 0.5 ? [[8.6, 0.3], [8, 4], [6.6, 9.4], [6.2, 12]] : [[7.6, 0.3], [7, 8], [6, 16], [5.8, 20]], 9, { ...CL, sz: 0.74, cap: 'u', inks: q => (q % 3 ? CL : CL2) });
+        const top = sit > 0.5 ? 12 : 20;
+        m.push().move(0, top - 1 + breath, 0.6).rotX(0.15 * sit + 0.12 * pour);
+        m.lathe([[6.4, 0], [5.8, 5.4], [4.8, 10.4], [3.8, 11.6]], 9, { ...CL, sz: 0.72, cap: 'u', inks: q => (q % 3 ? CL : CL2) });
+        // капюшон, лица нет
+        m.lathe([[6.0, 9.6], [6.2, 11.2], [5.2, 12.6], [5.2, 15.6], [4.4, 18.4], [2.4, 20], [0, 20.4]], 9, { smooth: true, sz: 0.92, ...CL });
+        const fid = m.id();
+        m.poly(Array.from({ length: 10 }, (_, q) => { const a = q / 10 * Math.PI * 2; return [Math.cos(a) * 3.1, 15 + Math.sin(a) * 2.9, 4.9]; }), { tone: 0.02, code: mesh_js_14.C.NIGHT, id: fid });
+        m.pop();
+        // руки: сидит — к теплу печки; стоит — опущены; наливает — правая с чайником над стаканом (днище — над краем стакана,
+        // носик — над стаканом)
+        const sh = top + 8;
+        if (k < 0.5)
+            for (const sx of [-1, 1])
+                m.tube([[sx * 4.6, sh, 2], [sx * 3, sh - 4, 7], [sx * 1.6, sh - 5, 10.4]], u => 1.4 - 0.3 * u, 5, CL);
+        else {
+            m.tube([[-4.6, sh, 2], [-5.4, sh - 6, 3.4], [-5, sh - 10, 4]], u => 1.4 - 0.3 * u, 5, CL);
+            if (!hold)
+                m.tube([[4.6, sh, 2], [5.4, sh - 6, 3.4], [5, sh - 10, 4]], u => 1.4 - 0.3 * u, 5, CL);
+            else {
+                const px = 2.2, pz = 12 + 2 * pour, py = sh + 1 + 2.5 * pour; // наклоняя, приподнимает: днище не задевает стакан
+                m.tube([[4.6, sh, 2], [4.4, sh - 1, 7], [px, py, pz]], u => 1.4 - 0.3 * u, 5, CL);
+                m.push().move(px, py - 6.8, pz).rotX(0.7 * pour).rotY(-Math.PI / 2);
+                kettle(m);
+                m.pop();
+            }
+        }
+        m.pop();
+        return m;
+    }
+    exports_180("buildDuty", buildDuty);
+    function buildPuff(m, x, y, z, a, size = 1) {
+        const r = puffR(a, size), y0 = y + 1.6 * a * size;
+        if (r < 0.05)
+            return m;
+        const o = { tone: 0.9, code: mesh_js_14.C.LIT, id: 91, smooth: true }; // пар — кость, сплошь: штрих по свету его съедал на светлом полу
+        const lump = (dx, dy, dz, k) => { const q = r * k; m.push().move(x + dx * r, y0 + dy * r, z + dz * r); m.lathe([[0, -q], [q * 0.8, -q * 0.5], [q, 0], [q * 0.8, q * 0.5], [0, q]], 7, o); m.pop(); };
+        lump(0, 0, 0, 0.9);
+        for (let k = 0; k < 3; k++) {
+            const t = 0.6 + k * 2.094;
+            lump(0.72 * Math.cos(t), 0.18 + 0.12 * k, 0.72 * Math.sin(t), 0.66 - 0.05 * k);
+        } // клубы по кругу — облачко с любой стороны, не камешек
+        return m;
+    }
+    exports_180("buildPuff", buildPuff);
+    // выдох виден перед собой, чуть ниже глаз: облачко идёт со взглядом (иначе идущий входит в собственный пар) — место в осях сцены
+    function breathPuffAt(X, eyeY, Z, yaw, a) {
+        const d = 8 + 2 * a, sn = Math.sin(yaw), cs = Math.cos(yaw);
+        return [X - sn * d, eyeY - 4.2 + 1.2 * a, Z + cs * d];
+    }
+    exports_180("breathPuffAt", breathPuffAt);
+    // счётчик крутится: диск в окошке
+    function buildMeterDisc(m, ang) {
+        const M = U7.METER, F = U7.FLOOR;
+        m.push().move(M.x - 2.2, F + M.y - 4, M.z).rotZ(Math.PI / 2).rotY(ang);
+        m.lathe([[3.4, -0.2], [3.4, 0.2]], 12, { tone: 0.3, code: 0, id: 92, cap: 'ud' });
+        m.box(-0.3, 0.25, -3.2, 0.3, 0.4, -1.2, { tone: 0.84, code: mesh_js_14.C.BONE, id: 93 }); // метка на диске
+        m.pop();
+        return m;
+    }
+    exports_180("buildMeterDisc", buildMeterDisc);
+    // иней на окошке саркофага: c — протаявший круг (0…1), thin — сколько инея лежит (тоньше с каждым визитом)
+    function buildWindowFrost(m, c, thin) {
+        const N = U7.WIN, F = U7.FLOOR, cx = N.z, cy = F + N.y, r = c * Math.min(N.w, N.h) * 0.8, x = N.x - 0.25;
+        const edge = (a) => { const dx = Math.cos(a), dy = Math.sin(a), s = Math.min(N.w / Math.max(1e-6, Math.abs(dx)), N.h / Math.max(1e-6, Math.abs(dy))); return [cx + dx * s, cy + dy * s]; };
+        const o = { tone: thin, code: 0, id: 94 };
+        // углы рамки — среди лучей: иначе каждый клин срезает угол, и в инее по углам видно тёмное стекло
+        const ac = Math.atan2(N.h, N.w), T2 = Math.PI * 2;
+        const as = [...Array.from({ length: 16 }, (_, k) => k / 16 * T2), ac, Math.PI - ac, Math.PI + ac, T2 - ac].sort((p, q) => p - q);
+        as.push(as[0] + T2);
+        for (let k = 0; k + 1 < as.length; k++) {
+            const a0 = as[k], a1 = as[k + 1];
+            if (a1 - a0 < 1e-6)
+                continue;
+            const i0 = [cx + Math.cos(a0) * r, cy + Math.sin(a0) * r], i1 = [cx + Math.cos(a1) * r, cy + Math.sin(a1) * r], e0 = edge(a0), e1 = edge(a1);
+            m.quad([x, i0[1], i0[0]], [x, i1[1], i1[0]], [x, e1[1], e1[0]], [x, e0[1], e0[0]], o);
+        }
+        return m;
+    }
+    exports_180("buildWindowFrost", buildWindowFrost);
+    return {
+        setters: [
+            function (mesh_js_14_1) {
+                mesh_js_14 = mesh_js_14_1;
+            },
+            function (underside_js_5_1) {
+                underside_js_5 = underside_js_5_1;
+            },
+            function (underside_js_6_1) {
+                underside_js_6 = underside_js_6_1;
+            },
+            function (useActions_js_10_1) {
+                useActions_js_10 = useActions_js_10_1;
+            }
+        ],
+        execute: function () {
+            T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
+            clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+            // ── план (единицы сцены: странник — 24 ростом) ──
+            exports_180("U7", U7 = {
+                TOP: 66, FLOOR: 6,
+                DRIFT: { x0: -12, x1: 12, z0: -8, z1: 156, wall: 16, h: 30, flat: 10, foot: 150 }, // лаз: под дном морозилки — площадка, потом штрек вниз
+                VEIN: { x0: -300, x1: 496, z0: 150, z1: 190, h: 34, rib: 40 }, // жила: кабельный коллектор, тёплый конец — запад
+                KAPT: { x0: 380, x1: 460, z0: 190, z1: 250, h: 30 }, // каптёрка: ниша с юга у самой двери криосклепа
+                WD: { x0: 500, x1: 640, z0: 130, z1: 230, h: 40, d0: 160, d1: 180 }, // криосклеп «WD»: тупик; d0…d1 — проём двери
+                HEAT: { x0: -280, x1: -204, z0: 190, z1: 400, h: 26, pipes: [-268, -216], py: 10, pr: 6 }, // теплотрасса (нов.)
+                FROST_X: [40, 120, 200, 280], // строки описи по южной стене жилы (канон: четыре, от тёплого конца)
+                STOVE: { x0: 432, x1: 450, z0: 226, z1: 244, y1: 20 },
+                REEL: { x: 402, z: 214, r: 10, h: 12 },
+                STOOL: { x: 422, z: 224 },
+                GLASS: { x: 409, z: 217 }, // на краю катушки, к табурету
+                CAPS: { x0: 540, x1: 600, z0: 165, z1: 195, y1: 26 },
+                WIN: { x: 539.7, z: 180, y: 18, w: 7, h: 5 }, // окошко саркофага — на торце к двери
+                METER: { x: 638, z: 160, y: 28 },
+                CAT: { x: -216, z: 300 },
+                SLEEPERS: [{ x: -268, z: 250 }, { x: -216, z: 340 }],
+                START: { x: 0, z: 2, yaw: 0, pitch: -6 },
+            });
+            driftY = z => U7.TOP - (U7.TOP - U7.FLOOR) * clamp((z - U7.DRIFT.flat) / (U7.DRIFT.foot - U7.DRIFT.flat), 0, 1);
+            exports_180("STEAM", STEAM = 0.3); // холоднее — выдох виден паром
+            // носитель пласта: подсобка — фотозерно; криосклеп — уже дно: гравюра и офорт (план §5.1)
+            exports_180("u7Medium", u7Medium = area => (area === 'wd' ? 'etching' : 'photo'));
+            // шёпоты: лаз — свои (канон), жила и каптёрка — жилы; в криосклепе шёпотов нет (канон); у труб — тишина (нов., без слов)
+            exports_180("U7_WHISPERS", U7_WHISPERS = { drift: underside_js_6.MURMURS.u7n, vein: underside_js_6.MURMURS.vein, kapt: underside_js_6.MURMURS.vein, wd: null, heat: null });
+            // ── дыхание на холоде считает изнанка (канон): идёшь — выдох раз в полторы секунды (80 шагов), стоишь — задержано до пяти
+            // (300 шагов). B: { t } — с последнего выдоха; true — выдох сейчас ──
+            exports_180("BREATH", BREATH = { WALK: 80 / 60, HOLD: 300 / 60 });
+            // ── опись инеем (канон): подошёл к строке — иней пишет её тем же пером, что шёпоты; увидев строку, вдыхаешь. Дочитал до конца,
+            // не выдохнув, — строка сохранена (в опись криосклепа, навсегда). Выдохнул на холоде или ушёл — тает, недописанной; за спуск
+            // больше не пишется. В тёплом начале жилы пара нет — там теряешь, только если уходишь ──
+            exports_180("FROST_R", FROST_R = 46);
+            exports_180("frostTime", frostTime = text => (Array.from(text).length * 9 + 30) / 60); // перо инея пишет строку столько (канон: readTime)
+            // строки описи на стене жилы и чужая — над дверью криосклепа (стоит всегда)
+            exports_180("frostSpots", frostSpots = () => underside_js_6.FROST.map((f, i) => ({ i, text: f.text, X: U7.FROST_X[i], Z: U7.VEIN.z1 - 2 })));
+            // ── Дежурный криосклепа (канон): сидит у печки, руки к теплу; на шаги ближе девяноста точек встаёт без удивления, через
+            // полсекунды наливает кипяток в гранёный стакан — раз за спуск, над стаканом три минуты пар; ушёл надолго — сел обратно.
+            // D: { st: sit | up | pour | wait, t, poured, away }; отдаёт 'poured', когда налил ──
+            exports_180("DUTY", DUTY = { NEAR: 90, UP: 0.6, POUR: 80 / 60, FAR: 150, AWAY: 10, STEAM: 180 });
+            // капсула: в осмотре — опись криосклепа (канон)
+            exports_180("capsuleLook", capsuleLook = kept => underside_js_5.UNDER_TEXT.u_capsule.look + (kept.length ? '\n\nВ описи криосклепа: ' + kept.map(s => '«' + s + '»').join(', ') + '. Хранение бессрочное.' : ''));
+            // ── круг на инее (CONTENT_POOL): наклонился к окошку саркофага и постоял — дыхание протапливает в инее маленький круг; на
+            // секунды видно тёмное стекло — и больше ничего. Зарастает; иней в этом месте ложится тоньше с каждым визитом, дотаять до
+            // конца ему не дадут счета ──
+            exports_180("CIRCLE", CIRCLE = { NEAR: 24, GROW: 3, SHRINK: 8 });
+            exports_180("circleStep", circleStep = (c, dt, breathing) => clamp(c + (breathing ? dt / CIRCLE.GROW : -dt / CIRCLE.SHRINK), 0, 1));
+            exports_180("frostThin", frostThin = visits => Math.max(0.42, 0.86 - 0.05 * visits));
+            // у печки уголёк отходит — с самого тусклого до полного за двенадцать секунд (канон); в криосклепе тускнеет вдвое быстрее
+            exports_180("STOVE_NEAR", STOVE_NEAR = 80), exports_180("STOVE_MEND", STOVE_MEND = 12);
+            // ── слова — канон дословно ──
+            half = (s, i) => String(s).split('\n\n')[i] || String(s);
+            exports_180("U7_TEXT", U7_TEXT = {
+                freezer: useActions_js_10.useTexts.freezer_down, // сцена у морозилки
+                up: underside_js_5.UNDER_TEXT.u_up_freezer, // дно морозилки над головой
+                top: { name: 'Скобы', look: half(useActions_js_10.useTexts.freezer_down.text, 1) }, // «Дно отходит, как вторая крышка: под ним скобы вниз, в иней…»
+                frost: underside_js_5.UNDER_TEXT.u_frost, frostLine: underside_js_5.UNDER_TEXT.u_frost_line, watchman: underside_js_5.UNDER_TEXT.u_watchman, log: underside_js_5.UNDER_TEXT.u_duty_log,
+                vatnik: underside_js_5.UNDER_TEXT.u_vatnik, meter: underside_js_5.UNDER_TEXT.u_meter,
+                kept: underside_js_6.FROST_LINE, foreign: underside_js_6.FROST_FOREIGN, pour: underside_js_6.DUTY_POUR, silence: underside_js_6.WD_SILENCE, dutyName: 'Дежурный криосклепа',
+            });
+            // ── живое: Дежурный (сидит у печки — встаёт — наливает), пар над стаканом, выдох паром, счётчик крутится, окошко в инее ──
+            // k — поза: 0 сидит, 1 стоит; pour — 0…1 наливает; hold — чайник у него в руке (иначе стоит на буржуйке). Крой — как у Старца
+            // (в труппе его играет Старец): плащ, капюшон, лица нет — тьма. Ростом — с человека: стоя чуть выше странника
+            exports_180("DUTY_SCALE", DUTY_SCALE = 0.7);
+            KETTLE = [[3, 0], [3.4, 2.4], [2.6, 4.6], [1.0, 5.6], [0, 5.8]];
+            kettle = m => { m.lathe(KETTLE, 8, { tone: 0.34, code: 0, id: 52 }); m.tube([[2.8, 3, 0], [5.4, 5, 0]], 0.4, 3, T(0.3, { id: 52 })); }; // носик — по +X
+            // клубок пара: растёт, поднимаясь, и тает — светлым, не темнея (выдох на морозе, кипяток в стакане); a — 0…1 от рождения до таяния
+            exports_180("PUFF_LIFE", PUFF_LIFE = 1.1); // секунд; на ходу выдох раз в 1,33 с — между клубами просвет
+            exports_180("puffR", puffR = (a, size = 1) => size * 0.95 * Math.pow(Math.sin(Math.PI * clamp(a, 0, 1)), 0.7));
+            // ── место для движка изнанки (main.js): вход наверху, старт, пол, где стоит, мороз, вещи, формы, носитель, шёпоты ──
+            exports_180("PLACE_U7", PLACE_U7 = { key: 'u7', entrance: 'park_freezer', start: U7.START, floor: u7Floor, area: u7Area, cold: u7Cold, targets: u7Targets, build: buildU7, medium: u7Medium, whispers: a => U7_WHISPERS[a] || null });
+        }
+    };
+});
+System.register("proto3d/undersound", [], function (exports_181, context_181) {
     "use strict";
     var ctx, out, room, noiseBuf, train, AMB_KEY, vol, noise, filt;
-    var __moduleName = context_180 && context_180.id;
+    var __moduleName = context_181 && context_181.id;
     function ensure() {
         if (ctx) {
             if (ctx.state === 'suspended')
@@ -74894,8 +75411,8 @@ System.register("proto3d/undersound", [], function (exports_180, context_180) {
         o.start(t0);
         o.stop(t0 + len + 0.05);
     }
-    // гул и сквозняк — пока странник внизу
-    function roomOn(on) {
+    // гул и сквозняк — пока странник внизу; в холодной жиле (u7) — гул кабельного коллектора: трансформатор, 50 и 100 герц
+    function roomOn(on, kind = 'u5') {
         if (!on) {
             if (!room || !ctx)
                 return;
@@ -74920,7 +75437,7 @@ System.register("proto3d/undersound", [], function (exports_180, context_180) {
         env(g, t, [[2.5, 0.5]]);
         g.connect(out);
         const nodes = [];
-        for (const [f, lv] of [[41, 0.05], [41.7, 0.04], [82.5, 0.012]]) {
+        for (const [f, lv] of (kind === 'u7' ? [[50, 0.045], [100, 0.03], [150.6, 0.008]] : [[41, 0.05], [41.7, 0.04], [82.5, 0.012]])) {
             const o = ctx.createOscillator();
             o.frequency.value = f;
             const og = ctx.createGain();
@@ -74945,19 +75462,19 @@ System.register("proto3d/undersound", [], function (exports_180, context_180) {
         nodes.push(n, lfo);
         room = { g, nodes };
     }
-    exports_180("roomOn", roomOn);
+    exports_181("roomOn", roomOn);
     // капля где-то в темноте
     function drip() { if (!ensure())
         return; const f = 700 + Math.random() * 500; tone(f, f * 0.6, 0.16, 0.05); tone(f * 0.7, f * 0.45, 0.22, 0.02, 0.35 + Math.random() * 0.3); }
-    exports_180("drip", drip);
+    exports_181("drip", drip);
     // под ленту: шорох старой бумаги
     function tape() { if (!ensure())
         return; burst('highpass', 2400, 0.7, [[0.04, 0.12], [0.25, 0.05], [0.6, 0]]); burst('bandpass', 1300, 2, [[0.3, 0], [0.34, 0.06], [0.7, 0]]); }
-    exports_180("tape", tape);
+    exports_181("tape", tape);
     // подул на уголёк: короткий мягкий выдох
     function exhale() { if (!ensure())
         return; burst('bandpass', 900, 0.6, [[0.06, 0.16], [0.45, 0.05], [0.7, 0]]); }
-    exports_180("exhale", exhale);
+    exports_181("exhale", exhale);
     // из глубины — долгий втягивающий вдох (канон)
     function inhale() {
         if (!ensure())
@@ -74966,7 +75483,7 @@ System.register("proto3d/undersound", [], function (exports_180, context_180) {
         b.b.frequency.setValueAtTime(220, b.t0);
         b.b.frequency.linearRampToValueAtTime(700, b.t0 + 2.6);
     }
-    exports_180("inhale", inhale);
+    exports_181("inhale", inhale);
     // стук по стене: удар и эхо (дальняя стена отвечает позже ближней)
     function knock() {
         if (!ensure())
@@ -74975,14 +75492,14 @@ System.register("proto3d/undersound", [], function (exports_180, context_180) {
         burst('bandpass', 1800, 1.5, [[0.004, 0.22], [0.05, 0]]);
         [[0.13, 0.11], [0.31, 0.07], [0.55, 0.045], [0.86, 0.025]].forEach(([at, lv]) => { tone(150, 70, 0.14, lv, at); burst('bandpass', 1500, 1.5, [[0.004, lv * 0.5], [0.05, 0]], at); });
     }
-    exports_180("knock", knock);
+    exports_181("knock", knock);
     // иногда из темноты стучат в ответ: два глухих удара издалека
     function answer() { if (!ensure())
         return; for (const at of [0, 0.32]) {
         tone(120, 55, 0.2, 0.08, at);
         burst('lowpass', 500, 0.7, [[0.006, 0.05], [0.12, 0]], at);
     } }
-    exports_180("answer", answer);
+    exports_181("answer", answer);
     // поезд за спиной: гул из тоннеля растёт, стыки рельсов, проходит сзади (слева направо) и стихает; take — забирает: гул не уходит
     function trainCome(take = false, len = 4) {
         if (!ensure())
@@ -75008,7 +75525,7 @@ System.register("proto3d/undersound", [], function (exports_180, context_180) {
         train = { n, g, end: t0 + len + (take ? 3 : 1.2) };
         n.stop(train.end + 0.1);
     }
-    exports_180("trainCome", trainCome);
+    exports_181("trainCome", trainCome);
     // шевельнулся — поезда не было: гул обрывается тишиной
     function trainStop(sec = 0.6) {
         if (!train || !ctx)
@@ -75024,7 +75541,29 @@ System.register("proto3d/undersound", [], function (exports_180, context_180) {
         }
         catch (e) { /* уже стоит */ }
     }
-    exports_180("trainStop", trainStop);
+    exports_181("trainStop", trainStop);
+    // ── холод (U7) ──
+    // выдох на морозе: короткий мягкий шум, громче к холоду
+    function breathOut(cold = 0.5) { if (!ensure())
+        return; burst('bandpass', 700, 0.5, [[0.08, 0.05 + 0.05 * cold], [0.5, 0.02], [0.75, 0]]); }
+    exports_181("breathOut", breathOut);
+    // иней пишет строку: тонкий сухой шорох, как ногтём по стеклу
+    function frostPen() { if (!ensure())
+        return; burst('highpass', 5200, 1.2, [[0.3, 0.03], [1.6, 0.02], [2.4, 0]]); }
+    exports_181("frostPen", frostPen);
+    // кипяток в гранёный стакан: журчание
+    function pour() { if (!ensure())
+        return; const b = burst('bandpass', 1100, 4, [[0.1, 0.06], [1.1, 0.05], [1.4, 0]]); b.b.frequency.linearRampToValueAtTime(1700, b.t0 + 1.3); }
+    exports_181("pour", pour);
+    // печка трещит — слышно рядом (level 0…1 — ближе громче)
+    function crackle(level = 1) { if (!ensure())
+        return; burst('bandpass', 1600 + Math.random() * 1600, 2, [[0.004, 0.08 * level], [0.04, 0]]); if (Math.random() < 0.4)
+        burst('bandpass', 900, 1.5, [[0.006, 0.05 * level], [0.07, 0]], 0.05 + Math.random() * 0.1); }
+    exports_181("crackle", crackle);
+    // в криосклепе слышно уголёк: тикает дважды в секунду, тише вместе с ним (канон)
+    function tick(level = 1) { if (!ensure())
+        return; tone(2400, 2000, 0.03, 0.035 * Math.max(0.2, level)); }
+    exports_181("tick", tick);
     return {
         setters: [],
         execute: function () {
@@ -75059,10 +75598,10 @@ System.register("proto3d/undersound", [], function (exports_180, context_180) {
         }
     };
 });
-System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/world/disc", "src/sprites/locations/canon", "src/content/potemkin", "src/render/breath", "proto3d/shell", "proto3d/seam", "proto3d/under", "proto3d/undersound"], function (exports_181, context_181) {
+System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/world/disc", "src/sprites/locations/canon", "src/content/potemkin", "src/render/breath", "proto3d/shell", "proto3d/seam", "proto3d/under", "proto3d/under7", "proto3d/undersound"], function (exports_182, context_182) {
     "use strict";
-    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_14, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, disc_js_48, canon_js_4, potemkin_js_4, breath_js_7, shell_js_1, seam_js_2, under_js_1, USND, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, curZone, seam, lastF, medBuf, MED_Q, SEAM_Q, UND, UNDER_Q, UND_KEY, pocket, savePocket, seenScenes, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, potFakes, potReveal, potStill, revealBuf, figMesh, floors, pix, keys, stick, lookTouch, lookLines, lookLine, capTimer, ACT, lightBuf, lightK, EMPTY, dustBuf, HOOKS, dbgOn;
-    var __moduleName = context_181 && context_181.id;
+    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_15, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, disc_js_48, canon_js_4, potemkin_js_4, breath_js_7, shell_js_1, seam_js_2, under_js_1, under7_js_1, USND, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, curZone, seam, lastF, medBuf, MED_Q, SEAM_Q, UND, UNDER_Q, UND_KEY, pocket, savePocket, seenScenes, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, potFakes, potReveal, potStill, revealBuf, figMesh, floors, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, pix, keys, stick, lookTouch, lookLines, lookLine, capTimer, ACT, lightBuf, lightK, EMPTY, dustBuf, HOOKS, dbgOn;
+    var __moduleName = context_182 && context_182.id;
     // зона мира: кольцо (0 — городок, 1–9 — эпохи, 10+ — за огнём) и сторона (south, north, east, west, plain)
     function sideOf(x, y) {
         if (x > disc_js_48.TOWN.x1 && y < disc_js_48.TOWN.y0) {
@@ -75122,9 +75661,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
     }
     function footY(x, y) {
         if (UND) {
-            const v = under_js_1.u5Floor(x - CX, (y - CY) * terrain_js_2.ZS);
-            return v !== null ? v : (under_js_1.u5Floor(S.x - CX, (S.y - CY) * terrain_js_2.ZS) ?? 0);
-        } // изнанка: пол станции; мимо пола — тот, где стоит
+            const v = UND.P.floor(x - CX, (y - CY) * terrain_js_2.ZS);
+            return v !== null ? v : (UND.P.floor(S.x - CX, (S.y - CY) * terrain_js_2.ZS) ?? 0);
+        } // изнанка: пол места; мимо пола — тот, где стоит
         if (!S.vol)
             return groundY(x, y);
         for (const F of floors)
@@ -75138,7 +75677,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
     // стоит ли точка карты внутри упора (стена, ствол, фигура) — для выбора места, где встать
     function blockedAt(x, y, pad = 5) {
         if (UND)
-            return under_js_1.u5Floor(x - CX, (y - CY) * terrain_js_2.ZS) === null;
+            return UND.P.floor(x - CX, (y - CY) * terrain_js_2.ZS) === null;
         if (W.isBlocked(x - 6, y - 23, solidLocs, null))
             return true;
         for (const b of blockers) {
@@ -75316,7 +75855,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         }
         const byId = id => cards.find(c => c.thing.id === id);
         // ── объёмы: что есть в этом месте, собирается; его карточка в объёмном виде прячется ──
-        const hidden = new Set(), statics = new mesh_js_14.Mesh();
+        const hidden = new Set(), statics = new mesh_js_15.Mesh();
         const at = (gx, gy) => [gx - CX, groundY(gx, gy), (gy - CY) * terrain_js_2.ZS];
         const place = (gx, gy, fn, k = 1) => { const p = at(gx, gy); statics.push().move(p[0], p[1], p[2]); if (k !== 1)
             statics.scale(k); fn(statics, p); statics.pop(); };
@@ -75339,7 +75878,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             place(fcx, fcy, m => models_js_11.fireStatic(m, g));
             hidden.add(cf);
             blockers.push({ x: fcx, y: fcy, r: 20 });
-            live = { fire: base, core: new mesh_js_14.Mesh(), hull: new mesh_js_14.Mesh(), wm: new mesh_js_14.Mesh(), w: null, sim: models_js_11.makeWSim(), mem: {} };
+            live = { fire: base, core: new mesh_js_15.Mesh(), hull: new mesh_js_15.Mesh(), wm: new mesh_js_15.Mesh(), w: null, sim: models_js_11.makeWSim(), mem: {} };
             live.light = { X: base[0], Y: base[1] + 9, Z: base[2], r: 215, k: 1.25, warm: true, breath: 0.26, ph: 0, flicker: 0.1, fire: true };
             lights.push(live.light);
             const lg = loc('firelog'), lc = byId('firelog');
@@ -75559,7 +76098,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         }
         // деревья — формами по породам игры (trees.js): ближние подробно, дальний круг — проще и без мелочи
         {
-            const tm = new mesh_js_14.Mesh(), nb = [L0.x0 - 200, L0.y0 - 300, L0.x1 + 200, L0.y1 + 200];
+            const tm = new mesh_js_15.Mesh(), nb = [L0.x0 - 200, L0.y0 - 300, L0.x1 + 200, L0.y1 + 200];
             let nNear = 0, nFar = 0;
             const TOWN_SP = new Set(['palm', 'bamboo', 'dead', 'stump']);
             const hx = WHL.x + WHL.w / 2, hy = WHL.y + WHL.h / 2, HOUSE_VIEW = 400;
@@ -75932,18 +76471,15 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         potStill = 0;
         // спуск — дело у места (канон: «спуск — пасхалка, не кнопка»): у заклеенного входа метро — «под ленту»
         for (const T of targets)
-            if (T.id === 'metro_sealed') {
-                T.use = 'metro';
-                T.useLabel = '↓ под ленту';
-            }
+            if (DOWN[T.id])
+                Object.assign(T, { use: 'down' }, DOWN[T.id]);
         S.busy = false;
     }
-    // ── ИЗНАНКА (under.js): сцена-подземелье. Земли, неба и погоды нет; свет — уголёк у руки; начало осей — у заклеенного
-    // входа наверху: на карте мира странник там, где спустился (канон) ──
     async function loadUnder(key, first = false) {
+        const P = PLACES[key];
         S.busy = true;
         S.scene = 'under:' + key;
-        const ent = W.locations.find(l => l.id === 'metro_sealed');
+        const ent = W.locations.find(l => l.id === P.entrance);
         CX = Math.round(ent.x + ent.w / 2);
         CY = Math.round(ent.y + ent.h);
         R.reset();
@@ -75974,27 +76510,41 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         $('p3bUse').hidden = true;
         say('изнанка');
         await nextFrame();
-        const st = new mesh_js_14.Mesh();
-        under_js_1.buildU5(st);
+        const st = new mesh_js_15.Mesh();
+        P.build(st);
         R.setModel('statics', st.out());
-        UND = { key, t: 0, greetAt: -1, inhaled: false, greeted: false, knocks: [], answerAt: 0, train: { still: 0, pass: 0, seen: false, bench: false },
-            whisperAt: under_js_1.WHISPER.FIRST, drip: 6 + Math.random() * 8, ride: false, shake: 0,
-            ember: { X: 0, Y: 0, Z: 0, r: 150, k: 1, breath: 0, flicker: 0.12, ph: 0, indoor: true } };
+        UND = { key, P, t: 0, emberT: 0, greetAt: -1, inhaled: false, greeted: false, knocks: [], answerAt: 0, whisperAt: under_js_1.WHISPER.FIRST, drip: 6 + Math.random() * 8, ride: false, shake: 0,
+            ember: { X: 0, Y: 0, Z: 0, r: 150, k: 1, breath: 0, flicker: 0.12, ph: 0, indoor: true },
+            train: { still: 0, pass: 0, seen: false, bench: false },
+            // холод (U7): дыхание, строка инея, растаявшие и сохранённые за спуск, Дежурный, пар, круг на инее, иней на стекле кадра
+            breath: { t: 0 }, frost: null, frostDone: new Set(), keptNow: [], keptPaper: false, puffs: [], steamAt: 0,
+            duty: { st: 'sit', t: 0, poured: false, away: 0, k: 0 }, pouredAt: -1, circle: 0, circleDone: false, wdPaper: false, frostScreen: 0, crackleAt: 0, tickAt: 0, stove: null };
         lights = [UND.ember];
-        // вещи станции: билет видно, пока лежит на скамье; подуть на уголёк — пока не поздоровался за этот спуск
-        targets = under_js_1.u5Targets().map(T => {
+        if (key === 'u7') {
+            const O = under7_js_1.U7.STOVE;
+            UND.stove = { X: O.x0 - 6, Y: under7_js_1.U7.FLOOR + 10, Z: (O.z0 + O.z1) / 2, r: 90, k: 0.9, fire: true, breath: 0.25, flicker: 0.6, ph: 0.3, indoor: true };
+            lights.push(UND.stove);
+        }
+        // вещи места: подуть на уголёк — пока не поздоровался за спуск; билет — пока лежит на скамье; чужую строку дочитать —
+        // пока её нет в описи; у капсулы в осмотре — опись криосклепа
+        targets = P.targets().map(T => {
             const o = { ...T };
             if (T.use === 'blow')
                 Object.defineProperty(o, 'use', { get: () => (UND && UND.greetAt < 0 ? 'blow' : null) });
+            if (T.use === 'read')
+                Object.defineProperty(o, 'use', { get: () => (UND && !UND.frost && !pocket.kept.includes(under7_js_1.U7_TEXT.foreign) ? 'read' : null) });
             if (T.ticket)
                 o.shown = () => !!UND && UND.train.bench && !pocket.ticket;
+            if (T.capsule)
+                Object.defineProperty(o, 'look', { get: () => under7_js_1.capsuleLook(pocket.kept) });
             return o;
         });
-        R.setModel('ticket', new mesh_js_14.Mesh().out(), { dynamic: true });
-        S.x = CX + under_js_1.U5.START.x;
-        S.y = CY + under_js_1.U5.START.z / terrain_js_2.ZS;
-        S.yaw = under_js_1.U5.START.yaw * Math.PI / 180;
-        S.pitch = under_js_1.U5.START.pitch * Math.PI / 180;
+        for (const m of ['ticket', 'duty', 'puffs', 'meter', 'wdwin'])
+            R.setModel(m, new mesh_js_15.Mesh().out(), { dynamic: true });
+        S.x = CX + P.start.x;
+        S.y = CY + P.start.z / terrain_js_2.ZS;
+        S.yaw = P.start.yaw * Math.PI / 180;
+        S.pitch = P.start.pitch * Math.PI / 180;
         S.vx = 0;
         S.vz = 0;
         S.seated = false;
@@ -76006,10 +76556,12 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         }
         $('p3load').hidden = true;
         underUi();
-        USND.roomOn(true);
+        USND.roomOn(true, key);
         window.__p3 = { S, cards: 0, failed: [], things: 0, archVols: 0, atlasSize: 0, tris: st.count, ready: false, blockers, targets, center: [CX, CY], zs: terrain_js_2.ZS, figs: 0, trees, scene: S.scene, who: null, house: HST,
             life: () => [], w: () => null, zone: () => ({ ring: curZone.ring, side: curZone.side }), seam: () => seam && { kind: seam.kind, stage: seam.stage, k: seam.k, t: seam.t },
-            under: () => UND && { key: UND.key, t: UND.t, area: under_js_1.u5Area(S.x - CX, (S.y - CY) * terrain_js_2.ZS), greeted: UND.greeted, train: { ...UND.train }, ticket: pocket.ticket, ride: UND.ride, knock: under_js_1.knockWave(UND.knocks, UND.t) } };
+            under: () => UND && { key: UND.key, t: UND.t, area: UND.P.area(S.x - CX, (S.y - CY) * terrain_js_2.ZS), cold: UND.P.cold(S.x - CX, (S.y - CY) * terrain_js_2.ZS), greeted: UND.greeted, emberT: UND.emberT,
+                train: { ...UND.train }, ticket: pocket.ticket, ride: UND.ride, knock: under_js_1.knockWave(UND.knocks, UND.t),
+                frost: UND.frost && { text: UND.frost.text, t: UND.frost.t }, kept: [...pocket.kept], keptNow: [...UND.keptNow], met: [...pocket.met], duty: { ...UND.duty }, circle: UND.circle, wd: pocket.wd, frostScreen: UND.frostScreen, puffs: UND.puffs.length } };
         S.busy = false;
     }
     // подпись клавиш и кнопка стука: внизу — «Q — стук»
@@ -76023,21 +76575,22 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
     }
     // спуск: кадр поворачивается изнанкой — и за ней уже подземелье (тот же шов, что между зонами; эфира нет — под землёй тишина)
     function goUnder(key) {
-        if (S.busy || seam || UND)
+        if (S.busy || seam || UND || !PLACES[key])
             return;
         closeLook();
         USND.tape();
         seam = { kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: seam_js_2.mediumOf(curZone.ring), medTo: null, to: null };
         loadUnder(key).catch(fail);
     }
-    // подъём эскалатором — к заклеенному входу
+    // подъём — к входу наверху (эскалатором к заклеенному входу, скобами к морозилке)
     function goUp() {
         if (S.busy || seam || !UND)
             return;
+        const P = UND.P;
         closeLook();
         USND.tape();
-        seam = { kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: seam_js_2.mediumByName(under_js_1.U5_MEDIUM), medTo: null, to: null };
-        loadScene('at:metro_sealed').catch(fail);
+        seam = { kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: seam_js_2.mediumByName(P.medium(P.area(S.x - CX, (S.y - CY) * terrain_js_2.ZS))), medTo: null, to: null };
+        loadScene('at:' + P.entrance).catch(fail);
     }
     // билет — в карман (канон: «Взять» кладёт билет в карман; он сохраняется)
     function takeTicket() {
@@ -76048,7 +76601,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         UND.train.bench = false;
         closeLook();
         dropFocus();
-        R.setModel('ticket', new mesh_js_14.Mesh().out(), { dynamic: true });
+        R.setModel('ticket', new mesh_js_15.Mesh().out(), { dynamic: true });
     }
     // вдох на пороге: подул — через секунду из глубины вдох, пламя встаёт свечкой; бумажка — ещё через полторы
     function greet() {
@@ -76084,6 +76637,27 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         closeLook();
         lid = { v: lid.v, to: 1, sp: 1 / 1.6, say: under_js_1.U5_TEXT.back, go: 'at:town_well' };
     }
+    // Дежурный: на разговор — строка описи прошлого спуска (одна, раз), его смена, прочерк (канон)
+    function dutyTalkOpen() {
+        if (!UND)
+            return;
+        const { said, lines } = under7_js_1.dutyTalk(pocket.kept, UND.keptNow, pocket.met);
+        if (said) {
+            pocket.met.push(said);
+            savePocket();
+        }
+        openText({ name: under7_js_1.U7_TEXT.dutyName, look: lines.join('\n\n') });
+    }
+    // чужая строка над дверью криосклепа: «❄ дочитать, не выдохнув» — вдохнул, иней прописывает её заново (канон)
+    function readForeign() {
+        if (!UND || UND.frost || pocket.kept.includes(under7_js_1.U7_TEXT.foreign))
+            return;
+        UND.frost = { i: -1, text: under7_js_1.U7_TEXT.foreign, X: under7_js_1.U7.VEIN.x1 - 2, Z: (under7_js_1.U7.WD.d0 + under7_js_1.U7.WD.d1) / 2, t: 0 };
+        UND.breath.t = 0;
+        closeLook();
+        dropFocus();
+        USND.frostPen();
+    }
     // шёпот: обрывок строки места, пишется пером при страннике; кто поздоровался — у дальней стены, кто нет — у самого уха
     function whisper(text, near) {
         const el = $('p3whisper');
@@ -76105,25 +76679,151 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         };
         step();
     }
-    // изнанка на шаге: поезд, порог, стук в ответ, капель, шёпоты
+    // иней пишет строку тем же пером, что шёпоты, — но это запись на стене: стоит твёрдо (канон: записанное не дрожит)
+    function frostWrite(text, prog) {
+        const el = $('p3whisper');
+        if (!el)
+            return;
+        clearTimeout(whisperTimer);
+        if (el.className !== 'frost') {
+            el.className = 'frost';
+            el.style.left = '50%';
+            el.style.top = '34%';
+            el.dataset.t = '';
+        }
+        el.hidden = false;
+        const chars = Array.from(text), s = chars.slice(0, Math.max(1, Math.round(chars.length * prog))).join('');
+        if (el.textContent !== s)
+            el.textContent = s;
+    }
+    // дочитал — строка стоит и уходит в опись; выдохнул или ушёл — тает недописанной
+    function frostEnd(kept) {
+        const el = $('p3whisper');
+        if (!el)
+            return;
+        clearTimeout(whisperTimer);
+        if (!kept)
+            el.classList.add('melt');
+        whisperTimer = setTimeout(() => { el.classList.add('out'); whisperTimer = setTimeout(() => { el.hidden = true; el.className = ''; }, 1600); }, kept ? 2600 : 200);
+    }
+    // холод (U7) на шаге: дыхание и пар, опись инеем, Дежурный, печка, криосклеп, круг на инее
+    function coldStep(dt, moved, X, Z, area) {
+        const cold = UND.P.cold(X, Z), inWD = area === 'wd';
+        // пар изо рта: идёшь — выдох раз в полторы секунды, стоишь — задержано до пяти; виден только на холоде
+        const exhaled = under7_js_1.breathStep(UND.breath, dt, moved);
+        if (exhaled && cold >= under7_js_1.STEAM && !UND.ride) {
+            UND.puffs.push({ t: 0, breath: true, s: 0.6 + 0.4 * cold });
+            USND.breathOut(cold);
+        }
+        // кипяток в стакане: три минуты над ним пар (канон)
+        if (UND.pouredAt >= 0 && UND.t - UND.pouredAt < under7_js_1.DUTY.STEAM && UND.t >= UND.steamAt) {
+            UND.steamAt = UND.t + 0.7;
+            UND.puffs.push({ t: 0, x: under7_js_1.U7.GLASS.x, y: under7_js_1.U7.FLOOR + under7_js_1.U7.REEL.h + 3.6, z: under7_js_1.U7.GLASS.z, s: 0.45 });
+        }
+        for (const p of UND.puffs)
+            p.t += dt;
+        UND.puffs = UND.puffs.filter(p => p.t < under7_js_1.PUFF_LIFE);
+        // опись инеем: подошёл к строке — иней пишет; увидев строку, вдыхаешь (дыхание — с начала)
+        if (!UND.frost)
+            for (const f of under7_js_1.frostSpots()) {
+                if (UND.frostDone.has(f.i) || pocket.kept.includes(f.text))
+                    continue;
+                if (Math.hypot(X - f.X, Z - f.Z) < under7_js_1.FROST_R) {
+                    UND.frost = { i: f.i, text: f.text, X: f.X, Z: f.Z, t: 0 };
+                    UND.breath.t = 0;
+                    USND.frostPen();
+                    break;
+                }
+            }
+        if (UND.frost) {
+            const F = UND.frost, away = Math.hypot(X - F.X, Z - F.Z) > (F.i >= 0 ? under7_js_1.FROST_R + 24 : 60);
+            const r = under7_js_1.frostStep(F, dt, { exhaled, away, cold });
+            if (r === 'kept') {
+                if (!pocket.kept.includes(F.text))
+                    pocket.kept.push(F.text);
+                UND.keptNow.push(F.text);
+                savePocket();
+                UND.frost = null;
+                if (F.i >= 0)
+                    UND.frostDone.add(F.i);
+                frostWrite(F.text, 1);
+                frostEnd(true);
+                if (!UND.keptPaper) {
+                    UND.keptPaper = true;
+                    openText({ name: '', look: under7_js_1.U7_TEXT.kept });
+                }
+            }
+            else if (r === 'melt') {
+                UND.frost = null;
+                if (F.i >= 0)
+                    UND.frostDone.add(F.i);
+                frostEnd(false);
+            }
+            else
+                frostWrite(F.text, Math.min(1, F.t / under7_js_1.frostTime(F.text)));
+        }
+        // Дежурный: на шаги встаёт без удивления и наливает кипяток — раз за спуск; ушёл надолго — сел обратно
+        const ev = under7_js_1.dutyStep(UND.duty, dt, Math.hypot(X - under7_js_1.U7.STOOL.x, Z - under7_js_1.U7.STOOL.z), moved);
+        if (ev === 'poured') {
+            UND.pouredAt = UND.t;
+            openText({ name: under7_js_1.U7_TEXT.dutyName, look: under7_js_1.U7_TEXT.pour });
+            USND.pour();
+        }
+        UND.duty.k = clamp(UND.duty.k + (UND.duty.st === 'sit' ? -1 : 1) * dt / 0.6, 0, 1);
+        // печка: уголёк у неё отходит — с самого тусклого до полного за двенадцать секунд; трещит рядом
+        const ds = Math.hypot(X - UND.stove.X, Z - UND.stove.Z);
+        if (ds < under7_js_1.STOVE_NEAR)
+            UND.emberT = Math.max(0, UND.emberT - dt * under_js_1.EMBER.FADE / under7_js_1.STOVE_MEND);
+        if (ds < 140 && UND.t >= UND.crackleAt) {
+            UND.crackleAt = UND.t + 0.3 + Math.random() * 1.8;
+            USND.crackle(1 - ds / 140);
+        }
+        // криосклеп: уголёк тускнеет вдвое быстрее и тикает; шёпотов нет — бумажка о тишине; на стекле кадра растёт иней
+        if (inWD) {
+            UND.emberT += dt;
+            if (!UND.wdPaper) {
+                UND.wdPaper = true;
+                openText({ name: '', look: under7_js_1.U7_TEXT.silence });
+            }
+            if (UND.t >= UND.tickAt) {
+                UND.tickAt = UND.t + 0.5;
+                USND.tick(under_js_1.emberLight(UND.emberT).k / under_js_1.EMBER.K);
+            }
+        }
+        UND.frostScreen = clamp(UND.frostScreen + (inWD ? dt / 25 : -dt / 8), 0, 1);
+        // круг на инее: наклонился к окошку саркофага и стоишь — дыхание протапливает круг; зарастает; визит — иней тоньше
+        const N = under7_js_1.U7.WIN, facing = -Math.sin(S.yaw) > 0.7;
+        UND.circle = under7_js_1.circleStep(UND.circle, dt, inWD && !moved && facing && Math.hypot(X - (N.x - 12), Z - N.z) < under7_js_1.CIRCLE.NEAR);
+        if (UND.circle >= 0.9 && !UND.circleDone) {
+            UND.circleDone = true;
+            pocket.wd++;
+            savePocket();
+        }
+    }
+    // изнанка на шаге: место (поезд, холод), порог, стук в ответ, капель, шёпоты
     function underStep(dt, moved) {
         UND.t += dt;
-        const X = S.x - CX, Z = (S.y - CY) * terrain_js_2.ZS, area = under_js_1.u5Area(X, Z);
-        const fz = Math.cos(S.yaw); // взгляд вдоль Z: к путям — плюс
-        const ev = under_js_1.trainStep(UND.train, dt, { platform: area === 'platform', back: fz < -0.5, moving: moved || UND.ride, ticket: pocket.ticket });
-        if (ev === 'come')
-            USND.trainCome(pocket.ticket, under_js_1.TRAIN.PASS);
-        else if (ev === 'gone')
-            USND.trainStop();
-        else if (ev === 'ticket') {
-            openText({ name: '', look: under_js_1.U5_TEXT.pass });
-            const m = new mesh_js_14.Mesh();
-            under_js_1.buildTicket(m);
-            R.setModel('ticket', m.out(), { dynamic: true });
+        UND.emberT += dt;
+        const P = UND.P, X = S.x - CX, Z = (S.y - CY) * terrain_js_2.ZS, area = P.area(X, Z);
+        if (UND.key === 'u5') {
+            const fz = Math.cos(S.yaw); // взгляд вдоль Z: к путям — плюс
+            const ev = under_js_1.trainStep(UND.train, dt, { platform: area === 'platform', back: fz < -0.5, moving: moved || UND.ride, ticket: pocket.ticket });
+            if (ev === 'come')
+                USND.trainCome(pocket.ticket, under_js_1.TRAIN.PASS);
+            else if (ev === 'gone')
+                USND.trainStop();
+            else if (ev === 'ticket') {
+                openText({ name: '', look: under_js_1.U5_TEXT.pass });
+                const m = new mesh_js_15.Mesh();
+                under_js_1.buildTicket(m);
+                R.setModel('ticket', m.out(), { dynamic: true });
+            }
+            else if (ev === 'ride')
+                rideToWell();
+            UND.shake = UND.train.pass > 0 ? Math.sin(Math.PI * UND.train.pass / under_js_1.TRAIN.PASS) : UND.ride ? 1 : 0;
         }
-        else if (ev === 'ride')
-            rideToWell();
-        UND.shake = UND.train.pass > 0 ? Math.sin(Math.PI * UND.train.pass / under_js_1.TRAIN.PASS) : UND.ride ? 1 : 0;
+        else if (UND.key === 'u7')
+            coldStep(dt, moved, X, Z, area);
         if (UND.greetAt >= 0) {
             const s = UND.t - UND.greetAt;
             if (!UND.inhaled && s >= under_js_1.GREET.INHALE) {
@@ -76143,10 +76843,11 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             UND.drip = UND.t + 7 + Math.random() * 14;
             USND.drip();
         }
-        if (UND.t >= UND.whisperAt && !UND.ride && UND.train.pass <= 0) {
-            const lines = under_js_1.U5_WHISPERS[area] || under_js_1.U5_WHISPERS.landing;
-            whisper(lines[Math.floor(Math.random() * lines.length)], !UND.greeted);
-            UND.whisperAt = UND.t + under_js_1.WHISPER.MIN + Math.random() * (under_js_1.WHISPER.MAX - under_js_1.WHISPER.MIN);
+        if (UND.t >= UND.whisperAt && !UND.ride && UND.train.pass <= 0 && !UND.frost) {
+            const lines = P.whispers(area); // в криосклепе и у труб — тишина
+            if (lines && lines.length)
+                whisper(lines[Math.floor(Math.random() * lines.length)], !UND.greeted);
+            UND.whisperAt = UND.t + (lines ? under_js_1.WHISPER.MIN + Math.random() * (under_js_1.WHISPER.MAX - under_js_1.WHISPER.MIN) : 4);
         }
     }
     function resize() {
@@ -76297,7 +76998,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 seam.stage = 'assemble';
                 seam.t = 0;
                 seam.close = undefined;
-                seam.medTo = UND ? seam_js_2.mediumByName(under_js_1.U5_MEDIUM) : seam_js_2.mediumOf(curZone.ring);
+                seam.medTo = UND ? seam_js_2.mediumByName(UND.P.medium(UND.P.area(S.x - CX, (S.y - CY) * terrain_js_2.ZS))) : seam_js_2.mediumOf(curZone.ring);
                 if (shell && seam_js_2.SEAM[seam.kind].sound)
                     shell.seam('arrive', UND ? { under: true } : { ring: curZone.ring, side: curZone.side, kind: seam.kind });
                 return;
@@ -76442,7 +77143,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 }
                 return false;
             };
-            const free = UND ? (x, y) => { const v = under_js_1.u5Floor(x - CX, (y - CY) * terrain_js_2.ZS); return v !== null && (v - h0) / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * terrain_js_2.ZS)) < 2.4; } // изнанка: сквозь породу не ходят
+            const free = UND ? (x, y) => { const v = UND.P.floor(x - CX, (y - CY) * terrain_js_2.ZS); return v !== null && (v - h0) / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * terrain_js_2.ZS)) < 2.4; } // изнанка: сквозь породу не ходят
                 : (x, y) => !W.isBlocked(x - 6, y - 23, solidLocs, cur) && !ring(x, y) && (footY(x, y) - h0) / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * terrain_js_2.ZS)) < 2.4;
             if (free(nx, ny)) {
                 S.x = nx;
@@ -76853,17 +77554,37 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         let darkF = null;
         if (UND) {
             const draft = UND.greeted ? 0 : UND.train.pass > 0 ? 1 : 0.35 * (0.5 + 0.5 * Math.sin(UND.t * 1.7));
-            const em = under_js_1.emberLight(UND.t, UND.greetAt >= 0 ? under_js_1.flareAt(UND.t - UND.greetAt) : 0, draft);
+            const em = under_js_1.emberLight(UND.emberT, UND.greetAt >= 0 ? under_js_1.flareAt(UND.t - UND.greetAt) : 0, draft);
+            // криосклеп: тёплых пятен ноль — огонёк становится пеплом, свет холодный и меньше (канон)
+            const ash = UND.key === 'u7' && UND.P.area(S.x - CX, (S.y - CY) * terrain_js_2.ZS) === 'wd', er = em.r * (ash ? 0.75 : 1);
             const hand = [0, 1, 2].map(i => eye[i] + right[i] * 5.5 - up[i] * 6.5 + fwd[i] * 12);
-            Object.assign(UND.ember, { X: hand[0], Y: hand[1] + 2, Z: hand[2], r: em.r, k: em.k / 1.25 });
-            lights = [UND.ember, ...under_js_1.trainLights(UND.train.pass).map(o => ({ ...o, breath: 0, flicker: 0, ph: 0, indoor: true }))];
+            Object.assign(UND.ember, { X: hand[0], Y: hand[1] + 2, Z: hand[2], r: er, k: em.k / 1.25 * (ash ? 0.8 : 1) });
+            lights = [UND.ember, ...(UND.stove ? [UND.stove] : []), ...under_js_1.trainLights(UND.train.pass).map(o => ({ ...o, breath: 0, flicker: 0, ph: 0, indoor: true }))];
             emberMesh.clear();
             emberMesh.push().move(hand[0], hand[1], hand[2]).scale(0.42);
-            under_js_1.buildEmber(emberMesh, em.h * (1 + 0.08 * Math.sin(tk * 0.4)));
+            under_js_1.buildEmber(emberMesh, em.h * (1 + 0.08 * Math.sin(tk * 0.4)), ash);
             emberMesh.pop();
             R.setModel('ember', emberMesh.out(), { dynamic: true });
+            // холодная жила: Дежурный, пар (выдох, стакан), счётчик крутится, иней на окошке саркофага
+            if (UND.key === 'u7') {
+                dutyMesh.clear();
+                under7_js_1.buildDuty(dutyMesh, UND.duty.k, UND.duty.st === 'pour' ? clamp(UND.duty.t / under7_js_1.DUTY.POUR, 0, 1) : 0, tk, UND.duty.st === 'pour');
+                R.setModel('duty', dutyMesh.out(), { dynamic: true });
+                puffMesh.clear();
+                for (const p of UND.puffs) {
+                    const a = p.t / under7_js_1.PUFF_LIFE, q = p.breath ? under7_js_1.breathPuffAt(S.x - CX, S.camY, (S.y - CY) * terrain_js_2.ZS, S.yaw, a) : [p.x, p.y, p.z];
+                    under7_js_1.buildPuff(puffMesh, q[0], q[1], q[2], a, p.s);
+                }
+                R.setModel('puffs', puffMesh.out(), { dynamic: true });
+                meterMesh.clear();
+                under7_js_1.buildMeterDisc(meterMesh, UND.t * 2.2);
+                R.setModel('meter', meterMesh.out(), { dynamic: true });
+                winMesh.clear();
+                under7_js_1.buildWindowFrost(winMesh, UND.circle, under7_js_1.frostThin(pocket.wd));
+                R.setModel('wdwin', winMesh.out(), { dynamic: true });
+            }
             const kw = under_js_1.knockWave(UND.knocks, UND.t);
-            darkF = [1, em.r, kw.r, kw.a];
+            darkF = [1, er, kw.r, kw.a];
         }
         // восемь ближних огней; костёр дышит шесть секунд (как угли в игре)
         const near = lights.map(L => ({ L, d: Math.hypot(L.X - eye[0], L.Z - eye[2]) })).sort((a, b) => a.d - b.d).slice(0, 8);
@@ -76877,7 +77598,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         });
         // шов на ходу (распускается, сборка) и носитель эпохи: по кольцу, где собран мир; ?med=, ?seam= — для снимков пробы
         const sw = seam ? seam_js_2.seamFrame(seam, CALM) : SEAM_Q ? seamShow(SEAM_Q) : null;
-        const medNow = UND ? seam_js_2.mediumByName(under_js_1.U5_MEDIUM) : seam_js_2.mediumOf(MED_Q !== null ? MED_Q : curZone.ring); // внизу — носитель пласта
+        const medNow = UND ? seam_js_2.mediumByName(UND.P.medium(UND.P.area(S.x - CX, (S.y - CY) * terrain_js_2.ZS))) : seam_js_2.mediumOf(MED_Q !== null ? MED_Q : curZone.ring); // внизу — носитель пласта
         if (seam)
             setMed(seam.stage === 'assemble' && seam.medTo ? seam.medTo : seam.med, seam.med);
         else
@@ -76889,7 +77610,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             lights: lightBuf, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
             haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, fireZ: UND ? 1e9 : 7000, idZ: 900,
             wake: wakeAll,
-            grain: 0.06, vign: 0.45, tick: tk, glitch: sw ? sw.glitch : 0, seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1, dark: darkF,
+            grain: 0.06, vign: 0.45, tick: tk, glitch: sw ? sw.glitch : 0, seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1, dark: darkF, frost: UND ? UND.frostScreen : 0,
             // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
             wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
             revealN: potN, reveal: revealBuf,
@@ -77007,8 +77728,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             function (noise_js_1_1) {
                 noise_js_1 = noise_js_1_1;
             },
-            function (mesh_js_14_1) {
-                mesh_js_14 = mesh_js_14_1;
+            function (mesh_js_15_1) {
+                mesh_js_15 = mesh_js_15_1;
             },
             function (models_js_11_1) {
                 models_js_11 = models_js_11_1;
@@ -77085,6 +77806,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             function (under_js_1_1) {
                 under_js_1 = under_js_1_1;
             },
+            function (under7_js_1_1) {
+                under7_js_1 = under7_js_1_1;
+            },
             function (USND_1) {
                 USND = USND_1;
             }
@@ -77112,23 +77836,26 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             SEAM_Q = (() => { const m = /^(unravel|under|turn|assemble):([\d.]+)$/.exec(Q.get('seam') || ''); return m ? { stage: m[1], k: +m[2] } : null; })(); // ?seam=under:0.7 — такт шва на снимке
             // изнанка (under.js): пока странник внизу — UND; карман (билет «до колодца. туда.») помнится в браузере
             UND = null;
-            UNDER_Q = Q.get('under') === 'u5' ? 'u5' : null; // ?under=u5 — сразу вниз, на площадку под лентой (для снимков и проверок)
+            UNDER_Q = ['u5', 'u7'].includes(Q.get('under')) ? Q.get('under') : null; // ?under=u5 | u7 — сразу вниз (для снимков и проверок)
             UND_KEY = 'ardet3d_under';
+            // карман изнанки (помнится в браузере): билет метро; опись криосклепа (строки инея), что Дежурный уже назвал, визиты к окошку саркофага
             pocket = (() => { try {
                 const d = JSON.parse(localStorage.getItem(UND_KEY) || '{}');
-                return { ticket: !!d.ticket };
+                return { ticket: !!d.ticket, kept: Array.isArray(d.kept) ? d.kept : [], met: Array.isArray(d.met) ? d.met : [], wd: +d.wd || 0 };
             }
             catch (e) {
-                return { ticket: false };
+                return { ticket: false, kept: [], met: [], wd: 0 };
             } })();
             savePocket = () => { try {
-                localStorage.setItem(UND_KEY, JSON.stringify({ ticket: pocket.ticket }));
+                localStorage.setItem(UND_KEY, JSON.stringify({ ticket: pocket.ticket, kept: pocket.kept, met: pocket.met, wd: pocket.wd }));
             }
             catch (e) { /* не помнится */ } };
             seenScenes = new Set(); // сцены спусков, показанные за этот заход: первое дело — сцена, второе — вниз
+            // входы в изнанку наверху — дело у места (канон: «спуск — пасхалка, не кнопка»): заклеенный вход метро, морозилка в подсобке парка
+            DOWN = { metro_sealed: { under: 'u5', useLabel: '↓ под ленту', scene: under_js_1.U5_TEXT.sealed }, park_freezer: { under: 'u7', useLabel: '❄ морозилка', scene: under7_js_1.U7_TEXT.freezer } };
             DARK_SKY = { dir: [0, 1, 0], sun: 0, amb: 0, night: true, moon: 0, day: 0, haze: 0, fogLum: 0, fogD: 900, stars: 0, disc: 2, name: 'изнанка', time: 'ночь' }; // внизу мира сверху нет
             lid = { v: 0, to: 0, sp: 1, say: null }; // веки по воле мира (поезд забрал): 1 — закрыты
-            emberMesh = new mesh_js_14.Mesh();
+            emberMesh = new mesh_js_15.Mesh();
             whisperTimer = 0;
             // сайт (build.js --ardet3d → ardet3d-site.html: window.ARDET_SITE): кнопок пробы у гостя нет — они по ?dev, как отладка у игры;
             // строка записок есть только в листе автора (ARDET_LIAISON) — на сайте проводов площадки нет, подпись клавиш о ней молчит
@@ -77215,10 +77942,14 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             POT_STILL = 150, POT_RISE = 1 / 90, POT_FALL = 1 / 40, POT_SEAM = 0.5, POT_R = 100;
             potFakes = [], potReveal = new Map(), potStill = 0;
             revealBuf = new Float32Array(16);
-            figMesh = new mesh_js_14.Mesh();
+            figMesh = new mesh_js_15.Mesh();
             // пол под ногами: у места, вставшего формой со своим полом (чаша кратера, ступени крипты, дно русла), — пол формы;
             // иначе — земля. Вещи по-прежнему ставятся на землю (groundY): пол — только для идущего
             floors = [];
+            // ── ИЗНАНКА (under.js — U5 метро, under7.js — U7 холодная жила): сцена-подземелье. Земли, неба и погоды нет; свет — уголёк
+            // у руки; начало осей — у входа наверху: на карте мира странник там, где спустился (канон) ──
+            PLACES = { u5: under_js_1.PLACE_U5, u7: under7_js_1.PLACE_U7 };
+            dutyMesh = new mesh_js_15.Mesh(), puffMesh = new mesh_js_15.Mesh(), meterMesh = new mesh_js_15.Mesh(), winMesh = new mesh_js_15.Mesh();
             // ── кадр подстраивается под окно: точка кадра — целое число точек экрана, растр не мнётся ──
             pix = 3;
             // ── ход: вязкий, как в игре (разгон и остановка не сразу), в гору медленнее ──
@@ -77244,12 +77975,12 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                         HST.want = HST.door > 0.5 ? 0 : 1;
                         closeLook();
                     }
-                    else if (u === 'metro') {
-                        if (seenScenes.has('metro_sealed'))
-                            goUnder('u5');
+                    else if (u === 'down') {
+                        if (seenScenes.has(f.id))
+                            goUnder(f.under);
                         else {
-                            seenScenes.add('metro_sealed');
-                            openText({ name: under_js_1.U5_TEXT.sealed.title, look: under_js_1.U5_TEXT.sealed.text });
+                            seenScenes.add(f.id);
+                            openText({ name: f.scene.title, look: f.scene.text });
                             USND.tape();
                         }
                     }
@@ -77259,6 +77990,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                         greet();
                     else if (u === 'ticket')
                         takeTicket();
+                    else if (u === 'talk')
+                        dutyTalkOpen();
+                    else if (u === 'read')
+                        readForeign();
                 },
                 knock() { knock(); },
                 scene() { if (S.busy)
@@ -77270,7 +78005,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 fine() { S.fine = !S.fine; resize(); caption(); },
                 gale() { S.gale = (S.gale + 1) % GALES.length; caption(); },
             };
-            lightBuf = new Float32Array(32), lightK = new Float32Array(8), EMPTY = new mesh_js_14.Mesh().out();
+            lightBuf = new Float32Array(32), lightK = new Float32Array(8), EMPTY = new mesh_js_15.Mesh().out();
             dustBuf = null;
             HOOKS = {
                 W,

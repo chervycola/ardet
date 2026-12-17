@@ -31,6 +31,8 @@ export const MEDIA = {
   blocks:    { blocks: 0.7 },
   edge:      { drift: 0.5 },
   beyond:    { drift: 0.95 },
+  // изнанка (план §5.1): подсобка — фотозерно (зерно комьями поверх синего шума)
+  photo:     { grain: 0.85 },
 };
 export const MEDIUM_KEYS = ['line', 'etch', 'dots', 'scan', 'blocks', 'drift', 'grain'];
 // кольцо → носитель: 0 — городок (вне времени), 1–9 — эпохи, 10 — кольцо огня, 11 — за огнём

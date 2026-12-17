@@ -540,6 +540,7 @@ uniform vec4 uSeam;                                          // шов межд�
 uniform vec4 uMed[4];                                        // носитель эпохи: [0], [1] — новый, [2], [3] — прежний; штрих, офорт, точка, строка | блоки, дрейф, зерно, —
 uniform float uMedLine;                                      // новый носитель лёг выше этой строки (0…1 сверху); без шва — весь кадр
 uniform vec4 uDark;                                          // изнанка (under.js): x — темно, y — круг уголька, z — волна стука (радиус), w — её сила
+uniform float uFrost;                                        // иней на стекле кадра (криосклеп, under7.js): ползёт от краёв — растр инверсией
 uniform vec3 uSunDir;
 uniform int uMode;
 out vec4 o;
@@ -549,6 +550,9 @@ const vec3 CANDLE = vec3(226.0, 138.0, 58.0) / 255.0, CINN = vec3(194.0, 59.0, 4
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 // порог синего шума в точке узора (клетка 64×64 повторяется)
 float nz(vec2 c) { return (texelFetch(uNoise, ivec2(mod(floor(c), 64.0)), 0).r * 255.0 + 0.5) / 256.0; }
+// тот же шум, но гладко между точками: пятна без квадратных краёв (зёрна инея)
+float snz(vec2 c) { vec2 i = floor(c), f = fract(c); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(nz(i), nz(i + vec2(1.0, 0.0)), f.x), mix(nz(i + vec2(0.0, 1.0)), nz(i + vec2(1.0, 1.0)), f.x), f.y); }
 
 // узор на сфере вокруг глаза: шесть граней, развёртка равноугольная (точки узора почти равны)
 vec3 dirQ(vec3 d) {
@@ -747,6 +751,21 @@ void main() {
     if (code < 0.5 && hash(gl_FragCoord.xy + uTick * 0.37) < g * 0.35) col = sr.r > th ? BONE : NIGHT;
     float blk = step(0.92, hash(vec2(floor(gl_FragCoord.x / 24.0), floor(gl_FragCoord.y / 16.0) + floor(uTick * 3.0))));
     col = mix(col, NIGHT, blk * g * 0.5);
+  }
+  // иней на стекле кадра (канон, криосклеп «WD»): растёт от краёв к середине. Где лёг — бумага, а на ней иглы тушью, как
+  // гравёр рисует иней на окне: три направления через шестьдесят градусов (лёд шестигранный), зёрна разной ориентации,
+  // иглы рвутся на штрихи. У кромки оттиск ещё просвечивает сквозь иней точками; глубже иглы гуще
+  if (uFrost > 0.001) {
+    vec2 p = gl_FragCoord.xy, fv = (p / uRes) * 2.0 - 1.0;
+    float e = max(abs(fv.x), abs(fv.y));
+    float d = uFrost * 1.3 - (1.0 - e) * 1.7 - (0.7 * snz(p * 0.035 + 7.0) + 0.3 * snz(p * 0.16 + 3.0));
+    if (d > 0.0 && (d > 0.06 || hash(p * 0.71 + 9.0) < d / 0.06)) {
+      float sel = snz(p * 0.022 + 41.0);
+      vec2 dir = sel < 0.42 ? vec2(1.0, 0.0) : sel < 0.58 ? vec2(0.5, 0.866) : vec2(-0.5, 0.866);
+      float s = dot(p, vec2(-dir.y, dir.x)), along = dot(p, dir);
+      bool ink = abs(fract(s / 5.0) - 0.5) < 0.1 && hash(vec2(floor(s / 5.0), floor(along / 15.0) + 0.5)) < 0.25 + d;
+      col = ink ? NIGHT : BONE;
+    }
   }
   // виньетка: затемнение к краям кадра
   if (uVign > 0.0) {
@@ -1099,6 +1118,7 @@ export function createRenderer(canvas) {
     gl.uniform4fv(pp.u.uMed, F.med || MED0);
     gl.uniform1f(pp.u.uMedLine, F.medLine ?? 1);
     gl.uniform4fv(pp.u.uDark, F.dark || [0, 0, 0, 0]);
+    gl.uniform1f(pp.u.uFrost, F.frost || 0);
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

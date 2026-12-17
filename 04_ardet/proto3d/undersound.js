@@ -44,8 +44,8 @@ function tone(f0, f1, len, lv, at = 0, type = 'sine') {
   env(g, t0, [[0.005, lv], [len, 0]]); o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + len + 0.05);
 }
 
-// гул и сквозняк — пока странник внизу
-export function roomOn(on) {
+// гул и сквозняк — пока странник внизу; в холодной жиле (u7) — гул кабельного коллектора: трансформатор, 50 и 100 герц
+export function roomOn(on, kind = 'u5') {
   if (!on) {
     if (!room || !ctx) return;
     const r = room; room = null; const t = ctx.currentTime;
@@ -56,7 +56,7 @@ export function roomOn(on) {
   if (room || !ensure()) return;
   const t = ctx.currentTime, g = ctx.createGain(); env(g, t, [[2.5, 0.5]]); g.connect(out);
   const nodes = [];
-  for (const [f, lv] of [[41, 0.05], [41.7, 0.04], [82.5, 0.012]]) { const o = ctx.createOscillator(); o.frequency.value = f; const og = ctx.createGain(); og.gain.value = lv; o.connect(og); og.connect(g); o.start(); nodes.push(o); }
+  for (const [f, lv] of (kind === 'u7' ? [[50, 0.045], [100, 0.03], [150.6, 0.008]] : [[41, 0.05], [41.7, 0.04], [82.5, 0.012]])) { const o = ctx.createOscillator(); o.frequency.value = f; const og = ctx.createGain(); og.gain.value = lv; o.connect(og); og.connect(g); o.start(); nodes.push(o); }
   const n = noise(), bp = filt('bandpass', 320, 0.8), ng = ctx.createGain(); ng.gain.value = 0.045;
   const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.03; lfo.connect(lg); lg.connect(ng.gain);
   n.connect(bp); bp.connect(ng); ng.connect(g); n.start(); lfo.start(); nodes.push(n, lfo);
@@ -102,3 +102,15 @@ export function trainStop(sec = 0.6) {
   T.g.gain.cancelScheduledValues(t); T.g.gain.setValueAtTime(T.g.gain.value, t); T.g.gain.linearRampToValueAtTime(0, t + sec);
   try { T.n.stop(t + sec + 0.05); } catch (e) { /* уже стоит */ }
 }
+
+// ── холод (U7) ──
+// выдох на морозе: короткий мягкий шум, громче к холоду
+export function breathOut(cold = 0.5) { if (!ensure()) return; burst('bandpass', 700, 0.5, [[0.08, 0.05 + 0.05 * cold], [0.5, 0.02], [0.75, 0]]); }
+// иней пишет строку: тонкий сухой шорох, как ногтём по стеклу
+export function frostPen() { if (!ensure()) return; burst('highpass', 5200, 1.2, [[0.3, 0.03], [1.6, 0.02], [2.4, 0]]); }
+// кипяток в гранёный стакан: журчание
+export function pour() { if (!ensure()) return; const b = burst('bandpass', 1100, 4, [[0.1, 0.06], [1.1, 0.05], [1.4, 0]]); b.b.frequency.linearRampToValueAtTime(1700, b.t0 + 1.3); }
+// печка трещит — слышно рядом (level 0…1 — ближе громче)
+export function crackle(level = 1) { if (!ensure()) return; burst('bandpass', 1600 + Math.random() * 1600, 2, [[0.004, 0.08 * level], [0.04, 0]]); if (Math.random() < 0.4) burst('bandpass', 900, 1.5, [[0.006, 0.05 * level], [0.07, 0]], 0.05 + Math.random() * 0.1); }
+// в криосклепе слышно уголёк: тикает дважды в секунду, тише вместе с ним (канон)
+export function tick(level = 1) { if (!ensure()) return; tone(2400, 2000, 0.03, 0.035 * Math.max(0.2, level)); }

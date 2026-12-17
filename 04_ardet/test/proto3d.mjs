@@ -46,6 +46,8 @@ const GSKY = await import('../src/world/sky.js');             // где стои
 const SH = await import('../proto3d/shell.js');               // игра в объёме: оболочка (заглавная, музыка, связь)
 const SM = await import('../proto3d/seam.js');                // шов между зонами и носитель эпохи (слово автора 17.12)
 const UN = await import('../proto3d/under.js');               // изнанка в объёме: метро U5 (слово автора 17.12)
+const U7M = await import('../proto3d/under7.js');             // изнанка в объёме: холодная жила U7 (слово автора 17.12: «Этап 3 холод»)
+const GUS = await import('../src/world/underside.js');         // слова изнанки прежней игры: иней, Дежурный, криосклеп
 const WEAVE = await import('../src/content/world_weave.js');  // эпохи колец: имена треков
 const SITE = createRequire(import.meta.url)('../site.js');     // папка сайта: что кладётся в корень под каким именем
 const AVL = await import('../proto3d/archvol.js');            // объём постройки эпохи из плана набора (этап 2 плана моделирования)
@@ -1000,7 +1002,7 @@ test('места городка формами, этап 1б: дальний к�
   const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js'), pg = read('../proto3d/page.html');
   eq((rn.match(/if \(inHole\(vW\.xz\)\) discard;/g) || []).length, 2, 'проём в земле и в её тени:'); ok(/terrainD: program\(gl, TERRAIN_VS, TERRAIN_DEPTH_FS\)/.test(rn) && /const hOn = R\.holesOn !== false;/.test(rn), 'тень земли без проёмов или проёмы при карточках');
   ok(/if \(code > 0\.02 && code < 0\.1\) \{/.test(rn) && C.GROUND === 0.05, 'грань-земля не красится как земля');
-  ok(/function footY\(x, y\) \{\s*if \(UND\) \{ const v = u5Floor\(x - CX, \(y - CY\) \* ZS\);[^\n]*\n\s*if \(!S\.vol\) return groundY\(x, y\);/.test(mn) && /const h0 = footY\(S\.x, S\.y\);/.test(mn) && /const want = footY\(S\.x, S\.y\) \+ \(S\.seated \? EYE_SIT : EYE\);/.test(mn), 'пол формы не под ногами');
+  ok(/function footY\(x, y\) \{\s*if \(UND\) \{ const v = UND\.P\.floor\(x - CX, \(y - CY\) \* ZS\);[^\n]*\n\s*if \(!S\.vol\) return groundY\(x, y\);/.test(mn) && /const h0 = footY\(S\.x, S\.y\);/.test(mn) && /const want = footY\(S\.x, S\.y\) \+ \(S\.seated \? EYE_SIT : EYE\);/.test(mn), 'пол формы не под ногами');
   ok(/R\.setHoles\(holes\);/.test(mn) && /const isForm = T => T\.kind === 'место' && FORM_IDS\.has\(T\.id\);/.test(mn) && /flat = near\.filter\(T => T\.flat && !isForm\(T\)\)/.test(mn), 'проёмы не идут в кадр или лежачее кладётся рисунком под форму');
   ok(/tour\(\) \{[^}]*loadScene\('at:' \+ TOUR\[\(i \+ 1\) % TOUR\.length\]\)/.test(mn) && /e\.code === 'Digit8'\) ACT\.tour\(\)/.test(mn) && /id="p3bTour"[^>]*>обход</.test(pg), 'обхода нет');
   const tour = JSON.parse(mn.match(/const TOUR = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
@@ -1491,16 +1493,112 @@ test('изнанка: слова — канон дословно, новых с�
 
 test('изнанка в листе: спуск — дело у заклеенного входа (сцена, потом вниз) швом; внизу — пол станции, свет уголька, стук на Q; эфир молчит; поезд — к колодцу', () => {
   const mn = read('../proto3d/main.js'), sh = read('../proto3d/shell.js'), pg = read('../proto3d/page.html');
-  ok(/for \(const T of targets\) if \(T\.id === 'metro_sealed'\) \{ T\.use = 'metro'; T\.useLabel = '↓ под ленту'; \}/.test(mn), 'у входа нет дела «под ленту»');
-  ok(/if \(seenScenes\.has\('metro_sealed'\)\) goUnder\('u5'\); else \{ seenScenes\.add\('metro_sealed'\); openText/.test(mn), 'первое дело не показывает сцену или второе не ведёт вниз');
+  ok(/metro_sealed: \{ under: 'u5', useLabel: '↓ под ленту', scene: U5_TEXT\.sealed \}/.test(mn) && /for \(const T of targets\) if \(DOWN\[T\.id\]\) Object\.assign\(T, \{ use: 'down' \}, DOWN\[T\.id\]\);/.test(mn), 'у входа нет дела «под ленту»');
+  ok(/else if \(u === 'down'\) \{ if \(seenScenes\.has\(f\.id\)\) goUnder\(f\.under\); else \{ seenScenes\.add\(f\.id\); openText\(\{ name: f\.scene\.title, look: f\.scene\.text \}\);/.test(mn), 'первое дело не показывает сцену или второе не ведёт вниз');
   ok(/seam = \{ kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf\(curZone\.ring\)/.test(mn) && /loadUnder\(key\)\.catch\(fail\)/.test(mn), 'спуск не швом');
-  ok(/if \(UND\) \{ const v = u5Floor\(x - CX, \(y - CY\) \* ZS\);/.test(mn) && /const free = UND \?/.test(mn), 'внизу пол или стены — верхние');
-  ok(/const sky = UND \? DARK_SKY : skyLight\(\);/.test(mn) && /darkF = \[1, em\.r, kw\.r, kw\.a\];/.test(mn) && /dark: darkF/.test(mn), 'внизу видно небо или нет темноты');
+  ok(/if \(UND\) \{ const v = UND\.P\.floor\(x - CX, \(y - CY\) \* ZS\);/.test(mn) && /const free = UND \?/.test(mn), 'внизу пол или стены — верхние');
+  ok(/const sky = UND \? DARK_SKY : skyLight\(\);/.test(mn) && /darkF = \[1, er, kw\.r, kw\.a\];/.test(mn) && /dark: darkF/.test(mn), 'внизу видно небо или нет темноты');
   ok(/else if \(e\.code === 'KeyQ'\) ACT\.knock\(\);/.test(mn) && /\['p3bKnock', ACT\.knock\]/.test(mn), 'стука нет на клавише или кнопке');
   ok(/if \(GAME && !S\.wake && !HST\.inside && !seam && !UND\)/.test(mn), 'внизу мир ищет смену зоны');
   ok(/lid = \{ v: lid\.v, to: 1, sp: 1 \/ 1\.6, say: U5_TEXT\.back, go: 'at:town_well' \};/.test(mn) && /pocket\.ticket = false; savePocket\(\);/.test(mn), 'поезд не везёт к колодцу или билет не гасится');
   ok(/const home = h\.inHouse\(\), under = h\.under\(\);/.test(sh) && /if \(A\.setQuiet\) A\.setQuiet\(home \|\| under\);/.test(sh) && /under: \(\) => !!UND,/.test(mn), 'внизу эфир начинает новые треки');
   ok(/<div id="p3whisper" hidden aria-hidden="true"><\/div>/.test(pg) && /<button id="p3bKnock" type="button" hidden title="Клавиша Q">стук<\/button>/.test(pg), 'на листе нет шёпота или кнопки стука');
+});
+
+test('холод: пол жилы — лаз под морозилкой вниз, жила, каптёрка, проём, криосклеп, теплотрасса; где стоит, мороз, носитель', () => {
+  const U = U7M.U7, F = U.FLOOR;
+  eq([U7M.u7Floor(0, 2), U7M.u7Floor(0, 150), U7M.u7Floor(0, 170), U7M.u7Floor(420, 200), U7M.u7Floor(498, 170), U7M.u7Floor(520, 150), U7M.u7Floor(-240, 300)], [U.TOP, F, F, F, F, F, F], 'высоты по пути:');
+  ok(U7M.u7Floor(0, 80) < U.TOP && U7M.u7Floor(0, 80) > F && F > 0, 'лаз не спускается или пол у нуля (там шейдер форм прижимает тень к земле)');
+  for (const [X, Z, what] of [[0, -20, 'за дном морозилки'], [40, 140, 'порода над жилой'], [U.REEL.x, U.REEL.z, 'катушка'], [441, 235, 'буржуйка'], [570, 180, 'капсула'], [U.HEAT.pipes[0], 300, 'труба'], [498, 140, 'стена у проёма'], [700, 180, 'за криосклепом']]) eq(U7M.u7Floor(X, Z), null, what + ':');
+  eq([U7M.u7Area(0, 60), U7M.u7Area(100, 170), U7M.u7Area(420, 220), U7M.u7Area(560, 150), U7M.u7Area(-240, 300)], ['drift', 'vein', 'kapt', 'wd', 'heat'], 'где стоит:');
+  const c = [0, 120, 240, 360, 480].map(x => U7M.u7Cold(x, 170));
+  ok(c.every((v, i) => i === 0 || v >= c[i - 1]) && c[0] < U7M.STEAM && c[4] > 0.8, 'жила не стынет к криосклепу: ' + c.join(' '));
+  eq([U7M.u7Cold(420, 220), U7M.u7Cold(-240, 300), U7M.u7Cold(560, 150)], [0, 0, 1], 'каптёрка, трубы, криосклеп:');
+  eq([U7M.u7Medium('vein'), U7M.u7Medium('wd'), U7M.PLACE_U7.medium('kapt')], ['photo', 'etching', 'photo'], 'носитель:');
+  ok(SM.MEDIA.photo && SM.mediumByName('photo')[SM.MEDIUM_KEYS.indexOf('grain')] > 0.5, 'фотозерна нет в носителях');
+  const P = U7M.PLACE_U7; eq([P.key, P.entrance], ['u7', 'park_freezer'], 'место:'); eq(P.floor(P.start.x, P.start.z), U.TOP, 'старт:');
+  eq([P.whispers('drift'), P.whispers('wd'), P.whispers('heat')], [GUS.MURMURS.u7n, null, null], 'шёпоты (в криосклепе — нет, канон):');
+});
+
+test('холод: опись инеем — подошёл, иней пишет; стоишь (дыхание задержано до пяти секунд) — дочитал, строка в описи; выдохнул на холоде или ушёл — тает', () => {
+  const B = { t: 0 }; let n = 0; for (let t = 0; t < 10; t += 0.05) if (U7M.breathStep(B, 0.05, true)) n++;
+  ok(n >= 7 && n <= 8, 'на ходу выдох не раз в полторы секунды: ' + n);
+  const H = { t: 0 }; let first = -1; for (let t = 0; t < 10; t += 0.05) if (U7M.breathStep(H, 0.05, false) && first < 0) first = t;
+  ok(first > 4.9 && first < 5.1, 'стоя дыхание задержано не до пяти секунд: ' + first);
+  const spots = U7M.frostSpots();
+  eq(spots.map(s => s.text), GUS.FROST.map(f => f.text), 'строки — не канон:');
+  ok(spots.every(s => U7M.u7Floor(s.X, s.Z - 14) === U7M.U7.FLOOR) && spots.every((s, i) => i === 0 || s.X > spots[i - 1].X), 'строки не вдоль жилы');
+  ok([...spots.map(s => s.text), GUS.FROST_FOREIGN].every(t => U7M.frostTime(t) < U7M.BREATH.HOLD), 'строку не дочитать на одном вдохе');
+  const run = (text, cold, exhaleAt = -1, awayAt = -1) => { const Fr = { text, t: 0 }; for (let t = 0; t < 8; t += 0.05) { const r = U7M.frostStep(Fr, 0.05, { exhaled: Math.abs(t - exhaleAt) < 0.026, away: awayAt >= 0 && t >= awayAt, cold }); if (r) return [r, t]; } return [null, 8]; };
+  const s2 = spots[1].text;
+  const kept = run(s2, 0.6); eq(kept[0], 'kept', 'стоял и дочитал:'); ok(Math.abs(kept[1] - U7M.frostTime(s2)) < 0.1, 'дочитал не за время пера');
+  eq([run(s2, 0.6, 1)[0], run(s2, 0.15, 1)[0], run(s2, 0.15, -1, 1)[0]], ['melt', 'kept', 'melt'], 'выдохнул на холоде, выдохнул в тёплом начале (пара нет), ушёл:');
+  eq([U7M.U7_TEXT.kept, U7M.U7_TEXT.foreign, U7M.U7_TEXT.silence], [GUS.FROST_LINE, GUS.FROST_FOREIGN, GUS.WD_SILENCE], 'бумаги — не канон:');
+  ok(/^Капсула под инеем/.test(U7M.capsuleLook([])) && U7M.capsuleLook(['а', 'б']).includes('«а», «б»'), 'в осмотре капсулы нет описи');
+  near(U7M.circleStep(0, U7M.CIRCLE.GROW, true), 1, 1e-9, 'круг протаивает за три секунды:'); near(U7M.circleStep(1, U7M.CIRCLE.SHRINK, false), 0, 1e-9, 'зарастает за восемь:');
+  ok(U7M.frostThin(1) < U7M.frostThin(0) && U7M.frostThin(99) > 0.4, 'иней не тоньше с визитом или протаял до конца');
+});
+
+test('холод: Дежурный — на шаги ближе девяноста встаёт без удивления, через полсекунды наливает (раз за спуск), ушёл надолго — сел; разговор — строка описи прошлого спуска, смена, прочерк', () => {
+  const D = { st: 'sit', t: 0, poured: false, away: 0 }, evs = [];
+  const run = (sec, d, moving) => { for (let t = 0; t < sec; t += 0.05) { const e = U7M.dutyStep(D, 0.05, d, moving); if (e) evs.push(e); } };
+  run(3, 60, false); eq(D.st, 'sit', 'встал на стоящего:');
+  run(3, 120, true); eq(D.st, 'sit', 'встал издалека:');
+  run(0.3, 80, true); eq(D.st, 'up', 'на шаги не встал:');
+  run(3, 80, false); eq([D.st, evs], ['wait', ['poured']], 'налил:');
+  run(5, 200, true); eq(D.st, 'wait', 'сел раньше десяти секунд:');
+  run(6, 200, true); eq(D.st, 'sit', 'не сел, когда ушли:');
+  run(4, 70, true); eq([D.st, evs.length], ['wait', 1], 'второй раз за спуск:');
+  eq([U7M.U7_TEXT.pour, U7M.U7_TEXT.dutyName], [GUS.DUTY_POUR, 'Дежурный криосклепа'], 'кипяток и имя:');
+  eq(U7M.dutyTalk(['x', 'y'], ['y'], []), { said: 'x', lines: [GUS.metLine('x'), GUS.DUTY_SHIFT, GUS.DUTY_LINE] }, 'разговор:');
+  eq(U7M.dutyTalk(['x', 'y'], ['y'], ['x']), { said: null, lines: [GUS.DUTY_SHIFT, GUS.DUTY_LINE] }, 'строка не дважды, сохранённая в этот спуск — ещё не дошла:');
+});
+
+test('холод: формы — тёплое только в каптёрке; Дежурный ростом с человека; чайник на буржуйке, наливая — над стаканом, не задевая; пар — светлый; иней на окошке без дыр по углам', () => {
+  const U = U7M.U7, F = U.FLOOR, G = U.GLASS;
+  const m = new Mesh(); U7M.buildU7(m); ok(m.count > 2400, 'жила мала: ' + m.count);
+  const o = m.out(), warm = [];
+  for (let i = 0; i < o.pos.length / 3; i++) if (Math.abs(o.att[i * 4 + 1] - C.CANDLE) < 1e-6) warm.push(o.pos[i * 3]);
+  ok(warm.length > 0 && warm.every(x => x > U.KAPT.x0 && x < U.KAPT.x1), 'тёплое не только в каптёрке (криосклеп — ноль тёплых пятен)');
+  const duty = (k, pour, hold) => { const d = new Mesh(); U7M.buildDuty(d, k, pour, 0, hold); const p = d.out().pos; let top = -1e9, onStove = 0, over = 0, low = 1e9;
+    for (let i = 0; i < p.length / 3; i++) { const x = p[i * 3], y = p[i * 3 + 1] - F, z = p[i * 3 + 2];
+      const st = x > 440 && x < 450 && z > 229 && z < 237 && y >= U.STOVE.y1 - 0.1 && y < U.STOVE.y1 + 6.5; if (st) onStove++; else top = Math.max(top, y);
+      if (Math.hypot(x - G.x, z - G.z) < 1.6) { over++; low = Math.min(low, y); } }
+    return { top, onStove, over, low }; };
+  const sit = duty(0, 0, false), stand = duty(1, 0, false), pour = duty(1, 1, true), half = duty(1, 0.5, true);
+  ok(stand.top > 24 && stand.top < U.KAPT.h && sit.top < stand.top - 4, 'Дежурный не с человека: сидя ' + sit.top.toFixed(1) + ', стоя ' + stand.top.toFixed(1));
+  ok(sit.onStove > 50 && stand.onStove > 50 && pour.onStove === 0, 'чайник не на буржуйке или не ушёл с неё в руку');
+  ok(pour.over > 10 && half.over > 10 && Math.min(pour.low, half.low) > U.REEL.h + 3.4, 'чайник не над стаканом или задевает его');
+  const pm = new Mesh(); U7M.buildPuff(pm, 0, 20, 0, 0.5, 1); const pa = pm.out().att;
+  ok(pm.count > 0 && Array.from({ length: pa.length / 4 }, (_, i) => i).every(i => Math.abs(pa[i * 4 + 1] - C.LIT) < 1e-6 && pa[i * 4] > 0.8), 'пар темнеет');
+  ok(U7M.puffR(0) < 1e-6 && U7M.puffR(1) < 1e-6 && U7M.puffR(0.5) > 0.5, 'пар не растёт и не тает');
+  const q = U7M.breathPuffAt(0, 27, 0, 0, 0.5); ok(q[2] > 6 && q[2] < 12 && Math.abs(q[0]) < 1e-9 && q[1] < 27, 'выдох не перед собой, ниже глаз');
+  const area = c => { const w = new Mesh(); U7M.buildWindowFrost(w, c, 0.8); const wo = w.out(); let A = 0;
+    for (let t = 0; t < wo.idx.length; t += 3) { const P = [0, 1, 2].map(j => [0, 1, 2].map(k => wo.pos[wo.idx[t + j] * 3 + k])), a = P[1].map((v, k) => v - P[0][k]), b = P[2].map((v, k) => v - P[0][k]);
+      A += Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]) / 2; }
+    return A; };
+  near(area(0), 4 * U.WIN.w * U.WIN.h, 1e-3, 'иней на целом окошке:'); ok(Math.abs(area(1) - (4 * U.WIN.w * U.WIN.h - Math.PI * 16)) < 2, 'дыры в инее (по углам?): ' + area(1).toFixed(2));
+});
+
+test('холод в листе: «❄ морозилка» у подсобки парка — сцена, потом вниз; жила — второе место движка; пар идёт со взглядом; иней на стекле кадра — иглами; имена ввоза не повторяются', () => {
+  const mn = read('../proto3d/main.js'), rd = read('../proto3d/render.js'), pg = read('../proto3d/page.html');
+  ok(/park_freezer: \{ under: 'u7', useLabel: '❄ морозилка', scene: U7_TEXT\.freezer \}/.test(mn) && /const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7 \};/.test(mn), 'морозилка не ведёт вниз');
+  eq(U7M.U7_TEXT.freezer.title, 'МОРОЗИЛКА', 'сцена у морозилки:');
+  ok(/\} else if \(UND\.key === 'u7'\) coldStep\(dt, moved, X, Z, area\);/.test(mn), 'холод не шагает');
+  ok(/UND\.puffs\.push\(\{ t: 0, breath: true, s: 0\.6 \+ 0\.4 \* cold \}\);/.test(mn) && /p\.breath \? breathPuffAt\(S\.x - CX, S\.camY, \(S\.y - CY\) \* ZS, S\.yaw, a\)/.test(mn), 'пар не идёт со взглядом');
+  ok(/buildDuty\(dutyMesh, UND\.duty\.k, [^;]+, tk, UND\.duty\.st === 'pour'\)/.test(mn), 'чайник не в руке, когда наливает');
+  ok(/uniform float uFrost;/.test(rd) && /float snz\(vec2 c\)/.test(rd) && /vec2 dir = sel < 0\.42 \? vec2\(1\.0, 0\.0\) : sel < 0\.58 \? vec2\(0\.5, 0\.866\) : vec2\(-0\.5, 0\.866\);/.test(rd) && /gl\.uniform1f\(pp\.u\.uFrost, F\.frost \|\| 0\);/.test(rd), 'иней на стекле кадра — не иглами');
+  ok(/frost: UND \? UND\.frostScreen : 0/.test(mn), 'кадр не знает инея');
+  ok(/#p3whisper\.frost \{[^}]*text-shadow: 0 0 1px/.test(pg), 'строка инея без тушевой каймы');
+  // имена ввоза и верхнего уровня не повторяются: сборка tsc дубль не ловит и молча берёт чужое (так пропадал пар)
+  for (const f of ['main.js', 'under.js', 'under7.js', 'seam.js', 'shell.js', 'render.js', 'undersound.js']) {
+    const src = read('../proto3d/' + f), names = [];
+    for (const mm of src.matchAll(/^import\s+\{([^}]+)\}\s+from/gm)) for (const part of mm[1].split(',')) { const nm = part.trim().split(/\s+as\s+/).pop().trim(); if (nm) names.push(nm); }
+    for (const mm of src.matchAll(/^import\s+\*\s+as\s+(\w+)/gm)) names.push(mm[1]);
+    for (const mm of src.matchAll(/^(?:export\s+)?(?:async\s+)?function\s+(\w+)/gm)) names.push(mm[1]);
+    for (const mm of src.matchAll(/^(?:export\s+)?(?:const|let|var|class)\s+(\w+)\s*(?:=|,|;|\{|extends\b)/gm)) names.push(mm[1]);   // «const vec3 …» шейдеров — не имя JS
+    eq(names.filter((nm, i) => names.indexOf(nm) !== i), [], f + ' — имя дважды:');
+  }
 });
 
 test('лист игры в объёме: название, заглавная игры, треки до бандла, флаги; без своих <html>/<head>/<body>, чужих адресов нет', () => {
