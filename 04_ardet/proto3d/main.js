@@ -54,6 +54,7 @@ import { SEAM, seamKind, seamFrame, mediumOf, mediumByName } from './seam.js';  
 import { U5_TEXT, PLACE_U5, buildTicket, buildEmber, emberLight, EMBER, flareAt, GREET, knockWave, trainStep, trainLights, TRAIN, WHISPER } from './under.js';   // изнанка: движок, U5 метро
 import { U7, U7_TEXT, PLACE_U7, STEAM, breathStep, frostStep, frostSpots, frostTime, FROST_R, dutyStep, dutyTalk, DUTY, capsuleLook, CIRCLE, circleStep, frostThin, STOVE_NEAR, STOVE_MEND, buildDuty, buildPuff, breathPuffAt, PUFF_LIFE, buildMeterDisc, buildWindowFrost } from './under7.js';   // U7 холодная жила
 import { U2, U2_TEXT, U2_STATE, PLACE_U2, CACHE, cacheStep, cacheNear, TYPIST, typistStep, typistBehind, BLOOM, UPPER, bloomZ, diggerLights, upperAnswer, buildCacheDoor, buildTypist, buildCopy, buildBloom, buildDiggers } from './under2.js';   // U2 катакомбы и подполье (этап 4)
+import { U4, U4_TEXT, U4_STATE, PLACE_U4, OFF, offStep, offInCut, cutLook, DEEP, deepStep, MINER, minerStep, minerTurn, minerLamp, inBeam, canaryStep, buildDoor, buildSignature, buildSpark, buildHiss, buildMiner, buildCanary, buildScribe } from './under4.js';   // U4 убежище и дно (этап 5)
 import * as USND from './undersound.js';                // звук изнанки (без музыки)
 
 const $ = id => document.getElementById(id);
@@ -80,19 +81,22 @@ const MED_Q = Q.get('med') !== null && Q.get('med') !== '' && !isNaN(+Q.get('med
 const SEAM_Q = (() => { const m = /^(unravel|under|turn|assemble):([\d.]+)$/.exec(Q.get('seam') || ''); return m ? { stage: m[1], k: +m[2] } : null; })();   // ?seam=under:0.7 — такт шва на снимке
 // изнанка (under.js): пока странник внизу — UND; карман (билет «до колодца. туда.») помнится в браузере
 let UND = null;
-const UNDER_Q = ['u5', 'u7', 'u2'].includes(Q.get('under')) ? Q.get('under') : null;   // ?under=u5 | u7 | u2 — сразу вниз (для снимков и проверок)
+const UNDER_Q = ['u5', 'u7', 'u2', 'u4'].includes(Q.get('under')) ? Q.get('under') : null;   // ?under=u5 | u7 | u2 | u4 — сразу вниз (для снимков и проверок)
 const UNDER_FROM = Q.get('from') === 'east' ? 'east' : 'west';                          // ?from=east — в катакомбы со стороны собора
 const UND_KEY = 'ardet3d_under';
 // карман изнанки (помнится в браузере): билет метро; опись криосклепа (строки инея), что Дежурный уже назвал, визиты к окошку
 // саркофага; тень цветка (до первого дневного света); знает ли схрон; копии машинистки; спуски в катакомбы (свежие теги)
-const POCKET0 = { ticket: false, kept: [], met: [], wd: 0, shadow: false, cache: false, copies: 0, u2: 0 };
+const POCKET0 = { ticket: false, kept: [], met: [], wd: 0, shadow: false, cache: false, copies: 0, u2: 0, signed: false };   // signed — расписался в журнале учений (навсегда)
 const pocket = (() => { try { const d = JSON.parse(localStorage.getItem(UND_KEY) || '{}'); return { ticket: !!d.ticket, kept: Array.isArray(d.kept) ? d.kept : [], met: Array.isArray(d.met) ? d.met : [], wd: +d.wd || 0,
-  shadow: !!d.shadow, cache: !!d.cache, copies: +d.copies || 0, u2: +d.u2 || 0 }; } catch (e) { return { ...POCKET0, kept: [], met: [] }; } })();
+  shadow: !!d.shadow, cache: !!d.cache, copies: +d.copies || 0, u2: +d.u2 || 0, signed: !!d.signed }; } catch (e) { return { ...POCKET0, kept: [], met: [] }; } })();
 const savePocket = () => { try { localStorage.setItem(UND_KEY, JSON.stringify(pocket)); } catch (e) { /* не помнится */ } };
 const seenScenes = new Set();                           // сцены спусков, показанные за этот заход: первое дело — сцена, второе — вниз
 // входы в изнанку наверху — дело у места (канон: «спуск — пасхалка, не кнопка»): заклеенный вход метро, морозилка в подсобке парка
 const DOWN = { metro_sealed: { under: 'u5', useLabel: '↓ под ленту', scene: U5_TEXT.sealed }, park_freezer: { under: 'u7', useLabel: '❄ морозилка', scene: U7_TEXT.freezer },
-  colonnade: { under: 'u2', from: 'west', useLabel: '→ вглубь', scene: U2_TEXT.west } };
+  colonnade: { under: 'u2', from: 'west', useLabel: '→ вглубь', scene: U2_TEXT.west },
+  // убежище U4: спуск в подвал завода; задняя дверь вагона 89 6 — заперта с той стороны, пока убежище не признало проверяющим (канон)
+  factory_cellar: { under: 'u4', from: 'west', useLabel: '↓ в подвал', scene: U4_TEXT.west },
+  carriage_89: { under: 'u4', from: 'east', useLabel: '↓ задняя дверь', scene: U4_TEXT.east, locked: () => !pocket.signed, sceneLocked: U4_TEXT.locked } };
 // чёрный собор (у западной тропы света и сада) — второй вход в катакомбы: «✝ в крипту»; его номер даёт мир
 { const cath = W.locations.find(l => l.upKey === 'cathedral'); if (cath) { PLACE_U2.entrances.east = cath.id; DOWN[cath.id] = { under: 'u2', from: 'east', useLabel: '✝ в крипту', scene: U2_TEXT.east }; } }
 const DARK_SKY = { dir: [0, 1, 0], sun: 0, amb: 0, night: true, moon: 0, day: 0, haze: 0, fogLum: 0, fogD: 900, stars: 0, disc: 2, name: 'изнанка', time: 'ночь' };   // внизу мира сверху нет
@@ -262,7 +266,7 @@ async function loadScene(key, first = false) {
   if (UND) { UND = null; USND.roomOn(false); USND.trainStop(); underUi(); }   // поднялся (или поезд привёз) — внизу больше никого
   const SC = sceneOf(key), whoId = String(key).startsWith('who:') ? String(key).slice(4) : null;
   CX = SC.cx; CY = SC.cy;
-  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = W.locations; live = null; figs = []; who = null; S.focus = null; closeLook();
+  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = W.locations; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook();
   HST.at = null; HST.heart = null; HST.fill = null; HST.lamps = []; HST.inside = false;
   archVols = 0;
   $('p3name').hidden = true; $('p3bLook').hidden = true; $('p3bUse').hidden = true;
@@ -719,7 +723,7 @@ async function loadScene(key, first = false) {
 
 // ── ИЗНАНКА (under.js — U5 метро, under7.js — U7 холодная жила): сцена-подземелье. Земли, неба и погоды нет; свет — уголёк
 // у руки; начало осей — у входа наверху: на карте мира странник там, где спустился (канон) ──
-const PLACES = { u5: PLACE_U5, u7: PLACE_U7, u2: PLACE_U2 };
+const PLACES = { u5: PLACE_U5, u7: PLACE_U7, u2: PLACE_U2, u4: PLACE_U4 };
 const dutyMesh = new Mesh(), puffMesh = new Mesh(), meterMesh = new Mesh(), winMesh = new Mesh(), cacheMesh = new Mesh(), typistMesh = new Mesh(), bloomMesh = new Mesh(), diggerMesh = new Mesh();
 async function loadUnder(key, first = false, from = null) {
   const P = PLACES[key];
@@ -727,13 +731,14 @@ async function loadUnder(key, first = false, from = null) {
   // у хода о двух концах (катакомбы) — начало осей и старт у того входа, каким спустился
   const ent = W.locations.find(l => l.id === ((P.entrances && from && P.entrances[from]) || P.entrance)) || W.locations.find(l => l.id === P.entrance), start = (P.starts && from && P.starts[from]) || P.start;
   CX = Math.round(ent.x + ent.w / 2); CY = Math.round(ent.y + ent.h);
-  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = []; live = null; figs = []; who = null; S.focus = null; closeLook();
+  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = []; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook();
   HST.at = null; HST.heart = null; HST.fill = null; HST.lamps = []; HST.inside = false;
   archVols = 0; cardsAll = null; cardsVol = null; potFakes = []; potReveal.clear(); trees = [0, 0, 0];
   $('p3name').hidden = true; $('p3bLook').hidden = true; $('p3bUse').hidden = true;
   say('изнанка');
   await nextFrame();
   if (key === 'u2') { U2_STATE.open = false; U2_STATE.visits = pocket.u2; pocket.u2++; savePocket(); }   // схрон закрыт; с каждым спуском свежих тегов больше
+  if (key === 'u4') { U4_STATE.signed = pocket.signed; U4_STATE.open = pocket.signed; }                    // расписался — гермодверь открыта
   const st = new Mesh(); P.build(st);
   R.setModel('statics', st.out());
   UND = { key, P, t: 0, emberT: 0, greetAt: -1, inhaled: false, greeted: false, knocks: [], answerAt: 0, whisperAt: WHISPER.FIRST, drip: 6 + Math.random() * 8, ride: false, shake: 0,
@@ -743,10 +748,16 @@ async function loadUnder(key, first = false, from = null) {
     breath: { t: 0 }, frost: null, frostDone: new Set(), keptNow: [], keptPaper: false, puffs: [], steamAt: 0,
     duty: { st: 'sit', t: 0, poured: false, away: 0, k: 0 }, pouredAt: -1, circle: 0, circleDone: false, wdPaper: false, frostScreen: 0, crackleAt: 0, tickAt: 0, stove: null,
     // катакомбы (U2): схрон, машинистка и её копия, тень пиона на извёстке, снята ли за спуск, «верхняя» вещь, звуки места
-    cache: { still: 0, r: 0, open: false }, typist: { st: 'type', t: 0, still: 0 }, copy: false, bloom: null, picked: false, upper: null, keyAt: 0, lineAt: 0, choirAt: 8, laughAt: 14, fire: [] };
+    cache: { still: 0, r: 0, open: false }, typist: { st: 'type', t: 0, still: 0 }, copy: false, bloom: null, picked: false, upper: null, keyAt: 0, lineAt: 0, choirAt: 8, laughAt: 14, fire: [],
+    // убежище (U4): отбой (прошёл ли срез, шипение, случай спуска), гермодверь, второе дно у устья, шахтёр и канарейка, перо Писца
+    off: { heard: false, hiss: 0, said: false }, offRoll: Math.random(), door: pocket.signed ? 1 : 0, deep: { still: 0, next: 0 }, miner: { st: 'work', t: 0 }, canary: { silent: false, t: 0, next: 9 },
+    chirpAt: 2, pickCyc: null, murmurAt: 6, creakAt: 10, penAt: 0, whisperUntil: 0, lamp: null, inCut: false };
   lights = [UND.ember];
   if (key === 'u7') { const O = U7.STOVE; UND.stove = { X: O.x0 - 6, Y: U7.FLOOR + 10, Z: (O.z0 + O.z1) / 2, r: 90, k: 0.9, fire: true, breath: 0.25, flicker: 0.6, ph: 0.3, indoor: true }; lights.push(UND.stove); }
   // типография: свеча машинистки и керосинка под балкой — тёплых пятен два (канон: не больше трёх)
+  // убежище: лампа на каске шахтёра (электрическая — не тёплое пятно) и слабый отсвет живой вывески в стекле вагона
+  if (key === 'u4') { const F4 = U4.FLOOR; UND.lamp = { X: U4.MINER.x - 5, Y: F4 + 22, Z: U4.MINER.z, r: 120, k: 0.95, breath: 0, flicker: 0.04, ph: 0.2, indoor: true };
+    UND.fire = [UND.lamp, { X: 0, Y: F4 + 16, Z: U4.CAR.z + 6, r: 46, k: 0.3, breath: 0, flicker: 0.1, ph: 0.5, indoor: true }]; lights.push(...UND.fire); }
   if (key === 'u2') { const F2 = U2.FLOOR, D = U2.DESK, L = U2.LAMP; UND.fire = [{ X: D.x1 - 4, Y: F2 + D.h + 5, Z: D.z0 + 6, r: 70, k: 0.7, fire: true, breath: 0.2, flicker: 0.5, ph: 0.1, indoor: true }, { X: L.x, Y: F2 + L.y, Z: L.z, r: 110, k: 0.85, fire: true, breath: 0.15, flicker: 0.3, ph: 0.6, indoor: true }]; lights.push(...UND.fire); }
   // вещи места: подуть на уголёк — пока не поздоровался за спуск; билет — пока лежит на скамье; чужую строку дочитать —
   // пока её нет в описи; у капсулы в осмотре — опись криосклепа
@@ -758,13 +769,16 @@ async function loadUnder(key, first = false, from = null) {
     if (T.capsule) Object.defineProperty(o, 'look', { get: () => capsuleLook(pocket.kept) });
     // у ступеней наверх, где порог (катакомбы): сперва подуть на уголёк, потом — наверх (канон: вдох на пороге)
     if (T.greet) { Object.defineProperty(o, 'use', { get: () => (UND && UND.greetAt < 0 ? 'blow' : 'up') }); Object.defineProperty(o, 'useLabel', { get: () => (UND && UND.greetAt < 0 ? '☼ подуть на уголёк' : '↑ наверх') }); }
+    // срез убежища: «✎ расписаться в журнале», пока не расписался; потом — как у всякой вещи изнанки: положить тень цветка
+    if (T.use === 'sign') { Object.defineProperty(o, 'use', { get: () => (UND && !pocket.signed ? (UND.inCut ? 'sign' : null) : UND && pocket.shadow && !(UND.upper && UND.upper.id === T.id) ? 'lay' : null) });
+      Object.defineProperty(o, 'useLabel', { get: () => (!pocket.signed ? '✎ расписаться в журнале' : '✿ положить тень цветка') }); Object.defineProperty(o, 'look', { get: () => cutLook(pocket.signed) }); }
     // белая стена среза: поднести уголёк — тень пиона; ещё раз — снять её (одна за спуск)
     if (T.use === 'herb') { Object.defineProperty(o, 'use', { get: () => (UND && !UND.picked ? 'herb' : null) }); Object.defineProperty(o, 'useLabel', { get: () => (UND && UND.bloom ? '✦ снять тень цветка' : '☼ поднести уголёк к стене') }); }
     // с тенью цветка в кармане у вещи без своего дела — положить её (канон: «у любой вещи изнанки»)
     if (!T.use) { Object.defineProperty(o, 'use', { get: () => (UND && pocket.shadow && !(UND.upper && UND.upper.id === T.id) ? 'lay' : null) }); o.useLabel = '✿ положить тень цветка'; }
     return o;
   });
-  for (const m of ['ticket', 'duty', 'puffs', 'meter', 'wdwin', 'cache', 'typist', 'bloom', 'diggers']) R.setModel(m, new Mesh().out(), { dynamic: true });
+  for (const m of ['ticket', 'duty', 'puffs', 'meter', 'wdwin', 'cache', 'typist', 'bloom', 'diggers', 'door', 'spark', 'miner', 'scribe']) R.setModel(m, new Mesh().out(), { dynamic: true });
   S.x = CX + start.x; S.y = CY + start.z / ZS; S.yaw = start.yaw * Math.PI / 180; S.pitch = start.pitch * Math.PI / 180;
   S.vx = 0; S.vz = 0; S.seated = false; S.wake = null; S.camY = footY(S.x, S.y) + EYE;
   if (first) { S.phase = qn('phase', 0.5); S.phaseI = 0; }
@@ -776,7 +790,8 @@ async function loadUnder(key, first = false, from = null) {
     under: () => UND && { key: UND.key, t: UND.t, area: UND.P.area(S.x - CX, (S.y - CY) * ZS), cold: UND.P.cold(S.x - CX, (S.y - CY) * ZS), greeted: UND.greeted, emberT: UND.emberT,
       train: { ...UND.train }, ticket: pocket.ticket, ride: UND.ride, knock: knockWave(UND.knocks, UND.t),
       frost: UND.frost && { text: UND.frost.text, t: UND.frost.t }, kept: [...pocket.kept], keptNow: [...UND.keptNow], met: [...pocket.met], duty: { ...UND.duty }, circle: UND.circle, wd: pocket.wd, frostScreen: UND.frostScreen, puffs: UND.puffs.length,
-      cache: { ...UND.cache }, open: U2_STATE.open, typist: { ...UND.typist }, copy: UND.copy, copies: pocket.copies, bloom: UND.bloom && { ...UND.bloom }, picked: UND.picked, shadow: pocket.shadow, upper: UND.upper && { ...UND.upper }, visits: pocket.u2 } };
+      cache: { ...UND.cache }, open: U2_STATE.open, typist: { ...UND.typist }, copy: UND.copy, copies: pocket.copies, bloom: UND.bloom && { ...UND.bloom }, picked: UND.picked, shadow: pocket.shadow, upper: UND.upper && { ...UND.upper }, visits: pocket.u2,
+      signed: pocket.signed, doorOpen: U4_STATE.open, inCut: UND.inCut, off: { ...UND.off }, offRoll: UND.offRoll, door: UND.door, deep: { ...UND.deep }, miner: { ...UND.miner }, canary: { ...UND.canary }, writing: UND.t >= UND.whisperUntil } };
   S.busy = false;
 }
 // подпись клавиш и кнопка стука: внизу — «Q — стук»
@@ -787,7 +802,7 @@ function underUi() {
 // спуск: кадр поворачивается изнанкой — и за ней уже подземелье (тот же шов, что между зонами; эфира нет — под землёй тишина)
 function goUnder(key, from = null) {
   if (S.busy || seam || UND || !PLACES[key]) return;
-  closeLook(); USND.tape();
+  papers.length = 0; closeLook(); USND.tape();
   seam = { kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf(curZone.ring), medTo: null, to: null };
   loadUnder(key, false, from).catch(fail);
 }
@@ -795,8 +810,9 @@ function goUnder(key, from = null) {
 // или в крипту собора — выходишь там, куда поднялся (ход-нитка)
 function goUp(exit = null) {
   if (S.busy || seam || !UND) return;
+  if (papers.length) { if (S.lookOpen && lookLine < lookLines.length - 1) advanceLook(); else openText(papers.shift()); return; }   // недочитанное — сперва (журнал → «Учения…»); наверх — следующим делом
   const P = UND.P;
-  closeLook(); USND.tape();
+  papers.length = 0; closeLook(); USND.tape();
   seam = { kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumByName(P.medium(P.area(S.x - CX, (S.y - CY) * ZS))), medTo: null, to: null };
   const id = exit || P.entrance;
   loadScene(upKey(id)).then(() => faceTo(id)).catch(fail);
@@ -829,7 +845,7 @@ function dropFocus() { S.focus = null; for (const id of ['p3name', 'p3hint', 'p3
 function knock() {
   if (!UND || UND.ride) return;
   UND.knocks.push(UND.t); if (UND.knocks.length > 6) UND.knocks.shift();
-  USND.knock();
+  USND.knock(UND.P.echo ? UND.P.echo(UND.P.area(S.x - CX, (S.y - CY) * ZS)) : 1);   // ствол Кольской отвечает долго
   if (!UND.answerAt && Math.random() < 0.18) UND.answerAt = UND.t + 2 + Math.random() * 1.5;
 }
 // поезд забрал: веки сходятся под гул — наверху, у колодца, открываются; билет погашен (в один конец)
@@ -854,6 +870,7 @@ function readForeign() {
 // шёпот: обрывок строки места, пишется пером при страннике; кто поздоровался — у дальней стены, кто нет — у самого уха
 function whisper(text, near) {
   const el = $('p3whisper'); if (!el) return;
+  if (UND) UND.whisperUntil = UND.t + text.length * 0.07 + 3.4;   // пока пишется шёпот, перо Писца стоит: источник ниже
   clearTimeout(whisperTimer);
   el.className = near ? 'near' : 'wall';
   el.style.left = near ? '50%' : (Math.random() < 0.5 ? 16 + Math.random() * 14 : 70 + Math.random() * 14) + '%';
@@ -907,13 +924,13 @@ function coldStep(dt, moved, X, Z, area) {
     if (r === 'kept') {
       if (!pocket.kept.includes(F.text)) pocket.kept.push(F.text);
       UND.keptNow.push(F.text); savePocket(); UND.frost = null; if (F.i >= 0) UND.frostDone.add(F.i); frostWrite(F.text, 1); frostEnd(true);
-      if (!UND.keptPaper) { UND.keptPaper = true; openText({ name: '', look: U7_TEXT.kept }); }
+      if (!UND.keptPaper) { UND.keptPaper = true; paperAfter({ name: '', look: U7_TEXT.kept }); }
     } else if (r === 'melt') { UND.frost = null; if (F.i >= 0) UND.frostDone.add(F.i); frostEnd(false); }
     else frostWrite(F.text, Math.min(1, F.t / frostTime(F.text)));
   }
   // Дежурный: на шаги встаёт без удивления и наливает кипяток — раз за спуск; ушёл надолго — сел обратно
   const ev = dutyStep(UND.duty, dt, Math.hypot(X - U7.STOOL.x, Z - U7.STOOL.z), moved);
-  if (ev === 'poured') { UND.pouredAt = UND.t; openText({ name: U7_TEXT.dutyName, look: U7_TEXT.pour }); USND.pour(); }
+  if (ev === 'poured') { UND.pouredAt = UND.t; paperAfter({ name: U7_TEXT.dutyName, look: U7_TEXT.pour }); USND.pour(); }
   UND.duty.k = clamp(UND.duty.k + (UND.duty.st === 'sit' ? -1 : 1) * dt / 0.6, 0, 1);
   // печка: уголёк у неё отходит — с самого тусклого до полного за двенадцать секунд; трещит рядом
   const ds = Math.hypot(X - UND.stove.X, Z - UND.stove.Z);
@@ -922,7 +939,7 @@ function coldStep(dt, moved, X, Z, area) {
   // криосклеп: уголёк тускнеет вдвое быстрее и тикает; шёпотов нет — бумажка о тишине; на стекле кадра растёт иней
   if (inWD) {
     UND.emberT += dt;
-    if (!UND.wdPaper) { UND.wdPaper = true; openText({ name: '', look: U7_TEXT.silence }); }
+    if (!UND.wdPaper) { UND.wdPaper = true; paperAfter({ name: '', look: U7_TEXT.silence }); }
     if (UND.t >= UND.tickAt) { UND.tickAt = UND.t + 0.5; USND.tick(emberLight(UND.emberT).k / EMBER.K); }
   }
   UND.frostScreen = clamp(UND.frostScreen + (inWD ? dt / 25 : -dt / 8), 0, 1);
@@ -930,6 +947,33 @@ function coldStep(dt, moved, X, Z, area) {
   const N = U7.WIN, facing = -Math.sin(S.yaw) > 0.7;
   UND.circle = circleStep(UND.circle, dt, inWD && !moved && facing && Math.hypot(X - (N.x - 12), Z - N.z) < CIRCLE.NEAR);
   if (UND.circle >= 0.9 && !UND.circleDone) { UND.circleDone = true; pocket.wd++; savePocket(); }
+}
+// вечный отбой (канон): расписался в журнале учений — единственная запись за век; потом бумажка «Учения прошли успешно…»;
+// навсегда — репродуктор при этом страннике не шипит, гермодверь в сторону неона открыта, снаружи задняя дверь вагона пускает
+function signJournal() {
+  if (!UND || pocket.signed) return;
+  pocket.signed = true; savePocket(); U4_STATE.signed = true;
+  openText({ name: U4_TEXT.journalName, look: U4_TEXT.journal }); papers.unshift({ name: '', look: U4_TEXT.drill });
+  dropFocus(); USND.sign(); USND.hermo();
+}
+// убежище на шаге: отбой, гермодверь, второе дно у устья, канарейка и шахтёр, перо Писца, крепь
+function shelterStep(dt, moved, X, Z, area) {
+  const ev = offStep(UND.off, dt, { inCut: offInCut(X, Z), signed: pocket.signed, roll: UND.offRoll });
+  if (ev === 'hiss') USND.speakerHiss(OFF.HISS);
+  else if (ev === 'say') { USND.speakerVoice(); paperAfter({ name: '', look: U4_TEXT.off }); }
+  UND.door = clamp(UND.door + (pocket.signed ? dt / 1.6 : -dt), 0, 1); U4_STATE.open = UND.door > 0.9;   // проём пускает, когда полотно отошло
+  { const ic = offInCut(X, Z); if (ic !== UND.inCut) { UND.inCut = ic; if (S.focus && S.focus.id === 'u_cut_shelter') dropFocus(); } }   // у столика — дело «расписаться»
+  if (deepStep(UND.deep, UND.t, dt, { near: Math.hypot(X - U4.KOLA.mouth.x, Z - U4.KOLA.mouth.z) < DEEP.NEAR, moving: moved }) === 'deep') USND.deep();
+  canaryStep(UND.canary, dt, Math.random());
+  const lv = clamp(1 - Math.hypot(X - U4.MINER.x, Z - U4.MINER.z) / 320, 0, 1);
+  if (!UND.canary.silent && UND.t >= UND.chirpAt) { UND.chirpAt = UND.t + 0.7 + Math.random() * 2.4; if (lv > 0.04) USND.canary(lv); }
+  minerStep(UND.miner, dt, { lit: inBeam(X, Z) && minerTurn(UND.miner.st, UND.miner.t) > 0.8, silent: UND.canary.silent });
+  { const tk = TK !== null ? TK : S.t * 60, cyc = Math.floor((tk * 0.11 - Math.PI * 1.5) / (Math.PI * 2));   // удар — когда кайло внизу, у породы (как у формы)
+    if (UND.pickCyc === null) UND.pickCyc = cyc;
+    if (cyc !== UND.pickCyc) { UND.pickCyc = cyc; if (UND.miner.st === 'work' && lv > 0.04) USND.pickaxe(lv); } }
+  if (UND.miner.st === 'work' && UND.t >= UND.murmurAt) { UND.murmurAt = UND.t + 8 + Math.random() * 8; if (lv > 0.04) USND.murmur(lv); }   // говорит с забоем
+  if (area === 'mine' && UND.t >= UND.creakAt) { UND.creakAt = UND.t + 10 + Math.random() * 16; USND.creak(); }
+  if (UND.t >= UND.whisperUntil && UND.t >= UND.penAt) { UND.penAt = UND.t + 0.22 + Math.random() * 0.2; const pv = clamp(1 - Math.hypot(X - U4.SCRIBE.x, Z - U4.SCRIBE.z) / 90, 0, 1); if (pv > 0.04) USND.pen(pv); }
 }
 // гербарий темноты (канон): у белой стены среза поднёс уголёк — рядом, мимо заваленного хода, раскрылась тень пиона; ещё раз —
 // снял её: в кармане до первого дневного света. Одна тень за спуск
@@ -944,7 +988,7 @@ function layShadow(T) {
   if (!UND || !pocket.shadow || !T) return;
   pocket.shadow = false; savePocket();
   UND.upper = { id: T.id, t: UPPER, light: { X: T.X, Y: T.Y + 4, Z: T.Z, r: 80, k: 1, fire: true, breath: 0.1, flicker: 0.15, ph: 0.2, indoor: true } };
-  closeLook(); dropFocus(); whisper(upperAnswer(T), true); USND.lay();
+  UND.whisperUntil = UND.t + 1; closeLook(); dropFocus(); whisper(upperAnswer(T), true); USND.lay();   // бумажка из очереди — после шёпота
 }
 // катакомбы на шаге: схрон, машинистка, тень пиона, далёкое пение, диггеры
 function cataStep(dt, moved, X, Z, area) {
@@ -973,16 +1017,18 @@ function underStep(dt, moved) {
     const ev = trainStep(UND.train, dt, { platform: area === 'platform', back: fz < -0.5, moving: moved || UND.ride, ticket: pocket.ticket });
     if (ev === 'come') USND.trainCome(pocket.ticket, TRAIN.PASS);
     else if (ev === 'gone') USND.trainStop();
-    else if (ev === 'ticket') { openText({ name: '', look: U5_TEXT.pass }); const m = new Mesh(); buildTicket(m); R.setModel('ticket', m.out(), { dynamic: true }); }
+    else if (ev === 'ticket') { paperAfter({ name: '', look: U5_TEXT.pass }); const m = new Mesh(); buildTicket(m); R.setModel('ticket', m.out(), { dynamic: true }); }
     else if (ev === 'ride') rideToWell();
     UND.shake = UND.train.pass > 0 ? Math.sin(Math.PI * UND.train.pass / TRAIN.PASS) : UND.ride ? 1 : 0;
   } else if (UND.key === 'u7') coldStep(dt, moved, X, Z, area);
   else if (UND.key === 'u2') cataStep(dt, moved, X, Z, area);
+  else if (UND.key === 'u4') shelterStep(dt, moved, X, Z, area);
   if (UND.upper) { UND.upper.t -= dt; if (UND.upper.t <= 0) UND.upper = null; }   // «верхняя» вещь — минуту
+  if (papers.length && !papersHeld()) openText(papers.shift());                     // отложенная бумажка — когда дописана строка
   if (UND.greetAt >= 0) {
     const s = UND.t - UND.greetAt;
     if (!UND.inhaled && s >= GREET.INHALE) { UND.inhaled = true; USND.inhale(); }
-    if (!UND.greeted && s >= GREET.LINE) { UND.greeted = true; openText({ name: '', look: U5_TEXT.greet }); }
+    if (!UND.greeted && s >= GREET.LINE) { UND.greeted = true; paperAfter({ name: '', look: U5_TEXT.greet }); }
   }
   if (UND.answerAt && UND.t >= UND.answerAt) { UND.answerAt = 0; USND.answer(); }
   if (UND.t >= UND.drip) { UND.drip = UND.t + 7 + Math.random() * 14; USND.drip(); }
@@ -1169,7 +1215,13 @@ function step(dt) {
       }
       return false;
     };
-    const free = UND ? (x, y) => { const v = UND.P.floor(x - CX, (y - CY) * ZS); return v !== null && (v - h0) / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * ZS)) < 2.4; }   // изнанка: сквозь породу не ходят
+    const free = UND ? (x, y) => {                                                            // изнанка: сквозь породу не ходят
+      const v = UND.P.floor(x - CX, (y - CY) * ZS), len = Math.hypot(x - S.x, (y - S.y) * ZS);
+      if (v === null || (v - h0) / Math.max(0.01, len) >= 2.4) return false;
+      if (UND.P.floor(S.x - CX, (S.y - CY) * ZS) === null) return true;
+      for (let k = 1, n = Math.ceil(len / 2); k < n; k++) { const f = k / n; if (UND.P.floor(S.x + (x - S.x) * f - CX, (S.y + (y - S.y) * f - CY) * ZS) === null) return false; }   // по пути — пол: длинный шаг не перепрыгнет дверь
+      return true;
+    }
       : (x, y) => !W.isBlocked(x - 6, y - 23, solidLocs, cur) && !ring(x, y) && (footY(x, y) - h0) / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * ZS)) < 2.4;
     if (free(nx, ny)) { S.x = nx; S.y = ny; }
     else if (free(nx, S.y)) { S.x = nx; S.vz *= 0.5; }
@@ -1239,7 +1291,15 @@ function advanceLook() {
     $('p3look').classList.toggle('more', lookLine < lookLines.length - 1);
   } else closeLook();
 }
-function closeLook() { $('p3look').hidden = true; S.lookOpen = false; $('p3').classList.remove('looking'); lookLines = []; lookLine = 0; }
+// бумажки следом (канон: «Закрыл — бумажка …»): встают, как только закроется открытая — чем бы ни закрыли; событие не перебивает
+// того, что читают; пока пишется шёпот или иней — ждёт, чтобы не закрыть строку; на смене места очередь сгорает
+let papers = [];
+const papersHeld = () => S.lookOpen || (UND && (UND.frost || UND.t < (UND.whisperUntil || 0)));
+function paperAfter(o) { if (papersHeld()) papers.push(o); else openText(o); }
+function closeLook() {
+  $('p3look').hidden = true; S.lookOpen = false; $('p3').classList.remove('looking'); lookLines = []; lookLine = 0;
+  if (papers.length) { if (!UND) papers.length = 0; else if (!papersHeld()) openText(papers.shift()); }
+}
 
 let capTimer = 0;
 function caption() {
@@ -1258,7 +1318,8 @@ const ACT = {
   use() {
     const f = S.focus, u = f && f.use;
     if (u === 'door') { HST.want = HST.door > 0.5 ? 0 : 1; closeLook(); }
-    else if (u === 'down') { if (seenScenes.has(f.id)) goUnder(f.under, f.from); else { seenScenes.add(f.id); openText({ name: f.scene.title, look: f.scene.text }); USND.tape(); } }
+    else if (u === 'down') { if (f.locked && f.locked()) { openText({ name: f.sceneLocked.title, look: f.sceneLocked.text }); USND.tape(); } else if (seenScenes.has(f.id)) goUnder(f.under, f.from); else { seenScenes.add(f.id); openText({ name: f.scene.title, look: f.scene.text }); USND.tape(); } }
+    else if (u === 'sign') signJournal();
     else if (u === 'up') goUp(f.side && UND && UND.P.entrances ? UND.P.entrances[f.side] : null);
     else if (u === 'herb') herb();
     else if (u === 'lay') layShadow(f);
@@ -1438,12 +1499,25 @@ function draw() {
     const em = emberLight(UND.emberT, UND.greetAt >= 0 ? flareAt(UND.t - UND.greetAt) : 0, draft);
     // криосклеп: тёплых пятен ноль — огонёк становится пеплом, свет холодный и меньше (канон)
     const ash = UND.key === 'u7' && UND.P.area(S.x - CX, (S.y - CY) * ZS) === 'wd', er = em.r * (ash ? 0.75 : 1);
-    const hand = [0, 1, 2].map(i => eye[i] + right[i] * 5.5 - up[i] * 6.5 + fwd[i] * 12);
+    // уголёк в руке светит вперёд, но не сквозь стену: у стены огонёк ближе к глазу (иначе стена светится с той стороны, а эта — чёрная)
+    let reach = 12;
+    { const hl = Math.hypot(fwd[0], fwd[2]) || 1, hx = fwd[0] / hl, hz = fwd[2] / hl;
+      for (let d = 2; d <= 12; d += 2) if (UND.P.floor(eye[0] + hx * d, eye[2] + hz * d) === null) { reach = Math.max(0.5, d - 3); break; } }
+    const at = (rc) => { const nr = Math.min(1, rc / 8); return [0, 1, 2].map(i => eye[i] + right[i] * 5.5 * nr - up[i] * 6.5 * Math.max(0.2, nr) + fwd[i] * rc); };
+    const hand = at(reach), handM = at(Math.max(4, reach));                                  // свет у самой стены — к глазу; огонёк в руке — не у лица
     Object.assign(UND.ember, { X: hand[0], Y: hand[1] + 2, Z: hand[2], r: er, k: em.k / 1.25 * (ash ? 0.8 : 1) });
     lights = [UND.ember, ...(UND.stove ? [UND.stove] : []), ...UND.fire, ...(UND.upper ? [UND.upper.light] : []), ...trainLights(UND.train.pass).map(o => ({ ...o, breath: 0, flicker: 0, ph: 0, indoor: true }))];
-    emberMesh.clear(); emberMesh.push().move(hand[0], hand[1], hand[2]).scale(0.42); buildEmber(emberMesh, em.h * (1 + 0.08 * Math.sin(tk * 0.4)), ash); emberMesh.pop();
+    emberMesh.clear(); emberMesh.push().move(handM[0], handM[1], handM[2]).scale(0.42); buildEmber(emberMesh, em.h * (1 + 0.08 * Math.sin(tk * 0.4)), ash); emberMesh.pop();
     R.setModel('ember', emberMesh.out(), { dynamic: true });
     // холодная жила: Дежурный, пар (выдох, стакан), счётчик крутится, иней на окошке саркофага
+    // убежище: гермодверь, искра в стекле противогазного шкафа и дрожь у тарелки, шахтёр с канарейкой, Писец; свет лампы на каске
+    if (UND.key === 'u4') {
+      cacheMesh.clear(); buildDoor(cacheMesh, UND.door); if (pocket.signed) buildSignature(cacheMesh); R.setModel('door', cacheMesh.out(), { dynamic: true });
+      bloomMesh.clear(); buildSpark(bloomMesh, S.x - CX, (S.y - CY) * ZS); if (UND.off.hiss > 0) buildHiss(bloomMesh, Math.floor(tk / 2)); R.setModel('spark', bloomMesh.out(), { dynamic: true });
+      typistMesh.clear(); buildMiner(typistMesh, UND.miner.st, UND.miner.t, tk); buildCanary(typistMesh, UND.canary.silent, tk); R.setModel('miner', typistMesh.out(), { dynamic: true });
+      diggerMesh.clear(); buildScribe(diggerMesh, UND.t >= UND.whisperUntil, tk); R.setModel('scribe', diggerMesh.out(), { dynamic: true });
+      Object.assign(UND.lamp, minerLamp(minerTurn(UND.miner.st, UND.miner.t)));
+    }
     // катакомбы: полка-дверь схрона, машинистка с машинкой (и копия на краю стола), тень пиона на извёстке, огоньки диггеров
     if (UND.key === 'u2') {
       cacheMesh.clear(); buildCacheDoor(cacheMesh, UND.cache.r); R.setModel('cache', cacheMesh.out(), { dynamic: true });
@@ -1477,7 +1551,7 @@ function draw() {
   else setMed(medNow, SEAM_Q && SEAM_Q.stage === 'assemble' ? mediumOf(0) : medNow);
   const wk = sw && !S.wake ? sw.wake : wakeF, wakeAll = lid.v > 0 ? [Math.max(wk[0], lid.v), wk[1], wk[2], wk[3]] : wk;   // веки по воле мира — поверх
   const F = {
-    eye, right, up, fwd, tanX, tanY, near: NEAR, far: FAR,
+    eye, right, up, fwd, tanX, tanY, near: UND ? 0.5 : NEAR, far: UND ? 8000 : FAR,   // под землёй — ближе: у стены под углом глаз за неё не заглядывает
     sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
     lights: lightBuf, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
     haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, fireZ: UND ? 1e9 : 7000, idZ: 900,

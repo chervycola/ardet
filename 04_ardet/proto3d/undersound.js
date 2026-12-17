@@ -56,7 +56,7 @@ export function roomOn(on, kind = 'u5') {
   if (room || !ensure()) return;
   const t = ctx.currentTime, g = ctx.createGain(); env(g, t, [[2.5, 0.5]]); g.connect(out);
   const nodes = [];
-  const hum = kind === 'u7' ? [[50, 0.045], [100, 0.03], [150.6, 0.008]] : kind === 'u2' ? [[33, 0.05], [33.4, 0.04], [66.2, 0.008]] : [[41, 0.05], [41.7, 0.04], [82.5, 0.012]];   // катакомбы — ниже и глуше
+  const hum = kind === 'u7' ? [[50, 0.045], [100, 0.03], [150.6, 0.008]] : kind === 'u2' ? [[33, 0.05], [33.4, 0.04], [66.2, 0.008]] : kind === 'u4' ? [[46, 0.04], [92, 0.022], [46.6, 0.03]] : [[41, 0.05], [41.7, 0.04], [82.5, 0.012]];   // катакомбы — ниже и глуше; убежище — сухой бетон
   for (const [f, lv] of hum) { const o = ctx.createOscillator(); o.frequency.value = f; const og = ctx.createGain(); og.gain.value = lv; o.connect(og); og.connect(g); o.start(); nodes.push(o); }
   const n = noise(), bp = filt('bandpass', 320, 0.8), ng = ctx.createGain(); ng.gain.value = 0.045;
   const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.03; lfo.connect(lg); lg.connect(ng.gain);
@@ -76,10 +76,13 @@ export function inhale() {
   b.b.frequency.setValueAtTime(220, b.t0); b.b.frequency.linearRampToValueAtTime(700, b.t0 + 2.6);
 }
 // стук по стене: удар и эхо (дальняя стена отвечает позже ближней)
-export function knock() {
+export function knock(tail = 1) {
   if (!ensure()) return;
   tone(160, 70, 0.14, 0.32); burst('bandpass', 1800, 1.5, [[0.004, 0.22], [0.05, 0]]);
-  [[0.13, 0.11], [0.31, 0.07], [0.55, 0.045], [0.86, 0.025]].forEach(([at, lv]) => { tone(150, 70, 0.14, lv, at); burst('bandpass', 1500, 1.5, [[0.004, lv * 0.5], [0.05, 0]], at); });
+  const taps = [[0.13, 0.11], [0.31, 0.07], [0.55, 0.045], [0.86, 0.025]];
+  for (let k = 1; tail > 1.5 && k <= Math.round(tail * 2); k++) taps.push([0.86 + k * 0.34, 0.025 * Math.pow(0.82, k)]);   // ствол — отвечает долго
+  const g = Math.min(1, tail) ** 2;                                                                                  // сухой бетон почти не отвечает (канон: эхо убежища — четверть)
+  taps.forEach(([at, lv]) => { const a = at * Math.min(1, tail) ** 0.3; tone(150, 70, 0.14, lv * g, a); burst('bandpass', 1500, 1.5, [[0.004, lv * 0.5 * g], [0.05, 0]], a); });
 }
 // иногда из темноты стучат в ответ: два глухих удара издалека
 export function answer() { if (!ensure()) return; for (const at of [0, 0.32]) { tone(120, 55, 0.2, 0.08, at); burst('lowpass', 500, 0.7, [[0.006, 0.05], [0.12, 0]], at); } }
@@ -147,3 +150,37 @@ export function choir(level = 0.5) {
 }
 // за завалом смеются диггеры: короткие выдохи-слоги вдалеке
 export function laugh(level = 0.4) { if (!ensure()) return; const n = 3 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k++) burst('bandpass', 600 + Math.random() * 300, 4, [[0.02, 0.05 * level], [0.12, 0]], k * (0.16 + Math.random() * 0.05)); }
+
+// ── убежище и дно (U4) ──
+// репродуктор прочищает горло: шипение тарелки (sec — сколько), с треском
+export function speakerHiss(sec = 2.5) { if (!ensure()) return; burst('bandpass', 3200, 0.6, [[0.1, 0.05], [sec - 0.2, 0.04], [sec, 0]]); for (let k = 0; k < 6; k++) burst('highpass', 4000, 1, [[0.003, 0.05], [0.02, 0]], Math.random() * sec); }
+// голос тарелки — с расстановкой, без слов (слова — на бумажке): девять слогов в узкой полосе, как из старого громкоговорителя
+export function speakerVoice() {
+  if (!ensure()) return;
+  const syl = [0, 0.32, 1.1, 1.36, 1.6, 1.84, 2.6, 2.86, 3.1];
+  syl.forEach((at, k) => {
+    const t0 = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain(), b1 = filt('bandpass', 700 + (k % 3) * 220, 6), b2 = filt('bandpass', 1500, 4);
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(128 - k * 1.5, t0); env(g, t0, [[0.03, 0.05], [0.18, 0.035], [0.24, 0]]);
+    o.connect(b1); o.connect(b2); b1.connect(g); b2.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 0.3);
+  });
+}
+// расписался: перо по бумаге
+export function sign() { if (!ensure()) return; for (let k = 0; k < 5; k++) burst('highpass', 3600, 1.4, [[0.02, 0.04], [0.09, 0]], k * 0.11); }
+// гермодверь открывается без скрипа: только тяжёлый мягкий ход полотна
+export function hermo() { if (!ensure()) return; const b = burst('lowpass', 220, 0.8, [[0.4, 0.08], [1.4, 0.05], [1.8, 0]], 0.6); b.b.frequency.linearRampToValueAtTime(140, b.t0 + 1.6); }
+// второе дно: снизу, из ствола, — гул и что-то похожее на голоса, далеко (канон байки «звуки»: её никто не подтвердил)
+export function deep() {
+  if (!ensure()) return;
+  tone(38, 32, 6, 0.06); tone(57, 49, 5, 0.025, 0.6);
+  for (let k = 0; k < 5; k++) { const b = burst('bandpass', 380 + Math.random() * 260, 7, [[0.5, 0.025], [1.2, 0.018], [1.8, 0]], 1 + k * 0.9 + Math.random() * 0.5); b.b.frequency.linearRampToValueAtTime(260 + Math.random() * 200, b.t0 + 1.6); }
+}
+// канарейка: короткая трель (level — ближе громче)
+export function canary(level = 1) { if (!ensure()) return; const n = 3 + Math.floor(Math.random() * 4), f = 3200 + Math.random() * 900; for (let k = 0; k < n; k++) tone(f + (k % 2) * 600, f * 1.08, 0.06, 0.03 * level, k * 0.075); }
+// кайло по углю
+export function pickaxe(level = 1) { if (!ensure()) return; tone(210, 90, 0.08, 0.12 * level); burst('bandpass', 1300, 1.2, [[0.003, 0.09 * level], [0.09, 0]]); }
+// шахтёр говорит с забоем — неразборчиво, низко
+export function murmur(level = 1) { if (!ensure()) return; for (let k = 0; k < 4; k++) { const b = burst('bandpass', 260 + Math.random() * 160, 5, [[0.05, 0.05 * level], [0.22, 0]], k * (0.24 + Math.random() * 0.1)); } }
+// крепь скрипит
+export function creak() { if (!ensure()) return; const t0 = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), b = filt('bandpass', 420, 8); o.type = 'sawtooth'; o.frequency.setValueAtTime(70, t0); o.frequency.linearRampToValueAtTime(95, t0 + 0.9); env(g, t0, [[0.2, 0.03], [0.8, 0.02], [1, 0]]); o.connect(b); b.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 1.05); }
+// перо Писца-автомата: сухой штрих
+export function pen(level = 1) { if (!ensure()) return; burst('highpass', 5200, 1.6, [[0.01, 0.03 * level], [0.07, 0]]); }

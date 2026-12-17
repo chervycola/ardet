@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 977 399. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 977 399. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 977 504. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 977 504. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -919,7 +919,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='381dc82 · 2026-12-17';console.log('[оттиск]', '381dc82 · 2026-12-17');
+<script>window.ARDET_BUILD='9967753 · 2026-12-17';console.log('[оттиск]', '9967753 · 2026-12-17');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_MOBILE=1;window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -33217,7 +33217,7 @@ System.register("world/underside", ["content/underside", "core/time"], function 
 Расписываешься. Единственная запись за век.`);
             exports_79("DRILL_LINE", DRILL_LINE = 'Учения прошли успешно: никто не пришёл, никто не пострадал.');
             exports_79("OFF_LINE", OFF_LINE = '— Отбой. Всем спасибо. Все свободны.');
-            SIGNED_LOOK = 'Гермодверь в сторону неона приоткрыта: открылась без скрипа. Убежище считает тебя своим проверяющим.';
+            exports_79("SIGNED_LOOK", SIGNED_LOOK = 'Гермодверь в сторону неона приоткрыта: открылась без скрипа. Убежище считает тебя своим проверяющим.'); // наружу — для изнанки в объёме
             {
                 const th = thingById('u_cut_shelter'), base = th.look;
                 th.useShown = () => !under.signed;
@@ -81600,6 +81600,7 @@ System.register("render/underside", ["core/time", "world/underside"], function (
                 3: ['XX.', '..X', '.X.', '..X', 'XX.'], 4: ['X.X', 'X.X', 'XXX', '..X', '..X'], 5: ['XXX', 'X..', 'XX.', '..X', 'XX.'],
                 6: ['.XX', 'X..', 'XX.', 'X.X', '.X.'], 7: ['XXX', '..X', '.X.', '.X.', '.X.'], 8: ['.X.', 'X.X', '.X.', 'X.X', '.X.'], 9: ['.X.', 'X.X', '.XX', '..X', 'XX.'],
             };
+            exports_218("UNDER_FONT", FONT);
             scrawl = (x0, y0, w, rowsN, c, seed, step = 3) => {
                 for (let j = 0; j < rowsN; j++)
                     for (let x = x0; x < x0 + w; x++)

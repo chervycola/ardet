@@ -48,9 +48,11 @@ const SM = await import('../proto3d/seam.js');                // шов межд
 const UN = await import('../proto3d/under.js');               // изнанка в объёме: метро U5 (слово автора 17.12)
 const U7M = await import('../proto3d/under7.js');             // изнанка в объёме: холодная жила U7 (слово автора 17.12: «Этап 3 холод»)
 const U2M = await import('../proto3d/under2.js');             // изнанка в объёме: катакомбы U2 и подполье (слово автора 17.12: «Этап 4 подполье»)
+const U4M = await import('../proto3d/under4.js');             // изнанка в объёме: убежище U4 и дно (слово автора 17.12: «Этап 5 дно»)
 const GUT = await import('../src/content/underside.js');       // осмотры изнанки прежней игры
 const GUA = await import('../src/world/useActions.js');        // сцены спусков прежней игры
 const GUS = await import('../src/world/underside.js');         // слова изнанки прежней игры: иней, Дежурный, криосклеп
+const GUSR = await import('../src/render/underside.js');      // шрифт надписей изнанки прежней игры
 const WEAVE = await import('../src/content/world_weave.js');  // эпохи колец: имена треков
 const SITE = createRequire(import.meta.url)('../site.js');     // папка сайта: что кладётся в корень под каким именем
 const AVL = await import('../proto3d/archvol.js');            // объём постройки эпохи из плана набора (этап 2 плана моделирования)
@@ -1497,7 +1499,7 @@ test('изнанка: слова — канон дословно, новых с�
 test('изнанка в листе: спуск — дело у заклеенного входа (сцена, потом вниз) швом; внизу — пол станции, свет уголька, стук на Q; эфир молчит; поезд — к колодцу', () => {
   const mn = read('../proto3d/main.js'), sh = read('../proto3d/shell.js'), pg = read('../proto3d/page.html');
   ok(/metro_sealed: \{ under: 'u5', useLabel: '↓ под ленту', scene: U5_TEXT\.sealed \}/.test(mn) && /for \(const T of targets\) if \(DOWN\[T\.id\]\) Object\.assign\(T, \{ use: 'down' \}, DOWN\[T\.id\]\);/.test(mn), 'у входа нет дела «под ленту»');
-  ok(/else if \(u === 'down'\) \{ if \(seenScenes\.has\(f\.id\)\) goUnder\(f\.under, f\.from\); else \{ seenScenes\.add\(f\.id\); openText\(\{ name: f\.scene\.title, look: f\.scene\.text \}\);/.test(mn), 'первое дело не показывает сцену или второе не ведёт вниз');
+  ok(/else if \(u === 'down'\) \{ (?:if \(f\.locked && f\.locked\(\)\) \{ openText\(\{ name: f\.sceneLocked\.title, look: f\.sceneLocked\.text \}\); USND\.tape\(\); \} else )?if \(seenScenes\.has\(f\.id\)\) goUnder\(f\.under, f\.from\); else \{ seenScenes\.add\(f\.id\); openText\(\{ name: f\.scene\.title, look: f\.scene\.text \}\);/.test(mn), 'первое дело не показывает сцену или второе не ведёт вниз');
   ok(/seam = \{ kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf\(curZone\.ring\)/.test(mn) && /loadUnder\(key(, false, from)?\)\.catch\(fail\)/.test(mn), 'спуск не швом');
   ok(/if \(UND\) \{ const v = UND\.P\.floor\(x - CX, \(y - CY\) \* ZS\);/.test(mn) && /const free = UND \?/.test(mn), 'внизу пол или стены — верхние');
   ok(/const sky = UND \? DARK_SKY : skyLight\(\);/.test(mn) && /darkF = \[1, er, kw\.r, kw\.a\];/.test(mn) && /dark: darkF/.test(mn), 'внизу видно небо или нет темноты');
@@ -1585,7 +1587,7 @@ test('холод: формы — тёплое только в каптёрке; 
 
 test('холод в листе: «❄ морозилка» у подсобки парка — сцена, потом вниз; жила — второе место движка; пар идёт со взглядом; иней на стекле кадра — иглами; имена ввоза не повторяются', () => {
   const mn = read('../proto3d/main.js'), rd = read('../proto3d/render.js'), pg = read('../proto3d/page.html');
-  ok(/park_freezer: \{ under: 'u7', useLabel: '❄ морозилка', scene: U7_TEXT\.freezer \}/.test(mn) && /const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7(, u2: PLACE_U2)? \};/.test(mn), 'морозилка не ведёт вниз');
+  ok(/park_freezer: \{ under: 'u7', useLabel: '❄ морозилка', scene: U7_TEXT\.freezer \}/.test(mn) && /const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7(, u2: PLACE_U2)?(, u4: PLACE_U4)? \};/.test(mn), 'морозилка не ведёт вниз');
   eq(U7M.U7_TEXT.freezer.title, 'МОРОЗИЛКА', 'сцена у морозилки:');
   ok(/\} else if \(UND\.key === 'u7'\) coldStep\(dt, moved, X, Z, area\);/.test(mn), 'холод не шагает');
   ok(/UND\.puffs\.push\(\{ t: 0, breath: true, s: 0\.6 \+ 0\.4 \* cold \}\);/.test(mn) && /p\.breath \? breathPuffAt\(S\.x - CX, S\.camY, \(S\.y - CY\) \* ZS, S\.yaw, a\)/.test(mn), 'пар не идёт со взглядом');
@@ -1594,7 +1596,7 @@ test('холод в листе: «❄ морозилка» у подсобки �
   ok(/frost: UND \? UND\.frostScreen : 0/.test(mn), 'кадр не знает инея');
   ok(/#p3whisper\.frost \{[^}]*text-shadow: 0 0 1px/.test(pg), 'строка инея без тушевой каймы');
   // имена ввоза и верхнего уровня не повторяются: сборка tsc дубль не ловит и молча берёт чужое (так пропадал пар)
-  for (const f of ['main.js', 'under.js', 'under7.js', 'under2.js', 'seam.js', 'shell.js', 'render.js', 'undersound.js']) {
+  for (const f of ['main.js', 'under.js', 'under7.js', 'under2.js', 'under4.js', 'seam.js', 'shell.js', 'render.js', 'undersound.js']) {
     const src = read('../proto3d/' + f), names = [];
     for (const mm of src.matchAll(/^import\s+\{([^}]+)\}\s+from/gm)) for (const part of mm[1].split(',')) { const nm = part.trim().split(/\s+as\s+/).pop().trim(); if (nm) names.push(nm); }
     for (const mm of src.matchAll(/^import\s+\*\s+as\s+(\w+)/gm)) names.push(mm[1]);
@@ -1672,12 +1674,139 @@ test('подполье: формы — тепло только в типогра
 test('подполье в листе: колоннада — «→ вглубь», чёрный собор — «✝ в крипту»; ход о двух концах: выходишь там, куда поднялся, у лица постройки; гербарий, тень на вещь, схрон, машинистка в шаге', () => {
   const mn = read('../proto3d/main.js');
   ok(/colonnade: \{ under: 'u2', from: 'west', useLabel: '→ вглубь', scene: U2_TEXT\.west \}/.test(mn) && /const cath = W\.locations\.find\(l => l\.upKey === 'cathedral'\); if \(cath\) \{ PLACE_U2\.entrances\.east = cath\.id; DOWN\[cath\.id\] = \{ under: 'u2', from: 'east', useLabel: '✝ в крипту', scene: U2_TEXT\.east \}; \}/.test(mn), 'входов в катакомбы нет');
-  ok(/const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7, u2: PLACE_U2 \};/.test(mn) && /goUnder\(f\.under, f\.from\)/.test(mn) && /loadUnder\(key, false, from\)/.test(mn), 'спуск не помнит сторону');
+  ok(/const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7, u2: PLACE_U2(, u4: PLACE_U4)? \};/.test(mn) && /goUnder\(f\.under, f\.from\)/.test(mn) && /loadUnder\(key, false, from\)/.test(mn), 'спуск не помнит сторону');
   ok(/else if \(u === 'up'\) goUp\(f\.side && UND && UND\.P\.entrances \? UND\.P\.entrances\[f\.side\] : null\);/.test(mn) && /loadScene\(upKey\(id\)\)\.then\(\(\) => faceTo\(id\)\)/.test(mn), 'выход не по концу хода');
   ok(/else if \(u === 'herb'\) herb\(\);/.test(mn) && /else if \(u === 'lay'\) layShadow\(f\);/.test(mn) && /pocket\.shadow && W\.skyAt\(S\.phase\)\.sun\) \{ pocket\.shadow = false; savePocket\(\); \}/.test(mn), 'гербария нет или тень не гаснет днём');
   ok(/else if \(UND\.key === 'u2'\) cataStep\(dt, moved, X, Z, area\);/.test(mn) && /if \(T\.greet\) \{ Object\.defineProperty\(o, 'use', \{ get: \(\) => \(UND && UND\.greetAt < 0 \? 'blow' : 'up'\) \}\);/.test(mn), 'катакомбы не шагают или у порога нельзя подуть');
   ok(/\.\.\.UND\.fire, \.\.\.\(UND\.upper \? \[UND\.upper\.light\] : \[\]\)/.test(mn), 'свеча, керосинка или свет верхней вещи не светят');
   ok(read('../proto3d/undersound.js').includes("kind === 'u2' ?") && /export function typeKey\(/.test(read('../proto3d/undersound.js')), 'у катакомб нет своего звука');
+});
+
+const U4 = U4M.U4;
+// ── ДНО (слово автора 17.12: «Этап 5 дно»; план — weave/UNDERGROUND_3D_2026-12-17.md §3.3 и §8; канон — weave/UNDERGROUND.md) ──
+test('дно: убежище — от стальной двери подвала ступенями в зал, картотека уходит в архив за стеклом, коридор к срезу; гермодверь пускает только расписавшегося; на север от линии — Кольская и забой, на запад — выработка', () => {
+  const U = U4M.U4, F = U.FLOOR, f = (X, Z, s = false) => U4M.u4Floor(X, Z, s);
+  eq([f(-129, 252), f(0, 160), f(-300, 140), f(0, 80), f(0, 0), f(-110, 0), f(0, -60), f(-300, -80), f(-250, -180), f(150, -100), f(-600, 0), f(-600, 22), f(-700, 0)], [U.TOPW, F, F, F, F, F, F, F, F, F, F, F, F], 'высоты по пути:');
+  const ya = f(-129, U.HALL.z1 + 1), yb = f(-129, U.CELLAR.z1 - 1); ok(ya !== null && yb !== null && Math.abs(yb - ya) / (U.CELLAR.z1 - U.HALL.z1 - 2) < 2.4, 'ступени подвала не проходятся');
+  for (let z = U.HALL.z1 - 1; z < U.CELLAR.top - 3; z += 1.5) ok(f(-129, z) !== null, 'ступени подвала с дырой на ' + z);
+  eq([f(0, -28, false), f(0, -28, true), f(10, -28, true)], [null, F, null], 'гермодверь (не расписался, расписался, мимо проёма):');
+  for (const [X, Z, what] of [[40, 124, 'ящики картотеки'], [133, 128, 'скамья'], [-480, 140, 'архив за стеклом'], [-300, -182, 'устье'], [-276, -192, 'табурет с магнитофоном'], [150, -160, 'портал машины'], [-754, 0, 'шахтёр'], [-684, -18, 'доска'], [22, 60, 'мимо коридора'], [-200, 40, 'порода']]) ok(f(X, Z, true) === null, what + ' проходится');
+  ok(f(0, 124) === F && f(13, 124) === F && f(16, 124) === null, 'против коридора у картотеки нет прохода или он заходит в ящики');
+  for (const [X, Z, what] of [[-145, 230, 'стена лестницы'], [-22, -31, 'южная стена тамбура (из тамбура)'], [-350, -131, 'северная стена бурового цеха'], [-661, 28, 'восточная стена забоя'], [-28, -22, 'столик с журналом'], [32, -25.5, 'противогазный шкаф'], [-41, -25.5, 'бетон в метр'], [41, 25.5, 'бетон в метр (юг)'], [-700, 16, 'клетка канарейки']]) ok(f(X, Z, true) === null, what + ' проходится');
+  for (const [X, Z] of [[-9.8, -38], [-10, -34], [-7, -45]]) eq([f(X, Z, false), f(X, Z, true)], [F, null], 'полотно гермодвери (' + X + ', ' + Z + ') — закрыта, отошла:');
+  ok(f(0, -4) === F && f(-10, 0) === F && f(20, -14) === F, 'у столика и шкафа не встать');
+  eq(['cellar', 'hall', 'aisle', 'archive', 'corridor', 'cut', 'line', 'tambour', 'kola', 'kola', 'zaboi', 'mine', 'mine'], [[-129, 230], [0, 160], [-300, 140], [-460, 140], [0, 80], [0, 0], [-110, 0], [0, -60], [-300, -180], [-230, -180], [150, -100], [-600, 0], [-600, 22]].map(([X, Z]) => U4M.u4Area(X, Z)), 'где стоит:');
+  const ring = x => (x - U.LINE.x0) % 8 === 0; ok([U.KOLA.x0, U.KOLA.x1, U.ZAB.x0, U.ZAB.x1].every(ring), 'штреки не по кольцам трубы — у проёмов щели в пустоту');
+  ok(U.HALL.h >= 24 && U.AISLE.h >= 24 && U.CORR.h >= 24 && U.MINE.h >= 24 && U.TAMB.h >= 24 && U.LINE.r * 2 > 24 + 10, 'странник (24) не проходит');
+  const P = U4M.PLACE_U4;
+  eq([P.key, P.entrances.west, P.entrances.east, P.medium('hall'), P.cold(0, 0)], ['u4', 'factory_cellar', 'carriage_89', 'etching', 0], 'место:');
+  U4M.U4_STATE.open = true; eq([P.floor(P.starts.west.x, P.starts.west.z), P.floor(P.starts.east.x, P.starts.east.z), P.floor(0, -28)], [U.TOPW, F, F], 'старты по сторонам (дверь отошла):');
+  U4M.U4_STATE.open = false; eq(P.floor(0, -28), null, 'проём пускает, пока полотно не отошло:');
+  eq(['hall', 'cut', 'tambour', 'kola', 'zaboi', 'mine'].map(a => P.whispers(a)), [GUS.MURMURS.u4, GUS.MURMURS.shelter, GUS.MURMURS.u4s, GUS.MURMURS.kola, GUS.MURMURS.godot, null], 'шёпоты (в выработке шахтёр говорит с забоем):');
+  ok(P.echo('kola') > P.echo('line') && P.echo('line') > P.echo('hall') && P.echo('hall') > 0, 'эхо: ствол Кольской отвечает не дольше всех');
+});
+
+test('дно: вечный отбой (канон) — на первом проходе среза за спуск, и то не всегда (0,6); не расписался — шипит 2,5 с, потом отбой; расписался — чисто; раз за спуск', () => {
+  eq([U4M.OFF.ROLL, U4M.OFF.HISS], [0.6, 150 / 60], 'числа канона (Math.random() < 0.6, шипение 150 шагов):');
+  ok(read('../src/world/underside.js').includes("if (Math.random() < 0.6) { this.say = OFF_LINE; this.hiss = this.signed ? 0 : 150; }"), 'канон прежней игры сменился — сверить числа');
+  const run = (sec, ctx, A = { heard: false, hiss: 0, said: false }) => { const ev = []; for (let t = 0; t < sec; t += 0.05) { const e = U4M.offStep(A, 0.05, ctx); if (e) ev.push([e, +t.toFixed(2)]); } return { A, ev }; };
+  eq(run(10, { inCut: false, signed: false, roll: 0.1 }).ev, [], 'вне среза:');
+  const q = run(10, { inCut: true, signed: false, roll: 0.7 }); eq([q.ev, q.A.said], [[], true], 'в этот спуск молчит:');
+  const h = run(6, { inCut: true, signed: false, roll: 0.3 }); eq(h.ev.map(e => e[0]), ['hiss', 'say'], 'не расписался:'); near(h.ev[1][1] - h.ev[0][1], 2.5, 0.06, 'шипит:');
+  const c = run(6, { inCut: true, signed: true, roll: 0.3 }); eq(c.ev, [['say', 0]], 'расписался — без шипения:');
+  run(30, { inCut: true, signed: false, roll: 0.1 }, h.A); eq(h.ev.length, 2, 'второй отбой за спуск:');
+  ok(U4M.offInCut(0, 0) && U4M.offInCut(40, -20) && !U4M.offInCut(100, 0) && !U4M.offInCut(0, 40), 'срез — не там');
+});
+
+test('дно: у устья Кольской неподвижный слышит снизу через четыре секунды; снова — не раньше чем через полминуты; на ходу и вдали — тихо', () => {
+  const K = { still: 0, next: 0 }, ev = []; let t = 0;
+  const run = (sec, ctx) => { for (const end = t + sec; t < end; t += 0.05) if (U4M.deepStep(K, t, 0.05, ctx) === 'deep') ev.push(+t.toFixed(1)); };
+  run(20, { near: true, moving: true }); run(20, { near: false, moving: false }); eq(ev, [], 'на ходу или вдали:');
+  run(40, { near: true, moving: false }); eq(ev.length, 2, 'за сорок секунд у устья:'); near(ev[0], 40 + U4M.DEEP.STILL, 0.1, 'первый:'); ok(ev[1] - ev[0] >= U4M.DEEP.AGAIN, 'снова раньше полминуты');
+});
+
+test('дно: шахтёр бьёт забой и раз в двадцать секунд оборачивается; попал в луч его лампы — смотрит, пока стоишь, и отворачивается; канарейка замолкла — бросает работу и слушает', () => {
+  const M = { st: 'work', t: 0 }, ev = [], run = (sec, ctx) => { for (let t = 0; t < sec; t += 0.05) { const e = U4M.minerStep(M, 0.05, ctx); if (e) ev.push(e); } };
+  run(19.9, { lit: false, silent: false }); eq(M.st, 'work', 'обернулся раньше:'); run(0.2, { lit: false, silent: false }); eq(M.st, 'turn', 'не обернулся:');
+  run(2.5, { lit: false, silent: false }); eq(M.st, 'work', 'не отвернулся:');
+  run(20.1, { lit: false, silent: false }); run(0.1, { lit: true, silent: false }); eq(M.st, 'see', 'в луче не увидел:'); run(3, { lit: true, silent: false }); eq(M.st, 'see', 'отвернулся, пока стоишь:');
+  run(0.1, { lit: false, silent: false }); eq(M.st, 'work', 'вышел из луча — смотрит дальше:');
+  run(1, { lit: false, silent: true }); eq(M.st, 'listen', 'канарейка замолкла — работает:'); run(1, { lit: false, silent: false }); eq(M.st, 'work', 'запела — слушает дальше:');
+  const W2 = { st: 'work', t: 0 }, go = (sec, ctx) => { for (let t = 0; t < sec; t += 0.05) U4M.minerStep(W2, 0.05, ctx); };
+  go(12, { lit: false, silent: false }); go(5, { lit: false, silent: true }); go(8.2, { lit: false, silent: false }); eq(W2.st, 'turn', 'после канарейки работа — сначала, оборот откладывается:');
+  eq([U4M.minerTurn('work', 1), U4M.minerTurn('see', 0), U4M.minerTurn('turn', 0.8)], [0, 1, 1], 'поворот:');
+  ok(U4M.inBeam(-700, 0) && !U4M.inBeam(-754, 30) && !U4M.inBeam(-600, 0) && !U4M.inBeam(-760, 0), 'луч — не там');
+  const L0 = U4M.minerLamp(0), L1 = U4M.minerLamp(1); ok(L0.X < U4.MINER.x && L1.X > U4.MINER.x + 10, 'лампа светит не туда: к забою и назад');
+  const Cn = { silent: false, t: 0, next: 9 }, cv = []; for (let t = 0; t < 40; t += 0.05) { const e = U4M.canaryStep(Cn, 0.05, 0.5); if (e) cv.push([e, Math.round(t * 2) / 2]); }
+  eq(cv, [['quiet', 9], ['sing', 13.5], ['quiet', 35.5]], 'канарейка: поёт, молчит, снова поёт:');
+});
+
+test('дно: слова — канон дословно (сцены спусков, журнал учений, отбой, вещи); машина в забое — без имени из пьесы и без строки меню (Беккет в игре не цитируется); верхняя вещь отвечает своей надписью или шёпотом', () => {
+  const X = U4M.U4_TEXT;
+  eq([X.west, X.east, X.locked], [GUA.useTexts.cellar_door, GUA.useTexts.carriage_back, GUA.useTexts.carriage_back_locked], 'сцены спусков:');
+  eq([X.journal, X.drill, X.off, X.signed], [GUS.JOURNAL_TEXT, GUS.DRILL_LINE, GUS.OFF_LINE, GUS.SIGNED_LOOK], 'отбой и журнал:');
+  ok(GUS.JOURNAL_TEXT.startsWith(X.journalName + '.'), 'имя журнала — не его первые слова');
+  const tg = U4M.u4Targets(), canon = ['u_up_cellar', 'u_up_carriage', 'u_kartoteka', 'u_benches', 'u_cut_shelter', 'u_kola', 'u_tape'];
+  eq(tg.slice(0, 7).map(t => [t.id, t.name, t.look]), canon.map(id => [id, GUT.UNDER_TEXT[id].name, GUT.UNDER_TEXT[id].look]), 'вещи — канон:');
+  eq([U4M.cutLook(false), U4M.cutLook(true)], [GUT.UNDER_TEXT.u_cut_shelter.look, GUT.UNDER_TEXT.u_cut_shelter.look + '\n\n' + GUS.SIGNED_LOOK], 'срез до и после подписи:');
+  ok(tg.every(t => !('room' in t)) && tg.filter(t => t.use === 'up').map(t => t.side).join() === 'west,east' && tg.find(t => t.id === 'u_cut_shelter').use === 'sign', 'дела вещей:');
+  { const car = tg.find(t => t.id === 'u_up_carriage'), was = U4M.U4_STATE.signed; U4M.U4_STATE.signed = false; const a = car.shown(); U4M.U4_STATE.signed = true; const b = car.shown(); U4M.U4_STATE.signed = was; eq([a, b], [false, true], 'задняя дверь вагона сквозь закрытую гермодверь:'); }
+  // забой: подпись схемы прежней игры и график проходки — дословно; имени машины, надписи на борту и строки меню нет
+  const zb = tg.find(t => t.id === 'u4_zaboi'), godot = GUT.UNDER_TEXT.u_godot.look;
+  ok(read('../src/ui/worldmap.js').includes("n: { l: 'Забой'") && zb.name === 'Забой' && zb.look === godot.split('\n\n')[1], 'забой — не подписью схемы и графиком канона');
+  ok(godot.includes('«' + X.paint.join(' ').toLowerCase() + '»'), 'надпись на борту — не канон');
+  const u4src = read('../proto3d/under4.js').replace(/^\/\/.*$/gm, '');   // в рабочих строках, не в комментариях
+  for (const bad of ['Годо', 'GODOT', 'Godot', 'Беккет', 'Beckett', 'не придёт', 'u_godot\'']) ok(!u4src.includes(bad) && !JSON.stringify(X).includes(bad) && !JSON.stringify(tg).includes(bad), 'в дне есть «' + bad + '»');
+  ok(!tg.some(t => t.id === 'u_godot'), 'вещь забоя под именем прежней игры — к ней пристанет надпись на борту');
+  eq(tg.map(t => U2M.upperAnswer(t)), [GUS.MURMURS.u4[0], GUS.MURMURS.u4s[0], GUS.MURMURS.u4[1], GUS.MURMURS.u4[0], '...' + GUS.DRILL_LINE.toLowerCase().replace(/\.$/, '') + '...', '...12 262...', GUS.MURMURS.kola[0], GUS.MURMURS.godot[0]], 'верхняя вещь отвечает:');
+});
+
+test('дно: формы — тёплого нет (искра в стекле шкафа — только рядом, живая), краски канона; буквы трафаретов — из шрифта прежней игры; гермодверь уходит к тамбуру; живое собирается', () => {
+  const m = new Mesh(); U4M.buildU4(m); ok(m.count > 12000, 'дно мало: ' + m.count);
+  const o = m.out(), codes = new Set(); for (let i = 1; i < o.att.length; i += 4) codes.add(Math.round(o.att[i] * 100) / 100);
+  ok(![...codes].some(c => Math.abs(c - C.CANDLE) < 0.01), 'тёплое пятно в бетоне дна');
+  ok([...codes].every(c => [0, C.NIGHT, C.BONE, C.LIT, C.CINNABAR].some(k => Math.abs(c - k) < 0.01)), 'чужая краска: ' + [...codes].join(' '));
+  for (const w of ['ОТЦЫ', 'ВЫХОД', '89 6', 'СГ-3', '12262 м', ...U4M.U4_TEXT.paint]) for (const ch of w) ok(GUSR.UNDER_FONT[ch], 'в шрифте нет «' + ch + '» (' + w + ')');
+  const pw = new Mesh(); const wd = U4M.pixWord(pw, 'ВЫХОД', (u, v) => [u, v, 0], 1, { tone: 0.1, code: C.NIGHT }); ok(pw.count > 40 && Math.abs(wd - U4M.wordWidth('ВЫХОД', 1) - 1) < 1e-9, 'слово не встаёт точками');
+  { const q = (gap, seed) => { const mm = new Mesh(); U4M.pixWord(mm, '12262 м', (u, v) => [u, v, 0], 1, { tone: 0.1, code: C.NIGHT }, gap, seed); return mm.count; }; ok(read('../proto3d/under4.js').includes("1.3, sg, 0.04, 6);") && q(0.04, 6) === q(0, 6), 'глубина Кольской — с выбитыми точками цифр (6 читалась как S)'); }
+  { const sg = new Mesh(); U4M.buildSignature(sg); ok(sg.count > 0 && sg.out().pos.every(Number.isFinite), 'подписи в журнале нет'); }
+  { const q = (w, gap, seed) => { const mm = new Mesh(); U4M.pixWord(mm, w, (u, v) => [u, v, 0], 1, { tone: 0.1, code: C.NIGHT }, gap, seed); return mm.count; }; const src = read('../proto3d/under4.js');
+    ok(src.includes("0.85, { tone: 0.06, code: C.NIGHT, id: 76 }, 0.05, 309);") && q('ВЫХОД', 0.05, 309) === q('ВЫХОД', 0, 1) - 2 * 2, 'трафарет «ВЫХОД» — с дырами в О или Д (читался как «ВЫХОЛ»)');
+    ok(/pixWord\(m, row, \(u, v\) => \[cx - w \/ 2 \+ u \+ \(hh\(i, 5\) - 0\.5\), F \+ 12\.6 - i \* 3 \+ v, zc \+ 0\.3\], 0\.5, pa\); \}\);/.test(src), 'надпись краской от руки — с дырами трафарета (буквы ломались)'); }
+  const z = k => { const d = new Mesh(); U4M.buildDoor(d, k); const p = d.out().pos; let lo = 1e9; for (let i = 2; i < p.length; i += 3) lo = Math.min(lo, p[i]); return lo; };
+  ok(z(0) > U4.CUT.n - 3 && z(1) < U4.CUT.n - 10, 'гермодверь не отходит к тамбуру: ' + z(0) + ' → ' + z(1));
+  const warm = mm => Array.from({ length: mm.out().att.length / 4 }, (_, i) => mm.out().att[i * 4 + 1]).filter(c => Math.abs(c - C.CANDLE) < 1e-6).length;
+  const sn = new Mesh(), sf = new Mesh(); U4M.buildSpark(sn, 30, 0); U4M.buildSpark(sf, -400, 0); ok(warm(sn) > 0 && sf.count === 0, 'искра не только рядом');
+  for (const [name, fn] of [['шахтёр', mm => U4M.buildMiner(mm, 'work', 0, 30)], ['шахтёр обернулся', mm => U4M.buildMiner(mm, 'see', 1, 30)], ['шахтёр слушает', mm => U4M.buildMiner(mm, 'listen', 1, 30)], ['канарейка', mm => U4M.buildCanary(mm, false, 30)], ['канарейка молчит', mm => U4M.buildCanary(mm, true, 30)], ['Писец пишет', mm => U4M.buildScribe(mm, true, 30)], ['Писец стоит', mm => U4M.buildScribe(mm, false, 30)], ['шипение', mm => U4M.buildHiss(mm, 7)]]) {
+    const mm = new Mesh(); fn(mm); ok(mm.count > 0 && warm(mm) === 0, name + ' не собирается или греет'); const p = mm.out().pos; ok(p.every(Number.isFinite), name + ' — NaN в точках');
+  }
+});
+
+test('дно в листе: подвал завода — «↓ в подвал»; задняя дверь вагона заперта с той стороны, пока не расписался; журнал — подпись, потом бумажка «Учения прошли успешно…»; отбой, второе дно, шахтёр, Писец шагают; стук — эхом места', () => {
+  const mn = read('../proto3d/main.js'), us = read('../proto3d/undersound.js');
+  ok(/factory_cellar: \{ under: 'u4', from: 'west', useLabel: '↓ в подвал', scene: U4_TEXT\.west \}/.test(mn), 'подвал завода не ведёт вниз');
+  ok(/carriage_89: \{ under: 'u4', from: 'east', useLabel: '↓ задняя дверь', scene: U4_TEXT\.east, locked: \(\) => !pocket\.signed, sceneLocked: U4_TEXT\.locked \}/.test(mn), 'задняя дверь вагона не заперта');
+  ok(/else if \(u === 'down'\) \{ if \(f\.locked && f\.locked\(\)\) \{ openText\(\{ name: f\.sceneLocked\.title, look: f\.sceneLocked\.text \}\);/.test(mn), 'запертую дверь не проверяют');
+  ok(/const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7, u2: PLACE_U2, u4: PLACE_U4 \};/.test(mn) && /if \(key === 'u4'\) \{ U4_STATE\.signed = pocket\.signed; U4_STATE\.open = pocket\.signed; \}/.test(mn), 'дна нет в движке или гермодверь не помнит подписи');
+  ok(/U4_STATE\.open = UND\.door > 0\.9;/.test(mn), 'проём пускает раньше, чем отошло полотно');
+  ok(/get: \(\) => \(UND && !pocket\.signed \? \(UND\.inCut \? 'sign' : null\)/.test(mn) && /const ic = offInCut\(X, Z\); if \(ic !== UND\.inCut\) \{ UND\.inCut = ic; if \(S\.focus && S\.focus\.id === 'u_cut_shelter'\) dropFocus\(\); \}/.test(mn), 'расписаться можно издали — не у столика');
+  ok(/else if \(u === 'sign'\) signJournal\(\);/.test(mn) && /pocket\.signed = true; savePocket\(\); U4_STATE\.signed = true;/.test(mn) && /papers\.unshift\(\{ name: '', look: U4_TEXT\.drill \}\);/.test(mn), 'подпись не держится или бумажки нет');
+  ok(/function paperAfter\(o\) \{ if \(papersHeld\(\)\) papers\.push\(o\); else openText\(o\); \}/.test(mn) && /if \(papers\.length\) \{ if \(!UND\) papers\.length = 0; else if \(!papersHeld\(\)\) openText\(papers\.shift\(\)\); \}/.test(mn), 'бумажка не встаёт следом, чем бы ни закрыли журнал (или пропадает, пока собирается кадр)');
+  ok(/const papersHeld = \(\) => S\.lookOpen \|\| \(UND && \(UND\.frost \|\| UND\.t < \(UND\.whisperUntil \|\| 0\)\)\);/.test(mn) && /if \(papers\.length && !papersHeld\(\)\) openText\(papers\.shift\(\)\);/.test(mn) && /UND\.whisperUntil = UND\.t \+ 1; closeLook\(\); dropFocus\(\); whisper\(upperAnswer\(T\), true\);/.test(mn), 'бумажка из очереди закрывает шёпот или иней (строка пишется невидимо)');
+  ok(/if \(papers\.length\) \{ if \(S\.lookOpen && lookLine < lookLines\.length - 1\) advanceLook\(\); else openText\(papers\.shift\(\)\); return; \}/.test(mn), 'уходя наверх с открытым журналом, бумажку «Учения прошли успешно…» теряют навсегда');
+  ok(/if \(UND\.P\.floor\(S\.x \+ \(x - S\.x\) \* f - CX, \(S\.y \+ \(y - S\.y\) \* f - CY\) \* ZS\) === null\) return false;/.test(mn), 'длинный шаг (низкая частота кадров) перепрыгивает закрытую гермодверь');
+  ok(/for \(let d = 2; d <= 12; d \+= 2\) if \(UND\.P\.floor\(eye\[0\] \+ hx \* d, eye\[2\] \+ hz \* d\) === null\) \{ reach = Math\.max\(0\.5, d - 3\); break; \}/.test(mn), 'уголёк светит сквозь стену — у стены она чёрная');
+  ok(/near: UND \? 0\.5 : NEAR, far: UND \? 8000 : FAR/.test(mn) && /doorOpen: U4_STATE\.open/.test(mn) && !/, open: U4_STATE\.open/.test(mn), 'под землёй у стены глаз заглядывает за неё, или в отчёте два ключа open');
+  ok(!/paperNext/.test(mn) && (mn.match(/papers\.length = 0; closeLook\(\);/g) || []).length === 4, 'на смене места очередь бумажек не сгорает (всплывёт наверху)');
+  ok(/else if \(ev === 'say'\) \{ USND\.speakerVoice\(\); paperAfter\(/.test(mn) && /UND\.greeted = true; paperAfter\(/.test(mn) && /paperAfter\(\{ name: '', look: U5_TEXT\.pass \}\)/.test(mn), 'событие перебивает читаемую бумагу (отбой съедал второй абзац журнала)');
+  ok(/if \(pocket\.signed\) buildSignature\(cacheMesh\);/.test(mn), 'подписи в журнале не видно');
+  ok(/cyc = Math\.floor\(\(tk \* 0\.11 - Math\.PI \* 1\.5\) \/ \(Math\.PI \* 2\)\)/.test(mn) && /swing = st === 'work' \? Math\.sin\(tk \* 0\.11\)/.test(read('../proto3d/under4.js')), 'удар кайла не по взмаху');
+  ok(/signed: !!d\.signed \}/.test(mn) && /signed: false \};/.test(mn), 'подпись не в кармане');
+  ok(/else if \(UND\.key === 'u4'\) shelterStep\(dt, moved, X, Z, area\);/.test(mn) && /if \(ev === 'hiss'\) USND\.speakerHiss\(OFF\.HISS\);/.test(mn), 'убежище не шагает');
+  ok(/UND\.whisperUntil = UND\.t \+ text\.length \* 0\.07 \+ 3\.4;/.test(mn) && /buildScribe\(diggerMesh, UND\.t >= UND\.whisperUntil, tk\)/.test(mn), 'перо Писца не стоит во время шёпота');
+  ok(/USND\.knock\(UND\.P\.echo \? UND\.P\.echo\(UND\.P\.area\(/.test(mn) && /export function knock\(tail = 1\)/.test(us), 'стук без эха места');
+  for (const fn of ['speakerHiss', 'speakerVoice', 'sign', 'hermo', 'deep', 'canary', 'pickaxe', 'murmur', 'creak', 'pen']) ok(new RegExp('export function ' + fn + '\\(').test(us), 'нет звука ' + fn);
+  ok(us.includes("kind === 'u4'"), 'у убежища нет своего гула');
 });
 
 test('лист игры в объёме: название, заглавная игры, треки до бандла, флаги; без своих <html>/<head>/<body>, чужих адресов нет', () => {
