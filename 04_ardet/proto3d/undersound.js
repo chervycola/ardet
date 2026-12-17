@@ -56,7 +56,8 @@ export function roomOn(on, kind = 'u5') {
   if (room || !ensure()) return;
   const t = ctx.currentTime, g = ctx.createGain(); env(g, t, [[2.5, 0.5]]); g.connect(out);
   const nodes = [];
-  for (const [f, lv] of (kind === 'u7' ? [[50, 0.045], [100, 0.03], [150.6, 0.008]] : [[41, 0.05], [41.7, 0.04], [82.5, 0.012]])) { const o = ctx.createOscillator(); o.frequency.value = f; const og = ctx.createGain(); og.gain.value = lv; o.connect(og); og.connect(g); o.start(); nodes.push(o); }
+  const hum = kind === 'u7' ? [[50, 0.045], [100, 0.03], [150.6, 0.008]] : kind === 'u2' ? [[33, 0.05], [33.4, 0.04], [66.2, 0.008]] : [[41, 0.05], [41.7, 0.04], [82.5, 0.012]];   // катакомбы — ниже и глуше
+  for (const [f, lv] of hum) { const o = ctx.createOscillator(); o.frequency.value = f; const og = ctx.createGain(); og.gain.value = lv; o.connect(og); og.connect(g); o.start(); nodes.push(o); }
   const n = noise(), bp = filt('bandpass', 320, 0.8), ng = ctx.createGain(); ng.gain.value = 0.045;
   const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.03; lfo.connect(lg); lg.connect(ng.gain);
   n.connect(bp); bp.connect(ng); ng.connect(g); n.start(); lfo.start(); nodes.push(n, lfo);
@@ -114,3 +115,35 @@ export function pour() { if (!ensure()) return; const b = burst('bandpass', 1100
 export function crackle(level = 1) { if (!ensure()) return; burst('bandpass', 1600 + Math.random() * 1600, 2, [[0.004, 0.08 * level], [0.04, 0]]); if (Math.random() < 0.4) burst('bandpass', 900, 1.5, [[0.006, 0.05 * level], [0.07, 0]], 0.05 + Math.random() * 0.1); }
 // в криосклепе слышно уголёк: тикает дважды в секунду, тише вместе с ним (канон)
 export function tick(level = 1) { if (!ensure()) return; tone(2400, 2000, 0.03, 0.035 * Math.max(0.2, level)); }
+
+// ── катакомбы и подполье (U2) ──
+// тень пиона раскрылась: мягкий вдох извёстки, будто лист разворачивается
+export function bloom() { if (!ensure()) return; const b = burst('bandpass', 420, 1.4, [[0.9, 0.07], [1.8, 0.04], [2.6, 0]]); b.b.frequency.linearRampToValueAtTime(820, b.t0 + 2.4); }
+// снял тень со стены: сухой шорох, как сорванный лист
+export function pick() { if (!ensure()) return; burst('highpass', 3200, 0.8, [[0.02, 0.09], [0.18, 0.03], [0.4, 0]]); }
+// положил тень на вещь: тихий тёплый звон
+export function lay() { if (!ensure()) return; tone(660, 640, 1.6, 0.05); tone(990, 960, 1.2, 0.025, 0.05); }
+// шов тайника: кирпич выходит из кладки — каменный скрежет
+export function brick() { if (!ensure()) return; const b = burst('lowpass', 500, 2, [[0.05, 0.14], [0.6, 0.1], [0.9, 0]]); b.b.frequency.linearRampToValueAtTime(260, b.t0 + 0.8); }
+// полка отходит дверью: скрип дерева и шорох по полу
+export function shelf() { if (!ensure()) return; tone(180, 230, 1.1, 0.05, 0, 'sawtooth'); burst('lowpass', 700, 1, [[0.1, 0.08], [1.2, 0.06], [1.6, 0]]); }
+// копия легла на край стола: бумага
+export function paper() { if (!ensure()) return; burst('highpass', 2600, 0.7, [[0.03, 0.07], [0.2, 0.02], [0.35, 0]]); }
+// машинка: удар литеры (level — ближе громче; за закрытой полкой — глухо)
+export function typeKey(level = 1) { if (!ensure()) return; burst('bandpass', 2200 + Math.random() * 900, 3, [[0.002, 0.16 * level], [0.03, 0]]); burst('lowpass', 260, 1, [[0.003, 0.08 * level], [0.05, 0]], 0.004); }
+// конец строки: звонок и возврат каретки
+export function typeDing(level = 1) { if (!ensure()) return; tone(2140, 2120, 0.9, 0.05 * level); const b = burst('bandpass', 900, 2, [[0.15, 0], [0.2, 0.08 * level], [0.55, 0]]); b.b.frequency.linearRampToValueAtTime(500, b.t0 + 0.5); }
+// далёкое пение из глубины: несколько голосов на гласной, медленно, тихо
+export function choir(level = 0.5) {
+  if (!ensure()) return;
+  const t0 = ctx.currentTime, len = 7 + Math.random() * 4, g = ctx.createGain(), lp = filt('lowpass', 900, 0.5);
+  env(g, t0, [[2.5, 0.05 * level], [len - 2, 0.04 * level], [len, 0]]); lp.connect(g); g.connect(out);
+  for (const f of [146.8, 220, 293.7, 349.2]) {
+    const o = ctx.createOscillator(), og = ctx.createGain(), bp = filt('bandpass', 700, 3), vib = ctx.createOscillator(), vg = ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.006); og.gain.value = 0.25;
+    vib.frequency.value = 4.6 + Math.random(); vg.gain.value = f * 0.004; vib.connect(vg); vg.connect(o.frequency);
+    o.connect(bp); bp.connect(og); og.connect(lp); o.start(t0); vib.start(t0); o.stop(t0 + len + 0.1); vib.stop(t0 + len + 0.1);
+  }
+}
+// за завалом смеются диггеры: короткие выдохи-слоги вдалеке
+export function laugh(level = 0.4) { if (!ensure()) return; const n = 3 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k++) burst('bandpass', 600 + Math.random() * 300, 4, [[0.02, 0.05 * level], [0.12, 0]], k * (0.16 + Math.random() * 0.05)); }

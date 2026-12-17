@@ -47,6 +47,9 @@ const SH = await import('../proto3d/shell.js');               // игра в о�
 const SM = await import('../proto3d/seam.js');                // шов между зонами и носитель эпохи (слово автора 17.12)
 const UN = await import('../proto3d/under.js');               // изнанка в объёме: метро U5 (слово автора 17.12)
 const U7M = await import('../proto3d/under7.js');             // изнанка в объёме: холодная жила U7 (слово автора 17.12: «Этап 3 холод»)
+const U2M = await import('../proto3d/under2.js');             // изнанка в объёме: катакомбы U2 и подполье (слово автора 17.12: «Этап 4 подполье»)
+const GUT = await import('../src/content/underside.js');       // осмотры изнанки прежней игры
+const GUA = await import('../src/world/useActions.js');        // сцены спусков прежней игры
 const GUS = await import('../src/world/underside.js');         // слова изнанки прежней игры: иней, Дежурный, криосклеп
 const WEAVE = await import('../src/content/world_weave.js');  // эпохи колец: имена треков
 const SITE = createRequire(import.meta.url)('../site.js');     // папка сайта: что кладётся в корень под каким именем
@@ -1494,8 +1497,8 @@ test('изнанка: слова — канон дословно, новых с�
 test('изнанка в листе: спуск — дело у заклеенного входа (сцена, потом вниз) швом; внизу — пол станции, свет уголька, стук на Q; эфир молчит; поезд — к колодцу', () => {
   const mn = read('../proto3d/main.js'), sh = read('../proto3d/shell.js'), pg = read('../proto3d/page.html');
   ok(/metro_sealed: \{ under: 'u5', useLabel: '↓ под ленту', scene: U5_TEXT\.sealed \}/.test(mn) && /for \(const T of targets\) if \(DOWN\[T\.id\]\) Object\.assign\(T, \{ use: 'down' \}, DOWN\[T\.id\]\);/.test(mn), 'у входа нет дела «под ленту»');
-  ok(/else if \(u === 'down'\) \{ if \(seenScenes\.has\(f\.id\)\) goUnder\(f\.under\); else \{ seenScenes\.add\(f\.id\); openText\(\{ name: f\.scene\.title, look: f\.scene\.text \}\);/.test(mn), 'первое дело не показывает сцену или второе не ведёт вниз');
-  ok(/seam = \{ kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf\(curZone\.ring\)/.test(mn) && /loadUnder\(key\)\.catch\(fail\)/.test(mn), 'спуск не швом');
+  ok(/else if \(u === 'down'\) \{ if \(seenScenes\.has\(f\.id\)\) goUnder\(f\.under, f\.from\); else \{ seenScenes\.add\(f\.id\); openText\(\{ name: f\.scene\.title, look: f\.scene\.text \}\);/.test(mn), 'первое дело не показывает сцену или второе не ведёт вниз');
+  ok(/seam = \{ kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf\(curZone\.ring\)/.test(mn) && /loadUnder\(key(, false, from)?\)\.catch\(fail\)/.test(mn), 'спуск не швом');
   ok(/if \(UND\) \{ const v = UND\.P\.floor\(x - CX, \(y - CY\) \* ZS\);/.test(mn) && /const free = UND \?/.test(mn), 'внизу пол или стены — верхние');
   ok(/const sky = UND \? DARK_SKY : skyLight\(\);/.test(mn) && /darkF = \[1, er, kw\.r, kw\.a\];/.test(mn) && /dark: darkF/.test(mn), 'внизу видно небо или нет темноты');
   ok(/else if \(e\.code === 'KeyQ'\) ACT\.knock\(\);/.test(mn) && /\['p3bKnock', ACT\.knock\]/.test(mn), 'стука нет на клавише или кнопке');
@@ -1582,7 +1585,7 @@ test('холод: формы — тёплое только в каптёрке; 
 
 test('холод в листе: «❄ морозилка» у подсобки парка — сцена, потом вниз; жила — второе место движка; пар идёт со взглядом; иней на стекле кадра — иглами; имена ввоза не повторяются', () => {
   const mn = read('../proto3d/main.js'), rd = read('../proto3d/render.js'), pg = read('../proto3d/page.html');
-  ok(/park_freezer: \{ under: 'u7', useLabel: '❄ морозилка', scene: U7_TEXT\.freezer \}/.test(mn) && /const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7 \};/.test(mn), 'морозилка не ведёт вниз');
+  ok(/park_freezer: \{ under: 'u7', useLabel: '❄ морозилка', scene: U7_TEXT\.freezer \}/.test(mn) && /const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7(, u2: PLACE_U2)? \};/.test(mn), 'морозилка не ведёт вниз');
   eq(U7M.U7_TEXT.freezer.title, 'МОРОЗИЛКА', 'сцена у морозилки:');
   ok(/\} else if \(UND\.key === 'u7'\) coldStep\(dt, moved, X, Z, area\);/.test(mn), 'холод не шагает');
   ok(/UND\.puffs\.push\(\{ t: 0, breath: true, s: 0\.6 \+ 0\.4 \* cold \}\);/.test(mn) && /p\.breath \? breathPuffAt\(S\.x - CX, S\.camY, \(S\.y - CY\) \* ZS, S\.yaw, a\)/.test(mn), 'пар не идёт со взглядом');
@@ -1591,7 +1594,7 @@ test('холод в листе: «❄ морозилка» у подсобки �
   ok(/frost: UND \? UND\.frostScreen : 0/.test(mn), 'кадр не знает инея');
   ok(/#p3whisper\.frost \{[^}]*text-shadow: 0 0 1px/.test(pg), 'строка инея без тушевой каймы');
   // имена ввоза и верхнего уровня не повторяются: сборка tsc дубль не ловит и молча берёт чужое (так пропадал пар)
-  for (const f of ['main.js', 'under.js', 'under7.js', 'seam.js', 'shell.js', 'render.js', 'undersound.js']) {
+  for (const f of ['main.js', 'under.js', 'under7.js', 'under2.js', 'seam.js', 'shell.js', 'render.js', 'undersound.js']) {
     const src = read('../proto3d/' + f), names = [];
     for (const mm of src.matchAll(/^import\s+\{([^}]+)\}\s+from/gm)) for (const part of mm[1].split(',')) { const nm = part.trim().split(/\s+as\s+/).pop().trim(); if (nm) names.push(nm); }
     for (const mm of src.matchAll(/^import\s+\*\s+as\s+(\w+)/gm)) names.push(mm[1]);
@@ -1599,6 +1602,82 @@ test('холод в листе: «❄ морозилка» у подсобки �
     for (const mm of src.matchAll(/^(?:export\s+)?(?:const|let|var|class)\s+(\w+)\s*(?:=|,|;|\{|extends\b)/gm)) names.push(mm[1]);   // «const vec3 …» шейдеров — не имя JS
     eq(names.filter((nm, i) => names.indexOf(nm) !== i), [], f + ' — имя дважды:');
   }
+});
+
+test('подполье: катакомбы — от тёмной двери колоннады ступенями к срезу, подход вниз, галерея, столб корней, ступени в крипту собора; за полкой — только открытый схрон', () => {
+  const U = U2M.U2, F = U.FLOOR;
+  eq([U2M.u2Floor(-180, 0), U2M.u2Floor(-80, -60), U2M.u2Floor(-80, 30), U2M.u2Floor(100, 52), U2M.u2Floor(320, 120), U2M.u2Floor(548, 52)], [U.TOPW, U.FT, U.FT, F, F, U.TOPE], 'высоты по пути:');
+  for (const [a, b, what] of [[[-164, 0], [-108, 0], 'ступени от колоннады'], [[-54, 52], [12, 52], 'подход'], [[466, 52], [540, 52], 'ступени в крипту']]) {
+    const ya = U2M.u2Floor(...a), yb = U2M.u2Floor(...b), run = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    ok(ya !== null && yb !== null && Math.abs(ya - yb) / run < 2.4, what + ' не проходятся');
+  }
+  for (const [X, Z, what] of [[-80, -125, 'завал'], [U.ROOTS.x, U.ROOTS.z, 'столб корней'], [315, 30, 'северная стена галереи'], [316, 178, 'стол машинистки'], [360, 120, 'станок'], [390, 140, 'кассы'], [U.TYPIST.x, U.TYPIST.z, 'машинистка'], [-200, 0, 'за тёмной дверью'], [600, 52, 'за стеллажом погреба']]) eq(U2M.u2Floor(X, Z, true), null, what + ':');
+  eq([U2M.u2Floor(315, 80, false), U2M.u2Floor(315, 80, true)], [null, F], 'проход за полкой (закрыт, открыт):');
+  eq([U2M.u2Area(-150, 0), U2M.u2Area(-80, 0), U2M.u2Area(100, 52), U2M.u2Area(315, 80), U2M.u2Area(315, 120), U2M.u2Area(500, 52)], ['west', 'cut', 'gallery', 'cache', 'press', 'east'], 'где стоит:');
+  ok(U.GAL.h >= 24 && U.PASS.h >= 24 && U.ROOM.h - 6 > 21 + 3, 'странник (24) не проходит или листы висят на уровне глаз');
+  const P = U2M.PLACE_U2; eq([P.key, P.entrances.west, P.medium('gallery'), P.cold(0, 0)], ['u2', 'colonnade', 'press', 0], 'место:');
+  eq([P.floor(P.starts.west.x, P.starts.west.z), P.floor(P.starts.east.x, P.starts.east.z)], [U.TOPW, U.TOPE], 'старты по сторонам:');
+  ok(SM.MEDIA.press && SM.mediumByName('press')[SM.MEDIUM_KEYS.indexOf('dots')] > 0.5, 'печатного растра нет в носителях');
+  eq([P.whispers('gallery'), P.whispers('press')], [GUS.MURMURS.u2, null], 'шёпоты (в типографии — клавиши):');
+});
+
+test('подполье: схрон — неподвижный взгляд у полки проявляет шов тайника (кирпич, потом полка); отвёл рано — смыкается; кто знает — быстрее', () => {
+  const run = (sec, ctx, R = { still: 0, r: 0, open: false }) => { const evs = []; for (let t = 0; t < sec; t += 0.05) { const e = U2M.cacheStep(R, 0.05, ctx); if (e) evs.push(e); } return { R, evs }; };
+  const look = { near: true, facing: true, moving: false, known: false };
+  eq(run(10, { ...look, moving: true }).evs, [], 'на ходу:'); eq(run(10, { ...look, facing: false }).evs, [], 'спиной к полке:');
+  const a = run(6, look); eq(a.evs, ['brick', 'open'], 'постоял:'); ok(a.R.open, 'не открылся');
+  const b = run(2.5 + 0.5, look); ok(b.R.r > 0 && b.R.r < 0.5, 'шов не расходится: ' + b.R.r); run(3, { ...look, near: false }, b.R); eq([b.R.r, b.R.open], [0, false], 'отвёл рано — сомкнулось:');
+  const c = { still: 0, r: 0, open: false }; run(2.5 + 1.2, look, c); run(4, { ...look, moving: true }, c); ok(c.open, 'разошёлся до половины — полка не отошла сама');
+  const k1 = run(1.6, { ...look, known: true }), k0 = run(1.6, look); ok(k1.R.r > 0.2 && k0.R.r === 0, 'кто знает — не быстрее');
+  ok(U2M.cacheNear(315, 50) && !U2M.cacheNear(315, 120) && !U2M.cacheNear(100, 50), 'у полки — не там');
+});
+
+test('подполье: машинистка спиной — постоишь за спиной шесть секунд, протянет бледную копию; не уйдёшь ещё три — положит на край стола; ушёл — опустит руку; одна копия за спуск', () => {
+  const M = { st: 'type', t: 0, still: 0 }, evs = [], run = (sec, ctx) => { for (let t = 0; t < sec; t += 0.05) { const e = U2M.typistStep(M, 0.05, ctx); if (e) evs.push(e); } };
+  const behind = { behind: true, moving: false };
+  run(10, { behind: false, moving: false }); run(10, { behind: true, moving: true }); eq([M.st, evs], ['type', []], 'перед ней или на ходу:');
+  run(6.1, behind); eq(M.st, 'offer', 'не протянула:'); run(1, { behind: false, moving: true }); eq([M.st, evs], ['type', ['offer', 'back']], 'ушёл:');
+  run(6.1, behind); run(3.1, behind); eq([M.st, evs.slice(-2)], ['done', ['offer', 'give']], 'постоял:'); run(20, behind); eq(evs.length, 4, 'вторая копия за спуск:');
+  ok(U2M.typistBehind(316, 150) && !U2M.typistBehind(316, 170) && !U2M.typistBehind(316, 100), 'за спиной — не там (она лицом к столу, на юг)');
+  ok(U2M.carriageAt(0) === 0 && U2M.carriageAt(U2M.TYPIST.LINE * 0.5) > 0.49 && U2M.carriageAt(U2M.TYPIST.LINE * 1.01) < 0.02, 'каретка не ходит строками');
+});
+
+test('подполье: гербарий темноты (канон) — тень пиона рядом с угольком, мимо заваленного хода; слова дословно; верхняя вещь отвечает своей надписью или шёпотом места', () => {
+  for (const z of [-30, -12, -3, 0, 3, 12, 30]) { const bz = U2M.bloomZ(z); ok(Math.abs(bz - U2M.U2.ARCH.z) >= 18 && bz >= U2M.U2.TUBE.c0 + 8 && bz <= U2M.U2.TUBE.c1 - 8, 'тень на арке или за срезом: ' + z + ' → ' + bz); }
+  eq([U2M.U2_TEXT.bloom, U2M.U2_TEXT.herb, U2M.BLOOM.FAR, U2M.UPPER], [GUS.BLOOM_LINE, GUS.HERB_LINE, 70, 60], 'канон гербария:');
+  eq([U2M.U2_TEXT.west, U2M.U2_TEXT.east], [GUA.useTexts.colonnade_door, GUA.useTexts.cathedral_crypt], 'сцены спусков:');
+  const tg = U2M.u2Targets();
+  eq(tg.map(t => [t.id, t.name, t.look]), ['u_up_colonnade', 'u_up_cathedral', 'u_cut_catacomb', 'u_roots'].map(id => [id, GUT.UNDER_TEXT[id].name, GUT.UNDER_TEXT[id].look]), 'вещи — канон:');
+  ok(tg.every(t => !('room' in t)), 'у вещей катакомб поле room — движок их не увидит вне дома');
+  eq([U2M.upperAnswer(tg[3]), U2M.upperAnswer(tg[2])], [GUS.MURMURS.u2[0], '...гербаризация без описи воспрещ...'], 'верхняя вещь отвечает:');
+  eq(tg.filter(t => t.use === 'up').map(t => t.side), ['west', 'east'], 'наверх — с двух концов:');
+});
+
+test('подполье: формы — тепло только в типографии (свеча и керосинка), без чужих красок; полка уходит в проём; теги — над черепами, свежих больше с каждым спуском; живое собирается', () => {
+  const U = U2M.U2, m = new Mesh(); U2M.buildU2(m, 3); ok(m.count > 8000, 'катакомбы малы: ' + m.count);
+  const o = m.out(), warm = [];
+  for (let i = 0; i < o.pos.length / 3; i++) if (Math.abs(o.att[i * 4 + 1] - C.CANDLE) < 1e-6) warm.push([o.pos[i * 3], o.pos[i * 3 + 2]]);
+  ok(warm.length > 0 && warm.every(([x, z]) => x > U.ROOM.x0 && x < U.ROOM.x1 && z > U.ROOM.z0 && z < U.ROOM.z1), 'тепло не только в типографии');
+  const codes = new Set(); for (let i = 1; i < o.att.length; i += 4) codes.add(Math.round(o.att[i] * 100) / 100);
+  ok([...codes].every(c => [0, C.NIGHT, C.LIT, C.CANDLE, C.CINNABAR].some(k => Math.abs(c - k) < 0.01)), 'чужая краска: ' + [...codes].join(' '));
+  const door = r => { const d = new Mesh(); U2M.buildCacheDoor(d, r); const p = d.out().pos; let zMax = -1e9; for (let i = 2; i < p.length; i += 3) zMax = Math.max(zMax, p[i]); return zMax; };
+  ok(door(0) < U.GAL.z1 + 1.5 && door(1) > U.GAL.z1 + (U.SHELF.x1 - U.SHELF.x0) - 2, 'полка не отходит дверью в проём');
+  eq([U2M.tagCount(0), U2M.tagCount(3), U2M.tagCount(99)], [5, 8, 11], 'тегов по спускам:');
+  ok(U2M.tagStrokes(11).every(t => t.strokes.every(st => st.every(([u, v]) => u > U.TAGS.x0 - 2 && u < U.TAGS.x1 + 2 && v > 13 && v < U.GAL.h))), 'тег не на кладке над черепами');
+  for (const [name, fn] of [['машинистка', mm => U2M.buildTypist(mm, 'type', 0, 30)], ['машинистка протягивает', mm => U2M.buildTypist(mm, 'offer', 1, 30)], ['копия', mm => U2M.buildCopy(mm)], ['тень пиона', mm => U2M.buildBloom(mm, 24, 48, 1, 0)], ['огоньки', mm => U2M.buildDiggers(mm, U2M.diggerLights(3))]]) { const mm = new Mesh(); fn(mm); ok(mm.count > 0, name + ' не собирается'); }
+  const bm = new Mesh(); U2M.buildBloom(bm, 24, 48, 1, 0); const ba = bm.out().att; ok(Array.from({ length: ba.length / 4 }, (_, i) => ba[i * 4 + 1]).every(c => Math.abs(c - C.NIGHT) < 1e-6), 'тень пиона не тенью');
+  ok(U2M.diggerLights(5).every(L => L.Z < U.RUBBLE.z - 20), 'огоньки диггеров не за завалом');
+});
+
+test('подполье в листе: колоннада — «→ вглубь», чёрный собор — «✝ в крипту»; ход о двух концах: выходишь там, куда поднялся, у лица постройки; гербарий, тень на вещь, схрон, машинистка в шаге', () => {
+  const mn = read('../proto3d/main.js');
+  ok(/colonnade: \{ under: 'u2', from: 'west', useLabel: '→ вглубь', scene: U2_TEXT\.west \}/.test(mn) && /const cath = W\.locations\.find\(l => l\.upKey === 'cathedral'\); if \(cath\) \{ PLACE_U2\.entrances\.east = cath\.id; DOWN\[cath\.id\] = \{ under: 'u2', from: 'east', useLabel: '✝ в крипту', scene: U2_TEXT\.east \}; \}/.test(mn), 'входов в катакомбы нет');
+  ok(/const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7, u2: PLACE_U2 \};/.test(mn) && /goUnder\(f\.under, f\.from\)/.test(mn) && /loadUnder\(key, false, from\)/.test(mn), 'спуск не помнит сторону');
+  ok(/else if \(u === 'up'\) goUp\(f\.side && UND && UND\.P\.entrances \? UND\.P\.entrances\[f\.side\] : null\);/.test(mn) && /loadScene\(upKey\(id\)\)\.then\(\(\) => faceTo\(id\)\)/.test(mn), 'выход не по концу хода');
+  ok(/else if \(u === 'herb'\) herb\(\);/.test(mn) && /else if \(u === 'lay'\) layShadow\(f\);/.test(mn) && /pocket\.shadow && W\.skyAt\(S\.phase\)\.sun\) \{ pocket\.shadow = false; savePocket\(\); \}/.test(mn), 'гербария нет или тень не гаснет днём');
+  ok(/else if \(UND\.key === 'u2'\) cataStep\(dt, moved, X, Z, area\);/.test(mn) && /if \(T\.greet\) \{ Object\.defineProperty\(o, 'use', \{ get: \(\) => \(UND && UND\.greetAt < 0 \? 'blow' : 'up'\) \}\);/.test(mn), 'катакомбы не шагают или у порога нельзя подуть');
+  ok(/\.\.\.UND\.fire, \.\.\.\(UND\.upper \? \[UND\.upper\.light\] : \[\]\)/.test(mn), 'свеча, керосинка или свет верхней вещи не светят');
+  ok(read('../proto3d/undersound.js').includes("kind === 'u2' ?") && /export function typeKey\(/.test(read('../proto3d/undersound.js')), 'у катакомб нет своего звука');
 });
 
 test('лист игры в объёме: название, заглавная игры, треки до бандла, флаги; без своих <html>/<head>/<body>, чужих адресов нет', () => {
