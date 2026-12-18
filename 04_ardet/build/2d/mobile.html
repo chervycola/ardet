@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 978 046. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 978 046. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 981 475. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 981 475. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -919,7 +919,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='4cdc2db · 2026-12-18';console.log('[оттиск]', '4cdc2db · 2026-12-18');
+<script>window.ARDET_BUILD='f96bc6f · 2026-12-18';console.log('[оттиск]', 'f96bc6f · 2026-12-18');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_MOBILE=1;window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -2439,6 +2439,14 @@ System.register("content/plot_layer", [], function (exports_11, context_11) {
                 // ── III · свет и сад ──
                 { segment: 'lightgarden', side: 'west', x: 880, name: 'палимпсест',
                     facade: `Старое соскоблено, поверх молитвенник; из-под молитвы просвечивают круги и чертежи. «ЛИСТ ОЧИЩЕН. ПОВТОРНОЕ ИСПОЛЬЗОВАНИЕ. ПРЕЖНЕЕ ПРОСВЕЧИВАЕТ».` },
+                // становище — первый смысл слова «погост»: двор, где гостят и где берут дань. Имя вещи — из летописи
+                // под 946 годом, по деревской земле: «уставляющи уставы и уроки; и суть становища ея и ловища»;
+                // уроки и места установлены после того, как за повторным объездом убили князя, но канцелярия пишет
+                // правило и причины не называет. Пара этому двору задумана — ограда у шатровой церкви в «двух очагах»
+                // (DEATH_SIGNS §3.3, в очереди): то же слово, другой двор. Слово «погост» ни здесь, ни там не написано
+                { segment: 'lightgarden', side: 'plain', x: 932, name: 'становище', form: 'building',
+                    facade: `Изба на берегу, двор под навесом, у коновязи санный след. На столбе бирка с зарубками, рядом доска: «ДАНЬ ПО УРОКУ. МЕСТО ОДНО. ОБЪЕЗД РАЗ В ГОД, ПО ЗИМНИКУ. ПОВТОРНЫЙ НЕ ПОЛОЖЕН».`,
+                    backyard: `Двор для гощения: приехали, погостили, уехали. Жильцов не числится. Слово останется и там, где гостить станет некому.` },
                 { segment: 'lightgarden', side: 'plain', x: 995, name: 'язык колокола',
                     facade: `На помосте лежит язык колокола, отвязанный при вывозе и оставленный. «ИЗЪЯТО: КОЛОКОЛ, 1. ОСТАВЛЕНО: ЯЗЫК, 1».` },
                 { segment: 'lightgarden', side: 'plain', x: 1060, name: 'весовая изба',
@@ -12895,7 +12903,7 @@ System.register("sprites/arch/porticoes", ["sprites/arch/kit", "world/hang", "wo
 // Свет — лунный, слева; проёмы — ночь. x — центр, gy — линия земли.
 System.register("sprites/arch/lightgarden", ["world/hang", "sprites/arch/kit", "world/sky"], function (exports_42, context_42) {
     "use strict";
-    var hang_js_3, kit_js_3, sky_js_3, N, BONE, ASH, MIST, CANDLE, CINN, SEP, D1, D2, WOOD, PLANK, STONE, ST2, ICON_GOLD, PAPER, PAPER2, night, B, A, K, S, C, LEAF, LEAF2, VRED, pxOf, SOFIA_WIN, sofiaBody, sofia, PAPER_ARCH, PAPER_SHEETS, paperBody, paperHouse, paper2, paper3Body, paper3, MALW, malwSteps, malwiya, tulun, PAG, pagoda, ROCKS, rockGarden, SPIRE, cathBody, KRAN, cathedral, fachBody, fachwerk, stave, stave2, HULL, drakBody, drakkar, oseberg, viking93, ZAK, whiteChurch, belfryBody, belfry, signSouth, signEast, signWest, signNorth, ARCH;
+    var hang_js_3, kit_js_3, sky_js_3, N, BONE, ASH, MIST, CANDLE, CINN, SEP, D1, D2, WOOD, PLANK, STONE, ST2, ICON_GOLD, PAPER, PAPER2, night, B, A, K, S, C, LEAF, LEAF2, VRED, pxOf, SOFIA_WIN, sofiaBody, sofia, PAPER_ARCH, PAPER_SHEETS, paperBody, paperHouse, paper2, paper3Body, paper3, MALW, malwSteps, malwiya, tulun, PAG, pagoda, ROCKS, rockGarden, SPIRE, cathBody, KRAN, cathedral, fachBody, fachwerk, stave, stave2, HULL, drakBody, drakkar, oseberg, viking93, ZAK, whiteChurch, belfryBody, belfry, signSouth, signEast, signWest, signNorth, signPlain, ARCH;
     var __moduleName = context_42 && context_42.id;
     function R(c, col, x, y, w, h) { c.fillStyle = col; c.fillRect(x, y, w, h); }
     // ярусы снизу вверх: ось между cx-1 и cx, hw — полуширины, rh — высота яруса
@@ -14336,6 +14344,28 @@ System.register("sprites/arch/lightgarden", ["world/hang", "sprites/arch/kit", "
                 px(B, 15, 17, 1, 4);
                 px(B, 11, 20, 5, 1);
             });
+            // равнина: становище — сруб под тёсовой двускатной кровлей, крыльцо, волоковое окошко,
+            // рядом столб с доской и санный след у порога. Двор с навесом, коновязью и воротами на план 18×30
+            // не лезет: он собран формой в объёме (proto3d/ringthings.js)
+            signPlain = signKit(P => {
+                P.box(1, 13, 13, 17, kit_js_3.MAT.LOGS);
+                P.wedge(7, 2, 12, 3, 15, kit_js_3.MAT.BOARD); // двускатная кровля: клин доведён до свеса, иначе между ними дыра
+                P.box(0, 12, 15, 2, kit_js_3.MAT.BOARD); // свес над венцами
+                P.cut(10, 18, 3, 2, kit_js_3.MAT.DARK); // волоковое окошко: щель между венцами, ниже строки венца
+                P.box(4, 22, 4, 8, kit_js_3.MAT.BOARD); // дверь
+                P.box(3, 29, 7, 1, kit_js_3.MAT.BOARD); // крыльцо-помост
+                P.box(14, 15, 1, 15, kit_js_3.MAT.TIMBER); // столб у поворота — за срубом, не в нём
+                P.box(15, 17, 3, 5, kit_js_3.MAT.BOARD); // доска с уроком — справа от столба, в поле рамки
+            }, { seed: 227, moss: 0.05 }, px => {
+                const T = kit_js_3.tone(kit_js_3.MAT.TIMBER, 1), D = kit_js_3.tone(kit_js_3.MAT.DARK, 0);
+                for (let y = 14; y < 30; y += 3)
+                    px(T, 1, y, 13, 1); // венцы
+                px(D, 5, 23, 2, 6); // проём двери
+                for (let k = 0; k < 3; k++)
+                    px(D, 15, 18 + k * 1.5 | 0, 2, 1); // строки на доске — штрихами
+                px(D, 2, 29, 2, 1);
+                px(D, 10, 29, 2, 1); // санный след под крыльцом
+            });
             exports_42("ARCH", ARCH = {
                 // ── ДОМИНАНТА · юг: купол на кольце окон, в окнах лампады ──
                 landmark: {
@@ -14374,7 +14404,7 @@ System.register("sprites/arch/lightgarden", ["world/hang", "sprites/arch/kit", "
                     { name: 'белокаменный храм', w: 42, h: 86, life: { birds: [[-15, -11, -56]] }, draw: whiteChurch },
                     { name: 'вечевая звонница', w: 60, h: 77, draw: belfry },
                 ],
-                sign: { south: signSouth, east: signEast, west: signWest, north: signNorth },
+                sign: { south: signSouth, east: signEast, west: signWest, north: signNorth, plain: signPlain },
                 props: {
                     south: [
                         { name: 'нория', w: 30, h: 28, draw: noria },
@@ -28059,6 +28089,7 @@ System.register("content/places", [], function (exports_56, context_56) {
                 'porticoes:west:ростра:745': { p: 'Рим, Форум: ростры', lat: 41.893, lon: 12.485, y: -44, t: ['centre'], c: 'town', s: 'medium' }, // Трибуна из носов антийских кораблей (338 до н. э.); арка голоса: один говорит, все слушают
                 'porticoes:north:ворота лимеса:805': { p: 'вал Адриана, ворота форта Хаузстедс', lat: 55.01, lon: -2.33, y: 122, t: ['road', 'frontier'], c: 'solo', s: 'medium', road: true }, // Северные ворота форта Vercovicium; открыты, часового нет — вторая дверь арки дверей
                 'lightgarden:west:палимпсест:880': { p: 'палимпсест Архимеда (Мар-Саба / Константинополь)', lat: 31.70, lon: 35.33, y: 1229, t: ['isolated', 'hill'], c: 'solo', s: 'medium' }, // Молитвенник 1229 г. поверх соскобленного Архимеда; «прежнее просвечивает»
+                'lightgarden:plain:становище:932': { p: 'погосты и уроки Ольги на Мсте (Любытино, Новгородская земля)', lat: 58.80, lon: 33.40, y: 947, t: ['river', 'isolated'], c: 'solo', s: 'low' }, // Две статьи ПВЛ, не одна: под 6454 (946) по деревской земле — «уставляющи уставы и уроки; и суть становища ея и ловища» (отсюда имя вещи), под 6455 (947) по Мсте — «устави по Мьстѣ повосты и дани» (Лаврентьевский; чтение «повосты» считают ошибкой, в других списках — «погосты»). Связь с гибелью Игоря за повторным полюдьем — по летописному порядку изложения. Годовой зимний объезд — Константин Багрянородный, DAI 9 (ноябрь–апрель). «Погост» — от «гостить»: двор, где гостят и берут дань; позже сельский приход с кладбищем, ещё позже кладбище
                 'lightgarden:plain:язык колокола:995': { p: 'Новгород, вечевая площадь: колокол вывезен в Москву', lat: 58.52, lon: 31.27, y: 1478, t: ['centre', 'river'], c: 'town', s: 'medium' }, // Вечевой колокол снят в 1478; язык оставлен на помосте — арка голоса
                 'lightgarden:plain:весовая изба:1060': { p: 'волок Вышний Волочёк, таможенная изба', lat: 57.59, lon: 34.56, y: 1300, t: ['road', 'river'], c: 'village', s: 'low', road: true }, // Беличья шкурка как эталон веса («линяет»); оплата рукописями на фунт — арка мер
                 'lightgarden:south:столпный столб:1100': { p: 'Калат-Семан, столп Симеона Столпника', lat: 36.33, lon: 36.84, y: 459, t: ['hill', 'isolated'], c: 'solo', s: 'high' }, // Симеон простоял 37 лет; после его смерти столп не пустовал — «сдаётся», очередь на вакансию

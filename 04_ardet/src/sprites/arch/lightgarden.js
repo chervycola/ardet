@@ -1076,6 +1076,26 @@ const signNorth = signKit(P => {
   px(B, 11, 17, 5, 1); px(B, 11, 17, 1, 4); px(B, 15, 17, 1, 4); px(B, 11, 20, 5, 1);
 });
 
+// равнина: становище — сруб под тёсовой двускатной кровлей, крыльцо, волоковое окошко,
+// рядом столб с доской и санный след у порога. Двор с навесом, коновязью и воротами на план 18×30
+// не лезет: он собран формой в объёме (proto3d/ringthings.js)
+const signPlain = signKit(P => {
+  P.box(1, 13, 13, 17, MAT.LOGS);
+  P.wedge(7, 2, 12, 3, 15, MAT.BOARD);                     // двускатная кровля: клин доведён до свеса, иначе между ними дыра
+  P.box(0, 12, 15, 2, MAT.BOARD);                          // свес над венцами
+  P.cut(10, 18, 3, 2, MAT.DARK);                           // волоковое окошко: щель между венцами, ниже строки венца
+  P.box(4, 22, 4, 8, MAT.BOARD);                           // дверь
+  P.box(3, 29, 7, 1, MAT.BOARD);                           // крыльцо-помост
+  P.box(14, 15, 1, 15, MAT.TIMBER);                        // столб у поворота — за срубом, не в нём
+  P.box(15, 17, 3, 5, MAT.BOARD);                          // доска с уроком — справа от столба, в поле рамки
+}, { seed: 227, moss: 0.05 }, px => {
+  const T = tone(MAT.TIMBER, 1), D = tone(MAT.DARK, 0);
+  for (let y = 14; y < 30; y += 3) px(T, 1, y, 13, 1);     // венцы
+  px(D, 5, 23, 2, 6);                                      // проём двери
+  for (let k = 0; k < 3; k++) px(D, 15, 18 + k * 1.5 | 0, 2, 1);   // строки на доске — штрихами
+  px(D, 2, 29, 2, 1); px(D, 10, 29, 2, 1);                 // санный след под крыльцом
+});
+
 export const ARCH = {
   // ── ДОМИНАНТА · юг: купол на кольце окон, в окнах лампады ──
   landmark: {
@@ -1114,7 +1134,7 @@ export const ARCH = {
     { name: 'белокаменный храм', w: 42, h: 86, life: { birds: [[-15, -11, -56]] }, draw: whiteChurch },
     { name: 'вечевая звонница', w: 60, h: 77, draw: belfry },
   ],
-  sign: { south: signSouth, east: signEast, west: signWest, north: signNorth },
+  sign: { south: signSouth, east: signEast, west: signWest, north: signNorth, plain: signPlain },
 
   props: {
     south: [

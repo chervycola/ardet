@@ -39,8 +39,9 @@ import { FIELD_BUILDS } from './field.js';
 import { FIELD2_BUILDS } from './field2.js';
 import { FIELD3_BUILDS } from './field3.js';
 import { FIELD4_BUILDS } from './field4.js';
+import { RING_BUILDS } from './ringthings.js';          // формы к табличкам слоя: ключ таблички вместо имени места
 import { buildFlyover, flyoverPlan, flyAt } from './flyover.js';
-const TOWN_BUILDS = [...TOWN_NEAR, ...FAR_BUILDS, ...ROAD_A, ...ROAD_B, ...FIELD_BUILDS, ...FIELD2_BUILDS, ...FIELD3_BUILDS, ...FIELD4_BUILDS];   // места городка, вставшие формой: ближний круг, дальний круг и земля, трасса на востоке, вещи колец
+const TOWN_BUILDS = [...TOWN_NEAR, ...FAR_BUILDS, ...ROAD_A, ...ROAD_B, ...FIELD_BUILDS, ...FIELD2_BUILDS, ...FIELD3_BUILDS, ...FIELD4_BUILDS, ...RING_BUILDS];   // места городка, вставшие формой: ближний круг, дальний круг и земля, трасса на востоке, вещи колец
 import { buildTrain, buildSteam, buildMachinist, trainPoint, TRAIN_K, TRAIN_CAB, TRAIN_STACK, TRAIN_FEET, buildDumpster, buildDumpsterLive, stepDemon, DUMP_FEET } from './wrecks.js';
 import { timeOf, condOf, folkLife, easeTo, turnTo, workPhase, wMode, demonWind, clockStep, daylightOf, lampGain } from './life.js';
 import { createRenderer, shadowMatrices, V3 } from './render.js';
@@ -135,7 +136,9 @@ const SLAB = { ar_3: 34, graffiti: 4, posterwall: 5, banner: 3 }; // толщи�
 
 const FORM_IDS = new Set([...BUILDS, ...TOWN_BUILDS].map(b => b[0]));
 // ── места пробы ──
-const loc = id => W.locations.find(l => l.id === id);
+// место по имени, а для табличек слоя — по их постоянному ключу (имя места у них на лету: st_N)
+const loc = id => W.locations.find(l => l.id === id || l.streetKey === id);
+const formKeyOf = l => (l && FORM_IDS.has(l.streetKey) ? l.streetKey : l && l.id);
 const SP = W.D.trailPoint('south', 0);                 // где южная тропа выходит из городка (проход в вале)
 const CF = loc('campfire');
 const WHL = loc('wake_house'), HOUSE_K = TOWN_BUILDS.find(b => b[0] === 'wake_house')[2];
@@ -157,10 +160,11 @@ function sceneOf(key) {
   if (SCENES[key]) return SCENES[key];
   const xy = /^xy:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(String(key));          // точка мира: встать в неё, как стоял (перенос и досборка мира)
   if (xy) return { name: 'точка', cx: Math.round(+xy[1]), cy: Math.round(+xy[2]), start: { x: +xy[1] - Math.round(+xy[1]), y: +xy[2] - Math.round(+xy[2]), yaw: 180, pitch: 0 }, phase: 0, xy: true };
-  const at = String(key).startsWith('at:'), l = W.locations.find(q => q.id === String(key).slice(at ? 3 : 4));
+  const at = String(key).startsWith('at:'), nm = String(key).slice(at ? 3 : 4);
+  const l = W.locations.find(q => q.id === nm || q.streetKey === nm);          // вещь кольца зовётся и по ключу таблички: имя места у неё на лету
   if (!l || !Number.isFinite(l.x)) return null;
   if (at) {
-    const row = [...TOWN_BUILDS, ...BUILDS].find(b => b[0] === l.id), k = row ? row[2] : 1, sh = row ? row[3] : [0, 0], cl = row && row[5] ? row[5] : [-l.w / 2, l.w / 2, -l.h * 0.3, 0];
+    const fk = formKeyOf(l), row = [...TOWN_BUILDS, ...BUILDS].find(b => b[0] === fk), k = row ? row[2] : 1, sh = row ? row[3] : [0, 0], cl = row && row[5] ? row[5] : [-l.w / 2, l.w / 2, -l.h * 0.3, 0];
     const vw = row && row[6] && row[6].view;                                                // строка таблицы может сама сказать, откуда смотреть: [далеко, вверх]
     const far = vw ? vw[0] : Math.max(74, (cl[1] - cl[0]) * k * 0.6);
     let sx = far * 0.28, sy = (vw ? 0 : Math.max(0, cl[3]) * k) / ZS + far / ZS, pitch = vw ? vw[1] : 3;
@@ -305,7 +309,7 @@ async function loadScene(key, first = false) {
   const nearSet = new Set(near.map(T => T.kind + ':' + T.ax + ':' + T.gy));
   // место, вставшее формой (таблицы BUILDS и TOWN_BUILDS), берётся всегда — и мелкое, и лежащее в земле: его рисунок
   // по земле не кладётся, землю под ним даёт форма
-  const isForm = T => T.kind === 'место' && FORM_IDS.has(T.id);
+  const isForm = T => T.kind === 'место' && (FORM_IDS.has(T.id) || !!(T.loc && FORM_IDS.has(T.loc.streetKey)));
   const mid = W.thingsIn(L1.x0, L1.y0, L1.x1, L1.y1).filter(T => !nearSet.has(T.kind + ':' + T.ax + ':' + T.gy) && (isForm(T) || (!T.flat && (T.kind === 'место' ? T.big >= 900 : T.big >= 1500))));
   const all = [...near, ...mid];
   const upright = all.filter(T => !T.flat || isForm(T)), flat = near.filter(T => T.flat && !isForm(T));
@@ -345,7 +349,7 @@ async function loadScene(key, first = false) {
     c.X = ax - CX; c.Y = groundY(ax, T.gy); c.Z = (T.gy - CY) * ZS; c.dy = T.gy - (c.wy0 + c.h);
     if (T.name && T.look && !(T.loc && T.loc.npc)) targets.push({ id: T.id || null, X: c.X, Y: c.Y + Math.min(c.h, 30) * 0.5, Z: c.Z, name: T.name, look: T.look, r: Math.max(30, c.w * 0.7), card: c });
   }
-  const byId = id => cards.find(c => c.thing.id === id);
+  const byId = id => cards.find(c => c.thing.id === id || !!(c.thing.kind === 'место' && c.thing.loc && c.thing.loc.streetKey === id));
 
   // ── объёмы: что есть в этом месте, собирается; его карточка в объёмном виде прячется ──
   const hidden = new Set(), statics = new Mesh();
@@ -400,7 +404,7 @@ async function loadScene(key, first = false) {
     const c = byId(id) || { thing: { flat: true }, w: l.w, h: l.h, bare: true }, p = at(gx, gy);
     const gm = (x, z) => (groundY(gx + x * k, gy + z * k / ZS) - p[1]) / k;
     gm.tone = toneAt(gx, gy, W.heightAt(gx, gy));                                          // тон земли под формой: её берег и вал красятся в него
-    if (rects.length || o.holes) formed.add(id);
+    if (rects.length || o.holes) { formed.add(id); if (l.id !== id) formed.add(l.id); }   // табличка слоя: отсев по имени места — своей твёрдости у табличек пока нет, но форма её снимет, когда появится
     if (clear) clears.push({ x0: gx + clear[0] * k, x1: gx + clear[1] * k, y0: gy + clear[2] * k / ZS, y1: gy + clear[3] * k / ZS });
     // живое формы (o.live): то, что в рисунке игры движется, собирается каждый кадр отдельной фигурой — в мерах формы,
     // на её месте; неподвижный сборщик тогда это пропускает (третий довод: { live: true })
@@ -1745,7 +1749,7 @@ function draw() {
 // (лист обновился под рукой). Досборка мира вокруг идущего — тем же ходом
 function moveTo(to, quiet, keep = false) {
   let key = null;
-  if (typeof to === 'string') { const k = 'at:' + to; if (W.locations.some(l => l.id === to && Number.isFinite(l.x)) && sceneOf(k)) key = k; }
+  if (typeof to === 'string') { const k = 'at:' + to; if (W.locations.some(l => (l.id === to || l.streetKey === to) && Number.isFinite(l.x)) && sceneOf(k)) key = k; }
   else if (to && Number.isFinite(to.x) && Number.isFinite(to.y)) key = 'xy:' + Math.round(to.x * 10) / 10 + ',' + Math.round(to.y * 10) / 10;
   if (!key || S.busy) return false;
   if (!keep) { keys.clear(); stick.on = false; showStick(false); lookPend.x = 0; lookPend.y = 0; }

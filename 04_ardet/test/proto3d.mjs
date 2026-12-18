@@ -51,7 +51,10 @@ const U2M = await import('../proto3d/under2.js');             // изнанка 
 const U4M = await import('../proto3d/under4.js');             // изнанка в объёме: убежище U4 и дно (слово автора 17.12: «Этап 5 дно»)
 const U6M = await import('../proto3d/under6.js');             // изнанка в объёме: ход мха U6 (слово автора 17.12: «далее 6 этап»)
 const U1M = await import('../proto3d/under1.js');             // изнанка в объёме: ход крипты U1, цистерна, пещера ладоней (слово автора 18.12: «адаптируй всё и делай след шаг»)
+const F1M = await import('../proto3d/field.js');              // формы поля: первая полоса
 const F2M = await import('../proto3d/field2.js');             // формы поля: нилометр наверху
+const F3M = await import('../proto3d/field3.js');             // формы поля: третья полоса
+const F4M = await import('../proto3d/field4.js');             // формы поля: четвёртая полоса
 const GMIND = await import('../src/render/mindfx.js');        // сон в ходе мха прежней игры
 const GUT = await import('../src/content/underside.js');       // осмотры изнанки прежней игры
 const GUA = await import('../src/world/useActions.js');        // сцены спусков прежней игры
@@ -61,11 +64,17 @@ const WEAVE = await import('../src/content/world_weave.js');  // эпохи ко
 const SITE = createRequire(import.meta.url)('../site.js');     // папка сайта: что кладётся в корень под каким именем
 const AVL = await import('../proto3d/archvol.js');            // объём постройки эпохи из плана набора (этап 2 плана моделирования)
 const KIT = await import('../src/sprites/arch/kit.js');
+const RT = await import('../proto3d/ringthings.js');          // вещи колец формами: становище
+const STREET = await import('../src/world/street.js');        // таблички улицы игры: у них постоянный ключ
 
 let pass = 0, fail = 0;
 function test(name, fn) {
-  try { fn(); pass++; console.log('  ✓ ' + name); }
-  catch (e) { fail++; console.log('  ✗ ' + name + '\n    ' + (e && e.message || e)); }
+  try {
+    const r = fn();
+    // харнесс проверки не ждёт: асинхронная проверка прошла бы молча, что бы в ней ни сломалось
+    if (r && typeof r.then === 'function') throw new Error('проверка асинхронная — харнесс её не ждёт; вынеси import наверх файла');
+    pass++; console.log('  ✓ ' + name);
+  } catch (e) { fail++; console.log('  ✗ ' + name + '\n    ' + (e && e.message || e)); }
 }
 const ok = (c, m) => { if (!c) throw new Error(m || 'не выполнено'); };
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${m || ''} ждали ${JSON.stringify(b)}, вышло ${JSON.stringify(a)}`); };
@@ -1004,18 +1013,34 @@ test('места городка формами, этап 1б: дальний к�
   eq([Hh.ne, Hh.np, Hh.dropped], [1, 1, 0], 'проёмы:'); ok(inHoles(Hh, 0, -23) && inHoles(Hh, -16, -34) && !inHoles(Hh, -20, -33) && !inHoles(Hh, 0, -5) && !inHoles(Hh, 12, -10), 'пятиугольник режется не так');
   ok(inHoles(Hh, 100, 50) && inHoles(Hh, 121, 50) && !inHoles(Hh, 123, 50) && !inHoles(Hh, 100, 63) && !inHoles(Hh, 117, 59), 'овал режется не так'); eq(packHoles({ ellipses: Array.from({ length: HOLE_N + 2 }, () => [0, 0, 1, 1]) }).dropped, 2, 'лишние проёмы:');
   // поляны всех мест городка не налезают друг на друга
-  const all = [...TWN.TOWN_BUILDS, ...TFR.FAR_BUILDS, ...ROAD_ALL], rect = r => { const [id, , k, [dx, dy], , c] = r, l = W.locations.find(q => q.id === id), gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy; return c ? [gx + c[0] * k, gx + c[1] * k, gy + c[2] * k, gy + c[3] * k] : null; };
+  // поляны всех форм мира, не только городка: поле и вещи колец тоже не должны налезать.
+  // Порядок — как в main.js (TOWN_BUILDS), и берётся он там первым совпадением по ключу
+  const rows = [...TWN.TOWN_BUILDS, ...TFR.FAR_BUILDS, ...ROAD_ALL, ...F1M.FIELD_BUILDS, ...F2M.FIELD2_BUILDS, ...F3M.FIELD3_BUILDS, ...F4M.FIELD4_BUILDS, ...RT.RING_BUILDS];
+  // ранние наброски поля, перекрытые своими же местами городка и трассы: до них сборка не доходит.
+  // Число должно убывать, а не расти: вырастет — значит заведён новый двойник ключа
+  const shadow = rows.filter((r, i) => rows.findIndex(q => q[0] === r[0]) !== i);
+  eq(shadow.length, 26, 'перекрытых форм (ранние наброски поля — мёртвый код):');
+  const all = rows.filter((r, i) => rows.findIndex(q => q[0] === r[0]) === i);
+  const rect = r => { const [id, , k, [dx, dy], , c] = r, l = W.locations.find(q => q.id === id || q.streetKey === id); ok(l, id + ': формы нет в мире'); const gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy; return c ? [gx + c[0] * k, gx + c[1] * k, gy + c[2] * k, gy + c[3] * k] : null; };
   const rs = all.filter(r => r[5]);
-  for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rect(rs[i]), b = rect(rs[j]); ok(!(a[0] < b[1] && b[0] < a[1] && a[2] < b[3] && b[2] < a[3]), rs[i][0] + ' и ' + rs[j][0] + ' въехали друг в друга'); }
+  // вложенная поляна — не беда, а порядок вещей: дом Лунного стоит на его же равнине.
+  // Ищем встречное наложение: две формы влезли одна в другую боком
+  const inside = (a, b) => a[0] >= b[0] - 1 && a[1] <= b[1] + 1 && a[2] >= b[2] - 1 && a[3] <= b[3] + 1;
+  for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+    const a = rect(rs[i]), b = rect(rs[j]);
+    if (!(a[0] < b[1] && b[0] < a[1] && a[2] < b[3] && b[2] < a[3]) || inside(a, b) || inside(b, a)) continue;
+    ok(false, rs[i][0] + ' и ' + rs[j][0] + ' въехали друг в друга');
+  }
   // подключение: проёмы режет шейдер земли (и её тень); пол — под ногами идущего; место формой берётся всегда; обход — клавишей 8
   const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js'), pg = read('../proto3d/page.html');
   eq((rn.match(/if \(inHole\(vW\.xz\)\) discard;/g) || []).length, 2, 'проём в земле и в её тени:'); ok(/terrainD: program\(gl, TERRAIN_VS, TERRAIN_DEPTH_FS\)/.test(rn) && /const hOn = R\.holesOn !== false;/.test(rn), 'тень земли без проёмов или проёмы при карточках');
   ok(/if \(code > 0\.02 && code < 0\.1\) \{/.test(rn) && C.GROUND === 0.05, 'грань-земля не красится как земля');
   ok(/function footY\(x, y\) \{\s*if \(UND\) \{ const v = UND\.P\.floor\(x - CX, \(y - CY\) \* ZS\);[^\n]*\n\s*if \(!S\.vol\) return groundY\(x, y\);/.test(mn) && /const h0 = footY\(S\.x, S\.y\);/.test(mn) && /const want = footY\(S\.x, S\.y\) \+ \((?:S\.lying \? [^:]+: )?S\.seated \? EYE_SIT : EYE\);/.test(mn), 'пол формы не под ногами');
-  ok(/R\.setHoles\(holes\);/.test(mn) && /const isForm = T => T\.kind === 'место' && FORM_IDS\.has\(T\.id\);/.test(mn) && /flat = near\.filter\(T => T\.flat && !isForm\(T\)\)/.test(mn), 'проёмы не идут в кадр или лежачее кладётся рисунком под форму');
+  ok(/R\.setHoles\(holes\);/.test(mn) && /const isForm = T => T\.kind === 'место' && \(FORM_IDS\.has\(T\.id\) \|\| !!\(T\.loc && FORM_IDS\.has\(T\.loc\.streetKey\)\)\);/.test(mn) && /flat = near\.filter\(T => T\.flat && !isForm\(T\)\)/.test(mn), 'проёмы не идут в кадр или лежачее кладётся рисунком под форму');
   ok(/tour\(\) \{[^}]*loadScene\('at:' \+ TOUR\[\(i \+ 1\) % TOUR\.length\]\)/.test(mn) && /e\.code === 'Digit8'\) ACT\.tour\(\)/.test(mn) && /id="p3bTour"[^>]*>обход</.test(pg), 'обхода нет');
   const tour = JSON.parse(mn.match(/const TOUR = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
-  for (const r of all) if (r[0] !== 'house_mailbox') ok(tour.includes(r[0]), r[0] + ': нет в обходе');
+  const townRows = [...TWN.TOWN_BUILDS, ...TFR.FAR_BUILDS, ...ROAD_ALL];     // обход водит по городку: поле и кольца в нём не числятся
+  for (const r of townRows) if (r[0] !== 'house_mailbox') ok(tour.includes(r[0]), r[0] + ': нет в обходе');
   for (const id of tour) ok(W.locations.some(l => l.id === id), id + ': в обходе, а в мире нет');
 });
 
@@ -2296,6 +2321,50 @@ test('телефон: взгляд вязкий (слово автора 18.12) 
   ok(/g = l < 0\.12 \? 0 : Math\.pow\(\(l - 0\.12\) \/ 0\.88, 1\.5\) \/ l/.test(mn) && /lookPend\.x = 0; lookPend\.y = 0; \}/.test(mn), 'стик без мёртвой зоны или поворот не сбрасывается на смене места');
   // за кадр — доля, за полсекунды — почти весь поворот (догоняет, а не прыгает)
   const lag = 0.17, part = dt => 1 - Math.exp(-dt / lag); ok(part(1 / 60) < 0.12 && part(0.5) > 0.9, 'вязкость не та');
+});
+
+test('вещь кольца формой: становище — сруб венцами под двускатной кровлей, двор, ворота; форма цепляется за ключ таблички', () => {
+  const row = RT.RING_BUILDS.find(r => r[0] === 'lightgarden:plain:становище:932');
+  ok(row, 'становища нет в таблице форм');
+  const l = STREET.streetLocations.find(q => q.streetKey === row[0]);
+  ok(l && Number.isFinite(l.x) && l.streetSeg === 3 && l.streetSide === 'plain', 'таблички становища нет в мире или она не в своей клетке');
+  // форма собирается; меры — в точках мира (мера 1). Берег у реки ровным не бывает,
+  // поэтому те же мерки снимаются и на склонах: что строят от нуля, на склоне повиснет
+  eq(row[2], 1, 'мера становища:');
+  for (const [land, g] of [['ровно', () => 0], ['склон к дороге', (x, z) => -z * 0.08], ['склон вбок', (x, z) => x * 0.1]]) {
+  const m = new Mesh(); RT.buildStanovishche(m, g);
+  // над своей землёй: ничего не висит — нижний венец уходит в склон, а не отрывается от него
+  let gap = 1e9; for (let k = 0; k < m.p.length; k += 3) gap = Math.min(gap, m.p[k + 1] - g(m.p[k], m.p[k + 2]));
+  ok(gap <= 0.05, land + ': форма висит над землёй на ' + gap.toFixed(2));
+  const vs = (f) => { let n = 0; for (let k = 0; k < m.p.length; k += 3) if (f(m.p[k], m.p[k + 1], m.p[k + 2])) n++; return n; };
+  let x0 = 1e9, x1 = -1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (let k = 0; k < m.p.length; k += 3) { x0 = Math.min(x0, m.p[k]); x1 = Math.max(x1, m.p[k]); y1 = Math.max(y1, m.p[k + 1]); z0 = Math.min(z0, m.p[k + 2]); z1 = Math.max(z1, m.p[k + 2]); }
+  ok(y1 > 19 && y1 < 26, land + ': конёк не на своей высоте: ' + y1.toFixed(1));
+  // кровля двускатная, конёк вдоль сруба: к коньку скаты сужаются поперёк (по x), а вдоль остаются длинными
+  const wide = vs((x, y) => y > 11 && y < 14 && Math.abs(x) > 7), narrow = vs((x, y) => y > y1 - 2 && Math.abs(x) > 7);
+  ok(wide > 0 && narrow === 0, land + ': кровля не сужается к коньку');
+  ok(vs((x, y, z) => y > y1 - 2 && Math.abs(z) > 12) > 0, land + ': конёк не идёт вдоль сруба: на дорогу должен смотреть фронтон');
+  // венцы: много горизонтальных слоёв в стене
+  ok(vs((x, y) => y > -6 && y < 11) > 200, land + ': сруб без венцов');
+  // двор: навес, коновязь и ворота — рядом со срубом и перед ним
+  ok(z1 > 24 && x1 > 14 && x0 < -14, land + ': двора, коновязи или ворот нет: x ' + x0.toFixed(0) + '..' + x1.toFixed(0) + ' z ' + z1.toFixed(0));
+  // раскладчик ставит таблички клетки в ряд через 34 точки: форма не должна накрывать соседей
+  ok(x1 < 27 && x0 > -27, land + ': форма накрывает соседние таблички ряда: ' + x0.toFixed(0) + '..' + x1.toFixed(0));
+  const cl = row[5];
+  ok(x0 >= cl[0] - 1 && x1 <= cl[1] + 1 && z0 >= cl[2] - 1 && z1 <= cl[3] + 1, land + ': форма вылезает из поляны');
+  // краски: тёплого и киновари нет — изба не светится
+  ok(!m.a.some((v, k) => k % 4 === 1 && (v === C.CANDLE || v === C.CINNABAR)), 'на становище тёплое пятно');
+  }
+  // проводка: форма ищется и по ключу таблички, и твёрдость снимается с имени места
+  const mn = read('../proto3d/main.js');
+  ok(/const loc = id => W\.locations\.find\(l => l\.id === id \|\| l\.streetKey === id\);/.test(mn), 'место не ищется по ключу таблички');
+  ok(/const byId = id => cards\.find\(c => c\.thing\.id === id \|\| !!\(c\.thing\.kind === 'место' && c\.thing\.loc && c\.thing\.loc\.streetKey === id\)\);/.test(mn), 'карточка таблички не прячется под форму');
+  ok(/formed\.add\(id\); if \(l\.id !== id\) formed\.add\(l\.id\);/.test(mn), 'рамка таблички остаётся твёрдой поверх формы');
+  // слова: ни «погост», ни «гильотина» рядом — слово скажет сам игрок
+  // слово не написано ни на фасаде, ни на обороте; «погостили» на обороте — корень, а не слово, его \b пропускает
+  const back = GUA.useTexts[l.useAction];
+  ok(back && back.text, 'у становища нет оборота');
+  ok(!/погост\b/i.test(l.look + ' ' + back.text), 'слово названо прямо');
 });
 
 console.log(`${pass}/${pass + fail} passed`);
