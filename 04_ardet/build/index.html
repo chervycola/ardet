@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 5 110 135. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 5 110 135. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 5 124 250. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 5 124 250. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -185,7 +185,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='f96bc6f · 2026-12-18';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', 'f96bc6f · 2026-12-18');</script>
+<script>window.ARDET_BUILD='0caf0df · 2026-12-18';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '0caf0df · 2026-12-18');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -70765,7 +70765,7 @@ System.register("proto3d/field4", ["proto3d/mesh"], function (exports_167, conte
 // ═══════════════════════════════════════
 System.register("proto3d/ringthings", [], function (exports_168, context_168) {
     "use strict";
-    var hh, T, DARK, NIGHT, WOOD, BONE_D, zr, RING_BUILDS;
+    var hh, T, DARK, NIGHT, WOOD, BONE_D, zr, K8, LEM, TES, RING_BUILDS;
     var __moduleName = context_168 && context_168.id;
     // ── СТАНОВИЩЕ: изба на берегу, двор под навесом, коновязь, столб с биркой, санный след ──
     // Первый смысл слова «погост»: двор, где гостят и где берут дань. Весов и мехов тут нет —
@@ -70886,6 +70886,209 @@ System.register("proto3d/ringthings", [], function (exports_168, context_168) {
         return m;
     }
     exports_168("buildStanovishche", buildStanovishche);
+    // венцы сруба: каждые три меры — строка тени между брёвнами, по углам выпуски «в обло».
+    // Венцы кладутся через один то вдоль, то поперёк — потому и концы за угол выходят по очереди
+    function srub(m, hw, hz, yb, yt, s) {
+        const e = Math.min(2.4, hw * 0.19), t = Math.min(0.44, hw * 0.034);
+        for (let y = yb, k = 0; y < yt - 0.01; y += 3, k++) {
+            const h = Math.min(3, yt - y);
+            m.box(-hw, y, -hz, hw, y + h * 0.84, hz, T(0.2 + hh(s, y, 11) * 0.05));
+            if (h > 1.4)
+                m.box(-hw - 0.16, y + h * 0.84, -hz - 0.16, hw + 0.16, y + h, hz + 0.16, T(0.09));
+            if (h < 1.2)
+                continue;
+            const yy = y + h * (k % 2 ? 0.1 : 0.45), tn = T(0.27 + hh(k, s, 61) * 0.05);
+            for (const sx of [-1, 1])
+                for (const sz of [-1, 1]) {
+                    if (k % 2)
+                        m.box(Math.min(sx * hw, sx * (hw + e)), yy, sz * hz - t, Math.max(sx * hw, sx * (hw + e)), yy + h * 0.5, sz * hz + t, tn);
+                    else
+                        m.box(sx * hw - t, yy, Math.min(sz * hz, sz * (hz + e)), sx * hw + t, yy + h * 0.5, Math.max(sz * hz, sz * (hz + e)), tn);
+                }
+        }
+    }
+    // оконце: тёмный проём вровень со стеной, с подоконной доской и очельем. ax — вдоль какой оси стена
+    function okno(m, cx, cy, cz, w, h, ax) {
+        const hx = ax === 'z' ? w / 2 : 0.22, hz = ax === 'z' ? 0.22 : w / 2;
+        m.box(cx - hx, cy, cz - hz, cx + hx, cy + h, cz + hz, NIGHT);
+        const fx = ax === 'z' ? w / 2 + 0.7 : 0.3, fz = ax === 'z' ? 0.3 : w / 2 + 0.7;
+        m.box(cx - fx, cy - 0.55, cz - fz, cx + fx, cy - 0.1, cz + fz, T(0.34));
+        m.box(cx - fx, cy + h + 0.1, cz - fz, cx + fx, cy + h + 0.55, cz + fz, T(0.34));
+    }
+    // крест восьмиконечный: стойка, верхняя перекладина, средняя, косая подножка.
+    // Доли взяты с рисунка набора: стойка 7, верхняя 3, средняя 7 в ширину, подножка внизу наискось
+    function krest(m, H, t, mat) {
+        m.box(-t, 0, -t, t, H, t, mat);
+        m.box(-H * 0.21, H * 0.70, -t * 0.82, H * 0.21, H * 0.84, t * 0.82, mat);
+        m.box(-H * 0.5, H * 0.42, -t * 0.82, H * 0.5, H * 0.56, t * 0.82, mat);
+        m.push().move(0, H * 0.16, 0).rotZ(0.34); // левый конец выше правого
+        m.box(-H * 0.27, -t * 0.9, -t * 0.82, H * 0.27, t * 0.9, t * 0.82, mat);
+        m.pop();
+    }
+    // голубец: намогильный столбик под своей кровелькой — домик над памятью
+    function golubets(m, H, s) {
+        m.box(-0.85, 0, -0.65, 0.85, H, 0.65, T(0.19 + hh(s, 1, 31) * 0.05));
+        const hw = 2.3, hz = 1.8, e = H + 0.3, a = H + 2.3;
+        for (const sx of [-1, 1])
+            m.quad([sx * hw, e, -hz], [sx * hw, e, hz], [0, a, hz], [0, a, -hz], T(0.15));
+        for (const sz of [-1, 1])
+            m.tri([-hw, e, sz * hz], [hw, e, sz * hz], [0, a, sz * hz], T(0.11));
+        m.box(-0.5, H - 3.4, -0.72, 0.5, H - 2.9, 0.72, T(0.3)); // поперечина: намёк на крест, не крест
+    }
+    // могильный холмик — низкий, травой уже взялся
+    function holmik(m, g, x, z, r, s) {
+        const y = g(x, z);
+        m.push().move(x, y, z);
+        m.lathe([[r, 0], [r * 0.8, r * 0.28], [0, r * 0.52]], 6, { tone: 0.22 + hh(x, z, s) * 0.05, code: 0, emis: 0, ph: hh(x, z, s + 5) * 1.1 });
+        m.pop();
+    }
+    // прясло: столбы через промежуток, между ними три жерди с провисом
+    function pryaslo(m, g, x0, z0, x1, z1, n, s) {
+        for (let i = 0; i <= n; i++) {
+            const u = i / n, x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u, t = 0.5 + hh(x, z, s) * 0.18;
+            m.push().move(x, g(x, z) - 0.4, z).rotZ((hh(x, z, s + 3) - 0.5) * 0.16);
+            m.box(-t, 0, -t, t, 5 + hh(x, z, s + 7) * 1.3, t, T(0.19 + hh(x, z, s + 11) * 0.07));
+            m.pop();
+        }
+        for (let k = 0; k < 3; k++) {
+            const pts = [];
+            for (let i = 0; i <= 4; i++) {
+                const u = i / 4, x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u;
+                pts.push([x, g(x, z) + 1.5 + k * 1.5 - Math.sin(u * Math.PI) * (0.25 + hh(k, i, s) * 0.35), z]);
+            }
+            m.tube(pts, 0.3, 4, { tone: 0.23 + hh(k, s, 17) * 0.05, code: 0, emis: 0 });
+        }
+    }
+    function buildPogost(m, g) {
+        const HW = 13, HZ = 13;
+        // сруб садится на нижний угол подножия: земля под равниной ровной не бывает
+        const y0 = Math.min(g(-HW, -HZ), g(HW, -HZ), g(-HW, HZ), g(HW, HZ), g(-19, 0)) - 0.8;
+        const oct = (y, r) => m.ring(K8, y, r, r, Math.PI / K8);
+        m.push().move(0, y0, 0);
+        // ── подклет и четверик одним срубом: в плане набора у них одна ширина ──
+        srub(m, HW, HZ, 0, 36, 3);
+        m.box(-HW - 0.5, 0, -HZ - 0.5, HW + 0.5, 1.1, HZ + 0.5, T(0.14)); // окладной венец выпуском
+        for (const sz of [-1, 1]) { // волоковые оконца подклета
+            okno(m, -5.5, 5, sz * (HZ + 0.02), 2.4, 1.6, 'z');
+            okno(m, 5.5, 5, sz * (HZ + 0.02), 2.4, 1.6, 'z');
+            okno(m, sz * (HW + 0.02), 5, 0, 2.4, 1.6, 'x');
+        }
+        for (const sz of [-1, 1]) { // косящатые окна четверика
+            okno(m, -5, 22, sz * (HZ + 0.02), 3, 4.5, 'z');
+            okno(m, 5, 22, sz * (HZ + 0.02), 3, 4.5, 'z');
+            okno(m, sz * (HW + 0.02), 22, 0, 3, 4.5, 'x');
+        }
+        // ── восьмерик на четверике ──
+        {
+            const a = oct(36, 10), b = oct(48, 10);
+            for (let i = 0; i < K8; i++) {
+                const j = (i + 1) % K8;
+                m.quad(a[i], a[j], b[j], b[i], T(0.21 + hh(i, 2, 43) * 0.06));
+            }
+            for (let i = 0; i < K8; i += 2) { // строки венцов по граням
+                for (let y = 39; y < 48; y += 3) {
+                    const lo = oct(y, 10.14), hi = oct(y + 0.4, 10.14), j = (i + 1) % K8;
+                    m.quad(lo[i], lo[j], hi[j], hi[i], T(0.1));
+                }
+            }
+            okno(m, 0, 40, 10.02, 2.8, 4.6, 'z');
+        }
+        // ── полица: доска отбрасывает воду с восьмерика ──
+        {
+            const lo = oct(48.1, 12.4), hi = oct(50.5, 10.2), un = oct(47.4, 12.4);
+            for (let i = 0; i < K8; i++) {
+                const j = (i + 1) % K8;
+                m.quad(lo[i], lo[j], hi[j], hi[i], T(0.17));
+                m.quad(un[i], un[j], lo[j], lo[i], T(0.08));
+            }
+        }
+        // ── шатёр: пять поясов тёса, каждый напуском на нижний ──
+        for (let s = 0; s < 5; s++) {
+            const t0 = s / 5, t1 = (s + 1) / 5;
+            const ya = 50.5 + 26.5 * t0, yb = 50.5 + 26.5 * t1, ra = 9 - 8.2 * t0, rb = 9 - 8.2 * t1;
+            const lo = oct(ya, ra), hi = oct(yb, rb), br = oct(ya - 0.55, ra + 0.5);
+            for (let i = 0; i < K8; i++) {
+                const j = (i + 1) % K8;
+                m.quad(lo[i], lo[j], hi[j], hi[i], { tone: TES.tone + hh(i, s, 23) * 0.05, code: 0, emis: 0 });
+                m.quad(br[i], br[j], lo[j], lo[i], T(0.07));
+            }
+        }
+        // ── барабанчик, главка лемехом, крест ──
+        srub(m, 2.1, 2.1, 76, 80, 9);
+        m.push().move(0, 79, 0);
+        m.lathe([[1.5, 0], [2.6, 1.1], [3.5, 2.2], [4, 3.9], [3.5, 5.2], [2.5, 6.3], [1.3, 7.2], [0.45, 7.8], [0, 8.2]], K8, { smooth: true, tone: LEM.tone, code: 0, emis: 0 });
+        m.pop();
+        m.push().move(0, 87, 0);
+        krest(m, 7, 0.5, { tone: 0.42, code: 0, emis: 0 });
+        m.pop();
+        // ── крыльцо: крытая лестница на запад, подклет высок — всходить приходится ──
+        {
+            const PX = -16, pz = 4.6;
+            for (let i = 0; i < 7; i++) { // всходы
+                const x = -22.4 + i * 1.05, h = 2 + i * 2;
+                m.box(x, g(x, 0) - 0.4, -2.9, x + 1.2, g(x, 0) + h, 2.9, T(0.24 + hh(i, 1, 53) * 0.05));
+            }
+            m.box(-19.6, 13.4, -pz, -12.8, 14.6, pz, T(0.22)); // рундук
+            for (const sx of [-19, -13.6])
+                for (const sz of [-pz + 0.7, pz - 0.7]) // столбы под кровельку
+                    m.box(sx - 0.55, 14.6, sz - 0.55, sx + 0.55, 20.2, sz + 0.55, T(0.2));
+            m.quad([-20.4, 20.4, -pz - 0.6], [-20.4, 20.4, pz + 0.6], [-12.4, 24.2, pz + 0.6], [-12.4, 24.2, -pz - 0.6], T(0.15));
+            for (const sz of [-1, 1])
+                m.tri([-20.4, 20.4, sz * (pz + 0.6)], [-12.4, 24.2, sz * (pz + 0.6)], [-12.4, 20.4, sz * (pz + 0.6)], T(0.1));
+            for (const sz of [-1, 1]) { // перила вдоль всходов
+                const pts = [[-22.2, g(-22.2, 0) + 3.4, sz * 2.9], [-19.5, g(-19.5, 0) + 9, sz * 2.9], [-16.4, 15.9, sz * 2.9]];
+                m.tube(pts, 0.32, 4, T(0.26));
+            }
+            m.box(-13.1, 14.6, -2.2, -12.6, 21, 2.2, NIGHT); // дверь в церковь — проёмом
+        }
+        m.pop();
+        // ── двор: прясла, ворота, тропа, кресты, голубцы, холмики ──
+        const X1 = 44, ZB = -34, ZF = 40, GW = 5.5;
+        pryaslo(m, g, -X1, ZB, -X1, ZF, 9, 71);
+        pryaslo(m, g, X1, ZB, X1, ZF, 9, 73);
+        pryaslo(m, g, -X1, ZB, X1, ZB, 10, 77);
+        pryaslo(m, g, -X1, ZF, -GW, ZF, 4, 79);
+        pryaslo(m, g, GW, ZF, X1, ZF, 4, 83);
+        for (const sx of [-1, 1]) { // ворота: два столба и кровелька
+            const x = sx * GW, y = g(x, ZF);
+            m.box(x - 0.95, y - 0.5, ZF - 0.95, x + 0.95, y + 9.6, ZF + 0.95, T(0.21));
+        }
+        {
+            const y = g(0, ZF);
+            m.box(-GW - 1, y + 8.6, ZF - 0.7, GW + 1, y + 9.7, ZF + 0.7, T(0.16)); // перекладина
+            const e = y + 9.9, a = y + 12.6, hz = 2.4;
+            for (const sz of [-1, 1])
+                m.quad([-GW - 1.8, e, sz * hz], [GW + 1.8, e, sz * hz], [GW + 1.8, a, 0], [-GW - 1.8, a, 0], T(0.14));
+            for (const sx of [-1, 1])
+                m.tri([sx * (GW + 1.8), e, -hz], [sx * (GW + 1.8), e, hz], [sx * (GW + 1.8), a, 0], T(0.1));
+        }
+        {
+            const P = [[0, ZF - 2], [0, 29], [-3, 21], [-8, 13], [-14, 6], [-19, 1]]; // тропа от ворот к крыльцу
+            for (let i = 1; i < P.length; i++) {
+                const [ax, az] = P[i - 1], [bx, bz] = P[i], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
+                const nx = -dz / L * 2.7, nz = dx / L * 2.7;
+                m.quad([ax + nx, g(ax + nx, az + nz) + 0.07, az + nz], [ax - nx, g(ax - nx, az - nz) + 0.07, az - nz], [bx - nx, g(bx - nx, bz - nz) + 0.07, bz - nz], [bx + nx, g(bx + nx, bz + nz) + 0.07, bz + nz], T(0.27));
+            }
+        }
+        // могилы: кресты кривятся кто куда, два голубца. Слов нет — читается по месту
+        const GRAVES = [
+            [-34, 30, 12.5, 0], [-26, 34, 9.8, 0], [-36, 19, 11, 0], [-30, 9, 13.4, 0], [-35, -4, 8.6, 1],
+            [-24, -17, 11.6, 0], [-9, -25, 12.8, 0], [7, -24, 9.4, 0], [22, -19, 10.2, 1], [33, -7, 12, 0],
+            [28, 7, 10, 0], [36, 21, 11.6, 0], [24, 32, 9.4, 0], [13, 23, 12.4, 0], [37, 34, 10.4, 0],
+        ];
+        for (let i = 0; i < GRAVES.length; i++) {
+            const [x, z, H, kind] = GRAVES[i];
+            holmik(m, g, x, z + 2.6, 3.4 + hh(x, z, 97) * 0.9, 101);
+            m.push().move(x, g(x, z) - 0.5, z).rotY((hh(x, z, 13) - 0.5) * 1.5).rotZ((hh(x, z, 19) - 0.5) * 0.3);
+            if (kind)
+                golubets(m, H, i);
+            else
+                krest(m, H, 0.52 + hh(x, z, 29) * 0.12, T(0.18 + hh(x, z, 37) * 0.07));
+            m.pop();
+        }
+        return m;
+    }
+    exports_168("buildPogost", buildPogost);
     return {
         setters: [],
         execute: function () {
@@ -70895,16 +71098,44 @@ System.register("proto3d/ringthings", [], function (exports_168, context_168) {
             WOOD = { tone: 0.2, code: 0, emis: 0 };
             BONE_D = { tone: 0.72, code: 0, emis: 0 };
             zr = (a, b) => (a < b ? [a, b] : [b, a]); // пара по z в порядке, какой ждут box и taper
+            // ── ПОГОСТ: шатровая церковь и двор с крестами ──
+            // Второй смысл слова: двор, где брали дань, стал двором, где хоронят. Становище того же кольца —
+            // первый смысл; слово «погост» ни там, ни тут не написано.
+            // Церковь — тот же план, что в плоской игре (sprites/arch/twohearths.js tentChurch, 38×94):
+            // подклет, четверик, восьмерик, полица, шатёр тёсом, барабанчик, главка лемехом, крест
+            // восьмиконечный, крыльцо сбоку. Мера 3.6 — чтобы объём встал той же высоты, какую выводил набор
+            // (карточка 141 × BUILD_K 2.4 ≈ 338 точек, четырнадцать ростов странника). Форма заменяет вывод
+            // archvol: из плана выходил безликий короб с грибком вместо шатра и главки.
+            // План читается снизу вверх: подклет 0–14, четверик 14–36, восьмерик 36–48, полица 48–50.5,
+            // шатёр 50.5–77, барабанчик 76–80, главка 79–87, крест 87–94. Крыльцо — на запад, к −x.
+            K8 = 8; // граней у восьмерика, полицы, шатра и главки
+            LEM = { tone: 0.5, code: 0, emis: 0 }; // осиновый лемех серебрится — пеплом, не костью
+            TES = { tone: 0.13, code: 0, emis: 0 }; // тёс шатра смолён
             // ключ таблички → форма. Мера 1: размеры даны прямо в точках мира.
             // ВАЖНО для следующих вещей колец: таблички одной клетки раскладчик ставит в ряд через 34 точки
             // (world/sites.js signSpots), поэтому форма таблички должна укладываться примерно в ±16 по x —
             // иначе она накрывает соседние таблички. Вглубь (по z) места больше: там соседей обычно нет
             exports_168("RING_BUILDS", RING_BUILDS = [
-                ['lightgarden:plain:становище:932', buildStanovishche, 1, [0, 0],
+                // Мера 2.05, не 1: при мере 1 изба выходила 22 точки — ниже странника (он 24). Теперь 44 точки,
+                // три метра до конька, как рисунок таблички-постройки в плоской игре. Выше не беру: раскладчик
+                // ставит таблички клетки через 34 точки, и двор при 2.05 как раз укладывается между соседями
+                ['lightgarden:plain:становище:932', buildStanovishche, 2.05, [0, 0],
                     // упоры: сруб вместе с кровлей (в кромку не войти), навес с бочками, круглые — столб с доской,
                     // столбы коновязи и ворот; проезд в ворота и двор под навесом открыты
                     [[-9.5, 9.5, -15.2, 15.2], [9.5, 17, -6.5, 15.5], [-11.5, 20, 2], [-12.5, -2, 1.3], [-12.5, 9, 1.3], [-15, 26, 1.7], [15, 26, 1.7]],
-                    [-19, 19, -17, 30], { view: [84, 9] }], // двор с воротами глубиной в 47 точек: кадр отходит, чтобы взять его целиком
+                    [-19, 19, -17, 30], { view: [160, 10] }], // двор с воротами: 103 точки вглубь — кадр отходит, чтобы взять его целиком
+                // Погост: форма висит не на ключе таблички, а на имени самой постройки (ar_66) — так она
+                // заменяет вывод archvol (main.js:561 пропускает скрытые карточки). Мера 3.6: план 94 × 3.6 = 338,
+                // ровно та высота, какую давал набор. Карточки двора плоской игры (коновязь, пни) гасит поляна
+                ['ar_66', buildPogost, 3.6, [0, 0],
+                    // упоры: сруб с папертью, крыльцо, пять прясел с проёмом ворот, столбы ворот и каждая могила
+                    [[-13.4, 13.4, -13.4, 13.4], [-20.4, -12.6, -5.2, 5.2],
+                        [-44.8, -43.2, -34, 40], [43.2, 44.8, -34, 40], [-44.8, 44.8, -34.8, -33.2],
+                        [-44.8, -5.5, 39.2, 40.8], [5.5, 44.8, 39.2, 40.8], [-5.5, 40, 1.1], [5.5, 40, 1.1],
+                        [-34, 30, 1.2], [-26, 34, 1.2], [-36, 19, 1.2], [-30, 9, 1.2], [-35, -4, 1.3],
+                        [-24, -17, 1.2], [-9, -25, 1.2], [7, -24, 1.2], [22, -19, 1.3], [33, -7, 1.2],
+                        [28, 7, 1.2], [36, 21, 1.2], [24, 32, 1.2], [13, 23, 1.2], [37, 34, 1.2]],
+                    [-48, 48, -39, 45], { view: [345, 13] }], // шатёр на 338 точек: кадр отходит и поднимает глаз
             ]);
         }
     };
