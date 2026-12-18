@@ -29,6 +29,7 @@ export const U6 = {
   DRY: MOSS.dry - MOSS.x0, DRY_W: 48,                                          // сухой мох — с 804 (канон: 1224 − 420), переход 48
   WEST: { x: 21, r: 9, top: 74 }, EAST: { x: 879, r: 9, top: 74 },             // дыры наверх: под дном пифоса и под норой
   SPORES: { x0: 404, x1: 456 },                                                // «Мох»: коробочки спор на северной стене
+  ROOTS: { x0: 560, x1: 640, LAG: 0.25 },                                      // корни свисают со свода; под ними пятно гаснет на четверть секунды позже
   START_W: { x: 44, yaw: -90, pitch: -4 }, START_E: { x: 856, yaw: 90, pitch: -4 },
 };
 // извив хода: канонный (mossY без своей основы), вдвое шире; zc(X) округлённый — ровно канон
@@ -36,6 +37,7 @@ export const zc = X => 9 * Math.sin(X / 70) + 5 * Math.sin(X / 31 + 1.3);
 export const zw = X => zc(X) * U6.WIND;
 export const fy = X => U6.FLOOR + 2.5 * Math.sin(X / 57 + 0.4);                 // пол вьётся и по высоте — чуть
 export const mossDry = X => clamp((X - U6.DRY + 24) / U6.DRY_W, 0, 1);         // канон: доля сухости у норы
+export const inRoots = X => X >= U6.ROOTS.x0 && X <= U6.ROOTS.x1;              // отрезок под корнями (тихо трещит счётчик — main.js)
 // пол под ногами: высота или null — там мох стеной, концы хода
 export function u6Floor(X, Z) {
   if (X <= 2 || X >= U6.LEN - 2) return null;
@@ -49,21 +51,22 @@ export const u6Medium = () => 'charcoal';                                       
 
 // ── шаг по стуку сердца (канон: src/world/underside.js moss.step — числа кадров в секундах) ──
 // H: { t, bx, bz, breath, dark, told, k, pulse, glows } ; here — в ходе мха; dry — у норы, где мох сухой
-export const HEART = { BEAT: 1.0, STRIDE: 40, GLOW: 0.9, AHEAD: 16, STILL_D: 2, BREATH: 2 };
+export const HEART = { BEAT: 1.0, STRIDE: 40, GLOW: 0.9, AHEAD: 16, STILL_D: 2, BREATH: 2, ENTER: 1.15 };   // ENTER — допуск первому удару после входа в бездну (шаг 46 сбавляется до 39 не сразу)
 export const heartInit = () => ({ t: 0, el: 0, bx: null, bz: null, breath: 0, dark: false, told: false, k: 0, pulse: 0, glows: [] });
 export function heartStep(H, dt, { here, x, z, dry }) {
   H.k += ((here ? 1 : 0) - H.k) * (1 - Math.pow(0.94, 60 * dt));
   H.pulse *= Math.pow(0.88, 60 * dt);
   for (let i = H.glows.length - 1; i >= 0; i--) if ((H.glows[i].life -= dt) <= 0) H.glows.splice(i, 1);
   if (!here) { H.t = 0; H.el = 0; H.bx = null; return null; }
-  if (H.bx === null) { H.bx = x; H.bz = z; H.el = 0; }
+  if (H.bx === null) { H.bx = x; H.bz = z; H.el = 0; H.first = true; }        // только вошёл: шаг ещё не сбавился до 0,85 — первому удару допуск
   H.t += dt; H.el += dt;
   if (H.t < HEART.BEAT) return null;
   H.t -= HEART.BEAT; H.pulse = 1;                                               // удар сердца
   const dx = x - H.bx, dz = z - H.bz, d = Math.hypot(dx, dz) * HEART.BEAT / Math.max(H.el, 1e-3);   // путь за удар — по прошедшему времени
   H.el = 0;
   H.bx = x; H.bz = z;
-  if (!dry && d > HEART.STRIDE) {                                               // спешишь — превышение гасится
+  const lim = HEART.STRIDE * (H.first ? HEART.ENTER : 1); H.first = false;
+  if (!dry && d > lim) {                                                        // спешишь — превышение гасится
     H.breath = HEART.BREATH; H.dark = true;
     if (H.told) return 'beat';
     H.told = true; return 'line';
@@ -72,7 +75,8 @@ export function heartStep(H, dt, { here, x, z, dry }) {
   H.dark = false;
   if (d < HEART.STILL_D && !dry) return 'beat';                                 // стоишь — нового шага нет
   const ux = d >= HEART.STILL_D ? dx / d : 1, uz = d >= HEART.STILL_D ? dz / d : 0;
-  H.glows.push({ x, z, life: HEART.GLOW, warm: dry }, { x: x + ux * HEART.AHEAD, z: z + uz * HEART.AHEAD, life: HEART.GLOW, warm: dry });   // и ровно на шаг вперёд
+  const life = HEART.GLOW + (inRoots(x) ? U6.ROOTS.LAG : 0);                   // под корнями мох помнит дольше (DEATH_SIGNS §3.2: «мох помнит» — не метафора)
+  H.glows.push({ x, z, life, warm: dry }, { x: x + ux * HEART.AHEAD, z: z + uz * HEART.AHEAD, life, warm: dry });   // и ровно на шаг вперёд
   return 'beat';
 }
 // стоишь — мох растёт (канон: первый росток на 120-м кадре, дальше каждые 40; у ног ±10 по ходу, ±4 вбок; высоких 40 %; до 70);
@@ -190,6 +194,13 @@ export function buildU6(m) {
     m.tube([[x, y, z], [x + 0.3, y + 1.4, z + 1.2], [x + 0.2, y + 3, z + 1.6]], 0.12, 3, T(0.42, { id: 30 }));
     m.push().move(x + 0.2, y + 3, z + 1.6); m.lathe([[0, -0.4], [0.5, -0.1], [0.55, 0.4], [0, 0.8]], 6, { smooth: true, tone: 0.88, code: C.BONE, id: 31 }); m.pop();
   }
+  // корни со свода (адаптация DEATH_SIGNS §3.2 «Ход мха под рыжими корнями»; рыжего в палитре нет — корни пеплом, их цвет
+  // остаётся за словом, которого в игре нет): тонкие, кривые, ниже колен не достают
+  for (let k = 0; k < 46; k++) {
+    const x = U6.ROOTS.x0 + hh(k, 81) * (U6.ROOTS.x1 - U6.ROOTS.x0), z = zw(x) + (hh(k, 82) - 0.5) * 12, top = fy(x) + U6.WALL + Math.sqrt(Math.max(0, U6.R * U6.R - (z - zw(x)) * (z - zw(x)))) - 0.6;
+    const L = 3 + 6 * hh(k, 83), bx = (hh(k, 84) - 0.5) * 3.2, bz = (hh(k, 85) - 0.5) * 3.2, wob = (hh(k, 88) - 0.5) * 1.6;
+    m.tube([[x, top + 0.8, z], [x + bx * 0.3 + wob, top - L * 0.3, z + bz * 0.3 - wob], [x + bx * 0.7 - wob, top - L * 0.65, z + bz * 0.7 + wob], [x + bx, top - L, z + bz]], u => (0.1 + 0.06 * hh(k, 86)) * (1 - 0.6 * u), 3, T(0.42 + 0.14 * hh(k, 87), { id: 32 }));   // тонкие, кривые, ниже головы не свисают
+  }
   return m;
 }
 // шахта наверх (дыра в своде): стенка — от линии, где её режет свод (седло), до верха; обод — полоской по своду вокруг дыры;
@@ -256,7 +267,7 @@ export function buildMossLife(m, H, G, tk, px, pz) {
 const startOf = s => ({ x: s.x, z: zw(s.x), yaw: s.yaw, pitch: s.pitch });
 export const PLACE_U6 = { key: 'u6', entrance: 'pithos', entrances: { west: 'pithos', east: 'burrow' }, start: startOf(U6.START_W), starts: { west: startOf(U6.START_W), east: startOf(U6.START_E) },
   floor: (X, Z) => u6Floor(X, Z), area: u6Area, cold: () => 0, targets: u6Targets, build: buildU6, medium: u6Medium, whispers: () => null, echo: () => 0,
-  drip: () => false, draft: () => 0, pace: () => MOSS_PACE, silentSteps: true };
+  drip: () => false, draft: () => 0, pace: () => MOSS_PACE, heart: () => true, silentSteps: true };
 
 // ═══════════════════════════════════════
 // БЕЗДНА ЦЕЛИКОМ — правило хода (канон moss.step, строка «Скорость хода — один пульс в секунду. Превышение гасится.»):
@@ -284,7 +295,8 @@ export const ONK = {
   COVER: { x: 143, z: 350 },                                                      // источник у входа на пандус (обод разомкнут на западе)
   POLISH: 9,                                                                      // после девяти касаний штрихи больше не светлеют
 };
-export const ONK_STATE = { covered: true, polish: 0 };
+export const ONK_STATE = { covered: true, polish: 0, area: '' };   // area — где странник (вещи Онкало видны только из Онкало, вещи убежища — не из него)
+export const ONK_AREAS = new Set(['onkalo', 'onkalod']);
 // где стоит: штрек или зал — проверять раньше мест убежища (иначе южнее 188 вернётся «подвал»)
 export function onkArea(X, Z, half) {
   const H = ONK.HALL;
@@ -299,6 +311,7 @@ export function onkFloor(X, Z, F, half) {
   if (X > H.x0 + 2 && X < H.x1 - 2 && Z > H.z0 + 2 && Z < H.z1 - 2) {
     if (Math.hypot(X - Sh.x, Z - Sh.z) < Sh.r + 3) return null;
     if (Math.abs(X - Cv.x) < 5.5 && Math.abs(Z - Cv.z) < 5.5) return null;
+    if (!ONK_STATE.covered && X > Cv.x - 11.5 && X < Cv.x - 3.5 && Z > Cv.z - 1 && Z < Cv.z + 7.5) return null;   // снятый кожух лежит рядом
     return F;
   }
   return null;
@@ -310,9 +323,9 @@ export const ONK_WHISPERS = { onkalo: MURMURS.onkalo, onkalod: MURMURS.onkalo };
 export function onkTargets(F) {
   const Sh = ONK.SHAFT, P = ONK.PLATE, Cv = ONK.COVER;
   return [
-    { id: 'u_spiral', X: Sh.x, Y: F - 8, Z: Sh.z, r: Sh.r + 2, ...UNDER_TEXT.u_spiral, murmur: 'onkalo' },
-    { id: 'u_onkalo_sign', X: (P.x0 + P.x1) / 2, Y: F + 12, Z: P.z + 1, r: 24, ...UNDER_TEXT.u_onkalo_sign, use: 'touch', murmur: 'onkalo' },
-    { id: 'u_onk_cover', X: Cv.x, Y: F + 4, Z: Cv.z, r: 8, name: '', look: '', use: 'cover', murmur: 'onkalo', shown: () => ONK_STATE.covered },
+    { id: 'u_spiral', X: Sh.x, Y: F - 8, Z: Sh.z, r: Sh.r + 2, ...UNDER_TEXT.u_spiral, murmur: 'onkalo', shown: () => ONK_AREAS.has(ONK_STATE.area) },
+    { id: 'u_onkalo_sign', X: (P.x0 + P.x1) / 2, Y: F + 12, Z: P.z + 1, r: 24, ...UNDER_TEXT.u_onkalo_sign, use: 'touch', murmur: 'onkalo', shown: () => ONK_STATE.area === 'onkalo' },
+    { id: 'u_onk_cover', X: Cv.x, Y: F + 4, Z: Cv.z, r: 8, name: '', look: '', use: 'cover', murmur: 'onkalo', shown: () => ONK_STATE.covered && ONK_STATE.area === 'onkalo' },
   ];
 }
 
@@ -324,20 +337,21 @@ export function buildOnkalo(m, F, L) {
   const wallZ = (z, x0, x1, y0, y1, o) => m.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], o);
   // шпуры: полутрубки от отбойки — тёмный жёлоб и светлая кромка; в штреке вдоль хода (заходки по 40, со сдвигом),
   // в зале — стоймя, каждые 11
-  const grooveZ = (x, s, z0, z1, y) => { m.quad([x + s * 0.05, y - 0.6, z0], [x + s * 0.05, y - 0.6, z1], [x + s * 0.05, y + 0.6, z1], [x + s * 0.05, y + 0.6, z0], G(0.12, 201)); m.quad([x + s * 0.07, y + 0.6, z0], [x + s * 0.07, y + 0.6, z1], [x + s * 0.07, y + 1, z1], [x + s * 0.07, y + 1, z0], G(0.64, 202)); };
+  const grooveZ = (x, s, z0, z1, y) => { m.quad([x + s * 0.05, y - 0.3, z0], [x + s * 0.05, y - 0.3, z1], [x + s * 0.05, y + 0.3, z1], [x + s * 0.05, y + 0.3, z0], G(0.27, 201)); m.quad([x + s * 0.07, y + 0.3, z0], [x + s * 0.07, y + 0.3, z1], [x + s * 0.07, y + 0.55, z1], [x + s * 0.07, y + 0.55, z0], G(0.6, 202)); };
   const grooveY = (u, along, w0, y0, y1, s) => {
-    if (along === 'x') { m.quad([u - 0.6, y0, w0 + s * 0.05], [u + 0.6, y0, w0 + s * 0.05], [u + 0.6, y1, w0 + s * 0.05], [u - 0.6, y1, w0 + s * 0.05], G(0.12, 203)); m.quad([u + 0.6, y0, w0 + s * 0.07], [u + 1, y0, w0 + s * 0.07], [u + 1, y1, w0 + s * 0.07], [u + 0.6, y1, w0 + s * 0.07], G(0.64, 204)); }
-    else { m.quad([w0 + s * 0.05, y0, u - 0.6], [w0 + s * 0.05, y0, u + 0.6], [w0 + s * 0.05, y1, u + 0.6], [w0 + s * 0.05, y1, u - 0.6], G(0.12, 203)); m.quad([w0 + s * 0.07, y0, u + 0.6], [w0 + s * 0.07, y0, u + 1], [w0 + s * 0.07, y1, u + 1], [w0 + s * 0.07, y1, u + 0.6], G(0.64, 204)); } };
+    if (along === 'x') { m.quad([u - 0.3, y0, w0 + s * 0.05], [u + 0.3, y0, w0 + s * 0.05], [u + 0.3, y1, w0 + s * 0.05], [u - 0.3, y1, w0 + s * 0.05], G(0.27, 203)); m.quad([u + 0.3, y0, w0 + s * 0.07], [u + 0.55, y0, w0 + s * 0.07], [u + 0.55, y1, w0 + s * 0.07], [u + 0.3, y1, w0 + s * 0.07], G(0.6, 204)); }
+    else { m.quad([w0 + s * 0.05, y0, u - 0.3], [w0 + s * 0.05, y0, u + 0.3], [w0 + s * 0.05, y1, u + 0.3], [w0 + s * 0.05, y1, u - 0.3], G(0.27, 203)); m.quad([w0 + s * 0.07, y0, u + 0.3], [w0 + s * 0.07, y0, u + 0.55], [w0 + s * 0.07, y1, u + 0.55], [w0 + s * 0.07, y1, u + 0.3], G(0.6, 204)); } };
   // ── штрек: от проёма в линии на юг до зала; гранит, потолок плоский ──
   const z0 = L.half - 2, z1 = H.z0;
-  m.quad([ONK.X0, F, z0], [ONK.X1, F, z0], [ONK.X1, F, z1], [ONK.X0, F, z1], G(0.3, 205));
+  m.quad([ONK.X0, F, L.half + 1], [ONK.X1, F, L.half + 1], [ONK.X1, F, z1], [ONK.X0, F, z1], G(0.3, 205));   // пол линии — до L.half + 1
   m.quad([ONK.X0, top, z0], [ONK.X1, top, z0], [ONK.X1, top, z1], [ONK.X0, top, z1], G(0.24, 206));
   for (let z = z0; z < z1; z += 20) { const zb = Math.min(z + 20, z1); wallX(ONK.X0, z, zb, F, top, G(0.4 + 0.06 * hh(z, 1))); wallX(ONK.X1, z, zb, F, top, G(0.4 + 0.06 * hh(z, 2))); }
-  for (let z = z0 + 2, r = 0; z < z1 - 4; z += 40, r++) for (const y of [F + 6, F + 14, F + 21]) { const zb = Math.min(z + 38, z1 - 1), dy = (r & 1) * 1.5; grooveZ(ONK.X0, 1, z, zb, y + dy); grooveZ(ONK.X1, -1, z, zb, y + dy); }
+  for (let z = z0 + 2, r = 0; z < z1 - 4; z += 40, r++) for (const [j, y] of [F + 6, F + 14, F + 21].entries()) { const dy = (r & 1) * 1.5 + hh(r, j) - 0.5;
+    for (const [w, sx] of [[ONK.X0, 1], [ONK.X1, -1]]) { if (hh(r, j, w) < 0.2) continue; const a = z + 4 * hh(r, j, w + 1), b = Math.min(z + 26 + 12 * hh(r, j, w + 2), z1 - 1); grooveZ(w, sx, a, b, y + dy); } }   // заходки рваные: где полутрубка цела, где нет
   // ── зал: пол с дырой шахты (клетками; кромку закрывает обод), стены, свод ──
   const cell = 8;
   for (let x = H.x0; x < H.x1; x += cell) for (let z = H.z0; z < H.z1; z += cell) {
-    const cx = x + cell / 2, cz = z + cell / 2; if (Math.hypot(cx - Sh.x, cz - Sh.z) < Sh.r + 3) continue;
+    const nx = clamp(Sh.x, x, x + cell), nz = clamp(Sh.z, z, z + cell); if (Math.hypot(nx - Sh.x, nz - Sh.z) < Sh.r + 0.5) continue;   // обод закрывает кромку
     m.quad([x, F, z], [x + cell, F, z], [x + cell, F, z + cell], [x, F, z + cell], G(0.28 + 0.05 * hh(x, z), 207));
   }
   m.quad([H.x0, F + H.h, H.z0], [H.x1, F + H.h, H.z0], [H.x1, F + H.h, H.z1], [H.x0, F + H.h, H.z1], G(0.2, 208));

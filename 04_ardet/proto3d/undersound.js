@@ -57,12 +57,12 @@ export function roomOn(on, kind = 'u5') {
   const t = ctx.currentTime, g = ctx.createGain(); env(g, t, [[2.5, 0.5]]); g.connect(out);
   if (kind === 'u6') { room = { g, nodes: [] }; return; }                              // ход мха: ни гула, ни сквозняка — сердце и рост (канон)
   const nodes = [];
-  const hum = kind === 'u7' ? [[50, 0.045], [100, 0.03], [150.6, 0.008]] : kind === 'u2' ? [[33, 0.05], [33.4, 0.04], [66.2, 0.008]] : kind === 'u4' ? [[46, 0.04], [92, 0.022], [46.6, 0.03]] : [[41, 0.05], [41.7, 0.04], [82.5, 0.012]];   // катакомбы — ниже и глуше; убежище — сухой бетон
+  const hum = kind === 'u1' ? [[36.7, 0.035], [37.1, 0.03], [73.6, 0.006]] : kind === 'u7' ? [[50, 0.045], [100, 0.03], [150.6, 0.008]] : kind === 'u2' ? [[33, 0.05], [33.4, 0.04], [66.2, 0.008]] : kind === 'u4' ? [[46, 0.04], [92, 0.022], [46.6, 0.03]] : [[41, 0.05], [41.7, 0.04], [82.5, 0.012]];   // катакомбы — ниже и глуше; убежище — сухой бетон
   for (const [f, lv] of hum) { const o = ctx.createOscillator(); o.frequency.value = f; const og = ctx.createGain(); og.gain.value = lv; o.connect(og); og.connect(g); o.start(); nodes.push(o); }
   const n = noise(), bp = filt('bandpass', 320, 0.8), ng = ctx.createGain(); ng.gain.value = 0.045;
   const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.03; lfo.connect(lg); lg.connect(ng.gain);
   n.connect(bp); bp.connect(ng); ng.connect(g); n.start(); lfo.start(); nodes.push(n, lfo);
-  room = { g, nodes };
+  room = { g, nodes, ng, lg };
 }
 // ход мха: стук сердца — глухое «тук-тук», раз в секунду (канон audio.js playHeart)
 export function heart() {
@@ -206,3 +206,46 @@ export function murmur(level = 1) { if (!ensure()) return; for (let k = 0; k < 4
 export function creak() { if (!ensure()) return; const t0 = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), b = filt('bandpass', 420, 8); o.type = 'sawtooth'; o.frequency.setValueAtTime(70, t0); o.frequency.linearRampToValueAtTime(95, t0 + 0.9); env(g, t0, [[0.2, 0.03], [0.8, 0.02], [1, 0]]); o.connect(b); b.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 1.05); }
 // перо Писца-автомата: сухой штрих
 export function pen(level = 1) { if (!ensure()) return; burst('highpass', 5200, 1.6, [[0.01, 0.03 * level], [0.07, 0]]); }
+// Онкало: ладонь по выбитой плите — шорох камня, долгий и мягкий
+export function rub() { if (!ensure()) return; const b = burst('bandpass', 640, 1.1, [[0.18, 0.05], [0.9, 0.04], [1.3, 0]]); b.b.frequency.linearRampToValueAtTime(420, b.t0 + 1.3); burst('highpass', 3000, 0.8, [[0.1, 0.012], [1.1, 0.008], [1.3, 0]]); }
+// Онкало: кожух подняли — лёгкий скрежет; поставили рядом — глухой стук и звон тонкой жести
+export function clank() { if (!ensure()) return; burst('bandpass', 2400, 3, [[0.03, 0.04], [0.25, 0.02], [0.35, 0]]);
+  tone(523, 515, 0.9, 0.035, 0.55, 'triangle'); tone(1371, 1355, 0.6, 0.02, 0.55, 'triangle'); burst('lowpass', 260, 0.9, [[0.02, 0.09], [0.3, 0]], 0.55); }
+// гул бездны: три частичных над 36,7 герца, свои на каждые сутки, медленно качаются — пока странник в местах бездны
+// (зал Онкало, цистерна, подлинник пещеры); в ходе мха — нет (мох ест звук)
+let humL = null;
+export function hum(on, seed = 0) {
+  if (!on) { if (!humL || !ctx) return; const h = humL; humL = null; const t = ctx.currentTime; h.g.gain.cancelScheduledValues(t); h.g.gain.setValueAtTime(h.g.gain.value, t); h.g.gain.linearRampToValueAtTime(0, t + 3);
+    setTimeout(() => { h.nodes.forEach(n => { try { n.stop(); } catch (e) { /* уже стоит */ } }); try { h.g.disconnect(); } catch (e) { /* уже снят */ } }, 3200); return; }
+  if (humL || !ensure()) return;
+  const t = ctx.currentTime, g = ctx.createGain(); env(g, t, [[4, 1]]); g.connect(out);
+  const r = k => { const s = Math.sin((seed + 1) * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.011; lg.gain.value = 0.006;
+  const nodes = [lfo];
+  for (let k = 0; k < 3; k++) { const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = 36.7 * (1 + k + 0.06 * (r(k) - 0.5)); og.gain.value = 0.02 / (1 + k); lfo.connect(lg); lg.connect(og.gain); o.connect(og); og.connect(g); o.start(); nodes.push(o); }
+  lfo.start(); humL = { g, nodes };
+}
+// полог: тяжёлая ткань — долгий шорох, внизу глухо
+export function cloth() { if (!ensure()) return; const b = burst('bandpass', 380, 0.9, [[0.3, 0.06], [1.8, 0.05], [2.3, 0]]); b.b.frequency.linearRampToValueAtTime(520, b.t0 + 2.2); burst('lowpass', 180, 0.7, [[0.2, 0.05], [2.0, 0.03], [2.3, 0]]); }
+// экскурсия в копии: голос за стеной — слоги без слов, мягче репродуктора, с шипением плёнки
+export function guide() { if (!ensure()) return; burst('bandpass', 3000, 0.6, [[0.2, 0.012], [3.6, 0.01], [3.9, 0]]);
+  const n = 7 + Math.floor(Math.random() * 5); let at = 0.3;
+  for (let k = 0; k < n; k++) { const f = 170 + Math.random() * 60, len = 0.12 + Math.random() * 0.16; tone(f, f * (0.9 + Math.random() * 0.2), len, 0.018, at, 'triangle'); burst('bandpass', 900 + Math.random() * 700, 3, [[0.03, 0.012], [len, 0]], at); at += len + 0.05 + (Math.random() < 0.25 ? 0.3 : 0); } }
+// река под дном цистерны: низкий шум (до 260 герц), медленно качается; только в цистерне
+let riverL = null;
+export function river(on) {
+  if (!on) { if (!riverL || !ctx) return; const r = riverL; riverL = null; const t = ctx.currentTime; r.g.gain.cancelScheduledValues(t); r.g.gain.setValueAtTime(r.g.gain.value, t); r.g.gain.linearRampToValueAtTime(0, t + 2);
+    setTimeout(() => { r.nodes.forEach(n => { try { n.stop(); } catch (e) { /* уже стоит */ } }); try { r.g.disconnect(); } catch (e) { /* уже снят */ } }, 2200); return; }
+  if (riverL || !ensure()) return;
+  const t = ctx.currentTime, g = ctx.createGain(); env(g, t, [[3, 1]]); g.connect(out);
+  const n = noise(), lp = filt('lowpass', 260, 0.6), ng = ctx.createGain(); ng.gain.value = 0.025;
+  const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.05; lg.gain.value = 0.01; lfo.connect(lg); lg.connect(ng.gain);
+  n.connect(lp); lp.connect(ng); ng.connect(g); n.start(); lfo.start(); riverL = { g, nodes: [n, lfo] };
+}
+// сквозняк в гуле места: в бездне его нет (зал Онкало, песчаник хода крипты, цистерна, подлинник) — гасится и возвращается
+export function roomDraft(on) {
+  if (!room || !room.ng || !ctx) return;
+  const t = ctx.currentTime, v = on ? 0.045 : 0, lv = on ? 0.03 : 0;
+  room.ng.gain.cancelScheduledValues(t); room.ng.gain.setValueAtTime(room.ng.gain.value, t); room.ng.gain.linearRampToValueAtTime(v, t + 1.5);
+  room.lg.gain.cancelScheduledValues(t); room.lg.gain.setValueAtTime(room.lg.gain.value, t); room.lg.gain.linearRampToValueAtTime(lv, t + 1.5);
+}

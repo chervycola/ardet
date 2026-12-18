@@ -25,6 +25,7 @@ import { UNDER_TEXT } from '../src/content/underside.js';
 import { MURMURS, JOURNAL_TEXT, DRILL_LINE, OFF_LINE, SIGNED_LOOK } from '../src/world/underside.js';
 import { useTexts } from '../src/world/useActions.js';
 import { UNDER_FONT } from '../src/render/underside.js';
+import { ONK, ONK_STATE, ONK_AREAS, onkArea, onkFloor, onkEcho, ONK_WHISPERS, onkTargets, buildOnkalo, MOSS_PACE } from './under6.js';
 
 const T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -297,17 +298,17 @@ export function buildU4(m) {
   paintX(Co.x0, L.half - 2, H.z0, Co.h, 9, 1); paintX(Co.x1, L.half - 2, H.z0, Co.h, 10, -1);
 
   // ── линия: бетонная труба вдоль X, кольцами; на срезе обделка не сомкнулась — торцы колец; на север — проёмы штреков ──
-  const th0 = Math.asin((F - L.cy) / L.r), thN = Math.PI - Math.asin((F + 26 - L.cy) / L.r);
+  const th0 = Math.asin((F - L.cy) / L.r), thN = Math.PI - Math.asin((F + 26 - L.cy) / L.r), thS = Math.asin((F + ONK.H - L.cy) / L.r);
   const arc = (x0, x1, a0, a1, n, o) => { for (let k = 0; k < n; k++) { const a = a0 + (a1 - a0) * k / n, b = a0 + (a1 - a0) * (k + 1) / n, pa = [L.cy + L.r * Math.sin(a), L.r * Math.cos(a)], pb = [L.cy + L.r * Math.sin(b), L.r * Math.cos(b)];
     m.quad([x0, pa[0], pa[1]], [x0, pb[0], pb[1]], [x1, pb[0], pb[1]], [x1, pa[0], pa[1]], o); } };
   const opens = [[Ko.x0, Ko.x1], [Zb.x0, Zb.x1]];
   for (let x = L.x0; x < L.x1; x += 8) {
     const xa = x, xb = Math.min(x + 8, L.x1);
     if (xa >= L.c0 && xb <= L.c1) continue;
-    const o = T(0.46 + 0.05 * ((x / 8) & 1), { id: 60 + ((x / 8) & 1) }), open = opens.some(([a, b]) => xa < b && xb > a);
-    arc(xa, xb, th0, open ? thN : Math.PI - th0, 14, o);
+    const o = T(0.46 + 0.05 * ((x / 8) & 1), { id: 60 + ((x / 8) & 1) }), open = opens.some(([a, b]) => xa < b && xb > a), openS = xa < ONK.X1 && xb > ONK.X0;   // на юг — штрек Онкало
+    arc(xa, xb, openS ? thS : th0, open ? thN : Math.PI - th0, 14, o);
     floorQ(xa, xb, -L.half - 1, L.half + 1, F, T(0.3, { id: 62 }));
-    m.box(xa, F, L.half - 5, xb, F + 0.8, L.half - 3, T(0.22, { id: 63 })); m.box(xa, F, -L.half + 3, xb, F + 0.8, -L.half + 5, T(0.22, { id: 63 }));
+    if (!openS) m.box(xa, F, L.half - 5, xb, F + 0.8, L.half - 3, T(0.22, { id: 63 })); m.box(xa, F, -L.half + 3, xb, F + 0.8, -L.half + 5, T(0.22, { id: 63 }));
   }
   for (const xc of [L.c0, L.c1]) for (let k = 0; k < 14; k++) {                                                                       // торцы колец у среза
     const a = th0 + (Math.PI - 2 * th0) * k / 14, b = th0 + (Math.PI - 2 * th0) * (k + 1) / 14, r0 = L.r, r1 = L.r + 14;
@@ -577,5 +578,12 @@ export function buildScribe(m, writing, tk) {
 }
 
 // ── место для движка изнанки (main.js): два конца — запад (подвал завода), восток (задняя дверь вагона 89 6), старт по концу ──
+// Онкало (этап 6.2) — штрек на юг от линии и зал в граните: его места проверяются раньше мест убежища; в зале — граница
+// бездны: ход по стуку сердца (шаг 0,85, превышение гасится), эхо гранита — дольше всех
 export const PLACE_U4 = { key: 'u4', entrance: 'factory_cellar', entrances: { west: 'factory_cellar', east: 'carriage_89' }, start: U4.START_W, starts: { west: U4.START_W, east: U4.START_E },
-  floor: (X, Z) => u4Floor(X, Z), area: u4Area, cold: () => 0, targets: u4Targets, build: buildU4, medium: u4Medium, whispers: a => U4_WHISPERS[a] || null, echo: u4Echo };
+  floor: (X, Z) => (onkArea(X, Z, U4.LINE.half) ? onkFloor(X, Z, U4.FLOOR, U4.LINE.half) : u4Floor(X, Z)),
+  area: (X, Z) => onkArea(X, Z, U4.LINE.half) || u4Area(X, Z), cold: () => 0,
+  targets: () => u4Targets().map(t => (t.shown ? t : { ...t, shown: () => !ONK_AREAS.has(ONK_STATE.area) })).concat(onkTargets(U4.FLOOR)),   // сквозь гранит вещей убежища не видно
+  build: m => { buildU4(m); buildOnkalo(m, U4.FLOOR, U4.LINE); return m; }, medium: a => (a === 'onkalo' ? 'charcoal' : u4Medium(a)),   // зал — бездна: уголь
+  whispers: a => ONK_WHISPERS[a] || U4_WHISPERS[a] || null, echo: a => (ONK_WHISPERS[a] ? onkEcho(a) : u4Echo(a)),
+  heart: a => a === 'onkalo', pace: a => (a === 'onkalo' ? MOSS_PACE : 1), drip: a => a !== 'onkalo', draft: (a, d) => (a === 'onkalo' ? 0 : d) };   // в бездне ни капели, ни сквозняка

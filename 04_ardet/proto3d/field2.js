@@ -336,27 +336,31 @@ export function buildCrypt(m, g) {
   return m;
 }
 
-// ── НИЛОМЕТР: каменная колонна с отметками, ступенями к воде ──
+// ── НИЛОМЕТР (канон weave/UNDERGROUND.md, U1: «сухая цистерна у бассейна»): квадратный колодец в низком парапете песчаника;
+// в проёме — шкала паводков: восемь насечек, гуще книзу, над верхней — мел; слева — ступени витком вниз, в темноту.
+// Ни воды, ни столба: река, которую он мерил, больше не поднимается. Землю в проёме колодца режет его дыра (NILO_HOLE) ──
+export const NILO = { IN: 12, OUT: 15, PAR: 4, DEEP: 70 };
+export const NILO_HOLE = [[-NILO.IN, -NILO.IN], [NILO.IN, -NILO.IN], [NILO.IN, NILO.IN], [-NILO.IN, NILO.IN]];
 export function buildNilometer(m, g) {
-  const R = 3, H = 32;
-  // ступени бассейна
-  for (let s = 0; s < 4; s++) {
-    const r = 10 - s * 1.5;
-    m.box(-r, -s * 3, -r, r, -s * 3 + 1.5, r, T(0.46 - s * 0.04));
-  }
-  // столб с отметками
-  m.lathe([[R, 0], [R, H]], 6, T(0.56));
-  // шапка
-  m.lathe([[R + 0.3, H], [R + 0.5, H + 1], [R + 0.3, H + 2]], 6, T(0.5));
-  // отметки на столбе
-  const mid = m.id();
-  for (let k = 0; k < 8; k++) {
-    const y = 4 + k * 3.5, a = hh(k, 1, 861) * TAU;
-    const x = Math.cos(a) * (R + 0.1), z = Math.sin(a) * (R + 0.1);
-    m.quad([x - 0.8, y, z], [x + 0.8, y, z], [x + 0.8, y + 0.4, z], [x - 0.8, y + 0.4, z], T(0.14, { id: mid }));
-  }
-  // вода в бассейне
-  m.quad([-8.5, -10, -8.5], [8.5, -10, -8.5], [8.5, -10, 8.5], [-8.5, -10, 8.5], T(0.18, { code: C.GROUND }));
+  const { IN: A, OUT: B, PAR: P, DEEP: D } = NILO, y0 = g(0, 0), top = y0 + P;
+  const gs = [[-B, -B], [B, -B], [B, B], [-B, B], [0, -B], [B, 0], [0, B], [-B, 0]].map(([x, z]) => g(x, z)), yb = Math.min(y0, ...gs) - 0.5;   // на склоне парапет садится на цоколь — не висит над землёй
+  // парапет: четыре бруса песчаника, кладка без раствора
+  m.box(-B, yb, -B, B, top, -A, T(0.54)); m.box(-B, yb, A, B, top, B, T(0.56)); m.box(-B, yb, -A, -A, top, A, T(0.5)); m.box(A, yb, -A, B, top, A, T(0.52));
+  const sid = m.id(); for (let k = 0; k < 8; k++) { const a = -B + k * (2 * B / 8); for (const z of [-B - 0.02, B + 0.02]) m.quad([a, yb, z], [a, top, z], [a + 0.12, top, z], [a + 0.12, yb, z], T(0.2, { id: sid })); }   // швы кладки
+  // колодец: стены вниз, темнее с глубиной; дна не видно
+  const wall = (pts, t) => m.quad(pts[0], pts[1], pts[2], pts[3], T(t));
+  for (let y = y0; y > y0 - D; y -= 10) { const yb = Math.max(y - 10, y0 - D), t = Math.max(0.06, 0.46 - (y0 - y) / D * 0.44);
+    wall([[-A, y, -A], [A, y, -A], [A, yb, -A], [-A, yb, -A]], t); wall([[-A, y, A], [A, y, A], [A, yb, A], [-A, yb, A]], t * 0.9);
+    wall([[-A, y, -A], [-A, y, A], [-A, yb, A], [-A, yb, -A]], t * 0.95); wall([[A, y, -A], [A, y, A], [A, yb, A], [A, yb, -A]], t * 0.85); }
+  m.quad([-A, y0 - D, -A], [A, y0 - D, -A], [A, y0 - D, A], [-A, y0 - D, A], T(0.02, { code: C.NIGHT }));
+  // шкала паводков на северной стене проёма: желобок, восемь насечек — гуще книзу; над верхней — мел каракулей, без букв
+  { const z = -A + 0.08, gx = 2; m.quad([gx - 1, y0 - 2, z], [gx + 1, y0 - 2, z], [gx + 1, y0 - 52, z], [gx - 1, y0 - 52, z], T(0.12));
+    let y = y0 - 50; for (const gap of [2, 2, 3, 3, 4, 5, 6, 7]) { y += gap * 1.4; m.quad([gx - 3, y - 0.25, z + 0.04], [gx + 3, y - 0.25, z + 0.04], [gx + 3, y + 0.25, z + 0.04], [gx - 3, y + 0.25, z + 0.04], T(0.03, { code: C.NIGHT })); }
+    for (let k = 0; k < 7; k++) { const x0 = gx - 3.2 + k * 0.95, ya = y + 1.4 + Math.sin(k * 1.9) * 0.6, yb = y + 1.4 + Math.sin(k * 1.9 + 1.3) * 0.6; m.quad([x0, ya, z + 0.06], [x0 + 0.9, yb, z + 0.06], [x0 + 0.9, yb + 0.25, z + 0.06], [x0, ya + 0.25, z + 0.06], T(0.9, { code: C.BONE })); } }
+  // ступени витком вниз — по левой (западной) стене, потом по южной: в темноту
+  { const st = []; for (let k = 0; k < 9; k++) st.push(['w', -A + 2.5 + k * 2.6]); for (let k = 0; k < 8; k++) st.push(['s', -A + 2.5 + k * 2.6]);
+    st.forEach(([w, u], k) => { const y = y0 - 2 - k * 3.4, t = Math.max(0.08, 0.5 - k * 0.026);
+      if (w === 'w') m.box(-A, y - 0.8, u - 1.3, -A + 5, y, u + 1.3, T(t)); else m.box(u - 1.3, y - 0.8, A - 5, u + 1.3, y, A, T(t)); }); }
   return m;
 }
 
@@ -370,5 +374,5 @@ export const FIELD2_BUILDS = [
   ['metro_sealed', buildMetro, 1, [0, 0], [[-23, 23, -3, 19]], [-24, 24, -4, 20]],
   ['park_freezer', buildFreezer, 1, [0, 0], [[-19, 19, -15, 15]], [-20, 20, -16, 16]],
   ['crypt', buildCrypt, 1, [0, 0], [[-17, 17, -15, 15]], [-18, 18, -16, 16]],
-  ['nilometer', buildNilometer, 1, [0, 0], [[-4, 4, -4, 4]], [-11, 11, -11, 11]],
+  ['nilometer', buildNilometer, 1, [0, 0], [[-NILO.OUT, NILO.OUT, -NILO.OUT, NILO.OUT]], [-18, 18, -18, 18], { holes: [['p', ...NILO_HOLE]] }],
 ];
