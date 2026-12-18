@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 5 165 579. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 5 165 579. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 5 172 921. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 5 172 921. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -197,7 +197,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='3bfc320 · 2026-12-18';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '3bfc320 · 2026-12-18');</script>
+<script>window.ARDET_BUILD='9757a5f · 2026-12-18';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '9757a5f · 2026-12-18');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -70790,7 +70790,7 @@ System.register("proto3d/ringthings", ["proto3d/mesh"], function (exports_168, c
     // они у весовой избы того же кольца; здесь берут по уроку и едут дальше.
     // g(x, z) — земля под точкой формы в её мерах (main.js: gm). Берег под двором уходит вниз
     // к дороге на пару точек, поэтому всё, что стоит на земле, садится на g своего места
-    function buildStanovishche(m, g) {
+    function buildStanovishche(m, g, o = {}) {
         // сруб стоит к дороге торцом, как в деревне: фронтон на улицу, двор сбоку. w — половина ширины,
         // d — половина длины вглубь, wall — высота стены до свеса
         const IZ = { w: 7, d: 12, wall: 11 };
@@ -70884,9 +70884,8 @@ System.register("proto3d/ringthings", ["proto3d/mesh"], function (exports_168, c
         m.box(SX - 3.5, sg + 8.2, SZ + 1, SX + 4.5, sg + 12.6, SZ + 1.7, BONE_D); // доска
         for (let k = 0; k < 4; k++)
             m.box(SX - 2.9, sg + 8.9 + k, SZ + 1.7, SX + 3.5 - hh(k, 10, 7) * 1.8, sg + 9.2 + k, SZ + 1.9, T(0.3)); // строки — штрихами, лёжа, как пишут
-        m.box(SX + 0.4, sg + 2.2, SZ + 1, SX + 1.9, sg + 7.4, SZ + 1.5, T(0.24)); // бирка на шнурке
-        for (let k = 0; k < 7; k++)
-            m.box(SX + 0.6, sg + 2.8 + k * 0.62, SZ + 1.5, SX + 1.7, sg + 3.05 + k * 0.62, SZ + 1.65, T(0.11)); // зарубки
+        if (!o.live)
+            stanTag(m, g, 0); // бирка на шнурке: живая — в liveStanovishche
         // ── ворота без надписи: два столба и перекладина, проезд пуст ──
         const GZ = 26, GX = 11.8, gg = [-GX, GX].map(x => g(x, GZ)), gtop = Math.min(...gg) + 8.6; // ниже свеса: перекладина читается воротами, а не частью кровли
         for (let i = 0; i < 2; i++) {
@@ -70907,6 +70906,37 @@ System.register("proto3d/ringthings", ["proto3d/mesh"], function (exports_168, c
         return m;
     }
     exports_168("buildStanovishche", buildStanovishche);
+    // бирка на шнурке у столба становища: висит на столбе; ang — на сколько её отнесло от столба (0 — лежит на нём)
+    function stanTag(m, g, ang) {
+        const SX = -8.5, SZ = 20, sg = g(SX, SZ);
+        m.push().move(SX + 1.15, sg + 7.4, SZ + 1.25).rotX(-ang); // шнурок — сверху; отлетает от столба (+z)
+        m.box(-0.75, -5.2, -0.25, 0.75, 0, 0.25, T(0.24));
+        for (let k = 0; k < 7; k++)
+            m.box(-0.55, -4.6 + k * 0.62, 0.25, 0.55, -4.35 + k * 0.62, 0.4, T(0.11)); // зарубки
+        m.pop();
+    }
+    exports_168("stanTag", stanTag);
+    // живое становища: бирка ходит на ветру и в порыв стукается о столб — сухо, по-деревянному. Тому, кто рядом, слышно;
+    // больше ничего: двор для гощения пуст, жильцов не числится
+    function liveStanovishche(m, tk, E, g, mem) {
+        const dt = mem.tk === undefined ? 0 : Math.max(0, Math.min(0.1, (tk - mem.tk) / 60));
+        mem.tk = tk;
+        // порывы — рывками: налетел — отнёс, стих — бирка падает назад и бьёт о столб. В безветрие висит и молчит
+        const wind = E.wind || 0, gust = Math.sin(tk * 0.017 + 0.6) * Math.sin(tk * 0.0051 + 2.1) > 0.35 ? 1 : 0;
+        const want = Math.min(0.75, wind * 0.2 + gust * wind);
+        mem.a = mem.a || 0;
+        mem.v = mem.v || 0;
+        mem.v += ((want - mem.a) * 40 - mem.v * 2.0) * dt;
+        mem.a += mem.v * dt;
+        if (mem.a < 0) { // легла на столб: стук, если с размаху
+            if (mem.v < -0.55 && E.sfx && E.sfx.tock && Math.hypot(E.x - (-8.5), E.z - 20) < 40)
+                E.sfx.tock(Math.min(1, -mem.v / 2));
+            mem.a = 0;
+            mem.v = -mem.v * 0.18;
+        }
+        stanTag(m, g, mem.a);
+    }
+    exports_168("liveStanovishche", liveStanovishche);
     // венцы сруба: каждые три меры — строка тени между брёвнами, по углам выпуски «в обло».
     // Венцы кладутся через один то вдоль, то поперёк — потому и концы за угол выходят по очереди
     // step — высота венца в мерах формы. У погоста мера 3.6, и прежний шаг 3 давал бревно
@@ -71265,6 +71295,12 @@ System.register("proto3d/ringthings", ["proto3d/mesh"], function (exports_168, c
             return { ring: 0, st: s };
         }
         const front = d < TUMBA_STAND.NEAR && Math.abs(da) < TUMBA_STAND.ARC;
+        // пока читают (открыта бумага), счёт покоя ждёт — не идёт и не сбрасывается: звонок звенит тому, кто прочёл и поднял
+        // глаза, а не посреди чтения (ardet-scene-accept: новая вещь, отвечающая покою, ждёт за бумагой так же)
+        if (E.paper) {
+            s.still = front ? (st.still || 0) : 0;
+            return { ring: 0, st: s };
+        }
         s.still = front && speed < TUMBA_STAND.CALM ? (st.still || 0) + dt : 0;
         if (s.away !== false && s.still >= TUMBA_STAND.STILL && bells < 3) {
             s.away = false;
@@ -71403,7 +71439,7 @@ System.register("proto3d/ringthings", ["proto3d/mesh"], function (exports_168, c
                     // столбы коновязи и ворот; проезд в ворота и двор под навесом открыты.
                     // Всё держится в ±13 мер = ±26.7 точки мира: на 27 начинается карточка соседней таблички
                     [[-9.5, 9.5, -15.2, 15.2], [8.4, 12.9, -6.5, 15.5], [-8.5, 20, 1.6], [-11.6, -2, 1.3], [-11.6, 9, 1.3], [-11.8, 26, 1.2], [11.8, 26, 1.2]],
-                    [-15, 15, -17, 30], { view: [150, 10] }], // двор с воротами: 96 точек мира вглубь — кадр отходит, чтобы взять его целиком
+                    [-15, 15, -17, 30], { view: [150, 10], live: liveStanovishche }], // двор с воротами: 96 точек мира вглубь — кадр отходит, чтобы взять его целиком; бирка — живая
                 // Погост: форма висит не на ключе таблички, а на имени самой постройки (ar_66) — так она
                 // заменяет вывод archvol (main.js:561 пропускает скрытые карточки). Мера 3.6: план 94 × 3.6 = 338,
                 // ровно та высота, какую давал набор. Карточки двора плоской игры (коновязь, пни) гасит поляна
@@ -71419,7 +71455,8 @@ System.register("proto3d/ringthings", ["proto3d/mesh"], function (exports_168, c
                         [19, 30, 3.2], [30, 30, 3.2], [19, 20, 3.2], [30, 20, 3.2], [19, 10, 3.2],
                         [30, 10, 3.2], [19, 0, 3.2], [30, 0, 3.2], [19, -11, 3.2], [30, -11, 3.2],
                         [-24, -26, 3.2], [-8, -26, 3.2], [8, -26, 3.2], [-38, 22, 3.2], [-38, 10, 3.2]],
-                    [-48, 48, -39, 45], { view: [345, 13] }], // шатёр на 338 точек: кадр отходит и поднимает глаз
+                    // изнанка — с востока (back: +x): там тыльная дверь вровень с землёй, о ней и оборот («С тыла подклет…»)
+                    [-48, 48, -39, 45], { view: [345, 13], back: Math.PI / 2 }], // шатёр на 338 точек: кадр отходит и поднимает глаз
                 // Афишная тумба: мера 1, тумба в 50 точек (3.5 метра). Упор — по цоколю; поляна маленькая,
                 // вокруг тумбы прятать нечего. Живое — полоса на ветру и звонок (liveTumba)
                 ['steamshadows:west:афишная тумба:1899', buildTumba, 1, [0, 0], [[0, 0, 10.6]], [-12, 12, -12, 12], { view: [74, 7], live: liveTumba }],
@@ -83021,6 +83058,10 @@ System.register("proto3d/undersound", [], function (exports_188, context_188) {
         }
     }
     exports_188("bell", bell);
+    // бирка становища стукнулась о столб: дерево о дерево, коротко и сухо (ringthings.js liveStanovishche)
+    function tock(level = 1) { if (!ensure())
+        return; burst('bandpass', 1150, 3, [[0.002, 0.11 * level], [0.05, 0]]); tone(430, 310, 0.05, 0.035 * level); }
+    exports_188("tock", tock);
     return {
         setters: [],
         execute: function () {
@@ -83100,16 +83141,16 @@ System.register("src/ui/protocol", ["src/world/names"], function (exports_189, c
 });
 System.register("proto3d/talk", ["src/ui/protocol", "src/world/names"], function (exports_190, context_190) {
     "use strict";
-    var protocol_js_1, names_js_4, KEY, talkMem, saveTalk, hasTalk, talkLinesOf, MARGIN_SIGNED, MARGIN_NONE, NEXT, LEAVE;
+    var protocol_js_1, names_js_4, KEY, talkMem, day, saveTalk, hasTalk, talkLinesOf, MARGIN_SIGNED, MARGIN_NONE, NEXT, LEAVE;
     var __moduleName = context_190 && context_190.id;
     function load() {
         try {
             const d = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(KEY)) || '{}') || {};
             const arr = a => (Array.isArray(a) ? a.filter(x => typeof x === 'string') : []);
-            return { talkedTo: arr(d.talkedTo), names: arr(d.names), read: arr(d.read), day: Math.max(1, Math.floor(+d.day || 1)) };
+            return { talkedTo: arr(d.talkedTo), names: arr(d.names), read: arr(d.read) };
         }
         catch (e) {
-            return { talkedTo: [], names: [], read: [], day: 1 };
+            return { talkedTo: [], names: [], read: [] };
         }
     }
     // реплики этого разговора и какой это набор: первый; дочитан первый — второй; дочитан и второй — дальше только его первая
@@ -83155,16 +83196,16 @@ System.register("proto3d/talk", ["src/ui/protocol", "src/world/names"], function
     }
     exports_190("talkEnd", talkEnd);
     // сутки этого захода — для «когда» в шапке: счёт оборотов часов объёма (main.js зовёт, когда сутки перевалили)
-    function talkNextDay() { talkMem.day++; saveTalk(); }
+    function talkNextDay() { day++; }
     exports_190("talkNextDay", talkNextDay);
     // шапка протокола: «Протокол беседы · имя» (+ пустая строка под имя, пока фигура не представилась) и «когда»
     function talkHead(loc, phaseName, name) {
         const who = name !== undefined ? name : names_js_4.personOf(loc) ? names_js_4.nameOf(loc) : (loc.talkName || names_js_4.nameOf(loc));
-        return { who: 'Протокол беседы · ' + who, blank: name === undefined && names_js_4.blankName(loc), when: protocol_js_1.protocolWhen(phaseName, talkMem.day) };
+        return { who: 'Протокол беседы · ' + who, blank: name === undefined && names_js_4.blankName(loc), when: protocol_js_1.protocolWhen(phaseName, day) };
     }
     exports_190("talkHead", talkHead);
     // под отладку и проверки
-    function _resetTalk() { talkMem.talkedTo = []; talkMem.names = []; talkMem.read = []; talkMem.day = 1; names_js_4.loadNames([], []); }
+    function _resetTalk() { talkMem.talkedTo = []; talkMem.names = []; talkMem.read = []; day = 1; names_js_4.loadNames([], []); }
     exports_190("_resetTalk", _resetTalk);
     return {
         setters: [
@@ -83179,6 +83220,8 @@ System.register("proto3d/talk", ["src/ui/protocol", "src/world/names"], function
             KEY = 'ardet3d_talk';
             exports_190("talkMem", talkMem = load());
             names_js_4.loadNames(talkMem.names, talkMem.talkedTo);
+            // сутки в шапке — этого захода, как у прежней игры (её t идёт с нуля при каждой загрузке): не помнятся
+            day = 1;
             exports_190("saveTalk", saveTalk = () => { talkMem.names = names_js_4.saveNames(); try {
                 localStorage.setItem(KEY, JSON.stringify(talkMem));
             }
@@ -83192,9 +83235,9 @@ System.register("proto3d/talk", ["src/ui/protocol", "src/world/names"], function
         }
     };
 });
-System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/ringthings", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/world/disc", "src/sprites/locations/canon", "src/content/potemkin", "src/render/breath", "proto3d/shell", "proto3d/seam", "proto3d/under", "proto3d/under7", "proto3d/under2", "proto3d/under4", "proto3d/under1", "proto3d/under6", "src/render/mindfx", "proto3d/undersound", "proto3d/talk", "src/world/names", "src/ui/signature", "src/content/folk_residents"], function (exports_191, context_191) {
+System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/ringthings", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/world/disc", "src/sprites/locations/canon", "src/content/potemkin", "src/render/breath", "proto3d/shell", "proto3d/seam", "proto3d/under", "proto3d/under7", "proto3d/under2", "proto3d/under4", "proto3d/under1", "proto3d/under6", "src/render/mindfx", "proto3d/undersound", "proto3d/talk", "src/world/names", "src/ui/signature", "src/content/folk_residents", "src/world/useActions", "src/world/relook"], function (exports_191, context_191) {
     "use strict";
-    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_20, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, disc_js_48, canon_js_4, potemkin_js_4, breath_js_7, shell_js_1, seam_js_2, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, TALK, names_js_5, signature_js_2, folk_residents_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, curZone, seam, lastF, medBuf, MED_Q, SEAM_Q, UND, UNDER_Q, UNDER_FROM, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, talkOf, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, formKeyOf, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, potFakes, potReveal, potStill, revealBuf, figMesh, floors, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, keys, stick, lookTouch, lookPend, LOOK_TOUCH, lookLines, lookLine, lookTalk, talk, refreshName, nileTalk, papers, papersHeld, capTimer, ACT, lightBuf, lightK, EMPTY, dustBuf, dreamShown, HOOKS, dbgOn;
+    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_20, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, disc_js_48, canon_js_4, potemkin_js_4, breath_js_7, shell_js_1, seam_js_2, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, TALK, names_js_5, signature_js_2, folk_residents_js_3, useActions_js_15, relook_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, curZone, seam, lastF, medBuf, MED_Q, SEAM_Q, UND, UNDER_Q, UNDER_FROM, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, RELOOK_KEY, saveRelook3, formBack, talkOf, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, formKeyOf, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, potFakes, potReveal, potStill, revealBuf, figMesh, floors, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, keys, stick, lookTouch, lookPend, LOOK_TOUCH, lookLines, lookLine, lookTalk, talk, refreshName, SKY_TAG3, nileTalk, papers, papersHeld, capTimer, ACT, lightBuf, lightK, EMPTY, dustBuf, dreamShown, HOOKS, dbgOn;
     var __moduleName = context_191 && context_191.id;
     // зона мира: кольцо (0 — городок, 1–9 — эпохи, 10+ — за огнём) и сторона (south, north, east, west, plain)
     function sideOf(x, y) {
@@ -83471,8 +83514,11 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             c.dy = T.gy - (c.wy0 + c.h);
             // место с чужим именем (палатка, равнина) зовётся по знакомству: до встречи — «Палатка», «Равнина» (world/names.js PLACE_OF)
             // в палатке сидит Старец: его фигура внутри формы, точка взгляда у них одна — разговор с ним идёт и от палатки
+            // оборот таблички и изнанка постройки (у прежней игры — «↺ ОБОЙТИ»): тот же текст получает тот, кто обошёл вещь ногами
+            const bk = T.loc && /_(flip|around)$/.test(T.loc.useAction || '') ? useActions_js_15.useTexts[T.loc.useAction] : null;
             if (T.name && T.look && !(T.loc && T.loc.npc))
-                targets.push({ id: T.id || null, X: c.X, Y: c.Y + Math.min(c.h, 30) * 0.5, Z: c.Z, get name() { return T.loc && names_js_5.PLACE_OF[T.loc.id] ? names_js_5.nameOf(T.loc) : T.name; }, look: T.look, ...(T.loc && T.loc.id === 'tent' ? talkOf(loc('elder_home')) : {}), r: Math.max(30, c.w * 0.7), card: c });
+                targets.push({ id: T.id || null, X: c.X, Y: c.Y + Math.min(c.h, 30) * 0.5, Z: c.Z, get name() { return T.loc && names_js_5.PLACE_OF[T.loc.id] ? names_js_5.nameOf(T.loc) : T.name; }, look: T.look, ...(T.loc && T.loc.id === 'tent' ? talkOf(loc('elder_home')) : {}),
+                    back: bk && bk.text ? { name: bk.title, look: bk.text, dir: () => (formBack.has(T.id) ? formBack.get(T.id) : faceOf(ax, T.gy) + Math.PI) } : null, r: Math.max(30, c.w * 0.7), card: c });
         }
         const byId = id => cards.find(c => c.thing.id === id || !!(c.thing.kind === 'место' && c.thing.loc && c.thing.loc.streetKey === id));
         // ── объёмы: что есть в этом месте, собирается; его карточка в объёмном виде прячется ──
@@ -83569,9 +83615,14 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             // на её месте; неподвижный сборщик тогда это пропускает (третий довод: { live: true })
             // face — куда смотрит форма, если ей это важно: за городком вещи смотрят на городок (тот же faceOf, что у фигур)
             const face = faceOf(gx, gy);
+            {
+                const bd = Number.isFinite(o.back) ? o.back : Math.PI;
+                formBack.set(id, bd);
+                formBack.set(l.id, bd);
+            } // изнанка формы — в её мерах (формы не повёрнуты)
             place(gx, gy, m => fn(m, gm, { live: !!o.live, face }), k);
             if (o.live)
-                figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND }, gm, f.mem); m.pop(); } }); // sfx — звуки места (бумага на ветру, звонок у тумбы)
+                figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen }, gm, f.mem); m.pop(); } }); // sfx — звуки места (бумага на ветру, звонок у тумбы)
             for (const h of o.holes || []) {
                 if (h[0] === 'e')
                     holes.ellipses.push([p[0] + h[1] * k, p[2] + h[2] * k, h[3] * k, h[4] * k]);
@@ -84705,6 +84756,13 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         if (mossNight)
             return;
         const d = Math.hypot(T.X - (S.x - CX), T.Z - (S.y - CY) * terrain_js_2.ZS);
+        // пока читают, счёт ждёт — не идёт и не сбрасывается: шёпот пишется пером, а при открытой бумаге перо спрятано (page.html),
+        // и «☾ лечь» открывалось навсегда, хотя шёпота никто не видел
+        if (S.lookOpen) {
+            if (d >= 60)
+                mossLinger = 0;
+            return;
+        }
         mossLinger = d < 60 && !moving ? mossLinger + dt : 0; // рядом — в два роста странника
         if (mossLinger < 4)
             return;
@@ -85039,12 +85097,19 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         return { turn, fire: [dx * c - dz * sn, fire[1] - w[1], dx * sn + dz * c], pile: [models_js_11.SIT.PILE[0] * c + models_js_11.SIT.PILE[2] * sn, -models_js_11.SIT.PILE[0] * sn + models_js_11.SIT.PILE[2] * c] }; // кости — сдвиг на карте (x, z)
     }
     // куда W поворачивает голову (в осях тела, не дальше 0,7): у огня — к огню, с ножом — к ножу, иначе — прямо перед собой
-    function wHeadWant(J, yaw, aFire) {
+    function wHeadWant(J, yaw, aFire, near) {
         let a = 0;
         if (models_js_11.sitOf(J) > 0.5)
             a = aFire - yaw;
         else if (models_js_11.balOf(J) > 0.5)
             a = Math.atan2(models_js_11.BAL.HOME[0], models_js_11.BAL.HOME[2]) * 0.6;
+        // жонглирует: к подошедшему поворачивает голову немного (слово автора: «шут может немного крутить головой»); занятия не
+        // меняет, ушёл — голова выпрямляется сама, не опускается
+        else if (near && near.d < 90) {
+            let d = near.a - yaw;
+            d = Math.atan2(Math.sin(d), Math.cos(d));
+            return Math.abs(d) < 1.4 ? clamp(d * 0.4, -0.35, 0.35) : 0;
+        }
         else
             return 0;
         return clamp(Math.atan2(Math.sin(a), Math.cos(a)), -0.7, 0.7);
@@ -85411,7 +85476,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             const ex = S.x - CX, ez = (S.y - CY) * terrain_js_2.ZS, tkN = TK !== null ? TK : S.t * 60, first = live.mem.tkJ === undefined, night = skyLight().time === 'ночь', J = live.sim.jug;
             models_js_11.jugDrive(J, live.mem, t => life_js_2.wMode(t, night), tkN);
             live.yaw = W_YAW + live.turn * models_js_11.sitOf(J); // садясь, поворачивается к огню
-            const want = wHeadWant(J, live.yaw, Math.atan2(live.fire[0] - live.w[0], live.fire[2] - live.w[2]));
+            const want = wHeadWant(J, live.yaw, Math.atan2(live.fire[0] - live.w[0], live.fire[2] - live.w[2]), { a: Math.atan2(ex - live.w[0], ez - live.w[2]), d: Math.hypot(ex - live.w[0], ez - live.w[2]) });
             S.wHead = first ? want : S.wHead + clamp(want - S.wHead, -0.9 * dt, 0.9 * dt);
             live.light.boost = tossFlare(J, tkN);
         }
@@ -85440,10 +85505,21 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 bs = sc;
             }
         }
+        // обошёл вещь — она показывает изнанку: подпись и осмотр — оборота (угол от вещи к страннику близок к её «спине»)
+        const atBack = !!(best && best.back && (() => { let d = Math.atan2(ex - best.X, ez - best.Z) - best.back.dir(); d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(d) < 1.0; })());
+        if (best && best.atBack !== atBack) {
+            best.atBack = atBack;
+            if (best === S.focus) {
+                const nm = atBack ? best.back.name : best.name;
+                $('p3name').textContent = nm || '';
+                $('p3name').hidden = !nm;
+            }
+        }
         if (best !== S.focus) {
             S.focus = best;
-            $('p3name').textContent = best ? best.name : '';
-            $('p3name').hidden = !best || !best.name;
+            const nm = best ? (best.atBack ? best.back.name : best.name) : '';
+            $('p3name').textContent = nm || '';
+            $('p3name').hidden = !nm;
             $('p3hint').hidden = !best || !(best.look || best.stamp);
             $('p3bLook').hidden = !best || !(best.look || best.stamp);
             const ub = $('p3bUse');
@@ -85468,7 +85544,18 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         if (!S.focus || !(S.focus.look || S.focus.stamp))
             return;
         const f = S.focus;
-        openText(f);
+        if (f.atBack && f.back) {
+            openText(f.back);
+            return;
+        } // с тыла — оборот, как «↺ ОБОЙТИ»
+        // повторный осмотр (world/relook.js): второй и дальше — одна подробность по обстановке; видано всё — снова первый текст
+        let rt = null;
+        if (f.id && !f.room) {
+            relook_js_3.noteLook(f.id);
+            rt = relook_js_3.relookText(f.id, lookTags3());
+            saveRelook3();
+        }
+        openText(rt ? { ...f, name: f.name, look: rt } : f);
         lookTalk = f.loc && f.use === 'talk' ? f.loc : null;
     }
     // бумага: слова вещи или сцены ({ name, look, stamp }); абзацы — по одному, дальше — нажатием
@@ -85591,6 +85678,14 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         $('p3').classList.remove('talking');
         closeLook();
         refreshName();
+    }
+    function lookTags3() {
+        const tags = new Set(), sky = W.skyAt(S.phase);
+        if (SKY_TAG3[sky.name])
+            tags.add(SKY_TAG3[sky.name]);
+        if (W.wind && W.wind.s > 0.45)
+            tags.add('wind');
+        return tags;
     }
     // сесть на бревно у костра: странник на сиденье, лицом к огню, глаз сидящего; шагнул — встал (step: S.seated)
     function sitDown(seat) {
@@ -86114,6 +86209,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
     }
     // что открыто на бумаге — как у игры (ui/ui.js onPaper): осмотр вещи
     function paperNow() {
+        // разговор: на бумаге реплика, а не осмотр той вещи, на которую смотрят (как у прежней игры: kind 'dlg')
+        if (talk)
+            return { kind: 'dlg', loc: { id: talk.loc.id || '', name: talk.name || talk.loc.talkName || talk.loc.name || '' }, title: talk.name || talk.loc.talkName || talk.loc.name || '', page: talk.i + 1, pages: talk.lines.length, text: String(talk.lines[talk.i] || '') };
         if (!S.lookOpen || !S.focus)
             return null;
         return { kind: 'look', loc: { id: S.focus.id || '', name: S.focus.name || '' }, title: S.focus.name || '', text: String(S.focus.look || '').replace(/<[^>]+>/g, '') };
@@ -86292,6 +86390,12 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             },
             function (folk_residents_js_3_1) {
                 folk_residents_js_3 = folk_residents_js_3_1;
+            },
+            function (useActions_js_15_1) {
+                useActions_js_15 = useActions_js_15_1;
+            },
+            function (relook_js_3_1) {
+                relook_js_3 = relook_js_3_1;
             }
         ],
         execute: function () {
@@ -86339,6 +86443,19 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             }
             catch (e) { /* не помнится */ } };
             seenScenes = new Set(); // сцены спусков, показанные за этот заход: первое дело — сцена, второе — вниз
+            // повторный осмотр помнится в браузере (сколько раз смотрели, что видано, с чем что-то делали), как карман изнанки
+            RELOOK_KEY = 'ardet3d_relook';
+            try {
+                relook_js_3.loadRelook(JSON.parse(localStorage.getItem(RELOOK_KEY) || 'null'));
+            }
+            catch (e) { /* не помнится */ }
+            saveRelook3 = () => { try {
+                localStorage.setItem(RELOOK_KEY, JSON.stringify(relook_js_3.saveRelook()));
+            }
+            catch (e) { /* не помнится */ } };
+            // где у вещи изнанка: у формы — по её строке таблицы (o.back, угол в её мерах; по умолчанию — за ней, −z), у рисунка — за
+            // спиной у того, куда он смотрит (faceOf). Заполняется, пока ставятся формы
+            formBack = new Map();
             // у места есть разговор (content/dialogues.js) — его цель несёт место и дело «говорить» (то же слово, что у Дежурного, under7.js)
             talkOf = l => (TALK.hasTalk(l) ? { loc: l, use: 'talk', useLabel: 'говорить' } : {});
             // входы в изнанку наверху — дело у места (канон: «спуск — пасхалка, не кнопка»): заклеенный вход метро, морозилка в подсобке парка
@@ -86488,6 +86605,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             talk = null; // { loc, lines, i, name }
             refreshName = () => { const f = S.focus, el = $('p3name'); if (!f || !el)
                 return; el.textContent = f.name || ''; el.hidden = !f.name; };
+            // метки обстановки для повторного осмотра — как у прежней игры (main.js lookTags): час суток и ветер
+            SKY_TAG3 = { 'день': 'day', 'сумерки': 'dusk', 'ночь': 'night', 'рассвет': 'dawn' };
             // смотритель нилометра меряет разлив тем, сколько странник пробыл на юге колец (в объёме — свой счёт, как у цистерны)
             nileTalk = () => { const T = folk_residents_js_3.RESIDENT_TEXT.folk_nilometer; return T && typeof T.talk === 'function' ? T.talk(folk_residents_js_3.cubits(under1_js_1.nileLevel(pocket.south))) : null; };
             // бумажки следом (канон: «Закрыл — бумажка …»): встают, как только закроется открытая — чем бы ни закрыли; событие не перебивает
@@ -86510,6 +86629,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     if (talk)
                         return; // в разговоре дело не действует: дальше — E, уйти — Esc
                     const f = S.focus, u = f && f.use;
+                    if (f && f.id && u) {
+                        relook_js_3.noteUse(f.id);
+                        saveRelook3();
+                    } // с вещью что-то сделали — повторный осмотр это знает
                     if (u === 'door') {
                         HST.want = HST.door > 0.5 ? 0 : 1;
                         closeLook();

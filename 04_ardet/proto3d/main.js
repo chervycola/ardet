@@ -64,6 +64,8 @@ import * as TALK from './talk.js';                      // разговоры: �
 import { nameOf, personOf, PLACE_OF } from '../src/world/names.js';   // имена по знакомству: до «W.» — пустая строка
 import { hasSignature, signatureSVG } from '../src/ui/signature.js';   // подпись свидетеля на полях протокола
 import { RESIDENT_TEXT, cubits } from '../src/content/folk_residents.js';   // смотритель нилометра: реплика с уровнем разлива
+import { useTexts } from '../src/world/useActions.js';   // обороты табличек и изнанки построек — их получает тот, кто обошёл
+import { noteLook, noteUse, relookText, saveRelook, loadRelook } from '../src/world/relook.js';   // повторный осмотр — точнее первого (слово автора 23.10)
 
 const $ = id => document.getElementById(id);
 const Q = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
@@ -100,6 +102,13 @@ const pocket = (() => { try { const d = JSON.parse(localStorage.getItem(UND_KEY)
 let southSave = 0;
 const savePocket = () => { try { localStorage.setItem(UND_KEY, JSON.stringify(pocket)); } catch (e) { /* не помнится */ } };
 const seenScenes = new Set();                           // сцены спусков, показанные за этот заход: первое дело — сцена, второе — вниз
+// повторный осмотр помнится в браузере (сколько раз смотрели, что видано, с чем что-то делали), как карман изнанки
+const RELOOK_KEY = 'ardet3d_relook';
+try { loadRelook(JSON.parse(localStorage.getItem(RELOOK_KEY) || 'null')); } catch (e) { /* не помнится */ }
+const saveRelook3 = () => { try { localStorage.setItem(RELOOK_KEY, JSON.stringify(saveRelook())); } catch (e) { /* не помнится */ } };
+// где у вещи изнанка: у формы — по её строке таблицы (o.back, угол в её мерах; по умолчанию — за ней, −z), у рисунка — за
+// спиной у того, куда он смотрит (faceOf). Заполняется, пока ставятся формы
+const formBack = new Map();
 // у места есть разговор (content/dialogues.js) — его цель несёт место и дело «говорить» (то же слово, что у Дежурного, under7.js)
 const talkOf = l => (TALK.hasTalk(l) ? { loc: l, use: 'talk', useLabel: 'говорить' } : {});
 // входы в изнанку наверху — дело у места (канон: «спуск — пасхалка, не кнопка»): заклеенный вход метро, морозилка в подсобке парка
@@ -369,7 +378,10 @@ async function loadScene(key, first = false) {
     c.X = ax - CX; c.Y = groundY(ax, T.gy); c.Z = (T.gy - CY) * ZS; c.dy = T.gy - (c.wy0 + c.h);
     // место с чужим именем (палатка, равнина) зовётся по знакомству: до встречи — «Палатка», «Равнина» (world/names.js PLACE_OF)
     // в палатке сидит Старец: его фигура внутри формы, точка взгляда у них одна — разговор с ним идёт и от палатки
-    if (T.name && T.look && !(T.loc && T.loc.npc)) targets.push({ id: T.id || null, X: c.X, Y: c.Y + Math.min(c.h, 30) * 0.5, Z: c.Z, get name() { return T.loc && PLACE_OF[T.loc.id] ? nameOf(T.loc) : T.name; }, look: T.look, ...(T.loc && T.loc.id === 'tent' ? talkOf(loc('elder_home')) : {}), r: Math.max(30, c.w * 0.7), card: c });
+    // оборот таблички и изнанка постройки (у прежней игры — «↺ ОБОЙТИ»): тот же текст получает тот, кто обошёл вещь ногами
+    const bk = T.loc && /_(flip|around)$/.test(T.loc.useAction || '') ? useTexts[T.loc.useAction] : null;
+    if (T.name && T.look && !(T.loc && T.loc.npc)) targets.push({ id: T.id || null, X: c.X, Y: c.Y + Math.min(c.h, 30) * 0.5, Z: c.Z, get name() { return T.loc && PLACE_OF[T.loc.id] ? nameOf(T.loc) : T.name; }, look: T.look, ...(T.loc && T.loc.id === 'tent' ? talkOf(loc('elder_home')) : {}),
+      back: bk && bk.text ? { name: bk.title, look: bk.text, dir: () => (formBack.has(T.id) ? formBack.get(T.id) : faceOf(ax, T.gy) + Math.PI) } : null, r: Math.max(30, c.w * 0.7), card: c });
   }
   const byId = id => cards.find(c => c.thing.id === id || !!(c.thing.kind === 'место' && c.thing.loc && c.thing.loc.streetKey === id));
 
@@ -438,8 +450,9 @@ async function loadScene(key, first = false) {
     // на её месте; неподвижный сборщик тогда это пропускает (третий довод: { live: true })
     // face — куда смотрит форма, если ей это важно: за городком вещи смотрят на городок (тот же faceOf, что у фигур)
     const face = faceOf(gx, gy);
+    { const bd = Number.isFinite(o.back) ? o.back : Math.PI; formBack.set(id, bd); formBack.set(l.id, bd); }   // изнанка формы — в её мерах (формы не повёрнуты)
     place(gx, gy, m => fn(m, gm, { live: !!o.live, face }), k);
-    if (o.live) figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND }, gm, f.mem); m.pop(); } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
+    if (o.live) figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen }, gm, f.mem); m.pop(); } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
     for (const h of o.holes || []) { if (h[0] === 'e') holes.ellipses.push([p[0] + h[1] * k, p[2] + h[2] * k, h[3] * k, h[4] * k]); else holes.polys.push(h.slice(1).map(([x, z]) => [p[0] + x * k, p[2] + z * k])); }
     if (o.floor) { const b = o.floorBox || clear;
       floors.push({ x0: gx + b[0] * k, x1: gx + b[1] * k, y0: gy + b[2] * k / ZS, y1: gy + b[3] * k / ZS, f: (wx, wy) => { const v = o.floor((wx - gx) / k, (wy - gy) * ZS / k, gm); return v === undefined || v === null ? null : p[1] + v * k; } }); }
@@ -1081,6 +1094,9 @@ function pithosStep(dt, moving) {
   if (W.skyAt(S.phase).sun) { mossNight = false; mossLinger = 0; return; }
   if (mossNight) return;
   const d = Math.hypot(T.X - (S.x - CX), T.Z - (S.y - CY) * ZS);
+  // пока читают, счёт ждёт — не идёт и не сбрасывается: шёпот пишется пером, а при открытой бумаге перо спрятано (page.html),
+  // и «☾ лечь» открывалось навсегда, хотя шёпота никто не видел
+  if (S.lookOpen) { if (d >= 60) mossLinger = 0; return; }
   mossLinger = d < 60 && !moving ? mossLinger + dt : 0;                               // рядом — в два роста странника
   if (mossLinger < 4) return;
   mossNight = true; mossLinger = 0; whisper(U6_TEXT.whisper, true);
@@ -1244,10 +1260,13 @@ function wSeat(w, fire, yaw0) {
   return { turn, fire: [dx * c - dz * sn, fire[1] - w[1], dx * sn + dz * c], pile: [SIT.PILE[0] * c + SIT.PILE[2] * sn, -SIT.PILE[0] * sn + SIT.PILE[2] * c] };   // кости — сдвиг на карте (x, z)
 }
 // куда W поворачивает голову (в осях тела, не дальше 0,7): у огня — к огню, с ножом — к ножу, иначе — прямо перед собой
-function wHeadWant(J, yaw, aFire) {
+function wHeadWant(J, yaw, aFire, near) {
   let a = 0;
   if (sitOf(J) > 0.5) a = aFire - yaw;
   else if (balOf(J) > 0.5) a = Math.atan2(BAL.HOME[0], BAL.HOME[2]) * 0.6;
+  // жонглирует: к подошедшему поворачивает голову немного (слово автора: «шут может немного крутить головой»); занятия не
+  // меняет, ушёл — голова выпрямляется сама, не опускается
+  else if (near && near.d < 90) { let d = near.a - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(d) < 1.4 ? clamp(d * 0.4, -0.35, 0.35) : 0; }
   else return 0;
   return clamp(Math.atan2(Math.sin(a), Math.cos(a)), -0.7, 0.7);
 }
@@ -1435,7 +1454,7 @@ function step(dt) {
     const ex = S.x - CX, ez = (S.y - CY) * ZS, tkN = TK !== null ? TK : S.t * 60, first = live.mem.tkJ === undefined, night = skyLight().time === 'ночь', J = live.sim.jug;
     jugDrive(J, live.mem, t => wMode(t, night), tkN);
     live.yaw = W_YAW + live.turn * sitOf(J);                                            // садясь, поворачивается к огню
-    const want = wHeadWant(J, live.yaw, Math.atan2(live.fire[0] - live.w[0], live.fire[2] - live.w[2]));
+    const want = wHeadWant(J, live.yaw, Math.atan2(live.fire[0] - live.w[0], live.fire[2] - live.w[2]), { a: Math.atan2(ex - live.w[0], ez - live.w[2]), d: Math.hypot(ex - live.w[0], ez - live.w[2]) });
     S.wHead = first ? want : S.wHead + clamp(want - S.wHead, -0.9 * dt, 0.9 * dt);
     live.light.boost = tossFlare(J, tkN);
   }
@@ -1456,10 +1475,14 @@ function focus() {
     const sc = along * 2 - d / 400;
     if (!best || sc > bs) { best = T; bs = sc; }
   }
+  // обошёл вещь — она показывает изнанку: подпись и осмотр — оборота (угол от вещи к страннику близок к её «спине»)
+  const atBack = !!(best && best.back && (() => { let d = Math.atan2(ex - best.X, ez - best.Z) - best.back.dir(); d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(d) < 1.0; })());
+  if (best && best.atBack !== atBack) { best.atBack = atBack; if (best === S.focus) { const nm = atBack ? best.back.name : best.name; $('p3name').textContent = nm || ''; $('p3name').hidden = !nm; } }
   if (best !== S.focus) {
     S.focus = best;
-    $('p3name').textContent = best ? best.name : '';
-    $('p3name').hidden = !best || !best.name;
+    const nm = best ? (best.atBack ? best.back.name : best.name) : '';
+    $('p3name').textContent = nm || '';
+    $('p3name').hidden = !nm;
     $('p3hint').hidden = !best || !(best.look || best.stamp);
     $('p3bLook').hidden = !best || !(best.look || best.stamp);
     const ub = $('p3bUse'); ub.hidden = !(best && best.use); if (best && best.use) ub.textContent = best.useLabel || (best.room ? '⌂ выйти' : '⌂ войти');
@@ -1475,7 +1498,11 @@ let lookLines = [], lookLine = 0, lookTalk = null;
 function openLook() {
   if (!S.focus || !(S.focus.look || S.focus.stamp)) return;
   const f = S.focus;
-  openText(f);
+  if (f.atBack && f.back) { openText(f.back); return; }                                  // с тыла — оборот, как «↺ ОБОЙТИ»
+  // повторный осмотр (world/relook.js): второй и дальше — одна подробность по обстановке; видано всё — снова первый текст
+  let rt = null;
+  if (f.id && !f.room) { noteLook(f.id); rt = relookText(f.id, lookTags3()); saveRelook3(); }
+  openText(rt ? { ...f, name: f.name, look: rt } : f);
   lookTalk = f.loc && f.use === 'talk' ? f.loc : null;
 }
 // бумага: слова вещи или сцены ({ name, look, stamp }); абзацы — по одному, дальше — нажатием
@@ -1542,6 +1569,14 @@ function talkLeave() {
   const op = $('p3lookOpts'); op.hidden = true; op.textContent = ''; $('p3').classList.remove('talking');
   closeLook(); refreshName();
 }
+// метки обстановки для повторного осмотра — как у прежней игры (main.js lookTags): час суток и ветер
+const SKY_TAG3 = { 'день': 'day', 'сумерки': 'dusk', 'ночь': 'night', 'рассвет': 'dawn' };
+function lookTags3() {
+  const tags = new Set(), sky = W.skyAt(S.phase);
+  if (SKY_TAG3[sky.name]) tags.add(SKY_TAG3[sky.name]);
+  if (W.wind && W.wind.s > 0.45) tags.add('wind');
+  return tags;
+}
 // сесть на бревно у костра: странник на сиденье, лицом к огню, глаз сидящего; шагнул — встал (step: S.seated)
 function sitDown(seat) {
   if (S.wake || S.busy || seam) return;
@@ -1578,6 +1613,7 @@ const ACT = {
   use() {
     if (talk) return;                                       // в разговоре дело не действует: дальше — E, уйти — Esc
     const f = S.focus, u = f && f.use;
+    if (f && f.id && u) { noteUse(f.id); saveRelook3(); }    // с вещью что-то сделали — повторный осмотр это знает
     if (u === 'door') { HST.want = HST.door > 0.5 ? 0 : 1; closeLook(); }
     else if (u === 'down') { if (f.locked && f.locked()) { openText({ name: f.sceneLocked.title, look: f.sceneLocked.text }); USND.tape(); } else if (seenScenes.has(f.id)) goUnder(f.under, f.from); else { seenScenes.add(f.id); openText({ name: f.scene.title, look: f.scene.text }); USND.tape(); } }
     else if (u === 'sign') signJournal();
@@ -1867,6 +1903,8 @@ function frameShot() {
 }
 // что открыто на бумаге — как у игры (ui/ui.js onPaper): осмотр вещи
 function paperNow() {
+  // разговор: на бумаге реплика, а не осмотр той вещи, на которую смотрят (как у прежней игры: kind 'dlg')
+  if (talk) return { kind: 'dlg', loc: { id: talk.loc.id || '', name: talk.name || talk.loc.talkName || talk.loc.name || '' }, title: talk.name || talk.loc.talkName || talk.loc.name || '', page: talk.i + 1, pages: talk.lines.length, text: String(talk.lines[talk.i] || '') };
   if (!S.lookOpen || !S.focus) return null;
   return { kind: 'look', loc: { id: S.focus.id || '', name: S.focus.name || '' }, title: S.focus.name || '', text: String(S.focus.look || '').replace(/<[^>]+>/g, '') };
 }

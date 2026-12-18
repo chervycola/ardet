@@ -264,3 +264,5 @@ export function bell(n = 1) {
     lfo.start(t0); lfo.stop(t0 + len + 0.05);
   }
 }
+// бирка становища стукнулась о столб: дерево о дерево, коротко и сухо (ringthings.js liveStanovishche)
+export function tock(level = 1) { if (!ensure()) return; burst('bandpass', 1150, 3, [[0.002, 0.11 * level], [0.05, 0]]); tone(430, 310, 0.05, 0.035 * level); }

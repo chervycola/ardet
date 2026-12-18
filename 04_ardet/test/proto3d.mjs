@@ -1110,7 +1110,7 @@ test('городок живёт: у двадцати двух мест и у д�
   for (const id of ['overpass', 'rocket', 'bus', 'exit', 'powerline']) { const [, fn, , , , , o] = B[id], m = new Mesh(); o.live(m, 40, day, flat(), {}); eq(m.count, fn(new Mesh(), flat()).count - fn(new Mesh(), flat(), { live: true }).count, id + ', вынуто и собрано живым:'); }
   // подключено к кадру: сборщик узнаёт, что живое соберут отдельно; живая часть стоит в мере формы и знает, где идущий, ветер и солнце
   const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js');
-  ok(/const face = faceOf\(gx, gy\);/.test(mn) && /place\(gx, gy, m => fn\(m, gm, \{ live: !!o\.live, face \}\), k\);/.test(mn) && /if \(o\.live\) figs\.push\(\{ p, yaw: 0, l, mem: \{\}, build: \(m, tk, _l, E, f\) => \{ m\.push\(\)\.scale\(k\); o\.live\(m, tk, \{ face, time: E\.time, wind: E\.wind, wx: E\.wx, az: E\.az, el: E\.el, sun: E\.sun, x: \(E\.ex - p\[0\]\) \/ k, z: \(E\.ez - p\[2\]\) \/ k, house: id === 'wake_house' \? houseNow\(\) : undefined, sfx: USND \}, gm, f\.mem\); m\.pop\(\); \} \}\);/.test(mn), 'живые части не подключены к кадру');
+  ok(/const face = faceOf\(gx, gy\);/.test(mn) && /place\(gx, gy, m => fn\(m, gm, \{ live: !!o\.live, face \}\), k\);/.test(mn) && /if \(o\.live\) figs\.push\(\{ p, yaw: 0, l, mem: \{\}, build: \(m, tk, _l, E, f\) => \{ m\.push\(\)\.scale\(k\); o\.live\(m, tk, \{ face, time: E\.time, wind: E\.wind, wx: E\.wx, az: E\.az, el: E\.el, sun: E\.sun, x: \(E\.ex - p\[0\]\) \/ k, z: \(E\.ez - p\[2\]\) \/ k, house: id === 'wake_house' \? houseNow\(\) : undefined, sfx: USND, paper: S\.lookOpen \}, gm, f\.mem\); m\.pop\(\); \} \}\);/.test(mn), 'живые части не подключены к кадру');
   ok(/az: sk\.sun\.az, el: sk\.sun\.elev \};/.test(mn), 'живым частям не идёт место солнца');
   // пар и свет растром: у грани-земли со своим светом контура нет — и сосед линии не даёт
   ok(/vAtt\.w > 0\.001 \? 0\.0 : 1\.0\);/.test(rn) && /if \(abs\(sn\.b - s\.b\) > 0\.002 && sn\.a > 0\.5\) \{/.test(rn), 'у тающего пара остаётся рамка');
@@ -1271,8 +1271,8 @@ test('вещи дома — вещи игры: имена и слова осмо
   ok(n > 30, 'царапин надписи на двери: ждали ≥30, вышло ' + n);
   // ботинки — пока не обулся; печать — на карточке осмотра, киноварью; дело двери — клавишей и кнопкой
   ok(homeLive({ door: 0, slit: 0, boots: true, dist: 5 }).count > shut.count + 60, 'ботинок у порога нет');
-  ok(/id="p3lookStamp"/.test(pg) && /--cinnabar: #C23B2B/.test(pg) && /st\.textContent = o\.stamp \|\| ''; st\.hidden = !o\.stamp;/.test(mn) && /function openLook\(\) \{\n  if \(!S\.focus \|\| !\(S\.focus\.look \|\| S\.focus\.stamp\)\) return;\n  const f = S\.focus;\n  openText\(f\);/.test(mn), 'печати двери нет на карточке');
-  ok(/id="p3bUse"/.test(pg) && /const f = S\.focus, u = f && f\.use;\n\s*if \(u === 'door'\) \{ HST\.want = HST\.door > 0\.5 \? 0 : 1;/.test(mn) && /e\.code === 'KeyF'\) ACT\.use\(\)/.test(mn), 'двери нет дела');
+  ok(/id="p3lookStamp"/.test(pg) && /--cinnabar: #C23B2B/.test(pg) && /st\.textContent = o\.stamp \|\| ''; st\.hidden = !o\.stamp;/.test(mn) && /function openLook\(\) \{\n  if \(!S\.focus \|\| !\(S\.focus\.look \|\| S\.focus\.stamp\)\) return;/.test(mn) && /openText\(rt \? \{ \.\.\.f, name: f\.name, look: rt \} : f\);/.test(mn), 'печати двери нет на карточке');
+  ok(/id="p3bUse"/.test(pg) && /const f = S\.focus, u = f && f\.use;\n(\s*if \(f && f\.id && u\) \{ noteUse\(f\.id\); saveRelook3\(\); \}[^\n]*\n)?\s*if \(u === 'door'\) \{ HST\.want = HST\.door > 0\.5 \? 0 : 1;/.test(mn) && /e\.code === 'KeyF'\) ACT\.use\(\)/.test(mn), 'двери нет дела');
   ok(/on: \(\) => HST\.door < 0\.6, door: true \}\);/.test(mn) && /if \(b\.door && x > b\.x0 && x < b\.x1 && y > b\.y0 && y < b\.y1\) \{ HST\.want = 1; return true; \}/.test(mn), 'дверь заперта');
   ok(/if \(was && !HST\.inside && hz > 0\) \{ HST\.boots = false; HST\.shod = true; \}/.test(mn), 'вышел — и не обулся');
   ok(/if \(!!T\.room !== HST\.inside \|\| \(T\.shown && !T\.shown\(\)\)\) continue;/.test(mn), 'вещи дома видны сквозь стену');
@@ -2596,6 +2596,11 @@ test('вещь кольца формой: афишная тумба — на ш�
   const stand = (E, bells, secs = 3) => { let st = { away: true }, got = 0; for (let t = 0; t < secs; t += 0.1) { const r = RT.tumbaStep(st, E, 0.1, bells); st = r.st; if (r.ring) got = r.ring; } return got; };
   eq([stand(at(20), 0), stand(at(20), 1), stand(at(20), 2), stand(at(20), 3)], [1, 2, 3, 0], 'звонки по заходам:');
   eq(stand({ x: -at(20).x, z: -at(20).z }, 0), 0, 'звонит тому, кто стоит за тумбой:');
+  // за бумагой ждёт: читает — не звонит; закрыл и постоял — звонит; счёт за чтение не сбросился
+  { let st = { away: true }, got = 0; for (let t = 0; t < 6; t += 0.1) { const r = RT.tumbaStep(st, { ...at(20), paper: true }, 0.1, 0); st = r.st; if (r.ring) got = r.ring; }
+    eq(got, 0, 'звонит посреди чтения:');
+    for (let t = 0; t < 3; t += 0.1) { const r = RT.tumbaStep(st, at(20), 0.1, 0); st = r.st; if (r.ring) got = r.ring; }
+    eq(got, 1, 'прочёл, поднял глаза — звонка нет:'); }
   eq(stand(at(60), 0), 0, 'звонит издалека:');
   { let st = { away: true }, got = 0; for (let t = 0; t < 4; t += 0.1) { const r = RT.tumbaStep(st, at(16 + t * 8), 0.1, 0); st = r.st; if (r.ring) got = r.ring; } eq(got, 0, 'звонит идущему мимо:'); }
   { let st = { away: true }, log = [];                                                // второй звонок — только после отхода
@@ -2607,7 +2612,7 @@ test('вещь кольца формой: афишная тумба — на ш�
   // полоса на ветру собирается и без звука (в проверке звука нет)
   { const m = new Mesh(), mem = {}; for (let tk = 0; tk < 400; tk += 40) RT.liveTumba(m, tk, { wind: 0.6, x: 300, z: 0 }, () => 0, mem); ok(m.p.length > 0, 'живой полосы нет'); }
   // проводка: живому месту отдаётся звук; звонок есть в звуке
-  ok(/sfx: USND \}/.test(read('../proto3d/main.js')), 'живому месту не отдан звук');
+  ok(/sfx: USND, paper: S\.lookOpen \}/.test(read('../proto3d/main.js')), 'живому месту не отданы звук и бумага');
   ok(/export function bell\(n = 1\)/.test(read('../proto3d/undersound.js')), 'звонка нет в звуке');
 });
 
@@ -2683,6 +2688,35 @@ test('разговоры в объёме: проводка — дело «гов
   ok(/use: 'sit', useLabel: '⌂ сесть'/.test(mn) && /else if \(u === 'sit' && f\.seat\) sitDown\(f\.seat\);/.test(mn) && /S\.seated = true;/.test(mn), 'на бревно не сесть');
   // Лунный на своей равнине — фигурой, не домом
   ok(!/\['nocturnal_home', buildNocturnal/.test(read('../proto3d/field2.js')), 'вместо Лунного снова дом');
+});
+
+test('жизнь вещей: обойти — изнанка; повторный осмотр; бирка становища на ветру; W поворачивает голову немного; ответы покою ждут за бумагой', () => {
+  const mn = read('../proto3d/main.js'), rt = read('../proto3d/ringthings.js'), us = read('../proto3d/undersound.js');
+  // обойти: оборот таблички и изнанка постройки — тексты прежней игры («↺ ОБОЙТИ»), получает тот, кто обошёл ногами
+  ok(/const bk = T\.loc && \/_\(flip\|around\)\$\/\.test\(T\.loc\.useAction \|\| ''\) \? useTexts\[T\.loc\.useAction\] : null;/.test(mn), 'оборот не берётся из текстов игры');
+  ok(/if \(f\.atBack && f\.back\) \{ openText\(f\.back\); return; \}/.test(mn) && /return Math\.abs\(d\) < 1\.0;/.test(mn), 'с тыла осматривают лицо');
+  // у становища и погоста обороты есть; у погоста изнанка — с востока, где тыльная дверь
+  const st = STREET.streetLocations.find(q => q.streetKey === 'lightgarden:plain:становище:932');
+  ok(st && /_flip$/.test(st.useAction) && GUA.useTexts[st.useAction] && /гост/.test(GUA.useTexts[st.useAction].text), 'у становища нет оборота');
+  const pg = W.locations.find(l => l.id === 'ar_66');
+  ok(pg && /_around$/.test(pg.useAction || '') && /вровень с землёй/.test(GUA.useTexts[pg.useAction].text), 'у погоста нет изнанки');
+  ok(/\{ view: \[345, 13\], back: Math\.PI \/ 2 \}/.test(rt), 'изнанка погоста не с востока');
+  // повторный осмотр — модуль прежней игры, память в браузере; «сделал» — тоже знает
+  ok(/noteLook\(f\.id\); rt = relookText\(f\.id, lookTags3\(\)\);/.test(mn) && /if \(f && f\.id && u\) \{ noteUse\(f\.id\); saveRelook3\(\); \}/.test(mn) && /const RELOOK_KEY = 'ardet3d_relook';/.test(mn), 'повторного осмотра нет');
+  // бирка: лежит на столбе в безветрие, в порыв отходит и стукается о столб — звук только рядом
+  { const m0 = new Mesh(), mem = {}; let maxA = 0, knocks = 0; const sfx = { tock: () => knocks++ };
+    for (let tk = 0; tk < 6000; tk += 2) { m0.p.length = 0; m0.n.length = 0; m0.a.length = 0; RT.liveStanovishche(m0, tk, { wind: 0.7, x: -8, z: 30, sfx }, () => 0, mem); maxA = Math.max(maxA, mem.a); }
+    ok(maxA > 0.2 && maxA < 1.3, 'бирка не ходит на ветру или улетает: ' + maxA.toFixed(2));
+    { const m1 = new Mesh(), mm = {}; let a1 = 0, kn = 0; for (let tk = 0; tk < 6000; tk += 2) { RT.liveStanovishche(m1, tk, { wind: 0, x: -8, z: 30, sfx: { tock: () => kn++ } }, () => 0, mm); a1 = Math.max(a1, mm.a); }
+      ok(a1 < 0.01 && kn === 0, 'в безветрие бирка ходит или стучит'); }
+    ok(knocks > 0, 'бирка не стукнулась о столб ни разу');
+    const mem2 = {}; let k2 = 0; for (let tk = 0; tk < 6000; tk += 2) RT.liveStanovishche(new Mesh(), tk, { wind: 0.7, x: 200, z: 200, sfx: { tock: () => k2++ } }, () => 0, mem2);
+    eq(k2, 0, 'стук слышен издалека:'); }
+  ok(/live: liveStanovishche \}/.test(rt) && /export function tock\(/.test(us), 'бирка не живая или стука нет');
+  // W: голова к подошедшему — немного, только пока жонглирует; тело не поворачивается
+  ok(/else if \(near && near\.d < 90\) \{ let d = near\.a - yaw; d = Math\.atan2\(Math\.sin\(d\), Math\.cos\(d\)\); return Math\.abs\(d\) < 1\.4 \? clamp\(d \* 0\.4, -0\.35, 0\.35\) : 0; \}/.test(mn), 'W не поворачивает голову к подошедшему или поворачивает слишком');
+  // шёпот пифоса ждёт за бумагой: при открытой бумаге перо спрятано, и шёпот уходил в никуда
+  ok(/if \(S\.lookOpen\) \{ if \(d >= 60\) mossLinger = 0; return; \}/.test(mn), 'шёпот пифоса пишется при открытой бумаге');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

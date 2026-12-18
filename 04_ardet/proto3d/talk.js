@@ -16,11 +16,13 @@ function load() {
   try {
     const d = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(KEY)) || '{}') || {};
     const arr = a => (Array.isArray(a) ? a.filter(x => typeof x === 'string') : []);
-    return { talkedTo: arr(d.talkedTo), names: arr(d.names), read: arr(d.read), day: Math.max(1, Math.floor(+d.day || 1)) };
-  } catch (e) { return { talkedTo: [], names: [], read: [], day: 1 }; }
+    return { talkedTo: arr(d.talkedTo), names: arr(d.names), read: arr(d.read) };
+  } catch (e) { return { talkedTo: [], names: [], read: [] }; }
 }
 export const talkMem = load();
 loadNames(talkMem.names, talkMem.talkedTo);
+// сутки в шапке — этого захода, как у прежней игры (её t идёт с нуля при каждой загрузке): не помнятся
+let day = 1;
 export const saveTalk = () => { talkMem.names = saveNames(); try { localStorage.setItem(KEY, JSON.stringify(talkMem)); } catch (e) { /* не помнится */ } };
 
 // есть ли у места разговор
@@ -56,14 +58,14 @@ export function talkEnd(loc, atEnd, set = 'first') {
   talkMem.read.push(key); saveTalk();
 }
 // сутки этого захода — для «когда» в шапке: счёт оборотов часов объёма (main.js зовёт, когда сутки перевалили)
-export function talkNextDay() { talkMem.day++; saveTalk(); }
+export function talkNextDay() { day++; }
 // шапка протокола: «Протокол беседы · имя» (+ пустая строка под имя, пока фигура не представилась) и «когда»
 export function talkHead(loc, phaseName, name) {
   const who = name !== undefined ? name : personOf(loc) ? nameOf(loc) : (loc.talkName || nameOf(loc));
-  return { who: 'Протокол беседы · ' + who, blank: name === undefined && blankName(loc), when: protocolWhen(phaseName, talkMem.day) };
+  return { who: 'Протокол беседы · ' + who, blank: name === undefined && blankName(loc), when: protocolWhen(phaseName, day) };
 }
 // пометка на полях — та же, что у прежней игры (ui.js typeLine): подпись свидетеля или «уклонился»
 export const MARGIN_SIGNED = 'подпись свидетеля:', MARGIN_NONE = 'пометка на полях: свидетель от подписи уклонился';
 export const NEXT = 'Продолжить...', LEAVE = 'Уйти';
 // под отладку и проверки
-export function _resetTalk() { talkMem.talkedTo = []; talkMem.names = []; talkMem.read = []; talkMem.day = 1; loadNames([], []); }
+export function _resetTalk() { talkMem.talkedTo = []; talkMem.names = []; talkMem.read = []; day = 1; loadNames([], []); }
