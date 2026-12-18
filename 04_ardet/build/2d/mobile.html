@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 981 475. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 981 475. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 981 682. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 981 682. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -919,7 +919,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='0caf0df · 2026-12-18';console.log('[оттиск]', '0caf0df · 2026-12-18');
+<script>window.ARDET_BUILD='95b9fb1 · 2026-12-18';console.log('[оттиск]', '95b9fb1 · 2026-12-18');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_MOBILE=1;window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -15341,6 +15341,8 @@ System.register("sprites/arch/twohearths", ["world/hang", "sprites/arch/kit", "w
             // шатровая церковь (набором): деревянная, рубленая. Подклет с волоковыми оконцами, на нём
             // четверик, выше восьмерик, полица, шатёр тёсом, барабанчик и главка лемехом, крест
             // восьмиконечный. Сбоку крыльцо под своей кровлей. Шатёр срублен до запрета — стоит в промежутке.
+            // ВАЖНО: от размера 38 × 94 зависит мера формы в объёме (proto3d/ringthings.js: 94 × 3.6 = 338
+            // точек мира, ровно та высота, какую давал archvol). Меняешь размер — пересчитай меру
             tentChurch = kit(38, 94, P => {
                 P.box(6, 80, 26, 14, kit_js_4.MAT.LOGS);
                 P.box(6, 58, 26, 22, kit_js_4.MAT.LOGS);

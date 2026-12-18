@@ -314,12 +314,26 @@ async function loadScene(key, first = false) {
   const all = [...near, ...mid];
   const upright = all.filter(T => !T.flat || isForm(T)), flat = near.filter(T => T.flat && !isForm(T));
 
+  // поляны форм: считаются здесь, до рисунка по земле, и тем же списком живёт отсев карточек ниже.
+  // Нарисованный двор плоской игры (archground: П-забор и утварь по краю) ложится на землю раньше,
+  // чем собираются формы, — и проступал из-под своего же двора, собранного объёмом
+  const clears = [], inClear = (x, y) => clears.some(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1);
+  { const seen = new Set();
+    for (const [id, , k, [dx, dy], , clear] of [...BUILDS, ...TOWN_BUILDS]) {
+      if (!clear || seen.has(id)) continue; seen.add(id);
+      const l = loc(id); if (!l || !Number.isFinite(l.x)) continue;
+      const gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy;
+      if (gx < L1.x0 || gx > L1.x1 || gy < L1.y0 || gy > L1.y1) continue;
+      clears.push({ x0: gx + clear[0] * k, x1: gx + clear[1] * k, y0: gy + clear[2] * k / ZS, y1: gy + clear[3] * k / ZS });
+    } }
+
   // лежачее и дворы — рисунком на земле ближних ярусов
   const decalOf = L => {
     const cv = document.createElement('canvas'); cv.width = L.x1 - L.x0; cv.height = L.y1 - L.y0;
     const dc = cv.getContext('2d'); dc.imageSmoothingEnabled = false;
     dc.save(); dc.translate(-L.x0, -L.y0); W.setCtx(dc);
     try { W.drawYards(dc, L.x0, L.y0, cv.width, cv.height); } catch (e) { console.warn('дворы', e); }
+    for (const q of clears) dc.clearRect(q.x0, q.y0, q.x1 - q.x0, q.y1 - q.y0);     // двор формы рисует сама форма
     for (const T of flat) { W.setCtx(dc); try { T.draw(dc); } catch (e) { console.warn('лежачее', T.id || T.name, e); } }
     dc.restore();
     return cv;
@@ -389,7 +403,7 @@ async function loadScene(key, first = false) {
   // у каждой вещи в объёме — своя привязка (tf): где стоит ось, во сколько раз крупнее рисунка, как повёрнута;
   // по ней ставятся её свет и взгляд на неё
   // поляны: где форма встала крупнее своего рисунка, деревья и мелочь поля убираются (игра сажала их вокруг рисунка)
-  const clears = [], inClear = (x, y) => clears.some(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1), formed = new Set();
+  const formed = new Set();                                                  // clears и inClear собраны выше, до рисунка по земле
   // o — что форме нужно от земли: holes — проёмы в земле (['e', x, z, rx, rz] — эллипс, ['p', [x, z], …] — выпуклый
   // многоугольник; в мерах формы): землю там даёт сама форма; floor(x, z, g) — её пол под ногами идущего (высота
   // в мерах формы от её начала либо undefined — «тут пола нет»), в пределах floorBox (по умолчанию — поляна).
@@ -405,7 +419,6 @@ async function loadScene(key, first = false) {
     const gm = (x, z) => (groundY(gx + x * k, gy + z * k / ZS) - p[1]) / k;
     gm.tone = toneAt(gx, gy, W.heightAt(gx, gy));                                          // тон земли под формой: её берег и вал красятся в него
     if (rects.length || o.holes) { formed.add(id); if (l.id !== id) formed.add(l.id); }   // табличка слоя: отсев по имени места — своей твёрдости у табличек пока нет, но форма её снимет, когда появится
-    if (clear) clears.push({ x0: gx + clear[0] * k, x1: gx + clear[1] * k, y0: gy + clear[2] * k / ZS, y1: gy + clear[3] * k / ZS });
     // живое формы (o.live): то, что в рисунке игры движется, собирается каждый кадр отдельной фигурой — в мерах формы,
     // на её месте; неподвижный сборщик тогда это пропускает (третий довод: { live: true })
     place(gx, gy, m => fn(m, gm, { live: !!o.live }), k);
