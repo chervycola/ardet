@@ -176,7 +176,8 @@ function faceBlocks(g, c, L) {
 function faceRaster(g, c, L) {
   const rnd = lcg(L.seed * 104729);
   for (const [th, p] of RASTER) {
-    const sm = smalls.get(p), data = sm.getContext('2d').getImageData(0, 0, sm.width, sm.height).data;
+    const sm = smalls.get(p);
+    let data; try { data = sm.getContext('2d').getImageData(0, 0, sm.width, sm.height).data; } catch (e) { return; }   // страница открыта файлом: картина «чужая» — лицо без растра, а не сбой заставки
     for (let y = 0; y < L.vh; y += p) for (let x = 0; x < L.vw; x += p) {
       if (weightAt(L, x + p / 2, y + p / 2, RASTER_BAND) < th) continue;
       const i = ((y / p) * sm.width + x / p) * 4, r = data[i], gg = data[i + 1], b = data[i + 2];

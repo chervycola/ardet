@@ -344,7 +344,7 @@ const CAT = CUTS.find(c => c.id === 'catacomb');
 // нет и его — начало своего осмотра
 export function answerOf(th) {
   const insc = UNDER_INSC[th.id];
-  if (insc) return '...' + insc.replace(/[.…]+$/, '') + '...';
+  if (insc) return '...' + insc.replace(/^[.…]+|[.…]+$/g, '') + '...';   // многоточия — с обоих концов (не «......»)
   const key = th.id.startsWith('u_cut_') ? th.id.slice(6) : th.id === 'u_godot' ? 'godot' : th.room;
   if (MURMURS[key]) return MURMURS[key][0];
   return '...' + th.look.split(/[.:—]/)[0].trim().toLowerCase() + '...';

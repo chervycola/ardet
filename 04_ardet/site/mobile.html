@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 954 082. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 954 082. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 5 016 905. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 5 016 905. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -23,6 +23,7 @@
 html, body { height: 100%; background: var(--night); color: var(--bone); overflow: hidden; }
 #p3 { position: fixed; inset: 0; overflow: hidden; background: var(--night); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #p3c { position: absolute; left: 0; top: 0; display: block; image-rendering: crisp-edges; image-rendering: pixelated; touch-action: none; cursor: crosshair; outline: none; }
+#p3dream { position: absolute; left: 0; top: 0; display: block; image-rendering: crisp-edges; image-rendering: pixelated; pointer-events: none; }   /* сон в ходе мха: веки и видения поверх кадра */
 #p3 .lab { font: 500 11px/1.35 var(--ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--bone); }
 #p3load { position: absolute; left: 0; right: 0; top: 46%; text-align: center; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 #p3cap { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); background: rgba(13, 11, 10, 0.78); padding: 5px 8px; opacity: 0; transition: opacity 0.5s; pointer-events: none; max-width: 60%; }
@@ -161,6 +162,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
 </noscript>
 <div id="p3">
   <canvas id="p3c" tabindex="0" aria-label="Вид от первого лица: мир игры в объёме"></canvas>
+  <canvas id="p3dream" aria-hidden="true"></canvas>
   <div id="p3load" class="lab">собираю мир игры — несколько секунд</div>
   <div id="p3cap" class="lab"></div>
   <div id="p3bar">
@@ -183,7 +185,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='9967753 · 2026-12-17';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '9967753 · 2026-12-17');</script>
+<script>window.ARDET_BUILD='69bd909 · 2026-12-18';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '69bd909 · 2026-12-18');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -28872,7 +28874,7 @@ System.register("src/world/underside", ["src/content/underside", "src/core/time"
     function answerOf(th) {
         const insc = underside_js_1.UNDER_INSC[th.id];
         if (insc)
-            return '...' + insc.replace(/[.…]+$/, '') + '...';
+            return '...' + insc.replace(/^[.…]+|[.…]+$/g, '') + '...'; // многоточия — с обоих концов (не «......»)
         const key = th.id.startsWith('u_cut_') ? th.id.slice(6) : th.id === 'u_godot' ? 'godot' : th.room;
         if (MURMURS[key])
             return MURMURS[key][0];
@@ -72502,7 +72504,7 @@ void main() {
   vec2 qq = uMode == 0 ? vec2(p) : q.xy;                                            // узор: у экрана (режим 0) или на сфере взгляда
   float th = nz(qq);
   // носитель: порог — смесь узоров по весам; все нули — гравюра как есть
-  float ws = mA.x + mA.y + mA.z + mA.w + mB.x + mB.y;
+  float ws = mA.x + mA.y + mA.z + mA.w + mB.x + mB.y + mB.w;
   if (ws > 0.001) {
     float t = th * max(0.0, 1.0 - ws);
     if (mA.x > 0.0) t += mA.x * abs(2.0 * fract((qq.x + qq.y) / 3.0) - 1.0);                                   // штрих резца: косой, шаг три точки
@@ -72515,6 +72517,7 @@ void main() {
       float bu = floor(hash(vec2(cb) + 0.7) * 3.0), bv = floor(hash(vec2(cb) + 5.3) * 3.0);
       t += mB.x * (hash(vec2(cb) + 2.2) < 0.45 ? th : bu + bv < 0.5 ? 0.5 : 0.5 + 0.35 * cos(3.14159265 * bu * f.x) * cos(3.14159265 * bv * f.y)); }  // блоки сжатия: в части клеток — своя волна
     if (mB.y > 0.0) t += mB.y * nz(qq + vec2(uTick * 0.02, 7.0 * sin(uTick * 0.0021)));                         // растр плывёт
+    if (mB.w > 0.0) t += mB.w * nz(vec2(floor((qq.x + 0.35 * qq.y) / 6.0), floor(qq.y / 2.0)) + 61.0);              // уголь: мазок наискось, шесть точек на две
     th = t;
   }
   if (uSeam.x > 0.001 && !back) th = mix(th, nz(qq + vec2(uSeam.w * 2.5, 31.0)), 0.6 * uSeam.x);              // кадр распускается — узор носителя ползёт
@@ -73011,7 +73014,14 @@ System.register("src/ui/titleglitch", ["src/core/prefs"], function (exports_173,
     function faceRaster(g, c, L) {
         const rnd = lcg(L.seed * 104729);
         for (const [th, p] of RASTER) {
-            const sm = smalls.get(p), data = sm.getContext('2d').getImageData(0, 0, sm.width, sm.height).data;
+            const sm = smalls.get(p);
+            let data;
+            try {
+                data = sm.getContext('2d').getImageData(0, 0, sm.width, sm.height).data;
+            }
+            catch (e) {
+                return;
+            } // страница открыта файлом: картина «чужая» — лицо без растра, а не сбой заставки
             for (let y = 0; y < L.vh; y += p)
                 for (let x = 0; x < L.vw; x += p) {
                     if (weightAt(L, x + p / 2, y + p / 2, RASTER_BAND) < th)
@@ -74315,13 +74325,14 @@ System.register("proto3d/seam", ["src/content/world_weave"], function (exports_1
                 photo: { grain: 0.85 },
                 // подполье — печатный растр и копирка (газетная точка с бумажным зерном)
                 press: { dots: 0.7, grain: 0.3 },
+                charcoal: { smudge: 0.8, grain: 0.35 }, // бездна: уголь — мазки наискось, комья зерна (план §5.1)
             });
-            exports_177("MEDIUM_KEYS", MEDIUM_KEYS = ['line', 'etch', 'dots', 'scan', 'blocks', 'drift', 'grain']);
+            exports_177("MEDIUM_KEYS", MEDIUM_KEYS = ['line', 'etch', 'dots', 'scan', 'blocks', 'drift', 'grain', 'smudge']);
             // кольцо → носитель: 0 — городок (вне времени), 1–9 — эпохи, 10 — кольцо огня, 11 — за огнём
             exports_177("RING_MEDIUM", RING_MEDIUM = ['engraving', 'engraving', 'engraving', 'engraving', 'fine', 'fine', 'etching', 'halftone', 'video', 'blocks', 'edge', 'beyond']);
             exports_177("mediumName", mediumName = ring => RING_MEDIUM[clamp(Math.round(ring) || 0, 0, RING_MEDIUM.length - 1)]);
             // восемь чисел для оттиска: line, etch, dots, scan | blocks, drift, grain, 0
-            exports_177("mediumByName", mediumByName = name => MEDIUM_KEYS.map(k => (MEDIA[name] || MEDIA.engraving)[k] || 0).concat(0));
+            exports_177("mediumByName", mediumByName = name => MEDIUM_KEYS.map(k => (MEDIA[name] || MEDIA.engraving)[k] || 0));
             exports_177("mediumOf", mediumOf = ring => mediumByName(mediumName(ring)));
             // трек кольца: городок, эпохи по своим id, у огня и за ним — край
             exports_177("ringTrack", ringTrack = ring => (ring >= world_weave_js_1.EPOCHS.length - 1 ? 'edge' : world_weave_js_1.EPOCHS[clamp(Math.round(ring) || 0, 0, world_weave_js_1.EPOCHS.length - 1)].id));
@@ -80083,10 +80094,868 @@ System.register("proto3d/under4", ["proto3d/mesh", "src/content/underside", "src
         }
     };
 });
-System.register("proto3d/undersound", [], function (exports_184, context_184) {
+System.register("proto3d/under6", ["proto3d/mesh", "src/content/underside", "src/world/underside", "src/world/useActions", "src/world/mossway"], function (exports_184, context_184) {
+    "use strict";
+    var mesh_js_17, underside_js_13, underside_js_14, useActions_js_13, mossway_js_2, T, clamp, hh, sstep, U6, zc, zw, fy, mossDry, carpetY, carpetTop, u6Area, u6Medium, HEART, heartInit, GROW, growInit, emberCircle, emberBoost, dryReach, MOSS_PACE, dreamP, U6_TEXT, PROF, PROF_LEN, CUSH_DX, CUSH_DS, vaultY, startOf, PLACE_U6, abyssEmber, ONK, ONK_STATE, onkEcho, ONK_WHISPERS;
+    var __moduleName = context_184 && context_184.id;
+    // пол под ногами: высота или null — там мох стеной, концы хода
+    function u6Floor(X, Z) {
+        if (X <= 2 || X >= U6.LEN - 2)
+            return null;
+        return Math.abs(Z - zw(X)) < U6.BAND ? fy(X) : null;
+    }
+    exports_184("u6Floor", u6Floor);
+    function heartStep(H, dt, { here, x, z, dry }) {
+        H.k += ((here ? 1 : 0) - H.k) * (1 - Math.pow(0.94, 60 * dt));
+        H.pulse *= Math.pow(0.88, 60 * dt);
+        for (let i = H.glows.length - 1; i >= 0; i--)
+            if ((H.glows[i].life -= dt) <= 0)
+                H.glows.splice(i, 1);
+        if (!here) {
+            H.t = 0;
+            H.el = 0;
+            H.bx = null;
+            return null;
+        }
+        if (H.bx === null) {
+            H.bx = x;
+            H.bz = z;
+            H.el = 0;
+        }
+        H.t += dt;
+        H.el += dt;
+        if (H.t < HEART.BEAT)
+            return null;
+        H.t -= HEART.BEAT;
+        H.pulse = 1; // удар сердца
+        const dx = x - H.bx, dz = z - H.bz, d = Math.hypot(dx, dz) * HEART.BEAT / Math.max(H.el, 1e-3); // путь за удар — по прошедшему времени
+        H.el = 0;
+        H.bx = x;
+        H.bz = z;
+        if (!dry && d > HEART.STRIDE) { // спешишь — превышение гасится
+            H.breath = HEART.BREATH;
+            H.dark = true;
+            if (H.told)
+                return 'beat';
+            H.told = true;
+            return 'line';
+        }
+        if (!dry && H.breath > 0 && --H.breath > 0)
+            return 'beat'; // отдышаться
+        H.dark = false;
+        if (d < HEART.STILL_D && !dry)
+            return 'beat'; // стоишь — нового шага нет
+        const ux = d >= HEART.STILL_D ? dx / d : 1, uz = d >= HEART.STILL_D ? dz / d : 0;
+        H.glows.push({ x, z, life: HEART.GLOW, warm: dry }, { x: x + ux * HEART.AHEAD, z: z + uz * HEART.AHEAD, life: HEART.GLOW, warm: dry }); // и ровно на шаг вперёд
+        return 'beat';
+    }
+    exports_184("heartStep", heartStep);
+    function growStep(G, dt, { here, moving, x, z }, rnd = Math.random) {
+        if (!here || moving) {
+            G.still = 0;
+            G.next = GROW.FIRST;
+            return null;
+        }
+        G.still += dt;
+        if (G.still < G.next)
+            return null;
+        G.next += GROW.EVERY;
+        if (G.sprouts.length < GROW.MAX) {
+            const sx = clamp(x - GROW.DX + rnd() * 2 * GROW.DX, 4, U6.LEN - 4), c = zw(sx);
+            G.sprouts.push({ x: sx, z: clamp(z - GROW.DZ + rnd() * 2 * GROW.DZ, c - U6.BAND + 1, c + U6.BAND - 1), tall: rnd() < GROW.TALL, s: rnd() });
+        }
+        return 'grow';
+    }
+    exports_184("growStep", growStep);
+    // вещи (оси сцены): у дыр — сперва подуть на уголёк (вдох на пороге), потом наверх; «Мох» — без своего дела (тень цветка)
+    function u6Targets() {
+        const W = U6.WEST, E = U6.EAST, sx = (U6.SPORES.x0 + U6.SPORES.x1) / 2;
+        return [
+            { id: 'u_up_pithos', X: W.x, Y: fy(W.x) + 40, Z: zw(W.x), r: 14, ...U6_TEXT.upWest, use: 'up', side: 'west', greet: true, murmur: 'moss' },
+            { id: 'u_moss', X: sx, Y: fy(sx) + 12, Z: zw(sx) - 10, r: 30, ...U6_TEXT.moss, murmur: 'moss' },
+            { id: 'u_up_burrow', X: E.x, Y: fy(E.x) + 40, Z: zw(E.x), r: 14, ...U6_TEXT.upEast, use: 'up', side: 'east', greet: true, murmur: 'moss' },
+        ];
+    }
+    exports_184("u6Targets", u6Targets);
+    function cushAt(x, s) {
+        const i0 = Math.floor(x / CUSH_DX), j0 = Math.floor(s / CUSH_DS);
+        let best = 0, bid = -1;
+        for (let i = i0 - 1; i <= i0 + 1; i++)
+            for (let j = j0 - 1; j <= j0 + 1; j++) {
+                const cx = (i + 0.5 + (hh(i, j, 3) - 0.5) * 0.7) * CUSH_DX, cs = (j + 0.5 + (hh(i, j, 4) - 0.5) * 0.6) * CUSH_DS;
+                const r = 4.6 + hh(i, j, 5) * 2.4, d = Math.hypot(x - cx, (s - cs) * 1.1); // подушки сходятся: щели — узкие
+                if (d >= r)
+                    continue;
+                const k = 1 - (d / r) * (d / r), b = (1.2 + hh(i, j, 6) * 0.8) * k * k;
+                if (b > best) {
+                    best = b;
+                    bid = i * 31 + j;
+                }
+            }
+        return { b: best, id: bid };
+    }
+    function buildU6(m) {
+        const { LEN, HALF: H, WEST: Wt, EAST: Ea } = U6, DXS = 3;
+        const hole = (x, z, y) => {
+            for (const Hl of [Wt, Ea])
+                if (y > U6.WALL + 1 && Math.hypot(x - Hl.x, z - zw(Hl.x)) < Hl.r + 1.2)
+                    return true;
+            return false;
+        };
+        // стены и свод — подушками; щели между подушками тёмные; у норы всё рыжее и светлее (сухой мох)
+        const P = (x, i) => {
+            const p = PROF[i], c = cushAt(x, p.s), n = p.y > U6.WALL ? [-(p.z) / U6.R, -(p.y - U6.WALL) / U6.R] : [p.z < 0 ? 1 : -1, 0];
+            return { v: [x, fy(x) + p.y + n[1] * c.b, zw(x) + p.z + n[0] * c.b], b: c.b, id: c.id, y: p.y };
+        };
+        let prev = PROF.map((_, i) => P(0, i));
+        for (let x = DXS; x <= LEN + 0.01; x += DXS) {
+            const cur = PROF.map((_, i) => P(x, i));
+            for (let i = 0; i + 1 < PROF.length; i++) {
+                const a = prev[i], b = cur[i], c = cur[i + 1], d = prev[i + 1];
+                const mx = (a.v[0] + c.v[0]) / 2, mz = (a.v[2] + c.v[2]) / 2, my = (a.y + c.y) / 2;
+                if (hole(mx, mz, my))
+                    continue;
+                const bb = (a.b + b.b + c.b + d.b) / 4, dry = mossDry(mx), top = my > U6.WALL ? 0.06 : 0, side = (a.v[2] - zw(mx)) < 0 ? 0.04 : 0; // верх и левый бок светлее
+                const crev = bb < 0.12, tone = crev ? 0.18 + 0.1 * dry : clamp(0.3 + 0.12 * bb + top + side + 0.15 * dry, 0, 0.82);
+                const ids = [a.id, b.id, c.id, d.id].sort(), id = crev ? 2 : 20 + ((ids[2] % 220) + 220) % 220; // подушка — своим номером: контур идёт по щелям
+                m.quad(a.v, b.v, c.v, d.v, T(tone, { id }));
+            }
+            prev = cur;
+        }
+        // пол — ковёр мха комками; у норы — сухой
+        for (let x = 0; x < LEN; x += DXS)
+            for (let zq = -H; zq < H; zq += 3) {
+                const pt = (xx, zz) => { const cb = cushAt(xx * 1.7 + 400, zz * 1.7 + 30); return [xx, fy(xx) + cb.b * 0.45, zw(xx) + zz]; };
+                const a = pt(x, zq), b = pt(x + DXS, zq), c = pt(x + DXS, zq + 3), d = pt(x, zq + 3), cb = cushAt((x + 1.5) * 1.7 + 400, (zq + 1.5) * 1.7 + 30);
+                m.quad(a, d, c, b, T(clamp(0.3 + 0.12 * cb.b + 0.15 * mossDry(x), 0, 0.8), { id: cb.b < 0.2 ? 3 : 4 + (cb.id % 9 + 9) % 9 }));
+            }
+        // с краёв свода свисают пряди; у норы — сухие
+        for (let x = 6; x < LEN - 6; x += 9)
+            for (const sd of [-1, 1]) {
+                if (hh(x, sd, 9) < 0.35)
+                    continue;
+                const z0 = zw(x) + sd * (H - 1.2), y0 = fy(x) + U6.WALL + 1.5, L = 2.5 + hh(x, sd, 10) * 4;
+                m.tube([[x, y0, z0], [x + 0.4, y0 - L * 0.55, z0 - sd * 0.5], [x + 0.2, y0 - L, z0 - sd * 0.9]], 0.28, 3, T(0.26 + 0.2 * mossDry(x), { id: 5 }));
+            }
+        // торцы — стенка мха: на западе живой, на востоке сухой
+        for (const [x, tone] of [[0, 0.34], [LEN, 0.55]]) {
+            m.poly(PROF.map(p => [x, fy(x) + p.y, zw(x) + p.z]), T(tone, { id: 6 }));
+            for (let k = 0; k < 9; k++) {
+                const a = Math.PI * (0.1 + 0.8 * hh(k, x, 11)), r = 3 + hh(k, x, 12) * 6, y = fy(x) + 3 + hh(k, x, 13) * 20, z = zw(x) + (hh(k, x, 14) - 0.5) * 18;
+                m.push().move(x + (x ? -0.5 : 0.5), y, z).rotZ(x ? Math.PI / 2 : -Math.PI / 2);
+                m.lathe([[r, 0], [r * 0.8, 0.9], [0, 1.6 + a * 0.2]], 7, { smooth: true, ...T(tone + 0.06, { id: 7 + k }) });
+                m.pop();
+            }
+        }
+        // дно пифоса: круглая дыра вверх, обод глиняный (слева светлее), корни ступенями; наверху — глиняное дно со щёлкой в одну точку света
+        shaft(m, Wt, [0.44, 0.36], true);
+        // нора: дыра, обод сухого мха; в щели сверху угли огня — три точки свечой, одна киноварью; выше — пятно огня
+        shaft(m, Ea, [0.6, 0.5], false);
+        // «Мох»: на северной стене девять коробочек спор на тонких ножках — ножка в три точки, головка костью
+        for (let k = 0; k < 9; k++) {
+            const x = U6.SPORES.x0 + (k + 0.5) / 9 * (U6.SPORES.x1 - U6.SPORES.x0) + (hh(k, 2) - 0.5) * 3, y = fy(x) + 6 + hh(k, 3) * 9, z = zw(x) - H + 1.6;
+            m.tube([[x, y, z], [x + 0.3, y + 1.4, z + 1.2], [x + 0.2, y + 3, z + 1.6]], 0.12, 3, T(0.42, { id: 30 }));
+            m.push().move(x + 0.2, y + 3, z + 1.6);
+            m.lathe([[0, -0.4], [0.5, -0.1], [0.55, 0.4], [0, 0.8]], 6, { smooth: true, tone: 0.88, code: mesh_js_17.C.BONE, id: 31 });
+            m.pop();
+        }
+        return m;
+    }
+    exports_184("buildU6", buildU6);
+    function shaft(m, Hl, [rimT, wallT], west) {
+        const x = Hl.x, z = zw(x), y1 = fy(x) + Hl.top, N = 20;
+        for (let k = 0; k < N; k++) {
+            const a = k / N * Math.PI * 2, b = (k + 1) / N * Math.PI * 2, lt = Math.cos(a) < 0 ? 0.08 : 0; // слева светлее
+            const pa = [x + Math.cos(a) * Hl.r, z + Math.sin(a) * Hl.r], pb = [x + Math.cos(b) * Hl.r, z + Math.sin(b) * Hl.r];
+            const ya = vaultY(pa[0], pa[1]) - 0.6, yb = vaultY(pb[0], pb[1]) - 0.6;
+            m.quad([pa[0], ya, pa[1]], [pb[0], yb, pb[1]], [pb[0], y1, pb[1]], [pa[0], y1, pa[1]], T(wallT + lt * 0.5, { id: west ? 40 : 50 }));
+            const qa = [x + Math.cos(a) * (Hl.r + 2.6), z + Math.sin(a) * (Hl.r + 2.6)], qb = [x + Math.cos(b) * (Hl.r + 2.6), z + Math.sin(b) * (Hl.r + 2.6)];
+            m.quad([qa[0], vaultY(qa[0], qa[1]) - 0.15, qa[1]], [qb[0], vaultY(qb[0], qb[1]) - 0.15, qb[1]], [pb[0], yb - 0.3, pb[1]], [pa[0], ya - 0.3, pa[1]], T(rimT + lt, { id: west ? 41 : 51 }));
+        }
+        const y0 = fy(x) + U6.WALL + 4;
+        if (west) {
+            for (let k = 0; k < 5; k++) {
+                const a = 0.6 + k * 1.15, yy = y0 + 6 + k * 9; // корни ступенями
+                m.tube([[x + Math.cos(a) * Hl.r, yy, z + Math.sin(a) * Hl.r], [x + Math.cos(a) * (Hl.r - 4.5), yy - 0.8, z + Math.sin(a) * (Hl.r - 4.5)], [x + Math.cos(a + 0.5) * (Hl.r - 1), yy - 1.6, z + Math.sin(a + 0.5) * (Hl.r - 1)]], 0.9, 5, T(0.3, { id: 42 + k }));
+            }
+            m.push().move(x, y1, z);
+            m.lathe([[Hl.r + 0.5, 0], [Hl.r * 0.6, 0.6], [0, 0.9]], 18, T(0.44, { id: 47 }));
+            m.pop(); // дно пифоса — глина
+            m.quad([x - 0.4, y1 - 0.05, z - 3], [x + 0.4, y1 - 0.05, z - 3], [x + 0.4, y1 - 0.05, z + 3], [x - 0.4, y1 - 0.05, z + 3], { tone: 0.95, code: mesh_js_17.C.LIT, id: 48 }); // щёлка — свет дня или луны
+        }
+        else {
+            for (let k = 0; k < 7; k++) {
+                const a = k * 0.9 + 0.3, yy = y0 + 4 + k * 8; // сухой мох по краю — клочьями
+                m.push().move(x + Math.cos(a) * (Hl.r - 0.6), yy, z + Math.sin(a) * (Hl.r - 0.6));
+                m.lathe([[1.8, 0], [1.2, 1.2], [0, 1.8]], 6, { smooth: true, ...T(0.62, { id: 52 + k }) });
+                m.pop();
+            }
+            const yc = y1 - 2; // щель с углями
+            for (let k = 0; k < 4; k++) {
+                const ax = x + (k - 1.5) * 2.4, az = z + (hh(k, 7) - 0.5) * 3;
+                m.quad([ax - 0.6, yc, az - 0.6], [ax + 0.6, yc, az - 0.6], [ax + 0.6, yc, az + 0.6], [ax - 0.6, yc, az + 0.6], { tone: 0.9, code: k === 2 ? mesh_js_17.C.CINNABAR : mesh_js_17.C.CANDLE, id: 60 + k });
+            }
+            m.push().move(x, y1 + 6, z);
+            m.lathe([[0, 0], [Hl.r * 0.9, 0.2], [0, 0.4]], 14, { tone: 0.9, code: mesh_js_17.C.CANDLE, id: 64 });
+            m.pop(); // пятно огня сверху
+        }
+    }
+    // ── живое: вспышки мха на ударе (у ног и на шаг вперёд; у норы — тёплые), ростки, тление сухого мха у норы ──
+    function buildMossLife(m, H, G, tk, px, pz) {
+        for (const g of H.glows) {
+            const a = clamp(g.life / HEART.GLOW, 0, 1), n = Math.round(26 * a), code = g.warm ? mesh_js_17.C.CANDLE : mesh_js_17.C.LIT;
+            for (let i = 0; i < n; i++) {
+                const r = 9 * Math.sqrt(hh(i, g.x, 1)), an = hh(i, g.z, 2) * Math.PI * 2, x = g.x + Math.cos(an) * r, z = g.z + Math.sin(an) * r * 0.8;
+                if (Math.abs(z - zw(x)) > U6.HALF - 0.5)
+                    continue;
+                const y = carpetTop(x, z, 0.3) + 0.12;
+                m.quad([x - 0.3, y, z - 0.3], [x + 0.3, y, z - 0.3], [x + 0.3, y, z + 0.3], [x - 0.3, y, z + 0.3], { tone: 0.95, code, id: 70 });
+            }
+        }
+        if (!H.dark && H.k > 0.5 && px !== undefined) { // у ног — редкие точки, если не темно
+            for (let i = 0; i < 7; i++) {
+                const r = 6 * Math.sqrt(hh(i, Math.floor(tk / 20), 3)), an = hh(i, Math.floor(tk / 20), 4) * Math.PI * 2, x = px + Math.cos(an) * r, z = pz + Math.sin(an) * r;
+                if (Math.abs(z - zw(x)) > U6.BAND)
+                    continue;
+                const y = carpetTop(x, z, 0.25) + 0.12;
+                m.quad([x - 0.25, y, z - 0.25], [x + 0.25, y, z - 0.25], [x + 0.25, y, z + 0.25], [x - 0.25, y, z + 0.25], { tone: 0.9, code: mesh_js_17.C.LIT, id: 71 });
+            }
+        }
+        for (const s of G.sprouts) { // мох у ног прибавился
+            const h = s.tall ? 2.2 + s.s : 0.9 + s.s * 0.5;
+            m.push().move(s.x, carpetY(s.x, s.z) - 0.2, s.z);
+            m.lathe([[0.9, 0], [0.6, h * 0.5], [0, h]], 5, T(0.42 + 0.08 * s.s, { id: 72 }));
+            m.pop();
+        }
+        const t = tk / 60; // сухой мох тлеет ровно и чуть дышит
+        for (let x = U6.DRY - 24; x < U6.LEN - 2; x += 3) {
+            const d = mossDry(x);
+            if (d <= 0)
+                continue;
+            for (let k = 0; k < 2; k++) {
+                if (hh(x, k, Math.floor(t * 2)) >= (0.1 + 0.16 * (0.5 + 0.5 * Math.sin(1.8 * t + 0.21 * x + k))) * d)
+                    continue;
+                const sd = k ? 1 : -1, wy = 2 + hh(x, k, 5) * 10, y = fy(x) + wy, z = zw(x) + sd * (U6.HALF - cushAt(x, sd < 0 ? wy : PROF_LEN - wy).b - 0.15);
+                m.quad([x - 0.3, y - 0.3, z], [x + 0.3, y - 0.3, z], [x + 0.3, y + 0.3, z], [x - 0.3, y + 0.3, z], { tone: 0.9, code: mesh_js_17.C.CANDLE, id: 73 });
+            }
+        }
+        return m;
+    }
+    exports_184("buildMossLife", buildMossLife);
+    // где стоит: штрек или зал — проверять раньше мест убежища (иначе южнее 188 вернётся «подвал»)
+    function onkArea(X, Z, half) {
+        const H = ONK.HALL;
+        if (X > H.x0 - 2 && X < H.x1 + 2 && Z >= H.z0 - 2 && Z < H.z1 + 2)
+            return 'onkalo';
+        if (X > ONK.X0 - 2 && X < ONK.X1 + 2 && Z >= half - 2 && Z < H.z0 - 2)
+            return 'onkalod';
+        return null;
+    }
+    exports_184("onkArea", onkArea);
+    // пол: штрек и зал; в шахту не шагнуть (канон), у кожуха — сам кожух
+    function onkFloor(X, Z, F, half) {
+        const H = ONK.HALL, Sh = ONK.SHAFT, Cv = ONK.COVER;
+        if (X > ONK.X0 + 2 && X < ONK.X1 - 2 && Z > half - 4 && Z <= H.z0 + 3)
+            return F;
+        if (X > H.x0 + 2 && X < H.x1 - 2 && Z > H.z0 + 2 && Z < H.z1 - 2) {
+            if (Math.hypot(X - Sh.x, Z - Sh.z) < Sh.r + 3)
+                return null;
+            if (Math.abs(X - Cv.x) < 5.5 && Math.abs(Z - Cv.z) < 5.5)
+                return null;
+            return F;
+        }
+        return null;
+    }
+    exports_184("onkFloor", onkFloor);
+    // вещи (оси U4): шахта и плита — слова канона; кожух — без слов, одно дело
+    function onkTargets(F) {
+        const Sh = ONK.SHAFT, P = ONK.PLATE, Cv = ONK.COVER;
+        return [
+            { id: 'u_spiral', X: Sh.x, Y: F - 8, Z: Sh.z, r: Sh.r + 2, ...underside_js_13.UNDER_TEXT.u_spiral, murmur: 'onkalo' },
+            { id: 'u_onkalo_sign', X: (P.x0 + P.x1) / 2, Y: F + 12, Z: P.z + 1, r: 24, ...underside_js_13.UNDER_TEXT.u_onkalo_sign, use: 'touch', murmur: 'onkalo' },
+            { id: 'u_onk_cover', X: Cv.x, Y: F + 4, Z: Cv.z, r: 8, name: '', look: '', use: 'cover', murmur: 'onkalo', shown: () => ONK_STATE.covered },
+        ];
+    }
+    exports_184("onkTargets", onkTargets);
+    // ── формы Онкало (статичное: штрек, зал, шахта, пандус, плита-камень) ──
+    function buildOnkalo(m, F, L) {
+        const { HALL: H, SHAFT: Sh, PLATE: P } = ONK, top = F + ONK.H;
+        const G = (t, id) => T(t, { id: id ?? m.id() });
+        const wallX = (x, z0, z1, y0, y1, o) => m.quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], o);
+        const wallZ = (z, x0, x1, y0, y1, o) => m.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], o);
+        // шпуры: полутрубки от отбойки — тёмный жёлоб и светлая кромка; в штреке вдоль хода (заходки по 40, со сдвигом),
+        // в зале — стоймя, каждые 11
+        const grooveZ = (x, s, z0, z1, y) => { m.quad([x + s * 0.05, y - 0.6, z0], [x + s * 0.05, y - 0.6, z1], [x + s * 0.05, y + 0.6, z1], [x + s * 0.05, y + 0.6, z0], G(0.12, 201)); m.quad([x + s * 0.07, y + 0.6, z0], [x + s * 0.07, y + 0.6, z1], [x + s * 0.07, y + 1, z1], [x + s * 0.07, y + 1, z0], G(0.64, 202)); };
+        const grooveY = (u, along, w0, y0, y1, s) => {
+            if (along === 'x') {
+                m.quad([u - 0.6, y0, w0 + s * 0.05], [u + 0.6, y0, w0 + s * 0.05], [u + 0.6, y1, w0 + s * 0.05], [u - 0.6, y1, w0 + s * 0.05], G(0.12, 203));
+                m.quad([u + 0.6, y0, w0 + s * 0.07], [u + 1, y0, w0 + s * 0.07], [u + 1, y1, w0 + s * 0.07], [u + 0.6, y1, w0 + s * 0.07], G(0.64, 204));
+            }
+            else {
+                m.quad([w0 + s * 0.05, y0, u - 0.6], [w0 + s * 0.05, y0, u + 0.6], [w0 + s * 0.05, y1, u + 0.6], [w0 + s * 0.05, y1, u - 0.6], G(0.12, 203));
+                m.quad([w0 + s * 0.07, y0, u + 0.6], [w0 + s * 0.07, y0, u + 1], [w0 + s * 0.07, y1, u + 1], [w0 + s * 0.07, y1, u + 0.6], G(0.64, 204));
+            }
+        };
+        // ── штрек: от проёма в линии на юг до зала; гранит, потолок плоский ──
+        const z0 = L.half - 2, z1 = H.z0;
+        m.quad([ONK.X0, F, z0], [ONK.X1, F, z0], [ONK.X1, F, z1], [ONK.X0, F, z1], G(0.3, 205));
+        m.quad([ONK.X0, top, z0], [ONK.X1, top, z0], [ONK.X1, top, z1], [ONK.X0, top, z1], G(0.24, 206));
+        for (let z = z0; z < z1; z += 20) {
+            const zb = Math.min(z + 20, z1);
+            wallX(ONK.X0, z, zb, F, top, G(0.4 + 0.06 * hh(z, 1)));
+            wallX(ONK.X1, z, zb, F, top, G(0.4 + 0.06 * hh(z, 2)));
+        }
+        for (let z = z0 + 2, r = 0; z < z1 - 4; z += 40, r++)
+            for (const y of [F + 6, F + 14, F + 21]) {
+                const zb = Math.min(z + 38, z1 - 1), dy = (r & 1) * 1.5;
+                grooveZ(ONK.X0, 1, z, zb, y + dy);
+                grooveZ(ONK.X1, -1, z, zb, y + dy);
+            }
+        // ── зал: пол с дырой шахты (клетками; кромку закрывает обод), стены, свод ──
+        const cell = 8;
+        for (let x = H.x0; x < H.x1; x += cell)
+            for (let z = H.z0; z < H.z1; z += cell) {
+                const cx = x + cell / 2, cz = z + cell / 2;
+                if (Math.hypot(cx - Sh.x, cz - Sh.z) < Sh.r + 3)
+                    continue;
+                m.quad([x, F, z], [x + cell, F, z], [x + cell, F, z + cell], [x, F, z + cell], G(0.28 + 0.05 * hh(x, z), 207));
+            }
+        m.quad([H.x0, F + H.h, H.z0], [H.x1, F + H.h, H.z0], [H.x1, F + H.h, H.z1], [H.x0, F + H.h, H.z1], G(0.2, 208));
+        for (let x = H.x0; x < H.x1; x += 30) {
+            const xb = Math.min(x + 30, H.x1), t = 0.4 + 0.07 * hh(x, 3);
+            if (xb <= ONK.X0 || x >= ONK.X1)
+                wallZ(H.z0, x, xb, F, F + H.h, G(t));
+            else {
+                if (x < ONK.X0)
+                    wallZ(H.z0, x, ONK.X0, F, F + H.h, G(t));
+                if (xb > ONK.X1)
+                    wallZ(H.z0, ONK.X1, xb, F, F + H.h, G(t));
+                wallZ(H.z0, Math.max(x, ONK.X0), Math.min(xb, ONK.X1), top, F + H.h, G(t));
+            }
+            wallZ(H.z1, x, xb, F, F + H.h, G(0.38 + 0.07 * hh(x, 4)));
+        }
+        for (let z = H.z0; z < H.z1; z += 30) {
+            const zb = Math.min(z + 30, H.z1);
+            wallX(H.x0, z, zb, F, F + H.h, G(0.4 + 0.06 * hh(z, 5)));
+            wallX(H.x1, z, zb, F, F + H.h, G(0.38 + 0.06 * hh(z, 6)));
+        }
+        for (let x = H.x0 + 6; x < H.x1 - 2; x += 11) {
+            if (x > ONK.X0 - 2 && x < ONK.X1 + 2)
+                continue;
+            if (!(x > P.x0 - 2 && x < P.x1 + 2))
+                grooveY(x, 'x', H.z0, F + 2, F + H.h - 3 - 4 * hh(x, 7), 1);
+            grooveY(x, 'x', H.z1, F + 2, F + H.h - 3 - 4 * hh(x, 8), -1);
+        }
+        for (let z = H.z0 + 6; z < H.z1 - 2; z += 11) {
+            grooveY(z, 'z', H.x0, F + 2, F + H.h - 3 - 4 * hh(z, 9), 1);
+            grooveY(z, 'z', H.x1, F + 2, F + H.h - 3 - 4 * hh(z, 10), -1);
+        }
+        // ── шахта: обод (светлее слева, на западе разомкнут — вход на пандус), стена вниз — темнее с каждым витком, дна нет ──
+        const N = 48, gap = ONK.SHAFT.ledge / Sh.r, west = Math.PI; // угол a: x = cx + r cos a, z = cz + r sin a
+        const P3 = (r, a, y) => [Sh.x + r * Math.cos(a), y, Sh.z + r * Math.sin(a)];
+        for (let k = 0; k < N; k++) {
+            const a0 = k / N * Math.PI * 2, a1 = (k + 1) / N * Math.PI * 2, mid = (a0 + a1) / 2;
+            const dw = Math.abs(Math.atan2(Math.sin(mid - west), Math.cos(mid - west)));
+            if (dw > gap)
+                m.quad(P3(Sh.r - 0.4, a0, F + 0.1), P3(Sh.r + 7, a0, F + 0.1), P3(Sh.r + 7, a1, F + 0.1), P3(Sh.r - 0.4, a1, F + 0.1), G(0.36 + 0.14 * (0.5 - 0.5 * Math.cos(mid)), 209));
+            for (let c = 0; c < 9; c++) {
+                const y0 = F - c * Sh.turn, y1 = F - (c + 1) * Sh.turn, t = c < 1.5 ? 0.36 : c < 3.5 ? 0.26 : c < 5.5 ? 0.16 : c < 7.5 ? 0.09 : 0.04;
+                m.quad(P3(Sh.r, a0, y0), P3(Sh.r, a1, y0), P3(Sh.r, a1, y1), P3(Sh.r, a0, y1), G(t + 0.04 * hh(k, c)));
+            }
+            m.quad(P3(Sh.r, a0, F - 9 * Sh.turn), P3(Sh.r, a1, F - 9 * Sh.turn), P3(Sh.r, a1, F - Sh.deep), P3(Sh.r, a0, F - Sh.deep), T(0.02, { code: mesh_js_17.C.NIGHT, id: 210 }));
+        }
+        // пандус: полоса шириной 8 по стене, от западного разрыва обода — по часовой, виток — 14 вниз; уступ темнеет по виткам
+        const SEG = 36, ri = Sh.r - Sh.ledge;
+        for (let s = 0; s < SEG * Sh.coils; s++) {
+            const c = s / SEG, a0 = west + s / SEG * Math.PI * 2, a1 = west + (s + 1) / SEG * Math.PI * 2, y0 = F - c * Sh.turn, y1 = F - (s + 1) / SEG * Sh.turn;
+            const t = c < 1.5 ? 0.5 : c < 3.5 ? 0.36 : c < 5.5 ? 0.2 : 0.12;
+            m.quad(P3(ri, a0, y0), P3(Sh.r, a0, y0), P3(Sh.r, a1, y1), P3(ri, a1, y1), G(t, 211));
+            m.quad(P3(ri, a0, y0), P3(ri, a1, y1), P3(ri, a1, y1 - 2.2), P3(ri, a0, y0 - 2.2), G(t * 0.6, 212)); // кромка уступа
+        }
+        // ── плита: камень правее проёма, гладкий; штрихи — отдельно (натираются) ──
+        m.box(P.x0, F, P.z, P.x1, F + P.h, P.z + 0.7, G(0.46, 213));
+    }
+    exports_184("buildOnkalo", buildOnkalo);
+    // штрихи плиты (живое: светлеют с касаниями) — семь строк, пятая — квадратными знаками, шестая — вязью справа налево
+    // с точками; справа — лицо в ужасе (овал, глаза, рот кругом, руки к щекам), под ним — волна. Ни одной буквы.
+    function buildOnkPlate(m, F, polish) {
+        const P = ONK.PLATE, z = P.z + 0.75, t = 0.14 + 0.055 * clamp(polish, 0, ONK.POLISH);
+        const q = (x0, y0, x1, y1) => m.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], T(t, { id: 214 }));
+        const left = P.x0 + 2, right = P.x0 + 31;
+        for (let k = 0; k < 7; k++) {
+            const y = F + P.h - 3 - k * 2.4;
+            if (k === 4) {
+                for (let x = left; x < right - 1; x += 1.5)
+                    if (hh(k, x) > 0.18)
+                        q(x, y, x + 0.9, y + 0.9);
+                continue;
+            }
+            if (k === 5) {
+                const x0 = left + 3 + hh(k, 7) * 4;
+                q(x0, y + 0.2, right, y + 0.45);
+                for (let x = right - 1; x > x0; x -= 1.1 + hh(k, x) * 1.4) {
+                    const u = hh(k, x, 2);
+                    if (u < 0.45)
+                        q(x, y + 0.2, x + 0.3, y + 1.3 + u);
+                    else if (u < 0.7)
+                        q(x - 0.2, y + 1.5, x + 0.2, y + 1.9);
+                    else
+                        q(x - 0.2, y - 0.5, x + 0.2, y - 0.1);
+                }
+                continue;
+            }
+            let x = left + (k === 6 ? 0 : hh(k, 3) * 2);
+            while (x < right - 1) {
+                const w = 0.8 + hh(k, x) * 3.2;
+                q(x, y, Math.min(right, x + w), y + 0.8);
+                x += w + 0.7 + hh(k, x, 1) * 0.6;
+            }
+        }
+        const cx = P.x1 - 8.5, cy = F + 12.5;
+        for (let k = 0; k < 18; k++) {
+            const a = k / 18 * Math.PI * 2, x = cx + 3.2 * Math.cos(a), y = cy + 4.2 * Math.sin(a);
+            q(x - 0.25, y - 0.25, x + 0.25, y + 0.25);
+        }
+        q(cx - 1.4, cy + 1, cx - 0.7, cy + 1.7);
+        q(cx + 0.7, cy + 1, cx + 1.4, cy + 1.7);
+        for (let k = 0; k < 8; k++) {
+            const a = k / 8 * Math.PI * 2, x = cx + 0.8 * Math.cos(a), y = cy - 2 + 1.1 * Math.sin(a);
+            q(x - 0.18, y - 0.18, x + 0.18, y + 0.18);
+        }
+        for (const s of [-1, 1]) {
+            q(cx + s * 3.9 - 0.3, cy - 2.6, cx + s * 3.9 + 0.3, cy + 1.2);
+            q(cx + s * 3.8 - 0.3, cy + 0.9, cx + s * 3.1 + 0.3, cy + 1.6);
+        }
+        for (let k = 0; k < 10; k++) {
+            const x = cx - 5 + k, y = F + 3 + (k & 1 ? 0.8 : 0);
+            q(x, y, x + 1.1, y + 0.4);
+        }
+        return m;
+    }
+    exports_184("buildOnkPlate", buildOnkPlate);
+    // источник у входа на пандус: стальной стакан на плите; на стакане к штреку — знак 2007 года; кожух с трилистником —
+    // на нём (covered) или снят и лежит рядом
+    function buildOnkCover(m, F, covered) {
+        const { x, z } = ONK.COVER, N = { code: mesh_js_17.C.NIGHT, id: 220 };
+        m.box(x - 3, F, z - 3, x + 3, F + 0.8, z + 3, T(0.3, { id: 221 }));
+        m.push().move(x, F + 0.8, z);
+        m.lathe([[2.2, 0], [2.2, 3.2], [1.6, 3.6], [0, 3.7]], 10, T(0.4, { id: 222 }));
+        m.pop();
+        // знак: треугольник киноварью (сплошной), в нём ночью — волны над трилистником, череп с костями слева, бегущий со стрелкой справа
+        const zs = z - 2.25, y0 = F + 1.1, px = 0.2;
+        m.poly([[x - 1.9, y0, zs], [x, y0 + 3.3, zs], [x + 1.9, y0, zs]], { tone: 0.9, code: mesh_js_17.C.CINNABAR, id: 223 });
+        const dot = (u, v) => m.quad([x + u, y0 + v, zs - 0.03], [x + u + px, y0 + v, zs - 0.03], [x + u + px, y0 + v + px, zs - 0.03], [x + u, y0 + v + px, zs - 0.03], { tone: 0, ...N });
+        for (const [u, v] of [[-0.1, 2.3], [-0.3, 2.1], [0.1, 2.1], [-0.5, 2.6], [-0.3, 2.8], [-0.1, 2.85], [0.1, 2.8], [0.3, 2.6]])
+            dot(u, v); // трилистник и волны над ним
+        for (const [u, v] of [[-1.0, 0.9], [-0.8, 0.9], [-1.0, 1.1], [-0.8, 1.1], [-0.9, 0.7], [-1.2, 0.4], [-0.6, 0.4], [-1.1, 0.5], [-0.7, 0.5]])
+            dot(u, v); // череп, кости
+        for (const [u, v] of [[0.8, 1.3], [0.7, 1.1], [0.7, 0.9], [0.5, 0.7], [0.9, 0.7], [0.4, 1.1], [1.0, 1.1], [1.25, 0.9], [1.45, 0.9]])
+            dot(u, v); // бегущий и стрелка
+        const blade = (cx, cy, cz, nrm, r0, r1) => {
+            for (const a of [Math.PI / 2, Math.PI / 2 + 2.094, Math.PI / 2 + 4.189]) {
+                const pts = [];
+                for (let k = 0; k <= 4; k++) {
+                    const b = a - 0.52 + k * 0.26;
+                    pts.push([r1 * Math.cos(b), r1 * Math.sin(b)]);
+                }
+                for (let k = 4; k >= 0; k--) {
+                    const b = a - 0.52 + k * 0.26;
+                    pts.push([r0 * Math.cos(b), r0 * Math.sin(b)]);
+                }
+                m.poly(pts.map(([u, v]) => nrm(cx, cy, cz, u, v)), { tone: 0, ...N });
+            }
+        };
+        const disc = (cx, cy, cz, nrm, r) => { const pts = []; for (let k = 0; k < 14; k++) {
+            const b = k / 14 * Math.PI * 2;
+            pts.push(nrm(cx, cy, cz, r * Math.cos(b), r * Math.sin(b)));
+        } return pts; };
+        const front = (cx, cy, cz, u, v) => [cx + u, cy + v, cz], up = (cx, cy, cz, u, v) => [cx + u, cy, cz - v];
+        const shell = (bx, by, bz) => {
+            m.box(bx - 2.7, by, bz - 2.7, bx + 2.7, by + 4.6, bz + 2.7, T(0.62, { id: 224 }));
+            m.poly(disc(bx, by + 2.4, bz - 2.75, front, 1.5), { tone: 0.9, code: mesh_js_17.C.BONE, id: 225 });
+            m.poly(disc(bx, by + 2.4, bz - 2.8, front, 0.28), { tone: 0, ...N });
+            blade(bx, by + 2.4, bz - 2.8, front, 0.42, 1.3);
+            m.poly(disc(bx, by + 4.65, bz, up, 1.5).reverse(), { tone: 0.9, code: mesh_js_17.C.BONE, id: 225 });
+            m.poly(disc(bx, by + 4.7, bz, up, 0.28).reverse(), { tone: 0, ...N });
+            blade(bx, by + 4.7, bz, up, 0.42, 1.3);
+        };
+        if (covered)
+            shell(x, F + 0.8, z);
+        else {
+            m.push().move(x - 7.5, F + 2.7, z + 3).rotY(0.5).rotZ(Math.PI / 2).move(-x, -(F + 0.8) - 2.3, -z);
+            shell(x, F + 0.8, z);
+            m.pop();
+        } // снят: лежит на боку
+        return m;
+    }
+    exports_184("buildOnkCover", buildOnkCover);
+    return {
+        setters: [
+            function (mesh_js_17_1) {
+                mesh_js_17 = mesh_js_17_1;
+            },
+            function (underside_js_13_1) {
+                underside_js_13 = underside_js_13_1;
+            },
+            function (underside_js_14_1) {
+                underside_js_14 = underside_js_14_1;
+            },
+            function (useActions_js_13_1) {
+                useActions_js_13 = useActions_js_13_1;
+            },
+            function (mossway_js_2_1) {
+                mossway_js_2 = mossway_js_2_1;
+            }
+        ],
+        execute: function () {
+            T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
+            clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+            hh = (a, b = 0, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
+            sstep = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+            // ── план (единицы сцены: странник — 24 ростом, глаз — на 21) ──
+            exports_184("U6", U6 = {
+                FLOOR: 6, LEN: 900, HALF: 12, BAND: 8, WALL: 15, R: 12, WIND: 2,
+                DRY: underside_js_14.MOSS.dry - underside_js_14.MOSS.x0, DRY_W: 48, // сухой мох — с 804 (канон: 1224 − 420), переход 48
+                WEST: { x: 21, r: 9, top: 74 }, EAST: { x: 879, r: 9, top: 74 }, // дыры наверх: под дном пифоса и под норой
+                SPORES: { x0: 404, x1: 456 }, // «Мох»: коробочки спор на северной стене
+                START_W: { x: 44, yaw: -90, pitch: -4 }, START_E: { x: 856, yaw: 90, pitch: -4 },
+            });
+            // извив хода: канонный (mossY без своей основы), вдвое шире; zc(X) округлённый — ровно канон
+            exports_184("zc", zc = X => 9 * Math.sin(X / 70) + 5 * Math.sin(X / 31 + 1.3));
+            exports_184("zw", zw = X => zc(X) * U6.WIND);
+            exports_184("fy", fy = X => U6.FLOOR + 2.5 * Math.sin(X / 57 + 0.4)); // пол вьётся и по высоте — чуть
+            exports_184("mossDry", mossDry = X => clamp((X - U6.DRY + 24) / U6.DRY_W, 0, 1)); // канон: доля сухости у норы
+            // высота ковра мха в точке (живые точки и ростки ложатся на него, а не под него)
+            exports_184("carpetY", carpetY = (X, Z) => fy(X) + cushAt(X * 1.7 + 400, (Z - zw(X)) * 1.7 + 30).b * 0.45);
+            carpetTop = (X, Z, r) => Math.max(carpetY(X, Z), carpetY(X - r, Z - r), carpetY(X + r, Z - r), carpetY(X + r, Z + r), carpetY(X - r, Z + r)); // точка лежит на ковре всеми углами
+            exports_184("u6Area", u6Area = (X) => (X < 60 ? 'west' : X >= U6.DRY - 24 ? 'dry' : 'moss'));
+            exports_184("u6Medium", u6Medium = () => 'charcoal'); // бездна: уголь (план §5.1)
+            // ── шаг по стуку сердца (канон: src/world/underside.js moss.step — числа кадров в секундах) ──
+            // H: { t, bx, bz, breath, dark, told, k, pulse, glows } ; here — в ходе мха; dry — у норы, где мох сухой
+            exports_184("HEART", HEART = { BEAT: 1.0, STRIDE: 40, GLOW: 0.9, AHEAD: 16, STILL_D: 2, BREATH: 2 });
+            exports_184("heartInit", heartInit = () => ({ t: 0, el: 0, bx: null, bz: null, breath: 0, dark: false, told: false, k: 0, pulse: 0, glows: [] }));
+            // стоишь — мох растёт (канон: первый росток на 120-м кадре, дальше каждые 40; у ног ±10 по ходу, ±4 вбок; высоких 40 %; до 70);
+            // ростки живут до конца спуска. G: { still, next, sprouts } ; rnd — случай (для проверок — свой)
+            exports_184("GROW", GROW = { FIRST: 2.0, EVERY: 40 / 60, MAX: 70, DX: 10, DZ: 4, TALL: 0.4 });
+            exports_184("growInit", growInit = () => ({ still: 0, next: GROW.FIRST, sprouts: [] }));
+            // свет уголька в ходе мха (канон underLights): «видно только то, что светит» — круг сжимается; спешишь — остаётся сердцевина;
+            // на ударе огонёк вспыхивает
+            exports_184("emberCircle", emberCircle = (er, k, dark) => er * (1 - 0.78 * k) * (dark ? 1 - 0.45 * k : 1));
+            exports_184("emberBoost", emberBoost = (pulse, k) => 1 + 0.5 * pulse * k);
+            // у норы мох светится сам, провожая (канон): видно дальше — до самой норы
+            exports_184("dryReach", dryReach = X => 60 + 90 * mossDry(X));
+            exports_184("MOSS_PACE", MOSS_PACE = 0.85); // поверхность «мох» (канон surface.js): шаг 39 — в такт, бег 88 — спешка
+            // ход сна: доля пути от пифоса к норе (канон mindfx: у норы просыпаешься)
+            exports_184("dreamP", dreamP = X => clamp(X / U6.LEN, 0, 1));
+            // ── слова — канон дословно ──
+            exports_184("U6_TEXT", U6_TEXT = {
+                lie: useActions_js_13.useTexts.pithos_lie, burrow: useActions_js_13.useTexts.burrow_down, line: underside_js_14.MOSS_LINE, whisper: mossway_js_2.MOSS_WHISPER,
+                upWest: underside_js_13.UNDER_TEXT.u_up_pithos, moss: underside_js_13.UNDER_TEXT.u_moss, upEast: underside_js_13.UNDER_TEXT.u_up_burrow,
+            });
+            // ── формы ──
+            // сечение хода: от кромки пола вверх по стене, сводом, вниз по другой стене; s — длина по сечению (для подушек)
+            PROF = (() => {
+                const { HALF: H, WALL: Wl, R } = U6, pts = [];
+                for (const y of [0, 3.5, 7.5, 11.5])
+                    pts.push([-H, y]);
+                for (let k = 0; k <= 12; k++) {
+                    const a = Math.PI - Math.PI * k / 12;
+                    pts.push([R * Math.cos(a), Wl + R * Math.sin(a)]);
+                }
+                for (const y of [11.5, 7.5, 3.5, 0])
+                    pts.push([H, y]);
+                let s = 0;
+                return pts.map((p, i) => { if (i)
+                    s += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]); return { z: p[0], y: p[1], s }; });
+            })();
+            PROF_LEN = PROF[PROF.length - 1].s;
+            // подушки мха: центры по сетке (вдоль хода, по сечению) со сдвигом; горб внутрь хода — не больше 2 (канон CUSH: r 3,2…6,6)
+            CUSH_DX = 7, CUSH_DS = 6.2;
+            // шахта наверх (дыра в своде): стенка — от линии, где её режет свод (седло), до верха; обод — полоской по своду вокруг дыры;
+            // наверху — дно пифоса (запад) или щель с углями (восток)
+            vaultY = (x, z) => { const o = z - zw(x); return fy(x) + U6.WALL + Math.sqrt(Math.max(0, U6.R * U6.R - o * o)); };
+            // ── место для движка изнанки (main.js): два конца — запад (пифос в городке, лечь и уснуть), восток (нора у подножия огня) ──
+            startOf = s => ({ x: s.x, z: zw(s.x), yaw: s.yaw, pitch: s.pitch });
+            exports_184("PLACE_U6", PLACE_U6 = { key: 'u6', entrance: 'pithos', entrances: { west: 'pithos', east: 'burrow' }, start: startOf(U6.START_W), starts: { west: startOf(U6.START_W), east: startOf(U6.START_E) },
+                floor: (X, Z) => u6Floor(X, Z), area: u6Area, cold: () => 0, targets: u6Targets, build: buildU6, medium: u6Medium, whispers: () => null, echo: () => 0,
+                drip: () => false, draft: () => 0, pace: () => MOSS_PACE, silentSteps: true });
+            // ═══════════════════════════════════════
+            // БЕЗДНА ЦЕЛИКОМ — правило хода (канон moss.step, строка «Скорость хода — один пульс в секунду. Превышение гасится.»):
+            // где места бездны, ход по стуку сердца; в ходе мха — со вспышками мха, в граните и песчанике — без них: спешишь — уголёк
+            // сжимается до сердцевины, свет вернётся на втором спокойном ударе. Адаптация записки weave/DEATH_SIGNS_2026-12-18.md §3.2
+            // («правило хода мха … распространить на всю бездну»).
+            // ═══════════════════════════════════════
+            exports_184("abyssEmber", abyssEmber = (er, k, dark) => er * (1 - (dark ? 0.62 : 0) * k));
+            // ═══════════════════════════════════════
+            // ОНКАЛО (этап 6.2; канон — weave/UNDERGROUND.md: тупик у линии убежища, ход спиралью вниз на четыреста с лишним метров,
+            // надпись на семи языках и в рисунках; вещи и шёпоты — src/content/underside.js, src/world/underside.js). Штрек на юг от линии
+            // U4, зал в граните, шахта (в неё не шагнуть), плита на северной стене. Кит — здесь (бездна), вставка — PLACE_U4 (under4.js);
+            // оси — оси U4 (X — вдоль линии, на восток; Z — на юг). Своего входа нет: приходят линией убежища.
+            // Адаптации (DEATH_SIGNS §3.2): на кожухе источника у пандуса — трилистник; под кожухом — знак 2007 года (киноварный
+            // треугольник, волны, череп с костями, бегущий человек): кожух снимается, под ним тихо, а бежать здесь нельзя — в зале ход
+            // по стуку сердца; плита натирается касаниями — раз за спуск, без счёта на экране: штрихи светлеют.
+            // Свет — только уголёк. Слов новых нет: знак, трилистник и лицо на плите — рисунки, ни одной буквы.
+            // ═══════════════════════════════════════
+            exports_184("ONK", ONK = {
+                X0: 180, X1: 212, H: 26, // штрек: края — на кольцах линии ((x + 540) % 8 = 0)
+                HALL: { x0: 60, x1: 360, z0: 250, z1: 440, h: 44 },
+                SHAFT: { x: 210, z: 350, r: 58, turn: 14, coils: 9, deep: 400, ledge: 8 }, // пандус витками по стене: виток — 14 вниз
+                PLATE: { x0: 246, x1: 294, h: 20, z: 250 }, // плита — правее проёма штрека
+                COVER: { x: 143, z: 350 }, // источник у входа на пандус (обод разомкнут на западе)
+                POLISH: 9, // после девяти касаний штрихи больше не светлеют
+            });
+            exports_184("ONK_STATE", ONK_STATE = { covered: true, polish: 0 });
+            // эхо: гранит зала — дольше всех (канон: ход на четыреста метров), штрек — как линия
+            exports_184("onkEcho", onkEcho = area => (area === 'onkalo' ? 4.0 : 1.2));
+            exports_184("ONK_WHISPERS", ONK_WHISPERS = { onkalo: underside_js_14.MURMURS.onkalo, onkalod: underside_js_14.MURMURS.onkalo });
+        }
+    };
+});
+System.register("src/render/mindfx", [], function (exports_185, context_185) {
+    "use strict";
+    var PAL, rgba, sm, win, SIDE, TESS_V, TESS_E;
+    var __moduleName = context_185 && context_185.id;
+    function setDreamPalette(p) { Object.assign(PAL, p); }
+    exports_185("setDreamPalette", setDreamPalette);
+    function hh(a, b, s) {
+        let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
+        h = Math.imul(h ^ (h >>> 13), 1274126177);
+        return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+    }
+    // сколько каждого этапа на ходу p (0..1); k — насколько внутри хода
+    function stagesAt(p, k = 1) {
+        const wake = 1 - sm(0.88, 0.98, p); // у норы — просыпаешься
+        return {
+            sides: k, // темнота по бокам — всё время сна
+            specks: k * wake * (0.35 + 0.65 * (1 - sm(0.2, 0.6, p))),
+            lattice: k * wake * win(p, 0.15, 0.55),
+            tunnel: k * wake * win(p, 0.4, 0.8),
+            cubes: k * wake * win(p, 0.55, 0.95),
+        };
+    }
+    exports_185("stagesAt", stagesAt);
+    function sideAlpha(x, vw, k) {
+        const d = Math.min(x, vw - x) / vw; // 0 — край, 0,5 — середина
+        return k * 0.92 * (1 - sm(0, SIDE, d));
+    }
+    exports_185("sideAlpha", sideAlpha);
+    function drawSides(g, vw, vh, k) {
+        if (k < 0.01)
+            return;
+        for (let x = 0; x < vw * SIDE; x += 2) {
+            const a = sideAlpha(x, vw, k);
+            if (a < 0.01)
+                continue;
+            g.fillStyle = `rgba(13,11,10,${a.toFixed(3)})`;
+            g.fillRect(x, 0, 2, vh);
+            g.fillRect(vw - x - 2, 0, 2, vh);
+        }
+        for (let y = 0; y < vh * 0.18; y += 2) { // сверху и снизу — чуть
+            const a = k * 0.5 * (1 - y / (vh * 0.18));
+            g.fillStyle = `rgba(13,11,10,${a.toFixed(3)})`;
+            g.fillRect(0, y, vw, 2);
+            g.fillRect(0, vh - y - 2, vw, 2);
+        }
+    }
+    // ── пятна и фосфены: искры за веками плывут по кругу, гаснут и загораются ──
+    function specksAt(t, vw, vh, n = 46, reduced = false) {
+        const out = [], cx = vw / 2, cy = vh / 2, sp = reduced ? 0.15 : 1;
+        for (let i = 0; i < n; i++) {
+            const r0 = 30 + hh(i, 1, 51) * Math.max(vw, vh) * 0.55, a0 = hh(i, 2, 51) * Math.PI * 2;
+            const w = (0.0006 + hh(i, 3, 51) * 0.0012) * (i & 1 ? 1 : -1) * sp;
+            const a = a0 + t * w, r = r0 * (1 + 0.06 * Math.sin(t * 0.004 * sp + i));
+            const life = 0.5 + 0.5 * Math.sin(t * (0.01 + hh(i, 4, 51) * 0.02) * sp + i * 1.7);
+            out.push({ x: Math.round(cx + Math.cos(a) * r * 1.4), y: Math.round(cy + Math.sin(a) * r * 0.8), a: life * life, c: i % 13 === 5 ? PAL.KV : i % 3 ? PAL.BO : PAL.MP, s: hh(i, 5, 51) < 0.2 ? 2 : 1 });
+        }
+        return out;
+    }
+    exports_185("specksAt", specksAt);
+    function drawSpecks(g, t, vw, vh, w, reduced) {
+        if (w < 0.01)
+            return;
+        for (const s of specksAt(t, vw, vh, 46, reduced)) {
+            g.fillStyle = rgba(s.c, s.a * w * (s.c === PAL.KV ? 0.35 : 0.55));
+            g.fillRect(s.x, s.y, s.s, s.s);
+        }
+    }
+    // облака за веками: большие мягкие пятна, медленно переливаются
+    function drawClouds(g, t, vw, vh, w, reduced) {
+        if (w < 0.01 || !g.createRadialGradient)
+            return;
+        const sp = reduced ? 0.2 : 1;
+        for (let i = 0; i < 4; i++) {
+            const x = vw * (0.3 + 0.4 * hh(i, 6, 53)) + Math.sin(t * 0.002 * sp + i * 2) * vw * 0.12;
+            const y = vh * (0.3 + 0.4 * hh(i, 7, 53)) + Math.cos(t * 0.0017 * sp + i) * vh * 0.1;
+            const R = Math.min(vw, vh) * (0.25 + 0.15 * hh(i, 8, 53));
+            const gr = g.createRadialGradient(x, y, 0, x, y, R);
+            const c = i === 2 ? PAL.AS : i === 3 ? PAL.BO : PAL.MP;
+            gr.addColorStop(0, rgba(c, 0.07 * w));
+            gr.addColorStop(1, rgba(c, 0));
+            g.fillStyle = gr;
+            g.fillRect(x - R, y - R, R * 2, R * 2);
+        }
+    }
+    // ── решётка: соты, что дышат в такт сердцу и чуть плывут от середины ──
+    function drawLattice(g, t, vw, vh, w, pulse, reduced) {
+        if (w < 0.01)
+            return;
+        const cx = vw / 2, cy = vh / 2, S = 22, h = S * Math.sqrt(3) / 2, sp = reduced ? 0.1 : 1;
+        const warp = (x, y) => {
+            const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) || 1;
+            const k = 1 + (0.03 + 0.05 * pulse) * Math.sin(r / 26 - t * 0.03 * sp);
+            return [cx + dx * k, cy + dy * k];
+        };
+        g.strokeStyle = rgba(PAL.BO, 0.13 * w);
+        g.lineWidth = 1;
+        g.beginPath();
+        const ox = (t * 0.05 * sp) % (S * 3);
+        for (let row = -1; row * h < vh + h; row++) {
+            for (let col = -2; col * S * 3 < vw + S * 3; col++) {
+                const x0 = col * S * 3 + (row & 1 ? S * 1.5 : 0) - ox, y0 = row * h;
+                const pts = [];
+                for (let k = 0; k <= 6; k++) {
+                    const a = Math.PI / 3 * k;
+                    pts.push(warp(x0 + S * Math.cos(a), y0 + S * Math.sin(a)));
+                }
+                g.moveTo(pts[0][0], pts[0][1]);
+                for (let k = 1; k < pts.length; k++)
+                    g.lineTo(pts[k][0], pts[k][1]);
+            }
+        }
+        g.stroke();
+    }
+    // ── тоннель и спираль: кольца идут навстречу (туда, куда идёшь), рукава поворачиваются ──
+    function drawTunnel(g, t, vw, vh, w, reduced) {
+        if (w < 0.01)
+            return;
+        const cx = vw * 0.58, cy = vh * 0.5, M = Math.max(vw, vh) * 0.75, sp = reduced ? 0.1 : 1;
+        g.lineWidth = 1;
+        const ph = (t * 0.004 * sp) % 1;
+        for (let i = 0; i < 9; i++) { // кольца: от точки схода — наружу (идёшь вглубь)
+            const f = (i + ph) / 9, r = M * f * f;
+            if (r < 3)
+                continue;
+            g.strokeStyle = rgba(i & 1 ? PAL.AS : PAL.BO, 0.16 * w * Math.sin(Math.PI * f));
+            g.beginPath();
+            g.ellipse ? g.ellipse(cx, cy, r, r * 0.62, 0, 0, Math.PI * 2) : g.arc(cx, cy, r, 0, Math.PI * 2);
+            g.stroke();
+        }
+        const rot = t * 0.006 * sp;
+        for (let arm = 0; arm < 5; arm++) { // рукава спирали — логарифмической
+            g.strokeStyle = rgba(arm === 2 ? PAL.KV : PAL.MP, (arm === 2 ? 0.08 : 0.12) * w);
+            g.beginPath();
+            for (let s = 0; s <= 40; s++) {
+                const a = rot + arm * Math.PI * 2 / 5 + s * 0.16, r = 4 * Math.exp(s * 0.11);
+                const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.62;
+                if (!s)
+                    g.moveTo(x, y);
+                else
+                    g.lineTo(x, y);
+            }
+            g.stroke();
+        }
+    }
+    function tesseract(a1, a2, a3, size, cx, cy) {
+        const c1 = Math.cos(a1), s1 = Math.sin(a1), c2 = Math.cos(a2), s2 = Math.sin(a2), c3 = Math.cos(a3), s3 = Math.sin(a3);
+        return TESS_V.map(([x, y, z, w]) => {
+            [x, w] = [x * c1 - w * s1, x * s1 + w * c1]; // XW
+            [y, z] = [y * c2 - z * s2, y * s2 + z * c2]; // YZ
+            [z, w] = [z * c3 - w * s3, z * s3 + w * c3]; // ZW
+            const f = 1 / (2.6 - w), X = x * f, Y = y * f, Z = z * f;
+            const g = 1 / (3.2 - Z);
+            return [cx + X * g * size, cy + Y * g * size, w];
+        });
+    }
+    exports_185("tesseract", tesseract);
+    function drawCube(g, P, alpha, inner) {
+        for (const [i, j] of TESS_E) {
+            const ww = (P[i][2] + P[j][2]) / 2; // ближнее в четвёртом — ярче
+            const inn = inner && TESS_V[i][3] < 0 && TESS_V[j][3] < 0;
+            g.strokeStyle = rgba(inn ? PAL.KV : PAL.BO, alpha * (inn ? 0.6 : 0.55 + 0.45 * (ww + 1.5) / 3));
+            g.beginPath();
+            g.moveTo(Math.round(P[i][0]) + 0.5, Math.round(P[i][1]) + 0.5);
+            g.lineTo(Math.round(P[j][0]) + 0.5, Math.round(P[j][1]) + 0.5);
+            g.stroke();
+        }
+    }
+    function drawCubes(g, t, vw, vh, w, pulse, reduced) {
+        if (w < 0.01)
+            return;
+        const sp = reduced ? 0.08 : 1;
+        g.lineWidth = 1;
+        const m = Math.min(vw, vh);
+        // большой — посередине, бледный, сквозь него идёшь
+        drawCube(g, tesseract(t * 0.007 * sp, t * 0.0043 * sp, t * 0.0029 * sp, m * (1.05 + 0.04 * pulse), vw / 2, vh * 0.48), 0.12 * w, true);
+        // малые — по бокам, в темноте век
+        for (let i = 0; i < 4; i++) {
+            const side = i & 1 ? 1 : -1, x = vw / 2 + side * vw * (0.33 + 0.08 * hh(i, 9, 57)), y = vh * (0.25 + 0.5 * hh(i, 10, 57)) + Math.sin(t * 0.003 * sp + i) * 10;
+            drawCube(g, tesseract(t * (0.011 + 0.004 * i) * sp + i, t * 0.006 * sp * side, t * 0.004 * sp + i * 0.7, m * (0.22 + 0.06 * hh(i, 11, 57)), x, y), 0.26 * w, false);
+        }
+    }
+    // ── всё вместе: fx — слой эффектов поверх света (main.js renderUnder); p — ход 0..1;
+    //    k — насколько внутри хода; pulse — удар сердца 0..1 ──
+    function drawMossDream(g, vw, vh, t, p, k, pulse = 0, reduced = false) {
+        if (k < 0.01 || !g)
+            return;
+        const S = stagesAt(p, k);
+        g.save();
+        drawSides(g, vw, vh, S.sides);
+        drawClouds(g, t, vw, vh, S.specks, reduced);
+        drawSpecks(g, t, vw, vh, S.specks, reduced);
+        drawLattice(g, t, vw, vh, S.lattice, pulse, reduced);
+        drawTunnel(g, t, vw, vh, S.tunnel, reduced);
+        drawCubes(g, t, vw, vh, S.cubes, pulse, reduced);
+        g.restore();
+    }
+    exports_185("drawMossDream", drawMossDream);
+    return {
+        setters: [],
+        execute: function () {
+            // ═══════════════════════════════════════
+            // СОН В ХОДЕ МХА — путешествие по границам рассудка (слово автора 23.11: «во время сна нам
+            // нужно сделать меньше освещения по бокам и добавить эффектов в стиле гиперкубов и closed eye
+            // hallucinations. преврати эту кишку в путешествие по границам рассудка»).
+            // Уснул в пифосе — и идёшь ходом мха от пифоса к норе у огня. По бокам кадра — темнота
+            // закрытых век: свет остаётся посередине, где идёшь. В темноте — то, что видят за веками,
+            // по порядку, как засыпают (формы Клювера: пятна, решётки, тоннель, спираль), и дальше — за
+            // край: гиперкубы, четырёхмерные кубы на проволоке, поворачиваются сквозь себя. У сухого мха,
+            // у норы, всё сходит — просыпаешься к огню.
+            //   этап по ходу (0 — пифос, 1 — нора):
+            //     пятна и фосфены     — с самого начала, к середине тише;
+            //     решётка (соты)      — 0,15…0,55, дышит в такт сердцу;
+            //     тоннель и спираль   — 0,4…0,8, кольца идут навстречу — туда, куда идёшь;
+            //     гиперкубы           — 0,55…0,95: большой посередине, малые по бокам, в темноте;
+            //     у норы (за 0,9)     — сходит.
+            // Краски — свои: кость, пепел, бледный мох, редкая киноварь; неона нет, вспышек нет: всё
+            // медленное, яркость — доли. «Меньше движения» — те же формы, почти неподвижные и тише.
+            // ═══════════════════════════════════════
+            // палитра сна; игра в объёме печатает без зелёного — там бледный мох идёт пеплом (setDreamPalette)
+            PAL = { BO: [217, 207, 184], AS: [138, 141, 143], MP: [157, 176, 138], KV: [194, 59, 43] };
+            rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+            sm = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+            // окно этапа: нарастает от a до a+r, держится, сходит от b−r до b
+            win = (p, a, b, r = 0.1) => sm(a, a + r, p) * (1 - sm(b - r, b, p));
+            // ── темнота по бокам: от краёв кадра к середине — веки ──
+            exports_185("SIDE", SIDE = 0.36); // доля ширины с каждой стороны, где темнеет
+            // ── гиперкуб: шестнадцать вершин (±1)⁴, поворот в плоскостях XW, YZ, ZW; четыре измерения —
+            //    в три перспективой по w, три — в два перспективой по z; тридцать два ребра ──
+            exports_185("TESS_V", TESS_V = []);
+            for (let i = 0; i < 16; i++)
+                TESS_V.push([i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1, i & 8 ? 1 : -1]);
+            exports_185("TESS_E", TESS_E = []);
+            for (let i = 0; i < 16; i++)
+                for (let b = 0; b < 4; b++) {
+                    const j = i ^ (1 << b);
+                    if (j > i)
+                        TESS_E.push([i, j]);
+                }
+        }
+    };
+});
+System.register("proto3d/undersound", [], function (exports_186, context_186) {
     "use strict";
     var ctx, out, room, noiseBuf, train, AMB_KEY, vol, noise, filt;
-    var __moduleName = context_184 && context_184.id;
+    var __moduleName = context_186 && context_186.id;
     function ensure() {
         if (ctx) {
             if (ctx.state === 'suspended')
@@ -80163,6 +81032,10 @@ System.register("proto3d/undersound", [], function (exports_184, context_184) {
         const t = ctx.currentTime, g = ctx.createGain();
         env(g, t, [[2.5, 0.5]]);
         g.connect(out);
+        if (kind === 'u6') {
+            room = { g, nodes: [] };
+            return;
+        } // ход мха: ни гула, ни сквозняка — сердце и рост (канон)
         const nodes = [];
         const hum = kind === 'u7' ? [[50, 0.045], [100, 0.03], [150.6, 0.008]] : kind === 'u2' ? [[33, 0.05], [33.4, 0.04], [66.2, 0.008]] : kind === 'u4' ? [[46, 0.04], [92, 0.022], [46.6, 0.03]] : [[41, 0.05], [41.7, 0.04], [82.5, 0.012]]; // катакомбы — ниже и глуше; убежище — сухой бетон
         for (const [f, lv] of hum) {
@@ -80190,19 +81063,64 @@ System.register("proto3d/undersound", [], function (exports_184, context_184) {
         nodes.push(n, lfo);
         room = { g, nodes };
     }
-    exports_184("roomOn", roomOn);
+    exports_186("roomOn", roomOn);
+    // ход мха: стук сердца — глухое «тук-тук», раз в секунду (канон audio.js playHeart)
+    function heart() {
+        if (!ensure())
+            return;
+        const t0 = ctx.currentTime;
+        for (const [dt, f, v] of [[0, 64, 0.05], [0.16, 54, 0.032]]) {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(f, t0 + dt);
+            o.frequency.exponentialRampToValueAtTime(f * 0.62, t0 + dt + 0.13);
+            g.gain.setValueAtTime(0.0001, t0 + dt);
+            g.gain.exponentialRampToValueAtTime(v, t0 + dt + 0.012);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.17);
+            o.connect(g);
+            g.connect(out);
+            o.start(t0 + dt);
+            o.stop(t0 + dt + 0.2);
+        }
+    }
+    exports_186("heart", heart);
+    // ход мха: мох растёт — будто очень медленно рвут очень мягкую бумагу: волокна лопаются по одному (канон audio.js playMossGrow)
+    function mossGrow() {
+        if (!ensure())
+            return;
+        const n = Math.floor(ctx.sampleRate * 0.5), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+        let v = 0;
+        for (let i = 0; i < n; i++) {
+            const e = Math.sin(Math.PI * i / n);
+            if (Math.random() < 0.0016 * e)
+                v = Math.random() * 2 - 1;
+            v *= 0.93;
+            d[i] = v * e;
+        }
+        const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+        s.buffer = b;
+        f.type = 'bandpass';
+        f.frequency.value = 2600 + Math.random() * 1400;
+        f.Q.value = 0.8;
+        g.gain.value = 0.06;
+        s.connect(f);
+        f.connect(g);
+        g.connect(out);
+        s.start();
+    }
+    exports_186("mossGrow", mossGrow);
     // капля где-то в темноте
     function drip() { if (!ensure())
         return; const f = 700 + Math.random() * 500; tone(f, f * 0.6, 0.16, 0.05); tone(f * 0.7, f * 0.45, 0.22, 0.02, 0.35 + Math.random() * 0.3); }
-    exports_184("drip", drip);
+    exports_186("drip", drip);
     // под ленту: шорох старой бумаги
     function tape() { if (!ensure())
         return; burst('highpass', 2400, 0.7, [[0.04, 0.12], [0.25, 0.05], [0.6, 0]]); burst('bandpass', 1300, 2, [[0.3, 0], [0.34, 0.06], [0.7, 0]]); }
-    exports_184("tape", tape);
+    exports_186("tape", tape);
     // подул на уголёк: короткий мягкий выдох
     function exhale() { if (!ensure())
         return; burst('bandpass', 900, 0.6, [[0.06, 0.16], [0.45, 0.05], [0.7, 0]]); }
-    exports_184("exhale", exhale);
+    exports_186("exhale", exhale);
     // из глубины — долгий втягивающий вдох (канон)
     function inhale() {
         if (!ensure())
@@ -80211,7 +81129,7 @@ System.register("proto3d/undersound", [], function (exports_184, context_184) {
         b.b.frequency.setValueAtTime(220, b.t0);
         b.b.frequency.linearRampToValueAtTime(700, b.t0 + 2.6);
     }
-    exports_184("inhale", inhale);
+    exports_186("inhale", inhale);
     // стук по стене: удар и эхо (дальняя стена отвечает позже ближней)
     function knock(tail = 1) {
         if (!ensure())
@@ -80224,14 +81142,14 @@ System.register("proto3d/undersound", [], function (exports_184, context_184) {
         const g = Math.min(1, tail) ** 2; // сухой бетон почти не отвечает (канон: эхо убежища — четверть)
         taps.forEach(([at, lv]) => { const a = at * Math.min(1, tail) ** 0.3; tone(150, 70, 0.14, lv * g, a); burst('bandpass', 1500, 1.5, [[0.004, lv * 0.5 * g], [0.05, 0]], a); });
     }
-    exports_184("knock", knock);
+    exports_186("knock", knock);
     // иногда из темноты стучат в ответ: два глухих удара издалека
     function answer() { if (!ensure())
         return; for (const at of [0, 0.32]) {
         tone(120, 55, 0.2, 0.08, at);
         burst('lowpass', 500, 0.7, [[0.006, 0.05], [0.12, 0]], at);
     } }
-    exports_184("answer", answer);
+    exports_186("answer", answer);
     // поезд за спиной: гул из тоннеля растёт, стыки рельсов, проходит сзади (слева направо) и стихает; take — забирает: гул не уходит
     function trainCome(take = false, len = 4) {
         if (!ensure())
@@ -80257,7 +81175,7 @@ System.register("proto3d/undersound", [], function (exports_184, context_184) {
         train = { n, g, end: t0 + len + (take ? 3 : 1.2) };
         n.stop(train.end + 0.1);
     }
-    exports_184("trainCome", trainCome);
+    exports_186("trainCome", trainCome);
     // шевельнулся — поезда не было: гул обрывается тишиной
     function trainStop(sec = 0.6) {
         if (!train || !ctx)
@@ -80273,62 +81191,62 @@ System.register("proto3d/undersound", [], function (exports_184, context_184) {
         }
         catch (e) { /* уже стоит */ }
     }
-    exports_184("trainStop", trainStop);
+    exports_186("trainStop", trainStop);
     // ── холод (U7) ──
     // выдох на морозе: короткий мягкий шум, громче к холоду
     function breathOut(cold = 0.5) { if (!ensure())
         return; burst('bandpass', 700, 0.5, [[0.08, 0.05 + 0.05 * cold], [0.5, 0.02], [0.75, 0]]); }
-    exports_184("breathOut", breathOut);
+    exports_186("breathOut", breathOut);
     // иней пишет строку: тонкий сухой шорох, как ногтём по стеклу
     function frostPen() { if (!ensure())
         return; burst('highpass', 5200, 1.2, [[0.3, 0.03], [1.6, 0.02], [2.4, 0]]); }
-    exports_184("frostPen", frostPen);
+    exports_186("frostPen", frostPen);
     // кипяток в гранёный стакан: журчание
     function pour() { if (!ensure())
         return; const b = burst('bandpass', 1100, 4, [[0.1, 0.06], [1.1, 0.05], [1.4, 0]]); b.b.frequency.linearRampToValueAtTime(1700, b.t0 + 1.3); }
-    exports_184("pour", pour);
+    exports_186("pour", pour);
     // печка трещит — слышно рядом (level 0…1 — ближе громче)
     function crackle(level = 1) { if (!ensure())
         return; burst('bandpass', 1600 + Math.random() * 1600, 2, [[0.004, 0.08 * level], [0.04, 0]]); if (Math.random() < 0.4)
         burst('bandpass', 900, 1.5, [[0.006, 0.05 * level], [0.07, 0]], 0.05 + Math.random() * 0.1); }
-    exports_184("crackle", crackle);
+    exports_186("crackle", crackle);
     // в криосклепе слышно уголёк: тикает дважды в секунду, тише вместе с ним (канон)
     function tick(level = 1) { if (!ensure())
         return; tone(2400, 2000, 0.03, 0.035 * Math.max(0.2, level)); }
-    exports_184("tick", tick);
+    exports_186("tick", tick);
     // ── катакомбы и подполье (U2) ──
     // тень пиона раскрылась: мягкий вдох извёстки, будто лист разворачивается
     function bloom() { if (!ensure())
         return; const b = burst('bandpass', 420, 1.4, [[0.9, 0.07], [1.8, 0.04], [2.6, 0]]); b.b.frequency.linearRampToValueAtTime(820, b.t0 + 2.4); }
-    exports_184("bloom", bloom);
+    exports_186("bloom", bloom);
     // снял тень со стены: сухой шорох, как сорванный лист
     function pick() { if (!ensure())
         return; burst('highpass', 3200, 0.8, [[0.02, 0.09], [0.18, 0.03], [0.4, 0]]); }
-    exports_184("pick", pick);
+    exports_186("pick", pick);
     // положил тень на вещь: тихий тёплый звон
     function lay() { if (!ensure())
         return; tone(660, 640, 1.6, 0.05); tone(990, 960, 1.2, 0.025, 0.05); }
-    exports_184("lay", lay);
+    exports_186("lay", lay);
     // шов тайника: кирпич выходит из кладки — каменный скрежет
     function brick() { if (!ensure())
         return; const b = burst('lowpass', 500, 2, [[0.05, 0.14], [0.6, 0.1], [0.9, 0]]); b.b.frequency.linearRampToValueAtTime(260, b.t0 + 0.8); }
-    exports_184("brick", brick);
+    exports_186("brick", brick);
     // полка отходит дверью: скрип дерева и шорох по полу
     function shelf() { if (!ensure())
         return; tone(180, 230, 1.1, 0.05, 0, 'sawtooth'); burst('lowpass', 700, 1, [[0.1, 0.08], [1.2, 0.06], [1.6, 0]]); }
-    exports_184("shelf", shelf);
+    exports_186("shelf", shelf);
     // копия легла на край стола: бумага
     function paper() { if (!ensure())
         return; burst('highpass', 2600, 0.7, [[0.03, 0.07], [0.2, 0.02], [0.35, 0]]); }
-    exports_184("paper", paper);
+    exports_186("paper", paper);
     // машинка: удар литеры (level — ближе громче; за закрытой полкой — глухо)
     function typeKey(level = 1) { if (!ensure())
         return; burst('bandpass', 2200 + Math.random() * 900, 3, [[0.002, 0.16 * level], [0.03, 0]]); burst('lowpass', 260, 1, [[0.003, 0.08 * level], [0.05, 0]], 0.004); }
-    exports_184("typeKey", typeKey);
+    exports_186("typeKey", typeKey);
     // конец строки: звонок и возврат каретки
     function typeDing(level = 1) { if (!ensure())
         return; tone(2140, 2120, 0.9, 0.05 * level); const b = burst('bandpass', 900, 2, [[0.15, 0], [0.2, 0.08 * level], [0.55, 0]]); b.b.frequency.linearRampToValueAtTime(500, b.t0 + 0.5); }
-    exports_184("typeDing", typeDing);
+    exports_186("typeDing", typeDing);
     // далёкое пение из глубины: несколько голосов на гласной, медленно, тихо
     function choir(level = 0.5) {
         if (!ensure())
@@ -80355,18 +81273,18 @@ System.register("proto3d/undersound", [], function (exports_184, context_184) {
             vib.stop(t0 + len + 0.1);
         }
     }
-    exports_184("choir", choir);
+    exports_186("choir", choir);
     // за завалом смеются диггеры: короткие выдохи-слоги вдалеке
     function laugh(level = 0.4) { if (!ensure())
         return; const n = 3 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k++)
         burst('bandpass', 600 + Math.random() * 300, 4, [[0.02, 0.05 * level], [0.12, 0]], k * (0.16 + Math.random() * 0.05)); }
-    exports_184("laugh", laugh);
+    exports_186("laugh", laugh);
     // ── убежище и дно (U4) ──
     // репродуктор прочищает горло: шипение тарелки (sec — сколько), с треском
     function speakerHiss(sec = 2.5) { if (!ensure())
         return; burst('bandpass', 3200, 0.6, [[0.1, 0.05], [sec - 0.2, 0.04], [sec, 0]]); for (let k = 0; k < 6; k++)
         burst('highpass', 4000, 1, [[0.003, 0.05], [0.02, 0]], Math.random() * sec); }
-    exports_184("speakerHiss", speakerHiss);
+    exports_186("speakerHiss", speakerHiss);
     // голос тарелки — с расстановкой, без слов (слова — на бумажке): девять слогов в узкой полосе, как из старого громкоговорителя
     function speakerVoice() {
         if (!ensure())
@@ -80386,16 +81304,16 @@ System.register("proto3d/undersound", [], function (exports_184, context_184) {
             o.stop(t0 + 0.3);
         });
     }
-    exports_184("speakerVoice", speakerVoice);
+    exports_186("speakerVoice", speakerVoice);
     // расписался: перо по бумаге
     function sign() { if (!ensure())
         return; for (let k = 0; k < 5; k++)
         burst('highpass', 3600, 1.4, [[0.02, 0.04], [0.09, 0]], k * 0.11); }
-    exports_184("sign", sign);
+    exports_186("sign", sign);
     // гермодверь открывается без скрипа: только тяжёлый мягкий ход полотна
     function hermo() { if (!ensure())
         return; const b = burst('lowpass', 220, 0.8, [[0.4, 0.08], [1.4, 0.05], [1.8, 0]], 0.6); b.b.frequency.linearRampToValueAtTime(140, b.t0 + 1.6); }
-    exports_184("hermo", hermo);
+    exports_186("hermo", hermo);
     // второе дно: снизу, из ствола, — гул и что-то похожее на голоса, далеко (канон байки «звуки»: её никто не подтвердил)
     function deep() {
         if (!ensure())
@@ -80407,30 +81325,30 @@ System.register("proto3d/undersound", [], function (exports_184, context_184) {
             b.b.frequency.linearRampToValueAtTime(260 + Math.random() * 200, b.t0 + 1.6);
         }
     }
-    exports_184("deep", deep);
+    exports_186("deep", deep);
     // канарейка: короткая трель (level — ближе громче)
     function canary(level = 1) { if (!ensure())
         return; const n = 3 + Math.floor(Math.random() * 4), f = 3200 + Math.random() * 900; for (let k = 0; k < n; k++)
         tone(f + (k % 2) * 600, f * 1.08, 0.06, 0.03 * level, k * 0.075); }
-    exports_184("canary", canary);
+    exports_186("canary", canary);
     // кайло по углю
     function pickaxe(level = 1) { if (!ensure())
         return; tone(210, 90, 0.08, 0.12 * level); burst('bandpass', 1300, 1.2, [[0.003, 0.09 * level], [0.09, 0]]); }
-    exports_184("pickaxe", pickaxe);
+    exports_186("pickaxe", pickaxe);
     // шахтёр говорит с забоем — неразборчиво, низко
     function murmur(level = 1) { if (!ensure())
         return; for (let k = 0; k < 4; k++) {
         const b = burst('bandpass', 260 + Math.random() * 160, 5, [[0.05, 0.05 * level], [0.22, 0]], k * (0.24 + Math.random() * 0.1));
     } }
-    exports_184("murmur", murmur);
+    exports_186("murmur", murmur);
     // крепь скрипит
     function creak() { if (!ensure())
         return; const t0 = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), b = filt('bandpass', 420, 8); o.type = 'sawtooth'; o.frequency.setValueAtTime(70, t0); o.frequency.linearRampToValueAtTime(95, t0 + 0.9); env(g, t0, [[0.2, 0.03], [0.8, 0.02], [1, 0]]); o.connect(b); b.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 1.05); }
-    exports_184("creak", creak);
+    exports_186("creak", creak);
     // перо Писца-автомата: сухой штрих
     function pen(level = 1) { if (!ensure())
         return; burst('highpass', 5200, 1.6, [[0.01, 0.03 * level], [0.07, 0]]); }
-    exports_184("pen", pen);
+    exports_186("pen", pen);
     return {
         setters: [],
         execute: function () {
@@ -80465,10 +81383,10 @@ System.register("proto3d/undersound", [], function (exports_184, context_184) {
         }
     };
 });
-System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/world/disc", "src/sprites/locations/canon", "src/content/potemkin", "src/render/breath", "proto3d/shell", "proto3d/seam", "proto3d/under", "proto3d/under7", "proto3d/under2", "proto3d/under4", "proto3d/undersound"], function (exports_185, context_185) {
+System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/world/disc", "src/sprites/locations/canon", "src/content/potemkin", "src/render/breath", "proto3d/shell", "proto3d/seam", "proto3d/under", "proto3d/under7", "proto3d/under2", "proto3d/under4", "proto3d/under6", "src/render/mindfx", "proto3d/undersound"], function (exports_187, context_187) {
     "use strict";
-    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_17, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, disc_js_48, canon_js_4, potemkin_js_4, breath_js_7, shell_js_1, seam_js_2, under_js_1, under7_js_1, under2_js_1, under4_js_1, USND, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, curZone, seam, lastF, medBuf, MED_Q, SEAM_Q, UND, UNDER_Q, UNDER_FROM, UND_KEY, POCKET0, pocket, savePocket, seenScenes, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, potFakes, potReveal, potStill, revealBuf, figMesh, floors, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, pix, keys, stick, lookTouch, lookLines, lookLine, papers, papersHeld, capTimer, ACT, lightBuf, lightK, EMPTY, dustBuf, HOOKS, dbgOn;
-    var __moduleName = context_185 && context_185.id;
+    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_18, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, disc_js_48, canon_js_4, potemkin_js_4, breath_js_7, shell_js_1, seam_js_2, under_js_1, under7_js_1, under2_js_1, under4_js_1, under6_js_1, mindfx_js_1, USND, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, curZone, seam, lastF, medBuf, MED_Q, SEAM_Q, UND, UNDER_Q, UNDER_FROM, UND_KEY, POCKET0, pocket, savePocket, seenScenes, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, potFakes, potReveal, potStill, revealBuf, figMesh, floors, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, mossLinger, mossNight, EYE_LIE, pix, keys, stick, lookTouch, lookLines, lookLine, papers, papersHeld, capTimer, ACT, lightBuf, lightK, EMPTY, dustBuf, dreamShown, HOOKS, dbgOn;
+    var __moduleName = context_187 && context_187.id;
     // зона мира: кольцо (0 — городок, 1–9 — эпохи, 10+ — за огнём) и сторона (south, north, east, west, plain)
     function sideOf(x, y) {
         if (x > disc_js_48.TOWN.x1 && y < disc_js_48.TOWN.y0) {
@@ -80723,7 +81641,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         }
         const byId = id => cards.find(c => c.thing.id === id);
         // ── объёмы: что есть в этом месте, собирается; его карточка в объёмном виде прячется ──
-        const hidden = new Set(), statics = new mesh_js_17.Mesh();
+        const hidden = new Set(), statics = new mesh_js_18.Mesh();
         const at = (gx, gy) => [gx - CX, groundY(gx, gy), (gy - CY) * terrain_js_2.ZS];
         const place = (gx, gy, fn, k = 1) => { const p = at(gx, gy); statics.push().move(p[0], p[1], p[2]); if (k !== 1)
             statics.scale(k); fn(statics, p); statics.pop(); };
@@ -80746,7 +81664,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             place(fcx, fcy, m => models_js_11.fireStatic(m, g));
             hidden.add(cf);
             blockers.push({ x: fcx, y: fcy, r: 20 });
-            live = { fire: base, core: new mesh_js_17.Mesh(), hull: new mesh_js_17.Mesh(), wm: new mesh_js_17.Mesh(), w: null, sim: models_js_11.makeWSim(), mem: {} };
+            live = { fire: base, core: new mesh_js_18.Mesh(), hull: new mesh_js_18.Mesh(), wm: new mesh_js_18.Mesh(), w: null, sim: models_js_11.makeWSim(), mem: {} };
             live.light = { X: base[0], Y: base[1] + 9, Z: base[2], r: 215, k: 1.25, warm: true, breath: 0.26, ph: 0, flicker: 0.1, fire: true };
             lights.push(live.light);
             const lg = loc('firelog'), lc = byId('firelog');
@@ -80966,7 +81884,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         }
         // деревья — формами по породам игры (trees.js): ближние подробно, дальний круг — проще и без мелочи
         {
-            const tm = new mesh_js_17.Mesh(), nb = [L0.x0 - 200, L0.y0 - 300, L0.x1 + 200, L0.y1 + 200];
+            const tm = new mesh_js_18.Mesh(), nb = [L0.x0 - 200, L0.y0 - 300, L0.x1 + 200, L0.y1 + 200];
             let nNear = 0, nFar = 0;
             const TOWN_SP = new Set(['palm', 'bamboo', 'dead', 'stump']);
             const hx = WHL.x + WHL.w / 2, hy = WHL.y + WHL.h / 2, HOUSE_VIEW = 400;
@@ -81341,6 +82259,16 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         for (const T of targets)
             if (DOWN[T.id])
                 Object.assign(T, { use: 'down' }, DOWN[T.id]);
+        // пифос: ночью шепнул «...я мягче, чем числюсь...» — у него «☾ лечь»; лёжа — «☾ уснуть» (канон: вход — пасхалка, не кнопка)
+        {
+            const pt = targets.find(T => T.id === 'pithos');
+            if (pt) {
+                Object.defineProperty(pt, 'use', { get: () => (pocket.mossHeard ? (S.lying ? 'sleep' : 'lie') : null), configurable: true });
+                Object.defineProperty(pt, 'useLabel', { get: () => (S.lying ? '☾ уснуть' : '☾ лечь'), configurable: true });
+            }
+        }
+        S.lying = null;
+        mossLinger = 0;
         S.busy = false;
     }
     async function loadUnder(key, first = false, from = null) {
@@ -81390,7 +82318,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             under4_js_1.U4_STATE.signed = pocket.signed;
             under4_js_1.U4_STATE.open = pocket.signed;
         } // расписался — гермодверь открыта
-        const st = new mesh_js_17.Mesh();
+        const st = new mesh_js_18.Mesh();
         P.build(st);
         R.setModel('statics', st.out());
         UND = { key, P, t: 0, emberT: 0, greetAt: -1, inhaled: false, greeted: false, knocks: [], answerAt: 0, whisperAt: under_js_1.WHISPER.FIRST, drip: 6 + Math.random() * 8, ride: false, shake: 0,
@@ -81403,7 +82331,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             cache: { still: 0, r: 0, open: false }, typist: { st: 'type', t: 0, still: 0 }, copy: false, bloom: null, picked: false, upper: null, keyAt: 0, lineAt: 0, choirAt: 8, laughAt: 14, fire: [],
             // убежище (U4): отбой (прошёл ли срез, шипение, случай спуска), гермодверь, второе дно у устья, шахтёр и канарейка, перо Писца
             off: { heard: false, hiss: 0, said: false }, offRoll: Math.random(), door: pocket.signed ? 1 : 0, deep: { still: 0, next: 0 }, miner: { st: 'work', t: 0 }, canary: { silent: false, t: 0, next: 9 },
-            chirpAt: 2, pickCyc: null, murmurAt: 6, creakAt: 10, penAt: 0, whisperUntil: 0, lamp: null, inCut: false };
+            chirpAt: 2, pickCyc: null, murmurAt: 6, creakAt: 10, penAt: 0, whisperUntil: 0, lamp: null, inCut: false,
+            // ход мха (U6): сердце (удар, вспышки, спешка), мох у ног (живёт до конца спуска — канон moss.reset)
+            heart: under6_js_1.heartInit(), grow: under6_js_1.growInit() };
         lights = [UND.ember];
         if (key === 'u7') {
             const O = under7_js_1.U7.STOVE;
@@ -81416,6 +82346,13 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             const F4 = under4_js_1.U4.FLOOR;
             UND.lamp = { X: under4_js_1.U4.MINER.x - 5, Y: F4 + 22, Z: under4_js_1.U4.MINER.z, r: 120, k: 0.95, breath: 0, flicker: 0.04, ph: 0.2, indoor: true };
             UND.fire = [UND.lamp, { X: 0, Y: F4 + 16, Z: under4_js_1.U4.CAR.z + 6, r: 46, k: 0.3, breath: 0, flicker: 0.1, ph: 0.5, indoor: true }];
+            lights.push(...UND.fire);
+        }
+        // ход мха: у норы — отсвет огня сверху и два тления сухого мха (с угольком — три тёплых пятна, предел канона)
+        if (key === 'u6') {
+            const E = under6_js_1.U6.EAST.x;
+            UND.fire = [{ X: E, Y: under6_js_1.fy(E) + 60, Z: under6_js_1.zw(E), r: 76, k: 1.5, fire: true, breath: 0.15, flicker: 0.2, ph: 0.4, indoor: true },
+                ...[818, 848].map((x, i) => ({ X: x, Y: under6_js_1.fy(x) + 6, Z: under6_js_1.zw(x), r: 30, k: 0.9, fire: true, breath: 0.3, flicker: 0.05, ph: 0.2 + i * 0.3, indoor: true }))];
             lights.push(...UND.fire);
         }
         if (key === 'u2') {
@@ -81458,8 +82395,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             }
             return o;
         });
-        for (const m of ['ticket', 'duty', 'puffs', 'meter', 'wdwin', 'cache', 'typist', 'bloom', 'diggers', 'door', 'spark', 'miner', 'scribe'])
-            R.setModel(m, new mesh_js_17.Mesh().out(), { dynamic: true });
+        for (const m of ['ticket', 'duty', 'puffs', 'meter', 'wdwin', 'cache', 'typist', 'bloom', 'diggers', 'door', 'spark', 'miner', 'scribe', 'mosslife'])
+            R.setModel(m, new mesh_js_18.Mesh().out(), { dynamic: true });
         S.x = CX + start.x;
         S.y = CY + start.z / terrain_js_2.ZS;
         S.yaw = start.yaw * Math.PI / 180;
@@ -81467,6 +82404,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         S.vx = 0;
         S.vz = 0;
         S.seated = false;
+        S.lying = null;
         S.wake = null;
         S.camY = footY(S.x, S.y) + EYE;
         if (first) {
@@ -81482,6 +82420,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 train: { ...UND.train }, ticket: pocket.ticket, ride: UND.ride, knock: under_js_1.knockWave(UND.knocks, UND.t),
                 frost: UND.frost && { text: UND.frost.text, t: UND.frost.t }, kept: [...pocket.kept], keptNow: [...UND.keptNow], met: [...pocket.met], duty: { ...UND.duty }, circle: UND.circle, wd: pocket.wd, frostScreen: UND.frostScreen, puffs: UND.puffs.length,
                 cache: { ...UND.cache }, open: under2_js_1.U2_STATE.open, typist: { ...UND.typist }, copy: UND.copy, copies: pocket.copies, bloom: UND.bloom && { ...UND.bloom }, picked: UND.picked, shadow: pocket.shadow, upper: UND.upper && { ...UND.upper }, visits: pocket.u2,
+                heart: { k: UND.heart.k, dark: UND.heart.dark, pulse: UND.heart.pulse, told: UND.heart.told, glows: UND.heart.glows.length }, sprouts: UND.grow.sprouts.length, mossHeard: pocket.mossHeard,
                 signed: pocket.signed, doorOpen: under4_js_1.U4_STATE.open, inCut: UND.inCut, off: { ...UND.off }, offRoll: UND.offRoll, door: UND.door, deep: { ...UND.deep }, miner: { ...UND.miner }, canary: { ...UND.canary }, writing: UND.t >= UND.whisperUntil } };
         S.busy = false;
     }
@@ -81547,7 +82486,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         UND.train.bench = false;
         closeLook();
         dropFocus();
-        R.setModel('ticket', new mesh_js_17.Mesh().out(), { dynamic: true });
+        R.setModel('ticket', new mesh_js_18.Mesh().out(), { dynamic: true });
     }
     // вдох на пороге: подул — через секунду из глубины вдох, пламя встаёт свечкой; бумажка — ещё через полторы
     function greet() {
@@ -81568,10 +82507,15 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
     function knock() {
         if (!UND || UND.ride)
             return;
+        const tail = UND.P.echo ? UND.P.echo(UND.P.area(S.x - CX, (S.y - CY) * terrain_js_2.ZS)) : 1;
+        if (tail <= 0) {
+            USND.knock(0);
+            return;
+        } // мох ест звук: ни хвоста, ни волны, ни ответа (канон)
         UND.knocks.push(UND.t);
         if (UND.knocks.length > 6)
             UND.knocks.shift();
-        USND.knock(UND.P.echo ? UND.P.echo(UND.P.area(S.x - CX, (S.y - CY) * terrain_js_2.ZS)) : 1); // ствол Кольской отвечает долго
+        USND.knock(tail); // ствол Кольской отвечает долго
         if (!UND.answerAt && Math.random() < 0.18)
             UND.answerAt = UND.t + 2 + Math.random() * 1.5;
     }
@@ -81762,6 +82706,53 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         USND.sign();
         USND.hermo();
     }
+    // ход мха на шаге (канон «Шаг по стуку сердца»): удар раз в секунду — тук-тук; спешка — бумажка раз за спуск и темнота;
+    // стоишь — мох растёт и шуршит
+    function mossStep(dt, moved, X, Z, area) {
+        const ev = under6_js_1.heartStep(UND.heart, dt, { here: true, x: X, z: Z, dry: area === 'dry' });
+        if (ev && UND.heart.k > 0.5)
+            USND.heart();
+        if (ev === 'line')
+            paperAfter({ name: '', look: under6_js_1.U6_TEXT.line });
+        if (under6_js_1.growStep(UND.grow, dt, { here: true, moving: moved, x: X, z: Z }) === 'grow')
+            USND.mossGrow();
+    }
+    function pithosStep(dt, moving) {
+        const T = targets.find(t => t.id === 'pithos');
+        if (!T)
+            return;
+        if (W.skyAt(S.phase).sun) {
+            mossNight = false;
+            mossLinger = 0;
+            return;
+        }
+        if (mossNight)
+            return;
+        const d = Math.hypot(T.X - (S.x - CX), T.Z - (S.y - CY) * terrain_js_2.ZS);
+        mossLinger = d < 60 && !moving ? mossLinger + dt : 0; // рядом — в два роста странника
+        if (mossLinger < 4)
+            return;
+        mossNight = true;
+        mossLinger = 0;
+        whisper(under6_js_1.U6_TEXT.whisper, true);
+        if (!pocket.mossHeard) {
+            pocket.mossHeard = true;
+            savePocket();
+            dropFocus();
+        }
+    }
+    function lieDown(T) {
+        S.lying = { t: 0, x: S.x, y: S.y, tx: S.x + (T.X - (S.x - CX)) * 0.55, ty: S.y + (T.Z - (S.y - CY) * terrain_js_2.ZS) * 0.55 / terrain_js_2.ZS };
+        openText({ name: under6_js_1.U6_TEXT.lie.title, look: under6_js_1.U6_TEXT.lie.text });
+        dropFocus();
+    }
+    function sleepDown() {
+        if (!S.lying || lid.v > 0 || lid.under)
+            return;
+        closeLook();
+        dropFocus();
+        lid = { v: lid.v, to: 1, sp: 1 / 1.6, say: null, go: null, under: { key: 'u6', from: 'west' } }; // «Глаза закрываются сами.» — не показывается (канон)
+    }
     // убежище на шаге: отбой, гермодверь, второе дно у устья, канарейка и шахтёр, перо Писца, крепь
     function shelterStep(dt, moved, X, Z, area) {
         const ev = under4_js_1.offStep(UND.off, dt, { inCut: under4_js_1.offInCut(X, Z), signed: pocket.signed, roll: UND.offRoll });
@@ -81914,7 +82905,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 USND.trainStop();
             else if (ev === 'ticket') {
                 paperAfter({ name: '', look: under_js_1.U5_TEXT.pass });
-                const m = new mesh_js_17.Mesh();
+                const m = new mesh_js_18.Mesh();
                 under_js_1.buildTicket(m);
                 R.setModel('ticket', m.out(), { dynamic: true });
             }
@@ -81928,6 +82919,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             cataStep(dt, moved, X, Z, area);
         else if (UND.key === 'u4')
             shelterStep(dt, moved, X, Z, area);
+        else if (UND.key === 'u6')
+            mossStep(dt, moved, X, Z, area);
         if (UND.upper) {
             UND.upper.t -= dt;
             if (UND.upper.t <= 0)
@@ -81952,7 +82945,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         }
         if (UND.t >= UND.drip) {
             UND.drip = UND.t + 7 + Math.random() * 14;
-            USND.drip();
+            if (!UND.P.drip || UND.P.drip(area))
+                USND.drip();
         }
         if (UND.t >= UND.whisperAt && !UND.ride && UND.train.pass <= 0 && !UND.frost) {
             const lines = P.whispers(area); // в криосклепе и у труб — тишина
@@ -81968,6 +82962,15 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         const w = Math.ceil(dw / pix), h = Math.ceil(dh / pix), cv = $('p3c');
         cv.style.width = (w * pix / dpr) + 'px';
         cv.style.height = (h * pix / dpr) + 'px';
+        {
+            const dc = $('p3dream');
+            if (dc) {
+                dc.width = w;
+                dc.height = h;
+                dc.style.width = cv.style.width;
+                dc.style.height = cv.style.height;
+            }
+        } // слой сна — в тех же точках кадра
         if (R)
             R.resize(w, h);
     }
@@ -82163,6 +83166,12 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             loadScene(go).catch(fail);
             return;
         }
+        if (lid.under && lid.v >= 1) {
+            const u = lid.under;
+            lid = { v: 1, to: 0, sp: 1 / 1.8, say: null, go: null };
+            loadUnder(u.key, false, u.from).catch(fail);
+            return;
+        } // уснул — ход мха
         if (lid.say && lid.to === 0 && lid.v < 0.4) {
             openText({ name: '', look: lid.say });
             lid.say = null;
@@ -82195,7 +83204,26 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             if (!UND)
                 return;
         }
-        else if (pocket.shadow && W.skyAt(S.phase).sun) {
+        else {
+            pithosStep(dt, Math.hypot(f, s) > 0.01 || Math.hypot(S.vx, S.vz) > 3);
+            if (S.lying) {
+                if (Math.hypot(f, s) > 0.01 && !lid.under) {
+                    S.lying = null;
+                    dropFocus();
+                }
+                else {
+                    S.lying.t = Math.min(1, S.lying.t + dt / 1.2);
+                    const k = S.lying.t * S.lying.t * (3 - 2 * S.lying.t);
+                    S.x = S.lying.x + (S.lying.tx - S.lying.x) * k;
+                    S.y = S.lying.y + (S.lying.ty - S.lying.y) * k;
+                    f = 0;
+                    s = 0;
+                    S.vx = 0;
+                    S.vz = 0;
+                }
+            }
+        }
+        if (pocket.shadow && W.skyAt(S.phase).sun) {
             pocket.shadow = false;
             savePocket();
         } // тень цветка держится до первого дневного света (канон)
@@ -82215,7 +83243,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             f /= l;
             s /= l;
         }
-        const top = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? RUN : WALK;
+        const top = ((keys.has('ShiftLeft') || keys.has('ShiftRight')) ? RUN : WALK) * (UND && UND.P.pace ? UND.P.pace() : 1);
         const sn = Math.sin(S.yaw), cs = Math.cos(S.yaw);
         const wantX = (-sn * f - cs * s) * top, wantZ = (cs * f - sn * s) * top;
         const going = l > 0.01, rate = (going ? 3.6 : 5.5) * dt;
@@ -82290,7 +83318,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             }
             S.bob += sp * dt * 0.115;
         }
-        const want = footY(S.x, S.y) + (S.seated ? EYE_SIT : EYE);
+        const want = footY(S.x, S.y) + (S.lying ? EYE_LIE + (EYE - EYE_LIE) * (1 - S.lying.t) : S.seated ? EYE_SIT : EYE);
         S.camY += (want - S.camY) * (1 - Math.exp(-dt / (S.seated ? 0.085 : 0.16)));
         // W стоит как стоит (вполоборота к огню); за идущим поворачивает только голову — немного и не сразу.
         // Занят он по своему ритму (life.js wMode): каскад, нож на пальце, у огня; от того, рядом ли странник, это не зависит
@@ -82696,10 +83724,11 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         // поезд за спиной гонит по стенам окна
         let darkF = null;
         if (UND) {
-            const draft = UND.greeted ? 0 : UND.train.pass > 0 ? 1 : 0.35 * (0.5 + 0.5 * Math.sin(UND.t * 1.7));
+            const draft = UND.P.draft ? UND.P.draft() : UND.greeted ? 0 : UND.train.pass > 0 ? 1 : 0.35 * (0.5 + 0.5 * Math.sin(UND.t * 1.7));
             const em = under_js_1.emberLight(UND.emberT, UND.greetAt >= 0 ? under_js_1.flareAt(UND.t - UND.greetAt) : 0, draft);
             // криосклеп: тёплых пятен ноль — огонёк становится пеплом, свет холодный и меньше (канон)
-            const ash = UND.key === 'u7' && UND.P.area(S.x - CX, (S.y - CY) * terrain_js_2.ZS) === 'wd', er = em.r * (ash ? 0.75 : 1);
+            const ash = UND.key === 'u7' && UND.P.area(S.x - CX, (S.y - CY) * terrain_js_2.ZS) === 'wd', mossK = UND.key === 'u6' ? UND.heart.k : 0;
+            const mX = S.x - CX, er = mossK ? Math.max(under6_js_1.emberCircle(em.r, mossK, UND.heart.dark), under6_js_1.mossDry(mX) > 0 ? under6_js_1.dryReach(mX) : 0) : em.r * (ash ? 0.75 : 1); // в ходе мха уголёк почти не нужен: видно то, что светит; у норы — сухой мох светится сам
             // уголёк в руке светит вперёд, но не сквозь стену: у стены огонёк ближе к глазу (иначе стена светится с той стороны, а эта — чёрная)
             let reach = 12;
             {
@@ -82712,7 +83741,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             }
             const at = (rc) => { const nr = Math.min(1, rc / 8); return [0, 1, 2].map(i => eye[i] + right[i] * 5.5 * nr - up[i] * 6.5 * Math.max(0.2, nr) + fwd[i] * rc); };
             const hand = at(reach), handM = at(Math.max(4, reach)); // свет у самой стены — к глазу; огонёк в руке — не у лица
-            Object.assign(UND.ember, { X: hand[0], Y: hand[1] + 2, Z: hand[2], r: er, k: em.k / 1.25 * (ash ? 0.8 : 1) });
+            Object.assign(UND.ember, { X: hand[0], Y: hand[1] + 2, Z: hand[2], r: er, k: em.k / 1.25 * (ash ? 0.8 : 1) * (mossK ? under6_js_1.emberBoost(UND.heart.pulse, mossK) : 1) });
             lights = [UND.ember, ...(UND.stove ? [UND.stove] : []), ...UND.fire, ...(UND.upper ? [UND.upper.light] : []), ...under_js_1.trainLights(UND.train.pass).map(o => ({ ...o, breath: 0, flicker: 0, ph: 0, indoor: true }))];
             emberMesh.clear();
             emberMesh.push().move(handM[0], handM[1], handM[2]).scale(0.42);
@@ -82758,6 +83787,11 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 diggerMesh.clear();
                 under2_js_1.buildDiggers(diggerMesh, under2_js_1.diggerLights(UND.t));
                 R.setModel('diggers', diggerMesh.out(), { dynamic: true });
+            }
+            if (UND.key === 'u6') {
+                puffMesh.clear();
+                under6_js_1.buildMossLife(puffMesh, UND.heart, UND.grow, tk, S.x - CX, (S.y - CY) * terrain_js_2.ZS);
+                R.setModel('mosslife', puffMesh.out(), { dynamic: true });
             }
             if (UND.key === 'u7') {
                 dutyMesh.clear();
@@ -82810,6 +83844,17 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         };
         R.frame(F);
         lastF = F;
+        // сон в ходе мха (канон прежней игры, слово автора 23.11): веки по бокам, пятна, соты в такт сердцу, тоннель, гиперкубы; у норы сходит
+        {
+            const dc = $('p3dream'), on = !!(UND && UND.key === 'u6');
+            if (dc && (on || dreamShown)) {
+                const g = dc.getContext('2d');
+                g.clearRect(0, 0, dc.width, dc.height);
+                if (on)
+                    mindfx_js_1.drawMossDream(g, dc.width, dc.height, tk, under6_js_1.dreamP(S.x - CX), UND.heart.k, UND.heart.pulse, CALM);
+                dreamShown = on;
+            }
+        }
     }
     // ═══ ИГРА В ОБЪЁМЕ — что знает мир (оболочке: shell.js) ═══
     // перенос: к месту по id или в точку { x, y } (ступни); мир собирается заново вокруг. quiet — без пробуждения
@@ -82921,8 +83966,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             function (noise_js_1_1) {
                 noise_js_1 = noise_js_1_1;
             },
-            function (mesh_js_17_1) {
-                mesh_js_17 = mesh_js_17_1;
+            function (mesh_js_18_1) {
+                mesh_js_18 = mesh_js_18_1;
             },
             function (models_js_11_1) {
                 models_js_11 = models_js_11_1;
@@ -83008,6 +84053,12 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             function (under4_js_1_1) {
                 under4_js_1 = under4_js_1_1;
             },
+            function (under6_js_1_1) {
+                under6_js_1 = under6_js_1_1;
+            },
+            function (mindfx_js_1_1) {
+                mindfx_js_1 = mindfx_js_1_1;
+            },
             function (USND_1) {
                 USND = USND_1;
             }
@@ -83035,17 +84086,17 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             SEAM_Q = (() => { const m = /^(unravel|under|turn|assemble):([\d.]+)$/.exec(Q.get('seam') || ''); return m ? { stage: m[1], k: +m[2] } : null; })(); // ?seam=under:0.7 — такт шва на снимке
             // изнанка (under.js): пока странник внизу — UND; карман (билет «до колодца. туда.») помнится в браузере
             UND = null;
-            UNDER_Q = ['u5', 'u7', 'u2', 'u4'].includes(Q.get('under')) ? Q.get('under') : null; // ?under=u5 | u7 | u2 | u4 — сразу вниз (для снимков и проверок)
+            UNDER_Q = ['u5', 'u7', 'u2', 'u4', 'u6'].includes(Q.get('under')) ? Q.get('under') : null; // ?under=u5 | u7 | u2 | u4 | u6 — сразу вниз (для снимков и проверок)
             UNDER_FROM = Q.get('from') === 'east' ? 'east' : 'west'; // ?from=east — в катакомбы со стороны собора
             UND_KEY = 'ardet3d_under';
             // карман изнанки (помнится в браузере): билет метро; опись криосклепа (строки инея), что Дежурный уже назвал, визиты к окошку
             // саркофага; тень цветка (до первого дневного света); знает ли схрон; копии машинистки; спуски в катакомбы (свежие теги)
-            POCKET0 = { ticket: false, kept: [], met: [], wd: 0, shadow: false, cache: false, copies: 0, u2: 0, signed: false }; // signed — расписался в журнале учений (навсегда)
+            POCKET0 = { ticket: false, kept: [], met: [], wd: 0, shadow: false, cache: false, copies: 0, u2: 0, signed: false, mossHeard: false }; // mossHeard — пифос шепнул ночью (навсегда: «☾ лечь»)   // signed — расписался в журнале учений (навсегда)
             pocket = (() => {
                 try {
                     const d = JSON.parse(localStorage.getItem(UND_KEY) || '{}');
                     return { ticket: !!d.ticket, kept: Array.isArray(d.kept) ? d.kept : [], met: Array.isArray(d.met) ? d.met : [], wd: +d.wd || 0,
-                        shadow: !!d.shadow, cache: !!d.cache, copies: +d.copies || 0, u2: +d.u2 || 0, signed: !!d.signed };
+                        shadow: !!d.shadow, cache: !!d.cache, copies: +d.copies || 0, u2: +d.u2 || 0, signed: !!d.signed, mossHeard: !!d.mossHeard };
                 }
                 catch (e) {
                     return { ...POCKET0, kept: [], met: [] };
@@ -83061,7 +84112,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 colonnade: { under: 'u2', from: 'west', useLabel: '→ вглубь', scene: under2_js_1.U2_TEXT.west },
                 // убежище U4: спуск в подвал завода; задняя дверь вагона 89 6 — заперта с той стороны, пока убежище не признало проверяющим (канон)
                 factory_cellar: { under: 'u4', from: 'west', useLabel: '↓ в подвал', scene: under4_js_1.U4_TEXT.west },
-                carriage_89: { under: 'u4', from: 'east', useLabel: '↓ задняя дверь', scene: under4_js_1.U4_TEXT.east, locked: () => !pocket.signed, sceneLocked: under4_js_1.U4_TEXT.locked } };
+                carriage_89: { under: 'u4', from: 'east', useLabel: '↓ задняя дверь', scene: under4_js_1.U4_TEXT.east, locked: () => !pocket.signed, sceneLocked: under4_js_1.U4_TEXT.locked },
+                // ход мха U6 с восточного конца: нора у подножия огня (канон: «✦ ИСПОЛЬЗОВАТЬ» — сцена «НОРА», потом вниз)
+                burrow: { under: 'u6', from: 'east', useLabel: '✦ использовать', scene: under6_js_1.U6_TEXT.burrow } };
             // чёрный собор (у западной тропы света и сада) — второй вход в катакомбы: «✝ в крипту»; его номер даёт мир
             {
                 const cath = W.locations.find(l => l.upKey === 'cathedral');
@@ -83072,7 +84125,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             }
             DARK_SKY = { dir: [0, 1, 0], sun: 0, amb: 0, night: true, moon: 0, day: 0, haze: 0, fogLum: 0, fogD: 900, stars: 0, disc: 2, name: 'изнанка', time: 'ночь' }; // внизу мира сверху нет
             lid = { v: 0, to: 0, sp: 1, say: null }; // веки по воле мира (поезд забрал): 1 — закрыты
-            emberMesh = new mesh_js_17.Mesh();
+            emberMesh = new mesh_js_18.Mesh();
             whisperTimer = 0;
             // сайт (build.js --ardet3d → ardet3d-site.html: window.ARDET_SITE): кнопок пробы у гостя нет — они по ?dev, как отладка у игры;
             // строка записок есть только в листе автора (ARDET_LIAISON) — на сайте проводов площадки нет, подпись клавиш о ней молчит
@@ -83159,14 +84212,18 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             POT_STILL = 150, POT_RISE = 1 / 90, POT_FALL = 1 / 40, POT_SEAM = 0.5, POT_R = 100;
             potFakes = [], potReveal = new Map(), potStill = 0;
             revealBuf = new Float32Array(16);
-            figMesh = new mesh_js_17.Mesh();
+            figMesh = new mesh_js_18.Mesh();
             // пол под ногами: у места, вставшего формой со своим полом (чаша кратера, ступени крипты, дно русла), — пол формы;
             // иначе — земля. Вещи по-прежнему ставятся на землю (groundY): пол — только для идущего
             floors = [];
             // ── ИЗНАНКА (under.js — U5 метро, under7.js — U7 холодная жила): сцена-подземелье. Земли, неба и погоды нет; свет — уголёк
             // у руки; начало осей — у входа наверху: на карте мира странник там, где спустился (канон) ──
-            PLACES = { u5: under_js_1.PLACE_U5, u7: under7_js_1.PLACE_U7, u2: under2_js_1.PLACE_U2, u4: under4_js_1.PLACE_U4 };
-            dutyMesh = new mesh_js_17.Mesh(), puffMesh = new mesh_js_17.Mesh(), meterMesh = new mesh_js_17.Mesh(), winMesh = new mesh_js_17.Mesh(), cacheMesh = new mesh_js_17.Mesh(), typistMesh = new mesh_js_17.Mesh(), bloomMesh = new mesh_js_17.Mesh(), diggerMesh = new mesh_js_17.Mesh();
+            PLACES = { u5: under_js_1.PLACE_U5, u7: under7_js_1.PLACE_U7, u2: under2_js_1.PLACE_U2, u4: under4_js_1.PLACE_U4, u6: under6_js_1.PLACE_U6 };
+            dutyMesh = new mesh_js_18.Mesh(), puffMesh = new mesh_js_18.Mesh(), meterMesh = new mesh_js_18.Mesh(), winMesh = new mesh_js_18.Mesh(), cacheMesh = new mesh_js_18.Mesh(), typistMesh = new mesh_js_18.Mesh(), bloomMesh = new mesh_js_18.Mesh(), diggerMesh = new mesh_js_18.Mesh();
+            // пифос (канон: вход — пасхалка, не кнопка): ночью, если задержаться у пифоса дольше, чем нужно, чтобы пройти мимо, он шепчет
+            // «...я мягче, чем числюсь...» — раз за ночь; после шёпота навсегда «☾ лечь»; лёжа — «☾ уснуть»: веки сходятся — ход мха
+            mossLinger = 0, mossNight = false;
+            EYE_LIE = 5; // глаз лежащего на дне пифоса
             // ── кадр подстраивается под окно: точка кадра — целое число точек экрана, растр не мнётся ──
             pix = 3;
             // ── ход: вязкий, как в игре (разгон и остановка не сразу), в гору медленнее ──
@@ -83211,6 +84268,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     }
                     else if (u === 'sign')
                         signJournal();
+                    else if (u === 'lie')
+                        lieDown(f);
+                    else if (u === 'sleep')
+                        sleepDown();
                     else if (u === 'up')
                         goUp(f.side && UND && UND.P.entrances ? UND.P.entrances[f.side] : null);
                     else if (u === 'herb')
@@ -83236,8 +84297,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 fine() { S.fine = !S.fine; resize(); caption(); },
                 gale() { S.gale = (S.gale + 1) % GALES.length; caption(); },
             };
-            lightBuf = new Float32Array(32), lightK = new Float32Array(8), EMPTY = new mesh_js_17.Mesh().out();
+            lightBuf = new Float32Array(32), lightK = new Float32Array(8), EMPTY = new mesh_js_18.Mesh().out();
             dustBuf = null;
+            dreamShown = false;
+            mindfx_js_1.setDreamPalette({ MP: [138, 141, 143] }); // в объёме зелёного нет: бледный мох сна — пеплом
             HOOKS = {
                 W,
                 ready: () => worldUp && !S.busy,

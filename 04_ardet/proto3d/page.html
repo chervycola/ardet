@@ -9,6 +9,7 @@
 html, body { height: 100%; background: var(--night); color: var(--bone); overflow: hidden; }
 #p3 { position: fixed; inset: 0; overflow: hidden; background: var(--night); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #p3c { position: absolute; left: 0; top: 0; display: block; image-rendering: crisp-edges; image-rendering: pixelated; touch-action: none; cursor: crosshair; outline: none; }
+#p3dream { position: absolute; left: 0; top: 0; display: block; image-rendering: crisp-edges; image-rendering: pixelated; pointer-events: none; }   /* сон в ходе мха: веки и видения поверх кадра */
 #p3 .lab { font: 500 11px/1.35 var(--ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--bone); }
 #p3load { position: absolute; left: 0; right: 0; top: 46%; text-align: center; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 #p3cap { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); background: rgba(13, 11, 10, 0.78); padding: 5px 8px; opacity: 0; transition: opacity 0.5s; pointer-events: none; max-width: 60%; }
@@ -81,6 +82,7 @@ body:has(#liaison.on) #p3foot { bottom: calc(108px + env(safe-area-inset-bottom,
 </style>
 <div id="p3">
   <canvas id="p3c" tabindex="0" aria-label="Вид от первого лица: мир игры в объёме"></canvas>
+  <canvas id="p3dream" aria-hidden="true"></canvas>
   <div id="p3load" class="lab">собираю мир игры — несколько секунд</div>
   <div id="p3cap" class="lab"></div>
   <div id="p3bar">

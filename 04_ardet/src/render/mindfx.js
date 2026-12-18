@@ -16,7 +16,9 @@
 // Краски — свои: кость, пепел, бледный мох, редкая киноварь; неона нет, вспышек нет: всё
 // медленное, яркость — доли. «Меньше движения» — те же формы, почти неподвижные и тише.
 // ═══════════════════════════════════════
-const BO = [217, 207, 184], AS = [138, 141, 143], MP = [157, 176, 138], KV = [194, 59, 43];
+// палитра сна; игра в объёме печатает без зелёного — там бледный мох идёт пеплом (setDreamPalette)
+const PAL = { BO: [217, 207, 184], AS: [138, 141, 143], MP: [157, 176, 138], KV: [194, 59, 43] };
+export function setDreamPalette(p) { Object.assign(PAL, p); }
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
 function hh(a, b, s) {
   let h = (a * 374761393 + b * 668265263 + s * 2246822519) | 0;
@@ -68,14 +70,14 @@ export function specksAt(t, vw, vh, n = 46, reduced = false) {
     const w = (0.0006 + hh(i, 3, 51) * 0.0012) * (i & 1 ? 1 : -1) * sp;
     const a = a0 + t * w, r = r0 * (1 + 0.06 * Math.sin(t * 0.004 * sp + i));
     const life = 0.5 + 0.5 * Math.sin(t * (0.01 + hh(i, 4, 51) * 0.02) * sp + i * 1.7);
-    out.push({ x: Math.round(cx + Math.cos(a) * r * 1.4), y: Math.round(cy + Math.sin(a) * r * 0.8), a: life * life, c: i % 13 === 5 ? KV : i % 3 ? BO : MP, s: hh(i, 5, 51) < 0.2 ? 2 : 1 });
+    out.push({ x: Math.round(cx + Math.cos(a) * r * 1.4), y: Math.round(cy + Math.sin(a) * r * 0.8), a: life * life, c: i % 13 === 5 ? PAL.KV : i % 3 ? PAL.BO : PAL.MP, s: hh(i, 5, 51) < 0.2 ? 2 : 1 });
   }
   return out;
 }
 function drawSpecks(g, t, vw, vh, w, reduced) {
   if (w < 0.01) return;
   for (const s of specksAt(t, vw, vh, 46, reduced)) {
-    g.fillStyle = rgba(s.c, s.a * w * (s.c === KV ? 0.35 : 0.55));
+    g.fillStyle = rgba(s.c, s.a * w * (s.c === PAL.KV ? 0.35 : 0.55));
     g.fillRect(s.x, s.y, s.s, s.s);
   }
 }
@@ -88,7 +90,7 @@ function drawClouds(g, t, vw, vh, w, reduced) {
     const y = vh * (0.3 + 0.4 * hh(i, 7, 53)) + Math.cos(t * 0.0017 * sp + i) * vh * 0.1;
     const R = Math.min(vw, vh) * (0.25 + 0.15 * hh(i, 8, 53));
     const gr = g.createRadialGradient(x, y, 0, x, y, R);
-    const c = i === 2 ? AS : i === 3 ? BO : MP;
+    const c = i === 2 ? PAL.AS : i === 3 ? PAL.BO : PAL.MP;
     gr.addColorStop(0, rgba(c, 0.07 * w)); gr.addColorStop(1, rgba(c, 0));
     g.fillStyle = gr; g.fillRect(x - R, y - R, R * 2, R * 2);
   }
@@ -103,7 +105,7 @@ function drawLattice(g, t, vw, vh, w, pulse, reduced) {
     const k = 1 + (0.03 + 0.05 * pulse) * Math.sin(r / 26 - t * 0.03 * sp);
     return [cx + dx * k, cy + dy * k];
   };
-  g.strokeStyle = rgba(BO, 0.13 * w); g.lineWidth = 1;
+  g.strokeStyle = rgba(PAL.BO, 0.13 * w); g.lineWidth = 1;
   g.beginPath();
   const ox = (t * 0.05 * sp) % (S * 3);
   for (let row = -1; row * h < vh + h; row++) {
@@ -127,12 +129,12 @@ function drawTunnel(g, t, vw, vh, w, reduced) {
   for (let i = 0; i < 9; i++) {                         // кольца: от точки схода — наружу (идёшь вглубь)
     const f = (i + ph) / 9, r = M * f * f;
     if (r < 3) continue;
-    g.strokeStyle = rgba(i & 1 ? AS : BO, 0.16 * w * Math.sin(Math.PI * f));
+    g.strokeStyle = rgba(i & 1 ? PAL.AS : PAL.BO, 0.16 * w * Math.sin(Math.PI * f));
     g.beginPath(); g.ellipse ? g.ellipse(cx, cy, r, r * 0.62, 0, 0, Math.PI * 2) : g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
   }
   const rot = t * 0.006 * sp;
   for (let arm = 0; arm < 5; arm++) {                   // рукава спирали — логарифмической
-    g.strokeStyle = rgba(arm === 2 ? KV : MP, (arm === 2 ? 0.08 : 0.12) * w);
+    g.strokeStyle = rgba(arm === 2 ? PAL.KV : PAL.MP, (arm === 2 ? 0.08 : 0.12) * w);
     g.beginPath();
     for (let s = 0; s <= 40; s++) {
       const a = rot + arm * Math.PI * 2 / 5 + s * 0.16, r = 4 * Math.exp(s * 0.11);
@@ -164,7 +166,7 @@ function drawCube(g, P, alpha, inner) {
   for (const [i, j] of TESS_E) {
     const ww = (P[i][2] + P[j][2]) / 2;                 // ближнее в четвёртом — ярче
     const inn = inner && TESS_V[i][3] < 0 && TESS_V[j][3] < 0;
-    g.strokeStyle = rgba(inn ? KV : BO, alpha * (inn ? 0.6 : 0.55 + 0.45 * (ww + 1.5) / 3));
+    g.strokeStyle = rgba(inn ? PAL.KV : PAL.BO, alpha * (inn ? 0.6 : 0.55 + 0.45 * (ww + 1.5) / 3));
     g.beginPath(); g.moveTo(Math.round(P[i][0]) + 0.5, Math.round(P[i][1]) + 0.5); g.lineTo(Math.round(P[j][0]) + 0.5, Math.round(P[j][1]) + 0.5); g.stroke();
   }
 }

@@ -618,7 +618,7 @@ void main() {
   vec2 qq = uMode == 0 ? vec2(p) : q.xy;                                            // узор: у экрана (режим 0) или на сфере взгляда
   float th = nz(qq);
   // носитель: порог — смесь узоров по весам; все нули — гравюра как есть
-  float ws = mA.x + mA.y + mA.z + mA.w + mB.x + mB.y;
+  float ws = mA.x + mA.y + mA.z + mA.w + mB.x + mB.y + mB.w;
   if (ws > 0.001) {
     float t = th * max(0.0, 1.0 - ws);
     if (mA.x > 0.0) t += mA.x * abs(2.0 * fract((qq.x + qq.y) / 3.0) - 1.0);                                   // штрих резца: косой, шаг три точки
@@ -631,6 +631,7 @@ void main() {
       float bu = floor(hash(vec2(cb) + 0.7) * 3.0), bv = floor(hash(vec2(cb) + 5.3) * 3.0);
       t += mB.x * (hash(vec2(cb) + 2.2) < 0.45 ? th : bu + bv < 0.5 ? 0.5 : 0.5 + 0.35 * cos(3.14159265 * bu * f.x) * cos(3.14159265 * bv * f.y)); }  // блоки сжатия: в части клеток — своя волна
     if (mB.y > 0.0) t += mB.y * nz(qq + vec2(uTick * 0.02, 7.0 * sin(uTick * 0.0021)));                         // растр плывёт
+    if (mB.w > 0.0) t += mB.w * nz(vec2(floor((qq.x + 0.35 * qq.y) / 6.0), floor(qq.y / 2.0)) + 61.0);              // уголь: мазок наискось, шесть точек на две
     th = t;
   }
   if (uSeam.x > 0.001 && !back) th = mix(th, nz(qq + vec2(uSeam.w * 2.5, 31.0)), 0.6 * uSeam.x);              // кадр распускается — узор носителя ползёт

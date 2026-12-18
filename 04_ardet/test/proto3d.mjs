@@ -49,6 +49,8 @@ const UN = await import('../proto3d/under.js');               // изнанка 
 const U7M = await import('../proto3d/under7.js');             // изнанка в объёме: холодная жила U7 (слово автора 17.12: «Этап 3 холод»)
 const U2M = await import('../proto3d/under2.js');             // изнанка в объёме: катакомбы U2 и подполье (слово автора 17.12: «Этап 4 подполье»)
 const U4M = await import('../proto3d/under4.js');             // изнанка в объёме: убежище U4 и дно (слово автора 17.12: «Этап 5 дно»)
+const U6M = await import('../proto3d/under6.js');             // изнанка в объёме: ход мха U6 (слово автора 17.12: «далее 6 этап»)
+const GMIND = await import('../src/render/mindfx.js');        // сон в ходе мха прежней игры
 const GUT = await import('../src/content/underside.js');       // осмотры изнанки прежней игры
 const GUA = await import('../src/world/useActions.js');        // сцены спусков прежней игры
 const GUS = await import('../src/world/underside.js');         // слова изнанки прежней игры: иней, Дежурный, криосклеп
@@ -1007,7 +1009,7 @@ test('места городка формами, этап 1б: дальний к�
   const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js'), pg = read('../proto3d/page.html');
   eq((rn.match(/if \(inHole\(vW\.xz\)\) discard;/g) || []).length, 2, 'проём в земле и в её тени:'); ok(/terrainD: program\(gl, TERRAIN_VS, TERRAIN_DEPTH_FS\)/.test(rn) && /const hOn = R\.holesOn !== false;/.test(rn), 'тень земли без проёмов или проёмы при карточках');
   ok(/if \(code > 0\.02 && code < 0\.1\) \{/.test(rn) && C.GROUND === 0.05, 'грань-земля не красится как земля');
-  ok(/function footY\(x, y\) \{\s*if \(UND\) \{ const v = UND\.P\.floor\(x - CX, \(y - CY\) \* ZS\);[^\n]*\n\s*if \(!S\.vol\) return groundY\(x, y\);/.test(mn) && /const h0 = footY\(S\.x, S\.y\);/.test(mn) && /const want = footY\(S\.x, S\.y\) \+ \(S\.seated \? EYE_SIT : EYE\);/.test(mn), 'пол формы не под ногами');
+  ok(/function footY\(x, y\) \{\s*if \(UND\) \{ const v = UND\.P\.floor\(x - CX, \(y - CY\) \* ZS\);[^\n]*\n\s*if \(!S\.vol\) return groundY\(x, y\);/.test(mn) && /const h0 = footY\(S\.x, S\.y\);/.test(mn) && /const want = footY\(S\.x, S\.y\) \+ \((?:S\.lying \? [^:]+: )?S\.seated \? EYE_SIT : EYE\);/.test(mn), 'пол формы не под ногами');
   ok(/R\.setHoles\(holes\);/.test(mn) && /const isForm = T => T\.kind === 'место' && FORM_IDS\.has\(T\.id\);/.test(mn) && /flat = near\.filter\(T => T\.flat && !isForm\(T\)\)/.test(mn), 'проёмы не идут в кадр или лежачее кладётся рисунком под форму');
   ok(/tour\(\) \{[^}]*loadScene\('at:' \+ TOUR\[\(i \+ 1\) % TOUR\.length\]\)/.test(mn) && /e\.code === 'Digit8'\) ACT\.tour\(\)/.test(mn) && /id="p3bTour"[^>]*>обход</.test(pg), 'обхода нет');
   const tour = JSON.parse(mn.match(/const TOUR = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
@@ -1587,7 +1589,7 @@ test('холод: формы — тёплое только в каптёрке; 
 
 test('холод в листе: «❄ морозилка» у подсобки парка — сцена, потом вниз; жила — второе место движка; пар идёт со взглядом; иней на стекле кадра — иглами; имена ввоза не повторяются', () => {
   const mn = read('../proto3d/main.js'), rd = read('../proto3d/render.js'), pg = read('../proto3d/page.html');
-  ok(/park_freezer: \{ under: 'u7', useLabel: '❄ морозилка', scene: U7_TEXT\.freezer \}/.test(mn) && /const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7(, u2: PLACE_U2)?(, u4: PLACE_U4)? \};/.test(mn), 'морозилка не ведёт вниз');
+  ok(/park_freezer: \{ under: 'u7', useLabel: '❄ морозилка', scene: U7_TEXT\.freezer \}/.test(mn) && /const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7(, u2: PLACE_U2)?(, u4: PLACE_U4)?(, u6: PLACE_U6)? \};/.test(mn), 'морозилка не ведёт вниз');
   eq(U7M.U7_TEXT.freezer.title, 'МОРОЗИЛКА', 'сцена у морозилки:');
   ok(/\} else if \(UND\.key === 'u7'\) coldStep\(dt, moved, X, Z, area\);/.test(mn), 'холод не шагает');
   ok(/UND\.puffs\.push\(\{ t: 0, breath: true, s: 0\.6 \+ 0\.4 \* cold \}\);/.test(mn) && /p\.breath \? breathPuffAt\(S\.x - CX, S\.camY, \(S\.y - CY\) \* ZS, S\.yaw, a\)/.test(mn), 'пар не идёт со взглядом');
@@ -1596,7 +1598,7 @@ test('холод в листе: «❄ морозилка» у подсобки �
   ok(/frost: UND \? UND\.frostScreen : 0/.test(mn), 'кадр не знает инея');
   ok(/#p3whisper\.frost \{[^}]*text-shadow: 0 0 1px/.test(pg), 'строка инея без тушевой каймы');
   // имена ввоза и верхнего уровня не повторяются: сборка tsc дубль не ловит и молча берёт чужое (так пропадал пар)
-  for (const f of ['main.js', 'under.js', 'under7.js', 'under2.js', 'under4.js', 'seam.js', 'shell.js', 'render.js', 'undersound.js']) {
+  for (const f of ['main.js', 'under.js', 'under7.js', 'under2.js', 'under4.js', 'under6.js', 'seam.js', 'shell.js', 'render.js', 'undersound.js']) {
     const src = read('../proto3d/' + f), names = [];
     for (const mm of src.matchAll(/^import\s+\{([^}]+)\}\s+from/gm)) for (const part of mm[1].split(',')) { const nm = part.trim().split(/\s+as\s+/).pop().trim(); if (nm) names.push(nm); }
     for (const mm of src.matchAll(/^import\s+\*\s+as\s+(\w+)/gm)) names.push(mm[1]);
@@ -1674,7 +1676,7 @@ test('подполье: формы — тепло только в типогра
 test('подполье в листе: колоннада — «→ вглубь», чёрный собор — «✝ в крипту»; ход о двух концах: выходишь там, куда поднялся, у лица постройки; гербарий, тень на вещь, схрон, машинистка в шаге', () => {
   const mn = read('../proto3d/main.js');
   ok(/colonnade: \{ under: 'u2', from: 'west', useLabel: '→ вглубь', scene: U2_TEXT\.west \}/.test(mn) && /const cath = W\.locations\.find\(l => l\.upKey === 'cathedral'\); if \(cath\) \{ PLACE_U2\.entrances\.east = cath\.id; DOWN\[cath\.id\] = \{ under: 'u2', from: 'east', useLabel: '✝ в крипту', scene: U2_TEXT\.east \}; \}/.test(mn), 'входов в катакомбы нет');
-  ok(/const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7, u2: PLACE_U2(, u4: PLACE_U4)? \};/.test(mn) && /goUnder\(f\.under, f\.from\)/.test(mn) && /loadUnder\(key, false, from\)/.test(mn), 'спуск не помнит сторону');
+  ok(/const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7, u2: PLACE_U2(, u4: PLACE_U4)?(, u6: PLACE_U6)? \};/.test(mn) && /goUnder\(f\.under, f\.from\)/.test(mn) && /loadUnder\(key, false, from\)/.test(mn), 'спуск не помнит сторону');
   ok(/else if \(u === 'up'\) goUp\(f\.side && UND && UND\.P\.entrances \? UND\.P\.entrances\[f\.side\] : null\);/.test(mn) && /loadScene\(upKey\(id\)\)\.then\(\(\) => faceTo\(id\)\)/.test(mn), 'выход не по концу хода');
   ok(/else if \(u === 'herb'\) herb\(\);/.test(mn) && /else if \(u === 'lay'\) layShadow\(f\);/.test(mn) && /pocket\.shadow && W\.skyAt\(S\.phase\)\.sun\) \{ pocket\.shadow = false; savePocket\(\); \}/.test(mn), 'гербария нет или тень не гаснет днём');
   ok(/else if \(UND\.key === 'u2'\) cataStep\(dt, moved, X, Z, area\);/.test(mn) && /if \(T\.greet\) \{ Object\.defineProperty\(o, 'use', \{ get: \(\) => \(UND && UND\.greetAt < 0 \? 'blow' : 'up'\) \}\);/.test(mn), 'катакомбы не шагают или у порога нельзя подуть');
@@ -1787,7 +1789,7 @@ test('дно в листе: подвал завода — «↓ в подвал�
   ok(/factory_cellar: \{ under: 'u4', from: 'west', useLabel: '↓ в подвал', scene: U4_TEXT\.west \}/.test(mn), 'подвал завода не ведёт вниз');
   ok(/carriage_89: \{ under: 'u4', from: 'east', useLabel: '↓ задняя дверь', scene: U4_TEXT\.east, locked: \(\) => !pocket\.signed, sceneLocked: U4_TEXT\.locked \}/.test(mn), 'задняя дверь вагона не заперта');
   ok(/else if \(u === 'down'\) \{ if \(f\.locked && f\.locked\(\)\) \{ openText\(\{ name: f\.sceneLocked\.title, look: f\.sceneLocked\.text \}\);/.test(mn), 'запертую дверь не проверяют');
-  ok(/const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7, u2: PLACE_U2, u4: PLACE_U4 \};/.test(mn) && /if \(key === 'u4'\) \{ U4_STATE\.signed = pocket\.signed; U4_STATE\.open = pocket\.signed; \}/.test(mn), 'дна нет в движке или гермодверь не помнит подписи');
+  ok(/const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7, u2: PLACE_U2, u4: PLACE_U4(, u6: PLACE_U6)? \};/.test(mn) && /if \(key === 'u4'\) \{ U4_STATE\.signed = pocket\.signed; U4_STATE\.open = pocket\.signed; \}/.test(mn), 'дна нет в движке или гермодверь не помнит подписи');
   ok(/U4_STATE\.open = UND\.door > 0\.9;/.test(mn), 'проём пускает раньше, чем отошло полотно');
   ok(/get: \(\) => \(UND && !pocket\.signed \? \(UND\.inCut \? 'sign' : null\)/.test(mn) && /const ic = offInCut\(X, Z\); if \(ic !== UND\.inCut\) \{ UND\.inCut = ic; if \(S\.focus && S\.focus\.id === 'u_cut_shelter'\) dropFocus\(\); \}/.test(mn), 'расписаться можно издали — не у столика');
   ok(/else if \(u === 'sign'\) signJournal\(\);/.test(mn) && /pocket\.signed = true; savePocket\(\); U4_STATE\.signed = true;/.test(mn) && /papers\.unshift\(\{ name: '', look: U4_TEXT\.drill \}\);/.test(mn), 'подпись не держится или бумажки нет');
@@ -1801,12 +1803,92 @@ test('дно в листе: подвал завода — «↓ в подвал�
   ok(/else if \(ev === 'say'\) \{ USND\.speakerVoice\(\); paperAfter\(/.test(mn) && /UND\.greeted = true; paperAfter\(/.test(mn) && /paperAfter\(\{ name: '', look: U5_TEXT\.pass \}\)/.test(mn), 'событие перебивает читаемую бумагу (отбой съедал второй абзац журнала)');
   ok(/if \(pocket\.signed\) buildSignature\(cacheMesh\);/.test(mn), 'подписи в журнале не видно');
   ok(/cyc = Math\.floor\(\(tk \* 0\.11 - Math\.PI \* 1\.5\) \/ \(Math\.PI \* 2\)\)/.test(mn) && /swing = st === 'work' \? Math\.sin\(tk \* 0\.11\)/.test(read('../proto3d/under4.js')), 'удар кайла не по взмаху');
-  ok(/signed: !!d\.signed \}/.test(mn) && /signed: false \};/.test(mn), 'подпись не в кармане');
+  ok(/signed: !!d\.signed[,}]/.test(mn) && /signed: false[,}]/.test(mn), 'подпись не в кармане');
   ok(/else if \(UND\.key === 'u4'\) shelterStep\(dt, moved, X, Z, area\);/.test(mn) && /if \(ev === 'hiss'\) USND\.speakerHiss\(OFF\.HISS\);/.test(mn), 'убежище не шагает');
   ok(/UND\.whisperUntil = UND\.t \+ text\.length \* 0\.07 \+ 3\.4;/.test(mn) && /buildScribe\(diggerMesh, UND\.t >= UND\.whisperUntil, tk\)/.test(mn), 'перо Писца не стоит во время шёпота');
-  ok(/USND\.knock\(UND\.P\.echo \? UND\.P\.echo\(UND\.P\.area\(/.test(mn) && /export function knock\(tail = 1\)/.test(us), 'стук без эха места');
+  ok(/const tail = UND\.P\.echo \? UND\.P\.echo\(UND\.P\.area\(/.test(mn) && /USND\.knock\(tail\);/.test(mn) && /if \(tail <= 0\) \{ USND\.knock\(0\); return; \}/.test(mn) && /export function knock\(tail = 1\)/.test(us), 'стук без эха места (или мох не ест стук)');
   for (const fn of ['speakerHiss', 'speakerVoice', 'sign', 'hermo', 'deep', 'canary', 'pickaxe', 'murmur', 'creak', 'pen']) ok(new RegExp('export function ' + fn + '\\(').test(us), 'нет звука ' + fn);
   ok(us.includes("kind === 'u4'"), 'у убежища нет своего гула');
+});
+
+// ── БЕЗДНА: ХОД МХА U6 (слово автора 17.12: «далее 6 этап»; 18.12: «адаптируй всё и делай след шаг»; канон — weave/UNDERGROUND.md «Ход мха») ──
+test('бездна: ход мха — извивы канона (mossY), вдвое шире; пол только в полосе хода, концы закрыты; сухой мох у норы с канонной точки; места, носитель «уголь»', () => {
+  const U = U6M.U6;
+  for (let X = 0; X <= U.LEN; X++) eq(Math.round(U6M.zc(X)), GUS.mossY(X + GUS.MOSS.x0) - GUS.MOSS.base, 'извив в ' + X + ':');
+  eq([U.LEN, U.DRY], [GUS.MOSS.x1 - GUS.MOSS.x0, GUS.MOSS.dry - GUS.MOSS.x0], 'длина и сухой мох — канон:');
+  for (const X of [10, 200, 450, 700, 880]) { const c = U6M.zw(X); ok(U6M.u6Floor(X, c) !== null && U6M.u6Floor(X, c + U.BAND - 0.5) !== null && U6M.u6Floor(X, c + U.BAND + 0.5) === null && U6M.u6Floor(X, c - U.HALF) === null, 'полоса хода в ' + X); }
+  eq([U6M.u6Floor(1, U6M.zw(1)), U6M.u6Floor(U.LEN - 1, U6M.zw(U.LEN - 1))], [null, null], 'концы хода не закрыты:');
+  for (let X = 3; X < U.LEN - 3; X += 1.5) { const d = Math.abs(U6M.fy(X + 1.5) - U6M.fy(X)) / 1.5; ok(d < 0.2, 'пол круче 0,2 в ' + X); }
+  eq([U6M.u6Area(30), U6M.u6Area(400), U6M.u6Area(790), U6M.u6Area(890)], ['west', 'moss', 'dry', 'dry'], 'места:');
+  eq([U6M.mossDry(770), U6M.mossDry(804), U6M.mossDry(840)], [0, 0.5, 1], 'сухость у норы:');
+  const P = U6M.PLACE_U6; eq([P.key, P.entrances.west, P.entrances.east, P.medium('moss'), P.whispers('moss'), P.echo('moss'), P.drip(), P.draft(), P.pace()], ['u6', 'pithos', 'burrow', 'charcoal', null, 0, false, 0, 0.85], 'место (шёпотов нет, мох ест звук, ни капели, ни сквозняка, шаг во мху 0,85):');
+  for (const s of [P.starts.west, P.starts.east]) ok(P.floor(s.x, s.z) !== null, 'старт не на полу');
+  ok(SM.MEDIA.charcoal && SM.mediumByName('charcoal').length === 8 && SM.mediumByName('charcoal')[SM.MEDIUM_KEYS.indexOf('smudge')] > 0.5 && SM.mediumByName('etching').length === 8, 'носителя «уголь» нет или носитель не из восьми чисел');
+  ok(/if \(mB\.w > 0\.0\) t \+= mB\.w \* nz\(/.test(read('../proto3d/render.js')), 'оттиск не знает мазка угля');
+});
+
+test('бездна: шаг по стуку сердца (канон moss.step) — удар раз в секунду; шаг 39 — две вспышки (у ног и на 16 вперёд); бег — бумажка раз за спуск и темнота до второго спокойного удара; стоя — без вспышки; у норы тёплые и стоя', () => {
+  eq([U6M.HEART.BEAT, U6M.HEART.STRIDE, U6M.HEART.GLOW, U6M.HEART.AHEAD], [GUS.HEART / 60, GUS.STRIDE, GUS.GLOW / 60, 16], 'числа канона:');
+  const walk = (sp, sec, H = U6M.heartInit(), dtf = 1 / 60, dry = false, x0 = 100) => { const ev = []; let x = x0, z = U6M.zw(x0);
+    for (let t = 0; t < sec; t += dtf) { if (sp) { const tz = U6M.zw(x + 1) - z, L = Math.hypot(1, tz); x += sp * dtf / L; z = U6M.zw(x); } const e = U6M.heartStep(H, dtf, { here: true, x, z, dry }); if (e) ev.push(e); } return { H, ev, x }; };
+  const w = walk(46 * 0.85, 5.05); eq([w.ev.length, w.ev.includes('line'), w.H.dark, w.H.glows.length], [5, false, false, 2], 'шагом:');
+  const slow = walk(46 * 0.85, 5.05, U6M.heartInit(), 0.11); ok(!slow.ev.includes('line'), 'шаг на 9 кадрах в секунду стал спешкой');
+  const r = walk(104 * 0.85, 3.05); eq([r.ev[0], r.ev.filter(e => e === 'line').length, r.H.dark], ['line', 1, true], 'бегом:');
+  r.H.t = 0; r.H.el = 0;                                                       // бег кончился на ударе; дальше шагом с того же места
+  const back = walk(46 * 0.85, 1.02, r.H, 1 / 60, false, r.H.bx); ok(back.H.dark, 'свет вернулся на первом спокойном ударе'); walk(46 * 0.85, 1.02, r.H, 1 / 60, false, back.x); ok(!r.H.dark, 'свет не вернулся на втором спокойном ударе');
+  const cont = walk(104 * 0.85, 3.05); const after = walk(46 * 0.85, 3.05, cont.H, 1 / 60, false, cont.x); ok(!after.H.dark && after.ev.filter(e => e === 'line').length === 0, 'после бега шагом с того же места свет не вернулся за три удара');
+  const st = walk(0, 3.05); eq([st.ev.length, st.H.glows.length], [3, 0], 'стоя:');
+  const dr = walk(0, 1.05, U6M.heartInit(), 1 / 60, true, 850); ok(dr.H.glows.length === 2 && dr.H.glows.every(g => g.warm) && dr.H.glows[1].x > dr.H.glows[0].x, 'у норы стоя — нет тёплых вспышек вперёд, к огню');
+  const out = U6M.heartInit(); U6M.heartStep(out, 0.5, { here: true, x: 100, z: 0, dry: false }); U6M.heartStep(out, 0.6, { here: false, x: 100, z: 0, dry: false }); eq([out.t, out.bx], [0, null], 'вне хода часы сердца не стоят:');
+  eq([U6M.emberCircle(100, 1, false), U6M.emberCircle(100, 1, true), U6M.emberBoost(1, 1), U6M.emberCircle(100, 0, true)].map(v => +v.toFixed(2)), [22, 12.1, 1.5, 100], 'свет уголька в ходе мха:');
+  ok(U6M.dryReach(900) > U6M.dryReach(780) && U6M.dryReach(780) >= 60, 'у норы сухой мох не светится сам');
+});
+
+test('бездна: стоишь — мох растёт: первый росток через 2 с, дальше каждые 0,67 с; у ног ±10 по ходу, ±4 вбок, в полосе хода; высоких 40 %; не больше 70; на ходу — нет', () => {
+  let i = 0; const rnd = () => [0.1, 0.9, 0.3, 0.7, 0.5][i++ % 5];
+  const G = U6M.growInit(), ev = []; for (let t = 0; t < 8; t += 1 / 60) { const e = U6M.growStep(G, 1 / 60, { here: true, moving: false, x: 300, z: U6M.zw(300) }, rnd); if (e) ev.push(+t.toFixed(2)); }
+  near(ev[0], 2.0, 0.03, 'первый:'); near(ev[1] - ev[0], 2 / 3, 0.03, 'шаг:');
+  ok(G.sprouts.every(s => Math.abs(s.x - 300) <= 10 && Math.abs(s.z - U6M.zw(300)) <= 4.01 && Math.abs(s.z - U6M.zw(s.x)) < U6M.U6.BAND), 'росток не у ног');
+  const M = U6M.growInit(); for (let t = 0; t < 120; t += 1 / 30) U6M.growStep(M, 1 / 30, { here: true, moving: false, x: 300, z: U6M.zw(300) }); eq(M.sprouts.length, 70, 'ростков:');
+  const W2 = U6M.growInit(); for (let t = 0; t < 10; t += 1 / 60) U6M.growStep(W2, 1 / 60, { here: true, moving: true, x: 300, z: 0 }); eq(W2.sprouts.length, 0, 'на ходу вырос мох:');
+});
+
+test('бездна: слова хода мха — канон дословно (сцены пифоса и норы, бумажка спешки, шёпот пифоса, вещи); тень цветка отвечает без лишних точек', () => {
+  const X = U6M.U6_TEXT;
+  eq([X.lie, X.burrow, X.line, X.whisper], [GUA.useTexts.pithos_lie, GUA.useTexts.burrow_down, GUS.MOSS_LINE, '...я мягче, чем числюсь...'], 'сцены, бумажка, шёпот:');
+  const tg = U6M.u6Targets();
+  eq(tg.map(t => [t.id, t.name, t.look]), ['u_up_pithos', 'u_moss', 'u_up_burrow'].map(id => [id, GUT.UNDER_TEXT[id].name, GUT.UNDER_TEXT[id].look]), 'вещи — канон:');
+  eq(tg.filter(t => t.use === 'up').map(t => t.side), ['west', 'east'], 'наверх — с двух концов:');
+  eq(tg.map(t => U2M.upperAnswer(t)), ['...я мягче, чем числюсь...', '...скорость хода — один пульс в секунду. превышение гасится...', '...у норы мох сухой и тёплый...'], 'тень цветка:');
+  const src = read('../proto3d/under6.js').replace(/^\/\/.*$/gm, ''); for (const bad of ['Годо', 'GODOT', 'Беккет', 'Beckett']) ok(!src.includes(bad), 'в ходе мха «' + bad + '»');
+});
+
+test('бездна: формы хода — подушки мха, дыры наверх под пифосом и под норой; тепло только у норы (угли и тление) и одна точка киновари; живое — вспышки на ковре, ростки', () => {
+  const U = U6M.U6, m = new Mesh(); U6M.buildU6(m); ok(m.count > 15000 && m.count < 60000, 'ход мха — граней: ' + m.count);
+  const o = m.out(), warm = [], cinn = [], codes = new Set();
+  for (let i = 0; i < o.pos.length / 3; i++) { const c = o.att[i * 4 + 1]; codes.add(Math.round(c * 100) / 100); if (Math.abs(c - C.CANDLE) < 1e-6) warm.push(o.pos[i * 3]); if (Math.abs(c - C.CINNABAR) < 1e-6) cinn.push(o.pos[i * 3]); }
+  ok(warm.length > 0 && warm.every(x => x > U.EAST.x - U.EAST.r - 1), 'тепло не только у норы');
+  ok(cinn.length > 0 && cinn.every(x => x > U.EAST.x - U.EAST.r - 1), 'киноварь угля не у норы');
+  ok([...codes].every(c => [0, C.NIGHT, C.BONE, C.LIT, C.CANDLE, C.CINNABAR].some(k => Math.abs(c - k) < 0.01)), 'чужая краска: ' + [...codes].join(' '));
+  const H = U6M.heartInit(); H.glows.push({ x: 300, z: U6M.zw(300), life: 0.9, warm: false }); H.k = 1;
+  const G = U6M.growInit(); G.sprouts.push({ x: 300, z: U6M.zw(300), tall: true, s: 0.5 });
+  const lv = new Mesh(); U6M.buildMossLife(lv, H, G, 600, 300, U6M.zw(300)); const lo = lv.out();
+  ok(lv.count > 20 && Array.from({ length: lo.pos.length / 3 }, (_, i) => i).every(i => Number.isFinite(lo.pos[i * 3 + 1])), 'живое хода не собирается');
+  ok(Array.from({ length: lo.pos.length / 3 }, (_, i) => i).filter(i => Math.abs(lo.att[i * 4 + 1] - C.LIT) < 1e-6).every(i => lo.pos[i * 3 + 1] >= U6M.carpetY(lo.pos[i * 3], lo.pos[i * 3 + 2]) - 0.01), 'вспышка под ковром мха');
+});
+
+test('бездна в листе: пифос ночью шепчет и даёт «☾ лечь» навсегда, лёжа — «☾ уснуть»: веки сходятся — ход мха с запада; нора — «✦ использовать», сцена, потом вниз; сердце и рост — звуком; круг уголька в ходе мха; сон — поверх кадра без зелёного; стук без хвоста', () => {
+  const mn = read('../proto3d/main.js'), us = read('../proto3d/undersound.js'), pg = read('../proto3d/page.html');
+  ok(/const PLACES = \{ u5: PLACE_U5, u7: PLACE_U7, u2: PLACE_U2, u4: PLACE_U4, u6: PLACE_U6 \};/.test(mn) && /burrow: \{ under: 'u6', from: 'east', useLabel: '✦ использовать', scene: U6_TEXT\.burrow \}/.test(mn), 'хода мха нет в движке или у норы нет спуска');
+  ok(/get: \(\) => \(pocket\.mossHeard \? \(S\.lying \? 'sleep' : 'lie'\) : null\)/.test(mn) && /get: \(\) => \(S\.lying \? '☾ уснуть' : '☾ лечь'\)/.test(mn) && /mossHeard: !!d\.mossHeard \}/.test(mn), 'у пифоса нет «☾ лечь» / «☾ уснуть» или шёпот не помнится');
+  ok(/mossLinger = d < 60 && !moving \? mossLinger \+ dt : 0;/.test(mn) && /if \(mossLinger < 4\) return;/.test(mn) && /if \(W\.skyAt\(S\.phase\)\.sun\) \{ mossNight = false;/.test(mn) && /whisper\(U6_TEXT\.whisper, true\)/.test(mn), 'пифос шепчет не ночью, не через четыре секунды или не раз за ночь');
+  ok(/under: \{ key: 'u6', from: 'west' \} \};/.test(mn) && /if \(lid\.under && lid\.v >= 1\) \{ const u = lid\.under;/.test(mn) && /S\.lying = null; S\.wake = null;/.test(mn), 'уснул — не в ход мха, или лежит и внизу');
+  ok(/if \(ev && UND\.heart\.k > 0\.5\) USND\.heart\(\);/.test(mn) && /if \(ev === 'line'\) paperAfter\(\{ name: '', look: U6_TEXT\.line \}\);/.test(mn) && /=== 'grow'\) USND\.mossGrow\(\);/.test(mn), 'сердце, спешка или рост не слышны');
+  ok(/export function heart\(\)/.test(us) && /export function mossGrow\(\)/.test(us) && /if \(kind === 'u6'\) \{ room = \{ g, nodes: \[\] \}; return; \}/.test(us), 'у хода мха гул или нет сердца');
+  ok(/if \(tail <= 0\) \{ USND\.knock\(0\); return; \}/.test(mn) && /if \(!UND\.P\.drip \|\| UND\.P\.drip\(area\)\) USND\.drip\(\);/.test(mn) && /const draft = UND\.P\.draft \? UND\.P\.draft\(\)/.test(mn), 'мох не ест звук: хвост, капель или сквозняк');
+  ok(/emberCircle\(em\.r, mossK, UND\.heart\.dark\)/.test(mn) && /emberBoost\(UND\.heart\.pulse, mossK\)/.test(mn) && /UND\.P\.pace \? UND\.P\.pace\(\) : 1/.test(mn), 'свет уголька или шаг во мху не по канону');
+  ok(/<canvas id="p3dream" aria-hidden="true"><\/canvas>/.test(pg) && /drawMossDream\(g, dc\.width, dc\.height, tk, dreamP\(S\.x - CX\), UND\.heart\.k, UND\.heart\.pulse, CALM\)/.test(mn) && /setDreamPalette\(\{ MP: \[138, 141, 143\] \}\)/.test(mn), 'сна нет или он зелёный');
+  ok(typeof GMIND.setDreamPalette === 'function' && GMIND.stagesAt(0.95, 1).cubes < 0.05 && GMIND.stagesAt(0.7, 1).cubes > 0.5, 'сон прежней игры сменился');
 });
 
 test('лист игры в объёме: название, заглавная игры, треки до бандла, флаги; без своих <html>/<head>/<body>, чужих адресов нет', () => {

@@ -35,13 +35,14 @@ export const MEDIA = {
   photo:     { grain: 0.85 },
   // подполье — печатный растр и копирка (газетная точка с бумажным зерном)
   press:     { dots: 0.7, grain: 0.3 },
+  charcoal:  { smudge: 0.8, grain: 0.35 },                  // бездна: уголь — мазки наискось, комья зерна (план §5.1)
 };
-export const MEDIUM_KEYS = ['line', 'etch', 'dots', 'scan', 'blocks', 'drift', 'grain'];
+export const MEDIUM_KEYS = ['line', 'etch', 'dots', 'scan', 'blocks', 'drift', 'grain', 'smudge'];
 // кольцо → носитель: 0 — городок (вне времени), 1–9 — эпохи, 10 — кольцо огня, 11 — за огнём
 export const RING_MEDIUM = ['engraving', 'engraving', 'engraving', 'engraving', 'fine', 'fine', 'etching', 'halftone', 'video', 'blocks', 'edge', 'beyond'];
 export const mediumName = ring => RING_MEDIUM[clamp(Math.round(ring) || 0, 0, RING_MEDIUM.length - 1)];
 // восемь чисел для оттиска: line, etch, dots, scan | blocks, drift, grain, 0
-export const mediumByName = name => MEDIUM_KEYS.map(k => (MEDIA[name] || MEDIA.engraving)[k] || 0).concat(0);
+export const mediumByName = name => MEDIUM_KEYS.map(k => (MEDIA[name] || MEDIA.engraving)[k] || 0);
 export const mediumOf = ring => mediumByName(mediumName(ring));
 
 // трек кольца: городок, эпохи по своим id, у огня и за ним — край

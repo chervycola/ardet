@@ -55,6 +55,8 @@ import { U5_TEXT, PLACE_U5, buildTicket, buildEmber, emberLight, EMBER, flareAt,
 import { U7, U7_TEXT, PLACE_U7, STEAM, breathStep, frostStep, frostSpots, frostTime, FROST_R, dutyStep, dutyTalk, DUTY, capsuleLook, CIRCLE, circleStep, frostThin, STOVE_NEAR, STOVE_MEND, buildDuty, buildPuff, breathPuffAt, PUFF_LIFE, buildMeterDisc, buildWindowFrost } from './under7.js';   // U7 холодная жила
 import { U2, U2_TEXT, U2_STATE, PLACE_U2, CACHE, cacheStep, cacheNear, TYPIST, typistStep, typistBehind, BLOOM, UPPER, bloomZ, diggerLights, upperAnswer, buildCacheDoor, buildTypist, buildCopy, buildBloom, buildDiggers } from './under2.js';   // U2 катакомбы и подполье (этап 4)
 import { U4, U4_TEXT, U4_STATE, PLACE_U4, OFF, offStep, offInCut, cutLook, DEEP, deepStep, MINER, minerStep, minerTurn, minerLamp, inBeam, canaryStep, buildDoor, buildSignature, buildSpark, buildHiss, buildMiner, buildCanary, buildScribe } from './under4.js';   // U4 убежище и дно (этап 5)
+import { U6, U6_TEXT, PLACE_U6, zw as mossZ, fy as mossFy, mossDry as mossDryOf, dryReach, heartInit, heartStep, growInit, growStep, emberCircle, emberBoost, dreamP, buildMossLife } from './under6.js';   // бездна: ход мха U6 (этап 6)
+import { drawMossDream, setDreamPalette } from '../src/render/mindfx.js';   // сон в ходе мха — путешествие по границам рассудка (слово автора 23.11)
 import * as USND from './undersound.js';                // звук изнанки (без музыки)
 
 const $ = id => document.getElementById(id);
@@ -81,14 +83,14 @@ const MED_Q = Q.get('med') !== null && Q.get('med') !== '' && !isNaN(+Q.get('med
 const SEAM_Q = (() => { const m = /^(unravel|under|turn|assemble):([\d.]+)$/.exec(Q.get('seam') || ''); return m ? { stage: m[1], k: +m[2] } : null; })();   // ?seam=under:0.7 — такт шва на снимке
 // изнанка (under.js): пока странник внизу — UND; карман (билет «до колодца. туда.») помнится в браузере
 let UND = null;
-const UNDER_Q = ['u5', 'u7', 'u2', 'u4'].includes(Q.get('under')) ? Q.get('under') : null;   // ?under=u5 | u7 | u2 | u4 — сразу вниз (для снимков и проверок)
+const UNDER_Q = ['u5', 'u7', 'u2', 'u4', 'u6'].includes(Q.get('under')) ? Q.get('under') : null;   // ?under=u5 | u7 | u2 | u4 | u6 — сразу вниз (для снимков и проверок)
 const UNDER_FROM = Q.get('from') === 'east' ? 'east' : 'west';                          // ?from=east — в катакомбы со стороны собора
 const UND_KEY = 'ardet3d_under';
 // карман изнанки (помнится в браузере): билет метро; опись криосклепа (строки инея), что Дежурный уже назвал, визиты к окошку
 // саркофага; тень цветка (до первого дневного света); знает ли схрон; копии машинистки; спуски в катакомбы (свежие теги)
-const POCKET0 = { ticket: false, kept: [], met: [], wd: 0, shadow: false, cache: false, copies: 0, u2: 0, signed: false };   // signed — расписался в журнале учений (навсегда)
+const POCKET0 = { ticket: false, kept: [], met: [], wd: 0, shadow: false, cache: false, copies: 0, u2: 0, signed: false, mossHeard: false };   // mossHeard — пифос шепнул ночью (навсегда: «☾ лечь»)   // signed — расписался в журнале учений (навсегда)
 const pocket = (() => { try { const d = JSON.parse(localStorage.getItem(UND_KEY) || '{}'); return { ticket: !!d.ticket, kept: Array.isArray(d.kept) ? d.kept : [], met: Array.isArray(d.met) ? d.met : [], wd: +d.wd || 0,
-  shadow: !!d.shadow, cache: !!d.cache, copies: +d.copies || 0, u2: +d.u2 || 0, signed: !!d.signed }; } catch (e) { return { ...POCKET0, kept: [], met: [] }; } })();
+  shadow: !!d.shadow, cache: !!d.cache, copies: +d.copies || 0, u2: +d.u2 || 0, signed: !!d.signed, mossHeard: !!d.mossHeard }; } catch (e) { return { ...POCKET0, kept: [], met: [] }; } })();
 const savePocket = () => { try { localStorage.setItem(UND_KEY, JSON.stringify(pocket)); } catch (e) { /* не помнится */ } };
 const seenScenes = new Set();                           // сцены спусков, показанные за этот заход: первое дело — сцена, второе — вниз
 // входы в изнанку наверху — дело у места (канон: «спуск — пасхалка, не кнопка»): заклеенный вход метро, морозилка в подсобке парка
@@ -96,7 +98,9 @@ const DOWN = { metro_sealed: { under: 'u5', useLabel: '↓ под ленту', s
   colonnade: { under: 'u2', from: 'west', useLabel: '→ вглубь', scene: U2_TEXT.west },
   // убежище U4: спуск в подвал завода; задняя дверь вагона 89 6 — заперта с той стороны, пока убежище не признало проверяющим (канон)
   factory_cellar: { under: 'u4', from: 'west', useLabel: '↓ в подвал', scene: U4_TEXT.west },
-  carriage_89: { under: 'u4', from: 'east', useLabel: '↓ задняя дверь', scene: U4_TEXT.east, locked: () => !pocket.signed, sceneLocked: U4_TEXT.locked } };
+  carriage_89: { under: 'u4', from: 'east', useLabel: '↓ задняя дверь', scene: U4_TEXT.east, locked: () => !pocket.signed, sceneLocked: U4_TEXT.locked },
+  // ход мха U6 с восточного конца: нора у подножия огня (канон: «✦ ИСПОЛЬЗОВАТЬ» — сцена «НОРА», потом вниз)
+  burrow: { under: 'u6', from: 'east', useLabel: '✦ использовать', scene: U6_TEXT.burrow } };
 // чёрный собор (у западной тропы света и сада) — второй вход в катакомбы: «✝ в крипту»; его номер даёт мир
 { const cath = W.locations.find(l => l.upKey === 'cathedral'); if (cath) { PLACE_U2.entrances.east = cath.id; DOWN[cath.id] = { under: 'u2', from: 'east', useLabel: '✝ в крипту', scene: U2_TEXT.east }; } }
 const DARK_SKY = { dir: [0, 1, 0], sun: 0, amb: 0, night: true, moon: 0, day: 0, haze: 0, fogLum: 0, fogD: 900, stars: 0, disc: 2, name: 'изнанка', time: 'ночь' };   // внизу мира сверху нет
@@ -718,12 +722,15 @@ async function loadScene(key, first = false) {
   potReveal.clear(); potStill = 0;
   // спуск — дело у места (канон: «спуск — пасхалка, не кнопка»): у заклеенного входа метро — «под ленту»
   for (const T of targets) if (DOWN[T.id]) Object.assign(T, { use: 'down' }, DOWN[T.id]);
+  // пифос: ночью шепнул «...я мягче, чем числюсь...» — у него «☾ лечь»; лёжа — «☾ уснуть» (канон: вход — пасхалка, не кнопка)
+  { const pt = targets.find(T => T.id === 'pithos'); if (pt) { Object.defineProperty(pt, 'use', { get: () => (pocket.mossHeard ? (S.lying ? 'sleep' : 'lie') : null), configurable: true }); Object.defineProperty(pt, 'useLabel', { get: () => (S.lying ? '☾ уснуть' : '☾ лечь'), configurable: true }); } }
+  S.lying = null; mossLinger = 0;
   S.busy = false;
 }
 
 // ── ИЗНАНКА (under.js — U5 метро, under7.js — U7 холодная жила): сцена-подземелье. Земли, неба и погоды нет; свет — уголёк
 // у руки; начало осей — у входа наверху: на карте мира странник там, где спустился (канон) ──
-const PLACES = { u5: PLACE_U5, u7: PLACE_U7, u2: PLACE_U2, u4: PLACE_U4 };
+const PLACES = { u5: PLACE_U5, u7: PLACE_U7, u2: PLACE_U2, u4: PLACE_U4, u6: PLACE_U6 };
 const dutyMesh = new Mesh(), puffMesh = new Mesh(), meterMesh = new Mesh(), winMesh = new Mesh(), cacheMesh = new Mesh(), typistMesh = new Mesh(), bloomMesh = new Mesh(), diggerMesh = new Mesh();
 async function loadUnder(key, first = false, from = null) {
   const P = PLACES[key];
@@ -751,13 +758,18 @@ async function loadUnder(key, first = false, from = null) {
     cache: { still: 0, r: 0, open: false }, typist: { st: 'type', t: 0, still: 0 }, copy: false, bloom: null, picked: false, upper: null, keyAt: 0, lineAt: 0, choirAt: 8, laughAt: 14, fire: [],
     // убежище (U4): отбой (прошёл ли срез, шипение, случай спуска), гермодверь, второе дно у устья, шахтёр и канарейка, перо Писца
     off: { heard: false, hiss: 0, said: false }, offRoll: Math.random(), door: pocket.signed ? 1 : 0, deep: { still: 0, next: 0 }, miner: { st: 'work', t: 0 }, canary: { silent: false, t: 0, next: 9 },
-    chirpAt: 2, pickCyc: null, murmurAt: 6, creakAt: 10, penAt: 0, whisperUntil: 0, lamp: null, inCut: false };
+    chirpAt: 2, pickCyc: null, murmurAt: 6, creakAt: 10, penAt: 0, whisperUntil: 0, lamp: null, inCut: false,
+    // ход мха (U6): сердце (удар, вспышки, спешка), мох у ног (живёт до конца спуска — канон moss.reset)
+    heart: heartInit(), grow: growInit() };
   lights = [UND.ember];
   if (key === 'u7') { const O = U7.STOVE; UND.stove = { X: O.x0 - 6, Y: U7.FLOOR + 10, Z: (O.z0 + O.z1) / 2, r: 90, k: 0.9, fire: true, breath: 0.25, flicker: 0.6, ph: 0.3, indoor: true }; lights.push(UND.stove); }
   // типография: свеча машинистки и керосинка под балкой — тёплых пятен два (канон: не больше трёх)
   // убежище: лампа на каске шахтёра (электрическая — не тёплое пятно) и слабый отсвет живой вывески в стекле вагона
   if (key === 'u4') { const F4 = U4.FLOOR; UND.lamp = { X: U4.MINER.x - 5, Y: F4 + 22, Z: U4.MINER.z, r: 120, k: 0.95, breath: 0, flicker: 0.04, ph: 0.2, indoor: true };
     UND.fire = [UND.lamp, { X: 0, Y: F4 + 16, Z: U4.CAR.z + 6, r: 46, k: 0.3, breath: 0, flicker: 0.1, ph: 0.5, indoor: true }]; lights.push(...UND.fire); }
+  // ход мха: у норы — отсвет огня сверху и два тления сухого мха (с угольком — три тёплых пятна, предел канона)
+  if (key === 'u6') { const E = U6.EAST.x; UND.fire = [{ X: E, Y: mossFy(E) + 60, Z: mossZ(E), r: 76, k: 1.5, fire: true, breath: 0.15, flicker: 0.2, ph: 0.4, indoor: true },
+    ...[818, 848].map((x, i) => ({ X: x, Y: mossFy(x) + 6, Z: mossZ(x), r: 30, k: 0.9, fire: true, breath: 0.3, flicker: 0.05, ph: 0.2 + i * 0.3, indoor: true }))]; lights.push(...UND.fire); }
   if (key === 'u2') { const F2 = U2.FLOOR, D = U2.DESK, L = U2.LAMP; UND.fire = [{ X: D.x1 - 4, Y: F2 + D.h + 5, Z: D.z0 + 6, r: 70, k: 0.7, fire: true, breath: 0.2, flicker: 0.5, ph: 0.1, indoor: true }, { X: L.x, Y: F2 + L.y, Z: L.z, r: 110, k: 0.85, fire: true, breath: 0.15, flicker: 0.3, ph: 0.6, indoor: true }]; lights.push(...UND.fire); }
   // вещи места: подуть на уголёк — пока не поздоровался за спуск; билет — пока лежит на скамье; чужую строку дочитать —
   // пока её нет в описи; у капсулы в осмотре — опись криосклепа
@@ -778,9 +790,9 @@ async function loadUnder(key, first = false, from = null) {
     if (!T.use) { Object.defineProperty(o, 'use', { get: () => (UND && pocket.shadow && !(UND.upper && UND.upper.id === T.id) ? 'lay' : null) }); o.useLabel = '✿ положить тень цветка'; }
     return o;
   });
-  for (const m of ['ticket', 'duty', 'puffs', 'meter', 'wdwin', 'cache', 'typist', 'bloom', 'diggers', 'door', 'spark', 'miner', 'scribe']) R.setModel(m, new Mesh().out(), { dynamic: true });
+  for (const m of ['ticket', 'duty', 'puffs', 'meter', 'wdwin', 'cache', 'typist', 'bloom', 'diggers', 'door', 'spark', 'miner', 'scribe', 'mosslife']) R.setModel(m, new Mesh().out(), { dynamic: true });
   S.x = CX + start.x; S.y = CY + start.z / ZS; S.yaw = start.yaw * Math.PI / 180; S.pitch = start.pitch * Math.PI / 180;
-  S.vx = 0; S.vz = 0; S.seated = false; S.wake = null; S.camY = footY(S.x, S.y) + EYE;
+  S.vx = 0; S.vz = 0; S.seated = false; S.lying = null; S.wake = null; S.camY = footY(S.x, S.y) + EYE;
   if (first) { S.phase = qn('phase', 0.5); S.phaseI = 0; }
   $('p3load').hidden = true;
   underUi();
@@ -791,6 +803,7 @@ async function loadUnder(key, first = false, from = null) {
       train: { ...UND.train }, ticket: pocket.ticket, ride: UND.ride, knock: knockWave(UND.knocks, UND.t),
       frost: UND.frost && { text: UND.frost.text, t: UND.frost.t }, kept: [...pocket.kept], keptNow: [...UND.keptNow], met: [...pocket.met], duty: { ...UND.duty }, circle: UND.circle, wd: pocket.wd, frostScreen: UND.frostScreen, puffs: UND.puffs.length,
       cache: { ...UND.cache }, open: U2_STATE.open, typist: { ...UND.typist }, copy: UND.copy, copies: pocket.copies, bloom: UND.bloom && { ...UND.bloom }, picked: UND.picked, shadow: pocket.shadow, upper: UND.upper && { ...UND.upper }, visits: pocket.u2,
+      heart: { k: UND.heart.k, dark: UND.heart.dark, pulse: UND.heart.pulse, told: UND.heart.told, glows: UND.heart.glows.length }, sprouts: UND.grow.sprouts.length, mossHeard: pocket.mossHeard,
       signed: pocket.signed, doorOpen: U4_STATE.open, inCut: UND.inCut, off: { ...UND.off }, offRoll: UND.offRoll, door: UND.door, deep: { ...UND.deep }, miner: { ...UND.miner }, canary: { ...UND.canary }, writing: UND.t >= UND.whisperUntil } };
   S.busy = false;
 }
@@ -844,8 +857,10 @@ function dropFocus() { S.focus = null; for (const id of ['p3name', 'p3hint', 'p3
 // стук — эхолот; иногда из темноты стучат в ответ
 function knock() {
   if (!UND || UND.ride) return;
+  const tail = UND.P.echo ? UND.P.echo(UND.P.area(S.x - CX, (S.y - CY) * ZS)) : 1;
+  if (tail <= 0) { USND.knock(0); return; }                                          // мох ест звук: ни хвоста, ни волны, ни ответа (канон)
   UND.knocks.push(UND.t); if (UND.knocks.length > 6) UND.knocks.shift();
-  USND.knock(UND.P.echo ? UND.P.echo(UND.P.area(S.x - CX, (S.y - CY) * ZS)) : 1);   // ствол Кольской отвечает долго
+  USND.knock(tail);   // ствол Кольской отвечает долго
   if (!UND.answerAt && Math.random() < 0.18) UND.answerAt = UND.t + 2 + Math.random() * 1.5;
 }
 // поезд забрал: веки сходятся под гул — наверху, у колодца, открываются; билет погашен (в один конец)
@@ -956,6 +971,36 @@ function signJournal() {
   openText({ name: U4_TEXT.journalName, look: U4_TEXT.journal }); papers.unshift({ name: '', look: U4_TEXT.drill });
   dropFocus(); USND.sign(); USND.hermo();
 }
+// ход мха на шаге (канон «Шаг по стуку сердца»): удар раз в секунду — тук-тук; спешка — бумажка раз за спуск и темнота;
+// стоишь — мох растёт и шуршит
+function mossStep(dt, moved, X, Z, area) {
+  const ev = heartStep(UND.heart, dt, { here: true, x: X, z: Z, dry: area === 'dry' });
+  if (ev && UND.heart.k > 0.5) USND.heart();
+  if (ev === 'line') paperAfter({ name: '', look: U6_TEXT.line });
+  if (growStep(UND.grow, dt, { here: true, moving: moved, x: X, z: Z }) === 'grow') USND.mossGrow();
+}
+// пифос (канон: вход — пасхалка, не кнопка): ночью, если задержаться у пифоса дольше, чем нужно, чтобы пройти мимо, он шепчет
+// «...я мягче, чем числюсь...» — раз за ночь; после шёпота навсегда «☾ лечь»; лёжа — «☾ уснуть»: веки сходятся — ход мха
+let mossLinger = 0, mossNight = false;
+function pithosStep(dt, moving) {
+  const T = targets.find(t => t.id === 'pithos'); if (!T) return;
+  if (W.skyAt(S.phase).sun) { mossNight = false; mossLinger = 0; return; }
+  if (mossNight) return;
+  const d = Math.hypot(T.X - (S.x - CX), T.Z - (S.y - CY) * ZS);
+  mossLinger = d < 60 && !moving ? mossLinger + dt : 0;                               // рядом — в два роста странника
+  if (mossLinger < 4) return;
+  mossNight = true; mossLinger = 0; whisper(U6_TEXT.whisper, true);
+  if (!pocket.mossHeard) { pocket.mossHeard = true; savePocket(); dropFocus(); }
+}
+const EYE_LIE = 5;                                     // глаз лежащего на дне пифоса
+function lieDown(T) {
+  S.lying = { t: 0, x: S.x, y: S.y, tx: S.x + (T.X - (S.x - CX)) * 0.55, ty: S.y + (T.Z - (S.y - CY) * ZS) * 0.55 / ZS };
+  openText({ name: U6_TEXT.lie.title, look: U6_TEXT.lie.text }); dropFocus();
+}
+function sleepDown() {
+  if (!S.lying || lid.v > 0 || lid.under) return;
+  closeLook(); dropFocus(); lid = { v: lid.v, to: 1, sp: 1 / 1.6, say: null, go: null, under: { key: 'u6', from: 'west' } };   // «Глаза закрываются сами.» — не показывается (канон)
+}
 // убежище на шаге: отбой, гермодверь, второе дно у устья, канарейка и шахтёр, перо Писца, крепь
 function shelterStep(dt, moved, X, Z, area) {
   const ev = offStep(UND.off, dt, { inCut: offInCut(X, Z), signed: pocket.signed, roll: UND.offRoll });
@@ -1023,6 +1068,7 @@ function underStep(dt, moved) {
   } else if (UND.key === 'u7') coldStep(dt, moved, X, Z, area);
   else if (UND.key === 'u2') cataStep(dt, moved, X, Z, area);
   else if (UND.key === 'u4') shelterStep(dt, moved, X, Z, area);
+  else if (UND.key === 'u6') mossStep(dt, moved, X, Z, area);
   if (UND.upper) { UND.upper.t -= dt; if (UND.upper.t <= 0) UND.upper = null; }   // «верхняя» вещь — минуту
   if (papers.length && !papersHeld()) openText(papers.shift());                     // отложенная бумажка — когда дописана строка
   if (UND.greetAt >= 0) {
@@ -1031,7 +1077,7 @@ function underStep(dt, moved) {
     if (!UND.greeted && s >= GREET.LINE) { UND.greeted = true; paperAfter({ name: '', look: U5_TEXT.greet }); }
   }
   if (UND.answerAt && UND.t >= UND.answerAt) { UND.answerAt = 0; USND.answer(); }
-  if (UND.t >= UND.drip) { UND.drip = UND.t + 7 + Math.random() * 14; USND.drip(); }
+  if (UND.t >= UND.drip) { UND.drip = UND.t + 7 + Math.random() * 14; if (!UND.P.drip || UND.P.drip(area)) USND.drip(); }
   if (UND.t >= UND.whisperAt && !UND.ride && UND.train.pass <= 0 && !UND.frost) {
     const lines = P.whispers(area);                                                   // в криосклепе и у труб — тишина
     if (lines && lines.length) whisper(lines[Math.floor(Math.random() * lines.length)], !UND.greeted);
@@ -1047,6 +1093,7 @@ function resize() {
   pix = Math.max(1, Math.round(Math.sqrt(dw * dh / (S.fine ? 960 * 540 : 640 * 360))));
   const w = Math.ceil(dw / pix), h = Math.ceil(dh / pix), cv = $('p3c');
   cv.style.width = (w * pix / dpr) + 'px'; cv.style.height = (h * pix / dpr) + 'px';
+  { const dc = $('p3dream'); if (dc) { dc.width = w; dc.height = h; dc.style.width = cv.style.width; dc.style.height = cv.style.height; } }   // слой сна — в тех же точках кадра
   if (R) R.resize(w, h);
 }
 
@@ -1173,6 +1220,7 @@ function step(dt) {
   // веки по воле мира (поезд забрал): сошлись — место сменилось; открылись — слово места
   if (lid.v !== lid.to) lid.v = lid.to > lid.v ? Math.min(lid.to, lid.v + dt * lid.sp) : Math.max(lid.to, lid.v - dt * lid.sp);
   if (lid.go && lid.v >= 1) { const go = lid.go; lid = { v: 1, to: 0, sp: 1 / 1.8, say: lid.say, go: null }; loadScene(go).catch(fail); return; }
+  if (lid.under && lid.v >= 1) { const u = lid.under; lid = { v: 1, to: 0, sp: 1 / 1.8, say: null, go: null }; loadUnder(u.key, false, u.from).catch(fail); return; }   // уснул — ход мха
   if (lid.say && lid.to === 0 && lid.v < 0.4) { openText({ name: '', look: lid.say }); lid.say = null; }
   houseStep(dt);
   let f = 0, s = 0;
@@ -1184,11 +1232,13 @@ function step(dt) {
   if (keys.has('ArrowRight')) S.yaw += 1.7 * dt;
   if (stick.on) { f += -stick.dy; s += stick.dx; }
   if (UND) { const moved = Math.hypot(f, s) > 0.01 || Math.hypot(S.vx, S.vz) > 3; if (UND.ride) { f = 0; s = 0; } underStep(dt, moved); if (!UND) return; }
+  else { pithosStep(dt, Math.hypot(f, s) > 0.01 || Math.hypot(S.vx, S.vz) > 3);
+    if (S.lying) { if (Math.hypot(f, s) > 0.01 && !lid.under) { S.lying = null; dropFocus(); } else { S.lying.t = Math.min(1, S.lying.t + dt / 1.2); const k = S.lying.t * S.lying.t * (3 - 2 * S.lying.t); S.x = S.lying.x + (S.lying.tx - S.lying.x) * k; S.y = S.lying.y + (S.lying.ty - S.lying.y) * k; f = 0; s = 0; S.vx = 0; S.vz = 0; } } }
   else if (pocket.shadow && W.skyAt(S.phase).sun) { pocket.shadow = false; savePocket(); }   // тень цветка держится до первого дневного света (канон)
   // сидит на краю кровати, пока не шагнул: шагнул — встал. В первое пробуждение — не раньше, чем веки открылись совсем
   if (S.seated) { if (Math.hypot(f, s) > 0.01 && (!S.wake || !S.wake.first || S.wake.t / S.wake.len > 0.87)) { S.seated = false; wakeSkip(); } else { f = 0; s = 0; } }
   const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
-  const top = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? RUN : WALK;
+  const top = ((keys.has('ShiftLeft') || keys.has('ShiftRight')) ? RUN : WALK) * (UND && UND.P.pace ? UND.P.pace() : 1);
   const sn = Math.sin(S.yaw), cs = Math.cos(S.yaw);
   const wantX = (-sn * f - cs * s) * top, wantZ = (cs * f - sn * s) * top;
   const going = l > 0.01, rate = (going ? 3.6 : 5.5) * dt;
@@ -1229,7 +1279,7 @@ function step(dt) {
     else { S.vx = 0; S.vz = 0; }
     S.bob += sp * dt * 0.115;
   }
-  const want = footY(S.x, S.y) + (S.seated ? EYE_SIT : EYE);
+  const want = footY(S.x, S.y) + (S.lying ? EYE_LIE + (EYE - EYE_LIE) * (1 - S.lying.t) : S.seated ? EYE_SIT : EYE);
   S.camY += (want - S.camY) * (1 - Math.exp(-dt / (S.seated ? 0.085 : 0.16)));
   // W стоит как стоит (вполоборота к огню); за идущим поворачивает только голову — немного и не сразу.
   // Занят он по своему ритму (life.js wMode): каскад, нож на пальце, у огня; от того, рядом ли странник, это не зависит
@@ -1320,6 +1370,8 @@ const ACT = {
     if (u === 'door') { HST.want = HST.door > 0.5 ? 0 : 1; closeLook(); }
     else if (u === 'down') { if (f.locked && f.locked()) { openText({ name: f.sceneLocked.title, look: f.sceneLocked.text }); USND.tape(); } else if (seenScenes.has(f.id)) goUnder(f.under, f.from); else { seenScenes.add(f.id); openText({ name: f.scene.title, look: f.scene.text }); USND.tape(); } }
     else if (u === 'sign') signJournal();
+    else if (u === 'lie') lieDown(f);
+    else if (u === 'sleep') sleepDown();
     else if (u === 'up') goUp(f.side && UND && UND.P.entrances ? UND.P.entrances[f.side] : null);
     else if (u === 'herb') herb();
     else if (u === 'lay') layShadow(f);
@@ -1393,6 +1445,8 @@ function moveStick(dx, dy) { $('p3knob').style.transform = 'translate(' + dx + '
 const lightBuf = new Float32Array(32), lightK = new Float32Array(8), EMPTY = new Mesh().out();
 let dustBuf = null;
 function hashF(n) { n = ((n >>> 0) * 2654435761) >>> 0; return (n & 0xffff) / 0x10000; }
+let dreamShown = false;
+setDreamPalette({ MP: [138, 141, 143] });               // в объёме зелёного нет: бледный мох сна — пеплом
 function draw() {
   if (S.busy) return;                                     // мир собирается (сцена сброшена): кадр не трогаем — по нему печатается изнанка
   const sky = UND ? DARK_SKY : skyLight();                // внизу мира сверху нет: ни неба, ни луны, ни погоды
@@ -1495,17 +1549,18 @@ function draw() {
   // поезд за спиной гонит по стенам окна
   let darkF = null;
   if (UND) {
-    const draft = UND.greeted ? 0 : UND.train.pass > 0 ? 1 : 0.35 * (0.5 + 0.5 * Math.sin(UND.t * 1.7));
+    const draft = UND.P.draft ? UND.P.draft() : UND.greeted ? 0 : UND.train.pass > 0 ? 1 : 0.35 * (0.5 + 0.5 * Math.sin(UND.t * 1.7));
     const em = emberLight(UND.emberT, UND.greetAt >= 0 ? flareAt(UND.t - UND.greetAt) : 0, draft);
     // криосклеп: тёплых пятен ноль — огонёк становится пеплом, свет холодный и меньше (канон)
-    const ash = UND.key === 'u7' && UND.P.area(S.x - CX, (S.y - CY) * ZS) === 'wd', er = em.r * (ash ? 0.75 : 1);
+    const ash = UND.key === 'u7' && UND.P.area(S.x - CX, (S.y - CY) * ZS) === 'wd', mossK = UND.key === 'u6' ? UND.heart.k : 0;
+    const mX = S.x - CX, er = mossK ? Math.max(emberCircle(em.r, mossK, UND.heart.dark), mossDryOf(mX) > 0 ? dryReach(mX) : 0) : em.r * (ash ? 0.75 : 1);   // в ходе мха уголёк почти не нужен: видно то, что светит; у норы — сухой мох светится сам
     // уголёк в руке светит вперёд, но не сквозь стену: у стены огонёк ближе к глазу (иначе стена светится с той стороны, а эта — чёрная)
     let reach = 12;
     { const hl = Math.hypot(fwd[0], fwd[2]) || 1, hx = fwd[0] / hl, hz = fwd[2] / hl;
       for (let d = 2; d <= 12; d += 2) if (UND.P.floor(eye[0] + hx * d, eye[2] + hz * d) === null) { reach = Math.max(0.5, d - 3); break; } }
     const at = (rc) => { const nr = Math.min(1, rc / 8); return [0, 1, 2].map(i => eye[i] + right[i] * 5.5 * nr - up[i] * 6.5 * Math.max(0.2, nr) + fwd[i] * rc); };
     const hand = at(reach), handM = at(Math.max(4, reach));                                  // свет у самой стены — к глазу; огонёк в руке — не у лица
-    Object.assign(UND.ember, { X: hand[0], Y: hand[1] + 2, Z: hand[2], r: er, k: em.k / 1.25 * (ash ? 0.8 : 1) });
+    Object.assign(UND.ember, { X: hand[0], Y: hand[1] + 2, Z: hand[2], r: er, k: em.k / 1.25 * (ash ? 0.8 : 1) * (mossK ? emberBoost(UND.heart.pulse, mossK) : 1) });
     lights = [UND.ember, ...(UND.stove ? [UND.stove] : []), ...UND.fire, ...(UND.upper ? [UND.upper.light] : []), ...trainLights(UND.train.pass).map(o => ({ ...o, breath: 0, flicker: 0, ph: 0, indoor: true }))];
     emberMesh.clear(); emberMesh.push().move(handM[0], handM[1], handM[2]).scale(0.42); buildEmber(emberMesh, em.h * (1 + 0.08 * Math.sin(tk * 0.4)), ash); emberMesh.pop();
     R.setModel('ember', emberMesh.out(), { dynamic: true });
@@ -1525,6 +1580,7 @@ function draw() {
       bloomMesh.clear(); if (UND.bloom) buildBloom(bloomMesh, UND.bloom.z, UND.bloom.y, Math.min(1, UND.bloom.t / BLOOM.GROW), Math.sin(UND.bloom.t * 1.3)); R.setModel('bloom', bloomMesh.out(), { dynamic: true });
       diggerMesh.clear(); buildDiggers(diggerMesh, diggerLights(UND.t)); R.setModel('diggers', diggerMesh.out(), { dynamic: true });
     }
+    if (UND.key === 'u6') { puffMesh.clear(); buildMossLife(puffMesh, UND.heart, UND.grow, tk, S.x - CX, (S.y - CY) * ZS); R.setModel('mosslife', puffMesh.out(), { dynamic: true }); }
     if (UND.key === 'u7') {
       dutyMesh.clear(); buildDuty(dutyMesh, UND.duty.k, UND.duty.st === 'pour' ? clamp(UND.duty.t / DUTY.POUR, 0, 1) : 0, tk, UND.duty.st === 'pour'); R.setModel('duty', dutyMesh.out(), { dynamic: true });
       puffMesh.clear();
@@ -1562,6 +1618,9 @@ function draw() {
     revealN: potN, reveal: revealBuf,
   };
   R.frame(F); lastF = F;
+  // сон в ходе мха (канон прежней игры, слово автора 23.11): веки по бокам, пятна, соты в такт сердцу, тоннель, гиперкубы; у норы сходит
+  { const dc = $('p3dream'), on = !!(UND && UND.key === 'u6');
+    if (dc && (on || dreamShown)) { const g = dc.getContext('2d'); g.clearRect(0, 0, dc.width, dc.height); if (on) drawMossDream(g, dc.width, dc.height, tk, dreamP(S.x - CX), UND.heart.k, UND.heart.pulse, CALM); dreamShown = on; } }
 }
 
 // ═══ ИГРА В ОБЪЁМЕ — что знает мир (оболочке: shell.js) ═══

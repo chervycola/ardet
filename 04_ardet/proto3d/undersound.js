@@ -55,6 +55,7 @@ export function roomOn(on, kind = 'u5') {
   }
   if (room || !ensure()) return;
   const t = ctx.currentTime, g = ctx.createGain(); env(g, t, [[2.5, 0.5]]); g.connect(out);
+  if (kind === 'u6') { room = { g, nodes: [] }; return; }                              // ход мха: ни гула, ни сквозняка — сердце и рост (канон)
   const nodes = [];
   const hum = kind === 'u7' ? [[50, 0.045], [100, 0.03], [150.6, 0.008]] : kind === 'u2' ? [[33, 0.05], [33.4, 0.04], [66.2, 0.008]] : kind === 'u4' ? [[46, 0.04], [92, 0.022], [46.6, 0.03]] : [[41, 0.05], [41.7, 0.04], [82.5, 0.012]];   // катакомбы — ниже и глуше; убежище — сухой бетон
   for (const [f, lv] of hum) { const o = ctx.createOscillator(); o.frequency.value = f; const og = ctx.createGain(); og.gain.value = lv; o.connect(og); og.connect(g); o.start(); nodes.push(o); }
@@ -62,6 +63,27 @@ export function roomOn(on, kind = 'u5') {
   const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.03; lfo.connect(lg); lg.connect(ng.gain);
   n.connect(bp); bp.connect(ng); ng.connect(g); n.start(); lfo.start(); nodes.push(n, lfo);
   room = { g, nodes };
+}
+// ход мха: стук сердца — глухое «тук-тук», раз в секунду (канон audio.js playHeart)
+export function heart() {
+  if (!ensure()) return;
+  const t0 = ctx.currentTime;
+  for (const [dt, f, v] of [[0, 64, 0.05], [0.16, 54, 0.032]]) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(f, t0 + dt); o.frequency.exponentialRampToValueAtTime(f * 0.62, t0 + dt + 0.13);
+    g.gain.setValueAtTime(0.0001, t0 + dt); g.gain.exponentialRampToValueAtTime(v, t0 + dt + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.17);
+    o.connect(g); g.connect(out); o.start(t0 + dt); o.stop(t0 + dt + 0.2);
+  }
+}
+// ход мха: мох растёт — будто очень медленно рвут очень мягкую бумагу: волокна лопаются по одному (канон audio.js playMossGrow)
+export function mossGrow() {
+  if (!ensure()) return;
+  const n = Math.floor(ctx.sampleRate * 0.5), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+  let v = 0;
+  for (let i = 0; i < n; i++) { const e = Math.sin(Math.PI * i / n); if (Math.random() < 0.0016 * e) v = Math.random() * 2 - 1; v *= 0.93; d[i] = v * e; }
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = b; f.type = 'bandpass'; f.frequency.value = 2600 + Math.random() * 1400; f.Q.value = 0.8; g.gain.value = 0.06;
+  s.connect(f); f.connect(g); g.connect(out); s.start();
 }
 // капля где-то в темноте
 export function drip() { if (!ensure()) return; const f = 700 + Math.random() * 500; tone(f, f * 0.6, 0.16, 0.05); tone(f * 0.7, f * 0.45, 0.22, 0.02, 0.35 + Math.random() * 0.3); }
