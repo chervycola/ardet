@@ -153,7 +153,8 @@ export function buildCarriage(m, g) {
   return m;
 }
 
-// ── ЛУННЫЙ ДОМ: высокий узкий дом, тёмная штукатурка, луна на стене ──
+// ── ЛУННЫЙ ДОМ: высокий узкий дом, тёмная штукатурка, луна на стене. В мир не ставится (см. FIELD2_BUILDS):
+// на этом месте стоит фигура Лунного ──
 export function buildNocturnal(m, g) {
   const W = 12, D = 10, H = 48;
   // стены
@@ -369,7 +370,9 @@ export const FIELD2_BUILDS = [
   ['sazan', buildSazan, 1, [0, 0], [[-44, 44, -22, 22]], [-56, 56, -38, 38]],
   ['colonnade', buildColonnade, 1.2, [0, 0], [[-29, 29, -21, 22]], [-30, 30, -22, 24]],
   ['carriage_89', buildCarriage, 1, [0, 0], [[-29, 29, -9, 9]], [-30, 30, -10, 12]],
-  ['nocturnal_home', buildNocturnal, 1, [0, 0], [[-13, 13, -11, 11]], [-14, 14, -12, 12]],
+  // nocturnal_home — место фигуры Лунного (как jester_home, sol_home, elder_home), а не дом: строка «лунного дома» прятала
+  // его карточку, и вместо Лунного на равнине стоял дом без осмотра и разговора. Фигура — FIGURES.nocturnal (figures.js);
+  // buildNocturnal ниже оставлен, но не ставится
   ['gas_grate', buildGasLamp, 1, [0, 0], [[-4, 4, -4, 4]], [-8, 8, -8, 8], { light: true }],
   ['metro_sealed', buildMetro, 1, [0, 0], [[-23, 23, -3, 19]], [-24, 24, -4, 20]],
   ['park_freezer', buildFreezer, 1, [0, 0], [[-19, 19, -15, 15]], [-20, 20, -16, 16]],

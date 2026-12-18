@@ -5879,7 +5879,8 @@ setCtx(ctx);
     const U = src('ui/ui.js'), M = src('main.js'), W = src('ui/worldmap.js'), O = src('world/opis.js');
     assert(/lookTitle = nameOf\(loc\)/.test(U) && !/activeLoc \? activeLoc\.name/.test(U), 'окно осмотра — по имени вещи');
     assert(/hearLine\(dlgLoc\.npc, dlgLines\[dlgIndex\]\)/.test(U) && !/dlgLoc\.talkName \|\| dlgLoc\.name/.test(U), 'протокол — не по знакомству');
-    assert(/withIntro\(loc\.npc, dlgLines, loc\.talkLines\)/.test(U), 'второй разговор без знакомства');
+    const PR = src('ui/protocol.js');   // выбор набора реплик переехал в чистый модуль, общий с объёмом
+    assert(/return withIntro\(loc\.npc, lines, loc\.talkLines\);/.test(PR) && /dlgLines = pickTalk\(loc, hasReturned\(\), readThrough\(loc\.npc\)\);/.test(U), 'второй разговор без знакомства');
     assert(/nameOf\(loc\)\.slice\(0, 28\)/.test(W) && !/loc\.name \|\| loc\.id/.test(W), 'карта подписывает по имени');
     for (const [f, t] of [['main.js', M], ['ui/worldmap.js', W]]) assert(!/Пропуска выдаёт W\./.test(t) && /isNamed\('jester'\) \? 'W' : BLANK/.test(t), `${f}: табличка называет`);
     assert(/names: saveNames\(\)/.test(M) && /loadNames\(savedData\.names, savedData\.talkedTo\)/.test(M) && /events\.on\('names\.heard', \(\) => saveNow\(\)\)/.test(M), 'сохранение имён');
@@ -6717,7 +6718,8 @@ setCtx(ctx);
     assert(TH.readThrough('jester'), 'не запомнил');
     TH._resetThread();
     const U = FSt.readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8'), M = FSt.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-    assert(/talkLinesSecond && readThrough\(loc\.npc\)/.test(U), 'ui.js не выбирает вторую встречу');
+    const PR = FSt.readFileSync(new URL('../src/ui/protocol.js', import.meta.url), 'utf8');
+    assert(/\(loc\.talkLinesSecond && read\) \? loc\.talkLinesSecond/.test(PR) && /pickTalk\(loc, hasReturned\(\), readThrough\(loc\.npc\)\)/.test(U), 'ui.js не выбирает вторую встречу');
     assert(/noteReadThrough\(npc\)/.test(M) && /stepThread\(player/.test(M) && /thread: saveThread\(\)/.test(M) && /loadThread\(savedData\.thread\)/.test(M), 'main.js: нить не проведена');
     const acts = LC2.locations.filter(l => /^act_\d$/.test(l.id));
     eq(acts.map(l => l.id).sort().join(), 'act_6,act_7,act_8,act_9', 'афиши актов');
@@ -6929,6 +6931,14 @@ setCtx(ctx);
     assert(!EB.barrierBlocked(farPt.x, farPt.y), 'после открытия всё ещё блокирует');
     assert(!EB.barrierHint(farPt.x, farPt.y), 'подсказка после открытия');
     EB._resetBarrier();
+  });
+  const FSb = await import('fs');
+  test('барьеры: их открывает дочитанный разговор у костра городка — событие несёт место вторым доводом', () => {
+    // прежде обработчик сравнивал фигуру ('jester') с местом ('jester_home') — барьеры не открывались никогда
+    const U = FSb.readFileSync(new URL('../src/ui/ui.js', import.meta.url), 'utf8'), M = FSb.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+    assert(/events\.emit\('dialogue\.done', dlgLoc\.npc, dlgLoc\)/.test(U), 'закрытие разговора не передаёт место');
+    assert(/events\.on\('dialogue\.done', \(npc, loc\) => \{[^}]*if \(loc && loc\.id === 'jester_home'\) setBarrierOpen\(true\);/.test(M), 'барьеры края ждут не того: сравнивать надо место');
+    assert(!/if \(npc === 'jester_home'\) setBarrierOpen/.test(M), 'осталась прежняя проверка — фигура против места');
   });
   test('барьеры: save/load сохраняет флаг open', () => {
     EB.setBarrierOpen(true);

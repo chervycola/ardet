@@ -4,6 +4,7 @@
 // не за имя места, а за ключ таблички: «кольцо:сторона:имя:x» (world/sites.js signKey).
 // Таблица того же склада, что FIELD3_BUILDS: [ключ, сборщик, мера, сдвиг, упоры, поляна].
 // ═══════════════════════════════════════
+import { C } from './mesh.js';
 
 const hh = (a, b, s) => { const v = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 const T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
@@ -368,10 +369,160 @@ export function buildPogost(m, g) {
   return m;
 }
 
+// ── АФИШНАЯ ТУМБА: на шве к веку катастроф, слой на слое афиш; сверху свежая — трагедия в пяти действиях ──
+// (weave/DEATH_SIGNS_2026-12-18.md §3.3). Действия названы по схеме 1863 года, последнее — «катастрофа»:
+// по словарю это развязка, последний поворот пьесы, а за тумбой начинается век, который в мире назван
+// этим же словом. Драматурга и схему не называем; афиша — бумага театра, не канцелярии.
+// Мера 1: единица формы — точка мира (странник 24, глаз 21). Тумба по берлинскому образцу (с 1855 года):
+// цоколь, барабан в бумаге, карниз, купол с шишкой. Свежая афиша смотрит на городок — как все вещи за ним
+// (main.js faceOf, третий довод сборщику: face): кто пришёл из середины мира, читает её лицом наружу.
+// Прочёл — поднял глаза: за тумбой начинается следующий век. A0 — запасной поворот (проверки без мира)
+export const TUMBA = { R: 9.4, Y0: 2.2, Y1: 36, A0: Math.PI / 4, RP: 9.6, RI: 9.68, HALF: 8.2 };
+// буквы афиши — набор, а не выбивка: строки сверху вниз, нижняя стоит на строке набора. Ё — с точками
+// над строкой (семь рядов); у Д и Ц — хвост под строку (шесть рядов, последний ниже строки)
+const AF = {
+  'А': ['.X.', 'X.X', 'XXX', 'X.X', 'X.X'], 'В': ['XX.', 'X.X', 'XX.', 'X.X', 'XX.'], 'Г': ['XXX', 'X..', 'X..', 'X..', 'X..'],
+  'Д': ['.XXX.', '.X.X.', '.X.X.', '.X.X.', 'XXXXX', 'X...X'], 'Е': ['XXX', 'X..', 'XX.', 'X..', 'XXX'],
+  'Ё': ['X.X', '...', 'XXX', 'X..', 'XX.', 'X..', 'XXX'], 'И': ['X..X', 'X..X', 'X.XX', 'XX.X', 'X..X'],
+  'К': ['X..X', 'X.X.', 'XX..', 'X.X.', 'X..X'], 'Л': ['.XXX', '.X.X', '.X.X', '.X.X', 'X..X'],
+  'М': ['X...X', 'XX.XX', 'X.X.X', 'X...X', 'X...X'], 'Н': ['X.X', 'X.X', 'XXX', 'X.X', 'X.X'], 'О': ['.XX.', 'X..X', 'X..X', 'X..X', '.XX.'],
+  'П': ['XXX', 'X.X', 'X.X', 'X.X', 'X.X'], 'Р': ['XX.', 'X.X', 'XX.', 'X..', 'X..'], 'С': ['.XX', 'X..', 'X..', 'X..', '.XX'],
+  'Т': ['XXX', '.X.', '.X.', '.X.', '.X.'], 'У': ['X.X', 'X.X', '.XX', '..X', 'XX.'], 'Ф': ['..X..', '.XXX.', 'X.X.X', '.XXX.', '..X..'],
+  'Ц': ['X.X.', 'X.X.', 'X.X.', 'X.X.', 'XXXX', '...X'], 'Ъ': ['XX..', '.X..', '.XX.', '.X.X', '.XX.'], 'Ь': ['X..', 'X..', 'XX.', 'X.X', 'XX.'],
+  'Я': ['.XXX', 'X..X', '.XXX', '.X.X', 'X..X'], 'I': ['XXX', '.X.', '.X.', '.X.', 'XXX'], 'V': ['X.X', 'X.X', 'X.X', 'X.X', '.X.'],
+  '·': ['.', '.', 'X', '.', '.'], ' ': ['..', '..', '..', '..', '..'],
+};
+const AF_LOW = new Set(['Д', 'Ц']);
+export const POSTER_ACTS = ['I · ВСТУПЛЕНИЕ', 'II · ПОДЪЁМ', 'III · КУЛЬМИНАЦИЯ', 'IV · ПОВОРОТ', 'V · КАТАСТРОФА'];
+// точка на барабане: угол a (0 — +z, к дороге; π/2 — +x, к городку), высота y, радиус r
+const onDrum = (r, a, y) => [r * Math.sin(a), y, r * Math.cos(a)];
+// ширина строки в точках набора
+export const lineWidth = text => [...text].reduce((s, ch) => s + (AF[ch] || AF[' '])[0].length + 1, -1);
+// строка по окружности барабана: середина — на угле a0, строка набора (низ букв) — на высоте y, p — точка набора
+function typeLine(m, r, a0, y, text, p, mat) {
+  let u = -lineWidth(text) * p / 2;
+  for (const ch of text) {
+    const g = AF[ch] || AF[' '], n = g.length, base = AF_LOW.has(ch) ? n - 2 : n - 1;
+    for (let j = 0; j < n; j++) for (let i = 0; i < g[j].length; i++) {
+      if (g[j][i] !== 'X') continue;
+      const u0 = u + i * p, y0 = y + (base - j) * p, a = a0 + u0 / r, b = a0 + (u0 + p) / r;
+      m.quad(onDrum(r, a, y0), onDrum(r, b, y0), onDrum(r, b, y0 + p), onDrum(r, a, y0 + p), mat);
+    }
+    u += (g[0].length + 1) * p;
+  }
+}
+// лист по барабану: от угла a0 до a1, снизу y0(a), сверху y1(a) — края рваные, если их так задать
+function sheet(m, r, a0, a1, y0, y1, mat, n = 10) {
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n;
+    m.quad(onDrum(r, a, y0(a)), onDrum(r, b, y0(b)), onDrum(r, b, y1(b)), onDrum(r, a, y1(a)), mat);
+  }
+}
+// строки старого набора — тёмные полосы без букв: издали афиша читается афишей, вблизи — не словами
+function printBars(m, r, a0, a1, y0, y1, step, s, mat) {
+  for (let y = y1 - step, k = 0; y > y0; y -= step, k++) {
+    const w = (a1 - a0) * (0.45 + hh(k, s, 7) * 0.5), c = (a0 + a1) / 2 + (hh(k, s, 9) - 0.5) * ((a1 - a0) - w) * 0.8;
+    sheet(m, r, c - w / 2, c + w / 2, () => y, () => y + step * 0.38, mat, 3);
+  }
+}
+export function buildTumba(m, g, o = {}) {
+  const { R, Y0, Y1, RP, RI, HALF } = TUMBA, A0 = Number.isFinite(o.face) ? o.face : TUMBA.A0;
+  const gs = [0, 1, 2, 3, 4, 5, 6, 7].map(k => g(Math.sin(k * Math.PI / 4) * 10.6, Math.cos(k * Math.PI / 4) * 10.6));
+  const y0 = g(0, 0), yb = Math.min(y0, ...gs) - 0.8;          // цоколь садится по самой низкой точке — на склоне не висит
+  m.push().move(0, y0, 0);
+  const lo = yb - y0;
+  // цоколь — камень, барабан — бумага на клею (тёмная: клей и пыль), карниз, купол, шишка
+  m.lathe([[10.6, lo], [10.6, 1.2], [10.1, 1.8], [R, Y0]], 16, { tone: 0.3, code: 0, emis: 0, id: m.id() });
+  m.lathe([[R, Y0], [R, Y1]], 24, { smooth: true, tone: 0.17, code: 0, emis: 0, id: m.id() });
+  m.lathe([[R, Y1], [10.5, Y1 + 0.5], [10.5, Y1 + 1.5], [9.9, Y1 + 2]], 24, { tone: 0.26, code: 0, emis: 0, id: m.id() });
+  m.lathe([[9.9, Y1 + 2], [9.1, Y1 + 4.5], [7.1, Y1 + 7], [4.1, Y1 + 9.2], [1.6, Y1 + 10.4], [1.1, Y1 + 11]], 24, { smooth: true, tone: 0.22, code: 0, emis: 0, id: m.id() });
+  m.lathe([[1.1, Y1 + 11], [1.5, Y1 + 11.8], [0.9, Y1 + 12.8], [0.15, Y1 + 13.6]], 10, { smooth: true, tone: 0.3, code: 0, emis: 0, id: m.id() });
+  // ── старые слои: восток — афиша прошлого сезона под краем свежей; север — почти содрана, полосами;
+  // запад — объявление в рамке. Слов на них нет: старая бумага читается бумагой
+  const rOld = R + 0.1;
+  { const id = m.id(), a0 = A0 + HALF / RP - 0.18, a1 = a0 + 1.45, torn = a => 6 + hh(Math.round(a * 40), 3, 21) * 2.4;
+    sheet(m, rOld, a0, a1, torn, () => 32.5, T(0.5, { id }), 14);
+    printBars(m, rOld + 0.05, a0 + 0.25, a1 - 0.1, 14, 25.5, 1.6, 31, { ...NIGHT, tone: 0.1, id });   // из-под края свежей не выходят: на 0.05 глубины они бы рябили
+    sheet(m, rOld + 0.05, a0 + 0.3, a1 - 0.35, () => 26.4, () => 31.2, { ...NIGHT, tone: 0.12, id }, 8); }   // гравюра шапки — тёмное поле
+  { const id = m.id(), a0 = A0 + HALF / RP + 1.55;
+    for (let k = 0; k < 9; k++) {                                                     // полосы — что осталось после сдирания
+      if (k === 4 && o.live) continue;                                                // эта полоса — живая (liveTumba): висит и ходит на ветру
+      const a = a0 + k * 0.13, top = 33 - hh(k, 1, 51) * 3, bot = top - 4 - hh(k, 2, 53) * 13;
+      if (hh(k, 3, 55) < 0.2) continue;                                               // сорвана до клея
+      sheet(m, rOld, a, a + 0.11, () => bot, () => top, T(0.44 + hh(k, 4, 57) * 0.08, { id }), 2);
+    } }
+  { const id = m.id(), a0 = A0 - HALF / RP - 1.5, a1 = a0 + 1.2;
+    sheet(m, rOld, a0, a1, () => 9, () => 24, T(0.55, { id }), 10);
+    for (const [y, h] of [[9, 0.8], [23.2, 0.8]]) sheet(m, rOld + 0.05, a0, a1, () => y, () => y + h, { ...NIGHT, tone: 0.08, id }, 10);
+    for (const a of [a0, a1 - 0.06]) sheet(m, rOld + 0.05, a, a + 0.06, () => 9, () => 24, { ...NIGHT, tone: 0.08, id }, 1);
+    printBars(m, rOld + 0.05, a0 + 0.15, a1 - 0.15, 11, 21.5, 1.4, 41, { ...NIGHT, tone: 0.1, id }); }
+  // у земли клей и грязь: подол из обрывков
+  { const id = m.id(); for (let k = 0; k < 14; k++) { const a = k * 0.45 + hh(k, 5, 61) * 0.3, w = 0.25 + hh(k, 6, 63) * 0.3, top = Y0 + 1 + hh(k, 7, 65) * 3.5;
+      sheet(m, rOld, a, a + w, () => Y0 + 0.1, () => top, T(0.3 + hh(k, 8, 67) * 0.1, { id }), 2); } }
+  // ── свежая афиша: «ТРАГЕДИЯ» киноварью, под ней пять действий; рамка линейками ──
+  const pid = m.id(), ink = { ...NIGHT, tone: 0.04, code: C.NIGHT, id: m.id() }, red = { tone: 0.9, code: C.CINNABAR, emis: 0, id: m.id() };
+  const pa = A0 - HALF / RP, pb = A0 + HALF / RP;
+  sheet(m, RP, pa, pb, a => 11.4 + (a > pb - 0.12 ? (a - (pb - 0.12)) * 9 : 0), () => 30.6, T(0.64, { id: pid }), 16);   // правый нижний угол отклеился — уголок ниже
+  for (const [y, h] of [[29.4, 0.34], [25.7, 0.18], [13.6, 0.3]]) sheet(m, RI, A0 - (HALF - 1) / RI, A0 + (HALF - 1) / RI, () => y, () => y + h, ink, 12);
+  typeLine(m, RI, A0, 26.5, 'ТРАГЕДИЯ', 0.4, red);
+  POSTER_ACTS.forEach((t, i) => typeLine(m, RI, A0, 23.4 - i * 2.05, t, 0.2, ink));
+  m.pop();
+  return m;
+}
+// живое тумбы: сорванная полоса на севере ходит на ветру и шуршит; а кто остановился у свежей афиши,
+// тот слышит из-за угла театральный звонок. Первый раз — один, вернулся — два, в третий — три, и всё:
+// после третьего звонка начинается действие, а за тумбой — век, названный последним словом афиши.
+// Звонки помнятся между заходами (ardet3d_ring), как карман изнанки
+const RING_KEY = 'ardet3d_ring';
+export const ringMem = (() => { try { const d = JSON.parse(localStorage.getItem(RING_KEY) || '{}'); return { bells: Math.max(0, Math.min(3, +d.bells || 0)) }; } catch (e) { return { bells: 0 }; } })();
+const saveRing = () => { try { localStorage.setItem(RING_KEY, JSON.stringify(ringMem)); } catch (e) { /* не помнится */ } };
+export const TUMBA_STAND = { NEAR: 34, FAR: 120, STILL: 2.5, ARC: 1.1, CALM: 3 };   // точки мира и секунды; ARC — полуугол перед афишей; CALM — быстрее этого (точек в секунду) уже идут
+// решение звонка — чистое: состояние { px, pz, still, away } и сколько звонков уже было → звонить ли сейчас
+// (0 — молчать, иначе — номер звонка) и новое состояние. Новый заход считается, когда отошли дальше FAR;
+// первый подход за сборку мира тоже заход
+export function tumbaStep(st, E, dt, bells) {
+  const d = Math.hypot(E.x, E.z), a = Math.atan2(E.x, E.z), A0 = Number.isFinite(E.face) ? E.face : TUMBA.A0;
+  let da = a - A0; da = Math.atan2(Math.sin(da), Math.cos(da));
+  const speed = st.px === undefined || dt <= 0 ? 0 : Math.hypot(E.x - st.px, E.z - st.pz) / dt;
+  const s = { ...st, px: E.x, pz: E.z };
+  if (d > TUMBA_STAND.FAR) { s.away = true; s.still = 0; return { ring: 0, st: s }; }
+  const front = d < TUMBA_STAND.NEAR && Math.abs(da) < TUMBA_STAND.ARC;
+  s.still = front && speed < TUMBA_STAND.CALM ? (st.still || 0) + dt : 0;
+  if (s.away !== false && s.still >= TUMBA_STAND.STILL && bells < 3) { s.away = false; s.still = 0; return { ring: bells + 1, st: s }; }
+  return { ring: 0, st: s };
+}
+export function liveTumba(m, tk, E, g, mem) {
+  const { R, HALF, RP } = TUMBA, A0 = Number.isFinite(E.face) ? E.face : TUMBA.A0, y0 = g(0, 0);
+  const dt = mem.tk === undefined ? 0 : Math.max(0, Math.min(0.5, (tk - mem.tk) / 60)); mem.tk = tk;
+  // полоса: подвешена верхом на барабане, низ отходит от бумаги по ветру; ветер и порыв — как у деревьев
+  const a = A0 + HALF / RP + 1.55 + 4 * 0.13, top = 33 - hh(4, 1, 51) * 3, len = 11;
+  const gust = Math.max(0, Math.sin(tk * 0.021 + 1.7) * Math.sin(tk * 0.0067 + 0.4));
+  const lift = Math.min(1.2, 0.12 + (E.wind || 0) * 0.7 + gust * 0.8);
+  const sw = lift * (0.85 + 0.15 * Math.sin(tk * 0.11));
+  const paper = T(0.47, { id: m.id() }), n = 4, w = 0.055;
+  m.push().move(0, y0, 0);
+  let py = top, out = 0;
+  for (let k = 0; k < n; k++) {                                                    // по куску: чем ниже, тем дальше от барабана
+    const th = sw * (k + 1) / n, ny = py - (len / n) * Math.cos(th), no = out + (len / n) * Math.sin(th);
+    const r0 = R + 0.12 + out, r1 = R + 0.12 + no;
+    m.quad(onDrum(r1, a - w, ny), onDrum(r1, a + w, ny), onDrum(r0, a + w, py), onDrum(r0, a - w, py), paper);   // лицом наружу
+    m.quad(onDrum(r0, a - w, py), onDrum(r0, a + w, py), onDrum(r1, a + w, ny), onDrum(r1, a - w, ny), paper);   // изнанка — к барабану
+    py = ny; out = no;
+  }
+  m.pop();
+  if (E.sfx && Math.hypot(E.x, E.z) < 60) {                                       // шорох: когда порыв поднимает полосу
+    if (gust > 0.55 && !mem.rustled) { mem.rustled = true; E.sfx.paper(); } else if (gust < 0.3) mem.rustled = false;
+  }
+  const r = tumbaStep(mem.st || { away: true }, E, dt, ringMem.bells);
+  mem.st = r.st;
+  if (r.ring) { ringMem.bells = r.ring; saveRing(); if (E.sfx && E.sfx.bell) E.sfx.bell(r.ring); }
+}
+
 // ключ таблички → форма. Мера 1: размеры даны прямо в точках мира.
 // ВАЖНО для следующих вещей колец: таблички одной клетки раскладчик ставит в ряд через 34 точки
-// (world/sites.js signSpots), поэтому форма таблички должна укладываться примерно в ±16 по x —
-// иначе она накрывает соседние таблички. Вглубь (по z) места больше: там соседей обычно нет
+// (world/sites.js signSpots), а карточка таблички шириной 14 (world/street.js): ближняя кромка соседа —
+// на ±27 точек мира. Форма вместе с упорами должна укладываться в ±27 по x — иначе накрывает соседей.
+// Вглубь (по z) места больше: там соседей обычно нет
 export const RING_BUILDS = [
   // Мера 2.05, не 1: при мере 1 изба выходила 22 точки — ниже странника (он 24). Теперь 44 точки,
   // три метра до конька, как рисунок таблички-постройки в плоской игре. Выше не беру: раскладчик
@@ -393,10 +544,14 @@ export const RING_BUILDS = [
     [[-14.5, 14.5, -14.5, 14.5], [-20.4, -12.6, -5.2, 5.2],
       [-46.4, -42.4, -35, 41], [42.4, 46.4, -35, 41], [-46.4, 46.4, -36.4, -32.4],
       [-46.4, -5.5, 38.4, 42.4], [5.5, 46.4, 38.4, 42.4], [-5.5, 40, 1.1], [5.5, 40, 1.1],
-      // по кресту на могилу, радиус 3.2 — полуразмах перекладины (0.22 высоты) с наклоном.
+      // по кресту на могилу, радиус 3.2 — полуразмах перекладины (0.25 высоты) с наклоном.
       // Холмики не упоры: они в полметра, через такой перешагивают
       [19, 30, 3.2], [30, 30, 3.2], [19, 20, 3.2], [30, 20, 3.2], [19, 10, 3.2],
       [30, 10, 3.2], [19, 0, 3.2], [30, 0, 3.2], [19, -11, 3.2], [30, -11, 3.2],
       [-24, -26, 3.2], [-8, -26, 3.2], [8, -26, 3.2], [-38, 22, 3.2], [-38, 10, 3.2]],
     [-48, 48, -39, 45], { view: [345, 13] }],      // шатёр на 338 точек: кадр отходит и поднимает глаз
+
+  // Афишная тумба: мера 1, тумба в 50 точек (3.5 метра). Упор — по цоколю; поляна маленькая,
+  // вокруг тумбы прятать нечего. Живое — полоса на ветру и звонок (liveTumba)
+  ['steamshadows:west:афишная тумба:1899', buildTumba, 1, [0, 0], [[0, 0, 10.6]], [-12, 12, -12, 12], { view: [74, 7], live: liveTumba }],
 ];

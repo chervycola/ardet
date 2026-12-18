@@ -20,7 +20,8 @@ import { readThrough } from '../world/thread.js';
 import { hasSignature, signatureSVG } from './signature.js';
 import { hasReturned } from '../core/sessionMemory.js';
 import { opisState, opisLine, inscribe } from '../world/opis.js';
-import { nameOf, blankName, personOf, hearLine, withIntro } from '../world/names.js';
+import { nameOf, blankName, personOf, hearLine } from '../world/names.js';
+import { pickTalk, protocolWhen } from './protocol.js';   // выбор набора реплик и «когда» шапки — общие с объёмом (proto3d/talk.js)
 
 // Special use-actions handled directly by main.js (not via useTexts)
 const SPECIAL_USE = new Set(['sit_log', 'shop1', 'shop2', 'shop3', 'gates_pass', 'brainrot_enter', 'branch_plain', 'branch_back', 'well_crank', 'town_well_crank', 'under_up', 'under_ticket', 'under_call', 'under_fish', 'under_sign', 'under_herb', 'under_read', 'horizon_look', 'net_cert', 'net_mute', 'house_exit', 'house_enter']);
@@ -495,9 +496,8 @@ export function startDialogue(loc) {
   }
 
   dlgLoc = loc;
-  dlgLines = (loc.talkLinesReturn && hasReturned()) ? loc.talkLinesReturn
-    : (loc.talkLinesSecond && readThrough(loc.npc)) ? loc.talkLinesSecond : loc.talkLines;   // второй разговор — свои реплики
-  dlgLines = withIntro(loc.npc, dlgLines, loc.talkLines);   // не знакомы — представится и во втором разговоре
+  // после падения — встреча после возвращения; дочитан первый — второй разговор; не знакомы — представится и во втором
+  dlgLines = pickTalk(loc, hasReturned(), readThrough(loc.npc));
   dlgIndex = 0;
   state.transition('dialogue');
   dlgEl.classList.add('on');
@@ -534,18 +534,8 @@ function drawPortrait(npcId) {
   ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
 }
 
-// шапка протокола (ART_BIBLE §06: «Протокол беседы · Шут · вечер третий · у костра»):
-// с кем — и когда: час суток и какие по счёту сутки этого захода
-const ORD = {
-  m: ['первый', 'второй', 'третий', 'четвёртый', 'пятый', 'шестой', 'седьмой', 'восьмой', 'девятый', 'десятый'],
-  f: ['первая', 'вторая', 'третья', 'четвёртая', 'пятая', 'шестая', 'седьмая', 'восьмая', 'девятая', 'десятая'],
-  p: ['первые', 'вторые', 'третьи', 'четвёртые', 'пятые', 'шестые', 'седьмые', 'восьмые', 'девятые', 'десятые'],
-};
-const GEN = { 'день': 'm', 'рассвет': 'm', 'ночь': 'f', 'сумерки': 'p' };
-export function protocolWhen(phase, day) {
-  const ord = ORD[GEN[phase] || 'm'];
-  return day >= 1 && day <= ord.length ? `${phase} ${ord[day - 1]}` : `${phase} № ${day}`;
-}
+// шапка протокола: «когда» — ui/protocol.js protocolWhen (общее с объёмом); наружу — как прежде
+export { protocolWhen };
 
 function typeLine() {
   const nameEl = document.getElementById('dn');
@@ -592,7 +582,7 @@ export function closeDialogue() {
   state.transition('game');
   if (dlgLoc && dlgLoc.npc) {
     events.emit(E.NPC_TALK, dlgLoc.npc, dlgLoc);
-    if (dlgLines.length && dlgIndex >= dlgLines.length - 1) events.emit('dialogue.done', dlgLoc.npc);   // дочитан до конца (канал машиниста — world/dispatch.js)
+    if (dlgLines.length && dlgIndex >= dlgLines.length - 1) events.emit('dialogue.done', dlgLoc.npc, dlgLoc);   // дочитан до конца (канал машиниста — world/dispatch.js; место — барьерам края)
   }
   dlgLoc = null;
   dlgLines = [];

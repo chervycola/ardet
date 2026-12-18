@@ -60,6 +60,10 @@ import { U1, U1_TEXT, U1_STATE, PLACE_U1, nileLevel, cistIn, skyDay, skyLightK, 
 import { U6, U6_TEXT, PLACE_U6, zw as mossZ, fy as mossFy, mossDry as mossDryOf, dryReach, heartInit, heartStep, growInit, growStep, emberCircle, emberBoost, abyssEmber, dreamP, buildMossLife, ONK_STATE, buildOnkPlate, buildOnkCover } from './under6.js';   // бездна: ход мха U6 (этап 6)
 import { drawMossDream, setDreamPalette } from '../src/render/mindfx.js';   // сон в ходе мха — путешествие по границам рассудка (слово автора 23.11)
 import * as USND from './undersound.js';                // звук изнанки (без музыки)
+import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
+import { nameOf, personOf, PLACE_OF } from '../src/world/names.js';   // имена по знакомству: до «W.» — пустая строка
+import { hasSignature, signatureSVG } from '../src/ui/signature.js';   // подпись свидетеля на полях протокола
+import { RESIDENT_TEXT, cubits } from '../src/content/folk_residents.js';   // смотритель нилометра: реплика с уровнем разлива
 
 const $ = id => document.getElementById(id);
 const Q = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
@@ -96,6 +100,8 @@ const pocket = (() => { try { const d = JSON.parse(localStorage.getItem(UND_KEY)
 let southSave = 0;
 const savePocket = () => { try { localStorage.setItem(UND_KEY, JSON.stringify(pocket)); } catch (e) { /* не помнится */ } };
 const seenScenes = new Set();                           // сцены спусков, показанные за этот заход: первое дело — сцена, второе — вниз
+// у места есть разговор (content/dialogues.js) — его цель несёт место и дело «говорить» (то же слово, что у Дежурного, under7.js)
+const talkOf = l => (TALK.hasTalk(l) ? { loc: l, use: 'talk', useLabel: 'говорить' } : {});
 // входы в изнанку наверху — дело у места (канон: «спуск — пасхалка, не кнопка»): заклеенный вход метро, морозилка в подсобке парка
 const DOWN = { metro_sealed: { under: 'u5', useLabel: '↓ под ленту', scene: U5_TEXT.sealed }, park_freezer: { under: 'u7', useLabel: '❄ морозилка', scene: U7_TEXT.freezer },
   colonnade: { under: 'u2', from: 'west', useLabel: '→ вглубь', scene: U2_TEXT.west },
@@ -361,7 +367,9 @@ async function loadScene(key, first = false) {
   for (const c of cards) {
     const T = c.thing, ax = c.wx0 + c.w / 2;
     c.X = ax - CX; c.Y = groundY(ax, T.gy); c.Z = (T.gy - CY) * ZS; c.dy = T.gy - (c.wy0 + c.h);
-    if (T.name && T.look && !(T.loc && T.loc.npc)) targets.push({ id: T.id || null, X: c.X, Y: c.Y + Math.min(c.h, 30) * 0.5, Z: c.Z, name: T.name, look: T.look, r: Math.max(30, c.w * 0.7), card: c });
+    // место с чужим именем (палатка, равнина) зовётся по знакомству: до встречи — «Палатка», «Равнина» (world/names.js PLACE_OF)
+    // в палатке сидит Старец: его фигура внутри формы, точка взгляда у них одна — разговор с ним идёт и от палатки
+    if (T.name && T.look && !(T.loc && T.loc.npc)) targets.push({ id: T.id || null, X: c.X, Y: c.Y + Math.min(c.h, 30) * 0.5, Z: c.Z, get name() { return T.loc && PLACE_OF[T.loc.id] ? nameOf(T.loc) : T.name; }, look: T.look, ...(T.loc && T.loc.id === 'tent' ? talkOf(loc('elder_home')) : {}), r: Math.max(30, c.w * 0.7), card: c });
   }
   const byId = id => cards.find(c => c.thing.id === id || !!(c.thing.kind === 'место' && c.thing.loc && c.thing.loc.streetKey === id));
 
@@ -388,7 +396,13 @@ async function loadScene(key, first = false) {
     live.light = { X: base[0], Y: base[1] + 9, Z: base[2], r: 215, k: 1.25, warm: true, breath: 0.26, ph: 0, flicker: 0.1, fire: true };
     lights.push(live.light);
     const lg = loc('firelog'), lc = byId('firelog');
-    if (lg && lc) { place(lg.x + 15, lg.y + lg.h - 2, m => buildLog(m)); hidden.add(lc); }
+    if (lg && lc) { place(lg.x + 15, lg.y + lg.h - 2, m => buildLog(m)); hidden.add(lc);
+      // на бревно садятся (у прежней игры — «СЕСТЬ», sitOnLog): W зовёт «Садись, раз не ты» и «досидишь до тишины —
+      // экскурсия окончена». Сел — глаз ниже, лицом к огню; шагнул — встал (как с края кровати)
+      const sx = lg.x + 15, sy = lg.y + lg.h - 2, sp = at(sx, sy);
+      for (let i = targets.length - 1; i >= 0; i--) if (targets[i].id === 'firelog') targets.splice(i, 1);   // общая цель места — без дела; её место занимает эта
+      if (lg.look) targets.push({ id: 'firelog', X: sp[0], Y: sp[1] + 10, Z: sp[2], name: lg.name, look: lg.look, use: 'sit', useLabel: '⌂ сесть',
+        seat: { x: sx, y: sy, yaw: Math.atan2(-(fcx - sx), (fcy - sy) * ZS) }, r: 30 }); }
   }
   const jh = loc('jester_home'), jc = byId('jester_home');
   if (jh && live) {
@@ -398,7 +412,8 @@ async function loadScene(key, first = false) {
       const bp = at(jh.x + 12 + seat.pile[0], jh.y + 46 + seat.pile[1] / ZS); statics.push().move(bp[0], bp[1], bp[2]).rotY(W_YAW + seat.turn); buildBonePile(statics); statics.pop(); }
     if (jc) hidden.add(jc);
     blockers.push({ x: jh.x + 12, y: jh.y + 46, r: 7 });
-    targets.push({ id: 'jester_home', X: live.w[0], Y: live.w[1] + 30, Z: live.w[2], name: 'W', look: jh.look || 'Сидит у костра.', r: 34 });
+    // имя — по знакомству: пока не представился («W.»), строка пустая; дело — говорить (протокол беседы)
+    targets.push({ id: 'jester_home', X: live.w[0], Y: live.w[1] + 30, Z: live.w[2], get name() { return nameOf(jh); }, look: jh.look, ...talkOf(jh), r: 34 });
   }
   // у каждой вещи в объёме — своя привязка (tf): где стоит ось, во сколько раз крупнее рисунка, как повёрнута;
   // по ней ставятся её свет и взгляд на неё
@@ -421,8 +436,10 @@ async function loadScene(key, first = false) {
     if (rects.length || o.holes) { formed.add(id); if (l.id !== id) formed.add(l.id); }   // табличка слоя: отсев по имени места — своей твёрдости у табличек пока нет, но форма её снимет, когда появится
     // живое формы (o.live): то, что в рисунке игры движется, собирается каждый кадр отдельной фигурой — в мерах формы,
     // на её месте; неподвижный сборщик тогда это пропускает (третий довод: { live: true })
-    place(gx, gy, m => fn(m, gm, { live: !!o.live }), k);
-    if (o.live) figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined }, gm, f.mem); m.pop(); } });
+    // face — куда смотрит форма, если ей это важно: за городком вещи смотрят на городок (тот же faceOf, что у фигур)
+    const face = faceOf(gx, gy);
+    place(gx, gy, m => fn(m, gm, { live: !!o.live, face }), k);
+    if (o.live) figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND }, gm, f.mem); m.pop(); } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
     for (const h of o.holes || []) { if (h[0] === 'e') holes.ellipses.push([p[0] + h[1] * k, p[2] + h[2] * k, h[3] * k, h[4] * k]); else holes.polys.push(h.slice(1).map(([x, z]) => [p[0] + x * k, p[2] + z * k])); }
     if (o.floor) { const b = o.floorBox || clear;
       floors.push({ x0: gx + b[0] * k, x1: gx + b[1] * k, y0: gy + b[2] * k / ZS, y1: gy + b[3] * k / ZS, f: (wx, wy) => { const v = o.floor((wx - gx) / k, (wy - gy) * ZS / k, gm); return v === undefined || v === null ? null : p[1] + v * k; } }); }
@@ -449,6 +466,9 @@ async function loadScene(key, first = false) {
       // смотритель на площадке — фигурой в свой рост (крой и работа — из таблицы жителей игры)
       const F = folkOn(id, l, 0);
       if (F) figs.push({ p: [p[0] + 2.5 * k, p[1] + 67.6 * k, p[2] - 6 * k], yaw: folkYaw(F.o), l, mem: {}, build: (m, tk, _l, E, f) => { const G = folkOn(id, l, tk); if (G) buildFolk(m, folkStill(id, G, f, E, tk), tk); } });
+      // с ним говорят снизу, от подножия: взгляд меряется по земле, высота площадки ему не мешает. Сказал однажды — дальше молчит (канон)
+      if (l.look) targets.push({ id: 'folk_beacon', X: p[0] + 2.5 * k, Y: p[1] + 67.6 * k + 16, Z: p[2] - 6 * k, name: l.name, look: l.look, ...talkOf(l), r: 60 });
+      if (l.id === whoId) who = [p[0] + 2.5 * k, p[2] - 6 * k];
     }
   }
   // поезд и горящая мусорка — формами (wrecks.js): фигура там живёт внутри вещи. Машинист — в будке, на своём месте,
@@ -463,7 +483,7 @@ async function loadScene(key, first = false) {
       const cab = P(trainPoint(TRAIN_CAB.x, TRAIN_CAB.floor, TRAIN_CAB.z)), stack = P(trainPoint(TRAIN_STACK[0], TRAIN_STACK[1])), eye = P(trainPoint(TRAIN_CAB.eye[0], TRAIN_CAB.eye[1], 8.2));
       figs.push({ p: cab, yaw: -Math.PI / 2, l, build: (m, tk) => buildMachinist(m, tk) });          // лицом вперёд — к носу
       figs.push({ p: stack, yaw: 0, l, build: (m, tk) => buildSteam(m, tk, W.wind.x) });
-      if (c.thing.look) targets.push({ id: c.thing.id || null, X: eye[0], Y: eye[1], Z: eye[2], name: c.thing.name, look: c.thing.look, r: 70 });
+      if (c.thing.look) targets.push({ id: c.thing.id || null, X: eye[0], Y: eye[1], Z: eye[2], name: c.thing.name, look: c.thing.look, ...talkOf(l), r: 70 });   // машинист говорит из будки
       if (l.id === whoId) who = [eye[0], eye[2]];
       lights.push({ X: cab[0], Y: cab[1] + 30, Z: cab[2] - 4, r: 52, k: 0.55, warm: false, breath: 0, ph: 0, flicker: 0.03 });   // тусклый свет места — в будке: машиниста видно и ночью
     } }
@@ -475,7 +495,7 @@ async function loadScene(key, first = false) {
       for (const r of DUMP_FEET) foot(gx, gy, 1, r);
       // ветер рвёт дым: в бурю бес не собирается, кто бы ни подошёл
       figs.push({ p, yaw: 0, l, mem: st, build: (m, tk, _l, E) => { st.key = demonWind(E.wind) < 0.5 ? 'дым рвёт ветром' : Math.hypot(S.x - gx, (S.y - gy) * ZS) < 150 ? 'собирается из дыма' : 'дым'; buildDumpsterLive(m, tk, stepDemon(st, tk, Math.hypot(S.x - gx, (S.y - gy) * ZS) < 150) * demonWind(E.wind), W.wind.x); } });
-      if (c.thing.look) targets.push({ id: c.thing.id || null, X: p[0], Y: p[1] + 30, Z: p[2] + 12, name: c.thing.name, look: c.thing.look, r: 60 });
+      if (c.thing.look) targets.push({ id: c.thing.id || null, X: p[0], Y: p[1] + 30, Z: p[2] + 12, name: c.thing.name, look: c.thing.look, ...talkOf(l), r: 60 });
       if (l.id === whoId) who = [p[0], p[2]];
     } }
   // фигуры — формами: кто стоит в этом месте (figures.js); их карточки прячутся. Тело стоит, к идущему не поворачивается.
@@ -504,7 +524,8 @@ async function loadScene(key, first = false) {
       } });
       hidden.add(c); blockers.push({ x: l.x + 12, y: l.y + 46, r: 7 });
       if (l.id === whoId) who = [p[0], p[2]];
-      if (T.look) targets.push({ id: T.id || null, X: p[0], Y: p[1] + 30, Z: p[2], name: '', look: T.look, r: 34 });
+      // слова осмотра у огня зависят от знакомства (W или «он»): берутся живыми, а не снимком при сборке
+      if (T.look) targets.push({ id: T.id || null, X: p[0], Y: p[1] + 30, Z: p[2], get name() { return nameOf(l); }, get look() { return l.look || T.look; }, ...talkOf(l), r: 34 });
       figs.push({ p: fp, yaw: 0, l, build: (m, tk) => buildSmallFire(m, tk) });
       blockers.push({ x: l.x - 16, y: l.y + 46, r: 7 });
       lights.push(fl);
@@ -518,7 +539,8 @@ async function loadScene(key, first = false) {
     if (l.id === whoId) who = [p[0], p[2]];
     if (F.rect) foot(gx, gy, 1, F.rect); else if (F.r) blockers.push({ x: gx, y: gy, r: F.r });
     if (F.light) { fig.light = { X: p[0] + F.light.x, Y: p[1] + F.light.y, Z: p[2] + F.light.z, r: F.light.r, k: F.light.k, warm: true, breath: 0.2, ph: 0.3, flicker: 0.12 }; fig.lightY = fig.light.Y; lights.push(fig.light); }   // пламя в руке светит; опустит руку — свет ниже
-    if (T.look) targets.push({ id: T.id || null, X: p[0], Y: p[1] + F.h, Z: p[2], name: F.named ? T.name : '', look: T.look, r: 36 });
+    // имён фигуры не носят (слово автора 11.12) — имя с ними приходит в шапку протокола, по знакомству
+    if (T.look) targets.push({ id: T.id || null, X: p[0], Y: p[1] + F.h, Z: p[2], name: F.named ? T.name : '', look: T.look, ...talkOf(l), r: 36 });
   }
   // деревья — формами по породам игры (trees.js): ближние подробно, дальний круг — проще и без мелочи
   {
@@ -631,7 +653,7 @@ async function loadScene(key, first = false) {
     // распорядок (life.js): занятие — по суткам, ветру и тому, рядом ли странник. На новое место фигура идёт, а не
     // прыгает; голову к подошедшему поворачивает тот, кому это по работе; упор и взгляд на неё идут за ней
     const mem = {}, cr = Math.cos(rot), sr = Math.sin(rot), blk = { x: wx + CX, y: wz / ZS + CY, r: 4 };
-    const tg = T.look ? { X: wx, Y: piv[1] + own + G.up + 16, Z: wz, name: T.name, look: T.look, r: 40 } : null;
+    const tg = T.look ? { id: T.id || null, X: wx, Y: piv[1] + own + G.up + 16, Z: wz, name: T.name, look: T.look, ...talkOf(l), r: 40 } : null;
     figs.push({ p: piv, yaw: rot, l, mem, build: (m, tk, _l, E) => {
       const Q2 = folkOn(l.npc, l, tk); if (!Q2) return;
       const was = mem.at || [wx, wz];
@@ -913,7 +935,7 @@ function dutyTalkOpen() {
   if (!UND) return;
   const { said, lines } = dutyTalk(pocket.kept, UND.keptNow, pocket.met);
   if (said) { pocket.met.push(said); savePocket(); }
-  openText({ name: U7_TEXT.dutyName, look: lines.join('\n\n') });
+  talkOpen({ id: 'u_watchman', npc: 'watchman', talkLines: lines }, { lines, name: U7_TEXT.dutyName });   // протоколом беседы, как в прежней игре
 }
 // чужая строка над дверью криосклепа: «❄ дочитать, не выдохнув» — вдохнул, иней прописывает её заново (канон)
 function readForeign() {
@@ -1328,7 +1350,7 @@ function seamShow(q) {
 }
 function step(dt) {
   S.t += dt;
-  if (CLOCK) S.phase = clockStep(S.phase, dt, W.DAY_LEN);   // сутки идут сами: за заглавной и пока мир дособирается шага нет — час стоит
+  if (CLOCK) { const ph0 = S.phase; S.phase = clockStep(S.phase, dt, W.DAY_LEN); if (S.phase < ph0 - 0.5) TALK.talkNextDay(); }   // сутки идут сами (перевалили — следующие сутки в шапке протокола): за заглавной и пока мир дособирается шага нет — час стоит
   // смена зоны (кольцо или сторона) — шов: кадр распускается, за изнанкой мир дособирается; ушёл далеко — тихая досборка
   if (GAME && !S.wake && !HST.inside && !seam && !UND) {
     const z = zoneOf(S.x, S.y);
@@ -1361,6 +1383,7 @@ function step(dt) {
   else if (pocket.shadow && W.skyAt(S.phase).sun) { pocket.shadow = false; savePocket(); }   // тень цветка держится до первого дневного света (канон)
   // сидит на краю кровати, пока не шагнул: шагнул — встал. В первое пробуждение — не раньше, чем веки открылись совсем
   if (S.seated) { if (Math.hypot(f, s) > 0.01 && (!S.wake || !S.wake.first || S.wake.t / S.wake.len > 0.87)) { S.seated = false; wakeSkip(); } else { f = 0; s = 0; } }
+  if (talk) { f = 0; s = 0; }                             // говорят стоя (как в прежней игре): ходить — уйти из разговора Esc
   const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
   const areaNow = UND ? UND.P.area(S.x - CX, (S.y - CY) * ZS) : null, abyssNow = !!(UND && UND.P.heart && UND.P.heart(areaNow));
   const top = ((keys.has('ShiftLeft') || keys.has('ShiftRight')) ? RUN : WALK) * (UND && UND.P.pace ? UND.P.pace(areaNow) : 1);
@@ -1440,16 +1463,24 @@ function focus() {
     $('p3hint').hidden = !best || !(best.look || best.stamp);
     $('p3bLook').hidden = !best || !(best.look || best.stamp);
     const ub = $('p3bUse'); ub.hidden = !(best && best.use); if (best && best.use) ub.textContent = best.useLabel || (best.room ? '⌂ выйти' : '⌂ войти');
-    if (!best && S.lookOpen) closeLook();
+    if (!best && S.lookOpen && !talk) closeLook();
   } else if (best) {                                                                       // та же вещь, а дело у неё появилось или ушло (подошёл, встал)
     const u = best.use, ub = $('p3bUse'), lab = u ? best.useLabel || (best.room ? '⌂ выйти' : '⌂ войти') : '';
     if (ub.hidden === !!u || (u && ub.textContent !== lab)) { ub.hidden = !u; if (u) ub.textContent = lab; }
   }
 }
-let lookLines = [], lookLine = 0;
-function openLook() { if (S.focus && (S.focus.look || S.focus.stamp)) openText(S.focus); }
+let lookLines = [], lookLine = 0, lookTalk = null;
+// осмотр фигуры, у которой есть разговор: дочитал осмотр — дальше разговор (слово автора: «при нажатии на Е он осматривается,
+// но не открывается окно диалога после»). Esc закрывает осмотр без разговора
+function openLook() {
+  if (!S.focus || !(S.focus.look || S.focus.stamp)) return;
+  const f = S.focus;
+  openText(f);
+  lookTalk = f.loc && f.use === 'talk' ? f.loc : null;
+}
 // бумага: слова вещи или сцены ({ name, look, stamp }); абзацы — по одному, дальше — нажатием
 function openText(o) {
+  lookTalk = null;
   const raw = String(o.look || '').replace(/<[^>]+>/g, '');
   lookLines = raw.split('\n\n').filter(s => s.trim());
   if (!lookLines.length) lookLines = [raw];
@@ -1462,20 +1493,71 @@ function openText(o) {
   $('p3look').hidden = false; S.lookOpen = true; $('p3').classList.add('looking');
 }
 function advanceLook() {
+  if (talk) { talkNext(); return; }
   if (!S.lookOpen) return;
   if (lookLine < lookLines.length - 1) {
     lookLine++;
     $('p3lookText').textContent = lookLines[lookLine];
     $('p3look').classList.toggle('more', lookLine < lookLines.length - 1);
-  } else closeLook();
+  } else { const lt = lookTalk; closeLook(); if (lt) talkOpen(lt); }
 }
+// ── РАЗГОВОР: протокол беседы на той же бумаге (proto3d/talk.js). Реплика — целиком, с её пустыми строками (у прежней
+// игры абзацы внутри реплики — одна реплика); последняя — «Уйти» и пометка на полях. Пока говорят, странник стоит;
+// повернул голову — бумага не закрывается (в осмотре закрывается). W своего занятия не меняет: разговор его не трогает
+let talk = null;                                          // { loc, lines, i, name }
+const refreshName = () => { const f = S.focus, el = $('p3name'); if (!f || !el) return; el.textContent = f.name || ''; el.hidden = !f.name; };
+function talkOpen(loc, opts = {}) {
+  if (!loc || S.wake || S.busy || seam) return;
+  const { lines, set } = TALK.talkPick(loc, opts.lines || (loc.id === 'folk_nilometer' ? nileTalk() : null));
+  if (!lines.length) return;
+  if (S.lookOpen) closeLook();
+  talk = { loc, lines, set, i: 0, name: opts.name };
+  TALK.talkStart(loc);
+  $('p3look').hidden = false; S.lookOpen = true; $('p3').classList.add('looking', 'talking');
+  drawTalk();
+}
+function drawTalk() {
+  const { loc, lines, i } = talk, line = String(lines[i] || ''), last = i >= lines.length - 1;
+  if (TALK.talkHear(loc, line)) refreshName();                                 // представился — имя в шапку сейчас же
+  const h = TALK.talkHead(loc, W.skyAt(S.phase).name, talk.name), nm = $('p3lookName');
+  nm.textContent = ''; nm.hidden = false;
+  const who = document.createElement('span'); who.className = 'p3who'; who.textContent = h.who; nm.append(who);
+  if (h.blank) { const b = document.createElement('span'); b.className = 'p3blank'; nm.append(b); }
+  const when = document.createElement('span'); when.className = 'p3when'; when.textContent = h.when; nm.append(when);
+  $('p3lookText').textContent = line;
+  $('p3look').classList.remove('more', 'stamped'); $('p3lookStamp').hidden = true;
+  const op = $('p3lookOpts'); op.textContent = ''; op.hidden = false;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'p3opt'; b.textContent = last ? TALK.LEAVE : TALK.NEXT;
+  b.addEventListener('click', e => { e.stopPropagation(); talkNext(); }); op.append(b);
+  if (last) { const mg = document.createElement('div'); mg.className = 'p3marg';
+    if (hasSignature()) { mg.textContent = TALK.MARGIN_SIGNED + ' '; mg.insertAdjacentHTML('beforeend', signatureSVG(22)); } else mg.textContent = TALK.MARGIN_NONE;
+    op.append(mg); }
+}
+function talkNext() { if (!talk) return; if (talk.i < talk.lines.length - 1) { talk.i++; drawTalk(); } else talkLeave(); }
+// ушёл: на последней реплике — дочитан (второй разговор встанет в следующий раз); раньше — просто ушёл
+function talkLeave() {
+  if (!talk) return;
+  const t = talk; talk = null;
+  TALK.talkEnd(t.loc, t.i >= t.lines.length - 1, t.set);
+  const op = $('p3lookOpts'); op.hidden = true; op.textContent = ''; $('p3').classList.remove('talking');
+  closeLook(); refreshName();
+}
+// сесть на бревно у костра: странник на сиденье, лицом к огню, глаз сидящего; шагнул — встал (step: S.seated)
+function sitDown(seat) {
+  if (S.wake || S.busy || seam) return;
+  closeLook(); dropFocus();
+  S.x = seat.x; S.y = seat.y; S.yaw = seat.yaw; S.pitch = -0.08; S.vx = 0; S.vz = 0; S.seated = true;
+}
+// смотритель нилометра меряет разлив тем, сколько странник пробыл на юге колец (в объёме — свой счёт, как у цистерны)
+const nileTalk = () => { const T = RESIDENT_TEXT.folk_nilometer; return T && typeof T.talk === 'function' ? T.talk(cubits(nileLevel(pocket.south))) : null; };
 // бумажки следом (канон: «Закрыл — бумажка …»): встают, как только закроется открытая — чем бы ни закрыли; событие не перебивает
 // того, что читают; пока пишется шёпот или иней — ждёт, чтобы не закрыть строку; на смене места очередь сгорает
 let papers = [];
 const papersHeld = () => S.lookOpen || (UND && (UND.frost || UND.t < (UND.whisperUntil || 0)));
 function paperAfter(o) { if (papersHeld()) papers.push(o); else openText(o); }
 function closeLook() {
-  $('p3look').hidden = true; S.lookOpen = false; $('p3').classList.remove('looking'); lookLines = []; lookLine = 0;
+  if (talk) { talkLeave(); return; }                       // бумагу разговора закрывают уходом: смена места, спуск, Esc
+  $('p3look').hidden = true; S.lookOpen = false; $('p3').classList.remove('looking'); lookLines = []; lookLine = 0; lookTalk = null;
   if (papers.length) { if (!UND) papers.length = 0; else if (!papersHeld()) openText(papers.shift()); }
 }
 
@@ -1494,6 +1576,7 @@ const ACT = {
   // дело у вещи: у двери дома — открыть её или прикрыть (она не заперта); у заклеенного входа метро — первое дело
   // показывает сцену, второе ведёт вниз (канон); внизу — подуть на уголёк, взять билет, подняться эскалатором
   use() {
+    if (talk) return;                                       // в разговоре дело не действует: дальше — E, уйти — Esc
     const f = S.focus, u = f && f.use;
     if (u === 'door') { HST.want = HST.door > 0.5 ? 0 : 1; closeLook(); }
     else if (u === 'down') { if (f.locked && f.locked()) { openText({ name: f.sceneLocked.title, look: f.sceneLocked.text }); USND.tape(); } else if (seenScenes.has(f.id)) goUnder(f.under, f.from); else { seenScenes.add(f.id); openText({ name: f.scene.title, look: f.scene.text }); USND.tape(); } }
@@ -1505,7 +1588,8 @@ const ACT = {
     else if (u === 'lay') layShadow(f);
     else if (u === 'blow') greet();
     else if (u === 'ticket') takeTicket();
-    else if (u === 'talk') dutyTalkOpen();
+    else if (u === 'talk') { if (f.loc) talkOpen(f.loc); else dutyTalkOpen(); }
+    else if (u === 'sit' && f.seat) sitDown(f.seat);
     else if (u === 'read') readForeign();
     else if (u === 'touch') touchPlate();
     else if (u === 'cover') uncover();

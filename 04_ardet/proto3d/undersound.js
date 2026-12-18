@@ -249,3 +249,18 @@ export function roomDraft(on) {
   room.ng.gain.cancelScheduledValues(t); room.ng.gain.setValueAtTime(room.ng.gain.value, t); room.ng.gain.linearRampToValueAtTime(v, t + 1.5);
   room.lg.gain.cancelScheduledValues(t); room.lg.gain.setValueAtTime(room.lg.gain.value, t); room.lg.gain.linearRampToValueAtTime(lv, t + 1.5);
 }
+// театральный звонок из-за угла — у афишной тумбы на шве к веку катастроф (ringthings.js liveTumba): наверху,
+// но тем же синтезом и той же «атмосферой». Электрический, дребезжит; n звонков подряд (первый, второй, третий),
+// далёкий: глухо и тихо. Тон — не свеча, не песня: металл и пружина
+export function bell(n = 1) {
+  if (!ensure()) return;
+  for (let k = 0; k < n; k++) {
+    const t0 = ctx.currentTime + 0.4 + k * 1.9, len = 1.15;
+    const g = ctx.createGain(), am = ctx.createGain(), lfo = ctx.createOscillator(), depth = ctx.createGain(), b = filt('bandpass', 1800, 1.4), lp = filt('lowpass', 2400);
+    env(g, t0, [[0.03, 0.055], [len - 0.2, 0.05], [len, 0]]);
+    am.gain.value = 0.5; lfo.type = 'square'; lfo.frequency.value = 23; depth.gain.value = 0.5; lfo.connect(depth); depth.connect(am.gain);   // молоточек: 23 удара в секунду
+    for (const [f, lv] of [[1480, 1], [2215, 0.5], [3320, 0.22]]) { const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.004); og.gain.value = lv; o.connect(og); og.connect(am); o.start(t0); o.stop(t0 + len + 0.05); }
+    am.connect(b); b.connect(lp); lp.connect(g); g.connect(out);
+    lfo.start(t0); lfo.stop(t0 + len + 0.05);
+  }
+}

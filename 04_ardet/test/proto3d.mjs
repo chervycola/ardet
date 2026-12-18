@@ -65,6 +65,10 @@ const SITE = createRequire(import.meta.url)('../site.js');     // папка с�
 const AVL = await import('../proto3d/archvol.js');            // объём постройки эпохи из плана набора (этап 2 плана моделирования)
 const KIT = await import('../src/sprites/arch/kit.js');
 const RT = await import('../proto3d/ringthings.js');          // вещи колец формами: становище
+const DISC = await import('../src/world/disc.js');            // кольца диска: где кончается кольцо тумбы
+const TALK3 = await import('../proto3d/talk.js');             // разговоры в объёме
+const NAMES = await import('../src/world/names.js');          // имена по знакомству
+const PROTO = await import('../src/ui/protocol.js');          // выбор набора реплик, общий у двух игр
 const STREET = await import('../src/world/street.js');        // таблички улицы игры: у них постоянный ключ
 
 let pass = 0, fail = 0;
@@ -539,7 +543,7 @@ test('сцена «житель»: к каждой фигуре можно пр�
   ok(/const WHO = W\.locations\.filter\(l => l\.npc && l\.id !== 'jester_home'/.test(mn), 'список тех, к кому можно прийти');
   ok(/who\(\) \{[^}]*loadScene\('who:' \+ WHO\[\(i \+ 1\) % WHO\.length\]\)/.test(mn) && /e\.code === 'Digit6'\) ACT\.who\(\)/.test(mn) && /\['p3bWho', ACT\.who\]/.test(mn), 'клавиша 6 и кнопка ведут к следующему');
   ok(/id="p3bWho"[^>]*>житель</.test(pg), 'кнопка «житель» на листе');
-  eq((mn.match(/if \(l\.id === whoId\) who = /g) || []).length, 5, 'встаём к тому, кого выбрали (поезд, мусорка, W у края, фигура со своей формой, житель общего кроя):');
+  eq((mn.match(/if \(l\.id === whoId\) who = /g) || []).length, 6, 'встаём к тому, кого выбрали (поезд, мусорка, W у края, фигура со своей формой, житель общего кроя, смотритель Каланчи):');
   ok(/whoId = String\(key\)\.startsWith\('who:'\) \? String\(key\)\.slice\(4\) : null/.test(mn), 'кого выбрали — из названия сцены «житель»; сцена обхода (at:) никого не выбирает');
   ok(/if \(groundY\(px, py\) > hf \+ \(he - hf\) \* k \/ 9 - 0\.5\) return false;/.test(mn), 'гребень между нами и его ногами — место не годится');
   // к кому придём: все фигуры мира, кроме W у костра городка (он — место «у костра»)
@@ -1026,7 +1030,7 @@ test('места городка формами, этап 1б: дальний к�
   const all = rows.filter((r, i) => rows.findIndex(q => q[0] === r[0]) === i);
   const rect = r => { const [id, , k, [dx, dy], , c] = r, l = W.locations.find(q => q.id === id || q.streetKey === id); ok(l, id + ': формы нет в мире'); const gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy; return c ? [gx + c[0] * k, gx + c[1] * k, gy + c[2] * k, gy + c[3] * k] : null; };
   const rs = all.filter(r => r[5]);
-  // вложенная поляна — не беда, а порядок вещей: дом Лунного стоит на его же равнине.
+  // вложенная поляна — не беда, а порядок вещей: место стоит на своей же равнине.
   // Ищем встречное наложение: две формы влезли одна в другую боком
   const inside = (a, b) => a[0] >= b[0] - 1 && a[1] <= b[1] + 1 && a[2] >= b[2] - 1 && a[3] <= b[3] + 1;
   for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
@@ -1106,7 +1110,7 @@ test('городок живёт: у двадцати двух мест и у д�
   for (const id of ['overpass', 'rocket', 'bus', 'exit', 'powerline']) { const [, fn, , , , , o] = B[id], m = new Mesh(); o.live(m, 40, day, flat(), {}); eq(m.count, fn(new Mesh(), flat()).count - fn(new Mesh(), flat(), { live: true }).count, id + ', вынуто и собрано живым:'); }
   // подключено к кадру: сборщик узнаёт, что живое соберут отдельно; живая часть стоит в мере формы и знает, где идущий, ветер и солнце
   const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js');
-  ok(/place\(gx, gy, m => fn\(m, gm, \{ live: !!o\.live \}\), k\);/.test(mn) && /if \(o\.live\) figs\.push\(\{ p, yaw: 0, l, mem: \{\}, build: \(m, tk, _l, E, f\) => \{ m\.push\(\)\.scale\(k\); o\.live\(m, tk, \{ time: E\.time, wind: E\.wind, wx: E\.wx, az: E\.az, el: E\.el, sun: E\.sun, x: \(E\.ex - p\[0\]\) \/ k, z: \(E\.ez - p\[2\]\) \/ k, house: id === 'wake_house' \? houseNow\(\) : undefined \}, gm, f\.mem\); m\.pop\(\); \} \}\);/.test(mn), 'живые части не подключены к кадру');
+  ok(/const face = faceOf\(gx, gy\);/.test(mn) && /place\(gx, gy, m => fn\(m, gm, \{ live: !!o\.live, face \}\), k\);/.test(mn) && /if \(o\.live\) figs\.push\(\{ p, yaw: 0, l, mem: \{\}, build: \(m, tk, _l, E, f\) => \{ m\.push\(\)\.scale\(k\); o\.live\(m, tk, \{ face, time: E\.time, wind: E\.wind, wx: E\.wx, az: E\.az, el: E\.el, sun: E\.sun, x: \(E\.ex - p\[0\]\) \/ k, z: \(E\.ez - p\[2\]\) \/ k, house: id === 'wake_house' \? houseNow\(\) : undefined, sfx: USND \}, gm, f\.mem\); m\.pop\(\); \} \}\);/.test(mn), 'живые части не подключены к кадру');
   ok(/az: sk\.sun\.az, el: sk\.sun\.elev \};/.test(mn), 'живым частям не идёт место солнца');
   // пар и свет растром: у грани-земли со своим светом контура нет — и сосед линии не даёт
   ok(/vAtt\.w > 0\.001 \? 0\.0 : 1\.0\);/.test(rn) && /if \(abs\(sn\.b - s\.b\) > 0\.002 && sn\.a > 0\.5\) \{/.test(rn), 'у тающего пара остаётся рамка');
@@ -1267,7 +1271,7 @@ test('вещи дома — вещи игры: имена и слова осмо
   ok(n > 30, 'царапин надписи на двери: ждали ≥30, вышло ' + n);
   // ботинки — пока не обулся; печать — на карточке осмотра, киноварью; дело двери — клавишей и кнопкой
   ok(homeLive({ door: 0, slit: 0, boots: true, dist: 5 }).count > shut.count + 60, 'ботинок у порога нет');
-  ok(/id="p3lookStamp"/.test(pg) && /--cinnabar: #C23B2B/.test(pg) && /st\.textContent = o\.stamp \|\| ''; st\.hidden = !o\.stamp;/.test(mn) && /function openLook\(\) \{ if \(S\.focus && \(S\.focus\.look \|\| S\.focus\.stamp\)\) openText\(S\.focus\); \}/.test(mn), 'печати двери нет на карточке');
+  ok(/id="p3lookStamp"/.test(pg) && /--cinnabar: #C23B2B/.test(pg) && /st\.textContent = o\.stamp \|\| ''; st\.hidden = !o\.stamp;/.test(mn) && /function openLook\(\) \{\n  if \(!S\.focus \|\| !\(S\.focus\.look \|\| S\.focus\.stamp\)\) return;\n  const f = S\.focus;\n  openText\(f\);/.test(mn), 'печати двери нет на карточке');
   ok(/id="p3bUse"/.test(pg) && /const f = S\.focus, u = f && f\.use;\n\s*if \(u === 'door'\) \{ HST\.want = HST\.door > 0\.5 \? 0 : 1;/.test(mn) && /e\.code === 'KeyF'\) ACT\.use\(\)/.test(mn), 'двери нет дела');
   ok(/on: \(\) => HST\.door < 0\.6, door: true \}\);/.test(mn) && /if \(b\.door && x > b\.x0 && x < b\.x1 && y > b\.y0 && y < b\.y1\) \{ HST\.want = 1; return true; \}/.test(mn), 'дверь заперта');
   ok(/if \(was && !HST\.inside && hz > 0\) \{ HST\.boots = false; HST\.shod = true; \}/.test(mn), 'вышел — и не обулся');
@@ -1389,7 +1393,9 @@ test('игра в объёме, мир: ждёт за заглавной, про
   ok(/jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,/.test(mn) && /draw\(\);\n    const c = \$\('p3c'\), k = Math\.min\(1, 640 \/ c\.width\)/.test(mn), 'оболочке не отдан перенос, кадр, бумага или правка');
   ok(/GAME \? 'собираю мир игры — несколько секунд' : msg/.test(mn), 'в игре строка сборки — рабочая');
   // у вещей для осмотра есть id — по нему записка называет бумагу и правка находит текст
-  eq((mn.match(/targets\.push\(\{ id: /g) || []).length, 8, 'вещей для осмотра с id:');
+  // девятая — смотритель Каланчи: у него разговор, а своей цели у Каланчи нет (карточку прячет форма); десятая — бревно
+  // у костра: на него садятся («СЕСТЬ» прежней игры)
+  eq((mn.match(/targets\.push\(\{ id: /g) || []).length, 10, 'вещей для осмотра с id:');
   // заглушка пробы не выдаёт пустой холст за веки пробуждения: связь ждёт с ответом, пока они есть
   ok(/const ABSENT = new Set\(\['wakelids'\]\);/.test(shim) && /if \(el \|\| ABSENT\.has\(id\)\) return el;/.test(shim), 'заглушка подменяет веки пробуждения');
 });
@@ -2092,7 +2098,7 @@ test('игра в объёме: сутки идут сами — круг за �
   // мир: в игре сутки идут, в пробе час стоит; на остановленном шаге — стоит; час ставится только первой сценой
   ok(/\nconst CLOCK = TK === null && \(GAME \? qn\('clock', 1\) !== 0 : qn\('clock', 0\) > 0\);/.test(mn), 'флага хода суток нет');
   ok(mn.indexOf('\nconst GAME = ') < mn.indexOf('\nconst TK = ') && mn.indexOf('\nconst TK = ') < mn.indexOf('\nconst CLOCK = ') && mn.indexOf('\nconst CLOCK = ') < mn.indexOf('\nfunction step('), 'порядок: GAME, TK, CLOCK — до шага мира');
-  ok(/function step\(dt\) \{\n  S\.t \+= dt;\n/.test(mn) && /if \(CLOCK\) S\.phase = clockStep\(S\.phase, dt, W\.DAY_LEN\);/.test(mn), 'шаг мира не ведёт час');
+  ok(/function step\(dt\) \{\n  S\.t \+= dt;\n/.test(mn) && /if \(CLOCK\) \{ const ph0 = S\.phase; S\.phase = clockStep\(S\.phase, dt, W\.DAY_LEN\);/.test(mn), 'шаг мира не ведёт час');
   ok(/if \(first\) \{\n    const ph = qn\('phase', PHASES\[SC\.phase\]\[0\]\)/.test(mn), 'час переставляется при досборке мира');
   ok(/lightK\[i\] = L\.k \* br \* \(L\.boost \|\| 1\) \* \(L\.indoor \? 1\.25 : lampGain\(sky\.sun, sky\.moon\)\);/.test(mn) && /HL = houseLights\(dl, mo\);/.test(mn) && /HST\.beam = houseBeam\(dl, mo,/.test(mn), 'свет дома или сила огней — по-прежнему ступенькой');
   ok(/sun: sky\.az === undefined \? null : sky\.dir,/.test(mn), 'жителям в сумерках солнцем отдают луну');
@@ -2551,6 +2557,132 @@ test('вещь кольца формой: погост — тонкости, н�
       for (const r of row[4]) if (inR(x, z, r)) bad++;
     }
     eq(bad, 0, 'точек оси тропы внутри упоров:'); }
+});
+
+test('вещь кольца формой: афишная тумба — на шве к веку катастроф, свежая афиша набором, слои без слов, живое без слов', () => {
+  const row = RT.RING_BUILDS.find(r => r[0] === 'steamshadows:west:афишная тумба:1899');
+  ok(row, 'тумбы нет в таблице форм');
+  const l = STREET.streetLocations.find(q => q.streetKey === row[0]);
+  ok(l && Number.isFinite(l.x) && l.streetSeg === 6 && l.streetSide === 'west', 'таблички тумбы нет в мире или она не в своей клетке');
+  // у самой кромки кольца: за тумбой — от городка наружу — в паре сотен точек уже век катастроф (кольцо 7)
+  const fx = l.x + l.w / 2, fy = l.y + l.h, TW = DISC.TOWN, ox = fx - (TW.x0 + TW.x1) / 2, oy = fy - (TW.y0 + TW.y1) / 2, oL = Math.hypot(ox, oy);
+  eq(DISC.ringAt(fx, fy), 6, 'кольцо тумбы:');
+  ok([60, 120, 180, 240, 300].some(d => DISC.ringAt(fx + ox / oL * d, fy + oy / oL * d) === 7), 'за тумбой нет шва к веку катастроф: стоит не у кромки');
+  eq(row[2], 1, 'мера тумбы:');
+  for (const [land, g] of [['ровно', () => 0], ['склон к дороге', (x, z) => z * 0.06], ['склон вбок', (x, z) => x * 0.07]]) {
+    const m = new Mesh(); RT.buildTumba(m, g, { live: true });
+    let gap = 1e9, x0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let k = 0; k < m.p.length; k += 3) { gap = Math.min(gap, m.p[k + 1] - g(m.p[k], m.p[k + 2])); x0 = Math.min(x0, m.p[k]); x1 = Math.max(x1, m.p[k]); y1 = Math.max(y1, m.p[k + 1] - g(0, 0)); }
+    ok(gap <= 0.05, land + ': цоколь висит над землёй на ' + gap.toFixed(2));
+    ok(y1 > 44 && y1 < 56, land + ': тумба не в свои три с половиной метра: ' + y1.toFixed(1) + ' точек');
+    ok(x1 < 27 && x0 > -27, land + ': тумба накрывает соседние таблички ряда');
+    // бумага на барабане — лицом наружу: иначе свет её не берёт и лист всегда чёрный
+    let inward = 0; for (let i = 0; i < m.p.length; i += 3) { const x = m.p[i], z = m.p[i + 2], r = Math.hypot(x, z); if (r > 9.45 && r < 9.75 && m.n[i] * x + m.n[i + 2] * z < 0) inward++; }
+    eq(inward, 0, land + ': вершин бумаги лицом в барабан:');
+    // одна киноварь — шапка «ТРАГЕДИЯ»; тёплого нет
+    ok(m.a.some((v, k) => k % 4 === 1 && v === C.CINNABAR), land + ': шапка афиши не киноварью');
+    ok(!m.a.some((v, k) => k % 4 === 1 && v === C.CANDLE), land + ': на тумбе тёплое пятно');
+  }
+  // набор помещается между линейками: самая длинная строка уже, чем линейки (14.4 точки дуги)
+  ok(Math.max(...RT.POSTER_ACTS.map(t => RT.lineWidth(t))) * 0.2 <= 14.4 && RT.lineWidth('ТРАГЕДИЯ') * 0.4 <= 14.4, 'строка афиши шире своих линеек');
+  // на афише пять действий, последнее — тем словом, каким назван следующий век; на бумаге — те же строки
+  eq(RT.POSTER_ACTS.length, 5, 'действий на афише:');
+  ok(/КАТАСТРОФА$/.test(RT.POSTER_ACTS[4]), 'пятое действие не «катастрофа»');
+  for (const t of RT.POSTER_ACTS) ok(l.look.includes(t.split(' · ')[1]), 'в осмотре нет строки афиши «' + t + '»');
+  // драматурга и схемы не называем, лекции нет
+  ok(!/Фрейтаг|Freytag|пирамид/i.test(l.look), 'в осмотре назван драматург или «пирамида»');
+  // живое: звонок — один, два, три, по заходам, и больше никогда; на ходу и сзади — молчит
+  const A = RT.TUMBA.A0, at = d => ({ x: Math.sin(A) * d, z: Math.cos(A) * d });
+  const stand = (E, bells, secs = 3) => { let st = { away: true }, got = 0; for (let t = 0; t < secs; t += 0.1) { const r = RT.tumbaStep(st, E, 0.1, bells); st = r.st; if (r.ring) got = r.ring; } return got; };
+  eq([stand(at(20), 0), stand(at(20), 1), stand(at(20), 2), stand(at(20), 3)], [1, 2, 3, 0], 'звонки по заходам:');
+  eq(stand({ x: -at(20).x, z: -at(20).z }, 0), 0, 'звонит тому, кто стоит за тумбой:');
+  eq(stand(at(60), 0), 0, 'звонит издалека:');
+  { let st = { away: true }, got = 0; for (let t = 0; t < 4; t += 0.1) { const r = RT.tumbaStep(st, at(16 + t * 8), 0.1, 0); st = r.st; if (r.ring) got = r.ring; } eq(got, 0, 'звонит идущему мимо:'); }
+  { let st = { away: true }, log = [];                                                // второй звонок — только после отхода
+    for (let t = 0; t < 3; t += 0.1) { const r = RT.tumbaStep(st, at(20), 0.1, 0); st = r.st; if (r.ring) log.push(r.ring); }
+    for (let t = 0; t < 3; t += 0.1) { const r = RT.tumbaStep(st, at(20), 0.1, 1); st = r.st; if (r.ring) log.push(r.ring); }
+    st = RT.tumbaStep(st, at(200), 0.1, 1).st;
+    for (let t = 0; t < 3; t += 0.1) { const r = RT.tumbaStep(st, at(20), 0.1, 1); st = r.st; if (r.ring) log.push(r.ring); }
+    eq(log, [1, 2], 'звонок без отхода повторился или после отхода не прозвенел:'); }
+  // полоса на ветру собирается и без звука (в проверке звука нет)
+  { const m = new Mesh(), mem = {}; for (let tk = 0; tk < 400; tk += 40) RT.liveTumba(m, tk, { wind: 0.6, x: 300, z: 0 }, () => 0, mem); ok(m.p.length > 0, 'живой полосы нет'); }
+  // проводка: живому месту отдаётся звук; звонок есть в звуке
+  ok(/sfx: USND \}/.test(read('../proto3d/main.js')), 'живому месту не отдан звук');
+  ok(/export function bell\(n = 1\)/.test(read('../proto3d/undersound.js')), 'звонка нет в звуке');
+});
+
+// ── разговоры в объёме: те же реплики и порядок, что у прежней игры (proto3d/talk.js, ui/protocol.js) ──
+test('разговоры в объёме: первый, второй, дальше одна реплика; знакомство по имени; дочитанное — по месту, а не по фигуре', () => {
+  const TK = TALK3, NM = NAMES, PR = PROTO, L = id => W.locations.find(l => l.id === id);
+  const jh = L('jester_home'), jf = L('jester_fire'), fb = L('folk_beacon'), sol = L('sol_home'), el = L('elder_home');
+  TK._resetTalk();
+  // у фигур с разговором прежней игры он есть и в объёме
+  for (const l of [jh, jf, fb, sol, el, L('train'), L('dumpster')]) ok(TK.hasTalk(l), (l && l.id) + ': разговора нет');
+  // первая встреча W — его первый набор, с репликой знакомства; не знакомы — шапка с пустой строкой под имя
+  let p = TK.talkPick(jh);
+  eq(p.set, 'first', 'первая встреча W:'); ok(p.lines.some(x => /^W\.(\s|$)/.test(x)), 'в первой встрече W не представляется');
+  let h = TK.talkHead(jh, 'день');
+  ok(h.blank && h.who === 'Протокол беседы · ' && h.when === 'день первый', 'шапка до знакомства: ' + JSON.stringify(h));
+  // реплики звучат по одной; на «W.» имя записывается сразу — шапка с именем
+  for (const x of p.lines) TK.talkHear(jh, x);
+  ok(NM.isNamed('jester'), 'знакомство не записано');
+  h = TK.talkHead(jh, 'ночь'); ok(!h.blank && /· W$/.test(h.who), 'шапка после знакомства: ' + h.who);
+  // ушёл до конца — дочитанным не считается; дочитал — второй разговор
+  TK.talkEnd(jh, false, p.set); eq(TK.talkPick(jh).set, 'first', 'недочитанный первый — снова первый:');
+  TK.talkEnd(jh, true, p.set); p = TK.talkPick(jh);
+  eq(p.set, 'second', 'дочитан первый — второй:'); eq(p.lines, jh.talkLinesSecond, 'второй набор W:');
+  // дочитан и второй — дальше только его первая реплика («Одну. Больше не держу» на повторе звучала бы сбоем)
+  TK.talkEnd(jh, true, p.set); p = TK.talkPick(jh);
+  eq([p.set, p.lines], ['after', [jh.talkLinesSecond[0]]], 'после второго:');
+  // W у огня края дочитан — у костра городка это не второй разговор (у прежней игры — одна запись на фигуру)
+  TK._resetTalk();
+  TK.talkEnd(jf, true, TK.talkPick(jf).set);
+  eq(TK.talkPick(jh).set, 'first', 'дочитанный у огня разговор открыл в городке второй:');
+  // маячник: сказал однажды — дальше молчит
+  TK._resetTalk();
+  const b1 = TK.talkPick(fb); TK.talkEnd(fb, true, b1.set);
+  const b2 = TK.talkPick(fb); eq(b2.lines, fb.talkLinesSecond, 'маячник после первого раза говорит снова:');
+  // Sol не представляется: пустая строка навсегда; Старец — с шестой реплики
+  TK._resetTalk();
+  for (const x of TK.talkPick(sol).lines) TK.talkHear(sol, x);
+  ok(TK.talkHead(sol, 'день').blank, 'Sol записан, не представившись');
+  const ep = TK.talkPick(el).lines, k = ep.findIndex(x => /^Меня звали по-разному\./.test(x));
+  ok(k > 0, 'Старец не представляется');
+  ep.slice(0, k).forEach(x => TK.talkHear(el, x)); ok(TK.talkHead(el, 'день').blank, 'Старец записан до знакомства');
+  TK.talkHear(el, ep[k]); ok(!TK.talkHead(el, 'день').blank, 'Старец не записан на реплике знакомства');
+  // сутки в шапке идут
+  TK._resetTalk(); TK.talkNextDay(); TK.talkNextDay(); eq(TK.talkHead(sol, 'сумерки').when, 'сумерки третьи', 'сутки в шапке:');
+  // выбор набора общий с прежней игрой: те же правила, что в её окне
+  eq(PR.pickTalk(jh, false, false), NM.withIntro('jester', jh.talkLines, jh.talkLines), 'первый набор у двух игр разный');
+  NM._resetNames(); eq(PR.pickTalk(jh, false, true)[1], jh.talkLines.find(x => /^W\./.test(x)), 'второй набор без знакомства — без «W.» второй репликой');
+  TK._resetTalk();
+});
+
+test('разговоры в объёме: проводка — дело «говорить», бумага протокола, W занятия не меняет, сидеть у костра', () => {
+  const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html');
+  // у фигур с разговором — дело «говорить» (слово Дежурного): W, W у огня, Sol и Старец, поезд, мусорка, жители, Каланча
+  ok(/const talkOf = l => \(TALK\.hasTalk\(l\) \? \{ loc: l, use: 'talk', useLabel: 'говорить' \} : \{\}\);/.test(mn), 'дела «говорить» нет');
+  eq((mn.match(/\.\.\.talkOf\(/g) || []).length, 7, 'фигур с делом «говорить» (W, поезд, мусорка, W у огня, фигуры, жители, Каланча):');
+  ok(/T\.loc && T\.loc\.id === 'tent' \? talkOf\(loc\('elder_home'\)\) : \{\}/.test(mn), 'у палатки нет разговора со Старцем (его фигура внутри формы)');
+  ok(/else if \(u === 'talk'\) \{ if \(f\.loc\) talkOpen\(f\.loc\); else dutyTalkOpen\(\); \}/.test(mn), 'дело не открывает разговор');
+  // имена по знакомству: W — пустая строка до «W.»; фигуры имён не носят (слово автора 11.12)
+  ok(/get name\(\) \{ return nameOf\(jh\); \}/.test(mn) && !/name: 'W'/.test(mn), 'W назван до знакомства');
+  ok(/name: F\.named \? T\.name : '', look: T\.look, \.\.\.talkOf\(l\)/.test(mn), 'фигуры носят имена');
+  // реплика — целиком: не рвётся по пустым строкам, как осмотр
+  ok(/\$\('p3lookText'\)\.textContent = line;/.test(mn) && /id="p3lookOpts"/.test(pg) && /#p3\.talking #p3lookText \{ white-space: pre-wrap; \}/.test(pg), 'реплика рвётся по абзацам или нет кнопок');
+  // в разговоре стоят; отвёл глаза — бумага не закрывается; уйти — Esc (закрытие бумаги — уход из разговора)
+  ok(/if \(talk\) \{ f = 0; s = 0; \}/.test(mn) && /if \(!best && S\.lookOpen && !talk\) closeLook\(\);/.test(mn) && /if \(talk\) \{ talkLeave\(\); return; \}/.test(mn), 'разговор рвётся ходом или взглядом');
+  // W занятия не меняет: разговор не трогает его распорядок
+  const body = mn.slice(mn.indexOf('function talkOpen('), mn.indexOf('function sitDown('));
+  ok(body.length > 200 && !/live\.|S\.wHead|wMode|jugDrive/.test(body), 'разговор трогает занятие W');
+  // Дежурный — тем же протоколом
+  ok(/talkOpen\(\{ id: 'u_watchman', npc: 'watchman', talkLines: lines \}, \{ lines, name: U7_TEXT\.dutyName \}\)/.test(mn), 'Дежурный не протоколом');
+  // осмотр фигуры с разговором переходит в разговор (слово автора: «осматривается, но не открывается окно диалога после»)
+  ok(/lookTalk = f\.loc && f\.use === 'talk' \? f\.loc : null;/.test(mn) && /const lt = lookTalk; closeLook\(\); if \(lt\) talkOpen\(lt\);/.test(mn), 'после осмотра разговор не открывается');
+  // бревно у костра: «СЕСТЬ» — сидят лицом к огню, шагнул — встал
+  ok(/use: 'sit', useLabel: '⌂ сесть'/.test(mn) && /else if \(u === 'sit' && f\.seat\) sitDown\(f\.seat\);/.test(mn) && /S\.seated = true;/.test(mn), 'на бревно не сесть');
+  // Лунный на своей равнине — фигурой, не домом
+  ok(!/\['nocturnal_home', buildNocturnal/.test(read('../proto3d/field2.js')), 'вместо Лунного снова дом');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

@@ -234,7 +234,9 @@ window.addEventListener('keydown', e => {
   e.preventDefault(); e.stopPropagation();                         // Enter — дальше по строке, не «осмотреть»
   dispatchEvent(skipLine(), announce);
 }, true);
-events.on('dialogue.done', npc => { noteTalkedOut(npc); noteReadThrough(npc); if (npc === 'jester_home') setBarrierOpen(true); });   // дочитал Шута — барьеры края открываются; машинист попросит доложить; свои реплики (world/thread.js)
+// барьеры края открывает дочитанный разговор у костра городка. Событие несёт фигуру ('jester' — и у костра городка, и у огня
+// края), место — вторым доводом: прежде здесь сравнивалась фигура с местом ('jester_home'), и барьеры не открывались никогда
+events.on('dialogue.done', (npc, loc) => { noteTalkedOut(npc); noteReadThrough(npc); if (loc && loc.id === 'jester_home') setBarrierOpen(true); });   // дочитал Шута — барьеры края открываются; машинист попросит доложить; свои реплики (world/thread.js)
 initMetaFx();
 initTerminal();
 initShop();
