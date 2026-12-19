@@ -30,27 +30,53 @@ export function facePoint(card, at, D, x, y, z = 0) {
 
 // глубина окна в объёме: стена вокруг окна и стекло (дно ниши) — по вершинам объёма в рамке окна (archvol.js кладёт
 // лицо дома не на линию земли: у панельного дома стена с окнами — на шесть с лишним точек глубже цоколя)
-export function windowDepth(vol, card, at, D, wb) {
+// вершина объёма — обратно в точки рисунка (x, y; y вниз) и глубину от лица z: обратный ход facePoint
+function cardOf(vol, card, at, D) {
   const sc = at.scale ?? 1, cr = Math.cos(at.rot ?? 0), sr = Math.sin(at.rot ?? 0), pz = at.Z - D * sc / 2;
+  return (i, o = [0, 0, 0]) => {
+    const dx = vol.pos[i] - at.X, dz = vol.pos[i + 2] - pz, wx = dx * cr - dz * sr, wz = dx * sr + dz * cr;
+    o[0] = wx / sc + card.w / 2; o[1] = card.h - (vol.pos[i + 1] - at.Y) / sc; o[2] = (wz - D * sc / 2) / sc; return o;
+  };
+}
+export function windowDepth(vol, card, at, D, wb) {
+  const to = cardOf(vol, card, at, D), v = [0, 0, 0];
   let wall = -1e9, back = 1e9;
   for (let i = 0; i < vol.pos.length; i += 3) {
-    const dx = vol.pos[i] - at.X, dz = vol.pos[i + 2] - pz, wx = dx * cr - dz * sr, wz = dx * sr + dz * cr;
-    const x = wx / sc + card.w / 2, y = card.h - (vol.pos[i + 1] - at.Y) / sc, z = (wz - D * sc / 2) / sc;
+    const [x, y, z] = to(i, v);
     if (x < wb.x0 - 1.01 || x > wb.x1 + 1.01 || y < wb.y0 - 1.01 || y > wb.y1 + 1.01) continue;
     wall = Math.max(wall, z); back = Math.min(back, z);
   }
   return wall > -1e9 ? { wall, back } : null;
 }
+// лицо над точкой рисунка (px, py): самая передняя грань объёма, чья проекция на рисунок её накрывает, — её z там.
+// Окно бывает написано на рельефе перед стеной (у «вокзала двух часов» касса — на поясе намако перед нишей): углов рельефа
+// в рамке окна нет, и по одним вершинам свет уходил бы в толщу пояса (ревью тюльпана). Нет такой грани — null
+export function faceZAt(vol, card, at, D, px, py) {
+  if (!vol.idx) return null;
+  const to = cardOf(vol, card, at, D), a = [0, 0, 0], b = [0, 0, 0], c = [0, 0, 0];
+  let best = null;
+  for (let t = 0; t + 2 < vol.idx.length; t += 3) {
+    to(vol.idx[t] * 3, a); to(vol.idx[t + 1] * 3, b); to(vol.idx[t + 2] * 3, c);
+    const det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+    if (Math.abs(det) < 1e-9) continue;                                                            // грань ребром к рисунку
+    const l1 = ((b[1] - c[1]) * (px - c[0]) + (c[0] - b[0]) * (py - c[1])) / det;
+    const l2 = ((c[1] - a[1]) * (px - c[0]) + (a[0] - c[0]) * (py - c[1])) / det, l3 = 1 - l1 - l2;
+    if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue;
+    const z = l1 * a[2] + l2 * b[2] + l3 * c[2];
+    if (best === null || z > best) best = z;
+  }
+  return best;
+}
 
 // ── форма: тюльпан стоит в проёме окна на подоконнике, перед стеклом — тёмный силуэт на тёплом. Горшок ближе к краю,
 // стебель, два листа, бутон — закрытый, почти чёрный. ww — ширина окна, depth — глубина проёма (точки мира); оси —
 // у стекла, по низу окна: x вдоль стены, z — наружу. shake 0…1 — дрожь (самолёт), tk — шаги
-export const TULIP = { POT: 2.4, STEM: 4.6, CUP: 3.0 };                                            // окно ~14 точек: тюльпан в горшке — две трети его
+export const TULIP = { POT: 2.4, STEM: 4.6, CUP: 3.0, WW: 14.4 };                                  // окно WW точек (дом в мере 2,4): тюльпан в горшке — две трети его
 export function buildTulip(m, ww, depth = 4, shake = 0, tk = 0) {
   const sill = T(0.4, { id: m.id() }), pot = T(0.2, { id: m.id() }), leaf = T(0.1, { id: m.id() }), cup = T(0.05, { id: m.id() });
   m.box(-ww / 2, -0.3, 0, ww / 2, 0.05, depth + 0.5, sill);                                           // подоконник — доска по низу проёма, чуть наружу
   const jx = shake * 0.16 * Math.sin(tk * 2.9), jz = shake * 0.1 * Math.sin(tk * 3.7 + 1), lean = shake * 0.05 * Math.sin(tk * 2.3 + 0.5);
-  m.push().move(ww * 0.2 + jx, 0.05, Math.min(1.4, depth * 0.4) + jz).rotZ(lean);
+  m.push().move(ww * 0.2 + jx, 0.05, Math.min(1.4, depth * 0.4) + jz).rotZ(lean).scale(Math.min(1, ww / TULIP.WW));   // дом сжат соседом — окно меньше, и тюльпан с ним
   m.lathe([[0.62, 0], [0.82, TULIP.POT * 0.86], [0.9, TULIP.POT * 0.86], [0.9, TULIP.POT]], 8, { ...pot, cap: 'd' });   // горшок с бортиком
   const top = TULIP.POT + TULIP.STEM, bx = 0.18;
   m.tube([[0, TULIP.POT - 0.2, 0], [0.08, TULIP.POT + TULIP.STEM * 0.5, 0.05], [bx, top, 0]], 0.1, 4, leaf);   // стебель
@@ -67,13 +93,14 @@ export function buildTulip(m, ww, depth = 4, shake = 0, tk = 0) {
   return m;
 }
 
-// ── самолёт: раз за ночь, тому, кто у дома (кухня видна). Решение — чистое: { day, at } — сутки, когда уже прошёл,
-// и когда пройдёт (секунды игры); E — { night, near, day, t, rnd } → { fly: начать ли сейчас, st }
+// ── самолёт: раз за ночь, тому, кто у дома (кухня видна). Решение — чистое: { day, at, atDay } — сутки, когда уже прошёл,
+// когда пройдёт (секунды игры) и на какую ночь назначен; E — { night, near, day, t, rnd } → { fly: начать ли сейчас, st }.
+// Срок — к подходу: ушёл от дома — снят, вернулся — свой новый (иначе вернувшегося встречал бы самолёт с порога)
 export const PLANE = { NEAR: 420, WAIT: [6, 34], LEN: 14, PEAK: 6.5 };
 export function planeStep(st, E) {
   const s = { ...st };
-  if (!E.night || !E.near || s.day === E.day) { if (!E.night || s.day === E.day) s.at = null; return { fly: false, st: s }; }
-  if (s.at == null) { s.at = E.t + PLANE.WAIT[0] + (E.rnd ?? 0.5) * (PLANE.WAIT[1] - PLANE.WAIT[0]); return { fly: false, st: s }; }
+  if (!E.night || !E.near || s.day === E.day) { s.at = null; return { fly: false, st: s }; }
+  if (s.at == null || s.atDay !== E.day) { s.at = E.t + PLANE.WAIT[0] + (E.rnd ?? 0.5) * (PLANE.WAIT[1] - PLANE.WAIT[0]); s.atDay = E.day; return { fly: false, st: s }; }
   if (E.t >= s.at) { s.day = E.day; s.at = null; return { fly: true, st: s }; }
   return { fly: false, st: s };
 }

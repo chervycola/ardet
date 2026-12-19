@@ -62,7 +62,7 @@ import { drawMossDream, setDreamPalette } from '../src/render/mindfx.js';   // �
 import * as USND from './undersound.js';                // звук изнанки (без музыки)
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
 import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
-import { warmBox, facePoint, windowDepth, buildTulip, planeStep, planeShake, PLANE } from './tulip.js';   // чёрный тюльпан на кухне: вещь без слов
+import { warmBox, facePoint, windowDepth, faceZAt, buildTulip, planeStep, planeShake, PLANE } from './tulip.js';   // чёрный тюльпан на кухне: вещь без слов
 import { R as RES, residentsNow, EXAM_SIT } from '../src/world/folkResidents.js';   // дела жителей: их шаг мира ставит объём
 import { worldClock } from '../src/world/sky.js';
 import { nameOf, personOf, PLACE_OF } from '../src/world/names.js';   // имена по знакомству: до «W.» — пустая строка
@@ -640,12 +640,13 @@ async function loadScene(key, first = false) {
     const depth = depthOf(k);
     const place = { X: c.X, Y: c.Y + c.dy * k, Z: c.Z, depth, scale: k, rot };
     const vol = volD ? archVolume(AD, AS, c, place, plans) : null;                                  // объём из плана; не вышел — рисунок в толщину
-    // чёрный тюльпан (tulip.js): у панельного дома с одной горящей кухней — горшок на подоконнике в проёме её окна, у стекла
-    if (vol && T.loc && T.loc.name === 'панельная девятиэтажка' && !tulip) {
+    // чёрный тюльпан (tulip.js): у панельного дома с одной горящей кухней — горшок на подоконнике в проёме её окна, у стекла.
+    // Домов-близнецов два, кухня горит в обоих: тюльпан живёт в одном и том же (TULIP_HOME), какой бы ни собрался первым
+    if (vol && T.loc && TULIP_HOME && T.loc.id === TULIP_HOME.id && !tulip) {
       const wb = warmBox(AD, AS, c);
       const wd = wb && windowDepth(vol, c, place, volD, wb);                                       // стена и стекло — по самому объёму
       if (wd) { const ww = (wb.x1 - wb.x0) * k, depth = (wd.wall - wd.back) * k, p = facePoint(c, place, volD, (wb.x0 + wb.x1) / 2, wb.y1, wd.back);
-        tulip = { p, ww }; figs.push({ p, yaw: rot, l: T.loc, build: (m, tk) => buildTulip(m, ww, depth, planeShake(S.t - planeT), tk) }); }
+        tulip = { p, ww, card: c }; figs.push({ p, yaw: rot, l: T.loc, build: (m, tk) => buildTulip(m, ww, depth, planeShake(S.t - planeT), tk) }); }
     }
     const s = R.addSolid(vol || extrude(AD, AS, c, place), atlasTex); s.vol = true; hidden.add(c); if (vol) { archVols++; s.own = true; }
     c.tf = { k, rot, X: c.X, Y: c.Y, Z: c.Z - depth / 2, half: depth / 2, ax0: c.wx0 + c.w / 2, vol: vol ? { vol, place, D: volD } : null };   // vol — чтобы тёплое окно светило со своей стены
@@ -733,8 +734,12 @@ async function loadScene(key, first = false) {
     }
     if (n < 6) continue;
     // у постройки объёмом лицо не на линии земли (стена с окнами бывает глубже цоколя): свет — у своей стены, а не в воздухе перед ней
+    // Окно бывает написано на рельефе перед стеной: тогда свет — перед самой передней гранью над окном (faceZAt), не в толще.
+    // Окно с тюльпаном светит из-за него, от стекла: горшок ближе к смотрящему — тёмный силуэт на тёплом, а не тёплая точка поверх цветка
     const wd = t.vol ? windowDepth(t.vol.vol, c, t.vol.place, t.vol.D, { x0: bx0, y0: by0, x1: bx1, y1: by1 }) : null;
-    const p = pt(c.wx0 + sx / n, T.gy - (c.wy0 + sy / n), (wd ? wd.wall * t.k : 0) + 2);
+    const fz = wd ? faceZAt(t.vol.vol, c, t.vol.place, t.vol.D, sx / n + 0.5, sy / n + 0.5) : null;
+    const lz = tulip && tulip.card === c && wd ? wd.back * t.k + 0.3 : (wd ? Math.max(wd.wall, fz ?? -1e9) * t.k : 0) + 2;
+    const p = pt(c.wx0 + sx / n, T.gy - (c.wy0 + sy / n), lz);
     lights.push({ X: p[0], Y: p[1], Z: p[2], r: (46 + 7 * Math.sqrt(n)) * Math.sqrt(t.k), k: Math.min(1, 0.35 + n / 60), warm: true, breath: 0.2, ph: (c.X * 0.013) % 1, flicker: 0.05 });
   }
 
@@ -1641,10 +1646,12 @@ const DEED_SOUND = {
 // чёрный тюльпан на кухне (tulip.js): ночью тому, кто у дома, раз за ночь — низко над домом тяжёлый винтовой самолёт:
 // гул, стёкла кухни дребезжат, тюльпан на отливе дрожит — и всё. ?plane=сек — пролёт «идёт» столько секунд (снимки)
 let tulip = null, planeT = -1e9, planeSt = { day: DEEDS.planeDay(), at: null };
+const TULIP_HOME = W.locations.filter(l => l.name === 'панельная девятиэтажка').sort((a, b) => a.x - b.x || a.y - b.y)[0] || null;   // западный из близнецов
 const PLANE_Q = Q.get('plane');
 if (PLANE_Q !== null && !isNaN(+PLANE_Q)) planeT = -(+PLANE_Q);
 function planeTick() {
-  if (!tulip || UND || PLANE_Q !== null) return;
+  if (PLANE_Q !== null) return;
+  if (!tulip || UND) { if (planeSt.at != null) planeSt = { ...planeSt, at: null }; return; }   // дом не собран — срок снят: вернулся — свой новый
   const night = W.skyAt(S.phase).name === 'ночь', near = Math.hypot(tulip.p[0] - (S.x - CX), tulip.p[2] - (S.y - CY) * ZS) < PLANE.NEAR;
   const r = planeStep(planeSt, { night, near, day: DEEDS.deedMem.day, t: S.t, rnd: Math.random() });
   planeSt = r.st;

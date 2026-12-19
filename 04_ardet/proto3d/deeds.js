@@ -48,7 +48,12 @@ export function sceneOf(key) {
 // day — сутки объёма, прожитые за всё время (у жителей обжиг ждёт следующих суток); дела жителей помнятся своей памятью
 const KEY = 'ardet3d_deeds', RES_KEY = 'ardet3d_residents';
 export const deedMem = { n: {}, day: 0 };
-try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && d.n && typeof d.n === 'object') deedMem.n = d.n; if (d && Number.isFinite(d.day)) deedMem.day = d.day; } catch (e) { /* не помнится */ }
+// разбор сохранённого: дела, сутки и сутки пролёта над кухней (tulip.js) — всё, что пишет save()
+export function loadDeeds(d) {
+  deedMem.n = d && d.n && typeof d.n === 'object' ? d.n : {}; deedMem.day = d && Number.isFinite(d.day) ? d.day : 0;
+  if (d && Number.isFinite(d.plane)) deedMem.plane = d.plane; else delete deedMem.plane;
+}
+try { loadDeeds(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { /* не помнится */ }
 try { loadResidents(JSON.parse(localStorage.getItem(RES_KEY) || 'null')); } catch (e) { /* не помнится */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(deedMem)); } catch (e) { /* не помнится */ } };
 export const saveRes = () => { try { localStorage.setItem(RES_KEY, JSON.stringify(saveResidents())); } catch (e) { /* не помнится */ } };
@@ -58,7 +63,7 @@ export const planeDay = () => (Number.isFinite(deedMem.plane) ? deedMem.plane : 
 export function notePlane(day) { deedMem.plane = day; save(); }
 export const deedCount = key => deedMem.n[key] || 0;
 export function noteDeed(key) { deedMem.n[key] = deedCount(key) + 1; save(); return deedMem.n[key]; }
-export function _resetDeeds() { deedMem.n = {}; deedMem.day = 0; }
+export function _resetDeeds() { deedMem.n = {}; deedMem.day = 0; delete deedMem.plane; }
 
 // что показать по делу: у костра с седьмого приношения — речь огня тому, кто был у алтаря; кубик в ящике военной
 // игры выпадает настоящий (у прежней игры — так же, main.js; без случая там единица)
