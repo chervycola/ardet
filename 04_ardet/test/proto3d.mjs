@@ -1117,7 +1117,7 @@ test('городок живёт: у двадцати двух мест и у д�
   for (const id of ['overpass', 'rocket', 'bus', 'exit', 'powerline']) { const [, fn, , , , , o] = B[id], m = new Mesh(); o.live(m, 40, day, flat(), {}); eq(m.count, fn(new Mesh(), flat()).count - fn(new Mesh(), flat(), { live: true }).count, id + ', вынуто и собрано живым:'); }
   // подключено к кадру: сборщик узнаёт, что живое соберут отдельно; живая часть стоит в мере формы и знает, где идущий, ветер и солнце
   const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js');
-  ok(/const face = faceOf\(gx, gy\);/.test(mn) && /place\(gx, gy, m => fn\(m, gm, \{ live: !!o\.live, face \}\), k\);/.test(mn) && /if \(o\.live\) figs\.push\(\{ p, yaw: 0, l, mem: \{\}, build: \(m, tk, _l, E, f\) => \{ m\.push\(\)\.scale\(k\); o\.live\(m, tk, \{ face, time: E\.time, wind: E\.wind, wx: E\.wx, az: E\.az, el: E\.el, sun: E\.sun, x: \(E\.ex - p\[0\]\) \/ k, z: \(E\.ez - p\[2\]\) \/ k, house: id === 'wake_house' \? houseNow\(\) : undefined, sfx: USND, paper: S\.lookOpen, deed: deedAge\(l\.id\), done: dk \? Math\.max\(DEEDS\.deedCount\(dk\.key\), DEED_Q\[0\] === l\.id \? 1 : 0\) : 0 \}, gm, f\.mem\); m\.pop\(\); \} \}\);/.test(mn), 'живые части не подключены к кадру');
+  ok(/const face = faceOf\(gx, gy\);/.test(mn) && /place\(gx, gy, m => fn\(m, gm, \{ live: !!o\.live, face \}\), k, o\.redMass \? reds : statics\);/.test(mn) && /if \(o\.live\) figs\.push\(\{ p, yaw: 0, l, mem: \{\}, build: \(m, tk, _l, E, f\) => \{ m\.push\(\)\.scale\(k\); o\.live\(m, tk, \{ face, time: E\.time, wind: E\.wind, wx: E\.wx, az: E\.az, el: E\.el, sun: E\.sun, x: \(E\.ex - p\[0\]\) \/ k, z: \(E\.ez - p\[2\]\) \/ k, house: id === 'wake_house' \? houseNow\(\) : undefined, sfx: USND, paper: S\.lookOpen, deed: deedAge\(l\.id\), done: dk \? Math\.max\(DEEDS\.deedCount\(dk\.key\), DEED_Q\[0\] === l\.id \? 1 : 0\) : 0 \}, gm, f\.mem\); m\.pop\(\); \} \}\);/.test(mn), 'живые части не подключены к кадру');
   ok(/az: sk\.sun\.az, el: sk\.sun\.elev \};/.test(mn), 'живым частям не идёт место солнца');
   // пар и свет растром: у грани-земли со своим светом контура нет — и сосед линии не даёт
   ok(/vAtt\.w > 0\.001 \? 0\.0 : 1\.0\);/.test(rn) && /if \(abs\(sn\.b - s\.b\) > 0\.002 && sn\.a > 0\.5\) \{/.test(rn), 'у тающего пара остаётся рамка');
@@ -1521,8 +1521,13 @@ test('проба ?carriers=1: свои носители колец 1–3 вет�
   });
   // лист: флаг читается, ветка идёт с носителем через шов (спуск, шаг, сборка) и в кадр; внизу её нет
   ok(/const CARRIERS = qn\('carriers', 0\) > 0;/.test(mn) && /const patOf = ring => patternOf\(ring, CARRIERS\);/.test(mn), 'флаг пробы не читается');
-  ok(/med: mediumOf\(curZone\.ring\), medTo: null, to: null, (plate: plateNow\(\), )?pat: patOf\(curZone\.ring\) \};\n  loadUnder/.test(mn) && /seam = \{ kind, stage: 'unravel', k: 0, t: 0, clock: 0, med: mediumOf\(curZone\.ring\), medTo: null, to: null, (plate: plateNow\(\), )?pat: patOf\(curZone\.ring\) \};/.test(mn)
-    && /seam\.patTo = UND \? PAT0 : patOf\(curZone\.ring\);/.test(mn) && /setMed\(seam\.med, seam\.med, seam\.pat, seam\.pat\);/.test(mn), 'ветка теряется на шве');
+  ok(/med: mediumOf\(ringQ\(\)\), medTo: null, to: null, (plate: plateNow\(\), )?pat: patOf\(ringQ\(\)\) \};\n  loadUnder/.test(mn) && /seam = \{ kind, stage: 'unravel', k: 0, t: 0, clock: 0, med: mediumOf\(ringQ\(\)\), medTo: null, to: null, (plate: plateNow\(\), )?pat: patOf\(ringQ\(\)\) \};/.test(mn)
+    && /seam\.patTo = UND \? PAT0 : patOf\(ringQ\(\)\);/.test(mn) && /setMed\(seam\.med, seam\.med, seam\.pat, seam\.pat\);/.test(mn), 'ветка теряется на шве');
+  // ревью: ?med= на шве — носитель, ветка и пластина читают одно кольцо (иначе посреди шва проба падала к настоящему кольцу);
+  // шов и его звук — по настоящей зоне
+  ok(/\nconst ringQ = \(\) => MED_Q !== null \? MED_Q : curZone\.ring;/.test(mn) && /seam\.medTo = UND \? [^\n]* : mediumOf\(ringQ\(\)\);/.test(mn)
+    && /const ringNow = ringQ\(\), patNow/.test(mn) && /: mediumOf\(ringQ\(\)\);   \/\/ внизу — носитель пласта/.test(mn) && (mn.match(/MED_Q !== null/g) || []).length === 1, 'носитель, ветка и пластина на шве — с разных колец');
+  ok(/seamStart\(seamKind\(curZone, z\)\)/.test(mn) && /\{ ring: curZone\.ring, side: curZone\.side, kind: seam\.kind \}/.test(mn), 'шов или его звук — не по настоящей зоне');
   ok(/\n    medP: patBuf, /.test(mn) && /patNow = UND \? PAT0 : patOf\(ringNow\)/.test(mn), 'ветка не доходит до кадра или есть в изнанке');
 });
 
@@ -1593,7 +1598,7 @@ test('изнанка в листе: спуск — дело у заклеенн�
   const mn = read('../proto3d/main.js'), sh = read('../proto3d/shell.js'), pg = read('../proto3d/page.html');
   ok(/metro_sealed: \{ under: 'u5', useLabel: '↓ под ленту', scene: U5_TEXT\.sealed \}/.test(mn) && /for \(const T of targets\) if \(DOWN\[T\.id\]\) Object\.assign\(T, \{ use: 'down' \}, DOWN\[T\.id\]\);/.test(mn), 'у входа нет дела «под ленту»');
   ok(/else if \(u === 'down'\) \{ (?:if \(f\.locked && f\.locked\(\)\) \{ openText\(\{ name: f\.sceneLocked\.title, look: f\.sceneLocked\.text \}\); USND\.tape\(\); \} else )?if \(seenScenes\.has\(f\.id\)\) goUnder\(f\.under, f\.from\); else \{ seenScenes\.add\(f\.id\); openText\(\{ name: f\.scene\.title, look: f\.scene\.text \}\);/.test(mn), 'первое дело не показывает сцену или второе не ведёт вниз');
-  ok(/seam = \{ kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf\(curZone\.ring\)/.test(mn) && /loadUnder\(key(, false, from)?\)\.catch\(fail\)/.test(mn), 'спуск не швом');
+  ok(/seam = \{ kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf\(ringQ\(\)\)/.test(mn) && /loadUnder\(key(, false, from)?\)\.catch\(fail\)/.test(mn), 'спуск не швом');
   ok(/if \(UND\) \{ const v = UND\.P\.floor\(x - CX, \(y - CY\) \* ZS\);/.test(mn) && /const free = UND \?/.test(mn), 'внизу пол или стены — верхние');
   ok(/const sky = UND \? DARK_SKY : skyLight\(\);/.test(mn) && /darkF = \[UND\.P\.dark && !UND\.P\.dark\(ar\) \? 0 : 1, seeR, kw\.r, kw\.a\];/.test(mn) && /dark: darkF/.test(mn), 'внизу видно небо или нет темноты');
   ok(/else if \(e\.code === 'KeyQ'\) ACT\.knock\(\);/.test(mn) && /\['p3bKnock', ACT\.knock\]/.test(mn), 'стука нет на клавише или кнопке');
@@ -2990,6 +2995,16 @@ test('вещь кольца без слов: чёрный тюльпан на п
   ok(/const p = pt\(c\.wx0 \+ sx \/ n, T\.gy - \(c\.wy0 \+ sy \/ n\), lz\);/.test(mn)
     && /const lz = tulip && tulip\.card === c && wd \? wd\.back \* t\.k \+ 0\.3 : \(wd \? Math\.max\(wd\.wall, fz \?\? -1e9\) \* t\.k : 0\) \+ 2;/.test(mn),
     'свет тёплого окна висит перед стеной, уходит в рельеф или горит поверх тюльпана');
+  // ревью: своей стене кухня светит из того же места, что прочие окна, — за две точки перед стеной (от стекла огонь стоял бы
+  // за гранью — стена в ночи); формам, земле и тёплой точке — от стекла: горшок остаётся тёмным силуэтом без точки поверх.
+  // Числом, на самом доме, — в проверке ореола окна (огни на постройках)
+  ok(/const sP = tulip && tulip\.card === c && wd \? pt\(c\.wx0 \+ sx \/ n, T\.gy - \(c\.wy0 \+ sy \/ n\), wd\.wall \* t\.k \+ 2\) : null;/.test(mn)
+    && /lights\.push\(\{ X: p\[0\], Y: p\[1\], Z: p\[2\], S: sP, r: /.test(mn), 'у окна тюльпана нет своего света постройке');
+  ok(/lightBufS\.set\(L\.S \? \[L\.S\[0\], L\.S\[1\], L\.S\[2\], L\.r\] : \[L\.X, L\.Y, L\.Z, L\.r\], i \* 4\);/.test(mn) && /lights: lightBuf, lightsS: lightBufS, lightK,/.test(mn), 'ряд огней постройкам не собирается');
+  { const rd = read('../proto3d/render.js');
+    ok(/if \(!depthOnly\) \{ setLight\(ps, F\); if \(F\.lightsS\) gl\.uniform4fv\(ps\.u\.uLights, F\.lightsS\); \}/.test(rd) && (rd.match(/F\.lightsS/g) || []).length === 2
+      && /gl\.uniform4fv\(u\.uLights, F\.lights\);/.test(rd), 'ряд огней постройкам не доходит до постройки или доходит до форм и земли'); }
+  ok(/pts\.push\(L\.X, L\.Y, L\.Z, 5\)/.test(mn) && !/L\.S\[[0-2]\], 5\)/.test(mn), 'тёплая точка окна — не от стекла');
   // вещь без слов: ни таблички, ни осмотра, ни бумаги
   ok(!/tulip[^\n]*targets\.push/.test(mn) && !/openText\([^)]*тюльпан/i.test(mn), 'у тюльпана есть слова');
 });
@@ -3021,13 +3036,36 @@ test('пластина: числа плоской игры кольцо в ко�
   ok(/gl\.uniform4f\(pp\.u\.uPlate, pl\.grain, pl\.cell, pl\.film, pl\.edge\); gl\.uniform4fv\(pp\.u\.uVig, pl\.vign\);/.test(rd) && /gl\.uniform4fv\(pp\.u\.uScr, F\.scr \|\| SCR0\); gl\.uniform1i\(pp\.u\.uMis, F\.mis \|\| 0\);/.test(rd), 'пластина не доходит до оттиска');
 });
 
-test('пластина: зерно в кольцах 0–6 стоит на листе, с хроники — плёнка; меняется вместе со швом — за сборку плавно', () => {
+test('пластина: зерно — редкими клетками, как слой плоской игры, светлее кости не печатает; в кольцах 0–6 стоит на листе, с хроники — плёнка; меняется вместе со швом — за сборку плавно', () => {
   eq(PL.PLATE.map((_, r) => PL.plateOf(r).film), [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1], 'зерно по кольцам (0 — стоит на листе, 1 — плёнка):');
   eq(PL.FILM_FROM, 7, 'плёнка не с хроники:');
   // оттиск: зерно клетками по ячейке; шаг мира входит в зерно только там, где плёнка (у пластины колец 0–6 — нигде)
   ok(/vec2 gc = floor\(gl_FragCoord\.xy \/ max\(uPlate\.y, 1\.0\)\);/.test(POST_SRC)
-    && /float g = hash\(gc \+ \(hash\(gc \+ 17\.3\) < uPlate\.z \? uTick \* 1\.37 : 0\.0\)\) \* 2\.0 - 1\.0;/.test(POST_SRC), 'зерно не клетками или дрожит не по пластине');
+    && /float v = hash\(gc \+ \(hash\(gc \+ 17\.3\) < uPlate\.z \? uTick \* 1\.37 : 0\.0\)\);/.test(POST_SRC), 'зерно не клетками или дрожит не по пластине');
   eq((POST_SRC.match(/uTick \* 1\.37/g) || []).length, 1, 'шаг мира входит в зерно мимо плёнки:');
+  // ревью: число таблицы значит то же, что в плоской игре, — силу слоя редких клеток (src/render/plate.js grainTile: доли ночи
+  // и кости; прозрачность слоя — зерно профиля), а не размах яркости каждой клетки (тот поднимал кость до почти белой)
+  const flat = read('../src/render/plate.js'), tile = flat.slice(flat.indexOf('function grainTile'), flat.indexOf('function edgeMask'));
+  const cells = [...tile.matchAll(/v ([<>]) ([\d.]+)\) \{ x\.fillStyle = '(#[0-9A-Fa-f]{6})'/g)].map(m => [m[1], +m[2], m[3].toUpperCase()]);
+  const shader = [...POST_SRC.matchAll(/if \(v ([<>]) ([\d.]+)\) col = mix\(col, (NIGHT|BONE), uPlate\.x\);/g)].map(m => [m[1], +m[2], { NIGHT: '#0D0B0A', BONE: '#D9CFB8' }[m[3]]]);
+  eq(cells.length, 2, 'в плоской игре клеток зерна не две:');
+  eq(shader, cells, 'доли и краски клеток зерна разошлись с плоской игрой:');
+  ok(/const g = Math\.min\(0\.5, prof\.grain \* \(1 \+ storm \* 0\.9\)\);/.test(flat) && /cacheCtx\.globalAlpha = g;/.test(flat), 'в плоской игре число зерна — не прозрачность слоя');
+  // светлее КОСТИ не бывает: строки зерна — из шейдера как есть, на любой краске кадра под зерном и при любой силе
+  const gb = POST_SRC.slice(POST_SRC.indexOf('float v = hash(gc'), POST_SRC.indexOf('// веки:')), gsrc = gb.slice(gb.indexOf('\n') + 1, gb.lastIndexOf('\n  }'));
+  ok(gsrc && gsrc.split('\n').every(l => /^\s*(else )?if \(v [<>] [\d.]+\) col = mix\(col, (NIGHT|BONE), uPlate\.x\);$/.test(l)), 'зерно печатает не одними клетками ночи и кости: ' + gsrc);
+  const mixv = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t), NIGHT = [13, 11, 10], BONE = [217, 207, 184], CINN = [194, 59, 43];
+  const grain = new Function('col', 'v', 'A', 'mix', 'NIGHT', 'BONE', gsrc.replace(/uPlate\.x/g, 'A') + '\nreturn col;');
+  for (const A of [...PL.PLATE.map(r => r[0]), PL.plateUnder().grain, 0.5, 1]) {
+    let dots = 0;
+    for (let i = 0; i < 1000; i++) for (const c0 of [NIGHT, BONE, CINN, mixv(NIGHT, BONE, 0.37), mixv(BONE, NIGHT, 0.85)]) {
+      const c = grain(c0.slice(), (i + 0.5) / 1000, A, mixv, NIGHT, BONE);
+      ok(c.every((x, k) => x <= BONE[k] + 1e-9), `зерно ${A} светлее кости: ${c0} → ${c.map(x => x.toFixed(1))}`);
+      if (c0 === BONE && c.some((x, k) => x !== c0[k])) dots++;
+    }
+    eq(dots, 130, 'зерно ' + A + ' — не 13 % клеток ночью по кости:');
+  }
+  ok(grain(BONE.slice(), 0.99, 0.22, mixv, NIGHT, BONE).every((x, k) => x === BONE[k]) && grain(NIGHT.slice(), 0.99, 0.22, mixv, NIGHT, BONE)[0] > NIGHT[0], 'светлая клетка зерна не ложится костью');
   // шов: от прежней к новой — числа идут ровно, ячейка и кольцо — у ближней; концы — сами пластины
   const a = PL.plateOf(6), b = PL.plateOf(7);
   eq([PL.plateMix(a, b, 0), PL.plateMix(a, b, 1), PL.plateMix(a, b, -1), PL.plateMix(a, b, 2)], [a, b, a, b], 'концы шва:');
@@ -3041,9 +3079,9 @@ test('пластина: зерно в кольцах 0–6 стоит на ли�
   // кадр: пластина — по кольцу, где собран мир (как носитель, ?med= — тоже); на шве — прежняя до сборки, за сборку к новой;
   // шов помнит прежнюю на ходу, на спуске и подъёме; изнанка шва печатается прежней, волоски и приводка живут по часам шва
   const mn = read('../proto3d/main.js');
-  ok(/const now = UND \? plateUnder\(\) : plateOf\(MED_Q !== null \? MED_Q : curZone\.ring, plateK\(\)\);/.test(mn), 'пластина не по кольцу, где собран мир');
+  ok(/const now = UND \? plateUnder\(\) : plateOf\(ringQ\(\), plateK\(\)\);/.test(mn), 'пластина не по кольцу, где собран мир');
   ok(/return seam\.stage === 'assemble' \? plateMix\(seam\.plate, now, smooth\(seam\.t \/ SEAM\[seam\.kind\]\.assemble\)\) : seam\.plate;/.test(mn), 'пластина не идёт за швом');
-  eq((mn.match(/, plate: plateNow\(\)(, pat: patOf\(curZone\.ring\))? \};/g) || []).length, 3, 'шов помнит прежнюю пластину (на ходу, спуск, подъём):');
+  eq((mn.match(/, plate: plateNow\(\)(, pat: patOf\(ringQ\(\)\))? \};/g) || []).length, 3, 'шов помнит прежнюю пластину (на ходу, спуск, подъём):');
   ok(/R\.post\(\{ \.\.\.lastF, tick: tku, [^\n]*mis: misregAt\(lastF\.plate, tku\), scr: CALM \? null : scratchUniforms\(lastF\.plate, tku \/ 60, R\.w, R\.h, plateK\(\)\) \}\);/.test(mn), 'изнанка шва печатается без живой пластины');
   ok(/plate: pl, mis: misregAt\(pl, tk\), scr: CALM \? null : scratchUniforms\(pl, tk \/ 60, R\.w, R\.h, plateK\(\)\), dry: penDry\(S\.phase\),/.test(mn) && !/grain: 0\.06, vign: 0\.45/.test(mn), 'кадр без пластины или с прежними общими числами');
 });
@@ -3062,10 +3100,17 @@ test('пластина: приводка двигает тепло целико�
   eq([0, 1, 8, 9, 11].map(r => PL.misregAt(PL.plateOf(r), 1200)), [1, 2, 1, 0, 3], 'приводка в обычном окне:');
   // оттиск: тёплая краска пришла со сдвигом — сплошная своя; ушла — тон под ней по растру; жребия точек нет
   const blk = POST_SRC.slice(POST_SRC.indexOf('int mis = '), POST_SRC.indexOf('bool sky = d >= 1.0;'));
-  ok(/int mis = max\(uMis, mA\.w > 0\.45 \? 1 : 0\);/.test(blk) && /float gs = texelFetch\(uScene, clamp\(p - ivec2\(mis, 0\), ivec2\(0\), mx\), 0\)\.g;/.test(blk)
-    && /if \(gs > 0\.5 && gs < 0\.9\) warmIn = gs;\n    else if \(code > 0\.5 && code < 0\.9\) code = 0\.0;/.test(blk), 'приводка не сдвигает тёплую форму целиком');
+  ok(/int mis = max\(uMis, mA\.w > 0\.45 \? 1 : 0\);/.test(blk) && /vec4 ws = texelFetch\(uScene, clamp\(p - ivec2\(mis, 0\), ivec2\(0\), mx\), 0\);\n    float gs = ws\.g;/.test(blk)
+    && /if \(gs > 0\.5 && gs < 0\.9\) \{ warmIn = gs; warmKey = ws\.a > 0\.5; \}\n    else if \(code > 0\.5 && code < 0\.9\) code = 0\.0;/.test(blk), 'приводка не сдвигает тёплую форму целиком');
   ok(!/hash|nz\(|snz\(|\bth\b/.test(blk), 'в приводке жребий или растр');
-  ok(/if \(warmIn > 0\.0\) code = warmIn;/.test(POST_SRC) && /else if \(code > 0\.7\) col = CINN;\n  else if \(code > 0\.5\) col = CANDLE;/.test(POST_SRC), 'пришедшее тепло — не сплошной краской');
+  // ревью: сдвинутая киноварь формы с рисунком (A сцены — 1: W, печать канцелярии) не съедает её контур и штрих — чёрная форма
+  // сверху, как в плоской игре; огонь (A — 0) сдвигается чисто, поверх всего
+  ok(/if \(warmIn > 0\.0 && !\(warmKey && \(edge \|\| \(code > 0\.1 && code < 0\.3\)\)\)\) code = warmIn;/.test(POST_SRC) && /else if \(code > 0\.7\) col = CINN;\n  else if \(code > 0\.5\) col = CANDLE;/.test(POST_SRC), 'пришедшее тепло — не сплошной краской или съедает рисунок своей формы');
+  ok(POST_SRC.indexOf('bool edge = false;') < POST_SRC.indexOf('if (warmIn > 0.0 && !(warmKey'), 'тепло ложится до контура');
+  ok(/o = vec4\(t, code, id, code > 0\.5 && \(code < 0\.7 \|\| vAtt\.w > 1\.5\) \? 0\.0 : 1\.0\);/.test(read('../proto3d/render.js')), 'у формы киноварью нет признака рисунка (A), у огня — есть');
+  // ревью: строки развёртки темнят ночь и кость через одну, тепло — нет (окно кухни в кольце 8 и угли U5 — сплошные)
+  ok(/if \(!warm && mA\.w > 0\.001 && mod\(gl_FragCoord\.y, 2\.0\) >= 1\.0\) col = mix\(col, NIGHT, 0\.45 \* mA\.w\);/.test(POST_SRC)
+    && POST_SRC.indexOf('bool warm = code > 0.5') < POST_SRC.indexOf('if (!warm && mA.w > 0.001'), 'строки развёртки растрируют тепло');
   // прежняя кайма видеостроки клала тёплое точками вразброс — это был растр тепла
   ok(!/hash\(gl_FragCoord\.xy \+ 3\.1\) < 0\.5 \* mA\.w/.test(POST_SRC) && !/col = cl > 0\.7 \? CINN : CANDLE/.test(POST_SRC), 'кайма видеостроки — точками вразброс');
   // виньетка, кромка, волоски и зерно ложатся только на ночь и кость
@@ -3126,7 +3171,7 @@ test('пластина: волоски вспышками — сколько в 
   ok(/scr: CALM \? null :/.test(read('../proto3d/main.js')), 'в «меньше движения» волоски остаются');
 });
 
-test('перо по суткам: сухость — счёт плоской игры; к ночи пропуски вдоль линии в штрихе форм; шаг линий HW0 не тронут', () => {
+test('перо по суткам: сухость — счёт плоской игры; к ночи пропуски вдоль линии в штрихе форм и построек (?bstroke=1) одним пером; шаг линий HW0 не тронут', () => {
   for (let i = 0; i <= 400; i++) {
     const ph = i / 400;
     near(PL.pressAt(ph), GPEN.pressAt(ph), 1e-12, 'нажим разошёлся с плоской игрой на ' + ph + ':');
@@ -3137,12 +3182,27 @@ test('перо по суткам: сухость — счёт плоской и�
   near(PL.penDry(1.25), PL.penDry(0.25), 1e-12, 'фаза не по кругу:');
   // штрих форм: пропуски на линиях обоих семейств, клетка вдоль линии; доля — как в плоской игре; заливка тени и клетка — без пропусков
   const rd = read('../proto3d/render.js'), model = rd.slice(rd.indexOf('const MODEL_FS'), rd.indexOf('const MODEL_DEPTH_FS'));
+  const pen = rd.slice(rd.indexOf('const PEN_GLSL'), rd.indexOf('const SOLID_FS')), solid = rd.slice(rd.indexOf('const SOLID_FS'), rd.indexOf('const SOLID_DEPTH_FS'));
   ok(/const float HT = 2\.5, HW0 = 0\.3;/.test(model), 'шаг линий HW0 тронут');
-  ok(/const float DOTS = 0\.035;/.test(model) && /const DOTS = 0\.035;/.test(read('../src/render/pen.js')), 'доля пропусков разошлась с плоской игрой');
-  ok(/return ph\(vec2\(floor\(f \/ w \+ 0\.5\), floor\(a \/ wa\)\)\) < DOTS \* uDry \? 0\.0 : 1\.0;/.test(model), 'пропуск не по клетке вдоль линии');
+  ok(/const float DOTS = 0\.035;/.test(pen) && /const DOTS = 0\.035;/.test(read('../src/render/pen.js')), 'доля пропусков разошлась с плоской игрой');
+  ok(/return ph\(vec2\(floor\(f \/ w \+ 0\.5\), floor\(a \/ wa\)\)\) < DOTS \* uDry \? 0\.0 : 1\.0;/.test(pen), 'пропуск не по клетке вдоль линии');
+  // перо одно: счёт пропусков — общий у форм и построек, у форм шаг — их HT, как был
+  ok(model.includes('${PEN_GLSL}') && solid.includes('${PEN_GLSL}') && !/uniform float uDry|float ph\(/.test(model + solid), 'у форм и построек — разные перья');
+  ok(/float penKeep\(float f, float a, float gf, float ga\) \{ return penKeepW\(f, a, HW0 \* exp2\(max\(0\.0, ceil\(log2\(max\(gf, 1e-6\) \* HT \/ HW0\)\)\)\), ga\); \}/.test(model), 'у форм шаг пропусков — не шаг их линий');
   ok(/float k1 = penKeep\(f1, a1, fwidth\(f1\), fwidth\(a1\)\), k2 = penKeep\(f2, a2, fwidth\(f2\), fwidth\(a2\)\);/.test(model), 'пропуски не по обоим семействам');
   ok(/ink = strokes\(f1, vAtt\.x \* 0\.34\) \* k1;/.test(model) && /ink = D > 0\.94 \? 1\.0 : max\(strokes\(f1, D\) \* k1, strokes\(f2, \(D - 0\.5\) \* 1\.7\) \* k2\);/.test(model) && /ink = strokes\(f1, lum \* 1\.5\) \* k1;/.test(model), 'пропуски не во всех линиях или в заливке');
-  ok(/gl\.uniform1f\(pm\.u\.uDry, F\.dry \|\| 0\);/.test(rd), 'сухость пера не доходит до штриха');
+  // штрих построек (ревью: два пера в одном кадре): каждая линия swell/rule рвётся клеткой своего семейства — тот же ряд f,
+  // тот же шаг stepOf(g, ht), что у самой линии; заливка бумаги pt — без пропусков
+  const bs = solid.slice(solid.indexOf('vec4 bstroke('), solid.indexOf('void main()'));
+  const lines = [...bs.matchAll(/\b(?:swell|rule)\((\w+), (\w+), ([\d.]+)[^;]*?penKeepW\((\w+), (\w+), stepOf\((\w+), ([\d.]+)\), (\w+)\)/g)];
+  eq([(bs.match(/\b(?:swell|rule)\(/g) || []).length, (bs.match(/penKeepW\(/g) || []).length, lines.length], [10, 10, 10], 'линий штриха построек, пропусков у них, пар линия — пропуск:');
+  for (const m of lines) ok(m[1] === m[4] && m[2] === m[6] && m[3] === m[7] && m[5] !== m[1], 'пропуск не по своей линии: ' + m[0]);
+  ok(!/pt = [^;]*penKeepW/.test(bs), 'сухое перо рвёт заливку бумаги');
+  // пропуск идёт вдоль своей линии: a1, a2 — координаты вдоль семейств f1, f2 (как у форм), а не поперёк
+  ok(/fx = \(fa \+ vW\.y\) \* 0\.7071, fy = \(fa - vW\.y\) \* 0\.7071;/.test(solid)
+    && /float f2 = wall \? fx : fd2, g2 = wall \? gx : gd2, a1 = fr, ga1 = gr, a2 = wall \? fy : fd1, ga2 = wall \? gy : gd1;/.test(bs)
+    && /a1 = f2; ga1 = g2; a2 = f1; ga2 = g1;/.test(bs), 'пропуски пера построек не вдоль своих линий');
+  ok(/gl\.uniform1f\(pm\.u\.uDry, F\.dry \|\| 0\);/.test(rd) && /gl\.uniform1f\(ps\.u\.uStroke, R\.bstroke && S\.ring \? S\.ring : 0\); gl\.uniform1f\(ps\.u\.uDry, F\.dry \|\| 0\);/.test(rd), 'сухость пера не доходит до штриха форм или построек');
 });
 
 // ── дисциплина тепла (weave/EPOCH_DRAWING_2026-12-19.md, смета п.2 и п.3; проба к вопросу 3) ──
@@ -3159,13 +3219,16 @@ const archSheet = (id, t = NIGHT_STEP) => { const l = W.locations.find(q => q.id
 const pxCount = (S, f) => { let n = 0; for (let i = 0; i < S.data.length; i += 4) if (S.data[i + 3] >= 102 && f(S.data[i], S.data[i + 1], S.data[i + 2], S.data[i + 3])) n++; return n; };
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
-test('огни на постройках — по наклону грани: к очагу лицом в свету, спиной в ночи; окно на свою стену светит, как прежде', () => {
+test('огни на постройках — по наклону грани: к очагу лицом в свету, спиной в ночи; ореол окна на своей стене — не меньше трёх четвертей прежнего в четверти охвата', () => {
   const rd = read('../proto3d/render.js'), solid = rd.slice(rd.indexOf('const SOLID_FS'), rd.indexOf('const SOLID_DEPTH_FS'));
   ok(/\+ pointLightsS\(vW, n\);/.test(solid) && !/pointLights\(vW\)/.test(solid), 'постройки светятся огнём без нормали');
-  ok(/float r = uLights\[i\]\.w, d2 = dot\(d, d\), c = dot\(n, d\), h = 0\.25 \* r;/.test(rd) && /float lit = c > 0\.0 \? \(c \+ h\) \* inversesqrt\(max\(d2 \+ 2\.0 \* c \* h \+ h \* h, 1e-4\)\) : 0\.0;/.test(rd)
-    && /l \+= uLightK\[i\] \* k \* k \* \(0\.2 \+ 0\.8 \* lit\);/.test(rd), 'огонь на постройке — не по правилу пламени в четверть охвата');
-  // тот же счёт, что в шейдере: доля огня на грани (без спада по расстоянию)
-  const lit = (d, n, r) => { const c = d[0] * n[0] + d[1] * n[1] + d[2] * n[2], h = 0.25 * r, d2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]; return 0.2 + 0.8 * (c > 0 ? (c + h) / Math.sqrt(d2 + 2 * c * h + h * h) : 0); };
+  // доля огня на грани (без спада по расстоянию) — строки pointLightsS как есть, не копия: c — наклон к огню, h — пламя
+  const ls = rd.slice(rd.indexOf('float pointLightsS('), rd.indexOf('`;', rd.indexOf('float pointLightsS(')));
+  const hExpr = (ls.match(/c = dot\(n, d\), h = ([^;]+);/) || [])[1], litExpr = (ls.match(/float lit = ([^;]+);/) || [])[1], share = (ls.match(/l \+= uLightK\[i\] \* k \* k \* \(([^;]+)\);/) || [])[1];
+  ok(hExpr && litExpr && share && /float k = max\(0\.0, 1\.0 - d2 \/ \(r \* r\)\);/.test(ls), 'в шейдере нет счёта огня на грани');
+  const glsl = e => e.replace(/\binversesqrt\(/g, '1 / Math.sqrt(').replace(/\bmax\(/g, 'Math.max(');
+  const fLit = new Function('c', 'r', 'd2', `const h = ${glsl(hExpr)}, lit = ${glsl(litExpr)}; return ${glsl(share)};`);
+  const lit = (d, n, r) => fLit(d[0] * n[0] + d[1] * n[1] + d[2] * n[2], r, d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
   const old = (d, n) => 0.2 + 0.8 * Math.max(0, (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) / Math.hypot(...d));   // как у собранных форм (pointLightsN)
   const r = 120, wall = [0, 0, 1];
   // очаг перед объёмом: лицо к огню — в свету, спина — в ночи (пятая доля)
@@ -3173,6 +3236,27 @@ test('огни на постройках — по наклону грани: к 
   ok(lit([0, 0, 30], wall, r) / lit([30, 0, 0], [-1, 0, 0], r) > 4, 'граница света у очага не резкая');
   // своё окно: огонь в двух точках перед стеной — стена вокруг окна светится и вскользь (точечный счёт гасил бы её втрое)
   for (const x of [10, 30, 60]) { const d = [x, 0, 2]; ok(lit(d, wall, r) >= 0.55 && lit(d, wall, r) > 1.6 * old(d, wall), `стена в ${x} от своего окна гаснет: ${lit(d, wall, r).toFixed(2)}`); }
+  // ревью: «как прежде» не было правдой — прежде постройку огонь светил без наклона грани (доля 1). Что держится: в четверти
+  // охвата ореол на своей стене — не меньше трёх четвертей прежнего, при любом охвате окна (у окна мира — 60…200)
+  for (const R of [60, 120, 200]) for (let x = 0; x <= 0.25 * R + 1e-9; x += R / 40) ok(lit([x, 0, 2], wall, R) >= 0.75, `ореол окна (охват ${R}) в ${x.toFixed(1)} от него — ${lit([x, 0, 2], wall, R).toFixed(3)} прежнего`);
+  // ревью, окно тюльпана (кольцо 8): свет постройке — перед стеной (main.js lightOf, S), формам и точке — от стекла. Числом, на
+  // самом доме: стекло глубже стены — от него стена была бы в ночи; свет постройки — в двух точках перед стеной, ореол как у всех окон
+  { const mn = read('../proto3d/main.js'), home = W.locations.filter(l => l.name === 'панельная девятиэтажка').sort((a, b) => a.x - b.x || a.y - b.y)[0];
+    const T = W.thingsIn(home.x - 2, home.y - 2, home.x + home.w + 2, home.y + home.h + 2).find(t => t.id === home.id);
+    const at = SHT.atPhase(0.75, () => buildAtlas([T], W.setCtx, 1024)), c = at.cards[0], AD = at.datas[0], AS = at.size, k = 2.4;   // мера дома в мире (ревью: 2,4)
+    const plans = W.archPlans(home).map(pl => ({ ox: pl.X0 - c.wx0, oy: pl.Y0 - c.wy0, w: pl.w, h: pl.h, log: pl.log })), D = AVL.archDepth(plans);
+    const place = { X: 0, Y: 0, Z: 0, depth: D * k, scale: k, rot: 0 }, vol = AVL.archVolume(AD, AS, c, place, plans);
+    let n = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;                                         // окно — по отбору огней, как lightOf
+    for (let y = c.v0; y < c.v1; y++) for (let x = c.u0; x < c.u1; x++) { const q = (y * AS + x) * 4; if (warmLightPx(AD[q], AD[q + 1], AD[q + 2], AD[q + 3])) { n++; x0 = Math.min(x0, x - c.u0); y0 = Math.min(y0, y - c.v0); x1 = Math.max(x1, x - c.u0 + 1); y1 = Math.max(y1, y - c.v0 + 1); } }
+    const wd = TUL.windowDepth(vol, c, place, D, { x0, y0, x1, y1 }), Rw = (46 + 7 * Math.sqrt(n)) * Math.sqrt(k), face = wd.wall * k;
+    const zOf = re => { const e = (mn.match(re) || [])[1]; ok(e, 'в main.js нет места света окна тюльпана: ' + re); return new Function('wd', 't', 'return ' + e + ';')(wd, { k }); };
+    const zGlass = zOf(/const lz = tulip && tulip\.card === c && wd \? (.+?) : \(wd \?/), zWall = zOf(/const sP = tulip && tulip\.card === c && wd \? pt\(c\.wx0 \+ sx \/ n, T\.gy - \(c\.wy0 \+ sy \/ n\), (.+?)\) : null;/);
+    ok(n >= 6 && zGlass < face - 1, 'стекло кухни не глубже стены: ' + (zGlass - face).toFixed(2));
+    near(zWall - face, 2, 1e-9, 'свет постройке — не в двух точках перед стеной:');
+    for (const x of [10, 0.25 * Rw]) {
+      ok(lit([x, 0, zWall - face], wall, Rw) >= 0.75, `стена кухни в ${x.toFixed(0)} от окна — ${lit([x, 0, zWall - face], wall, Rw).toFixed(3)} прежнего`);
+      near(lit([x, 0, zGlass - face], wall, Rw), 0.2, 1e-9, 'от стекла стена светилась бы (ревью: от стекла она в ночи — для того и свет постройке):');
+    } }
 });
 
 test('золото иконы и кинцуги — краска свечой, но не огонь: на землю не светит; свеча и огонь светят, как прежде', () => {
@@ -3202,9 +3286,24 @@ test('ложное тепло кромки цехового щита убран�
   ok(/R\(c, mix9\(K, B, 0\.5\), X0 \+ 43 \+ o, Y0 \+ 47, 4, 1\);/.test(read('../src/sprites/arch/lightgarden.js')), 'кромка щита другой краской');
 });
 
-test('ночью киноварь массой на постройках — тоном краски; точки, одна вещь и огонь — сплошной; днём — как было', () => {
+test('ночью киноварь массой на постройках и помеченных формах (колоннада) — тоном краски; точки, одна вещь, W и огонь — сплошной; днём — как было', () => {
   // счёт краски листа — тот же, что в шейдере (render.js spriteTone) и у форм (mesh.js inkOf)
-  for (const h of ['#E28A3A', '#C23B2B', '#D9CFB8', '#0D0B0A', '#8A8D8F', '#3D4A3A', '#D4AF37', '#daa520', '#893629', '#c96755', '#ce8572', '#ff7020', '#6b0f1a']) eq(toneCode(...rgb(h)), inkOf(h).code, h + ':');
+  const NAMED = ['#E28A3A', '#C23B2B', '#D9CFB8', '#0D0B0A', '#8A8D8F', '#3D4A3A', '#D4AF37', '#daa520', '#893629', '#c96755', '#ce8572', '#ff7020', '#6b0f1a'];
+  for (const h of NAMED) eq(toneCode(...rgb(h)), inkOf(h).code, h + ':');
+  // ревью: и с самим шейдером, а не только друг с другом — условия свечи и киновари вырезаны из spriteTone как есть; сетка краски
+  // через 17 и именные краски. Разойдутся — лист (redMass → uRedNight) и формы судят краску не так, как её печатает кадр
+  { const rd0 = read('../proto3d/render.js'), i0 = rd0.indexOf('void spriteTone('), tone = rd0.slice(i0, rd0.indexOf('lum = clamp(', i0));
+    const js = s => s.replace(/\bc\.([rgb])\b/g, '$1').replace(/\bmax\(/g, 'Math.max(').replace(/\bmin\(/g, 'Math.min(').replace(/\bfloat /g, 'let ');
+    const pre = (tone.match(/float mx = [^\n]*\n\s*float sat = [^\n]*/) || [])[0], cand = (/if \((.*?)\) code = 0\.6;/.exec(tone) || [])[1], red = (/else if \((.*?)\) code = 0\.8;/.exec(tone) || [])[1];
+    ok(pre && cand && red, 'в шейдере нет счёта свечи или киновари');
+    const glsl = new Function('R', 'G', 'B', `const r = R / 255, g = G / 255, b = B / 255;\n${js(pre)}\nif (${js(cand)}) return 0.6;\nif (${js(red)}) return 0.8;\nreturn 0;`);
+    const hex = (...c) => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+    for (let r = 0; r < 256; r += 5) for (let g = 0; g < 256; g += 5) for (let b = 0; b < 256; b += 5) {
+      const k = glsl(r, g, b), t = toneCode(r, g, b), f = inkOf(hex(r, g, b)).code;
+      if (k !== t || k !== f) throw new Error(`краска ${r},${g},${b}: в шейдере ${k}, в листе ${t}, у форм ${f}`);
+    }
+    for (const h of NAMED) eq(glsl(...rgb(h)), toneCode(...rgb(h)), h + ' в шейдере:');
+    eq([glsl(226, 138, 58), glsl(194, 59, 43), glsl(217, 207, 184)], [0.6, 0.8, 0], 'свеча, киноварь, кость в шейдере:'); }
   // площадь: пятна киновари не меньше RED_DOT — краска; касается свечи — огонь; от RED_MASS — масса
   const blank = (w, h) => ({ data: new Uint8ClampedArray(w * h * 4), AS: w, card: { u0: 0, v0: 0, w, h } });
   const put = (S, x0, y0, w, h, c) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) S.data.set([...rgb(c), 255], (y * S.AS + x) * 4); };
@@ -3220,11 +3319,28 @@ test('ночью киноварь массой на постройках — т�
   const rd = read('../proto3d/render.js'), mn = read('../proto3d/main.js');
   ok(/s\.redMass = redMass\(AD, AS, c\)\.mass;/.test(mn), 'постройка не знает, много ли на ней киновари');
   ok(/gl\.uniform1f\(ps\.u\.uRedNight, S\.redMass && F\.night \? 1 : 0\);/.test(rd) && /if \(uRedNight > 0\.5 && code > 0\.7\) code = 0\.0;/.test(rd), 'ночью киноварь массой — сплошной');
+  // ревью: у форм правило то же, по метке формы — «Красная колоннада» (колонны киноварью массой стояли ночью сплошным столбом).
+  // W (его костюм) и огонь — исключения канона: без метки, их киноварь сплошная и ночью
+  const row = F2M.FIELD2_BUILDS.find(r => r[0] === 'colonnade');
+  ok(row && row[6] && row[6].redMass === true, 'колоннада не помечена киноварью массой');
+  { const m = new Mesh(); F2M.buildColonnade(m, () => 0); const o = m.out(); let red = 0; for (let i = 1; i < o.att.length; i += 4) if (Math.abs(o.att[i] - C.CINNABAR) < 0.01) red++;
+    ok(red >= 100, 'у колоннады нет киновари массой: ' + red); }
+  const marked = [...MD.BUILDS, ...TWN.TOWN_BUILDS, ...TFR.FAR_BUILDS, ...ROAD_ALL, ...F1M.FIELD_BUILDS, ...F2M.FIELD2_BUILDS, ...F3M.FIELD3_BUILDS, ...F4M.FIELD4_BUILDS, ...RT.RING_BUILDS].filter(r => r[6] && r[6].redMass).map(r => r[0]);
+  eq(marked, ['colonnade'], 'киноварью массой помечены не те формы:');
+  ok(/place\(gx, gy, m => fn\(m, gm, \{ live: !!o\.live, face \}\), k, o\.redMass \? reds : statics\);/.test(mn) && /if \(reds\.count\) R\.setModel\('redmass', reds\.out\(\), \{ redMass: true \}\);/.test(mn)
+    && (mn.match(/redMass: true/g) || []).length === 1 && /\['redmass', vol\]/.test(mn), 'помеченная форма — не своей формой, помечено ещё что-то (W, огонь) или без объёма она не прячется');
+  const model = rd.slice(rd.indexOf('const MODEL_FS'), rd.indexOf('const MODEL_DEPTH_FS'));
+  ok(/if \(!depthOnly\) gl\.uniform1f\(pm\.u\.uRedNight, m\.redMass && F\.night \? 1 : 0\);/.test(rd) && /m\.n = mesh\.idx\.length; m\.redMass = redMass;/.test(rd)
+    && model.indexOf('if (uRedNight > 0.5 && code > 0.7 && code < 0.9) code = 0.0;') > 0 && model.indexOf('if (uRedNight > 0.5') < model.indexOf('if (code > 0.1 && code < 0.9) {'), 'ночью киноварь массой формы — сплошной или днём — тоном');
 });
 
 test('луна: по умолчанию костью, как на эталоне мира; ?moon=cinnabar — киноварной плашкой, без растра (проба к вопросу 3)', () => {
   const rd = read('../proto3d/render.js'), mn = read('../proto3d/main.js');
-  ok(/const MOON_INK = Q\.get\('moon'\) === 'cinnabar' \? 0\.8 : 0\.4;/.test(mn) && /moonInk: MOON_INK,/.test(mn), 'флага луны нет или он не по умолчанию');
+  ok(/const MOON_INK = Q\.get\('moon'\) === 'cinnabar' \? 0\.8 : 0\.4;/.test(mn) && /moonInk: sky\.az === undefined \? MOON_INK : 0\.4,/.test(mn), 'флага луны нет или он не по умолчанию');
+  // ревью: флаг красит луну, а не солнце — днём (и утром, и к вечеру) диск того же светила остаётся костью. Солнце — только
+  // там, где skyLight ставит az (ветка солнца), — тем же признаком кадр уже отличает солнце (main.js: az === undefined)
+  { const sl = mn.slice(mn.indexOf('function skyLight()'), mn.indexOf('// ── ход: вязкий'));
+    ok(/if \(sk\.sun\) \{[^}]*az: sk\.sun\.az/.test(sl) && (sl.match(/\baz:/g) || []).length === 1, 'признак солнца (az) не только у ветки солнца'); }
   eq([0.4, 0.8], [C.BONE, C.CINNABAR], 'краски луны:');
   const moon = rd.slice(rd.indexOf('if (moonDot > uDisc) {'), rd.indexOf('// край диска горит'));
   eq((moon.match(/code = uMoonInk;/g) || []).length, 2, 'серп и полная луна — разной краской:'); ok(!/code = 0\.4/.test(moon), 'луна кладётся костью мимо флага');
@@ -3246,32 +3362,56 @@ const warmN = d => { let n = 0; for (let i = 0; i < d.length; i += 4) if (SHT.is
 test('лист по часу: что горит в какой час — лампы и окна тела от сумерек до рассвета, днём гаснут; что рисунок зажигает сам — в его час; огонь и угли — всегда; живое не сдвигается', () => {
   eq([0.2, 0.45, 0.75, 0.95].map(SHT.hourOf), ['день', 'сумерки', 'ночь', 'рассвет'], 'час листа — имя неба игры');
   eq(['день', 'сумерки', 'ночь', 'рассвет'].map(SHT.lampLit), [false, true, true, true], 'лампа тела');
+  // ревью: каждый оттиск помнит свой час — без отметки due() брал бы две ближние каждый кадр, а прочие ближние ждали бы вечно
+  const printAt = (ctx, c, p) => { const d = SHT.printCard(ctx, c, p, W.setCtx).slice(); ok(SHT.fresh(c, SHT.hourOf(p)), 'оттиск не помнит свой час: ' + SHT.hourOf(p)); return d; };
   // лампа в мезонине написана в теле (игра её не гасит): днём — ночь на месте свечи, в сумерки, ночью и на рассвете — горит
-  { const { c, ctx } = sheetCard('дом с мезонином'), lamps = c.sheet.mask;
+  { const { c, ctx } = sheetCard('дом с мезонином'), lamps = c.sheet.mask, keyOf = () => SHT.printKey(ctx.getImageData(0, 0, 512, 512).data, 512, c);
     ok(lamps && lamps.length >= 4, 'лампа в теле не нашлась');
-    const day = SHT.printCard(ctx, c, 0.2, W.setCtx).slice();
+    const day = printAt(ctx, c, 0.2), kDay = keyOf();
     eq(warmN(day), 0, 'днём лампа мезонина горит');
     ok([...lamps].every(i => day[i * 4] === SHT.DARK[0] && day[i * 4 + 1] === SHT.DARK[1] && day[i * 4 + 2] === SHT.DARK[2] && day[i * 4 + 3] === 255), 'погасшая лампа — не НОЧЬ');
-    for (const p of [0.45, 0.75, 0.95]) eq(warmN(SHT.printCard(ctx, c, p, W.setCtx)), lamps.length, 'лампа не горит в ' + SHT.hourOf(p)); }
+    for (const p of [0.45, 0.75, 0.95]) eq(warmN(printAt(ctx, c, p)), lamps.length, 'лампа не горит в ' + SHT.hourOf(p));
+    // ревью: ключ оттиска — по нему main.js lightCard берёт свет из памяти: погасшая и горящая лампа — разные ключи (иначе
+    // погасшая днём светила бы ночным светом), тот же оттиск — тот же ключ (иначе свет считался бы на каждую перепечатку)
+    const kLit = keyOf(); ok(kLit !== kDay, 'ключ оттиска не различает погасшую и горящую лампу');
+    printAt(ctx, c, 0.75); eq(keyOf(), kLit, 'тот же ночной оттиск — другой ключ:');
+    printAt(ctx, c, 0.2); eq(keyOf(), kDay, 'тот же дневной оттиск — другой ключ:'); }
   // окно ночной смены прядильни — в живом слое: рисунок игры зажигает его «не днём»; тело без ламп. Живое — тем же шагом:
   // между днём и ночью разнится одно окно, колокол и пар стоят, где стояли
   { const { c, ctx, T } = sheetCard('прядильня с трубой');
     ok(!c.sheet.mask, 'у прядильни лампы в теле');
-    const day = SHT.printCard(ctx, c, 0.2, W.setCtx).slice(), night = SHT.printCard(ctx, c, 0.75, W.setCtx).slice();
+    const day = printAt(ctx, c, 0.2), night = printAt(ctx, c, 0.75);
     eq(warmN(day), 0, 'днём окно ночной смены горит');
     ok(warmN(night) >= 9, 'ночью окно ночной смены не горит');
     for (let i = 0; i < day.length; i += 4) if (day[i] !== night[i] || day[i + 1] !== night[i + 1] || day[i + 2] !== night[i + 2] || day[i + 3] !== night[i + 3]) ok(SHT.isCandle(night, i), 'днём и ночью разнится не только окно: живое сдвинулось');
     // перепечатка — готовое тело и поверх живое — та же картинка, что рисунок целиком на этот час
     const whole = SHT.atPhase(0.75, () => buildAtlas([T], W.setCtx, 512)), s = whole.cards[0].slot, wd = whole.canvases[0].getContext('2d').getImageData(s.x, s.y, s.w, s.h).data;
     ok(wd.length === night.length && wd.every((v, i) => v === night[i]), 'тело с живым поверх — не тот же рисунок'); }
+  // ревью: то же равенство — у «Линии» (кольцо 9): копоть от огня края (archChar) тоже кладёт живое поверх (world.js over), а
+  // у прядильни копоти нет — её потеря проходила бы незамеченной
+  { const { c, ctx, T } = sheetCard('«Линия»'), night = printAt(ctx, c, 0.75);
+    const whole = SHT.atPhase(0.75, () => buildAtlas([T], W.setCtx, 512)), s = whole.cards[0].slot, wd = whole.canvases[0].getContext('2d').getImageData(s.x, s.y, s.w, s.h).data;
+    ok(wd.length === night.length && wd.every((v, i) => v === night[i]), 'копоть у огня при перепечатке пропала'); }
   // огонь платформы — живой слой: горит и днём, и ночью
   { const { c, ctx } = sheetCard('нефтяная платформа');
-    ok(warmN(SHT.printCard(ctx, c, 0.2, W.setCtx)) > 0 && warmN(SHT.printCard(ctx, c, 0.75, W.setCtx)) > 0, 'факел платформы гаснет'); }
+    ok(warmN(printAt(ctx, c, 0.2)) > 0 && warmN(printAt(ctx, c, 0.75)) > 0, 'факел платформы гаснет'); }
   // угли в веже — тёплое тела, но не лампа: днём горят
   { const { c, ctx } = sheetCard('вежа с бубном');
-    ok(!c.sheet.mask && warmN(SHT.printCard(ctx, c, 0.2, W.setCtx)) > 0, 'угли в веже днём погасли'); }
+    ok(!c.sheet.mask && warmN(printAt(ctx, c, 0.2)) > 0, 'угли в веже днём погасли'); }
+  // ревью: лампады Софии — в живом слое, рисунок игры зажигает их в любой час; записка (§3, кольцо 3) просит гасить днём.
+  // Плоская игра — как была (рисунок и днём с лампадами); в объёме днём лист гасит всю свечу Софии — в НОЧЬ окна под лампадой
+  { const { c, ctx, T } = sheetCard('Айя-София');
+    ok(!c.sheet.mask && SHT.hasLamps(c), 'у Софии лампы в теле или лист их днём не гасит');
+    const flat = SHT.atPhase(0.2, () => buildAtlas([T], W.setCtx, 512)), fs = flat.cards[0].slot;
+    ok(warmN(flat.canvases[0].getContext('2d').getImageData(fs.x, fs.y, fs.w, fs.h).data) >= 100, 'рисунок игры днём — без лампад (плоская игра сдвинулась)');
+    const day = printAt(ctx, c, 0.2), night = printAt(ctx, c, 0.75);
+    eq(warmN(day), 0, 'днём лампады Софии горят:');
+    ok(warmN(night) >= 100, 'ночью лампады Софии не горят: ' + warmN(night));
+    for (let i = 0; i < day.length; i += 4) if (day[i] !== night[i] || day[i + 1] !== night[i + 1] || day[i + 2] !== night[i + 2] || day[i + 3] !== night[i + 3])
+      ok(SHT.isCandle(night, i) && [0, 1, 2, 3].every(k => day[i + k] === SHT.DARK[k]), 'днём и ночью у Софии разнится не только лампада'); }
   // час на оттиске ставится на время печати и снимается: дальше — снова по шагу (и если рисунок упал)
-  { const p0 = GSKY.phaseAt(1000); try { SHT.atPhase(0.8, () => { eq(GSKY.phaseAt(1000), 0.8, 'час печати'); throw new Error('упал'); }); } catch (e) {}
+  // (ревью: проверка часа — вне ловушки падения, иначе её саму глотал catch)
+  { const p0 = GSKY.phaseAt(1000); let seen, threw = false; try { SHT.atPhase(0.8, () => { seen = GSKY.phaseAt(1000); throw new Error('упал'); }); } catch (e) { threw = true; eq(e.message, 'упал', 'упало не то:'); } ok(threw, 'печать по часу проглотила ошибку рисунка'); eq(seen, 0.8, 'час печати:');
     eq(GSKY.phaseAt(1000), p0, 'час на оттиске остался после печати'); }
 });
 
@@ -3338,11 +3478,20 @@ test('лист по часу: проводка — лист печатается
   ok(i0 > 0 && i0 < i1, 'перепечатка не в кадре или после выбора огней');
   ok(/R\.updateTexture\(tex, m\.data, m\.x, m\.y, m\.w, m\.h, m\.level\)/.test(mn) && /mipsOf\(AD, AS, AS, r\.x, r\.y, r\.w, r\.h\)/.test(mn) && /const r = changed\(AD, AS, c\.slot, cell\);\n  if \(!r\) return;/.test(mn), 'в текстуру уходит не только изменённое');
   ok(!/generateMipmap/.test(mn), 'мипы листа пересчитываются целиком');
+  // ревью: три места проводки, без которых лампы днём горят, а проверки оставались зелёными: сцену собрали днём — лампы гаснут
+  // (после первого счёта света, до точек издалека); оттиск ложится в данные листа и в уровень 0; со сменой часа — точки ламп
+  ok(mn.includes('if (!lampLit(hourOf(ph0))) for (const c of sheetCards) if (hasLamps(c)) sheetPut(c, printCard(actx, c, ph0, W.setCtx, false), AD, AS, atlasTex, lightCard);'), 'сцену собрали днём — лампы не гаснут');
+  ok(mn.indexOf('for (const c of cards) lightCard(c);') < mn.indexOf('if (!lampLit(hourOf(ph0)))') && mn.indexOf('if (!lampLit(hourOf(ph0)))') < mn.indexOf('warmPoints(hourOf(ph0));'), 'лампы при сборке гаснут не между светом и точками');
+  ok(mn.includes('  intoSheet(AD, AS, c.slot, cell);\n  R.updateTexture(tex, cut(AD, AS, r), r.x, r.y, r.w, r.h, 0);'), 'оттиск не ложится в лист и в уровень 0');
+  ok(mn.includes('if (hour !== sheet.hour) { sheet.hour = hour; sheet.points(hour); }'), 'точки ламп не меняются с часом');
   ok(/R\.updateTexture = \(t, src, x, y, w, h, level = 0\)/.test(rn) && /texSubImage2D\(gl\.TEXTURE_2D, level,/.test(rn), 'рисовальщик не кладёт уровень мипа');
   ok(/lampLit\(hour\)/.test(mn.slice(mn.indexOf('const warmPoints'), mn.indexOf('warmPoints(hourOf(ph0))'))), 'точка лампы светит днём');
   ok(/L\.k = L\.k0 \* L\.fade/.test(mn) && /if \(!old\.includes\(L\)\) L\.fade = 0/.test(mn) && SHT.SHEET.FADE >= 1, 'свет перепечатанной лампы встаёт вспышкой, а не разгорается');
   ok(/body: loc\.archDraw \? ctx => drawArch\(ctx, loc, step, true\)/.test(wd) && /over: loc\.archDraw \?/.test(wd), 'у постройки нет тела и живого поверх');
   eq([...SHT.WARM_ALWAYS].every(n => W.locations.some(l => l.archDraw && l.name === n)), true, 'исключение тепла называет постройку, которой нет');
+  eq([...SHT.LIVE_LAMPS].every(n => W.locations.some(l => l.archDraw && l.name === n)), true, 'лампы живого слоя называют постройку, которой нет');
+  // лампы живого слоя гаснут теми же путями, что лампы тела: при сборке днём и точкой издалека
+  ok(/for \(const c of sheetCards\) if \(hasLamps\(c\)\) sheetPut\(/.test(mn) && /!\(L\.card && hasLamps\(L\.card\) && !lampLit\(hour\)\)/.test(mn) && !/sheet\.mask/.test(mn), 'лампы живого слоя днём не гаснут при сборке или горят точкой издалека');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

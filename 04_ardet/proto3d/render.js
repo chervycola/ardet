@@ -82,8 +82,9 @@ float pointLightsN(vec3 wp, vec3 n) {
   return l;
 }
 // огни на постройке — тоже по наклону грани, но огонь не точка: пламя величиной в четверть своего охвата. Грань, перед
-// которой огонь стоит, светится и вскользь (окно и жаровня светят на свою стену, как прежде); грань, за которой он, —
-// в ночи (пятая доля, как у форм): к очагу лицом — в свету, спиной — во тьме, граница резкая
+// которой огонь стоит, светится и вскользь (ореол окна и жаровни на своей стене — не меньше трёх четвертей прежнего в
+// четверти охвата); грань, за которой он, — в ночи (пятая доля, как у форм): к очагу лицом — в свету, спиной — во тьме,
+// граница резкая
 float pointLightsS(vec3 wp, vec3 n) {
   float l = 0.0;
   for (int i = 0; i < 8; i++) {
@@ -298,6 +299,21 @@ uniform mat4 uVP;
 out vec3 vW; out vec3 vN; out vec2 vUV; flat out float vMat;
 void main() { vW = aPos; vN = aNrm; vUV = aUV; vMat = aMat; gl_Position = uVP * vec4(aPos, 1.0); }`;
 
+// сухое перо по суткам — один счёт у штриха форм (MODEL_FS) и у штриха построек (SOLID_FS bstroke, проба ?bstroke=1):
+// в кадре одно перо, к ночи пропуски на линиях тех и других
+const PEN_GLSL = `
+uniform float uDry;                                                 // перо по суткам (plate.js penDry): 0 — днём, 1 — к утру исписалось
+const float DOTS = 0.035;                                           // доля пропусков у совсем сухого пера — как в плоской игре (src/render/pen.js)
+float ph(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+// сухое перо: 0 — на линии семейства f здесь пропуск. Клетка поперёк — шаг w линий своего семейства, вдоль линии (по a) —
+// в две-четыре точки; лежит на вещи, не на стекле. ga — fwidth(a): его считают вне ветвей
+float penKeepW(float f, float a, float w, float ga) {
+  if (uDry <= 0.02) return 1.0;
+  float wa = exp2(ceil(log2(max(ga, 1e-6) * 2.0)));
+  return ph(vec2(floor(f / w + 0.5), floor(a / wa))) < DOTS * uDry ? 0.0 : 1.0;
+}
+`;
+
 const SOLID_FS = `#version 300 es
 precision highp float;
 in vec3 vW; in vec3 vN; in vec2 vUV; flat in float vMat;
@@ -310,6 +326,7 @@ uniform int uRevealN;
 uniform vec4 uReveal[4];
 ${LIGHT_GLSL}
 ${TONE_GLSL}
+${PEN_GLSL}
 // ── штрих на постройке из плана (проба к вопросу 2, weave/EPOCH_DRAWING_2026-12-19.md): на гранях в тени линии лежат
 // на вещи, в мировых мерах; шаг — как у форм (MODEL_FS): от HW0 удваивается, пока линии на экране не разойдутся на ht
 // точек. Тон — краска атласа × свет, и штрих его держит: ночи в нём столько же, сколько вышло бы растром. Линия и бумага
@@ -330,11 +347,14 @@ float rule(float f, float g, float ht) {
   float w = stepOf(g, ht), s = w / max(g, 1e-6), k = smoothstep(ht, ht * 1.5, s), q = f / (2.0 * w);
   return abs(fract(q + 0.5) - 0.5) * 2.0 * s < 0.5 || abs(fract(q) - 0.5) * 2.0 * s < 0.5 * k ? 1.0 : 0.0;
 }
-// o0 — точка растром, как была; отдаёт её же (на свету, тёплое, стекло) или штрих. l — свет точки
+// o0 — точка растром, как была; отдаёт её же (на свету, тёплое, стекло) или штрих. l — свет точки.
+// Сухое перо — как у форм: линия рвётся клеткой своего шага (penKeepW: шаг — тот же stepOf, что у её семейства), заливка
+// бумаги (pt) — нет
 vec4 bstroke(vec4 o0, vec3 n, float l, float sh, float code) {
-  // меры на грани: высота, горизонталь вдоль стены, диагонали плана (на площадке); их шаг на точку — до ветвлений по точке
-  float fa = abs(n.z) > abs(n.x) ? vW.x : vW.z, fd1 = (vW.x + vW.z) * 0.7071, fd2 = (vW.x - vW.z) * 0.7071, fx = (fa + vW.y) * 0.7071;
-  float gh = fwidth(vW.y), ga = fwidth(fa), gd1 = fwidth(fd1), gd2 = fwidth(fd2), gx = fwidth(fx);
+  // меры на грани: высота, горизонталь вдоль стены, диагонали плана (на площадке) и стены (fx, вдоль неё — fy); их шаг на
+  // точку — до ветвлений по точке
+  float fa = abs(n.z) > abs(n.x) ? vW.x : vW.z, fd1 = (vW.x + vW.z) * 0.7071, fd2 = (vW.x - vW.z) * 0.7071, fx = (fa + vW.y) * 0.7071, fy = (fa - vW.y) * 0.7071;
+  float gh = fwidth(vW.y), ga = fwidth(fa), gd1 = fwidth(fd1), gd2 = fwidth(fd2), gx = fwidth(fx), gy = fwidth(fy);
   // тон для штриха — с листа помягче (мип выше на 1,3 — около шага линий): мельче шага линия его не нарисует,
   // а мелкая кладка рисунка под линиями дала бы муар
   vec4 ts = texture(uAtlas, vec2(vUV.x > 3.5 ? vUV.x - 4.0 : vUV.x > 1.5 ? vUV.x - 2.0 : vUV.x, vUV.y), 1.3);
@@ -351,33 +371,35 @@ vec4 bstroke(vec4 o0, vec3 n, float l, float sh, float code) {
     // ряды камешков вдоль формы: ряд по высоте набухает с темнотой; шов — точка поперёк ряда, через ряд вразбежку
     // (камешек — в три шага рядов): в средней тени — тёмные камешки на светлом растворе; в ночи шов зарастает
     float w = stepOf(g1, 2.5), L = 3.0 * w, jt = fract(fr / L + 0.5 * mod(floor(f1 / w + 0.5), 2.0)) * L / max(gr, 1e-6);
-    ink = swell(f1, g1, 2.5, D) > 0.5 && (jt >= 1.0 || D > 0.9) ? 1.0 : 0.0;
+    ink = swell(f1, g1, 2.5, D) > 0.5 && (jt >= 1.0 || D > 0.9) ? penKeepW(f1, fr, stepOf(g1, 2.5), gr) : 0.0;
   } else if (ring == 3) {
     // резы ножа по рядам кладки и венцам: шаг от четырёх точек, ширина — по темноте и рваная по кускам реза. Порог
     // сдвинут к чёрному: светлое — белое поле, глухая тень — сплошная чёрная масса; тёмный материал — редкий белый рез
     float w = stepOf(g1, 4.0), row = floor(f1 / w + 0.5), seg = floor(fr / (4.0 * w)), rag = 0.6 + 0.8 * hsh(vec2(row, seg));
-    if (!paper) { pt = 0.0; ink = hsh(vec2(seg + 3.0, row)) < 0.35 ? rule(f1, g1, 6.0) : 0.0; }
+    if (!paper) { pt = 0.0; ink = hsh(vec2(seg + 3.0, row)) < 0.35 ? rule(f1, g1, 6.0) * penKeepW(f1, fr, stepOf(g1, 6.0), gr) : 0.0; }
     else if (D > 0.8) pt = 0.0;
-    else if (D > 0.3) ink = swell(f1, g1, 4.0, D * rag);
+    else if (D > 0.3) ink = swell(f1, g1, 4.0, D * rag) * penKeepW(f1, fr, stepOf(g1, 4.0), gr);
   } else if (ring == 5) {
     // линейка: горизонтали на одних высотах мира, в точку и все разом — опись, а не лепка (шаг от четырёх точек).
     // Тон держат ступенями: светлее четверти — доска чистая; до 0,6 — линовка тушью по кости; темнее — графа костью
     // по ночи; в глухой тени — клетка костью по ночи, вдвое реже
-    if (D > 0.85) { pt = 0.0; ink = max(rule(f1, g1, 8.0), rule(fr, gr, 8.0)); }
-    else if (D > 0.6) { pt = 0.0; ink = rule(f1, g1, 4.0); }
-    else if (D > 0.25) ink = rule(f1, g1, 4.0);
+    if (D > 0.85) { pt = 0.0; ink = max(rule(f1, g1, 8.0) * penKeepW(f1, fr, stepOf(g1, 8.0), gr), rule(fr, gr, 8.0) * penKeepW(fr, f1, stepOf(gr, 8.0), g1)); }
+    else if (D > 0.6) { pt = 0.0; ink = rule(f1, g1, 4.0) * penKeepW(f1, fr, stepOf(g1, 4.0), gr); }
+    else if (D > 0.25) ink = rule(f1, g1, 4.0) * penKeepW(f1, fr, stepOf(g1, 4.0), gr);
   } else {
     // 6 — игла по материалу: камень, кирпич, тёс — лёжа; доска, стойки, кровля — стоймя (на скате — по скату); тень —
-    // сеткой. Прочие кольца — общий штрих форм: срезы по высоте, в густой тени — косой перекрёстный
-    float f2 = wall ? fx : fd2, g2 = wall ? gx : gd2;
+    // сеткой. Прочие кольца — общий штрих форм: срезы по высоте, в густой тени — косой перекрёстный.
+    // a1, a2 — вдоль линий семейств f1, f2 (по ним сухое перо оставляет пропуски), как у форм
+    float f2 = wall ? fx : fd2, g2 = wall ? gx : gd2, a1 = fr, ga1 = gr, a2 = wall ? fy : fd1, ga2 = wall ? gy : gd1;
     if (ring == 6 && wall) {
       bool st = vMat > 0.5;
       f1 = st ? fa : vW.y; g1 = st ? ga : gh; f2 = st ? vW.y : fa; g2 = st ? gh : ga;
+      a1 = f2; ga1 = g2; a2 = f1; ga2 = g1;
     }
     // до половины тона — одна семья, гуще — вторая поверх: ночи выходит 1 − (1 − ½)(1 − (2D − 1)) = D;
     // глухая тень — ночь, по ней редкий светлый штрих (как у форм: стены в тени читаются)
-    if (D > 0.94) { pt = 0.0; ink = swell(f1, g1, 10.0, 0.12 * lum); }
-    else ink = max(swell(f1, g1, 2.5, min(D, 0.5)), swell(f2, g2, 2.5, max(0.0, 2.0 * D - 1.0)));
+    if (D > 0.94) { pt = 0.0; ink = swell(f1, g1, 10.0, 0.12 * lum) * penKeepW(f1, a1, stepOf(g1, 10.0), ga1); }
+    else ink = max(swell(f1, g1, 2.5, min(D, 0.5)) * penKeepW(f1, a1, stepOf(g1, 2.5), ga1), swell(f2, g2, 2.5, max(0.0, 2.0 * D - 1.0)) * penKeepW(f2, a2, stepOf(g2, 2.5), ga2));
   }
   return vec4(ink > 0.5 ? 1.0 - pt : pt, 0.0, 0.0, 1.0);
 }
@@ -400,7 +422,7 @@ void main() {
   float sh = shadowAt(vW + n * 1.2 + uSunDir * 0.6);
   if (uOwn > 0.5) sh = mix(1.0, sh, smoothstep(0.0, 0.2, dot(n, uSunDir)));
   // огни — по наклону грани (pointLightsS): у очага «пол-объёма в свету, пол-объёма в ночи» (кольцо 4); сквозь стену
-  // огонь больше не светит, а своё окно на свою стену светит, как прежде
+  // огонь больше не светит, а ореол своего окна на своей стене — не меньше трёх четвертей прежнего в четверти охвата
   float l = uAmb + uSun * (0.42 + 0.98 * ndl) * sh + pointLightsS(vW, n);
   // контактная тень: у земли стены темнее — основание утоплено в грунт
   float ao = smoothstep(0.0, 7.0, vW.y);
@@ -500,21 +522,15 @@ precision highp float;
 in vec3 vW; in vec3 vN; flat in vec4 vAtt; in vec4 vPat;
 layout(location=0) out vec4 o;
 uniform float uHatch;
-uniform float uDry;                                                 // перо по суткам (plate.js penDry): 0 — днём, 1 — к утру исписалось
+uniform float uRedNight;                                            // ночь, а форма помечена «киноварь массой» (main.js redmass — колоннада): её киноварь печатает тон
 uniform int uRevealN;
 uniform vec4 uReveal[4];
 ${LIGHT_GLSL}
+${PEN_GLSL}
 const float HT = 2.5, HW0 = 0.3;
-const float DOTS = 0.035;                                           // доля пропусков у совсем сухого пера — как в плоской игре (src/render/pen.js)
 const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-float ph(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-// сухое перо: 0 — на линии семейства f здесь пропуск. Клетка вдоль линии (по a) — в две-четыре точки, лежит на вещи, не на
-// стекле; шаг линий — тот же, что у strokes. gf, ga — fwidth(f), fwidth(a): их считают вне ветвей
-float penKeep(float f, float a, float gf, float ga) {
-  if (uDry <= 0.02) return 1.0;
-  float w = HW0 * exp2(max(0.0, ceil(log2(max(gf, 1e-6) * HT / HW0)))), wa = exp2(ceil(log2(max(ga, 1e-6) * 2.0)));
-  return ph(vec2(floor(f / w + 0.5), floor(a / wa))) < DOTS * uDry ? 0.0 : 1.0;
-}
+// сухое перо у форм (penKeepW): шаг линий — тот же, что у strokes. gf, ga — fwidth(f), fwidth(a): их считают вне ветвей
+float penKeep(float f, float a, float gf, float ga) { return penKeepW(f, a, HW0 * exp2(max(0.0, ceil(log2(max(gf, 1e-6) * HT / HW0)))), ga); }
 // линии семейства f; D — темнота 0…1: чем темнее, тем более мелкие линии входят в рисунок
 float strokes(float f, float D) {
   if (D <= 0.04) return 0.0;
@@ -533,6 +549,9 @@ void main() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   float code = vAtt.y, id = vAtt.z;
+  // ночью «киноварь только точками» (STYLE_SYSTEM.md:18): у формы с красным массой её киноварь ложится тоном своей краски —
+  // штрихом по свету, пеплом и костью, как у постройки (SOLID_FS uRedNight); днём — сплошной, как было
+  if (uRedNight > 0.5 && code > 0.7 && code < 0.9) code = 0.0;
   if (code > 0.1 && code < 0.9) {                                   // сплошная краска: свеча, киноварь, кость, ночь
     float t = code > 0.7 ? 0.6 : code > 0.5 ? 0.9 : code > 0.3 ? 1.0 : 0.0;
     o = vec4(t, code, id, code > 0.5 && (code < 0.7 || vAtt.w > 1.5) ? 0.0 : 1.0);
@@ -814,9 +833,11 @@ void main() {
   // Видеострока сдвигает тёплое на точку — тем же приёмом (INK.md:49), а не точками вразброс
   int mis = max(uMis, mA.w > 0.45 ? 1 : 0);
   float warmIn = 0.0;                                                              // тёплая краска, легшая сюда со сдвигом
+  bool warmKey = false;                                                            // пришла с формы, на которой рисунок (A сцены — 1): её контур и штрих — поверх
   if (mis > 0) {
-    float gs = texelFetch(uScene, clamp(p - ivec2(mis, 0), ivec2(0), mx), 0).g;
-    if (gs > 0.5 && gs < 0.9) warmIn = gs;
+    vec4 ws = texelFetch(uScene, clamp(p - ivec2(mis, 0), ivec2(0), mx), 0);
+    float gs = ws.g;
+    if (gs > 0.5 && gs < 0.9) { warmIn = gs; warmKey = ws.a > 0.5; }
     else if (code > 0.5 && code < 0.9) code = 0.0;
   }
   bool sky = d >= 1.0;
@@ -901,7 +922,9 @@ void main() {
     if (edge && uDark.w > 0.01 && hash(gl_FragCoord.xy + uTick * 0.61) < 1.6 * uDark.w * (1.0 - smoothstep(0.0, 24.0, abs(z - uDark.z)))) code = 0.4;
   }
 
-  if (warmIn > 0.0) code = warmIn;                                                 // тёплая форма ложится поверх всего
+  // тёплая форма ложится поверх всего, кроме рисунка формы, с которой пришла: контур и штрих (ночь) печатаются поверх сдвинутой
+  // киновари — «чёрная форма сверху», как в плоской игре (src/render/ink.js); огонь без рисунка сдвигается чисто
+  if (warmIn > 0.0 && !(warmKey && (edge || (code > 0.1 && code < 0.3)))) code = warmIn;
   bool warm = code > 0.5 && code < 0.9;                                            // сплошное тепло: пластина его не трогает
   vec3 col;
   if (code > 0.9) col = uMode == 2 ? mix(NIGHT, CINN, clamp(lum, 0.0, 1.0)) : (lum > th ? CINN : NIGHT);
@@ -911,8 +934,9 @@ void main() {
   else if (code > 0.1) col = NIGHT;
   else if (uMode == 2) col = mix(NIGHT, BONE, clamp(lum, 0.0, 1.0));
   else col = lum > thB ? BONE : NIGHT;
-  // видеострока: строки развёртки темнее через одну (тёплое сползает на точку вправо целиком — приводкой, выше)
-  if (mA.w > 0.001 && mod(gl_FragCoord.y, 2.0) >= 1.0) col = mix(col, NIGHT, 0.45 * mA.w);
+  // видеострока: строки развёртки темнее через одну (тёплое сползает на точку вправо целиком — приводкой, выше); тепло — нет:
+  // огонь и окно сплошные и в кольце 8, и в U5 («тепло не растрируется», NEUROSTYLE:25)
+  if (!warm && mA.w > 0.001 && mod(gl_FragCoord.y, 2.0) >= 1.0) col = mix(col, NIGHT, 0.45 * mA.w);
   // изнанка: между рядами утка — ночь, основа проступает через четыре точки, на концах светлых протяжек — узелки
   if (back && uSeam.y > 0.001) {
     bool lit = col.r > 0.5;
@@ -981,12 +1005,15 @@ void main() {
     if (u < 0.0 || u > sa.w) continue;
     if (abs(dot(sd, vec2(-dr.y, dr.x)) - sin(u * sb.w + sb.y) * sb.z) < 0.5) col = mix(col, col.r > 0.4 ? NIGHT : BONE, sb.x);
   }
-  // зерно: клетками по ячейке. В кольцах 0–6 стоит на листе — фактура пластины; с хроники — плёнка, новое каждый кадр
-  // (на шве клетки переходят вразбивку). Тепло не растрируется: свечу и киноварь не трогает
+  // зерно: редкие клетки по ячейке — слой плоской игры (src/render/plate.js grainTile): 13 % клеток — ночью, 2,8 % — костью,
+  // число таблицы — сила слоя (его прозрачность), так что светлее КОСТИ зерно не печатает. В кольцах 0–6 стоит на листе —
+  // фактура пластины; с хроники — плёнка, новое каждый кадр (на шве клетки переходят вразбивку). Тепло не растрируется:
+  // свечу и киноварь не трогает
   if (!warm && uPlate.x > 0.0) {
     vec2 gc = floor(gl_FragCoord.xy / max(uPlate.y, 1.0));
-    float g = hash(gc + (hash(gc + 17.3) < uPlate.z ? uTick * 1.37 : 0.0)) * 2.0 - 1.0;
-    col += col * g * uPlate.x;
+    float v = hash(gc + (hash(gc + 17.3) < uPlate.z ? uTick * 1.37 : 0.0));
+    if (v < 0.13) col = mix(col, NIGHT, uPlate.x);
+    else if (v > 0.972) col = mix(col, BONE, uPlate.x);
   }
   // веки: ночь сверху и снизу, краем по дуге
   if (uWake.x > 0.001) { vec2 nd = (gl_FragCoord.xy / uRes) * 2.0 - 1.0; if (abs(nd.y) > (1.0 - uWake.x) * (1.0 - 0.2 * nd.x * nd.x)) col = NIGHT; }
@@ -1096,8 +1123,9 @@ export function createRenderer(canvas) {
     return R.solids[R.solids.length - 1];
   };
   // формы: key — имя (по нему включают и обновляют); dynamic — пересобирается каждый кадр (огонь, фигура);
-  // cull: 'front' — видна только изнанка (оболочка огня: кайма вокруг сердцевины); shadow: false — тени не даёт
-  R.setModel = (key, mesh, { dynamic = false, cull = 'none', shadow = true } = {}) => {
+  // cull: 'front' — видна только изнанка (оболочка огня: кайма вокруг сердцевины); shadow: false — тени не даёт;
+  // redMass — на форме киноварь массой (колоннада): ночью её печатает тон (MODEL_FS uRedNight). W и огонь не помечаются
+  R.setModel = (key, mesh, { dynamic = false, cull = 'none', shadow = true, redMass = false } = {}) => {
     const usage = dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW;
     let m = R.models.get(key);
     if (!m) {
@@ -1118,7 +1146,7 @@ export function createRenderer(canvas) {
       gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bi); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.idx, usage);
       gl.bindVertexArray(null);
     }
-    m.n = mesh.idx.length;
+    m.n = mesh.idx.length; m.redMass = redMass;
     return m;
   };
   R.updateCards = data => { if (!R.cards) return; gl.bindBuffer(gl.ARRAY_BUFFER, R.cards.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); };
@@ -1216,13 +1244,13 @@ export function createRenderer(canvas) {
     gl.useProgram(ps.p);
     gl.uniformMatrix4fv(ps.u.uVP, false, VP);
     gl.uniform1i(ps.u.uAtlas, 3);
-    if (!depthOnly) setLight(ps, F);
+    if (!depthOnly) { setLight(ps, F); if (F.lightsS) gl.uniform4fv(ps.u.uLights, F.lightsS); }   // постройкам — свой ряд огней: окно тюльпана светит перед своей стеной (main.js lightOf)
     { const rn = F.revealN || 0; gl.uniform1i(ps.u.uRevealN, rn); if (rn) gl.uniform4fv(ps.u.uReveal, F.reveal); }
     for (const S of R.solids) {
       if (!S.on) continue;
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, S.atlasTex);
       if (!depthOnly) { gl.uniform1f(ps.u.uOwn, S.own ? 1 : 0); gl.uniform1f(ps.u.uRedNight, S.redMass && F.night ? 1 : 0); }
-      if (!depthOnly) gl.uniform1f(ps.u.uStroke, R.bstroke && S.ring ? S.ring : 0);   // штрих кольца — только по флагу и у объёма из плана
+      if (!depthOnly) { gl.uniform1f(ps.u.uStroke, R.bstroke && S.ring ? S.ring : 0); gl.uniform1f(ps.u.uDry, F.dry || 0); }   // штрих кольца — только по флагу и у объёма из плана; перо сохнет, как у форм
       gl.bindVertexArray(S.vao);
       gl.drawElements(gl.TRIANGLES, S.n, gl.UNSIGNED_INT, 0);
     }
@@ -1237,6 +1265,7 @@ export function createRenderer(canvas) {
       for (const m of R.models.values()) {
         if (!m.on || !m.n || (depthOnly && !m.shadow)) continue;
         if (m.cull === 'front') { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); }
+        if (!depthOnly) gl.uniform1f(pm.u.uRedNight, m.redMass && F.night ? 1 : 0);   // ночью киноварь массой формы — тоном, как у построек
         gl.bindVertexArray(m.vao);
         gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
         if (m.cull === 'front') gl.disable(gl.CULL_FACE);

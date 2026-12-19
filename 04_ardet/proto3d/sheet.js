@@ -5,7 +5,8 @@
 // прядильни горит «не днём», отель днём закрывает окно). Лампы и окна, написанные в неподвижном теле рисунка,
 // игра не гасит никогда; здесь их зажигают в сумерки и гасят на рассвете — днём такое окно печатается без
 // света, НОЧЬЮ, как дневная заплата окна отеля (sprites/arch/catastrophes.js). Огонь живого слоя горит, как
-// нарисован; тёплое тела, которое не лампа (угли, жар серверов), горит всегда. Живое при перепечатке не
+// нарисован, кроме ламп живого слоя (LIVE_LAMPS: лампады Софии — днём гаснут); тёплое тела, которое не лампа
+// (угли, жар серверов), горит всегда. Живое при перепечатке не
 // сдвигается: рисунок видит новый час, а шаг у него тот же, что при сборке листа (world/sky.js printPhase).
 // Перепечатываются только ближние постройки, по одной-две за кадр; в текстуру и мипы — только изменённые точки ячейки.
 // Чистый модуль: холсты ему дают снаружи. Проверки — test/proto3d.mjs.
@@ -24,11 +25,18 @@ export const DARK = [13, 11, 10, 255];               // погасшее окн�
 const CANDLE = [226, 138, 58];                        // СВЕЧА #E28A3A — так игра пишет лампы и окна (render/archlights.js)
 // тёплое тела, которое не лампа: «угли сбережены» (sprites/arch/axial.js), «горячий коридор в щель» (sprites/arch/now.js)
 export const WARM_ALWAYS = new Set(['вежа с бубном', 'серверный ангар']);
+// лампы живого слоя: рисунок игры зажигает их в любой час (лампады в окнах кольца Софии мерцают и днём —
+// sprites/arch/lightgarden.js sofiaLive), а записка (§3, кольцо 3: «гасить днём») просит дня без них. Плоскую игру не
+// трогаем: днём лист гасит всю свечу такой постройки, как лампы тела (под лампадой в теле — НОЧЬ окна)
+export const LIVE_LAMPS = new Set(['Айя-София']);
 
 export const hourOf = p => skyAt(p).name;
 // что горит в какой час: лампа и окно тела — от сумерек до рассвета; днём — нет
 export const lampLit = hour => hour !== 'день';
 export const isCandle = (d, k) => d[k + 3] > 200 && Math.abs(d[k] - CANDLE[0]) < 6 && Math.abs(d[k + 1] - CANDLE[1]) < 6 && Math.abs(d[k + 2] - CANDLE[2]) < 6;
+const liveLamps = c => !!(c.thing.loc && LIVE_LAMPS.has(c.thing.loc.name));
+// гаснет ли у карточки что-нибудь днём: лампы тела или лампы живого слоя (main.js: погасить при сборке днём, точки издалека)
+export const hasLamps = c => !!(c.sheet && (c.sheet.mask || liveLamps(c)));
 
 // рисовать на час p: рисунки игры видят этот час при любом шаге; после — час снова по шагу, что бы ни случилось
 export function atPhase(p, fn) {
@@ -42,7 +50,7 @@ export function atPhase(p, fn) {
 export function bodyOf(c, setCtx, canvasOf) {
   const T = c.thing, s = c.slot;
   if (!T.body || !T.over) return null;
-  const cv = canvasOf(s.w, s.h), g = cv.getContext('2d');
+  const cv = canvasOf(s.w, s.h), g = cv.getContext('2d', { willReadFrequently: true });   // тело читается обратно (getImageData): холст в памяти, без чтения с видеокарты
   g.translate(-Math.floor(T.x0), -Math.floor(T.y0));
   try { setCtx(g); T.body(g); } catch (e) { return null; }
   return g.getImageData(0, 0, s.w, s.h);
@@ -70,10 +78,16 @@ export function douse(data, idx) {
   for (const i of idx) if (isCandle(data, i * 4)) { data.set(DARK, i * 4); n++; }
   return n;
 }
+// погасить всю свечу оттиска — у ламп живого слоя (LIVE_LAMPS): маски у них нет, живое кладёт лампы поверх тела
+export function douseAll(data) {
+  let n = 0;
+  for (let k = 0; k < data.length; k += 4) if (isCandle(data, k)) { data.set(DARK, k); n++; }
+  return n;
+}
 
 // напечатать карточку на фазу p: рисунок ложится заново (redraw) — на час p, тем же шагом, что при сборке листа: в ячейку —
-// готовое тело (c.sheet.body), поверх — живое; нет тела — весь рисунок. Днём лампы тела гаснут. ctx — холст листа.
-// Возвращает данные ячейки (RGBA, slot.w × slot.h)
+// готовое тело (c.sheet.body), поверх — живое; нет тела — весь рисунок. Днём лампы тела гаснут, у ламп живого слоя — вся
+// свеча, уже поверх живого. ctx — холст листа. Возвращает данные ячейки (RGBA, slot.w × slot.h)
 export function printCard(ctx, c, p, setCtx, redraw = true) {
   const s = c.slot, T = c.thing, hour = hourOf(p), body = c.sheet.body;
   if (redraw) {
@@ -85,7 +99,10 @@ export function printCard(ctx, c, p, setCtx, redraw = true) {
     ctx.restore();
   }
   const img = ctx.getImageData(s.x, s.y, s.w, s.h);
-  if (c.sheet.mask && !lampLit(hour) && douse(img.data, c.sheet.mask)) ctx.putImageData(img, s.x, s.y);
+  if (!lampLit(hour)) {
+    const n = (c.sheet.mask ? douse(img.data, c.sheet.mask) : 0) + (liveLamps(c) ? douseAll(img.data) : 0);
+    if (n) ctx.putImageData(img, s.x, s.y);
+  }
   c.sheet.hour = hour;
   return img.data;
 }

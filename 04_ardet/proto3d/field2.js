@@ -84,7 +84,8 @@ export function buildSazan(m, g) {
   return m;
 }
 
-// ── КРАСНАЯ КОЛОННАДА: ряд колонн, арка, красный кирпич ──
+// ── КРАСНАЯ КОЛОННАДА: ряд колонн, арка, красный кирпич. Колонны — киноварь массой: ночью форма печатает их тоном
+// краски («ночью киноварь только точками», таблица ниже: redMass) ──
 export function buildColonnade(m, g) {
   const W = 28, D = 20, H = 38;
   // основание
@@ -368,7 +369,7 @@ export function buildNilometer(m, g) {
 // ── ТАБЛИЦА ──
 export const FIELD2_BUILDS = [
   ['sazan', buildSazan, 1, [0, 0], [[-44, 44, -22, 22]], [-56, 56, -38, 38]],
-  ['colonnade', buildColonnade, 1.2, [0, 0], [[-29, 29, -21, 22]], [-30, 30, -22, 24]],
+  ['colonnade', buildColonnade, 1.2, [0, 0], [[-29, 29, -21, 22]], [-30, 30, -22, 24], { redMass: true }],   // колонны — киноварь массой: ночью тоном (render.js MODEL_FS uRedNight)
   ['carriage_89', buildCarriage, 1, [0, 0], [[-29, 29, -9, 9]], [-30, 30, -10, 12]],
   // nocturnal_home — место фигуры Лунного (как jester_home, sol_home, elder_home), а не дом: строка «лунного дома» прятала
   // его карточку, и вместо Лунного на равнине стоял дом без осмотра и разговора. Фигура — FIGURES.nocturnal (figures.js);

@@ -64,7 +64,7 @@ import * as USND from './undersound.js';                // звук изнанк
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
 import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
 import { warmBox, facePoint, windowDepth, faceZAt, buildTulip, planeStep, planeShake, PLANE } from './tulip.js';   // чёрный тюльпан на кухне: вещь без слов
-import { SHEET, hourOf, lampLit, atPhase, bodyOf, lampsOf, hasCandle, printCard, intoSheet, changed, cut, printKey, fresh, due, mipsOf } from './sheet.js';   // лист рисунков по часу: лампы горят в свой час
+import { SHEET, hourOf, lampLit, atPhase, bodyOf, lampsOf, hasCandle, hasLamps, printCard, intoSheet, changed, cut, printKey, fresh, due, mipsOf } from './sheet.js';   // лист рисунков по часу: лампы горят в свой час
 import { R as RES, residentsNow, EXAM_SIT } from '../src/world/folkResidents.js';   // дела жителей: их шаг мира ставит объём
 import { worldClock } from '../src/world/sky.js';
 import { nameOf, personOf, PLACE_OF } from '../src/world/names.js';   // имена по знакомству: до «W.» — пустая строка
@@ -102,6 +102,9 @@ const CARRIERS = qn('carriers', 0) > 0;
 const patBuf = new Float32Array(8), PAT0 = [0, 0, 0, 0];   // ветка узора: новый носитель (0–3), прежний (4–7)
 const patOf = ring => patternOf(ring, CARRIERS);
 const MED_Q = Q.get('med') !== null && Q.get('med') !== '' && !isNaN(+Q.get('med')) ? clamp(Math.round(+Q.get('med')), 0, 11) : null;   // ?med=7 — носитель кольца (для снимков)
+// кольцо носителя, ветки узора и пластины — одно на троих: ?med= или то, где собран мир. И на шве: иначе посреди шва носитель
+// и ветка уходили к настоящему кольцу, а пластина стояла на ?med=. Шов и его звук — по настоящей зоне (curZone)
+const ringQ = () => MED_Q !== null ? MED_Q : curZone.ring;
 const SEAM_Q = (() => { const m = /^(unravel|under|turn|assemble):([\d.]+)$/.exec(Q.get('seam') || ''); return m ? { stage: m[1], k: +m[2] } : null; })();   // ?seam=under:0.7 — такт шва на снимке
 // изнанка (under.js): пока странник внизу — UND; карман (билет «до колодца. туда.») помнится в браузере
 let UND = null;
@@ -430,9 +433,9 @@ async function loadScene(key, first = false) {
   const byId = id => cards.find(c => c.thing.id === id || !!(c.thing.kind === 'место' && c.thing.loc && c.thing.loc.streetKey === id));
 
   // ── объёмы: что есть в этом месте, собирается; его карточка в объёмном виде прячется ──
-  const hidden = new Set(), statics = new Mesh();
+  const hidden = new Set(), statics = new Mesh(), reds = new Mesh();   // reds — формы с киноварью массой (o.redMass): своей формой, ночью — тоном
   const at = (gx, gy) => [gx - CX, groundY(gx, gy), (gy - CY) * ZS];
-  const place = (gx, gy, fn, k = 1) => { const p = at(gx, gy); statics.push().move(p[0], p[1], p[2]); if (k !== 1) statics.scale(k); fn(statics, p); statics.pop(); };
+  const place = (gx, gy, fn, k = 1, to = statics) => { const p = at(gx, gy); to.push().move(p[0], p[1], p[2]); if (k !== 1) to.scale(k); fn(to, p); to.pop(); };
   // упор по следу вещи: прямоугольник в её осях (x вправо, z на юг) — в точки мира
   const feet = [];                                       // следы выросших вещей на карте — чтобы следующая не въехала в прежнюю
   const foot = (gx, gy, k, [x0, x1, z0, z1]) => { const f = { x0: gx + x0 * k, x1: gx + x1 * k, y0: gy + z0 * k / ZS, y1: gy + z1 * k / ZS }; blockers.push(f); feet.push(f); };
@@ -495,7 +498,7 @@ async function loadScene(key, first = false) {
     // face — куда смотрит форма, если ей это важно: за городком вещи смотрят на городок (тот же faceOf, что у фигур)
     const face = faceOf(gx, gy);
     { const bd = Number.isFinite(o.back) ? o.back : Math.PI; formBack.set(id, bd); formBack.set(l.id, bd); }   // изнанка формы — в её мерах (формы не повёрнуты)
-    place(gx, gy, m => fn(m, gm, { live: !!o.live, face }), k);
+    place(gx, gy, m => fn(m, gm, { live: !!o.live, face }), k, o.redMass ? reds : statics);
     // дело у места (deeds.js): deed — секунд с последнего, done — сколько раз сделано за всё время (монеты лежат)
     const dk = DEEDS.deedOf(l);
     if (o.live) figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
@@ -647,6 +650,7 @@ async function loadScene(key, first = false) {
   R.setHoles(holes); if (R.holes.dropped) console.warn('проёмов больше, чем берёт земля:', R.holes.dropped);
   solidLocs = W.locations.filter(q => !formed.has(q.id));                             // в портал церкви войти можно: плоская рамка места больше не держит
   if (statics.count) R.setModel('statics', statics.out());
+  if (reds.count) R.setModel('redmass', reds.out(), { redMass: true });   // ночью её киноварь печатает тон (render.js uRedNight), днём — как было
   // Прочие места — рисунком, выдавленным в толщину: стоят неподвижно, к идущему не поворачиваются; постройки — крупнее
   // рисунка. В городке вещь стоит лицом на юг, как нарисована. За городком — лицом к городку: оттуда к ней идут
   // (на плоской карте всё видно с юга; в объёме вышедший из городка на юг видел бы одни спины). Фигуры остаются карточками
@@ -773,7 +777,10 @@ async function loadScene(key, first = false) {
     const fz = wd ? faceZAt(t.vol.vol, c, t.vol.place, t.vol.D, sx / n + 0.5, sy / n + 0.5) : null;
     const lz = tulip && tulip.card === c && wd ? wd.back * t.k + 0.3 : (wd ? Math.max(wd.wall, fz ?? -1e9) * t.k : 0) + 2;
     const p = pt(c.wx0 + sx / n, T.gy - (c.wy0 + sy / n), lz);
-    lights.push({ X: p[0], Y: p[1], Z: p[2], r: (46 + 7 * Math.sqrt(n)) * Math.sqrt(t.k), k: Math.min(1, 0.35 + n / 60), warm: true, breath: 0.2, ph: (c.X * 0.013) % 1, flicker: 0.05 });
+    // своей стене окно тюльпана светит оттуда же, откуда прочие окна, — перед стеной: от стекла огонь стоял бы за гранью,
+    // а грань, за которой огонь, в ночи (render.js pointLightsS). Формам, земле и тёплой точке — от стекла (S — только постройке)
+    const sP = tulip && tulip.card === c && wd ? pt(c.wx0 + sx / n, T.gy - (c.wy0 + sy / n), wd.wall * t.k + 2) : null;
+    lights.push({ X: p[0], Y: p[1], Z: p[2], S: sP, r: (46 + 7 * Math.sqrt(n)) * Math.sqrt(t.k), k: Math.min(1, 0.35 + n / 60), warm: true, breath: 0.2, ph: (c.X * 0.013) % 1, flicker: 0.05 });
   };
   // у света карточки — её метка (перепечатали — прежний свет уходит, встаёт новый) и память по оттиску: у постройки листа
   // по часу оттисков два-три, свет каждого считается один раз (стена и стекло окна ищутся по граням объёма — миллисекунды)
@@ -785,8 +792,9 @@ async function loadScene(key, first = false) {
     if (key !== null) c.sheet.lit.set(key, lights.slice(n0));
   };
   for (const c of cards) lightCard(c);
-  // днём лампы тела гаснут (proto3d/sheet.js): ячейка и её мипы — в текстуру, свет — по погашенному оттиску
-  if (!lampLit(hourOf(ph0))) for (const c of sheetCards) if (c.sheet.mask) sheetPut(c, printCard(actx, c, ph0, W.setCtx, false), AD, AS, atlasTex, lightCard);
+  // днём лампы тела и лампы живого слоя (лампады Софии) гаснут (proto3d/sheet.js): ячейка и её мипы — в текстуру, свет —
+  // по погашенному оттиску
+  if (!lampLit(hourOf(ph0))) for (const c of sheetCards) if (hasLamps(c)) sheetPut(c, printCard(actx, c, ph0, W.setCtx, false), AD, AS, atlasTex, lightCard);
 
   // карточки двумя наборами: все — и без тех, что заменены объёмом (у них ширина ноль)
   const list = [...cards, ...extra];
@@ -799,12 +807,12 @@ async function loadScene(key, first = false) {
   R.setCards(S.vol ? cardsVol : cardsAll, list.length, atlasTex);
 
   // кольцо огня: костры края — тёплыми точками на горизонте; тёплый свет мест — тоже точкой издалека.
-  // Лампа тела постройки (proto3d/sheet.js) днём точкой не светит и тогда, когда её дальнюю карточку ещё не перепечатали;
-  // погасшая (её свет ещё угасает, off) — тоже
+  // Лампа тела постройки и лампа живого слоя (proto3d/sheet.js hasLamps) днём точкой не светит и тогда, когда её дальнюю
+  // карточку ещё не перепечатали; погасшая (её свет ещё угасает, off) — тоже
   const warmPoints = hour => {
     const pts = [];
     for (const f of W.fireSites) pts.push(f.x - CX, W.heightAt(f.x, f.y) + 9, (f.y - CY) * ZS, 24);
-    for (const L of lights) if (L.warm && !L.fire && !L.heart && !L.off && !(L.card && L.card.sheet && L.card.sheet.mask && !lampLit(hour))) pts.push(L.X, L.Y, L.Z, 5);
+    for (const L of lights) if (L.warm && !L.fire && !L.heart && !L.off && !(L.card && hasLamps(L.card) && !lampLit(hour))) pts.push(L.X, L.Y, L.Z, 5);
     R.setPoints(new Float32Array(pts));
   };
   warmPoints(hourOf(ph0));
@@ -853,7 +861,7 @@ async function loadScene(key, first = false) {
     zone: () => ({ ring: curZone.ring, side: curZone.side }), seam: () => seam && { kind: seam.kind, stage: seam.stage, k: seam.k, t: seam.t },
     pot: () => ({ still: potStill, reveal: [...potReveal] }), tulip: () => tulip && { p: tulip.p, ww: tulip.ww, plane: S.t - planeT, st: planeSt } };   // для проверок снаружи (shot.mjs и ходовые)
   // лист по часу: на какой час напечатан, сколько построек от часа зависит, сколько ещё ждут, сколько перепечатано, самый долгий кадр перепечатки, мс
-  window.__p3.sheet = () => sheet && { hour: sheet.hour, cards: sheet.cards.length, lamps: sheet.cards.filter(c => c.sheet.mask).length, stale: sheet.cards.filter(c => !fresh(c, sheet.hour)).length, printed: sheet.printed, ms: Math.round(sheet.ms * 10) / 10 };
+  window.__p3.sheet = () => sheet && { hour: sheet.hour, cards: sheet.cards.length, lamps: sheet.cards.filter(hasLamps).length, stale: sheet.cards.filter(c => !fresh(c, sheet.hour)).length, printed: sheet.printed, ms: Math.round(sheet.ms * 10) / 10 };
   curZone = zoneOf(S.x, S.y);                            // зона — по ногам: середина сцены округлена, у самой границы она бывает по ту сторону
   // показуха: собрать подделки из целей сцены
   potFakes = targets.filter(t => t.id && POTEMKIN_LOOKS[t.id]).map(t => ({
@@ -986,7 +994,7 @@ function underUi() {
 function goUnder(key, from = null) {
   if (S.busy || seam || UND || !PLACES[key]) return;
   papers.length = 0; closeLook(); USND.tape();
-  seam = { kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf(curZone.ring), medTo: null, to: null, plate: plateNow(), pat: patOf(curZone.ring) };
+  seam = { kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf(ringQ()), medTo: null, to: null, plate: plateNow(), pat: patOf(ringQ()) };
   loadUnder(key, false, from).catch(fail);
 }
 // подъём — к входу наверху (эскалатором к заклеенному входу, скобами к морозилке); у катакомб два конца: ступенями к колоннаде
@@ -1413,7 +1421,7 @@ function houseStep(dt) {
 }
 // ── шов между зонами (seam.js): кадр распускается на ходу → изнанка, пока мир собирается → сборка на ходу ──
 function seamStart(kind) {
-  seam = { kind, stage: 'unravel', k: 0, t: 0, clock: 0, med: mediumOf(curZone.ring), medTo: null, to: null, plate: plateNow(), pat: patOf(curZone.ring) };
+  seam = { kind, stage: 'unravel', k: 0, t: 0, clock: 0, med: mediumOf(ringQ()), medTo: null, to: null, plate: plateNow(), pat: patOf(ringQ()) };
   if (shell && SEAM[kind].sound) shell.seam('start', { kind });
 }
 // такты на ходу; true — распустился, мир пошёл собираться (шаг кончается тут)
@@ -1443,8 +1451,8 @@ function seamUnder(dt) {
   if (seam.close !== undefined) {
     seam.close += turn ? dt / (turn * 0.5) : 1;
     if (seam.close >= 1) {
-      seam.stage = 'assemble'; seam.t = 0; seam.close = undefined; seam.medTo = UND ? mediumByName(UND.P.medium(UND.P.area(S.x - CX, (S.y - CY) * ZS))) : mediumOf(curZone.ring);
-      seam.patTo = UND ? PAT0 : patOf(curZone.ring);
+      seam.stage = 'assemble'; seam.t = 0; seam.close = undefined; seam.medTo = UND ? mediumByName(UND.P.medium(UND.P.area(S.x - CX, (S.y - CY) * ZS))) : mediumOf(ringQ());
+      seam.patTo = UND ? PAT0 : patOf(ringQ());
       if (shell && SEAM[seam.kind].sound) shell.seam('arrive', UND ? { under: true } : { ring: curZone.ring, side: curZone.side, kind: seam.kind });
       return;
     }
@@ -1460,7 +1468,7 @@ function setMed(a, b, pa = PAT0, pb = PAT0) { medBuf.set(a, 0); medBuf.set(b, 8)
 // плавно переходит к новой; внизу — как было до пластины. Ячейку и кромку мерим кадром: k — сторона кадра к плоской игре
 const plateK = () => Math.sqrt(R.w * R.h / (640 * 360));
 function plateNow() {
-  const now = UND ? plateUnder() : plateOf(MED_Q !== null ? MED_Q : curZone.ring, plateK());
+  const now = UND ? plateUnder() : plateOf(ringQ(), plateK());
   if (!seam || !seam.plate) return now;
   return seam.stage === 'assemble' ? plateMix(seam.plate, now, smooth(seam.t / SEAM[seam.kind].assemble)) : seam.plate;
 }
@@ -1900,7 +1908,7 @@ function bindInput(canvas) {
 function showStick(on, x, y) { const el = $('p3stick'); el.hidden = !on; if (on) { el.style.left = x + 'px'; el.style.top = y + 'px'; moveStick(0, 0); } }
 function moveStick(dx, dy) { $('p3knob').style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; }
 
-const lightBuf = new Float32Array(32), lightK = new Float32Array(8), EMPTY = new Mesh().out();
+const lightBuf = new Float32Array(32), lightBufS = new Float32Array(32), lightK = new Float32Array(8), EMPTY = new Mesh().out();   // lightBufS — те же огни для построек (у окна тюльпана — перед стеной)
 let dustBuf = null;
 function hashF(n) { n = ((n >>> 0) * 2654435761) >>> 0; return (n & 0xffff) / 0x10000; }
 let dreamShown = false;
@@ -1961,7 +1969,7 @@ function draw() {
 
   // живое: огонь (сердцевина и оболочка), W — пересобираются на каждом кадре
   const vol = S.vol; R.holesOn = vol;
-  for (const [key, on] of [['statics', vol], ['trees', vol]]) { const m = R.models.get(key); if (m) m.on = on; }
+  for (const [key, on] of [['statics', vol], ['redmass', vol], ['trees', vol]]) { const m = R.models.get(key); if (m) m.on = on; }
   for (const s of R.solids) if (s.vol) s.on = vol;
   if (figs.length || R.models.get('figs')) {
     figMesh.clear();
@@ -2059,17 +2067,18 @@ function draw() {
   if (sheet && !UND) sheetStep(eye);                      // лист по часу: час сменился — ближние постройки перепечатываются
   // восемь ближних огней; костёр дышит шесть секунд (как угли в игре)
   const near = lights.map(L => ({ L, d: Math.hypot(L.X - eye[0], L.Z - eye[2]) })).sort((a, b) => a.d - b.d).slice(0, 8);
-  lightBuf.fill(0); lightK.fill(0);
+  lightBuf.fill(0); lightBufS.fill(0); lightK.fill(0);
   near.forEach(({ L }, i) => {
     const br = L.fire ? 1 - L.breath * (1 - breathAt(tk, L.ph)) - L.flicker * 0.25 * Math.sin(tk * 0.31) * Math.sin(tk * 0.117)
       : 1 - L.breath * (0.5 + 0.5 * Math.sin((tk / 360 + L.ph) * Math.PI * 2)) - L.flicker * 0.3 * Math.sin(tk * 0.15 + i * 2.3);
     lightBuf.set([L.X, L.Y, L.Z, L.r], i * 4); lightK[i] = L.k * br * (L.boost || 1) * (L.indoor ? 1.25 : lampGain(sky.sun, sky.moon));   // в доме темно и днём
+    lightBufS.set(L.S ? [L.S[0], L.S[1], L.S[2], L.r] : [L.X, L.Y, L.Z, L.r], i * 4);   // постройкам — у окна тюльпана свет перед стеной (lightOf)
   });
   // шов на ходу (распускается, сборка) и носитель эпохи: по кольцу, где собран мир; ?med=, ?seam= — для снимков пробы
   const sw = seam ? seamFrame(seam, CALM) : SEAM_Q ? seamShow(SEAM_Q) : null;
-  const medNow = UND ? mediumByName(UND.P.medium(UND.P.area(S.x - CX, (S.y - CY) * ZS))) : mediumOf(MED_Q !== null ? MED_Q : curZone.ring);   // внизу — носитель пласта
+  const medNow = UND ? mediumByName(UND.P.medium(UND.P.area(S.x - CX, (S.y - CY) * ZS))) : mediumOf(ringQ());   // внизу — носитель пласта
   // ветка узора (?carriers=1): кольцо с ?med= или где собран мир; на снимке сборки прежний носитель — кольца ближе к городку
-  const ringNow = MED_Q !== null ? MED_Q : curZone.ring, patNow = UND ? PAT0 : patOf(ringNow);
+  const ringNow = ringQ(), patNow = UND ? PAT0 : patOf(ringNow);
   if (seam) setMed(seam.stage === 'assemble' && seam.medTo ? seam.medTo : seam.med, seam.med, seam.stage === 'assemble' && seam.medTo ? seam.patTo : seam.pat, seam.pat);
   else setMed(medNow, SEAM_Q && SEAM_Q.stage === 'assemble' ? mediumOf(0) : medNow, patNow, SEAM_Q && SEAM_Q.stage === 'assemble' && !UND ? patOf(ringNow - 1) : patNow);
   const wk = sw && !S.wake ? sw.wake : wakeF, wakeAll = lid.v > 0 ? [Math.max(wk[0], lid.v), wk[1], wk[2], wk[3]] : wk;   // веки по воле мира — поверх
@@ -2078,8 +2087,8 @@ function draw() {
   const F = {
     eye, right, up, fwd, tanX, tanY, near: UND ? 0.5 : NEAR, far: UND ? 8000 : FAR,   // под землёй — ближе: у стены под углом глаз за неё не заглядывает
     sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
-    lights: lightBuf, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
-    haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, moonInk: MOON_INK, fireZ: UND ? 1e9 : 7000, idZ: 900,
+    lights: lightBuf, lightsS: lightBufS, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
+    haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, moonInk: sky.az === undefined ? MOON_INK : 0.4, fireZ: UND ? 1e9 : 7000, idZ: 900,
     wake: wakeAll,
     plate: pl, mis: misregAt(pl, tk), scr: CALM ? null : scratchUniforms(pl, tk / 60, R.w, R.h, plateK()), dry: penDry(S.phase), tick: tk, glitch: sw ? sw.glitch : 0, seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1, dark: darkF, frost: UND ? UND.frostScreen : 0,
     // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
