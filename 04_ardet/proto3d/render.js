@@ -586,7 +586,8 @@ uniform vec4 uScr[8];                                        // царапины
 uniform int uMis;                                            // приводка: тёплая форма сдвинута на столько точек вправо
 uniform vec4 uWake;                                         // пробуждение и сборка после шва: веки (1 — закрыты), клетка ниже строки развёртки, клетка выше, строка (0…1 сверху)
 uniform vec4 uSeam;                                          // шов между зонами (seam.js): распущено, нити изнанки, поворот ткани (0 лицо · 1 изнанка · 2 лицо), часы шва, с
-uniform vec4 uMed[4];                                        // носитель эпохи: [0], [1] — новый, [2], [3] — прежний; штрих, офорт, точка, строка | блоки, дрейф, зерно, —
+uniform vec4 uMed[4];                                        // носитель эпохи: [0], [1] — новый, [2], [3] — прежний; штрих, офорт, точка, строка | блоки, дрейф, зерно, уголь
+uniform vec4 uMedP[2];                                       // ветка узора носителя (проба ?carriers=1): [0] — новый, [1] — прежний; номер (1 выбивка, 2 тессера, 3 нож), доля, шаг, угол
 uniform float uMedLine;                                      // новый носитель лёг выше этой строки (0…1 сверху); без шва — весь кадр
 uniform vec4 uDark;                                          // изнанка (under.js): x — темно, y — круг уголька, z — волна стука (радиус), w — её сила
 uniform float uFrost;                                        // иней на стекле кадра (криосклеп, under7.js): ползёт от краёв — растр инверсией
@@ -614,6 +615,44 @@ vec3 dirQ(vec3 d) {
 }
 // тон точки для выбора краски контура: у форм он записан в R, у земли и карточек — по краске
 float lumOf(vec4 s) { if (s.b > 0.0015) return s.r; return s.g > 0.9 ? s.r * 0.7 : s.g > 0.7 ? 0.6 : s.g > 0.5 ? 0.9 : s.g > 0.3 ? 1.0 : s.g > 0.1 ? 0.0 : s.r; }
+
+// ── свои носители колец 1–3 (проба к вопросу 1, seam.js stipple · tessera · woodcut): порог ветки в целой точке узора.
+// Все три неподвижны; тон в среднем честный (доля ночи ≈ 1 − яркость), кроме ножа: у него порог сдвинут к чёрному ──
+// выбивка: кадр не напечатан, а выбит. Брусок 4×2 (ряды вперевязку) режется одним из восьми раскроев на ямки по 2–3 точки:
+// прямые, уголки, пары — у каждой ямки свой удар. Порог у ямки один — синий шум в её первой точке: темнеет вся разом.
+// В свету ямок мало, в тени гуще; в глухой тени светлые остаются такими же ямками — процарапанный чернолак
+// (числа 24-битные — highp: целые оттиска по умолчанию mediump, на телефоне это 16 бит)
+const highp int PECK[8] = int[8](7489024, 11960904, 14304384, 7767624, 5670016, 7079496, 6964864, 14189704);   // 8 точек бруска по 3 бита: первая точка ямки
+float peckTh(vec2 ip) {
+  float r = floor(ip.y / 2.0), x = ip.x + 2.0 * mod(r, 2.0);
+  vec2 b = vec2(floor(x / 4.0), r), o = vec2(b.x * 4.0 - 2.0 * mod(r, 2.0), r * 2.0);
+  int k = int(x - b.x * 4.0) + 4 * int(ip.y - r * 2.0);
+  highp int a = (PECK[int(hash(b + 0.71) * 8.0) & 7] >> (3 * k)) & 7;
+  return nz(o + vec2(float(a & 3), float(a >> 2)));
+}
+// тессера: клетка S×S, камешек (S−1)², шов раствора справа и снизу; ряды вперевязку — через ряд сдвиг на полклетки.
+// У камешка один порог на клетку — тон по клетке. Пороги поделены: камешек — низ шкалы, шов — верх, поэтому шов темнеет
+// первым и виден в свету и в среднем тоне (в свету — не весь: отрезок у камешка темнеет разом), а в ночи пустота остаётся
+// пустотой. Изредка лакуна: камешки выпали — сквозь них гравюра как есть
+float tessTh(vec2 ip, float S) {
+  float r = floor(ip.y / S), x = ip.x + 0.5 * S * mod(r, 2.0);
+  vec2 cell = vec2(floor(x / S), r), f = vec2(x, ip.y) - cell * S;
+  float stone = (S - 1.0) * (S - 1.0) / (S * S);
+  if (hash(floor(cell / vec2(3.0, 2.0)) + 17.3) < 0.012 && hash(cell + 3.3) < 0.7) return nz(ip);
+  if (f.x < S - 1.5 && f.y < S - 1.5) return stone * nz(cell + 29.0);
+  return stone + (1.0 - stone) * nz(vec2(cell.x * 2.0 + step(f.y, S - 1.5), cell.y) + 13.0);
+}
+// нож (ксилография): свет вынут из доски. Резы с шагом P почти лёжа (угол ang), фаза медленно виляет вдоль реза (гладкий
+// шум, ±1,5 точки на полсотни), ширина рваная — отрезками по семь точек, зерно на кромке; порог сдвинут к чёрному: темнее
+// 0,3 — сплошная чёрная масса, светлее 0,92 — белое поле, между — чёрная линия по белому, к тени — белый рез по чёрному.
+// Изредка в чёрном — волокно доски: тонкая светлая нить вдоль доски
+float knifeTh(vec2 ip, float P, float ang) {
+  float a = radians(ang), u = ip.x * cos(a) + ip.y * sin(a), v = ip.y * cos(a) - ip.x * sin(a);
+  float s = (v + 3.0 * (snz(vec2(u / 41.0, v / 29.0) + 5.0) - 0.5)) / P, tri = abs(2.0 * fract(s) - 1.0);   // tri 1 — середина чёрной линии
+  float t = 0.3 + 0.62 * tri + 0.1 * (nz(ip + 47.0) - 0.5) + 0.08 * (hash(vec2(floor(u / 7.0), floor(s + 0.5)) + 0.3) - 0.5);
+  if (hash(vec2(floor((ip.x + 37.0 * hash(vec2(ip.y, 3.0))) / 23.0), ip.y) + 0.5) < 0.02) t = min(t, 0.12);
+  return t;
+}
 
 void main() {
   ivec2 mx = ivec2(uRes) - 1;
@@ -685,6 +724,15 @@ void main() {
   }
   if (uSeam.x > 0.001 && !back) th = mix(th, nz(qq + vec2(uSeam.w * 2.5, 31.0)), 0.6 * uSeam.x);              // кадр распускается — узор носителя ползёт
   if (mB.z > 0.0) th = mix(th, nz(floor(qq * 0.5) + 41.0), mB.z * 0.6);                                          // литографское зерно: комьями
+  // своя ветка носителя (проба ?carriers=1) — только для кости и ночи: тёплое и киноварь её не видят («тепло не растрируется»)
+  float thB = th;
+  vec4 mP = fresh ? uMedP[0] : uMedP[1];
+  if (mP.x > 0.5) {
+    vec2 ip = floor(qq);
+    float tp = mP.x < 1.5 ? peckTh(ip) : mP.x < 2.5 ? tessTh(ip, mP.z) : knifeTh(ip, mP.z, mP.w);
+    if (uSeam.x > 0.001 && !back) tp = mix(tp, nz(qq + vec2(uSeam.w * 2.5, 31.0)), 0.6 * uSeam.x);             // распускается — ползёт и ветка
+    thB = mix(th, tp, mP.y);
+  }
 
   float lum = s.r, code = s.g;
   // приводка (plate.js): тёплая краска — свеча и киноварь сплошным пятном — печатается своей формой, сдвинутой на mis
@@ -788,7 +836,7 @@ void main() {
   else if (code > 0.3) col = BONE;
   else if (code > 0.1) col = NIGHT;
   else if (uMode == 2) col = mix(NIGHT, BONE, clamp(lum, 0.0, 1.0));
-  else col = lum > th ? BONE : NIGHT;
+  else col = lum > thB ? BONE : NIGHT;
   // видеострока: строки развёртки темнее через одну (тёплое сползает на точку вправо целиком — приводкой, выше)
   if (mA.w > 0.001 && mod(gl_FragCoord.y, 2.0) >= 1.0) col = mix(col, NIGHT, 0.45 * mA.w);
   // изнанка: между рядами утка — ночь, основа проступает через четыре точки, на концах светлых протяжек — узелки
@@ -807,7 +855,7 @@ void main() {
     // сдвинутый ряд проступает призраком — точками ночи и кости, без чужих красок
     float shift = g * 6.0 * (hash(vec2(floor(gl_FragCoord.y / 3.0), uTick * 0.7)) - 0.5);
     vec4 sr = texelFetch(uScene, clamp(ivec2(gl_FragCoord.xy + vec2(shift, 0.0)), ivec2(0), mx), 0);
-    if (code < 0.5 && hash(gl_FragCoord.xy + uTick * 0.37) < g * 0.35) col = sr.r > th ? BONE : NIGHT;
+    if (code < 0.5 && hash(gl_FragCoord.xy + uTick * 0.37) < g * 0.35) col = sr.r > thB ? BONE : NIGHT;
     float blk = step(0.92, hash(vec2(floor(gl_FragCoord.x / 24.0), floor(gl_FragCoord.y / 16.0) + floor(uTick * 3.0))));
     col = mix(col, NIGHT, blk * g * 0.5);
   }
@@ -1182,7 +1230,7 @@ export function createRenderer(canvas) {
   // только оттиск — поверх последнего кадра: сцена и глубина остаются от прошлого R.frame (R.reset их не трогает).
   // Пока мир дособирается, так печатается изнанка шва (main.js seamUnder)
   R.post = F => postPass(F);
-  const MED0 = new Float32Array(16), SCR0 = new Float32Array(32), PLATE0 = { grain: 0, cell: 1, film: 0, edge: 0, vign: [0, 0, 0, 0] };
+  const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float32Array(32), PLATE0 = { grain: 0, cell: 1, film: 0, edge: 0, vign: [0, 0, 0, 0] };
   function postPass(F) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, R.w, R.h);
@@ -1210,6 +1258,7 @@ export function createRenderer(canvas) {
     gl.uniform1f(pp.u.uGlitch, F.glitch ?? 0);
     gl.uniform4fv(pp.u.uSeam, F.seam || [0, 0, 0, 0]);
     gl.uniform4fv(pp.u.uMed, F.med || MED0);
+    gl.uniform4fv(pp.u.uMedP, F.medP || MEDP0);
     gl.uniform1f(pp.u.uMedLine, F.medLine ?? 1);
     gl.uniform4fv(pp.u.uDark, F.dark || [0, 0, 0, 0]);
     gl.uniform1f(pp.u.uFrost, F.frost || 0);

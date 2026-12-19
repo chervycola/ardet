@@ -51,7 +51,7 @@ import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
 import { POTEMKIN_LOOKS, POTEMKIN_TENDER } from '../src/content/potemkin.js';
 import { breathAt } from '../src/render/breath.js';
 import { gameOn, initShell } from './shell.js';        // игра в объёме: заглавная, музыка, связь (в листе пробы спит)
-import { SEAM, seamKind, seamFrame, mediumOf, mediumByName } from './seam.js';   // шов между зонами и носитель эпохи
+import { SEAM, seamKind, seamFrame, mediumOf, mediumByName, patternOf } from './seam.js';   // шов между зонами и носитель эпохи
 import { plateOf, plateUnder, plateMix, misregAt, scratchUniforms, penDry } from './plate.js';   // пластина кольца и перо по суткам
 import { U5_TEXT, PLACE_U5, buildTicket, buildEmber, emberLight, EMBER, flareAt, GREET, knockWave, trainStep, trainLights, TRAIN, WHISPER } from './under.js';   // изнанка: движок, U5 метро
 import { U7, U7_TEXT, PLACE_U7, STEAM, breathStep, frostStep, frostSpots, frostTime, FROST_R, dutyStep, dutyTalk, DUTY, capsuleLook, CIRCLE, circleStep, frostThin, STOVE_NEAR, STOVE_MEND, buildDuty, buildPuff, breathPuffAt, PUFF_LIFE, buildMeterDisc, buildWindowFrost } from './under7.js';   // U7 холодная жила
@@ -96,6 +96,11 @@ const medBuf = new Float32Array(16);                    // носитель: н�
 // луна — костью, как на эталоне мира (G0_1_v2_dark); ?moon=cinnabar — проба к вопросу 3 записки о рисовке эпох: киноварной
 // плашкой, сплошной (вторая краска плоской игры). Только флагом, на весь диск — по слову автора
 const MOON_INK = Q.get('moon') === 'cinnabar' ? 0.8 : 0.4;
+// ?carriers=1 — проба к вопросу 1 записки о рисовке эпох: кольца 1–3 печатаются своими носителями (выбивка, тессера, нож) —
+// веткой узора (номер и параметры, seam.js); без флага ветки нет, кольца 1–3 — гравюрой
+const CARRIERS = qn('carriers', 0) > 0;
+const patBuf = new Float32Array(8), PAT0 = [0, 0, 0, 0];   // ветка узора: новый носитель (0–3), прежний (4–7)
+const patOf = ring => patternOf(ring, CARRIERS);
 const MED_Q = Q.get('med') !== null && Q.get('med') !== '' && !isNaN(+Q.get('med')) ? clamp(Math.round(+Q.get('med')), 0, 11) : null;   // ?med=7 — носитель кольца (для снимков)
 const SEAM_Q = (() => { const m = /^(unravel|under|turn|assemble):([\d.]+)$/.exec(Q.get('seam') || ''); return m ? { stage: m[1], k: +m[2] } : null; })();   // ?seam=under:0.7 — такт шва на снимке
 // изнанка (under.js): пока странник внизу — UND; карман (билет «до колодца. туда.») помнится в браузере
@@ -976,7 +981,7 @@ function underUi() {
 function goUnder(key, from = null) {
   if (S.busy || seam || UND || !PLACES[key]) return;
   papers.length = 0; closeLook(); USND.tape();
-  seam = { kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf(curZone.ring), medTo: null, to: null, plate: plateNow() };
+  seam = { kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf(curZone.ring), medTo: null, to: null, plate: plateNow(), pat: patOf(curZone.ring) };
   loadUnder(key, false, from).catch(fail);
 }
 // подъём — к входу наверху (эскалатором к заклеенному входу, скобами к морозилке); у катакомб два конца: ступенями к колоннаде
@@ -1403,7 +1408,7 @@ function houseStep(dt) {
 }
 // ── шов между зонами (seam.js): кадр распускается на ходу → изнанка, пока мир собирается → сборка на ходу ──
 function seamStart(kind) {
-  seam = { kind, stage: 'unravel', k: 0, t: 0, clock: 0, med: mediumOf(curZone.ring), medTo: null, to: null, plate: plateNow() };
+  seam = { kind, stage: 'unravel', k: 0, t: 0, clock: 0, med: mediumOf(curZone.ring), medTo: null, to: null, plate: plateNow(), pat: patOf(curZone.ring) };
   if (shell && SEAM[kind].sound) shell.seam('start', { kind });
 }
 // такты на ходу; true — распустился, мир пошёл собираться (шаг кончается тут)
@@ -1434,17 +1439,18 @@ function seamUnder(dt) {
     seam.close += turn ? dt / (turn * 0.5) : 1;
     if (seam.close >= 1) {
       seam.stage = 'assemble'; seam.t = 0; seam.close = undefined; seam.medTo = UND ? mediumByName(UND.P.medium(UND.P.area(S.x - CX, (S.y - CY) * ZS))) : mediumOf(curZone.ring);
+      seam.patTo = UND ? PAT0 : patOf(curZone.ring);
       if (shell && SEAM[seam.kind].sound) shell.seam('arrive', UND ? { under: true } : { ring: curZone.ring, side: curZone.side, kind: seam.kind });
       return;
     }
   }
   if (!lastF) return;
   const f = seamFrame(seam, CALM), tku = lastF.tick + seam.t * 60;
-  setMed(seam.med, seam.med);
+  setMed(seam.med, seam.med, seam.pat, seam.pat);
   // пластина на изнанке — прежняя (из последнего кадра), но живёт дальше: волоски и приводка — по часам шва
   R.post({ ...lastF, tick: tku, seam: f.u, wake: f.wake, glitch: f.glitch, med: medBuf, medLine: 1, mis: misregAt(lastF.plate, tku), scr: CALM ? null : scratchUniforms(lastF.plate, tku / 60, R.w, R.h, plateK()) });
 }
-function setMed(a, b) { medBuf.set(a, 0); medBuf.set(b, 8); }
+function setMed(a, b, pa = PAT0, pb = PAT0) { medBuf.set(a, 0); medBuf.set(b, 8); patBuf.set(pa || PAT0, 0); patBuf.set(pb || PAT0, 4); }
 // пластина (plate.js) — по кольцу, где собран мир, как носитель (?med= — и она тоже); на шве — прежняя, а за сборку
 // плавно переходит к новой; внизу — как было до пластины. Ячейку и кромку мерим кадром: k — сторона кадра к плоской игре
 const plateK = () => Math.sqrt(R.w * R.h / (640 * 360));
@@ -2057,8 +2063,10 @@ function draw() {
   // шов на ходу (распускается, сборка) и носитель эпохи: по кольцу, где собран мир; ?med=, ?seam= — для снимков пробы
   const sw = seam ? seamFrame(seam, CALM) : SEAM_Q ? seamShow(SEAM_Q) : null;
   const medNow = UND ? mediumByName(UND.P.medium(UND.P.area(S.x - CX, (S.y - CY) * ZS))) : mediumOf(MED_Q !== null ? MED_Q : curZone.ring);   // внизу — носитель пласта
-  if (seam) setMed(seam.stage === 'assemble' && seam.medTo ? seam.medTo : seam.med, seam.med);
-  else setMed(medNow, SEAM_Q && SEAM_Q.stage === 'assemble' ? mediumOf(0) : medNow);
+  // ветка узора (?carriers=1): кольцо с ?med= или где собран мир; на снимке сборки прежний носитель — кольца ближе к городку
+  const ringNow = MED_Q !== null ? MED_Q : curZone.ring, patNow = UND ? PAT0 : patOf(ringNow);
+  if (seam) setMed(seam.stage === 'assemble' && seam.medTo ? seam.medTo : seam.med, seam.med, seam.stage === 'assemble' && seam.medTo ? seam.patTo : seam.pat, seam.pat);
+  else setMed(medNow, SEAM_Q && SEAM_Q.stage === 'assemble' ? mediumOf(0) : medNow, patNow, SEAM_Q && SEAM_Q.stage === 'assemble' && !UND ? patOf(ringNow - 1) : patNow);
   const wk = sw && !S.wake ? sw.wake : wakeF, wakeAll = lid.v > 0 ? [Math.max(wk[0], lid.v), wk[1], wk[2], wk[3]] : wk;   // веки по воле мира — поверх
   // пластина кольца: зерно, кромка, виньетка, приводка тёплого, волоски (в «меньше движения» их нет); перо — по часу суток
   const pl = plateNow();
@@ -2072,6 +2080,7 @@ function draw() {
     // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
     wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
     revealN: potN, reveal: revealBuf,
+    medP: patBuf,                                        // ветка узора носителя (проба ?carriers=1): новый, прежний
   };
   R.frame(F); lastF = F;
   // сон в ходе мха (канон прежней игры, слово автора 23.11): веки по бокам, пятна, соты в такт сердцу, тоннель, гиперкубы; у норы сходит

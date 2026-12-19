@@ -1478,6 +1478,54 @@ test('шов между зонами в листе: кадр, оттиск по�
   ok(/if\(current&&current\.bend\) current\.bend\(-180,/.test(at) && /if\(current&&current\.bend\) current\.bend\(0,1\.6\);/.test(at) && !/seam\(kind\)\{[^}]*hardSwitch/.test(at), 'на шве трек обрывается или не выправляется');
 });
 
+// ── СВОИ НОСИТЕЛИ КОЛЕЦ 1–3 — проба к вопросу 1 записки о рисовке эпох (weave/EPOCH_DRAWING_2026-12-19.md §3, §7), только
+// за флагом ?carriers=1: выбивка (1), тессера (2), нож-ксилография (3). Без флага — гравюра, замок выше не тронут ──
+test('проба ?carriers=1: свои носители колец 1–3 веткой узора; без флага игра прежняя; тепло ветка не трогает', () => {
+  // без флага ветки нет нигде: ни у колец, ни у прежних носителей и изнанки
+  for (let r = -1; r <= 12; r++) eq(SM.patternOf(r), [0, 0, 0, 0], 'ветка без флага у кольца ' + r + ':');
+  const old = ['engraving', 'fine', 'etching', 'halftone', 'video', 'blocks', 'edge', 'beyond', 'photo', 'press', 'charcoal', 'spray'];
+  eq(old.filter(n => SM.patternByName(n).some(v => v !== 0)), [], 'у прежних носителей появилась ветка:');
+  // с флагом: кольца 1–3 — свои номера, остальные кольца — как без флага
+  eq([1, 2, 3].map(r => SM.probeName(r)), ['stipple', 'tessera', 'woodcut'], 'носители колец 1–3 в пробе:');
+  eq([1, 2, 3].map(r => SM.patternOf(r, true)[0]), [1, 2, 3], 'номера веток колец 1–3:');
+  eq([0, 4, 5, 6, 7, 8, 9, 10, 11].filter(r => SM.patternOf(r, true).some(v => v !== 0) || SM.probeName(r) !== SM.mediumName(r)), [], 'проба задела кольца вне 1–3:');
+  // восемь весов у новых носителей — нули: ветка не смешивается с прежними узорами; доля ветки — в мере
+  for (const n of ['stipple', 'tessera', 'woodcut']) {
+    eq(SM.mediumByName(n), [0, 0, 0, 0, 0, 0, 0, 0], 'веса носителя ' + n + ':');
+    ok(SM.patternByName(n)[1] > 0 && SM.patternByName(n)[1] <= 1, 'доля ветки ' + n + ' вне меры');
+  }
+  // нож — по записке: шаг около пяти точек, почти лёжа (10–12°); тессера — мелко, клетка 3–4 точки
+  const K = SM.patternByName('woodcut'), Tq = SM.patternByName('tessera');
+  ok(K[2] >= 4 && K[2] <= 6 && K[3] >= 10 && K[3] <= 12, 'нож не по записке: шаг ' + K[2] + ', угол ' + K[3]);
+  ok(Tq[2] >= 3 && Tq[2] <= 4, 'клетка тессеры не мелкая: ' + Tq[2]);
+  // оттиск: ветка — своим числом, только для кости и ночи; киноварь по свету (код 1,0) — прежним порогом, свеча
+  // и киноварь — сплошным пятном; узоры неподвижны (времени в них нет)
+  const rd = read('../proto3d/render.js'), mn = read('../proto3d/main.js');
+  ok(/uniform vec4 uMedP\[2\];/.test(rd) && /gl\.uniform4fv\(pp\.u\.uMedP, F\.medP \|\| MEDP0\);/.test(rd), 'ветка не доходит до оттиска');
+  ok(/float thB = th;/.test(rd) && /if \(mP\.x > 0\.5\) \{/.test(rd) && /else col = lum > thB \? BONE : NIGHT;/.test(rd), 'ветка не на кости и ночи или работает без номера');
+  ok(/if \(code > 0\.9\) col = uMode == 2 \? mix\(NIGHT, CINN, clamp\(lum, 0\.0, 1\.0\)\) : \(lum > th \? CINN : NIGHT\);/.test(rd)
+    && /else if \(code > 0\.7\) col = CINN;\n  else if \(code > 0\.5\) col = CANDLE;/.test(rd), 'ветка добралась до тепла или киновари');
+  const p0 = rd.indexOf('const highp int PECK[8]'), pat = rd.slice(p0, rd.indexOf('void main()', p0));
+  ok(p0 > 0 && pat.length > 200 && !/uTick|uSeam|uGlitch/.test(pat), 'узоры носителей колец 1–3 зависят от времени');
+  // раскрой выбивки: брусок 4×2 целиком, ямки по 2–3 точки, каждая связна, у точки — первая точка её ямки (числа — highp:
+  // по 24 бита, а целые оттиска по умолчанию mediump)
+  const codes = (/const highp int PECK\[8\] = int\[8\]\(([\d,\s]+)\);/.exec(rd) || ['', ''])[1].split(',').map(Number);
+  eq(codes.length, 8, 'раскроев выбивки:');
+  codes.forEach((c, i) => {
+    const anchor = Array.from({ length: 8 }, (_, k) => (c >> (3 * k)) & 7), pits = new Map();
+    anchor.forEach((a, k) => { if (!pits.has(a)) pits.set(a, []); pits.get(a).push(k); });
+    for (const [a, pts] of pits) {
+      ok(pts.length >= 2 && pts.length <= 3 && Math.min(...pts) === a, 'раскрой ' + i + ': ямка ' + pts + ' не по 2–3 точки или не с первой точки');
+      ok(pts.every(k => pts.some(q => q !== k && Math.abs(q % 4 - k % 4) + Math.abs((q >> 2) - (k >> 2)) === 1)), 'раскрой ' + i + ': ямка ' + pts + ' несвязна');
+    }
+  });
+  // лист: флаг читается, ветка идёт с носителем через шов (спуск, шаг, сборка) и в кадр; внизу её нет
+  ok(/const CARRIERS = qn\('carriers', 0\) > 0;/.test(mn) && /const patOf = ring => patternOf\(ring, CARRIERS\);/.test(mn), 'флаг пробы не читается');
+  ok(/med: mediumOf\(curZone\.ring\), medTo: null, to: null, (plate: plateNow\(\), )?pat: patOf\(curZone\.ring\) \};\n  loadUnder/.test(mn) && /seam = \{ kind, stage: 'unravel', k: 0, t: 0, clock: 0, med: mediumOf\(curZone\.ring\), medTo: null, to: null, (plate: plateNow\(\), )?pat: patOf\(curZone\.ring\) \};/.test(mn)
+    && /seam\.patTo = UND \? PAT0 : patOf\(curZone\.ring\);/.test(mn) && /setMed\(seam\.med, seam\.med, seam\.pat, seam\.pat\);/.test(mn), 'ветка теряется на шве');
+  ok(/\n    medP: patBuf, /.test(mn) && /patNow = UND \? PAT0 : patOf\(ringNow\)/.test(mn), 'ветка не доходит до кадра или есть в изнанке');
+});
+
 // ── ИЗНАНКА В ОБЪЁМЕ (слово автора 17.12: «Движок изнанки и метро»; план — weave/UNDERGROUND_3D_2026-12-17.md §8, этап 2;
 // канон — weave/UNDERGROUND.md: метро и ритуалы тоннелей) ──
 test('изнанка, метро U5: пол — от площадки под лентой до платформы без разрывов; сквозь породу, балюстраду и пути не пройти', () => {
@@ -2978,7 +3026,7 @@ test('пластина: зерно в кольцах 0–6 стоит на ли�
   const mn = read('../proto3d/main.js');
   ok(/const now = UND \? plateUnder\(\) : plateOf\(MED_Q !== null \? MED_Q : curZone\.ring, plateK\(\)\);/.test(mn), 'пластина не по кольцу, где собран мир');
   ok(/return seam\.stage === 'assemble' \? plateMix\(seam\.plate, now, smooth\(seam\.t \/ SEAM\[seam\.kind\]\.assemble\)\) : seam\.plate;/.test(mn), 'пластина не идёт за швом');
-  eq((mn.match(/, plate: plateNow\(\) \};/g) || []).length, 3, 'шов помнит прежнюю пластину (на ходу, спуск, подъём):');
+  eq((mn.match(/, plate: plateNow\(\)(, pat: patOf\(curZone\.ring\))? \};/g) || []).length, 3, 'шов помнит прежнюю пластину (на ходу, спуск, подъём):');
   ok(/R\.post\(\{ \.\.\.lastF, tick: tku, [^\n]*mis: misregAt\(lastF\.plate, tku\), scr: CALM \? null : scratchUniforms\(lastF\.plate, tku \/ 60, R\.w, R\.h, plateK\(\)\) \}\);/.test(mn), 'изнанка шва печатается без живой пластины');
   ok(/plate: pl, mis: misregAt\(pl, tk\), scr: CALM \? null : scratchUniforms\(pl, tk \/ 60, R\.w, R\.h, plateK\(\)\), dry: penDry\(S\.phase\),/.test(mn) && !/grain: 0\.06, vign: 0\.45/.test(mn), 'кадр без пластины или с прежними общими числами');
 });
