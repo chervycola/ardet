@@ -2822,5 +2822,13 @@ test('вещь кольца формой: арка без букв — свет�
   ok(/z0 = \(i - w \/ 2\) \* px;/.test(read('../proto3d/ringthings.js')), 'буквы у столба зеркальны');
 });
 
+test('показуха в объёме: шов — неподвижному взгляду на подделку, в секундах, а не в кадрах; за бумагой ждёт', () => {
+  const mn = read('../proto3d/main.js');
+  ok(/const POT_STILL = 2\.5, POT_RISE = 2 \/ 3, POT_FALL = 1\.5,/.test(mn), 'покой показухи — не в секундах');
+  ok(/potStill = moving < 0\.05 && turn < POT_TURN \? potStill \+ dtP : 0;/.test(mn) && /r = Math\.min\(1, r \+ POT_RISE \* dtP\)/.test(mn), 'счёт показухи — по кадрам или голова не в счёт');
+  ok(/if \(d < POT_R && seen && potStill > POT_STILL\)/.test(mn), 'шов проявляется и тому, кто смотрит мимо');
+  ok(/const reading = !!S\.lookOpen;/.test(mn) && /if \(reading\) \{ \/\* ждёт \*\/ \}/.test(mn), 'за бумагой шов идёт');
+});
+
 console.log(`${pass}/${pass + fail} passed`);
 if (fail) process.exit(1);

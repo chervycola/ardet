@@ -238,8 +238,12 @@ let who = null;                                          // где в сцене
 let windTk = -1;                                         // до какого шага мира ветер игры уже досчитан
 let solidLocs = W.locations;                             // чьи плоские рамки из игры ещё держат идущего: у мест, вставших формой, держат упоры формы
 // показуха: неподвижный взгляд вблизи подделки проявляет шов (src/world/potemkin.js → шейдер)
-const POT_STILL = 150, POT_RISE = 1 / 90, POT_FALL = 1 / 40, POT_SEAM = 0.5, POT_R = 100;
-let potFakes = [], potReveal = new Map(), potStill = 0;
+// показуха: шов проявляется неподвижному взгляду — стоит, не крутит головой, смотрит на подделку (в конусе POT_CONE);
+// счёт — в секундах, не в кадрах: на быстром экране шов не встаёт быстрее. STILL — покой (2,5 с, как у звонка тумбы),
+// RISE и FALL — доля шва в секунду, TURN — сколько радиан в секунду взгляд ещё «неподвижен»
+const POT_STILL = 2.5, POT_RISE = 2 / 3, POT_FALL = 1.5, POT_SEAM = 0.5, POT_R = 100, POT_CONE = Math.cos(0.7), POT_TURN = 0.25;
+let potT = null, potYaw = 0, potPitch = 0;
+let potFakes = [], potReveal = new Map(), potStill = 0;   // potStill — секунд покоя взгляда
 const revealBuf = new Float32Array(16);
 const figMesh = new Mesh();
 
@@ -777,13 +781,14 @@ async function loadScene(key, first = false) {
   window.__p3 = { S, wind: W.wind, cards: list.length, failed: atlas.failed, things: all.length, archVols, atlasSize: AS, tris: statics.count, ready: false, blockers, targets, center: [CX, CY], figs: figs.length, trees, scene: S.scene, who,
     house: HST,
     life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug,
-    zone: () => ({ ring: curZone.ring, side: curZone.side }), seam: () => seam && { kind: seam.kind, stage: seam.stage, k: seam.k, t: seam.t } };   // для проверок снаружи (shot.mjs и ходовые)
+    zone: () => ({ ring: curZone.ring, side: curZone.side }), seam: () => seam && { kind: seam.kind, stage: seam.stage, k: seam.k, t: seam.t },
+    pot: () => ({ still: potStill, reveal: [...potReveal] }) };   // для проверок снаружи (shot.mjs и ходовые)
   curZone = zoneOf(S.x, S.y);                            // зона — по ногам: середина сцены округлена, у самой границы она бывает по ту сторону
   // показуха: собрать подделки из целей сцены
   potFakes = targets.filter(t => t.id && POTEMKIN_LOOKS[t.id]).map(t => ({
     id: t.id, X: t.X, Z: t.Z, tender: POTEMKIN_TENDER.has(t.id), seam: POTEMKIN_LOOKS[t.id], target: t
   }));
-  potReveal.clear(); potStill = 0;
+  potReveal.clear(); potStill = 0; potT = null;
   // спуск — дело у места (канон: «спуск — пасхалка, не кнопка»): у заклеенного входа метро — «под ленту»
   for (const T of targets) if (DOWN[T.id]) Object.assign(T, { use: 'down' }, DOWN[T.id]);
   // дела у мест (deeds.js): у места своё дело — сцена канона дословно; у жителя с разговором F — дело,
@@ -1767,12 +1772,16 @@ function draw() {
   // показуха: неподвижный взгляд вблизи подделки проявляет шов
   let potN = 0;
   if (potFakes.length) {
-    potStill = moving < 0.05 ? potStill + 1 : 0;
+    const dtP = potT === null ? 0 : Math.max(0, Math.min(0.1, S.t - potT)); potT = S.t;
+    const turn = dtP > 0 ? (Math.abs(Math.atan2(Math.sin(S.yaw - potYaw), Math.cos(S.yaw - potYaw))) + Math.abs(S.pitch - potPitch)) / dtP : 0; potYaw = S.yaw; potPitch = S.pitch;
+    const reading = !!S.lookOpen;                          // за бумагой счёт ждёт: не идёт и не сбрасывается (как звонок тумбы)
+    if (!reading) potStill = moving < 0.05 && turn < POT_TURN ? potStill + dtP : 0;
     for (const f of potFakes) {
-      const d = Math.hypot(f.X - eye[0], f.Z - eye[2]);
+      const dx = f.X - eye[0], dz = f.Z - eye[2], d = Math.hypot(dx, dz), seen = d > 1e-3 && (fwd[0] * dx + fwd[2] * dz) / (d * Math.hypot(fwd[0], fwd[2]) || 1) > POT_CONE;
       let r = potReveal.get(f.id) || 0;
-      if (d < POT_R && potStill > POT_STILL) r = Math.min(1, r + POT_RISE);
-      else if (r > 0) r = Math.max(0, r - POT_FALL);
+      if (reading) { /* ждёт */ }
+      else if (d < POT_R && seen && potStill > POT_STILL) r = Math.min(1, r + POT_RISE * dtP);
+      else if (r > 0) r = Math.max(0, r - POT_FALL * dtP);
       if (r > 0) potReveal.set(f.id, r); else potReveal.delete(f.id);
     }
     revealBuf.fill(0);
