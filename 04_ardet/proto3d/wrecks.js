@@ -191,7 +191,7 @@ export function buildSteam(m, tk, wx = 0) {
 // (deeds.js, «СТОП-КРАН») — «чуть поворачивает голову — не к тебе, к ручке»: look 0…1 (deedfx.js brakeLook)
 export function buildMachinist(m, tk, look = 0) {
   m.push().rotX(TRAIN_LEAN);
-  buildFolk(m, look ? { ...MACHINIST, look: 0.62 * look, nod: 0.3 * look } : MACHINIST, tk);
+  buildFolk(m, look ? { ...MACHINIST, look: -0.05 * look, nod: -0.22 * look } : MACHINIST, tk);   // ручка — прямо перед ним, чуть ниже глаза: взгляд опускается к ней, не к окну
   m.pop();
   return m;
 }

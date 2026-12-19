@@ -13,10 +13,15 @@ import { useTexts } from '../src/world/useActions.js';
 import { byName } from '../src/world/names.js';
 import { fireSpeaks } from '../src/world/clauses.js';
 import { DICE, diceText } from '../src/content/aftermath.js';
+import { saveResidents, loadResidents } from '../src/world/folkResidents.js';
 
 // дела, у которых свой ход в объёме или его пока нет: сесть, лечь, дом, лодка, номерок «до востребования»,
 // просьба у огня Шута, врата (их строка — тому, кто вышел ногами), бумаги «Последнего пункта»
-const SKIP = new Set(['pithos_lie', 'pithos_sleep', 'sit_log', 'house_exit', 'house_enter', 'gates_pass', 'boat_ride', 'mail_1889', 'fire_ask', 'fire_yield']);
+// и возраст на вывеске страхования (его называют в строке ответа — её в объёме нет)
+const SKIP = new Set(['pithos_lie', 'pithos_sleep', 'sit_log', 'house_exit', 'house_enter', 'gates_pass', 'boat_ride', 'mail_1889', 'fire_ask', 'fire_yield', 'age_ask']);
+// спуски прежней игры, чьей изнанки в объёме ещё нет (src/world/underside.js DESCENTS без DOWN объёма): у прежней игры
+// первое дело — сцена, второе — вниз; здесь сцена встаёт один раз за заход, вниз — когда изнанка будет
+export const ONCE = new Set(['greenpit', 'basement_door', 'crypt_descend', 'church_candle', 'pizzeria_enter', 'gas_grate_down', 'factory_hatch_down', 'sazan_down']);
 export const DEED_LABEL = '✦ использовать';
 
 // подпись дела, как у прежней игры, строчными: «<i>╫</i>ПОДЕРЖАТЬ ЛЕСТНИЦУ» → «╫ подержать лестницу»
@@ -31,7 +36,7 @@ export function deedOf(l) {
   if (!l) return null;
   const key = l.useAction;
   if (!key || typeof key !== 'string' || SKIP.has(key) || key.startsWith('lc_') || /_(flip|around)$/.test(key) || !useTexts[key]) return null;
-  return { key };
+  return { key, once: ONCE.has(key) };
 }
 // сцена дела: заголовок и слова (текст у жителя бывает живым — читается один раз)
 export function sceneOf(key) {
@@ -40,18 +45,22 @@ export function sceneOf(key) {
 }
 
 // ── память ──
-const KEY = 'ardet3d_deeds';
-export const deedMem = { n: {} };
-try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && d.n && typeof d.n === 'object') deedMem.n = d.n; } catch (e) { /* не помнится */ }
+// day — сутки объёма, прожитые за всё время (у жителей обжиг ждёт следующих суток); дела жителей помнятся своей памятью
+const KEY = 'ardet3d_deeds', RES_KEY = 'ardet3d_residents';
+export const deedMem = { n: {}, day: 0 };
+try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && d.n && typeof d.n === 'object') deedMem.n = d.n; if (d && Number.isFinite(d.day)) deedMem.day = d.day; } catch (e) { /* не помнится */ }
+try { loadResidents(JSON.parse(localStorage.getItem(RES_KEY) || 'null')); } catch (e) { /* не помнится */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(deedMem)); } catch (e) { /* не помнится */ } };
+export const saveRes = () => { try { localStorage.setItem(RES_KEY, JSON.stringify(saveResidents())); } catch (e) { /* не помнится */ } };
+export function nextDay() { deedMem.day++; save(); }
 export const deedCount = key => deedMem.n[key] || 0;
 export function noteDeed(key) { deedMem.n[key] = deedCount(key) + 1; save(); return deedMem.n[key]; }
-export function _resetDeeds() { deedMem.n = {}; }
+export function _resetDeeds() { deedMem.n = {}; deedMem.day = 0; }
 
 // что показать по делу: у костра с седьмого приношения — речь огня тому, кто был у алтаря; кубик в ящике военной
 // игры выпадает настоящий (у прежней игры — так же, main.js; без случая там единица)
 export function deedScene(key, n, altar, rand = Math.random) {
-  if (key === 'campfire_throw' && fireSpeaks(n, altar, false)) return sceneOf('campfire_sermon');
+  if (key === 'campfire_throw' && fireSpeaks(n, altar, false)) return { ...sceneOf('campfire_sermon'), sermon: true };   // ничего не брошено: огонь не оседает
   if (key === 'dice_roll') return { name: DICE.title, look: diceText(1 + Math.floor(rand() * 6)) };
   return sceneOf(key);
 }

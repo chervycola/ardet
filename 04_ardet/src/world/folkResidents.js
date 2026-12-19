@@ -367,6 +367,9 @@ function firstSentence(s) {
 // нилометр: минута на юге — локоть; с первого шага — один
 export const nileLevel = () => Math.min(12, 1 + Math.floor(R.south / 3600));
 
+// игра в объёме ведёт свои сутки: шаг мира для дел жителей ставит она (proto3d/main.js), stepResidents там не идёт
+export function residentsNow(t) { nowT = t; R.night = isNight(t); R.dusk = isDusk(t); }
+
 // ── шаг мира ──
 export const EXAM_SIT = 60 * 15, GARDEN_SEE = 60 * 20, CENSUS_STILL = 60 * 4;
 const CEN_IN = 40, CEN_STAY = 300, CEN_OUT = 60;

@@ -10,7 +10,7 @@
 import { C } from './mesh.js';
 import { T, wall, hh, BONE, BONE_D, NIGHT, WOOD, IRON, RED_S } from './models.js';
 import { STONE, MOSS, RUST, SHADE, ball, courses, arc } from './town.js';
-import { RIPPLE, rippleAt, peckAt } from './deedfx.js';
+import { RIPPLE, rippleAt, peckAt, PECKS } from './deedfx.js';
 
 const TAU = Math.PI * 2;
 // грань-земля: растром, как земля пробы (mesh.js: C.GROUND); номер 0 — без контура на стыке с землёй
@@ -408,8 +408,8 @@ export function liveWatchtower(m, tk, E) {
 // озеро: живой скелет — раз в восемь секунд, на одном и том же месте, поднимается к глади и уходит; радуга нефти
 // бежит по костям (в её красках есть и киноварь)
 export const lakeFish = tk => { const p = pos(tk) % 480; return p < 110 ? Math.sin(p / 110 * Math.PI) : 0; };
-export function liveLake(m, tk, E, g) {
-  lakeRipples(m, E, g);
+export function liveLake(m, tk, E, g, mem = {}) {
+  lakeRipples(m, E, g, mem);
   const rise = lakeFish(tk); if (rise <= 0) return;
   const y = lakeLevel(g) + 0.3 * (2 * rise - 1), sh = Math.floor(pos(tk) / 7), film = [RED_S, LINE, T(0.6), T(0.42), T(0.3)], oil = k => ({ ...film[(k + sh) % 5], id: 200 + (k + sh) % 5 });
   m.push().move(-12, y, -33);
@@ -425,18 +425,20 @@ export function liveLake(m, tk, E, g) {
 // к тебе». Камень ложится на треть пути от середины к бросившему; круги — дугами к нему одному, по воде, и гаснут,
 // не дойдя до берега; всплеск — в такт со звуком (undersound.js plop)
 const lkIn = (x, z) => Math.hypot((x - LK.CX) / LK.RX, (z - LK.CZ) / LK.RZ) / lkK(Math.atan2(z - LK.CZ, x - LK.CX));
-export function lakeRipples(m, E, g) {
-  const t = E.deed; if (!(t >= 0) || t > RIPPLE.AT + RIPPLE.N * RIPPLE.GAP + RIPPLE.LIFE) return;
-  const wl = lakeLevel(g), a0 = Math.atan2((E.z ?? 0) - LK.CZ, (E.x ?? 0) - LK.CX);
-  const px = LK.CX + Math.cos(a0) * LK.RX * 0.36, pz = LK.CZ + Math.sin(a0) * LK.RZ * 0.36, b0 = Math.atan2((E.z ?? 0) - pz, (E.x ?? 0) - px);
-  const s = t - RIPPLE.AT;
-  if (s > 0 && s < 0.5) { const a = 0.8 * (1 - s / 0.5); for (let k = 0; k < 5; k++) { const an = k * 1.26 + 0.3, r = s * 4; ball(m, px + Math.cos(an) * r, wl + 0.4 + Math.sin(Math.PI * s / 0.5) * 2.2 * (k % 2 ? 0.7 : 1), pz + Math.sin(an) * r, 0.35, steam(a), 5); } }   // всплеск: брызги вверх и врозь
+export function lakeRipples(m, E, g, mem = {}) {
+  const t = E.deed; if (!(t >= 0) || t > RIPPLE.AT + RIPPLE.N * RIPPLE.GAP + RIPPLE.LIFE) { mem.rt = undefined; return; }
+  if (mem.rt === undefined || t < mem.rt) { mem.tx = E.x ?? 0; mem.tz = E.z ?? 0; }       // новый бросок: место — где стоял бросивший
+  mem.rt = t;
+  const wl = lakeLevel(g), a0 = Math.atan2(mem.tz - LK.CZ, mem.tx - LK.CX);
+  const px = LK.CX + Math.cos(a0) * LK.RX * 0.36, pz = LK.CZ + Math.sin(a0) * LK.RZ * 0.36, b0 = Math.atan2(mem.tz - pz, mem.tx - px);
+  const s = t - RIPPLE.AT, sa = 0.8 * (1 - s / 0.5);
+  if (s > 0 && s < 0.5 && sa >= FAINT) for (let k = 0; k < 5; k++) { const an = k * 1.26 + 0.3, r = s * 4; ball(m, px + Math.cos(an) * r, wl + 0.4 + Math.sin(Math.PI * s / 0.5) * 2.2 * (k % 2 ? 0.7 : 1), pz + Math.sin(an) * r, 0.35, steam(sa), 5); }   // всплеск: брызги вверх и врозь
   for (let i = 0; i < RIPPLE.N; i++) {
     const R = rippleAt(i, t); if (!R || R.a < FAINT) continue;
-    const n = 12, ink = steam(R.a), w = 0.32, P = (an, r) => [px + Math.cos(an) * r, wl + 0.05, pz + Math.sin(an) * r];
+    const n = 12, ink = steam(R.a), w = 0.32, P = (an, r) => [px + Math.cos(an) * r, wl + 0.08, pz + Math.sin(an) * r];   // над бликами и пеной (их верх — +0,05)
     for (let k = 0; k < n; k++) {
       const an0 = b0 - RIPPLE.SPAN / 2 + RIPPLE.SPAN * k / n, an1 = an0 + RIPPLE.SPAN / n * 0.86, [x0, , z0] = P(an0, R.r), [x1, , z1] = P(an1, R.r);
-      if (lkIn(x0, z0) > 0.94 || lkIn(x1, z1) > 0.94) continue;                     // до берега не доходят: гаснут на воде
+      if (lkIn(x0, z0) > 0.99 || lkIn(x1, z1) > 0.99) continue;                     // «Круги достигают берега»: до самой кромки воды
       face(m, [P(an0, R.r), P(an1, R.r), P(an1, R.r + w), P(an0, R.r + w)], ink);
     }
   }
@@ -493,13 +495,17 @@ function ravenBird(m, head, eye, up, peck = 0) {
 export const ravenBlink = tk => Math.floor(pos(tk) / 7) % 260 <= 3;                                  // моргнул: полсекунды из тридцати
 export const ravenStep = tk => (Math.floor(pos(tk) / 900) % 7 === 0 && Math.floor(pos(tk) / 60) % 2 ? 0.6 : 0);   // переминается: четверть минуты из двух без малого
 export const RAVEN_NECK = 1.9;
+export const RAVEN_CRUST = [11.4, 35.85, 8.5];                                                    // где лежит корка: кромка гнезда перед птицей
+const PECK_END = PECKS.AT + PECKS.N * PECKS.EVERY + 0.4;
 export function ravenHead(x, z) { let a = Math.atan2(x - 12.5, z - 6.5) + 0.5; a = Math.atan2(Math.sin(a), Math.cos(a)); return Math.max(-RAVEN_NECK, Math.min(RAVEN_NECK, a)); }   // куда смотреть: угол от оси тела
 export function liveRaven(m, tk, E, g, mem) {
-  const want = ravenHead(E.x, E.z), dt = mem.tk === undefined ? -1 : Math.max(0, Math.min(30, tk - mem.tk));
+  const pk = peckAt(E.deed), pecking = E.deed >= 0 && E.deed < PECK_END;
+  const want = pecking ? ravenHead(RAVEN_CRUST[0] + 1.1, RAVEN_CRUST[2] + 0.4) : ravenHead(E.x, E.z), dt = mem.tk === undefined ? -1 : Math.max(0, Math.min(30, tk - mem.tk));   // клюёт — воздух рядом с коркой
   mem.head = dt < 0 ? want : mem.head + (want - mem.head) * (1 - Math.pow(0.94, dt)); mem.tk = tk;
-  ravenBird(m, mem.head, !ravenBlink(tk), ravenStep(tk), peckAt(E.deed));
+  ravenBird(m, mem.head, !ravenBlink(tk), ravenStep(tk), pk);
   // корка (дело «НАКОРМИТЬ ВОРОНА», deeds.js): «Ты кладёшь корку на ветку. Ворон клюёт — но не корку». Не взята — лежит
-  if (E.done) { m.push().move(15.4, 36.35, 8.6).rotY(0.6); m.box(-0.9, 0, -0.5, 0.9, 0.55, 0.5, { ...BONE_D, tone: 0.5, id: m.id() }); m.box(-0.75, 0.55, -0.38, 0.75, 0.62, 0.38, { ...BONE_D, tone: 0.66, id: m.id() }); m.pop(); }
+  // на кромке гнезда перед птицей (кромка там — на высоте 35,8)
+  if (E.done) { const [x, y, z] = RAVEN_CRUST; m.push().move(x, y, z).rotY(0.6); m.box(-0.9, 0, -0.5, 0.9, 0.55, 0.5, { ...BONE_D, tone: 0.5, id: m.id() }); m.box(-0.75, 0.55, -0.38, 0.75, 0.62, 0.38, { ...BONE_D, tone: 0.66, id: m.id() }); m.pop(); }
   // лист под дубом: ветер поднимает и кладёт
   const lift = Math.max(0, Math.sin(pos(tk) * 0.004 + 1.3)) * (0.4 + (E.wind || 0) * 2.2), dir = (E.wx || 0) < 0 ? -1 : 1, x = 14 + lift * 3 * dir, z = 6;
   m.push().move(x, g(x, z) + 0.14 + lift * 2, z).rotY(0.7).rotZ(lift * 0.5 * dir); m.box(-1.5, 0, -1, 1.5, 0.06, 1, { ...BONE_D, tone: 0.84, id: m.id() }); m.pop();

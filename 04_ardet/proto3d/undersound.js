@@ -287,17 +287,18 @@ export function coin(level = 1) {
 export function pips(level = 1) {
   if (!ensure()) return;
   for (let k = 0; k < 6; k++) beep(1000, 0.1, 0.045 * level, 0.5 + k);
-  const M = '...- .. .--  --.. -.. --- .-. --- .--';              // «ЖИВ ЗДОРОВ» — и всё: «подробности письмом» так и не приходят
+  const M = '...- .. .--  --.. -.. --- .-. --- .--  .--. --- -.. .-. --- -... -. --- ... - .. -..-  .--. .. ... -..- -- --- --';   // «ЖИВ ЗДОРОВ ПОДРОБНОСТИ ПИСЬМОМ» — канон целиком; письма так и не было
   let at = 6.9;
   for (const ch of M) { if (ch === ' ') { at += 0.2; continue; } const len = ch === '.' ? 0.06 : 0.17; beep(760, len, 0.014 * level, at, 'square'); at += len + 0.06; }
 }
 // ворон: «Потом говорит» — хриплое карканье, раз
 export function croak(level = 1, at = 0) {
   if (!ensure()) return;
-  const t0 = ctx.currentTime + at, o = ctx.createOscillator(), am = ctx.createOscillator(), amg = ctx.createGain(), g = ctx.createGain(), b = filt('bandpass', 640, 1.8);
+  // хрип — отдельной ступенью (1 ± 0,5), громкость — огибающей после неё: хрип не перекрывает огибающую и не щёлкает в конце
+  const t0 = ctx.currentTime + at, o = ctx.createOscillator(), am = ctx.createOscillator(), amg = ctx.createGain(), rasp = ctx.createGain(), g = ctx.createGain(), b = filt('bandpass', 640, 1.8);
   o.type = 'sawtooth'; o.frequency.setValueAtTime(270, t0); o.frequency.linearRampToValueAtTime(205, t0 + 0.42);
-  am.frequency.value = 38; amg.gain.value = 0.5; am.connect(amg); amg.connect(g.gain);
-  env(g, t0, [[0.03, 0.08 * level], [0.3, 0.06 * level], [0.42, 0]]); o.connect(b); b.connect(g); g.connect(out);
+  rasp.gain.value = 1; am.frequency.value = 38; amg.gain.value = 0.5; am.connect(amg); amg.connect(rasp.gain);
+  env(g, t0, [[0.03, 0.08 * level], [0.3, 0.06 * level], [0.42, 0]]); o.connect(b); b.connect(rasp); rasp.connect(g); g.connect(out);
   o.start(t0); am.start(t0); o.stop(t0 + 0.47); am.stop(t0 + 0.47);
   burst('bandpass', 1100, 1.4, [[0.03, 0.04 * level], [0.36, 0]], at);
 }

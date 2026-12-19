@@ -62,6 +62,8 @@ import { drawMossDream, setDreamPalette } from '../src/render/mindfx.js';   // �
 import * as USND from './undersound.js';                // звук изнанки (без музыки)
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
 import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
+import { R as RES, residentsNow, EXAM_SIT } from '../src/world/folkResidents.js';   // дела жителей: их шаг мира ставит объём
+import { worldClock } from '../src/world/sky.js';
 import { nameOf, personOf, PLACE_OF } from '../src/world/names.js';   // имена по знакомству: до «W.» — пустая строка
 import { hasSignature, signatureSVG } from '../src/ui/signature.js';   // подпись свидетеля на полях протокола
 import { RESIDENT_TEXT, cubits } from '../src/content/folk_residents.js';   // смотритель нилометра: реплика с уровнем разлива
@@ -113,6 +115,7 @@ const formBack = new Map();
 // у места есть разговор (content/dialogues.js) — его цель несёт место и дело «говорить» (то же слово, что у Дежурного, under7.js)
 const talkOf = l => (TALK.hasTalk(l) ? { loc: l, talk: l, use: 'talk', useLabel: 'говорить' } : {});
 const SIT_REACH = 60;                                    // сесть на бревно — с руки (у прежней игры F достаёт на 60 точек)
+const DEED_REACH = 60;                                   // дело у места — тоже с руки; у большой вещи — от её края
 // дела у мест (deeds.js): когда сделано — по месту; живое формы и фигуры отвечают по секундам с дела.
 // ?deed=id:сек — дело «было» столько секунд назад (снимки с остановленным временем)
 const deedT = new Map(), DEED_Q = (Q.get('deed') || '').split(':');
@@ -464,7 +467,7 @@ async function loadScene(key, first = false) {
     place(gx, gy, m => fn(m, gm, { live: !!o.live, face }), k);
     // дело у места (deeds.js): deed — секунд с последнего, done — сколько раз сделано за всё время (монеты лежат)
     const dk = DEEDS.deedOf(l);
-    if (o.live) figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? DEEDS.deedCount(dk.key) : 0 }, gm, f.mem); m.pop(); } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
+    if (o.live) figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
     for (const h of o.holes || []) { if (h[0] === 'e') holes.ellipses.push([p[0] + h[1] * k, p[2] + h[2] * k, h[3] * k, h[4] * k]); else holes.polys.push(h.slice(1).map(([x, z]) => [p[0] + x * k, p[2] + z * k])); }
     if (o.floor) { const b = o.floorBox || clear;
       floors.push({ x0: gx + b[0] * k, x1: gx + b[1] * k, y0: gy + b[2] * k / ZS, y1: gy + b[3] * k / ZS, f: (wx, wy) => { const v = o.floor((wx - gx) / k, (wy - gy) * ZS / k, gm); return v === undefined || v === null ? null : p[1] + v * k; } }); }
@@ -797,7 +800,10 @@ async function loadScene(key, first = false) {
     if (!T.id || T.room || (T.use && T.use !== 'talk')) continue;
     const ud = Object.getOwnPropertyDescriptor(T, 'use'); if (ud && ud.get) continue;
     const l = loc(T.id), d = DEEDS.deedOf(l); if (!d) continue;
-    T.deed = d.key; T.use = 'scene';
+    // дело — с руки (у прежней игры F достаёт на 60 точек и подводит к вещи); спуск, чьей изнанки ещё нет, — сцена один раз
+    const R0 = Math.max(DEED_REACH, (T.r || 30) + 30);
+    T.deed = d.key;
+    Object.defineProperty(T, 'use', { get: () => (d.once && seenScenes.has(T.id) ? null : reach(T, R0) ? 'scene' : null), configurable: true, enumerable: true });
     Object.defineProperty(T, 'useLabel', { get: () => DEEDS.labelOf(l), configurable: true, enumerable: true });
   }
   // пифос: ночью шепнул «...я мягче, чем числюсь...» — у него «☾ лечь»; лёжа — «☾ уснуть» (канон: вход — пасхалка, не кнопка)
@@ -1391,7 +1397,8 @@ function seamShow(q) {
 }
 function step(dt) {
   S.t += dt;
-  if (CLOCK) { const ph0 = S.phase; S.phase = clockStep(S.phase, dt, W.DAY_LEN); if (S.phase < ph0 - 0.5) TALK.talkNextDay(); }   // сутки идут сами (перевалили — следующие сутки в шапке протокола): за заглавной и пока мир дособирается шага нет — час стоит
+  if (CLOCK) { const ph0 = S.phase; S.phase = clockStep(S.phase, dt, W.DAY_LEN); if (S.phase < ph0 - 0.5) { TALK.talkNextDay(); DEEDS.nextDay(); } }
+  residentsStep(dt);   // сутки идут сами (перевалили — следующие сутки в шапке протокола): за заглавной и пока мир дособирается шага нет — час стоит
   // смена зоны (кольцо или сторона) — шов: кадр распускается, за изнанкой мир дособирается; ушёл далеко — тихая досборка
   if (GAME && !S.wake && !HST.inside && !seam && !UND) {
     const z = zoneOf(S.x, S.y);
@@ -1620,10 +1627,27 @@ const DEED_SOUND = {
   door_knock: () => USND.knocks(3, 0.2),
   dice_roll: () => USND.dice(),
 };
+// дела жителей (src/world/folkResidents.js) читают шаг мира прежней игры — его ставит объём своими сутками (stepResidents
+// здесь не идёт): ночь и день у пограничника, следующие сутки у обжига; с какой стороны черты стоишь; сколько просидел
+// над листом в келье (в шагах по 1/60 с, как там)
+let resLoc = null;
+function residentsStep(dt) {
+  residentsNow((DEEDS.deedMem.day + S.phase - worldClock(0)) * W.DAY_LEN);
+  if (!resLoc) resLoc = { border: loc('folk_border') || null, examiner: loc('folk_examiner') || null };
+  const bl = resLoc.border; if (bl) RES.leftOfLine = S.x < bl.x + 20;
+  const ex = resLoc.examiner;
+  if (ex && RES.exam && !RES.exam.done && Math.hypot(S.vx, S.vz) < 3 && Math.hypot(S.x - (ex.x + ex.w / 2), (S.y - (ex.y + ex.h)) * 1.4) < 70) {
+    const was = RES.exam.sat; RES.exam.sat += dt * 60; if (was < EXAM_SIT && RES.exam.sat >= EXAM_SIT) DEEDS.saveRes(); }
+}
 function doDeed(f) {
-  const key = f.deed, n = DEEDS.noteDeed(key);
+  const key = f.deed;
+  if (deedT.has(f.id) && S.t - deedT.get(f.id) < DEEDS.deedBusy(key)) return;   // вещь ещё отвечает — повтор её не перебивает
+  const n = DEEDS.noteDeed(key);
   const sc = DEEDS.deedScene(key, n, lookCount('altar') > 0 || wasUsed('altar'));
-  if (sc) openText(sc);
+  if (sc) { openText(sc); lookShown.deed = key; }
+  if (key.startsWith('folk_')) DEEDS.saveRes();           // дела жителей помнятся (лестница, обжиг, келья)
+  if (f.deed && DEEDS.ONCE.has(key)) seenScenes.add(f.id);
+  if (sc && sc.sermon) return;                             // речь огня: ничего не брошено — огонь не оседает, звука нет
   deedT.set(f.id, S.t);
   const snd = DEED_SOUND[key]; if (snd) snd();
 }
@@ -1661,6 +1685,7 @@ const ACT = {
   // показывает сцену, второе ведёт вниз (канон); внизу — подуть на уголёк, взять билет, подняться эскалатором
   use() {
     if (talk) return;                                       // в разговоре дело не действует: дальше — E, уйти — Esc
+    if (S.lookOpen && lookShown && lookShown.deed) return;   // сцену дела читают: F её не повторяет (у прежней игры — так же)
     const f = S.focus, u = f && f.use;
     if (f && f.id && u) { noteUse(f.id); saveRelook3(); }    // с вещью что-то сделали — повторный осмотр это знает
     if (u === 'door') { HST.want = HST.door > 0.5 ? 0 : 1; closeLook(); }

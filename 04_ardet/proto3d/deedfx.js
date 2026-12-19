@@ -33,13 +33,17 @@ export function coinAt(t) {
   const v = Math.min(1, (t - COIN.FALL) / COIN.SPIN);
   return { fly: false, u: 1, tilt: (1 - v) * (1 - v) * 1.25, spin: (t - COIN.FALL) * (9 + 20 * v * v) };   // крутится быстрее, ложась
 }
-// где лежит n-я брошенная монета: на сухом дне фонтана, у края, где сухо (fountain: дно на высоте 2, сухо — с 13 до 16,5)
-export function coinSpot(n) {
-  const h = (a, b) => { let x = (Math.imul(n + 1, 2654435761) ^ Math.imul(a, 40503) ^ b) >>> 0; x = Math.imul(x ^ (x >>> 15), 2246822519) >>> 0; return ((x ^ (x >>> 13)) >>> 0) / 4294967296; };
+// где может лечь n-я брошенная монета: на сухом дне фонтана, у края, где сухо (fountain: дно на высоте 2, сухо — с 13 до 16,5);
+// salt — следующая проба, если место занято (town.js отводит монеты от лежащих)
+export function coinSpot(n, salt = 0) {
+  const h = (a, b) => { let x = (Math.imul(n + 1, 2654435761) ^ Math.imul(a + salt * 977, 40503) ^ b) >>> 0; x = Math.imul(x ^ (x >>> 15), 2246822519) >>> 0; return ((x ^ (x >>> 13)) >>> 0) / 4294967296; };
   const a = h(7, 11) * Math.PI * 2, r = 13.2 + h(5, 3) * 3;
   return [Math.sin(a) * r, Math.cos(a) * r - 16, h(9, 1) * Math.PI];
 }
 export const COINS_SHOWN = 40;
+// сколько вещь отвечает на дело (секунд): пока отвечает, повтор дела её не перебивает
+export const DEED_BUSY = { campfire_throw: 3.2, lake_stone: 9, fountain_coin: 2, raven_feed: 4.5, train_brake: 9, powerline_touch: 12, basement_door: 2.4, door_knock: 1.4, dice_roll: 0.8, cross_push: 0.6, pipeline_valve: 1.2 };
+export const deedBusy = key => DEED_BUSY[key] || 0.6;
 // машинист: «чуть поворачивает голову — не к тебе, к ручке. Смотрит на неё, как на вещь, про которую знал давно».
 // Поворот и наклон головы 0…1 по секундам с рывка ручки
 export function brakeLook(t) {

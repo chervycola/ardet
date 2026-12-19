@@ -1113,7 +1113,7 @@ test('городок живёт: у двадцати двух мест и у д�
   for (const id of ['overpass', 'rocket', 'bus', 'exit', 'powerline']) { const [, fn, , , , , o] = B[id], m = new Mesh(); o.live(m, 40, day, flat(), {}); eq(m.count, fn(new Mesh(), flat()).count - fn(new Mesh(), flat(), { live: true }).count, id + ', вынуто и собрано живым:'); }
   // подключено к кадру: сборщик узнаёт, что живое соберут отдельно; живая часть стоит в мере формы и знает, где идущий, ветер и солнце
   const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js');
-  ok(/const face = faceOf\(gx, gy\);/.test(mn) && /place\(gx, gy, m => fn\(m, gm, \{ live: !!o\.live, face \}\), k\);/.test(mn) && /if \(o\.live\) figs\.push\(\{ p, yaw: 0, l, mem: \{\}, build: \(m, tk, _l, E, f\) => \{ m\.push\(\)\.scale\(k\); o\.live\(m, tk, \{ face, time: E\.time, wind: E\.wind, wx: E\.wx, az: E\.az, el: E\.el, sun: E\.sun, x: \(E\.ex - p\[0\]\) \/ k, z: \(E\.ez - p\[2\]\) \/ k, house: id === 'wake_house' \? houseNow\(\) : undefined, sfx: USND, paper: S\.lookOpen, deed: deedAge\(l\.id\), done: dk \? DEEDS\.deedCount\(dk\.key\) : 0 \}, gm, f\.mem\); m\.pop\(\); \} \}\);/.test(mn), 'живые части не подключены к кадру');
+  ok(/const face = faceOf\(gx, gy\);/.test(mn) && /place\(gx, gy, m => fn\(m, gm, \{ live: !!o\.live, face \}\), k\);/.test(mn) && /if \(o\.live\) figs\.push\(\{ p, yaw: 0, l, mem: \{\}, build: \(m, tk, _l, E, f\) => \{ m\.push\(\)\.scale\(k\); o\.live\(m, tk, \{ face, time: E\.time, wind: E\.wind, wx: E\.wx, az: E\.az, el: E\.el, sun: E\.sun, x: \(E\.ex - p\[0\]\) \/ k, z: \(E\.ez - p\[2\]\) \/ k, house: id === 'wake_house' \? houseNow\(\) : undefined, sfx: USND, paper: S\.lookOpen, deed: deedAge\(l\.id\), done: dk \? Math\.max\(DEEDS\.deedCount\(dk\.key\), DEED_Q\[0\] === l\.id \? 1 : 0\) : 0 \}, gm, f\.mem\); m\.pop\(\); \} \}\);/.test(mn), 'живые части не подключены к кадру');
   ok(/az: sk\.sun\.az, el: sk\.sun\.elev \};/.test(mn), 'живым частям не идёт место солнца');
   // пар и свет растром: у грани-земли со своим светом контура нет — и сосед линии не даёт
   ok(/vAtt\.w > 0\.001 \? 0\.0 : 1\.0\);/.test(rn) && /if \(abs\(sn\.b - s\.b\) > 0\.002 && sn\.a > 0\.5\) \{/.test(rn), 'у тающего пара остаётся рамка');
@@ -2759,7 +2759,30 @@ test('дела у мест: сцена канона дословно, своё �
   { const a = new Mesh(), b = new Mesh(); WR.buildMachinist(a, 40, 0); WR.buildMachinist(b, 40, 1); ok(a.p.join() !== b.p.join(), 'голова машиниста не повернулась'); }
   // проводка: дело — сцена; у жителя с разговором F — дело, разговор — за осмотром; звуки есть
   const mn = read('../proto3d/main.js'), us = read('../proto3d/undersound.js');
-  ok(/else if \(u === 'scene'\) doDeed\(f\);/.test(mn) && /T\.deed = d\.key; T\.use = 'scene';/.test(mn) && /lookTalk = f\.talk \|\|/.test(mn), 'дело не проведено');
+  ok(/else if \(u === 'scene'\) doDeed\(f\);/.test(mn) && /T\.deed = d\.key;/.test(mn) && /get: \(\) => \(d\.once && seenScenes\.has\(T\.id\) \? null : reach\(T, R0\) \? 'scene' : null\)/.test(mn) && /lookTalk = f\.talk \|\|/.test(mn), 'дело не проведено');
+  // разбор ревью дел: спуски без изнанки — сцена раз; возраст — не дело; пока вещь отвечает — повтор не перебивает;
+  // речь огня — без «весов»; F по открытой сцене дела не повторяет её; жители — по суткам объёма
+  ok(GUS.DESCENTS && [...DEEDS.ONCE].every(k => GUS.DESCENTS[k]), 'спуск без изнанки не из списка спусков прежней игры');
+  ok(!DEEDS.deedOf(W.locations.find(l => l.id === 'am_policy')), 'возраст без строки ответа стал делом');
+  ok(/if \(deedT\.has\(f\.id\) && S\.t - deedT\.get\(f\.id\) < DEEDS\.deedBusy\(key\)\) return;/.test(mn) && /if \(sc && sc\.sermon\) return;/.test(mn) && /if \(S\.lookOpen && lookShown && lookShown\.deed\) return;/.test(mn), 'повтор дела перебивает отклик, речь огня садит пламя или F повторяет сцену');
+  ok(DEEDS.deedScene('campfire_throw', 7, true).sermon && !DEEDS.deedScene('campfire_throw', 6, true).sermon, 'речь огня не помечена');
+  ok(/residentsNow\(\(DEEDS\.deedMem\.day \+ S\.phase - worldClock\(0\)\) \* W\.DAY_LEN\);/.test(mn) && /RES\.leftOfLine = S\.x < bl\.x \+ 20;/.test(mn) && /RES\.exam\.sat \+= dt \* 60;/.test(mn), 'жители живут по часам прежней игры');
+  // машинист смотрит на ручку (прямо перед ним, чуть ниже глаза): голову к окну не поворачивает, опускает
+  ok(/look: -0\.05 \* look, nod: -0\.22 \* look/.test(read('../proto3d/wrecks.js')), 'машинист смотрит к окну');
+  // корка — на кромке гнезда: под ней гнездо, а не воздух
+  { const m = new Mesh(); TFR.buildRaven(m, () => 0, { live: true }); const [cx, cy, cz] = TFR.RAVEN_CRUST; let below = 1e9;
+    // отвесный луч из-под корки вниз: первая поверхность гнезда (четырёхугольники меша — по два треугольника)
+    const hit = (a, b, c) => { const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(d) < 1e-9) return null;
+      const l1 = ((b[2] - c[2]) * (cx - c[0]) + (c[0] - b[0]) * (cz - c[2])) / d, l2 = ((c[2] - a[2]) * (cx - c[0]) + (a[0] - c[0]) * (cz - c[2])) / d, l3 = 1 - l1 - l2;
+      return l1 >= 0 && l2 >= 0 && l3 >= 0 ? l1 * a[1] + l2 * b[1] + l3 * c[1] : null; };
+    for (let k = 0; k + 11 < m.p.length; k += 12) { const v = i => [m.p[k + i * 3], m.p[k + i * 3 + 1], m.p[k + i * 3 + 2]];
+      for (const y of [hit(v(0), v(1), v(2)), hit(v(0), v(2), v(3))]) if (y !== null && y <= cy + 0.05) below = Math.min(below, cy - y); }
+    ok(below < 0.6, 'корка висит над гнездом: до опоры ' + below.toFixed(2)); }
+  // брошенные монеты не ложатся на лежащие
+  { const sp = TWN.fountainCoinSpots(); let near = 1e9; for (let i = 0; i < sp.length; i++) for (let j = 0; j < i; j++) near = Math.min(near, Math.hypot(sp[i][0] - sp[j][0], sp[i][1] - sp[j][1])); ok(near >= 1.2, 'монеты легли друг на друга: ' + near.toFixed(2)); }
+  // круги — от места броска, а не за идущим
+  { const g = () => 0, mem = {}, a = new Mesh(), b = new Mesh(); TFR.lakeRipples(a, { deed: 2, x: 1, z: 30 }, g, mem); TFR.lakeRipples(b, { deed: 2.05, x: 40, z: 10 }, g, mem);
+    const cz = m => { let s = 0; for (let k = 0; k < m.p.length; k += 3) s += m.p[k]; return s / (m.p.length / 3); }; ok(Math.abs(cz(a) - cz(b)) < 1.5, 'круги поехали за идущим: ' + cz(a).toFixed(1) + ' → ' + cz(b).toFixed(1)); }
   for (const fn of ['plop', 'coin', 'pips', 'croak', 'thud', 'strain', 'switchClick', 'dice', 'knocks']) ok(new RegExp('export function ' + fn + '\\(').test(us), 'звука ' + fn + ' нет');
 });
 

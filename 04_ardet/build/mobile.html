@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 5 210 896. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 5 210 896. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 5 218 736. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 5 218 736. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -197,7 +197,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='9fbd6f3 · 2026-12-19';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '9fbd6f3 · 2026-12-19');</script>
+<script>window.ARDET_BUILD='0ee819c · 2026-12-19';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '0ee819c · 2026-12-19');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -39786,6 +39786,9 @@ System.register("src/world/folkResidents", ["src/content/folk_residents", "src/s
         const m = /^(.+?[.!?…])(\s|$)/.exec(t);
         return (m ? m[1] : t).slice(0, 140);
     }
+    // игра в объёме ведёт свои сутки: шаг мира для дел жителей ставит она (proto3d/main.js), stepResidents там не идёт
+    function residentsNow(t) { nowT = t; R.night = isNight(t); R.dusk = isDusk(t); }
+    exports_99("residentsNow", residentsNow);
     function stepResidents(player, t, locations, quiet = false) {
         nowT = t;
         R.night = isNight(t);
@@ -65399,7 +65402,7 @@ System.register("proto3d/wakehouse", ["proto3d/mesh", "proto3d/models"], functio
 });
 System.register("proto3d/deedfx", [], function (exports_160, context_160) {
     "use strict";
-    var RIPPLE, PECKS, croakAt, COIN, COINS_SHOWN;
+    var RIPPLE, PECKS, croakAt, COIN, COINS_SHOWN, DEED_BUSY, deedBusy;
     var __moduleName = context_160 && context_160.id;
     // ═══════════════════════════════════════
     // ОТКЛИКИ ВЕЩЕЙ НА ДЕЛА (deeds.js) — без слов, тем, что в сцене дела уже сказано. Чистые часы движения: t — секунд
@@ -65438,9 +65441,10 @@ System.register("proto3d/deedfx", [], function (exports_160, context_160) {
         return { fly: false, u: 1, tilt: (1 - v) * (1 - v) * 1.25, spin: (t - COIN.FALL) * (9 + 20 * v * v) }; // крутится быстрее, ложась
     }
     exports_160("coinAt", coinAt);
-    // где лежит n-я брошенная монета: на сухом дне фонтана, у края, где сухо (fountain: дно на высоте 2, сухо — с 13 до 16,5)
-    function coinSpot(n) {
-        const h = (a, b) => { let x = (Math.imul(n + 1, 2654435761) ^ Math.imul(a, 40503) ^ b) >>> 0; x = Math.imul(x ^ (x >>> 15), 2246822519) >>> 0; return ((x ^ (x >>> 13)) >>> 0) / 4294967296; };
+    // где может лечь n-я брошенная монета: на сухом дне фонтана, у края, где сухо (fountain: дно на высоте 2, сухо — с 13 до 16,5);
+    // salt — следующая проба, если место занято (town.js отводит монеты от лежащих)
+    function coinSpot(n, salt = 0) {
+        const h = (a, b) => { let x = (Math.imul(n + 1, 2654435761) ^ Math.imul(a + salt * 977, 40503) ^ b) >>> 0; x = Math.imul(x ^ (x >>> 15), 2246822519) >>> 0; return ((x ^ (x >>> 13)) >>> 0) / 4294967296; };
         const a = h(7, 11) * Math.PI * 2, r = 13.2 + h(5, 3) * 3;
         return [Math.sin(a) * r, Math.cos(a) * r - 16, h(9, 1) * Math.PI];
     }
@@ -65467,12 +65471,15 @@ System.register("proto3d/deedfx", [], function (exports_160, context_160) {
             // монета: летит, звякает о сухое дно, крутится на ребре и ложится. t — секунд с броска: где она и как стоит
             exports_160("COIN", COIN = { FALL: 0.45, SPIN: 1.5 });
             exports_160("COINS_SHOWN", COINS_SHOWN = 40);
+            // сколько вещь отвечает на дело (секунд): пока отвечает, повтор дела её не перебивает
+            exports_160("DEED_BUSY", DEED_BUSY = { campfire_throw: 3.2, lake_stone: 9, fountain_coin: 2, raven_feed: 4.5, train_brake: 9, powerline_touch: 12, basement_door: 2.4, door_knock: 1.4, dice_roll: 0.8, cross_push: 0.6, pipeline_valve: 1.2 });
+            exports_160("deedBusy", deedBusy = key => DEED_BUSY[key] || 0.6);
         }
     };
 });
 System.register("proto3d/town", ["proto3d/mesh", "proto3d/models", "proto3d/wakehouse", "proto3d/deedfx"], function (exports_161, context_161) {
     "use strict";
-    var mesh_js_4, models_js_4, wakehouse_js_1, deedfx_js_1, TAU, STONE, TURF, MOSS, RUST, DIM, SHADE, ball, arc, CH, chGable, CH_BRK, lancet, churchLight, TH, thP, viewerEyes, TENT, RADIO, phoneSlot, ring, TOWN_BUILDS;
+    var mesh_js_4, models_js_4, wakehouse_js_1, deedfx_js_1, TAU, STONE, TURF, MOSS, RUST, DIM, SHADE, ball, arc, CH, chGable, CH_BRK, lancet, churchLight, TH, thP, viewerEyes, TENT, RADIO, phoneSlot, segNear, COIN_SPOTS, ring, TOWN_BUILDS;
     var __moduleName = context_161 && context_161.id;
     // кладка рядами: брус из рядов высотой step; ряды через один темнее, у каждого свой номер — контур ложится по швам
     function courses(m, x0, z0, x1, z1, y0, y1, step, tone, seed = 0, skip = '') {
@@ -66087,20 +66094,35 @@ System.register("proto3d/town", ["proto3d/mesh", "proto3d/models", "proto3d/wake
     function liveFountain(m, tk, E = {}) { const b = fountainBubble(tk); if (b)
         ball(m, b.x, b.y, b.z, b.r, models_js_4.T(b.pop ? 0.24 : 0.5, { id: m.id() }), 6); fountainCoins(m, E); }
     exports_161("liveFountain", liveFountain);
-    // брошенные монеты (дело «МОНЕТА», deeds.js): «звякает о сухое дно и ложится к остальным. Монет много, все лежат лицом
-    // вверх». Лежат все брошенные (до сорока — у сухого края, где лежат прежние); последняя летит от руки, крутится на ребре
-    // и ложится (deedfx.js coinAt — в такт со звоном, undersound.js coin)
+    function fountainCoinSpots() {
+        if (COIN_SPOTS)
+            return COIN_SPOTS;
+        const fixed = Array.from({ length: 14 }, (_, k) => { const a = models_js_4.hh(k, 5, 5) * TAU, r = 13 + models_js_4.hh(k, 6, 5) * 3; return [Math.sin(a) * r, Math.cos(a) * r - 16]; });
+        const out = [];
+        for (let i = 0; i < deedfx_js_1.COINS_SHOWN; i++) {
+            let s = null;
+            for (let salt = 0; salt < 80 && !s; salt++) {
+                const c = deedfx_js_1.coinSpot(i, salt);
+                if ([...fixed, ...out].every(([x, z]) => Math.hypot(c[0] - x, c[1] - z) >= 1.2))
+                    s = c;
+            }
+            out.push(s || deedfx_js_1.coinSpot(i, 0));
+        }
+        return (COIN_SPOTS = out);
+    }
+    exports_161("fountainCoinSpots", fountainCoinSpots);
     function fountainCoins(m, E) {
         const n = Math.min(E.done || 0, deedfx_js_1.COINS_SHOWN);
         if (!n)
             return;
-        const ink = models_js_4.T(0.7, { id: m.id() }), c = deedfx_js_1.coinAt(E.deed), busy = c && E.deed < deedfx_js_1.COIN.FALL + deedfx_js_1.COIN.SPIN;
+        const ink = models_js_4.T(0.7, { id: m.id() }), c = deedfx_js_1.coinAt(E.deed), busy = c && E.deed < deedfx_js_1.COIN.FALL + deedfx_js_1.COIN.SPIN, spots = fountainCoinSpots();
         for (let i = 0; i < n; i++) {
-            const [x, z, rot] = deedfx_js_1.coinSpot(i);
+            const [x, z, rot] = spots[i];
             if (i === n - 1 && busy) {
-                if (c.fly) { // летит: от бросившего, дугой, ребром вперёд
-                    const dx = (E.x ?? x) - x, dz = (E.z ?? z) - z, d = Math.hypot(dx, dz) || 1, f = Math.min(d, 12), u = c.u;
-                    m.push().move(x + dx / d * f * (1 - u), 2.1 + 5 * (1 - u) + Math.sin(Math.PI * u) * 3, z + dz / d * f * (1 - u)).rotY(c.spin).rotZ(c.tilt);
+                if (c.fly) { // летит: с края чаши со стороны бросившего, дугой; через ангела — выше него
+                    const ax = E.x ?? x, az = E.z ?? z + 30, da = Math.hypot(ax, az + 16) || 1, sx = ax / da * 20.5, sz = -16 + (az + 16) / da * 20.5, u = c.u;
+                    const ex = sx + (x - sx) * u, ez = sz + (z - sz) * u, over = segNear(sx, sz, x, z, 0, -16) < 5.5, top = over ? 33 : 9;
+                    m.push().move(ex, 7 + (2.1 - 7) * u + Math.sin(Math.PI * u) * (top - 5), ez).rotY(c.spin).rotZ(c.tilt);
                 }
                 else
                     m.push().move(x, 2.02 + 0.4 * Math.sin(c.tilt), z).rotY(rot + c.spin).rotZ(c.tilt); // на ребре: крутится, ложится
@@ -66231,6 +66253,12 @@ System.register("proto3d/town", ["proto3d/mesh", "proto3d/models", "proto3d/wake
             exports_161("RADIO", RADIO = { H: 125, Z: -16, hw: y => 3 + (125 - y) / 125 * 13 });
             // телефон у основания: лента едет сама — светлая метка идёт по экрану, шаг за шагом (игра: мигает раз в четверть секунды)
             exports_161("phoneSlot", phoneSlot = tk => Math.floor(Math.max(0, tk) / 16) % 4);
+            segNear = (ax, az, bx, bz, px, pz) => { const vx = bx - ax, vz = bz - az, L = vx * vx + vz * vz || 1, k = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / L)); return Math.hypot(ax + vx * k - px, az + vz * k - pz); }; // от точки до отрезка
+            // брошенные монеты (дело «МОНЕТА», deeds.js): «звякает о сухое дно и ложится к остальным. Монет много, все лежат лицом
+            // вверх». Лежат все брошенные (до сорока — у сухого края, где лежат прежние); последняя летит от руки, крутится на ребре
+            // и ложится (deedfx.js coinAt — в такт со звоном, undersound.js coin)
+            // места брошенных монет — не на лежащих (14 монет рисунка и прежние брошенные: ближе 1,2 — проба дальше)
+            COIN_SPOTS = null;
             // ── ТАБЛИЦА: место, сборщик, во сколько раз крупнее рисунка, сдвиг, упоры ([x0, x1, z0, z1] — брус, [x, z, r] — круг),
             // поляна ([x0, x1, z0, z1] — где форма встала: деревья и мелочь поля оттуда убираются: игра сажала их вокруг рисунка,
             // а форма крупнее) ──
@@ -66256,7 +66284,7 @@ System.register("proto3d/town", ["proto3d/mesh", "proto3d/models", "proto3d/wake
 });
 System.register("proto3d/townfar", ["proto3d/mesh", "proto3d/models", "proto3d/town", "proto3d/deedfx"], function (exports_162, context_162) {
     "use strict";
-    var mesh_js_5, models_js_5, town_js_5, deedfx_js_2, TAU, G, WA, LINE, lerp, sm, nrm, mid, face, band, oval, lowest, discX, ovalStops, PIPE, CR, PIT, LK, lkK, lkP, lakeLevel, NP, npK, npD, RB, BS, CRY, cryHalf, cryStair, AL, WT, pos, steam, FAINT, cryptBreath, pitDraft, pitGlow, lakeFish, lkIn, MOSS_MARKS, mossY, altarBreath, altarReach, ravenBlink, ravenStep, RAVEN_NECK, FAR_BUILDS;
+    var mesh_js_5, models_js_5, town_js_5, deedfx_js_2, TAU, G, WA, LINE, lerp, sm, nrm, mid, face, band, oval, lowest, discX, ovalStops, PIPE, CR, PIT, LK, lkK, lkP, lakeLevel, NP, npK, npD, RB, BS, CRY, cryHalf, cryStair, AL, WT, pos, steam, FAINT, cryptBreath, pitDraft, pitGlow, lakeFish, lkIn, MOSS_MARKS, mossY, altarBreath, altarReach, ravenBlink, ravenStep, RAVEN_NECK, RAVEN_CRUST, PECK_END, FAR_BUILDS;
     var __moduleName = context_162 && context_162.id;
     // труба вдоль x: гладкая, один номер; r — число или функция номера пояса; skip(k, j) — какие клетки пропустить
     function pipeX(m, xs, cy, cz, r, n, ink, skip) {
@@ -67100,8 +67128,8 @@ System.register("proto3d/townfar", ["proto3d/mesh", "proto3d/models", "proto3d/t
         }
     }
     exports_162("liveWatchtower", liveWatchtower);
-    function liveLake(m, tk, E, g) {
-        lakeRipples(m, E, g);
+    function liveLake(m, tk, E, g, mem = {}) {
+        lakeRipples(m, E, g, mem);
         const rise = lakeFish(tk);
         if (rise <= 0)
             return;
@@ -67122,29 +67150,34 @@ System.register("proto3d/townfar", ["proto3d/mesh", "proto3d/models", "proto3d/t
         m.pop();
     }
     exports_162("liveLake", liveLake);
-    function lakeRipples(m, E, g) {
+    function lakeRipples(m, E, g, mem = {}) {
         const t = E.deed;
-        if (!(t >= 0) || t > deedfx_js_2.RIPPLE.AT + deedfx_js_2.RIPPLE.N * deedfx_js_2.RIPPLE.GAP + deedfx_js_2.RIPPLE.LIFE)
+        if (!(t >= 0) || t > deedfx_js_2.RIPPLE.AT + deedfx_js_2.RIPPLE.N * deedfx_js_2.RIPPLE.GAP + deedfx_js_2.RIPPLE.LIFE) {
+            mem.rt = undefined;
             return;
-        const wl = lakeLevel(g), a0 = Math.atan2((E.z ?? 0) - LK.CZ, (E.x ?? 0) - LK.CX);
-        const px = LK.CX + Math.cos(a0) * LK.RX * 0.36, pz = LK.CZ + Math.sin(a0) * LK.RZ * 0.36, b0 = Math.atan2((E.z ?? 0) - pz, (E.x ?? 0) - px);
-        const s = t - deedfx_js_2.RIPPLE.AT;
-        if (s > 0 && s < 0.5) {
-            const a = 0.8 * (1 - s / 0.5);
+        }
+        if (mem.rt === undefined || t < mem.rt) {
+            mem.tx = E.x ?? 0;
+            mem.tz = E.z ?? 0;
+        } // новый бросок: место — где стоял бросивший
+        mem.rt = t;
+        const wl = lakeLevel(g), a0 = Math.atan2(mem.tz - LK.CZ, mem.tx - LK.CX);
+        const px = LK.CX + Math.cos(a0) * LK.RX * 0.36, pz = LK.CZ + Math.sin(a0) * LK.RZ * 0.36, b0 = Math.atan2(mem.tz - pz, mem.tx - px);
+        const s = t - deedfx_js_2.RIPPLE.AT, sa = 0.8 * (1 - s / 0.5);
+        if (s > 0 && s < 0.5 && sa >= FAINT)
             for (let k = 0; k < 5; k++) {
                 const an = k * 1.26 + 0.3, r = s * 4;
-                town_js_5.ball(m, px + Math.cos(an) * r, wl + 0.4 + Math.sin(Math.PI * s / 0.5) * 2.2 * (k % 2 ? 0.7 : 1), pz + Math.sin(an) * r, 0.35, steam(a), 5);
-            }
-        } // всплеск: брызги вверх и врозь
+                town_js_5.ball(m, px + Math.cos(an) * r, wl + 0.4 + Math.sin(Math.PI * s / 0.5) * 2.2 * (k % 2 ? 0.7 : 1), pz + Math.sin(an) * r, 0.35, steam(sa), 5);
+            } // всплеск: брызги вверх и врозь
         for (let i = 0; i < deedfx_js_2.RIPPLE.N; i++) {
             const R = deedfx_js_2.rippleAt(i, t);
             if (!R || R.a < FAINT)
                 continue;
-            const n = 12, ink = steam(R.a), w = 0.32, P = (an, r) => [px + Math.cos(an) * r, wl + 0.05, pz + Math.sin(an) * r];
+            const n = 12, ink = steam(R.a), w = 0.32, P = (an, r) => [px + Math.cos(an) * r, wl + 0.08, pz + Math.sin(an) * r]; // над бликами и пеной (их верх — +0,05)
             for (let k = 0; k < n; k++) {
                 const an0 = b0 - deedfx_js_2.RIPPLE.SPAN / 2 + deedfx_js_2.RIPPLE.SPAN * k / n, an1 = an0 + deedfx_js_2.RIPPLE.SPAN / n * 0.86, [x0, , z0] = P(an0, R.r), [x1, , z1] = P(an1, R.r);
-                if (lkIn(x0, z0) > 0.94 || lkIn(x1, z1) > 0.94)
-                    continue; // до берега не доходят: гаснут на воде
+                if (lkIn(x0, z0) > 0.99 || lkIn(x1, z1) > 0.99)
+                    continue; // «Круги достигают берега»: до самой кромки воды
                 face(m, [P(an0, R.r), P(an1, R.r), P(an1, R.r + w), P(an0, R.r + w)], ink);
             }
         }
@@ -67229,13 +67262,16 @@ System.register("proto3d/townfar", ["proto3d/mesh", "proto3d/models", "proto3d/t
     function ravenHead(x, z) { let a = Math.atan2(x - 12.5, z - 6.5) + 0.5; a = Math.atan2(Math.sin(a), Math.cos(a)); return Math.max(-RAVEN_NECK, Math.min(RAVEN_NECK, a)); } // куда смотреть: угол от оси тела
     exports_162("ravenHead", ravenHead);
     function liveRaven(m, tk, E, g, mem) {
-        const want = ravenHead(E.x, E.z), dt = mem.tk === undefined ? -1 : Math.max(0, Math.min(30, tk - mem.tk));
+        const pk = deedfx_js_2.peckAt(E.deed), pecking = E.deed >= 0 && E.deed < PECK_END;
+        const want = pecking ? ravenHead(RAVEN_CRUST[0] + 1.1, RAVEN_CRUST[2] + 0.4) : ravenHead(E.x, E.z), dt = mem.tk === undefined ? -1 : Math.max(0, Math.min(30, tk - mem.tk)); // клюёт — воздух рядом с коркой
         mem.head = dt < 0 ? want : mem.head + (want - mem.head) * (1 - Math.pow(0.94, dt));
         mem.tk = tk;
-        ravenBird(m, mem.head, !ravenBlink(tk), ravenStep(tk), deedfx_js_2.peckAt(E.deed));
+        ravenBird(m, mem.head, !ravenBlink(tk), ravenStep(tk), pk);
         // корка (дело «НАКОРМИТЬ ВОРОНА», deeds.js): «Ты кладёшь корку на ветку. Ворон клюёт — но не корку». Не взята — лежит
+        // на кромке гнезда перед птицей (кромка там — на высоте 35,8)
         if (E.done) {
-            m.push().move(15.4, 36.35, 8.6).rotY(0.6);
+            const [x, y, z] = RAVEN_CRUST;
+            m.push().move(x, y, z).rotY(0.6);
             m.box(-0.9, 0, -0.5, 0.9, 0.55, 0.5, { ...models_js_5.BONE_D, tone: 0.5, id: m.id() });
             m.box(-0.75, 0.55, -0.38, 0.75, 0.62, 0.38, { ...models_js_5.BONE_D, tone: 0.66, id: m.id() });
             m.pop();
@@ -67374,6 +67410,8 @@ System.register("proto3d/townfar", ["proto3d/mesh", "proto3d/models", "proto3d/t
             exports_162("ravenBlink", ravenBlink = tk => Math.floor(pos(tk) / 7) % 260 <= 3); // моргнул: полсекунды из тридцати
             exports_162("ravenStep", ravenStep = tk => (Math.floor(pos(tk) / 900) % 7 === 0 && Math.floor(pos(tk) / 60) % 2 ? 0.6 : 0)); // переминается: четверть минуты из двух без малого
             exports_162("RAVEN_NECK", RAVEN_NECK = 1.9);
+            exports_162("RAVEN_CRUST", RAVEN_CRUST = [11.4, 35.85, 8.5]); // где лежит корка: кромка гнезда перед птицей
+            PECK_END = deedfx_js_2.PECKS.AT + deedfx_js_2.PECKS.N * deedfx_js_2.PECKS.EVERY + 0.4;
             // ── ТАБЛИЦА · дальний круг и земля. Строка — как в TOWN_BUILDS: [место, сборщик, мера, сдвиг, упоры, поляна, o];
             // o.holes — проёмы в земле, o.floor — пол под ногами (см. main.js) ──
             exports_162("FAR_BUILDS", FAR_BUILDS = [
@@ -72145,7 +72183,7 @@ System.register("proto3d/wrecks", ["proto3d/mesh", "proto3d/models", "proto3d/fi
     // (deeds.js, «СТОП-КРАН») — «чуть поворачивает голову — не к тебе, к ручке»: look 0…1 (deedfx.js brakeLook)
     function buildMachinist(m, tk, look = 0) {
         m.push().rotX(TRAIN_LEAN);
-        figures_js_1.buildFolk(m, look ? { ...MACHINIST, look: 0.62 * look, nod: 0.3 * look } : MACHINIST, tk);
+        figures_js_1.buildFolk(m, look ? { ...MACHINIST, look: -0.05 * look, nod: -0.22 * look } : MACHINIST, tk); // ручка — прямо перед ним, чуть ниже глаза: взгляд опускается к ней, не к окну
         m.pop();
         return m;
     }
@@ -83402,7 +83440,7 @@ System.register("proto3d/undersound", [], function (exports_189, context_189) {
             return;
         for (let k = 0; k < 6; k++)
             beep(1000, 0.1, 0.045 * level, 0.5 + k);
-        const M = '...- .. .--  --.. -.. --- .-. --- .--'; // «ЖИВ ЗДОРОВ» — и всё: «подробности письмом» так и не приходят
+        const M = '...- .. .--  --.. -.. --- .-. --- .--  .--. --- -.. .-. --- -... -. --- ... - .. -..-  .--. .. ... -..- -- --- --'; // «ЖИВ ЗДОРОВ ПОДРОБНОСТИ ПИСЬМОМ» — канон целиком; письма так и не было
         let at = 6.9;
         for (const ch of M) {
             if (ch === ' ') {
@@ -83419,17 +83457,20 @@ System.register("proto3d/undersound", [], function (exports_189, context_189) {
     function croak(level = 1, at = 0) {
         if (!ensure())
             return;
-        const t0 = ctx.currentTime + at, o = ctx.createOscillator(), am = ctx.createOscillator(), amg = ctx.createGain(), g = ctx.createGain(), b = filt('bandpass', 640, 1.8);
+        // хрип — отдельной ступенью (1 ± 0,5), громкость — огибающей после неё: хрип не перекрывает огибающую и не щёлкает в конце
+        const t0 = ctx.currentTime + at, o = ctx.createOscillator(), am = ctx.createOscillator(), amg = ctx.createGain(), rasp = ctx.createGain(), g = ctx.createGain(), b = filt('bandpass', 640, 1.8);
         o.type = 'sawtooth';
         o.frequency.setValueAtTime(270, t0);
         o.frequency.linearRampToValueAtTime(205, t0 + 0.42);
+        rasp.gain.value = 1;
         am.frequency.value = 38;
         amg.gain.value = 0.5;
         am.connect(amg);
-        amg.connect(g.gain);
+        amg.connect(rasp.gain);
         env(g, t0, [[0.03, 0.08 * level], [0.3, 0.06 * level], [0.42, 0]]);
         o.connect(b);
-        b.connect(g);
+        b.connect(rasp);
+        rasp.connect(g);
         g.connect(out);
         o.start(t0);
         am.start(t0);
@@ -83654,9 +83695,9 @@ System.register("proto3d/talk", ["src/ui/protocol", "src/world/names"], function
         }
     };
 });
-System.register("proto3d/deeds", ["src/world/useActions", "src/world/names", "src/world/clauses", "src/content/aftermath", "proto3d/deedfx"], function (exports_192, context_192) {
+System.register("proto3d/deeds", ["src/world/useActions", "src/world/names", "src/world/clauses", "src/content/aftermath", "src/world/folkResidents", "proto3d/deedfx"], function (exports_192, context_192) {
     "use strict";
-    var useActions_js_15, names_js_5, clauses_js_4, aftermath_js_7, SKIP, DEED_LABEL, KEY, deedMem, save, deedCount;
+    var useActions_js_15, names_js_5, clauses_js_4, aftermath_js_7, folkResidents_js_4, SKIP, ONCE, DEED_LABEL, KEY, RES_KEY, deedMem, save, saveRes, deedCount;
     var __moduleName = context_192 && context_192.id;
     // подпись дела, как у прежней игры, строчными: «<i>╫</i>ПОДЕРЖАТЬ ЛЕСТНИЦУ» → «╫ подержать лестницу»
     function labelOf(l) {
@@ -83674,7 +83715,7 @@ System.register("proto3d/deeds", ["src/world/useActions", "src/world/names", "sr
         const key = l.useAction;
         if (!key || typeof key !== 'string' || SKIP.has(key) || key.startsWith('lc_') || /_(flip|around)$/.test(key) || !useActions_js_15.useTexts[key])
             return null;
-        return { key };
+        return { key, once: ONCE.has(key) };
     }
     exports_192("deedOf", deedOf);
     // сцена дела: заголовок и слова (текст у жителя бывает живым — читается один раз)
@@ -83683,27 +83724,32 @@ System.register("proto3d/deeds", ["src/world/useActions", "src/world/names", "sr
         return e ? { name: e.title || '', look: String(e.text || '') } : null;
     }
     exports_192("sceneOf", sceneOf);
+    function nextDay() { deedMem.day++; save(); }
+    exports_192("nextDay", nextDay);
     function noteDeed(key) { deedMem.n[key] = deedCount(key) + 1; save(); return deedMem.n[key]; }
     exports_192("noteDeed", noteDeed);
-    function _resetDeeds() { deedMem.n = {}; }
+    function _resetDeeds() { deedMem.n = {}; deedMem.day = 0; }
     exports_192("_resetDeeds", _resetDeeds);
     // что показать по делу: у костра с седьмого приношения — речь огня тому, кто был у алтаря; кубик в ящике военной
     // игры выпадает настоящий (у прежней игры — так же, main.js; без случая там единица)
     function deedScene(key, n, altar, rand = Math.random) {
         if (key === 'campfire_throw' && clauses_js_4.fireSpeaks(n, altar, false))
-            return sceneOf('campfire_sermon');
+            return { ...sceneOf('campfire_sermon'), sermon: true }; // ничего не брошено: огонь не оседает
         if (key === 'dice_roll')
             return { name: aftermath_js_7.DICE.title, look: aftermath_js_7.diceText(1 + Math.floor(rand() * 6)) };
         return sceneOf(key);
     }
     exports_192("deedScene", deedScene);
     var exportedNames_1 = {
+        "ONCE": true,
         "DEED_LABEL": true,
         "deedMem": true,
+        "saveRes": true,
         "deedCount": true,
         "labelOf": true,
         "deedOf": true,
         "sceneOf": true,
+        "nextDay": true,
         "noteDeed": true,
         "_resetDeeds": true,
         "deedScene": true
@@ -83729,6 +83775,9 @@ System.register("proto3d/deeds", ["src/world/useActions", "src/world/names", "sr
             function (aftermath_js_7_1) {
                 aftermath_js_7 = aftermath_js_7_1;
             },
+            function (folkResidents_js_4_1) {
+                folkResidents_js_4 = folkResidents_js_4_1;
+            },
             function (deedfx_js_3_1) {
                 exportStar_1(deedfx_js_3_1);
             }
@@ -83736,28 +83785,43 @@ System.register("proto3d/deeds", ["src/world/useActions", "src/world/names", "sr
         execute: function () {
             // дела, у которых свой ход в объёме или его пока нет: сесть, лечь, дом, лодка, номерок «до востребования»,
             // просьба у огня Шута, врата (их строка — тому, кто вышел ногами), бумаги «Последнего пункта»
-            SKIP = new Set(['pithos_lie', 'pithos_sleep', 'sit_log', 'house_exit', 'house_enter', 'gates_pass', 'boat_ride', 'mail_1889', 'fire_ask', 'fire_yield']);
+            // и возраст на вывеске страхования (его называют в строке ответа — её в объёме нет)
+            SKIP = new Set(['pithos_lie', 'pithos_sleep', 'sit_log', 'house_exit', 'house_enter', 'gates_pass', 'boat_ride', 'mail_1889', 'fire_ask', 'fire_yield', 'age_ask']);
+            // спуски прежней игры, чьей изнанки в объёме ещё нет (src/world/underside.js DESCENTS без DOWN объёма): у прежней игры
+            // первое дело — сцена, второе — вниз; здесь сцена встаёт один раз за заход, вниз — когда изнанка будет
+            exports_192("ONCE", ONCE = new Set(['greenpit', 'basement_door', 'crypt_descend', 'church_candle', 'pizzeria_enter', 'gas_grate_down', 'factory_hatch_down', 'sazan_down']));
             exports_192("DEED_LABEL", DEED_LABEL = '✦ использовать');
             // ── память ──
-            KEY = 'ardet3d_deeds';
-            exports_192("deedMem", deedMem = { n: {} });
+            // day — сутки объёма, прожитые за всё время (у жителей обжиг ждёт следующих суток); дела жителей помнятся своей памятью
+            KEY = 'ardet3d_deeds', RES_KEY = 'ardet3d_residents';
+            exports_192("deedMem", deedMem = { n: {}, day: 0 });
             try {
                 const d = JSON.parse(localStorage.getItem(KEY) || 'null');
                 if (d && d.n && typeof d.n === 'object')
                     deedMem.n = d.n;
+                if (d && Number.isFinite(d.day))
+                    deedMem.day = d.day;
+            }
+            catch (e) { /* не помнится */ }
+            try {
+                folkResidents_js_4.loadResidents(JSON.parse(localStorage.getItem(RES_KEY) || 'null'));
             }
             catch (e) { /* не помнится */ }
             save = () => { try {
                 localStorage.setItem(KEY, JSON.stringify(deedMem));
             }
             catch (e) { /* не помнится */ } };
+            exports_192("saveRes", saveRes = () => { try {
+                localStorage.setItem(RES_KEY, JSON.stringify(folkResidents_js_4.saveResidents()));
+            }
+            catch (e) { /* не помнится */ } });
             exports_192("deedCount", deedCount = key => deedMem.n[key] || 0);
         }
     };
 });
-System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/ringthings", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/world/disc", "src/sprites/locations/canon", "src/content/potemkin", "src/render/breath", "proto3d/shell", "proto3d/seam", "proto3d/under", "proto3d/under7", "proto3d/under2", "proto3d/under4", "proto3d/under1", "proto3d/under6", "src/render/mindfx", "proto3d/undersound", "proto3d/talk", "proto3d/deeds", "src/world/names", "src/ui/signature", "src/content/folk_residents", "src/world/useActions", "src/world/relook"], function (exports_193, context_193) {
+System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/ringthings", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/world/disc", "src/sprites/locations/canon", "src/content/potemkin", "src/render/breath", "proto3d/shell", "proto3d/seam", "proto3d/under", "proto3d/under7", "proto3d/under2", "proto3d/under4", "proto3d/under1", "proto3d/under6", "src/render/mindfx", "proto3d/undersound", "proto3d/talk", "proto3d/deeds", "src/world/folkResidents", "src/world/sky", "src/world/names", "src/ui/signature", "src/content/folk_residents", "src/world/useActions", "src/world/relook"], function (exports_193, context_193) {
     "use strict";
-    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_20, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, disc_js_48, canon_js_4, potemkin_js_4, breath_js_7, shell_js_1, seam_js_2, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, TALK, DEEDS, names_js_6, signature_js_2, folk_residents_js_3, useActions_js_16, relook_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, curZone, seam, lastF, medBuf, MED_Q, SEAM_Q, UND, UNDER_Q, UNDER_FROM, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, RELOOK_KEY, saveRelook3, formBack, talkOf, SIT_REACH, deedT, DEED_Q, deedAge, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, formKeyOf, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, POT_CONE, POT_TURN, potT, potYaw, potPitch, potFakes, potReveal, potStill, revealBuf, figMesh, floors, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, keys, stick, lookTouch, lookPend, LOOK_TOUCH, lookLines, lookLine, lookTalk, lookShown, talk, refreshName, SKY_TAG3, DEED_SOUND, nileTalk, papers, papersHeld, capTimer, ACT, lightBuf, lightK, EMPTY, dustBuf, dreamShown, HOOKS, dbgOn;
+    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_20, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, disc_js_48, canon_js_4, potemkin_js_4, breath_js_7, shell_js_1, seam_js_2, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, TALK, DEEDS, folkResidents_js_5, sky_js_19, names_js_6, signature_js_2, folk_residents_js_3, useActions_js_16, relook_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, curZone, seam, lastF, medBuf, MED_Q, SEAM_Q, UND, UNDER_Q, UNDER_FROM, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, RELOOK_KEY, saveRelook3, formBack, talkOf, SIT_REACH, DEED_REACH, deedT, DEED_Q, deedAge, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, formKeyOf, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, POT_CONE, POT_TURN, potT, potYaw, potPitch, potFakes, potReveal, potStill, revealBuf, figMesh, floors, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, keys, stick, lookTouch, lookPend, LOOK_TOUCH, lookLines, lookLine, lookTalk, lookShown, talk, refreshName, SKY_TAG3, DEED_SOUND, resLoc, nileTalk, papers, papersHeld, capTimer, ACT, lightBuf, lightK, EMPTY, dustBuf, dreamShown, HOOKS, dbgOn;
     var __moduleName = context_193 && context_193.id;
     // зона мира: кольцо (0 — городок, 1–9 — эпохи, 10+ — за огнём) и сторона (south, north, east, west, plain)
     function sideOf(x, y) {
@@ -84144,7 +84208,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             // дело у места (deeds.js): deed — секунд с последнего, done — сколько раз сделано за всё время (монеты лежат)
             const dk = DEEDS.deedOf(l);
             if (o.live)
-                figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? DEEDS.deedCount(dk.key) : 0 }, gm, f.mem); m.pop(); } }); // sfx — звуки места (бумага на ветру, звонок у тумбы)
+                figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); } }); // sfx — звуки места (бумага на ветру, звонок у тумбы)
             for (const h of o.holes || []) {
                 if (h[0] === 'e')
                     holes.ellipses.push([p[0] + h[1] * k, p[2] + h[2] * k, h[3] * k, h[4] * k]);
@@ -84700,8 +84764,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             const l = loc(T.id), d = DEEDS.deedOf(l);
             if (!d)
                 continue;
+            // дело — с руки (у прежней игры F достаёт на 60 точек и подводит к вещи); спуск, чьей изнанки ещё нет, — сцена один раз
+            const R0 = Math.max(DEED_REACH, (T.r || 30) + 30);
             T.deed = d.key;
-            T.use = 'scene';
+            Object.defineProperty(T, 'use', { get: () => (d.once && seenScenes.has(T.id) ? null : reach(T, R0) ? 'scene' : null), configurable: true, enumerable: true });
             Object.defineProperty(T, 'useLabel', { get: () => DEEDS.labelOf(l), configurable: true, enumerable: true });
         }
         // пифос: ночью шепнул «...я мягче, чем числюсь...» — у него «☾ лечь»; лёжа — «☾ уснуть» (канон: вход — пасхалка, не кнопка)
@@ -85807,9 +85873,12 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         if (CLOCK) {
             const ph0 = S.phase;
             S.phase = life_js_2.clockStep(S.phase, dt, W.DAY_LEN);
-            if (S.phase < ph0 - 0.5)
+            if (S.phase < ph0 - 0.5) {
                 TALK.talkNextDay();
-        } // сутки идут сами (перевалили — следующие сутки в шапке протокола): за заглавной и пока мир дособирается шага нет — час стоит
+                DEEDS.nextDay();
+            }
+        }
+        residentsStep(dt); // сутки идут сами (перевалили — следующие сутки в шапке протокола): за заглавной и пока мир дособирается шага нет — час стоит
         // смена зоны (кольцо или сторона) — шов: кадр распускается, за изнанкой мир дособирается; ушёл далеко — тихая досборка
         if (GAME && !S.wake && !HST.inside && !seam && !UND) {
             const z = zoneOf(S.x, S.y);
@@ -86240,11 +86309,37 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             tags.add('wind');
         return tags;
     }
+    function residentsStep(dt) {
+        folkResidents_js_5.residentsNow((DEEDS.deedMem.day + S.phase - sky_js_19.worldClock(0)) * W.DAY_LEN);
+        if (!resLoc)
+            resLoc = { border: loc('folk_border') || null, examiner: loc('folk_examiner') || null };
+        const bl = resLoc.border;
+        if (bl)
+            folkResidents_js_5.R.leftOfLine = S.x < bl.x + 20;
+        const ex = resLoc.examiner;
+        if (ex && folkResidents_js_5.R.exam && !folkResidents_js_5.R.exam.done && Math.hypot(S.vx, S.vz) < 3 && Math.hypot(S.x - (ex.x + ex.w / 2), (S.y - (ex.y + ex.h)) * 1.4) < 70) {
+            const was = folkResidents_js_5.R.exam.sat;
+            folkResidents_js_5.R.exam.sat += dt * 60;
+            if (was < folkResidents_js_5.EXAM_SIT && folkResidents_js_5.R.exam.sat >= folkResidents_js_5.EXAM_SIT)
+                DEEDS.saveRes();
+        }
+    }
     function doDeed(f) {
-        const key = f.deed, n = DEEDS.noteDeed(key);
+        const key = f.deed;
+        if (deedT.has(f.id) && S.t - deedT.get(f.id) < DEEDS.deedBusy(key))
+            return; // вещь ещё отвечает — повтор её не перебивает
+        const n = DEEDS.noteDeed(key);
         const sc = DEEDS.deedScene(key, n, relook_js_3.lookCount('altar') > 0 || relook_js_3.wasUsed('altar'));
-        if (sc)
+        if (sc) {
             openText(sc);
+            lookShown.deed = key;
+        }
+        if (key.startsWith('folk_'))
+            DEEDS.saveRes(); // дела жителей помнятся (лестница, обжиг, келья)
+        if (f.deed && DEEDS.ONCE.has(key))
+            seenScenes.add(f.id);
+        if (sc && sc.sermon)
+            return; // речь огня: ничего не брошено — огонь не оседает, звука нет
         deedT.set(f.id, S.t);
         const snd = DEED_SOUND[key];
         if (snd)
@@ -86959,6 +87054,12 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             function (DEEDS_1) {
                 DEEDS = DEEDS_1;
             },
+            function (folkResidents_js_5_1) {
+                folkResidents_js_5 = folkResidents_js_5_1;
+            },
+            function (sky_js_19_1) {
+                sky_js_19 = sky_js_19_1;
+            },
             function (names_js_6_1) {
                 names_js_6 = names_js_6_1;
             },
@@ -87036,6 +87137,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             // у места есть разговор (content/dialogues.js) — его цель несёт место и дело «говорить» (то же слово, что у Дежурного, under7.js)
             talkOf = l => (TALK.hasTalk(l) ? { loc: l, talk: l, use: 'talk', useLabel: 'говорить' } : {});
             SIT_REACH = 60; // сесть на бревно — с руки (у прежней игры F достаёт на 60 точек)
+            DEED_REACH = 60; // дело у места — тоже с руки; у большой вещи — от её края
             // дела у мест (deeds.js): когда сделано — по месту; живое формы и фигуры отвечают по секундам с дела.
             // ?deed=id:сек — дело «было» столько секунд назад (снимки с остановленным временем)
             deedT = new Map(), DEED_Q = (Q.get('deed') || '').split(':');
@@ -87210,6 +87312,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 door_knock: () => USND.knocks(3, 0.2),
                 dice_roll: () => USND.dice(),
             };
+            // дела жителей (src/world/folkResidents.js) читают шаг мира прежней игры — его ставит объём своими сутками (stepResidents
+            // здесь не идёт): ночь и день у пограничника, следующие сутки у обжига; с какой стороны черты стоишь; сколько просидел
+            // над листом в келье (в шагах по 1/60 с, как там)
+            resLoc = null;
             // смотритель нилометра меряет разлив тем, сколько странник пробыл на юге колец (в объёме — свой счёт, как у цистерны)
             nileTalk = () => { const T = folk_residents_js_3.RESIDENT_TEXT.folk_nilometer; return T && typeof T.talk === 'function' ? T.talk(folk_residents_js_3.cubits(under1_js_1.nileLevel(pocket.south))) : null; };
             // бумажки следом (канон: «Закрыл — бумажка …»): встают, как только закроется открытая — чем бы ни закрыли; событие не перебивает
@@ -87231,6 +87337,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 use() {
                     if (talk)
                         return; // в разговоре дело не действует: дальше — E, уйти — Esc
+                    if (S.lookOpen && lookShown && lookShown.deed)
+                        return; // сцену дела читают: F её не повторяет (у прежней игры — так же)
                     const f = S.focus, u = f && f.use;
                     if (f && f.id && u) {
                         relook_js_3.noteUse(f.id);

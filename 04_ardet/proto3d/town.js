@@ -308,19 +308,34 @@ export function buildGates(m) {
 // жижа дышит: пузырь раз в пять секунд — вздувается, лопается; место всякий раз чуть другое
 // (жижа — овал вокруг столба; пузырь встаёт перед столбом, со стороны идущего с юга)
 export function fountainBubble(tk) { const t = Math.max(0, tk), b = t % 300; if (b >= 40) return null; const n = Math.floor(t / 300), k = b / 40; return { x: -5 + (n % 6) * 2, z: -16 + 5.5 + ((n * 7) % 5 - 2) * 0.9, y: 2.06 + k * 0.5, r: k > 0.6 ? 0.75 : 0.5, pop: k >= 0.8 }; }
+const segNear = (ax, az, bx, bz, px, pz) => { const vx = bx - ax, vz = bz - az, L = vx * vx + vz * vz || 1, k = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / L)); return Math.hypot(ax + vx * k - px, az + vz * k - pz); };   // от точки до отрезка
 export function liveFountain(m, tk, E = {}) { const b = fountainBubble(tk); if (b) ball(m, b.x, b.y, b.z, b.r, T(b.pop ? 0.24 : 0.5, { id: m.id() }), 6); fountainCoins(m, E); }
 // брошенные монеты (дело «МОНЕТА», deeds.js): «звякает о сухое дно и ложится к остальным. Монет много, все лежат лицом
 // вверх». Лежат все брошенные (до сорока — у сухого края, где лежат прежние); последняя летит от руки, крутится на ребре
 // и ложится (deedfx.js coinAt — в такт со звоном, undersound.js coin)
+// места брошенных монет — не на лежащих (14 монет рисунка и прежние брошенные: ближе 1,2 — проба дальше)
+let COIN_SPOTS = null;
+export function fountainCoinSpots() {
+  if (COIN_SPOTS) return COIN_SPOTS;
+  const fixed = Array.from({ length: 14 }, (_, k) => { const a = hh(k, 5, 5) * TAU, r = 13 + hh(k, 6, 5) * 3; return [Math.sin(a) * r, Math.cos(a) * r - 16]; });
+  const out = [];
+  for (let i = 0; i < COINS_SHOWN; i++) {
+    let s = null;
+    for (let salt = 0; salt < 80 && !s; salt++) { const c = coinSpot(i, salt); if ([...fixed, ...out].every(([x, z]) => Math.hypot(c[0] - x, c[1] - z) >= 1.2)) s = c; }
+    out.push(s || coinSpot(i, 0));
+  }
+  return (COIN_SPOTS = out);
+}
 function fountainCoins(m, E) {
   const n = Math.min(E.done || 0, COINS_SHOWN); if (!n) return;
-  const ink = T(0.7, { id: m.id() }), c = coinAt(E.deed), busy = c && E.deed < COIN.FALL + COIN.SPIN;
+  const ink = T(0.7, { id: m.id() }), c = coinAt(E.deed), busy = c && E.deed < COIN.FALL + COIN.SPIN, spots = fountainCoinSpots();
   for (let i = 0; i < n; i++) {
-    const [x, z, rot] = coinSpot(i);
+    const [x, z, rot] = spots[i];
     if (i === n - 1 && busy) {
-      if (c.fly) {                                                                 // летит: от бросившего, дугой, ребром вперёд
-        const dx = (E.x ?? x) - x, dz = (E.z ?? z) - z, d = Math.hypot(dx, dz) || 1, f = Math.min(d, 12), u = c.u;
-        m.push().move(x + dx / d * f * (1 - u), 2.1 + 5 * (1 - u) + Math.sin(Math.PI * u) * 3, z + dz / d * f * (1 - u)).rotY(c.spin).rotZ(c.tilt);
+      if (c.fly) {                                                                 // летит: с края чаши со стороны бросившего, дугой; через ангела — выше него
+        const ax = E.x ?? x, az = E.z ?? z + 30, da = Math.hypot(ax, az + 16) || 1, sx = ax / da * 20.5, sz = -16 + (az + 16) / da * 20.5, u = c.u;
+        const ex = sx + (x - sx) * u, ez = sz + (z - sz) * u, over = segNear(sx, sz, x, z, 0, -16) < 5.5, top = over ? 33 : 9;
+        m.push().move(ex, 7 + (2.1 - 7) * u + Math.sin(Math.PI * u) * (top - 5), ez).rotY(c.spin).rotZ(c.tilt);
       } else m.push().move(x, 2.02 + 0.4 * Math.sin(c.tilt), z).rotY(rot + c.spin).rotZ(c.tilt);   // на ребре: крутится, ложится
       m.box(-0.4, -0.05, -0.4, 0.4, 0.05, 0.4, ink); m.pop();
     } else { m.push().move(x, 2.02, z).rotY(rot); m.box(-0.4, 0, -0.4, 0.4, 0.1, 0.4, ink); m.pop(); }
