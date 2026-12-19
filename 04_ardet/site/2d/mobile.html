@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 985 829. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 985 829. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 986 480. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 986 480. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -919,7 +919,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='45d28ce · 2026-12-19';console.log('[оттиск]', '45d28ce · 2026-12-19');
+<script>window.ARDET_BUILD='c6b942a · 2026-12-19';console.log('[оттиск]', 'c6b942a · 2026-12-19');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_MOBILE=1;window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -1696,7 +1696,7 @@ System.register("core/time", [], function (exports_4, context_4) {
 });
 System.register("world/sky", [], function (exports_5, context_5) {
     "use strict";
-    var DAY_LEN, DAY, DUSK, NIGHT, START, PINNED, worldClock, smooth, MOON, phaseAt, dayIndex;
+    var DAY_LEN, DAY, DUSK, NIGHT, START, PINNED, worldClock, smooth, MOON, PRINT, printPhase, phaseAt, dayIndex;
     var __moduleName = context_5 && context_5.id;
     function setWorldClock(v) { if (!PINNED && Number.isFinite(v) && v >= 0)
         START = v; }
@@ -1776,7 +1776,11 @@ System.register("world/sky", [], function (exports_5, context_5) {
             exports_5("worldClock", worldClock = step => step / DAY_LEN + START);
             smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
             MOON = Math.SQRT1_2; // тень от луны на 45°: на земле — длиной в вещь (по глубине экран вдвое)
-            exports_5("phaseAt", phaseAt = step => ((step / DAY_LEN) + START) % 1);
+            // час на оттиске: лист рисунков игры в объёме печатает постройки на заданный час, а их живое — тем же шагом,
+            // что при сборке листа (окно зажглось, флюгер не сдвинулся). Ставится на время печати и снимается; null — час по шагу
+            PRINT = null;
+            exports_5("printPhase", printPhase = p => { PRINT = Number.isFinite(p) ? ((p % 1) + 1) % 1 : null; });
+            exports_5("phaseAt", phaseAt = step => (PRINT !== null ? PRINT : ((step / DAY_LEN) + START) % 1));
             exports_5("dayIndex", dayIndex = step => Math.floor(step / DAY_LEN + START)); // номер суток (жребий событий — раз в сутки)
         }
     };
@@ -13365,8 +13369,10 @@ System.register("sprites/arch/lightgarden", ["world/hang", "sprites/arch/kit", "
         const h = hang_js_3.hang(`guild:${X0}:${Y0}`, X0 + 44.5, Y0 + 45, 3, { sail: 0.04, damp: 0.993, gy: Y0 + 76, r: 3 });
         const o = Math.max(-1, Math.min(1, Math.round(hang_js_3.tipOf(h).x - (X0 + 44.5))));
         R(c, A, X0 + 44, Y0 + 45, 1, 2);
+        // светлая кромка — киноварь пополам с костью: при 0,3 кости розовое выходило насыщенным и для объёма
+        // читалось свечой (render.js spriteTone) — ложное тепло; пополам — свет на краске, не огонь
         R(c, VRED, X0 + 43 + o, Y0 + 47, 4, 4);
-        R(c, mix9(K, B, 0.3), X0 + 43 + o, Y0 + 47, 4, 1);
+        R(c, mix9(K, B, 0.5), X0 + 43 + o, Y0 + 47, 4, 1);
         R(c, B, X0 + 43 + o, Y0 + 49, 1, 1);
         R(c, B, X0 + 44 + o, Y0 + 48, 2, 1);
         R(c, B, X0 + 46 + o, Y0 + 49, 1, 1); // знак цеха — стропило
