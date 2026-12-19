@@ -26,7 +26,10 @@ let day = 1;
 export const saveTalk = () => { talkMem.names = saveNames(); try { localStorage.setItem(KEY, JSON.stringify(talkMem)); } catch (e) { /* не помнится */ } };
 
 // есть ли у места разговор
-export const hasTalk = loc => !!(loc && Array.isArray(loc.talkLines) && loc.talkLines.length);
+// Лунный молчит (решено автором 22.11: STYLE §10 п.11, TROUPE §5 п.3 «не пишет и не говорит») — разговора с ним нет;
+// его строки у прежней игры ждут переноса в ремарку и карточку whois (решение автора)
+const SILENT = new Set(['nocturnal']);
+export const hasTalk = loc => !!(loc && !SILENT.has(loc.npc) && Array.isArray(loc.talkLines) && loc.talkLines.length);
 // реплики этого разговора и какой это набор: первый; дочитан первый — второй; дочитан и второй — дальше только его первая
 // реплика («Опять ты. / Зато целый.»), как молчит маячник: «Одну. Больше не держу» на повторе звучала бы сбоем.
 // Знакомство — по withIntro. lines — подмена (нилометр мерит своё, Дежурный — своё)

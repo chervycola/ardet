@@ -69,6 +69,8 @@ const DISC = await import('../src/world/disc.js');            // кольца д
 const TALK3 = await import('../proto3d/talk.js');             // разговоры в объёме
 const NAMES = await import('../src/world/names.js');          // имена по знакомству
 const DEEDS = await import('../proto3d/deeds.js');            // дела у мест: сцена канона, отклик вещи без слов
+const PLOT_LAYER_SIGNS = () => { const P = PLOT_MOD; return P.PLOT_SIGNS || P.PLOT_LAYER || P.default || []; };
+const PLOT_MOD = await import('../src/content/plot_layer.js');   // таблички слоя: фасад тумбы
 const PROTO = await import('../src/ui/protocol.js');          // выбор набора реплик, общий у двух игр
 const STREET = await import('../src/world/street.js');        // таблички улицы игры: у них постоянный ключ
 
@@ -1272,7 +1274,7 @@ test('вещи дома — вещи игры: имена и слова осмо
   ok(n > 30, 'царапин надписи на двери: ждали ≥30, вышло ' + n);
   // ботинки — пока не обулся; печать — на карточке осмотра, киноварью; дело двери — клавишей и кнопкой
   ok(homeLive({ door: 0, slit: 0, boots: true, dist: 5 }).count > shut.count + 60, 'ботинок у порога нет');
-  ok(/id="p3lookStamp"/.test(pg) && /--cinnabar: #C23B2B/.test(pg) && /st\.textContent = o\.stamp \|\| ''; st\.hidden = !o\.stamp;/.test(mn) && /function openLook\(\) \{\n  if \(!S\.focus \|\| !\(S\.focus\.look \|\| S\.focus\.stamp\)\) return;/.test(mn) && /openText\(rt \? \{ \.\.\.f, name: f\.name, look: rt \} : f\);/.test(mn), 'печати двери нет на карточке');
+  ok(/id="p3lookStamp"/.test(pg) && /--cinnabar: #C23B2B/.test(pg) && /st\.textContent = o\.stamp \|\| ''; st\.hidden = !o\.stamp;/.test(mn) && /function openLook\(\) \{\n  if \(!S\.focus \|\| !\(S\.focus\.look \|\| S\.focus\.stamp\)\) return;/.test(mn) && /openText\(rt \? \{ \.\.\.f, name: f\.name, look: rt \} : f, !rt\);/.test(mn), 'печати двери нет на карточке');
   ok(/id="p3bUse"/.test(pg) && /const f = S\.focus, u = f && f\.use;\n(\s*if \(f && f\.id && u\) \{ noteUse\(f\.id\); saveRelook3\(\); \}[^\n]*\n)?\s*if \(u === 'door'\) \{ HST\.want = HST\.door > 0\.5 \? 0 : 1;/.test(mn) && /e\.code === 'KeyF'\) ACT\.use\(\)/.test(mn), 'двери нет дела');
   ok(/on: \(\) => HST\.door < 0\.6, door: true \}\);/.test(mn) && /if \(b\.door && x > b\.x0 && x < b\.x1 && y > b\.y0 && y < b\.y1\) \{ HST\.want = 1; return true; \}/.test(mn), 'дверь заперта');
   ok(/if \(was && !HST\.inside && hz > 0\) \{ HST\.boots = false; HST\.shod = true; \}/.test(mn), 'вышел — и не обулся');
@@ -1870,7 +1872,7 @@ test('дно в листе: подвал завода — «↓ в подвал�
   ok(/U4_STATE\.open = UND\.door > 0\.9;/.test(mn), 'проём пускает раньше, чем отошло полотно');
   ok(/get: \(\) => \(UND && !pocket\.signed \? \(UND\.inCut \? 'sign' : null\)/.test(mn) && /const ic = offInCut\(X, Z\); if \(ic !== UND\.inCut\) \{ UND\.inCut = ic; if \(S\.focus && S\.focus\.id === 'u_cut_shelter'\) dropFocus\(\); \}/.test(mn), 'расписаться можно издали — не у столика');
   ok(/else if \(u === 'sign'\) signJournal\(\);/.test(mn) && /pocket\.signed = true; savePocket\(\); U4_STATE\.signed = true;/.test(mn) && /papers\.unshift\(\{ name: '', look: U4_TEXT\.drill \}\);/.test(mn), 'подпись не держится или бумажки нет');
-  ok(/function paperAfter\(o\) \{ if \(papersHeld\(\)\) papers\.push\(o\); else openText\(o\); \}/.test(mn) && /if \(papers\.length\) \{ if \(!UND\) papers\.length = 0; else if \(!papersHeld\(\)\) openText\(papers\.shift\(\)\); \}/.test(mn), 'бумажка не встаёт следом, чем бы ни закрыли журнал (или пропадает, пока собирается кадр)');
+  ok(/function paperAfter\(o\) \{ if \(papersHeld\(\)\) papers\.push\(o\); else openText\(o\); \}/.test(mn) && /if \(!keep && papers\.length\) \{ if \(!UND\) papers\.length = 0; else if \(!papersHeld\(\)\) openText\(papers\.shift\(\)\); \}/.test(mn), 'бумажка не встаёт следом, чем бы ни закрыли журнал (или пропадает, пока собирается кадр)');
   ok(/const papersHeld = \(\) => S\.lookOpen \|\| \(UND && \(UND\.frost \|\| UND\.t < \(UND\.whisperUntil \|\| 0\)\)\);/.test(mn) && /if \(papers\.length && !papersHeld\(\)\) openText\(papers\.shift\(\)\);/.test(mn) && /UND\.whisperUntil = UND\.t \+ 1; closeLook\(\); dropFocus\(\); whisper\(upperAnswer\(T\), true\);/.test(mn), 'бумажка из очереди закрывает шёпот или иней (строка пишется невидимо)');
   ok(/if \(papers\.length\) \{ if \(S\.lookOpen && lookLine < lookLines\.length - 1\) advanceLook\(\); else openText\(papers\.shift\(\)\); return; \}/.test(mn), 'уходя наверх с открытым журналом, бумажку «Учения прошли успешно…» теряют навсегда');
   ok(/if \(UND\.P\.floor\(S\.x \+ \(x - S\.x\) \* f - CX, \(S\.y \+ \(y - S\.y\) \* f - CY\) \* ZS\) === null\) return false;/.test(mn), 'длинный шаг (низкая частота кадров) перепрыгивает закрытую гермодверь');
@@ -2672,7 +2674,7 @@ test('разговоры в объёме: проводка — дело «гов
   ok(/T\.loc && T\.loc\.id === 'tent' \? talkOf\(loc\('elder_home'\)\) : \{\}/.test(mn), 'у палатки нет разговора со Старцем (его фигура внутри формы)');
   ok(/else if \(u === 'talk'\) \{ if \(f\.loc\) talkOpen\(f\.loc\); else dutyTalkOpen\(\); \}/.test(mn), 'дело не открывает разговор');
   // имена по знакомству: W — пустая строка до «W.»; фигуры имён не носят (слово автора 11.12)
-  ok(/get name\(\) \{ return nameOf\(jh\); \}/.test(mn) && !/name: 'W'/.test(mn), 'W назван до знакомства');
+  ok(/id: 'jester_home', X: live\.w\[0\], Y: live\.w\[1\] \+ 30, Z: live\.w\[2\], name: '',/.test(mn) && !/name: 'W'/.test(mn) && !/get name\(\) \{ return nameOf\(l\); \}, get look\(\)/.test(mn), 'W носит имя над собой (имён фигуры не носят, слово автора 11.12: имя — в шапке протокола)');
   ok(/name: F\.named \? T\.name : '', look: T\.look, \.\.\.talkOf\(l\)/.test(mn), 'фигуры носят имена');
   // реплика — целиком: не рвётся по пустым строкам, как осмотр
   ok(/\$\('p3lookText'\)\.textContent = line;/.test(mn) && /id="p3lookOpts"/.test(pg) && /#p3\.talking #p3lookText \{ white-space: pre-wrap; \}/.test(pg), 'реплика рвётся по абзацам или нет кнопок');
@@ -2686,7 +2688,7 @@ test('разговоры в объёме: проводка — дело «гов
   // осмотр фигуры с разговором переходит в разговор (слово автора: «осматривается, но не открывается окно диалога после»)
   ok(/lookTalk = f\.talk \|\| \(f\.loc && f\.use === 'talk' \? f\.loc : null\);/.test(mn) && /const lt = lookTalk; closeLook\(\); if \(lt\) talkOpen\(lt\);/.test(mn), 'после осмотра разговор не открывается');
   // бревно у костра: «СЕСТЬ» — сидят лицом к огню, шагнул — встал
-  ok(/use: 'sit', useLabel: '⌂ сесть'/.test(mn) && /else if \(u === 'sit' && f\.seat\) sitDown\(f\.seat\);/.test(mn) && /S\.seated = true;/.test(mn), 'на бревно не сесть');
+  ok(/get use\(\) \{ return Math\.hypot\(S\.x - this\.seat\.x, \(S\.y - this\.seat\.y\) \* ZS\) < SIT_REACH \? 'sit' : null; \}, useLabel: '⌂ сесть'/.test(mn) && /const SIT_REACH = 60;/.test(mn) && /else if \(u === 'sit' && f\.seat\) sitDown\(f\.seat\);/.test(mn) && /S\.seated = true;/.test(mn), 'на бревно не сесть');
   // Лунный на своей равнине — фигурой, не домом
   ok(!/\['nocturnal_home', buildNocturnal/.test(read('../proto3d/field2.js')), 'вместо Лунного снова дом');
 });
@@ -2759,6 +2761,36 @@ test('дела у мест: сцена канона дословно, своё �
   const mn = read('../proto3d/main.js'), us = read('../proto3d/undersound.js');
   ok(/else if \(u === 'scene'\) doDeed\(f\);/.test(mn) && /T\.deed = d\.key; T\.use = 'scene';/.test(mn) && /lookTalk = f\.talk \|\|/.test(mn), 'дело не проведено');
   for (const fn of ['plop', 'coin', 'pips', 'croak', 'thud', 'strain', 'switchClick', 'dice', 'knocks']) ok(new RegExp('export function ' + fn + '\\(').test(us), 'звука ' + fn + ' нет');
+});
+
+test('разбор ревью разговоров и тумбы: модули разбираются; зажатая клавиша; уйти с любой реплики; очередь бумажек; Лунный молчит; полоса в безветрие', () => {
+  // все модули объёма разбираются без ошибки: сборка через tsc проглатывает синтаксическую ошибку молча
+  // (лишний else у тени цветка жил так неделю — тень гасла и под землёй)
+  const cp = createRequire(import.meta.url)('node:child_process'), fs = createRequire(import.meta.url)('node:fs');
+  const dir = new URL('../proto3d/', import.meta.url);
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js'))) { const r = cp.spawnSync(process.execPath, ['--experimental-default-type=module', '--check', new URL(f, dir).pathname], { encoding: 'utf8' }); ok(r.status === 0, f + ' не разбирается: ' + (r.stderr || '').split('\n').slice(0, 4).join(' ')); }
+  const mn = read('../proto3d/main.js'), sh = read('../proto3d/shell.js');
+  ok(/if \(!UND && pocket\.shadow && W\.skyAt\(S\.phase\)\.sun\)/.test(mn), 'тень цветка гаснет и под землёй');
+  ok(/if \(e\.repeat && \/\^\(KeyE\|KeyF\|KeyQ\|Enter\)\$\/\.test\(e\.code\)\) return;/.test(mn), 'зажатая E листает разговор');
+  // в разговоре стоят — до сидения и изнанки: ход не поднимает сидящего посреди разговора
+  ok(mn.indexOf('if (talk) { f = 0; s = 0; }') > 0 && mn.indexOf('if (talk) { f = 0; s = 0; }') < mn.indexOf("if (UND) { const moved = Math.hypot(f, s)") && mn.split('if (talk) { f = 0; s = 0; }').length === 2, 'ход в разговоре читают раньше, чем его гасят');
+  // уйти — с любой реплики (на телефоне нет Esc); очередь бумажек разговор не ест
+  ok(/if \(!last\) \{ const lv = document\.createElement\('button'\);[^\n]*talkLeave\(\)/.test(mn), 'уйти можно только с последней реплики');
+  ok(/if \(S\.lookOpen\) closeLook\(true\);/.test(mn) && /function closeLook\(keep = false\)/.test(mn), 'разговор съедает бумажку из очереди');
+  // канцелярии: ключ look: — только у лица вещи; правка в разговоре перерисовывает реплику
+  ok(/pp\.kind === 'look' && pp\.loc \? lookKey/.test(sh) && /refresh: \(\) => \{ if \(talk\) \{ drawTalk\(\); return; \}/.test(mn), 'реплика уходит в канцелярию ключом осмотра');
+  // Лунный молчит (решено автором 22.11, STYLE §10 п.11): разговора с ним в объёме нет; его строки у прежней игры
+  // ждут переноса — отдельная работа по слову автора. «Сосед» у Sol — только с согласия автора (реплика закреплена 10.11)
+  ok(!TALK3.hasTalk({ npc: 'nocturnal', talkLines: ['…'] }) && TALK3.hasTalk({ npc: 'sol', talkLines: ['…'] }), 'Лунный говорит');
+  // тумба: в безветрие полоса висит и не шуршит; в ветер ходит
+  const swing = (wind) => { const m = new Mesh(), mem = {}; let rust = 0, xs = 0; for (let tk = 0; tk < 18000; tk += 20) { m.p.length = 0; m.n.length = 0; m.a.length = 0; RT.liveTumba(m, tk, { wind, x: 0, z: 40, sfx: { paper: () => rust++, bell: () => {} } }, () => 0, mem); let r = 0; for (let k = 0; k < m.p.length; k += 3) r = Math.max(r, Math.hypot(m.p[k], m.p[k + 2])); xs = Math.max(xs, r); } return { rust, out: xs - RT.TUMBA.R }; };
+  const calm = swing(0), windy = swing(0.6);
+  ok(calm.rust === 0 && calm.out < 1.2, 'в безветрие полоса ходит или шуршит: ' + JSON.stringify(calm)); ok(windy.out > calm.out + 2, 'в ветер полоса не ходит: ' + JSON.stringify(windy));
+  // свежая афиша на барабане и фасад таблички — один проект строки: правка автора одного места не должна разойтись с другим
+  { const fac = (PLOT_LAYER_SIGNS().find(x => x.name === 'афишная тумба') || {}).facade || '';
+    ok(fac.includes(['ТРАГЕДИЯ', ...RT.POSTER_ACTS].join('. ')), 'набор тумбы разошёлся с фасадом таблички: «' + fac.slice(0, 120) + '»'); }
+  // строки старого набора не тонут в своей бумаге: хорда короче 0,06
+  ok(/mat, Math\.max\(3, Math\.ceil\(w \/ 0\.06\)\)\);/.test(read('../proto3d/ringthings.js')) && /\[\[0, 0, 13\]\], \[-14, 14, -14, 14\]/.test(read('../proto3d/ringthings.js')), 'строки тонут или упор тумбы ближе ближней плоскости');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

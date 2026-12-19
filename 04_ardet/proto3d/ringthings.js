@@ -416,6 +416,8 @@ const AF = {
   '·': ['.', '.', 'X', '.', '.'], ' ': ['..', '..', '..', '..', '..'],
 };
 const AF_LOW = new Set(['Д', 'Ц']);
+// свежая афиша — тот же проект строки, что фасад таблички (content/plot_layer.js, на правку автору). Набор из строки
+// не выводится: у шрифта тумбы нет половины букв (Б, Ж, З…), — правят оба места; тест сверяет их, чтобы не разошлись
 export const POSTER_ACTS = ['I · ВСТУПЛЕНИЕ', 'II · ПОДЪЁМ', 'III · КУЛЬМИНАЦИЯ', 'IV · ПОВОРОТ', 'V · КАТАСТРОФА'];
 // точка на барабане: угол a (0 — +z, к дороге; π/2 — +x, к городку), высота y, радиус r
 const onDrum = (r, a, y) => [r * Math.sin(a), y, r * Math.cos(a)];
@@ -445,7 +447,7 @@ function sheet(m, r, a0, a1, y0, y1, mat, n = 10) {
 function printBars(m, r, a0, a1, y0, y1, step, s, mat) {
   for (let y = y1 - step, k = 0; y > y0; y -= step, k++) {
     const w = (a1 - a0) * (0.45 + hh(k, s, 7) * 0.5), c = (a0 + a1) / 2 + (hh(k, s, 9) - 0.5) * ((a1 - a0) - w) * 0.8;
-    sheet(m, r, c - w / 2, c + w / 2, () => y, () => y + step * 0.38, mat, 3);
+    sheet(m, r, c - w / 2, c + w / 2, () => y, () => y + step * 0.38, mat, Math.max(3, Math.ceil(w / 0.06)));   // хорда короче 0,06 — прогиб меньше сотой, полоса не уходит под свою бумагу
   }
 }
 export function buildTumba(m, g, o = {}) {
@@ -521,9 +523,9 @@ export function liveTumba(m, tk, E, g, mem) {
   const { R, HALF, RP } = TUMBA, A0 = Number.isFinite(E.face) ? E.face : TUMBA.A0, y0 = g(0, 0);
   const dt = mem.tk === undefined ? 0 : Math.max(0, Math.min(0.5, (tk - mem.tk) / 60)); mem.tk = tk;
   // полоса: подвешена верхом на барабане, низ отходит от бумаги по ветру; ветер и порыв — как у деревьев
-  const a = A0 + HALF / RP + 1.55 + 4 * 0.13, top = 33 - hh(4, 1, 51) * 3, len = 11;
-  const gust = Math.max(0, Math.sin(tk * 0.021 + 1.7) * Math.sin(tk * 0.0067 + 0.4));
-  const lift = Math.min(1.2, 0.12 + (E.wind || 0) * 0.7 + gust * 0.8);
+  const a = A0 + HALF / RP + 1.55 + 4 * 0.13 + 0.055, top = 33 - hh(4, 1, 51) * 3, len = 11;   // середина своего места (полоса 0,11 шириной)
+  const wind = E.wind || 0, gust = Math.max(0, Math.sin(tk * 0.021 + 1.7) * Math.sin(tk * 0.0067 + 0.4)) * Math.min(1, wind / 0.3);   // порыв — сколько есть ветра: в безветрие полоса висит
+  const lift = Math.min(1.2, 0.04 + wind * 0.7 + gust * 0.8);
   const sw = lift * (0.85 + 0.15 * Math.sin(tk * 0.11));
   const paper = T(0.47, { id: m.id() }), n = 4, w = 0.055;
   m.push().move(0, y0, 0);
@@ -537,7 +539,7 @@ export function liveTumba(m, tk, E, g, mem) {
   }
   m.pop();
   if (E.sfx && Math.hypot(E.x, E.z) < 60) {                                       // шорох: когда порыв поднимает полосу
-    if (gust > 0.55 && !mem.rustled) { mem.rustled = true; E.sfx.paper(); } else if (gust < 0.3) mem.rustled = false;
+    if (gust > 0.55 && wind > 0.15 && !mem.rustled) { mem.rustled = true; E.sfx.paper(); } else if (gust < 0.3) mem.rustled = false;
   }
   const r = tumbaStep(mem.st || { away: true }, E, dt, ringMem.bells);
   mem.st = r.st;
@@ -580,5 +582,6 @@ export const RING_BUILDS = [
 
   // Афишная тумба: мера 1, тумба в 50 точек (3.5 метра). Упор — по цоколю; поляна маленькая,
   // вокруг тумбы прятать нечего. Живое — полоса на ветру и звонок (liveTumba)
-  ['steamshadows:west:афишная тумба:1899', buildTumba, 1, [0, 0], [[0, 0, 10.6]], [-12, 12, -12, 12], { view: [74, 7], live: liveTumba }],
+  // упор — шире цоколя: глаз стоит в упоре, а ближняя плоскость кадра — 2 точки; у 10,6 барабан резался щелью
+  ['steamshadows:west:афишная тумба:1899', buildTumba, 1, [0, 0], [[0, 0, 13]], [-14, 14, -14, 14], { view: [74, 7], live: liveTumba }],
 ];

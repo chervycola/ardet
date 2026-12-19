@@ -112,6 +112,7 @@ const saveRelook3 = () => { try { localStorage.setItem(RELOOK_KEY, JSON.stringif
 const formBack = new Map();
 // у места есть разговор (content/dialogues.js) — его цель несёт место и дело «говорить» (то же слово, что у Дежурного, under7.js)
 const talkOf = l => (TALK.hasTalk(l) ? { loc: l, talk: l, use: 'talk', useLabel: 'говорить' } : {});
+const SIT_REACH = 60;                                    // сесть на бревно — с руки (у прежней игры F достаёт на 60 точек)
 // дела у мест (deeds.js): когда сделано — по месту; живое формы и фигуры отвечают по секундам с дела.
 // ?deed=id:сек — дело «было» столько секунд назад (снимки с остановленным временем)
 const deedT = new Map(), DEED_Q = (Q.get('deed') || '').split(':');
@@ -418,7 +419,7 @@ async function loadScene(key, first = false) {
       // экскурсия окончена». Сел — глаз ниже, лицом к огню; шагнул — встал (как с края кровати)
       const sx = lg.x + 15, sy = lg.y + lg.h - 2, sp = at(sx, sy);
       for (let i = targets.length - 1; i >= 0; i--) if (targets[i].id === 'firelog') targets.splice(i, 1);   // общая цель места — без дела; её место занимает эта
-      if (lg.look) targets.push({ id: 'firelog', X: sp[0], Y: sp[1] + 10, Z: sp[2], name: lg.name, look: lg.look, use: 'sit', useLabel: '⌂ сесть',
+      if (lg.look) targets.push({ id: 'firelog', X: sp[0], Y: sp[1] + 10, Z: sp[2], name: lg.name, look: lg.look, get use() { return Math.hypot(S.x - this.seat.x, (S.y - this.seat.y) * ZS) < SIT_REACH ? 'sit' : null; }, useLabel: '⌂ сесть',
         seat: { x: sx, y: sy, yaw: Math.atan2(-(fcx - sx), (fcy - sy) * ZS) }, r: 30 }); }
   }
   const jh = loc('jester_home'), jc = byId('jester_home');
@@ -430,7 +431,7 @@ async function loadScene(key, first = false) {
     if (jc) hidden.add(jc);
     blockers.push({ x: jh.x + 12, y: jh.y + 46, r: 7 });
     // имя — по знакомству: пока не представился («W.»), строка пустая; дело — говорить (протокол беседы)
-    targets.push({ id: 'jester_home', X: live.w[0], Y: live.w[1] + 30, Z: live.w[2], get name() { return nameOf(jh); }, look: jh.look, ...talkOf(jh), r: 34 });
+    targets.push({ id: 'jester_home', X: live.w[0], Y: live.w[1] + 30, Z: live.w[2], name: '', look: jh.look, ...talkOf(jh), r: 34 });   // имён фигуры не носят (слово автора 11.12): имя W — в шапке протокола
   }
   // у каждой вещи в объёме — своя привязка (tf): где стоит ось, во сколько раз крупнее рисунка, как повёрнута;
   // по ней ставятся её свет и взгляд на неё
@@ -545,7 +546,7 @@ async function loadScene(key, first = false) {
       hidden.add(c); blockers.push({ x: l.x + 12, y: l.y + 46, r: 7 });
       if (l.id === whoId) who = [p[0], p[2]];
       // слова осмотра у огня зависят от знакомства (W или «он»): берутся живыми, а не снимком при сборке
-      if (T.look) targets.push({ id: T.id || null, X: p[0], Y: p[1] + 30, Z: p[2], get name() { return nameOf(l); }, get look() { return l.look || T.look; }, ...talkOf(l), r: 34 });
+      if (T.look) targets.push({ id: T.id || null, X: p[0], Y: p[1] + 30, Z: p[2], name: '', get look() { return l.look || T.look; }, ...talkOf(l), r: 34 });
       figs.push({ p: fp, yaw: 0, l, build: (m, tk) => buildSmallFire(m, tk) });
       blockers.push({ x: l.x - 16, y: l.y + 46, r: 7 });
       lights.push(fl);
@@ -1412,13 +1413,13 @@ function step(dt) {
     S.yaw += ax; S.pitch = clamp(S.pitch - ay, -1.2, 1.2); lookPend.x -= ax; lookPend.y -= ay; if (Math.abs(lookPend.x) + Math.abs(lookPend.y) < 2e-4) { lookPend.x = 0; lookPend.y = 0; } }
   if (stick.on) { const l = Math.hypot(stick.dx, stick.dy), g = l < 0.12 ? 0 : Math.pow((l - 0.12) / 0.88, 1.5) / l;   // у середины — мягче: мёртвая зона и кривая
     f += -stick.dy * g; s += stick.dx * g; }
+  if (talk) { f = 0; s = 0; }                             // говорят стоя (как в прежней игре): уйти — «Уйти» или Esc; ход не поднимает сидящего и внизу не считается
   if (UND) { const moved = Math.hypot(f, s) > 0.01 || Math.hypot(S.vx, S.vz) > 3; if (UND.ride) { f = 0; s = 0; } underStep(dt, moved); if (!UND) return; }
   else { pithosStep(dt, Math.hypot(f, s) > 0.01 || Math.hypot(S.vx, S.vz) > 3);
     if (S.lying) { if (Math.hypot(f, s) > 0.01 && !lid.under) { S.lying = null; dropFocus(); } else { S.lying.t = Math.min(1, S.lying.t + dt / 1.2); const k = S.lying.t * S.lying.t * (3 - 2 * S.lying.t); S.x = S.lying.x + (S.lying.tx - S.lying.x) * k; S.y = S.lying.y + (S.lying.ty - S.lying.y) * k; f = 0; s = 0; S.vx = 0; S.vz = 0; } } }
-  else if (pocket.shadow && W.skyAt(S.phase).sun) { pocket.shadow = false; savePocket(); }   // тень цветка держится до первого дневного света (канон)
+  if (!UND && pocket.shadow && W.skyAt(S.phase).sun) { pocket.shadow = false; savePocket(); }   // тень цветка держится до первого дневного света (канон): наверху, днём
   // сидит на краю кровати, пока не шагнул: шагнул — встал. В первое пробуждение — не раньше, чем веки открылись совсем
   if (S.seated) { if (Math.hypot(f, s) > 0.01 && (!S.wake || !S.wake.first || S.wake.t / S.wake.len > 0.87)) { S.seated = false; wakeSkip(); } else { f = 0; s = 0; } }
-  if (talk) { f = 0; s = 0; }                             // говорят стоя (как в прежней игре): ходить — уйти из разговора Esc
   const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
   const areaNow = UND ? UND.P.area(S.x - CX, (S.y - CY) * ZS) : null, abyssNow = !!(UND && UND.P.heart && UND.P.heart(areaNow));
   const top = ((keys.has('ShiftLeft') || keys.has('ShiftRight')) ? RUN : WALK) * (UND && UND.P.pace ? UND.P.pace(areaNow) : 1);
@@ -1520,13 +1521,15 @@ function openLook() {
   // повторный осмотр (world/relook.js): второй и дальше — одна подробность по обстановке; видано всё — снова первый текст
   let rt = null;
   if (f.id && !f.room) { noteLook(f.id); rt = relookText(f.id, lookTags3()); saveRelook3(); }
-  openText(rt ? { ...f, name: f.name, look: rt } : f);
+  openText(rt ? { ...f, name: f.name, look: rt } : f, !rt);
   lookTalk = f.talk || (f.loc && f.use === 'talk' ? f.loc : null);
 }
 // бумага: слова вещи или сцены ({ name, look, stamp }); абзацы — по одному, дальше — нажатием
-function openText(o) {
+let lookShown = null;                                    // что на бумаге: имя, слова и лицо ли это вещи (его правит канцелярия по ключу look:)
+function openText(o, front = false) {
   lookTalk = null;
   const raw = String(o.look || '').replace(/<[^>]+>/g, '');
+  lookShown = { name: o.name || '', look: raw, front };
   lookLines = raw.split('\n\n').filter(s => s.trim());
   if (!lookLines.length) lookLines = [raw];
   lookLine = 0;
@@ -1555,7 +1558,7 @@ function talkOpen(loc, opts = {}) {
   if (!loc || S.wake || S.busy || seam) return;
   const { lines, set } = TALK.talkPick(loc, opts.lines || (loc.id === 'folk_nilometer' ? nileTalk() : null));
   if (!lines.length) return;
-  if (S.lookOpen) closeLook();
+  if (S.lookOpen) closeLook(true);                         // очередь бумажек не трогаем: встанут, когда уйдёшь из разговора
   talk = { loc, lines, set, i: 0, name: opts.name };
   TALK.talkStart(loc);
   $('p3look').hidden = false; S.lookOpen = true; $('p3').classList.add('looking', 'talking');
@@ -1574,6 +1577,8 @@ function drawTalk() {
   const op = $('p3lookOpts'); op.textContent = ''; op.hidden = false;
   const b = document.createElement('button'); b.type = 'button'; b.className = 'p3opt'; b.textContent = last ? TALK.LEAVE : TALK.NEXT;
   b.addEventListener('click', e => { e.stopPropagation(); talkNext(); }); op.append(b);
+  // уйти можно с любой реплики (на телефоне нет Esc): разговор не дочитан — в следующий раз тот же
+  if (!last) { const lv = document.createElement('button'); lv.type = 'button'; lv.className = 'p3opt p3leave'; lv.textContent = TALK.LEAVE; lv.addEventListener('click', e => { e.stopPropagation(); talkLeave(); }); op.append(lv); }
   if (last) { const mg = document.createElement('div'); mg.className = 'p3marg';
     if (hasSignature()) { mg.textContent = TALK.MARGIN_SIGNED + ' '; mg.insertAdjacentHTML('beforeend', signatureSVG(22)); } else mg.textContent = TALK.MARGIN_NONE;
     op.append(mg); }
@@ -1629,10 +1634,10 @@ const nileTalk = () => { const T = RESIDENT_TEXT.folk_nilometer; return T && typ
 let papers = [];
 const papersHeld = () => S.lookOpen || (UND && (UND.frost || UND.t < (UND.whisperUntil || 0)));
 function paperAfter(o) { if (papersHeld()) papers.push(o); else openText(o); }
-function closeLook() {
+function closeLook(keep = false) {
   if (talk) { talkLeave(); return; }                       // бумагу разговора закрывают уходом: смена места, спуск, Esc
-  $('p3look').hidden = true; S.lookOpen = false; $('p3').classList.remove('looking'); lookLines = []; lookLine = 0; lookTalk = null;
-  if (papers.length) { if (!UND) papers.length = 0; else if (!papersHeld()) openText(papers.shift()); }
+  $('p3look').hidden = true; S.lookOpen = false; $('p3').classList.remove('looking'); lookLines = []; lookLine = 0; lookTalk = null; lookShown = null;
+  if (!keep && papers.length) { if (!UND) papers.length = 0; else if (!papersHeld()) openText(papers.shift()); }
 }
 
 let capTimer = 0;
@@ -1684,6 +1689,7 @@ function bindInput(canvas) {
   window.addEventListener('resize', resize);
   window.addEventListener('keydown', e => {
     if (S.held || S.busy) return;                           // заглавная (вход — её клавишами) или мир дособирается
+    if (e.repeat && /^(KeyE|KeyF|KeyQ|Enter)$/.test(e.code)) return;   // зажатая клавиша не листает разговор и не делает дело дважды (как у прежней игры)
     if (GAME && DEV && e.code === 'Digit0') { $('p3').classList.toggle('dbg'); return; }
     if (!dbgOn() && /^Digit[1-9]$/.test(e.code)) return;      // цифры — дела пробы: в игре молчат, пока её кнопки убраны
     if (e.code === 'Digit1') ACT.phase(); else if (e.code === 'Digit2') ACT.mode(); else if (e.code === 'Digit3') ACT.vol(); else if (e.code === 'Digit4') ACT.scene(); else if (e.code === 'Digit5') ACT.fine(); else if (e.code === 'Digit6') ACT.who(); else if (e.code === 'Digit8') ACT.tour(); else if (e.code === 'Digit7') ACT.gale();
@@ -1944,9 +1950,10 @@ function frameShot() {
 // что открыто на бумаге — как у игры (ui/ui.js onPaper): осмотр вещи
 function paperNow() {
   // разговор: на бумаге реплика, а не осмотр той вещи, на которую смотрят (как у прежней игры: kind 'dlg')
-  if (talk) return { kind: 'dlg', loc: { id: talk.loc.id || '', name: talk.name || talk.loc.talkName || talk.loc.name || '' }, title: talk.name || talk.loc.talkName || talk.loc.name || '', page: talk.i + 1, pages: talk.lines.length, text: String(talk.lines[talk.i] || '') };
-  if (!S.lookOpen || !S.focus) return null;
-  return { kind: 'look', loc: { id: S.focus.id || '', name: S.focus.name || '' }, title: S.focus.name || '', text: String(S.focus.look || '').replace(/<[^>]+>/g, '') };
+  if (talk) return { kind: 'dlg', loc: { id: talk.loc.id || '', name: talk.name || nameOf(talk.loc) || '' }, title: talk.name || nameOf(talk.loc) || '', page: talk.i + 1, pages: talk.lines.length, text: String(talk.lines[talk.i] || '') };
+  if (!S.lookOpen || !lookShown) return null;
+  // лицо вещи — с её ключом (правка встаёт в осмотр); изнанка, повторный осмотр, сцена дела, бумажка — без ключа: слова те, что на бумаге
+  return { kind: lookShown.front && S.focus ? 'look' : 'text', loc: { id: (S.focus && S.focus.id) || '', name: lookShown.name }, title: lookShown.name, text: lookShown.look };
 }
 // принятая правка текста осмотра встаёт в мир сразу: место мира, вещь дома — и то, что уже стоит в сцене
 function patchLook(id, text) {
@@ -1970,7 +1977,8 @@ const HOOKS = {
   under: () => !!UND,                                     // внизу эфира нет: новых треков не начинают (канон)
   phase: () => S.phase,                                   // час мира — записке и возвращению на то же место
   jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,
-  refresh: () => { if (S.lookOpen && S.focus) openLook(); },
+  // правка принята — бумага перерисовывается тем же: реплика разговора — репликой; лицо вещи — новыми словами, без нового счёта осмотра
+  refresh: () => { if (talk) { drawTalk(); return; } if (S.lookOpen && S.focus && lookShown && lookShown.front) { const lt = lookTalk; openText(S.focus, true); lookTalk = lt; } },
 };
 // игра: кнопки пробы убраны (⋯ или 0 — показать), подсказка короче
 function gameUi() {

@@ -91,7 +91,7 @@ export function initShell(h) {
       jump: to => (entered ? h.jump(to, false) : false),
       shot: h.shot,
       onPaper: h.paper,
-      keysOf: () => { const pp = h.paper(); const k = pp && pp.loc ? lookKey(pp.loc.id) : null; return k ? [k] : []; },
+      keysOf: () => { const pp = h.paper(); const k = pp && pp.kind === 'look' && pp.loc ? lookKey(pp.loc.id) : null; return k ? [k] : []; },   // реплика, изнанка, сцена — без ключа осмотра
       applyOne: (key, text) => { const m = /^look:(.+)$/.exec(String(key)); if (!m || !h.patch(m[1], text)) throw new Error('ключа нет'); },
       refresh: h.refresh,
       announce: msg => { const el = $('p3live'); if (el) el.textContent = msg; },

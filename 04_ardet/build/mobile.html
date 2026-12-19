@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 5 195 559. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 5 195 559. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 5 198 322. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 5 198 322. из них видимых: 378. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -197,7 +197,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='fa9b3b3 · 2026-12-19';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', 'fa9b3b3 · 2026-12-19');</script>
+<script>window.ARDET_BUILD='4b61d70 · 2026-12-19';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '4b61d70 · 2026-12-19');</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -71366,7 +71366,7 @@ System.register("proto3d/ringthings", ["proto3d/mesh"], function (exports_169, c
     function printBars(m, r, a0, a1, y0, y1, step, s, mat) {
         for (let y = y1 - step, k = 0; y > y0; y -= step, k++) {
             const w = (a1 - a0) * (0.45 + hh(k, s, 7) * 0.5), c = (a0 + a1) / 2 + (hh(k, s, 9) - 0.5) * ((a1 - a0) - w) * 0.8;
-            sheet(m, r, c - w / 2, c + w / 2, () => y, () => y + step * 0.38, mat, 3);
+            sheet(m, r, c - w / 2, c + w / 2, () => y, () => y + step * 0.38, mat, Math.max(3, Math.ceil(w / 0.06))); // хорда короче 0,06 — прогиб меньше сотой, полоса не уходит под свою бумагу
         }
     }
     function buildTumba(m, g, o = {}) {
@@ -71465,9 +71465,9 @@ System.register("proto3d/ringthings", ["proto3d/mesh"], function (exports_169, c
         const dt = mem.tk === undefined ? 0 : Math.max(0, Math.min(0.5, (tk - mem.tk) / 60));
         mem.tk = tk;
         // полоса: подвешена верхом на барабане, низ отходит от бумаги по ветру; ветер и порыв — как у деревьев
-        const a = A0 + HALF / RP + 1.55 + 4 * 0.13, top = 33 - hh(4, 1, 51) * 3, len = 11;
-        const gust = Math.max(0, Math.sin(tk * 0.021 + 1.7) * Math.sin(tk * 0.0067 + 0.4));
-        const lift = Math.min(1.2, 0.12 + (E.wind || 0) * 0.7 + gust * 0.8);
+        const a = A0 + HALF / RP + 1.55 + 4 * 0.13 + 0.055, top = 33 - hh(4, 1, 51) * 3, len = 11; // середина своего места (полоса 0,11 шириной)
+        const wind = E.wind || 0, gust = Math.max(0, Math.sin(tk * 0.021 + 1.7) * Math.sin(tk * 0.0067 + 0.4)) * Math.min(1, wind / 0.3); // порыв — сколько есть ветра: в безветрие полоса висит
+        const lift = Math.min(1.2, 0.04 + wind * 0.7 + gust * 0.8);
         const sw = lift * (0.85 + 0.15 * Math.sin(tk * 0.11));
         const paper = T(0.47, { id: m.id() }), n = 4, w = 0.055;
         m.push().move(0, y0, 0);
@@ -71482,7 +71482,7 @@ System.register("proto3d/ringthings", ["proto3d/mesh"], function (exports_169, c
         }
         m.pop();
         if (E.sfx && Math.hypot(E.x, E.z) < 60) { // шорох: когда порыв поднимает полосу
-            if (gust > 0.55 && !mem.rustled) {
+            if (gust > 0.55 && wind > 0.15 && !mem.rustled) {
                 mem.rustled = true;
                 E.sfx.paper();
             }
@@ -71553,6 +71553,8 @@ System.register("proto3d/ringthings", ["proto3d/mesh"], function (exports_169, c
                 '·': ['.', '.', 'X', '.', '.'], ' ': ['..', '..', '..', '..', '..'],
             };
             AF_LOW = new Set(['Д', 'Ц']);
+            // свежая афиша — тот же проект строки, что фасад таблички (content/plot_layer.js, на правку автору). Набор из строки
+            // не выводится: у шрифта тумбы нет половины букв (Б, Ж, З…), — правят оба места; тест сверяет их, чтобы не разошлись
             exports_169("POSTER_ACTS", POSTER_ACTS = ['I · ВСТУПЛЕНИЕ', 'II · ПОДЪЁМ', 'III · КУЛЬМИНАЦИЯ', 'IV · ПОВОРОТ', 'V · КАТАСТРОФА']);
             // точка на барабане: угол a (0 — +z, к дороге; π/2 — +x, к городку), высота y, радиус r
             onDrum = (r, a, y) => [r * Math.sin(a), y, r * Math.cos(a)];
@@ -71609,7 +71611,8 @@ System.register("proto3d/ringthings", ["proto3d/mesh"], function (exports_169, c
                     [-48, 48, -39, 45], { view: [345, 13], back: Math.PI / 2 }], // шатёр на 338 точек: кадр отходит и поднимает глаз
                 // Афишная тумба: мера 1, тумба в 50 точек (3.5 метра). Упор — по цоколю; поляна маленькая,
                 // вокруг тумбы прятать нечего. Живое — полоса на ветру и звонок (liveTumba)
-                ['steamshadows:west:афишная тумба:1899', buildTumba, 1, [0, 0], [[0, 0, 10.6]], [-12, 12, -12, 12], { view: [74, 7], live: liveTumba }],
+                // упор — шире цоколя: глаз стоит в упоре, а ближняя плоскость кадра — 2 точки; у 10,6 барабан резался щелью
+                ['steamshadows:west:афишная тумба:1899', buildTumba, 1, [0, 0], [[0, 0, 13]], [-14, 14, -14, 14], { view: [74, 7], live: liveTumba }],
             ]);
         }
     };
@@ -75387,7 +75390,7 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison", "proto3d/sea
                 jump: to => (entered ? h.jump(to, false) : false),
                 shot: h.shot,
                 onPaper: h.paper,
-                keysOf: () => { const pp = h.paper(); const k = pp && pp.loc ? lookKey(pp.loc.id) : null; return k ? [k] : []; },
+                keysOf: () => { const pp = h.paper(); const k = pp && pp.kind === 'look' && pp.loc ? lookKey(pp.loc.id) : null; return k ? [k] : []; }, // реплика, изнанка, сцена — без ключа осмотра
                 applyOne: (key, text) => { const m = /^look:(.+)$/.exec(String(key)); if (!m || !h.patch(m[1], text))
                     throw new Error('ключа нет'); },
                 refresh: h.refresh,
@@ -83401,7 +83404,7 @@ System.register("src/ui/protocol", ["src/world/names"], function (exports_190, c
 });
 System.register("proto3d/talk", ["src/ui/protocol", "src/world/names"], function (exports_191, context_191) {
     "use strict";
-    var protocol_js_1, names_js_4, KEY, talkMem, day, saveTalk, hasTalk, talkLinesOf, MARGIN_SIGNED, MARGIN_NONE, NEXT, LEAVE;
+    var protocol_js_1, names_js_4, KEY, talkMem, day, saveTalk, SILENT, hasTalk, talkLinesOf, MARGIN_SIGNED, MARGIN_NONE, NEXT, LEAVE;
     var __moduleName = context_191 && context_191.id;
     function load() {
         try {
@@ -83487,7 +83490,10 @@ System.register("proto3d/talk", ["src/ui/protocol", "src/world/names"], function
             }
             catch (e) { /* не помнится */ } });
             // есть ли у места разговор
-            exports_191("hasTalk", hasTalk = loc => !!(loc && Array.isArray(loc.talkLines) && loc.talkLines.length));
+            // Лунный молчит (решено автором 22.11: STYLE §10 п.11, TROUPE §5 п.3 «не пишет и не говорит») — разговора с ним нет;
+            // его строки у прежней игры ждут переноса в ремарку и карточку whois (решение автора)
+            SILENT = new Set(['nocturnal']);
+            exports_191("hasTalk", hasTalk = loc => !!(loc && !SILENT.has(loc.npc) && Array.isArray(loc.talkLines) && loc.talkLines.length));
             exports_191("talkLinesOf", talkLinesOf = (loc, lines) => talkPick(loc, lines).lines);
             // пометка на полях — та же, что у прежней игры (ui.js typeLine): подпись свидетеля или «уклонился»
             exports_191("MARGIN_SIGNED", MARGIN_SIGNED = 'подпись свидетеля:'), exports_191("MARGIN_NONE", MARGIN_NONE = 'пометка на полях: свидетель от подписи уклонился');
@@ -83598,7 +83604,7 @@ System.register("proto3d/deeds", ["src/world/useActions", "src/world/names", "sr
 });
 System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/ringthings", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "src/world/arteries", "src/world/disc", "src/sprites/locations/canon", "src/content/potemkin", "src/render/breath", "proto3d/shell", "proto3d/seam", "proto3d/under", "proto3d/under7", "proto3d/under2", "proto3d/under4", "proto3d/under1", "proto3d/under6", "src/render/mindfx", "proto3d/undersound", "proto3d/talk", "proto3d/deeds", "src/world/names", "src/ui/signature", "src/content/folk_residents", "src/world/useActions", "src/world/relook"], function (exports_193, context_193) {
     "use strict";
-    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_20, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, disc_js_48, canon_js_4, potemkin_js_4, breath_js_7, shell_js_1, seam_js_2, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, TALK, DEEDS, names_js_6, signature_js_2, folk_residents_js_3, useActions_js_16, relook_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, curZone, seam, lastF, medBuf, MED_Q, SEAM_Q, UND, UNDER_Q, UNDER_FROM, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, RELOOK_KEY, saveRelook3, formBack, talkOf, deedT, DEED_Q, deedAge, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, formKeyOf, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, potFakes, potReveal, potStill, revealBuf, figMesh, floors, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, keys, stick, lookTouch, lookPend, LOOK_TOUCH, lookLines, lookLine, lookTalk, talk, refreshName, SKY_TAG3, DEED_SOUND, nileTalk, papers, papersHeld, capTimer, ACT, lightBuf, lightK, EMPTY, dustBuf, dreamShown, HOOKS, dbgOn;
+    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_20, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_1, arteries_js_17, disc_js_48, canon_js_4, potemkin_js_4, breath_js_7, shell_js_1, seam_js_2, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, TALK, DEEDS, names_js_6, signature_js_2, folk_residents_js_3, useActions_js_16, relook_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, curZone, seam, lastF, medBuf, MED_Q, SEAM_Q, UND, UNDER_Q, UNDER_FROM, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, RELOOK_KEY, saveRelook3, formBack, talkOf, SIT_REACH, deedT, DEED_Q, deedAge, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, formKeyOf, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, potFakes, potReveal, potStill, revealBuf, figMesh, floors, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, keys, stick, lookTouch, lookPend, LOOK_TOUCH, lookLines, lookLine, lookTalk, lookShown, talk, refreshName, SKY_TAG3, DEED_SOUND, nileTalk, papers, papersHeld, capTimer, ACT, lightBuf, lightK, EMPTY, dustBuf, dreamShown, HOOKS, dbgOn;
     var __moduleName = context_193 && context_193.id;
     // зона мира: кольцо (0 — городок, 1–9 — эпохи, 10+ — за огнём) и сторона (south, north, east, west, plain)
     function sideOf(x, y) {
@@ -83920,7 +83926,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     if (targets[i].id === 'firelog')
                         targets.splice(i, 1); // общая цель места — без дела; её место занимает эта
                 if (lg.look)
-                    targets.push({ id: 'firelog', X: sp[0], Y: sp[1] + 10, Z: sp[2], name: lg.name, look: lg.look, use: 'sit', useLabel: '⌂ сесть',
+                    targets.push({ id: 'firelog', X: sp[0], Y: sp[1] + 10, Z: sp[2], name: lg.name, look: lg.look, get use() { return Math.hypot(S.x - this.seat.x, (S.y - this.seat.y) * terrain_js_2.ZS) < SIT_REACH ? 'sit' : null; }, useLabel: '⌂ сесть',
                         seat: { x: sx, y: sy, yaw: Math.atan2(-(fcx - sx), (fcy - sy) * terrain_js_2.ZS) }, r: 30 });
             }
         }
@@ -83942,7 +83948,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 hidden.add(jc);
             blockers.push({ x: jh.x + 12, y: jh.y + 46, r: 7 });
             // имя — по знакомству: пока не представился («W.»), строка пустая; дело — говорить (протокол беседы)
-            targets.push({ id: 'jester_home', X: live.w[0], Y: live.w[1] + 30, Z: live.w[2], get name() { return names_js_6.nameOf(jh); }, look: jh.look, ...talkOf(jh), r: 34 });
+            targets.push({ id: 'jester_home', X: live.w[0], Y: live.w[1] + 30, Z: live.w[2], name: '', look: jh.look, ...talkOf(jh), r: 34 }); // имён фигуры не носят (слово автора 11.12): имя W — в шапке протокола
         }
         // у каждой вещи в объёме — своя привязка (tf): где стоит ось, во сколько раз крупнее рисунка, как повёрнута;
         // по ней ставятся её свет и взгляд на неё
@@ -84124,7 +84130,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     who = [p[0], p[2]];
                 // слова осмотра у огня зависят от знакомства (W или «он»): берутся живыми, а не снимком при сборке
                 if (T.look)
-                    targets.push({ id: T.id || null, X: p[0], Y: p[1] + 30, Z: p[2], get name() { return names_js_6.nameOf(l); }, get look() { return l.look || T.look; }, ...talkOf(l), r: 34 });
+                    targets.push({ id: T.id || null, X: p[0], Y: p[1] + 30, Z: p[2], name: '', get look() { return l.look || T.look; }, ...talkOf(l), r: 34 });
                 figs.push({ p: fp, yaw: 0, l, build: (m, tk) => models_js_11.buildSmallFire(m, tk) });
                 blockers.push({ x: l.x - 16, y: l.y + 46, r: 7 });
                 lights.push(fl);
@@ -85717,6 +85723,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             f += -stick.dy * g;
             s += stick.dx * g;
         }
+        if (talk) {
+            f = 0;
+            s = 0;
+        } // говорят стоя (как в прежней игре): уйти — «Уйти» или Esc; ход не поднимает сидящего и внизу не считается
         if (UND) {
             const moved = Math.hypot(f, s) > 0.01 || Math.hypot(S.vx, S.vz) > 3;
             if (UND.ride) {
@@ -85746,10 +85756,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 }
             }
         }
-        if (pocket.shadow && W.skyAt(S.phase).sun) {
+        if (!UND && pocket.shadow && W.skyAt(S.phase).sun) {
             pocket.shadow = false;
             savePocket();
-        } // тень цветка держится до первого дневного света (канон)
+        } // тень цветка держится до первого дневного света (канон): наверху, днём
         // сидит на краю кровати, пока не шагнул: шагнул — встал. В первое пробуждение — не раньше, чем веки открылись совсем
         if (S.seated) {
             if (Math.hypot(f, s) > 0.01 && (!S.wake || !S.wake.first || S.wake.t / S.wake.len > 0.87)) {
@@ -85761,10 +85771,6 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 s = 0;
             }
         }
-        if (talk) {
-            f = 0;
-            s = 0;
-        } // говорят стоя (как в прежней игре): ходить — уйти из разговора Esc
         const l = Math.hypot(f, s);
         if (l > 1) {
             f /= l;
@@ -85938,13 +85944,13 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             rt = relook_js_3.relookText(f.id, lookTags3());
             saveRelook3();
         }
-        openText(rt ? { ...f, name: f.name, look: rt } : f);
+        openText(rt ? { ...f, name: f.name, look: rt } : f, !rt);
         lookTalk = f.talk || (f.loc && f.use === 'talk' ? f.loc : null);
     }
-    // бумага: слова вещи или сцены ({ name, look, stamp }); абзацы — по одному, дальше — нажатием
-    function openText(o) {
+    function openText(o, front = false) {
         lookTalk = null;
         const raw = String(o.look || '').replace(/<[^>]+>/g, '');
+        lookShown = { name: o.name || '', look: raw, front };
         lookLines = raw.split('\n\n').filter(s => s.trim());
         if (!lookLines.length)
             lookLines = [raw];
@@ -85989,7 +85995,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         if (!lines.length)
             return;
         if (S.lookOpen)
-            closeLook();
+            closeLook(true); // очередь бумажек не трогаем: встанут, когда уйдёшь из разговора
         talk = { loc, lines, set, i: 0, name: opts.name };
         TALK.talkStart(loc);
         $('p3look').hidden = false;
@@ -86029,6 +86035,15 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         b.textContent = last ? TALK.LEAVE : TALK.NEXT;
         b.addEventListener('click', e => { e.stopPropagation(); talkNext(); });
         op.append(b);
+        // уйти можно с любой реплики (на телефоне нет Esc): разговор не дочитан — в следующий раз тот же
+        if (!last) {
+            const lv = document.createElement('button');
+            lv.type = 'button';
+            lv.className = 'p3opt p3leave';
+            lv.textContent = TALK.LEAVE;
+            lv.addEventListener('click', e => { e.stopPropagation(); talkLeave(); });
+            op.append(lv);
+        }
         if (last) {
             const mg = document.createElement('div');
             mg.className = 'p3marg';
@@ -86097,7 +86112,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         papers.push(o);
     else
         openText(o); }
-    function closeLook() {
+    function closeLook(keep = false) {
         if (talk) {
             talkLeave();
             return;
@@ -86108,7 +86123,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         lookLines = [];
         lookLine = 0;
         lookTalk = null;
-        if (papers.length) {
+        lookShown = null;
+        if (!keep && papers.length) {
             if (!UND)
                 papers.length = 0;
             else if (!papersHeld())
@@ -86129,6 +86145,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         window.addEventListener('keydown', e => {
             if (S.held || S.busy)
                 return; // заглавная (вход — её клавишами) или мир дособирается
+            if (e.repeat && /^(KeyE|KeyF|KeyQ|Enter)$/.test(e.code))
+                return; // зажатая клавиша не листает разговор и не делает дело дважды (как у прежней игры)
             if (GAME && DEV && e.code === 'Digit0') {
                 $('p3').classList.toggle('dbg');
                 return;
@@ -86603,10 +86621,11 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
     function paperNow() {
         // разговор: на бумаге реплика, а не осмотр той вещи, на которую смотрят (как у прежней игры: kind 'dlg')
         if (talk)
-            return { kind: 'dlg', loc: { id: talk.loc.id || '', name: talk.name || talk.loc.talkName || talk.loc.name || '' }, title: talk.name || talk.loc.talkName || talk.loc.name || '', page: talk.i + 1, pages: talk.lines.length, text: String(talk.lines[talk.i] || '') };
-        if (!S.lookOpen || !S.focus)
+            return { kind: 'dlg', loc: { id: talk.loc.id || '', name: talk.name || names_js_6.nameOf(talk.loc) || '' }, title: talk.name || names_js_6.nameOf(talk.loc) || '', page: talk.i + 1, pages: talk.lines.length, text: String(talk.lines[talk.i] || '') };
+        if (!S.lookOpen || !lookShown)
             return null;
-        return { kind: 'look', loc: { id: S.focus.id || '', name: S.focus.name || '' }, title: S.focus.name || '', text: String(S.focus.look || '').replace(/<[^>]+>/g, '') };
+        // лицо вещи — с её ключом (правка встаёт в осмотр); изнанка, повторный осмотр, сцена дела, бумажка — без ключа: слова те, что на бумаге
+        return { kind: lookShown.front && S.focus ? 'look' : 'text', loc: { id: (S.focus && S.focus.id) || '', name: lookShown.name }, title: lookShown.name, text: lookShown.look };
     }
     // принятая правка текста осмотра встаёт в мир сразу: место мира, вещь дома — и то, что уже стоит в сцене
     function patchLook(id, text) {
@@ -86853,6 +86872,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             formBack = new Map();
             // у места есть разговор (content/dialogues.js) — его цель несёт место и дело «говорить» (то же слово, что у Дежурного, under7.js)
             talkOf = l => (TALK.hasTalk(l) ? { loc: l, talk: l, use: 'talk', useLabel: 'говорить' } : {});
+            SIT_REACH = 60; // сесть на бревно — с руки (у прежней игры F достаёт на 60 точек)
             // дела у мест (deeds.js): когда сделано — по месту; живое формы и фигуры отвечают по секундам с дела.
             // ?deed=id:сек — дело «было» столько секунд назад (снимки с остановленным временем)
             deedT = new Map(), DEED_Q = (Q.get('deed') || '').split(':');
@@ -86998,6 +87018,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             // не крутит камеру сам, а копит поворот, и камера догоняет его с задержкой; отпустил — доворачивает плавно, как сквозь воду
             lookPend = { x: 0, y: 0 }, LOOK_TOUCH = { K: 0.0036, LAG: 0.17 };
             lookLines = [], lookLine = 0, lookTalk = null;
+            // бумага: слова вещи или сцены ({ name, look, stamp }); абзацы — по одному, дальше — нажатием
+            lookShown = null; // что на бумаге: имя, слова и лицо ли это вещи (его правит канцелярия по ключу look:)
             // ── РАЗГОВОР: протокол беседы на той же бумаге (proto3d/talk.js). Реплика — целиком, с её пустыми строками (у прежней
             // игры абзацы внутри реплики — одна реплика); последняя — «Уйти» и пометка на полях. Пока говорят, странник стоит;
             // повернул голову — бумага не закрывается (в осмотре закрывается). W своего занятия не меняет: разговор его не трогает
@@ -87129,8 +87151,15 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 under: () => !!UND, // внизу эфира нет: новых треков не начинают (канон)
                 phase: () => S.phase, // час мира — записке и возвращению на то же место
                 jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,
-                refresh: () => { if (S.lookOpen && S.focus)
-                    openLook(); },
+                // правка принята — бумага перерисовывается тем же: реплика разговора — репликой; лицо вещи — новыми словами, без нового счёта осмотра
+                refresh: () => { if (talk) {
+                    drawTalk();
+                    return;
+                } if (S.lookOpen && S.focus && lookShown && lookShown.front) {
+                    const lt = lookTalk;
+                    openText(S.focus, true);
+                    lookTalk = lt;
+                } },
             };
             dbgOn = () => !GAME || $('p3').classList.contains('dbg');
             boot().catch(fail);
