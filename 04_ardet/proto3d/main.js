@@ -61,11 +61,12 @@ import { U6, U6_TEXT, PLACE_U6, zw as mossZ, fy as mossFy, mossDry as mossDryOf,
 import { drawMossDream, setDreamPalette } from '../src/render/mindfx.js';   // сон в ходе мха — путешествие по границам рассудка (слово автора 23.11)
 import * as USND from './undersound.js';                // звук изнанки (без музыки)
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
+import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
 import { nameOf, personOf, PLACE_OF } from '../src/world/names.js';   // имена по знакомству: до «W.» — пустая строка
 import { hasSignature, signatureSVG } from '../src/ui/signature.js';   // подпись свидетеля на полях протокола
 import { RESIDENT_TEXT, cubits } from '../src/content/folk_residents.js';   // смотритель нилометра: реплика с уровнем разлива
 import { useTexts } from '../src/world/useActions.js';   // обороты табличек и изнанки построек — их получает тот, кто обошёл
-import { noteLook, noteUse, relookText, saveRelook, loadRelook } from '../src/world/relook.js';   // повторный осмотр — точнее первого (слово автора 23.10)
+import { noteLook, noteUse, relookText, saveRelook, loadRelook, lookCount, wasUsed } from '../src/world/relook.js';   // повторный осмотр — точнее первого (слово автора 23.10)
 
 const $ = id => document.getElementById(id);
 const Q = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
@@ -110,7 +111,11 @@ const saveRelook3 = () => { try { localStorage.setItem(RELOOK_KEY, JSON.stringif
 // спиной у того, куда он смотрит (faceOf). Заполняется, пока ставятся формы
 const formBack = new Map();
 // у места есть разговор (content/dialogues.js) — его цель несёт место и дело «говорить» (то же слово, что у Дежурного, under7.js)
-const talkOf = l => (TALK.hasTalk(l) ? { loc: l, use: 'talk', useLabel: 'говорить' } : {});
+const talkOf = l => (TALK.hasTalk(l) ? { loc: l, talk: l, use: 'talk', useLabel: 'говорить' } : {});
+// дела у мест (deeds.js): когда сделано — по месту; живое формы и фигуры отвечают по секундам с дела.
+// ?deed=id:сек — дело «было» столько секунд назад (снимки с остановленным временем)
+const deedT = new Map(), DEED_Q = (Q.get('deed') || '').split(':');
+const deedAge = id => (DEED_Q[0] && id === DEED_Q[0] ? +DEED_Q[1] || 0 : deedT.has(id) ? S.t - deedT.get(id) : Infinity);
 // входы в изнанку наверху — дело у места (канон: «спуск — пасхалка, не кнопка»): заклеенный вход метро, морозилка в подсобке парка
 const DOWN = { metro_sealed: { under: 'u5', useLabel: '↓ под ленту', scene: U5_TEXT.sealed }, park_freezer: { under: 'u7', useLabel: '❄ морозилка', scene: U7_TEXT.freezer },
   colonnade: { under: 'u2', from: 'west', useLabel: '→ вглубь', scene: U2_TEXT.west },
@@ -452,7 +457,9 @@ async function loadScene(key, first = false) {
     const face = faceOf(gx, gy);
     { const bd = Number.isFinite(o.back) ? o.back : Math.PI; formBack.set(id, bd); formBack.set(l.id, bd); }   // изнанка формы — в её мерах (формы не повёрнуты)
     place(gx, gy, m => fn(m, gm, { live: !!o.live, face }), k);
-    if (o.live) figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen }, gm, f.mem); m.pop(); } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
+    // дело у места (deeds.js): deed — секунд с последнего, done — сколько раз сделано за всё время (монеты лежат)
+    const dk = DEEDS.deedOf(l);
+    if (o.live) figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? DEEDS.deedCount(dk.key) : 0 }, gm, f.mem); m.pop(); } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
     for (const h of o.holes || []) { if (h[0] === 'e') holes.ellipses.push([p[0] + h[1] * k, p[2] + h[2] * k, h[3] * k, h[4] * k]); else holes.polys.push(h.slice(1).map(([x, z]) => [p[0] + x * k, p[2] + z * k])); }
     if (o.floor) { const b = o.floorBox || clear;
       floors.push({ x0: gx + b[0] * k, x1: gx + b[1] * k, y0: gy + b[2] * k / ZS, y1: gy + b[3] * k / ZS, f: (wx, wy) => { const v = o.floor((wx - gx) / k, (wy - gy) * ZS / k, gm); return v === undefined || v === null ? null : p[1] + v * k; } }); }
@@ -494,7 +501,7 @@ async function loadScene(key, first = false) {
       hidden.add(c); c.tf = { k, rot: 0, X: p[0], Y: p[1], Z: p[2], half: 0, ax0: l.x + l.w / 2 }; c.model = true;
       for (const r of TRAIN_FEET) foot(gx, gy, k, r);
       const cab = P(trainPoint(TRAIN_CAB.x, TRAIN_CAB.floor, TRAIN_CAB.z)), stack = P(trainPoint(TRAIN_STACK[0], TRAIN_STACK[1])), eye = P(trainPoint(TRAIN_CAB.eye[0], TRAIN_CAB.eye[1], 8.2));
-      figs.push({ p: cab, yaw: -Math.PI / 2, l, build: (m, tk) => buildMachinist(m, tk) });          // лицом вперёд — к носу
+      figs.push({ p: cab, yaw: -Math.PI / 2, l, build: (m, tk) => buildMachinist(m, tk, DEEDS.brakeLook(deedAge('train'))) });   // лицом вперёд — к носу; дёрнули стоп-кран — смотрит на ручку
       figs.push({ p: stack, yaw: 0, l, build: (m, tk) => buildSteam(m, tk, W.wind.x) });
       if (c.thing.look) targets.push({ id: c.thing.id || null, X: eye[0], Y: eye[1], Z: eye[2], name: c.thing.name, look: c.thing.look, ...talkOf(l), r: 70 });   // машинист говорит из будки
       if (l.id === whoId) who = [eye[0], eye[2]];
@@ -778,6 +785,15 @@ async function loadScene(key, first = false) {
   potReveal.clear(); potStill = 0;
   // спуск — дело у места (канон: «спуск — пасхалка, не кнопка»): у заклеенного входа метро — «под ленту»
   for (const T of targets) if (DOWN[T.id]) Object.assign(T, { use: 'down' }, DOWN[T.id]);
+  // дела у мест (deeds.js): у места своё дело — сцена канона дословно; у жителя с разговором F — дело,
+  // разговор — дочитав осмотр (у прежней игры подсказка F тоже зовёт дело раньше разговора)
+  for (const T of targets) {
+    if (!T.id || T.room || (T.use && T.use !== 'talk')) continue;
+    const ud = Object.getOwnPropertyDescriptor(T, 'use'); if (ud && ud.get) continue;
+    const l = loc(T.id), d = DEEDS.deedOf(l); if (!d) continue;
+    T.deed = d.key; T.use = 'scene';
+    Object.defineProperty(T, 'useLabel', { get: () => DEEDS.labelOf(l), configurable: true, enumerable: true });
+  }
   // пифос: ночью шепнул «...я мягче, чем числюсь...» — у него «☾ лечь»; лёжа — «☾ уснуть» (канон: вход — пасхалка, не кнопка)
   { const pt = targets.find(T => T.id === 'pithos'); if (pt) { Object.defineProperty(pt, 'use', { get: () => (pocket.mossHeard ? (S.lying ? 'sleep' : 'lie') : null), configurable: true }); Object.defineProperty(pt, 'useLabel', { get: () => (S.lying ? '☾ уснуть' : '☾ лечь'), configurable: true }); } }
   S.lying = null; mossLinger = 0;
@@ -1458,6 +1474,8 @@ function step(dt) {
     S.wHead = first ? want : S.wHead + clamp(want - S.wHead, -0.9 * dt, 0.9 * dt);
     live.light.boost = tossFlare(J, tkN);
   }
+  // приношение (deeds.js): «Пламя оседает, как весы под гирей, и выпрямляется» — свет с ним
+  if (live && live.light) { const sk = DEEDS.fireSink(deedAge('campfire')); live.light.boost = (live.w ? live.light.boost : 1) * (1 - 0.5 * sk); }
   focus();
 }
 
@@ -1503,7 +1521,7 @@ function openLook() {
   let rt = null;
   if (f.id && !f.room) { noteLook(f.id); rt = relookText(f.id, lookTags3()); saveRelook3(); }
   openText(rt ? { ...f, name: f.name, look: rt } : f);
-  lookTalk = f.loc && f.use === 'talk' ? f.loc : null;
+  lookTalk = f.talk || (f.loc && f.use === 'talk' ? f.loc : null);
 }
 // бумага: слова вещи или сцены ({ name, look, stamp }); абзацы — по одному, дальше — нажатием
 function openText(o) {
@@ -1578,6 +1596,27 @@ function lookTags3() {
   return tags;
 }
 // сесть на бревно у костра: странник на сиденье, лицом к огню, глаз сидящего; шагнул — встал (step: S.seated)
+// дело у места (deeds.js): сцена канона; седьмое приношение у того, кто был у алтаря, — речь огня. Вещь отвечает
+// без слов — в своём живом (deedAge) и звуком; слов к сцене не прибавляется
+const DEED_SOUND = {
+  lake_stone: () => USND.plop(),                                   // камень — в воду
+  fountain_coin: () => USND.coin(),                                // монета звякает о сухое дно, крутится, ложится
+  powerline_touch: () => USND.pips(),                              // шесть сигналов точного времени, телеграмма без подробностей
+  raven_feed: () => USND.croak(1, DEEDS.croakAt()),                // клюёт воздух пять раз, потом «говорит»
+  cross_push: () => USND.thud(),                                   // не шатается
+  pipeline_valve: () => USND.strain(),                             // не крутится — приржавело
+  train_brake: () => USND.switchClick(),                           // под полом щёлкает стрелка
+  basement_door: () => { USND.knocks(1, 0.3); USND.knocks(2, 1.4); },   // «Ты стучишь один раз. Потом два»
+  door_knock: () => USND.knocks(3, 0.2),
+  dice_roll: () => USND.dice(),
+};
+function doDeed(f) {
+  const key = f.deed, n = DEEDS.noteDeed(key);
+  const sc = DEEDS.deedScene(key, n, lookCount('altar') > 0 || wasUsed('altar'));
+  if (sc) openText(sc);
+  deedT.set(f.id, S.t);
+  const snd = DEED_SOUND[key]; if (snd) snd();
+}
 function sitDown(seat) {
   if (S.wake || S.busy || seam) return;
   closeLook(); dropFocus();
@@ -1626,6 +1665,7 @@ const ACT = {
     else if (u === 'ticket') takeTicket();
     else if (u === 'talk') { if (f.loc) talkOpen(f.loc); else dutyTalkOpen(); }
     else if (u === 'sit' && f.seat) sitDown(f.seat);
+    else if (u === 'scene') doDeed(f);
     else if (u === 'read') readForeign();
     else if (u === 'touch') touchPlate();
     else if (u === 'cover') uncover();
@@ -1764,7 +1804,7 @@ function draw() {
     if (vol) {
       const f = live.fire;
       live.core.clear().move(f[0], f[1], f[2]); live.hull.clear().move(f[0], f[1], f[2]);
-      fireLive(live.core, live.hull, tk, [eye[0] - f[0], eye[1] - f[1], eye[2] - f[2]]);
+      fireLive(live.core, live.hull, tk, [eye[0] - f[0], eye[1] - f[1], eye[2] - f[2]], DEEDS.fireSink(deedAge('campfire')));
       R.setModel('fire-core', live.core.out(), { dynamic: true, shadow: false });
       R.setModel('fire-hull', live.hull.out(), { dynamic: true, cull: 'front', shadow: false });
       const sp4 = fireSparks(tk); for (let k = 0; k < sp4.length; k += 4) { sp4[k] += f[0]; sp4[k + 1] += f[1]; sp4[k + 2] += f[2]; }

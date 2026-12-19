@@ -68,6 +68,7 @@ const RT = await import('../proto3d/ringthings.js');          // вещи кол
 const DISC = await import('../src/world/disc.js');            // кольца диска: где кончается кольцо тумбы
 const TALK3 = await import('../proto3d/talk.js');             // разговоры в объёме
 const NAMES = await import('../src/world/names.js');          // имена по знакомству
+const DEEDS = await import('../proto3d/deeds.js');            // дела у мест: сцена канона, отклик вещи без слов
 const PROTO = await import('../src/ui/protocol.js');          // выбор набора реплик, общий у двух игр
 const STREET = await import('../src/world/street.js');        // таблички улицы игры: у них постоянный ключ
 
@@ -658,7 +659,7 @@ test('поезд объёмом: паровоз с креном, будка с �
   const mx = m => { let a = 0; for (let k = 0; k < m.p.length; k += 3) a += m.p[k]; return a / (m.p.length / 3); }; ok(mx(sw) > mx(s0) + 3, 'пар сносит ветром: ' + mx(s0).toFixed(1) + ' → ' + mx(sw).toFixed(1));
   eq(WR.TRAIN_FEET.length, 3, 'следы: паровоз и два вагона —');
   const mn = read('../proto3d/main.js');
-  ok(/place\(gx, gy, m => buildTrain\(m\), k\);/.test(mn) && /figs\.push\(\{ p: cab, yaw: -Math\.PI \/ 2, l, build: \(m, tk\) => buildMachinist\(m, tk\) \}\)/.test(mn), 'поезд стоит формой, машинист — лицом к носу');
+  ok(/place\(gx, gy, m => buildTrain\(m\), k\);/.test(mn) && /figs\.push\(\{ p: cab, yaw: -Math\.PI \/ 2, l, build: \(m, tk\) => buildMachinist\(m, tk, DEEDS\.brakeLook\(deedAge\('train'\)\)\) \}\)/.test(mn), 'поезд стоит формой, машинист — лицом к носу (дёрнули стоп-кран — смотрит на ручку)');
   ok(/buildSteam\(m, tk, W\.wind\.x\)/.test(mn) && /T\.id !== 'train'/.test(mn), 'пар сносит ветер игры; свет места — в будке');
 });
 
@@ -1110,7 +1111,7 @@ test('городок живёт: у двадцати двух мест и у д�
   for (const id of ['overpass', 'rocket', 'bus', 'exit', 'powerline']) { const [, fn, , , , , o] = B[id], m = new Mesh(); o.live(m, 40, day, flat(), {}); eq(m.count, fn(new Mesh(), flat()).count - fn(new Mesh(), flat(), { live: true }).count, id + ', вынуто и собрано живым:'); }
   // подключено к кадру: сборщик узнаёт, что живое соберут отдельно; живая часть стоит в мере формы и знает, где идущий, ветер и солнце
   const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js');
-  ok(/const face = faceOf\(gx, gy\);/.test(mn) && /place\(gx, gy, m => fn\(m, gm, \{ live: !!o\.live, face \}\), k\);/.test(mn) && /if \(o\.live\) figs\.push\(\{ p, yaw: 0, l, mem: \{\}, build: \(m, tk, _l, E, f\) => \{ m\.push\(\)\.scale\(k\); o\.live\(m, tk, \{ face, time: E\.time, wind: E\.wind, wx: E\.wx, az: E\.az, el: E\.el, sun: E\.sun, x: \(E\.ex - p\[0\]\) \/ k, z: \(E\.ez - p\[2\]\) \/ k, house: id === 'wake_house' \? houseNow\(\) : undefined, sfx: USND, paper: S\.lookOpen \}, gm, f\.mem\); m\.pop\(\); \} \}\);/.test(mn), 'живые части не подключены к кадру');
+  ok(/const face = faceOf\(gx, gy\);/.test(mn) && /place\(gx, gy, m => fn\(m, gm, \{ live: !!o\.live, face \}\), k\);/.test(mn) && /if \(o\.live\) figs\.push\(\{ p, yaw: 0, l, mem: \{\}, build: \(m, tk, _l, E, f\) => \{ m\.push\(\)\.scale\(k\); o\.live\(m, tk, \{ face, time: E\.time, wind: E\.wind, wx: E\.wx, az: E\.az, el: E\.el, sun: E\.sun, x: \(E\.ex - p\[0\]\) \/ k, z: \(E\.ez - p\[2\]\) \/ k, house: id === 'wake_house' \? houseNow\(\) : undefined, sfx: USND, paper: S\.lookOpen, deed: deedAge\(l\.id\), done: dk \? DEEDS\.deedCount\(dk\.key\) : 0 \}, gm, f\.mem\); m\.pop\(\); \} \}\);/.test(mn), 'живые части не подключены к кадру');
   ok(/az: sk\.sun\.az, el: sk\.sun\.elev \};/.test(mn), 'живым частям не идёт место солнца');
   // пар и свет растром: у грани-земли со своим светом контура нет — и сосед линии не даёт
   ok(/vAtt\.w > 0\.001 \? 0\.0 : 1\.0\);/.test(rn) && /if \(abs\(sn\.b - s\.b\) > 0\.002 && sn\.a > 0\.5\) \{/.test(rn), 'у тающего пара остаётся рамка');
@@ -2612,7 +2613,7 @@ test('вещь кольца формой: афишная тумба — на ш�
   // полоса на ветру собирается и без звука (в проверке звука нет)
   { const m = new Mesh(), mem = {}; for (let tk = 0; tk < 400; tk += 40) RT.liveTumba(m, tk, { wind: 0.6, x: 300, z: 0 }, () => 0, mem); ok(m.p.length > 0, 'живой полосы нет'); }
   // проводка: живому месту отдаётся звук; звонок есть в звуке
-  ok(/sfx: USND, paper: S\.lookOpen \}/.test(read('../proto3d/main.js')), 'живому месту не отданы звук и бумага');
+  ok(/sfx: USND, paper: S\.lookOpen, deed: deedAge\(l\.id\)/.test(read('../proto3d/main.js')), 'живому месту не отданы звук и бумага');
   ok(/export function bell\(n = 1\)/.test(read('../proto3d/undersound.js')), 'звонка нет в звуке');
 });
 
@@ -2666,7 +2667,7 @@ test('разговоры в объёме: первый, второй, дальш
 test('разговоры в объёме: проводка — дело «говорить», бумага протокола, W занятия не меняет, сидеть у костра', () => {
   const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html');
   // у фигур с разговором — дело «говорить» (слово Дежурного): W, W у огня, Sol и Старец, поезд, мусорка, жители, Каланча
-  ok(/const talkOf = l => \(TALK\.hasTalk\(l\) \? \{ loc: l, use: 'talk', useLabel: 'говорить' \} : \{\}\);/.test(mn), 'дела «говорить» нет');
+  ok(/const talkOf = l => \(TALK\.hasTalk\(l\) \? \{ loc: l, talk: l, use: 'talk', useLabel: 'говорить' \} : \{\}\);/.test(mn), 'дела «говорить» нет');
   eq((mn.match(/\.\.\.talkOf\(/g) || []).length, 7, 'фигур с делом «говорить» (W, поезд, мусорка, W у огня, фигуры, жители, Каланча):');
   ok(/T\.loc && T\.loc\.id === 'tent' \? talkOf\(loc\('elder_home'\)\) : \{\}/.test(mn), 'у палатки нет разговора со Старцем (его фигура внутри формы)');
   ok(/else if \(u === 'talk'\) \{ if \(f\.loc\) talkOpen\(f\.loc\); else dutyTalkOpen\(\); \}/.test(mn), 'дело не открывает разговор');
@@ -2683,7 +2684,7 @@ test('разговоры в объёме: проводка — дело «гов
   // Дежурный — тем же протоколом
   ok(/talkOpen\(\{ id: 'u_watchman', npc: 'watchman', talkLines: lines \}, \{ lines, name: U7_TEXT\.dutyName \}\)/.test(mn), 'Дежурный не протоколом');
   // осмотр фигуры с разговором переходит в разговор (слово автора: «осматривается, но не открывается окно диалога после»)
-  ok(/lookTalk = f\.loc && f\.use === 'talk' \? f\.loc : null;/.test(mn) && /const lt = lookTalk; closeLook\(\); if \(lt\) talkOpen\(lt\);/.test(mn), 'после осмотра разговор не открывается');
+  ok(/lookTalk = f\.talk \|\| \(f\.loc && f\.use === 'talk' \? f\.loc : null\);/.test(mn) && /const lt = lookTalk; closeLook\(\); if \(lt\) talkOpen\(lt\);/.test(mn), 'после осмотра разговор не открывается');
   // бревно у костра: «СЕСТЬ» — сидят лицом к огню, шагнул — встал
   ok(/use: 'sit', useLabel: '⌂ сесть'/.test(mn) && /else if \(u === 'sit' && f\.seat\) sitDown\(f\.seat\);/.test(mn) && /S\.seated = true;/.test(mn), 'на бревно не сесть');
   // Лунный на своей равнине — фигурой, не домом
@@ -2717,6 +2718,47 @@ test('жизнь вещей: обойти — изнанка; повторный
   ok(/else if \(near && near\.d < 90\) \{ let d = near\.a - yaw; d = Math\.atan2\(Math\.sin\(d\), Math\.cos\(d\)\); return Math\.abs\(d\) < 1\.4 \? clamp\(d \* 0\.4, -0\.35, 0\.35\) : 0; \}/.test(mn), 'W не поворачивает голову к подошедшему или поворачивает слишком');
   // шёпот пифоса ждёт за бумагой: при открытой бумаге перо спрятано, и шёпот уходил в никуда
   ok(/if \(S\.lookOpen\) \{ if \(d >= 60\) mossLinger = 0; return; \}/.test(mn), 'шёпот пифоса пишется при открытой бумаге');
+});
+
+test('дела у мест: сцена канона дословно, своё слово дела; вещь отвечает без слов — огонь, круги, монета, ворон, машинист', () => {
+  const L = id => W.locations.find(l => l.id === id);
+  // дело есть у мест прежней игры со своей сценой; свои ходы и обороты — не здесь
+  const all = W.locations.filter(l => DEEDS.deedOf(l));
+  ok(all.length >= 50, 'дел мало: ' + all.length);
+  eq(DEEDS.deedOf(L('campfire')).key, 'campfire_throw', 'костёр:');
+  for (const id of ['pithos', 'firelog', 'wake_house', 'gates', 'lake_pier_west', 'mail_1889', 'jester_fire', 'lc_gate']) ok(!L(id) || !DEEDS.deedOf(L(id)), id + ' — своим ходом, не сценой');
+  ok(!W.locations.some(l => DEEDS.deedOf(l) && /_(flip|around)$/.test(l.useAction)), 'оборот стал делом');
+  eq(DEEDS.labelOf(L('folk_lamplighter')), '╫ подержать лестницу', 'своё слово жителя:');
+  eq(DEEDS.labelOf(L('campfire')), '✦ использовать', 'слово по умолчанию:');
+  // сцена — канон дословно; фигура без знакомства — без имени (палатка: «Хозяин палатки», не «Старец»)
+  eq(DEEDS.sceneOf('raven_feed').look, GUA.useTexts.raven_feed.text, 'сцена не дословно:');
+  ok(!/Старец/.test(DEEDS.sceneOf('tent_tea').look), 'Старец назван до знакомства');
+  // седьмое приношение у бывшего у алтаря — речь огня; без алтаря или раньше — обычная сцена
+  ok(/говорит костёр/.test(DEEDS.deedScene('campfire_throw', 7, true).look) && !/говорит костёр/.test(DEEDS.deedScene('campfire_throw', 6, true).look) && !/говорит костёр/.test(DEEDS.deedScene('campfire_throw', 9, false).look), 'речь огня не по седьмому приношению у алтаря');
+  ok(/Выпало: шесть/.test(DEEDS.deedScene('dice_roll', 1, false, () => 0.99).look) && /Выпало: один/.test(DEEDS.deedScene('dice_roll', 1, false, () => 0).look), 'кубик не настоящий');
+  // огонь: «оседает, как весы под гирей, и выпрямляется» — ниже, чуть выше меры, на место
+  ok(DEEDS.fireSink(0.35) > 0.2 && DEEDS.fireSink(1.05) < -0.05 && DEEDS.fireSink(3.3) === 0 && DEEDS.fireSink(Infinity) === 0, 'огонь не садится и не выпрямляется');
+  { const a = new Mesh(), b = new Mesh(), b2 = new Mesh(); MD.fireLive(a, b, 100, [0, 20, 100], 0); const ha = Math.max(...b.p.filter((v, i) => i % 3 === 1)); MD.fireLive(new Mesh(), b2, 100, [0, 20, 100], 0.3); const hb = Math.max(...b2.p.filter((v, i) => i % 3 === 1)); ok(hb < ha * 0.85, 'языки не сели: ' + ha.toFixed(1) + ' → ' + hb.toFixed(1)); }
+  // озеро: круги — к бросившему, дугами, по воде; до броска и после — нет
+  { const g = () => 0, near = new Mesh(); TFR.lakeRipples(near, { deed: 2, x: 1, z: 30 }, g); ok(near.p.length > 0, 'кругов нет');
+    const none = new Mesh(); TFR.lakeRipples(none, { deed: 0.2, x: 1, z: 30 }, g); TFR.lakeRipples(none, { deed: 99, x: 1, z: 30 }, g); TFR.lakeRipples(none, { deed: Infinity, x: 1, z: 30 }, g); eq(none.p.length, 0, 'круги до всплеска или после:');
+    const xs = [], zs = []; for (let k = 0; k < near.p.length; k += 3) { xs.push(near.p[k]); zs.push(near.p[k + 2]); }
+    ok(Math.min(...zs) > -30 + 26 * 0.36 - 1, 'круги идут не только к бросившему (южнее середины): ' + Math.min(...zs).toFixed(1)); }
+  ok(DEEDS.rippleAt(0, DEEDS.RIPPLE.AT - 0.1) === null && DEEDS.rippleAt(0, 1.5).r < DEEDS.rippleAt(0, 2.5).r, 'круги не расходятся');
+  // ворон: пять клевков в воздух; корка лежит у того, кто её клал
+  { let n = 0, was = 0; for (let t = 0; t < 6; t += 0.02) { const v = DEEDS.peckAt(t); if (v > 0.5 && was <= 0.5) n++; was = v; } eq(n, 5, 'клевков:'); }
+  { const a = new Mesh(), b = new Mesh(), c = new Mesh(), g = () => 0; TFR.liveRaven(a, 100, { x: 0, z: 40, deed: Infinity }, g, {}); TFR.liveRaven(b, 100, { x: 0, z: 40, deed: 0.85 }, g, {}); TFR.liveRaven(c, 100, { x: 0, z: 40, deed: Infinity, done: 1 }, g, {});
+    ok(a.p.join() !== b.p.join(), 'ворон не клюёт'); ok(c.count > a.count, 'корки на ветке нет'); }
+  // монета: летит, крутится на ребре и ложится; брошенные лежат
+  { const f = DEEDS.coinAt(0.2), s = DEEDS.coinAt(0.6), e = DEEDS.coinAt(5); ok(f.fly && !s.fly && s.tilt > 0.5 && e.tilt === 0, 'монета не ложится'); }
+  { const a = new Mesh(), b = new Mesh(); TWN.liveFountain(a, 50, {}); TWN.liveFountain(b, 50, { done: 5, deed: Infinity }); ok(b.count > a.count, 'брошенных монет нет'); }
+  // машинист смотрит на ручку и отворачивается обратно
+  ok(DEEDS.brakeLook(0) === 0 && DEEDS.brakeLook(3) === 1 && DEEDS.brakeLook(10) === 0, 'машинист не смотрит на ручку');
+  { const a = new Mesh(), b = new Mesh(); WR.buildMachinist(a, 40, 0); WR.buildMachinist(b, 40, 1); ok(a.p.join() !== b.p.join(), 'голова машиниста не повернулась'); }
+  // проводка: дело — сцена; у жителя с разговором F — дело, разговор — за осмотром; звуки есть
+  const mn = read('../proto3d/main.js'), us = read('../proto3d/undersound.js');
+  ok(/else if \(u === 'scene'\) doDeed\(f\);/.test(mn) && /T\.deed = d\.key; T\.use = 'scene';/.test(mn) && /lookTalk = f\.talk \|\|/.test(mn), 'дело не проведено');
+  for (const fn of ['plop', 'coin', 'pips', 'croak', 'thud', 'strain', 'switchClick', 'dice', 'knocks']) ok(new RegExp('export function ' + fn + '\\(').test(us), 'звука ' + fn + ' нет');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

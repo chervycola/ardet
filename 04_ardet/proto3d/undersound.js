@@ -266,3 +266,54 @@ export function bell(n = 1) {
 }
 // бирка становища стукнулась о столб: дерево о дерево, коротко и сухо (ringthings.js liveStanovishche)
 export function tock(level = 1) { if (!ensure()) return; burst('bandpass', 1150, 3, [[0.002, 0.11 * level], [0.05, 0]]); tone(430, 310, 0.05, 0.035 * level); }
+
+// ── дела у мест наверху (deeds.js): вещь отвечает звуком, слов не прибавляя ──
+// ровный писк — сигнал, а не удар: огибающая с полкой
+function beep(f, len, lv, at = 0, type = 'sine') {
+  const t0 = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = f; env(g, t0, [[0.004, lv], [len - 0.006, lv], [len, 0]]); o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + len + 0.03);
+}
+// камень в озеро: короткий плеск, вода сходится над ним
+export function plop(level = 1) { if (!ensure()) return; tone(520, 140, 0.12, 0.09 * level, 0.42); burst('lowpass', 900, 1, [[0.005, 0.12 * level], [0.18, 0.03], [0.4, 0]], 0.42); tone(900, 300, 0.08, 0.03 * level, 0.47); }
+// монета о сухое дно: звякнула, крутится на ребре всё чаще и тише, легла (deeds.js COIN: падает 0,45 с, крутится 1,5 с)
+export function coin(level = 1) {
+  if (!ensure()) return;
+  const ping = (at, lv) => { tone(3150, 3050, 0.22, 0.05 * lv * level, at); tone(4720, 4650, 0.14, 0.025 * lv * level, at); burst('highpass', 5200, 1.2, [[0.002, 0.03 * lv * level], [0.03, 0]], at); };
+  ping(0.45, 1);
+  for (let at = 0.62, gap = 0.13; at < 1.92; at += gap, gap = Math.max(0.018, gap * 0.86)) ping(at, 0.32 * (1 - (at - 0.62) / 1.5));
+  burst('bandpass', 2600, 2, [[0.004, 0.02 * level], [0.06, 0]], 1.96);
+}
+// провод: шесть коротких сигналов точного времени, потом телеграммы — морзянкой, издалека, и обрываются
+export function pips(level = 1) {
+  if (!ensure()) return;
+  for (let k = 0; k < 6; k++) beep(1000, 0.1, 0.045 * level, 0.5 + k);
+  const M = '...- .. .--  --.. -.. --- .-. --- .--';              // «ЖИВ ЗДОРОВ» — и всё: «подробности письмом» так и не приходят
+  let at = 6.9;
+  for (const ch of M) { if (ch === ' ') { at += 0.2; continue; } const len = ch === '.' ? 0.06 : 0.17; beep(760, len, 0.014 * level, at, 'square'); at += len + 0.06; }
+}
+// ворон: «Потом говорит» — хриплое карканье, раз
+export function croak(level = 1, at = 0) {
+  if (!ensure()) return;
+  const t0 = ctx.currentTime + at, o = ctx.createOscillator(), am = ctx.createOscillator(), amg = ctx.createGain(), g = ctx.createGain(), b = filt('bandpass', 640, 1.8);
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(270, t0); o.frequency.linearRampToValueAtTime(205, t0 + 0.42);
+  am.frequency.value = 38; amg.gain.value = 0.5; am.connect(amg); amg.connect(g.gain);
+  env(g, t0, [[0.03, 0.08 * level], [0.3, 0.06 * level], [0.42, 0]]); o.connect(b); b.connect(g); g.connect(out);
+  o.start(t0); am.start(t0); o.stop(t0 + 0.47); am.stop(t0 + 0.47);
+  burst('bandpass', 1100, 1.4, [[0.03, 0.04 * level], [0.36, 0]], at);
+}
+// плечом в крест: глухо — не шатается
+export function thud(level = 1) { if (!ensure()) return; tone(95, 55, 0.22, 0.16 * level); burst('lowpass', 380, 1, [[0.006, 0.1 * level], [0.16, 0]]); }
+// вентиль прикипел: железо тянет и не идёт, в конце — сухой щелчок
+export function strain(level = 1) {
+  if (!ensure()) return;
+  const t0 = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), b = filt('bandpass', 300, 6);
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(58, t0); o.frequency.linearRampToValueAtTime(64, t0 + 0.9);
+  env(g, t0, [[0.15, 0.05 * level], [0.8, 0.06 * level], [0.95, 0]]); o.connect(b); b.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 1);
+  burst('bandpass', 2400, 3, [[0.003, 0.05 * level], [0.08, 0]], 0.95);
+}
+// стоп-кран: «Под полом тихо щёлкает: стрелка в чугуне переходит в другое положение»
+export function switchClick(level = 1, at = 0.9) { if (!ensure()) return; tone(210, 120, 0.06, 0.09 * level, at); burst('bandpass', 1400, 2.5, [[0.003, 0.07 * level], [0.04, 0]], at); burst('lowpass', 300, 1, [[0.01, 0.06 * level], [0.25, 0]], at + 0.02); }
+// кубик в ящике военной игры: стукнул, покатился, встал
+export function dice(level = 1) { if (!ensure()) return; for (const [at, lv] of [[0.05, 1], [0.21, 0.7], [0.33, 0.5], [0.41, 0.35], [0.47, 0.2]]) { tone(1900, 1500, 0.03, 0.04 * lv * level, at); burst('bandpass', 2300, 3, [[0.002, 0.07 * lv * level], [0.03, 0]], at); } }
+// дверь: раз — и потом два (подвал: «Ты стучишь один раз. Потом два»)
+export function knocks(n = 1, at = 0, level = 1) { if (!ensure()) return; for (let k = 0; k < n; k++) { const a = at + k * 0.34; tone(160, 70, 0.14, 0.3 * level, a); burst('bandpass', 1800, 1.5, [[0.004, 0.2 * level], [0.05, 0]], a); } }

@@ -153,12 +153,13 @@ const TONG = [[5, 9, 2, 0, 2.5], [8, 15, 3, 0, -2.2], [11, 20, 4, 0, 3], [14, 22
 
 // ── КОСТЁР: живое. core — сердцевина свечой и всё прочее; hull — оболочка языков (рисуется изнанкой: кайма и верх) ──
 // cam — где глаз относительно середины огня (полумесяц держится лицом к смотрящему)
-export function fireLive(core, hull, tk, cam = [0, 20, 100]) {
+// sink — доля, на которую языки сели (приношение, deeds.js fireSink: весы под гирей); меньше нуля — чуть выше меры
+export function fireLive(core, hull, tk, cam = [0, 20, 100], sink = 0) {
   const lean = Math.sin(tk * 0.004) * 1.6 + Math.sin(tk * 0.011) * 0.6, J = 7, SIDES = 6;
   const hullId = hull.id(), coreId = core.id();
   TONG.forEach(([bx0, hb, wb, back, tz], i) => {
     const f = 0.5 + 0.5 * Math.sin(tk * (0.07 + i * 0.013) + i * 2.3) * Math.sin(tk * 0.029 + i * 1.7);
-    const H = Math.max(3, hb * (0.72 + 0.28 * f)), x0 = bx0 - 15;
+    const H = Math.max(3, hb * (0.72 + 0.28 * f) * (1 - sink)), x0 = bx0 - 15;
     const at = u => [x0 + Math.sin(tk * 0.055 + i * 1.3 + u * H * 0.32) * u * 2.2 + lean * u * u, 0.6 + u * H, tz + Math.sin(tk * 0.047 + i * 2.1 + u * H * 0.29) * u * 1.5];
     const rad = u => Math.max(0.12, wb / 2 * Math.pow(1 - u, 0.85)) * 1.25;
     const shell = (m, ink, id, uTop, shrink) => {

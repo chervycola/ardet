@@ -10,6 +10,7 @@
 import { C } from './mesh.js';
 import { T, wall, hh, BONE, BONE_D, NIGHT, WOOD, IRON, RED_S } from './models.js';
 import { STONE, MOSS, RUST, SHADE, ball, courses, arc } from './town.js';
+import { RIPPLE, rippleAt, peckAt } from './deedfx.js';
 
 const TAU = Math.PI * 2;
 // грань-земля: растром, как земля пробы (mesh.js: C.GROUND); номер 0 — без контура на стыке с землёй
@@ -408,6 +409,7 @@ export function liveWatchtower(m, tk, E) {
 // бежит по костям (в её красках есть и киноварь)
 export const lakeFish = tk => { const p = pos(tk) % 480; return p < 110 ? Math.sin(p / 110 * Math.PI) : 0; };
 export function liveLake(m, tk, E, g) {
+  lakeRipples(m, E, g);
   const rise = lakeFish(tk); if (rise <= 0) return;
   const y = lakeLevel(g) + 0.3 * (2 * rise - 1), sh = Math.floor(pos(tk) / 7), film = [RED_S, LINE, T(0.6), T(0.42), T(0.3)], oil = k => ({ ...film[(k + sh) % 5], id: 200 + (k + sh) % 5 });
   m.push().move(-12, y, -33);
@@ -417,6 +419,27 @@ export function liveLake(m, tk, E, g) {
   m.box(-1.1, 0, 0.1, 0, 0.25, 0.9, oil(6)); m.box(-1.1, 0, -0.9, 0, 0.25, -0.1, oil(7));              // хвост вилкой
   if (rise > 0.6) m.box(2.6, 0.3, -0.08, 3.6, 1.1, 0.08, T(0.5, { id: 207 }));                          // плавник — нитка
   m.pop();
+}
+
+// камень (дело «БРОСИТЬ КАМЕНЬ», deeds.js): «Круги расходятся — но не симметрично. Они идут только в одну сторону:
+// к тебе». Камень ложится на треть пути от середины к бросившему; круги — дугами к нему одному, по воде, и гаснут,
+// не дойдя до берега; всплеск — в такт со звуком (undersound.js plop)
+const lkIn = (x, z) => Math.hypot((x - LK.CX) / LK.RX, (z - LK.CZ) / LK.RZ) / lkK(Math.atan2(z - LK.CZ, x - LK.CX));
+export function lakeRipples(m, E, g) {
+  const t = E.deed; if (!(t >= 0) || t > RIPPLE.AT + RIPPLE.N * RIPPLE.GAP + RIPPLE.LIFE) return;
+  const wl = lakeLevel(g), a0 = Math.atan2((E.z ?? 0) - LK.CZ, (E.x ?? 0) - LK.CX);
+  const px = LK.CX + Math.cos(a0) * LK.RX * 0.36, pz = LK.CZ + Math.sin(a0) * LK.RZ * 0.36, b0 = Math.atan2((E.z ?? 0) - pz, (E.x ?? 0) - px);
+  const s = t - RIPPLE.AT;
+  if (s > 0 && s < 0.5) { const a = 0.8 * (1 - s / 0.5); for (let k = 0; k < 5; k++) { const an = k * 1.26 + 0.3, r = s * 4; ball(m, px + Math.cos(an) * r, wl + 0.4 + Math.sin(Math.PI * s / 0.5) * 2.2 * (k % 2 ? 0.7 : 1), pz + Math.sin(an) * r, 0.35, steam(a), 5); } }   // всплеск: брызги вверх и врозь
+  for (let i = 0; i < RIPPLE.N; i++) {
+    const R = rippleAt(i, t); if (!R || R.a < FAINT) continue;
+    const n = 12, ink = steam(R.a), w = 0.32, P = (an, r) => [px + Math.cos(an) * r, wl + 0.05, pz + Math.sin(an) * r];
+    for (let k = 0; k < n; k++) {
+      const an0 = b0 - RIPPLE.SPAN / 2 + RIPPLE.SPAN * k / n, an1 = an0 + RIPPLE.SPAN / n * 0.86, [x0, , z0] = P(an0, R.r), [x1, , z1] = P(an1, R.r);
+      if (lkIn(x0, z0) > 0.94 || lkIn(x1, z1) > 0.94) continue;                     // до берега не доходят: гаснут на воде
+      face(m, [P(an0, R.r), P(an1, R.r), P(an1, R.r + w), P(an0, R.r + w)], ink);
+    }
+  }
 }
 
 // русло: по луже раз в две секунды расходится круг
@@ -455,10 +478,11 @@ export function liveAltar(m, tk, E, g, mem) {
 
 // Ворон: тело стоит, голова поворачивается к идущему — на шее, не дальше, чем шее положено; моргает редко; изредка
 // переминается. head — поворот головы от оси тела, eye — открыт ли глаз, up — приподнялся ли
-function ravenBird(m, head, eye, up) {
+function ravenBird(m, head, eye, up, peck = 0) {
   m.push().move(12.5, 36.2 + up, 6.5).rotY(-0.5); const id = m.id(), o = { ...SHADE, id };
   m.push().rotX(-0.25); m.lathe([[0.6, 0], [2.1, 1.4], [2.5, 3.4], [1.9, 5.4], [1.1, 6.4]], 8, { smooth: true, sz: 1.25, ...o }); m.pop();                 // тело
   m.push().move(0, 0, 0.9).rotY(head).move(0, 0, -0.9);                                                                                              // голова — на шее
+  if (peck) m.move(0, 6.3, 1.2).rotX(peck * 0.85).move(0, -6.3, -1.2);                                                                              // клюёт воздух — с шеи вниз
   ball(m, 0, 7.3, 1.6, 1.55, o, 8); m.taper(-0.55, 2.4, 0.55, 3.4, 6.7, -0.12, 4.8, 0.12, 5.1, 6.4, T(0.3, { id })); m.box(-0.5, 7.2, 2.4, 0.5, 7.7, 3.5, T(0.36, { id }));   // клюв тяжёлый
   if (eye) for (const sd of [-1, 1]) m.box(sd * 1.05 - 0.2, 7.5, 2.3, sd * 1.05 + 0.2, 7.9, 2.7, { ...LINE, id: m.id() });                            // глаз — костью
   m.box(-0.5, 8.75, 1, 0.5, 8.9, 2, T(0.4, { id: m.id() })); m.pop();                                                                                    // отлив на темени
@@ -473,7 +497,9 @@ export function ravenHead(x, z) { let a = Math.atan2(x - 12.5, z - 6.5) + 0.5; a
 export function liveRaven(m, tk, E, g, mem) {
   const want = ravenHead(E.x, E.z), dt = mem.tk === undefined ? -1 : Math.max(0, Math.min(30, tk - mem.tk));
   mem.head = dt < 0 ? want : mem.head + (want - mem.head) * (1 - Math.pow(0.94, dt)); mem.tk = tk;
-  ravenBird(m, mem.head, !ravenBlink(tk), ravenStep(tk));
+  ravenBird(m, mem.head, !ravenBlink(tk), ravenStep(tk), peckAt(E.deed));
+  // корка (дело «НАКОРМИТЬ ВОРОНА», deeds.js): «Ты кладёшь корку на ветку. Ворон клюёт — но не корку». Не взята — лежит
+  if (E.done) { m.push().move(15.4, 36.35, 8.6).rotY(0.6); m.box(-0.9, 0, -0.5, 0.9, 0.55, 0.5, { ...BONE_D, tone: 0.5, id: m.id() }); m.box(-0.75, 0.55, -0.38, 0.75, 0.62, 0.38, { ...BONE_D, tone: 0.66, id: m.id() }); m.pop(); }
   // лист под дубом: ветер поднимает и кладёт
   const lift = Math.max(0, Math.sin(pos(tk) * 0.004 + 1.3)) * (0.4 + (E.wind || 0) * 2.2), dir = (E.wx || 0) < 0 ? -1 : 1, x = 14 + lift * 3 * dir, z = 6;
   m.push().move(x, g(x, z) + 0.14 + lift * 2, z).rotY(0.7).rotZ(lift * 0.5 * dir); m.box(-1.5, 0, -1, 1.5, 0.06, 1, { ...BONE_D, tone: 0.84, id: m.id() }); m.pop();

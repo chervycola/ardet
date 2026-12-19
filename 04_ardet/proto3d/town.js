@@ -9,6 +9,7 @@
 import { C } from './mesh.js';
 import { T, wall, hh, BONE, BONE_D, NIGHT, WOOD, STEEL_D, IRON, RED_S } from './models.js';
 import { buildWakeHouse, liveWakeHouse, houseFloor, HOUSE_BLOCKERS, HOUSE_CLEAR, HOUSE_HOLE } from './wakehouse.js';
+import { coinAt, coinSpot, COIN, COINS_SHOWN } from './deedfx.js';
 
 const TAU = Math.PI * 2;
 export const STONE = (v = 0, more) => T(0.5 + v, more), TURF = T(0.2), MOSS = T(0.3), RUST = T(0.24), DIM = { ...NIGHT, tone: 0.03 };
@@ -307,7 +308,24 @@ export function buildGates(m) {
 // жижа дышит: пузырь раз в пять секунд — вздувается, лопается; место всякий раз чуть другое
 // (жижа — овал вокруг столба; пузырь встаёт перед столбом, со стороны идущего с юга)
 export function fountainBubble(tk) { const t = Math.max(0, tk), b = t % 300; if (b >= 40) return null; const n = Math.floor(t / 300), k = b / 40; return { x: -5 + (n % 6) * 2, z: -16 + 5.5 + ((n * 7) % 5 - 2) * 0.9, y: 2.06 + k * 0.5, r: k > 0.6 ? 0.75 : 0.5, pop: k >= 0.8 }; }
-export function liveFountain(m, tk) { const b = fountainBubble(tk); if (b) ball(m, b.x, b.y, b.z, b.r, T(b.pop ? 0.24 : 0.5, { id: m.id() }), 6); }
+export function liveFountain(m, tk, E = {}) { const b = fountainBubble(tk); if (b) ball(m, b.x, b.y, b.z, b.r, T(b.pop ? 0.24 : 0.5, { id: m.id() }), 6); fountainCoins(m, E); }
+// брошенные монеты (дело «МОНЕТА», deeds.js): «звякает о сухое дно и ложится к остальным. Монет много, все лежат лицом
+// вверх». Лежат все брошенные (до сорока — у сухого края, где лежат прежние); последняя летит от руки, крутится на ребре
+// и ложится (deedfx.js coinAt — в такт со звоном, undersound.js coin)
+function fountainCoins(m, E) {
+  const n = Math.min(E.done || 0, COINS_SHOWN); if (!n) return;
+  const ink = T(0.7, { id: m.id() }), c = coinAt(E.deed), busy = c && E.deed < COIN.FALL + COIN.SPIN;
+  for (let i = 0; i < n; i++) {
+    const [x, z, rot] = coinSpot(i);
+    if (i === n - 1 && busy) {
+      if (c.fly) {                                                                 // летит: от бросившего, дугой, ребром вперёд
+        const dx = (E.x ?? x) - x, dz = (E.z ?? z) - z, d = Math.hypot(dx, dz) || 1, f = Math.min(d, 12), u = c.u;
+        m.push().move(x + dx / d * f * (1 - u), 2.1 + 5 * (1 - u) + Math.sin(Math.PI * u) * 3, z + dz / d * f * (1 - u)).rotY(c.spin).rotZ(c.tilt);
+      } else m.push().move(x, 2.02 + 0.4 * Math.sin(c.tilt), z).rotY(rot + c.spin).rotZ(c.tilt);   // на ребре: крутится, ложится
+      m.box(-0.4, -0.05, -0.4, 0.4, 0.05, 0.4, ink); m.pop();
+    } else { m.push().move(x, 2.02, z).rotY(rot); m.box(-0.4, 0, -0.4, 0.4, 0.1, 0.4, ink); m.pop(); }
+  }
+}
 export function buildFountain(m) {
   m.push().move(0, 0, -16);
   { const id = m.id(), n = 48; for (let k = 0; k < n; k++) { if (k % 3 === 2) continue; const a0 = k / n * TAU, a1 = (k + 0.8) / n * TAU, P = (a, r) => [Math.sin(a) * r, 0.14, Math.cos(a) * r]; m.quad(P(a0, 24.6), P(a1, 24.6), P(a1, 23.6), P(a0, 23.6), { ...T(0.8), id }); } }   // очередь мелом по кругу — замкнута

@@ -187,10 +187,11 @@ export function buildSteam(m, tk, wx = 0) {
   }
   return m;
 }
-// машинист: на своём месте, лицом вперёд (к носу), стоит по крену будки; дышит — и только
-export function buildMachinist(m, tk) {
+// машинист: на своём месте, лицом вперёд (к носу), стоит по крену будки; дышит — и только. Дёрнули стоп-кран
+// (deeds.js, «СТОП-КРАН») — «чуть поворачивает голову — не к тебе, к ручке»: look 0…1 (deedfx.js brakeLook)
+export function buildMachinist(m, tk, look = 0) {
   m.push().rotX(TRAIN_LEAN);
-  buildFolk(m, MACHINIST, tk);
+  buildFolk(m, look ? { ...MACHINIST, look: 0.62 * look, nod: 0.3 * look } : MACHINIST, tk);
   m.pop();
   return m;
 }
