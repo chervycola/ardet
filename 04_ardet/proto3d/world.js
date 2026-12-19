@@ -148,8 +148,9 @@ export function thingsIn(x0, y0, x1, y1, step = 0) {
       draw: ctx => { const gy = loc.y + loc.h; RESIDENT_PROPS[RS.id](ctx, loc, gy, step); if (RS.over) RS.over(ctx, loc, gy, step); },
     });
   }
+  // id — у вещей, которые его носят (следы «после четырёх» am_*): по нему повторный осмотр объёма и записка в канцелярию
   const prop = (p, kind, mx = 6, up = 6) => out.push({
-    kind, name: p.name || p.kind || '', look: p.look || '', flat: !!p.flat,
+    kind, id: p.id || undefined, name: p.name || p.kind || '', look: p.look || '', flat: !!p.flat,
     x0: p.x - p.w / 2 - mx, y0: p.gy - p.h - up, w: p.w + mx * 2, h: p.h + up + 6, ax: p.x, gy: p.gy, big: p.w * p.h,
     draw: ctx => p.draw(ctx),
   });
