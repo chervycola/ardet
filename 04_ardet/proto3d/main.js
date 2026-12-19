@@ -21,7 +21,7 @@
 import './shim.js';
 import * as W from './world.js';
 import { ZS, makeLevel, levelHeight, makeToneAt, toneCanvas } from './terrain.js';
-import { buildAtlas } from './atlas.js';
+import { buildAtlas, warmLightPx, redMass } from './atlas.js';
 import { extrude } from './solid.js';
 import { archVolume, archDepth } from './archvol.js';        // объём постройки эпохи из плана набора (этап 2 плана моделирования)
 import { blueNoise } from './noise.js';
@@ -92,6 +92,9 @@ let curZone = { ring: -1, side: '' };
 // шов (seam.js): кадр распускается → изнанка, пока мир собирается → сборка; lastF — последний кадр, по нему печатается изнанка
 let seam = null, lastF = null;
 const medBuf = new Float32Array(16);                    // носитель: новый (0–7), прежний (8–15)
+// луна — костью, как на эталоне мира (G0_1_v2_dark); ?moon=cinnabar — проба к вопросу 3 записки о рисовке эпох: киноварной
+// плашкой, сплошной (вторая краска плоской игры). Только флагом, на весь диск — по слову автора
+const MOON_INK = Q.get('moon') === 'cinnabar' ? 0.8 : 0.4;
 const MED_Q = Q.get('med') !== null && Q.get('med') !== '' && !isNaN(+Q.get('med')) ? clamp(Math.round(+Q.get('med')), 0, 11) : null;   // ?med=7 — носитель кольца (для снимков)
 const SEAM_Q = (() => { const m = /^(unravel|under|turn|assemble):([\d.]+)$/.exec(Q.get('seam') || ''); return m ? { stage: m[1], k: +m[2] } : null; })();   // ?seam=under:0.7 — такт шва на снимке
 // изнанка (under.js): пока странник внизу — UND; карман (билет «до колодца. туда.») помнится в браузере
@@ -650,6 +653,7 @@ async function loadScene(key, first = false) {
         tulip = { p, ww, card: c }; figs.push({ p, yaw: rot, l: T.loc, build: (m, tk) => buildTulip(m, ww, depth, planeShake(S.t - planeT), tk) }); }
     }
     const s = R.addSolid(vol || extrude(AD, AS, c, place), atlasTex); s.vol = true; hidden.add(c); if (vol) { archVols++; s.own = true; }
+    s.redMass = redMass(AD, AS, c).mass;                                                       // киноварь массой: ночью — тоном краски (render.js uRedNight)
     c.tf = { k, rot, X: c.X, Y: c.Y, Z: c.Z - depth / 2, half: depth / 2, ax0: c.wx0 + c.w / 2, vol: vol ? { vol, place, D: volD } : null };   // vol — чтобы тёплое окно светило со своей стены
     if (k !== 1) {
       // упор выросшей постройки: по столбцам рисунка — где у земли есть краска, там стена (в ворота пилона пройти можно)
@@ -727,11 +731,12 @@ async function loadScene(key, first = false) {
       continue;
     }
     if (T.light || c.model || T.kind === 'вещь жителя') continue;
-    // тёплое в рисунке светит: жаровня, огонь, окно — свет на землю и на соседние вещи («свет как вещество»)
+    // тёплое в рисунке светит: жаровня, огонь, окно — свет на землю и на соседние вещи («свет как вещество»);
+    // золото иконы и кинцуги — краска, не огонь: не светит (atlas.js warmLightPx)
     let n = 0, sx = 0, sy = 0, bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1;
     for (let y = c.v0; y < c.v1; y++) for (let x = c.u0; x < c.u1; x++) {
-      const kk = (y * AS + x) * 4, r = AD[kk], gch = AD[kk + 1], b = AD[kk + 2];
-      if (AD[kk + 3] > 200 && r > 168 && gch > 87 && gch < 184 && b < 107 && (r - Math.min(gch, b)) / r > 0.52) { n++; sx += x - c.u0; sy += y - c.v0; bx0 = Math.min(bx0, x - c.u0); by0 = Math.min(by0, y - c.v0); bx1 = Math.max(bx1, x - c.u0 + 1); by1 = Math.max(by1, y - c.v0 + 1); }
+      const kk = (y * AS + x) * 4;
+      if (warmLightPx(AD[kk], AD[kk + 1], AD[kk + 2], AD[kk + 3])) { n++; sx += x - c.u0; sy += y - c.v0; bx0 = Math.min(bx0, x - c.u0); by0 = Math.min(by0, y - c.v0); bx1 = Math.max(bx1, x - c.u0 + 1); by1 = Math.max(by1, y - c.v0 + 1); }
     }
     if (n < 6) continue;
     // у постройки объёмом лицо не на линии земли (стена с окнами бывает глубже цоколя): свет — у своей стены, а не в воздухе перед ней
@@ -1986,7 +1991,7 @@ function draw() {
     eye, right, up, fwd, tanX, tanY, near: UND ? 0.5 : NEAR, far: UND ? 8000 : FAR,   // под землёй — ближе: у стены под углом глаз за неё не заглядывает
     sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
     lights: lightBuf, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
-    haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, fireZ: UND ? 1e9 : 7000, idZ: 900,
+    haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, moonInk: MOON_INK, fireZ: UND ? 1e9 : 7000, idZ: 900,
     wake: wakeAll,
     plate: pl, mis: misregAt(pl, tk), scr: CALM ? null : scratchUniforms(pl, tk / 60, R.w, R.h, plateK()), dry: penDry(S.phase), tick: tk, glitch: sw ? sw.glitch : 0, seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1, dark: darkF, frost: UND ? UND.frostScreen : 0,
     // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)

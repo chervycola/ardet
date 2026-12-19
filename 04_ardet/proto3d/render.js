@@ -81,6 +81,20 @@ float pointLightsN(vec3 wp, vec3 n) {
   }
   return l;
 }
+// огни на постройке — тоже по наклону грани, но огонь не точка: пламя величиной в четверть своего охвата. Грань, перед
+// которой огонь стоит, светится и вскользь (окно и жаровня светят на свою стену, как прежде); грань, за которой он, —
+// в ночи (пятая доля, как у форм): к очагу лицом — в свету, спиной — во тьме, граница резкая
+float pointLightsS(vec3 wp, vec3 n) {
+  float l = 0.0;
+  for (int i = 0; i < 8; i++) {
+    vec3 d = uLights[i].xyz - wp;
+    float r = uLights[i].w, d2 = dot(d, d), c = dot(n, d), h = 0.25 * r;
+    float k = max(0.0, 1.0 - d2 / (r * r));
+    float lit = c > 0.0 ? (c + h) * inversesqrt(max(d2 + 2.0 * c * h + h * h, 1e-4)) : 0.0;
+    l += uLightK[i] * k * k * (0.2 + 0.8 * lit);
+  }
+  return l;
+}
 `;
 
 // «сплошная краска» в кадре сцены (канал G): 0 — растр по яркости, 0.2 — НОЧЬ, 0.4 — КОСТЬ, 0.6 — СВЕЧА,
@@ -97,6 +111,15 @@ void spriteTone(vec3 c, out float lum, out float code) {
   lum = clamp(pow(l, 0.8) * 1.25, 0.0, 1.0);
 }
 `;
+// тот же счёт сплошной краски, что spriteTone в шейдере (r, g, b — 0…255): для листа (main.js — много ли киновари
+// на постройке, atlas.js redMass) и для проверок
+export function toneCode(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx > 0.001 ? (mx - mn) / mx : 0;
+  if (r > 0.66 && sat > 0.52 && g > 0.34 && g < 0.72 && b < 0.42) return 0.6;
+  if (r > 0.5 && sat > 0.6 && g < 0.36 && b < 0.34) return 0.8;
+  return 0;
+}
 
 // проёмы в земле: где место лежит ниже земли (подвал, пропасть, чаша кратера, вода) или стоит на своей площадке,
 // сетки земли нет — землю там даёт форма. Эллипсы и выпуклые многоугольники (до восьми сторон) в осях сцены
@@ -280,6 +303,7 @@ in vec3 vW; in vec3 vN; in vec2 vUV;
 layout(location=0) out vec4 o;
 uniform sampler2D uAtlas;
 uniform float uOwn;                                                  // объём постройки из плана: грань, стоящая к солнцу спиной, своей тенью не гасится
+uniform float uRedNight;                                             // ночь, а на постройке киноварь массой (atlas.js redMass): её печатает тон, не сплошная краска
 uniform int uRevealN;
 uniform vec4 uReveal[4];
 ${LIGHT_GLSL}
@@ -291,6 +315,10 @@ void main() {
   if (t.a < 0.4) discard;
   float lum, code;
   spriteTone(t.rgb / t.a, lum, code);
+  // ночью «киноварь только точками» (STYLE_SYSTEM.md:18): у постройки с красным массой (колонны, клинья, сукно) её
+  // киноварь печатает тон своей краски — растр по свету, как прочая краска: пеплом и костью. Правило — на всю карточку:
+  // точка на такой постройке (вешка пирамиды) ночью гаснет вместе с массой; у прочих построек точки остаются
+  if (uRedNight > 0.5 && code > 0.7) code = 0.0;
   vec3 n = normalize(vN);
   float ndl = max(dot(n, uSunDir), 0.0);
   // рисунок несёт свою светотень: свет по наклону — вполсилы, иначе лицо, стоящее к солнцу спиной, слепнет.
@@ -298,7 +326,9 @@ void main() {
   // (тень от соседей на освещённых гранях остаётся): лицо в полутени, а не в черноте
   float sh = shadowAt(vW + n * 1.2 + uSunDir * 0.6);
   if (uOwn > 0.5) sh = mix(1.0, sh, smoothstep(0.0, 0.2, dot(n, uSunDir)));
-  float l = uAmb + uSun * (0.42 + 0.98 * ndl) * sh + pointLights(vW);
+  // огни — по наклону грани (pointLightsS): у очага «пол-объёма в свету, пол-объёма в ночи» (кольцо 4); сквозь стену
+  // огонь больше не светит, а своё окно на свою стену светит, как прежде
+  float l = uAmb + uSun * (0.42 + 0.98 * ndl) * sh + pointLightsS(vW, n);
   // контактная тень: у земли стены темнее — основание утоплено в грунт
   float ao = smoothstep(0.0, 7.0, vW.y);
   l *= 0.65 + 0.35 * ao;
@@ -548,6 +578,7 @@ uniform sampler2D uNoise;
 uniform vec2 uRes, uTan;
 uniform mat3 uCamRot;
 uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uDisc, uEdges, uStars, uFireZ, uIdZ, uMoonPhase;
+uniform float uMoonInk;                                      // краска луны: 0.4 — кость (как на эталоне мира), 0.8 — киноварь (проба к вопросу 3, ?moon=cinnabar)
 uniform float uTick, uGlitch;
 uniform vec4 uPlate;                                         // пластина (plate.js): зерно, ячейка зерна (точек кадра), плёнка (0 — зерно стоит на листе, 1 — новое каждый кадр), кромка (точек)
 uniform vec4 uVig;                                           // виньетка кольца (plate.js VIGN): круглая, линза, след доски, полосы вытирания
@@ -680,10 +711,11 @@ void main() {
     vec2 sp = cell * 9.0 + floor(vec2(hash(cell + 3.7), hash(cell + 9.1)) * 9.0);
     if (el > 0.02 && h < uStars && floor(q.xy) == sp) code = 0.4;
     float moonDot = dot(dir, uSunDir);
+    // луна — плашкой одной краски, без растра (кость или киноварь: тепло и красное не растрируются)
     if (moonDot > uDisc) {
-      if (uMoonPhase < 0.05) { code = 0.4; }
+      if (uMoonPhase < 0.05) { code = uMoonInk; }
       else { vec3 pd = normalize(cross(uSunDir, vec3(0.0, 1.0, 0.0)));
-        if (dot(dir, normalize(uSunDir + pd * uMoonPhase * 0.06)) <= uDisc) code = 0.4; }
+        if (dot(dir, normalize(uSunDir + pd * uMoonPhase * 0.06)) <= uDisc) code = uMoonInk; }
     }
     // край диска горит: там, где небо встречает дальнюю землю, — нитка сплошного тепла
     float db = texelFetch(uDepth, clamp(p - ivec2(0, 1), ivec2(0), mx), 0).r;
@@ -1063,7 +1095,7 @@ export function createRenderer(canvas) {
     for (const S of R.solids) {
       if (!S.on) continue;
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, S.atlasTex);
-      if (!depthOnly) gl.uniform1f(ps.u.uOwn, S.own ? 1 : 0);
+      if (!depthOnly) { gl.uniform1f(ps.u.uOwn, S.own ? 1 : 0); gl.uniform1f(ps.u.uRedNight, S.redMass && F.night ? 1 : 0); }
       gl.bindVertexArray(S.vao);
       gl.drawElements(gl.TRIANGLES, S.n, gl.UNSIGNED_INT, 0);
     }
@@ -1164,7 +1196,7 @@ export function createRenderer(canvas) {
     gl.uniform1f(pp.u.uPat, (Math.PI / 4) * (R.h / 2) / F.tanY);
     gl.uniform1f(pp.u.uNight, F.night ? 1 : 0); gl.uniform1f(pp.u.uHaze, F.haze);
     gl.uniform1f(pp.u.uFogD, F.fogD); gl.uniform1f(pp.u.uFogLum, F.fogLum);
-    gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform1f(pp.u.uIdZ, F.idZ ?? 900); gl.uniform1f(pp.u.uDisc, F.disc); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars); gl.uniform1f(pp.u.uMoonPhase, F.moonPhase ?? 0);
+    gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform1f(pp.u.uIdZ, F.idZ ?? 900); gl.uniform1f(pp.u.uDisc, F.disc); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars); gl.uniform1f(pp.u.uMoonPhase, F.moonPhase ?? 0); gl.uniform1f(pp.u.uMoonInk, F.moonInk ?? 0.4);
     gl.uniform3fv(pp.u.uSunDir, F.sunDir);
     gl.uniform1i(pp.u.uMode, F.mode);
     // пластина (plate.js): зерно, ячейка, плёнка, кромка; виньетка кольца; царапины; приводка тёплого — без неё оттиск чистый

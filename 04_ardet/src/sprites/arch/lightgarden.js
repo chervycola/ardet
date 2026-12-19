@@ -780,7 +780,9 @@ function fachLive(c, x, gy, t) {
   const h = hang(`guild:${X0}:${Y0}`, X0 + 44.5, Y0 + 45, 3, { sail: 0.04, damp: 0.993, gy: Y0 + 76, r: 3 });
   const o = Math.max(-1, Math.min(1, Math.round(tipOf(h).x - (X0 + 44.5))));
   R(c, A, X0 + 44, Y0 + 45, 1, 2);
-  R(c, VRED, X0 + 43 + o, Y0 + 47, 4, 4); R(c, mix9(K, B, 0.3), X0 + 43 + o, Y0 + 47, 4, 1);
+  // светлая кромка — киноварь пополам с костью: при 0,3 кости розовое выходило насыщенным и для объёма
+  // читалось свечой (render.js spriteTone) — ложное тепло; пополам — свет на краске, не огонь
+  R(c, VRED, X0 + 43 + o, Y0 + 47, 4, 4); R(c, mix9(K, B, 0.5), X0 + 43 + o, Y0 + 47, 4, 1);
   R(c, B, X0 + 43 + o, Y0 + 49, 1, 1); R(c, B, X0 + 44 + o, Y0 + 48, 2, 1); R(c, B, X0 + 46 + o, Y0 + 49, 1, 1);   // знак цеха — стропило
 }
 const fachwerk = split(fachBody, fachLive);

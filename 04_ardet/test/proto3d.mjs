@@ -13,10 +13,10 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { blueNoise, bayer } from '../proto3d/noise.js';
-import { shelfPack, tightBox } from '../proto3d/atlas.js';
+import { shelfPack, tightBox, warmLightPx, redMass, RED_MASS, RED_DOT } from '../proto3d/atlas.js';
 import { ZS, makeLevel, levelHeight } from '../proto3d/terrain.js';
 import { extrude } from '../proto3d/solid.js';
-import { M4, shadowMatrices, packHoles, inHoles, HOLE_N } from '../proto3d/render.js';
+import { M4, shadowMatrices, packHoles, inHoles, HOLE_N, toneCode } from '../proto3d/render.js';
 import { Mesh, C, inkOf } from '../proto3d/mesh.js';
 // формы берут карты точек и каскад из модулей игры — тем нужен браузер: заглушки стенда
 await import('../hunt/sheet/env.mjs');
@@ -3077,6 +3077,92 @@ test('перо по суткам: сухость — счёт плоской и�
   ok(/float k1 = penKeep\(f1, a1, fwidth\(f1\), fwidth\(a1\)\), k2 = penKeep\(f2, a2, fwidth\(f2\), fwidth\(a2\)\);/.test(model), 'пропуски не по обоим семействам');
   ok(/ink = strokes\(f1, vAtt\.x \* 0\.34\) \* k1;/.test(model) && /ink = D > 0\.94 \? 1\.0 : max\(strokes\(f1, D\) \* k1, strokes\(f2, \(D - 0\.5\) \* 1\.7\) \* k2\);/.test(model) && /ink = strokes\(f1, lum \* 1\.5\) \* k1;/.test(model), 'пропуски не во всех линиях или в заливке');
   ok(/gl\.uniform1f\(pm\.u\.uDry, F\.dry \|\| 0\);/.test(rd), 'сухость пера не доходит до штриха');
+});
+
+// ── дисциплина тепла (weave/EPOCH_DRAWING_2026-12-19.md, смета п.2 и п.3; проба к вопросу 3) ──
+// рисунок места на холсте стенда — как его кладёт лист рисунков объёма; t — шаг мира (ночью горят окна)
+const EGG = await import('../src/sprites/eggObjects.js');
+const NIGHT_STEP = (() => { for (let q = 0; q < GSKY.DAY_LEN; q += 300) if (GSKY.skyAt(GSKY.phaseAt(q)).name === 'ночь') return q; return 0; })();
+function sheetOf(draw, w, h) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d');
+  W.setCtx(c); draw(c);
+  return { data: cv.data, AS: w, card: { u0: 0, v0: 0, w, h } };
+}
+const archSheet = (id, t = NIGHT_STEP) => { const l = W.locations.find(q => q.id === id), w = Math.ceil(l.w) + 40, h = Math.ceil(l.h) + 40;
+  return sheetOf(c => { c.translate(-(l.archX - w / 2), -(l.archGy - h + 8)); l.archDraw(c, l.archX, l.archGy, t); }, w, h); };
+const pxCount = (S, f) => { let n = 0; for (let i = 0; i < S.data.length; i += 4) if (S.data[i + 3] >= 102 && f(S.data[i], S.data[i + 1], S.data[i + 2], S.data[i + 3])) n++; return n; };
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+
+test('огни на постройках — по наклону грани: к очагу лицом в свету, спиной в ночи; окно на свою стену светит, как прежде', () => {
+  const rd = read('../proto3d/render.js'), solid = rd.slice(rd.indexOf('const SOLID_FS'), rd.indexOf('const SOLID_DEPTH_FS'));
+  ok(/\+ pointLightsS\(vW, n\);/.test(solid) && !/pointLights\(vW\)/.test(solid), 'постройки светятся огнём без нормали');
+  ok(/float r = uLights\[i\]\.w, d2 = dot\(d, d\), c = dot\(n, d\), h = 0\.25 \* r;/.test(rd) && /float lit = c > 0\.0 \? \(c \+ h\) \* inversesqrt\(max\(d2 \+ 2\.0 \* c \* h \+ h \* h, 1e-4\)\) : 0\.0;/.test(rd)
+    && /l \+= uLightK\[i\] \* k \* k \* \(0\.2 \+ 0\.8 \* lit\);/.test(rd), 'огонь на постройке — не по правилу пламени в четверть охвата');
+  // тот же счёт, что в шейдере: доля огня на грани (без спада по расстоянию)
+  const lit = (d, n, r) => { const c = d[0] * n[0] + d[1] * n[1] + d[2] * n[2], h = 0.25 * r, d2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]; return 0.2 + 0.8 * (c > 0 ? (c + h) / Math.sqrt(d2 + 2 * c * h + h * h) : 0); };
+  const old = (d, n) => 0.2 + 0.8 * Math.max(0, (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) / Math.hypot(...d));   // как у собранных форм (pointLightsN)
+  const r = 120, wall = [0, 0, 1];
+  // очаг перед объёмом: лицо к огню — в свету, спина — в ночи (пятая доля)
+  near(lit([0, 0, 30], wall, r), 1, 1e-9, 'лицо к очагу:'); near(lit([0, 0, -30], wall, r), 0.2, 1e-9, 'спина к очагу:');
+  ok(lit([0, 0, 30], wall, r) / lit([30, 0, 0], [-1, 0, 0], r) > 4, 'граница света у очага не резкая');
+  // своё окно: огонь в двух точках перед стеной — стена вокруг окна светится и вскользь (точечный счёт гасил бы её втрое)
+  for (const x of [10, 30, 60]) { const d = [x, 0, 2]; ok(lit(d, wall, r) >= 0.55 && lit(d, wall, r) > 1.6 * old(d, wall), `стена в ${x} от своего окна гаснет: ${lit(d, wall, r).toFixed(2)}`); }
+});
+
+test('золото иконы и кинцуги — краска свечой, но не огонь: на землю не светит; свеча и огонь светят, как прежде', () => {
+  const C0 = rgb('#E28A3A'), ICON = rgb('#D4AF37'), SEAM = rgb('#daa520'), BRASS = rgb('#b8860b'), FIRE = rgb('#ff7020'), DIM = rgb('#b87435'), K = rgb('#C23B2B');
+  for (const [c, name] of [[C0, 'свеча'], [FIRE, 'огонь'], [DIM, 'свеча в сепии']]) ok(warmLightPx(...c, 255), name + ' не светит');
+  for (const [c, name] of [[ICON, 'золото иконы'], [SEAM, 'шов кинцуги'], [BRASS, 'латунь фонда']]) { ok(!warmLightPx(...c, 255), name + ' светит, как огонь'); eq(toneCode(...c), C.CANDLE, name + ' не печатается свечой:'); }
+  ok(!warmLightPx(...C0, 150) && !warmLightPx(...K, 255), 'светит полупрозрачное или киноварь');
+  // в мире: икона белокаменного храма напечатана, но огней от неё нет; шов кинцуги — то же
+  const temple = archSheet('ar_50'), cup = sheetOf(c => EGG.drawEggObject(c, 'kintsugi', 20, 30, NIGHT_STEP), 40, 40);
+  ok(pxCount(temple, (r, g, b) => toneCode(r, g, b) === C.CANDLE) >= 10 && pxCount(temple, warmLightPx) === 0, 'икона храма не печатается или светит');
+  ok(pxCount(cup, (r, g, b) => toneCode(r, g, b) === C.CANDLE) >= 3 && pxCount(cup, warmLightPx) === 0, 'шов кинцуги не печатается или светит');
+  ok(pxCount(archSheet('ar_45'), warmLightPx) >= 20, 'ночное окно фахверка не светит');
+  ok(/if \(warmLightPx\(AD\[kk\], AD\[kk \+ 1\], AD\[kk \+ 2\], AD\[kk \+ 3\]\)\) \{ n\+\+;/.test(read('../proto3d/main.js')), 'огни мест набираются мимо отбора');
+});
+
+test('ложное тепло кромки цехового щита убрано: кромка — свет на краске, щит — одна киноварь, окно горит', () => {
+  const S = archSheet('ar_45'), w = S.AS, at = (x, y) => (y * w + x) * 4, code = i => toneCode(S.data[i], S.data[i + 1], S.data[i + 2]);
+  // щит — единственная киноварь фахверка (рисунок крупнее в полтора раза): его рамка, кромка над ней, тепло вокруг
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, red = 0, cand = 0, edge = 0;
+  for (let y = 0; y < S.card.h; y++) for (let x = 0; x < w; x++) { const i = at(x, y); if (S.data[i + 3] >= 102 && code(i) === C.CINNABAR) { red++; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } }
+  ok(red >= 6 && x1 - x0 < 12 && y1 - y0 < 12, 'щит потерял киноварь или она не одна: ' + red);
+  for (let y = y0 - 3; y <= y1 + 3; y++) for (let x = x0 - 3; x <= x1 + 3; x++) { const i = at(x, y); if (S.data[i + 3] >= 102 && code(i) === C.CANDLE) cand++; }
+  for (let x = x0; x <= x1; x++) { const i = at(x, y0 - 1); if (S.data[i + 3] >= 102 && code(i) === 0) edge++; }
+  eq(cand, 0, 'у щита тёплое:'); ok(edge >= 3, 'светлой кромки над щитом нет: ' + edge);
+  const m = redMass(S.data, S.AS, S.card); eq([m.flame, m.mass], [0, false], 'щит касается свечи или стал массой:');
+  ok(pxCount(S, (r, g, b) => toneCode(r, g, b) === C.CANDLE) >= 20, 'окно фахверка погасло');
+  ok(/R\(c, mix9\(K, B, 0\.5\), X0 \+ 43 \+ o, Y0 \+ 47, 4, 1\);/.test(read('../src/sprites/arch/lightgarden.js')), 'кромка щита другой краской');
+});
+
+test('ночью киноварь массой на постройках — тоном краски; точки, одна вещь и огонь — сплошной; днём — как было', () => {
+  // счёт краски листа — тот же, что в шейдере (render.js spriteTone) и у форм (mesh.js inkOf)
+  for (const h of ['#E28A3A', '#C23B2B', '#D9CFB8', '#0D0B0A', '#8A8D8F', '#3D4A3A', '#D4AF37', '#daa520', '#893629', '#c96755', '#ce8572', '#ff7020', '#6b0f1a']) eq(toneCode(...rgb(h)), inkOf(h).code, h + ':');
+  // площадь: пятна киновари не меньше RED_DOT — краска; касается свечи — огонь; от RED_MASS — масса
+  const blank = (w, h) => ({ data: new Uint8ClampedArray(w * h * 4), AS: w, card: { u0: 0, v0: 0, w, h } });
+  const put = (S, x0, y0, w, h, c) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) S.data.set([...rgb(c), 255], (y * S.AS + x) * 4); };
+  let S = blank(40, 40); put(S, 2, 2, 10, 6, '#C23B2B'); eq(redMass(S.data, S.AS, S.card), { paint: 60, flame: 0, dots: 0, mass: true }, 'колонна:');
+  S = blank(40, 40); for (let k = 0; k < 6; k++) put(S, 2 + k * 6, 2, 3, 3, '#C23B2B'); eq(redMass(S.data, S.AS, S.card).mass, false, 'огоньки — точки:');
+  S = blank(40, 40); put(S, 2, 2, 10, 6, '#C23B2B'); put(S, 12, 2, 2, 6, '#E28A3A'); eq(redMass(S.data, S.AS, S.card), { paint: 0, flame: 60, dots: 0, mass: false }, 'язык огня со свечой:');
+  S = blank(40, 40); put(S, 2, 2, 8, 5, '#C23B2B'); eq(redMass(S.data, S.AS, S.card).mass, false, 'одна вещь в сорок точек:');
+  ok(RED_DOT === 10 && RED_MASS === 50, 'пороги сдвинуты без переписи');
+  // в мире: красная архитектура — масса; огни, щиты, звезда, штамп и огонь Кувейта — нет
+  for (const id of ['ar_48', 'ar_35', 'ar_62', 'ar_55', 'ar_119']) ok(redMass(...Object.values(archSheet(id))).mass, W.locations.find(q => q.id === id).name + ': киноварь массой не узнана');
+  for (const id of ['ar_141', 'ar_144', 'ar_105', 'ar_120', 'ar_87', 'ar_40', 'ar_1', 'ar_46']) ok(!redMass(...Object.values(archSheet(id))).mass, W.locations.find(q => q.id === id).name + ': точки, одна вещь или огонь — массой');
+  // проводка: признак — при сборке постройки; ночью у такой постройки киноварь — тоном (растр по свету), днём — сплошная
+  const rd = read('../proto3d/render.js'), mn = read('../proto3d/main.js');
+  ok(/s\.redMass = redMass\(AD, AS, c\)\.mass;/.test(mn), 'постройка не знает, много ли на ней киновари');
+  ok(/gl\.uniform1f\(ps\.u\.uRedNight, S\.redMass && F\.night \? 1 : 0\);/.test(rd) && /if \(uRedNight > 0\.5 && code > 0\.7\) code = 0\.0;/.test(rd), 'ночью киноварь массой — сплошной');
+});
+
+test('луна: по умолчанию костью, как на эталоне мира; ?moon=cinnabar — киноварной плашкой, без растра (проба к вопросу 3)', () => {
+  const rd = read('../proto3d/render.js'), mn = read('../proto3d/main.js');
+  ok(/const MOON_INK = Q\.get\('moon'\) === 'cinnabar' \? 0\.8 : 0\.4;/.test(mn) && /moonInk: MOON_INK,/.test(mn), 'флага луны нет или он не по умолчанию');
+  eq([0.4, 0.8], [C.BONE, C.CINNABAR], 'краски луны:');
+  const moon = rd.slice(rd.indexOf('if (moonDot > uDisc) {'), rd.indexOf('// край диска горит'));
+  eq((moon.match(/code = uMoonInk;/g) || []).length, 2, 'серп и полная луна — разной краской:'); ok(!/code = 0\.4/.test(moon), 'луна кладётся костью мимо флага');
+  ok(/gl\.uniform1f\(pp\.u\.uMoonInk, F\.moonInk \?\? 0\.4\);/.test(rd), 'краска луны не идёт в оттиск');
 });
 
 console.log(`${pass}/${pass + fail} passed`);
