@@ -2768,7 +2768,7 @@ test('дела у мест: сцена канона дословно, своё �
   ok(DEEDS.deedScene('campfire_throw', 7, true).sermon && !DEEDS.deedScene('campfire_throw', 6, true).sermon, 'речь огня не помечена');
   ok(/residentsNow\(\(DEEDS\.deedMem\.day \+ S\.phase - worldClock\(0\)\) \* W\.DAY_LEN\);/.test(mn) && /RES\.leftOfLine = S\.x < bl\.x \+ 20;/.test(mn) && /RES\.exam\.sat \+= dt \* 60;/.test(mn), 'жители живут по часам прежней игры');
   // машинист смотрит на ручку (прямо перед ним, чуть ниже глаза): голову к окну не поворачивает, опускает
-  ok(/look: -0\.05 \* look, nod: -0\.22 \* look/.test(read('../proto3d/wrecks.js')), 'машинист смотрит к окну');
+  ok(/look: -0\.03 \* look, nod: -0\.14 \* look/.test(read('../proto3d/wrecks.js')), 'машинист смотрит к окну');
   // корка — на кромке гнезда: под ней гнездо, а не воздух
   { const m = new Mesh(); TFR.buildRaven(m, () => 0, { live: true }); const [cx, cy, cz] = TFR.RAVEN_CRUST; let below = 1e9;
     // отвесный луч из-под корки вниз: первая поверхность гнезда (четырёхугольники меша — по два треугольника)
