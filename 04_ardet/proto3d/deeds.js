@@ -53,6 +53,9 @@ try { loadResidents(JSON.parse(localStorage.getItem(RES_KEY) || 'null')); } catc
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(deedMem)); } catch (e) { /* не помнится */ } };
 export const saveRes = () => { try { localStorage.setItem(RES_KEY, JSON.stringify(saveResidents())); } catch (e) { /* не помнится */ } };
 export function nextDay() { deedMem.day++; save(); }
+// самолёт над кухней с тюльпаном (tulip.js): в какие сутки уже прошёл — раз за ночь, и после перезагрузки тоже
+export const planeDay = () => (Number.isFinite(deedMem.plane) ? deedMem.plane : -1);
+export function notePlane(day) { deedMem.plane = day; save(); }
 export const deedCount = key => deedMem.n[key] || 0;
 export function noteDeed(key) { deedMem.n[key] = deedCount(key) + 1; save(); return deedMem.n[key]; }
 export function _resetDeeds() { deedMem.n = {}; deedMem.day = 0; }

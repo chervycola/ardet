@@ -318,3 +318,21 @@ export function switchClick(level = 1, at = 0.9) { if (!ensure()) return; tone(2
 export function dice(level = 1) { if (!ensure()) return; for (const [at, lv] of [[0.05, 1], [0.21, 0.7], [0.33, 0.5], [0.41, 0.35], [0.47, 0.2]]) { tone(1900, 1500, 0.03, 0.04 * lv * level, at); burst('bandpass', 2300, 3, [[0.002, 0.07 * lv * level], [0.03, 0]], at); } }
 // дверь: раз — и потом два (подвал: «Ты стучишь один раз. Потом два»)
 export function knocks(n = 1, at = 0, level = 1) { if (!ensure()) return; for (let k = 0; k < n; k++) { const a = at + k * 0.34; tone(160, 70, 0.14, 0.3 * level, a); burst('bandpass', 1800, 1.5, [[0.004, 0.2 * level], [0.05, 0]], a); } }
+// тяжёлый винтовой самолёт низко над домом (тюльпан на кухне, tulip.js): четыре мотора — гул с биением винтов; пока
+// летит к тебе — чуть выше, улетает — ниже; в самый близкий миг стёкла кухни дребезжат. len секунд, ближе всего — на peak-й
+export function planeOver(level = 1, len = 14, peak = 6.5) {
+  if (!ensure()) return;
+  const t0 = ctx.currentTime, g = ctx.createGain(), beat = ctx.createGain(), lp = filt('lowpass', 420, 0.8);
+  env(g, t0, [[1.5, 0.02 * level], [peak - 1.5, 0.1 * level], [peak, 0.15 * level], [peak + 2.5, 0.07 * level], [len, 0]]);
+  beat.gain.value = 1; lp.connect(beat); beat.connect(g); g.connect(out);
+  for (const [f, type, lv] of [[78, 'sawtooth', 1], [81.4, 'sawtooth', 0.8], [117, 'triangle', 0.35], [156, 'square', 0.18]]) {
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = type; og.gain.value = lv;
+    o.frequency.setValueAtTime(f * 1.06, t0); o.frequency.linearRampToValueAtTime(f * 1.03, t0 + peak - 1); o.frequency.linearRampToValueAtTime(f * 0.95, t0 + peak + 1.5); o.frequency.linearRampToValueAtTime(f * 0.93, t0 + len);
+    o.connect(og); og.connect(lp); o.start(t0); o.stop(t0 + len + 0.1);
+  }
+  const am = ctx.createOscillator(), amg = ctx.createGain(); am.frequency.value = 21; amg.gain.value = 0.3; am.connect(amg); amg.connect(beat.gain); am.start(t0); am.stop(t0 + len + 0.1);   // биение винтов
+  burst('lowpass', 150, 0.7, [[2, 0.04 * level], [peak, 0.1 * level], [len, 0]]);                                       // гул в земле
+  const rat = ctx.createGain(), ram = ctx.createOscillator(), ramg = ctx.createGain(); rat.gain.value = 1; rat.connect(out);
+  ram.frequency.value = 31; ramg.gain.value = 0.8; ram.connect(ramg); ramg.connect(rat.gain); ram.start(t0); ram.stop(t0 + len + 0.1);
+  burst('bandpass', 3600, 4, [[peak - 2.5, 0], [peak - 0.4, 0.018 * level], [peak + 1.6, 0.022 * level], [peak + 3.6, 0]], 0, rat);   // стёкла кухни
+}

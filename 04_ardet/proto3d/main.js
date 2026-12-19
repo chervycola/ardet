@@ -62,6 +62,7 @@ import { drawMossDream, setDreamPalette } from '../src/render/mindfx.js';   // �
 import * as USND from './undersound.js';                // звук изнанки (без музыки)
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
 import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
+import { warmBox, facePoint, windowDepth, buildTulip, planeStep, planeShake, PLANE } from './tulip.js';   // чёрный тюльпан на кухне: вещь без слов
 import { R as RES, residentsNow, EXAM_SIT } from '../src/world/folkResidents.js';   // дела жителей: их шаг мира ставит объём
 import { worldClock } from '../src/world/sky.js';
 import { nameOf, personOf, PLACE_OF } from '../src/world/names.js';   // имена по знакомству: до «W.» — пустая строка
@@ -306,7 +307,7 @@ async function loadScene(key, first = false) {
   if (UND) { UND = null; USND.roomOn(false); USND.hum(false); USND.river(false); USND.trainStop(); underUi(); }   // поднялся (или поезд привёз) — внизу больше никого
   const SC = sceneOf(key), whoId = String(key).startsWith('who:') ? String(key).slice(4) : null;
   CX = SC.cx; CY = SC.cy;
-  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = W.locations; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook();
+  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = W.locations; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook(); tulip = null;
   HST.at = null; HST.heart = null; HST.fill = null; HST.lamps = []; HST.inside = false;
   archVols = 0;
   $('p3name').hidden = true; $('p3bLook').hidden = true; $('p3bUse').hidden = true;
@@ -639,8 +640,15 @@ async function loadScene(key, first = false) {
     const depth = depthOf(k);
     const place = { X: c.X, Y: c.Y + c.dy * k, Z: c.Z, depth, scale: k, rot };
     const vol = volD ? archVolume(AD, AS, c, place, plans) : null;                                  // объём из плана; не вышел — рисунок в толщину
+    // чёрный тюльпан (tulip.js): у панельного дома с одной горящей кухней — горшок на подоконнике в проёме её окна, у стекла
+    if (vol && T.loc && T.loc.name === 'панельная девятиэтажка' && !tulip) {
+      const wb = warmBox(AD, AS, c);
+      const wd = wb && windowDepth(vol, c, place, volD, wb);                                       // стена и стекло — по самому объёму
+      if (wd) { const ww = (wb.x1 - wb.x0) * k, depth = (wd.wall - wd.back) * k, p = facePoint(c, place, volD, (wb.x0 + wb.x1) / 2, wb.y1, wd.back);
+        tulip = { p, ww }; figs.push({ p, yaw: rot, l: T.loc, build: (m, tk) => buildTulip(m, ww, depth, planeShake(S.t - planeT), tk) }); }
+    }
     const s = R.addSolid(vol || extrude(AD, AS, c, place), atlasTex); s.vol = true; hidden.add(c); if (vol) { archVols++; s.own = true; }
-    c.tf = { k, rot, X: c.X, Y: c.Y, Z: c.Z - depth / 2, half: depth / 2, ax0: c.wx0 + c.w / 2 };
+    c.tf = { k, rot, X: c.X, Y: c.Y, Z: c.Z - depth / 2, half: depth / 2, ax0: c.wx0 + c.w / 2, vol: vol ? { vol, place, D: volD } : null };   // vol — чтобы тёплое окно светило со своей стены
     if (k !== 1) {
       // упор выросшей постройки: по столбцам рисунка — где у земли есть краска, там стена (в ворота пилона пройти можно)
       const cols = new Uint8Array(c.w);
@@ -718,13 +726,15 @@ async function loadScene(key, first = false) {
     }
     if (T.light || c.model || T.kind === 'вещь жителя') continue;
     // тёплое в рисунке светит: жаровня, огонь, окно — свет на землю и на соседние вещи («свет как вещество»)
-    let n = 0, sx = 0, sy = 0;
+    let n = 0, sx = 0, sy = 0, bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1;
     for (let y = c.v0; y < c.v1; y++) for (let x = c.u0; x < c.u1; x++) {
       const kk = (y * AS + x) * 4, r = AD[kk], gch = AD[kk + 1], b = AD[kk + 2];
-      if (AD[kk + 3] > 200 && r > 168 && gch > 87 && gch < 184 && b < 107 && (r - Math.min(gch, b)) / r > 0.52) { n++; sx += x - c.u0; sy += y - c.v0; }
+      if (AD[kk + 3] > 200 && r > 168 && gch > 87 && gch < 184 && b < 107 && (r - Math.min(gch, b)) / r > 0.52) { n++; sx += x - c.u0; sy += y - c.v0; bx0 = Math.min(bx0, x - c.u0); by0 = Math.min(by0, y - c.v0); bx1 = Math.max(bx1, x - c.u0 + 1); by1 = Math.max(by1, y - c.v0 + 1); }
     }
     if (n < 6) continue;
-    const p = pt(c.wx0 + sx / n, T.gy - (c.wy0 + sy / n), 2);
+    // у постройки объёмом лицо не на линии земли (стена с окнами бывает глубже цоколя): свет — у своей стены, а не в воздухе перед ней
+    const wd = t.vol ? windowDepth(t.vol.vol, c, t.vol.place, t.vol.D, { x0: bx0, y0: by0, x1: bx1, y1: by1 }) : null;
+    const p = pt(c.wx0 + sx / n, T.gy - (c.wy0 + sy / n), (wd ? wd.wall * t.k : 0) + 2);
     lights.push({ X: p[0], Y: p[1], Z: p[2], r: (46 + 7 * Math.sqrt(n)) * Math.sqrt(t.k), k: Math.min(1, 0.35 + n / 60), warm: true, breath: 0.2, ph: (c.X * 0.013) % 1, flicker: 0.05 });
   }
 
@@ -785,7 +795,7 @@ async function loadScene(key, first = false) {
     house: HST,
     life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug,
     zone: () => ({ ring: curZone.ring, side: curZone.side }), seam: () => seam && { kind: seam.kind, stage: seam.stage, k: seam.k, t: seam.t },
-    pot: () => ({ still: potStill, reveal: [...potReveal] }) };   // для проверок снаружи (shot.mjs и ходовые)
+    pot: () => ({ still: potStill, reveal: [...potReveal] }), tulip: () => tulip && { p: tulip.p, ww: tulip.ww, plane: S.t - planeT, st: planeSt } };   // для проверок снаружи (shot.mjs и ходовые)
   curZone = zoneOf(S.x, S.y);                            // зона — по ногам: середина сцены округлена, у самой границы она бывает по ту сторону
   // показуха: собрать подделки из целей сцены
   potFakes = targets.filter(t => t.id && POTEMKIN_LOOKS[t.id]).map(t => ({
@@ -822,7 +832,7 @@ async function loadUnder(key, first = false, from = null) {
   // у хода о двух концах (катакомбы) — начало осей и старт у того входа, каким спустился
   const ent = W.locations.find(l => l.id === ((P.entrances && from && P.entrances[from]) || P.entrance)) || W.locations.find(l => l.id === P.entrance), start = (P.starts && from && P.starts[from]) || P.start;
   CX = Math.round(ent.x + ent.w / 2); CY = Math.round(ent.y + ent.h);
-  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = []; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook();
+  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = []; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook(); tulip = null;
   HST.at = null; HST.heart = null; HST.fill = null; HST.lamps = []; HST.inside = false;
   archVols = 0; cardsAll = null; cardsVol = null; potFakes = []; potReveal.clear(); trees = [0, 0, 0];
   $('p3name').hidden = true; $('p3bLook').hidden = true; $('p3bUse').hidden = true;
@@ -1398,7 +1408,8 @@ function seamShow(q) {
 function step(dt) {
   S.t += dt;
   if (CLOCK) { const ph0 = S.phase; S.phase = clockStep(S.phase, dt, W.DAY_LEN); if (S.phase < ph0 - 0.5) { TALK.talkNextDay(); DEEDS.nextDay(); } }
-  residentsStep(dt);   // сутки идут сами (перевалили — следующие сутки в шапке протокола): за заглавной и пока мир дособирается шага нет — час стоит
+  residentsStep(dt);
+  planeTick();   // сутки идут сами (перевалили — следующие сутки в шапке протокола): за заглавной и пока мир дособирается шага нет — час стоит
   // смена зоны (кольцо или сторона) — шов: кадр распускается, за изнанкой мир дособирается; ушёл далеко — тихая досборка
   if (GAME && !S.wake && !HST.inside && !seam && !UND) {
     const z = zoneOf(S.x, S.y);
@@ -1627,6 +1638,18 @@ const DEED_SOUND = {
   door_knock: () => USND.knocks(3, 0.2),
   dice_roll: () => USND.dice(),
 };
+// чёрный тюльпан на кухне (tulip.js): ночью тому, кто у дома, раз за ночь — низко над домом тяжёлый винтовой самолёт:
+// гул, стёкла кухни дребезжат, тюльпан на отливе дрожит — и всё. ?plane=сек — пролёт «идёт» столько секунд (снимки)
+let tulip = null, planeT = -1e9, planeSt = { day: DEEDS.planeDay(), at: null };
+const PLANE_Q = Q.get('plane');
+if (PLANE_Q !== null && !isNaN(+PLANE_Q)) planeT = -(+PLANE_Q);
+function planeTick() {
+  if (!tulip || UND || PLANE_Q !== null) return;
+  const night = W.skyAt(S.phase).name === 'ночь', near = Math.hypot(tulip.p[0] - (S.x - CX), tulip.p[2] - (S.y - CY) * ZS) < PLANE.NEAR;
+  const r = planeStep(planeSt, { night, near, day: DEEDS.deedMem.day, t: S.t, rnd: Math.random() });
+  planeSt = r.st;
+  if (r.fly) { planeT = S.t; DEEDS.notePlane(planeSt.day); USND.planeOver(1, PLANE.LEN, PLANE.PEAK); }
+}
 // дела жителей (src/world/folkResidents.js) читают шаг мира прежней игры — его ставит объём своими сутками (stepResidents
 // здесь не идёт): ночь и день у пограничника, следующие сутки у обжига; с какой стороны черты стоишь; сколько просидел
 // над листом в келье (в шагах по 1/60 с, как там)

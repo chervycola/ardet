@@ -69,6 +69,7 @@ const DISC = await import('../src/world/disc.js');            // кольца д
 const TALK3 = await import('../proto3d/talk.js');             // разговоры в объёме
 const NAMES = await import('../src/world/names.js');          // имена по знакомству
 const DEEDS = await import('../proto3d/deeds.js');            // дела у мест: сцена канона, отклик вещи без слов
+const TUL = await import('../proto3d/tulip.js');              // чёрный тюльпан на кухне: вещь без слов
 const PLOT_LAYER_SIGNS = () => { const P = PLOT_MOD; return P.PLOT_SIGNS || P.PLOT_LAYER || P.default || []; };
 const PLOT_MOD = await import('../src/content/plot_layer.js');   // таблички слоя: фасад тумбы
 const PROTO = await import('../src/ui/protocol.js');          // выбор набора реплик, общий у двух игр
@@ -2855,6 +2856,44 @@ test('показуха в объёме: шов — неподвижному вз
   ok(/potStill = moving < 0\.05 && turn < POT_TURN \? potStill \+ dtP : 0;/.test(mn) && /r = Math\.min\(1, r \+ POT_RISE \* dtP\)/.test(mn), 'счёт показухи — по кадрам или голова не в счёт');
   ok(/if \(d < POT_R && seen && potStill > POT_STILL\)/.test(mn), 'шов проявляется и тому, кто смотрит мимо');
   ok(/const reading = !!S\.lookOpen;/.test(mn) && /if \(reading\) \{ \/\* ждёт \*\/ \}/.test(mn), 'за бумагой шов идёт');
+});
+
+test('вещь кольца без слов: чёрный тюльпан на подоконнике горящей кухни; ночью над домом самолёт — раз за ночь, стёкла дрожат', () => {
+  // окно — по тёплой краске рисунка (свеча канона); тюльпан — у стекла окна, а не на линии земли
+  { const W0 = 12, H0 = 10, AS = 16, data = new Uint8ClampedArray(AS * AS * 4);
+    for (let y = 0; y < H0; y++) for (let x = 0; x < W0; x++) { const i = (y * AS + x) * 4; data[i + 3] = 255; data[i] = 60; data[i + 1] = 60; data[i + 2] = 60; }
+    for (let y = 3; y < 6; y++) for (let x = 4; x < 7; x++) { const i = (y * AS + x) * 4; data[i] = 226; data[i + 1] = 138; data[i + 2] = 58; }
+    const wb = TUL.warmBox(data, AS, { u0: 0, v0: 0, w: W0, h: H0 });
+    ok(wb && wb.x0 === 4 && wb.x1 === 7 && wb.y0 === 3 && wb.y1 === 6, 'окно по тёплой краске не нашлось: ' + JSON.stringify(wb)); }
+  // точка лица и обратный счёт глубины сходятся: стена и стекло — по вершинам объёма
+  { const card = { w: 20, h: 30 }, at = { X: 5, Y: 2, Z: -7, scale: 2.4, rot: 0.6 }, D = 10, pts = [];
+    for (const [x, y, z] of [[8, 10, -3], [12, 10, -3], [8, 14, -5], [12, 14, -5]]) pts.push(...TUL.facePoint(card, at, D, x, y, z));
+    const wd = TUL.windowDepth({ pos: new Float32Array(pts) }, card, at, D, { x0: 8, y0: 10, x1: 12, y1: 14 });
+    ok(wd && Math.abs(wd.wall + 3) < 1e-3 && Math.abs(wd.back + 5) < 1e-3, 'глубина окна по объёму считается неверно: ' + JSON.stringify(wd)); }
+  // форма: ни тёплого, ни киновари — тёмный силуэт на тёплом окне; ростом — в окно; дрожит только в пролёт
+  { const m = new Mesh(); TUL.buildTulip(m, 14.4, 5, 0, 0); let y1 = -1e9; for (let k = 1; k < m.p.length; k += 3) y1 = Math.max(y1, m.p[k]);
+    ok(!m.a.some((v, k) => k % 4 === 1 && (v === C.CANDLE || v === C.CINNABAR)), 'у тюльпана тёплое или киноварь');
+    ok(y1 > 7 && y1 < 14.4, 'тюльпан не в рост окна: ' + y1.toFixed(1));
+    const a = new Mesh(), b = new Mesh(), c2 = new Mesh(); TUL.buildTulip(a, 14.4, 5, 0, 30); TUL.buildTulip(b, 14.4, 5, 0, 60); TUL.buildTulip(c2, 14.4, 5, 1, 60);
+    ok(a.p.join() === b.p.join() && b.p.join() !== c2.p.join(), 'тюльпан дрожит без самолёта или не дрожит при нём'); }
+  // самолёт: ночью, рядом — через полминуты с небольшим; раз за ночь (и после перезагрузки: сутки помнятся); днём и издали — нет
+  { let st = { day: -1, at: null }, r;
+    r = TUL.planeStep(st, { night: false, near: true, day: 3, t: 0 }); ok(!r.fly && r.st.at === null, 'самолёт днём');
+    r = TUL.planeStep(st, { night: true, near: false, day: 3, t: 0 }); ok(!r.fly && r.st.at === null, 'самолёт тому, кто далеко');
+    r = TUL.planeStep(st, { night: true, near: true, day: 3, t: 10, rnd: 0 }); ok(!r.fly && r.st.at === 10 + TUL.PLANE.WAIT[0], 'пролёт не назначен'); st = r.st;
+    r = TUL.planeStep(st, { night: true, near: true, day: 3, t: 11 }); ok(!r.fly, 'самолёт раньше срока'); st = r.st;
+    r = TUL.planeStep(st, { night: true, near: true, day: 3, t: 10 + TUL.PLANE.WAIT[0] }); ok(r.fly && r.st.day === 3, 'самолёт не прошёл'); st = r.st;
+    r = TUL.planeStep(st, { night: true, near: true, day: 3, t: 200, rnd: 0 }); ok(!r.fly && r.st.at === null, 'самолёт второй раз за ночь');
+    r = TUL.planeStep(st, { night: true, near: true, day: 4, t: 300, rnd: 1 }); ok(!r.fly && r.st.at === 300 + TUL.PLANE.WAIT[1], 'на другую ночь пролёт не назначен'); }
+  ok(TUL.planeShake(2) === 0 && TUL.planeShake(TUL.PLANE.PEAK) > 0.9 && TUL.planeShake(11) === 0, 'дрожь стёкол не в пролёт');
+  // проводка: тюльпан — у панельного дома с горящей кухней; самолёт — шаг мира; сцена сбрасывает; свет окна — у своей стены
+  const mn = read('../proto3d/main.js'), us = read('../proto3d/undersound.js');
+  ok(/if \(vol && T\.loc && T\.loc\.name === 'панельная девятиэтажка' && !tulip\)/.test(mn) && /const wd = wb && windowDepth\(vol, c, place, volD, wb\);/.test(mn), 'тюльпан не у горящей кухни');
+  ok(/planeTick\(\);/.test(mn) && /USND\.planeOver\(1, PLANE\.LEN, PLANE\.PEAK\)/.test(mn) && /DEEDS\.notePlane\(planeSt\.day\)/.test(mn) && /export function planeOver\(/.test(us), 'самолёт не проведён');
+  ok((mn.match(/closeLook\(\); tulip = null;/g) || []).length === 2, 'тюльпан переживает смену сцены');
+  ok(/const p = pt\(c\.wx0 \+ sx \/ n, T\.gy - \(c\.wy0 \+ sy \/ n\), \(wd \? wd\.wall \* t\.k : 0\) \+ 2\);/.test(mn), 'свет тёплого окна висит перед стеной');
+  // вещь без слов: ни таблички, ни осмотра, ни бумаги
+  ok(!/tulip[^\n]*targets\.push/.test(mn) && !/openText\([^)]*тюльпан/i.test(mn), 'у тюльпана есть слова');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

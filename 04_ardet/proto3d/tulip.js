@@ -1,0 +1,84 @@
+// ═══════════════════════════════════════
+// ЧЁРНЫЙ ТЮЛЬПАН НА КУХНЕ (неон · равнина; weave/DEATH_SIGNS_2026-12-18.md §3.3) — вещь без слов.
+// «На подоконнике единственного тёплого окна стоит тюльпан в горшке, тёмный, почти чёрный. Ночью над домом низко
+// проходит тяжёлый винтовой самолёт, стёкла кухни отзываются дрожью — и всё».
+// Окно — та, что горит одна: кухня на шестом этаже панельной девятиэтажки (рисунок игры, sprites/arch/neon.js:
+// «Горит одна кухня, на шестом»). main.js находит её по тёплой краске рисунка на лице постройки и ставит сюда горшок
+// на отлив подоконника: снизу тюльпан — тёмный силуэт на тёплом. Ни таблички, ни осмотра, ни звука, пока самолёт
+// не прошёл; прозвища и номера груза мир не произносит (риск канона в записке).
+// Чистый модуль: меш и часы, без DOM. Проверки — test/proto3d.mjs.
+// ═══════════════════════════════════════
+const T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
+
+// окно в рисунке: тёплая краска (свеча канона #E28A3A) — её рамка в точках карточки
+export const isCandle = (r, g, b) => r >= 200 && g >= 110 && g <= 170 && b <= 90;
+export function warmBox(data, AS, card) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  for (let y = 0; y < card.h; y++) for (let x = 0; x < card.w; x++) {
+    const i = ((card.v0 + y) * AS + card.u0 + x) * 4;
+    if (data[i + 3] >= 102 && isCandle(data[i], data[i + 1], data[i + 2])) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  }
+  return x1 < 0 ? null : { x0, y0, x1: x1 + 1, y1: y1 + 1 };
+}
+// точка на лице постройки, как её ставит archvol.js (vert): x, y — точки карточки (y вниз), z — от лица (линии земли
+// рисунка) наружу, назад — в минус; at — место объёма { X, Y, Z, scale, rot }, D — глубина объёма по плану (archDepth)
+export function facePoint(card, at, D, x, y, z = 0) {
+  const sc = at.scale ?? 1, rot = at.rot ?? 0, cr = Math.cos(rot), sr = Math.sin(rot), pz = at.Z - D * sc / 2;
+  const wx = (x - card.w / 2) * sc, wz = z * sc + D * sc / 2;
+  return [at.X + wx * cr + wz * sr, at.Y + (card.h - y) * sc, pz - wx * sr + wz * cr];
+}
+
+// глубина окна в объёме: стена вокруг окна и стекло (дно ниши) — по вершинам объёма в рамке окна (archvol.js кладёт
+// лицо дома не на линию земли: у панельного дома стена с окнами — на шесть с лишним точек глубже цоколя)
+export function windowDepth(vol, card, at, D, wb) {
+  const sc = at.scale ?? 1, cr = Math.cos(at.rot ?? 0), sr = Math.sin(at.rot ?? 0), pz = at.Z - D * sc / 2;
+  let wall = -1e9, back = 1e9;
+  for (let i = 0; i < vol.pos.length; i += 3) {
+    const dx = vol.pos[i] - at.X, dz = vol.pos[i + 2] - pz, wx = dx * cr - dz * sr, wz = dx * sr + dz * cr;
+    const x = wx / sc + card.w / 2, y = card.h - (vol.pos[i + 1] - at.Y) / sc, z = (wz - D * sc / 2) / sc;
+    if (x < wb.x0 - 1.01 || x > wb.x1 + 1.01 || y < wb.y0 - 1.01 || y > wb.y1 + 1.01) continue;
+    wall = Math.max(wall, z); back = Math.min(back, z);
+  }
+  return wall > -1e9 ? { wall, back } : null;
+}
+
+// ── форма: тюльпан стоит в проёме окна на подоконнике, перед стеклом — тёмный силуэт на тёплом. Горшок ближе к краю,
+// стебель, два листа, бутон — закрытый, почти чёрный. ww — ширина окна, depth — глубина проёма (точки мира); оси —
+// у стекла, по низу окна: x вдоль стены, z — наружу. shake 0…1 — дрожь (самолёт), tk — шаги
+export const TULIP = { POT: 2.4, STEM: 4.6, CUP: 3.0 };                                            // окно ~14 точек: тюльпан в горшке — две трети его
+export function buildTulip(m, ww, depth = 4, shake = 0, tk = 0) {
+  const sill = T(0.4, { id: m.id() }), pot = T(0.2, { id: m.id() }), leaf = T(0.1, { id: m.id() }), cup = T(0.05, { id: m.id() });
+  m.box(-ww / 2, -0.3, 0, ww / 2, 0.05, depth + 0.5, sill);                                           // подоконник — доска по низу проёма, чуть наружу
+  const jx = shake * 0.16 * Math.sin(tk * 2.9), jz = shake * 0.1 * Math.sin(tk * 3.7 + 1), lean = shake * 0.05 * Math.sin(tk * 2.3 + 0.5);
+  m.push().move(ww * 0.2 + jx, 0.05, Math.min(1.4, depth * 0.4) + jz).rotZ(lean);
+  m.lathe([[0.62, 0], [0.82, TULIP.POT * 0.86], [0.9, TULIP.POT * 0.86], [0.9, TULIP.POT]], 8, { ...pot, cap: 'd' });   // горшок с бортиком
+  const top = TULIP.POT + TULIP.STEM, bx = 0.18;
+  m.tube([[0, TULIP.POT - 0.2, 0], [0.08, TULIP.POT + TULIP.STEM * 0.5, 0.05], [bx, top, 0]], 0.1, 4, leaf);   // стебель
+  for (const sd of [-1, 1]) {                                                                         // листья — у земли горшка, врозь
+    const a = sd * 0.55; m.push().move(0, TULIP.POT, 0).rotY(a).rotZ(sd * 0.32);
+    m.taper(-0.06, -0.32, 0.06, 0.32, 0, -0.04, -0.06, 0.04, 0.06, TULIP.STEM * 0.72, leaf); m.pop();
+  }
+  // бутон: закрытая чаша, три лепестка остриём вверх — почти чёрный
+  m.push().move(bx, top, 0);
+  m.lathe([[0.18, 0], [0.62, TULIP.CUP * 0.28], [0.7, TULIP.CUP * 0.62], [0.48, TULIP.CUP * 0.92], [0.2, TULIP.CUP]], 7, { ...cup, smooth: true });
+  for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3; m.box(Math.sin(a) * 0.4 - 0.12, TULIP.CUP * 0.82, Math.cos(a) * 0.4 - 0.12, Math.sin(a) * 0.4 + 0.12, TULIP.CUP * 1.12, Math.cos(a) * 0.4 + 0.12, cup); }
+  m.pop();
+  m.pop();
+  return m;
+}
+
+// ── самолёт: раз за ночь, тому, кто у дома (кухня видна). Решение — чистое: { day, at } — сутки, когда уже прошёл,
+// и когда пройдёт (секунды игры); E — { night, near, day, t, rnd } → { fly: начать ли сейчас, st }
+export const PLANE = { NEAR: 420, WAIT: [6, 34], LEN: 14, PEAK: 6.5 };
+export function planeStep(st, E) {
+  const s = { ...st };
+  if (!E.night || !E.near || s.day === E.day) { if (!E.night || s.day === E.day) s.at = null; return { fly: false, st: s }; }
+  if (s.at == null) { s.at = E.t + PLANE.WAIT[0] + (E.rnd ?? 0.5) * (PLANE.WAIT[1] - PLANE.WAIT[0]); return { fly: false, st: s }; }
+  if (E.t >= s.at) { s.day = E.day; s.at = null; return { fly: true, st: s }; }
+  return { fly: false, st: s };
+}
+// дрожь стёкол: самолёт ближе всего на PEAK-й секунде; до и после — тише; t — секунд с начала пролёта
+export function planeShake(t) {
+  if (!(t > 3) || t > 10.5) return 0;
+  return Math.sin(Math.PI * (t - 3) / 7.5) ** 2;
+}
