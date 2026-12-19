@@ -920,10 +920,12 @@ export function createRenderer(canvas) {
     params(mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR, nearest ? gl.NEAREST : gl.LINEAR, gl.CLAMP_TO_EDGE);
     return t;
   };
-  R.updateTexture = (t, cv, x, y) => {
+  // часть текстуры: холст — в уровень 0; данные RGBA w×h — в уровень level (лист по часу: ячейка и её мипы, sheet.js)
+  R.updateTexture = (t, src, x, y, w, h, level = 0) => {
     gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+    if (ArrayBuffer.isView(src)) gl.texSubImage2D(gl.TEXTURE_2D, level, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, src instanceof Uint8Array ? src : new Uint8Array(src.buffer, src.byteOffset, src.byteLength));
+    else gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, src);
   };
   R.noiseTexture = (bytes, n) => {
     const t = tex(7);
@@ -1018,10 +1020,11 @@ export function createRenderer(canvas) {
     R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.sparks = null; R.dustPts = null; R.holes = packHoles();
   };
   R.setPoints = data => {                               // по 4 числа: x, y, z, величина
+    if (R.points) { gl.deleteVertexArray(R.points.vao); if (R.points.b) gl.deleteBuffer(R.points.b); }   // лист по часу меняет точки на ходу: прежние — прочь
     const v = vao();
-    buf(data); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+    const b = buf(data); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
-    R.points = { vao: v, n: data.length / 4 };
+    R.points = { vao: v, n: data.length / 4, b };
   };
 
   // ── кадры ──

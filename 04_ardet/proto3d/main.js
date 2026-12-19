@@ -64,6 +64,7 @@ import * as USND from './undersound.js';                // звук изнанк
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
 import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
 import { warmBox, facePoint, windowDepth, faceZAt, buildTulip, planeStep, planeShake, PLANE } from './tulip.js';   // чёрный тюльпан на кухне: вещь без слов
+import { SHEET, hourOf, lampLit, atPhase, bodyOf, lampsOf, hasCandle, printCard, intoSheet, changed, cut, printKey, fresh, due, mipsOf } from './sheet.js';   // лист рисунков по часу: лампы горят в свой час
 import { R as RES, residentsNow, EXAM_SIT } from '../src/world/folkResidents.js';   // дела жителей: их шаг мира ставит объём
 import { worldClock } from '../src/world/sky.js';
 import { nameOf, personOf, PLACE_OF } from '../src/world/names.js';   // имена по знакомству: до «W.» — пустая строка
@@ -239,6 +240,7 @@ const CLOCK = TK === null && (GAME ? qn('clock', 1) !== 0 : qn('clock', 0) > 0);
 
 let R, noiseTex, levels = [], targets = [], lights = [], blockers = [];
 let archVols = 0;                                         // сколько построек эпох в сцене встало объёмом из плана набора
+let sheet = null;                                         // лист рисунков по часу (proto3d/sheet.js): холст, данные, текстура, постройки с часом печати
 let cardsAll = null, cardsVol = null, live = null;       // карточки: все и без тех, что заменены объёмом; живые формы места
 let figs = [];                                           // фигуры места — формами (figures.js): пересобираются на каждом кадре
 let trees = [0, 0, 0];                                   // деревьев формами: вблизи, вдали, граней
@@ -313,7 +315,7 @@ async function loadScene(key, first = false) {
   CX = SC.cx; CY = SC.cy;
   R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = W.locations; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook(); tulip = null;
   HST.at = null; HST.heart = null; HST.fill = null; HST.lamps = []; HST.inside = false;
-  archVols = 0;
+  archVols = 0; sheet = null;
   $('p3name').hidden = true; $('p3bLook').hidden = true; $('p3bUse').hidden = true;
   say('земля: высота по рельефу игры');
   await nextFrame();
@@ -371,14 +373,29 @@ async function loadScene(key, first = false) {
     dc.restore();
     return cv;
   };
-  const decal = decalOf(L0), decalA = decalOf(LA);
+  // лист — на час сцены (proto3d/sheet.js): рисунки игры зажигают огни по нему, а не по старту часов игры
+  const ph0 = first ? qn('phase', PHASES[SC.phase][0]) : S.phase;
+  const decal = atPhase(ph0, () => decalOf(L0)), decalA = atPhase(ph0, () => decalOf(LA));
 
   say('вещи: рисунки в лист (' + upright.length + ')');
   await nextFrame();
-  let atlas = buildAtlas(upright, W.setCtx, 2048);
-  if (atlas.canvases.length > 1) atlas = buildAtlas(upright, W.setCtx, 4096);
+  let atlas = atPhase(ph0, () => buildAtlas(upright, W.setCtx, 2048));
+  if (atlas.canvases.length > 1) atlas = atPhase(ph0, () => buildAtlas(upright, W.setCtx, 4096));
   if (atlas.failed.length) console.warn('не нарисовалось:', atlas.failed.slice(0, 12));
   const AS = atlas.size, AD = atlas.datas[0];
+  // постройки колец, чей оттиск зависит от часа (proto3d/sheet.js): у них живой слой (split) или лампы в теле. Тело — готовым
+  // (на него ложится живое при перепечатке), лампы — по телу. Гаснут лампы днём после света (ниже): свет горящего окна
+  // считается при сборке, в паузе, а не в кадр, когда стемнеет
+  const actx = atlas.canvases[0].getContext('2d'), blank = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; };
+  const sheetCards = [];
+  for (const c of atlas.cards) {
+    const T = c.thing, still = T.arch && T.loc.archDraw.static === true;
+    if (c.page !== 0 || T.kind !== 'место' || !T.arch || (still && !hasCandle(AD, AS, c.slot))) continue;   // неподвижна и без свечи — от часа не зависит
+    const body = bodyOf(c, W.setCtx, blank), mask = lampsOf(c, body);
+    if (still && !mask) continue;                                                       // свеча её — не лампа (угли): горит всегда
+    c.sheet = { hour: hourOf(ph0), body, mask, still, lit: new Map() };
+    sheetCards.push(c);
+  }
   const atlasTex = R.canvasTexture(atlas.canvases[0], { mip: true, nearest: true });
 
   say('сцена');
@@ -719,8 +736,8 @@ async function loadScene(key, first = false) {
   // вещь жителя без фигуры в кадр сама не идёт: либо встала рисунком в толщину (выше), либо у жителя своя форма
   for (const c of cards) if (c.thing.kind === 'вещь жителя') { c.volOnly = true; hidden.add(c); }
 
-  // ── свет ──
-  for (const c of cards) {
+  // ── свет ── (свет карточки — по её оттиску в листе: перепечатали лист по часу — свет считается заново, sheetStep)
+  const lightOf = c => {
     const T = c.thing, t = c.tf || { k: 1, rot: 0, X: c.X, Y: c.Y, Z: c.Z, half: 0, ax0: c.wx0 + c.w / 2 }, cr = Math.cos(t.rot), sr = Math.sin(t.rot);
     // точка вещи в мире: x — по карте игры, up — над землёй (в мерах рисунка), f — перед лицом
     const pt = (x, up, f) => { const lx = (x - t.ax0) * t.k, z = t.half + f; return [t.X + lx * cr + z * sr, t.Y + up * t.k, t.Z - lx * sr + z * cr]; };
@@ -728,9 +745,9 @@ async function loadScene(key, first = false) {
     if (T.light && !(T.id === 'campfire' && live) && T.id !== 'train') {                     // свет поезда — в будке (выше)
       const warm = T.light.color && T.light.color[0] > 180 && T.light.color[1] > 100 && T.light.color[2] < 120, p = pt(T.light.x, Math.max(3, T.gy - T.light.y), T.id === 'office' ? 4 : 1);
       lights.push({ X: p[0], Y: p[1], Z: p[2], r: T.light.r * 2.1 * Math.sqrt(t.k), k: warm ? 1 : 0.45, warm, breath: T.light.breath || 0, ph: T.light.ph || 0, flicker: T.light.flicker || 0 });
-      continue;
+      return;
     }
-    if (T.light || c.model || T.kind === 'вещь жителя') continue;
+    if (T.light || c.model || T.kind === 'вещь жителя') return;
     // тёплое в рисунке светит: жаровня, огонь, окно — свет на землю и на соседние вещи («свет как вещество»);
     // золото иконы и кинцуги — краска, не огонь: не светит (atlas.js warmLightPx)
     let n = 0, sx = 0, sy = 0, bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1;
@@ -738,7 +755,7 @@ async function loadScene(key, first = false) {
       const kk = (y * AS + x) * 4;
       if (warmLightPx(AD[kk], AD[kk + 1], AD[kk + 2], AD[kk + 3])) { n++; sx += x - c.u0; sy += y - c.v0; bx0 = Math.min(bx0, x - c.u0); by0 = Math.min(by0, y - c.v0); bx1 = Math.max(bx1, x - c.u0 + 1); by1 = Math.max(by1, y - c.v0 + 1); }
     }
-    if (n < 6) continue;
+    if (n < 6) return;
     // у постройки объёмом лицо не на линии земли (стена с окнами бывает глубже цоколя): свет — у своей стены, а не в воздухе перед ней
     // Окно бывает написано на рельефе перед стеной: тогда свет — перед самой передней гранью над окном (faceZAt), не в толще.
     // Окно с тюльпаном светит из-за него, от стекла: горшок ближе к смотрящему — тёмный силуэт на тёплом, а не тёплая точка поверх цветка
@@ -747,7 +764,19 @@ async function loadScene(key, first = false) {
     const lz = tulip && tulip.card === c && wd ? wd.back * t.k + 0.3 : (wd ? Math.max(wd.wall, fz ?? -1e9) * t.k : 0) + 2;
     const p = pt(c.wx0 + sx / n, T.gy - (c.wy0 + sy / n), lz);
     lights.push({ X: p[0], Y: p[1], Z: p[2], r: (46 + 7 * Math.sqrt(n)) * Math.sqrt(t.k), k: Math.min(1, 0.35 + n / 60), warm: true, breath: 0.2, ph: (c.X * 0.013) % 1, flicker: 0.05 });
-  }
+  };
+  // у света карточки — её метка (перепечатали — прежний свет уходит, встаёт новый) и память по оттиску: у постройки листа
+  // по часу оттисков два-три, свет каждого считается один раз (стена и стекло окна ищутся по граням объёма — миллисекунды)
+  const lightCard = c => {
+    const key = c.sheet ? printKey(AD, AS, c) : null, got = key !== null ? c.sheet.lit.get(key) : null;
+    if (got) { lights.push(...got); return; }
+    const n0 = lights.length; lightOf(c);
+    for (let i = n0; i < lights.length; i++) lights[i].card = c;
+    if (key !== null) c.sheet.lit.set(key, lights.slice(n0));
+  };
+  for (const c of cards) lightCard(c);
+  // днём лампы тела гаснут (proto3d/sheet.js): ячейка и её мипы — в текстуру, свет — по погашенному оттиску
+  if (!lampLit(hourOf(ph0))) for (const c of sheetCards) if (c.sheet.mask) sheetPut(c, printCard(actx, c, ph0, W.setCtx, false), AD, AS, atlasTex, lightCard);
 
   // карточки двумя наборами: все — и без тех, что заменены объёмом (у них ширина ноль)
   const list = [...cards, ...extra];
@@ -759,11 +788,17 @@ async function loadScene(key, first = false) {
   });
   R.setCards(S.vol ? cardsVol : cardsAll, list.length, atlasTex);
 
-  // кольцо огня: костры края — тёплыми точками на горизонте; тёплый свет мест — тоже точкой издалека
-  const pts = [];
-  for (const f of W.fireSites) pts.push(f.x - CX, W.heightAt(f.x, f.y) + 9, (f.y - CY) * ZS, 24);
-  for (const L of lights) if (L.warm && !L.fire && !L.heart) pts.push(L.X, L.Y, L.Z, 5);
-  R.setPoints(new Float32Array(pts));
+  // кольцо огня: костры края — тёплыми точками на горизонте; тёплый свет мест — тоже точкой издалека.
+  // Лампа тела постройки (proto3d/sheet.js) днём точкой не светит и тогда, когда её дальнюю карточку ещё не перепечатали;
+  // погасшая (её свет ещё угасает, off) — тоже
+  const warmPoints = hour => {
+    const pts = [];
+    for (const f of W.fireSites) pts.push(f.x - CX, W.heightAt(f.x, f.y) + 9, (f.y - CY) * ZS, 24);
+    for (const L of lights) if (L.warm && !L.fire && !L.heart && !L.off && !(L.card && L.card.sheet && L.card.sheet.mask && !lampLit(hour))) pts.push(L.X, L.Y, L.Z, 5);
+    R.setPoints(new Float32Array(pts));
+  };
+  warmPoints(hourOf(ph0));
+  sheet = { ctx: actx, AD, AS, tex: atlasTex, cards: sheetCards, hour: hourOf(ph0), light: lightCard, points: warmPoints, printed: 0, ms: 0, t: S.t };
 
   // где встать: у жителя — напротив лица, чуть сбоку; если там стена или между нами что-то стоит — обходим кругом
   let st = SC.start;
@@ -807,6 +842,8 @@ async function loadScene(key, first = false) {
     life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug,
     zone: () => ({ ring: curZone.ring, side: curZone.side }), seam: () => seam && { kind: seam.kind, stage: seam.stage, k: seam.k, t: seam.t },
     pot: () => ({ still: potStill, reveal: [...potReveal] }), tulip: () => tulip && { p: tulip.p, ww: tulip.ww, plane: S.t - planeT, st: planeSt } };   // для проверок снаружи (shot.mjs и ходовые)
+  // лист по часу: на какой час напечатан, сколько построек от часа зависит, сколько ещё ждут, сколько перепечатано, самый долгий кадр перепечатки, мс
+  window.__p3.sheet = () => sheet && { hour: sheet.hour, cards: sheet.cards.length, lamps: sheet.cards.filter(c => c.sheet.mask).length, stale: sheet.cards.filter(c => !fresh(c, sheet.hour)).length, printed: sheet.printed, ms: Math.round(sheet.ms * 10) / 10 };
   curZone = zoneOf(S.x, S.y);                            // зона — по ногам: середина сцены округлена, у самой границы она бывает по ту сторону
   // показуха: собрать подделки из целей сцены
   potFakes = targets.filter(t => t.id && POTEMKIN_LOOKS[t.id]).map(t => ({
@@ -845,7 +882,7 @@ async function loadUnder(key, first = false, from = null) {
   CX = Math.round(ent.x + ent.w / 2); CY = Math.round(ent.y + ent.h);
   R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = []; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook(); tulip = null;
   HST.at = null; HST.heart = null; HST.fill = null; HST.lamps = []; HST.inside = false;
-  archVols = 0; cardsAll = null; cardsVol = null; potFakes = []; potReveal.clear(); trees = [0, 0, 0];
+  archVols = 0; cardsAll = null; cardsVol = null; potFakes = []; potReveal.clear(); trees = [0, 0, 0]; sheet = null;
   $('p3name').hidden = true; $('p3bLook').hidden = true; $('p3bUse').hidden = true;
   say('изнанка');
   await nextFrame();
@@ -1416,6 +1453,43 @@ function plateNow() {
   if (!seam || !seam.plate) return now;
   return seam.stage === 'assemble' ? plateMix(seam.plate, now, smooth(seam.t / SEAM[seam.kind].assemble)) : seam.plate;
 }
+// лист по часу (proto3d/sheet.js): час сменился (закат, ночь, рассвет, день) — ближние постройки перепечатываются по одной-две
+// за кадр, ближние первыми; дальние — когда к ним подойдут. Точки ламп издалека гаснут с часом сразу: дальнюю карточку
+// ещё не перепечатали, а днём окно не светит
+function sheetStep(eye) {
+  const hour = hourOf(S.phase), dt = Math.max(0, Math.min(0.1, S.t - sheet.t)); sheet.t = S.t;
+  if (hour !== sheet.hour) { sheet.hour = hour; sheet.points(hour); }
+  const t0 = performance.now(); let n = 0;
+  for (const c of due(sheet.cards, hour, eye[0], eye[2])) {
+    if (n && performance.now() - t0 > SHEET.MS) break;
+    sheetPut(c, printCard(sheet.ctx, c, S.phase, W.setCtx), sheet.AD, sheet.AS, sheet.tex, sheet.light, true);
+    n++;
+  }
+  if (n) { sheet.printed += n; sheet.ms = Math.max(sheet.ms, performance.now() - t0); }
+  // свет перепечатанной лампы разгорается и гаснет за SHEET.FADE секунд (сила k — от своей, k0): мир дышит медленно, вспышек нет
+  let gone = false;
+  for (const L of lights) if (L.fade !== undefined) {
+    L.fade = clamp(L.fade + (L.off ? -dt : dt) / SHEET.FADE, 0, 1); L.k = L.k0 * L.fade;
+    if (L.off && !L.fade) gone = true;
+  }
+  if (gone) lights = lights.filter(L => !(L.off && !L.fade));
+  if (n || gone) sheet.points(hour);
+}
+// оттиск карточки — в данные листа и в текстуру: изменённые точки — в уровень 0, мипы — только в их рамке; свет — по новому
+// оттиску. Оттиск тот же — ничего не трогается. soft — на ходу: новый свет разгорается с нуля, ушедший гаснет (при сборке — сразу)
+function sheetPut(c, cell, AD, AS, tex, light, soft = false) {
+  const r = changed(AD, AS, c.slot, cell);
+  if (!r) return;
+  intoSheet(AD, AS, c.slot, cell);
+  R.updateTexture(tex, cut(AD, AS, r), r.x, r.y, r.w, r.h, 0);
+  for (const m of mipsOf(AD, AS, AS, r.x, r.y, r.w, r.h)) R.updateTexture(tex, m.data, m.x, m.y, m.w, m.h, m.level);
+  const old = lights.filter(L => L.card === c);
+  lights = lights.filter(L => L.card !== c); light(c);
+  if (!soft) return;
+  const now = lights.filter(L => L.card === c);
+  for (const L of now) { L.k0 = L.k0 ?? L.k; if (!old.includes(L)) L.fade = 0; L.off = false; }
+  for (const L of old) if (!now.includes(L)) { L.k0 = L.k0 ?? L.k; L.fade = L.fade ?? 1; L.off = true; lights.push(L); }
+}
 // ?seam=такт:доля — такт шва на снимке пробы: unravel:0.8, turn:1.3 (поворот 0…2), under:0.7 (нити изнанки), assemble:0.3
 function seamShow(q) {
   const k = clamp(q.k, 0, 2), u = [0, 0, 0, S.t];
@@ -1971,6 +2045,7 @@ function draw() {
     const seeR = UND.key === 'u1' && ar === 'cistern' ? cistSeeR(er, UND.sky.day, W.skyAt(S.phase).moon) : er;
     darkF = [UND.P.dark && !UND.P.dark(ar) ? 0 : 1, seeR, kw.r, kw.a];
   }
+  if (sheet && !UND) sheetStep(eye);                      // лист по часу: час сменился — ближние постройки перепечатываются
   // восемь ближних огней; костёр дышит шесть секунд (как угли в игре)
   const near = lights.map(L => ({ L, d: Math.hypot(L.X - eye[0], L.Z - eye[2]) })).sort((a, b) => a.d - b.d).slice(0, 8);
   lightBuf.fill(0); lightK.fill(0);

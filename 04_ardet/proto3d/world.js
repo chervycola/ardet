@@ -139,6 +139,10 @@ export function thingsIn(x0, y0, x1, y1, step = 0) {
       flat: GROUND.has(loc.id), arch: !!loc.archDraw, big: loc.w * loc.h,
       light: loc.light ? lightOf(loc) : null,
       draw: ctx => drawLoc(ctx, loc, step),
+      // постройка — тело (render/archbake.js, bodyOnly) и то, что ложится поверх: живой слой, копоть у огня, подошва; вместе — тот же
+      // рисунок, что draw. Лист по часу (proto3d/sheet.js) держит тело готовым (лампы тела днём гаснут) и при смене часа кладёт на него поверх
+      body: loc.archDraw ? ctx => drawArch(ctx, loc, step, true) : null,
+      over: loc.archDraw ? ctx => { if (loc.archDraw.live) loc.archDraw.live(ctx, loc.archX, loc.archGy, step); drawArchChar(ctx, loc); drawArchFoot(ctx, loc); } : null,
     });
     // житель: его вещь — ещё и отдельным рисунком, без фигуры (в объёме фигура встаёт формой, вещь — неподвижным рисунком в толщину)
     const RS = loc.npc ? RESIDENTS.find(r => r.id === loc.npc) : null;

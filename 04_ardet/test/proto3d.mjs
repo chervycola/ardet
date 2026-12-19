@@ -13,7 +13,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { blueNoise, bayer } from '../proto3d/noise.js';
-import { shelfPack, tightBox, warmLightPx, redMass, RED_MASS, RED_DOT } from '../proto3d/atlas.js';
+import { shelfPack, tightBox, buildAtlas, warmLightPx, redMass, RED_MASS, RED_DOT } from '../proto3d/atlas.js';
 import { ZS, makeLevel, levelHeight } from '../proto3d/terrain.js';
 import { extrude } from '../proto3d/solid.js';
 import { M4, shadowMatrices, packHoles, inHoles, HOLE_N, toneCode } from '../proto3d/render.js';
@@ -72,6 +72,7 @@ const DEEDS = await import('../proto3d/deeds.js');            // дела у м�
 const TUL = await import('../proto3d/tulip.js');              // чёрный тюльпан на кухне: вещь без слов
 const PL = await import('../proto3d/plate.js');               // пластина по кольцам и перо по суткам (смета п.1 записки о рисовке эпох)
 const GPEN = await import('../src/render/pen.js');            // перо плоской игры: нажим и сухость по фазе
+const SHT = await import('../proto3d/sheet.js');              // лист рисунков по часу: лампы горят в свой час
 const PLOT_LAYER_SIGNS = () => { const P = PLOT_MOD; return P.PLOT_SIGNS || P.PLOT_LAYER || P.default || []; };
 const PLOT_MOD = await import('../src/content/plot_layer.js');   // таблички слоя: фасад тумбы
 const PROTO = await import('../src/ui/protocol.js');          // выбор набора реплик, общий у двух игр
@@ -3163,6 +3164,120 @@ test('луна: по умолчанию костью, как на эталоне
   const moon = rd.slice(rd.indexOf('if (moonDot > uDisc) {'), rd.indexOf('// край диска горит'));
   eq((moon.match(/code = uMoonInk;/g) || []).length, 2, 'серп и полная луна — разной краской:'); ok(!/code = 0\.4/.test(moon), 'луна кладётся костью мимо флага');
   ok(/gl\.uniform1f\(pp\.u\.uMoonInk, F\.moonInk \?\? 0\.4\);/.test(rd), 'краска луны не идёт в оттиск');
+});
+
+// ── лист по часу (смета п.6 записки о рисовке эпох): постройка колец — карточкой в маленьком листе, как в main.js ──
+const sheetCard = (name, p = 0.3) => {
+  const l = W.locations.find(q => q.archDraw && q.name === name && Number.isFinite(q.x));
+  const T = l && W.thingsIn(l.x - 2, l.y - 2, l.x + l.w + 2, l.y + l.h + 2).find(t => t.id === l.id);
+  if (!T) throw new Error('нет постройки «' + name + '»');
+  const at = SHT.atPhase(p, () => buildAtlas([T], W.setCtx, 512)), c = at.cards[0], ctx = at.canvases[0].getContext('2d');
+  const body = SHT.bodyOf(c, W.setCtx, (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; });
+  c.sheet = { hour: SHT.hourOf(p), body, mask: SHT.lampsOf(c, body), still: l.archDraw.static === true };
+  return { c, ctx, at, T };
+};
+const warmN = d => { let n = 0; for (let i = 0; i < d.length; i += 4) if (SHT.isCandle(d, i)) n++; return n; };
+
+test('лист по часу: что горит в какой час — лампы и окна тела от сумерек до рассвета, днём гаснут; что рисунок зажигает сам — в его час; огонь и угли — всегда; живое не сдвигается', () => {
+  eq([0.2, 0.45, 0.75, 0.95].map(SHT.hourOf), ['день', 'сумерки', 'ночь', 'рассвет'], 'час листа — имя неба игры');
+  eq(['день', 'сумерки', 'ночь', 'рассвет'].map(SHT.lampLit), [false, true, true, true], 'лампа тела');
+  // лампа в мезонине написана в теле (игра её не гасит): днём — ночь на месте свечи, в сумерки, ночью и на рассвете — горит
+  { const { c, ctx } = sheetCard('дом с мезонином'), lamps = c.sheet.mask;
+    ok(lamps && lamps.length >= 4, 'лампа в теле не нашлась');
+    const day = SHT.printCard(ctx, c, 0.2, W.setCtx).slice();
+    eq(warmN(day), 0, 'днём лампа мезонина горит');
+    ok([...lamps].every(i => day[i * 4] === SHT.DARK[0] && day[i * 4 + 1] === SHT.DARK[1] && day[i * 4 + 2] === SHT.DARK[2] && day[i * 4 + 3] === 255), 'погасшая лампа — не НОЧЬ');
+    for (const p of [0.45, 0.75, 0.95]) eq(warmN(SHT.printCard(ctx, c, p, W.setCtx)), lamps.length, 'лампа не горит в ' + SHT.hourOf(p)); }
+  // окно ночной смены прядильни — в живом слое: рисунок игры зажигает его «не днём»; тело без ламп. Живое — тем же шагом:
+  // между днём и ночью разнится одно окно, колокол и пар стоят, где стояли
+  { const { c, ctx, T } = sheetCard('прядильня с трубой');
+    ok(!c.sheet.mask, 'у прядильни лампы в теле');
+    const day = SHT.printCard(ctx, c, 0.2, W.setCtx).slice(), night = SHT.printCard(ctx, c, 0.75, W.setCtx).slice();
+    eq(warmN(day), 0, 'днём окно ночной смены горит');
+    ok(warmN(night) >= 9, 'ночью окно ночной смены не горит');
+    for (let i = 0; i < day.length; i += 4) if (day[i] !== night[i] || day[i + 1] !== night[i + 1] || day[i + 2] !== night[i + 2] || day[i + 3] !== night[i + 3]) ok(SHT.isCandle(night, i), 'днём и ночью разнится не только окно: живое сдвинулось');
+    // перепечатка — готовое тело и поверх живое — та же картинка, что рисунок целиком на этот час
+    const whole = SHT.atPhase(0.75, () => buildAtlas([T], W.setCtx, 512)), s = whole.cards[0].slot, wd = whole.canvases[0].getContext('2d').getImageData(s.x, s.y, s.w, s.h).data;
+    ok(wd.length === night.length && wd.every((v, i) => v === night[i]), 'тело с живым поверх — не тот же рисунок'); }
+  // огонь платформы — живой слой: горит и днём, и ночью
+  { const { c, ctx } = sheetCard('нефтяная платформа');
+    ok(warmN(SHT.printCard(ctx, c, 0.2, W.setCtx)) > 0 && warmN(SHT.printCard(ctx, c, 0.75, W.setCtx)) > 0, 'факел платформы гаснет'); }
+  // угли в веже — тёплое тела, но не лампа: днём горят
+  { const { c, ctx } = sheetCard('вежа с бубном');
+    ok(!c.sheet.mask && warmN(SHT.printCard(ctx, c, 0.2, W.setCtx)) > 0, 'угли в веже днём погасли'); }
+  // час на оттиске ставится на время печати и снимается: дальше — снова по шагу (и если рисунок упал)
+  { const p0 = GSKY.phaseAt(1000); try { SHT.atPhase(0.8, () => { eq(GSKY.phaseAt(1000), 0.8, 'час печати'); throw new Error('упал'); }); } catch (e) {}
+    eq(GSKY.phaseAt(1000), p0, 'час на оттиске остался после печати'); }
+});
+
+test('лист по часу: перепечатка — только ближние, ближние первыми, не больше двух за кадр; дальние ждут, пока подойдёшь; неподвижную постройку меняет одно горение ламп', () => {
+  const { NEAR, PER_FRAME } = SHT.SHEET, mk = (X, Z, hour = 'день', still = false) => ({ X, Z, sheet: { hour, still } });
+  const near = [300, 100, 900, 50, 1200, 700].map(d => mk(d, 0)), far = [mk(NEAR + 400, 0), mk(0, -NEAR * 3)], done = mk(10, 0, 'сумерки');
+  const all = [...near, ...far, done];
+  eq(SHT.due(all, 'сумерки', 0, 0).map(c => c.X), [50, 100], 'ближние — первыми, не больше двух');
+  let frames = 0;
+  for (; frames < 50; frames++) {
+    const got = SHT.due(all, 'сумерки', 0, 0);
+    if (!got.length) break;
+    ok(got.length <= PER_FRAME, 'за кадр больше ' + PER_FRAME);
+    for (const c of got) { ok(Math.hypot(c.X, c.Z) <= NEAR, 'перепечатана дальняя'); ok(c !== done, 'перепечатана свежая'); c.sheet.hour = 'сумерки'; }
+  }
+  eq(frames, Math.ceil(near.length / PER_FRAME), 'кадров на перепечатку');
+  ok(far.every(c => c.sheet.hour === 'день'), 'дальние перепечатаны, хотя к ним не подходили');
+  eq(SHT.due(all, 'сумерки', NEAR + 300, 0), [far[0]], 'подошёл к дальней — не допечатывается');
+  // неподвижной постройке с лампами сумерки → ночь → рассвет перепечатки не дают, день — даёт; у живого слоя — каждый час
+  const still = mk(20, 0, 'сумерки', true), alive = mk(30, 0, 'сумерки');
+  eq(SHT.due([still, alive], 'ночь', 0, 0), [alive], 'ночь');
+  eq(SHT.due([still], 'рассвет', 0, 0), [], 'рассвет');
+  eq(SHT.due([still], 'день', 0, 0), [still], 'день');
+});
+
+test('лист по часу: в текстуру — только изменённые точки ячейки; мипы — в их рамке, кратной 2^L, и те же, что у всего листа', () => {
+  // изменённое: рамка разошедшихся точек ячейки в точках листа; тот же оттиск — ничего
+  { const W1 = 16, sheet = new Uint8ClampedArray(W1 * W1 * 4).fill(7), s = { x: 3, y: 2, w: 6, h: 5 }, cell = new Uint8ClampedArray(s.w * s.h * 4).fill(7);
+    eq(SHT.changed(sheet, W1, s, cell), null, 'тот же оттиск — не тот же');
+    cell[(1 * s.w + 2) * 4] = 200; cell[(3 * s.w + 4) * 4 + 3] = 0;
+    eq(SHT.changed(sheet, W1, s, cell), { x: 5, y: 3, w: 3, h: 3 }, 'рамка изменённого');
+    SHT.intoSheet(sheet, W1, s, cell);
+    eq(SHT.changed(sheet, W1, s, cell), null, 'лёгшее в лист — снова разнится');
+    const part = SHT.cut(sheet, W1, { x: 5, y: 3, w: 3, h: 3 });
+    eq([part.length, part[0], part[(2 * 3 + 2) * 4 + 3]], [36, 200, 0], 'вырезка рамки'); }
+  const W0 = 128, H0 = 64, d = new Uint8ClampedArray(W0 * H0 * 4); let r = 11;
+  for (let i = 0; i < d.length; i++) { r = (Math.imul(r, 1664525) + 1013904223) >>> 0; d[i] = r >>> 24; }
+  // весь лист средним 2×2 — как generateMipmap
+  const full = [{ w: W0, h: H0, a: d }];
+  for (let l = 1; l <= 3; l++) {
+    const p = full[l - 1], w = p.w >> 1, h = p.h >> 1, a = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let k = 0; k < 4; k++) { const q = ((2 * y) * p.w + 2 * x) * 4 + k; a[(y * w + x) * 4 + k] = (p.a[q] + p.a[q + 4] + p.a[q + p.w * 4] + p.a[q + p.w * 4 + 4] + 2) >> 2; }
+    full.push({ w, h, a });
+  }
+  for (const [x, y, w, h] of [[13, 5, 20, 17], [0, 0, 8, 8], [100, 40, 28, 24], [57, 31, 1, 1]]) {
+    const ms = SHT.mipsOf(d, W0, H0, x, y, w, h, 3);
+    eq(ms.map(m => m.level), [1, 2, 3], 'уровни');
+    for (const m of ms) {
+      const q = 8 >> m.level;
+      ok(m.x * (1 << m.level) <= x && (m.x + m.w) * (1 << m.level) >= Math.min(W0, x + w) && m.y * (1 << m.level) <= y && (m.y + m.h) * (1 << m.level) >= Math.min(H0, y + h), 'рамка мипа не накрывает ячейку');
+      ok(m.x % q === 0 && m.y % q === 0 && m.w % q === 0 && m.h % q === 0, 'рамка мипа не кратна 2^L');
+      ok(m.w * (1 << m.level) <= 48 && m.h * (1 << m.level) <= 32, 'мип пересчитан шире ячейки');
+      const F = full[m.level];
+      for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) for (let k = 0; k < 4; k++)
+        if (m.data[(j * m.w + i) * 4 + k] !== F.a[((m.y + j) * F.w + m.x + i) * 4 + k]) throw new Error(`мип ${m.level} (${x},${y}) разошёлся с листом в (${m.x + i},${m.y + j})`);
+    }
+  }
+});
+
+test('лист по часу: проводка — лист печатается на час сцены, перепечатка в кадре до огней, в текстуру — ячейка и её мипы, точки ламп днём гаснут', () => {
+  const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js'), wd = read('../proto3d/world.js');
+  ok(/atPhase\(ph0, \(\) => buildAtlas\(upright/.test(mn) && /atPhase\(ph0, \(\) => decalOf\(L0\)\)/.test(mn), 'лист и лежачее печатаются не на час сцены');
+  const i0 = mn.indexOf('if (sheet && !UND) sheetStep(eye);'), i1 = mn.indexOf('// восемь ближних огней');
+  ok(i0 > 0 && i0 < i1, 'перепечатка не в кадре или после выбора огней');
+  ok(/R\.updateTexture\(tex, m\.data, m\.x, m\.y, m\.w, m\.h, m\.level\)/.test(mn) && /mipsOf\(AD, AS, AS, r\.x, r\.y, r\.w, r\.h\)/.test(mn) && /const r = changed\(AD, AS, c\.slot, cell\);\n  if \(!r\) return;/.test(mn), 'в текстуру уходит не только изменённое');
+  ok(!/generateMipmap/.test(mn), 'мипы листа пересчитываются целиком');
+  ok(/R\.updateTexture = \(t, src, x, y, w, h, level = 0\)/.test(rn) && /texSubImage2D\(gl\.TEXTURE_2D, level,/.test(rn), 'рисовальщик не кладёт уровень мипа');
+  ok(/lampLit\(hour\)/.test(mn.slice(mn.indexOf('const warmPoints'), mn.indexOf('warmPoints(hourOf(ph0))'))), 'точка лампы светит днём');
+  ok(/L\.k = L\.k0 \* L\.fade/.test(mn) && /if \(!old\.includes\(L\)\) L\.fade = 0/.test(mn) && SHT.SHEET.FADE >= 1, 'свет перепечатанной лампы встаёт вспышкой, а не разгорается');
+  ok(/body: loc\.archDraw \? ctx => drawArch\(ctx, loc, step, true\)/.test(wd) && /over: loc\.archDraw \?/.test(wd), 'у постройки нет тела и живого поверх');
+  eq([...SHT.WARM_ALWAYS].every(n => W.locations.some(l => l.archDraw && l.name === n)), true, 'исключение тепла называет постройку, которой нет');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

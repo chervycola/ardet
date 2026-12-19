@@ -26,7 +26,11 @@ export function setWorldClock(v) { if (!PINNED && Number.isFinite(v) && v >= 0) 
 const smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 const MOON = Math.SQRT1_2;                     // тень от луны на 45°: на земле — длиной в вещь (по глубине экран вдвое)
 
-export const phaseAt = step => ((step / DAY_LEN) + START) % 1;
+// час на оттиске: лист рисунков игры в объёме печатает постройки на заданный час, а их живое — тем же шагом,
+// что при сборке листа (окно зажглось, флюгер не сдвинулся). Ставится на время печати и снимается; null — час по шагу
+let PRINT = null;
+export const printPhase = p => { PRINT = Number.isFinite(p) ? ((p % 1) + 1) % 1 : null; };
+export const phaseAt = step => (PRINT !== null ? PRINT : ((step / DAY_LEN) + START) % 1);
 export const dayIndex = step => Math.floor(step / DAY_LEN + START);   // номер суток (жребий событий — раз в сутки)
 
 // следующая смена света: имя и сколько шагов до неё (world/clauses.js — залог тени, баннер)
