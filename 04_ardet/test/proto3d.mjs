@@ -2803,8 +2803,12 @@ test('разбор ревью разговоров и тумбы: модули �
   // канцелярии: ключ look: — только у лица вещи; правка в разговоре перерисовывает реплику
   ok(/pp\.kind === 'look' && pp\.loc \? lookKey/.test(sh) && /refresh: \(\) => \{ if \(talk\) \{ drawTalk\(\); return; \}/.test(mn), 'реплика уходит в канцелярию ключом осмотра');
   // Лунный молчит (решено автором 22.11, STYLE §10 п.11): разговора с ним в объёме нет; его строки у прежней игры
-  // ждут переноса — отдельная работа по слову автора. «Сосед» у Sol — только с согласия автора (реплика закреплена 10.11)
+  // ждут переноса — отдельная работа по слову автора
   ok(!TALK3.hasTalk({ npc: 'nocturnal', talkLines: ['…'] }) && TALK3.hasTalk({ npc: 'sol', talkLines: ['…'] }), 'Лунный говорит');
+  // у Sol — «Сосед», не «Старец» (STYLE §10 п.14; реплика закреплена 10.11, правка — с согласия автора 19.12):
+  // живые называют только представившихся
+  { const sol = W.locations.find(l => l.npc === 'sol'), lines = (sol && sol.talkLines) || [];
+    ok(lines.length && !lines.some(x => /Стар[ец]/.test(x)) && lines.some(x => /^Сосед каждый вечер/.test(x)), 'Sol называет Старца до знакомства'); }
   // тумба: в безветрие полоса висит и не шуршит; в ветер ходит
   const swing = (wind) => { const m = new Mesh(), mem = {}; let rust = 0, xs = 0; for (let tk = 0; tk < 18000; tk += 20) { m.p.length = 0; m.n.length = 0; m.a.length = 0; RT.liveTumba(m, tk, { wind, x: 0, z: 40, sfx: { paper: () => rust++, bell: () => {} } }, () => 0, mem); let r = 0; for (let k = 0; k < m.p.length; k += 3) r = Math.max(r, Math.hypot(m.p[k], m.p[k + 2])); xs = Math.max(xs, r); } return { rust, out: xs - RT.TUMBA.R }; };
   const calm = swing(0), windy = swing(0.6);
