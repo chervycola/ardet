@@ -52,6 +52,7 @@ import { POTEMKIN_LOOKS, POTEMKIN_TENDER } from '../src/content/potemkin.js';
 import { breathAt } from '../src/render/breath.js';
 import { gameOn, initShell } from './shell.js';        // игра в объёме: заглавная, музыка, связь (в листе пробы спит)
 import { SEAM, seamKind, seamFrame, mediumOf, mediumByName } from './seam.js';   // шов между зонами и носитель эпохи
+import { plateOf, plateUnder, plateMix, misregAt, scratchUniforms, penDry } from './plate.js';   // пластина кольца и перо по суткам
 import { U5_TEXT, PLACE_U5, buildTicket, buildEmber, emberLight, EMBER, flareAt, GREET, knockWave, trainStep, trainLights, TRAIN, WHISPER } from './under.js';   // изнанка: движок, U5 метро
 import { U7, U7_TEXT, PLACE_U7, STEAM, breathStep, frostStep, frostSpots, frostTime, FROST_R, dutyStep, dutyTalk, DUTY, capsuleLook, CIRCLE, circleStep, frostThin, STOVE_NEAR, STOVE_MEND, buildDuty, buildPuff, breathPuffAt, PUFF_LIFE, buildMeterDisc, buildWindowFrost } from './under7.js';   // U7 холодная жила
 import { U2, U2_TEXT, U2_STATE, PLACE_U2, CACHE, cacheStep, cacheNear, TYPIST, typistStep, typistBehind, BLOOM, UPPER, bloomZ, diggerLights, upperAnswer, buildCacheDoor, buildTypist, buildCopy, buildBloom, buildDiggers } from './under2.js';   // U2 катакомбы и подполье (этап 4)
@@ -933,7 +934,7 @@ function underUi() {
 function goUnder(key, from = null) {
   if (S.busy || seam || UND || !PLACES[key]) return;
   papers.length = 0; closeLook(); USND.tape();
-  seam = { kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf(curZone.ring), medTo: null, to: null };
+  seam = { kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf(curZone.ring), medTo: null, to: null, plate: plateNow() };
   loadUnder(key, false, from).catch(fail);
 }
 // подъём — к входу наверху (эскалатором к заклеенному входу, скобами к морозилке); у катакомб два конца: ступенями к колоннаде
@@ -943,7 +944,7 @@ function goUp(exit = null) {
   if (papers.length) { if (S.lookOpen && lookLine < lookLines.length - 1) advanceLook(); else openText(papers.shift()); return; }   // недочитанное — сперва (журнал → «Учения…»); наверх — следующим делом
   const P = UND.P;
   papers.length = 0; closeLook(); USND.tape();
-  seam = { kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumByName(P.medium(P.area(S.x - CX, (S.y - CY) * ZS))), medTo: null, to: null };
+  seam = { kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumByName(P.medium(P.area(S.x - CX, (S.y - CY) * ZS))), medTo: null, to: null, plate: plateNow() };
   const id = exit || P.entrance;
   loadScene(upKey(id)).then(() => faceTo(id)).catch(fail);
 }
@@ -1360,7 +1361,7 @@ function houseStep(dt) {
 }
 // ── шов между зонами (seam.js): кадр распускается на ходу → изнанка, пока мир собирается → сборка на ходу ──
 function seamStart(kind) {
-  seam = { kind, stage: 'unravel', k: 0, t: 0, clock: 0, med: mediumOf(curZone.ring), medTo: null, to: null };
+  seam = { kind, stage: 'unravel', k: 0, t: 0, clock: 0, med: mediumOf(curZone.ring), medTo: null, to: null, plate: plateNow() };
   if (shell && SEAM[kind].sound) shell.seam('start', { kind });
 }
 // такты на ходу; true — распустился, мир пошёл собираться (шаг кончается тут)
@@ -1396,11 +1397,20 @@ function seamUnder(dt) {
     }
   }
   if (!lastF) return;
-  const f = seamFrame(seam, CALM);
+  const f = seamFrame(seam, CALM), tku = lastF.tick + seam.t * 60;
   setMed(seam.med, seam.med);
-  R.post({ ...lastF, tick: lastF.tick + seam.t * 60, seam: f.u, wake: f.wake, glitch: f.glitch, med: medBuf, medLine: 1 });
+  // пластина на изнанке — прежняя (из последнего кадра), но живёт дальше: волоски и приводка — по часам шва
+  R.post({ ...lastF, tick: tku, seam: f.u, wake: f.wake, glitch: f.glitch, med: medBuf, medLine: 1, mis: misregAt(lastF.plate, tku), scr: CALM ? null : scratchUniforms(lastF.plate, tku / 60, R.w, R.h, plateK()) });
 }
 function setMed(a, b) { medBuf.set(a, 0); medBuf.set(b, 8); }
+// пластина (plate.js) — по кольцу, где собран мир, как носитель (?med= — и она тоже); на шве — прежняя, а за сборку
+// плавно переходит к новой; внизу — как было до пластины. Ячейку и кромку мерим кадром: k — сторона кадра к плоской игре
+const plateK = () => Math.sqrt(R.w * R.h / (640 * 360));
+function plateNow() {
+  const now = UND ? plateUnder() : plateOf(MED_Q !== null ? MED_Q : curZone.ring, plateK());
+  if (!seam || !seam.plate) return now;
+  return seam.stage === 'assemble' ? plateMix(seam.plate, now, smooth(seam.t / SEAM[seam.kind].assemble)) : seam.plate;
+}
 // ?seam=такт:доля — такт шва на снимке пробы: unravel:0.8, turn:1.3 (поворот 0…2), under:0.7 (нити изнанки), assemble:0.3
 function seamShow(q) {
   const k = clamp(q.k, 0, 2), u = [0, 0, 0, S.t];
@@ -1970,13 +1980,15 @@ function draw() {
   if (seam) setMed(seam.stage === 'assemble' && seam.medTo ? seam.medTo : seam.med, seam.med);
   else setMed(medNow, SEAM_Q && SEAM_Q.stage === 'assemble' ? mediumOf(0) : medNow);
   const wk = sw && !S.wake ? sw.wake : wakeF, wakeAll = lid.v > 0 ? [Math.max(wk[0], lid.v), wk[1], wk[2], wk[3]] : wk;   // веки по воле мира — поверх
+  // пластина кольца: зерно, кромка, виньетка, приводка тёплого, волоски (в «меньше движения» их нет); перо — по часу суток
+  const pl = plateNow();
   const F = {
     eye, right, up, fwd, tanX, tanY, near: UND ? 0.5 : NEAR, far: UND ? 8000 : FAR,   // под землёй — ближе: у стены под углом глаз за неё не заглядывает
     sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
     lights: lightBuf, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
     haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, fireZ: UND ? 1e9 : 7000, idZ: 900,
     wake: wakeAll,
-    grain: 0.06, vign: 0.45, tick: tk, glitch: sw ? sw.glitch : 0, seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1, dark: darkF, frost: UND ? UND.frostScreen : 0,
+    plate: pl, mis: misregAt(pl, tk), scr: CALM ? null : scratchUniforms(pl, tk / 60, R.w, R.h, plateK()), dry: penDry(S.phase), tick: tk, glitch: sw ? sw.glitch : 0, seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1, dark: darkF, frost: UND ? UND.frostScreen : 0,
     // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
     wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
     revealN: potN, reveal: revealBuf,

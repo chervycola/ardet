@@ -9,7 +9,8 @@
 // Носитель эпохи (seam.js, uMed): узор порога по кольцу — гравюра, штрих резца, офорт с зерном, газетная точка,
 // видеострока, блоки сжатия, плывущий растр. Шов между зонами (uSeam): кадр распускается, ткань поворачивается
 // изнанкой (уток, протяжки, узелки), новое лицо собирается блоками; R.post — один оттиск поверх последнего кадра,
-// пока мир дособирается.
+// пока мир дособирается. Поверх оттиска — пластина кольца (plate.js): виньетка, кромка, волоски, зерно; тёплое
+// печатается своей формой со сдвигом приводки. Штрих форм к ночи — сухим пером, с пропусками.
 // ═══════════════════════════════════════
 
 // ── матрицы (по столбцам, как в GL) ──
@@ -395,11 +396,21 @@ precision highp float;
 in vec3 vW; in vec3 vN; flat in vec4 vAtt; in vec4 vPat;
 layout(location=0) out vec4 o;
 uniform float uHatch;
+uniform float uDry;                                                 // перо по суткам (plate.js penDry): 0 — днём, 1 — к утру исписалось
 uniform int uRevealN;
 uniform vec4 uReveal[4];
 ${LIGHT_GLSL}
 const float HT = 2.5, HW0 = 0.3;
+const float DOTS = 0.035;                                           // доля пропусков у совсем сухого пера — как в плоской игре (src/render/pen.js)
 const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+float ph(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+// сухое перо: 0 — на линии семейства f здесь пропуск. Клетка вдоль линии (по a) — в две-четыре точки, лежит на вещи, не на
+// стекле; шаг линий — тот же, что у strokes. gf, ga — fwidth(f), fwidth(a): их считают вне ветвей
+float penKeep(float f, float a, float gf, float ga) {
+  if (uDry <= 0.02) return 1.0;
+  float w = HW0 * exp2(max(0.0, ceil(log2(max(gf, 1e-6) * HT / HW0)))), wa = exp2(ceil(log2(max(ga, 1e-6) * 2.0)));
+  return ph(vec2(floor(f / w + 0.5), floor(a / wa))) < DOTS * uDry ? 0.0 : 1.0;
+}
 // линии семейства f; D — темнота 0…1: чем темнее, тем более мелкие линии входят в рисунок
 float strokes(float f, float D) {
   if (D <= 0.04) return 0.0;
@@ -440,22 +451,25 @@ void main() {
   bool paper = vAtt.x >= 0.28 || red;
   bool alt = false;
   if (vPat.z > 0.5) { float c = floor(vPat.x + vPat.y) + floor(vPat.x - vPat.y); alt = mod(c, 2.0) > 0.5; }
-  float f1, f2;
-  if (abs(n.y) < 0.8) { f1 = vW.y; f2 = ((abs(n.z) > abs(n.x) ? vW.x : vW.z) + vW.y) * 0.7071; }
-  else { f1 = (vW.x + vW.z) * 0.7071; f2 = (vW.x - vW.z) * 0.7071; }
+  // a1, a2 — вдоль линий семейств f1, f2 (по ним сухое перо оставляет пропуски)
+  float f1, f2, a1, a2;
+  if (abs(n.y) < 0.8) { float hz = abs(n.z) > abs(n.x) ? vW.x : vW.z; f1 = vW.y; f2 = (hz + vW.y) * 0.7071; a1 = hz; a2 = (hz - vW.y) * 0.7071; }
+  else { f1 = (vW.x + vW.z) * 0.7071; f2 = (vW.x - vW.z) * 0.7071; a1 = f2; a2 = f1; }
+  // перо по суткам: к ночи на линиях пропуски (сплошная заливка тени и клетка — не линии, их не трогает)
+  float k1 = penKeep(f1, a1, fwidth(f1), fwidth(a1)), k2 = penKeep(f2, a2, fwidth(f2), fwidth(a2));
   float ink = 0.0, tone, pc, ic;
   if (paper) {
     float D = 1.0 - lum;
     pc = red ? 0.8 : 0.4; ic = 0.2;
     if (D > 0.94 && !red) {
       // глухая тень: сплошная ночь, по ней редкий светлый штрих по форме — чем светлее вещь, тем он чаще (ступени и стены в тени читаются)
-      ink = strokes(f1, vAtt.x * 0.34); pc = 0.2; ic = 0.4; tone = 0.03;
+      ink = strokes(f1, vAtt.x * 0.34) * k1; pc = 0.2; ic = 0.4; tone = 0.03;
     } else {
-      ink = D > 0.94 ? 1.0 : max(strokes(f1, D), strokes(f2, (D - 0.5) * 1.7));
+      ink = D > 0.94 ? 1.0 : max(strokes(f1, D) * k1, strokes(f2, (D - 0.5) * 1.7) * k2);
       tone = D > 0.94 ? 0.0 : 0.3 + 0.7 * lum;
     }
   } else {
-    ink = strokes(f1, lum * 1.5);
+    ink = strokes(f1, lum * 1.5) * k1;
     pc = 0.2; ic = 0.4;
     tone = lum * 0.4;
   }
@@ -534,8 +548,12 @@ uniform sampler2D uNoise;
 uniform vec2 uRes, uTan;
 uniform mat3 uCamRot;
 uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uDisc, uEdges, uStars, uFireZ, uIdZ, uMoonPhase;
-uniform float uGrain, uVign, uTick, uGlitch;
-uniform vec4 uWake;                                          // пробуждение и сборка после шва: веки (1 — закрыты), клетка ниже строки развёртки, клетка выше, строка (0…1 сверху)
+uniform float uTick, uGlitch;
+uniform vec4 uPlate;                                         // пластина (plate.js): зерно, ячейка зерна (точек кадра), плёнка (0 — зерно стоит на листе, 1 — новое каждый кадр), кромка (точек)
+uniform vec4 uVig;                                           // виньетка кольца (plate.js VIGN): круглая, линза, след доски, полосы вытирания
+uniform vec4 uScr[8];                                        // царапины (plate.js): по две четвёрки на волосок — [x, y, угол, длина], [сила, фаза, размах, частота]
+uniform int uMis;                                            // приводка: тёплая форма сдвинута на столько точек вправо
+uniform vec4 uWake;                                         // пробуждение и сборка после шва: веки (1 — закрыты), клетка ниже строки развёртки, клетка выше, строка (0…1 сверху)
 uniform vec4 uSeam;                                          // шов между зонами (seam.js): распущено, нити изнанки, поворот ткани (0 лицо · 1 изнанка · 2 лицо), часы шва, с
 uniform vec4 uMed[4];                                        // носитель эпохи: [0], [1] — новый, [2], [3] — прежний; штрих, офорт, точка, строка | блоки, дрейф, зерно, —
 uniform float uMedLine;                                      // новый носитель лёг выше этой строки (0…1 сверху); без шва — весь кадр
@@ -638,6 +656,16 @@ void main() {
   if (mB.z > 0.0) th = mix(th, nz(floor(qq * 0.5) + 41.0), mB.z * 0.6);                                          // литографское зерно: комьями
 
   float lum = s.r, code = s.g;
+  // приводка (plate.js): тёплая краска — свеча и киноварь сплошным пятном — печатается своей формой, сдвинутой на mis
+  // точек вправо целиком; там, откуда форма ушла, остаётся тон под ней (по растру, как прочее). Тепло остаётся сплошным.
+  // Видеострока сдвигает тёплое на точку — тем же приёмом (INK.md:49), а не точками вразброс
+  int mis = max(uMis, mA.w > 0.45 ? 1 : 0);
+  float warmIn = 0.0;                                                              // тёплая краска, легшая сюда со сдвигом
+  if (mis > 0) {
+    float gs = texelFetch(uScene, clamp(p - ivec2(mis, 0), ivec2(0), mx), 0).g;
+    if (gs > 0.5 && gs < 0.9) warmIn = gs;
+    else if (code > 0.5 && code < 0.9) code = 0.0;
+  }
   bool sky = d >= 1.0;
   bool isWater = !sky && code > 0.01 && code < 0.05;
   if (sky) {
@@ -719,6 +747,8 @@ void main() {
     if (edge && uDark.w > 0.01 && hash(gl_FragCoord.xy + uTick * 0.61) < 1.6 * uDark.w * (1.0 - smoothstep(0.0, 24.0, abs(z - uDark.z)))) code = 0.4;
   }
 
+  if (warmIn > 0.0) code = warmIn;                                                 // тёплая форма ложится поверх всего
+  bool warm = code > 0.5 && code < 0.9;                                            // сплошное тепло: пластина его не трогает
   vec3 col;
   if (code > 0.9) col = uMode == 2 ? mix(NIGHT, CINN, clamp(lum, 0.0, 1.0)) : (lum > th ? CINN : NIGHT);
   else if (code > 0.7) col = CINN;
@@ -727,12 +757,8 @@ void main() {
   else if (code > 0.1) col = NIGHT;
   else if (uMode == 2) col = mix(NIGHT, BONE, clamp(lum, 0.0, 1.0));
   else col = lum > th ? BONE : NIGHT;
-  // видеострока: строки развёртки темнее через одну; тёплая краска сползает на точку вправо (точками, краской канона)
-  if (mA.w > 0.001) {
-    if (mod(gl_FragCoord.y, 2.0) >= 1.0) col = mix(col, NIGHT, 0.45 * mA.w);
-    float cl = texelFetch(uScene, clamp(p - ivec2(1, 0), ivec2(0), mx), 0).g;
-    if (cl > 0.5 && cl < 0.9 && code < 0.5 && hash(gl_FragCoord.xy + 3.1) < 0.5 * mA.w) col = cl > 0.7 ? CINN : CANDLE;
-  }
+  // видеострока: строки развёртки темнее через одну (тёплое сползает на точку вправо целиком — приводкой, выше)
+  if (mA.w > 0.001 && mod(gl_FragCoord.y, 2.0) >= 1.0) col = mix(col, NIGHT, 0.45 * mA.w);
   // изнанка: между рядами утка — ночь, основа проступает через четыре точки, на концах светлых протяжек — узелки
   if (back && uSeam.y > 0.001) {
     bool lit = col.r > 0.5;
@@ -768,16 +794,45 @@ void main() {
       col = ink ? NIGHT : BONE;
     }
   }
-  // виньетка: затемнение к краям кадра
-  if (uVign > 0.0) {
+  // ── пластина (plate.js): виньетка кольца, кромка, царапины, зерно. Ложится на ночь и кость; сплошное тепло — своей формой ──
+  vec2 fp = floor(gl_FragCoord.xy);
+  // виньетка: x — круглая по кадру (как была у всех), y — «линза» (круг по глазу: к бортам кадра темнее), z — след доски
+  // (затемнение от ближнего края — прямоугольник, углы острые), w — полосы вытирания (тон доски наискось, медленной волной)
+  if (!warm && uVig.x + uVig.y + uVig.z + uVig.w > 0.0) {
     vec2 vn = (gl_FragCoord.xy / uRes) * 2.0 - 1.0;
-    float v = dot(vn, vn);
-    col = mix(col, NIGHT, uVign * smoothstep(0.4, 1.8, v));
+    float edgeD = min(min(fp.x, uRes.x - 1.0 - fp.x), min(fp.y, uRes.y - 1.0 - fp.y)) / uRes.y;
+    float vk = uVig.x * smoothstep(0.4, 1.8, dot(vn, vn)) + uVig.y * smoothstep(0.45, 1.3, length(vec2(vn.x, vn.y * uRes.y / uRes.x)))
+             + uVig.z * (1.0 - smoothstep(0.0, 0.22, edgeD));
+    if (uVig.w > 0.0) {                                                            // полосы — около шести на кадр, наискось, с медленной волной
+      float wipe = 0.5 + 0.5 * sin(dot(gl_FragCoord.xy, vec2(0.94, 0.34)) / uRes.y * 20.0 + 2.5 * snz(gl_FragCoord.xy * 0.006 + 13.0));
+      vk += uVig.w * wipe * wipe;
+    }
+    col = mix(col, NIGHT, min(vk, 0.85));
   }
-  // зерно плёнки: мелкий шум, сдвигающийся каждый кадр
-  if (uGrain > 0.0) {
-    float g = hash(gl_FragCoord.xy + uTick * 1.37) * 2.0 - 1.0;
-    col += col * g * uGrain;
+  // кромка: кадр по краю осыпается точками ночи — у самого края гуще, крупными выщербинами (числа плоской игры: полоса —
+  // две ширины кромки, выщербина — четыре её точки); стоит на листе
+  if (!warm && uPlate.w > 0.0) {
+    float band = uPlate.w * 2.0, dd = min(min(fp.x, uRes.x - 1.0 - fp.x), min(fp.y, uRes.y - 1.0 - fp.y));
+    if (dd < band) {
+      float big = hash(floor(fp / (4.0 * sqrt(uRes.x * uRes.y / 230400.0))) + 9.0);
+      if (hash(fp + 0.5) < pow(1.0 - dd / band, 2.2) * (big < 0.5 ? 1.15 : 0.7)) col = mix(col, NIGHT, 0.85);
+    }
+  }
+  // царапины: волоски на доли секунды — по ночи костью, по кости ночью; проявляются и гаснут плавно (сила — из plate.js)
+  if (!warm) for (int i = 0; i < 4; i++) {
+    vec4 sa = uScr[i * 2], sb = uScr[i * 2 + 1];
+    if (sb.x <= 0.0) continue;
+    vec2 sd = gl_FragCoord.xy - sa.xy, dr = vec2(cos(sa.z), sin(sa.z));
+    float u = dot(sd, dr);
+    if (u < 0.0 || u > sa.w) continue;
+    if (abs(dot(sd, vec2(-dr.y, dr.x)) - sin(u * sb.w + sb.y) * sb.z) < 0.5) col = mix(col, col.r > 0.4 ? NIGHT : BONE, sb.x);
+  }
+  // зерно: клетками по ячейке. В кольцах 0–6 стоит на листе — фактура пластины; с хроники — плёнка, новое каждый кадр
+  // (на шве клетки переходят вразбивку). Тепло не растрируется: свечу и киноварь не трогает
+  if (!warm && uPlate.x > 0.0) {
+    vec2 gc = floor(gl_FragCoord.xy / max(uPlate.y, 1.0));
+    float g = hash(gc + (hash(gc + 17.3) < uPlate.z ? uTick * 1.37 : 0.0)) * 2.0 - 1.0;
+    col += col * g * uPlate.x;
   }
   // веки: ночь сверху и снизу, краем по дуге
   if (uWake.x > 0.001) { vec2 nd = (gl_FragCoord.xy / uRes) * 2.0 - 1.0; if (abs(nd.y) > (1.0 - uWake.x) * (1.0 - 0.2 * nd.x * nd.x)) col = NIGHT; }
@@ -1018,7 +1073,7 @@ export function createRenderer(canvas) {
       gl.useProgram(pm.p);
       gl.uniformMatrix4fv(pm.u.uVP, false, VP);
       { const w = F.wind || [1, 0, 0, 0], g = F.gust || [0, 0, 0, 0]; gl.uniform4f(pm.u.uWind, w[0], w[1], w[2], w[3]); gl.uniform4f(pm.u.uGust, g[0], g[1], g[2], g[3]); }   // тень качается вместе с деревом
-      if (!depthOnly) { setLight(pm, F); gl.uniform1f(pm.u.uHatch, F.hatch ? 1 : 0); }
+      if (!depthOnly) { setLight(pm, F); gl.uniform1f(pm.u.uHatch, F.hatch ? 1 : 0); gl.uniform1f(pm.u.uDry, F.dry || 0); }
       { const rn = F.revealN || 0; gl.uniform1i(pm.u.uRevealN, rn); if (rn) gl.uniform4fv(pm.u.uReveal, F.reveal); }
       for (const m of R.models.values()) {
         if (!m.on || !m.n || (depthOnly && !m.shadow)) continue;
@@ -1092,7 +1147,7 @@ export function createRenderer(canvas) {
   // только оттиск — поверх последнего кадра: сцена и глубина остаются от прошлого R.frame (R.reset их не трогает).
   // Пока мир дособирается, так печатается изнанка шва (main.js seamUnder)
   R.post = F => postPass(F);
-  const MED0 = new Float32Array(16);
+  const MED0 = new Float32Array(16), SCR0 = new Float32Array(32), PLATE0 = { grain: 0, cell: 1, film: 0, edge: 0, vign: [0, 0, 0, 0] };
   function postPass(F) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, R.w, R.h);
@@ -1112,7 +1167,10 @@ export function createRenderer(canvas) {
     gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform1f(pp.u.uIdZ, F.idZ ?? 900); gl.uniform1f(pp.u.uDisc, F.disc); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars); gl.uniform1f(pp.u.uMoonPhase, F.moonPhase ?? 0);
     gl.uniform3fv(pp.u.uSunDir, F.sunDir);
     gl.uniform1i(pp.u.uMode, F.mode);
-    gl.uniform1f(pp.u.uGrain, F.grain ?? 0); gl.uniform1f(pp.u.uVign, F.vign ?? 0); gl.uniform1f(pp.u.uTick, F.tick ?? 0);
+    // пластина (plate.js): зерно, ячейка, плёнка, кромка; виньетка кольца; царапины; приводка тёплого — без неё оттиск чистый
+    { const pl = F.plate || PLATE0; gl.uniform4f(pp.u.uPlate, pl.grain, pl.cell, pl.film, pl.edge); gl.uniform4fv(pp.u.uVig, pl.vign); }
+    gl.uniform4fv(pp.u.uScr, F.scr || SCR0); gl.uniform1i(pp.u.uMis, F.mis || 0);
+    gl.uniform1f(pp.u.uTick, F.tick ?? 0);
     gl.uniform4fv(pp.u.uWake, F.wake || [0, 1, 1, 1]);
     gl.uniform1f(pp.u.uGlitch, F.glitch ?? 0);
     gl.uniform4fv(pp.u.uSeam, F.seam || [0, 0, 0, 0]);

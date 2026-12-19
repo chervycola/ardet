@@ -70,6 +70,8 @@ const TALK3 = await import('../proto3d/talk.js');             // разгово�
 const NAMES = await import('../src/world/names.js');          // имена по знакомству
 const DEEDS = await import('../proto3d/deeds.js');            // дела у мест: сцена канона, отклик вещи без слов
 const TUL = await import('../proto3d/tulip.js');              // чёрный тюльпан на кухне: вещь без слов
+const PL = await import('../proto3d/plate.js');               // пластина по кольцам и перо по суткам (смета п.1 записки о рисовке эпох)
+const GPEN = await import('../src/render/pen.js');            // перо плоской игры: нажим и сухость по фазе
 const PLOT_LAYER_SIGNS = () => { const P = PLOT_MOD; return P.PLOT_SIGNS || P.PLOT_LAYER || P.default || []; };
 const PLOT_MOD = await import('../src/content/plot_layer.js');   // таблички слоя: фасад тумбы
 const PROTO = await import('../src/ui/protocol.js');          // выбор набора реплик, общий у двух игр
@@ -1638,7 +1640,7 @@ test('холод в листе: «❄ морозилка» у подсобки �
   ok(/frost: UND \? UND\.frostScreen : 0/.test(mn), 'кадр не знает инея');
   ok(/#p3whisper\.frost \{[^}]*text-shadow: 0 0 1px/.test(pg), 'строка инея без тушевой каймы');
   // имена ввоза и верхнего уровня не повторяются: сборка tsc дубль не ловит и молча берёт чужое (так пропадал пар)
-  for (const f of ['main.js', 'under.js', 'under7.js', 'under2.js', 'under4.js', 'under6.js', 'under1.js', 'seam.js', 'shell.js', 'render.js', 'undersound.js']) {
+  for (const f of ['main.js', 'under.js', 'under7.js', 'under2.js', 'under4.js', 'under6.js', 'under1.js', 'seam.js', 'plate.js', 'shell.js', 'render.js', 'undersound.js']) {
     const src = read('../proto3d/' + f), names = [];
     for (const mm of src.matchAll(/^import\s+\{([^}]+)\}\s+from/gm)) for (const part of mm[1].split(',')) { const nm = part.trim().split(/\s+as\s+/).pop().trim(); if (nm) names.push(nm); }
     for (const mm of src.matchAll(/^import\s+\*\s+as\s+(\w+)/gm)) names.push(mm[1]);
@@ -2924,6 +2926,157 @@ test('вещь кольца без слов: чёрный тюльпан на п
     'свет тёплого окна висит перед стеной, уходит в рельеф или горит поверх тюльпана');
   // вещь без слов: ни таблички, ни осмотра, ни бумаги
   ok(!/tulip[^\n]*targets\.push/.test(mn) && !/openText\([^)]*тюльпан/i.test(mn), 'у тюльпана есть слова');
+});
+
+// ── ПЛАСТИНА ПО КОЛЬЦАМ (смета п.1 записки weave/EPOCH_DRAWING_2026-12-19.md: «пластина по кольцам, виньетка по кольцу,
+// перо по суткам»; первый шаг принят автором). Кольца различаются фактурой без смены носителя; тепло не растрируется ──
+const POST_SRC = (s => s.slice(s.indexOf('const POST_FS'), s.indexOf('function compile(')))(read('../proto3d/render.js'));
+test('пластина: числа плоской игры кольцо в кольцо (без бумаги и развёртки); ячейка и кромка — в точках кадра объёма; внизу — как было', () => {
+  const rows = [...read('../src/render/plate.js').matchAll(/^\s*\/\*\s*\d+[^*]*\*\/\s*\[([^\]]+)\]/gm)].map(m => m[1].split(',').map(Number));
+  eq(rows.length, 12, 'колец в таблице плоской игры:');
+  // столбцы плоской игры: зерно, ячейка, царапин в минуту, края, бумага, приводка, развёртка
+  eq(PL.PLATE, rows.map(r => [r[0], r[1], r[2], r[3], r[5]]), 'таблица разошлась с плоской игрой:');
+  eq(PL.PLATE_KEYS, ['grain', 'cell', 'scr', 'edge', 'misreg'], 'столбцы:');
+  // кадр 960×540 — в полтора раза крупнее 640×360: ячейка 1 остаётся точкой (тоньше нет), 2 — три точки; кромка ×1,5
+  const k = Math.sqrt(960 * 540 / (640 * 360));
+  eq(k, 1.5, 'мера кадра:');
+  eq([0, 1, 3, 4, 9, 10, 11].map(r => PL.plateOf(r, k).cell), [1, 3, 3, 1, 1, 3, 3], 'ячейка зерна, точек кадра:');
+  eq([0, 1, 6, 9, 11].map(r => PL.plateOf(r, k).edge), [4.5, 18, 10.5, 1.5, 24], 'кромка, точек кадра:');
+  eq([PL.plateOf(1, 1).cell, PL.plateOf(1, 1).edge], [2, 12], 'кадр плоской меры — числа игры:');
+  eq([0, 1, 7, 9, 11].map(r => [PL.plateOf(r).grain, PL.plateOf(r).scr, PL.plateOf(r).misreg]), [[0.07, 2, 1], [0.16, 10, 2], [0.11, 14, 1], [0.03, 1, 0], [0.22, 16, 3]], 'зерно, царапины, приводка:');
+  eq([PL.plateOf(-3), PL.plateOf(40), PL.plateOf(6.4)].map(p => p.ring), [0, 11, 6], 'кольцо вне таблицы — крайнее, нецелое — ближайшее:');
+  // под землёй — как было до пластины: зерно плёнки 0,06 в точку, круглая виньетка 0,45; кромки, волосков и приводки нет
+  const U = PL.plateUnder();
+  eq([U.grain, U.cell, U.film, U.edge, U.scr, U.misreg, U.vign], [0.06, 1, 1, 0, 0, 0, [0.45, 0, 0, 0]], 'пластина под землёй:');
+  eq(PL.misregAt(U, 97 * 7), 0, 'под землёй приводка гуляет');
+  // в оттиске прежних общих зерна и виньетки нет; пластина приходит своими числами
+  const rd = read('../proto3d/render.js');
+  ok(!/uGrain|uVign\b/.test(rd), 'в оттиске остались общие зерно и виньетка');
+  ok(/gl\.uniform4f\(pp\.u\.uPlate, pl\.grain, pl\.cell, pl\.film, pl\.edge\); gl\.uniform4fv\(pp\.u\.uVig, pl\.vign\);/.test(rd) && /gl\.uniform4fv\(pp\.u\.uScr, F\.scr \|\| SCR0\); gl\.uniform1i\(pp\.u\.uMis, F\.mis \|\| 0\);/.test(rd), 'пластина не доходит до оттиска');
+});
+
+test('пластина: зерно в кольцах 0–6 стоит на листе, с хроники — плёнка; меняется вместе со швом — за сборку плавно', () => {
+  eq(PL.PLATE.map((_, r) => PL.plateOf(r).film), [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1], 'зерно по кольцам (0 — стоит на листе, 1 — плёнка):');
+  eq(PL.FILM_FROM, 7, 'плёнка не с хроники:');
+  // оттиск: зерно клетками по ячейке; шаг мира входит в зерно только там, где плёнка (у пластины колец 0–6 — нигде)
+  ok(/vec2 gc = floor\(gl_FragCoord\.xy \/ max\(uPlate\.y, 1\.0\)\);/.test(POST_SRC)
+    && /float g = hash\(gc \+ \(hash\(gc \+ 17\.3\) < uPlate\.z \? uTick \* 1\.37 : 0\.0\)\) \* 2\.0 - 1\.0;/.test(POST_SRC), 'зерно не клетками или дрожит не по пластине');
+  eq((POST_SRC.match(/uTick \* 1\.37/g) || []).length, 1, 'шаг мира входит в зерно мимо плёнки:');
+  // шов: от прежней к новой — числа идут ровно, ячейка и кольцо — у ближней; концы — сами пластины
+  const a = PL.plateOf(6), b = PL.plateOf(7);
+  eq([PL.plateMix(a, b, 0), PL.plateMix(a, b, 1), PL.plateMix(a, b, -1), PL.plateMix(a, b, 2)], [a, b, a, b], 'концы шва:');
+  let prev = PL.plateMix(a, b, 0);
+  for (let t = 0.05; t <= 1.0001; t += 0.05) {
+    const m = PL.plateMix(a, b, t);
+    ok(m.film >= prev.film - 1e-12 && m.scr >= prev.scr - 1e-12 && m.vign.every((v, j) => Math.abs(v - prev.vign[j]) < 0.1), 'шов прыгает на ' + t.toFixed(2));
+    ok([a.cell, b.cell].includes(m.cell) && [6, 7].includes(m.ring), 'ячейка шва не от кольца');
+    prev = m;
+  }
+  // кадр: пластина — по кольцу, где собран мир (как носитель, ?med= — тоже); на шве — прежняя до сборки, за сборку к новой;
+  // шов помнит прежнюю на ходу, на спуске и подъёме; изнанка шва печатается прежней, волоски и приводка живут по часам шва
+  const mn = read('../proto3d/main.js');
+  ok(/const now = UND \? plateUnder\(\) : plateOf\(MED_Q !== null \? MED_Q : curZone\.ring, plateK\(\)\);/.test(mn), 'пластина не по кольцу, где собран мир');
+  ok(/return seam\.stage === 'assemble' \? plateMix\(seam\.plate, now, smooth\(seam\.t \/ SEAM\[seam\.kind\]\.assemble\)\) : seam\.plate;/.test(mn), 'пластина не идёт за швом');
+  eq((mn.match(/, plate: plateNow\(\) \};/g) || []).length, 3, 'шов помнит прежнюю пластину (на ходу, спуск, подъём):');
+  ok(/R\.post\(\{ \.\.\.lastF, tick: tku, [^\n]*mis: misregAt\(lastF\.plate, tku\), scr: CALM \? null : scratchUniforms\(lastF\.plate, tku \/ 60, R\.w, R\.h, plateK\(\)\) \}\);/.test(mn), 'изнанка шва печатается без живой пластины');
+  ok(/plate: pl, mis: misregAt\(pl, tk\), scr: CALM \? null : scratchUniforms\(pl, tk \/ 60, R\.w, R\.h, plateK\(\)\), dry: penDry\(S\.phase\),/.test(mn) && !/grain: 0\.06, vign: 0\.45/.test(mn), 'кадр без пластины или с прежними общими числами');
+});
+
+test('пластина: приводка двигает тепло целиком и не растрирует его; кайма видеостроки — тем же сдвигом; пластина тепло не трогает', () => {
+  // числа: целые точки 0–3; гуляет на точку дальше — каждое седьмое окно в 97 шагов; где приводки нет, не гуляет
+  for (let r = 0; r < 12; r++) {
+    const p = PL.plateOf(r), m = Math.round(p.misreg), seen = new Set();
+    let far = 0;
+    for (let tk = 0; tk < 97 * 7 * 4; tk++) { const v = PL.misregAt(p, tk); seen.add(v); if (v > m) far++; }
+    ok([...seen].every(v => Number.isInteger(v) && v >= 0 && v <= 3), 'приводка кольца ' + r + ' не в целых 0–3: ' + [...seen]);
+    if (m === 0) eq([...seen], [0], 'кольцо ' + r + ' без приводки сдвигает тепло:');
+    else if (m < 3) near(far / (97 * 7 * 4), 1 / 7, 1e-9, 'приводка кольца ' + r + ' гуляет не раз в семь окон:');
+  }
+  eq([0, 1, 8, 9, 11].map(r => PL.misregAt(PL.plateOf(r), 0)), [2, 3, 2, 0, 3], 'приводка в окне, где гуляет:');
+  eq([0, 1, 8, 9, 11].map(r => PL.misregAt(PL.plateOf(r), 1200)), [1, 2, 1, 0, 3], 'приводка в обычном окне:');
+  // оттиск: тёплая краска пришла со сдвигом — сплошная своя; ушла — тон под ней по растру; жребия точек нет
+  const blk = POST_SRC.slice(POST_SRC.indexOf('int mis = '), POST_SRC.indexOf('bool sky = d >= 1.0;'));
+  ok(/int mis = max\(uMis, mA\.w > 0\.45 \? 1 : 0\);/.test(blk) && /float gs = texelFetch\(uScene, clamp\(p - ivec2\(mis, 0\), ivec2\(0\), mx\), 0\)\.g;/.test(blk)
+    && /if \(gs > 0\.5 && gs < 0\.9\) warmIn = gs;\n    else if \(code > 0\.5 && code < 0\.9\) code = 0\.0;/.test(blk), 'приводка не сдвигает тёплую форму целиком');
+  ok(!/hash|nz\(|snz\(|\bth\b/.test(blk), 'в приводке жребий или растр');
+  ok(/if \(warmIn > 0\.0\) code = warmIn;/.test(POST_SRC) && /else if \(code > 0\.7\) col = CINN;\n  else if \(code > 0\.5\) col = CANDLE;/.test(POST_SRC), 'пришедшее тепло — не сплошной краской');
+  // прежняя кайма видеостроки клала тёплое точками вразброс — это был растр тепла
+  ok(!/hash\(gl_FragCoord\.xy \+ 3\.1\) < 0\.5 \* mA\.w/.test(POST_SRC) && !/col = cl > 0\.7 \? CINN : CANDLE/.test(POST_SRC), 'кайма видеостроки — точками вразброс');
+  // виньетка, кромка, волоски и зерно ложатся только на ночь и кость
+  const plate = POST_SRC.slice(POST_SRC.indexOf('── пластина (plate.js)'), POST_SRC.indexOf('// веки:'));
+  ok(/bool warm = code > 0\.5 && code < 0\.9;/.test(POST_SRC), 'нет признака сплошного тепла');
+  eq((plate.match(/if \(!warm/g) || []).length, 4, 'частей пластины, обходящих тепло:');
+});
+
+test('пластина: виньетка по кольцу — «линза» у двух очагов, у пара — тон доски без скруглений, у «сейчас» почти нет', () => {
+  eq(PL.VIGN.length, 12, 'колец у виньетки:');
+  for (const v of PL.VIGN) ok(v.length === 4 && v.every(x => x >= 0 && x <= 0.6), 'виньетка вне меры: ' + v);
+  eq(PL.VIGN[0], [0.45, 0, 0, 0], 'городок — как было:');
+  // 4 — «линза»: круглая по глазу и чуть сильнее прежней
+  ok(PL.VIGN[4][0] === 0 && PL.VIGN[4][1] > 0.45 && PL.VIGN[4][1] < 0.6, 'у двух очагов не линза');
+  // 6 — тон доски: ни круглой, ни линзы; прямоугольный след и полосы вытирания — только у него
+  eq([PL.VIGN[6][0], PL.VIGN[6][1]], [0, 0], 'у кольца 6 круглая виньетка:');
+  ok(PL.VIGN[6][2] > 0 && PL.VIGN[6][3] > 0 && PL.VIGN.every((v, r) => r === 6 || (v[2] === 0 && v[3] === 0)), 'тон доски не у пара или не только у него');
+  // 9 — почти нет: слабее всех
+  const sum = v => v.reduce((s, x) => s + x, 0);
+  ok(sum(PL.VIGN[9]) <= 0.1 && PL.VIGN.every((v, r) => r === 9 || sum(v) > sum(PL.VIGN[9])), 'у «сейчас» виньетка не слабее всех');
+  // след доски в оттиске — по ближнему краю кадра: в углу тон тот же, что у середины края на том же отступе (скруглений нет);
+  // формула — из шейдера как есть
+  const edgeExpr = (POST_SRC.match(/float edgeD = ([^;]+);/) || [])[1], rectExpr = (POST_SRC.match(/uVig\.z \* (\(1\.0 - smoothstep\([^)]*\)\))/) || [])[1];
+  ok(edgeExpr && rectExpr, 'в оттиске нет следа доски');
+  const ss = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const fEdge = new Function('x', 'y', 'W', 'H', 'min', 'return ' + edgeExpr.replace(/fp\.x/g, 'x').replace(/fp\.y/g, 'y').replace(/uRes\.x/g, 'W').replace(/uRes\.y/g, 'H') + ';');
+  const fRect = new Function('edgeD', 'smoothstep', 'return ' + rectExpr + ';');
+  const rect = (x, y) => fRect(fEdge(x, y, 960, 540, Math.min), ss);
+  for (const d of [0, 5, 30, 60, 100]) {
+    near(rect(d, d), rect(d, 270), 1e-12, 'угол доски скруглён на отступе ' + d + ':');
+    near(rect(959 - d, 539 - d), rect(480, 539 - d), 1e-12, 'угол доски скруглён на отступе ' + d + ':');
+  }
+  ok(rect(0, 270) > 0.99 && rect(480, 270) === 0 && rect(30, 270) > rect(60, 270), 'след доски не темнеет к краю');
+});
+
+test('пластина: волоски вспышками — сколько в минуту по таблице, по 2–4 на доли секунды, проявляются плавно и без вспышки света', () => {
+  for (const r of [0, 1, 7, 9, 11]) {
+    const p = PL.plateOf(r), M = 30;
+    let bursts = 0, was = false, maxN = 0, maxA = 0, firstA = 0;
+    for (let i = 0; i < 60 * 60 * M; i++) {
+      const sc = PL.scratchesAt(p, i / 60, 960, 540), on = sc.length > 0;
+      if (on && !was) { bursts++; firstA = Math.max(firstA, ...sc.map(c => c.a)); }
+      was = on; maxN = Math.max(maxN, sc.length);
+      for (const c of sc) { maxA = Math.max(maxA, c.a); ok(c.len > 0 && c.len < 400 && c.x >= 0 && c.x <= 960 && c.y >= 0 && c.y <= 540, 'волосок вне кадра'); }
+    }
+    const per = bursts / M;
+    ok(per > p.scr * 0.75 && per < p.scr * 1.35, 'кольцо ' + r + ': вспышек в минуту ' + per.toFixed(2) + ' при ' + p.scr);
+    ok(maxN <= PL.SCR_N && maxA <= PL.SCR_MAX + 1e-12 && PL.SCR_MAX <= 0.45, 'волосков разом ' + maxN + ', сила ' + maxA);
+    ok(firstA < PL.SCR_MAX * 0.5, 'волосок появляется вспышкой: ' + firstA);
+  }
+  // снимок на шаге повторяется; под землёй и в «сейчас» без табличных вспышек — нет; числа оттиску — по две четвёрки
+  const p1 = PL.plateOf(1);
+  eq(PL.scratchesAt(p1, 21.633, 960, 540), PL.scratchesAt(p1, 21.633, 960, 540), 'волоски не от времени:');
+  eq(PL.scratchesAt(PL.plateUnder(), 21.633, 960, 540), [], 'под землёй волоски:');
+  const u = PL.scratchUniforms(p1, 21.633, 960, 540);
+  eq(u.length, PL.SCR_N * 8, 'чисел волосков в оттиске:');
+  ok(/if \(sb\.x <= 0\.0\) continue;/.test(POST_SRC) && /col = mix\(col, col\.r > 0\.4 \? NIGHT : BONE, sb\.x\);/.test(POST_SRC), 'волосок не по фону или горит без силы');
+  ok(/scr: CALM \? null :/.test(read('../proto3d/main.js')), 'в «меньше движения» волоски остаются');
+});
+
+test('перо по суткам: сухость — счёт плоской игры; к ночи пропуски вдоль линии в штрихе форм; шаг линий HW0 не тронут', () => {
+  for (let i = 0; i <= 400; i++) {
+    const ph = i / 400;
+    near(PL.pressAt(ph), GPEN.pressAt(ph), 1e-12, 'нажим разошёлся с плоской игрой на ' + ph + ':');
+    near(PL.penDry(ph), GPEN.dryOf(GPEN.pressAt(ph)), 1e-12, 'сухость разошлась с плоской игрой на ' + ph + ':');
+  }
+  eq([0.05, 0.25, 0.4].map(PL.penDry), [0, 0, 0], 'днём перо сухое:');
+  ok(PL.penDry(0.75) > 0.6 && PL.penDry(0.9) > PL.penDry(0.6) && PL.penDry(0.999) < 0.05, 'к ночи перо не сохнет или на рассвете его не обмакнули');
+  near(PL.penDry(1.25), PL.penDry(0.25), 1e-12, 'фаза не по кругу:');
+  // штрих форм: пропуски на линиях обоих семейств, клетка вдоль линии; доля — как в плоской игре; заливка тени и клетка — без пропусков
+  const rd = read('../proto3d/render.js'), model = rd.slice(rd.indexOf('const MODEL_FS'), rd.indexOf('const MODEL_DEPTH_FS'));
+  ok(/const float HT = 2\.5, HW0 = 0\.3;/.test(model), 'шаг линий HW0 тронут');
+  ok(/const float DOTS = 0\.035;/.test(model) && /const DOTS = 0\.035;/.test(read('../src/render/pen.js')), 'доля пропусков разошлась с плоской игрой');
+  ok(/return ph\(vec2\(floor\(f \/ w \+ 0\.5\), floor\(a \/ wa\)\)\) < DOTS \* uDry \? 0\.0 : 1\.0;/.test(model), 'пропуск не по клетке вдоль линии');
+  ok(/float k1 = penKeep\(f1, a1, fwidth\(f1\), fwidth\(a1\)\), k2 = penKeep\(f2, a2, fwidth\(f2\), fwidth\(a2\)\);/.test(model), 'пропуски не по обоим семействам');
+  ok(/ink = strokes\(f1, vAtt\.x \* 0\.34\) \* k1;/.test(model) && /ink = D > 0\.94 \? 1\.0 : max\(strokes\(f1, D\) \* k1, strokes\(f2, \(D - 0\.5\) \* 1\.7\) \* k2\);/.test(model) && /ink = strokes\(f1, lum \* 1\.5\) \* k1;/.test(model), 'пропуски не во всех линиях или в заливке');
+  ok(/gl\.uniform1f\(pm\.u\.uDry, F\.dry \|\| 0\);/.test(rd), 'сухость пера не доходит до штриха');
 });
 
 console.log(`${pass}/${pass + fail} passed`);
