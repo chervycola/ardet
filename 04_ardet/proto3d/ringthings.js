@@ -414,8 +414,13 @@ const AF = {
   'Ц': ['X.X.', 'X.X.', 'X.X.', 'X.X.', 'XXXX', '...X'], 'Ъ': ['XX..', '.X..', '.XX.', '.X.X', '.XX.'], 'Ь': ['X..', 'X..', 'XX.', 'X.X', 'XX.'],
   'Я': ['.XXX', 'X..X', '.XXX', '.X.X', 'X..X'], 'I': ['XXX', '.X.', '.X.', '.X.', 'XXX'], 'V': ['X.X', 'X.X', 'X.X', 'X.X', '.X.'],
   '·': ['.', '.', 'X', '.', '.'], ' ': ['..', '..', '..', '..', '..'],
+  'Б': ['XXX', 'X..', 'XX.', 'X.X', 'XX.'], 'Э': ['XX.', '..X', '.XX', '..X', 'XX.'], 'Щ': ['X.X.X.', 'X.X.X.', 'X.X.X.', 'X.X.X.', 'XXXXXX', '.....X'],
+  '—': ['...', '...', 'XXX', '...', '...'],
+  '0': ['XXX', 'X.X', 'X.X', 'X.X', 'XXX'], '1': ['.X', 'XX', '.X', '.X', '.X'], '2': ['XX.', '..X', '.X.', 'X..', 'XXX'], '3': ['XX.', '..X', '.X.', '..X', 'XX.'],
+  '4': ['X.X', 'X.X', 'XXX', '..X', '..X'], '5': ['XXX', 'X..', 'XX.', '..X', 'XX.'], '6': ['.XX', 'X..', 'XX.', 'X.X', '.X.'], '7': ['XXX', '..X', '.X.', '.X.', '.X.'],
+  '8': ['.X.', 'X.X', '.X.', 'X.X', '.X.'], '9': ['.X.', 'X.X', '.XX', '..X', 'XX.'],
 };
-const AF_LOW = new Set(['Д', 'Ц']);
+const AF_LOW = new Set(['Д', 'Ц', 'Щ']);
 // свежая афиша — тот же проект строки, что фасад таблички (content/plot_layer.js, на правку автору). Набор из строки
 // не выводится: у шрифта тумбы нет половины букв (Б, Ж, З…), — правят оба места; тест сверяет их, чтобы не разошлись
 export const POSTER_ACTS = ['I · ВСТУПЛЕНИЕ', 'II · ПОДЪЁМ', 'III · КУЛЬМИНАЦИЯ', 'IV · ПОВОРОТ', 'V · КАТАСТРОФА'];
@@ -546,6 +551,85 @@ export function liveTumba(m, tk, E, g, mem) {
   if (r.ring) { ringMem.bells = r.ring; saveRing(); if (E.sfx && E.sfx.bell) E.sfx.bell(r.ring); }
 }
 
+// ── АРКА БЕЗ БУКВ (сейчас · восток; weave/DEATH_SIGNS_2026-12-18.md §3.3) ──
+// «Над пустой улицей городка у станции стоит арка без букв: на железе светлые прямоугольники там, где буквы висели,
+// а сами буквы сложены у столба и пронумерованы». Щит — лицом к городку (на запад, −x), улица идёт под аркой вдоль x.
+// Пустые места букв — светлее железа: краска под буквами не выгорела; у каждого — две дырки от болтов. Буквы — вырезные,
+// по набору тумбы, краска сошла до кости; на каждой — бирка с номером, как у вещи из описи. Стоят не по порядку: по
+// номерам лозунг складывается (это — в осмотре), глазами — нет. Людей и слов сверх номеров тут нет
+export const ARCH = { HALF: 28.6, BOARD: [30.6, 42.4], PX: 0.8, GAP: 0.4, ROWS: [37.6, 31.6], STREET: [-24, 22], WIDE: 24 };   // щит шире строки на три точки с каждого края
+export const ARCH_SLOGAN = ['АТОМ — ЭНЕРГИЯ', 'СВЕТЛОГО БУДУЩЕГО'];
+// номер буквы — её место в лозунге (пробелы не в счёт): А — 1, … О — 28
+export const archNumbers = () => { const out = []; let n = 0; ARCH_SLOGAN.forEach((row, r) => [...row].forEach((ch, i) => { if (ch !== ' ') out.push({ ch, n: ++n, row: r, i }); })); return out; };
+const glyphW = ch => (AF[ch] || AF[' '])[0].length;
+// буква вырезная: пиксели набора — кубиками толщиной d, лицом к −x. Смотрящему с запада правая рука — к +z (югу):
+// левый столбец буквы — на −z
+function cutLetter(m, ch, px, d, mat) {
+  const gl = AF[ch] || AF[' '], n = gl.length, base = AF_LOW.has(ch) ? n - 2 : n - 1, w = gl[0].length;
+  for (let j = 0; j < n; j++) for (let i = 0; i < gl[j].length; i++) {
+    if (gl[j][i] !== 'X') continue;
+    const y0 = (base - j) * px, z0 = (i - w / 2) * px;
+    m.box(0, y0, z0, d, y0 + px, z0 + px, mat);
+  }
+}
+// бирка с номером: картонка на проволоке, цифры тёмным — лицом к −x
+function tag(m, num, mat, ink) {
+  const t = String(num), w = [...t].reduce((a, c) => a + glyphW(c) + 1, -1) * 0.16 + 0.36;
+  m.box(-0.06, -1.1, -w / 2, 0, -0.1, w / 2, mat);
+  let z = -w / 2 + 0.18;                                                          // с запада читается слева направо: от −z к +z
+  for (const c of t) { const gl = AF[c] || AF[' ']; for (let j = 0; j < 5; j++) for (let i = 0; i < gl[j].length; i++) if (gl[j][i] === 'X') m.box(-0.09, -0.28 - j * 0.16 - 0.16, z + i * 0.16, -0.06, -0.28 - j * 0.16, z + (i + 1) * 0.16, ink); z += (glyphW(c) + 1) * 0.16; }
+  m.box(-0.03, -0.1, -0.03, 0.03, 0.4, 0.03, mat);                                // проволока к букве
+}
+export function buildArch(m, g, o = {}) {
+  const { HALF, BOARD, PX, GAP, ROWS, STREET, WIDE } = ARCH;
+  const iron = T(0.16), post = T(0.2), ghost = T(0.44), hole = NIGHT, letter = T(0.62), card = T(0.78), ink = { ...NIGHT };
+  const gy = (x, z) => g(x, z);
+  // ── улица: асфальт по земле, бордюры, разметка выцвела через раз; в трещинах трава ──
+  { const id = m.id(), A = { ...T(0.09), id }, step = 4;
+    for (let x = STREET[0]; x < STREET[1]; x += step) { const x1 = Math.min(STREET[1], x + step);
+      m.quad([x, gy(x, -WIDE) + 0.08, -WIDE], [x, gy(x, WIDE) + 0.08, WIDE], [x1, gy(x1, WIDE) + 0.08, WIDE], [x1, gy(x1, -WIDE) + 0.08, -WIDE], A); }
+    for (const sz of [-1, 1]) m.box(STREET[0], Math.min(gy(STREET[0], sz * WIDE), gy(STREET[1], sz * WIDE)) - 0.3, sz > 0 ? WIDE : -WIDE - 0.8, STREET[1], Math.max(gy(STREET[0], sz * WIDE), gy(STREET[1], sz * WIDE)) + 0.5, sz > 0 ? WIDE + 0.8 : -WIDE, T(0.3, { id: m.id() }));
+    const lid = m.id(); for (let x = STREET[0] + 1, k = 0; x < STREET[1] - 3; x += 5, k++) if (hh(k, 1, 611) > 0.4) m.box(x, gy(x, 0) + 0.1, -0.35, x + 2.6, gy(x, 0) + 0.14, 0.35, T(0.4 + hh(k, 2, 611) * 0.1, { id: lid }));
+    const cid = m.id(); for (let k = 0; k < 9; k++) { const x = STREET[0] + 2 + hh(k, 3, 613) * (STREET[1] - STREET[0] - 4), z = -WIDE + 3 + hh(k, 4, 613) * (2 * WIDE - 6), L = 3 + hh(k, 5, 613) * 6, a = hh(k, 6, 613) * Math.PI;
+      m.push().move(x, gy(x, z) + 0.11, z).rotY(a); m.box(-L / 2, 0, -0.12, L / 2, 0.03, 0.12, { ...NIGHT, id: cid }); m.pop();
+      if (hh(k, 7, 613) < 0.6) for (let b = 0; b < 4; b++) { const bx = x + (b - 1.5) * 0.6, bz = z + (hh(k * 4 + b, 8, 613) - 0.5) * 0.8; m.box(bx - 0.15, gy(bx, bz) + 0.1, bz - 0.15, bx + 0.15, gy(bx, bz) + 0.8 + hh(b, k, 615) * 0.9, bz + 0.15, T(0.3, { id: cid })); } } }
+  // ── столбы: квадратная труба, по ней потёки ──
+  for (const sz of [-1, 1]) { const z = sz * HALF, y0 = gy(0, z) - 0.4, id = m.id();
+    m.box(-0.7, y0, z - 0.7, 0.7, BOARD[1] + 0.8, z + 0.7, { ...post, id });
+    for (let k = 0; k < 3; k++) { const zz = z - 0.5 + k * 0.45; m.box(-0.74, BOARD[0] - 4 - k * 3, zz, -0.7, BOARD[0] - 0.2, zz + 0.12, T(0.1, { id })); }
+    m.box(-1.1, y0, z - 1.1, 1.1, y0 + 0.9, z + 1.1, T(0.34, { id: m.id() })); }       // бетонная пята
+  // ── щит: рама и лист; где висели буквы — светлее, по две дырки от болтов ──
+  { const id = m.id();
+    m.box(-0.5, BOARD[0], -HALF, 0.5, BOARD[1], HALF, { ...iron, id });
+    for (const [y0, y1] of [[BOARD[0] - 0.5, BOARD[0]], [BOARD[1], BOARD[1] + 0.5]]) m.box(-0.6, y0, -HALF - 0.7, 0.6, y1, HALF + 0.7, T(0.24, { id: m.id() }));
+    ARCH_SLOGAN.forEach((row, r) => {
+      const chars = [...row], W = chars.reduce((a, c) => a + glyphW(c) * PX + GAP, -GAP);
+      let z = -W / 2;                                                            // лозунг читается с запада слева направо: от −z к +z
+      for (const ch of chars) { const w = glyphW(ch) * PX;
+        if (ch !== ' ') { const y0 = ROWS[r], y1 = y0 + 5 * PX, z1 = z + w, gid = m.id();
+          m.quad([-0.52, y0, z1], [-0.52, y0, z], [-0.52, y1, z], [-0.52, y1, z1], { ...ghost, id: gid });
+          for (const yy of [y0 + 0.5, y1 - 0.8]) m.box(-0.56, yy, z + w / 2 - 0.15, -0.52, yy + 0.3, z + w / 2 + 0.15, { ...hole, id: gid }); }
+        z += w + GAP; }
+    }); }
+  // ── буквы у южного столба: ряд стоит на ребре, прислонён к брусу, не по порядку; три лежат стопкой; тире — отдельно ──
+  const N = archNumbers(), pick = ch => n => N.find(q => q.ch === ch && q.n === n);
+  const row = [pick('Е')(26), pick('Л')(17), pick('А')(1), pick('Щ')(25), pick('Г')(10), pick('О')(3)].filter(Boolean);
+  { const z0 = HALF + 3, bar = m.id(), yb = gy(-1.5, z0 + 8);
+    m.box(-0.6, yb, z0 - 0.5, 0.2, yb + 3.4, z0 + row.length * 3.4 + 0.5, { ...WOOD, id: bar });   // брус, к нему прислонены
+    row.forEach((q, i) => { const z = z0 + 1.6 + i * 3.4, y = gy(-1.6, z) - 0.05, id = m.id();
+      m.push().move(-1.6, y, z).rotZ(-0.12 - hh(i, 1, 617) * 0.06).rotX((hh(i, 2, 617) - 0.5) * 0.08);
+      cutLetter(m, q.ch, PX, 0.5, { ...letter, id });
+      m.push().move(-0.05, 5 * PX + 0.1, glyphW(q.ch) * PX / 2 - 0.2); tag(m, q.n, { ...card, id: m.id() }, { ...ink, id: m.id() }); m.pop();
+      m.pop(); }); }
+  { const pile = [pick('Б')(21), pick('Т')(16), pick('М')(4)].filter(Boolean), x0 = -6, z0 = HALF + 8;
+    pile.forEach((q, i) => { const y = gy(x0, z0) + 0.05 + i * 0.52, id = m.id();
+      m.push().move(x0 + i * 0.4, y, z0 - i * 0.6).rotY(0.3 + i * 0.5).rotZ(Math.PI / 2);   // лежат лицом вверх
+      cutLetter(m, q.ch, PX, 0.5, { ...letter, id }); m.pop();
+      m.push().move(x0 + i * 0.4 + 0.2, y + 0.55, z0 - i * 0.6 - 1.6).rotY(0.3 + i * 0.5).rotZ(Math.PI / 2); tag(m, q.n, { ...card, id: m.id() }, { ...ink, id: m.id() }); m.pop(); });
+    const d = N.find(q => q.ch === '—'); if (d) { const x = -9.5, z = HALF + 3.5, id = m.id(); m.push().move(x, gy(x, z) + 0.05, z).rotY(1.1).rotZ(Math.PI / 2); cutLetter(m, '—', PX, 0.5, { ...letter, id }); m.pop(); } }
+  return m;
+}
+
 // ключ таблички → форма. Мера 1: размеры даны прямо в точках мира.
 // ВАЖНО для следующих вещей колец: таблички одной клетки раскладчик ставит в ряд через 34 точки
 // (world/sites.js signSpots), а карточка таблички шириной 14 (world/street.js): ближняя кромка соседа —
@@ -584,4 +668,7 @@ export const RING_BUILDS = [
   // вокруг тумбы прятать нечего. Живое — полоса на ветру и звонок (liveTumba)
   // упор — шире цоколя: глаз стоит в упоре, а ближняя плоскость кадра — 2 точки; у 10,6 барабан резался щелью
   ['steamshadows:west:афишная тумба:1899', buildTumba, 1, [0, 0], [[0, 0, 13]], [-14, 14, -14, 14], { view: [74, 7], live: liveTumba }],
+  // арка: щит на запад (к городку), улица под ней вдоль x — в ±24 по x, сосед по ряду (остановка) — на +34. Упоры —
+  // столбы, брус с буквами, стопка; проезд под аркой открыт. Изнанка — с востока (+x)
+  ['now:east:арка без букв:2795', buildArch, 1, [0, 0], [[0, -28.6, 1.6], [0, 28.6, 1.6], [-2.4, 0.4, 30.8, 53.6], [-8, -3.6, 34.2, 38.8]], [-24, 24, -33, 55], { view: [255, 9], back: Math.PI / 2 }],
 ];

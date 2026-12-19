@@ -2793,5 +2793,34 @@ test('разбор ревью разговоров и тумбы: модули �
   ok(/mat, Math\.max\(3, Math\.ceil\(w \/ 0\.06\)\)\);/.test(read('../proto3d/ringthings.js')) && /\[\[0, 0, 13\]\], \[-14, 14, -14, 14\]/.test(read('../proto3d/ringthings.js')), 'строки тонут или упор тумбы ближе ближней плоскости');
 });
 
+test('вещь кольца формой: арка без букв — светлые места букв в порядке лозунга, буквы с номерами не по порядку, пустая улица', () => {
+  const row = RT.RING_BUILDS.find(r => r[0] === 'now:east:арка без букв:2795');
+  ok(row, 'арки нет в таблице форм');
+  const l = STREET.streetLocations.find(q => q.streetKey === row[0]);
+  ok(l && Number.isFinite(l.x) && l.streetSide === 'east', 'таблички арки нет в мире или она не на востоке');
+  eq(DISC.ringAt(l.x + l.w / 2, l.y + l.h), 9, 'кольцо арки:');
+  // осмотр — проект из записки: лозунг целиком; станцию, город и префектуру не называем
+  ok(l.look.includes('«АТОМ — ЭНЕРГИЯ СВЕТЛОГО БУДУЩЕГО»') && !/Футаба|Фукусим|ТЭПКО|TEPCO/i.test(l.look), 'в осмотре нет лозунга или назван город');
+  for (const [land, g] of [['ровно', () => 0], ['склон вдоль улицы', (x, z) => x * 0.06], ['склон поперёк', (x, z) => z * 0.05]]) {
+    const m = new Mesh(); RT.buildArch(m, g, {});
+    let x0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let k = 0; k < m.p.length; k += 3) { x0 = Math.min(x0, m.p[k]); x1 = Math.max(x1, m.p[k]); y1 = Math.max(y1, m.p[k + 1] - g(0, 0)); }
+    ok(x0 > -27 && x1 < 27, land + ': арка с улицей накрывает соседние таблички ряда: ' + x0.toFixed(1) + '…' + x1.toFixed(1));
+    ok(y1 > 40 && y1 < 46, land + ': арка не в свой рост: ' + y1.toFixed(1));
+    ok(!m.a.some((v, k) => k % 4 === 1 && (v === C.CANDLE || v === C.CINNABAR)), land + ': на арке тёплое или киноварь');
+  }
+  for (const r of row[4]) ok(r.length === 3 ? Math.abs(r[0]) < 27 : r[0] > -27 && r[1] < 27, 'упор арки за ±27');
+  // лозунг: номера по порядку букв, пробелы не в счёт; места на щите читаются с запада слева направо (от −z к +z)
+  const N = RT.archNumbers(); eq(N.length, 28, 'знаков в лозунге:'); eq(N[0].ch + N[27].ch, 'АО', 'первая и последняя:');
+  const quads = []; { const m = new Mesh(); RT.buildArch(m, () => 0, {}); for (let k = 0; k + 11 < m.p.length; k += 12) { const xs = [m.p[k], m.p[k + 3], m.p[k + 6], m.p[k + 9]]; const ys = [m.p[k + 1], m.p[k + 4], m.p[k + 7], m.p[k + 10]]; if (xs.every(x => Math.abs(x + 0.52) < 1e-6) && Math.max(...ys) - Math.min(...ys) > 2) quads.push({ y: Math.min(...ys), z: Math.min(m.p[k + 2], m.p[k + 5], m.p[k + 8], m.p[k + 11]), z1: Math.max(m.p[k + 2], m.p[k + 5], m.p[k + 8], m.p[k + 11]) }); } }   // светлые места — не дырки от болтов
+  const top = quads.filter(q => q.y > 36).sort((a, b) => a.z - b.z), bot = quads.filter(q => q.y < 36).sort((a, b) => a.z - b.z);
+  eq(top.length + bot.length, 28, 'светлых мест на щите:'); eq(top.length, 12, 'мест в верхней строке (АТОМ — ЭНЕРГИЯ):');
+  // слова по местам: в верхней строке четыре, тире, семь — по промежуткам шире буквенного
+  const words = row => { const w = [1]; for (let i = 1; i < row.length; i++) { if (row[i].z - row[i - 1].z1 > 1) w.push(1); else w[w.length - 1]++; } return w.join('-'); };   // в слове просвет 0,4; между словами — с пробелом
+  eq(words(top), '4-1-7', 'слова верхней строки (с запада слева направо):'); eq(words(bot), '8-8', 'слова нижней строки:');
+  // буква не зеркальна: левый столбец набора — к −z (с запада — слева)
+  ok(/z0 = \(i - w \/ 2\) \* px;/.test(read('../proto3d/ringthings.js')), 'буквы у столба зеркальны');
+});
+
 console.log(`${pass}/${pass + fail} passed`);
 if (fail) process.exit(1);
