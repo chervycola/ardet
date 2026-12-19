@@ -154,6 +154,9 @@ const NOTES = GAME && !!window.ARDET_LIAISON;
 // постройки эпох объёмом из плана набора (proto3d/archvol.js): до какого кольца. Идём от центра наружу, кольцо за кольцом —
 // по слову автора; дальше этого кольца постройки пока стоят рисунком в толщину. ?archvol=0 — нигде, ?archvol=9 — везде (смотреть)
 const ARCHVOL = clamp(Math.round(qn('archvol', 9)), 0, 9);
+// проба к вопросу 2 записки о рисовке эпох (weave/EPOCH_DRAWING_2026-12-19.md): штрих на постройках из плана — на гранях
+// в тени, семьёй своего кольца (render.js SOLID_FS). ?bstroke=1 — смотреть; без флага постройки печатаются растром, как были
+const BSTROKE = qn('bstroke', 0) === 1;
 let shell = null, worldUp = false;
 
 // ── мера ──
@@ -295,6 +298,7 @@ function say(msg) { if (seam) return; const el = $('p3load'); if (el) { el.hidde
 async function boot() {
   const canvas = $('p3c');
   R = createRenderer(canvas);
+  R.bstroke = BSTROKE;
   resize();
   noiseTex = R.noiseTexture(blueNoise(64), 64);
   if (qn('ui', 1) === 0) $('p3').classList.add('bare');
@@ -676,6 +680,7 @@ async function loadScene(key, first = false) {
     }
     const s = R.addSolid(vol || extrude(AD, AS, c, place), atlasTex); s.vol = true; hidden.add(c); if (vol) { archVols++; s.own = true; }
     s.redMass = redMass(AD, AS, c).mass;                                                       // киноварь массой: ночью — тоном краски (render.js uRedNight)
+    if (vol) s.ring = ring;                                                                          // семья штриха по кольцу (?bstroke=1)
     c.tf = { k, rot, X: c.X, Y: c.Y, Z: c.Z - depth / 2, half: depth / 2, ax0: c.wx0 + c.w / 2, vol: vol ? { vol, place, D: volD } : null };   // vol — чтобы тёплое окно светило со своей стены
     if (k !== 1) {
       // упор выросшей постройки: по столбцам рисунка — где у земли есть краска, там стена (в ворота пилона пройти можно)

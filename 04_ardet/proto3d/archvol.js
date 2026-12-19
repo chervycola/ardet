@@ -13,6 +13,14 @@
 // у изнанки тонкого листа — 2, как у выдавленного рисунка.
 // Чистый модуль: DOM не нужен. Проверки — test/proto3d.mjs.
 // ═══════════════════════════════════════
+import { MAT } from '../src/sprites/arch/kit.js';
+
+// материал части — в вершину (mat): как на ней лежит штрих (проба к вопросу 2, ?bstroke=1, render.js SOLID_FS).
+// 0 — лёжа, по рядам: камень, кирпич, тёс, брёвна, железо по поясам; 1 — стоймя: доска и стойки, кровля — по скату;
+// 2 — стекло: на нём штриха нет, только полоса неба (weave/EPOCH_DRAWING_2026-12-19.md, кольцо 6)
+const STAND = new Set([MAT.BOARD, MAT.TIMBER, MAT.FALU, MAT.TARRED, MAT.THATCH, MAT.TILE, MAT.SLATE, MAT.KAWARA, MAT.ROOFIRON, MAT.LEMEKH, MAT.SPON]);
+const GLASSY = new Set([MAT.GLASS, MAT.CURTAIN, MAT.TINT, MAT.DIAGRID, MAT.MIRROR]);
+export const matClass = m => (GLASSY.has(m) ? 2 : STAND.has(m) ? 1 : 0);
 
 // правила глубины, в долях ширины и высоты
 export const AV = {
@@ -184,7 +192,8 @@ export const archDepth = plans => Math.max(0, ...plans.map(pl => layoutOf(pl.log
 export function archVolume(data, AS, card, at, plans, minA = 102) {
   const lay = plans.map(pl => ({ pl, ...layoutOf(pl.log, pl.h) })), D = Math.max(0, ...lay.map(l => l.D));
   if (!D) return null;
-  const pos = [], nrm = [], uv = [], idx = [];
+  const pos = [], nrm = [], uv = [], idx = [], mat = [];
+  let mk = 0;                                                                     // как лежит штрих у части, которая строится (matClass)
   const sc = at.scale ?? 1, rot = at.rot ?? 0, cr = Math.cos(rot), sr = Math.sin(rot), pz = at.Z - D * sc / 2;
   const opaque = (x, y) => { if (!data) return true; x = Math.floor(x); y = Math.floor(y); return x >= 0 && y >= 0 && x < card.w && y < card.h && data[((card.v0 + y) * AS + card.u0 + x) * 4 + 3] >= minA; };
   // вершина: x, y — точки рисунка (y вниз), z — точки от лица; n — нормаль в тех же осях; t — точка рисунка, чья краска
@@ -193,6 +202,7 @@ export function archVolume(data, AS, card, at, plans, minA = 102) {
     pos.push(at.X + wx * cr + wz * sr, at.Y + (card.h - y) * sc, pz - wx * sr + wz * cr);
     nrm.push(n[0] * cr + n[2] * sr, ny, -n[0] * sr + n[2] * cr);
     uv.push((card.u0 + clamp(t[0], 0.01, card.w - 0.01)) / AS + (back === true ? REAR : back || 0), (card.v0 + clamp(t[1], 0.01, card.h - 0.01)) / AS);
+    mat.push(mk);
     return pos.length / 3 - 1;
   };
   const tri = (a, b, c) => idx.push(a, b, c);
@@ -275,6 +285,7 @@ export function archVolume(data, AS, card, at, plans, minA = 102) {
       if (x1 - x0 < 0.5 || y1 - y0 < 0.5) return;
       const q = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
       quad(q.map(v => [v[0] + ox, v[1] + oy, zn]), q.map(T), [0, 0, 1]); quads++;
+      mk = matClass(w.mat);                                                       // откосы — стена
       for (let k = 0; k < 4; k++) {
         const a = q[k], b = q[(k + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), nx = dy / L, ny = -dx / L;   // наружу проёма — в стену
         const ink = edgeInk(T(a), T(b), nx, ny, null) || edgeInk(T(a), T(b), -nx, -ny, null); if (!ink) continue;
@@ -318,6 +329,7 @@ export function archVolume(data, AS, card, at, plans, minA = 102) {
     };
     for (const p of parts) {
       if (!p.kind || p.kind === 'skip' || p.op === 'clear') continue;
+      mk = matClass(p.mat);
       if (p.kind === 'niche') { niche(p); continue; }
       if (p.kind === 'lathe') { latheOf(p, rowsOf(p), p.zc, p.op === 'round' ? 0.8 : 1); continue; }
       if ((p.kind === 'roof' || p.kind === 'tower') && p.quad && Math.abs(p.dB - p.dT) > 0.05) { frustum(p, p.zc, p.dB, p.dT); continue; }
@@ -337,6 +349,7 @@ export function archVolume(data, AS, card, at, plans, minA = 102) {
     return 0;
   };
   if (data) {
+    mk = 0;
     const mask = new Uint8Array(card.w * card.h);
     for (const { pl, parts } of lay) for (const p of parts) {
       if (p.op === 'clear') continue;
@@ -350,5 +363,5 @@ export function archVolume(data, AS, card, at, plans, minA = 102) {
       quads++; x = e;
     }
   }
-  return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), uv: new Float32Array(uv), idx: new Uint32Array(idx), quads, depth: D * sc, D };
+  return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), uv: new Float32Array(uv), mat: new Float32Array(mat), idx: new Uint32Array(idx), quads, depth: D * sc, D };
 }

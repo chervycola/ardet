@@ -293,21 +293,94 @@ const SOLID_VS = `#version 300 es
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNrm;
 layout(location=2) in vec2 aUV;
+layout(location=3) in float aMat;                                   // как лежит штрих на части (archvol.js matClass); у рисунка в толщину — 0
 uniform mat4 uVP;
-out vec3 vW; out vec3 vN; out vec2 vUV;
-void main() { vW = aPos; vN = aNrm; vUV = aUV; gl_Position = uVP * vec4(aPos, 1.0); }`;
+out vec3 vW; out vec3 vN; out vec2 vUV; flat out float vMat;
+void main() { vW = aPos; vN = aNrm; vUV = aUV; vMat = aMat; gl_Position = uVP * vec4(aPos, 1.0); }`;
 
 const SOLID_FS = `#version 300 es
 precision highp float;
-in vec3 vW; in vec3 vN; in vec2 vUV;
+in vec3 vW; in vec3 vN; in vec2 vUV; flat in float vMat;
 layout(location=0) out vec4 o;
 uniform sampler2D uAtlas;
 uniform float uOwn;                                                  // объём постройки из плана: грань, стоящая к солнцу спиной, своей тенью не гасится
 uniform float uRedNight;                                             // ночь, а на постройке киноварь массой (atlas.js redMass): её печатает тон, не сплошная краска
+uniform float uStroke;                                               // проба к вопросу 2 (?bstroke=1): кольцо постройки из плана — семья штриха; 0 — растром, как было
 uniform int uRevealN;
 uniform vec4 uReveal[4];
 ${LIGHT_GLSL}
 ${TONE_GLSL}
+// ── штрих на постройке из плана (проба к вопросу 2, weave/EPOCH_DRAWING_2026-12-19.md): на гранях в тени линии лежат
+// на вещи, в мировых мерах; шаг — как у форм (MODEL_FS): от HW0 удваивается, пока линии на экране не разойдутся на ht
+// точек. Тон — краска атласа × свет, и штрих его держит: ночи в нём столько же, сколько вышло бы растром. Линия и бумага
+// уходят в оттиск тоном 0 или 1: при любом носителе это ночь и кость, а вдали их, как растр, съедает туман.
+// Семья — по кольцу; тёплое не штрихуется, стекло — тоже (на нём полоса неба)
+const float HW0 = 0.3;
+float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// шаг решётки в мире; g — приращение меры на точку экрана
+float stepOf(float g, float ht) { return HW0 * exp2(max(0.0, ceil(log2(max(g, 1e-6) * ht / HW0)))); }
+// линия, набухающая с темнотой: её ширина — доля шага, равная D (тон держит толщина, как у резца). На смене шага новые
+// линии (нечётные) входят тонкими, старые отдают им толщину — ни тон, ни рисунок не прыгают
+float swell(float f, float g, float ht, float D) {
+  float w = stepOf(g, ht), k = smoothstep(ht, ht * 1.5, w / max(g, 1e-6)), q = f / (2.0 * w);
+  return abs(fract(q + 0.5) - 0.5) * 2.0 < D * (1.0 - 0.5 * k) || abs(fract(q) - 0.5) * 2.0 < D * 0.5 * k ? 1.0 : 0.0;
+}
+// линия в точку толщиной, при любом тоне; новые на смене шага входят пунктиром
+float rule(float f, float g, float ht) {
+  float w = stepOf(g, ht), s = w / max(g, 1e-6), k = smoothstep(ht, ht * 1.5, s), q = f / (2.0 * w);
+  return abs(fract(q + 0.5) - 0.5) * 2.0 * s < 0.5 || abs(fract(q) - 0.5) * 2.0 * s < 0.5 * k ? 1.0 : 0.0;
+}
+// o0 — точка растром, как была; отдаёт её же (на свету, тёплое, стекло) или штрих. l — свет точки
+vec4 bstroke(vec4 o0, vec3 n, float l, float sh, float code) {
+  // меры на грани: высота, горизонталь вдоль стены, диагонали плана (на площадке); их шаг на точку — до ветвлений по точке
+  float fa = abs(n.z) > abs(n.x) ? vW.x : vW.z, fd1 = (vW.x + vW.z) * 0.7071, fd2 = (vW.x - vW.z) * 0.7071, fx = (fa + vW.y) * 0.7071;
+  float gh = fwidth(vW.y), ga = fwidth(fa), gd1 = fwidth(fd1), gd2 = fwidth(fd2), gx = fwidth(fx);
+  // тон для штриха — с листа помягче (мип выше на 1,3 — около шага линий): мельче шага линия его не нарисует,
+  // а мелкая кладка рисунка под линиями дала бы муар
+  vec4 ts = texture(uAtlas, vec2(vUV.x > 3.5 ? vUV.x - 4.0 : vUV.x > 1.5 ? vUV.x - 2.0 : vUV.x, vUV.y), 1.3);
+  float lum, cs; spriteTone(ts.rgb / max(ts.a, 1e-3), lum, cs);
+  if (vUV.x > 1.5 && vUV.x <= 3.5) lum = 0.3 + lum * 0.12;         // изнанка листа — как в main
+  // в тени — грань от светила (своя тень) или в чужой тени; светила нет — в тени всё
+  if (code > 0.5 || vMat > 1.5 || (dot(n, uSunDir) >= 0.08 && sh >= 0.5 && uSun >= 0.04)) return o0;
+  bool wall = abs(n.y) < 0.8, paper = lum >= 0.28;                  // paper — светлая краска рисунка (как у форм)
+  float v = curve(lum * l), D = 1.0 - v;
+  float f1 = wall ? vW.y : fd1, g1 = wall ? gh : gd1, fr = wall ? fa : fd2, gr = wall ? ga : gd2;   // ряды и мера вдоль ряда
+  float ink = 0.0, pt = 1.0;                                        // pt — тон бумаги (1 кость, 0 ночь); линия — обратным тоном
+  int ring = int(uStroke + 0.5);
+  if (ring == 2) {
+    // ряды камешков вдоль формы: ряд по высоте набухает с темнотой; шов — точка поперёк ряда, через ряд вразбежку
+    // (камешек — в три шага рядов): в средней тени — тёмные камешки на светлом растворе; в ночи шов зарастает
+    float w = stepOf(g1, 2.5), L = 3.0 * w, jt = fract(fr / L + 0.5 * mod(floor(f1 / w + 0.5), 2.0)) * L / max(gr, 1e-6);
+    ink = swell(f1, g1, 2.5, D) > 0.5 && (jt >= 1.0 || D > 0.9) ? 1.0 : 0.0;
+  } else if (ring == 3) {
+    // резы ножа по рядам кладки и венцам: шаг от четырёх точек, ширина — по темноте и рваная по кускам реза. Порог
+    // сдвинут к чёрному: светлое — белое поле, глухая тень — сплошная чёрная масса; тёмный материал — редкий белый рез
+    float w = stepOf(g1, 4.0), row = floor(f1 / w + 0.5), seg = floor(fr / (4.0 * w)), rag = 0.6 + 0.8 * hsh(vec2(row, seg));
+    if (!paper) { pt = 0.0; ink = hsh(vec2(seg + 3.0, row)) < 0.35 ? rule(f1, g1, 6.0) : 0.0; }
+    else if (D > 0.8) pt = 0.0;
+    else if (D > 0.3) ink = swell(f1, g1, 4.0, D * rag);
+  } else if (ring == 5) {
+    // линейка: горизонтали на одних высотах мира, в точку и все разом — опись, а не лепка (шаг от четырёх точек).
+    // Тон держат ступенями: светлее четверти — доска чистая; до 0,6 — линовка тушью по кости; темнее — графа костью
+    // по ночи; в глухой тени — клетка костью по ночи, вдвое реже
+    if (D > 0.85) { pt = 0.0; ink = max(rule(f1, g1, 8.0), rule(fr, gr, 8.0)); }
+    else if (D > 0.6) { pt = 0.0; ink = rule(f1, g1, 4.0); }
+    else if (D > 0.25) ink = rule(f1, g1, 4.0);
+  } else {
+    // 6 — игла по материалу: камень, кирпич, тёс — лёжа; доска, стойки, кровля — стоймя (на скате — по скату); тень —
+    // сеткой. Прочие кольца — общий штрих форм: срезы по высоте, в густой тени — косой перекрёстный
+    float f2 = wall ? fx : fd2, g2 = wall ? gx : gd2;
+    if (ring == 6 && wall) {
+      bool st = vMat > 0.5;
+      f1 = st ? fa : vW.y; g1 = st ? ga : gh; f2 = st ? vW.y : fa; g2 = st ? gh : ga;
+    }
+    // до половины тона — одна семья, гуще — вторая поверх: ночи выходит 1 − (1 − ½)(1 − (2D − 1)) = D;
+    // глухая тень — ночь, по ней редкий светлый штрих (как у форм: стены в тени читаются)
+    if (D > 0.94) { pt = 0.0; ink = swell(f1, g1, 10.0, 0.12 * lum); }
+    else ink = max(swell(f1, g1, 2.5, min(D, 0.5)), swell(f2, g2, 2.5, max(0.0, 2.0 * D - 1.0)));
+  }
+  return vec4(ink > 0.5 ? 1.0 - pt : pt, 0.0, 0.0, 1.0);
+}
 void main() {
   bool rear = vUV.x > 3.5;                                          // спина объёма из плана: к u прибавлено 4 (archvol.js)
   bool back = !rear && vUV.x > 1.5;                                 // изнанка рисунка: к u прибавлено 2 (solid.js)
@@ -337,6 +410,7 @@ void main() {
   // спина объёма — та же стена: краска лица без сплошных красок (вывеска задом наперёд не горит), чуть темнее
   if (rear) { code = 0.0; l *= 0.9; }
   o = vec4(curve(lum * l), code, 0.0, code > 0.5 ? 0.0 : 1.0);
+  if (uStroke > 0.5) o = bstroke(o, n, l, sh, code);                // проба к вопросу 2 (?bstroke=1): штрих кольца на гранях в тени
   // показуха: неподвижный взгляд вблизи подделки проявляет шов
   if (uRevealN > 0 && code < 0.55) {
     float rk = 0.0;
@@ -1015,6 +1089,7 @@ export function createRenderer(canvas) {
     buf(mesh.pos); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     buf(mesh.nrm); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
     buf(mesh.uv); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
+    if (mesh.mat) { buf(mesh.mat); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 0, 0); }   // объём из плана: как лежит штрих
     buf(mesh.idx, gl.ELEMENT_ARRAY_BUFFER);
     gl.bindVertexArray(null);
     R.solids.push({ vao: v, n: mesh.idx.length, atlasTex, on: true });
@@ -1147,6 +1222,7 @@ export function createRenderer(canvas) {
       if (!S.on) continue;
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, S.atlasTex);
       if (!depthOnly) { gl.uniform1f(ps.u.uOwn, S.own ? 1 : 0); gl.uniform1f(ps.u.uRedNight, S.redMass && F.night ? 1 : 0); }
+      if (!depthOnly) gl.uniform1f(ps.u.uStroke, R.bstroke && S.ring ? S.ring : 0);   // штрих кольца — только по флагу и у объёма из плана
       gl.bindVertexArray(S.vao);
       gl.drawElements(gl.TRIANGLES, S.n, gl.UNSIGNED_INT, 0);
     }
