@@ -1667,6 +1667,12 @@ test('нож: днём порог к чёрному и рваные резы, к
   // step(0.5, low) в ноже проходили)
   const dusk = RND.lowKey({ amb: 0.30, sun: 0.225 });
   ok(dusk > 0.4 && dusk < 0.6, 'в середине заката ключ не промежуточный: ' + dusk);
+  // и скат ключа не круче: от сумерек до полного солнца (0…0,75 шагом 0,025) ключ за шаг меняется не больше чем на 0,1, то есть
+  // скат не уже 0,25 по свету — на закате это не меньше ~3 с игры (сейчас скат 0,35 — 4,2 с; ревью: крутой скат шириной 0,01
+  // вокруг середины и ступенька с полкой 0,5 проходили проверку середины — 0,1 с)
+  let kp = RND.lowKey({ amb: 0.30, sun: 0 }), kj = 0;
+  for (let k = 1; k <= 30; k++) { const v = RND.lowKey({ amb: 0.30, sun: 0.025 * k }); kj = Math.max(kj, Math.abs(v - kp)); kp = v; }
+  ok(kj <= 0.1, 'ключ на закате — крутым скатом: шаг ' + kj.toFixed(3));
   const bone = low => 1 - carrierNight(carrierField((x, y) => knifeTh(x, y, P, ang, low), W), 0.2);
   let pb = bone(0), jump = 0, drop = 0;
   for (let k = 1; k <= 20; k++) { const b = bone(k / 20); jump = Math.max(jump, Math.abs(b - pb)); drop = Math.max(drop, pb - b); pb = b; }
