@@ -2376,7 +2376,7 @@ test('объём из плана набора: у всех 160 построек 
   ok(/face = \[fx \* dep \/ 2, \(-dep \/ 2 \+ fz \* dep \/ 2\) \/ ZS\];/.test(mn) && /const fx = who \? who\[0\] : SC\.face \? SC\.face\[0\] : 0/.test(mn), 'перенос к месту за городком смотрит не в лицо');
 });
 
-test('проба к вопросу 2 (?bstroke=1): штрих на постройках из плана — семьёй кольца, на гранях в тени; без флага — растр, как был', () => {
+test('штрих на постройках из плана (вопрос 2, слово автора 20.12) — по умолчанию, семьёй кольца, на гранях в тени; ?bstroke=0 — растр, как был', () => {
   const M = KIT.MAT;
   // материал части — в вершину: камень, кирпич, тёс — лёжа; доска, стойки, кровля — стоймя; на стекле штриха нет
   eq([M.ASHLAR, M.BRICK, M.CLAPBOARD, M.BOARD, M.TIMBER, M.TILE, M.GLASS].map(AVL.matClass), [0, 0, 0, 1, 1, 1, 2], 'как лежит штрих по материалу:');
@@ -2384,13 +2384,128 @@ test('проба к вопросу 2 (?bstroke=1): штрих на постро�
   const m = AVL.archVolume(null, 1024, { u0: 100, v0: 200, w: 60, h: 50 }, { X: 0, Y: 0, Z: 0, scale: 2, rot: 0 }, [{ ox: 10, oy: 8, w: 40, h: 40, log }]);
   ok(m.mat.length === m.pos.length / 3 && [...m.mat].every(v => v === 0 || v === 1 || v === 2), 'класс штриха — не у каждой вершины');
   ok([0, 1, 2].every(k => m.mat.includes(k)), 'в объёме нет камня, доски или стекла: ' + [...new Set(m.mat)]);
-  // по умолчанию — как было: флаг из адреса, кольцо — только у объёма из плана, в шейдер — только с флагом
+  // флаг — из адреса, строками main.js как есть: без флага штрих есть, ?bstroke=0 — растр (для сравнения), прочее — штрих
   const rd = read('../proto3d/render.js'), mn = read('../proto3d/main.js');
-  ok(/\nconst BSTROKE = qn\('bstroke', 0\) === 1;/.test(mn) && /R\.bstroke = BSTROKE;/.test(mn) && /if \(vol\) s\.ring = ring;/.test(mn), 'флаг штриха построек не из адреса или кольцо — не у объёма из плана');
-  ok(/gl\.uniform1f\(ps\.u\.uStroke, R\.bstroke && S\.ring \? S\.ring : 0\);/.test(rd) && /if \(uStroke > 0\.5\) o = bstroke\(o, n, l, sh, code\);/.test(rd), 'штрих построек — не за флагом');
-  // тепло и стекло не штрихуются, на свету остаётся растр; семьи колец 2, 3, 5, 6, остальным — общий штрих форм
-  ok(/if \(code > 0\.5 \|\| vMat > 1\.5 \|\| \(dot\(n, uSunDir\) >= 0\.08 && sh >= 0\.5 && uSun >= 0\.04\)\) return o0;/.test(rd), 'штрих ложится на тёплое, на стекло или на свет');
-  for (const r of ['ring == 2', 'ring == 3', 'ring == 5', 'ring == 6 && wall']) ok(rd.includes(r), 'нет семьи штриха: ' + r);
+  const qnSrc = (mn.match(/\nconst qn = (\(k, d\) => \{[^\n]*\});/) || [])[1], bsSrc = (mn.match(/\nconst BSTROKE = ([^;\n]+);/) || [])[1];
+  ok(qnSrc && bsSrc, 'в main.js нет чтения флага или флага штриха построек');
+  const flag = q => new Function('Q', `const qn = ${qnSrc}; return ${bsSrc};`)(new URLSearchParams(q));
+  eq(['', '?bstroke=0', '?bstroke=1', '?bstroke=', '?bstroke=2', '?x=1'].map(flag), [true, false, true, true, true, true], 'штрих построек по адресу (без флага, =0, =1, пусто, =2, чужой флаг):');
+  ok(/R\.bstroke = BSTROKE;/.test(mn) && /if \(vol\) s\.ring = ring;/.test(mn), 'флаг не доходит до отрисовки или кольцо — не у объёма из плана');
+  ok(/gl\.uniform1f\(ps\.u\.uStroke, R\.bstroke && S\.ring \? S\.ring : 0\);/.test(rd) && /if \(uStroke > 0\.5\) o = bstroke\(o, n, l, sh, code\);/.test(rd), 'штрих построек — мимо флага или кольца');
+  // семьи колец 2, 3, 5, 6, остальным — общий штрих форм; линия и бумага уходят в оттиск ночью и костью (тон 0 и 1, краска растра)
+  const bs = rd.slice(rd.indexOf('vec4 bstroke('), rd.indexOf('void main()', rd.indexOf('vec4 bstroke(')));
+  for (const r of ['ring == 2) {', 'ring == 3) {', 'ring == 5) {', 'ring == 6 && wall']) ok(bs.includes(r), 'нет семьи штриха: ' + r);
+  ok(/ink = pebble\(f1, g1, 2\.5, fr, gr, D\)/.test(bs) && /gouge\(f1, g1, 4\.0, fr, D\)/.test(bs) && /whiteCut\(f1, g1, 6\.0, fr\)/.test(bs) && /ruled\(f1, g1, 4\.0, /.test(bs) && /fifths\(f1, g1, 5\.0\)/.test(bs), 'семья кольца не своим штрихом');
+  ok(/return vec4\(ink > 0\.5 \? 1\.0 - pt : pt, 0\.0, 0\.0, 1\.0\);\n\}/.test(bs), 'штрих уходит в оттиск не ночью и костью (тон 0 / 1, краска растра)');
+});
+
+// ── штрих построек: части шейдера SOLID_FS в JS — дословно, переводом текста (числа те же, точность — двойная) ──
+const BST = (() => {
+  const rd = read('../proto3d/render.js'), solid = rd.slice(rd.indexOf('const SOLID_FS'), rd.indexOf('const SOLID_DEPTH_FS'));
+  let h = solid.slice(solid.indexOf('const float HW0'), solid.indexOf('// o0 — точка растром'));
+  const js = t => t.replace(/\/\/[^\n]*/g, '')
+    .replace(/\bconst float (\w+)/g, 'const $1')
+    .replace(/\bvoid rows\(float f, float g, float ht, out float w, out float k, out float m, out float n, out float e, out float o\) \{([\s\S]*?)\n\}/, 'function rows(f, g, ht) { let w, k, m, n, e, o;$1\n  return [w, k, m, n, e, o];\n}')
+    .replace(/\brows\((\w+), (\w+), ([\w.]+), w, k, m, n, e, o\);/g, '[w, k, m, n, e, o] = rows($1, $2, $3);')
+    .replace(/\b(?:float|bool|vec2|vec4) (\w+)\(([^)]*)\) \{/g, (_, nm, ps) => `function ${nm}(${ps.split(',').map(x => x.trim().split(/\s+/).pop()).join(', ')}) {`)
+    .replace(/\b(?:float|bool|int|vec2) (?=\w+\s*[=,;])/g, 'let ');
+  const lib = 'const fract = x => x - Math.floor(x), floor = Math.floor, ceil = Math.ceil, abs = Math.abs, sin = Math.sin, max = Math.max, min = Math.min, log2 = Math.log2;\n'
+    + 'const exp2 = x => 2 ** x, mod = (x, y) => x - y * Math.floor(x / y), mix = (a, b, t) => a + (b - a) * t, vec2 = (a, b) => [a, b], dot = (a, b) => a[0] * b[0] + a[1] * b[1];\n'
+    + 'const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };\n';
+  const names = ['stepOf', 'swell', 'rule', 'rows', 'pebble', 'gouge', 'whiteCut', 'fifth', 'ruled', 'fifths'];
+  const F = new Function(lib + js(h) + `\nreturn { DEEP, ${names.join(', ')} };`)();
+  // семья кольца 5 — ветка bstroke как есть (сухое перо днём не рвёт: penKeepW = 1)
+  const bs = solid.slice(solid.indexOf('vec4 bstroke('), solid.indexOf('void main()'));
+  const r5 = bs.slice(bs.indexOf('} else if (ring == 5) {') + 23, bs.indexOf('\n  } else {', bs.indexOf('} else if (ring == 5) {')));
+  F.ring5 = new Function(...Object.keys(F), 'penKeepW', 'f1', 'g1', 'fr', 'gr', 'D', `const max = Math.max, min = Math.min; let ink = 0, pt = 1;\n${js(r5)}\nreturn ink > 0.5 ? 1 - pt : pt;`).bind(null, ...Object.values(F), () => 1);
+  // решение «растр или штрих» — строки bstroke как есть: тёплое, стекло, свет; кольца 7–9 — только глухая тень
+  const rule = [...bs.matchAll(/\n  if \(([^\n]*?)\) return o0;/g)].map(x => x[1]);
+  F.raster = new Function('code', 'vMat', 'ndl', 'sh', 'uSun', 'ring', 'D', 'DEEP', `const dot = () => ndl; let n, uSunDir;\n${rule.map(c => `if (${c}) return true;`).join('\n')}\nreturn false;`);
+  F.rules = rule;
+  return F;
+})();
+// узор на стене в лоб: точки — в клетке экрана со стороной g0 (вразброс внутри клетки, чтобы ровная сетка не пульсировала
+// с линиями), лежат в мире: f — высота, a — вдоль стены (вкось — клетка вдоль стены длиннее в ga / g раз)
+const jit = (i, j, s) => { const v = Math.sin(i * 12.9898 + j * 78.233 + s) * 43758.5453; return v - Math.floor(v); };
+const wallOf = (fn, g, g0, ga, N = 160, x0 = 37.123, y0 = 11.071) => { const out = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) out[j * N + i] = fn(y0 + (j + jit(i, j, 1.7)) * g0, g, x0 + (i + jit(i, j, 5.3)) * g0 * ga / g, ga) > 0.5 ? 1 : 0; return out; };
+const diffShare = (A, B) => { let c = 0; for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) c++; return c / A.length; };
+
+test('штрих построек на ходу: швы камешков (2), рваность и белые резы ножа (3), линейка (5) на смене шага не прыгают — переходят так же плавно, как сами линии', () => {
+  const HW0 = 0.3, D = 0.62;
+  // семьи как в bstroke: (f, g, a, ga) → чернила; ht — шаг семьи
+  const fam = {
+    'камешки (2)': [2.5, (f, g, a, ga) => BST.pebble(f, g, 2.5, a, ga, D)],
+    'резы ножа (3)': [4, (f, g, a) => BST.gouge(f, g, 4, a, D)],
+    'белый рез (3)': [6, (f, g, a) => BST.whiteCut(f, g, 6, a)],
+    'линейка (5)': [4, (f, g) => BST.ruled(f, g, 4, D)],
+    'пятые линии (5)': [5, (f, g) => BST.fifths(f, g, 5)],
+    'общий штрих': [2.5, (f, g) => BST.swell(f, g, 2.5, D)],
+  };
+  const rep = [];
+  // в лоб и сильно вкось (вдоль стены точка экрана впятеро длиннее: камешек в 2–4 точки — швы видны через один, по месту в мире)
+  for (const [nm, [ht, fn]] of Object.entries(fam)) for (const obl of [1, 5]) {
+    const gb = HW0 * 8 / ht;                                                   // граница шага: g · ht / HW0 = 8
+    // на самой смене шага (g на десятитысячную по обе стороны) узор в мире тот же
+    const jump = diffShare(wallOf((f, g, a, ga) => fn(f, g, a, ga), gb * 1.0001, gb, gb * 1.0001 * obl), wallOf((f, g, a, ga) => fn(f, g, a, ga), gb * 0.9999, gb, gb * 0.9999 * obl));
+    // и через всю октаву ход ровный: от шага к шагу (g — на 1,2 %) меняется малая доля точек, без единого скачка
+    let worst = 0;
+    for (let i = 0; i < 64; i++) {
+      const g1 = gb * 2 ** (i / 60 - 0.05), g2 = gb * 2 ** ((i + 1) / 60 - 0.05);
+      worst = Math.max(worst, diffShare(wallOf(fn, g1, g1, g1 * obl, 72), wallOf(fn, g2, g1, g2 * obl, 72)));
+    }
+    rep.push(`${nm}${obl > 1 ? ' вкось' : ''}: смена шага ${(jump * 100).toFixed(2)} %, худший шаг ${(worst * 100).toFixed(2)} %`);
+    ok(jump <= 0.002, `${nm}${obl > 1 ? ' (стена вкось)' : ''}: на смене шага поменялось ${(jump * 100).toFixed(2)} % точек`);
+    ok(worst <= 0.05, `${nm}${obl > 1 ? ' (стена вкось)' : ''}: внутри октавы скачок на ${(worst * 100).toFixed(2)} % точек`);
+  }
+  console.log('    ' + rep.join('\n    '));
+});
+
+test('штрих построек держит тон растра: линейка кольца 5 (каждая пятая темнее, клетка в глухой тени) и камешки кольца 2 — в пределах 0,06 при любом шаге', () => {
+  const rows = [];
+  for (const D of [0.1, 0.25, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.94, 0.97, 0.995]) {
+    let worst5 = 0, worst2 = 0;
+    for (const g of [0.06, 0.075, 0.0899, 0.0901, 0.11, 0.15, 0.1799, 0.1801, 0.25, 0.4]) {
+      let t5 = 0, t2 = 0, n = 0;
+      for (let j = 0; j < 120; j++) for (let i = 0; i < 120; i++) {
+        const f = 3.17 + j * g * 1.0137, a = 5.31 + i * g * 0.9871;
+        t5 += BST.ring5(f, g, a, g, D); t2 += 1 - BST.pebble(f, g, 2.5, a, g, D); n++;
+      }
+      t5 /= n; t2 /= n;
+      // растр печатает 1 − D; в самой тёмной тени (D > 0,94) — почти ночь: клетке пятых линий там разрешено не светлее 0,06 сверх растра
+      const want = 1 - D;
+      worst5 = Math.max(worst5, Math.abs(t5 - want)); worst2 = Math.max(worst2, Math.abs(t2 - want));
+    }
+    rows.push(`D ${D}: 5 — ${worst5.toFixed(3)}, 2 — ${worst2.toFixed(3)}`);
+    ok(worst5 <= 0.06, `кольцо 5 при D = ${D}: тон штриха ушёл от растра на ${worst5.toFixed(3)}`);
+    ok(worst2 <= 0.06, `кольцо 2 при D = ${D}: тон штриха ушёл от растра на ${worst2.toFixed(3)}`);
+  }
+  console.log('    худшее отклонение тона по шагам: ' + rows.join('; '));
+});
+
+test('кольца 7–9 — мягко (слово автора 20.12): штрих только в глухой тени — темнее середины тона, где у форм встаёт косой ряд; тёплое и стекло не штрихуются никогда', () => {
+  const rd = read('../proto3d/render.js'), model = rd.slice(rd.indexOf('const MODEL_FS'), rd.indexOf('const MODEL_DEPTH_FS'));
+  // глухая тень — тот же порог, с которого у форм встаёт второй, косой ряд (MODEL_FS strokes(f2, (D − порог) · 1.7))
+  const cross = +((model.match(/strokes\(f2, \(D - ([\d.]+)\) \* 1\.7\)/) || [])[1]);
+  ok(cross > 0, 'у форм нет косого ряда от порога тона');
+  eq(BST.DEEP, cross, 'глухая тень построек и косой ряд форм — с разных порогов:');
+  ok(BST.rules.length === 2, 'решений «растр» в bstroke не два: ' + BST.rules.length);
+  const R = (o) => BST.raster(o.code ?? 0, o.vMat ?? 0, o.ndl ?? -0.3, o.sh ?? 1, o.uSun ?? 0.75, o.ring, o.D, BST.DEEP);
+  // 7–9: светлее порога — растр (газетная точка, строки кадра, клетка кодека печатают носитель), темнее — штрих
+  for (const ring of [7, 8, 9]) {
+    eq([0.2, 0.5, 0.501, 0.7, 0.95].map(D => R({ ring, D })), [true, true, false, false, false], `кольцо ${ring}, тень светлее и темнее порога:`);
+    eq(R({ ring, D: 0.7, uSun: 0.01 }), false, `кольцо ${ring} ночью, глухая тень:`);
+  }
+  // прочие кольца — штрих на любой тени
+  for (const ring of [1, 2, 3, 4, 5, 6]) eq([0.1, 0.5, 0.9].map(D => R({ ring, D })), [false, false, false], `кольцо ${ring}, тень:`);
+  // тёплое, стекло, свет — растр в любом кольце
+  for (const ring of [1, 5, 7, 9]) {
+    eq([R({ ring, D: 0.9, code: 0.6 }), R({ ring, D: 0.9, code: 0.8 }), R({ ring, D: 0.9, code: 1.0 }), R({ ring, D: 0.9, vMat: 2 })], [true, true, true, true], `кольцо ${ring}: свеча, киноварь, киноварь растром, стекло:`);
+    eq(R({ ring, D: 0.9, ndl: 0.3, sh: 0.9 }), true, `кольцо ${ring}: грань на свету:`);
+    eq(R({ ring, D: 0.9, ndl: 0.3, sh: 0.2 }), false, `кольцо ${ring}: грань в чужой тени:`);
+  }
+  // общий штрих делит тон на две семьи на том же пороге
+  const bs = rd.slice(rd.indexOf('vec4 bstroke('), rd.indexOf('void main()', rd.indexOf('vec4 bstroke(')));
+  ok(/swell\(f1, g1, 2\.5, min\(D, DEEP\)\)/.test(bs) && /swell\(f2, g2, 2\.5, max\(0\.0, \(D - DEEP\) \/ \(1\.0 - DEEP\)\)\)/.test(bs), 'второй ряд общего штриха — не с глухой тени');
 });
 
 test('бездна · ход крипты U1 (канон): ступени к дверце за алтарём, ход назад по времени — ставы, известняк, песчаник (шов у каждого ряда свой); подход к крипте — три ступени и завал; цистерна — полка витком, мимо полки не шагнуть; места, носители, эхо, шёпоты, бездна с песчаника', () => {
@@ -3270,7 +3385,7 @@ test('пластина: волоски вспышками — сколько в 
   ok(/scr: CALM \? null :/.test(read('../proto3d/main.js')), 'в «меньше движения» волоски остаются');
 });
 
-test('перо по суткам: сухость — счёт плоской игры; к ночи пропуски вдоль линии в штрихе форм и построек (?bstroke=1) одним пером; шаг линий HW0 не тронут', () => {
+test('перо по суткам: сухость — счёт плоской игры; к ночи пропуски вдоль линии в штрихе форм и построек одним пером; шаг линий HW0 не тронут', () => {
   for (let i = 0; i <= 400; i++) {
     const ph = i / 400;
     near(PL.pressAt(ph), GPEN.pressAt(ph), 1e-12, 'нажим разошёлся с плоской игрой на ' + ph + ':');
@@ -3293,8 +3408,9 @@ test('перо по суткам: сухость — счёт плоской и�
   // штрих построек (ревью: два пера в одном кадре): каждая линия swell/rule рвётся клеткой своего семейства — тот же ряд f,
   // тот же шаг stepOf(g, ht), что у самой линии; заливка бумаги pt — без пропусков
   const bs = solid.slice(solid.indexOf('vec4 bstroke('), solid.indexOf('void main()'));
-  const lines = [...bs.matchAll(/\b(?:swell|rule)\((\w+), (\w+), ([\d.]+)[^;]*?penKeepW\((\w+), (\w+), stepOf\((\w+), ([\d.]+)\), (\w+)\)/g)];
-  eq([(bs.match(/\b(?:swell|rule)\(/g) || []).length, (bs.match(/penKeepW\(/g) || []).length, lines.length], [10, 10, 10], 'линий штриха построек, пропусков у них, пар линия — пропуск:');
+  const LN = '(?:swell|rule|pebble|gouge|whiteCut|ruled|fifths)';   // линии семей колец (render.js: ряды — rows, как у swell и rule)
+  const lines = [...bs.matchAll(new RegExp('\\b' + LN + '\\((\\w+), (\\w+), ([\\d.]+)[^;]*?penKeepW\\((\\w+), (\\w+), stepOf\\((\\w+), ([\\d.]+)\\), (\\w+)\\)', 'g'))];
+  eq([(bs.match(new RegExp('\\b' + LN + '\\(', 'g')) || []).length, (bs.match(/penKeepW\(/g) || []).length, lines.length], [10, 10, 10], 'линий штриха построек, пропусков у них, пар линия — пропуск:');
   for (const m of lines) ok(m[1] === m[4] && m[2] === m[6] && m[3] === m[7] && m[5] !== m[1], 'пропуск не по своей линии: ' + m[0]);
   ok(!/pt = [^;]*penKeepW/.test(bs), 'сухое перо рвёт заливку бумаги');
   // пропуск идёт вдоль своей линии: a1, a2 — координаты вдоль семейств f1, f2 (как у форм), а не поперёк

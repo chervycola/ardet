@@ -15,7 +15,7 @@
 // ═══════════════════════════════════════
 import { MAT } from '../src/sprites/arch/kit.js';
 
-// материал части — в вершину (mat): как на ней лежит штрих (проба к вопросу 2, ?bstroke=1, render.js SOLID_FS).
+// материал части — в вершину (mat): как на ней лежит штрих (вопрос 2, слово автора 20.12; render.js SOLID_FS).
 // 0 — лёжа, по рядам: камень, кирпич, тёс, брёвна, железо по поясам; 1 — стоймя: доска и стойки, кровля — по скату;
 // 2 — стекло: на нём штриха нет, только полоса неба (weave/EPOCH_DRAWING_2026-12-19.md, кольцо 6)
 const STAND = new Set([MAT.BOARD, MAT.TIMBER, MAT.FALU, MAT.TARRED, MAT.THATCH, MAT.TILE, MAT.SLATE, MAT.KAWARA, MAT.ROOFIRON, MAT.LEMEKH, MAT.SPON]);
