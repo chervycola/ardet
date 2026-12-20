@@ -2453,9 +2453,9 @@ const BST = (() => {
   const lib = 'const fract = x => x - Math.floor(x), floor = Math.floor, ceil = Math.ceil, abs = Math.abs, sin = Math.sin, max = Math.max, min = Math.min, log2 = Math.log2;\n'
     + 'const exp2 = x => 2 ** x, mod = (x, y) => x - y * Math.floor(x / y), mix = (a, b, t) => a + (b - a) * t, vec2 = (a, b) => [a, b], dot = (a, b) => a[0] * b[0] + a[1] * b[1];\n'
     + 'const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, clamp = (x, a, b) => Math.min(Math.max(x, a), b);\n'
-    + 'const penKeepW = () => 1;\n';                                // сухое перо днём не рвёт
-  const names = ['stepOf', 'rows', 'htOf', 'lineD', 'pebble', 'gouge', 'whiteCut', 'fifth', 'ruled', 'fifths', 'famInk'];
-  const F = new Function(lib + js(h) + `\nreturn { HW0, DEEP7, SPLIT, DARK, PEB, HT4, ${names.join(', ')} };`)();
+    + 'let PEN = () => 1; const penKeepW = (f, a, w, ga) => PEN(f, a, w, ga);\n';   // сухое перо днём не рвёт (setPen — для проверки пера)
+  const names = ['stepOf', 'rows', 'htOf', 'lineD', 'burinHt', 'burin', 'pebble', 'gouge', 'whiteCut', 'fifth', 'ruled', 'fifths', 'famInk'];
+  const F = new Function(lib + js(h) + `\nreturn { HW0, DEEP7, SPLIT, DARK, PEB, HT4, ${names.join(', ')}, setPen: p => { PEN = p || (() => 1); } };`)();
   const bs = solid.slice(solid.indexOf('vec4 bstroke('), solid.indexOf('void main()'));
   // решение «растр или штрих» — строки bstroke как есть: тёплое, стекло, свет; кольца 7–9 — только глухая тень; кольцо 1 — выбивка
   const rule = [...bs.matchAll(/\n  if \(([^\n]*?)\) return o0;/g)].map(x => x[1]);
@@ -2512,7 +2512,7 @@ test('штрих на постройках из плана (вопрос 2, сл
   for (const r of ['ring == 2) {', 'ring == 3) {', 'ring == 4) {', 'ring == 5) {', 'if (ring == 5) ink = max(fifths(']) ok(fam.includes(r), 'нет семьи штриха: ' + r);
   ok(BST.bs.includes('if (ring == 6 && wall) {') && BST.bs.includes('if (ring == 1 && D <= DARK) return o0;') && BST.bs.includes('if (ring >= 7 && D <= DEEP7) return o0;'), 'кольцо 1, 6 или 7–9 — без своей ветки');
   ok(/ink = pebble\(f1, g1, PEB, fr, gr, D\)/.test(fam) && /gouge\(f1, g1, 4\.0, fr, gr, D\)/.test(fam) && /whiteCut\(f1, g1, 6\.0, fr, P\)/.test(fam) && /ruled\(f1, g1, 4\.0, /.test(fam) && /fifths\(f1, g1, 5\.0, P, low\)/.test(fam), 'семья кольца не своим штрихом');
-  ok(/lineD\(f1, g1, HT4, min\(D, DEEP7\), a1, ga1, [\d.]+\)/.test(fam) && /lineD\(f2, g2, HT4, max\(0\.0, \(D - DEEP7\) \/ \(1\.0 - DEEP7\)\), a2, ga2, [\d.]+\)/.test(fam), 'кольцо 4: второй ряд накрест — не с глухой тени');
+  ok(/burin\(f1, g1, min\(D, DEEP7\), a1, ga1, [\d.]+\)/.test(fam) && /burin\(f2, g2, max\(0\.0, \(D - DEEP7\) \/ \(1\.0 - DEEP7\)\), a2, ga2, [\d.]+\)/.test(fam), 'кольцо 4: не резец или второй ряд накрест — не с глухой тени');
   ok(/vec2 fm = famInk\(ring, D, lum, paper, f1, g1, fr, gr, f2, g2, a1, ga1, a2, ga2, uLow\);/.test(BST.bs), 'семья кольца — не по ключу кадра');
   ok(/return vec4\(ink > 0\.5 \? 1\.0 - pt : pt, 0\.0, 0\.0, 1\.0\);\n\}/.test(BST.bs), 'штрих уходит в оттиск не ночью и костью (тон 0 / 1, краска растра)');
   // шапка штриха — о том, что вышло: тон — доля кости носителя кадра
@@ -2569,6 +2569,11 @@ test('тон штриха — доля кости носителя кадра: �
   near(strokeD(fine, 0.3), 1, 1e-9, 'резец, тень темнее 0,2333 — не чистая ночь:');
   { const z = 1200, fogD = 3000, fl = 0.03, fog = 1 - Math.exp(-z / fogD), v = BST.curve(0.55), p0 = P(fl * fog), p1 = P(1 - fog + fl * fog);
     near(strokeD(fine, 0.55, 1, z, fogD, fl), 1 - (P(v * (1 - fog) + fl * fog) - p0) / (p1 - p0), 1e-9, 'D штриха в тумане:'); }
+  // днём мгла до 0,55 и у носителя есть кость и у самой мглы (P0 > 0): член P0 формулы тумана держит дальний тон (ревью: мутация
+  // «P0 = 0» проходила — у резца при мгле 0,03 доля кости мглы нулевая)
+  { const T = INK.INK_TONE.halftone, Q = inkOfT(T), z = 1200, fogD = 3000, fl = 0.4, fog = 1 - Math.exp(-z / fogD), v = BST.curve(0.55), q0 = Q(fl * fog), q1 = Q(1 - fog + fl * fog);
+    ok(q0 > 0.01, 'проверка тумана без доли кости у мглы');
+    near(strokeD(T, 0.55, 1, z, fogD, fl), 1 - (Q(v * (1 - fog) + fl * fog) - q0) / (q1 - q0), 1e-9, 'D штриха в тумане (полутон, мгла 0,4):'); }
 });
 
 test('штрих построек держит тон носителя: семья каждого кольца печатает долю кости P(v) своего носителя — в пределах 0,04 на любом шаге', () => {
@@ -2597,7 +2602,10 @@ test('штрих построек на ходу: швы камешков (2), р
     'камешки (2)': [BST.htOf(BST.PEB, D, 1.2), (f, g, a, ga) => BST.pebble(f, g, BST.PEB, a, ga, D)],
     'резы ножа (3)': [BST.htOf(4, D, 2), (f, g, a, ga) => BST.gouge(f, g, 4, a, ga, D)],
     'белый рез (3)': [6, (f, g, a) => BST.whiteCut(f, g, 6, a, 0.08)],
-    'резец (4)': [BST.htOf(BST.HT4, D, 1), (f, g, a, ga) => BST.lineD(f, g, BST.HT4, D, a, ga, 1.3)],
+    'резец (4)': [BST.burinHt(D), (f, g, a, ga) => BST.burin(f, g, D, a, ga, 1.3)],
+    // гуще ~0,6 просвет резца уходит в точку: пока новый ряд в куске не лёг, точка кости одна, лёг — их две (по куску), и в начале
+    // октавы, где краска новых рядов растёт быстрее, за шаг меняется больше точек; на ходу это 0,2–0,5 % точек, что не едут с гранью
+    'резец (4), просвет в точку': [BST.burinHt(0.8), (f, g, a, ga) => BST.burin(f, g, 0.8, a, ga, 1.3), 0.065],
     'линейка (5)': [4, (f, g) => BST.ruled(f, g, 4, D)],
     'пятые линии ночью (5)': [5, (f, g) => BST.fifths(f, g, 5, 0.03, 1)],
     'пятые линии днём (5)': [5, (f, g) => BST.fifths(f, g, 5, 0.03, 0)],
@@ -2608,7 +2616,7 @@ test('штрих построек на ходу: швы камешков (2), р
   };
   const rep = [];
   // в лоб и сильно вкось (вдоль стены точка экрана впятеро длиннее: камешек в 2–4 точки — швы видны через один, по месту в мире)
-  for (const [nm, [ht, fn]] of Object.entries(fam)) for (const obl of [1, 5]) {
+  for (const [nm, [ht, fn, lim = 0.05]] of Object.entries(fam)) for (const obl of [1, 5]) {
     const gb = HW0 * 8 / ht;                                                   // граница шага: g · ht / HW0 = 8
     const jump = diffShare(wallOf(fn, gb * 1.0001, gb, gb * 1.0001 * obl), wallOf(fn, gb * 0.9999, gb, gb * 0.9999 * obl));
     let worst = 0;
@@ -2618,7 +2626,7 @@ test('штрих построек на ходу: швы камешков (2), р
     }
     rep.push(`${nm}${obl > 1 ? ' вкось' : ''}: смена шага ${(jump * 100).toFixed(2)} %, худший шаг ${(worst * 100).toFixed(2)} %`);
     ok(jump <= 0.002, `${nm}${obl > 1 ? ' (стена вкось)' : ''}: на смене шага поменялось ${(jump * 100).toFixed(2)} % точек`);
-    ok(worst <= 0.05, `${nm}${obl > 1 ? ' (стена вкось)' : ''}: внутри октавы скачок на ${(worst * 100).toFixed(2)} % точек`);
+    ok(worst <= lim, `${nm}${obl > 1 ? ' (стена вкось)' : ''}: внутри октавы скачок на ${(worst * 100).toFixed(2)} % точек`);
   }
   console.log('    ' + rep.join('\n    '));
 });
@@ -2626,7 +2634,7 @@ test('штрих построек на ходу: швы камешков (2), р
 test('штрих построек: линия не уже точки и просвет не уже точки — на светлом конце тон держит густота (реже ряды), на тёмном просвет остаётся точкой; второй ряд входит густотой', () => {
   // столбец через ряды с шагом в шестнадцатую точки: прогоны линии и просвета (кроме крайних) не короче точки. Новый ряд, только
   // вошедший густотой, оставляет у себя просвет не уже полуточки (переход — доли октавы); у ножа и камешков рваность и швы — тоже
-  const fams = { 'общий': (f, g, a, D) => BST.lineD(f, g, 2.5, D, a, g, 1.3), 'резец (4)': (f, g, a, D) => BST.lineD(f, g, BST.HT4, D, a, g, 1.3),
+  const fams = { 'общий': (f, g, a, D) => BST.lineD(f, g, 2.5, D, a, g, 1.3), 'резец (4)': (f, g, a, D) => BST.burin(f, g, D, a, g, 1.3),
     'камешки (2)': (f, g, a, D) => BST.pebble(f, g, BST.PEB, a, g, D), 'нож (3)': (f, g, a, D) => BST.gouge(f, g, 4, a, g, D) };
   const runsOf = (fn, g, a, D) => { const r = []; let cur = -1, len = 0; for (let t = 0; t < 3200; t++) { const v = fn(7.31 + t * g / 16, g, a, D) > 0.5 ? 1 : 0; if (v === cur) len++; else { if (cur >= 0) r.push([cur, len / 16]); cur = v; len = 1; } } return r.slice(1); };
   const rep = [];
@@ -2638,10 +2646,68 @@ test('штрих построек: линия не уже точки и прос
     rep.push(`${nm}: линия ≥ ${minInk.toFixed(3)}, просвет ≥ ${minGap.toFixed(3)} точки`);
     ok(minInk >= 1 - 1 / 16, `${nm}: линия тоньше точки — ${minInk.toFixed(3)}`);
     ok(minGap >= 0.5 - 1 / 16, `${nm}: просвет уже полуточки — ${minGap.toFixed(3)}`);
+    // у резца просвет уже точки уходит в точку (не уже), и точка кости не съедает линию тоньше точки — ни на смене шага
+    if (nm === 'резец (4)') ok(minGap >= 1 - 1 / 16, `резец: просвет уже точки — ${minGap.toFixed(3)}`);
   }
   // шаг семьи растёт к свету до 1 / D и к тени до q / (1 − D): у семей на концах шага линия и просвет не уже точки
   for (const D of [0.02, 0.1, 0.5, 0.8, 0.95, 0.98]) { const hs = BST.htOf(2.5, D, 1); ok(D * hs >= 0.999 || hs >= 64, 'шаг не держит линию в точку при D ' + D); ok((1 - D) * hs >= 0.999 || hs >= 64, 'шаг не держит просвет в точку при D ' + D); }
   console.log('    ' + rep.join('; '));
+});
+
+test('кольцо 4 — резец (C3, записка §3: «к тени линия толстеет до двух точек (тоньше точки линии в оттиске нет)»): на свету линия в точку, к тени толще — две точки к D = 0,5, гуще — не толще шага-основы 4D; просвет уходит в точку и зарастает, тон тот же', () => {
+  // столбец через ряды (шаг в шестнадцатую точки), шаг ряда — по экрану (не упёрся в HW0): две октавы g от HW0 / ht
+  const runsOf = (g, a, D) => { const r = []; let cur = -1, len = 0; for (let t = 0; t < 3200; t++) { const v = BST.burin(7.31 + t * g / 16, g, D, a, g, 1.3) > 0.5 ? 1 : 0; if (v === cur) len++; else { if (cur >= 0) r.push([cur, len / 16]); cur = v; len = 1; } } return r.slice(1); };
+  const ink = D => { const out = []; for (let i = 0; i < 16; i++) { const g = BST.HW0 / BST.burinHt(D) * 2 ** (0.03 + i / 8); for (const a of [3.1, 17.7, 41.3]) for (const [c, len] of runsOf(g, a, D)) if (c) out.push(len); } return out.sort((x, y) => x - y); };
+  const med = A => A[A.length >> 1], rep = [];
+  // на свету — линия в точку, не толще и не тоньше
+  for (const D of [0.05, 0.15]) { const L = ink(D); ok(L[0] >= 1 - 1 / 16 && L.at(-1) <= 1 + 1 / 16, `резец на свету (D ${D}) — не в точку: ${L[0].toFixed(3)}…${L.at(-1).toFixed(3)}`); }
+  // к тени толще: пока просвет не уже точки, линия — не толще 4D (две точки к D = 0,5)
+  { const L = ink(0.3); ok(L.at(-1) <= 4 * 0.3 + 1 / 16, 'резец при D 0,3 толще 4D: ' + L.at(-1).toFixed(3)); }
+  let prev = 0;
+  for (const D of [0.15, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]) {
+    const L = ink(D), m = med(L); rep.push(`D ${D}: ${m.toFixed(2)}`);
+    ok(m >= prev, `резец не толстеет к тени: при D ${D} линия ${m.toFixed(3)} тоньше, чем светлее (${prev.toFixed(3)})`); prev = m;
+    // гуще просвет в точку зарастает (линии сливаются густотой), но сама линия — не толще шага-основы: 4D, две точки к D = 0,5
+    if (D >= 0.4) ok(m <= 4 * D + 1 / 16, `резец при D ${D} толще шага-основы 4D: ${m.toFixed(3)}`);
+  }
+  ok(med(ink(0.5)) <= 2 + 1 / 16, 'резец при D 0,5 толще двух точек');
+  // тон тот же по всей октаве, и там, где просвет ушёл в точку и новый ряд входит густотой (точка кости одна на кусок — пока ряд
+  // не лёг; лёг — две): доля чернил — D в пределах 0,012
+  let wt = 0, wat = '';
+  for (const D of [0.75, 0.85, 0.9]) for (let i = 0; i < 12; i++) {
+    const g = BST.HW0 / BST.burinHt(D) * 2 ** (0.02 + i / 12), d = wallTone((f, gg, a, ga) => BST.burin(f, gg, D, a, ga, 1.3), g, 1, 60, 24) - D;
+    if (Math.abs(d) > Math.abs(wt)) { wt = d; wat = `D ${D}, шаг ${g.toFixed(3)}`; }
+  }
+  ok(Math.abs(wt) <= 0.012, `резец не держит тон по октаве: ${wt.toFixed(4)} при ${wat}`);
+  // шаг-основа: на свету 0,5 / D (линия в точку), к тени — не меньше HT4 = 2 точек (точка кости не съест линию тоньше точки)
+  eq(BST.HT4, 2, 'шаг-основа резца:');
+  for (const D of [0.05, 0.2, 0.25, 0.5, 0.85]) near(BST.burinHt(D), Math.max(2, 0.5 / D), 1e-12, 'шаг резца при D ' + D + ':');
+  console.log('    линия резца (медиана, точек): ' + rep.join('; '));
+});
+
+test('сухое перо штриха построек (ревью: костяные столбики на чёрных стенах кольца 3 ночью): в сплошной ночи пера нет, в линиях — клеткой шага-основы, а не шага, выросшего по тону', () => {
+  try {
+    // перо, которое рвёт всё: в сплошной ночи (D > 0,984) семьи отдают ночь целиком, в линиях — пропуск
+    BST.setPen(() => 0);
+    const solid = { 'общий (lineD)': (f, g, a, D) => BST.lineD(f, g, 2.5, D, a, g, 1.3), 'резец (4)': (f, g, a, D) => BST.burin(f, g, D, a, g, 1.3),
+      'камешки (2)': (f, g, a, D) => BST.pebble(f, g, BST.PEB, a, g, D), 'нож (3)': (f, g, a, D) => BST.gouge(f, g, 4, a, g, D) };
+    for (const [nm, fn] of Object.entries(solid)) {
+      for (const D of [0.985, 0.99, 1]) for (const g of [0.07, 0.15]) for (let t = 0; t < 40; t++) eq(fn(3.1 + t * 0.37 * g, g, 5.3 + t * 1.9, D), 1, `${nm}: перо рвёт сплошную ночь (D ${D}):`);
+      // точки линии при пере, которое не рвёт, — под рвущим пером пропуск
+      BST.setPen(null); const pts = []; for (let t = 0; t < 400 && pts.length < 20; t++) if (fn(3.1 + t * 0.011, 0.1, 5.3 + t * 0.7, 0.5) > 0.5) pts.push(t);
+      BST.setPen(() => 0); ok(pts.length === 20 && pts.every(t => fn(3.1 + t * 0.011, 0.1, 5.3 + t * 0.7, 0.5) === 0), `${nm}: перо не рвёт линии`);
+    }
+    // клетка пера — шаг-основа семьи (stepOf(g, ht)), хотя к тени шаг рядов вырос во много раз
+    const cell = (fn, D) => { let w = null, ok1 = true; BST.setPen((f, a, ww) => { if (w === null) w = ww; else if (ww !== w) ok1 = false; return 1; }); for (let t = 0; t < 2000; t++) fn(3.1 + t * 0.0173, 0.1, 5.3 + t * 0.7, D); return [w, ok1]; };
+    for (const [nm, fn, ht, D, grown] of [['общий (lineD)', (f, g, a, D) => BST.lineD(f, g, 2.5, D, a, g, 1.3), 2.5, 0.9, BST.htOf(2.5, 0.9, 1)],
+      ['камешки (2)', (f, g, a, D) => BST.pebble(f, g, BST.PEB, a, g, D), BST.PEB, 0.95, BST.htOf(BST.PEB, 0.95, 1.2)],
+      ['нож (3)', (f, g, a, D) => BST.gouge(f, g, 4, a, g, D), 4, 0.95, BST.htOf(4, 0.95, 2)],
+      ['резец (4), свет', (f, g, a, D) => BST.burin(f, g, D, a, g, 1.3), BST.HT4, 0.05, BST.burinHt(0.05)]]) {
+      const [w, one] = cell(fn, D);
+      ok(BST.stepOf(0.1, grown) > 2 * BST.stepOf(0.1, ht), `${nm}: шаг рядов при D ${D} не вырос — проверка пустая`);
+      ok(one && w === BST.stepOf(0.1, ht), `${nm}: клетка пера ${w} — не шаг-основа ${BST.stepOf(0.1, ht)} (шаг рядов ${BST.stepOf(0.1, grown)})`);
+    }
+  } finally { BST.setPen(null); }
 });
 
 test('кольцо 3 — нож (T3): сдвиг к чёрному — в доле кости ножа днём, ветка его не повторяет; рез держит тон и рваный к свету, ровнее к тени; тёмный материал — белый рез костью носителя', () => {
@@ -2702,7 +2768,7 @@ test('кольца 7–9 — мягко (слово автора 20.12): штр�
     eq(R({ ring, D: 0.97, ndl: 0.3, sh: 0.2 }), false, `кольцо ${ring}: грань в чужой тени:`);
   }
   // кольцо 4: до глухой тени — одна семья (второго ряда нет), в глухой тени — второй ряд накрест входит густотой
-  const second = (D, g) => wallTone((f, gg, a) => BST.lineD((a + f) * 0.7071, gg, BST.HT4, Math.max(0, (D - BST.DEEP7) / (1 - BST.DEEP7)), a, gg, 2.7), g);
+  const second = (D, g) => wallTone((f, gg, a) => BST.burin((a + f) * 0.7071, gg, Math.max(0, (D - BST.DEEP7) / (1 - BST.DEEP7)), a, gg, 2.7), g);
   eq([0.5, 0.85].map(D => second(D, 0.1)), [0, 0], 'кольцо 4: второй ряд до глухой тени:');
   ok(second(0.88, 0.1) > 0.05 && second(0.88, 0.1) < 0.4, 'кольцо 4: второй ряд в глухой тени не входит густотой: ' + second(0.88, 0.1).toFixed(3));
 });
@@ -3645,16 +3711,18 @@ test('перо по суткам: сухость — счёт плоской и�
   ok(/float k1 = penKeep\(f1, a1, fwidth\(f1\), fwidth\(a1\)\), k2 = penKeep\(f2, a2, fwidth\(f2\), fwidth\(a2\)\);/.test(model), 'пропуски не по обоим семействам');
   ok(/ink = strokes\(f1, vAtt\.x \* 0\.34\) \* k1;/.test(model) && /ink = D > 0\.94 \? 1\.0 : max\(strokes\(f1, D\) \* k1, strokes\(f2, \(D - 0\.5\) \* 1\.7\) \* k2\);/.test(model) && /ink = strokes\(f1, lum \* 1\.5\) \* k1;/.test(model), 'пропуски не во всех линиях или в заливке');
   // штрих построек (ревью: два пера в одном кадре): каждая линия рвётся клеткой своего семейства — тот же ряд f, тот же шаг,
-  // что у самой линии; заливка бумаги pt — без пропусков. У семей с шагом по тону (lineD, камешки, нож) шаг знает сама линия —
-  // перо рвёт её изнутри (тот же w, что у её рядов); прочие (белый рез, линейка, пятые) — в famInk, шагом stepOf(g, ht)
+  // что у самой линии; заливка бумаги pt — без пропусков. У семей с шагом по тону (lineD, резец, камешки, нож) перо рвёт линию
+  // изнутри клеткой шага-основы stepOf(g, ht): выросший к тени шаг (до десятков точек) ставил на чёрных стенах столбики; в сплошной
+  // ночи пера нет; прочие (белый рез, линейка, пятые) — в famInk, тем же stepOf(g, ht)
   const bs = solid.slice(solid.indexOf('vec4 bstroke('), solid.indexOf('void main()')), fam = solid.slice(solid.indexOf('vec2 famInk('), solid.indexOf('vec4 bstroke('));
   const LN = '(?:whiteCut|ruled|fifths)';
   const lines = [...fam.matchAll(new RegExp('\\b' + LN + '\\((\\w+), (\\w+), ([\\d.]+)[^;]*?penKeepW\\((\\w+), (\\w+), stepOf\\((\\w+), ([\\d.]+)\\), (\\w+)\\)', 'g'))];
   eq([(fam.match(new RegExp('\\b' + LN + '\\(', 'g')) || []).length, (fam.match(/penKeepW\(/g) || []).length, lines.length], [5, 5, 5], 'линий штриха построек, пропусков у них, пар линия — пропуск:');
   for (const m of lines) ok(m[1] === m[4] && m[2] === m[6] && m[3] === m[7] && m[5] !== m[1], 'пропуск не по своей линии: ' + m[0]);
-  for (const fn of ['lineD', 'pebble', 'gouge']) { const i = solid.indexOf('float ' + fn + '('), body = solid.slice(i, solid.indexOf('\n}', i));
-    ok(i > 0 && /rows\(f, g, hs, w, k, m, n, e, o\);/.test(body) && /penKeepW\(f, a, w, ga\)/.test(body), fn + ': перо — не клеткой шага своих рядов'); }
-  ok(!/(?:lineD|pebble|gouge)\([^;]*\) \* penKeepW/.test(fam) && !/pt = [^;]*penKeepW/.test(fam), 'перо рвёт линию дважды или заливку бумаги');
+  for (const [fn, ht] of [['lineD', 'ht'], ['burin', 'HT4'], ['pebble', 'ht'], ['gouge', 'ht']]) { const i = solid.indexOf('float ' + fn + '('), body = solid.slice(i, solid.indexOf('\n}', i));
+    ok(i > 0 && /rows\(f, g, hs, w, k, m, n, e, o\);/.test(body) && body.includes(`penKeepW(f, a, stepOf(g, ${ht}), ga)`) && !/penKeepW\(f, a, w, ga\)/.test(body), fn + ': перо — не клеткой шага-основы');
+    ok(/\n  if \(D > 0\.984\) return 1\.0;\n/.test(body), fn + ': в сплошной ночи — перо'); }
+  ok(!/(?:lineD|burin|pebble|gouge)\([^;]*\) \* penKeepW/.test(fam) && !/pt = [^;]*penKeepW/.test(fam), 'перо рвёт линию дважды или заливку бумаги');
   // пропуск идёт вдоль своей линии: a1, a2 — координаты вдоль семейств f1, f2 (как у форм), а не поперёк
   ok(/fx = \(fa \+ vW\.y\) \* 0\.7071, fy = \(fa - vW\.y\) \* 0\.7071;/.test(solid)
     && /float f2 = wall \? fx : fd2, g2 = wall \? gx : gd2, a1 = fr, ga1 = gr, a2 = wall \? fy : fd1, ga2 = wall \? gy : gd1;/.test(bs)
