@@ -3794,16 +3794,16 @@ test('луна: где она в кадре — целая середина и �
     near(MOON.MOON_R * k, 14.6, 0.1, 'радиус диска 960×540:'); eq(Math.max(1, Math.floor(k + 0.5)), 2, 'ширина потёка 960×540:');
     const F6 = { ...mCam(yaw0, pitch0, 640, 360), sunDir: GAME_MOON, disc }, M6 = MOON.moonAt(F6, 640, 360);
     near(MOON.MOON_R * M6.ky, 9.7, 0.1, 'радиус диска 640×360:'); eq(Math.max(1, Math.floor(M6.kx + 0.5)), 1, 'ширина потёка 640×360:'); }
-  // вне кадра — нет: диск дальше от взгляда, чем угол кадра по диагонали и радиус диска (за спиной — тоже); тогда оттиск
-  // лунного не считает вовсе. Взгляд уходит от луны вниз по её азимуту: пока диск задевает угол кадра — место есть, мера
-  // конечна; у плоскости взгляда (где мера ушла бы в бесконечность) — нет
+  // вне кадра — нет: светило дальше от взгляда, чем угол кадра по диагонали и 2,5 радиуса диска (диск и потёки; за спиной —
+  // тоже); тогда оттиск лунного не считает вовсе. Взгляд уходит от луны вниз по её азимуту: пока рисунок может задеть угол
+  // кадра — место есть, мера конечна; у плоскости взгляда (где мера ушла бы в бесконечность) — нет
   eq(MOON.moonAt({ ...mCam(45, -20, 960, 540), sunDir: GAME_MOON, disc }, 960, 540), null, 'луна за спиной:');
-  { const F0 = mCam(0, 0, 960, 540), edge = (Math.atan(Math.hypot(F0.tanX, F0.tanY)) + rho) * 180 / Math.PI;
+  { const F0 = mCam(0, 0, 960, 540), edge = (Math.atan(Math.hypot(F0.tanX, F0.tanY)) + MOON.REACH * rho) * 180 / Math.PI;
     for (const [off, has] of [[30, true], [edge - 0.01, true], [edge + 0.01, false], [70, false], [88.27, false], [89.9, false]]) {
       const F = { ...mCam(yaw0, pitch0 - off, 960, 540), sunDir: GAME_MOON, disc }, M = MOON.moonAt(F, 960, 540);
       near(Math.acos(mDot(F.fwd, GAME_MOON)) * 180 / Math.PI, off, 1e-9, 'угол от взгляда до луны:');
-      if (!has) eq(M, null, `диск в ${off.toFixed(2)}° от взгляда (угол кадра с радиусом диска — ${edge.toFixed(2)}°):`);
-      else ok(M && M.kx > 0 && M.ky > 0 && M.kx < 10 && M.ky < 10, `диск в ${off.toFixed(2)}° от взгляда — места нет или мера не та: ${JSON.stringify(M)}`);
+      if (!has) eq(M, null, `светило в ${off.toFixed(2)}° от взгляда (угол кадра и запас рисунка — ${edge.toFixed(2)}°):`);
+      else ok(M && M.kx > 0 && M.ky > 0 && M.kx < 10 && M.ky < 10, `светило в ${off.toFixed(2)}° от взгляда — места нет или мера не та: ${JSON.stringify(M)}`);
     } }
   // под землёй — небо изнанки игры (main.js DARK_SKY; оно идёт в кадр светилом и диском): диска нет (disc ≥ 1) — места луны нет
   // ни при каком взгляде, и на зенит тоже. Числа — из main.js как есть
@@ -3817,6 +3817,76 @@ test('луна: где она в кадре — целая середина и �
   ok(/import \{ moonAt \} from '\.\/moon\.js';/.test(rd) && /\{ const m = moonAt\(F, R\.w, R\.h\); gl\.uniform4f\(pp\.u\.uMoonAt, m \? m\.x : 0, m \? m\.y : 0, m \? m\.kx : 0, m \? m\.ky : 0\); gl\.uniform1f\(pp\.u\.uMoonCut, F\.moonCut \?\? 0\); \}/.test(rd)
     && /uniform vec4 uMoonAt;/.test(POST_SRC), 'место луны или её ущерб не доходят до оттиска');
   ok(!/\buSunDir\b|\buDisc\b/.test(POST_SRC), 'оттиск печатает светило по направлению, мимо целой середины');
+});
+
+test('луна: у края кадра рисунок не теряется — место есть, пока диск или потёки задевают кадр (и в кадре-портрете); у плоскости взгляда места нет', () => {
+  const rho = 0.03, disc = Math.cos(rho);
+  // ревью: в кадре-портрете 360×780 у верхнего угла потёки пропадали скачком — охрана места мерила только диск. town_well
+  // ночью, yaw −136,07, pitch 22,17: диск над кадром, в кадре — только потёки у верхнего правого угла
+  { const F = { ...mCam(-136.07, 22.17, 360, 780), sunDir: GAME_MOON, disc }, M = MOON.moonAt(F, 360, 780);
+    let n = 0, nd = 0;
+    if (M) for (let py = 0; py < 780; py++) for (let px = 0; px < 360; px++) {
+      const u = (px + 0.5 - M.x) / M.kx, v = (py + 0.5 - M.y) / M.ky;
+      if (u * u + v * v < 81) nd++; else if (MOON.dripAt(px, py, M, 600) >= 0 && py >= 720 && px >= 320) n++;
+    }
+    ok(n > 0 && nd === 0, `потёки у верхнего угла кадра-портрета пропали: потёков ${n}, точек диска ${nd}`); }
+  // любой взгляд: где рисунок светила задевает кадр, место есть — то же, что без охраны. Рисунок — счёт оттиска: эллипс от
+  // целой середины в мере диска и столбики потёков наибольшей длины (висят ли они, решает оттиск; здесь — все). Светило
+  // обходит ось взгляда по кругу (φ), угол от оси θ идёт сверху вниз до первого касания кадра: так найдена крайняя точка, где
+  // рисунок ещё в кадре. Кадры — альбомные, портреты телефона, кадр-щель при fov 90 (там потёки за углом кадра дальше всего —
+  // 2,02 радиуса диска), широкий при fov 90 (там у бокового края эллипс шире настоящего диска). Место без охраны — те же
+  // формулы moon.js, сверенные с moonAt всюду, где она отвечает
+  const place = (F, w, h) => {
+    const s = F.sunDir, d = v => s[0] * v[0] + s[1] * v[1] + s[2] * v[2], cz = d(F.fwd), c = F.disc;
+    const sn = Math.sqrt(1 - c * c), a = d(F.right) / cz, b = d(F.up) / cz;
+    const edge = (u, v, sg) => { const P = 1 + v * v; return (P * u + sg * c * sn * (P + u * u) * Math.sqrt(P)) / (c * c * P - u * u * sn * sn); };
+    return { x: Math.round((a / F.tanX + 1) * w / 2), y: Math.round((b / F.tanY + 1) * h / 2),
+      kx: (edge(a, b, 1) - edge(a, b, -1)) / 2 / F.tanX * w / 2 / MOON.MOON_R, ky: (b - edge(b, a, -1)) / F.tanY * h / 2 / MOON.MOON_R };
+  };
+  const LMAX = MOON.DRIP_Y + 1 + Math.max(...MOON.DRIPS.map(q => q[1])) + MOON.DRIP_AIR;
+  const touches = (M, w, h) => {
+    if (!(M.kx > 0 && M.ky > 0 && M.kx < 1e3 && M.ky < 1e3)) return false;
+    const x0 = Math.max(0, Math.floor(M.x - 9 * M.kx - 2)), x1 = Math.min(w - 1, Math.ceil(M.x + 9 * M.kx + 2));
+    const y0 = Math.max(0, Math.floor(M.y - LMAX * M.ky - 2)), y1 = Math.min(h - 1, Math.ceil(M.y + 9 * M.ky + 2));
+    const dw = Math.max(1, Math.floor(M.kx + 0.5));
+    for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+      const u = (px + 0.5 - M.x) / M.kx, v = (py + 0.5 - M.y) / M.ky, dv = (M.y - py - 0.5) / M.ky;
+      if (u * u + v * v < 81) return true;
+      for (const [dx, L] of MOON.DRIPS) {
+        const xs = Math.floor(M.x + (dx + 0.5) * M.kx - 0.5 * dw + 0.5);
+        if (px >= xs && px < xs + dw && dv > 0 && dv < MOON.DRIP_Y + 1 + L + MOON.DRIP_AIR) return true;
+      }
+    }
+    return false;
+  };
+  for (const [w, h, fov] of [[960, 540, 58], [640, 360, 58], [2560, 1080, 58], [360, 780, 58], [540, 960, 58], [50, 1000, 90], [1000, 200, 90]]) {
+    const tanY = Math.tan(fov * Math.PI / 360), tanX = tanY * w / h, D = Math.atan(Math.hypot(tanX, tanY));
+    let far = -1, drip = 0;
+    for (let k = 0; k < 720; k++) {
+      const phi = k * Math.PI / 360;
+      for (let th = D + 3 * rho; th > D - rho; th -= rho / 200) {
+        const F = { fwd: [0, 0, 1], right: [1, 0, 0], up: [0, 1, 0], tanX, tanY, disc, sunDir: [Math.sin(th) * Math.cos(phi), Math.sin(th) * Math.sin(phi), Math.cos(th)] };
+        const P = place(F, w, h);
+        if (!touches(P, w, h)) continue;
+        const M = MOON.moonAt(F, w, h), at = `${w}×${h}, fov ${fov}, φ ${(phi * 180 / Math.PI).toFixed(1)}°, ${((th - D) / rho).toFixed(3)} радиуса за углом кадра`;
+        if (!M) throw new Error(`рисунок луны в кадре, а места нет (${at})`);
+        if (M.x !== P.x || M.y !== P.y || M.kx !== P.kx || M.ky !== P.ky) throw new Error(`место луны не то, что без охраны (${at}): ${JSON.stringify(M)} / ${JSON.stringify(P)}`);
+        if ((th - D) / rho > 1) drip++;
+        far = Math.max(far, (th - D) / rho);
+        break;
+      }
+    }
+    // обход дошёл до края: рисунок задевает кадр и тогда, когда светило за углом кадра; в портретах — потёками, дальше радиуса
+    ok(far > 0.8 && (w > h || (far > 1.6 && drip > 20)), `${w}×${h}: рисунок задевает кадр до ${far.toFixed(3)} радиуса за его углом, дальше радиуса — в ${drip} направлениях`);
+  }
+  // у плоскости взгляда — нет: светило ближе двух радиусов к ней (там мера ушла бы в бесконечность), даже если угол кадра
+  // дальше (кадр-щель 2000×100: угол кадра 84,9°). До того мера конечна
+  { const tanY = Math.tan(29 * Math.PI / 180), tanX = tanY * 20, lim = Math.PI / 2 - 2 * rho;
+    for (const [th, has] of [[lim - 1e-4, true], [lim + 1e-4, false], [Math.PI / 2 - rho / 2, false], [Math.PI / 2 - 1e-6, false]]) {
+      const M = MOON.moonAt({ fwd: [0, 0, 1], right: [1, 0, 0], up: [0, 1, 0], tanX, tanY, disc, sunDir: [Math.sin(th), 0, Math.cos(th)] }, 2000, 100);
+      if (has) ok(M && M.kx > 0 && M.ky > 0 && isFinite(M.kx) && isFinite(M.ky), `светило в ${(th * 180 / Math.PI).toFixed(3)}° от взгляда — места нет или мера не та: ${JSON.stringify(M)}`);
+      else eq(M, null, `светило в ${(th * 180 / Math.PI).toFixed(3)}° от взгляда, у плоскости взгляда:`);
+    } }
 });
 
 test('луна: целая середина, как в плоской игре (mx = Math.round), — при медленном повороте диск, серп, ущерб и потёки шагают вместе', () => {
