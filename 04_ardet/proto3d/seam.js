@@ -9,9 +9,10 @@
 //       узелки; за ним собирается новое место; изнанка встаёт ребром — и за ней уже новое;
 //   3 · сборка — новое лицо поворачивается к глазу, блоки мельчают строкой развёртки; где строка прошла,
 //       лёг носитель новой эпохи.
-// Носитель — чем отпечатан кадр: гравюра (городок, кольца 1–3), штрих резца тоньше (4–5), офорт с литографским
-// зерном (6), газетный растр (7), видеострока (8), блоки сжатия (9), у огня и за ним растр плывёт. Проба ?carriers=1:
-// кольца 1–3 — выбивка, тессера, ксилография (вопрос 1 записки о рисовке эпох; без флага игра прежняя).
+// Носитель — чем отпечатан кадр: гравюра (городок), выбивка (1), тессера (2), ксилография (3), штрих резца тоньше (4–5),
+// офорт с литографским зерном (6), газетный растр (7), видеострока (8), блоки сжатия (9), у огня и за ним растр плывёт.
+// Кольца 1–3 своими носителями — слово автора 20.12 (вопрос 1 записки о рисовке эпох, вариант «б»): «Эпохи различаются
+// узором печати, без границ». ?carriers=0 — кольца 1–3 прежней общей гравюрой (кадры «было — стало»).
 // Звук шва — эфир между станциями (src/audio/ardet-tracks.js: seam, seamEnd), трек кольца — по ringTrack.
 // Чистые части — без DOM: test/proto3d.mjs.
 // ═══════════════════════════════════════
@@ -38,26 +39,26 @@ export const MEDIA = {
   press:     { dots: 0.7, grain: 0.3 },
   charcoal:  { smudge: 0.8, grain: 0.35 },                  // бездна: уголь — мазки наискось, комья зерна (план §5.1)
   spray:     { dots: 0.35, grain: 0.75, smudge: 0.2 },      // подлинник пещеры: распыл — редкие точки комьями (план §3.3, §5.1)
-  // проба к вопросу 1 записки о рисовке эпох (weave/EPOCH_DRAWING_2026-12-19.md §3, §7): свои носители колец 1–3.
+  // свои носители колец 1–3 (weave/EPOCH_DRAWING_2026-12-19.md §3, §7; слово автора 20.12 — вариант «б»).
   // Восемь весов заняты, поэтому у такого носителя своя ветка узора: pat — номер ветки в оттиске (render.js, uMedP),
   // w — её доля в пороге, step — шаг узора в точках, ang — угол реза, градусы
-  stipple:   { pat: 1, w: 1 },                              // 1 · выбивка: ямки по 2–3 точки, у каждой свой удар; в тени гуще (брусок 4×2 — в раскрое оттиска)
-  tessera:   { pat: 2, w: 1, step: 4 },                     // 2 · тессера: камешки в перевязку, шов раствора в свету, тон по клетке
-  woodcut:   { pat: 3, w: 1, step: 5, ang: 11 },            // 3 · ксилография: резы ножа почти лёжа, порог к чёрному
+  stipple:   { pat: 1, w: 1 },                              // 1 · выбивка: ямки растут с темнотой и не сливаются (шашка клеток 6×4 — в оттиске, peckTh)
+  tessera:   { pat: 2, w: 1, step: 4 },                     // 2 · тессера: камешки в перевязку, шов раствора в свету, тон по клетке; только на земле и стенах
+  woodcut:   { pat: 3, w: 1, step: 5, ang: 11 },            // 3 · ксилография: резы ножа почти лёжа; днём порог к чёрному, ночью — тон по ключу кадра
 };
 export const MEDIUM_KEYS = ['line', 'etch', 'dots', 'scan', 'blocks', 'drift', 'grain', 'smudge'];
 // кольцо → носитель: 0 — городок (вне времени), 1–9 — эпохи, 10 — кольцо огня, 11 — за огнём
-export const RING_MEDIUM = ['engraving', 'engraving', 'engraving', 'engraving', 'fine', 'fine', 'etching', 'halftone', 'video', 'blocks', 'edge', 'beyond'];
+export const RING_MEDIUM = ['engraving', 'stipple', 'tessera', 'woodcut', 'fine', 'fine', 'etching', 'halftone', 'video', 'blocks', 'edge', 'beyond'];
 export const mediumName = ring => RING_MEDIUM[clamp(Math.round(ring) || 0, 0, RING_MEDIUM.length - 1)];
 // восемь чисел для оттиска: line, etch, dots, scan | blocks, drift, grain, smudge
 export const mediumByName = name => MEDIUM_KEYS.map(k => (MEDIA[name] || MEDIA.engraving)[k] || 0);
 export const mediumOf = ring => mediumByName(mediumName(ring));
-// проба (флаг ?carriers=1, main.js): кольца 1–3 печатаются своими носителями; без флага — гравюрой, как в плане и в замке теста
-export const RING_PROBE = { 1: 'stipple', 2: 'tessera', 3: 'woodcut' };
-export const probeName = ring => RING_PROBE[clamp(Math.round(ring) || 0, 0, RING_MEDIUM.length - 1)] || mediumName(ring);
+// ?carriers=0 (main.js) — кольца 1–3 прежней общей гравюрой, как городок: для кадров «было — стало» и для автора
+export const RING_SHARED = { 1: 'engraving', 2: 'engraving', 3: 'engraving' };
+export const sharedName = ring => RING_SHARED[clamp(Math.round(ring) || 0, 0, RING_MEDIUM.length - 1)] || mediumName(ring);
 // ветка узора — четыре числа: номер, доля, шаг, угол; у носителя без ветки — нули (оттиск её не видит)
 export const patternByName = name => { const m = MEDIA[name] || MEDIA.engraving; return m.pat ? [m.pat, m.w ?? 1, m.step || 4, m.ang || 0] : [0, 0, 0, 0]; };
-export const patternOf = (ring, probe = false) => patternByName(probe ? probeName(ring) : mediumName(ring));
+export const patternOf = (ring, own = true) => patternByName(own ? mediumName(ring) : sharedName(ring));
 
 // трек кольца: городок, эпохи по своим id, у огня и за ним — край
 export const ringTrack = ring => (ring >= EPOCHS.length - 1 ? 'edge' : EPOCHS[clamp(Math.round(ring) || 0, 0, EPOCHS.length - 1)].id);

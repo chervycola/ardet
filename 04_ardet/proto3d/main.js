@@ -96,9 +96,9 @@ const medBuf = new Float32Array(16);                    // носитель: н�
 // луна — костью, как на эталоне мира (G0_1_v2_dark); ?moon=cinnabar — проба к вопросу 3 записки о рисовке эпох: киноварной
 // плашкой, сплошной (вторая краска плоской игры). Только флагом, на весь диск — по слову автора
 const MOON_INK = Q.get('moon') === 'cinnabar' ? 0.8 : 0.4;
-// ?carriers=1 — проба к вопросу 1 записки о рисовке эпох: кольца 1–3 печатаются своими носителями (выбивка, тессера, нож) —
-// веткой узора (номер и параметры, seam.js); без флага ветки нет, кольца 1–3 — гравюрой
-const CARRIERS = qn('carriers', 0) > 0;
+// кольца 1–3 печатаются своими носителями (выбивка, тессера, нож) — веткой узора (номер и параметры, seam.js); слово автора
+// 20.12, вопрос 1 записки о рисовке эпох. ?carriers=0 — прежняя общая гравюра колец 1–3 (кадры «было — стало»)
+const CARRIERS = qn('carriers', 1) > 0;
 const patBuf = new Float32Array(8), PAT0 = [0, 0, 0, 0];   // ветка узора: новый носитель (0–3), прежний (4–7)
 const patOf = ring => patternOf(ring, CARRIERS);
 const MED_Q = Q.get('med') !== null && Q.get('med') !== '' && !isNaN(+Q.get('med')) ? clamp(Math.round(+Q.get('med')), 0, 11) : null;   // ?med=7 — носитель кольца (для снимков)
@@ -2077,7 +2077,7 @@ function draw() {
   // шов на ходу (распускается, сборка) и носитель эпохи: по кольцу, где собран мир; ?med=, ?seam= — для снимков пробы
   const sw = seam ? seamFrame(seam, CALM) : SEAM_Q ? seamShow(SEAM_Q) : null;
   const medNow = UND ? mediumByName(UND.P.medium(UND.P.area(S.x - CX, (S.y - CY) * ZS))) : mediumOf(ringQ());   // внизу — носитель пласта
-  // ветка узора (?carriers=1): кольцо с ?med= или где собран мир; на снимке сборки прежний носитель — кольца ближе к городку
+  // ветка узора (носители колец 1–3): кольцо с ?med= или где собран мир; на снимке сборки прежний носитель — кольца ближе к городку
   const ringNow = ringQ(), patNow = UND ? PAT0 : patOf(ringNow);
   if (seam) setMed(seam.stage === 'assemble' && seam.medTo ? seam.medTo : seam.med, seam.med, seam.stage === 'assemble' && seam.medTo ? seam.patTo : seam.pat, seam.pat);
   else setMed(medNow, SEAM_Q && SEAM_Q.stage === 'assemble' ? mediumOf(0) : medNow, patNow, SEAM_Q && SEAM_Q.stage === 'assemble' && !UND ? patOf(ringNow - 1) : patNow);
@@ -2094,7 +2094,7 @@ function draw() {
     // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
     wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
     revealN: potN, reveal: revealBuf,
-    medP: patBuf,                                        // ветка узора носителя (проба ?carriers=1): новый, прежний
+    medP: patBuf,                                        // ветка узора носителя (кольца 1–3): новый, прежний
   };
   R.frame(F); lastF = F;
   // сон в ходе мха (канон прежней игры, слово автора 23.11): веки по бокам, пятна, соты в такт сердцу, тоннель, гиперкубы; у норы сходит
