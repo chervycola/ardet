@@ -44,7 +44,8 @@ import { buildFlyover, flyoverPlan, flyAt } from './flyover.js';
 const TOWN_BUILDS = [...TOWN_NEAR, ...FAR_BUILDS, ...ROAD_A, ...ROAD_B, ...FIELD_BUILDS, ...FIELD2_BUILDS, ...FIELD3_BUILDS, ...FIELD4_BUILDS, ...RING_BUILDS];   // места городка, вставшие формой: ближний круг, дальний круг и земля, трасса на востоке, вещи колец
 import { buildTrain, buildSteam, buildMachinist, trainPoint, TRAIN_K, TRAIN_CAB, TRAIN_STACK, TRAIN_FEET, buildDumpster, buildDumpsterLive, stepDemon, DUMP_FEET } from './wrecks.js';
 import { timeOf, condOf, folkLife, easeTo, turnTo, workPhase, wMode, demonWind, clockStep, daylightOf, lampGain } from './life.js';
-import { createRenderer, shadowMatrices, V3 } from './render.js';
+import { createRenderer, shadowMatrices, V3, lowKey } from './render.js';
+import { inkTone, INK_STRIDE } from './inktone.js';           // доля кости носителя кадра — штриху построек (render.js SOLID_FS bstroke)
 import { RAISED } from '../src/world/arteries.js';
 import { ringAt, TOWN } from '../src/world/disc.js';
 import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
@@ -102,6 +103,9 @@ const MOON_INK = Q.get('moon') === 'bone' ? 0.4 : 0.8;
 // 20.12, вопрос 1 записки о рисовке эпох. ?carriers=0 — прежняя общая гравюра колец 1–3 (кадры «было — стало»)
 const CARRIERS = qn('carriers', 1) > 0;
 const patBuf = new Float32Array(8), PAT0 = [0, 0, 0, 0];   // ветка узора: новый носитель (0–3), прежний (4–7)
+// штрих построек держит тон носителя кадра (proto3d/inktone.js): доля кости нового и прежнего носителя — тем же шейдеру
+// построек, что и оттиску (выше строки шва — новый); у ножа — по низкому ключу кадра
+const inkBuf = new Float32Array(2 * INK_STRIDE);
 const patOf = ring => patternOf(ring, CARRIERS);
 const MED_Q = Q.get('med') !== null && Q.get('med') !== '' && !isNaN(+Q.get('med')) ? clamp(Math.round(+Q.get('med')), 0, 11) : null;   // ?med=7 — носитель кольца (для снимков)
 // кольцо носителя, ветки узора и пластины — одно на троих: ?med= или то, где собран мир. И на шве: иначе посреди шва носитель
@@ -161,7 +165,7 @@ const NOTES = GAME && !!window.ARDET_LIAISON;
 const ARCHVOL = clamp(Math.round(qn('archvol', 9)), 0, 9);
 // штрих на постройках из плана (вопрос 2 записки о рисовке эпох, weave/EPOCH_DRAWING_2026-12-19.md; слово автора 20.12 —
 // всем кольцам): на гранях в тени, семьёй своего кольца (render.js SOLID_FS). ?bstroke=0 — растром, как было (для сравнения)
-const BSTROKE = qn('bstroke', 1) !== 0;
+const BSTROKE = qn('bstroke', 1) > 0;
 let shell = null, worldUp = false;
 
 // ── мера ──
@@ -2083,6 +2087,7 @@ function draw() {
   const ringNow = ringQ(), patNow = UND ? PAT0 : patOf(ringNow);
   if (seam) setMed(seam.stage === 'assemble' && seam.medTo ? seam.medTo : seam.med, seam.med, seam.stage === 'assemble' && seam.medTo ? seam.patTo : seam.pat, seam.pat);
   else setMed(medNow, SEAM_Q && SEAM_Q.stage === 'assemble' ? mediumOf(0) : medNow, patNow, SEAM_Q && SEAM_Q.stage === 'assemble' && !UND ? patOf(ringNow - 1) : patNow);
+  { const low = lowKey(sky); inkTone(medBuf, 0, patBuf, 0, low, inkBuf, 0); inkTone(medBuf, 8, patBuf, 4, low, inkBuf, INK_STRIDE); }   // тон носителя — штриху построек
   const wk = sw && !S.wake ? sw.wake : wakeF, wakeAll = lid.v > 0 ? [Math.max(wk[0], lid.v), wk[1], wk[2], wk[3]] : wk;   // веки по воле мира — поверх
   // пластина кольца: зерно, кромка, виньетка, приводка тёплого, волоски (в «меньше движения» их нет); перо — по часу суток
   const pl = plateNow();
@@ -2097,6 +2102,7 @@ function draw() {
     wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
     revealN: potN, reveal: revealBuf,
     medP: patBuf,                                        // ветка узора носителя (кольца 1–3): новый, прежний
+    ink: inkBuf,                                         // доля кости нового и прежнего носителя — штриху построек (строка шва — medLine)
   };
   R.frame(F); lastF = F;
   // сон в ходе мха (канон прежней игры, слово автора 23.11): веки по бокам, пятна, соты в такт сердцу, тоннель, гиперкубы; у норы сходит

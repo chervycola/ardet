@@ -213,18 +213,25 @@ export function archVolume(data, AS, card, at, plans, minA = 102) {
     if (n[0] * hint[0] + n[1] * hint[1] + n[2] * hint[2] < 0) n = [-n[0], -n[1], -n[2]];
     const i = P.map((p, k) => vert(p[0], p[1], p[2], n, T[k], back)); tri(i[0], i[1], i[2]); tri(i[0], i[2], i[3]);
   };
-  // краска торца: вдоль края a→b, отступив внутрь; ищем отступ, при котором точки закрашены
+  // краска торца: вдоль края a→b, отступив внутрь; ищем отступ, при котором точки закрашены. Координата, постоянная по торцу
+  // (у края лёжа — y, стоймя — x), встаёт в середину той точки листа, которую проверили (floor + 0,5): на границе точек листа
+  // увеличение без сглаживания (NEAREST) каждый кадр заново выбирало бы одну из двух соседних — и торец «кипел» на ходу
+  const mid = x => Math.floor(x) + 0.5;
   const edgeInk = (a, b, inx, iny, fill) => {
     const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, tx = dx / L * Math.min(0.5, L / 2), ty = dy / L * Math.min(0.5, L / 2);
     for (const k of [1, 1.8, 2.8, 4]) {
       const A = [a[0] + inx * k + tx, a[1] + iny * k + ty], B = [b[0] + inx * k - tx, b[1] + iny * k - ty];
       let ok = 0; for (let s = 0; s <= 4; s++) if (opaque(A[0] + (B[0] - A[0]) * s / 4, A[1] + (B[1] - A[1]) * s / 4)) ok++;
-      if (ok >= 4) return [A, B];
+      if (ok >= 4) {
+        if (Math.abs(A[0] - B[0]) < 1e-3) A[0] = B[0] = mid((A[0] + B[0]) / 2);
+        if (Math.abs(A[1] - B[1]) < 1e-3) A[1] = B[1] = mid((A[1] + B[1]) / 2);
+        return [A, B];
+      }
     }
     return fill ? [fill, fill] : null;
   };
-  // закрашенная точка внутри части — запасная краска её торцов
-  const inkOf = (p, ox, oy) => { const cx = (p.x0 + p.x1) / 2 + ox, cy = (p.y0 + p.y1) / 2 + oy; for (let r = 0; r <= Math.max(p.w, p.h) / 2; r += 1) for (const [dx, dy] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) if (inPoly(p.poly, cx + dx - ox, cy + dy - oy) && opaque(cx + dx, cy + dy)) return [cx + dx, cy + dy]; return null; };
+  // закрашенная точка внутри части — запасная краска её торцов (в середине точки листа: по торцу она постоянна по обеим осям)
+  const inkOf = (p, ox, oy) => { const cx = (p.x0 + p.x1) / 2 + ox, cy = (p.y0 + p.y1) / 2 + oy; for (let r = 0; r <= Math.max(p.w, p.h) / 2; r += 1) for (const [dx, dy] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) if (inPoly(p.poly, cx + dx - ox, cy + dy - oy) && opaque(cx + dx, cy + dy)) return [mid(cx + dx), mid(cy + dy)]; return null; };
   // треугольники многоугольника (отрезанием ушей)
   const earcut = poly => {
     const P = poly.filter((q, i) => { const r = poly[(i + 1) % poly.length]; return Math.hypot(q[0] - r[0], q[1] - r[1]) > 1e-6; }), out = [], V = P.map((_, i) => i);

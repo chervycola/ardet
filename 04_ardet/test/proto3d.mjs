@@ -2438,33 +2438,12 @@ test('объём из плана набора: у всех 160 построек 
   ok(/face = \[fx \* dep \/ 2, \(-dep \/ 2 \+ fz \* dep \/ 2\) \/ ZS\];/.test(mn) && /const fx = who \? who\[0\] : SC\.face \? SC\.face\[0\] : 0/.test(mn), 'перенос к месту за городком смотрит не в лицо');
 });
 
-test('штрих на постройках из плана (вопрос 2, слово автора 20.12) — по умолчанию, семьёй кольца, на гранях в тени; ?bstroke=0 — растр, как был', () => {
-  const M = KIT.MAT;
-  // материал части — в вершину: камень, кирпич, тёс — лёжа; доска, стойки, кровля — стоймя; на стекле штриха нет
-  eq([M.ASHLAR, M.BRICK, M.CLAPBOARD, M.BOARD, M.TIMBER, M.TILE, M.GLASS].map(AVL.matClass), [0, 0, 0, 1, 1, 1, 2], 'как лежит штрих по материалу:');
-  const log = [['box', [0, 20, 40, 20, M.ASHLAR]], ['box', [4, 24, 10, 16, M.BOARD]], ['wedge', [20, 4, 19, 2, 40, M.TILE]], ['cut', [24, 26, 8, 10, M.GLASS]]];
-  const m = AVL.archVolume(null, 1024, { u0: 100, v0: 200, w: 60, h: 50 }, { X: 0, Y: 0, Z: 0, scale: 2, rot: 0 }, [{ ox: 10, oy: 8, w: 40, h: 40, log }]);
-  ok(m.mat.length === m.pos.length / 3 && [...m.mat].every(v => v === 0 || v === 1 || v === 2), 'класс штриха — не у каждой вершины');
-  ok([0, 1, 2].every(k => m.mat.includes(k)), 'в объёме нет камня, доски или стекла: ' + [...new Set(m.mat)]);
-  // флаг — из адреса, строками main.js как есть: без флага штрих есть, ?bstroke=0 — растр (для сравнения), прочее — штрих
-  const rd = read('../proto3d/render.js'), mn = read('../proto3d/main.js');
-  const qnSrc = (mn.match(/\nconst qn = (\(k, d\) => \{[^\n]*\});/) || [])[1], bsSrc = (mn.match(/\nconst BSTROKE = ([^;\n]+);/) || [])[1];
-  ok(qnSrc && bsSrc, 'в main.js нет чтения флага или флага штриха построек');
-  const flag = q => new Function('Q', `const qn = ${qnSrc}; return ${bsSrc};`)(new URLSearchParams(q));
-  eq(['', '?bstroke=0', '?bstroke=1', '?bstroke=', '?bstroke=2', '?x=1'].map(flag), [true, false, true, true, true, true], 'штрих построек по адресу (без флага, =0, =1, пусто, =2, чужой флаг):');
-  ok(/R\.bstroke = BSTROKE;/.test(mn) && /if \(vol\) s\.ring = ring;/.test(mn), 'флаг не доходит до отрисовки или кольцо — не у объёма из плана');
-  ok(/gl\.uniform1f\(ps\.u\.uStroke, R\.bstroke && S\.ring \? S\.ring : 0\);/.test(rd) && /if \(uStroke > 0\.5\) o = bstroke\(o, n, l, sh, code\);/.test(rd), 'штрих построек — мимо флага или кольца');
-  // семьи колец 2, 3, 5, 6, остальным — общий штрих форм; линия и бумага уходят в оттиск ночью и костью (тон 0 и 1, краска растра)
-  const bs = rd.slice(rd.indexOf('vec4 bstroke('), rd.indexOf('void main()', rd.indexOf('vec4 bstroke(')));
-  for (const r of ['ring == 2) {', 'ring == 3) {', 'ring == 5) {', 'ring == 6 && wall']) ok(bs.includes(r), 'нет семьи штриха: ' + r);
-  ok(/ink = pebble\(f1, g1, 2\.5, fr, gr, D\)/.test(bs) && /gouge\(f1, g1, 4\.0, fr, D\)/.test(bs) && /whiteCut\(f1, g1, 6\.0, fr\)/.test(bs) && /ruled\(f1, g1, 4\.0, /.test(bs) && /fifths\(f1, g1, 5\.0\)/.test(bs), 'семья кольца не своим штрихом');
-  ok(/return vec4\(ink > 0\.5 \? 1\.0 - pt : pt, 0\.0, 0\.0, 1\.0\);\n\}/.test(bs), 'штрих уходит в оттиск не ночью и костью (тон 0 / 1, краска растра)');
-});
-
 // ── штрих построек: части шейдера SOLID_FS в JS — дословно, переводом текста (числа те же, точность — двойная) ──
+const INK = await import('../proto3d/inktone.js');           // доля кости носителя кадра — таблицы (пишет inktone-make.mjs)
+const INKM = await import('../proto3d/inktone-make.mjs');    // те же таблицы по тексту оттиска — для сверки
 const BST = (() => {
   const rd = read('../proto3d/render.js'), solid = rd.slice(rd.indexOf('const SOLID_FS'), rd.indexOf('const SOLID_DEPTH_FS'));
-  let h = solid.slice(solid.indexOf('const float HW0'), solid.indexOf('// o0 — точка растром'));
+  const h = solid.slice(solid.indexOf('const float HW0'), solid.indexOf('// доля кости носителя кадра при тоне v'));
   const js = t => t.replace(/\/\/[^\n]*/g, '')
     .replace(/\bconst float (\w+)/g, 'const $1')
     .replace(/\bvoid rows\(float f, float g, float ht, out float w, out float k, out float m, out float n, out float e, out float o\) \{([\s\S]*?)\n\}/, 'function rows(f, g, ht) { let w, k, m, n, e, o;$1\n  return [w, k, m, n, e, o];\n}')
@@ -2473,43 +2452,165 @@ const BST = (() => {
     .replace(/\b(?:float|bool|int|vec2) (?=\w+\s*[=,;])/g, 'let ');
   const lib = 'const fract = x => x - Math.floor(x), floor = Math.floor, ceil = Math.ceil, abs = Math.abs, sin = Math.sin, max = Math.max, min = Math.min, log2 = Math.log2;\n'
     + 'const exp2 = x => 2 ** x, mod = (x, y) => x - y * Math.floor(x / y), mix = (a, b, t) => a + (b - a) * t, vec2 = (a, b) => [a, b], dot = (a, b) => a[0] * b[0] + a[1] * b[1];\n'
-    + 'const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };\n';
-  const names = ['stepOf', 'swell', 'rule', 'rows', 'pebble', 'gouge', 'whiteCut', 'fifth', 'ruled', 'fifths'];
-  const F = new Function(lib + js(h) + `\nreturn { DEEP, ${names.join(', ')} };`)();
-  // семья кольца 5 — ветка bstroke как есть (сухое перо днём не рвёт: penKeepW = 1)
+    + 'const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, clamp = (x, a, b) => Math.min(Math.max(x, a), b);\n'
+    + 'const penKeepW = () => 1;\n';                                // сухое перо днём не рвёт
+  const names = ['stepOf', 'rows', 'htOf', 'lineD', 'pebble', 'gouge', 'whiteCut', 'fifth', 'ruled', 'fifths', 'famInk'];
+  const F = new Function(lib + js(h) + `\nreturn { HW0, DEEP7, SPLIT, DARK, PEB, HT4, ${names.join(', ')} };`)();
   const bs = solid.slice(solid.indexOf('vec4 bstroke('), solid.indexOf('void main()'));
-  const r5 = bs.slice(bs.indexOf('} else if (ring == 5) {') + 23, bs.indexOf('\n  } else {', bs.indexOf('} else if (ring == 5) {')));
-  F.ring5 = new Function(...Object.keys(F), 'penKeepW', 'f1', 'g1', 'fr', 'gr', 'D', `const max = Math.max, min = Math.min; let ink = 0, pt = 1;\n${js(r5)}\nreturn ink > 0.5 ? 1 - pt : pt;`).bind(null, ...Object.values(F), () => 1);
-  // решение «растр или штрих» — строки bstroke как есть: тёплое, стекло, свет; кольца 7–9 — только глухая тень
+  // решение «растр или штрих» — строки bstroke как есть: тёплое, стекло, свет; кольца 7–9 — только глухая тень; кольцо 1 — выбивка
   const rule = [...bs.matchAll(/\n  if \(([^\n]*?)\) return o0;/g)].map(x => x[1]);
-  F.raster = new Function('code', 'vMat', 'ndl', 'sh', 'uSun', 'ring', 'D', 'DEEP', `const dot = () => ndl; let n, uSunDir;\n${rule.map(c => `if (${c}) return true;`).join('\n')}\nreturn false;`);
-  F.rules = rule;
+  F.raster = new Function('code', 'vMat', 'ndl', 'sh', 'uSun', 'ring', 'D', 'DEEP7', 'DARK', `const dot = () => ndl; let n, uSunDir;\n${rule.map(c => `if (${c}) return true;`).join('\n')}\nreturn false;`);
+  F.rules = rule; F.bs = bs; F.solid = solid;
+  // ночь штриха — строками bstroke как есть: доля кости носителя при тоне точки (o0.r — то, что печатает растр), туман
+  // оттиска, D = 1 − P. lm — краска точки (sLum из main), l — свет, z — даль; inkOf — таблица носителя (тем счётом, что
+  // inkOf в шейдере)
+  const ln = re => { const x = re.exec(bs); if (!x) throw new Error('в bstroke нет строки ' + re); return x[1].replace(/\bfloat /g, 'let ').replace(/gl_FragCoord\.w/g, 'fcw'); };
+  const fogL = ln(/\n  (float fog = [^\n]*;)\n/), pL = ln(/\n  (float lum = sLum, P = [^\n]*;)\n/), dL = ln(/\n  (float D = [^\n]*;)\n/);
+  const cv = /float curve\(float l\) \{ return smoothstep\(([\d.]+), ([\d.]+), l\); \}/.exec(rd);
+  if (!cv) throw new Error('нет кривой оттиска curve');
+  F.curve = x => { const t = Math.min(1, Math.max(0, (x - +cv[1]) / (+cv[2] - +cv[1]))); return t * t * (3 - 2 * t); };
+  F.strokeD = new Function('inkOf', 'lm', 'l', 'z', 'uFogD', 'uFogLum', 'curve', 'mix', 'clamp', 'max', 'exp',
+    `const fresh = true, fcw = 1 / z, sLum = lm, o0 = { r: curve(lm * l) };\n${fogL}\n${pL}\n${dL}\nreturn D;`);
   return F;
 })();
-// узор на стене в лоб: точки — в клетке экрана со стороной g0 (вразброс внутри клетки, чтобы ровная сетка не пульсировала
-// с линиями), лежат в мире: f — высота, a — вдоль стены (вкось — клетка вдоль стены длиннее в ga / g раз)
+// таблица носителя тем счётом, что inkOf в шейдере: 33 значения, между — по прямой
+const inkOfT = T => v => { const x = Math.min(Math.max(v, 0), 1) * INK.INK_N, i = Math.min(Math.floor(x), INK.INK_N - 1); return T[i] + (T[i + 1] - T[i]) * (x - i); };
+const strokeD = (T, lm, l = 1, z = 1, fogD = 1e9, fogLum = 0) => BST.strokeD(inkOfT(T), lm, l, z, fogD, fogLum, BST.curve, (a, b, t) => a + (b - a) * t, (x, a, b) => Math.min(Math.max(x, a), b), Math.max, Math.exp);
+const dayTable = name => { const t = INK.INK_TONE[name]; return Array.isArray(t[0]) ? t[0] : t; };
+// стена в лоб (и вкось — ga = r·g): точки — в клетке экрана со стороной g (вразброс внутри клетки), лежат в мире: f — высота,
+// a — вдоль стены; K участков на разных высотах — чтобы рядов хватило (у штриха жребий — по рядам)
 const jit = (i, j, s) => { const v = Math.sin(i * 12.9898 + j * 78.233 + s) * 43758.5453; return v - Math.floor(v); };
 const wallOf = (fn, g, g0, ga, N = 160, x0 = 37.123, y0 = 11.071) => { const out = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) out[j * N + i] = fn(y0 + (j + jit(i, j, 1.7)) * g0, g, x0 + (i + jit(i, j, 5.3)) * g0 * ga / g, ga) > 0.5 ? 1 : 0; return out; };
 const diffShare = (A, B) => { let c = 0; for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) c++; return c / A.length; };
+const wallTone = (fn, g, r = 1, N = 40, K = 12) => { let s = 0; for (let q = 0; q < K; q++) { const f0 = 3.17 + q * 41.3, a0 = 5.31 + q * 97.7;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) s += fn(f0 + (j + jit(i, j, 1.7 + q)) * g, g, a0 + (i + jit(i, j, 5.3 + q)) * g * r, g * r); } return s / (N * N * K); };
+// семья кольца на стене: кость точки (1 — кость, 0 — ночь), как в bstroke: линия обратным тоном к бумаге
+const boneOf = (ring, D, lum, low = 0, paper = true) => (f, g, a, ga) => { const r = BST.famInk(ring, D, lum, paper, f, g, a, ga, (a + f) * 0.7071, g, a, ga, (a - f) * 0.7071, g, low); return r[0] > 0.5 ? 1 - r[1] : r[1]; };
 
-test('штрих построек на ходу: швы камешков (2), рваность и белые резы ножа (3), линейка (5) на смене шага не прыгают — переходят так же плавно, как сами линии', () => {
-  const HW0 = 0.3, D = 0.62;
-  // семьи как в bstroke: (f, g, a, ga) → чернила; ht — шаг семьи
+test('штрих на постройках из плана (вопрос 2, слово автора 20.12) — по умолчанию, у каждого кольца своя семья, на гранях в тени; ?bstroke=0 — растр, как был', () => {
+  const M = KIT.MAT;
+  // материал части — в вершину: камень, кирпич, тёс — лёжа; доска, стойки, кровля — стоймя; на стекле штриха нет
+  eq([M.ASHLAR, M.BRICK, M.CLAPBOARD, M.BOARD, M.TIMBER, M.TILE, M.GLASS].map(AVL.matClass), [0, 0, 0, 1, 1, 1, 2], 'как лежит штрих по материалу:');
+  const log = [['box', [0, 20, 40, 20, M.ASHLAR]], ['box', [4, 24, 10, 16, M.BOARD]], ['wedge', [20, 4, 19, 2, 40, M.TILE]], ['cut', [24, 26, 8, 10, M.GLASS]]];
+  const m = AVL.archVolume(null, 1024, { u0: 100, v0: 200, w: 60, h: 50 }, { X: 0, Y: 0, Z: 0, scale: 2, rot: 0 }, [{ ox: 10, oy: 8, w: 40, h: 40, log }]);
+  ok(m.mat.length === m.pos.length / 3 && [...m.mat].every(v => v === 0 || v === 1 || v === 2), 'класс штриха — не у каждой вершины');
+  ok([0, 1, 2].every(k => m.mat.includes(k)), 'в объёме нет камня, доски или стекла: ' + [...new Set(m.mat)]);
+  // флаг — из адреса, строками main.js как есть, тем же правилом, что у носителей и флагов печати (qn(…, 1) > 0): без флага
+  // штрих есть, ?bstroke=0 (и меньше нуля) — растр, как был (для сравнения), прочее — штрих
+  const rd = read('../proto3d/render.js'), mn = read('../proto3d/main.js');
+  const qnSrc = (mn.match(/\nconst qn = (\(k, d\) => \{[^\n]*\});/) || [])[1], bsSrc = (mn.match(/\nconst BSTROKE = ([^;\n]+);/) || [])[1];
+  ok(qnSrc && bsSrc, 'в main.js нет чтения флага или флага штриха построек');
+  eq(bsSrc, "qn('bstroke', 1) > 0", 'флаг штриха — не тем правилом, что носители (qn(…, 1) > 0):');
+  ok(/const CARRIERS = qn\('carriers', 1\) > 0;/.test(mn), 'носители читаются другим правилом');
+  const flag = q => new Function('Q', `const qn = ${qnSrc}; return ${bsSrc};`)(new URLSearchParams(q));
+  eq(['', '?bstroke=0', '?bstroke=1', '?bstroke=', '?bstroke=2', '?x=1', '?bstroke=-1'].map(flag), [true, false, true, true, true, true, false], 'штрих построек по адресу (без флага, =0, =1, пусто, =2, чужой флаг, =-1):');
+  ok(/R\.bstroke = BSTROKE;/.test(mn) && /if \(vol\) s\.ring = ring;/.test(mn), 'флаг не доходит до отрисовки или кольцо — не у объёма из плана');
+  ok(/gl\.uniform1f\(ps\.u\.uStroke, R\.bstroke && S\.ring \? S\.ring : 0\);/.test(rd) && /if \(uStroke > 0\.5\) o = bstroke\(o, n, l, sh, code\);/.test(rd), 'штрих построек — мимо флага или кольца');
+  // у каждого кольца своя семья: 1 — растр (тон держит выбивка), в глухой тени чернолак; 2 — камешки; 3 — нож; 4 — резец с
+  // рядом накрест; 5 — линейка, в глухой тени клетка пятых; 6 — игла по материалу (меры — в bstroke); 7–9 — только глухая тень
+  const fam = BST.solid.slice(BST.solid.indexOf('vec2 famInk('), BST.solid.indexOf('vec4 bstroke('));
+  for (const r of ['ring == 2) {', 'ring == 3) {', 'ring == 4) {', 'ring == 5) {', 'if (ring == 5) ink = max(fifths(']) ok(fam.includes(r), 'нет семьи штриха: ' + r);
+  ok(BST.bs.includes('if (ring == 6 && wall) {') && BST.bs.includes('if (ring == 1 && D <= DARK) return o0;') && BST.bs.includes('if (ring >= 7 && D <= DEEP7) return o0;'), 'кольцо 1, 6 или 7–9 — без своей ветки');
+  ok(/ink = pebble\(f1, g1, PEB, fr, gr, D\)/.test(fam) && /gouge\(f1, g1, 4\.0, fr, gr, D\)/.test(fam) && /whiteCut\(f1, g1, 6\.0, fr, P\)/.test(fam) && /ruled\(f1, g1, 4\.0, /.test(fam) && /fifths\(f1, g1, 5\.0, P, low\)/.test(fam), 'семья кольца не своим штрихом');
+  ok(/lineD\(f1, g1, HT4, min\(D, DEEP7\), a1, ga1, [\d.]+\)/.test(fam) && /lineD\(f2, g2, HT4, max\(0\.0, \(D - DEEP7\) \/ \(1\.0 - DEEP7\)\), a2, ga2, [\d.]+\)/.test(fam), 'кольцо 4: второй ряд накрест — не с глухой тени');
+  ok(/vec2 fm = famInk\(ring, D, lum, paper, f1, g1, fr, gr, f2, g2, a1, ga1, a2, ga2, uLow\);/.test(BST.bs), 'семья кольца — не по ключу кадра');
+  ok(/return vec4\(ink > 0\.5 \? 1\.0 - pt : pt, 0\.0, 0\.0, 1\.0\);\n\}/.test(BST.bs), 'штрих уходит в оттиск не ночью и костью (тон 0 / 1, краска растра)');
+  // шапка штриха — о том, что вышло: тон — доля кости носителя кадра
+  const head = BST.solid.slice(BST.solid.indexOf('// ── штрих на постройке из плана'), BST.solid.indexOf('const float HW0'));
+  ok(/доля кости P\(v\) носителя кадра/.test(head) && /D = 1 − P\(v\)/.test(head) && !/штрих его держит/.test(head), 'шапка штриха — о прежнем (тон краски, а не печать носителя)');
+});
+
+test('тон штриха — доля кости носителя кадра: таблицы P(v) пересчитаны из текста оттиска; кадр отдаёт их шейдеру построек, штрих берёт той же строкой шва', () => {
+  // таблицы — те же пороги, что в оттиске (перевод POST_FS): записанные сходятся с пересчётом
+  const T = INKM.inkTables(read('../proto3d/render.js'));
+  eq(Object.keys(INK.INK_TONE).sort(), Object.keys(SM.MEDIA).sort(), 'таблицы — не у всех носителей:');
+  for (const [name, t] of Object.entries(T)) {
+    const rows = Array.isArray(t[0]) ? t : [t], have = Array.isArray(INK.INK_TONE[name][0]) ? INK.INK_TONE[name] : [INK.INK_TONE[name]];
+    eq(have.length, rows.length, 'узлов ключа у ' + name + ':');
+    rows.forEach((r, j) => r.forEach((v, i) => { if (Math.abs(v - have[j][i]) > 1e-4) throw new Error(`таблица тона носителя ${name}${rows.length > 1 ? ' (узел ' + j + ')' : ''} разошлась с оттиском при v = ${i}/${INK.INK_N}: записано ${have[j][i]}, по оттиску ${v.toFixed(5)} — перезапишите: node proto3d/inktone-make.mjs`); }));
+  }
+  // проверка на резце (fine): ⅔ точек — пороги в [0,2333; 0,5333], ⅓ — в [0,7; 1]
+  const cl = x => Math.min(1, Math.max(0, x));
+  INK.INK_TONE.fine.forEach((p, i) => near(p, 2 / 3 * cl((i / 32 - 0.7 / 3) / 0.3) + 1 / 3 * cl((i / 32 - 0.7) / 0.3), 0.003, 'резец при v = ' + i + '/32:'));
+  INK.INK_TONE.engraving.forEach((p, i) => near(p, i / 32, 1e-9, 'гравюра при v = ' + i + '/32:'));
+  for (const n of ['stipple', 'tessera']) INK.INK_TONE[n].forEach((p, i) => near(p, i / 32, 0.02, n + ' (тон честный) при v = ' + i + '/32:'));
+  INK.INK_TONE.woodcut[INK.KNIFE_LOW.length - 1].forEach((p, i) => near(p, i / 32, 0.02, 'нож ночью (тон честный) при v = ' + i + '/32:'));
+  ok(dayTable('woodcut')[8] < 0.03 && dayTable('woodcut')[30] > 0.98, 'нож днём — не к чёрному');
+  // носитель по числам оттиска (они из Float32Array): каждое кольцо — своя таблица; ?carriers=0 — кольца 1–3 гравюрой
+  eq([...Array(12).keys()].map(r => INK.inkName(new Float32Array(SM.mediumOf(r)), 0, new Float32Array(SM.patternOf(r)), 0)), [...Array(12).keys()].map(SM.mediumName), 'носитель по числам кадра:');
+  eq([1, 2, 3].map(r => INK.inkName(new Float32Array(SM.mediumOf(r)), 0, new Float32Array(SM.patternOf(r, false)), 0)), ['engraving', 'engraving', 'engraving'], 'кольца 1–3 с ?carriers=0:');
+  // в шейдер — девятью vec4 на носитель; нож — смесь узлов по низкому ключу кадра
+  const out = new Float32Array(2 * INK.INK_STRIDE), med = new Float32Array([...SM.mediumOf(5), ...SM.mediumOf(3)]), pat = new Float32Array([...SM.patternOf(5), ...SM.patternOf(3)]);
+  INK.inkTone(med, 0, pat, 0, 0.125, out, 0); INK.inkTone(med, 8, pat, 4, 0.125, out, INK.INK_STRIDE);
+  for (let i = 0; i < INK.INK_STRIDE; i++) near(out[i], INK.INK_TONE.fine[Math.min(i, 32)], 1e-6, 'новый носитель в буфере ' + i + ':');
+  for (let i = 0; i <= 32; i++) near(out[INK.INK_STRIDE + i], (INK.INK_TONE.woodcut[0][i] + INK.INK_TONE.woodcut[1][i]) / 2, 1e-6, 'нож при ключе 0,125 — середина узлов 0 и 0,25:');
+  // кадр отдаёт таблицы нового и прежнего носителя, строку шва и ключ; шейдер построек берёт их как оттиск
+  const mn = read('../proto3d/main.js'), rd = read('../proto3d/render.js');
+  ok(/import \{ inkTone, INK_STRIDE \} from '\.\/inktone\.js';/.test(mn) && /\{ const low = lowKey\(sky\); inkTone\(medBuf, 0, patBuf, 0, low, inkBuf, 0\); inkTone\(medBuf, 8, patBuf, 4, low, inkBuf, INK_STRIDE\); \}/.test(mn)
+    && /\n    ink: inkBuf, /.test(mn), 'кадр не отдаёт таблицы носителя штриху построек');
+  ok(mn.indexOf('inkTone(medBuf, 0, patBuf, 0') > mn.indexOf('else setMed(medNow,'), 'таблицы берутся до того, как кадр выбрал носитель');
+  ok(/uniform vec4 uInk\[18\];/.test(rd) && /uniform float uMedLine, uResY;/.test(BST.solid) && /uniform float uLow;/.test(BST.solid) && /uniform float uFogD, uFogLum;/.test(BST.solid)
+    && /gl\.uniform4fv\(ps\.u\.uInk, F\.ink \|\| INK0\); gl\.uniform1f\(ps\.u\.uMedLine, F\.medLine \?\? 1\); gl\.uniform1f\(ps\.u\.uResY, R\.h\); gl\.uniform1f\(ps\.u\.uLow, lowKey\(F\)\); gl\.uniform1f\(ps\.u\.uFogD, F\.fogD \?\? 1e9\); gl\.uniform1f\(ps\.u\.uFogLum, F\.fogLum \?\? 0\);/.test(rd),
+    'шейдер построек не получает таблицы, строку шва, ключ или туман');
+  // строка шва — та же, что в оттиске: выше — новый носитель; таблица — тем счётом, что в inkTone (шаг INK_STRIDE)
+  const post = rd.slice(rd.indexOf('const POST_FS'), rd.indexOf('function compile('));
+  ok(/bool fresh = \(1\.0 - gl_FragCoord\.y \/ uRes\.y\) < uMedLine;/.test(post) && /bool fresh = \(1\.0 - gl_FragCoord\.y \/ uResY\) < uMedLine;/.test(BST.bs), 'строка шва у штриха — не та, что у оттиска');
+  ok(new RegExp(`float x = clamp\\(v, 0\\.0, 1\\.0\\) \\* ${INK.INK_N}\\.0;\\n  int i = min\\(int\\(x\\), ${INK.INK_N - 1}\\), j = i \\+ \\(fresh \\? 0 : ${INK.INK_STRIDE}\\);\\n  return mix\\(uInk\\[j / 4\\]\\[j % 4\\], uInk\\[\\(j \\+ 1\\) / 4\\]\\[\\(j \\+ 1\\) % 4\\], x - float\\(i\\)\\);`).test(BST.solid), 'таблица носителя читается не тем счётом, что пишет inkTone');
+  // тон штриха — той же выборки листа, что печатает растр: o0.r = curve(краска × свет) точки, краска — та же (sLum ставит main
+  // прямо перед штрихом); своих выборок листа у штриха нет (средние по соседям на ходу мигали чаще самой точки)
+  const smain = BST.solid.slice(BST.solid.lastIndexOf('void main() {'));
+  ok(/\n  o = vec4\(curve\(lum \* l\), code, 0\.0, code > 0\.5 \? 0\.0 : 1\.0\);\n  sLum = lum;\n  if \(uStroke > 0\.5\) o = bstroke\(o, n, l, sh, code\);/.test(smain)
+    && /\n  float lum = sLum, P = clamp\(\(inkOf\(mix\(o0\.r, uFogLum, fog\), fresh\) - P0\) \/ max\(P1 - P0, 1e-3\), 0\.0, 1\.0\);/.test(BST.bs)
+    && !/texture(Grad|Lod)?\(uAtlas/.test(BST.bs), 'тон штриха — не та выборка листа, что у растра');
+  // D штриха — из таблицы носителя (строками bstroke): на резце тень темнее 0,2333 — чистая ночь, как у растра (D = 1),
+  // середина шкалы — по таблице, а не 1 − v; туман тянет к своему тону и растр, и штрих
+  const fine = INK.INK_TONE.fine, P = inkOfT(fine);
+  for (const lm of [0.2, 0.3, 0.4, 0.5, 0.6, 0.75, 0.9]) near(strokeD(fine, lm), 1 - P(BST.curve(lm)), 1e-9, 'D штриха резца при краске ' + lm + ':');
+  near(strokeD(fine, 0.3), 1, 1e-9, 'резец, тень темнее 0,2333 — не чистая ночь:');
+  { const z = 1200, fogD = 3000, fl = 0.03, fog = 1 - Math.exp(-z / fogD), v = BST.curve(0.55), p0 = P(fl * fog), p1 = P(1 - fog + fl * fog);
+    near(strokeD(fine, 0.55, 1, z, fogD, fl), 1 - (P(v * (1 - fog) + fl * fog) - p0) / (p1 - p0), 1e-9, 'D штриха в тумане:'); }
+});
+
+test('штрих построек держит тон носителя: семья каждого кольца печатает долю кости P(v) своего носителя — в пределах 0,04 на любом шаге', () => {
+  const rows = [];
+  for (let ring = 1; ring <= 9; ring++) {
+    const T = dayTable(SM.mediumName(ring)), P = inkOfT(T);
+    let worst = 0, at = '';
+    for (const lm of [0.12, 0.2, 0.3, 0.4, 0.5, 0.6, 0.75, 0.95]) {
+      const v = BST.curve(lm), D = strokeD(T, lm), want = P(v);
+      if (BST.raster(0, 0, -0.3, 1, 0.75, ring, D, BST.DEEP7, BST.DARK)) continue;   // растр — его и печать
+      for (const g of [0.07, 0.15, 0.3]) {
+        const d = wallTone(boneOf(ring, D, lm, 0, lm >= 0.28), g, ring % 2 ? 1 : 2) - want;
+        if (Math.abs(d) > Math.abs(worst)) { worst = d; at = `v ${v.toFixed(2)}, шаг ${g}`; }
+      }
+    }
+    rows.push(`${ring}: ${worst >= 0 ? '+' : ''}${worst.toFixed(3)}${at ? ' (' + at + ')' : ''}`);
+    ok(Math.abs(worst) <= 0.04, `кольцо ${ring}: штрих ушёл от печати носителя (${SM.mediumName(ring)}) на ${worst.toFixed(3)} при ${at}`);
+  }
+  console.log('    худшее отклонение от доли кости носителя: ' + rows.join('; '));
+});
+
+test('штрих построек на ходу: швы камешков (2), рваность и белые резы ножа (3), резец (4), линейка (5) на смене шага не прыгают — переходят так же плавно, как сами линии', () => {
+  const HW0 = BST.HW0, D = 0.62, P = 1 - D;
+  // семьи как в famInk: (f, g, a, ga) → чернила; ht — шаг-основа семьи при этом тоне (у камешков, ножа и общих семей он растёт с тоном)
   const fam = {
-    'камешки (2)': [2.5, (f, g, a, ga) => BST.pebble(f, g, 2.5, a, ga, D)],
-    'резы ножа (3)': [4, (f, g, a) => BST.gouge(f, g, 4, a, D)],
-    'белый рез (3)': [6, (f, g, a) => BST.whiteCut(f, g, 6, a)],
+    'камешки (2)': [BST.htOf(BST.PEB, D, 1.2), (f, g, a, ga) => BST.pebble(f, g, BST.PEB, a, ga, D)],
+    'резы ножа (3)': [BST.htOf(4, D, 2), (f, g, a, ga) => BST.gouge(f, g, 4, a, ga, D)],
+    'белый рез (3)': [6, (f, g, a) => BST.whiteCut(f, g, 6, a, 0.08)],
+    'резец (4)': [BST.htOf(BST.HT4, D, 1), (f, g, a, ga) => BST.lineD(f, g, BST.HT4, D, a, ga, 1.3)],
     'линейка (5)': [4, (f, g) => BST.ruled(f, g, 4, D)],
-    'пятые линии (5)': [5, (f, g) => BST.fifths(f, g, 5)],
-    'общий штрих': [2.5, (f, g) => BST.swell(f, g, 2.5, D)],
+    'пятые линии ночью (5)': [5, (f, g) => BST.fifths(f, g, 5, 0.03, 1)],
+    'пятые линии днём (5)': [5, (f, g) => BST.fifths(f, g, 5, 0.03, 0)],
+    'общий штрих': [BST.htOf(2.5, D, 1), (f, g, a, ga) => BST.lineD(f, g, 2.5, D, a, ga, 1.3)],
+    'общий, светлый край': [BST.htOf(2.5, 0.12, 1), (f, g, a, ga) => BST.lineD(f, g, 2.5, 0.12, a, ga, 1.3)],
+    'общий, тёмный край': [BST.htOf(2.5, 0.9, 1), (f, g, a, ga) => BST.lineD(f, g, 2.5, 0.9, a, ga, 1.3)],
+    'глухая тень, кость': [BST.htOf(10, 0.05, 1), (f, g, a, ga) => BST.lineD(f, g, 10, 0.05, a, ga, 9.1)],
   };
   const rep = [];
   // в лоб и сильно вкось (вдоль стены точка экрана впятеро длиннее: камешек в 2–4 точки — швы видны через один, по месту в мире)
   for (const [nm, [ht, fn]] of Object.entries(fam)) for (const obl of [1, 5]) {
     const gb = HW0 * 8 / ht;                                                   // граница шага: g · ht / HW0 = 8
-    // на самой смене шага (g на десятитысячную по обе стороны) узор в мире тот же
-    const jump = diffShare(wallOf((f, g, a, ga) => fn(f, g, a, ga), gb * 1.0001, gb, gb * 1.0001 * obl), wallOf((f, g, a, ga) => fn(f, g, a, ga), gb * 0.9999, gb, gb * 0.9999 * obl));
-    // и через всю октаву ход ровный: от шага к шагу (g — на 1,2 %) меняется малая доля точек, без единого скачка
+    const jump = diffShare(wallOf(fn, gb * 1.0001, gb, gb * 1.0001 * obl), wallOf(fn, gb * 0.9999, gb, gb * 0.9999 * obl));
     let worst = 0;
     for (let i = 0; i < 64; i++) {
       const g1 = gb * 2 ** (i / 60 - 0.05), g2 = gb * 2 ** ((i + 1) / 60 - 0.05);
@@ -2522,52 +2623,128 @@ test('штрих построек на ходу: швы камешков (2), р
   console.log('    ' + rep.join('\n    '));
 });
 
-test('штрих построек держит тон растра: линейка кольца 5 (каждая пятая темнее, клетка в глухой тени) и камешки кольца 2 — в пределах 0,06 при любом шаге', () => {
-  const rows = [];
-  for (const D of [0.1, 0.25, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.94, 0.97, 0.995]) {
-    let worst5 = 0, worst2 = 0;
-    for (const g of [0.06, 0.075, 0.0899, 0.0901, 0.11, 0.15, 0.1799, 0.1801, 0.25, 0.4]) {
-      let t5 = 0, t2 = 0, n = 0;
-      for (let j = 0; j < 120; j++) for (let i = 0; i < 120; i++) {
-        const f = 3.17 + j * g * 1.0137, a = 5.31 + i * g * 0.9871;
-        t5 += BST.ring5(f, g, a, g, D); t2 += 1 - BST.pebble(f, g, 2.5, a, g, D); n++;
-      }
-      t5 /= n; t2 /= n;
-      // растр печатает 1 − D; в самой тёмной тени (D > 0,94) — почти ночь: клетке пятых линий там разрешено не светлее 0,06 сверх растра
-      const want = 1 - D;
-      worst5 = Math.max(worst5, Math.abs(t5 - want)); worst2 = Math.max(worst2, Math.abs(t2 - want));
+test('штрих построек: линия не уже точки и просвет не уже точки — на светлом конце тон держит густота (реже ряды), на тёмном просвет остаётся точкой; второй ряд входит густотой', () => {
+  // столбец через ряды с шагом в шестнадцатую точки: прогоны линии и просвета (кроме крайних) не короче точки. Новый ряд, только
+  // вошедший густотой, оставляет у себя просвет не уже полуточки (переход — доли октавы); у ножа и камешков рваность и швы — тоже
+  const fams = { 'общий': (f, g, a, D) => BST.lineD(f, g, 2.5, D, a, g, 1.3), 'резец (4)': (f, g, a, D) => BST.lineD(f, g, BST.HT4, D, a, g, 1.3),
+    'камешки (2)': (f, g, a, D) => BST.pebble(f, g, BST.PEB, a, g, D), 'нож (3)': (f, g, a, D) => BST.gouge(f, g, 4, a, g, D) };
+  const runsOf = (fn, g, a, D) => { const r = []; let cur = -1, len = 0; for (let t = 0; t < 3200; t++) { const v = fn(7.31 + t * g / 16, g, a, D) > 0.5 ? 1 : 0; if (v === cur) len++; else { if (cur >= 0) r.push([cur, len / 16]); cur = v; len = 1; } } return r.slice(1); };
+  const rep = [];
+  for (const [nm, fn] of Object.entries(fams)) {
+    let minInk = 9, minGap = 9;
+    for (const D of [0.03, 0.08, 0.2, 0.5, 0.7, 0.85, 0.93, 0.97]) for (const g of [0.06, 0.075, 0.09, 0.11, 0.15, 0.2, 0.3]) for (const a of [3.1, 17.7, 41.3]) {
+      for (const [c, len] of runsOf(fn, g, a, D)) { if (c) minInk = Math.min(minInk, len); else minGap = Math.min(minGap, len); }
     }
-    rows.push(`D ${D}: 5 — ${worst5.toFixed(3)}, 2 — ${worst2.toFixed(3)}`);
-    ok(worst5 <= 0.06, `кольцо 5 при D = ${D}: тон штриха ушёл от растра на ${worst5.toFixed(3)}`);
-    ok(worst2 <= 0.06, `кольцо 2 при D = ${D}: тон штриха ушёл от растра на ${worst2.toFixed(3)}`);
+    rep.push(`${nm}: линия ≥ ${minInk.toFixed(3)}, просвет ≥ ${minGap.toFixed(3)} точки`);
+    ok(minInk >= 1 - 1 / 16, `${nm}: линия тоньше точки — ${minInk.toFixed(3)}`);
+    ok(minGap >= 0.5 - 1 / 16, `${nm}: просвет уже полуточки — ${minGap.toFixed(3)}`);
   }
-  console.log('    худшее отклонение тона по шагам: ' + rows.join('; '));
+  // шаг семьи растёт к свету до 1 / D и к тени до q / (1 − D): у семей на концах шага линия и просвет не уже точки
+  for (const D of [0.02, 0.1, 0.5, 0.8, 0.95, 0.98]) { const hs = BST.htOf(2.5, D, 1); ok(D * hs >= 0.999 || hs >= 64, 'шаг не держит линию в точку при D ' + D); ok((1 - D) * hs >= 0.999 || hs >= 64, 'шаг не держит просвет в точку при D ' + D); }
+  console.log('    ' + rep.join('; '));
 });
 
-test('кольца 7–9 — мягко (слово автора 20.12): штрих только в глухой тени — темнее середины тона, где у форм встаёт косой ряд; тёплое и стекло не штрихуются никогда', () => {
+test('кольцо 3 — нож (T3): сдвиг к чёрному — в доле кости ножа днём, ветка его не повторяет; рез держит тон и рваный к свету, ровнее к тени; тёмный материал — белый рез костью носителя', () => {
+  const fam = BST.solid.slice(BST.solid.indexOf('vec2 famInk('), BST.solid.indexOf('vec4 bstroke('));
+  const r3 = fam.slice(fam.indexOf('} else if (ring == 3) {'), fam.indexOf('} else if (D > DARK) {'));
+  ok(r3.length > 50 && !/D [<>]=? 0\.\d/.test(r3), 'ветка ножа снова сдвигает порог сама (числа по D)');
+  ok(/if \(!paper\) \{ pt = 0\.0; ink = whiteCut\(f1, g1, 6\.0, fr, P\)/.test(r3) && /else ink = gouge\(f1, g1, 4\.0, fr, gr, D\)/.test(r3), 'ветка ножа не та: тёмный материал — белый рез, светлый — резы');
+  // светлая краска — та же граница, что у форм (MODEL_FS)
   const rd = read('../proto3d/render.js'), model = rd.slice(rd.indexOf('const MODEL_FS'), rd.indexOf('const MODEL_DEPTH_FS'));
-  // глухая тень — тот же порог, с которого у форм встаёт второй, косой ряд (MODEL_FS strokes(f2, (D − порог) · 1.7))
+  eq(+((BST.bs.match(/paper = lum >= ([\d.]+);/) || [])[1]), +((model.match(/bool paper = vAtt\.x >= ([\d.]+) \|\| red;/) || [])[1]), 'светлая краска у построек и у форм — с разных порогов:');
+  // днём нож печатает тень темнее 0,3 чёрной массой, свет выше 0,92 — белым полем: через таблицу это D ≈ 1 и D ≈ 0
+  const knife = dayTable('woodcut');
+  ok(strokeD(knife, 0.25) > 0.97 && strokeD(knife, 1.0) < 0.05, 'нож днём: тень не чёрной массой или свет не белым полем');
+  // светлая краска: D = 0 — белое поле без единого реза; D = 1 — ночь; между — тон 1 − D на каждом шаге (в пределах 0,04)
+  for (const g of [0.06, 0.1, 0.2]) { eq(wallTone(boneOf(3, 0, 0.6), g), 1, 'белое поле при шаге ' + g + ':'); eq(wallTone(boneOf(3, 1, 0.6), g), 0, 'чёрная масса при шаге ' + g + ':'); }
+  let worst = 0;
+  for (const D of [0.1, 0.3, 0.5, 0.7, 0.85, 0.95]) for (const g of [0.06, 0.09, 0.15, 0.25]) worst = Math.max(worst, Math.abs(wallTone(boneOf(3, D, 0.6), g, 2) - (1 - D)));
+  ok(worst <= 0.04, 'резы ножа не держат тон: ' + worst.toFixed(3));
+  // рваность: к свету кусок реза шире или уже соседа (до ±40 %), к тени ровнее (рваный кусок оставляет хотя бы полпросвета)
+  const widths = D => {                                         // ширина старого ряда на 40 кусках (сразу после смены шага: новых рядов нет)
+    const hs = BST.htOf(4, D, 2), g = BST.HW0 * 4 / (hs * 1.001), w = BST.stepOf(g, hs), out = [];
+    for (let p = 0; p < 40; p++) { const a = (p + 0.5) * 8 * w; let n = 0; for (let t = 0; t < 800; t++) n += BST.gouge(40 * 2 * w + (t / 800 - 0.5) * 2 * w, g, 4, a, g, D); out.push(n); }
+    const mean = out.reduce((x, y) => x + y) / out.length; return Math.sqrt(out.reduce((x, y) => x + (y - mean) ** 2, 0) / out.length) / mean; };
+  const rag3 = widths(0.3), rag9 = widths(0.92);
+  ok(rag3 > 0.15 && rag9 < rag3 / 3, `рваность ножа: к свету ${rag3.toFixed(3)}, к тени ${rag9.toFixed(3)}`);
+  // тёмный материал: кость белых резов — тон носителя (P = 1 − D), нет кости у носителя — чистая ночь
+  for (const P of [0, 0.03, 0.1, 0.25]) for (const g of [0.06, 0.12]) near(wallTone(boneOf(3, 1 - P, 0.1, 0, false), g), P, 0.03, `тёмный материал при P ${P}, шаге ${g}:`);
+});
+
+test('кольца 7–9 — мягко (слово автора 20.12): штрих только в глухой тени (свой порог, 0,85), полутон — точкой носителя; общий штрих делит тон пополам своим числом; кольцо 1 — растр до глухой тени; тёплое и стекло не штрихуются никогда', () => {
+  const rd = read('../proto3d/render.js'), model = rd.slice(rd.indexOf('const MODEL_FS'), rd.indexOf('const MODEL_DEPTH_FS'));
+  // глухая тень колец 7–9 — как прежние глухие пороги колец 3 и 5 (0,8 и 0,85); деление общей семьи пополам — с того тона,
+  // где у форм встаёт косой ряд (MODEL_FS strokes(f2, (D − 0,5) · 1,7)); глухая тень прочих семей — как у форм (D > 0,94)
+  eq(BST.DEEP7, 0.85, 'глухая тень колец 7–9:');
   const cross = +((model.match(/strokes\(f2, \(D - ([\d.]+)\) \* 1\.7\)/) || [])[1]);
   ok(cross > 0, 'у форм нет косого ряда от порога тона');
-  eq(BST.DEEP, cross, 'глухая тень построек и косой ряд форм — с разных порогов:');
-  ok(BST.rules.length === 2, 'решений «растр» в bstroke не два: ' + BST.rules.length);
-  const R = (o) => BST.raster(o.code ?? 0, o.vMat ?? 0, o.ndl ?? -0.3, o.sh ?? 1, o.uSun ?? 0.75, o.ring, o.D, BST.DEEP);
-  // 7–9: светлее порога — растр (газетная точка, строки кадра, клетка кодека печатают носитель), темнее — штрих
+  eq(BST.SPLIT, cross, 'деление общей семьи пополам и косой ряд форм — с разных порогов:');
+  ok(BST.DEEP7 !== BST.SPLIT, 'глухая тень колец 7–9 приравнена к делению общей семьи');
+  eq(BST.DARK, +((model.match(/if \(D > ([\d.]+) && !red\) \{\n      \/\/ глухая тень/) || [])[1]), 'глухая тень семей построек и форм — с разных порогов:');
+  const fam = BST.solid.slice(BST.solid.indexOf('vec2 famInk('), BST.solid.indexOf('vec4 bstroke('));
+  ok(/lineD\(f1, g1, 2\.5, min\(D, SPLIT\), a1, ga1, [\d.]+\)/.test(fam) && /lineD\(f2, g2, 2\.5, max\(0\.0, \(D - SPLIT\) \/ \(1\.0 - SPLIT\)\), a2, ga2, [\d.]+\)/.test(fam), 'общий штрих делит тон не своим числом');
+  ok(/глухая тень колец 7–9/.test(BST.solid) && /\/\/ глухая тень — ночь, по ней кость линиями/.test(fam), 'в комментариях нет глухой тени там, где она глухая');
+  ok(BST.rules.length === 3, 'решений «растр» в bstroke не три: ' + BST.rules.length);
+  const R = (o) => BST.raster(o.code ?? 0, o.vMat ?? 0, o.ndl ?? -0.3, o.sh ?? 1, o.uSun ?? 0.75, o.ring, o.D, BST.DEEP7, BST.DARK);
+  // 7–9: светлее глухой тени — растр (газетная точка, строки кадра, клетка кодека печатают носитель), темнее — штрих
   for (const ring of [7, 8, 9]) {
-    eq([0.2, 0.5, 0.501, 0.7, 0.95].map(D => R({ ring, D })), [true, true, false, false, false], `кольцо ${ring}, тень светлее и темнее порога:`);
-    eq(R({ ring, D: 0.7, uSun: 0.01 }), false, `кольцо ${ring} ночью, глухая тень:`);
+    eq([0.2, 0.5, 0.7, 0.85, 0.851, 0.95].map(D => R({ ring, D })), [true, true, true, true, false, false], `кольцо ${ring}, тень светлее и темнее глухой:`);
+    eq(R({ ring, D: 0.9, uSun: 0.01 }), false, `кольцо ${ring} ночью, глухая тень:`);
   }
+  // кольцо 1: тон держит выбивка — растр до глухой тени, в ней и ночью — костяные линии чернолака
+  eq([0.2, 0.6, 0.94, 0.941, 0.99].map(D => R({ ring: 1, D })), [true, true, true, false, false], 'кольцо 1, тень светлее и темнее глухой:');
   // прочие кольца — штрих на любой тени
-  for (const ring of [1, 2, 3, 4, 5, 6]) eq([0.1, 0.5, 0.9].map(D => R({ ring, D })), [false, false, false], `кольцо ${ring}, тень:`);
+  for (const ring of [2, 3, 4, 5, 6]) eq([0.1, 0.5, 0.9].map(D => R({ ring, D })), [false, false, false], `кольцо ${ring}, тень:`);
   // тёплое, стекло, свет — растр в любом кольце
   for (const ring of [1, 5, 7, 9]) {
-    eq([R({ ring, D: 0.9, code: 0.6 }), R({ ring, D: 0.9, code: 0.8 }), R({ ring, D: 0.9, code: 1.0 }), R({ ring, D: 0.9, vMat: 2 })], [true, true, true, true], `кольцо ${ring}: свеча, киноварь, киноварь растром, стекло:`);
-    eq(R({ ring, D: 0.9, ndl: 0.3, sh: 0.9 }), true, `кольцо ${ring}: грань на свету:`);
-    eq(R({ ring, D: 0.9, ndl: 0.3, sh: 0.2 }), false, `кольцо ${ring}: грань в чужой тени:`);
+    eq([R({ ring, D: 0.97, code: 0.6 }), R({ ring, D: 0.97, code: 0.8 }), R({ ring, D: 0.97, code: 1.0 }), R({ ring, D: 0.97, vMat: 2 })], [true, true, true, true], `кольцо ${ring}: свеча, киноварь, киноварь растром, стекло:`);
+    eq(R({ ring, D: 0.97, ndl: 0.3, sh: 0.9 }), true, `кольцо ${ring}: грань на свету:`);
+    eq(R({ ring, D: 0.97, ndl: 0.3, sh: 0.2 }), false, `кольцо ${ring}: грань в чужой тени:`);
   }
-  // общий штрих делит тон на две семьи на том же пороге
-  const bs = rd.slice(rd.indexOf('vec4 bstroke('), rd.indexOf('void main()', rd.indexOf('vec4 bstroke(')));
-  ok(/swell\(f1, g1, 2\.5, min\(D, DEEP\)\)/.test(bs) && /swell\(f2, g2, 2\.5, max\(0\.0, \(D - DEEP\) \/ \(1\.0 - DEEP\)\)\)/.test(bs), 'второй ряд общего штриха — не с глухой тени');
+  // кольцо 4: до глухой тени — одна семья (второго ряда нет), в глухой тени — второй ряд накрест входит густотой
+  const second = (D, g) => wallTone((f, gg, a) => BST.lineD((a + f) * 0.7071, gg, BST.HT4, Math.max(0, (D - BST.DEEP7) / (1 - BST.DEEP7)), a, gg, 2.7), g);
+  eq([0.5, 0.85].map(D => second(D, 0.1)), [0, 0], 'кольцо 4: второй ряд до глухой тени:');
+  ok(second(0.88, 0.1) > 0.05 && second(0.88, 0.1) < 0.4, 'кольцо 4: второй ряд в глухой тени не входит густотой: ' + second(0.88, 0.1).toFixed(3));
+});
+
+test('глухая тень и ночь: днём штрих держит тон носителя (нет кости у растра — чистая ночь); ночью кольца 7–9 — тоже (затемнение), кольца 1–6 — свой ночной приём; между днём и ночью — плавно по ключу', () => {
+  const bone = (ring, D, lum, low) => wallTone(boneOf(ring, D, lum, low), 0.12, 1, 60, 24);
+  // днём (ключ 0): кость глухой тени — P = 1 − D у колец 1, 4, 5, 6, 7–9; P = 0 — чистая ночь
+  for (const ring of [1, 4, 5, 6, 7, 9]) {
+    eq(bone(ring, 1, 0.8, 0), 0, `кольцо ${ring} днём, у носителя кости нет:`);
+    for (const D of [0.96, 0.98]) near(bone(ring, D, 0.8, 0), 1 - D, 0.012, `кольцо ${ring} днём, глухая тень D ${D}:`);
+  }
+  // ночью (ключ 1): кольца 7–9 держат тон носителя; 1, 4, 6 — редкий светлый штрих по краске (0,12 · краска); 5 — клетка пятых
+  for (const ring of [7, 8, 9]) for (const D of [0.96, 0.99]) near(bone(ring, D, 0.8, 1), 1 - D, 0.012, `кольцо ${ring} ночью, D ${D}:`);
+  for (const ring of [1, 4, 6]) near(bone(ring, 0.99, 0.8, 1), 0.12 * 0.8, 0.025, `кольцо ${ring} ночью — свой приём:`);
+  ok(bone(5, 0.99, 0.8, 1) > 0.02 && bone(5, 1, 0.8, 0) === 0, 'кольцо 5 ночью без клетки пятых или днём с ней');
+  // между днём и ночью — плавно: в сумерки кость посередине
+  for (const ring of [1, 6]) { const d = bone(ring, 0.97, 0.8, 0), n = bone(ring, 0.97, 0.8, 1), m = bone(ring, 0.97, 0.8, 0.5); ok(m > Math.min(d, n) - 0.01 && m < Math.max(d, n) + 0.01 && Math.abs(m - (d + n) / 2) < 0.025, `кольцо ${ring}: в сумерки не посередине (${d.toFixed(3)}, ${m.toFixed(3)}, ${n.toFixed(3)})`); }
+  // ключ — тот же, что у оттиска (lowKey), и доходит до семьи
+  ok(/vec2 fm = famInk\([^)]*, uLow\);/.test(BST.bs) && /mix\(P, 0\.12 \* lum, ring >= 7 \? 0\.0 : low\)/.test(BST.solid), 'ночной приём не по ключу кадра или у колец 7–9');
+});
+
+test('торцы объёма из плана (M1): постоянная по торцу координата листа — в середине точки листа, а не на её границе (увеличение без сглаживания не выбирает каждый кадр заново)', () => {
+  const M = KIT.MAT, AS = 2048;
+  const log = [['box', [0, 20, 40, 20, M.ASHLAR]], ['box', [6, 4, 10, 16, M.BOARD]], ['box', [24, 8, 12, 12, M.BRICK]], ['cut', [16, 26, 8, 10, M.ASHLAR]]];
+  for (const rot of [0, Math.PI / 2]) {
+    const m = AVL.archVolume(null, AS, { u0: 100, v0: 200, w: 60, h: 50 }, { X: 0, Y: 0, Z: 0, scale: 2, rot }, [{ ox: 10, oy: 8, w: 40, h: 40, log }]);
+    let caps = 0, worst = 1;
+    for (let t = 0; t < m.idx.length; t += 3) {
+      const ids = [m.idx[t], m.idx[t + 1], m.idx[t + 2]];
+      if (ids.some(i => Math.abs(m.nrm[i * 3 + (rot ? 0 : 2)]) > 0.5)) continue;   // лицо и спина — краска плана, не торец
+      for (const c of [0, 1]) {
+        const vs = ids.map(i => (m.uv[i * 2 + c] % 2) * AS);
+        if (vs.some(v => Math.abs(v - vs[0]) > 1e-6)) continue;                   // эта координата идёт вдоль торца
+        caps++; const fr = vs[0] - Math.floor(vs[0]); worst = Math.min(worst, fr, 1 - fr);
+      }
+    }
+    ok(caps >= 8, 'торцов с постоянной координатой листа мало: ' + caps);
+    ok(worst >= 0.05, `торец лежит на границе точек листа: отступ ${worst.toFixed(4)} точки (поворот ${rot})`);
+  }
+  // краску торца проверяют по той точке листа, на чью середину она встаёт
+  const av = read('../proto3d/archvol.js');
+  ok(/const mid = x => Math\.floor\(x\) \+ 0\.5;/.test(av) && /A\[1\] = B\[1\] = mid\(/.test(av) && /return \[mid\(cx \+ dx\), mid\(cy \+ dy\)\];/.test(av), 'торец снова на границе точек листа');
 });
 
 test('бездна · ход крипты U1 (канон): ступени к дверце за алтарём, ход назад по времени — ставы, известняк, песчаник (шов у каждого ряда свой); подход к крипте — три ступени и завал; цистерна — полка витком, мимо полки не шагнуть; места, носители, эхо, шёпоты, бездна с песчаника', () => {
@@ -3467,14 +3644,17 @@ test('перо по суткам: сухость — счёт плоской и�
   ok(/float penKeep\(float f, float a, float gf, float ga\) \{ return penKeepW\(f, a, HW0 \* exp2\(max\(0\.0, ceil\(log2\(max\(gf, 1e-6\) \* HT \/ HW0\)\)\)\), ga\); \}/.test(model), 'у форм шаг пропусков — не шаг их линий');
   ok(/float k1 = penKeep\(f1, a1, fwidth\(f1\), fwidth\(a1\)\), k2 = penKeep\(f2, a2, fwidth\(f2\), fwidth\(a2\)\);/.test(model), 'пропуски не по обоим семействам');
   ok(/ink = strokes\(f1, vAtt\.x \* 0\.34\) \* k1;/.test(model) && /ink = D > 0\.94 \? 1\.0 : max\(strokes\(f1, D\) \* k1, strokes\(f2, \(D - 0\.5\) \* 1\.7\) \* k2\);/.test(model) && /ink = strokes\(f1, lum \* 1\.5\) \* k1;/.test(model), 'пропуски не во всех линиях или в заливке');
-  // штрих построек (ревью: два пера в одном кадре): каждая линия swell/rule рвётся клеткой своего семейства — тот же ряд f,
-  // тот же шаг stepOf(g, ht), что у самой линии; заливка бумаги pt — без пропусков
-  const bs = solid.slice(solid.indexOf('vec4 bstroke('), solid.indexOf('void main()'));
-  const LN = '(?:swell|rule|pebble|gouge|whiteCut|ruled|fifths)';   // линии семей колец (render.js: ряды — rows, как у swell и rule)
-  const lines = [...bs.matchAll(new RegExp('\\b' + LN + '\\((\\w+), (\\w+), ([\\d.]+)[^;]*?penKeepW\\((\\w+), (\\w+), stepOf\\((\\w+), ([\\d.]+)\\), (\\w+)\\)', 'g'))];
-  eq([(bs.match(new RegExp('\\b' + LN + '\\(', 'g')) || []).length, (bs.match(/penKeepW\(/g) || []).length, lines.length], [10, 10, 10], 'линий штриха построек, пропусков у них, пар линия — пропуск:');
+  // штрих построек (ревью: два пера в одном кадре): каждая линия рвётся клеткой своего семейства — тот же ряд f, тот же шаг,
+  // что у самой линии; заливка бумаги pt — без пропусков. У семей с шагом по тону (lineD, камешки, нож) шаг знает сама линия —
+  // перо рвёт её изнутри (тот же w, что у её рядов); прочие (белый рез, линейка, пятые) — в famInk, шагом stepOf(g, ht)
+  const bs = solid.slice(solid.indexOf('vec4 bstroke('), solid.indexOf('void main()')), fam = solid.slice(solid.indexOf('vec2 famInk('), solid.indexOf('vec4 bstroke('));
+  const LN = '(?:whiteCut|ruled|fifths)';
+  const lines = [...fam.matchAll(new RegExp('\\b' + LN + '\\((\\w+), (\\w+), ([\\d.]+)[^;]*?penKeepW\\((\\w+), (\\w+), stepOf\\((\\w+), ([\\d.]+)\\), (\\w+)\\)', 'g'))];
+  eq([(fam.match(new RegExp('\\b' + LN + '\\(', 'g')) || []).length, (fam.match(/penKeepW\(/g) || []).length, lines.length], [5, 5, 5], 'линий штриха построек, пропусков у них, пар линия — пропуск:');
   for (const m of lines) ok(m[1] === m[4] && m[2] === m[6] && m[3] === m[7] && m[5] !== m[1], 'пропуск не по своей линии: ' + m[0]);
-  ok(!/pt = [^;]*penKeepW/.test(bs), 'сухое перо рвёт заливку бумаги');
+  for (const fn of ['lineD', 'pebble', 'gouge']) { const i = solid.indexOf('float ' + fn + '('), body = solid.slice(i, solid.indexOf('\n}', i));
+    ok(i > 0 && /rows\(f, g, hs, w, k, m, n, e, o\);/.test(body) && /penKeepW\(f, a, w, ga\)/.test(body), fn + ': перо — не клеткой шага своих рядов'); }
+  ok(!/(?:lineD|pebble|gouge)\([^;]*\) \* penKeepW/.test(fam) && !/pt = [^;]*penKeepW/.test(fam), 'перо рвёт линию дважды или заливку бумаги');
   // пропуск идёт вдоль своей линии: a1, a2 — координаты вдоль семейств f1, f2 (как у форм), а не поперёк
   ok(/fx = \(fa \+ vW\.y\) \* 0\.7071, fy = \(fa - vW\.y\) \* 0\.7071;/.test(solid)
     && /float f2 = wall \? fx : fd2, g2 = wall \? gx : gd2, a1 = fr, ga1 = gr, a2 = wall \? fy : fd1, ga2 = wall \? gy : gd1;/.test(bs)
