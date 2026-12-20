@@ -3730,7 +3730,7 @@ test('перо по суткам: сухость — счёт плоской и�
   ok(/gl\.uniform1f\(pm\.u\.uDry, F\.dry \|\| 0\);/.test(rd) && /gl\.uniform1f\(ps\.u\.uStroke, R\.bstroke && S\.ring \? S\.ring : 0\); gl\.uniform1f\(ps\.u\.uDry, F\.dry \|\| 0\);/.test(rd), 'сухость пера не доходит до штриха форм или построек');
 });
 
-// ── дисциплина тепла (weave/EPOCH_DRAWING_2026-12-19.md, смета п.2 и п.3; проба к вопросу 3) ──
+// ── дисциплина тепла (weave/EPOCH_DRAWING_2026-12-19.md, смета п.2 и п.3) ──
 // рисунок места на холсте стенда — как его кладёт лист рисунков объёма; t — шаг мира (ночью горят окна)
 const EGG = await import('../src/sprites/eggObjects.js');
 const NIGHT_STEP = (() => { for (let q = 0; q < GSKY.DAY_LEN; q += 300) if (GSKY.skyAt(GSKY.phaseAt(q)).name === 'ночь') return q; return 0; })();
@@ -3864,7 +3864,7 @@ test('ночью киноварь массой на постройках и по
 // не гасим.» Плашка с потёками (proto3d/moon.js); ?moon=bone — прежняя костяная, для сравнения; солнце — костью. Светило, как
 // в плоской игре, стоит на целой точке кадра: диск — эллипсом в мере диска от неё; серп, ущерб и потёки — той же мерой ──
 const MOON = await import('../proto3d/moon.js');
-const INK = (await import('../src/render/ink.js')).ink;          // плоская игра как есть: её луна рисуется на растровом холсте стенда
+const FLAT_INK = (await import('../src/render/ink.js')).ink;          // плоская игра как есть: её луна рисуется на растровом холсте стенда
 const { makeCanvas } = await import('../hunt/sheet/raster.mjs');
 const MOON_SRC = POST_SRC.slice(POST_SRC.indexOf('if (uMoonAt.z > 0.0) {'), POST_SRC.indexOf('// край диска горит'));
 const LIT_SRC = POST_SRC.slice(POST_SRC.indexOf('bool moonLit('), POST_SRC.indexOf('float hash(vec2 p)'));
@@ -3886,7 +3886,7 @@ const GAME_MOON = (sh => mNorm([-sh.dx, 1, -ZS * sh.dy]))(GSKY.shadowAt(0.75));
 // потёки, чёрное — ущерб; середина диска — угол точек (mx + off, my): диск занимает столбцы −9…+8 и строки −9…+8 от неё
 const FLAT_MOON = (() => {
   const cv = makeCanvas(640, 360), ctx = cv.getContext('2d');
-  INK.drawMoon(ctx, { x: 0, y: 0 });
+  FLAT_INK.drawMoon(ctx, { x: 0, y: 0 });
   const red = new Set(), dark = new Set();
   for (let y = 0; y < 120; y++) for (let x = 0; x < 640; x++) {
     const i = (y * 640 + x) * 4, a = cv.data[i + 3], r = cv.data[i];
