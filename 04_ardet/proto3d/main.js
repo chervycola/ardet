@@ -95,7 +95,8 @@ let seam = null, lastF = null;
 const medBuf = new Float32Array(16);                    // носитель: новый (0–7), прежний (8–15)
 // луна — киноварной плашкой с потёками, как в плоской игре, на всём диске (слово автора 20.12, вопрос 3 записки о рисовке
 // эпох: «единственный красный», в счёт тёплых пятен кадра не входит, огни на земле не гасим; proto3d/moon.js).
-// ?moon=bone — прежняя костяная, как на эталоне мира (G0_1_v2_dark): для сравнения. Солнце — костью всегда (moonInk ниже)
+// ?moon=bone — прежняя костяная, как на эталоне мира (G0_1_v2_dark): для сравнения. Солнце — костью всегда (moonInk ниже);
+// ущерб плоской игры по левому краю диска — у луны любой краски, у солнца нет (moonCut ниже)
 const MOON_INK = Q.get('moon') === 'bone' ? 0.4 : 0.8;
 // кольца 1–3 печатаются своими носителями (выбивка, тессера, нож) — веткой узора (номер и параметры, seam.js); слово автора
 // 20.12, вопрос 1 записки о рисовке эпох. ?carriers=0 — прежняя общая гравюра колец 1–3 (кадры «было — стало»)
@@ -2089,7 +2090,7 @@ function draw() {
     eye, right, up, fwd, tanX, tanY, near: UND ? 0.5 : NEAR, far: UND ? 8000 : FAR,   // под землёй — ближе: у стены под углом глаз за неё не заглядывает
     sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
     lights: lightBuf, lightsS: lightBufS, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
-    haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, moonInk: sky.az === undefined ? MOON_INK : 0.4, fireZ: UND ? 1e9 : 7000, idZ: 900,
+    haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, moonInk: sky.az === undefined ? MOON_INK : 0.4, moonCut: sky.az === undefined ? 1 : 0, fireZ: UND ? 1e9 : 7000, idZ: 900,
     wake: wakeAll,
     plate: pl, mis: misregAt(pl, tk), scr: CALM ? null : scratchUniforms(pl, tk / 60, R.w, R.h, plateK()), dry: penDry(S.phase), tick: tk, glitch: sw ? sw.glitch : 0, seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1, dark: darkF, frost: UND ? UND.frostScreen : 0,
     // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)

@@ -734,9 +734,10 @@ uniform highp sampler2D uDepth;
 uniform sampler2D uNoise;
 uniform vec2 uRes, uTan;
 uniform mat3 uCamRot;
-uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uDisc, uEdges, uStars, uFireZ, uIdZ, uMoonPhase;
+uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uEdges, uStars, uFireZ, uIdZ, uMoonPhase;
 uniform float uMoonInk;                                      // краска луны: 0.8 — киноварь (по умолчанию, слово автора 20.12), 0.4 — кость (?moon=bone; солнце)
-uniform vec4 uMoonAt;                                        // луна в кадре (moon.js moonAt): середина диска в точках кадра, мера — точек кадра на точку плоской игры по x и y
+uniform vec4 uMoonAt;                                        // светило в кадре (moon.js moonAt): середина диска — целая точка кадра, мера — точек кадра на точку плоской игры по x и y; z = 0 — светила нет
+uniform float uMoonCut;                                      // ущерб плоской игры по левому краю диска: 1 — луна (киноварь и кость), 0 — солнце
 uniform float uTick, uGlitch;
 uniform vec4 uPlate;                                         // пластина (plate.js): зерно, ячейка зерна (точек кадра), плёнка (0 — зерно стоит на листе, 1 — новое каждый кадр), кромка (точек)
 uniform vec4 uVig;                                           // виньетка кольца (plate.js VIGN): круглая, линза, след доски, полосы вытирания
@@ -750,11 +751,20 @@ uniform float uLow;                                          // низкий к�
 uniform float uMedLine;                                      // новый носитель лёг выше этой строки (0…1 сверху); без шва — весь кадр
 uniform vec4 uDark;                                          // изнанка (under.js): x — темно, y — круг уголька, z — волна стука (радиус), w — её сила
 uniform float uFrost;                                        // иней на стекле кадра (криосклеп, under7.js): ползёт от краёв — растр инверсией
-uniform vec3 uSunDir;
 uniform int uMode;
 out vec4 o;
 const vec3 NIGHT = vec3(13.0, 11.0, 10.0) / 255.0, BONE = vec3(217.0, 207.0, 184.0) / 255.0;
 const vec3 CANDLE = vec3(226.0, 138.0, 58.0) / 255.0, CINN = vec3(194.0, 59.0, 43.0) / 255.0;
+// диск светила в точке (u, v) — от его целой середины в точках плоской игры, v вверх: закрашен ли (moon.js moonLit — тот же
+// счёт). Диск — 9 точек; с фазы 0,05 тень серпа — тот же диск, сдвинутый влево на 18 × фазу: светлая сторона справа, как в
+// плоской игре; ущерб плоской игры (src/render/ink.js drawMoon) — чёрная форма по левому краю, шириной max(0, 3 − |dy|/3)
+// на строках |dy| ≤ 6, у луны, не у солнца. Без векторной арифметики — тест вычисляет её как есть (test/proto3d.mjs)
+bool moonLit(float u, float v) {
+  if (u * u + v * v >= 81.0) return false;
+  float s = u + 18.0 * uMoonPhase, dy = floor(-v);
+  if (uMoonPhase >= 0.05 && s * s + v * v < 81.0) return false;
+  return !(uMoonCut > 0.5 && abs(dy) <= 6.0 && u < floor(max(0.0, 3.0 - abs(dy) / 3.0)) - 9.0);
+}
 
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 // порог синего шума в точке узора (клетка 64×64 повторяется)
@@ -961,30 +971,32 @@ void main() {
     float h = hash(cell + q.z * 57.0);
     vec2 sp = cell * 9.0 + floor(vec2(hash(cell + 3.7), hash(cell + 9.1)) * 9.0);
     if (el > 0.02 && h < uStars && floor(q.xy) == sp) code = 0.4;
-    // луна — плашкой одной краски, без растра (тепло и красное не растрируются). По умолчанию киноварь, «единственный красный»
-    // (слово автора 20.12; moon.js): её печатает тёплая форма — диск и потёки сдвинуты приводкой вместе, как в плоской игре
-    // (src/render/ink.js drawMoon): луна считается в точке на mis левее, и где там вещь, луны нет. Кость (?moon=bone) и солнце —
-    // на месте и без потёков
-    bool moonRed = uMoonInk > 0.7;
-    ivec2 pm = moonRed ? clamp(p - ivec2(mis, 0), ivec2(0), mx) : p;
-    vec3 dm = moonRed ? normalize(uCamRot * vec3((((vec2(pm) + 0.5) / uRes) * 2.0 - 1.0) * uTan, 1.0)) : dir;
-    vec3 shade = normalize(uSunDir + normalize(cross(uSunDir, vec3(0.0, 1.0, 0.0))) * uMoonPhase * 0.06);   // тень серпа
-    bool moonOpen = texelFetch(uDepth, pm, 0).r >= 1.0;
-    float moonDot = dot(dm, uSunDir);
-    if (moonOpen && moonDot > uDisc) {
-      if (uMoonPhase < 0.05 || dot(dm, shade) <= uDisc) code = uMoonInk;
-    } else if (moonOpen && moonRed && uMoonAt.z > 0.0) {
-      // потёки — краска стекла с формы: столбики под диском в точках кадра, числа плоской игры в мере диска на экране
-      // (moon.js dripAt — тот же счёт). Потёк висит, только где диск над ним закрашен (серп) и не закрыт вещью
-      const float DX[3] = float[3](-4.0, 1.0, 5.0);                                    // потёки плоской игры: dx от середины диска
-      const float DL[3] = float[3](5.0, 9.0, 3.0);                                     // и длина столбика
-      float dw = max(1.0, floor(uMoonAt.z + 0.5)), dv = (uMoonAt.y - float(pm.y) - 0.5) / uMoonAt.w;
-      for (int i = 0; i < 3; i++) {
-        float x0 = floor(uMoonAt.x + (DX[i] + 0.5) * uMoonAt.z - 0.5 * dw + 0.5);
-        if (float(pm.x) < x0 || float(pm.x) >= x0 + dw || dv <= 0.0 || dv >= 8.0 + DL[i] + 0.6 * sin(uTick * 0.002 + DX[i])) continue;
-        vec2 ta = vec2(x0 + 0.5 * dw, uMoonAt.y - (sqrt(81.0 - (DX[i] + 0.5) * (DX[i] + 0.5)) - 0.5) * uMoonAt.w);   // диск над потёком: у края, на полточки внутри
-        vec3 da = normalize(uCamRot * vec3(((ta / uRes) * 2.0 - 1.0) * uTan, 1.0));
-        if (texelFetch(uDepth, clamp(ivec2(ta), ivec2(0), mx), 0).r >= 1.0 && (uMoonPhase < 0.05 || dot(da, shade) <= uDisc)) code = uMoonInk;
+    // светило — плашкой одной краски, без растра (тепло и красное не растрируются). Как в плоской игре (src/render/ink.js
+    // drawMoon), оно целиком стоит на целой точке: диск — от целой середины в точках кадра (moon.js moonAt), эллипсом в мере
+    // диска; серп, ущерб и потёки — той же мерой, так что при повороте всё шагает вместе. Луна по умолчанию — киноварь,
+    // «единственный красный» (слово автора 20.12; moon.js): её печатает тёплая форма — диск и потёки сдвинуты приводкой
+    // вместе: луна считается в точке на mis левее, и где там вещь, луны нет. Кость (?moon=bone) и солнце — на месте и без
+    // потёков. Лунное считается только около светила: в прямоугольнике диска и потёков (точка pm уже со сдвигом приводки)
+    if (uMoonAt.z > 0.0) {
+      bool moonRed = uMoonInk > 0.7;
+      ivec2 pm = moonRed ? clamp(p - ivec2(mis, 0), ivec2(0), mx) : p;
+      vec2 mc = vec2(pm) + 0.5 - uMoonAt.xy;                                          // от середины диска, в точках кадра
+      if (abs(mc.x) < 9.0 * uMoonAt.z + 1.0 && mc.y < 9.0 * uMoonAt.w + 1.0 && mc.y > -18.0 * uMoonAt.w - 1.0 && texelFetch(uDepth, pm, 0).r >= 1.0) {
+        float mu = mc.x / uMoonAt.z, mv = mc.y / uMoonAt.w;                           // в точках плоской игры
+        if (mu * mu + mv * mv < 81.0) { if (moonLit(mu, mv)) code = uMoonInk; }
+        else if (moonRed) {
+          // потёки — краска стекла с формы: столбики под диском в точках кадра, числа плоской игры в мере диска на экране
+          // (moon.js dripAt — тот же счёт). Потёк висит, только где диск над ним закрашен (серп, ущерб) и не закрыт вещью
+          const float DX[3] = float[3](-4.0, 1.0, 5.0);                                // потёки плоской игры: dx от середины диска
+          const float DL[3] = float[3](5.0, 9.0, 3.0);                                 // и длина столбика
+          float dw = max(1.0, floor(uMoonAt.z + 0.5)), dv = (uMoonAt.y - float(pm.y) - 0.5) / uMoonAt.w;
+          for (int i = 0; i < 3; i++) {
+            float x0 = floor(uMoonAt.x + (DX[i] + 0.5) * uMoonAt.z - 0.5 * dw + 0.5);
+            if (float(pm.x) < x0 || float(pm.x) >= x0 + dw || dv <= 0.0 || dv >= 8.0 + DL[i] + 0.6 * sin(uTick * 0.002 + DX[i])) continue;
+            float ua = (x0 + 0.5 * dw - uMoonAt.x) / uMoonAt.z, va = 0.5 - sqrt(max(0.0, 81.0 - ua * ua));   // диск над потёком: у края, на полточки внутри
+            if (texelFetch(uDepth, clamp(ivec2(uMoonAt.xy + vec2(ua, va) * uMoonAt.zw), ivec2(0), mx), 0).r >= 1.0 && moonLit(ua, va)) code = uMoonInk;
+          }
+        }
       }
     }
     // край диска горит: там, где небо встречает дальнюю землю, — нитка сплошного тепла
@@ -1483,9 +1495,10 @@ export function createRenderer(canvas) {
     gl.uniform1f(pp.u.uPat, (Math.PI / 4) * (R.h / 2) / F.tanY);
     gl.uniform1f(pp.u.uNight, F.night ? 1 : 0); gl.uniform1f(pp.u.uHaze, F.haze);
     gl.uniform1f(pp.u.uFogD, F.fogD); gl.uniform1f(pp.u.uFogLum, F.fogLum);
-    gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform1f(pp.u.uIdZ, F.idZ ?? 900); gl.uniform1f(pp.u.uDisc, F.disc); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars); gl.uniform1f(pp.u.uMoonPhase, F.moonPhase ?? 0); gl.uniform1f(pp.u.uMoonInk, F.moonInk ?? 0.4);
-    gl.uniform3fv(pp.u.uSunDir, F.sunDir);
-    { const m = moonAt(F, R.w, R.h); gl.uniform4f(pp.u.uMoonAt, m ? m.x : 0, m ? m.y : 0, m ? m.kx : 0, m ? m.ky : 0); }   // потёки луны — в точках кадра
+    gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform1f(pp.u.uIdZ, F.idZ ?? 900); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars); gl.uniform1f(pp.u.uMoonPhase, F.moonPhase ?? 0); gl.uniform1f(pp.u.uMoonInk, F.moonInk ?? 0.4);
+    // светило — только местом в кадре (moon.js moonAt: целая середина и мера диска; светило и косинус его радиуса — sunDir и disc
+    // кадра); без светила в кадре — нули, и оттиск лунного не считает. Ущерб — у луны, не у солнца
+    { const m = moonAt(F, R.w, R.h); gl.uniform4f(pp.u.uMoonAt, m ? m.x : 0, m ? m.y : 0, m ? m.kx : 0, m ? m.ky : 0); gl.uniform1f(pp.u.uMoonCut, F.moonCut ?? 0); }
     gl.uniform1i(pp.u.uMode, F.mode);
     // пластина (plate.js): зерно, ячейка, плёнка, кромка; виньетка кольца; царапины; приводка тёплого — без неё оттиск чистый
     { const pl = F.plate || PLATE0; gl.uniform4f(pp.u.uPlate, pl.grain, pl.cell, pl.film, pl.edge); gl.uniform4fv(pp.u.uVig, pl.vign); }

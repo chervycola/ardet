@@ -3613,27 +3613,57 @@ test('ночью киноварь массой на постройках и по
 
 // ── луна (слово автора 20.12, вопрос 3 записки weave/EPOCH_DRAWING_2026-12-19.md, вариант «б»): «Киноварная луна на всём
 // диске, как в плоской игре. Это «единственный красный», в счёт тёплых пятен кадра (не больше трёх) не входит, огни на земле
-// не гасим.» Плашка с потёками (proto3d/moon.js); ?moon=bone — прежняя костяная, для сравнения; солнце — костью ──
+// не гасим.» Плашка с потёками (proto3d/moon.js); ?moon=bone — прежняя костяная, для сравнения; солнце — костью. Светило, как
+// в плоской игре, стоит на целой точке кадра: диск — эллипсом в мере диска от неё; серп, ущерб и потёки — той же мерой ──
 const MOON = await import('../proto3d/moon.js');
-const MOON_SRC = POST_SRC.slice(POST_SRC.indexOf('bool moonRed = '), POST_SRC.indexOf('// край диска горит'));
+const INK = (await import('../src/render/ink.js')).ink;          // плоская игра как есть: её луна рисуется на растровом холсте стенда
+const { makeCanvas } = await import('../hunt/sheet/raster.mjs');
+const MOON_SRC = POST_SRC.slice(POST_SRC.indexOf('if (uMoonAt.z > 0.0) {'), POST_SRC.indexOf('// край диска горит'));
+const LIT_SRC = POST_SRC.slice(POST_SRC.indexOf('bool moonLit('), POST_SRC.indexOf('float hash(vec2 p)'));
 const MN_SRC = read('../proto3d/main.js');
-// краска луны по адресу и краска светила в кадре — выражения из main.js как есть
+// краска луны по адресу, краска и ущерб светила в кадре — выражения из main.js как есть, из полей кадра (строка F в draw)
 const moonInkOf = query => { const e = (/const MOON_INK = ([^;]+);/.exec(MN_SRC) || [])[1]; if (!e) throw new Error('в main.js нет краски луны'); return new Function('Q', 'return ' + e + ';')(new URLSearchParams(query)); };
-const skyInkOf = (sky, MOON_INK) => { const e = (/\bmoonInk: ([^,]+),/.exec(MN_SRC) || [])[1]; if (!e) throw new Error('в кадре нет краски светила'); return new Function('sky', 'MOON_INK', 'return ' + e + ';')(sky, MOON_INK); };
+const skyInkOf = (sky, MOON_INK) => { const e = (/moonPhase: sky\.night \? 1 - sky\.moon : 0, moonInk: ([^,]+),/.exec(MN_SRC) || [])[1]; if (!e) throw new Error('в кадре нет краски светила'); return new Function('sky', 'MOON_INK', 'return ' + e + ';')(sky, MOON_INK); };
+const skyCutOf = sky => { const e = (/moonPhase: sky\.night \? 1 - sky\.moon : 0, moonInk: [^,]+, moonCut: ([^,]+),/.exec(MN_SRC) || [])[1]; if (!e) throw new Error('в кадре нет ущерба светила'); return new Function('sky', 'return ' + e + ';')(sky); };
+// диск оттиска (POST_FS moonLit) — строки как есть, переложенные в JS; фаза и ущерб — как uniform
+const shaderLit = new Function('u', 'v', 'uMoonPhase', 'uMoonCut', LIT_SRC.slice(LIT_SRC.indexOf('{') + 1, LIT_SRC.lastIndexOf('}')).replace(/\bfloat /g, 'let ').replace(/\b(floor|abs|max)\(/g, 'Math.$1('));
+// оси взгляда — как в main.js draw(); луна игры ночью — светило skyLight: (−dx, 1, −dy · ZS) тени луны
+const mCross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const mNorm = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, mDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const mCam = (yaw, pitch, w, h, fov = 58) => { const y = yaw * Math.PI / 180, p = pitch * Math.PI / 180, tanY = Math.tan(fov * Math.PI / 360);
+  const fwd = [-Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)], right = [-Math.cos(y), 0, -Math.sin(y)];
+  return { fwd, right, up: mCross(right, fwd), tanY, tanX: tanY * w / h }; };
+const GAME_MOON = (sh => mNorm([-sh.dx, 1, -ZS * sh.dy]))(GSKY.shadowAt(0.75));
+// луна плоской игры: ink.js drawMoon как есть на растровом холсте стенда (заливка — по середине точки). Красное — плашка и
+// потёки, чёрное — ущерб; середина диска — угол точек (mx + off, my): диск занимает столбцы −9…+8 и строки −9…+8 от неё
+const FLAT_MOON = (() => {
+  const cv = makeCanvas(640, 360), ctx = cv.getContext('2d');
+  INK.drawMoon(ctx, { x: 0, y: 0 });
+  const red = new Set(), dark = new Set();
+  for (let y = 0; y < 120; y++) for (let x = 0; x < 640; x++) {
+    const i = (y * 640 + x) * 4, a = cv.data[i + 3], r = cv.data[i];
+    if (a > 200 && r > 150) red.add(x + ',' + y); else if (a > 250 && r < 30) dark.add(x + ',' + y);
+  }
+  const xs = [...red, ...dark].map(k => +k.split(',')[0]), ys = [...red].map(k => +k.split(',')[1]);
+  return { red, dark, cx: Math.min(...xs) + 9, cx2: Math.max(...xs) - 8, cy: Math.min(...ys) + 9 };
+})();
 
-test('луна: по умолчанию киноварь на всём диске (слово автора 20.12); ?moon=bone — прежняя кость; солнце — костью всегда', () => {
+test('луна: по умолчанию киноварь на всём диске (слово автора 20.12); ?moon=bone — прежняя кость; солнце — костью всегда; ущерб — у луны, не у солнца', () => {
   eq([0.8, 0.4, 0.6], [C.CINNABAR, C.BONE, C.CANDLE], 'краски:');
   // адрес: без флага и с любым другим словом — киноварь; кость — только ?moon=bone (прежние ссылки с ?moon=cinnabar — та же луна)
   eq(['', 'moon=bone', 'moon=cinnabar', 'moon=', 'moon=Bone', 'phase=0.75&moon=bone&tk=100', 'mode=0'].map(moonInkOf),
     [C.CINNABAR, C.BONE, C.CINNABAR, C.CINNABAR, C.CINNABAR, C.BONE, C.CINNABAR], 'краска луны по адресу:');
-  // светило в кадре: солнце (у неба есть az — ветка солнца skyLight) — костью при любом флаге; луна — краской флага
+  // светило в кадре: солнце (у неба есть az — ветка солнца skyLight) — костью при любом флаге и без ущерба; луна — краской флага,
+  // с ущербом плоской игры при любой краске
   for (const ink of [C.CINNABAR, C.BONE])
     eq([skyInkOf({ az: 0.3, el: 0.5 }, ink), skyInkOf({ az: 0, el: 0 }, ink), skyInkOf({ name: 'ночь' }, ink)], [C.BONE, C.BONE, ink], 'краска светила при флаге ' + ink + ':');
+  eq([skyCutOf({ az: 0.3, el: 0.5 }), skyCutOf({ az: 0, el: 0 }), skyCutOf({ name: 'ночь' }), skyCutOf({ name: 'сумерки', moon: 0.3 })], [0, 0, 1, 1], 'ущерб светила (солнце, солнце, луна, луна):');
   // ревью пробы: солнце — только там, где skyLight ставит az (ветка солнца), — тем же признаком кадр отличает солнце
   { const sl = MN_SRC.slice(MN_SRC.indexOf('function skyLight()'), MN_SRC.indexOf('// ── ход: вязкий'));
     ok(/if \(sk\.sun\) \{[^}]*az: sk\.sun\.az/.test(sl) && (sl.match(/\baz:/g) || []).length === 1, 'признак солнца (az) не только у ветки солнца'); }
-  // сутки игры: пока солнце в небе — диск костью; без солнца (сумерки, ночь, рассвет) — луна киноварью
-  for (let p = 0; p < 1; p += 0.01) { const sk = GSKY.skyAt(p); eq(skyInkOf(sk.sun ? { az: sk.sun.az } : {}, moonInkOf('')), sk.sun ? C.BONE : C.CINNABAR, 'фаза ' + p.toFixed(2) + ':'); }
+  // сутки игры: пока солнце в небе — диск костью и без ущерба; без солнца (сумерки, ночь, рассвет) — луна киноварью, с ущербом
+  for (let p = 0; p < 1; p += 0.01) { const sk = GSKY.skyAt(p), sky = sk.sun ? { az: sk.sun.az } : {};
+    eq([skyInkOf(sky, moonInkOf('')), skyCutOf(sky)], sk.sun ? [C.BONE, 0] : [C.CINNABAR, 1], 'фаза ' + p.toFixed(2) + ':'); }
   ok(/gl\.uniform1f\(pp\.u\.uMoonInk, F\.moonInk \?\? 0\.4\);/.test(read('../proto3d/render.js')), 'краска луны не идёт в оттиск');
   // диск и потёки — одной краской флага: в оттиске луна кладёт только её
   ok(MOON_SRC.length > 400, 'в оттиске нет луны');
@@ -3687,45 +3717,131 @@ test('луна: потёки — числа плоской игры (src/render/
   eq([MOON.dripAt(100, 90, null, 0), MOON.dripAt(100, 90, { x: 100, y: 100, kx: 0, ky: 0 }, 0)], [-1, -1], 'потёк без луны:');
 });
 
-test('луна: где она в кадре — середина и мера диска на экране (moon.js moonAt) — там, где диск рисует оттиск по направлению', () => {
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  // оси взгляда — как в main.js draw(); луна игры ночью — светило skyLight: (−dx, 1, −dy · ZS) тени луны
-  const cam = (yaw, pitch, w, h, fov = 58) => { const y = yaw * Math.PI / 180, p = pitch * Math.PI / 180, tanY = Math.tan(fov * Math.PI / 360);
-    const fwd = [-Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)], right = [-Math.cos(y), 0, -Math.sin(y)];
-    return { fwd, right, up: cross(right, fwd), tanY, tanX: tanY * w / h }; };
-  const sh = GSKY.shadowAt(0.75), moon = norm([-sh.dx, 1, -ZS * sh.dy]), rho = 0.03, disc = Math.cos(rho);
+test('луна: серп и ущерб — как в плоской игре (src/render/ink.js drawMoon): светлая сторона справа, по левому краю чёрный ущерб у луны, у солнца нет', () => {
+  // диск оттиска (POST_FS moonLit, строки как есть) и moon.js moonLit — точка в точку: при любой фазе, с ущербом и без
+  let n = 0;
+  for (const ph of [0, 0.03, 0.05, 0.12, 0.316, 0.442, 0.7, 0.99, 1]) for (const cut of [0, 1])
+    for (let v = -9.95; v < 10; v += 0.1) for (let u = -9.95; u < 10; u += 0.1) {
+      const a = shaderLit(u, v, ph, cut), b = MOON.moonLit(u, v, ph, !!cut);
+      if (a !== b) throw new Error(`диск в (${u.toFixed(2)}, ${v.toFixed(2)}), фаза ${ph}, ущерб ${cut}: в оттиске ${a}, в moon.js ${b}`);
+      if (b) n++;
+    }
+  ok(n > 50000, 'точек диска в сверке мало: ' + n);
+  // луна плоской игры как есть (ink.js drawMoon): мера 1, середина — угол точек; диск — радиус 9 по середине точки, ущерб
+  // (чёрное поверх диска) — столбцы от −9 шириной max(0, 3 − |dy|/3) на строках |dy| ≤ 6. Полная луна объёма с ущербом —
+  // ровно она: где у плоской игры киноварь, там диск закрашен, где чёрное — нет
+  const { red, dark, cx, cx2, cy } = FLAT_MOON;
+  eq(cx, cx2, 'диск плоской игры не 18 точек в ширину:');
+  let disc = 0, cut = 0;
+  for (let y = cy - 10; y < cy + 10; y++) for (let x = cx - 10; x < cx + 10; x++) {
+    const u = x + 0.5 - cx, v = -(y + 0.5 - cy), inDisc = u * u + v * v < 81, k = x + ',' + y;   // холст — y вниз, кадр — вверх
+    if (!inDisc) continue;
+    disc++;
+    const lit = shaderLit(u, v, 0, 1);
+    if (lit !== red.has(k)) throw new Error(`точка ${x - cx},${y - cy} от середины: в плоской игре ${red.has(k) ? 'киноварь' : 'чёрное'}, в оттиске ${lit ? 'закрашена' : 'нет'}`);
+    if (!lit) { cut++; ok(dark.has(k) && u < 0, `ущерб не по левому краю: ${x - cx},${y - cy}`); }
+  }
+  eq([disc, cut], [256, 14], 'точек диска и ущерба (мера 1):');
+  // у солнца (ущерба нет) — полный диск
+  for (let v = -8.5; v <= 8.5; v++) for (let u = -8.5; u <= 8.5; u++) if (u * u + v * v < 81) ok(shaderLit(u, v, 0, 0), `у солнца не закрашено ${u},${v}`);
+  // серп: с фазы 0,05 тень — тот же диск, сдвинутый влево: в каждой строке закрашено сплошь до правого края диска, левый край
+  // средней строки — в тени, закрашенное лежит справа от середины, и его тем больше, чем больше фаза. Тёмная сторона серпа — та
+  // же, что у ущерба: слева
+  let prev = -1;
+  for (const ph of [0.05, 0.1, 0.2, 0.316, 0.442, 0.6, 0.8, 0.95]) {
+    let lit = 0, su = 0;
+    for (let v = -8.5; v <= 8.5; v++) {
+      const row = [], us = []; for (let u = -8.5; u <= 8.5; u++) if (u * u + v * v < 81) { row.push(shaderLit(u, v, ph, 1)); us.push(u); }
+      const first = row.indexOf(true);
+      if (Math.abs(v) < 1) ok(first > 0, `серп ${ph}: левый край средней строки не в тени`);
+      if (first < 0) continue;
+      ok(row.slice(first).every(Boolean), `серп ${ph}: на строке ${v} закрашено не до правого края`);
+      lit += row.length - first; su += us.slice(first).reduce((a, b) => a + b, 0);
+    }
+    ok(su / lit > 0, `серп ${ph}: закрашенное не справа от середины (${(su / lit).toFixed(2)})`);
+    ok(lit > prev, `серп ${ph} не шире прежнего: ${lit}`); prev = lit;
+  }
+  // до фазы 0,05 — полный диск (с ущербом), на фазе 1 тень ушла за край
+  for (const ph of [0, 0.04, 1]) for (let v = -8.5; v <= 8.5; v++) for (let u = -8.5; u <= 8.5; u++)
+    if (u * u + v * v < 81) eq(shaderLit(u, v, ph, 1), shaderLit(u, v, 0, 1), `фаза ${ph}, точка ${u},${v}:`);
+  // ущерб не зависит от краски: решает кадр (moonCut), а не краска луны
+  ok(!/uMoonInk/.test(LIT_SRC) && /uniform float uMoonCut;/.test(POST_SRC), 'ущерб зависит от краски луны или не доходит до оттиска');
+});
+
+test('луна: где она в кадре — целая середина и мера диска на экране (moon.js moonAt); вне кадра и под землёй — нет', () => {
+  const rho = 0.03, disc = Math.cos(rho);
   // направление через точку кадра (X, Y) — как в оттиске: ndc = X / w · 2 − 1, dir = right · ndc.x · tanX + up · ndc.y · tanY + fwd
-  const dirAt = (F, X, Y, w, h) => { const a = (X / w * 2 - 1) * F.tanX, b = (Y / h * 2 - 1) * F.tanY; return norm([0, 1, 2].map(k => F.right[k] * a + F.up[k] * b + F.fwd[k])); };
-  const ang = (F, X, Y, w, h) => Math.acos(Math.min(1, dot(dirAt(F, X, Y, w, h), moon)));
+  const dirAt = (F, X, Y, w, h) => { const a = (X / w * 2 - 1) * F.tanX, b = (Y / h * 2 - 1) * F.tanY; return mNorm([0, 1, 2].map(k => F.right[k] * a + F.up[k] * b + F.fwd[k])); };
+  const ang = (F, X, Y, w, h) => Math.acos(Math.min(1, mDot(dirAt(F, X, Y, w, h), GAME_MOON)));
   for (const [yaw, pitch, w, h] of [[-135, 28, 960, 540], [-170, 40, 960, 540], [-80, 30, 960, 540], [-75, 70, 960, 540], [-90, 60, 640, 360], [-150, 35, 1280, 720]]) {
-    const F = { ...cam(yaw, pitch, w, h), sunDir: moon, disc }, M = MOON.moonAt(F, w, h), at = yaw + '/' + pitch;
+    const F = { ...mCam(yaw, pitch, w, h), sunDir: GAME_MOON, disc }, M = MOON.moonAt(F, w, h), at = yaw + '/' + pitch;
     ok(M && M.x > 0 && M.x < w && M.y > 0 && M.y < h, 'луна не в кадре: ' + at);
-    near(ang(F, M.x, M.y, w, h), 0, 1e-6, 'середина диска мимо луны (' + at + '):');
-    // у края кадра диск вытянут: мера своя по x и по y. Низ диска (туда висят потёки) — точно на радиусе; полуширина — между
-    // левым и правым краем (у края кадра они расходятся на проценты)
-    near(ang(F, M.x, M.y - MOON.MOON_R * M.ky, w, h), rho, 1e-9, 'низ диска (' + at + '):');
-    const l = ang(F, M.x - MOON.MOON_R * M.kx, M.y, w, h), r = ang(F, M.x + MOON.MOON_R * M.kx, M.y, w, h);
+    // середина — точка, куда смотрит луна, округлённая до целой точки, как в плоской игре (mx = Math.round(…))
+    const cz = mDot(GAME_MOON, F.fwd), X = (mDot(GAME_MOON, F.right) / cz / F.tanX + 1) * w / 2, Y = (mDot(GAME_MOON, F.up) / cz / F.tanY + 1) * h / 2;
+    near(ang(F, X, Y, w, h), 0, 1e-6, 'середина диска мимо луны (' + at + '):');
+    eq([M.x, M.y], [Math.round(X), Math.round(Y)], 'середина не на целой точке (' + at + '):');
+    // у края кадра диск вытянут: мера своя по x и по y, от точной середины. Низ диска (туда висят потёки) — точно на радиусе;
+    // полуширина — между левым и правым краем (у края кадра они расходятся на проценты)
+    near(ang(F, X, Y - MOON.MOON_R * M.ky, w, h), rho, 1e-9, 'низ диска (' + at + '):');
+    const l = ang(F, X - MOON.MOON_R * M.kx, Y, w, h), r = ang(F, X + MOON.MOON_R * M.kx, Y, w, h);
     ok((l - rho) * (r - rho) <= 1e-15 && Math.abs(l - rho) < rho * 0.03 && Math.abs(r - rho) < rho * 0.03, `полуширина диска не между краями (${at}): ${l}, ${r}`);
   }
   // взгляд прямо на луну: середина кадра, мера одна — радиус (tg 0,03 на плоскости кадра) в точках кадра на 9. Кадр 960×540
   // (по умолчанию) — диск ≈ 14,6 точки, потёк в две точки; 640×360 — ≈ 9,7, потёк в точку, как в плоской игре
-  { const yaw0 = Math.atan2(-moon[0], moon[2]) * 180 / Math.PI, pitch0 = Math.asin(moon[1]) * 180 / Math.PI;
-    const F = { ...cam(yaw0, pitch0, 960, 540), sunDir: moon, disc }, M = MOON.moonAt(F, 960, 540), k = Math.tan(rho) * 540 / 2 / F.tanY / MOON.MOON_R;
-    near(M.x, 480, 1e-9, 'x:'); near(M.y, 270, 1e-9, 'y:'); near(M.kx, k, 1e-9, 'мера по x:'); near(M.ky, k, 1e-9, 'мера по y:');
+  const yaw0 = Math.atan2(-GAME_MOON[0], GAME_MOON[2]) * 180 / Math.PI, pitch0 = Math.asin(GAME_MOON[1]) * 180 / Math.PI;
+  { const F = { ...mCam(yaw0, pitch0, 960, 540), sunDir: GAME_MOON, disc }, M = MOON.moonAt(F, 960, 540), k = Math.tan(rho) * 540 / 2 / F.tanY / MOON.MOON_R;
+    eq([M.x, M.y], [480, 270], 'середина:'); near(M.kx, k, 1e-9, 'мера по x:'); near(M.ky, k, 1e-9, 'мера по y:');
     near(MOON.MOON_R * k, 14.6, 0.1, 'радиус диска 960×540:'); eq(Math.max(1, Math.floor(k + 0.5)), 2, 'ширина потёка 960×540:');
-    const F6 = { ...cam(yaw0, pitch0, 640, 360), sunDir: moon, disc }, M6 = MOON.moonAt(F6, 640, 360);
+    const F6 = { ...mCam(yaw0, pitch0, 640, 360), sunDir: GAME_MOON, disc }, M6 = MOON.moonAt(F6, 640, 360);
     near(MOON.MOON_R * M6.ky, 9.7, 0.1, 'радиус диска 640×360:'); eq(Math.max(1, Math.floor(M6.kx + 0.5)), 1, 'ширина потёка 640×360:'); }
-  // луна за спиной — нет; диска нет (под землёй небо без светила, disc = 2) — нет
-  eq(MOON.moonAt({ ...cam(45, -20, 960, 540), sunDir: moon, disc }, 960, 540), null, 'луна за спиной:');
-  eq(MOON.moonAt({ ...cam(-135, 28, 960, 540), sunDir: [0, 1, 0], disc: 2 }, 960, 540), null, 'луна под землёй:');
-  // кадр отдаёт место луны оттиску вектором uMoonAt; без луны — нули (потёков нет)
+  // вне кадра — нет: диск дальше от взгляда, чем угол кадра по диагонали и радиус диска (за спиной — тоже); тогда оттиск
+  // лунного не считает вовсе. Взгляд уходит от луны вниз по её азимуту: пока диск задевает угол кадра — место есть, мера
+  // конечна; у плоскости взгляда (где мера ушла бы в бесконечность) — нет
+  eq(MOON.moonAt({ ...mCam(45, -20, 960, 540), sunDir: GAME_MOON, disc }, 960, 540), null, 'луна за спиной:');
+  { const F0 = mCam(0, 0, 960, 540), edge = (Math.atan(Math.hypot(F0.tanX, F0.tanY)) + rho) * 180 / Math.PI;
+    for (const [off, has] of [[30, true], [edge - 0.01, true], [edge + 0.01, false], [70, false], [88.27, false], [89.9, false]]) {
+      const F = { ...mCam(yaw0, pitch0 - off, 960, 540), sunDir: GAME_MOON, disc }, M = MOON.moonAt(F, 960, 540);
+      near(Math.acos(mDot(F.fwd, GAME_MOON)) * 180 / Math.PI, off, 1e-9, 'угол от взгляда до луны:');
+      if (!has) eq(M, null, `диск в ${off.toFixed(2)}° от взгляда (угол кадра с радиусом диска — ${edge.toFixed(2)}°):`);
+      else ok(M && M.kx > 0 && M.ky > 0 && M.kx < 10 && M.ky < 10, `диск в ${off.toFixed(2)}° от взгляда — места нет или мера не та: ${JSON.stringify(M)}`);
+    } }
+  // под землёй — небо изнанки игры (main.js DARK_SKY; оно идёт в кадр светилом и диском): диска нет (disc ≥ 1) — места луны нет
+  // ни при каком взгляде, и на зенит тоже. Числа — из main.js как есть
+  const DS = new Function('return ' + ((/\nconst DARK_SKY = (\{[^\n]*?\});/.exec(MN_SRC) || [])[1] || 'null') + ';')();
+  ok(DS && DS.disc >= 1, 'под землёй есть диск светила: ' + (DS && DS.disc));
+  ok(/const sky = UND \? DARK_SKY : skyLight\(\);/.test(MN_SRC) && /sunDir: sky\.dir,/.test(MN_SRC) && /disc: sky\.disc,/.test(MN_SRC), 'небо изнанки не идёт в кадр светилом и диском');
+  for (const [yaw, pitch] of [[-135, 28], [0, 60], [90, 89]]) eq(MOON.moonAt({ ...mCam(yaw, pitch, 960, 540), sunDir: DS.dir, disc: DS.disc }, 960, 540), null, `луна под землёй (${yaw}/${pitch}):`);
+  // кадр отдаёт место луны оттиску вектором uMoonAt, ущерб — uMoonCut; без светила в кадре — нули. Направления светила и косинуса
+  // его диска оттиск не знает: диск печатается только от целой середины
   const rd = read('../proto3d/render.js');
-  ok(/import \{ moonAt \} from '\.\/moon\.js';/.test(rd) && /\{ const m = moonAt\(F, R\.w, R\.h\); gl\.uniform4f\(pp\.u\.uMoonAt, m \? m\.x : 0, m \? m\.y : 0, m \? m\.kx : 0, m \? m\.ky : 0\); \}/.test(rd)
-    && /uniform vec4 uMoonAt;/.test(POST_SRC), 'место луны не доходит до оттиска');
+  ok(/import \{ moonAt \} from '\.\/moon\.js';/.test(rd) && /\{ const m = moonAt\(F, R\.w, R\.h\); gl\.uniform4f\(pp\.u\.uMoonAt, m \? m\.x : 0, m \? m\.y : 0, m \? m\.kx : 0, m \? m\.ky : 0\); gl\.uniform1f\(pp\.u\.uMoonCut, F\.moonCut \?\? 0\); \}/.test(rd)
+    && /uniform vec4 uMoonAt;/.test(POST_SRC), 'место луны или её ущерб не доходят до оттиска');
+  ok(!/\buSunDir\b|\buDisc\b/.test(POST_SRC), 'оттиск печатает светило по направлению, мимо целой середины');
 });
 
-test('луна: оттиск печатает потёки тем же счётом, что moon.js; киноварь — тёплой формой, со сдвигом приводки; кость и солнце — как были', () => {
+test('луна: целая середина, как в плоской игре (mx = Math.round), — при медленном повороте диск, серп, ущерб и потёки шагают вместе', () => {
+  // поворот, как у проверки хода (moon_sweep): yaw −117,00…−115,84 шагом 0,04°, pitch 40, кадр 960×540, луна игры ночью.
+  // Что печатает оттиск: диск — moonLit оттиска в середине точки, потёки — тот же счёт (moon.js dripAt); от середины — в точках
+  for (const ph of [0, 0.316, 0.442]) {
+    const seen = [];
+    for (let k = 0; k < 30; k++) {
+      const F = { ...mCam(-117 + 0.04 * k, 40, 960, 540), sunDir: GAME_MOON, disc: Math.cos(0.03) }, M = MOON.moonAt(F, 960, 540);
+      ok(M && Number.isInteger(M.x) && Number.isInteger(M.y), 'середина луны не на целой точке: ' + JSON.stringify(M));
+      const pts = [];
+      for (let py = M.y - 40; py < M.y + 20; py++) for (let px = M.x - 20; px < M.x + 20; px++) {
+        const u = (px + 0.5 - M.x) / M.kx, v = (py + 0.5 - M.y) / M.ky;
+        if (u * u + v * v < 81 ? shaderLit(u, v, ph, 1) : MOON.dripAt(px, py, M, 600) >= 0) pts.push([px - M.x, py - M.y]);
+      }
+      seen.push({ x: M.x, pts: JSON.stringify(pts) });
+    }
+    // луна идёт целыми точками, а рисунок от середины — один и тот же: диск, серп, ущерб и потёки сдвигаются вместе
+    ok(seen[0].x - seen[29].x >= 5, `луна не идёт при повороте (фаза ${ph}): ${seen[0].x} → ${seen[29].x}`);
+    eq(seen.filter(s => s.pts !== seen[0].pts).length, 0, `кадров, где рисунок луны другой (фаза ${ph}):`);
+    ok(seen[0].pts.length > 400, 'в рисунке луны мало точек');
+  }
+});
+
+test('луна: оттиск печатает диск и потёки тем же счётом, что moon.js; киноварь — тёплой формой, со сдвигом приводки; кость и солнце — на месте и без потёков; лунное — только около светила', () => {
   // числа потёков в оттиске — те же, что в плоской игре
   const arr = n => ((new RegExp('const float ' + n + '\\[3\\] = float\\[3\\]\\(([^)]+)\\);').exec(MOON_SRC) || [])[1] || '').split(',').map(Number);
   const DX = arr('DX'), DL = arr('DL');
@@ -3745,24 +3861,44 @@ test('луна: оттиск печатает потёки тем же счёт�
         if (b >= 0) n++;
       }
   ok(n > 500, 'потёков в сверке мало: ' + n);
-  // киноварную луну печатает тёплая форма: диск и потёки считаются в точке на mis левее (сдвиг приводки), где там вещь — луны нет.
-  // Кость и солнце — в своей точке и по прежнему направлению: кадр с ?moon=bone тот же, что был до киноварной луны
-  ok(/bool moonRed = uMoonInk > 0\.7;/.test(MOON_SRC) && /ivec2 pm = moonRed \? clamp\(p - ivec2\(mis, 0\), ivec2\(0\), mx\) : p;/.test(MOON_SRC)
-    && /vec3 dm = moonRed \? normalize\(uCamRot \* vec3\(\(\(\(vec2\(pm\) \+ 0\.5\) \/ uRes\) \* 2\.0 - 1\.0\) \* uTan, 1\.0\)\) : dir;/.test(MOON_SRC)
-    && /bool moonOpen = texelFetch\(uDepth, pm, 0\)\.r >= 1\.0;/.test(MOON_SRC), 'луна не сдвинута приводкой или кость сдвинута');
+  // киноварную луну печатает тёплая форма: всё лунное считается в точке на mis левее (сдвиг приводки), где там вещь — луны нет.
+  // Кость и солнце — в своей точке, без потёков
+  ok(/bool moonRed = uMoonInk > 0\.7;/.test(MOON_SRC) && /ivec2 pm = moonRed \? clamp\(p - ivec2\(mis, 0\), ivec2\(0\), mx\) : p;/.test(MOON_SRC), 'луна не сдвинута приводкой или кость сдвинута');
   ok(POST_SRC.indexOf('int mis = ') > 0 && POST_SRC.indexOf('int mis = ') < POST_SRC.indexOf('bool moonRed = '), 'луна печатается до приводки');
-  // диск — как был: по направлению, серп — прежней тенью; потёки — только у киновари, только под диском и только где диск над
-  // ними закрашен (не в тени серпа) и не закрыт вещью
-  ok(/vec3 shade = normalize\(uSunDir \+ normalize\(cross\(uSunDir, vec3\(0\.0, 1\.0, 0\.0\)\)\) \* uMoonPhase \* 0\.06\);/.test(MOON_SRC) && /float moonDot = dot\(dm, uSunDir\);/.test(MOON_SRC), 'серп не прежней тенью');
-  ok(/if \(moonOpen && moonDot > uDisc\) \{\n\s*if \(uMoonPhase < 0\.05 \|\| dot\(dm, shade\) <= uDisc\) code = uMoonInk;\n\s*\} else if \(moonOpen && moonRed && uMoonAt\.z > 0\.0\) \{/.test(MOON_SRC), 'потёки не под диском, не только у киновари или диск не прежний');
-  ok(/vec3 da = normalize\(uCamRot \* vec3\(\(\(ta \/ uRes\) \* 2\.0 - 1\.0\) \* uTan, 1\.0\)\);/.test(MOON_SRC)
-    && /if \(texelFetch\(uDepth, clamp\(ivec2\(ta\), ivec2\(0\), mx\), 0\)\.r >= 1\.0 && \(uMoonPhase < 0\.05 \|\| dot\(da, shade\) <= uDisc\)\) code = uMoonInk;/.test(MOON_SRC), 'потёк висит под тенью серпа или под вещью');
-  // диск над потёком судится у края диска над его столбиком, на полточки внутри (в серпе висит и с рога): точка — на диске,
-  // не глубже точки от края, у каждого потёка. Выражение — из оттиска как есть
-  const taE = (/vec2 ta = vec2\(x0 \+ 0\.5 \* dw, uMoonAt\.y - \(([^;]+)\) \* uMoonAt\.w\);/.exec(MOON_SRC) || [])[1];
-  ok(taE, 'в оттиске нет точки диска над потёком');
-  const taV = new Function('DX', 'i', 'return ' + taE.replace(/\bsqrt\(/g, 'Math.sqrt(') + ';');
-  MOON.DRIPS.forEach(([dx], i) => { const r = Math.hypot(dx + 0.5, taV(DX, i)); ok(r < MOON.MOON_R - 0.25 && r > MOON.MOON_R - 1, `точка диска над потёком ${dx} — не у края: ${r.toFixed(2)} от середины`); });
+  // от целой середины, в точках кадра, в мере диска: внутри диска — moonLit (серп и ущерб); вне диска — потёки, только у
+  // киновари; где вещь (глубина в точке не небо) — ничего
+  ok(/vec2 mc = vec2\(pm\) \+ 0\.5 - uMoonAt\.xy;/.test(MOON_SRC) && /float mu = mc\.x \/ uMoonAt\.z, mv = mc\.y \/ uMoonAt\.w;/.test(MOON_SRC)
+    && /if \(mu \* mu \+ mv \* mv < 81\.0\) \{ if \(moonLit\(mu, mv\)\) code = uMoonInk; \}\n\s*else if \(moonRed\) \{/.test(MOON_SRC), 'диск не от целой середины, не в мере диска или потёки не только у киновари');
+  // потёк висит, только где диск над ним закрашен (серп, ущерб) и не закрыт вещью: точка — у края диска над серединой столбика,
+  // на полточки внутри, в любой мере
+  const hang = /float ua = ([^,]+), va = ([^;]+);/.exec(MOON_SRC) || [];
+  ok(hang[1] && hang[2] && /if \(texelFetch\(uDepth, clamp\(ivec2\(uMoonAt\.xy \+ vec2\(ua, va\) \* uMoonAt\.zw\), ivec2\(0\), mx\), 0\)\.r >= 1\.0 && moonLit\(ua, va\)\) code = uMoonInk;/.test(MOON_SRC), 'потёк висит под тенью серпа, под ущербом или под вещью');
+  const uaF = new Function('x0', 'dw', 'uMoonAt', 'return ' + hang[1] + ';'), vaF = new Function('ua', 'return ' + hang[2].replace(/\b(sqrt|max)\(/g, 'Math.$1(') + ';');
+  for (const kx of [0.6, 1, 1.4, 1.66, 1.8, 2.4, 3.1]) {
+    const U = { x: 300, y: 200, z: kx, w: kx * 1.07 }, dw = Math.max(1, Math.floor(kx + 0.5));
+    MOON.DRIPS.forEach(([dx]) => {
+      const x0 = Math.floor(U.x + (dx + 0.5) * kx - 0.5 * dw + 0.5), ua = uaF(x0, dw, U), va = vaF(ua), r = Math.hypot(ua, va);
+      near(ua, dx + 0.5, 0.5 / kx + 0.5 + 1e-9, `точка над потёком ${dx} в мере ${kx} — не над его серединой:`);
+      ok(va < 0 && r < MOON.MOON_R - 0.25 && r > MOON.MOON_R - 1, `точка диска над потёком ${dx} в мере ${kx} — не у нижнего края: ${r.toFixed(2)} от середины`);
+    });
+  }
+  // лунное — только около светила: светило в кадре (uMoonAt.z > 0) и точка в прямоугольнике диска и потёков; вне его ни выборок,
+  // ни счёта. Прямоугольник покрывает всё, что печатает луна при любой фазе и любом шаге, и не больше чем на 2 точки шире
+  const box = (/if \((abs\(mc\.x\) < [^\n]*?) && texelFetch\(uDepth, pm, 0\)\.r >= 1\.0\) \{/.exec(MOON_SRC) || [])[1];
+  ok(MOON_SRC.startsWith('if (uMoonAt.z > 0.0) {') && box, 'лунное считается и вдали от светила');
+  const inBox = new Function('mc', 'uMoonAt', 'return ' + box.replace(/\babs\(/g, 'Math.abs(') + ';');
+  for (const M of [{ x: 300, y: 200, kx: 1, ky: 1 }, { x: 300, y: 200, kx: 1.66, ky: 1.68 }, { x: 300, y: 200, kx: 1.8, ky: 1.97 }, { x: 300, y: 200, kx: 0.6, ky: 0.7 }, { x: 300, y: 200, kx: 2.6, ky: 2.4 }]) {
+    const U = { x: M.x, y: M.y, z: M.kx, w: M.ky };
+    let lo = 1e9, hi = -1e9, side = 0;
+    for (let py = M.y - 60; py < M.y + 40; py++) for (let px = M.x - 40; px < M.x + 40; px++) {
+      const mc = { x: px + 0.5 - M.x, y: py + 0.5 - M.y }, u = mc.x / M.kx, v = mc.y / M.ky;
+      let ink = u * u + v * v < 81;
+      for (let tk = 0; !ink && tk < 3200; tk += 157) ink = MOON.dripAt(px, py, M, tk) >= 0;
+      if (ink && !inBox(mc, U)) throw new Error(`точка луны ${px - M.x},${py - M.y} (мера ${M.kx}) — вне прямоугольника`);
+      if (inBox(mc, U)) { lo = Math.min(lo, mc.y); hi = Math.max(hi, mc.y); side = Math.max(side, Math.abs(mc.x)); }
+    }
+    ok(-lo < (MOON.DRIP_Y + 1 + 9 + MOON.DRIP_AIR) * M.ky + 2 && hi < MOON.MOON_R * M.ky + 2 && side < MOON.MOON_R * M.kx + 2, `прямоугольник луны велик (мера ${M.kx}): вниз ${-lo}, вверх ${hi}, вбок ${side}`);
+  }
 });
 
 test('луна — «единственный красный»: вне счёта тёплых пятен и ночного правила киновари; огни из-за неё не гаснут; сплошная в любом режиме растра', () => {
@@ -3772,14 +3908,14 @@ test('луна — «единственный красный»: вне счёт�
   const rd = read('../proto3d/render.js');
   eq((rd.match(/\bmoonInk\b/g) || []).length, 1, 'краску луны читает ещё кто-то в render.js:');
   eq((rd.match(/\bmoonAt\(/g) || []).length, 1, 'место луны идёт ещё куда-то, кроме оттиска:');
-  for (const f of ['atlas.js', 'sheet.js', 'life.js', 'plate.js', 'seam.js']) ok(!/moonInk|moonAt|MOON_INK|uMoon/.test(read('../proto3d/' + f)), f + ' знает краску или место луны');
+  for (const f of ['atlas.js', 'sheet.js', 'life.js', 'plate.js', 'seam.js']) ok(!/moonInk|moonAt|moonCut|MOON_INK|uMoon/.test(read('../proto3d/' + f)), f + ' знает краску или место луны');
   // сила огней на земле — по часу (солнце и лунный свет), не по краске луны: строка кадра та же
   ok(/\(L\.indoor \? 1\.25 : lampGain\(sky\.sun, sky\.moon\)\)/.test(MN_SRC), 'сила огней — не по часу');
   // по краске: луна — киноварь или кость, свечой (тёплым пятном огня) не бывает, растром — тоже (код 1,0)
   for (const q of ['', 'moon=bone', 'moon=cinnabar', 'moon=candle', 'moon=raster']) ok([C.CINNABAR, C.BONE].includes(moonInkOf(q)), 'луна краской ' + moonInkOf(q) + ' по ' + q);
   // ночное правило киновари (киноварь массой ночью — тоном, uRedNight) — у построек и помеченных форм; луну печатает оттиск, куда
   // правило не доходит: ночью она сплошная, как огонь и костюм W
-  ok(!/uRedNight/.test(POST_SRC) && !/uNight|uRedNight/.test(MOON_SRC), 'ночное правило киновари дотянулось до луны');
+  ok(!/uRedNight/.test(POST_SRC) && !/uNight|uRedNight/.test(MOON_SRC + LIT_SRC), 'ночное правило киновари дотянулось до луны');
   // сплошная: краска луны — в маске тепла (виньетка, кромка, волоски, зерно и строки развёртки её не трогают) и печатается
   // киноварью раньше выбора по режиму растра (0, 1, 2) и порогу — условия из оттиска как есть
   const warmE = (/bool warm = ([^;]+);/.exec(POST_SRC) || [])[1];
@@ -3788,8 +3924,12 @@ test('луна — «единственный красный»: вне счёт�
   ok(c1 && c2 && POST_SRC.indexOf(c1) < POST_SRC.indexOf('else if (' + c2 + ') col = CINN;'), 'в оттиске нет выбора сплошной киновари');
   const f = e => new Function('code', 'return ' + e + ';');
   ok(!f(c1)(C.CINNABAR) && f(c2)(C.CINNABAR), 'краску луны печатает растр, а не сплошная киноварь');
-  // шов: изнанка печатается по последнему кадру — с его краской и местом луны
-  ok(/R\.post\(\{ \.\.\.lastF, /.test(MN_SRC), 'изнанка шва печатается без луны последнего кадра');
+  // шов: изнанка печатается по последнему кадру — с его светилом, краской и ущербом луны; R.post ничего из этого не перебивает
+  // (иначе на изнанке луна печаталась бы не той краской, не там или не той мерой)
+  const post = (/R\.post\(\{ \.\.\.lastF, ([^\n]*)\}\);/.exec(MN_SRC) || [])[1];
+  ok(post, 'изнанка шва печатается без луны последнего кадра');
+  eq(['moonInk', 'moonPhase', 'moonCut', 'sunDir', 'disc', 'fwd', 'right', 'up', 'tanX', 'tanY'].filter(k => new RegExp('(^|[{,]\\s*)' + k + '\\s*:').test(post)), [],
+    'изнанка шва перебивает светило последнего кадра:');
 });
 
 // ── лист по часу (смета п.6 записки о рисовке эпох): постройка колец — карточкой в маленьком листе, как в main.js ──
