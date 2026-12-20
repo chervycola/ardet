@@ -1518,6 +1518,23 @@ function carrierParts(f, W, lum, dark, big) {
     n++; tot += sz; mx = Math.max(mx, sz); if (sz > big) inBig += sz; }
   return { n, mx, mean: tot / Math.max(1, n), big: inBig / Math.max(1, tot) };
 }
+// регулярность узора: вторичный пик автокорреляции маски ночи (круговая, по углу поля w×w, сдвиги до R) вне центрального
+// лепестка; 1 — строгий период. Мера проверки 20.12: у гравюры 0,05–0,08, у газетной точки кольца 7 — около 0,8
+function carrierPeak(f, W, w, lum, R) {
+  const m = new Float64Array(w * w); let mu = 0;
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const v = lum > f[y * W + x] ? 0 : 1; m[y * w + x] = v; mu += v; }
+  mu /= w * w; for (let i = 0; i < m.length; i++) m[i] -= mu;
+  const S = 2 * R + 1, r = new Float64Array(S * S);
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    let s = 0; for (let y = 0; y < w; y++) { const a = y * w, b = ((y + dy + w) % w) * w; for (let x = 0; x < w; x++) s += m[a + x] * m[b + (x + dx + w) % w]; }
+    r[(dy + R) * S + dx + R] = s;
+  }
+  const lobe = new Uint8Array(S * S), st = [R * S + R]; lobe[R * S + R] = 1;
+  while (st.length) { const j = st.pop(), cx = j % S, cy = (j - cx) / S;
+    for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + ax, ny = cy + ay, k = ny * S + nx; if (nx >= 0 && ny >= 0 && nx < S && ny < S && !lobe[k] && r[k] > 0) { lobe[k] = 1; st.push(k); } } }
+  let best = -1; for (let i = 0; i < r.length; i++) if (!lobe[i]) best = Math.max(best, r[i] / r[R * S + R]);
+  return best;
+}
 test('носители колец 1–3 по умолчанию: выбивка, тессера, нож веткой узора; ?carriers=0 — прежняя гравюра; тепло ветка не трогает', () => {
   // по умолчанию: кольца 1–3 — свои номера ветки; городок, кольца 4–11 и изнанка — без ветки
   eq([1, 2, 3].map(SM.mediumName), ['stipple', 'tessera', 'woodcut'], 'носители колец 1–3:');
@@ -1547,6 +1564,16 @@ test('носители колец 1–3 по умолчанию: выбивка,
     && /else if \(code > 0\.7\) col = CINN;\n  else if \(code > 0\.5\) col = CANDLE;/.test(rd), 'ветка добралась до тепла или киновари');
   const p0 = rd.indexOf('const float PECK_Q['), pat = rd.slice(p0, rd.indexOf('void main()', p0));
   ok(p0 > 0 && pat.length > 200 && !/uTick|uSeam|uGlitch/.test(pat), 'узоры носителей колец 1–3 зависят от времени');
+  // ветка в кадре — с носителем через шов: на сборке новую или прежнюю выбирает та же строка развёртки, что веса носителя
+  // (fresh), а на роспуске ветка ползёт тем же выражением, что основной узор (ревью: подмены `vec4 mP = uMedP[0];`,
+  // `uMedP[1]` и снятая строка сползания проходили). Выбор — из оттиска как есть, вычислен в JS
+  const selA = /\n  vec4 mA = ([^,\n]+), mB = [^;\n]+;/.exec(rd), selP = /\n  vec4 mP = ([^;\n]+);/.exec(rd);
+  ok(selA && selP, 'в оттиске нет выбора носителя и ветки');
+  const pick = s => new Function('fresh', 'uMed', 'uMedP', 'return ' + s + ';'), MEDQ = ['новый', 'новый·2', 'прежний', 'прежний·2'], PATQ = ['новая', 'прежняя'];
+  eq([true, false].map(fr => [pick(selA[1])(fr, MEDQ, PATQ), pick(selP[1])(fr, MEDQ, PATQ)]), [['новый', 'новая'], ['прежний', 'прежняя']], 'носитель и ветка выше и ниже строки сборки:');
+  const crawl = /\n  if \(uSeam\.x > 0\.001 && !back\) th = mix\(th, ([^;\n]+)\);/.exec(rd), t0 = rd.indexOf('float tp = '), t1 = rd.indexOf('thB = mix(th, tp, mP.y);', t0);
+  const crawlP = t0 > 0 && t1 > t0 ? /\n    if \(uSeam\.x > 0\.001 && !back\) tp = mix\(tp, ([^;\n]+)\);/.exec(rd.slice(t0, t1)) : null;
+  ok(crawl && crawlP && crawlP[1] === crawl[1], 'на роспуске ветка не ползёт или ползёт не так, как узор носителя');
   // лист: свои носители — по умолчанию, ?carriers=0 — гравюра; ветка идёт с носителем через шов (спуск, шаг, сборка) и в кадр; внизу её нет
   ok(/const CARRIERS = qn\('carriers', 1\) > 0;/.test(mn) && /const patOf = ring => patternOf\(ring, CARRIERS\);/.test(mn), 'носители колец 1–3 не по умолчанию или ?carriers=0 не читается');
   ok(/med: mediumOf\(ringQ\(\)\), medTo: null, to: null, (plate: plateNow\(\), )?pat: patOf\(ringQ\(\)\) \};\n  loadUnder/.test(mn) && /seam = \{ kind, stage: 'unravel', k: 0, t: 0, clock: 0, med: mediumOf\(ringQ\(\)\), medTo: null, to: null, (plate: plateNow\(\), )?pat: patOf\(ringQ\(\)\) \};/.test(mn)
@@ -1566,10 +1593,15 @@ test('выбивка: ямки растут с темнотой и не слив
   let worst = 0, at = 0;
   for (let l = 0; l <= 50; l++) { const d = Math.abs(carrierNight(f, l / 50) - carrierNight(g, l / 50)); if (d > worst) { worst = d; at = l / 50; } }
   ok(worst <= 0.015, `тон выбивки разошёлся с гравюрой на ${(100 * worst).toFixed(1)} % при яркости ${at}`);
-  // средний тон: до середины шкалы — отдельные ямки (в тёмных частях больше двух клеток 6×4 — меньше 2 % тёмного), за
-  // серединой — отдельные светлые лунки. У пробы (брусок 4×2, ямка разом) при 43 % ночи в таких частях было 29 % — лабиринт
-  for (const night of [0.4, 0.43, 0.45]) { const p = carrierParts(f, W, 1 - night, true, 48); ok(p.big < 0.02, `при ${night * 100} % ночи ямки слились: ${(100 * p.big).toFixed(1)} % тёмного в частях больше двух клеток, самая большая — ${p.mx}`); }
+  // средний тон: до середины шкалы — отдельные ямки (в тёмных частях больше двух клеток 6×4 — меньше 2 % тёмного; самая
+  // большая — не больше 50 точек, как у первой выбивки), за серединой — отдельные светлые лунки. У пробы (брусок 4×2, ямка
+  // разом) при 43 % ночи в таких частях было 29 % — лабиринт
+  for (const night of [0.4, 0.43, 0.45]) { const p = carrierParts(f, W, 1 - night, true, 48); ok(p.big < 0.02 && p.mx <= 50, `при ${night * 100} % ночи ямки слились: ${(100 * p.big).toFixed(1)} % тёмного в частях больше двух клеток, самая большая — ${p.mx}`); }
   for (const night of [0.55, 0.57, 0.6]) { const p = carrierParts(f, W, 1 - night, false, 48); ok(p.big < 0.02, `при ${night * 100} % ночи светлые лунки слились: ${(100 * p.big).toFixed(1)} %, самая большая — ${p.mx}`); }
+  // ряды ударов от руки, а не сетка (ревью C4): в полутоне узор не растр — вторичный пик автокорреляции маски ночи не выше
+  // 0,3 (у первой выбивки — шашки 6×4 под 7° — было 0,39–0,56 на этой мере, у газетной точки кольца 7 — около 0,8)
+  const reg = [0.3, 0.4, 0.5, 0.6].map(n => carrierPeak(f, W, 160, 1 - n, 24));
+  ok(reg.every(v => v <= 0.3), 'выбивка в полутоне — решётка: пик автокорреляции при 30 / 40 / 50 / 60 % ночи ' + reg.map(v => v.toFixed(2)).join(' / '));
   // ямки растут с темнотой: средняя тёмная часть при 10, 25 и 40 % ночи всё крупнее; в глухой тени светлые лунки — по 2–3 точки
   const m = [0.1, 0.25, 0.4].map(n => carrierParts(f, W, 1 - n, true, 48).mean);
   ok(m[0] < m[1] && m[1] < m[2], 'ямки не растут с темнотой: ' + m.map(v => v.toFixed(1)));
@@ -1577,13 +1609,14 @@ test('выбивка: ямки растут с темнотой и не слив
   ok(hole >= 1.5 && hole <= 4, 'в глухой тени светлые лунки не по 2–3 точки: ' + hole.toFixed(1));
 });
 
-test('тессера только на поверхности: ночное небо и дымка над горизонтом — гравюрой, без светлых квадратиков', () => {
-  const rd = read('../proto3d/render.js'), { tessTh, nz } = carriersJS(rd);
-  // условие ветки — из оттиска как есть: номер ветки mP.x и глубина d (небо — d ≥ 1); дальняя земля в тумане — земля
+test('тессера и выбивка только на поверхности: ночное небо и дымка над горизонтом — гравюрой, без квадратиков и комков', () => {
+  const rd = read('../proto3d/render.js'), { tessTh, peckTh, nz } = carriersJS(rd);
+  // условие ветки — из оттиска как есть: номер ветки mP.x и глубина d (небо — d ≥ 1); дальняя земля в тумане — земля.
+  // Нож режет и небо (лежачие резы — штриховка неба в ксилографии); выбивка — как тессера: на небе её ветки нет (ревью C5)
   const m = /if \((mP\.x > 0\.5 && [^\n]*?)\) \{\n    vec2 ip = floor\(qq\);/.exec(rd);
   ok(m, 'в оттиске нет условия ветки');
   const branch = new Function('mPx', 'd', 'return ' + m[1].replace(/mP\.x/g, 'mPx') + ';');
-  eq([1, 2, 3].map(p => branch(p, 1.0)), [true, false, true], 'ветка на небе (выбивка, тессера, нож):');
+  eq([1, 2, 3].map(p => branch(p, 1.0)), [false, false, true], 'ветка на небе (выбивка, тессера, нож):');
   eq([1, 2, 3].map(p => branch(p, 0.9999)), [true, true, true], 'ветка на поверхности и на дальней земле:');
   eq([branch(0, 0.5), branch(0, 1.0)], [false, false], 'ветка без номера:');
   // ночное небо кольца 2: дымка у горизонта (яркость до 0,12, как uHaze ночью) печатается порогом по условию ветки —
@@ -1602,6 +1635,19 @@ test('тессера только на поверхности: ночное не
   };
   eq(squares(1.0), 0, 'светлых плиток 3×3 на ночном небе:');
   ok(squares(0.5) >= 20, 'тессера не кладёт камешки на землю: плиток ' + squares(0.5));
+  // кольцо 1, та же дымка: костяных комков от 4 точек (связно по сторонам) на небе нет — одиночные точки гравюры, как у
+  // звёзд; на земле дымка — ямками (выбивка жива). У первой выбивки на небе ar_2 ночью таких комков было 81, до 15 точек
+  const clumps = d => {
+    const on = new Uint8Array(W * H), seen = new Uint8Array(W * H); let n = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) on[y * W + x] = 0.12 * Math.pow(1 - y / H, 2) > (branch(1, d) ? peckTh(x, y) : nz([x, y])) ? 1 : 0;
+    for (let i = 0; i < on.length; i++) { if (!on[i] || seen[i]) continue; let sz = 0; const st = [i]; seen[i] = 1;
+      while (st.length) { const j = st.pop(), x = j % W, y = (j - x) / W; sz++;
+        for (const k of [x > 0 ? j - 1 : -1, x < W - 1 ? j + 1 : -1, y > 0 ? j - W : -1, y < H - 1 ? j + W : -1]) if (k >= 0 && on[k] && !seen[k]) { seen[k] = 1; st.push(k); } }
+      if (sz >= 4) n++; }
+    return n;
+  };
+  eq(clumps(1.0), 0, 'костяных комков от 4 точек на ночном небе кольца 1:');
+  ok(clumps(0.5) >= 20, 'выбивка не кладёт ямки на землю: комков ' + clumps(0.5));
 });
 
 test('нож: днём порог к чёрному и рваные резы, как в пробе; в низком ключе (ночь) тон честный — ночь светла, как у гравюры', () => {
@@ -1615,6 +1661,16 @@ test('нож: днём порог к чёрному и рваные резы, к
   const W = 256, day = carrierField((x, y) => knifeTh(x, y, P, ang, 0), W), night = carrierField((x, y) => knifeTh(x, y, P, ang, 1), W), g = carrierField((x, y) => nz([x, y]), W);
   // ночь: кость на тёмных ступенях — как у гравюры (в пределах 1,5 %); у пробы при яркости 0,1 кости не было вовсе
   for (const l of [0.02, 0.05, 0.1, 0.15, 0.2, 0.3]) near(1 - carrierNight(night, l), 1 - carrierNight(g, l), 0.015, 'ночью при яркости ' + l + ' кость:');
+  // от дня к ночи — плавно, а не одним кадром на закате: в середине заката (солнце 0,225 при свете 0,30) ключ промежуточный;
+  // доля кости ножа при яркости 0,2 за шаг ключа 0,05 меняется не больше чем на 0,03 и не проседает больше чем на 0,005 —
+  // строгого роста нет: волокно доски гаснет с ключом, и в начале доля чуть сходит (ревью: ступенька ключа и
+  // step(0.5, low) в ноже проходили)
+  const dusk = RND.lowKey({ amb: 0.30, sun: 0.225 });
+  ok(dusk > 0.4 && dusk < 0.6, 'в середине заката ключ не промежуточный: ' + dusk);
+  const bone = low => 1 - carrierNight(carrierField((x, y) => knifeTh(x, y, P, ang, low), W), 0.2);
+  let pb = bone(0), jump = 0, drop = 0;
+  for (let k = 1; k <= 20; k++) { const b = bone(k / 20); jump = Math.max(jump, Math.abs(b - pb)); drop = Math.max(drop, pb - b); pb = b; }
+  ok(jump <= 0.03 && drop <= 0.005, `нож переходит к ночи ступенькой: шаг доли кости до ${jump.toFixed(3)}, просадка ${drop.toFixed(3)}`);
   // день — как в пробе: темнее 0,25 — почти сплошная чёрная масса, середина шкалы — резы
   for (const l of [0.05, 0.15, 0.25]) ok(1 - carrierNight(day, l) < 0.03, 'днём при яркости ' + l + ' чёрное не сплошное: кость ' + (1 - carrierNight(day, l)).toFixed(3));
   const mid = 1 - carrierNight(day, 0.5); ok(mid > 0.25 && mid < 0.45, 'днём середина шкалы не резами: кость ' + mid.toFixed(3));
