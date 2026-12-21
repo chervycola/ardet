@@ -115,15 +115,18 @@ export const PLAT = { L: 250, FIRE: 300, MIN: 120 };
 //          дугой LEN ед. от пересечения с первым следом над дугой «Бездна» → мачта; брус в конце — там, где кончилось пятно. К
 //          северо-западу (решение сборки §1.2) пересечения над этой дугой нет ни при каком сдвиге 1,5–2,5 тыс. (пеленги 195–250°:
 //          следы пересекаются над NP и SW); при 183° обрубок шёл вдоль кромки эпох 7/8 у мачты (весь — ближе 120 ед.) и к концу
-//          отходил от кольца лишь на 351 ед. — читался двойной кромкой. При 150° (к юго-западу) след пересекает первый посередине
-//          дуги (6,5 тыс. от «Бездны»): обрубок лежит в северо-западной четверти, у кромок эпох — 28 % длины, конец — в 528 ед. от
-//          кольца (правка по проверке глазами; больше — только сдвигом сверх 2 тыс. или дугой длиннее 2,5 тыс., это слово автора);
+//          отходил от кольца лишь на 351 ед. — читался двойной кромкой. При 150° и 2 тыс. (к юго-западу, прежняя сборка) след
+//          пересекал первый посередине дуги, но под углом в 12°: обрубок первые 35 % длины шёл в 0–4 точках общего вида от нити
+//          кольца, конец — в 528 ед. от кольца и в 13 точках от узелка морозилки, клубок (проверка глазами 21.12). Сдвиг 4 тыс. на
+//          165° (решение сборки 21.12 — вне прежних 1,5–2 тыс.): пересечение — посередине дуги (8,1 тыс. от «Бездны»), угол вдвое
+//          круче, обрубок отходит от кольца отдельной дугой; конец — в 947 ед. от кольца (≈ 23 точки общего вида), в 2,3 тыс. от
+//          морозилки и в 510 ед. от кромки эпохи; у кромок — 15 % длины, до огня — дальше 400 ед.;
 //   loop — петля «ракеткой» с дуги пагода → отель: стрелка в AT ед. от пагоды (кольцо 9), стебель STEM ед. внутрь под углом ANGLE,
 //          петля ≈ LEN ед.: горло — две касательные под углом THROAT, голова вытянута вдоль следа (ось — на долю AXIS от стебля к
 //          следу), полуширина WIDE ед.
 export const EGGS = ['stub', 'loop'];
 export const EGG = {
-  stub: { DIR: 150, MAG: 2000, LEN: 2500 },
+  stub: { DIR: 165, MAG: 4000, LEN: 2500 },
   loop: { arc: 'ES', AT: 1900, STEM: 550, ANGLE: 45, LEN: 3000, THROAT: 35, WIDE: 200, AXIS: 0.8 },
 };
 
@@ -244,7 +247,7 @@ function cupTrace(knots, ring) {
     const B = O[(i + 1) % O.length]; pts.push({ x: B.x, y: B.y });
     arcs.push({ id: O[i].k + B.k, a: O[i].k, b: B.k, pts });
   }
-  return { C: { x: C.x, y: C.y }, Rm, rAt, base, knots: O, arcs, amp };
+  return { C: { x: C.x, y: C.y }, Rm, rAt, base, arcs };          // base — сплайн без дрожи: им проверка меряет дрожь края
 }
 
 // ── сеть ──
@@ -570,7 +573,12 @@ function sub(net, st, h, K) {
   // разворот на стоянке: держат «назад», а ход уже ноль
   if (st.v === 0 && K.back && !K.fwd && !st.lockBack) {
     st.rev += h;
-    if (st.rev >= C.REVERSE) { st.dir = -st.dir; st.rev = 0; st.ph = -1; st.lockBack = true; st.ev.push({ k: 'reverse' }); }   // ещё раз — только отпустив
+    if (st.rev >= C.REVERSE) {
+      st.dir = -st.dir; st.rev = 0; st.ph = -1; st.lockBack = true; st.ev.push({ k: 'reverse' });   // ещё раз — только отпустив
+      // перевод на один проход: развернулся — пройденные перья возвращаются сразу, не дожидаясь 200 ед. (иначе за спиной у перекрёстка
+      // оставалась щёлка на той ноге, куда теперь везёт «прямо» — правка по проверке кода)
+      for (const k in st.blades) if (st.blades[k].passedAt !== undefined) st.blades[k].passedAt = -Infinity;
+    }
   } else st.rev = 0;
 }
 
@@ -667,8 +675,8 @@ export function walkUnpack(net, rows) {
   const W = new Map();
   if (!Array.isArray(rows)) return W;
   for (const r of rows) {
-    if (!Array.isArray(r) || r.length !== 3 || typeof r[0] !== 'string') continue;
-    const E = net.edges[r[0]], a = +r[1], b = +r[2];
+    if (!Array.isArray(r) || r.length !== 3 || typeof r[0] !== 'string' || typeof r[1] !== 'number' || typeof r[2] !== 'number') continue;   // числа — только числами
+    const E = net.edges[r[0]], a = r[1], b = r[2];
     if (!E || E.kind === 'egg' || !Number.isFinite(a) || !Number.isFinite(b)) continue;
     walkAdd(W, E.id, clamp(Math.min(a, b), 0, E.L), clamp(Math.max(a, b), 0, E.L));
   }
@@ -786,15 +794,19 @@ function throwBlade(st, b, d, K, press) {
 }
 // шейка петли (решение сборки §3 B): пружина без ручки. Пока рычаг ходит — перо «на круг» и на каждом размахе вздрагивает; рычаг
 // стоит PULL с — перо тянется к выходу, CALM с — на выходе. Решает запор: подъехал к шейке ближе LOCK0 + v·BLADE — как стоит перо,
-// так и пойдёт. Развернулся — та же шейка и то же правило
+// так и пойдёт. Запор взят — перо заперто: покой, добранный уже за запором, его не двигает (ни скрипа, ни щелчка «на выходе», рисунок —
+// по запору: правка по проверке кода — звук и рисунок говорили «выход», а вагонетка шла на круг); прошёл шейку — перо снова идёт за
+// покоем. Развернулся — та же шейка и то же правило
 function neckStep(net, st, h) {
   const E = net.edges[st.edge], nk = st.neck;
   if (!E || E.egg !== 'loop' || st.at === 'hub') { nk.at = 0; nk.lock = null; nk.strokes = st.strokes; return; }
   if (nk.strokes !== st.strokes) { nk.strokes = st.strokes; st.ev.push({ k: 'snap' }); nk.twitch = st.t; }   // размах — перо вздрагивает
-  const was = nk.at;
-  nk.at = st.calm >= SW.CALM ? 1 : st.calm >= SW.PULL ? (st.calm - SW.PULL) / (SW.CALM - SW.PULL) * 0.85 : 0;
-  if (was === 0 && nk.at > 0 && nk.at < 1) st.ev.push({ k: 'pull' });
-  if (was < 1 && nk.at === 1) st.ev.push({ k: 'open' });
+  if (nk.lock === null) {
+    const was = nk.at;
+    nk.at = st.calm >= SW.CALM ? 1 : st.calm >= SW.PULL ? (st.calm - SW.PULL) / (SW.CALM - SW.PULL) * 0.85 : 0;
+    if (was === 0 && nk.at > 0 && nk.at < 1) st.ev.push({ k: 'pull' });
+    if (was < 1 && nk.at === 1) st.ev.push({ k: 'open' });
+  }
   // запор шейки: впереди по ходу — шейка с конца петли
   if (E.kind === 'egg' && E.closed) {
     const J = nextJoint(E, st.s, st.dir), d = Math.abs(J.s - st.s);

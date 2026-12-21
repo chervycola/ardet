@@ -149,7 +149,7 @@ const POCKET0 = { ticket: false, kept: [], met: [], wd: 0, shadow: false, cache:
 const pocket = (() => { try { const d = JSON.parse(localStorage.getItem(UND_KEY) || '{}'); return { ticket: !!d.ticket, kept: Array.isArray(d.kept) ? d.kept : [], met: Array.isArray(d.met) ? d.met : [], wd: +d.wd || 0,
   shadow: !!d.shadow, cache: !!d.cache, copies: +d.copies || 0, u2: +d.u2 || 0, signed: !!d.signed, mossHeard: !!d.mossHeard, onk: +d.onk || 0, south: +d.south || 0, palm: d.palm && Number.isFinite(+d.palm.seed) ? { seed: +d.palm.seed, smear: clamp(+d.palm.smear || 0, 0, 1) } : null,
   branches: Array.isArray(d.branches) ? [...new Set(d.branches.filter(id => CART_EGGS.includes(id)))] : [],
-  walked: Array.isArray(d.walked) ? d.walked.filter(r => Array.isArray(r) && r.length === 3 && typeof r[0] === 'string' && r[0].length <= 24 && Number.isFinite(+r[1]) && Number.isFinite(+r[2])).slice(0, 400) : [] }; } catch (e) { return { ...POCKET0, kept: [], met: [], branches: [], walked: [] }; } })();
+  walked: Array.isArray(d.walked) ? d.walked.filter(r => Array.isArray(r) && r.length === 3 && typeof r[0] === 'string' && r[0].length <= 24 && typeof r[1] === 'number' && typeof r[2] === 'number' && Number.isFinite(r[1]) && Number.isFinite(r[2])).slice(0, 400) : [] }; } catch (e) { return { ...POCKET0, kept: [], met: [], branches: [], walked: [] }; } })();
 let southSave = 0;
 const savePocket = () => { try { localStorage.setItem(UND_KEY, JSON.stringify(pocket)); } catch (e) { /* не помнится */ } };
 const seenScenes = new Set();                           // сцены спусков, показанные за этот заход: первое дело — сцена, второе — вниз
@@ -1131,8 +1131,8 @@ function cartTick(dt) {
   // вагонетки): ветка проявляется, когда нарисованный круг накрыл её стрелку
   const M0 = cart.map, got = discover(cart.net, st, cartLightR(cart.t), M0.V && M0.ember ? M0.fromPx(M0.ember[0], M0.ember[1]) : undefined);
   if (got.length && CART_Q === '1') { for (const id of got) if (!pocket.branches.includes(id)) pocket.branches.push(id); savePocket(); }
-  // опись пройденного — в карман: на стоянке или раз в 5 с пути (не каждый кадр); под ?cart=all и под &cartWalk= — не пишется
-  if (CART_Q === '1' && CART_WALK === null && st.walkN !== cart.walkSaved && (st.v === 0 || cart.t - cart.walkAt >= 5)) { pocket.walked = walkPack(st.walked); savePocket(); cart.walkSaved = st.walkN; cart.walkAt = cart.t; }
+  // опись пройденного — в карман: на стоянке или раз в 5 с пути (не каждый кадр) и при скрытии вкладки (cartSaveWalk)
+  if (st.v === 0 || cart.t - cart.walkAt >= 5) cartSaveWalk();
   // пасхалки по времени (carteggs.js): звон вернулся слева — постаревший; телефон в нише на ходу и обрыв на тормозе; кот молчит
   for (const e of eggTick(cart.net, cart.eggs, st, cart.t, dt, cartLightR(cart.t))) {
     if (!cart.heard) continue;
@@ -1168,6 +1168,12 @@ function cartTick(dt) {
   // в пути ничего не грузится
   if (cart.prep && cart.prep.length && cart.map.prepareSome(cart.prep[0], CART_PREP_MS)) cart.prep.shift();
 }
+// опись пройденного — в карман, если приросла с прошлой записи; под ?cart=all и под &cartWalk= — не пишется
+function cartSaveWalk() {
+  const st = cart.st;
+  if (CART_Q !== '1' || CART_WALK !== null || st.walkN === cart.walkSaved) return;
+  pocket.walked = walkPack(st.walked); savePocket(); cart.walkSaved = st.walkN; cart.walkAt = cart.t;
+}
 // стук на карте: волна поднятого тона, хвост трубы; изредка стучат в ответ — но не у закрытой станции (§4.3).
 // Пасхалки стука (carteggs.js eggKnock): на кольце хвост металла уходит вправо — звон пошёл по кольцу (K); у затопленного подвала
 // «раз — потом два» — сразу тот же ритм из-за воды, глухо (C; тогда из темноты не отвечают); от торца тупика впереди — тихий отзвук
@@ -1197,7 +1203,9 @@ function cartFrame() {
   M.layout(viewOf(cart.net, st));
   M.draw(st, { t: cart.t, knocks: cart.knocks, now: cart.t, eggs: cart.eggs });
   const ru = ringUnder(cart.net, st), pl0 = ru.t > 0 ? plateMix(plateOf(ru.a, plateK()), plateOf(ru.b, plateK()), ru.t) : plateOf(ru.a, plateK());
-  const pl = CART_VIGN === 1 ? pl0 : { ...pl0, vign: pl0.vign.map(v => v * CART_VIGN) };
+  // на листе — ячейка зерна пластины в точку и кромка не шире, чем у кольца 0 (правка по проверке глазами: в кольцах 1–3 и 10–11
+  // клетка в три точки давала пятна ровной смеси без растра, а кромка в 15–24 точки грязнила побуревшую кайму листа)
+  const onSheet = CART_STYLE === 'sheet', pl = { ...pl0, vign: CART_VIGN === 1 ? pl0.vign : pl0.vign.map(v => v * CART_VIGN), cell: onSheet ? 1 : pl0.cell, edge: onSheet ? Math.min(pl0.edge, plateOf(0, plateK()).edge) : pl0.edge };
   setMed(mediumOf(0), mediumOf(0), PAT0, PAT0);
   const tanY = Math.tan(FOV_Y / 2), F = {
     eye: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, 1], tanX: tanY * R.w / R.h, tanY, near: NEAR, far: FAR,
@@ -2091,8 +2099,9 @@ function bindInput(canvas) {
   window.addEventListener('keyup', e => keys.delete(e.code));
   window.addEventListener('blur', () => keys.clear());
   // лист спрятали (вкладка, телефон погас): кадров нет — вагонетка не шагает, и её ровные звуки (качение, тормоз, визг на кривой,
-  // звонок в нише) так и тянулись бы; глушим их, вернулся — шаг вагонетки ставит их заново
-  document.addEventListener('visibilitychange', () => { if (document.hidden && cart) USND.cartQuiet(); });
+  // звонок в нише) так и тянулись бы; глушим их, вернулся — шаг вагонетки ставит их заново. И опись пройденного — в карман: скрытую
+  // вкладку на телефоне могут закрыть, а пишется она раз в 5 с пути
+  document.addEventListener('visibilitychange', () => { if (document.hidden && cart) { USND.cartQuiet(); cartSaveWalk(); } });
   const turn = (dx, dy, k) => { S.yaw += dx * k; S.pitch = clamp(S.pitch - dy * k, -1.2, 1.2); };
   let mouseDown = false;
   canvas.addEventListener('pointerdown', e => {

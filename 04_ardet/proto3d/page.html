@@ -83,6 +83,11 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 #p3.cart #p3foot { align-items: flex-end; }
 #p3.cart #p3bVol, #p3.cart #p3bScene, #p3.cart #p3bWho, #p3.cart #p3bGale, #p3.cart #p3bTour { display: none; }
 #p3.cart #p3c { cursor: default; }   /* над картой перекрестие читается прицелом */
+/* поверх карты — без гладкой полупрозрачной смеси (правка по проверке глазами): ярлыка музыки нет (киноварь и полупрозрачная бумага
+   с тенью ложились на лист), кнопка стука непрозрачная — ночь в рамке кости; нажата — кость */
+body:has(#p3.cart) #ardetRadioWrap, body:has(#p3.cart) #ardetRadioPanel { display: none; }
+#p3.cart #p3bKnock { background: var(--night); border-color: var(--bone); }
+#p3.cart #p3bKnock:active { background: var(--bone); color: var(--night); }
 /* лист игры (build.js --ardet3d; proto3d/shell.js): кнопки пробы убраны, пока не позвали (⋯ или 0); справа — ярлык музыки */
 #p3.game #p3bar, #p3.game #p3cap { display: none; }
 #p3.game.dbg #p3bar { display: flex; right: calc(58px + env(safe-area-inset-right, 0px)); left: calc(52px + env(safe-area-inset-left, 0px)); }

@@ -5442,7 +5442,8 @@ test('вагонетка v2 · правки: лист — опись пройд�
   { const st = CRT.cartState(net); CRT.placeCart(net, st, 'W', 1, 1, 300); v2run(st, 3, { fwd: true });
     const sg = st.walked.get('W'); ok(sg && sg.length === 1 && sg[0][0] <= 1 + 1e-6 && Math.abs(sg[0][1] - st.s) < 1e-6 && st.walkN > 0, 'опись хода по западной трубе: ' + JSON.stringify(sg)); }
   { const st = v2at('egg:loop', 100, 1, 300, ['loop']); v2run(st, 1, { fwd: true }); ok(!st.walked.has('egg:loop'), 'пасхальная ветка — в описи пройденного'); }
-  eq(CRT.walkPack(CRT.walkUnpack(net, [['W', 0, 500], ['W', 480, 900], ['egg:stub', 0, 10], ['nope', 0, 1], ['S', 'a', 3], ['N', -50, 99999], 'x', null, ['E', 7, 3]])), [['W', 0, 900], ['N', 0, Math.ceil(net.edges.N.L)], ['E', 3, 7]], 'опись из кармана — не по белому списку:');
+  // числа — только числами: «5» строкой и null — мусор (правка по проверке кода: +r[1] пропускал строки, null и true)
+  eq(CRT.walkPack(CRT.walkUnpack(net, [['W', 0, 500], ['W', 480, 900], ['egg:stub', 0, 10], ['nope', 0, 1], ['S', 'a', 3], ['S', '5', 900], ['P', null, 700], ['N', -50, 99999], 'x', null, ['E', 7, 3]])), [['W', 0, 900], ['N', 0, Math.ceil(net.edges.N.L)], ['E', 3, 7]], 'опись из кармана — не по белому списку:');
   const walked = new Map(); CRT.walkAdd(walked, 'W', 0, 2000);
   const M = CMAP.makeCartMap({ ...CMAP_GEO(CRT.openSet(net, '1'), 'sheet'), walked }, 960, 540), st = v2at('W', 5200, 1, 0), V = M.layout('W'); M.draw(st, { t: 0, now: 0 });
   const share = (a, b) => { const T = V.threads.W; let n = 0, on = 0; for (let i = 0; i < T.s.length; i++) { if (T.s[i] < a || T.s[i] > b) continue; const x = T.px[i * 2], y = T.px[i * 2 + 1]; if (V.mark[y * M.w + x] !== CMAP.MARK.FACE || Math.hypot(x - M.cart[0], y - M.cart[1]) < 12) continue; n++; if (M.buf[(y * M.w + x) * 4 + 1] === ink) on++; } return on / Math.max(1, n); };
@@ -5453,7 +5454,7 @@ test('вагонетка v2 · правки: лист — опись пройд�
   { const T = VB.threads.W; let n = 0, on = 0; for (let i = 0; i < T.s.length; i++) { const x = T.px[i * 2], y = T.px[i * 2 + 1]; if (VB.mark[y * B.w + x] !== CMAP.MARK.FACE || Math.hypot(x - B.cart[0], y - B.cart[1]) < 12) continue; n++; if (B.buf[(y * B.w + x) * 4 + 1] === ink) on++; } ok(on / n > 0.95, '?cart=all: не всё пройдено'); }
   const mn = read('../proto3d/main.js');
   ok(mn.includes("const walked = CART_Q === 'all' ? null : walkUnpack(net, CART_WALK === null ? pocket.walked : []);") && mn.includes("walked: walked || 'all' };") && mn.includes('if (walked) st.walked = walked;'), 'лист не рисует опись из кармана (или под ?cart=all — не всё)');
-  ok(mn.includes("if (CART_Q === '1' && CART_WALK === null && st.walkN !== cart.walkSaved && (st.v === 0 || cart.t - cart.walkAt >= 5)) { pocket.walked = walkPack(st.walked); savePocket();"), 'опись не пишется в карман или пишется каждый кадр');
+  ok(mn.includes("if (st.v === 0 || cart.t - cart.walkAt >= 5) cartSaveWalk();"), 'опись не пишется в карман или пишется каждый кадр');
   ok(mn.includes("walked: Array.isArray(d.walked) ? d.walked.filter(r => Array.isArray(r) && r.length === 3 && typeof r[0] === 'string'"), 'опись из кармана не по образцу');
 });
 
@@ -5491,11 +5492,21 @@ test('вагонетка v2 · правки: лист без гладкой се
   const ds = []; for (let x = 40; x < w - 40; x += 7) { const d = depth(x); if (d > 0) ds.push(d); }
   ok(ds.length > 50 && Math.max(...ds) - Math.min(...ds) >= 6, 'край каймы ровный: ' + (ds.length ? Math.min(...ds) + '…' + Math.max(...ds) : 'нет'));
   // след сгиба: столбец у FOLD ширины кадра — бумага темнее соседей
-  { let fold = 0, rows = 0; for (let y = 60; y < h - 60; y++) { const xs = []; for (let x = Math.round(AG.FOLD * w) - 2; x <= Math.round(AG.FOLD * w) + 2; x++) { const t = sheetT(x, y); if (t >= 0) xs.push(t); } if (xs.length < 4) continue; rows++; if (Math.min(...xs) <= T8(AG.FOLD_T) + 1) fold++; } ok(rows > 50 && fold / rows > 0.9, `следа сгиба нет: ${fold} из ${rows}`); }
+  // (против бумаги рядом, а не той же константы: правка по проверке кода — сгиб с FOLD_T 0,99 проверка пропускала)
+  { let fold = 0, rows = 0; const fx = Math.round(AG.FOLD * w);
+    for (let y = 60; y < h - 60; y++) {
+      const xs = [], ref = []; for (let x = fx - 2; x <= fx + 2; x++) { const t = sheetT(x, y); if (t >= 0) xs.push(t); } for (const x of [fx - 6, fx - 5, fx + 5, fx + 6]) { const t = sheetT(x, y); if (t >= 0) ref.push(t); }
+      if (xs.length < 4 || ref.length < 2) continue; rows++; if (Math.min(...xs) <= Math.max(...ref) - 10) fold++;
+    }
+    ok(rows > 50 && fold / rows > 0.9, `следа сгиба нет: ${fold} из ${rows}`); }
+  // крап: пятнышки в 1–3 точки тона SPECK_T — их начала ≈ SPECK от точек листа (правка по проверке кода: пропавший крап проверка не видела)
+  { const SP = T8(AG.SPECK_T) - Math.round(CMAP.LOOK.sheet.DOWN * 255); let n = 0, all = 0;
+    for (let i = 0; i < w * h; i++) { if (V.mark[i] !== CMAP.MARK.FACE || V.lo[i * 4 + 1] !== 0) continue; all++; if (V.lo[i * 4] === SP) n++; }
+    ok(n >= 0.5 * AG.SPECK * all && n <= 3 * AG.SPECK * all, `крап: ${n} точек на ${all} точек листа (≈ ${Math.round(2 * AG.SPECK * all)} ждали)`); }
   // всё это — растр (код 0), не новая краска
   for (let i = 0; i < w * h; i++) if (V.mark[i] === CMAP.MARK.FACE && V.ring[i] >= 11) ok(V.lo[i * 4 + 1] === 0, 'лист за огнём — не растр');
   const mn = read('../proto3d/main.js');
-  ok(mn.includes("const CART_VIGN = clamp(qn('cartVign', CART_STYLE === 'sheet' ? 0 : 1), 0, 1);") && mn.includes('const pl = CART_VIGN === 1 ? pl0 : { ...pl0, vign: pl0.vign.map(v => v * CART_VIGN) };'), 'на листе виньетка пластины не погашена (гладкая серая)');
+  ok(mn.includes("const CART_VIGN = clamp(qn('cartVign', CART_STYLE === 'sheet' ? 0 : 1), 0, 1);") && mn.includes('vign: CART_VIGN === 1 ? pl0.vign : pl0.vign.map(v => v * CART_VIGN)'), 'на листе виньетка пластины не погашена (гладкая серая)');
 });
 
 test('вагонетка v2 · правки: шейка петли — вздрагивание видно: держится SW.TWITCH (0,3 с) и вдвое шире щёлки «на круг»', () => {
@@ -5582,7 +5593,7 @@ test('вагонетка v2 · правки: свет находит ветку 
     eq(CRT.discover(net, st, R), [], 'нашёл ветку издалека:'); eq(CRT.discover(net, st, R, ember), ['stub'], 'свет уголька накрыл стрелку — не нашёл:'); }
   const mn = read('../proto3d/main.js');
   ok(mn.includes('got = discover(cart.net, st, cartLightR(cart.t), M0.V && M0.ember ? M0.fromPx(M0.ember[0], M0.ember[1]) : undefined);'), 'в листе ветку находит не свет уголька');
-  ok(mn.includes("document.addEventListener('visibilitychange', () => { if (document.hidden && cart) USND.cartQuiet(); });") && /export function cartQuiet\(\) \{ roll\(0\); brake\(0\); curve\(0\); phoneCut\(\); \}/.test(read('../proto3d/undersound.js')), 'ровные звуки вагонетки не глохнут без кадров');
+  ok(mn.includes("document.addEventListener('visibilitychange', () => { if (document.hidden && cart) { USND.cartQuiet(); cartSaveWalk(); } });") && /export function cartQuiet\(\) \{ roll\(0\); brake\(0\); curve\(0\); phoneCut\(\); \}/.test(read('../proto3d/undersound.js')), 'ровные звуки вагонетки не глохнут без кадров');
   // точка кадра → мир → точка кадра
   { const M = eggMap('sheet'); M.layout('disc'); const p = M.fromPx(400, 300); eq(M.toPx(p.x, p.y), [400, 300], 'fromPx — не обратная toPx:'); }
   // вид перегона в памяти вместе с общим: W → общий → W — тот же лист; W → N — W отдаёт буферы в запас
@@ -5592,18 +5603,258 @@ test('вагонетка v2 · правки: свет находит ветку 
     B.prepare('W'); const st = v2at('W', 3000), va = A.layout('W'), vb = B.layout('W'); ok(va.lo.every((v, i) => v === vb.lo[i]), 'срочный вид ×2 своим ликом — не тот же рисунок'); }
 });
 
-test('вагонетка v2: цена — кадр карты ≤ 2 мс (медиана), смена вида ≤ 50 мс (у каждого вида — лучший из трёх замеров: под чужой нагрузкой единичный замер растягивается); с пасхалками в кадре — в атласе и на листе, стол и телефон', () => {
+// ── ВАГОНЕТКА, вторая редакция: второй круг правок по независимой проверке (код и глаза, 21.12) — каждой правке своя проверка ──
+const v2ink = (M, x, y) => x >= 0 && y >= 0 && x < M.w && y < M.h && M.buf[(y * M.w + x) * 4 + 1] === M.inkCode;
+const v2diff = (a, b) => { let d = 0; for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1]) d++; return d; };
+// вторая точка жирной нити — та же, что у рисунка (cartmap.js secondPx): поперёк хода
+const v2across = (T, i) => { const j = Math.min(i + 1, T.s.length - 1), k0 = Math.max(0, j - 2), dx = T.px[j * 2] - T.px[k0 * 2], dy = T.px[j * 2 + 1] - T.px[k0 * 2 + 1], x = T.px[i * 2], y = T.px[i * 2 + 1]; return Math.abs(dx) >= Math.abs(dy) ? [x, y + 1] : [x + 1, y]; };
+
+test('вагонетка v2 · правки 2: лист — только что пройденное твердеет сразу и на телефоне (точки нити между «· · ·» закреплены за ребром, с второй точкой толщины), без пересборки вида', () => {
+  const net = CART_NET, ink = CMAP.LOOK.sheet.ink;
+  for (const [w, h, small] of [[960, 540, false], [585, 1266, true]]) for (const view of ['disc', 'W']) {
+    const walked = new Map(); CRT.walkAdd(walked, 'W', 0, 1000);
+    const M = CMAP.makeCartMap({ ...CMAP_GEO(CRT.openSet(net, '1'), 'sheet'), walked, small }, w, h), st = v2at('W', 5200), V = M.layout(view); M.draw(st, { t: 0, now: 0 });
+    const T = V.threads.W, g = (x, y) => (x >= 0 && y >= 0 && x < w && y < h ? M.buf[(y * w + x) * 4 + 1] : -1);
+    const share = across => { let n = 0, on = 0; for (let i = 0; i < T.s.length; i++) { if (T.s[i] < 1500 || T.s[i] > 3800) continue; const x = T.px[i * 2], y = T.px[i * 2 + 1]; if (x < 0 || y < 0 || x >= w || y >= h || V.mark[y * w + x] !== CMAP.MARK.FACE || Math.hypot(x - M.cart[0], y - M.cart[1]) < 12) continue; const [X, Y] = across ? v2across(T, i) : [x, y]; if (across && V.mark[Y * w + X] !== CMAP.MARK.FACE) continue; n++; if (g(X, Y) === ink) on++; } return on / Math.max(1, n); };
+    const before = share(false); CRT.walkAdd(walked, 'W', 1000, 4000); M.draw(st, { t: 0, now: 0 });
+    ok(M.V === V && before < 0.6 && share(false) > 0.97, `${w}×${h} вид ${view}: пройденное не твердеет сразу — до ${before.toFixed(2)}, после ${share(false).toFixed(2)}`);
+    if (small) ok(share(true) > 0.9, `${w}×${h} вид ${view}: вторая точка толщины не твердеет сразу: ${share(true).toFixed(2)}`);
+  }
+});
+
+test('вагонетка v2 · правки 2: развернулся сразу за перекрёстком — пройденное перо возвращается сразу («прошёл 200 ед. или развернулся»), на ноге, куда везёт «прямо», щёлки нет', () => {
+  const net = CART_NET, X = net.cross.S, A = X.appr[X.radius], ink = CMAP.LOOK.sheet.ink;
+  for (const past of [40, 120]) {
+    const st = v2at('S', net.edges.S.L - 400, 1, 100); v2run(st, 0.4, { left: true }); v2run(st, 1.0, {});
+    ok(st.blades[A.key] && st.blades[A.key].to !== A.normal, 'перо с радиуса не переведено');
+    v2run(st, 30, {}, s => s.edge !== 'S'); const e1 = st.edge, s1 = st.s;
+    v2run(st, 30, {}, s => Math.abs(s.s - s1) >= past); v2run(st, 5, { back: true }, s => s.v === 0); v2run(st, 0.1, {});
+    const dir0 = st.dir; v2run(st, 1, { back: true }, s => s.ev.some(e => e.k === 'reverse')); ok(st.dir === -dir0, past + ' ед.: не развернулся');
+    v2run(st, 0.7, {});
+    const b = st.blades[A.key]; ok(!b || (b.at === A.normal && b.to === A.normal), `${past} ед. за перекрёстком, развернулся — перо с радиуса не вернулось: ${JSON.stringify(b)}`);
+    const M = eggMap('sheet'); M.layout(CRT.viewOf(net, st)); M.draw(st, { t: 0, now: 0 });
+    const pi = X.ports.findIndex(p => p.e === e1), A2 = X.appr[pi], go = A2.opts[A2.normal], L2 = M.V.legs['x:S'].wide[go], cart = new Set([...M.cartPx.cells, ...M.cartPx.pocket]);
+    let gap = 0, n = 0; for (let j = 0; j < L2.length; j += 2) { const q = L2[j + 1] * M.w + L2[j]; if (cart.has(q)) continue; n++; if (M.buf[q * 4 + 1] !== ink) gap++; }
+    ok(n >= 3 && gap === 0, `${past} ед.: на ноге, куда везёт «прямо» (${net.nodes['x:S'].ports[go].e}), щёлка — ${gap} из ${n}`);
+  }
+});
+
+test('вагонетка v2 · правки 2: шейка петли — покой, добранный уже за запором, перо не двигает: ни скрипа, ни щелчка «на выходе», перо — по запору; прошла вагонетка шейку — перо уходит на выход; рисунок — по запору', () => {
+  const net = CART_NET, LP = net.edges['egg:loop'], lock = v => CRT.SW.LOCK0 + v * CRT.SW.BLADE, N = net.nodes.neck;
+  for (const [calm, v] of [[3.5, 150], [3.7, 60]]) {
+    const st = v2at('egg:loop', LP.L - lock(v) - 3, 1, v, ['loop']); st.calm = calm; const atLocked = [];
+    const ev = v2run(st, 4, {}, s => { if (s.neck.lock !== null) atLocked.push(s.neck.at); return s.edge !== 'egg:loop' || s.s < 100; });
+    const k = ev.find(e => e.k === 'lap' || e.k === 'exit'), opened = ev.find(e => e.k === 'open' || e.k === 'pull' && e.t > 0.02);
+    ok(k && k.k === 'lap', `покой ${calm} с на подходе к шейке — ${k && k.k}, ждали круг`);
+    ok(!opened || opened.t >= k.t, `покой ${calm} с: «${opened && opened.k}» за ${opened ? (k.t - opened.t).toFixed(2) : 0} с до шейки, а поехал на круг`);
+    ok(atLocked.length > 10 && Math.max(...atLocked) === Math.min(...atLocked) && atLocked[0] < 1, `покой ${calm} с: перо за запором двинулось: ${Math.min(...atLocked).toFixed(2)}…${Math.max(...atLocked).toFixed(2)}`);
+    ok(ev.some(e => e.k === 'open' && e.t >= k.t) && st.neck.at === 1, `покой ${calm} с: прошёл шейку — перо не ушло на выход`);
+  }
+  // рисунок — по запору: запор «на круг», а перо уже на выходе — рисуется «на круг» (щёлка на стебле, петля сплошь)
+  for (const style of ['sheet', 'atlas']) {
+    const M = eggMap(style), ink = CMAP.LOOK[style].ink, st = v2at('egg:loop', 900, 1, 300, ['loop']); M.layout(CRT.viewOf(net, st));
+    const lg = M.V.legs.neck.legs, gaps = L2 => { let g = 0; for (let j = 0; j < L2.length; j += 2) if (M.buf[(L2[j + 1] * M.w + L2[j]) * 4 + 1] !== ink) g++; return g; };
+    st.neck = { at: 1, lock: false, twitch: -9, strokes: st.strokes }; M.draw(st, { t: 0, now: st.t });
+    ok(gaps(lg[N.stem]) > 0 && gaps(lg[N.l1]) === 0 && gaps(lg[N.l2]) === 0, `${style}: перо нарисовано не по запору`);
+  }
+});
+
+test('вагонетка v2 · правки 2: лист — старость бумаги в круге света чище, как бумага (кайма, сгиб и крап светлее, чем за кругом), карандаш в круге твёрже', () => {
+  const M = eggMap('sheet', '1'), V = M.layout('disc'), w = M.w, h = M.h;
+  let n = 0, bad = 0;
+  for (let y = 0; y < 10; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (V.mark[i] !== CMAP.MARK.FACE || V.lo[i * 4 + 1] !== 0 || V.lo[i * 4] >= 228) continue; n++; if (V.hi[i * 4] <= V.lo[i * 4]) bad++; }
+  ok(n > 300 && bad === 0, `кайма листа в свету темнеет: ${bad} из ${n}`);
+  // карандаш (кромка эпохи — растром тоном ниже бумаги) в свету по-прежнему твёрже
+  let e = 0, eh = 0; const EDGE = Math.round(CMAP.LOOK.sheet.EDGE * 255), F = M.face('disc');
+  for (let i = 0; i < w * h; i++) { if (V.mark[i] !== CMAP.MARK.FACE || V.lo[i * 4 + 1] !== 0 || V.lo[i * 4] !== EDGE || F.tone[i] !== EDGE) continue; e++; if (V.hi[i * 4] < EDGE) eh++; }
+  ok(e > 300 && eh === e, `кромка в свету не твёрже: ${eh} из ${e}`);
+});
+
+test('вагонетка v2 · правки 2: цена сборки вида — нити вида и стирание кромки у кольца в лице вида (раз на вид); холодная сборка — в новые буферы', () => {
+  for (const style of ['sheet', 'atlas', 'raster']) {
+    const M = eggMap(style), V1 = M.layout('W'), T1 = V1.threads, lo1 = V1.lo; M.drop(true); const V2 = M.layout('W');
+    ok(V2.threads === T1 && V2.threads === M.face('W').threads, style + ': нити вида считает сборка, а не лицо');
+    ok(V2.lo !== lo1, style + ': холодная сборка взяла буферы из запаса');
+    // в лице вида кромок у нити кольца уже нет (стёрты при счёте лица, не сборкой)
+    const F = M.face('W'), CH = Math.round(CMAP.CHANNEL * V2.k), EDGE = Math.round((style === 'raster' ? CMAP.TONE.EDGE : CMAP.LOOK[style].EDGE) * 255), w = M.w, h = M.h;
+    const rp = new Uint8Array(w * h); for (const A of CART_NET.cup.arcs) { const T = V2.threads[A.id]; for (let i = 0; i < T.s.length; i++) { const x = T.px[i * 2], y = T.px[i * 2 + 1]; if (x >= 0 && y >= 0 && x < w && y < h) rp[y * w + x] = 1; } }
+    let near = 0;
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, r = F.ring[i]; if (F.code[i] !== 0 || F.tone[i] !== EDGE || r < 1 || r > 9) continue;
+      if (!((F.ring[i + 1] !== r && F.ring[i + 1] >= 1 && F.ring[i + 1] <= 9) || (F.ring[i + w] !== r && F.ring[i + w] >= 1 && F.ring[i + w] <= 9))) continue;
+      let c = false; for (let dy = -CH; dy <= CH && !c; dy++) for (let dx = -CH; dx <= CH; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h && rp[Y * w + X] && dx * dx + dy * dy <= CH * CH) { c = true; break; } }
+      if (c) near++;
+    }
+    eq(near, 0, style + ': в лице вида кромка у нити кольца не стёрта:');
+  }
+});
+
+test('вагонетка v2 · правки 2: опись — в карман и при скрытии вкладки (?cart=1, без &cartWalk); карман — числа описи только числами; лишних полей нет', () => {
+  const mn = read('../proto3d/main.js'), src = (/\nfunction cartSaveWalk\(\) \{[\s\S]*?\n\}/.exec(mn) || [''])[0];
+  ok(src.length > 0, 'нет cartSaveWalk в main.js');
+  const call = (Q, WALK, walkN, saved) => { let saves = 0; const pocket = { walked: [] }, cart = { st: { walkN, walked: new Map([['W', [[0, 100.4]]]]) }, walkSaved: saved, t: 7, walkAt: 0 };
+    new Function('CART_Q', 'CART_WALK', 'pocket', 'savePocket', 'walkPack', 'cart', src + '\ncartSaveWalk();')(Q, WALK, pocket, () => saves++, CRT.walkPack, cart); return { saves, pocket, cart }; };
+  { const r = call('1', null, 3, 1); ok(r.saves === 1 && JSON.stringify(r.pocket.walked) === '[["W",0,101]]' && r.cart.walkSaved === 3 && r.cart.walkAt === 7, 'опись не пишется в карман: ' + JSON.stringify(r)); }
+  ok(call('all', null, 3, 1).saves === 0 && call('1', 'W:0:10', 3, 1).saves === 0 && call('1', null, 3, 3).saves === 0, 'опись пишется под ?cart=all, под &cartWalk или без прироста');
+  ok(mn.includes("document.addEventListener('visibilitychange', () => { if (document.hidden && cart) { USND.cartQuiet(); cartSaveWalk(); } });"), 'при скрытии вкладки опись не пишется в карман');
+  // фильтр кармана — тот же, что в main.js
+  const at = mn.indexOf('d.walked.filter('), f = mn.slice(at + 'd.walked.filter('.length, mn.indexOf(').slice(0, 400)', at)), keep = new Function('return ' + f)();
+  ok(keep(['W', 0, 900]) && !keep(['W', '5', 900]) && !keep(['W', null, 9]) && !keep(['W', true, 9]) && !keep(['W', 0, Infinity]) && !keep([5, 0, 9]), 'карман: числа описи — не только числами');
+  // мёртвое убрано: у следа — без опорных станций и дрожи по дугам (base — сплайн, им проверка меряет дрожь), у карты — без small и cartCells
+  ok(!('knots' in CART_NET.cup) && !('amp' in CART_NET.cup) && typeof CART_NET.cup.base === 'function', 'у следа лишние поля: ' + Object.keys(CART_NET.cup));
+  const M = eggMap('sheet'), st = v2at('W', 3000); M.layout('W'); M.draw(st, { t: 0, now: 0 });
+  ok(!('small' in M) && !('cartCells' in M), 'у карты лишние поля: ' + Object.keys(M).filter(k => ['small', 'cartCells'].includes(k)));
+});
+
+test('вагонетка v2 · правки 2: проверки, что не ловили мутации — ширина сети на телефоне поперёк хода, кайма закрытой станции на столе, опись не закрывает щёлку стрелки', () => {
+  const net = CART_NET, ink = CMAP.LOOK.sheet.ink;
+  // телефон: пройденное — в 2 точки поперёк хода (сосед вдоль нити — не в счёт)
+  { const walked = new Map(); CRT.walkAdd(walked, 'W', 0, 3000);
+    const M = CMAP.makeCartMap({ ...CMAP_GEO(CRT.openSet(net, '1'), 'sheet'), walked, small: true }, 585, 1266), V = M.layout('disc'); M.draw(v2at('W', 0), { t: 0, now: 0 });
+    const T = V.threads.W, g = (x, y) => M.buf[(y * M.w + x) * 4 + 1]; let n = 0, two = 0;
+    for (let i = 2; i < T.s.length - 2; i++) { if (T.s[i] < 600 || T.s[i] > 2800) continue; const x = T.px[i * 2], y = T.px[i * 2 + 1], [X, Y] = v2across(T, i); if (V.mark[y * M.w + x] !== CMAP.MARK.FACE || V.mark[Y * M.w + X] !== CMAP.MARK.FACE) continue; n++; if (g(x, y) === ink && g(X, Y) === ink) two++; }
+    ok(n > 10 && two / n > 0.9, `телефон: пройденное не в 2 точки поперёк хода: ${two} из ${n}`); }
+  // стол: кайма закрытой станции — карандашом (бледным бывает только непройденный путь)
+  { const M = CMAP.makeCartMap({ ...CMAP_GEO(CRT.openSet(net, '1'), 'sheet'), walked: new Map() }, 960, 540), V = M.layout('disc'); M.draw(v2at('W', 0), { t: 0, now: 0 });
+    for (const id of ['ar_112', 'ar_156', 'ar_123']) { const kn = V.knots.find(q => q.id === id); let rim = 0, inkN = 0; for (let y = kn.y - 2; y <= kn.y + 2; y++) for (let x = kn.x - 2; x <= kn.x + 2; x++) { if (Math.max(Math.abs(x - kn.x), Math.abs(y - kn.y)) !== 2 || V.mark[y * M.w + x] !== CMAP.MARK.KNOT) continue; rim++; if (M.buf[(y * M.w + x) * 4 + 1] === ink) inkN++; } ok(!kn.open && rim >= 10 && inkN === rim, `стол: кайма закрытой станции ${id} — не карандашом: ${inkN} из ${rim}`); } }
+  // опись в кадре — поверх своей нити, не поверх щёлки пера: стрелка нилометра в нормальном положении, ветка и радиус пройдены — щёлка держится
+  for (const small of [false, true]) {
+    const walked = new Map(); CRT.walkAdd(walked, 'S', 0, net.edges.S.L); CRT.walkAdd(walked, 'spur:nilo', 0, net.edges['spur:nilo'].L);
+    const M = CMAP.makeCartMap({ ...CMAP_GEO(CRT.openSet(net, '1'), 'sheet'), walked, small }, small ? 585 : 960, small ? 1266 : 540), V = M.layout('S'); M.draw(v2at('S', 5000), { t: 0, now: 0 });
+    const N = net.nodes['sw:nilo'], L2 = V.legs['sw:nilo'].legs[N.branch]; let gap = 0, n = 0; for (let j = 0; j < L2.length; j += 2) { n++; if (M.buf[(L2[j + 1] * M.w + L2[j]) * 4 + 1] !== ink) gap++; }
+    ok(n > 0 && gap === n, `${small ? 'телефон' : 'стол'}: опись закрыла щёлку стрелки нилометра: ${gap} из ${n}`);
+  }
+});
+
+test('вагонетка v2 · правки 2: лист — ячейка зерна пластины в точку и кромка пластины не шире, чем у кольца 0, во всех кольцах (и при &cartVign); у ночных стилей — как у кольца', () => {
+  const mn = read('../proto3d/main.js'), line = (/\n  const onSheet = CART_STYLE === 'sheet', pl = [^\n]*;/.exec(mn) || [''])[0];
+  ok(line.length > 0, 'в cartFrame нет пластины листа');
+  for (const style of ['sheet', 'atlas']) for (const vign of style === 'sheet' ? [0, 1] : [1]) for (let r = 0; r <= 11; r++) for (const k of [1.5, 3]) {
+    const pl0 = PL.plateOf(r, k), pl = new Function('CART_STYLE', 'CART_VIGN', 'pl0', 'plateOf', 'plateK', line + '\nreturn pl;')(style, vign, pl0, PL.plateOf, () => k), what = `${style} кольцо ${r}, мера ${k}, cartVign ${vign}`;
+    if (style === 'sheet') ok(pl.cell === 1 && pl.edge <= PL.plateOf(0, k).edge + 1e-9 && pl.grain === pl0.grain, `${what}: ячейка ${pl.cell}, кромка ${pl.edge}`);
+    else ok(pl.cell === pl0.cell && pl.edge === pl0.edge, `${what}: ночной стиль — не пластина кольца`);
+  }
+  ok(PL.plateOf(3, 1.5).cell === 3 && PL.plateOf(3, 1.5).edge > 4.5, 'пластина кольца 3 — уже не та, что давала пятна (проверка ничего не проверяет)');
+});
+
+test('вагонетка v2 · правки 2: перекрёсток на 1:1 — норма, налево и направо — три разных рисунка (разница ≥ 8 точек), на столе и телефоне, при ?cart=1 и all; путь пера — карандашом поверх бледного и «· · ·», ноги не задевают узелок платформы', () => {
+  const net = CART_NET, X = net.cross.S, A = X.appr[X.radius];
+  for (const [w, h, small] of [[960, 540, false], [585, 1266, true]]) for (const mode of ['1', 'all']) for (const style of ['sheet', 'atlas']) {
+    const walked = mode === 'all' ? 'all' : new Map([['S', [[0, net.edges.S.L]]]]), ink = CMAP.LOOK[style].ink, what = `${style} ${w}×${h} ?cart=${mode}`;
+    const M = CMAP.makeCartMap({ ...CMAP_GEO(CRT.openSet(net, mode), style), small, walked: style === 'sheet' ? walked : undefined }, w, h);
+    const pose = side => { const st = v2at('S', 7300, 1, 0); v2run(st, 0.05, side ? { [side]: true } : {}); v2run(st, 0.8, {}); M.layout(CRT.viewOf(net, st)); M.draw(st, { t: 0, now: 0 }); return { st, buf: M.buf.slice() }; };
+    const n = pose(null), l = pose('left'), r = pose('right');
+    for (const [nm, a, b] of [['норма и налево', n, l], ['норма и направо', n, r], ['налево и направо', l, r]]) ok(v2diff(a.buf, b.buf) >= 8, `${what}: ${nm} на 1:1 почти одинаковы — ${v2diff(a.buf, b.buf)} точек`);
+    const LG = M.V.legs['x:S'].wide, share = (buf, pi) => { const L2 = LG[pi]; let k = 0, on = 0; for (let j = 0; j < L2.length; j += 2) { k++; if (buf[(L2[j + 1] * M.w + L2[j]) * 4 + 1] === ink) on++; } return k ? on / k : -1; };
+    for (const [side, P] of [['налево', l], ['направо', r]]) {
+      const sel = A.opts[P.st.blades[A.key].at];
+      ok(share(P.buf, sel) === 1 && share(P.buf, X.radius) === 1 && A.opts.every(o => o === sel || share(P.buf, o) === 0), `${what}, ${side}: путь пера не карандашом или нет щёлок — ${X.ports.map((p, i) => p.e + ' ' + share(P.buf, i).toFixed(2)).join(', ')}`);
+    }
+    let bad = 0; for (const L2 of LG) for (let j = 0; j < L2.length; j += 2) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X0 = L2[j] + dx, Y0 = L2[j + 1] + dy; if (X0 >= 0 && Y0 >= 0 && X0 < M.w && Y0 < M.h && M.V.mark[Y0 * M.w + X0] !== CMAP.MARK.FACE) bad++; }
+    eq(bad, 0, what + ': ноги перекрёстка у узелка или рисунка места:');
+  }
+  // и в общем виде (там платформа короче узелка с каймой — ноги платформы обрезаны по лицу)
+  { const M = eggMap('sheet', 'all'), LG = M.layout('disc').legs['x:S'].wide; let bad = 0; for (const L2 of LG) for (let j = 0; j < L2.length; j += 2) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (M.V.mark[(L2[j + 1] + dy) * M.w + L2[j] + dx] !== CMAP.MARK.FACE) bad++; eq(bad, 0, 'общий вид: ноги перекрёстка у узелка:'); }
+});
+
+test('вагонетка v2 · правки 2: второй след — отдельной дугой: пересечение посередине дуги «Бездна» → мачта, обрубок ≤ 3 тыс. ед.; конец в стороне от кольца, кромок, морозилки и чужих нитей (в точках общего вида и вида дуги); в общем виде обрубок не ближе 3 точек к нити дуги; у найденной ветки кромка эпохи стёрта', () => {
+  const net = CART_NET, E = net.edges['egg:stub'], WN = net.edges.WN, sS = WN.joints.find(j => j.node === 'sw:stub').s;
+  ok(E.L <= 3000 + 1e-6 && sS > 0.4 * WN.L && sS < 0.6 * WN.L, `обрубок ${Math.round(E.L)} ед., стрелка на ${Math.round(sS)} из ${Math.round(WN.L)}`);
+  const ink = CMAP.LOOK.sheet.ink, EDGE = Math.round(CMAP.LOOK.sheet.EDGE * 255);
+  for (const [view, lim] of [['disc', { ring: 15, edge: 5, fz: 30, other: 30 }], ['WN', { ring: 30, edge: 8, fz: 60, other: 60 }]]) {
+    const M = CMAP.makeCartMap({ ...CMAP_GEO(CRT.openSet(net, 'all'), 'sheet'), walked: 'all' }, 960, 540), V = M.layout(view), F = M.face(view), w = M.w, h = M.h;
+    const T = V.threads['egg:stub'], end = [T.px[T.px.length - 2], T.px[T.px.length - 1]], d = (pts, p) => Math.min(...pts.map(q => Math.hypot(q[0] - p[0], q[1] - p[1])));
+    const ringPx = [], otherPx = [], edgePx = [];
+    for (const eid of Object.keys(net.edges)) { const T2 = V.threads[eid], arc = net.edges[eid].kind === 'arc'; if (eid === 'egg:stub') continue; for (let i = 0; i < T2.s.length; i++) (arc ? ringPx : otherPx).push([T2.px[i * 2], T2.px[i * 2 + 1]]); }
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, r = F.ring[i]; if (F.code[i] === 0 && F.tone[i] === EDGE && r >= 1 && r <= 9 && ((F.ring[i + 1] !== r && F.ring[i + 1] >= 1 && F.ring[i + 1] <= 9) || (F.ring[i + w] !== r && F.ring[i + w] >= 1 && F.ring[i + w] <= 9)) && Math.hypot(x - end[0], y - end[1]) < 60) edgePx.push([x, y]); }
+    const fz = V.knots.find(q => q.id === 'park_freezer'), got = { ring: d(ringPx, end), edge: edgePx.length ? d(edgePx, end) : 99, fz: Math.hypot(fz.x - end[0], fz.y - end[1]), other: d(otherPx, end) };
+    for (const k of Object.keys(lim)) ok(got[k] >= lim[k], `${view}: конец обрубка в ${got[k].toFixed(1)} точках от ${{ ring: 'нити кольца', edge: 'кромки эпохи', fz: 'узелка морозилки', other: 'чужой нити' }[k]} (нужно ≥ ${lim[k]})`);
+    // в кадре, когда нашли: у ветки кромки эпохи нет — точки кромки ближе 3 к нити обрубка взяли лицо соседа (светлее кромки)
+    const st = v2at('NP', 500, 1, 0, ['stub']); M.draw(st, { t: 0, now: 0 });
+    const skip = V.eggSkip['egg:stub']; let left = 0, cleared = 0;
+    for (let i = 0; i < T.s.length; i++) {
+      if (skip && skip[i]) continue;
+      const x = T.px[i * 2], y = T.px[i * 2 + 1];
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+        const X = x + dx, Y = y + dy, q = Y * w + X; if (dx * dx + dy * dy > 9 || X < 1 || Y < 1 || X >= w - 1 || Y >= h - 1 || V.mark[q] !== CMAP.MARK.FACE || V.own[q] !== -1) continue;
+        const r = F.ring[q]; if (!(F.code[q] === 0 && F.tone[q] === EDGE && r >= 1 && r <= 9 && ((F.ring[q + 1] !== r && F.ring[q + 1] >= 1 && F.ring[q + 1] <= 9) || (F.ring[q + w] !== r && F.ring[q + w] >= 1 && F.ring[q + w] <= 9)))) continue;
+        if (M.buf[q * 4 + 1] === ink) continue;
+        if (M.buf[q * 4] >= EDGE + 30) cleared++; else left++;
+      }
+    }
+    ok(cleared > 0 && left <= 2, `${view}: у найденного обрубка кромка эпохи не стёрта — осталось ${left}, стёрто ${cleared}`);
+    if (view === 'disc') {
+      // точки обрубка ближе 3 к нити дуги не рисуются, дальше — рисуются; в кадре новый карандаш обрубка не ближе 2 точек к нити дуги (дрожь — на точку)
+      const rp = new Set(ringPx.map(([x, y]) => y * w + x)); let wrong = 0, drawn = 0;
+      for (let i = 0; i < T.s.length; i++) { const x = T.px[i * 2], y = T.px[i * 2 + 1]; let nearR = false; for (let dy = -2; dy <= 2 && !nearR; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy < 9 && rp.has((y + dy) * w + x + dx)) { nearR = true; break; } if (!!skip[i] !== nearR) wrong++; if (!nearR) drawn++; }
+      ok(wrong === 0 && drawn > 20, `общий вид: обрубок у нити дуги — не по правилу 3 точек: неверных ${wrong}, нарисовано ${drawn}`);
+      const st0 = v2at('NP', 500, 1, 0); M.draw(st0, { t: 0, now: 0 }); const b0 = M.buf.slice(); M.draw(st, { t: 0, now: 0 });
+      let close = 0; for (let q = 0; q < w * h; q++) { if (M.buf[q * 4 + 1] !== ink || b0[q * 4 + 1] === ink) continue; const x = q % w, y = (q - x) / w; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (rp.has((y + dy) * w + x + dx)) close++; }
+      eq(close, 0, 'общий вид: карандаш обрубка у самой нити дуги:');
+    }
+  }
+});
+
+test('вагонетка v2 · правки 2: шейка петли на 1:1 — вздрагивание видно (разница кадров ≥ 15 точек, стол и телефон, ?cart=1 и all): перо — чертой карандашом поперёк входа в петлю; у шейки найденной петли — русло в точку (пятно и бумага там чистые)', () => {
+  for (const [w, h, small] of [[960, 540, false], [585, 1266, true]]) for (const mode of ['1', 'all']) {
+    const M = CMAP.makeCartMap({ ...CMAP_GEO(CRT.openSet(CART_NET, mode), 'sheet'), small, walked: mode === 'all' ? 'all' : new Map() }, w, h), st = v2at('egg:loop', 900, 1, 300, ['loop']), ink = CMAP.LOOK.sheet.ink, what = `${w}×${h} ?cart=${mode}`;
+    M.layout(CRT.viewOf(CART_NET, st));
+    const pose = ago => { st.neck.at = 0; st.neck.twitch = st.t - ago; M.draw(st, { t: 0, now: st.t }); return M.buf.slice(); };
+    const lap = pose(99), tw = pose(0.1), d = v2diff(lap, tw);
+    ok(d >= 15, `${what}: вздрагивание шейки меняет ${d} точек`);
+    const bl = M.V.legs.neck.blade; let on = 0; for (let j = 0; j < bl.length; j += 2) if (tw[(bl[j + 1] * w + bl[j]) * 4 + 1] === ink) on++;
+    ok(bl.length / 2 >= 2 * CMAP.SIZE.TWITCH - 1 && on === bl.length / 2, `${what}: перо на вздрагивании — не черта карандашом: ${on} из ${bl.length / 2}`);
+    const LA = [...(M.V.eggLane['egg:stem'] || []), ...(M.V.eggLane['egg:loop'] || [])]; let dirty = 0;
+    for (const q of LA) { const c = lap[q * 4 + 1], t = lap[q * 4]; if (!(c === ink || (c === 0 && t >= 240))) dirty++; }
+    ok(LA.length >= 30 && dirty === 0, `${what}: русло у шейки — не чистое: ${dirty} из ${LA.length}`);
+  }
+});
+
+test('вагонетка v2 · правки 2: телефон — метки пасхалок в величинах сети: кот и ниши клетками 2×2, черта звона шире на точку, найденные ветки — толщиной сети; уголёк — одна точка кадра', () => {
+  const net = CART_NET, ink = CMAP.LOOK.sheet.ink, mk = small => CMAP.makeCartMap({ ...CMAP_GEO(CRT.openSet(net, 'all'), 'sheet'), small, walked: 'all' }, 585, 1266);
+  for (const [small, z] of [[false, 1], [true, 2]]) {
+    const M = mk(small), what = small ? 'телефон' : 'стол той же величины';
+    { const st = v2at('S', 4000); M.layout(CRT.viewOf(net, st)); M.draw(st, { t: 0, now: 0, eggs: eggCat(st, 'sit', 0.3) });
+      const c = M.catPx; eq(c.body.length, (CMAP.EGG_LOOK.CAT_SHEET.body.length - 1) * z * z, what + ': кот — не клетками ' + z + '×' + z + ':');
+      const xs = c.body.map(q => q[0]), ys = c.body.map(q => q[1]); let eye = 0; for (let y = Math.min(...ys) - 1; y <= Math.max(...ys) + 1; y++) for (let x = Math.min(...xs) - 1; x <= Math.max(...xs) + 1; x++) if (M.buf[(y * M.w + x) * 4 + 1] === 102) eye++;
+      eq(eye, z * z, what + ': глаз кота — не ' + z + '×' + z + ':');
+      cmapCheck(M, st, what + ', кот'); }
+    { const st = v2at('NP', 4000, 1, 300); M.layout('NP'); M.draw(st, { t: 0, now: 0 }); for (const q of M.V.niches) eq(q.cells.length, 13 * z * z, what + ': ниша — не клетками ' + z + '×' + z + ':'); }
+  }
+  // черта звона шире на точку; найденные ветки — толщиной сети
+  const D = mk(false), P = mk(true), dash = M => { const st = v2at('WN', 6000); M.layout('WN'); M.draw(st, { t: 0, now: 0.6, eggs: eggRing('WN', 6000, 0) }); return M.dash.px.length; };
+  const dd = dash(D), dp = dash(P); ok(dp >= dd * 1.25, `телефон: черта звона не шире — ${dp} точек против ${dd}`);
+  for (const [M, want] of [[D, false], [P, true]]) {
+    const st = v2at('NP', 500, 1, 0, CRT.EGGS); M.layout('WN'); M.draw(st, { t: 0, now: 0 });
+    const T = M.V.threads['egg:stub'], E = net.edges['egg:stub']; let n = 0, two = 0;
+    for (let i = 3; i < T.s.length - 3; i++) { const x = T.px[i * 2], y = T.px[i * 2 + 1], q = CRT.edgeAt(E, T.s[i]); if (!v2ink({ ...M, inkCode: ink }, x, y)) continue; n++; const [X, Y] = Math.abs(q.ux) >= Math.abs(q.uy) ? [x, y + 1] : [x + 1, y]; if (v2ink({ ...M, inkCode: ink }, X, Y)) two++; }
+    ok(want ? two / n > 0.8 : two / n < 0.5, `${want ? 'телефон' : 'стол той же величины'}: найденная ветка — ${(two / n).toFixed(2)} точек второй толщины`);
+  }
+});
+
+test('вагонетка v2 · правки 2: кнопки оболочки поверх карты — ярлыка музыки нет, кнопка стука непрозрачная (ночь в рамке кости), без полупрозрачной смеси', () => {
+  const pg = read('../proto3d/page.html');
+  ok(pg.includes('body:has(#p3.cart) #ardetRadioWrap, body:has(#p3.cart) #ardetRadioPanel { display: none; }'), 'ярлык музыки поверх карты');
+  ok(pg.includes('#p3.cart #p3bKnock { background: var(--night); border-color: var(--bone); }') && pg.includes('#p3.cart #p3bKnock:active { background: var(--bone); color: var(--night); }'), 'кнопка стука поверх карты — полупрозрачная');
+  const css = pg.slice(pg.indexOf('#p3.cart #p3bKnock {'), pg.indexOf('}', pg.indexOf('#p3.cart #p3bKnock {')));
+  ok(!/rgba|opacity|blur|shadow/.test(css), 'у кнопки стука на карте полупрозрачная смесь: ' + css);
+});
+
+test('вагонетка v2: цена — кадр карты ≤ 2 мс (медиана), смена вида ≤ 50 мс (у каждого вида — лучший из трёх замеров: под чужой нагрузкой единичный замер растягивается; и холодная сборка — одиночная, в новые буферы, медиана ≤ 50 мс); с пасхалками в кадре — в атласе и на листе, стол и телефон', () => {
   const med = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
   for (const [style, w, h, small] of [['atlas', 960, 540, false], ['sheet', 960, 540, false], ['sheet', 585, 1266, true]]) {
     const walked = new Map(); CRT.walkAdd(walked, 'W', 0, 6000); CRT.walkAdd(walked, 'S', 0, 8000);
     const M = CMAP.makeCartMap({ ...CMAP_GEO(CRT.openSet(CART_NET, 'all'), style), small, walked: style === 'sheet' ? walked : undefined }, w, h), what = `${style} ${w}×${h}`;
     for (const k of CART_NET.views) M.prepare(k);
     const lay = []; for (const k of CART_NET.views) { let best = Infinity; for (let r = 0; r < 3; r++) { M.drop(); const t0 = performance.now(); M.layout(k); best = Math.min(best, performance.now() - t0); } lay.push(best); }
+    // холодная сборка: без запаса буферов (всё — новое, как первая сборка вида и сборка мусора за ней); тёплая её не видела
+    const cold = []; for (const k of CART_NET.views) { M.drop(true); const t0 = performance.now(); M.layout(k); cold.push(performance.now() - t0); }
     const st = v2at('S', 300, 1, 300, CRT.EGGS); const fr = [];
     for (let i = 0; i < 180; i++) { CRT.cartStep(CART_NET, st, 1 / 60, { fwd: true }); M.layout(CRT.viewOf(CART_NET, st)); M.draw(st, { t: i / 60, knocks: [i / 60 - 0.5], now: i / 60 }); fr.push(M.ms.frame); }
     const s2 = v2at('WN', 6000), e2 = eggRing('WN', 6000), s3 = v2at('S', 4000), e3 = eggCat(s3, 'walk', 0), bs = CART_NET.stations.find(S => S.key === 'basement'), s4 = v2at('W', bs.s), e4 = CEGG.eggState(CART_NET);
     e4.wet = { t0: 0, gaps: [1.2, 0.3], hits: [0, 1.2, 1.5] };
     ok(med(fr) <= 2, what + ': кадр карты, медиана: ' + med(fr).toFixed(2) + ' мс'); ok(med(lay) <= 50, what + ': смена вида, медиана: ' + med(lay).toFixed(1) + ' мс');
+    ok(med(cold) <= 50, what + ': холодная сборка вида, медиана: ' + med(cold).toFixed(1) + ' мс');
     // каждая пасхалка в кадре — своей медианой (одна тяжёлая не прячется за прочими кадрами)
     for (const [nm, s, e, span] of [['звон', s2, e2, 10], ['кот', s3, e3, 3], ['волны у подвала', s4, e4, 1.8]]) {
       M.layout(CRT.viewOf(CART_NET, s)); const fe = [];
