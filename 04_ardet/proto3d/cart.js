@@ -11,6 +11,10 @@
 //            частить бесполезно («брейнрот — это состояние постоянного нажимания, которое чревато», слово автора).
 //            Упор в конце трубы — брус поперёк, глухой удар; сойти с пути нельзя. Трубы ровные (G = 0): без рук не едет.
 //   круг   — в узле (§5.5): подъехал — защёлка ловит, 0,5 с; A/D — круг на одно устье за 0,8 с, храповик; W — выехать.
+//            Дальше в ту же сторону — не раньше 0,3 с после щелчка: отпустил по щелчку — круг стоит там, где щёлкнуло (и на
+//            стике телефона тоже); держишь или нажал снова — идёт, когда срок выйдет (касания не быстрее, чем держать); в другую
+//            сторону и W — сразу.
+//   тормоз — «назад» на ходу; встал на тормозе — стоит, пока «назад» держат. Развернуться — отпустить и держать снова ≈0,6 с.
 //   станции— городские (крипта, «Вавилон») открыты всегда; дальние открываются только сверху (§4.3) — в этапе 0 входов нет:
 //            ?cart=1 — закрыты, ?cart=all — открыты все (чтобы автор увидел обе картины).
 // Чисел на экране нет: всё это — рисунок карты (cartmap.js) и звук (undersound.js).
@@ -24,9 +28,11 @@ export const CART = {
   T: 1.0, WORK: 0.35, DV: 70, VMAX: 380, TAU: 16, B: 160,   // размах, рабочая часть, толчок, предел рычага, накат, тормоз
   STOP: 5,                                                  // тише этого накат встаёт: ниже пешего шага (46) в десять раз — ход кончился
   LATCH: 0.5, TURN: 0.8, REVERSE: 0.6,                      // защёлка круга, поворот на устье, разворот на стоянке («назад» держать)
+  WAIT: 0.3,                                                // держат A/D после щелчка храповика — к следующему устью только через столько
   CATCH: 120,                                               // станция «под вагонеткой» — в стольких ед. по трубе
   JOINT: 180,                                               // стыки колеи (§8, совет плана к вопросу 5 — колея)
-  DIODE: 100, GLOW: 0.8,                                    // мёртвые диоды по своду через 100 ед.; отблеск уголька держится 0,8 с
+  DIODE: 100, GLOW: 1.4,                                    // мёртвые диоды по своду через 100 ед.; отблеск уголька держится 1,4 с (брус вагонетки
+                                                            // проходит диод за ≈0,5 с — искре остаётся строчка позади)
   MIX: 120,                                                 // пластина на кромке кольца переходит на ±120 ед. (plateMix)
   SUB: 0.005,                                               // шаг счёта, с (как у модели разбора)
 };
@@ -110,12 +116,13 @@ export function solidTo(net, key, open) {
 // ── ход ──
 // состояние: at — 'hub' (на круге) или 'tube'; tube — труба (на круге — выбранное устье); s — ед. от узла; dir — куда стоит
 // лицом (+1 — наружу, −1 — к узлу); v — ход, ед/с (не меньше нуля, по dir); ph — такт рычага (−1 — стоит); mouth — устье круга;
-// turn — поворот круга (0…1, его ход — turnTo: ±1); latch — защёлка, с; rev — сколько держат «назад» на стоянке;
-// lockFwd, lockBack — клавишу держат с прошлого дела (приехал на круг с зажатым «вперёд», развернулся с зажатым «назад»): новое дело —
-// только после того, как отпустили; glints — отблески уголька на диодах ({ s, t }); ev — события последнего шага (звук, рисунок)
+// turn — поворот круга (0…1, его ход — turnTo: ±1); turnDir — куда шёл прошлый поворот, turnWait — сколько ещё до следующего устья в
+// ту же сторону, turnHeld — A/D держат с самого щелчка, turnQueue — нажали снова; latch — защёлка, с; rev — сколько держат «назад» на стоянке;
+// lockFwd, lockBack — клавишу держат с прошлого дела (приехал на круг с зажатым «вперёд», встал на тормозе или развернулся с зажатым
+// «назад»): новое дело — только после того, как отпустили; glints — отблески уголька на диодах ({ s, t }); ev — события последнего шага
 export function cartState(net, at = { tube: net.mouths[0] }) {
   const st = { at: 'hub', tube: at.tube || net.mouths[0], s: 0, dir: 1, v: 0, ph: -1, strokes: 0, mouth: Math.max(0, net.mouths.indexOf(at.tube || net.mouths[0])),
-    turn: 0, turnTo: 0, latch: 0, rev: 0, lockFwd: false, lockBack: false, t: 0, glints: [], ev: [], braking: false, pushing: false, dist: 0 };
+    turn: 0, turnTo: 0, turnDir: 0, turnWait: 0, turnHeld: false, turnQueue: false, latch: 0, rev: 0, lockFwd: false, lockBack: false, t: 0, glints: [], ev: [], braking: false, pushing: false, dist: 0 };
   if (at.s !== undefined && at.s > 0) { st.at = 'tube'; st.s = clamp(at.s, 0, net.tubes[st.tube].L); st.dir = at.dir || 1; st.v = clamp(at.v || 0, 0, CART.VMAX); }
   return st;
 }
@@ -128,6 +135,7 @@ export function cartStep(net, st, dt, keys = {}) {
   st.glints = st.glints.filter(g => st.t - g.t < CART.GLOW);
   return st;
 }
+const turnKey = K => K.right && !K.left ? 1 : K.left && !K.right ? -1 : 0;   // куда ведут круг: D — по часовой, A — против
 function sub(net, st, h, K) {
   st.t += h;
   const C = CART;
@@ -138,18 +146,28 @@ function sub(net, st, h, K) {
     if (st.latch > 0) { st.latch = Math.max(0, st.latch - h); return; }      // защёлка: стоишь, круг не идёт
     if (st.turnTo) {
       st.turn += h / C.TURN;
-      if (st.turn >= 1) {                                                         // круг дошёл до устья: храповик
+      if (st.turn >= 1) {                                                         // круг дошёл до устья: храповик — и круг встал
         st.mouth = (st.mouth + st.turnTo + net.mouths.length) % net.mouths.length; st.tube = net.mouths[st.mouth]; st.turn = 0;
         st.ev.push({ k: 'click' });
-        const go = K.right && !K.left ? 1 : K.left && !K.right ? -1 : 0;          // держат дальше — идёт к следующему
-        st.turnTo = go;
-        if (go) st.ev.push({ k: 'turn', d: go });
+        // круг встал. Дальше в ту же сторону — не раньше WAIT после щелчка: держат через щелчок или нажали снова — пойдёт, когда
+        // выйдет срок; отпустили по щелчку — стоит (и на стике). Частить и тут бесполезно: касания не быстрее, чем держать
+        st.turnDir = st.turnTo; st.turnTo = 0; st.turnWait = C.WAIT; st.turnHeld = turnKey(K) === st.turnDir; st.turnQueue = false;
       }
       return;
     }
-    if (K.left !== K.right && (K.left || K.right)) { st.turnTo = K.right ? 1 : -1; st.turn = 0; st.ev.push({ k: 'turn', d: st.turnTo }); return; }
+    const d = turnKey(K);
+    if (st.turnWait > 0) {
+      st.turnWait = Math.max(0, st.turnWait - h);
+      if (d !== st.turnDir) st.turnHeld = false; else if (!st.turnHeld) st.turnQueue = true;
+      if (st.turnWait === 0 && (st.turnHeld || st.turnQueue)) { st.turnHeld = st.turnQueue = false; st.turnTo = st.turnDir; st.turn = 0; st.ev.push({ k: 'turn', d: st.turnTo }); return; }
+      if (d === st.turnDir) return;                                                // ждут срока
+    }
+    if (d) {                                                                       // свободен (или повели в другую сторону) — сразу
+      st.turnWait = 0; st.turnHeld = st.turnQueue = false;
+      st.turnTo = d; st.turn = 0; st.ev.push({ k: 'turn', d }); return;
+    }
     if (K.fwd && !K.back && !st.lockFwd) {                                     // выехать в выбранное устье (приехал с зажатым «вперёд» — отпусти)
-      st.at = 'tube'; st.tube = net.mouths[st.mouth]; st.s = 0; st.dir = 1; st.v = 0; st.rev = 0;
+      st.at = 'tube'; st.tube = net.mouths[st.mouth]; st.s = 0; st.dir = 1; st.v = 0; st.rev = 0; st.turnWait = 0; st.turnHeld = st.turnQueue = false;
       st.ev.push({ k: 'depart', tube: st.tube });
     } else return;
   }
@@ -168,6 +186,7 @@ function sub(net, st, h, K) {
   else if (st.pushing) a += Math.max(0, Math.min(C.DV, C.VMAX - st.v)) / C.WORK;
   const v0 = st.v;
   st.v = Math.max(0, st.v + a * h);
+  if (st.braking && st.v === 0) st.lockBack = true;                            // встал на тормозе: «назад» держат — стоит; развернуться — отпустив
   if (!st.pushing && !st.braking && st.v < C.STOP && st.v < v0) st.v = 0;     // накат кончился — стоит; дрейфа нет
   const s0 = st.s;
   st.s += st.dir * st.v * h; st.dist += st.v * h;
@@ -183,6 +202,7 @@ function sub(net, st, h, K) {
   } else if (st.s <= 0 && st.dir < 0) {                                           // узел: защёлка ловит
     st.ev.push({ k: 'latch', v: st.v });
     st.at = 'hub'; st.s = 0; st.v = 0; st.ph = -1; st.latch = C.LATCH; st.mouth = net.mouths.indexOf(st.tube); st.turn = 0; st.turnTo = 0; st.dir = 1; st.lockFwd = !!K.fwd;
+    st.turnDir = 0; st.turnWait = 0; st.turnHeld = st.turnQueue = false;
     st.braking = false; st.pushing = false; st.rev = 0;
     return;
   } else if (st.s < 0) st.s = 0;
@@ -195,7 +215,7 @@ function sub(net, st, h, K) {
 
 // поставить вагонетку (снимки и проверки): труба, ед. от узла, лицом куда, ход
 export function placeCart(net, st, tube, s, dir = 1, v = 0) {
-  Object.assign(st, { at: s > 0 ? 'tube' : 'hub', tube, s: clamp(s, 0, net.tubes[tube].L), dir, v: s > 0 ? clamp(v, 0, CART.VMAX) : 0, ph: -1, latch: 0, turn: 0, turnTo: 0, rev: 0,
+  Object.assign(st, { at: s > 0 ? 'tube' : 'hub', tube, s: clamp(s, 0, net.tubes[tube].L), dir, v: s > 0 ? clamp(v, 0, CART.VMAX) : 0, ph: -1, latch: 0, turn: 0, turnTo: 0, turnDir: 0, turnWait: 0, turnHeld: false, turnQueue: false, rev: 0,
     mouth: Math.max(0, net.mouths.indexOf(tube)) });
   return st;
 }

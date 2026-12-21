@@ -1043,6 +1043,7 @@ async function loadCart() {
   S.x = net.hub.x; S.y = net.hub.y; S.vx = 0; S.vz = 0; S.seated = false; S.lying = null; S.wake = null;
   if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
   $('p3load').hidden = true;
+  $('p3').classList.add('cart');                          // на карте кнопка стука — в углу (внизу посередине — отель и южный край диска), кнопок мест пробы нет
   underUi();
   window.__p3 = { S, cards: 0, failed: [], things: 0, archVols: 0, atlasSize: 0, tris: 0, ready: false, blockers, targets, center: [CX, CY], figs: 0, trees, scene: S.scene, who: null, house: HST,
     life: () => [], w: () => null, zone: () => ({ ring: curZone.ring, side: curZone.side }), seam: () => null,
@@ -1054,7 +1055,7 @@ function cartInfo() {
   const st = cart.st, M = cart.map, S0 = stationUnder(cart.net, st);
   return { at: st.at, tube: st.tube, s: Math.round(st.s), dir: st.dir, v: Math.round(st.v * 10) / 10, ph: Math.round(st.ph * 100) / 100, strokes: st.strokes, mouth: cart.net.mouths[st.mouth], turn: st.turnTo, latch: st.latch,
     view: M.view, k: M.V ? Math.round(M.V.k * 1e5) / 1e5 : 0, station: S0 ? S0.id : null, open: [...cart.open], ring: ringUnder(cart.net, st), t: Math.round(cart.t * 10) / 10,
-    px: M.cart, ember: M.ember, frame: [M.w, M.h], ms: { frame: Math.round(M.ms.frame * 100) / 100, layout: Math.round(M.ms.layout * 10) / 10, face: Math.round((M.ms.face || 0) * 10) / 10, print: Math.round((cart.printMs || 0) * 100) / 100 } };
+    px: M.cart, ember: M.ember, frame: [M.w, M.h], prep: cart.prep ? cart.prep.length : 0, knots: M.V ? M.V.knots.map(q => [q.id, q.x, q.y]) : [], ms: { frame: Math.round(M.ms.frame * 100) / 100, layout: Math.round(M.ms.layout * 10) / 10, face: Math.round((M.ms.face || 0) * 10) / 10, print: Math.round((cart.printMs || 0) * 100) / 100 } };
 }
 // стороны ввода — те же клавиши, что у ходьбы (по месту клавиши: русская раскладка тоже), и прежний стик телефона
 function cartKeys() {
@@ -1086,6 +1087,8 @@ function cartTick(dt) {
     USND.brake(st.braking ? 1 - st.v / CART.VMAX : 0);                          // визг колодки растёт к концу
   }
   if (cart.answerAt && cart.t >= cart.answerAt) { cart.answerAt = 0; USND.answer(); }
+  // кадр сменил величину (телефон повернули, окно, «точка»): лицо прочих видов досчитывается по куску за кадр — в пути ничего не грузится
+  if (cart.prep && cart.prep.length && cart.map.prepareSome(cart.prep[0], CART_PREP_MS)) cart.prep.shift();
 }
 // стук на карте: волна поднятого тона, хвост трубы; изредка стучат в ответ — но не у закрытой станции (§4.3)
 function cartKnock() {
@@ -1096,8 +1099,13 @@ function cartKnock() {
 }
 // кадр карты: вид по месту вагонетки (перестановкой), буфер кодов, оттиск. Кадр F (§7): ночи изнанки нет (dark null), дымки, тумана,
 // звёзд, луны, огня горизонта и контура нет; носитель — гравюра по всей карте (RING_MEDIUM[0]); пластина — по кольцу под вагонеткой
+const CART_PREP_MS = 4;                                   // сколько миллисекунд кадра отдать досчёту лица после смены величины кадра
 function cartFrame() {
-  if (cart.map.w !== R.w || cart.map.h !== R.h) cart.map = makeCartMap(cart.geo, R.w, R.h);   // кадр сменил величину — карта заново
+  if (cart.map.w !== R.w || cart.map.h !== R.h) {         // кадр сменил величину — карта заново: вид, что сейчас, — сразу, прочие — в очередь
+    cart.map = makeCartMap(cart.geo, R.w, R.h);            // (первой — труба выбранного устья: туда и поедут)
+    const cur = viewOf(cart.net, cart.st);
+    cart.prep = [...new Set([cart.st.tube, 'disc', ...cart.net.mouths])].filter(k => k !== cur);
+  }
   const M = cart.map, st = cart.st, tk = TK !== null ? TK : S.t * 60, t0 = performance.now();
   M.layout(viewOf(cart.net, st));
   M.draw(st, { t: cart.t, knocks: cart.knocks, now: cart.t });
