@@ -63,7 +63,8 @@ export const MARK = { FACE: 0, KNOT: 1, CUT: 2, DRAW: 3, HUB: 4 };
 //             средствами»), кольцо узнаётся штрихом — линии идут вдоль времени (изолинии рельефного расстояния диска, той же
 //             волной, что рвёт кромки), кольцо через одно (чётные — пустые, как поздняя древесина у годичных колец: STEP);
 //             городок вне времени — без штриха, редкой точкой; огонь — косым штрихом;
-//             дороги — просекой в штрихе; свет уголька — штрих в круге сплошной и редкая точка по пустому, за кругом штрих рвётся.
+//             дороги — просекой в штрихе с ниткой посередине; свет уголька — штрих в круге сплошной и редкая точка по пустому,
+//             за кругом штрих рвётся.
 // ink — краска линий сети (нити, узелки, вагонетка), ground — краска русла и каймы (0 — растр тоном листа); lane — полуширина русла
 // (нет — SIZE.LANE); thick — толщина нити сети (точек);
 // pale — бледная нить непройденного тоном растра (0 — «· · ·» точками 2×2, как на этапе 0); halo — кайма рисунка места, точек;
@@ -75,7 +76,7 @@ export const LOOK = {
   raster: { ink: BONE_C, ground: NIGHT_C, thick: 1, pale: 0 },
   atlas: { ink: BONE_C, ground: NIGHT_C, thick: 2, pale: 0, halo: 2, cart: [11, 2, 2], EDGE: 0.38, TOWN: 0.1, ROAD: 0.9, FIRE: 0.82, GLOW: 0.12, UP: 0.25, DOWN: 0.06 },
   sheet: { ink: NIGHT_C, ground: 0, thick: 1, pale: 0.3, lane: 1, halo: 1, outline: true, PAPER: 0.99, EDGE: 0.55, TOWN: 0.72, ROAD: 0.6, FIRE: 0.45, KNOT: 0.3, UP: 0.16, DOWN: 0.04, LIFT: [0.55, 0.45] },
-  engrave: { ink: BONE_C, ground: NIGHT_C, thick: 2, pale: 0, halo: 2, cart: [11, 2, 2], STEP: [0, 4], WOB: 0.25, LINE: 0.94, TOWN: 0.1, FIRE: 0.9, GLOW: 0.08, UP: 0.1, DOWN: 0.1, ROAD_W: 1.5 },
+  engrave: { ink: BONE_C, ground: NIGHT_C, thick: 2, pale: 0, halo: 2, cart: [11, 2, 2], STEP: [0, 4], WOB: 0.25, LINE: 0.94, TOWN: 0.1, FIRE: 0.9, GLOW: 0.08, UP: 0.1, DOWN: 0.1, ROAD_W: 1.5, ROAD: 0.85 },
 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -281,8 +282,10 @@ export function makeCartMap(geo, w, h) {
       const P = L.STEP[r & 1] * zs, q = (qd - RING_EDGE[r - 1]) * k + P / 2;
       if (P > 0 && mod(q, P) < 1) { code[i] = CODE.RASTER; tone[i] = LN; }
     }
-    const RW = L.ROAD_W;
+    // дороги — просекой в штрихе, по её середине — нитка (как у атласа): в пустых полосах дорога иначе пропадала
+    const RW = L.ROAD_W, RT = T(L.ROAD);
     roadWalk(J.V, (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h || dx * dx + dy * dy > RW * RW + 0.5) continue; const q = Y * w + X; if (ring[q] >= 1 && ring[q] <= 9) code[q] = CODE.NIGHT; } });
+    roadWalk(J.V, (x, y) => { const q = y * w + x; if (ring[q] >= 1 && ring[q] <= 9) { code[q] = CODE.RASTER; tone[q] = RT; } });
     return { ring, tone, code };
   }
   function faceFinish(J) {
