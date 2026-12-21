@@ -62,9 +62,8 @@ import { U1, U1_TEXT, U1_STATE, PLACE_U1, nileLevel, cistIn, skyDay, skyLightK, 
 import { U6, U6_TEXT, PLACE_U6, zw as mossZ, fy as mossFy, mossDry as mossDryOf, dryReach, heartInit, heartStep, growInit, growStep, emberCircle, emberBoost, abyssEmber, dreamP, buildMossLife, ONK_STATE, buildOnkPlate, buildOnkCover } from './under6.js';   // бездна: ход мха U6 (этап 6)
 import { drawMossDream, setDreamPalette } from '../src/render/mindfx.js';   // сон в ходе мха — путешествие по границам рассудка (слово автора 23.11)
 import * as USND from './undersound.js';                // звук изнанки (без музыки)
-import { CART, makeNet, openSet, footOf, cartState, cartStep, placeCart, stationUnder, viewOf, ringUnder } from './cart.js';   // вагонетка: сеть, ход, круг, станции (план подземки, этап 0)
-import { makeCartMap, STYLES as CART_STYLES } from './cartmap.js';   // карта вагонетки: рисунок в буфер кодов, печать — тем же оттиском
-import { sketchNet } from './cartsketch.js';              // набросок сети v2 (кольцо, отводы, стрелки) — только для пробы рисовки
+import { CART, EGGS as CART_EGGS, makeNet, openSet, footOf, cartState, cartStep, placeCart, stationUnder, viewOf, ringUnder, discover, stickKeys } from './cart.js';   // вагонетка: сеть-граф, ход, круг, стрелки, станции (план подземки; вторая редакция — слово автора 21.12)
+import { makeCartMap, lightR as cartLightR, STYLES as CART_STYLES } from './cartmap.js';   // карта вагонетки: рисунок в буфер кодов, печать — тем же оттиском
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
 import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
 import { warmBox, facePoint, windowDepth, faceZAt, buildTulip, planeStep, planeShake, PLANE } from './tulip.js';   // чёрный тюльпан на кухне: вещь без слов
@@ -119,25 +118,27 @@ const SEAM_Q = (() => { const m = /^(unravel|under|turn|assemble):([\d.]+)$/.exe
 let UND = null;
 const UNDER_Q = ['u5', 'u7', 'u2', 'u4', 'u6', 'u1'].includes(Q.get('under')) ? Q.get('under') : null;   // ?under=u5 | u7 | u2 | u4 | u6 | u1 — сразу вниз (для снимков и проверок)
 const UNDER_FROM = Q.get('from') === 'east' ? 'east' : 'west';                          // ?from=east — в катакомбы со стороны собора
-// вагонетка (план weave/UNDERGROUND_CART_2026-12-19.md, этап 0 — проба карты; слово автора 21.12: «вагонетка!»): ?cart=1 — сразу
-// карта, без входов и выходов, дальние станции закрыты; ?cart=all — открыты все (обе картины для автора). Без флага карты нет —
-// cart остаётся null, и игра идёт, как шла. Для снимков: &cartAt=W:5200 (труба и ед. от узла), &cartDir=-1, &cartV=300 (ход),
-// &cartHold=1 («вперёд» держат), &cartKnock=0.8 (стук столько секунд назад), &cartT=200 (секунд под землёй — свет тускнеет)
+// вагонетка (план weave/UNDERGROUND_CART_2026-12-19.md; этап 0 — слово автора 21.12: «вагонетка!»; вторая редакция — развилки,
+// неровное кольцо, пасхалки): ?cart=1 — сразу карта, без входов и выходов, дальние станции закрыты, пасхальные ветки — только
+// найденные (карман); ?cart=all — открыты все станции и видны все ветки (обе картины для автора). Без флага карты нет — cart
+// остаётся null, и игра идёт, как шла. Для снимков: &cartAt=W:5200 (ребро и ед. от его начала: W N P E S — трубы от узла, NP PE ES
+// SW WN — дуги кольца по часовой, plat:W — платформа, spur:pit, egg:loop…), &cartDir=-1, &cartV=300 (ход), &cartHold=1 («вперёд»
+// держат), &cartKnock=0.8 (стук столько секунд назад), &cartT=200 (секунд под землёй — свет тускнеет), &cartBlade=sw:nilo:1 (перо
+// стрелки «в руке» — в положение 1, по устьям слева направо), &cartFound=stub,loop (ветки найдены), &cartCalm=4 (рычаг стоит, с)
 const CART_Q = ['1', 'all'].includes(Q.get('cart')) ? Q.get('cart') : null;
-// проба рисовки карты (слово автора 21.12: «возможно, можно попробовать изменить рисовку»): &cartStyle=raster|atlas|sheet|engrave
-// (cartmap.js STYLES; без флага — raster, этап 0); &cartSketch=1 — поверх звезды набросок сети v2 (cartsketch.js: неровное кольцо
-// через дальние станции, три отвода со стрелками) — рисуется, но по нему не ездят
-const CART_STYLE = CART_STYLES.includes(Q.get('cartStyle')) ? Q.get('cartStyle') : 'raster';
-const CART_SKETCH = qn('cartSketch', 0) > 0;
+// рисовка карты (слово автора 21.12: «возможно, можно попробовать изменить рисовку»): &cartStyle=raster|atlas|sheet|engrave
+// (cartmap.js STYLES; без флага — atlas, решение сборки §4.2: ближе всех к карте KRZ, автор ещё не выбрал — выбор одной строкой)
+const CART_STYLE = CART_STYLES.includes(Q.get('cartStyle')) ? Q.get('cartStyle') : 'atlas';
 // &cartVign=0.35 — виньетка пластины на карте слабее во столько раз (на листе-кости она ложится гладкой серой); без флага — как есть
 const CART_VIGN = clamp(qn('cartVign', 1), 0, 1);
 let cart = null;
 const UND_KEY = 'ardet3d_under';
 // карман изнанки (помнится в браузере): билет метро; опись криосклепа (строки инея), что Дежурный уже назвал, визиты к окошку
 // саркофага; тень цветка (до первого дневного света); знает ли схрон; копии машинистки; спуски в катакомбы (свежие теги)
-const POCKET0 = { ticket: false, kept: [], met: [], wd: 0, shadow: false, cache: false, copies: 0, u2: 0, signed: false, mossHeard: false, onk: 0, south: 0, palm: null };   // south — секунды наверху на юге колец (разлив нилометра); palm — ладонь в подлиннике (одна, навсегда)   // onk — сколько спусков касался плиты Онкало (штрихи светлеют; счёта на экране нет)   // mossHeard — пифос шепнул ночью (навсегда: «☾ лечь»)   // signed — расписался в журнале учений (навсегда)
+const POCKET0 = { ticket: false, kept: [], met: [], wd: 0, shadow: false, cache: false, copies: 0, u2: 0, signed: false, mossHeard: false, onk: 0, south: 0, palm: null, branches: [] };   // branches — найденные пасхальные ветки сети вагонетки (белый список cart.js EGGS; опись, не место)   // south — секунды наверху на юге колец (разлив нилометра); palm — ладонь в подлиннике (одна, навсегда)   // onk — сколько спусков касался плиты Онкало (штрихи светлеют; счёта на экране нет)   // mossHeard — пифос шепнул ночью (навсегда: «☾ лечь»)   // signed — расписался в журнале учений (навсегда)
 const pocket = (() => { try { const d = JSON.parse(localStorage.getItem(UND_KEY) || '{}'); return { ticket: !!d.ticket, kept: Array.isArray(d.kept) ? d.kept : [], met: Array.isArray(d.met) ? d.met : [], wd: +d.wd || 0,
-  shadow: !!d.shadow, cache: !!d.cache, copies: +d.copies || 0, u2: +d.u2 || 0, signed: !!d.signed, mossHeard: !!d.mossHeard, onk: +d.onk || 0, south: +d.south || 0, palm: d.palm && Number.isFinite(+d.palm.seed) ? { seed: +d.palm.seed, smear: clamp(+d.palm.smear || 0, 0, 1) } : null }; } catch (e) { return { ...POCKET0, kept: [], met: [] }; } })();
+  shadow: !!d.shadow, cache: !!d.cache, copies: +d.copies || 0, u2: +d.u2 || 0, signed: !!d.signed, mossHeard: !!d.mossHeard, onk: +d.onk || 0, south: +d.south || 0, palm: d.palm && Number.isFinite(+d.palm.seed) ? { seed: +d.palm.seed, smear: clamp(+d.palm.smear || 0, 0, 1) } : null,
+  branches: Array.isArray(d.branches) ? [...new Set(d.branches.filter(id => CART_EGGS.includes(id)))] : [] }; } catch (e) { return { ...POCKET0, kept: [], met: [], branches: [] }; } })();
 let southSave = 0;
 const savePocket = () => { try { localStorage.setItem(UND_KEY, JSON.stringify(pocket)); } catch (e) { /* не помнится */ } };
 const seenScenes = new Set();                           // сцены спусков, показанные за этот заход: первое дело — сцена, второе — вниз
@@ -1014,12 +1015,12 @@ function underUi() {
   if (k) k.hidden = !!cart;
   const b = $('p3bKnock'); if (b) b.hidden = !UND && !cart;
 }
-// ── ВАГОНЕТКА: езда по карте (план weave/UNDERGROUND_CART_2026-12-19.md, этап 0; cart.js — сеть и ход, cartmap.js — рисунок).
+// ── ВАГОНЕТКА: езда по карте (план weave/UNDERGROUND_CART_2026-12-19.md; cart.js — сеть-граф, ход и руки, cartmap.js — рисунок).
 // Под ?cart=1 мир не собирается: сразу карта, весь диск, вагонетка на круге в подвале «Вавилона», выбрано западное устье ──
 // рисунки мест открытых станций — тем же листом, что вещи в объёме (atlas.js), на дневной час: ламп по часу на карте нет (§5.2)
-function cartSprites(net, open, extra = null) {
+function cartSprites(net, open) {
   const out = {};
-  for (const S of [...net.stations, ...(extra ? extra.stations : [])]) {
+  for (const S of net.stations) {
     if (!open.has(S.id)) continue;
     const l = W.locations.find(q => q.id === S.id); if (!l) continue;
     const g = footOf(l), T = W.thingsIn(g.x - 1, g.y - 1, g.x + 1, g.y + 1).find(q => q.kind === 'место' && q.id === S.id); if (!T) continue;
@@ -1039,17 +1040,21 @@ async function loadCart() {
   say('карта');
   await nextFrame();
   const net = makeNet(W.locations), open = openSet(net, CART_Q);
-  const extra = CART_SKETCH ? sketchNet(net, W.locations) : null;           // набросок v2: под ?cart=all его конечные открыты, как все
-  if (extra && CART_Q === 'all') for (const S of extra.stations) open.add(S.id);
   const roads = W.arteryLines.filter(l => /^road:(south|north|east|west|plain)$/.test(l.id)).map(l => l.pts);
-  const geo = { net, open, ring: W.D.ringAt, roads, sprites: cartSprites(net, open, extra), style: CART_STYLE, extra };
+  const geo = { net, open, ring: W.D.ringAt, roads, sprites: cartSprites(net, open), style: CART_STYLE };
   const map = makeCartMap(geo, R.w, R.h);
-  // лицо мира на всех видах считается сейчас, на сборке: в пути ничего не грузится (§7)
+  // лицо мира: общий вид и пять радиусов (с ними — общий лик ×2) — сейчас, на сборке; дуги кольца — в очередь по куску за кадр
+  // (до первой дуги ехать не меньше 25 с): в пути ничего не грузится (§7, решение сборки §4.1)
   for (const key of ['disc', ...net.mouths]) { map.prepare(key); await nextFrame(); }
   const st = cartState(net, { tube: 'W' });
-  { const m = /^([WNPES]):(\d+(?:\.\d+)?)$/.exec(Q.get('cartAt') || ''); if (m) placeCart(net, st, m[1], +m[2], qn('cartDir', 1) < 0 ? -1 : 1, qn('cartV', 0)); }
-  cart = { net, open, geo, map, st, t: qn('cartT', 0), knocks: [], answerAt: 0, hold: qn('cartHold', 0) > 0, heard: false, sound: false };
+  { const m = /^(.+):(\d+(?:\.\d+)?)$/.exec(Q.get('cartAt') || ''); if (m && net.edges[m[1]]) placeCart(net, st, m[1], +m[2], qn('cartDir', 1) < 0 ? -1 : 1, qn('cartV', 0)); }
+  // найденные пасхальные ветки: под ?cart=all — все; под ?cart=1 — из кармана (и &cartFound= для снимков)
+  for (const id of CART_Q === 'all' ? CART_EGGS : [...pocket.branches, ...(Q.get('cartFound') || '').split(',').filter(x => CART_EGGS.includes(x))]) st.found.add(id);
+  st.calm = qn('cartCalm', 0);
+  cart = { net, open, geo, map, st, t: qn('cartT', 0), knocks: [], answerAt: 0, hold: qn('cartHold', 0) > 0, heard: false, sound: false, sk: { side: 0, t: 0, armed: true }, prep: net.views.filter(k => !['disc', ...net.mouths].includes(k)) };
   { const kk = qn('cartKnock', -1); if (kk >= 0) cart.knocks.push(cart.t - kk); }
+  // &cartBlade=sw:nilo:1 — перо стрелки в руке сразу в положении (снимки «перо в нормальном и переведённом положении»)
+  { const m = /^(.+):(\d)$/.exec(Q.get('cartBlade') || ''); if (m) { cartStep(net, st, 0, {}); const A = net.nodes[m[1]]; if (A && st.armed && st.armed.split(':').slice(0, 2).join(':') === m[1]) { const b = st.blades[st.armed]; b.at = b.to = Math.min(b.n - 1, +m[2]); } } }
   S.x = net.hub.x; S.y = net.hub.y; S.vx = 0; S.vz = 0; S.seated = false; S.lying = null; S.wake = null;
   if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
   $('p3load').hidden = true;
@@ -1063,25 +1068,31 @@ async function loadCart() {
 // что с вагонеткой — для проверок и снимков (__p3.cart); на экране этого нет
 function cartInfo() {
   const st = cart.st, M = cart.map, S0 = stationUnder(cart.net, st);
-  return { at: st.at, tube: st.tube, s: Math.round(st.s), dir: st.dir, v: Math.round(st.v * 10) / 10, ph: Math.round(st.ph * 100) / 100, strokes: st.strokes, mouth: cart.net.mouths[st.mouth], turn: st.turnTo, latch: st.latch,
+  return { at: st.at, tube: st.tube, edge: st.edge, s: Math.round(st.s), dir: st.dir, v: Math.round(st.v * 10) / 10, ph: Math.round(st.ph * 100) / 100, strokes: st.strokes, mouth: cart.net.mouths[st.mouth], turn: st.turnTo, latch: st.latch,
     view: M.view, k: M.V ? Math.round(M.V.k * 1e5) / 1e5 : 0, station: S0 ? S0.id : null, open: [...cart.open], ring: ringUnder(cart.net, st), t: Math.round(cart.t * 10) / 10,
+    armed: st.armed, armedD: Math.round(st.armedD), blades: Object.fromEntries(Object.entries(st.blades).map(([k, b]) => [k, [b.at, b.to, b.normal]])), calm: Math.round(st.calm * 10) / 10, neck: { ...st.neck }, found: [...st.found], branches: [...pocket.branches],
     px: M.cart, ember: M.ember, frame: [M.w, M.h], prep: cart.prep ? cart.prep.length : 0, knots: M.V ? M.V.knots.map(q => [q.id, q.x, q.y]) : [], ms: { frame: Math.round(M.ms.frame * 100) / 100, layout: Math.round(M.ms.layout * 10) / 10, face: Math.round((M.ms.face || 0) * 10) / 10, print: Math.round((cart.printMs || 0) * 100) / 100 } };
 }
-// стороны ввода — те же клавиши, что у ходьбы (по месту клавиши: русская раскладка тоже), и прежний стик телефона
-function cartKeys() {
+// стороны ввода — те же клавиши, что у ходьбы (по месту клавиши: русская раскладка тоже), и прежний стик телефона: на круге — как
+// этап 0; в трубе — вбок только явно и одним шагом на движение (cart.js stickKeys, решение сборки §2.5)
+function cartKeys(dt = 0) {
   let fwd = keys.has('KeyW') || keys.has('ArrowUp') || cart.hold, back = keys.has('KeyS') || keys.has('ArrowDown'), left = keys.has('KeyA') || keys.has('ArrowLeft'), right = keys.has('KeyD') || keys.has('ArrowRight');
   if (stick.on) {
     const l = Math.hypot(stick.dx, stick.dy), g = l < 0.12 ? 0 : Math.pow((l - 0.12) / 0.88, 1.5) / l, f = -stick.dy * g, s = stick.dx * g;   // мёртвая зона и кривая — прежние
-    fwd = fwd || f > 0.35; back = back || f < -0.35; right = right || s > 0.5; left = left || s < -0.5;
-  }
+    const k = stickKeys(cart.sk, f, s, dt, cart.st.at === 'hub');
+    fwd = fwd || k.fwd; back = back || k.back; right = right || k.right; left = left || k.left;
+  } else { cart.sk.side = 0; cart.sk.t = 0; cart.sk.armed = true; }
   return { fwd, back, left, right };
 }
-// шаг езды: ход и круг (cart.js), звук; смены зоны, счёта юга и хода ногами на карте нет
+// шаг езды: ход, круг и стрелки (cart.js), звук; свет уголька находит пасхальные ветки; смены зоны, счёта юга и хода ногами нет
 function cartTick(dt) {
   const st = cart.st;
   if (!cart.heard && (keys.size || stick.on)) cart.heard = true;              // звук — с первого дела странника (контекст звука встаёт по жесту)
-  cartStep(cart.net, st, dt, cartKeys());
+  cartStep(cart.net, st, dt, cartKeys(dt));
   cart.t += dt;
+  // нашёл ветку — помнится в кармане (опись, а не место); под ?cart=all видны все и так
+  const got = discover(cart.net, st, cartLightR(cart.t));
+  if (got.length && CART_Q === '1') { for (const id of got) if (!pocket.branches.includes(id)) pocket.branches.push(id); savePocket(); }
   if (cart.heard) {
     if (!cart.sound) { cart.sound = true; USND.roomOn(true, 'line'); }         // гул трубы
     for (const e of st.ev) {
@@ -1092,15 +1103,27 @@ function cartTick(dt) {
       else if (e.k === 'latch') USND.thud(0.3 + 0.4 * Math.min(1, e.v / CART.VMAX));   // защёлка круга ловит — мягкий удар
       else if (e.k === 'click') USND.switchClick(0.8, 0);                       // храповик: чугун переходит
       else if (e.k === 'reverse') USND.leverClank(0.5);                         // развернулся на стоянке
+      else if (e.k === 'blade') USND.switchClick(0.7, 0);                       // перо стрелки дошло: «стрелка в чугуне переходит в другое положение»
+      else if (e.k === 'return') USND.switchClick(0.35, 0);                     // перо само вернулось — тихий щелчок за спиной
+      else if (e.k === 'frog') USND.frog(st.v / CART.VMAX);                     // крестовина: двойной стук, второй ниже
+      else if (e.k === 'spring') USND.clank();                                  // против шерсти: пружина пропускает — лязг
+      else if (e.k === 'busy' || e.k === 'late') USND.strain(0.4);              // руки заняты рычагом или поздно: перо не идёт
+      else if (e.k === 'pull') USND.creak();                                    // шейка петли: перо тянется к выходу
+      else if (e.k === 'open') USND.switchClick(0.6, 0);                        // перо шейки на выходе
+      else if (e.k === 'snap') USND.leverClank(0.4);                            // размах — перо шейки вздрагивает «на круг»
     }
     USND.roll(st.v / CART.VMAX);
     USND.brake(st.braking ? 1 - st.v / CART.VMAX : 0);                          // визг колодки растёт к концу
+    USND.curve(cart.net.edges[st.edge] && cart.net.edges[st.edge].closed ? st.v / CART.VMAX : 0);   // на круге петли — тихий визг на кривой, на выходе смолкает
   }
   if (cart.answerAt && cart.t >= cart.answerAt) { cart.answerAt = 0; USND.answer(); }
-  // кадр сменил величину (телефон повернули, окно, «точка»): лицо прочих видов досчитывается по куску за кадр — в пути ничего не грузится
+  // кадр сменил величину (телефон повернули, окно, «точка») или дуги ещё в очереди: лицо видов досчитывается по куску за кадр —
+  // в пути ничего не грузится
   if (cart.prep && cart.prep.length && cart.map.prepareSome(cart.prep[0], CART_PREP_MS)) cart.prep.shift();
 }
-// стук на карте: волна поднятого тона, хвост трубы; изредка стучат в ответ — но не у закрытой станции (§4.3)
+// стук на карте: волна поднятого тона, хвост трубы; изредка стучат в ответ — но не у закрытой станции (§4.3).
+// Пасхалки стука (звон по кольцу, «раз — потом два» у подвала, эхо тупика) — следующим рукам: сюда, по cart.knocks и месту вагонетки
+// (cart.st.edge, cart.st.s; кольцо — cart.net.cup, тупики — узлы 'end' в cart.net.nodes); рисунок — слоем cart.map.layers
 function cartKnock() {
   cart.knocks.push(cart.t); if (cart.knocks.length > 6) cart.knocks.shift();
   cart.heard = true; USND.knock(1); USND.tubeTail(1.2);
@@ -1109,12 +1132,12 @@ function cartKnock() {
 }
 // кадр карты: вид по месту вагонетки (перестановкой), буфер кодов, оттиск. Кадр F (§7): ночи изнанки нет (dark null), дымки, тумана,
 // звёзд, луны, огня горизонта и контура нет; носитель — гравюра по всей карте (RING_MEDIUM[0]); пластина — по кольцу под вагонеткой
-const CART_PREP_MS = 4;                                   // сколько миллисекунд кадра отдать досчёту лица после смены величины кадра
+const CART_PREP_MS = 4;                                   // сколько миллисекунд кадра отдать досчёту лица видов
 function cartFrame() {
   if (cart.map.w !== R.w || cart.map.h !== R.h) {         // кадр сменил величину — карта заново: вид, что сейчас, — сразу, прочие — в очередь
-    cart.map = makeCartMap(cart.geo, R.w, R.h);            // (первой — труба выбранного устья: туда и поедут)
+    cart.map = makeCartMap(cart.geo, R.w, R.h);            // (первым — общий вид: на нём стоят)
     const cur = viewOf(cart.net, cart.st);
-    cart.prep = [...new Set([cart.st.tube, 'disc', ...cart.net.mouths])].filter(k => k !== cur);
+    cart.prep = cart.net.views.filter(k => k !== cur);
   }
   const M = cart.map, st = cart.st, tk = TK !== null ? TK : S.t * 60, t0 = performance.now();
   M.layout(viewOf(cart.net, st));

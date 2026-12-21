@@ -4433,7 +4433,7 @@ function cartRide(tube, s0, s1, manner = 'hold', dt = 1 / 120) {
     const rest = Math.abs(s1 - st.s), brake = rest <= st.v * st.v / (2 * CRT.CART.B) + 1;
     if (manner === 'pulse') { if (pump && st.v >= 0.92 * CRT.CART.VMAX) pump = false; else if (!pump && st.v <= 0.6 * CRT.CART.VMAX) pump = true; }
     CRT.cartStep(net, st, dt, brake ? { back: true } : { fwd: pump }); t += dt;
-    if ((brake && st.v <= 0.5) || st.at === 'hub') break;
+    if ((brake && st.v <= 0.5) || st.at === 'hub' || st.edge !== tube) break;   // конец трубы — перекрёсток (вторая редакция): доехал
   }
   return { t, st };
 }
@@ -4449,7 +4449,9 @@ test('вагонетка: сеть — прямая звезда из подва
     near(T.L, L, 1.5, k + ': длина'); near(T.bearing, b, 0.15, k + ': пеленг');
     eq([T.a.x, T.a.y], [net.hub.x, net.hub.y], k + ': труба не из узла');
     eq(DISC.ringAt(T.b.x, T.b.y), ring, k + ': конечная не в своём кольце');
-    eq(T.stations[T.stations.length - 1].id, end, k + ': конечная');
+    // правка второй редакции (слово автора 21.12, решение сборки §1.3): конечная — у упора платформы, продолжения трубы наружу
+    eq(T.far.id, end, k + ': конечная'); const pl = net.edges['plat:' + k], pq = CRT.edgeAt(pl, 0);
+    ok(pl.L <= 250 + 1e-6 && Math.abs(pq.ux - T.ux) < 1e-9 && Math.abs(pq.uy - T.uy) < 1e-9 && pl.a.x === T.b.x && pl.a.y === T.b.y, k + ': платформа — не продолжение трубы наружу или длиннее 250');
     // прямая: каждая станция трубы — на самой трубе (крипта и собор — проекцией)
     for (const S of T.stations) near(Math.hypot(S.x - (T.a.x + T.ux * S.s), S.y - (T.a.y + T.uy * S.s)), 0, 1e-6, k + ': станция не на трубе');
   }
@@ -4457,7 +4459,7 @@ test('вагонетка: сеть — прямая звезда из подва
   ok(crypt.off <= 100, 'крипта дальше 100 ед. от западной трубы: ' + crypt.off.toFixed(0));
   ok(cat.off <= 60, 'чёрный собор дальше 60 ед. от западной трубы: ' + cat.off.toFixed(0));
   near(crypt.s, 3261, 2, 'крипта по трубе:'); near(cat.s, 7487, 2, 'собор по трубе:');
-  eq([cat.id, cat.cut, net.tubes.P.stations[0].cut], ['ar_46', 'limestone', 'concrete'], 'срезы: U2 у собора — известняк, U4 — бетон:');
+  eq([cat.id, cat.cut, net.tubes.P.far.cut], ['ar_46', 'limestone', 'concrete'], 'срезы: U2 у собора — известняк, U4 — бетон:');
   // кромки колец вдоль труб — из геометрии диска; с таблицей плана §4.1 сходятся до шага счёта
   const EDGES = { N: [1598, 3087, 4356, 5854, 6854, 7783, 8752], P: [530, 2149, 3938, 5457, 6436, 7296, 8515], E: [420, 1798, 3187, 4575, 5574, 6493, 7572, 8392, 9121],
     S: [460, 1758, 3137, 4745, 5644, 6793, 7712, 8581], W: [3410, 4649, 6249, 7799, 8689, 9579, 10559] };
@@ -4500,14 +4502,15 @@ test('вагонетка: ход руками — держишь ≈364 ед/с,
   // упор: брус поперёк — удар, ход ноль, дальше конца не уехать; держишь «вперёд» — удар не повторяется
   { const st = CRT.placeCart(net, CRT.cartState(net), 'S', net.tubes.S.L - 300, 1, 330), ev = [];
     for (let i = 0; i < 240; i++) { CRT.cartStep(net, st, 1 / 60, { fwd: true }); ev.push(...st.ev.filter(e => e.k === 'bump')); }
-    eq(ev.length, 1, 'удар об упор не один:'); ok(ev[0].v > 250, 'удар без хода: ' + ev[0].v); eq(st.s, net.tubes.S.L, 'вагонетка проехала упор:'); ok(st.v < 2, 'у упора не стоит: ' + st.v);
+    // правка второй редакции: с радиуса прямо — на платформу, упор — в её конце (решение сборки §1.3, §2.3)
+    eq(ev.length, 1, 'удар об упор не один:'); ok(ev[0].v > 250, 'удар без хода: ' + ev[0].v); eq([st.edge, st.s], ['plat:S', net.edges['plat:S'].L], 'вагонетка проехала упор:'); ok(st.v < 2, 'у упора не стоит: ' + st.v);
     // разворот на стоянке: «назад» держать ≈0,6 с; раньше — нет
     let t = 0; while (st.dir === 1 && t < 2) { CRT.cartStep(net, st, 1 / 120, { back: true }); t += 1 / 120; }
     ok(st.dir === -1 && t >= 0.58 && t <= 0.65, 'разворот на стоянке не за 0,6 с: ' + t.toFixed(3));
     for (let i = 0; i < 120; i++) CRT.cartStep(net, st, 1 / 60, { back: true });
     eq(st.dir, -1, 'держишь «назад» дальше — вагонетку развернуло ещё раз:');
     for (let i = 0; i < 120; i++) CRT.cartStep(net, st, 1 / 60, { fwd: true });
-    ok(st.s < net.tubes.S.L - 50 && st.v > 50, 'после разворота не едет к узлу'); }
+    ok(st.dir === -1 && st.v > 50 && (st.edge === 'S' || (st.edge === 'plat:S' && st.s < net.edges['plat:S'].L - 50)), 'после разворота не едет к узлу'); }
   // без рук не едет: стоит — стоит; накат кончается остановкой, а не дрейфом
   { const st = CRT.placeCart(net, CRT.cartState(net), 'E', 2000, 1, 0); for (let i = 0; i < 600; i++) CRT.cartStep(net, st, 1 / 60, {}); eq([st.s, st.v], [2000, 0], 'без рук сдвинулась:');
     CRT.placeCart(net, st, 'E', 10, 1, 364); for (let i = 0; i < 6000 && st.v > 0; i++) CRT.cartStep(net, st, 1 / 60, {}); eq(st.v, 0, 'накат не кончается'); }
@@ -4574,9 +4577,9 @@ test('вагонетка: станция под вагонеткой, откры
   eq(CRT.stationUnder(net, st).id, 'pizzeria', 'на круге — не узел:');
   const at = (k, s, v = 0) => { CRT.placeCart(net, st, k, s, 1, v); return CRT.stationUnder(net, st); };
   eq([at('W', 3261), at('W', 3261 + 100), at('W', 3261 - 110), at('W', 3261 + 200)].map(x => x && x.id), ['crypt', 'crypt', 'crypt', null], 'крипта под вагонеткой:');
-  eq([at('W', net.tubes.W.L), at('N', net.tubes.N.L), at('P', 9000), at('W', 7487)].map(x => x && x.id), ['ar_114', 'ar_112', null, 'ar_46'], 'конечные и срез U2:');
+  eq([at('plat:W', net.edges['plat:W'].L), at('plat:N', net.edges['plat:N'].L), at('P', 9000), at('W', 7487)].map(x => x && x.id), ['ar_114', 'ar_112', null, 'ar_46'], 'конечные (у упора платформы — правка второй редакции) и срез U2:');
   const o1 = CRT.openSet(net, '1'), oa = CRT.openSet(net, 'all');
-  eq([...o1].sort(), ['crypt', 'pizzeria'], '?cart=1 — открыты только городские:');
+  eq([...o1].sort(), ['basement', 'crypt', 'pit', 'pizzeria'], '?cart=1 — открыты только городские (вторая редакция: и затопленный подвал, и гауптвахта):');
   eq(oa.size, net.stations.length, '?cart=all — открыты не все:');
   eq([CRT.solidTo(net, 'W', o1), CRT.solidTo(net, 'N', o1), CRT.solidTo(net, 'N', oa)].map(Math.round), [3261, 0, 9381], 'до куда нить сплошная:');
   // вид: на круге и на стоянке у станции — весь диск; в пути и на стоянке между станциями — труба
@@ -4584,7 +4587,7 @@ test('вагонетка: станция под вагонеткой, откры
   CRT.placeCart(net, st, 'W', 3261, 1, 0); eq(CRT.viewOf(net, st), 'disc', 'стоит у крипты:');
   CRT.placeCart(net, st, 'W', 3261, 1, 200); eq(CRT.viewOf(net, st), 'W', 'проезжает крипту:');
   CRT.placeCart(net, st, 'W', 5000, 1, 0); eq(CRT.viewOf(net, st), 'W', 'стоит в трубе:');
-  CRT.placeCart(net, st, 'S', net.tubes.S.L, 1, 0); eq(CRT.viewOf(net, st), 'disc', 'у конечной:');
+  CRT.placeCart(net, st, 'plat:S', net.edges['plat:S'].L, 1, 0); eq(CRT.viewOf(net, st), 'disc', 'у конечной:');
   // кольцо под вагонеткой и переход пластины на кромке
   CRT.placeCart(net, st, 'E', 9300); eq(CRT.ringUnder(net, st).ring, 9, 'под пагодой не кольцо 9:');
   CRT.placeCart(net, st, 'E', 8392); const ru = CRT.ringUnder(net, st); ok(ru.a === 7 && ru.b === 8 && ru.t > 0.3 && ru.t < 0.7, 'на кромке колец 7 и 8 пластина не переходит: ' + JSON.stringify(ru));
@@ -4601,7 +4604,8 @@ test('вагонетка: станция под вагонеткой, откры
 
 // карта в node: настоящий диск, дороги и сеть; рисунки мест — пробные, со СВЕЧОЙ, LIT и киноварью (их на карте быть не должно)
 const CMAP_SPRITE = (() => { const w = 12, h = 30, d = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, c = y < 6 ? [226, 138, 58] : y < 12 ? [194, 59, 43] : y < 18 ? [217, 207, 184] : y < 24 ? [60, 58, 55] : [13, 11, 10]; d.set([...c, 255], i); } return { w, h, data: d }; })();
-const CMAP_GEO = (open) => ({ net: CART_NET, open, ring: DISC.ringAt, roads: W.arteryLines.filter(l => /^road:(south|north|east|west|plain)$/.test(l.id)).map(l => l.pts), sprites: Object.fromEntries(CART_NET.stations.map(q => [q.id, CMAP_SPRITE])) });
+// стиль — raster явно: проверки этапа 0 держат его раскладку (брус 9×3, нить в точку); по умолчанию теперь atlas (решение сборки §4.2)
+const CMAP_GEO = (open, style = 'raster') => ({ net: CART_NET, open, ring: DISC.ringAt, roads: W.arteryLines.filter(l => /^road:(south|north|east|west|plain)$/.test(l.id)).map(l => l.pts), sprites: Object.fromEntries(CART_NET.stations.map(q => [q.id, CMAP_SPRITE])), style });
 function cmapCheck(M, st, what) {
   const b = M.buf, N = M.w * M.h, allowed = new Set([0, 51, 102, 117, 153]), seen = new Set(); let candle = [], lit = [], badB = 0, badA = 0;
   for (let i = 0; i < N; i++) {
@@ -4693,7 +4697,7 @@ test('карта вагонетки: читается на 1:1 — «· · ·» 
   { const M = CMAP.makeCartMap(CMAP_GEO(CRT.openSet(CART_NET, 'all')), 960, 540);
     for (const [key, tube] of [['cathedral', 'W'], ['factory_cellar', 'P']]) {
       CRT.placeCart(CART_NET, st, tube, 1500); const V = M.layout(tube); M.draw(st, { t: 0 });
-      const S = CART_NET.stations.find(q => q.key === key), tb = CART_NET.tubes[tube], q = M.threadPx(tube, S.s);
+      const S = CART_NET.stations.find(q => q.key === key), tb = CART_NET.tubes[tube], q = M.threadPx(S.edge, S.s);   // U4 — у упора платформы (вторая редакция)
       let bone = 0, paired = 0;
       for (let y = q[1] - 12; y <= q[1] + 12; y++) for (let x = q[0] - 12; x <= q[0] + 12; x++) {
         const a = (x - q[0]) * tb.ux + (y - q[1]) * tb.uy, bb = (x - q[0]) * -tb.uy + (y - q[1]) * tb.ux;
@@ -4725,13 +4729,13 @@ test('карта вагонетки: читается на 1:1 — «· · ·» 
     eq([CMAP.drawH(narrow, 18), CMAP.drawH(narrow, 22), CMAP.drawH(CMAP_SPRITE, 18)], [27, 33, 18], 'высота узкого рисунка на общем виде и на виде трубы, обычного — та же:');
     const M = CMAP.makeCartMap(CMAP_GEO(CRT.openSet(CART_NET, 'all')), 960, 540); CRT.placeCart(CART_NET, st, 'W', 0); const V = M.layout('disc');
     for (const T of CRT.TUBES) {
-      const tb = CART_NET.tubes[T.key], S = tb.stations[tb.stations.length - 1], d = V.draws.find(q => q.id === S.id), k = V.knots.find(q => q.id === S.id);
+      const tb = CART_NET.tubes[T.key], S = tb.far, d = V.draws.find(q => q.id === S.id), k = V.knots.find(q => q.id === S.id);   // конечная — у упора платформы (вторая редакция)
       const cx = d.x0 + d.w / 2, cy = d.y0 + d.h / 2, out = (cx - k.x) * tb.ux + (cy - k.y) * tb.uy, far = Math.abs(tb.ux) * d.w / 2 + Math.abs(tb.uy) * d.h / 2;
       ok(out + far <= (CMAP.SIZE.KNOT >> 1) + 1.5, `${T.key}: рисунок конечной дальше узелка по трубе на ${(out + far).toFixed(1)}`);
     }
     // у срезов (собор, U4) рисунок не заходит в полосу среза: ни одна точка рисунка — не ближе CUT + 1 к нити поперёк
     for (const key of ['cathedral', 'factory_cellar']) {
-      const S = CART_NET.stations.find(q => q.key === key), tb = CART_NET.tubes[S.tube], d = V.draws.find(q => q.id === S.id), k = V.knots.find(q => q.id === S.id);
+      const S = CART_NET.stations.find(q => q.key === key), tb = CRT.edgeAt(CART_NET.edges[S.edge], S.s), d = V.draws.find(q => q.id === S.id), k = V.knots.find(q => q.id === S.id);
       let near = 1e9; for (let y = d.y0; y < d.y0 + d.h; y++) for (let x = d.x0; x < d.x0 + d.w; x++) { const a = (x - k.x) * tb.ux + (y - k.y) * tb.uy, b = Math.abs((x - k.x) * -tb.uy + (y - k.y) * tb.ux); if (Math.abs(a) <= CMAP.SIZE.CUT_A + 1) near = Math.min(near, b); }
       ok(near > CMAP.SIZE.CUT + 0.5, `${key}: рисунок заходит в полосу среза (${near.toFixed(1)} точки от нити)`);
     } }
@@ -4747,7 +4751,7 @@ test('карта вагонетки: читается на 1:1 — «· · ·» 
     ok(va.lo.every((v, i) => v === vb.lo[i]), 'лицо, досчитанное кусками, не то же'); }
   // в листе: после смены величины кадра — вид, что сейчас, сразу, прочие — в очередь по куску за кадр; кнопка стука на карте — в углу
   { const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html');
-    ok(/const cur = viewOf\(cart\.net, cart\.st\);\n    cart\.prep = \[\.\.\.new Set\(\[cart\.st\.tube, 'disc', \.\.\.cart\.net\.mouths\]\)\]\.filter\(k => k !== cur\);/.test(mn) && /if \(cart\.prep && cart\.prep\.length && cart\.map\.prepareSome\(cart\.prep\[0\], CART_PREP_MS\)\) cart\.prep\.shift\(\);/.test(mn), 'смена величины кадра: лица видов не в очереди');
+    ok(/const cur = viewOf\(cart\.net, cart\.st\);\n    cart\.prep = cart\.net\.views\.filter\(k => k !== cur\);/.test(mn) && /if \(cart\.prep && cart\.prep\.length && cart\.map\.prepareSome\(cart\.prep\[0\], CART_PREP_MS\)\) cart\.prep\.shift\(\);/.test(mn), 'смена величины кадра: лица видов не в очереди');
     ok(/\$\('p3'\)\.classList\.add\('cart'\);/.test(mn) && pg.includes('#p3.cart #p3foot { align-items: flex-end; }') && /#p3\.cart #p3bVol, #p3\.cart #p3bScene, #p3\.cart #p3bWho, #p3\.cart #p3bGale, #p3\.cart #p3bTour \{ display: none; \}/.test(pg), 'кнопка стука на карте — не в углу или кнопки мест пробы на карте');
     eq((mn.match(/classList\.add\('cart'\)/g) || []).length, 1, 'класс карты ставится не только в loadCart:'); }
 });

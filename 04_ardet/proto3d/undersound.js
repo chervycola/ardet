@@ -363,6 +363,14 @@ export function clack(v = 1) {
   burst('bandpass', 950, 3, [[0.005, lv], [0.06, 0]]); burst('bandpass', 880, 3, [[0.005, lv * 0.7], [0.05, 0]], 0.09);
   burst('lowpass', 240, 1, [[0.006, lv * 0.6], [0.08, 0]]);
 }
+// крестовина стрелки (вторая редакция, решение сборки §2.6): тот же стык, но громче, и второй удар ниже — колесо перекатилось через
+// сердечник; v — доля хода
+export function frog(v = 1) {
+  if (!ensure()) return;
+  const lv = 0.035 + 0.07 * cl(v, 0, 1);
+  burst('bandpass', 950, 3, [[0.005, lv], [0.06, 0]]); burst('bandpass', 620, 3, [[0.005, lv * 0.9], [0.07, 0]], 0.11);
+  burst('lowpass', 200, 1, [[0.006, lv * 0.7], [0.1, 0]], 0.11);
+}
 // рычаг: скрип на размахе (железо тянет), лязг на переломе (коромысло дошло и пошло назад)
 export function leverCreak(level = 1) {
   if (!ensure()) return;
@@ -388,6 +396,23 @@ export function brake(level) {
   brakeL.g.gain.setTargetAtTime(0.016 * k * k, t, k > 0 ? 0.05 : 0.08);
   brakeL.o.frequency.setTargetAtTime(2700 + 700 * k, t, 0.1);
 }
+// петля (пасхалка B): тихий визг колеса на кривой — синтез тормоза, ниже и тише; level — доля хода (0 — смолк, на выходе из петли)
+let curveL = null;
+export function curve(level) {
+  const k = cl(+level || 0, 0, 1);
+  if (!curveL && k <= 0) return;
+  if (!ensure()) return;
+  if (!curveL) {
+    const g = ctx.createGain(); g.gain.value = 0; g.connect(out);
+    const o = ctx.createOscillator(), vib = ctx.createOscillator(), vg = ctx.createGain(), n = noise(), bp = filt('bandpass', 2300, 7), ng = ctx.createGain();
+    o.type = 'triangle'; o.frequency.value = 2100; vib.frequency.value = 5; vg.gain.value = 25; vib.connect(vg); vg.connect(o.frequency);
+    const og = ctx.createGain(); og.gain.value = 0.4; o.connect(og); og.connect(g); ng.gain.value = 0.7; n.connect(bp); bp.connect(ng); ng.connect(g);
+    o.start(); vib.start(); n.start(); curveL = { g, o };
+  }
+  const t = ctx.currentTime;
+  curveL.g.gain.setTargetAtTime(0.006 * k, t, k > 0 ? 0.2 : 0.06);
+  curveL.o.frequency.setTargetAtTime(1900 + 400 * k, t, 0.2);
+}
 // хвост трубы: стук отзывается обделкой — металл, ≈1,2 с (у среза — хвост материала старого хода: этап 1)
 export function tubeTail(len = 1.2) {
   if (!ensure()) return;
@@ -395,4 +420,4 @@ export function tubeTail(len = 1.2) {
   for (const [f, lv] of [[523, 0.012], [1187, 0.007], [1931, 0.004]]) tone(f, f * 0.995, len, lv, 0.04, 'triangle');
 }
 // вагонетка стоит и звук ей не нужен (карта закрыта)
-export function cartQuiet() { roll(0); brake(0); }
+export function cartQuiet() { roll(0); brake(0); curve(0); }
