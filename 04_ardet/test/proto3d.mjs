@@ -4799,5 +4799,356 @@ test('вагонетка в листе: флаг ?cart=1/all, без флага 
   ok(CRT.CART.JOINT === 180, 'стыки колеи не через 180 ед.');
 });
 
+// ── ВАГОНЕТКА, вторая редакция (слово автора 21.12: «сейчас слишком простая дорога, усложни, добавь пасхалок… / добавь развилок
+// и неровное кольцо между крайними пунктами»; решение сборки §1, §2, §4, F): сеть-граф, руки на стрелках, виды «лист на перегон»,
+// рисунок по графу во всех стилях, пасхальные ветки до находки ──
+function v2run(st, sec, K, stop, dt = 1 / 60) {
+  const ev = [];
+  for (let t = 0; t < sec; t += dt) { CRT.cartStep(CART_NET, st, dt, typeof K === 'function' ? K(t, st) : K); for (const e of st.ev) ev.push({ ...e, t, edge: st.edge, s: st.s, dist: st.dist, vel: st.v }); if (stop && stop(st, t)) break; }
+  return ev;
+}
+const v2at = (edge, s, dir = 1, v = 0, found = []) => { const st = CRT.cartState(CART_NET); CRT.placeCart(CART_NET, st, edge, s, dir, v); for (const id of found) st.found.add(id); return st; };
+// пройти по путям от узла N0 на lim ед. всеми ветками: узлы-развилки и станции по пути с расстоянием (мерка ритма)
+function v2around(N0, lim) {
+  const out = [];
+  for (const P of N0.ports) {
+    const stack = [{ e: P.e, s: P.s, dir: P.out, d: 0 }];
+    while (stack.length) {
+      const c = stack.pop(), E = CART_NET.edges[c.e];
+      for (const S of E.stations) { const ds = (S.s - c.s) * c.dir; if (ds > 1e-6 && c.d + ds <= lim) out.push({ what: 'st', id: S.key, d: c.d + ds }); }
+      const J = E.joints.filter(j => (j.s - c.s) * c.dir > 1e-6).sort((a, b) => (a.s - b.s) * c.dir)[0]; if (!J) continue;
+      const d = c.d + Math.abs(J.s - c.s); if (d > lim) continue;
+      const N = CART_NET.nodes[J.node]; if (N.id === N0.id) continue;
+      if (N.kind === 'hub') { out.push({ what: 'st', id: 'pizzeria', d }); continue; }
+      if (N.kind === 'end') continue;
+      out.push({ what: N.kind, id: N.id, d });
+      const pin = N.ports.findIndex(p => p.e === c.e && Math.abs(p.s - J.s) < 1e-3 && p.out === -c.dir);
+      N.ports.forEach((p, po) => { if (po !== pin) stack.push({ e: p.e, s: p.s, dir: p.out, d }); });
+    }
+  }
+  return out;
+}
+
+test('вагонетка v2: сеть — граф, звезда этапа 0 в нём; кольцо — след кружки через пять дальних (шаг ≤ 60, дрожь ≤ 1,5 %, до огня ≥ 300, мимо городка, ≈ 61 тыс.); пересечений без узла нет', () => {
+  const net = CART_NET, cup = net.cup;
+  // круг — один, в «Вавилоне»: пять устьев труб этапа 0
+  eq(Object.values(net.nodes).filter(N => N.kind === 'hub').map(N => N.ports.map(p => p.e)), [['W', 'N', 'P', 'E', 'S']], 'круг узла:');
+  eq(Object.values(net.nodes).filter(N => N.kind === 'cross').map(N => N.far).sort(), ['E', 'N', 'P', 'S', 'W'], 'перекрёстки у дальних:');
+  // след: центр наименьших квадратов по пяти дальним; дуги — от дальней к дальней по часовой, концы — точно подножия
+  near(cup.C.x, 13142, 1, 'центр следа x:'); near(cup.C.y, 11867, 1, 'центр следа y:');
+  eq(cup.arcs.map(a => a.id), ['NP', 'PE', 'ES', 'SW', 'WN'], 'дуги по часовой:');
+  let L = 0, seg = 0, jit = 0, town = 0;
+  for (const A of cup.arcs) {
+    const E = net.edges[A.id]; L += E.L;
+    eq([E.a.x, E.a.y, E.b.x, E.b.y], [net.tubes[A.a].b.x, net.tubes[A.a].b.y, net.tubes[A.b].b.x, net.tubes[A.b].b.y], A.id + ': след не проходит через дальние станции:');
+    for (let i = 0; i < E.pts.length; i++) {
+      const p = E.pts[i], th = Math.atan2(p.y - cup.C.y, p.x - cup.C.x);
+      if (i) seg = Math.max(seg, Math.hypot(p.x - E.pts[i - 1].x, p.y - E.pts[i - 1].y));
+      jit = Math.max(jit, Math.abs(Math.hypot(p.x - cup.C.x, p.y - cup.C.y) - cup.base(th)) / cup.Rm);
+      if (DISC.ringAt(p.x, p.y) === 0) town++;
+    }
+  }
+  ok(seg <= 60, 'шаг ломаной кольца больше 60 ед.: ' + seg.toFixed(1)); ok(jit <= 0.0151, 'дрожь края больше 1,5 % радиуса: ' + (jit * 100).toFixed(2) + ' %');
+  near(L, 61000, 2000, 'длина кольца:'); eq(town, 0, 'кольцо заходит в городок:');
+  // огонь (кольца 10–11 по ringAt) — не ближе 300 ед. ни к одной точке ни одного ребра, кроме пасхальных веток
+  const fire = p => { for (let r = 30; r <= 300; r += 30) for (let a = 0; a < 48; a++) if (DISC.ringAt(p.x + r * Math.cos(a / 48 * 6.2832), p.y + r * Math.sin(a / 48 * 6.2832)) >= 10) return r; return Infinity; };
+  for (const E of Object.values(net.edges)) for (let s = 0; s <= E.L; s += 25) { const p = CRT.edgeAt(E, s); if (DISC.warpedDist(p.x, p.y) < DISC.RINGS_D - 700) continue; const r = fire(p); ok(r === Infinity, `${E.id}: в ${Math.round(s)} ед. огонь ближе ${r} ед.`); }
+  // пересечений рёбер без узла нет (метро и ход мха — глубже, на карте их нет)
+  const X = (a, b, c, d) => { const rx = b.x - a.x, ry = b.y - a.y, sx = d.x - c.x, sy = d.y - c.y, den = rx * sy - ry * sx; if (Math.abs(den) < 1e-12) return null; const t = ((c.x - a.x) * sy - (c.y - a.y) * sx) / den, u = ((c.x - a.x) * ry - (c.y - a.y) * rx) / den; return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? { x: a.x + rx * t, y: a.y + ry * t } : null; };
+  const Es = Object.values(net.edges), bad = [];
+  for (let i = 0; i < Es.length; i++) for (let j = i; j < Es.length; j++) {
+    const A = Es[i], B = Es[j];
+    for (let p = 1; p < A.pts.length; p++) for (let q = i === j ? p + 2 : 1; q < B.pts.length; q++) {
+      if (i === j && A.closed && p === 1 && q === A.pts.length - 1) continue;
+      const x = X(A.pts[p - 1], A.pts[p], B.pts[q - 1], B.pts[q]); if (!x || Object.values(net.nodes).some(N => Math.hypot(N.x - x.x, N.y - x.y) < 3)) continue;
+      bad.push(A.id + '×' + B.id);
+    }
+  }
+  eq(bad, [], 'рёбра пересекаются без узла:');
+  // кромки колец вдоль рёбер — по диску (как у труб этапа 0), пластина — по ребру
+  for (const E of Object.values(net.edges)) for (const [r, s0] of E.rings) { const p = CRT.edgeAt(E, Math.min(E.L, s0 + 4)); eq(DISC.ringAt(p.x, p.y), r, E.id + ': кромка не по диску у ' + s0); }
+  { const E = net.edges.PE, cr = E.rings.find(r => r[0] === 9), st = v2at('PE', cr[1]); const ru = CRT.ringUnder(net, st); ok(ru.a === 8 && ru.b === 9 && ru.t > 0.3 && ru.t < 0.7, 'на кромке 8/9 дуги U4 → пагода пластина не переходит: ' + JSON.stringify(ru)); }
+});
+
+test('вагонетка v2: перекрёстки с платформой, отводы с радиусов и со следа, станции кольца; каждая станция — со строкой канона дословно; у мест «где не ставим» станций нет; мерка ритма', () => {
+  const net = CART_NET;
+  for (const N of Object.values(net.nodes).filter(q => q.kind === 'cross')) {
+    eq(N.ports.length, 4, N.id + ': у перекрёстка не 4 устья:');
+    const pl = net.edges['plat:' + N.far], end = Object.values(net.nodes).find(q => q.kind === 'end' && q.ports[0].e === pl.id);
+    ok(pl.L <= 250 + 1e-6 && end, N.id + ': платформа не тупик до 250 ед. с упором');
+    eq(net.tubes[N.far].far.edge, pl.id, N.id + ': дальняя станция не у упора платформы:');
+  }
+  // отводы: с радиусов — гауптвахта (W), ставкирка → обсерватория (N), нилометр (S); со следа — станции кольца дальше 150 ед.
+  const spurs = Object.values(net.edges).filter(E => E.kind === 'spur').map(E => E.id + ':' + E.stations.map(S => S.key).join('+')).sort();
+  eq(spurs, ['spur:bunker:st_209', 'spur:freezer:park_freezer', 'spur:kamch:ar_139', 'spur:nilo:nilometer', 'spur:ostank:ar_141', 'spur:pit:pit', 'spur:stave:ar_41+ar_56'], 'отводы:');
+  for (const id of ['spur:pit', 'spur:stave', 'spur:nilo']) eq(net.edges[id].run, { 'spur:pit': 'W', 'spur:stave': 'N', 'spur:nilo': 'S' }[id], id + ': не на своём радиусе:');
+  const sh = net.stations.find(S => S.key === 'st_152'); ok(sh.pass && sh.edge === 'ES' && sh.off < CRT.RING.NEAR, '«УКРЫТИЕ» — не проходная на самом кольце');
+  for (const S of net.stations.filter(q => q.ring && !q.pass)) { const q = CRT.nearOn(net.edges[net.edges[S.edge].parent], S.place); ok(q.d >= CRT.RING.NEAR, S.key + ': станция кольца ближе 150 ед. к следу, а стоит отводом'); }
+  // не строим (решение сборки §1.4): шатровая церковь, колоннада, остров U8, тупик юго-востока
+  for (const id of ['ar_66', 'colonnade', 'sazan']) ok(!net.stations.some(S => S.id === id), 'станция «по слову автора» построена: ' + id);
+  ok(!net.edges['slot:sw_dead-dead'] && !Object.values(net.nodes).some(N => N.id === 'dead'), 'тупик юго-востока построен');
+  // каждая станция — со строкой канона: строка дословно стоит в своём файле на своей строке
+  for (const S of net.stations) {
+    ok(S.canon && S.canon.length === 2, S.key + ': нет строки канона');
+    const [f, ln] = S.canon[0].split(':'), lines = read('../' + f).split('\n');
+    ok(lines[+ln - 1].includes(S.canon[1]), `${S.key}: строки канона нет в ${S.canon[0]}`);
+  }
+  // где станций не ставим (план §4.2): ни станции, ни упора ближе 300 ед.
+  for (const id of ['pithos', 'burrow', 'metro_sealed', 'town_well', 'carriage_89', 'st_171', 'ar_84', 'st_133', 'ar_67', 'ar_29', 'ar_31', 'st_230', 'ar_149']) {
+    const l = W.locations.find(q => q.id === id); if (!l) continue; const f = CRT.footOf(l);
+    for (const S of net.stations) ok(Math.hypot(S.place ? S.place.x - f.x : S.x - f.x, S.place ? S.place.y - f.y : S.y - f.y) > 300, `станция ${S.key} у места «где не ставим» ${id}`);
+    for (const N of Object.values(net.nodes)) if (N.kind === 'end') ok(Math.hypot(N.x - f.x, N.y - f.y) > 300, `упор ${N.id} у места «где не ставим» ${id}`);
+  }
+  // мерка ритма (§1.7): по любому пути стрелки не ближе 1500 ед. друг к другу и 600 ед. к станции. Исключения, названные решением
+  // сборки: перекрёсток и станция у упора его платформы (платформа ≤ 250); стрелка петли и её шейка (пружина без ручки, стебель 550)
+  const EXC = { 'x:W>ar_114': 1, 'x:N>ar_112': 1, 'x:P>factory_cellar': 1, 'x:E>ar_156': 1, 'x:S>ar_123': 1, 'sw:loop>neck': 1, 'neck>sw:loop': 1 };
+  for (const N of Object.values(net.nodes).filter(q => ['switch', 'cross', 'neck'].includes(q.kind))) for (const q of v2around(N, 1500)) {
+    const lim = q.what === 'st' ? 600 : 1500; if (q.d >= lim || EXC[N.id + '>' + q.id]) continue;
+    ok(false, `ритм: ${N.id} — ${q.id} ${Math.round(q.d)} ед. (меньше ${lim})`);
+  }
+  // длинная дуга (≥ 12 тыс.) — со стрелкой; без выбора не дольше 30 с полного хода (≈ 10,9 тыс.), кроме названной: пагода → отель —
+  // петля у пагоды (кольцо 9 есть только там), дальше «УКРЫТИЕ» проходной
+  for (const A of net.cup.arcs) {
+    const E = net.edges[A.id]; if (E.L < 12000) continue;
+    const marks = [0, ...E.joints.filter(j => net.nodes[j.node].kind === 'switch').map(j => j.s), E.L].sort((a, b) => a - b);
+    ok(marks.length > 2, A.id + ': длинная дуга без стрелки');
+    const gap = Math.max(...marks.slice(1).map((s, i) => s - marks[i]));
+    if (A.id !== 'ES') ok(gap <= 364 * 30, `${A.id}: без выбора ${Math.round(gap)} ед. (${(gap / 364).toFixed(1)} с)`);
+  }
+});
+
+test('вагонетка v2: стрелка — A налево, D направо по ходу; ничего не нажал — прямо; только свободными руками; запор 40 + v·0,6; шаг пера 0,6 с и следующий через 0,3 с; частить не выгодно; перо назад за 200 ед. или при развороте; против шерсти — пружина', () => {
+  const net = CART_NET, SW = CRT.SW;
+  eq([SW.BLADE, SW.LOCK0, SW.BACK, SW.BUSY, SW.CALM], [0.6, 40, 200, 1, 4], 'числа стрелок:');
+  // по ходу: на юг к нилометру — ветка направо (D), налево — упор; на запад к гауптвахте — налево (A)
+  const legsOf = id => { const N = net.nodes[id], A = N.appr[N.toe]; return A.opts.map(o => net.edges[N.ports[o].e].kind); };
+  eq([legsOf('sw:nilo'), legsOf('sw:pit')], [['tube', 'spur'], ['spur', 'tube']], 'ветки по ходу (слева направо):');
+  // ничего не нажал — прямо; «в руке» — ближняя стрелка впереди
+  { const st = v2at('S', 100, 1, 300), ev = v2run(st, 8, { fwd: true }, s => s.s > 1300);
+    eq([st.edge, ev.filter(e => e.k === 'throw').length], ['S', 0], 'прямо по умолчанию:'); }
+  // руки заняты: держишь «вперёд» и жмёшь D — перо не идёт, strain не чаще раза в секунду
+  { const st = v2at('S', 100, 1, 300), ev = v2run(st, 3, t => ({ fwd: true, right: (t * 3) % 1 < 0.5 }), s => s.s > 1020);
+    const busy = ev.filter(e => e.k === 'busy').map(e => e.t);
+    ok(busy.length >= 1 && ev.every(e => e.k !== 'throw') && busy.every((t, i) => !i || t - busy[i - 1] >= SW.BUSY - 1e-9), 'руки заняты — перо пошло или strain чаще раза в секунду: ' + busy); eq(st.edge, 'S', 'с зажатым «вперёд» ушёл на ветку:'); }
+  // свободными руками: D — перо идёт 0,6 с, щелчок один; вагонетка уходит на ветку
+  { const st = v2at('S', 100, 1, 300), ev = v2run(st, 6, t => ({ right: t > 0.2 && t < 0.25 }), s => s.edge === 'spur:nilo' && s.s > 100);
+    const th = ev.find(e => e.k === 'throw'), bl = ev.filter(e => e.k === 'blade');
+    ok(th && bl.length === 1 && Math.abs(bl[0].t - th.t - SW.BLADE) < 0.03, 'перо не за 0,6 с: ' + JSON.stringify([th && th.t, bl.map(e => e.t)]));
+    eq(st.edge, 'spur:nilo', 'не ушёл на ветку:');
+    // перевод на один проход: ушёл за стрелку на 200 ед. — перо само назад (тихий щелчок за спиной)
+    const ev2 = v2run(st, 4, {}), rt = ev2.find(e => e.k === 'return');
+    ok(rt && rt.edge === 'spur:nilo' && rt.s >= SW.BACK && rt.s <= SW.BACK + rt.vel * SW.BLADE + 30, 'перо не вернулось за 200 ед. (с ходом пера): ' + JSON.stringify(rt && [rt.edge, rt.s, rt.vel]));
+    eq(Object.keys(st.blades), [], 'перо стрелки помнится после прохода:'); }
+  // развернулся прочь — перо назад
+  { const st = v2at('S', 100, 1, 0), ev = v2run(st, 1, t => ({ right: t < 0.05 }));
+    ok(ev.some(e => e.k === 'blade'), 'стоя перо не перевелось'); v2run(st, 1.2, { back: true });
+    const ev2 = v2run(st, 1, {}); ok(st.dir === -1 && ev2.some(e => e.k === 'return') || Object.keys(st.blades).length === 0, 'развернулся прочь — перо не вернулось'); }
+  // запор: ближе 40 + v·0,6 — «поздно», перо не идёт
+  { const st = v2at('S', 1050 - 200, 1, 300), ev = v2run(st, 1.5, t => ({ right: t > 0.01 && t < 0.05 }));
+    ok(ev.some(e => e.k === 'late') && !ev.some(e => e.k === 'throw') && st.edge === 'S', 'в запоре перо перевелось'); }
+  // шаг пера: у перекрёстка три положения; из крайнего держишь D — шаг 0,6 с, следующий — через 0,3 с после щелчка
+  { const st = v2at('N', 4500, 1, 0); v2run(st, 0.02, {});
+    const key = st.armed; ok(/^x:N:/.test(key), 'в руке не перекрёсток мачты: ' + key);
+    v2run(st, 0.8, t => ({ left: t < 0.05 }));
+    eq(st.blades[key].at, 0, 'A не перевёл перо налево:');
+    const ev = v2run(st, 2.5, { right: true }), cl = ev.filter(e => e.k === 'blade').map(e => +e.t.toFixed(2));
+    ok(cl.length === 2 && Math.abs(cl[0] - SW.BLADE) < 0.03 && Math.abs(cl[1] - cl[0] - CRT.CART.WAIT - SW.BLADE) < 0.04, 'шаги пера держа D — не 0,6 и 0,3 + 0,6 с: ' + cl);
+    eq(st.blades[key].at, 2, 'D дальше крайнего — не упор:'); }
+  // частить бесполезно: A-D 2, 5 и 10 раз в секунду — щелчков не чаще раза в 0,6 с, и в нужное положение не раньше одного нажатия
+  for (const hz of [2, 5, 10]) {
+    const st = v2at('N', 4500, 1, 0); v2run(st, 0.02, {});
+    const ev = v2run(st, 3, t => { const ph = Math.floor(t * hz * 2); return { left: ph % 4 === 0, right: ph % 4 === 2 }; }), cl = ev.filter(e => e.k === 'blade' || e.k === 'return').map(e => e.t);
+    ok(cl.every((t, i) => !i || t - cl[i - 1] >= SW.BLADE - 0.02), `${hz} Гц: перо щёлкает чаще раза в 0,6 с: ${cl.map(t => t.toFixed(2))}`);
+    ok(!cl.length || cl[0] >= SW.BLADE - 0.02, `${hz} Гц: перо дошло быстрее одного нажатия`);
+  }
+  // против шерсти: с ветки нилометра — к острию, пружина пропускает без потери хода
+  { const st = v2at('spur:nilo', 600, -1, 300); let v0 = 0; const ev = v2run(st, 3, (t, s) => { v0 = s.v; return {}; }, s => s.edge === 'S');
+    const sp = ev.find(e => e.k === 'spring'); ok(sp && st.edge === 'S' && st.dir === -1, 'против шерсти не пружина или не к узлу');
+    ok(Math.abs(v0 - st.v) < 1, 'пружина отняла ход: ' + v0 + ' → ' + st.v); }
+  // крестовина слышна на каждой стрелке
+  { const st = v2at('S', 900, 1, 300), ev = v2run(st, 1, {}); ok(ev.some(e => e.k === 'frog' && e.node === 'sw:nilo'), 'крестовины не слышно'); }
+});
+
+test('вагонетка v2: перекрёсток у дальней станции — с радиуса прямо на платформу; D — на кольцо по часовой, A — против; по кольцу прямо — без остановки; главная поездка после падения — без новых нажатий', () => {
+  const net = CART_NET;
+  for (const N of Object.values(net.nodes).filter(q => q.kind === 'cross')) {
+    const A = N.appr[N.radius], dir = net.tubes[N.far];
+    eq(N.ports[A.opts[A.normal]].e, 'plat:' + N.far, N.id + ': с радиуса прямо — не платформа:');
+    // D (крайнее правое) — по часовой: наружу × курс > 0 на карте (y вниз)
+    const P = N.ports[A.opts[A.opts.length - 1]], h = { x: Math.cos(P.b), y: Math.sin(P.b) };
+    ok(dir.ux * h.y - dir.uy * h.x > 0 && net.edges[P.e].kind === 'arc' && P.out === 1, N.id + ': D — не на кольцо по часовой');
+    const Q = N.ports[A.opts[0]]; ok(net.edges[Q.e].kind === 'arc' && Q.out === -1, N.id + ': A — не на кольцо против часовой');
+    const R = N.appr[N.cw]; eq(N.ports[R.opts[R.normal]].e, N.ports[N.ccw].e, N.id + ': по кольцу прямо — не дальше по кольцу:');
+  }
+  // с радиуса без рук — на платформу и в упор; станция под вагонеткой — дальняя
+  { const st = v2at('S', 7800, 1, 330), ev = v2run(st, 6, {}, s => s.v === 0);
+    eq([st.edge, CRT.stationUnder(net, st) && CRT.stationUnder(net, st).id], ['plat:S', 'ar_123'], 'с радиуса прямо — не на платформу к отелю:'); }
+  // D на радиусе — на кольцо по часовой (отель → «Бездна»), ход не теряется
+  { const st = v2at('S', 7000, 1, 300), ev = v2run(st, 6, t => ({ right: t > 0.05 && t < 0.1, fwd: t > 1 }), s => s.edge === 'SW' && s.s > 200); eq(st.edge, 'SW', 'D с радиуса — не по часовой:'); }
+  // по кольцу прямо — дальше по кольцу без остановки
+  { const st = v2at('ES', net.edges.ES.L - 800, 1, 330); let vmin = 1e9; v2run(st, 4, (t, s) => { vmin = Math.min(vmin, s.v); return { fwd: true }; }, s => s.edge === 'SW' && s.s > 300);
+    ok(st.edge === 'SW' && vmin > 300, 'по кольцу прямо — встал или свернул: ' + st.edge + ' ' + vmin.toFixed(0)); }
+  // главная поездка после падения: крипта → узел → юг → отель — нажатия только на круге (A один раз), перья не тронуты
+  { const st = v2at('W', 3261, -1, 0); let presses = 0;
+    v2run(st, 30, { fwd: true }, s => s.at === 'hub'); v2run(st, 0.6, {});
+    let was = false; v2run(st, 1.2, t => { const k = t < 0.05; if (k && !was) presses++; was = k; return { left: k }; }, s => net.mouths[s.mouth] === 'S' && !s.turnTo); v2run(st, 0.4, {});
+    const ev = v2run(st, 60, { fwd: true }, s => s.edge === 'plat:S' && s.v === 0);
+    ok(presses === 1 && !ev.some(e => e.k === 'throw') && st.edge === 'plat:S' && CRT.stationUnder(net, st).id === 'ar_123', 'после падения до отеля нужны новые нажатия или не доехал: ' + st.edge); }
+});
+
+test('вагонетка v2: петля — держишь «вперёд» 2 мин — не выходишь; отпустил на полном ходу — выход не позже второго прохода шейки и 30 с, не встал; накатом — на первом проходе; развернулся — то же; A/D на шейке не действуют; на выход — только покой 4 с', () => {
+  const net = CART_NET, LP = net.edges['egg:loop'];
+  ok(LP.L >= 2800 && LP.L <= 3600 && net.edges['egg:stem'].L >= 450 && net.edges['egg:stem'].L <= 600, 'петля или стебель не той длины: ' + Math.round(LP.L) + ' ' + Math.round(net.edges['egg:stem'].L));
+  // держишь «вперёд» 120 с — кругов ≥ 10, выхода нет
+  { const st = v2at('egg:loop', 300, 1, 364, ['loop']), ev = v2run(st, 120, { fwd: true });
+    ok(ev.filter(e => e.k === 'lap').length >= 10 && !ev.some(e => e.k === 'exit') && st.edge === 'egg:loop', 'держа «вперёд» вышел из петли или кругов мало'); }
+  // отпустил на полном ходу в любой из 20 точек круга — выход не позже второго прохода шейки и не позже 30 с, ни разу не встал
+  for (let i = 0; i < 20; i++) {
+    const st = v2at('egg:loop', LP.L * i / 20 + 1, 1, 364, ['loop']); v2run(st, 1, { fwd: true });
+    let stall = false; const ev = v2run(st, 31, {}, (s) => { if (s.v === 0) stall = true; return s.edge !== 'egg:loop' || stall; });
+    const laps = ev.filter(e => e.k === 'lap').length, ex = ev.find(e => e.k === 'exit');
+    ok(ex && laps <= 1 && ex.t <= 30 && !stall, `отпустил в ${i}/20 круга: выход ${ex ? ex.t.toFixed(1) + ' с' : 'нет'}, проходов мимо ${laps}, встал ${stall}`);
+  }
+  // заехал накатом с 300 ед/с, рук не трогал (покой уже набран) — выход на первом проходе шейки
+  { const st = v2at('egg:stem', 1, 1, 300, ['loop']); st.calm = 5; const ev = v2run(st, 45, {}, s => s.edge === 'egg:stem' && s.dir === -1);
+    ok(ev.some(e => e.k === 'exit') && !ev.some(e => e.k === 'lap'), 'накатом — не на первом проходе шейки'); }
+  // развернулся в петле — та же шейка и то же правило
+  { const st = v2at('egg:loop', 1500, -1, 364, ['loop']), ev = v2run(st, 40, { fwd: true }); ok(!ev.some(e => e.k === 'exit'), 'против хода держа «вперёд» вышел');
+    const ev2 = v2run(st, 31, {}, s => s.edge !== 'egg:loop'); ok(ev2.some(e => e.k === 'exit'), 'против хода отпустил — не вышел'); }
+  // размах сбрасывает покой; на выход — только при покое ≥ 4 с; A/D у шейки ничего не делают (в руке ничего нет)
+  { const st = v2at('egg:loop', 500, 1, 300, ['loop']); st.calm = 3.9; v2run(st, 0.01, {}); ok(st.neck.at < 1, 'перо на выходе при покое меньше 4 с');
+    st.calm = 4.05; v2run(st, 0.01, {}); eq(st.neck.at, 1, 'перо не на выходе при покое 4 с:');
+    const ev = v2run(st, 0.5, { fwd: true }); ok(st.calm < 1 && st.neck.at === 0 && ev.some(e => e.k === 'snap'), 'размах не сбросил покой или перо не вздрогнуло');
+    const st2 = v2at('egg:loop', LP.L - 900, 1, 200, ['loop']), ev2 = v2run(st2, 2, { right: true, left: false }); ok(st2.armed === null && !ev2.some(e => e.k === 'throw'), 'у шейки A/D что-то перевели'); }
+});
+
+test('вагонетка v2: телефон — в трубе стик вбок только явно (|s| > 0,6 и > 1,2·|f|), держать ≥ 0,12 с, одно движение — один шаг; пока вбок — «вперёд» не считается; на круге — как этап 0', () => {
+  const run = (f, s, sec) => { const sk = { side: 0, t: 0, armed: true }; let n = 0, fw = 0; for (let t = 0; t < sec - 1e-9; t += 0.01) { const k = CRT.stickKeys(sk, f, s, 0.01, false); if (k.left || k.right) n++; if (k.fwd) fw++; } return { n, fw }; };
+  eq(run(0.9, 0.45, 3).n, 0, 'стик вперёд и чуть вбок перевёл перо:');
+  eq([run(0.3, 0.8, 0.12).n, run(0.3, 0.8, 0.1).n], [1, 0], 'стик вбок 0,12 с — не шаг или 0,1 с — шаг:');
+  const h = run(0.3, -0.8, 3); eq([h.n, h.fw], [1, 0], 'держишь вбок 3 с — шагов не один или «вперёд» считается:');
+  { const sk = { side: 0, t: 0, armed: true }; let n = 0; for (let k = 0; k < 3; k++) { for (let t = 0; t < 0.3; t += 0.01) { const r = CRT.stickKeys(sk, 0, 0.8, 0.01, false); if (r.right) n++; } for (let t = 0; t < 0.2; t += 0.01) CRT.stickKeys(sk, 0, 0.1, 0.01, false); } eq(n, 3, 'три движения вбок — не три шага:'); }
+  const hub = CRT.stickKeys({ side: 0, t: 0, armed: true }, 0.2, 0.6, 0.01, true); ok(hub.right && !hub.fwd, 'на круге стик — не как этап 0');
+  ok(/const k = stickKeys\(cart\.sk, f, s, dt, cart\.st\.at === 'hub'\);/.test(read('../proto3d/main.js')), 'стик карты — не через stickKeys');
+});
+
+test('вагонетка v2: виды «лист на перегон» — 11; общий вид на стоянке и на выезде до ближней развилки; в пути вид меняется только на перекрёстке: на пяти поездках 0/0/0/1/4 раза; неподвижное собирается только при смене', () => {
+  const net = CART_NET;
+  eq(net.views, ['disc', 'W', 'N', 'P', 'E', 'S', 'NP', 'PE', 'ES', 'SW', 'WN'], 'виды:');
+  // поездка по плану: на развилке «в руке» — перо в сторону следующего ребра плана, руки свободны только на перевод
+  const trip = (edge, s, dir, plan) => {
+    const st = v2at(edge, s, dir, 0), seq = [], M = { n: 0, V: null }, todo = [...plan];
+    for (let t = 0; t < 400; t += 1 / 30) {
+      while (todo.length && st.edge === todo[0]) todo.shift();
+      let K = { fwd: true };
+      if (st.armed && todo.length) {
+        const [nid, pi] = st.armed.startsWith('x:') ? [st.armed.split(':').slice(0, 2).join(':'), +st.armed.split(':')[2]] : [st.armed, null];
+        const N = net.nodes[nid], A = pi === null ? N.appr[N.toe] : N.appr[pi], want = A.opts.findIndex(o => N.ports[o].e === todo[0]), b = st.blades[st.armed];
+        if (want >= 0 && b && b.to !== want) K = { left: b.to > want && (Math.floor(t * 30) % 4 === 0), right: b.to < want && (Math.floor(t * 30) % 4 === 0) };
+      }
+      CRT.cartStep(net, st, 1 / 30, K);
+      const v = CRT.viewOf(net, st); if (seq[seq.length - 1] !== v) seq.push(v);
+      if (!todo.length && st.v === 0 && CRT.stationUnder(net, st)) break;
+    }
+    return { seq, changes: seq.filter((v, i) => i && v !== 'disc' && seq[i - 1] !== 'disc').length, st };
+  };
+  const T1 = trip('S', 0, 1, ['plat:S']), T2 = trip('W', 0, 1, ['plat:W']);
+  const T3 = trip('plat:S', net.edges['plat:S'].L, -1, ['SW', 'plat:W']), T4 = trip('plat:S', net.edges['plat:S'].L, -1, ['SW', 'WN', 'plat:N']);
+  const T5 = trip('plat:S', net.edges['plat:S'].L, -1, ['SW', 'WN', 'NP', 'PE', 'ES', 'plat:S']);
+  eq([T1, T2, T3, T4, T5].map(T => T.changes), [0, 0, 0, 1, 4], 'смен вида в пути:');
+  eq([T1, T3, T5].map(T => T.st.edge), ['plat:S', 'plat:W', 'plat:S'], 'поездки не доехали:');
+  eq(T5.seq, ['disc', 'SW', 'WN', 'NP', 'PE', 'ES', 'disc'], 'кольцо целиком — не те виды:');
+  // на выезде со стоянки общий вид держится, пока не проехал развилку ближе 600 ед. (у платформы — перекрёсток)
+  { const st = v2at('plat:N', net.edges['plat:N'].L, -1, 0), vs = []; for (let i = 0; i < 120; i++) { CRT.cartStep(net, st, 1 / 30, { fwd: true }); vs.push(CRT.viewOf(net, st) + '@' + st.edge); }
+    const first = vs.findIndex(v => !v.startsWith('disc')); ok(first > 0 && vs[first] === 'N@N' && vs.slice(0, first).every(v => v.startsWith('disc')), 'на выезде с платформы вид сменился до перекрёстка: ' + vs.slice(0, first + 1).join(' ')); }
+  // неподвижное — только при смене вида: на тех же поездках новых листов столько, сколько смен
+  { const M = CMAP.makeCartMap(CMAP_GEO(CRT.openSet(net, 'all'), 'atlas'), 480, 270), st = v2at('plat:S', net.edges['plat:S'].L, -1, 0); let V = null, builds = 0, changes = 0, pv = null;
+    for (let t = 0; t < 60; t += 1 / 30) { CRT.cartStep(net, st, 1 / 30, { fwd: true }); const v = CRT.viewOf(net, st); if (v !== pv) { changes++; pv = v; } const V2 = M.layout(v); if (V2 !== V) { builds++; V = V2; } }
+    ok(builds === changes && changes >= 2, `листов ${builds}, смен вида ${changes}`); }
+});
+
+test('карта вагонетки v2: общий лик ×2 — вид ×2 вырезан из него побайтно, виды мельче ×2 — свой лик; на сборке — общий вид и пять радиусов, дуги — в очередь по куску за кадр', () => {
+  const geo = CMAP_GEO(CRT.openSet(CART_NET, 'all'), 'engrave'), A = CMAP.makeCartMap(geo, 480, 270), B = CMAP.makeCartMap({ ...geo, share: false }, 480, 270);
+  const st = v2at('N', 3000); let shared = 0, own = 0;
+  for (const key of CART_NET.views) {
+    if (key === 'disc') continue;
+    const F = A.frameOf(key); if (F.shared) shared++; else own++;
+    ok(F.k / A.kDisc <= 2 + 1e-9 && F.k / A.kDisc > 1.5, key + ': мера вида не до ×2: ' + (F.k / A.kDisc).toFixed(2));
+    if (!['N', 'NP', 'WN'].includes(key)) continue;
+    const va = A.layout(key), vb = B.layout(key);
+    ok(va.lo.every((v, i) => v === vb.lo[i]) && va.hi.every((v, i) => v === vb.hi[i]), key + ': вырезка из общего лика не равна лику вида');
+  }
+  ok(shared >= 6 && own >= 1, `видов из общего лика ${shared}, своих ${own}`);
+  eq(A.lickInfo().filter(l => l.key === '×2').length, 1, 'общий лик ×2 не один:');
+  const mn = read('../proto3d/main.js');
+  ok(mn.includes("for (const key of ['disc', ...net.mouths]) { map.prepare(key); await nextFrame(); }") && mn.includes("prep: net.views.filter(k => !['disc', ...net.mouths].includes(k))"), 'на сборке — не общий вид и радиусы, или дуги не в очереди');
+});
+
+test('карта вагонетки v2: канон по буферу во всех стилях — краски только {0, 51, 102, 117, 153}, СВЕЧА — одна точка (уголёк), LIT — только у открытых станций; перья, платформы и карандаш — кодами сети; лицо гравюры — без кромок', () => {
+  for (const [style, w, h] of [['raster', 960, 540], ['atlas', 960, 540], ['sheet', 960, 540], ['engrave', 960, 540], ['atlas', 585, 1266]]) for (const mode of ['1', 'all']) {
+    const open = CRT.openSet(CART_NET, mode), M = CMAP.makeCartMap(CMAP_GEO(open, style), w, h), ink = CMAP.LOOK[style].ink;
+    const cases = [['hub', () => v2at('W', 0)], ['стрелка нилометра переведена', () => { const st = v2at('S', 300, 1, 200); v2run(st, 0.9, t => ({ right: t < 0.05 })); return st; }],
+      ['перекрёсток отеля, перо налево', () => { const st = v2at('S', 7300, 1, 200); v2run(st, 0.9, t => ({ left: t < 0.05 })); return st; }],
+      ['петля', () => { const st = v2at('egg:loop', 900, 1, 300, mode === 'all' ? CRT.EGGS : ['loop']); v2run(st, 0.2, { fwd: true }); return st; }],
+      ['обрубок', () => v2at('egg:stub', 1500, 1, 200, mode === 'all' ? CRT.EGGS : ['stub'])], ['у пагоды', () => v2at('plat:E', CART_NET.edges['plat:E'].L)]];
+    for (const [nm, mk] of cases) {
+      const st = mk(); M.layout(CRT.viewOf(CART_NET, st)); M.draw(st, { t: 30, knocks: [st.t - 0.6], now: st.t });
+      const what = `${style} ${w}×${h} ${mode} ${nm}`, r = cmapCheck(M, st, what);
+      for (const i of r.lit) { const x = i % M.w, y = Math.floor(i / M.w); ok(M.V.knots.some(k => k.open && Math.abs(k.x - x) <= 2 && Math.abs(k.y - y) <= 2), what + ': LIT не у открытой станции'); }
+      if (nm === 'стрелка нилометра переведена' && M.V.legs['sw:nilo']) {
+        const N = CART_NET.nodes['sw:nilo'], lg = M.V.legs['sw:nilo'].legs, g = (x, y) => M.buf[(y * M.w + x) * 4 + 1];
+        const main = lg[N.main], br = lg[N.branch], gap = main.filter((v, j) => j % 2 === 0 && g(main[j], main[j + 1]) !== ink).length, fill = br.filter((v, j) => j % 2 === 0 && g(br[j], br[j + 1]) === ink).length;
+        ok(main.length >= 2 && gap >= 1 && fill >= 1, what + `: переведённое перо — щёлки на главной ${gap}, ветка сомкнута ${fill}`);
+      }
+      if (nm === 'обрубок') {   // найденная ветка — карандашом: нить в одну точку краской сети, без ночного русла
+        const T = M.V.threads['egg:stub']; let on = 0, n = 0; for (let j = 0; j < T.s.length; j += 3) { const x = T.px[j * 2], y = T.px[j * 2 + 1]; if (x < 0 || y < 0 || x >= M.w || y >= M.h) continue; n++; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (M.buf[((y + dy) * M.w + x + dx) * 4 + 1] === ink) { on++; dy = 2; break; } }
+        ok(n > 10 && on / n > 0.85, what + `: найденная ветка не карандашом (${on} из ${n})`);
+      }
+    }
+  }
+  // в исходнике рисунка по-прежнему ни текста, ни путей, ни градиентов, ни прозрачности (проверка этапа 0 держит и новые части)
+  const src = read('../proto3d/cartmap.js');
+  for (const w of ['fillText', 'strokeText', 'arc(', 'stroke(', 'fill(', 'Gradient', 'globalAlpha', 'CINNABAR']) ok(!src.replace(/\/\/.*$/gm, '').includes(w), 'в cartmap.js есть «' + w + '»');
+  eq(CMAP.styleOf(undefined), 'atlas', 'стиль по умолчанию:'); ok(read('../proto3d/main.js').includes("Q.get('cartStyle') : 'atlas';"), 'в листе стиль по умолчанию — не atlas');
+});
+
+test('вагонетка v2: F — пасхальные ветки скрыты, пока круг света уголька не накрыл их стрелку; потом — карандашом и навсегда (карман ardet3d_under, белый список); стрелка ненайденной ветки в руку не идёт; под ?cart=all видны все', () => {
+  const net = CART_NET, R = CMAP.lightR(0), sw = net.nodes['sw:stub'];
+  eq(CRT.EGGS, ['stub', 'loop'], 'белый список веток:');
+  // свет: дальше R — не нашёл; ближе — нашёл, и это навсегда
+  const WN = net.edges.WN, sS = WN.joints.find(j => j.node === 'sw:stub').s;
+  { const st = v2at('WN', sS + 1400, -1, 0); eq(CRT.discover(net, st, R), [], 'нашёл ветку издалека:');
+    const st2 = v2at('WN', sS + 1100, -1, 0); eq(CRT.discover(net, st2, R), ['stub'], 'свет накрыл стрелку — не нашёл:'); eq(CRT.discover(net, st2, R), [], 'нашёл дважды:'); }
+  // ненайденная — её стрелка в руку не идёт: едешь мимо; найденная — в руку
+  { const st = v2at('WN', sS + 2000, -1, 300); v2run(st, 0.02, {}); ok(st.armed !== 'sw:stub', 'стрелка ненайденной ветки в руке');
+    st.found.add('stub'); v2run(st, 0.02, {}); eq(st.armed, 'sw:stub', 'стрелка найденной ветки не в руке:'); }
+  // рисунок: до находки ветки нет; после — карандашом (нить кости в одну точку без русла)
+  const M = CMAP.makeCartMap(CMAP_GEO(CRT.openSet(net, '1'), 'atlas'), 960, 540), T = () => M.V.threads['egg:stub'];
+  const count = st => { M.layout('WN'); M.draw(st, { t: 0, now: 0 }); let on = 0, n = 0; const th = T(); for (let j = 8; j < th.s.length; j += 2) { const x = th.px[j * 2], y = th.px[j * 2 + 1]; if (x < 1 || y < 1 || x >= M.w - 1 || y >= M.h - 1) continue; if (CRT.nearOn(net.edges.WN, CRT.edgeAt(net.edges['egg:stub'], th.s[j])).d < 120) continue; n++; let hit = false; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (M.buf[((y + dy) * M.w + x + dx) * 4 + 1] === 102) hit = true; if (hit) on++; } return on / Math.max(1, n); };
+  { const st = v2at('NP', 500, 1, 0); ok(count(st) < 0.1, 'ненайденная ветка нарисована'); st.found.add('stub'); ok(count(st) > 0.85, 'найденная ветка не нарисована карандашом'); }
+  // карман: найденное — в поле branches по белому списку; под ?cart=all — все
+  const mn = read('../proto3d/main.js');
+  ok(mn.includes("branches: Array.isArray(d.branches) ? [...new Set(d.branches.filter(id => CART_EGGS.includes(id)))] : [] }") && mn.includes('palm: null, branches: [] };'), 'в кармане нет поля веток с белым списком');
+  ok(mn.includes("const got = discover(cart.net, st, cartLightR(cart.t));") && mn.includes("if (got.length && CART_Q === '1') { for (const id of got) if (!pocket.branches.includes(id)) pocket.branches.push(id); savePocket(); }"), 'находка не пишется в карман');
+  ok(mn.includes("for (const id of CART_Q === 'all' ? CART_EGGS : [...pocket.branches,"), 'под ?cart=all ветки не все или карман не читается');
+});
+
+test('вагонетка v2: звук — перо дошло, возврат пера, крестовина, пружина, «руки заняты» и «поздно», шейка петли, визг на кривой — из undersound.js', () => {
+  const mn = read('../proto3d/main.js'), us = read('../proto3d/undersound.js');
+  for (const f of ['frog', 'curve', 'switchClick', 'clank', 'strain', 'creak', 'leverClank']) ok(new RegExp('export function ' + f + '\\(').test(us), 'нет звука ' + f);
+  for (const k of ["e.k === 'blade') USND.switchClick(0.7, 0)", "e.k === 'return') USND.switchClick(0.35, 0)", "e.k === 'frog') USND.frog(", "e.k === 'spring') USND.clank()", "e.k === 'busy' || e.k === 'late') USND.strain(0.4)", "e.k === 'pull') USND.creak()", "e.k === 'open') USND.switchClick(0.6, 0)", "e.k === 'snap') USND.leverClank(0.4)", 'USND.curve(']) ok(mn.includes(k), 'звук стрелок: нет «' + k + '»');
+  ok(!/cartsketch|sketchNet|cartSketch/.test(mn), 'набросок сети остался в листе');
+});
+
+test('вагонетка v2: цена — кадр карты ≤ 2 мс (медиана), смена вида ≤ 50 мс', () => {
+  const M = CMAP.makeCartMap(CMAP_GEO(CRT.openSet(CART_NET, 'all'), 'atlas'), 960, 540);
+  for (const k of CART_NET.views) M.prepare(k);
+  const lay = []; for (const k of CART_NET.views) { M.view = null; M.views.clear(); const t0 = performance.now(); M.layout(k); lay.push(performance.now() - t0); }
+  const st = v2at('S', 300, 1, 300, CRT.EGGS); const fr = [];
+  for (let i = 0; i < 180; i++) { CRT.cartStep(CART_NET, st, 1 / 60, { fwd: true }); M.layout(CRT.viewOf(CART_NET, st)); M.draw(st, { t: i / 60, knocks: [i / 60 - 0.5], now: i / 60 }); fr.push(M.ms.frame); }
+  const med = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+  ok(med(fr) <= 2, 'кадр карты, медиана: ' + med(fr).toFixed(2) + ' мс'); ok(med(lay) <= 50, 'смена вида, медиана: ' + med(lay).toFixed(1) + ' мс');
+});
+
 console.log(`${pass}/${pass + fail} passed`);
 if (fail) process.exit(1);

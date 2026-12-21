@@ -106,7 +106,7 @@ export const SPURS = [
 ];
 // кольцо — след кружки: дрожь края (доля радиуса, 3 и 5 волн, фазы), шаг ломаной, ед.; NEAR — станция кольца ближе стольких ед. к
 // следу проходная; FIRE — до огня (кольца 10–11) не ближе стольких ед.; угол отвода от следа, град
-export const RING = { J3: 0.010, J5: 0.006, P3: 0.7, P5: 2.1, STEP: 50, NEAR: 150, FIRE: 300, SPUR: 45 };
+export const RING = { J3: 0.0095, J5: 0.0055, P3: 0.7, P5: 2.1, STEP: 50, NEAR: 150, FIRE: 300, SPUR: 45 };   // дрожь: J3 + J5 ≤ 1,5 %
 // платформа дальней станции: наружу по ходу радиуса, не длиннее L; от её конца до огня — не ближе FIRE; короче MIN — ложится вдоль
 // кольца внутрь
 export const PLAT = { L: 250, FIRE: 300, MIN: 120 };
@@ -239,7 +239,7 @@ function cupTrace(knots, ring) {
     const B = O[(i + 1) % O.length]; pts.push({ x: B.x, y: B.y });
     arcs.push({ id: O[i].k + B.k, a: O[i].k, b: B.k, pts });
   }
-  return { C: { x: C.x, y: C.y }, R: C.R, Rm, rAt, knots: O, arcs, amp };
+  return { C: { x: C.x, y: C.y }, R: C.R, Rm, rAt, base, knots: O, arcs, amp };
 }
 
 // ── сеть ──
@@ -652,6 +652,27 @@ export function ahead(net, st, limit = SW.AHEAD) {
   }
   return null;
 }
+// пройти по ходу от вагонетки — сквозь узлы так, как их сейчас пройдёт она (по перу, к острию, по шейке); fn(узел, ед. до него,
+// ребро и s, откуда в него входят) — на каждом узле; fn вернул true — стоп. Упор и круг узла — конец пути. Для следующих рук (эхо
+// тупика, кот, ниши): что впереди и как далеко
+export function walkAhead(net, st, limit, fn) {
+  if (st.at === 'hub') return;
+  let e = st.edge, s = st.s, dir = st.dir, d = 0;
+  for (let n = 0; n < 32; n++) {
+    const E = net.edges[e], J = nextJoint(E, s, dir); d += Math.abs(J.s - s); if (d > limit) return;
+    const N = net.nodes[J.node], pi = portIn(N, e, J.s, dir);
+    if (fn(N, d, e, J.s) === true || pi < 0 || N.kind === 'hub' || N.kind === 'end') return;
+    const P = N.ports[routeOf(net, st, N, pi)]; e = P.e; s = P.s; dir = P.out;
+  }
+}
+// кольцо одной длиной (для следующих рук: звон по кольцу): s ед. по часовой от перекрёстка мачты → { edge, s, x, y, ux, uy }; и обратно —
+// где по кольцу точка ребра дуги
+export function ringPos(net, s) {
+  const arcs = net.cup.arcs.map(a => net.edges[a.id]), L = arcs.reduce((q, E) => q + E.L, 0); s = ((s % L) + L) % L;
+  for (const E of arcs) { if (s <= E.L) return { edge: E.id, s, ...edgeAt(E, s) }; s -= E.L; }
+  const E = arcs[arcs.length - 1]; return { edge: E.id, s: E.L, ...edgeAt(E, E.L) };
+}
+export function ringS(net, edge, s) { let acc = 0; for (const a of net.cup.arcs) { if (a.id === edge) return acc + s; acc += net.edges[a.id].L; } return -1; }
 // ближайшая развилка впереди (любой узел, кроме упора и круга): { node, d } или null
 function forkAhead(net, st) {
   const E = net.edges[st.edge], J = nextJoint(E, st.s, st.dir), N = net.nodes[J.node], d = Math.abs(J.s - st.s);

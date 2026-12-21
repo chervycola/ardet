@@ -126,8 +126,8 @@ export function cartShape(ph, len = SIZE.CART, half = SIZE.CART_B) {
 }
 
 // карта: geo — { net (cart.js makeNet), open (Set открытых станций), ring (кольцо в точке карты), roads (ломаные [{x, y}]),
-// sprites ({ id станции: { w, h, data RGBA } }), style (STYLES; нет — atlas) }; w×h — кадр. Найденные пасхальные ветки — st.found
-// (cart.js), рисуются в кадре
+// sprites ({ id станции: { w, h, data RGBA } }), style (STYLES; нет — atlas), share (false — без общего лика ×2: для проверки
+// вырезки) }; w×h — кадр. Найденные пасхальные ветки — st.found (cart.js), рисуются в кадре
 export function makeCartMap(geo, w, h) {
   const N = w * h, buf = new Uint8Array(N * 4);
   // русло и кайма: у ночных — ночь, у листа — сам лист (растр тоном бумаги: за кругом света он сереет вместе с листом, белой
@@ -178,7 +178,7 @@ export function makeCartMap(geo, w, h) {
   const licks = new Map();
   const lickAlloc = B => { B.ring = new Uint8Array(B.W * B.H); B.d = SK === 'engrave' ? new Float32Array(B.W * B.H) : null; B.y = 0; B.ms = 0; return B; };
   function lickOf(F) {
-    if (F.shared) {
+    if (F.shared && geo.share !== false) {                            // geo.share = false — у каждого вида свой лик (проверка вырезки)
       let B = licks.get('×2');
       if (!B) {                                                       // охват всех видов ×2
         let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
