@@ -16,9 +16,12 @@
 // Два вида: весь диск (94 % кадра) — на круге и на станции; вид трубы (×2, меньше, если труба с рисунком не входит в 90 % кадра) —
 // в пути. Смена — перестановкой; неподвижное перерисовывается только при перестановке, каждый кадр — вагонетка, уголёк, свет,
 // искры, волна. Ни слова, ни числа, ни знака навигатора; карта не поворачивается: север сверху, восток справа.
+// Проба рисовки (слово автора 21.12: «возможно, можно попробовать изменить рисовку»): geo.style — STYLES ниже, по умолчанию
+// raster (этап 0, точка в точку прежний). Набор красок у всех один — коды C; тепло одно — уголёк. geo.extra — набросок сети v2
+// (cartsketch.js: неровное кольцо, отводы, стрелки) — рисуется тем же языком, что трубы; по нему не ездят.
 // ═══════════════════════════════════════
 import { C } from './mesh.js';
-import { TOWN, RINGS_D, FIRE_W, townDist } from '../src/world/disc.js';
+import { TOWN, RINGS_D, FIRE_W, townDist, warpedDist, ringOfD, RING_EDGE } from '../src/world/disc.js';
 import { CART, cartPos, mouthAngle, solidTo } from './cart.js';
 
 // коды краски в канале G: только из C — растр, ночь, кость, LIT (квадратики открытых станций), свеча (уголёк). Киновари нет
@@ -48,6 +51,31 @@ export const pixOf = (dw, dh) => Math.max(1, Math.round(Math.sqrt(dw * dh / (960
 // вагонетки (на стоянке видно, открыта ли станция); по кругу узла вагонетка едет, но кайма его не стирает
 export const MARK = { FACE: 0, KNOT: 1, CUT: 2, DRAW: 3, HUB: 4 };
 
+// ── рисовка: стили пробы (?cartStyle= в main.js) ──
+//   raster  — этап 0: ночь вокруг диска, лицо тоном растра, подземное костью в ночном русле (по умолчанию);
+//   atlas   — «атлас», ближе к карте KRZ: чёрный лист, одни нити — кромки колец тонкой ниткой растра, дороги — ниткой твёрже,
+//             огонь — косым штрихом; заливок растром нет (свет уголька — редкой точкой); сеть костью вдвое жирнее;
+//   sheet   — «оборот листа» (weave/KRZ_2026-11-21.md:282 — «оборот кадастрового листа…, карандашом только пройденные трубы
+//             и комнаты, без шапки и штампа»): лист — кость, карандаш — ночь; пройденное твёрдо, непройденное бледно (растром);
+//             кольца, дороги и огонь — едва; свет уголька — лист в круге чище, за кругом серее, карандаш в круге твёрже;
+//   engrave — «гравюра по времени»: кромок нет (слово автора: «Эпохи не выделяй границами, пусть это будет заметно другими
+//             средствами»), кольцо узнаётся штрихом — линии идут вдоль времени (изолинии рельефного расстояния диска, той же
+//             волной, что рвёт кромки), кольцо через одно (чётные — пустые, как поздняя древесина у годичных колец: STEP);
+//             городок вне времени — без штриха, редкой точкой; огонь — косым штрихом;
+//             дороги — просекой в штрихе; свет уголька — штрих в круге сплошной и редкая точка по пустому, за кругом штрих рвётся.
+// ink — краска линий сети (нити, узелки, вагонетка), ground — краска русла и каймы (0 — растр тоном листа); lane — полуширина русла
+// (нет — SIZE.LANE); thick — толщина нити сети (точек);
+// pale — бледная нить непройденного тоном растра (0 — «· · ·» точками 2×2, как на этапе 0)
+export const STYLES = ['raster', 'atlas', 'sheet', 'engrave'];
+export const styleOf = s => (STYLES.includes(s) ? s : 'raster');
+const NIGHT_C = Math.round(C.NIGHT * 255), BONE_C = Math.round(C.BONE * 255);
+export const LOOK = {
+  raster: { ink: BONE_C, ground: NIGHT_C, thick: 1, pale: 0 },
+  atlas: { ink: BONE_C, ground: NIGHT_C, thick: 2, pale: 0, halo: 2, cart: [11, 2, 2], EDGE: 0.42, TOWN: 0.62, ROAD: 0.6, FIRE: 0.82, GLOW: 0.12, UP: 0.25, DOWN: 0.12 },
+  sheet: { ink: NIGHT_C, ground: 0, thick: 1, pale: 0.3, lane: 1, halo: 1, outline: true, PAPER: 0.99, EDGE: 0.55, TOWN: 0.45, ROAD: 0.6, FIRE: 0.45, KNOT: 0.3, UP: 0.16, DOWN: 0.04, LIFT: [0.55, 0.45] },
+  engrave: { ink: BONE_C, ground: NIGHT_C, thick: 2, pale: 0, halo: 2, cart: [11, 2, 2], STEP: [0, 4], WOB: 0.25, LINE: 0.94, TOWN: 0.1, FIRE: 0.9, GLOW: 0.08, UP: 0.1, DOWN: 0.1, ROAD_W: 1.5 },
+};
+
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fr = x => x - Math.floor(x);
 const h2 = (a, b) => fr(Math.sin(a * 127.1 + b * 311.7) * 43758.5453);
@@ -61,7 +89,7 @@ const mod = (a, n) => ((a % n) + n) % n;
 // в полтора раза: уже DRAW_MINW точек он становится щепкой. Отдаёт { w, h, code, tone }
 export const SPRITE = { NIGHT: 0.12, BONE: 0.82, LIFT: [0.3, 0.7] };
 export const drawH = (sp, hp) => Math.min(Math.round(hp * 1.5), Math.max(hp, Math.ceil(SIZE.DRAW_MINW * sp.h / Math.max(1, sp.w))));
-export function spriteDots(sp, hp) {
+export function spriteDots(sp, hp, lift = SPRITE.LIFT) {
   const f = hp / sp.h, W = Math.max(1, Math.round(sp.w * f)), H = Math.max(1, Math.round(hp));
   const code = new Uint8Array(W * H), tone = new Uint8Array(W * H);
   for (let j = 0; j < W * H; j++) code[j] = 255;                     // 255 — пусто
@@ -74,7 +102,7 @@ export function spriteDots(sp, hp) {
     }
     if (!n || a / n < 0.45) continue;
     const lum = Math.min(1, Math.pow(l / a, 0.8) * 1.25), j = y * W + x;
-    if (lum < SPRITE.NIGHT) code[j] = CODE.NIGHT; else if (lum > SPRITE.BONE) code[j] = CODE.BONE; else { code[j] = CODE.RASTER; tone[j] = Math.round(clamp(SPRITE.LIFT[0] + SPRITE.LIFT[1] * lum, 0, 1) * 255); }
+    if (lum < SPRITE.NIGHT) code[j] = CODE.NIGHT; else if (lum > SPRITE.BONE) code[j] = CODE.BONE; else { code[j] = CODE.RASTER; tone[j] = Math.round(clamp(lift[0] + lift[1] * lum, 0, 1) * 255); }
   }
   return { w: W, h: H, code, tone };
 }
@@ -83,8 +111,8 @@ export function spriteDots(sp, hp) {
 // над левым бортом и качает рычаг: на рабочей части размаха (ph < WORK) подаётся от носа к корме на FIG_SWING·2 точек, дальше —
 // обратно; стоит — посередине.
 // Отдаёт { bar, fig } — списки [a, b]
-export function cartShape(ph) {
-  const L = SIZE.CART >> 1, B = SIZE.CART_B, bar = [], fig = [];
+export function cartShape(ph, len = SIZE.CART, half = SIZE.CART_B) {
+  const L = len >> 1, B = half, bar = [], fig = [];
   for (let a = -L; a <= L; a++) for (let b = -B; b <= B; b++) bar.push([a, b]);
   const A = SIZE.FIG_SWING, arm = ph < 0 ? 0 : ph < CART.WORK ? A * (1 - 2 * ph / CART.WORK) : A * (-1 + 2 * (ph - CART.WORK) / (CART.T - CART.WORK));
   const f0 = Math.round(arm - 0.5);
@@ -93,13 +121,17 @@ export function cartShape(ph) {
 }
 
 // карта: geo — { net (cart.js makeNet), open (Set открытых станций), ring (кольцо в точке карты), roads (ломаные [{x, y}]),
-// sprites ({ id станции: { w, h, data RGBA } }) }; w×h — кадр
+// sprites ({ id станции: { w, h, data RGBA } }), style (STYLES; нет — raster), extra (набросок сети v2, cartsketch.js) }; w×h — кадр
 export function makeCartMap(geo, w, h) {
   const N = w * h, buf = new Uint8Array(N * 4);
-  const M = { w, h, buf, view: null, V: null, views: new Map(), ms: { layout: 0, frame: 0, face: 0 } };
-  const net = geo.net, open = geo.open || new Set();
+  // русло и кайма: у ночных — ночь, у листа — сам лист (растр тоном бумаги: за кругом света он сереет вместе с листом, белой
+  // каймы вокруг карандаша нет)
+  const SK = styleOf(geo.style), L = LOOK[SK], INK = L.ink, GROUND = L.ground, G_TONE = GROUND === CODE.NIGHT ? 0 : GROUND === CODE.RASTER ? Math.round(L.PAPER * 255) : 255;
+  const M = { w, h, buf, view: null, V: null, views: new Map(), ms: { layout: 0, frame: 0, face: 0 }, style: SK };
+  const net = geo.net, open = geo.open || new Set(), extra = geo.extra || null;
   const dots = {};                                                   // рисунки мест в двух величинах — по запросу
-  const dotsOf = (id, hp) => { const k = id + ':' + hp; if (!(k in dots)) { const sp = geo.sprites && geo.sprites[id]; dots[k] = sp ? spriteDots(sp, drawH(sp, hp)) : null; } return dots[k]; };
+  // на листе рисунок — карандашом как есть (тон по яркости, без подъёма: подъём нужен, чтобы постройка не тонула в ночи)
+  const dotsOf = (id, hp) => { const k = id + ':' + hp; if (!(k in dots)) { const sp = geo.sprites && geo.sprites[id]; dots[k] = sp ? spriteDots(sp, drawH(sp, hp), L.LIFT || SPRITE.LIFT) : null; } return dots[k]; };
   const kDisc = 0.94 * Math.min(w / DISC.w, h / DISC.h);
   M.kDisc = kDisc;
 
@@ -135,11 +167,13 @@ export function makeCartMap(geo, w, h) {
   // где лежит рисунок места (центр, точки кадра от узла). У проходной — сбоку, на той стороне, где место стоит наверху. У конечной —
   // тоже сбоку от узелка (а не дальше по трубе: там кольцо огня и край диска), внутрь диска: дальним краем вровень с узелком;
   // сторона — северная, у трубы, идущей с севера на юг, — восточная. Нить и полосу среза рисунок не закрывает
+  // С наброском кольца (geo.extra) кольцо идёт через конечную поперёк трубы — рисунок конечной уходит внутрь ещё на ENDGAP точек
+  const ENDGAP = extra ? 5 : 0;
   function drawAt(tb, S, p, d) {
     const nx = -tb.uy, ny = tb.ux, en = Math.abs(nx) * d.w / 2 + Math.abs(ny) * d.h / 2 + (S.cut ? SIZE.CUT : SIZE.KNOT >> 1) + 2;   // у среза — за его полосой
     if (S.end) {
       const side = Math.abs(ny) >= 0.3 ? (ny < 0 ? 1 : -1) : (nx > 0 ? 1 : -1);
-      const eu = Math.max(0, Math.abs(tb.ux) * d.w / 2 + Math.abs(tb.uy) * d.h / 2 - (SIZE.KNOT >> 1));
+      const eu = Math.max(0, Math.abs(tb.ux) * d.w / 2 + Math.abs(tb.uy) * d.h / 2 - (SIZE.KNOT >> 1)) + ENDGAP;
       return { x: p.x + side * nx * en - tb.ux * eu, y: p.y + side * ny * en - tb.uy * eu };
     }
     const side = (S.place.x - S.x) * nx + (S.place.y - S.y) * ny >= 0 ? 1 : -1;
@@ -162,19 +196,89 @@ export function makeCartMap(geo, w, h) {
   // ── лицо мира: кольцо в каждой точке кадра (из геометрии диска) → тон и краска; одно на вид. Считается рядами: на сборке — сразу
   // целиком, после смены величины кадра — по кускам за кадр (prepareSome), чтобы в пути ничего не грузилось ──
   const far = RINGS_D + FIRE_W + 600;
-  function faceJob(V) { return { V, y: 0, ring: new Uint8Array(N), F: null, ms: 0 }; }
+  // гравюре нужно и само рельефное расстояние (штрих идёт вдоль него): ringAt = ringOfD(warpedDist) — то же кольцо, счёт один
+  function faceJob(V) { return { V, y: 0, ring: new Uint8Array(N), d: SK === 'engrave' ? new Float32Array(N) : null, F: null, ms: 0 }; }
   function faceRows(J, budget) {
     const t0 = now(), V = J.V;
     while (J.y < h) {
       const y = J.y, wy = V.oy + (y + 0.5 - h / 2) / V.k;
-      for (let x = 0; x < w; x++) { const wx = V.ox + (x + 0.5 - w / 2) / V.k; J.ring[y * w + x] = townDist(wx, wy) > far ? 11 : geo.ring(wx, wy); }
+      if (J.d) for (let x = 0; x < w; x++) { const wx = V.ox + (x + 0.5 - w / 2) / V.k, i = y * w + x; if (townDist(wx, wy) > far) { J.ring[i] = 11; continue; } const dd = warpedDist(wx, wy); J.d[i] = dd; J.ring[i] = ringOfD(dd); }
+      else for (let x = 0; x < w; x++) { const wx = V.ox + (x + 0.5 - w / 2) / V.k; J.ring[y * w + x] = townDist(wx, wy) > far ? 11 : geo.ring(wx, wy); }
       J.y++;
       if (now() - t0 > budget) break;
     }
     J.ms += now() - t0;
     if (J.y < h) return false;
-    J.F = faceFinish(J); M.ms.face = J.ms;
+    J.F = SK === 'atlas' ? faceAtlas(J) : SK === 'sheet' ? faceSheet(J) : SK === 'engrave' ? faceEngrave(J) : faceFinish(J); M.ms.face = J.ms;
     return true;
+  }
+  // ход дорог в точках кадра: fn(x, y, run, nx, ny) — run — счёт точек вдоль дороги, (nx, ny) — поперёк отрезка
+  function roadWalk(V, fn) {
+    for (const pts of geo.roads || []) {
+      let run = 0, lx = null, ly = null;
+      for (let i = 1; i < pts.length; i++) {
+        const ax = (pts[i - 1].x - V.ox) * V.k + w / 2, ay = (pts[i - 1].y - V.oy) * V.k + h / 2, bx = (pts[i].x - V.ox) * V.k + w / 2, by = (pts[i].y - V.oy) * V.k + h / 2;
+        const Ls = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(Ls * 2)), nx = Ls > 0 ? -(by - ay) / Ls : 0, ny = Ls > 0 ? (bx - ax) / Ls : 0;
+        for (let j = 0; j <= n; j++) {
+          const x = Math.floor(ax + (bx - ax) * j / n), y = Math.floor(ay + (by - ay) * j / n);
+          if (x === lx && y === ly) continue;
+          lx = x; ly = y; run++;
+          if (x < 0 || y < 0 || x >= w || y >= h) continue;
+          fn(x, y, run, nx, ny);
+        }
+      }
+    }
+  }
+  // кромка кольца в точке: сосед справа или снизу — другое кольцо эпох (или городок); огонь кромкой не считается — его штрих и есть край
+  const edgeAt = (ring, x, y, i, r) => (x + 1 < w && ring[i + 1] !== r && ring[i + 1] <= 9) || (y + 1 < h && ring[i + w] !== r && ring[i + w] <= 9);
+  // атлас: чёрный лист, одни нити — кромки колец тонкой ниткой растра (у городка — твёрже), дороги — ниткой твёрже, огонь — косым
+  // штрихом; заливок нет
+  function faceAtlas(J) {
+    const ring = J.ring, tone = new Uint8Array(N), code = new Uint8Array(N), T = v => Math.round(v * 255);
+    for (let i = 0; i < N; i++) code[i] = CODE.NIGHT;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, r = ring[i];
+      if (r >= 11) continue;
+      if (r === 10) { if ((x + y) % 3 === 0) { code[i] = CODE.RASTER; tone[i] = T(L.FIRE); } continue; }
+      if (edgeAt(ring, x, y, i, r)) { code[i] = CODE.RASTER; tone[i] = T(r === 0 || (x + 1 < w && ring[i + 1] === 0) || (y + 1 < h && ring[i + w] === 0) ? L.TOWN : L.EDGE); }
+    }
+    roadWalk(J.V, (x, y) => { const q = y * w + x; if (ring[q] <= 9) { code[q] = CODE.RASTER; tone[q] = T(L.ROAD); } });
+    return { ring, tone, code };
+  }
+  // оборот листа: весь кадр — лист (растр почти кость: волокно бумаги), карандаш — ночь; кольца, городок, дороги и огонь — едва
+  function faceSheet(J) {
+    const ring = J.ring, tone = new Uint8Array(N), code = new Uint8Array(N), T = v => Math.round(v * 255), P = T(L.PAPER);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, r = ring[i];
+      tone[i] = P;
+      if (r >= 11) continue;
+      if (r === 10) { if (mod(x + y, 3) === 0) tone[i] = T(L.FIRE); continue; }
+      if (edgeAt(ring, x, y, i, r)) tone[i] = T(r === 0 || (x + 1 < w && ring[i + 1] === 0) || (y + 1 < h && ring[i + w] === 0) ? L.TOWN : L.EDGE);
+    }
+    roadWalk(J.V, (x, y, run) => { const q = y * w + x; if (ring[q] <= 9 && run % 10 < 6) tone[q] = T(L.ROAD); });
+    return { ring, tone, code };
+  }
+  // гравюра по времени: в кольце — линии вдоль рельефного расстояния (изолинии: кромка кольца — одна из них, но линией не
+  // проведена — первая линия на полшага от неё), шаг STEP у соседних колец разный; городок и за огнём — пусто; огонь — косым
+  // штрихом; дороги — просекой шириной 2·ROAD_W
+  function faceEngrave(J) {
+    // шаг штриха растёт с видом (на виде трубы ×2 — вдвое реже): штрих — часть лица мира, а не знак карты
+    const V = J.V, ring = J.ring, d = J.d, k = V.k, zs = Math.max(1, k / kDisc), tone = new Uint8Array(N), code = new Uint8Array(N), T = v => Math.round(v * 255), LN = T(L.LINE);
+    for (let i = 0; i < N; i++) code[i] = CODE.NIGHT;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, r = ring[i];
+      if (r >= 11) continue;
+      if (r === 0) { code[i] = CODE.RASTER; tone[i] = T(L.TOWN); continue; }               // городок вне времени — без штриха, редкой точкой
+      if (r === 10) { if (mod(x - y, 3) === 0) { code[i] = CODE.RASTER; tone[i] = T(L.FIRE); } continue; }
+      // штрих — вдоль времени: изолинии расстояния до городка с долей WOB той же волны, что рвёт кромки (полной волной линии
+      // дрожат, как кромка, — рябь; без волны — ровные обручи)
+      const td = townDist(V.ox + (x + 0.5 - w / 2) / k, V.oy + (y + 0.5 - h / 2) / k), qd = td + L.WOB * (d[i] - td);
+      const P = L.STEP[r & 1] * zs, q = (qd - RING_EDGE[r - 1]) * k + P / 2;
+      if (P > 0 && mod(q, P) < 1) { code[i] = CODE.RASTER; tone[i] = LN; }
+    }
+    const RW = L.ROAD_W;
+    roadWalk(J.V, (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h || dx * dx + dy * dy > RW * RW + 0.5) continue; const q = Y * w + X; if (ring[q] >= 1 && ring[q] <= 9) code[q] = CODE.NIGHT; } });
+    return { ring, tone, code };
   }
   function faceFinish(J) {
     const V = J.V, ring = J.ring, tone = new Uint8Array(N), code = new Uint8Array(N), T = v => Math.round(v * 255);
@@ -214,26 +318,33 @@ export function makeCartMap(geo, w, h) {
   M.prepareSome = (key, budget = 4) => { const J = jobOf(key); return J.F ? true : faceRows(J, budget); };   // кусок счёта; true — лицо готово
   M.faceReady = key => { const J = faces.get(key); return !!(J && J.F); };
   function build(key) {
-    const t0 = now(), fc = faceOf(key), V = { ...fc.V }, F = fc.F, base = new Uint8Array(N * 4), mark = new Uint8Array(N);
+    const t0 = now(), fc = faceOf(key), V = { ...fc.V }, F = fc.F, base = new Uint8Array(N * 4), mark = new Uint8Array(N), chan = new Uint8Array(N);
     for (let i = 0; i < N; i++) { base[i * 4] = F.code[i] === CODE.NIGHT ? 0 : F.tone[i]; base[i * 4 + 1] = F.code[i]; base[i * 4 + 3] = 255; }
     const P = (x, y) => [Math.round((x - V.ox) * V.k + w / 2 - 0.5), Math.round((y - V.oy) * V.k + h / 2 - 0.5)];
     const put = (x, y, code, tone = code === CODE.NIGHT ? 0 : 255, m = MARK.FACE) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; base[i] = tone; base[i + 1] = code; base[i + 3] = 255; mark[i >> 2] = m; };
     // подземное лежит в ночном русле: растр лица вокруг нити, узелка и круга вынут на точку — кость читается и на «пепле»
-    const clear = (x, y, m) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; if (base[i + 1] === CODE.RASTER) { base[i] = 0; base[i + 1] = CODE.NIGHT; } if (m !== undefined && mark[i >> 2] === MARK.FACE) mark[i >> 2] = m; };
+    // (на листе русло — чистый лист: карандаш лица вокруг нити стёрт)
+    const clear = (x, y, m) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = (y * w + x) * 4; chan[i >> 2] = 1; if (base[i + 1] === CODE.RASTER) { base[i] = G_TONE; base[i + 1] = GROUND; } if (m !== undefined && mark[i >> 2] === MARK.FACE) mark[i >> 2] = m; };
     V.hub = P(net.hub.x, net.hub.y);
     const gap = hubGap();
     V.hubKnot = [Math.round(V.hub[0] + gap.cx * HUB_KNOT), Math.round(V.hub[1] + gap.cy * HUB_KNOT)];
     // рисунки открытых станций — до нитей: нить всегда поверх. Вокруг рисунка — точка ночи: на растре лица он не тонет
     const hp = key === 'disc' ? SIZE.DRAW_DISC : SIZE.DRAW_TUBE;
     V.draws = [];
+    const HB = L.halo || 1;                                            // кайма рисунка: в штрихе и нитях — шире
     const stamp = (d, cx, cy, id) => {
       const x0 = Math.round(cx - d.w / 2), y0 = Math.round(cy - d.h / 2);
-      for (let y = -1; y <= d.h; y++) for (let x = -1; x <= d.w; x++) {
+      for (let y = -HB; y < d.h + HB; y++) for (let x = -HB; x < d.w + HB; x++) {
         const inside = x >= 0 && y >= 0 && x < d.w && y < d.h && d.code[y * d.w + x] !== 255;
-        if (inside) { const j = y * d.w + x; put(x0 + x, y0 + y, d.code[j], d.code[j] === CODE.RASTER ? d.tone[j] : undefined, MARK.DRAW); continue; }
+        if (inside) {
+          const j = y * d.w + x;
+          // на листе место — контуром карандаша по силуэту, внутри — лёгкая тень растром (комната обведена, а не залита)
+          if (L.outline) { const edge = x === 0 || y === 0 || x === d.w - 1 || y === d.h - 1 || d.code[j - 1] === 255 || d.code[j + 1] === 255 || d.code[j - d.w] === 255 || d.code[j + d.w] === 255; put(x0 + x, y0 + y, edge ? INK : CODE.RASTER, edge ? undefined : d.code[j] === CODE.RASTER ? d.tone[j] : d.code[j] === CODE.NIGHT ? Math.round(L.LIFT[0] * 255) : G_TONE, MARK.DRAW); continue; }
+          put(x0 + x, y0 + y, d.code[j], d.code[j] === CODE.RASTER ? d.tone[j] : undefined, MARK.DRAW); continue;
+        }
         let nb = false;
-        for (let dy = -1; dy <= 1 && !nb; dy++) for (let dx = -1; dx <= 1 && !nb; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < d.w && Y < d.h && d.code[Y * d.w + X] !== 255) nb = true; }
-        if (nb) put(x0 + x, y0 + y, CODE.NIGHT, undefined, MARK.DRAW);
+        for (let dy = -HB; dy <= HB && !nb; dy++) for (let dx = -HB; dx <= HB && !nb; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < d.w && Y < d.h && d.code[Y * d.w + X] !== 255) nb = true; }
+        if (nb) put(x0 + x, y0 + y, GROUND, G_TONE, MARK.DRAW);
       }
       V.draws.push({ id, x0, y0, w: d.w, h: d.h });
     };
@@ -243,6 +354,14 @@ export function makeCartMap(geo, w, h) {
       if (S.hub) { const c = hubDrawAt(d); stamp(d, V.hub[0] + c.x, V.hub[1] + c.y, S.id); continue; }
       const tb = net.tubes[S.tube], p = { x: tb.ux * S.s * V.k, y: tb.uy * S.s * V.k }, c = drawAt(tb, S, p, d);
       stamp(d, V.hub[0] + c.x, V.hub[1] + c.y, S.id);
+    }
+    // набросок v2: рисунок места у конца отвода — дальше по отводу, за узелком
+    if (extra) for (const S of extra.stations) {
+      if (!open.has(S.id)) continue;
+      const d = dotsOf(S.id, hp), ln = extra.lines.find(q => q.id === S.line); if (!d || !ln) continue;
+      const a = ln.pts[ln.pts.length - 2], b = ln.pts[ln.pts.length - 1], ul = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / ul, uy = (b.y - a.y) / ul;
+      const q = P(S.x, S.y), e = Math.abs(ux) * d.w / 2 + Math.abs(uy) * d.h / 2 + (SIZE.KNOT >> 1) + 3;
+      stamp(d, q[0] + ux * e, q[1] + uy * e, S.id);
     }
     // нити труб: протяжка гуляет на точку вбок (шум вдоль нити), у концов — ровно; сплошь до дальней открытой станции, дальше «· · ·» —
     // точками 2×2 через DOT_STEP: одиночная точка кости в ночном русле на 1:1 не видна, русло читалось тёмной бороздой
@@ -259,15 +378,54 @@ export function makeCartMap(geo, w, h) {
       }
       V.threads[m] = { px: Int16Array.from(pts), s: Float32Array.from(ss) };
     }
-    for (const m of net.mouths) { const T = V.threads[m], L = SIZE.LANE; for (let i = 0; i < T.s.length; i++) for (let dy = -L; dy <= L; dy++) for (let dx = -L; dx <= L; dx++) if (dx * dx + dy * dy <= L * L + 1) clear(T.px[i * 2] + dx, T.px[i * 2 + 1] + dy); }
+    // набросок v2: кольцо и отводы — нитью того же языка (протяжка гуляет, у концов ровно); сплошь, если обе станции перегона
+    // (у отвода — его конечная) открыты, иначе — как непройденное
+    V.extra = [];
+    if (extra) for (const ln of extra.lines) {
+      const pts = [], ss = [], seed = h2(ln.pts[0].x * 1e-3, ln.pts[0].y * 1e-3) * 97;
+      let Lw = 0; for (let j = 1; j < ln.pts.length; j++) Lw += Math.hypot(ln.pts[j].x - ln.pts[j - 1].x, ln.pts[j].y - ln.pts[j - 1].y);
+      let lx = null, ly = null, acc = 0;
+      for (let j = 1; j < ln.pts.length; j++) {
+        const a = ln.pts[j - 1], b = ln.pts[j], sl = Math.hypot(b.x - a.x, b.y - a.y) || 1e-6, n = Math.max(1, Math.ceil(sl * V.k * 2)), nx = -(b.y - a.y) / sl, ny = (b.x - a.x) / sl;
+        for (let i = 0; i <= n; i++) {
+          const s = acc + sl * i / n, sp = s * V.k, taper = clamp(Math.min(sp, Lw * V.k - sp) / 6, 0, 1), off = Math.round(1.25 * (2 * n1(sp / 9, seed) - 1) * taper);
+          const q = P(a.x + (b.x - a.x) * i / n + nx * off / V.k, a.y + (b.y - a.y) * i / n + ny * off / V.k);
+          if (q[0] === lx && q[1] === ly) continue;
+          lx = q[0]; ly = q[1]; pts.push(q[0], q[1]); ss.push(s);
+        }
+        acc += sl;
+      }
+      V.extra.push({ id: ln.id, kind: ln.kind, px: Int16Array.from(pts), s: Float32Array.from(ss), L: Lw, solid: ln.need.every(id => open.has(id)) });
+    }
+    const LN = L.lane !== undefined ? L.lane : SIZE.LANE;
+    const lane = T => { for (let i = 0; i < T.s.length; i++) for (let dy = -LN; dy <= LN; dy++) for (let dx = -LN; dx <= LN; dx++) if (dx * dx + dy * dy <= LN * LN + 1) clear(T.px[i * 2] + dx, T.px[i * 2 + 1] + dy); };
+    for (const m of net.mouths) lane(V.threads[m]);
+    for (const T of V.extra) lane(T);
+    // нить: сплошь — краской сети (у жирной — вторая точка поперёк хода); непройденное — «· · ·» 2×2 или бледной нитью растра
+    const thick = (T, i, x, y) => {
+      if (L.thick < 2) return;
+      const j = Math.min(i + 1, T.s.length - 1), k0 = Math.max(0, j - 2), dx = T.px[j * 2] - T.px[k0 * 2], dy = T.px[j * 2 + 1] - T.px[k0 * 2 + 1];
+      if (Math.abs(dx) >= Math.abs(dy)) put(x, y + 1, INK); else put(x + 1, y, INK);
+    };
+    const paleOn = L.pale ? Math.round(L.pale * 255) : 0;
     for (const m of net.mouths) {
       const T = V.threads[m], solid = solidTo(net, m, open);
       let nDot = 0;
       for (let i = 0; i < T.s.length; i++) {
         if (T.s[i] * V.k < SIZE.HUB_R + 1) continue;                                // в круге нити нет
         const x = T.px[i * 2], y = T.px[i * 2 + 1];
-        if (T.s[i] <= solid + 1e-6) { put(x, y, CODE.BONE); continue; }
-        if (nDot++ % SIZE.DOT_STEP === 0) for (let dy = 0; dy < SIZE.DOT; dy++) for (let dx = 0; dx < SIZE.DOT; dx++) put(x + dx, y + dy, CODE.BONE);
+        if (T.s[i] <= solid + 1e-6) { put(x, y, INK); thick(T, i, x, y); continue; }
+        if (paleOn) { put(x, y, CODE.RASTER, paleOn); continue; }
+        if (nDot++ % SIZE.DOT_STEP === 0) for (let dy = 0; dy < SIZE.DOT; dy++) for (let dx = 0; dx < SIZE.DOT; dx++) put(x + dx, y + dy, INK);
+      }
+    }
+    for (const T of V.extra) {
+      let nDot = 0;
+      for (let i = 0; i < T.s.length; i++) {
+        const x = T.px[i * 2], y = T.px[i * 2 + 1];
+        if (T.solid) { put(x, y, INK); thick(T, i, x, y); continue; }
+        if (paleOn) { put(x, y, CODE.RASTER, paleOn); continue; }
+        if (nDot++ % SIZE.DOT_STEP === 0) for (let dy = 0; dy < SIZE.DOT; dy++) for (let dx = 0; dx < SIZE.DOT; dx++) put(x + dx, y + dy, INK);
       }
     }
     // узел: розетка из пяти устьев — у каждого устья нить и пара щёк; круг — ночь в костяном ободе (брус по нему — в кадре)
@@ -275,25 +433,27 @@ export function makeCartMap(geo, w, h) {
     for (let y = -RR; y <= RR; y++) for (let x = -RR; x <= RR; x++) if (x * x + y * y <= RR * RR) clear(hx + x, hy + y, MARK.HUB);
     for (const m of net.mouths) {
       const tb = net.tubes[m], nx = -tb.uy, ny = tb.ux;
-      for (let r = SIZE.HUB_R; r <= SIZE.HUB_R + SIZE.MOUTH; r++) put(Math.round(hx + tb.ux * r), Math.round(hy + tb.uy * r), CODE.BONE, undefined, MARK.HUB);
-      for (const sg of [-1, 1]) for (let r = SIZE.HUB_R + 1; r <= SIZE.HUB_R + 2; r++) put(Math.round(hx + tb.ux * r + nx * sg * 1.6), Math.round(hy + tb.uy * r + ny * sg * 1.6), CODE.BONE, undefined, MARK.HUB);
+      for (let r = SIZE.HUB_R; r <= SIZE.HUB_R + SIZE.MOUTH; r++) put(Math.round(hx + tb.ux * r), Math.round(hy + tb.uy * r), INK, undefined, MARK.HUB);
+      for (const sg of [-1, 1]) for (let r = SIZE.HUB_R + 1; r <= SIZE.HUB_R + 2; r++) put(Math.round(hx + tb.ux * r + nx * sg * 1.6), Math.round(hy + tb.uy * r + ny * sg * 1.6), INK, undefined, MARK.HUB);
     }
     for (let y = -SIZE.HUB_R - 1; y <= SIZE.HUB_R + 1; y++) for (let x = -SIZE.HUB_R - 1; x <= SIZE.HUB_R + 1; x++) {
       const d = Math.hypot(x, y) + 0.35 * (h2(x + hx, y + hy) - 0.5);
-      if (d <= SIZE.HUB_R - 0.6) put(hx + x, hy + y, CODE.NIGHT, undefined, MARK.HUB);
-      else if (d <= SIZE.HUB_R + 0.4) put(hx + x, hy + y, CODE.BONE, undefined, MARK.HUB);
+      if (d <= SIZE.HUB_R - 0.6) put(hx + x, hy + y, GROUND, G_TONE, MARK.HUB);
+      else if (d <= SIZE.HUB_R + 0.4) put(hx + x, hy + y, INK, undefined, MARK.HUB);
     }
     // узелок узла — станция городка, открыта всегда: у круга, в самом широком просвете между устьями (там и рисунок «Вавилона»);
     // в середине круга его закрывали бы брус и вагонетка
     // станции: срез — поперечная полоса узором материала; узелок — неровный: закрытый — ночь в костяной кайме, открытый — квадратик LIT
+    // (на листе закрытый — бледная кайма растром по чистому листу: непройденное бледно)
     V.knots = [];
     const knot = (id, q, isOpen, seed) => {
-      const R = SIZE.KNOT >> 1, RK = R + 1;
+      const R = SIZE.KNOT >> 1, RK = R + 1, paleRim = !isOpen && L.pale;
       for (let y = -RK; y <= RK; y++) for (let x = -RK; x <= RK; x++) clear(q[0] + x, q[1] + y);
       for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
         const rim = Math.abs(x) === R || Math.abs(y) === R, corner = Math.abs(x) === R && Math.abs(y) === R;
         if (corner && h2(q[0] + x, q[1] + y + seed) < 0.7) continue;                  // узелок неровный: углы то есть, то нет
-        put(q[0] + x, q[1] + y, rim ? CODE.BONE : isOpen ? CODE.LIT : CODE.NIGHT, undefined, MARK.KNOT);
+        if (rim) put(q[0] + x, q[1] + y, paleRim ? CODE.RASTER : INK, paleRim ? Math.round(L.KNOT * 255) : undefined, MARK.KNOT);
+        else put(q[0] + x, q[1] + y, isOpen ? CODE.LIT : GROUND, isOpen ? undefined : G_TONE, MARK.KNOT);
       }
       V.knots.push({ id, x: q[0], y: q[1], open: isOpen });
     };
@@ -315,17 +475,44 @@ export function makeCartMap(geo, w, h) {
           const x = c % w, y = (c - x) / w;
           const a = (x - q[0]) * tb.ux + (y - q[1]) * tb.uy, b = (x - q[0]) * nx + (y - q[1]) * ny;
           const on = S.cut === 'limestone' ? mod(x, 3) < 2 && mod(y, 3) < 2 : mod(Math.round(a + b), 4) < 2;
-          if (on) put(x, y, CODE.BONE, undefined, MARK.CUT);
+          if (on) put(x, y, INK, undefined, MARK.CUT);
         }
       }
       knot(S.id, q, open.has(S.id), S.s);
       const R = SIZE.KNOT >> 1;
-      if (h2(q[0], S.s) < 0.5) put(q[0] + (h2(S.s, 1) < 0.5 ? R + 1 : -R - 1), q[1] + (h2(S.s, 2) < 0.5 ? 1 : -1), CODE.BONE, undefined, MARK.KNOT);   // хвостик нити у узла
+      if (h2(q[0], S.s) < 0.5) put(q[0] + (h2(S.s, 1) < 0.5 ? R + 1 : -R - 1), q[1] + (h2(S.s, 2) < 0.5 ? 1 : -1), INK, undefined, MARK.KNOT);   // хвостик нити у узла
+    }
+    // набросок v2: стрелка на развилке — ромб краской сети в своём русле (меньше и иначе узелка: станция — квадрат с окошком);
+    // узелки конечных отводов — как у станций
+    V.forks = [];
+    if (extra) {
+      for (const f of extra.forks) {
+        const q = P(f.x, f.y);
+        for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (Math.abs(x) + Math.abs(y) <= 3) clear(q[0] + x, q[1] + y);
+        for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) + Math.abs(y) <= 2) put(q[0] + x, q[1] + y, INK, undefined, MARK.KNOT);
+        V.forks.push({ x: q[0], y: q[1] });
+      }
+      for (const S of extra.stations) knot(S.id, P(S.x, S.y), open.has(S.id), h2(S.x, S.y));
     }
     // свет уголька: два буфера — лицо ступенью ниже (за кругом) и ступенью выше (в круге); краски, кроме растра, те же
-    V.lo = new Uint8Array(base); V.hi = new Uint8Array(base); V.mark = mark;
-    const up = Math.round(TONE.UP * 255), dn = Math.round(TONE.DOWN * 255);
-    for (let i = 0; i < N; i++) if (base[i * 4 + 1] === CODE.RASTER) { V.lo[i * 4] = Math.max(0, base[i * 4] - dn); V.hi[i * 4] = Math.min(255, base[i * 4] + up); }
+    V.lo = new Uint8Array(base); V.hi = new Uint8Array(base); V.mark = mark; V.ring = F.ring;
+    if (SK === 'raster') {
+      const up = Math.round(TONE.UP * 255), dn = Math.round(TONE.DOWN * 255);
+      for (let i = 0; i < N; i++) if (base[i * 4 + 1] === CODE.RASTER) { V.lo[i * 4] = Math.max(0, base[i * 4] - dn); V.hi[i * 4] = Math.min(255, base[i * 4] + up); }
+    } else if (SK === 'sheet') {
+      // лист: в круге — чистый, карандаш твёрже; за кругом лист серее (волокно гуще), карандаш как есть
+      const P0 = Math.round((L.PAPER - 0.01) * 255), up = Math.round(L.UP * 255), dn = Math.round(L.DOWN * 255);
+      for (let i = 0; i < N; i++) if (base[i * 4 + 1] === CODE.RASTER) { const t = base[i * 4]; if (t >= P0) { V.lo[i * 4] = Math.max(0, t - dn); V.hi[i * 4] = 255; } else V.hi[i * 4] = Math.max(0, t - up); }
+    } else {
+      // атлас и гравюра: нити и штрих в круге твёрже, за кругом рвутся; по пустому лицу в круге — редкая точка (свет виден и там,
+      // где нечего поднимать: городок гравюры, ночь атласа); русло сети — без точек
+      const up = Math.round(L.UP * 255), dn = Math.round(L.DOWN * 255), glow = Math.round(L.GLOW * 255);
+      for (let i = 0; i < N; i++) {
+        const c = base[i * 4 + 1];
+        if (c === CODE.RASTER) { V.lo[i * 4] = Math.max(0, base[i * 4] - dn); V.hi[i * 4] = Math.min(255, base[i * 4] + up); }
+        else if (c === CODE.NIGHT && mark[i] === MARK.FACE && !chan[i] && F.ring[i] <= 10) { V.hi[i * 4] = glow; V.hi[i * 4 + 1] = CODE.RASTER; }
+      }
+    }
     M.ms.layout = now() - t0;
     return V;
   }
@@ -357,7 +544,9 @@ export function makeCartMap(geo, w, h) {
     const cp = cartPos(net, st);
     const cq = st.at === 'hub' ? V.hub : threadPx(V, st.tube, st.s);
     // уголёк — в руке у фигурки, на носу вагонетки: свет — от него
-    const ux = cp.ux, uy = cp.uy, nx = uy, ny = -ux, L = SIZE.CART >> 1;           // n — к левому борту (на карте y вниз)
+    // у жирной нити вагонетка крупнее (брус 11×5, кайма в две точки): брус 9×3 на нити в две точки — только утолщение
+    const CS = LOOK[SK].cart || [SIZE.CART, SIZE.CART_B, SIZE.POCKET];
+    const ux = cp.ux, uy = cp.uy, nx = uy, ny = -ux, L = CS[0] >> 1;               // n — к левому борту (на карте y вниз)
     const at = (a, b) => [Math.round(cq[0] + ux * a + nx * b), Math.round(cq[1] + uy * a + ny * b)];
     const ember = at(L + 1, 0);
     // свет: ряд за рядом — за кругом буфер ниже ступенью, в круге — выше
@@ -381,14 +570,17 @@ export function makeCartMap(geo, w, h) {
         for (let y = y0; y <= y1; y++) for (let x = Math.max(0, Math.floor(cq[0] - r - 2)); x <= Math.min(w - 1, Math.ceil(cq[0] + r + 2)); x++) {
           const d = Math.hypot(x - cq[0], y - cq[1]);
           if (Math.abs(d - r) > SIZE.WAVE_W) continue;
-          const i = (y * w + x) * 4; if (out[i + 1] === CODE.RASTER) out[i] = Math.min(255, out[i] + up);
+          const i = (y * w + x) * 4, c = out[i + 1];
+          if (SK === 'sheet') { if (c === CODE.RASTER) out[i] = Math.max(0, out[i] - up); continue; }   // на листе волна — карандашом
+          if (c === CODE.RASTER) out[i] = Math.min(255, out[i] + up);
+          else if (SK !== 'raster' && c === CODE.NIGHT && mark[i >> 2] === MARK.FACE && V.ring[i >> 2] <= 10) { out[i] = up; out[i + 1] = CODE.RASTER; }   // по пустому — редкой точкой
         }
       }
     }
     // брус круга в узле — по выбранному устью (на повороте — между устьями)
     {
       const a = mouthAngle(net, st), bx = Math.cos(a), by = Math.sin(a), [hx, hy] = V.hub;
-      for (let r = -SIZE.HUB_R + 1; r <= SIZE.HUB_R - 1; r += 0.5) put(Math.round(hx + bx * r), Math.round(hy + by * r), CODE.BONE);
+      for (let r = -SIZE.HUB_R + 1; r <= SIZE.HUB_R - 1; r += 0.5) put(Math.round(hx + bx * r), Math.round(hy + by * r), INK);
     }
     // мёртвые диоды по своду ловят отблеск уголька — только на виде трубы (диоды через 100 ед. — 4,8 точки); гаснут за GLOW: позади
     // вагонетки бежит строчка искр, чем быстрее ход — тем она длиннее (спидометр без шкалы). Искра — точки кости 2×2 сразу за краем
@@ -403,22 +595,22 @@ export function makeCartMap(geo, w, h) {
       }
       for (const [x, y] of sp) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
-        const i = (Y * w + X) * 4; if (out[i + 1] === CODE.RASTER && mark[i >> 2] === MARK.FACE) { out[i] = 0; out[i + 1] = CODE.NIGHT; }
+        const i = (Y * w + X) * 4; if (out[i + 1] === CODE.RASTER && mark[i >> 2] === MARK.FACE) { out[i] = G_TONE; out[i + 1] = GROUND; }
       }
-      for (const [x, y] of sp) put(x, y, CODE.BONE);
+      for (const [x, y] of sp) put(x, y, INK);
     }
     // вагонетка: брус кости 9×3 вдоль трубы, без марки и надписи; фигурка 2×2 над левым бортом качает рычаг в такт размаха; вокруг —
     // кайма ночи в точку (по лицу, нити и срезу): в свету городка и на сплошной нити брусок иначе тонул. Узелок станции и рисунок
     // места лежат поверх вагонетки; круг узла кайма не стирает
     {
-      const sh = cartShape(st.ph), cells = new Map();
+      const sh = cartShape(st.ph, CS[0], CS[1]), cells = new Map(), PK = CS[2];
       const add = (a, b, c) => { for (const da of [-0.25, 0, 0.25]) for (const db of [-0.25, 0, 0.25]) { const [x, y] = at(a + da, b + db); if (x < 0 || y < 0 || x >= w || y >= h) continue; cells.set(y * w + x, c); } };
-      for (const [a, b] of sh.bar) add(a, b, CODE.BONE);
-      for (const [a, b] of sh.fig) add(a, b, CODE.BONE);
+      for (const [a, b] of sh.bar) add(a, b, INK);
+      for (const [a, b] of sh.fig) add(a, b, INK);
       const pocket = new Set();
-      for (const c of cells.keys()) { const x = c % w, y = (c - x) / w; for (let dy = -SIZE.POCKET; dy <= SIZE.POCKET; dy++) for (let dx = -SIZE.POCKET; dx <= SIZE.POCKET; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h && !cells.has(Y * w + X)) pocket.add(Y * w + X); } }
-      for (const c of pocket) { const m = mark[c]; if (m === MARK.FACE || m === MARK.CUT) { const i = c * 4; out[i] = 0; out[i + 1] = CODE.NIGHT; out[i + 3] = 255; } }
-      for (const [c, code] of cells) { const m = mark[c]; if (m === MARK.KNOT || m === MARK.DRAW) continue; const i = c * 4; out[i] = 255; out[i + 1] = code; out[i + 3] = 255; }
+      for (const c of cells.keys()) { const x = c % w, y = (c - x) / w; for (let dy = -PK; dy <= PK; dy++) for (let dx = -PK; dx <= PK; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h && !cells.has(Y * w + X)) pocket.add(Y * w + X); } }
+      for (const c of pocket) { const m = mark[c]; if (m === MARK.FACE || m === MARK.CUT) { const i = c * 4; out[i] = G_TONE; out[i + 1] = GROUND; out[i + 3] = 255; } }
+      for (const [c, code] of cells) { const m = mark[c]; if (m === MARK.KNOT || m === MARK.DRAW) continue; const i = c * 4; out[i] = code === CODE.NIGHT ? 0 : 255; out[i + 1] = code; out[i + 3] = 255; }
       M.cartCells = cells.size;
       M.cartPx = { cells: [...cells.keys()], pocket: [...pocket], fig: sh.fig.map(([a, b]) => at(a, b)), bar: sh.bar.map(([a, b]) => at(a, b)) };   // для проверок
     }

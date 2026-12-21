@@ -63,7 +63,8 @@ import { U6, U6_TEXT, PLACE_U6, zw as mossZ, fy as mossFy, mossDry as mossDryOf,
 import { drawMossDream, setDreamPalette } from '../src/render/mindfx.js';   // сон в ходе мха — путешествие по границам рассудка (слово автора 23.11)
 import * as USND from './undersound.js';                // звук изнанки (без музыки)
 import { CART, makeNet, openSet, footOf, cartState, cartStep, placeCart, stationUnder, viewOf, ringUnder } from './cart.js';   // вагонетка: сеть, ход, круг, станции (план подземки, этап 0)
-import { makeCartMap } from './cartmap.js';             // карта вагонетки: рисунок в буфер кодов, печать — тем же оттиском
+import { makeCartMap, STYLES as CART_STYLES } from './cartmap.js';   // карта вагонетки: рисунок в буфер кодов, печать — тем же оттиском
+import { sketchNet } from './cartsketch.js';              // набросок сети v2 (кольцо, отводы, стрелки) — только для пробы рисовки
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
 import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
 import { warmBox, facePoint, windowDepth, faceZAt, buildTulip, planeStep, planeShake, PLANE } from './tulip.js';   // чёрный тюльпан на кухне: вещь без слов
@@ -123,6 +124,13 @@ const UNDER_FROM = Q.get('from') === 'east' ? 'east' : 'west';                  
 // cart остаётся null, и игра идёт, как шла. Для снимков: &cartAt=W:5200 (труба и ед. от узла), &cartDir=-1, &cartV=300 (ход),
 // &cartHold=1 («вперёд» держат), &cartKnock=0.8 (стук столько секунд назад), &cartT=200 (секунд под землёй — свет тускнеет)
 const CART_Q = ['1', 'all'].includes(Q.get('cart')) ? Q.get('cart') : null;
+// проба рисовки карты (слово автора 21.12: «возможно, можно попробовать изменить рисовку»): &cartStyle=raster|atlas|sheet|engrave
+// (cartmap.js STYLES; без флага — raster, этап 0); &cartSketch=1 — поверх звезды набросок сети v2 (cartsketch.js: неровное кольцо
+// через дальние станции, три отвода со стрелками) — рисуется, но по нему не ездят
+const CART_STYLE = CART_STYLES.includes(Q.get('cartStyle')) ? Q.get('cartStyle') : 'raster';
+const CART_SKETCH = qn('cartSketch', 0) > 0;
+// &cartVign=0.35 — виньетка пластины на карте слабее во столько раз (на листе-кости она ложится гладкой серой); без флага — как есть
+const CART_VIGN = clamp(qn('cartVign', 1), 0, 1);
 let cart = null;
 const UND_KEY = 'ardet3d_under';
 // карман изнанки (помнится в браузере): билет метро; опись криосклепа (строки инея), что Дежурный уже назвал, визиты к окошку
@@ -1009,9 +1017,9 @@ function underUi() {
 // ── ВАГОНЕТКА: езда по карте (план weave/UNDERGROUND_CART_2026-12-19.md, этап 0; cart.js — сеть и ход, cartmap.js — рисунок).
 // Под ?cart=1 мир не собирается: сразу карта, весь диск, вагонетка на круге в подвале «Вавилона», выбрано западное устье ──
 // рисунки мест открытых станций — тем же листом, что вещи в объёме (atlas.js), на дневной час: ламп по часу на карте нет (§5.2)
-function cartSprites(net, open) {
+function cartSprites(net, open, extra = null) {
   const out = {};
-  for (const S of net.stations) {
+  for (const S of [...net.stations, ...(extra ? extra.stations : [])]) {
     if (!open.has(S.id)) continue;
     const l = W.locations.find(q => q.id === S.id); if (!l) continue;
     const g = footOf(l), T = W.thingsIn(g.x - 1, g.y - 1, g.x + 1, g.y + 1).find(q => q.kind === 'место' && q.id === S.id); if (!T) continue;
@@ -1031,8 +1039,10 @@ async function loadCart() {
   say('карта');
   await nextFrame();
   const net = makeNet(W.locations), open = openSet(net, CART_Q);
+  const extra = CART_SKETCH ? sketchNet(net, W.locations) : null;           // набросок v2: под ?cart=all его конечные открыты, как все
+  if (extra && CART_Q === 'all') for (const S of extra.stations) open.add(S.id);
   const roads = W.arteryLines.filter(l => /^road:(south|north|east|west|plain)$/.test(l.id)).map(l => l.pts);
-  const geo = { net, open, ring: W.D.ringAt, roads, sprites: cartSprites(net, open) };
+  const geo = { net, open, ring: W.D.ringAt, roads, sprites: cartSprites(net, open, extra), style: CART_STYLE, extra };
   const map = makeCartMap(geo, R.w, R.h);
   // лицо мира на всех видах считается сейчас, на сборке: в пути ничего не грузится (§7)
   for (const key of ['disc', ...net.mouths]) { map.prepare(key); await nextFrame(); }
@@ -1109,7 +1119,8 @@ function cartFrame() {
   const M = cart.map, st = cart.st, tk = TK !== null ? TK : S.t * 60, t0 = performance.now();
   M.layout(viewOf(cart.net, st));
   M.draw(st, { t: cart.t, knocks: cart.knocks, now: cart.t });
-  const ru = ringUnder(cart.net, st), pl = ru.t > 0 ? plateMix(plateOf(ru.a, plateK()), plateOf(ru.b, plateK()), ru.t) : plateOf(ru.a, plateK());
+  const ru = ringUnder(cart.net, st), pl0 = ru.t > 0 ? plateMix(plateOf(ru.a, plateK()), plateOf(ru.b, plateK()), ru.t) : plateOf(ru.a, plateK());
+  const pl = CART_VIGN === 1 ? pl0 : { ...pl0, vign: pl0.vign.map(v => v * CART_VIGN) };
   setMed(mediumOf(0), mediumOf(0), PAT0, PAT0);
   const tanY = Math.tan(FOV_Y / 2), F = {
     eye: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, 1], tanX: tanY * R.w / R.h, tanY, near: NEAR, far: FAR,
