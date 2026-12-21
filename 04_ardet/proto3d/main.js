@@ -1071,7 +1071,7 @@ function cartInfo() {
   return { at: st.at, tube: st.tube, edge: st.edge, s: Math.round(st.s), dir: st.dir, v: Math.round(st.v * 10) / 10, ph: Math.round(st.ph * 100) / 100, strokes: st.strokes, mouth: cart.net.mouths[st.mouth], turn: st.turnTo, latch: st.latch,
     view: M.view, k: M.V ? Math.round(M.V.k * 1e5) / 1e5 : 0, station: S0 ? S0.id : null, open: [...cart.open], ring: ringUnder(cart.net, st), t: Math.round(cart.t * 10) / 10,
     armed: st.armed, armedD: Math.round(st.armedD), blades: Object.fromEntries(Object.entries(st.blades).map(([k, b]) => [k, [b.at, b.to, b.normal]])), calm: Math.round(st.calm * 10) / 10, neck: { ...st.neck }, found: [...st.found], branches: [...pocket.branches],
-    px: M.cart, ember: M.ember, frame: [M.w, M.h], prep: cart.prep ? cart.prep.length : 0, knots: M.V ? M.V.knots.map(q => [q.id, q.x, q.y]) : [], ms: { frame: Math.round(M.ms.frame * 100) / 100, layout: Math.round(M.ms.layout * 10) / 10, face: Math.round((M.ms.face || 0) * 10) / 10, print: Math.round((cart.printMs || 0) * 100) / 100 } };
+    px: M.cart, ember: M.ember, frame: [M.w, M.h], prep: cart.prep ? cart.prep.length : 0, knots: M.V ? M.V.knots.map(q => [q.id, q.x, q.y]) : [], nodes: M.V ? Object.fromEntries(Object.entries(M.V.legs).map(([id, q]) => [id, [q.x, q.y]])) : {}, ms: { frame: Math.round(M.ms.frame * 100) / 100, layout: Math.round(M.ms.layout * 10) / 10, face: Math.round((M.ms.face || 0) * 10) / 10, print: Math.round((cart.printMs || 0) * 100) / 100 } };
 }
 // стороны ввода — те же клавиши, что у ходьбы (по месту клавиши: русская раскладка тоже), и прежний стик телефона: на круге — как
 // этап 0; в трубе — вбок только явно и одним шагом на движение (cart.js stickKeys, решение сборки §2.5)
