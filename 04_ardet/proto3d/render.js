@@ -1,7 +1,8 @@
 // ═══════════════════════════════════════
 // РИСОВАЛЬЩИК ПРОБЫ — WebGL2, без чужих библиотек. Кадр в три прохода:
 //   1) тени — глубина от светила (солнце или луна из world/sky.js);
-//   2) сцена — в малый кадр (≈640×360): яркость, «сплошная краска» (линия, тепло, киноварь), глубина;
+//   2) сцена — в малый кадр (≈640×360): яркость, «сплошная краска» (линия, тепло, киноварь), глубина; карта вагонетки
+//      (R.cartMap) кладёт в этот кадр свой буфер кодов, глубина — постоянная;
 //   3) оттиск — яркость сравнивается с порогом растра: выходит НОЧЬ или КОСТЬ; тепло (СВЕЧА)
 //      и КИНОВАРЬ идут сплошным пятном («тепло не растрируется»); по скачкам глубины — контур.
 // Растр двух видов: по экрану (стоит на стекле, мир под ним плывёт) и по направлению взгляда
@@ -1591,6 +1592,23 @@ export function createRenderer(canvas) {
   // только оттиск — поверх последнего кадра: сцена и глубина остаются от прошлого R.frame (R.reset их не трогает).
   // Пока мир дособирается, так печатается изнанка шва (main.js seamUnder)
   R.post = F => postPass(F);
+  // карта вагонетки (proto3d/cartmap.js; план weave/UNDERGROUND_CART_2026-12-19.md §7): буфер кодов кадра (R — тон, G — краска,
+  // B = 0, A — контур; R.w×R.h, верхний ряд первым) кладётся в буфер сцены как есть, глубина — постоянная и меньше 1 во всём кадре
+  // (иначе ветка неба положит дымку, звёзды, диск луны и нитку СВЕЧИ на стыке «неба» и «земли»), дальше — тот же оттиск
+  const CART_Z = 0.5;
+  let cartRows = null;
+  R.cartMap = (F, buf) => {
+    const W4 = R.w * 4;
+    if (!cartRows || cartRows.length !== buf.length) cartRows = new Uint8Array(buf.length);
+    for (let y = 0; y < R.h; y++) cartRows.set(buf.subarray(y * W4, y * W4 + W4), (R.h - 1 - y) * W4);   // буфер сцены — снизу вверх
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
+    gl.viewport(0, 0, R.w, R.h);
+    gl.depthMask(true); gl.clearDepth(CART_Z); gl.clear(gl.DEPTH_BUFFER_BIT); gl.clearDepth(1);
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, R.w, R.h, gl.RGBA, gl.UNSIGNED_BYTE, cartRows);
+    postPass(F);
+  };
   const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float32Array(32), PLATE0 = { grain: 0, cell: 1, film: 0, edge: 0, vign: [0, 0, 0, 0] };
   function postPass(F) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

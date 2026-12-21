@@ -62,6 +62,8 @@ import { U1, U1_TEXT, U1_STATE, PLACE_U1, nileLevel, cistIn, skyDay, skyLightK, 
 import { U6, U6_TEXT, PLACE_U6, zw as mossZ, fy as mossFy, mossDry as mossDryOf, dryReach, heartInit, heartStep, growInit, growStep, emberCircle, emberBoost, abyssEmber, dreamP, buildMossLife, ONK_STATE, buildOnkPlate, buildOnkCover } from './under6.js';   // бездна: ход мха U6 (этап 6)
 import { drawMossDream, setDreamPalette } from '../src/render/mindfx.js';   // сон в ходе мха — путешествие по границам рассудка (слово автора 23.11)
 import * as USND from './undersound.js';                // звук изнанки (без музыки)
+import { CART, makeNet, openSet, footOf, cartState, cartStep, placeCart, stationUnder, viewOf, ringUnder } from './cart.js';   // вагонетка: сеть, ход, круг, станции (план подземки, этап 0)
+import { makeCartMap } from './cartmap.js';             // карта вагонетки: рисунок в буфер кодов, печать — тем же оттиском
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
 import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
 import { warmBox, facePoint, windowDepth, faceZAt, buildTulip, planeStep, planeShake, PLANE } from './tulip.js';   // чёрный тюльпан на кухне: вещь без слов
@@ -116,6 +118,12 @@ const SEAM_Q = (() => { const m = /^(unravel|under|turn|assemble):([\d.]+)$/.exe
 let UND = null;
 const UNDER_Q = ['u5', 'u7', 'u2', 'u4', 'u6', 'u1'].includes(Q.get('under')) ? Q.get('under') : null;   // ?under=u5 | u7 | u2 | u4 | u6 | u1 — сразу вниз (для снимков и проверок)
 const UNDER_FROM = Q.get('from') === 'east' ? 'east' : 'west';                          // ?from=east — в катакомбы со стороны собора
+// вагонетка (план weave/UNDERGROUND_CART_2026-12-19.md, этап 0 — проба карты; слово автора 21.12: «вагонетка!»): ?cart=1 — сразу
+// карта, без входов и выходов, дальние станции закрыты; ?cart=all — открыты все (обе картины для автора). Без флага карты нет —
+// cart остаётся null, и игра идёт, как шла. Для снимков: &cartAt=W:5200 (труба и ед. от узла), &cartDir=-1, &cartV=300 (ход),
+// &cartHold=1 («вперёд» держат), &cartKnock=0.8 (стук столько секунд назад), &cartT=200 (секунд под землёй — свет тускнеет)
+const CART_Q = ['1', 'all'].includes(Q.get('cart')) ? Q.get('cart') : null;
+let cart = null;
 const UND_KEY = 'ardet3d_under';
 // карман изнанки (помнится в браузере): билет метро; опись криосклепа (строки инея), что Дежурный уже назвал, визиты к окошку
 // саркофага; тень цветка (до первого дневного света); знает ли схрон; копии машинистки; спуски в катакомбы (свежие теги)
@@ -313,7 +321,7 @@ async function boot() {
   if (qn('ui', 1) === 0) $('p3').classList.add('bare');
   bindInput(canvas);
   if (GAME) { $('p3').classList.add('game'); gameUi(); shell = initShell(HOOKS); }   // заглавная встаёт сразу; мир собирается за ней
-  await (UNDER_Q ? loadUnder(UNDER_Q, true, UNDER_FROM) : loadScene(S.scene, true));   // ?under=u5 — сразу вниз
+  await (CART_Q ? loadCart() : UNDER_Q ? loadUnder(UNDER_Q, true, UNDER_FROM) : loadScene(S.scene, true));   // ?cart=1 — сразу карта вагонетки; ?under=u5 — сразу вниз
   worldUp = true; if (shell) shell.worldReady();
   let last = performance.now();
   const loop = now => {
@@ -991,10 +999,119 @@ async function loadUnder(key, first = false, from = null) {
       signed: pocket.signed, doorOpen: U4_STATE.open, inCut: UND.inCut, off: { ...UND.off }, offRoll: UND.offRoll, door: UND.door, deep: { ...UND.deep }, miner: { ...UND.miner }, canary: { ...UND.canary }, writing: UND.t >= UND.whisperUntil } };
   S.busy = false;
 }
-// подпись клавиш и кнопка стука: внизу — «Q — стук»
+// подпись клавиш и кнопка стука: внизу — «Q — стук». На карте вагонетки подписи клавиш нет (в рисунке карты слов нет, §5.3);
+// кнопка стука — та же
 function underUi() {
   const k = $('p3keys'); if (k && GAME) k.textContent = 'WASD — идти · мышь — смотреть · Shift — быстрее · E — осмотреть · F — дело' + (UND ? ' · Q — стук' : '') + (NOTES ? ' · Ё — записка' : '');
-  const b = $('p3bKnock'); if (b) b.hidden = !UND;
+  if (k) k.hidden = !!cart;
+  const b = $('p3bKnock'); if (b) b.hidden = !UND && !cart;
+}
+// ── ВАГОНЕТКА: езда по карте (план weave/UNDERGROUND_CART_2026-12-19.md, этап 0; cart.js — сеть и ход, cartmap.js — рисунок).
+// Под ?cart=1 мир не собирается: сразу карта, весь диск, вагонетка на круге в подвале «Вавилона», выбрано западное устье ──
+// рисунки мест открытых станций — тем же листом, что вещи в объёме (atlas.js), на дневной час: ламп по часу на карте нет (§5.2)
+function cartSprites(net, open) {
+  const out = {};
+  for (const S of net.stations) {
+    if (!open.has(S.id)) continue;
+    const l = W.locations.find(q => q.id === S.id); if (!l) continue;
+    const g = footOf(l), T = W.thingsIn(g.x - 1, g.y - 1, g.x + 1, g.y + 1).find(q => q.kind === 'место' && q.id === S.id); if (!T) continue;
+    const at = atPhase(PHASES[2][0], () => buildAtlas([T], W.setCtx, 1024)), c = at.cards[0]; if (!c) continue;
+    const D = at.datas[c.page], data = new Uint8Array(c.w * c.h * 4);
+    for (let y = 0; y < c.h; y++) data.set(D.subarray(((c.v0 + y) * at.size + c.u0) * 4, ((c.v0 + y) * at.size + c.u0 + c.w) * 4), y * c.w * 4);
+    out[S.id] = { w: c.w, h: c.h, data };
+  }
+  return out;
+}
+async function loadCart() {
+  S.busy = true; S.scene = 'cart';
+  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = []; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook(); tulip = null;
+  HST.at = null; HST.heart = null; HST.fill = null; HST.lamps = []; HST.inside = false;
+  archVols = 0; cardsAll = null; cardsVol = null; potFakes = []; potReveal.clear(); trees = [0, 0, 0]; sheet = null;
+  $('p3name').hidden = true; $('p3bLook').hidden = true; $('p3bUse').hidden = true;
+  say('карта');
+  await nextFrame();
+  const net = makeNet(W.locations), open = openSet(net, CART_Q);
+  const roads = W.arteryLines.filter(l => /^road:(south|north|east|west|plain)$/.test(l.id)).map(l => l.pts);
+  const geo = { net, open, ring: W.D.ringAt, roads, sprites: cartSprites(net, open) };
+  const map = makeCartMap(geo, R.w, R.h);
+  // лицо мира на всех видах считается сейчас, на сборке: в пути ничего не грузится (§7)
+  for (const key of ['disc', ...net.mouths]) { map.prepare(key); await nextFrame(); }
+  const st = cartState(net, { tube: 'W' });
+  { const m = /^([WNPES]):(\d+(?:\.\d+)?)$/.exec(Q.get('cartAt') || ''); if (m) placeCart(net, st, m[1], +m[2], qn('cartDir', 1) < 0 ? -1 : 1, qn('cartV', 0)); }
+  cart = { net, open, geo, map, st, t: qn('cartT', 0), knocks: [], answerAt: 0, hold: qn('cartHold', 0) > 0, heard: false, sound: false };
+  { const kk = qn('cartKnock', -1); if (kk >= 0) cart.knocks.push(cart.t - kk); }
+  S.x = net.hub.x; S.y = net.hub.y; S.vx = 0; S.vz = 0; S.seated = false; S.lying = null; S.wake = null;
+  if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
+  $('p3load').hidden = true;
+  underUi();
+  window.__p3 = { S, cards: 0, failed: [], things: 0, archVols: 0, atlasSize: 0, tris: 0, ready: false, blockers, targets, center: [CX, CY], figs: 0, trees, scene: S.scene, who: null, house: HST,
+    life: () => [], w: () => null, zone: () => ({ ring: curZone.ring, side: curZone.side }), seam: () => null,
+    cart: () => cart && cartInfo() };
+  S.busy = false;
+}
+// что с вагонеткой — для проверок и снимков (__p3.cart); на экране этого нет
+function cartInfo() {
+  const st = cart.st, M = cart.map, S0 = stationUnder(cart.net, st);
+  return { at: st.at, tube: st.tube, s: Math.round(st.s), dir: st.dir, v: Math.round(st.v * 10) / 10, ph: Math.round(st.ph * 100) / 100, strokes: st.strokes, mouth: cart.net.mouths[st.mouth], turn: st.turnTo, latch: st.latch,
+    view: M.view, k: M.V ? Math.round(M.V.k * 1e5) / 1e5 : 0, station: S0 ? S0.id : null, open: [...cart.open], ring: ringUnder(cart.net, st), t: Math.round(cart.t * 10) / 10,
+    px: M.cart, ember: M.ember, frame: [M.w, M.h], ms: { frame: Math.round(M.ms.frame * 100) / 100, layout: Math.round(M.ms.layout * 10) / 10, face: Math.round((M.ms.face || 0) * 10) / 10, print: Math.round((cart.printMs || 0) * 100) / 100 } };
+}
+// стороны ввода — те же клавиши, что у ходьбы (по месту клавиши: русская раскладка тоже), и прежний стик телефона
+function cartKeys() {
+  let fwd = keys.has('KeyW') || keys.has('ArrowUp') || cart.hold, back = keys.has('KeyS') || keys.has('ArrowDown'), left = keys.has('KeyA') || keys.has('ArrowLeft'), right = keys.has('KeyD') || keys.has('ArrowRight');
+  if (stick.on) {
+    const l = Math.hypot(stick.dx, stick.dy), g = l < 0.12 ? 0 : Math.pow((l - 0.12) / 0.88, 1.5) / l, f = -stick.dy * g, s = stick.dx * g;   // мёртвая зона и кривая — прежние
+    fwd = fwd || f > 0.35; back = back || f < -0.35; right = right || s > 0.5; left = left || s < -0.5;
+  }
+  return { fwd, back, left, right };
+}
+// шаг езды: ход и круг (cart.js), звук; смены зоны, счёта юга и хода ногами на карте нет
+function cartTick(dt) {
+  const st = cart.st;
+  if (!cart.heard && (keys.size || stick.on)) cart.heard = true;              // звук — с первого дела странника (контекст звука встаёт по жесту)
+  cartStep(cart.net, st, dt, cartKeys());
+  cart.t += dt;
+  if (cart.heard) {
+    if (!cart.sound) { cart.sound = true; USND.roomOn(true, 'line'); }         // гул трубы
+    for (const e of st.ev) {
+      if (e.k === 'stroke') USND.leverCreak(0.8);                               // рычаг: скрип на размахе
+      else if (e.k === 'peak') USND.leverClank(0.8);                            // лязг на переломе
+      else if (e.k === 'joint') USND.clack(e.v / CART.VMAX);                    // стык колеи
+      else if (e.k === 'bump') USND.thud(Math.min(1, 0.35 + e.v / CART.VMAX));  // упор: брус поперёк, глухой удар
+      else if (e.k === 'latch') USND.thud(0.3 + 0.4 * Math.min(1, e.v / CART.VMAX));   // защёлка круга ловит — мягкий удар
+      else if (e.k === 'click') USND.switchClick(0.8, 0);                       // храповик: чугун переходит
+      else if (e.k === 'reverse') USND.leverClank(0.5);                         // развернулся на стоянке
+    }
+    USND.roll(st.v / CART.VMAX);
+    USND.brake(st.braking ? 1 - st.v / CART.VMAX : 0);                          // визг колодки растёт к концу
+  }
+  if (cart.answerAt && cart.t >= cart.answerAt) { cart.answerAt = 0; USND.answer(); }
+}
+// стук на карте: волна поднятого тона, хвост трубы; изредка стучат в ответ — но не у закрытой станции (§4.3)
+function cartKnock() {
+  cart.knocks.push(cart.t); if (cart.knocks.length > 6) cart.knocks.shift();
+  cart.heard = true; USND.knock(1); USND.tubeTail(1.2);
+  const S0 = stationUnder(cart.net, cart.st);
+  if (!cart.answerAt && !(S0 && !cart.open.has(S0.id)) && Math.random() < 0.18) cart.answerAt = cart.t + 2 + Math.random() * 1.5;
+}
+// кадр карты: вид по месту вагонетки (перестановкой), буфер кодов, оттиск. Кадр F (§7): ночи изнанки нет (dark null), дымки, тумана,
+// звёзд, луны, огня горизонта и контура нет; носитель — гравюра по всей карте (RING_MEDIUM[0]); пластина — по кольцу под вагонеткой
+function cartFrame() {
+  if (cart.map.w !== R.w || cart.map.h !== R.h) cart.map = makeCartMap(cart.geo, R.w, R.h);   // кадр сменил величину — карта заново
+  const M = cart.map, st = cart.st, tk = TK !== null ? TK : S.t * 60, t0 = performance.now();
+  M.layout(viewOf(cart.net, st));
+  M.draw(st, { t: cart.t, knocks: cart.knocks, now: cart.t });
+  const ru = ringUnder(cart.net, st), pl = ru.t > 0 ? plateMix(plateOf(ru.a, plateK()), plateOf(ru.b, plateK()), ru.t) : plateOf(ru.a, plateK());
+  setMed(mediumOf(0), mediumOf(0), PAT0, PAT0);
+  const tanY = Math.tan(FOV_Y / 2), F = {
+    eye: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, 1], tanX: tanY * R.w / R.h, tanY, near: NEAR, far: FAR,
+    sunDir: [0, 1, 0], amb: 0.3, sun: 0, night: true, noiseTex, mode: [1, 0, 2][S.mode], edges: false, hatch: S.hatch,
+    haze: 0, fogD: 1e9, fogLum: 0, fireZ: 1e9, stars: 0, disc: 2, moonPhase: 0, moonInk: 0.4, moonCut: 0, idZ: 900,
+    wake: [lid.v, 1, 1, 1], plate: pl, mis: misregAt(pl, tk), scr: CALM ? null : scratchUniforms(pl, tk / 60, R.w, R.h, plateK()), dry: 0, tick: tk, glitch: 0, seam: null,
+    med: medBuf, medLine: 1, medP: patBuf, dark: null, frost: 0,
+  };
+  R.cartMap(F, M.buf); lastF = F;
+  cart.printMs = performance.now() - t0;
 }
 // спуск: кадр поворачивается изнанкой — и за ней уже подземелье (тот же шов, что между зонами; эфира нет — под землёй тишина)
 function goUnder(key, from = null) {
@@ -1040,6 +1157,7 @@ function greet() {
 function dropFocus() { S.focus = null; for (const id of ['p3name', 'p3hint', 'p3bLook', 'p3bUse']) { const el = $(id); if (el) el.hidden = true; } }
 // стук — эхолот; иногда из темноты стучат в ответ
 function knock() {
+  if (cart) { cartKnock(); return; }                                                  // на карте — волна по карте и хвост трубы
   if (!UND || UND.ride) return;
   const tail = UND.P.echo ? UND.P.echo(UND.P.area(S.x - CX, (S.y - CY) * ZS)) : 1;
   if (tail <= 0) { USND.knock(0); return; }                                          // мох ест звук: ни хвоста, ни волны, ни ответа (канон)
@@ -1529,6 +1647,7 @@ function step(dt) {
   if (CLOCK) { const ph0 = S.phase; S.phase = clockStep(S.phase, dt, W.DAY_LEN); if (S.phase < ph0 - 0.5) { TALK.talkNextDay(); DEEDS.nextDay(); } }
   residentsStep(dt);
   planeTick();   // сутки идут сами (перевалили — следующие сутки в шапке протокола): за заглавной и пока мир дособирается шага нет — час стоит
+  if (cart) { cartTick(dt); return; }                     // карта вагонетки (?cart=1): своя езда — без смены зоны, счёта юга и хода ногами
   // смена зоны (кольцо или сторона) — шов: кадр распускается, за изнанкой мир дособирается; ушёл далеко — тихая досборка
   if (GAME && !S.wake && !HST.inside && !seam && !UND) {
     const z = zoneOf(S.x, S.y);
@@ -1852,9 +1971,9 @@ const ACT = {
     else if (u === 'palm') palmStart();
   },
   knock() { knock(); },
-  scene() { if (S.busy) return; loadScene(SCENE_KEYS[(SCENE_KEYS.indexOf(S.scene) + 1) % SCENE_KEYS.length]).catch(fail); },
-  who() { if (S.busy || !WHO.length) return; const i = String(S.scene).startsWith('who:') ? WHO.indexOf(String(S.scene).slice(4)) : -1; loadScene('who:' + WHO[(i + 1) % WHO.length]).catch(fail); },
-  tour() { if (S.busy || !TOUR.length) return; const i = String(S.scene).startsWith('at:') ? TOUR.indexOf(String(S.scene).slice(3)) : -1; loadScene('at:' + TOUR[(i + 1) % TOUR.length]).catch(fail); },
+  scene() { if (S.busy || cart) return; loadScene(SCENE_KEYS[(SCENE_KEYS.indexOf(S.scene) + 1) % SCENE_KEYS.length]).catch(fail); },
+  who() { if (S.busy || cart || !WHO.length) return; const i = String(S.scene).startsWith('who:') ? WHO.indexOf(String(S.scene).slice(4)) : -1; loadScene('who:' + WHO[(i + 1) % WHO.length]).catch(fail); },
+  tour() { if (S.busy || cart || !TOUR.length) return; const i = String(S.scene).startsWith('at:') ? TOUR.indexOf(String(S.scene).slice(3)) : -1; loadScene('at:' + TOUR[(i + 1) % TOUR.length]).catch(fail); },
   fine() { S.fine = !S.fine; resize(); caption(); },
   gale() { S.gale = (S.gale + 1) % GALES.length; caption(); },
 };
@@ -1866,6 +1985,7 @@ function bindInput(canvas) {
     if (e.repeat && /^(KeyE|KeyF|KeyQ|Enter)$/.test(e.code)) return;   // зажатая клавиша не листает разговор и не делает дело дважды (как у прежней игры)
     if (GAME && DEV && e.code === 'Digit0') { $('p3').classList.toggle('dbg'); return; }
     if (!dbgOn() && /^Digit[1-9]$/.test(e.code)) return;      // цифры — дела пробы: в игре молчат, пока её кнопки убраны
+    if (cart && /^Digit[34678]$/.test(e.code)) return;       // на карте вагонетки мест и сцен пробы нет: без входов и выходов
     if (e.code === 'Digit1') ACT.phase(); else if (e.code === 'Digit2') ACT.mode(); else if (e.code === 'Digit3') ACT.vol(); else if (e.code === 'Digit4') ACT.scene(); else if (e.code === 'Digit5') ACT.fine(); else if (e.code === 'Digit6') ACT.who(); else if (e.code === 'Digit8') ACT.tour(); else if (e.code === 'Digit7') ACT.gale();
     else if (e.code === 'KeyE' || e.code === 'Enter') ACT.look(); else if (e.code === 'KeyF') ACT.use(); else if (e.code === 'KeyQ') ACT.knock(); else if (e.code === 'Escape') closeLook();
     wakeSkip();
@@ -1887,6 +2007,7 @@ function bindInput(canvas) {
       return;
     }
     mouseDown = true;
+    if (cart) return;                                      // на карте мышь не нужна: курсор виден
     try { const p = canvas.requestPointerLock && canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {}
   });
   window.addEventListener('pointerup', e => {
@@ -1921,6 +2042,7 @@ let dreamShown = false;
 setDreamPalette({ MP: [138, 141, 143] });               // в объёме зелёного нет: бледный мох сна — пеплом
 function draw() {
   if (S.busy) return;                                     // мир собирается (сцена сброшена): кадр не трогаем — по нему печатается изнанка
+  if (cart) { cartFrame(); return; }                      // карта вагонетки: буфер кодов в кадр сцены, тот же оттиск
   const sky = UND ? DARK_SKY : skyLight();                // внизу мира сверху нет: ни неба, ни луны, ни погоды
   const cp = Math.cos(S.pitch), sp = Math.sin(S.pitch), sn = Math.sin(S.yaw), cs = Math.cos(S.yaw);
   const fwd = [-sn * cp, sp, cs * cp]; let right = [-cs, 0, -sn], up = V3.cross(right, fwd);
@@ -2117,7 +2239,7 @@ function moveTo(to, quiet, keep = false) {
   let key = null;
   if (typeof to === 'string') { const k = 'at:' + to; if (W.locations.some(l => (l.id === to || l.streetKey === to) && Number.isFinite(l.x)) && sceneOf(k)) key = k; }
   else if (to && Number.isFinite(to.x) && Number.isFinite(to.y)) key = 'xy:' + Math.round(to.x * 10) / 10 + ',' + Math.round(to.y * 10) / 10;
-  if (!key || S.busy) return false;
+  if (!key || S.busy || cart) return false;                // карта вагонетки этапа 0 — без выходов
   if (!keep) { keys.clear(); stick.on = false; showStick(false); lookPend.x = 0; lookPend.y = 0; }
   if (to && Number.isFinite(to.phase)) S.phase = ((to.phase % 1) + 1) % 1;   // лист обновился под рукой — час тот же, что был
   loadScene(key, false).then(() => { S.held = false; S.wakeDue = false; if (quiet) { S.seated = false; S.wake = null; } }, fail);
@@ -2161,7 +2283,7 @@ const HOOKS = {
   pos: () => ({ x: S.x, y: S.y }),
   zone: () => ({ ring: curZone.ring, side: curZone.side }),   // где собран мир — по нему встаёт трек кольца
   seaming: () => !!seam,                                  // идёт шов: эфир места не меняют, трек — по прибытии
-  under: () => !!UND,                                     // внизу эфира нет: новых треков не начинают (канон)
+  under: () => !!UND || !!cart,                           // внизу эфира нет: новых треков не начинают (канон); на карте вагонетки — тоже
   phase: () => S.phase,                                   // час мира — записке и возвращению на то же место
   jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,
   // правка принята — бумага перерисовывается тем же: реплика разговора — репликой; лицо вещи — новыми словами, без нового счёта осмотра

@@ -73,6 +73,8 @@ const TUL = await import('../proto3d/tulip.js');              // чёрный т
 const PL = await import('../proto3d/plate.js');               // пластина по кольцам и перо по суткам (смета п.1 записки о рисовке эпох)
 const GPEN = await import('../src/render/pen.js');            // перо плоской игры: нажим и сухость по фазе
 const SHT = await import('../proto3d/sheet.js');              // лист рисунков по часу: лампы горят в свой час
+const CRT = await import('../proto3d/cart.js');               // вагонетка: сеть, ход, круг, станции (план подземки, этап 0)
+const CMAP = await import('../proto3d/cartmap.js');           // карта вагонетки: рисунок в буфер кодов
 const PLOT_LAYER_SIGNS = () => { const P = PLOT_MOD; return P.PLOT_SIGNS || P.PLOT_LAYER || P.default || []; };
 const PLOT_MOD = await import('../src/content/plot_layer.js');   // таблички слоя: фасад тумбы
 const PROTO = await import('../src/ui/protocol.js');          // выбор набора реплик, общий у двух игр
@@ -1771,7 +1773,7 @@ test('изнанка в листе: спуск — дело у заклеенн�
   ok(/else if \(e\.code === 'KeyQ'\) ACT\.knock\(\);/.test(mn) && /\['p3bKnock', ACT\.knock\]/.test(mn), 'стука нет на клавише или кнопке');
   ok(/if \(GAME && !S\.wake && !HST\.inside && !seam && !UND\)/.test(mn), 'внизу мир ищет смену зоны');
   ok(/lid = \{ v: lid\.v, to: 1, sp: 1 \/ 1\.6, say: U5_TEXT\.back, go: 'at:town_well' \};/.test(mn) && /pocket\.ticket = false; savePocket\(\);/.test(mn), 'поезд не везёт к колодцу или билет не гасится');
-  ok(/const home = h\.inHouse\(\), under = h\.under\(\);/.test(sh) && /if \(A\.setQuiet\) A\.setQuiet\(home \|\| under\);/.test(sh) && /under: \(\) => !!UND,/.test(mn), 'внизу эфир начинает новые треки');
+  ok(/const home = h\.inHouse\(\), under = h\.under\(\);/.test(sh) && /if \(A\.setQuiet\) A\.setQuiet\(home \|\| under\);/.test(sh) && /under: \(\) => !!UND \|\| !!cart,/.test(mn), 'внизу (и на карте вагонетки) эфир начинает новые треки');
   ok(/<div id="p3whisper" hidden aria-hidden="true"><\/div>/.test(pg) && /<button id="p3bKnock" type="button" hidden title="Клавиша Q">стук<\/button>/.test(pg), 'на листе нет шёпота или кнопки стука');
 });
 
@@ -1861,7 +1863,7 @@ test('холод в листе: «❄ морозилка» у подсобки �
   ok(/frost: UND \? UND\.frostScreen : 0/.test(mn), 'кадр не знает инея');
   ok(/#p3whisper\.frost \{[^}]*text-shadow: 0 0 1px/.test(pg), 'строка инея без тушевой каймы');
   // имена ввоза и верхнего уровня не повторяются: сборка tsc дубль не ловит и молча берёт чужое (так пропадал пар)
-  for (const f of ['main.js', 'under.js', 'under7.js', 'under2.js', 'under4.js', 'under6.js', 'under1.js', 'seam.js', 'plate.js', 'shell.js', 'render.js', 'undersound.js']) {
+  for (const f of ['main.js', 'under.js', 'under7.js', 'under2.js', 'under4.js', 'under6.js', 'under1.js', 'seam.js', 'plate.js', 'shell.js', 'render.js', 'undersound.js', 'cart.js', 'cartmap.js']) {
     const src = read('../proto3d/' + f), names = [];
     for (const mm of src.matchAll(/^import\s+\{([^}]+)\}\s+from/gm)) for (const part of mm[1].split(',')) { const nm = part.trim().split(/\s+as\s+/).pop().trim(); if (nm) names.push(nm); }
     for (const mm of src.matchAll(/^import\s+\*\s+as\s+(\w+)/gm)) names.push(mm[1]);
@@ -2102,7 +2104,7 @@ test('дно в листе: подвал завода — «↓ в подвал�
   ok(/if \(UND\.P\.floor\(S\.x \+ \(x - S\.x\) \* f - CX, \(S\.y \+ \(y - S\.y\) \* f - CY\) \* ZS\) === null\) return false;/.test(mn), 'длинный шаг (низкая частота кадров) перепрыгивает закрытую гермодверь');
   ok(/for \(let d = 2; d <= 12; d \+= 2\) if \(UND\.P\.floor\(eye\[0\] \+ hx \* d, eye\[2\] \+ hz \* d\) === null\) \{ reach = Math\.max\(0\.5, d - 3\); break; \}/.test(mn), 'уголёк светит сквозь стену — у стены она чёрная');
   ok(/near: UND \? 0\.5 : NEAR, far: UND \? 8000 : FAR/.test(mn) && /doorOpen: U4_STATE\.open/.test(mn) && !/, open: U4_STATE\.open/.test(mn), 'под землёй у стены глаз заглядывает за неё, или в отчёте два ключа open');
-  ok(!/paperNext/.test(mn) && (mn.match(/papers\.length = 0; closeLook\(\);/g) || []).length === 4, 'на смене места очередь бумажек не сгорает (всплывёт наверху)');
+  ok(!/paperNext/.test(mn) && (mn.match(/papers\.length = 0; closeLook\(\);/g) || []).length === 5, 'на смене места очередь бумажек не сгорает (всплывёт наверху)');   // пятое — карта вагонетки (loadCart)
   ok(/else if \(ev === 'say'\) \{ USND\.speakerVoice\(\); paperAfter\(/.test(mn) && /UND\.greeted = true; paperAfter\(/.test(mn) && /paperAfter\(\{ name: '', look: U5_TEXT\.pass \}\)/.test(mn), 'событие перебивает читаемую бумагу (отбой съедал второй абзац журнала)');
   ok(/if \(pocket\.signed\) buildSignature\(cacheMesh\);/.test(mn), 'подписи в журнале не видно');
   ok(/cyc = Math\.floor\(\(tk \* 0\.11 - Math\.PI \* 1\.5\) \/ \(Math\.PI \* 2\)\)/.test(mn) && /swing = st === 'work' \? Math\.sin\(tk \* 0\.11\)/.test(read('../proto3d/under4.js')), 'удар кайла не по взмаху');
@@ -3519,7 +3521,7 @@ test('вещь кольца без слов: чёрный тюльпан на п
     && W.locations.filter(l => l.name === 'панельная девятиэтажка').length >= 1, 'дом тюльпана не закреплён');
   ok(/if \(!tulip \|\| UND\) \{ if \(planeSt\.at != null\) planeSt = \{ \.\.\.planeSt, at: null \}; return; \}/.test(mn), 'срок пролёта переживает уход от дома');
   ok(/planeTick\(\);/.test(mn) && /USND\.planeOver\(1, PLANE\.LEN, PLANE\.PEAK\)/.test(mn) && /DEEDS\.notePlane\(planeSt\.day\)/.test(mn) && /export function planeOver\(/.test(us), 'самолёт не проведён');
-  ok((mn.match(/closeLook\(\); tulip = null;/g) || []).length === 2, 'тюльпан переживает смену сцены');
+  ok((mn.match(/closeLook\(\); tulip = null;/g) || []).length === 3, 'тюльпан переживает смену сцены');   // третье — карта вагонетки (loadCart)
   ok(/const p = pt\(c\.wx0 \+ sx \/ n, T\.gy - \(c\.wy0 \+ sy \/ n\), lz\);/.test(mn)
     && /const lz = tulip && tulip\.card === c && wd \? wd\.back \* t\.k \+ 0\.3 : \(wd \? Math\.max\(wd\.wall, fz \?\? -1e9\) \* t\.k : 0\) \+ 2;/.test(mn),
     'свет тёплого окна висит перед стеной, уходит в рельеф или горит поверх тюльпана');
@@ -4416,6 +4418,273 @@ test('лист по часу: проводка — лист печатается
   eq([...SHT.LIVE_LAMPS].every(n => W.locations.some(l => l.archDraw && l.name === n)), true, 'лампы живого слоя называют постройку, которой нет');
   // лампы живого слоя гаснут теми же путями, что лампы тела: при сборке днём и точкой издалека
   ok(/for \(const c of sheetCards\) if \(hasLamps\(c\)\) sheetPut\(/.test(mn) && /!\(L\.card && hasLamps\(L\.card\) && !lampLit\(hour\)\)/.test(mn) && !/sheet\.mask/.test(mn), 'лампы живого слоя днём не гаснут при сборке или горят точкой издалека');
+});
+
+
+// ── ВАГОНЕТКА, этап 0 (план weave/UNDERGROUND_CART_2026-12-19.md §9; слово автора 21.12: «вагонетка!»): сеть, ход, круг, станции —
+// чистые части (proto3d/cart.js); рисунок карты — по буферу кодов в node (proto3d/cartmap.js); проводка — по тексту листа ──
+const CART_NET = CRT.makeNet(W.locations);
+// езда по трубе «как в модели плана»: держать «вперёд» (manner hold) или качать до 0,92 предела и отпускать до 0,6 (pulse); тормоз —
+// когда до цели осталось не больше пути торможения (v²/2B + 1). Отдаёт секунды и вагонетку
+function cartRide(tube, s0, s1, manner = 'hold', dt = 1 / 120) {
+  const net = CART_NET, st = CRT.placeCart(net, CRT.cartState(net), tube, Math.max(1e-6, s0), s1 > s0 ? 1 : -1, 0);
+  let t = 0, pump = true;
+  while (t < 300) {
+    const rest = Math.abs(s1 - st.s), brake = rest <= st.v * st.v / (2 * CRT.CART.B) + 1;
+    if (manner === 'pulse') { if (pump && st.v >= 0.92 * CRT.CART.VMAX) pump = false; else if (!pump && st.v <= 0.6 * CRT.CART.VMAX) pump = true; }
+    CRT.cartStep(net, st, dt, brake ? { back: true } : { fwd: pump }); t += dt;
+    if ((brake && st.v <= 0.5) || st.at === 'hub') break;
+  }
+  return { t, st };
+}
+
+test('вагонетка: сеть — прямая звезда из подвала «Вавилона»: пять прямых труб, крипта и собор у западной, кромки колец — из диска игры', () => {
+  const net = CART_NET, src = read('../proto3d/cart.js');
+  eq([net.hub.id, net.hub.x, net.hub.y], ['pizzeria', 14142, 12402], 'узел — не подвал «Вавилона»:');
+  eq(net.mouths, ['W', 'N', 'P', 'E', 'S'], 'устья круга по часовой:');
+  // таблица плана §4.1: длина и пеленг; конечная — в своём кольце
+  const PLAN = { N: [9381, -89.1, 7, 'ar_112'], P: [9225, -38.6, 7, 'factory_cellar'], E: [9381, -6.2, 9, 'ar_156'], S: [8661, 97.3, 8, 'ar_123'], W: [11378, -168.3, 7, 'ar_114'] };
+  for (const [k, [L, b, ring, end]] of Object.entries(PLAN)) {
+    const T = net.tubes[k];
+    near(T.L, L, 1.5, k + ': длина'); near(T.bearing, b, 0.15, k + ': пеленг');
+    eq([T.a.x, T.a.y], [net.hub.x, net.hub.y], k + ': труба не из узла');
+    eq(DISC.ringAt(T.b.x, T.b.y), ring, k + ': конечная не в своём кольце');
+    eq(T.stations[T.stations.length - 1].id, end, k + ': конечная');
+    // прямая: каждая станция трубы — на самой трубе (крипта и собор — проекцией)
+    for (const S of T.stations) near(Math.hypot(S.x - (T.a.x + T.ux * S.s), S.y - (T.a.y + T.uy * S.s)), 0, 1e-6, k + ': станция не на трубе');
+  }
+  const Wt = net.tubes.W, crypt = Wt.stations.find(q => q.key === 'crypt'), cat = Wt.stations.find(q => q.key === 'cathedral');
+  ok(crypt.off <= 100, 'крипта дальше 100 ед. от западной трубы: ' + crypt.off.toFixed(0));
+  ok(cat.off <= 60, 'чёрный собор дальше 60 ед. от западной трубы: ' + cat.off.toFixed(0));
+  near(crypt.s, 3261, 2, 'крипта по трубе:'); near(cat.s, 7487, 2, 'собор по трубе:');
+  eq([cat.id, cat.cut, net.tubes.P.stations[0].cut], ['ar_46', 'limestone', 'concrete'], 'срезы: U2 у собора — известняк, U4 — бетон:');
+  // кромки колец вдоль труб — из геометрии диска; с таблицей плана §4.1 сходятся до шага счёта
+  const EDGES = { N: [1598, 3087, 4356, 5854, 6854, 7783, 8752], P: [530, 2149, 3938, 5457, 6436, 7296, 8515], E: [420, 1798, 3187, 4575, 5574, 6493, 7572, 8392, 9121],
+    S: [460, 1758, 3137, 4745, 5644, 6793, 7712, 8581], W: [3410, 4649, 6249, 7799, 8689, 9579, 10559] };
+  for (const [k, E] of Object.entries(EDGES)) {
+    const R = net.tubes[k].rings;
+    eq(R.map(r => r[0]), [0, ...E.map((_, i) => i + 1)], k + ': кольца вдоль трубы:');
+    E.forEach((e, i) => near(R[i + 1][1], e, 12, k + ': кромка кольца ' + (i + 1) + ':'));
+    for (const [r, s0] of R) { const T = net.tubes[k], t = Math.min(1, (s0 + 6) / T.L); eq(DISC.ringAt(T.a.x + (T.b.x - T.a.x) * t, T.a.y + (T.b.y - T.a.y) * t), r, k + ': кромка не по диску у ' + s0); }
+  }
+  ok(/^import \{ ringAt \} from '\.\.\/src\/world\/disc\.js';$/m.test(src) && !/\b(3087|4356|5854|1798|8581|10559)\b/.test(src), 'кромки колец — таблицей, а не из диска');
+  ok(!/document|window|getContext|WebGL/.test(src), 'cart.js — не чистый модуль');
+});
+
+test('вагонетка: ход руками — держишь ≈364 ед/с, частые нажатия не быстрее, отпустил — через 10 с ≈195, тормоз 160 ед/с², упор, разворот на стоянке', () => {
+  const C0 = CRT.CART;
+  eq([C0.T, C0.WORK, C0.DV, C0.VMAX, C0.TAU, C0.B], [1, 0.35, 70, 380, 16, 160], 'числа рычага не те, что в плане (§5.4):');
+  near(CRT.steadyV(), 364, 364 * 0.02, 'держишь «вперёд» — ход:');
+  const net = CART_NET;
+  // держишь: вершина хода за размах; жмёшь часто (2–12 раз в секунду, вполовину такта) — не быстрее и размахов не больше
+  const run = (keyAt, sec = 25) => { const st = CRT.placeCart(net, CRT.cartState(net), 'W', 1, 1, 0); let top = 0; for (let t = 0; t < sec; t += 1 / 120) { CRT.cartStep(net, st, 1 / 120, { fwd: keyAt(t) }); if (t > sec - 3) top = Math.max(top, st.v); } return { top, strokes: st.strokes, st }; };
+  const hold = run(() => true);
+  near(hold.top, 364, 364 * 0.02, 'держишь — вершина хода:');
+  for (const hz of [2, 3, 5, 8, 12]) {
+    const r = run(t => (t * hz) % 1 < 0.5);
+    ok(r.top <= hold.top + 0.5 && r.strokes <= hold.strokes, `жмёшь ${hz} раз в секунду — быстрее, чем держишь: ${r.top.toFixed(1)} против ${hold.top.toFixed(1)}, размахов ${r.strokes} против ${hold.strokes}`);
+  }
+  // отпустил на вершине — через 10 с наката ≈195 (план §5.4), а не дрейф до бесконечности: накат кончается остановкой
+  { const st = hold.st; let n = 0; while (!(st.ph >= C0.WORK && st.ph < C0.WORK + 0.01) && n++ < 400) CRT.cartStep(net, st, 0.005, { fwd: true });
+    for (let i = 0; i < 1000; i++) CRT.cartStep(net, st, 0.01, {});
+    near(st.v, 195, 195 * 0.05, 'через 10 с наката:'); }
+  // тормоз: с полного хода до нуля ≈2,3 с, замедление — 160 ед/с²
+  { const st = CRT.placeCart(net, CRT.cartState(net), 'N', 100, 1, 364); let t = 0, v0 = st.v; CRT.cartStep(net, st, 0.1, { back: true }); near((v0 - st.v) / 0.1, 160, 1, 'замедление тормоза:'); t = 0.1;
+    while (st.v > 0 && t < 5) { CRT.cartStep(net, st, 1 / 120, { back: true }); t += 1 / 120; } near(t, 2.3, 0.08, 'с полного хода до нуля, с:'); eq(st.dir, 1, 'тормоз развернул на ходу'); }
+  // упор: брус поперёк — удар, ход ноль, дальше конца не уехать; держишь «вперёд» — удар не повторяется
+  { const st = CRT.placeCart(net, CRT.cartState(net), 'S', net.tubes.S.L - 300, 1, 330), ev = [];
+    for (let i = 0; i < 240; i++) { CRT.cartStep(net, st, 1 / 60, { fwd: true }); ev.push(...st.ev.filter(e => e.k === 'bump')); }
+    eq(ev.length, 1, 'удар об упор не один:'); ok(ev[0].v > 250, 'удар без хода: ' + ev[0].v); eq(st.s, net.tubes.S.L, 'вагонетка проехала упор:'); ok(st.v < 2, 'у упора не стоит: ' + st.v);
+    // разворот на стоянке: «назад» держать ≈0,6 с; раньше — нет
+    let t = 0; while (st.dir === 1 && t < 2) { CRT.cartStep(net, st, 1 / 120, { back: true }); t += 1 / 120; }
+    ok(st.dir === -1 && t >= 0.58 && t <= 0.65, 'разворот на стоянке не за 0,6 с: ' + t.toFixed(3));
+    for (let i = 0; i < 120; i++) CRT.cartStep(net, st, 1 / 60, { back: true });
+    eq(st.dir, -1, 'держишь «назад» дальше — вагонетку развернуло ещё раз:');
+    for (let i = 0; i < 120; i++) CRT.cartStep(net, st, 1 / 60, { fwd: true });
+    ok(st.s < net.tubes.S.L - 50 && st.v > 50, 'после разворота не едет к узлу'); }
+  // без рук не едет: стоит — стоит; накат кончается остановкой, а не дрейфом
+  { const st = CRT.placeCart(net, CRT.cartState(net), 'E', 2000, 1, 0); for (let i = 0; i < 600; i++) CRT.cartStep(net, st, 1 / 60, {}); eq([st.s, st.v], [2000, 0], 'без рук сдвинулась:');
+    CRT.placeCart(net, st, 'E', 10, 1, 364); for (let i = 0; i < 6000 && st.v > 0; i++) CRT.cartStep(net, st, 1 / 60, {}); eq(st.v, 0, 'накат не кончается'); }
+});
+
+test('вагонетка: поворотный круг — защёлка 0,5 с, A/D — на одно устье за 0,8 с с храповиком, W — выехать в выбранное устье; частить бесполезно', () => {
+  const net = CART_NET, C0 = CRT.CART;
+  eq([C0.LATCH, C0.TURN, C0.REVERSE], [0.5, 0.8, 0.6], 'защёлка, поворот, разворот:');
+  // подъехал к узлу — защёлка ловит: стоишь на круге, устье — то, откуда приехал
+  const st = CRT.placeCart(net, CRT.cartState(net), 'W', 400, -1, 300), ev = [];
+  for (let i = 0; i < 120 && st.at !== 'hub'; i++) { CRT.cartStep(net, st, 1 / 60, { fwd: true }); ev.push(...st.ev); }
+  ok(st.at === 'hub' && ev.some(e => e.k === 'latch'), 'защёлка не поймала');
+  eq([net.mouths[st.mouth], st.v], ['W', 0], 'на круге:'); near(st.latch, CRT.CART.LATCH, 1 / 60, 'защёлка держит не 0,5 с:');
+  // пока защёлка держит — круг не идёт
+  CRT.cartStep(net, st, 0.3, { right: true }); eq([net.mouths[st.mouth], st.turnTo], ['W', 0], 'круг пошёл под защёлкой:');
+  CRT.cartStep(net, st, 0.25, {});
+  // D — на одно устье за 0,8 с; храповик — когда дошёл
+  const clicks = [];
+  CRT.cartStep(net, st, 0.1, { right: true }); clicks.push(...st.ev.filter(e => e.k === 'click'));
+  CRT.cartStep(net, st, 0.6, {}); eq(net.mouths[st.mouth], 'W', 'круг дошёл раньше 0,8 с:');
+  CRT.cartStep(net, st, 0.15, {}); clicks.push(...st.ev.filter(e => e.k === 'click'));
+  eq([net.mouths[st.mouth], clicks.length], ['N', 1], 'одно устье за 0,8 с и один щелчок:');
+  // частые нажатия не гонят круг: за 2,4 с жмёшь D десять раз в секунду — устьев не больше, чем если держать
+  const turns = keyAt => { const q = CRT.placeCart(net, CRT.cartState(net), 'W', 0); let n = 0; for (let t = 0; t < 2.4; t += 0.01) { CRT.cartStep(net, q, 0.01, { right: keyAt(t) }); n += q.ev.filter(e => e.k === 'click').length; } return n; };
+  const nHold = turns(() => true), nTap = turns(t => (t * 10) % 1 < 0.5);
+  ok(nHold >= 2 && nHold <= 3 && nTap <= nHold, `за 2,4 с: держишь — ${nHold} устья, жмёшь часто — ${nTap}`);
+  // держишь A — круг идёт устье за устьем: от N к W, от W к S — за 1,6 с два устья
+  for (let i = 0; i < 165; i++) CRT.cartStep(net, st, 0.01, { left: true });
+  eq(net.mouths[st.mouth], 'S', 'держал A 1,65 с — круг не прошёл два устья (N→W→S):');
+  CRT.cartStep(net, st, 0.9, {});
+  // от западного устья: к северу и к югу — одно устье, к равнине и к востоку — два (план, turntable.fromW5)
+  const steps = (a, b) => { const n = net.mouths.length, d = Math.abs(net.mouths.indexOf(a) - net.mouths.indexOf(b)); return Math.min(d, n - d); };
+  eq(['N', 'S', 'P', 'E'].map(k => steps('W', k)), [1, 1, 2, 2], 'шаги круга от западного устья:');
+  // W — выехать в выбранное устье
+  const at = net.mouths[st.mouth]; CRT.cartStep(net, st, 0.5, { fwd: true });
+  ok(st.at === 'tube' && st.tube === at && st.s > 0 && st.dir === 1, 'W не выводит в выбранное устье');
+  // приехал на круг с зажатым «вперёд» — защёлка держит, и круг не выпускает обратно, пока «вперёд» не отпустили
+  { const q = CRT.placeCart(net, CRT.cartState(net), 'N', 300, -1, 300);
+    for (let i = 0; i < 240; i++) CRT.cartStep(net, q, 1 / 60, { fwd: true });
+    ok(q.at === 'hub', 'вагонетку с зажатым «вперёд» выбросило с круга обратно в трубу');
+    CRT.cartStep(net, q, 0.1, {}); CRT.cartStep(net, q, 0.3, { fwd: true });
+    ok(q.at === 'tube' && q.tube === 'N', 'отпустил и нажал «вперёд» — не выехал'); }
+});
+
+test('вагонетка: станция под вагонеткой, открытые станции (?cart=1 и ?cart=all), вид карты; перегоны — по таблице плана §5.9 в пределах 5 %', () => {
+  const net = CART_NET, st = CRT.cartState(net);
+  eq(CRT.stationUnder(net, st).id, 'pizzeria', 'на круге — не узел:');
+  const at = (k, s, v = 0) => { CRT.placeCart(net, st, k, s, 1, v); return CRT.stationUnder(net, st); };
+  eq([at('W', 3261), at('W', 3261 + 100), at('W', 3261 - 110), at('W', 3261 + 200)].map(x => x && x.id), ['crypt', 'crypt', 'crypt', null], 'крипта под вагонеткой:');
+  eq([at('W', net.tubes.W.L), at('N', net.tubes.N.L), at('P', 9000), at('W', 7487)].map(x => x && x.id), ['ar_114', 'ar_112', null, 'ar_46'], 'конечные и срез U2:');
+  const o1 = CRT.openSet(net, '1'), oa = CRT.openSet(net, 'all');
+  eq([...o1].sort(), ['crypt', 'pizzeria'], '?cart=1 — открыты только городские:');
+  eq(oa.size, net.stations.length, '?cart=all — открыты не все:');
+  eq([CRT.solidTo(net, 'W', o1), CRT.solidTo(net, 'N', o1), CRT.solidTo(net, 'N', oa)].map(Math.round), [3261, 0, 9381], 'до куда нить сплошная:');
+  // вид: на круге и на стоянке у станции — весь диск; в пути и на стоянке между станциями — труба
+  CRT.placeCart(net, st, 'W', 0); eq(CRT.viewOf(net, st), 'disc', 'на круге:');
+  CRT.placeCart(net, st, 'W', 3261, 1, 0); eq(CRT.viewOf(net, st), 'disc', 'стоит у крипты:');
+  CRT.placeCart(net, st, 'W', 3261, 1, 200); eq(CRT.viewOf(net, st), 'W', 'проезжает крипту:');
+  CRT.placeCart(net, st, 'W', 5000, 1, 0); eq(CRT.viewOf(net, st), 'W', 'стоит в трубе:');
+  CRT.placeCart(net, st, 'S', net.tubes.S.L, 1, 0); eq(CRT.viewOf(net, st), 'disc', 'у конечной:');
+  // кольцо под вагонеткой и переход пластины на кромке
+  CRT.placeCart(net, st, 'E', 9300); eq(CRT.ringUnder(net, st).ring, 9, 'под пагодой не кольцо 9:');
+  CRT.placeCart(net, st, 'E', 8392); const ru = CRT.ringUnder(net, st); ok(ru.a === 7 && ru.b === 8 && ru.t > 0.3 && ru.t < 0.7, 'на кромке колец 7 и 8 пластина не переходит: ' + JSON.stringify(ru));
+  // перегоны (план §5.9): качая — держать «вперёд»; с накатом — качать до 0,92 предела, отпускать до 0,6
+  const W0 = net.tubes.W, cr = W0.stations.find(q => q.key === 'crypt').s;
+  const ROWS = [['крипта ↔ узел', 'W', 0, cr, 12.9, 13.8], ['крипта → «Бездна»', 'W', cr, W0.L, 26.5, 30.4], ['к отелю', 'S', 0, net.tubes.S.L, 28.0, 32.8],
+    ['к срезу U4', 'P', 0, net.tubes.P.L, 29.6, 34.6], ['к мачте', 'N', 0, net.tubes.N.L, 30.0, 35.3], ['к пагоде', 'E', 0, net.tubes.E.L, 30.0, 35.3]];
+  for (const [nm, k, a, b, hold, pulse] of ROWS) {
+    const h = cartRide(k, a, b).t, p = cartRide(k, a, b, 'pulse').t;
+    ok(Math.abs(h - hold) / hold <= 0.05, `${nm}: качая ${h.toFixed(1)} с против ${hold}`);
+    ok(Math.abs(p - pulse) / pulse <= 0.05, `${nm}: с накатом ${p.toFixed(1)} с против ${pulse}`);
+  }
+});
+
+// карта в node: настоящий диск, дороги и сеть; рисунки мест — пробные, со СВЕЧОЙ, LIT и киноварью (их на карте быть не должно)
+const CMAP_SPRITE = (() => { const w = 12, h = 30, d = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, c = y < 6 ? [226, 138, 58] : y < 12 ? [194, 59, 43] : y < 18 ? [217, 207, 184] : y < 24 ? [60, 58, 55] : [13, 11, 10]; d.set([...c, 255], i); } return { w, h, data: d }; })();
+const CMAP_GEO = (open) => ({ net: CART_NET, open, ring: DISC.ringAt, roads: W.arteryLines.filter(l => /^road:(south|north|east|west|plain)$/.test(l.id)).map(l => l.pts), sprites: Object.fromEntries(CART_NET.stations.map(q => [q.id, CMAP_SPRITE])) });
+function cmapCheck(M, st, what) {
+  const b = M.buf, N = M.w * M.h, allowed = new Set([0, 51, 102, 117, 153]), seen = new Set(); let candle = [], lit = [], badB = 0, badA = 0;
+  for (let i = 0; i < N; i++) {
+    const g = b[i * 4 + 1]; seen.add(g);
+    if (b[i * 4 + 2] !== 0) badB++;
+    if (g === 153) { candle.push(i); if (b[i * 4 + 3] !== 0) badA++; } else if (b[i * 4 + 3] !== 255) badA++;
+    if (g === 117) lit.push(i);
+  }
+  ok([...seen].every(g => allowed.has(g)), what + ': краски не из C: ' + [...seen].filter(g => !allowed.has(g)));
+  ok(!seen.has(204) && !seen.has(255), what + ': на карте киноварь');
+  eq([badB, badA], [0, 0], what + ': B не ноль или A не 255 (у тепла — 0):');
+  eq(candle.length, 1, what + ': тёплых точек не одна:');
+  eq([candle[0] % M.w, Math.floor(candle[0] / M.w)], M.ember, what + ': тепло — не уголёк:');
+  return { lit, seen };
+}
+
+test('карта вагонетки: буфер кодов — краски только из C, СВЕЧА — одна точка (уголёк), LIT — только у открытых станций, вагонетка на нити; виды и мера', () => {
+  const st = CRT.cartState(CART_NET);
+  for (const mode of ['1', 'all']) {
+    const open = CRT.openSet(CART_NET, mode), M = CMAP.makeCartMap(CMAP_GEO(open), 960, 540);
+    // весь диск: на 94 % высоты кадра; узел на круге
+    CRT.placeCart(CART_NET, st, 'N', 5000); M.layout('disc'); M.draw(st, { t: 0 });                 // вагонетка не на круге: квадратик LIT узла виден
+    near(CMAP.DISC.h * M.V.k, 0.94 * 540, 0.5, 'весь диск — не на 94 % высоты:'); near(M.V.k, 0.0239, 0.0002, 'мера общего вида:');
+    const r = cmapCheck(M, st, 'диск ' + mode);
+    // LIT — только у открытых станций (и у узла, он открыт всегда); у каждой открытой — есть
+    const knots = [...M.V.knots, { id: 'pizzeria', x: M.V.hub[0], y: M.V.hub[1], open: true }];
+    for (const i of r.lit) { const x = i % M.w, y = Math.floor(i / M.w); ok(knots.some(k => k.open && Math.abs(k.x - x) <= 2 && Math.abs(k.y - y) <= 2), mode + ': LIT не у открытой станции в ' + x + ',' + y); }
+    for (const k of knots) { const has = r.lit.some(i => Math.abs(i % M.w - k.x) <= 2 && Math.abs(Math.floor(i / M.w) - k.y) <= 2); eq(has, open.has(k.id), mode + ': ' + k.id + ' — LIT у закрытой или нет у открытой:'); }
+    // рисунки мест — только у открытых станций
+    eq(M.V.draws.map(d => d.id).sort(), [...open].sort(), mode + ': рисунки мест не у тех станций:');
+  }
+  // вид трубы: ×2 к общему виду (запад на столе входит); вагонетка — на нити; диоды через 4,8 точки; неподвижное — из памяти вида
+  const M = CMAP.makeCartMap(CMAP_GEO(CRT.openSet(CART_NET, '1')), 960, 540);
+  CRT.placeCart(CART_NET, st, 'W', 5200, 1, 330);
+  for (let i = 0; i < 30; i++) CRT.cartStep(CART_NET, st, 1 / 60, { fwd: true });
+  const V = M.layout(CRT.viewOf(CART_NET, st)); M.draw(st, { t: 10, knocks: [st.t - 0.5], now: st.t });
+  eq(M.view, 'W', 'в пути — не вид трубы:'); near(V.k / M.kDisc, 2, 1e-9, 'вид трубы — не ×2:'); near(CRT.CART.DIODE * V.k, 4.8, 0.1, 'диоды на виде трубы не через 4,8 точки:');
+  cmapCheck(M, st, 'труба');
+  const T = V.threads.W, onThread = (x, y) => { for (let i = 0; i < T.s.length; i++) if (T.px[i * 2] === x && T.px[i * 2 + 1] === y) return true; return false; };
+  ok(onThread(M.cart[0], M.cart[1]), 'вагонетка не на нити трубы: ' + M.cart);
+  // фигурка — 3–4 точки ночи в брусе вагонетки; брус — кость вдоль трубы
+  { const p = CRT.cartPos(CART_NET, st), L = CMAP.SIZE.CART >> 1, foot = new Set(), b = M.buf; let fig = 0, bone = 0;
+    for (let a = -L; a <= L; a += 0.5) for (const q of [-1, 0, 1]) foot.add(Math.round(M.cart[0] + p.ux * a - p.uy * q) + ',' + Math.round(M.cart[1] + p.uy * a + p.ux * q));
+    for (const k of foot) { const [x, y] = k.split(',').map(Number), g = b[(y * M.w + x) * 4 + 1]; if (g === 51) fig++; else if (g === 102) bone++; }
+    ok(fig >= 3 && fig <= 4 && bone >= 12, `вагонетка: фигурка ${fig} точек, кости в брусе ${bone}`); }
+  // искры диодов — у уголька, на виде трубы; на общем виде их нет
+  ok(st.glints.length > 0, 'по пути диоды не ловят отблеск');
+  ok(M.layout('W') === V, 'неподвижное перерисовано без перестановки');
+  // нить: до крипты (открыта) — сплошь, дальше — «· · ·»
+  { const b = M.buf, cr = CART_NET.tubes.W.stations.find(q => q.key === 'crypt').s, solid = [], dots = [];
+    for (let i = 0; i < T.s.length; i++) { const x = T.px[i * 2], y = T.px[i * 2 + 1], g = b[(y * M.w + x) * 4 + 1]; if (Math.hypot(x - M.cart[0], y - M.cart[1]) < 12 || Math.hypot(x - V.hub[0], y - V.hub[1]) < 12) continue;
+      if (CART_NET.stations.some(q => q.tube === 'W' && Math.abs(q.s - T.s[i]) * V.k < 8)) continue; (T.s[i] < cr ? solid : dots).push(g === 102 || g === 117 ? 1 : 0); }
+    const share = a => a.reduce((x, y) => x + y, 0) / a.length;
+    ok(share(solid) > 0.97 && share(dots) > 0.25 && share(dots) < 0.45, `нить: сплошь ${share(solid).toFixed(2)}, «· · ·» ${share(dots).toFixed(2)}`); }
+  // стук: кольцо поднятого тона ≈2500 ед. за 2 с — в самом буфере
+  { const b0 = M.buf.slice(); M.draw(st, { t: 10, knocks: [], now: st.t }); const b1 = M.buf.slice(); M.draw(st, { t: 10, knocks: [st.t - 1], now: st.t });
+    const r = 0.5 * CMAP.WAVE.R * V.k; let up = 0, ring = 0;
+    for (let a = 0; a < 64; a++) { const x = Math.round(M.cart[0] + r * Math.cos(a / 64 * 6.283)), y = Math.round(M.cart[1] + r * Math.sin(a / 64 * 6.283)); if (x < 0 || y < 0 || x >= M.w || y >= M.h) continue; const i = (y * M.w + x) * 4; if (b1[i + 1] !== 0) continue; ring++; if (M.buf[i] > b1[i]) up++; }
+    ok(ring > 10 && up / ring > 0.8, `волна стука не поднимает тон на кольце: ${up} из ${ring}`); ok(b0.length === b1.length, ''); }
+  // телефон стоя (390×844, плотность ×3 → кадр 585×1266): весь диск — на 94 % ширины; запад на виде трубы — меньше ×2
+  { eq(CMAP.pixOf(1170, 2532), 2, 'точка кадра телефона:'); const P = CMAP.makeCartMap(CMAP_GEO(CRT.openSet(CART_NET, 'all')), 585, 1266);
+    CRT.placeCart(CART_NET, st, 'W', 0); P.layout('disc'); near(CMAP.DISC.w * P.V.k, 0.94 * 585, 0.5, 'телефон: диск — не на 94 % ширины:');
+    const VW = P.layout('W'); ok(VW.k / P.kDisc < 2 && VW.k / P.kDisc > 1.8, 'телефон: запад на виде трубы не ×1,9: ' + (VW.k / P.kDisc).toFixed(2)); }
+});
+
+test('карта вагонетки: ни одного знака — в исходнике cartmap.js нет текста, путей, дуг, градиентов и прозрачности', () => {
+  const src = read('../proto3d/cartmap.js');
+  for (const w of ['fillText', 'strokeText', 'font', 'arc(', 'stroke(', 'fill(', 'Gradient', 'globalAlpha']) ok(!src.includes(w), 'в cartmap.js есть «' + w + '»');
+  ok(!/document|window|getContext|WebGL|canvas/i.test(src.replace(/\/\/.*$/gm, '')), 'cartmap.js — не чистый модуль');
+  ok(/import \{ C \} from '\.\/mesh\.js';/.test(src) && /CODE = \{ RASTER: 0, NIGHT: Math\.round\(C\.NIGHT \* 255\), BONE: Math\.round\(C\.BONE \* 255\), LIT: Math\.round\(C\.LIT \* 255\), CANDLE: Math\.round\(C\.CANDLE \* 255\) \}/.test(src), 'коды краски не из C');
+  eq(Object.values(CMAP.CODE), [0, 51, 102, 117, 153], 'коды:');
+  ok(!/CINNABAR/.test(src.replace(/\/\/.*$/gm, '')), 'на карте киноварь');
+});
+
+test('вагонетка в листе: флаг ?cart=1/all, без флага cart — null; ветки в step и draw до смены зоны; эфира нет; R.cartMap — глубина постоянная, кадр без неба и ночи изнанки', () => {
+  const mn = read('../proto3d/main.js'), rd = read('../proto3d/render.js'), us = read('../proto3d/undersound.js');
+  ok(mn.includes("const CART_Q = ['1', 'all'].includes(Q.get('cart')) ? Q.get('cart') : null;") && /^let cart = null;$/m.test(mn), 'нет флага или cart не null без флага');
+  // cart заводится только в loadCart, а loadCart зовётся только под флагом
+  eq((mn.match(/\bcart = \{/g) || []).length, 1, 'cart заводится не в одном месте:');
+  const lc = mn.indexOf('async function loadCart()'), lcEnd = mn.indexOf('\n}\n', lc);
+  ok(lc > 0 && mn.indexOf('cart = {') > lc && mn.indexOf('cart = {') < lcEnd, 'cart заводится вне loadCart');
+  eq((mn.match(/loadCart\(\)/g) || []).length, 2, 'loadCart зовут не только под флагом:');
+  ok(mn.includes('await (CART_Q ? loadCart() : UNDER_Q ? loadUnder(UNDER_Q, true, UNDER_FROM) : loadScene(S.scene, true));'), 'карта не встаёт сразу под флагом');
+  // ветки: в шаге — до смены зоны и счёта юга; в кадре — после «сцена сброшена»
+  const sp = mn.indexOf('function step(dt) {'), cb = mn.indexOf('  if (cart) { cartTick(dt); return; }'), zn = mn.indexOf('if (GAME && !S.wake && !HST.inside && !seam && !UND)'), so = mn.indexOf('pocket.south += dt');
+  ok(sp > 0 && cb > sp && cb < zn && cb < so, 'ветка карты в шаге — не до смены зоны и счёта юга');
+  ok(/function draw\(\) \{\n  if \(S\.busy\) return;[^\n]*\n  if \(cart\) \{ cartFrame\(\); return; \}/.test(mn), 'ветка карты в кадре не сразу после «сцена сброшена»');
+  // эфира нет; подпись клавиш на езде убрана; стук и кнопка стука — те же
+  ok(/under: \(\) => !!UND \|\| !!cart,/.test(mn), 'на карте заиграет эфир');
+  ok(/if \(k\) k\.hidden = !!cart;/.test(mn) && /if \(b\) b\.hidden = !UND && !cart;/.test(mn) && /if \(cart\) \{ cartKnock\(\); return; \}/.test(mn), 'подпись клавиш или стук на карте');
+  ok(/__p3 = \{[^\n]*\n[^\n]*\n    cart: \(\) => cart && cartInfo\(\) \};/.test(mn), 'нет крючка пробы __p3.cart');
+  // кадр карты (§7): ночи изнанки нет, дымки, тумана, огня горизонта, звёзд, луны и контура нет; носитель — гравюра; пластина — по кольцу под вагонеткой
+  const cf = mn.slice(mn.indexOf('function cartFrame()'), mn.indexOf('\n}\n', mn.indexOf('function cartFrame()')));
+  for (const k of ['dark: null', 'haze: 0', 'fogD: 1e9', 'fogLum: 0', 'fireZ: 1e9', 'stars: 0', 'disc: 2', 'moonPhase: 0', 'edges: false', 'setMed(mediumOf(0), mediumOf(0), PAT0, PAT0);', 'plateMix(plateOf(ru.a, plateK()), plateOf(ru.b, plateK()), ru.t)', 'R.cartMap(F, M.buf)']) ok(cf.includes(k), 'кадр карты: нет «' + k + '»');
+  eq(SM.RING_MEDIUM[0], 'engraving', 'носитель городка — не гравюра:');
+  eq(MOON.moonAt({ sunDir: [0, 1, 0], fwd: [0, 0, 1], right: [1, 0, 0], up: [0, 1, 0], disc: 2, tanX: 1.6, tanY: 0.55 }, 960, 540), null, 'на карте есть луна:');
+  // R.cartMap: буфер — в кадр сцены (снизу вверх), глубина — постоянная и меньше 1, дальше — тот же оттиск
+  const cm = rd.slice(rd.indexOf('R.cartMap = (F, buf) => {'), rd.indexOf('};', rd.indexOf('R.cartMap = (F, buf) => {')));
+  const z = +(/const CART_Z = ([\d.]+);/.exec(rd) || [0, 1])[1];
+  ok(z > 0 && z < 1 && /gl\.clearDepth\(CART_Z\); gl\.clear\(gl\.DEPTH_BUFFER_BIT\);/.test(cm) && /texSubImage2D\(gl\.TEXTURE_2D, 0, 0, 0, R\.w, R\.h, gl\.RGBA, gl\.UNSIGNED_BYTE, cartRows\)/.test(cm) && /postPass\(F\);/.test(cm), 'R.cartMap: глубина не постоянная, буфер не в кадр сцены или не тот оттиск');
+  ok(/\(R\.h - 1 - y\) \* W4/.test(cm), 'карта в кадре сцены вверх ногами');
+  // звук (§8): качение, стыки, рычаг, тормоз, храповик, упор и защёлка, хвост трубы; гул трубы
+  for (const f of ['roll', 'clack', 'leverCreak', 'leverClank', 'brake', 'tubeTail']) ok(new RegExp('export function ' + f + '\\(').test(us), 'нет звука ' + f);
+  ok(/kind === 'line' \?/.test(us) && /USND\.roomOn\(true, 'line'\)/.test(mn), 'нет гула трубы');
+  for (const k of ["e.k === 'joint') USND.clack(", "e.k === 'bump') USND.thud(", "e.k === 'latch') USND.thud(", "e.k === 'click') USND.switchClick(", "e.k === 'stroke') USND.leverCreak(", "e.k === 'peak') USND.leverClank("]) ok(mn.includes(k), 'звук езды: нет «' + k + '»');
+  ok(CRT.CART.JOINT === 180, 'стыки колеи не через 180 ед.');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

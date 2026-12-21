@@ -57,7 +57,7 @@ export function roomOn(on, kind = 'u5') {
   const t = ctx.currentTime, g = ctx.createGain(); env(g, t, [[2.5, 0.5]]); g.connect(out);
   if (kind === 'u6') { room = { g, nodes: [] }; return; }                              // ход мха: ни гула, ни сквозняка — сердце и рост (канон)
   const nodes = [];
-  const hum = kind === 'u1' ? [[36.7, 0.035], [37.1, 0.03], [73.6, 0.006]] : kind === 'u7' ? [[50, 0.045], [100, 0.03], [150.6, 0.008]] : kind === 'u2' ? [[33, 0.05], [33.4, 0.04], [66.2, 0.008]] : kind === 'u4' ? [[46, 0.04], [92, 0.022], [46.6, 0.03]] : [[41, 0.05], [41.7, 0.04], [82.5, 0.012]];   // катакомбы — ниже и глуше; убежище — сухой бетон
+  const hum = kind === 'line' ? [[38, 0.035], [57.4, 0.018], [76.3, 0.008]] : kind === 'u1' ? [[36.7, 0.035], [37.1, 0.03], [73.6, 0.006]] : kind === 'u7' ? [[50, 0.045], [100, 0.03], [150.6, 0.008]] : kind === 'u2' ? [[33, 0.05], [33.4, 0.04], [66.2, 0.008]] : kind === 'u4' ? [[46, 0.04], [92, 0.022], [46.6, 0.03]] : [[41, 0.05], [41.7, 0.04], [82.5, 0.012]];   // катакомбы — ниже и глуше; убежище — сухой бетон; труба вагонетки (line) — железо обделки гудит пустым
   for (const [f, lv] of hum) { const o = ctx.createOscillator(); o.frequency.value = f; const og = ctx.createGain(); og.gain.value = lv; o.connect(og); og.connect(g); o.start(); nodes.push(o); }
   const n = noise(), bp = filt('bandpass', 320, 0.8), ng = ctx.createGain(); ng.gain.value = 0.045;
   const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.03; lfo.connect(lg); lg.connect(ng.gain);
@@ -336,3 +336,63 @@ export function planeOver(level = 1, len = 14, peak = 6.5) {
   ram.frequency.value = 31; ramg.gain.value = 0.8; ram.connect(ramg); ramg.connect(rat.gain); ram.start(t0); ram.stop(t0 + len + 0.1);
   burst('bandpass', 3600, 4, [[peak - 2.5, 0], [peak - 0.4, 0.018 * level], [peak + 1.6, 0.022 * level], [peak + 3.6, 0]], 0, rat);   // стёкла кухни
 }
+
+// ── вагонетка (план weave/UNDERGROUND_CART_2026-12-19.md §8; этап 0 — карта ?cart=1). Эфира и музыки на карте нет, как во всей
+// изнанке. Колея — совет плана к вопросу 5: стыки стучат каждые 180 ед. ──
+const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+// качение: ровный шум 60–110 герц и полоса 300–600 герц; громкость и высота — от хода (v — доля предела рычага, 0…1). Стоит — молчит
+let rollL = null;
+export function roll(v) {
+  const k = cl(+v || 0, 0, 1);
+  if (!rollL && k <= 0) return;
+  if (!ensure()) return;
+  if (!rollL) {
+    const g = ctx.createGain(); g.gain.value = 1; g.connect(out);
+    const n = noise(), lo = filt('lowpass', 60, 0.7), g1 = ctx.createGain(), bp = filt('bandpass', 300, 1.4), g2 = ctx.createGain();
+    g1.gain.value = 0; g2.gain.value = 0; n.connect(lo); lo.connect(g1); g1.connect(g); n.connect(bp); bp.connect(g2); g2.connect(g); n.start();
+    rollL = { g, n, lo, bp, g1, g2 };
+  }
+  const t = ctx.currentTime;
+  rollL.lo.frequency.setTargetAtTime(60 + 50 * k, t, 0.15); rollL.bp.frequency.setTargetAtTime(300 + 300 * k, t, 0.15);
+  rollL.g1.gain.setTargetAtTime(0.09 * k, t, 0.12); rollL.g2.gain.setTargetAtTime(0.03 * k * k, t, 0.12);
+}
+// стык колеи: колесо перекатилось через шов рельса — «та-тан» (как стыки поезда метро, тише и суше); v — доля хода
+export function clack(v = 1) {
+  if (!ensure()) return;
+  const lv = 0.02 + 0.06 * cl(v, 0, 1);
+  burst('bandpass', 950, 3, [[0.005, lv], [0.06, 0]]); burst('bandpass', 880, 3, [[0.005, lv * 0.7], [0.05, 0]], 0.09);
+  burst('lowpass', 240, 1, [[0.006, lv * 0.6], [0.08, 0]]);
+}
+// рычаг: скрип на размахе (железо тянет), лязг на переломе (коромысло дошло и пошло назад)
+export function leverCreak(level = 1) {
+  if (!ensure()) return;
+  const t0 = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), b = filt('bandpass', 380, 7);
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(66, t0); o.frequency.linearRampToValueAtTime(74, t0 + 0.3);
+  env(g, t0, [[0.06, 0.02 * level], [0.24, 0.016 * level], [0.32, 0]]); o.connect(b); b.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 0.36);
+}
+export function leverClank(level = 1) { if (!ensure()) return; burst('bandpass', 2400, 3, [[0.003, 0.035 * level], [0.09, 0]]); tone(780, 760, 0.18, 0.012 * level, 0, 'triangle'); burst('lowpass', 300, 1, [[0.006, 0.03 * level], [0.1, 0]]); }
+// тормоз: визг колодки, растёт к концу (level — 0 нет, 1 — у самой остановки); держится, пока тормозят
+let brakeL = null;
+export function brake(level) {
+  const k = cl(+level || 0, 0, 1);
+  if (!brakeL && k <= 0) return;
+  if (!ensure()) return;
+  if (!brakeL) {
+    const g = ctx.createGain(); g.gain.value = 0; g.connect(out);
+    const o = ctx.createOscillator(), vib = ctx.createOscillator(), vg = ctx.createGain(), n = noise(), bp = filt('bandpass', 3200, 6), ng = ctx.createGain();
+    o.type = 'triangle'; o.frequency.value = 2900; vib.frequency.value = 7; vg.gain.value = 40; vib.connect(vg); vg.connect(o.frequency);
+    const og = ctx.createGain(); og.gain.value = 0.5; o.connect(og); og.connect(g); ng.gain.value = 0.8; n.connect(bp); bp.connect(ng); ng.connect(g);
+    o.start(); vib.start(); n.start(); brakeL = { g, o, nodes: [o, vib, n] };
+  }
+  const t = ctx.currentTime;
+  brakeL.g.gain.setTargetAtTime(0.016 * k * k, t, k > 0 ? 0.05 : 0.08);
+  brakeL.o.frequency.setTargetAtTime(2700 + 700 * k, t, 0.1);
+}
+// хвост трубы: стук отзывается обделкой — металл, ≈1,2 с (у среза — хвост материала старого хода: этап 1)
+export function tubeTail(len = 1.2) {
+  if (!ensure()) return;
+  burst('bandpass', 1100, 9, [[0.02, 0.03], [len * 0.4, 0.012], [len, 0]], 0.04);
+  for (const [f, lv] of [[523, 0.012], [1187, 0.007], [1931, 0.004]]) tone(f, f * 0.995, len, lv, 0.04, 'triangle');
+}
+// вагонетка стоит и звук ей не нужен (карта закрыта)
+export function cartQuiet() { roll(0); brake(0); }
