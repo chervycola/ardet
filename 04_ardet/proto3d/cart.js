@@ -52,9 +52,9 @@ export const CART = {
 // стрелки (решение сборки §2.2–2.4): BLADE — ход пера, с; запор — LOCK0 + v·BLADE ед. до стрелки; BACK — перо возвращается, когда
 // вагонетка ушла за стрелку на столько ед.; BUSY — «руки заняты» и «поздно» не чаще раза в столько с; шейка петли: рычаг стоит
 // PULL с — перо тянется к выходу, CALM с — перо на выходе («4 секунды покоя — отпустило», src/world/brainrot.js:59); TWITCH — сколько
-// длится вздрагивание пера на размахе; «в руке» — не дальше AHEAD ед. по ходу; HOLD — на выезде со стоянки общий вид держится, пока
-// не проехал развилку ближе стольких ед.
-export const SW = { BLADE: 0.6, LOCK0: 40, BACK: 200, BUSY: 1.0, CALM: 4.0, PULL: 2.5, TWITCH: 0.18, AHEAD: 6000, HOLD: 600 };
+// длится вздрагивание пера на размахе (рисунок — cartmap.js; 0,18 с на 1:1 не замечали — правка по проверке глазами); «в руке» — не
+// дальше AHEAD ед. по ходу; HOLD — на выезде со стоянки общий вид держится, пока не проехал развилку ближе стольких ед.
+export const SW = { BLADE: 0.6, LOCK0: 40, BACK: 200, BUSY: 1.0, CALM: 4.0, PULL: 2.5, TWITCH: 0.3, AHEAD: 6000, HOLD: 600 };
 // стик телефона в трубе (§2.5): вбок — если |s| > S и |s| > DOM·|f|, держать HOLD с; одно движение — один шаг, следующее — после
 // возврата к |s| < REARM; пока стик вбок, «вперёд» не считается. На круге — как этап 0 (вперёд > 0,35, вбок > 0,5)
 export const STICK = { S: 0.6, DOM: 1.2, HOLD: 0.12, REARM: 0.3, FWD: 0.35, TURN: 0.5 };
@@ -111,14 +111,19 @@ export const RING = { J3: 0.0095, J5: 0.0055, P3: 0.7, P5: 2.1, STEP: 50, NEAR: 
 // кольца внутрь
 export const PLAT = { L: 250, FIRE: 300, MIN: 120 };
 // пасхальные ветки (решение сборки §3, A и B; скрыты до находки — F). Белый список id — для кармана ardet3d_under.
-//   stub — обрубок по второму следу: та же r(θ), сдвинутая на MAG ед. в сторону DIR (пеленг, град: 180 — запад); виден только дугой
-//          LEN ед. от пересечения с первым следом над дугой «Бездна» → мачта; брус в конце — там, где кончилось пятно;
+//   stub — обрубок по второму следу: та же r(θ), сдвинутая на MAG ед. в сторону DIR (пеленг, град: 180 — запад, 90 — юг); виден только
+//          дугой LEN ед. от пересечения с первым следом над дугой «Бездна» → мачта; брус в конце — там, где кончилось пятно. К
+//          северо-западу (решение сборки §1.2) пересечения над этой дугой нет ни при каком сдвиге 1,5–2,5 тыс. (пеленги 195–250°:
+//          следы пересекаются над NP и SW); при 183° обрубок шёл вдоль кромки эпох 7/8 у мачты (весь — ближе 120 ед.) и к концу
+//          отходил от кольца лишь на 351 ед. — читался двойной кромкой. При 150° (к юго-западу) след пересекает первый посередине
+//          дуги (6,5 тыс. от «Бездны»): обрубок лежит в северо-западной четверти, у кромок эпох — 28 % длины, конец — в 528 ед. от
+//          кольца (правка по проверке глазами; больше — только сдвигом сверх 2 тыс. или дугой длиннее 2,5 тыс., это слово автора);
 //   loop — петля «ракеткой» с дуги пагода → отель: стрелка в AT ед. от пагоды (кольцо 9), стебель STEM ед. внутрь под углом ANGLE,
 //          петля ≈ LEN ед.: горло — две касательные под углом THROAT, голова вытянута вдоль следа (ось — на долю AXIS от стебля к
 //          следу), полуширина WIDE ед.
 export const EGGS = ['stub', 'loop'];
 export const EGG = {
-  stub: { DIR: 183, MAG: 1750, LEN: 2300 },
+  stub: { DIR: 150, MAG: 2000, LEN: 2500 },
   loop: { arc: 'ES', AT: 1900, STEM: 550, ANGLE: 45, LEN: 3000, THROAT: 35, WIDE: 200, AXIS: 0.8 },
 };
 
@@ -239,7 +244,7 @@ function cupTrace(knots, ring) {
     const B = O[(i + 1) % O.length]; pts.push({ x: B.x, y: B.y });
     arcs.push({ id: O[i].k + B.k, a: O[i].k, b: B.k, pts });
   }
-  return { C: { x: C.x, y: C.y }, R: C.R, Rm, rAt, base, knots: O, arcs, amp };
+  return { C: { x: C.x, y: C.y }, Rm, rAt, base, knots: O, arcs, amp };
 }
 
 // ── сеть ──
@@ -280,18 +285,18 @@ export function makeNet(locs, ring = ringAt) {
     const tb = tubes[T.key], f = tb.b;
     let L = PLAT.L; const end = l => ({ x: f.x + tb.ux * l, y: f.y + tb.uy * l });
     while (L > PLAT.MIN && fireNear(end(L), PLAT.FIRE, ring)) L -= 10;
-    let pts = [{ x: f.x, y: f.y }, end(L)], along = false;
+    let pts = [{ x: f.x, y: f.y }, end(L)];
     if (fireNear(end(L), PLAT.FIRE, ring)) {                       // вдоль кольца внутрь: биссектриса кольца (в сторону от радиуса) и «внутрь»
       const arcIn = cup.arcs.find(a => a.b === T.key), q = arcIn.pts[arcIn.pts.length - 2], tx = f.x - q.x, ty = f.y - q.y, tl = Math.hypot(tx, ty) || 1;
       const ix = -tb.ux, iy = -tb.uy, dx = tx / tl + ix * 0.5, dy = ty / tl + iy * 0.5, dl = Math.hypot(dx, dy) || 1;
-      pts = [{ x: f.x, y: f.y }, { x: f.x + dx / dl * PLAT.L, y: f.y + dy / dl * PLAT.L }]; along = true;
+      pts = [{ x: f.x, y: f.y }, { x: f.x + dx / dl * PLAT.L, y: f.y + dy / dl * PLAT.L }];
     }
-    addEdge('plat:' + T.key, 'plat', T.key, pts, { far: T.key, along });
+    addEdge('plat:' + T.key, 'plat', T.key, pts, { far: T.key });
     const N = addNode('x:' + T.key, 'cross', f, { far: T.key });
     const arcOut = cup.arcs.find(a => a.a === T.key).id, arcIn = cup.arcs.find(a => a.b === T.key).id;
     const pr = port(N, T.key, tb.L, -1), pc = port(N, arcOut, 0, 1), pa = port(N, arcIn, edges[arcIn].L, -1), pp = port(N, 'plat:' + T.key, 0, 1);
     N.pair = { [pr]: pp, [pp]: pr, [pc]: pa, [pa]: pc };              // прямо: радиус ↔ платформа, кольцо ↔ кольцо
-    N.radius = pr; N.plat = pp; N.cw = pc; N.ccw = pa;
+    N.radius = pr; N.cw = pc; N.ccw = pa;
     cross[T.key] = N;
     const B = addNode('end:plat:' + T.key, 'end', edges['plat:' + T.key].b); port(B, 'plat:' + T.key, edges['plat:' + T.key].L, -1);
   }
@@ -347,7 +352,7 @@ export function makeNet(locs, ring = ringAt) {
     const fw = walk(1), bw = walk(-1), path = outside(fw[6]) ? fw : bw, pts = cutPoly(path, G.LEN);
     const B = addEdge('egg:stub', 'egg', 'WN', pts, { egg: 'stub', parent: 'WN' });
     tap('sw:stub', WN, X.s, B, { egg: 'stub' }); endAt('end:stub', B, { egg: 'stub' });
-    eggs.stub = { edge: B.id, sw: 'sw:stub', shift: { x: dx, y: dy }, trace2, from: { x: X.x, y: X.y } };
+    eggs.stub = { edge: B.id, sw: 'sw:stub', shift: { x: dx, y: dy } };
   }
   // B: петля «ракеткой» — стебель внутрь, горло (две касательные) и вытянутая вдоль следа голова; въезд со стебля — по часовой.
   // В кольце 9 места нет: у пагоды внутрь от следа кольца 9 ≈250 ед., наружу — огонь; стрелка — в кольце 9, петля — в кольце 8
@@ -379,7 +384,7 @@ export function makeNet(locs, ring = ringAt) {
     const loop = addEdge('egg:loop', 'egg', G.arc, lp, { egg: 'loop', parent: G.arc, closed: true });
     const N = addNode('neck', 'neck', J, { egg: 'loop' });
     N.stem = port(N, stem.id, stem.L, -1); N.l1 = port(N, loop.id, 0, 1); N.l2 = port(N, loop.id, loop.L, -1);
-    eggs.loop = { edge: loop.id, stem: stem.id, sw: 'sw:loop', neck: 'neck', A, B: G.WIDE };
+    eggs.loop = { edge: loop.id, stem: stem.id, sw: 'sw:loop', neck: 'neck' };
   }
   // ── станции ──
   const stations = [hub];
@@ -478,13 +483,15 @@ export function solidOf(net, open) {
 // Вторая редакция: blades — перья стрелок, что не в нормальном положении или идут ({ ключ подхода: { at, to, normal, n, passedAt,
 // back } }; в карман не пишутся); armed — ключ стрелки «в руке», armedD — сколько до неё; sw… — шаг пера как у круга; calm — сколько
 // секунд рычаг стоит; neck — перо шейки петли; found — найденные пасхальные ветки (без них их стрелки в руку не идут); view —
-// вид в пути, holdD — сколько ещё держать общий вид на выезде со стоянки
+// вид в пути, holdD — сколько ещё держать общий вид на выезде со стоянки; walked — опись пройденного (решение сборки §4.4: «пройденные
+// рёбра — опись странника»): { id ребра: [[от, до], …] } ед. по ребру, слитые; walkN — сколько раз опись прирастала (карман пишут
+// по нему, а не каждый кадр)
 export function cartState(net, at = { tube: net.mouths[0] }) {
   const tube = at.tube || net.mouths[0];
   const st = { at: 'hub', tube, edge: tube, s: 0, dir: 1, v: 0, ph: -1, strokes: 0, mouth: Math.max(0, net.mouths.indexOf(tube)),
     turn: 0, turnTo: 0, turnDir: 0, turnWait: 0, turnHeld: false, turnQueue: false, latch: 0, rev: 0, lockFwd: false, lockBack: false, t: 0, glints: [], ev: [], braking: false, pushing: false, dist: 0,
     blades: {}, armed: null, armedD: Infinity, swDir: 0, swWait: 0, swHeld: false, swQueue: false, swPrev: 0, busyAt: -9, calm: 0, neck: { at: 0, lock: null, twitch: -9, strokes: 0 },
-    found: new Set(), view: tube, holdD: 0 };
+    found: new Set(), view: tube, holdD: 0, walked: new Map(), walkN: 0 };
   if (at.s !== undefined && at.s > 0) placeCart(net, st, tube, at.s, at.dir || 1, at.v || 0);
   return st;
 }
@@ -632,11 +639,42 @@ function move(net, st, ds, K) {
 }
 function marks(st, E, s0, s1) {
   if (s0 === s1) return;
+  if (E.kind !== 'egg') walkAdd(st.walked, E.id, s0, s1) && st.walkN++;      // опись пройденного (пасхальные ветки — карандашом, F)
   const j0 = Math.floor(s0 / CART.JOINT), j1 = Math.floor(s1 / CART.JOINT);
   if (j0 !== j1) st.ev.push({ k: 'joint', v: st.v });
   const d0 = Math.floor(s0 / CART.DIODE), d1 = Math.floor(s1 / CART.DIODE);
   if (d0 !== d1) for (let d = Math.min(d0, d1) + 1; d <= Math.max(d0, d1); d++) st.glints.push({ e: E.id, s: d * CART.DIODE, t: st.t });
 }
+// ── опись пройденного (решение сборки §4.4; лист рисует пройденное твёрдо, непройденное бледно). W — Map: id ребра → слитые отрезки
+// [от, до] (ед. по ребру). Пустой отрезок не пишется; соседние ближе WALK_JOIN ед. сливаются. Отдаёт true, если опись приросла ──
+export const WALK_JOIN = 2;
+export function walkAdd(W, id, a, b) {
+  if (a > b) [a, b] = [b, a];
+  if (!(b - a >= 1e-6)) return false;
+  const L = W.get(id) || [];
+  for (const q of L) if (q[0] <= a + 1e-6 && q[1] >= b - 1e-6) return false;        // уже в описи
+  const out = []; let lo = a, hi = b;
+  for (const q of L) { if (q[1] < lo - WALK_JOIN || q[0] > hi + WALK_JOIN) out.push(q); else { lo = Math.min(lo, q[0]); hi = Math.max(hi, q[1]); } }
+  out.push([lo, hi]); out.sort((p, q) => p[0] - q[0]); W.set(id, out);
+  return true;
+}
+// пройдено ли ребро в точке s
+export function walkedAt(W, id, s) { const L = W && W.get(id); if (!L) return false; for (const q of L) if (s >= q[0] - 1e-6 && s <= q[1] + 1e-6) return true; return false; }
+// опись → карман ([[id, от, до], …], целыми ед.) и обратно: белый список — рёбра сети (пасхальных веток в описи нет), отрезки — в
+// пределах ребра; мусор отбрасывается
+export function walkPack(W) { const out = []; for (const [id, L] of W) for (const q of L) out.push([id, Math.floor(q[0]), Math.ceil(q[1])]); return out; }
+export function walkUnpack(net, rows) {
+  const W = new Map();
+  if (!Array.isArray(rows)) return W;
+  for (const r of rows) {
+    if (!Array.isArray(r) || r.length !== 3 || typeof r[0] !== 'string') continue;
+    const E = net.edges[r[0]], a = +r[1], b = +r[2];
+    if (!E || E.kind === 'egg' || !Number.isFinite(a) || !Number.isFinite(b)) continue;
+    walkAdd(W, E.id, clamp(Math.min(a, b), 0, E.L), clamp(Math.max(a, b), 0, E.L));
+  }
+  return W;
+}
+
 // ближайшая стрелка с выбором впереди по ходу («в руке»): сквозь узлы без выбора — по их перу, до AHEAD ед. Пасхальная стрелка, чью ветку
 // не нашли, в руку не идёт — едешь по её нормальному положению. Отдаёт { key, node, pi, opts, normal, d } или null
 export function ahead(net, st, limit = SW.AHEAD) {
@@ -765,9 +803,11 @@ function neckStep(net, st, h) {
   } else nk.lock = null;
 }
 
-// пасхальные ветки находит свет уголька (решение сборки §3 F): круг света (R ед.) накрыл стрелку ветки — нашёл навсегда. Отдаёт новые id
-export function discover(net, st, R) {
-  const p = cartPos(net, st), out = [];
+// пасхальные ветки находит свет уголька (решение сборки §3 F): круг света (R ед.) накрыл стрелку ветки — нашёл навсегда. p — где
+// уголёк (точка мира; игра берёт его с рисунка: он на носу вагонетки, на 5–6 точек кадра впереди); нет — середина вагонетки. Отдаёт
+// новые id
+export function discover(net, st, R, p = cartPos(net, st)) {
+  const out = [];
   for (const id of EGGS) {
     if (st.found.has(id)) continue;
     const N = net.nodes[net.eggs[id].sw];
@@ -796,6 +836,7 @@ export function placeCart(net, st, edge, s, dir = 1, v = 0) {
     mouth: Math.max(0, net.mouths.indexOf(E.kind === 'tube' ? edge : net.mouths[0])), blades: {}, armed: null, armedD: Infinity, swDir: 0, swWait: 0, swHeld: false, swQueue: false, swPrev: 0, calm: 0,
     neck: { at: 0, lock: null, twitch: -9, strokes: st.strokes || 0 }, view: E.kind === 'plat' ? E.far : E.run, holdD: 0 });
   if (!st.found) st.found = new Set();
+  if (!st.walked) { st.walked = new Map(); st.walkN = 0; }
   return st;
 }
 
