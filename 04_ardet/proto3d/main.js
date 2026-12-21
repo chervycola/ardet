@@ -62,8 +62,9 @@ import { U1, U1_TEXT, U1_STATE, PLACE_U1, nileLevel, cistIn, skyDay, skyLightK, 
 import { U6, U6_TEXT, PLACE_U6, zw as mossZ, fy as mossFy, mossDry as mossDryOf, dryReach, heartInit, heartStep, growInit, growStep, emberCircle, emberBoost, abyssEmber, dreamP, buildMossLife, ONK_STATE, buildOnkPlate, buildOnkCover } from './under6.js';   // бездна: ход мха U6 (этап 6)
 import { drawMossDream, setDreamPalette } from '../src/render/mindfx.js';   // сон в ходе мха — путешествие по границам рассудка (слово автора 23.11)
 import * as USND from './undersound.js';                // звук изнанки (без музыки)
-import { CART, EGGS as CART_EGGS, makeNet, openSet, footOf, cartState, cartStep, placeCart, stationUnder, viewOf, ringUnder, discover, stickKeys } from './cart.js';   // вагонетка: сеть-граф, ход, круг, стрелки, станции (план подземки; вторая редакция — слово автора 21.12)
+import { CART, EGGS as CART_EGGS, makeNet, openSet, footOf, cartState, cartStep, placeCart, stationUnder, viewOf, ringUnder, discover, stickKeys, ringS } from './cart.js';   // вагонетка: сеть-граф, ход, круг, стрелки, станции (план подземки; вторая редакция — слово автора 21.12)
 import { makeCartMap, lightR as cartLightR, STYLES as CART_STYLES } from './cartmap.js';   // карта вагонетки: рисунок в буфер кодов, печать — тем же оттиском
+import { eggState, eggKnock, eggTick, catPath, NICHE as CART_NICHE, CAT as CART_CAT, RINGK as CART_RINGK, WET as CART_WET } from './carteggs.js';   // пасхалки вагонетки: пятно-след, звон по кольцу, «раз — потом два», кот, ниши, эхо тупика
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
 import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
 import { warmBox, facePoint, windowDepth, faceZAt, buildTulip, planeStep, planeShake, PLANE } from './tulip.js';   // чёрный тюльпан на кухне: вещь без слов
@@ -124,11 +125,17 @@ const UNDER_FROM = Q.get('from') === 'east' ? 'east' : 'west';                  
 // остаётся null, и игра идёт, как шла. Для снимков: &cartAt=W:5200 (ребро и ед. от его начала: W N P E S — трубы от узла, NP PE ES
 // SW WN — дуги кольца по часовой, plat:W — платформа, spur:pit, egg:loop…), &cartDir=-1, &cartV=300 (ход), &cartHold=1 («вперёд»
 // держат), &cartKnock=0.8 (стук столько секунд назад), &cartT=200 (секунд под землёй — свет тускнеет), &cartBlade=sw:nilo:1 (перо
-// стрелки «в руке» — в положение 1, по устьям слева направо), &cartFound=stub,loop (ветки найдены), &cartCalm=4 (рычаг стоит, с)
+// стрелки «в руке» — в положение 1, по устьям слева направо), &cartFound=stub,loop (ветки найдены), &cartCalm=4 (рычаг стоит, с).
+// Пасхалки (carteggs.js): &cartRing=7 (стукнули на кольце столько с назад — черта звона в пути; к ≈14 с — возврат), &cartWet=0.75
+// (у затопленного подвала ответили «раз — потом два» столько с назад — волны от подвала), &cartCat=2 (кот вышел столько с назад: идёт
+// 1,5 с, дальше сидит, моргает на 1,2–1,7 с сидения; &cartCatFrom=-1 — из-за спины, &cartCatSide=-1 — другим боком, &cartCatFlee=0.2 —
+// отскочил столько с назад), &cartTwitch=1 (перо шейки петли вздрогнуло на размахе — в этот миг), &cartStill=1 (время карты стоит:
+// снимок ровно в этот миг)
 const CART_Q = ['1', 'all'].includes(Q.get('cart')) ? Q.get('cart') : null;
 // рисовка карты (слово автора 21.12: «возможно, можно попробовать изменить рисовку»): &cartStyle=raster|atlas|sheet|engrave
-// (cartmap.js STYLES; без флага — atlas, решение сборки §4.2: ближе всех к карте KRZ, автор ещё не выбрал — выбор одной строкой)
-const CART_STYLE = CART_STYLES.includes(Q.get('cartStyle')) ? Q.get('cartStyle') : 'atlas';
+// (cartmap.js STYLES; без флага — sheet: слово автора 21.12 «Оборот листа», поправка к решению сборки §4.2; прочие — под флагом)
+const CART_STYLE = CART_STYLES.includes(Q.get('cartStyle')) ? Q.get('cartStyle') : 'sheet';
+const CART_STILL = qn('cartStill', 0) > 0;
 // &cartVign=0.35 — виньетка пластины на карте слабее во столько раз (на листе-кости она ложится гладкой серой); без флага — как есть
 const CART_VIGN = clamp(qn('cartVign', 1), 0, 1);
 let cart = null;
@@ -1051,8 +1058,10 @@ async function loadCart() {
   // найденные пасхальные ветки: под ?cart=all — все; под ?cart=1 — из кармана (и &cartFound= для снимков)
   for (const id of CART_Q === 'all' ? CART_EGGS : [...pocket.branches, ...(Q.get('cartFound') || '').split(',').filter(x => CART_EGGS.includes(x))]) st.found.add(id);
   st.calm = qn('cartCalm', 0);
-  cart = { net, open, geo, map, st, t: qn('cartT', 0), knocks: [], answerAt: 0, hold: qn('cartHold', 0) > 0, heard: false, sound: false, sk: { side: 0, t: 0, armed: true }, prep: net.views.filter(k => !['disc', ...net.mouths].includes(k)) };
+  if (qn('cartTwitch', 0) > 0) st.neck.twitch = st.t;
+  cart = { net, open, geo, map, st, t: qn('cartT', 0), knocks: [], answerAt: 0, hold: qn('cartHold', 0) > 0, heard: false, sound: false, sk: { side: 0, t: 0, armed: true }, prep: net.views.filter(k => !['disc', ...net.mouths].includes(k)), eggs: eggState(net) };
   { const kk = qn('cartKnock', -1); if (kk >= 0) cart.knocks.push(cart.t - kk); }
+  cartEggFlags(net, st);
   // &cartBlade=sw:nilo:1 — перо стрелки в руке сразу в положении (снимки «перо в нормальном и переведённом положении»)
   { const m = /^(.+):(\d)$/.exec(Q.get('cartBlade') || ''); if (m) { cartStep(net, st, 0, {}); const A = net.nodes[m[1]]; if (A && st.armed && st.armed.split(':').slice(0, 2).join(':') === m[1]) { const b = st.blades[st.armed]; b.at = b.to = Math.min(b.n - 1, +m[2]); } } }
   S.x = net.hub.x; S.y = net.hub.y; S.vx = 0; S.vz = 0; S.seated = false; S.lying = null; S.wake = null;
@@ -1065,13 +1074,29 @@ async function loadCart() {
     cart: () => cart && cartInfo() };
   S.busy = false;
 }
+// пасхалки для снимков (флаги — в шапке вагонетки): звон в пути, ответ из-за воды, кот уже вышел (сидит, моргает, отскочил)
+function cartEggFlags(net, st) {
+  const eg = cart.eggs, t = cart.t;
+  { const r = qn('cartRing', -1); if (r >= 0 && st.at !== 'hub' && net.edges[st.edge].kind === 'arc') { const L = eg.ringL; eg.ring = { s0: ringS(net, st.edge, st.s), t0: t - r, L, lap: L / CART_RINGK.V }; } }
+  { const r = qn('cartWet', -1); if (r >= 0) { const h0 = t - r + CART_WET.DELAY; eg.wet = { t0: t - r, gaps: [1.2, 0.34], hits: [h0, h0 + 1.2, h0 + 1.54] }; eg.wetDone = true; } }
+  { const r = qn('cartCat', -1), f = qn('cartCatFlee', -1);
+    if ((r >= 0 || f >= 0) && st.at !== 'hub') {
+      const P = catPath(net, st, cartLightR(t), qn('cartCatFrom', 1) < 0 ? -1 : 1), walk = r >= 0 && r < CART_CAT.WALK;
+      eg.cat = { phase: f >= 0 ? 'flee' : walk ? 'walk' : 'sit', t: f >= 0 ? f : walk ? r : r - CART_CAT.WALK, from: P.from, side: qn('cartCatSide', 1) < 0 ? -1 : 1, path: P.pts, dir: st.dir, edge: st.edge, s: st.s, R: cartLightR(t), flee0: 1 };
+    } }
+}
+function cartEggInfo() {
+  const eg = cart.eggs, M = cart.map;
+  return { ring: eg.ring ? { s0: Math.round(eg.ring.s0), t0: eg.ring.t0, lap: Math.round(eg.ring.lap * 100) / 100 } : null, wet: eg.wet ? eg.wet.hits : null, wetDone: eg.wetDone, cat: eg.cat ? { phase: eg.cat.phase, t: Math.round(eg.cat.t * 100) / 100, from: eg.cat.from, side: eg.cat.side } : null, catDone: eg.catDone,
+    niche: { ...eg.niche }, catPx: M.catPx || null, dash: M.dash ? { head: Math.round(M.dash.head), a: M.dash.a, px: M.dash.px.slice(0, 4).map(i => [i % M.w, Math.floor(i / M.w)]) } : null, niches: M.V && M.V.niches ? M.V.niches.map(n => [n.x, n.y]) : [], basement: M.V && eg.basement ? M.toPx(eg.basement.x, eg.basement.y) : null };
+}
 // что с вагонеткой — для проверок и снимков (__p3.cart); на экране этого нет
 function cartInfo() {
   const st = cart.st, M = cart.map, S0 = stationUnder(cart.net, st);
   return { at: st.at, tube: st.tube, edge: st.edge, s: Math.round(st.s), dir: st.dir, v: Math.round(st.v * 10) / 10, ph: Math.round(st.ph * 100) / 100, strokes: st.strokes, mouth: cart.net.mouths[st.mouth], turn: st.turnTo, latch: st.latch,
     view: M.view, k: M.V ? Math.round(M.V.k * 1e5) / 1e5 : 0, station: S0 ? S0.id : null, open: [...cart.open], ring: ringUnder(cart.net, st), t: Math.round(cart.t * 10) / 10,
     armed: st.armed, armedD: Math.round(st.armedD), blades: Object.fromEntries(Object.entries(st.blades).map(([k, b]) => [k, [b.at, b.to, b.normal]])), calm: Math.round(st.calm * 10) / 10, neck: { ...st.neck }, found: [...st.found], branches: [...pocket.branches],
-    px: M.cart, ember: M.ember, frame: [M.w, M.h], prep: cart.prep ? cart.prep.length : 0, knots: M.V ? M.V.knots.map(q => [q.id, q.x, q.y]) : [], nodes: M.V ? Object.fromEntries(Object.entries(M.V.legs).map(([id, q]) => [id, [q.x, q.y]])) : {}, ms: { frame: Math.round(M.ms.frame * 100) / 100, layout: Math.round(M.ms.layout * 10) / 10, face: Math.round((M.ms.face || 0) * 10) / 10, print: Math.round((cart.printMs || 0) * 100) / 100 } };
+    eggs: cartEggInfo(), px: M.cart, ember: M.ember, frame: [M.w, M.h], prep: cart.prep ? cart.prep.length : 0, knots: M.V ? M.V.knots.map(q => [q.id, q.x, q.y]) : [], nodes: M.V ? Object.fromEntries(Object.entries(M.V.legs).map(([id, q]) => [id, [q.x, q.y]])) : {}, ms: { frame: Math.round(M.ms.frame * 100) / 100, layout: Math.round(M.ms.layout * 10) / 10, face: Math.round((M.ms.face || 0) * 10) / 10, print: Math.round((cart.printMs || 0) * 100) / 100 } };
 }
 // стороны ввода — те же клавиши, что у ходьбы (по месту клавиши: русская раскладка тоже), и прежний стик телефона: на круге — как
 // этап 0; в трубе — вбок только явно и одним шагом на движение (cart.js stickKeys, решение сборки §2.5)
@@ -1087,12 +1112,20 @@ function cartKeys(dt = 0) {
 // шаг езды: ход, круг и стрелки (cart.js), звук; свет уголька находит пасхальные ветки; смены зоны, счёта юга и хода ногами нет
 function cartTick(dt) {
   const st = cart.st;
+  if (CART_STILL) dt = 0;                                                       // снимок: время карты стоит
   if (!cart.heard && (keys.size || stick.on)) cart.heard = true;              // звук — с первого дела странника (контекст звука встаёт по жесту)
   cartStep(cart.net, st, dt, cartKeys(dt));
   cart.t += dt;
   // нашёл ветку — помнится в кармане (опись, а не место); под ?cart=all видны все и так
   const got = discover(cart.net, st, cartLightR(cart.t));
   if (got.length && CART_Q === '1') { for (const id of got) if (!pocket.branches.includes(id)) pocket.branches.push(id); savePocket(); }
+  // пасхалки по времени (carteggs.js): звон вернулся слева — постаревший; телефон в нише на ходу и обрыв на тормозе; кот молчит
+  for (const e of eggTick(cart.net, cart.eggs, st, cart.t, dt, cartLightR(cart.t))) {
+    if (!cart.heard) continue;
+    if (e.k === 'ringBack') USND.ringPass(-1, true);
+    else if (e.k === 'bell') USND.phone(CART_NICHE.RING);
+    else if (e.k === 'bellCut') USND.phoneCut();
+  }
   if (cart.heard) {
     if (!cart.sound) { cart.sound = true; USND.roomOn(true, 'line'); }         // гул трубы
     for (const e of st.ev) {
@@ -1122,13 +1155,18 @@ function cartTick(dt) {
   if (cart.prep && cart.prep.length && cart.map.prepareSome(cart.prep[0], CART_PREP_MS)) cart.prep.shift();
 }
 // стук на карте: волна поднятого тона, хвост трубы; изредка стучат в ответ — но не у закрытой станции (§4.3).
-// Пасхалки стука (звон по кольцу, «раз — потом два» у подвала, эхо тупика) — следующим рукам: сюда, по cart.knocks и месту вагонетки
-// (cart.st.edge, cart.st.s; кольцо — cart.net.cup, тупики — узлы 'end' в cart.net.nodes); рисунок — слоем cart.map.layers
+// Пасхалки стука (carteggs.js eggKnock): на кольце хвост металла уходит вправо — звон пошёл по кольцу (K); у затопленного подвала
+// «раз — потом два» — сразу тот же ритм из-за воды, глухо (C; тогда из темноты не отвечают); от торца тупика впереди — тихий отзвук
+// через 2·d/1250 с (эхо: отражение, не ответ — ответ из темноты прежний)
 function cartKnock() {
   cart.knocks.push(cart.t); if (cart.knocks.length > 6) cart.knocks.shift();
-  cart.heard = true; USND.knock(1); USND.tubeTail(1.2);
+  cart.heard = true;
+  const ev = eggKnock(cart.net, cart.eggs, cart.st, cart.t, cart.knocks), ring = ev.some(e => e.k === 'ring'), wet = ev.find(e => e.k === 'wet');
+  USND.knock(1); if (ring) USND.ringPass(1, false); else USND.tubeTail(1.2);
+  if (wet) { USND.knocksDull(1, wet.hits[0]); USND.knocksDull(2, wet.hits[1], 1, wet.gaps[1]); }
+  for (const e of ev) if (e.k === 'echo') USND.knockEcho(0.45 + 0.55 * (1 - e.d / 2500), e.at);
   const S0 = stationUnder(cart.net, cart.st);
-  if (!cart.answerAt && !(S0 && !cart.open.has(S0.id)) && Math.random() < 0.18) cart.answerAt = cart.t + 2 + Math.random() * 1.5;
+  if (!wet && !cart.answerAt && !(S0 && !cart.open.has(S0.id)) && Math.random() < 0.18) cart.answerAt = cart.t + 2 + Math.random() * 1.5;
 }
 // кадр карты: вид по месту вагонетки (перестановкой), буфер кодов, оттиск. Кадр F (§7): ночи изнанки нет (dark null), дымки, тумана,
 // звёзд, луны, огня горизонта и контура нет; носитель — гравюра по всей карте (RING_MEDIUM[0]); пластина — по кольцу под вагонеткой
@@ -1141,7 +1179,7 @@ function cartFrame() {
   }
   const M = cart.map, st = cart.st, tk = TK !== null ? TK : S.t * 60, t0 = performance.now();
   M.layout(viewOf(cart.net, st));
-  M.draw(st, { t: cart.t, knocks: cart.knocks, now: cart.t });
+  M.draw(st, { t: cart.t, knocks: cart.knocks, now: cart.t, eggs: cart.eggs });
   const ru = ringUnder(cart.net, st), pl0 = ru.t > 0 ? plateMix(plateOf(ru.a, plateK()), plateOf(ru.b, plateK()), ru.t) : plateOf(ru.a, plateK());
   const pl = CART_VIGN === 1 ? pl0 : { ...pl0, vign: pl0.vign.map(v => v * CART_VIGN) };
   setMed(mediumOf(0), mediumOf(0), PAT0, PAT0);

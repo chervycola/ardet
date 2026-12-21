@@ -75,6 +75,7 @@ const GPEN = await import('../src/render/pen.js');            // перо пло
 const SHT = await import('../proto3d/sheet.js');              // лист рисунков по часу: лампы горят в свой час
 const CRT = await import('../proto3d/cart.js');               // вагонетка: сеть, ход, круг, станции (план подземки, этап 0)
 const CMAP = await import('../proto3d/cartmap.js');           // карта вагонетки: рисунок в буфер кодов
+const CEGG = await import('../proto3d/carteggs.js');          // пасхалки вагонетки: пятно-след, звон по кольцу, «раз — потом два», кот, ниши, эхо тупика
 const PLOT_LAYER_SIGNS = () => { const P = PLOT_MOD; return P.PLOT_SIGNS || P.PLOT_LAYER || P.default || []; };
 const PLOT_MOD = await import('../src/content/plot_layer.js');   // таблички слоя: фасад тумбы
 const PROTO = await import('../src/ui/protocol.js');          // выбор набора реплик, общий у двух игр
@@ -5085,7 +5086,7 @@ test('карта вагонетки v2: общий лик ×2 — вид ×2 в�
 });
 
 test('карта вагонетки v2: канон по буферу во всех стилях — краски только {0, 51, 102, 117, 153}, СВЕЧА — одна точка (уголёк), LIT — только у открытых станций; перья, платформы и карандаш — кодами сети; лицо гравюры — без кромок', () => {
-  for (const [style, w, h] of [['raster', 960, 540], ['atlas', 960, 540], ['sheet', 960, 540], ['engrave', 960, 540], ['atlas', 585, 1266]]) for (const mode of ['1', 'all']) {
+  for (const [style, w, h] of [['raster', 960, 540], ['atlas', 960, 540], ['sheet', 960, 540], ['engrave', 960, 540], ['atlas', 585, 1266], ['sheet', 585, 1266]]) for (const mode of ['1', 'all']) {
     const open = CRT.openSet(CART_NET, mode), M = CMAP.makeCartMap(CMAP_GEO(open, style), w, h), ink = CMAP.LOOK[style].ink;
     const cases = [['hub', () => v2at('W', 0)], ['стрелка нилометра переведена', () => { const st = v2at('S', 300, 1, 200); v2run(st, 0.9, t => ({ right: t < 0.05 })); return st; }],
       ['перекрёсток отеля, перо налево', () => { const st = v2at('S', 7300, 1, 200); v2run(st, 0.9, t => ({ left: t < 0.05 })); return st; }],
@@ -5109,7 +5110,8 @@ test('карта вагонетки v2: канон по буферу во все
   // в исходнике рисунка по-прежнему ни текста, ни путей, ни градиентов, ни прозрачности (проверка этапа 0 держит и новые части)
   const src = read('../proto3d/cartmap.js');
   for (const w of ['fillText', 'strokeText', 'arc(', 'stroke(', 'fill(', 'Gradient', 'globalAlpha', 'CINNABAR']) ok(!src.replace(/\/\/.*$/gm, '').includes(w), 'в cartmap.js есть «' + w + '»');
-  eq(CMAP.styleOf(undefined), 'atlas', 'стиль по умолчанию:'); ok(read('../proto3d/main.js').includes("Q.get('cartStyle') : 'atlas';"), 'в листе стиль по умолчанию — не atlas');
+  // по умолчанию — «оборот листа» (слово автора 21.12: «Оборот листа» — поправка к решению сборки §4.2); прочие — под флагом
+  eq(CMAP.styleOf(undefined), 'sheet', 'стиль по умолчанию:'); ok(read('../proto3d/main.js').includes("Q.get('cartStyle') : 'sheet';"), 'в листе стиль по умолчанию — не sheet');
 });
 
 test('вагонетка v2: F — пасхальные ветки скрыты, пока круг света уголька не накрыл их стрелку; потом — карандашом и навсегда (карман ardet3d_under, белый список); стрелка ненайденной ветки в руку не идёт; под ?cart=all видны все', () => {
@@ -5122,10 +5124,12 @@ test('вагонетка v2: F — пасхальные ветки скрыты,
   // ненайденная — её стрелка в руку не идёт: едешь мимо; найденная — в руку
   { const st = v2at('WN', sS + 2000, -1, 300); v2run(st, 0.02, {}); ok(st.armed !== 'sw:stub', 'стрелка ненайденной ветки в руке');
     st.found.add('stub'); v2run(st, 0.02, {}); eq(st.armed, 'sw:stub', 'стрелка найденной ветки не в руке:'); }
-  // рисунок: до находки ветки нет; после — карандашом (нить кости в одну точку без русла)
-  const M = CMAP.makeCartMap(CMAP_GEO(CRT.openSet(net, '1'), 'atlas'), 960, 540), T = () => M.V.threads['egg:stub'];
-  const count = st => { M.layout('WN'); M.draw(st, { t: 0, now: 0 }); let on = 0, n = 0; const th = T(); for (let j = 8; j < th.s.length; j += 2) { const x = th.px[j * 2], y = th.px[j * 2 + 1]; if (x < 1 || y < 1 || x >= M.w - 1 || y >= M.h - 1) continue; if (CRT.nearOn(net.edges.WN, CRT.edgeAt(net.edges['egg:stub'], th.s[j])).d < 120) continue; n++; let hit = false; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (M.buf[((y + dy) * M.w + x + dx) * 4 + 1] === 102) hit = true; if (hit) on++; } return on / Math.max(1, n); };
-  { const st = v2at('NP', 500, 1, 0); ok(count(st) < 0.1, 'ненайденная ветка нарисована'); st.found.add('stub'); ok(count(st) > 0.85, 'найденная ветка не нарисована карандашом'); }
+  // рисунок: до находки ветки нет; после — карандашом (нить краской сети в одну точку без русла) — в атласе и на листе (по умолчанию)
+  for (const style of ['atlas', 'sheet']) {
+    const M = CMAP.makeCartMap(CMAP_GEO(CRT.openSet(net, '1'), style), 960, 540), T = () => M.V.threads['egg:stub'], ink = CMAP.LOOK[style].ink;
+    const count = st => { M.layout('WN'); M.draw(st, { t: 0, now: 0 }); let on = 0, n = 0; const th = T(); for (let j = 8; j < th.s.length; j += 2) { const x = th.px[j * 2], y = th.px[j * 2 + 1]; if (x < 1 || y < 1 || x >= M.w - 1 || y >= M.h - 1) continue; if (CRT.nearOn(net.edges.WN, CRT.edgeAt(net.edges['egg:stub'], th.s[j])).d < 120) continue; n++; let hit = false; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (M.buf[((y + dy) * M.w + x + dx) * 4 + 1] === ink) hit = true; if (hit) on++; } return on / Math.max(1, n); };
+    const st = v2at('NP', 500, 1, 0); ok(count(st) < 0.1, style + ': ненайденная ветка нарисована'); st.found.add('stub'); ok(count(st) > 0.85, style + ': найденная ветка не нарисована карандашом');
+  }
   // карман: найденное — в поле branches по белому списку; под ?cart=all — все
   const mn = read('../proto3d/main.js');
   ok(mn.includes("branches: Array.isArray(d.branches) ? [...new Set(d.branches.filter(id => CART_EGGS.includes(id)))] : [] }") && mn.includes('palm: null, branches: [] };'), 'в кармане нет поля веток с белым списком');
@@ -5140,14 +5144,220 @@ test('вагонетка v2: звук — перо дошло, возврат п
   ok(!/cartsketch|sketchNet|cartSketch/.test(mn), 'набросок сети остался в листе');
 });
 
-test('вагонетка v2: цена — кадр карты ≤ 2 мс (медиана), смена вида ≤ 50 мс', () => {
-  const M = CMAP.makeCartMap(CMAP_GEO(CRT.openSet(CART_NET, 'all'), 'atlas'), 960, 540);
-  for (const k of CART_NET.views) M.prepare(k);
-  const lay = []; for (const k of CART_NET.views) { M.view = null; M.views.clear(); const t0 = performance.now(); M.layout(k); lay.push(performance.now() - t0); }
-  const st = v2at('S', 300, 1, 300, CRT.EGGS); const fr = [];
-  for (let i = 0; i < 180; i++) { CRT.cartStep(CART_NET, st, 1 / 60, { fwd: true }); M.layout(CRT.viewOf(CART_NET, st)); M.draw(st, { t: i / 60, knocks: [i / 60 - 0.5], now: i / 60 }); fr.push(M.ms.frame); }
+// ── ВАГОНЕТКА, вторая редакция: пасхалки (решение сборки §3; proto3d/carteggs.js) — без новых слов: коды кадра карты и звуки ──
+const eggMap = (style, mode = 'all', w = 960, h = 540) => CMAP.makeCartMap(CMAP_GEO(CRT.openSet(CART_NET, mode), style), w, h);
+const eggRing = (edge, s, ago = 0) => { const eg = CEGG.eggState(CART_NET); eg.ring = { s0: CRT.ringS(CART_NET, edge, s), t0: -ago, L: eg.ringL, lap: eg.ringL / CEGG.RINGK.V }; return eg; };
+const eggCat = (st, phase, t, from = 1, side = 1) => { const eg = CEGG.eggState(CART_NET), P = CEGG.catPath(CART_NET, st, CMAP.lightR(0), from); eg.cat = { phase, t, from: P.from, side, path: P.pts, dir: st.dir, edge: st.edge, s: st.s, flee0: 1 }; return eg; };
+
+test('вагонетка v2: пасхалка A — пятно-след: у кромки кольца резкий край снаружи, ореол внутрь редеет (≈14 точек общего вида); второй след — только дугой обрубка, обрубок кончается там, где кончилось пятно; в рисунке пятно — только у кромки и внутрь, во всех стилях', () => {
+  const net = CART_NET, SF = CEGG.stainField(net), S0 = CEGG.STAIN, C1 = SF.C1, C2 = SF.C2;
+  near(S0.HALO * 0.0239, 14, 0.5, 'ореол — не ≈14 точек общего вида:');
+  const d2 = p => Math.abs(Math.hypot(p.x - C2.x, p.y - C2.y) - SF.rOf(Math.atan2(p.y - C2.y, p.x - C2.x)));
+  // первый след по 72 углам (мимо второго): снаружи — ноль сразу, у кромки — сильно, внутрь — реже, за ореолом — ноль
+  let n = 0;
+  for (let i = 0; i < 72; i++) {
+    const th = -Math.PI + (i + 0.5) / 72 * 2 * Math.PI, r = SF.rOf(th), P = d => ({ x: C1.x + Math.cos(th) * (r + d), y: C1.y + Math.sin(th) * (r + d) });
+    { const q = P(-300), u = SF.arcU(q.x, q.y); if (u > -0.15 && u < 1.15 && d2(q) < S0.HALO + 300) continue; }   // у дуги второго следа — его пятно
+    n++; const a = q => SF.at(q.x, q.y);
+    eq(a(P(12)), 0, `угол ${i}: пятно снаружи кромки:`);
+    ok(a(P(-20)) >= 1 - S0.UNEVEN - 1e-9 && a(P(-150)) < a(P(-20)) && a(P(-400)) < a(P(-150)) && a(P(-S0.HALO - 20)) === 0, `угол ${i}: ореол не редеет внутрь: ${[-20, -150, -400, -S0.HALO - 20].map(d => a(P(d)).toFixed(2))}`);
+  }
+  ok(n >= 66, 'углов проверено мало: ' + n);
+  // второй след: вдоль обрубка — пятно внутрь (к своему центру), снаружи ноль; у конца обрубка ещё есть, за концом — нет
+  const E = net.edges['egg:stub'], inn = q => { const l = Math.hypot(C2.x - q.x, C2.y - q.y); return { x: (C2.x - q.x) / l, y: (C2.y - q.y) / l }; };
+  near(SF.arcU(E.a.x, E.a.y), 0, 1e-6, 'второй след начинается не у пересечения:'); near(SF.arcU(E.b.x, E.b.y), 1, 1e-6, 'обрубок кончается не там, где кончилось пятно:');
+  for (const s of [150, E.L / 2, E.L - 60]) { const q = CRT.edgeAt(E, s), u = inn(q); ok(SF.at(q.x + u.x * 25, q.y + u.y * 25) > 0 && SF.at(q.x - u.x * 25, q.y - u.y * 25) === 0, `вдоль обрубка в ${Math.round(s)}: второго пятна нет или оно снаружи`); }
+  { const a0 = Math.atan2(E.b.y - C2.y, E.b.x - C2.x), sg = SF.arcU(CRT.edgeAt(E, E.L - 50).x, CRT.edgeAt(E, E.L - 50).y) < 1 ? 1 : -1, r0 = SF.rOf(a0);
+    // по углу вокруг C2: дальше конца — на 300 ед. по дуге; сторона «дальше» — та, где arcU > 1
+    for (const k of [1, -1]) { const a = a0 + k * 300 / r0, r = SF.rOf(a), q = { x: C2.x + Math.cos(a) * (r - 25), y: C2.y + Math.sin(a) * (r - 25) }; if (SF.arcU(q.x, q.y) > 1) eq(SF.at(q.x, q.y), 0, 'за концом обрубка второе пятно не кончилось:'); }
+    ok(sg !== 0, ''); }
+  // рисунок: пятно (разница с картой без пятна) — только у кромки и внутрь следа (или второго — по дуге обрубка), в каждом стиле не меньше
+  // тысячи точек общего вида
+  const noStain = { ...net, eggs: { ...net.eggs, stub: undefined } };
+  for (const style of CMAP.STYLES) {
+    const geo = CMAP_GEO(CRT.openSet(net, '1'), style), A = CMAP.makeCartMap(geo, 960, 540), B = CMAP.makeCartMap({ ...geo, net: noStain }, 960, 540);
+    const va = A.layout('disc'), vb = B.layout('disc'), k = va.k; let diff = 0, bad = 0;
+    for (let y = 0; y < 540; y++) for (let x = 0; x < 960; x++) {
+      const i = (y * 960 + x) * 4; if (va.lo[i] === vb.lo[i] && va.lo[i + 1] === vb.lo[i + 1] && va.hi[i] === vb.hi[i] && va.hi[i + 1] === vb.hi[i + 1]) continue;
+      diff++; const p = { x: va.ox + (x + 0.5 - 480) / k, y: va.oy + (y + 0.5 - 270) / k }, s1 = (Math.hypot(p.x - C1.x, p.y - C1.y) - SF.rOf(Math.atan2(p.y - C1.y, p.x - C1.x))) * k;
+      const s2 = (Math.hypot(p.x - C2.x, p.y - C2.y) - SF.rOf(Math.atan2(p.y - C2.y, p.x - C2.x))) * k, u = SF.arcU(p.x, p.y);
+      if (!((s1 <= 1 && s1 >= -S0.HALO * k - 1) || (u >= -0.01 && u <= 1.01 && s2 <= 1 && s2 >= -S0.HALO * k - 1))) bad++;
+    }
+    ok(diff >= 1000 && bad === 0, `${style}: пятно — ${diff} точек, из них не у кромки и не внутрь ${bad}`);
+  }
+});
+
+test('вагонетка v2: пасхалка B — петля в кадре и в звуке: перо шейки «на круг» — щёлка на стебле, на размахе вздрагивает (на миг — наоборот), покой 4 с — на выходе; размах щёлкает, визг на кривой — только на круге', () => {
+  const N = CART_NET.nodes.neck;
+  for (const style of ['sheet', 'atlas', 'raster', 'engrave']) {
+    const M = eggMap(style), ink = CMAP.LOOK[style].ink, st = v2at('egg:loop', 900, 1, 300, ['loop']); M.layout(CRT.viewOf(CART_NET, st));
+    const legs = M.V.legs.neck.legs, gap = L2 => { let g = 0, n = 0; for (let j = 0; j < L2.length; j += 2) { const x = L2[j], y = L2[j + 1]; if (x < 0 || y < 0 || x >= M.w || y >= M.h) continue; n++; if (M.buf[(y * M.w + x) * 4 + 1] !== ink) g++; } return [g, n]; };
+    const pose = () => { M.draw(st, { t: 0, now: st.t }); return { stem: gap(legs[N.stem]), l1: gap(legs[N.l1]), l2: gap(legs[N.l2]) }; };
+    st.calm = 0; st.neck.at = 0; st.neck.twitch = -9; const a = pose();
+    st.neck.twitch = st.t; const b = pose();
+    st.neck.twitch = -9; st.neck.at = 1; const c = pose();
+    ok(a.stem[1] > 0 && a.stem[0] === a.stem[1] && a.l1[0] < a.l1[1], `${style}: «на круг» — не щёлка на стебле: ${JSON.stringify(a)}`);
+    ok(b.stem[0] < b.stem[1] && b.l1[0] === b.l1[1] && b.l2[0] === b.l2[1], `${style}: на размахе перо не вздрогнуло: ${JSON.stringify(b)}`);
+    ok(c.l1[0] === c.l1[1] && c.l2[0] === c.l2[1] && c.stem[0] < c.stem[1], `${style}: на выходе — не щёлка на петле: ${JSON.stringify(c)}`);
+  }
+  { const st = v2at('egg:loop', 900, 1, 300, ['loop']), ev = v2run(st, 2.2, { fwd: true }); ok(ev.filter(e => e.k === 'snap').length >= 2 && st.neck.twitch > 0, 'размах в петле — перо не вздрагивает'); }
+  const mn = read('../proto3d/main.js');
+  ok(mn.includes("USND.curve(cart.net.edges[st.edge] && cart.net.edges[st.edge].closed ? st.v / CART.VMAX : 0)") && mn.includes("e.k === 'snap') USND.leverClank(0.4)"), 'визг на кривой не только на круге или размах беззвучен');
+});
+
+test('вагонетка v2: пасхалка K — звон обходит кольцо: стук на кольце — черта по нити по часовой (4,3 тыс. ед./с), через ≈14 с возвращается вполсилы, слева; второй стук до возврата гасит; частый стук и не на кольце — звона нет', () => {
+  const net = CART_NET, L = net.cup.arcs.reduce((a, A) => a + net.edges[A.id].L, 0);
+  { const st = v2at('NP', 4000), eg = CEGG.eggState(net), ev = CEGG.eggKnock(net, eg, st, 10, [10]);
+    ok(ev.some(e => e.k === 'ring') && eg.ring && eg.ring.lap > 13.5 && eg.ring.lap < 15, 'стук на кольце — звон не пошёл или круг не ≈14 с: ' + (eg.ring && eg.ring.lap));
+    let back = null; for (let t = 10; t < 30; t += 0.05) if (CEGG.eggTick(net, eg, st, t, 0.05, 1200).some(e => e.k === 'ringBack')) { back = t; break; }
+    ok(back !== null && back - 10 >= L / 4300 - 1e-9 && back - 10 < L / 4300 + 0.06, 'звон вернулся не через круг: ' + back); }
+  { const st = v2at('NP', 4000), eg = CEGG.eggState(net); CEGG.eggKnock(net, eg, st, 10, [10]); const ev = CEGG.eggKnock(net, eg, st, 16, [10, 16]); let back = 0;
+    for (let t = 16; t < 45; t += 0.1) if (CEGG.eggTick(net, eg, st, t, 0.1, 1200).some(e => e.k === 'ringBack')) back++;
+    ok(ev.some(e => e.k === 'mud') && back === 0, 'второй стук до возврата не погасил звон: возвратов ' + back); }
+  { const eg = CEGG.eggState(net); ok(!CEGG.eggKnock(net, eg, v2at('S', 4000), 10, [10]).some(e => e.k === 'ring') && !eg.ring, 'стук на радиусе — звон по кольцу'); }
+  { const eg = CEGG.eggState(net); ok(!CEGG.eggKnock(net, eg, v2at('NP', 4000), 10, [8.5, 10]).some(e => e.k === 'ring'), 'частый стук — звон пошёл'); }
+  for (const style of CMAP.STYLES) {
+    const M = eggMap(style, '1'), st = v2at('WN', 6000), s0 = CRT.ringS(net, 'WN', 6000), eg = eggRing('WN', 6000); M.layout(CRT.viewOf(net, st));
+    M.draw(st, { t: 0, now: 0.6, eggs: eg }); const D = M.dash, b1 = M.buf.slice();
+    ok(D && Math.abs(D.head - (s0 + 4300 * 0.6)) < 1e-6 && D.px.length >= 6, style + ': черты нет или не там: ' + JSON.stringify(D && [D.head, D.px.length]));
+    const rp = CRT.ringPos(net, D.head), [hx, hy] = M.threadPx(rp.edge, rp.s);
+    ok(D.px.every(i => Math.hypot(i % M.w - hx, Math.floor(i / M.w) - hy) <= CEGG.RINGK.DASH + 3), style + ': черта не у головы звона');
+    M.draw(st, { t: 0, now: 0.6, eggs: CEGG.eggState(net) }); const b0 = M.buf; let lifted = 0;
+    for (const i of D.px) { const a = b1[i * 4], z = b0[i * 4]; if (style === 'sheet' ? a < z : (b0[i * 4 + 1] === 51 && b1[i * 4 + 1] === 0) || a > z) lifted++; }
+    ok(lifted >= 0.8 * D.px.length, `${style}: черта не подняла тон: ${lifted} из ${D.px.length}`);
+    M.draw(st, { t: 0, now: eg.ring.lap * 0.97, eggs: eg }); ok(M.dash && Math.abs(M.dash.a - (1 - 0.5 * 0.97)) < 1e-9, style + ': к возврату черта не вполсилы');
+    M.draw(st, { t: 0, now: eg.ring.lap + 0.01, eggs: eg }); eq(M.dash, null, style + ': черта после возврата:');
+  }
+  const mn = read('../proto3d/main.js'), us = read('../proto3d/undersound.js');
+  ok(mn.includes('if (ring) USND.ringPass(1, false); else USND.tubeTail(1.2);') && mn.includes("if (e.k === 'ringBack') USND.ringPass(-1, true);"), 'звон уходит вправо и возвращается слева — не так');
+  ok(/export function ringPass\(pan = 1, aged = false\)/.test(us) && /createStereoPanner/.test(us.slice(us.indexOf('export function ringPass'))), 'нет звука ringPass с панорамой');
+});
+
+test('вагонетка v2: пасхалка C — «раз — потом два» у затопленного подвала: ближе 400 ед. — сразу тот же ритм из-за воды, глухо, и волны от подвала; «три раза подряд» — нет; дальше — нет; раз за загрузку; ответ из темноты тогда молчит', () => {
+  const net = CART_NET, bs = net.stations.find(S => S.key === 'basement'), W0 = CEGG.WET;
+  eq([W0.R, W0.PAUSE, W0.PAIR], [400, [0.6, 2.5], 0.6], 'мерки ритма:');
+  eq([[20, 21.2, 21.5], [15, 20, 21.2, 21.5], [19.5, 20, 21.2, 21.5], [20, 20.3, 20.6], [20, 22.9, 23.2], [20, 21.2, 21.9], [20, 20.4, 20.7]].map(k => !!CEGG.wetRhythm(k)), [true, true, false, false, false, false, false], 'ритм «раз — потом два»:');
+  const st = v2at('W', bs.s), eg = CEGG.eggState(net), cp = CRT.cartPos(net, st);
+  ok(Math.hypot(cp.x - bs.place.x, cp.y - bs.place.y) <= 400, 'у станции подвала — дальше 400 ед. от подвала');
+  const w = CEGG.eggKnock(net, eg, st, 21.5, [20, 21.2, 21.5]).find(e => e.k === 'wet');
+  ok(w && Math.abs(w.hits[0] - W0.DELAY) < 1e-9 && Math.abs(w.hits[1] - w.hits[0] - 1.2) < 1e-6 && Math.abs(w.hits[2] - w.hits[1] - 0.3) < 1e-6, 'ответ не сразу тем же ритмом: ' + JSON.stringify(w));
+  ok(!CEGG.eggKnock(net, eg, st, 41.5, [20, 21.2, 21.5, 40, 41.2, 41.5]).some(e => e.k === 'wet'), 'ответили второй раз за загрузку');
+  ok(!CEGG.eggKnock(net, CEGG.eggState(net), st, 20.6, [20, 20.3, 20.6]).some(e => e.k === 'wet'), 'ответили на «три раза подряд»');
+  ok(!CEGG.eggKnock(net, CEGG.eggState(net), v2at('W', bs.s + 500), 21.5, [20, 21.2, 21.5]).some(e => e.k === 'wet'), 'ответили дальше 400 ед. от подвала');
+  for (const style of CMAP.STYLES) {
+    const M = eggMap(style, '1'), s2 = v2at('W', bs.s); M.layout(CRT.viewOf(net, s2));
+    const e2 = CEGG.eggState(net); e2.wet = { t0: 0, gaps: [1.2, 0.3], hits: [0.45, 1.65, 1.95] };
+    const now = 0.45 + 0.5 * W0.LIFE; M.draw(s2, { t: 0, now, eggs: e2 }); const a = M.buf.slice(); M.draw(s2, { t: 0, now, eggs: CEGG.eggState(net) }); const b = M.buf;
+    const [bx, by] = M.toPx(bs.place.x, bs.place.y), r = 0.5 * W0.WAVE * M.V.k; let on = 0, n = 0;
+    for (let q = 0; q < 64; q++) { const x = Math.round(bx + r * Math.cos(q / 64 * 6.2832)), y = Math.round(by + r * Math.sin(q / 64 * 6.2832)), i = (y * M.w + x) * 4; if (b[i + 1] !== 0 && !(b[i + 1] === 51 && style !== 'raster' && style !== 'sheet')) continue; n++; if (a[i] !== b[i] || a[i + 1] !== b[i + 1]) on++; }
+    ok(n >= 16 && on / n > 0.6, `${style}: волны от подвала нет: ${on} из ${n}`);
+  }
+  const mn = read('../proto3d/main.js');
+  ok(mn.includes('USND.knocksDull(1, wet.hits[0]); USND.knocksDull(2, wet.hits[1], 1, wet.gaps[1]);') && mn.includes('if (!wet && !cart.answerAt'), 'ответ из-за воды — не глухой стук тем же ритмом, или из темноты отвечают ещё раз');
+  ok(/export function knocksDull\(/.test(read('../proto3d/undersound.js')), 'нет глухого стука из-за воды');
+});
+
+test('вагонетка v2: пасхалка D — кот идёт к угольку: стоишь 2,5 с на тёмном перегоне — выходит из-за края круга света, садится у уголька мордой к нему, раз моргает; тронулся — отскок; раз за загрузку; у станции, у развилки и на круге не приходит; силуэт ночи, глаз — кость', () => {
+  const net = CART_NET, C0 = CEGG.CAT, run = (st, eg, sec, K = {}) => { const ev = []; for (let t = 0; t < sec; t += 1 / 60) { CRT.cartStep(net, st, 1 / 60, K); for (const e of CEGG.eggTick(net, eg, st, t, 1 / 60, 1200, () => 0.3)) ev.push({ ...e, t }); } return ev; };
+  eq([C0.STAND, C0.WALK, C0.CLEAR], [2.5, 1.5, 120], 'мерки кота:');
+  { const st = v2at('S', 4000), eg = CEGG.eggState(net), ev = run(st, eg, 5), w = ev.find(e => e.phase === 'walk'), s = ev.find(e => e.phase === 'sit');
+    ok(w && Math.abs(w.t - 2.5) < 0.04 && s && Math.abs(s.t - 4) < 0.04, 'кот не через 2,5 с или не сел через 1,5 с: ' + JSON.stringify(ev));
+    const p0 = eg.cat.path[0], cp = CRT.cartPos(net, st); near(Math.hypot(p0.x - cp.x, p0.y - cp.y), 1200, 40, 'кот выходит не из-за края круга света:');
+    const ev2 = run(st, eg, 1, { fwd: true }); ok(ev2.some(e => e.phase === 'flee') && ev2.some(e => e.phase === 'gone') && eg.catDone, 'тронулся — кот не отскочил');
+    CRT.placeCart(net, st, 'S', 4000, 1, 0); ok(!run(st, eg, 6).some(e => e.k === 'cat'), 'кот пришёл второй раз за загрузку'); }
+  for (const [nm, edge, s] of [['у станции (крипта)', 'W', 3261], ['у стрелки нилометра', 'S', 1100], ['у перекрёстка отеля', 'S', 8600], ['на круге узла', 'W', 0]]) ok(!run(v2at(edge, s), CEGG.eggState(net), 4).some(e => e.k === 'cat'), 'кот пришёл ' + nm);
+  for (const style of CMAP.STYLES) {
+    const M = eggMap(style), st = v2at('S', 4000); M.layout(CRT.viewOf(net, st)); const g = (x, y) => M.buf[(y * M.w + x) * 4 + 1];
+    const pose = (phase, t) => { M.draw(st, { t: 0, now: 0, eggs: eggCat(st, phase, t) }); return M.catPx; };
+    const sit = pose('sit', 0.3);
+    ok(sit && sit.body.length === 7 && sit.body.every(([x, y]) => g(x, y) === 51) && sit.eye && sit.eye[2] && g(sit.eye[0], sit.eye[1]) === 102, style + ': сидит — не силуэт ночи 4×2 с глазом кости: ' + JSON.stringify(sit));
+    ok(Math.hypot(sit.eye[0] - M.ember[0], sit.eye[1] - M.ember[1]) <= 9 && Math.min(...sit.body.map(([x, y]) => Math.hypot(x - M.ember[0], y - M.ember[1]))) < Math.max(...sit.body.map(([x, y]) => Math.hypot(x - M.ember[0], y - M.ember[1]))), style + ': сел не у уголька');
+    { const dE = ([x, y]) => Math.hypot(x - M.ember[0], y - M.ember[1]), mean = sit.body.reduce((a, q) => a + dE(q), 0) / sit.body.length; ok(dE(sit.eye) < mean - 0.5, style + ': сидит не мордой к угольку'); }
+    const bl = pose('sit', C0.BLINK + 0.2); ok(bl.eye && !bl.eye[2] && g(bl.eye[0], bl.eye[1]) === 51, style + ': не моргает');
+    const op = pose('sit', C0.BLINK + C0.SHUT + 0.1); ok(op.eye && op.eye[2], style + ': моргнул — глаз не открылся');
+    const R = CMAP.lightR(0) * M.V.k, edge = pose('walk', 0); ok(!edge || [...edge.body, ...(edge.eye ? [edge.eye] : [])].every(([x, y]) => Math.hypot(x - M.ember[0], y - M.ember[1]) <= R), style + ': кот виден за кругом света');
+    const mid = pose('walk', 0.9); ok(mid && mid.body.length >= 6 && Math.hypot(mid.body[0][0] - M.ember[0], mid.body[0][1] - M.ember[1]) > 8, style + ': идущего кота нет в кадре или он уже у уголька');
+    const fl = pose('flee', CEGG.CAT.FLEE * 0.9); ok(!fl || fl.body.length < 7 || Math.hypot(fl.body[0][0] - M.ember[0], fl.body[0][1] - M.ember[1]) > 0.7 * R, style + ': отскок — не прочь от уголька');
+    let candle = 0; for (let i = 0; i < M.w * M.h; i++) if (M.buf[i * 4 + 1] === 153) candle++; eq(candle, 1, style + ': тепла не одна точка:');
+  }
+  // флаги снимков: кот уже вышел, сидит, отскочил
+  ok(/cartCat'/.test(read('../proto3d/main.js')) && /cartCatFlee'/.test(read('../proto3d/main.js')), 'нет флагов снимков кота');
+});
+
+test('вагонетка v2: пасхалка H — звонок на ходу: две ниши на дуге мачта → U4 в 2 тыс. ед.; у первой на ходу быстрее 250 ближе 600 — звонок, тормоз обрывает на полузвонке, постоял — молчит до конца загрузки; вторая молчит; в рисунке — выемка (ночь, кость, ночь) во всех стилях', () => {
+  const net = CART_NET, N = CEGG.nichesOf(net), H0 = CEGG.NICHE;
+  eq(N.map(q => q.edge), ['NP', 'NP'], 'ниши не две на дуге мачта → U4:'); near(N[1].s - N[0].s, 2000, 1e-9, 'между нишами:');
+  for (const q of N) for (const j of net.edges.NP.joints) if (net.nodes[j.node].kind === 'switch') ok(Math.abs(j.s - q.s) >= 600, 'ниша ближе 600 ед. к стрелке ' + j.node);
+  const ride = (s0, v0, K, sec, eg = CEGG.eggState(net)) => { const st = v2at('NP', s0, 1, v0), ev = []; for (let t = 0; t < sec; t += 1 / 60) { CRT.cartStep(net, st, 1 / 60, typeof K === 'function' ? K(t, st) : K); for (const e of CEGG.eggTick(net, eg, st, t, 1 / 60, 1200)) ev.push({ ...e, t, s: st.s, v: st.v }); } return { ev, eg, st }; };
+  { const { ev } = ride(1900, 364, { fwd: true }, 9), bells = ev.filter(e => e.k === 'bell');
+    ok(bells.length >= 1 && bells.every(e => Math.abs(e.s - H0.AT[0]) <= 600 && e.v > 250), 'на ходу у первой ниши не звонит или звонит не там: ' + JSON.stringify(bells.map(e => [Math.round(e.s), Math.round(e.v)])));
+    ok(!ev.some(e => e.k === 'bell' && Math.abs(e.s - H0.AT[1]) <= 600), 'вторая ниша звонит'); }
+  ok(!ride(1900, 200, {}, 9).ev.some(e => e.k === 'bell'), 'звонит, хотя ход тише 250 ед./с');
+  { const { ev } = ride(1900, 364, (t, st) => (st.s > H0.AT[0] - 450 ? { back: true } : { fwd: true }), 9), b = ev.find(e => e.k === 'bell'), c = ev.find(e => e.k === 'bellCut');
+    ok(b && c && c.t > b.t && c.t - b.t < H0.RING, 'тормоз не обрывает звонок на полузвонке: ' + JSON.stringify([b && b.t, c && c.t])); }
+  { const eg = CEGG.eggState(net); ride(H0.AT[0] - 100, 0, {}, 1, eg); ok(eg.niche.silent, 'постоял у ниши — не замолчала'); ok(!ride(1900, 364, { fwd: true }, 9, eg).ev.some(e => e.k === 'bell'), 'постоял у ниши — она звонит снова'); }
+  for (const style of CMAP.STYLES) {
+    const M = eggMap(style), st = v2at('NP', 4000, 1, 300); M.layout('NP'); M.draw(st, { t: 0, now: 0 });
+    eq(M.V.niches.length, 2, style + ': ниш в рисунке не две:');
+    for (const q of M.V.niches) { eq(q.cells.map(c => c[2]), [51, 102, 51], style + ': ниша — не ночь, кость, ночь:'); for (const [x, y, c] of q.cells) if (Math.hypot(x - M.cart[0], y - M.cart[1]) > 12) eq(M.buf[(y * M.w + x) * 4 + 1], c, style + ': ниши нет в кадре:'); }
+  }
+  const mn = read('../proto3d/main.js');
+  ok(mn.includes("else if (e.k === 'bell') USND.phone(CART_NICHE.RING);") && mn.includes("else if (e.k === 'bellCut') USND.phoneCut();") && /export function phoneCut\(/.test(read('../proto3d/undersound.js')), 'звонок в нише — не тот звук или не обрывается');
+});
+
+test('вагонетка v2: эхо тупика — стук-эхолот: от торца впереди по графу в пределах волны стука — тихий отзвук через 2·d/1250 с; по перу стрелок; за спиной и дальше волны — нет; ответ из темноты — прежний', () => {
+  const net = CART_NET; eq(CEGG.ECHO.R, CMAP.WAVE.R, 'эхо не в пределах волны стука:'); eq(CEGG.ECHO.V, CMAP.WAVE.R / CMAP.WAVE.LIFE, 'эхо идёт не со скоростью волны:');
+  { const st = v2at('S', 7000), e = CEGG.deadAhead(net, st); ok(e && e.node === 'end:plat:S' && Math.abs(e.d - (net.edges.S.L - 7000 + net.edges['plat:S'].L)) < 1e-6, 'торец платформы отеля не отвечает: ' + JSON.stringify(e));
+    const ev = CEGG.eggKnock(net, CEGG.eggState(net), st, 5, [5]).find(q => q.k === 'echo'); ok(ev && Math.abs(ev.at - 2 * e.d / 1250) < 1e-9, 'эхо не через 2·d/1250 с: ' + JSON.stringify(ev)); }
+  ok(!CEGG.deadAhead(net, v2at('S', 7000, -1)), 'эхо из-за спины'); ok(!CEGG.deadAhead(net, v2at('S', 5000)), 'эхо дальше волны стука');
+  { const e = CEGG.deadAhead(net, v2at('egg:stub', 1000, 1, 0, ['stub'])); ok(e && e.node === 'end:stub' && Math.abs(e.d - 1300) < 1e-6, 'обрубок не отвечает: ' + JSON.stringify(e)); }
+  { const st = v2at('S', 300, 1, 0); ok(!CEGG.deadAhead(net, st), 'прямо по радиусу — эхо'); v2run(st, 0.8, t => ({ right: t < 0.05 })); const e = CEGG.deadAhead(net, st); ok(e && e.node === 'end:nilo', 'перо на ветку — нет эха от торца нилометра: ' + JSON.stringify(e)); }
+  const mn = read('../proto3d/main.js');
+  ok(mn.includes("for (const e of ev) if (e.k === 'echo') USND.knockEcho(") && /export function knockEcho\(/.test(read('../proto3d/undersound.js')), 'эхо тупика — не тот звук');
+  ok(mn.includes('if (!wet && !cart.answerAt && !(S0 && !cart.open.has(S0.id)) && Math.random() < 0.18)'), 'ответ из темноты — не прежний');
+});
+
+test('карта вагонетки v2: пасхалки по канону во всех стилях (стол и телефон) — краски только {0, 51, 102, 117, 153}, СВЕЧА — одна точка (уголёк), глаз кота — кость; пятно, второй след, ниши, черта звона, волны от подвала, кот — кодами сети', () => {
+  const bs = CART_NET.stations.find(S => S.key === 'basement');
+  for (const [style, w, h] of [['sheet', 960, 540], ['atlas', 960, 540], ['raster', 960, 540], ['engrave', 960, 540], ['sheet', 585, 1266], ['atlas', 585, 1266]]) for (const mode of ['1', 'all']) {
+    const M = eggMap(style, mode, w, h), found = mode === 'all' ? CRT.EGGS : [];
+    const cases = [['общий вид: пятно и второй след', () => [v2at('W', 0), {}]], ['звон в пути', () => [v2at('WN', 6000, 1, 0, found), { eggs: eggRing('WN', 6000, 0.6) }]],
+      ['звон на возврате', () => [v2at('WN', 6000, 1, 0, found), { eggs: eggRing('WN', 6000, 13.8) }]],
+      ['волны у подвала', () => { const st = v2at('W', bs.s), eg = CEGG.eggState(CART_NET); eg.wet = { t0: -0.75, gaps: [1.2, 0.3], hits: [-0.3, 0.9, 1.2] }; return [st, { eggs: eg }]; }],
+      ['кот идёт', () => { const st = v2at('S', 4000, 1, 0, found); return [st, { eggs: eggCat(st, 'walk', 0.9, -1, -1) }]; }], ['кот сидит', () => { const st = v2at('S', 4000, 1, 0, found); return [st, { eggs: eggCat(st, 'sit', 0.3) }]; }],
+      ['кот моргает', () => { const st = v2at('S', 4000, 1, 0, found); return [st, { eggs: eggCat(st, 'sit', CEGG.CAT.BLINK + 0.2) }]; }], ['ниши', () => [v2at('NP', 3600, 1, 300, found), {}]],
+      ['обрубок у бруса', () => [v2at('egg:stub', 2200, 1, 100, mode === 'all' ? found : ['stub']), {}]]];
+    for (const [nm, mk] of cases) {
+      const [st, o] = mk(); M.layout(CRT.viewOf(CART_NET, st)); M.draw(st, { t: 30, now: 0, knocks: [], ...o });
+      const what = `${style} ${w}×${h} ${mode} ${nm}`, r = cmapCheck(M, st, what);
+      for (const i of r.lit) { const x = i % M.w, y = Math.floor(i / M.w); ok(M.V.knots.some(k => k.open && Math.abs(k.x - x) <= 2 && Math.abs(k.y - y) <= 2), what + ': LIT не у открытой станции'); }
+      if (M.catPx && M.catPx.eye) eq(M.buf[(M.catPx.eye[1] * M.w + M.catPx.eye[0]) * 4 + 1], M.catPx.eye[2] ? 102 : 51, what + ': глаз кота:');
+    }
+  }
+  const src = read('../proto3d/carteggs.js');
+  ok(!/document|window|getContext|WebGL|AudioContext|USND/.test(src.replace(/\/\/.*$/gm, '')), 'carteggs.js — не чистый модуль');
+  for (const w of ['fillText', 'strokeText', 'arc(', 'stroke(', 'fill(', 'Gradient', 'globalAlpha', 'CINNABAR']) ok(!src.replace(/\/\/.*$/gm, '').includes(w), 'в carteggs.js есть «' + w + '»');
+});
+
+test('вагонетка v2: цена — кадр карты ≤ 2 мс (медиана), смена вида ≤ 50 мс; с пасхалками в кадре (черта звона, волны у подвала, кот) — в атласе и на листе', () => {
   const med = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
-  ok(med(fr) <= 2, 'кадр карты, медиана: ' + med(fr).toFixed(2) + ' мс'); ok(med(lay) <= 50, 'смена вида, медиана: ' + med(lay).toFixed(1) + ' мс');
+  for (const style of ['atlas', 'sheet']) {
+    const M = CMAP.makeCartMap(CMAP_GEO(CRT.openSet(CART_NET, 'all'), style), 960, 540);
+    for (const k of CART_NET.views) M.prepare(k);
+    const lay = []; for (const k of CART_NET.views) { M.view = null; M.views.clear(); const t0 = performance.now(); M.layout(k); lay.push(performance.now() - t0); }
+    const st = v2at('S', 300, 1, 300, CRT.EGGS); const fr = [];
+    for (let i = 0; i < 180; i++) { CRT.cartStep(CART_NET, st, 1 / 60, { fwd: true }); M.layout(CRT.viewOf(CART_NET, st)); M.draw(st, { t: i / 60, knocks: [i / 60 - 0.5], now: i / 60 }); fr.push(M.ms.frame); }
+    // пасхалки в кадре: звон по кольцу, кот у уголька, волны у подвала
+    const s2 = v2at('WN', 6000), e2 = eggRing('WN', 6000), s3 = v2at('S', 4000), e3 = eggCat(s3, 'walk', 0), bs = CART_NET.stations.find(S => S.key === 'basement'), s4 = v2at('W', bs.s), e4 = CEGG.eggState(CART_NET);
+    e4.wet = { t0: 0, gaps: [1.2, 0.3], hits: [0, 1.2, 1.5] };
+    ok(med(fr) <= 2, style + ': кадр карты, медиана: ' + med(fr).toFixed(2) + ' мс'); ok(med(lay) <= 50, style + ': смена вида, медиана: ' + med(lay).toFixed(1) + ' мс');
+    // каждая пасхалка в кадре — своей медианой (одна тяжёлая не прячется за прочими кадрами)
+    for (const [nm, s, e, span] of [['звон', s2, e2, 10], ['кот', s3, e3, 3], ['волны у подвала', s4, e4, 1.8]]) {
+      M.layout(CRT.viewOf(CART_NET, s)); const fe = [];
+      for (let i = 0; i < 60; i++) { if (e.cat) e.cat.t = i / 60 * span; M.draw(s, { t: 0, knocks: [], now: i / 60 * span, eggs: e }); fe.push(M.ms.frame); }
+      ok(med(fe) <= 2, `${style}: кадр с пасхалкой «${nm}», медиана: ${med(fe).toFixed(2)} мс`);
+    }
+  }
 });
 
 console.log(`${pass}/${pass + fail} passed`);

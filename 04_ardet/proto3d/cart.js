@@ -665,6 +665,24 @@ export function walkAhead(net, st, limit, fn) {
     const P = N.ports[routeOf(net, st, N, pi)]; e = P.e; s = P.s; dir = P.out;
   }
 }
+// путь от вагонетки ломаной мира (пасхалка D: кот выходит по нити из-за края круга света): sgn = +1 — куда стоит лицом, −1 — за
+// спиной; сквозь узлы — так, как их сейчас прошла бы вагонетка (по перу, к острию, по шейке; перья не трогает); упор и круг узла —
+// конец. Точки через step ед., первая — сама вагонетка
+export function trackFrom(net, st, sgn, len, step = 40) {
+  if (st.at === 'hub') return [];
+  let e = st.edge, s = st.s, dir = st.dir * sgn, d = 0;
+  const p0 = edgeAt(net.edges[e], s), out = [{ x: p0.x, y: p0.y }], rs = sgn > 0 ? st : { ...st, dir };
+  for (let n = 0; n < 32; n++) {
+    const E = net.edges[e], J = nextJoint(E, s, dir), gap = Math.abs(J.s - s);
+    for (let u = step; u < gap && d + u < len; u += step) { const q = edgeAt(E, s + dir * u); out.push({ x: q.x, y: q.y }); }
+    if (d + gap >= len) { const q = edgeAt(E, s + dir * (len - d)); out.push({ x: q.x, y: q.y }); return out; }
+    d += gap; { const q = edgeAt(E, J.s); out.push({ x: q.x, y: q.y }); }
+    const N = net.nodes[J.node], pi = portIn(N, e, J.s, dir);
+    if (pi < 0 || N.kind === 'hub' || N.kind === 'end') return out;
+    const P = N.ports[routeOf(net, rs, N, pi)]; e = P.e; s = P.s; dir = P.out;
+  }
+  return out;
+}
 // кольцо одной длиной (для следующих рук: звон по кольцу): s ед. по часовой от перекрёстка мачты → { edge, s, x, y, ux, uy }; и обратно —
 // где по кольцу точка ребра дуги
 export function ringPos(net, s) {

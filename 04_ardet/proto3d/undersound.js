@@ -419,5 +419,57 @@ export function tubeTail(len = 1.2) {
   burst('bandpass', 1100, 9, [[0.02, 0.03], [len * 0.4, 0.012], [len, 0]], 0.04);
   for (const [f, lv] of [[523, 0.012], [1187, 0.007], [1931, 0.004]]) tone(f, f * 0.995, len, lv, 0.04, 'triangle');
 }
+// ── пасхалки вагонетки (proto3d/carteggs.js): звуки — по образцу соседних, новых слов нет ──
+// звон по кольцу (K): стук отдаётся металлом обделки — хвост трубы, но уходит в сторону pan (+1 — вправо) и стихает; aged — тот же
+// звон, обошедший кольцо: приходит с другой стороны и тянется к середине, тише, тоньше (верх срезан — постарел) и чуть ниже. Панорама —
+// как у поезда (trainCome, StereoPanner)
+export function ringPass(pan = 1, aged = false) {
+  if (!ensure()) return;
+  const t0 = ctx.currentTime + 0.04, len = aged ? 1.6 : 1.9, lv = aged ? 0.42 : 1, f = aged ? 0.94 : 1;
+  const g = ctx.createGain(), lp = filt('lowpass', aged ? 1250 : 5200, 0.7), sp = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+  env(g, t0, aged ? [[0.4, lv], [len, 0]] : [[0.02, lv], [len * 0.45, lv * 0.4], [len, 0]]);
+  lp.connect(g);
+  if (sp) { sp.pan.setValueAtTime(aged ? pan : 0, t0); sp.pan.linearRampToValueAtTime(aged ? pan * 0.3 : pan, t0 + len); g.connect(sp); sp.connect(out); } else g.connect(out);
+  for (const [fq, l] of [[523, 0.013], [1187, 0.008], [1931, 0.005], [2711, 0.003]]) {
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'triangle';
+    o.frequency.setValueAtTime(fq * f, t0); o.frequency.exponentialRampToValueAtTime(fq * f * 0.995, t0 + len); og.gain.value = l;
+    o.connect(og); og.connect(lp); o.start(t0); o.stop(t0 + len + 0.05);
+  }
+  burst('bandpass', 1100 * f, 9, [[0.02, 0.028], [len * 0.4, 0.011], [len, 0]], 0.04, lp);
+}
+// из-за воды (C): тот же стук, что у двери подвала (knocks), но глухо — через низкий фильтр; gap — между ударами, с
+export function knocksDull(n = 1, at = 0, level = 1, gap = 0.34) {
+  if (!ensure()) return;
+  const lp = filt('lowpass', 380, 0.8), g = ctx.createGain(); g.gain.value = level; lp.connect(g); g.connect(out);
+  for (let k = 0; k < n; k++) {
+    const a = at + k * gap, t0 = ctx.currentTime + a, o = ctx.createOscillator(), og = ctx.createGain();
+    o.frequency.setValueAtTime(140, t0); o.frequency.exponentialRampToValueAtTime(58, t0 + 0.2); env(og, t0, [[0.006, 0.34], [0.22, 0]]);
+    o.connect(og); og.connect(lp); o.start(t0); o.stop(t0 + 0.27);
+    burst('bandpass', 900, 1.2, [[0.004, 0.16], [0.07, 0]], a, lp);
+  }
+}
+// мёртвый телефон в нише (H): электрический звонок, как bell(), но глухо, из трубы — через низкий фильтр; один звонок len с.
+// phoneCut — обрыв на полузвонке (затормозил, встал)
+let phoneL = null;
+export function phone(len = 1, level = 1) {
+  if (!ensure()) return;
+  phoneCut(0.01);
+  const t0 = ctx.currentTime + 0.02, g = ctx.createGain(), am = ctx.createGain(), lfo = ctx.createOscillator(), depth = ctx.createGain(), b = filt('bandpass', 1500, 1.2), lp = filt('lowpass', 640, 0.7);
+  env(g, t0, [[0.03, 0.07 * level], [len - 0.1, 0.06 * level], [len, 0]]);
+  am.gain.value = 0.5; lfo.type = 'square'; lfo.frequency.value = 21; depth.gain.value = 0.5; lfo.connect(depth); depth.connect(am.gain);   // молоточек
+  const nodes = [lfo];
+  for (const [f, lv] of [[1240, 1], [1860, 0.5], [2790, 0.2]]) { const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.004); og.gain.value = lv; o.connect(og); og.connect(am); o.start(t0); o.stop(t0 + len + 0.05); nodes.push(o); }
+  am.connect(b); b.connect(lp); lp.connect(g); g.connect(out); lfo.start(t0); lfo.stop(t0 + len + 0.05);
+  phoneL = { g, nodes, end: t0 + len };
+}
+export function phoneCut(sec = 0.03) {
+  if (!phoneL || !ctx) return;
+  const P = phoneL, t = ctx.currentTime; phoneL = null;
+  if (t >= P.end) return;
+  P.g.gain.cancelScheduledValues(t); P.g.gain.setValueAtTime(P.g.gain.value, t); P.g.gain.linearRampToValueAtTime(0, t + sec);
+  P.nodes.forEach(n => { try { n.stop(t + sec + 0.02); } catch (e) { /* уже стоит */ } });
+}
+// эхо тупика: стук вернулся от торца — один тихий отзвук, суше и выше самого стука (отражение, не ответ); at — через столько с
+export function knockEcho(level = 1, at = 0) { if (!ensure()) return; tone(175, 85, 0.1, 0.075 * level, at); burst('bandpass', 1900, 2, [[0.004, 0.05 * level], [0.04, 0]], at); }
 // вагонетка стоит и звук ей не нужен (карта закрыта)
-export function cartQuiet() { roll(0); brake(0); curve(0); }
+export function cartQuiet() { roll(0); brake(0); curve(0); phoneCut(); }
