@@ -124,10 +124,12 @@ test('сборка листа: без своих <html>/<head>/<body>, флаг�
   ok(!/<!doctype|<html[\s>]|<head[\s>]|<body[\s>]/i.test(mark), 'своих <html>/<head>/<body> нет');
   ok(/window\.ARDET_LIAISON=1;window\.ARDET_NET='off';window\.ARDET_BUILT_AT=\d{13}/.test(h), 'флаги листа');
   ok(/color-scheme:dark/.test(h), 'тёмная схема названа');
+  // шрифты — свои (критика 22.12, И6: были листом Google Fonts — единственным чужим адресом): latin и cyrillic — в самом листе,
+  // прочие наборы — рядом, в assets/fonts/; чужих адресов нет вовсе
   const links = [...mark.matchAll(/(?:href|src)="(https?:[^"]+)"/g)].map(m => m[1]);
-  ok(links.every(u => u.startsWith('https://fonts.googleapis.com/')), 'чужие адреса в разметке: ' + links.join(' '));
+  ok(links.length === 0 && !/fonts\.g(?:oogleapis|static)\.com/.test(h), 'чужие адреса в разметке: ' + links.join(' '));
   ok(Buffer.byteLength(h) < 16 * 1024 * 1024, 'лист тяжелее 16 МБ');
-  ok(head.includes('fonts.googleapis.com'), 'шрифты — со страницы шрифтов');
+  ok(head.includes("<style>@font-face{font-family:'Literata';") && /@font-face\{font-family:'Montserrat';[^}]*src:url\(data:font\/woff2;base64,[^)]+\) format\('woff2'\),url\(assets\/fonts\/montserrat-cyrillic\.woff2\)/.test(mark) && /@font-face\{font-family:'VT323';/.test(mark), 'шрифты — не свои, или строка записок осталась без VT323');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

@@ -31,7 +31,7 @@ import { FIGURES, buildFolk, folkOn, folkYaw, folkStill } from './figures.js';
 import { buildTree, treeFoot, TREE_SMALL } from './trees.js';
 import { TOWN_BUILDS as TOWN_NEAR, radioLight } from './town.js';
 import { FAR_BUILDS } from './townfar.js';
-import { HS, houseInside, HOUSE_TARGETS, houseLights, houseBeam, DOOR_BLOCK, DUST, WAKE, wakeLid, wakeBlocks, wakeSway, doorUse } from './wakehouse.js';
+import { HS, houseInside, HOUSE_TARGETS, houseLights, houseBeam, DOOR_BLOCK, DUST, WAKE, wakeLid, wakeBlocks, wakeSway, doorUse, doorFree, headRoll, rollStep } from './wakehouse.js';
 import { THINGS as HOUSE_THINGS, houseThings } from '../src/world/house.js';   // слова осмотра вещей дома — из игры
 import { ROAD_A } from './townroad_a.js';
 import { ROAD_B, OV_JOIN } from './townroad_b.js';
@@ -310,6 +310,10 @@ const POT_STILL = 2.5, POT_RISE = 2 / 3, POT_FALL = 1.5, POT_SEAM = 0.5, POT_R =
 const POT_MEMORY = SEAM_MEMORY / 60;
 let potT = null, potYaw = 0, potPitch = 0;
 let potFakes = [], potReveal = new Map(), potStill = 0;   // potStill — секунд покоя взгляда
+// дыхание камеры (Д7 критики 22.12; wakehouse.js rollStep): сила крена и счёт покоя ног. С первого кадра — уже устоявшийся:
+// странник стоит, крена нет (и снимок с ?tk= воспроизводим); крен приходит с первым шагом и сходит через POT_STILL с покоя
+const headSway = { k: 0, still: POT_STILL + 1 };
+let headSwayT = null;
 const potSeen = new Map();                                // id подделки → когда (S.t) её шов в последний раз стоял на POT_SEAM и выше
 const revealBuf = new Float32Array(16);
 const figMesh = new Mesh();
@@ -683,6 +687,11 @@ async function loadScene(key, first = false) {
     trees = [nNear, nFar, tm.count];
   }
   for (const c of cards) { const T = c.thing; if (T.kind !== 'место' && T.kind !== 'дерево' && T.kind !== 'вещь жителя' && !hidden.has(c) && inClear(c.wx0 + c.w / 2, T.gy)) { hidden.add(c); c.volOnly = true; } }
+  // у двери дома пробуждения и на первых шагах к костру карточек квартала нет (Д3 критики 22.12; зона — wakehouse.js doorFree):
+  // огрызок стены в 25 ед. от двери вставал в первом кадре снаружи рисунком, чья точка — 20–30 точек кадра. Только карточки
+  // квартала; поляна дома — прежняя (по ней — двор и деревья)
+  { const door = [WHL.x + WHL.w / 2, WHL.y + WHL.h], fire = [SCENES.fire.cx, SCENES.fire.cy];
+    for (const c of cards) { const T = c.thing; if (T.kind === 'квартал' && !hidden.has(c) && doorFree(T.ax, T.gy, door, fire)) { hidden.add(c); c.volOnly = true; } } }
   // эстакада городка: за «Обрушенным мостом» настил идёт дальше формой, в мере моста (flyover.js). Стык — восточный
   // торец настила моста; оттуда плавной дугой — на линию карты; опоры — не на рельсах и не на трассе
   let flyPath = null;
@@ -918,6 +927,7 @@ async function loadScene(key, first = false) {
     pot: () => ({ still: potStill, reveal: [...potReveal] }), tulip: () => tulip && { p: tulip.p, ww: tulip.ww, plane: S.t - planeT, st: planeSt } };   // для проверок снаружи (shot.mjs и ходовые)
   // лист по часу: на какой час напечатан, сколько построек от часа зависит, сколько ещё ждут, сколько перепечатано, самый долгий кадр перепечатки, мс
   window.__p3.sheet = () => sheet && { hour: sheet.hour, cards: sheet.cards.length, lamps: sheet.cards.filter(hasLamps).length, stale: sheet.cards.filter(c => !fresh(c, sheet.hour)).length, printed: sheet.printed, ms: Math.round(sheet.ms * 10) / 10 };
+  window.__p3.sway = () => ({ k: headSway.k, still: headSway.still });   // дыхание камеры: сила крена и секунд покоя — для проверок снаружи
   curZone = zoneOf(S.x, S.y);                            // зона — по ногам: середина сцены округлена, у самой границы она бывает по ту сторону
   // показуха: подделки — цели сцены, чьё место мира держит шов (src/world/potemkin.js seamOf, как у прежней игры: таблички колец
   // с полем potemkin, постройки эпох, пять мест городка — всего 55; Г3, прогоны 21.12: объём знал только пять городских).
@@ -2406,14 +2416,16 @@ function draw() {
   const wu = S.wake ? S.wake.t / S.wake.len : 1, wb = wakeBlocks(wu), wakeF = [wakeLid(wu), wb.coarse, wb.fine, wb.scan];
   { const roll = S.wake && !CALM ? wakeSway(wu, S.wake.t) : 0; if (roll) { const c = Math.cos(roll), q = Math.sin(roll), r0 = right, u0 = up; right = [r0[0] * c + u0[0] * q, r0[1] * c + u0[1] * q, r0[2] * c + u0[2] * q]; up = [u0[0] * c - r0[0] * q, u0[1] * c - r0[1] * q, u0[2] * c - r0[2] * q]; } }
   // дыхание камеры: едва заметный крен и качок (не во время пробуждения). «Меньше движения» — без крена и без качания головы
-  // на ходу (прогоны UX 21.12, У11: его включают от укачивания и мигрени, а качание шло 5,3 раза в секунду шагом и 12 бегом)
-  if (!S.wake && !CALM) {
-    const br = 0.003 * Math.sin(tk * 0.013) + 0.002 * Math.sin(tk * 0.0071);
+  // на ходу (прогоны UX 21.12, У11: его включают от укачивания и мигрени, а качание шло 5,3 раза в секунду шагом и 12 бегом).
+  // Встал — через POT_STILL секунд покоя крен сходит к нулю, с первым шагом возвращается (Д7 критики 22.12): стоящий кадр стоит
+  const moving = Math.hypot(S.vx, S.vz) / WALK;
+  const swayK = rollStep(headSway, moving >= 0.05, POT_STILL, headSwayT === null ? 0 : Math.max(0, Math.min(0.1, S.t - headSwayT))); headSwayT = S.t;
+  if (!S.wake && !CALM && swayK > 0) {
+    const br = headRoll(tk) * swayK;
     const c = Math.cos(br), q = Math.sin(br), r0 = right, u0 = up;
     right = [r0[0] * c + u0[0] * q, r0[1] * c + u0[1] * q, r0[2] * c + u0[2] * q];
     up = [u0[0] * c - r0[0] * q, u0[1] * c - r0[1] * q, u0[2] * c - r0[2] * q];
   }
-  const moving = Math.hypot(S.vx, S.vz) / WALK;
   const eye = [S.x - CX, S.camY + (CALM ? 0 : Math.sin(S.bob * Math.PI * 2) * 0.45 * Math.min(1, moving)), (S.y - CY) * ZS];
   if (UND && UND.shake > 0 && !CALM) { eye[0] += (Math.random() - 0.5) * 0.9 * UND.shake; eye[1] += (Math.random() - 0.5) * 0.7 * UND.shake; }   // поезд прошёл сзади — кадр трясётся
   // показуха: неподвижный взгляд вблизи подделки проявляет шов
