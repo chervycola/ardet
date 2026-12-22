@@ -6242,8 +6242,60 @@ test('У7 · мышь смотрит сразу: вход жестом в гот
   ok(/    tryEnter\(\);\n    if \(!late && entered\) lockMouse\(\);\n  \}/.test(sh), 'вход в готовый мир не захватывает мышь (или захватывает до готовности)');
   const lm = sh.slice(sh.indexOf('const lockMouse = () => {'), sh.indexOf('};', sh.indexOf('const lockMouse = () => {')));
   ok(/const cv = \$\('p3c'\)/.test(lm) && /p3\.classList\.contains\('cart'\)/.test(lm) && /matchMedia\('\(pointer: fine\)'\)\.matches/.test(lm) && /cv\.requestPointerLock\(\)/.test(lm) && /p\.catch\(\(\) => \{\}\)/.test(lm), 'захват — не кадра, или на карте вагонетки, или при пальце');
-  // ранний вход (мир ещё собирался) жеста не имеет — захвата нет, как прежде: первым щелчком по кадру
-  ok(/if \(window\.__fallIn && title\) title\.go\(true\);/.test(sh) && /if \(cart\) return;\s+\/\/ на карте мышь не нужна/.test(read('../proto3d/main.js')), 'ранний вход захватывает мышь без жеста или щелчок по кадру больше не захватывает');
+  // ранний вход (мир ещё собирался) жеста не имеет — захвата нет, как прежде: первым щелчком по кадру (вне карты и вне
+  // разговора: в разговоре мышь отпущена — У7 исполнителя A)
+  ok(/if \(window\.__fallIn && title\) title\.go\(true\);/.test(sh) && /if \(cart \|\| talk\) return;\s+\/\/ на карте мышь не нужна/.test(read('../proto3d/main.js')), 'ранний вход захватывает мышь без жеста или щелчок по кадру больше не захватывает');
+});
+
+// ── СТЫК ДВУХ ВЕТОК БЫСТРЫХ ПРАВОК 21.12: исполнитель A (У1–У4, У7–У11) и исполнитель B (Г1–Г4, У5, У6, У3, У7) ──
+// Где правки задевают друг друга по смыслу — проверка того, что они работают вместе
+
+test('стык A·B · мышь: вход жестом в готовый мир берёт её (B), разговор отпускает, щелчок по кадру в разговоре не берёт (A); после разговора — первый щелчок', () => {
+  const mn = read('../proto3d/main.js'), sh = read('../proto3d/shell.js');
+  const cut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); ok(i >= 0 && j > i, 'не найдено: ' + a); return src.slice(i, j); };
+  // один кадр и один документ на оболочку и мир; захват — по спецификации: просьба ставит pointerLockElement, выход снимает
+  const doc = { pointerLockElement: null, exitPointerLock() { this.pointerLockElement = null; }, documentElement: { classList: { add() {} } } };
+  const cv = { asks: 0, on: {}, requestPointerLock() { this.asks++; doc.pointerLockElement = this; return Promise.resolve(); }, addEventListener(t, f) { this.on[t] = f; },
+    getBoundingClientRect: () => ({ left: 0, width: 1280 }), setPointerCapture() {} };
+  const el = () => ({ hidden: true, classList: { add() {}, remove() {} } }), els = { p3c: cv, p3: { classList: { contains: () => false, add() {}, remove() {} } }, p3look: el() };
+  // оболочка (B): lockMouse, go, tryEnter — дословно из shell.js; указатель — мышь, звука и весь-экран нет
+  const shell = ready => {
+    const h = { ready: () => ready.v, enter() {}, jump: () => false }, win = { matchMedia: q => ({ matches: q === '(pointer: fine)' }) };
+    return new Function('$', 'window', 'navigator', 'document', 'h', 'awake', 'waitLine', 'entry', 'let entered = false, want = false, resume = null;\n'
+      + cut(sh, '  const lockMouse = () => {', '  const title = initTitle(') + '\nreturn { go, tryEnter };')(id => els[id] || null, win, { maxTouchPoints: 0 }, doc, h, () => null, () => {}, { style: {} });
+  };
+  // мир (A): щелчок по кадру и начало разговора — дословно из main.js; разговор у них общий
+  const world = new Function('canvas', 'document', '$', 'S', 'TALK', 'tap', 'stick', 'lookTouch', 'showStick', 'wakeSkip', 'closeLook', 'drawTalk', 'nileTalk',
+    'let talk = null, cart = null, seam = null, mouseDown = false;\n' + cut(mn, "  canvas.addEventListener('pointerdown', e => {", "  window.addEventListener('pointerup', e => {")
+    + fnSrc(mn, 'talkOpen') + '\nreturn { talkOpen, leave: () => { talk = null; } };')(cv, doc, id => els[id] || el(), { lookOpen: false }, { talkPick: () => ({ lines: ['Пришёл.', 'Уйти'], set: 0 }), talkStart() {} },
+    { id: -1 }, { on: false }, { id: -1 }, () => {}, () => {}, () => {}, () => {}, () => null);
+  const click = () => cv.on.pointerdown({ pointerId: 1, pointerType: 'mouse', clientX: 640, clientY: 360, timeStamp: 0 });
+  const locked = () => doc.pointerLockElement === cv;
+  // вход жестом в готовый мир — мышь взята без щелчка по кадру
+  const r1 = { v: true }; shell(r1).go(false);
+  ok(locked() && cv.asks === 1, 'вход жестом в готовый мир не взял мышь: просьб ' + cv.asks);
+  // разговор отпускает; щелчок по кадру в разговоре её не берёт; разговор кончился — берёт первый щелчок
+  world.talkOpen({ id: 'jester_home' }); ok(!locked(), 'разговор не отпустил мышь, взятую на входе');
+  click(); ok(!locked() && cv.asks === 1, 'щелчок по кадру в разговоре снова взял мышь');
+  world.leave(); click(); ok(locked() && cv.asks === 2, 'после разговора щелчок по кадру не берёт мышь');
+  // ранний вход (нажали до бандла) и вход в мир, который дособрался позже, — без жеста: мышь не берётся, как прежде
+  doc.exitPointerLock(); cv.asks = 0;
+  shell({ v: true }).go(true);
+  const r2 = { v: false }, s2 = shell(r2); s2.go(false); r2.v = true; s2.tryEnter();
+  ok(!locked() && cv.asks === 0, 'вход без жеста взял мышь: просьб ' + cv.asks);
+});
+
+test('стык A·B · телефон: поле касания ⋯ (A, У3) не налезает на «>_», поднятую под ⋯ (B, У6)', () => {
+  const pg = read('../proto3d/page.html'), ls = read('../src/ui/liaison.js');
+  const co = (pg.match(/@media \(hover: none\) and \(pointer: coarse\) \{\n([\s\S]*?)\n\}/) || [])[1] || '';
+  // ⋯: верх 12, высота кнопки 11 + 2·9 + 2 = 31, рамка 1 px; поле ::after отступает от внутренней кромки рамки — вниз на inset − 1
+  const ins = co.match(/#p3bMore::after[^{]*\{ content: ''; position: absolute; inset: -(\d+)px -(\d+)px; \}/);
+  ok(ins && /#p3bMore \{ position: absolute; left: max\(10px, env\(safe-area-inset-left, 0px\)\); top: calc\(12px \+ env\(safe-area-inset-top, 0px\)\);/.test(pg) && /#p3 button \{ font: 500 11px\/1 var\(--ui\);[^}]*border: 1px solid var\(--ash\);[^}]*padding: 9px 10px;/.test(pg), 'у ⋯ нет поля касания или его место сдвинулось');
+  const fieldBottom = 12 + 31 + (+ins[1] - 1);
+  // «>_» на сенсорном экране — в том же столбце (левый край, как у ⋯), сверху на top
+  const top = +((ls.match(/@media \(pointer:coarse\)\{#liaisonBtn\{top:calc\((\d+)px \+ env\(safe-area-inset-top,0px\)\);bottom:auto\}\}/) || [])[1] || 0);
+  ok(/#liaisonBtn\{position:fixed;left:max\(10px,env\(safe-area-inset-left,0px\)\);/.test(ls), '«>_» ушла из столбца ⋯ — проверка ни о чём');
+  ok(top > 0 && fieldBottom + 4 <= top, `поле касания ⋯ доходит до ${fieldBottom} px, а «>_» начинается с ${top} px`);
 });
 
 console.log(`${pass}/${pass + fail} passed`);
