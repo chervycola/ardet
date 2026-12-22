@@ -1,4 +1,4 @@
-"""python -m povtor {setka,run,check} матч.json"""
+"""python -m povtor {setka,run,check,efir} матч.json"""
 import argparse
 import json
 import pathlib
@@ -190,9 +190,10 @@ def setka(a):
     path = pathlib.Path(a.config)
     cfg = json.loads(path.read_text(encoding="utf-8"))
     for name, cam in cfg["cameras"].items():
-        f = (path.parent / cam["file"]).resolve()
+        f = (path.parent / cam["file"]).resolve() if "file" in cam else cam["url"]
         info = probe(str(f))
-        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(a.at), "-i", str(f), "-frames:v", "1",
+        seek = ["-ss", str(a.at)] if "file" in cam else cam.get("args", [])
+        raw = subprocess.run(["ffmpeg", "-v", "error", *seek, "-i", str(f), "-frames:v", "1",
                               "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], capture_output=True).stdout
         if not raw:
             raise SystemExit(f"На {a.at} с кадра нет: {f}")
@@ -208,9 +209,9 @@ def setka(a):
                     cv2.putText(im, str(v), (v * 2 + 3, q + 14), 0, 0.5, color, 1)
                     cv2.putText(im, str(v), (q + 3, v * 2 - 4), 0, 0.5, color, 1)
         for h, views in cfg.get("hoops", {}).items():
-            if name in views:
-                x0, y0, x1, y1 = (2 * v for v in views[name])
-                cv2.rectangle(im, (x0, y0), (x1, y1), (0, 0, 255), 2)
+            v = views.get(name, "moving")
+            for x0, y0, x1, y1 in ([v] if isinstance(v, list) else v.values() if isinstance(v, dict) else []):
+                cv2.rectangle(im, (2 * x0, 2 * y0), (2 * x1, 2 * y1), (0, 0, 255), 2)
         to = path.with_name(f"{path.stem}_setka_{name}.png")
         to.write_bytes(cv2.imencode(".png", im)[1].tobytes())   # imwrite в Windows не понимает кириллицу
         print(to)
@@ -232,10 +233,22 @@ def main():
     s.add_argument("config")
     s.add_argument("labels")
     s.add_argument("--out")
+    s = sub.add_parser("efir", help="прямой эфир: повтор с пролётом через пару секунд после гола")
+    s.add_argument("config")
+    s.add_argument("--out", default="efir.mp4", help="файл или поток: udp://, srt://, rtmp://")
+    s.add_argument("--delay", type=float, default=2.0, help="не раньше чем через столько секунд после гола")
+    s.add_argument("--time", type=float, help="закончить через столько секунд")
+    s.add_argument("--from", dest="begin", type=float, default=0.0, help="для репетиции на записи: с какой секунды начать")
+    s.add_argument("--workers", type=int, default=4, help="потоков на отрисовку")
+    s.add_argument("--log", help="куда записать отчёт: моменты и задержки")
     a = p.parse_args()
     sys.stdout.reconfigure(errors="replace")     # консоль Windows знает не все знаки
     if a.cmd == "check":
         sys.exit(0 if check(a) else 1)
+    if a.cmd == "efir":
+        from . import live              # OpenCV нужен только здесь и в setka
+        live.run(a)
+        return
     {"run": run, "setka": setka}[a.cmd](a)
 
 
