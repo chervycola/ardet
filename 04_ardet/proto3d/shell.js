@@ -10,7 +10,7 @@
 //   · связь с канцелярией — src/ui/liaison.js: строка Ё, записка с местом, открытой бумагой и кадром, ответ строкой,
 //     «/к», «/где», присутствие; лист обновился под рукой — странник там же, без заглавной и пробуждения.
 // Включается сборкой листа игры (build.js --ardet3d: window.ARDET_3D); в листе пробы оболочка спит.
-// Чистые части (nearOf, lookKey, hereOf, seamSound) — без DOM: test/proto3d.mjs.
+// Чистые части (nearOf, lookKey, hereOf, seamSound, keepAwake) — без DOM: test/proto3d.mjs.
 // ═══════════════════════════════════════
 import { initTitle } from '../src/ui/title.js';
 import { initLiaison, liaisonOn, isLiaisonOpen } from '../src/ui/liaison.js';
@@ -52,24 +52,49 @@ export function hereOf(W, x, y, inHouse) {
 }
 // ключ текста осмотра в каталоге правки игры: вещь дома и место мира — «look:<id>»
 export const lookKey = id => (id ? 'look:' + id : null);
+// экран не гаснет, пока странник в мире (У3 прогонов 21.12): у огня сидят подолгу, а мир отвечает как раз неподвижности.
+// Спрятал лист — замок снимает сам браузер; вернулся — ставим снова (visibilitychange). Замка у браузера нет — живём без него
+export function keepAwake(nav, doc) {
+  const wl = nav && nav.wakeLock;
+  if (!wl || typeof wl.request !== 'function' || (doc && doc.visibilityState && doc.visibilityState !== 'visible')) return null;
+  try { const p = wl.request('screen'); if (p && typeof p.catch === 'function') p.catch(() => {}); return p || null; } catch (e) { return null; }
+}
 
 // ── всё ниже — лист в браузере ──
 // h — что знает мир (main.js): { W, ready(), enter({ quiet }), waking(), inHouse(), pos(), zone(), seaming(), under(), phase(), jump(to), shot(), paper(), patch(id, text), refresh() }
 export function initShell(h) {
   const $ = id => document.getElementById(id);
-  const entry = $('entry'), stamp = $('build-stamp');
-  let entered = false, want = false, resume = null;
+  const entry = $('entry'), stamp = $('build-stamp'), art = $('entry-art');
+  let entered = false, want = false, resume = null, wait = null;
   if (stamp) stamp.textContent = 'оттиск ' + (window.ARDET_BUILD || 'локальный');
-  const waitLine = on => { if (stamp) stamp.textContent = on ? 'собираю мир — несколько секунд' : 'оттиск ' + (window.ARDET_BUILD || 'локальный'); };
+  // нажали, а мир ещё собирается: строка — под кнопкой, костью (style.css #entry-wait; У5 прогонов 21.12: была в углу, пеплом,
+  // на телефоне — в полосе жеста «домой»); оттиск в углу остаётся оттиском
+  const waitLine = on => {
+    if (on && !wait && art) { wait = document.createElement('div'); wait.id = 'entry-wait'; wait.setAttribute('role', 'status'); wait.textContent = 'собираю мир — несколько секунд'; art.append(wait); }
+    if (wait) wait.hidden = !on;
+  };
+  const awake = () => keepAwake(typeof navigator !== 'undefined' ? navigator : null, document);
+  document.addEventListener('visibilitychange', () => { if (want) awake(); });
+  // мышь смотрит сразу (У7): вошёл жестом в готовый мир, указатель — мышь: кадр захватывает её без лишнего щелчка. Мир не готов —
+  // как прежде (захват — первым щелчком по кадру), иначе курсор пропал бы над заглавной; на карте вагонетки мышь не нужна
+  const lockMouse = () => {
+    const cv = $('p3c'), p3 = $('p3');
+    if (!cv || !cv.requestPointerLock || (p3 && p3.classList.contains('cart'))) return;
+    if (!(window.matchMedia && window.matchMedia('(pointer: fine)').matches)) return;
+    try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* захвата нет — щелчок по кадру */ }
+  };
 
-  // вход: жест разблокирует звук, заставка играет целиком, дальше эфир — трек кольца (как в игре: main.js startGame)
-  function go() {
+  // вход: жест разблокирует звук, заставка играет целиком, дальше эфир — трек кольца (как в игре: main.js startGame).
+  // late — нажали раньше, чем встал бандл: жест взял встроенный скрипт страницы (build.js: звук, весь экран), вход — сейчас
+  function go(late = false) {
     want = true;
+    awake();
     const A = window.ArdetAudio;
     if (A) { try { A.unlock(); if (!resume) A.playOnce('title'); } catch (e) { /* звука нет — идём молча */ } }
     const mob = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
-    if (mob && window.ArdetFS) { try { window.ArdetFS.enter(); } catch (e) { /* площадка на весь экран не пускает */ } }
+    if (!late && mob && window.ArdetFS) { try { window.ArdetFS.enter(); } catch (e) { /* площадка на весь экран не пускает */ } }
     tryEnter();
+    if (!late && entered) lockMouse();
   }
   function tryEnter() {
     if (!want || entered) return;
@@ -81,7 +106,11 @@ export function initShell(h) {
     if (r && h.jump({ x: r.x, y: r.y, phase: r.phase }, true)) return;   // лист обновился под рукой: на то же место и в тот же час, без пробуждения
     h.enter({ quiet: false });
   }
-  initTitle({ onGo: go });
+  const title = initTitle({ onGo: go });
+  // ранний FALL IN (У5): кнопку видно раньше, чем мир её слышит, — нажатие поймал встроенный скрипт страницы (build.js EARLY_GO);
+  // теперь кнопку слушает заглавная, а нажатие не теряется: вход — как будто нажали сейчас
+  if (typeof window.__fallInOff === 'function') { try { window.__fallInOff(); } catch (e) { /* ловить больше нечего */ } }
+  if (window.__fallIn && title) title.go(true);
 
   // связь с канцелярией — тот же модуль, что в интерактивной версии
   if (liaisonOn()) {

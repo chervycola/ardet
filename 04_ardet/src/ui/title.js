@@ -32,10 +32,11 @@ const shown = () => entry && entry.style.display !== 'none';
 
 // оттиск на холсте: картина 16:9 без поля (расширена по бокам с прежнего оттиска автора);
 // по высоте — во весь экран; уже экрана — середина по картине, но полоса от щита до
-// луны (KEY) всегда целиком; узкий экран — полоса KEY во всю ширину, картина ниже
+// луны (KEY: от 0,322 до 0,628 ширины) всегда целиком; узкий экран — полоса KEY во всю ширину, картина ниже
 // экрана, сверху и снизу ночь; шире картины — края протянуты в стороны и гаснут в ночь.
+// Рамку картины (#entry-art) по этому правилу ставит стиль заглавной (style.css) — с первого кадра, ещё до картины:
+// пришла картина — кнопка не прыгает; оттиск ложится в ту же рамку.
 // По бокам — сбой цифрой (ui/titleglitch.js); щит и кнопка чисты
-const KEY = [0.322, 0.628];                                    // от левой кромки щита до правой кромки луны
 function paint(im) {
   const cv = document.getElementById('entry-canvas'), art = document.getElementById('entry-art');
   if (!cv || !art || !im) return;
@@ -44,12 +45,10 @@ function paint(im) {
   cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
   const g = cv.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingQuality = 'high';
-  const W0 = im.naturalWidth, H0 = im.naturalHeight, kw = (KEY[1] - KEY[0]) * W0;
-  let s = vh / H0;
-  if (kw * s > vw * 0.96) s = vw * 0.96 / kw;                  // узкий: щит и луна во всю ширину
-  const dw = W0 * s, dh = H0 * s, dy = Math.max(0, (vh - dh) / 2);
-  let dx = (vw - dw) / 2;
-  if (dw > vw) dx = Math.min(0, vw - KEY[1] * dw, Math.max(vw - dw, -KEY[0] * dw, vw / 2 - dw / 2));
+  const W0 = im.naturalWidth, H0 = im.naturalHeight;
+  art.style.setProperty('--ar', String(W0 / H0));              // пропорции пришедшей картины (у нынешней — те же, что в стиле: рамка стоит)
+  const er = entry.getBoundingClientRect(), fr = art.getBoundingClientRect();
+  const dx = fr.left - er.left, dy = fr.top - er.top, dw = fr.width, dh = fr.height;   // рамка — из стиля: правило одно
   g.fillStyle = '#0D0B0A'; g.fillRect(0, 0, vw, vh);
   const fade = (x0, y0, x1, y1, w, h, a0, a1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, `rgba(13,11,10,${a0})`); gr.addColorStop(1, `rgba(13,11,10,${a1})`); g.fillStyle = gr; g.fillRect(Math.min(x0, x1), Math.min(y0, y1), w, h); };
   if (dx > 0) {                                                // бока: край оттиска протянут вдаль
@@ -71,8 +70,6 @@ function paint(im) {
     fade(0, 0, 0, dy, vw, dy, 1, 0); fade(0, dy + dh, 0, vh, vw, vh - dy - dh, 0, 1);
   }
   g.drawImage(im, 0, 0, W0, H0, dx, dy, dw, dh);
-  // рамка картины — щит и кнопка стоят на своих местах
-  Object.assign(art.style, { left: `${dx}px`, top: `${dy}px`, width: `${dw}px`, height: `${dh}px` });
   // сбой по бокам: щит-афиша и кнопка — неприкосновенны
   const keep = ['entry-afisha', 'entry-btn'].map(id => document.getElementById(id)).filter(Boolean).map(el => {
     const r = el.getBoundingClientRect(), p = 6;
@@ -87,7 +84,7 @@ function paint(im) {
 export function initTitle({ onGo }) {
   entry = document.getElementById('entry');
   const btn = document.getElementById('entry-btn');
-  if (!entry || !btn) return;
+  if (!entry || !btn) return null;
   fillAfisha(document.getElementById('entry-afisha'));
 
   loadAsset(SCENES.entry).then(im => {
@@ -120,12 +117,16 @@ export function initTitle({ onGo }) {
     window.addEventListener('orientationchange', again);
   });
 
-  const go = () => {
+  // нажали — кнопка так и стоит нажатой (.on: киноварь, как под мышью), пока заглавная не уйдёт: мир в объёме ещё собирается.
+  // late — нажали раньше, чем модуль встал (кнопку видно до бандла; нажатие поймал встроенный скрипт страницы, build.js):
+  // жест уже прошёл, вход — сейчас
+  const go = (late = false) => {
     if (busy || !shown()) return;
     busy = true;
-    if (onGo) onGo();
+    btn.classList.add('on');
+    if (onGo) onGo(late);
   };
-  btn.addEventListener('click', go);
+  btn.addEventListener('click', () => go());
   // в некоторых webview тап не рождает click — вход ловим и по pointerup, но только тапом:
   // палец почти не сдвинулся и поднят над кнопкой; соскользнувший палец в дорогу не уводит
   let down = null;
@@ -149,4 +150,5 @@ export function initTitle({ onGo }) {
     e.preventDefault();
     if (!e.repeat) go();
   });
+  return { go };                                               // оболочка игры входит и по раннему нажатию: go(true)
 }

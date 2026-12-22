@@ -521,8 +521,10 @@ export const FAR_BUILDS = [
   ['lake', buildLake, 2, [0, 0], [...ovalStops(LK.CX, LK.CZ, LK.RX, LK.RZ), [34, -11, 2]], [-60, 62, -64, 4], { holes: [['e', LK.CX, LK.CZ, LK.RX * LK.HOLE, LK.RZ * LK.HOLE]], live: liveLake }],
   ['nocturnal', buildPlain, 2, [0, 0], [], [-36, 36, -104, 6], { holes: [['e', NP.CX, NP.CZ, NP.RX * 0.78, NP.RZ * 0.78]] }],
   ['riverbed', buildRiverbed, 2, [0, 0], [[-15, RB.Z - RB.RZ - 3, 7.5]], [-32, 32, -32, 4], { holes: [['e', 0, RB.Z, RB.RX, RB.RZ]], floor: riverY, live: liveRiverbed }],
-  // подвал: вдоль кромки — упоры кругами (края проёма идут наискось); у заднего левого угла кромка открыта — там площадка марша
-  ['basement', buildBasement, 2, [0, 0], [[-12.5, 18, -39, -35.2], [-18, 22, BS.SZ, BS.SZ + 3], [6.4, 18, -35.2, BS.SZ], ...[0.1, 0.3, 0.5, 0.7, 0.9].flatMap(t => [[lerp(-21, 0, t), lerp(-20, -7, t), 3], [lerp(21, 0, t), lerp(-20, -7, t), 3]]), ...[0.2, 0.5, 0.8].flatMap(t => [[lerp(17, 21, t) + 1, lerp(-35, -20, t), 3], [lerp(-17, -21, t) - 1.5, lerp(-30, -20, t), 2.6]])],
+  // подвал: вдоль кромки — упоры кругами (края проёма идут наискось); у заднего левого угла кромка открыта — там площадка марша.
+  // Выросший вдвое, он лёг левым краем на тропу к южному выходу — идущий по ней упирался в кромку марша (Г4 прогонов 21.12) —
+  // сдвинут на двадцать точек к востоку: от оси тропы до упоров — шесть с лишним, полоса тропы проходит мимо
+  ['basement', buildBasement, 2, [20, 0], [[-12.5, 18, -39, -35.2], [-18, 22, BS.SZ, BS.SZ + 3], [6.4, 18, -35.2, BS.SZ], ...[0.1, 0.3, 0.5, 0.7, 0.9].flatMap(t => [[lerp(-21, 0, t), lerp(-20, -7, t), 3], [lerp(21, 0, t), lerp(-20, -7, t), 3]]), ...[0.2, 0.5, 0.8].flatMap(t => [[lerp(17, 21, t) + 1, lerp(-35, -20, t), 3], [lerp(-17, -21, t) - 1.5, lerp(-30, -20, t), 2.6]])],
     [-29, 29, -41, -2], { holes: [['p', ...BS.P]], floor: basementY, floorBox: [-17, 6.5, -35, BS.SZ], view: [92, -8] }],
   ['crypt', buildCrypt, 1.5, [0, 0], [[-17, -CRY.HW, -CRY.D, 0], [CRY.HW, 17, -CRY.D, 0], [-17, -CRY.HW, CRY.BACK, -CRY.D], [CRY.HW, 17, CRY.BACK, -CRY.D], [-17, 17, CRY.BACK - 4, CRY.BACK], [-CRY.HW, CRY.HW, CRY.BACK, -23]],
     [-21, 21, -41, 6], { holes: [['p', [-CRY.HW, -CRY.D + 0.6], [CRY.HW, -CRY.D + 0.6], [CRY.HW, CRY.BACK], [-CRY.HW, CRY.BACK]]], floor: cryptY, floorBox: [-CRY.HW, CRY.HW, CRY.BACK, -CRY.D + 1], live: liveCrypt }],

@@ -140,6 +140,12 @@ html.p3wake #liaisonBtn, html.p3wake #ardetRadioWrap, html.p3wake #ardetRadioPan
 body:has(#liaison.on) #p3look { bottom: calc(126px + env(safe-area-inset-bottom, 0px)); }
 body:has(#liaison.on) #p3foot { bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
 /* __SHELL_CSS__ */
+/* печать места на бумаге осмотра (main.js placeLine; Г2 прогонов 21.12): где стоит вещь — «кольцо 1 · юг · три огня», «городок · вне
+   времени» — малой строкой под именем, сепией, чуть наискось, как #look-stamp прежней игры (src/style.css). Не крупная печать вещи
+   (#p3lookStamp — «выхода нет»); в протоколе беседы её нет */
+#p3lookPlace { display: inline-block; margin: -4px 0 10px; padding: 3px 8px 2px; border: 1px solid rgba(58, 48, 38, 0.55); outline: 1px solid rgba(58, 48, 38, 0.25); outline-offset: 1px;
+  transform: rotate(-1.2deg); transform-origin: left center; font: 500 9px/1.2 var(--ui); letter-spacing: 2.5px; text-transform: uppercase; color: rgba(58, 48, 38, 0.85); }
+#p3lookPlace[hidden], #p3.talking #p3lookPlace { display: none; }
 </style>
 <div id="p3">
   <canvas id="p3c" tabindex="0" aria-label="Вид от первого лица: мир игры в объёме"></canvas>
