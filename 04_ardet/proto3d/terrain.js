@@ -89,18 +89,68 @@ export function makeToneAt(D, R) {
 }
 
 // ── ночная дорога (проба Г7 прогонов UX 21.12, ?nightroad=): днём дорога — тёмная полоса в тоне земли, а ночью от неё
-// оставались одни горизонтали. Под флагом у яруса есть второй холст — полотно дорог: доля дороги в точке (1 — полотно,
-// 0 — земля), теми же мазками, что дорога в тоне. Рисовальщик ночью печатает по нему кромки линией горизонталей (edges),
-// полотну даёт свою светлоту (surface) или то и другое (both); днём полотно не читается (render.js TERRAIN_FS, NIGHT_ROAD).
-// Без флага второго холста нет — тон земли тот же до точки. Дорога здесь — то, по чему идут: дороги сторон, кольцевые дуги
-// и тропы городка; вода, линия неба, улицы квартала, брошенная трасса и рельсы городка — нет
+// оставались одни горизонтали. Под флагом у яруса есть полотно дорог, три слоя: r — полотно: доля дороги в точке (1 — полотно,
+// 0 — земля); g — дневная полоса: где дорога легла в тон этого яруса; land — земля без дорог, в узлах яруса.
+// Рисовальщик ночью снимает дневную полосу (под ней — земля) и кладёт полотно: печатает по нему
+// кромки линией горизонталей (edges), даёт ему свою светлоту (surface) или то и другое (both); днём полотно не читается
+// (render.js TERRAIN_FS, NIGHT_ROAD). Без флага полотна нет — тон земли тот же до точки. Дорога здесь — то, по чему
+// идут: дороги сторон, кольцевые дуги и тропы городка; вода, линия неба, улицы квартала, брошенная трасса и рельсы городка — нет
 export const NIGHT_ROADS = ['edges', 'surface', 'both'];
 export const nightRoadOf = q => (NIGHT_ROADS.includes(q) ? q : null);
 const PATH_ST = new Set(['trail', 'path']);
 export const nightRoadLine = line => (line.kind === 'road' || line.kind === 'arc') && (!line.town || (line.kind === 'road' && PATH_ST.has(line.pts[0] && line.pts[0].st)));
 
-// холст тона яруса: узлы → картинка, поверх — дороги и вода (артерии игры). road — холст полотна дорог (ночная дорога, флаг):
-// он ложится по тем же мазкам, что дорога в тоне, а вода его режет; без него тон тот же, что был
+// Полотно кладётся от мира, а не от яруса (круг правок 22.12 по проверке): в тоне ширина мазка — по первой точке дороги в ярусе,
+// и на стыке ярусов полоса шагала ступенькой (юг, s 1600: ближний ярус — 4, средний — 2,5). У полотна ширина — в каждой точке,
+// переходы мягкие: средняя по ±NR_TAPER точкам (шаг дороги 6 ед. — переход за 48 ед.). Рука пера тоже в полотне: середина
+// дороги гуляет поперёк хода до ±NR_HAND_AMP ед., волной по клеткам мира в NR_HAND ед. — линия не по линейке. Кромка, срез
+// горизонталей и светлота полотна берутся в шейдере одной выборкой — в приводке. Дневная полоса (g) — точь-в-точь мазки тона:
+// её ночью снимают, и прежняя ширина по ярусу не выглядывает ни ступенькой, ни краем из-под сдвинутого рукой полотна
+export const NR_TAPER = 4, NR_HAND = 19, NR_HAND_AMP = 1.2;
+const nrCell = (i, j) => { let h = Math.imul(i, 0x27d4eb2d) ^ Math.imul(j, 0x165667b1); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
+// рука пера: гладкий шум 0…1 по точке мира
+export function nightRoadHand(x, y) {
+  const u = x / NR_HAND, v = y / NR_HAND, i = Math.floor(u), j = Math.floor(v);
+  let fx = u - i, fy = v - j; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+  const a = nrCell(i, j), b = nrCell(i + 1, j), c = nrCell(i, j + 1), d = nrCell(i + 1, j + 1), t = a + (b - a) * fx;
+  return t + (c + (d - c) * fx - t) * fy;
+}
+// ход полотна по линии: полуширина hw и середина (x, y) в каждой точке. Считается раз на линию — ярусы берут одно и то же
+const NR_RUN = new WeakMap();
+export function nightRoadRun(line) {
+  let r = NR_RUN.get(line);
+  if (r) return r;
+  const P = line.pts, n = P.length;
+  r = { hw: new Float64Array(n), x: new Float64Array(n), y: new Float64Array(n) };
+  for (let i = 0; i < n; i++) {
+    let s = 0, c = 0;
+    for (let k = Math.max(0, i - NR_TAPER); k <= Math.min(n - 1, i + NR_TAPER); k++) if (P[k].st) { s += P[k].hw || 3; c++; }
+    r.hw[i] = c ? s / c : P[i].hw || 3;
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], tx = b.x - a.x, ty = b.y - a.y, l = Math.hypot(tx, ty) || 1;
+    const d = (nightRoadHand(P[i].x, P[i].y) - 0.5) * 2 * NR_HAND_AMP;
+    r.x[i] = P[i].x - ty / l * d; r.y[i] = P[i].y + tx / l * d;
+  }
+  NR_RUN.set(line, r);
+  return r;
+}
+// полотно прогона i0…i1 (точки подряд в ярусе): куски одной ширины — одним мазком, на переходах — свой мазок на каждый шаг;
+// круглые концы — стык без шва. Одна точка — мазка нет, как в тоне
+function nightRoadStroke(rc, run, i0, i1, L, kx, ky) {
+  const X = i => (run.x[i] - L.x0) * kx, Y = i => (run.y[i] - L.y0) * ky, wd = i => Math.max(1, (run.hw[i] + run.hw[i + 1]) * kx);
+  rc.strokeStyle = 'rgb(255,255,255)';
+  for (let j = i0; j < i1;) {
+    const w = wd(j);
+    rc.beginPath(); rc.moveTo(X(j), Y(j));
+    let k = j;
+    do { k++; rc.lineTo(X(k), Y(k)); } while (k < i1 && Math.abs(wd(k) - w) < 0.05);
+    rc.lineWidth = w; rc.stroke();
+    j = k;
+  }
+}
+
+// холст тона яруса: узлы → картинка, поверх — дороги и вода (артерии игры). road — полотно дорог (ночная дорога, флаг): пустой
+// объект, в него кладутся r — холст полотна от мира (вода режет его там же, где легла в тон), g — холст дневной полосы, как
+// в тоне, land — картинка узлов (земля без дорог); без него тон тот же, что был
 export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null) {
   const W1 = L.nx + 1, H1 = L.ny + 1;
   const small = document.createElement('canvas'); small.width = W1; small.height = H1;
@@ -118,30 +168,39 @@ export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null) {
   c.drawImage(small, 0.5, 0.5, W1 - 1, H1 - 1, 0, 0, w, h);
   const kx = w / (L.x1 - L.x0), ky = h / (L.y1 - L.y0);
   c.lineCap = 'round'; c.lineJoin = 'round';
-  let rc = null;
+  // полотно (флаг): r — холст полотна, g — холст дневной полосы (оба в меру тона), land — картинка узлов: земля без дорог,
+  // та же, что легла под тон. Слои — отдельными холстами, без чтения картинок назад: сборка места дорожает мало
+  let rc = null, gc = null;
   if (road) {
-    road.width = w; road.height = h; rc = road.getContext('2d');
-    rc.fillStyle = 'rgb(0,0,0)'; rc.fillRect(0, 0, w, h); rc.lineCap = 'round'; rc.lineJoin = 'round';
+    const layer = () => { const x = document.createElement('canvas'); x.width = w; x.height = h; const k = x.getContext('2d'); k.fillStyle = 'rgb(0,0,0)'; k.fillRect(0, 0, w, h); k.lineCap = 'round'; k.lineJoin = 'round'; return [x, k]; };
+    [road.r, rc] = layer(); [road.g, gc] = layer(); road.land = small;
   }
   for (const line of lines) {
     if (line.kind === 'sky') continue;
-    let open = false, hw = 3, water = false;
-    const mark = rc && (line.kind === 'river' || nightRoadLine(line));            // полотно: дорога — светом, вода — режет
-    const flush = () => {
+    let open = false, hw = 3, water = false, i0 = 0;
+    const isRoad = rc && nightRoadLine(line), run = isRoad ? nightRoadRun(line) : null;
+    const flush = i1 => {
       if (!open) return;
       c.strokeStyle = water ? 'rgb(26,26,26)' : 'rgb(128,128,128)';
       c.lineWidth = Math.max(1, 2 * hw * kx); c.stroke(); open = false;
-      if (mark) { rc.strokeStyle = water ? 'rgb(0,0,0)' : 'rgb(255,255,255)'; rc.lineWidth = c.lineWidth; rc.stroke(); }
+      if (!rc) return;
+      // дневная полоса — теми же мазками, что тон: дорога ночи — светом, всё, что легло поверх неё (вода, улицы, рельсы), — режет
+      gc.strokeStyle = isRoad ? 'rgb(255,255,255)' : 'rgb(0,0,0)'; gc.lineWidth = c.lineWidth; gc.stroke();
+      // полотно: дорога — по своему ходу (ширина и рука — от мира), вода режет его тем же мазком, что легла в тон
+      if (water) { rc.strokeStyle = 'rgb(0,0,0)'; rc.lineWidth = c.lineWidth; rc.stroke(); }
+      else if (isRoad) nightRoadStroke(rc, run, i0, i1, L, kx, ky);
     };
     for (let i = 0; i < line.pts.length; i++) {
       const p = line.pts[i];
       const ok = p.st && !RAISED.has(p.st) && p.x > L.x0 - 40 && p.x < L.x1 + 40 && p.y > L.y0 - 40 && p.y < L.y1 + 40;
-      if (!ok) { flush(); continue; }
+      if (!ok) { flush(i - 1); continue; }
       const X = (p.x - L.x0) * kx, Y = (p.y - L.y0) * ky;
-      if (!open) { c.beginPath(); c.moveTo(X, Y); open = true; hw = p.hw || 3; water = line.kind === 'river'; if (mark) { rc.beginPath(); rc.moveTo(X, Y); } }
-      else { c.lineTo(X, Y); if (mark) rc.lineTo(X, Y); }
+      if (!open) {
+        c.beginPath(); c.moveTo(X, Y); open = true; hw = p.hw || 3; water = line.kind === 'river'; i0 = i;
+        if (rc) { gc.beginPath(); gc.moveTo(X, Y); if (water) { rc.beginPath(); rc.moveTo(X, Y); } }
+      } else { c.lineTo(X, Y); if (rc) { gc.lineTo(X, Y); if (water) rc.lineTo(X, Y); } }
     }
-    flush();
+    flush(line.pts.length - 1);
   }
   return cv;
 }

@@ -394,10 +394,10 @@ async function loadScene(key, first = false) {
   await nextFrame();
   const toneAt = makeToneAt(W.D, W.R);
   const rectOf = L => new Float32Array([L.x0 - CX, (L.y0 - CY) * ZS, 1 / (L.x1 - L.x0), 1 / ((L.y1 - L.y0) * ZS)]);
-  const roads = NIGHT_ROAD ? [0, 1, 2, 3].map(() => document.createElement('canvas')) : [];   // полотно дорог ярусов — только под флагом
+  const roads = NIGHT_ROAD ? [0, 1, 2, 3].map(() => ({})) : [];   // полотно дорог ярусов (три слоя: terrain.js toneCanvas) — только под флагом
   const tones = [toneCanvas(L0, toneAt, W.arteryLines, RAISED, 1, roads[0]), toneCanvas(L1, toneAt, W.arteryLines, RAISED, 0.25, roads[1]), toneCanvas(L2, toneAt, W.arteryLines, RAISED, 1 / 16, roads[2]), toneCanvas(LA, toneAt, W.arteryLines, RAISED, 2, roads[3])];
   const roadTex = i => (roads[i] ? R.roadTexture(roads[i]) : null);
-  if (NIGHT_ROAD) R.nightRoadAt = [CX, CY * ZS];                    // рука пера ночной дороги — на мире: середина сцены
+  if (NIGHT_ROAD) R.nightRoadAt = [CX, CY * ZS];                    // жребий пера ночной дороги — на мире: середина сцены
 
   say('вещи: расстановка игры');
   await nextFrame();

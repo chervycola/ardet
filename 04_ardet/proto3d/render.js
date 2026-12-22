@@ -196,17 +196,14 @@ uniform highp sampler2D uHeight;
 uniform vec2 uHN;
 uniform float uHasDecal, uHasHeight, uNight, uStep, uLines;
 #ifdef NIGHT_ROAD
-// ночная дорога (проба Г7, ?nightroad=; terrain.js toneCanvas road): полотно дорог яруса — доля дороги в точке. uNR: x — кромки
-// (edges), y — на сколько ночью поднять тон полотна (surface: NIGHT_ROAD_TONE − тон дороги; без полотна — 0), z — ночь дороги
-// (0 днём … 1 ночью: nightRoadKey — по свету кадра), w — у яруса есть полотно
-uniform sampler2D uRoad;
+// ночная дорога (проба Г7, ?nightroad=; terrain.js toneCanvas road): полотно дорог яруса, три слоя — uRoad: доля полотна в точке
+// (ширина и рука пера — от мира, вода режет), uRoadDay: дневная полоса — где дорога легла в тон, uLand: земля без дорог в узлах
+// яруса. uNR: x — кромки (edges, both), y — тон полотна ночью (surface, both — NIGHT_ROAD_TONE; edges — тон дороги ROAD_TONE),
+// z — ночь дороги (0 днём … 1 ночью: nightRoadKey — по свету кадра), w — у яруса есть полотно
+uniform sampler2D uRoad, uRoadDay, uLand;
 uniform vec4 uNR;
-uniform vec4 uToneRect;
-uniform vec2 uNRo;                                         // середина сцены в мире (x, y·ZS): рука пера стоит на мире, а не на сцене
+uniform vec2 uNRo;                                         // середина сцены в мире (x, y·ZS): перо стоит на мире, а не на сцене
 float nrHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-// гладкий шум по клеткам мира — рука, а не линейка: кромка гуляет
-float nrNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(nrHash(i), nrHash(i + vec2(1.0, 0.0)), f.x), mix(nrHash(i + vec2(0.0, 1.0)), nrHash(i + vec2(1.0, 1.0)), f.x), f.y); }
 #endif
 // высота для горизонталей — гладко между узлами сетки (кубический сплайн четырьмя выборками):
 // по треугольникам сетки линия у самых ног шла бы ломаной
@@ -227,21 +224,23 @@ void main() {
   if (inHole(vW.xz)) discard;
   float tone = texture(uTone, vUV).r;
 #ifdef NIGHT_ROAD
-  // полотно (road0) — там же, где дорога в тоне; для кромки (road) оно берётся до 1,2 точки мира в сторону, волной ~20 точек:
-  // кромка гуляет. Рука пера — по точке мира wp, а не сцены: мир дособирается вокруг идущего, а кромка, штрихи и срез стоят на
-  // своих местах. Ночь дороги nk днём — ноль: тон, горизонтали и кромки — как без флага
-  float nk = uNR.z, road0 = 0.0, road = 0.0;
+  // одна выборка полотна — светлоте, срезу горизонталей и кромке: они в приводке (рука пера и ширина — уже в полотне, от мира).
+  // Ночью дневной полосы нет — под ней земля, а дорогу кладёт полотно: своей светлотой (surface, both), лунный свет печатает её
+  // растром, или тоном дороги (edges). Ночь дороги nk днём — ноль: тон, горизонтали и кромки — как без флага. Жребий пера —
+  // по точке мира wp, а не сцены: мир дособирается вокруг идущего, а штрихи и срез стоят на своих местах
+  float nk = uNR.z, road = 0.0;
   vec2 wp = vW.xz + uNRo;
   if (uNR.w > 0.5) {
-    vec2 wob = vec2(nrNoise(wp / 19.0), nrNoise(wp / 19.0 + 7.3)) - 0.5;
-    road0 = texture(uRoad, vUV).r;
-    road = texture(uRoad, vUV + wob * 2.4 * uToneRect.zw).r;
+    road = texture(uRoad, vUV).r;
+    // земля в узлах — та же картинка узлов, что легла под тон (узлы на углах клеток: terrain.js toneCanvas). Дневная полоса легла
+    // в тон серым 128 поверх земли с долей g (и на краю, в долю точки), — снимается ровно она: тон + g·(земля − 128), без каймы
+    float land = texture(uLand, (vUV * uHN + 0.5) / (uHN + 1.0)).r;
+    tone += nk * texture(uRoadDay, vUV).r * (land - 128.0 / 255.0);
+    tone = mix(tone, uNR.y, nk * road);
   }
   float roadW = fwidth(road);
-  // полотно: своя светлота — ночью доля дороги поднимает тон к NIGHT_ROAD_TONE, и лунный свет печатает его растром, редкой костью
-  tone += nk * road0 * uNR.y;
   // дорога легла поверх рельефа: ночью горизонтали на полотне сходят — точка за точкой, по свету
-  bool cut = road0 > 0.5 && nrHash(floor(wp * 1.5) + 3.7) < nk;
+  bool cut = road > 0.5 && nrHash(floor(wp * 1.5) + 3.7) < nk;
 #endif
   vec3 n = normalize(vN);
   float ndl = max(dot(n, uSunDir), 0.0);
@@ -1336,7 +1335,9 @@ export const lowKey = F => Math.min(1, Math.max(0, (0.7 - (F.amb ?? 0.3) - (F.su
 // (закат — около 1,5 % суток). Днём — ровно ноль (1,05 − 0,30 − 0,75 в числах машины — ноль), и кадр тот же до точки
 export const nightRoadKey = F => Math.min(1, Math.max(0, (1.05 - (F.amb ?? 0.3) - (F.sun ?? 0)) / 0.7));
 // тон полотна дороги ночью (surface): светлее любой земли сторон и снега тоже (снег 0,84) — подобран по кадрам: при 1,0 на снегу
-// кольца 7 полотно тонуло, при 1,3 на равнине вставало сплошной светлой лентой; днём дорога — серым 128 в тоне земли (terrain.js)
+// кольца 7 полотно тонуло, при 1,3 на равнине вставало сплошной светлой лентой; днём дорога — серым 128 в тоне земли (terrain.js).
+// Ночью полотно встаёт этим тоном поверх земли, какой бы она ни была (смесь, не прибавка): шире дневной полосы — без светлого края.
+// У edges тон полотна ночью — тон дороги: тёмная дорога между кромками, как днём, но в приводке с ними
 export const NIGHT_ROAD_TONE = 1.15, ROAD_TONE = 128 / 255;
 // вставить #define в шейдер (после строки версии): так ветка пробы входит в шейдер только под флагом
 const defineIn = (src, name) => src.replace('#version 300 es\n', '#version 300 es\n#define ' + name + '\n');
@@ -1399,13 +1400,17 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     params(gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
     return t;
   };
-  // полотно дорог яруса (ночная дорога, terrain.js toneCanvas road): один канал — доля дороги в точке, гладко между точками
-  R.roadTexture = cv => {
-    const t = tex(7);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, cv);
-    params(gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
-    return t;
+  // полотно дорог яруса (ночная дорога, terrain.js toneCanvas road): r — доля полотна в точке, g — дневная полоса, land — земля
+  // без дорог в узлах яруса; по одному каналу, гладко между точками
+  R.roadTexture = road => {
+    const up = cv => {
+      const t = tex(7);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, cv);
+      params(gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+    return { r: up(road.r), g: up(road.g), land: up(road.land) };
   };
   R.addLevel = (L, toneTex, decalTex, heightTex = null, roadTex = null) => {
     const v = vao();
@@ -1476,7 +1481,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
   // сцену — долой (перед сборкой другого места): буферы и картинки прежней освобождаются
   R.reset = () => {
     const delVao = o => { if (o && o.vao) gl.deleteVertexArray(o.vao); };
-    for (const L of R.levels) { delVao(L); for (const t of [L.toneTex, L.decalTex, L.heightTex, L.roadTex]) if (t) gl.deleteTexture(t); }
+    for (const L of R.levels) { delVao(L); for (const t of [L.toneTex, L.decalTex, L.heightTex, ...(L.roadTex ? [L.roadTex.r, L.roadTex.g, L.roadTex.land] : [])]) if (t) gl.deleteTexture(t); }
     for (const S of R.solids) delVao(S);
     for (const m of R.models.values()) { delVao(m); for (const b of [m.bp, m.bn, m.ba, m.bq, m.bi]) gl.deleteBuffer(b); }
     delVao(R.cards); delVao(R.points); delVao(R.sparks); delVao(R.dustPts);
@@ -1538,10 +1543,10 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
       setLight(pt, F);
       gl.uniform1i(pt.u.uTone, 0); gl.uniform1i(pt.u.uDecal, 1); gl.uniform1i(pt.u.uHeight, 8);
       gl.uniform1f(pt.u.uNight, F.night ? 1 : 0); gl.uniform1f(pt.u.uStep, F.contourStep); gl.uniform1f(pt.u.uLines, F.lines ? 1 : 0);
-      if (R.nightRoad) { gl.uniform1i(pt.u.uRoad, 9); gl.uniform2f(pt.u.uNRo, R.nightRoadAt[0], R.nightRoadAt[1]); }
+      if (R.nightRoad) { gl.uniform1i(pt.u.uRoad, 9); gl.uniform1i(pt.u.uRoadDay, 10); gl.uniform1i(pt.u.uLand, 11); gl.uniform2f(pt.u.uNRo, R.nightRoadAt[0], R.nightRoadAt[1]); }
     }
-    // ночная дорога: кромки, полотно, ночь дороги по свету кадра; у яруса без полотна — w = 0
-    const nr = R.nightRoad && !depthOnly ? [R.nightRoad !== 'surface' ? 1 : 0, R.nightRoad !== 'edges' ? NIGHT_ROAD_TONE - ROAD_TONE : 0, nightRoadKey(F)] : null;
+    // ночная дорога: кромки, тон полотна ночью, ночь дороги по свету кадра; у яруса без полотна — w = 0
+    const nr = R.nightRoad && !depthOnly ? [R.nightRoad !== 'surface' ? 1 : 0, R.nightRoad !== 'edges' ? NIGHT_ROAD_TONE : ROAD_TONE, nightRoadKey(F)] : null;
     for (const L of R.levels) {
       if (depthOnly && !L.shadow) continue;
       if (!depthOnly) {
@@ -1551,7 +1556,10 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
         if (L.decalTex) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, L.decalTex); }
         gl.uniform1f(pt.u.uHasHeight, L.heightTex ? 1 : 0); gl.uniform2f(pt.u.uHN, L.hn[0], L.hn[1]);
         if (L.heightTex) { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, L.heightTex); }
-        if (nr) { gl.uniform4f(pt.u.uNR, nr[0], nr[1], nr[2], L.roadTex ? 1 : 0); if (L.roadTex) { gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, L.roadTex); } }
+        if (nr) {
+          gl.uniform4f(pt.u.uNR, nr[0], nr[1], nr[2], L.roadTex ? 1 : 0);
+          if (L.roadTex) [L.roadTex.r, L.roadTex.g, L.roadTex.land].forEach((t, k) => { gl.activeTexture(gl.TEXTURE9 + k); gl.bindTexture(gl.TEXTURE_2D, t); });
+        }
       }
       gl.bindVertexArray(L.vao);
       gl.drawElements(gl.TRIANGLES, L.n, gl.UNSIGNED_INT, 0);
