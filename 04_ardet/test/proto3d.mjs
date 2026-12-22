@@ -6017,7 +6017,7 @@ test('У9 · строка клавиш гаснет после шага, E и F;
   eq([on('step'), on('step'), on('look'), on('use')], [true, true, true, false], 'строка гаснет не после шага, E и F:');
   eq([on('step'), on('look')], [false, false], 'строка вернулась сама:');
   eq([on('esc'), on('look'), on('step')], [true, true, false], 'Esc не возвращает строку до следующего шага:');
-  eq([on('esc'), on('esc')], [true, false], 'повторный Esc не прячет строку:');
+  eq([on('esc'), on('esc')], [true, true], 'повторный Esc прячет строку:');
   eq([on('down'), on('step'), on('knock')], [true, true, false], 'первый спуск не показывает строку со стуком до первого стука:');
   eq([on('up'), on('down')], [false, false], 'второй спуск снова показал строку:');
   { const s2 = UX.keysLine(); ['step', 'look', 'use'].forEach(e => UX.keysLineOn(s2, e)); UX.keysLineOn(s2, 'down'); eq(UX.keysLineOn(s2, 'up'), false, 'поднялся, не постучав, — строка со стуком осталась наверху:'); }
@@ -6121,9 +6121,13 @@ test('Г3 · подделки — все места мира со швом (не
   // сборка подделок сцены — дословно из main.js: цели — все места мира со словами и пара простых вещей
   const a = mn.indexOf('  potFakes = [];\n'), b = mn.indexOf('  potReveal.clear(); potSeen.clear();', a);
   ok(a > 0 && b > a, 'в main.js не найдена сборка подделок сцены');
-  const targets = [...W.locations.filter(l => l.name && l.look).map(l => ({ id: l.id, X: 1, Z: 2 })), { id: null, X: 0, Z: 0 }, { id: 'h_journal', room: true, X: 0, Z: 0 }];
-  const got = new Function('targets', 'loc', 'seamOf', 'isTender', mn.slice(a, b) + 'return potFakes;')(targets, id => W.locations.find(l => l.id === id || l.streetKey === id), POTW.seamOf, POTW.isTender);
+  const targets = [...W.locations.filter(l => l.name && l.look).map(l => ({ id: l.id, X: 1, Z: 2 })), { id: null, X: 0, Z: 0 }, { id: 'h_journal', room: true, X: 0, Z: 0 }, { id: 'st_14', X: 9, Z: 9 }];
+  // вещь дома отдаёт место со швом, а st_14 стоит в целях дважды: ни то, ни другое не даёт лишней подделки
+  const locOf = id => id === 'h_journal' ? W.locations.find(l => l.id === 'st_14') : W.locations.find(l => l.id === id || l.streetKey === id);
+  const got = new Function('targets', 'loc', 'seamOf', 'isTender', mn.slice(a, b) + 'return potFakes;')(targets, locOf, POTW.seamOf, POTW.isTender);
   eq(got.length, fakes.length, 'подделок в сцене со всеми местами:');
+  eq(got.filter(f => f.id === 'st_14').length, 1, 'повтор цели дал вторую подделку:');
+  ok(!got.some(f => f.id === 'h_journal'), 'вещь дома стала подделкой');
   for (const id of ['theater', 'st_14', 'ar_18', 'sazan']) ok(got.some(f => f.id === id && f.loc && POTW.seamOf(f.loc)), id + ': не подделка для объёма');
   // шов — тому, кто его видел: проявлен на половину и больше или был проявлен не позже двух секунд назад
   ok(/const POT_MEMORY = SEAM_MEMORY \/ 60;/.test(mn) && POTW.SEAM_MEMORY / 60 === 2 && POTW.SEAM_AT === 0.5 && /POT_SEAM = 0\.5,/.test(mn), 'порог и память шва — не как у прежней игры');
@@ -6296,6 +6300,10 @@ test('стык A·B · телефон: поле касания ⋯ (A, У3) не
   const top = +((ls.match(/@media \(pointer:coarse\)\{#liaisonBtn\{top:calc\((\d+)px \+ env\(safe-area-inset-top,0px\)\);bottom:auto\}\}/) || [])[1] || 0);
   ok(/#liaisonBtn\{position:fixed;left:max\(10px,env\(safe-area-inset-left,0px\)\);/.test(ls), '«>_» ушла из столбца ⋯ — проверка ни о чём');
   ok(top > 0 && fieldBottom + 4 <= top, `поле касания ⋯ доходит до ${fieldBottom} px, а «>_» начинается с ${top} px`);
+  // у «>_» своё поле касания (кнопка 32×26 → не меньше 44×44), и оно не заходит на поле ⋯
+  const lins = ls.match(/@media \(pointer:coarse\)\{#liaisonBtn::after\{content:'';position:absolute;inset:-(\d+)px -(\d+)px -(\d+)px\}\}/);
+  ok(lins && 26 + +lins[1] + +lins[3] >= 44 && 32 + 2 * +lins[2] >= 44, 'у «>_» на сенсорном экране нет поля касания 44 px');
+  ok(lins && fieldBottom + 1 <= top - +lins[1], `поле касания ⋯ доходит до ${fieldBottom} px, а поле «>_» начинается с ${lins ? top - +lins[1] : '?'} px`);
 });
 
 // ── КРУГ ПРАВОК 22.12 ПО ПРОВЕРКЕ БЫСТРЫХ ПРАВОК: четыре находки проверки — каждой своя проверка ──

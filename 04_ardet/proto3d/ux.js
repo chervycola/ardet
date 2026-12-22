@@ -56,10 +56,11 @@ export function keyForWorld(e) {
 
 // строка клавиш: { on, need — что ещё не сделано, down — был ли спуск за заход }
 export const keysLine = () => ({ on: true, need: new Set(['step', 'look', 'use']), down: false });
-// событие: step | look | use | knock — сделано; esc — Esc при закрытой бумаге (показать до следующего шага или спрятать);
+// событие: step | look | use | knock — сделано; esc — Esc при закрытой бумаге (вернуть строку до следующего шага; видимую
+// не прятать: Esc жмут и чтобы отпустить мышь, а новичок спрятал бы подсказку раньше времени);
 // down — спуск (первый за заход показывает строку со стуком); up — поднялся (стука наверху нет). Отдаёт, видна ли строка
 export function keysLineOn(st, ev) {
-  if (ev === 'esc') { st.on = !st.on; st.need = new Set(st.on ? ['step'] : []); }
+  if (ev === 'esc') { if (!st.on) { st.on = true; st.need = new Set(['step']); } }
   else if (ev === 'down') { if (!st.down) { st.down = true; st.on = true; st.need.add('knock'); } }
   else if (ev === 'up') { if (st.need.delete('knock') && !st.need.size) st.on = false; }
   else if (st.need.delete(ev) && !st.need.size) st.on = false;

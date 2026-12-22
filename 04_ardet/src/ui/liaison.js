@@ -167,6 +167,7 @@ function css() {
   @media (max-width:768px),(pointer:coarse){#liaison .tx,#liaison textarea{font-size:14px}#liaison .ln.t .tx{font-size:18px}}
   /* сенсорный экран: внизу слева — стик хода; кнопка — наверху, под ⋯ (У6 прогонов 21.12); подписи «кто» — не мельче 9 px */
   @media (pointer:coarse){#liaisonBtn{top:calc(60px + env(safe-area-inset-top,0px));bottom:auto}}
+  @media (pointer:coarse){#liaisonBtn::after{content:'';position:absolute;inset:-5px -6px -13px}}
   @media (prefers-reduced-motion:reduce){#liaison .tx.typing::after,#liaisonBtn.wait{animation:none}}`;
   document.head.appendChild(s);
 }
