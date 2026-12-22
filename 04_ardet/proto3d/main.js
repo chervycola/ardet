@@ -49,7 +49,8 @@ import { inkTone, INK_STRIDE } from './inktone.js';           // доля кос
 import { RAISED } from '../src/world/arteries.js';
 import { ringAt, TOWN } from '../src/world/disc.js';
 import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
-import { POTEMKIN_LOOKS, POTEMKIN_TENDER } from '../src/content/potemkin.js';
+import { seamOf, isTender, SEAM_MEMORY } from '../src/world/potemkin.js';   // показуха: шов подделки — таблички колец, постройки эпох, места городка
+import { placeStamp } from '../src/world/placeStamp.js';                      // печать места на бумаге осмотра: «кольцо 1 · юг · три огня»
 import { breathAt } from '../src/render/breath.js';
 import { gameOn, initShell } from './shell.js';        // игра в объёме: заглавная, музыка, связь (в листе пробы спит)
 import { SEAM, seamKind, seamFrame, mediumOf, mediumByName, patternOf } from './seam.js';   // шов между зонами и носитель эпохи
@@ -297,8 +298,12 @@ let solidLocs = W.locations;                             // чьи плоски�
 // счёт — в секундах, не в кадрах: на быстром экране шов не встаёт быстрее. STILL — покой (2,5 с, как у звонка тумбы),
 // RISE и FALL — доля шва в секунду, TURN — сколько радиан в секунду взгляд ещё «неподвижен»
 const POT_STILL = 2.5, POT_RISE = 2 / 3, POT_FALL = 1.5, POT_SEAM = 0.5, POT_R = 100, POT_CONE = Math.cos(0.7), POT_TURN = 0.25;
+// шов, проявившийся на POT_SEAM и больше, попадает в осмотр последним абзацем и помнится POT_MEMORY секунд — подойти и осмотреть
+// (как у прежней игры: potemkin.js SEAM_AT, SEAM_MEMORY — кадров по 1/60 с)
+const POT_MEMORY = SEAM_MEMORY / 60;
 let potT = null, potYaw = 0, potPitch = 0;
 let potFakes = [], potReveal = new Map(), potStill = 0;   // potStill — секунд покоя взгляда
+const potSeen = new Map();                                // id подделки → когда (S.t) её шов в последний раз стоял на POT_SEAM и выше
 const revealBuf = new Float32Array(16);
 const figMesh = new Mesh();
 
@@ -428,11 +433,14 @@ async function loadScene(key, first = false) {
   let atlas = atPhase(ph0, () => buildAtlas(upright, W.setCtx, 2048));
   if (atlas.canvases.length > 1) atlas = atPhase(ph0, () => buildAtlas(upright, W.setCtx, 4096));
   if (atlas.failed.length) console.warn('не нарисовалось:', atlas.failed.slice(0, 12));
-  const AS = atlas.size, AD = atlas.datas[0];
+  // за огнём рисовать нечего: вещей нет — у листа ни одной страницы, и сцена собирается без листа (Г1, прогоны 21.12: досборка
+  // мира за огнём падала «проба не собралась: …reading 'getContext'» — бралась страница, которой нет)
+  const page0 = atlas.canvases[0] || null;
+  const AS = atlas.size, AD = page0 ? atlas.datas[0] : null;
   // постройки колец, чей оттиск зависит от часа (proto3d/sheet.js): у них живой слой (split) или лампы в теле. Тело — готовым
   // (на него ложится живое при перепечатке), лампы — по телу. Гаснут лампы днём после света (ниже): свет горящего окна
   // считается при сборке, в паузе, а не в кадр, когда стемнеет
-  const actx = atlas.canvases[0].getContext('2d'), blank = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; };
+  const actx = page0 ? page0.getContext('2d') : null, blank = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; };
   const sheetCards = [];
   for (const c of atlas.cards) {
     const T = c.thing, still = T.arch && T.loc.archDraw.static === true;
@@ -442,7 +450,7 @@ async function loadScene(key, first = false) {
     c.sheet = { hour: hourOf(ph0), body, mask, still, lit: new Map() };
     sheetCards.push(c);
   }
-  const atlasTex = R.canvasTexture(atlas.canvases[0], { mip: true, nearest: true });
+  const atlasTex = page0 ? R.canvasTexture(page0, { mip: true, nearest: true }) : null;   // листа нет — и текстуры нет: карточек ноль, кадр их не рисует
 
   say('сцена');
   await nextFrame();
@@ -897,11 +905,16 @@ async function loadScene(key, first = false) {
   // лист по часу: на какой час напечатан, сколько построек от часа зависит, сколько ещё ждут, сколько перепечатано, самый долгий кадр перепечатки, мс
   window.__p3.sheet = () => sheet && { hour: sheet.hour, cards: sheet.cards.length, lamps: sheet.cards.filter(hasLamps).length, stale: sheet.cards.filter(c => !fresh(c, sheet.hour)).length, printed: sheet.printed, ms: Math.round(sheet.ms * 10) / 10 };
   curZone = zoneOf(S.x, S.y);                            // зона — по ногам: середина сцены округлена, у самой границы она бывает по ту сторону
-  // показуха: собрать подделки из целей сцены
-  potFakes = targets.filter(t => t.id && POTEMKIN_LOOKS[t.id]).map(t => ({
-    id: t.id, X: t.X, Z: t.Z, tender: POTEMKIN_TENDER.has(t.id), seam: POTEMKIN_LOOKS[t.id], target: t
-  }));
-  potReveal.clear(); potStill = 0; potT = null;
+  // показуха: подделки — цели сцены, чьё место мира держит шов (src/world/potemkin.js seamOf, как у прежней игры: таблички колец
+  // с полем potemkin, постройки эпох, пять мест городка — всего 55; Г3, прогоны 21.12: объём знал только пять городских).
+  // Строка шва читается живой (правка в редакторе — сразу в мире): здесь — место, слова — при осмотре
+  potFakes = [];
+  for (const t of targets) {
+    if (!t.id || t.room || potFakes.some(f => f.id === t.id)) continue;
+    const l = loc(t.id); if (!l || !seamOf(l)) continue;
+    potFakes.push({ id: t.id, X: t.X, Z: t.Z, tender: isTender(l), loc: l, target: t });
+  }
+  potReveal.clear(); potSeen.clear(); potStill = 0; potT = null;
   // спуск — дело у места (канон: «спуск — пасхалка, не кнопка»): у заклеенного входа метро — «под ленту»
   for (const T of targets) if (DOWN[T.id]) Object.assign(T, { use: 'down' }, DOWN[T.id]);
   // дела у мест (deeds.js): у места своё дело — сцена канона дословно; у жителя с разговором F — дело,
@@ -1886,20 +1899,44 @@ function openLook() {
   // повторный осмотр (world/relook.js): второй и дальше — одна подробность по обстановке; видано всё — снова первый текст
   let rt = null;
   if (f.id && !f.room) { noteLook(f.id); rt = relookText(f.id, lookTags3()); saveRelook3(); }
-  openText(rt ? { ...f, name: f.name, look: rt } : f, !rt);
+  // шов показухи, проявившийся неподвижному взгляду, осмотр дописывает последним абзацем (как у прежней игры: potemkin.js lookText)
+  const sm = potSeam(f.id);
+  openText(rt || sm ? { ...f, name: f.name, look: (rt || f.look) + (sm ? '\n\n' + sm : '') } : f, !rt);
   lookTalk = f.talk || (f.loc && f.use === 'talk' ? f.loc : null);
+}
+// шов подделки — тому, кто его видел: проявился на POT_SEAM и больше сейчас или не позже POT_MEMORY секунд назад
+function potSeam(id) {
+  const f = id && potFakes.find(q => q.id === id);
+  if (!f) return null;
+  const at = potSeen.get(id);
+  return (potReveal.get(id) || 0) >= POT_SEAM || (at !== undefined && S.t - at <= POT_MEMORY) ? seamOf(f.loc) : null;
+}
+// печать места (Г2, как #look-stamp прежней игры — ui.js showLook): где стоит вещь — «кольцо 1 · юг · три огня», «городок · вне
+// времени»; вещь дома — «дом в городке»; внизу — «изнанка». Печать — у вещи мира, а не у сцены дела или бумажки; своя печать
+// вещи (дверь — «выхода нет») стоит крупно поперёк слов — места тогда нет
+function placeLine(o) {
+  if (!o || o.stamp || !Number.isFinite(o.X)) return '';
+  if (UND) return placeStamp({ under: true });
+  const th = o.room && o.id ? HOUSE_THINGS.find(q => q.id === o.id) : null;
+  if (th) return placeStamp(th);
+  const l = o.id ? loc(o.id) : null;
+  return placeStamp(l && Number.isFinite(l.x) ? l : { x: o.X + CX, y: o.Z / ZS + CY, w: 0, h: 0 });
 }
 // бумага: слова вещи или сцены ({ name, look, stamp }); абзацы — по одному, дальше — нажатием
 let lookShown = null;                                    // что на бумаге: имя, слова и лицо ли это вещи (его правит канцелярия по ключу look:)
+// строка печати места — под именем на бумаге (вид — page.html #p3lookPlace); ставится один раз, следом за именем
+let lookPlace = null;
+function lookPlaceEl() { if (!lookPlace) { lookPlace = document.createElement('div'); lookPlace.id = 'p3lookPlace'; lookPlace.hidden = true; $('p3lookName').after(lookPlace); } return lookPlace; }
 function openText(o, front = false) {
   lookTalk = null;
   const raw = String(o.look || '').replace(/<[^>]+>/g, '');
-  lookShown = { name: o.name || '', look: raw, front };
+  lookShown = { name: o.name || '', look: raw, front, id: o.id || null };   // id — чья это бумага: записка и правка идут к ней, а не к вещи, что сейчас в фокусе
   lookLines = raw.split('\n\n').filter(s => s.trim());
   if (!lookLines.length) lookLines = [raw];
   lookLine = 0;
   $('p3lookName').textContent = o.name || '';
   $('p3lookName').hidden = !o.name;
+  { const pl = placeLine(o), el = lookPlaceEl(); el.textContent = pl; el.hidden = !pl; }   // печать места — малой строкой под именем
   $('p3lookText').textContent = lookLines[0];
   $('p3look').classList.toggle('more', lookLines.length > 1);
   { const st = $('p3lookStamp'); st.textContent = o.stamp || ''; st.hidden = !o.stamp; $('p3look').classList.toggle('stamped', !!o.stamp); }
@@ -2182,6 +2219,7 @@ function draw() {
       else if (d < POT_R && seen && potStill > POT_STILL) r = Math.min(1, r + POT_RISE * dtP);
       else if (r > 0) r = Math.max(0, r - POT_FALL * dtP);
       if (r > 0) potReveal.set(f.id, r); else potReveal.delete(f.id);
+      if (r >= POT_SEAM) potSeen.set(f.id, S.t);
     }
     revealBuf.fill(0);
     const active = potFakes.filter(f => potReveal.has(f.id)).sort((a, b) =>
@@ -2370,7 +2408,9 @@ function paperNow() {
   if (talk) return { kind: 'dlg', loc: { id: talk.loc.id || '', name: talk.name || nameOf(talk.loc) || '' }, title: talk.name || nameOf(talk.loc) || '', page: talk.i + 1, pages: talk.lines.length, text: String(talk.lines[talk.i] || '') };
   if (!S.lookOpen || !lookShown) return null;
   // лицо вещи — с её ключом (правка встаёт в осмотр); изнанка, повторный осмотр, сцена дела, бумажка — без ключа: слова те, что на бумаге
-  return { kind: lookShown.front && S.focus ? 'look' : 'text', loc: { id: (S.focus && S.focus.id) || '', name: lookShown.name }, title: lookShown.name, text: lookShown.look };
+  // вещь — та, чья бумага открыта (фокус за время чтения мог уйти к соседке: записка и правка ушли бы к ней); сцена дела — у вещи в фокусе
+  const id = lookShown.id || (S.focus && S.focus.id) || '';
+  return { kind: lookShown.front && lookShown.id ? 'look' : 'text', loc: { id, name: lookShown.name }, title: lookShown.name, text: lookShown.look };
 }
 // принятая правка текста осмотра встаёт в мир сразу: место мира, вещь дома — и то, что уже стоит в сцене
 function patchLook(id, text) {

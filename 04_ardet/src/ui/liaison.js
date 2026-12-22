@@ -119,6 +119,7 @@ const HOLD_MS = 9000;               // ответ стоит в кадре, по
 let api = null, room = null, db = null, canSend = 'off';
 let root = null, linesEl = null, field = null, hintEl = null, btn = null;
 let open = false, hist = [], typing = null, hideAt = 0, idle = 0;
+let atOpen = null;              // место и бумага — в миг, когда открыли строку: к ним записка и относится (пока пишут, мир идёт)
 const pending = new Set();      // записки без ответа: лампа на кнопке мигает
 let mem = { n: 0, seen: {}, hist: [], here: null, at: 0 };
 const builtAt = () => (typeof window !== 'undefined' && +window.ARDET_BUILT_AT) || 0;
@@ -144,7 +145,7 @@ function css() {
   #liaison .ln{display:flex;gap:12px;align-items:baseline;margin-top:2px;padding:4px 14px 5px;background:rgba(13,11,10,.88);
     color:#D9CFB8;white-space:pre-wrap;transition:opacity .35s}
   #liaison .ln.old{opacity:.5}
-  #liaison .who{flex:0 0 82px;text-align:right;font:7px var(--font-pixel);letter-spacing:1px;color:#8A8D8F;text-transform:uppercase}
+  #liaison .who{flex:0 0 82px;text-align:right;font:9px var(--font-pixel);letter-spacing:1px;color:#8A8D8F;text-transform:uppercase}
   #liaison .tx{flex:1;min-width:0;font:16px/1.32 Literata,'PT Serif',Georgia,serif;overflow-wrap:anywhere}
   #liaison .ln.t .tx{font:21px/1.05 'VT323',monospace;color:#3fae3f;letter-spacing:.02em}
   #liaison .ln.t .who{color:#3fae3f}
@@ -163,8 +164,9 @@ function css() {
   #txed-export{display:none}
   #liaisonBtn.off{border-color:rgba(138,141,143,.45);color:#8A8D8F}
   @keyframes liaisonLamp{50%{background:rgba(63,174,63,.35)}}
-  @media (max-width:768px),(pointer:coarse){#liaison .who{flex-basis:58px;font-size:6px}#liaison .tx,#liaison textarea{font-size:14px}
-    #liaison .ln.t .tx{font-size:18px}#liaison .hint{padding-left:84px}}
+  @media (max-width:768px),(pointer:coarse){#liaison .tx,#liaison textarea{font-size:14px}#liaison .ln.t .tx{font-size:18px}}
+  /* сенсорный экран: внизу слева — стик хода; кнопка — наверху, под ⋯ (У6 прогонов 21.12); подписи «кто» — не мельче 9 px */
+  @media (pointer:coarse){#liaisonBtn{top:calc(60px + env(safe-area-inset-top,0px));bottom:auto}}
   @media (prefers-reduced-motion:reduce){#liaison .tx.typing::after,#liaisonBtn.wait{animation:none}}`;
   document.head.appendChild(s);
 }
@@ -239,9 +241,9 @@ function lamp() {
   btn.classList.toggle('off', !(canSend === 'available' || canSend === 'available_if_summoned'));
 }
 
-// что приложится к записке — строкой под полем
+// что приложится к записке — строкой под полем (место и бумага — те, что были, когда открыли строку)
 function attached() {
-  const h = api.here(), pp = api.onPaper && api.onPaper();
+  const h = atOpen ? atOpen.here : api.here(), pp = atOpen ? atOpen.pp : api.onPaper && api.onPaper();
   const bits = [];
   if (h.where === 'house') bits.push('дом'); else if (h.where === 'under') bits.push('изнанка'); else if (h.where === 'stage') bits.push('сцена');
   else if (h.near && h.near.d < 160) bits.push(`у «${short(h.near.name || h.near.id, 28)}»`);
@@ -260,18 +262,21 @@ export function toggle() { open ? shut() : show(); }
 function show() {
   if (!root) return;
   if (open) { focus(); return; }
+  // место и бумага — в миг открытия строки (У6 прогонов 21.12): пока пишут, бумага могла закрыться, а странник уйти —
+  // записка ушла бы «у» другой вещи и без текста осмотра
+  const pp = api.onPaper ? api.onPaper() : null;
+  atOpen = { here: api.here(), pp, paper: paperOf(pp) };
   open = true; recheck(); attached(); render(); grow();
   setTimeout(focus, 0);
 }
 function shut() {
   if (!open) return;
-  open = false; try { field.blur(); } catch (e) { /* и так не в фокусе */ }
+  open = false; atOpen = null; try { field.blur(); } catch (e) { /* и так не в фокусе */ }
   hideAt = Math.max(hideAt, performance.now() + 2500); render();
 }
 
 // что на бумаге: текст и его ключи в каталоге правки
-function paperNow() {
-  const pp = api.onPaper && api.onPaper();
+function paperOf(pp) {
   if (!pp) return null;
   const text = clean(pp.text || '', 6000);
   return { kind: pp.kind, id: pp.loc && pp.loc.id, title: pp.title || (pp.loc && pp.loc.name) || '', page: pp.page ? `${pp.page}/${pp.pages}` : '',
@@ -286,7 +291,8 @@ function submit() {
   if (p.cmd === 'empty') { shut(); return; }
   if (p.cmd !== 'note') { field.value = ''; grow(); local(p); return; }
   const n = nextN(), id = noteId(n, salt());
-  const note = { n, id, text: p.text, here: api.here(), paper: paperNow(), build: (typeof window !== 'undefined' && window.ARDET_BUILD) || '' };
+  const at = atOpen || { here: api.here(), paper: paperOf(api.onPaper && api.onPaper()) };   // строку открыли — место и бумага того мига
+  const note = { n, id, text: p.text, here: at.here, paper: at.paper, build: (typeof window !== 'undefined' && window.ARDET_BUILD) || '' };
   field.value = ''; grow();
   say('s', p.text, false);
   post(note);
@@ -406,22 +412,32 @@ function tick() {
   if (room && room.presence) room.presence(pres).catch(() => {});
 }
 
-// клавиши строки — раньше всех (capture, поставлено при загрузке модуля): пока строка открыта, мир их не слышит
+// клавиши строки — раньше всех (capture, поставлено при загрузке модуля): пока строка открыта, мир не слышит нажатий.
+// Чистая часть — keyFate: 'pass' — мимо строки (мир слышит), 'hold' — строка глотает, 'shut' — Esc, 'send' — Enter, 'open' — Ё.
+// Отпускание из поля идёт миру (У6 прогонов 21.12): шёл с зажатой W, открыл строку, отпустил W — странник встаёт, а не уходит
+// за время записки; нажатия в мир не попали — отпускать ему нечего
+export function keyFate(e, { open: isOpen, inField, entered = true }) {
+  if (isOpen && inField) {
+    if (e.type === 'keyup') return 'pass';
+    if (e.type !== 'keydown') return 'hold';
+    if (e.key === 'Escape') return 'shut';
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) return 'send';
+    return 'hold';
+  }
+  if (e.type !== 'keydown' || e.code !== 'Backquote' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return 'pass';
+  const tg = e.target && e.target.tagName;
+  if (tg === 'INPUT' || tg === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return 'pass';   // в терминале и редакторе Ё — буква
+  if (!entered) return 'pass';                                                                          // заглавная: сперва войти
+  return 'open';
+}
 function onKey(e) {
   if (!root) return;
-  if (open && e.target === field) {
-    e.stopImmediatePropagation();
-    if (e.type !== 'keydown') return;
-    if (e.key === 'Escape') { e.preventDefault(); shut(); }
-    else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
-    return;
-  }
-  if (e.type !== 'keydown' || e.code !== 'Backquote' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-  const tg = e.target && e.target.tagName;
-  if (tg === 'INPUT' || tg === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;   // в терминале и редакторе Ё — буква
-  if (api && api.entered && !api.entered()) return;                                             // заглавная: сперва войти
-  e.preventDefault(); e.stopImmediatePropagation();
-  show();
+  const fate = keyFate(e, { open, inField: e.target === field, entered: !(api && api.entered && !api.entered()) });
+  if (fate === 'pass') return;
+  e.stopImmediatePropagation();
+  if (fate === 'shut') { e.preventDefault(); shut(); }
+  else if (fate === 'send') { e.preventDefault(); submit(); }
+  else if (fate === 'open') { e.preventDefault(); show(); }
 }
 if (typeof window !== 'undefined' && window.addEventListener) {
   for (const ev of ['keydown', 'keyup', 'keypress']) window.addEventListener(ev, onKey, true);

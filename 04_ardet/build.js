@@ -196,6 +196,15 @@ function titleCss() {
   return ":root{--font-pixel:'Press Start 2P',monospace}\n" + css.slice(a + 1, b + end.length) + '\n' + stamp[0]
     + '\n#entry{touch-action:manipulation}\n@keyframes dispatchCaret{50%{opacity:0}}';
 }
+// ранний FALL IN (У5 прогонов 21.12): кнопку видно с первого кадра, а слушает её заглавная (ui/title.js) лишь когда встанет бандл —
+// через 3–8 с; нажатие в этом окне терялось. Этот скрипт стоит сразу за разметкой заглавной: помнит нажатие (window.__fallIn),
+// держит кнопку нажатой (.on), жест отдаёт звуку и полному экрану, как вход (proto3d/shell.js go); initShell его снимает и входит
+const EARLY_GO = "(function(){var b=document.getElementById('entry-btn');if(!b)return;"
+  + "function go(){if(window.__fallIn)return;window.__fallIn=true;b.classList.add('on');"
+  + "try{if(window.ArdetAudio)window.ArdetAudio.unlock();if(window.ArdetFS&&('ontouchstart' in window||(navigator.maxTouchPoints||0)>0))window.ArdetFS.enter();}catch(e){}}"
+  + "function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='\u0443'))return;e.preventDefault();go();}"
+  + "b.addEventListener('click',go);document.addEventListener('keydown',key);"
+  + "window.__fallInOff=function(){b.removeEventListener('click',go);document.removeEventListener('keydown',key);};})();";
 function renderArdet3d(js, site = false) {
   const stamp = buildStamp();
   const entry = (TEMPLATE.match(/<div id="entry">[\s\S]*?<div id="build-stamp"><\/div><\/div>/) || [''])[0];
@@ -215,7 +224,7 @@ function renderArdet3d(js, site = false) {
   swap(/\/\* __SHELL_CSS__ \*\//, titleCss());
   swap(/<!-- __SHELL_IN__ -->/, '<button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>');
   swap(/<!-- __SHELL_BODY__ -->/, entry);
-  swap(/<!-- __SHELL_SCRIPTS__ -->/, `<script>${flags}</script>\n<script>${audio}</script>`);
+  swap(/<!-- __SHELL_SCRIPTS__ -->/, `<script>${flags}</script>\n<script>${EARLY_GO}</script>\n<script>${audio}</script>`);
   if (!site) return page.replace('/* __JS__ */', () => js);
   // сайт: лист — полным документом. Шапка — шаблона игры (название, опись-описание, значки, предзагрузка заглавной, шрифты),
   // дверь <noscript> в /walk/ — её же; сброс стилей, который листу даёт площадка, страница несёт сама
