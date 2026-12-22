@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 4 986 458. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 4 986 458. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 4 991 424. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 4 991 424. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png">
@@ -91,7 +91,17 @@ canvas#game {
   width: min(96vw, calc(96dvh * 2000 / 1100));
   container-type: size;
 }
-#entry.art #entry-art { transform: none; aspect-ratio: auto; }
+/* рамка — по пропорциям картины (--ar: 2000×1100) с первого кадра, ещё до неё: картина приходит — щит и кнопка там же, где были.
+   Правило одно — по нему же ложится оттиск на холсте (ui/title.js paint берёт рамку отсюда; у картины других пропорций
+   ставит свои --ar): по высоте — во весь экран; узкий экран — полоса от щита до луны (KEY: от 0,322 до 0,628 ширины картины)
+   во всю ширину без 4 %; картина шире экрана — середина, но полоса KEY целиком. Где единиц контейнера нет — рамка посередине,
+   как прежде, и оттиск ложится в неё */
+@supports (width: 1cqw) {
+  #entry { container-type: size; }
+  #entry-art { --ar: calc(2000 / 1100); --eh: min(100cqh, calc(96cqw / (0.306 * var(--ar)))); --ew: calc(var(--eh) * var(--ar));
+    transform: none; aspect-ratio: auto; width: var(--ew); height: var(--eh); top: max(0px, calc(50cqh - var(--eh) / 2));
+    left: max(calc(50cqw - var(--ew) / 2), min(0px, calc(100cqw - 0.628 * var(--ew)), max(calc(-0.322 * var(--ew)), calc(50cqw - var(--ew) / 2)))); }
+}
 /* щит-афиша на картине: даты выступлений (content/afisha.js), пока — COMING SOON */
 #entry-afisha {
   position: absolute; left: 33.15%; top: 61.45%; width: 14.2%; height: 11.7%;
@@ -120,10 +130,19 @@ canvas#game {
   transition: background .3s, color .3s, border-color .3s;
   -webkit-tap-highlight-color: transparent;
 }
-#entry-btn:hover, #entry-btn:focus-visible { background: #C23B2B; color: #0D0B0A; border-color: #0D0B0A; }
+#entry-btn:hover, #entry-btn:focus-visible, #entry-btn.on { background: #C23B2B; color: #0D0B0A; border-color: #0D0B0A; }   /* .on — нажата: мир ещё собирается, кнопка так и стоит нажатой (ui/title.js) */
 #entry-btn:focus { outline: none; }
 #entry.noart #entry-btn { background: transparent; color: #8A8D8F; }   /* картины нет — как в ночи прежде */
-#entry.noart #entry-btn:hover, #entry.noart #entry-btn:focus-visible { background: #C23B2B; color: #D9CFB8; }
+#entry.noart #entry-btn:hover, #entry.noart #entry-btn:focus-visible, #entry.noart #entry-btn.on { background: #C23B2B; color: #D9CFB8; }
+/* мир ещё собирается за заглавной (игра в объёме, proto3d/shell.js): строка — под кнопкой, костью на ночи, словами строки сборки */
+#entry-wait {
+  position: absolute; z-index: 2; left: 50.75%; top: calc(42% + 32px); transform: translateX(-50%);
+  top: calc(42% + max(22px, 1.3 * clamp(11px, 2.2cqh, 26px) + 1px) + 9px);   /* под нижней кромкой кнопки (её половина — как у #entry-btn) */
+  padding: 4px 9px 3px; background: rgba(13, 11, 10, 0.72); white-space: nowrap; pointer-events: none;
+  font: 500 12px/1.3 Montserrat, 'Helvetica Neue', Arial, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #D9CFB8;
+}
+#entry-wait[hidden] { display: none; }
+@media (max-width: 480px) { #entry-wait { font-size: 11px; letter-spacing: 0.08em; } }   /* телефон стоя: кнопка левее середины — строка не уходит за край */
 html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: none; }
 @media (prefers-reduced-motion: reduce) { #entry-canvas, #entry-glitch, #entry-btn { transition: none; } }
 
@@ -666,7 +685,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
 }
 
 /* оттиск сборки — угол заставки, для сверки версий */
-#build-stamp{position:absolute; right:12px; bottom:8px;
+#build-stamp{position:absolute; right:calc(12px + env(safe-area-inset-right, 0px)); bottom:calc(8px + env(safe-area-inset-bottom, 0px));
   font-family:'PT Mono','VT323',monospace; font-size:11px;
   color:rgba(138,141,143,.55); letter-spacing:1px}
 
@@ -919,7 +938,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='da0956d · 2026-12-21';console.log('[оттиск]', 'da0956d · 2026-12-21');
+<script>window.ARDET_BUILD='623992b · 2026-12-22';console.log('[оттиск]', '623992b · 2026-12-22');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2885327,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-wide.webp":293960};window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -1171,10 +1190,10 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
       #ardetRadioPanel{position:fixed;top:calc(${top} + 38px);right:${right};z-index:31;min-width:210px;
         background:rgba(238,227,203,0.82);color:#3A3026;
         backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
-        padding:10px 12px;box-shadow:0 8px 26px rgba(0,0,0,.45);display:none;
+        padding:10px 12px;box-shadow:0 8px 26px rgba(0,0,0,.45);display:none;flex-direction:column;
         max-height:calc(100vh - ${top} - 52px);overflow-y:auto;overscroll-behavior:contain}
       #ardetRadioPanel .hd{display:flex;align-items:center;justify-content:space-between;margin:0 0 7px}
-      #ardetRadioPanel h4{margin:0;font:500 8px Montserrat,sans-serif;
+      #ardetRadioPanel h4{margin:0;font:500 11px Montserrat,sans-serif;
         letter-spacing:3px;color:#C23B2B;text-transform:uppercase}
       #ardetRadioPanel button{display:block;width:100%;text-align:left;background:none;
         border:none;border-top:1px solid rgba(58,48,38,.18);padding:6px 2px;cursor:pointer;
@@ -1190,7 +1209,8 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
       #ardetRadioPanel .vol label{display:flex;align-items:center;gap:8px;padding:3px 2px;
         font:italic 14px 'Cormorant Garamond',Georgia,serif;color:#3A3026}
       #ardetRadioPanel .vol span{flex:0 0 72px}
-      #ardetRadioPanel .vol input{flex:1;min-width:0;accent-color:#C23B2B;height:18px;margin:0}`;
+      #ardetRadioPanel .vol input{flex:1;min-width:0;accent-color:#C23B2B;height:18px;margin:0}
+      @media (max-height:430px){#ardetRadioPanel .vol{order:-1;border-top:none;margin:0 0 4px;padding:0 0 6px;border-bottom:1px solid rgba(58,48,38,.32)}}`;
       document.head.appendChild(css);
       const wrap=document.createElement('div'); wrap.id='ardetRadioWrap';
       btn=document.createElement('button'); btn.id='ardetRadioBtn';
@@ -1212,9 +1232,16 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
       im.addEventListener('input',()=>window.ArdetAudio.setMusic(+im.value/100));
       ia.addEventListener('input',()=>{ if(window.ArdetAmb) window.ArdetAmb.set(+ia.value/100); });
       panel.appendChild(vol);
-      btn.addEventListener('click',()=>{ open=!open; panel.style.display=open?'block':'none'; btn.classList.toggle('on',open); if(open&&syncVol) syncVol(); refresh(); });
+      btn.addEventListener('click',e=>{ open=!open; panel.style.display=open?'flex':'none'; btn.classList.toggle('on',open); if(open&&syncVol) syncVol(); refresh();
+        if(e.detail) btn.blur(); });   // щелчок — фокус с ярлыка снят: Enter и пробел потом не жмут его заново (клавиатура — оставляет)
       wrap.appendChild(btn);
       document.body.appendChild(wrap); document.body.appendChild(panel);
+      // опись закрывается и сама (прогоны UX 21.12, У9): Esc, касание мимо, захват мыши — висеть поверх кадра ей незачем.
+      // Esc, закрывший опись, помечен: игра под ним бумагу не закрывает
+      const shut=()=>{ if(!open) return; open=false; panel.style.display='none'; btn.classList.remove('on'); };
+      document.addEventListener('keydown',e=>{ if(open&&e.key==='Escape'&&!e.defaultPrevented){ e.preventDefault(); shut(); } });
+      document.addEventListener('pointerdown',e=>{ if(open&&!panel.contains(e.target)&&!wrap.contains(e.target)) shut(); },true);
+      document.addEventListener('pointerlockchange',shut);
     }
     function refresh(){
       if(!panel||!open) return;
@@ -69131,7 +69158,7 @@ System.register("ui/editor", ["world/locations", "content/looks", "content/dialo
 // ═══════════════════════════════════════
 System.register("ui/liaison", [], function (exports_181, context_181) {
     "use strict";
-    var NOTE_MAX, SEND_MAX, KEEP, LS, BAD, short, noteId, WHO, SIDE, NOTE_LIKE, TYPE_MS, HOLD_MS, api, room, db, canSend, root, linesEl, field, hintEl, btn, open, hist, typing, hideAt, idle, pending, mem, builtAt, liaisonOn, isLiaisonOpen, held, awake, lastSig, _liaison;
+    var NOTE_MAX, SEND_MAX, KEEP, LS, BAD, short, noteId, WHO, SIDE, NOTE_LIKE, TYPE_MS, HOLD_MS, api, room, db, canSend, root, linesEl, field, hintEl, btn, open, hist, typing, hideAt, idle, atOpen, pending, mem, builtAt, liaisonOn, isLiaisonOpen, held, awake, lastSig, _liaison;
     var __moduleName = context_181 && context_181.id;
     function clean(s, max = 4000) {
         return String(s == null ? '' : s).replace(/\r\n?/g, '\n').replace(BAD, '').slice(0, max);
@@ -69274,7 +69301,7 @@ System.register("ui/liaison", [], function (exports_181, context_181) {
   #liaison .ln{display:flex;gap:12px;align-items:baseline;margin-top:2px;padding:4px 14px 5px;background:rgba(13,11,10,.88);
     color:#D9CFB8;white-space:pre-wrap;transition:opacity .35s}
   #liaison .ln.old{opacity:.5}
-  #liaison .who{flex:0 0 82px;text-align:right;font:7px var(--font-pixel);letter-spacing:1px;color:#8A8D8F;text-transform:uppercase}
+  #liaison .who{flex:0 0 82px;text-align:right;font:9px var(--font-pixel);letter-spacing:1px;color:#8A8D8F;text-transform:uppercase}
   #liaison .tx{flex:1;min-width:0;font:16px/1.32 Literata,'PT Serif',Georgia,serif;overflow-wrap:anywhere}
   #liaison .ln.t .tx{font:21px/1.05 'VT323',monospace;color:#3fae3f;letter-spacing:.02em}
   #liaison .ln.t .who{color:#3fae3f}
@@ -69293,8 +69320,10 @@ System.register("ui/liaison", [], function (exports_181, context_181) {
   #txed-export{display:none}
   #liaisonBtn.off{border-color:rgba(138,141,143,.45);color:#8A8D8F}
   @keyframes liaisonLamp{50%{background:rgba(63,174,63,.35)}}
-  @media (max-width:768px),(pointer:coarse){#liaison .who{flex-basis:58px;font-size:6px}#liaison .tx,#liaison textarea{font-size:14px}
-    #liaison .ln.t .tx{font-size:18px}#liaison .hint{padding-left:84px}}
+  @media (max-width:768px),(pointer:coarse){#liaison .tx,#liaison textarea{font-size:14px}#liaison .ln.t .tx{font-size:18px}}
+  /* сенсорный экран: внизу слева — стик хода; кнопка — наверху, под ⋯ (У6 прогонов 21.12); подписи «кто» — не мельче 9 px */
+  @media (pointer:coarse){#liaisonBtn{top:calc(60px + env(safe-area-inset-top,0px));bottom:auto}}
+  @media (pointer:coarse){#liaisonBtn::after{content:'';position:absolute;inset:-5px -6px -13px}}
   @media (prefers-reduced-motion:reduce){#liaison .tx.typing::after,#liaisonBtn.wait{animation:none}}`;
         document.head.appendChild(s);
     }
@@ -69402,9 +69431,9 @@ System.register("ui/liaison", [], function (exports_181, context_181) {
         btn.classList.toggle('wait', pending.size > 0);
         btn.classList.toggle('off', !(canSend === 'available' || canSend === 'available_if_summoned'));
     }
-    // что приложится к записке — строкой под полем
+    // что приложится к записке — строкой под полем (место и бумага — те, что были, когда открыли строку)
     function attached() {
-        const h = api.here(), pp = api.onPaper && api.onPaper();
+        const h = atOpen ? atOpen.here : api.here(), pp = atOpen ? atOpen.pp : api.onPaper && api.onPaper();
         const bits = [];
         if (h.where === 'house')
             bits.push('дом');
@@ -69440,6 +69469,10 @@ System.register("ui/liaison", [], function (exports_181, context_181) {
             focus();
             return;
         }
+        // место и бумага — в миг открытия строки (У6 прогонов 21.12): пока пишут, бумага могла закрыться, а странник уйти —
+        // записка ушла бы «у» другой вещи и без текста осмотра
+        const pp = api.onPaper ? api.onPaper() : null;
+        atOpen = { here: api.here(), pp, paper: paperOf(pp) };
         open = true;
         recheck();
         attached();
@@ -69451,6 +69484,7 @@ System.register("ui/liaison", [], function (exports_181, context_181) {
         if (!open)
             return;
         open = false;
+        atOpen = null;
         try {
             field.blur();
         }
@@ -69459,8 +69493,7 @@ System.register("ui/liaison", [], function (exports_181, context_181) {
         render();
     }
     // что на бумаге: текст и его ключи в каталоге правки
-    function paperNow() {
-        const pp = api.onPaper && api.onPaper();
+    function paperOf(pp) {
         if (!pp)
             return null;
         const text = clean(pp.text || '', 6000);
@@ -69483,7 +69516,8 @@ System.register("ui/liaison", [], function (exports_181, context_181) {
             return;
         }
         const n = nextN(), id = noteId(n, salt());
-        const note = { n, id, text: p.text, here: api.here(), paper: paperNow(), build: (typeof window !== 'undefined' && window.ARDET_BUILD) || '' };
+        const at = atOpen || { here: api.here(), paper: paperOf(api.onPaper && api.onPaper()) }; // строку открыли — место и бумага того мига
+        const note = { n, id, text: p.text, here: at.here, paper: at.paper, build: (typeof window !== 'undefined' && window.ARDET_BUILD) || '' };
         field.value = '';
         grow();
         say('s', p.text, false);
@@ -69655,34 +69689,51 @@ System.register("ui/liaison", [], function (exports_181, context_181) {
         if (room && room.presence)
             room.presence(pres).catch(() => { });
     }
-    // клавиши строки — раньше всех (capture, поставлено при загрузке модуля): пока строка открыта, мир их не слышит
+    // клавиши строки — раньше всех (capture, поставлено при загрузке модуля): пока строка открыта, мир не слышит нажатий.
+    // Чистая часть — keyFate: 'pass' — мимо строки (мир слышит), 'hold' — строка глотает, 'shut' — Esc, 'send' — Enter, 'open' — Ё.
+    // Отпускание из поля идёт миру (У6 прогонов 21.12): шёл с зажатой W, открыл строку, отпустил W — странник встаёт, а не уходит
+    // за время записки; нажатия в мир не попали — отпускать ему нечего
+    function keyFate(e, { open: isOpen, inField, entered = true }) {
+        if (isOpen && inField) {
+            if (e.type === 'keyup')
+                return 'pass';
+            if (e.type !== 'keydown')
+                return 'hold';
+            if (e.key === 'Escape')
+                return 'shut';
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing)
+                return 'send';
+            return 'hold';
+        }
+        if (e.type !== 'keydown' || e.code !== 'Backquote' || e.repeat || e.ctrlKey || e.metaKey || e.altKey)
+            return 'pass';
+        const tg = e.target && e.target.tagName;
+        if (tg === 'INPUT' || tg === 'TEXTAREA' || (e.target && e.target.isContentEditable))
+            return 'pass'; // в терминале и редакторе Ё — буква
+        if (!entered)
+            return 'pass'; // заглавная: сперва войти
+        return 'open';
+    }
+    exports_181("keyFate", keyFate);
     function onKey(e) {
         if (!root)
             return;
-        if (open && e.target === field) {
-            e.stopImmediatePropagation();
-            if (e.type !== 'keydown')
-                return;
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                shut();
-            }
-            else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-                e.preventDefault();
-                submit();
-            }
+        const fate = keyFate(e, { open, inField: e.target === field, entered: !(api && api.entered && !api.entered()) });
+        if (fate === 'pass')
             return;
-        }
-        if (e.type !== 'keydown' || e.code !== 'Backquote' || e.repeat || e.ctrlKey || e.metaKey || e.altKey)
-            return;
-        const tg = e.target && e.target.tagName;
-        if (tg === 'INPUT' || tg === 'TEXTAREA' || (e.target && e.target.isContentEditable))
-            return; // в терминале и редакторе Ё — буква
-        if (api && api.entered && !api.entered())
-            return; // заглавная: сперва войти
-        e.preventDefault();
         e.stopImmediatePropagation();
-        show();
+        if (fate === 'shut') {
+            e.preventDefault();
+            shut();
+        }
+        else if (fate === 'send') {
+            e.preventDefault();
+            submit();
+        }
+        else if (fate === 'open') {
+            e.preventDefault();
+            show();
+        }
     }
     // лист обновился под рукой (или перезагружен только что) — вернуть странника на место
     function resumeFrom(data) {
@@ -69769,6 +69820,7 @@ System.register("ui/liaison", [], function (exports_181, context_181) {
             api = null, room = null, db = null, canSend = 'off';
             root = null, linesEl = null, field = null, hintEl = null, btn = null;
             open = false, hist = [], typing = null, hideAt = 0, idle = 0;
+            atOpen = null; // место и бумага — в миг, когда открыли строку: к ним записка и относится (пока пишут, мир идёт)
             pending = new Set(); // записки без ответа: лампа на кнопке мигает
             mem = { n: 0, seen: {}, hist: [], here: null, at: 0 };
             builtAt = () => (typeof window !== 'undefined' && +window.ARDET_BUILT_AT) || 0;
@@ -85706,7 +85758,7 @@ System.register("ui/titleglitch", ["core/prefs"], function (exports_238, context
 });
 System.register("ui/title", ["assets/loader", "assets/manifest", "content/afisha", "ui/titleglitch"], function (exports_239, context_239) {
     "use strict";
-    var loader_js_2, manifest_js_3, afisha_js_1, titleglitch_js_1, esc, entry, busy, shown, KEY;
+    var loader_js_2, manifest_js_3, afisha_js_1, titleglitch_js_1, esc, entry, busy, shown;
     var __moduleName = context_239 && context_239.id;
     // щит: даты выступлений; нет их — «скоро»
     function fillAfisha(el) {
@@ -85718,6 +85770,13 @@ System.register("ui/title", ["assets/loader", "assets/manifest", "content/afisha
             ? shows.map(s => `<div>${esc(s.date || '')}${s.date && s.place ? ' · ' : ''}${esc(s.place || '')}</div>`).join('')
             : '<span class="af-soon">COMING SOON</span>';
     }
+    // оттиск на холсте: картина 16:9 без поля (расширена по бокам с прежнего оттиска автора);
+    // по высоте — во весь экран; уже экрана — середина по картине, но полоса от щита до
+    // луны (KEY: от 0,322 до 0,628 ширины) всегда целиком; узкий экран — полоса KEY во всю ширину, картина ниже
+    // экрана, сверху и снизу ночь; шире картины — края протянуты в стороны и гаснут в ночь.
+    // Рамку картины (#entry-art) по этому правилу ставит стиль заглавной (style.css) — с первого кадра, ещё до картины:
+    // пришла картина — кнопка не прыгает; оттиск ложится в ту же рамку.
+    // По бокам — сбой цифрой (ui/titleglitch.js); щит и кнопка чисты
     function paint(im) {
         const cv = document.getElementById('entry-canvas'), art = document.getElementById('entry-art');
         if (!cv || !art || !im)
@@ -85730,14 +85789,10 @@ System.register("ui/title", ["assets/loader", "assets/manifest", "content/afisha
         const g = cv.getContext('2d');
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.imageSmoothingQuality = 'high';
-        const W0 = im.naturalWidth, H0 = im.naturalHeight, kw = (KEY[1] - KEY[0]) * W0;
-        let s = vh / H0;
-        if (kw * s > vw * 0.96)
-            s = vw * 0.96 / kw; // узкий: щит и луна во всю ширину
-        const dw = W0 * s, dh = H0 * s, dy = Math.max(0, (vh - dh) / 2);
-        let dx = (vw - dw) / 2;
-        if (dw > vw)
-            dx = Math.min(0, vw - KEY[1] * dw, Math.max(vw - dw, -KEY[0] * dw, vw / 2 - dw / 2));
+        const W0 = im.naturalWidth, H0 = im.naturalHeight;
+        art.style.setProperty('--ar', String(W0 / H0)); // пропорции пришедшей картины (у нынешней — те же, что в стиле: рамка стоит)
+        const er = entry.getBoundingClientRect(), fr = art.getBoundingClientRect();
+        const dx = fr.left - er.left, dy = fr.top - er.top, dw = fr.width, dh = fr.height; // рамка — из стиля: правило одно
         g.fillStyle = '#0D0B0A';
         g.fillRect(0, 0, vw, vh);
         const fade = (x0, y0, x1, y1, w, h, a0, a1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, `rgba(13,11,10,${a0})`); gr.addColorStop(1, `rgba(13,11,10,${a1})`); g.fillStyle = gr; g.fillRect(Math.min(x0, x1), Math.min(y0, y1), w, h); };
@@ -85764,8 +85819,6 @@ System.register("ui/title", ["assets/loader", "assets/manifest", "content/afisha
             fade(0, dy + dh, 0, vh, vw, vh - dy - dh, 0, 1);
         }
         g.drawImage(im, 0, 0, W0, H0, dx, dy, dw, dh);
-        // рамка картины — щит и кнопка стоят на своих местах
-        Object.assign(art.style, { left: `${dx}px`, top: `${dy}px`, width: `${dw}px`, height: `${dh}px` });
         // сбой по бокам: щит-афиша и кнопка — неприкосновенны
         const keep = ['entry-afisha', 'entry-btn'].map(id => document.getElementById(id)).filter(Boolean).map(el => {
             const r = el.getBoundingClientRect(), p = 6;
@@ -85781,7 +85834,7 @@ System.register("ui/title", ["assets/loader", "assets/manifest", "content/afisha
         entry = document.getElementById('entry');
         const btn = document.getElementById('entry-btn');
         if (!entry || !btn)
-            return;
+            return null;
         fillAfisha(document.getElementById('entry-afisha'));
         loader_js_2.loadAsset(manifest_js_3.SCENES.entry).then(im => {
             if (!im) {
@@ -85816,14 +85869,18 @@ System.register("ui/title", ["assets/loader", "assets/manifest", "content/afisha
             window.addEventListener('resize', again);
             window.addEventListener('orientationchange', again);
         });
-        const go = () => {
+        // нажали — кнопка так и стоит нажатой (.on: киноварь, как под мышью), пока заглавная не уйдёт: мир в объёме ещё собирается.
+        // late — нажали раньше, чем модуль встал (кнопку видно до бандла; нажатие поймал встроенный скрипт страницы, build.js):
+        // жест уже прошёл, вход — сейчас
+        const go = (late = false) => {
             if (busy || !shown())
                 return;
             busy = true;
+            btn.classList.add('on');
             if (onGo)
-                onGo();
+                onGo(late);
         };
-        btn.addEventListener('click', go);
+        btn.addEventListener('click', () => go());
         // в некоторых webview тап не рождает click — вход ловим и по pointerup, но только тапом:
         // палец почти не сдвинулся и поднят над кнопкой; соскользнувший палец в дорогу не уводит
         let down = null;
@@ -85854,6 +85911,7 @@ System.register("ui/title", ["assets/loader", "assets/manifest", "content/afisha
             if (!e.repeat)
                 go();
         });
+        return { go }; // оболочка игры входит и по раннему нажатию: go(true)
     }
     exports_239("initTitle", initTitle);
     return {
@@ -85875,12 +85933,6 @@ System.register("ui/title", ["assets/loader", "assets/manifest", "content/afisha
             esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
             entry = null, busy = false;
             shown = () => entry && entry.style.display !== 'none';
-            // оттиск на холсте: картина 16:9 без поля (расширена по бокам с прежнего оттиска автора);
-            // по высоте — во весь экран; уже экрана — середина по картине, но полоса от щита до
-            // луны (KEY) всегда целиком; узкий экран — полоса KEY во всю ширину, картина ниже
-            // экрана, сверху и снизу ночь; шире картины — края протянуты в стороны и гаснут в ночь.
-            // По бокам — сбой цифрой (ui/titleglitch.js); щит и кнопка чисты
-            KEY = [0.322, 0.628]; // от левой кромки щита до правой кромки луны
         }
     };
 });
