@@ -203,9 +203,11 @@ function renderArdet3d(js, site = false) {
   if (!entry || !font) throw new Error('в src/template.html не найдена заглавная или шрифты');
   // лист площадки: связь с канцелярией и музыка строго рядом с листом. Сайт: проводов площадки нет — строки записок нет;
   // музыку и картины страница ищет как игра (assets/ рядом, затем ../assets/); кнопки пробы — по ?dev (ARDET_SITE)
+  // ярлык ♫ — с полями выреза экрана (прогоны UX 21.12, У9: лёжа он вставал под вырез); ARDET_RADIO_* читает src/audio/ardet-tracks.js
   const flags = `window.ARDET_BUILD='${stamp}';window.ARDET_SIZES=${JSON.stringify(assetSizes())};window.ARDET_3D=1;`
     + (site ? `window.ARDET_SITE=1;console.log('[оттиск]', '${stamp}');`
-      : `window.ARDET_LIAISON=1;window.ARDET_BUILT_AT=${Date.now()};window.ARDET_MUSIC_BASE='assets/music/';`);
+      : `window.ARDET_LIAISON=1;window.ARDET_BUILT_AT=${Date.now()};window.ARDET_MUSIC_BASE='assets/music/';`)
+    + `window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';`;
   const audio = fs.readFileSync('src/audio/ardet-tracks.js', 'utf8').replace(/<\/script>/gi, '<\\/script>');
   let page = fs.readFileSync('proto3d/page.html', 'utf8');
   const swap = (re, to) => { if (!re.test(page)) throw new Error('в proto3d/page.html нет места: ' + re); page = page.replace(re, () => to); };

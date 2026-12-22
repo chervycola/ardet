@@ -245,10 +245,10 @@
       #ardetRadioPanel{position:fixed;top:calc(${top} + 38px);right:${right};z-index:31;min-width:210px;
         background:rgba(238,227,203,0.82);color:#3A3026;
         backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
-        padding:10px 12px;box-shadow:0 8px 26px rgba(0,0,0,.45);display:none;
+        padding:10px 12px;box-shadow:0 8px 26px rgba(0,0,0,.45);display:none;flex-direction:column;
         max-height:calc(100vh - ${top} - 52px);overflow-y:auto;overscroll-behavior:contain}
       #ardetRadioPanel .hd{display:flex;align-items:center;justify-content:space-between;margin:0 0 7px}
-      #ardetRadioPanel h4{margin:0;font:500 8px Montserrat,sans-serif;
+      #ardetRadioPanel h4{margin:0;font:500 11px Montserrat,sans-serif;
         letter-spacing:3px;color:#C23B2B;text-transform:uppercase}
       #ardetRadioPanel button{display:block;width:100%;text-align:left;background:none;
         border:none;border-top:1px solid rgba(58,48,38,.18);padding:6px 2px;cursor:pointer;
@@ -264,7 +264,8 @@
       #ardetRadioPanel .vol label{display:flex;align-items:center;gap:8px;padding:3px 2px;
         font:italic 14px 'Cormorant Garamond',Georgia,serif;color:#3A3026}
       #ardetRadioPanel .vol span{flex:0 0 72px}
-      #ardetRadioPanel .vol input{flex:1;min-width:0;accent-color:#C23B2B;height:18px;margin:0}`;
+      #ardetRadioPanel .vol input{flex:1;min-width:0;accent-color:#C23B2B;height:18px;margin:0}
+      @media (max-height:430px){#ardetRadioPanel .vol{order:-1;border-top:none;margin:0 0 4px;padding:0 0 6px;border-bottom:1px solid rgba(58,48,38,.32)}}`;
       document.head.appendChild(css);
       const wrap=document.createElement('div'); wrap.id='ardetRadioWrap';
       btn=document.createElement('button'); btn.id='ardetRadioBtn';
@@ -286,9 +287,16 @@
       im.addEventListener('input',()=>window.ArdetAudio.setMusic(+im.value/100));
       ia.addEventListener('input',()=>{ if(window.ArdetAmb) window.ArdetAmb.set(+ia.value/100); });
       panel.appendChild(vol);
-      btn.addEventListener('click',()=>{ open=!open; panel.style.display=open?'block':'none'; btn.classList.toggle('on',open); if(open&&syncVol) syncVol(); refresh(); });
+      btn.addEventListener('click',e=>{ open=!open; panel.style.display=open?'flex':'none'; btn.classList.toggle('on',open); if(open&&syncVol) syncVol(); refresh();
+        if(e.detail) btn.blur(); });   // щелчок — фокус с ярлыка снят: Enter и пробел потом не жмут его заново (клавиатура — оставляет)
       wrap.appendChild(btn);
       document.body.appendChild(wrap); document.body.appendChild(panel);
+      // опись закрывается и сама (прогоны UX 21.12, У9): Esc, касание мимо, захват мыши — висеть поверх кадра ей незачем.
+      // Esc, закрывший опись, помечен: игра под ним бумагу не закрывает
+      const shut=()=>{ if(!open) return; open=false; panel.style.display='none'; btn.classList.remove('on'); };
+      document.addEventListener('keydown',e=>{ if(open&&e.key==='Escape'&&!e.defaultPrevented){ e.preventDefault(); shut(); } });
+      document.addEventListener('pointerdown',e=>{ if(open&&!panel.contains(e.target)&&!wrap.contains(e.target)) shut(); },true);
+      document.addEventListener('pointerlockchange',shut);
     }
     function refresh(){
       if(!panel||!open) return;
