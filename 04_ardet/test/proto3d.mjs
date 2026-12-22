@@ -6570,6 +6570,26 @@ test('Г7 · ?nightroad=0 (и off, none) — прежняя игра: шейде
   eq([diffR, gray], [0, 0], 'тон с полотном и без (разных точек), не серых точек без полотна:');
 });
 
+test('Г7 · холсты полотна отданы рисовальщику текстурами — память холстов сразу назад: после загрузки всех ярусов, не раньше', () => {
+  // ночная дорога теперь у всех: два холста полотна на ярус (полотно и дневная полоса, в меру тона) держало бы собранное место
+  // до следующей сборки — на столе около 55 МБ. Текстуры загружены — холсты сжимаются в ноль; картинка узлов (land) мала и остаётся
+  const G7 = g7(), mn = G7.mn;
+  const freeE = (/\n  (for \(const road of roads\) [^;]+;)\n/.exec(mn) || [])[1];
+  ok(freeE, 'в main.js холсты полотна не отпускаются');
+  const cv = () => ({ width: 1920, height: 960 });
+  const roads = [0, 1, 2, 3].map(() => ({ r: cv(), g: cv(), land: { width: 321, height: 321 } }));
+  new Function('roads', freeE)(roads);
+  eq(roads.map(o => [o.r.width, o.r.height, o.g.width, o.g.height, o.land.width, o.land.height]), [0, 1, 2, 3].map(() => [0, 0, 0, 0, 321, 321]), 'холсты полотна и картинка узлов после загрузки:');
+  new Function('roads', freeE)([]);                                             // ?nightroad=0: полотна нет — отпускать нечего
+  // порядок: сперва все четыре яруса берут текстуры полотна (roadTex), потом холсты сжимаются — и до конца сборки места их никто не читает
+  const at = mn.indexOf(freeE), ups = [...mn.matchAll(/\broadTex\(\d\)/g)].map(m => m.index), end = mn.indexOf('\nasync function loadUnder(');
+  ok(ups.length === 4 && ups.every(i => i < at), 'холсты полотна отпущены раньше, чем ярус взял текстуру');
+  ok(end > at && !/\broads\b|\broadTex\b/.test(mn.slice(at + freeE.length, end)), 'после того как холсты отпущены, полотно ещё читают');
+  // текстура берёт холст сразу, при вызове: загрузка — texImage2D с холстом, без отложенной работы
+  const rt = (/R\.roadTexture = road => \{([\s\S]*?)\n  \};/.exec(G7.rd) || [])[1];
+  ok(rt && /gl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.R8, gl\.RED, gl\.UNSIGNED_BYTE, cv\);/.test(rt) && /return \{ r: up\(road\.r\), g: up\(road\.g\), land: up\(road\.land\) \};/.test(rt) && !/await|then\(|setTimeout|requestAnimationFrame/.test(rt), 'текстура полотна берёт холст не сразу');
+});
+
 test('Г7 · днём кадр тот же, что с ?nightroad=0: ночь дороги днём — ровно ноль, в сумерки, ночью и на рассвете — единица, между — по свету, без скачка', () => {
   const G7 = g7();
   const key = p => RND.nightRoadKey(G7.skyF(p));

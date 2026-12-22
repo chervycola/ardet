@@ -471,6 +471,9 @@ async function loadScene(key, first = false) {
   R.addLevel({ ...L0, rect: rectOf(L0) }, R.canvasTexture(tones[0]), R.canvasTexture(decal, { nearest: true }), R.heightTexture(L0.H, L0.nx + 1, L0.ny + 1), roadTex(0));
   R.addLevel({ ...L1, rect: rectOf(L1), shadow: false }, R.canvasTexture(tones[1]), null, null, roadTex(1));
   R.addLevel({ ...L2, rect: rectOf(L2), shadow: false }, R.canvasTexture(tones[2]), null, null, roadTex(2));
+  // холсты полотна отданы рисовальщику текстурами — память холстов сразу назад: иначе собранное место держит её до следующей
+  // сборки (замер 22.12, стол: страница легче на 55 МБ). Картинка узлов (land) мала — остаётся как есть
+  for (const road of roads) road.r.width = road.r.height = road.g.width = road.g.height = 0;
 
   // ── карточки ──
   const cards = atlas.cards.filter(c => c.page === 0), extra = [];
