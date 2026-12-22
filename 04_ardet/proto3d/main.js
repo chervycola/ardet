@@ -68,7 +68,8 @@ import { makeCartMap, lightR as cartLightR, STYLES as CART_STYLES } from './cart
 import { eggState, eggKnock, eggTick, catPath, NICHE as CART_NICHE, CAT as CART_CAT, RINGK as CART_RINGK, WET as CART_WET } from './carteggs.js';   // пасхалки вагонетки: пятно-след, звон по кольцу, «раз — потом два», кот, ниши, эхо тупика
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
 import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
-import { focusCone, focusScore, isTap, keyForWorld, keysLine, keysLineOn, paperScroll } from './ux.js';   // ввод и бумага: фокус, касание, клавиши, строка клавиш (прогоны UX 21.12)
+import { focusCone, focusScore, isTap, keyForWorld, keysLine, keysLineOn, paperScroll, lockOnKey, lockLost, pageHeld, paperAway, paperKept, paperBack, wheelState, wheelBack, wheelPx, downNow, typo, textSign } from './ux.js';   // ввод и бумага: фокус, касание, клавиши, строка клавиш (прогоны UX 21.12); мышь, лист, спуск, типографика (критика 22.12)
+import { isLiaisonOpen } from '../src/ui/liaison.js';   // строка записки открыта — мышь отпускает оболочка (shell.js): это не Esc
 import { warmBox, facePoint, windowDepth, faceZAt, buildTulip, planeStep, planeShake, PLANE } from './tulip.js';   // чёрный тюльпан на кухне: вещь без слов
 import { SHEET, hourOf, lampLit, atPhase, bodyOf, lampsOf, hasCandle, hasLamps, printCard, intoSheet, changed, cut, printKey, fresh, due, mipsOf } from './sheet.js';   // лист рисунков по часу: лампы горят в свой час
 import { R as RES, residentsNow, EXAM_SIT } from '../src/world/folkResidents.js';   // дела жителей: их шаг мира ставит объём
@@ -159,6 +160,7 @@ const pocket = (() => { try { const d = JSON.parse(localStorage.getItem(UND_KEY)
 let southSave = 0;
 const savePocket = () => { try { localStorage.setItem(UND_KEY, JSON.stringify(pocket)); } catch (e) { /* не помнится */ } };
 const seenScenes = new Set();                           // сцены спусков, показанные за этот заход: первое дело — сцена, второе — вниз
+let downAt = -1e9;                                      // когда встала сцена спуска (performance.now): второе дело ведёт вниз не раньше 0,7 с (ux.js downNow)
 // повторный осмотр помнится в браузере (сколько раз смотрели, что видано, с чем что-то делали), как карман изнанки
 const RELOOK_KEY = 'ardet3d_relook';
 try { loadRelook(JSON.parse(localStorage.getItem(RELOOK_KEY) || 'null')); } catch (e) { /* не помнится */ }
@@ -349,6 +351,7 @@ async function boot() {
   resize();
   noiseTex = R.noiseTexture(blueNoise(64), 64);
   if (qn('ui', 1) === 0) $('p3').classList.add('bare');
+  if (!GAME) canvas.tabIndex = 0;                         // проба — мир сразу; в игре холст до входа вне обхода Tab (критика 22.12, И8: первым по Tab — FALL IN), со входом — в нём
   bindInput(canvas);
   if (GAME) { $('p3').classList.add('game'); gameUi(); shell = initShell(HOOKS); }   // заглавная встаёт сразу; мир собирается за ней
   await (CART_Q ? loadCart() : UNDER_Q ? loadUnder(UNDER_Q, true, UNDER_FROM) : loadScene(S.scene, true));   // ?cart=1 — сразу карта вагонетки; ?under=u5 — сразу вниз
@@ -1056,9 +1059,10 @@ function underUi() {
   const b = $('p3bKnock'); if (b) b.hidden = !UND && !cart;
   keysSay(UND ? 'down' : 'up');                                                       // первый спуск — строка снова, со стуком
 }
-// строка клавиш (прогоны UX 21.12, У9; ux.js keysLine): видна с первого входа за заход; гаснет, когда сделаны шаг, осмотр
-// и дело; Esc при закрытой бумаге — снова; первый спуск — снова, до первого стука. По бездействию не возвращается: игра
-// награждает неподвижность. Только в игре — в пробе строка служит памяткой её клавиш
+// строка клавиш (прогоны UX 21.12, У9; ux.js keysLine): видна с первого входа за заход; гаснет, когда сделаны шаг и осмотр
+// (критика 22.12, В5: первый заход F не требует — строка висела до первого дела); Esc при закрытой бумаге — снова; первый
+// спуск — снова, до первого стука. По бездействию не возвращается: игра награждает неподвижность. Только в игре — в пробе
+// строка служит памяткой её клавиш
 const KEYS = keysLine();
 let keysShown = true;
 function keysSay(ev) {
@@ -1118,7 +1122,7 @@ async function loadCart() {
   // &cartBlade=sw:nilo:1 — перо стрелки в руке сразу в положении (снимки «перо в нормальном и переведённом положении»)
   { const m = /^(.+):(\d)$/.exec(Q.get('cartBlade') || ''); if (m) { cartStep(net, st, 0, {}); const A = net.nodes[m[1]]; if (A && st.armed && st.armed.split(':').slice(0, 2).join(':') === m[1]) { const b = st.blades[st.armed]; b.at = b.to = Math.min(b.n - 1, +m[2]); } } }
   S.x = net.hub.x; S.y = net.hub.y; S.vx = 0; S.vz = 0; S.seated = false; S.lying = null; S.wake = null;
-  if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
+  freeLock();
   $('p3load').hidden = true;
   $('p3').classList.add('cart');                          // на карте кнопка стука — в углу (внизу посередине — отель и южный край диска), кнопок мест пробы нет
   underUi();
@@ -1303,7 +1307,7 @@ function greet() {
   UND.greetAt = UND.t; closeLook(); dropFocus(); USND.exhale();
 }
 // дело сделано — подписи у вещи снимаются сразу; на следующем шаге взгляд найдёт, что перед ним, заново
-function dropFocus() { S.focus = null; for (const id of ['p3name', 'p3hint', 'p3bLook', 'p3bUse']) { const el = $(id); if (el) el.hidden = true; } }
+function dropFocus() { S.focus = null; for (const id of ['p3name', 'p3bLook', 'p3bUse']) { const el = $(id); if (el) el.hidden = true; } }
 // стук — эхолот; иногда из темноты стучат в ответ
 function knock() {
   if (cart) { cartKnock(); return; }                                                  // на карте — волна по карте и хвост трубы
@@ -1339,13 +1343,20 @@ function whisper(text, near) {
   const el = $('p3whisper'); if (!el) return;
   if (UND) UND.whisperUntil = UND.t + text.length * 0.07 + 3.4;   // пока пишется шёпот, перо Писца стоит: источник ниже
   clearTimeout(whisperTimer);
-  el.className = near ? 'near' : 'wall';
-  el.style.left = near ? '50%' : (Math.random() < 0.5 ? 16 + Math.random() * 14 : 70 + Math.random() * 14) + '%';
+  // место — от края кадра (критика 22.12, И1: строка стояла серединой на 16–30 или 70–84 % ширины и не переносилась — на
+  // телефоне её резал край): у стены — слева или справа, в 6–20 % от своего края, без сдвига на полширины; у уха — посередине
+  const left = Math.random() < 0.5, off = (6 + Math.random() * 14).toFixed(1) + '%';
+  el.className = near ? 'near' : left ? 'wall' : 'wall right';
+  el.style.left = near ? '50%' : left ? off : 'auto'; el.style.right = near || left ? 'auto' : off;
   el.style.top = near ? '64%' : (18 + Math.random() * 24) + '%';
   el.hidden = false;
+  // строка встаёт на место сразу вся — недописанный хвост невидим, перенос считан по целой: перо пишет по готовым строкам,
+  // слова на ходу не перескакивают
+  const shown = document.createElement('span'), rest = document.createElement('span'); rest.className = 'p3rest';
+  el.textContent = ''; el.append(shown, rest);
   let i = 0;
   const step = () => {
-    el.textContent = text.slice(0, ++i); el.dataset.t = el.textContent;
+    i++; shown.textContent = text.slice(0, i); rest.textContent = text.slice(i);
     if (i < text.length) whisperTimer = setTimeout(step, 70);
     else whisperTimer = setTimeout(() => { el.classList.add('out'); whisperTimer = setTimeout(() => { el.hidden = true; el.classList.remove('out'); }, 1600); }, 3400);
   };
@@ -1355,7 +1366,7 @@ function whisper(text, near) {
 function frostWrite(text, prog) {
   const el = $('p3whisper'); if (!el) return;
   clearTimeout(whisperTimer);
-  if (el.className !== 'frost') { el.className = 'frost'; el.style.left = '50%'; el.style.top = '34%'; el.dataset.t = ''; }
+  if (el.className !== 'frost') { el.className = 'frost'; el.style.left = '50%'; el.style.right = 'auto'; el.style.top = '34%'; }
   el.hidden = false;
   const chars = Array.from(text), s = chars.slice(0, Math.max(1, Math.round(chars.length * prog))).join('');
   if (el.textContent !== s) el.textContent = s;
@@ -1897,6 +1908,12 @@ function step(dt) {
 // угол от середины кадра, делённый на её угловой радиус (ux.js focusScore); конус — не шире кадра (прогоны UX 21.12, У1:
 // стоя на телефоне конус ±25,8° был шире кадра ±14,4° — подпись и кнопка дела бывали у вещи вне кадра; у W бирка у костра
 // забирала фокус от 178 до 41 ед.). В доме вещь с делом вблизи — по горизонтали (У8: дверь ниже глаза)
+// подпись дела — знаки текстовым видом (критика 22.12, И4; ux.js textSign): ❄ ✝ ⚖ ♠ ✉ ☂ не уходят в цветные эмодзи
+const useLab = T => textSign(T.useLabel || (T.room ? '⌂ выйти' : '⌂ войти'));
+// взгляд ушёл с вещей при открытой бумаге осмотра: с какой секунды мира (S.t); null — вещь в фокусе, бумаги нет или её открыл
+// не взгляд. Бумага закрывается, когда вещи нет PAPER.AWAY секунд подряд (критика 22.12, В3 б: её закрывало движение мыши
+// на 188 px — конус фокуса; правило «отвернулся — бумага закрылась» остаётся)
+let lookAway = null;
 function focus() {
   const ex = S.x - CX, ez = (S.y - CY) * ZS, eye = { x: ex, z: ez, y: S.camY, yaw: S.yaw, pitch: S.pitch }, cone = focusCone(Math.tan(FOV_Y / 2) * R.w / R.h);
   let best = null, bs = Infinity;
@@ -1913,30 +1930,71 @@ function focus() {
     const nm = best ? (best.atBack ? best.back.name : best.name) : '';
     $('p3name').textContent = nm || '';
     $('p3name').hidden = !nm;
-    $('p3hint').hidden = !best || !(best.look || best.stamp);
     $('p3bLook').hidden = !best || !(best.look || best.stamp);
-    const ub = $('p3bUse'); ub.hidden = !(best && best.use); if (best && best.use) ub.textContent = best.useLabel || (best.room ? '⌂ выйти' : '⌂ войти');
-    if (!best && S.lookOpen && !talk) closeLook();
+    const ub = $('p3bUse'); ub.hidden = !(best && best.use); if (best && best.use) ub.textContent = useLab(best);
+    lookAway = !best && S.lookOpen && !talk ? S.t : null;
   } else if (best) {                                                                       // та же вещь, а дело у неё появилось или ушло (подошёл, встал)
-    const u = best.use, ub = $('p3bUse'), lab = u ? best.useLabel || (best.room ? '⌂ выйти' : '⌂ войти') : '';
+    const u = best.use, ub = $('p3bUse'), lab = u ? useLab(best) : '';
     if (ub.hidden === !!u || (u && ub.textContent !== lab)) { ub.hidden = !u; if (u) ub.textContent = lab; }
   }
+  if (lookAway !== null && (S.focus || !S.lookOpen || talk)) lookAway = null;
+  if (lookAway !== null && paperAway(S.t - lookAway)) closeLook();
 }
 let lookLines = [], lookLine = 0, lookTalk = null;
+// ── бумага осмотра (критика 22.12, В3; чистые правила — ux.js PAPER) ──
+// лист на бумаге: слова — с типографикой вывода (И5: пробел перед тире и после однобуквенного предлога — неразрывный; каталог
+// и записка в канцелярию — прежние слова, lookShown.look); pageAt — когда лист встал: первые 0,25 с его не листают (в)
+let pageAt = -1e9, shutAt = -1e9;                         // shutAt — когда бумагу закрыло дочитавшее нажатие: его дребезг не открывает осмотр заново
+// когда сделано нажатие, которое сейчас обрабатывается (bindInput): сроки бумаги и спуска меряются временем события, а не
+// обработки — на медленном кадре обработка опаздывает, и два E, нажатые за 0,1 с, приходят в лист с разницей в полсекунды
+let evAt = 0;
+function putPage(text) {
+  $('p3lookText').textContent = typo(text); pageAt = performance.now();
+}
+// сколько ещё прокручивать открытую бумагу (null — нечего; бумага с печатью не прокручивается)
+function paperLeft() {
+  const el = $('p3look');
+  return el.classList.contains('stamped') ? null : paperScroll(el.scrollTop, el.clientHeight, el.scrollHeight);
+}
+// (а) бумага помнит лист: осмотр вещи закрылся недочитанным (взгляд ушёл, Esc, его сменила сцена) — E у той же вещи в течение
+// минуты открывает с того же листа. Это тот же осмотр: ни нового счёта, ни новой подробности. Счёт осмотра остаётся на
+// открытии: по нему повторный осмотр выбирает слова в тот же миг (world/relook.js relookText) и «был у алтаря» у речи огня
+// (doDeed) — перенос на дочитывание сдвинул бы подробности на осмотр и поменял бы условие дела
+// Лицо вещи и её оборот — разные бумаги: у каждой свой лист (ключ — сама вещь или её оборот). Лист помнится, пока у вещи те же
+// слова (base): сменились — делом (журнал подписан, капсула взята), сутками в доме, правкой канцелярии — это уже другая бумага,
+// её открывает новый осмотр с первого листа
+let lookOwn = null;                                       // чей осмотр на бумаге: { key — вещь или её оборот, o — что открыто, front, base — слова вещи при открытии }
+const lookKept = new Map();                               // вещь (или оборот) → недочитанная бумага: { o, front, base, seam, talk, line, top, t }
+function keepLook() {
+  const own = lookOwn; lookOwn = null;
+  if (!own || !S.lookOpen) return;
+  if (lookLine < lookLines.length - 1 || paperLeft() !== null) {
+    for (const [key, k] of lookKept) if (!paperKept(S.t - k.t)) lookKept.delete(key);
+    lookKept.set(own.key, { ...own, seam: (lookShown && lookShown.seam) || null, talk: lookTalk, line: lookLine, top: $('p3look').scrollTop, t: S.t });
+  }                                                       // дочитанную помнить нечего: её запись снята ещё при открытии (openLook)
+}
 // осмотр фигуры, у которой есть разговор: дочитал осмотр — дальше разговор (слово автора: «при нажатии на Е он осматривается,
 // но не открывается окно диалога после»). Esc закрывает осмотр без разговора
 function openLook() {
   if (!S.focus || !(S.focus.look || S.focus.stamp)) return;
-  const f = S.focus;
-  if (f.atBack && f.back) { openText(f.back); return; }                                  // с тыла — оборот, как «↺ ОБОЙТИ»
+  const f = S.focus, back = !!(f.atBack && f.back), key = back ? f.back : f, base = String(key.look || ''), k = lookKept.get(key);
+  lookKept.delete(key);
+  if (k && k.base === base && paperKept(S.t - k.t)) {                                    // недочитанная — с того же листа
+    openText(k.o, k.front); if (k.seam) lookShown.seam = k.seam; lookTalk = k.talk; lookOwn = { key, o: k.o, front: k.front, base };
+    if (k.line > 0 && lookLines.length > 1) { lookLine = Math.min(k.line, lookLines.length - 1); putPage(lookLines[lookLine]); $('p3look').classList.toggle('more', lookLine < lookLines.length - 1); }
+    $('p3look').scrollTop = k.top;
+    return;
+  }
+  if (back) { openText(f.back); lookOwn = { key, o: f.back, front: false, base }; return; }   // с тыла — оборот, как «↺ ОБОЙТИ»
   // повторный осмотр (world/relook.js): второй и дальше — одна подробность по обстановке; видано всё — снова первый текст
   let rt = null;
   if (f.id && !f.room) { noteLook(f.id); rt = relookText(f.id, lookTags3()); saveRelook3(); }
   // шов показухи, проявившийся неподвижному взгляду, осмотр дописывает последним абзацем (как у прежней игры: potemkin.js lookText)
-  const sm = potSeam(f.id);
-  openText(rt || sm ? { ...f, name: f.name, look: (rt || f.look) + (sm ? '\n\n' + sm : '') } : f, !rt);
+  const sm = potSeam(f.id), o = rt || sm ? { ...f, name: f.name, look: (rt || f.look) + (sm ? '\n\n' + sm : '') } : f;
+  openText(o, !rt);
   if (sm) lookShown.seam = sm;                                                             // шов на бумаге — его не теряет и правка канцелярии (refreshLook)
   lookTalk = f.talk || (f.loc && f.use === 'talk' ? f.loc : null);
+  lookOwn = { key, o, front: !rt, base };
 }
 // правка канцелярии принята (HOOKS.refresh): лицо вещи — новыми словами, на той же странице, без нового счёта осмотра. Вещь —
 // та, чья бумага открыта: фокус за чтение мог уйти к соседке, и бумага стала бы её. Шов, дописанный осмотром (Г3), — снова
@@ -1945,10 +2003,11 @@ function refreshLook() {
   if (!S.lookOpen || !lookShown || !lookShown.front || !lookShown.id) return;
   const T = S.focus && S.focus.id === lookShown.id ? S.focus : targets.find(t => t.id === lookShown.id);
   if (!T) return;
-  const sm = lookShown.seam || null, lt = lookTalk, at = lookLine;
-  openText(sm ? { ...T, name: T.name, look: T.look + '\n\n' + sm } : T, true);
-  lookShown.seam = sm; lookTalk = lt;
-  if (at > 0 && lookLines.length > 1) { lookLine = Math.min(at, lookLines.length - 1); $('p3lookText').textContent = lookLines[lookLine]; $('p3look').classList.toggle('more', lookLine < lookLines.length - 1); }
+  const sm = lookShown.seam || null, lt = lookTalk, at = lookLine, own = lookOwn, o = sm ? { ...T, name: T.name, look: T.look + '\n\n' + sm } : T;
+  lookOwn = null;                                                                          // та же бумага новыми словами: недочитанной её не запоминаем
+  openText(o, true);
+  lookShown.seam = sm; lookTalk = lt; lookOwn = own && { ...own, o, base: String(own.key.look || '') };   // слова вещи — уже новые
+  if (at > 0 && lookLines.length > 1) { lookLine = Math.min(at, lookLines.length - 1); putPage(lookLines[lookLine]); $('p3look').classList.toggle('more', lookLine < lookLines.length - 1); }
 }
 // шов подделки — тому, кто его видел: проявился на POT_SEAM и больше сейчас или не позже POT_MEMORY секунд назад
 function potSeam(id) {
@@ -1974,7 +2033,8 @@ let lookShown = null;                                    // что на бума
 let lookPlace = null;
 function lookPlaceEl() { if (!lookPlace) { lookPlace = document.createElement('div'); lookPlace.id = 'p3lookPlace'; lookPlace.hidden = true; $('p3lookName').after(lookPlace); } return lookPlace; }
 function openText(o, front = false) {
-  lookTalk = null;
+  keepLook();                                              // осмотр вещи сменила другая бумага (сцена дела, бумажка) — он помнит лист
+  lookTalk = null; lookAway = null;
   const raw = String(o.look || '').replace(/<[^>]+>/g, '');
   lookShown = { name: o.name || '', look: raw, front, id: o.id || null };   // id — чья это бумага: записка и правка идут к ней, а не к вещи, что сейчас в фокусе
   lookLines = raw.split('\n\n').filter(s => s.trim());
@@ -1983,22 +2043,37 @@ function openText(o, front = false) {
   $('p3lookName').textContent = o.name || '';
   $('p3lookName').hidden = !o.name;
   { const pl = placeLine(o), el = lookPlaceEl(); el.textContent = pl; el.hidden = !pl; }   // печать места — малой строкой под именем
-  $('p3lookText').textContent = lookLines[0];
+  putPage(lookLines[0]);
   $('p3look').classList.toggle('more', lookLines.length > 1);
   { const st = $('p3lookStamp'); st.textContent = o.stamp || ''; st.hidden = !o.stamp; $('p3look').classList.toggle('stamped', !!o.stamp); }
   $('p3look').hidden = false; S.lookOpen = true; $('p3').classList.add('looking');
 }
 function advanceLook() {
   if (!S.lookOpen) return;
+  // (в) лист только встал — его не листают: два E за 0,1 с пролистывали непрочитанное (и реплику беседы — к ней не вернуться)
+  if (pageHeld(evAt - pageAt)) return;
   // длинная бумага сперва прокручивается на высоту окна, и только дочитанная листается (прогоны UX 21.12, У10: абзац «Бинокль
   // внутрь» на 1280×600 не влезал на 110 px, а колесо под захватом уходит в холст); бумага с печатью не прокручивается
-  { const el = $('p3look'), to = el.classList.contains('stamped') ? null : paperScroll(el.scrollTop, el.clientHeight, el.scrollHeight); if (to !== null) { el.scrollTop = to; return; } }
+  { const to = paperLeft(); if (to !== null) { $('p3look').scrollTop = to; pageAt = performance.now(); return; } }
   if (talk) { talkNext(); return; }
   if (lookLine < lookLines.length - 1) {
     lookLine++;
-    $('p3lookText').textContent = lookLines[lookLine]; $('p3look').scrollTop = 0;
+    putPage(lookLines[lookLine]); $('p3look').scrollTop = 0;
     $('p3look').classList.toggle('more', lookLine < lookLines.length - 1);
-  } else { const lt = lookTalk; closeLook(); if (lt) talkOpen(lt); }
+  } else { const lt = lookTalk; closeLook(); shutAt = performance.now(); if (lt) talkOpen(lt); }
+}
+// (г) шаг назад — PageUp и колесо вверх на верху листа: прокрученная бумага сперва идёт вверх, потом встаёт прежний лист,
+// с начала. Стрелка ↑ занята ходом, протяжка по бумаге на телефоне спорит со стиком. В беседе шага назад нет: её листают
+// кнопки протокола
+function backLook() {
+  if (!S.lookOpen || talk) return false;
+  const el = $('p3look'), to = el.classList.contains('stamped') ? null : paperBack(el.scrollTop, el.clientHeight);
+  if (to !== null) { el.scrollTop = to; return true; }
+  if (lookLine <= 0) return false;
+  lookLine--;
+  putPage(lookLines[lookLine]); el.scrollTop = 0;
+  el.classList.add('more');
+  return true;
 }
 // ── РАЗГОВОР: протокол беседы на той же бумаге (proto3d/talk.js). Реплика — целиком, с её пустыми строками (у прежней
 // игры абзацы внутри реплики — одна реплика); последняя — «Уйти» и пометка на полях. Пока говорят, странник стоит;
@@ -2010,10 +2085,12 @@ function talkOpen(loc, opts = {}) {
   const { lines, set } = TALK.talkPick(loc, opts.lines || (loc.id === 'folk_nilometer' ? nileTalk() : null));
   if (!lines.length) return;
   if (S.lookOpen) closeLook(true);                         // очередь бумажек не трогаем: встанут, когда уйдёшь из разговора
-  // в разговоре мышь отпущена (прогоны UX 21.12, У7: под захватом щелчок по «— Уйти» листал реплику дальше); после разговора
-  // первый щелчок по кадру вернёт захват
-  if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
-  talk = { loc, lines, set, i: 0, name: opts.name };
+  // в разговоре мышь отпущена (прогоны UX 21.12, У7: под захватом щелчок по «— Уйти» листал реплику дальше); был захват до
+  // беседы — после неё он просится сразу, если ушли клавишей или кнопкой протокола (критика 22.12, В1: мышь после каждой
+  // беседы была мертва до щелчка по кадру); на Esc не просим — тогда вернёт щелчок по кадру или клавиша хода
+  const relock = !!document.pointerLockElement;
+  freeLock();
+  talk = { loc, lines, set, i: 0, name: opts.name, relock };
   TALK.talkStart(loc);
   $('p3look').hidden = false; S.lookOpen = true; $('p3').classList.add('looking', 'talking');
   drawTalk();
@@ -2026,25 +2103,28 @@ function drawTalk() {
   const who = document.createElement('span'); who.className = 'p3who'; who.textContent = h.who; nm.append(who);
   if (h.blank) { const b = document.createElement('span'); b.className = 'p3blank'; nm.append(b); }
   const when = document.createElement('span'); when.className = 'p3when'; when.textContent = h.when; nm.append(when);
-  $('p3lookText').textContent = line; $('p3look').scrollTop = 0;
+  putPage(line); $('p3look').scrollTop = 0;
   $('p3look').classList.remove('more', 'stamped'); $('p3lookStamp').hidden = true;
   const op = $('p3lookOpts'); op.textContent = ''; op.hidden = false;
   const b = document.createElement('button'); b.type = 'button'; b.className = 'p3opt'; b.textContent = last ? TALK.LEAVE : TALK.NEXT;
-  b.addEventListener('click', e => { e.stopPropagation(); talkNext(); }); op.append(b);
+  // кнопки протокола свежую реплику тоже не листают (В3 в): двойной щелчок по «Продолжить...» попадал вторым в «Уйти»
+  b.addEventListener('click', e => { e.stopPropagation(); if (!pageHeld(evAt - pageAt)) talkNext(); }); op.append(b);
   // уйти можно с любой реплики (на телефоне нет Esc): разговор не дочитан — в следующий раз тот же
-  if (!last) { const lv = document.createElement('button'); lv.type = 'button'; lv.className = 'p3opt p3leave'; lv.textContent = TALK.LEAVE; lv.addEventListener('click', e => { e.stopPropagation(); talkLeave(); }); op.append(lv); }
+  if (!last) { const lv = document.createElement('button'); lv.type = 'button'; lv.className = 'p3opt p3leave'; lv.textContent = TALK.LEAVE; lv.addEventListener('click', e => { e.stopPropagation(); if (!pageHeld(evAt - pageAt)) talkLeave(true); }); op.append(lv); }
   if (last) { const mg = document.createElement('div'); mg.className = 'p3marg';
     if (hasSignature()) { mg.textContent = TALK.MARGIN_SIGNED + ' '; mg.insertAdjacentHTML('beforeend', signatureSVG(22)); } else mg.textContent = TALK.MARGIN_NONE;
     op.append(mg); }
 }
-function talkNext() { if (!talk) return; if (talk.i < talk.lines.length - 1) { talk.i++; drawTalk(); } else talkLeave(); }
-// ушёл: на последней реплике — дочитан (второй разговор встанет в следующий раз); раньше — просто ушёл
-function talkLeave() {
+function talkNext() { if (!talk) return; if (talk.i < talk.lines.length - 1) { talk.i++; drawTalk(); } else talkLeave(true); }
+// ушёл: на последней реплике — дочитан (второй разговор встанет в следующий раз); раньше — просто ушёл.
+// byHand — ушли клавишей или кнопкой протокола (не Esc и не смена места): захват мыши, снятый на беседу, просится сразу (В1)
+function talkLeave(byHand = false) {
   if (!talk) return;
   const t = talk; talk = null;
   TALK.talkEnd(t.loc, t.i >= t.lines.length - 1, t.set);
   const op = $('p3lookOpts'); op.hidden = true; op.textContent = ''; $('p3').classList.remove('talking');
   closeLook(); refreshName();
+  if (byHand && t.relock) askLock();
 }
 // метки обстановки для повторного осмотра — как у прежней игры (main.js lookTags): час суток и ветер
 const SKY_TAG3 = { 'день': 'day', 'сумерки': 'dusk', 'ночь': 'night', 'рассвет': 'dawn' };
@@ -2121,7 +2201,8 @@ const papersHeld = () => S.lookOpen || (UND && (UND.frost || UND.t < (UND.whispe
 function paperAfter(o) { if (papersHeld()) papers.push(o); else openText(o); }
 function closeLook(keep = false) {
   if (talk) { talkLeave(); return; }                       // бумагу разговора закрывают уходом: смена места, спуск, Esc
-  $('p3look').hidden = true; S.lookOpen = false; $('p3').classList.remove('looking'); lookLines = []; lookLine = 0; lookTalk = null; lookShown = null;
+  keepLook();                                              // осмотр вещи закрылся недочитанным — помнит лист (В3 а)
+  $('p3look').hidden = true; S.lookOpen = false; $('p3').classList.remove('looking'); lookLines = []; lookLine = 0; lookTalk = null; lookShown = null; lookAway = null;
   if (!keep && papers.length) { if (!UND) papers.length = 0; else if (!papersHeld()) openText(papers.shift()); }
 }
 
@@ -2136,16 +2217,18 @@ const ACT = {
   phase() { S.phaseI = (S.phaseI + 1) % PHASES.length; S.phase = PHASES[S.phaseI][0]; caption(); },
   mode() { S.mode = (S.mode + 1) % MODES.length; caption(); },
   vol() { S.vol = !S.vol; if (cardsAll) R.updateCards(S.vol ? cardsVol : cardsAll); caption(); },
-  look() { const was = S.lookOpen; if (was) advanceLook(); else if (!S.wake) openLook(); if (was || S.lookOpen) keysSay('look'); },
+  look() { const was = S.lookOpen; if (was) advanceLook(); else if (!S.wake && !pageHeld(evAt - shutAt)) openLook(); if (was || S.lookOpen) keysSay('look'); },
   // дело у вещи: у двери дома — открыть её или прикрыть (она не заперта); у заклеенного входа метро — первое дело
   // показывает сцену, второе ведёт вниз (канон); внизу — подуть на уголёк, взять билет, подняться эскалатором
   use() {
     if (talk) return;                                       // в разговоре дело не действует: дальше — E, уйти — Esc
     if (S.lookOpen && lookShown && lookShown.deed) return;   // сцену дела читают: F её не повторяет (у прежней игры — так же)
     const f = S.focus, u = f && f.use;
-    if (f && f.id && u) { noteUse(f.id); saveRelook3(); } if (u) keysSay('use');    // с вещью что-то сделали — повторный осмотр это знает
+    if (f && f.id && u) { noteUse(f.id); saveRelook3(); }    // с вещью что-то сделали — повторный осмотр это знает
     if (u === 'door') { HST.want = HST.door > 0.5 ? 0 : 1; closeLook(); }
-    else if (u === 'down') { if (f.locked && f.locked()) { openText({ name: f.sceneLocked.title, look: f.sceneLocked.text }); USND.tape(); } else if (seenScenes.has(f.id)) goUnder(f.under, f.from); else { seenScenes.add(f.id); openText({ name: f.scene.title, look: f.scene.text }); USND.tape(); } }
+    // спуск: первое дело — сцена, второе — вниз (канон). Второе — когда сцену закрыли либо не раньше 0,7 с после её появления
+    // (критика 22.12, В4; ux.js downNow): F и нечаянно ещё раз F через 0,14 с уносили вниз, а сцена за заход больше не встаёт
+    else if (u === 'down') { if (f.locked && f.locked()) { openText({ name: f.sceneLocked.title, look: f.sceneLocked.text }); USND.tape(); } else if (!seenScenes.has(f.id)) { seenScenes.add(f.id); openText({ name: f.scene.title, look: f.scene.text }); lookShown.down = f.id; downAt = performance.now(); USND.tape(); } else if (downNow(!!(S.lookOpen && lookShown && lookShown.down === f.id), evAt - downAt)) goUnder(f.under, f.from); }
     else if (u === 'sign') signJournal();
     else if (u === 'lie') lieDown(f);
     else if (u === 'sleep') sleepDown();
@@ -2171,23 +2254,55 @@ const ACT = {
   gale() { S.gale = (S.gale + 1) % GALES.length; caption(); },
 };
 
+// ── мышь смотрит (критика 22.12, В1; чистые правила — ux.js lockOnKey, lockLost) ──
+// Ранний FALL IN входит без жеста — захвата мыши нет, после беседы он снят: взгляд был мёртв до щелчка по кадру, а строка
+// клавиш обещала «мышь — смотреть». Теперь захват просит клавиша хода (жест, браузер разрешит) и уход из беседы; а захват,
+// снятый не игрой при окне в фокусе, — это Esc, который браузер забрал себе: игра считает его своим Esc. Телефона не касается
+let lockOwn = false, escAt = -1e9;                       // lockOwn — захват снимает сама игра (беседа, карта вагонетки); escAt — её последний Esc
+const mouseFine = () => { try { return !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches); } catch (e) { return false; } };
+const radioOpen = () => { const p = document.querySelector('#ardetRadioPanel'); return !!p && getComputedStyle(p).display !== 'none'; };   // опись ♫ открыта — мышь занята ею
+function askLock() {
+  const c = $('p3c');
+  try { const p = c.requestPointerLock && c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) { /* захвата нет — вернёт щелчок по кадру */ }
+}
+function freeLock() {
+  if (document.pointerLockElement && document.exitPointerLock) { lockOwn = true; document.exitPointerLock(); }
+}
+const lockSt = { get mouse() { return mouseFine(); }, get locked() { return !!document.pointerLockElement; }, get talk() { return !!talk; }, get cart() { return !!cart; }, get radio() { return radioOpen(); } };
+// выделяют текст бумаги: щелчок, которым кончилась протяжка мышью по строке, её не листает (В3 д)
+const textPicked = () => { try { const sel = window.getSelection && window.getSelection(); return !!sel && !sel.isCollapsed && String(sel).trim().length > 1 && $('p3look').contains(sel.anchorNode); } catch (e) { return false; } };
+
 function bindInput(canvas) {
   window.addEventListener('resize', resize);
+  // время нажатия — раньше всех обработчиков; у старых Safari метка события — от эпохи: приводим к часам листа
+  for (const t of ['keydown', 'pointerdown', 'pointerup', 'click']) window.addEventListener(t, e => { const ts = e.timeStamp; evAt = ts > 1e11 ? ts - (Date.now() - performance.now()) : ts; }, true);
   window.addEventListener('keydown', e => {
     // не миру (прогоны UX 21.12, У7; ux.js keyForWorld): нажатие уже помечено (заглавная — повторный вход Enter съедал
     // пробуждение), с Ctrl, Meta или Alt (Ctrl+F закрывал дверь), Enter, пробел и стрелки у кнопки или поля (Enter на ♫
     // открывал «Печь», стрелка на ползунке поворачивала взгляд). WASD — миру всегда: иначе странник залипнет
     if (!keyForWorld(e)) return;
     if (S.held || S.busy) return;                           // заглавная (вход — её клавишами) или мир дособирается
-    if (e.repeat && /^(KeyE|KeyF|KeyQ|Enter)$/.test(e.code)) return;   // зажатая клавиша не листает разговор и не делает дело дважды (как у прежней игры)
+    // зажатая клавиша не листает разговор и не делает дело дважды (как у прежней игры); пробел и PageUp страницу и зажатыми не крутят
+    if (e.repeat && /^(KeyE|KeyF|KeyQ|Enter|Space|PageUp)$/.test(e.code)) { if (e.code === 'Space' || e.code === 'PageUp') e.preventDefault(); return; }
+    if (!e.repeat && lockOnKey(e.code, lockSt)) askLock();     // клавиша хода — мышь смотрит (В1)
     if (GAME && DEV && e.code === 'Digit0') { $('p3').classList.toggle('dbg'); return; }
     if (!dbgOn() && /^Digit[1-9]$/.test(e.code)) return;      // цифры — дела пробы: в игре молчат, пока её кнопки убраны
     if (cart && /^Digit[34678]$/.test(e.code)) return;       // на карте вагонетки мест и сцен пробы нет: без входов и выходов
     if (e.code === 'Digit1') ACT.phase(); else if (e.code === 'Digit2') ACT.mode(); else if (e.code === 'Digit3') ACT.vol(); else if (e.code === 'Digit4') ACT.scene(); else if (e.code === 'Digit5') ACT.fine(); else if (e.code === 'Digit6') ACT.who(); else if (e.code === 'Digit8') ACT.tour(); else if (e.code === 'Digit7') ACT.gale();
-    else if (e.code === 'KeyE' || e.code === 'Enter') ACT.look(); else if (e.code === 'KeyF') ACT.use(); else if (e.code === 'KeyQ') ACT.knock(); else if (e.code === 'Escape') { if (S.lookOpen) closeLook(); else keysSay('esc'); }   // Esc при закрытой бумаге — строка клавиш
+    // пробел при открытой бумаге — как E (на заглавной он входит; В3 е); PageUp — лист назад (В3 г)
+    else if (e.code === 'KeyE' || e.code === 'Enter' || (e.code === 'Space' && S.lookOpen)) ACT.look(); else if (e.code === 'KeyF') ACT.use(); else if (e.code === 'KeyQ') ACT.knock(); else if (e.code === 'PageUp') backLook();
+    else if (e.code === 'Escape') { escAt = performance.now(); if (S.lookOpen) closeLook(); else keysSay('esc'); }   // Esc при закрытой бумаге — строка клавиш
     wakeSkip();
     keys.add(e.code);
-    if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+    if (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'PageUp') e.preventDefault();
+  });
+  // захват мыши снят не игрой, а окно в фокусе — это Esc, который до игры не дошёл (под захватом его забирает браузер: бумага
+  // оставалась открытой, строку клавиш возвращал только второй Esc). Открыта бумага — закрыть, иначе вернуть строку клавиш
+  document.addEventListener('pointerlockchange', () => {
+    const own = lockOwn; lockOwn = false;
+    if (document.pointerLockElement || cart) return;
+    if (!lockLost({ own, focus: document.hasFocus(), line: isLiaisonOpen(), held: S.held || S.busy, escMs: performance.now() - escAt })) return;
+    if (S.lookOpen) closeLook(); else keysSay('esc');
   });
   window.addEventListener('keyup', e => keys.delete(e.code));
   window.addEventListener('blur', () => keys.clear());
@@ -2203,7 +2318,8 @@ function bindInput(canvas) {
   const tap = { id: -1, x: 0, y: 0, t: 0, m: 0 };
   canvas.addEventListener('pointerdown', e => {
     wakeSkip();
-    tap.id = S.lookOpen ? e.pointerId : -1; tap.x = e.clientX; tap.y = e.clientY; tap.t = e.timeStamp; tap.m = 0;   // время — самого касания, не обработки (на медленном кадре обработка опаздывает)
+    // листает только левая кнопка (и палец): правая листала, как левая (В3 д)
+    tap.id = S.lookOpen && !(e.button > 0) ? e.pointerId : -1; tap.x = e.clientX; tap.y = e.clientY; tap.t = e.timeStamp; tap.m = 0;   // время — самого касания, не обработки (на медленном кадре обработка опаздывает)
     if (e.pointerType === 'touch') {
       const r = canvas.getBoundingClientRect();
       if (e.clientX - r.left < r.width * 0.42 && !stick.on) { stick.on = true; stick.id = e.pointerId; stick.x0 = e.clientX; stick.y0 = e.clientY; stick.dx = 0; stick.dy = 0; showStick(true, e.clientX, e.clientY); }
@@ -2213,8 +2329,9 @@ function bindInput(canvas) {
     }
     mouseDown = true;
     if (cart || talk) return;                              // на карте мышь не нужна: курсор виден; в разговоре — кнопки протокола (У7)
-    try { const p = canvas.requestPointerLock && canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {}
+    askLock();
   });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());   // меню браузера над кадром не нужно: правая кнопка — не дело (В3 д); над бумагой оно остаётся — текст копируют
   window.addEventListener('pointerup', e => {
     if (e.pointerId === tap.id) {
       tap.id = -1;
@@ -2243,7 +2360,7 @@ function bindInput(canvas) {
   for (const [id, fn] of [['p3bPhase', ACT.phase], ['p3bMode', ACT.mode], ['p3bVol', ACT.vol], ['p3bScene', ACT.scene], ['p3bFine', ACT.fine], ['p3bWho', ACT.who], ['p3bGale', ACT.gale], ['p3bTour', ACT.tour], ['p3bLook', ACT.look], ['p3bUse', ACT.use], ['p3bKnock', ACT.knock]]) {
     const b = $(id); if (b) b.addEventListener('click', e => { e.preventDefault(); fn(); b.blur(); });
   }
-  $('p3look').addEventListener('click', () => { if (!talk) advanceLook(); });   // в разговоре листают «Продолжить…» и «Уйти» (и E): палец на бумаге реплику не пропускает (У2)
+  $('p3look').addEventListener('click', () => { if (!talk && !textPicked()) advanceLook(); });   // в разговоре листают «Продолжить…» и «Уйти» (и E): палец на бумаге реплику не пропускает (У2); выделяют текст — не листает (В3 д)
   // бумага над зоной стика (круг правок 22.12, находка проверки): на телефоне стоя бумага осмотра — во всю ширину снизу, там,
   // где лежит большой палец и где стик рисует подсказка хода. Касание бумаги в левых 42 % кадра ведёт стик, как касание кадра;
   // короткое касание листает по-прежнему (click выше). Стика нет в разговоре (странник стоит, внизу — кнопки протокола) и у
@@ -2258,8 +2375,17 @@ function bindInput(canvas) {
     if (e.clientX - r.left >= r.width * 0.42 || pl.scrollHeight > pl.clientHeight + 1) return;
     stick.on = true; stick.id = e.pointerId; stick.x0 = e.clientX; stick.y0 = e.clientY; stick.dx = 0; stick.dy = 0; showStick(true, e.clientX, e.clientY);
   });
-  // колесо над кадром при открытой бумаге прокручивает бумагу: под захватом мыши колесо уходило в холст (У10)
-  canvas.addEventListener('wheel', e => { if (S.lookOpen) $('p3look').scrollTop += e.deltaY; }, { passive: true });
+  // колесо над кадром при открытой бумаге прокручивает бумагу: под захватом мыши колесо уходило в холст (У10); над самой
+  // бумагой её крутит браузер. Колесо вверх на верху листа — лист назад, один на жест (В3 г; ux.js wheelBack)
+  const wheelSt = wheelState();
+  const onWheel = e => {
+    if (!S.lookOpen) return;
+    const el = $('p3look'), dy = wheelPx(e), top = el.scrollTop;
+    if (e.currentTarget === canvas) el.scrollTop += dy;
+    if (wheelBack(wheelSt, dy, top, e.timeStamp)) backLook();
+  };
+  canvas.addEventListener('wheel', onWheel, { passive: true });
+  $('p3look').addEventListener('wheel', onWheel, { passive: true });
 }
 function showStick(on, x, y) { const el = $('p3stick'); el.hidden = !on; if (on) { el.style.left = x + 'px'; el.style.top = y + 'px'; moveStick(0, 0); } }
 function moveStick(dx, dy) { $('p3knob').style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; }
@@ -2471,6 +2597,7 @@ function moveTo(to, quiet, keep = false) {
   if (typeof to === 'string') { const k = 'at:' + to; if (W.locations.some(l => (l.id === to || l.streetKey === to) && Number.isFinite(l.x)) && sceneOf(k)) key = k; }
   else if (to && Number.isFinite(to.x) && Number.isFinite(to.y)) key = 'xy:' + Math.round(to.x * 10) / 10 + ',' + Math.round(to.y * 10) / 10;
   if (!key || S.busy || cart) return false;                // карта вагонетки этапа 0 — без выходов
+  $('p3c').tabIndex = 0;                                   // в мире холст — в обходе Tab (лист обновился под рукой входит без HOOKS.enter)
   if (!keep) { keys.clear(); stick.on = false; showStick(false); lookPend.x = 0; lookPend.y = 0; }
   if (to && Number.isFinite(to.phase)) S.phase = ((to.phase % 1) + 1) % 1;   // лист обновился под рукой — час тот же, что был
   loadScene(key, false).then(() => { S.held = false; S.wakeDue = false; if (quiet) { S.seated = false; S.wake = null; } }, fail);
@@ -2510,7 +2637,7 @@ const HOOKS = {
   W,
   ready: () => worldUp && !S.busy,
   // вошёл с заглавной: мир пошёл; проснулся в доме — пробуждение начинается сейчас, а не с загрузкой листа
-  enter: ({ quiet }) => { S.held = false; if (S.wakeDue && !quiet) S.wake = { t: 0, len: HST.first ? WAKE.FIRST : WAKE.AGAIN, first: HST.first }; S.wakeDue = false; },
+  enter: ({ quiet }) => { S.held = false; $('p3c').tabIndex = 0; if (S.wakeDue && !quiet) S.wake = { t: 0, len: HST.first ? WAKE.FIRST : WAKE.AGAIN, first: HST.first }; S.wakeDue = false; },
   waking: () => !!S.wake,
   inHouse: () => { const A = HST.at; return !!A && S.vol && houseInside((S.x - A.gx) / A.k, (S.y - A.gy) * ZS / A.k); },
   pos: () => ({ x: S.x, y: S.y }),

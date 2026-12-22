@@ -1282,7 +1282,7 @@ test('вещи дома — вещи игры: имена и слова осмо
   ok(n > 30, 'царапин надписи на двери: ждали ≥30, вышло ' + n);
   // ботинки — пока не обулся; печать — на карточке осмотра, киноварью; дело двери — клавишей и кнопкой
   ok(homeLive({ door: 0, slit: 0, boots: true, dist: 5 }).count > shut.count + 60, 'ботинок у порога нет');
-  ok(/id="p3lookStamp"/.test(pg) && /--cinnabar: #C23B2B/.test(pg) && /st\.textContent = o\.stamp \|\| ''; st\.hidden = !o\.stamp;/.test(mn) && /function openLook\(\) \{\n  if \(!S\.focus \|\| !\(S\.focus\.look \|\| S\.focus\.stamp\)\) return;/.test(mn) && /openText\(rt \|\| sm \? \{ \.\.\.f, name: f\.name, look: \(rt \|\| f\.look\) \+ \(sm \? '\\n\\n' \+ sm : ''\) \} : f, !rt\);/.test(mn), 'печати двери нет на карточке');
+  ok(/id="p3lookStamp"/.test(pg) && /--cinnabar: #C23B2B/.test(pg) && /st\.textContent = o\.stamp \|\| ''; st\.hidden = !o\.stamp;/.test(mn) && /function openLook\(\) \{\n  if \(!S\.focus \|\| !\(S\.focus\.look \|\| S\.focus\.stamp\)\) return;/.test(mn) && /o = rt \|\| sm \? \{ \.\.\.f, name: f\.name, look: \(rt \|\| f\.look\) \+ \(sm \? '\\n\\n' \+ sm : ''\) \} : f;\n  openText\(o, !rt\);/.test(mn), 'печати двери нет на карточке');
   ok(/id="p3bUse"/.test(pg) && /const f = S\.focus, u = f && f\.use;\n(\s*if \(f && f\.id && u\) \{ noteUse\(f\.id\); saveRelook3\(\); \}[^\n]*\n)?\s*if \(u === 'door'\) \{ HST\.want = HST\.door > 0\.5 \? 0 : 1;/.test(mn) && /e\.code === 'KeyF'\) ACT\.use\(\)/.test(mn), 'двери нет дела');
   ok(/on: \(\) => HST\.door < 0\.6, door: true \}\);/.test(mn) && /if \(b\.door && x > b\.x0 && x < b\.x1 && y > b\.y0 && y < b\.y1\) \{ HST\.want = 1; return true; \}/.test(mn), 'дверь заперта');
   ok(/if \(was && !HST\.inside && hz > 0\) \{ HST\.boots = false; HST\.shod = true; \}/.test(mn), 'вышел — и не обулся');
@@ -1395,7 +1395,7 @@ test('игра в объёме, мир: ждёт за заглавной, про
   ok(/held: GAME, wakeDue: false,/.test(mn) && /if \(!S\.busy\) \{ if \(!S\.held\) \{ step\(dt\); draw\(\); \} window\.__p3\.ready = true; \}/.test(mn), 'мир не ждёт за заглавной');
   ok(/if \(GAME\) \{ \$\('p3'\)\.classList\.add\('game'\); gameUi\(\); shell = initShell\(HOOKS\); \}/.test(mn) && /worldUp = true; if \(shell\) shell\.worldReady\(\);/.test(mn), 'оболочка не поднята до сборки мира');
   ok(/\{ if \(S\.held\) S\.wakeDue = true; else S\.wake = \{ t: 0, len: HST\.first \? WAKE\.FIRST : WAKE\.AGAIN, first: HST\.first \}; \}/.test(mn)
-    && /enter: \(\{ quiet \}\) => \{ S\.held = false; if \(S\.wakeDue && !quiet\) S\.wake = \{ t: 0, len: HST\.first \? WAKE\.FIRST : WAKE\.AGAIN, first: HST\.first \}; S\.wakeDue = false; \},/.test(mn), 'пробуждение начинается с загрузкой листа, а не со входом');
+    && /enter: \(\{ quiet \}\) => \{ S\.held = false; \$\('p3c'\)\.tabIndex = 0; if \(S\.wakeDue && !quiet\) S\.wake = \{ t: 0, len: HST\.first \? WAKE\.FIRST : WAKE\.AGAIN, first: HST\.first \}; S\.wakeDue = false; \},/.test(mn), 'пробуждение начинается с загрузкой листа, а не со входом');
   ok(/if \(S\.held \|\| S\.busy\) return;/.test(mn) && /if \(!dbgOn\(\) && \/\^Digit\[1-9\]\$\/\.test\(e\.code\)\) return;/.test(mn), 'клавиши мира слышны на заглавной или цифры пробы — в игре');
   ok(/const xy = \/\^xy:/.test(mn) && /if \(!\(SC\.xy && !first\)\) \{ S\.yaw = /.test(mn), 'сцены «точка» нет или взгляд в ней сбрасывается');
   ok(/if \(GAME && !S\.wake && !HST\.inside && !seam && !UND\) \{/.test(mn) && /else if \(Math\.hypot\(S\.x - CX, S\.y - CY\) > RECENTER\) seamStart\('recenter'\);/.test(mn) && /const RECENTER = /.test(mn)
@@ -1768,7 +1768,7 @@ test('изнанка: слова — канон дословно, новых с�
 test('изнанка в листе: спуск — дело у заклеенного входа (сцена, потом вниз) швом; внизу — пол станции, свет уголька, стук на Q; эфир молчит; поезд — к колодцу', () => {
   const mn = read('../proto3d/main.js'), sh = read('../proto3d/shell.js'), pg = read('../proto3d/page.html');
   ok(/metro_sealed: \{ under: 'u5', useLabel: '↓ под ленту', scene: U5_TEXT\.sealed \}/.test(mn) && /for \(const T of targets\) if \(DOWN\[T\.id\]\) Object\.assign\(T, \{ use: 'down' \}, DOWN\[T\.id\]\);/.test(mn), 'у входа нет дела «под ленту»');
-  ok(/else if \(u === 'down'\) \{ (?:if \(f\.locked && f\.locked\(\)\) \{ openText\(\{ name: f\.sceneLocked\.title, look: f\.sceneLocked\.text \}\); USND\.tape\(\); \} else )?if \(seenScenes\.has\(f\.id\)\) goUnder\(f\.under, f\.from\); else \{ seenScenes\.add\(f\.id\); openText\(\{ name: f\.scene\.title, look: f\.scene\.text \}\);/.test(mn), 'первое дело не показывает сцену или второе не ведёт вниз');
+  ok(/else if \(u === 'down'\) \{ if \(f\.locked && f\.locked\(\)\) \{ openText\(\{ name: f\.sceneLocked\.title, look: f\.sceneLocked\.text \}\); USND\.tape\(\); \} else if \(!seenScenes\.has\(f\.id\)\) \{ seenScenes\.add\(f\.id\); openText\(\{ name: f\.scene\.title, look: f\.scene\.text \}\); lookShown\.down = f\.id; downAt = performance\.now\(\); USND\.tape\(\); \} else if \(downNow\(!!\(S\.lookOpen && lookShown && lookShown\.down === f\.id\), evAt - downAt\)\) goUnder\(f\.under, f\.from\); \}/.test(mn), 'первое дело не показывает сцену или второе не ведёт вниз');
   ok(/seam = \{ kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf\(ringQ\(\)\)/.test(mn) && /loadUnder\(key(, false, from)?\)\.catch\(fail\)/.test(mn), 'спуск не швом');
   ok(/if \(UND\) \{ const v = UND\.P\.floor\(x - CX, \(y - CY\) \* ZS\);/.test(mn) && /const free = UND \?/.test(mn), 'внизу пол или стены — верхние');
   ok(/const sky = UND \? DARK_SKY : skyLight\(\);/.test(mn) && /darkF = \[UND\.P\.dark && !UND\.P\.dark\(ar\) \? 0 : 1, seeR, kw\.r, kw\.a\];/.test(mn) && /dark: darkF/.test(mn), 'внизу видно небо или нет темноты');
@@ -1776,7 +1776,7 @@ test('изнанка в листе: спуск — дело у заклеенн�
   ok(/if \(GAME && !S\.wake && !HST\.inside && !seam && !UND\)/.test(mn), 'внизу мир ищет смену зоны');
   ok(/lid = \{ v: lid\.v, to: 1, sp: 1 \/ 1\.6, say: U5_TEXT\.back, go: 'at:town_well' \};/.test(mn) && /pocket\.ticket = false; savePocket\(\);/.test(mn), 'поезд не везёт к колодцу или билет не гасится');
   ok(/const home = h\.inHouse\(\), under = h\.under\(\);/.test(sh) && /if \(A\.setQuiet\) A\.setQuiet\(home \|\| under\);/.test(sh) && /under: \(\) => !!UND \|\| !!cart,/.test(mn), 'внизу (и на карте вагонетки) эфир начинает новые треки');
-  ok(/<div id="p3whisper" hidden aria-hidden="true"><\/div>/.test(pg) && /<button id="p3bKnock" type="button" hidden title="Клавиша Q">стук<\/button>/.test(pg), 'на листе нет шёпота или кнопки стука');
+  ok(/<div id="p3whisper" hidden aria-hidden="true"><\/div>/.test(pg) && /<button id="p3bKnock" type="button" hidden>стук<\/button>/.test(pg), 'на листе нет шёпота или кнопки стука');
 });
 
 test('холод: пол жилы — лаз под морозилкой вниз, жила, каптёрка, проём, криосклеп, теплотрасса; где стоит, мороз, носитель', () => {
@@ -3285,16 +3285,16 @@ test('разговоры в объёме: проводка — дело «гов
   ok(/id: 'jester_home', X: live\.w\[0\], Y: live\.w\[1\] \+ 30, Z: live\.w\[2\], name: '',/.test(mn) && !/name: 'W'/.test(mn) && !/get name\(\) \{ return nameOf\(l\); \}, get look\(\)/.test(mn), 'W носит имя над собой (имён фигуры не носят, слово автора 11.12: имя — в шапке протокола)');
   ok(/name: F\.named \? T\.name : '', look: T\.look, \.\.\.talkOf\(l\)/.test(mn), 'фигуры носят имена');
   // реплика — целиком: не рвётся по пустым строкам, как осмотр
-  ok(/\$\('p3lookText'\)\.textContent = line;/.test(mn) && /id="p3lookOpts"/.test(pg) && /#p3\.talking #p3lookText \{ white-space: pre-wrap; \}/.test(pg), 'реплика рвётся по абзацам или нет кнопок');
+  ok(/putPage\(line\); \$\('p3look'\)\.scrollTop = 0;/.test(mn) && /function putPage\(text\) \{\n  \$\('p3lookText'\)\.textContent = typo\(text\); pageAt = performance\.now\(\);\n\}/.test(mn) && /id="p3lookOpts"/.test(pg) && /#p3\.talking #p3lookText \{ white-space: pre-wrap; \}/.test(pg), 'реплика рвётся по абзацам или нет кнопок');
   // в разговоре стоят; отвёл глаза — бумага не закрывается; уйти — Esc (закрытие бумаги — уход из разговора)
-  ok(/if \(talk\) \{ f = 0; s = 0; \}/.test(mn) && /if \(!best && S\.lookOpen && !talk\) closeLook\(\);/.test(mn) && /if \(talk\) \{ talkLeave\(\); return; \}/.test(mn), 'разговор рвётся ходом или взглядом');
+  ok(/if \(talk\) \{ f = 0; s = 0; \}/.test(mn) && /lookAway = !best && S\.lookOpen && !talk \? S\.t : null;/.test(mn) && /if \(lookAway !== null && \(S\.focus \|\| !S\.lookOpen \|\| talk\)\) lookAway = null;/.test(mn) && /if \(talk\) \{ talkLeave\(\); return; \}/.test(mn), 'разговор рвётся ходом или взглядом');
   // W занятия не меняет: разговор не трогает его распорядок
   const body = mn.slice(mn.indexOf('function talkOpen('), mn.indexOf('function sitDown('));
   ok(body.length > 200 && !/live\.|S\.wHead|wMode|jugDrive/.test(body), 'разговор трогает занятие W');
   // Дежурный — тем же протоколом
   ok(/talkOpen\(\{ id: 'u_watchman', npc: 'watchman', talkLines: lines \}, \{ lines, name: U7_TEXT\.dutyName \}\)/.test(mn), 'Дежурный не протоколом');
   // осмотр фигуры с разговором переходит в разговор (слово автора: «осматривается, но не открывается окно диалога после»)
-  ok(/lookTalk = f\.talk \|\| \(f\.loc && f\.use === 'talk' \? f\.loc : null\);/.test(mn) && /const lt = lookTalk; closeLook\(\); if \(lt\) talkOpen\(lt\);/.test(mn), 'после осмотра разговор не открывается');
+  ok(/lookTalk = f\.talk \|\| \(f\.loc && f\.use === 'talk' \? f\.loc : null\);/.test(mn) && /const lt = lookTalk; closeLook\(\); shutAt = performance\.now\(\); if \(lt\) talkOpen\(lt\);/.test(mn), 'после осмотра разговор не открывается');
   // бревно у костра: «СЕСТЬ» — сидят лицом к огню, шагнул — встал
   ok(/get use\(\) \{ return Math\.hypot\(S\.x - this\.seat\.x, \(S\.y - this\.seat\.y\) \* ZS\) < SIT_REACH \? 'sit' : null; \}, useLabel: '⌂ сесть'/.test(mn) && /const SIT_REACH = 60;/.test(mn) && /else if \(u === 'sit' && f\.seat\) sitDown\(f\.seat\);/.test(mn) && /S\.seated = true;/.test(mn), 'на бревно не сесть');
   // Лунный на своей равнине — фигурой, не домом
@@ -3305,7 +3305,7 @@ test('жизнь вещей: обойти — изнанка; повторный
   const mn = read('../proto3d/main.js'), rt = read('../proto3d/ringthings.js'), us = read('../proto3d/undersound.js');
   // обойти: оборот таблички и изнанка постройки — тексты прежней игры («↺ ОБОЙТИ»), получает тот, кто обошёл ногами
   ok(/const bk = T\.loc && \/_\(flip\|around\)\$\/\.test\(T\.loc\.useAction \|\| ''\) \? useTexts\[T\.loc\.useAction\] : null;/.test(mn), 'оборот не берётся из текстов игры');
-  ok(/if \(f\.atBack && f\.back\) \{ openText\(f\.back\); return; \}/.test(mn) && /return Math\.abs\(d\) < 1\.0;/.test(mn), 'с тыла осматривают лицо');
+  ok(/const f = S\.focus, back = !!\(f\.atBack && f\.back\), key = back \? f\.back : f, base = String\(key\.look \|\| ''\), k = lookKept\.get\(key\);/.test(mn) && /if \(back\) \{ openText\(f\.back\); lookOwn = \{ key, o: f\.back, front: false, base \}; return; \}/.test(mn) && /return Math\.abs\(d\) < 1\.0;/.test(mn), 'с тыла осматривают лицо');
   // у становища и погоста обороты есть; у погоста изнанка — с востока, где тыльная дверь
   const st = STREET.streetLocations.find(q => q.streetKey === 'lightgarden:plain:становище:932');
   ok(st && /_flip$/.test(st.useAction) && GUA.useTexts[st.useAction] && /гост/.test(GUA.useTexts[st.useAction].text), 'у становища нет оборота');
@@ -3402,11 +3402,11 @@ test('разбор ревью разговоров и тумбы: модули �
   for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js'))) { const r = cp.spawnSync(process.execPath, ['--experimental-default-type=module', '--check', new URL(f, dir).pathname], { encoding: 'utf8' }); ok(r.status === 0, f + ' не разбирается: ' + (r.stderr || '').split('\n').slice(0, 4).join(' ')); }
   const mn = read('../proto3d/main.js'), sh = read('../proto3d/shell.js');
   ok(/if \(!UND && pocket\.shadow && W\.skyAt\(S\.phase\)\.sun\)/.test(mn), 'тень цветка гаснет и под землёй');
-  ok(/if \(e\.repeat && \/\^\(KeyE\|KeyF\|KeyQ\|Enter\)\$\/\.test\(e\.code\)\) return;/.test(mn), 'зажатая E листает разговор');
+  ok(/if \(e\.repeat && \/\^\(KeyE\|KeyF\|KeyQ\|Enter\|Space\|PageUp\)\$\/\.test\(e\.code\)\) \{ if \(e\.code === 'Space' \|\| e\.code === 'PageUp'\) e\.preventDefault\(\); return; \}/.test(mn), 'зажатая E листает разговор');
   // в разговоре стоят — до сидения и изнанки: ход не поднимает сидящего посреди разговора
   ok(mn.indexOf('if (talk) { f = 0; s = 0; }') > 0 && mn.indexOf('if (talk) { f = 0; s = 0; }') < mn.indexOf("if (UND) { const moved = Math.hypot(f, s)") && mn.split('if (talk) { f = 0; s = 0; }').length === 2, 'ход в разговоре читают раньше, чем его гасят');
   // уйти — с любой реплики (на телефоне нет Esc); очередь бумажек разговор не ест
-  ok(/if \(!last\) \{ const lv = document\.createElement\('button'\);[^\n]*talkLeave\(\)/.test(mn), 'уйти можно только с последней реплики');
+  ok(/if \(!last\) \{ const lv = document\.createElement\('button'\);[^\n]*talkLeave\(true\)/.test(mn), 'уйти можно только с последней реплики');
   ok(/if \(S\.lookOpen\) closeLook\(true\);/.test(mn) && /function closeLook\(keep = false\)/.test(mn), 'разговор съедает бумажку из очереди');
   // канцелярии: ключ look: — только у лица вещи; правка в разговоре перерисовывает реплику
   ok(/pp\.kind === 'look' && pp\.loc \? lookKey/.test(sh) && /refresh: \(\) => \{ if \(talk\) \{ drawTalk\(\); return; \}/.test(mn), 'реплика уходит в канцелярию ключом осмотра');
@@ -5923,14 +5923,14 @@ test('У2 · телефон: бумагу листает короткое кас
   const mn = read('../proto3d/main.js'), pd = mn.slice(mn.indexOf("canvas.addEventListener('pointerdown'"), mn.indexOf("window.addEventListener('pointerup'"));
   ok(pd.length > 100 && !/advanceLook\(\)/.test(pd) && !/if \(S\.lookOpen\) \{[^}]*return; \}/.test(pd), 'касание кадра листает уже на pointerdown или при бумаге не пускает стик');
   ok(/if \(S\.lookOpen && !talk && isTap\(moved, e\.timeStamp - tap\.t\)\) advanceLook\(\);/.test(mn) && /tap\.t = e\.timeStamp;/.test(mn), 'на отпускании не листает короткое касание, или листает в разговоре');
-  ok(/\$\('p3look'\)\.addEventListener\('click', \(\) => \{ if \(!talk\) advanceLook\(\); \}\);/.test(mn), 'в разговоре касание бумаги листает реплику (листают «Продолжить…» и «Уйти»)');
+  ok(/\$\('p3look'\)\.addEventListener\('click', \(\) => \{ if \(!talk && !textPicked\(\)\) advanceLook\(\); \}\);/.test(mn), 'в разговоре касание бумаги листает реплику (листают «Продолжить…» и «Уйти»)');
   ok(/const moved = document\.pointerLockElement \? tap\.m : Math\.hypot\(e\.clientX - tap\.x, e\.clientY - tap\.y\);/.test(mn) && /if \(e\.pointerId === tap\.id\) tap\.m \+= Math\.hypot\(e\.movementX \|\| 0, e\.movementY \|\| 0\);/.test(mn), 'сдвиг касания не считается (под захватом мыши — по movementX)');
 });
 
 test('У3 · телефон: ряд подписи пропускает палец, кнопки — справа внизу вне стика, цели касания не меньше 44 px, лёжа бумага 15 px и ~62 знака', () => {
   const pg = read('../proto3d/page.html'), mn = read('../proto3d/main.js');
   ok(/#p3at \{ display: flex; align-items: center; gap: 10px; pointer-events: none; \}/.test(pg) && /#p3at button \{ pointer-events: auto; \}/.test(pg), 'ряд подписи ловит касания целиком');
-  ok(/<div id="p3acts"><button id="p3bLook"[^>]*>осмотреть<\/button><div id="p3hintF"[^>]*>F<\/div><button id="p3bUse"[^>]*>⌂ выйти<\/button><button id="p3bKnock"[^>]*>стук<\/button><\/div><\/div>/.test(pg), 'кнопки дела — не своим рядом');
+  ok(/<div id="p3at"><div id="p3name" class="lab" hidden><\/div><div id="p3acts"><button id="p3bLook"[^>]*>осмотреть<\/button><button id="p3bUse"[^>]*>⌂ выйти<\/button><button id="p3bKnock"[^>]*>стук<\/button><\/div><\/div>/.test(pg), 'кнопки дела — не своим рядом');
   const co = (pg.match(/@media \(hover: none\) and \(pointer: coarse\) \{\n([\s\S]*?)\n\}/) || [])[1] || '';
   ok(/#p3foot \{ align-items: flex-end; \}/.test(co) && /#p3at \{ flex-direction: column; align-items: flex-end;[^}]*max-width: calc\(58vw - max\(16px, env\(safe-area-inset-right, 0px\)\) - 10px\); \}/.test(co) && /#p3acts \{ flex-wrap: wrap; justify-content: flex-end;/.test(co), 'на сенсорном экране кнопки не справа внизу или заходят в зону стика (левые 42 %)');
   ok(/stick\.x0 = e\.clientX/.test(mn) && /e\.clientX - r\.left < r\.width \* 0\.42/.test(mn), 'зона стика — уже не левые 42 % кадра: поправь max-width ряда');
@@ -5972,10 +5972,12 @@ test('У7 · стол: клавиши не миру — помеченные, с
   for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'KeyE', 'KeyF', 'Escape']) ok(k(code, { target: { tagName: 'BUTTON' } }), 'у кнопки ' + code + ' не дошла до мира — странник залипнет');
   const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html'), at = read('../src/audio/ardet-tracks.js');
   ok(/window\.addEventListener\('keydown', e => \{\n(\s*\/\/[^\n]*\n)*\s*if \(!keyForWorld\(e\)\) return;\n\s*if \(S\.held \|\| S\.busy\) return;/.test(mn), 'клавиши мира не сверяются раньше всего');
-  ok(/if \(document\.pointerLockElement && document\.exitPointerLock\) document\.exitPointerLock\(\);\n\s*talk = \{ loc, lines, set, i: 0, name: opts\.name \};/.test(mn), 'в разговоре мышь не отпускается (щелчок по «— Уйти» листал реплику)');
-  ok(/if \(cart \|\| talk\) return;\s*\/\/ на карте мышь не нужна/.test(mn) && /try \{ const p = canvas\.requestPointerLock/.test(mn), 'в разговоре щелчок по кадру снова берёт мышь');
-  ok(/#p3hintF \{ display: none; \}\n@media \(hover: hover\) \{ #p3acts:has\(> #p3bUse:not\(\[hidden\]\)\) > #p3hintF \{ display: block; \} \}/.test(pg) && /#p3hint, #p3hintF \{ font: 400 11px\/1 var\(--ui\);/.test(pg), 'фишки «F» у кнопки дела нет (или она и на телефоне)');
-  ok(pg.indexOf('id="p3hintF"') > 0 && pg.indexOf('id="p3hintF"') < pg.indexOf('id="p3bUse"'), 'фишка «F» — не перед кнопкой дела');
+  ok(/const relock = !!document\.pointerLockElement;\n\s*freeLock\(\);\n\s*talk = \{ loc, lines, set, i: 0, name: opts\.name, relock \};/.test(mn) && /function freeLock\(\) \{\n  if \(document\.pointerLockElement && document\.exitPointerLock\) \{ lockOwn = true; document\.exitPointerLock\(\); \}\n\}/.test(mn), 'в разговоре мышь не отпускается (щелчок по «— Уйти» листал реплику)');
+  ok(/if \(cart \|\| talk\) return;\s*\/\/ на карте мышь не нужна[^\n]*\n\s*askLock\(\);\n/.test(mn) && /function askLock\(\) \{\n  const c = \$\('p3c'\);\n  try \{ const p = c\.requestPointerLock && c\.requestPointerLock\(\); if \(p && p\.catch\) p\.catch\(\(\) => \{\}\); \}/.test(mn), 'в разговоре щелчок по кадру снова берёт мышь');
+  // фишка «F» — в самой плашке дела (критика 22.12, И3), только при мыши: на телефоне плашка без фишки
+  const hov = (pg.match(/@media \(hover: hover\) \{\n([\s\S]*?)\n\}/) || [])[1] || '';
+  ok(/#p3bUse::before \{ content: 'F'; \}/.test(hov) && !/content: 'F'/.test(pg.replace(hov, '')), 'фишки «F» у кнопки дела нет (или она и на телефоне)');
+  ok(!/p3hintF|id="p3hint"/.test(pg) && !/p3hint/.test(mn), 'отдельные фишки «E» и «F» остались рядом с плашками');
   ok(/btn\.addEventListener\('click',e=>\{ open=!open;[^\n]*\n\s*if\(e\.detail\) btn\.blur\(\); \}\);/.test(at), 'после щелчка по ♫ фокус остаётся на ярлыке');
 });
 
@@ -6010,20 +6012,21 @@ function radioWorld() {
   return { btn, panel, wrap, fire, click, css, isOpen: () => panel.style.display === 'flex' };
 }
 
-test('У9 · строка клавиш гаснет после шага, E и F; Esc и первый спуск — снова; опись ♫ закрывается Esc, касанием мимо и захватом; ♫ — с полями выреза', () => {
-  // строка: видна с входа; шаг, осмотр, дело — гаснет; Esc — снова до шага; повтор Esc прячет; первый спуск — со стуком, до стука
+test('У9 · строка клавиш гаснет после шага и E (критика 22.12, В5: F ей не нужна); Esc и первый спуск — снова; опись ♫ закрывается Esc, касанием мимо и захватом; ♫ — с полями выреза', () => {
+  // строка: видна с входа; шаг и осмотр — гаснет (дела не ждёт); Esc — снова до шага; повтор Esc прячет; первый спуск — со стуком, до стука
   const st = UX.keysLine(), on = ev => UX.keysLineOn(st, ev);
   ok(st.on, 'строки нет при первом входе за заход');
-  eq([on('step'), on('step'), on('look'), on('use')], [true, true, true, false], 'строка гаснет не после шага, E и F:');
+  eq([on('use'), on('step'), on('step'), on('use'), on('look')], [true, true, true, true, false], 'строка гаснет не после шага и E (или её гасит F):');
+  { const s1 = UX.keysLine(); eq([UX.keysLineOn(s1, 'look'), UX.keysLineOn(s1, 'use'), UX.keysLineOn(s1, 'step')], [true, true, false], 'осмотр раньше шага:'); }
   eq([on('step'), on('look')], [false, false], 'строка вернулась сама:');
   eq([on('esc'), on('look'), on('step')], [true, true, false], 'Esc не возвращает строку до следующего шага:');
   eq([on('esc'), on('esc')], [true, true], 'повторный Esc прячет строку:');
   eq([on('down'), on('step'), on('knock')], [true, true, false], 'первый спуск не показывает строку со стуком до первого стука:');
   eq([on('up'), on('down')], [false, false], 'второй спуск снова показал строку:');
-  { const s2 = UX.keysLine(); ['step', 'look', 'use'].forEach(e => UX.keysLineOn(s2, e)); UX.keysLineOn(s2, 'down'); eq(UX.keysLineOn(s2, 'up'), false, 'поднялся, не постучав, — строка со стуком осталась наверху:'); }
+  { const s2 = UX.keysLine(); ['step', 'look'].forEach(e => UX.keysLineOn(s2, e)); UX.keysLineOn(s2, 'down'); eq(UX.keysLineOn(s2, 'up'), false, 'поднялся, не постучав, — строка со стуком осталась наверху:'); }
   const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html');
-  ok(/const was = S\.lookOpen; if \(was\) advanceLook\(\); else if \(!S\.wake\) openLook\(\); if \(was \|\| S\.lookOpen\) keysSay\('look'\);/.test(mn) && /if \(f && f\.id && u\) \{ noteUse\(f\.id\); saveRelook3\(\); \} if \(u\) keysSay\('use'\);/.test(mn), 'E или F не доходят до строки');
-  ok(/if \(!UND \|\| UND\.ride\) return;\n\s*keysSay\('knock'\);/.test(mn) && /keysSay\(UND \? 'down' : 'up'\);/.test(mn) && /else if \(e\.code === 'Escape'\) \{ if \(S\.lookOpen\) closeLook\(\); else keysSay\('esc'\); \}/.test(mn), 'стук, спуск или Esc не доходят до строки');
+  ok(/const was = S\.lookOpen; if \(was\) advanceLook\(\); else if \(!S\.wake && !pageHeld\(evAt - shutAt\)\) openLook\(\); if \(was \|\| S\.lookOpen\) keysSay\('look'\);/.test(mn) && /if \(sp > 20\) \{ keysSay\('step'\);/.test(mn) && !/keysSay\('use'\)/.test(mn), 'шаг или E не доходят до строки (или её всё ещё ждёт F)');
+  ok(/if \(!UND \|\| UND\.ride\) return;\n\s*keysSay\('knock'\);/.test(mn) && /keysSay\(UND \? 'down' : 'up'\);/.test(mn) && /else if \(e\.code === 'Escape'\) \{ escAt = performance\.now\(\); if \(S\.lookOpen\) closeLook\(\); else keysSay\('esc'\); \}/.test(mn), 'стук, спуск или Esc не доходят до строки');
   ok(/function keysSay\(ev\) \{\n\s*if \(!GAME\) return;\n\s*const on = keysLineOn\(KEYS, ev\);/.test(mn) && /k\.classList\.toggle\('gone', !on\);/.test(mn), 'строка не гаснет в листе');
   ok(/#p3keys \{ color: var\(--bone\); background: rgba\(13, 11, 10, 0\.78\);[^}]*\}\n#p3keys\.gone \{ opacity: 0; \}/.test(pg), 'строка клавиш — пеплом на ночи 0,6 или не гаснет');
   // опись ♫: Esc (помечен — бумага под ним не закрывается), касание мимо, захват мыши; касание по описи её не закрывает
@@ -6047,10 +6050,13 @@ test('У10 · бумага: шёпот изнанки ждёт закрытой 
   const mn = read('../proto3d/main.js');
   ok(/if \(UND\.t >= UND\.whisperAt && !UND\.ride && UND\.train\.pass <= 0 && !UND\.frost && !S\.lookOpen\) \{/.test(mn), 'шёпот начинается при открытой бумаге и тает скрытым');
   const al = mn.slice(mn.indexOf('function advanceLook() {'), mn.indexOf('// ── РАЗГОВОР'));
-  const iS = al.indexOf('paperScroll(el.scrollTop, el.clientHeight, el.scrollHeight)'), iT = al.indexOf('if (talk) { talkNext(); return; }'), iN = al.indexOf('lookLine++;');
-  ok(iS > 0 && iS < iT && iT < iN && /if \(to !== null\) \{ el\.scrollTop = to; return; \}/.test(al), 'бумага листается, не дочитанная донизу');
-  ok(/\$\('p3lookText'\)\.textContent = lookLines\[lookLine\]; \$\('p3look'\)\.scrollTop = 0;/.test(al) && /\$\('p3lookText'\)\.textContent = line; \$\('p3look'\)\.scrollTop = 0;/.test(mn), 'новый абзац или реплика открываются не с начала');
-  ok(/canvas\.addEventListener\('wheel', e => \{ if \(S\.lookOpen\) \$\('p3look'\)\.scrollTop \+= e\.deltaY; \}, \{ passive: true \}\);/.test(mn), 'колесо над кадром бумагу не крутит');
+  // сколько ещё прокручивать — paperLeft (её же спрашивает память листа, В3 а); в advanceLook она — раньше разговора и листания
+  ok(/function paperLeft\(\) \{\n  const el = \$\('p3look'\);\n  return el\.classList\.contains\('stamped'\) \? null : paperScroll\(el\.scrollTop, el\.clientHeight, el\.scrollHeight\);\n\}/.test(mn), 'бумага не спрашивает, сколько ещё прокручивать (или прокручивает бумагу с печатью)');
+  const iS = al.indexOf('const to = paperLeft();'), iT = al.indexOf('if (talk) { talkNext(); return; }'), iN = al.indexOf('lookLine++;');
+  ok(iS > 0 && iS < iT && iT < iN && /\{ const to = paperLeft\(\); if \(to !== null\) \{ \$\('p3look'\)\.scrollTop = to; pageAt = performance\.now\(\); return; \} \}/.test(al), 'бумага листается, не дочитанная донизу');
+  ok(/putPage\(lookLines\[lookLine\]\); \$\('p3look'\)\.scrollTop = 0;/.test(al) && /putPage\(line\); \$\('p3look'\)\.scrollTop = 0;/.test(mn), 'новый абзац или реплика открываются не с начала');
+  const wh = mn.slice(mn.indexOf('  const onWheel = e => {'), mn.indexOf("  $('p3look').addEventListener('wheel', onWheel"));
+  ok(/if \(!S\.lookOpen\) return;\n\s*const el = \$\('p3look'\), dy = wheelPx\(e\), top = el\.scrollTop;\n\s*if \(e\.currentTarget === canvas\) el\.scrollTop \+= dy;/.test(wh) && /canvas\.addEventListener\('wheel', onWheel, \{ passive: true \}\);/.test(wh), 'колесо над кадром бумагу не крутит');
 });
 
 test('У11 · «меньше движения»: качания и крена головы нет, сбой сборки слабее и перебрасывается не чаще 4 раз в секунду', () => {
@@ -6142,7 +6148,7 @@ test('Г3 · подделки — все места мира со швом (не
   seen.set('st_14', 7.5); eq(potSeam('st_14'), null, 'две с половиной секунды назад:');
   eq(potSeam('theater'), null, 'чужой подделки в сцене нет — и шва нет:');
   // осмотр: шов — последним абзацем, и у повторного осмотра тоже (как potemkin.js lookText)
-  ok(/const sm = potSeam\(f\.id\);\n  openText\(rt \|\| sm \? \{ \.\.\.f, name: f\.name, look: \(rt \|\| f\.look\) \+ \(sm \? '\\n\\n' \+ sm : ''\) \} : f, !rt\);/.test(mn), 'осмотр не дописывает шов последним абзацем');
+  ok(/const sm = potSeam\(f\.id\), o = rt \|\| sm \? \{ \.\.\.f, name: f\.name, look: \(rt \|\| f\.look\) \+ \(sm \? '\\n\\n' \+ sm : ''\) \} : f;\n  openText\(o, !rt\);/.test(mn), 'осмотр не дописывает шов последним абзацем');
   ok(!/POTEMKIN_LOOKS/.test(mn), 'подделки снова берутся из пяти городских');
 });
 
@@ -6254,36 +6260,46 @@ test('У7 · мышь смотрит сразу: вход жестом в гот
 // ── СТЫК ДВУХ ВЕТОК БЫСТРЫХ ПРАВОК 21.12: исполнитель A (У1–У4, У7–У11) и исполнитель B (Г1–Г4, У5, У6, У3, У7) ──
 // Где правки задевают друг друга по смыслу — проверка того, что они работают вместе
 
-test('стык A·B · мышь: вход жестом в готовый мир берёт её (B), разговор отпускает, щелчок по кадру в разговоре не берёт (A); после разговора — первый щелчок', () => {
+test('стык A·B · мышь: вход жестом в готовый мир берёт её (B), разговор отпускает, щелчок по кадру в разговоре не берёт (A); после разговора — сразу, если ушли рукой (критика 22.12, В1), иначе первым щелчком', () => {
   const mn = read('../proto3d/main.js'), sh = read('../proto3d/shell.js');
   const cut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); ok(i >= 0 && j > i, 'не найдено: ' + a); return src.slice(i, j); };
   // один кадр и один документ на оболочку и мир; захват — по спецификации: просьба ставит pointerLockElement, выход снимает
   const doc = { pointerLockElement: null, exitPointerLock() { this.pointerLockElement = null; }, documentElement: { classList: { add() {} } } };
   const cv = { asks: 0, on: {}, requestPointerLock() { this.asks++; doc.pointerLockElement = this; return Promise.resolve(); }, addEventListener(t, f) { this.on[t] = f; },
     getBoundingClientRect: () => ({ left: 0, width: 1280 }), setPointerCapture() {} };
-  const el = () => ({ hidden: true, classList: { add() {}, remove() {} } }), els = { p3c: cv, p3: { classList: { contains: () => false, add() {}, remove() {} } }, p3look: el() };
+  const el = () => ({ hidden: true, textContent: '', classList: { add() {}, remove() {} } }), els = { p3c: cv, p3: { classList: { contains: () => false, add() {}, remove() {} } }, p3look: el() };
   // оболочка (B): lockMouse, go, tryEnter — дословно из shell.js; указатель — мышь, звука и весь-экран нет
   const shell = ready => {
     const h = { ready: () => ready.v, enter() {}, jump: () => false }, win = { matchMedia: q => ({ matches: q === '(pointer: fine)' }) };
     return new Function('$', 'window', 'navigator', 'document', 'h', 'awake', 'waitLine', 'entry', 'let entered = false, want = false, resume = null;\n'
       + cut(sh, '  const lockMouse = () => {', '  const title = initTitle(') + '\nreturn { go, tryEnter };')(id => els[id] || null, win, { maxTouchPoints: 0 }, doc, h, () => null, () => {}, { style: {} });
   };
-  // мир (A): щелчок по кадру и начало разговора — дословно из main.js; разговор у них общий
-  const world = new Function('canvas', 'document', '$', 'S', 'TALK', 'tap', 'stick', 'lookTouch', 'showStick', 'wakeSkip', 'closeLook', 'drawTalk', 'nileTalk',
-    'let talk = null, cart = null, seam = null, mouseDown = false;\n' + cut(mn, "  canvas.addEventListener('pointerdown', e => {", "  window.addEventListener('pointerup', e => {")
-    + fnSrc(mn, 'talkOpen') + '\nreturn { talkOpen, leave: () => { talk = null; } };')(cv, doc, id => els[id] || el(), { lookOpen: false }, { talkPick: () => ({ lines: ['Пришёл.', 'Уйти'], set: 0 }), talkStart() {} },
-    { id: -1 }, { on: false }, { id: -1 }, () => {}, () => {}, () => {}, () => {}, () => null);
-  const click = () => cv.on.pointerdown({ pointerId: 1, pointerType: 'mouse', clientX: 640, clientY: 360, timeStamp: 0 });
+  // мир (A): щелчок по кадру, начало разговора и уход из него — дословно из main.js; разговор у них общий. lockOwn — «захват
+  // сняла сама игра» (pointerlockchange по ней не считает это Esc)
+  const world = new Function('canvas', 'document', '$', 'S', 'TALK', 'tap', 'stick', 'lookTouch', 'showStick', 'wakeSkip', 'closeLook', 'drawTalk', 'nileTalk', 'refreshName',
+    'let talk = null, cart = null, seam = null, mouseDown = false, lockOwn = false;\n' + cut(mn, "  canvas.addEventListener('pointerdown', e => {", "  window.addEventListener('pointerup', e => {")
+    + fnSrc(mn, 'askLock') + fnSrc(mn, 'freeLock') + fnSrc(mn, 'talkOpen') + fnSrc(mn, 'talkLeave') + '\nreturn { talkOpen, talkLeave, get own() { return lockOwn; }, get talk() { return talk; } };')(cv, doc, id => els[id] || el(), { lookOpen: false }, { talkPick: () => ({ lines: ['Пришёл.', 'Уйти'], set: 0 }), talkStart() {}, talkEnd() {} },
+    { id: -1 }, { on: false }, { id: -1 }, () => {}, () => {}, () => {}, () => {}, () => null, () => {});
+  const click = () => cv.on.pointerdown({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 640, clientY: 360, timeStamp: 0 });
   const locked = () => doc.pointerLockElement === cv;
   // вход жестом в готовый мир — мышь взята без щелчка по кадру
   const r1 = { v: true }; shell(r1).go(false);
   ok(locked() && cv.asks === 1, 'вход жестом в готовый мир не взял мышь: просьб ' + cv.asks);
-  // разговор отпускает; щелчок по кадру в разговоре её не берёт; разговор кончился — берёт первый щелчок
-  world.talkOpen({ id: 'jester_home' }); ok(!locked(), 'разговор не отпустил мышь, взятую на входе');
+  // разговор отпускает (и помечает, что сняла игра); щелчок по кадру в разговоре её не берёт
+  world.talkOpen({ id: 'jester_home' }); ok(!locked() && world.own === true && world.talk.relock === true, 'разговор не отпустил мышь, взятую на входе, или не пометил, что отпустила игра');
   click(); ok(!locked() && cv.asks === 1, 'щелчок по кадру в разговоре снова взял мышь');
-  world.leave(); click(); ok(locked() && cv.asks === 2, 'после разговора щелчок по кадру не берёт мышь');
+  // ушли рукой (клавишей или кнопкой протокола) — захват, бывший до беседы, просится сразу (В1: после каждой беседы мышь была мертва)
+  world.talkLeave(true); ok(locked() && cv.asks === 2 && world.talk === null, 'после разговора захват не вернулся сразу: просьб ' + cv.asks);
+  // ушли по Esc или сменой места (closeLook → talkLeave()) — не просим: вернёт первый щелчок по кадру
+  world.talkOpen({ id: 'jester_home' }); world.talkLeave(); ok(!locked() && cv.asks === 2, 'уход из разговора по Esc просит захват: просьб ' + cv.asks);
+  click(); ok(locked() && cv.asks === 3, 'после разговора щелчок по кадру не берёт мышь');
+  // захвата до беседы не было — после неё не просим (возьмёт клавиша хода или щелчок)
+  doc.exitPointerLock(); world.talkOpen({ id: 'jester_home' }); ok(world.talk.relock === false, 'беседа без захвата помечена «вернуть захват»'); world.talkLeave(true);
+  ok(!locked() && cv.asks === 3, 'после беседы без захвата он попросился: просьб ' + cv.asks);
+  // в листе: дочитал реплики или нажал «Уйти» — ушёл рукой; закрытие бумаги (Esc, смена места) — нет
+  ok(/else talkLeave\(true\); \}\n/.test(mn) && /if \(!pageHeld\(evAt - pageAt\)\) talkLeave\(true\); \}\); op\.append\(lv\); \}/.test(mn) && /if \(talk\) \{ talkLeave\(\); return; \}/.test(mn), 'уход рукой и уход закрытием бумаги не различаются');
   // ранний вход (нажали до бандла) и вход в мир, который дособрался позже, — без жеста: мышь не берётся, как прежде
-  doc.exitPointerLock(); cv.asks = 0;
+  cv.asks = 0;
   shell({ v: true }).go(true);
   const r2 = { v: false }, s2 = shell(r2); s2.go(false); r2.v = true; s2.tryEnter();
   ok(!locked() && cv.asks === 0, 'вход без жеста взял мышь: просьб ' + cv.asks);
@@ -6335,7 +6351,7 @@ test('круг правок · телефон: касание бумаги в з
     ['длинная бумага, которую ещё тянут пальцем', { sh: 880, ch: 658 }]]) { const { stick, shown } = run(o); ok(!stick.on && stick.id === -1 && !shown.length, what + ': бумага запустила стик'); }
   { const { stick, shown } = run({ on: true }); ok(stick.id === 7 && !shown.length, 'второй палец на бумаге перехватил идущий стик'); }
   // короткое касание бумаги по-прежнему листает её (click), а стик отпускает отпускание пальца — у окна, по номеру касания
-  ok(/\$\('p3look'\)\.addEventListener\('click', \(\) => \{ if \(!talk\) advanceLook\(\); \}\);/.test(mn) && /if \(e\.pointerId === stick\.id\) \{ stick\.on = false; stick\.id = -1; showStick\(false\); \}/.test(mn), 'короткое касание бумаги больше не листает или стик не отпускается');
+  ok(/\$\('p3look'\)\.addEventListener\('click', \(\) => \{ if \(!talk && !textPicked\(\)\) advanceLook\(\); \}\);/.test(mn) && /if \(e\.pointerId === stick\.id\) \{ stick\.on = false; stick\.id = -1; showStick\(false\); \}/.test(mn), 'короткое касание бумаги больше не листает или стик не отпускается');
   // стик виден и над бумагой: у рамки стика слой выше, у бумаги и прочих — свой порядок
   const zs = (pg.match(/#p3stick \{[^}]*\}/) || [''])[0];
   ok(/z-index: 1;/.test(zs) && !/#p3look \{[^}]*z-index/.test(pg), 'стик под бумагой: ' + zs);
@@ -6402,6 +6418,480 @@ test('круг правок · Г3: шов проступает на самой 
   }
 });
 
+// ═══ БЫСТРЫЕ ПРАВКИ ПО КРИТИКЕ 22.12 (weave/CRITIQUE_2026-12-22.md), исполнитель X — ввод и бумага: В1, В3 (а–е), В4, В5,
+// И1, И3, И4, И5, И8 (Tab). Чистые правила — proto3d/ux.js; лист — proto3d/main.js, вид — proto3d/page.html. Куски листа
+// исполняются как есть (дословно из исходника), вокруг — заглушки. В5 проверена на месте, в «У9» ──
+// кусок листа: от строки a до строки b (вместе с ней)
+const xCut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i + a.length); ok(i >= 0 && j > i, 'в листе не найдено: ' + a.trim().slice(0, 60)); return src.slice(i, j + b.length); };
+const xEl = () => { const c = new Set(); return { textContent: '', hidden: true, scrollTop: 0, scrollHeight: 100, clientHeight: 100, style: {}, classList: { add: (...q) => q.forEach(x => c.add(x)), remove: (...q) => q.forEach(x => c.delete(x)), contains: x => c.has(x), toggle: (x, on) => (on ? c.add(x) : c.delete(x)) } }; };
+// клавиши мира — обработчик keydown листа дословно; что вокруг — счётчики
+function xKeys({ mouse = true } = {}) {
+  const mn = read('../proto3d/main.js');
+  const src = xCut(mn, "  window.addEventListener('keydown', e => {", '\n  });\n'), lockSt = (/\nconst lockSt = (\{[^\n]*\});\n/.exec(mn) || [])[1];
+  ok(lockSt, 'в листе нет состояния захвата (lockSt)');
+  const H = {}, log = [], doc = { pointerLockElement: null }, cv = { asks: 0, requestPointerLock() { this.asks++; doc.pointerLockElement = this; return Promise.resolve(); } };
+  const st = { S: { held: false, busy: false, lookOpen: false }, talk: null, cart: null, radio: false, mouse, esc: -1e9 };
+  const ACT = new Proxy({}, { get: (_, k) => () => log.push(String(k)) });
+  new Function('window', 'document', '$', 'S', 'st', 'keyForWorld', 'lockOnKey', 'GAME', 'DEV', 'dbgOn', 'ACT', 'backLook', 'closeLook', 'keysSay', 'wakeSkip', 'keys', 'performance', 'mouseFine', 'radioOpen',
+    'let escAt = -1e9; const talk = null, cart = null;\n' + fnSrc(mn, 'askLock')
+    + 'const lockSt = ' + lockSt.replace('!!talk', '!!st.talk').replace('!!cart', '!!st.cart') + ';\n' + src.replace(/\bcart && \//, 'st.cart && /') + '\nst.escAt = () => escAt;')(
+    { addEventListener: (t, f) => { H[t] = f; } }, doc, id => (id === 'p3c' ? cv : xEl()), st.S, st, UX.keyForWorld, UX.lockOnKey, true, false, () => false, ACT,
+    () => { log.push('back'); return true; }, () => log.push('close'), ev => log.push('keys:' + ev), () => {}, new Set(), { now: () => 5000 }, () => st.mouse, () => st.radio);
+  const key = (code, o = {}) => { const e = { code, repeat: false, defaultPrevented: false, ctrlKey: false, metaKey: false, altKey: false, target: { tagName: 'CANVAS' }, pd: 0, preventDefault() { this.pd++; }, ...o }; H.keydown(e); return e; };
+  return { key, log, doc, cv, st };
+}
+
+test('В1 · мышь смотрит: клавиша хода (W, A, S, D, стрелки) просит захват кадра — у мыши, без захвата, вне беседы, карты и описи ♫; Esc и телефон — нет', () => {
+  const L = UX.lockOnKey, free = { mouse: true, locked: false, talk: false, cart: false, radio: false };
+  for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) ok(L(code, free) === true, code + ' не просит захват');
+  for (const code of ['Escape', 'KeyE', 'KeyF', 'KeyQ', 'Enter', 'Space', 'ShiftLeft', 'PageUp', 'Tab', 'Digit1']) ok(L(code, free) === false, code + ' просит захват');
+  for (const k of ['locked', 'talk', 'cart', 'radio']) ok(L('KeyW', { ...free, [k]: true }) === false, 'захват просится при ' + k);
+  ok(L('KeyW', { ...free, mouse: false }) === false && L('KeyW', null) === false, 'захват просится без мыши (телефон)');
+  // в листе: обработчик клавиш дословно. Ранний FALL IN вошёл без жеста — захвата нет; W его берёт
+  { const K = xKeys(); K.key('KeyW'); ok(K.cv.asks === 1 && K.doc.pointerLockElement === K.cv, 'клавиша хода не взяла мышь: просьб ' + K.cv.asks);
+    K.key('KeyD'); K.key('ArrowLeft'); eq(K.cv.asks, 1, 'под захватом просят снова:'); }
+  for (const code of ['KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) { const K = xKeys(); K.key(code); eq(K.cv.asks, 1, code + ' — просьб о захвате:'); }
+  { const K = xKeys(); K.key('KeyW', { repeat: true }); eq(K.cv.asks, 0, 'зажатая клавиша (повтор) просит захват:'); }
+  { const K = xKeys(); for (const code of ['Escape', 'KeyE', 'KeyF', 'KeyQ', 'Enter', 'Space', 'PageUp', 'ShiftLeft']) K.key(code); eq(K.cv.asks, 0, 'не клавиша хода просит захват (на Esc — нельзя):'); }
+  { const K = xKeys(); K.st.talk = {}; K.key('KeyW'); K.st.talk = null; K.st.cart = {}; K.key('KeyW'); K.st.cart = null; K.st.radio = true; K.key('KeyW'); eq(K.cv.asks, 0, 'в беседе, на карте вагонетки или при открытой описи ♫ просят захват:');
+    K.st.radio = false; K.key('KeyW'); eq(K.cv.asks, 1, 'после них клавиша хода мышь не берёт:'); }
+  { const K = xKeys({ mouse: false }); K.key('KeyW'); K.key('ArrowUp'); eq(K.cv.asks, 0, 'на телефоне (указатель — не мышь) просят захват:'); }
+  { const K = xKeys(); K.st.S.held = true; K.key('KeyW'); K.st.S.held = false; K.st.S.busy = true; K.key('KeyW'); eq(K.cv.asks, 0, 'за заглавной или пока мир собирается просят захват:'); }
+  { const K = xKeys(); K.key('KeyW', { ctrlKey: true }); K.key('ArrowLeft', { target: { tagName: 'INPUT' } }); eq(K.cv.asks, 0, 'Ctrl+W или стрелка на ползунке просят захват:'); }
+  // мышь — по тому же правилу, что у входа (shell.js lockMouse): основной указатель — точный; опись ♫ — по её виду на листе
+  const mn = read('../proto3d/main.js');
+  ok(/const mouseFine = \(\) => \{ try \{ return !!\(window\.matchMedia && window\.matchMedia\('\(pointer: fine\)'\)\.matches\); \} catch \(e\) \{ return false; \} \};/.test(mn), 'мышь узнаётся не по (pointer: fine)');
+  ok(/const radioOpen = \(\) => \{ const p = document\.querySelector\('#ardetRadioPanel'\); return !!p && getComputedStyle\(p\)\.display !== 'none'; \};/.test(mn), 'открытая опись ♫ не узнаётся');
+  ok(/get mouse\(\) \{ return mouseFine\(\); \}, get locked\(\) \{ return !!document\.pointerLockElement; \}, get talk\(\) \{ return !!talk; \}, get cart\(\) \{ return !!cart; \}, get radio\(\) \{ return radioOpen\(\); \}/.test(mn), 'состояние захвата — не живое');
+  // на карте вагонетки мышь отпускает сама игра — тем же freeLock, что беседа
+  ok(/\n  freeLock\(\);\n  \$\('p3load'\)\.hidden = true;\n  \$\('p3'\)\.classList\.add\('cart'\);/.test(mn) && mn.split('document.exitPointerLock()').length === 2, 'захват снимают мимо freeLock — pointerlockchange примет это за Esc');
+});
+
+test('В1 · захват снят не игрой при окне в фокусе — это Esc, который забрал браузер: бумага закрывается, иначе возвращается строка клавиш', () => {
+  const T = UX.lockLost, ok0 = { own: false, focus: true, line: false, held: false, escMs: 1e9 };
+  ok(T(ok0) === true, 'Esc браузера не узнан');
+  for (const [k, v, why] of [['own', true, 'захват сняла игра (беседа, карта)'], ['focus', false, 'окно потеряло фокус'], ['line', true, 'открыта строка записки'], ['held', true, 'заглавная или сборка мира'], ['escMs', 100, 'эхо Esc, дошедшего до игры']]) ok(T({ ...ok0, [k]: v }) === false, why + ' — принято за Esc');
+  ok(T({ ...ok0, escMs: UX.LOCK_ESC_ECHO }) === true && T({ ...ok0, escMs: UX.LOCK_ESC_ECHO - 1 }) === false && T(null) === false, 'срок эха Esc не тот');
+  // в листе: слушатель pointerlockchange дословно
+  const mn = read('../proto3d/main.js'), src = xCut(mn, "  document.addEventListener('pointerlockchange', () => {", '\n  });\n');
+  const run = ({ look = false, own = false, focus = true, line = false, held = false, busy = false, cart = null, locked = false, escAgo = 1e9 } = {}) => {
+    const H = {}, log = [], S = { lookOpen: look, held, busy };
+    const get = new Function('document', 'S', 'cart', 'lockLost', 'isLiaisonOpen', 'closeLook', 'keysSay', 'performance', 'own0', 'escAt', 'let lockOwn = own0;\n' + src + '\nreturn () => lockOwn;')(
+      { addEventListener: (t, f) => { H[t] = f; }, pointerLockElement: locked ? {} : null, hasFocus: () => focus }, S, cart, UX.lockLost, () => line, () => log.push('close'), ev => log.push('keys:' + ev), { now: () => 10000 }, own, 10000 - escAgo);
+    ok(typeof H.pointerlockchange === 'function', 'лист не слушает pointerlockchange'); H.pointerlockchange();
+    return { log, own: get() };
+  };
+  eq(run({ look: true }).log, ['close'], 'бумага открыта, Esc браузера:');
+  eq(run().log, ['keys:esc'], 'бумаги нет, Esc браузера:');
+  eq([run({ look: true, own: true }).log, run({ own: true }).own], [[], false], 'захват сняла игра (и пометка снята):');
+  for (const [what, o] of [['окно без фокуса (Alt+Tab)', { focus: false }], ['открыта строка записки (мышь отпускает оболочка)', { line: true }], ['заглавная', { held: true }], ['мир собирается', { busy: true }],
+    ['карта вагонетки', { cart: {} }], ['Esc дошёл до игры 0,1 с назад', { escAgo: 100 }]]) eq(run({ look: true, ...o }).log, [], what + ' — бумага закрылась:');
+  eq([run({ look: true, locked: true }).log, run({ own: true, locked: true }).own], [[], false], 'захват взят — не Esc; пометка «сняла игра» не переживает его:');
+  // Esc, дошедший до игры, помечает время — эхо pointerlockchange его не повторит; на Esc захват не просится
+  { const K = xKeys(); K.st.S.lookOpen = true; K.key('Escape'); eq([K.log, K.st.escAt(), K.cv.asks], [['close'], 5000, 0], 'Esc при открытой бумаге:'); }
+  { const K = xKeys(); K.key('Escape'); eq(K.log, ['keys:esc'], 'Esc при закрытой бумаге:'); }
+  ok(/import \{ isLiaisonOpen \} from '\.\.\/src\/ui\/liaison\.js';/.test(mn), 'лист не знает, открыта ли строка записки');
+});
+
+// стенд бумаги: осмотр, лист, память листа, шаг назад и закрытие — дословно из main.js; часы стенда — свои (clock — «сейчас»
+// листа, ev — время нажатия, t — секунды мира)
+function xPaper(targets, { relook = () => null, seam = () => null, scroll = null } = {}) {
+  const mn = read('../proto3d/main.js');
+  const E = { p3lookName: xEl(), p3lookText: xEl(), p3look: xEl(), p3lookStamp: xEl(), p3: xEl(), p3lookOpts: xEl() }, place = xEl();
+  const S = { lookOpen: false, focus: null, t: 100 }, C = { clock: 1000, notes: [], talks: [] };
+  const V = new Function('S', 'C', 'targets', '$', 'placeLine', 'lookPlaceEl', 'noteLook', 'relookText', 'lookTags3', 'saveRelook3', 'potSeam', 'paperScroll', 'paperBack', 'talkOpen', 'talkLeave', 'typo', 'pageHeld', 'paperKept', 'performance', 'UND',
+    'let lookShown = null, lookLines = [], lookLine = 0, lookTalk = null, lookOwn = null, lookAway = null, pageAt = -1e9, shutAt = -1e9, evAt = 0, talk = null, papers = []; const lookKept = new Map(), papersHeld = () => S.lookOpen;\n'
+    + ['putPage', 'paperLeft', 'keepLook', 'openLook', 'refreshLook', 'openText', 'advanceLook', 'backLook', 'closeLook'].map(n => fnSrc(mn, n)).join('')
+    + '\nreturn { openLook, openText, advanceLook, backLook, closeLook, refreshLook, get shown() { return lookShown; }, get lines() { return lookLines; }, get line() { return lookLine; }, get talk() { return lookTalk; }, get own() { return lookOwn; }, get kept() { return lookKept; }, get away() { return lookAway; }, set away(v) { lookAway = v; }, set ev(v) { evAt = v; }, get shut() { return shutAt; }, set talking(v) { talk = v; } };')(
+    S, C, targets, id => E[id], () => '', () => place, id => C.notes.push(id), relook, () => new Set(), () => {}, seam, scroll || UX.paperScroll, UX.paperBack, l => C.talks.push(l), () => {}, UX.typo, UX.pageHeld, UX.paperKept, { now: () => C.clock }, null);
+  const press = fn => { C.clock += 1000; V.ev = C.clock; return fn(); };              // нажатие через секунду после прошлого листа: не дребезг
+  return { V, S, C, E, text: () => E.p3lookText.textContent, adv: () => press(V.advanceLook), look: T => { S.focus = T; return press(V.openLook); } };
+}
+
+test('В3 а · бумага помнит лист: закрылась недочитанной — E у той же вещи в течение минуты открывает с того же листа; счёт осмотра — на открытии, один', () => {
+  const fire = { id: 'campfire', name: 'Жертвенный костёр', look: 'К1\n\nК2\n\nК3\n\nК4', X: 0, Z: 0 }, W = { id: 'jester_home', name: '', look: 'Ш1\n\nШ2\n\nШ3', talk: { id: 'jester_home' }, X: 5, Z: 5 };
+  const stove = { id: 'h_stove', room: true, name: 'Печь', look: 'П1\n\nП2', X: 0, Z: 0 }, sign = { id: 'st_14', name: 'Табличка', look: 'Л1\n\nЛ2\n\nЛ3', back: { name: 'Оборот', look: 'О1\n\nО2\n\nО3' }, X: 0, Z: 0 };
+  eq([UX.PAPER.KEEP, UX.paperKept(0), UX.paperKept(60), UX.paperKept(60.01), UX.paperKept(-1)], [60, true, true, false, false], 'память листа — минута:');
+  { // ушёл взгляд (или Esc) на третьем листе — E открывает с третьего; осмотр тот же: второго счёта нет
+    const P = xPaper([fire]); P.look(fire); P.adv(); P.adv();
+    eq([P.V.line, P.text(), P.C.notes], [2, 'К3', ['campfire']], 'третий лист костра:');
+    P.V.closeLook(); ok(!P.S.lookOpen && P.V.kept.get(fire) && P.V.kept.get(fire).line === 2, 'недочитанная бумага не запомнила лист');
+    P.S.t += 59; P.look(fire);
+    eq([P.S.lookOpen, P.V.line, P.text(), P.C.notes, P.E.p3look.classList.contains('more')], [true, 2, 'К3', ['campfire'], true], 'E через 59 с — с того же листа, без нового счёта:');
+    ok(P.V.shown.front === true && P.V.shown.id === 'campfire' && P.V.own.key === fire && !P.V.kept.has(fire), 'возвращённая бумага — уже не лицо своей вещи (записка и правка её потеряют)');
+    // дочитал — память снята: следующий E — новый осмотр, со счётом
+    P.adv(); P.adv(); ok(!P.S.lookOpen && !P.V.kept.has(fire), 'дочитанная бумага запомнена недочитанной');
+    P.look(fire); eq([P.V.line, P.text(), P.C.notes], [0, 'К1', ['campfire', 'campfire']], 'после дочитанной — новый осмотр:');
+  }
+  { // слова вещи сменились, пока бумага была закрыта (дело: журнал подписан, капсула взята; сутки в доме; правка канцелярии) —
+    // это уже другая бумага: прежний лист к ней не подходит, осмотр — новый, с первого листа
+    let words = 'А1\n\nА2\n\nА3'; const cut = { id: 'u4_cut', name: 'Срез', get look() { return words; }, X: 0, Z: 0 };
+    const P = xPaper([cut]); P.look(cut); P.adv(); eq(P.text(), 'А2', 'второй лист среза:'); P.V.closeLook();
+    ok(P.V.kept.has(cut) && P.V.kept.get(cut).base === words, 'недочитанная бумага не запомнила слова вещи');
+    P.look(cut); eq([P.V.line, P.text(), P.C.notes.length], [1, 'А2', 1], 'слова те же — с того же листа:'); P.V.closeLook();
+    words = 'Б1\n\nБ2\n\nБ3\n\nБ4'; P.look(cut);
+    eq([P.V.line, P.text(), P.C.notes.length, P.V.own.base], [0, 'Б1', 2, words], 'слова сменились — новый осмотр, с первого листа:');
+  }
+  { // минута прошла — уже новый осмотр, с первого листа
+    const P = xPaper([fire]); P.look(fire); P.adv(); P.V.closeLook(); P.S.t += 60.5; P.look(fire);
+    eq([P.V.line, P.text(), P.C.notes], [0, 'К1', ['campfire', 'campfire']], 'через 60,5 с:');
+  }
+  { // счёт осмотра — на открытии (как было): недочитанная бумага уже сосчитана, а повторный осмотр выбирает слова в тот же миг
+    const P = xPaper([fire], { relook: () => (P.C.notes.length >= 2 ? 'Подробность.\n\nЕщё.' : null) });
+    P.look(fire); eq(P.C.notes, ['campfire'], 'открыл — сосчитано:'); P.V.closeLook(); P.S.t += 70;
+    P.look(fire); eq([P.text(), P.V.shown.front], ['Подробность.', false], 'второй осмотр — подробность (не лицо вещи):'); P.V.closeLook();
+    P.S.t += 10; P.look(fire); eq([P.text(), P.C.notes.length, P.V.shown.front], ['Подробность.', 2, false], 'недочитанная подробность — та же, без третьего счёта:');
+  }
+  { // другая вещь между делом память не стирает; у каждой вещи — свой лист
+    const P = xPaper([fire, stove]); P.look(fire); P.adv(); P.V.closeLook(); P.look(stove); P.adv(); P.adv(); ok(!P.S.lookOpen, 'печь не дочитана');
+    P.S.t += 5; P.look(fire); eq([P.V.line, P.text()], [1, 'К2'], 'костёр после печи:');
+    P.V.closeLook(); P.look(stove); P.V.closeLook(); P.look(fire); eq(P.V.line, 1, 'две недочитанные — костёр:'); P.V.closeLook(); P.look(stove); eq([P.V.line, P.text()], [0, 'П1'], 'две недочитанные — печь (первый лист — он и не дочитан):');
+  }
+  { // осмотр фигуры: возвращённая бумага по-прежнему ведёт к разговору; шов показухи остаётся при ней
+    const P = xPaper([W], { seam: id => 'ШОВ.' }); P.look(W); eq(P.V.lines.length, 4, 'осмотр со швом:'); P.adv(); P.V.closeLook();
+    P.look(W); eq([P.V.line, P.V.talk && P.V.talk.id, P.V.shown.seam], [1, 'jester_home', 'ШОВ.'], 'вернулся к осмотру W:');
+    P.adv(); P.adv(); P.adv(); eq([P.S.lookOpen, P.C.talks.map(l => l.id)], [false, ['jester_home']], 'дочитал — разговор:');
+  }
+  { // лицо и оборот — разные бумаги, у каждой свой лист: недочитанное лицо с тыла не всплывает и за оборотом не теряется
+    const P = xPaper([sign]); P.look(sign); P.adv(); eq(P.text(), 'Л2', 'лицо таблички, второй лист:'); P.V.closeLook(); ok(P.V.kept.has(sign), 'недочитанное лицо не запомнено — проверка ни о чём');
+    sign.atBack = true; P.look(sign);
+    eq([P.text(), P.V.shown.name, P.C.notes.length, P.V.own.key === sign.back], ['О1', 'Оборот', 1, true], 'с тыла — оборот с начала (и без счёта):');
+    P.adv(); P.V.closeLook(); P.look(sign); eq([P.V.line, P.text()], [1, 'О2'], 'недочитанный оборот — с того же листа:'); P.V.closeLook();
+    sign.atBack = false; P.look(sign); eq([P.V.line, P.text(), P.C.notes.length], [1, 'Л2', 1], 'вернулся к лицу — его лист цел:'); P.V.closeLook();
+    sign.atBack = true; P.look(sign); eq(P.text(), 'О2', 'и оборот свой лист помнит:'); sign.atBack = false;
+  }
+  { // осмотр сменила сцена дела (F при открытой бумаге) — он тоже помнит лист
+    const P = xPaper([fire]); P.look(fire); P.adv(); P.V.openText({ name: 'Сцена', look: 'С1' });
+    ok(P.V.own === null && P.V.kept.get(fire) && P.V.kept.get(fire).line === 1, 'осмотр под сценой не запомнен'); P.V.closeLook(); ok(P.V.kept.has(fire), 'закрытая сцена стёрла память осмотра');
+    P.look(fire); eq([P.V.line, P.text()], [1, 'К2'], 'после сцены — осмотр с того же листа:');
+  }
+  { // длинный лист, который ещё прокручивают, — тоже «недочитан»: возвращается и прокрутка
+    const P = xPaper([stove]); P.E.p3look.scrollHeight = 700; P.E.p3look.clientHeight = 300; P.look(stove); P.adv(); eq(P.E.p3look.scrollTop, 276, 'первое E прокручивает:');
+    P.V.closeLook(); P.E.p3look.scrollTop = 0; P.look(stove); eq([P.V.line, P.E.p3look.scrollTop], [0, 276], 'недокрученный лист:');
+  }
+  { // память — не навсегда: старше минуты записи уходят, когда запоминается новая
+    const P = xPaper([fire, stove]); P.look(fire); P.adv(); P.V.closeLook(); P.S.t += 61; P.look(stove); P.V.closeLook(); eq([...P.V.kept.keys()].map(t => t.id), ['h_stove'], 'в памяти листов:');
+  }
+  // в листе: память — по самой вещи (после досборки мира вещи новые — память не переносится); закрытие любым путём
+  const mn = read('../proto3d/main.js');
+  ok(/function closeLook\(keep = false\) \{\n  if \(talk\) \{ talkLeave\(\); return; \}[^\n]*\n  keepLook\(\);/.test(mn) && /function openText\(o, front = false\) \{\n  keepLook\(\);/.test(mn), 'бумага запоминается не при всяком закрытии');
+});
+
+test('В3 б · взгляд ушёл — бумага ждёт: закрывается, когда вещи нет в конусе 0,6 с подряд; вернул взгляд — счёт сначала; в беседе не закрывается', () => {
+  eq([UX.PAPER.AWAY, UX.paperAway(0), UX.paperAway(0.59), UX.paperAway(0.6), UX.paperAway(2)], [0.6, false, false, true, true], 'срок без вещи:');
+  const mn = read('../proto3d/main.js');
+  const mk = () => {
+    const T = { id: 'campfire', name: 'Костёр', look: 'К', X: 0, Z: 50, r: 30 }, B = { id: 'pithos', name: 'Пифос', look: 'П', X: 0, Z: 50, r: 30 };
+    const S = { x: 0, y: 0, camY: 21, yaw: 0, pitch: 0, focus: null, lookOpen: false, t: 10 }, st = { seen: new Set([T]), talk: null, closed: 0 }, E = {};
+    const f = new Function('S', 'st', 'targets', '$', 'CX', 'CY', 'ZS', 'FOV_Y', 'R', 'HST', 'focusCone', 'focusScore', 'useLab', 'paperAway', 'closeLook',
+      'let lookAway = null;\n' + fnSrc(mn, 'focus').replace(/\btalk\b/g, 'st.talk') + '\nreturn { focus, get away() { return lookAway; }, set away(v) { lookAway = v; } };')(
+      S, st, [T, B], id => E[id] || (E[id] = xEl()), 0, 0, 1, 1, { w: 16, h: 9 }, { inside: false }, () => 0.45, t => (st.seen.has(t) ? (t === T ? 0.1 : 0.2) : null), () => '', UX.paperAway, () => { st.closed++; S.lookOpen = false; f.away = null; });
+    return { f, S, st, T, B };
+  };
+  { const { f, S, st, T } = mk(); f.focus(); ok(S.focus === T, 'вещь не в фокусе'); S.lookOpen = true;
+    st.seen.clear(); f.focus(); eq([S.focus, st.closed, f.away], [null, 0, 10], 'взгляд ушёл — бумага не закрылась сразу:');
+    S.t = 10.3; f.focus(); S.t = 10.59; f.focus(); eq(st.closed, 0, 'бумага закрылась раньше 0,6 с:');
+    S.t = 10.61; f.focus(); eq([st.closed, S.lookOpen], [1, false], '0,61 с без вещи:'); S.t = 12; f.focus(); eq(st.closed, 1, 'закрытую бумагу закрывают снова:'); }
+  { const { f, S, st, T } = mk(); f.focus(); S.lookOpen = true; st.seen.clear(); f.focus(); S.t = 10.4; f.focus();
+    st.seen.add(T); f.focus(); eq([S.focus === T, f.away, st.closed], [true, null, 0], 'вернул взгляд через 0,4 с:');
+    st.seen.clear(); S.t = 10.5; f.focus(); S.t = 11.05; f.focus(); eq(st.closed, 0, 'после возврата счёт не начался сначала:'); S.t = 11.11; f.focus(); eq(st.closed, 1, 'снова 0,6 с без вещи:'); }
+  { const { f, S, st, T, B } = mk(); f.focus(); S.lookOpen = true; st.seen.clear(); st.seen.add(B); f.focus(); S.t = 20; f.focus();
+    eq([S.focus === B, st.closed], [true, 0], 'взгляд перешёл к соседке — бумага своей вещи открыта (как было):'); }
+  { const { f, S, st } = mk(); f.focus(); S.lookOpen = true; st.talk = {}; st.seen.clear(); f.focus(); S.t = 30; f.focus(); eq([st.closed, f.away], [0, null], 'в беседе отвёл глаза — бумага закрылась:'); }
+  { const { f, S, st } = mk(); st.seen.clear(); f.focus(); S.lookOpen = true; S.t = 30; f.focus(); eq(st.closed, 0, 'бумажка, вставшая без вещи в фокусе (слово места, поезд), закрылась сама:'); }
+  // новая бумага и закрытая бумага срок сбрасывают: бумажка из очереди, вставшая вместо прочитанной, не гаснет по чужому счёту
+  { const P = xPaper([]); P.V.away = 5; P.V.openText({ name: '', look: 'Б1' }); eq(P.V.away, null, 'новая бумага унаследовала срок:'); P.V.away = 7; P.V.closeLook(); eq(P.V.away, null, 'закрытая бумага оставила срок:'); }
+  ok(!/if \(!best && S\.lookOpen && !talk\) closeLook\(\);/.test(mn), 'взгляд по-прежнему закрывает бумагу сразу');
+});
+
+test('В3 в · лист не листается первые 0,25 с после появления: дребезг E, щелчка и кнопок протокола; срок — по времени нажатия, не обработки', () => {
+  eq([UX.PAPER.HOLD, UX.pageHeld(0), UX.pageHeld(249), UX.pageHeld(250), UX.pageHeld(-300)], [250, true, true, false, true], 'срок листа:');
+  const fire = { id: 'campfire', name: 'Костёр', look: 'К1\n\nК2\n\nК3\n\nК4', X: 0, Z: 0 };
+  { const P = xPaper([fire]); P.look(fire);                                   // лист 1 встал в 2000
+    P.V.ev = P.C.clock + 100; P.V.advanceLook(); eq(P.V.line, 0, 'E через 0,1 с перелистнуло:');
+    P.V.ev = P.C.clock + 249; P.V.advanceLook(); eq(P.V.line, 0, 'E через 0,249 с перелистнуло:');
+    P.V.ev = P.C.clock + 250; P.C.clock += 400; P.V.advanceLook(); eq([P.V.line, P.text()], [1, 'К2'], 'E через 0,25 с не листает:');
+    // обработка опоздала (кадр медленный): второе E нажато за 0,1 с до того, как лист встал, — тоже дребезг
+    P.V.ev = P.C.clock - 100; P.C.clock += 600; P.V.advanceLook(); eq(P.V.line, 1, 'E, нажатое до появления листа, перелистнуло:');
+    P.adv(); P.adv(); eq(P.V.line, 3, 'обычные нажатия не листают:'); }
+  { // прокрутка длинного листа — тоже «лист встал»: следом за ней дребезг не листает
+    const P = xPaper([fire]); P.E.p3look.scrollHeight = 700; P.E.p3look.clientHeight = 300; P.look(fire); P.adv(); eq([P.E.p3look.scrollTop, P.V.line], [276, 0], 'первое E — прокрутка:');
+    P.V.ev = P.C.clock + 90; P.V.advanceLook(); eq(P.E.p3look.scrollTop, 276, 'дребезг после прокрутки:'); P.adv(); eq(P.E.p3look.scrollTop, 400, 'следующее E:'); }
+  { // дочитавшее нажатие закрыло бумагу — его дребезг не открывает осмотр заново (второй осмотр показал бы другие слова)
+    const P = xPaper([fire]); P.look(fire); P.adv(); P.adv(); P.adv(); P.adv(); ok(!P.S.lookOpen && P.V.shut === P.C.clock, 'дочитанная бумага не пометила время закрытия'); }
+  const mn = read('../proto3d/main.js');
+  ok(/look\(\) \{ const was = S\.lookOpen; if \(was\) advanceLook\(\); else if \(!S\.wake && !pageHeld\(evAt - shutAt\)\) openLook\(\);/.test(mn), 'дребезг дочитавшего нажатия открывает осмотр заново');
+  // кнопки протокола свежую реплику тоже не листают: двойной щелчок по «Продолжить...» вторым попадал в «Уйти»
+  ok(/b\.addEventListener\('click', e => \{ e\.stopPropagation\(\); if \(!pageHeld\(evAt - pageAt\)\) talkNext\(\); \}\);/.test(mn) && /lv\.addEventListener\('click', e => \{ e\.stopPropagation\(\); if \(!pageHeld\(evAt - pageAt\)\) talkLeave\(true\); \}\);/.test(mn), 'кнопки протокола листают свежую реплику');
+  // время нажатия берётся раньше всех обработчиков, у события; метка от эпохи (старые Safari) приводится к часам листа
+  const cap = (/\n  for \(const t of \['keydown', 'pointerdown', 'pointerup', 'click'\]\) window\.addEventListener\(t, (e => \{[^\n]*\}), true\);\n/.exec(mn) || [])[1];
+  ok(cap && mn.indexOf(cap) < mn.indexOf("  window.addEventListener('keydown', e => {\n"), 'время нажатия не берётся раньше обработчиков');
+  const at = new Function('Date', 'performance', 'let evAt = 0; const h = ' + cap + '; return ts => { h({ timeStamp: ts }); return evAt; };')({ now: () => 1.7e12 + 5000 }, { now: () => 5000 });
+  eq([at(4321.5), at(1.7e12 + 4321.5)], [4321.5, 4321.5], 'время нажатия:');
+});
+
+test('В3 г · шаг назад: PageUp и колесо вверх на верху листа — прежний лист с начала; прокрученная бумага сперва идёт вверх; жест колесом — один шаг', () => {
+  eq([UX.paperBack(0, 300), UX.paperBack(2, 300), UX.paperBack(124, 300), UX.paperBack(400, 300), UX.paperBack(10, 300)], [null, null, 0, 124, 0], 'вверх по длинной бумаге:');
+  // колесо: жест — события с паузами не длиннее 200 мс; листает жест, начатый у верха, когда вверх набралось 30 точек
+  const W = () => { const st = UX.wheelState(); return (dy, top, ms) => UX.wheelBack(st, dy, top, ms); };
+  { const w = W(); eq([w(-100, 0, 1000), w(-100, 0, 1050), w(-100, 0, 1100)], [true, false, false], 'три щелчка колеса подряд — один шаг:'); eq([w(-100, 0, 1290), w(-100, 0, 1500)], [false, true], 'пауза 0,19 с — тот же жест; 0,21 с — новый:'); }
+  { const w = W(), got = []; for (let i = 0; i < 60; i++) got.push(w(-4, 0, 2000 + i * 16)); eq([got.indexOf(true), got.filter(Boolean).length], [7, 1], 'тачпад: 60 мелких событий с инерцией — шаг на 8-м (32 точки), один:'); }
+  { const w = W(); eq([w(-10, 0, 100), w(-10, 0, 120)], [false, false], 'лёгкое касание колеса (20 точек) листает:'); }
+  { const w = W(); eq([w(-100, 240, 100), w(-100, 140, 150), w(-100, 40, 200), w(-100, 0, 250), w(-100, 0, 300)], [false, false, false, false, false], 'докрутил бумагу до верха тем же жестом — перелистнуло:'); eq(w(-100, 0, 600), true, 'следующий жест у верха:'); }
+  { const w = W(); eq([w(100, 0, 100), w(-20, 0, 120), w(40, 0, 140), w(-20, 0, 160)], [false, false, false, false], 'колесо вниз или туда-сюда листает назад:'); }
+  eq([UX.wheelPx({ deltaY: -100, deltaMode: 0 }), UX.wheelPx({ deltaY: -3, deltaMode: 1 }), UX.wheelPx({ deltaY: -1, deltaMode: 2 }), UX.wheelPx({})], [-100, -48, -400, 0], 'сдвиг колеса в точках:');
+  // в листе: backLook дословно
+  const fire = { id: 'campfire', name: 'Костёр', look: 'К1\n\nК2\n\nК3', X: 0, Z: 0 };
+  { const P = xPaper([fire]); P.look(fire); eq(P.V.backLook(), false, 'с первого листа шагнули назад:'); P.adv(); P.adv(); ok(!P.E.p3look.classList.contains('more'), 'последний лист помечен «дальше»');
+    eq([P.V.backLook(), P.V.line, P.text(), P.E.p3look.classList.contains('more')], [true, 1, 'К2', true], 'шаг назад с третьего листа:');
+    P.V.ev = P.C.clock + 100; P.V.advanceLook(); eq(P.V.line, 1, 'лист, вставший шагом назад, листается дребезгом:'); P.adv(); eq(P.text(), 'К3', 'вперёд после шага назад:');
+    P.E.p3look.scrollTop = 400; P.E.p3look.clientHeight = 300; eq([P.V.backLook(), P.E.p3look.scrollTop, P.V.line], [true, 124, 2], 'прокрученная бумага — сперва вверх:'); P.V.backLook(); eq([P.E.p3look.scrollTop, P.V.line], [0, 2], 'до верха:'); P.V.backLook(); eq(P.V.line, 1, 'у верха — лист назад:');
+    P.V.talking = {}; eq([P.V.backLook(), P.V.line], [false, 1], 'в беседе шаг назад:'); P.V.talking = null; P.V.closeLook(); eq(P.V.backLook(), false, 'закрытая бумага шагает назад:'); }
+  { const P = xPaper([fire]); P.look(fire); P.adv(); P.E.p3look.classList.add('stamped'); P.E.p3look.scrollTop = 50; eq([P.V.backLook(), P.V.line], [true, 0], 'бумага с печатью не прокручивается — сразу лист назад:'); }
+  // проводка: PageUp (зажатый — не листает), колесо над кадром и над самой бумагой
+  { const K = xKeys(); K.st.S.lookOpen = true; const e = K.key('PageUp'); K.key('PageUp', { repeat: true }); eq([K.log, e.pd], [['back'], 1], 'PageUp:'); }
+  const mn = read('../proto3d/main.js'), wh = xCut(mn, '  const wheelSt = wheelState();', "  $('p3look').addEventListener('wheel', onWheel, { passive: true });\n");
+  const run = (look, talk) => { let top = 0; const H = {}, back = [], paper = { get scrollTop() { return top; }, set scrollTop(v) { top = Math.max(0, v); }, addEventListener: (t, f) => { H.paper = f; } }, canvas = { addEventListener: (t, f) => { H.canvas = f; } };
+    new Function('canvas', '$', 'S', 'wheelState', 'wheelBack', 'wheelPx', 'backLook', wh)(canvas, () => paper, { lookOpen: look }, UX.wheelState, UX.wheelBack, UX.wheelPx, () => { back.push(paper.scrollTop); return !talk; }); return { H, back, paper, canvas }; };
+  { const { H, back, paper, canvas } = run(true); ok(H.canvas && H.paper === H.canvas, 'колесо не слушают и над кадром, и над бумагой');
+    paper.scrollTop = 200; H.canvas({ deltaY: -100, timeStamp: 100, currentTarget: canvas }); eq([paper.scrollTop, back.length], [100, 0], 'колесо над кадром крутит бумагу (У10):');
+    H.canvas({ deltaY: -100, timeStamp: 900, currentTarget: canvas }); paper.scrollTop = 0; H.canvas({ deltaY: -100, timeStamp: 1600, currentTarget: canvas }); eq(back.length, 1, 'колесо вверх над кадром у верха листа:');
+    paper.scrollTop = 150; H.paper({ deltaY: -100, timeStamp: 2400, currentTarget: paper }); eq([back.length, paper.scrollTop], [1, 150], 'колесо над самой бумагой: её крутит браузер — лист прокрутку не трогает (иначе вдвое):');
+    paper.scrollTop = 0; H.paper({ deltaY: -100, timeStamp: 3200, currentTarget: paper }); eq(back.length, 2, 'колесо вверх над самой бумагой у верха листа:'); }
+  { const { H, back, canvas } = run(false); H.canvas({ deltaY: -100, timeStamp: 100, currentTarget: canvas }); eq(back.length, 0, 'без бумаги колесо листает:'); }
+});
+
+test('В3 д · листает только левая кнопка; меню браузера над кадром отменено; щелчок, которым кончилось выделение текста, не листает', () => {
+  const mn = read('../proto3d/main.js');
+  const pd = xCut(mn, "  canvas.addEventListener('pointerdown', e => {", "  canvas.addEventListener('contextmenu', e => e.preventDefault());");
+  const H = {}, tap = { id: -1 }, S = { lookOpen: true }, cv = { addEventListener: (t, f) => { H[t] = f; }, getBoundingClientRect: () => ({ left: 0, width: 1280 }), setPointerCapture() {} };
+  let asks = 0;
+  new Function('canvas', 'S', 'tap', 'stick', 'lookTouch', 'showStick', 'wakeSkip', 'askLock', 'let mouseDown = false, cart = null, talk = null;\n' + pd)(cv, S, tap, { on: false }, { id: -1 }, () => {}, () => {}, () => asks++);
+  const down = o => { tap.id = -1; H.pointerdown({ pointerId: 7, pointerType: 'mouse', clientX: 700, clientY: 250, timeStamp: 10, ...o }); return tap.id; };
+  eq([down({ button: 0 }), down({ button: 2 }), down({ button: 1 }), down({ button: 3 })], [7, -1, -1, -1], 'какая кнопка мыши листает бумагу (левая — 7, прочие — нет):');
+  eq([down({ pointerType: 'touch', button: 0, clientX: 900 }), down({ pointerType: 'pen', button: 0 }), down({})], [7, 7, 7], 'палец, перо и событие без кнопки:');
+  S.lookOpen = false; eq(down({ button: 0 }), -1, 'без бумаги щелчок запомнен как листающий:'); S.lookOpen = true;
+  let pdN = 0; H.contextmenu({ preventDefault: () => pdN++ }); eq(pdN, 1, 'меню браузера над кадром не отменено:');
+  ok(!/p3look'\)\.addEventListener\('contextmenu'/.test(mn), 'меню отменено и над бумагой — текст не скопировать');
+  // выделение: щелчок листает, только когда на бумаге ничего не выделено (или выделена одна буква — дрогнула рука)
+  const tp = (/\nconst textPicked = (\(\) => \{[^\n]*\});\n/.exec(mn) || [])[1]; ok(tp, 'в листе нет проверки выделения');
+  const paper = { contains: n => n === 'inside' };
+  const picked = sel => new Function('window', '$', 'return (' + tp + ')();')({ getSelection: () => sel }, () => paper);
+  eq([picked({ isCollapsed: false, toString: () => 'Лицо белое, губы', anchorNode: 'inside' }), picked({ isCollapsed: true, toString: () => '', anchorNode: 'inside' }), picked({ isCollapsed: false, toString: () => 'Л', anchorNode: 'inside' }),
+    picked({ isCollapsed: false, toString: () => 'чужой текст', anchorNode: 'outside' }), picked(null), new Function('window', '$', 'return (' + tp + ')();')({}, () => paper)], [true, false, false, false, false, false], 'выделено ли на бумаге:');
+  ok(/\$\('p3look'\)\.addEventListener\('click', \(\) => \{ if \(!talk && !textPicked\(\)\) advanceLook\(\); \}\);/.test(mn), 'щелчок по бумаге листает и при выделении');
+});
+
+test('В3 е · пробел при открытой бумаге — как E; без бумаги пробел миру не дело; зажатый — не листает', () => {
+  { const K = xKeys(); K.st.S.lookOpen = true; const e = K.key('Space'); eq([K.log, e.pd], [['look'], 1], 'пробел при открытой бумаге:'); const r = K.key('Space', { repeat: true }); eq([K.log.length, r.pd], [1, 1], 'зажатый пробел листает (или страница под ним крутится):'); }
+  { const K = xKeys(); const e = K.key('Space'); eq([K.log, e.pd], [[], 1], 'пробел без бумаги:'); }
+  { const K = xKeys(); K.st.S.lookOpen = true; K.key('Space', { target: { tagName: 'BUTTON' } }); eq(K.log, [], 'пробел на кнопке ушёл миру (нажал бы и кнопку, и лист):'); }
+  { const K = xKeys(); K.key('KeyE'); K.key('Enter'); eq(K.log, ['look', 'look'], 'E и Enter:'); }
+});
+
+test('В4 · спуск: первое дело — сцена, второе — вниз; второе F в первые 0,7 с при открытой сцене не действует; сцену закрыли — вниз сразу', () => {
+  eq([UX.DESCENT.WAIT, UX.downNow(true, 140), UX.downNow(true, 699), UX.downNow(true, 700), UX.downNow(false, 0), UX.downNow(false, 140), UX.downNow(true, -50)], [700, false, false, true, true, true, false], 'когда второе дело ведёт вниз:');
+  const mn = read('../proto3d/main.js'), use = xCut(mn, '  use() {\n', '\n  },\n').replace('  use() {', 'function use() {').replace(/\n  \},\n$/, '\n}\n');
+  const mk = () => {
+    const S = { lookOpen: false, focus: null }, C = { clock: 1000, down: [], papers: [], tape: 0, uses: [] }, shown = { v: null }, seen = new Set();
+    const f = new Function('S', 'C', 'shown', 'seenScenes', 'downNow', 'performance', 'noteUse', 'saveRelook3', 'USND', 'goUnder', 'HST',
+      'let talk = null, lookShown = null, downAt = -1e9, evAt = 0;\nconst openText = o => { C.papers.push(o.name); lookShown = { name: o.name }; S.lookOpen = true; }, closeLook = () => { S.lookOpen = false; lookShown = null; };\n'
+      + use + '\nreturn { use, closeLook, set ev(v) { evAt = v; }, get shown() { return lookShown; }, set shown(v) { lookShown = v; } };')(
+      S, C, shown, seen, UX.downNow, { now: () => C.clock }, id => C.uses.push(id), () => {}, { tape: () => C.tape++ }, (u, from) => C.down.push([u, from]), {});
+    const F = at => { C.clock = at; f.ev = at; f.use(); };
+    return { S, C, f, F, seen };
+  };
+  const metro = { id: 'metro_sealed', use: 'down', under: 'u5', from: undefined, scene: { title: 'ПОД ЛЕНТУ', text: 'Л1\n\nЛ2' } };
+  { const { S, C, F } = mk(); S.focus = metro; F(1000); eq([C.papers, C.down, S.lookOpen, C.tape], [['ПОД ЛЕНТУ'], [], true, 1], 'первое F — сцена:');
+    F(1140); eq([C.down, C.papers.length], [[], 1], 'второе F через 0,14 с унесло вниз (или сцена встала заново):'); F(1699); eq(C.down, [], 'F через 0,699 с:');
+    F(1700); eq(C.down, [['u5', undefined]], 'F через 0,7 с — вниз:'); }
+  { const { S, C, f, F } = mk(); S.focus = metro; F(1000); f.closeLook(); F(1100); eq(C.down, [['u5', undefined]], 'сцену закрыли (Esc или дочитали) — второе F ведёт вниз сразу:'); }
+  { // другая бумага поверх (осмотр той же вещи) — это уже не сцена: вниз
+    const { S, C, f, F } = mk(); S.focus = metro; F(1000); f.shown = { name: 'осмотр' }; F(1100); eq(C.down.length, 1, 'при открытом осмотре (не сцене) F не ведёт вниз:'); }
+  { // обработка первого F опоздала на полсекунды — срок считается от появления сцены, а второе F меряется временем нажатия
+    const { S, C, f } = mk(); S.focus = metro; C.clock = 1500; f.ev = 1000; f.use(); C.clock = 2300; f.ev = 1140; f.use(); eq(C.down, [], 'дребезг (нажат через 0,14 с), обработанный через 0,8 с, унёс вниз:');
+    C.clock = 2400; f.ev = 2199; f.use(); eq(C.down, [], 'F, нажатое за миг до срока:'); C.clock = 2500; f.ev = 2200; f.use(); eq(C.down.length, 1, 'F, нажатое через 0,7 с после появления сцены:'); }
+  { // запертая задняя дверь вагона — сцена «заперто» каждый раз, вниз не ведёт; порядок не задет
+    const car = { id: 'carriage_89', use: 'down', under: 'u4', from: 'east', locked: () => true, scene: { title: 'ДВЕРЬ', text: 'Д' }, sceneLocked: { title: 'ЗАПЕРТО', text: 'З' } };
+    const { S, C, F } = mk(); S.focus = car; F(1000); F(3000); F(5000); eq([C.papers, C.down], [['ЗАПЕРТО', 'ЗАПЕРТО', 'ЗАПЕРТО'], []], 'запертый спуск:'); }
+  { const { S, C, F, seen } = mk(); S.focus = metro; F(1000); ok(seen.has('metro_sealed') && C.uses.join() === 'metro_sealed', 'сцена не помечена виденной за заход или дело не записано'); }
+});
+
+test('И1 · шёпот: кайма тушью НОЧЬ, как у инея; место — от края кадра (не режется на 390, 360 и 320 px); перенос вместо nowrap; слова те же', () => {
+  const pg = read('../proto3d/page.html'), mn = read('../proto3d/main.js');
+  const rule = sel => { const m = pg.match(new RegExp('\\n' + sel.replace(/[.#]/g, '\\$&') + ' \\{([^}]*)\\}')); ok(m, 'нет правила ' + sel); return m[1]; };
+  const base = rule('#p3whisper'), near0 = rule('#p3whisper.near'), wall = rule('#p3whisper.wall'), frost = rule('#p3whisper.frost');
+  // кайма: по два слоя туши НОЧЬ в 1 и 2 px — тем же приёмом, что у инея; буква остаётся призрачной (0,58 у стены)
+  const ink = s => (s.match(/text-shadow: ([^;]*);/) || [])[1] || '', layers = (s, px) => (ink(s).match(new RegExp('0 0 ' + px + 'px #0D0B0A', 'g')) || []).length;
+  ok(layers(base, 1) >= 2 && layers(base, 2) >= 2 && layers(wall, 1) >= 2 && layers(wall, 2) >= 2, 'у шёпота нет каймы тушью: ' + ink(base) + ' | ' + ink(wall));
+  ok(layers(frost, 1) >= 2 && layers(frost, 2) >= 2 && [base, wall].every(r => layers(r, 1) === layers(frost, 1) && layers(r, 2) === layers(frost, 2)), 'кайма шёпота — не как у инея');
+  // призрачность — краской буквы (кость 0,86 у уха, 0,58 у стены), а не всей строки: кайма под буквой — в полную силу, край держит
+  const alpha = r => +((r.match(/[; ]color: rgba\(217, 207, 184, (0\.\d+)\);/) || [])[1] || NaN), twin = r => +((ink(r).match(/^1\.6px -1\.2px 0 rgba\(217, 207, 184, (0\.\d+)\)/) || [])[1] || NaN);
+  eq([alpha(base), alpha(wall)], [0.86, 0.58], 'призрачность буквы (у уха, у стены):');
+  ok(!/opacity: 0\.\d/.test(base + near + wall) && /color: var\(--bone\); opacity: 0\.95;/.test(frost), 'призрачность — всей строкой: кайма гаснет вместе с буквой (или строка инея потускнела)');
+  ok(/font-size: 14px;/.test(wall) && /font: italic 400 19px\/1\.3 'Cormorant Garamond', Georgia, serif;/.test(base), 'перо шёпота сменилось (кегль, курсив)');
+  // двойник — той же доли от буквы, что был (0,32), у обоих шёпотов
+  for (const [nm, r] of [['у уха', base], ['у стены', wall]]) near(twin(r) / alpha(r), 0.32, 0.012, 'двойник ' + nm + ' — доля от буквы:');
+  const cols = [...(base + near0 + wall).matchAll(/rgba\((\d+), (\d+), (\d+),/g)].map(m => m.slice(1, 4).join());
+  ok(cols.length >= 6 && cols.every(c => c === '217,207,184' || c === '13,11,10') && !/#[0-9a-fA-F]{3,6}\b/.test((base + near0 + wall).replace(/#0D0B0A/g, '')) && !/border-radius/.test(base + near0 + wall), 'в шёпоте чужая краска или скругление: ' + cols);
+  // перенос: у шёпота нет nowrap (он остался только строке инея), ширина — не шире 70 % кадра
+  ok(!/white-space/.test(base + near0 + wall) && /white-space: nowrap;/.test(frost), 'шёпот не переносится (nowrap)');
+  ok(/max-width: min\(70%, 520px\);/.test(wall) && /width: min\(70%, 520px\); text-align: center;/.test(near0) && /text-wrap: balance;/.test(wall) && /text-wrap: balance;/.test(near0), 'шёпоту не задана ширина переноса');
+  ok(/\n#p3whisper\.wall\.right \{ text-align: right; \}/.test(pg) && !/transform/.test(wall) && /transform: translate\(-50%, -50%\);/.test(near0), 'у стены строка сдвинута на полширины или у уха не посередине');
+  // двойник — тенью той же строки (идёт за переносом), а не второй строкой поверх; недописанный хвост занимает место невидимо
+  ok(/text-shadow: 1\.6px -1\.2px 0 rgba\(217, 207, 184, 0\.\d+\),/.test(base) && /text-shadow: 1\.6px -1\.2px 0 rgba\(217, 207, 184, 0\.\d+\),/.test(wall) && !/#p3whisper::after/.test(pg) && !/attr\(data-t\)/.test(pg), 'двойник шёпота — отдельной строкой: перенос у него свой');
+  ok(/\n#p3whisper \.p3rest \{ visibility: hidden; \}/.test(pg), 'недописанный хвост виден или не занимает места');
+  ok(/@keyframes p3ghostW \{ 0%, 100% \{ transform: translate\(0, 0\); \} 50% \{ transform: translate\(0\.7px, -0\.5px\); \} \}/.test(pg) && /animation: p3ghostW 2\.6s ease-in-out infinite;/.test(wall) && /@media \(prefers-reduced-motion: reduce\) \{ #p3whisper\.near, #p3whisper\.wall \{ animation: none; \} \}/.test(pg), 'дрожь шёпота у стены сдвигает строку на полширины или идёт при «меньше движения»');
+  // место — дословно из main.js whisper(): жребий подставной
+  const run = (rolls, text, near) => {
+    const el = { style: {}, className: '', hidden: true, kids: [], set textContent(v) { this.kids = []; this._t = v; }, get textContent() { return this.kids.map(k => k.textContent).join(''); }, append(...k) { this.kids.push(...k); } };
+    let i = 0; const timers = [];
+    new Function('$', 'UND', 'Math', 'document', 'setTimeout', 'clearTimeout', 'let whisperTimer = 0;\n' + fnSrc(mn, 'whisper') + '\nreturn whisper;')(
+      () => el, null, { random: () => rolls[i++ % rolls.length] }, { createElement: () => ({ textContent: '', className: '' }) }, (f, ms) => { timers.push([f, ms]); return timers.length; }, () => {})(text, near);
+    return { el, tick: () => { const t = timers.shift(); if (t) t[0](); return t && t[1]; }, timers };
+  };
+  const TEXT = '...каждый ряд кончается в своём веке...';
+  { const { el } = run([0.2, 0, 0.5], TEXT, false); eq([el.className, el.style.left, el.style.right, el.style.top, el.hidden], ['wall', '6.0%', 'auto', '30%', false], 'у стены слева, жребий 0:'); }
+  { const { el } = run([0.2, 0.999, 0], TEXT, false); eq([el.className, el.style.left, el.style.right], ['wall', '20.0%', 'auto'], 'у стены слева, жребий 1:'); }
+  { const { el } = run([0.7, 0.5, 1], TEXT, false); eq([el.className, el.style.left, el.style.right, el.style.top], ['wall right', 'auto', '13.0%', '42%'], 'у стены справа:'); }
+  { const { el } = run([0.7, 0.5, 0.5], TEXT, true); eq([el.className, el.style.left, el.style.right, el.style.top], ['near', '50%', 'auto', '64%'], 'у уха:'); }
+  // от своего края — 6–20 %, ширина — до 70 %: дальний край строки не дальше 90 % кадра на любом экране (390, 360, 320 px)
+  for (const w of [390, 360, 320, 1280]) for (const r of [0, 0.5, 0.999]) { const off = (6 + r * 14) / 100 * w, box = Math.min(0.7 * w, 520); ok(off >= 0.06 * w - 1e-9 && off + box <= w - 0.06 * w, `шёпот у стены на ${w} px выходит за край: ${off.toFixed(0)} + ${box.toFixed(0)}`); }
+  // перо: строка стоит вся с первой буквы (хвост невидим), слова те же
+  { const { el, tick } = run([0.2, 0.3, 0.5], TEXT, false); eq([el.kids.length, el.kids[0].textContent, el.kids[1].textContent, el.kids[1].className], [2, TEXT[0], TEXT.slice(1), 'p3rest'], 'первая буква:');
+    let n = 1; while (el.kids[1].textContent && n < 200) { eq(tick(), 70, 'перо пишет не по 70 мс:'); n++; ok(el.textContent === TEXT && el.kids[0].textContent === TEXT.slice(0, n), 'строка шёпота на ходу — не та: ' + el.textContent); }
+    eq([n, el.kids[0].textContent, el.kids[1].textContent], [TEXT.length, TEXT, ''], 'строка дописана:'); }
+  // строка инея после шёпота справа — снова посередине (правый отступ снят)
+  ok(/el\.className = 'frost'; el\.style\.left = '50%'; el\.style\.right = 'auto'; el\.style\.top = '34%';/.test(mn), 'иней после шёпота у правой стены стоит со сдвигом');
+  // слова шёпотов — прежние: лист их только ставит
+  ok(/whisper\(upperAnswer\(T\), true\)/.test(mn) && /whisper\(U6_TEXT\.whisper, true\)/.test(mn) && !/dataset\.t/.test(mn), 'шёпот берёт не слова места');
+});
+
+test('И3 · строка у вещи: одна деталь «действие» — плашка 31 px с фишкой клавиши внутри (E осмотреть · F дело · Q стук); имя — той же высоты; графы имени нет; на телефоне — как было', () => {
+  const pg = read('../proto3d/page.html'), mn = read('../proto3d/main.js');
+  // разметка: имя и три плашки; отдельных фишек нет; слова — те, что и были на кнопках (на телефоне они же)
+  ok(pg.includes('<div id="p3at"><div id="p3name" class="lab" hidden></div><div id="p3acts"><button id="p3bLook" type="button" hidden>осмотреть</button><button id="p3bUse" type="button" hidden>⌂ выйти</button><button id="p3bKnock" type="button" hidden>стук</button></div></div>'), 'ряд у вещи — не имя и три плашки');
+  const hov = (pg.match(/@media \(hover: hover\) \{\n([\s\S]*?)\n\}/) || [])[1] || '';
+  ok(hov.length > 300 && (pg.match(/@media \(hover: hover\)/g) || []).length === 1, 'правила строки при мыши не одним блоком');
+  // фишка — в плашке, только при мыши: E у осмотра, F у дела, Q у стука; букв клавиш — три, слов в правилах нет
+  eq((hov.match(/content: '[^']*'/g) || []).sort(), ["content: 'E'", "content: 'F'", "content: 'Q'"], 'фишки клавиш:');
+  ok(/#p3bLook::before \{ content: 'E'; \}/.test(hov) && /#p3bUse::before \{ content: 'F'; \}/.test(hov) && /#p3bKnock::before \{ content: 'Q'; \}/.test(hov), 'фишка — не у своей плашки');
+  ok(!/[а-яёА-ЯЁ]/.test(hov.replace(/\/\*[\s\S]*?\*\//g, '')), 'в правилах строки — новые слова');
+  ok(!/@media \(hover: hover\) \{ #p3bLook \{ display: none; \} \}/.test(pg), '«осмотреть» при мыши по-прежнему скрыта — у E нет слова');
+  // высоты: плашка действия — 31 (рамка внутри), имя — 15 + 2·8 = 31; селектор имени сильнее .lab (та задаёт свою высоту строки)
+  ok(/#p3acts button \{ display: flex; align-items: center; box-sizing: border-box; height: 31px; padding: 0 10px 0 0; \}/.test(hov) && /#p3 button \{ font: 500 11px\/1 var\(--ui\);[^}]*border: 1px solid var\(--ash\);/.test(pg), 'плашка действия — не 31 px в рамке пепла');
+  const nm = (hov.match(/#p3 #p3name \{ padding: (\d+)px 9px; line-height: (\d+)px; \}/) || []);
+  ok(nm.length === 3 && 2 * +nm[1] + +nm[2] === 31 && /#p3 \.lab \{ font: 500 11px\/1\.35 var\(--ui\);/.test(pg), 'имя — не плашка в 31 px: ' + nm.slice(1));
+  // зазоры: имя → действия 16, между действиями 8
+  ok(/#p3at \{ gap: 16px;/.test(hov) && /#p3acts \{ gap: 8px; \}/.test(hov), 'зазоры строки — не 16 и 8');
+  // фишка: поле кости с буквой НОЧЬ во всю высоту плашки; краски — только канона, скруглений нет
+  const chip = (hov.match(/#p3acts button::before \{([^}]*)\}/) || [])[1] || '';
+  ok(/align-self: stretch;/.test(chip) && /width: 23px;/.test(chip) && /background: var\(--bone\); color: var\(--night\);/.test(chip) && /margin-right: 9px;/.test(chip), 'фишка клавиши — не поле кости в плашке: ' + chip);
+  ok(!/#[0-9a-fA-F]{3,6}\b|rgba?\(|border-radius/.test(hov), 'в строке у вещи чужие краски или скругления');
+  // спрятанная плашка остаётся спрятанной (у display: flex свой вес против [hidden])
+  ok(/#p3acts button\[hidden\] \{ display: none; \}/.test(hov), 'спрятанная плашка видна');
+  // телефон — как было: правила сенсорного экрана стоят после правил мыши и те же, что прежде
+  const co = (pg.match(/@media \(hover: none\) and \(pointer: coarse\) \{\n([\s\S]*?)\n\}/) || [])[1] || '';
+  ok(co.length > 300 && pg.indexOf('@media (hover: hover) {\n') > 0 && pg.indexOf('@media (hover: hover) {\n') < pg.indexOf('@media (hover: none) and (pointer: coarse) {\n') && !/::before/.test(co), 'на телефоне в плашке фишка или правила мыши идут после телефонных');
+  eq(co.split('\n').slice(0, 4).map(s => s.trim()), ['#p3foot { align-items: flex-end; }', '#p3at { flex-direction: column; align-items: flex-end; gap: 14px; max-width: calc(58vw - max(16px, env(safe-area-inset-right, 0px)) - 10px); }', '#p3name { text-align: right; }', '#p3acts { flex-wrap: wrap; justify-content: flex-end; gap: 14px; }'], 'ряд у вещи на телефоне:');
+  // лист: у фигуры без имени подпись скрыта — графы имени нет; плашки показывает фокус; фишек он больше не знает
+  ok(/\$\('p3name'\)\.textContent = nm \|\| '';\n\s*\$\('p3name'\)\.hidden = !nm;\n\s*\$\('p3bLook'\)\.hidden = !best \|\| !\(best\.look \|\| best\.stamp\);/.test(mn), 'пустое имя — видимой графой или «осмотреть» не по фокусу');
+  ok(/for \(const id of \['p3name', 'p3bLook', 'p3bUse'\]\)/.test(mn) && /\['p3bLook', ACT\.look\], \['p3bUse', ACT\.use\], \['p3bKnock', ACT\.knock\]/.test(mn), 'плашки не снимаются с делом или не нажимаются');
+});
+
+test('И4 · свои знаки на бумаге и кнопках: выделение — сепия и бумага наоборот; знаки кнопок — текстовым видом (U+FE0E), ладонь не тронута; у бумаги нет системной полосы; подсказок title нет', () => {
+  const pg = read('../proto3d/page.html'), mn = read('../proto3d/main.js');
+  ok(/\n#p3look ::selection \{ background: var\(--sepia\); color: var\(--paper\); \}/.test(pg) && /\n#p3look::selection \{ background: var\(--sepia\); color: var\(--paper\); \}/.test(pg), 'выделение на бумаге — системное синее');
+  ok(/\n#p3look \{ scrollbar-width: none; \}\n#p3look::-webkit-scrollbar \{ display: none; \}/.test(pg) && /#p3look \{[^}]*overflow: auto;/.test(pg), 'у бумаги системная полоса прокрутки (или бумага перестала прокручиваться)');
+  ok(!/\btitle="/.test(pg), 'в листе остались подсказки title');
+  ok(/\n#p3 button \{ font-variant-emoji: text; \}/.test(pg), 'кнопкам не задан текстовый вид знаков');
+  // textSign: знак, который умеет быть цветным эмодзи, а по умолчанию текстовый, получает U+FE0E; прочее не трогается
+  const VS = '\uFE0E';
+  eq([UX.textSign('❄ морозилка'), UX.textSign('✝ за алтарь'), UX.textSign('↓ под ленту'), UX.textSign('☾ лечь'), UX.textSign('✦ использовать'), UX.textSign('⌂ выйти'), UX.textSign('стук')],
+    ['❄' + VS + ' морозилка', '✝' + VS + ' за алтарь', '↓ под ленту', '☾ лечь', '✦ использовать', '⌂ выйти', 'стук'], 'знаки кнопок:');
+  eq([UX.textSign(UX.textSign('❄ ✝')), UX.textSign('❄\uFE0F'), UX.textSign(null), UX.TEXT_SIGN], ['❄' + VS + ' ✝' + VS, '❄\uFE0F', '', VS], 'повтор, готовый вид:');
+  // ладонь не тронута: текстового вида у неё нет, но под свойством кнопок браузер взял бы одноцветную ладонь из шрифта машины (на
+  // столе она есть, на телефоне — нет); U+FE0F за ладонью держит её везде такой, какой была
+  const ES = '\uFE0F';
+  eq([UX.textSign('✋'), UX.textSign('✋ ✉'), UX.textSign(UX.textSign('✋')), UX.textSign('✋' + VS), UX.EMOJI_SIGN], ['✋' + ES, '✋' + ES + ' ✉' + VS, '✋' + ES, '✋' + VS, ES], 'ладонь:');
+  // все подписи дел, какие есть в игре: мир (у прежней игры — «<i>знак</i>СЛОВО»), спуски и изнанка
+  const labels = new Set(W.locations.filter(l => l.useLabel).map(l => DEEDS.labelOf(l)));
+  for (const f of ['main.js', 'under.js', 'under7.js', 'under2.js', 'under4.js', 'under6.js', 'under1.js', 'wakehouse.js', 'deeds.js']) for (const m of read('../proto3d/' + f).matchAll(/'([\u2190-\u2BFF](?: [а-яё][а-яё ]{1,40})?)'/g)) labels.add(m[1]);
+  ok(labels.size > 50 && ['❄ морозилка', '✋', '✎ расписаться в журнале', '☼ подуть на уголёк', '↑ наверх', '☾ лечь', '⌂ выйти', '✦ использовать', '✝ в крипту'].every(l => labels.has(l)), 'подписей дел найдено: ' + labels.size + ' — ' + [...labels].slice(0, 12).join(' | '));
+  let capable = 0;
+  for (const lab of labels) { const out = UX.textSign(lab), chars = [...lab];
+    eq(out.replace(/\uFE0E/g, '').replace(/\u270B\uFE0F/g, '\u270B'), lab, 'подпись изменилась не только знаком вида:');
+    chars.forEach((ch, i) => { if (ch.codePointAt(0) < 0x80) return; const emo = /\p{Emoji}/u.test(ch), pres = /\p{Emoji_Presentation}/u.test(ch), want = emo && !pres;
+      if (want) capable++;
+      if (pres) ok(ch === '✋' && out.includes(ch + ES), `«${lab}»: цветной по умолчанию знак ${ch} — не ладонь или без U+FE0F (свойство кнопок сменит ему вид)`);
+      ok(out.includes(ch + VS) === want || (!want && !out.includes(ch + VS)), `«${lab}»: знак ${ch} (U+${ch.codePointAt(0).toString(16).toUpperCase()}) — ${want ? 'без U+FE0E' : 'с лишним U+FE0E'}`); }); }
+  ok(capable >= 8, 'эмодзи-способных знаков на подписях: ' + capable + ' — проверка ни о чём');
+  // список знаков в ux.js — только такие: у каждого есть цветной вид, а по умолчанию он текстовый (ладони U+270B в нём нет)
+  const cls = (/const SIGN = \/\[([^\]]+)\]\(\?!\[\\uFE0E\\uFE0F\]\)\/g;/.exec(read('../proto3d/ux.js')) || [])[1]; ok(cls, 'в ux.js нет списка знаков');
+  const set = new Set(); cls.replace(/\\u([0-9A-F]{4})(?:-\\u([0-9A-F]{4}))?/g, (m, a, b) => { for (let c = parseInt(a, 16); c <= parseInt(b || a, 16); c++) set.add(c); return ''; });
+  ok(set.size >= 100 && !set.has(0x270B) && !set.has(0x263E) && !set.has(0x2726), 'в списке знаков ладонь, луна или ромб: ' + set.size);
+  for (const c of set) { const ch = String.fromCodePoint(c); ok(/\p{Emoji}/u.test(ch) && !/\p{Emoji_Presentation}/u.test(ch), 'в списке знак без текстового вида по умолчанию: U+' + c.toString(16).toUpperCase()); }
+  // в листе: подпись дела идёт через textSign — и когда вещь встала в фокус, и когда дело у неё сменилось
+  ok(/const useLab = T => textSign\(T\.useLabel \|\| \(T\.room \? '⌂ выйти' : '⌂ войти'\)\);/.test(mn) && /if \(best && best\.use\) ub\.textContent = useLab\(best\);/.test(mn) && /lab = u \? useLab\(best\) : '';/.test(mn), 'подпись дела ставится мимо textSign');
+});
+
+test('И5 · типографика бумаги при выводе: пробел перед тире и после однобуквенного предлога или союза — неразрывный; каталог и записка — прежние слова', () => {
+  const N = '\u00A0', T = UX.typo;
+  eq([T('Дом — в доме.'), T('— Привет, — сказал он. — И всё.'), T('Век тот же – сторона другая'), T('слово  — слово'), T('слово\n— слово')],
+    ['Дом' + N + '— в' + N + 'доме.', '— Привет,' + N + '— сказал он.' + N + '— И' + N + 'всё.', 'Век тот же' + N + '– сторона другая', 'слово  — слово', 'слово\n— слово'], 'пробел перед тире:');
+  eq([T('В окне и у двери'), T('к мху и подождать'), T('А в углу'), T('«И вот» (а там) ...о нём'), T('Сам с усам, о чём'), T('я и ты'), T('кв. 5 в доме, 1а этаж')],
+    ['В' + N + 'окне и' + N + 'у' + N + 'двери', 'к' + N + 'мху и' + N + 'подождать', 'А' + N + 'в' + N + 'углу', '«И' + N + 'вот» (а' + N + 'там) ...о' + N + 'нём', 'Сам с' + N + 'усам, о' + N + 'чём', 'я и' + N + 'ты', 'кв. 5 в' + N + 'доме, 1а этаж'], 'однобуквенные предлоги и союзы:');
+  eq([T(''), T(null), T('в'), T('в '), T(' в'), T('и\nв доме'), T(T('Дом — в доме и у окна'))], ['', '', 'в', 'в ', ' в', 'и\nв' + N + 'доме', 'Дом' + N + '— в' + N + 'доме и' + N + 'у' + N + 'окна'], 'края и повтор:');
+  eq([T('дом' + N + 'в саду'), T('5' + N + 'к одному')], ['дом' + N + 'в' + N + 'саду', '5' + N + 'к' + N + 'одному'], 'после неразрывного пробела, уже стоящего в каталоге:');
+  // кавычки и многоточия не трогаются (слово автора); дефис — не тире
+  eq([T('"кавычки" и... многоточие…'), T('кто-то - тут')], ['"кавычки" и...' + ' многоточие…', 'кто-то - тут'], 'кавычки, многоточие, дефис:');
+  // все слова бумаги: осмотры и реплики мира, сцены дел, вещи дома, слова изнанки — меняются только пробелы, ни слова, ни знака
+  const texts = [];
+  for (const l of W.locations) { if (typeof l.look === 'string') texts.push(l.look); for (const k of ['talkLines', 'talkLinesSecond']) if (Array.isArray(l[k])) for (const t of l[k]) if (typeof t === 'string') texts.push(t); }
+  for (const e of Object.values(GUA.useTexts)) if (e && typeof e.text === 'string') texts.push(e.text);
+  for (const t of GHOUSE.THINGS) if (t.look) texts.push(t.look);
+  for (const M of [UN, U7M, U2M, U4M, U6M, U1M]) for (const [nm, v] of Object.entries(M)) if (/_TEXT$/.test(nm) && v && typeof v === 'object') for (const q of Object.values(v)) { if (typeof q === 'string') texts.push(q); else if (q && typeof q.text === 'string') texts.push(q.text); }
+  ok(texts.length > 800, 'слов бумаги собрано: ' + texts.length);
+  let changed = 0, dash = 0, one = 0;
+  for (const t0 of texts) { const t = t0.replace(/<[^>]+>/g, ''), o = T(t);
+    ok(o.length === t.length && [...o].every((ch, i) => ch === t[i] || (ch === N && t[i] === ' ')), 'типографика изменила не только пробелы: ' + t.slice(0, 60));
+    if (o !== t) changed++; eq(T(o), o, 'повторная типографика меняет текст:');
+    // после вывода: обычного пробела перед тире нет (кроме как после пробела или перевода строки); однобуквенный предлог не висит
+    ok(!/[^\s] [—–]/.test(o), 'пробел перед тире остался обычным: ' + (o.match(/.{0,20}[^\s] [—–].{0,10}/) || [''])[0]);
+    ok(!/(?:^|[\s\u00A0(«„“"\[.…])[вксоуиаВКСОУИА] (?=\S)/.test(o), 'однобуквенный предлог не привязан: ' + (o.match(/.{0,20}(?:^|[\s\u00A0(«„“"\[.…])[вксоуиаВКСОУИА] \S.{0,10}/) || [''])[0]);
+    dash += (o.match(/\u00A0[—–]/g) || []).length; one += (o.match(/[вксоуиаВКСОУИА]\u00A0/g) || []).length; }
+  ok(changed > 700 && dash > 900 && one > 2000, `типографика почти ничего не тронула: текстов ${changed}, тире ${dash}, предлогов ${one}`);
+  // в листе: на бумагу слова идут только через putPage (осмотр, лист вперёд и назад, реплика); каталог и записка — сырые
+  const mn = read('../proto3d/main.js');
+  eq((mn.match(/\$\('p3lookText'\)\.textContent = /g) || []).length, 1, 'мест, где слова ставятся на бумагу мимо putPage:');
+  ok(/function putPage\(text\) \{\n  \$\('p3lookText'\)\.textContent = typo\(text\);/.test(mn) && /putPage\(lookLines\[0\]\);/.test(mn) && /putPage\(line\); \$\('p3look'\)\.scrollTop = 0;/.test(mn), 'осмотр или реплика встают на бумагу без типографики');
+  ok(/lookShown = \{ name: o\.name \|\| '', look: raw, front, id: o\.id \|\| null \};/.test(mn) && /lookLines = raw\.split\('\\n\\n'\)\.filter\(s => s\.trim\(\)\);/.test(mn), 'каталог бумаги хранит уже набранный текст');
+  ok(/text: String\(talk\.lines\[talk\.i\] \|\| ''\) \};/.test(mn) && /title: lookShown\.name, text: lookShown\.look \};/.test(mn), 'записка в канцелярию берёт набранный текст, а не каталог');
+  { const P = xPaper([{ id: 'x', name: 'Вещь', look: 'Дом — в доме.\n\nИ у окна — тихо.', X: 0, Z: 0 }]); P.look(P.S.focus = { id: 'x', name: 'Вещь', look: 'Дом — в доме.\n\nИ у окна — тихо.', X: 0, Z: 0 });
+    eq([P.text(), P.V.shown.look, P.V.lines[1]], ['Дом' + N + '— в' + N + 'доме.', 'Дом — в доме.\n\nИ у окна — тихо.', 'И у окна — тихо.'], 'на бумаге и в каталоге:');
+    P.adv(); eq(P.text(), 'И' + N + 'у' + N + 'окна' + N + '— тихо.', 'второй лист:'); }
+});
+
+test('И8 · Tab: до входа холст игры вне обхода (tabindex −1), со входом — в нём; кнопки пробы и ⋯ под заглавной фокус не ловят — первым по Tab стоит FALL IN', () => {
+  const pg = read('../proto3d/page.html'), mn = read('../proto3d/main.js');
+  ok(/<canvas id="p3c" tabindex="-1" aria-label="[^"]+"><\/canvas>/.test(pg), 'холст игры до входа — в обходе Tab');
+  ok(/if \(!GAME\) canvas\.tabIndex = 0;[^\n]*\n\s*bindInput\(canvas\);/.test(mn), 'в листе пробы (мир сразу) холст не возвращён в обход');
+  ok(/enter: \(\{ quiet \}\) => \{ S\.held = false; \$\('p3c'\)\.tabIndex = 0;/.test(mn), 'со входом холст не возвращён в обход');
+  ok(/if \(!key \|\| S\.busy \|\| cart\) return false;[^\n]*\n\s*\$\('p3c'\)\.tabIndex = 0;/.test(mn), 'вход без заглавной (лист обновился под рукой) оставляет холст вне обхода');
+  ok(/\nhtml:not\(\.p3in\) #p3bMore \{ visibility: hidden; \}\nhtml:not\(\.p3in\) body:has\(#entry\) #p3bar \{ visibility: hidden; \}/.test(pg), 'кнопки пробы или ⋯ под заглавной ловят фокус');
+  // в собранных листах: до кнопки FALL IN в разметке нет ничего, что ловит Tab, — кроме спрятанного правилами выше и атрибутом hidden
+  for (const f of ['../build/index.html', '../build/ardet3d.html']) {
+    const h = read(f), body = h.slice(h.indexOf('<div id="p3">'), h.indexOf('id="entry-btn"'));
+    ok(body.length > 500 && h.includes('html:not(.p3in) body:has(#entry) #p3bar { visibility: hidden; }'), f + ': лист собран не из этой страницы');
+    const tags = [...body.matchAll(/<(button|canvas|a|input|select|textarea)\b([^>]*)>/g)].map(m => ({ tag: m[1], at: m[2], id: (/\bid="([^"]+)"/.exec(m[2]) || [])[1] || '' }));
+    const bar = body.slice(body.indexOf('<div id="p3bar">'), body.indexOf('</div>', body.indexOf('<div id="p3bar">')));
+    const open = tags.filter(t => !(t.tag === 'canvas' && !/tabindex/.test(t.at)) && !/tabindex="-1"/.test(t.at) && !/\bhidden\b/.test(t.at) && !bar.includes('id="' + t.id + '"') && t.id !== 'p3bMore');
+    eq(open.map(t => t.id || t.tag), [], f + ': до FALL IN в обходе Tab:');
+    ok(tags.some(t => t.id === 'p3c' && /tabindex="-1"/.test(t.at)) && tags.filter(t => bar.includes('id="' + t.id + '"')).length === 8 && h.includes('<div id="entry">'), f + ': холст, кнопки пробы или заглавная — не на месте');
+  }
+  ok(!read('../build/proto3d.html').includes('<div id="entry">'), 'в листе пробы есть заглавная — её кнопки спрячутся');
+});
+
 test('круг правок · правка канцелярии: бумага — той вещи, чья она (фокус ушёл к соседке), шов Г3 — последним абзацем, страница та же', () => {
   const mn = read('../proto3d/main.js');
   ok(/refresh: \(\) => \{ if \(talk\) \{ drawTalk\(\); return; \} refreshLook\(\); \},/.test(mn), 'HOOKS.refresh не перерисовывает бумагу осмотра через refreshLook');
@@ -6412,12 +6902,15 @@ test('круг правок · правка канцелярии: бумага �
   const fire = { id: 'campfire', name: 'Жертвенный костёр', look: 'К1\n\nК2\n\nК3', X: 0, Z: 0 }, pith = { id: 'pithos', name: 'Пифос', look: 'Пустая бочка.', X: -76.5, Z: 38 };
   const thea = { id: 'theater', name: 'Театр Теней', look: 'Т1\n\nТ2', X: 0, Z: -40 }, targets = [fire, pith, thea];
   // advanceLook — из main.js же: бумага влезает (прокручивать нечего), разговора нет
-  const V = new Function('S', 'targets', '$', 'placeLine', 'lookPlaceEl', 'noteLook', 'relookText', 'lookTags3', 'saveRelook3', 'potSeam', 'paperScroll', 'talk', 'closeLook', 'talkOpen',
-    'let lookShown = null, lookLines = [], lookLine = 0, lookTalk = null;\n' + fnSrc(mn, 'openLook') + fnSrc(mn, 'refreshLook') + fnSrc(mn, 'openText') + fnSrc(mn, 'advanceLook')
-    + '\nreturn { openLook, refreshLook, advanceLook, get shown() { return lookShown; }, get lines() { return lookLines; }, get line() { return lookLine; }, get talk() { return lookTalk; }, set talk(v) { lookTalk = v; } };')(
+  // часы стенда: лист встаёт в «сейчас», нажатие приходит позже срока дребезга (ux.js PAPER.HOLD) — бумага листается, как прежде
+  let clock = 0;
+  const V = new Function('S', 'targets', '$', 'placeLine', 'lookPlaceEl', 'noteLook', 'relookText', 'lookTags3', 'saveRelook3', 'potSeam', 'paperScroll', 'talk', 'closeLook', 'talkOpen', 'typo', 'pageHeld', 'paperKept', 'performance',
+    'let lookShown = null, lookLines = [], lookLine = 0, lookTalk = null, lookOwn = null, lookAway = null, pageAt = -1e9, shutAt = -1e9, evAt = 0; const lookKept = new Map();\n'
+    + fnSrc(mn, 'putPage') + fnSrc(mn, 'paperLeft') + fnSrc(mn, 'keepLook') + fnSrc(mn, 'openLook') + fnSrc(mn, 'refreshLook') + fnSrc(mn, 'openText') + fnSrc(mn, 'advanceLook')
+    + '\nreturn { openLook, refreshLook, advanceLook, get shown() { return lookShown; }, get lines() { return lookLines; }, get line() { return lookLine; }, get talk() { return lookTalk; }, set talk(v) { lookTalk = v; }, set ev(v) { evAt = v; }, get own() { return lookOwn; } };')(
     S, targets, id => E[id], () => '', () => place, () => {}, () => null, () => new Set(), () => {}, id => (id === 'theater' ? '«...каждый вечер...» — на полоске. ОТМЕНЯЕТСЯ.' : null),
-    () => null, null, () => { S.lookOpen = false; }, () => {});
-  const adv = () => V.advanceLook();
+    () => null, null, () => { S.lookOpen = false; }, () => {}, UX.typo, UX.pageHeld, UX.paperKept, { now: () => clock });
+  const adv = () => { clock += 1000; V.ev = clock; V.advanceLook(); };
   {
     // A: осмотр костра, дочитал до второго абзаца, повернул голову к пифосу — пришла правка костра
     S.focus = fire; V.openLook(); adv();
@@ -6426,6 +6919,8 @@ test('круг правок · правка канцелярии: бумага �
     V.refreshLook();
     eq([V.shown.id, V.shown.name, E.p3lookName.textContent, V.lines, V.line, E.p3lookText.textContent], ['campfire', 'Жертвенный костёр', 'Жертвенный костёр', ['Н1', 'Н2', 'Н3', 'Н4'], 1, 'Н2'], 'после правки на бумаге:');
     ok(V.talk && V.talk.id === 'jester_home' && E.p3look.classList.contains('more'), 'правка потеряла разговор после осмотра или «дальше» на бумаге');
+    ok(V.own && V.own.key === fire && V.own.o === fire && V.own.front === true, 'после правки бумага — уже не осмотр своей вещи (память листа её потеряет)');
+    eq(V.own.base, 'Н1\n\nН2\n\nН3\n\nН4', 'слова вещи, с которыми бумага помнит лист, — после правки:');
     // B: у театра шов проявился — осмотр дописал его последним абзацем; правка (и ещё одна) его не теряет
     S.focus = thea; V.openLook();
     eq(V.lines, ['Т1', 'Т2', '«...каждый вечер...» — на полоске. ОТМЕНЯЕТСЯ.'], 'осмотр театра со швом:');
