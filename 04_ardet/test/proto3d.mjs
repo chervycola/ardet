@@ -62,6 +62,7 @@ const GUS = await import('../src/world/underside.js');         // слова и�
 const GUSR = await import('../src/render/underside.js');      // шрифт надписей изнанки прежней игры
 const WEAVE = await import('../src/content/world_weave.js');  // эпохи колец: имена треков
 const SITE = createRequire(import.meta.url)('../site.js');     // папка сайта: что кладётся в корень под каким именем
+const BUILD = createRequire(import.meta.url)('../build.js');   // сборка: что подставляется в шапку страниц (шрифты, адреса карточки ссылки)
 const AVL = await import('../proto3d/archvol.js');            // объём постройки эпохи из плана набора (этап 2 плана моделирования)
 const KIT = await import('../src/sprites/arch/kit.js');
 const RT = await import('../proto3d/ringthings.js');          // вещи колец формами: становище
@@ -1227,8 +1228,10 @@ test('лист пробы: название первым, без своих <htm
   ok(!/<!doctype|<html[\s>]|<head[\s>]|<body[\s>]/i.test(mark), 'своих <html>/<head>/<body> нет');
   ok(/color-scheme:\s*dark/.test(mark), 'тёмная схема названа');
   ok(/<meta name="claude:search"/.test(mark), 'строка для поиска есть');
+  // шрифты — свои, рядом с листом (И6 критики 22.12: были листом Google Fonts — единственным чужим адресом): чужих адресов нет вовсе
   const links = [...mark.matchAll(/(?:href|src)="(https?:[^"]+)"/g)].map(m => m[1]);
-  ok(links.length > 0 && links.every(u => u.startsWith('https://fonts.googleapis.com/')), 'чужие адреса в разметке: ' + links.join(' '));
+  eq(links, [], 'чужие адреса в разметке:'); ok(!/fonts\.g(?:oogleapis|static)\.com/.test(h), 'в листе пробы — сервер шрифтов Google');
+  ok(/^<style id="p3fonts">@font-face\{font-family:'Literata';/m.test(mark) && /url\(assets\/fonts\/montserrat-cyrillic\.woff2\) format\('woff2'\)/.test(mark), 'своих шрифтов в листе пробы нет');
   ok(Buffer.byteLength(h) < 16 * 1024 * 1024, 'лист тяжелее 16 МБ');
   ok(!/border-radius:\s*[1-9]/.test(mark), 'скруглений нет (канон)');
   ok(/System\.import\("proto3d\/main"\)|proto3d/.test(h), 'вход — проба, не игра');
@@ -2206,11 +2209,11 @@ test('лист игры в объёме: название, заглавная и
   ok(/^<title>Ardet 3D<\/title>/.test(h), 'лист начинается с названия'); ok(!/<!doctype|<html[\s>]|<head[\s>]|<body[\s>]/i.test(mark), 'своих <html>/<head>/<body> нет');
   ok(/color-scheme:\s*dark/.test(mark) && /<meta name="claude:search"/.test(mark) && /<meta name="claude:viewport-fit-sides" content="cover">/.test(mark), 'схема, строка поиска или поля');
   const links = [...h.replace(/<script>[\s\S]*?<\/script>/g, '').matchAll(/(?:href|src)="(https?:[^"]+)"/g)].map(m => m[1]);
-  ok(links.length > 0 && links.every(u => u.startsWith('https://fonts.googleapis.com/')), 'чужие адреса в разметке: ' + links.join(' '));
-  ok(Buffer.byteLength(h) < 16 * 1024 * 1024, 'лист тяжелее 16 МБ'); ok(!/__SHELL_|__JS__|__CSS__/.test(h), 'в листе остались пустые места сборки');
+  eq(links, [], 'чужие адреса в разметке:'); ok(!/fonts\.g(?:oogleapis|static)\.com/.test(mark), 'в листе игры — сервер шрифтов Google');   // шрифты свои (И6 критики 22.12)
+  ok(Buffer.byteLength(h) < 16 * 1024 * 1024, 'лист тяжелее 16 МБ'); ok(!/__SHELL_|__JS__|__CSS__|__FONTS__/.test(h), 'в листе остались пустые места сборки');
   // заглавная — разметкой и стилями игры, дословно
   const entry = tpl.match(/<div id="entry">[\s\S]*?<div id="build-stamp"><\/div><\/div>/)[0];
-  ok(mark.includes(entry), 'заглавная — не разметкой игры'); ok(/#entry-btn \{\n  position: absolute; z-index: 2; left: 50\.75%; top: 42%;/.test(mark) && /--font-pixel:'Press Start 2P'/.test(mark) && /Press\+Start\+2P/.test(mark), 'стили или шрифт заглавной не взяты');
+  ok(mark.includes(entry), 'заглавная — не разметкой игры'); ok(/#entry-btn \{\n  position: absolute; z-index: 2; left: 50\.75%; top: 42%;/.test(mark) && /--font-pixel:'Press Start 2P'/.test(mark) && /@font-face\{font-family:'Press Start 2P';[^}]*url\(assets\/fonts\/press-start-2p-latin\.woff2\)/.test(mark), 'стили или шрифт заглавной не взяты');
   ok(mark.indexOf('id="entry"') > mark.indexOf('id="p3foot"') && /id="p3bMore"/.test(mark) && /id="p3live" aria-live="polite"/.test(mark), 'заглавная внутри кадра, или нет кнопки ⋯ и строки для чтения вслух');
   // четыре тега: флаги, ранний FALL IN (у5: нажатие до бандла не теряется), треки игры, бандл — в этом порядке
   const scripts = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
@@ -2238,8 +2241,12 @@ test('игра в объёме под именами index и mobile: полны
   const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   ok(/^опись листа\. знаков: [\d ]+\. из них видимых: [\d ]+\. остальное отдано холсту\. то же место текстом: \/walk\/$/.test(opis), 'опись: ' + opis);
   ok(opis.includes('знаков: ' + fmt([...h].length) + '.'), 'опись не сходится с длиной листа: ' + opis + ' / ' + [...h].length);
-  const headTpl = tpl.slice(0, tpl.indexOf('<style>/* __CSS__ */</style>'));
-  ok(headTpl.startsWith('<!DOCTYPE html>\n<html lang="ru">\n<head>') && h.startsWith(headTpl.split('/* __OPIS__ */').join(opis)), 'шапка — не шаблона игры');
+  // в шапке сборка подставляет опись, адрес страницы и сайта (карточка ссылки: П2 критики 22.12) и свои шрифты (И6) — build.js fillHead
+  const headTpl = tpl.slice(0, tpl.indexOf('<style>/* __CSS__ */</style>')), headFilled = BUILD.fillHead(headTpl, BUILD.HEAD_SITE).split('/* __OPIS__ */').join(opis);
+  ok(headTpl.startsWith('<!DOCTYPE html>\n<html lang="ru">\n<head>') && h.startsWith(headFilled) && !/\/\* __[A-Z_]+__ \*\//.test(headFilled), 'шапка — не шаблона игры');
+  const [headA, headB] = headTpl.split('/* __FONTS__ */'), fontsCss = headFilled.slice(headFilled.indexOf('<style>@font-face') + 7, headFilled.length - headB.length);
+  ok(headB === '</style>\n' && headA.endsWith('<style>') && fontsCss.split('\n').length >= 20 && fontsCss.split('\n').every(l => /^@font-face\{font-family:'[^']+';font-style:(?:normal|italic);font-weight:\d+;font-display:(?:swap|block);src:(?:url\(data:font\/woff2;base64,[A-Za-z0-9+\/=]+\) format\('woff2'\),)?url\([^):]+\.woff2\) format\('woff2'\),url\([^):]+\.woff2\) format\('woff2'\);unicode-range:[U+0-9A-F,-]+\}$/.test(l)), 'на месте шрифтов в шапке — не одни правила @font-face');
+  ok(h.startsWith('<style>:root{padding:env(safe-area-inset-top', headFilled.length), 'за шапкой шаблона — не сброс стилей страницы');
   ok(/<title>ARDET<\/title>/.test(h) && /href="assets\/icons\/favicon-32\.png"/.test(h) && /<link rel="preload" as="image" href="assets\/scenes\/entry-wide\.webp"/.test(h), 'название, значок или предзагрузка заглавной');
   ok(!/claude:search|claude:viewport-fit-sides/.test(h), 'в странице сайта — строки площадки');
   // сброс стилей, который листу даёт площадка, страница несёт сама; дверь для читающих без скриптов — та же, что у игры
@@ -2248,9 +2255,10 @@ test('игра в объёме под именами index и mobile: полны
   ok(/href="\/walk\/"/.test(ns) && h.includes('</head>\n<body>\n' + ns), 'двери <noscript> в /walk/ нет');
   const out = h.replace(/<script>[\s\S]*?<\/script>/g, '');
   for (const t of ['<title>', '<head>', '</head>', '<body>', '</body>', '</html>']) eq(out.split(t).length - 1, 1, 'тегов ' + t + ':');
-  ok(h.endsWith('</body>\n</html>\n') && !/__SHELL_|__JS__|__CSS__|__OPIS__|__FLAGS__|__AUDIO__/.test(h), 'документ не закрыт или остались пустые места сборки');
+  ok(h.endsWith('</body>\n</html>\n') && !/__SHELL_|__JS__|__CSS__|__OPIS__|__FLAGS__|__AUDIO__|__FONTS__|__URL__|__SITE__/.test(h), 'документ не закрыт или остались пустые места сборки');
+  // чужих адресов нет: шрифты свои; единственный полный адрес в ссылках — свой, канонический (карточка ссылки)
   const links = [...out.matchAll(/(?:href|src)="(https?:[^"]+)"/g)].map(m => m[1]);
-  ok(links.length > 0 && links.every(u => u.startsWith('https://fonts.googleapis.com')), 'чужие адреса в разметке: ' + links.join(' '));
+  eq(links, ['https://ardet.art/'], 'полные адреса в разметке:'); ok(!/fonts\.g(?:oogleapis|static)\.com/.test(h), 'на странице сайта — сервер шрифтов Google');
   // флаги: сайт; связи с канцелярией нет (на сайте нет её проводов), музыка — обычным поиском игры (assets/ рядом, затем ../assets/)
   const scripts = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]), sh = [...sheet.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   eq(scripts.length, 4, 'тегов script:');
@@ -6063,7 +6071,9 @@ test('У11 · «меньше движения»: качания и крена г
   const rd = read('../proto3d/render.js'), mn = read('../proto3d/main.js'), i0 = rd.indexOf('if (uGlitch > 0.01) {'), blk = rd.slice(i0, rd.indexOf('// иней на стекле кадра', i0));
   ok(blk.length > 300 && !/uTick/.test(blk) && (blk.match(/uGClock/g) || []).length === 5 && /floor\(uGClock \* 3\.0\)/.test(blk), 'сбой оттиска идёт по шагу мира, а не по своим часам');
   ok(/uniform float uTick, uGlitch, uGClock;/.test(rd) && /gl\.uniform1f\(pp\.u\.uGClock, F\.gclock \?\? F\.tick \?\? 0\);/.test(rd) && /gclock: glitchClock\(tk, CALM\),/.test(mn), 'часы сбоя не доходят до оттиска');
-  ok(/if \(!S\.wake && !CALM\) \{\n\s*const br = 0\.003/.test(mn) && /S\.camY \+ \(CALM \? 0 : Math\.sin\(S\.bob \* Math\.PI \* 2\) \* 0\.45 \* Math\.min\(1, moving\)\)/.test(mn), '«меньше движения» не снимает крен или качание головы');
+  // крен — тот же (волна вынесена в wakehouse.js headRoll, сила — по покою: Д7 критики 22.12), в «меньше движения» его нет вовсе
+  ok(/if \(!S\.wake && !CALM && swayK > 0\) \{\n\s*const br = headRoll\(tk\) \* swayK;/.test(mn) && /S\.camY \+ \(CALM \? 0 : Math\.sin\(S\.bob \* Math\.PI \* 2\) \* 0\.45 \* Math\.min\(1, moving\)\)/.test(mn), '«меньше движения» не снимает крен или качание головы');
+  for (const tk of [0, 600, 720, 12345.6]) near(WH.headRoll(tk), 0.003 * Math.sin(tk * 0.013) + 0.002 * Math.sin(tk * 0.0071), 1e-15, 'волна крена на шаге ' + tk + ':');
 });
 
 // ── БЫСТРЫЕ ПРАВКИ ПО ПРОГОНАМ 21.12 (weave/UX_GAMEDEV_2026-12-21.md; слово автора 22.12: «Делай быстрые правки») ──
@@ -6184,7 +6194,8 @@ test('У5 · заглавная: ранний FALL IN не теряется; н�
   ok(/const go = \(late = false\) => \{\n    if \(busy \|\| !shown\(\)\) return;\n    busy = true;\n    btn\.classList\.add\('on'\);\n    if \(onGo\) onGo\(late\);/.test(tl) && /return \{ go \};/.test(tl) && /btn\.addEventListener\('click', \(\) => go\(\)\);/.test(tl), 'заглавная не держит кнопку нажатой или не отдаёт вход');
   ok(/#entry-btn:hover, #entry-btn:focus-visible, #entry-btn\.on \{ background: #C23B2B; color: #0D0B0A; border-color: #0D0B0A; \}/.test(css) && /#entry\.noart #entry-btn\.on \{/.test(css), 'нажатая кнопка — не киноварью, как под мышью');
   // строка сборки: те же слова, под кнопкой, костью; оттиск в углу — оттиском
-  ok(/wait\.id = 'entry-wait'; wait\.setAttribute\('role', 'status'\); wait\.textContent = 'собираю мир — несколько секунд'; art\.append\(wait\);/.test(sh) && !/stamp\.textContent = on \?/.test(sh), 'строка сборки — не под кнопкой или всё ещё в углу');
+  ok(/wait\.id = 'entry-wait'; wait\.setAttribute\('role', 'status'\); wait\.textContent = WAIT_SAY; art\.append\(wait\);/.test(sh) && !/stamp\.textContent = on \?/.test(sh), 'строка сборки — не под кнопкой или всё ещё в углу');
+  eq(SH.WAIT_SAY, 'собираю мир — несколько секунд', 'слова строки сборки:');   // те же, что были: вынесены, чтобы ранний скрипт страницы ставил их же (П6 критики 22.12)
   const wr = (css.match(/#entry-wait \{([^}]*)\}/) || [])[1] || '';
   ok(/left: 50\.75%;/.test(wr) && /top: calc\(42% \+ max\(22px, 1\.3 \* clamp\(11px, 2\.2cqh, 26px\) \+ 1px\) \+ 9px\);/.test(wr) && /color: #D9CFB8;/.test(wr) && /transform: translateX\(-50%\);/.test(wr), 'строка сборки — не под кнопкой или не костью: ' + wr);
   ok(read('../build/ardet3d.html').includes('#entry-wait {'), 'вид строки сборки не попал в лист игры');
@@ -6367,6 +6378,280 @@ test('круг правок · ранний вход: шаг кадра не б�
   ok(dts.every(d => d >= 0 && d <= 0.1), 'шаг кадра вне [0; 0,1]: ' + dts.map(d => d.toFixed(3)));
   eq(dts.map(d => +d.toFixed(3)), [0, 0.1, 0.1, 0.1, 0.05], 'шаги кадров:');
   ok(S.wake.t >= 0 && Math.abs(S.wake.t - 0.35) < 1e-9, 'пробуждение после пяти кадров: ' + S.wake.t);
+});
+
+// ── БЫСТРЫЕ ПРАВКИ ПО КРИТИКЕ 22.12, исполнитель Y — до входа и кадр (weave/CRITIQUE_2026-12-22.md; слово автора 22.12: «Делай
+// быстрые правки»): П6 — строка ожидания с нажатой кнопкой; В7 — весь экран по условию телефона; П2 — карточка ссылки; И6 — шрифты
+// рядом со страницей; И2 — опись эфира кожей бумаги; Д3 — у порога без карточек квартала; Д7 — дыхание камеры сходит в покое.
+// Новых слов нет: строки — те, что уже были в коде ──
+const cutY = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); ok(i >= 0 && j > i, 'не найдено: ' + a); return src.slice(i, j); };
+const EARLY_RE = /<script>(\(function\(\)\{var b=document\.getElementById\('entry-btn'\)[\s\S]*?)<\/script>/;
+// Страницы прежней игры (build/2d/) лежат в git и пересобираются не каждой сборкой (node build.js --proto3d --ardet3d их не трогает).
+// Поэтому её шапку проверки сверяют по самой сборке (build.js fillHead, HEAD_OLD), а страницы — как только те пересобраны после
+// этой правки (в них уже нет ссылки на сервер шрифтов); до пересборки — говорят об этом вслух
+const TPL_HEAD = () => { const t = read('../src/template.html'); return t.slice(0, t.indexOf('<style>/* __CSS__ */</style>')); };
+const OLD_HEAD = () => BUILD.fillHead(TPL_HEAD(), BUILD.HEAD_OLD);
+const OLD_BUILT = what => { const pages = ['index.html', 'mobile.html', 'ardet.html'].map(f => ['../build/2d/' + f, read('../build/2d/' + f)]);
+  if (pages.every(([, h]) => !/fonts\.googleapis\.com/.test(h.slice(0, 8000)))) return pages;
+  console.log('    (build/2d/ — сборки до этой правки: ' + what + ' прежней игры сверены по шапке сборки, сами страницы — после node build.js)'); return []; };
+// страница до бандла — как её видит ранний скрипт: кнопка, рамка картины, документ; что и когда положено в рамку
+const earlyPage = (win = {}) => {
+  const H = {}, D = {}, cls = new Set(), kids = [], made = [];
+  const btn = { addEventListener: (t, f) => { H[t] = f; }, removeEventListener: (t, f) => { if (H[t] === f) delete H[t]; }, classList: { add: c => cls.add(c) } };
+  const put = el => { kids.push({ el, on: cls.has('on') }); return el; };
+  const art = { appendChild: put, append: put, querySelector: q => (q === '#entry-wait' ? (kids.map(k => k.el).find(e => e.id === 'entry-wait') || null) : null) };
+  const doc = { getElementById: id => ({ 'entry-btn': btn, 'entry-art': art })[id] || null, createElement: tag => { const el = { tag, id: '', hidden: false, attrs: {}, textContent: '', setAttribute(k, v) { this.attrs[k] = v; } }; made.push(el); return el; },
+    addEventListener: (t, f) => { D[t] = f; }, removeEventListener: (t, f) => { if (D[t] === f) delete D[t]; } };
+  return { H, D, cls, kids, made, btn, art, doc, win };
+};
+
+test('П6 · строка ожидания встаёт вместе с нажатой кнопкой: её ставит ранний скрипт страницы, словами оболочки; оболочка подбирает готовую — не через подменённый getElementById', () => {
+  const sh = read('../proto3d/shell.js'), bj = read('../build.js'), shim = read('../proto3d/shim.js');
+  for (const f of ['../build/ardet3d.html', '../build/index.html']) {
+    const h = read(f), src = (h.match(EARLY_RE) || [])[1];
+    ok(src, f + ': раннего скрипта нет'); ok(h.includes('#entry-wait {'), f + ': вида строки ожидания в листе нет');
+    const q = earlyPage(); new Function('window', 'document', 'navigator', src)(q.win, q.doc, {});
+    eq(q.kids.length, 0, f + ': строка стоит до нажатия:');
+    q.H.click({});
+    eq(q.kids.length, 1, f + ': нажали — строк ожидания в рамке картины:');
+    const { el, on } = q.kids[0];
+    eq([el.tag, el.id, el.attrs.role, el.textContent, el.hidden, on], ['div', 'entry-wait', 'status', SH.WAIT_SAY, false, true], f + ': строка раннего скрипта (последнее — кнопка уже нажата):');
+    q.H.click({}); q.D.keydown({ key: 'Enter', preventDefault() {} });
+    eq([q.kids.length, q.made.length], [1, 1], f + ': повторное нажатие ставит вторую строку:');
+    ok(/b\.classList\.add\('on'\);if\(a&&!w\)\{w=document\.createElement\('div'\);w\.id='entry-wait';/.test(src), f + ': строка — не сразу за нажатой кнопкой');
+    // кнопку и рамку скрипт берёт сразу: бандл позже подменяет getElementById (shim.js) — нажатие и тогда ставит строку в настоящую рамку
+    const p = earlyPage(); new Function('window', 'document', 'navigator', src)(p.win, p.doc, {});
+    p.doc.getElementById = () => ({ appendChild() { throw new Error('строка ушла в пустой холст'); } });
+    p.H.click({}); eq(p.kids.length, 1, f + ': после подмены getElementById строка не встала:');
+  }
+  // слова одни: сборка берёт их из оболочки
+  ok(/const WAIT_SAY = \(fs\.readFileSync\(path\.join\(__dirname, 'proto3d\/shell\.js'\), 'utf8'\)\.match\(/.test(bj) && /w\.textContent=" \+ JSON\.stringify\(WAIT_SAY\) \+ ";a\.appendChild\(w\);/.test(bj) && BUILD.EARLY_GO.includes(JSON.stringify(SH.WAIT_SAY)), 'слова строки ожидания в раннем скрипте — не из оболочки');
+  // подмена: на незнакомый id — пустой холст; «entry-wait» в исключениях нет — искать им нельзя
+  ok(/if \(el \|\| ABSENT\.has\(id\)\) return el;\n  if \(!spare\.has\(id\)\) spare\.set\(id, document\.createElement\('canvas'\)\);/.test(shim) && !/ABSENT = new Set\(\[[^\]]*entry-wait/.test(shim), 'подмена getElementById изменилась — перечитай, как оболочка ищет строку');
+  // оболочка — дословно из shell.js, документ — с подменой, как в листе игры
+  const shell = q => { const spare = {}, doc = { ...q.doc, getElementById: id => q.doc.getElementById(id) || (spare[id] = spare[id] || { canvas: true, hidden: false }) };
+    return new Function('art', 'document', 'WAIT_SAY', cutY(sh, '  let wait = art && art.querySelector', '  const awake = ') + '\nreturn { waitLine, wait: () => wait };')(q.art, doc, SH.WAIT_SAY); };
+  { // нажали рано: оболочка берёт готовую строку, второй не ставит; мир собрался — гасит её же
+    const q = earlyPage(); new Function('window', 'document', 'navigator', read('../build/index.html').match(EARLY_RE)[1])(q.win, q.doc, {}); q.H.click({});
+    const s = shell(q), early = q.kids[0].el;
+    ok(s.wait() === early, 'оболочка не подобрала строку раннего скрипта');
+    s.waitLine(true); eq([q.kids.length, q.made.length, early.hidden], [1, 1, false], 'оболочка поставила вторую строку или спрятала готовую:');
+    s.waitLine(false); eq(early.hidden, true, 'мир собрался, а строка раннего скрипта стоит:');
+  }
+  { // не нажимали: строки нет (пустой холст подмены за неё не принят) — оболочка ставит свою, теми же словами
+    const q = earlyPage(), s = shell(q);
+    eq(s.wait(), null, 'оболочка приняла за строку чужое:');
+    s.waitLine(true); eq(q.kids.length, 1, 'оболочка не поставила строку ожидания:');
+    const el = q.kids[0].el; eq([el.id, el.attrs.role, el.textContent, el.hidden], ['entry-wait', 'status', SH.WAIT_SAY, false], 'строка оболочки:');
+    s.waitLine(false); eq(el.hidden, true, 'строка оболочки не гаснет:');
+  }
+});
+
+test('В7 · весь экран и поворот — телефону, по условию его вёрстки: ноутбук с тачскрином по щелчку мышью в полный экран не уходит', () => {
+  const sh = read('../proto3d/shell.js'), pg = read('../proto3d/page.html'), MQ = '(hover: none) and (pointer: coarse)';
+  ok(pg.split('@media ' + MQ + ' {').length - 1 >= 2, 'вёрстка телефона в page.html — по другому условию');
+  // телефон; ноутбук с тачскрином (палец есть, главный указатель — мышь); стол
+  const DEV = { phone: { mq: q => q === MQ, touch: 5 }, laptop: { mq: q => q === '(pointer: fine)', touch: 10 }, desk: { mq: q => q === '(pointer: fine)', touch: 0 } };
+  const winOf = d => { const w = { fs: 0, ArdetFS: { enter() { w.fs++; } }, ArdetAudio: { unlock() {}, playOnce() {} }, matchMedia: q => ({ matches: d.mq(q) }) }; if (d.touch) w.ontouchstart = null; return w; };
+  // оболочка: вход — дословно из shell.js (мир ещё не готов: захват мыши и вход тут ни при чём)
+  const shellGo = (d, late) => { const win = winOf(d);
+    new Function('$', 'window', 'navigator', 'document', 'h', 'awake', 'waitLine', 'entry', 'let entered = false, want = false, resume = null;\n' + cutY(sh, '  const lockMouse = () => {', '  const title = initTitle(') + '\nreturn { go };')(
+      () => null, win, { maxTouchPoints: d.touch }, { documentElement: { classList: { add() {} } } }, { ready: () => false, enter() {}, jump: () => false }, () => null, () => {}, { style: {} }).go(late);
+    return win.fs; };
+  eq([shellGo(DEV.phone, false), shellGo(DEV.laptop, false), shellGo(DEV.desk, false)], [1, 0, 0], 'вход жестом — просьб полного экрана (телефон, ноутбук с тачскрином, стол):');
+  eq(shellGo(DEV.phone, true), 0, 'поздний вход (жест уже взял ранний скрипт) просит полный экран ещё раз:');
+  // ранний скрипт страницы — то же условие
+  for (const f of ['../build/ardet3d.html', '../build/index.html']) {
+    const src = read(f).match(EARLY_RE)[1];
+    const early = d => { const q = earlyPage(winOf(d)); new Function('window', 'document', 'navigator', src)(q.win, q.doc, { maxTouchPoints: d.touch }); q.H.click({}); return q.win.fs; };
+    eq([early(DEV.phone), early(DEV.laptop), early(DEV.desk)], [1, 0, 0], f + ': ранний FALL IN — просьб полного экрана:');
+    ok(src.includes("window.matchMedia('" + MQ + "').matches") && !/ontouchstart|maxTouchPoints/.test(src), f + ': ранний скрипт судит по сенсорному экрану, а не по условию вёрстки');
+  }
+  ok(sh.includes("window.matchMedia('" + MQ + "').matches") && !/const mob = 'ontouchstart' in window/.test(sh), 'оболочка судит по сенсорному экрану, а не по условию вёрстки');
+});
+
+test('П2 · карточка ссылки: сразу за описью — og-теги с картиной 1200×630, адрес страницы и канонический, theme-color; у прежней игры — тот же набор со своим адресом; слов не прибавилось', () => {
+  const metaOf = (head, n) => (head.match(new RegExp('<meta (?:name|property)="' + n + '" content="([^"]*)">')) || [])[1];
+  // игра в объёме — собранные страницы; прежняя игра — шапка, как её подставит сборка (опись — образцом), и её страницы, если пересобраны
+  const cases = [['../build/index.html', read('../build/index.html'), 'https://ardet.art/'], ['../build/mobile.html', read('../build/mobile.html'), 'https://ardet.art/'],
+    ['шапка прежней игры (build.js)', OLD_HEAD().split('/* __OPIS__ */').join('опись листа. знаков: 5 000 000. из них видимых: 400. остальное отдано холсту. то же место текстом: /walk/') + '</head>', 'https://ardet.art/2d/'],
+    ...OLD_BUILT('теги карточки').map(([f, h]) => [f, h, 'https://ardet.art/2d/'])];
+  for (const [f, h, url] of cases) {
+    const head = h.slice(0, h.indexOf('</head>')), opis = metaOf(head, 'description');
+    ok(/^опись листа\. знаков: [\d ]+\. из них видимых: [\d ]+\./.test(opis || ''), f + ': описи нет');
+    eq(['og:title', 'og:description', 'og:image', 'og:image:width', 'og:image:height', 'og:url', 'og:type', 'twitter:card', 'theme-color'].map(n => metaOf(head, n)),
+      ['ARDET', opis, 'https://ardet.art/assets/scenes/entry-card.jpg', '1200', '630', url, 'website', 'summary_large_image', '#0D0B0A'], f + ': теги карточки:');
+    eq((head.match(/<link rel="canonical" href="([^"]*)">/) || [])[1], url, f + ': канонический адрес:');
+    // сразу за описью, в самом начале листа: разборщики ссылок дальше не читают
+    const i = h.indexOf('<meta name="description"'), j = h.indexOf('<link rel="canonical"'), between = h.slice(h.indexOf('>', i) + 1, j);
+    ok(i > 0 && j > i && j < 2200, f + ': теги карточки — не в начале листа: ' + j);
+    eq(between.replace(/<meta (?:name|property)="(?:og:[a-z:]+|twitter:card|theme-color)" content="[^"]*">/g, '').trim(), '', f + ': между описью и каноническим адресом — не только теги карточки:');
+    // слов не прибавилось: название — то же, что во вкладке; описание — опись; остальное — адреса, род и краска
+    ok(/<title>ARDET<\/title>/.test(head) && !/og:site_name|og:image:alt|twitter:title|twitter:description/.test(head), f + ': в карточке — новые слова');
+  }
+  // листы площадки — без карточки (их заворачивает площадка)
+  for (const f of ['../build/ardet3d.html', '../build/proto3d.html']) ok(!/og:image|rel="canonical"/.test(read(f).slice(0, 20000)), f + ': карточка ссылки в листе площадки');
+  // картина карточки: JPEG 1200×630, не тяжелее 300 КБ; в папку сайта её кладёт site.js; адрес — от того же корня, что страницы
+  const jpg = readFileSync(new URL('../assets/scenes/entry-card.jpg', import.meta.url));
+  ok(jpg[0] === 0xFF && jpg[1] === 0xD8 && jpg.length < 300 * 1024, 'картинка карточки — не JPEG или тяжелее 300 КБ: ' + jpg.length);
+  let size = null;
+  for (let p = 2; p + 9 < jpg.length && jpg[p] === 0xFF;) { const m = jpg[p + 1], len = jpg.readUInt16BE(p + 2); if (m >= 0xC0 && m <= 0xC2) { size = [jpg.readUInt16BE(p + 7), jpg.readUInt16BE(p + 5)]; break; } p += 2 + len; }
+  eq(size, [1200, 630], 'размер картинки карточки:');
+  ok(SITE.assetFiles().includes('assets/scenes/entry-card.jpg') && SITE.assetFiles().includes('assets/scenes/entry-wide.webp'), 'site.js не кладёт картинку карточки в папку сайта');
+  const bj = read('../build.js'), tpl = read('../src/template.html');
+  // адрес сайта — из одного места; прежняя игра и страница сайта берут шапку одной подстановкой, каждая — со своим адресом
+  ok(/const SITE_URL = 'https:\/\/ardet\.art\/';/.test(bj) && /<meta property="og:image" content="\/\* __SITE__ \*\/assets\/scenes\/entry-card\.jpg">/.test(tpl) && BUILD.SITE_URL === 'https://ardet.art/', 'адрес сайта — не из одного места');
+  ok(/\n  const html = fillHead\(TEMPLATE, HEAD_OLD\)\n/.test(bj) && /\n  const head = fillHead\(TEMPLATE\.slice\(0, headEnd\), HEAD_SITE\);\n/.test(bj) && BUILD.HEAD_OLD.url === 'https://ardet.art/2d/' && BUILD.HEAD_SITE.url === 'https://ardet.art/', 'страницы берут шапку не общей подстановкой, или адреса не свои');
+});
+
+// знак покрыт набором unicode-range («U+0000-00FF,U+0131,…»)?
+const rangeHas = (range, cp) => range.split(',').some(r => { const [a, b] = r.trim().slice(2).split('-').map(x => parseInt(x, 16)); return cp >= a && cp <= (b ?? a); });
+// правила @font-face листа: urls — файлы-источники по порядку; data — набор, вписанный в лист первым источником (байты woff2)
+const fontFaces = h => [...h.slice(0, h.indexOf('<script>')).matchAll(/@font-face\{font-family:'([^']+)';font-style:(\w+);font-weight:(\d+);font-display:(\w+);src:(url\(data:font\/woff2;base64,([A-Za-z0-9+\/=]+)\) format\('woff2'\),)?((?:url\([^):]+\) format\('woff2'\),?)+);unicode-range:([^}]+)\}/g)]
+  .map(m => ({ family: m[1], style: m[2], weight: +m[3], display: m[4], data: m[6] ? Buffer.from(m[6], 'base64') : null, urls: [...m[7].matchAll(/url\(([^)]+)\) format\('woff2'\)/g)].map(u => u[1]), range: m[8] }));
+
+test('И6 · шрифты рядом со страницей: свои файлы и @font-face вместо сервера Google; Press Start 2P — block; пути — из корня сайта и из /2d/; оттиск игры в объёме — одной гарнитурой, VT323 на её странице нет', () => {
+  const bj = read('../build.js'), tpl = read('../src/template.html'), pg = read('../proto3d/page.html'), css = read('../src/style.css');
+  for (const [n, t] of [['build.js', bj], ['src/template.html', tpl], ['proto3d/page.html', pg], ['src/style.css', css]]) ok(!/fonts\.g(?:oogleapis|static)\.com/.test(t), n + ' зовёт сервер шрифтов Google');
+  // страницы игры в объёме и листы — собранные; прежняя игра — шапка, как её подставит сборка, и её страницы, если пересобраны (old0…)
+  const PAGES = { site: '../build/index.html', siteM: '../build/mobile.html', sheet: '../build/ardet3d.html', proba: '../build/proto3d.html' };
+  const H = {}, F = {}; for (const k in PAGES) H[k] = read(PAGES[k]);
+  PAGES.old = 'шапка прежней игры (build.js)'; H.old = OLD_HEAD() + '<script>';
+  OLD_BUILT('шрифты').forEach(([f, h], i) => { PAGES['old' + i] = f; H['old' + i] = h; });
+  for (const k in PAGES) { F[k] = fontFaces(H[k]); ok(!/fonts\.g(?:oogleapis|static)\.com/.test(H[k]), PAGES[k] + ': сервер шрифтов Google'); ok(F[k].length >= 20, PAGES[k] + ': своих шрифтов нет'); }
+  ok(/\n  const html = fillHead\(TEMPLATE, HEAD_OLD\)\n/.test(bj), 'прежняя игра берёт шапку не той подстановкой, что сверена здесь');
+  const file = u => u.slice(u.lastIndexOf('/') + 1), dirOf = u => u.slice(0, u.lastIndexOf('/') + 1);
+  // нужные начертания — у каждой страницы, наборами latin и cyrillic; знаки набора покрыты: буквы, цифры, ё, ёлочки, тире, №
+  const NEED = [['Literata', 'normal', 400, 'literata'], ['Literata', 'normal', 600, 'literata'], ['Literata', 'italic', 400, 'literata-italic'], ['Montserrat', 'normal', 300, 'montserrat'], ['Montserrat', 'normal', 500, 'montserrat'], ['Press Start 2P', 'normal', 400, 'press-start-2p']];
+  const SIGNS = { latin: 'AZaz09.,:«»—…·', cyrillic: 'АЯаяЁё№' };
+  for (const k in F) for (const [family, style, weight, stem] of NEED) for (const sub of ['latin', 'cyrillic']) {
+    const face = F[k].find(q => q.family === family && q.style === style && q.weight === weight && file(q.urls[0]) === `${stem}-${sub}.woff2`);
+    ok(face, `${PAGES[k]}: нет ${family} ${style} ${weight}, набор ${sub}`);
+    for (const ch of SIGNS[sub]) ok(rangeHas(face.range, ch.codePointAt(0)), `${PAGES[k]}: ${family} ${sub} не покрывает «${ch}»`);
+  }
+  // что на деле набрано: щит и кнопка, строка ожидания и оттиск, бумага и протокол — каждый знак (кроме пробела) покрыт своим файлом гарнитуры
+  const typeset = [['Press Start 2P', 'normal', 400, 'FALL IN COMING SOON 31.12 · МОСКВА, 2026'], ['Montserrat', 'normal', 500, SH.WAIT_SAY + ' оттиск 54ddcf3 · 2026-12-22 КОЛЬЦО 1 · ЮГ'], ['Literata', 'normal', 400, 'Дверь на улицу. Не заперта. — Продолжить... «Ёлка» №7, 1986'], ['Literata', 'italic', 400, 'ночь первая, 3 часа']];
+  for (const [family, style, weight, text] of typeset) for (const ch of text.replace(/ /g, '')) ok(F.site.some(q => q.family === family && q.style === style && q.weight === weight && rangeHas(q.range, ch.codePointAt(0))), `страница сайта: «${ch}» в ${family} ${style} ${weight} — не своим файлом`);
+  // слова мира греческим, с макроном и с ятем — тоже своим файлом (иначе выпали бы в запасной шрифт)
+  for (const ch of 'ΓΝΩΘΙΣΑΥΤΟΝŌѣ') ok(F.site.some(q => q.family === 'Literata' && q.style === 'normal' && q.weight === 400 && rangeHas(q.range, ch.codePointAt(0))), `«${ch}» в тексте бумаги — не своим файлом`);
+  // Press Start 2P ждёт свой файл (кнопка не встаёт запасным шрифтом и не раздвигается), остальные — как были, с подменой
+  for (const k in F) for (const q of F[k]) eq(q.display, q.family === 'Press Start 2P' ? 'block' : 'swap', `${PAGES[k]}: font-display у ${q.family}:`);
+  // латинский набор Press Start 2P ещё и вписан в лист первым источником — те же байты, что в файле: кнопка FALL IN с первого кадра
+  // своей ширины (пустая рамка, пока едет файл, была на треть уже); остальное на страницах сайта — только файлами.
+  // Листы площадки несут latin и cyrillic всех своих гарнитур в себе (лист — один файл, Google он больше не зовёт); прочие наборы — рядом
+  const subOf = n => (n.match(/-(cyrillic-ext|latin-ext|cyrillic|greek|latin)\.woff2$/) || [])[1];
+  for (const k in F) for (const q of F[k]) { const n = file(q.urls[0]), sheetPage = k === 'sheet' || k === 'proba', inl = n === 'press-start-2p-latin.woff2' || (sheetPage && (subOf(n) === 'latin' || subOf(n) === 'cyrillic'));
+    ok(!!q.data === inl, `${PAGES[k]}: ${n} ${inl ? 'не вписан в лист' : 'вписан в лист'}`);
+    if (inl) ok(q.data.equals(readFileSync(new URL('../assets/fonts/' + n, import.meta.url))), `${PAGES[k]}: вписанный ${n} — не тот файл`); }
+  eq(['sheet', 'proba', 'site', 'old'].map(k => F[k].filter(q => q.data).length), [13, 12, 1, 1], 'вписанных наборов (лист с записками, проба, страница сайта, прежняя игра):');
+  ok(Buffer.byteLength(H.sheet) < 9 * 1024 * 1024 && Buffer.byteLength(H.site) < Buffer.byteLength(H.sheet) - 500 * 1024, 'лист площадки со шрифтами тяжелее 9 МБ, или страница сайта несёт шрифты в себе');
+  // пути: страница в корне (сайт, листы) — рядом, затем уровнем выше; прежняя игра в своей папке — уровнем выше (общая assets/), затем двумя
+  for (const k in F) { const want = /^old/.test(k) ? ['../assets/fonts/', '../../assets/fonts/'] : ['assets/fonts/', '../assets/fonts/'];
+    for (const q of F[k]) { eq(q.urls.map(dirOf), want, `${PAGES[k]}: где искать ${file(q.urls[0])}:`); ok(q.urls.every(u => file(u) === file(q.urls[0])), `${PAGES[k]}: источники одного правила — разные файлы`); } }
+  // файлы: каждый названный лежит в assets/fonts/ и он woff2; лишних там нет; лицензии OFL рядом; site.js кладёт на сайт и то и другое
+  const named = new Set(Object.values(F).flat().map(q => file(q.urls[0]))), site = SITE.assetFiles();
+  for (const n of named) { const b = readFileSync(new URL('../assets/fonts/' + n, import.meta.url)); ok(b.slice(0, 4).toString('latin1') === 'wOF2' && b.length > 4000, 'assets/fonts/' + n + ' — не woff2'); ok(site.includes('assets/fonts/' + n), 'site.js не кладёт на сайт assets/fonts/' + n); }
+  eq(site.filter(p => /^assets\/fonts\/.*\.woff2$/.test(p)).map(file).filter(n => !named.has(n)), [], 'в assets/fonts/ — файлы, которых ни одна страница не зовёт:');
+  for (const [lic, who] of [['OFL-Literata.txt', 'Literata Project Authors'], ['OFL-Montserrat.txt', 'Montserrat'], ['OFL-PressStart2P.txt', 'Press Start 2P Project Authors'], ['OFL-VT323.txt', 'VT323 Project Authors']]) {
+    const t = read('../assets/fonts/' + lic); ok(t.includes(who) && t.includes('SIL Open Font License, Version 1.1') && site.includes('assets/fonts/' + lic), 'лицензия ' + lic + ' — не та или не идёт на сайт');
+  }
+  ok(!site.some(p => /README|\.md$/.test(p)), 'на сайт идёт текст, не лицензия');
+  // VT323: на странице игры в объёме для сайта и в листе пробы его нет вовсе; у прежней игры и в листе со строкой записок (ими набрано) — есть
+  const mark = h => h.replace(/<script>[\s\S]*?<\/script>/g, '');
+  eq([F.site, F.siteM, F.proba, F.old, F.sheet].map(q => q.some(x => x.family === 'VT323')), [false, false, false, true, true], 'VT323 в правилах шрифтов (сайт, сайт-телефон, проба, прежняя игра, лист с записками):');
+  for (const k in F) if (/^old\d/.test(k)) ok(F[k].some(x => x.family === 'VT323'), PAGES[k] + ': прежняя игра осталась без VT323');
+  ok(!/VT323|PT Mono/.test(mark(H.site).replace(/#build-stamp\{position:absolute;[^}]*\}/, '')), 'на странице игры в объёме VT323 или PT Mono ещё кто-то зовёт');
+  // оттиск сборки: у игры в объёме — Montserrat 500, 11 px, правилом после прежнего; у прежней игры — как был
+  const stampOld = /#build-stamp\{position:absolute;[^}]*font-family:'PT Mono','VT323',monospace; font-size:11px;[^}]*\}/, stampNew = "#build-stamp{font:500 11px/1.3 Montserrat,'Helvetica Neue',Arial,sans-serif}";
+  for (const k of ['site', 'sheet']) { const m = mark(H[k]), i = m.search(stampOld); ok(i >= 0 && m.indexOf(stampNew) > i, PAGES[k] + ': оттиск — не Montserrat 500 11 px'); }
+  ok(stampOld.test(css) && !css.includes('#build-stamp{font:') && (bj.match(/#build-stamp\{font:/g) || []).length === 1 && /function titleCss\(\) \{[\s\S]*?#build-stamp\{font:500 11px\/1\.3 Montserrat[\s\S]*?\n\}\n/.test(bj), 'оттиск прежней игры изменён, или новое правило оттиска — не только в стилях заглавной игры в объёме');
+  for (const k in F) if (/^old\d/.test(k)) ok(stampOld.test(mark(H[k])) && !mark(H[k]).includes(stampNew), PAGES[k] + ': оттиск прежней игры изменился');
+  // вопросы автору не тронуты: печать вещи по-прежнему просит вес 700, перо шёпотов — Cormorant; правил для них сборка не пишет
+  ok(/#p3lookStamp \{[^}]*font: 700 [^;]*var\(--ui\);/.test(pg) && /#p3whisper \{[^}]*font: italic 400 [^;]*'Cormorant Garamond', Georgia, serif;/.test(pg), 'вес печати или гарнитура пера изменены');
+  ok(!Object.values(F).flat().some(q => q.family === 'Montserrat' && q.weight > 500) && !Object.values(F).flat().some(q => /Cormorant/.test(q.family)), 'сборка пишет правило для веса печати или пера шёпотов');
+});
+
+test('И2 · опись эфира — кожей бумаги игры: глухая бумага, линия 1 px и тень 6/6 без размытия, заголовок сепией; ползунки свои, зона касания 44; ярлык ♫ и вид прежней игры не тронуты', () => {
+  const pg = read('../proto3d/page.html'), au = read('../src/audio/ardet-tracks.js').replace(/\s+/g, ' ');
+  const rule = sel => { const i = pg.indexOf('\n' + sel + ' { '); ok(i >= 0, 'нет правила: ' + sel); return pg.slice(i + 1 + sel.length, pg.indexOf('}', i) + 1); };
+  // бумага — та же, что у осмотра
+  ok(/--paper: #E8DCC3; --sepia: #3A3026;/.test(pg) && /#p3look \{[^}]*\n?[^}]*background: var\(--paper\); color: var\(--sepia\);[^}]*box-shadow: 0 0 0 1px var\(--sepia\), 6px 6px 0 rgba\(13, 11, 10, 0\.55\);/.test(pg), 'бумага осмотра изменилась — сверить с ней опись');
+  eq(rule('html #ardetRadioPanel'), ' { background: var(--paper); color: var(--sepia); box-shadow: 0 0 0 1px var(--sepia), 6px 6px 0 rgba(13, 11, 10, 0.55); backdrop-filter: none; -webkit-backdrop-filter: none; }', 'бумага описи:');
+  eq(rule('html #ardetRadioPanel h4'), ' { color: var(--sepia); }', 'заголовок описи:');
+  // строка под мышью и в фокусе — как строка протокола: подчёркнута киноварью, без рамки браузера; текст — сепией
+  const row = rule('html #ardetRadioPanel button:hover, html #ardetRadioPanel button:focus-visible'), opt = rule('#p3lookOpts .p3opt:hover, #p3lookOpts .p3opt:focus-visible');
+  ok(/text-decoration: underline; text-decoration-color: var\(--cinnabar\);/.test(opt) && /outline: none;/.test(opt), 'строка протокола в фокусе — не подчёркнута киноварью: ' + opt);
+  eq(row, ' { color: var(--sepia);' + opt.slice(2), 'строка описи под мышью и в фокусе — не как строка протокола:');
+  // ползунки свои: без родного вида, дорожка — линия 1 px сепией, ручка — прямоугольник 10×18, без скруглений; фокус — подчёркнутая подпись
+  const inp = rule('html #ardetRadioPanel .vol input');
+  ok(/-webkit-appearance: none; appearance: none;/.test(inp) && /height: 18px;/.test(inp) && /border-radius: 0;/.test(inp) && /background: transparent;/.test(inp) && /outline: none;/.test(inp), 'ползунок — родной: ' + inp);
+  ok(/height: 18px;[^}]*background: linear-gradient\(var\(--sepia\), var\(--sepia\)\) 0 9px \/ 100% 1px no-repeat;/.test(rule('html #ardetRadioPanel .vol input::-webkit-slider-runnable-track')) && /height: 1px;[^}]*background: var\(--sepia\);/.test(rule('html #ardetRadioPanel .vol input::-moz-range-track')), 'дорожка — не линия 1 px сепией');
+  for (const t of ['::-webkit-slider-thumb', '::-moz-range-thumb']) { const r = rule('html #ardetRadioPanel .vol input' + t); ok(/width: 10px; height: 18px;/.test(r) && /border-radius: 0;/.test(r) && /background: var\(--sepia\);/.test(r) && !/cinnabar|#C23B2B/i.test(r), 'ручка ' + t + ' — не прямоугольник 10×18 сепией: ' + r); }
+  eq(rule('html #ardetRadioPanel .vol label:has(input:focus-visible) span'), ' { text-decoration: underline; text-decoration-color: var(--cinnabar); }', 'фокус ползунка:');
+  ok(pg.includes('\n@media (hover: none) and (pointer: coarse) { html #ardetRadioPanel .vol input { height: 44px; } html #ardetRadioPanel .vol label { padding-top: 0; padding-bottom: 0; } }\n'), 'зона касания ползунка на сенсорном экране — не 44 точки');
+  // киноварь — только метке ◉ (её ставит модуль) и подчёркиванию; скруглений нет
+  const mine = pg.slice(pg.indexOf('\nhtml #ardetRadioPanel {'), pg.indexOf('/* строка записки в кадре'));
+  ok(mine.length > 1500 && !/[^-]color: var\(--cinnabar\)|#C23B2B/i.test(mine) && !/border-radius: [1-9]/.test(mine) && !/blur\(/.test(mine), 'в коже описи — киноварь текстом, скругление или размытие');
+  ok(/#ardetRadioPanel button\.now::before\{content:'\\u25c9 ';color:#C23B2B\}/.test(au), 'метка ◉ играющего трека — не киноварью');
+  // вес правил: стиль модуля встаёт в шапку позже листа — каждое перекрытие начинается с html (у модуля — с #ardetRadioPanel)
+  const sels = [...mine.matchAll(/(?:^|\n|\{ )((?:html )?#ardetRadioPanel[^{]*)\{/g)].map(m => m[1]);
+  ok(sels.length >= 10 && sels.every(s => s.split(',').every(p => p.trim().startsWith('html #ardetRadioPanel'))), 'перекрытие без html впереди проиграет стилю модуля: ' + sels.filter(s => !s.startsWith('html ')).join(' | '));
+  // модуль не тронут — у прежней игры опись прежняя; её страницы перекрытия не несут; состав описи и прочерки — модуля
+  ok(/#ardetRadioPanel\{position:fixed;.{0,90}background:rgba\(238,227,203,0\.82\);color:#3A3026; backdrop-filter:blur\(4px\);-webkit-backdrop-filter:blur\(4px\); padding:10px 12px;box-shadow:0 8px 26px rgba\(0,0,0,\.45\);/.test(au) && /#ardetRadioPanel h4\{[^}]*color:#C23B2B;/.test(au) && /accent-color:#C23B2B;height:18px;margin:0\}/.test(au), 'стиль описи в модуле музыки изменён — у прежней игры вид другой');
+  ok(/else h\+='<div class="none">\\u2014<\/div>';/.test(au) && /<h4>опись эфира<\/h4>/.test(au), 'состав описи или прочерки изменены');
+  ok(read('../build/index.html').includes('html #ardetRadioPanel { background: var(--paper);') && !/html #ardetRadioPanel/.test(read('../build/2d/index.html')) && !/html #ardetRadioPanel/.test(read('../build/2d/mobile.html')), 'перекрытие — не в листе игры в объёме или попало к прежней игре');
+  // ярлык ♫ — как был (вопрос автору): его вид лист не задаёт
+  const rules = [...pg.slice(pg.indexOf('<style>\n'), pg.indexOf('</style>', pg.indexOf('<style>\n'))).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => [m[1].trim(), m[2]]);
+  const label = rules.filter(([sel]) => sel.split(',').some(q => /#ardetRadio(?:Wrap|Btn)/.test(q)));
+  ok(rules.length > 100 && label.length >= 3 && label.every(([, d]) => !/(?:^|[;\s])(?:background|box-shadow|backdrop-filter|color|border|font|width|height|filter)[\w-]*\s*:/.test(d)), 'лист задаёт вид ярлыка ♫: ' + label.map(r => r.join(' {')).join(' | '));
+});
+
+test('Д3 · у порога — без карточек квартала: зона у двери и на первых шагах к костру, поляна дома прежняя; в 30/60/100 ед. от двери карточек было 1/2/8 — стало 0/0/0', () => {
+  const mn = read('../proto3d/main.js'), Z = WH.doorFree, { R, PATH } = WH.DOOR_FREE;
+  eq([R, PATH], [110, 120], 'мера зоны:'); eq(WH.HOUSE_CLEAR, [-21, 21, -33, 5], 'поляна дома:');
+  // форма зоны: круг у двери и полоса той же ширины вдоль первых шагов прямой к костру
+  const d0 = [0, 0], f0 = [600, 0];
+  eq([Z(0, 0, d0, f0), Z(-109, 0, d0, f0), Z(-111, 0, d0, f0), Z(0, 109, d0, f0), Z(0, -111, d0, f0)], [true, true, false, true, false], 'круг у двери:');
+  eq([Z(120, 109, d0, f0), Z(120, -109, d0, f0), Z(60, 111, d0, f0), Z(229, 0, d0, f0), Z(231, 0, d0, f0), Z(190, 80, d0, f0), Z(200, 80, d0, f0)], [true, true, false, true, false, true, false], 'полоса вдоль пути и её конец:');
+  // путь в другую сторону — и полоса туда же: на юг; наискось (3 : 4)
+  eq([Z(0, 229, d0, [0, 600]), Z(0, 231, d0, [0, 600]), Z(229, 0, d0, [0, 600]), Z(-8, 156, d0, [300, 400]), Z(137.4, 183.2, d0, [300, 400]), Z(138.6, 184.8, d0, [300, 400]), Z(184.8, 138.6, d0, [300, 400])], [true, false, false, true, true, false, false], 'зона не поворачивается за путём:');
+  // мир: дверь и костёр — как их берёт main.js; карточки квартала — вещи рода «квартал»
+  const wh = W.locations.find(l => l.id === 'wake_house'), cf = W.locations.find(l => l.id === 'campfire');
+  const door = [wh.x + wh.w / 2, wh.y + wh.h], fire = [Math.round(cf.x + FIRE_PARTS.FX), Math.round(cf.y + FIRE_PARTS.FY)], TW = W.D.TOWN;
+  const Q = W.thingsIn(TW.x0, TW.y0, TW.x1, TW.y1).filter(t => t.kind === 'квартал'), dist = t => Math.hypot(t.ax - door[0], t.gy - door[1]);
+  const inZ = Q.filter(t => Z(t.ax, t.gy, door, fire)), rest = Q.filter(t => !Z(t.ax, t.gy, door, fire)), cnt = L => [30, 60, 100].map(r => L.filter(t => dist(t) < r).length);
+  eq(cnt(Q), [1, 2, 8], 'карточек квартала в 30/60/100 ед. от двери — было:'); eq(cnt(rest), [0, 0, 0], 'стало:');
+  ok(Math.min(...rest.map(dist)) >= R, 'ближайшая оставшаяся карточка ближе ' + R + ' ед. от двери: ' + Math.min(...rest.map(dist)).toFixed(0));
+  eq([Q.length, inZ.length], [69, 10], 'карточек квартала в городке и в зоне:'); ok(rest.filter(t => dist(t) < 400).length >= 15, 'квартал вокруг дома опустел');
+  // ничего не теряется: слов осмотра и света у вещей зоны нет
+  ok(inZ.every(t => !(t.look && t.look.length) && !t.light && !t.flat), 'в зоне — вещь со словами, светом или лежачая: ' + inZ.filter(t => (t.look && t.look.length) || t.light || t.flat).map(t => t.name));
+  // сборка сцены: прячутся только карточки квартала — и в объёме, и без него; дверь и костёр — те же точки
+  ok(/\{ const door = \[WHL\.x \+ WHL\.w \/ 2, WHL\.y \+ WHL\.h\], fire = \[SCENES\.fire\.cx, SCENES\.fire\.cy\];\n\s*for \(const c of cards\) \{ const T = c\.thing; if \(T\.kind === 'квартал' && !hidden\.has\(c\) && doorFree\(T\.ax, T\.gy, door, fire\)\) \{ hidden\.add\(c\); c\.volOnly = true; \} \} \}/.test(mn), 'сборка сцены не прячет карточки квартала у двери (или прячет не только их)');
+  ok(/fire: \{ name: 'у костра', cx: Math\.round\(CF\.x \+ FIRE_PARTS\.FX\), cy: Math\.round\(CF\.y \+ FIRE_PARTS\.FY\),/.test(mn) && /cardsAll\.set\(c\.volOnly \? zero : r, i \* 12\);/.test(mn), 'точка костра или отсев карточек в main.js изменились');
+});
+
+test('Д7 · дыхание камеры: встал — через 2,5 с покоя крен за 1,5 с сходит к нулю, с первым шагом возвращается; стоящий кадр — без крена с первого кадра; «меньше движения» — как было', () => {
+  const mn = read('../proto3d/main.js'), { rollStep, ROLL } = WH, REST = 2.5, dt = 1 / 60;
+  const run = (B, moving, sec) => { let k = null; for (let i = 0, n = Math.round(sec / dt); i < n; i++) k = rollStep(B, moving, REST, dt); return k; };
+  eq([ROLL.OUT, ROLL.IN], [1.5, 0.8], 'сроки схода и возврата:');
+  // стоит с первого кадра (и на снимке с ?tk=): крена нет, сколько ни стой
+  const B = { k: 0, still: REST + 1 };
+  eq(run(B, false, 20), 0, 'стоящий с первого кадра — множитель крена:');
+  // первый шаг: возвращается с нуля, без скачка, за IN секунд — до полной силы
+  const k1 = rollStep(B, true, REST, dt); ok(k1 > 0 && k1 < 0.002, 'первый шаг — скачок крена: ' + k1); eq(B.still, 0, 'шаг не сбросил счёт покоя:');
+  let prev = k1; for (let i = 0; i < 47; i++) { const k = rollStep(B, true, REST, dt); ok(k >= prev && k - prev < 0.04, 'возврат крена не плавный: ' + prev + ' → ' + k); prev = k; }
+  near(prev, 1, 1e-9, 'через 0,8 с хода множитель:'); eq(run(B, true, 5), 1, 'на ходу множитель:');
+  // встал: 2,5 с крен ещё полный, потом сходит — плавно и не дольше OUT секунд; дальше — ноль
+  eq(run(B, false, REST - 0.05), 1, 'за миг до срока покоя:');
+  prev = 1; for (let i = 0, n = Math.round((0.05 + ROLL.OUT) / dt) + 2; i < n; i++) { const k = rollStep(B, false, REST, dt); ok(k <= prev && prev - k < 0.03, 'сход крена не плавный: ' + prev + ' → ' + k); prev = k; }
+  eq(prev, 0, 'через 2,5 + 1,5 с покоя множитель:'); eq(run(B, false, 60), 0, 'минута покоя — множитель:');
+  // короткая остановка крен не трогает; шаг посреди схода возвращает его оттуда, где застал
+  run(B, true, 2); eq(run(B, false, 2), 1, 'остановка на 2 с сняла крен:'); run(B, true, 0.1);
+  run(B, false, REST + 0.75); const mid = B.k; ok(mid > 0.4 && mid < 0.6, 'середина схода: ' + mid); rollStep(B, true, REST, dt); ok(B.k > mid && B.still === 0, 'шаг посреди схода не вернул крен');
+  // main.js: покой — по ногам (не по взгляду), срок — срок таблицы покоя; состояние — устоявшееся; шаг кадра — от нуля до 0,1 с
+  ok(/\nconst POT_STILL = 2\.5,/.test(mn) && /\nconst headSway = \{ k: 0, still: POT_STILL \+ 1 \};\nlet headSwayT = null;\n/.test(mn), 'срок покоя или начальное состояние крена');
+  ok(/  const moving = Math\.hypot\(S\.vx, S\.vz\) \/ WALK;\n  const swayK = rollStep\(headSway, moving >= 0\.05, POT_STILL, headSwayT === null \? 0 : Math\.max\(0, Math\.min\(0\.1, S\.t - headSwayT\)\)\); headSwayT = S\.t;\n  if \(!S\.wake && !CALM && swayK > 0\) \{\n    const br = headRoll\(tk\) \* swayK;/.test(mn), 'крен в кадре — не по покою ног, или «меньше движения» и пробуждение его не снимают');
+  ok((mn.match(/headRoll\(/g) || []).length === 1 && !/0\.003 \* Math\.sin\(tk \* 0\.013\)/.test(mn), 'в main.js остался крен мимо счёта покоя');
 });
 
 test('круг правок · Г3: шов проступает на самой подделке — круг проявления по её мере (×1,6, от 24 до 100 ед.), а не 100 ед. у всех', () => {

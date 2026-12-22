@@ -1,7 +1,7 @@
 <title>Ardet в объёме</title>
 <meta name="claude:search" content="Проба игры ardet в объёме: прогулка от первого лица по двум местам — у жертвенного костра в посёлке (огонь, фигура в колпаке, Канцелярия, каланча, панельный дом) и на границе городка с пустыней (вал, дюны, пилон с обелиском). Картинка в две краски с растром, тёплые огни сплошным пятном. Ходить клавишами WASD и мышью, на телефоне — пальцами; можно менять место, время суток, вид растра и сравнить вещи объёмом и карточками.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Montserrat:wght@300;500&display=swap">
+<style id="p3fonts">/* __FONTS__ */</style>
 <style>
 /* один кадр на всё окно; подписи — поверх, красками канона: НОЧЬ, КОСТЬ, ПЕПЕЛ, СВЕЧА; бумага осмотра — как в игре */
 :root { --night: #0D0B0A; --bone: #D9CFB8; --ash: #8A8D8F; --candle: #E28A3A; --cinnabar: #C23B2B; --paper: #E8DCC3; --sepia: #3A3026;
@@ -139,6 +139,23 @@ body:has(#p3.cart) #ardetRadioWrap, body:has(#p3.cart) #ardetRadioPanel { displa
 #p3live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html:not(.p3in) #liaisonBtn, html:not(.p3in) #ardetRadioWrap { display: none; }   /* заглавная: сперва войти */
 html.p3wake #liaisonBtn, html.p3wake #ardetRadioWrap, html.p3wake #ardetRadioPanel { visibility: hidden; }   /* пробуждение: на экране ни строки */
+/* опись эфира (панель ♫) — кожей бумаги игры (И2 критики 22.12). Модуль музыки общий с прежней игрой (src/audio/ardet-tracks.js):
+   там опись — полупрозрачное стекло с размытием и мягкой тенью, заголовок киноварью, ползунки родные браузеру; у прежней игры
+   всё это остаётся. Здесь вид перекрыт: бумага глухая, линия 1 px сепией и жёсткая тень 6/6 — как у бумаги осмотра (#p3look);
+   заголовок сепией, киноварь — только метке ◉ играющего трека; строка под мышью и в фокусе подчёркнута киноварью, как строка
+   протокола (.p3opt). Ползунки свои: дорожка — линия 1 px, ручка — прямоугольник 10×18, фокус — подчёркнутая подпись; на
+   сенсорном экране зона касания — 44 точки. Состав описи и прочерки — модуля; ярлык ♫ не тронут. Селекторы начинаются
+   с html: стиль модуля встаёт в шапку позже этого листа и при равном весе победил бы */
+html #ardetRadioPanel { background: var(--paper); color: var(--sepia); box-shadow: 0 0 0 1px var(--sepia), 6px 6px 0 rgba(13, 11, 10, 0.55); backdrop-filter: none; -webkit-backdrop-filter: none; }
+html #ardetRadioPanel h4 { color: var(--sepia); }
+html #ardetRadioPanel button:hover, html #ardetRadioPanel button:focus-visible { color: var(--sepia); text-decoration: underline; text-decoration-color: var(--cinnabar); outline: none; }
+html #ardetRadioPanel .vol input { -webkit-appearance: none; appearance: none; height: 18px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; outline: none; cursor: pointer; }
+html #ardetRadioPanel .vol input::-webkit-slider-runnable-track { height: 18px; border: 0; border-radius: 0; background: linear-gradient(var(--sepia), var(--sepia)) 0 9px / 100% 1px no-repeat; }
+html #ardetRadioPanel .vol input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 10px; height: 18px; border: 0; border-radius: 0; box-shadow: none; background: var(--sepia); }
+html #ardetRadioPanel .vol input::-moz-range-track { height: 1px; border: 0; border-radius: 0; background: var(--sepia); }
+html #ardetRadioPanel .vol input::-moz-range-thumb { width: 10px; height: 18px; border: 0; border-radius: 0; box-shadow: none; background: var(--sepia); }
+html #ardetRadioPanel .vol label:has(input:focus-visible) span { text-decoration: underline; text-decoration-color: var(--cinnabar); }
+@media (hover: none) and (pointer: coarse) { html #ardetRadioPanel .vol input { height: 44px; } html #ardetRadioPanel .vol label { padding-top: 0; padding-bottom: 0; } }
 /* строка записки в кадре — бумага осмотра и подписи встают выше неё */
 body:has(#liaison.on) #p3look { bottom: calc(126px + env(safe-area-inset-bottom, 0px)); }
 body:has(#liaison.on) #p3foot { bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
