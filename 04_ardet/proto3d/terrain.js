@@ -88,8 +88,20 @@ export function makeToneAt(D, R) {
   };
 }
 
-// холст тона яруса: узлы → картинка, поверх — дороги и вода (артерии игры)
-export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint) {
+// ── ночная дорога (проба Г7 прогонов UX 21.12, ?nightroad=): днём дорога — тёмная полоса в тоне земли, а ночью от неё
+// оставались одни горизонтали. Под флагом у яруса есть второй холст — полотно дорог: доля дороги в точке (1 — полотно,
+// 0 — земля), теми же мазками, что дорога в тоне. Рисовальщик ночью печатает по нему кромки линией горизонталей (edges),
+// полотну даёт свою светлоту (surface) или то и другое (both); днём полотно не читается (render.js TERRAIN_FS, NIGHT_ROAD).
+// Без флага второго холста нет — тон земли тот же до точки. Дорога здесь — то, по чему идут: дороги сторон, кольцевые дуги
+// и тропы городка; вода, линия неба, улицы квартала, брошенная трасса и рельсы городка — нет
+export const NIGHT_ROADS = ['edges', 'surface', 'both'];
+export const nightRoadOf = q => (NIGHT_ROADS.includes(q) ? q : null);
+const PATH_ST = new Set(['trail', 'path']);
+export const nightRoadLine = line => (line.kind === 'road' || line.kind === 'arc') && (!line.town || (line.kind === 'road' && PATH_ST.has(line.pts[0] && line.pts[0].st)));
+
+// холст тона яруса: узлы → картинка, поверх — дороги и вода (артерии игры). road — холст полотна дорог (ночная дорога, флаг):
+// он ложится по тем же мазкам, что дорога в тоне, а вода его режет; без него тон тот же, что был
+export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null) {
   const W1 = L.nx + 1, H1 = L.ny + 1;
   const small = document.createElement('canvas'); small.width = W1; small.height = H1;
   const sc = small.getContext('2d'), im = sc.createImageData(W1, H1);
@@ -106,21 +118,28 @@ export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint) {
   c.drawImage(small, 0.5, 0.5, W1 - 1, H1 - 1, 0, 0, w, h);
   const kx = w / (L.x1 - L.x0), ky = h / (L.y1 - L.y0);
   c.lineCap = 'round'; c.lineJoin = 'round';
+  let rc = null;
+  if (road) {
+    road.width = w; road.height = h; rc = road.getContext('2d');
+    rc.fillStyle = 'rgb(0,0,0)'; rc.fillRect(0, 0, w, h); rc.lineCap = 'round'; rc.lineJoin = 'round';
+  }
   for (const line of lines) {
     if (line.kind === 'sky') continue;
     let open = false, hw = 3, water = false;
+    const mark = rc && (line.kind === 'river' || nightRoadLine(line));            // полотно: дорога — светом, вода — режет
     const flush = () => {
       if (!open) return;
       c.strokeStyle = water ? 'rgb(26,26,26)' : 'rgb(128,128,128)';
       c.lineWidth = Math.max(1, 2 * hw * kx); c.stroke(); open = false;
+      if (mark) { rc.strokeStyle = water ? 'rgb(0,0,0)' : 'rgb(255,255,255)'; rc.lineWidth = c.lineWidth; rc.stroke(); }
     };
     for (let i = 0; i < line.pts.length; i++) {
       const p = line.pts[i];
       const ok = p.st && !RAISED.has(p.st) && p.x > L.x0 - 40 && p.x < L.x1 + 40 && p.y > L.y0 - 40 && p.y < L.y1 + 40;
       if (!ok) { flush(); continue; }
       const X = (p.x - L.x0) * kx, Y = (p.y - L.y0) * ky;
-      if (!open) { c.beginPath(); c.moveTo(X, Y); open = true; hw = p.hw || 3; water = line.kind === 'river'; }
-      else c.lineTo(X, Y);
+      if (!open) { c.beginPath(); c.moveTo(X, Y); open = true; hw = p.hw || 3; water = line.kind === 'river'; if (mark) { rc.beginPath(); rc.moveTo(X, Y); } }
+      else { c.lineTo(X, Y); if (mark) rc.lineTo(X, Y); }
     }
     flush();
   }

@@ -6439,5 +6439,175 @@ test('круг правок · правка канцелярии: бумага �
   }
 });
 
+// ── НОЧНАЯ ДОРОГА (Г7 прогонов UX 21.12, weave/UX_GAMEDEV_2026-12-21.md; выбор автора 22.12 — «Ночная дорога»): днём дорога —
+// тёмная штриховая полоса, ночью от неё оставались одни горизонтали. Проба под флагом ?nightroad=edges | surface | both: кромки
+// линией горизонталей, полотну своя светлота, то и другое. Днём кадр тот же; без флага — прежняя игра. Полотно дорог — второй
+// холст яруса (terrain.js toneCanvas road), печать — ветка NIGHT_ROAD шейдера земли (render.js TERRAIN_FS) ──
+const TRN = await import('../proto3d/terrain.js');
+const G7_RAISED = (await import('../src/world/arteries.js')).RAISED;
+// разбор пробы — по первой просьбе, внутри проверки: если в исходниках чего-то нет, падает проверка, а не весь лист
+let G7c = null;
+const g7 = () => G7c || (G7c = (() => {
+  const rd = read('../proto3d/render.js'), mn = read('../proto3d/main.js'), tr = read('../proto3d/terrain.js');
+  const fs = (/const TERRAIN_FS = `([\s\S]*?)`;/.exec(rd) || [])[1];
+  if (!fs) throw new Error('в render.js нет шейдера земли');
+  // препроцессор шейдера — только #ifdef NIGHT_ROAD / #endif, как в нём (вложенных нет): ветка с флагом и без
+  const pre = (src, on) => { const out = []; let keep = true; for (const l of src.split('\n')) { if (l.trim() === '#ifdef NIGHT_ROAD') { keep = on; continue; } if (l.trim() === '#endif') { keep = true; continue; } if (keep) out.push(l); } return out.join('\n'); };
+  const curve = l => { const t = Math.min(1, Math.max(0, (l - 0.10) / 0.75)); return t * t * (3 - 2 * t); };   // кривая оттиска (LIGHT_GLSL curve)
+  const fract = x => x - Math.floor(x);
+  const nrHash = (x, y) => { x = fract(x * 0.1031); y = fract(y * 0.1030); const d = x * (y + 33.33) + y * (x + 33.33); x += d; y += d; return fract((x + y) * x); };
+  // свет кадра — из main.js skyLight как есть: солнце (k по высоте) и луна (m)
+  const sl = mn.slice(mn.indexOf('function skyLight()'), mn.indexOf('// ── ход: вязкий'));
+  const sunB = /const k = ([^;]+);\n\s*return \{ dir, sun: ([^,]+), amb: ([^,]+),/.exec(sl), moonB = /return \{ dir, sun: ([^,]+), amb: ([^,]+), night:/.exec(sl.slice(sl.indexOf('const m = sk.moon')));
+  if (!sunB || !moonB) throw new Error('в main.js нет света суток');
+  const smooth = k => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
+  const skyF = p => { const sk = GSKY.skyAt(p);
+    if (sk.sun) { const k = new Function('sk', 'smooth', 'return ' + sunB[1])(sk, smooth); return { amb: new Function('return ' + sunB[3])(), sun: new Function('k', 'return ' + sunB[2])(k) }; }
+    const m = sk.moon; return { amb: new Function('m', 'return ' + moonB[2])(m), sun: new Function('m', 'return ' + moonB[1])(m) }; };
+  // что идёт в шейдер земли: uNR из drawScene (render.js) — выражение как есть
+  const nrE = (/const nr = (R\.nightRoad && !depthOnly \? \[[^\]]+\] : null);/.exec(rd) || [])[1];
+  if (!nrE) throw new Error('в render.js нет полотна ночной дороги в кадре');
+  const nrOf = (mode, F) => new Function('R', 'depthOnly', 'F', 'NIGHT_ROAD_TONE', 'ROAD_TONE', 'nightRoadKey', 'return ' + nrE + ';')({ nightRoad: mode }, false, F, RND.NIGHT_ROAD_TONE, RND.ROAD_TONE, RND.nightRoadKey);
+  // условие кромки в шейдере (одной строкой) и перевод его в JS: uNR — массивом, жребий пера — числом H
+  const edgeE = (/\n  if \((uNR\.x > 0\.5 && code < 0\.1.*?)\) code = 0\.4;/.exec(pre(fs, true)) || [])[1];
+  const js = s => s.replace(/uNR\.(\w)/g, (m, c) => 'uNR[' + 'xyzw'.indexOf(c) + ']').replace(/\babs\(/g, 'Math.abs(').replace(/nrHash\([^()]*\([^()]*\)[^()]*\)/g, 'H');
+  return { rd, mn, tr, fs, pre, curve, nrHash, skyF, nrOf, edgeE, js };
+})());
+
+test('Г7 · ночная дорога: флаг ?nightroad= — edges, surface, both; любое другое слово и без флага — прежняя игра', () => {
+  const G7 = g7();
+  eq(TRN.NIGHT_ROADS, ['edges', 'surface', 'both'], 'варианты:');
+  // адрес — выражение main.js как есть: ровно три слова, без подмен регистра и пробелов
+  const e = (/\nconst NIGHT_ROAD = ([^;]+);/.exec(G7.mn) || [])[1];
+  ok(e, 'в main.js нет флага ночной дороги');
+  const of = q => new Function('Q', 'nightRoadOf', 'return ' + e + ';')(new URLSearchParams(q), TRN.nightRoadOf);
+  eq(['', 'nightroad=edges', 'nightroad=surface', 'nightroad=both', 'nightroad=', 'nightroad=yes', 'nightroad=Edges', 'nightroad=both%20', 'phase=0.75&nightroad=both&tk=600', 'moon=bone'].map(of),
+    [null, 'edges', 'surface', 'both', null, null, null, null, 'both', null], 'вариант по адресу:');
+  // флаг доходит до рисовальщика и до сборки земли — один и тот же
+  ok(/R = createRenderer\(canvas, \{ nightRoad: NIGHT_ROAD \}\);/.test(G7.mn), 'рисовальщик не знает флага');
+  ok(/\n  if \(NIGHT_ROAD\) R\.nightRoadAt = \[CX, CY \* ZS\];/.test(G7.mn), 'рука пера стоит на сцене, а не на мире');
+  eq((G7.mn.match(/\bNIGHT_ROAD\b/g) || []).length, 4, 'флаг ночной дороги читают не только рисовальщик и сборка земли:');
+});
+
+test('Г7 · без флага — прежняя игра: шейдер земли без ветки пробы, у ярусов нет полотна, тон земли тот же до точки', () => {
+  const G7 = g7();
+  // шейдер: ветка NIGHT_ROAD — только под флагом; без него в шейдере нет ни полотна, ни ночи дороги
+  ok(/terrain: program\(gl, TERRAIN_VS, nightRoad \? defineIn\(TERRAIN_FS, 'NIGHT_ROAD'\) : TERRAIN_FS\)/.test(G7.rd), 'шейдер земли с веткой пробы собирается и без флага');
+  const off = G7.pre(G7.fs, false), on = G7.pre(G7.fs, true);
+  for (const w of ['uNR', 'uNRo', 'uRoad', 'road0', 'nrHash', 'nrNoise', 'cut', 'wp']) { ok(!new RegExp('\\b' + w + '\\b').test(off), 'без флага в шейдере земли — ' + w); ok(new RegExp('\\b' + w + '\\b').test(on), 'с флагом в шейдере нет ' + w); }
+  const def = new Function('return ' + (/const defineIn = ([^;]+);/.exec(G7.rd) || [])[1])();
+  eq(def('#version 300 es\nprecision highp float;', 'NIGHT_ROAD').split('\n').slice(0, 2), ['#version 300 es', '#define NIGHT_ROAD'], 'флаг в шейдере — не сразу за строкой версии:');
+  // кадр: без флага полотна в шейдер не идёт
+  eq(G7.nrOf(null, { amb: 0.11, sun: 0.24 }), null, 'без флага рисовальщик кладёт полотно:');
+  ok(/if \(R\.nightRoad\) \{ gl\.uniform1i\(pt\.u\.uRoad, 9\); gl\.uniform2f\(pt\.u\.uNRo, R\.nightRoadAt\[0\], R\.nightRoadAt\[1\]\); \}/.test(G7.rd), 'полотно привязывается и без флага');
+  // сборка земли: холстов полотна без флага нет — ярусы строятся прежним вызовом
+  const re = (/\n  const roads = ([^;]+);/.exec(G7.mn) || [])[1];
+  ok(re, 'в main.js нет холстов полотна');
+  const mk = new Function('NIGHT_ROAD', 'document', 'return ' + re + ';');
+  eq(mk(null, { createElement: () => ({}) }).length, 0, 'холсты полотна без флага:'); eq(mk('edges', { createElement: () => ({}) }).length, 4, 'холсты полотна с флагом:');
+  // тон земли: с холстом полотна и без — красный канал (тон) тот же точка в точку, без холста тон серый, как был
+  const L = { x0: 0, y0: 0, x1: 64, y1: 32, nx: 8, ny: 4, sx: 8, sy: 8, H: new Float32Array(45) };
+  const line = (kind, st, pts, extra = {}) => ({ kind, id: kind + ':' + st, ...extra, pts: pts.map(([x, y]) => ({ x, y, st, hw: 2 })) });
+  const lines = [line('road', 'trail', [[0, 16], [64, 16]]), line('river', 'stream', [[32, 0], [32, 32]]), line('road', 'street', [[0, 8], [64, 8]], { town: true }), line('sky', 'aqueduct', [[0, 4], [64, 4]])];
+  const toneAt = (x, y) => 0.3 + 0.4 * (x / 64);
+  const a = TRN.toneCanvas(L, toneAt, lines, G7_RAISED, 1), rc = makeCanvas(1, 1), b = TRN.toneCanvas(L, toneAt, lines, G7_RAISED, 1, rc);
+  ok(a.data.length > 0 && a.data.length === b.data.length, 'холст тона не тот');
+  let diffR = 0, gray = 0;
+  for (let i = 0; i < a.data.length; i += 4) { if (a.data[i] !== b.data[i]) diffR++; if (a.data[i] !== a.data[i + 1] || a.data[i] !== a.data[i + 2]) gray++; }
+  eq([diffR, gray], [0, 0], 'тон с полотном и без (разных точек), не серых точек без полотна:');
+});
+
+test('Г7 · днём кадр тот же: ночь дороги днём — ровно ноль, в сумерки, ночью и на рассвете — единица, между — по свету, без скачка', () => {
+  const G7 = g7();
+  const key = p => RND.nightRoadKey(G7.skyF(p));
+  // день под солнцем (высота от 0,12): ровно ноль — не сотая; часы проверки 0,25 — тоже
+  for (let p = 0; p < 0.42; p += 0.0005) if (GSKY.skyAt(p).sun.elev >= 0.12) eq(key(p), 0, 'ночь дороги днём на ' + p.toFixed(4) + ':');
+  eq([0.25, 0.49, 0.75, 0.95].map(p => +key(p).toFixed(3)), [0, 1, 1, 1], 'ночь дороги на часах 0,25 / 0,49 / 0,75 / 0,95:');
+  // сутки по шагу 0,0005 (≈ 0,36 с при 12-минутных сутках): нигде не прыгает больше чем на 0,1 — вход растянут на закат
+  let worst = 0, at = 0, prev = key(0);
+  for (let p = 0.0005; p <= 1.0001; p += 0.0005) { const v = key(p % 1); if (Math.abs(v - prev) > worst) { worst = Math.abs(v - prev); at = p; } prev = v; }
+  ok(worst <= 0.1, `ночь дороги прыгает на ${worst.toFixed(3)} у фазы ${at.toFixed(4)}`);
+  const ramp = []; for (let p = 0.38; p < 0.43; p += 0.0005) { const v = key(p); if (v > 0 && v < 1) ramp.push(p); }
+  ok(ramp.length >= 20, 'вход ночной дороги на закате короче десяти секунд: ' + ramp.length + ' шагов');
+  // в шейдере каждый след пробы стоит на ночи дороги nk: при nk = 0 тон, горизонтали и кромки — как без флага (жребий и ноль тоже)
+  const on = G7.pre(G7.fs, true);
+  const tone = (/\n  tone \+= (nk \* road0 \* uNR\.y);/.exec(on) || [])[1], cut = (/\n  bool cut = ([^;]+);/.exec(on) || [])[1], edge = G7.edgeE, js = G7.js;
+  ok(tone && cut && edge, 'в шейдере земли нет полотна, среза горизонталей или кромки');
+  const fT = new Function('nk', 'road0', 'uNR', 'return ' + js(tone) + ';'), fC = new Function('road0', 'H', 'nk', 'return ' + js(cut) + ';');
+  const fE = new Function('uNR', 'code', 'lum', 'roadW', 'road', 'H', 'nk', 'return ' + js(edge) + ';');
+  for (const H of [0, 0.3, 0.87, 0.999]) for (const r of [0, 0.3, 0.5, 0.51, 1]) {
+    eq(fT(0, r, [1, 0.65, 0, 1]), 0, 'днём полотно поднимает тон:');
+    eq(fC(r, H, 0), false, 'днём горизонтали на полотне сходят:');
+    eq(fE([1, 0.65, 0, 1], 0, 0.1, 0.2, 0.5, H, 0), false, 'днём печатаются кромки:');
+  }
+});
+
+test('Г7 · ночью полоса светлее обочины (surface, both) и кромки печатаются линией горизонталей (edges, both)', () => {
+  const G7 = g7();
+  const night = G7.skyF(0.75), day = G7.skyF(0.25), light = F => F.amb + F.sun;   // ровная земля: прямой свет — единица
+  near(light(night), 0.35, 1e-9, 'свет ночи:');
+  // что кладёт кадр: кромки — у edges и both, полотно — у surface и both, ночь — по свету
+  eq(['edges', 'surface', 'both'].map(m => G7.nrOf(m, night).map(v => +v.toFixed(3))), [[1, 0, 1], [0, +(RND.NIGHT_ROAD_TONE - RND.ROAD_TONE).toFixed(3), 1], [1, +(RND.NIGHT_ROAD_TONE - RND.ROAD_TONE).toFixed(3), 1]], 'кромки, подъём полотна, ночь (edges, surface, both):');
+  // полотно ночью — светлее любой земли сторон всех колец, городка и снега хотя бы на 0,15 доли кости; днём — та же тёмная полоса
+  const on = G7.pre(G7.fs, true), tone = (/\n  tone \+= (nk \* road0 \* uNR\.y);/.exec(on) || [])[1];
+  const lift = new Function('nk', 'road0', 'uNR', 'return ' + tone.replace(/uNR\.y/, 'uNR[1]') + ';');
+  const arr = n => JSON.parse((new RegExp('const ' + n + ' = (\\[[^\\]]+\\]);').exec(G7.tr) || [])[1]);
+  const grounds = [...arr('TOWN_TONE'), 0.84, ...arr('SIDE_TONE').flatMap(t => [1, 2, 3, 4, 5, 6, 7, 8, 9].map(r => t * (1 - 0.018 * (r - 1))))];
+  ok(grounds.length === 51 && Math.max(...grounds) === 0.84, 'земля сторон не та');
+  for (const mode of ['surface', 'both']) {
+    const u = G7.nrOf(mode, night), road = RND.ROAD_TONE + lift(u[2], 1, u);
+    for (const g of grounds) ok(G7.curve(road * light(night)) - G7.curve(g * light(night)) >= 0.15, `${mode}: ночью полоса не светлее земли ${g.toFixed(3)}: ${G7.curve(road * light(night)).toFixed(3)} против ${G7.curve(g * light(night)).toFixed(3)}`);
+    const ud = G7.nrOf(mode, day); eq(lift(ud[2], 1, ud), 0, mode + ': днём полотно светлее:');
+  }
+  { const u = G7.nrOf('edges', night); eq(lift(u[2], 1, u), 0, 'edges поднимает полотно:'); }
+  // днём полоса тёмная, как была: дорога 128 под солнцем темнее песка юга
+  ok(G7.curve(RND.ROAD_TONE * light(day)) < G7.curve(0.72 * light(day)) - 0.3, 'днём дорога не тёмная полоса');
+  // кромка: разрез поперёк дороги — доля дороги в точке (мазок с краем в точку мира, увеличенный вчетверо); fwidth — по соседу.
+  // Ночью кромка — по точке с каждой стороны, костью (код 0,4, как горизонтали); днём и по светлому (яркость от 0,42) — нет
+  ok(G7.edgeE, 'в шейдере земли нет кромки');
+  const fE = new Function('uNR', 'code', 'lum', 'roadW', 'road', 'H', 'nk', 'return ' + G7.js(G7.edgeE) + ';');
+  const m = x => Math.min(1, Math.max(0, 4.5 - Math.abs(x)));                 // полуширина 4 точки мира, край — в точку
+  const px = []; for (let i = -40; i <= 40; i++) px.push(i / 4 + 0.1);         // четыре точки кадра на точку мира
+  const marks = (mode, F, lum = 0.1, H = 0.5) => { const u = G7.nrOf(mode, F); return px.filter(x => fE(u, 0, lum, Math.abs(m(x + 0.125) - m(x - 0.125)), m(x), H, u[2])).map(x => +x.toFixed(3)); };
+  for (const mode of ['edges', 'both']) {
+    const e = marks(mode, night);
+    eq([e.length, e.filter(x => x < 0).length], [2, 1], mode + ': кромок ночью (всего, слева):');
+    ok(e.every(x => Math.abs(Math.abs(x) - 4) <= 0.5), mode + ': кромка не на краю дороги: ' + e);
+    eq([marks(mode, day).length, marks(mode, night, 0.5).length], [0, 0], mode + ': кромки днём и по светлому:');
+  }
+  eq(marks('surface', night).length, 0, 'surface печатает кромки:');
+  // перо сухое: штрих рвётся — около восьмой части клеток кромки пустует
+  const dry = +((/< ([\d.]+) \* nk$/.exec(G7.edgeE.trim()) || [])[1]);
+  let gap = 0, n = 0; for (let y = -60; y < 60; y++) for (let x = -60; x < 60; x++) { n++; if (!(G7.nrHash(x + 11, y + 11) < dry)) gap++; }
+  ok(gap / n > 0.08 && gap / n < 0.16, 'пропусков пера не около восьмой части: ' + (gap / n).toFixed(3));
+  // горизонтали на полотне ночью сходят: срез стоит на ядре полотна и перед ними
+  const cut = (/\n  bool cut = ([^;]+);/.exec(on) || [])[1], fC = new Function('road0', 'H', 'nk', 'return ' + G7.js(cut) + ';');
+  eq([fC(1, 0.999, 1), fC(0.51, 0, 1), fC(0.5, 0, 1), fC(0.3, 0.1, 1)], [true, true, false, false], 'срез горизонталей ночью (ядро, край ядра, кромка, обочина):');
+  ok(/#ifdef NIGHT_ROAD\n    if \(cut\) \{\}\n    else\n#endif\n    if \(lum < 0\.42\) \{/.test(G7.fs), 'горизонтали не сходят с полотна');
+});
+
+test('Г7 · полотно дорог: дороги сторон, дуги и тропы городка — да; вода режет; улицы квартала, трасса, рельсы, линия неба — нет', () => {
+  const G7 = g7();
+  const by = id => W.arteryLines.find(l => l.id === id);
+  const yes = ['road:south', 'road:north', 'road:east', 'road:west', 'road:plain', 'arc:silk', 'arc:caravan', 'arc:winter', 'arc:portage', 'arc:rail', 'arc:net', 'road:town-p-south', 'road:town-cross'];
+  const no = ['river', 'river:town', 'sky:south', 'road:q-main', 'road:q-upper', 'road:town-highway', 'arc:town-rail', 'sky:town-flyover'];
+  for (const id of [...yes, ...no]) ok(by(id), 'в мире нет линии ' + id);
+  eq(yes.filter(id => !TRN.nightRoadLine(by(id))), [], 'не дорога ночью:');
+  eq(no.filter(id => TRN.nightRoadLine(by(id))), [], 'дорога ночью:');
+  // тропы городка — все тропы (trail, path), улицы квартала — ни одной
+  const town = W.arteryLines.filter(l => l.town && l.kind === 'road');
+  eq(town.filter(l => TRN.nightRoadLine(l) !== ['trail', 'path'].includes(l.pts[0].st)).map(l => l.id), [], 'тропы и улицы городка:');
+  ok(town.filter(l => TRN.nightRoadLine(l)).length >= 40, 'троп городка мало');
+  // холст полотна: дорога и тропа — светом, вода режет дорогу, улица и линия неба на полотно не ложатся
+  const L = { x0: 0, y0: 0, x1: 64, y1: 32, nx: 8, ny: 4, sx: 8, sy: 8, H: new Float32Array(45) };
+  const line = (kind, st, pts, extra = {}) => ({ kind, id: kind + ':' + st, ...extra, pts: pts.map(([x, y]) => ({ x, y, st, hw: 2 })) });
+  const lines = [line('road', 'trail', [[0, 16], [64, 16]]), line('river', 'stream', [[32, 0], [32, 32]]), line('road', 'street', [[0, 8], [64, 8]], { town: true }),
+    line('road', 'path', [[0, 24], [64, 24]], { town: true }), line('arc', 'silk', [[10, 0], [10, 32]]), line('sky', 'aqueduct', [[0, 4], [64, 4]])];
+  const rc = makeCanvas(1, 1); TRN.toneCanvas(L, () => 0.5, lines, G7_RAISED, 1, rc);
+  const at = (x, y) => rc.data[(y * rc.width + x) * 4];
+  eq([rc.width, rc.height], [64, 32], 'холст полотна не в меру тона:');
+  eq([at(5, 16), at(50, 16), at(32, 16), at(20, 8), at(20, 24), at(10, 28), at(20, 4), at(20, 12)], [255, 255, 0, 0, 255, 255, 0, 0], 'полотно: дорога, дорога, вода на дороге, улица, тропа, дуга, линия неба, земля:');
+});
+
 console.log(`${pass}/${pass + fail} passed`);
 if (fail) process.exit(1);
