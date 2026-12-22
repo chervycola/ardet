@@ -55,6 +55,7 @@ import { breathAt } from '../src/render/breath.js';
 import { gameOn, initShell } from './shell.js';        // игра в объёме: заглавная, музыка, связь (в листе пробы спит)
 import { SEAM, seamKind, seamFrame, mediumOf, mediumByName, patternOf, glitchClock } from './seam.js';   // шов между зонами и носитель эпохи
 import { plateOf, plateUnder, plateMix, misregAt, scratchUniforms, penDry } from './plate.js';   // пластина кольца и перо по суткам
+import { skyProbeOf, skyProbe } from './sky.js';       // пробы Д1 и Д2 критики 22.12: небо костью днём, свой свет сумерек и рассвета
 import { U5_TEXT, PLACE_U5, buildTicket, buildEmber, emberLight, EMBER, flareAt, GREET, knockWave, trainStep, trainLights, TRAIN, WHISPER } from './under.js';   // изнанка: движок, U5 метро
 import { U7, U7_TEXT, PLACE_U7, STEAM, breathStep, frostStep, frostSpots, frostTime, FROST_R, dutyStep, dutyTalk, DUTY, capsuleLook, CIRCLE, circleStep, frostThin, STOVE_NEAR, STOVE_MEND, buildDuty, buildPuff, breathPuffAt, PUFF_LIFE, buildMeterDisc, buildWindowFrost } from './under7.js';   // U7 холодная жила
 import { U2, U2_TEXT, U2_STATE, PLACE_U2, CACHE, cacheStep, cacheNear, TYPIST, typistStep, typistBehind, BLOOM, UPPER, bloomZ, diggerLights, upperAnswer, buildCacheDoor, buildTypist, buildCopy, buildBloom, buildDiggers } from './under2.js';   // U2 катакомбы и подполье (этап 4)
@@ -139,6 +140,12 @@ const UNDER_FROM = Q.get('from') === 'east' ? 'east' : 'west';                  
 // снимок ровно в этот миг), &cartWalk=W:0:3261,S (лист: опись пройденного — ребро целиком или от–до ед.; под этим флагом опись в
 // карман не пишется)
 const CART_Q = ['1', 'all'].includes(Q.get('cart')) ? Q.get('cart') : null;
+// небо костью днём и свой свет сумерек и рассвета — пробы Д1 и Д2 критики 22.12 (weave/CRITIQUE_2026-12-22.md; слово автора 22.12:
+// «небо и сумерки тоже делай»; proto3d/sky.js): ?sky=bone — днём небо печатается костью, редкой точкой ночи (тон 0,93 у горизонта,
+// 0,8 к зениту), дымка и даль тянутся к нему, контур против неба — по его тону, солнцу — контур ночью; ?dusk=1 — вечер светлее ночи
+// и гаснет все сумерки, у горизонта светлая полоса; оба — сутки одной кривой. Для листа: &sun=ring|disc|bone (вид солнца на кости
+// неба), &skyTone=0.93,0.8, &skyVign=0.5, &duskBand=0.58, &duskAmb=0.42. Без флагов SKY_PROBE — null, и игра идёт, как шла
+const SKY_PROBE = skyProbeOf(k => Q.get(k));
 // рисовка карты (слово автора 21.12: «возможно, можно попробовать изменить рисовку»): &cartStyle=raster|atlas|sheet|engrave
 // (cartmap.js STYLES; без флага — sheet: слово автора 21.12 «Оборот листа», поправка к решению сборки §4.2; прочие — под флагом)
 const CART_STYLE = CART_STYLES.includes(Q.get('cartStyle')) ? Q.get('cartStyle') : 'sheet';
@@ -1657,7 +1664,9 @@ function tossFlare(J, tk) {
 }
 
 // ── свет суток: направление — по тени игры (world/sky.js shadowAt): тень на карте ложится туда же и той же длины ──
-function skyLight() {
+// Под флагами проб (?sky=bone, ?dusk=1 — proto3d/sky.js) запись света правится поверх прежнего счёта; без флагов — он сам
+function skyLight() { const L = skyLight0(); return SKY_PROBE ? skyProbe(L, W.skyAt(S.phase), SKY_PROBE) : L; }
+function skyLight0() {
   const sk = W.skyAt(S.phase), sh = W.shadowAt(S.phase);
   let dir = V3.norm([-sh.dx, 1, -ZS * sh.dy]);
   // ?lit=1 (стенд) — свет от смотрящего: рассмотреть форму, которая стоит к солнцу спиной. В игре не задаётся
@@ -2449,6 +2458,7 @@ function draw() {
     sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
     lights: lightBuf, lightsS: lightBufS, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
     haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, moonInk: sky.az === undefined ? MOON_INK : 0.4, moonCut: sky.az === undefined ? 1 : 0, fireZ: UND ? 1e9 : 7000, idZ: 900,
+    skyTone: sky.bone,                                   // небо костью (?sky=bone; sky.js): тон у горизонта, к зениту, крутизна, вид солнца, доля виньетки; без флага — нет
     wake: wakeAll,
     plate: pl, mis: misregAt(pl, tk), scr: CALM ? null : scratchUniforms(pl, tk / 60, R.w, R.h, plateK()), dry: penDry(S.phase), tick: tk, glitch: sw ? sw.glitch : 0, gclock: glitchClock(tk, CALM), seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1, dark: darkF, frost: UND ? UND.frostScreen : 0,
     // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)

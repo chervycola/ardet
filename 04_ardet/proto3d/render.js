@@ -16,7 +16,8 @@
 // сухим пером, с пропусками. Постройки колец из плана (SOLID_FS, bstroke) — штрихом в тени, у каждого кольца своя
 // семья; тон штриха — доля кости, которую печатает носитель кадра (uInk, таблицы inktone.js; пересчёт —
 // node proto3d/inktone-make.mjs). Луна (moon.js, uMoonAt) — киноварная плашка на целой точке: ущерб слева
-// и три потёка, как в плоской игре.
+// и три потёка, как в плоской игре. Небо костью днём (проба Д1 критики 22.12, ?sky=bone; sky.js) — ветка SKY_BONE оттиска: она
+// входит в шейдер только под флагом, без него оттиск прежний.
 // ═══════════════════════════════════════
 import { moonAt } from './moon.js';                     // где луна в кадре: её потёки печатаются в точках кадра
 
@@ -925,6 +926,17 @@ vec3 dirQ(vec3 d) {
 }
 // тон точки для выбора краски контура: у форм он записан в R, у земли и карточек — по краске
 float lumOf(vec4 s) { if (s.b > 0.0015) return s.r; return s.g > 0.9 ? s.r * 0.7 : s.g > 0.7 ? 0.6 : s.g > 0.5 ? 0.9 : s.g > 0.3 ? 1.0 : s.g > 0.1 ? 0.0 : s.r; }
+#ifdef SKY_BONE
+// небо костью (проба Д1 критики 22.12, ?sky=bone; proto3d/sky.js): днём небо печатается тоном — редкой точкой ночи по кости, растром
+// носителя. uSky: x — тон у горизонта, y — к зениту, z — крутизна спада от горизонта, w — вид солнца (0 — костью, как было; 1 — кольцо
+// ночью; 2 — диск ночью); uSkyVig — доля виньетки пластины на небе. Ночью x = y = 0 — и кадр тот же, что без флага. el — синус
+// высоты над горизонтом
+uniform vec4 uSky;
+uniform float uSkyVig;
+float skyBone(float el) { float b = max(0.0, 1.0 - el * uSky.z); return uSky.y + (uSky.x - uSky.y) * b * b; }
+// тон неба в точке: дымка у горизонта, как была, и кость неба — что светлее; ниже горизонта — туман
+float skyLum(float el) { if (el < 0.0) return uFogLum; float hb = max(0.0, 1.0 - el * 3.5); return max(uHaze * hb * hb, skyBone(el)); }
+#endif
 
 // ── свои носители колец 1–3 (seam.js stipple · tessera · woodcut; слово автора 20.12 — вопрос 1 записки о рисовке эпох,
 // вариант «б»): порог ветки в целой точке узора. Все три неподвижны; тон честный (доля ночи ≈ 1 − яркость), кроме ножа днём:
@@ -1109,6 +1121,10 @@ void main() {
     float el = dir.y;
     float hBand = max(0.0, 1.0 - el * 3.5);
     lum = uHaze * hBand * hBand;
+#ifdef SKY_BONE
+    lum = max(lum, skyBone(el));                                  // кость неба поверх дымки; ночью — ноль
+    float sunR = 1e9;                                             // солнце: где точка на его диске (квадрат радиуса в мере диска)
+#endif
     if (el < 0.0) lum = uFogLum;
     // звёзды: по одной точке в клетке узора, не каждая клетка
     vec2 cell = floor(q.xy / 9.0);
@@ -1128,6 +1144,9 @@ void main() {
       vec2 mc = vec2(pm) + 0.5 - uMoonAt.xy;                                          // от середины диска, в точках кадра
       if (abs(mc.x) < 9.0 * uMoonAt.z + 1.0 && mc.y < 9.0 * uMoonAt.w + 1.0 && mc.y > -18.0 * uMoonAt.w - 1.0 && texelFetch(uDepth, pm, 0).r >= 1.0) {
         float mu = mc.x / uMoonAt.z, mv = mc.y / uMoonAt.w;                           // в точках плоской игры
+#ifdef SKY_BONE
+        if (uMoonCut < 0.5) sunR = mu * mu + mv * mv;
+#endif
         if (mu * mu + mv * mv < 81.0) { behind = true; if (moonLit(mu, mv)) code = uMoonInk; }
         else if (moonRed) {
           // потёки — краска стекла с формы: столбики под диском в точках кадра, числа плоской игры в мере диска на экране
@@ -1144,6 +1163,11 @@ void main() {
         }
       }
     }
+#ifdef SKY_BONE
+    // солнце на костяном небе: костяной диск по кости пропадает. Кольцо (вид 1) — диск костью, без точек растра, по его краю линия
+    // ночью в точку плоской игры, пока небо костью; диск ночью (вид 2) — пока небо за ним светлое. Киноварь — краска луны
+    if (sunR < 81.0 && code > 0.3 && code < 0.5 && uSky.x > 0.0 && ((uSky.w > 0.5 && uSky.w < 1.5 && sunR >= 64.0) || (uSky.w > 1.5 && skyBone(el) >= 0.5))) code = 0.2;
+#endif
     // край диска горит: там, где небо встречает дальнюю землю, — нитка сплошного тепла
     float db = texelFetch(uDepth, clamp(p - ivec2(0, 1), ivec2(0), mx), 0).r;
     if (db < 1.0 && uNear * uFar / (uFar - db * (uFar - uNear)) > uFireZ) code = 0.6;
@@ -1159,6 +1183,12 @@ void main() {
 
   // контур: скачок глубины, которого не объясняет наклон плоскости (глубина в буфере линейна по экрану)
   bool edge = false;
+#ifdef SKY_BONE
+  // контур против неба — по тону неба: на светлом (днём — кость, в сумерки — полоса у горизонта) линия ночью, и тёмной вещи она не
+  // нужна; на тёмном (ночь и её дымка) — ноль, как было, линия костью
+  float skyE = skyLum(dir.y);
+  if (skyE < 0.5) skyE = 0.0;
+#endif
   if (uEdges > 0.5 && !sky) {
     float tol = 0.055 * (1.0 - d) + 2e-7;
     ivec2 offs[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
@@ -1166,7 +1196,11 @@ void main() {
     for (int i = 0; i < 4; i++) {
       ivec2 pn = clamp(p + offs[i], ivec2(0), mx), po = clamp(p - offs[i], ivec2(0), mx);
       float dn = texelFetch(uDepth, pn, 0).r, dop = texelFetch(uDepth, po, 0).r;
+#ifdef SKY_BONE
+      if (dn - (2.0 * d - dop) > tol && dn - d > tol) { far = dn >= 1.0 ? skyE : lumOf(texelFetch(uScene, pn, 0)); }
+#else
       if (dn - (2.0 * d - dop) > tol && dn - d > tol) { far = dn >= 1.0 ? 0.0 : lumOf(texelFetch(uScene, pn, 0)); }
+#endif
     }
     bool solidInk = s.a < 0.5;                                        // огонь и тёплое — без контура
     if (far >= 0.0) { if (!solidInk) { code = far < 0.5 ? 0.4 : 0.2; edge = true; } }
@@ -1179,7 +1213,11 @@ void main() {
           ivec2 pn = clamp(p + (i == 0 ? ivec2(1, 0) : ivec2(0, 1)), ivec2(0), mx);
           vec4 sn = texelFetch(uScene, pn, 0);
           if (abs(sn.b - s.b) > 0.002 && sn.a > 0.5) {               // сосед без контура (огонь, пар) линии не даёт и с этой стороны
+#ifdef SKY_BONE
+            float other = texelFetch(uDepth, pn, 0).r >= 1.0 ? skyE : lumOf(sn);
+#else
             float other = texelFetch(uDepth, pn, 0).r >= 1.0 ? 0.0 : lumOf(sn);
+#endif
             if (abs(mine - other) < 0.55) { code = max(mine, other) < 0.25 ? 0.4 : 0.2; edge = true; }
           }
         }
@@ -1273,7 +1311,15 @@ void main() {
       float wipe = 0.5 + 0.5 * sin(dot(gl_FragCoord.xy, vec2(0.94, 0.34)) / uRes.y * 20.0 + 2.5 * snz(gl_FragCoord.xy * 0.006 + 13.0));
       vk += uVig.w * wipe * wipe;
     }
+#ifdef SKY_BONE
+    // небо костью: на небо виньетка ложится тоном — точки ночи к краю гуще (доля uSkyVig), порог растра тот же; гладкой серой по
+    // кости нет. Небо гаснет — приём сходит (vs → 0): ночью виньетка та же, что без флага
+    float vs = sky && code < 0.1 && uMode != 2 ? clamp(uSky.x * 4.0, 0.0, 1.0) : 0.0;
+    if (vs > 0.0 && lum > thB && lum * (1.0 - vs * uSkyVig * min(vk, 0.85)) <= thB) col = NIGHT;
+    col = mix(col, NIGHT, (1.0 - vs) * min(vk, 0.85));
+#else
     col = mix(col, NIGHT, min(vk, 0.85));
+#endif
   }
   // кромка: кадр по краю осыпается точками ночи — у самого края гуще, крупными выщербинами (числа плоской игры: полоса —
   // две ширины кромки, выщербина — четыре её точки); стоит на листе
@@ -1684,8 +1730,10 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, R.w, R.h);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    const pp = P.post;
+    // небо костью (?sky=bone; main.js F.skyTone): оттиск с веткой SKY_BONE собирается по первой просьбе кадра; без флага — прежний
+    const pp = F.skyTone ? (P.postSky || (P.postSky = program(gl, POST_VS, defineIn(POST_FS, 'SKY_BONE')))) : P.post;
     gl.useProgram(pp.p);
+    if (F.skyTone) { const t = F.skyTone; gl.uniform4f(pp.u.uSky, t[0], t[1], t[2], t[3]); gl.uniform1f(pp.u.uSkyVig, t[4] ?? 1); }
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, sceneTex);
     gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, depthTex);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, F.noiseTex);
