@@ -1,0 +1,11 @@
+__pycache__/
+venv/
+# записи матчей и результаты запуска: видео в репозиторий не идёт
+*.mkv
+*.mp4
+*.avi
+primer/zapisi/
+primer/match1/
+primer/match2/
+primer/razminki/
+primer/*_setka_*.png
