@@ -62,6 +62,7 @@
 | [`WINDOWS.md`](WINDOWS.md) | Окна диалога — промты бумажных окон |
 | [`LUMA_PROJECT.md`](LUMA_PROJECT.md) | Основной промт проекта для Luma Dream Machine, вер. 3 (бывший `REVE_PROJECT.md` вер. 2; на старое имя ссылаются `INK.md`, `src/render/ink.js`, `src/render/plate.js`) · *из ветки inspiring-goodall* |
 | [`STYLE_SYSTEM.md`](STYLE_SYSTEM.md) | Стиль-система фаз (решение автора 2026-07-26): четыре эталона день/ночь/наложение/треск + правило сборки кадра · *из ветки inspiring-goodall* |
+| [`PATTERNS_SHIMMER_2026-12-22.md`](PATTERNS_SHIMMER_2026-12-22.md) | Узоры-переливы для проектора, прогон 22.12: 72 кадра на пяти сетках, петли и перетекания на четырёх видеомоделях, три петли 1080p; промты петель — [`PROJECTOR_LOOPS_2026-12-22.md`](PROJECTOR_LOOPS_2026-12-22.md) · *из ветки inspiring-goodall, 22.12* |
 | `G0_1_v1.png`, `G0_1_v2.png` | Два кандидата эталона городка G0.1 (FLUX.2 Max, 2K) |
 | `G0_1_v2_dark.png`, `G0_1_pano.png` | Принятый эталон G0.1 — погашенный и растянутый в панораму; эталон масштаба и зерна мира |
 | `disc-map.png` | Карта-схема диска — лист 1 дела о мире |
