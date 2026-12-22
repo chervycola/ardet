@@ -80,9 +80,14 @@ export const SEAM = {
   recenter: { unravel: 0.5, under: 0, turn: 0, assemble: 0.8, blocks: [], glitch: 0, sound: false },
 };
 
+// «меньше движения» (прогоны UX 21.12, У11: его включают от укачивания и мигрени, а сбой перебрасывал блоки каждый кадр):
+// сбой сборки слабее (K) и перебрасывается не чаще HZ раз в секунду — часы сбоя идут ступенями (шаг мира — 60 в секунду)
+export const GLITCH_CALM = { K: 0.3, HZ: 4 };
+export const glitchClock = (tick, calm) => (calm ? Math.floor(tick * GLITCH_CALM.HZ / 60) * 60 / GLITCH_CALM.HZ : tick);
+
 // шов в числа оттиска. sm: { kind, stage: unravel | under | assemble, k (распущено, 0…1), t (с в такте),
 // close (изнанка встаёт ребром, 0…1), clock (с от начала шва) }; calm — «меньше движения»: поворот почти мгновенный,
-// ряды ползут втрое тише. Отдаёт u = [распущено, нити изнанки, поворот (0 лицо · 1 изнанка · 2 лицо), часы],
+// ряды ползут втрое тише, сбой слабее. Отдаёт u = [распущено, нити изнанки, поворот (0 лицо · 1 изнанка · 2 лицо), часы],
 // wake = [0, клетка ниже строки, клетка выше, строка], glitch и medLine — до какой строки лёг новый носитель
 export function seamFrame(sm, calm = false) {
   const P = SEAM[sm.kind] || SEAM.recenter, turn = P.turn > 0 ? (calm ? 0.06 : P.turn) : 0;
@@ -101,7 +106,7 @@ export function seamFrame(sm, calm = false) {
   if (!turn) { out.u[0] = (1 - smooth(sm.t / P.assemble)) * ease; return out; }
   const half = turn * 0.5;
   out.u[2] = sm.t < half ? 1.5 + 0.5 * (sm.t / half) : 0;
-  out.glitch = P.glitch * Math.pow(1 - clamp(sm.t / P.assemble, 0, 1), 2);
+  out.glitch = P.glitch * (calm ? GLITCH_CALM.K : 1) * Math.pow(1 - clamp(sm.t / P.assemble, 0, 1), 2);
   const B = P.blocks, n = B.length - 1;
   if (n < 1) return out;
   const s = clamp((sm.t - half) / Math.max(0.01, P.assemble - half), 0, 1) * n;

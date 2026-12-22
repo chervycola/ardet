@@ -426,7 +426,11 @@ export function houseBeam(day, moon, sky = null) {
   return { dir: d < 0.5 ? (sky || ROOM_MOON) : ROOM_MOON, a: (0.3 + 0.95 * moon) * (1 - d) + 0.34 * d };
 }
 
-// ── что в доме можно осмотреть: id вещи игры (world/house.js THINGS — слова оттуда), где на неё смотреть, как близко ──
+// дело двери (прогоны UX 21.12, У8): есть, пока дверь прикрыта. Открытая закроется сама, когда странник отойдёт (main.js
+// houseStep) — «⌂ выйти» у открытой двери её захлопывал. h — что с домом сейчас ({ door: 0…1 })
+export const doorUse = h => (h && h.door > 0.5 ? null : 'door');
+// ── что в доме можно осмотреть: id вещи игры (world/house.js THINGS — слова оттуда), где на неё смотреть, как близко;
+// use — дело вещи: слово или правило от того, что с домом ──
 export const HOUSE_TARGETS = [
   { id: 'h_bed', x: -12.5, y: 4.4, z: -22, r: 5 },
   { id: 'h_bed2', x: (HS.BED2.x0 + HS.BED2.x1) / 2, y: 4.4, z: -22, r: 5 },
@@ -434,7 +438,7 @@ export const HOUSE_TARGETS = [
   { id: 'h_window', x: -3.5, y: 10.5, z: -29.4, r: 4 },
   { id: 'h_stove', x: HS.STOVE.x0, y: 6, z: -13, r: 4.5 },
   { id: 'h_boots', x: HS.BOOTS.x + 1, y: 1.4, z: HS.BOOTS.z + 1, r: 2.4, boots: true },
-  { id: 'h_door', x: 0, y: 7.5, z: -0.9, r: 4.5, use: 'door' },
+  { id: 'h_door', x: 0, y: 7.5, z: -0.9, r: 4.5, use: doorUse },
 ];
 // свет дома, кроме огонька у сердца: окно комнаты — луной или серым днём; щель двери
 export function houseLights(day, moon) {

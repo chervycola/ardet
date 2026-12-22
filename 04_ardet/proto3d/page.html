@@ -23,13 +23,24 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 #p3 button:active { background: var(--bone); color: var(--night); }
 #p3foot { position: absolute; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-#p3at { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
+/* ряд подписи пропускает палец к кадру — ловят только кнопки (прогоны UX 21.12, У3: палец, лёгший на подпись, странника не вёл) */
+#p3at { display: flex; align-items: center; gap: 10px; pointer-events: none; }
+#p3acts { display: flex; align-items: center; gap: 10px; }
+#p3at button { pointer-events: auto; }
 #p3name { background: rgba(13, 11, 10, 0.78); padding: 6px 9px; }
-#p3hint { font: 400 11px/1 var(--ui); color: var(--bone); background: rgba(13, 11, 10, 0.78); padding: 4px 7px; letter-spacing: 0.12em; border: 1px solid rgba(217,207,184,0.3); }
+#p3hint, #p3hintF { font: 400 11px/1 var(--ui); color: var(--bone); background: rgba(13, 11, 10, 0.78); padding: 4px 7px; letter-spacing: 0.12em; border: 1px solid rgba(217,207,184,0.3); }
 @media (hover: none) { #p3hint { display: none; } }
-#p3keys { color: var(--ash); background: rgba(13, 11, 10, 0.6); padding: 4px 8px; text-align: center; }
+/* фишка «F» у кнопки дела, как «E» у подписи (У7): только при мыши — под захватом кнопку не нажать, а у W новичок жмёт E */
+#p3hintF { display: none; }
+@media (hover: hover) { #p3acts:has(> #p3bUse:not([hidden])) > #p3hintF { display: block; } }
+/* строка клавиш — костью по ночи 0,78, как имя вещи (У9: пепел на ночи 0,6 на светлой земле читался на 2,1:1); гаснет,
+   когда сделаны шаг, осмотр и дело (main.js keysSay) */
+#p3keys { color: var(--bone); background: rgba(13, 11, 10, 0.78); padding: 4px 8px; text-align: center; transition: opacity 0.6s; }
+#p3keys.gone { opacity: 0; }
 #p3look { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(560px, calc(100% - 32px)); max-height: 78%; overflow: auto; box-sizing: border-box;
   background: var(--paper); color: var(--sepia); padding: 16px 18px 18px; box-shadow: 0 0 0 1px var(--sepia), 6px 6px 0 rgba(13, 11, 10, 0.55); cursor: pointer; user-select: text; -webkit-user-select: text; }
+/* бумага влезла (main.js: прокручивать нечего) — касание не отдаётся прокрутке браузера: палец с бумаги ведёт стик */
+#p3look.fits { touch-action: none; }
 #p3lookName { font: 500 11px/1.3 var(--ui); letter-spacing: 0.16em; text-transform: uppercase; border-bottom: 1px solid var(--sepia); padding-bottom: 7px; margin-bottom: 10px; }
 #p3lookText { font: 400 15px/1.55 var(--text); white-space: pre-line; text-wrap: pretty; }
 /* протокол беседы (proto3d/talk.js): шапка — с кем и когда, без прописных; реплика целиком; внизу — «Продолжить...» или
@@ -50,8 +61,24 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 #p3look.stamped { padding-bottom: 58px; overflow: hidden; }
 #p3lookStamp { position: absolute; left: 50%; top: 60%; transform: translate(-50%, -50%) rotate(-9deg); padding: 8px 18px 6px; border: 3px solid var(--cinnabar); outline: 1px solid var(--cinnabar); outline-offset: 3px;
   font: 700 clamp(18px, 6vw, 30px)/1.1 var(--ui); letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap; color: var(--cinnabar); opacity: 0.84; mix-blend-mode: multiply; pointer-events: none; }
-#p3stick { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border: 1px solid var(--ash); pointer-events: none; }
-#p3knob { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; background: var(--bone); }
+/* стик: рамка и ручка — с каймой НОЧЬ (У4: 1 px пепла и ручка цвета кости на светлом песке почти не видны); поверх бумаги —
+   палец ведёт стик и с бумаги осмотра (main.js bindInput) */
+#p3stick { position: absolute; z-index: 1; width: 112px; height: 112px; margin: -56px 0 0 -56px; border: 1px solid var(--ash); box-shadow: 0 0 0 1px var(--night), inset 0 0 0 1px var(--night); pointer-events: none; }
+#p3knob { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; background: var(--bone); box-shadow: 0 0 0 1px var(--night); }
+/* подсказка хода рисунком, без слов (У4): после первого пробуждения — бледный призрак стика слева внизу, ручка раз-другой
+   уходит вверх; гаснет с первым шагом. Справа — бледная черта-жест, пока не повернулся пальцем. Только на сенсорном экране */
+#p3ghost, #p3swipe { position: absolute; display: none; opacity: 0; transition: opacity 0.8s; pointer-events: none; }
+#p3ghost { left: calc(max(16px, env(safe-area-inset-left, 0px)) + 18px); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); width: 112px; height: 112px;
+  border: 1px solid var(--bone); box-shadow: 0 0 0 1px var(--night), inset 0 0 0 1px var(--night); }
+#p3ghost i, #p3swipe i { position: absolute; width: 22px; height: 22px; background: var(--bone); box-shadow: 0 0 0 1px var(--night); }
+#p3ghost i { left: 50%; top: 50%; margin: -11px 0 0 -11px; animation: p3nudge 1.7s ease-in-out 0.8s 2; }
+#p3swipe { right: calc(max(16px, env(safe-area-inset-right, 0px)) + 22px); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 108px; height: 0; border-top: 2px solid var(--bone); box-shadow: 0 0 0 1px var(--night); }
+#p3swipe i { right: -11px; top: -12px; animation: p3swipe 1.7s ease-in-out 1.2s 2; }
+@keyframes p3nudge { 0%, 100% { transform: translateY(0); } 40%, 62% { transform: translateY(-40px); } }
+@keyframes p3swipe { 0%, 100% { transform: translateX(0); } 45%, 62% { transform: translateX(-108px); } }
+@media (hover: none) and (pointer: coarse) { #p3ghost, #p3swipe { display: block; } #p3.hintwalk #p3ghost, #p3.hintlook #p3swipe { opacity: 0.42; } }
+#p3.looking #p3ghost, #p3.looking #p3swipe, #p3.waking #p3ghost, #p3.waking #p3swipe, #p3.cart #p3ghost, #p3.cart #p3swipe, #p3.bare #p3ghost, #p3.bare #p3swipe { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #p3ghost i, #p3swipe i { animation: none; } #p3keys, #p3ghost, #p3swipe { transition: none; } }
 #p3.bare #p3bar, #p3.bare #p3foot, #p3.bare #p3cap { display: none; }
 #p3.looking #p3foot { visibility: hidden; }
 #p3.waking #p3bar, #p3.waking #p3foot, #p3.waking #p3cap { visibility: hidden; }   /* пробуждение: до открытия глаз на экране ни строки */
@@ -59,7 +86,22 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 @media (max-width: 620px) { #p3cap { top: calc(88px + env(safe-area-inset-top, 0px)); max-width: calc(100% - 32px); } }   /* подпись — под двумя рядами кнопок */
 @media (hover: hover) { #p3bLook { display: none; } }
 @media (max-width: 520px) { #p3 button { padding: 9px 8px; letter-spacing: 0.08em; } #p3cap { top: calc(52px + env(safe-area-inset-top, 0px)); max-width: calc(100% - 32px); } }
-@media (max-height: 430px) { #p3look { padding: 10px 14px 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); } #p3lookText { font-size: 13px; line-height: 1.45; } }
+/* лёжа (У3): текст осмотра — 15 px, как стоя (было 13 px и ~85 знаков в строке); бумага — около 62 знаков в строке: средняя буква
+   текста — ~0,46 кегля, поэтому строка 28em кегля бумаги (кегль ей задан; ch не годится: нуль у запасных шрифтов шире буквы) */
+@media (max-height: 430px) { #p3look { padding: 10px 14px 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); font: 400 15px var(--text); width: min(calc(28em + 28px), calc(100% - 32px)); } #p3lookText { line-height: 1.45; } }
+/* телефон (У3): кнопки дела — в правом нижнем углу, вне стика (левые 42 % кадра — его), ряд с переносом; подпись — над ними.
+   Цели касания — не меньше 44 точек: рамка прежняя, зону касания расширяют поля */
+@media (hover: none) and (pointer: coarse) {
+  #p3foot { align-items: flex-end; }
+  #p3at { flex-direction: column; align-items: flex-end; gap: 14px; max-width: calc(58vw - max(16px, env(safe-area-inset-right, 0px)) - 10px); }
+  #p3name { text-align: right; }
+  #p3acts { flex-wrap: wrap; justify-content: flex-end; gap: 14px; }
+  #p3acts button, #p3lookOpts .p3opt, #ardetRadioWrap button { position: relative; }
+  #p3acts button::after, #p3bMore::after { content: ''; position: absolute; inset: -8px -7px; }   /* поле — от внутренней кромки рамки в 1 px: 31 + 2·7 */
+  #ardetRadioWrap button::after { content: ''; position: absolute; inset: -7px -6px; }
+  #p3lookOpts .p3opt::after { content: ''; position: absolute; inset: -9px -4px; }
+  #p3lookOpts { row-gap: 18px; }
+}
 @media (prefers-reduced-motion: reduce) { #p3cap { transition: none; } }
 /* изнанка: шёпот — курсивом с многоточиями, призрачно, с двойником (канон: слова без носителя дрожат); пишется пером при страннике.
    Кто не поздоровался на пороге — у самого уха, крупно; кто поздоровался — у дальней стены, мельче */
@@ -101,6 +143,12 @@ html.p3wake #liaisonBtn, html.p3wake #ardetRadioWrap, html.p3wake #ardetRadioPan
 body:has(#liaison.on) #p3look { bottom: calc(126px + env(safe-area-inset-bottom, 0px)); }
 body:has(#liaison.on) #p3foot { bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
 /* __SHELL_CSS__ */
+/* печать места на бумаге осмотра (main.js placeLine; Г2 прогонов 21.12): где стоит вещь — «кольцо 1 · юг · три огня», «городок · вне
+   времени» — малой строкой под именем, сепией, чуть наискось, как #look-stamp прежней игры (src/style.css). Не крупная печать вещи
+   (#p3lookStamp — «выхода нет»); в протоколе беседы её нет */
+#p3lookPlace { display: inline-block; margin: -4px 0 10px; padding: 3px 8px 2px; border: 1px solid rgba(58, 48, 38, 0.55); outline: 1px solid rgba(58, 48, 38, 0.25); outline-offset: 1px;
+  transform: rotate(-1.2deg); transform-origin: left center; font: 500 9px/1.2 var(--ui); letter-spacing: 2.5px; text-transform: uppercase; color: rgba(58, 48, 38, 0.85); }
+#p3lookPlace[hidden], #p3.talking #p3lookPlace { display: none; }
 </style>
 <div id="p3">
   <canvas id="p3c" tabindex="0" aria-label="Вид от первого лица: мир игры в объёме"></canvas>
@@ -118,10 +166,11 @@ body:has(#liaison.on) #p3foot { bottom: calc(108px + env(safe-area-inset-bottom,
     <button id="p3bTour" type="button" title="Клавиша 8">обход</button>
   </div>
   <div id="p3stick" hidden><div id="p3knob"></div></div>
+  <div id="p3ghost" aria-hidden="true"><i></i></div><div id="p3swipe" aria-hidden="true"><i></i></div>
   <div id="p3look" hidden><div id="p3lookName"></div><div id="p3lookText"></div><div id="p3lookStamp" hidden></div><div id="p3lookOpts" hidden></div></div>
   <div id="p3whisper" hidden aria-hidden="true"></div>
   <div id="p3foot">
-    <div id="p3at"><div id="p3name" class="lab" hidden></div><div id="p3hint" hidden>E</div><button id="p3bLook" type="button" hidden>осмотреть</button><button id="p3bUse" type="button" hidden title="Клавиша F">⌂ выйти</button><button id="p3bKnock" type="button" hidden title="Клавиша Q">стук</button></div>
+    <div id="p3at"><div id="p3name" class="lab" hidden></div><div id="p3hint" hidden>E</div><div id="p3acts"><button id="p3bLook" type="button" hidden>осмотреть</button><div id="p3hintF" aria-hidden="true">F</div><button id="p3bUse" type="button" hidden title="Клавиша F">⌂ выйти</button><button id="p3bKnock" type="button" hidden title="Клавиша Q">стук</button></div></div>
     <div id="p3keys" class="lab">WASD — идти · мышь — смотреть · Shift — быстрее · E — осмотреть · F — дело · 1 сутки · 2 растр · 3 объём · 4 место · 5 точка · 6 житель · 7 ветер · 8 обход городка</div>
   </div>
   <!-- __SHELL_IN__ -->

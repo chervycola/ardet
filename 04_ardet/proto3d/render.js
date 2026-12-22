@@ -606,8 +606,8 @@ void main() {
     for (int i = 0; i < 4; i++) {
       if (i >= uRevealN) break;
       float d = length(vW.xz - uReveal[i].xz);
-      float R = uReveal[i].w;
-      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+      float R = uReveal[i].w, Rr = uReveal[i].y > 0.0 ? uReveal[i].y : 100.0;   // круг — мера подделки (main.js potFakes R); без неё — 100
+      if (R > 0.001 && d < Rr) rk = max(rk, R * (1.0 - smoothstep(Rr * 0.2, Rr, d)));
     }
     if (rk > 0.01) {
       const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
@@ -633,8 +633,8 @@ void main() {
     for (int i = 0; i < 4; i++) {
       if (i >= uRevealN) break;
       float d = length(vW.xz - uReveal[i].xz);
-      float R = uReveal[i].w;
-      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+      float R = uReveal[i].w, Rr = uReveal[i].y > 0.0 ? uReveal[i].y : 100.0;   // круг — мера подделки (main.js potFakes R); без неё — 100
+      if (R > 0.001 && d < Rr) rk = max(rk, R * (1.0 - smoothstep(Rr * 0.2, Rr, d)));
     }
     if (rk > 0.01) {
       const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
@@ -771,8 +771,8 @@ void main() {
     for (int i = 0; i < 4; i++) {
       if (i >= uRevealN) break;
       float d = length(vW.xz - uReveal[i].xz);
-      float R = uReveal[i].w;
-      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+      float R = uReveal[i].w, Rr = uReveal[i].y > 0.0 ? uReveal[i].y : 100.0;   // круг — мера подделки (main.js potFakes R); без неё — 100
+      if (R > 0.001 && d < Rr) rk = max(rk, R * (1.0 - smoothstep(Rr * 0.2, Rr, d)));
     }
     if (rk > 0.01) {
       int bx = int(gl_FragCoord.x) & 3, by = int(gl_FragCoord.y) & 3;
@@ -796,8 +796,8 @@ void main() {
     for (int i = 0; i < 4; i++) {
       if (i >= uRevealN) break;
       float d = length(vW.xz - uReveal[i].xz);
-      float R = uReveal[i].w;
-      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+      float R = uReveal[i].w, Rr = uReveal[i].y > 0.0 ? uReveal[i].y : 100.0;   // круг — мера подделки (main.js potFakes R); без неё — 100
+      if (R > 0.001 && d < Rr) rk = max(rk, R * (1.0 - smoothstep(Rr * 0.2, Rr, d)));
     }
     if (rk > 0.01) {
       const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
@@ -841,7 +841,7 @@ uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uEdges, uStars, 
 uniform float uMoonInk;                                      // краска луны: 0.8 — киноварь (по умолчанию, слово автора 20.12), 0.4 — кость (?moon=bone; солнце)
 uniform vec4 uMoonAt;                                        // светило в кадре (moon.js moonAt): середина диска — целая точка кадра, мера — точек кадра на точку плоской игры по x и y; z = 0 — светила нет
 uniform float uMoonCut;                                      // ущерб плоской игры по левому краю диска: 1 — луна (киноварь и кость), 0 — солнце
-uniform float uTick, uGlitch;
+uniform float uTick, uGlitch, uGClock;   // uGClock — часы сбоя: в «меньше движения» ступенями по четверти секунды (seam.js glitchClock)
 uniform vec4 uPlate;                                         // пластина (plate.js): зерно, ячейка зерна (точек кадра), плёнка (0 — зерно стоит на листе, 1 — новое каждый кадр), кромка (точек)
 uniform vec4 uVig;                                           // виньетка кольца (plate.js VIGN): круглая, линза, след доски, полосы вытирания
 uniform vec4 uScr[8];                                        // царапины (plate.js): по две четвёрки на волосок — [x, y, угол, длина], [сила, фаза, размах, частота]
@@ -1194,16 +1194,17 @@ void main() {
     if (knot && lit) col = NIGHT;
   }
   if (offCloth) col = NIGHT;
-  // глитч на сборке после шва: полосы развёртки, сдвиг каналов, блоки шума — сходит вместе со сборкой
+  // глитч на сборке после шва: полосы развёртки, сдвиг каналов, блоки шума — сходит вместе со сборкой. Идёт по своим часам
+  // (uGClock): обычно это шаг мира, в «меньше движения» — ступени по четверти секунды, блоки не мельтешат каждый кадр
   if (uGlitch > 0.01) {
     float g = uGlitch;
-    float scan = sin(gl_FragCoord.y * 1.7 + uTick * 4.3) * sin(gl_FragCoord.y * 0.3 - uTick * 1.1);
+    float scan = sin(gl_FragCoord.y * 1.7 + uGClock * 4.3) * sin(gl_FragCoord.y * 0.3 - uGClock * 1.1);
     col = mix(col, col * (0.7 + 0.3 * scan), g * 0.6);
     // сдвинутый ряд проступает призраком — точками ночи и кости, без чужих красок
-    float shift = g * 6.0 * (hash(vec2(floor(gl_FragCoord.y / 3.0), uTick * 0.7)) - 0.5);
+    float shift = g * 6.0 * (hash(vec2(floor(gl_FragCoord.y / 3.0), uGClock * 0.7)) - 0.5);
     vec4 sr = texelFetch(uScene, clamp(ivec2(gl_FragCoord.xy + vec2(shift, 0.0)), ivec2(0), mx), 0);
-    if (code < 0.5 && hash(gl_FragCoord.xy + uTick * 0.37) < g * 0.35) col = sr.r > thB ? BONE : NIGHT;
-    float blk = step(0.92, hash(vec2(floor(gl_FragCoord.x / 24.0), floor(gl_FragCoord.y / 16.0) + floor(uTick * 3.0))));
+    if (code < 0.5 && hash(gl_FragCoord.xy + uGClock * 0.37) < g * 0.35) col = sr.r > thB ? BONE : NIGHT;
+    float blk = step(0.92, hash(vec2(floor(gl_FragCoord.x / 24.0), floor(gl_FragCoord.y / 16.0) + floor(uGClock * 3.0))));
     col = mix(col, NIGHT, blk * g * 0.5);
   }
   // иней на стекле кадра (канон, криосклеп «WD»): растёт от краёв к середине. Где лёг — бумага, а на ней иглы тушью, как
@@ -1636,7 +1637,7 @@ export function createRenderer(canvas) {
     gl.uniform4fv(pp.u.uScr, F.scr || SCR0); gl.uniform1i(pp.u.uMis, F.mis || 0);
     gl.uniform1f(pp.u.uTick, F.tick ?? 0);
     gl.uniform4fv(pp.u.uWake, F.wake || [0, 1, 1, 1]);
-    gl.uniform1f(pp.u.uGlitch, F.glitch ?? 0);
+    gl.uniform1f(pp.u.uGlitch, F.glitch ?? 0); gl.uniform1f(pp.u.uGClock, F.gclock ?? F.tick ?? 0);
     gl.uniform4fv(pp.u.uSeam, F.seam || [0, 0, 0, 0]);
     gl.uniform4fv(pp.u.uMed, F.med || MED0);
     gl.uniform4fv(pp.u.uMedP, F.medP || MEDP0); gl.uniform1f(pp.u.uLow, lowKey(F));

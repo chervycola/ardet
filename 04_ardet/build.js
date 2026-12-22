@@ -196,6 +196,15 @@ function titleCss() {
   return ":root{--font-pixel:'Press Start 2P',monospace}\n" + css.slice(a + 1, b + end.length) + '\n' + stamp[0]
     + '\n#entry{touch-action:manipulation}\n@keyframes dispatchCaret{50%{opacity:0}}';
 }
+// ранний FALL IN (У5 прогонов 21.12): кнопку видно с первого кадра, а слушает её заглавная (ui/title.js) лишь когда встанет бандл —
+// через 3–8 с; нажатие в этом окне терялось. Этот скрипт стоит сразу за разметкой заглавной: помнит нажатие (window.__fallIn),
+// держит кнопку нажатой (.on), жест отдаёт звуку и полному экрану, как вход (proto3d/shell.js go); initShell его снимает и входит
+const EARLY_GO = "(function(){var b=document.getElementById('entry-btn');if(!b)return;"
+  + "function go(){if(window.__fallIn)return;window.__fallIn=true;b.classList.add('on');"
+  + "try{if(window.ArdetAudio)window.ArdetAudio.unlock();if(window.ArdetFS&&('ontouchstart' in window||(navigator.maxTouchPoints||0)>0))window.ArdetFS.enter();}catch(e){}}"
+  + "function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='\u0443'))return;e.preventDefault();go();}"
+  + "b.addEventListener('click',go);document.addEventListener('keydown',key);"
+  + "window.__fallInOff=function(){b.removeEventListener('click',go);document.removeEventListener('keydown',key);};})();";
 function renderArdet3d(js, site = false) {
   const stamp = buildStamp();
   const entry = (TEMPLATE.match(/<div id="entry">[\s\S]*?<div id="build-stamp"><\/div><\/div>/) || [''])[0];
@@ -203,9 +212,11 @@ function renderArdet3d(js, site = false) {
   if (!entry || !font) throw new Error('в src/template.html не найдена заглавная или шрифты');
   // лист площадки: связь с канцелярией и музыка строго рядом с листом. Сайт: проводов площадки нет — строки записок нет;
   // музыку и картины страница ищет как игра (assets/ рядом, затем ../assets/); кнопки пробы — по ?dev (ARDET_SITE)
+  // ярлык ♫ — с полями выреза экрана (прогоны UX 21.12, У9: лёжа он вставал под вырез); ARDET_RADIO_* читает src/audio/ardet-tracks.js
   const flags = `window.ARDET_BUILD='${stamp}';window.ARDET_SIZES=${JSON.stringify(assetSizes())};window.ARDET_3D=1;`
     + (site ? `window.ARDET_SITE=1;console.log('[оттиск]', '${stamp}');`
-      : `window.ARDET_LIAISON=1;window.ARDET_BUILT_AT=${Date.now()};window.ARDET_MUSIC_BASE='assets/music/';`);
+      : `window.ARDET_LIAISON=1;window.ARDET_BUILT_AT=${Date.now()};window.ARDET_MUSIC_BASE='assets/music/';`)
+    + `window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';`;
   const audio = fs.readFileSync('src/audio/ardet-tracks.js', 'utf8').replace(/<\/script>/gi, '<\\/script>');
   let page = fs.readFileSync('proto3d/page.html', 'utf8');
   const swap = (re, to) => { if (!re.test(page)) throw new Error('в proto3d/page.html нет места: ' + re); page = page.replace(re, () => to); };
@@ -215,7 +226,7 @@ function renderArdet3d(js, site = false) {
   swap(/\/\* __SHELL_CSS__ \*\//, titleCss());
   swap(/<!-- __SHELL_IN__ -->/, '<button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>');
   swap(/<!-- __SHELL_BODY__ -->/, entry);
-  swap(/<!-- __SHELL_SCRIPTS__ -->/, `<script>${flags}</script>\n<script>${audio}</script>`);
+  swap(/<!-- __SHELL_SCRIPTS__ -->/, `<script>${flags}</script>\n<script>${EARLY_GO}</script>\n<script>${audio}</script>`);
   if (!site) return page.replace('/* __JS__ */', () => js);
   // сайт: лист — полным документом. Шапка — шаблона игры (название, опись-описание, значки, предзагрузка заглавной, шрифты),
   // дверь <noscript> в /walk/ — её же; сброс стилей, который листу даёт площадка, страница несёт сама

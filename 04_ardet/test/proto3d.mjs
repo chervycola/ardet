@@ -76,6 +76,7 @@ const SHT = await import('../proto3d/sheet.js');              // лист рис
 const CRT = await import('../proto3d/cart.js');               // вагонетка: сеть, ход, круг, станции (план подземки, этап 0)
 const CMAP = await import('../proto3d/cartmap.js');           // карта вагонетки: рисунок в буфер кодов
 const CEGG = await import('../proto3d/carteggs.js');          // пасхалки вагонетки: пятно-след, звон по кольцу, «раз — потом два», кот, ниши, эхо тупика
+const UX = await import('../proto3d/ux.js');                 // ввод и бумага: фокус, касание, клавиши, строка клавиш (прогоны UX 21.12)
 const PLOT_LAYER_SIGNS = () => { const P = PLOT_MOD; return P.PLOT_SIGNS || P.PLOT_LAYER || P.default || []; };
 const PLOT_MOD = await import('../src/content/plot_layer.js');   // таблички слоя: фасад тумбы
 const PROTO = await import('../src/ui/protocol.js');          // выбор набора реплик, общий у двух игр
@@ -1281,7 +1282,7 @@ test('вещи дома — вещи игры: имена и слова осмо
   ok(n > 30, 'царапин надписи на двери: ждали ≥30, вышло ' + n);
   // ботинки — пока не обулся; печать — на карточке осмотра, киноварью; дело двери — клавишей и кнопкой
   ok(homeLive({ door: 0, slit: 0, boots: true, dist: 5 }).count > shut.count + 60, 'ботинок у порога нет');
-  ok(/id="p3lookStamp"/.test(pg) && /--cinnabar: #C23B2B/.test(pg) && /st\.textContent = o\.stamp \|\| ''; st\.hidden = !o\.stamp;/.test(mn) && /function openLook\(\) \{\n  if \(!S\.focus \|\| !\(S\.focus\.look \|\| S\.focus\.stamp\)\) return;/.test(mn) && /openText\(rt \? \{ \.\.\.f, name: f\.name, look: rt \} : f, !rt\);/.test(mn), 'печати двери нет на карточке');
+  ok(/id="p3lookStamp"/.test(pg) && /--cinnabar: #C23B2B/.test(pg) && /st\.textContent = o\.stamp \|\| ''; st\.hidden = !o\.stamp;/.test(mn) && /function openLook\(\) \{\n  if \(!S\.focus \|\| !\(S\.focus\.look \|\| S\.focus\.stamp\)\) return;/.test(mn) && /openText\(rt \|\| sm \? \{ \.\.\.f, name: f\.name, look: \(rt \|\| f\.look\) \+ \(sm \? '\\n\\n' \+ sm : ''\) \} : f, !rt\);/.test(mn), 'печати двери нет на карточке');
   ok(/id="p3bUse"/.test(pg) && /const f = S\.focus, u = f && f\.use;\n(\s*if \(f && f\.id && u\) \{ noteUse\(f\.id\); saveRelook3\(\); \}[^\n]*\n)?\s*if \(u === 'door'\) \{ HST\.want = HST\.door > 0\.5 \? 0 : 1;/.test(mn) && /e\.code === 'KeyF'\) ACT\.use\(\)/.test(mn), 'двери нет дела');
   ok(/on: \(\) => HST\.door < 0\.6, door: true \}\);/.test(mn) && /if \(b\.door && x > b\.x0 && x < b\.x1 && y > b\.y0 && y < b\.y1\) \{ HST\.want = 1; return true; \}/.test(mn), 'дверь заперта');
   ok(/if \(was && !HST\.inside && hz > 0\) \{ HST\.boots = false; HST\.shod = true; \}/.test(mn), 'вышел — и не обулся');
@@ -2211,11 +2212,12 @@ test('лист игры в объёме: название, заглавная и
   const entry = tpl.match(/<div id="entry">[\s\S]*?<div id="build-stamp"><\/div><\/div>/)[0];
   ok(mark.includes(entry), 'заглавная — не разметкой игры'); ok(/#entry-btn \{\n  position: absolute; z-index: 2; left: 50\.75%; top: 42%;/.test(mark) && /--font-pixel:'Press Start 2P'/.test(mark) && /Press\+Start\+2P/.test(mark), 'стили или шрифт заглавной не взяты');
   ok(mark.indexOf('id="entry"') > mark.indexOf('id="p3foot"') && /id="p3bMore"/.test(mark) && /id="p3live" aria-live="polite"/.test(mark), 'заглавная внутри кадра, или нет кнопки ⋯ и строки для чтения вслух');
-  // три тега: флаги, треки игры, бандл — в этом порядке
+  // четыре тега: флаги, ранний FALL IN (у5: нажатие до бандла не теряется), треки игры, бандл — в этом порядке
   const scripts = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-  eq(scripts.length, 3, 'тегов script:');
+  eq(scripts.length, 4, 'тегов script:');
   ok(/window\.ARDET_3D=1;window\.ARDET_LIAISON=1;window\.ARDET_BUILT_AT=\d+;window\.ARDET_MUSIC_BASE='assets\/music\/';/.test(scripts[0]) && /window\.ARDET_BUILD='/.test(scripts[0]), 'флаги листа игры');
-  ok(scripts[1].includes('window.ArdetAudio') && scripts[1].includes("title:       { file:'title.mp3'"), 'треки — не модулем игры'); ok(/proto3d\/main/.test(scripts[2]) && scripts[2].length > 1e6, 'бандл мира');
+  ok(/window\.__fallIn=true/.test(scripts[1]) && scripts[1].length < 1200, 'второй тег — не ранний FALL IN (у5)');
+  ok(scripts[2].includes('window.ArdetAudio') && scripts[2].includes("title:       { file:'title.mp3'"), 'треки — не модулем игры'); ok(/proto3d\/main/.test(scripts[3]) && scripts[3].length > 1e6, 'бандл мира');
   ok(!/border-radius:\s*[1-9]/.test(mark), 'скруглений нет (канон)');
   // сборка: одна на пробу и игру; обёртка для проверки — с подставными проводами площадки
   const bj = read('../build.js'), pk = read('../package.json');
@@ -2251,14 +2253,15 @@ test('игра в объёме под именами index и mobile: полны
   ok(links.length > 0 && links.every(u => u.startsWith('https://fonts.googleapis.com')), 'чужие адреса в разметке: ' + links.join(' '));
   // флаги: сайт; связи с канцелярией нет (на сайте нет её проводов), музыка — обычным поиском игры (assets/ рядом, затем ../assets/)
   const scripts = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]), sh = [...sheet.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-  eq(scripts.length, 3, 'тегов script:');
-  ok(/^window\.ARDET_BUILD='[^']+';window\.ARDET_SIZES=\{[^;]*\};window\.ARDET_3D=1;window\.ARDET_SITE=1;console\.log\('\[оттиск\]', '[^']+'\);$/.test(scripts[0]), 'флаги страницы сайта: ' + scripts[0].slice(-120));
+  eq(scripts.length, 4, 'тегов script:');
+  // в конце — поля выреза ярлыка ♫ (прогоны UX 21.12, У9)
+  ok(/^window\.ARDET_BUILD='[^']+';window\.ARDET_SIZES=\{[^;]*\};window\.ARDET_3D=1;window\.ARDET_SITE=1;console\.log\('\[оттиск\]', '[^']+'\);window\.ARDET_RADIO_TOP='calc\(12px \+ env\(safe-area-inset-top, 0px\)\)';window\.ARDET_RADIO_RIGHT='calc\(12px \+ env\(safe-area-inset-right, 0px\)\)';$/.test(scripts[0]), 'флаги страницы сайта: ' + scripts[0].slice(-120));
   ok(!/ARDET_LIAISON|ARDET_MUSIC_BASE|ARDET_BUILT_AT/.test(scripts[0]) && !/window\.ARDET_SITE/.test(sh[0]), 'связь или адрес музыки — на сайте, или флаг сайта — в листе площадки');
   // всё остальное — то же, что в листе площадки: кадр с заглавной, треки игры, бандл
   const body = s => s.slice(s.indexOf('<div id="p3">'), s.indexOf('<script>'));
   ok(body(h).includes('id="entry-btn"') && body(h).includes('id="p3foot"') && body(h) === body(sheet), 'кадр и заглавная страницы сайта разошлись с листом');
-  ok(scripts[1] === sh[1] && scripts[2] === sh[2], 'треки или бандл страницы сайта — не те, что в листе');
-  ok(/const BASES=\[ \(window\.ARDET_MUSIC_BASE\|\|null\), 'assets\/music\/', '\.\.\/assets\/music\/', '\.\.\/\.\.\/assets\/music\/' \]/.test(scripts[1]), 'обычный поиск музыки изменился');
+  ok(scripts[1] === sh[1] && scripts[2] === sh[2] && scripts[3] === sh[3], 'ранний FALL IN, треки или бандл страницы сайта — не те, что в листе');
+  ok(/const BASES=\[ \(window\.ARDET_MUSIC_BASE\|\|null\), 'assets\/music\/', '\.\.\/assets\/music\/', '\.\.\/\.\.\/assets\/music\/' \]/.test(scripts[2]), 'обычный поиск музыки изменился');
   // мир: кнопки пробы у гостя сайта — только по ?dev; подпись клавиш молчит о записке там, где строки нет
   const mn = read('../proto3d/main.js');
   ok(/\nconst DEV = !GAME \|\| !window\.ARDET_SITE \|\| Q\.has\('dev'\);\nconst NOTES = GAME && !!window\.ARDET_LIAISON;/.test(mn), 'флагов сайта в мире нет');
@@ -5861,6 +5864,570 @@ test('вагонетка v2: цена — кадр карты ≤ 2 мс (мед
       for (let i = 0; i < 60; i++) { if (e.cat) e.cat.t = i / 60 * span; M.draw(s, { t: 0, knocks: [], now: i / 60 * span, eggs: e }); fe.push(M.ms.frame); }
       ok(med(fe) <= 2, `${what}: кадр с пасхалкой «${nm}», медиана: ${med(fe).toFixed(2)} мс`);
     }
+  }
+});
+
+// ═══ Быстрые правки по прогонам UX 21.12 (weave/UX_GAMEDEV_2026-12-21.md): У1–У4, У7–У11 ═══
+// цели у костра — как их ставит лист (выгрузка __p3.targets сцены fire, от середины костра): мера на глаз size — у карточек
+const UX_FIRE = [
+  { id: 'campfire', X: 0, Z: 0, r: 51.1, size: 51.1 }, { id: 'graffiti', X: -178.5, Z: 81, r: 41.3, size: 41.3 }, { id: 'ruins', X: -67.5, Z: -188, r: 254.4, size: 254.4 },
+  { id: 'posterwall', X: 139.5, Z: -125, r: 46.2, size: 46.2 }, { id: 'pithos', X: -76.5, Z: 38, r: 30, size: 21 }, { id: 'lantern1', X: -97.5, Z: -83, r: 30, size: 7.7 },
+  { id: 'luna_tag', X: 48.5, Z: 0, r: 30, size: 7 }, { id: 'town_well', X: 199.5, Z: 38, r: 30, size: 18.9 }, { id: 'firelog', X: -55.5, Z: -2, r: 30 },
+  { id: 'jester_home', X: 60.5, Z: -18, r: 34 }, { id: 'folk_beacon', X: -202, Z: -142.4, r: 60 },
+];
+const uxTanX = (w, h) => Math.tan(29 * Math.PI / 180) * w / h;               // FOV_Y 58° — как в main.js
+const uxPick = (ts, x, z, yaw, cone, pitch = 0, y = 21) => { let best = null, bs = Infinity; for (const T of ts) { const q = UX.focusScore(T, { x, z, y, yaw, pitch }, cone); if (q !== null && q < bs) { best = T; bs = q; } } return best; };
+const uxYawTo = (T, x, z) => Math.atan2(-(T.X - x), T.Z - z);
+
+test('У1 · фокус по угловому радиусу: у W — W, а не бирка; мелочь под взглядом — не дом за ней; конус не шире кадра; в листе — так же', () => {
+  const desk = UX.focusCone(uxTanX(1280, 720)), port = UX.focusCone(uxTanX(390, 844));
+  near(desk, Math.acos(0.9), 1e-9, 'на столе конус прежний (±25,8°):');
+  near(port * 180 / Math.PI, 0.85 * Math.atan(uxTanX(390, 844)) * 180 / Math.PI, 1e-9, 'стоя конус — 0,85 полукадра:'); ok(port * 180 / Math.PI < 12.5, 'стоя конус шире кадра: ' + (port * 180 / Math.PI).toFixed(1) + '°');
+  // подход к W с северо-запада и запада (прогоны: с 340° бирка держала фокус от 178 до 41 ед.), взгляд — на W
+  const W = UX_FIRE.find(t => t.id === 'jester_home');
+  for (const deg of [260, 300, 315, 330, 340, 345]) for (let d = 180; d >= 40; d -= 4) {
+    const a = deg * Math.PI / 180, x = W.X + Math.sin(a) * d, z = W.Z + Math.cos(a) * d, b = uxPick(UX_FIRE, x, z, uxYawTo(W, x, z), desk);
+    ok(b === W, `подход с ${deg}° на ${d} ед.: в фокусе ${b && b.id}`);
+  }
+  // взгляд между: в 5° от W, бирка — в 3° по другую сторону, но мелкая (у неё угловой радиус по ширине рисунка — 5°, у W — 19°)
+  { const x = W.X - 100 * Math.sin(0.4), z = W.Z + 100 * Math.cos(0.4), yawW = uxYawTo(W, x, z), yaw = yawW + 5 * Math.PI / 180, tag = { id: 'tag', X: 0, Z: 0, r: 30, size: 7 };
+    const fx = -Math.sin(yaw + 3 * Math.PI / 180), fz = Math.cos(yaw + 3 * Math.PI / 180); tag.X = x + fx * 80; tag.Z = z + fz * 80;
+    eq(uxPick([W, tag], x, z, yaw, desk).id, 'jester_home', 'мелочь у края взгляда перебила фигуру:'); }
+  // фонарь под самым взглядом — у дома за ним середина ближе к взгляду (было в скане: фонарь в 0,2°, дом в 0,6°)
+  { const L = UX_FIRE.find(t => t.id === 'lantern1'), H = UX_FIRE.find(t => t.id === 'ruins'), x = L.X + 30, z = L.Z + 80, yaw = uxYawTo(L, x, z) + 0.2 * Math.PI / 180;
+    eq(uxPick(UX_FIRE, x, z, yaw, desk).id, 'lantern1', 'дом за фонарём перебил фонарь под взглядом:'); void H; }
+  // скан у костра (49 точек × 72 направления): стоя вещь в фокусе — всегда в кадре; вещь, на середину которой смотрят, — в фокусе
+  let off = 0, n = 0, aimed = 0, aimedOk = 0; const half = Math.atan(uxTanX(390, 844));
+  for (let ix = -3; ix <= 3; ix++) for (let iz = -3; iz <= 3; iz++) {
+    const x = ix * 40, z = iz * 40;
+    for (let k = 0; k < 72; k++) { const yaw = k / 72 * 2 * Math.PI, b = uxPick(UX_FIRE, x, z, yaw, port); if (!b) continue; n++;
+      const dx = b.X - x, dz = b.Z - z; if (Math.acos((-Math.sin(yaw) * dx + Math.cos(yaw) * dz) / Math.hypot(dx, dz)) > half) off++; }
+    // смотришь в середину вещи — она в фокусе, если её не заслоняет ближняя на той же линии (в её полуширине: у карточки
+    // size / 1,4 — половина рисунка, у фигуры — треть r)
+    for (const T of UX_FIRE) { const d = Math.hypot(T.X - x, T.Z - z); if (d > 150 + T.r || d < 4) continue; aimed++;
+      const yaw = uxYawTo(T, x, z), b = uxPick(UX_FIRE, x, z, yaw, desk); if (b === T) { aimedOk++; continue; } if (!b) continue;
+      const dx = b.X - x, dz = b.Z - z, db = Math.hypot(dx, dz), ab = Math.acos(Math.max(-1, Math.min(1, (-Math.sin(yaw) * dx + Math.cos(yaw) * dz) / db)));
+      if (db < d && ab < Math.atan2(b.size ? b.size / 1.4 : b.r / 3, db)) aimedOk++; }
+  }
+  ok(n > 500 && off === 0, `стоя вещь в фокусе вне кадра: ${off} из ${n}`);
+  ok(aimed > 300 && aimedOk === aimed, `смотришь в середину вещи — она в фокусе (или её заслоняет ближняя): ${aimedOk} из ${aimed}`);
+  // в листе: фокус — этим правилом, конус — по кадру; у карточек мера на глаз — по ширине рисунка (без планки 30)
+  const mn = read('../proto3d/main.js');
+  ok(/cone = focusCone\(Math\.tan\(FOV_Y \/ 2\) \* R\.w \/ R\.h\);/.test(mn) && /const q = focusScore\(T, eye, cone\);\n\s*if \(q !== null && q < bs\) \{ best = T; bs = q; \}/.test(mn) && !/const sc = along \* 2 - d \/ 400;/.test(mn), 'фокус в листе — не по угловому радиусу');
+  ok(/r: Math\.max\(30, c\.w \* 0\.7\), size: c\.w \* 0\.7, card: c \}\);/.test(mn) && /tg\.size = Math\.max\(tg\.size \|\| 0, c\.w \* k \* 0\.6\);/.test(mn), 'у карточек нет меры на глаз — бирка в фокусе как вещь в 30 ед.');
+});
+
+test('У2 · телефон: бумагу листает короткое касание на отпускании; протяжка — взгляд, в разговоре кадр не листает, стик идёт и при бумаге', () => {
+  ok(UX.isTap(0, 80) && UX.isTap(9.9, 349), 'короткое касание не листает');
+  ok(!UX.isTap(10, 100) && !UX.isTap(40, 120) && !UX.isTap(2, 350), 'протяжка на 10 px или касание дольше 350 мс листает');
+  const mn = read('../proto3d/main.js'), pd = mn.slice(mn.indexOf("canvas.addEventListener('pointerdown'"), mn.indexOf("window.addEventListener('pointerup'"));
+  ok(pd.length > 100 && !/advanceLook\(\)/.test(pd) && !/if \(S\.lookOpen\) \{[^}]*return; \}/.test(pd), 'касание кадра листает уже на pointerdown или при бумаге не пускает стик');
+  ok(/if \(S\.lookOpen && !talk && isTap\(moved, e\.timeStamp - tap\.t\)\) advanceLook\(\);/.test(mn) && /tap\.t = e\.timeStamp;/.test(mn), 'на отпускании не листает короткое касание, или листает в разговоре');
+  ok(/\$\('p3look'\)\.addEventListener\('click', \(\) => \{ if \(!talk\) advanceLook\(\); \}\);/.test(mn), 'в разговоре касание бумаги листает реплику (листают «Продолжить…» и «Уйти»)');
+  ok(/const moved = document\.pointerLockElement \? tap\.m : Math\.hypot\(e\.clientX - tap\.x, e\.clientY - tap\.y\);/.test(mn) && /if \(e\.pointerId === tap\.id\) tap\.m \+= Math\.hypot\(e\.movementX \|\| 0, e\.movementY \|\| 0\);/.test(mn), 'сдвиг касания не считается (под захватом мыши — по movementX)');
+});
+
+test('У3 · телефон: ряд подписи пропускает палец, кнопки — справа внизу вне стика, цели касания не меньше 44 px, лёжа бумага 15 px и ~62 знака', () => {
+  const pg = read('../proto3d/page.html'), mn = read('../proto3d/main.js');
+  ok(/#p3at \{ display: flex; align-items: center; gap: 10px; pointer-events: none; \}/.test(pg) && /#p3at button \{ pointer-events: auto; \}/.test(pg), 'ряд подписи ловит касания целиком');
+  ok(/<div id="p3acts"><button id="p3bLook"[^>]*>осмотреть<\/button><div id="p3hintF"[^>]*>F<\/div><button id="p3bUse"[^>]*>⌂ выйти<\/button><button id="p3bKnock"[^>]*>стук<\/button><\/div><\/div>/.test(pg), 'кнопки дела — не своим рядом');
+  const co = (pg.match(/@media \(hover: none\) and \(pointer: coarse\) \{\n([\s\S]*?)\n\}/) || [])[1] || '';
+  ok(/#p3foot \{ align-items: flex-end; \}/.test(co) && /#p3at \{ flex-direction: column; align-items: flex-end;[^}]*max-width: calc\(58vw - max\(16px, env\(safe-area-inset-right, 0px\)\) - 10px\); \}/.test(co) && /#p3acts \{ flex-wrap: wrap; justify-content: flex-end;/.test(co), 'на сенсорном экране кнопки не справа внизу или заходят в зону стика (левые 42 %)');
+  ok(/stick\.x0 = e\.clientX/.test(mn) && /e\.clientX - r\.left < r\.width \* 0\.42/.test(mn), 'зона стика — уже не левые 42 % кадра: поправь max-width ряда');
+  // цели касания: рамка прежняя, зону расширяют поля ::after — от внутренней кромки рамки: у кнопки рамка 1 px, высота
+  // 11 + 2·9 + 2 = 31; у строк протокола и ♫ рамки нет: 17·1,3 + 4 и 30
+  const inset = sel => { const m = co.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "[^{]*\\{ content: ''; position: absolute; inset: -(\\d+)px -(\\d+)px; \\}")); return m ? [+m[1], +m[2]] : [0, 0]; };
+  const [bv] = inset('#p3acts button::after'), [ov] = inset('#p3lookOpts .p3opt::after'), [rv, rh] = inset('#ardetRadioWrap button::after');
+  ok(/#p3 button \{ font: 500 11px\/1 var\(--ui\);[^}]*border: 1px solid var\(--ash\);[^}]*padding: 9px 10px;/.test(pg) && 31 + 2 * (bv - 1) >= 44, 'кнопка дела меньше 44 px: ' + (31 + 2 * (bv - 1)));
+  ok(/#p3lookOpts \.p3opt \{ font: 400 17px\/1\.3 var\(--text\);[^}]*padding: 2px 0;/.test(pg) && 17 * 1.3 + 4 + 2 * ov >= 44, '«Продолжить…» и «Уйти» меньше 44 px: ' + (17 * 1.3 + 4 + 2 * ov).toFixed(1));
+  ok(30 + 2 * rv >= 44 && 34 + 2 * rh >= 44, '♫ меньше 44 px: ' + (34 + 2 * rh) + '×' + (30 + 2 * rv));
+  ok(/#p3acts button, #p3lookOpts \.p3opt, #ardetRadioWrap button \{ position: relative; \}/.test(co), 'полям касания не за что держаться (position)');
+  // лёжа: кегль не уменьшается, бумага уже — около 62 знаков (строка 28em кегля 15 px; средняя буква ~0,46 кегля — 61 знак)
+  const land = (pg.match(/@media \(max-height: 430px\) \{ #p3look \{[^\n]*/) || [''])[0], em = (land.match(/width: min\(calc\((\d+)em \+ 28px\), calc\(100% - 32px\)\)/) || [])[1];
+  ok(land && !/font-size: 13px/.test(land) && /#p3look \{[^}]*font: 400 15px var\(--text\);/.test(land) && em && Math.abs(+em / 0.46 - 62) <= 4, 'лёжа текст осмотра мельче 15 px или бумага не на ~62 знака: ' + land);
+});
+
+test('У4 · телефон: подсказка хода рисунком — призрак стика до первого шага, черта-жест до первого поворота, кайма НОЧЬ у стика', () => {
+  const pg = read('../proto3d/page.html'), mn = read('../proto3d/main.js');
+  ok(pg.includes('<div id="p3ghost" aria-hidden="true"><i></i></div><div id="p3swipe" aria-hidden="true"><i></i></div>'), 'призрака стика или черты-жеста нет (или в них слова)');
+  ok(/@media \(hover: none\) and \(pointer: coarse\) \{ #p3ghost, #p3swipe \{ display: block; \} #p3\.hintwalk #p3ghost, #p3\.hintlook #p3swipe \{ opacity: 0\.42; \} \}/.test(pg) && /#p3ghost, #p3swipe \{ position: absolute; display: none; opacity: 0;/.test(pg), 'подсказка видна не только на сенсорном экране или без условия');
+  ok(/#p3\.looking #p3ghost, #p3\.looking #p3swipe, #p3\.waking #p3ghost, #p3\.waking #p3swipe, #p3\.cart #p3ghost, #p3\.cart #p3swipe/.test(pg), 'подсказка поверх бумаги, пробуждения или карты');
+  ok(/@keyframes p3nudge \{ 0%, 100% \{ transform: translateY\(0\); \} 40%, 62% \{ transform: translateY\(-40px\); \} \}/.test(pg) && /#p3ghost i \{[^}]*animation: p3nudge 1\.7s ease-in-out 0\.8s 2; \}/.test(pg) && /prefers-reduced-motion: reduce\) \{ #p3ghost i, #p3swipe i \{ animation: none; \}/.test(pg), 'ручка призрака не уходит вверх раз-другой (или ходит при «меньше движения»)');
+  ok(/#p3stick \{[^}]*box-shadow: 0 0 0 1px var\(--night\), inset 0 0 0 1px var\(--night\);/.test(pg) && /#p3knob \{[^}]*background: var\(--bone\); box-shadow: 0 0 0 1px var\(--night\); \}/.test(pg), 'у рамки или ручки стика нет каймы НОЧЬ');
+  const css = pg.slice(pg.indexOf('#p3ghost, #p3swipe {'), pg.indexOf('@media (prefers-reduced-motion: reduce) { #p3ghost i'));
+  ok(css.length > 200 && !/#[0-9a-fA-F]{3,6}\b|rgba?\(|border-radius/.test(css), 'в подсказке чужие краски или скругления');
+  // в листе: после первого пробуждения обе видны; первый шаг гасит призрак, первый поворот пальцем — черту
+  ok(/if \(HST\.first\) \{ HST\.first = false; saveWoke\(\); hintSet\('walk', true\); hintSet\('look', true\); \}/.test(mn), 'подсказка хода не встаёт после первого пробуждения');
+  ok(/if \(sp > 20\) \{ keysSay\('step'\); if \(HINT\.walk\) hintSet\('walk', false\); \}/.test(mn) && /if \(HINT\.look && \(HINT\.drag \+= Math\.abs\(e\.clientX - lookTouch\.x\) \+ Math\.abs\(e\.clientY - lookTouch\.y\)\) > 24\) hintSet\('look', false\);/.test(mn), 'призрак не гаснет с первым шагом или черта — с первым поворотом');
+  ok(/function hintSet\(k, on\) \{ if \(HINT\[k\] === on\) return; HINT\[k\] = on; \$\('p3'\)\.classList\.toggle\('hint' \+ k, on\); \}/.test(mn), 'подсказка не доходит до класса кадра');
+});
+
+test('У7 · стол: клавиши не миру — помеченные, с Ctrl/Meta/Alt, Enter/пробел/стрелки у кнопки или поля; в разговоре мышь отпущена; фишка F', () => {
+  const k = (code, o = {}) => UX.keyForWorld({ code, defaultPrevented: false, ctrlKey: false, metaKey: false, altKey: false, target: { tagName: 'CANVAS' }, ...o });
+  ok(k('KeyF') && k('KeyE') && k('Enter') && k('Space') && k('ArrowLeft') && k('Escape'), 'клавиши кадра миру не дошли');
+  ok(!k('Enter', { defaultPrevented: true }), 'помеченный заглавной Enter съел пробуждение');
+  ok(!k('KeyF', { ctrlKey: true }) && !k('KeyE', { ctrlKey: true }) && !k('KeyF', { metaKey: true }) && !k('KeyW', { altKey: true }), 'Ctrl+F закрывает дверь, Ctrl+E открывает осмотр');
+  for (const tagName of ['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA']) for (const code of ['Enter', 'NumpadEnter', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) ok(!k(code, { target: { tagName } }), tagName + ': ' + code + ' ушла миру');
+  ok(!k('ArrowLeft', { target: { tagName: 'DIV', isContentEditable: true } }), 'стрелка в правке ушла миру');
+  for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'KeyE', 'KeyF', 'Escape']) ok(k(code, { target: { tagName: 'BUTTON' } }), 'у кнопки ' + code + ' не дошла до мира — странник залипнет');
+  const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html'), at = read('../src/audio/ardet-tracks.js');
+  ok(/window\.addEventListener\('keydown', e => \{\n(\s*\/\/[^\n]*\n)*\s*if \(!keyForWorld\(e\)\) return;\n\s*if \(S\.held \|\| S\.busy\) return;/.test(mn), 'клавиши мира не сверяются раньше всего');
+  ok(/if \(document\.pointerLockElement && document\.exitPointerLock\) document\.exitPointerLock\(\);\n\s*talk = \{ loc, lines, set, i: 0, name: opts\.name \};/.test(mn), 'в разговоре мышь не отпускается (щелчок по «— Уйти» листал реплику)');
+  ok(/if \(cart \|\| talk\) return;\s*\/\/ на карте мышь не нужна/.test(mn) && /try \{ const p = canvas\.requestPointerLock/.test(mn), 'в разговоре щелчок по кадру снова берёт мышь');
+  ok(/#p3hintF \{ display: none; \}\n@media \(hover: hover\) \{ #p3acts:has\(> #p3bUse:not\(\[hidden\]\)\) > #p3hintF \{ display: block; \} \}/.test(pg) && /#p3hint, #p3hintF \{ font: 400 11px\/1 var\(--ui\);/.test(pg), 'фишки «F» у кнопки дела нет (или она и на телефоне)');
+  ok(pg.indexOf('id="p3hintF"') > 0 && pg.indexOf('id="p3hintF"') < pg.indexOf('id="p3bUse"'), 'фишка «F» — не перед кнопкой дела');
+  ok(/btn\.addEventListener\('click',e=>\{ open=!open;[^\n]*\n\s*if\(e\.detail\) btn\.blur\(\); \}\);/.test(at), 'после щелчка по ♫ фокус остаётся на ярлыке');
+});
+
+test('У8 · дверь дома: у самой двери подпись и F держатся (угол по горизонтали); у открытой двери дела нет', () => {
+  eq([WH.doorUse({ door: 0 }), WH.doorUse({ door: 0.4 }), WH.doorUse({ door: 0.51 }), WH.doorUse({ door: 1 })], ['door', 'door', null, null], 'дело двери:');
+  const hd = WH.HOUSE_TARGETS.find(t => t.id === 'h_door'); ok(hd && hd.use === WH.doorUse, 'дело двери — не правилом от дома');
+  // в шаге от двери: цель на 7,2 ниже глаза, 12,6 по земле — прежний конус по высоте её терял
+  const cone = UX.focusCone(uxTanX(1280, 720)), eye = { x: 0, z: 0, y: 21, yaw: 0, pitch: 0 }, door = { X: 0, Y: 13.8, Z: 12.6, r: 9, room: true, use: 'door' };
+  ok(UX.focusScore(door, eye, cone) !== null, 'в шаге от закрытой двери фокус её теряет');
+  ok(UX.focusScore({ ...door, use: null }, eye, cone) === null, 'вещь без дела в доме вблизи берётся и по высоте не мерится (журнал под окном)');
+  ok(UX.focusScore({ ...door, Z: 24 }, eye, cone) !== null && UX.focusScore({ ...door, Z: 30, X: 20 }, eye, cone) === null, 'дверь берётся сбоку или издали — не по взгляду');
+  const mn = read('../proto3d/main.js');
+  ok(/get use\(\) \{ return typeof t\.use === 'function' \? t\.use\(HST\) : t\.use \|\| null; \}/.test(mn), 'в доме дело двери — не от того, открыта ли она');
+  ok(/if \(out\) Object\.defineProperty\(out, 'use', \{ get: \(\) => doorUse\(HST\), configurable: true, enumerable: true \}\);/.test(mn), 'снаружи «⌂ войти» захлопывает открытую дверь');
+});
+
+// мини-документ для описи эфира (src/audio/ardet-tracks.js): элементы с видом, классами, детьми и слушателями
+function radioWorld() {
+  const docL = {};
+  const mk = tag => { const e = { tagName: tag.toUpperCase(), style: {}, children: [], parent: null, ls: {}, dataset: {}, innerHTML: '', textContent: '', value: '', blurred: 0,
+    classList: { s: new Set(), add(c) { this.s.add(c); }, remove(c) { this.s.delete(c); }, toggle(c, on) { if (on === undefined ? !this.s.has(c) : on) this.s.add(c); else this.s.delete(c); }, contains(c) { return this.s.has(c); } },
+    appendChild(c) { c.parent = e; e.children.push(c); return c; }, addEventListener(t, fn) { (e.ls[t] = e.ls[t] || []).push(fn); },
+    querySelectorAll: sel => (sel === 'input' ? [mk('input'), mk('input')] : []), contains(x) { for (let q = x; q; q = q.parent) if (q === e) return true; return false; }, blur() { e.blurred++; } }; return e; };
+  const body = mk('body'), head = mk('head');
+  const doc = { readyState: 'complete', body, head, createElement: mk, addEventListener(t, fn) { (docL[t] = docL[t] || []).push(fn); } };
+  const win = { AudioContext: function () { return { state: 'running' }; } }, ls = { getItem: () => null, setItem() {} };
+  new Function('window', 'document', 'localStorage', 'setTimeout', 'clearTimeout', 'fetch', 'screen', read('../src/audio/ardet-tracks.js'))(win, doc, ls, () => 0, () => {}, () => Promise.resolve({ ok: false }), {});
+  const wrap = body.children.find(c => c.tagName === 'DIV' && c.children.length), btn = wrap.children[0], panel = body.children.find(c => c !== wrap);
+  const fire = (t, ev) => { let prevented = false; for (const fn of docL[t] || []) fn({ defaultPrevented: prevented, preventDefault() { prevented = true; }, ...ev }); return prevented; };
+  const click = (detail = 1) => { for (const fn of btn.ls.click) fn({ detail }); };
+  const css = head.children.map(c => c.textContent).join('\n');
+  return { btn, panel, wrap, fire, click, css, isOpen: () => panel.style.display === 'flex' };
+}
+
+test('У9 · строка клавиш гаснет после шага, E и F; Esc и первый спуск — снова; опись ♫ закрывается Esc, касанием мимо и захватом; ♫ — с полями выреза', () => {
+  // строка: видна с входа; шаг, осмотр, дело — гаснет; Esc — снова до шага; повтор Esc прячет; первый спуск — со стуком, до стука
+  const st = UX.keysLine(), on = ev => UX.keysLineOn(st, ev);
+  ok(st.on, 'строки нет при первом входе за заход');
+  eq([on('step'), on('step'), on('look'), on('use')], [true, true, true, false], 'строка гаснет не после шага, E и F:');
+  eq([on('step'), on('look')], [false, false], 'строка вернулась сама:');
+  eq([on('esc'), on('look'), on('step')], [true, true, false], 'Esc не возвращает строку до следующего шага:');
+  eq([on('esc'), on('esc')], [true, false], 'повторный Esc не прячет строку:');
+  eq([on('down'), on('step'), on('knock')], [true, true, false], 'первый спуск не показывает строку со стуком до первого стука:');
+  eq([on('up'), on('down')], [false, false], 'второй спуск снова показал строку:');
+  { const s2 = UX.keysLine(); ['step', 'look', 'use'].forEach(e => UX.keysLineOn(s2, e)); UX.keysLineOn(s2, 'down'); eq(UX.keysLineOn(s2, 'up'), false, 'поднялся, не постучав, — строка со стуком осталась наверху:'); }
+  const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html');
+  ok(/const was = S\.lookOpen; if \(was\) advanceLook\(\); else if \(!S\.wake\) openLook\(\); if \(was \|\| S\.lookOpen\) keysSay\('look'\);/.test(mn) && /if \(f && f\.id && u\) \{ noteUse\(f\.id\); saveRelook3\(\); \} if \(u\) keysSay\('use'\);/.test(mn), 'E или F не доходят до строки');
+  ok(/if \(!UND \|\| UND\.ride\) return;\n\s*keysSay\('knock'\);/.test(mn) && /keysSay\(UND \? 'down' : 'up'\);/.test(mn) && /else if \(e\.code === 'Escape'\) \{ if \(S\.lookOpen\) closeLook\(\); else keysSay\('esc'\); \}/.test(mn), 'стук, спуск или Esc не доходят до строки');
+  ok(/function keysSay\(ev\) \{\n\s*if \(!GAME\) return;\n\s*const on = keysLineOn\(KEYS, ev\);/.test(mn) && /k\.classList\.toggle\('gone', !on\);/.test(mn), 'строка не гаснет в листе');
+  ok(/#p3keys \{ color: var\(--bone\); background: rgba\(13, 11, 10, 0\.78\);[^}]*\}\n#p3keys\.gone \{ opacity: 0; \}/.test(pg), 'строка клавиш — пеплом на ночи 0,6 или не гаснет');
+  // опись ♫: Esc (помечен — бумага под ним не закрывается), касание мимо, захват мыши; касание по описи её не закрывает
+  const R = radioWorld();
+  R.click(); ok(R.isOpen(), 'опись не открылась'); eq(R.btn.blurred, 1, 'после щелчка ♫ держит фокус:');
+  ok(R.fire('keydown', { key: 'Escape' }) && !R.isOpen(), 'Esc не закрыл опись (или не помечен)');
+  ok(!R.fire('keydown', { key: 'Escape' }), 'Esc при закрытой описи помечен — бумага под ним не закроется');
+  R.click(0); eq(R.btn.blurred, 1, 'клавиатурное нажатие ♫ сняло фокус:');
+  R.fire('pointerdown', { target: R.panel.children[0] }); ok(R.isOpen(), 'касание по описи её закрыло');
+  R.fire('pointerdown', { target: { parent: null } }); ok(!R.isOpen(), 'касание мимо описи её не закрыло');
+  R.click(); R.fire('pointerlockchange', {}); ok(!R.isOpen(), 'захват мыши не закрыл опись');
+  ok(/#ardetRadioPanel h4\{margin:0;font:500 11px Montserrat/.test(R.css) && /display:none;flex-direction:column;/.test(R.css), 'заголовок описи — 8 px или опись не столбцом');
+  ok(/@media \(max-height:430px\)\{#ardetRadioPanel \.vol\{order:-1;/.test(R.css), 'лёжа ползунки не первыми');
+  // ♫ — с полями выреза: флаги листа игры и страницы сайта
+  for (const f of ['../build/ardet3d.html', '../build/index.html']) ok(read(f).includes("window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';"), f + ': ♫ без полей выреза');
+});
+
+test('У10 · бумага: шёпот изнанки ждёт закрытой бумаги; длинная сперва прокручивается, потом листается; колесо крутит бумагу', () => {
+  eq([UX.paperScroll(0, 300, 700), UX.paperScroll(276, 300, 700), UX.paperScroll(400, 300, 700)], [276, 400, null], 'бумага 700 в окне 300:');
+  eq([UX.paperScroll(0, 300, 301), UX.paperScroll(0, 300, 300), UX.paperScroll(0, 300, 420)], [null, null, 120], 'короткая бумага или остаток:');
+  const mn = read('../proto3d/main.js');
+  ok(/if \(UND\.t >= UND\.whisperAt && !UND\.ride && UND\.train\.pass <= 0 && !UND\.frost && !S\.lookOpen\) \{/.test(mn), 'шёпот начинается при открытой бумаге и тает скрытым');
+  const al = mn.slice(mn.indexOf('function advanceLook() {'), mn.indexOf('// ── РАЗГОВОР'));
+  const iS = al.indexOf('paperScroll(el.scrollTop, el.clientHeight, el.scrollHeight)'), iT = al.indexOf('if (talk) { talkNext(); return; }'), iN = al.indexOf('lookLine++;');
+  ok(iS > 0 && iS < iT && iT < iN && /if \(to !== null\) \{ el\.scrollTop = to; return; \}/.test(al), 'бумага листается, не дочитанная донизу');
+  ok(/\$\('p3lookText'\)\.textContent = lookLines\[lookLine\]; \$\('p3look'\)\.scrollTop = 0;/.test(al) && /\$\('p3lookText'\)\.textContent = line; \$\('p3look'\)\.scrollTop = 0;/.test(mn), 'новый абзац или реплика открываются не с начала');
+  ok(/canvas\.addEventListener\('wheel', e => \{ if \(S\.lookOpen\) \$\('p3look'\)\.scrollTop \+= e\.deltaY; \}, \{ passive: true \}\);/.test(mn), 'колесо над кадром бумагу не крутит');
+});
+
+test('У11 · «меньше движения»: качания и крена головы нет, сбой сборки слабее и перебрасывается не чаще 4 раз в секунду', () => {
+  const P = SM.SEAM.ring, F = (t, calm) => SM.seamFrame({ kind: 'ring', stage: 'assemble', t, k: 0, clock: t }, calm);
+  near(F(0, true).glitch, P.glitch * SM.GLITCH_CALM.K, 1e-12, 'сбой «меньше движения»:'); ok(SM.GLITCH_CALM.K <= 0.3, 'сбой в «меньше движения» не слабее'); eq(F(0, false).glitch, P.glitch, 'обычный сбой:');
+  for (let t = 0; t < P.assemble; t += 0.1) ok(F(t, true).glitch <= 0.3 * F(t, false).glitch + 1e-12, 'сбой «меньше движения» сильнее на ' + t.toFixed(1));
+  // часы сбоя: обычно — шаг мира, в «меньше движения» — ступени; за 10 с — не больше 4 смен в секунду
+  let ch = 0, prev = SM.glitchClock(0, true); for (let tk = 1; tk <= 600; tk++) { const g = SM.glitchClock(tk + 0.37, true); if (g !== prev) ch++; prev = g; }
+  ok(ch <= 40 && ch >= 30, 'смен часов сбоя за 10 с: ' + ch); eq([SM.glitchClock(123.4, false), SM.glitchClock(16, true), SM.glitchClock(14.9, true)], [123.4, 15, 0], 'часы сбоя:');
+  const rd = read('../proto3d/render.js'), mn = read('../proto3d/main.js'), i0 = rd.indexOf('if (uGlitch > 0.01) {'), blk = rd.slice(i0, rd.indexOf('// иней на стекле кадра', i0));
+  ok(blk.length > 300 && !/uTick/.test(blk) && (blk.match(/uGClock/g) || []).length === 5 && /floor\(uGClock \* 3\.0\)/.test(blk), 'сбой оттиска идёт по шагу мира, а не по своим часам');
+  ok(/uniform float uTick, uGlitch, uGClock;/.test(rd) && /gl\.uniform1f\(pp\.u\.uGClock, F\.gclock \?\? F\.tick \?\? 0\);/.test(rd) && /gclock: glitchClock\(tk, CALM\),/.test(mn), 'часы сбоя не доходят до оттиска');
+  ok(/if \(!S\.wake && !CALM\) \{\n\s*const br = 0\.003/.test(mn) && /S\.camY \+ \(CALM \? 0 : Math\.sin\(S\.bob \* Math\.PI \* 2\) \* 0\.45 \* Math\.min\(1, moving\)\)/.test(mn), '«меньше движения» не снимает крен или качание головы');
+});
+
+// ── БЫСТРЫЕ ПРАВКИ ПО ПРОГОНАМ 21.12 (weave/UX_GAMEDEV_2026-12-21.md; слово автора 22.12: «Делай быстрые правки») ──
+// Г1 — за огнём мир не падает; Г2 — печать места на бумаге; Г3 — подделки колец и шов в осмотре; Г4 — тропа мимо подвала;
+// У5 — заглавная; У6 — строка Ё; У3 — блокировка сна; У7 — захват мыши на входе. Новых слов нет: строки — те, что уже есть
+const POTW = await import('../src/world/potemkin.js');           // шов подделки — как у прежней игры
+const PSTAMP = await import('../src/world/placeStamp.js');       // печать места прежней игры
+const LIA = await import('../src/ui/liaison.js');                // строка Ё: чистая часть клавиш
+// функция main.js по имени — её текст целиком (до первой строки, где закрывается тело на нулевом отступе)
+const fnSrc = (src, name) => { const a = src.indexOf('\nfunction ' + name + '('); ok(a >= 0, 'в main.js нет функции ' + name); return src.slice(a + 1, src.indexOf('\n}\n', a) + 2); };
+
+test('Г1 · за огнём сцена без вещей собирается без листа: страницы нет — ни ошибки, ни текстуры; с вещами — как было', () => {
+  const mn = read('../proto3d/main.js');
+  // за огнём (середина у y = 24 300 и южнее) нечего рисовать: ближнего нет, крупного вдали нет — лист пуст, ветка живая
+  const upright = cy => { const CX = 12752; return W.thingsIn(CX - 1160, cy - 732, CX + 1160, cy + 632).length
+    + W.thingsIn(CX - 3840, cy - 1920, CX + 3840, cy + 1920).filter(T => !T.flat && (T.kind === 'место' ? T.big >= 900 : T.big >= 1500)).length; };
+  eq([24300, 26100].map(upright), [0, 0], 'вещей в листе за огнём:'); ok(upright(23000) > 0, 'у огня вещей нет — проверка ни о чём');
+  eq(buildAtlas([], W.setCtx, 64).canvases.length, 0, 'страниц у пустого листа:');
+  // сборка листа сцены — дословно из main.js: исполняется на пустом листе и на листе с вещью
+  const a = mn.indexOf('  const page0 = atlas.canvases[0] || null;'), b = mn.indexOf('\n', mn.indexOf('  const atlasTex = page0 ?'));
+  ok(a > 0 && b > a, 'в main.js не найдена сборка листа сцены');
+  const run = atlas => new Function('atlas', 'R', 'document', 'hourOf', 'ph0', mn.slice(a, b) + '\nreturn { AS, AD, actx, atlasTex, sheetCards };')(atlas, { canvasTexture: () => 'текстура' }, globalThis.document, () => 0, 0);
+  let e = null; try { e = run(buildAtlas([], W.setCtx, 64)); } catch (err) { ok(false, 'пустой лист роняет сборку: ' + err.message); }
+  ok(e.atlasTex === null && e.actx === null && e.AD === null && e.sheetCards.length === 0, 'пустой лист: ' + JSON.stringify(e));
+  const T = { kind: 'утварь', x0: 0, y0: 0, w: 8, h: 8, draw: c => { c.fillStyle = '#D9CFB8'; c.fillRect(2, 2, 4, 4); } };
+  const full = run(buildAtlas([T], W.setCtx, 64)); ok(full.atlasTex === 'текстура' && full.actx && full.AD, 'лист с вещью собран без текстуры');
+  ok(!/atlas\.canvases\[0\]\./.test(mn) && !/const AD = atlas\.datas\[0\]/.test(mn), 'страница листа берётся без проверки');
+});
+
+test('Г2 · печать места на бумаге осмотра: малой строкой под именем, сепией, как у прежней игры; у двери — своя крупная печать, места нет', () => {
+  const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html');
+  const placeLine = new Function('UND', 'placeStamp', 'HOUSE_THINGS', 'loc', 'CX', 'CY', 'ZS', fnSrc(mn, 'placeLine') + '\nreturn placeLine;');
+  const loc = id => W.locations.find(l => l.id === id || l.streetKey === id), up = (und, cx = 11000, cy = 14000) => placeLine(und, PSTAMP.placeStamp, GHOUSE.THINGS, loc, cx, cy, ZS);
+  const pl = up(null);
+  eq(pl({ id: 'st_14', X: 0, Z: 0 }), 'кольцо 1 · юг · три огня', 'табличка кольца:');
+  eq(pl({ id: 'theater', X: 0, Z: 0 }), 'городок · вне времени', 'место городка:');
+  eq(pl({ id: 'jester_home', X: 0, Z: 0, name: '' }), 'городок · вне времени', 'W (имя по знакомству пусто, место — есть):');
+  eq(pl({ id: 'h_journal', room: true, X: 0, Z: 0 }), 'дом в городке', 'вещь дома:');
+  eq(pl({ id: 'h_door', room: true, X: 0, Z: 0, stamp: 'выхода нет' }), '', 'дверь — своя печать крупно, малой строки нет:');
+  eq(pl({ X: 851, Z: 854 }), 'кольцо 2 · юг · портики и сады', 'вещь без id — по месту в мире:');
+  eq([pl({ name: 'сцена', look: 'слова' }), pl(null)], ['', ''], 'сцена дела и бумажка — без печати:');
+  eq(up({ key: 'u5' })({ id: 'x', X: 0, Z: 0 }), 'изнанка', 'внизу:');
+  // слова — те, что уже есть у прежней игры (placeStamp), новых нет; бумага — под именем, малой строкой, сепией; в протоколе беседы — нет
+  ok(/\{ const pl = placeLine\(o\), el = lookPlaceEl\(\); el\.textContent = pl; el\.hidden = !pl; \}/.test(mn) && /lookPlace\.id = 'p3lookPlace'; lookPlace\.hidden = true; \$\('p3lookName'\)\.after\(lookPlace\);/.test(mn), 'печать места не ставится на бумагу под именем');
+  const rule = (pg.match(/#p3lookPlace \{([^}]*)\}/) || [])[1] || '';
+  ok(/font: 500 9px/.test(rule) && /color: rgba\(58, 48, 38, 0\.85\)/.test(rule) && !/cinnabar|C23B2B/.test(rule) && /#p3lookPlace\[hidden\], #p3\.talking #p3lookPlace \{ display: none; \}/.test(pg), 'печать места — не малой сепиевой строкой или видна в протоколе: ' + rule);
+  ok(/#p3lookStamp \{ position: absolute; left: 50%; top: 60%;/.test(pg), 'крупная печать вещи («выхода нет») сдвинулась');
+});
+
+test('Г3 · подделки — все места мира со швом (не пять городских); проявившийся шов осмотр дописывает последним абзацем и помнит две секунды', () => {
+  const mn = read('../proto3d/main.js');
+  const fakes = W.locations.filter(l => POTW.seamOf(l));
+  ok(fakes.length >= 50 && fakes.every(l => l.name && l.look), 'подделок со швом в мире: ' + fakes.length);
+  ok(fakes.filter(l => W.D.ringAt(l.x + l.w / 2, l.y + l.h) >= 1).length >= 45, 'подделок в кольцах меньше 45');
+  // сборка подделок сцены — дословно из main.js: цели — все места мира со словами и пара простых вещей
+  const a = mn.indexOf('  potFakes = [];\n'), b = mn.indexOf('  potReveal.clear(); potSeen.clear();', a);
+  ok(a > 0 && b > a, 'в main.js не найдена сборка подделок сцены');
+  const targets = [...W.locations.filter(l => l.name && l.look).map(l => ({ id: l.id, X: 1, Z: 2 })), { id: null, X: 0, Z: 0 }, { id: 'h_journal', room: true, X: 0, Z: 0 }];
+  const got = new Function('targets', 'loc', 'seamOf', 'isTender', mn.slice(a, b) + 'return potFakes;')(targets, id => W.locations.find(l => l.id === id || l.streetKey === id), POTW.seamOf, POTW.isTender);
+  eq(got.length, fakes.length, 'подделок в сцене со всеми местами:');
+  for (const id of ['theater', 'st_14', 'ar_18', 'sazan']) ok(got.some(f => f.id === id && f.loc && POTW.seamOf(f.loc)), id + ': не подделка для объёма');
+  // шов — тому, кто его видел: проявлен на половину и больше или был проявлен не позже двух секунд назад
+  ok(/const POT_MEMORY = SEAM_MEMORY \/ 60;/.test(mn) && POTW.SEAM_MEMORY / 60 === 2 && POTW.SEAM_AT === 0.5 && /POT_SEAM = 0\.5,/.test(mn), 'порог и память шва — не как у прежней игры');
+  ok(/if \(r >= POT_SEAM\) potSeen\.set\(f\.id, S\.t\);/.test(mn), 'проявленный шов не запоминается');
+  const st = got.find(f => f.id === 'st_14'), reveal = new Map(), seen = new Map(), S = { t: 10 };
+  const potSeam = new Function('potFakes', 'potReveal', 'potSeen', 'S', 'POT_SEAM', 'POT_MEMORY', 'seamOf', fnSrc(mn, 'potSeam') + '\nreturn potSeam;')([st], reveal, seen, S, 0.5, 2, POTW.seamOf);
+  const SEAM = POTW.seamOf(loc('st_14'));
+  function loc(id) { return W.locations.find(l => l.id === id); }
+  eq(potSeam('st_14'), null, 'не проявлен — шва нет:');
+  reveal.set('st_14', 0.6); eq(potSeam('st_14'), SEAM, 'проявлен:');
+  reveal.set('st_14', 0.3); seen.set('st_14', 8.5); eq(potSeam('st_14'), SEAM, 'полторы секунды назад:');
+  seen.set('st_14', 7.5); eq(potSeam('st_14'), null, 'две с половиной секунды назад:');
+  eq(potSeam('theater'), null, 'чужой подделки в сцене нет — и шва нет:');
+  // осмотр: шов — последним абзацем, и у повторного осмотра тоже (как potemkin.js lookText)
+  ok(/const sm = potSeam\(f\.id\);\n  openText\(rt \|\| sm \? \{ \.\.\.f, name: f\.name, look: \(rt \|\| f\.look\) \+ \(sm \? '\\n\\n' \+ sm : ''\) \} : f, !rt\);/.test(mn), 'осмотр не дописывает шов последним абзацем');
+  ok(!/POTEMKIN_LOOKS/.test(mn), 'подделки снова берутся из пяти городских');
+});
+
+test('Г4 · тропа городка к южному выходу не упирается в «Затопленный подвал»: упоры формы — в стороне от полосы тропы', () => {
+  const row = TFR.FAR_BUILDS.find(r => r[0] === 'basement'), l = W.locations.find(q => q.id === 'basement');
+  const [, , k, [dx, dy], rects, , o] = row, gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy;
+  const stops = rects.map(r => r.length === 4 ? { x0: gx + r[0] * k, x1: gx + r[1] * k, y0: gy + r[2] * k / ZS, y1: gy + r[3] * k / ZS } : { x: gx + r[0] * k, y: gy + r[1] * k / ZS, r: r[2] * k });
+  // зазор до упора — как ходит странник (main.js step: прямоугольник — внутрь нельзя, круг — ближе радиуса нельзя)
+  const gap = (x, y) => Math.min(...stops.map(b => b.r !== undefined ? Math.hypot(x - b.x, (y - b.y) * ZS) - b.r : Math.max(b.x0 - x, x - b.x1, b.y0 - y, y - b.y1)));
+  const road = W.arteryLines.find(q => q.id === 'road:town-p-south'), near = road.pts.filter(p => Math.abs(p.x - gx) < 120 && Math.abs(p.y - (gy - 40)) < 120);
+  ok(near.length > 10, 'тропа к южному выходу не идёт мимо подвала');
+  for (const off of [-3, 0, 3]) { const g = Math.min(...near.map(p => gap(p.x + off, p.y))); ok(g > 2, `полоса тропы (${off}) упирается в упор подвала: зазор ${g.toFixed(1)}`); }
+  // и проём подвала (пятиугольник формы) на тропу не ложится: под ногами идущего — земля, а не вода
+  const P = o.holes[0].slice(1).map(([x, z]) => [gx + x * k, gy + z * k / ZS]);
+  const inP = (x, y) => { let s = 0; for (let i = 0; i < P.length; i++) { const [ax, ay] = P[i], [bx, by] = P[(i + 1) % P.length]; const c = (bx - ax) * (y - ay) - (by - ay) * (x - ax); if (c !== 0) { if (s && Math.sign(c) !== s) return false; s = Math.sign(c); } } return true; };
+  eq(near.filter(p => inP(p.x, p.y)).length, 0, 'точек тропы в проёме подвала:');
+});
+
+test('У5 · заглавная: ранний FALL IN не теряется; нажатая кнопка стоит нажатой, строка сборки — под ней костью; рамка — по пропорциям до картины; оттиск — над полосой жеста', () => {
+  const sh = read('../proto3d/shell.js'), tl = read('../src/ui/title.js'), css = read('../src/style.css'), bj = read('../build.js');
+  // ранний скрипт — в листе игры и на сайте: сразу за разметкой заглавной, раньше треков и бандла
+  for (const f of ['../build/ardet3d.html', '../build/index.html']) {
+    const h = read(f), i = h.indexOf('window.__fallIn=true');
+    ok(i > h.indexOf('id="entry-btn"') && i < h.indexOf('window.ArdetAudio={') && i < h.indexOf('proto3d/main'), f + ': ранний FALL IN не там или его нет');
+  }
+  ok(!/window\.__fallIn=true/.test(read('../build/proto3d.html')), 'в листе пробы — ранний FALL IN (заглавной там нет)');
+  // как он ловит: щелчок и клавиши входа; кнопка — нажата; звук — в жесте; снимается целиком
+  const src = read('../build/ardet3d.html').match(/<script>(\(function\(\)\{var b=document\.getElementById\('entry-btn'\)[\s\S]*?)<\/script>/)[1];
+  const mk = () => { const H = {}, D = {}, cls = new Set(), win = { ArdetAudio: { unlock: () => { win.unl = (win.unl || 0) + 1; } } };
+    const btn = { addEventListener: (t, f) => { H[t] = f; }, removeEventListener: (t, f) => { if (H[t] === f) delete H[t]; }, classList: { add: c => cls.add(c) } };
+    const doc = { getElementById: id => (id === 'entry-btn' ? btn : null), addEventListener: (t, f) => { D[t] = f; }, removeEventListener: (t, f) => { if (D[t] === f) delete D[t]; } };
+    new Function('window', 'document', 'navigator', src)(win, doc, { maxTouchPoints: 0 }); return { H, D, cls, win }; };
+  { const q = mk(); q.H.click({}); ok(q.win.__fallIn === true && q.cls.has('on') && q.win.unl === 1, 'ранний щелчок не запомнен, кнопка не нажата или звук не отперт'); q.win.__fallInOff(); ok(!q.H.click && !q.D.keydown, 'ранний скрипт не снимается'); }
+  { const q = mk(); let pd = 0; q.D.keydown({ key: 'Enter', preventDefault: () => pd++ }); ok(q.win.__fallIn === true && pd === 1, 'ранний Enter не запомнен'); }
+  { const q = mk(); q.D.keydown({ key: 'w', preventDefault: () => {} }); q.D.keydown({ key: 'e', repeat: true, preventDefault: () => {} }); q.D.keydown({ key: 'Enter', ctrlKey: true, preventDefault: () => {} }); ok(!q.win.__fallIn, 'ранний скрипт входит не по своей клавише'); }
+  ok(/swap\(\/<!-- __SHELL_SCRIPTS__ -->\/, `<script>\$\{flags\}<\/script>\\n<script>\$\{EARLY_GO\}<\/script>\\n<script>\$\{audio\}<\/script>`\);/.test(bj), 'сборка не ставит ранний FALL IN');
+  // оболочка его подхватывает: снимает ранний скрипт и входит без жеста (звук и весь экран жест уже взял)
+  ok(/const title = initTitle\(\{ onGo: go \}\);/.test(sh) && /if \(typeof window\.__fallInOff === 'function'\) \{ try \{ window\.__fallInOff\(\); \}/.test(sh) && /if \(window\.__fallIn && title\) title\.go\(true\);/.test(sh), 'initShell не входит по раннему нажатию');
+  ok(/const go = \(late = false\) => \{\n    if \(busy \|\| !shown\(\)\) return;\n    busy = true;\n    btn\.classList\.add\('on'\);\n    if \(onGo\) onGo\(late\);/.test(tl) && /return \{ go \};/.test(tl) && /btn\.addEventListener\('click', \(\) => go\(\)\);/.test(tl), 'заглавная не держит кнопку нажатой или не отдаёт вход');
+  ok(/#entry-btn:hover, #entry-btn:focus-visible, #entry-btn\.on \{ background: #C23B2B; color: #0D0B0A; border-color: #0D0B0A; \}/.test(css) && /#entry\.noart #entry-btn\.on \{/.test(css), 'нажатая кнопка — не киноварью, как под мышью');
+  // строка сборки: те же слова, под кнопкой, костью; оттиск в углу — оттиском
+  ok(/wait\.id = 'entry-wait'; wait\.setAttribute\('role', 'status'\); wait\.textContent = 'собираю мир — несколько секунд'; art\.append\(wait\);/.test(sh) && !/stamp\.textContent = on \?/.test(sh), 'строка сборки — не под кнопкой или всё ещё в углу');
+  const wr = (css.match(/#entry-wait \{([^}]*)\}/) || [])[1] || '';
+  ok(/left: 50\.75%;/.test(wr) && /top: calc\(42% \+ max\(22px, 1\.3 \* clamp\(11px, 2\.2cqh, 26px\) \+ 1px\) \+ 9px\);/.test(wr) && /color: #D9CFB8;/.test(wr) && /transform: translateX\(-50%\);/.test(wr), 'строка сборки — не под кнопкой или не костью: ' + wr);
+  ok(read('../build/ardet3d.html').includes('#entry-wait {'), 'вид строки сборки не попал в лист игры');
+  // рамка картины — по пропорциям с первого кадра, тем же правилом, что прежде считал оттиск (paint): сверяем числа на экранах
+  const sup = css.slice(css.indexOf('@supports (width: 1cqw) {'), css.indexOf('\n}\n', css.indexOf('@supports (width: 1cqw) {')));
+  const decl = n => { const m = sup.match(new RegExp('(?:^|[\\s;{])' + n + ':\\s*([^;]+);')); ok(m, 'в рамке нет ' + n); return m[1]; };
+  const jsOf = s => s.replace(/var\(--ar\)/g, 'AR').replace(/var\(--eh\)/g, 'EH').replace(/var\(--ew\)/g, 'EW').replace(/(\d+(?:\.\d+)?)cqw/g, '($1*VW/100)').replace(/(\d+(?:\.\d+)?)cqh/g, '($1*VH/100)').replace(/\b0px\b/g, '0').replace(/\b(calc|min|max)\(/g, (m, f) => (f === 'calc' ? '(' : 'Math.' + f + '('));
+  const AR0 = new Function('return ' + jsOf(decl('--ar')))();
+  near(AR0, 2000 / 1100, 1e-9, 'пропорции рамки до картины — не картины заглавной (2000×1100):');
+  const fr = new Function('VW', 'VH', 'AR', `const EH = ${jsOf(decl('--eh'))}; const EW = ${jsOf(decl('--ew'))}; return [${jsOf(decl('left'))}, ${jsOf(decl('top'))}, EW, EH];`);
+  const ref = (vw, vh, W0 = 2000, H0 = 1100) => { const KEY = [0.322, 0.628], kw = (KEY[1] - KEY[0]) * W0; let s = vh / H0; if (kw * s > vw * 0.96) s = vw * 0.96 / kw;   // правило paint() до правки
+    const dw = W0 * s, dh = H0 * s, dy = Math.max(0, (vh - dh) / 2); let dx = (vw - dw) / 2; if (dw > vw) dx = Math.min(0, vw - KEY[1] * dw, Math.max(vw - dw, -KEY[0] * dw, vw / 2 - dw / 2)); return [dx, dy, dw, dh]; };
+  for (const [vw, vh] of [[1280, 720], [1920, 1080], [1366, 768], [2560, 1080], [800, 800], [390, 844], [360, 780], [844, 390], [1024, 1366], [320, 568]]) {
+    for (const [W0, H0] of [[2000, 1100], [1600, 900]]) {                 // картина заглавной — и другая, если её заменят (paint ставит --ar)
+      const a = fr(vw, vh, W0 / H0), b = ref(vw, vh, W0, H0); ok(a.every((v, i) => Math.abs(v - b[i]) < 0.01), `рамка ${W0}×${H0} на ${vw}×${vh}: ${a.map(v => v.toFixed(1))} вместо ${b.map(v => v.toFixed(1))}`);
+    }
+  }
+  ok(/art\.style\.setProperty\('--ar', String\(W0 \/ H0\)\);/.test(tl), 'оттиск не сообщает рамке пропорции пришедшей картины');
+  ok(/#entry \{ container-type: size; \}/.test(sup) && !/#entry\.art #entry-art \{/.test(css), 'рамку снова ставит картина');
+  ok(/const dx = fr\.left - er\.left, dy = fr\.top - er\.top, dw = fr\.width, dh = fr\.height;/.test(tl) && !/Object\.assign\(art\.style/.test(tl) && !/const KEY = /.test(tl), 'оттиск считает рамку сам, а не берёт её из стиля');
+  // оттиск сборки — над полосой жеста «домой» и мимо выреза
+  ok(/#build-stamp\{position:absolute; right:calc\(12px \+ env\(safe-area-inset-right, 0px\)\); bottom:calc\(8px \+ env\(safe-area-inset-bottom, 0px\)\);/.test(css) && read('../build/index.html').includes('bottom:calc(8px + env(safe-area-inset-bottom, 0px))'), 'оттиск сборки — в полосе жеста');
+});
+
+test('У6 · строка Ё: отпускание клавиши идёт миру; место и бумага — в миг открытия строки; на сенсорном экране «>_» наверху под ⋯; подписи не мельче 9 px', () => {
+  const ls = read('../src/ui/liaison.js'), mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html'), F = LIA.keyFate;
+  const fld = { open: true, inField: true };
+  eq([F({ type: 'keyup', code: 'KeyW' }, fld), F({ type: 'keyup', code: 'ShiftLeft' }, fld)], ['pass', 'pass'], 'отпускание в поле строки:');
+  eq([F({ type: 'keydown', code: 'KeyW', key: 'ц' }, fld), F({ type: 'keypress', key: 'ц' }, fld), F({ type: 'keydown', key: 'Escape' }, fld), F({ type: 'keydown', key: 'Enter' }, fld), F({ type: 'keydown', key: 'Enter', shiftKey: true }, fld)],
+    ['hold', 'hold', 'shut', 'send', 'hold'], 'нажатия в поле строки:');
+  eq([F({ type: 'keydown', code: 'Backquote' }, { open: false, inField: false }), F({ type: 'keydown', code: 'Backquote' }, { open: false, inField: false, entered: false }), F({ type: 'keydown', code: 'Backquote', target: { tagName: 'TEXTAREA' } }, { open: false, inField: false }), F({ type: 'keydown', code: 'KeyW' }, { open: false, inField: false })],
+    ['open', 'pass', 'pass', 'pass'], 'Ё и прочее вне строки:');
+  ok(/const fate = keyFate\(e, \{ open, inField: e\.target === field, entered: !\(api && api\.entered && !api\.entered\(\)\) \}\);\n  if \(fate === 'pass'\) return;\n  e\.stopImmediatePropagation\(\);/.test(ls), 'строка глотает то, что keyFate пропускает');
+  // место и бумага — в миг открытия строки; уходит записка — с ними; закрыли строку — снимок снят
+  ok(/const pp = api\.onPaper \? api\.onPaper\(\) : null;\n  atOpen = \{ here: api\.here\(\), pp, paper: paperOf\(pp\) \};\n  open = true;/.test(ls), 'место и бумага берутся не в миг открытия строки');
+  ok(/const at = atOpen \|\| \{ here: api\.here\(\), paper: paperOf\(api\.onPaper && api\.onPaper\(\)\) \};[^\n]*\n  const note = \{ n, id, text: p\.text, here: at\.here, paper: at\.paper,/.test(ls) && /open = false; atOpen = null;/.test(ls), 'записка уходит с местом и бумагой мига отправки');
+  ok(/const h = atOpen \? atOpen\.here : api\.here\(\), pp = atOpen \? atOpen\.pp : api\.onPaper && api\.onPaper\(\);/.test(ls), 'строка под полем — не о том, что уйдёт');
+  // бумага — своей вещи, а не той, что в фокусе сейчас: записка и правка идут к ней
+  ok(/lookShown = \{ name: o\.name \|\| '', look: raw, front, id: o\.id \|\| null \};/.test(mn) && /const id = lookShown\.id \|\| \(S\.focus && S\.focus\.id\) \|\| '';\n  return \{ kind: lookShown\.front && lookShown\.id \? 'look' : 'text', loc: \{ id, name: lookShown\.name \}/.test(mn), 'бумага записки — вещи в фокусе, а не своей');
+  // вид: подписи «кто» — 9 px везде; на сенсорном экране кнопка — наверху, ниже ⋯ (её низ — 12 + 31 = 43 от края)
+  const st = ls.slice(ls.indexOf('function css()'), ls.indexOf('function build()'));
+  const sizes = [...st.matchAll(/#liaison \.who\{[^}]*?font(?:-size)?:(\d+)px/g)].map(m => +m[1]);
+  ok(sizes.length >= 1 && sizes.every(v => v >= 9) && !/\.who\{[^}]*font-size:[0-8]px/.test(st), 'подписи «кто» мельче 9 px: ' + sizes);
+  const top = (st.match(/@media \(pointer:coarse\)\{#liaisonBtn\{top:calc\((\d+)px \+ env\(safe-area-inset-top,0px\)\);bottom:auto\}\}/) || [])[1];
+  ok(top && +top >= 12 + 31 + 8 && /#p3bMore \{ position: absolute; left: max\(10px, env\(safe-area-inset-left, 0px\)\); top: calc\(12px \+ env\(safe-area-inset-top, 0px\)\);/.test(pg), 'кнопка «>_» на телефоне — не под ⋯: ' + top);
+});
+
+test('У3 · экран не гаснет: замок экрана — при входе и снова, когда лист опять виден; нет замка у браузера — живём без него', () => {
+  const sh = read('../proto3d/shell.js'), K = SH.keepAwake;
+  const calls = [], caught = [], nav = { wakeLock: { request: t => { calls.push(t); return { catch: f => caught.push(f) }; } } };
+  ok(K(nav, { visibilityState: 'visible' }) && calls.join() === 'screen' && caught.length === 1, 'замок экрана не просится или отказ не ловится');
+  eq(K(nav, { visibilityState: 'hidden' }), null, 'спрятанный лист просит замок:'); eq(calls.length, 1, 'просьб:');
+  eq([K({}, { visibilityState: 'visible' }), K(null, null), K({ wakeLock: { request: () => { throw new Error('нет'); } } }, { visibilityState: 'visible' })], [null, null, null], 'без замка у браузера:');
+  ok(/function go\(late = false\) \{\n    want = true;\n    awake\(\);/.test(sh) && /document\.addEventListener\('visibilitychange', \(\) => \{ if \(want\) awake\(\); \}\);/.test(sh), 'вход не просит замок экрана или вернувшийся лист его не возвращает');
+});
+
+test('У7 · мышь смотрит сразу: вход жестом в готовый мир — захват кадра; мир не готов, палец или карта вагонетки — как прежде', () => {
+  const sh = read('../proto3d/shell.js');
+  ok(/    tryEnter\(\);\n    if \(!late && entered\) lockMouse\(\);\n  \}/.test(sh), 'вход в готовый мир не захватывает мышь (или захватывает до готовности)');
+  const lm = sh.slice(sh.indexOf('const lockMouse = () => {'), sh.indexOf('};', sh.indexOf('const lockMouse = () => {')));
+  ok(/const cv = \$\('p3c'\)/.test(lm) && /p3\.classList\.contains\('cart'\)/.test(lm) && /matchMedia\('\(pointer: fine\)'\)\.matches/.test(lm) && /cv\.requestPointerLock\(\)/.test(lm) && /p\.catch\(\(\) => \{\}\)/.test(lm), 'захват — не кадра, или на карте вагонетки, или при пальце');
+  // ранний вход (мир ещё собирался) жеста не имеет — захвата нет, как прежде: первым щелчком по кадру (вне карты и вне
+  // разговора: в разговоре мышь отпущена — У7 исполнителя A)
+  ok(/if \(window\.__fallIn && title\) title\.go\(true\);/.test(sh) && /if \(cart \|\| talk\) return;\s+\/\/ на карте мышь не нужна/.test(read('../proto3d/main.js')), 'ранний вход захватывает мышь без жеста или щелчок по кадру больше не захватывает');
+});
+
+// ── СТЫК ДВУХ ВЕТОК БЫСТРЫХ ПРАВОК 21.12: исполнитель A (У1–У4, У7–У11) и исполнитель B (Г1–Г4, У5, У6, У3, У7) ──
+// Где правки задевают друг друга по смыслу — проверка того, что они работают вместе
+
+test('стык A·B · мышь: вход жестом в готовый мир берёт её (B), разговор отпускает, щелчок по кадру в разговоре не берёт (A); после разговора — первый щелчок', () => {
+  const mn = read('../proto3d/main.js'), sh = read('../proto3d/shell.js');
+  const cut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); ok(i >= 0 && j > i, 'не найдено: ' + a); return src.slice(i, j); };
+  // один кадр и один документ на оболочку и мир; захват — по спецификации: просьба ставит pointerLockElement, выход снимает
+  const doc = { pointerLockElement: null, exitPointerLock() { this.pointerLockElement = null; }, documentElement: { classList: { add() {} } } };
+  const cv = { asks: 0, on: {}, requestPointerLock() { this.asks++; doc.pointerLockElement = this; return Promise.resolve(); }, addEventListener(t, f) { this.on[t] = f; },
+    getBoundingClientRect: () => ({ left: 0, width: 1280 }), setPointerCapture() {} };
+  const el = () => ({ hidden: true, classList: { add() {}, remove() {} } }), els = { p3c: cv, p3: { classList: { contains: () => false, add() {}, remove() {} } }, p3look: el() };
+  // оболочка (B): lockMouse, go, tryEnter — дословно из shell.js; указатель — мышь, звука и весь-экран нет
+  const shell = ready => {
+    const h = { ready: () => ready.v, enter() {}, jump: () => false }, win = { matchMedia: q => ({ matches: q === '(pointer: fine)' }) };
+    return new Function('$', 'window', 'navigator', 'document', 'h', 'awake', 'waitLine', 'entry', 'let entered = false, want = false, resume = null;\n'
+      + cut(sh, '  const lockMouse = () => {', '  const title = initTitle(') + '\nreturn { go, tryEnter };')(id => els[id] || null, win, { maxTouchPoints: 0 }, doc, h, () => null, () => {}, { style: {} });
+  };
+  // мир (A): щелчок по кадру и начало разговора — дословно из main.js; разговор у них общий
+  const world = new Function('canvas', 'document', '$', 'S', 'TALK', 'tap', 'stick', 'lookTouch', 'showStick', 'wakeSkip', 'closeLook', 'drawTalk', 'nileTalk',
+    'let talk = null, cart = null, seam = null, mouseDown = false;\n' + cut(mn, "  canvas.addEventListener('pointerdown', e => {", "  window.addEventListener('pointerup', e => {")
+    + fnSrc(mn, 'talkOpen') + '\nreturn { talkOpen, leave: () => { talk = null; } };')(cv, doc, id => els[id] || el(), { lookOpen: false }, { talkPick: () => ({ lines: ['Пришёл.', 'Уйти'], set: 0 }), talkStart() {} },
+    { id: -1 }, { on: false }, { id: -1 }, () => {}, () => {}, () => {}, () => {}, () => null);
+  const click = () => cv.on.pointerdown({ pointerId: 1, pointerType: 'mouse', clientX: 640, clientY: 360, timeStamp: 0 });
+  const locked = () => doc.pointerLockElement === cv;
+  // вход жестом в готовый мир — мышь взята без щелчка по кадру
+  const r1 = { v: true }; shell(r1).go(false);
+  ok(locked() && cv.asks === 1, 'вход жестом в готовый мир не взял мышь: просьб ' + cv.asks);
+  // разговор отпускает; щелчок по кадру в разговоре её не берёт; разговор кончился — берёт первый щелчок
+  world.talkOpen({ id: 'jester_home' }); ok(!locked(), 'разговор не отпустил мышь, взятую на входе');
+  click(); ok(!locked() && cv.asks === 1, 'щелчок по кадру в разговоре снова взял мышь');
+  world.leave(); click(); ok(locked() && cv.asks === 2, 'после разговора щелчок по кадру не берёт мышь');
+  // ранний вход (нажали до бандла) и вход в мир, который дособрался позже, — без жеста: мышь не берётся, как прежде
+  doc.exitPointerLock(); cv.asks = 0;
+  shell({ v: true }).go(true);
+  const r2 = { v: false }, s2 = shell(r2); s2.go(false); r2.v = true; s2.tryEnter();
+  ok(!locked() && cv.asks === 0, 'вход без жеста взял мышь: просьб ' + cv.asks);
+});
+
+test('стык A·B · телефон: поле касания ⋯ (A, У3) не налезает на «>_», поднятую под ⋯ (B, У6)', () => {
+  const pg = read('../proto3d/page.html'), ls = read('../src/ui/liaison.js');
+  const co = (pg.match(/@media \(hover: none\) and \(pointer: coarse\) \{\n([\s\S]*?)\n\}/) || [])[1] || '';
+  // ⋯: верх 12, высота кнопки 11 + 2·9 + 2 = 31, рамка 1 px; поле ::after отступает от внутренней кромки рамки — вниз на inset − 1
+  const ins = co.match(/#p3bMore::after[^{]*\{ content: ''; position: absolute; inset: -(\d+)px -(\d+)px; \}/);
+  ok(ins && /#p3bMore \{ position: absolute; left: max\(10px, env\(safe-area-inset-left, 0px\)\); top: calc\(12px \+ env\(safe-area-inset-top, 0px\)\);/.test(pg) && /#p3 button \{ font: 500 11px\/1 var\(--ui\);[^}]*border: 1px solid var\(--ash\);[^}]*padding: 9px 10px;/.test(pg), 'у ⋯ нет поля касания или его место сдвинулось');
+  const fieldBottom = 12 + 31 + (+ins[1] - 1);
+  // «>_» на сенсорном экране — в том же столбце (левый край, как у ⋯), сверху на top
+  const top = +((ls.match(/@media \(pointer:coarse\)\{#liaisonBtn\{top:calc\((\d+)px \+ env\(safe-area-inset-top,0px\)\);bottom:auto\}\}/) || [])[1] || 0);
+  ok(/#liaisonBtn\{position:fixed;left:max\(10px,env\(safe-area-inset-left,0px\)\);/.test(ls), '«>_» ушла из столбца ⋯ — проверка ни о чём');
+  ok(top > 0 && fieldBottom + 4 <= top, `поле касания ⋯ доходит до ${fieldBottom} px, а «>_» начинается с ${top} px`);
+});
+
+// ── КРУГ ПРАВОК 22.12 ПО ПРОВЕРКЕ БЫСТРЫХ ПРАВОК: четыре находки проверки — каждой своя проверка ──
+// бумага над зоной стика (телефон стоя); отрицательный шаг первого кадра после раннего входа; круг проявления шва — мера
+// подделки, а не 100 ед.; правка канцелярии перерисовывает бумагу той вещи, чья она, со швом и на той же странице
+
+test('круг правок · телефон: касание бумаги в зоне стика ведёт стик, короткое листает; справа, в разговоре, у длинной бумаги и мышью — нет; стик поверх бумаги', () => {
+  const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html');
+  const a = mn.indexOf("  $('p3look').addEventListener('pointerdown', e => {"), b = mn.indexOf('\n  });\n', a);
+  ok(a > 0 && b > a, 'в main.js нет касания бумаги, которое ведёт стик');
+  const src = mn.slice(a, b + 6);
+  // телефон стоя 390×844: бумага осмотра W — [16, 655, 358, 133], середина призрака стика (подсказка хода) — (91, 657);
+  // зона стика — левые 42 % кадра (163,8 px), как у касания кадра
+  const run = ({ x = 91, type = 'touch', talk = false, on = false, sh = 133, ch = 133 } = {}) => {
+    const H = {}, shown = [], stick = { on, id: on ? 7 : -1, x0: 0, y0: 0, dx: 0, dy: 0 }, ev = { pointerType: type, pointerId: 3, clientX: x, clientY: 657, pd: 0, stop: 0 };
+    ev.preventDefault = () => { ev.pd++; }; ev.stopPropagation = ev.stopImmediatePropagation = () => { ev.stop++; };
+    const paper = { addEventListener: (t, f) => { H[t] = f; }, scrollHeight: sh, clientHeight: ch };
+    const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 844 }), setPointerCapture: () => { ev.cap = true; } };
+    new Function('$', 'canvas', 'stick', 'showStick', 'talk', src)(id => (id === 'p3look' ? paper : null), canvas, stick, (...q) => shown.push(q), talk);
+    ok(typeof H.pointerdown === 'function', 'касание бумаги не слушается на pointerdown');
+    H.pointerdown(ev);
+    // короткое касание листает бумагу её click: касание не гасит его и не уводит палец с бумаги
+    ok(!ev.pd && !ev.stop && !ev.cap, 'касание бумаги гасит click (короткое касание не листает) или уводит палец на кадр');
+    return { stick, shown };
+  };
+  { const { stick, shown } = run(); ok(stick.on && stick.id === 3 && stick.x0 === 91 && stick.y0 === 657 && stick.dx === 0 && shown.length === 1 && shown[0].join() === 'true,91,657', 'палец на бумаге в зоне стика стик не ведёт: ' + JSON.stringify(stick)); }
+  { const { stick } = run({ x: 163 }); ok(stick.on, 'у края зоны стика (163 из 163,8 px) стик не идёт'); }
+  for (const [what, o] of [['палец справа, вне зоны стика', { x: 164 }], ['мышь', { type: 'mouse' }], ['перо', { type: 'pen' }], ['разговор (странник стоит, внизу — кнопки протокола)', { talk: true }],
+    ['длинная бумага, которую ещё тянут пальцем', { sh: 880, ch: 658 }]]) { const { stick, shown } = run(o); ok(!stick.on && stick.id === -1 && !shown.length, what + ': бумага запустила стик'); }
+  { const { stick, shown } = run({ on: true }); ok(stick.id === 7 && !shown.length, 'второй палец на бумаге перехватил идущий стик'); }
+  // короткое касание бумаги по-прежнему листает её (click), а стик отпускает отпускание пальца — у окна, по номеру касания
+  ok(/\$\('p3look'\)\.addEventListener\('click', \(\) => \{ if \(!talk\) advanceLook\(\); \}\);/.test(mn) && /if \(e\.pointerId === stick\.id\) \{ stick\.on = false; stick\.id = -1; showStick\(false\); \}/.test(mn), 'короткое касание бумаги больше не листает или стик не отпускается');
+  // стик виден и над бумагой: у рамки стика слой выше, у бумаги и прочих — свой порядок
+  const zs = (pg.match(/#p3stick \{[^}]*\}/) || [''])[0];
+  ok(/z-index: 1;/.test(zs) && !/#p3look \{[^}]*z-index/.test(pg), 'стик под бумагой: ' + zs);
+  // бумага с overflow: auto для браузера — прокрутка, даже когда всё влезло: на первом сдвиге пальца он забирал касание
+  // (pointercancel — в живом прогоне стик гас через два шага). Влезла — fits, touch-action: none; длинная — тянется пальцем
+  ok(/#p3look\.fits \{ touch-action: none; \}/.test(pg), 'у влезшей бумаги нет touch-action: none — браузер заберёт палец');
+  const f0 = mn.indexOf("  { const pl = $('p3look'), fit = () =>"), f1 = mn.indexOf('\n', mn.indexOf('ro.observe(', f0));
+  ok(f0 > 0 && f1 > f0, 'в main.js нет пометки влезшей бумаги');
+  const obs = [], cls = new Set(), pl = { scrollHeight: 133, clientHeight: 133, classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)) } }, txt = {};
+  let cb = null;
+  new Function('$', 'ResizeObserver', mn.slice(f0, f1))(id => (id === 'p3look' ? pl : id === 'p3lookText' ? txt : null), function (f) { cb = f; this.observe = el => obs.push(el); });
+  ok(cb && obs.includes(pl) && obs.includes(txt), 'за размером бумаги и её текста не следят');
+  cb(); ok(cls.has('fits'), 'влезшая бумага не помечена');
+  pl.scrollHeight = 880; pl.clientHeight = 658; cb(); ok(!cls.has('fits'), 'длинная бумага помечена влезшей — её не потянуть пальцем');
+  pl.scrollHeight = 134; pl.clientHeight = 133; cb(); ok(cls.has('fits'), 'бумага, вылезшая на пиксель округления, — не влезшая');
+});
+
+test('круг правок · ранний вход: шаг кадра не бывает отрицательным — пробуждение начинается с нуля, а не с −0,6 с', () => {
+  const mn = read('../proto3d/main.js');
+  const a = mn.indexOf('  let last = performance.now();'), e = '\n  requestAnimationFrame(loop);\n}', b = mn.indexOf(e, a);
+  ok(a > 0 && b > a && mn.indexOf('shell.worldReady()') < a, 'в main.js не найден цикл кадров после сборки мира');
+  // цикл — дословно из main.js; вход уже случился (ранний FALL IN: worldReady → enter), пробуждение — с нуля
+  const S = { busy: false, held: false, wake: { t: 0, len: 24 } }, dts = [], frames = [];
+  const make = new Function('performance', 'requestAnimationFrame', 'seam', 'seamUnder', 'S', 'step', 'draw', 'window', mn.slice(a, b) + '\n  return loop;');
+  const loop = make({ now: () => 10000 }, f => frames.push(f), null, () => {}, S, dt => { dts.push(dt); S.wake.t += dt; }, () => {}, { __p3: {} });
+  // первый кадр помечен раньше «last» на 618 мс (так в прогоне: S.t −0,618), дальше — кадры по 1,6–1,9 с (графика программная)
+  for (const now of [9382, 11272, 12902, 14416, 14466]) loop(now);
+  ok(frames.length >= 5, 'цикл не просит следующий кадр');
+  ok(dts.every(d => d >= 0 && d <= 0.1), 'шаг кадра вне [0; 0,1]: ' + dts.map(d => d.toFixed(3)));
+  eq(dts.map(d => +d.toFixed(3)), [0, 0.1, 0.1, 0.1, 0.05], 'шаги кадров:');
+  ok(S.wake.t >= 0 && Math.abs(S.wake.t - 0.35) < 1e-9, 'пробуждение после пяти кадров: ' + S.wake.t);
+});
+
+test('круг правок · Г3: шов проступает на самой подделке — круг проявления по её мере (×1,6, от 24 до 100 ед.), а не 100 ед. у всех', () => {
+  const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js');
+  const loc = id => W.locations.find(l => l.id === id || l.streetKey === id);
+  // подделки сцены — дословно из main.js: мера на глаз — как у листа (табличка «клетка у бюро» 11,9; указатель GRŒNLAND 8,4;
+  // театр 125,3); у цели без меры — r; без того и другого — прежние 100
+  const a = mn.indexOf('  potFakes = [];\n'), b = mn.indexOf('  potReveal.clear(); potSeen.clear();', a);
+  const targets = [{ id: 'st_14', X: 3, Z: 4, r: 30, size: 11.9 }, { id: 'st_69', X: 0, Z: 0, r: 30, size: 8.4 }, { id: 'theater', X: 0, Z: 0, r: 125.28, size: 125.28 }, { id: 'st_100', X: 0, Z: 0, r: 30, size: 20 }, { id: 'st_26', X: 0, Z: 0, r: 34 }, { id: 'st_41', X: 0, Z: 0 }];
+  for (const t of targets) ok(loc(t.id) && POTW.seamOf(loc(t.id)), t.id + ': не подделка — проверка ни о чём');
+  const got = new Function('targets', 'loc', 'seamOf', 'isTender', mn.slice(a, b) + 'return potFakes;')(targets, loc, POTW.seamOf, POTW.isTender);
+  eq(got.map(f => [f.id, +f.R.toFixed(2)]), [['st_14', 24], ['st_69', 24], ['theater', 100], ['st_100', 32], ['st_26', 54.4], ['st_41', 100]], 'круг проявления подделок:');
+  // в кадр круг уходит вместе с местом: uReveal[i] = (X, круг, Z, проявленность) — заполнение дословно из draw()
+  const c = mn.indexOf('    revealBuf.fill(0);'), d = mn.indexOf('\n    }\n', mn.indexOf('revealBuf[i * 4 + 3] = r;', c));
+  ok(c > 0 && d > c, 'в draw() не найдено заполнение uReveal');
+  const buf = new Float32Array(16);
+  const n = new Function('potFakes', 'potReveal', 'eye', 'revealBuf', 'let potN = 0;\n' + mn.slice(c, d + 6) + '\nreturn potN;')(got, new Map([['st_14', 0.8], ['theater', 1]]), [0, 21, 0], buf);
+  eq([n, ...buf.slice(0, 8)].map(v => +v.toFixed(2)), [2, 0, 100, 0, 1, 3, 24, 4, 0.8], 'uReveal (ближе — первым):');
+  // шейдер: во всех четырёх местах (постройки и формы, кадр и тень) круг — uReveal.y, без него — 100. Строки шейдера исполняются
+  // как есть: GLSL этих двух строк — тот же JS, если float — let, а smoothstep и max — свои
+  const SS = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  const blocks = rn.split('float rk = 0.0;').slice(1).map(s => s.slice(0, s.indexOf('\n    }\n')));
+  eq(blocks.length, 4, 'мест проявления в шейдерах:');
+  for (const [k, bl] of blocks.entries()) {
+    ok(!/100\.0, 20\.0|d < 100\.0/.test(bl), `шейдер ${k + 1}: круг проявления — снова 100 ед. у всех`);
+    const ln = bl.split('\n').filter(s => /float R = uReveal\[i\]\.w|if \(R > 0\.001/.test(s)).map(s => s.replace(/\/\/.*$/, '').replace(/\bfloat /g, 'let ')).join('\n');
+    const rk = new Function('uReveal', 'i', 'd', 'smoothstep', 'max', 'let rk = 0.0;\n' + ln + '\nreturn rk;');
+    const at = (y, dist) => rk([{ y, w: 1 }], 0, dist, SS, Math.max);
+    // табличка (круг 24): сама — во всю силу, соседи в 30 и 60 ед. не трогаются
+    ok(at(24, 0) === 1 && at(24, 4) === 1 && Math.abs(at(24, 12) - (1 - SS(4.8, 24, 12))) < 1e-12 && at(24, 24) === 0 && at(24, 30) === 0 && at(24, 60) === 0, `шейдер ${k + 1}: у таблички круг не 24 ед. — ` + [0, 4, 12, 24, 30, 60].map(x => at(24, x).toFixed(3)));
+    // без меры (0) и у большой постройки (100) — ровно как прежде: smoothstep(100, 20, d) по 120 ед.
+    for (let x = 0; x <= 120; x += 0.5) { const old = x < 100 ? SS(100, 20, x) : 0; ok(Math.abs(at(0, x) - old) < 1e-12 && Math.abs(at(100, x) - old) < 1e-12, `шейдер ${k + 1}: у театра круг уже не прежний на ${x} ед.: ${at(100, x)} вместо ${old}`); }
+  }
+});
+
+test('круг правок · правка канцелярии: бумага — той вещи, чья она (фокус ушёл к соседке), шов Г3 — последним абзацем, страница та же', () => {
+  const mn = read('../proto3d/main.js');
+  ok(/refresh: \(\) => \{ if \(talk\) \{ drawTalk\(\); return; \} refreshLook\(\); \},/.test(mn), 'HOOKS.refresh не перерисовывает бумагу осмотра через refreshLook');
+  // осмотр, бумага и перерисовка — дословно из main.js (openLook, openText, refreshLook); вокруг — заглушки листа
+  const el = () => { const c = new Set(); return { textContent: '', hidden: true, scrollTop: 0, classList: { add: x => c.add(x), remove: x => c.delete(x), contains: x => c.has(x), toggle: (x, on) => (on ? c.add(x) : c.delete(x)) } }; };
+  const E = { p3lookName: el(), p3lookText: el(), p3look: el(), p3lookStamp: el(), p3: el() }, place = el();
+  const S = { lookOpen: false, focus: null };
+  const fire = { id: 'campfire', name: 'Жертвенный костёр', look: 'К1\n\nК2\n\nК3', X: 0, Z: 0 }, pith = { id: 'pithos', name: 'Пифос', look: 'Пустая бочка.', X: -76.5, Z: 38 };
+  const thea = { id: 'theater', name: 'Театр Теней', look: 'Т1\n\nТ2', X: 0, Z: -40 }, targets = [fire, pith, thea];
+  // advanceLook — из main.js же: бумага влезает (прокручивать нечего), разговора нет
+  const V = new Function('S', 'targets', '$', 'placeLine', 'lookPlaceEl', 'noteLook', 'relookText', 'lookTags3', 'saveRelook3', 'potSeam', 'paperScroll', 'talk', 'closeLook', 'talkOpen',
+    'let lookShown = null, lookLines = [], lookLine = 0, lookTalk = null;\n' + fnSrc(mn, 'openLook') + fnSrc(mn, 'refreshLook') + fnSrc(mn, 'openText') + fnSrc(mn, 'advanceLook')
+    + '\nreturn { openLook, refreshLook, advanceLook, get shown() { return lookShown; }, get lines() { return lookLines; }, get line() { return lookLine; }, get talk() { return lookTalk; }, set talk(v) { lookTalk = v; } };')(
+    S, targets, id => E[id], () => '', () => place, () => {}, () => null, () => new Set(), () => {}, id => (id === 'theater' ? '«...каждый вечер...» — на полоске. ОТМЕНЯЕТСЯ.' : null),
+    () => null, null, () => { S.lookOpen = false; }, () => {});
+  const adv = () => V.advanceLook();
+  {
+    // A: осмотр костра, дочитал до второго абзаца, повернул голову к пифосу — пришла правка костра
+    S.focus = fire; V.openLook(); adv();
+    eq([V.shown.id, V.line, E.p3lookText.textContent], ['campfire', 1, 'К2'], 'осмотр костра на втором абзаце:');
+    S.focus = pith; fire.look = 'Н1\n\nН2\n\nН3\n\nН4'; V.talk = { id: 'jester_home' };
+    V.refreshLook();
+    eq([V.shown.id, V.shown.name, E.p3lookName.textContent, V.lines, V.line, E.p3lookText.textContent], ['campfire', 'Жертвенный костёр', 'Жертвенный костёр', ['Н1', 'Н2', 'Н3', 'Н4'], 1, 'Н2'], 'после правки на бумаге:');
+    ok(V.talk && V.talk.id === 'jester_home' && E.p3look.classList.contains('more'), 'правка потеряла разговор после осмотра или «дальше» на бумаге');
+    // B: у театра шов проявился — осмотр дописал его последним абзацем; правка (и ещё одна) его не теряет
+    S.focus = thea; V.openLook();
+    eq(V.lines, ['Т1', 'Т2', '«...каждый вечер...» — на полоске. ОТМЕНЯЕТСЯ.'], 'осмотр театра со швом:');
+    thea.look = 'П1\n\nП2\n\nП3'; V.refreshLook(); thea.look = 'П1'; V.refreshLook();
+    eq([V.lines, V.line], [['П1', '«...каждый вечер...» — на полоске. ОТМЕНЯЕТСЯ.'], 0], 'после двух правок театра:');
+    // страница — та же, если она есть; меньше абзацев стало — последняя
+    adv(); eq(V.line, 1, 'второй абзац театра:'); thea.look = 'Р1\n\nР2\n\nР3'; V.refreshLook(); eq([V.line, E.p3lookText.textContent], [1, 'Р2'], 'та же страница:');
+    // не лицо вещи (повторный осмотр, оборот, сцена дела, бумажка) и закрытая бумага — правка их не перерисовывает
+    const was = V.shown; was.front = false; V.refreshLook(); ok(V.shown === was, 'правка перерисовала не лицо вещи'); was.front = true;
+    S.lookOpen = false; V.refreshLook(); ok(V.shown === was, 'правка открыла закрытую бумагу');
   }
 });
 
