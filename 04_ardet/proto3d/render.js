@@ -606,8 +606,8 @@ void main() {
     for (int i = 0; i < 4; i++) {
       if (i >= uRevealN) break;
       float d = length(vW.xz - uReveal[i].xz);
-      float R = uReveal[i].w;
-      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+      float R = uReveal[i].w, Rr = uReveal[i].y > 0.0 ? uReveal[i].y : 100.0;   // круг — мера подделки (main.js potFakes R); без неё — 100
+      if (R > 0.001 && d < Rr) rk = max(rk, R * (1.0 - smoothstep(Rr * 0.2, Rr, d)));
     }
     if (rk > 0.01) {
       const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
@@ -633,8 +633,8 @@ void main() {
     for (int i = 0; i < 4; i++) {
       if (i >= uRevealN) break;
       float d = length(vW.xz - uReveal[i].xz);
-      float R = uReveal[i].w;
-      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+      float R = uReveal[i].w, Rr = uReveal[i].y > 0.0 ? uReveal[i].y : 100.0;   // круг — мера подделки (main.js potFakes R); без неё — 100
+      if (R > 0.001 && d < Rr) rk = max(rk, R * (1.0 - smoothstep(Rr * 0.2, Rr, d)));
     }
     if (rk > 0.01) {
       const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
@@ -771,8 +771,8 @@ void main() {
     for (int i = 0; i < 4; i++) {
       if (i >= uRevealN) break;
       float d = length(vW.xz - uReveal[i].xz);
-      float R = uReveal[i].w;
-      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+      float R = uReveal[i].w, Rr = uReveal[i].y > 0.0 ? uReveal[i].y : 100.0;   // круг — мера подделки (main.js potFakes R); без неё — 100
+      if (R > 0.001 && d < Rr) rk = max(rk, R * (1.0 - smoothstep(Rr * 0.2, Rr, d)));
     }
     if (rk > 0.01) {
       int bx = int(gl_FragCoord.x) & 3, by = int(gl_FragCoord.y) & 3;
@@ -796,8 +796,8 @@ void main() {
     for (int i = 0; i < 4; i++) {
       if (i >= uRevealN) break;
       float d = length(vW.xz - uReveal[i].xz);
-      float R = uReveal[i].w;
-      if (R > 0.001 && d < 100.0) rk = max(rk, R * smoothstep(100.0, 20.0, d));
+      float R = uReveal[i].w, Rr = uReveal[i].y > 0.0 ? uReveal[i].y : 100.0;   // круг — мера подделки (main.js potFakes R); без неё — 100
+      if (R > 0.001 && d < Rr) rk = max(rk, R * (1.0 - smoothstep(Rr * 0.2, Rr, d)));
     }
     if (rk > 0.01) {
       const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);

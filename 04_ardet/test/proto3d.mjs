@@ -6298,5 +6298,138 @@ test('стык A·B · телефон: поле касания ⋯ (A, У3) не
   ok(top > 0 && fieldBottom + 4 <= top, `поле касания ⋯ доходит до ${fieldBottom} px, а «>_» начинается с ${top} px`);
 });
 
+// ── КРУГ ПРАВОК 22.12 ПО ПРОВЕРКЕ БЫСТРЫХ ПРАВОК: четыре находки проверки — каждой своя проверка ──
+// бумага над зоной стика (телефон стоя); отрицательный шаг первого кадра после раннего входа; круг проявления шва — мера
+// подделки, а не 100 ед.; правка канцелярии перерисовывает бумагу той вещи, чья она, со швом и на той же странице
+
+test('круг правок · телефон: касание бумаги в зоне стика ведёт стик, короткое листает; справа, в разговоре, у длинной бумаги и мышью — нет; стик поверх бумаги', () => {
+  const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html');
+  const a = mn.indexOf("  $('p3look').addEventListener('pointerdown', e => {"), b = mn.indexOf('\n  });\n', a);
+  ok(a > 0 && b > a, 'в main.js нет касания бумаги, которое ведёт стик');
+  const src = mn.slice(a, b + 6);
+  // телефон стоя 390×844: бумага осмотра W — [16, 655, 358, 133], середина призрака стика (подсказка хода) — (91, 657);
+  // зона стика — левые 42 % кадра (163,8 px), как у касания кадра
+  const run = ({ x = 91, type = 'touch', talk = false, on = false, sh = 133, ch = 133 } = {}) => {
+    const H = {}, shown = [], stick = { on, id: on ? 7 : -1, x0: 0, y0: 0, dx: 0, dy: 0 }, ev = { pointerType: type, pointerId: 3, clientX: x, clientY: 657, pd: 0, stop: 0 };
+    ev.preventDefault = () => { ev.pd++; }; ev.stopPropagation = ev.stopImmediatePropagation = () => { ev.stop++; };
+    const paper = { addEventListener: (t, f) => { H[t] = f; }, scrollHeight: sh, clientHeight: ch };
+    const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 844 }), setPointerCapture: () => { ev.cap = true; } };
+    new Function('$', 'canvas', 'stick', 'showStick', 'talk', src)(id => (id === 'p3look' ? paper : null), canvas, stick, (...q) => shown.push(q), talk);
+    ok(typeof H.pointerdown === 'function', 'касание бумаги не слушается на pointerdown');
+    H.pointerdown(ev);
+    // короткое касание листает бумагу её click: касание не гасит его и не уводит палец с бумаги
+    ok(!ev.pd && !ev.stop && !ev.cap, 'касание бумаги гасит click (короткое касание не листает) или уводит палец на кадр');
+    return { stick, shown };
+  };
+  { const { stick, shown } = run(); ok(stick.on && stick.id === 3 && stick.x0 === 91 && stick.y0 === 657 && stick.dx === 0 && shown.length === 1 && shown[0].join() === 'true,91,657', 'палец на бумаге в зоне стика стик не ведёт: ' + JSON.stringify(stick)); }
+  { const { stick } = run({ x: 163 }); ok(stick.on, 'у края зоны стика (163 из 163,8 px) стик не идёт'); }
+  for (const [what, o] of [['палец справа, вне зоны стика', { x: 164 }], ['мышь', { type: 'mouse' }], ['перо', { type: 'pen' }], ['разговор (странник стоит, внизу — кнопки протокола)', { talk: true }],
+    ['длинная бумага, которую ещё тянут пальцем', { sh: 880, ch: 658 }]]) { const { stick, shown } = run(o); ok(!stick.on && stick.id === -1 && !shown.length, what + ': бумага запустила стик'); }
+  { const { stick, shown } = run({ on: true }); ok(stick.id === 7 && !shown.length, 'второй палец на бумаге перехватил идущий стик'); }
+  // короткое касание бумаги по-прежнему листает её (click), а стик отпускает отпускание пальца — у окна, по номеру касания
+  ok(/\$\('p3look'\)\.addEventListener\('click', \(\) => \{ if \(!talk\) advanceLook\(\); \}\);/.test(mn) && /if \(e\.pointerId === stick\.id\) \{ stick\.on = false; stick\.id = -1; showStick\(false\); \}/.test(mn), 'короткое касание бумаги больше не листает или стик не отпускается');
+  // стик виден и над бумагой: у рамки стика слой выше, у бумаги и прочих — свой порядок
+  const zs = (pg.match(/#p3stick \{[^}]*\}/) || [''])[0];
+  ok(/z-index: 1;/.test(zs) && !/#p3look \{[^}]*z-index/.test(pg), 'стик под бумагой: ' + zs);
+  // бумага с overflow: auto для браузера — прокрутка, даже когда всё влезло: на первом сдвиге пальца он забирал касание
+  // (pointercancel — в живом прогоне стик гас через два шага). Влезла — fits, touch-action: none; длинная — тянется пальцем
+  ok(/#p3look\.fits \{ touch-action: none; \}/.test(pg), 'у влезшей бумаги нет touch-action: none — браузер заберёт палец');
+  const f0 = mn.indexOf("  { const pl = $('p3look'), fit = () =>"), f1 = mn.indexOf('\n', mn.indexOf('ro.observe(', f0));
+  ok(f0 > 0 && f1 > f0, 'в main.js нет пометки влезшей бумаги');
+  const obs = [], cls = new Set(), pl = { scrollHeight: 133, clientHeight: 133, classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)) } }, txt = {};
+  let cb = null;
+  new Function('$', 'ResizeObserver', mn.slice(f0, f1))(id => (id === 'p3look' ? pl : id === 'p3lookText' ? txt : null), function (f) { cb = f; this.observe = el => obs.push(el); });
+  ok(cb && obs.includes(pl) && obs.includes(txt), 'за размером бумаги и её текста не следят');
+  cb(); ok(cls.has('fits'), 'влезшая бумага не помечена');
+  pl.scrollHeight = 880; pl.clientHeight = 658; cb(); ok(!cls.has('fits'), 'длинная бумага помечена влезшей — её не потянуть пальцем');
+  pl.scrollHeight = 134; pl.clientHeight = 133; cb(); ok(cls.has('fits'), 'бумага, вылезшая на пиксель округления, — не влезшая');
+});
+
+test('круг правок · ранний вход: шаг кадра не бывает отрицательным — пробуждение начинается с нуля, а не с −0,6 с', () => {
+  const mn = read('../proto3d/main.js');
+  const a = mn.indexOf('  let last = performance.now();'), e = '\n  requestAnimationFrame(loop);\n}', b = mn.indexOf(e, a);
+  ok(a > 0 && b > a && mn.indexOf('shell.worldReady()') < a, 'в main.js не найден цикл кадров после сборки мира');
+  // цикл — дословно из main.js; вход уже случился (ранний FALL IN: worldReady → enter), пробуждение — с нуля
+  const S = { busy: false, held: false, wake: { t: 0, len: 24 } }, dts = [], frames = [];
+  const make = new Function('performance', 'requestAnimationFrame', 'seam', 'seamUnder', 'S', 'step', 'draw', 'window', mn.slice(a, b) + '\n  return loop;');
+  const loop = make({ now: () => 10000 }, f => frames.push(f), null, () => {}, S, dt => { dts.push(dt); S.wake.t += dt; }, () => {}, { __p3: {} });
+  // первый кадр помечен раньше «last» на 618 мс (так в прогоне: S.t −0,618), дальше — кадры по 1,6–1,9 с (графика программная)
+  for (const now of [9382, 11272, 12902, 14416, 14466]) loop(now);
+  ok(frames.length >= 5, 'цикл не просит следующий кадр');
+  ok(dts.every(d => d >= 0 && d <= 0.1), 'шаг кадра вне [0; 0,1]: ' + dts.map(d => d.toFixed(3)));
+  eq(dts.map(d => +d.toFixed(3)), [0, 0.1, 0.1, 0.1, 0.05], 'шаги кадров:');
+  ok(S.wake.t >= 0 && Math.abs(S.wake.t - 0.35) < 1e-9, 'пробуждение после пяти кадров: ' + S.wake.t);
+});
+
+test('круг правок · Г3: шов проступает на самой подделке — круг проявления по её мере (×1,6, от 24 до 100 ед.), а не 100 ед. у всех', () => {
+  const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js');
+  const loc = id => W.locations.find(l => l.id === id || l.streetKey === id);
+  // подделки сцены — дословно из main.js: мера на глаз — как у листа (табличка «клетка у бюро» 11,9; указатель GRŒNLAND 8,4;
+  // театр 125,3); у цели без меры — r; без того и другого — прежние 100
+  const a = mn.indexOf('  potFakes = [];\n'), b = mn.indexOf('  potReveal.clear(); potSeen.clear();', a);
+  const targets = [{ id: 'st_14', X: 3, Z: 4, r: 30, size: 11.9 }, { id: 'st_69', X: 0, Z: 0, r: 30, size: 8.4 }, { id: 'theater', X: 0, Z: 0, r: 125.28, size: 125.28 }, { id: 'st_100', X: 0, Z: 0, r: 30, size: 20 }, { id: 'st_26', X: 0, Z: 0, r: 34 }, { id: 'st_41', X: 0, Z: 0 }];
+  for (const t of targets) ok(loc(t.id) && POTW.seamOf(loc(t.id)), t.id + ': не подделка — проверка ни о чём');
+  const got = new Function('targets', 'loc', 'seamOf', 'isTender', mn.slice(a, b) + 'return potFakes;')(targets, loc, POTW.seamOf, POTW.isTender);
+  eq(got.map(f => [f.id, +f.R.toFixed(2)]), [['st_14', 24], ['st_69', 24], ['theater', 100], ['st_100', 32], ['st_26', 54.4], ['st_41', 100]], 'круг проявления подделок:');
+  // в кадр круг уходит вместе с местом: uReveal[i] = (X, круг, Z, проявленность) — заполнение дословно из draw()
+  const c = mn.indexOf('    revealBuf.fill(0);'), d = mn.indexOf('\n    }\n', mn.indexOf('revealBuf[i * 4 + 3] = r;', c));
+  ok(c > 0 && d > c, 'в draw() не найдено заполнение uReveal');
+  const buf = new Float32Array(16);
+  const n = new Function('potFakes', 'potReveal', 'eye', 'revealBuf', 'let potN = 0;\n' + mn.slice(c, d + 6) + '\nreturn potN;')(got, new Map([['st_14', 0.8], ['theater', 1]]), [0, 21, 0], buf);
+  eq([n, ...buf.slice(0, 8)].map(v => +v.toFixed(2)), [2, 0, 100, 0, 1, 3, 24, 4, 0.8], 'uReveal (ближе — первым):');
+  // шейдер: во всех четырёх местах (постройки и формы, кадр и тень) круг — uReveal.y, без него — 100. Строки шейдера исполняются
+  // как есть: GLSL этих двух строк — тот же JS, если float — let, а smoothstep и max — свои
+  const SS = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  const blocks = rn.split('float rk = 0.0;').slice(1).map(s => s.slice(0, s.indexOf('\n    }\n')));
+  eq(blocks.length, 4, 'мест проявления в шейдерах:');
+  for (const [k, bl] of blocks.entries()) {
+    ok(!/100\.0, 20\.0|d < 100\.0/.test(bl), `шейдер ${k + 1}: круг проявления — снова 100 ед. у всех`);
+    const ln = bl.split('\n').filter(s => /float R = uReveal\[i\]\.w|if \(R > 0\.001/.test(s)).map(s => s.replace(/\/\/.*$/, '').replace(/\bfloat /g, 'let ')).join('\n');
+    const rk = new Function('uReveal', 'i', 'd', 'smoothstep', 'max', 'let rk = 0.0;\n' + ln + '\nreturn rk;');
+    const at = (y, dist) => rk([{ y, w: 1 }], 0, dist, SS, Math.max);
+    // табличка (круг 24): сама — во всю силу, соседи в 30 и 60 ед. не трогаются
+    ok(at(24, 0) === 1 && at(24, 4) === 1 && Math.abs(at(24, 12) - (1 - SS(4.8, 24, 12))) < 1e-12 && at(24, 24) === 0 && at(24, 30) === 0 && at(24, 60) === 0, `шейдер ${k + 1}: у таблички круг не 24 ед. — ` + [0, 4, 12, 24, 30, 60].map(x => at(24, x).toFixed(3)));
+    // без меры (0) и у большой постройки (100) — ровно как прежде: smoothstep(100, 20, d) по 120 ед.
+    for (let x = 0; x <= 120; x += 0.5) { const old = x < 100 ? SS(100, 20, x) : 0; ok(Math.abs(at(0, x) - old) < 1e-12 && Math.abs(at(100, x) - old) < 1e-12, `шейдер ${k + 1}: у театра круг уже не прежний на ${x} ед.: ${at(100, x)} вместо ${old}`); }
+  }
+});
+
+test('круг правок · правка канцелярии: бумага — той вещи, чья она (фокус ушёл к соседке), шов Г3 — последним абзацем, страница та же', () => {
+  const mn = read('../proto3d/main.js');
+  ok(/refresh: \(\) => \{ if \(talk\) \{ drawTalk\(\); return; \} refreshLook\(\); \},/.test(mn), 'HOOKS.refresh не перерисовывает бумагу осмотра через refreshLook');
+  // осмотр, бумага и перерисовка — дословно из main.js (openLook, openText, refreshLook); вокруг — заглушки листа
+  const el = () => { const c = new Set(); return { textContent: '', hidden: true, scrollTop: 0, classList: { add: x => c.add(x), remove: x => c.delete(x), contains: x => c.has(x), toggle: (x, on) => (on ? c.add(x) : c.delete(x)) } }; };
+  const E = { p3lookName: el(), p3lookText: el(), p3look: el(), p3lookStamp: el(), p3: el() }, place = el();
+  const S = { lookOpen: false, focus: null };
+  const fire = { id: 'campfire', name: 'Жертвенный костёр', look: 'К1\n\nК2\n\nК3', X: 0, Z: 0 }, pith = { id: 'pithos', name: 'Пифос', look: 'Пустая бочка.', X: -76.5, Z: 38 };
+  const thea = { id: 'theater', name: 'Театр Теней', look: 'Т1\n\nТ2', X: 0, Z: -40 }, targets = [fire, pith, thea];
+  // advanceLook — из main.js же: бумага влезает (прокручивать нечего), разговора нет
+  const V = new Function('S', 'targets', '$', 'placeLine', 'lookPlaceEl', 'noteLook', 'relookText', 'lookTags3', 'saveRelook3', 'potSeam', 'paperScroll', 'talk', 'closeLook', 'talkOpen',
+    'let lookShown = null, lookLines = [], lookLine = 0, lookTalk = null;\n' + fnSrc(mn, 'openLook') + fnSrc(mn, 'refreshLook') + fnSrc(mn, 'openText') + fnSrc(mn, 'advanceLook')
+    + '\nreturn { openLook, refreshLook, advanceLook, get shown() { return lookShown; }, get lines() { return lookLines; }, get line() { return lookLine; }, get talk() { return lookTalk; }, set talk(v) { lookTalk = v; } };')(
+    S, targets, id => E[id], () => '', () => place, () => {}, () => null, () => new Set(), () => {}, id => (id === 'theater' ? '«...каждый вечер...» — на полоске. ОТМЕНЯЕТСЯ.' : null),
+    () => null, null, () => { S.lookOpen = false; }, () => {});
+  const adv = () => V.advanceLook();
+  {
+    // A: осмотр костра, дочитал до второго абзаца, повернул голову к пифосу — пришла правка костра
+    S.focus = fire; V.openLook(); adv();
+    eq([V.shown.id, V.line, E.p3lookText.textContent], ['campfire', 1, 'К2'], 'осмотр костра на втором абзаце:');
+    S.focus = pith; fire.look = 'Н1\n\nН2\n\nН3\n\nН4'; V.talk = { id: 'jester_home' };
+    V.refreshLook();
+    eq([V.shown.id, V.shown.name, E.p3lookName.textContent, V.lines, V.line, E.p3lookText.textContent], ['campfire', 'Жертвенный костёр', 'Жертвенный костёр', ['Н1', 'Н2', 'Н3', 'Н4'], 1, 'Н2'], 'после правки на бумаге:');
+    ok(V.talk && V.talk.id === 'jester_home' && E.p3look.classList.contains('more'), 'правка потеряла разговор после осмотра или «дальше» на бумаге');
+    // B: у театра шов проявился — осмотр дописал его последним абзацем; правка (и ещё одна) его не теряет
+    S.focus = thea; V.openLook();
+    eq(V.lines, ['Т1', 'Т2', '«...каждый вечер...» — на полоске. ОТМЕНЯЕТСЯ.'], 'осмотр театра со швом:');
+    thea.look = 'П1\n\nП2\n\nП3'; V.refreshLook(); thea.look = 'П1'; V.refreshLook();
+    eq([V.lines, V.line], [['П1', '«...каждый вечер...» — на полоске. ОТМЕНЯЕТСЯ.'], 0], 'после двух правок театра:');
+    // страница — та же, если она есть; меньше абзацев стало — последняя
+    adv(); eq(V.line, 1, 'второй абзац театра:'); thea.look = 'Р1\n\nР2\n\nР3'; V.refreshLook(); eq([V.line, E.p3lookText.textContent], [1, 'Р2'], 'та же страница:');
+    // не лицо вещи (повторный осмотр, оборот, сцена дела, бумажка) и закрытая бумага — правка их не перерисовывает
+    const was = V.shown; was.front = false; V.refreshLook(); ok(V.shown === was, 'правка перерисовала не лицо вещи'); was.front = true;
+    S.lookOpen = false; V.refreshLook(); ok(V.shown === was, 'правка открыла закрытую бумагу');
+  }
+});
+
 console.log(`${pass}/${pass + fail} passed`);
 if (fail) process.exit(1);

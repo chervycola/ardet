@@ -350,8 +350,11 @@ async function boot() {
   await (CART_Q ? loadCart() : UNDER_Q ? loadUnder(UNDER_Q, true, UNDER_FROM) : loadScene(S.scene, true));   // ?cart=1 — сразу карта вагонетки; ?under=u5 — сразу вниз
   worldUp = true; if (shell) shell.worldReady();
   let last = performance.now();
+  // шаг кадра — от нуля до 0,1 с. Метка кадра бывает раньше «last»: это время начала кадра, а его начало браузер отметил, пока
+  // главный поток ещё дособирал сцену. Ранний FALL IN входит в мир здесь же, в worldReady, — и пробуждение начиналось
+  // с −0,6 с (круг правок 22.12, находка проверки: через 5 с после готовности пробуждение стояло на −0,21 из 24)
   const loop = now => {
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
     if (seam && seam.stage === 'under') seamUnder(dt);
     else if (!S.busy) { if (!S.held) { step(dt); draw(); } window.__p3.ready = true; }
     requestAnimationFrame(loop);
@@ -908,12 +911,15 @@ async function loadScene(key, first = false) {
   curZone = zoneOf(S.x, S.y);                            // зона — по ногам: середина сцены округлена, у самой границы она бывает по ту сторону
   // показуха: подделки — цели сцены, чьё место мира держит шов (src/world/potemkin.js seamOf, как у прежней игры: таблички колец
   // с полем potemkin, постройки эпох, пять мест городка — всего 55; Г3, прогоны 21.12: объём знал только пять городских).
-  // Строка шва читается живой (правка в редакторе — сразу в мире): здесь — место, слова — при осмотре
+  // Строка шва читается живой (правка в редакторе — сразу в мире): здесь — место, слова — при осмотре.
+  // R — круг проявления в кадре (шейдер, uReveal.y): мера подделки на глаз (size; у фигуры — r) ×1,6, от 24 до 100 ед. Шов
+  // проступает на самой подделке: у таблички колец (7–22 ед.) круг в 100 ед. серил и редил соседнее бюро и землю; большая
+  // постройка городка (театр — 125) — прежние 100 (круг правок 22.12, находка проверки)
   potFakes = [];
   for (const t of targets) {
     if (!t.id || t.room || potFakes.some(f => f.id === t.id)) continue;
     const l = loc(t.id); if (!l || !seamOf(l)) continue;
-    potFakes.push({ id: t.id, X: t.X, Z: t.Z, tender: isTender(l), loc: l, target: t });
+    potFakes.push({ id: t.id, X: t.X, Z: t.Z, R: Math.min(100, Math.max(24, 1.6 * (t.size || t.r || 100))), tender: isTender(l), loc: l, target: t });
   }
   potReveal.clear(); potSeen.clear(); potStill = 0; potT = null;
   // спуск — дело у места (канон: «спуск — пасхалка, не кнопка»): у заклеенного входа метро — «под ленту»
@@ -1922,7 +1928,20 @@ function openLook() {
   // шов показухи, проявившийся неподвижному взгляду, осмотр дописывает последним абзацем (как у прежней игры: potemkin.js lookText)
   const sm = potSeam(f.id);
   openText(rt || sm ? { ...f, name: f.name, look: (rt || f.look) + (sm ? '\n\n' + sm : '') } : f, !rt);
+  if (sm) lookShown.seam = sm;                                                             // шов на бумаге — его не теряет и правка канцелярии (refreshLook)
   lookTalk = f.talk || (f.loc && f.use === 'talk' ? f.loc : null);
+}
+// правка канцелярии принята (HOOKS.refresh): лицо вещи — новыми словами, на той же странице, без нового счёта осмотра. Вещь —
+// та, чья бумага открыта: фокус за чтение мог уйти к соседке, и бумага стала бы её. Шов, дописанный осмотром (Г3), — снова
+// последним абзацем: у прежней игры refreshLook пересчитывает lookText вместе со швом (круг правок 22.12, находка проверки)
+function refreshLook() {
+  if (!S.lookOpen || !lookShown || !lookShown.front || !lookShown.id) return;
+  const T = S.focus && S.focus.id === lookShown.id ? S.focus : targets.find(t => t.id === lookShown.id);
+  if (!T) return;
+  const sm = lookShown.seam || null, lt = lookTalk, at = lookLine;
+  openText(sm ? { ...T, name: T.name, look: T.look + '\n\n' + sm } : T, true);
+  lookShown.seam = sm; lookTalk = lt;
+  if (at > 0 && lookLines.length > 1) { lookLine = Math.min(at, lookLines.length - 1); $('p3lookText').textContent = lookLines[lookLine]; $('p3look').classList.toggle('more', lookLine < lookLines.length - 1); }
 }
 // шов подделки — тому, кто его видел: проявился на POT_SEAM и больше сейчас или не позже POT_MEMORY секунд назад
 function potSeam(id) {
@@ -2218,6 +2237,20 @@ function bindInput(canvas) {
     const b = $(id); if (b) b.addEventListener('click', e => { e.preventDefault(); fn(); b.blur(); });
   }
   $('p3look').addEventListener('click', () => { if (!talk) advanceLook(); });   // в разговоре листают «Продолжить…» и «Уйти» (и E): палец на бумаге реплику не пропускает (У2)
+  // бумага над зоной стика (круг правок 22.12, находка проверки): на телефоне стоя бумага осмотра — во всю ширину снизу, там,
+  // где лежит большой палец и где стик рисует подсказка хода. Касание бумаги в левых 42 % кадра ведёт стик, как касание кадра;
+  // короткое касание листает по-прежнему (click выше). Стика нет в разговоре (странник стоит, внизу — кнопки протокола) и у
+  // бумаги, которую ещё тянут пальцем (длинный абзац: своя прокрутка браузера сняла бы стик на первом же сдвиге).
+  // Бумага, которой прокручивать нечего, — fits (page.html: touch-action: none): иначе браузер на первом сдвиге пальца забирает
+  // касание себе (pointercancel) — бумага с overflow: auto для него прокрутка, даже когда всё влезло
+  { const pl = $('p3look'), fit = () => pl.classList.toggle('fits', pl.scrollHeight <= pl.clientHeight + 1);
+    if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(fit); ro.observe(pl); ro.observe($('p3lookText')); } }
+  $('p3look').addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch' || stick.on || talk) return;
+    const r = canvas.getBoundingClientRect(), pl = $('p3look');
+    if (e.clientX - r.left >= r.width * 0.42 || pl.scrollHeight > pl.clientHeight + 1) return;
+    stick.on = true; stick.id = e.pointerId; stick.x0 = e.clientX; stick.y0 = e.clientY; stick.dx = 0; stick.dy = 0; showStick(true, e.clientX, e.clientY);
+  });
   // колесо над кадром при открытой бумаге прокручивает бумагу: под захватом мыши колесо уходило в холст (У10)
   canvas.addEventListener('wheel', e => { if (S.lookOpen) $('p3look').scrollTop += e.deltaY; }, { passive: true });
 }
@@ -2272,7 +2305,7 @@ function draw() {
     potN = Math.min(4, active.length);
     for (let i = 0; i < potN; i++) {
       const f = active[i], r = potReveal.get(f.id);
-      revealBuf[i * 4] = f.X; revealBuf[i * 4 + 1] = 0; revealBuf[i * 4 + 2] = f.Z; revealBuf[i * 4 + 3] = r;
+      revealBuf[i * 4] = f.X; revealBuf[i * 4 + 1] = f.R; revealBuf[i * 4 + 2] = f.Z; revealBuf[i * 4 + 3] = r;   // y — круг проявления (мера подделки)
     }
   }
   const tanY = Math.tan(FOV_Y / 2), tanX = tanY * R.w / R.h;
@@ -2479,8 +2512,8 @@ const HOOKS = {
   under: () => !!UND || !!cart,                           // внизу эфира нет: новых треков не начинают (канон); на карте вагонетки — тоже
   phase: () => S.phase,                                   // час мира — записке и возвращению на то же место
   jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,
-  // правка принята — бумага перерисовывается тем же: реплика разговора — репликой; лицо вещи — новыми словами, без нового счёта осмотра
-  refresh: () => { if (talk) { drawTalk(); return; } if (S.lookOpen && S.focus && lookShown && lookShown.front) { const lt = lookTalk; openText(S.focus, true); lookTalk = lt; } },
+  // правка принята — бумага перерисовывается тем же: реплика разговора — репликой; лицо вещи — новыми словами (refreshLook)
+  refresh: () => { if (talk) { drawTalk(); return; } refreshLook(); },
 };
 // игра: кнопки пробы убраны (⋯ или 0 — показать), подсказка короче
 function gameUi() {
