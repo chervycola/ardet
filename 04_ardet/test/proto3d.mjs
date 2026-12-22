@@ -6710,7 +6710,7 @@ test('круг правок · Г3: шов проступает на самой 
 const xCut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i + a.length); ok(i >= 0 && j > i, 'в листе не найдено: ' + a.trim().slice(0, 60)); return src.slice(i, j + b.length); };
 const xEl = () => { const c = new Set(); return { textContent: '', hidden: true, scrollTop: 0, scrollHeight: 100, clientHeight: 100, style: {}, classList: { add: (...q) => q.forEach(x => c.add(x)), remove: (...q) => q.forEach(x => c.delete(x)), contains: x => c.has(x), toggle: (x, on) => (on ? c.add(x) : c.delete(x)) } }; };
 // клавиши мира — обработчик keydown листа дословно; что вокруг — счётчики
-function xKeys({ mouse = true } = {}) {
+function xKeys({ mouse = true, radioOpen = null } = {}) {
   const mn = read('../proto3d/main.js');
   const src = xCut(mn, "  window.addEventListener('keydown', e => {", '\n  });\n'), lockSt = (/\nconst lockSt = (\{[^\n]*\});\n/.exec(mn) || [])[1];
   ok(lockSt, 'в листе нет состояния захвата (lockSt)');
@@ -6721,7 +6721,7 @@ function xKeys({ mouse = true } = {}) {
     'let escAt = -1e9; const talk = null, cart = null;\n' + fnSrc(mn, 'askLock')
     + 'const lockSt = ' + lockSt.replace('!!talk', '!!st.talk').replace('!!cart', '!!st.cart') + ';\n' + src.replace(/\bcart && \//, 'st.cart && /') + '\nst.escAt = () => escAt;')(
     { addEventListener: (t, f) => { H[t] = f; } }, doc, id => (id === 'p3c' ? cv : xEl()), st.S, st, UX.keyForWorld, UX.lockOnKey, true, false, () => false, ACT,
-    () => { log.push('back'); return true; }, () => log.push('close'), ev => log.push('keys:' + ev), () => {}, new Set(), { now: () => 5000 }, () => st.mouse, () => st.radio);
+    () => { log.push('back'); return true; }, () => log.push('close'), ev => log.push('keys:' + ev), () => {}, new Set(), { now: () => 5000 }, () => st.mouse, radioOpen || (() => st.radio));
   const key = (code, o = {}) => { const e = { code, repeat: false, defaultPrevented: false, ctrlKey: false, metaKey: false, altKey: false, target: { tagName: 'CANVAS' }, pd: 0, preventDefault() { this.pd++; }, ...o }; H.keydown(e); return e; };
   return { key, log, doc, cv, st };
 }
@@ -7175,6 +7175,169 @@ test('И8 · Tab: до входа холст игры вне обхода (tabin
     ok(tags.some(t => t.id === 'p3c' && /tabindex="-1"/.test(t.at)) && tags.filter(t => bar.includes('id="' + t.id + '"')).length === 8 && h.includes('<div id="entry">'), f + ': холст, кнопки пробы или заглавная — не на месте');
   }
   ok(!read('../build/proto3d.html').includes('<div id="entry">'), 'в листе пробы есть заглавная — её кнопки спрячутся');
+});
+
+// ═══ СТЫК ДВУХ ВЕТОК БЫСТРЫХ ПРАВОК ПО КРИТИКЕ 22.12: исполнитель X (ввод и бумага: В1, В3–В5, И1, И3–И5, И8) и исполнитель Y
+// (до входа и кадр: П6, В7, П2, И6, И2, Д3, Д7). Где правки задевают друг друга по смыслу — проверка того, что они работают
+// вместе: куски листа, оболочки и страницы исполняются как есть (дословно из исходника и из собранной страницы) ──
+
+test('стык X·Y · ранний вход: строка ожидания стоит (Y) — клавиша хода мышь не берёт, по Tab — только FALL IN (X); мир собрался — вход без жеста и без захвата, холст в обходе Tab, клавиша хода берёт мышь (X); телефон — без захвата, полный экран — раз', () => {
+  const sh = read('../proto3d/shell.js'), mn = read('../proto3d/main.js'), page = read('../build/index.html');
+  const early = (page.match(EARLY_RE) || [])[1], enterSrc = (/\n  enter: (\(\{ quiet \}\) => \{[^\n]*\}),\n/.exec(mn) || [])[1];
+  ok(early && enterSrc, 'на странице нет раннего скрипта или в листе — входа (HOOKS.enter)');
+  const tab0 = +(/<canvas id="p3c" tabindex="(-?\d+)"/.exec(page) || [])[1];
+  eq(tab0, -1, 'холст на странице до входа — tabindex:');
+  ok(/\n  held: GAME, wakeDue: false,/.test(mn), 'в игре мир до входа не стоит (S.held) — стенд ниже начинает не с того');
+  // одна страница на ранний скрипт, оболочку и мир: кнопка и рамка картины (стенд Y), кадр и документ с захватом по спецификации,
+  // клавиши мира — обработчик листа дословно (стенд X)
+  const mk = ({ mouse = true } = {}) => {
+    const K = xKeys({ mouse }), cls = new Set(), entry = { style: {} };
+    const win = { fs: 0, ArdetFS: { enter() { win.fs++; } }, matchMedia: q => ({ matches: q === (mouse ? '(pointer: fine)' : '(hover: none) and (pointer: coarse)') }) };
+    const q = earlyPage(win);
+    K.cv.tabIndex = tab0; K.st.S.held = true;                                              // заглавная на экране: мир стоит
+    K.doc.documentElement = { classList: { add: c => cls.add(c) } }; K.doc.createElement = q.doc.createElement;
+    new Function('window', 'document', 'navigator', early)(win, q.doc, {});
+    const $ = id => (id === 'p3c' ? K.cv : id === 'p3' ? { classList: { contains: () => false } } : null);
+    const enter = new Function('S', '$', 'HST', 'WAKE', 'return ' + enterSrc + ';')(K.st.S, $, { first: true }, { FIRST: 24, AGAIN: 9 });
+    const ready = { v: false }, h = { ready: () => ready.v, enter, jump: () => false };
+    // оболочка: строка ожидания, захват на входе и вход — дословно из shell.js; встаёт, как в initShell: снимает ранний скрипт и,
+    // если нажимали, входит «поздно» (жест уже взял ранний скрипт)
+    const rise = () => {
+      const s = new Function('$', 'window', 'navigator', 'document', 'h', 'awake', 'entry', 'art', 'WAIT_SAY', 'let entered = false, want = false, resume = null;\n'
+        + cutY(sh, '  let wait = art && art.querySelector', '  const awake = ') + cutY(sh, '  const lockMouse = () => {', '  const title = initTitle(')
+        + '\nreturn { go, tryEnter, wait: () => wait, entered: () => entered };')($, win, {}, K.doc, h, () => null, entry, q.art, SH.WAIT_SAY);
+      if (typeof win.__fallInOff === 'function') win.__fallInOff();
+      if (win.__fallIn) s.go(true);
+      return s;
+    };
+    // что ловит Tab: кнопка FALL IN, пока заглавная на экране (строка ожидания — только если бы стала кнопкой или получила
+    // tabindex); холст — когда его tabindex не меньше нуля
+    const tabs = () => [...(entry.style.display === 'none' ? [] : ['entry-btn', ...q.kids.filter(k => k.el.tag !== 'div' || 'tabindex' in k.el.attrs || k.el.tabIndex >= 0).map(k => k.el.id)]), ...(K.cv.tabIndex >= 0 ? ['p3c'] : [])];
+    return { K, q, win, cls, entry, ready, rise, tabs, locked: () => K.doc.pointerLockElement === K.cv };
+  };
+  { // нажали до бандла, мир собирается долго — обычный путь на сети (П6, В1)
+    const P = mk(); eq([P.tabs(), P.q.kids.length], [['entry-btn'], 0], 'до нажатия — обход Tab и строк ожидания:');
+    P.q.H.click({});
+    eq([P.q.kids.length, P.q.cls.has('on'), P.q.kids[0].el.textContent, P.tabs(), P.K.cv.asks], [1, true, SH.WAIT_SAY, ['entry-btn'], 0], 'нажали рано — строк, кнопка нажата, слова, обход Tab, просьб о захвате:');
+    P.K.key('KeyW'); P.K.key('ArrowLeft'); eq([P.K.cv.asks, P.locked()], [0, false], 'строка ожидания стоит, а клавиша хода берёт мышь (курсор пропал бы над заглавной):');
+    const s = P.rise();                                                                     // бандл встал, мир ещё собирается
+    ok(s.wait() === P.q.kids[0].el && P.q.kids.length === 1 && s.wait().hidden === false && !s.entered(), 'оболочка не подобрала строку раннего скрипта, поставила вторую или вошла в несобранный мир');
+    P.K.key('KeyW'); eq([P.K.cv.asks, P.tabs(), P.K.st.S.held], [0, ['entry-btn'], true], 'мир собирается — просьб о захвате, обход Tab, мир стоит:');
+    P.ready.v = true; s.tryEnter();                                                         // мир собрался: вход — сам, без жеста
+    eq([s.entered(), P.entry.style.display, P.cls.has('p3in'), P.K.st.S.held, P.K.cv.asks, P.locked(), P.tabs()], [true, 'none', true, false, 0, false, ['p3c']], 'вход без жеста — вошёл, заглавная, p3in, мир стоит, просьб о захвате, захват, обход Tab:');
+    P.K.key('KeyW'); eq([P.K.cv.asks, P.locked()], [1, true], 'после раннего входа клавиша хода — просьб о захвате и захват:');
+    P.K.key('KeyD'); P.K.key('ArrowUp'); eq(P.K.cv.asks, 1, 'под захватом просят снова:');
+  }
+  { // нажали до бандла, а к его приходу мир уже собран: вход сразу, но жеста у него нет — захвата нет, пока не шагнули
+    const P = mk(); P.q.H.click({}); P.ready.v = true; const s = P.rise();
+    eq([s.entered(), P.K.cv.asks, P.locked(), P.tabs(), P.q.kids.length], [true, 0, false, ['p3c'], 1], 'поздний вход в готовый мир — вошёл, просьб о захвате, захват, обход Tab, строк:');
+    P.K.key('KeyS'); eq([P.K.cv.asks, P.locked()], [1, true], 'клавиша хода после позднего входа:');
+  }
+  { // нажали, когда бандл уже стоит, а мир не готов: строку ставит оболочка — те же слова; захвата нет до клавиши хода
+    const P = mk(), s = P.rise(); s.go(false);
+    eq([P.q.kids.length, P.q.kids[0].el.textContent, P.q.kids[0].el.hidden, s.entered(), P.K.cv.asks, P.tabs()], [1, SH.WAIT_SAY, false, false, 0, ['entry-btn']], 'нажали при стоящем бандле — строк, слова, спрятана, вошёл, просьб, обход Tab:');
+    P.ready.v = true; s.tryEnter(); P.K.key('KeyA'); eq([s.entered(), P.K.cv.asks, P.locked(), P.tabs()], [true, 1, true, ['p3c']], 'мир собрался, шаг — вошёл, просьб о захвате, захват, обход Tab:');
+  }
+  { // вход жестом в готовый мир (У7): захват сразу, строки ожидания нет вовсе; клавиша хода второй раз не просит
+    const P = mk(), s = P.rise(); P.ready.v = true; s.go(false);
+    eq([s.entered(), P.q.kids.length, P.K.cv.asks, P.locked(), P.tabs()], [true, 0, 1, true, ['p3c']], 'вход жестом — вошёл, строк ожидания, просьб о захвате, захват, обход Tab:');
+    P.K.key('KeyW'); eq(P.K.cv.asks, 1, 'клавиша хода под захватом входа просит ещё:');
+  }
+  { // телефон: ранний скрипт просит полный экран раз (В7), оболочка — не второй; захвата мыши нет ни на входе, ни потом
+    const P = mk({ mouse: false }); P.q.H.click({}); const s = P.rise(); P.ready.v = true; s.tryEnter(); P.K.key('KeyW');
+    eq([s.entered(), P.win.fs, P.K.cv.asks, P.q.kids.length, P.tabs()], [true, 1, 0, 1, ['p3c']], 'телефон — вошёл, просьб полного экрана, просьб о захвате, строк ожидания, обход Tab:');
+  }
+});
+
+test('стык X·Y · опись ♫: кожа бумаги (Y) её не открывает и не прячет — «опись открыта» в захвате мыши (X) читает её вид: закрыта — клавиша хода берёт мышь, открыта — нет', () => {
+  const pg = read('../proto3d/page.html'), mn = read('../proto3d/main.js'), au = read('../src/audio/ardet-tracks.js').replace(/\s+/g, ' ');
+  // модуль музыки: опись закрыта правилом (display: none), открывается и закрывается строкой стиля; захват мыши её закрывает
+  ok(/#ardetRadioPanel\{position:fixed;.{0,400}?display:none;flex-direction:column;/.test(au), 'у модуля закрытая опись — не display: none');
+  ok(/panel\.style\.display=open\?'flex':'none';/.test(au) && /const shut=\(\)=>\{ if\(!open\) return; open=false; panel\.style\.display='none';/.test(au) && /document\.addEventListener\('pointerlockchange',shut\);/.test(au),
+    'модуль открывает опись не строкой стиля или не закрывает её при захвате мыши — перечитай, как лист узнаёт открытую опись');
+  // лист: правила, чей предмет — сама опись. display у них — только none (карта вагонетки): правило листа сильнее правила модуля,
+  // и кожа с display стояла бы открытой с первого кадра — а для захвата мыши «открытой» всегда
+  const css = pg.slice(pg.indexOf('<style>\n'), pg.indexOf('</style>', pg.indexOf('<style>\n'))).replace(/\/\*[\s\S]*?\*\//g, '');
+  const onPanel = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => [m[1].trim(), m[2]]).filter(([sel]) => sel.split(',').some(s => /#ardetRadioPanel$/.test(s.trim())));
+  ok(onPanel.length >= 3 && onPanel.some(([sel]) => sel === 'html #ardetRadioPanel'), 'правил описи в листе не найдено: ' + onPanel.map(r => r[0]).join(' | '));
+  const disp = onPanel.flatMap(([sel, d]) => [...d.matchAll(/(?:^|[;\s])display\s*:\s*([^;]+)/g)].map(m => [sel, m[1].trim()]));
+  eq(disp, [['body:has(#p3.cart) #ardetRadioWrap, body:has(#p3.cart) #ardetRadioPanel', 'none']], 'лист задаёт описи display:');
+  // «опись открыта» — дословно из main.js; вид описи — как его сочтёт браузер: строка стиля, иначе правило модуля (none)
+  const src = (/\nconst radioOpen = [^\n]*;[^\n]*\n/.exec(mn) || [])[0]; ok(src, 'в листе нет radioOpen');
+  const panel = { style: { display: '' } }, page = { panel };
+  const radioOpen = new Function('document', 'getComputedStyle', src + 'return radioOpen;')({ querySelector: s => (s === '#ardetRadioPanel' ? page.panel : null) }, el => ({ display: el.style.display || 'none' }));
+  const K = xKeys({ radioOpen });
+  eq(radioOpen(), false, 'опись ещё не открывали (строки стиля нет) — «открыта»:');
+  K.key('KeyW'); eq([K.cv.asks, K.doc.pointerLockElement === K.cv], [1, true], 'опись закрыта — клавиша хода: просьб о захвате и захват:');
+  K.doc.pointerLockElement = null; panel.style.display = 'flex';                           // Esc отпустил мышь, открыли опись
+  eq(radioOpen(), true, 'открытая опись не узнана:');
+  K.key('KeyW'); K.key('KeyA'); K.key('ArrowUp'); eq([K.cv.asks, K.doc.pointerLockElement], [1, null], 'опись открыта — клавиша хода берёт мышь (захват закрыл бы опись под рукой):');
+  panel.style.display = 'none'; K.key('KeyD'); eq([K.cv.asks, K.doc.pointerLockElement === K.cv], [2, true], 'опись закрыли — клавиша хода: просьб о захвате и захват:');
+  // лист без ярлыка музыки (описи нет вовсе) — мышь берётся
+  K.doc.pointerLockElement = null; page.panel = null; eq(radioOpen(), false, 'описи нет, а она «открыта»:'); K.key('KeyW'); eq(K.cv.asks, 3, 'без описи клавиша хода мышь не берёт:');
+});
+
+test('стык X·Y · строка у вещи и бумага (X) набраны своими шрифтами (Y): плашки и фишки клавиш — Montserrat 500, бумага с неразрывным пробелом типографики — Literata 400; в листах площадки — вписанными наборами', () => {
+  const pg = read('../proto3d/page.html');
+  // что просит вид X: гарнитуры — переменными листа, вес — в самих правилах; фишка клавиши своего шрифта не задаёт — берёт шрифт плашки
+  const fam = v => (new RegExp('--' + v + ": '([^']+)',").exec(pg) || [])[1];
+  eq([fam('ui'), fam('text')], ['Montserrat', 'Literata'], 'гарнитуры подписей и бумаги:');
+  ok(/\n#p3 button \{ font: 500 11px\/1 var\(--ui\);/.test(pg) && /\n#p3 \.lab \{ font: 500 11px\/1\.35 var\(--ui\);/.test(pg) && /\n#p3lookText \{ font: 400 15px\/1\.55 var\(--text\);/.test(pg), 'плашка, имя или текст бумаги просят другой шрифт — сверить с наборами сборки');
+  const hov = (pg.match(/@media \(hover: hover\) \{\n([\s\S]*?)\n\}/) || [])[1] || '';
+  ok(hov.includes('#p3acts button::before {') && !/font(?:-family|-weight)?\s*:/.test(hov.replace(/\/\*[\s\S]*?\*\//g, '')), 'строка у вещи при мыши задаёт свой шрифт — сверить его с наборами сборки');
+  // знаки строки: фишки клавиш и слова плашек (страница, лист и все подписи дел мира) — буквы и цифры, строчные и прописные (плашка
+  // печатает прописными); знаки дел (⌂ ✦ ❄) гарнитура подписей не несёт и не несла — их печатает шрифт машины
+  const chips = [...hov.matchAll(/content: '([^']*)'/g)].map(m => m[1]).join('');
+  const words = [...pg.matchAll(/<button id="p3b(?:Look|Use|Knock)"[^>]*>([^<]*)</g)].map(m => m[1]).join('') + 'войти' + W.locations.filter(l => l.useLabel).map(l => DEEDS.labelOf(l)).join('');
+  const rowChars = [...new Set((chips + words + words.toUpperCase()).replace(/[^A-Za-zА-Яа-яЁё0-9]/g, ''))];
+  ok(chips === 'EFQ' && /осмотреть/.test(words) && /стук/.test(words) && rowChars.length > 50, 'знаков строки собрано: ' + rowChars.length + ', фишки: ' + chips);
+  // знаки, которые ставит типографика вывода: неразрывный пробел — у тире и у однобуквенного слова
+  const N = '\u00A0', paper = [...new Set(UX.typo('Дом — в доме, к окну – с усам, о нём, у двери, и вот, а там. В К С О У И А').replace(/ /g, ''))];
+  ok(paper.includes(N) && paper.includes('—') && paper.includes('–') && paper.length > 20, 'образец бумаги без неразрывного пробела или тире');
+  const file = u => u.slice(u.lastIndexOf('/') + 1), site = SITE.assetFiles();
+  for (const [f, sheet] of [['../build/index.html', false], ['../build/mobile.html', false], ['../build/ardet3d.html', true], ['../build/proto3d.html', true]]) {
+    const F = fontFaces(read(f));
+    for (const [what, family, weight, chars] of [['строка у вещи', 'Montserrat', 500, rowChars], ['бумага', 'Literata', 400, paper]]) for (const ch of chars) {
+      const faces = F.filter(q => q.family === family && q.style === 'normal' && q.weight === weight && rangeHas(q.range, ch.codePointAt(0))), name = ch === N ? 'неразрывный пробел' : '«' + ch + '»';
+      ok(faces.length >= 1, `${f}: ${what} — ${name} не покрыт своим файлом ${family} ${weight}`);
+      // лист площадки несёт набор в себе; страница сайта зовёт файл, который лежит в assets/fonts/ и едет на сайт
+      if (sheet) ok(faces.some(q => q.data), `${f}: ${what} — ${name}: набор ${family} в лист не вписан`);
+      else ok(faces.some(q => site.includes('assets/fonts/' + file(q.urls[0]))), `${f}: ${what} — ${name}: файла набора нет в папке сайта`);
+    }
+  }
+});
+
+test('стык X·Y · дыхание камеры (Y) и бумага по взгляду (X): за бумагой стоящий кадр стоит; увёл взгляд — бумага закрывается через 0,6 с, а крен не возвращается; шаг возвращает крен, бумагу не трогает', () => {
+  const mn = read('../proto3d/main.js'), dt = 1 / 60;
+  const WALK = +(/\nconst WALK = (\d+),/.exec(mn) || [])[1], REST = +(/\nconst POT_STILL = ([\d.]+),/.exec(mn) || [])[1];
+  eq([WALK, REST], [46, 2.5], 'шаг и срок покоя в листе:');
+  // взгляд — дословно focus(), крен — дословно строки draw(); мир у них один (S): время, ноги, поворот головы, бумага
+  const T = { id: 'campfire', name: 'Костёр', look: 'К', X: 0, Z: 50, r: 30 };
+  const S = { x: 0, y: 0, camY: 21, yaw: 0, pitch: 0, vx: 0, vz: 0, focus: null, lookOpen: false, t: 10 }, st = { seen: new Set([T]), talk: null, closed: 0 }, E = {};
+  const f = new Function('S', 'st', 'targets', '$', 'CX', 'CY', 'ZS', 'FOV_Y', 'R', 'HST', 'focusCone', 'focusScore', 'useLab', 'paperAway', 'closeLook',
+    'let lookAway = null;\n' + fnSrc(mn, 'focus').replace(/\btalk\b/g, 'st.talk') + '\nreturn { focus, set away(v) { lookAway = v; } };')(
+    S, st, [T], id => E[id] || (E[id] = xEl()), 0, 0, 1, 1, { w: 16, h: 9 }, { inside: false }, () => 0.45, t => (st.seen.has(t) ? 0.1 : null), () => '', UX.paperAway, () => { st.closed++; S.lookOpen = false; f.away = null; });
+  const swaySrc = xCut(mn, '  const moving = Math.hypot(S.vx, S.vz) / WALK;\n', 'headSwayT = S.t;\n');
+  const sway = new Function('S', 'WALK', 'rollStep', 'POT_STILL', 'headSway', 'let headSwayT = null;\nreturn () => {\n' + swaySrc + '  return swayK;\n};')(S, WALK, WH.rollStep, REST, { k: 0, still: REST + 1 });
+  const run = sec => { let k = 0; for (let i = 0, n = Math.round(sec / dt); i < n; i++) { S.t += dt; f.focus(); k = sway(); } return k; };
+  // шёл секунду — крен в полную силу; встал у костра и открыл бумагу
+  S.vx = WALK; eq(run(1), 1, 'на ходу множитель крена:'); S.vx = 0;
+  ok(S.focus === T, 'костёр не в фокусе'); S.lookOpen = true;
+  eq([run(REST - 0.1), st.closed], [1, 0], 'читает 2,4 с — крен ещё есть, закрытий бумаги:');
+  eq([run(0.1 + WH.ROLL.OUT + 0.1), st.closed, S.lookOpen], [0, 0, true], 'читает дальше — крен сошёл (кадр за бумагой стоит), закрытий, бумага открыта:');
+  // увёл взгляд мышью (ноги стоят): бумага ждёт 0,6 с и закрывается; крен от поворота головы не возвращается
+  st.seen.clear(); S.yaw = 1.2;
+  eq([run(UX.PAPER.AWAY - 0.05), st.closed, S.lookOpen], [0, 0, true], 'взгляд ушёл на 0,55 с — крен, закрытий, бумага открыта:');
+  eq([run(0.1), st.closed, S.lookOpen], [0, 1, false], 'взгляд ушёл на 0,65 с — крен, закрытий, бумага открыта:');
+  eq(run(5), 0, 'оглядывается без бумаги, стоя — крен:');
+  // вернул взгляд, открыл бумагу и шагнул: крен возвращается, бумага — пока вещь в конусе — открыта
+  st.seen.add(T); S.yaw = 0; run(0.1); ok(S.focus === T, 'взгляд не вернулся к костру'); S.lookOpen = true; S.vx = WALK;
+  eq([run(WH.ROLL.IN + 0.05), st.closed, S.lookOpen], [1, 1, true], 'шаг с открытой бумагой — крен, закрытий, бумага открыта:');
+  // взгляд крена не знает: фокус считается от поворота головы (S.yaw, S.pitch), а крен кладётся только в оси кадра (draw) — вещь
+  // у края конуса не теряется от дыхания камеры; покой крена — по ногам, не по взгляду и не по бумаге
+  const fs = fnSrc(mn, 'focus');
+  ok(/eye = \{ x: ex, z: ez, y: S\.camY, yaw: S\.yaw, pitch: S\.pitch \}/.test(fs) && !/headSway|headRoll|swayK|rollStep|wakeSway/.test(fs), 'взгляд считает крен — вещь у края конуса терялась бы от дыхания камеры');
+  ok(!/S\.(?:focus|lookOpen|yaw|pitch)|lookAway|\btalk\b/.test(swaySrc), 'крен знает взгляд или бумагу — поворот головы возвращал бы его: ' + swaySrc.trim());
 });
 
 test('круг правок · правка канцелярии: бумага — той вещи, чья она (фокус ушёл к соседке), шов Г3 — последним абзацем, страница та же', () => {
