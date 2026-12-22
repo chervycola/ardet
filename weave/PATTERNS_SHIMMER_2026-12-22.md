@@ -1,0 +1,92 @@
+# Переливающиеся узоры для проектора · проба 22.12.2026
+
+Слово автора: «начни с генерации новых узоров, абстрактных и переливающихся» —
+и шесть рефов. Узоры — исходники петель для экрана за спиной на концерте.
+Сборка петли, безопасность зала и хвост движения — по
+`04_ardet/weave/PROJECTOR_LOOPS_2026-12-22.md` (ветка `main`).
+
+## Рефы (загружены в Higgsfield, `media_id`)
+
+| реф | что берём | media_id |
+|---|---|---|
+| 1 · колоннада, плакатная ксилография | ритм, плоские слои, старая бумага | `9fb1e0c7` |
+| 2 · колодец ночью, офорт, луна с потёками | чернота, зерно | `f0f051a7` |
+| 3 · пляска смерти, рукопись | только идея хоровода — цепь сцепленных фигур | `01e754d1` |
+| 4 · мегаполис, монотипия, красный квадрат | сетка окон, монотипия | `d0d36fc6` |
+| 5 · зарево над городом, фото | облака света киноварью | `e20342eb` |
+| 6 · кровавая луна, кольца и потёки | кольца, потёки, палитра | `ea5ca4e8` |
+
+## Перелив без неона
+
+Перелив делается печатью: ирисовый раскат (split-fountain), когда две краски
+смешиваются полосой на одном валике. Градиент остаётся оттиском, а не свечением,
+и палитра канона не ломается.
+
+Голова каждого промта:
+```
+Use the reference images only for their print technique, texture and palette, never their subjects or layout.
+```
+Хвост:
+```
+Abstract pattern for a projector, full-bleed. Printed look: deep flat black #0D0B0A dominates, bone #D9CFB8 highlights (never pure white), ash grey #8A8D8F half-tones, cinnabar #C23B2B as the only red, heavy film grain, worn plate texture. The shimmer comes from the printing itself, split-fountain ink rolls where two inks blend along a band, never an airbrushed glow or neon. Bold, coarse marks that read from far away; no fine repetitive patterns. No figures, no buildings, no text, no letters, no logos, no frame.
+```
+
+## Восемь узоров × три модели (16:9, 2K; 24 кадра, около 36 кредитов)
+
+| № | узор | рефы | GPT Image 2.6 | Seedream 5 Pro | Nano Banana 3 | лучший |
+|---|---|---|---|---|---|---|
+| 1 | кольца-борозды | 6, 2 | ★ `8f6d1153` | `9c2e2c5e` | `4f45ee76` | GPT |
+| 2 | колоннада-ритм | 1, 4 | `f13bc263` | ★ `5a77786f` | `3f73e7ba` | Seedream |
+| 3 | хоровод | 3, 6 | `22ab26b8` | `5ddac8ff` | ★ `a6dfc7a8` | Nano Banana |
+| 4 | сетка окон | 4, 1 | `62ddde0d` | `dbdfe824` | ★ `b479cc69` | Nano Banana |
+| 5 | зарево | 5, 6 | ★ `7fb2c42e` | `3c2b99e1` | `720b2cd0` | GPT |
+| 6 | потёки | 6, 2 | `8481104b` | ★ `af610b29` | `6afeff22` | Seedream |
+| 7 | мраморная тушь | 6, 2 | `0aabe9e9` | `eb41829e` | ★ `35e2211e` | Nano Banana |
+| 8 | масляная плёнка | 2, 6 | `229680b7` | ★ `60153eb3` | `c65cf3e5` | Seedream |
+
+Характер сеток:
+- **GPT Image 2.6** — живописное течение, самая тёплая. Лучше всех зарево
+  и кольца с бликом; колоннада ушла в оранжевый.
+- **Seedream 5 Pro** — самая драматичная и подробная. Лучший перелив в ряду колонн
+  и на воде; мелкие контрастные линии (тушь 72) в видео могут «закипеть».
+- **Nano Banana 3** — самая графичная и орнаментальная, чистый оттиск. Но кольца (13)
+  залила частыми контрастными полосами по всему кадру — для зала это риск
+  (`PROJECTOR_LOOPS`, «Безопасность зала»).
+
+### Сюжеты (между головой и хвостом)
+
+1. **Кольца-борозды.** Concentric rings filling the frame like the grooves of a vast record cut into black: broad uneven grooves, some carved deeper, around a dark center a little above the middle. The rings are inked with a split-fountain roll that shifts from cinnabar at the center into bone and then ash grey at the outer rings, so the color seems to flow around them. One broad soft arc of brighter sheen crosses the rings diagonally, as light catches the grooves. Short ink drips hang from the lower edge of the innermost ring.
+2. **Колоннада-ритм.** A rhythm of tall vertical bars receding in steep perspective from left to right, abstracted from a colonnade: flat woodcut-poster layers, each bar a flat slab of cinnabar with cracked edges and an ash-grey shadow side, on a dark scratched ground. A broad band of split-fountain inking sweeps across the bars from bone to cinnabar to ash grey, so the colour of the bars shifts along the row. Aged poster texture, scratches across the whole frame. No capitals, no arches, no figure.
+3. **Хоровод** (голова другая: «From the first reference take only the idea of a linked round dance; from the second only the print texture and palette»). A round dance turned into an ornament: a ring of linked shapes around the center of the frame, each shape a simplified standing form with arms joined to its neighbours, so the ring reads as a chain of linked loops rather than as people. The shapes alternate bone and dark ash; the chain is printed with a split-fountain roll so its colour drifts from bone to cinnabar to ash grey around the circle. Black center, black around the ring. Medieval woodcut simplicity, no faces, no costumes, no skeleton details.
+4. **Сетка окон.** An abstract monotype grid of uneven window rectangles on a near-black wall, rough ink edges, irregular spacing, most windows dark. A broad diagonal band of bone light passes through one part of the grid, like light moving through a sleeping tower; inside the band the lit windows shade through split-fountain bone into ash grey. One thin streak of candle amber #E28A3A along the lower edge and one small solid cinnabar square, the only red. Aged paper monotype texture and scratches. No street, no building outlines, no traffic lights.
+5. **Зарево.** Layered clouds of glowing smoke as a screenprint: three or four flat overlapping stencil layers of cinnabar, darker cinnabar and ash grey billowing across a black field, each layer with rough torn edges and print grain. Where the layers overlap, the inks blend in split-fountain bands, so the smoke seems to shimmer from cinnabar into bone at its brightest folds. The lower edge of the frame stays black. No flames, no sparks, no city, no halo; the light is only in the ink.
+6. **Потёки.** Slow drips of ink running down from the top edge across a black field: a dozen uneven vertical drips of different lengths, each ending in a round bead, inked in split-fountain bands so each drip shifts from cinnabar at the top through bone into ash grey at the bead. Fine scratches and grain; most of the frame black, the drips gathered in the upper two thirds. No moon, no landscape.
+7. **Мраморная тушь.** Suminagashi ink marbling seen from above: concentric, slowly distorted rings of floating ink pulled into long flowing veins and swirls across the whole frame; inks of bone, ash grey and cinnabar on deep black water, with a few thin moss-green #3D4A3A veins; neighbouring veins melt into each other in soft split-fountain blends. Paper print texture and grain. Abstract, no objects.
+8. **Масляная плёнка.** Thin-film sheen on dark still water, drawn as an etching: swirling interference bands like spilled oil, but only in the canon inks (cinnabar, bone, ash grey, moss green #3D4A3A and sepia #3A3026), never rainbow hues; the bands follow each other in contour-line rhythms and shimmer where they bend, with deep black water all around. Etched lines, heavy grain.
+
+## Проба движения · 8 петель (около 64 кредитов)
+
+Кадр стоит и первым, и последним (`start_image` = `end_image`); 8 с, 16:9. Промт
+движения плюс хвост из `PROJECTOR_LOOPS` с поправкой «the only shimmer is the slow
+drift of colour».
+
+| петля | Kling 4.5 Preview, черновик 480p | Happy Wan, 480p |
+|---|---|---|
+| кольца (11) | `126c98b9` · шов 0.017 · движение 0.095: блик и цвет текут по кругу | `4e118505` · 0.022 · 0.087 |
+| колоннада (22) | `e291a6fb` · 0.013 · 0.022: почти стоит | `4d18aa0b` · 0.020 · 0.053: свет проходит, но уводит колонны в янтарь |
+| зарево (51) | ★ `1c0f9b60` · 0.011 · 0.095: лучшая петля | `b168cb91` · 0.015 · 0.061 |
+| плёнка (82) | `bd4257d4` · 0.032 · 0.143 | ★ `ea63f2c8` · 0.031 · 0.170: самое живое течение |
+
+Шов — RMSE между первым и последним кадром (0 — кадры совпадают); движение — RMSE
+между первым и средним кадром. Яркость стоит: скачок между соседними кадрами не больше
+1,2 из 255, вспышек нет. У Kling в файле звуковая дорожка — глушить при монтаже;
+у Happy Wan звука нет (`generate_audio=false`).
+
+Выводы:
+- Оба черновика держат шов, петли сходятся без кроссфейда. На плёнке шов чуть заметнее —
+  там кроссфейд 6–12 кадров.
+- Kling плавнее и точнее держит палитру; Happy Wan подвижнее, но уводит цвет за палитру
+  (янтарь на колоннах).
+- «Свет проходит по ряду» модели почти не делают: с одинаковыми кадрами колоннада у Kling
+  стоит. Для неё — Happy Wan или движение в VJ-софте.
+- В финал просятся зарево (Kling), кольца (Kling) и плёнка (Happy Wan).
