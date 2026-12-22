@@ -20,7 +20,7 @@
 // ═══════════════════════════════════════
 import './shim.js';
 import * as W from './world.js';
-import { ZS, makeLevel, levelHeight, makeToneAt, toneCanvas, nightRoadOf } from './terrain.js';
+import { ZS, makeLevel, levelHeight, makeToneAt, toneCanvas, nightRoadOf, nightStreetOf, nightStreet } from './terrain.js';
 import { buildAtlas, warmLightPx, redMass } from './atlas.js';
 import { extrude } from './solid.js';
 import { archVolume, archDepth } from './archvol.js';        // объём постройки эпохи из плана набора (этап 2 плана моделирования)
@@ -31,7 +31,7 @@ import { FIGURES, buildFolk, folkOn, folkYaw, folkStill } from './figures.js';
 import { buildTree, treeFoot, TREE_SMALL } from './trees.js';
 import { TOWN_BUILDS as TOWN_NEAR, radioLight } from './town.js';
 import { FAR_BUILDS } from './townfar.js';
-import { HS, houseInside, HOUSE_TARGETS, houseLights, houseBeam, DOOR_BLOCK, DUST, WAKE, wakeLid, wakeBlocks, wakeSway, doorUse } from './wakehouse.js';
+import { HS, houseInside, HOUSE_TARGETS, houseLights, houseBeam, DOOR_BLOCK, HOUSE_STEP, DUST, WAKE, wakeLid, wakeBlocks, wakeSway, doorUse } from './wakehouse.js';
 import { THINGS as HOUSE_THINGS, houseThings } from '../src/world/house.js';   // слова осмотра вещей дома — из игры
 import { ROAD_A } from './townroad_a.js';
 import { ROAD_B, OV_JOIN } from './townroad_b.js';
@@ -200,6 +200,12 @@ const ARCHVOL = clamp(Math.round(qn('archvol', 9)), 0, 9);
 // штрих на постройках из плана (вопрос 2 записки о рисовке эпох, weave/EPOCH_DRAWING_2026-12-19.md; слово автора 20.12 —
 // всем кольцам): на гранях в тени, семьёй своего кольца (render.js SOLID_FS). ?bstroke=0 — растром, как было (для сравнения)
 const BSTROKE = qn('bstroke', 1) > 0;
+// улицы квартала ночью — проба к открытому вопросу (2) пункта Г7 (weave/UX_GAMEDEV_2026-12-21.md): первый поход начинается ночью
+// у двери дома, а дом стоит на главных улицах квартала, которых ночная дорога не печатает. ?nightstreet=curb — две главные улицы
+// бордюром, both — как дороги (полотно и кромки), trod — утоптанная стёжка по главной улице, от тропы запада до тропы к костру,
+// с отводом к порогу. Живёт внутри ночной дороги: без неё (?nightroad=0) флаг ничего не делает; без флага и с любым другим
+// словом полотно прежнее, днём кадр тот же (terrain.js nightStreet, toneCanvas; render.js TERRAIN_FS — слой света полотна)
+const NIGHT_STREET = nightStreetOf(Q.get('nightstreet'));
 let shell = null, worldUp = false;
 
 // ── мера ──
@@ -223,6 +229,8 @@ const formKeyOf = l => (l && FORM_IDS.has(l.streetKey) ? l.streetKey : l && l.id
 const SP = W.D.trailPoint('south', 0);                 // где южная тропа выходит из городка (проход в вале)
 const CF = loc('campfire');
 const WHL = loc('wake_house'), HOUSE_K = TOWN_BUILDS.find(b => b[0] === 'wake_house')[2];
+// улицы квартала ночью (проба ?nightstreet=): что кладётся в полотно; порог дома — в точках мира: под ним полотна нет
+const STREET = NIGHT_STREET ? nightStreet(NIGHT_STREET, W.arteryLines, [WHL.x + WHL.w / 2 + HOUSE_STEP[0] * HOUSE_K, WHL.y + WHL.h + HOUSE_STEP[2] * HOUSE_K / ZS, WHL.x + WHL.w / 2 + HOUSE_STEP[1] * HOUSE_K, WHL.y + WHL.h + HOUSE_STEP[3] * HOUSE_K / ZS]) : null;
 const SCENES = {
   // дом пробуждения: каждый вход в мир — здесь, сидя на краю своей кровати (weave/HOUSE.md); лицом — ко второй кровати и к проёму сеней
   wake: { name: 'дом', cx: Math.round(WHL.x + WHL.w / 2), cy: Math.round(WHL.y + WHL.h), start: { x: HS.SEAT.x * HOUSE_K, y: HS.SEAT.z * HOUSE_K / ZS, yaw: -60, pitch: -3 }, phase: 1, wake: true },
@@ -395,7 +403,7 @@ async function loadScene(key, first = false) {
   const toneAt = makeToneAt(W.D, W.R);
   const rectOf = L => new Float32Array([L.x0 - CX, (L.y0 - CY) * ZS, 1 / (L.x1 - L.x0), 1 / ((L.y1 - L.y0) * ZS)]);
   const roads = NIGHT_ROAD ? [0, 1, 2, 3].map(() => ({})) : [];   // полотно дорог ярусов (три слоя: terrain.js toneCanvas) — только под флагом
-  const tones = [toneCanvas(L0, toneAt, W.arteryLines, RAISED, 1, roads[0]), toneCanvas(L1, toneAt, W.arteryLines, RAISED, 0.25, roads[1]), toneCanvas(L2, toneAt, W.arteryLines, RAISED, 1 / 16, roads[2]), toneCanvas(LA, toneAt, W.arteryLines, RAISED, 2, roads[3])];
+  const tones = [toneCanvas(L0, toneAt, W.arteryLines, RAISED, 1, roads[0], STREET), toneCanvas(L1, toneAt, W.arteryLines, RAISED, 0.25, roads[1], STREET), toneCanvas(L2, toneAt, W.arteryLines, RAISED, 1 / 16, roads[2], STREET), toneCanvas(LA, toneAt, W.arteryLines, RAISED, 2, roads[3], STREET)];
   const roadTex = i => (roads[i] ? R.roadTexture(roads[i]) : null);
   if (NIGHT_ROAD) R.nightRoadAt = [CX, CY * ZS];                    // жребий пера ночной дороги — на мире: середина сцены
 

@@ -6721,5 +6721,223 @@ test('Г7 · рука пера в полотне: середина гуляет 
   }
 });
 
+// ── НОЧНЫЕ УЛИЦЫ КВАРТАЛА (проба к открытому вопросу (2) пункта Г7, weave/UX_GAMEDEV_2026-12-21.md: «от двери дома дороги ночью
+// не видно» — дом стоит на главных улицах квартала, а их ночная дорога не печатает). ?nightstreet=curb — две главные улицы бордюром,
+// both — как дороги, trod — утоптанная стёжка по главной улице (terrain.js nightStreet, toneCanvas; render.js TERRAIN_FS — слой
+// света полотна). Проба живёт внутри ночной дороги: без флага полотно прежнее, без ночной дороги флаг ничего не делает ──
+const { createHash: nsSha } = await import('node:crypto');
+let NSc = null;
+const ns = () => NSc || (NSc = (() => {
+  const house = W.locations.find(l => l.id === 'wake_house'), K = TWN.TOWN_BUILDS.find(b => b[0] === 'wake_house')[2], S = WH.HOUSE_STEP;
+  const step = [house.x + house.w / 2 + S[0] * K, house.y + house.h + S[2] * K, house.x + house.w / 2 + S[1] * K, house.y + house.h + S[3] * K];
+  const by = id => W.arteryLines.find(l => l.id === id);
+  const street = mode => TRN.nightStreet(mode, W.arteryLines, step);
+  // ярус самописцем (мазки без растра: ширина, краска, точки) на линиях мира; земля — ровным тоном квартала
+  const tier = (x0, y0, x1, y1) => ({ x0, y0, x1, y1, nx: 4, ny: 4, sx: (x1 - x0) / 4, sy: (y1 - y0) / 4, H: new Float32Array(25) });
+  const rec = (L, ppp, st) => g7WithRec(() => { const road = {}, cv = TRN.toneCanvas(L, () => 0.44, W.arteryLines, G7_RAISED, ppp, road, st); return { L, cv, road, k: cv.width / (L.x1 - L.x0) }; });
+  // чей мазок: его первый шаг — шаг хода линии (мазки полотна и слоя света) или шаг по самим её точкам (мазки тона, дневной полосы,
+  // воды); линии — мира и стёжки. Одной точки мало: тропы сходятся в сеть и делят точки. Стёжка идёт по точкам главной улицы
+  // и тем же ходом: при trod мазок полотна там — её (улица не ложится), мазок тона — улицы
+  const WHITE = 'rgb(255,255,255)', BLACK = 'rgb(0,0,0)';
+  const whose = st => { const RUN = new Map(), RAW = new Map(), key = (ax, ay, bx, by) => [ax, ay, bx, by].map(v => v.toFixed(3)).join(' ');
+    for (const l of [...W.arteryLines, ...(st ? st.trod : [])]) { const run = TRN.nightRoadRun(l), P = l.pts;
+      for (let i = 0; i + 1 < P.length; i++) { const k = key(P[i].x, P[i].y, P[i + 1].x, P[i + 1].y); if (!RAW.has(k)) RAW.set(k, l.id); RUN.set(key(run.x[i], run.y[i], run.x[i + 1], run.y[i + 1]), l.id); } }
+    return (o, s, cv) => { const w = v => [v[0] / o.k + o.L.x0, v[1] / o.k + o.L.y0], k = key(...w(s.pts[0]), ...w(s.pts[1])); return ((cv === o.road.lit || (cv === o.road.r && s.s === WHITE) ? RUN : RAW).get(k)) || '?'; }; };
+  const ids = (o, cv, ink, who) => [...new Set(cv.strokes.filter(s => s.s === ink).map(s => who(o, s, cv)))].sort();
+  const inTier = (l, L) => l.pts.filter(p => p.st && !G7_RAISED.has(p.st) && p.x > L.x0 - 40 && p.x < L.x1 + 40 && p.y > L.y0 - 40 && p.y < L.y1 + 40).length > 1;
+  const TOWN = tier(10700, 10700, 14700, 13000);                               // городок целиком
+  const HOME = tier(10931, 11726, 11411, 11966);                               // ближний ярус сцены дома: 480 × 240 ед., две точки холста на единицу
+  const sig = o => nsSha('sha256').update(JSON.stringify([o.cv, o.road.r, o.road.g].map(c => c.strokes.map(q => [+q.w.toFixed(3), q.s, q.pts.map(v => [+v[0].toFixed(2), +v[1].toFixed(2)])])))).digest('hex').slice(0, 16);
+  return { step, by, street, tier, rec, whose, ids, inTier, TOWN, HOME, sig, WHITE, BLACK, STREETS: ['road:q-church', 'road:q-main'],
+    NEVER: ['road:q-upper', 'road:q-lower', 'road:q-west', 'road:q-north', 'road:town-highway', 'arc:town-rail', 'sky:town-flyover', 'river:town'] };
+})());
+
+test('ночные улицы · флаг ?nightstreet= — curb, both, trod; любое другое слово и без флага — ничего; без ночной дороги флаг ничего не делает', () => {
+  const G7 = g7(), N = ns();
+  eq(TRN.NIGHT_STREETS, ['curb', 'both', 'trod'], 'пробы:');
+  // адрес — выражение main.js как есть: ровно три слова
+  const e = (/\nconst NIGHT_STREET = ([^;]+);/.exec(G7.mn) || [])[1];
+  ok(e, 'в main.js нет флага ночных улиц');
+  const of = q => new Function('Q', 'nightStreetOf', 'return ' + e + ';')(new URLSearchParams(q), TRN.nightStreetOf);
+  eq(['', 'nightstreet=curb', 'nightstreet=both', 'nightstreet=trod', 'nightstreet=', 'nightstreet=1', 'nightstreet=Curb', 'nightstreet=edges', 'nightstreet=curb%20', 'nightroad=both&nightstreet=trod&tk=600', 'nightroad=both'].map(of),
+    [null, 'curb', 'both', 'trod', null, null, null, null, null, 'trod', null], 'проба по адресу:');
+  // опись улиц для полотна — выражение main.js как есть: без флага её нет; с флагом — проба и порог дома в точках мира
+  const se = (/\nconst STREET = ([^;]+);/.exec(G7.mn) || [])[1];
+  ok(se, 'в main.js нет описи улиц для полотна');
+  const mk = flag => new Function('NIGHT_STREET', 'nightStreet', 'W', 'WHL', 'HOUSE_STEP', 'HOUSE_K', 'ZS', 'return ' + se + ';')(flag, TRN.nightStreet, W, W.locations.find(l => l.id === 'wake_house'), WH.HOUSE_STEP, 2, ZS);
+  eq(mk(null), null, 'опись улиц без флага:');
+  for (const m of TRN.NIGHT_STREETS) { const S = mk(m); eq([S.mode, S.cuts, S.trod.length], [m, [N.step], m === 'trod' ? 2 : 0], 'опись улиц по флагу ' + m + ':'); }
+  ok(G7.mn.indexOf('\nconst STREET = ') < G7.mn.indexOf('\nasync function loadScene('), 'опись улиц собирается на каждую сборку места: ход стёжки считался бы заново');
+  // до сборки земли она доходит рядом с полотном яруса — четырьмя вызовами; больше флаг никто не читает
+  eq((G7.mn.match(/toneCanvas\(L[A012], toneAt, W\.arteryLines, RAISED, [\d./ ]+, roads\[\d\], STREET\)/g) || []).length, 4, 'ярусов, куда дошла опись улиц:');
+  eq([(G7.mn.match(/\bNIGHT_STREET\b/g) || []).length, (G7.mn.match(/\bSTREET\b/g) || []).length], [3, 5], 'флаг ночных улиц и опись читают не только сборка земли:');
+  // без ночной дороги полотна нет (road — null): улицам некуда лечь — тон тот же до точки, ни слоя, ни ошибки
+  const L = { x0: 0, y0: 0, x1: 64, y1: 32, nx: 8, ny: 4, sx: 8, sy: 8, H: new Float32Array(45) };
+  const line = (kind, st, pts, extra = {}) => ({ kind, id: kind + ':' + st, ...extra, pts: pts.map(([x, y]) => ({ x, y, st, hw: 2 })) });
+  const lines = [line('road', 'trail', [[0, 16], [64, 16]]), line('road', 'street', [[0, 8], [64, 8]], { town: true }), line('road', 'lane', [[40, 0], [40, 32]], { town: true })];
+  const plain = TRN.toneCanvas(L, (x, y) => 0.3 + 0.4 * (x / 64), lines, G7_RAISED, 1);
+  for (const m of TRN.NIGHT_STREETS) {
+    const cv = TRN.toneCanvas(L, (x, y) => 0.3 + 0.4 * (x / 64), lines, G7_RAISED, 1, null, TRN.nightStreet(m, lines, [20, 4, 30, 12]));
+    let d = 0; for (let i = 0; i < plain.data.length; i++) if (plain.data[i] !== cv.data[i]) d++;
+    eq(d, 0, m + ' без ночной дороги меняет тон земли, точек:');
+  }
+  // и холстов не прибавляется: узлы и тон — два, как без флага
+  const made = st => { const d = globalThis.document, was = d.createElement; let n = 0; d.createElement = t => { if (t === 'canvas') n++; return was(t); };
+    try { TRN.toneCanvas(L, () => 0.5, lines, G7_RAISED, 1, null, st); } finally { d.createElement = was; } return n; };
+  eq([made(null), ...TRN.NIGHT_STREETS.map(m => made(TRN.nightStreet(m, lines, [20, 4, 30, 12])))], [2, 2, 2, 2], 'холстов яруса без ночной дороги (без флага, curb, both, trod):');
+  // и с ночной дорогой тон (день) тот же при любой пробе
+  for (const m of TRN.NIGHT_STREETS) {
+    const cv = TRN.toneCanvas(L, (x, y) => 0.3 + 0.4 * (x / 64), lines, G7_RAISED, 1, {}, TRN.nightStreet(m, lines, [20, 4, 30, 12]));
+    let d = 0; for (let i = 0; i < plain.data.length; i++) if (plain.data[i] !== cv.data[i]) d++;
+    eq(d, 0, m + ' меняет тон земли, точек:');
+  }
+});
+
+test('ночные улицы · без флага полотно то же, что было: мазки слоёв яруса у дома — те же до точки, что до пробы; слоя света нет', () => {
+  const N = ns();
+  // отпечаток мазков тона, полотна и дневной полосы ближнего яруса сцены дома (ширина, краска, точки) — снят с main 7a5a95b,
+  // до пробы (тем же самописцем). Если линии мира у дома переложены — отпечаток снять заново с кода без пробы, а не с этого
+  const none = N.rec(N.HOME, 2), nul = N.rec(N.HOME, 2, null);
+  eq([N.sig(none), N.sig(nul)], ['a5f96a4ec113204a', 'a5f96a4ec113204a'], 'мазки полотна у дома без флага (не дано, null):');
+  eq([Object.keys(none.road).sort(), Object.keys(nul.road).sort()], [['g', 'land', 'r'], ['g', 'land', 'r']], 'слои полотна без флага:');
+  // и по всему городку: главные улицы без флага в полотно не ложатся
+  const town = N.rec(N.TOWN, 0.25), who = N.whose(null);
+  const want = W.arteryLines.filter(l => TRN.nightRoadLine(l) && N.inTier(l, N.TOWN)).map(l => l.id).sort();
+  ok(want.length >= 40 && !want.some(id => N.STREETS.includes(id) || N.NEVER.includes(id)), 'дороги городка не те');
+  eq(N.ids(town, town.road.r, N.WHITE, who), want, 'в полотне без флага:');
+  eq(N.ids(town, town.road.g, N.WHITE, who), want, 'в дневной полосе без флага:');
+});
+
+test('ночные улицы · curb и both: две главные улицы — в общем полотне с дорогами (кромка по общему краю); переулки, трасса, рельсы, эстакада, русло — нет', () => {
+  const N = ns();
+  const roads = W.arteryLines.filter(l => TRN.nightRoadLine(l) && N.inTier(l, N.TOWN)).map(l => l.id).sort(), plus = [...roads, ...N.STREETS].sort();
+  eq(W.arteryLines.filter(TRN.nightStreetLine).map(l => l.id).sort(), N.STREETS, 'главные улицы квартала (street):');
+  for (const id of [...N.STREETS, ...N.NEVER]) ok(N.by(id), 'в мире нет линии ' + id);
+  for (const m of ['curb', 'both']) {
+    const st = N.street(m), o = N.rec(N.TOWN, 0.25, st), who = N.whose(st);
+    // полотно: дороги и обе улицы — одной краской в одном слое (край у них общий: перекрёсток и стык с тропой — без линий поперёк);
+    // чёрным по полотну — только вода
+    eq(N.ids(o, o.road.r, N.WHITE, who), plus, m + ': в полотне:');
+    eq(N.ids(o, o.road.r, N.BLACK, who).filter(id => !/^river/.test(id)), [], m + ': полотно режет не вода:');
+    // ширина полотна улицы — её ширина в мире (10 ед.), ход — свой, как у дорог
+    for (const id of N.STREETS) { const w = o.road.r.strokes.filter(s => s.s === N.WHITE && who(o, s, o.road.r) === id).map(s => s.w / o.k); ok(w.length >= 1 && w.every(v => Math.abs(v - 10) < 1e-9), `${m}: ширина полотна ${id}: ${w}`); }
+    // дневная полоса: both — улицы как дороги (ночью полоса снята, полотно встаёт своим тоном); curb — улиц в ней нет (камень остаётся)
+    eq(N.ids(o, o.road.g, N.WHITE, who), m === 'both' ? plus : roads, m + ': в дневной полосе:');
+    // слой света полотна — только у curb: улицы — чёрным, шире полотна на NS_GROW точек холста с каждого края; дороги — светом, своим ходом
+    eq(Object.keys(o.road).sort(), m === 'curb' ? ['g', 'land', 'lit', 'r'] : ['g', 'land', 'r'], m + ': слои:');
+    if (m === 'curb') {
+      eq([N.ids(o, o.road.lit, N.BLACK, who), N.ids(o, o.road.lit, N.WHITE, who)], [N.STREETS, roads], 'curb: в слое света (камень, свет):');
+      const wide = o.road.lit.strokes.filter(s => s.s === N.BLACK).map(s => s.w), base = o.road.r.strokes.filter(s => s.s === N.WHITE && N.STREETS.includes(who(o, s, o.road.r))).map(s => s.w);
+      ok(TRN.NS_GROW >= 1 && wide.length === base.length && wide.every((w, i) => Math.abs(w - base[i] - 2 * TRN.NS_GROW) < 1e-9), `curb: камень в слое света не шире полотна улицы на ${TRN.NS_GROW} точки с края: ${wide} против ${base}`);
+      // камень ложится раньше света: тропа, что вошла в улицу, светлеет и на ней
+      const S = o.road.lit.strokes, lastBlack = S.map(s => s.s).lastIndexOf(N.BLACK), firstWhite = S.findIndex(s => s.s === N.WHITE);
+      ok(lastBlack >= 0 && firstWhite > lastBlack, 'curb: свет дорог лёг в слой раньше камня улиц');
+      const lw = S.filter(s => s.s === N.WHITE).map(s => [s.w, s.pts]), rw = o.road.r.strokes.filter(s => s.s === N.WHITE && !N.STREETS.includes(who(o, s, o.road.r))).map(s => [s.w, s.pts]);
+      eq(lw, rw, 'curb: дороги в слое света — не тем же ходом, что в полотне:');
+    }
+    // ярусу, по которому улица не прошла, слой света не нужен: у южных ворот его нет
+    if (m === 'curb') eq(Object.keys(N.rec(N.tier(12400, 12500, 13000, 12900), 1, st).road).sort(), ['g', 'land', 'r'], 'curb: слои яруса без улиц:');
+    // чего нет ни в полотне, ни в свете: переулки, трасса, рельсы, эстакада, русло
+    for (const cv of [o.road.r, ...(o.road.lit ? [o.road.lit] : [])]) eq(cv.strokes.filter(s => s.s === N.WHITE || cv === o.road.lit).map(s => who(o, s, cv)).filter(id => N.NEVER.includes(id)), [], m + ': в полотне лишнее:');
+    eq(N.ids(o, o.road.g, N.WHITE, who).filter(id => N.NEVER.includes(id)), [], m + ': в дневной полосе лишнее:');
+  }
+});
+
+test('ночные улицы · curb: полотно улицы печатает кромку и срез, а светлоты не берёт — камень между бордюрами тёмный, как днём; днём и на дорогах — ничего', () => {
+  const G7 = g7();
+  // строка шейдера как есть: ночью тон полотна — назад к тону дня там, где слой света — ноль (смесью: на краях света — плавно)
+  const [, cond, re] = /\n  if \((uNS > 0\.5 && nk > 0\.0)\) tone = mix\(tone, toneDay, ([^;]+)\);/.exec(G7.on) || [];
+  ok(cond && re, 'в шейдере земли нет слоя света полотна');
+  eq(G7.samples(re).map(c => [c.name, c.coord]), [['uLit', 'vUV']], 'слой света берётся не там же, где полотно:');
+  const back = new Function('uNS', 'nk', 'lit', 'toneDay', 'tone', 'const mix = (a, b, t) => a * (1 - t) + b * t; return ' + cond + ' ? mix(tone, toneDay, ' + re.replace('texture(uLit, vUV).r', 'lit') + ') : tone;');
+  const after = (t0, S, lit, nk, y, uNS = 1) => back(uNS, nk, lit, t0, G7.night(t0, S, nk, [1, y, nk, 1])[0]);
+  const night = G7.skyF(0.75), light = night.amb + night.sun, [, Y, NK] = G7.nrOf('both', night);
+  // ночь, улица (полотно 1, дневной полосы нет, свет 0): тон — тон дня, каким улица легла в тон яруса; дорога (свет 1) — как без пробы
+  for (const t0 of [RND.ROAD_TONE, 0.44, 0.2]) {
+    eq(after(t0, { uRoad: 1, uRoadDay: 0, uLand: 0.44 }, 0, NK, Y), t0, 'curb: полотно улицы ночью светлеет, тон дня ' + t0 + ':');
+    eq(after(t0, { uRoad: 1, uRoadDay: 1, uLand: 0.44 }, 1, NK, Y), G7.night(t0, { uRoad: 1, uRoadDay: 1, uLand: 0.44 }, NK, [1, Y, NK, 1])[0], 'curb: дорога ночью не та, что без пробы:');
+    eq(after(t0, { uRoad: 0, uRoadDay: 0, uLand: 0.44 }, 0, NK, Y), t0, 'curb: земля у бордюра (запас слоя света) меняет тон:');
+  }
+  // тропа вошла в улицу: край её света — плавно, от камня к полотну
+  { const a = after(RND.ROAD_TONE, { uRoad: 1, uRoadDay: 0, uLand: 0.44 }, 0.5, NK, Y); near(a, (RND.ROAD_TONE + Y) / 2, 1e-12, 'curb: край света тропы на улице:'); }
+  // день: ни на улице, ни на дороге, ни на краю — ничего (прибавка — ровно ноль)
+  for (const lit of [0, 0.37, 1]) for (const r of [0, 0.5, 1]) for (const t0 of [RND.ROAD_TONE, 0.44, 0.72]) eq(after(t0, { uRoad: r, uRoadDay: 1, uLand: 0.6 }, lit, 0, Y), t0, 'curb: днём слой света меняет тон:');
+  // бордюр и срез — прежним пером по полотну: на тёмном камне кромка печатается (яркость ниже 0,42), горизонтали на полотне сходят
+  const fE = new Function('uNR', 'code', 'lum', 'roadW', 'road', 'H', 'nk', 'return ' + G7.js(G7.edgeE) + ';');
+  const fC = new Function('road', 'H', 'nk', 'return ' + G7.js((/\n  bool cut = ([^;]+);/.exec(G7.on) || [])[1]) + ';');
+  const lumKerb = G7.curve(after(RND.ROAD_TONE, { uRoad: 0.5, uRoadDay: 0, uLand: 0.44 }, 0, NK, Y) * light);
+  ok(lumKerb < 0.42 && fE([1, Y, NK, 1], 0, lumKerb, 0.2, 0.5, 0.5, NK) === true, 'curb: бордюр не печатается, яркость у кромки ' + lumKerb.toFixed(3));
+  eq([fC(1, 0.5, NK), fC(0, 0.5, NK)], [true, false], 'curb: срез горизонталей на полотне улицы и на земле:');
+  // порядок в шейдере: тон дня запомнен до ночи полотна, возвращён сразу после неё — до кромки, среза и света кадра
+  const iDay = G7.on.indexOf('\n  float toneDay = tone;\n'), iNight = G7.on.indexOf('\n  if (uNR.w > 0.5) {\n'), iLit = G7.on.indexOf('\n  if (uNS > 0.5 && nk > 0.0) tone = mix('), iW = G7.on.indexOf('\n  float roadW = fwidth(road);'), iLum = G7.on.indexOf('\n  float lum = curve(');
+  ok(iDay > 0 && iDay < iNight && iNight < iLit && iLit < iW && iW < iLum, 'слой света в шейдере — не между ночью полотна и светом кадра');
+  // у яруса без слоя света (uNS — ноль) строка не читается: тон полотна — как у ночной дороги
+  eq(after(RND.ROAD_TONE, { uRoad: 1, uRoadDay: 0, uLand: 0.44 }, 0, NK, Y, 0), Y, 'без слоя света полотно ночью не своим тоном:');
+  // без ночной дороги в шейдере земли нет и следа; у яруса без слоя света выборка не читается (uNS — ноль)
+  const off = G7.pre(G7.fs, false);
+  for (const w of ['uLit', 'uNS', 'toneDay']) { ok(!new RegExp('\\b' + w + '\\b').test(off), 'без ночной дороги в шейдере земли — ' + w); ok(new RegExp('\\b' + w + '\\b').test(G7.on), 'с ночной дорогой в шейдере нет ' + w); }
+  ok(/return \{ r: up\(road\.r\), g: up\(road\.g\), land: up\(road\.land\), lit: road\.lit \? up\(road\.lit\) : null \};/.test(G7.rd), 'слой света грузится и там, где его нет');
+  ok(/\n          const lit = L\.roadTex && L\.roadTex\.lit;\n          gl\.uniform1f\(pt\.u\.uNS, lit \? 1 : 0\); gl\.uniform1i\(pt\.u\.uLit, lit \? 12 : 0\);\n          if \(lit\) \{ gl\.activeTexture\(gl\.TEXTURE12\); gl\.bindTexture\(gl\.TEXTURE_2D, lit\); \}\n/.test(G7.rd), 'слой света привязывается не по ярусу');
+  ok(/gl\.uniform1i\(pt\.u\.uTone, 0\);/.test(G7.rd), 'слот тона — не нулевой: выборке слоя света без слоя некуда смотреть');
+  ok(/\[L\.roadTex\.r, L\.roadTex\.g, L\.roadTex\.land, L\.roadTex\.lit\] : \[\]\)\]\) if \(t\) gl\.deleteTexture\(t\);/.test(G7.rd), 'слой света не убирается при пересборке места');
+});
+
+test('ночные улицы · под порогом дома полотна нет: кромка обходит ступень; порог стоит у самого бордюра главной улицы', () => {
+  const N = ns(), G7 = g7();
+  // порог — те же числа, что у бруса ступени в доме (wakehouse.js buildWakeHouse); в точках мира — вдвое
+  const box = (/\n  m\.box\((-?[\d.]+), -2, (-?[\d.]+), (-?[\d.]+), FL, (-?[\d.]+), T\(0\.68\)\);/.exec(read('../proto3d/wakehouse.js')) || []).slice(1).map(Number);
+  eq([box[0], box[2], box[1], box[3]], WH.HOUSE_STEP, 'ступень дома и порог для полотна:');
+  eq(N.step, [11159, 11846, 11183, 11850], 'порог в точках мира:');
+  // он у самого бордюра: северный край полотна главной улицы — в единице от переднего края ступени
+  const main = N.by('road:q-main'), run = TRN.nightRoadRun(main);
+  const near0 = main.pts.map((p, i) => i).filter(i => main.pts[i].x > N.step[0] && main.pts[i].x < N.step[2]).map(i => run.y[i] - run.hw[i] - N.step[3]);
+  ok(near0.length >= 3 && near0.every(d => Math.abs(d) <= 1.6), 'порог не у бордюра главной улицы: край полотна от ступени на ' + near0.map(d => d.toFixed(1)));
+  // вырез: улица прошла под прямоугольником — в нём полотна нет, рядом есть; без порога — есть везде. Слой света и тон не режутся
+  const L = { x0: 0, y0: 0, x1: 64, y1: 32, nx: 8, ny: 4, sx: 8, sy: 8, H: new Float32Array(45) };
+  const lines = [{ kind: 'road', id: 'road:q', town: true, pts: [[0, 8], [16, 8], [32, 8], [48, 8], [64, 8]].map(([x, y]) => ({ x, y, st: 'street', hw: 2 })) }];
+  const at = (cv, x0, x1, y0, y1) => { let m = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) m = Math.max(m, cv.data[(y * cv.width + x) * 4]); return m; };
+  for (const m of ['curb', 'both']) {
+    const cut = {}, whole = {}; TRN.toneCanvas(L, () => 0.5, lines, G7_RAISED, 1, cut, TRN.nightStreet(m, lines, [20, 4, 30, 12])); TRN.toneCanvas(L, () => 0.5, lines, G7_RAISED, 1, whole, TRN.nightStreet(m, lines));
+    eq([at(cut.r, 22, 28, 6, 10), at(cut.r, 8, 14, 6, 10), at(cut.r, 36, 44, 6, 10), at(whole.r, 22, 28, 6, 10)], [0, 255, 255, 255], m + ': полотно под порогом, слева, справа; без порога:');
+    // слой света (curb) — светом по всему ярусу, тьмой только по улице: вырез порога его не трогает
+    if (m === 'curb') { const lo = (cv, x0, x1, y0, y1) => { let v = 255; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) v = Math.min(v, cv.data[(y * cv.width + x) * 4]); return v; };
+      eq([lo(cut.lit, 0, 63, 16, 31), lo(cut.lit, 36, 44, 6, 10), lo(cut.lit, 22, 28, 6, 10), cut.lit.width, cut.lit.height], [255, 0, 0, 64, 32], 'curb: слой света — земля, улица, улица под порогом; мера:'); }
+    else ok(!('lit' in cut), m + ': слой света там, где он не нужен');
+  }
+  ok(/\n    for \(const \[x0, y0, x1, y1\] of street\.cuts\) rc\.fillRect\(\(x0 - L\.x0\) \* kx, \(y0 - L\.y0\) \* ky, \(x1 - x0\) \* kx, \(y1 - y0\) \* ky\);/.test(G7.tr), 'вырез порога — не по полотну или не в точках мира');
+});
+
+test('ночные улицы · trod: стёжка по главной улице — от конца тропы запада до начала тропы к костру, шириной с тропу, с отводом к порогу; улицы не печатаются', () => {
+  const N = ns(), st = N.street('trod'), [trunk, door] = st.trod;
+  eq(st.trod.map(l => l.id), [TRN.NS_TROD_ID, TRN.NS_TROD_ID + '-door'], 'линии стёжки:');
+  ok(!W.arteryLines.some(l => l.id.startsWith(TRN.NS_TROD_ID)), 'стёжка легла в линии мира');
+  const main = N.by('road:q-main'), west = N.by('road:west'), east = N.by('road:town-p-quarter'), P = trunk.pts, xy = p => [p.x, p.y], d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  // концы — концы троп: стёжка их продолжает
+  eq([xy(P[0]), xy(P[P.length - 1])], [xy(west.pts[0]), xy(east.pts[0])], 'концы стёжки — не концы троп запада и к костру:');
+  ok(d(west.pts[0], main.pts[0]) < 10 && d(east.pts[0], main.pts[main.pts.length - 1]) < 10, 'тропы не подходят к концам главной улицы');
+  // между ними — ось главной улицы: её точки подряд, без самых крайних (ближе ширины улицы к концам троп)
+  const idx = P.slice(1, -1).map(p => main.pts.findIndex(q => q.x === p.x && q.y === p.y));
+  ok(idx.length >= 70 && idx.every((i, k) => i >= 0 && (k === 0 || i === idx[k - 1] + 1)), 'стёжка идёт не по оси главной улицы');
+  const cutA = idx[0], cutB = main.pts.length - 1 - idx[idx.length - 1];
+  ok(cutA >= 1 && cutA <= 4 && cutB >= 1 && cutB <= 4, `у концов стёжка берёт ось не полого: пропущено точек ${cutA} и ${cutB}`);
+  // входит в ось полого: излом на стыках не круче 45°, шаг — не длиннее трёх шагов дороги
+  const turn = i => { const a = Math.atan2(P[i].y - P[i - 1].y, P[i].x - P[i - 1].x), b = Math.atan2(P[i + 1].y - P[i].y, P[i + 1].x - P[i].x); let t = Math.abs(a - b); if (t > Math.PI) t = 2 * Math.PI - t; return t * 180 / Math.PI; };
+  ok(turn(1) < 45 && turn(P.length - 2) < 45 && d(P[0], P[1]) < 18 && d(P[P.length - 1], P[P.length - 2]) < 18, `стёжка входит в ось углом: ${turn(1).toFixed(0)}° и ${turn(P.length - 2).toFixed(0)}°`);
+  // ширина — тропы (её и продолжает), ход — тот же, что у дорог: рука пера, считается раз
+  ok(P.every(p => p.hw === west.pts[0].hw && p.hw === 2.5 && p.st === 'trail') && door.pts.every(p => p.hw === 2.5 && p.st === 'trail'), 'стёжка не шириной с тропу');
+  ok(TRN.nightRoadRun(trunk) === TRN.nightRoadRun(trunk), 'ход стёжки считается заново');
+  // отвод: от середины переднего края порога — к ближней точке стёжки, короче десяти единиц
+  eq(xy(door.pts[0]), [(N.step[0] + N.step[2]) / 2, N.step[3]], 'отвод начинается не у порога:');
+  ok(door.pts.length === 2 && P.some(p => p.x === door.pts[1].x && p.y === door.pts[1].y) && d(door.pts[0], door.pts[1]) < 10 && P.every(p => d(door.pts[0], p) >= d(door.pts[0], door.pts[1]) - 1e-9), 'отвод ведёт не к ближней точке стёжки');
+  // в полотне: дороги и стёжка; улиц нет — ни в полотне, ни в дневной полосе; слоя света нет
+  const o = N.rec(N.TOWN, 0.25, st), who = N.whose(st);
+  const roads = W.arteryLines.filter(l => TRN.nightRoadLine(l) && N.inTier(l, N.TOWN)).map(l => l.id).sort();
+  eq(N.ids(o, o.road.r, N.WHITE, who), [...roads, ...st.trod.map(l => l.id)].sort(), 'trod: в полотне:');
+  eq([N.ids(o, o.road.g, N.WHITE, who), Object.keys(o.road).sort()], [roads, ['g', 'land', 'r']], 'trod: дневная полоса и слои:');
+  for (const id of st.trod.map(l => l.id)) { const w = o.road.r.strokes.filter(s => s.s === N.WHITE && who(o, s, o.road.r) === id).map(s => s.w / o.k); ok(w.length >= 1 && w.every(v => Math.abs(v - 5) < 1e-9), `trod: ширина ${id}: ${w}`); }
+  // у прочих проб стёжки нет; в мире без главной улицы или троп её нет тоже — без ошибки
+  eq([N.street('curb').trod.length, N.street('both').trod.length, TRN.nightStreet('trod', [], N.step).trod.length, TRN.nightStreet('trod', W.arteryLines.filter(l => l.id !== 'road:west'), N.step).trod.length], [0, 0, 0, 0], 'стёжка там, где её нет:');
+});
+
 console.log(`${pass}/${pass + fail} passed`);
 if (fail) process.exit(1);
