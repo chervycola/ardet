@@ -3,6 +3,11 @@
 // ═══════════════════════════════════════
 import { scaler } from './scaler.js';
 import { t } from '../core/time.js';
+import { phaseAt, skyAt } from '../world/sky.js';
+
+// светит ли источник сейчас: окно, что зажигают в сумерки (render/archlights.js), днём тёмное —
+// ни ореола, ни искр, ни тёплого пятна для пера
+export const shines = L => !(L.night && skyAt(phaseAt(t)).name === 'день') && !(L.when && !L.when());
 
 export const lighting = {
   sources: [],
@@ -32,15 +37,22 @@ export const lighting = {
     ctx.fillRect(0, 0, vw, vh);
 
     for (const L of this.sources) {
+      if (!shines(L)) continue;
       const sx = L.x - cam.x;
       const sy = L.y - cam.y;
 
       const maxR = L.r * 2.5;
       if (sx < -maxR || sx > vw + maxR || sy < -maxR || sy > vh + maxR) continue;
 
-      const flick = L.flicker ? (1 - L.flicker * 0.5 + Math.sin(t * 0.07 + L.x * 0.1) * L.flicker * 0.5) : 1;
+      // свеча дрожит неровно, лампа — плавно
+      const flick = L.candle
+        ? 0.8 + 0.12 * Math.sin(t * 0.21 + L.x * 1.3) + 0.08 * Math.sin(t * 0.53 + L.y * 1.7)
+        : L.flicker ? (1 - L.flicker * 0.5 + Math.sin(t * 0.07 + L.x * 0.1) * L.flicker * 0.5) : 1;
       const intensity = (L.intensity || 1) * flick;
       const [r, g, b] = L.color || [255, 200, 100];
+
+      // ночное зрение (soft): только широкий мягкий ореол — без яркой середины и искр
+      if (L.soft) { drawRadial(ctx, sx, sy, L.r * 1.5, r, g, b, 0.34 * intensity); drawRadial(ctx, sx, sy, L.r * 0.8, r, g, b, 0.22 * intensity); continue; }
 
       // Layer 1: distant ambient (very large, very faint)
       drawRadial(ctx, sx, sy, L.r * 2.5, r, g, b, 0.03 * intensity);
@@ -78,6 +90,7 @@ export const lightParticles = {
     if (this.particles.length < this.maxCount && t % 4 === 0) {
       // Pick a random visible light source
       const visible = lightSources.filter(L => {
+        if (!shines(L) || L.soft) return false;          // у ночного зрения пылинок нет
         const sx = L.x - cam.x, sy = L.y - cam.y;
         return sx > -L.r && sx < vw + L.r && sy > -L.r && sy < vh + L.r;
       });

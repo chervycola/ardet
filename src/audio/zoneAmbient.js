@@ -1,7 +1,8 @@
+import { townDist, TOWN, TS } from '../world/disc.js';
 // ═══════════════════════════════════════
 // ZONE AMBIENT — procedural soundscapes per zone
 // ═══════════════════════════════════════
-import { getCtx } from './audio.js';
+import { getCtx, getOut } from './audio.js';
 
 let currentZone = 'settlement';
 let nodes = null;
@@ -13,6 +14,8 @@ const ZONE_CONFIGS = {
   highway:    { freq: 48, type: 'triangle', filterFreq: 120, gain: 0.009 },
   quarter:    { freq: 38, type: 'sine', filterFreq: 80, gain: 0.007 },
   street:     { freq: 60, type: 'triangle', filterFreq: 90, gain: 0.007 },
+  under:      { freq: 31, type: 'sine', filterFreq: 70, gain: 0.011 },   // изнанка: гул породы
+  house:      { freq: 36, type: 'sine', filterFreq: 60, gain: 0.004 },   // пустой дом: тишина гудит еле-еле
 };
 
 function createZoneSound(cfg) {
@@ -40,7 +43,7 @@ function createZoneSound(cfg) {
   osc.connect(filter);
   osc2.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(getOut());
 
   osc.start();
   osc2.start();
@@ -67,13 +70,15 @@ export function updateZone(zone) {
   stopNodes();
   const cfg = ZONE_CONFIGS[zone] || ZONE_CONFIGS.settlement;
   nodes = createZoneSound(cfg);
+  // треки: зона открывает свой трек и встаёт в эфир (без обрыва текущего)
+  if (window.ArdetAudio) window.ArdetAudio.setLocation(zone);
 }
 
 export function getZone(x, y) {
-  if (x > 3100) return 'street';
-  if (y < 500) return 'forest';
-  if (y > 1300) return 'toxic';
-  if (x < 400) return 'quarter';
-  if (x > 1800) return 'highway';
+  if (townDist(x, y) > 0) return 'street';
+  if (y < TOWN.y0 + 340 * TS) return 'forest';
+  if (y > TOWN.y0 + 1140 * TS) return 'toxic';
+  if (x < TOWN.x0 + 400 * TS) return 'quarter';
+  if (x > TOWN.x0 + 1800 * TS) return 'highway';
   return 'settlement';
 }

@@ -5,14 +5,29 @@
 const KEY = 'ardet_v2_sessions';
 
 export function getSessionAge() {
-  return parseInt(localStorage.getItem(KEY) || '0', 10);
+  try { return parseInt(localStorage.getItem(KEY) || '0', 10); }
+  catch (e) { return 0; } // хранилище может быть закрыто (Brave и т.п.)
 }
 
 export function incrementSession() {
   const age = getSessionAge() + 1;
-  localStorage.setItem(KEY, String(age));
+  try { localStorage.setItem(KEY, String(age)); } catch (e) {}
   return age;
 }
+
+// Прочерк в строке #88 журнала (терминал: journal 88) — ставится один раз, без условий.
+const KEY88 = 'ardet_v2_dash88';
+export function hasDash88() { try { return localStorage.getItem(KEY88) === '1'; } catch (e) { return false; } }
+export function markDash88() { try { localStorage.setItem(KEY88, '1'); } catch (e) {} }
+
+// Возвращение: упал за краем и проснулся дома. С этой минуты Шут встречает иначе.
+const KEYRET = 'ardet_v2_returned';
+export function hasReturned() { try { return localStorage.getItem(KEYRET) === '1'; } catch (e) { return false; } }
+export function markReturned() { try { localStorage.setItem(KEYRET, '1'); } catch (e) {} }
+
+// Приношения в костёр: счёт на всё время, по одному за бросок (useAction campfire_throw).
+const KEYFIRE = 'ardet_v2_offerings';
+export function addOffering() { try { const n = (parseInt(localStorage.getItem(KEYFIRE), 10) || 0) + 1; localStorage.setItem(KEYFIRE, String(n)); return n; } catch (e) { return 1; } }
 
 // Config that depends on session count
 export function getShiftConfig() {

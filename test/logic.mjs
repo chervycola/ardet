@@ -115,7 +115,8 @@ const imp = p => import(new URL(p, base));
   });
 
   test('terminal: commands map matches help text claims', () => {
-    const required = ['help','dir','ls','read','cat','whois','prompt','status','ach','map','ping','mycelium','fortune','history','clear','exit','echo','ardet'];
+    // 'ach' снята вместе с ачивками: глубина не геймифицируется
+    const required = ['help','dir','ls','read','cat','whois','status','map','ping','mycelium','fortune','history','clear','exit','echo','ardet'];
     for (const r of required) assert(typeof commands[r] === 'function', `missing: ${r}`);
   });
 }
@@ -195,7 +196,6 @@ const imp = p => import(new URL(p, base));
       visited: ['campfire', 'library', 'crater'],
       observersSeen: ['jester'],
       collectedLore: ['l1', 'l42', 'l88'],
-      achievements: ['collector', 'listener'],
       graffiti: [{ x: 100, y: 200, text: 'ардет' }],
       catSightings: 3,
       catUnlocked: true,
@@ -227,7 +227,13 @@ const imp = p => import(new URL(p, base));
 // PHYSICS — movement + settlement lock
 // ═══════════════════════════════════════
 {
-  const { tryMove, isInSettlement } = await imp('world/physics.js');
+  const PHY = await imp('world/physics.js');
+  const { tryMove, isInSettlement } = PHY;
+  const DSC0 = await imp('world/disc.js');
+  // координаты записаны в мире прежнего поля (2300): городок — контент 0..3000 × 160..1800,
+  // ныне он в центре диска и ×1,25 от угла (world/disc.js: townX, townY)
+  const { townX, townY } = await imp('world/disc.js');
+  const old = (x, y) => ({ x: townX(x - 2300), y: townY(y - 2140) });
   const { locations } = await imp('world/locations.js');
 
   test('physics: stranded outside settlement → tryMove can walk back in', () => {
@@ -238,7 +244,7 @@ const imp = p => import(new URL(p, base));
     // could never bring the player back: 2664 - 2.4 = 2661.6, still
     // outside. The recovery slide must allow moves that REDUCE distance
     // to the settlement even if the new position is still outside.
-    const player = { x: 2664, y: 1443 };
+    const player = old(4964, 3583);
     assert(!isInSettlement(player.x, player.y), 'precondition: outside');
 
     let frames = 0;
@@ -255,17 +261,32 @@ const imp = p => import(new URL(p, base));
   test('physics: stranded recovery only allows progress, not further drift', () => {
     // Same scenario, but trying to push further out (east, away from
     // settlement). Must be rejected.
-    const player = { x: 2664, y: 1443 };
+    const player = old(4964, 3583);
     const moved = tryMove(player, +2.4, 0, locations, { canLeaveSettlement: false });
     assert(!moved, 'must not allow movement further away from settlement');
-    eq(player.x, 2664, 'x unchanged');
+    eq(player.x, old(4964, 3583).x, 'x unchanged');
+  });
+
+  test('physics: застрявший снаружи не уходит вдоль края диагональю — только к городку по каждой оси', () => {
+    const { SETTLEMENT } = PHY;
+    const { TOWN } = DSC0;
+    // полоса между изгородью и краем городка: с запада и с юга, диагональ наружу
+    for (const [x, y, dx, dy] of [[SETTLEMENT.x1 - 2, (SETTLEMENT.y1 + SETTLEMENT.y2) / 2, -1, -1.15], [(SETTLEMENT.x1 + SETTLEMENT.x2) / 2, SETTLEMENT.y2 + 3, -1.15, 1]]) {
+      const p = { x, y };
+      for (let i = 0; i < 600; i++) tryMove(p, dx * 2.4, dy * 2.4, [], { canLeaveSettlement: false });
+      assert(p.x >= TOWN.x0 - 1 && p.y <= TOWN.y1 + 1 && p.x >= SETTLEMENT.x1 - 3 && p.y <= SETTLEMENT.y2 + 4, `ушёл: (${p.x.toFixed(0)}, ${p.y.toFixed(0)})`);
+    }
+    // а к городку — дойти можно
+    const back = { x: SETTLEMENT.x1 - 30, y: SETTLEMENT.y2 + 30 };
+    for (let i = 0; i < 100 && !isInSettlement(back.x, back.y); i++) tryMove(back, 2, -2, [], { canLeaveSettlement: false });
+    assert(isInSettlement(back.x, back.y), 'к городку не дойти');
   });
 
   test('physics: inside settlement, trying to cross boundary is still blocked', () => {
     // The other half of the contract: a player inside the zone can't
     // walk OUT while it's locked. (Movement along the boundary should
     // still work via the original per-axis slide.)
-    const player = { x: 2649, y: 900 };  // 1 px inside east edge
+    const player = old(4949, 3040);  // 1 px inside east edge
     assert(isInSettlement(player.x, player.y));
     const moved = tryMove(player, +5, 0, locations, { canLeaveSettlement: false });
     // Either no move (5px east crosses the line) or sliding works on y.
@@ -302,6 +323,69 @@ const imp = p => import(new URL(p, base));
     player.x = 625; player.y = 870;
     for (let i = 0; i < 30; i++) inscriptions.updateProximity(player, locations);
     // Smoke: completing 60 calls without exception is the bar
+  });
+
+  test('inscriptions: надпись проступает одним ответом на 2,5 с и дальше не прибавляет строк', () => {
+    const g = locations.find(l => l.id === 'graffiti');
+    const player = { x: g.x + g.w / 2 - 2, y: g.y + g.h / 2, moving: false };
+    const all = inscriptions.hiddenInscriptions.graffiti.length;
+    for (let i = 0; i < 100; i++) inscriptions.updateProximity(player, locations);
+    const early = inscriptions.wallLines('graffiti').length;
+    for (let i = 0; i < 100; i++) inscriptions.updateProximity(player, locations);
+    const shown = inscriptions.wallLines('graffiti').length;
+    for (let i = 0; i < 3000; i++) inscriptions.updateProximity(player, locations);
+    const late = inscriptions.wallLines('graffiti').length;
+    if (!(shown === all && late === all)) throw new Error(`строк к 3,3 с ${shown}, к 53 с ${late} из ${all}`);
+    if (early !== 0 && early !== all) throw new Error(`проступает по строке: ${early} из ${all}`);
+  });
+
+  test('idle: словарь ленты — только у ленты', () => {
+    // в тихом месте строка берётся из пула без слов ленты; пул не пуст и уже полного
+    if (!idle._quietHasNoLenta()) throw new Error('в тихом пуле есть слова ленты');
+    for (let i = 0; i < 901; i++) idle.update(false, false);   // тихое место: не падает
+    idle.update(true);
+  });
+
+  test('idle: строка о месте — только виденному; строка покоя — после полуминуты (вполовину реже)', () => {
+    if (idle.LINE_AT !== 1800 || idle.SOUND_AT !== 3600) throw new Error(`сроки покоя: ${idle.LINE_AT}/${idle.SOUND_AT}`);
+    const pl = idle._placeLines();
+    if (!pl.includes('углов стало пять')) throw new Error('«углов стало пять» не привязана к подвалу');
+    idle.setSeen(() => false);
+    for (const m of pl) if (idle.lineOpen(m)) throw new Error(`«${m}» выходит до места`);
+    if (!idle.lineOpen('amor fati')) throw new Error('строка без места закрыта');
+    idle.setSeen(id => id === 'basement');
+    if (!idle.lineOpen('углов стало пять') || idle.lineOpen('47 столов')) throw new Error('подвал открыл не то');
+    // ничего не видел — за много покоев ни одной строки о месте
+    idle.setSeen(() => false);
+    for (let k = 0; k < 200; k++) {
+      idle._resetUnderfoot();
+      for (let i = 0; i < idle.LINE_AT; i++) idle.update(false, true);
+      const said = idle._currentLine();
+      if (pl.includes(said)) throw new Error(`«${said}» до места`);
+    }
+    idle.setSeen(null);
+  });
+
+  const { input } = await imp('core/input.js');
+  test('клавиши: WASD в русской раскладке (ц ы ф в) — тоже ход; отпустил — стоит; Cmd+буква — не шаг', () => {
+    input.keys = {};
+    const ev = (key, code, extra = {}) => ({ key, code, metaKey: false, ctrlKey: false, ...extra });
+    input.press(ev('ц', 'KeyW'), true);
+    if (!input.getMove().active || input.getMove().y >= 0) throw new Error('ц (место W) — не шаг вверх');
+    input.press(ev('ф', 'KeyA'), true);
+    if (input.getMove().x >= 0) throw new Error('ф (место A) — не шаг влево');
+    input.press(ev('ц', 'KeyW'), false); input.press(ev('ф', 'KeyA'), false);
+    if (input.getMove().active) throw new Error('отпустил — а идёт');
+    input.press(ev('ы', 'KeyS'), true); input.press(ev('S', 'KeyS'), false);   // раскладку сменили, держа клавишу
+    if (input.getMove().active) throw new Error('сменил раскладку, держа клавишу, — залипло');
+    input.press(ev('w', 'KeyW'), true);
+    if (input.getMove().y >= 0) throw new Error('латинская W — не шаг');
+    input.press(ev('w', 'KeyW'), false);
+    input.press(ev('в', 'KeyD', { metaKey: true }), true);
+    if (input.getMove().active) throw new Error('Cmd+буква — шаг');
+    input.press(ev('с', 'KeyC'), true);
+    if (!input.isDown('eyes')) throw new Error('С — не веки');
+    input.keys = {};
   });
 
   test('idle.update: does not crash on flip-flop input', () => {
@@ -347,6 +431,192 @@ const imp = p => import(new URL(p, base));
     const seen = new Set(); for (const id of ids) {
       assert(!seen.has(id), `id ${id} appears twice`);
       seen.add(id);
+    }
+  });
+}
+
+// ═══ СТРАНИЦЫ ОСМОТРА (ui/pages.js) ═══
+{
+  const { paginate, pageMeasure, NL_COST } = await imp('ui/pages.js');
+  test('осмотр: страницы — без потерь, в меру окна, по абзацу или по пробелу, слово не рвётся', () => {
+    const para = 'Слово за словом ложится строка, и ни одна не рвётся посередине. '.repeat(9).trim();
+    const text = [para, para, 'Агора 300 м →    место казни 350 м →', para].join('\n\n');
+    const pages = paginate(text, 600);
+    eq(pages.join(''), text, 'текст собран из страниц без потерь');
+    assert(pages.length >= 3, `страниц ${pages.length}`);
+    const cost = s => s.length + (s.match(/\n/g) || []).length * NL_COST;
+    for (const p of pages) {
+      assert(cost(p) <= 600, `страница сверх меры: ${cost(p)}`);
+      assert(/(\n\n| )$/.test(p) || p === pages[pages.length - 1], `страница кончается посреди слова: «…${p.slice(-12)}»`);
+    }
+    assert(pages.some(p => p.includes('Агора 300 м →    место казни')), 'пробелы указателя целы');
+    eq(paginate('коротко', 600).length, 1);
+    const big = pageMeasure(1920, 1000), lap = pageMeasure(1366, 650), phone = pageMeasure(390, 844, true);
+    assert(big.budget > lap.budget, 'выше окно — больше знаков');
+    assert(lap.budget >= 600 && pageMeasure(3840, 2160).budget <= 1500, 'мера в пределах');
+    assert(phone.nl < big.nl, 'на телефоне строка короче — перенос дешевле');
+    assert(phone.budget >= 600, `телефон держит не меньше прежнего: ${phone.budget}`);
+  });
+}
+
+// ── опись найденного (ui/inventory.js) ──
+{
+  const INV = await imp('ui/inventory.js');
+  test('опись найденного: записки по номерам, пустые графы не скрываются, заголовок не висит в конце листа', () => {
+    const d = { notes: [{ n: 1, text: 'Конверт без адреса. Внутри — письмо «Отцу», дописанное двадцать раз, по строке в год.' }, { n: 2, text: 'Коротко.' }], total: 132, ways: [], rooms: ['Крипта, девятый ярус'], rites: ['Журнал учений — расписался.'] };
+    const L = INV.inventoryLines(d);
+    eq(L[0].h, 'Записки');
+    eq(L[1].n, '№ 001'); assert(L[1].text.endsWith('…') && L[1].text.length <= 66, 'первые слова записки');
+    eq(L[2].text, 'Коротко.');
+    assert(L[3].empty && L[3].n === '№ 003–132' && /графы не заполнены/.test(L[3].text), 'пустые графы — строкой с номерами');
+    assert(L.some(l => l.h === 'Ходы изнанки') && L.some(l => l.empty && l.text === 'графа не заполнена'), 'пустая графа ходов — не скрыта');
+    assert(L.some(l => l.text === 'Крипта, девятый ярус') && L.some(l => l.text === 'Журнал учений — расписался.'), 'где был и обряды');
+    for (const per of [4, 5, 6, 7]) {
+      const P = INV.inventoryPages(L, per);
+      eq(P.flat().length, L.length, 'ничего не потеряно');
+      for (const p of P) { assert(p.length <= per, 'лист не длиннее меры'); assert(!p[p.length - 1].h, 'заголовок графы — последней строкой листа'); }
+    }
+    const all = { notes: Array.from({ length: 132 }, (_, i) => ({ n: i + 1, text: 'x' })), total: 132, ways: [], rooms: [], rites: [] };
+    assert(!INV.inventoryLines(all).some(l => /не заполнен/.test(l.text) && l.n), 'всё найдено — пустых граф записок нет');
+    const cl = L.findIndex(l => l.h === 'Одежда');
+    assert(cl > 0 && L[cl + 1].text === 'Пыльник — на плечах.', 'графа одежды: без данных — пыльник на плечах');
+    const L2 = INV.inventoryLines({ ...d, clothes: ['Пыльник — при себе.', 'Пелерина — на плечах.'] });
+    assert(L2.some(l => l.text === 'Пелерина — на плечах.'), 'графа одежды — из данных');
+  });
+  test('опись: строки от руки — внизу, десять колец, зачёркнутое читается, пустые подряд — одной строкой', () => {
+    const hand = Array.from({ length: 10 }, (_, ring) => ({ ring, cur: null, struck: [] }));
+    hand[4] = { ring: 4, cur: 'дорический храм', struck: ['фасад театра', 'колодец'] };
+    const L = INV.inventoryLines({ notes: [], total: 3, ways: [], rooms: [], rites: [], hand });
+    const i = L.findIndex(l => l.h === 'От руки');
+    assert(i > 0 && L.slice(i + 1).every(l => !l.h), 'не внизу');
+    eq(L.slice(i + 1).map(l => l.n).join(' | '), 'городок | кольца 1–3 | кольцо 4 | кольца 5–9');
+    eq(L[i + 3].hand.struck.length, 2, 'зачёркнутое');
+    assert(!INV.inventoryLines({ notes: [], total: 3, ways: [], rooms: [], rites: [] }).some(l => l.h === 'От руки'), 'без данных — графа');
+    for (const per of [4, 5, 6]) for (const p of INV.inventoryPages(L, per)) assert(!p[p.length - 1].h, 'заголовок — последней строкой листа');
+  });
+}
+
+// ── гардероб в мире (world/garments.js) ──
+{
+  const GA = await imp('world/garments.js');
+  const LOC = await imp('world/locations.js');
+  test('гардероб: крои висят по местам; второе действие — надеть, там же — снова в пыльник; ничего не теряется', () => {
+    GA._resetWardrobe();
+    const places = LOC.garmentPlaces;
+    for (const g of Object.keys(GA.GARMENTS)) {
+      const loc = places[g];
+      assert(loc && loc.garment === g, `«${g}» нигде не висит`);
+      assert(LOC.locations.filter(l => l.garment === g).length === 1, `«${g}» висит в двух местах`);
+      const a = loc.altNow();
+      eq(a.key, 'wear_' + g, 'второе действие — надеть');
+      assert(/НАДЕТЬ|ОБМОТАТЬ|НАКИНУТЬ/.test(a.label), 'подпись действия');
+    }
+    const loc = places.cape;
+    GA.noteGarment(loc);
+    assert(GA.wardrobe.found.has('cape'), 'дошёл — найдено');
+    assert(typeof GA.wear('cape') === 'string' && GA.wardrobe.worn === 'cape', 'надел пелерину');
+    eq(loc.altNow().key, 'wear_duster', 'надетое снимается там же');
+    eq(GA.wear('cape'), null, 'надетое второй раз не надевается');
+    assert(GA.wardrobeLines().includes('Пелерина — на плечах.') && GA.wardrobeLines()[0] === 'Пыльник — при себе.', 'опись: что на плечах');
+    assert(typeof GA.wear('duster') === 'string' && GA.wardrobe.worn === 'duster', 'снова в пыльнике');
+    const W = GA.wardrobeLines();
+    assert(W.some(l => typeof l === 'string' && /Пелерина — висит: /.test(l)), 'снятое висит, где висело');
+    // ненайденное не называется и не считается — пустая графа (канон: опись котомки)
+    const last = W[W.length - 1];
+    assert(last.empty && last.text === 'графы не заполнены' && !/\d/.test(last.text), 'пустые графы — без имён и без счёта');
+    assert(!W.some(l => typeof l === 'string' && /Ряса|Обмотка|Накидка/.test(l)), 'ненайденное названо');
+    for (const g of Object.keys(GA.GARMENTS)) assert(!/перо|перь/i.test(GA.GARMENTS[g].on), 'перья — слово автора: не мешок из перьев');
+    assert(/фонарь, газета, блюдце/.test(GA.GARMENTS.pilgrim.on), 'котомка — по описи, не пуста');
+    eq(GA.wear('constructor'), null, 'ключ прототипа не надевается');
+    eq(GA.wear('plumage'), null, 'чего нет в гардеробе — не надеть');
+    GA._resetWardrobe();
+  });
+  test('гардероб: сохранение туда и обратно; мусор и чужие ключи — мимо; ненайденное не надето', () => {
+    GA._resetWardrobe();
+    GA.noteGarment(LOC.garmentPlaces.nomad); GA.wear('nomad');
+    const d = JSON.parse(JSON.stringify(GA.saveWardrobe()));
+    GA._resetWardrobe(); GA.loadWardrobe(d);
+    eq(GA.wardrobe.worn, 'nomad', 'надетое пережило перезагрузку');
+    assert(GA.wardrobe.found.has('nomad'), 'найденное — тоже');
+    for (const bad of [null, 7, 'x', {}, { w: '__proto__', f: ['constructor', 'toString', 42] }, { w: 'tiers', f: [] }, { w: 'plumage' }]) {
+      GA._resetWardrobe(); GA.loadWardrobe(bad);
+      eq(GA.wardrobe.worn, 'duster', 'мусор — снова пыльник: ' + JSON.stringify(bad));
+      eq(GA.wardrobe.found.size, 0, 'мусор — ничего не найдено');
+    }
+    GA._resetWardrobe();
+  });
+}
+
+// ── тихое подаёт голос (world/quietSound.js) ──
+{
+  const QS = await imp('world/quietSound.js');
+  test('тихое подаёт голос: ближняя неосмотренная вещь в тени, со своей стороны; осмотренная молчит; не чаще меры', () => {
+    const sign = { id: 's', quiet: true, x: 90, y: 0, w: 20, h: 20 };          // подножие (100, 20)
+    const hut = { id: 'h', quiet: true, archDraw: () => {}, archX: -60, archGy: 20, x: -80, y: -20, w: 40, h: 40 };
+    const loud = { id: 'l', x: 0, y: 0, w: 10, h: 10 };
+    const none = () => false, last = new Map();
+    let q = QS.quietVoice([sign, hut, loud], 0, 20, 1000, none, last);
+    eq(q.l.id, 'h', 'ближняя'); eq(q.kind, 'creak', 'постройка скрипит'); assert(q.pan < 0, 'слева — слева');
+    q = QS.quietVoice([sign, loud], 0, 20, 1000, none, last);
+    eq(q.kind, 'rustle', 'табличка шуршит'); assert(q.pan > 0 && q.v > 0 && q.v <= 1, 'справа, громкость в мере');
+    eq(QS.quietVoice([sign], 0, 20, 1000, id => id === 's', last), null, 'осмотренная молчит');
+    eq(QS.quietVoice([loud], 0, 20, 1000, none, last), null, 'громкая — не тихая');
+    eq(QS.quietVoice([sign], 400, 20, 1000, none, last), null, 'далеко — не слышно');
+    last.set('s', 900);
+    eq(QS.quietVoice([sign], 0, 20, 1000, none, last), null, 'своя мера: недавно звучала');
+    eq(QS.quietVoice([sign], 0, 20, 900 + QS.OWN, none, last, 900 + QS.OWN - 10), null, 'общая мера: только что звучала другая');
+    assert(QS.quietVoice([sign], 0, 20, 900 + QS.OWN, none, last, 0), 'прошло — снова отзывается');
+  });
+}
+
+// ── повторный осмотр (world/relook.js): точнее, вариант по обстановке ──
+{
+  const RL = await imp('world/relook.js');
+  const { RELOOKS } = await imp('content/relooks.js');
+  test('повторный осмотр: первый — свой текст; второй — точнее, по обстановке; виденное не повторяется, пока есть новое', () => {
+    RL._resetRelook();
+    const night = new Set(['night']), day = new Set(['day']);
+    RL.noteLook('campfire');
+    eq(RL.relookText('campfire', night), null, 'первый осмотр — свой текст');
+    RL.noteLook('campfire');
+    assert(/полумесяц не уходит/.test(RL.relookText('campfire', night)), 'ночью — ночной вариант');
+    RL.noteLook('campfire');
+    assert(/девятнадцать/.test(RL.relookText('campfire', night)), 'третий ночью — ещё не виденный');
+    RL.noteLook('campfire');
+    assert(/мерку помнит рука/.test(RL.relookText('campfire', day)), 'днём — то, что ещё не видел');
+    RL.noteUse('campfire'); RL.noteLook('campfire');
+    assert(/без описи/.test(RL.relookText('campfire', day)), 'сделал что-то с вещью — об этом');
+    eq(RL.relookText('nothing_here', night), null, 'нет вариантов — свой текст');
+    const saved = JSON.parse(JSON.stringify(RL.saveRelook()));
+    RL._resetRelook(); RL.loadRelook(saved);
+    eq(RL.lookCount('campfire'), 5, 'счёт помнит сохранение');
+    assert(RL.wasUsed('campfire'), 'тронутое помнит сохранение');
+    RL._resetRelook();
+  });
+  test('повторный осмотр: все подробности виданы — первый текст вещи, круг заново', () => {
+    RL._resetRelook();
+    const id = Object.keys(RELOOKS).find(k => RELOOKS[k].length >= 2);
+    const all = new Set(['day', 'dusk', 'night', 'dawn', 'rain', 'sand', 'wind']);   // любая обстановка: подходят все варианты
+    const n = RELOOKS[id].length;
+    RL.noteUse(id); RL.noteLook(id); RL.noteLook(id); RL.noteLook(id);              // третий взгляд: годны и n3, и used
+    const seen = [];
+    for (let i = 0; i < n; i++) { seen.push(RL.relookText(id, all)); RL.noteLook(id); }
+    assert(seen.every(Boolean) && new Set(seen).size === n, 'подробности идут по одной, без повторов');
+    eq(RL.relookText(id, all), null, 'всё видано — снова первый текст');
+    eq((RL.saveRelook().seen[id] || []).length, 0, 'круг начат заново');
+    RL.noteLook(id); eq(RL.relookText(id, all), seen[0], 'дальше — снова первая подробность');
+    RL._resetRelook();
+  });
+  test('повторный осмотр: у каждой вещи есть вариант без условий (или только варианты по событию); метки — из известных; тексты не пустые', () => {
+    const TAGS = new Set(['day', 'dusk', 'night', 'dawn', 'rain', 'sand', 'wind', 'used', 'n3', 'stage']);
+    const EVENT = new Set(['stage']);                     // событие, а не обстановка: вне его — свой текст вещи
+    for (const [id, list] of Object.entries(RELOOKS)) {
+      const onlyEvent = list.every(v => (v.if || []).some(tg => EVENT.has(tg)));
+      assert(onlyEvent || list.some(v => !v.if || !v.if.length), `${id}: нет варианта на любую обстановку`);
+      for (const v of list) {
+        assert(typeof v.text === 'string' && v.text.length > 20, `${id}: пустой текст`);
+        for (const tg of v.if || []) assert(TAGS.has(tg), `${id}: неизвестная метка ${tg}`);
+      }
     }
   });
 }

@@ -3,6 +3,8 @@
 // ═══════════════════════════════════════
 import { scaler } from './scaler.js';
 import { t } from '../core/time.js';
+import { ink } from './ink.js';
+import { plate } from './plate.js';
 
 export const postfx = {
   // Color grading: crimson shadows, gold highlights, indigo mids
@@ -11,7 +13,7 @@ export const postfx = {
 
     // Layer 1: warm crimson in shadows
     ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = 0.06;
+    ctx.globalAlpha = 0.06 * ink.tint();     // гаснет вместе со второй краской
     ctx.fillStyle = '#6b1a1a';
     ctx.fillRect(0, 0, vw, vh);
     ctx.globalAlpha = 1;
@@ -35,18 +37,18 @@ export const postfx = {
   // Vignette — dark edges with subtle color
   vignette(ctx) {
     const vw = scaler.vw, vh = scaler.vh;
-    // Dark vignette
+    // Dark vignette — softened for readability (was 0.15/0.45)
     const grd = ctx.createRadialGradient(vw / 2, vh / 2, vw * 0.25, vw / 2, vh / 2, vw * 0.85);
     grd.addColorStop(0, 'rgba(0,0,0,0)');
-    grd.addColorStop(0.7, 'rgba(0,0,0,0.15)');
-    grd.addColorStop(1, 'rgba(0,0,0,0.45)');
+    grd.addColorStop(0.7, 'rgba(0,0,0,0.10)');
+    grd.addColorStop(1, 'rgba(0,0,0,0.32)');
     ctx.fillStyle = grd;
     ctx.fillRect(0, 0, vw, vh);
 
     // Slight crimson edge (inner ring)
     const grd2 = ctx.createRadialGradient(vw / 2, vh / 2, vw * 0.5, vw / 2, vh / 2, vw * 0.9);
     grd2.addColorStop(0, 'rgba(0,0,0,0)');
-    grd2.addColorStop(1, 'rgba(107,15,26,0.08)');
+    grd2.addColorStop(1, `rgba(107,15,26,${0.08 * ink.tint()})`);
     ctx.fillStyle = grd2;
     ctx.fillRect(0, 0, vw, vh);
   },
@@ -54,7 +56,9 @@ export const postfx = {
   // CRT scanlines — subtle retro feel
   scanlines(ctx) {
     const vw = scaler.vw, vh = scaler.vh;
-    ctx.globalAlpha = 0.03;
+    const a = plate.scan();                  // развёртка — только у экранных эпох
+    if (a <= 0.001) return;
+    ctx.globalAlpha = a;
     ctx.fillStyle = '#000';
     for (let y = 0; y < vh; y += 3) {
       ctx.fillRect(0, y, vw, 1);
@@ -80,8 +84,10 @@ export const postfx = {
   chromaticAberration(ctx) {
     // Only when moving or brainrot
     const vw = scaler.vw, vh = scaler.vh;
-    const shift = 0.5 + Math.sin(t * 0.005) * 0.3;
-    ctx.globalAlpha = 0.03;
+    const st = plate.storm();                // расхождение красок — только в шторм
+    if (st <= 0.05) return;
+    const shift = 0.5 + Math.sin(t * 0.005) * 0.3 + st;
+    ctx.globalAlpha = 0.03 * st;
     ctx.globalCompositeOperation = 'screen';
     ctx.fillStyle = '#ff0000';
     ctx.fillRect(-shift, 0, vw, vh);
@@ -96,7 +102,7 @@ export const postfx = {
     this.colorGrade(ctx);
     this.vignette(ctx);
     this.scanlines(ctx);
-    this.grain(ctx);
+    // зерно кладёт пластина (render/plate.js) — по эпохе
     this.chromaticAberration(ctx);
   },
 };

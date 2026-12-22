@@ -1,124 +1,67 @@
 // ═══════════════════════════════════════
-// PLAYER sprite — the wanderer: floating cloaked figure with chest-fire
-// No visible arms or legs — just a robed silhouette glowing from within.
+// СТРАННИК — по ART_BIBLE §05. «Лица нет — капюшон и тьма; рваная ткань слоями; огонёк у
+// сердца... следы на пыли — единственная биография.» Здесь — поза кадра; рисунок — крой
+// из гардероба (sprites/wardrobe.js): по умолчанию пыльник (слово автора 28.10), другие
+// крои висят в местах мира и надеваются там (world/garments.js).
+// Огонёк — в центре груди, на оси фигуры (слово автора 29.10): свеча, без растра; свет
+// вокруг даёт слой света (lighting.sources[0]). Свет слева, кромка пеплом справа.
+// Слово автора (23.10): в тьме капюшона — два глаза-уголька, тлеют и изредка моргают.
+// Две плоскости — к нам и от нас (слово автора 29.10): идёт вверх — спиной (огонька не
+// видно, только отсвет по краям), вниз — лицом; вбок — в той плоскости, в какой был
+// (player.face: S · N, main.js heroStep). Ни профиля, ни трёх четвертей.
+// Ноги — только у пелерины (слово автора 29.10); у прочих кроёв ткань до земли.
+// Походка (world/gait.js, ROADMAP Г8): шаг по пройденному пути; вес несёт верх — на
+// опоре плечи и капюшон садятся на точку; шагнувшая сторона подола отходит. Остановился —
+// дошагал, осел, пола по инерции ушла и опала. Стоя дышит раз в шесть секунд (как угли):
+// сперва плечи, потом капюшон и огонёк. Оборот — сразу из лица в спину, после доворота.
+// Оступился — позой: камень — клюёт верхом; яма — проседает, голова вниз; окаменелость —
+// дёрнуло, у пелерины нога уехала назад; зажмурился. Ладонь козырьком — рукавом: плечо в
+// сторону, предплечье стоймя, кисть над тьмой. Сесть — сперва колени, потом сидит: ткань
+// на земле. У теней чужих и масок тени походки нет — рисунок по флагу хода и часам.
+// Рамка рисунка: x−6..x+20, y−10..y+24 (маска тени героя, main.js).
 // ═══════════════════════════════════════
-import { rect, px } from '../render/draw.js';
-import { X } from '../render/context.js';
 import { t } from '../core/time.js';
+import { wind } from '../world/wind.js';
+import { CUT, isCut, drawCut, backOf } from './wardrobe.js';
 
-const P = {
-  void: '#050408',
-  shadow: '#0a0a0a',
-  cloakDark: '#12101a',
-  cloakMid: '#1e1a28',
-  cloakEdge: '#2a2032',
-  // Chest fire palette (from core to halo)
-  fireCore: '#fff4c8',
-  fireHot:  '#ffb040',
-  fireMid:  '#e06018',
-  fireDim:  '#7a1410',
-  ember:    '#ff8030',
-};
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
-export function drawPlayer(player) {
-  const ctx = X;
-  const x = Math.floor(player.x);
-  const y = Math.floor(player.y);
-  const dir = player.dir || 1;
-  const moving = player.moving;
-  // Float bob — gentler than walking, since there are no legs to animate
-  const bob = Math.sin(t * 0.04) * 1.2 + (moving ? Math.abs(Math.sin(t * 0.18)) * 0.6 : 0);
-  const breath = Math.sin(t * 0.015) * 0.5;
-  const sway = Math.sin(t * 0.02) * 0.6;
-  const firePulse = 0.7 + 0.3 * Math.sin(t * 0.18);
-  const fireFlicker = 0.85 + 0.15 * Math.sin(t * 0.45 + Math.sin(t * 0.1) * 2);
-
-  // ═══ SHADOW (oval below the floating figure) ═══
-  ctx.globalAlpha = 0.4;
-  ctx.fillStyle = '#000';
-  ctx.beginPath();
-  ctx.ellipse(x + 7, y + 23, 7, 2.2, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-
-  // Chest fire warms the ground
-  ctx.globalAlpha = 0.18 * firePulse;
-  const fireGlow = ctx.createRadialGradient(x + 6, y + 11, 1, x + 6, y + 11, 22);
-  fireGlow.addColorStop(0, P.fireHot);
-  fireGlow.addColorStop(0.5, 'rgba(224,96,24,0.4)');
-  fireGlow.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = fireGlow;
-  ctx.fillRect(x - 16, y - 6, 44, 34);
-  ctx.globalAlpha = 1;
-
-  // ═══ CLOAK BODY — narrow at top, flared, tapers to a hem above the ground ═══
-  const cbx = x + sway;
-  // Upper torso
-  rect(ctx, cbx + 1, y + 5 - bob + breath, 11, 6, P.cloakMid);
-  rect(ctx, cbx + 2, y + 6 - bob + breath, 9, 5, P.cloakDark);
-  // Mid cloak
-  rect(ctx, cbx + 0, y + 11 - bob, 13, 7, P.cloakMid);
-  rect(ctx, cbx + 1, y + 12 - bob, 11, 6, P.cloakDark);
-  // Lower hem — uneven, flares, drifts in the wind
-  const hemPh = Math.sin(t * 0.06) * 0.5;
-  rect(ctx, cbx - 1, y + 18 - bob, 15, 4, P.cloakMid);
-  rect(ctx, cbx + 0, y + 19 - bob, 13, 3, P.cloakDark);
-  // Hem ripple (edge highlights suggesting folds)
-  px(ctx, cbx - 1, y + 21 - bob + hemPh, P.cloakEdge);
-  px(ctx, cbx + 4, y + 22 - bob, P.cloakEdge);
-  px(ctx, cbx + 8, y + 22 - bob - hemPh, P.cloakEdge);
-  px(ctx, cbx + 13, y + 21 - bob + hemPh, P.cloakEdge);
-  // Vertical cloak fold line
-  rect(ctx, cbx + 6, y + 7 - bob, 1, 14, P.void);
-
-  // ═══ CHEST FIRE — pulsing ember in the heart of the cloak ═══
-  const fx_ = cbx + 5;
-  const fy_ = y + 9 - bob;
-  ctx.globalAlpha = 0.55 * firePulse;
-  rect(ctx, fx_ - 1, fy_, 5, 4, P.fireDim);
-  ctx.globalAlpha = 0.75 * firePulse;
-  rect(ctx, fx_, fy_, 3, 3, P.fireMid);
-  ctx.globalAlpha = 0.9 * fireFlicker;
-  rect(ctx, fx_ + 1, fy_, 1, 3, P.fireHot);
-  px(ctx, fx_ + 1, fy_ - 1, P.fireCore);
-  px(ctx, fx_ + 1, fy_ + 1, P.fireCore);
-  ctx.globalAlpha = 1;
-
-  // Rising ember sparks from chest — occasional
-  if (t % 8 === 0 && Math.random() > 0.4) {
-    const sp = (t / 8) % 3;
-    ctx.globalAlpha = 0.7;
-    ctx.fillStyle = P.ember;
-    ctx.fillRect(fx_ + 1 + Math.sin(t * 0.1) * 2, fy_ - 2 - sp, 1, 1);
-    ctx.globalAlpha = 1;
-  }
-
-  // ═══ HOOD — dramatic, deep shadow, obscures face ═══
-  const hx = cbx + 2;
-  const hy = y - 3 - bob;
-  rect(ctx, hx - 1, hy + 1, 11, 6, P.void);
-  rect(ctx, hx, hy, 9, 6, P.cloakDark);
-  rect(ctx, hx - 1, hy + 5, 11, 3, P.cloakMid);
-  px(ctx, hx - 1, hy + 4, P.cloakMid);
-  px(ctx, hx + 9, hy + 4, P.cloakMid);
-  rect(ctx, hx + 1, hy + 2, 7, 5, P.void);
-
-  // ═══ FACE VOID with two faint ember eyes ═══
-  const eyeY = hy + 4;
-  const eyePulse = 0.55 + 0.25 * Math.sin(t * 0.12);
-  ctx.globalAlpha = eyePulse;
-  px(ctx, hx + 3, eyeY, P.ember);
-  px(ctx, hx + 5, eyeY, P.ember);
-  ctx.globalAlpha = eyePulse * 0.7;
-  ctx.fillStyle = P.fireHot;
-  ctx.fillRect(hx + 3, eyeY, 1, 1);
-  ctx.fillRect(hx + 5, eyeY, 1, 1);
-  ctx.globalAlpha = 1;
-  if (t % 260 < 5) {
-    ctx.fillStyle = P.void;
-    ctx.fillRect(hx + 2, eyeY, 5, 1);
-  }
-  // dir is intentionally unused — the face is a void, no asymmetry
-  void dir;
+// поза кадра — общая для всех кроёв: ход, вид, вес, дыхание, ветер, оступился
+export function pose(player) {
+  const x = Math.floor(player.x), y = Math.floor(player.y);
+  const g = player.gait, red = !!(g && g.red);
+  const w = wind.at(x + 6, y + 12), vx = player.vx || 0;
+  // походка: у своего героя — из world/gait.js; у теней чужих и масок — по флагу хода и часам
+  const amp = g ? g.amp : (player.moving ? 1 : 0);
+  const phase = g ? g.phase : t * 0.042;
+  const fr = phase - Math.floor(phase), foot = Math.floor(phase) & 1 ? 1 : -1;
+  const sit = g ? g.sitV : (player.sit || 0);
+  // две плоскости: всё, что «на север», — спиной; прочее (и чужой старый клиент с E/W) — лицом
+  const want = g ? g.view : (player.visor ? 'S' : sit > 0.5 ? (player.sitBack ? 'N' : 'S') : player.face);
+  const back = backOf(want), view = back ? 'N' : 'S';
+  const visorK = g ? g.visorK : (player.visor ? 1 : 0);
+  const trip = g && g.trip, tp = trip ? trip.p : 0, kind = trip ? trip.kind : '';
+  const feet = (!g || g.feet) && sit < 0.5 && kind !== 'pit';
+  const walking = amp > 0.35 && !trip;
+  // вес на опоре (двойная опора — дольше), осел на остановке: верх на точку ниже; в вязком капюшон — на две
+  const contact = amp > 0.3 && !red && (fr < 0.3 || fr > 0.92);
+  const dip = Math.max(contact ? 1 : 0, g && g.settle > 0.5 && !red ? 1 : 0);
+  const dipH = contact && g && g.heavy && fr < 0.1 ? 1 : 0;
+  // дыхание — в покое, стоя и сидя: у своего — с остановки (gait.calm), у теней — по часам; сперва плечи, потом голова
+  const still = 1 - Math.min(1, amp * 2);
+  const bt = g ? g.calm - 40 : t;
+  const bs = !red && still > 0.5 && bt > 0 ? Math.sin(bt * Math.PI * 2 / 600) : 0;
+  const bSh = bs > 0.15 ? 1 : 0, bHd = bs > 0.45 ? 1 : 0;
+  const trail = clamp(g ? g.hem : w.x * 2.4 - vx * 0.7, -3, 3);
+  const run = g ? g.run : 0;
+  const flick = (0.15 + w.s * 0.25 + 0.3 * (player.gust || 0) + 0.6 * tp) * (player.steady ? 0.35 : 1) * Math.sin(t * (0.45 + w.s * 0.3 + 0.4 * (player.gust || 0)) + Math.sin(t * 0.1) * 2);
+  return { x, y, g, red, w, vx, amp, phase, fr, foot, sit, view, back, visorK, trip, tp, kind, feet, walking,
+    contact, dip, dipH, still, bSh, bHd, trail, run, flick };
 }
 
+// крой: свой у фигуры (сохранён, надет в месте мира), иначе — основной
+export const cutOf = player => (player && isCut(player.cut) ? player.cut : CUT);
+
+export function drawPlayer(player) {
+  drawCut(player, pose(player), cutOf(player));
+}

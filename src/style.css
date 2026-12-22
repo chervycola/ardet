@@ -12,6 +12,8 @@
   --c-toxic: #2a5a1a;
 
   --font-pixel: 'Press Start 2P', monospace;
+  /* книжный — текст осмотра: высокий, для долгого чтения; без сети — системная антиква */
+  --font-book: 'Literata', 'PT Serif', Georgia, 'Times New Roman', serif;
   --space-xs: 4px;
   --space-s: 8px;
   --space-m: 16px;
@@ -27,6 +29,11 @@ html, body {
   font-family: var(--font-pixel);
   color: var(--c-bone);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+/* мобильные браузеры: высота без учёта уезжающей адресной строки */
+@supports (height: 100dvh) {
+  html, body { height: 100dvh; }
+  canvas#game { height: 100dvh; }
 }
 
 /* ── Game canvas ── */
@@ -46,35 +53,145 @@ canvas#game {
   display: block;
 }
 
-/* ── Entry screen ── */
+/* ── Entry screen: заглавная — оттиск автора на ночи: красная луна, щит-афиша, «FALL IN» среди птиц (ui/title.js) ── */
 #entry {
   position: fixed; inset: 0; z-index: 100;
-  display: flex; align-items: center; justify-content: center;
+  background: #0D0B0A;
+  overflow: hidden;
+}
+/* картина — на холсте (ui/title.js): 16:9, во всю высоту экрана; на узком — полоса от щита
+   до луны во всю ширину, сверху и снизу ночь; на широком — края протянуты в стороны и гаснут
+   в ночь. По бокам — сбой цифрой: блоки запечены в холст, рывки и потёки — на #entry-glitch
+   (ui/titleglitch.js). #entry-art — рамка картины поверх холста: щит и кнопка */
+#entry-canvas, #entry-glitch { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .9s ease-out; }
+#entry-glitch { pointer-events: none; }
+#entry.art #entry-canvas, #entry.art #entry-glitch { opacity: 1; }
+#entry-art {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  aspect-ratio: 2000 / 1100;
+  width: min(96vw, calc(96vh * 2000 / 1100));
+  width: min(96vw, calc(96dvh * 2000 / 1100));
+  container-type: size;
+}
+#entry.art #entry-art { transform: none; aspect-ratio: auto; }
+/* щит-афиша на картине: даты выступлений (content/afisha.js), пока — COMING SOON */
+#entry-afisha {
+  position: absolute; left: 33.15%; top: 61.45%; width: 14.2%; height: 11.7%;
+  display: none; flex-direction: column; align-items: center; justify-content: center; gap: 0.6em;
+  padding: 0 4%; box-sizing: border-box; overflow: hidden; text-align: center;
+  font-family: var(--font-pixel); color: #D9CFB8; letter-spacing: 0.1em;
+  font-size: 14px; font-size: 2.3cqh; line-height: 1.5;
+  pointer-events: none; user-select: none;
+}
+#entry.art #entry-afisha { display: flex; }
+#entry-afisha.list { align-items: flex-start; text-align: left; font-size: 10px; font-size: 1.4cqh; }
+/* COMING SOON: по середине щита и чуть ниже (слово автора 17.11); 0,11em вправо — хвост letter-spacing
+   и ширина пиксельных букв уводили текст влево (сверено на девяти экранах) */
+#entry-afisha .af-soon { opacity: 0.88; transform: translate(0.11em, 0.35em); }
+/* FALL IN — кнопка, как была до бланка: рамка, пиксельный шрифт, капс; стоит среди
+   птиц. Под надписью — ночь, чтобы читалась на луне; рамка и заливка при наведении —
+   киноварью канона (прежний тёмно-малиновый вне палитры) */
+#entry-btn {
+  position: absolute; z-index: 2; left: 50.75%; top: 42%; transform: translate(-50%, -50%);
+  margin: 0; padding: 0.8em 1.8em; min-height: 44px; border-radius: 0;
+  font-family: var(--font-pixel); letter-spacing: 1px; line-height: 1;
+  font-size: clamp(11px, 2.1vh, 26px); font-size: clamp(11px, 2.2cqh, 26px);
+  color: #D9CFB8; background: rgba(13, 11, 10, 0.72);
+  border: 1px solid #C23B2B;
+  white-space: nowrap; cursor: pointer;
+  transition: background .3s, color .3s, border-color .3s;
+  -webkit-tap-highlight-color: transparent;
+}
+#entry-btn:hover, #entry-btn:focus-visible { background: #C23B2B; color: #0D0B0A; border-color: #0D0B0A; }
+#entry-btn:focus { outline: none; }
+#entry.noart #entry-btn { background: transparent; color: #8A8D8F; }   /* картины нет — как в ночи прежде */
+#entry.noart #entry-btn:hover, #entry.noart #entry-btn:focus-visible { background: #C23B2B; color: #D9CFB8; }
+html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: none; }
+@media (prefers-reduced-motion: reduce) { #entry-canvas, #entry-glitch, #entry-btn { transition: none; } }
+
+/* ── Wake: похмельная прогрузка после Fall In ── */
+#gw.wake { animation: wakeblur 24s ease-out forwards, wakesway 24s ease-in-out forwards; }   /* 24 с — main.js WAKE_FULL */
+/* муть — слабее, чем была: размывает мир теперь сам кадр, блоками, как цифра после сбоя (render/wakefx.js) */
+@keyframes wakeblur {
+  0%   { filter: blur(5px)   brightness(0.3) saturate(0.4); }
+  12%  { filter: blur(3px)   brightness(0.5) saturate(0.55); }
+  22%  { filter: blur(5px)   brightness(0.4) saturate(0.5); }
+  40%  { filter: blur(2px)   brightness(0.65) saturate(0.7); }
+  56%  { filter: blur(4px)   brightness(0.55) saturate(0.65); }
+  76%  { filter: blur(1px)   brightness(0.85) saturate(0.9); }
+  100% { filter: none; }
+}
+/* шатание: голову ведёт маятником — сперва широко, к концу затихает (дрожь — в кадре, render/wakefx.js) */
+@keyframes wakesway {
+  0%   { transform: scale(1.11) rotate(-3deg)   translate(-1.4%, 0.7%); }
+  9%   { transform: scale(1.10) rotate(2.6deg)  translate(1.1%, -0.5%); }
+  20%  { transform: scale(1.09) rotate(-2.3deg) translate(-0.9%, 0.6%); }
+  32%  { transform: scale(1.08) rotate(1.7deg)  translate(0.7%, -0.4%); }
+  46%  { transform: scale(1.06) rotate(-1.2deg) translate(-0.5%, 0.3%); }
+  60%  { transform: scale(1.04) rotate(0.8deg)  translate(0.3%, -0.2%); }
+  76%  { transform: scale(1.02) rotate(-0.4deg) translate(-0.1%, 0.1%); }
+  100% { transform: scale(1) rotate(0deg) translate(0, 0); }
+}
+/* второе пробуждение и дальше — та же сцена за девять секунд (render/wakefx.js); шатает
+   вдвое слабее, веки те же, только чаще; проснуться сразу — клавиша или клик (main.js) */
+#gw.wake.short { animation: wakeblur 9s ease-out forwards, wakeswayShort 9s ease-in-out forwards; }
+@keyframes wakeswayShort {
+  0%   { transform: scale(1.055) rotate(-1.5deg)  translate(-0.7%, 0.35%); }
+  14%  { transform: scale(1.05)  rotate(1.3deg)   translate(0.55%, -0.25%); }
+  32%  { transform: scale(1.04)  rotate(-0.9deg)  translate(-0.4%, 0.2%); }
+  52%  { transform: scale(1.025) rotate(0.5deg)   translate(0.2%, -0.1%); }
+  76%  { transform: scale(1.01)  rotate(-0.2deg)  translate(-0.05%, 0.05%); }
+  100% { transform: scale(1) rotate(0deg) translate(0, 0); }
+}
+/* закрыть глаза (world/eyes.js): веки как при пробуждении, держит их странник */
+#eyelids { position: fixed; inset: 0; z-index: 140; pointer-events: none; display: none; --k: 0; --lid: var(--c-void); }
+#eyelids.warm { --lid: #1c0d08; }
+/* веки по 70%: сомкнутые заходят друг на друга и по углам — щели нет */
+#eyelids::before, #eyelids::after { content: ''; position: absolute; left: -5%; right: -5%; height: 70%;
+  background: var(--lid); transform: scaleY(var(--k)); }
+#eyelids::before { top: -6%; border-radius: 0 0 50% 50% / 0 0 14% 14%; transform-origin: top; }
+#eyelids::after { bottom: -6%; border-radius: 50% 50% 0 0 / 14% 14% 0 0; transform-origin: bottom; }
+#wakelids { position: fixed; inset: 0; z-index: 150; pointer-events: auto; }
+#wakelids::before, #wakelids::after {
+  content: ''; position: absolute; left: -5%; right: -5%; height: 58%;
   background: var(--c-void);
 }
-#entry-logo {
-  font-size: clamp(36px, 10vw, 72px);
-  color: var(--c-crimson);
-  letter-spacing: 8px;
-  text-shadow: 0 0 40px rgba(107,15,26,0.5);
+#wakelids::before { top: -4%; border-radius: 0 0 50% 50% / 0 0 16% 16%;
+  transform-origin: top; animation: lidBlink 24s ease-in-out forwards; }
+#wakelids::after { bottom: -4%; border-radius: 50% 50% 0 0 / 16% 16% 0 0;
+  transform-origin: bottom; animation: lidBlink 24s ease-in-out forwards; }
+#wakelids.short::before, #wakelids.short::after { animation-duration: 9s; }
+@keyframes lidBlink {
+  0%  { transform: scaleY(1); }    8%  { transform: scaleY(0.3); }
+  16% { transform: scaleY(0.95); } 28% { transform: scaleY(0.2); }
+  44% { transform: scaleY(0.8); }  58% { transform: scaleY(0.12); }
+  68% { transform: scaleY(0.35); } 84% { transform: scaleY(0.04); }
+  100%{ transform: scaleY(0); }
 }
-#entry-btn {
-  font-family: var(--font-pixel);
-  font-size: 10px;
-  color: var(--c-ash);
-  background: transparent;
-  border: 1px solid var(--c-crimson);
-  padding: 14px 28px;
-  cursor: pointer;
-  transition: all .3s;
-  min-height: 44px;
+#wakelids span {
+  position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
+  text-align: center; font-family: var(--font-pixel); font-size: 8px;
+  color: var(--c-ash); letter-spacing: 3px; opacity: 0;
+  animation: wakecap 24s ease-in-out forwards;
 }
-#entry-btn:hover {
-  background: var(--c-crimson);
-  color: var(--c-bone);
+@keyframes wakecap { 0%,10%{opacity:0} 30%{opacity:0.55} 45%{opacity:0.15}
+  60%{opacity:0.5} 80%{opacity:0.1} 100%{opacity:0} }
+/* на телефонах blur дорогой — облегчённое похмелье */
+@keyframes wakeblurLite {
+  0%   { filter: blur(3px)   brightness(0.35); }
+  22%  { filter: blur(3px)   brightness(0.45); }
+  40%  { filter: blur(1.5px) brightness(0.65); }
+  56%  { filter: blur(2.5px) brightness(0.55); }
+  76%  { filter: blur(0.5px) brightness(0.85); }
+  100% { filter: none; }
 }
-#entry-left {
-  display: flex; flex-direction: column; align-items: center; gap: 24px;
+@media (pointer: coarse) {
+  #gw.wake { animation-name: wakeblurLite, wakesway; }
+  #gw.wake.short { animation-name: wakeblurLite, wakeswayShort; }
+}
+/* «меньше движения» в системе — без шатания (и без дрожи и рывков в кадре) */
+@media (prefers-reduced-motion: reduce) {
+  #gw.wake, #gw.wake.short { animation-name: wakeblurLite; }
 }
 
 /* ── Menu ── */
@@ -116,10 +233,12 @@ canvas#game {
 
 /* ── Look panel ── */
 #look {
+  /* центр через inset+margin, а не transform — transform занят
+     анимацией scaleIn и раньше сбивал центровку (панель уезжала) */
   position: fixed;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  margin: auto;
+  height: fit-content;
   display: none;
   z-index: 210;
   background: rgba(5,5,16,0.97);
@@ -127,10 +246,10 @@ canvas#game {
   -webkit-backdrop-filter: blur(6px);
   border: 1px solid rgba(107,15,26,0.4);
   border-top: 2px solid var(--c-gold);
-  padding: 18px 22px;
-  max-width: 400px;
-  width: 400px;
-  max-height: 70vh;
+  padding: 24px 34px 18px;
+  max-width: 92vw;
+  width: min(720px, 92vw);
+  max-height: 84vh;
   overflow-y: auto;
   font-size: 10px;
   line-height: 2;
@@ -140,20 +259,52 @@ canvas#game {
 }
 #look.on { display: block; }
 #look h3 {
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 1.7;
+  letter-spacing: 1px;
   color: var(--c-gold);
-  margin-bottom: var(--space-s);
+  margin-bottom: 14px;
   border-bottom: 1px solid var(--c-gold);
-  padding-bottom: var(--space-xs);
+  padding-bottom: 8px;
+}
+/* текст — книжным, с абзацами как написаны; пиксельные — заголовок и служебные строки */
+#lb {
+  font-family: var(--font-book);
+  font-size: 20px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  font-optical-sizing: auto;
+  font-kerning: normal;
+}
+/* красный полдень: буквы точками — точке шаг буквы, строки не съёживаются */
+#lb.blind { letter-spacing: 0.3em; }
+/* надпись меню, когда меню пропущено (одно действие, клавиша E) — под заголовком */
+#look-insc {
+  display: none;
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--c-gold);
+  margin: -6px 0 12px;
+  opacity: 0.85;
+}
+#look-page {
+  margin-top: 14px;
+  text-align: right;
+  font-size: 8px;
+  opacity: 0.55;
+  letter-spacing: 0.05em;
 }
 #li {
-  font-size: 7px;
+  font-size: 8px;
   color: var(--c-ash);
   margin-top: var(--space-s);
   text-align: right;
 }
 
 /* ── Dialogue ── */
+/* в браузере — на треть крупнее прежнего (окно, портрет, колонка, служебный кегль);
+   реплики — книжным, как текст осмотра */
 #dlg {
   position: fixed;
   bottom: 0; left: 0; right: 0;
@@ -161,34 +312,48 @@ canvas#game {
   z-index: 220;
   background: rgba(5,5,16,0.96);
   border-top: 2px solid var(--c-crimson);
-  padding: 16px 20px;
-  min-height: 200px;
-  max-height: 50vh;
+  padding: 21px 26px;
+  min-height: 260px;
+  max-height: 65vh;
 }
-#dlg.on { display: flex; gap: 16px; }
-#dp { width: 80px; height: 100px; flex-shrink: 0; }
-#dd { flex: 1; }
+#dlg.on { display: flex; gap: 21px; justify-content: center; }
+/* портрет — оттиск 4:5 крупнее окна (слово автора 25.10): стоит на нижнем крае бумаги
+   и выходит над ней в сцену. Место в строке держит #dp, картина #dpc — поверх;
+   нет картины — нет и места (ui.js drawPortrait) */
+#dp { position: relative; width: clamp(220px, 50vh, 420px); flex-shrink: 0; align-self: stretch; }
+#dpc { position: absolute; left: 0; bottom: 0; display: block; width: 100%; height: auto;
+  aspect-ratio: 4 / 5; pointer-events: none; }
+/* колонка с прокруткой текста: кнопки ответов всегда на экране */
+#dd { flex: 0 1 832px; display: flex; flex-direction: column; min-width: 0; }
+#dt { overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; }
+#do { margin-top: 10px; flex-shrink: 0; }
 #dn {
-  font-size: 9px;
+  font-size: 12px;
+  line-height: 1.7;
+  letter-spacing: 1px;
   color: var(--c-gold);
-  margin-bottom: var(--space-s);
+  margin-bottom: 10px;
 }
 #dt {
-  font-size: 9px;
-  line-height: 2.2;
+  font-family: var(--font-book);
+  font-size: 20px;
+  line-height: 1.6;
   color: var(--c-bone);
   white-space: pre-wrap;
+  overflow-wrap: break-word;
+  font-optical-sizing: auto;
+  font-kerning: normal;
 }
 .dopt {
   font-family: var(--font-pixel);
-  font-size: 9px;
+  font-size: 12px;
   color: var(--c-gold);
   background: transparent;
   border: 1px solid rgba(184,134,11,0.3);
-  padding: 10px 0;
+  padding: 13px 0;
   width: 100%;
   cursor: pointer;
-  min-height: 44px;
+  min-height: 52px;
   transition: background .1s;
 }
 .dopt:hover { background: rgba(107,15,26,0.15); }
@@ -246,12 +411,123 @@ canvas#game {
 }
 #map.on { display: flex; }
 #map-canvas {
-  width: min(94vw, 1100px);
+  width: min(96vw, calc(94vh * 1.6), 1240px);
   height: auto;
-  max-height: 92vh;
-  image-rendering: pixelated;
+  aspect-ratio: 960 / 600;
   border: 1px solid rgba(107,15,26,0.4);
   background: #08060a;
+}
+
+/* ── Map button (touch devices — no M key there) ── */
+#map-btn {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  right: calc(10px + env(safe-area-inset-right));
+  width: 44px; height: 44px;
+  display: none;               /* shown from JS on touch devices */
+  align-items: center; justify-content: center;
+  z-index: 250;                /* under terminal(300)/map(320) overlays */
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  color: var(--c-gold);
+  background: rgba(10,8,6,0.72);
+  border: 1px solid rgba(184,134,11,0.5);
+  border-radius: 3px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#map-btn:active { background: rgba(107,15,26,0.4); }
+#map-btn.on { display: flex; }
+/* опись найденного: кнопка «§» — под картой, только на телефоне (ui/inventory.js) */
+#inv-btn {
+  position: fixed;
+  top: calc(62px + env(safe-area-inset-top));
+  right: calc(10px + env(safe-area-inset-right));
+  width: 44px; height: 44px;
+  display: none;
+  align-items: center; justify-content: center;
+  z-index: 250;
+  font-family: var(--font-book);
+  font-size: 20px;
+  color: var(--c-gold);
+  background: rgba(10,8,6,0.72);
+  border: 1px solid rgba(184,134,11,0.5);
+  border-radius: 3px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#inv-btn:active { background: rgba(107,15,26,0.4); }
+#inv-btn.on { display: flex; }
+
+/* ── Опись найденного — бланк: бумага поверх ночи встык, сепия, печать криво (ART_BIBLE §01, §06) ── */
+#inv {
+  position: fixed;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(720px, 92vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  display: none;
+  z-index: 230;
+  padding: 26px 34px 18px;
+  background: #E8DCC3;
+  color: #3A3026;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.75);
+  -webkit-overflow-scrolling: touch;
+}
+#inv.on { display: block; }
+#inv .inv-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  border-bottom: 1px dashed rgba(58,48,38,0.55);
+  padding-bottom: 8px; margin-bottom: 12px;
+}
+#inv .inv-title { font-family: var(--font-pixel); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; }
+#inv .inv-sheet { font-family: var(--font-pixel); font-size: 8px; letter-spacing: 1px; opacity: 0.7; }
+#inv .inv-h {
+  font-family: var(--font-pixel); font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+  margin: 14px 0 6px; opacity: 0.8;
+}
+#inv .inv-h:first-child { margin-top: 0; }
+#inv .inv-row {
+  display: flex; gap: 12px; align-items: baseline;
+  font-family: var(--font-book); font-size: 17px; line-height: 1.45;
+  padding: 3px 0;
+  border-bottom: 1px dotted rgba(58,48,38,0.25);
+}
+#inv .inv-row[data-inv] { cursor: pointer; }
+#inv .inv-row[data-inv]:hover { background: rgba(194,59,43,0.08); }
+#inv .inv-n { font-family: var(--font-pixel); font-size: 8px; letter-spacing: 1px; white-space: nowrap; flex-shrink: 0; min-width: 52px; opacity: 0.75; }
+#inv .inv-t { min-width: 0; overflow-wrap: break-word; }
+#inv .inv-empty { opacity: 0.55; font-style: italic; }
+#inv .inv-note {
+  font-family: var(--font-book); font-size: 20px; line-height: 1.6;
+  white-space: pre-wrap; overflow-wrap: break-word; margin: 6px 0 12px;
+}
+#inv .inv-foot { font-family: var(--font-book); font-size: 14px; font-style: italic; margin-top: 14px; opacity: 0.75; }
+#inv .inv-stamp {
+  position: absolute; top: 14px; right: 22%;
+  transform: rotate(-6deg);
+  border: 2px solid #C23B2B; color: #C23B2B;
+  padding: 3px 8px;
+  font-family: var(--font-pixel); font-size: 8px; letter-spacing: 1px;
+  opacity: 0.78; pointer-events: none;
+}
+#inv .inv-nav {
+  display: flex; justify-content: flex-end; gap: 18px; margin-top: 14px;
+  font-family: var(--font-pixel); font-size: 8px; letter-spacing: 1px;
+}
+#inv .inv-nav span { cursor: pointer; padding: 6px 0; }
+#inv .inv-nav span.off { opacity: 0.3; pointer-events: none; }
+/* телефон: бланк ниже кнопок карты и описи; печать — под итогом, не поверх строк */
+@media (max-width: 768px) {
+  #inv {
+    width: 92vw; padding: 18px 16px 12px;
+    top: calc(112px + env(safe-area-inset-top)); transform: translateX(-50%);
+    max-height: calc(100vh - 128px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  #inv .inv-row { font-size: 15px; }
+  #inv .inv-note { font-size: 17px; line-height: 1.5; }
+  #inv .inv-stamp { position: static; display: inline-block; margin-top: 10px; transform: rotate(-4deg); }
 }
 
 /* ── Custom cursor ── */
@@ -265,7 +541,7 @@ canvas#game {
 }
 
 /* ═══ MOBILE ═══ */
-@media (max-width: 768px) {
+@media (max-width: 768px), (pointer: coarse) {
   html, body {
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior: none;
@@ -274,9 +550,7 @@ canvas#game {
   body { cursor: auto; }
   canvas#game { touch-action: none; }
 
-  #entry { flex-direction: column; gap: 20px; padding: 14px; }
-  #entry-btn { min-height: 44px; }
-  #entry-logo { font-size: clamp(32px, 11vw, 56px); }
+  #entry { touch-action: manipulation; }
 
   #menu {
     left: 50% !important;
@@ -290,17 +564,15 @@ canvas#game {
   .mi i { font-size: 14px; }
 
   #look {
-    left: 50% !important;
-    top: 50% !important;
-    transform: translate(-50%, -50%);
     max-width: 92vw;
-    width: 340px;
+    width: min(92vw, 480px);
     font-size: 11px;
     line-height: 1.8;
     max-height: 75vh;
     padding: 14px 16px;
   }
-  #look h3 { font-size: 12px; }
+  #look h3 { font-size: 12px; margin-bottom: 10px; }
+  #lb { font-size: 17px; line-height: 1.5; }
 
   #dlg {
     height: auto;
@@ -308,10 +580,11 @@ canvas#game {
     max-height: 45vh;
     padding: 12px 16px;
   }
-  #dp { width: 64px; height: 86px; font-size: 16px; }
-  #dn { font-size: 10px; }
-  #dt { font-size: 10px; line-height: 2; }
-  .dopt { font-size: 10px; min-height: 44px; }
+  #dp { width: 104px; }
+  #dpc { bottom: auto; top: -88px; }        /* на телефоне окно выше — портрет держится за верх */
+  #dn { font-size: 10px; margin-bottom: 6px; }
+  #dt { font-size: 17px; line-height: 1.5; }
+  .dopt { font-size: 10px; min-height: 44px; padding: 10px 0; }
 }
 
 /* Landscape mobile */
@@ -326,5 +599,234 @@ canvas#game {
   #menu { min-width: 200px; }
   .mi { font-size: 10px; padding: 12px 14px; }
   #look { width: 95vw; }
-  #entry-logo { font-size: 28px; }
 }
+
+/* ── Канцелярия · правка (текст-редактор) ── */
+#txed { position: fixed; inset: 0; z-index: 400; display: none; background: rgba(5,4,8,0.8); }
+#txed.on { display: flex; align-items: center; justify-content: center; }
+#txed-box { width: min(96vw, 980px); height: min(94vh, 700px); display: flex; flex-direction: column;
+  background: #efe4cb; color: #3a3026; box-shadow: 0 12px 50px rgba(0,0,0,.7); font-family: 'VT323', monospace; }
+#txed-head { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 2px solid #6b0f1a; }
+#txed-head b { font-family: var(--font-pixel); font-size: 9px; letter-spacing: 2px; color: #6b0f1a; }
+#txed-count { font-size: 15px; opacity: .6; flex: 1; }
+#txed-head button { font-family: var(--font-pixel); font-size: 8px; background: none;
+  border: 1px solid rgba(58,48,38,.4); padding: 6px 10px; cursor: pointer; color: #3a3026; min-height: 34px; }
+#txed-cats { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 10px; }
+#txed-cats button { font-size: 15px; font-family: 'VT323',monospace; background: none;
+  border: 1px solid rgba(58,48,38,.25); padding: 2px 8px; cursor: pointer; color: #3a3026; }
+#txed-cats button.on { background: #6b0f1a; color: #efe4cb; }
+#txed-search { margin: 0 10px 6px; padding: 6px 8px; font: 16px 'VT323',monospace;
+  background: rgba(255,255,255,.5); border: 1px solid rgba(58,48,38,.3); color: #3a3026; }
+#txed-body { flex: 1; display: flex; min-height: 0; }
+#txed-list { width: 44%; overflow-y: auto; border-right: 1px solid rgba(58,48,38,.25); }
+.txed-row { padding: 5px 10px; font-size: 15px; line-height: 1.25; cursor: pointer;
+  border-bottom: 1px solid rgba(58,48,38,.12); }
+.txed-row i { font-style: normal; font-size: 12px; color: #a07818; margin-right: 6px; }
+.txed-row.edited { border-left: 3px solid #b8860b; }
+.txed-row.cur { background: rgba(107,15,26,.12); }
+.txed-row:hover { background: rgba(107,15,26,.08); }
+#txed-edit { flex: 1; display: none; flex-direction: column; padding: 8px 10px; min-width: 0; }
+#txed-edit.on { display: flex; }
+#txed-label { font-size: 14px; color: #a07818; margin-bottom: 6px; }
+#txed-ta { flex: 1; resize: none; font: 17px/1.45 'VT323', monospace;
+  background: rgba(255,255,255,.55); color: #2a241c; border: 1px solid rgba(58,48,38,.35); padding: 10px; }
+#txed-btns { display: flex; gap: 8px; margin-top: 8px; }
+#txed-btns button { font-family: var(--font-pixel); font-size: 8px; padding: 8px 12px; cursor: pointer;
+  border: 1px solid rgba(58,48,38,.4); background: none; color: #3a3026; min-height: 40px; }
+#txed-save { background: #6b0f1a; color: #efe4cb; border-color: #6b0f1a; }
+#txed-fab { position: fixed; left: 12px; top: 12px; z-index: 32; width: 38px; height: 38px;
+  background: rgba(238,227,203,0.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  border: none; cursor: pointer; font-size: 18px; color: #3a3026; box-shadow: 0 3px 12px rgba(0,0,0,.3); }
+@media (max-width: 768px), (pointer: coarse) {
+  #txed-box { width: 100vw; height: 100dvh; }
+  #txed-body { flex-direction: column; }
+  #txed-list { width: 100%; height: 38%; border-right: none; border-bottom: 1px solid rgba(58,48,38,.25); }
+  .txed-row, #txed-cats button { font-size: 17px; padding-top: 8px; padding-bottom: 8px; }
+  #txed-ta { font-size: 18px; }
+}
+
+/* оттиск сборки — угол заставки, для сверки версий */
+#build-stamp{position:absolute; right:12px; bottom:8px;
+  font-family:'PT Mono','VT323',monospace; font-size:11px;
+  color:rgba(138,141,143,.55); letter-spacing:1px}
+
+/* ═══ БУМАГА — по канону (ART_BIBLE §01, §06; weave/ROADMAP Г4): «система — бумага: меню —
+   бланк, инвентарь — опись, диалог — протокол; бумага ложится поверх ночи встык».
+   Осмотр — бланк, разговор — протокол беседы, меню действий — бланк крупнее прежнего.
+   Красный полдень: «бумага и небо совпадают по цвету» — бумага полуденная, буквы чернилами. ═══ */
+:root { --paper: #E8DCC3; --sepia: #3A3026; --seal: #C23B2B; --ink: #12100D; --noon: #A32D2D; }
+
+#look {
+  background: var(--paper); color: var(--sepia);
+  border: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.75);
+}
+#look h3 { color: var(--sepia); border-bottom: 1px dashed rgba(58,48,38,0.55); }
+/* вклейка: картина места над справкой — оттиск на листе, чуть криво (ui.js placeCard) */
+#lpic { position: fixed; display: none; z-index: 211; pointer-events: none; background: var(--paper);
+  box-shadow: 0 0 0 6px var(--paper), 0 0 0 7px rgba(58,48,38,0.45), 0 14px 30px rgba(0,0,0,0.6);
+  transform: rotate(-0.8deg); transform-origin: 50% 100%; }
+#lpic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#look-insc { color: var(--sepia); font-family: var(--font-book); font-style: italic; font-size: 15px; opacity: 0.75; }
+#look-page { color: var(--sepia); }
+/* штамп места: где стоит вещь — «кольцо 6 · север · пар и тени» (ориентирование печатью, 3А) */
+#look-stamp {
+  display: none; margin: -4px 0 10px; padding: 3px 8px 2px;
+  border: 1px solid rgba(58,48,38,0.55); outline: 1px solid rgba(58,48,38,0.25); outline-offset: 1px;
+  transform: rotate(-1.2deg); transform-origin: left center;
+  font: 500 9px Montserrat, 'PT Sans', sans-serif; letter-spacing: 2.5px; text-transform: uppercase;
+  color: rgba(58,48,38,0.85);
+}
+/* своя печать вещи — крупно, наискось, поверх текста осмотра: дверь дома, «выхода нет» (ui.js) */
+#look-stamp.big {
+  position: absolute; left: 50%; top: 56%; margin: 0; padding: 9px 20px 6px; z-index: 2;
+  transform: translate(-50%, -50%) rotate(-9deg); transform-origin: center;
+  border: 3px solid rgba(194,59,43,0.78); outline: 1px solid rgba(194,59,43,0.5); outline-offset: 3px;
+  font: 700 clamp(22px, 7.2vw, 38px) Montserrat, 'PT Sans', sans-serif; letter-spacing: 0.16em;
+  white-space: nowrap; line-height: 1.1; color: rgba(194,59,43,0.82);
+  mix-blend-mode: multiply; pointer-events: none;
+}
+body.noon #look-stamp.big { border-color: var(--ink); outline-color: var(--ink); color: var(--ink); }
+/* на телефоне печать «выхода нет» мельче — не на пол-экрана (слово автора 23.11) */
+@media (max-width: 768px), (pointer: coarse) {
+  #look-stamp.big { padding: 6px 13px 4px; border-width: 2px; outline-offset: 2px; font-size: clamp(16px, 5vw, 24px); letter-spacing: 0.12em; }
+}
+#li { color: rgba(58,48,38,0.7); }
+/* «В описи не значится»: строка от руки под штампом (world/opis.js) — не пункт меню */
+#look-opis { display: none; margin: -4px 0 10px; font: italic 15px/1.35 var(--font-book); color: rgba(58,48,38,0.8); }
+#look-opis.act { cursor: pointer; text-decoration: underline dotted rgba(58,48,38,0.55); text-underline-offset: 4px; }
+#look-opis.act:hover, #look-opis.arm { text-decoration: underline solid var(--seal); text-decoration-thickness: 2px; }
+#look-opis.ink { color: #241d18; }
+#look-opis.off { opacity: 0.55; }
+#look-opis svg.sign { margin-left: 8px; }
+@media (pointer: coarse) { #look-opis.act { padding: 8px 0; min-height: 40px; box-sizing: border-box; } }
+body.noon #look-opis { color: var(--ink); }
+#inv .inv-hand .inv-t { font-style: italic; }
+#inv .inv-x { text-decoration: line-through; text-decoration-thickness: 1.5px; opacity: 0.6; }
+
+#dlg {
+  background: var(--paper); color: var(--sepia);
+  border-top: none;
+  box-shadow: 0 -10px 34px rgba(0,0,0,0.7);
+}
+#dn { color: var(--sepia); display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline;
+  border-bottom: 1px dashed rgba(58,48,38,0.5); padding-bottom: 6px; }
+#dn .dn-who { letter-spacing: 1px; }
+/* пустая строка под имя (world/names.js): фигура не представилась — в графе линия, без букв */
+.blank-name { display: inline-block; width: 6.5em; height: 0.95em; vertical-align: baseline;
+  border-bottom: 1px solid currentColor; opacity: 0.55; }
+#dn .dn-when { font-family: var(--font-book); font-style: italic; font-size: 14px; letter-spacing: 0; opacity: 0.7; }
+#dt { color: var(--sepia); }
+
+/* лавки (ui/shop.js): скрыты, пока их не открыли — иначе текст окон лежит под холстом игры и
+   проступает, пока мир мутный (пробуждение до открытия глаз); открытая — лист описи поверх ночи */
+.shop-overlay { display: none; position: fixed; inset: 0; z-index: 400; background: rgba(13,11,10,0.9);
+  overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 30px 16px; }
+.shop-overlay.on { display: flex; flex-direction: column; align-items: center; }
+.shop-overlay .sh, .shop-overlay .sh2, .shop-overlay .shop-grid, .shop-overlay .shop-footer {
+  width: min(640px, 92vw); background: var(--paper); color: var(--sepia); }
+.shop-overlay .sh { padding: 22px 28px 6px; font-size: 12px; letter-spacing: 2px; text-align: center; color: var(--sepia) !important;
+  box-shadow: 0 -18px 30px -12px rgba(0,0,0,0.7); }
+.shop-overlay .sh2 { padding: 0 28px 14px; font: italic 15px/1.5 var(--font-book); text-align: center; color: rgba(58,48,38,0.8);
+  border-bottom: 1px dashed rgba(58,48,38,0.55); }
+.shop-overlay .shop-grid { display: flex; flex-direction: column; padding: 8px 28px; }
+.shop-overlay .si { display: flex; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px dotted rgba(58,48,38,0.35); }
+.shop-overlay .si-i { flex: none; width: 22px; text-align: center; filter: grayscale(1) sepia(0.6); opacity: 0.8; }
+.shop-overlay .si-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.shop-overlay .si-n { font-size: 9px; line-height: 1.6; letter-spacing: 1px; }
+.shop-overlay .si-d { font: 14px/1.45 var(--font-book); color: rgba(58,48,38,0.8); }
+.shop-overlay .si-p { flex: none; font-size: 9px; color: var(--seal); }
+.shop-overlay .shop-footer { padding: 14px 28px 22px; text-align: center; box-shadow: 0 18px 30px -12px rgba(0,0,0,0.7); }
+.shop-overlay .sx { font: 9px var(--font-pixel); letter-spacing: 2px; color: var(--sepia); background: none;
+  border: 1px solid rgba(58,48,38,0.6); padding: 8px 14px; cursor: pointer; }
+.shop-overlay .sx:hover { background: rgba(58,48,38,0.08); }
+/* оттиск на листе: поле бумаги и край сепией (тенью — не трогают размер картины),
+   чуть криво; над бумагой край читается карточкой и роняет тень в сцену */
+#dpc { box-shadow: 0 0 0 6px var(--paper), 0 0 0 7px rgba(58,48,38,0.45), 0 14px 30px rgba(0,0,0,0.6);
+  transform: rotate(-0.7deg); transform-origin: 50% 100%; }
+.dopt {
+  color: var(--sepia); background: transparent;
+  border: none; border-bottom: 1px dotted rgba(58,48,38,0.35);
+  text-align: left; padding: 10px 4px; min-height: 44px;
+  font-family: var(--font-book); font-size: 17px;
+}
+.dopt::before { content: '— '; }
+/* выбранная реплика подчёркнута красным карандашом (§06) */
+.dopt:hover, .dopt:focus-visible { background: transparent; outline: none;
+  text-decoration: underline; text-decoration-color: var(--seal); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.dopt:active { background: rgba(194,59,43,0.08); }
+.dmarg { font-family: var(--font-book); font-style: italic; font-size: 13px; opacity: 0.6; margin-top: 8px; text-align: right; }
+
+/* окно из картин автора (weave/WINDOWS.md): рамка на девять частей, фактура плиткой */
+#dlg.framed {
+  border: 36px solid transparent;
+  border-image: var(--dlg-frame) 120 / 36px stretch;
+  background-image: var(--dlg-tile, none);
+  background-clip: padding-box;
+  padding: 6px 18px;
+}
+/* окно «ночной офорт» — тёмное, буквы костью */
+#dlg.skin-etching { background-color: #0D0B0A; color: #D9CFB8; }
+#dlg.skin-etching #dn, #dlg.skin-etching #dt, #dlg.skin-etching .dopt { color: #D9CFB8; }
+#dlg.skin-etching #dn { border-bottom-color: rgba(217,207,184,0.35); }
+#dlg.skin-etching .dopt { border-bottom-color: rgba(217,207,184,0.25); }
+
+#menu {
+  background: var(--paper);
+  border: none; border-top: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  box-shadow: 0 6px 30px rgba(0,0,0,0.75);
+  padding: 4px 0; min-width: 250px;
+}
+#menu-inscription {
+  color: var(--sepia); font-family: var(--font-book); font-style: italic; font-size: 15px; line-height: 1.45;
+  border-bottom: 1px dashed rgba(58,48,38,0.45); max-width: 300px; padding: 12px 18px;
+}
+.mi { color: var(--sepia); font-size: 12px; min-height: 48px; padding: 12px 18px; gap: 14px; }
+.mi:hover { background: rgba(194,59,43,0.1); }
+.mi:active { background: rgba(194,59,43,0.18); }
+.mi i { color: var(--seal); font-size: 15px; font-family: var(--font-book); font-variant-emoji: text; min-width: 16px; text-align: center; }
+
+/* красный полдень: бумага цвета неба, буквы чернилами */
+body.noon #look, body.noon #dlg, body.noon #menu, body.noon #inv { background: var(--noon); color: var(--ink); }
+body.noon #look h3, body.noon #look-page, body.noon #look-insc, body.noon #dn, body.noon #dt, body.noon .dopt,
+body.noon .mi, body.noon #menu-inscription, body.noon #inv .inv-title { color: var(--ink); }
+body.noon .mi i { color: var(--ink); }
+@media (max-width: 768px), (pointer: coarse) {
+  .dopt { font-size: 15px; padding: 8px 2px; min-height: 44px; }
+  #dn .dn-when { font-size: 12px; }
+  .mi { font-size: 11px; }
+  #menu-inscription { font-size: 14px; }
+}
+
+/* рука странника на бумагах мира: протокол, осмотр, опись (ui/signature.js) */
+svg.sign { display: inline-block; vertical-align: middle; overflow: visible; }
+.dmarg svg.sign { margin-left: 6px; }
+#look-sign { display: none; margin: 10px 0 2px; font: 300 9px Montserrat, 'PT Sans', sans-serif;
+  letter-spacing: 2px; text-transform: uppercase; color: rgba(58,48,38,0.75); }
+#look-sign svg.sign { margin-left: 8px; }
+.inv-foot svg.sign { margin-left: 6px; }
+html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
+
+/* ── Канал «странник — терминал» (world/dispatch.js, ui/dispatchStrip.js): строка внизу кадра.
+   Терминал — зелёным, печатается; живые — костью, твёрдо; ремарка — курсивом, без метки ── */
+#dispatch { position: fixed; left: 50%; bottom: 16vh; transform: translateX(-50%); width: min(620px, 92vw);
+  z-index: 60; display: none; pointer-events: auto; cursor: pointer; }
+#dispatch.on { display: block; }
+#dispatch .ln { display: flex; gap: 12px; align-items: baseline; margin-top: 2px; padding: 4px 14px 5px;
+  background: rgba(13, 11, 10, 0.8); color: #D9CFB8; white-space: pre-line; transition: opacity .35s; }
+#dispatch .ln.old { opacity: 0.4; }
+#dispatch .who { flex: 0 0 82px; text-align: right; font: 7px var(--font-pixel); letter-spacing: 1px;
+  color: #8A8D8F; text-transform: uppercase; }
+#dispatch .tx { flex: 1; font: 16px/1.32 Literata, 'PT Serif', Georgia, serif; }
+#dispatch .ln.t .tx { font: 21px/1.05 'VT323', monospace; color: #3fae3f; letter-spacing: 0.02em; }
+#dispatch .ln.t .who { color: #3fae3f; }
+#dispatch .ln.r .tx { font-style: italic; color: #b0a284; font-size: 15px; }
+#dispatch .tx.typing::after { content: '▌'; animation: dispatchCaret 1s steps(1) infinite; }
+@keyframes dispatchCaret { 50% { opacity: 0; } }
+@media (max-width: 768px), (pointer: coarse) {
+  #dispatch { bottom: 20vh; }
+  #dispatch .who { flex-basis: 58px; font-size: 6px; }
+  #dispatch .tx { font-size: 14px; }
+  #dispatch .ln.t .tx { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { #dispatch .tx.typing::after { animation: none; } }

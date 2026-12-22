@@ -4,6 +4,7 @@
 import { MW, MH } from './terrain.js';
 import { clamp } from '../render/draw.js';
 
+
 const PLAYER_W = 14;
 const PLAYER_H = 20;
 const PLAYER_MX = 6;  // margin x (for hitbox offset)
@@ -13,37 +14,46 @@ const PLAYER_MY = 16;
 // Locked until Jester is spoken to: only the far border territories where
 // the two outlier NPCs live (Dumpster Demon at 2720,200 in top-right highway,
 // Nocturnal at 1665,1685 on the southern toxic plain) and the pit/brainrot fringe.
-const SETTLEMENT = { x1: 40, x2: 2650, y1: 180, y2: 1580 };
+import { TOWN, TS } from './disc.js';
+export const SETTLEMENT = { x1: TOWN.x0 + 40, x2: TOWN.x0 + 2650 * TS, y1: TOWN.y0 + 20, y2: TOWN.y0 + 1420 * TS };
 
 export function isInSettlement(x, y) {
   return x >= SETTLEMENT.x1 && x <= SETTLEMENT.x2 &&
          y >= SETTLEMENT.y1 && y <= SETTLEMENT.y2;
 }
 
-// How far outside the settlement a point is (0 if inside). Used to let
-// a stranded player walk *back toward* the settlement even though every
-// intermediate frame is still outside (slides are sub-pixel; the strict
-// "must land inside this frame" rule could otherwise lock the player out
-// for good after a click-teleport or an old save).
-function settlementDist(x, y) {
-  let d = 0;
-  if (x < SETTLEMENT.x1) d += SETTLEMENT.x1 - x;
-  if (x > SETTLEMENT.x2) d += x - SETTLEMENT.x2;
-  if (y < SETTLEMENT.y1) d += SETTLEMENT.y1 - y;
-  if (y > SETTLEMENT.y2) d += y - SETTLEMENT.y2;
-  return d;
+// Stranded outside (old save, test URL): let the player walk *back toward* the
+// settlement even though every intermediate frame is still outside — slides are
+// sub-pixel and a strict "must land inside this frame" rule would lock them out.
+// шаг застрявшего снаружи — только к городку и по каждой оси: по сумме осей диагональ
+// уводила вдоль края всё дальше (сверка обходов замка, 24.10)
+const outX = x => Math.max(0, SETTLEMENT.x1 - x, x - SETTLEMENT.x2);
+const outY = y => Math.max(0, SETTLEMENT.y1 - y, y - SETTLEMENT.y2);
+function closer(px, py, nx, ny) {
+  const ox = outX(nx), oy = outY(ny), cx = outX(px), cy = outY(py);
+  return ox <= cx && oy <= cy && ox + oy < cx + cy;
 }
 
 // Check collision with solid locations
-export function isBlocked(nx, ny, locations) {
-  const px1 = nx + PLAYER_MX - PLAYER_W / 2;
-  const py1 = ny + PLAYER_MY - PLAYER_H / 2;
+// solidBox — твёрдое основание (постройки эпох); из того, внутри чего
+// уже стоишь (телепорт, старый сейв), выйти можно всегда.
+function hits(x, y, b) {
+  const px1 = x + PLAYER_MX - PLAYER_W / 2;
+  const py1 = y + PLAYER_MY - PLAYER_H / 2;
+  return px1 < b.x + b.w && px1 + PLAYER_W > b.x && py1 < b.y + b.h && py1 + PLAYER_H > b.y;
+}
+// глубокая вода пруда (world/landforms.js) — не держит: ступни (x+6, y+23) в неё не ставятся;
+// кто уже в ней (сохранение, перенос), тому шаг — можно: выйти
+let terrainBlock = null;
+export function setTerrainBlock(fn) { terrainBlock = typeof fn === 'function' ? fn : null; }
+export function isBlocked(nx, ny, locations, cur = null) {
+  if (terrainBlock && terrainBlock(nx + 6, ny + 23) && !(cur && terrainBlock(cur.x + 6, cur.y + 23))) return true;
   for (const l of locations) {
-    if (!l.solid) continue;
-    if (px1 < l.x + l.w && px1 + PLAYER_W > l.x &&
-        py1 < l.y + l.h && py1 + PLAYER_H > l.y) {
-      return true;
-    }
+    if (!l.solid && !l.solidBox) continue;
+    const b = l.solidBox || l;
+    if (!hits(nx, ny, b)) continue;
+    if (l.solidBox && cur && hits(cur.x, cur.y, b)) continue;
+    return true;
   }
   return false;
 }
@@ -56,26 +66,19 @@ export function isOnStreet(x) { return x > STREET_EDGE_X; }
 
 // Try to move player, respecting collisions + boundaries
 export function tryMove(player, dx, dy, locations, opts = {}) {
-  const { canLeaveSettlement = true } = opts;
+  const { canLeaveSettlement = true, onLock = null } = opts;
 
   let nx = player.x + dx;
   let ny = player.y + dy;
 
-  // World bounds
-  nx = clamp(nx, 10, MW - 22);
-  ny = clamp(ny, 170, MH - 30);
+  // World bounds: мир открыт до самых стихий
+  nx = clamp(nx, 6, MW - 22);
+  ny = clamp(ny, 6, MH - 30);
 
-  // Street corridor: east of the waste the walkable band is the road
-  if (isOnStreet(nx)) {
-    ny = clamp(ny, STREET_BAND.y1, STREET_BAND.y2);
-  }
-
-  // The street is reached by the gates (made for you alone) — the
-  // settlement lock never applies there.
-  const onStreet = isOnStreet(nx) || isOnStreet(player.x);
-
-  // Settlement lock
-  if (!canLeaveSettlement && !onStreet && !isInSettlement(nx, ny)) {
+  // Замок городка: без пропуска Шута за изгородь не выйти — ни к кольцам, ни дальше
+  // (слово автора, 24.10). Кто всё же оказался снаружи (старое сохранение, тестовый
+  // адрес), тому можно только назад, к городку.
+  if (!canLeaveSettlement && !isInSettlement(nx, ny)) {
     // Stranded outside? Allow any move that *reduces* the distance back
     // to the settlement. Covers two cases:
     //   1) the player was click-teleported to a location whose access
@@ -85,29 +88,31 @@ export function tryMove(player, dx, dy, locations, opts = {}) {
     //   2) loaded an old save with a player position outside the new
     //      smaller settlement bounds.
     if (!isInSettlement(player.x, player.y)) {
-      const cur = settlementDist(player.x, player.y);
-      if (settlementDist(nx, ny) < cur && !isBlocked(nx, ny, locations)) {
+      const px = player.x, py = player.y;
+      if (closer(px, py, nx, ny) && !isBlocked(nx, ny, locations, player)) {
         player.x = nx; player.y = ny;
         return true;
       }
-      if (settlementDist(nx, player.y) < cur && !isBlocked(nx, player.y, locations)) {
+      if (closer(px, py, nx, py) && !isBlocked(nx, py, locations, player)) {
         player.x = nx;
         return true;
       }
-      if (settlementDist(player.x, ny) < cur && !isBlocked(player.x, ny, locations)) {
+      if (closer(px, py, px, ny) && !isBlocked(px, ny, locations, player)) {
         player.y = ny;
         return true;
       }
       return false;
     }
-    // Inside the zone, trying to leave — try the original per-axis slide
+    // Inside the zone, trying to leave — замок молча не держит: говорит
+    if (onLock) onLock();
+    // try the original per-axis slide
     const slideX = player.x + dx;
     const slideY = player.y + dy;
-    if (isInSettlement(slideX, player.y) && !isBlocked(slideX, player.y, locations)) {
+    if (isInSettlement(slideX, player.y) && !isBlocked(slideX, player.y, locations, player)) {
       player.x = clamp(slideX, 10, MW - 22);
       return true;
     }
-    if (isInSettlement(player.x, slideY) && !isBlocked(player.x, slideY, locations)) {
+    if (isInSettlement(player.x, slideY) && !isBlocked(player.x, slideY, locations, player)) {
       player.y = clamp(slideY, 170, MH - 30);
       return true;
     }
@@ -115,19 +120,19 @@ export function tryMove(player, dx, dy, locations, opts = {}) {
   }
 
   // Collision
-  if (!isBlocked(nx, ny, locations)) {
+  if (!isBlocked(nx, ny, locations, player)) {
     player.x = nx;
     player.y = ny;
     return true;
   }
 
   // Slide along X
-  if (!isBlocked(nx, player.y, locations)) {
+  if (!isBlocked(nx, player.y, locations, player)) {
     player.x = nx;
     return true;
   }
   // Slide along Y
-  if (!isBlocked(player.x, ny, locations)) {
+  if (!isBlocked(player.x, ny, locations, player)) {
     player.y = ny;
     return true;
   }
@@ -137,6 +142,15 @@ export function tryMove(player, dx, dy, locations, opts = {}) {
 
 // Find location under a world point (for clicks)
 export function findLocationAt(gx, gy, locations, margin = 24) {
+  // точное попадание — в самую маленькую вещь: табличка перед домом
+  // важнее дома за ней
+  let hit = null, hitArea = Infinity;
+  for (const l of locations) {
+    if (gx >= l.x && gx <= l.x + l.w && gy >= l.y && gy <= l.y + l.h && l.w * l.h < hitArea) {
+      hitArea = l.w * l.h; hit = l;
+    }
+  }
+  if (hit) return hit;
   let best = null;
   let bestDist = Infinity;
   for (const l of locations) {

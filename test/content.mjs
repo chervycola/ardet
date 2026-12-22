@@ -138,16 +138,32 @@ setCtx(fakeCtx());
   });
 
   test('useActions: every useAction resolves to a handler or known special', () => {
-    const specials = new Set(['terminal','shop1','shop2','shop3']);
+    const specials = new Set(['terminal','shop1','shop2','shop3',
+      'gates_pass','branch_plain','branch_back','brainrot_enter','well_crank','town_well_crank','horizon_look','sit_log']);
     const missing = [];
     for (const l of locations) {
       if (!l.useAction) continue;
       if (specials.has(l.useAction)) continue;
+      if (l.useAction.startsWith('lc_')) continue;              // бумаги «Последнего пункта» — main.js, world/clauses.js useClause
       if (!useTexts[l.useAction]) missing.push(`${l.id}→${l.useAction}`);
     }
     assert(missing.length === 0, `unresolved useActions: ${missing.join(', ')}`);
   });
 
+  {
+    const PC = await import(new URL('../src/content/clauses.js', import.meta.url));
+    test('последний пункт: у каждой бумаги пять пунктов до 25 слов, выдающий — третьим–пятым, угол в пепле — его конец, без «не X, а Y»', () => {
+      for (const [id, P] of Object.entries(PC.PAPERS)) {
+        assert(P.clauses.length === 5, `${id}: пунктов ${P.clauses.length}`);
+        for (const c of P.clauses) assert(c.split(/\s+/).length <= 25, `${id}: пункт длиннее 25 слов: ${c}`);
+        assert(P.tell >= 3 && P.tell <= 5, `${id}: выдающий пункт ${P.tell}-м`);
+        assert(P.clauses[P.tell - 1].endsWith(P.tail), `${id}: угол в пепле — не конец выдающего пункта`);
+        for (const c of [P.first, ...P.clauses]) assert(!/(^|[\s(«])не [^.,;:]+, а /i.test(c), `${id}: «не X, а Y»: ${c}`);
+        assert(P.acc && P.copy && P.label && P.said, `${id}: нет подписи кнопки огня, строки описи или ответов`);
+        if (id !== 'banner') assert(/\d/.test(P.foot(0)), `${id}: подвал без числа`);
+      }
+    });
+  }
   test('useActions: every entry has title + text', () => {
     for (const [k, v] of Object.entries(useTexts)) {
       assert(v.title && typeof v.title === 'string', `useTexts.${k}: bad title`);
@@ -167,13 +183,13 @@ setCtx(fakeCtx());
     }
   });
 
-  test('termDb: Package-C files present; .demon alias does not clobber art prompt', () => {
+  test('termDb: Package-C files present; no art-generation prompts leak to players', () => {
     for (const k of ['fire','demon_descartes','hatata','ishraq','timbuktu','agbogbloshie','indra']) {
       assert(termDb[k], `missing Package-C file: ${k}`);
     }
-    // The art-generation "demon" prompt must remain intact and distinct
-    assert(termDb.demon && /ПРОМТ/.test(termDb.demon.text), 'art-prompt demon clobbered');
-    assert(termDb.demon_descartes.text !== termDb.demon.text, 'demon files must be distinct');
+    // Промпты генерации картинок игроку не показываются
+    for (const [k, v] of Object.entries(termDb))
+      assert(!/ПРОМТ ДЛЯ ГЕНЕРАЦИИ/.test(v.text), `prompt leaked in terminal: ${k}`);
   });
 }
 
@@ -303,89 +319,37 @@ setCtx(fakeCtx());
   });
 }
 
-// ═══ ACHIEVEMENTS ═══
-{
-  const ach = await imp('core/achievements.js');
-  const { events, E } = await imp('core/events.js');
-
-  test('achievements: init wires LORE_COLLECT → collector at 20', () => {
-    ach.loadUnlocked([]);
-    const flags = { talkedTo: new Set(), visited: new Set(), observersSeen: new Set() };
-    let loreCount = 0;
-    ach.init(flags, () => loreCount, () => 0);
-    for (let i = 0; i < 19; i++) { loreCount++; events.emit(E.LORE_COLLECT); }
-    assert(!ach.getUnlocked().includes('collector'), 'not yet at 19');
-    loreCount++; events.emit(E.LORE_COLLECT);
-    assert(ach.getUnlocked().includes('collector'), 'unlocked at 20');
-  });
-
-  test('achievements: listener fires when talkedTo reaches 5', () => {
-    ach.loadUnlocked([]);
-    const flags = { talkedTo: new Set(), visited: new Set(), observersSeen: new Set() };
-    ach.init(flags, () => 0, () => 0);
-    for (let i = 0; i < 4; i++) {
-      flags.talkedTo.add(`npc${i}`);
-      events.emit(E.NPC_TALK, `npc${i}`);
-    }
-    assert(!ach.getUnlocked().includes('listener'), 'not yet at 4');
-    flags.talkedTo.add('npc4');
-    events.emit(E.NPC_TALK, 'npc4');
-    assert(ach.getUnlocked().includes('listener'), 'unlocked at 5');
-  });
-
-  test('achievements: loadUnlocked/getUnlocked round-trip', () => {
-    ach.loadUnlocked(['collector','observers','fire']);
-    const back = ach.getUnlocked().sort();
-    assert(back.length === 3, `len ${back.length}`);
-    for (const id of ['collector','observers','fire']) {
-      assert(back.includes(id), `missing: ${id}`);
-    }
-  });
-
-  test('achievements: defs include all unlock targets', () => {
-    const defs = ach.getDefs();
-    for (const id of ['collector','archivist','listener','observers','fire','moss','terminal']) {
-      assert(defs[id], `def missing: ${id}`);
-      assert(typeof defs[id].name === 'string', `def.${id}.name bad`);
-    }
-  });
-}
+// Ачивки сняты целиком (закон: глубина не геймифицируется) —
+// вместе с ними снят и их тестовый блок.
 
 // ═══ BRAINROT FREEZE + RECOVERY ═══
 {
   const brainrot = await imp('world/brainrot.js');
   const { events } = await imp('core/events.js');
 
-  test('brainrot: full cycle — far off-map → freeze at 100 → recover after ~300 frames', () => {
-    // Single test because brainrot state is module-level and the recovery
-    // path teleports the same player object back to (800,900) and drains.
+  const { CORE } = await imp('world/disc.js');
+  test('brainrot: распад нарастает постепенно, падение не мгновенное, после — костёр', () => {
+    // Распад идёт за глубиной: первые кадры вдали ещё не падение.
     const player = { x: -10000, y: -10000 };
-
-    // Phase A: a few frames at extreme distance must freeze immediately.
     for (let i = 0; i < 5; i++) brainrot.update(player);
-    assert(brainrot.isFrozen(), 'expected freeze after going off-map');
+    assert(!brainrot.isFrozen(), 'не падаем мгновенно — можно успеть выйти');
+    assert(brainrot.getLevel() > 0 && brainrot.getLevel() < 100, 'распад нарастает');
+    for (let i = 0; i < 400 && !brainrot.isFrozen(); i++) brainrot.update(player);
+    assert(brainrot.isFrozen(), 'дошёл до края — упал');
     eq(brainrot.getLevel(), 100, 'level pinned at 100 during freeze');
 
-    // Phase B: tick past the 300-frame recovery threshold and SNAPSHOT
-    // the level at the moment of recovery (after that the level drains
-    // naturally each frame because the player is now back on the map).
-    let recovered = false;
-    let levelAtRecover = -1;
-    const off = events.on('brainrot.recover', () => {
-      recovered = true;
-      levelAtRecover = brainrot.getLevel();
-    });
-    for (let i = 0; i < 320; i++) {
-      brainrot.update(player);
-      if (recovered) break;
-    }
+    let recovered = false, levelAtRecover = -1;
+    const off = events.on('brainrot.recover', () => { recovered = true; levelAtRecover = brainrot.getLevel(); });
+    for (let i = 0; i < 320; i++) { brainrot.update(player); if (recovered) break; }
     off();
-
     assert(recovered, 'brainrot.recover event fired');
     assert(!brainrot.isFrozen(), 'no longer frozen after recovery');
     eq(levelAtRecover, 50, 'level reset to 50 at the moment of recovery');
-    eq(player.x, 800, 'respawned at campfire x');
-    eq(player.y, 900, 'respawned at campfire y');
+    eq(player.x, CORE.x, 'respawned at campfire x');
+    eq(player.y, CORE.y, 'respawned at campfire y');
+    // дома распад уходит сам
+    for (let i = 0; i < 300; i++) brainrot.update(player);
+    assert(brainrot.getLevel() < 5, 'дома распад уходит');
   });
 }
 
@@ -396,24 +360,21 @@ setCtx(fakeCtx());
   const { locations } = await imp('world/locations.js');
 
   test('silentCat: 4 sightings → fifth-watcher unlock event', () => {
-    cat.loadSightings([]);
-    cat.setUnlocked(false);
-    let unlocked = false;
+    cat._reset();
+    let unlocked = false, early = false;
     const off = events.on('cat.unlocked', () => { unlocked = true; });
 
-    const spots = ['campfire','terminal','tent','nocturnal','raven'];
+    cat.stepCats({ x: 0, y: 0, vx: 0, vy: 0 }, locations);          // коты расселись по местам
+    const homes = cat._cats().slice(0, 4);
+    eq(homes.length, 4, 'four cat spots');
     // Visit 4 cat spots — must NOT unlock yet for first 3
-    for (let i = 0; i < 4; i++) {
-      const l = locations.find(ll => ll.id === spots[i]);
-      // Use the spot offsets from silentCat.js (the cat sits at l.x+ox, l.y+oy)
-      const offs = [
-        { ox: -8, oy: 28 },{ ox: 44, oy: 0 },{ ox: 52, oy: 40 },
-        { ox: 48, oy: 85 },{ ox: 8, oy: 18 },
-      ];
-      const player = { x: l.x + offs[i].ox, y: l.y + offs[i].oy };
-      cat.draw(player, { x: 0, y: 0 }, locations);
-    }
+    homes.forEach((c, i) => {
+      // стоит в двадцати точках над котом: лапы кота (hx+2, hy+3), ноги странника (x+6, y+22)
+      cat.stepCats({ x: c.hx + 2 - 6, y: c.hy + 3 - 22 - 20, vx: 0, vy: 0 }, locations);
+      if (i < 3 && unlocked) early = true;
+    });
     off();
+    assert(!early, 'unlocked before the fourth sighting');
     assert(unlocked, 'expected cat.unlocked after 4 sightings');
     assert(cat.isUnlocked(), 'isUnlocked true');
     eq(cat.getSightings().length, 4, '4 sightings recorded');

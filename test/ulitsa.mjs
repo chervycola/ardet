@@ -49,6 +49,7 @@ function eq(a, b, m) { if (a !== b) throw new Error((m || 'eq') + `: ${a} !== ${
 
 const base = new URL('../src/', import.meta.url);
 const imp = p => import(new URL(p, base));
+const { OFF } = await imp('world/disc.js');
 
 // ═══ STREET DATA INTEGRITY (ulitsa_db) ═══
 {
@@ -93,30 +94,36 @@ const imp = p => import(new URL(p, base));
 {
   const street = await imp('world/street.js');
   const { streetLocations, STREET_SHIFT, STREET_X0, STREET_END_W,
-          STREET_Y_MIN, STREET_Y_MAX, STREET_SPAWN, GATES_RETURN, consumeGatesLine } = street;
+          STREET_Y_MIN, STREET_Y_MAX, STREET_SPAWN, GATES_RETURN,
+          consumeGatesLine, worldSegmentAt } = street;
   const { useTexts } = await imp('world/useActions.js');
   const { SEGMENTS, allSigns } = await imp('content/ulitsa_db.js');
 
-  test('streetLocations: one per segment sign, unique ids, world coords in band', () => {
-    const segSignCount = SEGMENTS.reduce((n, s) => n + s.signs.length, 0);
-    eq(streetLocations.length, segSignCount, 'location per sign');
-    const seen = new Set();
+  const { TOWN, ringAt, ringD } = await imp('world/disc.js');
+  test('worldSegmentAt: maps world point to epoch rings (for the title card)', () => {
+    const cx = (TOWN.x0 + TOWN.x1) / 2;
+    const a = worldSegmentAt(cx, TOWN.y1 + 100);
+    assert(a && a.id === 'axial', `ring1 is axial: ${a && a.id}`);
+    const n = worldSegmentAt(cx, TOWN.y1 + ringD(9, 100));
+    assert(n && n.id === 'now', `ring9 is now: ${n && n.id}`);
+    const w = worldSegmentAt(TOWN.x0 - ringD(2, 100), TOWN.y0 + 400);
+    assert(w && w.id === 'porticoes', `запад кольцо 2: ${w && w.id}`);
+    assert(worldSegmentAt(cx, TOWN.y0 + 700) === null, 'городок вне эпох');
+  });
+
+  test('streetLocations: one per segment sign, unique ids, coords in south rings', () => {
+    const ids = new Set();
     for (const l of streetLocations) {
-      assert(!seen.has(l.id), `dup id ${l.id}`);
-      seen.add(l.id);
-      assert(l.zone === 'street', `${l.id}: zone`);
-      assert(typeof l.look === 'string' && l.look.length > 0, `${l.id}: inline look`);
-      const cx = l.x + l.w / 2;
-      assert(cx > STREET_X0 - 80 && cx < STREET_END_W + 50,
-        `${l.id}: world x ${cx} out of street`);
-      assert(l.y > STREET_Y_MIN - 100 && l.y < STREET_Y_MAX,
-        `${l.id}: y ${l.y} off the corridor`);
+      assert(!ids.has(l.id), `dup id ${l.id}`);
+      ids.add(l.id);
+      const ring = ringAt(l.x + 7, l.y + 13);
+      assert(ring >= 1 && ring <= 9, `${l.id}: (${l.x},${l.y}) вне колец (ring ${ring})`);
     }
   });
 
   test('streetLocations: every two-sided sign registers a flip useAction', () => {
     const twoSided = allSigns().filter(s => s.backyard && s._segment !== 'townlet').length;
-    const withFlip = streetLocations.filter(l => l.useAction);
+    const withFlip = streetLocations.filter(l => l.useAction && l.useAction.endsWith('_flip'));
     eq(withFlip.length, twoSided, 'flip count matches backyard count');
     for (const l of withFlip) {
       const u = useTexts[l.useAction];
@@ -131,11 +138,10 @@ const imp = p => import(new URL(p, base));
     for (const l of streetLocations) assert(l.streetForm, `${l.id}: form`);
   });
 
-  test('street constants: spawn on the road, return at the gates', () => {
-    assert(STREET_SPAWN.x > STREET_X0 && STREET_SPAWN.x < STREET_X0 + 100, 'spawn near west edge');
-    assert(STREET_SPAWN.y >= STREET_Y_MIN && STREET_SPAWN.y <= STREET_Y_MAX, 'spawn in band');
-    assert(GATES_RETURN.x > 1300 && GATES_RETURN.x < 1500, 'return near gates');
-    void STREET_SHIFT;
+  test('street constants: spawn on ring one, return at the gates', () => {
+    eq(ringAt(STREET_SPAWN.x, STREET_SPAWN.y), 1, 'spawn на первом кольце');
+    assert(STREET_SPAWN.y > TOWN.y1, 'spawn — к югу от городка');
+    assert(GATES_RETURN.x > 0 && GATES_RETURN.y > 0, 'gates return в городке');
   });
 
   test('gates line: consumed exactly once per session', () => {
@@ -147,47 +153,60 @@ const imp = p => import(new URL(p, base));
 
 // ═══ WORLD INTEGRATION ═══
 {
-  const { MW } = await imp('world/terrain.js');
+  const { MW, MH } = await imp('world/terrain.js');
   const { locations } = await imp('world/locations.js');
   const physics = await imp('world/physics.js');
+  const { streetLocations } = await imp('world/street.js');
   const { getZone } = await imp('audio/zoneAmbient.js');
+  // точки записаны в мире прежнего поля (2300); ныне кольца по длительности эпохи, городок ×1,25
+  const { fromOldGeo } = await imp('world/disc.js');
+  const was = (x, y) => fromOldGeo(x, y, 2300);
 
-  test('world: MW covers the street; street locations joined the registry', () => {
-    assert(MW >= 6000, `MW ${MW} too small for the street`);
-    const street = locations.filter(l => l.zone === 'street');
-    assert(street.length > 50, `street locations in world: ${street.length}`);
+  test('world: полотно накрывает кольца и стихии; знаки в реестре', () => {
+    assert(MW >= 7600 && MH >= 6200, `мир ${MW}×${MH} мал для полного диска`);
+    const st = locations.filter(l => l.id.startsWith('st_'));
+    assert(st.length === streetLocations.length, 'реестр без потерь');
   });
 
-  test('physics: street corridor clamps y to the road band', () => {
-    const player = { x: 4000, y: 880 };
-    // Try to walk north off the road — must be clamped to the band
-    for (let i = 0; i < 200; i++) physics.tryMove(player, 0, -5, locations, {});
-    assert(player.y >= 800, `y ${player.y} escaped north`);
-    // And south
-    for (let i = 0; i < 200; i++) physics.tryMove(player, 0, +5, locations, {});
-    assert(player.y <= 960, `y ${player.y} escaped south`);
+  const { tryMove } = await imp('world/physics.js');
+  test('physics: мир открыт — север и юг достижимы', () => {
+    const p = { x: 3800, y: 500, tx: 0, ty: 0, moving: false };
+    tryMove(p, 0, -300, [], {});
+    assert(p.y < 500, `лёд севера достижим (y=${p.y})`);
+    const q = { x: 3800, y: 5900, tx: 0, ty: 0, moving: false };
+    tryMove(q, 0, 300, [], {});
+    assert(q.y > 5900, `пески юга достижимы (y=${q.y})`);
   });
 
-  test('physics: settlement lock does not apply on the street', () => {
-    const player = { x: 3300, y: 880 };
-    const moved = physics.tryMove(player, +5, 0, locations, { canLeaveSettlement: false });
-    assert(moved, 'street walk must work before Jester');
-    assert(player.x > 3300, 'actually moved east');
+  test('physics: без пропуска Шута за изгородь не выйти — на кольцах только назад, к городку (слово автора, 24.10)', () => {
+    const p = { ...was(3800, 4040), tx: 0, ty: 0, moving: false }, y0 = p.y; // кольцо 1 юга (прежнее поле 2300)
+    tryMove(p, 0, 100, [], { canLeaveSettlement: false });
+    eq(p.y, y0, 'дальше по кольцам до Шута');
+    tryMove(p, 0, -100, [], { canLeaveSettlement: false });
+    assert(p.y < y0, 'назад, к городку, не пускает');
+    const q = { ...was(3800, 4040), tx: 0, ty: 0, moving: false }, q0 = q.y;
+    tryMove(q, 0, 100, [], { canLeaveSettlement: true });
+    assert(q.y > q0 + 50, `с пропуском по кольцам ходим (y=${q.y})`);
   });
 
-  test('zones: street zone east of the waste; waste zones intact', () => {
-    eq(getZone(4000, 880), 'street', 'street zone');
-    eq(getZone(1000, 900), 'settlement', 'settlement intact');
-    eq(getZone(2500, 900), 'highway', 'highway intact');
+  test('zones: кольца звучат улицей; зоны городка целы', () => {
+    const at = (x, y) => { const p = was(x, y); return getZone(p.x, p.y); };
+    eq(at(3800, 4500), 'street', 'южные кольца');
+    eq(at(3300, 3100), 'settlement', 'settlement intact');
+    eq(at(4800, 3100), 'highway', 'highway intact');
   });
 }
 
 // ═══ TERRAIN + MAP RENDER ═══
 {
-  const { buildTerrain } = await imp('world/terrain.js');
-  test('terrain: builds with the street strip without throwing', () => {
-    const canvas = buildTerrain();
-    assert(canvas && canvas.width >= 6000, 'canvas spans the street');
+  const E = await imp('render/etch.js');
+  const Dd = await imp('world/disc.js');
+  test('земля: плитки по всему диску — городок, кольца, огонь, край — все с краской', () => {
+    const T = Dd.TOWN, cx = (T.x0 + T.x1) / 2;
+    for (const y of [T.y0 + 800, T.y1 + Dd.ringD(1, 150), T.y1 + Dd.ringD(5, 100), T.y1 + Dd.RINGS_D + 75, T.y1 + Dd.RINGS_D + Dd.FIRE_W + 450]) {   // городок, кольца, огонь, край
+      const d = E.bakeData(Math.floor(cx / E.TILE), Math.floor(y / E.TILE));
+      for (const m of d.mat) assert(E.MATS[m], `краски ${m} нет`);
+    }
   });
 
   const { state } = await imp('core/state.js');
