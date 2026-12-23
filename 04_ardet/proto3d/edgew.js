@@ -11,7 +11,7 @@
 export const STRIDE = 73;                                 // единиц земли на круг фазы (два шага) при полной силе бега
 export const strideAt = k => STRIDE * Math.max(0.22, Math.min(1, k));                    // слабее бег — короче шаг, а не реже
 // числа: распад — когда выходит, уходит, может прийти снова, когда край уже рядом; единицы и секунды
-export const EW = { MEET: 62, LEAVE: 45, AGAIN: 30, LAST: 95, LEFT: 70, FROM: 150, GONE: 300, NEAR: 26, SAY_AT: 0.8, TALK: 2.8, TALK_D: 51, END_D: 44, TURN: 1.6 };
+export const EW = { MEET: 62, LEAVE: 45, AGAIN: 30, LAST: 95, LEFT: 70, FROM: 150, GONE: 300, NEAR: 26, SAY_AT: 0.8, TALK: 2.8, TALK_D: 51, END_D: 43, TURN: 1.6 };
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a + (b - a) * k;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -46,7 +46,7 @@ function nextFig(st, calm, still) {
 function tick(st, h, I) {
   const pace = I.calm ? 0.5 : 1;
   st.t += h;
-  { const k = 1 - Math.exp(-h / 0.2); st.vx += (I.vx - st.vx) * k; st.vz += (I.vz - st.vz) * k; }                       // ход идущего, сглаженный: с ним бежит и W
+  { const k = 1 - Math.exp(-h / (st.mode === 'talk' || st.mode === 'front' ? 0.09 : 0.2)); st.vx += (I.vx - st.vx) * k; st.vz += (I.vz - st.vz) * k; }   // ход идущего, сглаженный: с ним бежит и W; лицом к нему — держится плотнее
   st.rest = clamp(st.rest + (Math.hypot(st.vx, st.vz) < 9 ? h : -4 * h), 0, 2);
   const still = st.rest > 0.8, quiet = smooth((st.rest - 0.8) / 1.2);
   st.c = wrap(st.c + clamp(wrap(I.yaw - st.c) * (1 - Math.exp(-h / 0.4)), -1.1 * h, 1.1 * h));                            // фигуры поворачиваются за взглядом не спеша
@@ -60,10 +60,10 @@ function tick(st, h, I) {
   if (st.mode === 'run' || st.mode === 'in') {
     // край близко, а кружок не добежал — прибавляет, сколько нужно; не успеть и вдвое быстрее — сразу вперёд
     const f = st.fig, rem = f.kind === 'lap' ? (1 - f.u) * TAU * f.R : 0;
-    if (rem && (last || f.hurry)) f.hurry = clamp(rem / (135 * Math.max(0.3, eta - 0.45)), 1, 2);
+    if (rem && (last || f.hurry)) f.hurry = clamp(rem / (135 * Math.max(0.3, eta - 0.6)), 1, 2);
     if (!st.said && f.kind === 'lap' && f.u > 0.7) st.mode = 'talk';
-    else if (last && (still || eta < rem / 270 + 0.4)) st.mode = 'front';
-    else if (f.u >= 1) { if (last) st.mode = 'front'; else { st.mode = 'run'; nextFig(st, I.calm, still); } }
+    else if (last && (still || !rem || eta < rem / 270 + 0.55)) st.mode = 'front';
+    else if (f.u >= 1) { if (last || eta < 2.4) st.mode = 'front'; else { st.mode = 'run'; nextFig(st, I.calm, still); } }
   } else if (st.mode === 'talk' && st.talk >= EW.TALK) {
     st.talk = -1; st.laps = 1;
     if (last || eta < 1.8) st.mode = 'front';                                                                             // на кружок уже нет времени
@@ -84,7 +84,7 @@ function tick(st, h, I) {
     if (u0 < 45) { const k = 1 - Math.exp(-h / 0.13); st.wx += (Math.sin(a1) * v - st.wx) * k; st.wz += (Math.cos(a1) * v - st.wz) * k; }     // с места — сразу туда, куда надо
     else { const a = a0 + clamp(wrap(a1 - a0) * Math.min(1, 10 * h), -tw * h, tw * h); st.wx = Math.sin(a) * u1; st.wz = Math.cos(a) * u1; }
   } else if (st.mode === 'talk' || st.mode === 'front') {
-    const end = st.mode === 'front', D = mix(EW.END_D, EW.TALK_D, smooth((I.left - 22) / 48)), bt = st.g + (end ? 0.3 * quiet * Math.sin(st.t * 1.4) : 0.06 * Math.sin(st.t * 1.9)), gap = wrap(B - bt);
+    const end = st.mode === 'front', D = mix(EW.END_D, EW.TALK_D, smooth((I.left - Math.max(22, vOut * 0.32)) / Math.max(46, vOut * 0.66))), bt = st.g + (end ? 0.3 * quiet * Math.sin(st.t * 1.4) : 0.06 * Math.sin(st.t * 1.9)), gap = wrap(B - bt);
     const V = pace * (end && eta < 9 ? clamp((Math.abs(gap) * 44 + 20) / Math.max(0.2, eta - 0.35), 150, 270) : 185);
     let tx, tz;
     if (Math.abs(gap) > 0.7) {                                                                                            // сбоку или за спиной — обегает, а не сквозь

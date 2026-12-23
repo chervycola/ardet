@@ -9130,10 +9130,10 @@ test('край · бег: говорит раз за спуск — перед �
   }
 });
 test('край · бег: к падению стоит перед глазами лицом к тебе — и шагом, и бегом; падаешь — ни одной перемены', () => {
-  for (const run of [false, true]) for (const [x0, yaw] of [[12400, 0], [12600, 0], [12800, 0.3], [12600, -0.5]]) for (const seed of [1, 2]) {
-    const st = EWM.makeEdgeW(seed), rot = ROT.makeRot(); let x = x0, y = 23000, vx = 0, vy = 0, r = null, fell = false, back = 0, talked = 0, says = 0;
+  for (const run of [false, true]) for (const [x0, yaw, y0 = 23000] of [[12400, 0], [12600, 0], [12800, 0.3], [12600, -0.5], [24550, -Math.PI / 2, 11800], [12600, Math.PI, 620], [650, Math.PI / 2, 11800]]) for (const seed of [1, 2]) {
+    const st = EWM.makeEdgeW(seed), rot = ROT.makeRot(); let x = x0, y = y0, vx = 0, vy = 0, r = null, fell = false, back = 0, talked = 0, says = 0;
     for (let k = 0; k < 60 * 40 && !fell; k++) {
-      const dt = 1 / 60, d = RG.depthOut(x, y), w = (run ? 104 : 46) * ROT.slowAt('sand', d); ROT.rotStep(rot, { depth: d, still: false, dt });
+      const dt = 1 / 60, d = RG.depthOut(x, y), w = (run ? 104 : 46) * ROT.slowAt(ROT.elemAt(x, y), d); ROT.rotStep(rot, { depth: d, still: false, dt });
       vx += (-Math.sin(yaw) * w - vx) * 3.6 * dt; vy += (Math.cos(yaw) * w - vy) * 3.6 * dt; const p = ROT.rotPull(rot, { x, y, walk: 46, wantX: vx, wantY: vy, yaw }); x += (vx + p[0]) * dt; y += (vy + p[1]) * dt;
       const q = RG.depthOut(x, y); r = EWM.edgeWStep(st, { dt, level: rot.level, left: ROT.leftTo(q), eye: [x, y], yaw, out: EG.outwardAt(x, y), frozen: false, calm: false }); fell = ROT.fallsAt(q, rot.level); if (r.say) says++; if (st.said && st.talk < 0) { talked = 1; back = Math.max(back, Math.abs(angD(Math.atan2(-(r.x - x), r.z - y) - yaw))); }
     }
