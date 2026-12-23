@@ -204,10 +204,6 @@ uniform sampler2D uRoad, uRoadDay, uLand;
 uniform vec4 uNR;
 uniform vec2 uNRo;                                         // середина сцены в мире (x, y·ZS): перо стоит на мире, а не на сцене
 float nrHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-// улицы квартала бордюром (?nightstreet=curb; terrain.js nightStreetLit): uLit — слой света полотна яруса (1 — полотно ночью
-// светлеет, 0 — остаётся камнем улицы), uNS — есть ли он у яруса
-uniform sampler2D uLit;
-uniform float uNS;
 #endif
 // высота для горизонталей — гладко между узлами сетки (кубический сплайн четырьмя выборками):
 // по треугольникам сетки линия у самых ног шла бы ломаной
@@ -234,7 +230,6 @@ void main() {
   // по точке мира wp, а не сцены: мир дособирается вокруг идущего, а штрихи и срез стоят на своих местах
   float nk = uNR.z, road = 0.0;
   vec2 wp = vW.xz + uNRo;
-  float toneDay = tone;
   if (uNR.w > 0.5) {
     road = texture(uRoad, vUV).r;
     // земля в узлах — та же картинка узлов, что легла под тон (узлы на углах клеток: terrain.js toneCanvas). Дневная полоса легла
@@ -243,9 +238,6 @@ void main() {
     tone += nk * texture(uRoadDay, vUV).r * (land - 128.0 / 255.0);
     tone = mix(tone, uNR.y, nk * road);
   }
-  // улица бордюром: её полотно лежит в общем слое (кромка и срез — тем же пером, по общему краю с дорогами), а камень между
-  // бордюрами остаётся тёмным — тон дня, до точки; на дорогах (слой света — единица) тон полотна тот же; днём строка не читается
-  if (uNS > 0.5 && nk > 0.0) tone = mix(tone, toneDay, 1.0 - texture(uLit, vUV).r);
   float roadW = fwidth(road);
   // дорога легла поверх рельефа: ночью горизонтали на полотне сходят — точка за точкой, по свету
   bool cut = road > 0.5 && nrHash(floor(wp * 1.5) + 3.7) < nk;
@@ -1418,7 +1410,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
       params(gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE);
       return t;
     };
-    return { r: up(road.r), g: up(road.g), land: up(road.land), lit: road.lit ? up(road.lit) : null };   // lit — слой света полотна (улицы бордюром)
+    return { r: up(road.r), g: up(road.g), land: up(road.land) };
   };
   R.addLevel = (L, toneTex, decalTex, heightTex = null, roadTex = null) => {
     const v = vao();
@@ -1489,7 +1481,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
   // сцену — долой (перед сборкой другого места): буферы и картинки прежней освобождаются
   R.reset = () => {
     const delVao = o => { if (o && o.vao) gl.deleteVertexArray(o.vao); };
-    for (const L of R.levels) { delVao(L); for (const t of [L.toneTex, L.decalTex, L.heightTex, ...(L.roadTex ? [L.roadTex.r, L.roadTex.g, L.roadTex.land, L.roadTex.lit] : [])]) if (t) gl.deleteTexture(t); }
+    for (const L of R.levels) { delVao(L); for (const t of [L.toneTex, L.decalTex, L.heightTex, ...(L.roadTex ? [L.roadTex.r, L.roadTex.g, L.roadTex.land] : [])]) if (t) gl.deleteTexture(t); }
     for (const S of R.solids) delVao(S);
     for (const m of R.models.values()) { delVao(m); for (const b of [m.bp, m.bn, m.ba, m.bq, m.bi]) gl.deleteBuffer(b); }
     delVao(R.cards); delVao(R.points); delVao(R.sparks); delVao(R.dustPts);
@@ -1567,11 +1559,6 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
         if (nr) {
           gl.uniform4f(pt.u.uNR, nr[0], nr[1], nr[2], L.roadTex ? 1 : 0);
           if (L.roadTex) [L.roadTex.r, L.roadTex.g, L.roadTex.land].forEach((t, k) => { gl.activeTexture(gl.TEXTURE9 + k); gl.bindTexture(gl.TEXTURE_2D, t); });
-          // слой света полотна (улицы бордюром) — у яруса, по которому прошла улица. У прочих выборка не читается (uNS — ноль)
-          // и смотрит на слот тона: на своём слоте после пересборки места картинки может не быть
-          const lit = L.roadTex && L.roadTex.lit;
-          gl.uniform1f(pt.u.uNS, lit ? 1 : 0); gl.uniform1i(pt.u.uLit, lit ? 12 : 0);
-          if (lit) { gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, lit); }
         }
       }
       gl.bindVertexArray(L.vao);

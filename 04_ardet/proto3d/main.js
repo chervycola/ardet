@@ -200,11 +200,11 @@ const ARCHVOL = clamp(Math.round(qn('archvol', 9)), 0, 9);
 // штрих на постройках из плана (вопрос 2 записки о рисовке эпох, weave/EPOCH_DRAWING_2026-12-19.md; слово автора 20.12 —
 // всем кольцам): на гранях в тени, семьёй своего кольца (render.js SOLID_FS). ?bstroke=0 — растром, как было (для сравнения)
 const BSTROKE = qn('bstroke', 1) > 0;
-// улицы квартала ночью — проба к открытому вопросу (2) пункта Г7 (weave/UX_GAMEDEV_2026-12-21.md): первый поход начинается ночью
-// у двери дома, а дом стоит на главных улицах квартала, которых ночная дорога не печатает. ?nightstreet=curb — две главные улицы
-// бордюром, both — как дороги (полотно и кромки), trod — утоптанная стёжка по главной улице, от тропы запада до тропы к костру,
-// с отводом к порогу. Живёт внутри ночной дороги: без неё (?nightroad=0) флаг ничего не делает; без флага и с любым другим
-// словом полотно прежнее, днём кадр тот же (terrain.js nightStreet, toneCanvas; render.js TERRAIN_FS — слой света полотна)
+// улица дома ночью — проба к открытому вопросу (2) пункта Г7 (weave/UX_GAMEDEV_2026-12-21.md): первый поход начинается ночью
+// у двери дома, а дом стоит на главной улице квартала, которой ночная дорога не печатает. ?nightstreet=both — улица дома как
+// дорога (полотно и кромки), trod — утоптанная стёжка по ней, от тропы запада до тропы к костру; у порога полотно подходит
+// к ступени. Живёт внутри ночной дороги: без неё (?nightroad=0) флаг ничего не делает; без флага и с любым другим словом
+// полотно прежнее, днём кадр тот же (terrain.js nightStreet, toneCanvas); рисовальщик пробы не знает
 const NIGHT_STREET = nightStreetOf(Q.get('nightstreet'));
 let shell = null, worldUp = false;
 
@@ -229,7 +229,7 @@ const formKeyOf = l => (l && FORM_IDS.has(l.streetKey) ? l.streetKey : l && l.id
 const SP = W.D.trailPoint('south', 0);                 // где южная тропа выходит из городка (проход в вале)
 const CF = loc('campfire');
 const WHL = loc('wake_house'), HOUSE_K = TOWN_BUILDS.find(b => b[0] === 'wake_house')[2];
-// улицы квартала ночью (проба ?nightstreet=): что кладётся в полотно; порог дома — в точках мира: под ним полотна нет
+// улица дома ночью (проба ?nightstreet=): что кладётся в полотно; порог дома — в точках мира: полотно подходит к нему
 const STREET = NIGHT_STREET ? nightStreet(NIGHT_STREET, W.arteryLines, [WHL.x + WHL.w / 2 + HOUSE_STEP[0] * HOUSE_K, WHL.y + WHL.h + HOUSE_STEP[2] * HOUSE_K / ZS, WHL.x + WHL.w / 2 + HOUSE_STEP[1] * HOUSE_K, WHL.y + WHL.h + HOUSE_STEP[3] * HOUSE_K / ZS]) : null;
 const SCENES = {
   // дом пробуждения: каждый вход в мир — здесь, сидя на краю своей кровати (weave/HOUSE.md); лицом — ко второй кровати и к проёму сеней
