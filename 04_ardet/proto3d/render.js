@@ -943,9 +943,9 @@ void main() {
     x = g * R * (aT.y > 0.75 ? 0.4 + 0.62 * q : aT.x); vCode = 0.8;
   } else if (part < 2.5) {                                             // клинья свечой у земли
     float g = h1(seed * 37.0) > 0.5 ? 1.0 : -1.0, q = sin(t * 1.05 + seed * 20.0 + aT.w * 2.4);
-    float fk = smoothstep(600.0, 2100.0, dist);                        // издали свечи больше: полоса огня переходит в нитку на горизонте
-    v = aT.y * (aT.w < 0.5 ? mix(0.42 + 0.08 * q, 0.86, fk) : 0.26 + 0.06 * q) + (aT.x != 0.0 ? 0.13 * (h1(seed * 47.0 + aT.x) - 0.5) : 0.0);
-    x = R * (aT.w < 0.5 ? aT.x * mix(0.72, 1.15, fk) + step(0.5, aT.y) * 0.3 * sin(t * 0.7 + seed * 44.0) : g * (0.6 + aT.x * 0.34)); front = 1.0; vCode = 0.6;
+    float fk = max(smoothstep(600.0, 2100.0, dist), 0.3 * smoothstep(110.0, 380.0, dist));   // издали свечи больше: полоса огня переходит в нитку на горизонте
+    v = aT.y * (aT.w < 0.5 ? mix(0.35 + 0.07 * q, 0.86, fk) : 0.21 + 0.05 * q) + (aT.x != 0.0 ? 0.13 * (h1(seed * 47.0 + aT.x) - 0.5) : 0.0);
+    x = R * (aT.w < 0.5 ? aT.x * mix(0.62, 1.15, fk) + step(0.5, aT.y) * 0.3 * sin(t * 0.7 + seed * 44.0) : g * (0.58 + aT.x * 0.26)); front = 1.0; vCode = 0.6;
   } else if (part < 3.5) {                                             // светлый просвет: поднимается внутри тела и сходит на нет
     float c = t / (3.4 + 2.0 * h1(seed * 71.0 + aT.w)) + h1(seed * 5.0 + aT.w * 3.0), q = fract(c), z = h1(floor(c) * 0.71 + seed * 29.0 + aT.w);
     float k = pow(sin(3.14159 * q), 0.6) * smoothstep(9.0, 14.0, R * px);
