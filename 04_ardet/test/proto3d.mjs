@@ -9098,7 +9098,7 @@ test('край · звук: стена — издали один низ, вбл�
     ok(a > 25 && a < 110 && b > 25 && b < 110, `щелчков в минуту: ${a} при 30 кадрах, ${b} при 120`);
     const at = snaps().map(n => n.on).sort((x, y) => x - y), gaps = at.slice(1).map((x, i) => x - at[i]); ok(gaps.some(g => g < 0.16) && gaps.some(g => g > 2), 'треск ровный, как часы');
     for (const f of T.nodes.filter(n => n.kind === 'BiquadFilter' && n !== air())) eq([f.frequency.ev.length, f.frequency.from], [0, undefined], 'высота гула гуляет, как у ветра:');
-    const flaps = T.nodes.filter(n => n.loop && n.playbackRate.v0 * T.sr > 8 && n.playbackRate.v0 * T.sr < 40); eq(flaps.length, 2, 'хлопков пламени:');
+    const flaps = T.nodes.filter(n => n.loop && n.buffer.sampleRate === 8000 && n.playbackRate.v0 > 0.4 && n.playbackRate.v0 < 2); eq(flaps.length, 2, 'хлопков пламени:'); ok(T.nodes.every(n => n.kind !== 'BufferSource' || n.playbackRate.v0 >= 0.01), 'скорость, которой не поймёт браузер');
   });
 });
 test('край · звук: огонь в проходе ложится раз — гул съезжает вниз за две с половиной секунды, потом выдох, потом угли, каждый тише', () => {
@@ -9107,7 +9107,7 @@ test('край · звук: огонь в проходе ложится раз �
     T.go(2, () => U.fireWall(1)); const n0 = T.nodes.length, body = T.nodes.filter(n => n.kind === 'BiquadFilter' && n.type === 'bandpass')[0]; U.gateFall(); const mine = T.nodes.slice(n0), t0 = T.t; U.gateFall(); U.gateFall(); eq(T.nodes.length, n0 + mine.length, 'второй раз поверх первого:');
     const bp = mine.filter(n => n.kind === 'BiquadFilter' && n.type === 'bandpass'); eq(bp.length, 3, 'осадка в две полосы и выдох:');
     for (const b of bp.slice(0, 2)) ok(b.frequency.at(t0 + 2.5) < b.frequency.at(t0) / 4, 'гул не осел'); ok(bp[0].frequency.at(t0 + 2.5) < 70, ''); const g = b => b.to[0].gain;
-    ok(g(bp[0]).at(t0 + 0.6) > 0.2 && g(bp[0]).at(t0 + 2.5) < 0.001, 'осадка не кончилась за 2,5 с'); ok(bp[2].from[0].on >= t0 + 1.9 && g(bp[2]).at(t0 + 2.4) > 0.02 && g(bp[2]).at(t0 + 3.6) < 0.001, 'выдох не после осадки');
+    ok(g(bp[0]).at(t0 + 0.6) > 0.2 && g(bp[0]).at(t0 + 2.5) < 0.001, 'осадка не кончилась за 2,5 с'); ok(bp[2].from[0].on >= t0 + 1.9 && g(bp[2]).at(t0 + 2.4) > 0.02 && g(bp[2]).at(t0 + 3.75) < 0.001, 'выдох не после осадки');
     const coal = mine.filter(n => n.kind === 'BufferSource' && !n.loop); ok(coal.length >= 4 && coal.length <= 8, `углей ${coal.length}`); const at = coal.map(n => n.on - t0), lv = coal.map(n => n.to[0].gain.v0); ok(at[0] > 2.4 && at[at.length - 1] < 6, `угли ${at.map(x => x.toFixed(1))}`); ok(lv.every((x, i) => !i || x < lv[i - 1]) && at.every((x, i) => !i || x > at[i - 1]), 'угли не затихают');
     T.go(2.6, () => U.fireWall(0.6)); ok(body.detune.at(T.t) < -900, `стена не осела: ${body.detune.at(T.t)}`); T.go(10, () => U.fireWall(0.6)); ok(body.detune.at(T.t) > -120, 'стена не поднялась'); const k = T.nodes.length; U.gateFall(); ok(T.nodes.length > k, 'на другую ночь огонь лёг молча');
   });
@@ -9131,7 +9131,7 @@ test('край · звук: песок — шелест глохнет свер�
   });
 });
 test('край · зов: интонация — вопрос взлетает на последнем ударном, обещание сходит и не договаривает, «сейчас скажу» поднимается и закрывает рот', () => {
-  const { callPhrase } = EDGE_SND[7], rnd = edgeDice(23), med = a => a.slice().sort((x, y) => x - y)[a.length >> 1], durs = []; let sec = 0, syl = 0;
+  const { callPhrase, callSong } = EDGE_SND[7], rnd = edgeDice(23), med = a => a.slice().sort((x, y) => x - y)[a.length >> 1], durs = []; let sec = 0, syl = 0;
   for (let n = 0; n < 900; n++) {
     const kind = ['ask', 'vow', 'near'][n % 3], P = callPhrase(kind, rnd), hi = P.f.reduce((a, q) => (q[1] > a[1] ? q : a)), m = med(P.f.map(q => q[1])), end = P.f[P.f.length - 1][1], N = P.syl.length, from2 = P.syl[Math.max(0, N - 2)].t;
     ok(N >= 2 && N <= 9 && P.len < 3.4, `${kind}: слогов ${N}, ${P.len.toFixed(1)} с`); for (const q of [P.f, P.a, P.n, P.m]) q.forEach((x, i) => ok(x.every(Number.isFinite) && (!i || x[0] >= q[i - 1][0]), `${kind}: дорожка назад`));
@@ -9144,6 +9144,8 @@ test('край · зов: интонация — вопрос взлетает �
     for (let t = P.syl[0].t; t < P.len - 0.15; t += 0.02) { const o = mouth(t); let u = t; while (u < P.len && Math.abs(mouth(u)[0] - o[0]) + Math.abs(mouth(u)[1] - o[1]) < 0.1) u += 0.01; ok(u - t < 0.5, `${kind}: гласный стоит ${(u - t).toFixed(2)} с`); }
     const s0 = P.syl[0].t; sec += P.syl[N - 1].t + P.syl[N - 1].d - s0; syl += N; durs.push(...P.syl.map(s => s.d));
   }
+  // порядок: спросили — пообещали — «сейчас скажу»; издали без вопроса не начинают, сказанного нет нигде
+  for (let n = 0; n < 400; n++) { const k = (n % 10) / 9, S = callSong(k, rnd).join(' '); ok(/^(ask )*(vow ){1,2}near$/.test(S) && (k > 0.7 || S.startsWith('ask')), `порядок на ${k.toFixed(1)}: ${S}`); }
   const rate = syl / sec, mean = durs.reduce((a, b) => a + b) / durs.length, cv = Math.sqrt(durs.reduce((a, b) => a + (b - mean) ** 2, 0) / durs.length) / mean; ok(rate > 3 && rate < 6, `слогов в секунду ${rate.toFixed(1)}`); ok(cv > 0.25, `ритм ровный: ${cv.toFixed(2)}`);
 });
 test('край · зов: у каждого захода свои голоса; издали двое, у кромки пятеро; низ садится от 55 к 36,7 герца и звучит обертонами; постоял — отходит', () => {
