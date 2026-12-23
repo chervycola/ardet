@@ -739,6 +739,7 @@ in vec3 vW; in vec3 vN; flat in vec4 vAtt; in vec4 vPat;
 layout(location=0) out vec4 o;
 uniform float uHatch;
 uniform float uRedNight;                                            // ночь, а форма помечена «киноварь массой» (main.js redmass — колоннада): её киноварь печатает тон
+uniform vec3 uEye;                                                  // глаз: у штриха по телу формы края, уходящие от него, гуще (OWN)
 uniform float uKeep;                                                // форма, которую распад не берёт (R.setModel keep): точка помечена — A 0,75 вместо 1 и 0,25 вместо 0
 uniform int uRevealN;
 uniform vec4 uReveal[4];
@@ -804,8 +805,11 @@ void main() {
   // перо по суткам: к ночи на линиях пропуски (сплошная заливка тени и клетка — не линии, их не трогает)
   float k1 = penKeep(f1, a1, fwidth(f1), fwidth(a1)), k2 = penKeep(f2, a2, fwidth(f2), fwidth(a2));
   float ink = 0.0, tone, pc, ic;
+  // круглое кругло: у штриха по телу край, уходящий от глаза, на светлом темнеет, а на чёрном — светлеет (лоск по складкам)
+  float rim = OWN ? pow(1.0 - abs(dot(n, normalize(uEye - vW))), 2.2) : 0.0;
   if (paper) {
     float D = 1.0 - lum;
+    if (OWN) D = max(D, min(D + rim * 0.62, 0.9));
     pc = red ? 0.8 : 0.4; ic = 0.2;
     if (D > 0.94 && !red) {
       // глухая тень: сплошная ночь, по ней редкий светлый штрих по форме — чем светлее вещь, тем он чаще (ступени и стены в тени читаются)
@@ -815,7 +819,7 @@ void main() {
       tone = D > 0.94 ? 0.0 : 0.3 + 0.7 * lum;
     }
   } else {
-    ink = strokes(f1, lum * 1.5) * k1;
+    ink = strokes(f1, OWN ? smoothstep(0.3, 1.7, l) * 0.62 + rim * 0.5 * smoothstep(0.08, 0.5, l) : lum * 1.5) * k1;
     pc = 0.2; ic = 0.4;
     tone = lum * 0.4;
   }
@@ -2072,7 +2076,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
       gl.useProgram(pm.p);
       gl.uniformMatrix4fv(pm.u.uVP, false, VP);
       { const w = F.wind || [1, 0, 0, 0], g = F.gust || [0, 0, 0, 0]; gl.uniform4f(pm.u.uWind, w[0], w[1], w[2], w[3]); gl.uniform4f(pm.u.uGust, g[0], g[1], g[2], g[3]); }   // тень качается вместе с деревом
-      if (!depthOnly) { setLight(pm, F); gl.uniform1f(pm.u.uHatch, F.hatch ? 1 : 0); gl.uniform1f(pm.u.uDry, F.dry || 0); }
+      if (!depthOnly) { setLight(pm, F); gl.uniform1f(pm.u.uHatch, F.hatch ? 1 : 0); gl.uniform1f(pm.u.uDry, F.dry || 0); gl.uniform3fv(pm.u.uEye, F.eye); }
       { const rn = F.revealN || 0; gl.uniform1i(pm.u.uRevealN, rn); if (rn) gl.uniform4fv(pm.u.uReveal, F.reveal); }
       for (const m of R.models.values()) {
         if (!m.on || !m.n || (depthOnly && !m.shadow)) continue;
