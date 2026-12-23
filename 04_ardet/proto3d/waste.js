@@ -507,10 +507,12 @@ export function buildChromeRock(m, g) {
 // ── МЕЛОЧЬ ПУСТЫНИ ── кости и треснувшая корка — из первой заготовки пустоши (archive/ardet_wasteland.html: «Bones
 // scattered at edges», «Cracked earth at edges»). Кучками, редко, только в песке за огнём; места — от мира, а не от сцены:
 // откуда бы её ни собрали, кость лежит там же. Без слов и упоров. m — в осях сцены; ground(x, y) — земля мира
-export const SCATTER = { CELL: 130, REACH: 900, MAX: 24, SKIP: 30 };
+export const SCATTER = { CELL: 130, REACH: 900, MAX: 24, SKIP: 30, FACES: 6200 };   // FACES — столько граней набралось, и дальние кучки не ставятся
 const CRUST = { D: 25, N: 19 };
+// рёбра за южными воротами купола стоят всегда: их видно тому, кто выходит
+const BEHIND = { x: 12658, y: 23229, s: 28847, kind: 'ribs' };
 export function wasteSpots(cx, cy, ground) {
-  const { CELL, REACH, MAX, SKIP } = SCATTER, out = [], own = WASTE_AT;
+  const { CELL, REACH, MAX, SKIP } = SCATTER, out = [], own = WASTE_AT, b = { ...BEHIND, far: Math.hypot(BEHIND.x - cx, BEHIND.y - cy) }; if (b.far < REACH - 40) out.push(b);
   for (let i = Math.floor((cx - REACH) / CELL); i <= (cx + REACH) / CELL; i++) for (let j = Math.floor((cy - REACH) / CELL); j <= (cy + REACH) / CELL; j++) {
     const r = hh(i, j, 191); if (r > 0.44) continue;
     let x = (i + 0.2 + 0.6 * hh(i, j, 193)) * CELL, y = (j + 0.2 + 0.6 * hh(i, j, 195)) * CELL;
@@ -521,7 +523,7 @@ export function wasteSpots(cx, cy, ground) {
     if (own.some(q => x > q.x + q.box[0] - SKIP && x < q.x + q.box[1] + SKIP && y > q.y + q.box[2] - SKIP && y < q.y + q.box[3] + SKIP) || out.some(q => Math.hypot(q.x - x, q.y - y) < 70)) continue;
     out.push({ x, y, far, s: i * 57 + j * 131, kind: crust ? 'crust' : r < 0.23 ? 'ribs' : r < 0.31 ? 'skull' : r < 0.38 ? 'spine' : 'loose' });
   }
-  return out.sort((a, b) => a.far - b.far).slice(0, MAX);
+  return out.sort((a, q) => (q === b) - (a === b) || a.far - q.far).slice(0, MAX);
 }
 const RIB = (m, G, x, z, a, len, s, o) => { const c = Math.cos(a), q = Math.sin(a), n = 6; for (let k = 0; k < n; k++) for (const e of [-1, 1]) { if (hh(k, s + e, 201) < 0.16) continue; const d = (k - (n - 1) / 2) * len / n, H = len * (0.5 - 0.05 * Math.abs(k - 2)) * (0.7 + 0.45 * hh(k, s + e, 203)), P = (u, h) => { const lx = d + 0.6 * h * 0.2, lz = e * u; const X = x + lx * c + lz * q, Z = z - lx * q + lz * c; return [X, G(X, Z) + h, Z]; }; m.tube([P(H * 0.62, -1.4), P(H * 0.7, H * 0.36), P(H * 0.5, H * 0.78), P(H * 0.1, H)], t => 0.68 - 0.36 * t, 3, o); } };
 const VERT = (m, G, x, z, a, n, s, o) => { for (let k = 0; k < n; k++) { const t = a + Math.sin(k * 0.42 + s) * 0.35, X = x + Math.cos(a) * k * 2.7 + Math.sin(k * 0.5 + s) * 2.2 * Math.sin(a), Z = z - Math.sin(a) * k * 2.7 + Math.sin(k * 0.5 + s) * 2.2 * Math.cos(a), r = 1.1 - 0.05 * k; m.push().move(X, G(X, Z) + 0.35, Z).rotY(t).rotZ((hh(k, s, 205) - 0.5) * 0.4); m.box(-0.85, -0.6, -r * 0.7, 0.85, r, r * 0.7, { ...o, skip: 'd' }); m.tri([-0.5, r, 0], [0.6, r, 0], [0.9, r + 1.7, 0], o); m.quad([-0.35, 0.3, -r - 1.2], [0.35, 0.3, -r - 1.2], [0.35, 0.3, r + 1.2], [-0.35, 0.3, r + 1.2], o); m.pop(); } };
@@ -545,8 +547,10 @@ function crustAt(m, G, x, z, s, tone) {
   });
 }
 export function wasteScatter(m, { cx, cy, ground, tone = 0.62 }) {
-  const G = (X, Z) => ground(X + cx, Z + cy), spots = wasteSpots(cx, cy, ground);
-  for (const q of spots) {
+  const G = (X, Z) => ground(X + cx, Z + cy), n0 = m.count, spots = [];
+  for (const q of wasteSpots(cx, cy, ground)) {
+    if (m.count - n0 > SCATTER.FACES) break;
+    spots.push(q);
     const x = q.x - cx, z = q.y - cy, s = q.s, a = hh(s, 1, 221) * TAU, o = { ...BONE, id: m.id() }, put = (dx, dz, sink, turn, tilt, roll, fn) => { const X = x + dx, Z = z + dz; m.push().move(X, G(X, Z) - sink, Z).rotY(turn).rotZ(tilt).rotX(roll); fn(); m.pop(); };
     if (q.kind === 'crust') crustAt(m, G, x, z, s, tone);
     if (q.kind === 'ribs') { RIB(m, G, x, z, a, 22, s, o); VERT(m, G, x + Math.cos(a) * 14, z - Math.sin(a) * 14, a, 7, s, { ...BONE, id: m.id() }); }
