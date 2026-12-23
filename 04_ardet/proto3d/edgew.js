@@ -84,7 +84,7 @@ function tick(st, h, I) {
     if (u0 < 45) { const k = 1 - Math.exp(-h / 0.13); st.wx += (Math.sin(a1) * v - st.wx) * k; st.wz += (Math.cos(a1) * v - st.wz) * k; }     // с места — сразу туда, куда надо
     else { const a = a0 + clamp(wrap(a1 - a0) * Math.min(1, 10 * h), -tw * h, tw * h); st.wx = Math.sin(a) * u1; st.wz = Math.cos(a) * u1; }
   } else if (st.mode === 'talk' || st.mode === 'front') {
-    const end = st.mode === 'front', D = mix(EW.END_D, EW.TALK_D, smooth((I.left - Math.max(22, vOut * 0.32)) / Math.max(46, vOut * 0.66))), bt = st.g + (end ? 0.3 * quiet * Math.sin(st.t * 1.4) : 0.06 * Math.sin(st.t * 1.9)), gap = wrap(B - bt);
+    const end = st.mode === 'front', D = mix(EW.END_D, EW.TALK_D, smooth((I.left - Math.max(8, vOut * 0.24)) / Math.max(24, vOut * 0.6))), bt = st.g + (end ? 0.3 * quiet * Math.sin(st.t * 1.4) : 0.06 * Math.sin(st.t * 1.9)), gap = wrap(B - bt);
     const V = pace * (end && eta < 9 ? clamp((Math.abs(gap) * 44 + 20) / Math.max(0.2, eta - 0.35), 150, 270) : 185);
     let tx, tz;
     if (Math.abs(gap) > 0.7) {                                                                                            // сбоку или за спиной — обегает, а не сквозь
