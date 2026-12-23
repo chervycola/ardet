@@ -59,6 +59,7 @@ const EG = await import('../proto3d/edge.js');                // край: па�
 const RG = await import('../proto3d/rimgeo.js');              // мера края: огонь, проход, глубина за ним
 const ROT = await import('../proto3d/rot.js');                // за огнём: распад, лента, песок, падение
 const DN = await import('../proto3d/dunes.js');               // барханы за огнём
+const EWM = await import('../proto3d/edgew.js');              // край: W бежит вокруг, говорит и встаёт (слово автора 28.11)
 const GJF = await import('../src/world/jesterFire.js');       // костёр W у огня прежней игры
 const GBR = await import('../src/world/brainrot.js');         // распад прежней игры
 const GMIND = await import('../src/render/mindfx.js');        // сон в ходе мха прежней игры
@@ -9026,6 +9027,124 @@ test('край · кольцо огня — порог: в огне мир то�
   let cur = { ring: 9, side: 'south' }; const z = mk(W.D.RINGS, W.D.ringAt, () => 'south', () => cur), seen = [];
   const path = []; for (let y = 22300; y < 22700; y += 4) path.push(y); for (const y of [...path, ...path.slice().reverse()]) { const q = z(12600, y); if (q.ring !== cur.ring) { seen.push(`${cur.ring}→${q.ring}`); cur = q; } }
   eq(seen, ['9→11', '11→9'], 'швы:');
+});
+
+// ═══ КРАЙ · W БЕЖИТ (proto3d/edgew.js и бег в models.js; слово автора 28.11: «бегает вокруг … как собачка и резко останавливается») ═══
+const angD = a => Math.atan2(Math.sin(a), Math.cos(a)), DEG = Math.PI / 180;
+const wSame = (a, b) => ['p', 'n', 'a', 'q', 'i'].every(k => a[k].length === b[k].length && a[k].every((v, i) => v === b[k][i]));
+const wChains = s => [...s.tails, ...s.collar, ...s.dags, ...s.tippets, s.tail];
+// бег на n шагов мира: фаза идёт way·0,15 за шаг (девять радиан в секунду)
+function wRunOn(sim, tk, n, k, way = 1) { for (let i = 0; i < n; i++) { tk++; sim.run = { k, ph: sim.run.ph + way * 0.15, stop: 0 }; MD.stepWSim(sim, tk, 0); } return tk; }
+const wRunner = (k = 1, way = 1, n = 100) => { const sim = MD.makeWSim(); sim.run = { k, ph: 0, stop: 0 }; MD.settleWSim(sim, 300, 0); return { sim, tk: wRunOn(sim, 300, n, k, way) }; };
+// ровный ход глаза и W вокруг него: yaw(t), v(t) — ед/с вперёд; распад и остаток — постоянные или свои
+function wAround({ sec = 40, hz = 60, seed = 1, yaw = () => 0, v = () => 42, level = () => 75, left = () => 999, calm = false, out = [0, 1] }) {
+  const st = EWM.makeEdgeW(seed), T = []; let x = 0, z = 0;
+  for (let i = 1; i <= Math.round(sec * hz); i++) {
+    const t = i / hz, y = yaw(t), s = v(t) / hz; x -= Math.sin(y) * s; z += Math.cos(y) * s;
+    const r = EWM.edgeWStep(st, { dt: 1 / hz, level: level(t), left: left(t, x, z), eye: [x, z], yaw: y, out, frozen: false, calm }), dx = r.x - x, dz = r.z - z;
+    T.push({ ...r, t, d: Math.hypot(dx, dz), fi: angD(Math.atan2(-dx, dz) - y), off: Math.abs(angD(Math.atan2(-dx, -dz) - r.yaw)), rx: dx, rz: dz, mode: st.mode, kind: st.fig && st.fig.kind });
+  }
+  return T;
+}
+const wShare = (T, half) => T.filter(q => q.on && Math.abs(q.fi) < half * DEG).length / T.filter(q => q.on).length;
+test('край · бег: без бега фигура и цепочки W — прежние до последнего числа: каскад, нож, у огня', () => {
+  // суммы сняты с прежнего кода (main 213e1f1): сорок шагов каскада, ножа на пальце, посиделок у огня
+  for (const [tk0, night, head, mode, count, want] of [[100, false, 0, 'каскад', 2449, 111.2459], [1700, false, 0.3, 'балансирует нож', 2417, 179.45442], [4300, true, -0.2, 'сидит у огня', 2505, 55.97873]]) {
+    const mk = run => { const s = MD.makeWSim(), mem = {}; s.jug.fire = [-22, 0, 61]; if (run) s.run = { k: 0, ph: 1, stop: 0 }; const j = t => MD.jugDrive(s.jug, mem, q => LF.wMode(q, night), t); j(tk0); MD.settleWSim(s, tk0, head); for (let i = 1; i <= 40; i++) { if (run) s.run.ph += 0.2; j(tk0 + i); MD.stepWSim(s, tk0 + i, head); } return s; };
+    const a = mk(false), b = mk(true), ma = MD.buildW(new Mesh(), tk0 + 40, head, a), mb = MD.buildW(new Mesh(), tk0 + 40, head, b); let sum = 0; for (let i = 0; i < ma.p.length; i++) sum += ma.p[i] * Math.sin(i * 0.37 + 1);
+    eq([a.jug.mode, ma.count], [mode, count], ''); ok(Math.abs(sum - want) < 1e-3, `${mode}: сумма ${sum.toFixed(5)}, была ${want}`);
+    ok(wSame(ma, mb), `${mode}: с пустым sim.run фигура другая`); wChains(a).forEach((c, i) => ok(c.p.every((v, j) => v === wChains(b)[i].p[j]), `${mode}: цепочка ${i} другая`));
+  }
+});
+test('край · бег: шаг длинный — опора едет ровно с землёй, есть полёт, ноги не под землёй; корпус вперёд, лицо прямо, в руках пусто', () => {
+  for (const f of [-0.1, -0.05, 0, 0.05, 0.1]) { const a = MD.runFoot(f), b = MD.runFoot(f + 0.02); ok(Math.abs((b[0] - a[0]) / 0.02 + EWM.STRIDE) < 6, `опора на доле ${f}: ${((b[0] - a[0]) / 0.02).toFixed(1)}`); }
+  let air = 0, n = 0; const zs = [[], []];
+  for (let q = 0; q < 24; q++) {
+    const { sim, tk } = q ? { sim: MD.makeWSim(), tk: 300 } : wRunner(); if (q) { sim.run = { k: 1, ph: q / 24 * 2 * Math.PI, stop: 0 }; MD.settleWSim(sim, 300, 0); }
+    const m = MD.buildW(new Mesh(), tk, 0, sim); let low = 9, face = null; const vz = [1e9, 1e9];
+    for (let i = 0; i < m.p.length; i += 3) { const [x, y, z] = [m.p[i], m.p[i + 1], m.p[i + 2]]; ok(Number.isFinite(x + y + z), 'не число'); low = Math.min(low, y); if (Math.abs(m.a[i / 3 * 4 + 1] - C.BONE) < 1e-6) (face = face || []).push([x, y, z]); if (y < 11 && z < 0) { const s = x < 0 ? 0 : 1; vz[s] = Math.min(vz[s], z); } }
+    n++; if (low > 0.8) air++; ok(low > -0.75, `фаза ${q}: ниже земли на ${(-low).toFixed(2)}`); vz.forEach((v, s) => zs[s].push(v));
+    ok(face && Math.max(...face.map(p => p[2])) - Math.min(...face.map(p => p[2])) < 1e-6, `фаза ${q}: лицо наклонено`); ok(face.some(p => p[1] > 35), 'голова опущена');
+    const run = MD.runOf(sim); ok(run.w === 1 && run.e === 0, JSON.stringify(run)); ok(m.count < 2560, `граней ${m.count}`);
+  }
+  ok(air >= n * 0.2, `в полёте ${air} из ${n}`); ok(zs.every(z => Math.min(...z) < -14), `нога назад: ${zs.map(z => Math.min(...z).toFixed(1))}`);
+  // оружие — за спиной: ни одной стальной грани клинка перед грудью; у каскада — есть
+  const steel = m => { let k = 0; for (let i = 0; i < m.p.length; i += 3) if (m.a[i / 3 * 4] === MD.STEEL.tone && m.a[i / 3 * 4 + 1] === 0 && m.p[i + 2] > 4) k++; return k; }, r = wRunner();
+  ok(steel(MD.buildW(new Mesh(), r.tk, 0, r.sim)) === 0, 'оружие в руках на бегу'); ok(steel(MD.buildW(new Mesh(), 1000)) > 0, 'у каскада стали нет — проверка пустая');
+});
+test('край · бег: хвосты, подол и хвост отстают от бега, спиной вперёд — не отстают; k ведёт бег плавно', () => {
+  const f = wRunner(1, 1), b = wRunner(0.45, -1), zt = s => s.tails.map(c => c.point(c.n)[2] - c.point(0)[2]);
+  ok(Math.max(...zt(f.sim)) < -3.5, `хвосты колпака вперёд бегом: ${zt(f.sim).map(v => v.toFixed(1))}`); ok(Math.min(...zt(b.sim)) > -3, `спиной вперёд: ${zt(b.sim).map(v => v.toFixed(1))}`);
+  const tl = f.sim.tail, tip = tl.point(tl.n); ok(tip[2] < -10 && tip[1] > 9, `хвост на бегу: ${tip.map(v => v.toFixed(1))}`);
+  // из покоя в бег и обратно: между соседними шагами ни одна точка не прыгает
+  const sim = MD.makeWSim(); sim.run = { k: 0, ph: 0, stop: 0 }; MD.settleWSim(sim, 200, 0); let was = null, worst = 0;
+  for (let i = 1; i <= 90; i++) { const k = i < 40 ? Math.min(1, i / 30) : Math.max(0, 1 - (i - 50) / 30); sim.run = { k, ph: i * 0.15, stop: 0 }; MD.stepWSim(sim, 200 + i, 0); const m = sim.tails[0].point(6).concat(sim.tail.point(13)); if (was) worst = Math.max(worst, ...m.map((v, j) => Math.abs(v - was[j]))); was = m; }
+  ok(worst < 4.5, `скачок ${worst.toFixed(2)}`); eq(MD.runOf(sim), null, 'после бега — прежний W:');
+});
+test('край · бег: встал как вкопанный — за десятую секунды на обеих ногах, руки по швам, лицо прямо, дальше ни одной перемены', () => {
+  for (const [hz, steps] of [[60, 6], [20, 2]]) for (const way of [1, -1]) {
+    const { sim, tk } = wRunner(way > 0 ? 1 : 0.45, way, 77); let t = tk;
+    for (let i = 0; i < steps; i++) { t += 60 / hz; sim.run = { k: sim.run.k, ph: sim.run.ph, stop: 1 }; MD.stepWSim(sim, t, 0); }
+    const a = MD.buildW(new Mesh(), t, 0, sim), snap = MD.makeWSim(); snap.run = { k: 1, ph: 2, stop: 1 }; MD.settleWSim(snap, 5000, 0);
+    ok(wSame(a, MD.buildW(new Mesh(), 5000, 0, snap)), `${hz} к/с: снимок стоящего другой`);
+    for (const d of [1, 2.5, 9, 40, 333, 900 - (t % 900) + 3]) { t += d; sim.run = { k: 0, ph: sim.run.ph + d, stop: 1 }; MD.stepWSim(sim, t, 0); ok(wSame(a, MD.buildW(new Mesh(), t, 0, sim)), `${hz} к/с: через ${d} шагов что-то изменилось`); }
+    wChains(sim).forEach((c, i) => ok(c.tipSpeed() === 0, `цепочка ${i} качается`));
+    // обе ступни на земле, врозь; кисти у бёдер
+    const foot = [0, 1].map(s => { let lo = 9; for (let i = 0; i < a.p.length; i += 3) if ((a.p[i] < 0) === (s === 0) && Math.abs(a.p[i]) > 1.5 && Math.abs(a.p[i]) < 9 && Math.abs(a.p[i + 2]) < 8 && a.p[i + 1] < 3) lo = Math.min(lo, a.p[i + 1]); return lo; }); ok(foot.every(v => v < 0.2 && v > -0.4), `ступни: ${foot.map(v => v.toFixed(2))}`);
+  }
+  const { sim, tk } = wRunner(), mid = []; let t = tk, was = MD.buildW(new Mesh(), t, 0, sim).p.slice(); for (let i = 0; i < 6; i++) { t++; sim.run = { ...sim.run, stop: 1 }; MD.stepWSim(sim, t, 0); const p = MD.buildW(new Mesh(), t, 0, sim).p; mid.push(Math.max(...p.map((v, j) => Math.abs(v - was[j])))); was = p.slice(); }
+  ok(Math.max(...mid) < 12 && mid[5] > 0, `по кадрам: ${mid.map(v => v.toFixed(1))}`);
+});
+test('край · бег: носится вокруг — не ближе 26, чаще перед глазами: у стола от 45 % времени, на телефоне от 20 %', () => {
+  for (const seed of [1, 2, 3, 4]) for (const v of [30, 44, 74]) {
+    const T = wAround({ seed, sec: 45, v: () => v, yaw: t => 0.5 * Math.sin(t * 0.25) }).filter(q => q.on), mn = Math.min(...T.map(q => q.d)), far = Math.max(...T.filter(q => q.t > 2).map(q => q.d));
+    ok(mn >= 26, `зерно ${seed}, ход ${v}: ближе всего ${mn.toFixed(1)}`); ok(far < 118 && far > 70, `зерно ${seed}, ход ${v}: дальше всего ${far.toFixed(0)}`);
+    const a = wShare(T, 44.5), b = wShare(T, 14.4); ok(a >= 0.45 && b >= 0.2, `зерно ${seed}, ход ${v}: стол ${(a * 100).toFixed(0)} %, телефон ${(b * 100).toFixed(0)} %`);
+    let jump = 0; for (let i = 1; i < T.length; i++) jump = Math.max(jump, Math.hypot(T[i].x - T[i - 1].x, T[i].z - T[i - 1].z) * 60); ok(jump < 330, `зерно ${seed}, ход ${v}: рывок ${jump.toFixed(0)} ед/с`);
+    ok(T.some(q => q.kind === 'loop') && T.some(q => q.kind === 'lap' && Math.abs(q.fi) > 2.6), 'нет петли впереди или кружка за спиной');
+  }
+  const a = wAround({ sec: 20 }), b = wAround({ sec: 20 }), c = wAround({ sec: 20, seed: 5 }); ok(a.every((q, i) => q.x === b[i].x && q.ph === b[i].ph), 'одно зерно — разный путь'); ok(a.some((q, i) => Math.abs(q.x - c[i].x) > 10), 'разные зёрна — один путь');
+});
+test('край · бег: путь не зависит от частоты кадров — 60, 30, 20 и 144 в секунду', () => {
+  const yaw = t => 0.4 * Math.sin(t * 0.3), a = wAround({ sec: 24, yaw });
+  for (const hz of [30, 20, 144]) { const b = wAround({ sec: 24, hz, yaw }); let w = 0, ph = 0; b.forEach((q, i) => { const j = (i + 1) * 60 / hz - 1, p = a[Math.round(j)]; if (Math.abs(j - Math.round(j)) > 1e-6) return; w = Math.max(w, Math.hypot(q.x - p.x, q.z - p.z)); ph = Math.max(ph, Math.abs(q.ph - p.ph)); }); ok(w < 3 && ph < 0.4, `${hz} к/с: разошлись на ${w.toFixed(2)} ед., фаза ${ph.toFixed(2)}`); }
+});
+test('край · бег: говорит раз за спуск — перед глазами, лицом, и дальше почти три секунды бежит спиной вперёд, догоняя взгляд', () => {
+  for (const seed of [1, 2, 3]) for (const v of [0, 42, 74]) {
+    const T = wAround({ seed, sec: 30, v: () => v, yaw: t => (t > 3 ? 0.9 * Math.sin((t - 3) * 1.3) : 0) }), S = T.filter(q => q.say), t0 = T.find(q => q.on).t;
+    eq(S.length, 1, `зерно ${seed}, ход ${v}: сказал раз:`); ok(S[0].t - t0 >= 0.8 && S[0].t - t0 < 4, `сказал на ${(S[0].t - t0).toFixed(2)} с`);
+    const near = T.filter(q => q.t >= S[0].t && q.t < S[0].t + 2.7); let back = 0;
+    for (const q of near) ok(q.d >= 44 && q.d <= 54 && Math.abs(q.fi) < 12 * DEG && q.off < 0.6, `зерно ${seed}, ход ${v}, +${(q.t - S[0].t).toFixed(2)} с: ${q.d.toFixed(1)} ед., ${(q.fi / DEG).toFixed(1)}°, лицом ±${(q.off / DEG).toFixed(0)}°`);
+    for (let i = 1; i < near.length; i++) if (near[i].ph < near[i - 1].ph) back++; if (v) ok(back > near.length * 0.85, `ход ${v}: спиной вперёд ${back} из ${near.length}`);
+  }
+});
+test('край · бег: к падению стоит перед глазами лицом к тебе — и шагом, и бегом; падаешь — ни одной перемены', () => {
+  for (const run of [false, true]) for (const [x0, yaw] of [[12400, 0], [12600, 0], [12800, 0.3], [12600, -0.5]]) for (const seed of [1, 2]) {
+    const st = EWM.makeEdgeW(seed), rot = ROT.makeRot(); let x = x0, y = 23000, vx = 0, vy = 0, r = null, fell = false;
+    for (let k = 0; k < 60 * 40 && !fell; k++) {
+      const dt = 1 / 60, d = RG.depthOut(x, y), w = (run ? 104 : 46) * ROT.slowAt('sand', d); ROT.rotStep(rot, { depth: d, still: false, dt });
+      vx += (-Math.sin(yaw) * w - vx) * 3.6 * dt; vy += (Math.cos(yaw) * w - vy) * 3.6 * dt; const p = ROT.rotPull(rot, { x, y, walk: 46, wantX: vx, wantY: vy, yaw }); x += (vx + p[0]) * dt; y += (vy + p[1]) * dt;
+      const q = RG.depthOut(x, y); r = EWM.edgeWStep(st, { dt, level: rot.level, left: ROT.leftTo(q), eye: [x, y], yaw, out: EG.outwardAt(x, y), frozen: false, calm: false }); fell = ROT.fallsAt(q, rot.level);
+    }
+    ok(fell && r.on && st.said, `${run ? 'бег' : 'шаг'} из ${x0}: упал ${fell}, W ${r.on}, сказал ${st.said}`);
+    const F = o => EWM.edgeWStep(st, { dt: 0, level: 99, left: 0, eye: [x, y], yaw, out: [0, 1], frozen: true, calm: false, ...o }), z = F({}), d = Math.hypot(z.x - x, z.z - y), fi = angD(Math.atan2(-(z.x - x), z.z - y) - yaw), off = Math.abs(angD(Math.atan2(x - z.x, y - z.z) - z.yaw));
+    ok(d >= 34 && d <= 46 && Math.abs(fi) < 8 * DEG && off < 8 * DEG, `${run ? 'бег' : 'шаг'} из ${x0}, взгляд ${yaw}: ${d.toFixed(1)} ед., ${(fi / DEG).toFixed(1)}°, лицом ±${(off / DEG).toFixed(0)}°`); eq([z.stop, z.x, z.z, z.yaw, z.ph], [1, r.x, r.z, r.yaw, r.ph], 'встал не там, где был:');
+    for (const o of [{ dt: 0.016 }, { dt: 0.5, eye: [x + 9, y - 30], yaw: 2 }, { dt: 0.1, level: 0 }]) eq(F(o), z, 'стоящий шевельнулся:');
+  }
+});
+test('край · бег: отпустило — убегает наружу и пропадает; снова придёт, только когда распад спадёт', () => {
+  const L = t => (t < 6 ? 75 : t < 14 ? 40 : t < 16 ? 75 : t < 18 ? 20 : 80), T = wAround({ sec: 24, v: t => (t < 6 ? 40 : 0), level: L }), gone = T.filter(q => q.gone);
+  eq(gone.length, 1, 'пропал раз:'); ok(gone[0].t > 7 && gone[0].t < 9.5 && gone[0].d > 295 && gone[0].rz > 280 && !gone[0].on, `пропал на ${gone[0].t.toFixed(1)} с, ${gone[0].d.toFixed(0)} ед.`);
+  ok(T.filter(q => q.t > 6 && q.t < gone[0].t).every(q => q.d >= 26), 'уходя, прошёл сквозь'); ok(T.filter(q => q.t > gone[0].t && q.t < 18).every(q => !q.on), 'пришёл в тот же спуск'); ok(T.filter(q => q.t > 18.1).every(q => q.on) && T.filter(q => q.say).length === 2, 'в следующий спуск не пришёл или молчит');
+  ok(wAround({ sec: 10, level: () => 61 }).every(q => !q.on), 'вышел раньше времени');
+});
+test('край · бег: стоящему — шире и тише; «меньше движения» — вдвое медленнее и без восьмёрок; мир пересобрался — он рядом, где был', () => {
+  const sp = T => { let s = 0; const L = T.filter(q => q.on && q.t > 9 && q.mode === 'run'); for (let i = 1; i < L.length; i++) s += L[i].t - L[i - 1].t < 0.02 ? Math.hypot(L[i].rx - L[i - 1].rx, L[i].rz - L[i - 1].rz) * 60 : 0; return s / L.length; }, avg = T => { const L = T.filter(q => q.on && q.t > 9); return L.reduce((a, q) => a + q.d, 0) / L.length; };
+  const go = wAround({}), rest = wAround({ v: () => 0 }), calm = wAround({ calm: true });
+  ok(sp(rest) < sp(go) * 0.72 && avg(rest) > avg(go) * 1.08, `стоящему: ${sp(rest).toFixed(0)} ед/с против ${sp(go).toFixed(0)}, радиус ${avg(rest).toFixed(0)} против ${avg(go).toFixed(0)}`);
+  ok(sp(calm) < sp(go) * 0.62 && calm.every(q => q.kind !== 'loop'), `меньше движения: ${sp(calm).toFixed(0)} против ${sp(go).toFixed(0)}`); ok(Math.min(...calm.filter(q => q.on).map(q => q.d)) >= 26, '');
+  const st = EWM.makeEdgeW(), I = { dt: 1 / 60, level: 75, left: 999, yaw: 0, out: [0, 1], frozen: false, calm: false }; let r; for (let i = 0; i < 300; i++) r = EWM.edgeWStep(st, { ...I, eye: [5, i * 0.7] });
+  const q = EWM.edgeWStep(st, { ...I, eye: [5 - 900, 299 * 0.7 + 2060] }); ok(Math.hypot(q.x - r.x + 900, q.z - r.z - 2060) < 5, `после пересборки унесло на ${Math.hypot(q.x - r.x + 900, q.z - r.z - 2060).toFixed(0)}`);
 });
 
 console.log(`${pass}/${pass + fail} passed`);
