@@ -545,20 +545,20 @@ const standLeg = (side, hip = 0, by = 0) => { const lx = hip + (side < 0 ? -2.6 
 // поза бега: P0 — прежняя поза (wPose), r — runOf. Отдаёт ту же позу с добавкой: ноги, наклон камзола, разворот таза, где голова
 function runPose(P0, r) {
   if (r.e >= 1) return STAND_P;
-  const { w, a, ph, dir } = r, f0 = ph / TAU, lift = Math.pow(a, 0.6), s = -Math.sin(ph + 0.2), q = w * (1 - r.e);   // s: +1 — левая нога впереди, −1 — правая
-  const hip = P0.hip * (1 - w) * (1 - r.e) - 0.45 * Math.cos(ph) * q, by = P0.by * (1 - w) * (1 - r.e) + (0.2 - 2.0 * Math.cos(2 * ph)) * lift * q;
-  const lean = (dir > 0 ? 0.31 * a : 0.1 - 0.04 * a) * q * Math.abs(dir) , tw = -0.34 * s * lift * q, pw = 0.3 * s * lift * q, pl = lean * 0.4;
+  const { w, a, ph, dir } = r, f0 = ph / TAU, lift = Math.pow(a, 0.6), s = -Math.sin(ph + 0.2), q = w * (1 - r.e), bk = Math.max(0, -dir);   // s: +1 — левая нога впереди, −1 — правая; bk — спиной вперёд: вприсядку, нагнувшись к тому, кому говорит
+  const hip = P0.hip * (1 - w) * (1 - r.e) - 0.45 * Math.cos(ph) * q, by = P0.by * (1 - w) * (1 - r.e) + ((0.2 - 2.0 * Math.cos(2 * ph)) * lift - 4.8 * bk) * q;
+  const lean = (dir > 0 ? 0.31 * a * dir : 0.42 * bk) * q, tw = -0.34 * s * lift * q, pw = 0.3 * s * lift * q, pl = lean * 0.4;
   const P = { ...P0, hip, by, sh: P0.sh * (1 - q) + hip * q * 0.6, bow: P0.bow * (1 - q), lean, tw, pw, pl }; P.tc = (P.hip + P.sh) / 2;
   P.piv = [P.tc, 17.2 + by, 0]; P.pel = [hip, 14.6 + by, 0];
   const n = turn3([P0.hx * (1 - q) + P.sh * q, NECK + by, 0], P.piv, lean, tw); P.hx = n[0]; P.hb = n[1] - NECK; P.hz = n[2];
   P.legs = [-1, 1].map((side, i) => {
     const [z, y, al, fl] = runFoot(f0 + i * 0.5), from = standLeg(side, P0.hip, P0.by), to = standLeg(side), H = turn3([hip + side * 2.3, 13.8 + by, 0], P.pel, 0, pw), wx = side * 1.75 + hip * 0.4;
-    const hipJ = [H[0], H[1], H[2] + side * -s * 0.5 * a], ank = [wx, ANKLE + (y - ANKLE) * lift, z * a];
+    const hipJ = [H[0], H[1], H[2] + side * -s * 0.5 * a], ank = [wx * (1 + 0.9 * bk), ANKLE + (y - ANKLE) * lift, z * a + 3.0 * bk];
     const { E, C: ft } = elbowOf(hipJ, ank, RUN_L1, RUN_L2, [side * 0.12, 0.25, 1]), up = lerp3(from.hip, hipJ, w), kn = lerp3(from.knee, E, w), an = lerp3(from.ank, ft, w), sw = { al: al * lift * w, fl: fl * lift * w };
     const yaw = lerp(Math.atan2(from.out, from.fwd), side * 0.14 + pw * 0.4, w), ya = lerp(yaw, Math.atan2(to.out, to.fwd), r.e);
     return { side, hip: lerp3(up, to.hip, r.e), knee: lerp3(kn, to.knee, r.e), ank: lerp3(an, to.ank, r.e), out: Math.sin(ya), fwd: Math.cos(ya), al: sw.al * (1 - r.e), fl: sw.fl * (1 - r.e) };
   });
-  P.run = r; P.s = s * q * lift;
+  P.run = r; P.s = s * q * lift; P.ph = ph;
   return P;
 }
 // встал как вкопанный: обе ноги на земле, ни пошатывания, ни приседа
@@ -567,15 +567,17 @@ const STAND_P = { hip: 0, sh: 0, tc: 0, hx: 0, by: 0, bow: 0, sit: 0, lean: 0, t
 const armAxes = (d, fw, inw) => { const k = inw[0] * fw[0] + inw[1] * fw[1] + inw[2] * fw[2], pn = unit([inw[0] - fw[0] * k, inw[1] - fw[1] * k, inw[2] - fw[2] * k]); return { fw, pn, ax: [d * (pn[1] * fw[2] - pn[2] * fw[1]), d * (pn[2] * fw[0] - pn[0] * fw[2]), d * (pn[0] * fw[1] - pn[1] * fw[0])] }; };
 const standArm = d => { const A = [d * 6, 25, 0.4], { E, C: p } = elbowOf(A, [d * 8.7, 11.5, 1.0], JUG.L1, JUG.L2, [0.5 * d, -0.1, -0.9]); return { dir: d, A, B: E, C: p, ...armAxes(d, unit([d * 0.04, -1, 0.06]), [-d, 0, 0]), curl: 0.34, point: 0, tilt: [0, 0], ang: 0, hold: false }; };
 const STAND_ARMS = () => STAND_ARMS.is || (STAND_ARMS.is = [-1, 1].map(standArm));
+const lift3 = (a, b, w) => { a.E = lerp3(a.E, b.E, w); a.C = lerp3(a.C, b.C, w); };
 function runArms(P, old) {
   const r = P.run; if (r.e >= 1) return STAND_ARMS();
   return [-1, 1].map((d, i) => {
     const o = old[i], g = d * P.s, lo = [d * 2.0, -9.8, 2.2], fo = [d * -2.4, -2.6, 8.0], ba = [d * 4.0, -7.6, -6.8], m = [0, 1, 2].map(c => lo[c] + g * (fo[c] - ba[c]) / 2 + g * g * ((fo[c] + ba[c]) / 2 - lo[c]));   // мах: назад — к бедру, вперёд — к груди
     const sh = [P.tc + d * 6, 25 + P.by, 0.4], A0 = turn3(sh, P.piv, P.lean, P.tw), T0 = turn3([sh[0] + m[0], sh[1] + m[1], sh[2] + m[2]], P.piv, P.lean * 0.5, P.tw);
     const A = lerp3(o.A, A0, r.w), T = lerp3(o.C, T0, r.w), pole = [0.7 * d, -0.6, -0.6], one = elbowOf(A, T, JUG.L1, JUG.L2, lerp3(JUG.POLE(d), pole, r.w));
-    const F = armAxes(d, unit(lerp3(o.fw, unit([one.C[0] - one.E[0], one.C[1] - one.E[1], one.C[2] - one.E[2]]), r.w)), [-d, 0, 0]), S0 = STAND_ARMS()[i], e = r.e;
+    const up = d < 0 ? Math.max(0, -r.dir) * r.w : 0; if (up > 0) { const o2 = P.ph * 0.5, hi = turn3([sh[0] - 2.6 + 1.7 * Math.cos(o2), sh[1] + 6.4 + 1.7 * Math.sin(o2), sh[2] + 5.2], P.piv, P.lean * 0.6, P.tw * 0.3); lift3(one, elbowOf(A, hi, JUG.L1, JUG.L2, [-1, -0.7, -0.1]), up); }   // спиной вперёд говорит: палец кружит — «ещё кружок»
+    const F = armAxes(d, unit(lerp3(o.fw, unit(lerp3([one.C[0] - one.E[0], one.C[1] - one.E[1], one.C[2] - one.E[2]], [0.6, 7, 0.8], up)), r.w)), [-d, 0, 0]), S0 = STAND_ARMS()[i], e = r.e;
     const Q = armAxes(d, unit(lerp3(F.fw, S0.fw, e)), [-d, 0, 0]);
-    return { ...o, dir: d, A: lerp3(A, S0.A, e), B: lerp3(one.E, S0.B, e), C: lerp3(one.C, S0.C, e), ...Q, curl: lerp(lerp(o.curl, 0.7, r.w), S0.curl, e), point: o.point * (1 - r.w) };
+    return { ...o, dir: d, A: lerp3(A, S0.A, e), B: lerp3(one.E, S0.B, e), C: lerp3(one.C, S0.C, e), ...Q, curl: lerp(lerp(o.curl, 0.7 + 0.3 * up, r.w), S0.curl, e), point: Math.max(o.point * (1 - r.w), up * (1 - e)) };
   });
 }
 // кромка подола в точке u окружности: где колено поднято — подол приподнят бедром, присел — вздулся
@@ -598,6 +600,8 @@ function wRoots(tk, head, st = null, run = null) {
   const tail = [P.hip + 1.6, 16.6 + P.by, -3.0];
   return { P, arms, tails, collar, dags, elbows: arms.map(a => a.B), tail: run ? turn3(tail, P.pel, P.pl, P.pw) : tail };
 }
+// руки W сейчас — для проверок
+export const wArmsOf = (sim, head = 0) => wRoots(sim.tk, head, sim.jug, runOf(sim)).arms;
 // ветер у костра: тянет к востоку порывами; у каждой вещи своя рябь (ph)
 const wWind = (tk, ph, a) => {
   const gust = 0.55 + 0.45 * Math.sin(tk * 0.011 + 1.3) * Math.sin(tk * 0.0043 + ph * 0.3);
@@ -836,7 +840,7 @@ export function buildW(m, tk, head = 0, sim = null) {
       m.tube([V(a0, 0.5, 0),
         V(sx(a0 + mix(0.35 + t * 0.12, 0), a0), sx(0.5 + mix(0.75, 0.45) * len, 1.5), sx(mix(0, 0.35), 0)),
         V(sx(a0 + mix(0.8 + t * 0.28, 0), a0), sx(0.5 + mix(1.35, 0.3) * len, 2.5), sx(mix(0.05, 1.05), 0)),
-        V(sx(a0 + mix(1.25 + t * 0.42, 0), a0), sx(0.5 + mix(1.8, -0.35) * len, BAL.TIP[1]), sx(mix(0.15, 1.1), 0))], u => 0.25 - 0.11 * u, 3, { ...BONE, id: gid, cap: true });
+        V(sx(a0 + mix(1.25 + t * 0.42, 0), a0), sx(0.5 + mix(1.8, -0.35) * len, BAL.TIP[1]), sx(mix(0.15, 1.1), 0))], run && up ? u => 0.4 - 0.12 * u : u => 0.25 - 0.11 * u, 3, { ...BONE, id: gid, cap: true });
     }
     { const mix = (o, c) => o + (c - o) * curl;                                                                                         // большой — с другой стороны рукояти
       m.tube([V(0.85, -0.15, 0.1), V(0.85 + mix(0.5, 0), mix(-0.15, -0.25), mix(0.8, 0.85)), V(0.85 + mix(1.0, -0.25), mix(-0.1, 0.4), mix(1.3, 1.2))], u => 0.27 - 0.1 * u, 3, { ...BONE, id: gid, cap: true }); }

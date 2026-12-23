@@ -9081,6 +9081,15 @@ test('край · бег: хвосты, подол и хвост отстают 
   for (let i = 1; i <= 90; i++) { const k = i < 40 ? Math.min(1, i / 30) : Math.max(0, 1 - (i - 50) / 30); sim.run = { k, ph: i * 0.15, stop: 0 }; MD.stepWSim(sim, 200 + i, 0); const m = sim.tails[0].point(6).concat(sim.tail.point(13)); if (was) worst = Math.max(worst, ...m.map((v, j) => Math.abs(v - was[j]))); was = m; }
   ok(worst < 4.5, `скачок ${worst.toFixed(2)}`); eq(MD.runOf(sim), null, 'после бега — прежний W:');
 });
+test('край · бег: спиной вперёд — вприсядку, нагнувшись к тебе, палец кружит у лица; замер — во весь рост', () => {
+  const chin = m => { let y = 1e9; for (let i = 0; i < m.p.length; i += 3) if (Math.abs(m.a[i / 3 * 4 + 1] - C.BONE) < 1e-6) y = Math.min(y, m.p[i + 1]); return y; };
+  const tip = sim => { const L = MD.buildW(new Mesh(), sim.tk, 0, sim); let y = -1; for (let i = 0; i < L.p.length; i += 3) if (L.p[i] < -5 && L.p[i] > -13 && L.p[i + 2] > 2 && L.a[i / 3 * 4] === MD.BONE.tone && L.a[i / 3 * 4 + 1] === 0 && L.p[i + 1] < 35) y = Math.max(y, L.p[i + 1]); return y; };
+  const f = wRunner(1, 1), b = wRunner(0.45, -1), up = chin(MD.buildW(new Mesh(), f.tk, 0, f.sim)), dn = chin(MD.buildW(new Mesh(), b.tk, 0, b.sim)); ok(up - dn > 3.5, `подбородок бегом ${up.toFixed(1)}, вприсядку ${dn.toFixed(1)}`);
+  const ys = [], xs = []; for (let i = 0; i < 90; i++) { b.tk = wRunOn(b.sim, b.tk, 1, 0.45, -1); const R = MD.wArmsOf(b.sim), a = R[0]; ok(a.point > 0.95 && a.fw[1] > 0.9, `палец не вверх: ${a.point.toFixed(2)} ${a.fw.map(v => v.toFixed(2))}`); ys.push(a.C[1]); xs.push(a.C[0]); }
+  const span = v => Math.max(...v) - Math.min(...v); ok(span(xs) > 2.5 && span(ys) > 2.5, `палец не кружит: ${span(xs).toFixed(1)} × ${span(ys).toFixed(1)}`); ok(tip(b.sim) > dn - 2, `палец ниже лица: ${tip(b.sim).toFixed(1)}`);
+  for (let i = 1; i <= 6; i++) { b.sim.run = { ...b.sim.run, stop: 1 }; MD.stepWSim(b.sim, b.tk + i, 0); } const st = chin(MD.buildW(new Mesh(), b.tk + 6, 0, b.sim)); ok(Math.abs(st - 29.8) < 0.01, `замер не во весь рост: подбородок ${st.toFixed(2)}`);
+  ok(MD.wArmsOf(b.sim).every(a => a.point === 0 && a.C[1] < 13 && Math.abs(a.C[0]) > 7), 'руки не по швам');
+});
 test('край · бег: встал как вкопанный — за десятую секунды на обеих ногах, руки по швам, лицо прямо, дальше ни одной перемены', () => {
   for (const [hz, steps] of [[60, 6], [20, 2]]) for (const way of [1, -1]) {
     const { sim, tk } = wRunner(way > 0 ? 1 : 0.45, way, 77); let t = tk;
@@ -9120,13 +9129,14 @@ test('край · бег: говорит раз за спуск — перед �
 });
 test('край · бег: к падению стоит перед глазами лицом к тебе — и шагом, и бегом; падаешь — ни одной перемены', () => {
   for (const run of [false, true]) for (const [x0, yaw] of [[12400, 0], [12600, 0], [12800, 0.3], [12600, -0.5]]) for (const seed of [1, 2]) {
-    const st = EWM.makeEdgeW(seed), rot = ROT.makeRot(); let x = x0, y = 23000, vx = 0, vy = 0, r = null, fell = false;
+    const st = EWM.makeEdgeW(seed), rot = ROT.makeRot(); let x = x0, y = 23000, vx = 0, vy = 0, r = null, fell = false, back = 0, talked = 0;
     for (let k = 0; k < 60 * 40 && !fell; k++) {
       const dt = 1 / 60, d = RG.depthOut(x, y), w = (run ? 104 : 46) * ROT.slowAt('sand', d); ROT.rotStep(rot, { depth: d, still: false, dt });
       vx += (-Math.sin(yaw) * w - vx) * 3.6 * dt; vy += (Math.cos(yaw) * w - vy) * 3.6 * dt; const p = ROT.rotPull(rot, { x, y, walk: 46, wantX: vx, wantY: vy, yaw }); x += (vx + p[0]) * dt; y += (vy + p[1]) * dt;
-      const q = RG.depthOut(x, y); r = EWM.edgeWStep(st, { dt, level: rot.level, left: ROT.leftTo(q), eye: [x, y], yaw, out: EG.outwardAt(x, y), frozen: false, calm: false }); fell = ROT.fallsAt(q, rot.level);
+      const q = RG.depthOut(x, y); r = EWM.edgeWStep(st, { dt, level: rot.level, left: ROT.leftTo(q), eye: [x, y], yaw, out: EG.outwardAt(x, y), frozen: false, calm: false }); fell = ROT.fallsAt(q, rot.level); if (st.said && st.talk < 0) { talked = 1; back = Math.max(back, Math.abs(angD(Math.atan2(-(r.x - x), r.z - y) - yaw))); }
     }
     ok(fell && r.on && st.said, `${run ? 'бег' : 'шаг'} из ${x0}: упал ${fell}, W ${r.on}, сказал ${st.said}`);
+    if (!run && !yaw) ok(talked && back > 2.6, `шаг из ${x0}: после слов кружка за спиной нет (${(back / DEG).toFixed(0)}°)`);
     const F = o => EWM.edgeWStep(st, { dt: 0, level: 99, left: 0, eye: [x, y], yaw, out: [0, 1], frozen: true, calm: false, ...o }), z = F({}), d = Math.hypot(z.x - x, z.z - y), fi = angD(Math.atan2(-(z.x - x), z.z - y) - yaw), off = Math.abs(angD(Math.atan2(x - z.x, y - z.z) - z.yaw));
     ok(d >= 34 && d <= 46 && Math.abs(fi) < 8 * DEG && off < 8 * DEG, `${run ? 'бег' : 'шаг'} из ${x0}, взгляд ${yaw}: ${d.toFixed(1)} ед., ${(fi / DEG).toFixed(1)}°, лицом ±${(off / DEG).toFixed(0)}°`); eq([z.stop, z.x, z.z, z.yaw, z.ph], [1, r.x, r.z, r.yaw, r.ph], 'встал не там, где был:');
     for (const o of [{ dt: 0.016 }, { dt: 0.5, eye: [x + 9, y - 30], yaw: 2 }, { dt: 0.1, level: 0 }]) eq(F(o), z, 'стоящий шевельнулся:');
