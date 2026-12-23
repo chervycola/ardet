@@ -156,7 +156,7 @@ export function buildShotSign(m, g) {
     for (const [y, x, w] of [[19, 0.2, 1.1], [13.2, -0.5, 0.8], [9.8, 0.3, 0.9]]) m.poly([[x - w * 0.5, y, 1.16], [x + w * 0.4, y + 0.3, 1.16], [x + w * 0.5, y + 1.5, 1.14], [x - w * 0.3, y + 1.9, 1.14]], INK);   // щепа выбита
     m.move(0, 0, 1.3).rotZ(-0.12);
     const { X0, X1, TIP, Y0, Y1, NX, NY } = SG, dx = (X1 - X0) / NX, dy = (Y1 - Y0) / NY, face = { ...BONE, id: m.id() }, back = T(0.34, { id: m.id() }), rim = T(0.16, { id: m.id() }), line = { ...INK, id: m.id() }, Z = 0.34;
-    const gone = (i, j) => (i > 0 && i < 7 && j > 0 && j < NY - 1 && hh(i, j, 61) < 0.93 - Math.abs(i - 3.2) * 0.14) || (i < 2 && j === NY - 1) || (i === 0 && j > 2) || (i === 4 && j === 0);   // место названия, обломанный угол
+    const gone = (i, j) => (i > 0 && i < 6 && j > 0 && j < NY - 1 && hh(i, j, 61) < 0.95 - Math.abs(i - 2.6) * 0.17) || (i < 2 && j === NY - 1) || (i === 0 && j > 2) || (i === 3 && j === 0);   // место названия, обломанный угол
     const solid = new Set(), key = (i, j) => i * 10 + j; { const go = [[NX - 1, 2]]; while (go.length) { const [i, j] = go.pop(); if (i < 0 || j < 0 || i >= NX || j >= NY || gone(i, j) || solid.has(key(i, j))) continue; solid.add(key(i, j)); go.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); } }   // что ни с чем не связано — отлетело
     const has = (i, j) => solid.has(key(i, j));
     const V = (i, j) => { const e = i === NX || ((j === 0 || j === NY) && i > 1) ? 0.1 : i <= 7 ? 1.05 : 0.46; return [X0 + i * dx + (hh(i, j, 63) - 0.5) * e, Y0 + j * dy + (hh(i, j, 65) - 0.5) * e]; };
@@ -171,7 +171,7 @@ export function buildShotSign(m, g) {
       { const l = open(-1, 0), r = open(1, 0), d = open(0, -1), u = open(0, 1), cut = i > 8 ? null : l && u ? [A, B, D] : l && d ? [B, D, E] : r && u ? [E, A, B] : r && d ? [D, E, A] : null; if (cut) { two(cut); for (let k = 0; k < 3; k++) wall(cut[k], cut[(k + 1) % 3]); continue; } }
       for (const [a, b, p, q] of [[-1, 0, A, E], [1, 0, B, D], [0, -1, A, B], [0, 1, E, D]]) if (open(a, b)) wall(p, q);
       const edge = j === 0 ? 1 : j === NY - 1 ? -1 : 0;
-      if (digit(i, j) || hh(i, j, 71) > (edge ? 0.34 : i < 9 ? 0.72 : 0.5)) { two([A, B, D, E]); if (edge) { const [p, q] = edge > 0 ? [A, B] : [E, D]; m.quad([p[0], p[1] + edge * 0.75, Z + zAt(...p) + 0.06], [q[0], q[1] + edge * 0.75, Z + zAt(...q) + 0.06], [q[0], q[1] + edge * 1.12, Z + zAt(...q) + 0.06], [p[0], p[1] + edge * 1.12, Z + zAt(...p) + 0.06], line); } continue; }
+      if (digit(i, j) || hh(i, j, 71) > (edge ? 0.36 : 0.9)) { two([A, B, D, E]); if (edge) { const [p, q] = edge > 0 ? [A, B] : [E, D]; m.quad([p[0], p[1] + edge * 0.75, Z + zAt(...p) + 0.06], [q[0], q[1] + edge * 0.75, Z + zAt(...q) + 0.06], [q[0], q[1] + edge * 1.12, Z + zAt(...q) + 0.06], [p[0], p[1] + edge * 1.12, Z + zAt(...p) + 0.06], line); } continue; }
       // пробоина: восемь точек дыры против восьми точек клетки, края отогнуты лепестками
       const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], O = [B, mid(B, D), D, mid(D, E), E, mid(E, A), A, mid(A, B)], cx = (A[0] + D[0]) / 2 + (hh(i, j, 73) - 0.5) * 0.4, cy = (A[1] + D[1]) / 2 + (hh(i, j, 75) - 0.5) * 0.4, r = 0.36 + 0.36 * hh(i, j, 77);
       const H = O.map((p, k) => { const a = Math.atan2(p[1] - cy, p[0] - cx), q = r * (0.8 + 0.4 * hh(i * 7 + k, j, 79)); return [cx + Math.cos(a) * q, cy + Math.sin(a) * q]; });
