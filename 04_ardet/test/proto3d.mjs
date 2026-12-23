@@ -9142,6 +9142,7 @@ test('край · зов: интонация — вопрос взлетает �
     // гласный не стоит: рот за полсекунды уходит с места; соседние слоги — разными ртами
     const mouth = t => { let i = 1; while (i < P.m.length - 1 && P.m[i][0] < t) i++; const a = P.m[i - 1], b = P.m[i], u = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0] || 1))); return [Math.log(a[1] + (b[1] - a[1]) * u), Math.log(a[2] + (b[2] - a[2]) * u)]; };
     for (let t = P.syl[0].t; t < P.len - 0.15; t += 0.02) { const o = mouth(t); let u = t; while (u < P.len && Math.abs(mouth(u)[0] - o[0]) + Math.abs(mouth(u)[1] - o[1]) < 0.1) u += 0.01; ok(u - t < 0.5, `${kind}: гласный стоит ${(u - t).toFixed(2)} с`); }
+    for (const s of P.syl) { const a = mouth(s.t + s.d * 0.4), b = mouth(s.t + s.d); ok(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) > 0.04, `${kind}: рот застыл посреди слога`); }
     const s0 = P.syl[0].t; sec += P.syl[N - 1].t + P.syl[N - 1].d - s0; syl += N; durs.push(...P.syl.map(s => s.d));
   }
   for (const c of [0, 0.5, 0.999]) for (const kind of ['ask', 'vow', 'near']) ok(callPhrase(kind, () => c).syl.length >= 2, 'дурной случай вешает фразу');
