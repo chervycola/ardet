@@ -1,8 +1,9 @@
 // ═══════════════════════════════════════
 // РИСОВАЛЬЩИК ПРОБЫ — WebGL2, без чужих библиотек. Кадр в три прохода:
 //   1) тени — глубина от светила (солнце или луна из world/sky.js);
-//   2) сцена — в малый кадр (≈640×360): яркость, «сплошная краска» (линия, тепло, киноварь), глубина; карта вагонетки
-//      (R.cartMap) кладёт в этот кадр свой буфер кодов, глубина — постоянная;
+//   2) сцена — в малый кадр (≈640×360): яркость, «сплошная краска» (линия, тепло, киноварь), глубина; огонь кольца вблизи
+//      (rimfire.js) — своим шейдером поверх прочего (FLAME_VS); карта вагонетки (R.cartMap) кладёт в этот кадр свой буфер
+//      кодов, глубина — постоянная;
 //   3) оттиск — яркость сравнивается с порогом растра: выходит НОЧЬ или КОСТЬ; тепло (СВЕЧА)
 //      и КИНОВАРЬ идут сплошным пятном («тепло не растрируется»); по скачкам глубины — контур.
 // Растр двух видов: по экрану (стоит на стекле, мир под ним плывёт) и по направлению взгляда
@@ -959,9 +960,9 @@ void main() {
     gL *= step(f + ps, 0.3); up *= step(f + ps, 0.3);
   }
   sw = R * (0.7 * v * sin(t * 0.9 + seed * TAU + v * 2.6) + 0.5 * v * v * sin(t * 1.7 + seed * 41.0) + 1.1 * v * v * (h1(seed * 83.0) - 0.5));
-  vec3 T3, c = axis(v, T3), ey = uEye - c;
+  vec3 T3; vec3 c = axis(v, T3); vec3 ey = uEye - c;
   vec3 r = cross(T3, ey); r /= max(length(r), 1e-3);
-  c += r * (x + sw) * (1.0 - 0.6 * smoothstep(0.6, 1.0, f)) + vec3(uBlow.x * side, up, uBlow.y * side) + ey / max(length(ey), 1.0) * front * (0.35 + 0.0004 * dist);
+  c += r * (x + sw) * (1.0 - smoothstep(0.65, 0.97, f)) + vec3(uBlow.x * side, up, uBlow.y * side) + ey / max(length(ey), 1.0) * front * (0.35 + 0.0004 * dist);
   gl_Position = uVP * vec4(c, 1.0);
 }`;
 const FLAME_FS = `#version 300 es
@@ -1729,7 +1730,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     const make = (shape, d) => {                          // d — языки этого набора или уже готовый буфер
       const v = vao();
       buf(shape.v); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
-      const at = d.length ? buf(d) : d;
+      const at = ArrayBuffer.isView(d) ? buf(d) : d;
       gl.bindBuffer(gl.ARRAY_BUFFER, at);
       for (let k = 0; k < 2; k++) { gl.enableVertexAttribArray(1 + k); gl.vertexAttribPointer(1 + k, 4, gl.FLOAT, false, 32, k * 16); gl.vertexAttribDivisor(1 + k, 1); }
       buf(shape.i, gl.ELEMENT_ARRAY_BUFFER);
