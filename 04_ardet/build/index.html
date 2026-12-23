@@ -7,10 +7,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 6 077 602. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 6 077 602. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 6 077 798. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 6 077 798. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:title" content="ARDET">
-<meta property="og:description" content="опись листа. знаков: 6 077 602. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<meta property="og:description" content="опись листа. знаков: 6 077 798. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:image" content="https://ardet.art/assets/scenes/entry-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -370,7 +370,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='c4b0be8 · 2026-12-23';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', 'c4b0be8 · 2026-12-23');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
+<script>window.ARDET_BUILD='47ccd70 · 2026-12-23';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '47ccd70 · 2026-12-23');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
 <script>(function(){var b=document.getElementById('entry-btn'),a=document.getElementById('entry-art'),w=null;if(!b)return;function go(){if(window.__fallIn||(window.__p3&&window.__p3.error))return;window.__fallIn=true;b.classList.add('on');if(a&&!w){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent="собираю мир — несколько секунд";a.appendChild(w);}try{if(window.ArdetAudio)window.ArdetAudio.unlock();if(window.ArdetFS&&window.matchMedia&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)window.ArdetFS.enter();}catch(e){}}function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='у'))return;e.preventDefault();go();}b.addEventListener('click',go);document.addEventListener('keydown',key);window.__fallInOff=function(){b.removeEventListener('click',go);document.removeEventListener('keydown',key);};})();</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
@@ -93935,9 +93935,11 @@ System.register("proto3d/waste", ["proto3d/mesh", "src/content/wasteland", "src/
                     const a = c + a0 + (Math.PI - 2 * a0) * k / n;
                     out.push([Math.sin(a) * R, Math.cos(a) * R, 6]);
                 } for (const s of [-1, 1])
-                for (const x of [-1, 1])
-                    for (const [d, r] of [[0, 3], [7, 2.8], [13.5, 2.8]])
-                        out.push([x * (GATE + d * 0.62), s * (R + 1 + d * 0.78), r]); return out; })();
+                for (const x of [-1, 1]) {
+                    out.push([x * (GATE + 3.6), s * (R + 1), 6.6]);
+                    for (const [d, r] of [[0, 3], [3.4, 2.8], [7, 2.8], [10.2, 2.8], [13.5, 2.8]])
+                        out.push([x * (GATE + d * 0.62), s * (R + 1 + d * 0.78), r]);
+                } return out; })(); // у косяка — круг пошире: ни снаружи, ни изнутри нет кармана, где встал бы идущий
             // ── ХРОМОВЫЙ ОТПЕЧАТОК ── «На камне — серебряный отпечаток губ. Рядом пустой баллончик хромовой краски. Следы шин — все в
             // одну сторону, к краю». Дальше неё нет ничего: валун, губы — костью, баллончик в песке; следы — лентами, на юг
             LIPS = { up: [[-6, 0.35], [-4.9, 1.5], [-3.2, 2.7], [-1.5, 3.5], [-0.5, 3.1], [0, 2.8], [0.5, 3.1], [1.5, 3.5], [3.2, 2.7], [4.9, 1.5], [6, 0.35]], mid: [[-5.9, 0.15], [-4, 0.75], [-2, 0.6], [0, 0.25], [2, 0.6], [4, 0.75], [5.9, 0.15]], low: [[-5.6, -0.2], [-4, 0.2], [-2, 0], [0, -0.35], [2, 0], [4, 0.2], [5.6, -0.2]], bot: [[-5.6, -0.4], [-4.4, -2.2], [-2.5, -3.7], [0, -4.3], [2.5, -3.7], [4.4, -2.2], [5.6, -0.4]] };
@@ -97853,7 +97855,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     if (!on)
                         break;
                 }
-                return hit && Math.hypot(X - S.x, (Y - S.y) * terrain_js_3.ZS) > 0.12 * Math.hypot(nx - S.x, (ny - S.y) * terrain_js_3.ZS) && free(X, Y) ? [X, Y] : null;
+                return hit && Math.hypot(X - S.x, (Y - S.y) * terrain_js_3.ZS) > 0.03 * Math.hypot(nx - S.x, (ny - S.y) * terrain_js_3.ZS) && free(X, Y) ? [X, Y] : null;
             };
             let q = null;
             if (free(nx, ny)) {

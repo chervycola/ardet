@@ -2018,7 +2018,7 @@ function step(dt) {
       if (UND || !S.vol) return null;
       let X = nx, Y = ny, hit = false;
       for (let i = 0; i < 3; i++) { let on = false; for (const b of blockers) { if (b.r === undefined || (b.on && !b.on())) continue; const dx = X - b.x, dy = (Y - b.y) * ZS, d = Math.hypot(dx, dy); if (d >= b.r || d >= Math.hypot(S.x - b.x, (S.y - b.y) * ZS)) continue; const k = (b.r + 0.02) / Math.max(d, 1e-3); X = b.x + dx * k; Y = b.y + dy * k / ZS; on = hit = true; } if (!on) break; }
-      return hit && Math.hypot(X - S.x, (Y - S.y) * ZS) > 0.12 * Math.hypot(nx - S.x, (ny - S.y) * ZS) && free(X, Y) ? [X, Y] : null;
+      return hit && Math.hypot(X - S.x, (Y - S.y) * ZS) > 0.03 * Math.hypot(nx - S.x, (ny - S.y) * ZS) && free(X, Y) ? [X, Y] : null;
     };
     let q = null;
     if (free(nx, ny)) { S.x = nx; S.y = ny; }

@@ -465,7 +465,7 @@ export function liveDome(m, tk, E, g, mem) {
   });
 }
 // упоры купола: кольцо кругами, в воротах — столбы и распахнутые створки
-const DOME_FEET = (() => { const out = [], { R, GATE } = DOME, a0 = (GATE + 7.6) / R, n = 76; for (const c of [0, Math.PI]) for (let k = 0; k <= n; k++) { const a = c + a0 + (Math.PI - 2 * a0) * k / n; out.push([Math.sin(a) * R, Math.cos(a) * R, 6]); } for (const s of [-1, 1]) for (const x of [-1, 1]) for (const [d, r] of [[0, 3], [3.4, 2.8], [7, 2.8], [10.2, 2.8], [13.5, 2.8]]) out.push([x * (GATE + d * 0.62), s * (R + 1 + d * 0.78), r]); return out; })();
+const DOME_FEET = (() => { const out = [], { R, GATE } = DOME, a0 = (GATE + 7.6) / R, n = 76; for (const c of [0, Math.PI]) for (let k = 0; k <= n; k++) { const a = c + a0 + (Math.PI - 2 * a0) * k / n; out.push([Math.sin(a) * R, Math.cos(a) * R, 6]); } for (const s of [-1, 1]) for (const x of [-1, 1]) { out.push([x * (GATE + 3.6), s * (R + 1), 6.6]); for (const [d, r] of [[0, 3], [3.4, 2.8], [7, 2.8], [10.2, 2.8], [13.5, 2.8]]) out.push([x * (GATE + d * 0.62), s * (R + 1 + d * 0.78), r]); } return out; })();   // у косяка — круг пошире: ни снаружи, ни изнутри нет кармана, где встал бы идущий
 
 // ── ХРОМОВЫЙ ОТПЕЧАТОК ── «На камне — серебряный отпечаток губ. Рядом пустой баллончик хромовой краски. Следы шин — все в
 // одну сторону, к краю». Дальше неё нет ничего: валун, губы — костью, баллончик в песке; следы — лентами, на юг
