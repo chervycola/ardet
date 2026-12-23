@@ -11,7 +11,7 @@
 export const STRIDE = 73;                                 // единиц земли на круг фазы (два шага) при полной силе бега
 export const strideAt = k => STRIDE * Math.max(0.22, Math.min(1, k));                    // слабее бег — короче шаг, а не реже
 // числа: распад — когда выходит, уходит, может прийти снова, когда край уже рядом; единицы и секунды
-export const EW = { MEET: 62, LEAVE: 45, AGAIN: 30, LAST: 95, LEFT: 70, FROM: 150, GONE: 300, NEAR: 26, SAY_AT: 0.8, TALK: 2.8, TALK_D: 49.5, END_D: 44, TURN: 1.6 };
+export const EW = { MEET: 62, LEAVE: 45, AGAIN: 30, LAST: 95, LEFT: 70, FROM: 150, GONE: 300, NEAR: 26, SAY_AT: 0.8, TALK: 2.8, TALK_D: 51, END_D: 43, TURN: 1.6 };
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a + (b - a) * k;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -38,7 +38,7 @@ function nextFig(st, calm, still) {
   if (st.fig && st.fig.back) st.side = -st.side;
   // спокойный ход — без восьмёрок: одни кружки, вытянутые вперёд; стоящему — тоже кружки, шире
   const lap = calm || still || (last === 'loop' ? a > 0.3 : a > 0.8);
-  st.fig = lap ? { kind: 'lap', side: st.side, u: 0, r0, R: 47 + 13 * b, r1: 50 + 8 * c, fwd: calm ? 26 : still ? 14 : 0 }
+  st.fig = lap ? { kind: 'lap', side: st.side, u: 0, r0, R: 47 + 13 * b, r1: 50 + 8 * c, fwd: calm ? 34 : still ? 14 : 0 }
     : { kind: 'loop', side: st.side, u: 0, r0, r1: 50 + 8 * c, ax: 22 + 12 * b, b: (mix(80, 100, c) - r0) / 2, look: b > 0.45, back: b > 0.72 };
 }
 
@@ -46,7 +46,7 @@ function nextFig(st, calm, still) {
 function tick(st, h, I) {
   const pace = I.calm ? 0.5 : 1;
   st.t += h;
-  { const k = 1 - Math.exp(-h / 0.2); st.vx += (I.vx - st.vx) * k; st.vz += (I.vz - st.vz) * k; }                       // ход идущего, сглаженный: с ним бежит и W
+  { const k = 1 - Math.exp(-h / (st.mode === 'talk' || st.mode === 'front' ? 0.09 : 0.2)); st.vx += (I.vx - st.vx) * k; st.vz += (I.vz - st.vz) * k; }   // ход идущего, сглаженный: с ним бежит и W; лицом к нему — держится плотнее
   st.rest = clamp(st.rest + (Math.hypot(st.vx, st.vz) < 9 ? h : -4 * h), 0, 2);
   const still = st.rest > 0.8, quiet = smooth((st.rest - 0.8) / 1.2);
   st.c = wrap(st.c + clamp(wrap(I.yaw - st.c) * (1 - Math.exp(-h / 0.4)), -1.1 * h, 1.1 * h));                            // фигуры поворачиваются за взглядом не спеша
@@ -58,15 +58,17 @@ function tick(st, h, I) {
   // ── чем занят ──
   if (st.mode !== 'out' && I.level < EW.LEAVE) { st.mode = 'out'; st.fig = null; }
   if (st.mode === 'run' || st.mode === 'in') {
-    const f = st.fig, need = f.kind === 'lap' ? (1 - f.u) * TAU * f.R / 165 + 0.25 : 0.4;                                 // успевает добежать кружок — добежит
+    // край близко, а кружок не добежал — прибавляет, сколько нужно; не успеть и вдвое быстрее — сразу вперёд
+    const f = st.fig, rem = f.kind === 'lap' ? (1 - f.u) * TAU * f.R : 0;
+    if (rem && (last || f.hurry)) f.hurry = clamp(rem / (135 * Math.max(0.3, eta - 0.6)), 1, 2);
     if (!st.said && f.kind === 'lap' && f.u > 0.7) st.mode = 'talk';
-    else if (last && !still && eta < need + 0.5) st.mode = 'front';
-    else if (f.u >= 1) { if (last && !still) st.mode = 'front'; else { st.mode = 'run'; nextFig(st, I.calm, still); } }
+    else if (last && (still || !rem || eta < rem / 270 + 0.55)) st.mode = 'front';
+    else if (f.u >= 1) { if (last || eta < 2.4) st.mode = 'front'; else { st.mode = 'run'; nextFig(st, I.calm, still); } }
   } else if (st.mode === 'talk' && st.talk >= EW.TALK) {
     st.talk = -1; st.laps = 1;
-    if (last || eta < 2.1) st.mode = 'front';                                                                             // на кружок уже нет времени
-    else { st.mode = 'run'; st.fig = null; st.side = rnd(st) < 0.5 ? -1 : 1; nextFig(st, I.calm, still); st.fig = { kind: 'lap', side: st.side, u: 0, r0: EW.TALK_D, R: 46 + 6 * rnd(st), r1: 52, fwd: 0, hurry: clamp(2.3 / Math.max(0.5, eta - 0.7), 1, 1.5) }; }
-  } else if (st.mode === 'front' && (still || !last)) { st.mode = 'run'; st.fig = { kind: 'loop', side: fi > 0 ? 1 : -1, u: 0, r0: 50, r1: 52, ax: 26, b: 20 }; }
+    if (last || eta < 1.8) st.mode = 'front';                                                                             // на кружок уже нет времени
+    else { st.mode = 'run'; st.fig = null; st.side = rnd(st) < 0.5 ? -1 : 1; nextFig(st, I.calm, still); st.fig = { kind: 'lap', side: st.side, u: 0, r0: EW.TALK_D, R: 46 + 6 * rnd(st), r1: 52, fwd: 0, hurry: 1 }; }
+  } else if (st.mode === 'front' && !last && eta > 3.2) { st.mode = 'run'; st.fig = { kind: 'loop', side: fi > 0 ? 1 : -1, u: 0, r0: 50, r1: 52, ax: 26, b: 20 }; }
 
   // ── куда ──
   let face = false, say = false;
@@ -75,15 +77,15 @@ function tick(st, h, I) {
     let p = at(f.u); while (f.u < 1 && Math.hypot(p[0] - qx, p[1] - qz) < 20) { f.u = Math.min(1, f.u + 0.004); p = at(f.u); }      // точка бежит впереди него по фигуре
     const front = smooth((1.75 - Math.abs(fi)) / 0.9), wob = 1 + 0.12 * Math.sin(st.t * 0.83 + 1.7 * st.laps);
     let v = mix(mix(165, 86, quiet), mix(98, 58, quiet), front) * wob * (f.hurry || 1);                                   // за спиной — быстрее, перед глазами — медленнее
-    if (st.mode === 'in') v = 170;
+    if (st.mode === 'in') { v = 195; if (qz * cs - qx * sn > 78) p = [-sn * 66 - cs * f.side * 7 , cs * 66 - sn * f.side * 7]; }   // прямо на тебя — и в последний миг вбок
     if (f.look && f.u > 0.4 && f.u < 0.66) { v *= 0.5; face = true; }                                                     // забежал вперёд — оглянулся
-    v *= pace;
+    v *= I.calm ? mix(0.62, 0.41, front) : 1;
     const u0 = Math.hypot(st.wx, st.wz) || 1e-6, a0 = Math.atan2(st.wx, st.wz), a1 = Math.atan2(p[0] - qx, p[1] - qz), u1 = u0 + (v - u0) * (1 - Math.exp(-h / 0.2)), tw = u1 / 14;
     if (u0 < 45) { const k = 1 - Math.exp(-h / 0.13); st.wx += (Math.sin(a1) * v - st.wx) * k; st.wz += (Math.cos(a1) * v - st.wz) * k; }     // с места — сразу туда, куда надо
     else { const a = a0 + clamp(wrap(a1 - a0) * Math.min(1, 10 * h), -tw * h, tw * h); st.wx = Math.sin(a) * u1; st.wz = Math.cos(a) * u1; }
   } else if (st.mode === 'talk' || st.mode === 'front') {
-    const end = st.mode === 'front', D = mix(EW.END_D, EW.TALK_D, smooth((I.left - 22) / 48)), bt = st.g + (end ? 0 : 0.06 * Math.sin(st.t * 1.9)), gap = wrap(B - bt);
-    const V = pace * (end && eta < 9 ? clamp((Math.abs(gap) * 44 + 20) / Math.max(0.2, eta - 0.35), 150, 270) : 170);
+    const end = st.mode === 'front', D = mix(EW.END_D, EW.TALK_D, smooth((I.left - Math.max(8, vOut * 0.24)) / Math.max(24, vOut * 0.6))), bt = st.g + (end ? 0.3 * quiet * Math.sin(st.t * 1.4) : 0.06 * Math.sin(st.t * 1.9)), gap = wrap(B - bt);
+    const V = pace * (end && eta < 9 ? clamp((Math.abs(gap) * 44 + 20) / Math.max(0.2, eta - 0.35), 150, 270) : 185);
     let tx, tz;
     if (Math.abs(gap) > 0.7) {                                                                                            // сбоку или за спиной — обегает, а не сквозь
       let sd = gap > 0 ? -1 : 1; const go = -(st.wx * Math.cos(B) + st.wz * Math.sin(B));                               // разогнался вокруг — бежит, как бежал: go > 0 — направо
@@ -92,7 +94,7 @@ function tick(st, h, I) {
     } else { tx = -Math.sin(bt) * D - qx; tz = Math.cos(bt) * D - qz; const l = Math.hypot(tx, tz) || 1e-6, v = Math.min(V, 6.5 * l), tn = D * dg / h; tx = tx * v / l - Math.cos(bt) * tn; tz = tz * v / l - Math.sin(bt) * tn; face = l < 60 || d > 90; }
     const k = 1 - Math.exp(-h / 0.075); st.wx += (tx - st.wx) * k; st.wz += (tz - st.wz) * k;
     if (st.talk >= 0) st.talk += h;
-    else if (!st.said && st.t >= EW.SAY_AT && Math.abs(fi) < 0.17 && d > 45 && d < 53.5 && Math.abs(wrap(Math.atan2(-qx, -qz) - st.yaw)) < 0.5) { st.said = say = true; st.talk = 0; }   // перед глазами, лицом к тебе — говорит
+    else if (!st.said && st.t >= EW.SAY_AT + 0.02 && Math.abs(fi) < 0.17 && d > 45 && d < 53.5 && Math.abs(wrap(Math.atan2(-qx, -qz) - st.yaw)) < 0.5) { st.said = say = true; st.talk = 0; }   // перед глазами, лицом к тебе — говорит
   } else {                                                                                                                // отпустило — наружу; идущий на дороге — обегает
     const al = qx * I.ux + qz * I.uz, si = qx * -I.uz + qz * I.ux, V = 175 * pace; let tx = I.ux, tz = I.uz;
     if (al < 20 && Math.abs(si) < 46) { const s = si < 0 ? -1 : 1, px = -I.uz * s * 52 + I.ux * 24 - qx, pz = I.ux * s * 52 + I.uz * 24 - qz, l = Math.hypot(px, pz) || 1; tx = px / l; tz = pz / l; }
@@ -118,10 +120,10 @@ function tick(st, h, I) {
 function meet(st, I) {
   const to = Math.atan2(-I.ux, I.uz), off = wrap(to - I.yaw), b = Math.abs(off) < 1.3 ? I.yaw + clamp(off, -0.16, 0.16) + (rnd(st) - 0.5) * 0.16 : to;
   st.on = true; st.met = true; st.said = false; st.talk = -1; st.t = 0; st.acc = 0; st.mv = [0, 0, 0, 0]; st.stop = 0; st.laps = 0; st.c = b; st.g = I.yaw; st.vx = I.vx; st.vz = I.vz;
-  st.x = I.ex - Math.sin(b) * EW.FROM; st.z = I.ez + Math.cos(b) * EW.FROM; st.wx = Math.sin(b) * 150; st.wz = -Math.cos(b) * 150; st.yaw = Math.atan2(st.wx, st.wz); st.run = 1; st.sg = 1; st.lean = 0;
+  st.x = I.ex - Math.sin(b) * EW.FROM; st.z = I.ez + Math.cos(b) * EW.FROM; st.wx = Math.sin(b) * 180; st.wz = -Math.cos(b) * 180; st.yaw = Math.atan2(st.wx, st.wz); st.run = 1; st.sg = 1; st.lean = 0;
   st.side = rnd(st) < 0.5 ? -1 : 1;
   const vOut = I.vx * I.ux + I.vz * I.uz, eta = vOut > 8 ? I.left / vOut : Infinity;
-  if (eta < 4.4) { st.mode = 'talk'; st.fig = null; }                                                                     // бегут к краю — сразу перед глаза
+  if (eta < 3.4) { st.mode = 'talk'; st.fig = null; }                                                                     // бегут к краю — сразу перед глаза
   else { st.mode = 'in'; st.fig = { kind: 'lap', side: st.side, u: 0.2, r0: 40, R: 40, r1: 52, fwd: 0 }; }                // проносится рядом — и за спину
 }
 
