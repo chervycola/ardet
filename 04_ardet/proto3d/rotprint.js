@@ -128,7 +128,7 @@ export function wipeStep(st, n, tick) {
 
 // ── дрожь воздуха у огня: на сколько точек ходят ряды (1–3); «меньше движения» — вчетверо слабее ──
 export const heatAmp = (heat, calm) => 3 * clamp(heat || 0, 0, 1) * (calm ? 0.25 : 1);
-// где огонь от глаза: [куда, x и z; сколько до него; ] — по кольцу (F.rim: середина городка от глаза и полуразмеры, r — радиус кольца)
+// где огонь от глаза: [куда — x, z, сколько до него] — по кольцу (F.rim: середина городка от глаза и полуразмеры; r — радиус кольца)
 export function fireSide(rim, r) {
   if (!rim) return [0, 1, 1e4];
   const dx = -rim[0], dz = -rim[1], qx = Math.sign(dx) * Math.max(0, Math.abs(dx) - rim[2]), qz = Math.sign(dz) * Math.max(0, Math.abs(dz) - rim[3]), l = Math.hypot(qx, qz);
