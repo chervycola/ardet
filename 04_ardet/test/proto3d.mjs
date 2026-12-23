@@ -9399,6 +9399,9 @@ test('край · бег: носится вокруг — не ближе 26, ч
   }
   // за ним гонятся: бегут прямо на него — уворачивается, сквозь него не пройти
   for (const seed of [1, 2]) { const st = EWM.makeEdgeW(seed); let x = 0, z = 0, r = null, mn = 1e9, yaw = 0; for (let i = 0; i < 60 * 30; i++) { if (r && r.on) { yaw = Math.atan2(-(r.x - x), r.z - z); x -= Math.sin(yaw) * 104 / 60; z += Math.cos(yaw) * 104 / 60; } r = EWM.edgeWStep(st, { dt: 1 / 60, level: 75, left: 999, eye: [x, z], yaw, out: [0, 1], frozen: false, calm: false }); if (r.on) mn = Math.min(mn, Math.hypot(r.x - x, r.z - z)); } ok(mn >= 26, `зерно ${seed}: догнали — ${mn.toFixed(1)} ед.`); }
+  // рывок прямо на него: сорок две единицы за кадр — отступает, но не ближе 26
+  { const st = EWM.makeEdgeW(), I = { level: 75, left: 999, yaw: 0, out: [0, 1], frozen: false, calm: false }; let r; for (let i = 1; i <= 210; i++) r = EWM.edgeWStep(st, { ...I, dt: 1 / 60, eye: [0, i * 0.7] }); const z = 147, d0 = Math.hypot(r.x, r.z - z), ex = r.x / d0 * 42, ez = z + (r.z - z) / d0 * 42; ok(d0 < 56, `до рывка ${d0.toFixed(0)}`);
+    for (let i = 0; i < 40; i++) { r = EWM.edgeWStep(st, { ...I, dt: 1 / 60, eye: [ex, ez] }); ok(Math.hypot(r.x - ex, r.z - ez) >= 26, `рывок: ${Math.hypot(r.x - ex, r.z - ez).toFixed(1)} ед.`); } }
   const a = wAround({ sec: 20 }), b = wAround({ sec: 20 }), c = wAround({ sec: 20, seed: 5 }); ok(a.every((q, i) => q.x === b[i].x && q.ph === b[i].ph), 'одно зерно — разный путь'); ok(a.some((q, i) => Math.abs(q.x - c[i].x) > 10), 'разные зёрна — один путь');
 });
 test('край · бег: путь не зависит от частоты кадров — 60, 30, 20 и 144 в секунду', () => {
