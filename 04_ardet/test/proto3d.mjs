@@ -9096,7 +9096,7 @@ test('край · бег: встал как вкопанный — за деся
     for (let i = 0; i < steps; i++) { t += 60 / hz; sim.run = { k: sim.run.k, ph: sim.run.ph, stop: 1 }; MD.stepWSim(sim, t, 0); }
     const a = MD.buildW(new Mesh(), t, 0, sim), snap = MD.makeWSim(); snap.run = { k: 1, ph: 2, stop: 1 }; MD.settleWSim(snap, 5000, 0);
     ok(wSame(a, MD.buildW(new Mesh(), 5000, 0, snap)), `${hz} к/с: снимок стоящего другой`);
-    for (const d of [1, 2.5, 9, 40, 333, 900 - (t % 900) + 3]) { t += d; sim.run = { k: 0, ph: sim.run.ph + d, stop: 1 }; MD.stepWSim(sim, t, 0); ok(wSame(a, MD.buildW(new Mesh(), t, 0, sim)), `${hz} к/с: через ${d} шагов что-то изменилось`); }
+    for (const d of [1, 2.5, 9, 40, 333, 'моргнул бы']) { t += d === 'моргнул бы' ? 900 - (t % 900) + 3 : d; sim.run = { k: 0, ph: sim.run.ph + 1, stop: 1 }; MD.stepWSim(sim, t, 0); ok(wSame(a, MD.buildW(new Mesh(), t, 0, sim)), `${hz} к/с: через ${d} шагов что-то изменилось`); }
     wChains(sim).forEach((c, i) => ok(c.tipSpeed() === 0, `цепочка ${i} качается`));
     // обе ступни на земле, врозь; кисти у бёдер
     const foot = [0, 1].map(s => { let lo = 9; for (let i = 0; i < a.p.length; i += 3) if ((a.p[i] < 0) === (s === 0) && Math.abs(a.p[i]) > 1.5 && Math.abs(a.p[i]) < 9 && Math.abs(a.p[i + 2]) < 8 && a.p[i + 1] < 3) lo = Math.min(lo, a.p[i + 1]); return lo; }); ok(foot.every(v => v < 0.2 && v > -0.4), `ступни: ${foot.map(v => v.toFixed(2))}`);
@@ -9131,13 +9131,13 @@ test('край · бег: говорит раз за спуск — перед �
 });
 test('край · бег: к падению стоит перед глазами лицом к тебе — и шагом, и бегом; падаешь — ни одной перемены', () => {
   for (const run of [false, true]) for (const [x0, yaw] of [[12400, 0], [12600, 0], [12800, 0.3], [12600, -0.5]]) for (const seed of [1, 2]) {
-    const st = EWM.makeEdgeW(seed), rot = ROT.makeRot(); let x = x0, y = 23000, vx = 0, vy = 0, r = null, fell = false, back = 0, talked = 0;
+    const st = EWM.makeEdgeW(seed), rot = ROT.makeRot(); let x = x0, y = 23000, vx = 0, vy = 0, r = null, fell = false, back = 0, talked = 0, says = 0;
     for (let k = 0; k < 60 * 40 && !fell; k++) {
       const dt = 1 / 60, d = RG.depthOut(x, y), w = (run ? 104 : 46) * ROT.slowAt('sand', d); ROT.rotStep(rot, { depth: d, still: false, dt });
       vx += (-Math.sin(yaw) * w - vx) * 3.6 * dt; vy += (Math.cos(yaw) * w - vy) * 3.6 * dt; const p = ROT.rotPull(rot, { x, y, walk: 46, wantX: vx, wantY: vy, yaw }); x += (vx + p[0]) * dt; y += (vy + p[1]) * dt;
-      const q = RG.depthOut(x, y); r = EWM.edgeWStep(st, { dt, level: rot.level, left: ROT.leftTo(q), eye: [x, y], yaw, out: EG.outwardAt(x, y), frozen: false, calm: false }); fell = ROT.fallsAt(q, rot.level); if (st.said && st.talk < 0) { talked = 1; back = Math.max(back, Math.abs(angD(Math.atan2(-(r.x - x), r.z - y) - yaw))); }
+      const q = RG.depthOut(x, y); r = EWM.edgeWStep(st, { dt, level: rot.level, left: ROT.leftTo(q), eye: [x, y], yaw, out: EG.outwardAt(x, y), frozen: false, calm: false }); fell = ROT.fallsAt(q, rot.level); if (r.say) says++; if (st.said && st.talk < 0) { talked = 1; back = Math.max(back, Math.abs(angD(Math.atan2(-(r.x - x), r.z - y) - yaw))); }
     }
-    ok(fell && r.on && st.said, `${run ? 'бег' : 'шаг'} из ${x0}: упал ${fell}, W ${r.on}, сказал ${st.said}`);
+    ok(fell && r.on && says === 1, `${run ? 'бег' : 'шаг'} из ${x0}: упал ${fell}, W ${r.on}, сказал ${says}`);
     if (!run && !yaw) ok(talked && back > 2.6, `шаг из ${x0}: после слов кружка за спиной нет (${(back / DEG).toFixed(0)}°)`);
     const F = o => EWM.edgeWStep(st, { dt: 0, level: 99, left: 0, eye: [x, y], yaw, out: [0, 1], frozen: true, calm: false, ...o }), z = F({}), d = Math.hypot(z.x - x, z.z - y), fi = angD(Math.atan2(-(z.x - x), z.z - y) - yaw), off = Math.abs(angD(Math.atan2(x - z.x, y - z.z) - z.yaw));
     ok(d >= 34 && d <= 46 && Math.abs(fi) < 8 * DEG && off < 8 * DEG, `${run ? 'бег' : 'шаг'} из ${x0}, взгляд ${yaw}: ${d.toFixed(1)} ед., ${(fi / DEG).toFixed(1)}°, лицом ±${(off / DEG).toFixed(0)}°`); eq([z.stop, z.x, z.z, z.yaw, z.ph], [1, r.x, r.z, r.yaw, r.ph], 'встал не там, где был:');
