@@ -748,13 +748,15 @@ const float HT = 2.5, HW0 = 0.3;
 const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
 // сухое перо у форм (penKeepW): шаг линий — тот же, что у strokes. gf, ga — fwidth(f), fwidth(a): их считают вне ветвей
 float penKeep(float f, float a, float gf, float ga) { return penKeepW(f, a, HW0 * exp2(max(0.0, ceil(log2(max(gf, 1e-6) * HT / HW0)))), ga); }
-// линии семейства f; D — темнота 0…1: чем темнее, тем более мелкие линии входят в рисунок
+// линии семейства f; D — темнота 0…1: чем темнее, тем более мелкие линии входят в рисунок.
+// OWN — штрих по телу формы (vPat.z = 0,25: mesh.js loft и tube hatch): линии обвивают её, а не висят в мире, и набухают, как от резца
+bool OWN = false;
 float strokes(float f, float D) {
   if (D <= 0.04) return 0.0;
   float g = max(fwidth(f), 1e-6);
   float w = HW0 * exp2(max(0.0, ceil(log2(g * HT / HW0))));
   float s = w / g, q = f / w, i = floor(q + 0.5);
-  if (abs(q - i) * s > 0.5) return 0.0;
+  if (abs(q - i) * s > (OWN ? 0.5 + 0.75 * smoothstep(0.4, 0.92, D) : 0.5)) return 0.0;
   float r = 0.0, ii = abs(i);
   if (mod(ii, 2.0) < 0.5) { r = 1.0; if (mod(ii, 4.0) < 0.5) { r = 2.0; if (mod(ii, 8.0) < 0.5) r = 3.0; } }
   float P = s * exp2(r);
@@ -797,6 +799,8 @@ void main() {
   float f1, f2, a1, a2;
   if (abs(n.y) < 0.8) { float hz = abs(n.z) > abs(n.x) ? vW.x : vW.z; f1 = vW.y; f2 = (hz + vW.y) * 0.7071; a1 = hz; a2 = (hz - vW.y) * 0.7071; }
   else { f1 = (vW.x + vW.z) * 0.7071; f2 = (vW.x - vW.z) * 0.7071; a1 = f2; a2 = f1; }
+  OWN = vPat.z > 0.2 && vPat.z < 0.3;
+  if (OWN) { f1 = vPat.y; a1 = vPat.x; f2 = (vPat.x + vPat.y) * 0.7071; a2 = (vPat.x - vPat.y) * 0.7071; }
   // перо по суткам: к ночи на линиях пропуски (сплошная заливка тени и клетка — не линии, их не трогает)
   float k1 = penKeep(f1, a1, fwidth(f1), fwidth(a1)), k2 = penKeep(f2, a2, fwidth(f2), fwidth(a2));
   float ink = 0.0, tone, pc, ic;

@@ -5,6 +5,8 @@
 //   tone — насколько грань светла на свету (0 ночь … 1 кость); code — сплошная краска (C.*), 0 — растр;
 //   id   — номер грани для контура (одинаковый — без линии между гранями); emis — свой свет;
 //   узор (pat) — ромбы арлекина по развёртке трубы: рисовальщик красит клетки через одну.
+//   штрих по телу (hatch) — у формы свои координаты линий: 'ring' — линия обвивает её (slant — косо), 'along' — идёт вдоль складки.
+//   Без него штрих лежит в мире: ровными горизонталями, одними на всю сцену.
 // Оси формы: x — вправо для смотрящего вещи в лицо, y — вверх, z — к смотрящему.
 // Обход грани — против часовой, если смотреть снаружи: нормаль наружу.
 // ═══════════════════════════════════════
@@ -21,6 +23,36 @@ export function inkOf(hex) {
   if (r > 0.66 && sat > 0.52 && g > 0.34 && g < 0.72 && b < 0.42) code = C.CANDLE;
   else if (r > 0.5 && sat > 0.6 && g < 0.36 && b < 0.34) code = C.CINNABAR;
   return { tone: Math.min(1, Math.pow(l, 0.8) * 1.25), code };
+}
+
+// ── мягкие формы: гладкая линия через точки и кольца вокруг неё ──
+const TAU = Math.PI * 2, HATCH = 0.25;                                          // метка своего штриха в графе узора (render.js MODEL_FS OWN)
+const v3 = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit: v => { const l = Math.hypot(v[0], v[1], v[2]); return l > 1e-9 ? [v[0] / l, v[1] / l, v[2] / l] : null; } };
+// гладкая линия через точки (Катмулл — Ром): между соседними — m отрезков; крайние точки — те же
+export function spline(pts, m = 4) {
+  const n = pts.length, out = []; if (n < 3 || m < 2) return pts.map(p => p.slice());
+  for (let k = 0; k < n - 1; k++) {
+    const p1 = pts[k], p2 = pts[k + 1], p0 = k ? pts[k - 1] : [0, 1, 2].map(c => 2 * p1[c] - p2[c]), p3 = k + 2 < n ? pts[k + 2] : [0, 1, 2].map(c => 2 * p2[c] - p1[c]);
+    for (let i = 0; i < m; i++) { const t = i / m, t2 = t * t, t3 = t2 * t; out.push([0, 1, 2].map(c => 0.5 * (2 * p1[c] + (p2[c] - p0[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * t3))); }
+  }
+  out.push(pts[n - 1].slice()); return out;
+}
+// оси вдоль линии: t — куда идёт, f — «перёд» (от заданного, дальше ведётся без скручивания), r — вправо, если смотреть спереди
+export function framesOf(pts, front = [0, 0, 1]) {
+  const n = pts.length, T = pts.map((p, k) => v3.unit(v3.sub(pts[Math.min(n - 1, k + 1)], pts[Math.max(0, k - 1)])) || [0, 1, 0]), out = [];
+  let f = front;
+  for (let k = 0; k < n; k++) {
+    const t = T[k]; let q = v3.dot(f, t), g = v3.unit([f[0] - t[0] * q, f[1] - t[1] * q, f[2] - t[2] * q]);
+    if (!g) { const alt = Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]; q = v3.dot(alt, t); g = v3.unit([alt[0] - t[0] * q, alt[1] - t[1] * q, alt[2] - t[2] * q]); }
+    f = g; out.push({ t, f, r: v3.cross(t, f) });
+  }
+  return out;
+}
+// кольца вокруг линии: R(u, a) — радиус на доле пути u (0…1) в сторону a (0 — перёд, четверть — вправо, половина — зад) или [поперёк, вперёд] —
+// полуоси; n — точек по кругу. Кольца отдаются как есть: их можно поправить перед loft
+export function sweepRings(pts, R, n = 8, { front = [0, 0, 1] } = {}) {
+  const F = framesOf(pts, front), L = [0]; for (let k = 1; k < pts.length; k++) L.push(L[k - 1] + Math.hypot(...v3.sub(pts[k], pts[k - 1]))); const all = L[L.length - 1] || 1;
+  return pts.map((p, j) => { const u = L[j] / all, { f, r } = F[j]; return Array.from({ length: n }, (_, k) => { const a = k / n * Math.PI * 2, q = typeof R === 'function' ? R(u, a, j) : R, [rx, rz] = Array.isArray(q) ? q : [q, q], s = Math.sin(a) * rx, c = Math.cos(a) * rz; return [p[0] + r[0] * s + f[0] * c, p[1] + r[1] * s + f[1] * c, p[2] + r[2] * s + f[2] * c]; }); });
 }
 
 export class Mesh {
@@ -126,6 +158,7 @@ export class Mesh {
   tube(pts, rad, n = 5, o = {}) {
     const one = { ...o, id: o.id ?? this.id() }, a = this.st8(one), R = typeof rad === 'function' ? rad : () => rad, rings = [];
     const pk = o.pat || 0, pn = o.patN ?? 3, pl = o.patL ?? 2.5;       // узор: клеток по окружности, длина клетки вдоль
+    const hk = !pk && o.hatch ? HATCH : 0, round = hk ? TAU * (R(0.2) + R(0.5) + R(0.8)) / 3 : 0;   // свой штрих: линии обвивают трубу или идут вдоль
     let up = [0, 1, 0], arc = 0;
     for (let k = 0; k < pts.length; k++) {
       const p = pts[k], q0 = pts[Math.max(0, k - 1)], q1 = pts[Math.min(pts.length - 1, k + 1)];
@@ -139,7 +172,8 @@ export class Mesh {
       for (let s = 0; s <= n; s++) {
         const an = s / n * Math.PI * 2, cu = Math.cos(an), cv = Math.sin(an) * fl;
         const d = [u[0] * cu + v[0] * cv, u[1] * cu + v[1] * cv, u[2] * cu + v[2] * cv];
-        ring.push(this.vert(this.V(p[0] + d[0] * r, p[1] + d[1] * r, p[2] + d[2] * r), this.D(d[0], d[1], d[2]), a, s / n * pn, arc / pl, pk));
+        const c = s / n * round;
+        ring.push(this.vert(this.V(p[0] + d[0] * r, p[1] + d[1] * r, p[2] + d[2] * r), this.D(d[0], d[1], d[2]), a, hk ? (o.hatch === 'along' ? arc : c) : s / n * pn, hk ? (o.hatch === 'along' ? c : arc + (o.slant || 0) * c) : arc / pl, hk || pk));
       }
       rings.push(ring);
     }
@@ -148,6 +182,60 @@ export class Mesh {
       this.i.push(A[s], B[s + 1], B[s], A[s], A[s + 1], B[s + 1]);
     }
     if (o.cap) for (const [ring, flip] of [[rings[0], true], [rings[rings.length - 1], false]]) for (let s = 1; s < n - 1; s++) flip ? this.i.push(ring[0], ring[s + 1], ring[s]) : this.i.push(ring[0], ring[s], ring[s + 1]);
+    return this;
+  }
+  // оболочка по кольцам: rings[j][k] — точки (в осях формы); кольца — вдоль, точки — по кругу, как у ring(): от +z к +x. Нормали гладкие,
+  // по самой поверхности: складка, впавшая щека или икра отвечают свету. Один номер — внутри линий нет.
+  //   o.open — не замыкать (лоскут, полотнище); o.cap — донца: 'a' у первого кольца, 'b' у последнего; o.inks(k, j) — своя краска грани;
+  //   o.hatch — 'ring' | 'along', o.slant — скос обвивающих линий; o.crease — номера точек, где сгиб острый (нормаль не сглаживать)
+  loft(rings, o = {}) {
+    const J = rings.length, K = rings[0].length, open = !!o.open, one = { ...o, id: o.id ?? this.id() }, W = rings.map(r => r.map(p => this.V(p[0], p[1], p[2])));
+    const kk = k => (open ? Math.max(0, Math.min(K - 1, k)) : (k + K) % K), mid = r => { const c = [0, 0, 0]; for (const p of r) { c[0] += p[0] / K; c[1] += p[1] / K; c[2] += p[2] / K; } return c; };
+    const nrm = (j, k, a = -1, b = 1) => {                  // a, b — с какой стороны брать соседей по кругу (сгиб — с одной)
+      const dk = v3.sub(W[j][kk(k + b)], W[j][kk(k + a)]), dj = v3.sub(W[Math.min(J - 1, j + 1)][k], W[Math.max(0, j - 1)][k]); let n = v3.unit(v3.cross(dk, dj));
+      if (!n) { const i = j ? j - 1 : Math.min(1, J - 1), d2 = v3.sub(W[i][kk(k + b)], W[i][kk(k + a)]); n = v3.unit(v3.cross(d2, dj)) || v3.unit(v3.sub(mid(W[j]), mid(W[i]))) || [0, 1, 0]; }   // остриё: по соседнему кольцу
+      return n;
+    };
+    // свои линии: вдоль — путь по середине колец, по кругу — средняя окружность (к острию линии сходятся, как складки)
+    const h = o.hatch ? HATCH : 0, arc = [0], M = W.map(mid); for (let j = 1; j < J; j++) arc.push(arc[j - 1] + Math.hypot(...v3.sub(M[j], M[j - 1])));
+    let round = 0; if (h) { for (const r of W) for (let k = 0; k < K - (open ? 1 : 0); k++) round += Math.hypot(...v3.sub(r[(k + 1) % K], r[k])); round /= J; }
+    const own = (j, k) => { if (!h) return [0, 0, 0]; const s = k / (open ? K - 1 : K) * round; return o.hatch === 'along' ? [arc[j], s, h] : [s, arc[j] + (o.slant || 0) * s, h]; };
+    const E = open ? K - 1 : K, sharp = new Set(o.crease || []);
+    if (o.inks || sharp.size) {
+      for (let j = 0; j < J - 1; j++) for (let k = 0; k < E; k++) {
+        const a = this.st8(o.inks ? { ...one, ...o.inks(k, j) } : one), k2 = (k + 1) % K, L = sharp.has(k), Q = sharp.has(k + 1) || (!open && sharp.has(k2)), v = (jj, kq, kn, l, r) => { const q = own(jj, kq); return this.vert(W[jj][kn], nrm(jj, kn, l ? 0 : -1, r ? 0 : 1), a, q[0], q[1], q[2]); };
+        const b = [v(j, k, k, L, false), v(j, k + 1, k2, false, Q), v(j + 1, k + 1, k2, false, Q), v(j + 1, k, k, L, false)]; this.i.push(b[0], b[1], b[2], b[0], b[2], b[3]);
+      }
+    } else {
+      const a = this.st8(one), base = this.p.length / 3, wide = K + (open ? 0 : 1);
+      for (let j = 0; j < J; j++) for (let k = 0; k < wide; k++) { const kn = k % K, q = own(j, k); this.vert(W[j][kn], nrm(j, kn), a, q[0], q[1], q[2]); }
+      for (let j = 0; j < J - 1; j++) for (let k = 0; k < E; k++) { const A = base + j * wide + k, B = A + wide; this.i.push(A, A + 1, B + 1, A, B + 1, B); }
+    }
+    const cap = o.cap || ''; if (cap.includes('a')) this.poly(rings[0].slice().reverse(), { ...one, hatch: null }); if (cap.includes('b')) this.poly(rings[J - 1], { ...one, hatch: null });
+    return this;
+  }
+  // мягкая конечность, рукав, рог: гладкая линия через точки (o.fine — отрезков между ними), радиус — R(u, a), n — точек по кругу
+  sweep(pts, R, n = 8, o = {}) { return this.loft(sweepRings(o.fine ? spline(pts, o.fine) : pts, R, n, { front: o.front }), o); }
+  // лоскут: полоса вдоль линии pts, half(u) — полуширина, across — куда смотрит ширина (вектор или функция доли), fold — глубина сгиба
+  // посередине (в долях полуширины; + — ребром к «переду» out); o.fine — сгладить линию
+  leaf(pts, half, across, out, o = {}) {
+    const P = o.fine ? spline(pts, o.fine) : pts, n = P.length, fold = o.fold ?? 0.45, H = typeof half === 'function' ? half : u => half * (1 - u), L = [0]; for (let k = 1; k < n; k++) L.push(L[k - 1] + Math.hypot(...v3.sub(P[k], P[k - 1]))); const all = L[n - 1] || 1;
+    const rings = P.map((p, j) => {
+      const u = L[j] / all, t = v3.unit(v3.sub(P[Math.min(n - 1, j + 1)], P[Math.max(0, j - 1)])) || [0, -1, 0], w0 = typeof across === 'function' ? across(u) : across, q = v3.dot(w0, t);
+      const w = v3.unit([w0[0] - t[0] * q, w0[1] - t[1] * q, w0[2] - t[2] * q]) || [1, 0, 0]; let c = v3.cross(w, t); if (v3.dot(c, out) < 0) c = [-c[0], -c[1], -c[2]];
+      const h = Math.max(0, H(u)), g = h * fold, at = (x, y) => [p[0] + w[0] * x + c[0] * y, p[1] + w[1] * x + c[1] * y, p[2] + w[2] * x + c[2] * y];
+      return [at(-h, -g * 0.5), at(-h * 0.5, g * 0.35), at(0, g), at(h * 0.5, g * 0.35), at(h, -g * 0.5)];
+    });
+    return this.loft(rings, { ...o, open: true, crease: o.soft ? null : [2] });
+  }
+  // готовая форма T (другой Mesh, собранный раз) — на место: те же грани под нынешним поворотом; номера — свои
+  stamp(T, o = {}) {
+    const base = this.p.length / 3, n = T.p.length / 3, map = new Map();
+    for (let i = 0; i < n; i++) {
+      const w = this.V(T.p[i * 3], T.p[i * 3 + 1], T.p[i * 3 + 2]), d = this.D(T.n[i * 3], T.n[i * 3 + 1], T.n[i * 3 + 2]), id0 = T.a[i * 4 + 2]; let id = map.get(id0); if (id === undefined) map.set(id0, id = this.id() / 255);
+      this.p.push(w[0], w[1], w[2]); this.n.push(d[0], d[1], d[2]); this.a.push(T.a[i * 4], T.a[i * 4 + 1], o.id !== undefined ? o.id / 255 : id, T.a[i * 4 + 3]); this.q.push(T.q[i * 4], T.q[i * 4 + 1], T.q[i * 4 + 2], T.q[i * 4 + 3]);
+    }
+    for (const k of T.i) this.i.push(base + k);
     return this;
   }
   // рельеф из карты точек (как рисунки игры: строки букв, краска по букве): точка — единица; середина толще, край тоньше
