@@ -9074,7 +9074,7 @@ test('край · пустошь: дорога свободна — сквозь
   const K = wasteForm('ws_3'), a = K.row[6].back, u = q => [K.gx - Math.cos(a) * q, K.gy + Math.sin(a) * q], n = [Math.sin(a), Math.cos(a)];                      // вдоль бака и поперёк
   for (const q of [-2, 10, 22]) { const [x, y] = u(q); eq(path(x - n[0] * 60, y - n[1] * 60, x + n[0] * 60, y + n[1] * 60, 0), null, `под цистерной, ${q}: упор в`);
     let roof = 1e9; for (let i = 0; i < K.m.p.length; i += 3) { const X = K.m.p[i] + K.gx - x, Y = K.m.p[i + 2] + K.gy - y; if (Math.abs(X * n[1] - Y * n[0]) < 7) { const h = K.m.p[i + 1] - K.g(K.m.p[i], K.m.p[i + 2]); if (h > 1) roof = Math.min(roof, h); } } ok(roof > 21, `над головой под цистерной ${roof.toFixed(1)}`); }
-  for (const [id, x, y] of [['ws_0', 0, 0], ['ws_1', 0, 0], ['ws_2', -29, 54], ['ws_3', -34, 12], ['ws_5', 0, 0]]) { const F = wasteForm(id); ok(wasteHold(F.gx + x, F.gy + y), id + ': сквозь неё проходят'); }
+  for (const [id, x, y] of [['ws_0', 0, 0], ['ws_1', 0, 0], ['ws_2', -29, 54], ['ws_3', 37, -14], ['ws_5', 0, 0]]) { const F = wasteForm(id); ok(wasteHold(F.gx + x, F.gy + y), id + ': сквозь неё проходят'); }
   // осмотр: с лица (с севера) есть где встать на расстоянии взгляда (ux.js: 150 + 30)
   for (const id of WIDS) { const F = wasteForm(id); let near = 1e9; for (let d = 20; d < 170; d += 4) for (const t of [-0.4, 0, 0.4]) { const x = F.gx + Math.sin(t) * d, y = F.gy - Math.cos(t) * d; if (!wasteHold(x, y, 5)) near = Math.min(near, d); } ok(near < 130, `${id}: ближе ${near} не подойти`); }
 });

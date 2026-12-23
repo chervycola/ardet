@@ -34,26 +34,26 @@ export const WASTE_SAY = {
 // ── кирпичи ──
 // глыба: выпуклое тело по плоскостям [nx, ny, nz, d] (n·p ≤ d); грань — плоскость, обрезанная прочими. ink — краска или
 // функция номера плоскости (null — грани нет)
-export function hull(m, planes, ink) {
-  for (let i = 0; i < planes.length; i++) {
-    const o = typeof ink === 'function' ? ink(i) : ink; if (!o) continue;
-    const [nx, ny, nz, d] = planes[i], l = Math.hypot(nx, ny, nz), n = [nx / l, ny / l, nz / l], c = [n[0] * d / l, n[1] * d / l, n[2] * d / l];
-    const up = Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
-    let u = [up[1] * n[2] - up[2] * n[1], up[2] * n[0] - up[0] * n[2], up[0] * n[1] - up[1] * n[0]]; const ul = Math.hypot(...u); u = u.map(v => v / ul);
-    const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]], B = 900;
-    let poly = [[-B, -B], [B, -B], [B, B], [-B, B]].map(([a, b]) => [c[0] + u[0] * a + v[0] * b, c[1] + u[1] * a + v[1] * b, c[2] + u[2] * a + v[2] * b]);
-    for (let j = 0; j < planes.length && poly.length > 2; j++) {
-      if (j === i) continue;
-      const P = planes[j], dist = q => P[0] * q[0] + P[1] * q[1] + P[2] * q[2] - P[3], out = [];
-      for (let k = 0; k < poly.length; k++) {
-        const a = poly[k], b = poly[(k + 1) % poly.length], da = dist(a), db = dist(b);
-        if (da <= 1e-7) out.push(a);
-        if ((da < -1e-7 && db > 1e-7) || (da > 1e-7 && db < -1e-7)) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]); }
-      }
-      poly = out;
+export function facet(planes, i) {
+  const [nx, ny, nz, d] = planes[i], l = Math.hypot(nx, ny, nz), n = [nx / l, ny / l, nz / l], c = [n[0] * d / l, n[1] * d / l, n[2] * d / l];
+  const up = Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+  let u = [up[1] * n[2] - up[2] * n[1], up[2] * n[0] - up[0] * n[2], up[0] * n[1] - up[1] * n[0]]; const ul = Math.hypot(...u); u = u.map(v => v / ul);
+  const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]], B = 900;
+  let poly = [[-B, -B], [B, -B], [B, B], [-B, B]].map(([a, b]) => [c[0] + u[0] * a + v[0] * b, c[1] + u[1] * a + v[1] * b, c[2] + u[2] * a + v[2] * b]);
+  for (let j = 0; j < planes.length && poly.length > 2; j++) {
+    if (j === i) continue;
+    const P = planes[j], dist = q => P[0] * q[0] + P[1] * q[1] + P[2] * q[2] - P[3], out = [];
+    for (let k = 0; k < poly.length; k++) {
+      const a = poly[k], b = poly[(k + 1) % poly.length], da = dist(a), db = dist(b);
+      if (da <= 1e-7) out.push(a);
+      if ((da < -1e-7 && db > 1e-7) || (da > 1e-7 && db < -1e-7)) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]); }
     }
-    if (poly.length > 2) m.poly(poly, o);
+    poly = out;
   }
+  return poly;
+}
+export function hull(m, planes, ink) {
+  for (let i = 0; i < planes.length; i++) { const o = typeof ink === 'function' ? ink(i) : ink; if (!o) continue; const q = facet(planes, i); if (q.length > 2) m.poly(q, o); }
   return m;
 }
 // плоскости столба: K боков (наклон slope — рад., вверх), верх с наклоном, срезы верхних рёбер, низ
@@ -155,22 +155,23 @@ export function buildShotSign(m, g) {
     m.taper(-1.15, -1.15, 1.15, 1.15, -6, -0.95, -0.95, 0.95, 0.95, 38.4, T(0.24)); m.taper(-0.95, -0.95, 0.95, 0.95, 38.4, -0.3, -0.3, 0.3, 0.3, 39.4, T(0.4));
     for (const [y, x, w] of [[19, 0.2, 1.1], [13.2, -0.5, 0.8], [9.8, 0.3, 0.9]]) m.poly([[x - w * 0.5, y, 1.16], [x + w * 0.4, y + 0.3, 1.16], [x + w * 0.5, y + 1.5, 1.14], [x - w * 0.3, y + 1.9, 1.14]], INK);   // щепа выбита
     m.move(0, 0, 1.3).rotZ(-0.12);
-    const { X0, X1, TIP, Y0, Y1, NX, NY } = SG, dx = (X1 - X0) / NX, dy = (Y1 - Y0) / NY, face = { ...BONE, id: m.id() }, back = T(0.34, { id: m.id() }), rim = T(0.16, { id: m.id() }), Z = 0.34;
-    const gone = (i, j) => (i < 6 && j > 0 && hh(i, j, 61) < 0.72 - Math.abs(i - 2.2) * 0.13) || (i === 0 && j > 3) || (i === 1 && j === 5);   // место названия
+    const { X0, X1, TIP, Y0, Y1, NX, NY } = SG, dx = (X1 - X0) / NX, dy = (Y1 - Y0) / NY, face = { ...BONE, id: m.id() }, back = T(0.34, { id: m.id() }), rim = T(0.16, { id: m.id() }), line = { ...INK, id: m.id() }, Z = 0.34;
+    const gone = (i, j) => (i > 0 && i < 7 && j > 0 && j < NY - 1 && hh(i, j, 61) < 0.93 - Math.abs(i - 3.2) * 0.14) || (i < 2 && j === NY - 1) || (i === 0 && j > 2) || (i === 4 && j === 0);   // место названия, обломанный угол
     const solid = new Set(), key = (i, j) => i * 10 + j; { const go = [[NX - 1, 2]]; while (go.length) { const [i, j] = go.pop(); if (i < 0 || j < 0 || i >= NX || j >= NY || gone(i, j) || solid.has(key(i, j))) continue; solid.add(key(i, j)); go.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); } }   // что ни с чем не связано — отлетело
     const has = (i, j) => solid.has(key(i, j));
-    const V = (i, j) => { const e = i === NX || (i > 6 && (j === 0 || j === NY)) ? 0.1 : i <= 6 ? 1.15 : 0.46; return [X0 + i * dx + (hh(i, j, 63) - 0.5) * e, Y0 + j * dy + (hh(i, j, 65) - 0.5) * e]; };
+    const V = (i, j) => { const e = i === NX || ((j === 0 || j === NY) && i > 1) ? 0.1 : i <= 7 ? 1.05 : 0.46; return [X0 + i * dx + (hh(i, j, 63) - 0.5) * e, Y0 + j * dy + (hh(i, j, 65) - 0.5) * e]; };
     const zAt = (x, y) => (x < X0 + 8 ? (X0 + 8 - x) * 0.13 * (0.4 + 0.6 * hh(Math.round(y), 1, 67)) : 0);             // рваный край отогнут
     const two = (pts, inkF = face) => { m.poly(pts.map(([x, y]) => [x, y, Z + zAt(x, y)]), inkF); m.poly(pts.map(([x, y]) => [x, y, zAt(x, y)]).reverse(), back); };
     const wall = (a, b) => m.quad([a[0], a[1], zAt(...a)], [b[0], b[1], zAt(...b)], [b[0], b[1], Z + zAt(...b)], [a[0], a[1], Z + zAt(...a)], rim);
-    const digit = (i, j) => i >= 11 && j >= 1 && j <= 4;                                                              // под цифрой жесть цела
+    const digit = (i, j) => i >= 11 && j >= 0 && j <= 5;                                                              // под цифрой жесть цела
     for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) {
       if (!has(i, j)) continue;
       const A = V(i, j), B = V(i + 1, j), D = V(i + 1, j + 1), E = V(i, j + 1), open = (a, b) => i + a < NX && !has(i + a, j + b);
       // угол у рваного края, с двух сторон пустой, — срезан: жесть рвётся наискось, а не по клеткам
       { const l = open(-1, 0), r = open(1, 0), d = open(0, -1), u = open(0, 1), cut = i > 8 ? null : l && u ? [A, B, D] : l && d ? [B, D, E] : r && u ? [E, A, B] : r && d ? [D, E, A] : null; if (cut) { two(cut); for (let k = 0; k < 3; k++) wall(cut[k], cut[(k + 1) % 3]); continue; } }
       for (const [a, b, p, q] of [[-1, 0, A, E], [1, 0, B, D], [0, -1, A, B], [0, 1, E, D]]) if (open(a, b)) wall(p, q);
-      if (digit(i, j) || hh(i, j, 71) > (i < 8 ? 0.62 : 0.42)) { two([A, B, D, E]); continue; }
+      const edge = j === 0 ? 1 : j === NY - 1 ? -1 : 0;
+      if (digit(i, j) || hh(i, j, 71) > (edge ? 0.34 : i < 9 ? 0.72 : 0.5)) { two([A, B, D, E]); if (edge) { const [p, q] = edge > 0 ? [A, B] : [E, D]; m.quad([p[0], p[1] + edge * 0.75, Z + zAt(...p) + 0.06], [q[0], q[1] + edge * 0.75, Z + zAt(...q) + 0.06], [q[0], q[1] + edge * 1.12, Z + zAt(...q) + 0.06], [p[0], p[1] + edge * 1.12, Z + zAt(...p) + 0.06], line); } continue; }
       // пробоина: восемь точек дыры против восьми точек клетки, края отогнуты лепестками
       const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], O = [B, mid(B, D), D, mid(D, E), E, mid(E, A), A, mid(A, B)], cx = (A[0] + D[0]) / 2 + (hh(i, j, 73) - 0.5) * 0.4, cy = (A[1] + D[1]) / 2 + (hh(i, j, 75) - 0.5) * 0.4, r = 0.36 + 0.36 * hh(i, j, 77);
       const H = O.map((p, k) => { const a = Math.atan2(p[1] - cy, p[0] - cx), q = r * (0.8 + 0.4 * hh(i * 7 + k, j, 79)); return [cx + Math.cos(a) * q, cy + Math.sin(a) * q]; });
@@ -179,7 +180,7 @@ export function buildShotSign(m, g) {
       for (let k = 0; k < 8; k += 2) { const a = H[k], b = H[(k + 1) % 8], c = [cx + (a[0] - cx) * 1.5, cy + (a[1] - cy) * 1.5], z = zAt(cx, cy); m.tri([a[0], a[1], z + (out > 0 ? Z : 0)], [b[0], b[1], z + (out > 0 ? Z : 0)], [c[0], c[1], z + (out > 0 ? Z + 0.5 : -0.5)], rim); }
     }
     // остриё — целым листом, кромки; цифра
-    { const b0 = V(NX, 0), b1 = V(NX, NY), tip = [TIP, (Y0 + Y1) / 2 + 0.2], ed = Array.from({ length: NY + 1 }, (_, j) => V(NX, j)); two([...ed.slice(0, 1), tip, ...ed.slice(1).reverse()]); wall(b0, tip); wall(tip, b1); }
+    { const b0 = V(NX, 0), b1 = V(NX, NY), tip = [TIP, (Y0 + Y1) / 2 + 0.2], ed = Array.from({ length: NY + 1 }, (_, j) => V(NX, j)); two([...ed.slice(0, 1), tip, ...ed.slice(1).reverse()]); wall(b0, tip); wall(tip, b1); for (const [e, q] of [[b0, 1], [b1, -1]]) { const a = [e[0], e[1] + q * 0.75], b = [tip[0] - 1.6, tip[1] - q * 0.18]; m.quad([a[0], a[1], Z + 0.06], [b[0], b[1], Z + 0.06], [b[0] - 0.5, b[1] + q * 0.36, Z + 0.06], [a[0], a[1] + q * 0.4, Z + 0.06], line); } }
     brush(m, WASTE_SAY.ws_0[0], (u, v) => [8.6 + u, Y0 + 1.9 + v, Z + 0.07], { h: 6.4, gap: 1, hw: 0.72, ink: INK, step: 9 });
     for (const y of [Y0 + 2.4, Y1 - 2.2]) m.box(-0.45, y - 0.45, Z, 0.45, y + 0.45, Z + 0.4, IRON);                    // болты
     for (const y of [Y0 + 2, Y1 - 2.6]) m.box(-6, y, -0.5, 6, y + 1, 0, IRON);                                         // планки сзади
@@ -191,7 +192,7 @@ export function buildShotSign(m, g) {
 // ── ОСТОВ ПЕРЕХВАТЧИКА ── «Остов чёрного перехватчика на боку. Баков три: основной, запасной, запасной к запасному. Все
 // пустые. Все опечатаны». «Под капотом — нагнетатель, ремень снят». Лежит на боку, крышей к идущему: видны капот с
 // нагнетателем, лобовое, крыша; днище — с той стороны. Корма ушла в песок. Колесо отдельно, ремень — кольцом на песке
-const CAR = { YAW: 0.3, X: 3, Z: 0, LIFT: 5.6 };
+const CAR = { YAW: -0.1, X: 3, Z: 0, LIFT: 5.6 };
 // точка песка у машины: u — вдоль неё (к носу), n — от неё к идущему
 const byCar = (u, n) => [CAR.X + u * Math.cos(CAR.YAW) + n * Math.sin(CAR.YAW), CAR.Z - u * Math.sin(CAR.YAW) + n * Math.cos(CAR.YAW)];
 export function buildInterceptor(m, g) {
@@ -210,7 +211,7 @@ export function buildInterceptor(m, g) {
     }
     for (const [i, e] of [[0, -1], [S.length - 1, 1]]) { const [u, a, b, c, l, k, t] = S[i]; m.poly([[-a, l], [a, l], [b, k], [c, t], [-c, t], [-b, k]].map(([w, v]) => P(u, v, w)), { ...BODY, id: m.id() });
       if (e > 0) { m.poly([[-6, 5.6], [6, 5.6], [6, 9.6], [-6, 9.6]].map(([w, v]) => P(u + 0.12, v, w)), GLASS); for (const w of [-4, -2, 0, 2, 4]) m.box(u, w - 0.2, 5.6 - 8, u + 0.35, w + 0.2, 9.6 - 8, { ...TIN, id: idB }); }   // решётка
-      for (const s of [-1, 1]) { const w = s * 8.6, r = e > 0 ? 2 : 1.3; cyl(m, P(u - 0.4 * e, 7.6, w), P(u + 0.5 * e, 7.6, w), r + 0.5, 10, TIN, null); m.poly(Array.from({ length: 10 }, (_, j) => P(u + 0.3 * e, 7.6 + Math.sin(j / 10 * TAU) * r, w + Math.cos(j / 10 * TAU) * r)), INK); }   // фары пустые
+      for (const s of [-1, 1]) { const w = s * 8.6, r = e > 0 ? 2 : 1.3; cyl(m, P(u - 0.4 * e, 7.6, w), P(u + 0.5 * e, 7.6, w), r + 0.6, 10, e > 0 ? { ...BONE, id: m.id() } : TIN, null); m.poly(Array.from({ length: 10 }, (_, j) => P(u + 0.3 * e, 7.6 + Math.sin(j / 10 * TAU) * r, w + Math.cos(j / 10 * TAU) * r)), INK); }   // фары пустые
       m.box(u + (e > 0 ? 0.6 : -2), -12.6, 3.4 - 8, u + (e > 0 ? 2 : -0.6), 12.6, 5.2 - 8, { ...TIN, tone: 0.4 }); }                // бампер
     // кабина: стойки, крыша; стёкол нет
     { const R = (u, w) => P(u, 18.6, w), Bs = (u, w) => P(u, 12.9, w), id = m.id(), roof = { ...BODY, tone: 0.16, id }, post = { ...BODY, tone: 0.2 };
@@ -219,6 +220,8 @@ export function buildInterceptor(m, g) {
       open(Bs(9.6, -10.8), Bs(9.6, 10.8), R(1.2, 8.2), R(1.2, -8.2), 0.13);                                                     // лобовое
       open(Bs(-23, 10.4), Bs(-23, -10.4), R(-8.6, -8), R(-8.6, 8), 0.16);                                                       // заднее, пологое
       for (const s of [-1, 1]) { open(Bs(9.6, s * 10.8), Bs(-6, s * 11), R(-4.4, s * 8.1), R(1.2, s * 8.2), 0.15); m.quad(Bs(-6, s * 11), Bs(-23, s * 10.4), R(-8.6, s * 8), R(-4.4, s * 8.1), { ...BODY, id: m.id() }); } }
+    // осколки лобового по углам — кость
+    { const id = m.id(), Q = (a, b) => { const A = P(9.6, 12.9, -10.8 + 21.6 * a), B = P(1.2, 18.6, -8.2 + 16.4 * a); return [0, 1, 2].map(k => lerp(A[k], B[k], b) + (k === 2 ? 0.25 : k === 0 ? 0.12 : 0)); }; for (const t of [[[0.13, 0.13], [0.36, 0.13], [0.13, 0.4]], [[0.87, 0.87], [0.87, 0.5], [0.7, 0.87]], [[0.87, 0.13], [0.87, 0.34], [0.72, 0.13]], [[0.13, 0.87], [0.24, 0.87], [0.13, 0.62]]]) m.tri(...t.map(q => Q(...q)), { ...BONE, id }); }
     // нагнетатель из капота: корпус с рёбрами, раструб с тремя заслонками, шкивы — без ремня
     { const cx = 18, V = v => v - 8, sil = T(0.5, { emis: 0.06 }); m.box(13.6, -5, V(12), 22.6, 5, V(13.6), SHUT);
       m.box(cx - 4, -3.6, V(12.6), cx + 4, 3.6, V(18.2), { ...sil, id: m.id() }); const rid = m.id(); for (let k = 0; k < 6; k++) { const x = cx - 3.6 + k * 1.35; m.box(x, -3.95, V(13.4), x + 0.5, 3.95, V(17.6), { ...T(0.2), id: rid }); }
@@ -267,10 +270,10 @@ function outer(hulls, px, y, pz, dx, dz) {
   for (const P of hulls) { let t0 = -1e9, t1 = 1e9, n1 = null; for (const q of P) { const nd = q[0] * dx + q[2] * dz, d = q[3] - q[0] * px - q[1] * y - q[2] * pz; if (Math.abs(nd) < 1e-9) { if (d < 0) t1 = -1e9; } else if (nd > 0) { if (d / nd < t1) { t1 = d / nd; n1 = q; } } else t0 = Math.max(t0, d / nd); } if (t1 > 0 && t1 >= t0 && t1 > best) { best = t1; face = n1; } }
   return [best, face];
 }
-const leaf = (m, dark) => ({ ...T(dark ? 0.22 : 0.27, { emis: dark ? 0.1 : 0.17 }), id: m.id() });
+const leaf = (id, dark) => ({ ...T(dark ? 0.2 : 0.27, { emis: dark ? 0.09 : 0.17 }), id });               // сад — одной массой: номер общий, линия — только по силуэту
 // куст: ком листвы гранями, край — зубцами листьев
-function bush(m, x, y, z, r, h, s, dark) {
-  const o = leaf(m, dark), n = 6, R = [[0.7, -0.3], [1, 0.15], [0.74, 0.64], [0, 1]]; let A = null;
+function bush(m, id, x, y, z, r, h, s, dark) {
+  const o = leaf(id, dark), n = 6, R = [[0.7, -0.3], [1, 0.15], [0.74, 0.64], [0, 1]]; let A = null;
   for (const [q, v] of R) { const B = Array.from({ length: n }, (_, k) => { const a = k / n * TAU + s, l = 1 + (hh(k, s, v * 10) - 0.5) * 0.5; return [x + Math.sin(a) * r * q * l, y + h * (v + (hh(k, s, v * 7 + 3) - 0.5) * 0.2), z + Math.cos(a) * r * q * l]; });
     if (A) for (let k = 0; k < n; k++) { const k2 = (k + 1) % n; if (q) m.quad(A[k], A[k2], B[k2], B[k], o); else m.tri(A[k], A[k2], [x, y + h, z], o); } A = B; }
   for (let k = 0; k < 8; k++) { const a = hh(k, s, 101) * TAU, v = 0.05 + hh(k, s, 103) * 0.85, q = r * (v < 0.64 ? lerp(0.82, 0.55, v / 0.64) : lerp(0.55, 0.05, (v - 0.64) / 0.36)), px = x + Math.sin(a) * q, pz = z + Math.cos(a) * q, py = y + h * v, t = 0.42 * r; m.tri([px - Math.cos(a) * t * 0.4, py, pz + Math.sin(a) * t * 0.4], [px + Math.cos(a) * t * 0.4, py + t * 0.2, pz - Math.sin(a) * t * 0.4], [px + Math.sin(a) * t * 0.8, py + t, pz + Math.cos(a) * t * 0.8], o); }
@@ -301,17 +304,22 @@ function pillar(m, G, [cx, cz, R, H, N], s, y0) {
   }
   return all;
 }
+// пальма: ствол дугой, листья веером
+function palm(m, id, x, y, z, h, s) {
+  const lx = (hh(s, 1, 241) - 0.5) * h * 0.4, lz = (hh(s, 2, 241) - 0.5) * h * 0.4, o = leaf(id, false); m.tube([[x, y - 6, z], [x + lx * 0.3, y + h * 0.5, z + lz * 0.3], [x + lx, y + h, z + lz]], t => 1.5 - 0.6 * t, 4, T(0.2));
+  for (let k = 0; k < 9; k++) { const a = (k + 0.6 * hh(k, s, 243)) / 9 * TAU, L = 11 + 5 * hh(k, s, 245), c = Math.sin(a), d = Math.cos(a), P = (t, e) => [x + lx + c * L * t + d * e, y + h + L * (0.5 * t - 1.05 * t * t), z + lz + d * L * t - c * e]; m.quad(P(0, -0.4), P(0, 0.4), P(0.55, 2.1), P(0.55, -2.1), o); m.tri(P(0.55, -2.1), P(0.55, 2.1), P(1, 0), o); }
+}
 function garden(m, [cx, cz, R, H], s, y0, all) {
-  const y = y0 + H * 0.965, at = (a, d) => [cx + Math.sin(a) * d, cz + Math.cos(a) * d];
-  for (let k = 0; k < 13; k++) { const [x, z] = at((k + 0.5 * hh(k, s, 131)) / 13 * TAU, R * (0.7 + 0.28 * hh(k, s, 133))), q = 6 + 5 * hh(k, s, 135); bush(m, x, y + 2, z, q, q * (1.1 + 0.8 * hh(k, s, 137)), k + s * 3, k % 3 === 0); }
-  for (let k = 0; k < 4; k++) { const [x, z] = at((k + hh(k, s, 139)) / 4 * TAU, R * 0.48), q = 10 + 5 * hh(k, s, 143), h = 15 + 13 * hh(k, s, 145); m.tube([[x, y - 6, z], [x + 1.5, y + h * 0.6, z], [x, y + h, z + 1]], 1.2, 4, T(0.2)); bush(m, x - q * 0.4, y + h - 2, z, q, q * 0.9, k + s * 7, false); bush(m, x + q * 0.5, y + h + 3, z + q * 0.3, q * 0.8, q * 0.9, k + s * 11, true); }   // деревья
-  for (let k = 0; k < 3; k++) { const [x, z] = at((k + 0.5 + hh(k, s, 147) * 0.5) / 3 * TAU, R * 0.66), h = 36 + 14 * hh(k, s, 149); m.push().move(x, y, z); m.lathe([[1, -4], [4.4, h * 0.24], [3.8, h * 0.58], [0, h]], 6, { ...leaf(m, true), ph: k }); m.pop(); }   // тополя
+  const y = y0 + H * 0.965, at = (a, d) => [cx + Math.sin(a) * d, cz + Math.cos(a) * d], id = m.id();
+  for (let k = 0; k < 12; k++) { const [x, z] = at((k + 0.5 * hh(k, s, 131)) / 12 * TAU, R * (0.7 + 0.28 * hh(k, s, 133))), q = 6 + 5 * hh(k, s, 135); bush(m, id, x, y + 2, z, q, q * (0.9 + 0.7 * hh(k, s, 137)), k + s * 3, k % 3 === 0); }
+  for (let k = 0; k < 3; k++) { const [x, z] = at((k + hh(k, s, 139)) / 3 * TAU, R * 0.45), q = 10 + 5 * hh(k, s, 143), h = 14 + 12 * hh(k, s, 145); m.tube([[x, y - 6, z], [x + 1.5, y + h * 0.6, z], [x, y + h, z + 1]], 1.2, 4, T(0.2)); bush(m, id, x - q * 0.4, y + h - 2, z, q, q * 0.8, k + s * 7, false); bush(m, id, x + q * 0.5, y + h + 3, z + q * 0.3, q * 0.8, q * 0.8, k + s * 11, true); }   // деревья
+  for (let k = 0; k < 3; k++) { const [x, z] = at((k + 0.5 + hh(k, s, 147) * 0.5) / 3 * TAU, R * 0.72); palm(m, id, x, y, z, 24 + 16 * hh(k, s, 149), s * 9 + k); }
   for (let k = 0; k < 19; k++) {                                                              // плети — отвесно с края, мимо скалы
-    const a = (k + 0.8 * hh(k, s, 151)) / 19 * TAU, sn = Math.sin(a), cs = Math.cos(a), L = 14 + 72 * hh(k, s, 155) ** 2, w = 1.5 + 2 * hh(k, s, 157), top = y + 6, o = leaf(m, k % 2 === 0);
+    const a = (k + 0.8 * hh(k, s, 151)) / 19 * TAU, sn = Math.sin(a), cs = Math.cos(a), L = 14 + 72 * hh(k, s, 155) ** 2, w = 1.5 + 2 * hh(k, s, 157), top = y + 6, o = leaf(id, k % 2 === 0);
     let d = R * 0.5; for (let v = top - L; v <= y; v += 9) d = Math.max(d, outer(all, cx, v, cz, sn, cs)[0]); d += 1;
     const P = (v, e) => { const q = 1 - 0.7 * (top - v) / L, sw = Math.sin(v * 0.3 + k) * 0.7; return [cx + sn * d + cs * (w * q * e + sw), v, cz + cs * d - sn * (w * q * e + sw)]; };
     m.quad([cx + sn * R * 0.6 - cs * w, top + 2, cz + cs * R * 0.6 + sn * w], [cx + sn * R * 0.6 + cs * w, top + 2, cz + cs * R * 0.6 - sn * w], P(top, 1), P(top, -1), o);
-    for (let v = top; v > top - L; v -= 7) { const n = Math.max(top - L, v - 7); m.quad(P(v, -1), P(v, 1), P(n, 0.55), P(n, -0.55), o); }
+    for (let v = top; v > top - L; v -= 8) { const n = Math.max(top - L, v - 8); m.quad(P(v, -1), P(v, 1), P(n, 0.55), P(n, -0.55), o); }
   }
 }
 // висячий мостик: два каната, доски
@@ -335,7 +343,7 @@ export function buildCitadel(m, g) {
       for (const s of [-1, 1]) { m.push().move(s * 11.5, y + 14.6, z + 0.5).rotY(s * 0.4).rotX(Math.PI / 2 + 0.2); m.lathe([[0.7, 0], [1.2, 2.4], [2.6, 5.4], [4.6, 8]], 10, { ...T(0.22), id: m.id() }); m.poly(m.ring(10, 7.4, 4), INK); m.pop(); } }
     // чаша под трубой и вёдра в ряд: очередь стоит, людей нет
     { const z = zf + 14, y = G(0, z); m.push().move(0, y, z); m.lathe([[10.8, -8], [11.2, 3.4], [9.6, 3.9], [9, 1.4]], 12, { ...T(0.44, { emis: 0.05 }), id: m.id() }); m.poly(m.ring(12, 1.6, 9.2), INK); m.pop(); }
-    for (let k = 0; k < 13; k++) { const x = -3 - k * 5.6 + Math.sin(k * 0.7) * 1.4, z = zf + 29 + k * 1.7 + Math.cos(k * 0.9) * 1.8; bucket(m, x, G(x, z), z, k); }
+    for (let k = 0; k < 14; k++) { const x = 3 + Math.sin(k * 0.33 + 0.4) * 9 + (hh(k, 1, 169) - 0.5) * 2.4, z = zf + 30 + k * 5.7 + (hh(k, 2, 169) - 0.5) * 1.6; bucket(m, x, G(x, z), z, k); }
     // мостики между столбами: от скалы до скалы; подъёмник на низком столбе
     const span = (i, j, y, sag) => { const a = P[i], b = P[j], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), A = outer(rocks[i], a[0], y, a[1], dx / l, dz / l)[0] - 2, B = outer(rocks[j], b[0], y - 6, b[1], -dx / l, -dz / l)[0] - 2; bridge(m, [a[0] + dx / l * A, y, a[1] + dz / l * A], [b[0] - dx / l * B, y - 6, b[1] - dz / l * B], sag); };
     span(0, 1, y0 + 152, 8); span(0, 2, y0 + 128, 7);
@@ -359,12 +367,12 @@ export function buildTanker(m, g) {
     m.push().move(0, cy, 0).rotZ(-0.022);
     const xs = [[-L - 4.6, 0.5], [-L - 3.4, 0.8], [-L, 1], [L, 1], [L + 3.4, 0.8], [L + 4.6, 0.5]], ring = ([x, k]) => Array.from({ length: N }, (_, j) => { const [y, z] = sec(j / N * TAU, k); return [x, y, z]; }), o = T(0.17, { id: m.id() });
     let A = ring(xs[0]); m.poly(A, { ...o, id: m.id() });
-    for (let i = 1; i < xs.length; i++) { const B = ring(xs[i]), oo = i === 3 ? o : { ...T(0.2), id: m.id() }; for (let j = 0; j < N; j++) { const j2 = (j + 1) % N; m.quad(A[j], A[j2], B[j2], B[j], oo); } A = B; } m.poly(A, { ...o, id: m.id() });
-    for (const x of [-L + 1, -47, -23.5, 0, 23.5, 47, L - 1]) { const id = m.id(), P = (w, k) => Array.from({ length: N }, (_, j) => { const [y, z] = sec(j / N * TAU, k); return [w, y, z]; }), a = P(x - 0.7, 1.025), b = P(x + 0.7, 1.025); for (let j = 0; j < N; j++) { if (Math.abs(x) < 60 && (j <= 4 || j >= N - 3)) continue; const j2 = (j + 1) % N; m.quad(a[j], a[j2], b[j2], b[j], T(0.3, { id })); } }   // пояса; под буквами закрашены
+    for (let i = 1; i < xs.length; i++) { const B = ring(xs[i]), oo = i === 3 ? o : { ...T(0.2), id: m.id() }; for (let j = 0; j < N; j++) { const j2 = (j + 1) % N, up = Math.sin((j + 0.5) / N * TAU); m.quad(A[j], A[j2], B[j2], B[j], { ...oo, tone: 0.15 + 0.11 * Math.max(0, up), emis: 0.05 * Math.max(0, up) }); } A = B; } m.poly(A, { ...o, id: m.id() });
+    for (const x of [-L + 1, -47, -23.5, 0, 23.5, 47, L - 1]) { const id = m.id(), P = (w, k) => Array.from({ length: N }, (_, j) => { const [y, z] = sec(j / N * TAU, k); return [w, y, z]; }), a = P(x - 0.7, 1.025), b = P(x + 0.7, 1.025); for (let j = 0; j < N; j++) { if (Math.abs(x) < 60 && (j < N / 4 || j >= N * 3 / 4)) continue; const j2 = (j + 1) % N; m.quad(a[j], a[j2], b[j2], b[j], T(0.3, { id })); } }   // пояса; с лица закрашены под надпись
     // бок по дуге: v — вверх от середины бака по его обводу
     const side = (off = 0.14) => (u, v) => { const [y, z] = sec(v / 15.6, 1), l = Math.hypot(y / RY / RY, z / RZ / RZ) || 1; return [u, y + y / RY / RY / l * off, z + z / RZ / RZ / l * off]; };
-    brush(m, WASTE_SAY.ws_3[0], (u, v) => side()(u, v - 2.6), { h: 13.4, gap: 1.75, hw: 1.2, ink: BONE, wild: 1, drip: 0.5, step: 2.6, s: 5 });
-    { const S = side(0.16), id = m.id(), ln = { ...BONE, id }, x0 = 18, x1 = 52, y0 = -12.2, y1 = -6.4, w = 0.36, line = (a, b, c, d) => { const n = Math.ceil((b - a) / 9); for (let k = 0; k < n; k++) { const p = lerp(a, b, k / n), q = lerp(a, b, (k + 1) / n); m.quad(S(p, c), S(q, c), S(q, d), S(p, d), ln); } };   // штамп: рамка двойной линией, строки пусты
+    brush(m, WASTE_SAY.ws_3[0], (u, v) => side()(u, v - 3.9), { h: 12.2, gap: 2.2, hw: 1.08, ink: BONE, wild: 0.85, drip: 0.5, step: 2.6, s: 5 });
+    { const S = side(0.16), id = m.id(), ln = { ...BONE, id }, x0 = -11, x1 = 21, y0 = -13.4, y1 = -8, w = 0.36, line = (a, b, c, d) => { const n = Math.ceil((b - a) / 9); for (let k = 0; k < n; k++) { const p = lerp(a, b, k / n), q = lerp(a, b, (k + 1) / n); m.quad(S(p, c), S(q, c), S(q, d), S(p, d), ln); } };   // штамп: рамка двойной линией, строки пусты
       line(x0, x1, y0, y0 + w); line(x0, x1, y1 - w, y1); for (const x of [x0, x1 - w]) for (let k = 0; k < 3; k++) m.quad(S(x, lerp(y0, y1, k / 3)), S(x + w, lerp(y0, y1, k / 3)), S(x + w, lerp(y0, y1, (k + 1) / 3)), S(x, lerp(y0, y1, (k + 1) / 3)), ln);
       line(x0 + 0.9, x1 - 0.9, y0 + 0.85, y0 + 1.05); line(x0 + 0.9, x1 - 0.9, y1 - 1.05, y1 - 0.85); }
     // верх: дорожка, люки; рама снизу
@@ -431,13 +439,14 @@ export function buildDome(m, g, o = {}) {
 // пояс на ремнях: два ремня от верхнего кольца держат петлю-сиденье за концы; dx, dz — куда отнесло ветром
 function sling(m, yr, G, s, dx, dz) {
   const x = s * 25 + dx, z = s * 9 + dz, y = G(s * 25, s * 9) + 13.5, f = DOME.LAT[3], W = 5.4, st = { ...BONE, id: m.id() }, seat = T(0.2, { id: m.id() });
-  const U = k => { const a = Math.PI * k / 8; return [y + 9.5 - Math.sin(a) * 9.5, z - Math.cos(a) * W]; };
-  for (let k = 0; k < 8; k++) { const [y0, z0] = U(k), [y1, z1] = U(k + 1); m.quad([x - 2.2, y0, z0], [x + 2.2, y0, z0], [x + 2.2, y1, z1], [x - 2.2, y1, z1], seat); }
+  const ex = s * 0.8, ez = 0.6, at = (a, b, h) => [x + ex * a - ez * b, y + h, z + ez * a + ex * b];                                                  // сиденье — вполоборота к воротам
+  const U = (k, b) => { const a = Math.PI * k / 8; return at(-Math.cos(a) * W, b, 9.5 - Math.sin(a) * 9.5); };
+  for (let k = 0; k < 8; k++) m.quad(U(k, -2.2), U(k, 2.2), U(k + 1, 2.2), U(k + 1, -2.2), seat);
   for (const k of [-1, 1]) {
-    const A = onDome(yr, s * Math.PI / 2 - s * k * 0.55, f), B = [x, y + 9.5, z + k * W], M = [0.35, 0.7].map(t => [lerp(A[0], B[0], t), lerp(A[1], B[1], t) - 2.2 * 4 * t * (1 - t), lerp(A[2], B[2], t)]);
-    m.tube([A, ...M, B], 0.42, 3, st); m.box(x - 2.6, B[1] - 0.5, B[2] - 0.5, x + 2.6, B[1] + 0.5, B[2] + 0.5, { ...TIN, id: m.id() });     // ремень и пряжка
+    const A = onDome(yr, s * Math.PI / 2 - s * k * 0.55, f), B = at(k * W, 0, 9.5), M = [0.35, 0.7].map(t => [lerp(A[0], B[0], t), lerp(A[1], B[1], t) - 2.2 * 4 * t * (1 - t), lerp(A[2], B[2], t)]);
+    m.tube([A, ...M, B], 0.42, 3, st); bar(m, at(k * W, -2.7, 9.5), at(k * W, 2.7, 9.5), 0.6, { ...TIN, id: m.id() });     // ремень и пряжка
   }
-  m.tube([[x + 1.4, y + 9.4, z + W], [x + 2.8, y + 3, z + W + 1.2], [x + 2.6, y - 2.6, z + W + 0.8]], 0.3, 3, st);                                 // конец ремня висит
+  m.tube([at(W, 1.4, 9.4), at(W + 1.2, 2.6, 3), at(W + 0.8, 2.4, -2.6)], 0.3, 3, st);                                 // конец ремня висит
 }
 const STILL = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 export function liveDome(m, tk, E, g, mem) {
@@ -455,14 +464,14 @@ const LIPS = { up: [[-6, 0.35], [-4.9, 1.5], [-3.2, 2.7], [-1.5, 3.5], [-0.5, 3.
 export const TRACKS = [[[20, 120], [16, 60], [24, 16], [33, -26], [34, -84], [27, -180], [22, -300], [26, -440]], [[-74, 130], [-60, 84], [-44, 34], [-35, -14], [-31, -74], [-23, -170], [-18, -300], [-24, -430]], [[84, 96], [68, 50], [58, 6], [52, -46], [45, -112], [40, -220], [44, -340], [42, -420]]];   // в осях формы: юг — минус
 export function buildChromeRock(m, g) {
   return north(m, g, 0, G => {
-    const y0 = G(0, 0), F = [0.04, 0.12, 1], fl = Math.hypot(...F), D = 13.4, C0 = 16.4;                                                          // лицо камня — плоскость, на ней отпечаток
-    const cut = P => P.filter(q => q[2] < 0.72), face = [F[0] / fl, F[1] / fl, F[2] / fl, (F[1] * (y0 + C0) + F[2] * D) / fl];
-    const P = [...cut(stone(0, y0 + 10, -1, 21, 24, 18, 77, 34)), face], Q = cut(stone(-11, y0 + 5, -4, 15, 16, 14, 81, 24)); Q.push([0, 0.1, 1, D - 2.5 + 0.1 * (y0 + 6)]);
-    const paint = (R, tone, k) => { const f = crag(m, R, tone, k, false); return i => (R[i] === face ? T(0.18, { id: m.id() }) : { ...f(i), id: m.id() }); };
+    const y0 = G(0, 0), F = [0.04, 0.12, 1], fl = Math.hypot(...F), D = 13.4, C0 = 16.4;                                                          // лицо камня — плоскость, на ней отпечаток (зерно 184 — грань просторная и неровная)
+    const cut = P => P.filter(q => q[2] < 0.86), face = [F[0] / fl, F[1] / fl, F[2] / fl, (F[1] * (y0 + C0) + F[2] * D) / fl];
+    const P = [...cut(stone(0, y0 + 10, -1, 21, 24, 18, 184, 34)), face], LX = 0, LY = 14.4, Q = cut(stone(-11, y0 + 5, -4, 15, 16, 14, 81, 24)); Q.push([0, 0.1, 1, D - 2.5 + 0.1 * (y0 + 6)]);
+    const paint = (R, tone, k) => { const f = crag(m, R, tone, k, false); return i => (R[i] === face ? T(0.44, { emis: 0.015, id: m.id() }) : { ...f(i), id: m.id() }); };
     hull(m, P, paint(P, 0.42, 7)); hull(m, Q, paint(Q, 0.4, 8));
     hull(m, stone(-25, G(-25, 3) + 1, 3, 6.5, 5.4, 6, 78, 14), rock(m, 0.42, 78)); hull(m, stone(20, G(20, 4) + 1, 4, 5.4, 4.4, 5, 79, 13), rock(m, 0.46, 79));
     drift(m, g, G, 2, -12, 32, 22, 6); drift(m, g, G, -6, 12, 24, 9, 2.2);
-    { const zAt = (x, y) => D - (y - C0) * F[1] - x * F[0], O = (off, o) => ([x, y]) => [x + 0.4, y0 + C0 + y, zAt(x + 0.4, C0 + y) + off], lip = O(0.12), ink = O(0.2), o = { ...BONE, id: m.id() }, d = { ...INK, id: m.id() };
+    { const zAt = (x, y) => D - (y - C0) * F[1] - x * F[0], O = off => ([x, y]) => [x + LX, y0 + LY + y, zAt(x + LX, LY + y) + off], lip = O(0.12), ink = O(0.2), o = { ...BONE, id: m.id() }, d = { ...INK, id: m.id() };
       const on = (L, u) => { const f = u * (L.length - 1), i = Math.min(L.length - 2, Math.floor(f)), t = f - i; return [lerp(L[i][0], L[i + 1][0], t), lerp(L[i][1], L[i + 1][1], t)]; };
       const strip = (A, B, n) => { for (let k = 0; k < n; k++) m.quad(lip(on(A, k / n)), lip(on(A, (k + 1) / n)), lip(on(B, (k + 1) / n)), lip(on(B, k / n)), o); };
       strip(LIPS.up, LIPS.mid, 20); strip(LIPS.low, LIPS.bot, 18);
@@ -477,9 +486,9 @@ export function buildChromeRock(m, g) {
       const n = 104, id = m.id(), bid = m.id();
       for (const e of [-1, 1]) for (let k = 0; k < n; k++) {
         const u = k / n, v = (k + 1) / n, w = 1.9, c = e * 8.8; if (hh(Math.floor(k / 3), t * 2 + e, 185) < 0.1 + (k > n - 24 ? (k - n + 24) / 34 : 0)) continue;                                                       // местами задуло, вдали — чаще
-        m.quad(pt(u, c - w, 0.26), pt(u, c + w, 0.26), pt(v, c + w, 0.26), pt(v, c - w, 0.26), { ...band, id: bid });
+        const up = k < 40 ? 0.3 : 0.6; m.quad(pt(u, c - w, up), pt(u, c + w, up), pt(v, c + w, up), pt(v, c - w, up), { ...band, id: bid });
         if (k > (t < 2 ? 46 : 30)) continue;
-        { const a = u + 0.2 / n, b = a + 0.3 / n, d = 0.5 / n; for (const side of [-1, 1]) m.quad(pt(a + d, c, 0.36), pt(b + d, c, 0.36), pt(b, c + side * w * 0.9, 0.36), pt(a, c + side * w * 0.9, 0.36), { ...INK, id }); }
+        { const a = u + 0.2 / n, b = a + 0.3 / n, d = 0.5 / n; for (const side of [-1, 1]) m.quad(pt(a + d, c, up + 0.14), pt(b + d, c, up + 0.14), pt(b, c + side * w * 0.9, up + 0.14), pt(a, c + side * w * 0.9, up + 0.14), { ...INK, id }); }
       }
     });
   });
@@ -489,18 +498,18 @@ export function buildChromeRock(m, g) {
 // scattered at edges», «Cracked earth at edges»). Кучками, редко, только в песке за огнём; места — от мира, а не от сцены:
 // откуда бы её ни собрали, кость лежит там же. Без слов и упоров. m — в осях сцены; ground(x, y) — земля мира
 export const SCATTER = { CELL: 130, REACH: 900, MAX: 24, SKIP: 30 };
-const CRUST = { D: 26, N: 12 };
+const CRUST = { D: 25, N: 23 };
 export function wasteSpots(cx, cy, ground) {
   const { CELL, REACH, MAX, SKIP } = SCATTER, out = [], own = WASTE_AT;
   for (let i = Math.floor((cx - REACH) / CELL); i <= (cx + REACH) / CELL; i++) for (let j = Math.floor((cy - REACH) / CELL); j <= (cy + REACH) / CELL; j++) {
     const r = hh(i, j, 191); if (r > 0.44) continue;
     let x = (i + 0.2 + 0.6 * hh(i, j, 193)) * CELL, y = (j + 0.2 + 0.6 * hh(i, j, 195)) * CELL;
-    const crust = r < 0.2;
+    const crust = r < 0.13; if (depthOut(x, y) < 0 || sideOut(x, y) !== 'south') continue;
     if (crust) for (let k = 0; k < 7; k++) { let bx = x, by = y, bh = ground(x, y); for (let a = 0; a < 8; a++) { const px = x + Math.sin(a / 8 * TAU) * 9, py = y + Math.cos(a / 8 * TAU) * 9, h = ground(px, py); if (h < bh) { bh = h; bx = px; by = py; } } if (bx === x && by === y) break; x = bx; y = by; }   // корка — на дне ложбины
     const d = depthOut(x, y), far = Math.hypot(x - cx, y - cy);
     if (d < 0.035 || d > 0.93 || sideOut(x, y) !== 'south' || far > REACH - 40) continue;
     if (own.some(q => x > q.x + q.box[0] - SKIP && x < q.x + q.box[1] + SKIP && y > q.y + q.box[2] - SKIP && y < q.y + q.box[3] + SKIP) || out.some(q => Math.hypot(q.x - x, q.y - y) < 70)) continue;
-    out.push({ x, y, far, s: i * 57 + j * 131, kind: crust ? 'crust' : r < 0.28 ? 'ribs' : r < 0.35 ? 'skull' : r < 0.41 ? 'spine' : 'loose' });
+    out.push({ x, y, far, s: i * 57 + j * 131, kind: crust ? 'crust' : r < 0.23 ? 'ribs' : r < 0.31 ? 'skull' : r < 0.38 ? 'spine' : 'loose' });
   }
   return out.sort((a, b) => a.far - b.far).slice(0, MAX);
 }
@@ -514,25 +523,26 @@ export function skull(m, k = 1, horn = 1) {
   for (const s of [-1, 1]) { const E = [[-0.4, 2.4], [0.9, 2.1], [2, 2.7], [1.7, 3.7], [0.4, 4], [-0.6, 3.4]].map(([x, y]) => [x * k, y * k, s * (2.62 - (y - 1.2) * 0.26 - Math.max(0, x) * 0.16) * k]); m.poly(E, INK); q([4.4, 1.9, s * 1.5], [8.4, 1.1, s * 1.06], [8.6, 1.5, s * 1.0], [4.6, 2.5, s * 1.36], INK);
     if (horn) m.tube([[-2, 3.9, s * 1.6], [-3, 5.2, s * 4.4], [-2.4, 7.6, s * 6.6], [-0.4, 9.6, s * 7]].map(p => p.map(v => v * k)), t => (0.95 - 0.75 * t) * k, 5, { ...T(0.2), id: id + 2 }); }
 }
-function crustAt(m, G, x, z, s) {
-  // плиты корки: многоугольники вокруг середин, между ними — чёрные щели; края завёрнуты вверх
-  const pts = []; for (let k = 0; k < 60 && pts.length < CRUST.N; k++) { const a = hh(k, s, 211) * TAU, d = CRUST.D * Math.sqrt(hh(k, s, 213)) * 0.86, p = [Math.sin(a) * d * 1.3, Math.cos(a) * d * 0.9]; if (pts.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > 9)) pts.push(p); }
+function crustAt(m, G, x, z, s, tone) {
+  // корка — тот же песок (грань-земля): плиты вокруг своих середин, между ними чёрные щели, края завёрнуты; к краю пятна мельче
+  const pts = []; for (let k = 0; k < 160 && pts.length < CRUST.N; k++) { const a = hh(k, s, 211) * TAU, q = Math.sqrt(hh(k, s, 213)), d = CRUST.D * q, p = [Math.sin(a) * d * 1.35, Math.cos(a) * d * 0.85, lerp(6.2, 3.6, q) * (0.8 + 0.5 * hh(k, s, 214))]; if (pts.every(o => Math.hypot(o[0] - p[0], o[1] - p[1]) > (o[2] + p[2]) * 0.86)) pts.push(p); }
   pts.forEach((p, i) => {
-    let c = Array.from({ length: 9 }, (_, k) => [p[0] + Math.sin(k / 9 * TAU) * 8.6, p[1] + Math.cos(k / 9 * TAU) * 8.6]);
-    for (let j = 0; j < pts.length; j++) { if (j === i) continue; const q = pts[j], nx = q[0] - p[0], nz = q[1] - p[1], l = Math.hypot(nx, nz), D = l / 2 - 0.42, out = []; for (let k = 0; k < c.length; k++) { const a = c[k], b = c[(k + 1) % c.length], da = ((a[0] - p[0]) * nx + (a[1] - p[1]) * nz) / l - D, db = ((b[0] - p[0]) * nx + (b[1] - p[1]) * nz) / l - D; if (da <= 0) out.push(a); if (da * db < 0) { const t = da / (da - db); out.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t)]); } } c = out; if (c.length < 3) return; }
-    const id = m.id(), lift = 0.5 + 0.9 * hh(i, s, 215), top = c.map(([a, b]) => { const X = x + a, Z = z + b; return [X, G(X, Z) + lift, Z]; }), X = x + p[0], Z = z + p[1], mid = [X, G(X, Z) + 0.28, Z];
-    for (let k = 0; k < top.length; k++) { const a = top[k], b = top[(k + 1) % top.length]; m.tri(mid, a, b, T(0.6, { id, emis: 0.06 })); m.quad([a[0], a[1] - lift - 1, a[2]], [b[0], b[1] - lift - 1, b[2]], b, a, { ...INK, id }); }
+    let c = Array.from({ length: 7 }, (_, k) => { const a = (k + 0.7 * hh(k, i + s, 217)) / 7 * TAU, r = p[2] * (1.05 + 0.35 * hh(k, i + s, 219)); return [p[0] + Math.sin(a) * r, p[1] + Math.cos(a) * r]; });
+    for (let j = 0; j < pts.length && c.length > 2; j++) { if (j === i) continue; const q = pts[j], nx = q[0] - p[0], nz = q[1] - p[1], l = Math.hypot(nx, nz), D = l * p[2] / (p[2] + q[2]) - 0.3, out = []; for (let k = 0; k < c.length; k++) { const a = c[k], b = c[(k + 1) % c.length], da = ((a[0] - p[0]) * nx + (a[1] - p[1]) * nz) / l - D, db = ((b[0] - p[0]) * nx + (b[1] - p[1]) * nz) / l - D; if (da <= 0) out.push(a); if (da * db < 0) { const t = da / (da - db); out.push([lerp(a[0], b[0], t), lerp(a[1], b[1], t)]); } } c = out; }
+    if (c.length < 3) return;
+    const id = m.id(), X = x + p[0], Z = z + p[1], tilt = hh(i, s, 215), dir = hh(i, s, 216) * TAU, top = c.map(([a, b], k) => { const A = x + a, B = z + b; return [A, G(A, B) + 0.55 + 0.7 * hh(k, i + s, 218) + 0.12 * tilt * ((a - p[0]) * Math.sin(dir) + (b - p[1]) * Math.cos(dir)), B]; }), mid = [X, G(X, Z) + 0.35, Z], o = { tone: tone * (0.94 + 0.2 * hh(i, s, 220)), code: C.GROUND, emis: 0, id };
+    for (let k = 0; k < top.length; k++) { const a = top[k], b = top[(k + 1) % top.length]; m.tri(mid, a, b, o); m.quad([a[0], G(a[0], a[2]) - 0.6, a[2]], [b[0], G(b[0], b[2]) - 0.6, b[2]], b, a, { ...INK, id }); }
   });
 }
-export function wasteScatter(m, { cx, cy, ground }) {
+export function wasteScatter(m, { cx, cy, ground, tone = 0.62 }) {
   const G = (X, Z) => ground(X + cx, Z + cy), spots = wasteSpots(cx, cy, ground);
   for (const q of spots) {
     const x = q.x - cx, z = q.y - cy, s = q.s, a = hh(s, 1, 221) * TAU, o = { ...BONE, id: m.id() }, put = (dx, dz, sink, turn, tilt, roll, fn) => { const X = x + dx, Z = z + dz; m.push().move(X, G(X, Z) - sink, Z).rotY(turn).rotZ(tilt).rotX(roll); fn(); m.pop(); };
-    if (q.kind === 'crust') crustAt(m, G, x, z, s);
+    if (q.kind === 'crust') crustAt(m, G, x, z, s, tone);
     if (q.kind === 'ribs') { RIB(m, G, x, z, a, 22, s, o); VERT(m, G, x + Math.cos(a) * 14, z - Math.sin(a) * 14, a, 7, s, { ...BONE, id: m.id() }); }
     if (q.kind === 'skull') { put(0, 0, 0.7, a, -0.16, 0.3 * (hh(s, 2, 223) - 0.5), () => skull(m, 0.95)); VERT(m, G, x - Math.cos(a) * 9, z + Math.sin(a) * 9, a + Math.PI + 0.4, 4, s, { ...BONE, id: m.id() }); }
     if (q.kind === 'spine') { VERT(m, G, x, z, a, 13, s, o); put(-Math.cos(a) * 11, Math.sin(a) * 11, 1.2, a + Math.PI, -0.3, 0.5, () => skull(m, 0.7, 0)); }
-    if (q.kind === 'loose' || (q.kind === 'crust' && s % 2)) for (let k = 0; k < 3; k++) { const dx = (hh(s, k, 225) - 0.5) * 34, dz = (hh(s, k, 227) - 0.5) * 26, t = hh(s, k, 229) * TAU, l = 3 + 3 * hh(s, k, 231), P = u => { const X = x + dx + Math.cos(t) * u, Z = z + dz + Math.sin(t) * u; return [X, G(X, Z) + 0.35, Z]; }; m.tube([P(-l), P(-l * 0.86), P(-l * 0.6), P(l * 0.6), P(l * 0.86), P(l)], u => (Math.abs(u - 0.5) > 0.28 ? 0.85 : 0.44), 4, o); }   // мослы
+    if (q.kind === 'loose' || (q.kind === 'crust' && s % 2)) for (let k = 0; k < 3; k++) { const dx = (hh(s, k, 225) - 0.5) * 34, dz = (hh(s, k, 227) - 0.5) * 26, t = hh(s, k, 229) * TAU, l = 2.2 + 2.2 * hh(s, k, 231), P = u => { const X = x + dx + Math.cos(t) * u, Z = z + dz + Math.sin(t) * u; return [X, G(X, Z) + 0.35, Z]; }; m.tube([P(-l), P(-l * 0.88), P(-l * 0.55), P(l * 0.55), P(l * 0.88), P(l)], u => [0.5, 0.86, 0.4, 0.4, 0.86, 0.5][Math.round(u * 5)], 5, o); }   // мослы
   }
   return spots;
 }
@@ -545,7 +555,7 @@ const feetAt = (list, a = 0) => list.map(([x, z, r]) => { const [X, Z] = NW(x, z
 export const WASTE_BUILDS = [
   ['ws_0', buildShotSign, 1, [0, 0], [[0, 0, 2.8]], [-22, 22, -22, 12], { view: [-70, 7], back: 0 }],
   ['ws_1', buildInterceptor, 1, [-30, 12], feetAt([...[-26, -15, -4, 7, 18, 28].map(u => [...byCar(u, 2), 10.5]), [...byCar(18, 12), 7], [-27, 30, 4.6], [-17.4, 28.4, 4.6], [-7.8, 26.8, 4.4]]), [-48, 50, -44, 30], { view: [-96, 4], back: 0 }],
-  ['ws_2', buildCitadel, 1, [66, -20], feetAt([...CIT.P.flatMap((p, i) => [[p[0], p[1], p[2] * 1.12], ...skirt(p, i + 1).map(([x, z, r]) => [x, z, r + 9])]), [0, -30, 16], [0, 0, 12]], CIT.A), [-180, 130, -70, 180], { view: [-420, 14], back: CIT.A }],
+  ['ws_2', buildCitadel, 1, [66, -20], feetAt([...CIT.P.flatMap((p, i) => [[p[0], p[1], p[2] * 1.12], ...skirt(p, i + 1).map(([x, z, r]) => [x, z, r + 9])]), [0, -30, 16], [0, 0, 12]], CIT.A), [-180, 130, -96, 180], { view: [-420, 14], back: CIT.A }],
   ['ws_3', buildTanker, 1, [20, -50], feetAt([[TANK.LEG, -8, 3.4], [TANK.LEG, 8, 3.4], ...TANK.AXLE.flatMap(x => [[x, -10, 7.6], [x, 10, 7.6], [x, 0, 8.2]]), [TANK.AXLE[0] - 8, 0, 6]], TANK.A), [-82, 82, -40, 40], { view: [-150, 9], back: TANK.A }],
   ['ws_4', buildDome, 1, [0, -15], feetAt(DOME_FEET), [-100, 100, -112, 112], { view: [-190, 10], back: 0, live: liveDome }],
   ['ws_5', buildChromeRock, 1, [0, 0], feetAt([[2, -1, 17.5], [-12, -3, 13], [-25, 3, 5.5], [20, 4, 4.5]]), [-40, 40, -40, 30], { view: [-74, 4], back: 0 }],
