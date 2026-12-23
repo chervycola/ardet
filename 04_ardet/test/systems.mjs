@@ -7571,7 +7571,10 @@ setCtx(ctx);
     HG2._reset();
     shot('am_beard'); shot('am_net');
     eq(HG2._count(), 2, 'борода или сетка не висят');
-    const dry = shot('am_hunger'), st = WTH.weather.state, it = WTH.weather.intensity;
+    // погода к этому месту — какая выпала прежним проверкам: бывает и дождь; сухое русло снимаем в ясную
+    const st = WTH.weather.state, it = WTH.weather.intensity;
+    WTH.weather.state = 'clear'; WTH.weather.intensity = 0;
+    const dry = shot('am_hunger');
     WTH.weather.state = 'toxicRain'; WTH.weather.intensity = 0.7;
     const wet = shot('am_hunger');
     WTH.weather.state = st; WTH.weather.intensity = it;
