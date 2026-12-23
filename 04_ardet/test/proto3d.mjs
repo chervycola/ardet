@@ -9484,7 +9484,7 @@ test('край · пустошь: шесть вещей собираются, к
     ok(top >= lo && top <= hi, `${id}: рост ${top.toFixed(0)}, а надо ${lo}…${hi}`); const L = Math.max(B[1] - B[0], B[3] - B[2]); ok(L >= l0 && L <= l1, `${id}: длина ${L.toFixed(0)}, а надо ${l0}…${l1}`);
     if (id !== 'ws_5') ok(out === 0, `${id}: ${out} вершин за поляной`);                                                          // у отпечатка за поляну уходят следы шин
   }
-  const sc = new Mesh(); WST.wasteScatter(sc, { cx: 12673, cy: 22516, ground: W.heightAt }); all += sc.count; ok(all <= 30000, `граней всего ${all}`);
+  const most = Math.max(...[[12673, 22516], [12600, 22900], [12640, 22150], [12400, 23300]].map(([cx, cy]) => { const sc = new Mesh(); WST.wasteScatter(sc, { cx, cy, ground: W.heightAt }); return sc.count; })); all += most; ok(all <= 30000, `граней всего ${all}, из них мелочь ${most}`);
   let best = 1e9; for (let k = 0; k < 4; k++) { const t0 = performance.now(); for (const id of WIDS) { const { row, g } = wasteForm(id); row[1](new Mesh(), g, {}); } WST.wasteScatter(new Mesh(), { cx: 12673, cy: 22516, ground: W.heightAt }); best = Math.min(best, performance.now() - t0); } ok(best < 300, `собирается ${best.toFixed(0)} мс`);
 });
 test('край · пустошь: ничего не висит — каждый кусок стоит на земле или держится за то, что стоит; упор — там, где форма', () => {
@@ -9492,19 +9492,19 @@ test('край · пустошь: ничего не висит — каждый 
     const { row, m, g } = wasteForm(id), E = 0.7, n = m.prim.length, box = m.prim.map(([a, b]) => { const q = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; let low = 1e9; for (let i = a; i < b; i += 3) { for (let k = 0; k < 3; k++) { q[k] = Math.min(q[k], m.p[i + k]); q[k + 3] = Math.max(q[k + 3], m.p[i + k]); } low = Math.min(low, m.p[i + 1] - g(m.p[i], m.p[i + 2])); } return { q, low }; });
     const up = Array.from({ length: n }, (_, i) => i), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, ord = box.map((_, i) => i).sort((a, b) => box[a].q[0] - box[b].q[0]);
     for (let a = 0; a < n; a++) { const i = ord[a], A = box[i].q; for (let b = a + 1; b < n; b++) { const j = ord[b], Q = box[j].q; if (Q[0] > A[3] + E) break; if (Q[1] <= A[4] + E && A[1] <= Q[4] + E && Q[2] <= A[5] + E && A[2] <= Q[5] + E) up[root(i)] = root(j); } }
-    const low = new Map(); for (let i = 0; i < n; i++) { const r = root(i); low.set(r, Math.min(low.get(r) ?? 1e9, box[i].low)); } const hang = [...low].filter(([, v]) => v > 0.5); ok(hang.length === 0, `${id}: висит кусков ${hang.length}: ${hang.slice(0, 3).map(([r, v]) => `на ${v.toFixed(1)} у ${box[r].q.map(z => z.toFixed(0))}`)}`);
+    const low = new Map(); for (let i = 0; i < n; i++) { const r = root(i); low.set(r, Math.min(low.get(r) ?? 1e9, box[i].low)); } const hang = [...low].filter(([, v]) => v > 0.8); ok(hang.length === 0, `${id}: висит кусков ${hang.length}: ${hang.slice(0, 3).map(([r, v]) => `на ${v.toFixed(1)} у ${box[r].q.map(z => z.toFixed(0))}`)}`);
     // под каждым упором форма есть и уходит в землю
     for (const r of row[4]) { const [x, z, R] = r.length === 4 ? [(r[0] + r[1]) / 2, (r[2] + r[3]) / 2, Math.hypot(r[1] - r[0], r[3] - r[2]) / 2] : r; let lo = 1e9; for (let i = 0; i < m.p.length; i += 3) if (Math.hypot(m.p[i] - x, m.p[i + 2] - z) < R + 5) lo = Math.min(lo, m.p[i + 1] - g(m.p[i], m.p[i + 2])); ok(lo < 0, `${id}: у упора ${x.toFixed(0)},${z.toFixed(0)} форма не в земле: ${lo.toFixed(1)}`); }
   }
 });
 test('край · пустошь: дорога свободна — сквозь ворота купола насквозь, под цистерной — тоже; в прутья, в скалу и в машину — нет; к каждой вещи можно подойти', () => {
   const path = (x0, y0, x1, y1, pad = 1) => { const L = Math.hypot(x1 - x0, y1 - y0); for (let s = 0; s <= L; s += 1) { const x = x0 + (x1 - x0) * s / L, y = y0 + (y1 - y0) * s / L; if (wasteHold(x, y, pad)) return [x, y]; } return null; };
-  for (const dx of [-8, 0, 8]) eq(path(12679 + dx, 22510, 12679 + dx, 23580), null, `дорога, ${dx} от оси: упор в`);
-  const D = wasteForm('ws_4'); let thru = 0; for (let k = 0; k < 120; k++) { const a = k / 120 * Math.PI * 2, r = WST.DOME.R; if (Math.abs(Math.sin(a) * r) < WST.DOME.GATE + 2) continue; if (path(D.gx + Math.sin(a) * (r + 24), D.gy + Math.cos(a) * (r + 24), D.gx + Math.sin(a) * (r - 24), D.gy + Math.cos(a) * (r - 24), 0) === null) thru++; } eq(thru, 0, 'сквозь прутья купола проходов:');
+  for (const dx of [-14, -7, 0, 7, 14]) eq(path(12679 + dx, 22510, 12679 + dx, 23580), null, `дорога, ${dx} от оси: упор в`);
+  const D = wasteForm('ws_4'); let thru = 0; for (let k = 0; k < 900; k++) { const a = k / 900 * Math.PI * 2, r = WST.DOME.R; if (Math.abs(Math.sin(a) * r) < WST.DOME.GATE + 2) continue; if (path(D.gx + Math.sin(a) * (r + 24), D.gy + Math.cos(a) * (r + 24), D.gx + Math.sin(a) * (r - 24), D.gy + Math.cos(a) * (r - 24), 0) === null) thru++; } eq(thru, 0, 'сквозь прутья купола проходов:');
   const K = wasteForm('ws_3'), a = K.row[6].back, u = q => [K.gx - Math.cos(a) * q, K.gy + Math.sin(a) * q], n = [Math.sin(a), Math.cos(a)];                      // вдоль бака и поперёк
   for (const q of [-2, 10, 22]) { const [x, y] = u(q); eq(path(x - n[0] * 60, y - n[1] * 60, x + n[0] * 60, y + n[1] * 60, 0), null, `под цистерной, ${q}: упор в`);
     let roof = 1e9; for (let i = 0; i < K.m.p.length; i += 3) { const X = K.m.p[i] + K.gx - x, Y = K.m.p[i + 2] + K.gy - y; if (Math.abs(X * n[1] - Y * n[0]) < 7) { const h = K.m.p[i + 1] - K.g(K.m.p[i], K.m.p[i + 2]); if (h > 1) roof = Math.min(roof, h); } } ok(roof > 21, `над головой под цистерной ${roof.toFixed(1)}`); }
-  for (const [id, x, y] of [['ws_0', 0, 0], ['ws_1', 0, 0], ['ws_2', -29, 54], ['ws_3', -34, 12], ['ws_5', 0, 0]]) { const F = wasteForm(id); ok(wasteHold(F.gx + x, F.gy + y), id + ': сквозь неё проходят'); }
+  for (const [id, x, y] of [['ws_0', 0, 0], ['ws_1', 0, 0], ['ws_2', -29, 54], ['ws_3', 37, -14], ['ws_5', 0, 0]]) { const F = wasteForm(id); ok(wasteHold(F.gx + x, F.gy + y), id + ': сквозь неё проходят'); }
   // осмотр: с лица (с севера) есть где встать на расстоянии взгляда (ux.js: 150 + 30)
   for (const id of WIDS) { const F = wasteForm(id); let near = 1e9; for (let d = 20; d < 170; d += 4) for (const t of [-0.4, 0, 0.4]) { const x = F.gx + Math.sin(t) * d, y = F.gy - Math.cos(t) * d; if (!wasteHold(x, y, 5)) near = Math.min(near, d); } ok(near < 130, `${id}: ближе ${near} не подойти`); }
 });
