@@ -154,14 +154,14 @@ export function wHand(d, tk, st) {
   }
   if (s <= 0) return h;
   const by = -SIT_DROP * s, g = handsOf(st);
-  let pos = [h.pos[0], Math.max(h.pos[1], PLANT_Y - by), h.pos[2]], ang = h.ang, curl = h.curl, hold = true;   // кулак — не ниже хвата воткнутого
+  let pos = [h.pos[0], Math.max(h.pos[1], PLANT_Y - by), h.pos[2]], ang = h.ang, curl = h.curl, hold = true, lap = 0;   // кулак — не ниже хвата воткнутого; lap — насколько ладонь лежит на колене
   if (st.hands > 0) {
     const knee = [d * KNEE[0], KNEE[1] + 0.9 - by, KNEE[2] + 0.2];
-    pos = pos.map((v, k) => mix(v, knee[k], g)); ang = mix(ang, Math.PI / 2 - d * 1.35, g); curl = mix(1, 0.32, Math.min(1, g * 3)); hold = false;
+    pos = pos.map((v, k) => mix(v, knee[k], g)); ang = mix(ang, Math.PI / 2 - d * 1.35, g); curl = mix(1, 0.32, Math.min(1, g * 3)); hold = false; lap = g;
     const t = d === SIT.HAND && st.tossAt !== null && st.tossAt !== undefined && st.fire ? tossHand(tk - st.tossAt, st.fire) : null;
-    if (t) { pos = [t.pos[0], t.pos[1] - by, t.pos[2]]; ang = t.ang; curl = t.curl; }
+    if (t) { const u = tk - st.tossAt; pos = [t.pos[0], t.pos[1] - by, t.pos[2]]; ang = t.ang; curl = t.curl; lap = g * (1 - smooth01(u / 22) * (1 - smooth01((u - TOSS_LEN + 32) / 26))); }
   }
-  return { ...h, pos, ang, curl, hold };
+  return { ...h, pos, ang, curl, hold, lap };
 }
 // вещь с учётом остановки: { in — в чьей руке (0 — летит), mid, ang } — для летящей; для лежащей в руке — только in.
 // kk — по какому броску считать, что это за вещь: пока она лежит с остановки, она та же, что была
@@ -298,6 +298,10 @@ function wArms(P, tk, st = null) {
     if (pt > 0) {                                                                    // нож на пальце: кисть ребром к груди, пальцы вверх, ладонь к себе
       const to = (v, w) => { const q = v.map((x, k) => x + (w[k] - x) * pt), l = Math.hypot(q[0], q[1], q[2]) || 1; return q.map(x => x / l); };
       ax = to(ax, [-d, 0, 0]); fw = to(fw, [0, 1, 0]); pn = to(pn, [0, 0, -1]);
+    }
+    if (hd.lap > 0) {                                                                // ладонь на колене: вниз, пальцы — через колено и по голени
+      const to = (v, w) => unit(v.map((x, k) => x + (w[k] - x) * hd.lap));
+      ax = to(ax, [d, 0, 0]); fw = to(fw, [0, -0.5, 0.866]); pn = to(pn, [0, -0.866, -0.5]);
     }
     const palm = [H[0] - pn[0] * 0.55 - fw[0] * 0.15, H[1] - pn[1] * 0.55 - fw[1] * 0.15, H[2] - pn[2] * 0.55 - fw[2] * 0.15];
     const sh = J.SHO(d), A = [P.tc + sh[0], sh[1] + P.by + 0.35 * Math.max(-1, Math.min(1, (hd.pos[1] - 22.5) / 5)), sh[2]];       // плечо чуть ходит за кистью
