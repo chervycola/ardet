@@ -2367,6 +2367,8 @@ function bindInput(canvas) {
     if (cart || talk || isLiaisonOpen()) return;           // на карте мышь не нужна: курсор виден; в разговоре — кнопки протокола (У7); открыта строка Ё — пишут, закроют — мышь возьмёт первый шаг (В1)
     askLock();
   });
+  // открыта строка Ё — щелчок по кадру ввода из неё не уносит: иначе буквы шли в мир, а Esc её уже не закрывал. Палец — как был
+  canvas.addEventListener('mousedown', e => { if (mouseDown && isLiaisonOpen()) e.preventDefault(); });
   canvas.addEventListener('contextmenu', e => e.preventDefault());   // меню браузера над кадром не нужно: правая кнопка — не дело (В3 д); над бумагой оно остаётся — текст копируют
   window.addEventListener('pointerup', e => {
     if (e.pointerId === tap.id) {

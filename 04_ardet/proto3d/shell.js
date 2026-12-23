@@ -110,7 +110,7 @@ export function initShell(h) {
     if (!late && entered) lockMouse();
   }
   function tryEnter() {
-    if (!want || entered) return;
+    if (!want || entered || broken()) return;           // мир сорвался, а «подхват» листа (resume) пришёл позже: на причину строку ожидания не кладём
     if (!h.ready()) { waitLine(true); return; }
     entered = true;
     if (entry) entry.style.display = 'none';

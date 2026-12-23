@@ -6667,7 +6667,9 @@ test('У5 · заглавная: ранний FALL IN не теряется; н�
   // оболочка его подхватывает: снимает ранний скрипт и входит без жеста (звук и весь экран жест уже взял)
   ok(/const title = initTitle\(\{ onGo: go \}\);/.test(sh) && /if \(typeof window\.__fallInOff === 'function'\) \{ try \{ window\.__fallInOff\(\); \}/.test(sh) && /if \(window\.__fallIn && title\) title\.go\(true\);/.test(sh), 'initShell не входит по раннему нажатию');
   ok(/const go = \(late = false\) => \{\n    if \(busy \|\| !shown\(\)\) return;\n    busy = true;\n    btn\.classList\.add\('on'\);\n    if \(onGo\) onGo\(late\);/.test(tl) && /return \{ go \};/.test(tl) && /btn\.addEventListener\('click', \(\) => go\(\)\);/.test(tl), 'заглавная не держит кнопку нажатой или не отдаёт вход');
-  ok(/#entry-btn:hover, #entry-btn:focus-visible, #entry-btn\.on \{ background: #C23B2B; color: #0D0B0A; border-color: #0D0B0A; \}/.test(css) && /#entry\.noart #entry-btn\.on \{/.test(css), 'нажатая кнопка — не киноварью, как под мышью');
+  // наведение — только у мыши: на телефоне :hover держится после касания, и отпущенная кнопка (мир не собрался) выглядела бы нажатой
+  const noHover = css.replace(/@media \(hover: hover\) \{ (?:#entry\.noart )?#entry-btn:hover \{[^{}]*\} \}/g, ''); ok(css.split('@media (hover: hover) { #entry').length === 3 && !/#entry-btn[^{}]*:hover/.test(noHover), 'FALL IN: наведение задано и для пальца');
+  ok(/\n#entry-btn:focus-visible, #entry-btn\.on \{ background: #C23B2B; color: #0D0B0A; border-color: #0D0B0A; \}/.test(css) && /#entry\.noart #entry-btn\.on \{/.test(css), 'нажатая кнопка — не киноварью, как под мышью');
   // строка сборки: те же слова, под кнопкой, костью; оттиск в углу — оттиском
   ok(/wait\.id = 'entry-wait'; wait\.setAttribute\('role', 'status'\); wait\.textContent = WAIT_SAY; art\.append\(wait\);/.test(sh) && !/stamp\.textContent = on \?/.test(sh), 'строка сборки — не под кнопкой или всё ещё в углу');
   eq(SH.WAIT_SAY, 'собираю мир — несколько секунд', 'слова строки сборки:');   // те же, что были: вынесены, чтобы ранний скрипт страницы ставил их же (П6 критики 22.12)
@@ -6763,6 +6765,9 @@ test('стык A·B · мышь: вход жестом в готовый мир 
   let note = false;
   const click = () => cv.on.pointerdown({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 640, clientY: 360, timeStamp: 0 });
   const locked = () => doc.pointerLockElement === cv;
+  let kept = 0; const press = () => cv.on.mousedown({ preventDefault() { kept++; } });   // браузер уносит ввод из поля на mousedown
+  // палец: вслед касанию браузер шлёт и mousedown — его не трогаем, клавиатура телефона прячется по касанию кадра, как и прежде
+  note = true; cv.on.pointerdown({ pointerId: 9, pointerType: 'touch', button: 0, clientX: 900, clientY: 360, timeStamp: 0 }); press(); note = false; eq(kept, 0, 'касание кадра при открытой строке Ё съедено:');
   // вход жестом в готовый мир — мышь взята без щелчка по кадру
   const r1 = { v: true }; shell(r1).go(false);
   ok(locked() && cv.asks === 1, 'вход жестом в готовый мир не взял мышь: просьб ' + cv.asks);
@@ -6778,7 +6783,9 @@ test('стык A·B · мышь: вход жестом в готовый мир 
   doc.exitPointerLock(); world.talkOpen({ id: 'jester_home' }); ok(world.talk.relock === false, 'беседа без захвата помечена «вернуть захват»'); world.talkLeave(true);
   ok(!locked() && cv.asks === 3, 'после беседы без захвата он попросился: просьб ' + cv.asks);
   // открыта строка Ё — пишут: щелчок по кадру мышь не берёт (проверка сведённого 23.12: курсор пропадал посреди записки); закрыли — берёт
-  note = true; click(); ok(!locked() && cv.asks === 3, 'щелчок по кадру при открытой строке Ё взял мышь'); note = false; click(); ok(locked() && cv.asks === 4, 'строка Ё закрыта, а щелчок по кадру мышь не берёт');
+  note = true; click(); ok(!locked() && cv.asks === 3, 'щелчок по кадру при открытой строке Ё взял мышь');
+  press(); eq(kept, 1, 'щелчок по кадру унёс ввод из открытой строки Ё (буквы пойдут в мир, Esc её не закроет); оставлен раз:');
+  note = false; click(); press(); ok(locked() && cv.asks === 4 && kept === 1, 'строка Ё закрыта, а щелчок по кадру мышь не берёт или съеден');
   doc.exitPointerLock();
   // в листе: дочитал реплики или нажал «Уйти» — ушёл рукой; закрытие бумаги (Esc, смена места) — нет
   ok(/else talkLeave\(true\); \}\n/.test(mn) && /if \(!pageHeld\(evAt - pageAt\)\) talkLeave\(true\); \}\); op\.append\(lv\); \}/.test(mn) && /if \(talk\) \{ talkLeave\(\); return; \}/.test(mn), 'уход рукой и уход закрытием бумаги не различаются');
@@ -6952,8 +6959,12 @@ test('П6 · строка ожидания встаёт вместе с нажа
       return [inn, calls.join(', '), q.cls.has('on')]; };
     const WAITS = [false, 'не гаснуть, звук, весь экран, строка ожидания true', true];
     eq([run({}), run({ __p3: { ready: false } }), run({ __p3: { error: 'нет WebGL2' } })], [WAITS, WAITS, [false, '', false]], 'оболочка: мир собирается / собирается / не соберётся:');
+    // лист обновился под рукой: «подхват» (resume) зовёт вход сам, без кнопки, и может прийти после сбоя — строка ожидания на причину не ложится
+    const late = p3 => { const calls = [], inn = new Function('window', 'h', 'waitLine', 'entry', 'document', 'awake', 'lockMouse', 'let entered = false, want = true, resume = { x: 1, y: 1, phase: 0.5 };\n' + cutY(sh, '  const broken = () => ', '  const title = initTitle(') + '\ntryEnter(); return entered;')(
+      { __p3: p3 }, { ready: () => false, enter() {}, jump: () => false }, on => calls.push(on), null, {}, () => {}, () => {}); return [inn, calls]; };
+    eq([late({ ready: false }), late({ error: 'нет WebGL2' })], [[false, [true]], [false, []]], 'подхват листа, пока мир собирается / после сбоя — строка ожидания:');
     // причина длиннее строки ожидания — переносится и не шире экрана
-    ok(/\n#entry-wait\.why \{ width: max-content; max-width: min\(76vw, 520px\); box-sizing: border-box; white-space: normal;/.test(read('../src/style.css')), 'причина под кнопкой не переносится');
+    ok(/\n#entry-wait\.why \{ width: max-content; max-width: min\(76vw, 400px\); box-sizing: border-box; white-space: normal;/.test(read('../src/style.css')), 'причина под кнопкой не переносится');
   }
   { // не нажимали: строки нет (пустой холст подмены за неё не принят) — оболочка ставит свою, теми же словами
     const q = earlyPage(), s = shell(q);
@@ -7153,7 +7164,7 @@ test('Д3 · у порога — без карточек квартала: зо�
 });
 
 test('ящик у дома: стоит за углом укрупнённого дома, от стены — как на рисунке; от порога к костру, на восток и вдоль стены мимо него проходят (упирался шедший прямо к костру: ящик стоял в южной стене)', () => {
-  const mn = read('../proto3d/main.js'), B = Object.fromEntries(TWN.TOWN_BUILDS.map(r => [r[0], r])), L = id => W.locations.find(l => l.id === id), ZS = 2;
+  const mn = read('../proto3d/main.js'), B = Object.fromEntries(TWN.TOWN_BUILDS.map(r => [r[0], r])), L = id => W.locations.find(l => l.id === id);
   // место формы и её упоры — как их ставит сборка сцены (main.js): середина рисунка по низу плюс сдвиг; прямоугольник — foot, круг — упор
   ok(/const gx = l\.x \+ l\.w \/ 2 \+ dx, gy = l\.y \+ l\.h \+ dy;/.test(mn) && /for \(const r of rects\) if \(r\.length === 4\) foot\(gx, gy, k, r\); else blockers\.push\(\{ x: gx \+ r\[0\] \* k, y: gy \+ r\[1\] \* k \/ ZS, r: r\[2\] \* k \}\);/.test(mn), 'форма и её упоры ставятся иначе');
   const at = id => { const l = L(id), [, , k, [dx, dy]] = B[id]; return [l.x + l.w / 2 + dx, l.y + l.h + dy, k]; };
@@ -7541,11 +7552,14 @@ test('И1 · шёпот: кайма тушью НОЧЬ, как у инея; м�
   const pg = read('../proto3d/page.html'), mn = read('../proto3d/main.js');
   const rule = sel => { const m = pg.match(new RegExp('\\n' + sel.replace(/[.#]/g, '\\$&') + ' \\{([^}]*)\\}')); ok(m, 'нет правила ' + sel); return m[1]; };
   const base = rule('#p3whisper'), near0 = rule('#p3whisper.near'), wall = rule('#p3whisper.wall'), frost = rule('#p3whisper.frost');
-  // кайма: по два слоя туши НОЧЬ в 1 и 2 px — тем же приёмом, что у инея. У стены своей краски и каймы нет — те же, что у уха: с костью
-  // 0,58 штрихи 14 px давали на светлой штриховке прежние 2,1:1 (проверка сведённого 23.12; с 0,86 — 3,9:1)
+  // кайма: по два слоя туши НОЧЬ в 1 и 2 px — тем же приёмом, что у инея. У стены краска та же, что у уха, а кайма гуще: штрих в 14 px
+  // тонок, под каймой уха строка на светлой стене расплывалась в серое (2:1; проверка сведённого 23.12), под густой — 4,1–4,8:1
   const ink = s => (s.match(/text-shadow: ([^;]*);/) || [])[1] || '', layers = (s, px) => (ink(s).match(new RegExp('0 0 ' + px + 'px #0D0B0A', 'g')) || []).length;
   ok(layers(base, 1) >= 2 && layers(base, 2) >= 2, 'у шёпота нет каймы тушью: ' + ink(base));
-  ok(!/(?:^|[;\s])(?:color|text-shadow|opacity)\s*:/.test(wall) && !/(?:^|[;\s])(?:color|text-shadow|opacity)\s*:/.test(near0), 'у стены или у уха своя краска или кайма: ' + wall);
+  ok(layers(wall, 1) >= 3 && layers(wall, 2) >= 4 && layers(wall, 3) >= 2, 'кайма у стены поредела — на светлой штриховке строка снова бледнеет: ' + ink(wall));
+  // и ни в одном другом правиле, в том числе под @media: бледная краска только у телефона прошла бы мимо первого. Толщина — тоже
+  const every = [...pg.matchAll(/#p3whisper\.(?:near|wall)\b[^{}]*\{([^{}]*)\}/g)].map(m => (m[1] === wall ? wall.replace(/text-shadow: [^;]*;/, '') : m[1]));
+  ok(every.length >= 4 && every.every(r => !/(?:^|[;\s])(?:color|text-shadow|opacity|filter|font|font-weight|font-family)\s*:/.test(r)), 'у стены или у уха в каком-то из правил своя краска, кайма, прозрачность или перо: ' + every.length + ' · ' + every.join(' | '));
   ok(layers(frost, 1) >= 2 && layers(frost, 2) >= 2 && layers(base, 1) === layers(frost, 1) && layers(base, 2) === layers(frost, 2), 'кайма шёпота — не как у инея');
   // призрачность — краской буквы (кость 0,86), а не всей строки: кайма под буквой — в полную силу, край держит
   const alpha = r => +((r.match(/[; ]color: rgba\(217, 207, 184, (0\.\d+)\);/) || [])[1] || NaN), twin = r => +((ink(r).match(/^1\.6px -1\.2px 0 rgba\(217, 207, 184, (0\.\d+)\)/) || [])[1] || NaN);
@@ -7553,7 +7567,7 @@ test('И1 · шёпот: кайма тушью НОЧЬ, как у инея; м�
   ok(!/opacity: 0\.\d/.test(base + near0 + wall) && /color: var\(--bone\); opacity: 0\.95;/.test(frost), 'призрачность — всей строкой: кайма гаснет вместе с буквой (или строка инея потускнела)');
   ok(/font-size: 14px;/.test(wall) && /font: italic 400 19px\/1\.3 'Cormorant Garamond', Georgia, serif;/.test(base), 'перо шёпота сменилось (кегль, курсив)');
   // двойник — той же доли от буквы, что был (0,32)
-  near(twin(base) / alpha(base), 0.32, 0.012, 'двойник — доля от буквы:');
+  near(twin(base) / alpha(base), 0.32, 0.012, 'двойник — доля от буквы:'); eq(twin(wall), twin(base), 'двойник у стены — тот же, что у уха:');
   const cols = [...(base + near0 + wall).matchAll(/rgba\((\d+), (\d+), (\d+),/g)].map(m => m.slice(1, 4).join());
   ok(cols.length >= 3 && cols.every(c => c === '217,207,184' || c === '13,11,10') && !/#[0-9a-fA-F]{3,6}\b/.test((base + near0 + wall).replace(/#0D0B0A/g, '')) && !/border-radius/.test(base + near0 + wall), 'в шёпоте чужая краска или скругление: ' + cols);
   // перенос: у шёпота нет nowrap (он остался только строке инея), ширина — не шире 70 % кадра
@@ -8180,7 +8194,12 @@ test('рисовальщик: пересборка места отдаёт вс�
   // место: текстур 1 + 6 + 3 + 6; буферов — по 3 у яруса, 5 и 4 у построек, 2 у карточек, по 5 у форм, по одному у искр, пыли и точек; наборов вершин 11
   build(); const full = count(); eq(full.map((n, i) => n - base[i]), [16, 33, 11], 'место держит текстур, буферов, наборов вершин:');
   for (let k = 0; k < 3; k++) { R.reset(); eq(count(), base, 'после пересборки ' + (k + 1) + ' осталось лишнее (текстур, буферов, наборов вершин):'); build(); eq(count(), full, 'место, собранное заново, держит столько же:'); }
+  // смена меры окна заводит лист кадра и глубину заново — прежние отданы; той же меры — ничего
+  for (const [w, h] of [[16, 8], [8, 4], [8, 4], [24, 12]]) { R.resize(w, h); eq(count(), full, `мера ${w}×${h} — лишнее (текстур, буферов, наборов вершин):`); }
   R.reset(); R.reset(); eq([count(), G.live.alien], [base, []], 'пустое место отдаёт второй раз или удалено чужое:');
+  // и прежнее место отдают все три сборщика: место наверху, изнанка, карта вагонетки
+  const mn = read('../proto3d/main.js');
+  for (const n of ['loadScene', 'loadUnder', 'loadCart']) { const a = mn.indexOf('\nasync function ' + n + '('); ok(a >= 0 && /\n  R\.reset\(\);/.test(mn.slice(a, mn.indexOf('\n}\n', a))), n + ' собирает место, не отдав прежнего'); }
 });
 
 test('Г7 · холсты полотна отданы рисовальщику текстурами — память холстов сразу назад: после загрузки всех ярусов, не раньше', () => {
