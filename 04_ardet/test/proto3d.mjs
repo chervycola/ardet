@@ -9360,7 +9360,9 @@ test('край · бег: встал как вкопанный — за деся
     const foot = [0, 1].map(s => { let lo = 9; for (let i = 0; i < a.p.length; i += 3) if ((a.p[i] < 0) === (s === 0) && Math.abs(a.p[i]) > 1.5 && Math.abs(a.p[i]) < 9 && Math.abs(a.p[i + 2]) < 8 && a.p[i + 1] < 3) lo = Math.min(lo, a.p[i + 1]); return lo; }); ok(foot.every(v => v < 0.2 && v > -0.4), `ступни: ${foot.map(v => v.toFixed(2))}`);
   }
   const { sim, tk } = wRunner(), mid = []; let t = tk, was = MD.buildW(new Mesh(), t, 0, sim).p.slice(); for (let i = 0; i < 6; i++) { t++; sim.run = { ...sim.run, stop: 1 }; MD.stepWSim(sim, t, 0); const p = MD.buildW(new Mesh(), t, 0, sim).p; mid.push(Math.max(...p.map((v, j) => Math.abs(v - was[j])))); was = p.slice(); }
-  ok(Math.max(...mid) < 12 && mid[5] > 0, `по кадрам: ${mid.map(v => v.toFixed(1))}`);
+  ok(Math.max(...mid) < 12 && mid[5] > 0 && mid[5] < mid[2] * 0.6, `по кадрам: ${mid.map(v => v.toFixed(1))}`);   // к концу — тише, без рывка
+  // отпустили — снова бежит, без прыжка
+  let hop = 0; for (let i = 1; i <= 30; i++) { t++; sim.run = { k: 1, ph: sim.run.ph + 0.15, stop: 0 }; MD.stepWSim(sim, t, 0); const p = MD.buildW(new Mesh(), t, 0, sim).p; hop = Math.max(hop, ...p.map((v, j) => Math.abs(v - was[j]))); was = p.slice(); } ok(hop < 9 && MD.runOf(sim).e === 0, `отмер прыжком: ${hop.toFixed(1)}`);
 });
 test('край · бег: носится вокруг — не ближе 26, чаще перед глазами: у стола от 45 % времени, на телефоне от 20 %', () => {
   for (const seed of [1, 2, 3, 4]) for (const v of [30, 44, 74]) {
