@@ -465,7 +465,7 @@ export function liveDome(m, tk, E, g, mem) {
   });
 }
 // упоры купола: кольцо кругами, в воротах — столбы и распахнутые створки
-const DOME_FEET = (() => { const out = [], { R, GATE } = DOME, a0 = (GATE + 7.6) / R, n = 38; for (const c of [0, Math.PI]) for (let k = 0; k <= n; k++) { const a = c + a0 + (Math.PI - 2 * a0) * k / n; out.push([Math.sin(a) * R, Math.cos(a) * R, 6]); } for (const s of [-1, 1]) for (const x of [-1, 1]) for (const [d, r] of [[0, 3], [7, 2.8], [13.5, 2.8]]) out.push([x * (GATE + d * 0.62), s * (R + 1 + d * 0.78), r]); return out; })();
+const DOME_FEET = (() => { const out = [], { R, GATE } = DOME, a0 = (GATE + 7.6) / R, n = 76; for (const c of [0, Math.PI]) for (let k = 0; k <= n; k++) { const a = c + a0 + (Math.PI - 2 * a0) * k / n; out.push([Math.sin(a) * R, Math.cos(a) * R, 6]); } for (const s of [-1, 1]) for (const x of [-1, 1]) for (const [d, r] of [[0, 3], [3.4, 2.8], [7, 2.8], [10.2, 2.8], [13.5, 2.8]]) out.push([x * (GATE + d * 0.62), s * (R + 1 + d * 0.78), r]); return out; })();
 
 // ── ХРОМОВЫЙ ОТПЕЧАТОК ── «На камне — серебряный отпечаток губ. Рядом пустой баллончик хромовой краски. Следы шин — все в
 // одну сторону, к краю». Дальше неё нет ничего: валун, губы — костью, баллончик в песке; следы — лентами, на юг
@@ -527,7 +527,9 @@ export function wasteSpots(cx, cy, ground) {
   }
   return out.sort((a, q) => (q === b) - (a === b) || a.far - q.far).slice(0, MAX);
 }
-const RIB = (m, G, x, z, a, len, s, o) => { const c = Math.cos(a), q = Math.sin(a), n = 6; for (let k = 0; k < n; k++) for (const e of [-1, 1]) { if (hh(k, s + e, 201) < 0.16) continue; const d = (k - (n - 1) / 2) * len / n, H = len * (0.5 - 0.05 * Math.abs(k - 2)) * (0.7 + 0.45 * hh(k, s + e, 203)), P = (u, h) => { const lx = d + 0.6 * h * 0.2, lz = e * u; const X = x + lx * c + lz * q, Z = z - lx * q + lz * c; return [X, G(X, Z) + h, Z]; }; m.tube([P(H * 0.62, -1.4), P(H * 0.7, H * 0.36), P(H * 0.5, H * 0.78), P(H * 0.1, H)], t => 0.68 - 0.36 * t, 3, o); } };
+// старая кость: печатается по свету, как прочие вещи, а ночью чуть светит сама — иначе её не найти
+const OLD = { tone: 0.95, code: 0, emis: 0.3 };
+const RIB = (m, G, x, z, a, len, s, o) => { const c = Math.cos(a), q = Math.sin(a), n = 6; for (let k = 0; k < n; k++) for (const e of [-1, 1]) { if (hh(k, s + e, 201) < 0.16) continue; const d = (k - (n - 1) / 2) * len / n, H = len * (0.5 - 0.05 * Math.abs(k - 2)) * (0.7 + 0.45 * hh(k, s + e, 203)), P = (u, h) => { const lx = d + 0.6 * h * 0.2, lz = e * u; const X = x + lx * c + lz * q, Z = z - lx * q + lz * c; return [X, G(X, Z) + h, Z]; }; m.sweep([P(H * 0.62, -1.4), P(H * 0.7, H * 0.36), P(H * 0.5, H * 0.78), P(H * 0.1, H)], t => 0.7 - 0.42 * t, 4, { ...o, fine: 3 }); } };
 const VERT = (m, G, x, z, a, n, s, o) => { for (let k = 0; k < n; k++) { const t = a + Math.sin(k * 0.42 + s) * 0.35, X = x + Math.cos(a) * k * 2.7 + Math.sin(k * 0.5 + s) * 2.2 * Math.sin(a), Z = z - Math.sin(a) * k * 2.7 + Math.sin(k * 0.5 + s) * 2.2 * Math.cos(a), r = 1.1 - 0.05 * k; m.push().move(X, G(X, Z) + 0.35, Z).rotY(t).rotZ((hh(k, s, 205) - 0.5) * 0.4); m.box(-0.85, -0.6, -r * 0.7, 0.85, r, r * 0.7, { ...o, skip: 'd' }); m.tri([-0.5, r, 0], [0.6, r, 0], [0.9, r + 1.7, 0], o); m.quad([-0.35, 0.3, -r - 1.2], [0.35, 0.3, -r - 1.2], [0.35, 0.3, r + 1.2], [-0.35, 0.3, r + 1.2], o); m.pop(); } };
 // череп копытного: длинная морда, глазницы, рога дугой
 export function skull(m, k = 1, horn = 1) {
@@ -553,12 +555,12 @@ export function wasteScatter(m, { cx, cy, ground, tone = 0.62 }) {
   for (const q of wasteSpots(cx, cy, ground)) {
     if (m.count - n0 > SCATTER.FACES) break;
     spots.push(q);
-    const x = q.x - cx, z = q.y - cy, s = q.s, a = hh(s, 1, 221) * TAU, o = { ...BONE, id: m.id() }, put = (dx, dz, sink, turn, tilt, roll, fn) => { const X = x + dx, Z = z + dz; m.push().move(X, G(X, Z) - sink, Z).rotY(turn).rotZ(tilt).rotX(roll); fn(); m.pop(); };
+    const x = q.x - cx, z = q.y - cy, s = q.s, a = hh(s, 1, 221) * TAU, o = { ...OLD, id: m.id() }, put = (dx, dz, sink, turn, tilt, roll, fn) => { const X = x + dx, Z = z + dz; m.push().move(X, G(X, Z) - sink, Z).rotY(turn).rotZ(tilt).rotX(roll); fn(); m.pop(); };
     if (q.kind === 'crust') crustAt(m, G, x, z, s, tone);
-    if (q.kind === 'ribs') { RIB(m, G, x, z, a, 22, s, o); VERT(m, G, x + Math.cos(a) * 14, z - Math.sin(a) * 14, a, 7, s, { ...BONE, id: m.id() }); }
-    if (q.kind === 'skull') { put(0, 0, 0.7, a, -0.16, 0.3 * (hh(s, 2, 223) - 0.5), () => skull(m, 0.95)); VERT(m, G, x - Math.cos(a) * 9, z + Math.sin(a) * 9, a + Math.PI + 0.4, 4, s, { ...BONE, id: m.id() }); }
+    if (q.kind === 'ribs') { RIB(m, G, x, z, a, 22, s, o); VERT(m, G, x + Math.cos(a) * 14, z - Math.sin(a) * 14, a, 7, s, { ...OLD, id: m.id() }); }
+    if (q.kind === 'skull') { put(0, 0, 0.7, a, -0.16, 0.3 * (hh(s, 2, 223) - 0.5), () => skull(m, 0.95)); VERT(m, G, x - Math.cos(a) * 9, z + Math.sin(a) * 9, a + Math.PI + 0.4, 4, s, { ...OLD, id: m.id() }); }
     if (q.kind === 'spine') { VERT(m, G, x, z, a, 13, s, o); put(-Math.cos(a) * 11, Math.sin(a) * 11, 1.2, a + Math.PI, -0.3, 0.5, () => skull(m, 0.7, 0)); }
-    if (q.kind === 'loose' || (q.kind === 'crust' && s % 2)) for (let k = 0; k < 3; k++) { const dx = (hh(s, k, 225) - 0.5) * 34, dz = (hh(s, k, 227) - 0.5) * 26, t = hh(s, k, 229) * TAU, l = 2.2 + 2.2 * hh(s, k, 231), P = u => { const X = x + dx + Math.cos(t) * u, Z = z + dz + Math.sin(t) * u; return [X, G(X, Z) + 0.1 + 0.2 * (u / l), Z]; }; m.tube([P(-l), P(-l * 0.88), P(-l * 0.55), P(l * 0.55), P(l * 0.88), P(l)], u => [0.5, 0.86, 0.4, 0.4, 0.86, 0.5][Math.round(u * 5)], 6, { tone: 0.95, code: 0, emis: 0, id: m.id() }); }   // мослы: полузанесены, печатаются по свету
+    if (q.kind === 'loose' || (q.kind === 'crust' && s % 2)) for (let k = 0; k < 3; k++) { const dx = (hh(s, k, 225) - 0.5) * 34, dz = (hh(s, k, 227) - 0.5) * 26, t = hh(s, k, 229) * TAU, l = 2.2 + 2.2 * hh(s, k, 231), P = u => { const X = x + dx + Math.cos(t) * u, Z = z + dz + Math.sin(t) * u; return [X, G(X, Z) + 0.1 + 0.2 * (u / l), Z]; }; m.tube([P(-l), P(-l * 0.88), P(-l * 0.55), P(l * 0.55), P(l * 0.88), P(l)], u => [0.5, 0.86, 0.4, 0.4, 0.86, 0.5][Math.round(u * 5)], 6, { ...OLD, id: m.id() }); }   // мослы: полузанесены
   }
   return spots;
 }
@@ -573,7 +575,7 @@ export const WASTE_BUILDS = [
   ['ws_1', buildInterceptor, 1, [-30, 12], feetAt([...[-26, -15, -4, 7, 18, 28].map(u => [...byCar(u, 2), 10.5]), [...byCar(18, 12), 7], [-27, 30, 4.6], [-17.4, 28.4, 4.6], [-7.8, 26.8, 4.4]]), [-48, 50, -44, 30], { view: [-96, 4], back: 0 }],
   ['ws_2', buildCitadel, 1, [66, -20], feetAt([...CIT.P.flatMap((p, i) => [[p[0], p[1], p[2] * 1.12], ...skirt(p, i + 1).map(([x, z, r]) => [x, z, r + 9])]), [0, -30, 16], [0, 0, 12]], CIT.A), [-180, 130, -96, 180], { view: [-420, 14], back: CIT.A }],
   ['ws_3', buildTanker, 1, [20, -50], feetAt([[TANK.LEG, -8, 3.4], [TANK.LEG, 8, 3.4], ...TANK.AXLE.flatMap(x => [[x, -10, 7.6], [x, 10, 7.6], [x, 0, 8.2]]), [TANK.AXLE[0] - 8, 0, 6]], TANK.A), [-82, 82, -40, 40], { view: [-150, 9], back: TANK.A }],
-  ['ws_4', buildDome, 1, [0, -15], feetAt(DOME_FEET), [-100, 100, -112, 112], { view: [-190, 10], back: 0, live: liveDome }],
+  ['ws_4', buildDome, 1, [-12, -15], feetAt(DOME_FEET), [-100, 100, -112, 112], { view: [-190, 10], back: 0, live: liveDome }],
   ['ws_5', buildChromeRock, 1, [0, 0], feetAt([[2, -1, 17.5], [-12, -3, 13], [-25, 3, 5.5], [20, 4, 4.5]]), [-40, 40, -40, 30], { view: [-74, 4], back: 0 }],
 ];
 // где вещи стоят — чтобы мелочь не легла под них: точка места (src/world/street.js: buildWasteLocations; низ карточки) и сдвиг таблицы

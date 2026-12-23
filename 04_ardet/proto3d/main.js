@@ -1695,6 +1695,7 @@ function underStep(dt, moved) {
 
 // ── кадр подстраивается под окно: точка кадра — целое число точек экрана, растр не мнётся ──
 let pix = 3;
+let safeTop = 0, cssPx = 1;                              // вырез экрана сверху и точка листа — в точках кадра
 function resize() {
   const dpr = window.devicePixelRatio || 1, host = $('p3');
   const dw = Math.max(1, Math.round(host.clientWidth * dpr)), dh = Math.max(1, Math.round(host.clientHeight * dpr));
@@ -1703,8 +1704,9 @@ function resize() {
   cv.style.width = (w * pix / dpr) + 'px'; cv.style.height = (h * pix / dpr) + 'px';
   { const dc = $('p3dream'); if (dc) { dc.width = w; dc.height = h; dc.style.width = cv.style.width; dc.style.height = cv.style.height; } }   // слой сна — в тех же точках кадра
   if (R) R.resize(w, h);
+  if (S.busy && S.fall) { const dc = $('p3dream'); if (dc) drawFallWords(dc.getContext('2d'), dc.width, dc.height, FALL_SAY, 1); }   // дом после падения собирается, кадр не рисуют — а холст чист: подпись ставим сами
+  safeTop = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0) * dpr / pix; cssPx = dpr / pix;
 }
-
 // ── W у огня: куда он садится лицом, где огонь и кости в его осях ──
 // w и fire — места в сцене, yaw0 — как он стоит. Садится так, чтобы огонь был чуть справа от лица (SIT.FACE)
 // земля вокруг фигуры — в её осях: (x, z) от её места при повороте yaw → насколько там выше или ниже (jester.js: башмаки лежат по склону)
@@ -1761,10 +1763,12 @@ const lookTouch = { id: -1, x: 0, y: 0 };
 const lookPend = { x: 0, y: 0 }, LOOK_TOUCH = { K: 0.0036, LAG: 0.17 };
 // проснуться сразу (не в первый раз): муть и шатание сходят за полсекунды
 function wakeSkip() { if (S.wake && (!S.wake.first || S.wake.t > 3)) S.wake.t = Math.max(S.wake.t, S.wake.len - 0.5); }
+// до открытия глаз на экране ни строки, ни кнопок (слово автора 29.10); в падении — тоже: на кадре только подпись
+function curtain() { const w = !!S.wake || !!S.fall, el = $('p3'); if (el.classList.contains('waking') !== w) { el.classList.toggle('waking', w); document.documentElement.classList.toggle('p3wake', w); if (w) closeLook(); } }
 // дом за шаг: веки, дверь, ботинки, следы
 function houseStep(dt) {
   if (S.wake) { S.wake.t += dt; if (S.wake.t >= S.wake.len) { S.wake = null; if (HST.first) { HST.first = false; saveWoke(); hintSet('walk', true); hintSet('look', true); } } }
-  { const w = !!S.wake, el = $('p3'); if (el.classList.contains('waking') !== w) { el.classList.toggle('waking', w); document.documentElement.classList.toggle('p3wake', w); if (w) closeLook(); } }   // до открытия глаз на экране ни строки (слово автора 29.10)
+  curtain();
   const A = HST.at;
   if (!A) { HST.inside = false; return; }
   const hx = (S.x - A.gx) / A.k, hz = (S.y - A.gy) * ZS / A.k, was = HST.inside;
@@ -1901,14 +1905,15 @@ function edgeTick(dt, wx, wy, going) {
 }
 // падение: мир встал — W как вкопанный, звук кончился; стихия смыкается, подпись — и дома открываются веки. Час суток не меняется
 function fallStart() {
-  closeLook(); dropFocus(); papers.length = 0; for (const k of keys) staleKeys.add(k); keys.clear(); lookPend.x = 0; lookPend.y = 0;
-  stick.on = false; stick.id = -1; showStick(false);      // и палец на стике: поведёт с нового касания
+  closeLook(); dropFocus(); papers.length = 0; dropHands();
   S.vx = 0; S.vz = 0;
   S.fall = { t: 0, n: 0, elem: edgeSt.elem, tk: TK !== null ? TK : S.t * 60, level: rot.level, sound: false, done: false };
   if (edgeWOut) edgeWOut = edgeWStep(edgeW, { dt: 0, level: Math.max(rot.level, 95), left: 0, eye: [S.x - CX, (S.y - CY) * ZS], yaw: S.yaw, out: outwardAt(S.x, S.y), frozen: true, calm: CALM });
-  USND.fallHush();
+  USND.fallHush(); curtain();
   if (shell && shell.fell) shell.fell();
 }
+// руки отпущены: что зажато — клавиша или палец на стике — поведёт с нового нажатия
+function dropHands() { for (const k of keys) staleKeys.add(k); keys.clear(); lookPend.x = 0; lookPend.y = 0; stick.on = false; stick.id = -1; showStick(false); }
 function fallStep(dt) {
   const F = S.fall;
   if (F.done) return;
@@ -1917,7 +1922,7 @@ function fallStep(dt) {
   if (F.t < FALL.LEN || FALL_Q !== null) return;
   F.done = true;
   noteFall(F.elem); TALK.talkFell();                       // у порога — песок или лужа; W в городке встретит как вернувшегося
-  loadScene('wake').then(() => { S.fall = null; edgeReset(); }, fail);
+  loadScene('wake').then(() => { dropHands(); S.fall = null; edgeReset(); }, fail);
 }
 // край — с чистого листа: дома после падения и там, куда перенесли; иначе распад и бегущий W пришли бы следом
 function edgeReset() { rot = makeRot(); Object.assign(edgeSt, makeEdge()); edgeW = makeEdgeW(edgeMem.falls + 1); edgeWOut = null; edgeWSim = null; }
@@ -2008,7 +2013,16 @@ function step(dt) {
       return true;
     }
       : (x, y) => !W.isBlocked(x - 6, y - 23, solidLocs, cur) && !ring(x, y) && !edgeBlocked(edgeSt, x, y) && (footY(x, y) - h0) / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * ZS)) < 2.4;
+    // круглый упор — столб, дерево, прутья купола — обходят, а не упираются: шаг выталкивает по радиусу круга, и остаётся ход вдоль него
+    const around = () => {
+      if (UND || !S.vol) return null;
+      let X = nx, Y = ny, hit = false;
+      for (let i = 0; i < 3; i++) { let on = false; for (const b of blockers) { if (b.r === undefined || (b.on && !b.on())) continue; const dx = X - b.x, dy = (Y - b.y) * ZS, d = Math.hypot(dx, dy); if (d >= b.r || d >= Math.hypot(S.x - b.x, (S.y - b.y) * ZS)) continue; const k = (b.r + 0.02) / Math.max(d, 1e-3); X = b.x + dx * k; Y = b.y + dy * k / ZS; on = hit = true; } if (!on) break; }
+      return hit && Math.hypot(X - S.x, (Y - S.y) * ZS) > 0.12 * Math.hypot(nx - S.x, (ny - S.y) * ZS) && free(X, Y) ? [X, Y] : null;
+    };
+    let q = null;
     if (free(nx, ny)) { S.x = nx; S.y = ny; }
+    else if ((q = around())) { S.x = q[0]; S.y = q[1]; }
     else if (free(nx, S.y)) { S.x = nx; S.vz *= 0.5; }
     else if (free(S.x, ny)) { S.y = ny; S.vx *= 0.5; }
     else { S.vx = 0; S.vz = 0; }
@@ -2241,7 +2255,7 @@ function drawTalk() {
   // кнопки протокола свежую реплику тоже не листают (В3 в): двойной щелчок по «Продолжить...» попадал вторым в «Уйти»
   const put = (text, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.className = 'p3opt' + cls; b.textContent = text; b.addEventListener('click', e => { e.stopPropagation(); if (!pageHeld(evAt - pageAt)) fn(); }); op.append(b); };
   const opts = talk.opts = last ? fireOpts(loc) : [];
-  op.classList.toggle('choice', opts.length > 0);
+  op.classList.toggle('choice', opts.length > 0); $('p3').classList.toggle('atfire', loc.id === FIRE_ID);
   if (!opts.length || talk.done) put(last ? TALK.LEAVE : TALK.NEXT, talkNext);
   for (const o of talk.done ? opts.slice(0, 1) : opts) put(textSign(o.label), () => talkChoose(o.key));
   // уйти можно с любой реплики (на телефоне нет Esc): разговор не дочитан — в следующий раз тот же
@@ -2269,7 +2283,7 @@ function talkLeave(byHand = false) {
   const t = talk; talk = null;
   TALK.talkEnd(t.loc, t.i >= t.lines.length - 1, t.set);
   if (t.loc.id === FIRE_ID) fireLeave();                   // ушёл посреди партии — карты W собирает
-  const op = $('p3lookOpts'); op.hidden = true; op.textContent = ''; op.classList.remove('choice'); $('p3').classList.remove('talking');
+  const op = $('p3lookOpts'); op.hidden = true; op.textContent = ''; op.classList.remove('choice'); $('p3').classList.remove('talking', 'atfire');
   closeLook(); refreshName();
   if (byHand && t.relock) askLock();
 }
@@ -2428,6 +2442,7 @@ function bindInput(canvas) {
     // пробуждение), с Ctrl, Meta или Alt (Ctrl+F закрывал дверь), Enter, пробел и стрелки у кнопки или поля (Enter на ♫
     // открывал «Печь», стрелка на ползунке поворачивала взгляд). WASD — миру всегда: иначе странник залипнет
     if (!keyForWorld(e)) return;
+    if (S.fall) { staleKeys.add(e.code); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); return; }   // падаешь и пока собирается дом: зажатое в испуге пробуждение не съедает — ждёт нового нажатия
     if (S.held || S.busy) return;                           // заглавная (вход — её клавишами) или мир дособирается
     if (staleKeys.has(e.code)) { if (e.repeat) { if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); return; } staleKeys.delete(e.code); }   // держат с падения
     // зажатая клавиша не листает разговор и не делает дело дважды (как у прежней игры); пробел и PageUp страницу и зажатыми не крутят
@@ -2450,7 +2465,7 @@ function bindInput(canvas) {
     const own = lockOwn; lockOwn = false;
     if (document.pointerLockElement || cart) return;
     if (!lockLost({ own, focus: document.hasFocus(), line: isLiaisonOpen(), held: S.held || S.busy, escMs: performance.now() - escAt })) return;
-    if (S.lookOpen) closeLook(); else keysSay('esc');
+    if (S.lookOpen) closeLook(); else if (!S.fall) keysSay('esc');
   });
   window.addEventListener('keyup', e => { keys.delete(e.code); staleKeys.delete(e.code); });
   window.addEventListener('blur', () => { keys.clear(); staleKeys.clear(); });
@@ -2470,7 +2485,7 @@ function bindInput(canvas) {
     tap.id = S.lookOpen && !(e.button > 0) ? e.pointerId : -1; tap.x = e.clientX; tap.y = e.clientY; tap.t = e.timeStamp; tap.m = 0;   // время — самого касания, не обработки (на медленном кадре обработка опаздывает)
     if (e.pointerType === 'touch') {
       const r = canvas.getBoundingClientRect();
-      if (e.clientX - r.left < r.width * 0.42 && !stick.on) { stick.on = true; stick.id = e.pointerId; stick.x0 = e.clientX; stick.y0 = e.clientY; stick.dx = 0; stick.dy = 0; showStick(true, e.clientX, e.clientY); }
+      if (!S.fall && e.clientX - r.left < r.width * 0.42 && !stick.on) { stick.on = true; stick.id = e.pointerId; stick.x0 = e.clientX; stick.y0 = e.clientY; stick.dx = 0; stick.dy = 0; showStick(true, e.clientX, e.clientY); }
       else if (lookTouch.id < 0) { lookTouch.id = e.pointerId; lookTouch.x = e.clientX; lookTouch.y = e.clientY; }
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       return;
@@ -2780,9 +2795,10 @@ function wordsOver(F, fv) {
   const g = dc.getContext('2d'); g.clearRect(0, 0, dc.width, dc.height); wordsShown = true;
   if (line) {
     // точка над колпаком — на кадр; за спиной — строки нет, у края — у края
-    const X = edgeWOut.x - F.eye[0], Y = groundY(CX + edgeWOut.x, CY + edgeWOut.z / ZS) + 60 - F.eye[1], Z = edgeWOut.z - F.eye[2];
+    const gy = groundY(CX + edgeWOut.x, CY + edgeWOut.z / ZS) - F.eye[1], X = edgeWOut.x - F.eye[0], Y = gy + 60, Z = edgeWOut.z - F.eye[2];
+    const at = h => { const Q = gy + h, zz = X * F.fwd[0] + Q * F.fwd[1] + Z * F.fwd[2], yy = X * F.up[0] + Q * F.up[1] + Z * F.up[2]; return (0.5 - yy / Math.max(1, zz) / F.tanY * 0.5) * dc.height; };   // высота на теле W — строкой кадра
     const z = X * F.fwd[0] + Y * F.fwd[1] + Z * F.fwd[2], x = X * F.right[0] + Y * F.right[1] + Z * F.right[2], y = X * F.up[0] + Y * F.up[1] + Z * F.up[2];
-    if (z > 2) { const sx = (x / z / F.tanX * 0.5 + 0.5) * dc.width, sy = (0.5 - y / z / F.tanY * 0.5) * dc.height; if (sx > -dc.width * 0.25 && sx < dc.width * 1.25) drawSay(g, dc.width, dc.height, EDGE_W_SAY, sx, sy, Math.min(1, u / 0.4, (SAY_SEC - u) / 0.7)); }
+    if (z > 2) { const sx = (x / z / F.tanX * 0.5 + 0.5) * dc.width, sy = (0.5 - y / z / F.tanY * 0.5) * dc.height; if (sx > -dc.width * 0.25 && sx < dc.width * 1.25) drawSay(g, dc.width, dc.height, EDGE_W_SAY, sx, sy, Math.min(1, u / 0.4, (SAY_SEC - u) / 0.7), { top: safeTop, corner: 48 * cssPx, face: at(42), chin: at(33) }); }
   }
   if (fv) drawFallWords(g, dc.width, dc.height, FALL_SAY, fv.words);
 }

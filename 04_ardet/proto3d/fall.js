@@ -17,12 +17,20 @@ export function wordsPx(w, chars, share = 0.86) { const room = w * share / Math.
 
 // реплика над головой W: sx, sy — точка кадра над колпаком (null — вне кадра: строки нет), a — сила 0…1 (растром: каждая
 // вторая точка тает — полупрозрачного на кадре нет)
-export function drawSay(g, w, h, text, sx, sy, a) {
+// top — вырез экрана сверху, corner — сторона угла с кнопкой (⋯, ♫), face и chin — лоб и подбородок W: на лицо строка не ложится — нет места над
+// колпаком, встаёт под подбородком
+export function sayAt(w, h, lines, px, lh, half, sx, sy, { top = 0, corner = 0, face = Infinity, chin = 0 } = {}) {
+  const x = Math.round(clamp(sx, half, w - half)), side = x - half < corner || x + half > w - corner, low = top + (side ? corner : 6) + px;
+  let y0 = Math.max(low, Math.min(sy - (lines - 1) * lh, h * 0.6));
+  if (y0 + (lines - 1) * lh > face && chin > 0 && chin + px + 6 + (lines - 1) * lh < h) y0 = Math.max(low, chin + px + 6);
+  return [x, Math.round(y0)];
+}
+export function drawSay(g, w, h, text, sx, sy, a, room) {
   if (a <= 0 || sx === null) return;
   const lines = String(text).split('\n'), px = wordsPx(w, Math.max(...lines.map(s => s.length))), lh = Math.round(px * 1.4);
   g.font = FONT(px); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
   const half = Math.max(...lines.map(s => g.measureText(s).width)) / 2 + 6;
-  const x = Math.round(clamp(sx, half, w - half)), y0 = Math.round(clamp(sy - (lines.length - 1) * lh, px + 6, h * 0.6));
+  const [x, y0] = sayAt(w, h, lines.length, px, lh, half, sx, sy, room);
   lines.forEach((s, i) => {
     const y = y0 + i * lh;
     g.fillStyle = NIGHT; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 1], [1, 2]]) g.fillText(s, x + dx, y + dy);

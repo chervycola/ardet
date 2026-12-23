@@ -4,7 +4,7 @@
 <style id="p3fonts">/* __FONTS__ */</style>
 <style>
 /* один кадр на всё окно; подписи — поверх, красками канона: НОЧЬ, КОСТЬ, ПЕПЕЛ, СВЕЧА; бумага осмотра — как в игре */
-:root { --night: #0D0B0A; --bone: #D9CFB8; --ash: #8A8D8F; --candle: #E28A3A; --cinnabar: #C23B2B; --paper: #E8DCC3; --sepia: #3A3026;
+:root { --sat: env(safe-area-inset-top, 0px); --night: #0D0B0A; --bone: #D9CFB8; --ash: #8A8D8F; --candle: #E28A3A; --cinnabar: #C23B2B; --paper: #E8DCC3; --sepia: #3A3026;
   --ui: 'Montserrat', 'Helvetica Neue', Arial, sans-serif; --text: 'Literata', Georgia, 'Times New Roman', serif; color-scheme: dark; }
 html, body { height: 100%; background: var(--night); color: var(--bone); overflow: hidden; }
 #p3 { position: fixed; inset: 0; overflow: hidden; background: var(--night); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -112,6 +112,9 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 }
 /* лёжа (У3): текст осмотра — 15 px, как стоя (было 13 px и ~85 знаков в строке); бумага — около 62 знаков в строке: средняя буква
    текста — ~0,46 кегля, поэтому строка 28em кегля бумаги (кегль ей задан; ch не годится: нуль у запасных шрифтов шире буквы) */
+/* у костра W на краю телефон лёжа: ходы — в ряд, бумага — к левому краю: видно и W, и как ложится огонь (проверка 23.12) */
+@media (max-height: 430px) { #p3lookOpts.choice { flex-direction: row; } #p3lookOpts.choice .p3marg { flex-basis: 100%; }
+  #p3.atfire #p3look { left: max(12px, env(safe-area-inset-left, 0px)); transform: none; width: min(calc(24em + 28px), 46%); } }
 @media (max-height: 430px) { #p3look { padding: 10px 14px 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); font: 400 15px var(--text); width: min(calc(28em + 28px), calc(100% - 32px)); } #p3lookText { line-height: 1.45; } }
 /* телефон (У3): кнопки дела — в правом нижнем углу, вне стика (левые 42 % кадра — его), ряд с переносом; подпись — над ними.
    Цели касания — не меньше 44 точек: рамка прежняя, зону касания расширяют поля */

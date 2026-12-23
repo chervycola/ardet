@@ -6,6 +6,7 @@
 // Отсюда проба берёт: вещи вокруг точки (что стоит, где, чем рисуется), землю и свет.
 // ═══════════════════════════════════════
 import { desertHeight } from './dunes.js';
+import { makeRoadbed } from './roadbed.js';
 import './shim.js';
 import { setCtx } from '../src/render/context.js';
 import * as D from '../src/world/disc.js';
@@ -104,7 +105,8 @@ export const doorStep = (() => {
 export const doorTrails = layDoorTrail(arteryLines, doorStep);
 
 export { D, R, locations, arteryLines, surfaceOf, onArtery, fireSites, skyAt, shadowAt, DAY_LEN, isBlocked, setCtx, wind, STENCIL };
-export const heightAt = (x, y) => desertHeight(x, y, R.heightAt(x, y));   // за огнём на юге — барханы в меру объёма (dunes.js)
+// земля объёма: рельеф игры, за огнём на юге — барханы в меру объёма (dunes.js), под южной и северной дорогой — укатанное полотно (roadbed.js)
+export const heightAt = makeRoadbed((x, y) => desertHeight(x, y, R.heightAt(x, y)));
 export const townFlyover = () => townFly;                    // линия эстакады городка (за «Обрушенным мостом»): { pts: [{ x, y, s, ok }] }
 export const treesIn = (x0, y0, x1, y1) => floraIn(x0, y0, x1, y1);   // деревья игры: { sp, x, gy, v, snow }
 

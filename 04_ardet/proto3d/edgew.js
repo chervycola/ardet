@@ -112,14 +112,14 @@ function tick(st, h, I) {
   st.ph += st.sg * TAU * clamp(v / strideAt(st.run), 1.05 * pace, 2.3) * h;
   st.lean += (clamp(-(dy / h) * v / 245 * 0.32, -0.22, 0.22) * (face ? 0.3 : 1) - st.lean) * (1 - Math.exp(-h / 0.12));   // в повороте кренится внутрь
   st.mv = [(st.x - x1) / h, (st.z - z1) / h, dy / h, (st.ph - p1) / h];
-  if (st.mode === 'out' && d > EW.GONE) { st.on = false; st.mode = 'off'; return 'gone'; }
+  if (st.mode === 'out' && d > EW.GONE) { st.on = false; st.met = false; st.mode = 'off'; return 'gone'; }   // постоял — отпустило, и он убежал; пойдёшь дальше — вернётся: падают при нём (слово автора 28.11)
   return say ? 'say' : null;
 }
 
 // вышел: спереди-снаружи, издали. Смотрят наружу — виден сразу; спиной к краю — догоняет со спины
 function meet(st, I) {
   const to = Math.atan2(-I.ux, I.uz), off = wrap(to - I.yaw), b = Math.abs(off) < 1.3 ? I.yaw + clamp(off, -0.16, 0.16) + (rnd(st) - 0.5) * 0.16 : to;
-  st.on = true; st.met = true; st.said = false; st.talk = -1; st.t = 0; st.acc = 0; st.mv = [0, 0, 0, 0]; st.stop = 0; st.laps = 0; st.c = b; st.g = I.yaw; st.vx = I.vx; st.vz = I.vz;
+  st.on = true; st.met = true; st.talk = -1; st.t = 0; st.acc = 0; st.mv = [0, 0, 0, 0]; st.stop = 0; st.laps = 0; st.c = b; st.g = I.yaw; st.vx = I.vx; st.vz = I.vz;
   st.x = I.ex - Math.sin(b) * EW.FROM; st.z = I.ez + Math.cos(b) * EW.FROM; st.wx = Math.sin(b) * 180; st.wz = -Math.cos(b) * 180; st.yaw = Math.atan2(st.wx, st.wz); st.run = 1; st.sg = 1; st.lean = 0;
   st.side = rnd(st) < 0.5 ? -1 : 1;
   const vOut = I.vx * I.ux + I.vz * I.uz, eta = vOut > 8 ? I.left / vOut : Infinity;
@@ -138,7 +138,7 @@ export function edgeWStep(st, { dt, level, left, eye, yaw, out = [0, 1], frozen 
   else {
     let dx = eye[0] - st.ex, dz = eye[1] - st.ez;
     if (Math.hypot(dx, dz) > 40 + 400 * dt) { st.x += dx; st.z += dz; st.ex = eye[0]; st.ez = eye[1]; dx = dz = 0; }       // мир пересобрался вокруг идущего: начало отсчёта другое, а он рядом, где был
-    if (level < EW.AGAIN && !st.on) { st.met = false; st.said = false; }
+    if (level < EW.AGAIN && !st.on) { st.met = false; st.said = false; }                                                   // новый спуск — скажет снова; в том же — вернулся молча
     if (dt > 0) {
       const x0 = st.ex, z0 = st.ez, y0 = st.ey, dy = wrap(yaw - y0), I = { ex: x0, ez: z0, vx: dx / dt, vz: dz / dt, yaw: y0, level, left, ux: out[0], uz: out[1], calm };
       if (!st.on && !st.met && level >= EW.MEET) meet(st, I);
