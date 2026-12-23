@@ -9047,28 +9047,39 @@ test('край · огонь: языки стоят на земле и на св
 });
 test('край · огонь: ряды сплошные — соседи смыкаются у земли и рядом, и вдали; зубцы не ровняются, у мест костров стена выше', () => {
   const P = W.D.rimPerim(W.D.RINGS_D + 75);
-  for (const [n, cx, cy] of RF_AT) {
-    const L = rfAt(cx, cy);
+  for (const [n, cx, cy, flat] of [...RF_AT, ...RF_AT.map(q => [...q, true])]) {
+    const L = rfAt(cx, cy, flat ? { ground: () => 0 } : {});
     for (let k = 0; k < 3; k++) {
       const s0 = W.D.rimFrac(cx, cy, W.D.RINGS_D + 75), row = L.filter(q => q.kind === k).map(q => ({ ...q, s: ((W.D.rimFrac(q.x, q.y, W.D.RINGS_D + 75) - s0 + 1.5) % 1 - 0.5) * P })).sort((a, b) => a.s - b.s);
       ok(row.length > 300, `${n}: в ряду ${k} языков ${row.length}`); let gap = -1e9;
       for (let i = 1; i < row.length; i++) gap = Math.max(gap, Math.hypot(row[i].x - row[i - 1].x, row[i].y - row[i - 1].y) - row[i].R - row[i - 1].R);
       ok(gap < 0, `${n}: в ряду ${k} щель ${gap.toFixed(2)}`);
       ok(row[0].s < -1390 && row[row.length - 1].s > 1390, `${n}: ряд ${k} от ${row[0].s.toFixed(0)} до ${row[row.length - 1].s.toFixed(0)}`);
+      if (!flat) continue;                                                // рост — каким задуман, на ровной земле
       const mid = row.filter(q => Math.abs(q.s) < 1300), H = mid.map(q => q.H), lo = Math.min(...H), hi = Math.max(...H); ok(lo >= RF.ROWS[k].H[0] * 0.99 && hi > lo * 1.5, `${n}: ряд ${k} ростом ${lo.toFixed(1)}–${hi.toFixed(1)}`);
       const jump = mid.slice(1).reduce((a, q, i) => a + Math.abs(q.H - mid[i].H), 0) / mid.length; ok(jump > 0.7, `${n}: ряд ${k} без зубцов: ${jump.toFixed(2)}`);
       const R = mid.map(q => q.R).sort((a, b) => a - b); ok(R[Math.floor(R.length * 0.95)] > R[Math.floor(R.length * 0.2)] * 1.5, `${n}: в ряду ${k} языки одного размера`);
     }
+    if (!flat) continue;
     // у костров прежней игры второй ряд доходит до тридцати, вдали от них — не выше восемнадцати
     const near = [], off = []; for (const q of L) if (q.kind === 1 && Math.hypot(q.x - cx, q.y - cy) < 1300) { const d = Math.min(...W.fireSites.map(f => Math.hypot(f.x - q.x, f.y - q.y))); (d < 30 ? near : d > 175 ? off : []).push(q.H); }
     ok(near.length && Math.max(...near) > 25 && off.length && Math.max(...off) <= 18.6, `${n}: у костра ${Math.max(...near).toFixed(1)}, вдали ${Math.max(...off).toFixed(1)}`);
   }
 });
+test('край · огонь: на буграх ряд не рвётся — соседи на одной полке, верх стены ровнее земли под ней; ровная земля роста не меняет', () => {
+  for (const [n, cx, cy] of [['юг', 12200, 22250], ['юг, восточнее', 13100, 22300], ['север', 12600, 1500]]) {
+    const L = rfAt(cx, cy).filter(q => q.kind < 3 && Math.hypot(q.x - cx, q.y - cy) < 900), step = f => { let a = 0, m = 0; for (const k of [0, 1]) { const row = L.filter(q => q.kind === k); for (let i = 1; i < row.length; i++) { a += Math.abs(f(row[i]) - f(row[i - 1])) > 6 ? 1 : 0; m++; } } return a / m; };
+    const low = step(q => q.Y), top = step(q => q.Y + q.H); ok(low < 0.12, `${n}: соседи на разных полках — ${(low * 100).toFixed(0)} %`); ok(L.every(q => q.H <= 30.01 && q.H > 5.5), `${n}: рост ${Math.min(...L.map(q => q.H)).toFixed(1)}–${Math.max(...L.map(q => q.H)).toFixed(1)}`);
+    // низ в ступенях — верх их не повторяет: на перепадах земли больше четырёх единиц верхушки прыгают меньше
+    let dy = 0, dt = 0; for (const k of [0, 1]) { const row = L.filter(q => q.kind === k); for (let i = 1; i < row.length; i++) { const a = row[i].Y - row[i - 1].Y; if (Math.abs(a) > 4) { dy += Math.abs(a); dt += (row[i].Y + row[i].H - row[i - 1].Y - row[i - 1].H) * Math.sign(a); } } } ok(dt < dy * 0.7, `${n}: верх повторяет ступени — ${(dt / dy).toFixed(2)} (на перепадах > 6: ${(top * 100).toFixed(0)} %)`);
+  }
+  const A = rfAt(12640, 22150, { ground: () => 0 }), B = rfAt(12640, 22150, { ground: () => 500 }); eq(A.map(q => q.H.toFixed(3)).join(), B.map(q => q.H.toFixed(3)).join(), 'рост зависит от высоты над морем:');
+});
 test('край · огонь: место языка — от кромки, а не от середины сцены: мир дособрался — пламя там же; вдали реже, шире и на нет', () => {
-  const key = q => [q.x, q.y].map(v => v.toFixed(1)).join(), A = rfAt(12640, 22150), B = new Set(rfAt(12240, 22290).map(key)), C = new Set(rfAt(12640, 22150, { at: [12240, 22290] }).map(key));
-  const both = A.filter(q => q.kind < 4 && Math.abs(q.x - 12440) < 900); ok(both.length > 600, ''); eq([both.filter(q => !B.has(key(q))).length, both.filter(q => !C.has(key(q))).length], [0, 0], 'сдвинулось языков:');
+  const A = rfAt(12640, 22150), B = rfAt(12240, 22290), C = rfAt(12640, 22150, { at: [12240, 22290] }), gone = L => { const m = new Set(L.map(q => Math.round(q.x) + ':' + Math.round(q.y))); return both.filter(q => ![-1, 0, 1].some(i => [-1, 0, 1].some(j => m.has(Math.round(q.x) + i + ':' + (Math.round(q.y) + j))))).length + both.filter(q => !L.some(b => Math.abs(b.x - q.x) < 0.03 && Math.abs(b.y - q.y) < 0.03 && b.seed === q.seed)).length; };
+  const both = A.filter(q => q.kind < 4 && Math.abs(q.x - 12440) < 900); ok(both.length > 600, ''); eq([gone(B), gone(C)], [0, 0], 'сдвинулось языков:');
   const far = q => Math.hypot(q.x - 12640, q.y - 22150), row = A.filter(q => q.kind === 0), at = (a, b) => row.filter(q => far(q) >= a && far(q) < b), dens = (a, b) => at(a, b).length / (b - a), wide = (a, b) => at(a, b).reduce((s, q) => s + q.R, 0) / at(a, b).length;
-  ok(dens(600, 1300) > dens(1600, 2000) * 1.7 && dens(1600, 2000) > dens(2200, 3000) * 1.4, `густота ${[dens(600, 1300), dens(1600, 2000), dens(2200, 3000)].map(v => v.toFixed(3))}`); ok(wide(2200, 3000) > wide(600, 1300) * 2.5, 'вдали не шире');
+  ok(dens(600, 1300) > dens(1600, 2300) * 1.3 && dens(1600, 2300) > dens(2600, 3000) * 1.8, `густота ${[dens(600, 1300), dens(1600, 2300), dens(2600, 3000)].map(v => v.toFixed(3))}`); ok(wide(1600, 2300) > wide(600, 1300) * 1.3 && wide(2600, 3000) > wide(600, 1300) * 2.5, 'вдали не шире');
   ok(Math.max(...at(RF.RIMF.REACH - 160, RF.RIMF.REACH + 200).map(q => q.H)) < 4.5, 'у края дальности стена обрывается'); ok(Math.max(...A.map(far)) <= RF.RIMF.REACH + 160, 'языки дальше дальности');
 });
 test('край · огонь: проход — внутри ложится всё, у W за спиной ниже, со ста десяти единиц стоит как стоял; стенки по обе стороны, угли по земле', () => {
@@ -9077,7 +9088,7 @@ test('край · огонь: проход — внутри ложится вс�
   ok(lies > 25, `в проходе языков ${lies}`);
   const back = L.filter(q => q.kind === 0 && g(q) > 60 && g(q) < 80).map(q => q.fall); ok(back.length > 4 && Math.min(...back) > 0.2 && Math.max(...back) < 0.95, `за спиной W: ${back.map(v => v.toFixed(2))}`);
   // закрыт — в проходе та же стена: ряды идут через него без просвета (щели — в проверке рядов), ростом как везде
-  for (const k of [0, 1, 2]) { const H = L.filter(q => q.kind === k && g(q) < RG.GATE_HALF).map(q => q.H); ok(H.length >= 5 && Math.min(...H) >= RF.ROWS[k].H[0] * 0.99, `ряд ${k} в проходе: ${H.map(v => v.toFixed(0))}`); }
+  for (const k of [0, 1, 2]) { const H = rfAt(12640, 22150, { ground: () => 0 }).filter(q => q.kind === k && g(q) < RG.GATE_HALF).map(q => q.H); ok(H.length >= 5 && Math.min(...H) >= RF.ROWS[k].H[0] * 0.99, `ряд ${k} в проходе: ${H.map(v => v.toFixed(0))}`); }
   for (const side of [-1, 1]) {
     const w = L.filter(q => q.kind === RF.KIND.WALL).map(q => ({ ...q, a: RG.gateAt(q.x, q.y) })).filter(q => ((q.x - q.a.x) * -q.a.ty + (q.y - q.a.y) * q.a.tx) * side > 0).sort((a, b) => a.a.s - b.a.s); ok(w.length > 25, `стенка ${side}: ${w.length}`);
     for (let i = 0; i < w.length; i++) { ok(w[i].a.d >= RG.GATE_HALF + 3.5 && (w[i].a.d < RG.GATE_HALF + 14 || w[i].a.s > RG.GATE_PTS.at(-1).s - 1) && w[i].fall === 0 && w[i].H >= 19.5, `стенка ${side}: ${w[i].a.d.toFixed(1)} от оси, ростом ${w[i].H.toFixed(0)}`); if (i) { const l = Math.min(...w.filter((_, j) => j !== i).map(q => Math.hypot(q.x - w[i].x, q.y - w[i].y) - q.R - w[i].R)); ok(l < 0, `стенка ${side}: щель ${l.toFixed(1)}`); } }
