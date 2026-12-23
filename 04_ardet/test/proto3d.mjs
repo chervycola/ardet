@@ -59,6 +59,8 @@ const EG = await import('../proto3d/edge.js');                // край: па�
 const RG = await import('../proto3d/rimgeo.js');              // мера края: огонь, проход, глубина за ним
 const ROT = await import('../proto3d/rot.js');                // за огнём: распад, лента, песок, падение
 const RF = await import('../proto3d/rimfire.js');            // огонь кольца вблизи: где стоят языки, свет, угли прохода
+const WST = await import('../proto3d/waste.js');               // пустошь юга формами: шесть вещей и мелочь
+const { WASTE_SIGNS: WSIGN } = await import('../src/content/wasteland.js');
 const DN = await import('../proto3d/dunes.js');               // барханы за огнём
 const EWM = await import('../proto3d/edgew.js');              // край: W бежит вокруг, говорит и встаёт (слово автора 28.11)
 const GJF = await import('../src/world/jesterFire.js');       // костёр W у огня прежней игры
@@ -9430,6 +9432,82 @@ test('край · печать: полосы ленты — раскладка, 
   RP.tapeStep(tp, { k: 0.29, tick: 1501, w: 960, h: 540 }); eq(tp.hist.length, 0, 'ниже 0,3 помнит:');
   const tc = RP.makeTape(), held = new Map(), seen = new Set(); for (let t = 0; t <= 3000; t++) { const s = RP.tapeStep(tc, { k: 0.9, tick: t, w: 960, h: 540, calm: true }); for (const p of s.panels) { if (!held.has(p.s)) held.set(p.s, [p.layer, p.off]); eq([p.layer, p.off], held.get(p.s), 'полоса сдвинулась:'); if (t > 60) ok(s.rec !== p.layer, 'застывшую полосу переписали'); } if (s.rec >= 0) seen.add(s.rec); }
   ok(held.size === 4 && Math.max(...seen) < RP.TAPE_LAYERS, 'слоёв не хватило: ' + Math.max(...seen));
+});
+
+// ── край · пустошь: шесть вещей юга формами ──
+// форма, собранная на своей земле, как её ставит main.js: место, сдвиг таблицы, земля мира; prim — вершины по кирпичам
+class WMesh extends Mesh {
+  constructor() { super(); this.prim = []; }
+  mark(fn) { const a = this.p.length; fn(); if (!this.deep) this.prim.push([a, this.p.length]); }
+  poly(...q) { this.mark(() => super.poly(...q)); return this; }
+  smoothQuad(...q) { this.mark(() => super.smoothQuad(...q)); }
+  tube(...q) { this.mark(() => super.tube(...q)); return this; }
+}
+const wasteAt = row => { const l = W.locations.find(q => q.id === row[0]), gx = l.x + l.w / 2 + row[3][0], gy = l.y + l.h + row[3][1], h0 = W.heightAt(gx, gy), g = (x, z) => W.heightAt(gx + x, gy + z) - h0; g.tone = 0.62; return { l, gx, gy, h0, g }; };
+const wasteForm = (() => { const got = new Map(); return id => { if (!got.has(id)) { const row = WST.WASTE_BUILDS.find(b => b[0] === id), at = wasteAt(row), m = new WMesh(); row[1](m, at.g, { live: false }); got.set(id, { row, m, ...at }); } return got.get(id); }; })();
+const WIDS = ['ws_0', 'ws_1', 'ws_2', 'ws_3', 'ws_4', 'ws_5'];
+// упоры вещи в точках мира; держат ли точку
+const wasteHold = (x, y, pad = 0) => WST.WASTE_BUILDS.some(row => { const { gx, gy } = wasteForm(row[0]); return row[4].some(r => (r.length === 4 ? x > gx + r[0] - pad && x < gx + r[1] + pad && y > gy + r[2] - pad && y < gy + r[3] + pad : Math.hypot(x - gx - r[0], y - gy - r[1]) < r[2] + pad)); });
+test('край · пустошь: шесть вещей собираются, каждая — в свою величину и в своих пределах; граней и времени — в меру', () => {
+  eq(WST.WASTE_BUILDS.map(b => b[0]), WIDS, 'строки таблицы:'); let all = 0;
+  // рост над своей землёй (от и до) и длина по большей стороне
+  const SIZE = { ws_0: [34, 42, 28, 40], ws_1: [18, 34, 62, 96], ws_2: [240, 345, 200, 300], ws_3: [55, 80, 120, 175], ws_4: [80, 125, 170, 220], ws_5: [26, 42, 0, 700] };
+  for (const id of WIDS) {
+    const { row, m, g } = wasteForm(id), [lo, hi, l0, l1] = SIZE[id], B = [1e9, -1e9, 1e9, -1e9], c = row[5]; let top = -1e9, out = 0; all += m.count;
+    for (let i = 0; i < m.p.length; i += 3) { const [x, y, z] = [m.p[i], m.p[i + 1], m.p[i + 2]]; ok(Number.isFinite(x + y + z), id + ': нечисло'); top = Math.max(top, y - g(x, z)); if (x < c[0] || x > c[1] || z < c[2] || z > c[3]) out++; B[0] = Math.min(B[0], x); B[1] = Math.max(B[1], x); B[2] = Math.min(B[2], z); B[3] = Math.max(B[3], z); }
+    ok(top >= lo && top <= hi, `${id}: рост ${top.toFixed(0)}, а надо ${lo}…${hi}`); const L = Math.max(B[1] - B[0], B[3] - B[2]); ok(L >= l0 && L <= l1, `${id}: длина ${L.toFixed(0)}, а надо ${l0}…${l1}`);
+    if (id !== 'ws_5') ok(out === 0, `${id}: ${out} вершин за поляной`);                                                          // у отпечатка за поляну уходят следы шин
+  }
+  const sc = new Mesh(); WST.wasteScatter(sc, { cx: 12673, cy: 22516, ground: W.heightAt }); all += sc.count; ok(all <= 30000, `граней всего ${all}`);
+  let best = 1e9; for (let k = 0; k < 4; k++) { const t0 = performance.now(); for (const id of WIDS) { const { row, g } = wasteForm(id); row[1](new Mesh(), g, {}); } WST.wasteScatter(new Mesh(), { cx: 12673, cy: 22516, ground: W.heightAt }); best = Math.min(best, performance.now() - t0); } ok(best < 300, `собирается ${best.toFixed(0)} мс`);
+});
+test('край · пустошь: ничего не висит — каждый кусок стоит на земле или держится за то, что стоит; упор — там, где форма', () => {
+  for (const id of WIDS) {
+    const { row, m, g } = wasteForm(id), E = 0.7, n = m.prim.length, box = m.prim.map(([a, b]) => { const q = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; let low = 1e9; for (let i = a; i < b; i += 3) { for (let k = 0; k < 3; k++) { q[k] = Math.min(q[k], m.p[i + k]); q[k + 3] = Math.max(q[k + 3], m.p[i + k]); } low = Math.min(low, m.p[i + 1] - g(m.p[i], m.p[i + 2])); } return { q, low }; });
+    const up = Array.from({ length: n }, (_, i) => i), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, ord = box.map((_, i) => i).sort((a, b) => box[a].q[0] - box[b].q[0]);
+    for (let a = 0; a < n; a++) { const i = ord[a], A = box[i].q; for (let b = a + 1; b < n; b++) { const j = ord[b], Q = box[j].q; if (Q[0] > A[3] + E) break; if (Q[1] <= A[4] + E && A[1] <= Q[4] + E && Q[2] <= A[5] + E && A[2] <= Q[5] + E) up[root(i)] = root(j); } }
+    const low = new Map(); for (let i = 0; i < n; i++) { const r = root(i); low.set(r, Math.min(low.get(r) ?? 1e9, box[i].low)); } const hang = [...low].filter(([, v]) => v > 0.5); ok(hang.length === 0, `${id}: висит кусков ${hang.length}: ${hang.slice(0, 3).map(([r, v]) => `на ${v.toFixed(1)} у ${box[r].q.map(z => z.toFixed(0))}`)}`);
+    // под каждым упором форма есть и уходит в землю
+    for (const r of row[4]) { const [x, z, R] = r.length === 4 ? [(r[0] + r[1]) / 2, (r[2] + r[3]) / 2, Math.hypot(r[1] - r[0], r[3] - r[2]) / 2] : r; let lo = 1e9; for (let i = 0; i < m.p.length; i += 3) if (Math.hypot(m.p[i] - x, m.p[i + 2] - z) < R + 5) lo = Math.min(lo, m.p[i + 1] - g(m.p[i], m.p[i + 2])); ok(lo < 0, `${id}: у упора ${x.toFixed(0)},${z.toFixed(0)} форма не в земле: ${lo.toFixed(1)}`); }
+  }
+});
+test('край · пустошь: дорога свободна — сквозь ворота купола насквозь, под цистерной — тоже; в прутья, в скалу и в машину — нет; к каждой вещи можно подойти', () => {
+  const path = (x0, y0, x1, y1, pad = 1) => { const L = Math.hypot(x1 - x0, y1 - y0); for (let s = 0; s <= L; s += 1) { const x = x0 + (x1 - x0) * s / L, y = y0 + (y1 - y0) * s / L; if (wasteHold(x, y, pad)) return [x, y]; } return null; };
+  for (const dx of [-8, 0, 8]) eq(path(12679 + dx, 22510, 12679 + dx, 23580), null, `дорога, ${dx} от оси: упор в`);
+  const D = wasteForm('ws_4'); let thru = 0; for (let k = 0; k < 120; k++) { const a = k / 120 * Math.PI * 2, r = WST.DOME.R; if (Math.abs(Math.sin(a) * r) < WST.DOME.GATE + 2) continue; if (path(D.gx + Math.sin(a) * (r + 24), D.gy + Math.cos(a) * (r + 24), D.gx + Math.sin(a) * (r - 24), D.gy + Math.cos(a) * (r - 24), 0) === null) thru++; } eq(thru, 0, 'сквозь прутья купола проходов:');
+  const K = wasteForm('ws_3'), a = K.row[6].back, u = q => [K.gx - Math.cos(a) * q, K.gy + Math.sin(a) * q], n = [Math.sin(a), Math.cos(a)];                      // вдоль бака и поперёк
+  for (const q of [-2, 10, 22]) { const [x, y] = u(q); eq(path(x - n[0] * 60, y - n[1] * 60, x + n[0] * 60, y + n[1] * 60, 0), null, `под цистерной, ${q}: упор в`);
+    let roof = 1e9; for (let i = 0; i < K.m.p.length; i += 3) { const X = K.m.p[i] + K.gx - x, Y = K.m.p[i + 2] + K.gy - y; if (Math.abs(X * n[1] - Y * n[0]) < 7) { const h = K.m.p[i + 1] - K.g(K.m.p[i], K.m.p[i + 2]); if (h > 1) roof = Math.min(roof, h); } } ok(roof > 21, `над головой под цистерной ${roof.toFixed(1)}`); }
+  for (const [id, x, y] of [['ws_0', 0, 0], ['ws_1', 0, 0], ['ws_2', -29, 54], ['ws_3', -34, 12], ['ws_5', 0, 0]]) { const F = wasteForm(id); ok(wasteHold(F.gx + x, F.gy + y), id + ': сквозь неё проходят'); }
+  // осмотр: с лица (с севера) есть где встать на расстоянии взгляда (ux.js: 150 + 30)
+  for (const id of WIDS) { const F = wasteForm(id); let near = 1e9; for (let d = 20; d < 170; d += 4) for (const t of [-0.4, 0, 0.4]) { const x = F.gx + Math.sin(t) * d, y = F.gy - Math.cos(t) * d; if (!wasteHold(x, y, 5)) near = Math.min(near, d); } ok(near < 130, `${id}: ближе ${near} не подойти`); }
+});
+test('край · пустошь: надписи — ровно слова осмотра; осмотр, оборот и места прежние; лицом — к городку', () => {
+  const S6 = WSIGN.filter(q => q.side === 'south'); eq(S6.length, 6, '');
+  eq(WST.WASTE_SAY, { ws_0: ['0'], ws_3: ['КТО УБИЛ МИР?'], ws_4: ['ДВОЕ ВХОДЯТ.', 'ОДИН ВЫХОДИТ'] }, 'на вещах:');
+  ok(S6[0].facade.endsWith(`расстояния: ${WST.WASTE_SAY.ws_0[0]}.`) && S6[3].facade.includes(`«${WST.WASTE_SAY.ws_3[0]}»`) && S6[4].facade.includes(`«${WST.WASTE_SAY.ws_4.join(' ')}»`), 'слова на вещах не те, что в осмотре');
+  for (const q of Object.values(WST.WASTE_SAY).flat()) for (const ch of q) ok(ch === ' ' || WST.GLYPH[ch], `нет буквы «${ch}»`);
+  WIDS.forEach((id, i) => { const l = W.locations.find(q => q.id === id), row = WST.WASTE_BUILDS[i], b = S6[i].backyard, at = WST.WASTE_AT[i];
+    eq([l.name, l.look], [S6[i].name, S6[i].facade], id + ':'); eq(b ? GUA.useTexts[l.useAction].text : l.useAction, b || undefined, id + ', оборот:');
+    ok(Math.abs(row[6].back) < 0.8, `${id}: изнанка не с юга (${row[6].back})`); ok(Math.hypot(...row[3]) < 75, `${id}: сдвиг ${row[3]}`);
+    ok(Math.hypot(at.x - (l.x + l.w / 2 + row[3][0]), at.y - (l.y + l.h + row[3][1])) < 1e-6, `${id}: место для мелочи не то`); });
+  // буквы вопроса и правила лежат на лицевой стороне: костью на баке, ночью на щите
+  for (const [id, code] of [['ws_3', C.BONE], ['ws_4', C.NIGHT]]) { const { m, row } = wasteForm(id), a = row[6].back, face = [-Math.sin(a), -Math.cos(a)]; let n = 0, back = 0; for (let i = 0; i < m.p.length / 3; i++) if (Math.abs(m.a[i * 4 + 1] - code) < 1e-6 && m.a[i * 4 + 3] === 0) { const f = m.p[i * 3] * face[0] + m.p[i * 3 + 2] * face[1]; if (f > 8) n++; else if (id === 'ws_3') back++; } ok(n > 400 && back === 0, `${id}: букв лицом ${n}, с изнанки ${back}`); }
+});
+test('край · пустошь: за огнём тепла нет — ни одной тёплой грани; киноварь — три пломбы на баках', () => {
+  const sc = new Mesh(); WST.wasteScatter(sc, { cx: 12673, cy: 22516, ground: W.heightAt }); const live = new Mesh(); WST.liveDome(live, 600, { wind: 0.3 }, wasteForm('ws_4').g, {});
+  for (const [id, m] of [...WIDS.map(id => [id, wasteForm(id).m]), ['мелочь', sc], ['живое купола', live]]) {
+    const red = []; for (let i = 0; i < m.p.length / 3; i++) { const c = m.a[i * 4 + 1]; ok(!(c > 0.5 && c < 0.7) && c < 0.9, `${id}: тёплая грань, краска ${c}`); if (c >= 0.7) red.push([m.p[i * 3], m.p[i * 3 + 2]]); }
+    if (id !== 'ws_1') { eq(red.length, 0, id + ', киноварь:'); continue; }
+    const spots = []; for (const q of red) if (!spots.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < 3)) spots.push(q); eq(spots.length, 3, 'пломб:'); }
+});
+test('край · пустошь: мелочь — только в песке за огнём, кучками, на своих местах, без упоров', () => {
+  const run = (cx, cy) => { const m = new Mesh(), s = WST.wasteScatter(m, { cx, cy, ground: W.heightAt }); return { m, s }; }, A = run(12673, 22516), B = run(12673, 22516), D = run(12600, 23000);
+  ok(A.s.length >= 8 && A.s.length <= 24, `мест ${A.s.length}`); eq(A.m.p, B.m.p, 'не повторяется:'); eq(new Set(A.s.map(q => q.kind)).size >= 4, true, 'родов: ' + [...new Set(A.s.map(q => q.kind))]);
+  for (const q of A.s) { ok(RG.depthOut(q.x, q.y) > 0 && RG.sideOut(q.x, q.y) === 'south' && Math.hypot(q.x - 12673, q.y - 22516) < 900, `мимо пустыни: ${q.x.toFixed(0)},${q.y.toFixed(0)}`); ok(!wasteHold(q.x, q.y, 6), 'под вещью'); }
+  for (const q of D.s) { const same = A.s.find(p => Math.hypot(p.x - q.x, p.y - q.y) < 1); if (same) eq(same.kind, q.kind, 'на том же месте другое:'); } ok(D.s.filter(q => A.s.some(p => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6)).length >= 6, 'места идут за сценой, а не за миром');
+  let far = 0, up = 0; for (let i = 0; i < A.m.p.length; i += 3) { const x = A.m.p[i] + 12673, y = A.m.p[i + 2] + 22516, h = A.m.p[i + 1] - W.heightAt(x, y); if (RG.depthOut(x, y) < 0 || Math.hypot(x - 12673, y - 22516) > 900) far++; if (h > 14) up++; } eq([far, up], [0, 0], 'вершин мимо пустыни и выше 14:');
+  for (const [x, y] of [[12600, 14000], [12600, 21000], [1500, 11800], [24500, 11800], [12600, 900]]) eq(run(x, y).m.count, 0, `мелочь у ${x},${y}:`);
 });
 
 console.log(`${pass}/${pass + fail} passed`);
