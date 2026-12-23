@@ -37,6 +37,10 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 #p3keys.gone { opacity: 0; }
 #p3look { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(560px, calc(100% - 32px)); max-height: 78%; overflow: auto; box-sizing: border-box;
   background: var(--paper); color: var(--sepia); padding: 16px 18px 18px; box-shadow: 0 0 0 1px var(--sepia), 6px 6px 0 rgba(13, 11, 10, 0.55); cursor: pointer; user-select: text; -webkit-user-select: text; }
+/* глухая бумага, которой есть что прокручивать: Chromium считал закрытым и место над ней — кадр там оставался непрорисованным,
+   чистым чёрным прямоугольником во всю ширину листа (проверка 23.12: телефон лёжа — длинный абзац осмотра и опись эфира).
+   С непрозрачностью 0,999 он рисует под листом всё; цвет бумаги от неё не меняется */
+#p3look, html #ardetRadioPanel { opacity: 0.999; }
 /* бумага влезла (main.js: прокручивать нечего) — касание не отдаётся прокрутке браузера: палец с бумаги ведёт стик */
 #p3look.fits { touch-action: none; }
 /* свои знаки на своей коже (критика 22.12, И4): выделение текста — красками канона, сепия и бумага наоборот (было системное
@@ -151,9 +155,10 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 #p3.cart #p3bVol, #p3.cart #p3bScene, #p3.cart #p3bWho, #p3.cart #p3bGale, #p3.cart #p3bTour { display: none; }
 #p3.cart #p3c { cursor: default; }   /* над картой перекрестие читается прицелом */
 /* поверх карты — без гладкой полупрозрачной смеси (правка по проверке глазами): ярлыка музыки нет (киноварь и полупрозрачная бумага
-   с тенью ложились на лист), кнопка стука непрозрачная — ночь в рамке кости; нажата — кость */
+   с тенью ложились на лист), кнопка стука непрозрачная — ночь в рамке кости; нажата — кость. Рамка — в две линии: ночью по кнопке
+   и костью снаружи; одной костью фишка Q (И3) сливалась с костяным листом карты */
 body:has(#p3.cart) #ardetRadioWrap, body:has(#p3.cart) #ardetRadioPanel { display: none; }
-#p3.cart #p3bKnock { background: var(--night); border-color: var(--bone); }
+#p3.cart #p3bKnock { background: var(--night); border-color: var(--night); box-shadow: 0 0 0 1px var(--bone); }
 #p3.cart #p3bKnock:active { background: var(--bone); color: var(--night); }
 /* лист игры (build.js --ardet3d; proto3d/shell.js): кнопки пробы убраны, пока не позвали (⋯ или 0); справа — ярлык музыки */
 #p3.game #p3bar, #p3.game #p3cap { display: none; }

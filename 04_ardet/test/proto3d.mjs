@@ -6303,9 +6303,10 @@ test('вагонетка v2 · правки 2: телефон — метки п�
 test('вагонетка v2 · правки 2: кнопки оболочки поверх карты — ярлыка музыки нет, кнопка стука непрозрачная (ночь в рамке кости), без полупрозрачной смеси', () => {
   const pg = read('../proto3d/page.html');
   ok(pg.includes('body:has(#p3.cart) #ardetRadioWrap, body:has(#p3.cart) #ardetRadioPanel { display: none; }'), 'ярлык музыки поверх карты');
-  ok(pg.includes('#p3.cart #p3bKnock { background: var(--night); border-color: var(--bone); }') && pg.includes('#p3.cart #p3bKnock:active { background: var(--bone); color: var(--night); }'), 'кнопка стука поверх карты — полупрозрачная');
+  // рамка — ночью по кнопке и костью снаружи: одной костью фишка клавиши Q (И3) сливалась с костяным листом (проверка 23.12)
+  ok(pg.includes('#p3.cart #p3bKnock { background: var(--night); border-color: var(--night); box-shadow: 0 0 0 1px var(--bone); }') && pg.includes('#p3.cart #p3bKnock:active { background: var(--bone); color: var(--night); }'), 'кнопка стука поверх карты — полупрозрачная или фишка Q без рамки');
   const css = pg.slice(pg.indexOf('#p3.cart #p3bKnock {'), pg.indexOf('}', pg.indexOf('#p3.cart #p3bKnock {')));
-  ok(!/rgba|opacity|blur|shadow/.test(css), 'у кнопки стука на карте полупрозрачная смесь: ' + css);
+  ok(!/rgba|opacity|blur|shadow/.test(css.replace('box-shadow: 0 0 0 1px var(--bone);', '')), 'у кнопки стука на карте полупрозрачная смесь: ' + css);
 });
 
 test('вагонетка v2: цена — кадр карты ≤ 2 мс (медиана), смена вида ≤ 50 мс (у каждого вида — лучший из трёх замеров: под чужой нагрузкой единичный замер растягивается; и холодная сборка — одиночная, в новые буферы, медиана ≤ 50 мс); с пасхалками в кадре — в атласе и на листе, стол и телефон', () => {
@@ -6522,6 +6523,17 @@ test('У10 · бумага: шёпот изнанки ждёт закрытой 
   ok(/putPage\(lookLines\[lookLine\]\); \$\('p3look'\)\.scrollTop = 0;/.test(al) && /putPage\(line\); \$\('p3look'\)\.scrollTop = 0;/.test(mn), 'новый абзац или реплика открываются не с начала');
   const wh = mn.slice(mn.indexOf('  const onWheel = e => {'), mn.indexOf("  $('p3look').addEventListener('wheel', onWheel"));
   ok(/if \(!S\.lookOpen\) return;\n\s*const el = \$\('p3look'\), dy = wheelPx\(e\), top = el\.scrollTop;\n\s*if \(e\.currentTarget === canvas\) el\.scrollTop \+= dy;/.test(wh) && /canvas\.addEventListener\('wheel', onWheel, \{ passive: true \}\);/.test(wh), 'колесо над кадром бумагу не крутит');
+});
+
+test('бумага, которой есть что прокручивать, не оставляет над собой непрорисованного прямоугольника: у осмотра и у описи эфира непрозрачность 0,999 (проверка 23.12)', () => {
+  // Chromium: глухой прокручиваемый лист поверх холста — место над листом считалось закрытым, кадр там не рисовался (0,0,0 вместо ночи
+  // 13,11,10). Снимок — step23/black: телефон лёжа, опись эфира и длинный абзац
+  const css = read('../proto3d/page.html').replace(/\/\*[\s\S]*?\*\//g, '');
+  ok(css.includes('\n#p3look, html #ardetRadioPanel { opacity: 0.999; }\n'), 'у глухой прокручиваемой бумаги непрозрачность 1');
+  // других непрозрачностей у этих листов нет: 1 вернула бы прямоугольник
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => m[1].split(',').some(q => /(#p3look|#ardetRadioPanel)$/.test(q.trim())) && /(^|[;\s])opacity\s*:/.test(m[2]));
+  eq(rules.length, 1, 'правил с непрозрачностью у листов:');
+  ok(!/\$\('p3look'\)\.style\.opacity|\$\('ardetRadioPanel'\)\.style\.opacity/.test(read('../proto3d/main.js')), 'непрозрачность листа меняет код');
 });
 
 test('У11 · «меньше движения»: качания и крена головы нет, сбой сборки слабее и перебрасывается не чаще 4 раз в секунду', () => {
