@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Повторы матча</title>
+<style>
+:root{color-scheme:light dark;--floor:light-dark(#e3b36c,#2b1f12);--line:light-dark(#1b2136,#f0d9b0);--paper:light-dark(#fff,#15110c);--ink:light-dark(#1b2136,#f3ead9);--soft:light-dark(#5b6072,#b3a68f);--ball:light-dark(#d8430c,#ff7a3d);--rule:light-dark(#d9d5cc,#3a3024)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Avenir Next","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+header{padding-block:clamp(20px,3vw,36px) 16px}
+h1{font-size:clamp(28px,4.4vw,46px);line-height:1.05;margin:0;letter-spacing:-.02em}
+header p{margin:8px 0 0;color:var(--soft)}
+video{display:block;width:100%;aspect-ratio:16/9;background:#000;border-radius:6px}
+#none{display:grid;place-items:center;aspect-ratio:16/9;background:var(--rule);border-radius:6px;color:var(--soft);text-align:center;padding:16px}
+#none[hidden]{display:none}
+#now{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:baseline;padding-block:12px 20px}
+#now b{font-size:20px}#now span{color:var(--soft)}
+#band{background:var(--floor);color:var(--line);padding-block:20px 14px}
+.row{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:end;margin-bottom:6px}
+.row>span{font-weight:600;font-size:14px;padding-bottom:4px;overflow-wrap:anywhere}
+.lane{position:relative;height:64px;border-bottom:2px solid var(--line);cursor:pointer}
+.lane::after{content:"";position:absolute;inset:100% 0 auto;height:22px}
+.lane svg{position:absolute;inset:0;width:100%;height:100%;fill:var(--line);opacity:.55}
+.lane button{position:absolute;bottom:-22px;width:44px;height:44px;margin-left:-22px;border:0;background:none;padding:0;pointer-events:none}
+.lane button::after{content:"";position:absolute;inset:14px;border-radius:50%;background:var(--ball);border:2px solid var(--line)}
+.lane button[aria-current=true]::after{inset:8px}
+.lane i{position:absolute;bottom:-5px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--line)}
+#ticks{display:flex;justify-content:space-between;font-size:13px;margin:22px 0 0 122px;font-variant-numeric:tabular-nums}
+ol{list-style:none;margin:0;padding:12px 0 48px}
+li{border-bottom:1px solid var(--rule)}
+li>*{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;width:100%;padding:12px 0;text-align:left;align-items:baseline;font:inherit;color:inherit;border:0;background:none}
+li button{cursor:pointer}li button b{color:var(--ball)}li button:hover{background:color-mix(in srgb,var(--floor) 22%,transparent)}
+li div{color:var(--soft)}time,.score{font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr);gap:0;margin-bottom:22px}#ticks{margin-left:0}}
+</style>
+<header class="in"><h1 id="h"></h1><p id="sub"></p></header>
+<main>
+<div class="in"><video id="v" controls playsinline></video><div id="none" hidden></div><div id="now" aria-live="polite"></div></div>
+<section id="band" aria-label="Лента времени"><div class="in" id="lanes"></div></section>
+<ol class="in" id="list"></ol>
+</main>
+<script>
+{
+const D=/*DATA*/null;
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+const plural=(n,a,b,c)=>n+' '+(n%10==1&&n%100!=11?a:n%10>1&&n%10<5&&(n%100<10||n%100>20)?b:c);
+const NAME={goal:'Гол',shot:'Бросок мимо',crowd:'Шум зала',mark:'Отметка оператора'};
+const what=m=>NAME[m.kind]+(m.hoop?', кольцо '+m.hoop:'');
+const why=m=>[m.swing?'сетка качалась '+m.swing.toFixed(1).replace('.',',')+' с':'',m.rise?'зал громче фона на '+Math.round(m.rise)+' дБ':''].filter(Boolean).join(', ');
+const picked=D.moments.filter(m=>m.replay),goals=picked.filter(m=>m.kind=='goal').length;
+$('h').textContent=plural(picked.length,'повтор','повтора','повторов')+' за '+plural(Math.round(D.length/60),'минуту','минуты','минут')+' записи';
+$('sub').textContent=D.title+'. Голов: '+goals+', остальных моментов без повтора: '+(D.moments.length-picked.length)+'. Стрелки влево и вправо листают повторы.';
+let cur=-1;const dots=[],rows=[];
+const show=(i,play)=>{
+  if(!picked[i])return;cur=i;const m=picked[i];
+  dots.forEach((d,k)=>d.setAttribute('aria-current',k==i));
+  if(m.file){$('v').src=m.file;if(play)$('v').play().catch(()=>{})}
+  $('now').replaceChildren(el('b',clock(m.t)+'  '+what(m)),el('span',why(m)),el('span','балл '+m.score.toFixed(2).replace('.',',')));
+};
+if(!D.video||!picked.length){$('v').hidden=true;$('v').style.display='none';$('none').hidden=false;$('none').textContent=picked.length?'Видео не нарезано: запуск был с ключом --no-cut':'Ни один момент не набрал балла для повтора. Попробуйте снизить --threshold'}
+for(const r of D.rows){
+  const row=el('div',null,'row'),lane=el('div',null,'lane');row.append(el('span',r.name),lane);
+  const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
+  s.setAttribute('viewBox',`0 0 ${D.length} 100`);s.setAttribute('preserveAspectRatio','none');
+  p.setAttribute('d',r.v.map((v,i)=>v>0?`M${i} 100V${100-Math.min(100,100*v/r.max)}h1V100z`:'').join(''));s.append(p);lane.append(s);
+  D.moments.forEach(m=>{
+    if(m.hoop!==r.hoop)return;const x=100*m.t/D.length+'%',i=picked.indexOf(m);
+    if(i<0){const d=el('i');d.style.left=x;d.title=clock(m.t)+' '+what(m);lane.append(d)}
+    else{const b=el('button');b.style.left=x;b.setAttribute('aria-label',clock(m.t)+' '+what(m));b.onclick=()=>show(i,true);dots[i]=b;lane.append(b)}
+  });
+  // точки бывают ближе пальца друг к другу: нажатие на ленту берёт ближайшую
+  lane.addEventListener('click',e=>{
+    if(e.target.tagName=='BUTTON')return;
+    const near=[...lane.querySelectorAll('button')].map(b=>{const q=b.getBoundingClientRect();return[Math.abs(e.clientX-q.x-q.width/2),b]}).sort((a,b)=>a[0]-b[0])[0];
+    if(near&&near[0]<=30)near[1].click();
+  });
+  $('lanes').append(row);
+}
+const ticks=el('div');ticks.id='ticks';for(let i=0;i<=3;i++)ticks.append(el('span',clock(D.length*i/3)));$('lanes').append(ticks);
+D.moments.forEach(m=>{
+  const i=picked.indexOf(m),li=el('li'),b=el(i<0?'div':'button'),mid=el('span');
+  mid.append(el('b',what(m)),document.createTextNode(why(m)?'. '+why(m)[0].toUpperCase()+why(m).slice(1):''));
+  b.append(el('time',clock(m.t)),mid,el('span',m.score.toFixed(2).replace('.',','),'score'));
+  if(i>=0)b.onclick=()=>{show(i,true);scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+  li.append(b);$('list').append(li);
+});
+addEventListener('keydown',e=>{if(e.target.tagName=='VIDEO')return;if(e.key=='ArrowRight')show(Math.min(cur+1,picked.length-1),true);if(e.key=='ArrowLeft')show(Math.max(cur-1,0),true)});
+show(0,false);
+}
+</script>
+</html>
