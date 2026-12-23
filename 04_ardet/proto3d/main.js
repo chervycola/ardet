@@ -1867,11 +1867,13 @@ function seamShow(q) {
   return { u, wake: [0, 1, 1, 1], glitch: 0, medLine: 1 };
 }
 // ── край и пустыня за ним (edge.js, rot.js; weave/EDGE_FALL_2026-12-23.md) ──
+let edgeFont = false;
 const wantK = new Float32Array(3);                        // куда хочет идти — после жара, прохода и песка: [x, y, доля разгона]
 function edgeTick(dt, wx, wy, going) {
   const ev = edgeStep(edgeSt, { x: S.x, y: S.y, t: tickNow(), dt, wantX: wx, wantY: wy, now: S.t, force: EDGE_Q });
   if (ev && ev.lie) USND.gateFall();
   if (ev && ev.say) whisper(ev.say, true);
+  if (edgeSt.near > 0 && !edgeFont) { edgeFont = true; try { document.fonts.load('16px "Press Start 2P"', 'вы'); } catch (e) { /* шрифт точками не встал — строка обычным */ } }   // шрифт слов поверх кадра: в листе им больше никто не пишет
   const d = edgeSt.depth, on = d >= 0;
   rotStep(rot, { depth: d, still: !going, dt });
   // гул огня — по близости кромки; лёг проход рядом — тише. Зов края — по распаду; постоял — стихает

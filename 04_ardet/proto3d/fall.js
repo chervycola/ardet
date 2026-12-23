@@ -9,14 +9,14 @@ const NIGHT = '#0D0B0A', BONE = '#D9CFB8', CINNABAR = '#C23B2B';
 const FONT = px => px + 'px "Press Start 2P","VT323",monospace';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-// кегль — по кадру: у стола (960×540) 10 точек, на телефоне стоя — сколько влезет в ширину строки
-export function wordsPx(w, h, chars, share = 0.86) { return clamp(Math.floor(w * share / Math.max(1, chars)), 6, h > w ? 12 : 10); }
+// кегль: знак этого шрифта — клетка 8×8, ровно он стоит только в целых мерах клетки — 16, не влезло — 8, совсем узко — сколько есть
+export function wordsPx(w, chars, share = 0.86) { const room = w * share / Math.max(1, chars); return room >= 16 ? 16 : room >= 8 ? 8 : Math.max(5, Math.floor(room)); }
 
 // реплика над головой W: sx, sy — точка кадра над колпаком (null — вне кадра: строки нет), a — сила 0…1 (растром: каждая
 // вторая точка тает — полупрозрачного на кадре нет)
 export function drawSay(g, w, h, text, sx, sy, a) {
   if (a <= 0 || sx === null) return;
-  const lines = String(text).split('\n'), px = wordsPx(w, h, Math.max(...lines.map(s => s.length)), 0.8), lh = px + 5;
+  const lines = String(text).split('\n'), px = wordsPx(w, Math.max(...lines.map(s => s.length))), lh = Math.round(px * 1.4);
   g.font = FONT(px); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
   const half = Math.max(...lines.map(s => g.measureText(s).width)) / 2 + 6;
   const x = Math.round(clamp(sx, half, w - half)), y0 = Math.round(clamp(sy - (lines.length - 1) * lh, px + 6, h * 0.6));
@@ -30,9 +30,8 @@ export function drawSay(g, w, h, text, sx, sy, a) {
 // подпись падения: посреди кадра, киноварью на ночи; на узком кадре — в две строки
 export function drawFallWords(g, w, h, text, a, seed = 11) {
   if (a <= 0) return;
-  const words = String(text).split(' '), one = wordsPx(w, h, text.length, 0.8);
-  const lines = one >= 9 ? [text] : [words.slice(0, 2).join(' '), words.slice(2).join(' ')];
-  const px = wordsPx(w, h, Math.max(...lines.map(s => s.length)), 0.8), lh = px + 8, y0 = Math.round(h / 2 - (lines.length - 1) * lh / 2 + px / 2);
+  const words = String(text).split(' '), lines = wordsPx(w, text.length) >= 16 ? [text] : [words.slice(0, 2).join(' '), words.slice(2).join(' ')];   // на узком кадре — в две строки, зато крупно
+  const px = wordsPx(w, Math.max(...lines.map(s => s.length))), lh = Math.round(px * 1.6), y0 = Math.round(h / 2 - (lines.length - 1) * lh / 2 + px / 2);
   g.font = FONT(px); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = CINNABAR;
   lines.forEach((s, i) => digitalText(g, s, Math.round(w / 2), y0 + i * lh, seed + i, px));
   if (a < 1) sift(g, w, h, a);

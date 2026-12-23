@@ -9018,7 +9018,8 @@ test('край · барханы: только за огнём и только �
   let steep = 0, n = 0, lo = 1e9, hi = -1e9, crest = 0, was = 0, up = false;
   for (let y = 22700; y < 23640; y += 3) for (let x = 11600; x < 13700; x += 35) { const h = W.heightAt(x, y), s = Math.max(Math.abs(W.heightAt(x, y + 3) - h), Math.abs(W.heightAt(x + 3, y) - h)) / 3; n++; if (s > 1.25) steep++; lo = Math.min(lo, h); hi = Math.max(hi, h); }
   ok(steep < n * 0.004, `круче 1,25 — ${steep} из ${n}`); ok(hi - lo > 40 && hi < 110 && lo > 0, `от ${lo.toFixed(0)} до ${hi.toFixed(0)}`);
-  for (let y = 22600; y < 23600; y += 4) { const h = W.heightAt(12600, y); if (h < was && up) { crest++; up = false; } else if (h > was + 0.5) up = true; was = h; } ok(crest >= 4 && crest <= 16, `гребней по дороге наружу: ${crest}`);
+  for (let y = 22600; y < 23600; y += 4) { const h = W.heightAt(12600, y); if (h < was && up) { crest++; up = false; } else if (h > was + 0.5) up = true; was = h; } ok(crest >= 3 && crest <= 8, `гребней по дороге наружу: ${crest}`);
+  { let a = 1e9, b = -1e9; for (let y = 23440; y < 23620; y += 6) for (let x = 12500; x < 12700; x += 20) { const h = W.heightAt(x, y); a = Math.min(a, h); b = Math.max(b, h); } ok(b - a < 16, `у падения песок неровный: ${(b - a).toFixed(1)}`); }   // W впереди виден целиком
   for (const [x, y] of [[12600, 22300], [12600, 22400], [12600, 14000], [11200, 11800], [24600, 11800], [12600, 300], [200, 11800], [3000, 3000]]) eq(W.heightAt(x, y), W.R.heightAt(x, y), `${x},${y}: высота изменилась`);
   const j = (x, y) => Math.abs(DN.desertHeight(x, y, 30) - DN.desertHeight(x, y + 1, 30)); let mx = 0; for (let y = 22400; y < 22900; y++) for (const x of [11900, 12600, 13300]) mx = Math.max(mx, j(x, y)); ok(mx < 1.3, `ступень на входе в пустыню ${mx.toFixed(2)}`);
 });
