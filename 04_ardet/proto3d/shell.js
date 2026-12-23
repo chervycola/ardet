@@ -17,6 +17,8 @@ import { initLiaison, liaisonOn, isLiaisonOpen } from '../src/ui/liaison.js';
 import { ringTrack } from './seam.js';
 
 export const gameOn = () => typeof window !== 'undefined' && !!window.ARDET_3D;
+// строка ожидания под кнопкой — слова одни на оболочку и на ранний скрипт страницы (build.js EARLY_GO берёт их отсюда)
+export const WAIT_SAY = 'собираю мир — несколько секунд';
 
 // звук шва (main.js зовёт shell.seam): start — эфир между станциями и плёнка тянется; arrive — эфир сходит, трек кольца:
 // впервые здесь — открыть (играет сразу или следом), иначе — эфир места; cancel — шагнул назад, всё как было
@@ -65,12 +67,16 @@ export function keepAwake(nav, doc) {
 export function initShell(h) {
   const $ = id => document.getElementById(id);
   const entry = $('entry'), stamp = $('build-stamp'), art = $('entry-art');
-  let entered = false, want = false, resume = null, wait = null;
+  let entered = false, want = false, resume = null;
   if (stamp) stamp.textContent = 'оттиск ' + (window.ARDET_BUILD || 'локальный');
   // нажали, а мир ещё собирается: строка — под кнопкой, костью (style.css #entry-wait; У5 прогонов 21.12: была в углу, пеплом,
-  // на телефоне — в полосе жеста «домой»); оттиск в углу остаётся оттиском
+  // на телефоне — в полосе жеста «домой»); оттиск в углу остаётся оттиском.
+  // Нажали раньше, чем встал бандл, — строку уже поставил ранний скрипт страницы (build.js EARLY_GO; П6 критики 22.12: на медленной
+  // сети нажатая кнопка стояла без слова, пока не придёт бандл): оболочка подбирает готовую. Ищем в рамке картины, а не через
+  // document.getElementById: его подменяет shim.js и на незнакомый id отдаёт пустой холст — «строка уже есть» было бы правдой всегда
+  let wait = art && art.querySelector ? art.querySelector('#entry-wait') : null;
   const waitLine = on => {
-    if (on && !wait && art) { wait = document.createElement('div'); wait.id = 'entry-wait'; wait.setAttribute('role', 'status'); wait.textContent = 'собираю мир — несколько секунд'; art.append(wait); }
+    if (on && !wait && art) { wait = document.createElement('div'); wait.id = 'entry-wait'; wait.setAttribute('role', 'status'); wait.textContent = WAIT_SAY; art.append(wait); }
     if (wait) wait.hidden = !on;
   };
   const awake = () => keepAwake(typeof navigator !== 'undefined' ? navigator : null, document);
@@ -91,7 +97,9 @@ export function initShell(h) {
     awake();
     const A = window.ArdetAudio;
     if (A) { try { A.unlock(); if (!resume) A.playOnce('title'); } catch (e) { /* звука нет — идём молча */ } }
-    const mob = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+    // весь экран и поворот — телефону, по тому же условию, что вся его вёрстка (page.html: @media (hover: none) and (pointer: coarse)).
+    // Было — по наличию сенсорного экрана (В7 критики 22.12): ноутбук с тачскрином уходил в полный экран и по щелчку мышью
+    const mob = !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
     if (!late && mob && window.ArdetFS) { try { window.ArdetFS.enter(); } catch (e) { /* площадка на весь экран не пускает */ } }
     tryEnter();
     if (!late && entered) lockMouse();

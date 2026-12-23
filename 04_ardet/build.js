@@ -25,7 +25,12 @@ const path = require('path');
 const os = require('os');
 const { execFileSync } = require('child_process');
 
-const TEMPLATE = fs.readFileSync('src/template.html', 'utf8');
+const TEMPLATE = fs.readFileSync(path.join(__dirname, 'src/template.html'), 'utf8');
+// адрес сайта — карточке ссылки (П2 критики 22.12; шапка шаблона сразу за описью: разборщики ссылок читают только начало листа).
+// __SITE__ — корень (картинка карточки одна на обе игры: assets/scenes/entry-card.jpg — кадр 1200×630 из картины заглавной,
+// только обрезка: во всю ширину, строки 12–1062 из 1100, уменьшено в 0,6); __URL__ — сама страница: игра в объёме — корень
+// (index и mobile — одна страница), прежняя — её папка
+const SITE_URL = 'https://ardet.art/';
 const PROD = process.argv.includes('--prod');
 const LIAISON = process.argv.includes('--liaison');
 const PROTO3D = process.argv.includes('--proto3d');
@@ -119,13 +124,69 @@ function assetSizes() {
   return out;
 }
 
+// ── шрифты рядом со страницей (И6 критики 22.12) ──
+// Были листом Google Fonts обычной ссылкой в шапке: сервер молчит — первая отрисовка ждёт его 20 с. Теперь файлы лежат
+// в assets/fonts/ (woff2 — те самые, что отдавал Google для этих гарнитур; лицензии OFL — рядом), а @font-face пишет сборка.
+// Наборы знаков — как у Google, по unicode-range: браузер качает только тот файл, чей знак есть на экране. Кроме latin и cyrillic
+// лежат greek, latin-ext и cyrillic-ext: ими набраны слова мира (ΓΝΩΘΙ ΣΑΥΤΟΝ, YŌSAI, «не поѣхалъ») — без них эти знаки выпали бы
+// в запасной шрифт. Веса — отдельными правилами на один переменный файл, как было у Google (жирнее 600 и 500 браузер по-прежнему
+// досинтезирует сам: вес печатей — вопрос автору, здесь не меняется). Press Start 2P — font-display: block: кнопка FALL IN
+// не встаёт запасным моноширинным. Но и пустая рамка кнопки, пока едет файл, на треть уже (133 → 177 px: замер на 2 Мбит/с —
+// 0,35 с после первой отрисовки) — поэтому латинский набор Press Start 2P (12,5 КБ) ещё и вписан в лист (data:): он есть
+// с первого кадра, кнопка не раздвигается; файл рядом — запасным источником (если площадка data:-шрифты не пускает)
+const FONT_RANGES = {
+  'cyrillic-ext': 'U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F',
+  cyrillic: 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116',
+  greek: 'U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF',
+  'latin-ext': 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF',
+  latin: 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
+};
+const FONT_ALL = ['cyrillic-ext', 'cyrillic', 'greek', 'latin-ext', 'latin'];   // порядок — как у Google: latin последним (при общих знаках берётся он)
+// гарнитура, имя файла без набора, начертание, веса, font-display, наборы знаков — и какие из них вписаны в каждый лист
+const FONT_FACES = [
+  ['Literata', 'literata-italic', 'italic', [400], 'swap', FONT_ALL, []],
+  ['Literata', 'literata', 'normal', [400, 600], 'swap', FONT_ALL, []],
+  ['Montserrat', 'montserrat', 'normal', [300, 500], 'swap', ['cyrillic', 'latin'], []],
+  ['Press Start 2P', 'press-start-2p', 'normal', [400], 'block', FONT_ALL, ['latin']],
+  ['VT323', 'vt323', 'normal', [400], 'swap', ['latin'], []],
+];
+const FONT_DIR = 'assets/fonts/';
+// bases — где страница ищет папку шрифтов, по порядку (первый не ответил — браузер берёт следующий источник из src): на сайте
+// в корне — рядом, из /2d/ — уровнем выше; при локальном запуске из build/ — уровнем или двумя выше (как музыка и картины).
+// vt323 — только там, где им набрано: прежняя игра и строка записок (ui/liaison.js); на странице игры в объёме для сайта его нет.
+// embed — наборы, вписанные в лист (data:) у каждой гарнитуры: листам площадки — latin и cyrillic (FONT_SHEET). Лист площадки —
+// один файл: рядом площадка отдаёт только то, что выложено вместе с ним, а сервер Google лист больше не зовёт — без вписанных
+// наборов он встал бы запасными шрифтами, пока шрифты не выложат рядом. Страницам сайта вписывать незачем: файлы лежат рядом
+function fontsCss({ bases = [FONT_DIR, '../' + FONT_DIR], vt323 = false, embed = [] } = {}) {
+  const out = [];
+  for (const [family, stem, style, weights, display, subsets, inline] of FONT_FACES) {
+    if (family === 'VT323' && !vt323) continue;
+    for (const w of weights) for (const sub of subsets) {
+      const file = `${stem}-${sub}.woff2`;
+      const at = path.join(__dirname, FONT_DIR, file);
+      if (!fs.existsSync(at)) throw new Error('нет файла шрифта: ' + FONT_DIR + file);
+      const srcs = bases.map(b => `url(${b}${file}) format('woff2')`);
+      if (inline.includes(sub) || embed.includes(sub)) srcs.unshift(`url(data:font/woff2;base64,${fs.readFileSync(at).toString('base64')}) format('woff2')`);
+      out.push(`@font-face{font-family:'${family}';font-style:${style};font-weight:${w};font-display:${display};src:${srcs.join(',')};unicode-range:${FONT_RANGES[sub]}}`);
+    }
+  }
+  return out.join('\n');
+}
+const FONTS_ROOT = [FONT_DIR, '../' + FONT_DIR], FONTS_SUB = ['../' + FONT_DIR, '../../' + FONT_DIR];   // страница в корне — и в своей папке (2d/)
+const FONT_SHEET = ['cyrillic', 'latin'];                 // что лист площадки несёт в себе
+// что сборка подставляет в шапку шаблона, кроме описи: свои шрифты и адреса карточки ссылки. Шапка у игры в объёме и у прежней игры
+// общая, подстановка — своя: игра в объёме лежит в корне сайта, прежняя — в своей папке (шрифты ищет уровнем выше, адрес — её)
+const HEAD_SITE = { bases: FONTS_ROOT, vt323: false, url: SITE_URL }, HEAD_OLD = { bases: FONTS_SUB, vt323: true, url: SITE_URL + '2d/' };
+const fillHead = (html, { bases, vt323, url }) => html.replace('/* __FONTS__ */', () => fontsCss({ bases, vt323 })).split('/* __URL__ */').join(url).replace('/* __SITE__ */', SITE_URL);
+
 function renderHtml(js, flags) {
   const stamp = buildStamp();
   flags = `window.ARDET_BUILD='${stamp}';console.log('[оттиск]', '${stamp}');\n// порог. вход со стороны холста. освещение не предусмотрено.\nwindow.ARDET_SIZES=${JSON.stringify(assetSizes())};` + flags;
   const css = fs.readFileSync('src/style.css', 'utf8');
   const audio = fs.readFileSync('src/audio/ardet-tracks.js', 'utf8')
     .replace(/<\/script>/gi, '<\\/script>');
-  const html = TEMPLATE
+  // прежняя игра живёт в своей папке: шрифты — уровнем выше, из общей assets/; адрес карточки ссылки — её папка
+  const html = fillHead(TEMPLATE, HEAD_OLD)
     .replace('/* __CSS__ */', () => css)
     .replace('/* __FLAGS__ */', () => flags)
     .replace('/* __AUDIO__ */', () => audio)
@@ -142,7 +203,7 @@ function renderLiaison(js) {
     + `window.ARDET_LIAISON=1;window.ARDET_NET='off';window.ARDET_BUILT_AT=${Date.now()};`;
   const css = fs.readFileSync('src/style.css', 'utf8');
   const audio = fs.readFileSync('src/audio/ardet-tracks.js', 'utf8').replace(/<\/script>/gi, '<\\/script>');
-  const font = (TEMPLATE.match(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/) || [''])[0];
+  const font = `<style>${fontsCss({ bases: FONTS_ROOT, vt323: true, embed: FONT_SHEET })}</style>`;   // шрифты — свои: latin и cyrillic в самом листе, прочие наборы — рядом (assets/fonts/)
   const body = TEMPLATE.slice(TEMPLATE.indexOf('<body>') + 6, TEMPLATE.indexOf('</body>'))
     .replace(/<noscript>[\s\S]*?<\/noscript>\s*/, '');
   return `<title>Ardet интерактивная версия</title>\n${font}\n<style>/* __CSS__ */\n:root{color-scheme:dark}</style>\n${body}`
@@ -175,7 +236,7 @@ async function bundleProto3d() {
   return { js: js.replace(/<\/script>/gi, '<\\/script>'), bundler };
 }
 // лист пробы: места оболочки игры пусты
-const bareProto = page => page.replace('/* __SHELL_CSS__ */', '').replace(/\s*<!-- __SHELL_IN__ -->/, '').replace(/<!-- __SHELL_BODY__ -->\n/, '').replace(/<!-- __SHELL_SCRIPTS__ -->\n/, '');
+const bareProto = page => page.replace('/* __FONTS__ */', () => fontsCss({ bases: FONTS_ROOT, embed: FONT_SHEET })).replace('/* __SHELL_CSS__ */', '').replace(/\s*<!-- __SHELL_IN__ -->/, '').replace(/<!-- __SHELL_BODY__ -->\n/, '').replace(/<!-- __SHELL_SCRIPTS__ -->\n/, '');
 async function buildProto3d() {
   const { js, bundler } = await bundleProto3d();
   const page = bareProto(fs.readFileSync('proto3d/page.html', 'utf8')).replace('/* __JS__ */', () => js);
@@ -193,23 +254,32 @@ function titleCss() {
   const end = '@media (prefers-reduced-motion: reduce) { #entry-canvas, #entry-glitch, #entry-btn { transition: none; } }';
   const a = css.indexOf('\n#entry {'), b = css.indexOf(end, a), stamp = css.match(/#build-stamp\{[^}]*\}/);
   if (a < 0 || b < 0 || !stamp) throw new Error('в src/style.css не найдены стили заглавной');
+  // оттиск сборки — одной гарнитурой, которая на странице есть (И6 критики 22.12): у прежней игры он просит PT Mono (его нет),
+  // затем VT323 (без кириллицы) — слово «оттиск» выходило одним шрифтом, номер и дата другим. Вид оттиска прежней игры не тронут
   return ":root{--font-pixel:'Press Start 2P',monospace}\n" + css.slice(a + 1, b + end.length) + '\n' + stamp[0]
+    + "\n#build-stamp{font:500 11px/1.3 Montserrat,'Helvetica Neue',Arial,sans-serif}"
     + '\n#entry{touch-action:manipulation}\n@keyframes dispatchCaret{50%{opacity:0}}';
 }
 // ранний FALL IN (У5 прогонов 21.12): кнопку видно с первого кадра, а слушает её заглавная (ui/title.js) лишь когда встанет бандл —
 // через 3–8 с; нажатие в этом окне терялось. Этот скрипт стоит сразу за разметкой заглавной: помнит нажатие (window.__fallIn),
-// держит кнопку нажатой (.on), жест отдаёт звуку и полному экрану, как вход (proto3d/shell.js go); initShell его снимает и входит
-const EARLY_GO = "(function(){var b=document.getElementById('entry-btn');if(!b)return;"
+// держит кнопку нажатой (.on), жест отдаёт звуку и полному экрану, как вход (proto3d/shell.js go); initShell его снимает и входит.
+// Строку ожидания ставит он же, сразу за нажатой кнопкой (П6 критики 22.12: её ставила оболочка из бандла — на 2 Мбит/с нажатая
+// кнопка стояла без слова 26–29 с): слова — оболочки (shell.js WAIT_SAY), вид — стиля заглавной (#entry-wait); оболочка, встав,
+// подбирает готовую строку. Кнопку и рамку картины скрипт берёт сразу: позже getElementById подменит бандл (proto3d/shim.js).
+// Полный экран и поворот — телефону, по условию его вёрстки (В7 критики 22.12), как в shell.js go
+const WAIT_SAY = (fs.readFileSync(path.join(__dirname, 'proto3d/shell.js'), 'utf8').match(/\nexport const WAIT_SAY = '([^'\n]+)';/) || [])[1];
+if (!WAIT_SAY) throw new Error('в proto3d/shell.js не найдены слова строки ожидания (WAIT_SAY)');
+const EARLY_GO = "(function(){var b=document.getElementById('entry-btn'),a=document.getElementById('entry-art'),w=null;if(!b)return;"
   + "function go(){if(window.__fallIn)return;window.__fallIn=true;b.classList.add('on');"
-  + "try{if(window.ArdetAudio)window.ArdetAudio.unlock();if(window.ArdetFS&&('ontouchstart' in window||(navigator.maxTouchPoints||0)>0))window.ArdetFS.enter();}catch(e){}}"
+  + "if(a&&!w){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent=" + JSON.stringify(WAIT_SAY) + ";a.appendChild(w);}"
+  + "try{if(window.ArdetAudio)window.ArdetAudio.unlock();if(window.ArdetFS&&window.matchMedia&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)window.ArdetFS.enter();}catch(e){}}"
   + "function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='\u0443'))return;e.preventDefault();go();}"
   + "b.addEventListener('click',go);document.addEventListener('keydown',key);"
   + "window.__fallInOff=function(){b.removeEventListener('click',go);document.removeEventListener('keydown',key);};})();";
 function renderArdet3d(js, site = false) {
   const stamp = buildStamp();
   const entry = (TEMPLATE.match(/<div id="entry">[\s\S]*?<div id="build-stamp"><\/div><\/div>/) || [''])[0];
-  const font = (TEMPLATE.match(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/) || [''])[0];
-  if (!entry || !font) throw new Error('в src/template.html не найдена заглавная или шрифты');
+  if (!entry) throw new Error('в src/template.html не найдена заглавная');
   // лист площадки: связь с канцелярией и музыка строго рядом с листом. Сайт: проводов площадки нет — строки записок нет;
   // музыку и картины страница ищет как игра (assets/ рядом, затем ../assets/); кнопки пробы — по ?dev (ARDET_SITE)
   // ярлык ♫ — с полями выреза экрана (прогоны UX 21.12, У9: лёжа он вставал под вырез); ARDET_RADIO_* читает src/audio/ardet-tracks.js
@@ -222,7 +292,9 @@ function renderArdet3d(js, site = false) {
   const swap = (re, to) => { if (!re.test(page)) throw new Error('в proto3d/page.html нет места: ' + re); page = page.replace(re, () => to); };
   swap(/<title>[^<]*<\/title>/, '<title>Ardet 3D</title>');
   swap(/<meta name="claude:search" content="[^"]*">/, '<meta name="claude:search" content="Игра ardet в объёме: заглавная с картиной и кнопкой FALL IN, пробуждение в доме, прогулка от первого лица по городку и кольцам эпох. Картинка в две краски с растром, тёплые огни сплошным пятном. Музыка — ярлык ♫. Клавиша Ё — записка в канцелярию с местом и кадром.">');
-  swap(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^>]*>/, font);
+  // шрифты — свои. Лист площадки несёт их в себе (latin и cyrillic) и строку записок (ui/liaison.js набирает её VT323); на странице
+  // сайта строки записок нет — и VT323 нет; стили шрифтов страница сайта берёт из шапки шаблона (ниже), блок листа туда не идёт
+  swap(/\/\* __FONTS__ \*\//, site ? '' : fontsCss({ bases: FONTS_ROOT, vt323: true, embed: FONT_SHEET }));
   swap(/\/\* __SHELL_CSS__ \*\//, titleCss());
   swap(/<!-- __SHELL_IN__ -->/, '<button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>');
   swap(/<!-- __SHELL_BODY__ -->/, entry);
@@ -232,11 +304,12 @@ function renderArdet3d(js, site = false) {
   // дверь <noscript> в /walk/ — её же; сброс стилей, который листу даёт площадка, страница несёт сама
   const headEnd = TEMPLATE.indexOf('<style>/* __CSS__ */</style>');
   const noscript = (TEMPLATE.match(/<noscript>[\s\S]*?<\/noscript>/) || [''])[0];
-  const a = page.indexOf('<style>'), b = page.indexOf('</style>') + '</style>'.length;
+  const a = page.indexOf('<style>\n'), b = page.indexOf('</style>', a) + '</style>'.length;   // стили листа (блок шрифтов листа — <style id="p3fonts"> — стоит раньше и в страницу не идёт)
   if (headEnd < 0 || !noscript || a < 0 || b < a) throw new Error('страница для сайта: не найдены шапка шаблона, <noscript> или стили листа');
   const reset = '<style>:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}'
     + 'img{max-width:100%}[hidden]{display:none!important}</style>';
-  const doc = `${TEMPLATE.slice(0, headEnd)}${reset}\n${page.slice(a, b)}\n</head>\n<body>\n${noscript}${page.slice(b)}</body>\n</html>\n`;
+  const head = fillHead(TEMPLATE.slice(0, headEnd), HEAD_SITE);
+  const doc = `${head}${reset}\n${page.slice(a, b)}\n</head>\n<body>\n${noscript}${page.slice(b)}</body>\n</html>\n`;
   return withOpis(doc.replace('/* __JS__ */', () => js));
 }
 async function buildArdet3d() {
@@ -274,7 +347,11 @@ function withOpis(html) {
   return out;
 }
 
-(async () => {
+// чистые части — проверкам (test/proto3d.mjs): шапку прежней игры они сверяют по сборке, а не по её странице в git — та
+// пересобирается не каждой сборкой (node build.js --proto3d --ardet3d её не трогает)
+module.exports = { SITE_URL, fontsCss, fillHead, HEAD_SITE, HEAD_OLD, FONT_SHEET, EARLY_GO };
+
+if (require.main === module) (async () => {
   if (PROTO3D || ARDET3D) { if (PROTO3D) await buildProto3d(); if (ARDET3D) await buildArdet3d(); return; }
   let js, bundler;
   try {
