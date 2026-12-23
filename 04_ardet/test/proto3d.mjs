@@ -9055,8 +9055,9 @@ test('край · огонь: ряды сплошные — соседи смы�
       for (let i = 1; i < row.length; i++) gap = Math.max(gap, Math.hypot(row[i].x - row[i - 1].x, row[i].y - row[i - 1].y) - row[i].R - row[i - 1].R);
       ok(gap < 0, `${n}: в ряду ${k} щель ${gap.toFixed(2)}`);
       ok(row[0].s < -1390 && row[row.length - 1].s > 1390, `${n}: ряд ${k} от ${row[0].s.toFixed(0)} до ${row[row.length - 1].s.toFixed(0)}`);
-      const mid = row.filter(q => Math.abs(q.s) < 1300), H = mid.map(q => q.H), lo = Math.min(...H), hi = Math.max(...H); ok(lo >= RF.ROWS[k].H[0] * 0.9 && hi > lo * 1.5, `${n}: ряд ${k} ростом ${lo.toFixed(1)}–${hi.toFixed(1)}`);
+      const mid = row.filter(q => Math.abs(q.s) < 1300), H = mid.map(q => q.H), lo = Math.min(...H), hi = Math.max(...H); ok(lo >= RF.ROWS[k].H[0] * 0.99 && hi > lo * 1.5, `${n}: ряд ${k} ростом ${lo.toFixed(1)}–${hi.toFixed(1)}`);
       const jump = mid.slice(1).reduce((a, q, i) => a + Math.abs(q.H - mid[i].H), 0) / mid.length; ok(jump > 0.7, `${n}: ряд ${k} без зубцов: ${jump.toFixed(2)}`);
+      const R = mid.map(q => q.R).sort((a, b) => a - b); ok(R[Math.floor(R.length * 0.95)] > R[Math.floor(R.length * 0.2)] * 1.5, `${n}: в ряду ${k} языки одного размера`);
     }
     // у костров прежней игры второй ряд доходит до тридцати, вдали от них — не выше восемнадцати
     const near = [], off = []; for (const q of L) if (q.kind === 1 && Math.hypot(q.x - cx, q.y - cy) < 1300) { const d = Math.min(...W.fireSites.map(f => Math.hypot(f.x - q.x, f.y - q.y))); (d < 30 ? near : d > 175 ? off : []).push(q.H); }
@@ -9076,7 +9077,7 @@ test('край · огонь: проход — внутри ложится вс�
   ok(lies > 25, `в проходе языков ${lies}`);
   const back = L.filter(q => q.kind === 0 && g(q) > 60 && g(q) < 80).map(q => q.fall); ok(back.length > 4 && Math.min(...back) > 0.2 && Math.max(...back) < 0.95, `за спиной W: ${back.map(v => v.toFixed(2))}`);
   // закрыт — в проходе та же стена: ряды идут через него без просвета (щели — в проверке рядов), ростом как везде
-  for (const k of [0, 1, 2]) { const H = L.filter(q => q.kind === k && g(q) < RG.GATE_HALF).map(q => q.H); ok(H.length >= 5 && Math.min(...H) >= RF.ROWS[k].H[0] * 0.9, `ряд ${k} в проходе: ${H.map(v => v.toFixed(0))}`); }
+  for (const k of [0, 1, 2]) { const H = L.filter(q => q.kind === k && g(q) < RG.GATE_HALF).map(q => q.H); ok(H.length >= 5 && Math.min(...H) >= RF.ROWS[k].H[0] * 0.99, `ряд ${k} в проходе: ${H.map(v => v.toFixed(0))}`); }
   for (const side of [-1, 1]) {
     const w = L.filter(q => q.kind === RF.KIND.WALL).map(q => ({ ...q, a: RG.gateAt(q.x, q.y) })).filter(q => ((q.x - q.a.x) * -q.a.ty + (q.y - q.a.y) * q.a.tx) * side > 0).sort((a, b) => a.a.s - b.a.s); ok(w.length > 25, `стенка ${side}: ${w.length}`);
     for (let i = 0; i < w.length; i++) { ok(w[i].a.d >= RG.GATE_HALF + 3.5 && (w[i].a.d < RG.GATE_HALF + 14 || w[i].a.s > RG.GATE_PTS.at(-1).s - 1) && w[i].fall === 0 && w[i].H >= 19.5, `стенка ${side}: ${w[i].a.d.toFixed(1)} от оси, ростом ${w[i].H.toFixed(0)}`); if (i) { const l = Math.min(...w.filter((_, j) => j !== i).map(q => Math.hypot(q.x - w[i].x, q.y - w[i].y) - q.R - w[i].R)); ok(l < 0, `стенка ${side}: щель ${l.toFixed(1)}`); } }
@@ -9105,18 +9106,28 @@ test('край · огонь: идущий снаружи возвращаетс
 });
 test('край · огонь: рисовальщик — нет языков или F.flames, и прохода нет; числа доходят до шейдера; пересборка места отдаёт буферы', () => {
   const G = g7Glass(), inst = [], gl = new Proxy(G.gl, { get: (t, k) => (k === 'drawElementsInstanced' ? (...a) => inst.push(a) : t[k]) }), R = RND.createRenderer({ width: 0, height: 0, getContext: () => gl }); R.resize(8, 4);
-  const F = { eye: [1, 40, 2], right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1], tanX: 1, tanY: 0.5, near: 1, far: 9000, sunDir: [0, 1, 0], amb: 0.3, sun: 0, shadows: false, noiseTex: {} }, base = ['buf', 'vao'].map(k => G.live[k].size), now = () => ['buf', 'vao'].map(k => G.live[k].size - base['buf vao'.split(' ').indexOf(k)]);
+  const F = { eye: [1, 40, 2], right: [-1, 0, 0], up: [0, 1, 0], fwd: [0, 0, 1], tanX: 1, tanY: 0.5, near: 1, far: 9000, sunDir: [0, 1, 0], amb: 0.3, sun: 0, shadows: false, noiseTex: {} }, base = ['buf', 'vao'].map(k => G.live[k].size), now = () => ['buf', 'vao'].map(k => G.live[k].size - base['buf vao'.split(' ').indexOf(k)]);
   const L = { tick: 216600, open: 0, wind: [0.2, -0.1] }, text = () => { G.log.length = 0; inst.length = 0; R.frame(L.f ? { ...F, flames: L } : F); return JSON.stringify(G.log.map(e => [e.u, e.v, !!e.print, !!e.draw])); };
   L.f = false; const clean = text(); L.f = true; eq([text() === clean, inst.length, R.P.flame], [true, 0, undefined], 'без языков кадр другой:');
   R.setFlames(new Float32Array(0)); eq([text() === clean, R.flames, R.P.flame], [true, null, undefined], 'пустой огонь:');
   const data = RF.rimFlames({ cx: 12640, cy: 22150, ground: W.heightAt }), ash = rfAt(12640, 22150).filter(q => q.kind === 4).length, n = data.length / 8;
   R.setFlames(data); const full = now(); L.f = false; eq([text() === clean, inst.length], [true, 0], 'нет F.flames, а огонь в кадре:');
-  L.f = true; text(); const u = k => G.log.filter(e => e.u === k).map(e => e.v); eq(inst.map(a => a[4]), [n - ash], 'проход закрыт — инстансов:'); eq([u('uFl').at(-1).slice(0, 2), u('uBlow').at(-1), u('uPass').at(-1), u('uEye').at(-1)], [[600, 0], [0.2, -0.1], [0, 0, 0], [[1, 40, 2]]], 'числа кадра:'); eq(G.log.filter(e => e.u && !e.own).length, 0, 'юниформы отданы чужой программе:');
-  L.open = 1; L.pass = [3, 4, 0.5]; L.calm = true; text(); eq(inst.map(a => a[4]), [n - ash, ash], 'проход лёг — инстансов:'); eq([u('uPass').at(-1), u('uFl').at(-1)[1], u('uFl').at(-1)[3]], [[3, 4, 0.5], 1, 1], 'проход и возвращение:');
+  L.f = true; text(); const u = k => G.log.filter(e => e.u === k).map(e => e.v), sum = () => inst.reduce((a, q) => a + q[4], 0), shut = sum(); ok(shut > 300 && shut < n - ash, `в кадре языков ${shut} из ${n - ash}`); eq([u('uFl').at(-1).slice(0, 2), u('uBlow').at(-1), u('uPass').at(-1), u('uEye').at(-1)], [[600, 0], [0.2, -0.1], [0, 0, 0], [[1, 40, 2]]], 'числа кадра:'); eq(G.log.filter(e => e.u && !e.own).length, 0, 'юниформы отданы чужой программе:');
+  L.open = 1; L.pass = [3, 4, 0.5]; L.calm = true; text(); eq([sum(), inst.at(-1)[4]], [shut + ash, ash], 'проход лёг — угли в кадре:'); eq([u('uPass').at(-1), u('uFl').at(-1)[1], u('uFl').at(-1)[3]], [[3, 4, 0.5], 1, 1], 'проход и возвращение:');
   R.setFlames(data); eq(now(), full, 'огонь, поставленный снова, держит лишнее:'); for (let k = 0; k < 3; k++) { R.reset(); eq([now(), G.live.alien], [[0, 0], []], 'после пересборки осталось:'); R.setFlames(data); } R.setFlames(null); eq([now(), R.flames], [[0, 0], null], 'огонь снят, а буферы держит:');
   // краски — только сплошные: свеча и киноварь, без контура; шаблон — низ на земле, тело и клинья замкнуты
   const src = read('../proto3d/render.js'), fs = src.slice(src.indexOf('const FLAME_FS'), src.indexOf('// шаблон языка')), vs = src.slice(src.indexOf('const FLAME_VS'), src.indexOf('const FLAME_FS')); ok(/o = vec4\(vCode < 0\.7 \? 0\.9 : 0\.6, vCode, 0\.0, 0\.0\);/.test(fs), 'краска языка');
-  eq([...new Set([...vs.matchAll(/vCode = ([^;]+);/g)].map(m => m[1]))].sort(), ['0.6', '0.8', 'hot > 0.3 ? 0.6 : 0.8'], 'краски языка:'); for (const S of [RND.flameShape(), RND.emberShape()]) ok(Math.max(...S.i) < S.v.length / 4 && S.i.length % 3 === 0 && S.i.length / 3 < 40, 'шаблон');
+  eq([...new Set([...vs.matchAll(/vCode = ([^;]+);/g)].map(m => m[1]))].sort(), ['0.6', '0.8', 'hot > 0.3 ? 0.6 : 0.8'], 'краски языка:'); for (const S of [RND.flameShape(), RND.flameShape(true), RND.emberShape()]) ok(Math.max(...S.i) < S.v.length / 4 && S.i.length % 3 === 0 && S.i.length / 3 < 40, 'шаблон');
+});
+test('край · огонь: в кадр идут только видимые клетки — но все видимые: ни один язык на виду не потерян, ближние — целиком', () => {
+  const data = RF.rimFlames({ cx: 12640, cy: 22150, ground: W.heightAt }), { live, ash, blocks } = RND.flameBlocks(data), n = live.length / 8; eq(n + ash.length / 8, data.length / 8, 'языков в клетках:'); eq(blocks.reduce((a, b) => a + b.n, 0), n, '');
+  const of = new Array(n); blocks.forEach(b => { for (let k = b.at; k < b.at + b.n; k++) of[k] = b; }); let most = 0, least = 1e9, seen = 0;
+  for (const [x, y] of [[12480, 22318], [12480, 22040], [12582, 22436], [12700, 22600], [11800, 22200], [12640, 21000], [12640, 20250]]) for (const pitch of [0, -0.4, -1.2, 0.5]) for (let yaw = 0; yaw < 6.2; yaw += 0.7) {
+    const cp = Math.cos(pitch), fwd = [-Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp], right = [-Math.cos(yaw), 0, -Math.sin(yaw)], up = [right[1] * fwd[2] - right[2] * fwd[1], right[2] * fwd[0] - right[0] * fwd[2], right[0] * fwd[1] - right[1] * fwd[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const F = { eye: [x - 12640, W.heightAt(x, y) + 21, y - 22150], fwd, right, up, tanX: 0.985, tanY: 0.554 }, lod = new Map(blocks.map(b => [b, RND.blockLod(b, F)])), drawn = blocks.reduce((a, b) => a + (lod.get(b) ? b.n : 0), 0); if (pitch === 0) { most = Math.max(most, drawn); least = Math.min(least, drawn); }
+    for (let k = 0; k < n; k++) for (const h of [0, 1]) for (const e of [-1, 1]) { const q = live.subarray(k * 8), v = [q[0] + right[0] * e * q[4] - F.eye[0], q[1] + h * q[3] - F.eye[1], q[2] + right[2] * e * q[4] - F.eye[2]], z = dot(v, fwd), d = Math.hypot(v[0], v[2]); if (z < 2 || d > 2700 || Math.abs(dot(v, right)) > z * F.tanX || Math.abs(dot(v, up)) > z * F.tanY) continue; seen++; const l = lod.get(of[k]); if (!l || (d < 420 && l !== 1)) ok(false, `язык в ${d.toFixed(0)} ед. на виду, а клетка ${l ? 'простая' : 'не рисуется'} (${x},${y}, взгляд ${yaw.toFixed(1)}, ${pitch})`); }
+  }
+  ok(seen > 20000 && least < 60 && most < n * 0.9, `на виду ${seen}, рисуется от ${least} до ${most} из ${n}`);
 });
 
 console.log(`${pass}/${pass + fail} passed`);

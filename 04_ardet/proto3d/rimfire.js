@@ -22,13 +22,13 @@ export const RIMF = { N: 8, MAX: 2600, FULL: 1400, REACH: 3300, FALL: 110, LIGHT
 // вид языка: целая часть — что это, дробная — куда «наружу» (доля круга, от оси X к оси Z)
 export const KIND = { ROW: 0, WALL: 3, EMBER: 4 };       // 0, 1, 2 — ряды; 3 — стенка прохода; 4 — угли на его земле
 // ряды: OFF — глубина от начала гари, ZIG — на сколько языки стоят вперёд и назад через одного (соседние не спорят, кто ближе),
-// STEP — шаг, R — полуширина, H — рост, TOP — рост у места костра
+// R — полуширина от мелкого до крупного (шаг — по ней: языки заходят друг за друга вполовину), H — рост, TOP — рост у места костра
 export const ROWS = [
-  { OFF: 17, ZIG: 2.4, STEP: 4.8, R: [4, 5.2], H: [11, 18], TOP: 25 },
-  { OFF: 60, ZIG: 3, STEP: 6.4, R: [5, 6.4], H: [11, 18], TOP: 30 },
-  { OFF: 130, ZIG: 3.4, STEP: 8.6, R: [6.2, 7.8], H: [8, 13], TOP: 19 },
+  { OFF: 17, ZIG: 2.4, R: [3.5, 7.4], H: [11, 18], TOP: 25 },
+  { OFF: 60, ZIG: 3, R: [4.4, 9], H: [11, 18], TOP: 30 },
+  { OFF: 130, ZIG: 3.4, R: [5.6, 10.5], H: [8, 13], TOP: 19 },
 ];
-const WALL = { OFF: 7.5, ZIG: 2, STEP: 5, R: [4.4, 5.8], H: [20, 27] };
+const WALL = { OFF: 7.5, ZIG: 2, R: [3.8, 7], H: [20, 27] };
 const TAU = Math.PI * 2, DM = RINGS_D + FIRE_W / 2, PERIM = rimPerim(DM);
 const SEGS = Math.round(PERIM / 96), SEG = PERIM / SEGS;                      // кромка поделена на отрезки: у каждого свои языки
 
@@ -83,19 +83,21 @@ export function rimFlames({ cx, cy, ground, at = null }) {
       // отрезок рваный: шаг — по его настоящей длине
       const M = 24, q = []; let L = 0;
       for (let j = 0; j <= M; j++) { const s = (k + j / M) * SEG, p = onRim(s, want, guess); guess = p.t; if (j) L += Math.hypot(p.x - q[j - 1].x, p.y - q[j - 1].y); q.push({ x: p.x, y: p.y, s, t: p.t, L }); }
-      const n = Math.max(2, Math.round(L / (r.STEP * m)));
+      // крупные языки вперемешку с мелкими; между соседями — половина их полуширин, всё вместе — ровно на длину отрезка
+      const mid = (r.R[0] + (r.R[1] - r.R[0]) * 0.37) * m, n = Math.max(2, Math.round(L / mid)), big = i => Math.pow(hash(k * 64 + i, ri, 5), 1.7), wide = i => lerp(r.R[0], r.R[1], big(i)) * m;
+      let sum = 0; const pos = []; for (let i = 0; i < n; i++) { sum += wide(i) / 2; pos.push(sum); sum += wide(i) / 2; }
       for (let i = 0, j = 1; i < n; i++) {
-        const h = c => hash(k * 64 + i, ri, c), a = (i + 0.5 + 0.22 * (h(1) - 0.5)) * L / n;
+        const h = c => hash(k * 64 + i, ri, c), a = pos[i] * L / sum, u0 = big(i);
         while (j < M && q[j].L < a) j++;
         const u = (a - q[j - 1].L) / (q[j].L - q[j - 1].L || 1), s = lerp(q[j - 1].s, q[j].s, u), back = i % 2;
         const p = onRim(s, want, lerp(q[j - 1].t, q[j].t, u));
         // вперёд и назад — по нормали самой кромки: у крутого изгиба шаг по радиусу разорвал бы ряд. Глубина при этом — в пределах ZIG
         { const l = Math.hypot(q[j].x - q[j - 1].x, q[j].y - q[j - 1].y) || 1; let ex = -(q[j].y - q[j - 1].y) / l, ey = (q[j].x - q[j - 1].x) / l; if (ex * p.nx + ey * p.ny < 0) { ex = -ex; ey = -ey; }
           const steep = Math.max(1, (warpedDist(p.x + ex * 2, p.y + ey * 2) - want) / 2, (want - warpedDist(p.x - ex * 2, p.y - ey * 2)) / 2), z = (back ? 1 : -1) * r.ZIG * (0.7 + 0.3 * h(2)) / steep; p.x += ex * z; p.y += ey * z; }
-        // рост: медленная волна вдоль кромки и зубцы; передние чуть ниже — задние видно над ними; у места костра стена поднимается
-        const b = tall(s), w = 0.5 * wave(s, WIDE, 1) + 0.2 * wave(s, SHORT, 2) + 0.3 * h(3), H = lerp(r.H[0], r.H[1], clamp(1.5 * w - 0.25, 0, 1));
-        const top = lerp(H, r.TOP * (0.8 + 0.2 * h(4)), b) * (back ? 1 : 0.93);
-        put(p.x, p.y, Math.max(r.H[0] * 0.93, top) * far, lerp(r.R[0], r.R[1], h(5)) * (1 + 0.15 * b) * (m > 1 ? 0.88 * m : 1), h(6), fallAt(p.x, p.y), KIND.ROW + ri, p.nx, p.ny);
+        // рост: медленная волна вдоль кромки и зубцы — крупный язык выше; у места костра стена поднимается
+        const b = tall(s), w = 0.42 * wave(s, WIDE, 1) + 0.13 * wave(s, SHORT, 2) + 0.35 * u0 + 0.25 * h(3), H = lerp(r.H[0], r.H[1], clamp(1.45 * w - 0.2, 0, 1));
+        const top = lerp(H, r.TOP * (0.72 + 0.16 * u0 + 0.12 * h(4)), b);
+        put(p.x, p.y, top * far, wide(i) * (1 + 0.12 * b), h(6), fallAt(p.x, p.y), KIND.ROW + ri, p.nx, p.ny);
       }
     }
   });
@@ -116,7 +118,7 @@ function gate(put) {
   const axis = a => { let i = 1; while (i < GATE_PTS.length - 1 && GATE_PTS[i].s < a) i++; const p = GATE_PTS[i - 1], q = GATE_PTS[i], u = (a - p.s) / (q.s - p.s); return [lerp(p.x, q.x, u), lerp(p.y, q.y, u)]; };   // за концом оси — прямо, как шла
   const along = a => { const p = axis(a - 10), q = axis(a + 10), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; };
   for (const side of [-1, 1]) {
-    let was = null, i = 0;
+    let was = null, i = 0; const wide = i => lerp(WALL.R[0], WALL.R[1], Math.pow(hash(i, side, 25), 1.4));
     for (let a = 0; a <= LEN + 40; a += 0.8) {
       const [ax, ay] = axis(a), [tx, ty] = along(a), h = c => hash(i, side, 20 + c), g = GATE_HALF + WALL.OFF + (i % 2 ? WALL.ZIG : -WALL.ZIG);
       let x = ax - ty * side * g, y = ay + tx * side * g;
@@ -124,14 +126,14 @@ function gate(put) {
       if (lack > 0) { x += (x - n.x) / n.d * lack; y += (y - n.y) / n.d * lack; }
       const wd = warpedDist(x, y);
       if (wd < RINGS_D + 14 || wd > OUTER - 4) continue;
-      if (was && Math.hypot(x - was[0], y - was[1]) < WALL.STEP * (0.92 + 0.16 * h(1))) continue;
-      put(x, y, lerp(WALL.H[0], WALL.H[1], 0.45 * wave(a * 3.1, SHORT, 9) + 0.55 * h(3)), lerp(WALL.R[0], WALL.R[1], h(5)), h(6), 0, KIND.WALL, tx, ty);
+      if (was && Math.hypot(x - was[0], y - was[1]) < (wide(i) + wide(i - 1)) * 0.5) continue;
+      put(x, y, lerp(WALL.H[0], WALL.H[1], 0.4 * wave(a * 3.1, SHORT, 9) + 0.35 * h(3) + 0.25 * (wide(i) - WALL.R[0]) / (WALL.R[1] - WALL.R[0])), wide(i), h(6), 0, KIND.WALL, tx, ty);
       was = [x, y]; i++;
     }
   }
   for (let a = 0, i = 0; a <= LEN + 40; a += 2.4, i++) {
     const [tx, ty] = along(a), h = c => hash(i, 5, 40 + c), g = (h(1) * 2 - 1) * (GATE_HALF + 2), [ax, ay] = axis(a), x = ax - ty * g, y = ay + tx * g, wd = warpedDist(x, y) - RINGS_D;
-    if (wd < 9 || wd > FIRE_W - 2) continue;
+    if (wd < 9 || wd > FIRE_W - 14) continue;
     const near = Math.min(...ROWS.map(r => Math.abs(wd - r.OFF - 6)));          // гуще там, где стоял ряд
     if (h(2) > (near < 15 ? 0.95 : 0.4)) continue;
     put(x, y, 0.7 + 0.5 * h(3), 3.5 + 3 * h(4), h(5), 1, KIND.EMBER, tx, ty);
