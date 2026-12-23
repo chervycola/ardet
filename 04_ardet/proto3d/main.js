@@ -20,7 +20,7 @@
 // ═══════════════════════════════════════
 import './shim.js';
 import * as W from './world.js';
-import { ZS, makeLevel, levelHeight, makeToneAt, toneCanvas, nightRoadOf, nightStreetOf, nightStreet } from './terrain.js';
+import { ZS, makeLevel, levelHeight, makeToneAt, toneCanvas, NR_FINE, nightRoadOf, nightStreetOf, nightStreet } from './terrain.js';
 import { buildAtlas, warmLightPx, redMass } from './atlas.js';
 import { extrude } from './solid.js';
 import { archVolume, archDepth } from './archvol.js';        // объём постройки эпохи из плана набора (этап 2 плана моделирования)
@@ -89,6 +89,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const GAME = gameOn();                                 // лист игры (build.js --ardet3d): мир ждёт за заглавной, кнопки пробы убраны
 const RECENTER = 2400;                                 // запас: мир дособирается при смене зоны (кольцо или сторона), это — подстраховка
+// и к северу, и к югу — раньше: второй ярус земли кончается в 1920 ед. Дальше на кольцевых дугах под ногами оказывался третий, клетка
+// 160 × 80 ед.: земля расходилась с рельефом до 16 ед., а дорога ночью лежала пятном. На главных дорогах сборок не прибавилось
+const RECENTER_Y = 1840, farOff = (dx, dy) => Math.hypot(dx, dy) > RECENTER || Math.abs(dy) > RECENTER_Y;
 // зона мира: кольцо (0 — городок, 1–9 — эпохи, 10+ — за огнём) и сторона (south, north, east, west, plain)
 function sideOf(x, y) {
   if (x > TOWN.x1 && y < TOWN.y0) { const a = Math.atan2(TOWN.y0 - y, x - TOWN.x1) / (Math.PI / 2); if (a > 0.2 && a < 0.8) return 'plain'; }
@@ -421,7 +424,8 @@ async function loadScene(key, first = false) {
   await nextFrame();
   const toneAt = makeToneAt(W.D, W.R);
   const rectOf = L => new Float32Array([L.x0 - CX, (L.y0 - CY) * ZS, 1 / (L.x1 - L.x0), 1 / ((L.y1 - L.y0) * ZS)]);
-  const roads = NIGHT_ROAD ? [0, 1, 2, 3].map(() => ({})) : [];   // полотно дорог ярусов (три слоя: terrain.js toneCanvas); без ночной дороги (?nightroad=0) его нет
+  // полотно дорог ярусов (три слоя: terrain.js toneCanvas; мера — NR_FINE); без ночной дороги (?nightroad=0) его нет
+  const roads = NIGHT_ROAD ? NR_FINE.map(fine => ({ fine })) : [];
   const tones = [toneCanvas(L0, toneAt, W.arteryLines, RAISED, 1, roads[0], STREET), toneCanvas(L1, toneAt, W.arteryLines, RAISED, 0.25, roads[1], STREET), toneCanvas(L2, toneAt, W.arteryLines, RAISED, 1 / 16, roads[2], STREET), toneCanvas(LA, toneAt, W.arteryLines, RAISED, 2, roads[3], STREET)];
   const roadTex = i => (roads[i] ? R.roadTexture(roads[i]) : null);
   if (NIGHT_ROAD) R.nightRoadAt = [CX, CY * ZS];                    // жребий пера ночной дороги — на мире: середина сцены
@@ -1850,7 +1854,7 @@ function step(dt) {
   if (GAME && !S.wake && !HST.inside && !seam && !UND) {
     const z = zoneOf(S.x, S.y);
     if (curZone.ring >= 0 && (z.ring !== curZone.ring || z.side !== curZone.side)) seamStart(seamKind(curZone, z));
-    else if (Math.hypot(S.x - CX, S.y - CY) > RECENTER) seamStart('recenter');
+    else if (farOff(S.x - CX, S.y - CY)) seamStart('recenter');
   }
   // разлив нилометра (канон nileLevel): секунды наверху, на юге колец эпох; внизу у шкалы — влажный след, выше девятой зарубки — ниша
   if (GAME && !UND && curZone.ring >= 1 && curZone.ring <= 9 && curZone.side === 'south') { pocket.south += dt; southSave += dt; if (southSave > 5) { southSave = 0; savePocket(); } }

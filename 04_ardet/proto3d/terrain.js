@@ -156,8 +156,8 @@ function nightRoadStroke(rc, run, i0, i1, L, kx, ky) {
 // на шаг, там хватает мазка на шаг; здесь — до единицы с лишним). Звено — четырёхугольник между точками, в каждой точке — круг её
 // ширины: стык звеньев без шва, концы круглые, как у мазков дорог. Так ложатся сходящие торцы дорог, улица дома и стёжка пробы.
 // Перо не тоньше точки холста, с запасом (NR_NIB — его полуширина): тонкий хвост торца попадал то в одну точку, то в две пополам,
-// и полотно рвалось на отдельные кольца кромки. Заметно это в дальнем ярусе, где точка — 4 ед.: он бывает и под ногами (от дома до
-// трассы мир не дособирается). Поднимается перо (run.pen) там, где мазок сузился до половины его ширины. Одна точка — полотна нет,
+// и полотно рвалось на отдельные кольца кромки. Заметнее всего это во втором ярусе, где точка полотна — 2 ед. (NR_FINE ниже): он
+// бывает и под ногами. Поднимается перо (run.pen) там, где мазок сузился до половины его ширины. Одна точка — полотна нет,
 // как в тоне
 export const NR_NIB = 0.6;
 function nightRoadRibbon(rc, run, i0, i1, L, kx, ky) {
@@ -189,14 +189,15 @@ function nightRoadRibbon(rc, run, i0, i1, L, kx, ky) {
 
 // торцы (круг правок 23.12 по проверке): тропа, что выходит на улицу, переулок или трассу, кончалась обрубком — улиц ночная дорога
 // не печатает, и полотно обрывалось круглым торцом посреди поля (у начала тропы к костру, у тропы запада; видно без флагов).
-// Теперь оно сходит на нет, как мазок, когда поднимают перо: за NR_END точек (48 ед.) ширина сужается до острия — сперва полого,
-// к концу круче; остриё — в ширину пера ленты (в дальнем ярусе — почти в тропу: мельче он не печатает). Сужается форма, а не
+// Теперь оно сходит на нет, как мазок, когда поднимают перо: за NR_END точек (24 ед.) ширина сужается до острия — сперва полого,
+// к концу круче; остриё — в ширину пера ленты. Вдвое длиннее (48 ед.) сход съедал само начало тропы: от двери дома и у ворот в
+// первое кольцо входа на неё было не видно, а тропа к фонтану вся уходила в сужение (проверка 23.12). Сужается форма, а не
 // светлота: кромка печатается там, где доля полотна — половина, и по полутону она легла бы поперёк дороги лишней линией. Где торец
 // сходит, решает место, а не список: он стоит у полосы непечатаемой дороги (ближе суммы полуширин и NR_TOUCH ед. — тропы подходят к
 // улице, а не заходят на неё), и никакая печатаемая его так же близко не подхватывает. Под флагом ?nightstreet= подхватывают улица
 // дома (both) и стёжка (trod) — там торец полной ширины: стык без шва. Торец у вещи, у другой тропы и у огня на краю диска прежний;
 // рельсы — не дорога: тропа к поезду кончается у поезда
-export const NR_END = 2 * NR_TAPER, NR_TOUCH = 4;
+export const NR_END = NR_TAPER, NR_TOUCH = 4;
 const NR_TIPS = new WeakMap();
 // линии, у которых торец сходит на нет: линия → её ход и перо по точкам (pen: 1 — полная ширина, 0 — остриё; body — ровная часть
 // хода, номера точек). Общий ход (nightRoadRun) не тронут: по нему к тропе сходится улица пробы. Считается раз на мир и пробу
@@ -349,7 +350,11 @@ function nightStreetRuns(line, L, fn) {
 // холст тона яруса: узлы → картинка, поверх — дороги и вода (артерии игры). road — полотно дорог (ночная дорога): пустой
 // объект, в него кладутся r — холст полотна от мира (вода режет его там же, где легла в тон), g — холст дневной полосы, как
 // в тоне, land — картинка узлов (земля без дорог); без него (?nightroad=0) полотна нет. Тон с ним и без него — тот же до точки.
+// road.fine — во сколько раз холст полотна (только r) мельче холста тона (NR_FINE — по ярусам: ближний к дому, второй, весь мир,
+// двор). Во втором ярусе точка тона — 4 ед., сами тропы — 4–5, а ярус этот бывает и под ногами: от дома до трассы мир не
+// дособирается. В его меру торцы кончались обрубком, а узкие тропы рвались на кольца кромки (проверка 23.12)
 // street — улица дома ночью (проба ?nightstreet=, nightStreet выше): что ложится в полотно сверх дорог
+export const NR_FINE = [1, 2, 1, 1];
 export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null, street = null) {
   const W1 = L.nx + 1, H1 = L.ny + 1;
   const small = document.createElement('canvas'); small.width = W1; small.height = H1;
@@ -370,9 +375,10 @@ export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null, st
   // полотно (ночная дорога): r — холст полотна, g — холст дневной полосы (оба в меру тона), land — картинка узлов: земля без дорог,
   // та же, что легла под тон. Слои — отдельными холстами, без чтения картинок назад: сборка места дорожает мало
   let rc = null, gc = null;
+  const f = road && road.fine || 1, rx = kx * f, ry = ky * f;
   if (road) {
-    const layer = () => { const x = document.createElement('canvas'); x.width = w; x.height = h; const k = x.getContext('2d'); k.fillStyle = 'rgb(0,0,0)'; k.fillRect(0, 0, w, h); k.lineCap = 'round'; k.lineJoin = 'round'; return [x, k]; };
-    [road.r, rc] = layer(); [road.g, gc] = layer(); road.land = small;
+    const layer = m => { const x = document.createElement('canvas'); x.width = w * m; x.height = h * m; const k = x.getContext('2d'); k.fillStyle = 'rgb(0,0,0)'; k.fillRect(0, 0, w * m, h * m); k.lineCap = 'round'; k.lineJoin = 'round'; return [x, k]; };
+    [road.r, rc] = layer(f); [road.g, gc] = layer(1); road.land = small;
   }
   const tips = rc ? nightRoadTips(lines, street) : null;                     // торцы, что сходят на нет у непечатаемых улиц
   for (const line of lines) {
@@ -389,8 +395,8 @@ export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null, st
       // дневная полоса — теми же мазками, что тон: дорога ночи — светом, всё, что легло поверх неё (вода, улицы, рельсы), — режет
       gc.strokeStyle = isRoad ? 'rgb(255,255,255)' : 'rgb(0,0,0)'; gc.lineWidth = c.lineWidth; gc.stroke();
       // полотно: дорога — по своему ходу (ширина и рука — от мира), вода режет его тем же мазком, что легла в тон
-      if (water) { rc.strokeStyle = 'rgb(0,0,0)'; rc.lineWidth = c.lineWidth; rc.stroke(); }
-      else if (isRoad) (pave ? nightRoadRibbon : nightRoadLay)(rc, run, i0, i1, L, kx, ky);
+      if (water) { rc.strokeStyle = 'rgb(0,0,0)'; rc.lineWidth = c.lineWidth * f; rc.stroke(); }
+      else if (isRoad) (pave ? nightRoadRibbon : nightRoadLay)(rc, run, i0, i1, L, rx, ry);
     };
     for (let i = 0; i < line.pts.length; i++) {
       const p = line.pts[i];
@@ -399,12 +405,12 @@ export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null, st
       const X = (p.x - L.x0) * kx, Y = (p.y - L.y0) * ky;
       if (!open) {
         c.beginPath(); c.moveTo(X, Y); open = true; hw = p.hw || 3; water = line.kind === 'river'; i0 = i;
-        if (rc) { gc.beginPath(); gc.moveTo(X, Y); if (water) { rc.beginPath(); rc.moveTo(X, Y); } }
-      } else { c.lineTo(X, Y); if (rc) { gc.lineTo(X, Y); if (water) rc.lineTo(X, Y); } }
+        if (rc) { gc.beginPath(); gc.moveTo(X, Y); if (water) { rc.beginPath(); rc.moveTo(X * f, Y * f); } }
+      } else { c.lineTo(X, Y); if (rc) { gc.lineTo(X, Y); if (water) rc.lineTo(X * f, Y * f); } }
     }
     flush(line.pts.length - 1);
   }
   // стёжка (trod) — в то же полотно, своим ходом: в линиях мира её нет
-  if (rc && street) for (const { line, run } of street.trod) nightStreetRuns(line, L, (i0, i1) => nightRoadRibbon(rc, run, i0, i1, L, kx, ky));
+  if (rc && street) for (const { line, run } of street.trod) nightStreetRuns(line, L, (i0, i1) => nightRoadRibbon(rc, run, i0, i1, L, rx, ry));
   return cv;
 }

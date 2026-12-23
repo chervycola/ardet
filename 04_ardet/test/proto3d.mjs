@@ -1402,7 +1402,7 @@ test('игра в объёме, мир: ждёт за заглавной, про
     && /enter: \(\{ quiet \}\) => \{ S\.held = false; \$\('p3c'\)\.tabIndex = 0; if \(S\.wakeDue && !quiet\) S\.wake = \{ t: 0, len: HST\.first \? WAKE\.FIRST : WAKE\.AGAIN, first: HST\.first \}; S\.wakeDue = false; \},/.test(mn), 'пробуждение начинается с загрузкой листа, а не со входом');
   ok(/if \(S\.held \|\| S\.busy\) return;/.test(mn) && /if \(!dbgOn\(\) && \/\^Digit\[1-9\]\$\/\.test\(e\.code\)\) return;/.test(mn), 'клавиши мира слышны на заглавной или цифры пробы — в игре');
   ok(/const xy = \/\^xy:/.test(mn) && /if \(!\(SC\.xy && !first\)\) \{ S\.yaw = /.test(mn), 'сцены «точка» нет или взгляд в ней сбрасывается');
-  ok(/if \(GAME && !S\.wake && !HST\.inside && !seam && !UND\) \{/.test(mn) && /else if \(Math\.hypot\(S\.x - CX, S\.y - CY\) > RECENTER\) seamStart\('recenter'\);/.test(mn) && /const RECENTER = /.test(mn)
+  ok(/if \(GAME && !S\.wake && !HST\.inside && !seam && !UND\) \{/.test(mn) && /else if \(farOff\(S\.x - CX, S\.y - CY\)\) seamStart\('recenter'\);/.test(mn)
     && /if \(!moveTo\(\{ x: S\.x, y: S\.y \}, false, true\)\)/.test(mn), 'мир не дособирается вокруг идущего');
   ok(/if \(!SCENES\[key\] && !SC\.xy\) \{/.test(mn) && /if \(!keep\) \{ keys\.clear\(\); stick\.on = false; showStick\(false\);( lookPend\.x = 0; lookPend\.y = 0;)? \}/.test(mn), 'в «точке» странника сдвигает поиск места, или досборка мира отпускает клавиши');
   ok(/jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,/.test(mn) && /draw\(\);\n    const c = \$\('p3c'\), k = Math\.min\(1, 640 \/ c\.width\)/.test(mn), 'оболочке не отдан перенос, кадр, бумага или правка');
@@ -8055,10 +8055,11 @@ test('Г7 · ?nightroad=0 (и off, none) — прежняя игра: шейде
   // у ярусов нет; без флага — полотно у всех четырёх ярусов
   const re = (/\n  const roads = ([^;]+);/.exec(G7.mn) || [])[1], te = (/\n  const roadTex = ([^;]+);/.exec(G7.mn) || [])[1];
   ok(re && te, 'в main.js нет полотна ярусов');
-  const mk = v => new Function('NIGHT_ROAD', 'document', 'return ' + re + ';')(v, { createElement: () => ({}) });
+  const mk = v => new Function('NIGHT_ROAD', 'document', 'NR_FINE', 'return ' + re + ';')(v, { createElement: () => ({}) }, TRN.NR_FINE);
   const texOf = v => { const roads = mk(v), f = new Function('roads', 'R', 'return ' + te + ';')(roads, { roadTexture: r => 'текстура полотна ' + roads.indexOf(r) }); return [0, 1, 2, 3].map(i => [roads[i] === undefined ? 'нет' : 'есть', f(i)]); };
   for (const v of OFF) eq(texOf(v), [0, 1, 2, 3].map(() => ['нет', null]), 'полотно ярусов и его текстуры при ?nightroad=0:');
   for (const v of ON) eq(texOf(v), [0, 1, 2, 3].map(i => ['есть', 'текстура полотна ' + i]), 'полотно ярусов и его текстуры (' + v + '):');
+  for (const v of ON) eq(mk(v).map(o => o.fine), TRN.NR_FINE, 'мера полотна по ярусам (' + v + '):');
   // каждый из четырёх ярусов берёт своё полотно: сборка земли — холсты, рисовальщик — текстуры
   eq([...G7.mn.matchAll(/toneCanvas\((L[A012]),[^()]*\broads\[(\d)\]/g)].map(m => m[1] + ':' + m[2]).sort(), ['L0:0', 'L1:1', 'L2:2', 'LA:3'], 'ярусы и их полотно в сборке земли:');
   eq([...G7.mn.matchAll(/\n  R\.addLevel\(\{ \.\.\.(L[A012]),.*\broadTex\((\d)\)/g)].map(m => m[1] + ':' + m[2]).sort(), ['L0:0', 'L1:1', 'L2:2', 'LA:3'], 'ярусы и текстуры их полотна у рисовальщика:');
@@ -8312,6 +8313,10 @@ test('Г7 · миг смены света: пока светлеющее пол�
     eq(at(1, lum, H), lum < 0.42 && H < 0.88 ? C.BONE : 0, `ночью кромка при яркости ${lum}, жребий ${H}:`);
     eq(at(0, lum, H), 0, `днём кромка при яркости ${lum}, жребий ${H}:`);
   }
+  // порог светлоты один и у краски, и у нажима: 0,42; к ночи по светлому перо сходит. Штрих — клетка мира в пять точек
+  for (const nk of [0.17, 0.3, 0.6]) eq([0.2, 0.41, 0.43, 0.45, 0.9].map(l => at(nk, l, 1e-6)), [C.BONE, C.BONE, C.NIGHT, C.NIGHT, C.NIGHT], `ночь дороги ${nk}: краска кромки по светлоте земли:`);
+  eq([0.41, 0.43, 0.45].map(l => [0.3, 0.6].map(H => at(0.8, l, H))), [[C.BONE, C.BONE], [C.NIGHT, 0], [C.NIGHT, 0]], 'к ночи нажим по светлому — вполовину, по тёмному — полный:');
+  ok(/if \(nrHash\(floor\(wp \/ 5\.0\) \+ 11\.0\) < pen\)/.test(G7.fs), 'клетка жребия пера — не пять точек мира');
   // сумерки и рассвет под ?dusk=1: ключ ночи там до 0,9, и клеток пера выпадало впятеро больше; теперь кромка та же, что ночью
   const dusk = p => RND.nightRoadKey(SKYM.skyProbe(G7.skyF(p), GSKY.skyAt(p), { dusk: true })), K = [];
   for (let p = 0.42; p < 0.5; p += 0.002) if (!GSKY.skyAt(p).sun) K.push(dusk(p));
@@ -8487,7 +8492,7 @@ const ns = () => NSc || (NSc = (() => {
   const street = mode => TRN.nightStreet(mode, W.arteryLines, step);
   // ярус самописцем (мазки и заливки без растра) на линиях мира; земля — ровным тоном квартала
   const tier = (x0, y0, x1, y1) => ({ x0, y0, x1, y1, nx: 4, ny: 4, sx: (x1 - x0) / 4, sy: (y1 - y0) / 4, H: new Float32Array(25) });
-  const rec = (L, ppp, st, lines = W.arteryLines) => nsWithRec(() => { const road = {}, cv = TRN.toneCanvas(L, () => 0.44, lines, G7_RAISED, ppp, road, st); return { L, cv, road, k: cv.width / (L.x1 - L.x0) }; });
+  const rec = (L, ppp, st, lines = W.arteryLines, fine = 1) => nsWithRec(() => { const road = fine > 1 ? { fine } : {}, cv = TRN.toneCanvas(L, () => 0.44, lines, G7_RAISED, ppp, road, st); return { L, cv, road, k: cv.width / (L.x1 - L.x0) }; });
   // чей мазок: его первый шаг — шаг хода линии мира (белые мазки полотна) или шаг по самим её точкам (мазки тона, дневной
   // полосы, воды). Одной точки мало: тропы сходятся в сеть и делят точки
   const WHITE = 'rgb(255,255,255)', BLACK = 'rgb(0,0,0)';
@@ -8609,10 +8614,10 @@ test('ночные улицы · без флага полотно то же, ч�
     if (ppp >= 1) { nsSame(got.circles, want.circles, name + ': круги лент без флага — не одни торцы:'); nsSame(got.quads, want.quads, name + ': звенья лент без флага — не одни торцы:'); }
     else eq([got.circles.length, got.quads.length], [want.circles.length, want.quads.length], name + ': лент без флага больше, чем торцов:');
   }
-  // и по всему городку: улица дома без флага в полотно не ложится (у коротких троп мазка нет: вся тропа — сходящий торец)
+  // и по всему городку: улица дома без флага в полотно не ложится, а у каждой тропы есть ровная часть — вся в сходящий торец не уходит ни одна
   const town = N.rec(N.TOWN, 0.25), all = W.arteryLines.filter(l => TRN.nightRoadLine(l) && N.inTier(l, N.TOWN));
   const want = all.map(l => l.id).sort(), whole = all.filter(l => { const r = TRN.nightRoadTips(W.arteryLines).get(l); return r && r.body[0] >= r.body[1]; }).map(l => l.id);
-  ok(want.length >= 40 && !want.includes(TRN.NS_STREET) && !want.some(id => N.NEVER.includes(id)), 'дороги городка не те'); eq(whole, ['road:town-p-fountain'], 'тропы короче своего торца:');
+  ok(want.length >= 40 && !want.includes(TRN.NS_STREET) && !want.some(id => N.NEVER.includes(id)), 'дороги городка не те'); eq(whole, [], 'тропы короче своего торца:');
   eq(N.ids(town, town.road.r, N.WHITE), want.filter(id => !whole.includes(id)), 'в полотне без флага:');
   eq(N.ids(town, town.road.g, N.WHITE), want, 'в дневной полосе без флага:');
 });
@@ -8856,7 +8861,7 @@ test('ночные улицы · ближний ярус сцены дома: у
   }
 });
 
-test('Г7 · торцы: тропа, что кончается у непечатаемой улицы, переулка или трассы, сходит на нет мазком пера за 48 ед. — формой, без полутона; под ?nightstreet= торцы у улицы дома — полной ширины; прочие концы — прежние', () => {
+test('Г7 · торцы: тропа, что кончается у непечатаемой улицы, переулка или трассы, сходит на нет мазком пера за 24 ед. — формой, без полутона; под ?nightstreet= торцы у улицы дома — полной ширины; прочие концы — прежние', () => {
   const N = ns(), lines = W.arteryLines, prints = TRN.nightRoadLine, hw = p => p.hw || 3, last = a => a[a.length - 1];
   // какие торцы сходят — независимый счёт: просвет от конца до края ближайшей непечатаемой дороги и ближайшей печатаемой, по отрезкам
   const gap = (p, l) => { let m = 1e9; const Q = l.pts; for (let i = 0; i + 1 < Q.length; i++) { const a = Q[i], b = Q[i + 1]; if (!a.st || !b.st) continue; const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
@@ -8872,12 +8877,12 @@ test('Г7 · торцы: тропа, что кончается у непечат
   eq(faded(null), cut.map(name).sort(), 'сходят на нет не те торцы:');
   // под флагом (both — улица дома, trod — стёжка) две тропы у улицы дома продолжаются: их торцы — полной ширины, прочие сходят
   for (const m of TRN.NIGHT_STREETS) eq(faded(N.street(m)), cut.map(name).filter(s => s !== 'west ↤' && s !== 'town-p-quarter ↤').sort(), m + ': сходят на нет не те торцы:');
-  // ход сходящего торца: перо поднимается за 40–60 ед., ширина убывает ровно — сперва полого, к концу круче; дальше — полная; общий
+  // ход сходящего торца: перо поднимается за 20–30 ед. (вдвое длиннее он съедал начало тропы — входа на неё ночью было не видно), ширина убывает ровно — сперва полого, к концу круче; дальше — полная; общий
   // ход дороги не тронут (по нему сходится улица пробы)
   for (const { l, i } of cut) { const r = TRN.nightRoadTips(lines).get(l), base = TRN.nightRoadRun(l), n = l.pts.length, id = l.id, at = s => (i ? n - 1 - s : s), T = i ? n - 1 - r.body[1] : r.body[0];
     ok(!('pen' in base) && r.x === base.x && r.y === base.y && r.hw === base.hw, id + ': ход дороги тронут');
     let len = 0; for (let s = 0; s < T; s++) len += Math.hypot(r.x[at(s + 1)] - r.x[at(s)], r.y[at(s + 1)] - r.y[at(s)]);
-    ok(len >= 40 && len <= 60, `${id}: торец сходит за ${len.toFixed(0)} ед.`);
+    ok(len >= 20 && len <= 30, `${id}: торец сходит за ${len.toFixed(0)} ед.`); ok(T <= (n - 1) / 2, id + ': в сужение ушла вся тропа');
     const w = Array.from({ length: T + 1 }, (_, s) => r.pen[at(s)]), d = w.slice(1).map((v, s) => v - w[s]);
     ok(w[0] === 0 && w[T] === 1 && d.every(v => v > 0) && d.every((v, s) => s === 0 || v < d[s - 1]) && w[T / 2] > 0.6 && w[T / 2] < 0.9, `${id}: ширина сходит не мазком: ${w.map(v => v.toFixed(2))}`);
     ok([...r.pen.keys()].every(j => (i ? j <= n - 1 - T : j >= T) === (r.pen[j] === 1)), id + ': дальше от торца дорога у́же себя'); }
@@ -8897,47 +8902,107 @@ test('Г7 · торцы: тропа, что кончается у непечат
   // мазки — самописцем: у сходящей тропы — от ровной части до дальнего конца, у прочих — от конца до конца; лента — у одного торца;
   // дневная полоса — на всю тропу: ночью её снимают целиком, и под остриём полоса дня не выглядывает
   const o = N.rec(L, 4, null, toy), run = l => TRN.nightRoadRun(l), pt = (l, i) => [run(l).x[i], run(l).y[i]], R2 = v => +v.toFixed(2), ink = q => [q.w, q.s, ...[q.pts[0], last(q.pts)].flatMap(v => toW(o, v)).map(R2)], n = toy[1].pts.length - 1;
-  eq(o.road.r.strokes.map(ink), [[toy[1], 8, n], [toy[2], 0, 20], [toy[3], 0, 15]].map(([l, i, j]) => [20, N.WHITE, ...[...pt(l, i), ...pt(l, j)].map(R2)]), 'игрушечный мир: мазки полотна (ширина, краска, от и до):');
-  const C = N.laid(o, o.road.r); eq([C.circles.length, C.ink, C.circles[0][2], C.circles[8][2]], [9, [N.WHITE], TRN.NR_NIB / 4, 2.5], 'игрушечный мир: лента торца — круги, краска, ширина от острия до ровной части:');
+  eq(o.road.r.strokes.map(ink), [[toy[1], TRN.NR_END, n], [toy[2], 0, 20], [toy[3], 0, 15]].map(([l, i, j]) => [20, N.WHITE, ...[...pt(l, i), ...pt(l, j)].map(R2)]), 'игрушечный мир: мазки полотна (ширина, краска, от и до):');
+  const C = N.laid(o, o.road.r); eq([C.circles.length, C.ink, C.circles[0][2], last(C.circles)[2]], [TRN.NR_END + 1, [N.WHITE], TRN.NR_NIB / 4, 2.5], 'игрушечный мир: лента торца — круги, краска, ширина от острия до ровной части:');
   eq(o.road.g.strokes.filter(q => q.s === N.WHITE).map(ink)[0], [20, N.WHITE, 108, 60, 276, 60], 'игрушечный мир: дневная полоса у торца сошла вместе с полотном:');
   // растром: тон прежний до точки; торец расширяется от острия ровно; по оси он чисто белый — сходит форма, а не светлота
   const road = {}, plain = TRN.toneCanvas(L, () => 0.5, toy, G7_RAISED, 4), cv = TRN.toneCanvas(L, () => 0.5, toy, G7_RAISED, 4, road);
   { let d = 0; for (let i = 0; i < cv.data.length; i++) if (cv.data[i] !== plain.data[i]) d++; eq(d, 0, 'торцы меняют тон земли, точек:'); }
   const px = (x, y) => road.r.data[(Math.round(y * 4) * road.r.width + Math.round((x - 80) * 4)) * 4], col = x => { let c = 0; for (let v = -32; v <= 32; v++) if (px(x, 60 + v / 4) > 127) c++; return c; };
-  const wd = [110, 114, 120, 126, 132, 140, 150].map(col);
-  ok(wd.every((v, k) => k === 0 || v > wd[k - 1]) && wd[0] <= 4 && wd[4] >= 13 && wd[4] <= 17 && wd[6] >= 19 && wd[6] <= 21, 'игрушечная тропа у переулка: ширина от острия, точек: ' + wd);
+  const wd = [109, 111, 114, 117, 120, 124, 130].map(col);
+  ok(wd.every((v, k) => k === 0 || v > wd[k - 1]) && wd[0] <= 4 && wd[4] >= 13 && wd[4] <= 17 && wd[6] >= 19 && wd[6] <= 21, 'игрушечный торец, ширина от острия, точек: ' + wd);
   { const r = tip.get(toy[1]), low = s => Math.min(...[...Array(9).keys()].map(k => px(r.x[s] + (r.x[s + 1] - r.x[s]) * k / 8, r.y[s] + (r.y[s + 1] - r.y[s]) * k / 8))); eq([1, 2, 3, 4, 5, 6].map(low), Array(6).fill(255), 'по оси сходящего торца — полутон:'); }
 });
 
-test('Г7 · торцы в точках холста: полотно сходящего торца — один кусок в каждом ярусе и при любом сдвиге сетки (в дальнем точка — 4 ед., и тонкий хвост рвался на кольца кромки); дорога кончается у самой улицы', () => {
-  const N = ns(), all = W.arteryLines, S = 6, M = 3; let cases = 0;
+// полотно у торца — растром: точка холста берёт долю, накрытую заливкой (6 × 6 проб), заливки ложатся одна поверх другой, как у
+// холста браузера; выборка между точками — билинейная, как в шейдере. Ярус — [точек тона на единицу, во сколько раз полотно
+// мельче]: меры игры (main.js toneCanvas и NR_FINE) — двор, ближний ярус, второй
+const tipTiers = () => [[2, TRN.NR_FINE[3]], [1, TRN.NR_FINE[0]], [0.25, TRN.NR_FINE[1]]];
+const tipRaster = (N, P, lines, [ppp, fine], sx, sy) => {
+  const S = 6, k = ppp * fine, at = (q, s) => (Math.floor((Math.min(P[0][q], P[1][q]) - 12) * k) + s / 3) / k, size = q => fine * Math.ceil((Math.ceil((Math.abs(P[0][q] - P[1][q]) + 24) * k) + 2) / fine);
+  const x0 = at(0, sx), y0 = at(1, sy), w = size(0), h = size(1), o = N.rec(N.tier(x0, y0, x0 + w / k, y0 + h / k), ppp, null, lines, fine), c = new Float64Array(w * h);
+  eq([o.road.r.width, o.road.r.height], [w, h], 'холст полотна не в свою меру:');
+  for (const f of o.road.r.fills) { const xs = f.c ? [f.c[0] - f.c[2], f.c[0] + f.c[2]] : f.pts.map(p => p[0]), ys = f.c ? [f.c[1] - f.c[2], f.c[1] + f.c[2]] : f.pts.map(p => p[1]);
+    const inside = f.c ? (x, y) => (x - f.c[0]) ** 2 + (y - f.c[1]) ** 2 <= f.c[2] ** 2 : (x, y) => { let a = 0, b = 0; f.pts.forEach(([u, v], i) => { const [u1, v1] = f.pts[(i + 1) % 4], z = (u1 - u) * (y - v) - (v1 - v) * (x - u); if (z >= 0) a++; if (z <= 0) b++; }); return a === 4 || b === 4; };
+    for (let j = Math.max(0, Math.floor(Math.min(...ys))); j < Math.min(h, Math.ceil(Math.max(...ys))); j++) for (let i = Math.max(0, Math.floor(Math.min(...xs))); i < Math.min(w, Math.ceil(Math.max(...xs))); i++) {
+      let a = 0; for (let q = 0; q < S * S; q++) if (inside(i + (q % S + 0.5) / S, j + (Math.floor(q / S) + 0.5) / S)) a++;
+      c[j * w + i] = 1 - (1 - c[j * w + i]) * (1 - a / S / S); } }
+  // мазки ровной части: отрезки круглым концом, той же пробой
+  for (const q of o.road.r.strokes) for (let n = 0; n + 1 < q.pts.length; n++) { const [ax, ay] = q.pts[n], [bx, by] = q.pts[n + 1], R = q.w / 2, dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+    for (let j = Math.max(0, Math.floor(Math.min(ay, by) - R)); j < Math.min(h, Math.ceil(Math.max(ay, by) + R)); j++) for (let i = Math.max(0, Math.floor(Math.min(ax, bx) - R)); i < Math.min(w, Math.ceil(Math.max(ax, bx) + R)); i++) {
+      let a = 0; for (let q1 = 0; q1 < S * S; q1++) { const x = i + (q1 % S + 0.5) / S, y = j + (Math.floor(q1 / S) + 0.5) / S, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)); if ((x - ax - dx * t) ** 2 + (y - ay - dy * t) ** 2 <= R * R) a++; }
+      c[j * w + i] = Math.max(c[j * w + i], a / S / S); } }
+  // доля полотна в точке мира
+  const cov = (X, Y) => { const u0 = (X - x0) * k - 0.5, v0 = (Y - y0) * k - 0.5, a = Math.floor(u0), b = Math.floor(v0), u = u0 - a, v = v0 - b, g = (i, j) => (i < 0 || j < 0 || i >= w || j >= h ? 0 : c[j * w + i]);
+    return (g(a, b) * (1 - u) + g(a + 1, b) * u) * (1 - v) + (g(a, b + 1) * (1 - u) + g(a + 1, b + 1) * u) * v; };
+  return { c, w, h, k, x0, y0, cov };
+};
+
+test('Г7 · торцы в точках холста: полотно сходящего торца — один кусок в каждом ярусе и при любом сдвиге сетки (во втором ярусе точка — 2 ед., и тонкий хвост рвался на кольца кромки); дорога кончается у самой улицы', () => {
+  const N = ns(), all = W.arteryLines, M = 3; let cases = 0;
   for (const [line, r] of TRN.nightRoadTips(all)) {
     const n = line.pts.length, end = r.pen[0] < 0.5 ? 0 : n - 1, join = end ? r.body[1] : r.body[0], P = [end, join].map(i => [r.x[i], r.y[i]]);
     // мир вокруг торца: сама тропа и всё, что проходит рядом, — торец в нём тот же, а сборка яруса дешевле
     const lines = all.filter(l => l === line || l.pts.some(p => Math.hypot(p.x - P[0][0], p.y - P[0][1]) < 60));
-    for (const k of [2, 1, 0.25]) for (const sx of [0, 1, 2]) for (const sy of [0, 1, 2]) {
-      const at = (q, s) => (Math.floor((Math.min(P[0][q], P[1][q]) - 12) * k) + s / 3) / k, size = q => Math.ceil((Math.abs(P[0][q] - P[1][q]) + 24) * k) + 2, x0 = at(0, sx), y0 = at(1, sy), w = size(0), h = size(1);
-      const o = N.rec(N.tier(x0, y0, x0 + w / k, y0 + h / k), k, null, lines), why = `${line.id}, точка холста ${1 / k} ед., сдвиг сетки ${sx}/3, ${sy}/3`;
-      // точка холста берёт долю, накрытую заливкой (6 × 6 проб); заливки ложатся одна поверх другой, как у холста браузера
-      const c = new Float64Array(w * h);
-      for (const f of o.road.r.fills) { const xs = f.c ? [f.c[0] - f.c[2], f.c[0] + f.c[2]] : f.pts.map(p => p[0]), ys = f.c ? [f.c[1] - f.c[2], f.c[1] + f.c[2]] : f.pts.map(p => p[1]);
-        const inside = f.c ? (x, y) => (x - f.c[0]) ** 2 + (y - f.c[1]) ** 2 <= f.c[2] ** 2 : (x, y) => { let a = 0, b = 0; f.pts.forEach(([u, v], i) => { const [u1, v1] = f.pts[(i + 1) % 4], z = (u1 - u) * (y - v) - (v1 - v) * (x - u); if (z >= 0) a++; if (z <= 0) b++; }); return a === 4 || b === 4; };
-        for (let j = Math.max(0, Math.floor(Math.min(...ys))); j < Math.min(h, Math.ceil(Math.max(...ys))); j++) for (let i = Math.max(0, Math.floor(Math.min(...xs))); i < Math.min(w, Math.ceil(Math.max(...xs))); i++) {
-          let a = 0; for (let q = 0; q < S * S; q++) if (inside(i + (q % S + 0.5) / S, j + (Math.floor(q / S) + 0.5) / S)) a++;
-          c[j * w + i] = 1 - (1 - c[j * w + i]) * (1 - a / S / S); } }
-      // выборка между точками — билинейная, как в шейдере; кромка печатается вокруг каждого куска, где доля полотна больше половины
+    for (const T of tipTiers()) for (const sx of [0, 1, 2]) for (const sy of [0, 1, 2]) {
+      const { c, w, h, k, x0, y0 } = tipRaster(N, P, lines, T, sx, sy), why = `${line.id}, точка полотна ${1 / k} ед., сдвиг сетки ${sx}/3, ${sy}/3`;
+      // кромка печатается вокруг каждого куска, где доля полотна больше половины
       const W3 = (w - 1) * M, H3 = (h - 1) * M, on = new Uint8Array(W3 * H3);
       for (let j = 0; j < H3; j++) for (let i = 0; i < W3; i++) { const a = Math.floor(i / M), b = Math.floor(j / M), u = i / M - a, v = j / M - b, z = b * w + a;
         if ((c[z] * (1 - u) + c[z + 1] * u) * (1 - v) + (c[z + w] * (1 - u) + c[z + w + 1] * u) * v > 0.5) on[j * W3 + i] = 1; }
       let parts = 0, near = 1e9;
-      for (let s = 0; s < on.length; s++) if (on[s] === 1) { parts++; const Q = [s]; on[s] = 2;
-        while (Q.length) { const z = Q.pop(), x = z % W3, y = (z - x) / W3; near = Math.min(near, Math.hypot((x / M + 0.5) / k + x0 - P[0][0], (y / M + 0.5) / k + y0 - P[0][1]));
-          for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (a >= 0 && b >= 0 && a < W3 && b < H3 && on[b * W3 + a] === 1) { on[b * W3 + a] = 2; Q.push(b * W3 + a); } } }
+      for (let s = 0; s < on.length; s++) if (on[s] === 1) { const Q = [s]; let size = 0, close = 1e9; on[s] = 2;
+        while (Q.length) { const z = Q.pop(), x = z % W3, y = (z - x) / W3; size++; close = Math.min(close, Math.hypot((x / M + 0.5) / k + x0 - P[0][0], (y / M + 0.5) / k + y0 - P[0][1]));
+          for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (a >= 0 && b >= 0 && a < W3 && b < H3 && on[b * W3 + a] === 1) { on[b * W3 + a] = 2; Q.push(b * W3 + a); } }
+        if (close < 24) parts++; near = Math.min(near, close); }
       eq(parts, 1, why + ': кусков полотна у торца'); cases++;
-      ok(near > 0.4 && near < (k < 1 ? 18 : 4), `${why}: полотно кончается в ${near.toFixed(1)} ед. от конца дороги`);
+      ok(near > 0.2 && near < (k < 1 ? 5 : 3), `${why}: полотно кончается в ${near.toFixed(1)} ед. от конца дороги`);
     }
   }
   eq(cases, 270, 'случаев (торцы × ярусы × сдвиги):');
+});
+
+test('Г7 · торцы: напечатанная ширина хвоста в каждом ярусе убывает к концу и нигде не толще самой тропы (во втором ярусе у трассы тропы кончались обрубком и булавой, проверка 23.12)', () => {
+  const N = ns(), all = W.arteryLines; let cases = 0;
+  // меры ярусов — те же, с какими их собирает игра
+  eq(TRN.NR_FINE, [1, 2, 1, 1], 'во сколько раз полотно мельче тона (ближний, второй, мир, двор):');
+  eq([...g7().mn.matchAll(/toneCanvas\((L[A012]), toneAt, W\.arteryLines, RAISED, ([\d./ ]+), roads\[(\d)\]/g)].map(m => [m[1], new Function('return ' + m[2])(), +m[3]]), [['L0', 1, 0], ['L1', 0.25, 1], ['L2', 1 / 16, 2], ['LA', 2, 3]], 'меры ярусов в сборке земли:');
+  for (const [line, r] of TRN.nightRoadTips(all)) {
+    const n = line.pts.length, dir = r.pen[0] < 0.5 ? 1 : -1, end = dir > 0 ? 0 : n - 1, far = end + dir * 8, P = [end, far].map(i => [r.x[i], r.y[i]]);
+    // тропа и непечатаемые улицы рядом: чужое полотно ширину не путает
+    const lines = all.filter(l => l === line || (l.kind === 'road' && !TRN.nightRoadLine(l) && l.pts.some(p => Math.hypot(p.x - P[0][0], p.y - P[0][1]) < 60)));
+    // точка оси в d ед. от конца и ширина поперёк
+    const on = d => { let i = end; for (;;) { const a = i, b = i + dir, l = Math.hypot(r.x[b] - r.x[a], r.y[b] - r.y[a]); if (d <= l || b + dir < 0 || b + dir >= n) return [r.x[a] + (r.x[b] - r.x[a]) * d / l, r.y[a] + (r.y[b] - r.y[a]) * d / l, (r.x[b] - r.x[a]) / l, (r.y[b] - r.y[a]) / l]; d -= l; i = b; } };
+    for (const T of tipTiers()) for (const [sx, sy] of [[0, 0], [1, 2], [2, 1]]) {
+      const R = tipRaster(N, P, lines, T, sx, sy), wide = d => { const [x, y, ux, uy] = on(d); let c = 0; for (let v = -7; v <= 7; v += 0.1) if (R.cov(x - uy * v, y + ux * v) > 0.5) c++; return c / 10; };
+      const why = `${line.id}, точка полотна ${1 / R.k} ед., сдвиг ${sx}/3, ${sy}/3`, body = [30, 33, 36, 39].map(wide).reduce((a, b) => a + b) / 4, D = [4, 8, 12, 16, 20], w = D.map(wide), full = 2 * line.pts[far].hw;
+      ok(Math.abs(body - full) < 0.6, `${why}: тропа шириной ${full} напечатана шириной ${body.toFixed(1)}`);
+      ok(w.every(v => v <= body + 0.6) && w.every((v, i) => i === 0 || v >= w[i - 1] - 0.5), `${why}: хвост толще тропы (${body.toFixed(1)}) или растёт к концу: ${w.map(v => v.toFixed(1))}`);
+      ok(w[0] > 0 && w[0] <= 0.8 * body && w[4] >= 0.8 * body, `${why}: хвост не сходит на нет: ${w.map(v => v.toFixed(1))} при тропе ${body.toFixed(1)}`); cases++;
+    }
+  }
+  eq(cases, 90, 'случаев (торцы × ярусы × сдвиги):');
+});
+
+test('Г7 · полотно мельче тона (второй ярус): дороги, вода, что его режет, улица и стёжка пробы лежат в нём так же, как в ярусе вдвое подробнее; тон и дневная полоса — в прежнюю меру', () => {
+  const N = ns(), R = v => +v.toFixed(6), sig = cv => ({ size: [cv.width, cv.height], strokes: cv.strokes.map(q => [R(q.w), q.s, q.pts.map(p => p.map(R))]), fills: cv.fills.map(q => (q.c ? q.c.map(R) : q.pts.map(p => p.map(R)))) });
+  const same = (a, b, m) => { const A = sig(a), B = sig(b); eq(A.size, B.size, m + ' — холст:'); eq([A.strokes.length, A.fills.length], [B.strokes.length, B.fills.length], m + ' — мазков и заливок:'); nsSame(A.strokes, B.strokes, m + ' — мазки:'); nsSame(A.fills, B.fills, m + ' — заливки:'); };
+  for (const m of [null, ...TRN.NIGHT_STREETS]) for (const [L, ppp, name] of [[N.TOWN, 0.25, 'городок'], [N.NEXT, 1, 'ярус у дома']]) {
+    const st = m && N.street(m), fine = N.rec(L, ppp, st, W.arteryLines, 2), twice = N.rec(L, 2 * ppp, st), plain = N.rec(L, ppp, st), why = `${name}, проба ${m || 'нет'}`;
+    same(fine.road.r, twice.road.r, why + ': полотно'); same(fine.road.g, plain.road.g, why + ': дневная полоса'); same(fine.cv, plain.cv, why + ': тон');
+    if (L === N.TOWN) ok(fine.road.r.strokes.some(q => q.s === N.BLACK), why + ': воды в ярусе нет — проверять нечего');
+  }
+});
+
+test('досборка вокруг идущего: до конца второго яруса земли странник не доходит — третий (клетка 160 × 80 ед., точка полотна 16 ед.) под ногами не бывает', () => {
+  const mn = g7().mn, m = /const RECENTER = (\d+);/.exec(mn), y = /\nconst RECENTER_Y = (\d+), farOff = (\(dx, dy\) => [^;]+);/.exec(mn);
+  ok(m && y, 'в main.js нет правила досборки');
+  const far = new Function('RECENTER', 'RECENTER_Y', 'return ' + y[2] + ';')(+m[1], +y[1]);
+  const L = /const L1 = makeLevel\(H, CX, CY, \{ x0: CX - (\d+), y0: CY - (\d+), nx: (\d+), ny: (\d+), sx: (\d+), sy: (\d+), hole: L0 \}\);/.exec(mn).slice(1).map(Number);
+  eq([2 * L[0], 2 * L[1]], [L[2] * L[4], L[3] * L[5]], 'второй ярус стоит не посередине:');
+  // кругом: где мир ещё не дособирают, там под ногами — второй ярус, и до его края не меньше пяти шагов сетки
+  for (let a = 0; a < 360; a++) { const u = Math.cos(a * Math.PI / 180), v = Math.sin(a * Math.PI / 180); let d = 0; while (!far(u * d, v * d)) d += 5; ok(d >= 1500 && Math.abs(u * d) <= L[0] - 5 * L[4] && Math.abs(v * d) <= L[1] - 5 * L[5], `${a}°: мир дособирается в ${d} ед., это у края яруса или слишком часто`); }
+  eq([far(2399, 0), far(2401, 0), far(0, 1839), far(0, -1841), far(100, 1841)], [false, true, false, true, true], 'правило досборки:');
 });
 
 console.log(`${pass}/${pass + fail} passed`);
