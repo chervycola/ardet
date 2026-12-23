@@ -88,6 +88,19 @@ function strip(k, ri, m) {
   return out;
 }
 
+// где языки отрезка встают на этой земле: на ровном соседи стоят вперебивку; на откосе «вперёд» и «назад» — разные полки, и ряд рвался бы
+// на отдельные костры: там все встают на одну сторону, к смотрящему, — первые два ряда внутрь, третий наружу. Помнится, пока сцена та же
+let placed = { ground: null, cx: 0, cy: 0, map: new Map() };
+function stand(list, ri, ground) {
+  const got = placed.map.get(list); if (got) return got;
+  const out = list.map(q => {
+    const a = Math.abs(q.z), h = z => ground(q.x + q.ex * z, q.y + q.ey * z), z = Math.abs(h(a) - h(-a)) > LEVEL.STEP ? (ri === 2 ? a : -a) * (q.z > 0 ? 1 : 0.5) : q.z, x = q.x + q.ex * z, y = q.y + q.ey * z;
+    return { q, x, y, Y: ground(x, y), fall: fallAt(x, y) };
+  });
+  placed.map.set(list, out);
+  return out;
+}
+
 let cover = null;                                         // где сейчас стоят языки: середина и даль — для точек огня вдали
 // языки вокруг середины сцены (cx, cy); ground(x, y) — высота земли. Отдаёт по N чисел на язык: X, Y, Z, рост, полуширина у земли, зерно
 // 0…1, fall 0…1, вид (KIND). at — откуда мерить даль, если идущий ушёл от середины (main.js тогда зовёт ещё раз): места языков от этого
@@ -95,6 +108,7 @@ let cover = null;                                         // где сейчас
 export function rimFlames({ cx, cy, ground, at = null }) {
   const [fx, fy] = at || [cx, cy];
   cover = null;
+  if (placed.ground !== ground || placed.cx !== cx || placed.cy !== cy) placed = { ground, cx, cy, map: new Map() };
   if (Math.abs(townDist(fx, fy) - DM) - 150 > RIMF.REACH) return new Float32Array(0);
   const out = [], put = (x, y, H, R, seed, fall, kind, Y = ground(x, y)) => out.push(x - cx, Y, y - cy, H, R, seed, fall, kind);
   // отрезки кромки — от ближнего к идущему в обе стороны, пока не кончится даль
@@ -111,17 +125,12 @@ export function rimFlames({ cx, cy, ground, at = null }) {
       const m = d < RIMF.FULL + 70 ? 1 : d < RIMF.WALK ? 1.5 : 3.4;            // во сколько раз реже и шире
       if (m > 3 && ri === 2) continue;                                       // третий ряд издали за вторым не виден
       const far = 1 - smooth((d - RIMF.REACH + 750) / 700); if (far < 0.05) continue;
-      // на ровном соседи стоят вперебивку; на откосе «вперёд» и «назад» — разные полки, и ряд рвался бы на отдельные костры: там все
-      // встают на одну сторону, к смотрящему, — первые два ряда внутрь, третий наружу
-      for (const q of strip(k, ri, m)) {
-        const a = Math.abs(q.z), h = z => ground(q.x + q.ex * z, q.y + q.ey * z), z = Math.abs(h(a) - h(-a)) > LEVEL.STEP ? (ri === 2 ? a : -a) * (q.z > 0 ? 1 : 0.5) : q.z;
-        row.push({ q, far, x: q.x + q.ex * z, y: q.y + q.ey * z, Y: h(z) });
-      }
+      for (const p of stand(strip(k, ri, m), ri, ground)) row.push({ ...p, far });
     }
     // и верх стены ведём ровнее земли: в яме язык выше, на гребне ниже — от среднего по соседям
-    row.forEach(({ q, far, x, y, Y }, i) => {
+    row.forEach(({ q, far, x, y, Y, fall }, i) => {
       let sum = 0, n = 0; for (const dir of [-1, 1]) for (let j = i + (dir > 0 ? 0 : -1); row[j] && Math.hypot(row[j].x - x, row[j].y - y) < LEVEL.OVER; j += dir) { sum += row[j].Y; n++; }
-      put(x, y, clamp(q.H + sum / n - Y, q.H * LEVEL.LOW, Math.min(q.H + LEVEL.UP, 30)) * far, q.R, q.seed, fallAt(x, y), q.kind, Y);
+      put(x, y, clamp(q.H + sum / n - Y, q.H * LEVEL.LOW, Math.min(q.H + LEVEL.UP, 30)) * far, q.R, q.seed, fall, q.kind, Y);
     });
   }
   if (Math.hypot(GX[24] - fx, GY[24] - fy) < 2050) for (const q of gate()) put(...q);
