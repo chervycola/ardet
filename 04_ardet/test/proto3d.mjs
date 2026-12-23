@@ -58,6 +58,7 @@ const F4M = await import('../proto3d/field4.js');             // формы по
 const EG = await import('../proto3d/edge.js');                // край: партия у огня, проход, ход, память (слово автора 23.12)
 const RG = await import('../proto3d/rimgeo.js');              // мера края: огонь, проход, глубина за ним
 const ROT = await import('../proto3d/rot.js');                // за огнём: распад, лента, песок, падение
+const RF = await import('../proto3d/rimfire.js');            // огонь кольца вблизи: где стоят языки, свет, угли прохода
 const DN = await import('../proto3d/dunes.js');               // барханы за огнём
 const GJF = await import('../src/world/jesterFire.js');       // костёр W у огня прежней игры
 const GBR = await import('../src/world/brainrot.js');         // распад прежней игры
@@ -9026,6 +9027,96 @@ test('край · кольцо огня — порог: в огне мир то�
   let cur = { ring: 9, side: 'south' }; const z = mk(W.D.RINGS, W.D.ringAt, () => 'south', () => cur), seen = [];
   const path = []; for (let y = 22300; y < 22700; y += 4) path.push(y); for (const y of [...path, ...path.slice().reverse()]) { const q = z(12600, y); if (q.ring !== cur.ring) { seen.push(`${cur.ring}→${q.ring}`); cur = q; } }
   eq(seen, ['9→11', '11→9'], 'швы:');
+});
+
+// ── край · огонь: стена языков (proto3d/rimfire.js) и её проход рисования (render.js FLAME_VS) ──
+const rfAt = (cx, cy, more = {}) => { const d = RF.rimFlames({ cx, cy, ground: W.heightAt, ...more }), L = []; for (let i = 0; i < d.length; i += 8) L.push({ x: d[i] + cx, y: d[i + 2] + cy, Y: d[i + 1], H: d[i + 3], R: d[i + 4], seed: d[i + 5], fall: d[i + 6], kind: Math.floor(d[i + 7]), dir: (d[i + 7] % 1) * Math.PI * 2 }); return L; };
+const RF_AT = [['ворота', 12640, 22150], ['запад', 1500, 11800], ['угол', 21300, 19500], ['север', 12600, 1500], ['восток', 23800, 11900]], rfDeep = q => W.D.warpedDist(q.x, q.y) - W.D.RINGS_D;
+test('край · огонь: языки стоят на земле и на своей глубине, первый ряд — не ближе двенадцати единиц от кромки; их не больше меры', () => {
+  for (const [n, cx, cy] of RF_AT) {
+    const L = rfAt(cx, cy); ok(L.length > 1500 && L.length <= RF.RIMF.MAX, `${n}: языков ${L.length}`);
+    for (const q of L) {
+      ok(Math.abs(q.Y - W.heightAt(q.x, q.y)) < 0.02, `${n}: язык не на земле: ${q.Y} и ${W.heightAt(q.x, q.y)}`);
+      const d = rfDeep(q), r = RF.ROWS[q.kind];
+      if (r) ok(Math.abs(d - r.OFF) < r.ZIG + 0.6, `${n}: ряд ${q.kind} на глубине ${d.toFixed(1)}`);
+      ok(d >= (q.kind === RF.KIND.EMBER ? 8 : 12) && d < W.D.FIRE_W, `${n}: язык вида ${q.kind} на глубине ${d.toFixed(1)}`);
+      ok(q.R > 2 && q.H > 0 && q.H <= 30.01 && q.seed >= 0 && q.seed <= 1 && q.fall >= 0 && q.fall <= 1, `${n}: ${JSON.stringify(q)}`);
+      if (r) { const o = EG.outwardAt(q.x, q.y); ok(Math.cos(q.dir) * o[0] + Math.sin(q.dir) * o[1] > 0.9, `${n}: «наружу» смотрит не туда`); }
+    }
+  }
+});
+test('край · огонь: ряды сплошные — соседи смыкаются у земли и рядом, и вдали; зубцы не ровняются, у мест костров стена выше', () => {
+  const P = W.D.rimPerim(W.D.RINGS_D + 75);
+  for (const [n, cx, cy] of RF_AT) {
+    const L = rfAt(cx, cy);
+    for (let k = 0; k < 3; k++) {
+      const s0 = W.D.rimFrac(cx, cy, W.D.RINGS_D + 75), row = L.filter(q => q.kind === k).map(q => ({ ...q, s: ((W.D.rimFrac(q.x, q.y, W.D.RINGS_D + 75) - s0 + 1.5) % 1 - 0.5) * P })).sort((a, b) => a.s - b.s);
+      ok(row.length > 300, `${n}: в ряду ${k} языков ${row.length}`); let gap = -1e9;
+      for (let i = 1; i < row.length; i++) gap = Math.max(gap, Math.hypot(row[i].x - row[i - 1].x, row[i].y - row[i - 1].y) - row[i].R - row[i - 1].R);
+      ok(gap < 0, `${n}: в ряду ${k} щель ${gap.toFixed(2)}`);
+      ok(row[0].s < -1390 && row[row.length - 1].s > 1390, `${n}: ряд ${k} от ${row[0].s.toFixed(0)} до ${row[row.length - 1].s.toFixed(0)}`);
+      const mid = row.filter(q => Math.abs(q.s) < 1300), H = mid.map(q => q.H), lo = Math.min(...H), hi = Math.max(...H); ok(lo >= RF.ROWS[k].H[0] * 0.9 && hi > lo * 1.5, `${n}: ряд ${k} ростом ${lo.toFixed(1)}–${hi.toFixed(1)}`);
+      const jump = mid.slice(1).reduce((a, q, i) => a + Math.abs(q.H - mid[i].H), 0) / mid.length; ok(jump > 0.7, `${n}: ряд ${k} без зубцов: ${jump.toFixed(2)}`);
+    }
+    // у костров прежней игры второй ряд доходит до тридцати, вдали от них — не выше восемнадцати
+    const near = [], off = []; for (const q of L) if (q.kind === 1 && Math.hypot(q.x - cx, q.y - cy) < 1300) { const d = Math.min(...W.fireSites.map(f => Math.hypot(f.x - q.x, f.y - q.y))); (d < 30 ? near : d > 175 ? off : []).push(q.H); }
+    ok(near.length && Math.max(...near) > 25 && off.length && Math.max(...off) <= 18.6, `${n}: у костра ${Math.max(...near).toFixed(1)}, вдали ${Math.max(...off).toFixed(1)}`);
+  }
+});
+test('край · огонь: место языка — от кромки, а не от середины сцены: мир дособрался — пламя там же; вдали реже, шире и на нет', () => {
+  const key = q => [q.x, q.y].map(v => v.toFixed(1)).join(), A = rfAt(12640, 22150), B = new Set(rfAt(12240, 22290).map(key)), C = new Set(rfAt(12640, 22150, { at: [12240, 22290] }).map(key));
+  const both = A.filter(q => q.kind < 4 && Math.abs(q.x - 12440) < 900); ok(both.length > 600, ''); eq([both.filter(q => !B.has(key(q))).length, both.filter(q => !C.has(key(q))).length], [0, 0], 'сдвинулось языков:');
+  const far = q => Math.hypot(q.x - 12640, q.y - 22150), row = A.filter(q => q.kind === 0), at = (a, b) => row.filter(q => far(q) >= a && far(q) < b), dens = (a, b) => at(a, b).length / (b - a), wide = (a, b) => at(a, b).reduce((s, q) => s + q.R, 0) / at(a, b).length;
+  ok(dens(600, 1300) > dens(1600, 2000) * 1.7 && dens(1600, 2000) > dens(2200, 3000) * 1.4, `густота ${[dens(600, 1300), dens(1600, 2000), dens(2200, 3000)].map(v => v.toFixed(3))}`); ok(wide(2200, 3000) > wide(600, 1300) * 2.5, 'вдали не шире');
+  ok(Math.max(...at(RF.RIMF.REACH - 160, RF.RIMF.REACH + 200).map(q => q.H)) < 4.5, 'у края дальности стена обрывается'); ok(Math.max(...A.map(far)) <= RF.RIMF.REACH + 160, 'языки дальше дальности');
+});
+test('край · огонь: проход — внутри ложится всё, у W за спиной ниже, со ста десяти единиц стоит как стоял; стенки по обе стороны, угли по земле', () => {
+  const L = rfAt(12640, 22150), g = q => RG.gateDist(q.x, q.y); let lies = 0;
+  for (const q of L) { const d = g(q); if (d < RG.GATE_HALF - 2) { ok(q.fall > 0.99, `в проходе (${d.toFixed(0)} от оси) остаётся стоять: fall ${q.fall.toFixed(2)}`); if (q.kind < 3) lies++; } if (d >= RF.RIMF.FALL) eq(q.fall, 0, `в ${d.toFixed(0)} от оси ложится:`); }
+  ok(lies > 25, `в проходе языков ${lies}`);
+  const back = L.filter(q => q.kind === 0 && g(q) > 60 && g(q) < 80).map(q => q.fall); ok(back.length > 4 && Math.min(...back) > 0.2 && Math.max(...back) < 0.95, `за спиной W: ${back.map(v => v.toFixed(2))}`);
+  // закрыт — в проходе та же стена: ряды идут через него без просвета (щели — в проверке рядов), ростом как везде
+  for (const k of [0, 1, 2]) { const H = L.filter(q => q.kind === k && g(q) < RG.GATE_HALF).map(q => q.H); ok(H.length >= 5 && Math.min(...H) >= RF.ROWS[k].H[0] * 0.9, `ряд ${k} в проходе: ${H.map(v => v.toFixed(0))}`); }
+  for (const side of [-1, 1]) {
+    const w = L.filter(q => q.kind === RF.KIND.WALL).map(q => ({ ...q, a: RG.gateAt(q.x, q.y) })).filter(q => ((q.x - q.a.x) * -q.a.ty + (q.y - q.a.y) * q.a.tx) * side > 0).sort((a, b) => a.a.s - b.a.s); ok(w.length > 25, `стенка ${side}: ${w.length}`);
+    for (let i = 0; i < w.length; i++) { ok(w[i].a.d >= RG.GATE_HALF + 3.5 && (w[i].a.d < RG.GATE_HALF + 14 || w[i].a.s > RG.GATE_PTS.at(-1).s - 1) && w[i].fall === 0 && w[i].H >= 19.5, `стенка ${side}: ${w[i].a.d.toFixed(1)} от оси, ростом ${w[i].H.toFixed(0)}`); if (i) { const l = Math.min(...w.filter((_, j) => j !== i).map(q => Math.hypot(q.x - w[i].x, q.y - w[i].y) - q.R - w[i].R)); ok(l < 0, `стенка ${side}: щель ${l.toFixed(1)}`); } }
+    const deep = w.map(rfDeep); ok(Math.min(...deep) < 26 && Math.max(...deep) > 134, `стенка ${side} от ${Math.min(...deep).toFixed(0)} до ${Math.max(...deep).toFixed(0)}`);
+  }
+  const ash = L.filter(q => q.kind === RF.KIND.EMBER); ok(ash.length > 25 && ash.every(q => q.fall === 1 && g(q) < RG.GATE_HALF + 4), `углей ${ash.length}`); eq(rfAt(1500, 11800).filter(q => q.kind > 2).length, 0, 'стенки не у прохода:');
+});
+test('край · огонь: кромка дальше дальности — ни языка; точки огня стоят только там, где языков нет', () => {
+  for (const [cx, cy] of [[12640, 14300], [11200, 11800], [12600, 18200]]) { eq(RF.rimFlames({ cx, cy, ground: W.heightAt }).length, 0, `${cx},${cy}:`); eq(W.fireSites.filter(f => RF.rimCovers(f.x, f.y)).length, 0, `${cx},${cy}: точек убрано:`); }
+  const L = rfAt(12640, 22150), got = W.fireSites.filter(f => RF.rimCovers(f.x, f.y)); ok(got.length >= 14 && got.length < 24, `точек под языками ${got.length}`);
+  for (const f of got) { const q = L.filter(q => q.kind < 3 && Math.hypot(q.x - f.x, q.y - f.y) < 100); ok(q.length && Math.max(...q.map(v => v.H)) > 5, `у точки ${f.x},${f.y} языков нет`); }
+  ok(!RF.rimCovers(12640, 22000), 'точка не у кромки');
+});
+test('край · огонь: свет стены — до трёх огней у ближнего места, на шаге не скачет; в лёгшем проходе слабее; издали — ни одного', () => {
+  const at = (x, y, open = 0) => RF.rimLights(x, y, { cx: 12640, cy: 22150, ground: W.heightAt, open, tick: 600 }), on = (x, y, open, px, py) => at(x, y, open).reduce((s, L) => { const k = Math.max(0, 1 - ((L.X + 12640 - px) ** 2 + (L.Z + 22150 - py) ** 2) / (L.r * L.r)); return s + L.k * k * k; }, 0);
+  eq([at(12480, 21700).length, at(12600, 11800).length], [0, 0], 'дальше 420 единиц светит:'); const n = at(12480, 22300); ok(n.length >= 2 && n.length <= 3, `огней ${n.length}`);
+  for (const L of n) { ok(L.fire && L.warm && L.k > 0 && L.k <= 1 && L.r > 60 && L.ph >= 0 && L.ph <= 1 && [L.breath, L.flicker].every(v => v >= 0 && v < 0.5), JSON.stringify(L)); ok(Math.abs(L.Y - W.heightAt(L.X + 12640, L.Z + 22150)) < 30, 'огонь не у земли'); }
+  let was = null, mx = 0; for (let x = 12000; x < 13400; x += 2) { const v = on(x, 22290, 0, 12600, 22330); if (was !== null) mx = Math.max(mx, Math.abs(v - was)); was = v; ok(at(x, 22290).length <= 3, ''); } ok(mx < 0.02, `на шаге в две единицы свет скачет на ${mx.toFixed(3)}`);
+  was = null; mx = 0; for (let y = 21800; y < 23000; y += 2) { const v = on(12200, y, 0, 12200, 22400); if (was !== null) mx = Math.max(mx, Math.abs(v - was)); was = v; } ok(mx < 0.03, `поперёк кромки свет скачет на ${mx.toFixed(3)}`);
+  const g = RG.GATE_PTS[26], a = at(g.x, g.y, 0).reduce((s, L) => s + L.k, 0), b = at(g.x, g.y, 1).reduce((s, L) => s + L.k, 0); ok(b < a * 0.75 && b > 0, `в проходе свет ${a.toFixed(2)} → ${b.toFixed(2)}`);
+});
+test('край · огонь: идущий снаружи возвращается — пламя перед ним расступается, внутри и в пустыне — нет', () => {
+  const k = (cur, out) => { const p = RF.rimPass({ cur, out }, 5, 7); return p ? p[2] : 0; }, D0 = W.D.RINGS_D;
+  eq([k(D0 + 70, false), k(D0 + 400, true), k(D0 - 3, true), RF.rimPass(null, 0, 0)], [0, 0, 0, null], 'расступается зря:'); eq(RF.rimPass({ cur: D0 + 70, out: true }, 5, 7), [5, 7, 1], 'в огне:');
+  ok(k(D0 + 136, true) > 0.99 && k(D0 + 14, true) > 0.95, 'у рядов ещё не расступилось'); let mx = 0; for (let d = -10; d < 300; d++) mx = Math.max(mx, Math.abs(k(D0 + d, true) - k(D0 + d + 1, true))); ok(mx < 0.13, `скачок ${mx.toFixed(2)}`);
+});
+test('край · огонь: рисовальщик — нет языков или F.flames, и прохода нет; числа доходят до шейдера; пересборка места отдаёт буферы', () => {
+  const G = g7Glass(), inst = [], gl = new Proxy(G.gl, { get: (t, k) => (k === 'drawElementsInstanced' ? (...a) => inst.push(a) : t[k]) }), R = RND.createRenderer({ width: 0, height: 0, getContext: () => gl }); R.resize(8, 4);
+  const F = { eye: [1, 40, 2], right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1], tanX: 1, tanY: 0.5, near: 1, far: 9000, sunDir: [0, 1, 0], amb: 0.3, sun: 0, shadows: false, noiseTex: {} }, base = ['buf', 'vao'].map(k => G.live[k].size), now = () => ['buf', 'vao'].map(k => G.live[k].size - base['buf vao'.split(' ').indexOf(k)]);
+  const L = { tick: 216600, open: 0, wind: [0.2, -0.1] }, text = () => { G.log.length = 0; inst.length = 0; R.frame(L.f ? { ...F, flames: L } : F); return JSON.stringify(G.log.map(e => [e.u, e.v, !!e.print, !!e.draw])); };
+  L.f = false; const clean = text(); L.f = true; eq([text() === clean, inst.length, R.P.flame], [true, 0, undefined], 'без языков кадр другой:');
+  R.setFlames(new Float32Array(0)); eq([text() === clean, R.flames, R.P.flame], [true, null, undefined], 'пустой огонь:');
+  const data = RF.rimFlames({ cx: 12640, cy: 22150, ground: W.heightAt }), ash = rfAt(12640, 22150).filter(q => q.kind === 4).length, n = data.length / 8;
+  R.setFlames(data); const full = now(); L.f = false; eq([text() === clean, inst.length], [true, 0], 'нет F.flames, а огонь в кадре:');
+  L.f = true; text(); const u = k => G.log.filter(e => e.u === k).map(e => e.v); eq(inst.map(a => a[4]), [n - ash], 'проход закрыт — инстансов:'); eq([u('uFl').at(-1).slice(0, 2), u('uBlow').at(-1), u('uPass').at(-1), u('uEye').at(-1)], [[600, 0], [0.2, -0.1], [0, 0, 0], [[1, 40, 2]]], 'числа кадра:'); eq(G.log.filter(e => e.u && !e.own).length, 0, 'юниформы отданы чужой программе:');
+  L.open = 1; L.pass = [3, 4, 0.5]; L.calm = true; text(); eq(inst.map(a => a[4]), [n - ash, ash], 'проход лёг — инстансов:'); eq([u('uPass').at(-1), u('uFl').at(-1)[1], u('uFl').at(-1)[3]], [[3, 4, 0.5], 1, 1], 'проход и возвращение:');
+  R.setFlames(data); eq(now(), full, 'огонь, поставленный снова, держит лишнее:'); for (let k = 0; k < 3; k++) { R.reset(); eq([now(), G.live.alien], [[0, 0], []], 'после пересборки осталось:'); R.setFlames(data); } R.setFlames(null); eq([now(), R.flames], [[0, 0], null], 'огонь снят, а буферы держит:');
+  // краски — только сплошные: свеча и киноварь, без контура; шаблон — низ на земле, тело и клинья замкнуты
+  const src = read('../proto3d/render.js'), fs = src.slice(src.indexOf('const FLAME_FS'), src.indexOf('// шаблон языка')), vs = src.slice(src.indexOf('const FLAME_VS'), src.indexOf('const FLAME_FS')); ok(/o = vec4\(vCode < 0\.7 \? 0\.9 : 0\.6, vCode, 0\.0, 0\.0\);/.test(fs), 'краска языка');
+  eq([...new Set([...vs.matchAll(/vCode = ([^;]+);/g)].map(m => m[1]))].sort(), ['0.6', '0.8', 'hot > 0.3 ? 0.6 : 0.8'], 'краски языка:'); for (const S of [RND.flameShape(), RND.emberShape()]) ok(Math.max(...S.i) < S.v.length / 4 && S.i.length % 3 === 0 && S.i.length / 3 < 40, 'шаблон');
 });
 
 console.log(`${pass}/${pass + fail} passed`);
