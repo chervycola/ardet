@@ -433,7 +433,7 @@ export function makeWSim() {
     dags: Array.from({ length: DAG_N }, (_, k) => new Chain(3, dagLen(k) / 3, { g: G, wind: 0.9, damp: 0.955, bend: 0.5, dir: [Math.sin(dagAt(k)) * 0.3, -0.95, Math.cos(dagAt(k)) * 0.22] })),
     lines: Array.from({ length: LINE_N }, (_, k) => new Chain(3, lineLen(k) / 3, { g: G, wind: 0.8, damp: 0.95, bend: 0.5, dir: [Math.sin(lineAt(k)) * 0.22, -0.97, Math.cos(lineAt(k)) * 0.16] })),
     tippets: [-1, 1].map(sd => new Chain(5, 1.7, { g: G, tip: 2.2, wind: 1, damp: 0.94, bend: 0.4, dir: [sd * 0.15, -0.98, -0.1] })),
-    tail: new Chain(13, 1.45, { g: G, tip: 2, wind: 1, damp: 0.93, ground: 0.5, bend: 0.6, dir: [0.6, -0.8, -0.05] }),
+    tail: new Chain(13, 1.45, { g: G, tip: 2, wind: 1, damp: 0.93, ground: 0.7, bend: 0.6, dir: [0.6, -0.8, -0.05] }),
   };
 }
 function wStepOnce(sim, tk, head, dt, run = null) {
@@ -624,7 +624,7 @@ function skirtForm(m, X) {
     if (b) { const e = tipOf(pts); jingle(m, e[0], e[1] - 0.35, e[2], 0.46); }
   };
   sim.lines.forEach((ch, k) => strip(ch, lineAt(k), 1.5, CLOTH, 0.5 + hh(k, 3, 8) * 1.3, false, HEM_R - 1.7));
-  sim.dags.forEach((ch, k) => strip(ch, dagAt(k), 1.72, { ...ink(k), id: one }, 0.9 + hh(k, 7, 8) * 1.4, dagLen(k) > 4.6, HEM_R - 0.35));
+  sim.dags.forEach((ch, k) => strip(ch, dagAt(k), 1.72, { ...ink(k), id: one }, 0.9 + hh(k, 7, 8) * 1.4, dagLen(k) > 4.6, HEM_R - 1.3));
 }
 // камзол: грудь, спина чуть сутулая, талия узкая; низ собран в складки под поясом; три пуговицы, ворот — отдельно
 const TORSO = [[21.4, -0.1, 3.15, 2.45], [22.6, -0.2, 2.8, 2.1], [24.4, -0.3, 3.2, 2.3], [26.8, -0.45, 4.0, 2.7], [28.8, -0.45, 4.45, 2.85], [30.4, -0.2, 4.25, 2.55], [31.6, 0.35, 2.9, 2.1], [33.4, 1.1, 1.7, 1.55]];
@@ -670,7 +670,7 @@ function tailForm(m, X) {
   m.sweep(pts, u => 0.78 - 0.45 * u, 6, { ...CLOTH, hatch: 'ring', slant: 0.4 });
   let d = [e[0] - a[0], e[1] - a[1], e[2] - a[2]]; const dl = Math.hypot(d[0], d[1], d[2]) || 1; d = [d[0] / dl, d[1] / dl, d[2] / dl];
   const sl = Math.hypot(d[0], d[1]), w = sl < 0.05 ? [1, 0, 0] : [d[1] / sl, -d[0] / sl, 0];
-  const at = (f, g) => [e[0] + d[0] * f + w[0] * g, e[1] + d[1] * f + w[1] * g, e[2] + d[2] * f + w[2] * g], id = m.id();
+  const at = (f, g) => [e[0] + d[0] * f + w[0] * g, Math.max(0.08, e[1] + d[1] * f + w[1] * g), e[2] + d[2] * f + w[2] * g], id = m.id();
   for (const g of [1, -1]) { const L = [at(-0.6, 0), at(0.5, 1.15 * g), at(1.5, 1.45 * g), at(3.1, 0.75 * g), at(5.0, 0)], ink = { ...(g > 0 ? STEEL : STEEL_D), id }; m.tri(L[0], L[1], L[4], ink); m.tri(L[1], L[2], L[4], ink); m.tri(L[2], L[3], L[4], ink); }
 }
 // ── голова: лежит готовой формой (собрана раз), на место ставится поворотом ──
@@ -737,7 +737,7 @@ const headTpl = blink => { const c = headTpl.is || (headTpl.is = {}); if (!c[bli
 // жабо: рваное, мелкой складкой; под ним ворот — десять лоскутов по плечам, красный через чёрный, концы загнуты, на нитках бубенцы
 const ruffTpl = () => { if (ruffTpl.is) return ruffTpl.is; const m = new Mesh(), K = 40, y = 33.2;
   const ring = (r, h, torn) => Array.from({ length: K }, (_, k) => { const a = k / K * TAU, q = r - (torn ? (hh(k >> 1, 3, 11) < 0.3 ? 0.9 : hh(k, 5, 11) * 0.4) : 0); return [Math.sin(a) * q, y + (k % 2 ? h : -h) - 0.16 * (r - 1.7), Math.cos(a) * q * 0.92 + 0.3]; });
-  m.loft([ring(1.5, 0.05), ring(2.8, 0.5), ring(4.1, 0.66), ring(4.95, 0.76, true)], { ...BONE, tone: 0.9, emis: 0.12, hatch: 'along' }); return (ruffTpl.is = m); };
+  m.loft([ring(1.5, 0.05), ring(2.8, 0.5), ring(4.1, 0.66), ring(4.95, 0.76, true)], { ...BONE, tone: 0.88, emis: 0.12, hatch: 'along' }); return (ruffTpl.is = m); };
 const capeTpl = () => { if (capeTpl.is) return capeTpl.is; const m = new Mesh();
   for (let k = 0; k < COLLAR_N; k++) {
     const u = k / COLLAR_N * TAU, s = Math.sin(u), c = Math.cos(u), P = (r, y, z = CAPE.SZ) => [s * r, y, c * r * z], pts = spline([P(2.0, 32.7), P(4.1, 31.7), P(5.7, 30.4), P(CAPE.R, CAPE.Y)], 3);

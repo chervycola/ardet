@@ -242,7 +242,7 @@ export class Mesh {
       }
     } else {
       // столбцы вершин: у сгиба (crease) и там, где меняется клин (gores(k) — краска полосы k), столбец двойной
-      const col = [], ink = gores ? Array.from({ length: E }, (_, k) => gores(k)) : null, g = k => (ink ? ink[k] : null), cut = k => (sharp && sharp.includes(k)) || (ink && k > 0 && k < E && ink[k] !== ink[k - 1]);
+      const col = [], ink = gores ? Array.from({ length: E }, (_, k) => gores(k)) : null, g = k => (ink ? ink[k] : null), cut = k => (sharp && sharp.includes(k)) || (ink && k > 0 && k < E && ink[k] !== ink[k - 1] && ['tone', 'code', 'emis'].some(q => ink[k][q] !== ink[k - 1][q]));
       for (let k = 0; k <= E; k++) { const c = cut(k); if (k > 0) col.push([k, c ? 1 : 0, g(k - 1), k < E && !c]); if (k < E && (k === 0 || c)) col.push([k, c ? 2 : 0, g(k), true]); }
       const base = P.length / 3, wide = col.length;
       for (let j = 0; j < J; j++) for (let c = 0; c < wide; c++) { const [k, side, q] = col[c], kn = k < K ? k : 0, s2 = sharp ? side : 0; nrm(j, kn, s2 === 2 ? kn : kl(kn), s2 === 1 ? kn : kr(kn)); if (q) put(at(j, kn), q.tone ?? base0, q.code ?? code0, q.emis ?? emis0, j, k); else put(at(j, kn), base0, code0, emis0, j, k); }
