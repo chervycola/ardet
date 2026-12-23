@@ -9386,5 +9386,51 @@ test('край · бег: стоящему — шире и тише; «мень�
   const q = EWM.edgeWStep(st, { ...I, eye: [5 - 900, 299 * 0.7 + 2060] }); ok(Math.hypot(q.x - r.x + 900, q.z - r.z - 2060) < 5, `после пересборки унесло на ${Math.hypot(q.x - r.x + 900, q.z - r.z - 2060).toFixed(0)}`);
 });
 
+// ── край · печать распада (proto3d/rotprint.js; печать — proto3d/render.js): пороги, доли и лента — прежней игры ──
+const RP = await import('../proto3d/rotprint.js');
+const FEED = await import('../src/render/feedPanels.js');          // полосы ленты прежней игры — как есть
+const ROT_SRC = (s => s.slice(s.indexOf('const ROT_GLSL'), s.indexOf('export const SHADOW_SIZE')))(read('../proto3d/render.js'));
+test('край · печать: пороги и число сбоев — прежней игры; решётка растёт ступенями от одной точки до восьми на 360 рядов', () => {
+  const br = read('../src/world/brainrot.js'), fp = read('../src/render/feedPanels.js'), num = (s, re) => { const m = re.exec(s); if (!m) throw new Error('у прежней игры нет ' + re); return m.slice(1).map(Number); };
+  eq([RP.AT.GRID, RP.AT.TEAR, RP.AT.BLOCK, RP.AT.DROP], [num(br, /if \(k > ([\d.]+)\) \{\n\s+const level/)[0], num(br, /if \(k > ([\d.]+)\) \{\n\s+const n = Math\.floor\(\(k - 0\.35\)/)[0], num(br, /if \(k > ([\d.]+) && bg/)[0], num(br, /if \(k > ([\d.]+)\) \{\n\s+const n = Math\.floor\(\(k - 0\.8\)/)[0]], 'пороги:');
+  eq([RP.AT.TAPE, RP.AT.REC, RP.TAPE.EVERY, RP.TAPE.KEEP, RP.TAPE.GAP], [FEED.PANEL_FROM, num(fp, /REC_FROM = ([\d.]+);/)[0], num(fp, /EVERY = (\d+);/)[0], num(fp, /KEEP = (\d+);/)[0], num(fp, /GAP = (\d+);/)[0]], 'числа ленты:');
+  const [tn] = num(br, /Math\.floor\(\(k - 0\.35\) \* (\d+)\)/), [bn] = num(br, /Math\.floor\(\(k - 0\.6\) \* (\d+)\)/), [dn] = num(br, /Math\.floor\(\(k - 0\.8\) \* (\d+)\)/), [amp] = num(br, /- 0\.5\) \* k \* (\d+)\)/);
+  for (const k of [0, 0.1, 0.2, 0.34, 0.36, 0.45, 0.58, 0.63, 0.77, 0.83, 0.9, 0.97]) {
+    const g = RP.gridOf(RP.stepOf(k), 960, 540), at = (from, n) => (k > from ? Math.floor((k - from) * n + 1e-9) : 0);
+    eq([RP.tearsOf(k, 600, false, g, 960, 540).length, RP.blocksOf(k, 600, false, g, 960, 540).length, RP.dropsOf(k, 600, false, 960, 540).length], [at(0.35, tn), at(0.6, bn), at(0.8, dn)], 'сбоев на ' + k + ' (ряды, клетки, провалы):');
+  }
+  eq(RP.dropsOf(1, 600, false, 960, 540).length, 5, 'провалов на полном распаде:');
+  // сдвиг ряда — не дальше k·23 точек на 640 ширины (и клетка: меньше одной клетки не едет); «меньше движения» — вполсилы
+  for (const k of [0.4, 0.6, 0.9, 1]) for (const calm of [false, true]) { let mx = 0; const g = RP.gridOf(RP.stepOf(k), 960, 540);
+    for (let t = 0; t < 6000; t += 7) for (const [a, b, dx] of RP.tearsOf(k, t, calm, g, 960, 540)) { ok(dx !== 0 && b > a, 'ряд порван, а стоит'); mx = Math.max(mx, Math.abs(dx) * g.c); }
+    ok(mx <= Math.max(g.c, k * amp / 2 * (calm ? 0.5 : 1) * 1.5 + g.c / 2) && mx >= g.c, `сдвиг на ${k}: ${mx}`); }
+  // ступени: сторона клетки на 360 рядов — 1…8, монотонно, кадр любой меры — та же доля
+  const st = []; for (let k = 0; k <= 1.0001; k += 0.001) st.push(RP.stepOf(k)); ok(st.every((n, i) => !i || n - st[i - 1] === 0 || n - st[i - 1] === 1), 'решётка скачет или мельчает вглубь');
+  eq([0.149, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].map(RP.stepOf), [0, 1, 2, 3, 4, 5, 7, 8], 'ступени:'); eq(RP.gridOf(0, 960, 540), null, 'решётка до порога:');
+  eq([1, 2, 4, 8].map(n => RP.gridOf(n, 640, 360).c), [2, 2, 4, 8], 'клетка у кадра прежней игры:'); eq([1, 2, 4, 8].map(n => RP.gridOf(n, 960, 540).c), [2, 3, 6, 12], 'клетка на столе:'); eq([1, 2, 4, 8].map(n => RP.gridOf(n, 390, 844).c), [2, 3, 7, 14], 'клетка на телефоне стоя:');
+  for (const [w, h] of [[960, 540], [390, 844], [1400, 800], [844, 390]]) for (let n = 1; n <= 8; n++) { const g = RP.gridOf(n, w, h);
+    ok(g.ox >= 0 && g.oy >= 0 && g.cols * g.c >= w + g.ox && g.rows * g.c >= h + g.oy && g.cols <= Math.ceil(w / 2) + 16 && g.rows <= Math.ceil(h / 2) + 16, `решётка ${n} не закрывает кадр ${w}×${h} или не влезает в лист клеток`);
+    eq([((w >> 1) + g.ox) / g.c % 4, ((h >> 1) + g.oy) / g.c % 4], [0, 0], 'середина решётки — не посередине кадра:'); ok(g.d <= g.c && (g.c < 3 || g.d < g.c), 'между точками нет ночи'); }
+  // чем глубже, тем меньше точек и больше пепла; тепло сплошное до 0,95
+  let was = RP.inkOf(0); for (let k = 0; k <= 1; k += 0.01) { const q = RP.inkOf(k); ok(q.dens <= was.dens + 1e-9 && q.line <= was.line + 1e-9 && q.ash >= was.ash - 1e-9 && (k >= 0.95 || q.warm === 0), 'доли на ' + k.toFixed(2)); was = q; }
+  eq([RP.inkOf(0.3).ash, RP.inkOf(0.3).dens, RP.inkOf(0.6).dens, RP.inkOf(1).warm], [0, 1, 1, 1], 'на 0,3 мир ещё цел, на 0,6 массы целы:'); ok(RP.inkOf(0.9).dens < 0.4 && RP.inkOf(0.62).ash > 0.99, 'на 0,9 точек много или пепла нет');
+});
+test('край · печать: полосы ленты — раскладка, задержки, вход, прокрутка и выбор записи — точь-в-точь feedPanels.js', () => {
+  eq(RP.SLOTS, FEED.SLOTS, 'полосы:');
+  for (const [w, h] of [[640, 360], [960, 540], [390, 844], [234, 507], [1400, 800], [500, 300]]) { eq(RP.panelWidth(w, h), FEED.panelWidth(w, h), `ширина полосы ${w}×${h}:`); for (let k = 0; k <= 1; k += 0.037) eq(RP.layout(k, w, h), FEED.layout(k, w, h), `раскладка ${w}×${h} на ${k.toFixed(3)}:`); }
+  for (const fr of [[], [5], [0, 12, 24, 36, 48, 600], [100, 112, 124]]) for (const now of [0, 50, 130, 700]) for (const d of [0, 2, 4, 8]) eq(RP.pickIndex(fr, now, d), FEED.pickIndex(fr, now, d), 'выбор записи:');
+  // запись: пять раз в секунду, не больше 44, слои не спорят; полоса показывает то, что было 2, 4, 6 и 8 секунд назад
+  const tp = RP.makeTape(), at = new Map(); let n = 0;
+  for (let t = 0; t <= 1500; t++) { const s = RP.tapeStep(tp, { k: 0.9, tick: t, w: 960, h: 540, calm: false }); if (s.rec >= 0) { n++; at.set(s.rec, t); ok(s.rec < RP.TAPE_LAYERS, 'слой вне листа: ' + s.rec); }
+    if (t > 700) for (const p of s.panels) { const age = (t - at.get(p.layer)) / 60; ok(age >= p.delay - 1e-9 && age < p.delay + 0.21, `полоса ${p.s}: ${age.toFixed(2)} с вместо ${p.delay}`); } }
+  eq(n, 126, 'записей за 25 секунд:'); eq(tp.hist.length, 44, 'помнит записей:'); ok(tp.used <= 44, 'слоёв занято ' + tp.used);
+  // прокрутка: вверх, 0,3 + 0,45·k точки за шаг, шов в три точки
+  const tq = RP.makeTape(), off = []; for (let t = 0; t < 60; t++) off.push(RP.tapeStep(tq, { k: 0.9, tick: t, w: 640, h: 360, calm: false }).panels[0].off); const loop = 363, d = (off[59] - off[0] + loop) % loop; ok(Math.abs(d - 59 * (0.3 + 0.45 * 0.9)) <= 1, 'за секунду лента проехала ' + d);
+  // отпустило — прошлое забыто; «меньше движения» — полосы стоят, и их слой не переписывают
+  RP.tapeStep(tp, { k: 0.29, tick: 1501, w: 960, h: 540 }); eq(tp.hist.length, 0, 'ниже 0,3 помнит:');
+  const tc = RP.makeTape(), held = new Map(), seen = new Set(); for (let t = 0; t <= 3000; t++) { const s = RP.tapeStep(tc, { k: 0.9, tick: t, w: 960, h: 540, calm: true }); for (const p of s.panels) { if (!held.has(p.s)) held.set(p.s, [p.layer, p.off]); eq([p.layer, p.off], held.get(p.s), 'полоса сдвинулась:'); if (t > 60) ok(s.rec !== p.layer, 'застывшую полосу переписали'); } if (s.rec >= 0) seen.add(s.rec); }
+  ok(held.size === 4 && Math.max(...seen) < RP.TAPE_LAYERS, 'слоёв не хватило: ' + Math.max(...seen));
+});
+
 console.log(`${pass}/${pass + fail} passed`);
 if (fail) process.exit(1);
