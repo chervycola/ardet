@@ -1,4 +1,5 @@
 // ЗАГЛУШКА (часть В собирается отдельно): W стоит впереди, лицом к идущему
+export const STRIDE = 73;                                 // единиц земли на круг фазы (два шага) при полной силе бега
 export const makeEdgeW = () => ({ on: false, said: false, x: 0, z: 0, yaw: 0, run: 0, ph: 0, stop: 0 });
 export function edgeWStep(st, { dt, level, left, eye, yaw, frozen }) {
   if (!st.on && level >= 62) st.on = true;
