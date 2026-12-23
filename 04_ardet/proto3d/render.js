@@ -17,9 +17,11 @@
 // семья; тон штриха — доля кости, которую печатает носитель кадра (uInk, таблицы inktone.js; пересчёт —
 // node proto3d/inktone-make.mjs). Луна (moon.js, uMoonAt) — киноварная плашка на целой точке: ущерб слева
 // и три потёка, как в плоской игре. Небо костью днём (проба Д1 критики 22.12, ?sky=bone; sky.js) — ветка SKY_BONE оттиска: она
-// входит в шейдер только под флагом, без него оттиск прежний.
+// входит в шейдер только под флагом, без него оттиск прежний. За огнём (F.rot) и в падении (F.sink) кадр печатается иначе — решёткой
+// точек, рваными рядами, полосами прошлого (rotprint.js; здесь — CELL_FS, ROT_FS, TAPE_FS): этому оттиск отдаёт коды кадра (uMode 3).
 // ═══════════════════════════════════════
 import { moonAt } from './moon.js';                     // где луна в кадре: её потёки печатаются в точках кадра
+import { stepOf, gridOf, inkOf, tearsOf, blocksOf, dropsOf, makeTape, tapeStep, tapeSize, TAPE_LAYERS, makeWipe, wipeStep, unitOf, heatAmp, fireSide, boxOf, screenBox, winsOf, WINS, SINK, AT } from './rotprint.js';   // печать распада
 
 // ── матрицы (по столбцам, как в GL) ──
 export const M4 = {
@@ -737,6 +739,7 @@ in vec3 vW; in vec3 vN; flat in vec4 vAtt; in vec4 vPat;
 layout(location=0) out vec4 o;
 uniform float uHatch;
 uniform float uRedNight;                                            // ночь, а форма помечена «киноварь массой» (main.js redmass — колоннада): её киноварь печатает тон
+uniform float uKeep;                                                // форма, которую распад не берёт (R.setModel keep): точка помечена — A 0,75 вместо 1 и 0,25 вместо 0
 uniform int uRevealN;
 uniform vec4 uReveal[4];
 ${LIGHT_GLSL}
@@ -769,6 +772,7 @@ void main() {
   if (code > 0.1 && code < 0.9) {                                   // сплошная краска: свеча, киноварь, кость, ночь
     float t = code > 0.7 ? 0.6 : code > 0.5 ? 0.9 : code > 0.3 ? 1.0 : 0.0;
     o = vec4(t, code, id, code > 0.5 && (code < 0.7 || vAtt.w > 1.5) ? 0.0 : 1.0);
+    if (uKeep > 0.5) o.a = 0.25 + 0.5 * o.a;
     return;
   }
   float ndl = max(dot(n, uSunDir), 0.0);
@@ -776,6 +780,7 @@ void main() {
     // + свой свет: пар и дыхание видны и в темноте; у светящейся грани-земли контура нет — пар тает, а не остаётся рамкой
     float gc = code < 0.04 ? 0.03 : 0.0;
     o = vec4(curve(vAtt.x * (uAmb + uSun * sunOn(ndl) * shadowAt(vW + n * 0.8) + pointLights(vW)) + vAtt.w), gc, id, vAtt.w > 0.001 ? 0.0 : 1.0);
+    if (uKeep > 0.5) o.a = 0.25 + 0.5 * o.a;
     return;
   }
   // выдержка по ровной земле делает стену в полдень почти чёрной: стене — среднее между ней и прямым счётом
@@ -784,7 +789,7 @@ void main() {
   l *= (0.7 + 0.3 * smoothstep(0.0, 5.0, vW.y)) * (0.75 + 0.25 * smoothstep(0.0, 1.5, vW.y));
   float lum = curve(vAtt.x * l + vAtt.w);
   bool red = code > 0.9;
-  if (uHatch < 0.5) { o = vec4(lum, code, id, 1.0); return; }
+  if (uHatch < 0.5) { o = vec4(lum, code, id, uKeep > 0.5 ? 0.75 : 1.0); return; }
   bool paper = vAtt.x >= 0.28 || red;
   bool alt = false;
   if (vPat.z > 0.5) { float c = floor(vPat.x + vPat.y) + floor(vPat.x - vPat.y); alt = mod(c, 2.0) > 0.5; }
@@ -811,7 +816,7 @@ void main() {
     tone = lum * 0.4;
   }
   if (alt) { pc = paper ? 0.2 : 0.4; ink = 0.0; tone = paper ? 0.0 : 1.0; }
-  o = vec4(tone, ink > 0.5 ? ic : pc, id, 1.0);
+  o = vec4(tone, ink > 0.5 ? ic : pc, id, uKeep > 0.5 ? 0.75 : 1.0);
   // показуха: неподвижный взгляд вблизи подделки проявляет шов — дыры по Байеру, краска в пепел; свеча не редеет
   if (uRevealN > 0 && o.g < 0.55) {
     float rk = 0.0;
@@ -901,7 +906,8 @@ uniform float uLow;                                          // низкий к�
 uniform float uMedLine;                                      // новый носитель лёг выше этой строки (0…1 сверху); без шва — весь кадр
 uniform vec4 uDark;                                          // изнанка (under.js): x — темно, y — круг уголька, z — волна стука (радиус), w — её сила
 uniform float uFrost;                                        // иней на стекле кадра (криосклеп, under7.js): ползёт от краёв — растр инверсией
-uniform int uMode;
+uniform vec4 uHeat;                                          // дрожь воздуха у огня (rotprint.js): на сколько точек ходят ряды (0 — нет), куда огонь (x, z) и сколько до него
+uniform int uMode;                                           // 0 — растр по экрану, 1 — по взгляду, 2 — гладко, 3 — коды кадра вместо красок (печать распада)
 out vec4 o;
 const vec3 NIGHT = vec3(13.0, 11.0, 10.0) / 255.0, BONE = vec3(217.0, 207.0, 184.0) / 255.0;
 const vec3 CANDLE = vec3(226.0, 138.0, 58.0) / 255.0, CINN = vec3(194.0, 59.0, 43.0) / 255.0;
@@ -924,6 +930,14 @@ float snz(vec2 c) { vec2 i = floor(c), f = fract(c); f = f * f * (3.0 - 2.0 * f)
   return mix(mix(nz(i), nz(i + vec2(1.0, 0.0)), f.x), mix(nz(i + vec2(0.0, 1.0)), nz(i + vec2(1.0, 1.0)), f.x), f.y); }
 
 // узор на сфере вокруг глаза: шесть граней, развёртка равноугольная (точки узора почти равны)
+vec3 dirQ(vec3 d) {
+  vec3 a = abs(d); vec2 uv; float f;
+  if (a.z >= a.x && a.z >= a.y) { uv = vec2(d.x, d.y) / a.z; f = d.z > 0.0 ? 0.0 : 1.0; }
+  else if (a.x >= a.y) { uv = vec2(d.z, d.y) / a.x; f = d.x > 0.0 ? 2.0 : 3.0; }
+  else { uv = vec2(d.x, d.z) / a.y; f = d.y > 0.0 ? 4.0 : 5.0; }
+  uv = atan(uv) * 1.2732395;
+  return vec3((uv * 0.5 + 0.5) * (2.0 * uPat) + f * vec2(17.0, 41.0), f);
+}
 // кольцо огня по этому лучу — вдали? Земля в кадре тянется до бесконечности, и нитка огня ложилась на любой горизонт — и у самой
 // кромки, где огонь стоит рядом, и за ним, где дальше только пустыня. Идём лучом до кольца (городок — прямоугольник, кольцо —
 // ровно uRimR от него): ближе RIM_NEAR — там языки и костры, нитки нет; глаз за кольцом — нет вовсе. uRimR = 0 — не спрашивают
@@ -935,14 +949,6 @@ bool rimFar(vec2 u) {
   float t = 0.0;
   for (int i = 0; i < 14; i++) { float s = uRimR - length(max(abs(u * t - uRim.xy) - uRim.zw, 0.0)); if (s < 8.0) break; t += s; }
   return t > RIM_NEAR;
-}
-vec3 dirQ(vec3 d) {
-  vec3 a = abs(d); vec2 uv; float f;
-  if (a.z >= a.x && a.z >= a.y) { uv = vec2(d.x, d.y) / a.z; f = d.z > 0.0 ? 0.0 : 1.0; }
-  else if (a.x >= a.y) { uv = vec2(d.z, d.y) / a.x; f = d.x > 0.0 ? 2.0 : 3.0; }
-  else { uv = vec2(d.x, d.z) / a.y; f = d.y > 0.0 ? 4.0 : 5.0; }
-  uv = atan(uv) * 1.2732395;
-  return vec3((uv * 0.5 + 0.5) * (2.0 * uPat) + f * vec2(17.0, 41.0), f);
 }
 // тон точки для выбора краски контура: у форм он записан в R, у земли и карточек — по краске
 float lumOf(vec4 s) { if (s.b > 0.0015) return s.r; return s.g > 0.9 ? s.r * 0.7 : s.g > 0.7 ? 0.6 : s.g > 0.5 ? 0.9 : s.g > 0.3 ? 1.0 : s.g > 0.1 ? 0.0 : s.r; }
@@ -1043,6 +1049,15 @@ float knifeTh(float x, float y, float P, float ang, float low) {
 void main() {
   ivec2 mx = ivec2(uRes) - 1;
   vec2 fc = gl_FragCoord.xy;
+  // дрожь воздуха: ряды ходят целыми точками, медленной волной; к огню сильнее, над ним сходит, под ногами едва
+  if (uHeat.x > 0.0) {
+    vec2 nd = fc / uRes * 2.0 - 1.0;
+    vec3 v = uCamRot * vec3(nd * uTan, 1.0);
+    float l = length(v.xz), c = dot(v.xz, uHeat.yz) / max(l, 1e-4), far = uHeat.w / max(c, 0.05), el = v.y / max(l, 1e-4);
+    float near = c > 0.0 ? 1.0 - smoothstep(60.0, 420.0, far) : 0.0, foot = el < 0.0 ? clamp(21.0 / (-el * far), 0.0, 1.0) : 1.0 - smoothstep(0.12, 0.6, el);
+    float row = floor(fc.y), w = 0.6 * sin(row * 0.21 + uTick * 0.031) + 0.4 * sin(row * 0.083 - uTick * 0.019 + 1.7);
+    fc.x += floor(uHeat.x * (0.3 + 0.7 * near * foot) * w + 0.5);
+  }
   // ── шов: ткань кадра поворачивается; на изнанке — уток рядами по три точки, протяжки, узелки ──
   bool turning = uSeam.z > 0.001 && uSeam.z < 1.999;
   float cz = turning ? cos(3.14159265 * uSeam.z) : 1.0;
@@ -1288,6 +1303,7 @@ void main() {
   // киновари — «чёрная форма сверху», как в плоской игре (src/render/ink.js); огонь без рисунка сдвигается чисто
   if (warmIn > 0.0 && !(warmKey && (edge || (code > 0.1 && code < 0.3)))) code = warmIn;
   bool warm = code > 0.5 && code < 0.9;                                            // сплошное тепло: пластина его не трогает
+  if (uMode == 3) { o = vec4(lum, code, edge ? 1.0 : 0.0, s.a); return; }          // коды кадра — печати распада: тон, краска, контур, метка keep
   vec3 col;
   if (code > 0.9) col = uMode == 2 ? mix(NIGHT, CINN, clamp(lum, 0.0, 1.0)) : (lum > th ? CINN : NIGHT);
   else if (code > 0.7) col = CINN;
@@ -1433,6 +1449,211 @@ export const NIGHT_ROAD_TONE = 1.15, ROAD_TONE = 128 / 255;
 // вставить #define в шейдер (после строки версии): так ветки ночной дороги нет в шейдере, когда она выключена (?nightroad=0)
 const defineIn = (src, name) => src.replace('#version 300 es\n', '#version 300 es\n#define ' + name + '\n');
 
+// ── ПЕЧАТЬ РАСПАДА (rotprint.js: пороги, доли, раскладка) — три малых прохода поверх кодов кадра (POST_FS, uMode 3: тон, краска, контур, keep) ──
+const ROT_GLSL = `
+const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);   // та же решётка, что у распада прежней игры (src/world/brainrot.js)
+int bayer(ivec2 q) { return BAYER[(q.x & 3) + (q.y & 3) * 4]; }
+// краска точки целого мира: 0 — НОЧЬ, 1 — КОСТЬ, 2 — СВЕЧА, 3 — КИНОВАРЬ; th — порог растра
+int inkOf(vec4 s, float th) { return s.g > 0.9 ? (s.r > th ? 3 : 0) : s.g > 0.7 ? 3 : s.g > 0.5 ? 2 : s.g > 0.3 ? 1 : s.g > 0.1 ? 0 : s.r > th ? 1 : 0; }
+`;
+// клетки: один фрагмент — клетка решётки. Тон — среднее по клетке, порог — Байер по её номеру; линия кости держится своей долей.
+// Отдаёт R — краску (номер × 40), G — сторону точки, B — что в клетке (1 — тёплое, 2 — слиплась с соседями), A — сдвиг ряда + 128
+const CELL_FS = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uCodes;
+uniform ivec2 uSize;
+uniform ivec4 uGrid;                                                 // сторона клетки, начало решётки по x и y, точка в клетке
+uniform vec4 uInkK;                                                  // доли: масса, линия, пепел; виньетка кольца
+uniform int uTearN, uBlockN;
+uniform ivec3 uTear[16];                                             // рваный ряд: клетки от, до, сдвиг
+uniform ivec3 uBlock[28];                                            // крупная клетка: x, y, сторона
+out vec4 o;
+${ROT_GLSL}
+void main() {
+  ivec2 q = ivec2(gl_FragCoord.xy), m = q;
+  int c = uGrid.x, sh = 0;
+  bool big = false;
+  for (int i = 0; i < 16; i++) { if (i >= uTearN) break; if (q.y >= uTear[i].x && q.y < uTear[i].y) sh = uTear[i].z; }
+  for (int i = 0; i < 28; i++) { if (i >= uBlockN) break; ivec3 b = uBlock[i]; if (all(greaterThanEqual(q, b.xy)) && all(lessThan(q, b.xy + b.z))) { m = b.xy + b.z / 2; big = true; } }
+  ivec2 a = (m - ivec2(sh, 0)) * c - uGrid.yz;
+  float tone = 0.0, bone = 0.0, red = 0.0, warm = 0.0, cinn = 0.0, n = float(c * c);
+  for (int y = 0; y < c; y++) for (int x = 0; x < c; x++) {
+    vec4 s = texelFetch(uCodes, clamp(a + ivec2(x, y), ivec2(0), uSize - 1), 0);
+    if (s.g > 0.9) red += s.r;
+    else if (s.g > 0.5) { warm += 1.0; if (s.g > 0.7) cinn += 1.0; }
+    else if (s.g > 0.3) bone += 1.0;
+    else if (s.g < 0.1) tone += s.r;
+  }
+  float rest = max(n - warm, 1.0), line = min(1.0, bone * float(c) / rest);
+  vec2 v = (vec2(q * c - uGrid.yz) + 0.5 * float(c)) / vec2(uSize) * 2.0 - 1.0;
+  tone = (tone + bone + red) / rest * (1.0 - uInkK.w * smoothstep(0.4, 1.8, dot(v, v)));
+  float th = 15.5 - float(bayer(q));                                 // клетка горит, пока её доля из шестнадцати выше
+  float light = min(1.0, tone * 1.2);
+  bool mass = light * 16.0 * uInkK.x > th, held = line * 16.0 * uInkK.y > th;
+  int ink = 0, side = 0;
+  if (big) { side = c; ink = light > 0.16 ? 4 : 0; if (light > 0.16 && uInkK.z < 0.5) ink = 1; }
+  else if (mass || held) {
+    // кость уходит в пепел: масса — точка за точкой, своим Байером; линия стоит костью
+    bool ash = !held && float(bayer(q + ivec2(1, 2))) + 0.5 < 16.0 * uInkK.z;
+    ink = red > tone * 0.5 * n ? 3 : ash ? 4 : 1;
+    side = held ? uGrid.w : max(1, int(floor(float(uGrid.w) * mix(0.45, 1.0, smoothstep(0.04, 0.4, light)) + 0.5)));
+  }
+  if (warm > 0.5 * n) ink = cinn * 2.0 > warm ? 3 : 2;               // клетка тёплого: пока сплошь, у самого падения — точкой
+  if (warm > 0.5 * n) side = uGrid.w;
+  o = vec4(float(ink * 40), float(side), float((warm > 0.0 || big ? 1 : 0) + (big ? 2 : 0)), float(sh + 128)) / 255.0;
+}`;
+// запись прошлого: середина кадра до распада — номером краски в один канал слоя
+const TAPE_FS = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uCodes, uNoise;
+uniform int uFrom;                                                   // с какой точки кадра
+out vec4 o;
+${ROT_GLSL}
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy) + ivec2(uFrom, 0);
+  o = vec4(float(inkOf(texelFetch(uCodes, p, 0), texelFetch(uNoise, p & 63, 0).r) * 40) / 255.0, 0.0, 0.0, 1.0);
+}`;
+// оттиск распада: решётка точек; в полосах ленты — прошлое, целое; провалы — ночь; форма keep — целой поверх всего; падение — поверх неё
+const ROT_FS = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2DArray;
+uniform sampler2D uCodes, uCells, uNoise;
+uniform sampler2DArray uTape;
+uniform ivec2 uSize;
+uniform ivec4 uGrid;                                                 // сторона клетки (0 — решётки нет), начало по x и y, точка в клетке
+uniform int uPanelN, uDropN, uWinN;
+uniform ivec4 uPanel[4], uPanelB[4];                                 // полоса: x от, x до, слой, прокрутка | с какой точки записи, проявилась (0…16), линия ночи, шов
+uniform ivec2 uDrop[5];
+uniform ivec4 uKeepBox;                                              // где в кадре форма keep: x от, y от, x до, y до (пусто — нет)
+uniform float uWarm, uU;                                             // доля клеток, где и тепло точками; точка прежней игры
+uniform vec4 uSink;                                                  // падение: стихия (1 песок, 2 лёд, 3 жижа, 4 хлам), сколько закрыла, доля падения, часы (с)
+uniform ivec4 uWin[${WINS}];
+out vec4 o;
+${ROT_GLSL}
+const vec3 PAL[6] = vec3[6](vec3(13.0, 11.0, 10.0), vec3(217.0, 207.0, 184.0), vec3(226.0, 138.0, 58.0), vec3(194.0, 59.0, 43.0), vec3(138.0, 141.0, 143.0), vec3(61.0, 74.0, 58.0));   // НОЧЬ, КОСТЬ, СВЕЧА, КИНОВАРЬ, ПЕПЕЛ, МГЛА
+float nz(ivec2 p) { return (texelFetch(uNoise, p & 63, 0).r * 255.0 + 0.5) / 256.0; }
+vec4 code(ivec2 p) { return texelFetch(uCodes, clamp(p, ivec2(0), uSize - 1), 0); }
+bool kept(vec4 s) { return abs(abs(s.a - 0.5) - 0.25) < 0.1; }
+bool inKeep(ivec2 p) { return all(greaterThanEqual(p, uKeepBox.xy)) && all(lessThan(p, uKeepBox.zw)); }
+int world(ivec2 p) {
+  for (int i = 0; i < 5; i++) { if (i >= uDropN) break; if (p.y >= uDrop[i].x && p.y < uDrop[i].y) return 0; }
+  int c = uGrid.x;
+  ivec2 q = c > 0 ? (p + uGrid.yz) / c : p >> 2;
+  for (int i = 0; i < 4; i++) {
+    if (i >= uPanelN) break;
+    ivec4 a = uPanel[i], b = uPanelB[i];
+    if (p.x < a.x || p.x >= a.y) continue;
+    if (bayer(q) >= b.y) break;                                      // полоса проявляется клетка за клеткой
+    if (p.x == b.z) return 0;
+    int row = (uSize.y - 1 - p.y + a.w) % (uSize.y + b.w);           // сверху вниз; между «постами» — шов ночи
+    if (row >= uSize.y) return 0;
+    return int(texelFetch(uTape, ivec3(p.x - a.x + b.x, uSize.y - 1 - row, a.z), 0).r * 255.0 + 0.5) / 40;
+  }
+  if (c == 0) return inkOf(code(p), nz(p));
+  vec4 g = texelFetch(uCells, q, 0) * 255.0 + 0.5;
+  int side = int(g.g), what = int(g.b), at = (c - side) / 2;
+  ivec2 l = p + uGrid.yz - q * c;
+  bool dot = all(greaterThanEqual(l, ivec2(at))) && all(lessThan(l, ivec2(at + side)));
+  if ((what & 1) == 1) {                                             // тёплое — своей формой, сплошь; у самого падения и оно — точками
+    float s = code(p - ivec2((int(g.a) - 128) * c, 0)).g;
+    if (s > 0.5 && s < 0.9) return float(bayer(q)) + 0.5 < 16.0 * uWarm && !(dot && what == 1) ? 0 : s > 0.7 ? 3 : 2;
+    if (int(g.r) / 40 == 2 || int(g.r) / 40 == 3) return 0;
+  }
+  return dot ? int(g.r) / 40 : 0;
+}
+int base(ivec2 p, ivec2 w) {                                         // w — та же точка в плывущем мире
+  if (inKeep(p)) {
+    vec4 s = code(p);
+    if (kept(s)) return inkOf(s, nz(p));
+    for (int i = 0; i < 4; i++) if (kept(code(p + (i < 2 ? ivec2(1 - 2 * i, 0) : ivec2(0, 5 - 2 * i))))) return 0;   // обводка ночью: решётка к форме не липнет
+  }
+  return world(w);
+}
+int sand(ivec2 p, int ink) {
+  float H = float(uSize.y), x = (float(p.x) + 0.5 - 0.5 * float(uSize.x)) / H, y = (float(p.y) + 0.5) / H, e = 2.0 * x * H / float(uSize.x), t = uSink.w;
+  float on = clamp(uSink.y * 5.0, 0.0, 1.0);
+  float top = uSink.y * 1.42 * (1.0 + 0.2 * e * e) + on * (0.022 * sin(x * 7.3 + t * 0.5) + 0.013 * sin(x * 17.0 - t * 0.8 + 1.3) + 0.006 * sin(x * 43.0 + 2.0)) - 0.02 * (1.0 - on);
+  int g = max(2, int(1.3 * uU + 0.5));
+  ivec2 q = p / g;
+  float d = top - y;
+  if (d < 0.0) {                                                     // над песком — редкие струйки: сыплется и сверху
+    float col = float(q.x), r = fract(sin(floor(col / 2.0) * 12.9898 + 4.1) * 43758.5453);
+    if (r < 0.05 * on && nz(ivec2(q.x + 7, q.y + int(t * 34.0))) < 0.3) return 1;
+    return ink;
+  }
+  float k = max(0.0, 1.0 - d / 0.34);
+  float n = nz(ivec2(q.x + int(6.0 * sin(float(q.y) * 0.11 + t)), q.y + int(t * 9.0)));
+  if (d < 0.006) return 1;
+  if (n >= 0.86 * pow(k, 1.7)) return 0;
+  return nz(q + 31) < 1.25 - d * 9.0 ? 1 : 4;
+}
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy), at = p, w = p;
+  int kind = int(uSink.x + 0.5), ink = -1;
+  float f = uSink.z, t = uSink.w;
+  if (kind > 0 && f >= 1.0) { o = vec4(PAL[0] / 255.0, 1.0); return; }
+  vec2 mid = 0.5 * vec2(uSize), r = vec2(p) + 0.5 - mid;
+  if (kind == 2) {
+    // лёд: экран гаснет — кадр сжимается в квадрат света, квадрат — в точку
+    float a = smoothstep(0.1, 0.62, f), b = smoothstep(0.42, 0.86, f), one = max(1.0, uU);
+    vec2 half2 = mix(mix(mid, vec2(mid.y * 0.62), a), vec2(one), b);
+    if (f > 0.93 || any(greaterThan(abs(r), floor(half2 + 0.5)))) ink = 0;
+    else if (float(bayer(p / max(1, int(uU + 0.5)))) + 0.5 < 16.0 * smoothstep(0.3, 0.66, f)) ink = 1;
+    at = ivec2(floor(mid + r * mid / half2)); w = at;
+  } else if (kind == 3) {
+    float band = floor(float(p.y) / max(1.0, 3.0 * uU));              // жижа: мир плывёт волной, рядами по три точки
+    w.x += int(floor(sin(band * 0.27 + t * 2.6) * (2.0 + 10.0 * f) * min(1.0, f * 6.0) * uU + 0.5));
+  }
+  if (ink < 0) ink = base(at, w);
+  if (kind == 1) {
+    ink = sand(p, ink);
+    // последние песчинки: падают уже в ночи
+    float z = (f - 0.66) / 0.32;
+    for (int i = 0; i < 2; i++) { float zi = z - 0.22 * float(i), g = floor(uU * 1.5 + 0.5);
+      vec2 c = vec2(mid.x + (i == 0 ? -3.0 : 9.0) * uU, (1.02 - zi * zi * 1.05) * float(uSize.y));
+      if (zi > 0.0 && zi < 1.0 && all(lessThan(abs(vec2(p) + 0.5 - floor(c)), vec2(g)))) ink = 1; }
+  } else if (kind == 3) {
+    float H = float(uSize.y), x = r.x / H, y = (float(p.y) + 0.5) / H, on = clamp(uSink.y * 5.0, 0.0, 1.0);
+    float top = uSink.y * 1.12 + on * (0.012 * sin(x * 5.1 + t * 0.9) + 0.007 * sin(x * 13.0 - t * 1.3)) - 0.02 * (1.0 - on), d = top - y;
+    if (d > 0.0) {
+      int g = max(1, int(uU + 0.5));
+      ivec2 q = p / g;
+      float out1 = 1.0 - smoothstep(0.86, 0.99, f);
+      ink = nz(q) < (0.82 - 0.7 * smoothstep(0.0, 0.55, d)) * out1 ? 5 : 0;
+      if (d < 0.005 * out1) ink = 4; else if (d < 0.02 * out1) ink = 5;
+      // пузыри: восьмигранники, поднимаются и лопаются у поверхности
+      for (int i = 0; i < 14; i++) {
+        float a = fract(sin(float(i) * 91.7 + 13.1) * 43758.5453), b = fract(a * 37.7), up = fract(b + t * (0.1 + 0.12 * a)), R = (2.0 + 5.0 * b) * uU * (0.5 + 0.5 * up);
+        vec2 e = abs(vec2(p) + 0.5 - vec2(a * float(uSize.x) + 5.0 * uU * sin(t * 1.1 + float(i)), up * top * H));
+        float m = max(max(e.x, e.y), (e.x + e.y) * 0.7071);
+        if (out1 > 0.3 && m < R && m > R - max(1.0, uU)) ink = b > 0.6 ? 1 : 4;
+      }
+    }
+  } else if (kind == 4) {
+    // хлам: пустые окошки с крестиком — верхнее закрывает нижние
+    for (int i = ${WINS} - 1; i >= 0; i--) {
+      if (i >= uWinN) continue;
+      ivec4 b = uWin[i];
+      if (p.x < b.x || p.x >= b.z || p.y < b.y || p.y >= b.w) continue;
+      int g = max(1, int(uU + 0.5)), bar = 8 * g, dx = b.z - 1 - p.x, dy = b.w - 1 - p.y;
+      ink = 0;
+      if (float(bayer(p / g)) < 16.0 * (1.0 - smoothstep(0.88, 0.99, f))) {
+        if (p.x - b.x < g || dx < g || p.y - b.y < g || dy < g || (dy >= bar && dy < bar + g)) ink = 1;
+        else if (dy < bar) {                                         // шапка окошка: пепел точками, справа крестик
+          ivec2 e = ivec2(dx, dy) / g - ivec2(2);
+          if (e.x < 6) ink = e.x >= 0 && e.y >= 0 && e.x < 5 && e.y < 5 && (e.x == e.y || e.x == 4 - e.y) ? 1 : 0;
+          else ink = ((p.x / g + p.y / g) & 1) == 0 ? 4 : 0;
+        }
+      }
+      break;
+    }
+  }
+  o = vec4(PAL[ink] / 255.0, 1.0);
+}`;
+
 export const SHADOW_SIZE = 2048;
 // доля кости без носителя (P(v) = v, гравюра): штриху построек, пока кадр не дал таблиц (main.js F.ink)
 const INK0 = new Float32Array(72).map((_, i) => Math.min(i % 36, 32) / 32);
@@ -1538,8 +1759,9 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
   };
   // формы: key — имя (по нему включают и обновляют); dynamic — пересобирается каждый кадр (огонь, фигура);
   // cull: 'front' — видна только изнанка (оболочка огня: кайма вокруг сердцевины); shadow: false — тени не даёт;
-  // redMass — на форме киноварь массой (колоннада): ночью её печатает тон (MODEL_FS uRedNight). W и огонь не помечаются
-  R.setModel = (key, mesh, { dynamic = false, cull = 'none', shadow = true, redMass = false } = {}) => {
+  // redMass — на форме киноварь массой (колоннада): ночью её печатает тон (MODEL_FS uRedNight). W и огонь не помечаются;
+  // keep — распад её не берёт (W у края): в сцене её точки помечены, в оттиске распада она печатается целой поверх всего
+  R.setModel = (key, mesh, { dynamic = false, cull = 'none', shadow = true, redMass = false, keep = false } = {}) => {
     const usage = dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW;
     let m = R.models.get(key);
     if (!m) {
@@ -1560,7 +1782,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
       gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bi); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.idx, usage);
       gl.bindVertexArray(null);
     }
-    m.n = mesh.idx.length; m.redMass = redMass;
+    m.n = mesh.idx.length; m.redMass = redMass; m.keep = keep; m.box = keep ? boxOf(mesh.pos) : null;
     return m;
   };
   R.updateCards = data => { if (!R.cards) return; gl.bindBuffer(gl.ARRAY_BUFFER, R.cards.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); };
@@ -1580,6 +1802,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     for (const o of [...R.solids, ...R.models.values(), R.cards, R.points, R.sparks, R.dustPts]) drop(o);
     if (R.cards && R.cards.atlasTex) gl.deleteTexture(R.cards.atlasTex);
     R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.sparks = null; R.dustPts = null; R.holes = packHoles();
+    rotDrop();                                           // прошлое ленты — тоже прежнего места
   };
   R.setPoints = data => {                               // по 4 числа: x, y, z, величина
     drop(R.points);                                      // лист по часу меняет точки на ходу: прежние — прочь
@@ -1612,6 +1835,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    rotDrop();                                           // кадр другой меры — и решётка, и запись прошлого с начала
   };
 
   const setLight = (pr, F) => {
@@ -1686,6 +1910,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
         if (!m.on || !m.n || (depthOnly && !m.shadow)) continue;
         if (m.cull === 'front') { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); }
         if (!depthOnly) gl.uniform1f(pm.u.uRedNight, m.redMass && F.night ? 1 : 0);   // ночью киноварь массой формы — тоном, как у построек
+        if (!depthOnly) gl.uniform1f(pm.u.uKeep, m.keep ? 1 : 0);
         gl.bindVertexArray(m.vao);
         gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
         if (m.cull === 'front') gl.disable(gl.CULL_FACE);
@@ -1774,8 +1999,11 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
   };
   const RIM0 = [0, 0, 0, 0];
 const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float32Array(32), PLATE0 = { grain: 0, cell: 1, film: 0, edge: 0, vign: [0, 0, 0, 0] };
-  function postPass(F) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  // кадр на лист: за огнём и в падении — печатью распада, везде — оттиском, как был
+  function postPass(F) { if (!rotPass(F)) print(F); }
+  // to — куда: null — на лист; coded — коды кадра (uMode 3) для печати распада: без пластины и без приводки
+  function print(F, to = null, coded = false) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to);
     gl.viewport(0, 0, R.w, R.h);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     // небо костью (?sky=bone; main.js F.skyTone): оттиск с веткой SKY_BONE собирается по первой просьбе кадра; без флага — прежний
@@ -1796,10 +2024,11 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
     // светило — только местом в кадре (moon.js moonAt: целая середина и мера диска; светило и косинус его радиуса — sunDir и disc
     // кадра); без светила в кадре — нули, и оттиск лунного не считает. Ущерб — у луны, не у солнца
     { const m = moonAt(F, R.w, R.h); gl.uniform4f(pp.u.uMoonAt, m ? m.x : 0, m ? m.y : 0, m ? m.kx : 0, m ? m.ky : 0); gl.uniform1f(pp.u.uMoonCut, F.moonCut ?? 0); }
-    gl.uniform1i(pp.u.uMode, F.mode);
+    gl.uniform1i(pp.u.uMode, coded ? 3 : F.mode);
     // пластина (plate.js): зерно, ячейка, плёнка, кромка; виньетка кольца; царапины; приводка тёплого — без неё оттиск чистый
     { const pl = F.plate || PLATE0; gl.uniform4f(pp.u.uPlate, pl.grain, pl.cell, pl.film, pl.edge); gl.uniform4fv(pp.u.uVig, pl.vign); }
     gl.uniform4fv(pp.u.uScr, F.scr || SCR0); gl.uniform1i(pp.u.uMis, F.mis || 0);
+    { const a = F.heat > 0 ? heatAmp(F.heat, calmNow()) : 0, q = a ? fireSide(F.rim, F.rimR) : [0, 0, 0]; gl.uniform4f(pp.u.uHeat, a, q[0], q[1], q[2]); }   // дрожь воздуха у огня
     gl.uniform1f(pp.u.uTick, F.tick ?? 0);
     gl.uniform4fv(pp.u.uWake, F.wake || [0, 1, 1, 1]);
     gl.uniform1f(pp.u.uGlitch, F.glitch ?? 0); gl.uniform1f(pp.u.uGClock, F.gclock ?? F.tick ?? 0);
@@ -1811,6 +2040,108 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
     gl.uniform1f(pp.u.uFrost, F.frost || 0);
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  const calmNow = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };   // «меньше движения» — как CALM в main.js
+  // ── печать распада (rotprint.js) ──
+  // Буферы заводятся с первым кадром распада и отдаются с местом: коды кадра (R.w×R.h), клетки (самая мелкая решётка — половина кадра),
+  // прошлое — слоями по одному байту на точку (стол 304×540×48 — 7,9 МБ). Места в ячейках: 12 — коды, 13 — клетки, 14 — прошлое
+  let rotB = null, tape = makeTape(), wipe = makeWipe();
+  const rotDrop = () => {
+    tape = makeTape(); wipe = makeWipe();
+    if (!rotB) return;
+    for (const t of [rotB.codes, rotB.cells, rotB.past]) if (t) gl.deleteTexture(t);
+    for (const f of [rotB.codesTo, rotB.cellsTo, rotB.pastTo]) if (f) gl.deleteFramebuffer(f);
+    rotB = null;
+  };
+  const sheetOf = (unit, w, h) => {
+    const t = tex(unit); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); params(gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE);
+    const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    return [t, f];
+  };
+  function rotOpen() {
+    if (!P.rot) { P.rotCell = program(gl, POST_VS, CELL_FS); P.rotTape = program(gl, POST_VS, TAPE_FS); P.rot = program(gl, POST_VS, ROT_FS); }
+    if (rotB) return;
+    const [codes, codesTo] = sheetOf(12, R.w, R.h), [cells, cellsTo] = sheetOf(13, Math.ceil(R.w / 2) + 16, Math.ceil(R.h / 2) + 16);
+    rotB = { codes, codesTo, cells, cellsTo, past: null, pastTo: null };
+  }
+  function pastOpen() {
+    const z = tapeSize(R.w, R.h);
+    rotB.past = tex(14, gl.TEXTURE_2D_ARRAY); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.R8, z.w, z.h, TAPE_LAYERS);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.NEAREST);
+    rotB.pastTo = gl.createFramebuffer();
+  }
+  const pack = (list, n, size) => { const a = new Int32Array(n * size); list.slice(0, n).forEach((v, i) => a.set(v.slice(0, size), i * size)); return a; };
+  // часы ленты и сбоев — F.rot.tick. Отдаёт false — распада в кадре нет: печатает обычный оттиск, как всегда
+  function rotPass(F) {
+    const rot = F.rot && F.rot.k > 0 ? F.rot : null, sink = F.sink && (F.sink.f > 0 || F.sink.h > 0) ? F.sink : null;
+    if (!rot && !sink) { if (wipe.n > 0 || tape.hist.length) { tape = makeTape(); } wipe.n = 0; return false; }
+    const k = rot ? rot.k : 0, tick = rot ? rot.tick : sink.tick || 0, calm = !!(rot && rot.calm), wp = wipeStep(wipe, stepOf(k), tick);
+    if (!wp.n && !sink && wp.part >= 1) { if (tape.hist.length) tape = makeTape(); return false; }   // мельче первого порога — кадр как был
+    rotOpen();
+    const w = R.w, h = R.h, bare = (!wp.n || (!wp.from && wp.part < 1)) && !sink;   // часть кадра — ещё (или уже) целая
+    print({ ...F, mis: 0, scr: null, wake: null, glitch: 0 }, rotB.codesTo, true);
+    gl.bindVertexArray(null);
+    // прошлое: середина кадра — до распада
+    const tp = tapeStep(tape, { k, tick, w, h, calm });
+    if (tp.rec >= 0) {
+      if (!rotB.past) pastOpen();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, rotB.pastTo); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, rotB.past, 0, tp.rec);
+      const z = tapeSize(w, h); gl.viewport(0, 0, z.w, z.h);
+      gl.useProgram(P.rotTape.p); rotTex(P.rotTape, F); gl.uniform1i(P.rotTape.u.uFrom, z.x);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    if (bare) print(F);
+    // клетки и оттиск; ступень сменилась — двумя частями по строке развёртки
+    const line = Math.round(h * (wp.down ? 1 - wp.part : wp.part)), parts = wp.part >= 1 ? [[wp.n, 0, h]] : wp.down ? [[wp.n, line, h], [wp.from, 0, line]] : [[wp.n, 0, line], [wp.from, line, h]];
+    for (const [n, y0, y1] of parts) if ((n || !bare) && y1 > y0) rotPart(F, { k, tick, calm, sink, panels: tp.panels, g: gridOf(n, w, h) }, y0, y1);
+    return true;
+  }
+  function rotTex(pr, F) {
+    const u = pr.u;
+    gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, rotB.codes); gl.uniform1i(u.uCodes, 12);
+    if (u.uNoise) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, F.noiseTex); gl.uniform1i(u.uNoise, 6); }
+  }
+  function rotPart(F, D, y0, y1) {
+    const w = R.w, h = R.h, { g, k, tick, calm } = D, q = inkOf(k);
+    if (g) {
+      const u = P.rotCell.u, tears = tearsOf(k, tick, calm, g, w, h), blocks = blocksOf(k, tick, calm, g, w, h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, rotB.cellsTo); gl.viewport(0, 0, g.cols, g.rows);
+      gl.useProgram(P.rotCell.p); rotTex(P.rotCell, F);
+      gl.uniform2i(u.uSize, w, h); gl.uniform4i(u.uGrid, g.c, g.ox, g.oy, g.d);
+      gl.uniform4f(u.uInkK, q.dens, q.line, q.ash, F.plate ? F.plate.vign[0] : 0);
+      gl.uniform1i(u.uTearN, tears.length); gl.uniform3iv(u.uTear, pack(tears, 16, 3));
+      gl.uniform1i(u.uBlockN, blocks.length); gl.uniform3iv(u.uBlock, pack(blocks, 28, 3));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    const u = P.rot.u, drops = dropsOf(k, tick, calm, w, h), s = D.sink, wins = s && s.kind === 'junk' ? winsOf(s.f, w, h) : [];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y0, w, y1 - y0);
+    gl.useProgram(P.rot.p); rotTex(P.rot, F);
+    gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, rotB.cells); gl.uniform1i(u.uCells, 13);
+    gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D_ARRAY, rotB.past); gl.uniform1i(u.uTape, 14);
+    gl.uniform2i(u.uSize, w, h); gl.uniform4i(u.uGrid, g ? g.c : 0, g ? g.ox : 0, g ? g.oy : 0, g ? g.d : 0);
+    gl.uniform1i(u.uPanelN, D.panels.length);
+    gl.uniform4iv(u.uPanel, pack(D.panels.map(p => [p.x, p.x + p.w, p.layer, p.off]), 4, 4));
+    gl.uniform4iv(u.uPanelB, pack(D.panels.map(p => [p.src, Math.round(p.a * 16), p.edge, p.gap]), 4, 4));
+    gl.uniform1i(u.uDropN, drops.length); gl.uniform2iv(u.uDrop, pack(drops, 5, 2));
+    gl.uniform4iv(u.uKeepBox, keepAt(F) || [0, 0, 0, 0]);
+    gl.uniform1f(u.uWarm, q.warm); gl.uniform1f(u.uU, unitOf(w, h));
+    gl.uniform4f(u.uSink, s ? SINK[s.kind] || 1 : 0, s ? s.h : 0, s ? s.f : 0, s ? (s.tick || 0) / 60 % 1000 : 0);
+    gl.uniform1i(u.uWinN, wins.length); gl.uniform4iv(u.uWin, pack(wins, WINS, 4));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
+  }
+  // где в кадре формы keep — одной рамкой
+  function keepAt(F) {
+    let r = null, VP = null;
+    for (const m of R.models.values()) {
+      if (!m.keep || !m.on || !m.n) continue;
+      VP = VP || M4.mul(M4.perspective(F.tanX, F.tanY, F.near, F.far), M4.view(F.right, F.up, F.fwd, F.eye));
+      const b = screenBox(m.box, VP, R.w, R.h); if (!b) continue;
+      r = r ? [Math.min(r[0], b[0]), Math.min(r[1], b[1]), Math.max(r[2], b[2]), Math.max(r[3], b[3])] : b;
+    }
+    return r;
   }
   return R;
 }
