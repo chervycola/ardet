@@ -871,6 +871,118 @@ precision highp float;
 layout(location=0) out vec4 o;
 void main() { o = vec4(0.55, 0.0, 0.0, 1.0); }`;
 
+// ── огонь кольца (rimfire.js): язык вырезан из бумаги — тело киноварью, у земли клинья свечой, внутри острые светлые просветы,
+// сбоку зубец, вершина рвётся и отлетает лоскутом. Один шаблон на всех, места и рост — инстансами; шевелится всё здесь.
+// Краски — сплошные (0.6 — свеча, 0.8 — киноварь), a = 0: без контура. Медленно и без вспышек: дышит волной вдоль кромки, края
+// лижут снизу вверх, клонится по ветру. Проход лёг (uFl.y) — язык с fall пригибается наружу, как трава, и ложится; остаются угли
+const FLAME_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec4 aT;   // шаблон: поперёк, вдоль, часть (0 тело, 1 зубец, 2 клин, 3 просвет, 4 лоскут), номер в части
+layout(location=1) in vec4 aP;   // язык: X, Y, Z, рост
+layout(location=2) in vec4 aQ;   // полуширина у земли, зерно, fall, вид + куда наружу (доля круга)
+uniform mat4 uVP;
+uniform vec3 uEye, uPass;        // uPass: где идущий, вернувшийся снаружи (x, z), и насколько пламя расступилось
+uniform vec4 uFl;                // шаг мира, проход лёг 0…1, точек кадра на единицу в единице от глаза, «меньше движения»
+uniform vec2 uBlow;              // ветер
+flat out float vCode;
+const float TAU = 6.2831853;
+float h1(float n) { return fract(sin(n * 127.1 + 3.17) * 43758.5453); }
+float n1(float x, float s) { float i = floor(x), f = x - i; return mix(h1(i + s), h1(i + 1.0 + s), f * f * (3.0 - 2.0 * f)); }
+vec3 gB; vec2 gD; float gA0, gA1, gL;                                // ось языка: основание, куда клонится, угол у земли, изгиб, длина
+vec3 axis(float v, out vec3 T) {
+  float a = gA0 + gA1 * v, s = sin(a), c = cos(a);
+  T = vec3(gD.x * s, c, gD.y * s);
+  float up = gA1 < 0.01 ? v * c : (s - sin(gA0)) / gA1, ou = gA1 < 0.01 ? v * s : (cos(gA0) - c) / gA1;
+  return gB + gL * vec3(gD.x * ou, up, gD.y * ou);
+}
+void main() {
+  float t = uFl.x / 60.0 * (uFl.w > 0.5 ? 0.4 : 1.0), part = aT.z, H = aP.w, R = aQ.x, seed = aQ.y, kind = floor(aQ.w), an = fract(aQ.w) * TAU;
+  vec3 te = uEye - aP.xyz;
+  float dist = max(length(te.xz), 1.0), px = uFl.z / dist;
+  vec2 rt = vec2(te.z, -te.x) / dist;
+  if (kind > 3.5) {                                                    // угли на земле прохода: дышат шесть секунд (src/render/breath.js), каждый по разу за вдох
+    float c = aT.w, a = h1(seed * 57.0 + c * 3.1) * TAU, br = 0.5 - 0.5 * cos((uFl.x / 360.0 + seed) * TAU);
+    float hot = 0.25 + 0.65 * br - h1(seed * 13.0 + c * 7.7), k = smoothstep(-0.06, 0.08, hot) * smoothstep(0.55, 0.95, uFl.y);
+    vec2 q = aP.xz + vec2(cos(a), sin(a)) * R * sqrt(h1(seed * 91.0 + c * 5.3)) + rt * aT.x * (0.6 + 0.9 * h1(seed * 33.0 + c)) * k;
+    vCode = hot > 0.3 ? 0.6 : 0.8;
+    gl_Position = uVP * vec4(q.x, aP.y + 0.1 + aT.y * H * k, q.y, 1.0);
+    return;
+  }
+  // даль: у края дальности язык садится — там его сменяет нитка на горизонте
+  float far = 1.0 - smoothstep(2150.0, 2720.0, dist);
+  if (far <= 0.0) { vCode = 0.8; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // рост: волна идёт вдоль кромки, у языка своё дыхание
+  float wv = sin(dot(aP.xz, vec2(0.047, 0.029)) - t * 0.85 + 1.4 * sin(dot(aP.xz, vec2(-0.011, 0.017)) + t * 0.23));
+  H *= far * (0.86 + 0.09 * wv + 0.05 * sin(t * (1.1 + seed) + seed * 50.0));
+  if (kind > 2.5) H *= 0.64 + 0.36 * uFl.y;                            // стенки прохода: огонь лёг — они встают по плечо
+  // вершина рвётся: кончик отходит лоскутом, язык садится и снова тянется
+  float T = 3.2 + 2.6 * h1(seed * 91.0), cyc = t / T + seed * 7.3, p = fract(cyc), tears = step(0.3, h1(floor(cyc) * 0.37 + seed * 61.0));
+  float cut = 1.0 - 0.24 * tears * smoothstep(0.0, 0.14, p) * (1.0 - smoothstep(0.3, 0.97, p));
+  // ложится: первый ряд, за ним второй и третий — как трава под ветром; кто идёт снаружи — от него в стороны
+  float f = aQ.z * smoothstep(0.0, 1.0, clamp(uFl.y * 2.15 - 0.42 * min(kind, 2.0) - 0.3 * h1(seed * 17.0), 0.0, 1.0));
+  vec2 away = aP.xz - uPass.xy; float ad = length(away), ps = uPass.z * (1.0 - smoothstep(15.0, 36.0, ad));
+  vec2 lie = vec2(cos(an), sin(an)) * 1.36 * smoothstep(0.0, 0.7, f) + away / max(ad, 0.5) * 1.2 * ps;
+  vec2 bow = uBlow * 0.75; bow *= min(1.0, 0.9 / max(length(bow), 1e-3)); bow += lie * 0.2;
+  gA0 = min(length(lie), 1.4); gA1 = length(bow);
+  gD = lie + bow; gD = length(gD) > 1e-4 ? normalize(gD) : vec2(1.0, 0.0);
+  gL = H * (1.0 - smoothstep(0.55, 1.0, f)) * (1.0 - 0.5 * ps);
+  gB = aP.xyz - vec3(0.0, 0.8 + 0.04 * R, 0.0);
+  float v = 0.0, x = 0.0, front = 0.0, up = 0.0, side = 0.0;           // место на языке: вдоль оси, поперёк, к глазу, выше кончика
+  float sw = 0.0;
+  if (part < 0.5) {                                                    // тело
+    v = aT.y;
+    float e = (n1(v * 3.4 - t * 0.7 + seed * 31.0, aT.x * 19.0 + floor(seed * 97.0)) - 0.5) * 2.0;
+    // низ — углом, а не обрубом; дальше бока вогнуты, к вершине — остриё; края лижут снизу вверх
+    float w = v < 0.05 ? 0.55 : 1.06 * pow(1.0 - v, 1.2) + 0.2 * v * (1.0 - v);
+    x = aT.x * max(R * (w + 0.36 * e * smoothstep(0.05, 0.35, v) * (1.0 - v * v)), 0.0);
+    v *= cut; vCode = 0.8;
+  } else if (part < 1.5) {                                             // зубец сбоку
+    float g = h1(seed * 23.0) > 0.5 ? 1.0 : -1.0, q = 0.5 + 0.5 * sin(t * 0.8 + seed * 30.0);
+    v = aT.y > 0.75 ? 0.52 + 0.3 * q : aT.y;
+    x = g * R * (aT.y > 0.75 ? 0.4 + 0.62 * q : aT.x); vCode = 0.8;
+  } else if (part < 2.5) {                                             // клинья свечой у земли
+    float g = h1(seed * 37.0) > 0.5 ? 1.0 : -1.0, q = sin(t * 1.05 + seed * 20.0 + aT.w * 2.4);
+    v = aT.y * (aT.w < 0.5 ? 0.42 + 0.08 * q : 0.26 + 0.06 * q);
+    x = R * (aT.w < 0.5 ? aT.x * 0.72 + step(0.5, aT.y) * 0.3 * sin(t * 0.7 + seed * 44.0) : g * (0.6 + aT.x * 0.34)); front = 1.0; vCode = 0.6;
+  } else if (part < 3.5) {                                             // светлый просвет: поднимается внутри тела и сходит на нет
+    float c = t / (3.4 + 2.0 * h1(seed * 71.0 + aT.w)) + h1(seed * 5.0 + aT.w * 3.0), q = fract(c), z = h1(floor(c) * 0.71 + seed * 29.0 + aT.w);
+    float k = pow(sin(3.14159 * q), 0.6) * smoothstep(9.0, 14.0, R * px);
+    v = 0.34 + 0.42 * q + aT.y * (0.12 + 0.11 * z) * k;
+    x = R * ((1.0 - v) * (z - 0.5) * 0.8 + aT.x * (0.2 + 0.2 * z) * (1.1 - q) * k); front = 1.6; vCode = 0.6;
+  } else {                                                             // лоскуты: бывший кончик уходит вверх и по ветру
+    float q = clamp((p - 0.1 * aT.w) / 0.6, 0.0, 1.0), k = tears * (1.0 - q) * smoothstep(7.0, 11.0, R * px) * (aT.w < 0.5 ? 1.0 : 0.6);
+    v = 0.9; up = H * (0.05 + 0.6 * q) + aT.y * H * 0.13 * k;
+    x = R * ((aT.w < 0.5 ? 0.0 : 0.35) + 0.4 * sin(q * 4.0 + seed * 20.0) * q + aT.x * 0.26 * k); side = 0.45 * H * q; vCode = 0.8;
+    gL *= step(f + ps, 0.3); up *= step(f + ps, 0.3);
+  }
+  sw = R * (0.7 * v * sin(t * 0.9 + seed * TAU + v * 2.6) + 0.5 * v * v * sin(t * 1.7 + seed * 41.0) + 1.1 * v * v * (h1(seed * 83.0) - 0.5));
+  vec3 T3, c = axis(v, T3), ey = uEye - c;
+  vec3 r = cross(T3, ey); r /= max(length(r), 1e-3);
+  c += r * (x + sw) * (1.0 - 0.6 * smoothstep(0.6, 1.0, f)) + vec3(uBlow.x * side, up, uBlow.y * side) + ey / max(length(ey), 1.0) * front * (0.35 + 0.0004 * dist);
+  gl_Position = uVP * vec4(c, 1.0);
+}`;
+const FLAME_FS = `#version 300 es
+precision highp float;
+flat in float vCode;
+layout(location=0) out vec4 o;
+void main() { o = vec4(vCode < 0.7 ? 0.9 : 0.6, vCode, 0.0, 0.0); }`;
+// шаблон языка: точки (поперёк, вдоль, часть, номер) и грани; угольки — четыре на кучку
+export function flameShape() {
+  const v = [], i = [], add = (x, y, part, n = 0) => { v.push(x, y, part, n); return v.length / 4 - 1; };
+  const LV = [0, 0.08, 0.2, 0.34, 0.5, 0.68, 0.85]; let was = null;
+  for (const y of LV) { const now = [add(-1, y, 0), add(1, y, 0)]; if (was) i.push(was[0], was[1], now[1], was[0], now[1], now[0]); was = now; }
+  i.push(was[0], was[1], add(0, 1, 0));
+  i.push(add(0.1, 0.2, 1), add(0.5, 0.26, 1), add(1, 1, 1), add(0.1, 0.2, 1), add(1, 1, 1), add(0.05, 0.52, 1));
+  for (const n of [0, 1]) { const a = add(-1, 0.16, 2, n), b = add(0, 0, 2, n), c = add(1, 0.16, 2, n), d = add(0, 1, 2, n); i.push(a, b, d, b, c, d); }   // клин: низ углом
+  for (const part of [3, 4]) for (const n of [0, 1]) { const a = add(0, -1, part, n), b = add(1, part === 3 ? 0.25 : -0.1, part, n), c = add(0, 1, part, n), d = add(-1, part === 3 ? -0.35 : 0.2, part, n); i.push(a, b, c, a, c, d); }
+  return { v: new Float32Array(v), i: new Uint16Array(i) };
+}
+export function emberShape() {
+  const v = [], i = [];
+  for (let n = 0; n < 4; n++) { const k = v.length / 4; for (const [x, y] of [[-1, 0], [1, 0], [0.55, 1], [-0.7, 0.8]]) v.push(x, y, 5, n); i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+  return { v: new Float32Array(v), i: new Uint16Array(i) };
+}
+
 const POST_VS = `#version 300 es
 void main() {
   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
@@ -1449,7 +1561,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     model: program(gl, MODEL_VS, MODEL_FS), modelD: program(gl, MODEL_VS, MODEL_DEPTH_FS),
     point: program(gl, POINT_VS, POINT_FS), dust: program(gl, POINT_VS, DUST_FS), post: program(gl, POST_VS, POST_FS),
   };
-  const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, sparks: null, dustPts: null, w: 0, h: 0, nightRoad, nightRoadAt: [0, 0] };
+  const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, sparks: null, dustPts: null, flames: null, w: 0, h: 0, nightRoad, nightRoadAt: [0, 0] };
   R.holes = packHoles();
   // проёмы сцены: ellipses — [x, z, rx, rz]; polys — [[x, z], …] выпуклые, до восьми вершин
   R.setHoles = (h = {}) => { R.holes = packHoles(h); return R.holes; };
@@ -1574,12 +1686,31 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     else { gl.bindBuffer(gl.ARRAY_BUFFER, R.dustPts.buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); }
     R.dustPts.n = data.length / 4;
   };
+  // огонь кольца (rimfire.js rimFlames): по 8 чисел на язык. Угли прохода (вид 4) рисуются своим шаблоном и только когда он лёг.
+  // Пусто — прежние буферы прочь, и прохода в кадре нет; программа собирается с первым огнём
+  R.setFlames = data => {
+    drop(R.flames); if (R.flames) drop(R.flames.embers);
+    R.flames = null;
+    const n = data ? data.length / 8 : 0; if (!n) return;
+    if (!P.flame) P.flame = program(gl, FLAME_VS, FLAME_FS);
+    const pick = f => { const o = []; for (let k = 0; k < n; k++) if (f(data[k * 8 + 7])) o.push(k); const d = new Float32Array(o.length * 8); o.forEach((k, i) => d.set(data.subarray(k * 8, k * 8 + 8), i * 8)); return d; };
+    const make = (shape, d) => {
+      const v = vao();
+      buf(shape.v); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+      buf(d); for (let k = 0; k < 2; k++) { gl.enableVertexAttribArray(1 + k); gl.vertexAttribPointer(1 + k, 4, gl.FLOAT, false, 32, k * 16); gl.vertexAttribDivisor(1 + k, 1); }
+      buf(shape.i, gl.ELEMENT_ARRAY_BUFFER);
+      gl.bindVertexArray(null);
+      return { vao: v, bufs: made, n: d.length / 8, k: shape.i.length };
+    };
+    const live = pick(k => k < 4), ash = pick(k => k >= 4);
+    R.flames = make(flameShape(), live); R.flames.embers = ash.length ? make(emberShape(), ash) : null;
+  };
   // сцену — долой (перед сборкой другого места): буферы и картинки прежней освобождаются
   R.reset = () => {
     for (const L of R.levels) { drop(L); for (const t of [L.toneTex, L.decalTex, L.heightTex, ...(L.roadTex ? [L.roadTex.r, L.roadTex.g, L.roadTex.land] : [])]) if (t) gl.deleteTexture(t); }
-    for (const o of [...R.solids, ...R.models.values(), R.cards, R.points, R.sparks, R.dustPts]) drop(o);
+    for (const o of [...R.solids, ...R.models.values(), R.cards, R.points, R.sparks, R.dustPts, R.flames, R.flames && R.flames.embers]) drop(o);
     if (R.cards && R.cards.atlasTex) gl.deleteTexture(R.cards.atlasTex);
-    R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.sparks = null; R.dustPts = null; R.holes = packHoles();
+    R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.sparks = null; R.dustPts = null; R.flames = null; R.holes = packHoles();
   };
   R.setPoints = data => {                               // по 4 числа: x, y, z, величина
     drop(R.points);                                      // лист по часу меняет точки на ходу: прежние — прочь
@@ -1728,6 +1859,13 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     const proj = M4.perspective(F.tanX, F.tanY, F.near, F.far);
     const VP = M4.mul(proj, M4.view(F.right, F.up, F.fwd, F.eye));
     drawScene(F, VP, false);
+    if (F.flames && R.flames) {                           // огонь кольца: ни языков, ни F.flames — кадр прежний
+      const L = F.flames, u = P.flame.u, w = L.wind || [0, 0], q = L.pass || [0, 0, 0];
+      gl.useProgram(P.flame.p);
+      gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uEye, F.eye); gl.uniform3f(u.uPass, q[0], q[1], q[2]); gl.uniform2f(u.uBlow, w[0], w[1]);
+      gl.uniform4f(u.uFl, (L.tick || 0) % 216000, L.open || 0, (R.h / 2) / F.tanY, L.calm ? 1 : 0);   // шаг — по кругу в час: дальше числам шейдера не хватает точности
+      for (const f of [R.flames, L.open > 0.5 ? R.flames.embers : null]) if (f && f.n) { gl.bindVertexArray(f.vao); gl.drawElementsInstanced(gl.TRIANGLES, f.k, gl.UNSIGNED_SHORT, 0, f.n); }
+    }
     if (R.points && R.points.n) {
       gl.useProgram(P.point.p);
       gl.uniformMatrix4fv(P.point.u.uVP, false, VP);

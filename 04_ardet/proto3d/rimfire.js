@@ -1,4 +1,166 @@
-// ЗАГЛУШКА (часть А собирается отдельно): язык пламени — ничего
-export function rimFlames() { return new Float32Array(0); }
-export function rimLights() { return []; }
-export function rimCovers() { return false; }
+// ═══════════════════════════════════════
+// ОГОНЬ КОЛЬЦА ВБЛИЗИ — край диска горит сплошной стеной низкого пламени на чёрной гари («Жар ровный, без щели»). Здесь — где стоит
+// каждый язык и какого он роста; шевелит и рисует их рисовальщик (render.js, FLAME_VS): на кадре ничего не пересобирается.
+// Три ряда поперёк гари и стенки вдоль прохода (rimgeo.js). У мест костров прежней игры (W.fireSites) стена выше, между ними ниже.
+// Места языков считаются от самой кромки, а не от середины сцены: мир дособрался — пламя стоит там же. До FULL от середины — в полную
+// силу, дальше реже и шире, к REACH сходит на нет; ещё дальше огонь — точки W.fireSites (rimCovers — где они не нужны) и нитка на
+// горизонте (render.js rimFar).
+// Проход (edge.js): огонь ложится там, где fall > 0, — в самом проходе целиком, у W за спиной ниже обычного; на его месте угли.
+// Чистый модуль: ни холста, ни страницы — проверки зовут прямо (test/proto3d.mjs).
+// ═══════════════════════════════════════
+import { RINGS_D, FIRE_W, townDist, warpedDist, rimPoint, rimPerim, rimFrac } from '../src/world/disc.js';
+import { fireSites } from '../src/render/fireRing.js';
+import { OUTER, GATE_HALF, GATE_PTS, gateAt } from './rimgeo.js';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
+const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+const hash = (a, b, c = 0) => { let n = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1440670441); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+
+// N — чисел на язык; FULL, REACH — до какой дали от середины полная сила и до какой языки вообще есть; FALL — от оси прохода до
+// места, где огонь уже не ложится; LIGHT — за сколько единиц огонь светит идущему
+export const RIMF = { N: 8, MAX: 2600, FULL: 1400, REACH: 3300, FALL: 110, LIGHT: 420 };
+// вид языка: целая часть — что это, дробная — куда «наружу» (доля круга, от оси X к оси Z)
+export const KIND = { ROW: 0, WALL: 3, EMBER: 4 };       // 0, 1, 2 — ряды; 3 — стенка прохода; 4 — угли на его земле
+// ряды: OFF — глубина от начала гари, ZIG — на сколько языки стоят вперёд и назад через одного (соседние не спорят, кто ближе),
+// STEP — шаг, R — полуширина, H — рост, TOP — рост у места костра
+export const ROWS = [
+  { OFF: 17, ZIG: 2.4, STEP: 4.8, R: [4, 5.2], H: [11, 18], TOP: 25 },
+  { OFF: 60, ZIG: 3, STEP: 6.4, R: [5, 6.4], H: [11, 18], TOP: 30 },
+  { OFF: 130, ZIG: 3.4, STEP: 8.6, R: [6.2, 7.8], H: [8, 13], TOP: 19 },
+];
+const WALL = { OFF: 7.5, ZIG: 2, STEP: 5, R: [4.4, 5.8], H: [20, 27] };
+const TAU = Math.PI * 2, DM = RINGS_D + FIRE_W / 2, PERIM = rimPerim(DM);
+const SEGS = Math.round(PERIM / 96), SEG = PERIM / SEGS;                      // кромка поделена на отрезки: у каждого свои языки
+
+// точка на глубине want напротив места s обхода: от ровного обхода по нормали до рваной кромки (warpedDist). t — с чего начать
+function onRim(s, want, t = want - DM) {
+  const p = rimPoint(s, DM); let a = want - DM - 90, b = want - DM + 90, t0 = 0, e0 = 0;
+  for (let k = 0; k < 16; k++) {
+    if (!(t > a && t < b)) t = (a + b) / 2;
+    const e = warpedDist(p.x + p.nx * t, p.y + p.ny * t) - want;
+    if (Math.abs(e) < 0.004) break;
+    if (e < 0) a = t; else b = t;
+    const g = k ? clamp((e - e0) / (t - t0), 0.2, 2.2) : 1;
+    t0 = t; e0 = e; t -= e / g;
+  }
+  return { x: p.x + p.nx * t, y: p.y + p.ny * t, nx: p.nx, ny: p.ny, t };
+}
+// гладкая волна по обходу, 0…1: n узлов на весь круг
+function wave(s, n, salt) { const u = (s / PERIM - Math.floor(s / PERIM)) * n, i = Math.floor(u); return lerp(hash(i % n, salt, 7), hash((i + 1) % n, salt, 7), smooth(u - i)); }
+const WIDE = Math.round(PERIM / 88), SHORT = Math.round(PERIM / 27);
+const turn = (x, y) => Math.min(0.9999, (Math.atan2(y, x) / TAU + 1) % 1);
+
+// насколько огонь в точке ложится, когда проход открыт: в проходе — целиком, к FALL единицам от оси — нет
+const GX = GATE_PTS.map(p => p.x), GY = GATE_PTS.map(p => p.y);
+const GBOX = [Math.min(...GX) - RIMF.FALL, Math.max(...GX) + RIMF.FALL, Math.min(...GY) - RIMF.FALL, Math.max(...GY) + RIMF.FALL];
+const byGate = (x, y) => (x > GBOX[0] && x < GBOX[1] && y > GBOX[2] && y < GBOX[3] ? gateAt(x, y).d : Infinity);
+export const fallAt = (x, y) => { const g = byGate(x, y); return g >= RIMF.FALL ? 0 : 1 - smooth((g - GATE_HALF - 4) / (RIMF.FALL - GATE_HALF - 4)); };
+
+let cover = null;                                         // где сейчас стоят языки: середина и даль — для точек огня вдали
+// языки вокруг середины сцены (cx, cy); ground(x, y) — высота земли. at — откуда мерить даль, если идущий ушёл от середины (main.js
+// тогда зовёт ещё раз): места языков от этого не меняются, только где они гуще
+export function rimFlames({ cx, cy, ground, at = null }) {
+  const [fx, fy] = at || [cx, cy];
+  cover = null;
+  if (Math.abs(townDist(fx, fy) - DM) - 150 > RIMF.REACH) return new Float32Array(0);
+  const out = [], put = (x, y, H, R, seed, fall, kind, ox, oy) => out.push(x - cx, ground(x, y), y - cy, H, R, seed, fall, kind + turn(ox, oy));
+  const sites = fireSites.map(f => rimFrac(f.x, f.y, DM) * PERIM);
+  const tall = s => { let b = 0; for (const q of sites) { let d = Math.abs(q - s); d = Math.min(d, PERIM - d); if (d < 150) b = Math.max(b, Math.exp(-(d * d) / 2700)); } return b; };
+  // отрезки кромки — от ближнего к идущему в обе стороны, пока не кончится даль
+  const k0 = Math.floor(rimFrac(fx, fy, DM) * SEGS), segs = [];
+  for (const dir of [1, -1]) for (let j = dir > 0 ? 0 : 1; j < SEGS / 2; j++) {
+    const k = ((k0 + dir * j) % SEGS + SEGS) % SEGS, m = rimPoint((k + 0.5) * SEG, DM), d = Math.hypot(m.x - fx, m.y - fy);
+    if (d > RIMF.REACH) break;
+    segs.push({ k, d, o: dir * j });
+  }
+  segs.sort((a, b) => a.o - b.o);
+  ROWS.forEach((r, ri) => {
+    const want = RINGS_D + r.OFF; let guess;
+    for (const { k, d } of segs) {
+      const m = d < RIMF.FULL + 70 ? 1 : d < 2050 ? 2 : 3.4;                 // во сколько раз реже и шире
+      if (m > 3 && ri === 2) continue;                                       // третий ряд издали за вторым не виден
+      const far = 1 - smooth((d - RIMF.REACH + 750) / 700); if (far < 0.05) continue;
+      // отрезок рваный: шаг — по его настоящей длине
+      const M = 24, q = []; let L = 0;
+      for (let j = 0; j <= M; j++) { const s = (k + j / M) * SEG, p = onRim(s, want, guess); guess = p.t; if (j) L += Math.hypot(p.x - q[j - 1].x, p.y - q[j - 1].y); q.push({ x: p.x, y: p.y, s, t: p.t, L }); }
+      const n = Math.max(2, Math.round(L / (r.STEP * m)));
+      for (let i = 0, j = 1; i < n; i++) {
+        const h = c => hash(k * 64 + i, ri, c), a = (i + 0.5 + 0.22 * (h(1) - 0.5)) * L / n;
+        while (j < M && q[j].L < a) j++;
+        const u = (a - q[j - 1].L) / (q[j].L - q[j - 1].L || 1), s = lerp(q[j - 1].s, q[j].s, u), back = i % 2;
+        const p = onRim(s, want, lerp(q[j - 1].t, q[j].t, u));
+        // вперёд и назад — по нормали самой кромки: у крутого изгиба шаг по радиусу разорвал бы ряд. Глубина при этом — в пределах ZIG
+        { const l = Math.hypot(q[j].x - q[j - 1].x, q[j].y - q[j - 1].y) || 1; let ex = -(q[j].y - q[j - 1].y) / l, ey = (q[j].x - q[j - 1].x) / l; if (ex * p.nx + ey * p.ny < 0) { ex = -ex; ey = -ey; }
+          const steep = Math.max(1, (warpedDist(p.x + ex * 2, p.y + ey * 2) - want) / 2, (want - warpedDist(p.x - ex * 2, p.y - ey * 2)) / 2), z = (back ? 1 : -1) * r.ZIG * (0.7 + 0.3 * h(2)) / steep; p.x += ex * z; p.y += ey * z; }
+        // рост: медленная волна вдоль кромки и зубцы; передние чуть ниже — задние видно над ними; у места костра стена поднимается
+        const b = tall(s), w = 0.5 * wave(s, WIDE, 1) + 0.2 * wave(s, SHORT, 2) + 0.3 * h(3), H = lerp(r.H[0], r.H[1], clamp(1.5 * w - 0.25, 0, 1));
+        const top = lerp(H, r.TOP * (0.8 + 0.2 * h(4)), b) * (back ? 1 : 0.93);
+        put(p.x, p.y, Math.max(r.H[0] * 0.93, top) * far, lerp(r.R[0], r.R[1], h(5)) * (1 + 0.15 * b) * (m > 1 ? 0.88 * m : 1), h(6), fallAt(p.x, p.y), KIND.ROW + ri, p.nx, p.ny);
+      }
+    }
+  });
+  if (Math.hypot(GX[24] - fx, GY[24] - fy) < 2050) gate(put);
+  const N = RIMF.N; let data = Float32Array.from(out);
+  if (data.length > RIMF.MAX * N) {                                          // больше меры — уходят самые дальние
+    const ix = Array.from({ length: data.length / N }, (_, i) => i), dist = ix.map(i => Math.hypot(data[i * N] + cx - fx, data[i * N + 2] + cy - fy));
+    const keep = new Set(ix.sort((a, b) => dist[a] - dist[b]).slice(0, RIMF.MAX));
+    data = data.filter((_, i) => keep.has(Math.floor(i / N)));
+  }
+  if (data.length) cover = { x: fx, y: fy, r: RIMF.REACH - 380 };
+  return data;
+}
+
+// проход: стенки по обе стороны оси — по плечо и выше; угли по его земле (видны, когда огонь лёг)
+function gate(put) {
+  const LEN = GATE_PTS[GATE_PTS.length - 1].s;
+  const axis = a => { let i = 1; while (i < GATE_PTS.length - 1 && GATE_PTS[i].s < a) i++; const p = GATE_PTS[i - 1], q = GATE_PTS[i], u = (a - p.s) / (q.s - p.s); return [lerp(p.x, q.x, u), lerp(p.y, q.y, u)]; };   // за концом оси — прямо, как шла
+  const along = a => { const p = axis(a - 10), q = axis(a + 10), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; };
+  for (const side of [-1, 1]) {
+    let was = null, i = 0;
+    for (let a = 0; a <= LEN + 40; a += 0.8) {
+      const [ax, ay] = axis(a), [tx, ty] = along(a), h = c => hash(i, side, 20 + c), g = GATE_HALF + WALL.OFF + (i % 2 ? WALL.ZIG : -WALL.ZIG);
+      let x = ax - ty * side * g, y = ay + tx * side * g;
+      const n = gateAt(x, y), lack = GATE_HALF + 4 - n.d;                     // на изгибе ось бывает ближе: стенка отступает
+      if (lack > 0) { x += (x - n.x) / n.d * lack; y += (y - n.y) / n.d * lack; }
+      const wd = warpedDist(x, y);
+      if (wd < RINGS_D + 14 || wd > OUTER - 4) continue;
+      if (was && Math.hypot(x - was[0], y - was[1]) < WALL.STEP * (0.92 + 0.16 * h(1))) continue;
+      put(x, y, lerp(WALL.H[0], WALL.H[1], 0.45 * wave(a * 3.1, SHORT, 9) + 0.55 * h(3)), lerp(WALL.R[0], WALL.R[1], h(5)), h(6), 0, KIND.WALL, tx, ty);
+      was = [x, y]; i++;
+    }
+  }
+  for (let a = 0, i = 0; a <= LEN + 40; a += 2.4, i++) {
+    const [tx, ty] = along(a), h = c => hash(i, 5, 40 + c), g = (h(1) * 2 - 1) * (GATE_HALF + 2), [ax, ay] = axis(a), x = ax - ty * g, y = ay + tx * g, wd = warpedDist(x, y) - RINGS_D;
+    if (wd < 9 || wd > FIRE_W - 2) continue;
+    const near = Math.min(...ROWS.map(r => Math.abs(wd - r.OFF - 6)));          // гуще там, где стоял ряд
+    if (h(2) > (near < 15 ? 0.95 : 0.4)) continue;
+    put(x, y, 0.7 + 0.5 * h(3), 3.5 + 3 * h(4), h(5), 1, KIND.EMBER, tx, ty);
+  }
+}
+
+// у этой точки кромки уже стоят языки: точку огня там не ставят (main.js warmPoints)
+export const rimCovers = (x, y) => !!cover && Math.hypot(x - cover.x, y - cover.y) < cover.r && Math.abs(warpedDist(x, y) - DM) < FIRE_W;
+
+// свет стены рядом с идущим: до трёх огней (вид — как у костра W, main.js). Стоят по кромке через GAP и сменяются плавно: пятно света
+// на земле не едет за ногами, а остаётся на месте. Глубина — та, где идущий: изнутри светит первый ряд, снаружи — третий
+const GAP = PERIM / Math.round(PERIM / 150);
+export function rimLights(x, y, { cx, cy, ground, open = 0 }) {
+  const deep = warpedDist(x, y) - RINGS_D, out = [];
+  if (deep < -RIMF.LIGHT || deep > FIRE_W + RIMF.LIGHT) return out;
+  const s = rimFrac(x, y, DM) * PERIM, k0 = Math.round(s / GAP), want = RINGS_D + clamp(deep, ROWS[0].OFF + 4, ROWS[2].OFF);
+  for (let j = -1; j <= 1; j++) {
+    const sk = (k0 + j) * GAP, p = onRim(sk, want), d = Math.hypot(p.x - x, p.y - y);
+    let k = smooth(1.5 - Math.abs(s - sk) / GAP) * smooth((RIMF.LIGHT - d) / 200);
+    k *= 1 - 0.65 * open * fallAt(p.x, p.y);                                 // огонь лёг — остались угли: свет слабее
+    if (k > 0.02) out.push({ X: p.x - cx, Y: ground(p.x, p.y) + 13, Z: p.y - cy, r: 170, k: 0.42 * k, warm: true, breath: 0.2, ph: hash((k0 + j + 4096) & 4095, 3, 5), flicker: 0.08, fire: true });
+  }
+  return out;
+}
+
+// идущий снаружи возвращается: пламя перед ним расступается («назад — всегда»). edge — состояние края (edge.js edgeStep), X, Z — где он
+// в сцене; отдаёт F.flames.pass: [X, Z, k], k — от нуля в пустыне до единицы в огне и снова к нулю у внутренней кромки
+export function rimPass(edge, X, Z) {
+  if (!edge || !edge.out) return null;
+  const k = smooth((OUTER + 44 - edge.cur) / 34) * smooth((edge.cur - RINGS_D + 2) / 13);
+  return k > 0.001 ? [X, Z, k] : null;
+}
