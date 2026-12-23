@@ -9102,6 +9102,7 @@ test('край · пустошь: мелочь — только в песке з
   ok(A.s.length >= 8 && A.s.length <= 24, `мест ${A.s.length}`); eq(A.m.p, B.m.p, 'не повторяется:'); eq(new Set(A.s.map(q => q.kind)).size >= 4, true, 'родов: ' + [...new Set(A.s.map(q => q.kind))]);
   for (const q of A.s) { ok(RG.depthOut(q.x, q.y) > 0 && RG.sideOut(q.x, q.y) === 'south' && Math.hypot(q.x - 12673, q.y - 22516) < 900, `мимо пустыни: ${q.x.toFixed(0)},${q.y.toFixed(0)}`); ok(!wasteHold(q.x, q.y, 6), 'под вещью'); }
   for (const q of D.s) { const same = A.s.find(p => Math.hypot(p.x - q.x, p.y - q.y) < 1); if (same) eq(same.kind, q.kind, 'на том же месте другое:'); } ok(D.s.filter(q => A.s.some(p => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6)).length >= 6, 'места идут за сценой, а не за миром');
+  ok(A.s.some(q => q.kind === 'ribs' && Math.abs(q.x - 12679) < 40 && q.y > 23070 + 60 && q.y < 23300), 'за южными воротами купола рёбер нет');
   let far = 0, up = 0; for (let i = 0; i < A.m.p.length; i += 3) { const x = A.m.p[i] + 12673, y = A.m.p[i + 2] + 22516, h = A.m.p[i + 1] - W.heightAt(x, y); if (RG.depthOut(x, y) < 0 || Math.hypot(x - 12673, y - 22516) > 900) far++; if (h > 14) up++; } eq([far, up], [0, 0], 'вершин мимо пустыни и выше 14:');
   for (const [x, y] of [[12600, 14000], [12600, 21000], [1500, 11800], [24500, 11800], [12600, 900]]) eq(run(x, y).m.count, 0, `мелочь у ${x},${y}:`);
 });
