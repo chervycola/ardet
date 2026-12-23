@@ -5,7 +5,7 @@ import { Chain, outOfEllipse } from './phys.js';
 import { STRIDE } from './edgew.js';
 import { JUGGLE } from '../src/sprites/npcs/jester.js';
 import { C, Mesh, spline, framesOf } from './mesh.js';
-import { hh, TAU, BONE, BONE_D, NIGHT, DARK, RED, RED_S, WOOD, STEEL, STEEL_D, IRON, T, spot, disc, bell, bone } from './inks.js';
+import { hh, TAU, BONE, BONE_D, NIGHT, DARK, RED, RED_S, WOOD, STEEL, STEEL_D, IRON, T, spot, disc, bone } from './inks.js';
 
 // По рисунку игры (sprites/npcs/jester.js) и по двум гравюрам-референсам автора (references/шут, гравюра — …):
 // на капюшоне — старая корона, из-под неё два хвоста колпака с бубенцами; белое лицо (глазницы, крест в левой,
@@ -718,7 +718,7 @@ function buildHood(m) {
     rings.push(Array.from({ length: K }, (_, k) => { const a = k / K * TAU, c = Math.cos(a), q = r * (1 + (k % 2 ? 0.03 : -0.03) * (1 - 0.5 * u)); return [Math.sin(a) * q * (1 - 0.06 * Math.max(0, -c)), y, z0 + c * q * (c < 0 ? deep : 0.72)]; })); }
   m.loft(rings, { ...CLOTH, gores: seam });
   // край капюшона — валиком вокруг лица: накрест, как и сам
-  const edge = Array.from({ length: 25 }, (_, k) => { const a = k / 24 * TAU, v = 0.5 - 0.5 * Math.cos(a), y = FACE.Y0 - 0.75 + v * (FACE.Y1 - FACE.Y0 + 0.85), w = FACE.W(v) + 0.12, x = Math.sin(a) * w * (0.35 + 0.65 * Math.min(1, Math.abs(Math.sin(a)) * 1.6)); return [Math.sign(Math.sin(a) || 1) * Math.min(w, Math.abs(Math.sin(a)) * w * 1.35 + 0.02), y, 2.75 + 0.45 * bump(v, 0.5, 0.5) - 1.1 * bump(v, 0, 0.16)]; });
+  const edge = Array.from({ length: 25 }, (_, k) => { const a = k / 24 * TAU, v = 0.5 - 0.5 * Math.cos(a), y = FACE.Y0 - 0.75 + v * (FACE.Y1 - FACE.Y0 + 0.85), w = FACE.W(v) + 0.12; return [Math.sign(Math.sin(a) || 1) * Math.min(w, Math.abs(Math.sin(a)) * w * 1.35 + 0.02), y, 2.75 + 0.45 * bump(v, 0.5, 0.5) - 1.1 * bump(v, 0, 0.16)]; });
   m.sweep(edge.slice(0, 13), 0.5, 6, { ...CLOTH, hatch: 'ring' }); m.sweep(edge.slice(12), 0.5, 6, { ...CLOTH_R, hatch: 'ring' });
 }
 // корона — старая, мятая, набекрень поверх капюшона (слово автора 11.12): обод в заплатах, пять зубцов с шишками — один погнут, один
