@@ -9052,7 +9052,7 @@ test('край · бег: без бега фигура и цепочки W — �
   for (const [tk0, night, head, mode, count, want] of [[100, false, 0, 'каскад', 2449, 111.2459], [1700, false, 0.3, 'балансирует нож', 2417, 179.45442], [4300, true, -0.2, 'сидит у огня', 2505, 55.97873]]) {
     const mk = run => { const s = MD.makeWSim(), mem = {}; s.jug.fire = [-22, 0, 61]; if (run) s.run = { k: 0, ph: 1, stop: 0 }; const j = t => MD.jugDrive(s.jug, mem, q => LF.wMode(q, night), t); j(tk0); MD.settleWSim(s, tk0, head); for (let i = 1; i <= 40; i++) { if (run) s.run.ph += 0.2; j(tk0 + i); MD.stepWSim(s, tk0 + i, head); } return s; };
     const a = mk(false), b = mk(true), ma = MD.buildW(new Mesh(), tk0 + 40, head, a), mb = MD.buildW(new Mesh(), tk0 + 40, head, b); let sum = 0; for (let i = 0; i < ma.p.length; i++) sum += ma.p[i] * Math.sin(i * 0.37 + 1);
-    eq([a.jug.mode, ma.count], [mode, count], ''); ok(Math.abs(sum - want) < 1e-3, `${mode}: сумма ${sum.toFixed(5)}, была ${want}`);
+    eq([a.jug.mode, ma.count], [mode, count], ''); ok(Math.abs(sum - want) < 2e-5, `${mode}: сумма ${sum.toFixed(5)}, была ${want}`);
     ok(wSame(ma, mb), `${mode}: с пустым sim.run фигура другая`); wChains(a).forEach((c, i) => ok(c.p.every((v, j) => v === wChains(b)[i].p[j]), `${mode}: цепочка ${i} другая`));
   }
 });
@@ -9112,6 +9112,8 @@ test('край · бег: носится вокруг — не ближе 26, ч
     let jump = 0; for (let i = 1; i < T.length; i++) jump = Math.max(jump, Math.hypot(T[i].x - T[i - 1].x, T[i].z - T[i - 1].z) * 60); ok(jump < 330, `зерно ${seed}, ход ${v}: рывок ${jump.toFixed(0)} ед/с`);
     ok(T.some(q => q.kind === 'loop') && T.some(q => q.kind === 'lap' && Math.abs(q.fi) > 2.6), 'нет петли впереди или кружка за спиной');
   }
+  // за ним гонятся: бегут прямо на него — уворачивается, сквозь него не пройти
+  for (const seed of [1, 2]) { const st = EWM.makeEdgeW(seed); let x = 0, z = 0, r = null, mn = 1e9, yaw = 0; for (let i = 0; i < 60 * 30; i++) { if (r && r.on) { yaw = Math.atan2(-(r.x - x), r.z - z); x -= Math.sin(yaw) * 104 / 60; z += Math.cos(yaw) * 104 / 60; } r = EWM.edgeWStep(st, { dt: 1 / 60, level: 75, left: 999, eye: [x, z], yaw, out: [0, 1], frozen: false, calm: false }); if (r.on) mn = Math.min(mn, Math.hypot(r.x - x, r.z - z)); } ok(mn >= 26, `зерно ${seed}: догнали — ${mn.toFixed(1)} ед.`); }
   const a = wAround({ sec: 20 }), b = wAround({ sec: 20 }), c = wAround({ sec: 20, seed: 5 }); ok(a.every((q, i) => q.x === b[i].x && q.ph === b[i].ph), 'одно зерно — разный путь'); ok(a.some((q, i) => Math.abs(q.x - c[i].x) > 10), 'разные зёрна — один путь');
 });
 test('край · бег: путь не зависит от частоты кадров — 60, 30, 20 и 144 в секунду', () => {
@@ -9152,7 +9154,7 @@ test('край · бег: стоящему — шире и тише; «мень�
   const sp = T => { let s = 0; const L = T.filter(q => q.on && q.t > 9 && q.mode === 'run'); for (let i = 1; i < L.length; i++) s += L[i].t - L[i - 1].t < 0.02 ? Math.hypot(L[i].rx - L[i - 1].rx, L[i].rz - L[i - 1].rz) * 60 : 0; return s / L.length; }, avg = T => { const L = T.filter(q => q.on && q.t > 9); return L.reduce((a, q) => a + q.d, 0) / L.length; };
   const go = wAround({}), rest = wAround({ v: () => 0 }), calm = wAround({ calm: true });
   ok(sp(rest) < sp(go) * 0.72 && avg(rest) > avg(go) * 1.08, `стоящему: ${sp(rest).toFixed(0)} ед/с против ${sp(go).toFixed(0)}, радиус ${avg(rest).toFixed(0)} против ${avg(go).toFixed(0)}`);
-  ok(sp(calm) < sp(go) * 0.62 && calm.every(q => q.kind !== 'loop'), `меньше движения: ${sp(calm).toFixed(0)} против ${sp(go).toFixed(0)}`); ok(Math.min(...calm.filter(q => q.on).map(q => q.d)) >= 26, '');
+  ok(sp(calm) < sp(go) * 0.6 && calm.every(q => q.kind !== 'loop'), `меньше движения: ${sp(calm).toFixed(0)} против ${sp(go).toFixed(0)}`); ok(wShare(calm, 44.5) >= 0.45 && wShare(calm, 14.4) >= 0.2, `меньше движения: стол ${(wShare(calm, 44.5) * 100).toFixed(0)} %, телефон ${(wShare(calm, 14.4) * 100).toFixed(0)} %`); ok(Math.min(...calm.filter(q => q.on).map(q => q.d)) >= 26, '');
   const st = EWM.makeEdgeW(), I = { dt: 1 / 60, level: 75, left: 999, yaw: 0, out: [0, 1], frozen: false, calm: false }; let r; for (let i = 0; i < 300; i++) r = EWM.edgeWStep(st, { ...I, eye: [5, i * 0.7] });
   const q = EWM.edgeWStep(st, { ...I, eye: [5 - 900, 299 * 0.7 + 2060] }); ok(Math.hypot(q.x - r.x + 900, q.z - r.z - 2060) < 5, `после пересборки унесло на ${Math.hypot(q.x - r.x + 900, q.z - r.z - 2060).toFixed(0)}`);
 });

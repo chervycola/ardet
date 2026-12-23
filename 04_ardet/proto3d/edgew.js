@@ -38,7 +38,7 @@ function nextFig(st, calm, still) {
   if (st.fig && st.fig.back) st.side = -st.side;
   // спокойный ход — без восьмёрок: одни кружки, вытянутые вперёд; стоящему — тоже кружки, шире
   const lap = calm || still || (last === 'loop' ? a > 0.3 : a > 0.8);
-  st.fig = lap ? { kind: 'lap', side: st.side, u: 0, r0, R: 47 + 13 * b, r1: 50 + 8 * c, fwd: calm ? 26 : still ? 14 : 0 }
+  st.fig = lap ? { kind: 'lap', side: st.side, u: 0, r0, R: 47 + 13 * b, r1: 50 + 8 * c, fwd: calm ? 34 : still ? 14 : 0 }
     : { kind: 'loop', side: st.side, u: 0, r0, r1: 50 + 8 * c, ax: 22 + 12 * b, b: (mix(80, 100, c) - r0) / 2, look: b > 0.45, back: b > 0.72 };
 }
 
@@ -77,9 +77,9 @@ function tick(st, h, I) {
     let p = at(f.u); while (f.u < 1 && Math.hypot(p[0] - qx, p[1] - qz) < 20) { f.u = Math.min(1, f.u + 0.004); p = at(f.u); }      // точка бежит впереди него по фигуре
     const front = smooth((1.75 - Math.abs(fi)) / 0.9), wob = 1 + 0.12 * Math.sin(st.t * 0.83 + 1.7 * st.laps);
     let v = mix(mix(165, 86, quiet), mix(98, 58, quiet), front) * wob * (f.hurry || 1);                                   // за спиной — быстрее, перед глазами — медленнее
-    if (st.mode === 'in') v = 195;
+    if (st.mode === 'in') { v = 195; if (qz * cs - qx * sn > 78) p = [-sn * 66 - cs * f.side * 7 , cs * 66 - sn * f.side * 7]; }   // прямо на тебя — и в последний миг вбок
     if (f.look && f.u > 0.4 && f.u < 0.66) { v *= 0.5; face = true; }                                                     // забежал вперёд — оглянулся
-    v *= pace;
+    v *= I.calm ? mix(0.62, 0.41, front) : 1;
     const u0 = Math.hypot(st.wx, st.wz) || 1e-6, a0 = Math.atan2(st.wx, st.wz), a1 = Math.atan2(p[0] - qx, p[1] - qz), u1 = u0 + (v - u0) * (1 - Math.exp(-h / 0.2)), tw = u1 / 14;
     if (u0 < 45) { const k = 1 - Math.exp(-h / 0.13); st.wx += (Math.sin(a1) * v - st.wx) * k; st.wz += (Math.cos(a1) * v - st.wz) * k; }     // с места — сразу туда, куда надо
     else { const a = a0 + clamp(wrap(a1 - a0) * Math.min(1, 10 * h), -tw * h, tw * h); st.wx = Math.sin(a) * u1; st.wz = Math.cos(a) * u1; }
