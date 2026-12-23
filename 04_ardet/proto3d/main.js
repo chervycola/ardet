@@ -69,7 +69,7 @@ import { makeCartMap, lightR as cartLightR, STYLES as CART_STYLES } from './cart
 import { eggState, eggKnock, eggTick, catPath, NICHE as CART_NICHE, CAT as CART_CAT, RINGK as CART_RINGK, WET as CART_WET } from './carteggs.js';   // пасхалки вагонетки: пятно-след, звон по кольцу, «раз — потом два», кот, ниши, эхо тупика
 import { FIRE_ID, makeEdge, edgeStep, edgeBlocked, edgeWalk, outwardAt, fireOpts, fireDo, fireLeave, fireLook, openTonight, edgeMem, saveEdge, noteFall } from './edge.js';   // край: партия с W, проход, огонь держит (слово автора 23.12)
 import { makeRot, rotStep, rotPull, calmOf, fallsAt, leftTo, slowAt, wadeAt, slideAt, FALL, FALL_SAY, fallView } from './rot.js';   // за огнём: распад, лента тянет, песок, падение
-import { rimFlames, rimLights, rimCovers } from './rimfire.js';   // огонь кольца вблизи — стеной языков
+import { rimFlames, rimLights, rimCovers, rimPass } from './rimfire.js';   // огонь кольца вблизи — стеной языков
 import { makeEdgeW, edgeWStep } from './edgew.js';       // W ещё раз, незадолго до падения: носится вокруг, как собачка
 import { SAY as EDGE_W_SAY } from '../src/world/edgeJester.js';
 import { drawSay, drawFallWords } from './fall.js';      // реплика W и подпись падения — точками поверх распада
@@ -364,6 +364,9 @@ function groundY(x, y) {
 // пол под ногами: у места, вставшего формой со своим полом (чаша кратера, ступени крипты, дно русла), — пол формы;
 // иначе — земля. Вещи по-прежнему ставятся на землю (groundY): пол — только для идущего
 let floors = [];
+// стена огня собирается вокруг идущего: ушёл вдоль кромки на пятьсот единиц — густота пересчитана по нему (rimfire.js at)
+let rimAt = [0, 0];
+function rimSet(x, y) { rimAt = [x, y]; const fl = rimFlames({ cx: CX, cy: CY, ground: groundY, at: rimAt }); rimOn = fl.length > 0; R.setFlames(fl); }
 function footY(x, y) {
   if (UND) { const v = UND.P.floor(x - CX, (y - CY) * ZS); return v !== null ? v : (UND.P.floor(S.x - CX, (S.y - CY) * ZS) ?? 0); }   // изнанка: пол места; мимо пола — тот, где стоит
   if (!S.vol) return groundY(x, y);
@@ -920,7 +923,7 @@ async function loadScene(key, first = false) {
   // Лампа тела постройки и лампа живого слоя (proto3d/sheet.js hasLamps) днём точкой не светит и тогда, когда её дальнюю
   // карточку ещё не перепечатали; погасшая (её свет ещё угасает, off) — тоже
   // вблизи кольцо горит стеной языков (rimfire.js): там, где они уже стоят, точек нет
-  { const fl = rimFlames({ cx: CX, cy: CY, ground: groundY }); rimOn = fl.length > 0; if (R.setFlames) R.setFlames(fl); }
+  rimSet(CX, CY);                                         // языки огня у кромки: густо — вокруг идущего
   const warmPoints = hour => {
     const pts = [];
     for (const f of W.fireSites) if (!(rimOn && rimCovers(f.x, f.y))) pts.push(f.x - CX, W.heightAt(f.x, f.y) + 9, (f.y - CY) * ZS, 24);
@@ -1884,7 +1887,7 @@ function edgeTick(dt, wx, wy, going) {
   rotStep(rot, { depth: d, still: !going, dt });
   // гул огня — по близости кромки; лёг проход рядом — тише. Зов края — по распаду; постоял — стихает
   const R0 = edgeSt.cur < RINGS_D ? (RINGS_D - edgeSt.cur) / 760 : edgeSt.cur > RINGS_D + FIRE_W ? (edgeSt.cur - RINGS_D - FIRE_W) / 560 : 0;
-  USND.fireWall(edgeSt.cur > 0 ? smooth(1 - R0) * (1 - 0.45 * edgeSt.open * (edgeSt.wall < 90 && edgeSt.heat > 0 ? 1 : 0)) : 0);
+  USND.fireWall(edgeSt.cur > 0 ? smooth(1 - R0) * (1 - 0.35 * edgeSt.open * smooth((330 - edgeSt.wall) / 250)) : 0);
   USND.edgeCall(on ? rot.level / 100 * (1 - 1.8 * calmOf(rot.still)) : 0);
   let v = [wx, wy];
   if (on) { const k = slowAt(edgeSt.elem, d); v = [wx * k, wy * k]; }
@@ -2709,6 +2712,7 @@ function draw() {
     const seeR = UND.key === 'u1' && ar === 'cistern' ? cistSeeR(er, UND.sky.day, W.skyAt(S.phase).moon) : er;
     darkF = [UND.P.dark && !UND.P.dark(ar) ? 0 : 1, seeR, kw.r, kw.a];
   }
+  if (!UND && !HST.inside && Math.hypot(S.x - rimAt[0], S.y - rimAt[1]) > 500) { rimSet(S.x, S.y); if (sheet) sheet.points(sheet.hour); }
   if (sheet && !UND) sheetStep(eye);                      // лист по часу: час сменился — ближние постройки перепечатываются
   // восемь ближних огней; костёр дышит шесть секунд (как угли в игре)
   const rimL = rimOn && !UND ? rimLights(S.x, S.y, { cx: CX, cy: CY, ground: groundY, open: edgeSt.open, tick: tk }) : null;   // огонь кольца рядом — на землю и вещи
@@ -2745,7 +2749,7 @@ function draw() {
     medP: patBuf,                                        // ветка узора носителя (кольца 1–3): новый, прежний
     ink: inkBuf,                                         // доля кости нового и прежнего носителя — штриху построек (строка шва — medLine)
     // край: стена огня, дрожь воздуха у неё, распад за ней и падение (rimfire.js, rotprint.js)
-    flames: rimOn && !UND ? { tick: tk, open: edgeSt.open, wind: [wca * wnd.s, wsa * wnd.s], pass: edgeSt.back > 0.01 ? [S.x - CX, (S.y - CY) * ZS, edgeSt.back] : null } : null,
+    flames: rimOn && !UND ? { tick: tk, open: edgeSt.open, wind: [wca * wnd.s, wsa * wnd.s], calm: CALM, pass: rimPass(edgeSt, eye[0], eye[2]) } : null,
     heat: UND || HST.inside ? 0 : edgeSt.heat,
     rot: rotNow(), sink: fv ? { h: fv.h, f: fv.f, kind: S.fall.elem, tick: S.t * 60 } : null,
   };

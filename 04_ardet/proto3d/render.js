@@ -820,7 +820,7 @@ void main() {
       tone = D > 0.94 ? 0.0 : 0.3 + 0.7 * lum;
     }
   } else {
-    ink = strokes(f1, OWN ? smoothstep(0.3, 1.7, l) * 0.62 + rim * 0.5 * smoothstep(0.08, 0.5, l) : lum * 1.5) * k1;
+    ink = strokes(f1, OWN ? smoothstep(0.25, 1.6, l) * 0.62 + rim * (0.22 + 0.4 * smoothstep(0.08, 0.5, l)) : lum * 1.5) * k1;
     pc = 0.2; ic = 0.4;
     tone = lum * 0.4;
   }
