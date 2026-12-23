@@ -74,6 +74,10 @@ export function doorFree(x, y, door, fire) {
   const t = Math.max(0, Math.min(DOOR_FREE.PATH, ((x - door[0]) * ux + (y - door[1]) * uy) / L));   // ближайшая точка первых шагов пути
   return Math.hypot(x - door[0] - ux / L * t, y - door[1] - uy / L * t) < DOOR_FREE.R;
 }
+// порог — ступень перед дверью (её брус в buildWakeHouse — те же числа), в мерах формы: [x0, x1, z0, z1]. Дом стоит у самого
+// края главной улицы: ночное полотно улицы подходит к ступени и краем уходит под неё (terrain.js nightStreetDoor, проба
+// ?nightstreet=) — брус ступени стоит на земле и край закрывает
+export const HOUSE_STEP = [-6, 6, 0, 2];
 export const HOUSE_HOLE = [[IN.x0 - 0.6, IN.z0 - 0.6], [IN.x1 + 0.6, IN.z0 - 0.6], [IN.x1 + 0.6, -0.4], [IN.x0 - 0.6, -0.4]];   // земля под домом вырезана: пол свой
 
 // ── стена с проёмами: ряд клеток между границами проёмов; наружная половина — камень, внутренняя — обои ──

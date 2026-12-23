@@ -153,10 +153,110 @@ function nightRoadStroke(rc, run, i0, i1, L, kx, ky) {
   }
 }
 
+// ── улица дома ночью (проба к открытому вопросу (2) пункта Г7, ?nightstreet=): первый поход всегда начинается ночью у двери
+// дома пробуждения, а дом стоит на главной улице квартала (world/town.js STREETS: street — главные, lane — переулки;
+// world/house.js) — улиц ночная дорога не печатает, и от двери не видно ни одной дороги. Две пробы — два ответа из вопроса автора:
+// «печатать улицу дома» и «провести тропу от двери до ближней тропы». Обе живут внутри полотна ночной дороги: с ?nightroad=0
+// их нет, без флага полотно то же до точки, днём кадр тот же.
+//   both — улица дома печатается как дорога: полотно и кромки — как выбрала ночная дорога (при ?nightroad=edges — одни кромки);
+//   trod — улица не печатается; по ней идёт утоптанная стёжка шириной с тропу («где мостовую разобрали — утоптано»,
+//          render/etchPaths.js): от конца тропы запада у ворот — по оси улицы — до начала тропы к костру. Главная по канону
+//          и есть сквозной ход — «от западных ворот, где кончается тропа запада, мимо крипты — к посёлку».
+// Улица дома — главная улица квартала: на неё выходит дверь. Улица у церкви не печатается ни в одной пробе: дом в объёме вдвое
+// крупнее рисунка и стоит на ней западной стеной — её полотно ушло бы под стену и упёрлось в северную (вопрос мира — на слово
+// автора). Переулки, трасса, рельсы, эстакада и русло не печатаются тоже. Улица и дороги — одно полотно: кромка идёт по их
+// общему краю. Ход улицы и стёжки — свой (в линиях мира его нет: проба живёт здесь), считается раз:
+//   у концов улица сходит к тропе, что её продолжает: за NS_TAPER точек её середина приходит в конец тропы, а ширина — к ширине
+//   тропы (без схода широкая улица кончалась круглым торцом сбоку от тропы — «бутылка» с ухом);
+//   у порога полотно подходит к ступени: край со стороны дома уходит под неё (nightStreetDoor)
+export const NIGHT_STREETS = ['both', 'trod'];
+export const nightStreetOf = q => (NIGHT_STREETS.includes(q) ? q : null);
+// улица дома и тропы, что её продолжают, — по именам мира (world/town.js, world/arteries.js)
+export const NS_STREET = 'road:q-main', NS_WEST = 'road:west', NS_EAST = 'road:town-p-quarter', NS_TROD_ID = 'road:night-trod';
+export const NS_TAPER = 2 * NR_TAPER, NS_UNDER = 2, NS_DOOR = 24, NS_REACH = 8;
+// что печатать: mode — проба; paved — ход улицы дома (both): линия мира → её ход; trod — стёжка: [{ line, run }].
+// step — порог дома, прямоугольник мира [x0, y0, x1, y1]: передний край — южный (дверь выходит на улицу)
+export function nightStreet(mode, lines, step = null) {
+  const by = id => lines.find(l => l.id === id), main = by(NS_STREET), west = by(NS_WEST), east = by(NS_EAST);
+  const S = { mode, paved: new Map(), trod: [] };
+  if (!main || !west || !east || main.pts.length < 2 * NS_TAPER + 2) return S;   // в мире нет улицы дома или её троп — пробе нечего класть
+  if (mode === 'both') S.paved.set(main, nightStreetPave(main, west, east, step));
+  if (mode === 'trod') S.trod.push(nightStreetTrod(main, west, east, step));
+  return S;
+}
+// конец линии, ближний к точке to: номер её точки
+const nsEnd = (L, to) => { const a = L.pts[0], b = L.pts[L.pts.length - 1]; return Math.hypot(a.x - to.x, a.y - to.y) <= Math.hypot(b.x - to.x, b.y - to.y) ? 0 : L.pts.length - 1; };
+// ход улицы дома: тот же, что у дорог (ширина и рука пера — от мира), а у концов — сход к тропе: последняя точка встаёт в конец
+// хода тропы, точки до неё — по прямой от первой точки полной ширины; ширина сходит ровно, у двух крайних точек она — тропы
+// (последний мазок и его круглый торец — не шире тропы). Точек столько же, сколько у линии: ярусы режут ход теми же номерами
+function nightStreetPave(main, west, east, step) {
+  const base = nightRoadRun(main), n = main.pts.length;
+  const run = { hw: Float64Array.from(base.hw), x: Float64Array.from(base.x), y: Float64Array.from(base.y) };
+  for (const [i0, dir, trail] of [[0, 1, west], [n - 1, -1, east]]) {
+    const t = nightRoadRun(trail), k = nsEnd(trail, main.pts[i0]), j = i0 + dir * NS_TAPER;
+    for (let s = 0; s < NS_TAPER; s++) {
+      const i = i0 + dir * s, u = s / NS_TAPER, v = Math.max(0, (s - 1) / (NS_TAPER - 1));
+      run.x[i] = t.x[k] + (base.x[j] - t.x[k]) * u; run.y[i] = t.y[k] + (base.y[j] - t.y[k]) * u; run.hw[i] = t.hw[k] + (base.hw[j] - t.hw[k]) * v;
+    }
+  }
+  return nightStreetDoor(run, step);
+}
+// стёжка: от конца тропы запада — по оси улицы дома — до начала тропы к костру. Ось — без точек у самых концов троп (ближе
+// ширины улицы): стёжка входит в ось полого, а не углом. Ширина — тропы; ход — как у дорог, а концы его стоят в концах хода
+// троп (рука пера у тропы запада отведена в другую сторону: она идёт навстречу — без этого стык шагал бы на полторы единицы)
+function nightStreetTrod(main, west, east, step) {
+  const M = main.pts, kw = nsEnd(west, M[0]), ke = nsEnd(east, M[M.length - 1]), a = west.pts[kw], b = east.pts[ke], hw = a.hw || 2.5, far = 2 * (M[0].hw || 5);
+  const pt = p => ({ x: p.x, y: p.y, st: 'trail', hw });
+  const line = { kind: 'road', id: NS_TROD_ID, town: true, pts: [pt(a), ...M.filter(p => Math.hypot(p.x - a.x, p.y - a.y) > far && Math.hypot(p.x - b.x, p.y - b.y) > far).map(pt), pt(b)] };
+  const base = nightRoadRun(line), run = { hw: Float64Array.from(base.hw), x: Float64Array.from(base.x), y: Float64Array.from(base.y) }, n = line.pts.length;
+  for (const [i, t, k] of [[0, nightRoadRun(west), kw], [n - 1, nightRoadRun(east), ke]]) { run.x[i] = t.x[k]; run.y[i] = t.y[k]; }
+  return { line, run: nightStreetDoor(run, step) };
+}
+// у порога полотно подходит к ступени: край хода со стороны дома уходит под неё на NS_UNDER ед. — ступень его закрывает
+// (вдоль её переднего края кромка шла второй линией, а отдельный отвод стёжки печатался выступом); по сторонам ступени подход
+// сходит на нет за NS_DOOR ед. Ход у порога шире — в сторону дома, дальний его край на месте: у порога утоптано шире.
+// Подходит только ход, что идёт у самой ступени (край не дальше NS_REACH ед. от её переднего края)
+function nightStreetDoor(run, step) {
+  if (!step) return run;
+  const [x0, , x1, y1] = step, smooth = t => t * t * (3 - 2 * t);
+  for (let i = 0; i < run.x.length; i++) {
+    const dx = Math.max(x0 - run.x[i], run.x[i] - x1, 0), gap = run.y[i] - run.hw[i] - (y1 - NS_UNDER);
+    if (dx >= NS_DOOR || gap <= 0 || gap > NS_REACH + NS_UNDER) continue;
+    const d = gap * (1 - smooth(dx / NS_DOOR));
+    run.hw[i] += d / 2; run.y[i] -= d / 2;
+  }
+  return run;
+}
+// полотно своего хода (точки i0…i1): лентой — ширина меняется от точки к точке ровно, без ступенек (у дорог переход ширины —
+// десятые доли единицы на шаг, там хватает мазка на шаг; здесь — до единицы с лишним). Звено — четырёхугольник между точками,
+// в каждой точке — круг её ширины: стык звеньев без шва, концы круглые, как у мазков дорог. Одна точка — полотна нет, как в тоне
+function nightStreetStroke(rc, run, i0, i1, L, kx, ky) {
+  if (i1 <= i0) return;
+  const X = i => (run.x[i] - L.x0) * kx, Y = i => (run.y[i] - L.y0) * ky, R = i => Math.max(0.5, run.hw[i] * kx);
+  rc.fillStyle = 'rgb(255,255,255)';
+  for (let i = i0; i <= i1; i++) {
+    rc.beginPath(); rc.arc(X(i), Y(i), R(i), 0, 2 * Math.PI); rc.fill();
+    if (i === i1) break;
+    const dx = X(i + 1) - X(i), dy = Y(i + 1) - Y(i), l = Math.hypot(dx, dy);
+    if (l < 1e-9) continue;
+    const nx = -dy / l, ny = dx / l, a = R(i), b = R(i + 1);
+    rc.beginPath(); rc.moveTo(X(i) + nx * a, Y(i) + ny * a); rc.lineTo(X(i + 1) + nx * b, Y(i + 1) + ny * b); rc.lineTo(X(i + 1) - nx * b, Y(i + 1) - ny * b); rc.lineTo(X(i) - nx * a, Y(i) - ny * a); rc.closePath(); rc.fill();
+  }
+}
+// куски линии внутри яруса (то же окно, что у мазков тона: ±40 ед.): fn(i0, i1) на каждый
+function nightStreetRuns(line, L, fn) {
+  const P = line.pts; let i0 = -1;
+  for (let i = 0; i <= P.length; i++) {
+    const p = P[i], ok = !!p && p.x > L.x0 - 40 && p.x < L.x1 + 40 && p.y > L.y0 - 40 && p.y < L.y1 + 40;
+    if (ok) { if (i0 < 0) i0 = i; } else if (i0 >= 0) { fn(i0, i - 1); i0 = -1; }
+  }
+}
+
 // холст тона яруса: узлы → картинка, поверх — дороги и вода (артерии игры). road — полотно дорог (ночная дорога): пустой
 // объект, в него кладутся r — холст полотна от мира (вода режет его там же, где легла в тон), g — холст дневной полосы, как
-// в тоне, land — картинка узлов (земля без дорог); без него (?nightroad=0) полотна нет. Тон с ним и без него — тот же до точки
-export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null) {
+// в тоне, land — картинка узлов (земля без дорог); без него (?nightroad=0) полотна нет. Тон с ним и без него — тот же до точки.
+// street — улица дома ночью (проба ?nightstreet=, nightStreet выше): что ложится в полотно сверх дорог
+export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null, street = null) {
   const W1 = L.nx + 1, H1 = L.ny + 1;
   const small = document.createElement('canvas'); small.width = W1; small.height = H1;
   const sc = small.getContext('2d'), im = sc.createImageData(W1, H1);
@@ -183,7 +283,9 @@ export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null) {
   for (const line of lines) {
     if (line.kind === 'sky') continue;
     let open = false, hw = 3, water = false, i0 = 0;
-    const isRoad = rc && nightRoadLine(line), run = isRoad ? nightRoadRun(line) : null;
+    // улица дома под флагом (both) — дорога, как все, но своим ходом: со сходом к тропам и подходом к порогу (nightStreet)
+    const pave = rc && street ? street.paved.get(line) : null;
+    const isRoad = rc && (nightRoadLine(line) || !!pave), run = pave || (isRoad ? nightRoadRun(line) : null);
     const flush = i1 => {
       if (!open) return;
       c.strokeStyle = water ? 'rgb(26,26,26)' : 'rgb(128,128,128)';
@@ -193,7 +295,7 @@ export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null) {
       gc.strokeStyle = isRoad ? 'rgb(255,255,255)' : 'rgb(0,0,0)'; gc.lineWidth = c.lineWidth; gc.stroke();
       // полотно: дорога — по своему ходу (ширина и рука — от мира), вода режет его тем же мазком, что легла в тон
       if (water) { rc.strokeStyle = 'rgb(0,0,0)'; rc.lineWidth = c.lineWidth; rc.stroke(); }
-      else if (isRoad) nightRoadStroke(rc, run, i0, i1, L, kx, ky);
+      else if (isRoad) (pave ? nightStreetStroke : nightRoadStroke)(rc, run, i0, i1, L, kx, ky);
     };
     for (let i = 0; i < line.pts.length; i++) {
       const p = line.pts[i];
@@ -207,5 +309,7 @@ export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null) {
     }
     flush(line.pts.length - 1);
   }
+  // стёжка (trod) — в то же полотно, своим ходом: в линиях мира её нет
+  if (rc && street) for (const { line, run } of street.trod) nightStreetRuns(line, L, (i0, i1) => nightStreetStroke(rc, run, i0, i1, L, kx, ky));
   return cv;
 }
