@@ -491,8 +491,16 @@ const amp = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
 const chain = (...n) => { for (let i = 1; i < n.length; i++) n[i - 1].connect(n[i]); return n[n.length - 1]; };
 const panner = v => { if (!ctx.createStereoPanner) return amp(1); const p = ctx.createStereoPanner(); p.pan.value = v; return p; };
 const bend = f => { const s = ctx.createWaveShaper(), c = new Float32Array(129); for (let i = 0; i < 129; i++) c[i] = f(i / 64 - 1); s.curve = c; return s; };
-// случайная волна: тот же шум, но perSec отсчётов в секунду — дыхание огня, дрожь голоса, ветер; сама себя повторит через час
-const wave = perSec => { const s = noise(); s.playbackRate.value = perSec / ctx.sampleRate; return s; };
+// случайная волна — дыхание огня, дрожь голоса, ветер: сто шестьдесят случайных точек по кругу, perSec точек в секунду. Буфер редкий,
+// 8 кГц: считается мигом, и такую скорость понимает любой браузер (белый шум на стотысячных долях скорости — не любой)
+let slowBuf = null;
+function wave(perSec) {
+  if (!slowBuf) {
+    const v = Array.from({ length: 160 }, () => Math.random() * 2 - 1), d = (slowBuf = ctx.createBuffer(1, 64000, 8000)).getChannelData(0);
+    for (let i = 0; i < 64000; i++) { const k = Math.floor(i / 400), a = v[k]; d[i] = a + (v[(k + 1) % 160] - a) * (i % 400) / 400; }
+  }
+  const s = ctx.createBufferSource(); s.buffer = slowBuf; s.loop = true; s.playbackRate.value = perSec / 20; return s;
+}
 // слой: g — его громкость, src — источники. Автоматику ставим не чаще двенадцати раз в секунду
 function layer() { const g = amp(0); g.connect(edgeOut()); return { g, src: [], at: -1, on: null, tm: 0 }; }
 const run = (L, n, at) => { if (at === undefined) n.start(); else n.start(ctx.currentTime, at); L.src.push(n); return n; };
@@ -507,20 +515,19 @@ function ride(L, v, tau, drop) {
 }
 function quit(L) { clearTimeout(L.tm); for (const n of L.src) try { n.stop(); } catch (e) { /* уже стоит */ } try { L.g.disconnect(); } catch (e) { /* уже снят */ } }
 
-// сухие щелчки гари: шесть готовых крупинок — удар, короткий звон, осыпь мелочи следом
-let snaps = null;
+// сухие щелчки гари: шесть крупинок — удар, короткий звон, осыпь мелочи следом; лепятся по одной, по мере надобности
+const snaps = [];
 function snap(at, lv, rate, dest, pan = 0) {
-  if (!snaps) snaps = [0, 1, 2, 3, 4, 5].map(() => {
-    const sr = ctx.sampleRate, n = Math.floor(sr * 0.09), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0), hits = [[0, 1]];
-    for (let k = Math.floor(Math.random() * 4); k > 0; k--) hits.push([Math.floor(sr * (0.006 + Math.random() * 0.06)), 0.1 + 0.35 * Math.random()]);
+  if (snaps.length < 6) {
+    const sr = ctx.sampleRate, n = Math.floor(sr * 0.08), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0), hits = [[0, 1]];
+    for (let k = Math.floor(Math.random() * 4); k > 0; k--) hits.push([Math.floor(sr * (0.006 + Math.random() * 0.055)), 0.1 + 0.35 * Math.random()]);
     for (const [i0, a] of hits) {
-      const f = 900 + 2300 * Math.random(), ring = sr * (0.0012 + 0.0035 * Math.random()), dry = sr * (0.0003 + 0.0009 * Math.random());
-      for (let i = i0; i < n; i++) { const u = i - i0, on = Math.min(1, u / (sr * 0.0002)); d[i] += a * on * (0.6 * (Math.random() * 2 - 1) * Math.exp(-u / dry) + 0.4 * Math.sin(6.2832 * f * u / sr) * Math.exp(-u / ring)); }
+      const f = 6.2832 * (900 + 2300 * Math.random()) / sr, ring = sr * (0.0012 + 0.003 * Math.random()), dry = sr * (0.0003 + 0.0009 * Math.random()), len = Math.min(n - i0, Math.floor(ring * 5));
+      for (let u = 0; u < len; u++) d[i0 + u] += a * Math.min(1, u / (sr * 0.0002)) * (0.6 * (Math.random() * 2 - 1) * Math.exp(-u / dry) + 0.4 * Math.sin(f * u) * Math.exp(-u / ring));
     }
-    for (let i = 0; i < 240; i++) d[n - 1 - i] *= i / 240;
-    return b;
-  });
-  const s = ctx.createBufferSource(); s.buffer = snaps[Math.floor(Math.random() * 6)]; s.playbackRate.value = rate;
+    snaps.push(b);
+  }
+  const s = ctx.createBufferSource(); s.buffer = snaps[Math.floor(Math.random() * snaps.length)]; s.playbackRate.value = rate;
   chain(s, amp(lv), panner(pan), dest); s.start(at);
 }
 
@@ -532,21 +539,21 @@ export function fireWall(level) {
   if ((!wallL && k <= 0) || !edgeReady()) return;
   const t = ctx.currentTime;
   if (!wallL) {
-    const L = wallL = layer(); L.air = filt('lowpass', 240, 0.3); L.air.connect(L.g); L.sag = []; L.crack = t + 0.4 + Math.random(); L.dry = amp(0); L.dry.connect(L.air);
-    const slow = run(L, wave(0.9), Math.random() * 2), swell = amp(0.62); chain(slow, amp(0.4), swell.gain); swell.connect(L.air);
+    const L = wallL = layer(); L.air = filt('lowpass', 240, 0.3); L.air.connect(L.g); L.sag = []; L.born = t; L.crack = t + 0.4 + Math.random(); L.dry = amp(0); L.dry.connect(L.air);
+    const slow = run(L, wave(0.9), Math.random() * 8), swell = amp(0.68), drift = amp(0.07); chain(slow, amp(0.27), swell.gain); slow.connect(drift); swell.connect(L.air);
     for (const side of [-1, 1]) {                                             // две половины стены: у каждой свой шум и свои хлопки
-      const n = run(L, noise(), Math.random() * 2), p = panner(0.6 * side); n.playbackRate.value = side < 0 ? 0.83 : 1.07; p.connect(swell);
-      const low = filt('lowpass', 78, 1.1), body = filt('bandpass', 135, 0.7), top = filt('lowpass', 520, 0.5), lick = filt('bandpass', 820, 0.45), puff = amp(0.035), tip = amp(0.03), deep = amp(1.5);
+      const n = run(L, noise(), Math.random() * 2), p = panner(0.6 * side); n.playbackRate.value = side < 0 ? 0.83 : 1.07; drift.connect(n.playbackRate); p.connect(swell);   // скорость шума плавает: петля не слышна
+      const low = filt('lowpass', 78, 1.1), body = filt('bandpass', 135, 0.7), top = filt('lowpass', 520, 0.5), lick = filt('bandpass', 820, 0.45), puff = amp(0.035), tip = amp(0.024), deep = amp(1.5);
       chain(n, low, deep, p); chain(n, body, amp(9), bend(x => Math.tanh(1.6 * x + 0.35) - 0.336), top, puff, p); chain(n, lick, tip, p);
-      const flap = run(L, wave(17), Math.random() * 2), lift = bend(x => Math.max(0, x + 0.25) ** 1.7); flap.connect(lift); chain(lift, amp(0.16), puff.gain); chain(lift, amp(0.05), tip.gain); chain(lift, amp(0.9), deep.gain);
+      const flap = run(L, wave(side < 0 ? 16 : 18.5), Math.random() * 8), lift = bend(x => Math.max(0, x + 0.25) ** 1.7); flap.connect(lift); chain(lift, amp(0.16), puff.gain); chain(lift, amp(0.04), tip.gain); chain(lift, amp(0.9), deep.gain);
       L.sag.push(low, body, top, lick);
     }
   }
   const L = wallL;
-  if (ride(L, 0.95 * k ** 1.5, k > 0 ? 0.25 : 0.4, () => { if (wallL === L) wallL = null; })) { L.air.frequency.setTargetAtTime(240 * 20 ** k, t, 0.3); L.dry.gain.setTargetAtTime(k, t, 0.3); }
+  if (ride(L, 0.95 * k ** 1.3, k > 0 ? 0.35 : 0.4, () => { if (wallL === L) wallL = null; })) { L.air.frequency.setTargetAtTime(240 * 20 ** (k ** 0.85), t, 0.35); L.dry.gain.setTargetAtTime(k, t, 0.3); if (!spare && !callL && t > L.born + 2) spare = dunes(); }
   if (k > 0.05 && t > L.crack - 0.25) {                                        // треск — по часам, а не по кадрам: редко, гроздьями
     let at = Math.max(t + 0.01, L.crack);
-    for (let n = Math.random() < 0.4 ? 2 + Math.floor(Math.random() * 3) : 1; n > 0; n--) { snap(at, 0.1 + 0.42 * Math.random() ** 2, 0.7 + 0.7 * Math.random(), L.dry, Math.random() * 1.7 - 0.85); at += 0.03 + 0.12 * Math.random(); }
+    for (let n = Math.random() < 0.4 ? 2 + Math.floor(Math.random() * 3) : 1; n > 0; n--) { snap(at, 0.17 + 0.4 * Math.random() ** 2, 0.7 + 0.7 * Math.random(), L.dry, Math.random() * 1.7 - 0.85); at += 0.03 + 0.12 * Math.random(); }
     L.crack = at + 0.25 - Math.log(1 - Math.random()) * 1.1;
   }
 }
@@ -558,8 +565,12 @@ export function gateFall() {
   if (t < gateTill) return;
   gateTill = t + 6;
   if (wallL) for (const b of wallL.sag) { b.detune.cancelScheduledValues(t); b.detune.setTargetAtTime(-1100, t, 0.8); b.detune.setTargetAtTime(0, t + 3.2, 2.2); }
-  for (const [f0, f1, q, lv] of [[300, 58, 3.2, 0.5], [840, 170, 2.2, 0.13]]) { const b = burst('bandpass', f0, q, [[0.35, lv], [1.5, lv * 0.7], [2.5, 0]], 0, o); b.b.frequency.setValueAtTime(f0, t); b.b.frequency.exponentialRampToValueAtTime(f1, t + 2.5); }
-  const e = burst('bandpass', 760, 0.6, [[0.3, 0.05], [0.7, 0.028], [1.5, 0]], 2, o); e.b.frequency.setValueAtTime(760, t + 2); e.b.frequency.exponentialRampToValueAtTime(300, t + 3.5);
+  const sink = (f0, f1, q, at, len, pts) => {                                 // шум сквозь узкую полосу, что едет вниз; крышка над ней — чтобы не шипело
+    const lid = filt('lowpass', f0 * 1.7, 0.7), b = burst('bandpass', f0, q, pts, at, lid); lid.connect(o);
+    for (const [p, k] of [[b.b.frequency, 1], [lid.frequency, 1.7]]) { p.setValueAtTime(f0 * k, t + at); p.exponentialRampToValueAtTime(f1 * k, t + at + len); }
+  };
+  sink(300, 54, 6, 0, 2.5, [[0.3, 0.75], [1.5, 1.05], [2.1, 0.7], [2.5, 0]]); sink(720, 150, 5, 0, 2.5, [[0.25, 0.2], [1.4, 0.28], [2.5, 0]]);
+  sink(900, 380, 0.7, 2, 1.7, [[0.45, 0.09], [0.85, 0.055], [1.7, 0]]);
   for (let k = 0, at = 2.7; k < 6; k++) { snap(t + at, 0.09 * 0.75 ** k, 1.7 + 0.5 * Math.random(), o, Math.random() - 0.5); at += 0.14 + 0.15 * k + 0.2 * Math.random(); }
 }
 
@@ -574,99 +585,107 @@ export function callPhrase(kind, rnd = Math.random) {
   const R = (a, b) => a + (b - a) * rnd(), P = { kind, len: 0, syl: [], f: [], a: [], n: [], m: [] };
   const N = kind === 'near' ? 2 + Math.floor(rnd() * 3) : kind === 'ask' ? 4 + Math.floor(rnd() * 4) : 5 + Math.floor(rnd() * 4);
   const top = kind === 'ask' ? (rnd() < 0.65 ? N - 1 : N - 2) : kind === 'vow' ? N - 2 : N - 1, peak = R(6.5, 9), beat = Math.floor(rnd() * 2);
-  let t = 0, at = null;
+  let t = 0, at = null, e = null;
   if (kind === 'near') { P.n.push([0, 0], [0.24, 0.3], [0.36, 0.06]); P.m.push([0, 420, 1300], [0.34, 540, 1650]); t = 0.42; }   // вдох
-  const go = (v, w) => Math.abs(Math.log(v[0] / w[0])) + Math.abs(Math.log(v[1] / w[1]));
+  const far = (v, by) => { const q = MOUTHS.filter(w => !v || Math.abs(Math.log(v[0] / w[0])) + Math.abs(Math.log(v[1] / w[1])) >= by); return q[Math.floor(rnd() * q.length)]; };
   for (let i = 0; i < N; i++) {
     const last = i === N - 1, hit = i === top || (i < top && i % 2 === beat);              // ударные длиннее, громче и выше
     const d = (kind === 'ask' ? (i === top ? R(0.3, 0.38) : hit ? R(0.2, 0.26) : R(0.11, 0.16)) : kind === 'vow' ? (last ? R(0.34, 0.44) : hit ? R(0.24, 0.31) : R(0.13, 0.19)) : last ? R(0.28, 0.36) : R(0.15, 0.2));
     let r = rnd(), c = ONSETS[0]; for (const q of ONSETS) { if (r < q[1]) { c = q; break; } r -= q[1]; }
     const k = N > 1 ? i / (N - 1) : 0; let p;                                             // высота слога: начало, середина, конец
-    if (kind === 'ask') p = i < top ? [1.6 - 2.6 * k + (hit ? 1.6 : 0), 2 - 2.8 * k + (hit ? 1.8 : 0), 0.8 - 2.4 * k] : i === top ? [-1.6, 1.4, peak] : [peak - 2, 1, -2.4];
-    else if (kind === 'vow') p = i < top ? [(i ? 3.4 : 0.6) - 3 * k + (hit ? 1.2 : 0), 4 - 3.2 * k + (hit ? 1.4 : 0), 3 - 3.4 * k] : i === top ? [2.6, 1.6, -0.8] : [-0.9, -1.8, rnd() < 0.4 ? 0.6 : -2.2];
-    else p = [2.1 * i - 0.4, 2.1 * i + 0.9, 2.1 * i + (last ? 1.5 : 1.2)];
-    const loud = (hit ? 1 : R(0.5, 0.68)) * (kind === 'vow' ? 1 - 0.28 * k : 1), gap = last ? 0 : R(0.025, 0.06);
-    let v; do v = MOUTHS[Math.floor(rnd() * MOUTHS.length)]; while (at && go(at, v) < 0.3);   // следующий гласный далеко от прежнего
-    let w; do w = MOUTHS[Math.floor(rnd() * MOUTHS.length)]; while (go(v, w) < 0.22);
+    const b = kind === 'ask' ? 1.2 - 2.4 * k : (i || hit ? 4 : 1.5) - 2.8 * k;                 // линия фразы: по ней идут безударные, ударный приподнят
+    if (kind === 'near') p = [2.1 * i - 0.4, 2.1 * i + 0.9, 2.1 * i + (last ? 1.5 : 1.1)];
+    else if (i < top) p = hit ? [e === null ? b : e, b + (kind === 'ask' ? 2.2 : 1.4), b + 0.3] : [e === null ? b : e, b, b - 0.3];
+    else if (kind === 'ask') p = i === top ? [-1.6, 1.4, peak] : [peak - 2, 1, -2.4];
+    else p = i === top ? [2.4, 1.6, -0.7] : [-0.9, -1.7, rnd() < 0.4 ? 0.6 : -2.2];
+    e = p[2];
+    const loud = (hit ? 1 : R(0.4, 0.62)) * (kind === 'vow' ? 1 - 0.28 * k : 1), gap = last ? 0 : R(0.025, 0.06);
+    const v = far(at, 0.3), w = far(v, 0.22);                                              // следующий гласный далеко от прежнего, и к концу слога рот уже идёт дальше
     const s = R(0.95, 1.05), on = c[3][Math.floor(rnd() * c[3].length)], q = last ? 0.85 : d > 0.25 ? 0.55 : 0.3; at = w;
     P.syl.push({ t, d, hit, c: c[0] });
     P.f.push([t, p[0]], [t + d * 0.45, p[1]], [t + d, p[2]]);
-    P.a.push([t, i ? c[2] * loud : 0], [t + Math.min(0.07, d * 0.4), loud], [t + d * 0.7, loud * (kind === 'near' && last ? 1.05 : 0.8)], [t + d, last ? 0 : loud * 0.3]);
+    const cut = kind === 'near' && last, hold = cut ? d - 0.045 : d * (kind === 'ask' && i === top ? 0.82 : 0.7);     // «сейчас скажу» обрывается, а не затихает
+    P.a.push([t, i ? c[2] * loud : 0], [t + Math.min(0.07, d * 0.4), loud], [t + hold, loud * (cut ? 1.05 : 0.82)], [t + d, last ? 0 : loud * 0.3]);
     P.m.push([t, on[0] * s, on[1] * s], [t + d * 0.38, v[0] * s, v[1] * s], [t + d, v[0] + (w[0] - v[0]) * q, v[1] + (w[1] - v[1]) * q]);
-    P.n.push([t, c[0] === 'hush' ? 0.6 : 0.1], [t + 0.06, 0.08], [t + d * 0.8, kind === 'vow' && last ? 0.3 : 0.08], [t + d, kind === 'vow' && last ? 0.16 : 0.1]);
+    if (!i && kind !== 'near') P.n.push([0, 0]);                                              // придыхание — тоже с тишины
+    P.n.push([t + 0.015, c[0] === 'hush' ? 0.6 : 0.14], [t + 0.06, 0.15 * loud], [t + d * 0.8, kind === 'vow' && last ? 0.3 : 0.15 * loud], [t + d, kind === 'vow' && last ? 0.16 : 0.12]);
     t += d + gap;
   }
-  if (kind === 'near') P.m[P.m.length - 1] = [t, 280, 1100];                             // рот закрылся на полуслове
-  P.n.push([t + (kind === 'vow' ? 0.35 : 0.08), 0]); P.len = t + 0.1;
+  if (kind === 'near') P.m[P.m.length - 1] = [t, 280, 1100]; else if (kind === 'vow') P.m.push([t + 0.34, 350, 1130]);   // рот закрылся на полуслове; на вздохе — закрывается
+  P.n.push([t + (kind === 'vow' ? 0.35 : 0.08), 0]); P.len = t + (kind === 'vow' ? 0.36 : 0.1);   // обещание кончается вздохом
   return P;
 }
-// эхо пустыни: рассеянный хвост в секунду, без стен — голоса сливаются и отступают вдаль. Считается одним каналом, по сторонам — задержкой
-let duneIR = null;
-function dunes(from, to) {
+// эхо пустыни: рассеянный хвост, без стен — голоса сливаются и отступают вдаль. Считается одним каналом, по сторонам — задержкой.
+// Поставить его — самое долгое во всём зове (кадр заметил бы), поэтому стена, пока гудит, готовит эхо заранее
+let duneIR = null, spare = null;
+function dunes() {
   if (!duneIR) {
-    const sr = ctx.sampleRate, n = Math.floor(sr * 0.95), d = (duneIR = ctx.createBuffer(1, n, sr)).getChannelData(0); let lp = 0;
-    for (let i = 0; i < n; i++) { const u = i / n; lp += (0.5 - 0.4 * u) * (Math.random() * 2 - 1 - lp); d[i] = lp * Math.min(1, i / (sr * 0.03)) * Math.exp(-5.5 * u) * Math.min(1, (1 - u) * 10); }
+    const sr = ctx.sampleRate, n = Math.floor(sr * 0.8), d = (duneIR = ctx.createBuffer(1, n, sr)).getChannelData(0), w = noiseBuf.getChannelData(0), q = Math.exp(-5.5 / n); let lp = 0, e = 1;
+    for (let i = 0; i < n; i++) { const u = i / n; lp += (0.5 - 0.4 * u) * (w[i] - lp); e *= q; d[i] = lp * e * Math.min(1, i / (sr * 0.03), (1 - u) * 10); }
   }
-  const v = ctx.createConvolver(), w = amp(0.9), late = ctx.createDelay(0.05); v.channelCount = 1; v.channelCountMode = 'explicit'; v.buffer = duneIR; late.delayTime.value = 0.019;
-  chain(from, v, w); chain(w, panner(-0.6), to); chain(w, late, panner(0.6), to);
-  return w;
+  const v = ctx.createConvolver(); v.channelCount = 1; v.channelCountMode = 'explicit'; v.buffer = duneIR; return v;
 }
 const block = par => { try { par.automationRate = 'k-rate'; } catch (e) { /* считается по отсчётам — дороже, но так же */ } };   // тон ведём блоками по 128 отсчётов
-// голос: пила (связки) и шум (придыхание) — сквозь рот: две форманты ходят, третья у каждого своя; грудь — низом мимо рта
+// голос: пила (связки) и шум (придыхание) — сквозь рот: три форманты ходят; грудь — низом мимо рта
 function voiceUp(L, f0, size, pan) {
-  const V = { f0, till: 0, o: ctx.createOscillator(), voc: amp(0), asp: amp(0), b1: filt('bandpass', 480, 5), b2: filt('bandpass', 1300, 8) }, b3 = filt('bandpass', 2650, 9), chest = filt('lowpass', 210, 0.7), p = panner(pan);
-  V.o.type = 'sawtooth'; V.o.frequency.value = f0; for (const b of [V.b1, V.b2, b3]) { b.detune.value = 1200 * Math.log2(size); block(b.frequency); }
+  const V = { f0, till: 0, o: ctx.createOscillator(), voc: amp(0), asp: amp(0), b1: filt('bandpass', 480, 5), b2: filt('bandpass', 1300, 8), b3: filt('bandpass', 2650, 9) }, chest = filt('lowpass', 210, 0.7), p = panner(pan);
+  V.o.type = 'sawtooth'; V.o.frequency.value = f0; for (const b of [V.b1, V.b2, V.b3]) { b.detune.value = 1200 * Math.log2(size); block(b.frequency); }
   block(V.o.frequency); block(V.o.detune);
-  chain(run(L, wave(24), L.rnd() * 2), amp(13), V.o.detune); chain(run(L, V.o), V.voc); chain(L.hiss, V.asp);
-  for (const [b, lv] of [[V.b1, 1], [V.b2, -0.55], [b3, 0.24]]) { V.voc.connect(b); V.asp.connect(b); chain(b, amp(lv), p); }
+  chain(run(L, wave(24), L.rnd() * 8), amp(22), V.o.detune); chain(run(L, V.o), V.voc); chain(L.hiss, V.asp);
+  for (const [b, lv] of [[V.b1, 1], [V.b2, -0.55], [V.b3, 0.24]]) { V.voc.connect(b); V.asp.connect(b); chain(b, amp(lv), p); }
   chain(V.voc, chest, amp(0.3), p); p.connect(L.mix);
   return V;
 }
 // фраза — голосу: t0 — когда, lv — громкость, slow — насколько растянул, wide — насколько широко интонирует
 function utter(V, P, t0, lv, slow = 1, wide = 1, breath = 0.6) {
-  const go = (par, pts, f) => { par.setValueAtTime(f(pts[0]), t0 + pts[0][0] * slow); for (const q of pts) par.linearRampToValueAtTime(f(q), t0 + q[0] * slow); };
-  go(V.o.frequency, P.f, q => V.f0 * 2 ** (q[1] * wide / 12)); go(V.voc.gain, P.a, q => q[1] * lv); go(V.asp.gain, P.n, q => q[1] * lv * breath);
-  go(V.b1.frequency, P.m, q => q[1]); go(V.b2.frequency, P.m, q => q[2]);
+  const go = (par, pts, f) => pts.forEach((q, i) => (i ? par.linearRampToValueAtTime(f(q), t0 + q[0] * slow) : par.setValueAtTime(f(q), t0 + q[0] * slow)));
+  const hz = q => V.f0 * 2 ** (q[1] * wide / 12), o = V.o.frequency; o.setValueAtTime(hz(P.f[0]), t0);          // высота — не углами: к каждой точке подходит с разбега
+  P.f.forEach((q, i) => { if (i) { const a = P.f[i - 1][0] * slow; o.setTargetAtTime(hz(q), t0 + a, Math.max(0.012, (q[0] * slow - a) / 2.2)); } });
+  go(V.voc.gain, P.a, q => q[1] * lv); go(V.asp.gain, P.n, q => q[1] * lv * breath);
+  go(V.b1.frequency, P.m, q => q[1]); go(V.b2.frequency, P.m, q => q[2]); go(V.b3.frequency, P.m, q => 2200 + 0.33 * q[2]);
   V.till = t0 + P.len * slow + 0.05;
 }
+// порядок фраз: спросили — пообещали — «сейчас скажу», и всё сначала: сказать так и не скажут. У самой кромки уже и не спрашивают
+export const callSong = (k, rnd = Math.random) => [...(k > 0.7 && rnd() < 0.5 ? [] : ['ask']), ...(rnd() < 0.35 ? ['ask'] : []), 'vow', ...(rnd() < 0.3 ? ['vow'] : []), 'near'];
 let callL = null;
 function callUp() {
   const L = layer(); let z = (Math.random() * 4294967296) | 0;                          // зерно захода: чьи голоса, как высоко, кто заводит
   L.rnd = () => { z = (z + 0x6D2B79F5) | 0; let q = Math.imul(z ^ (z >>> 15), 1 | z); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; };
   const R = (a, b) => a + (b - a) * L.rnd();
-  L.mix = amp(1); L.dry = amp(0.3); L.air = filt('lowpass', 900, 0.4); L.far = amp(0.7); L.gust = amp(0.3); L.hiss = run(L, noise(), L.rnd() * 2);
-  chain(L.mix, L.dry, L.air); L.wet = dunes(L.mix, L.air); chain(L.air, L.far, amp(0.21), L.g);
-  chain(run(L, wave(1.4), L.rnd() * 2), L.gust, L.far.gain);                                // доносит ветром: издали звук то ближе, то дальше
+  L.mix = amp(1); L.dry = amp(0.6); L.air = filt('lowpass', 900, 0.4); L.far = amp(0.95); L.gust = amp(0.5); L.hiss = run(L, noise(), L.rnd() * 2);
+  chain(L.mix, L.dry, L.air); L.wet = amp(0.8); const late = ctx.createDelay(0.05); late.delayTime.value = 0.019;
+  chain(L.mix, spare || dunes(), L.wet, panner(-0.6), L.air); chain(L.wet, late, panner(0.6), L.air); spare = null; chain(L.air, L.far, amp(0.19), L.g);
+  chain(run(L, wave(1.4), L.rnd() * 8), L.gust, L.far.gain);                                // доносит ветром: издали звук то ближе, то дальше
   const low = R(94, 106), mid = R(136, 150), high = R(188, 206);
   L.cast = [[mid, 1, -0.2], [high, 1.13, 0.3], [low, 0.95, 0.05], [low * R(1.18, 1.24), 0.99, -0.7], [high * R(1.14, 1.22), 1.17, 0.72]]; if (L.rnd() < 0.5) L.cast.unshift(L.cast.splice(1, 1)[0]); L.voices = [];
   // низ: чем глубже, тем он ниже — от 55 герц к 36,7, к гулу бездны (hum); обертоны — до полутысячи герц, их слышно и в телефоне
-  const re = new Float32Array(17), im = new Float32Array(17); for (let h = 1; h < 17; h++) { const a = (h < 3 ? 1 : 1.5 / h ** 0.75) * (h % 2 ? 0.8 : 1), ph = 6.2832 * L.rnd(); re[h] = a * Math.cos(ph); im[h] = a * Math.sin(ph); }
+  const re = new Float32Array(17), im = new Float32Array(17); for (let h = 1; h < 17; h++) { const a = (h < 3 ? 1 : 1.6 / h ** 0.8) * (h % 2 ? 0.8 : 1), ph = 6.2832 * L.rnd(); re[h] = a * Math.cos(ph); im[h] = a * Math.sin(ph); }
   L.bass = ctx.createOscillator(); L.bass.setPeriodicWave(ctx.createPeriodicWave(re, im)); L.bass.frequency.value = 55; L.low = amp(0.01);
-  const lp = filt('lowpass', 420, 0.6), sway = amp(0.75);
-  chain(run(L, wave(5), L.rnd() * 2), amp(9), L.bass.detune); chain(run(L, wave(1.6), L.rnd() * 2), amp(0.35), sway.gain); chain(run(L, L.bass), lp, sway, L.low, L.g);
-  L.n = 0; L.next = ctx.currentTime + 0.5; L.was = '';
+  const lp = filt('lowpass', 430, 0.5), sway = amp(0.7);
+  chain(run(L, wave(5), L.rnd() * 8), amp(9), L.bass.detune); const slow = run(L, wave(0.8), L.rnd() * 8); chain(slow, amp(0.6), sway.gain); chain(slow, amp(170), lp.frequency); chain(run(L, L.bass), lp, sway, L.low, L.g);
+  L.next = ctx.currentTime + 0.5; L.song = []; L.who = 0; L.pace = R(0.92, 1.1);
   return L;
 }
 // зов края: level 0…1 — распад. Издали — один голос сквозь марево, у кромки — все пятеро говорят одно и то же вразнобой, ближе и
-// яснее; после «сейчас скажу» — пауза, в которой так и не сказано. Постоял — отходят, и низ поднимается
+// яснее; после «сейчас скажу» — тишина. Постоял — отходят, и низ поднимается
 export function edgeCall(level) {
   const k = cl(+level || 0, 0, 1);
   if ((!callL && k <= 0) || !edgeReady()) return;
   const t = ctx.currentTime, L = callL || (callL = callUp()), R = L.rnd;
   if (ride(L, 0.95 * k ** 0.45, k > 0 ? 0.6 : 0.35, () => { if (callL === L) callL = null; })) {
-    for (const [par, v] of [[L.air.frequency, 850 * 4 ** k], [L.dry.gain, 0.3 + 1.1 * k], [L.wet.gain, 0.9 - 0.35 * k], [L.far.gain, 0.65 + 0.25 * k], [L.gust.gain, 0.45 - 0.3 * k], [L.low.gain, 0.016 + 0.034 * k]]) par.setTargetAtTime(v, t, 0.5);
+    for (const [par, v] of [[L.air.frequency, 850 * 4 ** k], [L.dry.gain, 0.6 + 0.8 * k], [L.wet.gain, 0.8 - 0.4 * k], [L.far.gain, 0.95 - 0.05 * k], [L.gust.gain, 0.5 - 0.35 * k], [L.low.gain, 0.015 + 0.021 * k]]) par.setTargetAtTime(v, t, 0.5);
     L.bass.frequency.setTargetAtTime(55 * (36.7 / 55) ** k, t, 0.9);
   }
+  if (L.voices.length < Math.min(5, 2 + Math.floor(3.6 * k))) L.voices.push(voiceUp(L, ...L.cast[L.voices.length]));   // издали голосов двое, у кромки — пятеро; по одному за кадр
   if (k < 0.015 || L.next > t + 0.5) return;
-  while (L.voices.length < Math.min(5, 2 + Math.floor(3.6 * k))) L.voices.push(voiceUp(L, ...L.cast[L.voices.length]));   // издали голосов двое, у кромки — пятеро
   const t0 = Math.max(t + 0.06, L.next), free = L.voices.filter(v => v.till < t0);
   if (!free.length) { L.next = t0 + 0.3; return; }
-  let kind = 'ask'; if (L.n++) do { const r = R(), nr = 0.16 + 0.2 * k; kind = r < nr ? 'near' : r < nr + 0.42 * (1 - nr) ? 'vow' : 'ask'; } while (kind === L.was && R() < 0.75);
-  L.was = kind;
-  const P = callPhrase(kind, R), lead = free.splice(Math.floor(R() * Math.min(free.length, k < 0.35 ? 2 : 4)), 1)[0];
-  utter(lead, P, t0, 1);
-  free.slice(0, Math.round(4.4 * k - 0.6 * R())).forEach((v, i) => utter(v, P, t0 + (0.03 + 0.12 * R()) * (1.4 - k), 0.7 - 0.08 * i, 0.97 + 0.07 * R(), 0.75 + 0.45 * R(), 0.15));   // остальные подхватывают
-  L.next = t0 + (kind === 'near' ? P.len + 0.8 + 0.9 * R() : k > 0.5 && R() < 0.3 ? P.len * 0.72 : P.len + (0.3 + 1.5 * (1 - k)) * (0.6 + 0.8 * R()));
+  if (!L.song.length) { L.song = callSong(k, R); L.who = Math.floor(R() * Math.min(L.voices.length, 4)); }
+  const kind = L.song.shift(), P = callPhrase(kind, R), one = L.voices[L.who], own = kind !== 'ask' && free.includes(one);      // обещает и «сейчас скажет» один и тот же, спрашивает — другой
+  const rest = free.filter(v => v !== one), lead = own ? one : rest.length ? rest[Math.floor(R() * Math.min(rest.length, 3))] : free[0], len = P.len * L.pace;
+  utter(lead, P, t0, 1, L.pace);
+  free.filter(v => v !== lead).slice(0, Math.round(4.4 * k - 0.6 * R())).forEach((v, i) => utter(v, P, t0 + (0.03 + 0.12 * R()) * (1.4 - k), 0.7 - 0.08 * i, L.pace * (0.97 + 0.07 * R()), 0.75 + 0.45 * R(), kind === 'near' ? 0.4 : 0.15));   // остальные подхватывают; перед «сейчас скажу» вдыхают все
+  L.next = t0 + (kind === 'near' ? len + (1 + 0.9 * R()) * (1.35 - 0.45 * k) : L.song[0] !== 'near' && k > 0.5 && R() < 0.35 ? len * 0.75 : len + (0.12 + 1.1 * (1 - k)) * (0.7 + 0.6 * R()));
 }
 // миг падения: стена, зов и огонь прохода обрываются за 75 мс — без щелчка; дальше тихо, пока не позовут снова
 export function fallHush() {
@@ -683,10 +702,10 @@ export function sinkSand(sec = 2.2) {
   if (t < sandTill) return;
   sandTill = t + len;
   const sr = ctx.sampleRate, b = ctx.createBuffer(1, Math.floor(sr * 1.7), sr), d = b.getChannelData(0);                  // крупа: каждая песчинка — отдельный удар
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() < 1400 / sr ? (Math.random() * 2 - 1) * (0.2 + 0.8 * Math.random() ** 3) : 0;
+  for (let i = 0; i < 1500; i++) d[Math.floor(Math.random() * d.length)] = (Math.random() < 0.5 ? -1 : 1) * (0.12 + 0.88 * Math.random() ** 4);
   const L = { src: [] }, lid = filt('lowpass', 9000, 0.5), g = amp(0), wavy = amp(0.7), grit = ctx.createBufferSource(); grit.buffer = b; grit.loop = true;
-  chain(run(L, grit), filt('bandpass', 3600, 0.5), amp(0.9), wavy); chain(run(L, noise(), Math.random() * 2), filt('bandpass', 4200, 0.5), amp(0.09), wavy); chain(run(L, noise(), Math.random() * 2), filt('lowpass', 170, 0.7), amp(0.3), wavy);
-  chain(run(L, wave(19), Math.random() * 2), amp(0.5), wavy.gain); chain(wavy, lid, g, out);
+  chain(run(L, grit), filt('bandpass', 3400, 0.6), amp(1.5), wavy); chain(run(L, noise(), Math.random() * 2), filt('bandpass', 4200, 0.5), amp(0.045), wavy); chain(run(L, noise(), Math.random() * 2), filt('lowpass', 170, 0.7), amp(0.3), wavy);
+  chain(run(L, wave(19), Math.random() * 8), amp(0.5), wavy.gain); chain(wavy, lid, g, out);
   env(g, t, [[0.18, 0.3], [end * 0.55, 0.34], [end * 0.86, 0.16], [end, 0]]);
   lid.frequency.setValueAtTime(9000, t); lid.frequency.exponentialRampToValueAtTime(3800, t + end * 0.5); lid.frequency.exponentialRampToValueAtTime(240, t + end);
   for (const n of L.src) n.stop(t + end + 0.05);
