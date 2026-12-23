@@ -27,13 +27,18 @@ export function inkOf(hex) {
 
 // ── мягкие формы: гладкая линия через точки и кольца вокруг неё ──
 const TAU = Math.PI * 2, HATCH = 0.25;                                          // метка своего штриха в графе узора (render.js MODEL_FS OWN)
-const v3 = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit: v => { const l = Math.hypot(v[0], v[1], v[2]); return l > 1e-9 ? [v[0] / l, v[1] / l, v[2] / l] : null; } };
+const v3 = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit: v => { const l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); return l > 1e-9 ? [v[0] / l, v[1] / l, v[2] / l] : null; } };
+const far3 = (a, b) => { const x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return Math.sqrt(x * x + y * y + z * z); };
 // гладкая линия через точки (Катмулл — Ром): между соседними — m отрезков; крайние точки — те же
 export function spline(pts, m = 4) {
   const n = pts.length, out = []; if (n < 3 || m < 2) return pts.map(p => p.slice());
   for (let k = 0; k < n - 1; k++) {
-    const p1 = pts[k], p2 = pts[k + 1], p0 = k ? pts[k - 1] : [0, 1, 2].map(c => 2 * p1[c] - p2[c]), p3 = k + 2 < n ? pts[k + 2] : [0, 1, 2].map(c => 2 * p2[c] - p1[c]);
-    for (let i = 0; i < m; i++) { const t = i / m, t2 = t * t, t3 = t2 * t; out.push([0, 1, 2].map(c => 0.5 * (2 * p1[c] + (p2[c] - p0[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * t3))); }
+    const p1 = pts[k], p2 = pts[k + 1], p0 = k ? pts[k - 1] : null, p3 = k + 2 < n ? pts[k + 2] : null;
+    for (let i = 0; i < m; i++) {
+      const t = i / m, t2 = t * t, t3 = t2 * t, q = [0, 0, 0];
+      for (let c = 0; c < 3; c++) { const a = p1[c], b = p2[c], z = p0 ? p0[c] : 2 * a - b, d = p3 ? p3[c] : 2 * b - a; q[c] = 0.5 * (2 * a + (b - z) * t + (2 * z - 5 * a + 4 * b - d) * t2 + (3 * a - z - 3 * b + d) * t3); }
+      out.push(q);
+    }
   }
   out.push(pts[n - 1].slice()); return out;
 }
@@ -49,11 +54,22 @@ export function framesOf(pts, front = [0, 0, 1]) {
   return out;
 }
 // кольца вокруг линии: R(u, a) — радиус на доле пути u (0…1) в сторону a (0 — перёд, четверть — вправо, половина — зад) или [поперёк, вперёд] —
-// полуоси; n — точек по кругу. Кольца отдаются как есть: их можно поправить перед loft
+// полуоси; n — точек по кругу. Кольца — одним рядом чисел { J, K, p } (J колец по K точек): W собирается каждый кадр, мусор в памяти дорог
 export function sweepRings(pts, R, n = 8, { front = [0, 0, 1] } = {}) {
-  const F = framesOf(pts, front), L = [0]; for (let k = 1; k < pts.length; k++) L.push(L[k - 1] + Math.hypot(...v3.sub(pts[k], pts[k - 1]))); const all = L[L.length - 1] || 1;
-  return pts.map((p, j) => { const u = L[j] / all, { f, r } = F[j]; return Array.from({ length: n }, (_, k) => { const a = k / n * Math.PI * 2, q = typeof R === 'function' ? R(u, a, j) : R, [rx, rz] = Array.isArray(q) ? q : [q, q], s = Math.sin(a) * rx, c = Math.cos(a) * rz; return [p[0] + r[0] * s + f[0] * c, p[1] + r[1] * s + f[1] * c, p[2] + r[2] * s + f[2] * c]; }); });
+  const F = framesOf(pts, front), J = pts.length, L = new Float64Array(J), out = new Float64Array(J * n * 3), fn = typeof R === 'function'; for (let k = 1; k < J; k++) L[k] = L[k - 1] + far3(pts[k], pts[k - 1]);
+  const all = L[J - 1] || 1; let i = 0;
+  for (let j = 0; j < J; j++) {
+    const u = L[j] / all, { f, r } = F[j], p = pts[j];
+    for (let k = 0; k < n; k++) { const a = k / n * TAU, q = fn ? R(u, a, j) : R, two = typeof q !== 'number', s = SIN(k, n) * (two ? q[0] : q), c = COS(k, n) * (two ? q[1] : q); out[i++] = p[0] + r[0] * s + f[0] * c; out[i++] = p[1] + r[1] * s + f[1] * c; out[i++] = p[2] + r[2] * s + f[2] * c; }
+  }
+  return { J, K: n, p: out };
 }
+// синус и косинус точек круга — по таблице на каждое n
+const CIRC = new Map(), circ = n => { let t = CIRC.get(n); if (!t) { t = [new Float64Array(n), new Float64Array(n)]; for (let k = 0; k < n; k++) { t[0][k] = Math.sin(k / n * TAU); t[1][k] = Math.cos(k / n * TAU); } CIRC.set(n, t); } return t; };
+const SIN = (k, n) => circ(n)[0][k], COS = (k, n) => circ(n)[1][k];
+const STAMP_ID = new Uint8Array(256);
+const LEAF5 = [[-1, -0.5], [-0.5, 0.35], [0, 1], [0.5, 0.35], [1, -0.5]], LEAF3 = [[-1, -0.4], [0, 1], [1, -0.4]];                 // поперечник лоскута: пять точек; у мелких (o.thin) — три
+let WB = new Float64Array(3 * 1024), NB = new Float64Array(3 * 1024);                                   // точки и нормали оболочки в мире — на один вызов
 
 export class Mesh {
   constructor() {
@@ -186,32 +202,54 @@ export class Mesh {
   }
   // оболочка по кольцам: rings[j][k] — точки (в осях формы); кольца — вдоль, точки — по кругу, как у ring(): от +z к +x. Нормали гладкие,
   // по самой поверхности: складка, впавшая щека или икра отвечают свету. Один номер — внутри линий нет.
-  //   o.open — не замыкать (лоскут, полотнище); o.cap — донца: 'a' у первого кольца, 'b' у последнего; o.inks(k, j) — своя краска грани;
+  //   o.open — не замыкать (лоскут, полотнище); o.cap — донца: 'a' у первого кольца, 'b' у последнего; o.inks(k, j) — своя краска грани,
+  //   o.gores(k) — своя краска полосы (клина) от первого кольца до последнего;
   //   o.hatch — 'ring' | 'along', o.slant — скос обвивающих линий; o.crease — номера точек, где сгиб острый (нормаль не сглаживать)
   loft(rings, o = {}) {
-    const J = rings.length, K = rings[0].length, open = !!o.open, one = { ...o, id: o.id ?? this.id() }, W = rings.map(r => r.map(p => this.V(p[0], p[1], p[2])));
-    const kk = k => (open ? Math.max(0, Math.min(K - 1, k)) : (k + K) % K), mid = r => { const c = [0, 0, 0]; for (const p of r) { c[0] += p[0] / K; c[1] += p[1] / K; c[2] += p[2] / K; } return c; };
-    const nrm = (j, k, a = -1, b = 1) => {                  // a, b — с какой стороны брать соседей по кругу (сгиб — с одной)
-      const dk = v3.sub(W[j][kk(k + b)], W[j][kk(k + a)]), dj = v3.sub(W[Math.min(J - 1, j + 1)][k], W[Math.max(0, j - 1)][k]); let n = v3.unit(v3.cross(dk, dj));
-      if (!n) { const i = j ? j - 1 : Math.min(1, J - 1), d2 = v3.sub(W[i][kk(k + b)], W[i][kk(k + a)]); n = v3.unit(v3.cross(d2, dj)) || v3.unit(v3.sub(mid(W[j]), mid(W[i]))) || [0, 1, 0]; }   // остриё: по соседнему кольцу
-      return n;
+    const flat = !!rings.p, J = flat ? rings.J : rings.length, K = flat ? rings.K : rings[0].length, open = !!o.open, id = o.id ?? this.id(), m = this.M, N = J * K;
+    if (WB.length < N * 3) { WB = new Float64Array(N * 6); NB = new Float64Array(N * 6); }
+    for (let j = 0, i = 0; j < J; j++) for (let k = 0; k < K; k++, i += 3) {
+      const q = flat ? rings.p : rings[j][k], b = flat ? i : 0, x = q[b], y = q[b + 1], z = q[b + 2];
+      WB[i] = m[0] * x + m[3] * y + m[6] * z + m[9]; WB[i + 1] = m[1] * x + m[4] * y + m[7] * z + m[10]; WB[i + 2] = m[2] * x + m[5] * y + m[8] * z + m[11];
+    }
+    // нормаль в точке: поперёк кольца × вдоль оболочки; ka, kb — соседи по кругу (у сгиба — с одной стороны)
+    const at = (j, k) => (j * K + k) * 3, NN = [0, 0, 0];
+    const nrm = (j, k, ka, kb) => {
+      const j0 = j ? j - 1 : 0, j1 = j < J - 1 ? j + 1 : j, C = at(j0, k), D = at(j1, k), vx = WB[D] - WB[C], vy = WB[D + 1] - WB[C + 1], vz = WB[D + 2] - WB[C + 2];
+      for (let t = 0; t < 2; t++) {                          // остриё (кольцо стянуто в точку) — по соседнему кольцу
+        const jr = t ? (j ? j - 1 : Math.min(1, J - 1)) : j, A = at(jr, ka), B = at(jr, kb), ux = WB[B] - WB[A], uy = WB[B + 1] - WB[A + 1], uz = WB[B + 2] - WB[A + 2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.sqrt(nx * nx + ny * ny + nz * nz);
+        if (l > 1e-9) { NN[0] = nx / l; NN[1] = ny / l; NN[2] = nz / l; return; }
+      }
+      const l = Math.hypot(vx, vy, vz); if (l > 1e-9) { NN[0] = vx / l; NN[1] = vy / l; NN[2] = vz / l; } else { NN[0] = 0; NN[1] = 1; NN[2] = 0; }
     };
     // свои линии: вдоль — путь по середине колец, по кругу — средняя окружность (к острию линии сходятся, как складки)
-    const h = o.hatch ? HATCH : 0, arc = [0], M = W.map(mid); for (let j = 1; j < J; j++) arc.push(arc[j - 1] + Math.hypot(...v3.sub(M[j], M[j - 1])));
-    let round = 0; if (h) { for (const r of W) for (let k = 0; k < K - (open ? 1 : 0); k++) round += Math.hypot(...v3.sub(r[(k + 1) % K], r[k])); round /= J; }
-    const own = (j, k) => { if (!h) return [0, 0, 0]; const s = k / (open ? K - 1 : K) * round; return o.hatch === 'along' ? [arc[j], s, h] : [s, arc[j] + (o.slant || 0) * s, h]; };
-    const E = open ? K - 1 : K, sharp = new Set(o.crease || []);
-    if (o.inks || sharp.size) {
+    const h = o.hatch ? HATCH : 0, along = o.hatch === 'along', slant = o.slant || 0, E = open ? K - 1 : K, arc = h ? new Float64Array(J) : null; let round = 0;
+    if (h) {
+      let px = 0, py = 0, pz = 0;
+      for (let j = 0; j < J; j++) { let cx = 0, cy = 0, cz = 0; for (let k = 0; k < K; k++) { const i = at(j, k); cx += WB[i]; cy += WB[i + 1]; cz += WB[i + 2]; if (k < E) { const q = at(j, k + 1 < K ? k + 1 : 0); round += Math.sqrt((WB[q] - WB[i]) ** 2 + (WB[q + 1] - WB[i + 1]) ** 2 + (WB[q + 2] - WB[i + 2]) ** 2); } } cx /= K; cy /= K; cz /= K; if (j) arc[j] = arc[j - 1] + Math.sqrt((cx - px) ** 2 + (cy - py) ** 2 + (cz - pz) ** 2); px = cx; py = cy; pz = cz; }
+      round /= J;
+    }
+    const base0 = o.tone ?? this.o.tone, code0 = (o.code ?? this.o.code) || 0, emis0 = (o.emis ?? this.o.emis) || 0, idv = id / 255, P = this.p, Q = this.n, A = this.a, U = this.q, I = this.i, sharp = o.crease || null, inks = o.inks, gores = o.gores;
+    const put = (i, tone, code, emis, j, k) => { P.push(WB[i], WB[i + 1], WB[i + 2]); Q.push(NN[0], NN[1], NN[2]); A.push(tone, code, idv, emis); if (h) { const sv = k / E * round; if (along) U.push(arc[j], sv, h, 0); else U.push(sv, arc[j] + slant * sv, h, 0); } else U.push(0, 0, 0, 0); };
+    const kl = k => (open ? (k ? k - 1 : 0) : (k ? k - 1 : K - 1)), kr = k => (open ? (k < K - 1 ? k + 1 : k) : (k + 1) % K);
+    if (inks) {                                             // краска своя у каждой грани (заплаты обода, белила лица): вершины не общие, нормали — всё те же гладкие
+      for (let j = 0; j < J; j++) for (let k = 0; k < K; k++) { nrm(j, k, kl(k), kr(k)); const i = at(j, k); NB[i] = NN[0]; NB[i + 1] = NN[1]; NB[i + 2] = NN[2]; }
+      const one = (j, k, kn, tone, code, emis) => { const i = at(j, kn); NN[0] = NB[i]; NN[1] = NB[i + 1]; NN[2] = NB[i + 2]; put(i, tone, code, emis, j, k); };
       for (let j = 0; j < J - 1; j++) for (let k = 0; k < E; k++) {
-        const a = this.st8(o.inks ? { ...one, ...o.inks(k, j) } : one), k2 = (k + 1) % K, L = sharp.has(k), Q = sharp.has(k + 1) || (!open && sharp.has(k2)), v = (jj, kq, kn, l, r) => { const q = own(jj, kq); return this.vert(W[jj][kn], nrm(jj, kn, l ? 0 : -1, r ? 0 : 1), a, q[0], q[1], q[2]); };
-        const b = [v(j, k, k, L, false), v(j, k + 1, k2, false, Q), v(j + 1, k + 1, k2, false, Q), v(j + 1, k, k, L, false)]; this.i.push(b[0], b[1], b[2], b[0], b[2], b[3]);
+        const q = inks(k, j), tone = q.tone ?? base0, code = q.code ?? code0, emis = q.emis ?? emis0, k2 = (k + 1) % K, v = P.length / 3; one(j, k, k, tone, code, emis); one(j, k + 1, k2, tone, code, emis); one(j + 1, k + 1, k2, tone, code, emis); one(j + 1, k, k, tone, code, emis);
+        I.push(v, v + 1, v + 2, v, v + 2, v + 3);
       }
     } else {
-      const a = this.st8(one), base = this.p.length / 3, wide = K + (open ? 0 : 1);
-      for (let j = 0; j < J; j++) for (let k = 0; k < wide; k++) { const kn = k % K, q = own(j, k); this.vert(W[j][kn], nrm(j, kn), a, q[0], q[1], q[2]); }
-      for (let j = 0; j < J - 1; j++) for (let k = 0; k < E; k++) { const A = base + j * wide + k, B = A + wide; this.i.push(A, A + 1, B + 1, A, B + 1, B); }
+      // столбцы вершин: у сгиба (crease) и там, где меняется клин (gores(k) — краска полосы k), столбец двойной
+      const col = [], ink = gores ? Array.from({ length: E }, (_, k) => gores(k)) : null, g = k => (ink ? ink[k] : null), cut = k => (sharp && sharp.includes(k)) || (ink && k > 0 && k < E && ink[k] !== ink[k - 1]);
+      for (let k = 0; k <= E; k++) { const c = cut(k); if (k > 0) col.push([k, c ? 1 : 0, g(k - 1), k < E && !c]); if (k < E && (k === 0 || c)) col.push([k, c ? 2 : 0, g(k), true]); }
+      const base = P.length / 3, wide = col.length;
+      for (let j = 0; j < J; j++) for (let c = 0; c < wide; c++) { const [k, side, q] = col[c], kn = k < K ? k : 0, s2 = sharp ? side : 0; nrm(j, kn, s2 === 2 ? kn : kl(kn), s2 === 1 ? kn : kr(kn)); if (q) put(at(j, kn), q.tone ?? base0, q.code ?? code0, q.emis ?? emis0, j, k); else put(at(j, kn), base0, code0, emis0, j, k); }
+      for (let j = 0; j < J - 1; j++) for (let c = 0; c < wide - 1; c++) { if (!col[c][3]) continue; const a = base + j * wide + c, b = a + wide; I.push(a, a + 1, b + 1, a, b + 1, b); }
     }
-    const cap = o.cap || ''; if (cap.includes('a')) this.poly(rings[0].slice().reverse(), { ...one, hatch: null }); if (cap.includes('b')) this.poly(rings[J - 1], { ...one, hatch: null });
+    const cap = o.cap || '', ring = j => Array.from({ length: K }, (_, k) => (flat ? [rings.p[at(j, k)], rings.p[at(j, k) + 1], rings.p[at(j, k) + 2]] : rings[j][k])), co = cap ? { tone: base0, code: code0, emis: emis0, id } : null;
+    if (cap.includes('a')) this.poly(ring(0).reverse(), co); if (cap.includes('b')) this.poly(ring(J - 1), co);
     return this;
   }
   // мягкая конечность, рукав, рог: гладкая линия через точки (o.fine — отрезков между ними), радиус — R(u, a), n — точек по кругу
@@ -219,23 +257,28 @@ export class Mesh {
   // лоскут: полоса вдоль линии pts, half(u) — полуширина, across — куда смотрит ширина (вектор или функция доли), fold — глубина сгиба
   // посередине (в долях полуширины; + — ребром к «переду» out); o.fine — сгладить линию
   leaf(pts, half, across, out, o = {}) {
-    const P = o.fine ? spline(pts, o.fine) : pts, n = P.length, fold = o.fold ?? 0.45, H = typeof half === 'function' ? half : u => half * (1 - u), L = [0]; for (let k = 1; k < n; k++) L.push(L[k - 1] + Math.hypot(...v3.sub(P[k], P[k - 1]))); const all = L[n - 1] || 1;
-    const rings = P.map((p, j) => {
-      const u = L[j] / all, t = v3.unit(v3.sub(P[Math.min(n - 1, j + 1)], P[Math.max(0, j - 1)])) || [0, -1, 0], w0 = typeof across === 'function' ? across(u) : across, q = v3.dot(w0, t);
-      const w = v3.unit([w0[0] - t[0] * q, w0[1] - t[1] * q, w0[2] - t[2] * q]) || [1, 0, 0]; let c = v3.cross(w, t); if (v3.dot(c, out) < 0) c = [-c[0], -c[1], -c[2]];
-      const h = Math.max(0, H(u)), g = h * fold, at = (x, y) => [p[0] + w[0] * x + c[0] * y, p[1] + w[1] * x + c[1] * y, p[2] + w[2] * x + c[2] * y];
-      return [at(-h, -g * 0.5), at(-h * 0.5, g * 0.35), at(0, g), at(h * 0.5, g * 0.35), at(h, -g * 0.5)];
-    });
-    return this.loft(rings, { ...o, open: true, crease: o.soft ? null : [2] });
+    const P = o.fine ? spline(pts, o.fine) : pts, n = P.length, fold = o.fold ?? 0.45, H = typeof half === 'function' ? half : u => half * (1 - u), fnA = typeof across === 'function', L = new Float64Array(n), W5 = o.thin ? LEAF3 : LEAF5, K = W5.length, R = new Float64Array(n * K * 3);
+    for (let k = 1; k < n; k++) L[k] = L[k - 1] + far3(P[k], P[k - 1]);
+    const all = L[n - 1] || 1; let i = 0;
+    for (let j = 0; j < n; j++) {
+      const u = L[j] / all, p = P[j], a = P[Math.max(0, j - 1)], b = P[Math.min(n - 1, j + 1)]; let tx = b[0] - a[0], ty = b[1] - a[1], tz = b[2] - a[2]; const tl = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+      const w0 = fnA ? across(u) : across, q = w0[0] * tx + w0[1] * ty + w0[2] * tz; let wx = w0[0] - tx * q, wy = w0[1] - ty * q, wz = w0[2] - tz * q; const wl = Math.sqrt(wx * wx + wy * wy + wz * wz); if (wl > 1e-6) { wx /= wl; wy /= wl; wz /= wl; } else { wx = 1; wy = 0; wz = 0; }
+      let cx = wy * tz - wz * ty, cy = wz * tx - wx * tz, cz = wx * ty - wy * tx; if (cx * out[0] + cy * out[1] + cz * out[2] < 0) { cx = -cx; cy = -cy; cz = -cz; }
+      const h = Math.max(0, H(u)), g = h * fold; for (let k = 0; k < K; k++) { const x = h * W5[k][0], y = g * W5[k][1]; R[i++] = p[0] + wx * x + cx * y; R[i++] = p[1] + wy * x + cy * y; R[i++] = p[2] + wz * x + cz * y; }
+    }
+    return this.loft({ J: n, K, p: R }, { ...o, open: true, crease: o.soft ? null : [K >> 1] });
   }
   // готовая форма T (другой Mesh, собранный раз) — на место: те же грани под нынешним поворотом; номера — свои
   stamp(T, o = {}) {
-    const base = this.p.length / 3, n = T.p.length / 3, map = new Map();
-    for (let i = 0; i < n; i++) {
-      const w = this.V(T.p[i * 3], T.p[i * 3 + 1], T.p[i * 3 + 2]), d = this.D(T.n[i * 3], T.n[i * 3 + 1], T.n[i * 3 + 2]), id0 = T.a[i * 4 + 2]; let id = map.get(id0); if (id === undefined) map.set(id0, id = this.id() / 255);
-      this.p.push(w[0], w[1], w[2]); this.n.push(d[0], d[1], d[2]); this.a.push(T.a[i * 4], T.a[i * 4 + 1], o.id !== undefined ? o.id / 255 : id, T.a[i * 4 + 3]); this.q.push(T.q[i * 4], T.q[i * 4 + 1], T.q[i * 4 + 2], T.q[i * 4 + 3]);
+    const P = this.p, N = this.n, A = this.a, U = this.q, I = this.i, m = this.M, base = P.length / 3, n = T.p.length / 3, map = STAMP_ID.fill(0), one = o.id !== undefined ? o.id / 255 : 0;
+    // длина поворота (штамп бывает с масштабом): нормаль — единичная
+    const sc = 1 / (Math.hypot(m[0], m[1], m[2]) || 1);
+    for (let i = 0, a = 0; i < n * 3; i += 3, a += 4) {
+      const x = T.p[i], y = T.p[i + 1], z = T.p[i + 2], u = T.n[i] * sc, v = T.n[i + 1] * sc, w = T.n[i + 2] * sc, g = Math.round(T.a[a + 2] * 255);
+      P.push(m[0] * x + m[3] * y + m[6] * z + m[9], m[1] * x + m[4] * y + m[7] * z + m[10], m[2] * x + m[5] * y + m[8] * z + m[11]); N.push(m[0] * u + m[3] * v + m[6] * w, m[1] * u + m[4] * v + m[7] * w, m[2] * u + m[5] * v + m[8] * w);
+      A.push(T.a[a], T.a[a + 1], one || (map[g] || (map[g] = this.id())) / 255, T.a[a + 3]); U.push(T.q[a], T.q[a + 1], T.q[a + 2], T.q[a + 3]);
     }
-    for (const k of T.i) this.i.push(base + k);
+    const t = T.i; for (let i = 0; i < t.length; i += 3) I.push(base + t[i], base + t[i + 1], base + t[i + 2]);
     return this;
   }
   // рельеф из карты точек (как рисунки игры: строки букв, краска по букве): точка — единица; середина толще, край тоньше
@@ -265,6 +308,11 @@ export class Mesh {
       wall(half(x, y + 1), (a, b) => [[X0, Y0, a], [X1, Y0, a], [X1, Y0, b], [X0, Y0, b]]);
     }
     return this;
+  }
+  // то же, но в свои же массивы — без мусора каждый кадр: для форм, что пересобираются на ходу (W, жители). Годны до следующего вызова
+  flush() {
+    const put = (key, src, T) => { let b = (this.buf ||= {})[key]; const n = src.length; if (!b || b.length < n) b = this.buf[key] = new T(Math.ceil(n * 1.25) + 64); for (let i = 0; i < n; i++) b[i] = src[i]; return b.subarray(0, n); };
+    return { pos: put('pos', this.p, Float32Array), nrm: put('nrm', this.n, Float32Array), att: put('att', this.a, Float32Array), pat: put('pat', this.q, Float32Array), idx: put('idx', this.i, Uint32Array) };
   }
   // готовые массивы для рисовальщика
   out() { return { pos: new Float32Array(this.p), nrm: new Float32Array(this.n), att: new Float32Array(this.a), pat: new Float32Array(this.q), idx: new Uint32Array(this.i) }; }
