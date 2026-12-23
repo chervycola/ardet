@@ -671,7 +671,7 @@ function handForm(m, { Cc, wr, ax, pn, fw, cu, point, run }) {
 }
 // хвост с лезвием
 function tailForm(m, X) {
-  const pts = X.sim.tail.points(), a = pts[pts.length - 2], e = pts[pts.length - 1];
+  const pts = X.sim.tail.points(), a = pts[pts.length - 2], e = pts[pts.length - 1]; if (X.sim.g) for (const p of pts) p[1] = Math.max(p[1], Math.min(4, X.sim.g(p[0], p[2])) + 0.55);
   m.sweep(pts, u => 0.78 - 0.45 * u, 6, { ...CLOTH, hatch: 'ring', slant: 0.4 });
   let d = [e[0] - a[0], e[1] - a[1], e[2] - a[2]]; const dl = Math.hypot(d[0], d[1], d[2]) || 1; d = [d[0] / dl, d[1] / dl, d[2] / dl];
   const sl = Math.hypot(d[0], d[1]), w = sl < 0.05 ? [1, 0, 0] : [d[1] / sl, -d[0] / sl, 0];
@@ -760,11 +760,13 @@ export function buildW(m, tk, head = 0, sim = null) {
   const legs = run ? R.P.legs : [-1, 1].map(side => { const L = standLeg(side, hip, by * (1 - sit)), k = sit, mixk = (a, b) => a + (b - a) * k; return { ...L, hip: [L.hip[0], BODY.HIP + by, 0], knee: [mixk(L.knee[0], side * SIT.KNEE[0]), mixk(L.knee[1], SIT.KNEE[1]), mixk(L.knee[2], SIT.KNEE[2])], ank: [mixk(L.ank[0], side * 3.9), L.ank[1], mixk(L.ank[2], 6.4)] }; });
   legs.forEach((L, i) => {
     const mid = [0, 1, 2].map(c => (L.hip[c] + L.ank[c]) / 2), bent = [0, 1, 2].map(c => L.knee[c] - mid[c]), toe = [L.out, 0, L.fwd], bl = Math.hypot(...bent), front = unit([0, 1, 2].map(c => bent[c] * Math.min(1, bl) + toe[c] * 0.4)), ink = i ? CLOTH : CLOTH_R;
-    legForm(m, L.hip, L.knee, L.ank, front, i ? LEG_N : LEG_G);
     const ca = Math.cos(L.al), sa = Math.sin(L.al), cf = Math.cos(L.fl), sf = Math.sin(L.fl), al = Math.hypot(L.out, L.fwd) || 1, ox = L.out / al, oz = L.fwd / al;
-    const at = (t, y) => { let u = t, v = y - ANKLE; if (t > 3) { const a = u - 3, b = v + 1; u = 3 + a * cf - b * sf; v = -1 + a * sf + b * cf; } const f = u * ca + v * sa, h = v * ca - u * sa; return [L.ank[0] + ox * f, L.ank[1] + h, L.ank[2] + oz * f]; };
+    // земля под ступнёй и под носком (sim.g — главный цикл): на склоне башмак лежит по склону, а не уходит в него
+    const lay = (x, z) => (sim.g ? Math.max(-4, Math.min(4, sim.g(x, z))) : 0), g0 = lay(L.ank[0], L.ank[2]), gT = lay(L.ank[0] + ox * 8, L.ank[2] + oz * 8), ank = [L.ank[0], L.ank[1] + g0, L.ank[2]], knee = [L.knee[0], L.knee[1] + g0 * 0.5, L.knee[2]];
+    legForm(m, L.hip, knee, ank, front, i ? LEG_N : LEG_G);
+    const at = (t, y) => { let u = t, v = y - ANKLE; if (t > 3) { const a = u - 3, b = v + 1; u = 3 + a * cf - b * sf; v = -1 + a * sf + b * cf; } const f = u * ca + v * sa, h = v * ca - u * sa; return [ank[0] + ox * f, ank[1] + h + (gT - g0) * Math.max(-0.2, f / 8), ank[2] + oz * f]; };
     shoeForm(m, at, [oz, 0, -ox], ink);
-    cuffForm(m, L.ank, [0, 1, 2].map(c => L.knee[c] - L.ank[c]), [ox, 0, oz], [oz, 0, -ox], ink);
+    cuffForm(m, ank, [0, 1, 2].map(c => knee[c] - ank[c]), [ox, 0, oz], [oz, 0, -ox], ink);
   });
   tailForm(m, X); skirtForm(m, X);
   m.push(); if (run) lean3(m, R.P); m.move(tc, by, 0); torsoForm(m, hip - tc, R.P.sh - tc); m.pop();

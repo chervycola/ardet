@@ -118,7 +118,7 @@ const EDGE_Q = Q.get('edge') === 'open', ROT_Q = Q.get('rot') !== null && Q.get(
 const FALL_Q = Q.get('fall') !== null && Q.get('fall') !== '' && !isNaN(+Q.get('fall')) ? Math.max(0, +Q.get('fall')) : null, FALL_AS = ['sand', 'ice', 'lake', 'junk'].includes(Q.get('fallAs')) ? Q.get('fallAs') : null;
 const EDGEW_Q = Q.get('edgew') === 'run';
 const edgeSt = makeEdge();
-let rot = makeRot(), edgeW = makeEdgeW(), edgeWOut = null, edgeWSaid = -1e9, rimOn = false, wordsShown = false;
+let rot = makeRot(), edgeW = makeEdgeW(edgeMem.falls + 1), edgeWOut = null, edgeWSaid = -1e9, rimOn = false, wordsShown = false;
 const edgeWMesh = new Mesh();
 let edgeWSim = null;
 // носитель там, где собран мир; у огня девятое кольцо загодя начинает плыть, как за огнём
@@ -685,7 +685,7 @@ async function loadScene(key, first = false) {
         const yaw = wyaw + seat.turn * sitOf(sim.jug);
         const head = turnTo(mem, 'head', wHeadWant(sim.jug, yaw, Math.atan2(fp[0] - p[0], fp[2] - p[2])), tk, 0.015);
         fl.boost = tossFlare(sim.jug, tk);
-        sim.far = Math.hypot(E.ex - p[0], E.ez - p[2]) > FAR_W;
+        sim.far = Math.hypot(E.ex - p[0], E.ez - p[2]) > FAR_W; sim.g = footing(p[0], p[1], p[2], yaw);
         m.push().rotY(yaw); stepWSim(sim, tk, head); buildW(m, tk, head, sim); m.pop();
       } });
       hidden.add(c); blockers.push({ x: l.x + 12, y: l.y + 46, r: 7 });
@@ -1704,6 +1704,8 @@ function resize() {
 
 // ── W у огня: куда он садится лицом, где огонь и кости в его осях ──
 // w и fire — места в сцене, yaw0 — как он стоит. Садится так, чтобы огонь был чуть справа от лица (SIT.FACE)
+// земля вокруг фигуры — в её осях: (x, z) от её места при повороте yaw → насколько там выше или ниже (jester.js: башмаки лежат по склону)
+const footing = (X, Y, Z, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); return (x, z) => groundY(CX + X + x * c + z * s, CY + (Z - x * s + z * c) / ZS) - Y; };
 function wSeat(w, fire, yaw0) {
   const aF = Math.atan2(fire[0] - w[0], fire[2] - w[2]);
   let turn = aF + SIT.FACE - yaw0; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
@@ -1912,7 +1914,7 @@ function fallStep(dt) {
   if (F.t < FALL.LEN || FALL_Q !== null) return;
   F.done = true;
   noteFall(F.elem); TALK.talkFell();                       // у порога — песок или лужа; W в городке встретит как вернувшегося
-  loadScene('wake').then(() => { S.fall = null; rot = makeRot(); Object.assign(edgeSt, makeEdge()); edgeW = makeEdgeW(); edgeWOut = null; edgeWSim = null; }, fail);
+  loadScene('wake').then(() => { S.fall = null; rot = makeRot(); Object.assign(edgeSt, makeEdge()); edgeW = makeEdgeW(edgeMem.falls + 1); edgeWOut = null; edgeWSim = null; }, fail);
 }
 function lookLag(dt) {                                    // камера догоняет палец
   if (!lookPend.x && !lookPend.y) return;
@@ -2614,7 +2616,8 @@ function draw() {
       if (!edgeWSim) edgeWSim = makeWSim();
       edgeWSim.run = { k: w.run, ph: w.ph, stop: w.stop };
       const wt = S.fall ? S.t * 60 : tk;
-      edgeWMesh.clear().move(w.x, groundY(CX + w.x, CY + w.z / ZS), w.z).rotY(w.yaw); stepWSim(edgeWSim, wt, 0); buildW(edgeWMesh, wt, 0, edgeWSim);
+      const wy = groundY(CX + w.x, CY + w.z / ZS); edgeWSim.g = footing(w.x, wy, w.z, w.yaw);
+      edgeWMesh.clear().move(w.x, wy, w.z).rotY(w.yaw).rotZ(w.lean || 0); stepWSim(edgeWSim, wt, 0); buildW(edgeWMesh, wt, 0, edgeWSim);
     }
     R.setModel('edgew', w ? edgeWMesh.flush() : EMPTY, { dynamic: true, keep: true });
   } }
@@ -2642,6 +2645,7 @@ function draw() {
         R.setDust(d); }
       if (live.w) {
         stepWSim(live.sim, tk, S.wHead);                 // что на W висит — докачивается до этого шага (phys.js)
+        live.sim.g = footing(live.w[0], live.w[1], live.w[2], live.yaw);
         live.sim.far = Math.hypot(eye[0] - live.w[0], eye[2] - live.w[2]) > FAR_W;       // издали — из меньшего числа граней
         live.wm.clear().move(live.w[0], live.w[1], live.w[2]).rotY(live.yaw); buildW(live.wm, tk, S.wHead, live.sim); R.setModel('w', live.wm.flush(), { dynamic: true });
       }

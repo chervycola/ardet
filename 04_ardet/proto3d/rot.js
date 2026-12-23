@@ -60,6 +60,6 @@ export const FALL_SAY = 'вы упали в брейнрот';                  
 export function fallView(t, elem) {
   const s = clamp((t - FALL.GRAB) / (FALL.SINK - FALL.GRAB), 0, 1), k = s * s * (1.6 - 0.6 * s);   // сперва схватило, потом потянуло
   const wet = elem === 'sand' || elem === 'lake';
-  return { f: clamp(t / FALL.SINK, 0, 1), h: 1.15 * (wet ? k : s), drop: wet ? smooth(k / 0.5) : elem === 'junk' ? 0.4 * smooth(s) : 0, up: wet ? 0.22 * smooth(t / 1.6) : 0,
+  return { f: clamp(t / FALL.SINK, 0, 1), h: 1.15 * (wet ? k : s), drop: wet ? smooth(k / 0.5) : elem === 'junk' ? 0.4 * smooth(s) : 0, up: wet ? 0.34 * smooth(t / 1.6) : 0,
     words: clamp((t - FALL.WORDS) / 0.8, 0, 1), black: t >= FALL.SINK };
 }
