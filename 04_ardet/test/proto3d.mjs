@@ -6570,6 +6570,78 @@ test('Г7 · ?nightroad=0 (и off, none) — прежняя игра: шейде
   eq([diffR, gray], [0, 0], 'тон с полотном и без (разных точек), не серых точек без полотна:');
 });
 
+// стекло-самописец вместо WebGL2: рисовальщик собирается и печатает кадр как есть, а всё, что он дал шейдерам, — в записи.
+// Постоянные — числа (места текстур — подряд, как в GL); программа знает юниформы своих шейдеров после препроцессора
+// (#define, #ifdef, #endif — вложенных нет): без #define NIGHT_ROAD юниформ ночной дороги у шейдера земли нет
+const g7Glass = () => {
+  const K = new Map(), log = []; let unit = 0;
+  const num = k => { const m = /^TEXTURE(\d+)$/.exec(k); if (m) return 33984 + +m[1]; if (!K.has(k)) K.set(k, 40000 + K.size); return K.get(k); };
+  const uniforms = src => { const def = new Set(), out = []; let keep = true;
+    for (const l of src.split('\n')) { const t = l.trim(), m = /^#(define|ifdef) (\w+)/.exec(t);
+      if (m && m[1] === 'define') def.add(m[2]); else if (m) keep = def.has(m[2]); else if (t === '#endif') keep = true; else if (keep) out.push(l.replace(/\/\/.*$/, '')); }
+    return [...out.join('\n').matchAll(/\buniform\s+(?:(?:highp|mediump|lowp)\s+)?\w+\s+([^;]+);/g)].flatMap(m => m[1].split(',').map(s => s.trim().replace(/\[.*$/, ''))); };
+  const fn = {
+    createShader: type => ({ type }), shaderSource: (sh, src) => { sh.src = src; }, getShaderParameter: () => true,
+    createProgram: () => ({ sh: [] }), attachShader: (p, sh) => { p.sh.push(sh); }, linkProgram: p => { p.un = [...new Set(p.sh.flatMap(s => uniforms(s.src)))]; },
+    getProgramParameter: (p, what) => (what === num('ACTIVE_UNIFORMS') ? p.un.length : true), getActiveUniform: (p, i) => ({ name: p.un[i] }), getUniformLocation: (p, name) => ({ name }),
+    activeTexture: u => { unit = u - 33984; }, bindTexture: (target, t) => { log.push({ unit, t }); }, drawElements: () => { log.push({ draw: true }); },
+  };
+  const gl = new Proxy({}, { get: (_, k) => (typeof k !== 'string' ? undefined : /^[A-Z][A-Z0-9_]*$/.test(k) ? num(k) : fn[k] || (k.startsWith('uniform') ? (at, ...v) => { if (at) log.push({ u: at.name, v }); } : () => ({}))) });
+  return { gl, log, canvas: { width: 0, height: 0, getContext: () => gl } };
+};
+
+test('Г7 · рисовальщик на деле: вариант, что дала main.js, он держит от сборки до кадра и после пересборки места; шейдеру земли — кромки, тон, ночь и полотно своего яруса; с ?nightroad=0 — ничего', () => {
+  // проверки выше читают выражения поодиночке; здесь настоящий createRenderer собран на стекле-самописце и печатает кадры: потеряй
+  // он вариант по дороге (в своём объекте, при сборке, при пересборке места, от кадра к кадру) — вид по умолчанию молча погас бы у всех
+  const G7 = g7(), ROAD_U = ['uNR', 'uNRo', 'uRoad', 'uRoadDay', 'uLand'];
+  const cam = { eye: [0, 40, 0], right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1], tanX: 1, tanY: 0.6, near: 1, far: 9000, sunDir: [0, 1, 0], shadows: false, lines: true, contourStep: 8 };
+  const nightF = { ...cam, ...G7.skyF(0.75), night: true }, dayF = { ...cam, ...G7.skyF(0.25), night: false };
+  eq([RND.nightRoadKey(dayF), +RND.nightRoadKey(nightF).toFixed(6)], [0, 1], 'ночь дороги по свету кадра днём и ночью:');
+  const stand = (...opt) => {
+    const G = g7Glass(), R = RND.createRenderer(G.canvas, ...opt);
+    // ярус: с полотном (три слоя — R.roadTexture, пятым доводом, как в main.js) или без него
+    const level = road => { const t = road ? R.roadTexture({ r: {}, g: {}, land: {} }) : null; R.addLevel({ pos: new Float32Array(9), nrm: new Float32Array(9), idx: new Uint32Array(3), nx: 1, ny: 1, rect: [0, 0, 1, 1] }, {}, null, null, t); return t; };
+    // кадр: что шейдер земли получил к каждому ярусу — uNR и слои на местах 9–11; и юниформы кадра по имени
+    const frame = F => { G.log.length = 0; R.frame(F); const lv = []; let cur = { nr: null, tex: [] };
+      for (const e of G.log) { if (e.draw) { lv.push(cur); cur = { nr: null, tex: [] }; } else if (e.u === 'uNR') cur.nr = e.v; else if (e.unit >= 9 && e.unit <= 11) cur.tex.push([e.unit, e.t]); }
+      return { lv, u: n => G.log.filter(e => e.u === n).map(e => e.v) }; };
+    return { R, level, frame, fs: R.P.terrain.p.sh.find(s => s.type === G.gl.FRAGMENT_SHADER).src };
+  };
+  // ?nightroad=0, off, none — и рисовальщик, которому варианта не дали вовсе: варианта нет, шейдер земли без #define и без юниформ
+  // ночной дороги, в кадр не идёт ничего — даже ярусу, у которого полотно есть
+  const offs = [...['nightroad=0', 'nightroad=off', 'nightroad=none'].map(q => stand({ nightRoad: G7.of(q) })), stand(), stand({})];
+  for (const S of offs) {
+    ok(S.R.nightRoad === null && !/^#define NIGHT_ROAD$/m.test(S.fs) && S.fs === offs[0].fs, 'без ночной дороги у рисовальщика есть вариант или шейдер земли не прежний');
+    eq(ROAD_U.filter(n => n in S.R.P.terrain.u), [], 'без ночной дороги шейдер земли знает:');
+    S.level(true); S.level(false);
+    for (const F of [nightF, dayF]) eq(S.frame(F).lv, [{ nr: null, tex: [] }, { nr: null, tex: [] }], 'без ночной дороги в кадр идёт полотно:');
+  }
+  // без флага, с чужим словом, both, edges, surface: вариант — тот, что дали; шейдер земли — тот же исходник с #define второй строкой
+  const WANT = { both: [1, RND.NIGHT_ROAD_TONE], edges: [1, RND.ROAD_TONE], surface: [0, RND.NIGHT_ROAD_TONE] };   // кромки, тон полотна ночью
+  for (const [q, v] of [['', 'both'], ['phase=0.75&tk=600', 'both'], ['nightroad=x', 'both'], ['nightroad=both', 'both'], ['nightroad=edges', 'edges'], ['nightroad=surface', 'surface']]) {
+    const S = stand({ nightRoad: G7.of(q) }), R = S.R, tag = (q ? '?' + q : 'без флага') + ': ';
+    eq(R.nightRoad, v, tag + 'вариант у рисовальщика:');
+    ok(S.fs.split('\n')[1] === '#define NIGHT_ROAD' && S.fs.replace('#define NIGHT_ROAD\n', '') === offs[0].fs, tag + 'шейдер земли собран без ветки ночной дороги');
+    eq(ROAD_U.filter(n => !(n in R.P.terrain.u)), [], tag + 'шейдер земли не знает:');
+    R.nightRoadAt = [7, -3];                                                   // жребий пера — середина сцены в мире (main.js loadScene)
+    // два круга: место собрано; место пересобрано (R.reset — шов, изнанка и назад), ярусы в другом порядке. Кадры — ночь, день, ночь
+    for (const order of [[true, false], [false, true]]) {
+      R.reset(); const roads = order.map(on => S.level(on));
+      for (const F of [nightF, dayF, nightF]) {
+        const f = S.frame(F);
+        eq(f.lv.map(l => l.nr), order.map(on => [...WANT[v], RND.nightRoadKey(F), on ? 1 : 0]), tag + 'uNR по ярусам (кромки, тон, ночь, есть ли полотно):');
+        ok(f.lv.every((l, i) => (roads[i] ? l.tex.length === 3 && [roads[i].r, roads[i].g, roads[i].land].every((t, k) => l.tex[k][0] === 9 + k && l.tex[k][1] === t) : l.tex.length === 0)),
+          tag + 'слои полотна не на своих местах (9 — полотно, 10 — дневная полоса, 11 — земля), чужие или привязаны ярусу без полотна');
+        eq([f.u('uRoad'), f.u('uRoadDay'), f.u('uLand'), f.u('uNRo')], [[[9]], [[10]], [[11]], [[7, -3]]], tag + 'места слоёв и жребий пера в кадре:');
+      }
+      eq(R.nightRoad, v, tag + 'вариант после кадров:');
+    }
+  }
+  // вариант у рисовальщика — один на всю игру: после сборки его никто не переписывает, ни сам рисовальщик, ни main.js
+  const set = /\bR\.nightRoad\s*(?:\|\||&&|\?\?)?=(?!=)/;
+  ok(!set.test(G7.rd) && !set.test(G7.mn), 'вариант ночной дороги у рисовальщика переписывают на ходу');
+});
+
 test('Г7 · холсты полотна отданы рисовальщику текстурами — память холстов сразу назад: после загрузки всех ярусов, не раньше', () => {
   // ночная дорога теперь у всех: два холста полотна на ярус (полотно и дневная полоса, в меру тона) держало бы собранное место
   // до следующей сборки — на столе около 55 МБ. Текстуры загружены — холсты сжимаются в ноль; картинка узлов (land) мала и остаётся
