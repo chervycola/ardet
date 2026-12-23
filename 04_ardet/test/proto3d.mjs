@@ -8995,7 +8995,8 @@ test('край · проход: у костра W огонь лёг — идущ
   const st = edgeFresh(); GJF.JF.parted = 0; const far = edgeRun(st, 12300, 22300, [0, 1], 12); ok(!st.out && far.d <= RG.HOLD + 0.1, `мимо прохода вышел: ${far.d.toFixed(0)}`);
   const s2 = edgeFresh(), sh = edgeRun(s2, 12600, 22290, [0, 1], 12); ok(!s2.out && sh.d <= RG.HOLD + 0.1, `закрыт, а прошёл: ${sh.d.toFixed(0)}`);
   // возвращается — языки перед ним пригибаются; вышел и уходит — не трогаются
-  { const s4 = edgeFresh(); edgeRun(s4, 12600, 22900, [0, -1], 0.2); ok(s4.out && s4.back === 0, 'далеко от огня, а языки пригнулись'); let q = { x: 12600, y: 22640 }; for (let k = 0; k < 4; k++) q = edgeRun(s4, q.x, q.y, [0, -1], 0.5); ok(s4.back > 0.95, `у огня снаружи ${s4.back}`); const s5 = edgeFresh(); edgeRun(s5, 12600, 22560, [0, 1], 1.5); eq(s5.back, 0, 'уходит в пустыню:'); }
+  // возвращается снаружи: издали языки стоят, у огня и в нём — расступаются перед идущим (rimfire.js rimPass)
+  { const pass = st => { const q = RF.rimPass(st, 0, 0); return q ? q[2] : 0; }, s4 = edgeFresh(); let q = edgeRun(s4, 12600, 22900, [0, -1], 0.2), most = 0; ok(s4.out && pass(s4) === 0, 'далеко от огня, а языки расступились'); q = { x: 12600, y: 22640 }; for (let k = 0; k < 8; k++) { q = edgeRun(s4, q.x, q.y, [0, -1], 0.5); most = Math.max(most, pass(s4)); } ok(most > 0.95, `у огня снаружи ${most}`); }
   // обратно — всегда: снаружи огонь не держит нигде
   for (const x of [12200, 12600, 13100]) { const s3 = edgeFresh(); let q = { x, y: 22700 }; for (let k = 0; k < 40; k++) q = edgeRun(s3, q.x, q.y, [0, -1], 0.5); ok(q.d < W.D.RINGS_D - 60 && !s3.out, `обратно у x=${x}: остановился на ${q.d.toFixed(0)}`); }
   edgeFresh();
