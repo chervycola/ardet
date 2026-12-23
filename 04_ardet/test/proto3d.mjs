@@ -9078,13 +9078,15 @@ test('край · огонь: на буграх ряд не рвётся — с�
 test('край · огонь: место языка — от кромки, а не от середины сцены: мир дособрался — пламя там же; вдали реже, шире и на нет', () => {
   const A = rfAt(12640, 22150), B = rfAt(12240, 22290), C = rfAt(12640, 22150, { at: [12240, 22290] }), gone = L => { const m = new Set(L.map(q => Math.round(q.x) + ':' + Math.round(q.y))); return both.filter(q => ![-1, 0, 1].some(i => [-1, 0, 1].some(j => m.has(Math.round(q.x) + i + ':' + (Math.round(q.y) + j))))).length + both.filter(q => !L.some(b => Math.abs(b.x - q.x) < 0.03 && Math.abs(b.y - q.y) < 0.03 && b.seed === q.seed)).length; };
   const both = A.filter(q => q.kind < 4 && Math.abs(q.x - 12440) < 900); ok(both.length > 600, ''); eq([gone(B), gone(C)], [0, 0], 'сдвинулось языков:');
+  // at — идущий ушёл вдоль кромки: полная сила — вокруг него, а не у середины сцены
+  { const D = rfAt(12640, 22150, { at: [10640, 22290] }).filter(q => q.kind === 0), n = (L, x) => L.filter(q => q.kind === 0 && Math.abs(q.x - x) < 200).length; ok(n(D, 10440) > n(A, 10440) * 1.25, `у идущего языков ${n(D, 10440)}, без него ${n(A, 10440)}`); }
   const far = q => Math.hypot(q.x - 12640, q.y - 22150), row = A.filter(q => q.kind === 0), at = (a, b) => row.filter(q => far(q) >= a && far(q) < b), dens = (a, b) => at(a, b).length / (b - a), wide = (a, b) => at(a, b).reduce((s, q) => s + q.R, 0) / at(a, b).length;
   ok(dens(600, 1300) > dens(1600, 2300) * 1.3 && dens(1600, 2300) > dens(2600, 3000) * 1.8, `густота ${[dens(600, 1300), dens(1600, 2300), dens(2600, 3000)].map(v => v.toFixed(3))}`); ok(wide(1600, 2300) > wide(600, 1300) * 1.3 && wide(2600, 3000) > wide(600, 1300) * 2.5, 'вдали не шире');
   ok(Math.max(...at(RF.RIMF.REACH - 160, RF.RIMF.REACH + 200).map(q => q.H)) < 4.5, 'у края дальности стена обрывается'); ok(Math.max(...A.map(far)) <= RF.RIMF.REACH + 160, 'языки дальше дальности');
 });
 test('край · огонь: проход — внутри ложится всё, у W за спиной ниже, со ста десяти единиц стоит как стоял; стенки по обе стороны, угли по земле', () => {
   const L = rfAt(12640, 22150), g = q => RG.gateDist(q.x, q.y); let lies = 0;
-  for (const q of L) { const d = g(q); if (d < RG.GATE_HALF - 2) { ok(q.fall > 0.99, `в проходе (${d.toFixed(0)} от оси) остаётся стоять: fall ${q.fall.toFixed(2)}`); if (q.kind < 3) lies++; } if (d >= RF.RIMF.FALL) eq(q.fall, 0, `в ${d.toFixed(0)} от оси ложится:`); }
+  for (const q of L) { const d = g(q); if (d < RG.GATE_HALF - 2) { ok(q.fall > 0.99, `в проходе (${d.toFixed(0)} от оси) остаётся стоять: fall ${q.fall.toFixed(2)}`); if (q.kind < 3) lies++; } if (d >= 110) eq(q.fall, 0, `в ${d.toFixed(0)} от оси ложится:`); }
   ok(lies > 25, `в проходе языков ${lies}`);
   const back = L.filter(q => q.kind === 0 && g(q) > 60 && g(q) < 80).map(q => q.fall); ok(back.length > 4 && Math.min(...back) > 0.2 && Math.max(...back) < 0.95, `за спиной W: ${back.map(v => v.toFixed(2))}`);
   // закрыт — в проходе та же стена: ряды идут через него без просвета (щели — в проверке рядов), ростом как везде

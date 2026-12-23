@@ -903,7 +903,7 @@ void main() {
   if (kind > 3.5) {                                                    // угли на земле прохода: дышат шесть секунд (src/render/breath.js), каждый по разу за вдох
     float c = aT.w, a = h1(seed * 57.0 + c * 3.1) * TAU, br = 0.5 - 0.5 * cos((uFl.x / 360.0 + seed) * TAU);
     float hot = 0.25 + 0.65 * br - h1(seed * 13.0 + c * 7.7), k = smoothstep(-0.06, 0.08, hot) * smoothstep(0.55, 0.95, uFl.y);
-    vec2 q = aP.xz + vec2(cos(a), sin(a)) * R * sqrt(h1(seed * 91.0 + c * 5.3)) + rt * aT.x * (0.6 + 0.9 * h1(seed * 33.0 + c)) * k;
+    vec2 q = aP.xz + vec2(cos(a), sin(a)) * R * sqrt(h1(seed * 91.0 + c * 5.3)) + rt * aT.x * (0.4 + 1.1 * h1(seed * 33.0 + c * 2.3)) * k;
     vCode = hot > 0.3 ? 0.6 : 0.8;
     gl_Position = uVP * vec4(q.x, aP.y + 0.1 + aT.y * H * k, q.y, 1.0);
     return;
@@ -969,7 +969,7 @@ precision highp float;
 flat in float vCode;
 layout(location=0) out vec4 o;
 void main() { o = vec4(vCode < 0.7 ? 0.9 : 0.6, vCode, 0.0, 0.0); }`;
-// шаблон языка: точки (поперёк, вдоль, часть, номер) и грани; far — дальний, без мелочи. Угольки — четыре на кучку
+// шаблон языка: точки (поперёк, вдоль, часть, номер) и грани; far — дальний, без мелочи. Угольки — семь на кучку
 export function flameShape(far = false) {
   const v = [], i = [], add = (x, y, part, n = 0) => { v.push(x, y, part, n); return v.length / 4 - 1; };
   let was = null;
@@ -985,7 +985,7 @@ export function flameShape(far = false) {
 }
 export function emberShape() {
   const v = [], i = [];
-  for (let n = 0; n < 4; n++) { const k = v.length / 4; for (const [x, y] of [[-1, 0], [1, 0], [0.55, 1], [-0.7, 0.8]]) v.push(x, y, 5, n); i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+  for (let n = 0; n < 7; n++) { const k = v.length / 4; for (const [x, y] of n % 2 ? [[-1, 0], [1, 0], [0.55, 1], [-0.7, 0.8]] : [[-0.8, 0], [1, 0], [0.2, 0.75], [-0.4, 0.95]]) v.push(x, y, 5, n); i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
   return { v: new Float32Array(v), i: new Uint16Array(i) };
 }
 
