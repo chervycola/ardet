@@ -7,10 +7,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 5 729 166. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 5 729 166. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 5 743 169. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 5 743 169. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:title" content="ARDET">
-<meta property="og:description" content="опись листа. знаков: 5 729 166. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<meta property="og:description" content="опись листа. знаков: 5 743 169. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:image" content="https://ardet.art/assets/scenes/entry-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -174,15 +174,17 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 /* изнанка: шёпот — курсивом с многоточиями, призрачно, с двойником (канон: слова без носителя дрожат); пишется пером при страннике.
    Кто не поздоровался на пороге — у самого уха, крупно; кто поздоровался — у дальней стены, мельче.
    Критика 22.12, И1: у стены на светлой штриховке строка не читалась (2,1:1), а на телефоне её резал край. Кайма тушью НОЧЬ, как
-   у инея: буква остаётся призрачной (кость 0,86 у уха и 0,58 у стены — краской буквы, а не всей строки: кайма под ней — в полную
-   силу, край держит). Место — от края кадра (main.js whisper): у стены — слева или справа, у уха — посередине; строка переносится,
+   у инея: буква остаётся призрачной (кость 0,86 — краской буквы, а не всей строки: кайма под ней — в полную силу, край держит).
+   У стены краска та же, что у уха, а кайма гуще: штрих в 14 px на столе — точка-полторы, и кайма уха под ним расплывалась в серое.
+   На светлых стенах буква к кайме — 4,1–4,8:1 на столе и 5,4–5,9 на телефоне; с каймой уха было 2–3,2, до 23.12 — 1–1,7 (замер 23.12).
+   Тише строка у стены кеглем и местом. Место — от края кадра (main.js whisper): у стены — слева или справа, у уха — посередине; строка переносится,
    а не уходит за край. Двойник — тенью той же строки (идёт за её переносом), той же доли, что был: 0,32 от буквы */
 #p3whisper { position: absolute; pointer-events: none;
   font: italic 400 19px/1.3 'Cormorant Garamond', Georgia, serif; color: rgba(217, 207, 184, 0.86); letter-spacing: 0.02em;
   text-shadow: 1.6px -1.2px 0 rgba(217, 207, 184, 0.28), 0 0 1px #0D0B0A, 0 0 1px #0D0B0A, 0 0 2px #0D0B0A, 0 0 2px #0D0B0A, 0 0 6px rgba(13, 11, 10, 0.77); transition: opacity 1.5s; }
 #p3whisper.near { transform: translate(-50%, -50%); width: min(70%, 520px); text-align: center; text-wrap: balance; animation: p3ghost 2.6s ease-in-out infinite; }
-#p3whisper.wall { max-width: min(70%, 520px); font-size: 14px; color: rgba(217, 207, 184, 0.58); text-wrap: balance; animation: p3ghostW 2.6s ease-in-out infinite;
-  text-shadow: 1.6px -1.2px 0 rgba(217, 207, 184, 0.19), 0 0 1px #0D0B0A, 0 0 1px #0D0B0A, 0 0 2px #0D0B0A, 0 0 2px #0D0B0A, 0 0 6px rgba(13, 11, 10, 0.52); }
+#p3whisper.wall { max-width: min(70%, 520px); font-size: 14px; text-wrap: balance; animation: p3ghostW 2.6s ease-in-out infinite;
+  text-shadow: 1.6px -1.2px 0 rgba(217, 207, 184, 0.28), 0 0 1px #0D0B0A, 0 0 1px #0D0B0A, 0 0 1px #0D0B0A, 0 0 2px #0D0B0A, 0 0 2px #0D0B0A, 0 0 2px #0D0B0A, 0 0 2px #0D0B0A, 0 0 3px #0D0B0A, 0 0 3px #0D0B0A, 0 0 5px #0D0B0A, 0 0 8px #0D0B0A; }
 #p3whisper.wall.right { text-align: right; }
 #p3whisper .p3rest { visibility: hidden; }   /* недописанный хвост строки: место занято, слов ещё нет */
 /* опись инеем: иней пишет строку тем же пером, но это запись на стене — стоит твёрдо, без двойника; выдохнул — тает */
@@ -299,10 +301,12 @@ body:has(#liaison.on) #p3foot { bottom: calc(108px + env(safe-area-inset-bottom,
   transition: background .3s, color .3s, border-color .3s;
   -webkit-tap-highlight-color: transparent;
 }
-#entry-btn:hover, #entry-btn:focus-visible, #entry-btn.on { background: #C23B2B; color: #0D0B0A; border-color: #0D0B0A; }   /* .on — нажата: мир ещё собирается, кнопка так и стоит нажатой (ui/title.js) */
+@media (hover: hover) { #entry-btn:hover { background: #C23B2B; color: #0D0B0A; border-color: #0D0B0A; } }   /* только мышь: на телефоне :hover держится после касания, и отпущенная кнопка выглядела бы нажатой */
+#entry-btn:focus-visible, #entry-btn.on { background: #C23B2B; color: #0D0B0A; border-color: #0D0B0A; }   /* .on — нажата: мир ещё собирается, кнопка так и стоит нажатой (ui/title.js) */
 #entry-btn:focus { outline: none; }
 #entry.noart #entry-btn { background: transparent; color: #8A8D8F; }   /* картины нет — как в ночи прежде */
-#entry.noart #entry-btn:hover, #entry.noart #entry-btn:focus-visible, #entry.noart #entry-btn.on { background: #C23B2B; color: #D9CFB8; }
+@media (hover: hover) { #entry.noart #entry-btn:hover { background: #C23B2B; color: #D9CFB8; } }
+#entry.noart #entry-btn:focus-visible, #entry.noart #entry-btn.on { background: #C23B2B; color: #D9CFB8; }
 /* мир ещё собирается за заглавной (игра в объёме, proto3d/shell.js): строка — под кнопкой, костью на ночи, словами строки сборки */
 #entry-wait {
   position: absolute; z-index: 2; left: 50.75%; top: calc(42% + 32px); transform: translateX(-50%);
@@ -311,6 +315,7 @@ body:has(#liaison.on) #p3foot { bottom: calc(108px + env(safe-area-inset-bottom,
   font: 500 12px/1.3 Montserrat, 'Helvetica Neue', Arial, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #D9CFB8;
 }
 #entry-wait[hidden] { display: none; }
+#entry-wait.why { width: max-content; max-width: min(76vw, 400px); box-sizing: border-box; white-space: normal; text-wrap: balance; text-align: center; }   /* мир не собрался — причина (её ставит fail игры в объёме): длиннее строки ожидания, переносится */
 @media (max-width: 480px) { #entry-wait { font-size: 11px; letter-spacing: 0.08em; } }   /* телефон стоя: кнопка левее середины — строка не уходит за край */
 html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: none; }
 @media (prefers-reduced-motion: reduce) { #entry-canvas, #entry-glitch, #entry-btn { transition: none; } }
@@ -360,8 +365,8 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='6901bde · 2026-12-23';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '6901bde · 2026-12-23');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
-<script>(function(){var b=document.getElementById('entry-btn'),a=document.getElementById('entry-art'),w=null;if(!b)return;function go(){if(window.__fallIn)return;window.__fallIn=true;b.classList.add('on');if(a&&!w&&!(window.__p3&&window.__p3.error)){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent="собираю мир — несколько секунд";a.appendChild(w);}try{if(window.ArdetAudio)window.ArdetAudio.unlock();if(window.ArdetFS&&window.matchMedia&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)window.ArdetFS.enter();}catch(e){}}function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='у'))return;e.preventDefault();go();}b.addEventListener('click',go);document.addEventListener('keydown',key);window.__fallInOff=function(){b.removeEventListener('click',go);document.removeEventListener('keydown',key);};})();</script>
+<script>window.ARDET_BUILD='4d1c18a · 2026-12-23';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '4d1c18a · 2026-12-23');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
+<script>(function(){var b=document.getElementById('entry-btn'),a=document.getElementById('entry-art'),w=null;if(!b)return;function go(){if(window.__fallIn||(window.__p3&&window.__p3.error))return;window.__fallIn=true;b.classList.add('on');if(a&&!w){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent="собираю мир — несколько секунд";a.appendChild(w);}try{if(window.ArdetAudio)window.ArdetAudio.unlock();if(window.ArdetFS&&window.matchMedia&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)window.ArdetFS.enter();}catch(e){}}function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='у'))return;e.preventDefault();go();}b.addEventListener('click',go);document.addEventListener('keydown',key);window.__fallInOff=function(){b.removeEventListener('click',go);document.removeEventListener('keydown',key);};})();</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -60077,7 +60082,7 @@ System.register("proto3d/world", ["proto3d/shim", "src/render/context", "src/wor
 });
 System.register("proto3d/terrain", [], function (exports_148, context_148) {
     "use strict";
-    var ZS, SKIRT, TOWN_TONE, SIDE_TONE, EDGE_TONE, NIGHT_ROADS, NIGHT_ROAD_DEFAULT, NIGHT_ROAD_OFF, nightRoadOf, PATH_ST, nightRoadLine, NR_TAPER, NR_HAND, NR_HAND_AMP, nrCell, NR_RUN, NIGHT_STREETS, nightStreetOf, NS_STREET, NS_WEST, NS_EAST, NS_TROD_ID, NS_TAPER, NS_UNDER, NS_DOOR, NS_REACH, nsEnd;
+    var ZS, SKIRT, TOWN_TONE, SIDE_TONE, EDGE_TONE, NIGHT_ROADS, NIGHT_ROAD_DEFAULT, NIGHT_ROAD_OFF, nightRoadOf, PATH_ST, nightRoadLine, NR_TAPER, NR_HAND, NR_HAND_AMP, nrCell, NR_RUN, NR_NIB, NR_END, NR_TOUCH, NR_TIPS, NIGHT_STREETS, nightStreetOf, NS_STREET, NS_WEST, NS_EAST, NS_TROD_ID, NS_TAPER, NS_UNDER, NS_DOOR, NS_REACH, nsEnd, NS_OUT, NS_IN, NS_JOIN, nsDir, NR_FINE;
     var __moduleName = context_148 && context_148.id;
     // ярус: узлы (nx+1)×(ny+1) с шагом sx, sy от (x0, y0); hole — прямоугольник мира, где клеток нет
     function makeLevel(heightAt, cx, cy, { x0, y0, nx, ny, sx, sy, hole = null, apron = 0 }) {
@@ -60232,8 +60237,87 @@ System.register("proto3d/terrain", [], function (exports_148, context_148) {
             j = k;
         }
     }
-    // что печатать: mode — проба; paved — ход улицы дома (both): линия мира → её ход; trod — стёжка: [{ line, run }].
-    // step — порог дома, прямоугольник мира [x0, y0, x1, y1]: передний край — южный (дверь выходит на улицу)
+    function nightRoadRibbon(rc, run, i0, i1, L, kx, ky) {
+        if (i1 <= i0)
+            return;
+        const X = i => (run.x[i] - L.x0) * kx, Y = i => (run.y[i] - L.y0) * ky, H = i => run.hw[i] * kx * (run.pen ? run.pen[i] : 1);
+        const up = i => !!run.pen && run.pen[i] < 1 && H(i) < NR_NIB / 2;
+        const N = []; // узлы ленты в точках холста: x, y, полуширина
+        for (let i = i0; i <= i1; i++) {
+            let x = X(i), y = Y(i);
+            if (up(i)) { // последний узел — на звене, где перо поднялось
+                const j = i > i0 && !up(i - 1) ? i - 1 : i < i1 && !up(i + 1) ? i + 1 : -1;
+                if (j < 0)
+                    continue;
+                const t = Math.max(0, (H(j) - NR_NIB / 2) / (H(j) - H(i)));
+                x = X(j) + (x - X(j)) * t;
+                y = Y(j) + (y - Y(j)) * t;
+            }
+            N.push([x, y, Math.max(NR_NIB, H(i))]);
+        }
+        rc.fillStyle = 'rgb(255,255,255)';
+        for (let i = 0; i < N.length; i++) {
+            const [x, y, a] = N[i];
+            rc.beginPath();
+            rc.arc(x, y, a, 0, 2 * Math.PI);
+            rc.fill();
+            if (i + 1 === N.length)
+                break;
+            const [u, v, b] = N[i + 1], l = Math.hypot(u - x, v - y);
+            if (l < 1e-9)
+                continue;
+            const nx = (y - v) / l, ny = (u - x) / l;
+            rc.beginPath();
+            rc.moveTo(x + nx * a, y + ny * a);
+            rc.lineTo(u + nx * b, v + ny * b);
+            rc.lineTo(u - nx * b, v - ny * b);
+            rc.lineTo(x - nx * a, y - ny * a);
+            rc.closePath();
+            rc.fill();
+        }
+    }
+    // линии, у которых торец сходит на нет: линия → её ход и перо по точкам (pen: 1 — полная ширина, 0 — остриё; body — ровная часть
+    // хода, номера точек). Общий ход (nightRoadRun) не тронут: по нему к тропе сходится улица пробы. Считается раз на мир и пробу
+    function nightRoadTips(lines, street = null) {
+        let C = NR_TIPS.get(lines), M = C && C.get(street || lines);
+        if (M)
+            return M;
+        if (!C)
+            NR_TIPS.set(lines, C = new WeakMap());
+        const prints = l => nightRoadLine(l) || !!street && street.paved.has(l), trod = street ? street.trod.map(t => t.line) : [];
+        const near = (l, p) => l.pts.some(q => { const r = (p.hw || 3) + (q.hw || 3) + NR_TOUCH, dx = q.x - p.x, dy = q.y - p.y; return !!q.st && dx * dx + dy * dy <= r * r; });
+        M = new Map();
+        for (const line of lines) {
+            if (!line.town || !nightRoadLine(line))
+                continue;
+            const n = line.pts.length, T = Math.min(NR_END, n - 1);
+            const [a, b] = [line.pts[0], line.pts[n - 1]].map(p => lines.some(l => l.kind === 'road' && !prints(l) && near(l, p)) && !lines.some(l => l !== line && prints(l) && near(l, p)) && !trod.some(l => near(l, p)));
+            if (!a && !b)
+                continue;
+            const pen = new Float64Array(n).fill(1);
+            for (let s = 0; s < T; s++) {
+                const t = 1 - s / T;
+                if (a)
+                    pen[s] *= 1 - t * t;
+                if (b)
+                    pen[n - 1 - s] *= 1 - t * t;
+            }
+            M.set(line, { ...nightRoadRun(line), pen, body: [a ? T : 0, b ? n - 1 - T : n - 1] });
+        }
+        C.set(street || lines, M);
+        return M;
+    }
+    exports_148("nightRoadTips", nightRoadTips);
+    // полотно линии: ровная часть — мазками, как всегда, сходящий торец — лентой
+    function nightRoadLay(rc, run, i0, i1, L, kx, ky) {
+        const [a, b] = run.body || [i0, i1];
+        nightRoadRibbon(rc, run, i0, Math.min(i1, a), L, kx, ky);
+        nightRoadStroke(rc, run, Math.max(i0, a), Math.min(i1, b), L, kx, ky);
+        nightRoadRibbon(rc, run, Math.max(i0, b), i1, L, kx, ky);
+    }
+    // что печатать: mode — проба; paved — ход улицы дома (both): линия мира → её ход; trod — ходы стёжки: [{ line, run }] (с запада и
+    // из двери). step — порог дома, прямоугольник мира [x0, y0, x1, y1]: передний край — южный (дверь выходит на улицу); без порога
+    // выходить неоткуда — стёжки нет
     function nightStreet(mode, lines, step = null) {
         const by = id => lines.find(l => l.id === id), main = by(NS_STREET), west = by(NS_WEST), east = by(NS_EAST);
         const S = { mode, paved: new Map(), trod: [] };
@@ -60241,8 +60325,8 @@ System.register("proto3d/terrain", [], function (exports_148, context_148) {
             return S; // в мире нет улицы дома или её троп — пробе нечего класть
         if (mode === 'both')
             S.paved.set(main, nightStreetPave(main, west, east, step));
-        if (mode === 'trod')
-            S.trod.push(nightStreetTrod(main, west, east, step));
+        if (mode === 'trod' && step)
+            S.trod.push(...nightStreetTrod(main, west, east, step));
         return S;
     }
     exports_148("nightStreet", nightStreet);
@@ -60263,22 +60347,44 @@ System.register("proto3d/terrain", [], function (exports_148, context_148) {
         }
         return nightStreetDoor(run, step);
     }
-    // стёжка: от конца тропы запада — по оси улицы дома — до начала тропы к костру. Ось — без точек у самых концов троп (ближе
-    // ширины улицы): стёжка входит в ось полого, а не углом. Ширина — тропы; ход — как у дорог, а концы его стоят в концах хода
-    // троп (рука пера у тропы запада отведена в другую сторону: она идёт навстречу — без этого стык шагал бы на полторы единицы)
+    // плавная кривая через точки Q: направление в точке — по соседям (ближнее звено весит больше), у концов — t0 и t1. Точки хода —
+    // примерно через 3 ед., вдвое чаще, чем у линий мира: дугу видно у самых ног, и звенья в 6 ед. читались на ней гранями
+    function nsCurve(Q, t0, t1) {
+        const n = Q.length, d = [], m = [], out = [];
+        for (let i = 0; i + 1 < n; i++)
+            d.push(Math.hypot(Q[i + 1].x - Q[i].x, Q[i + 1].y - Q[i].y));
+        const v = (i, k) => (Q[i + 1][k] - Q[i][k]) / d[i], mid = (i, k) => (v(i - 1, k) * d[i] + v(i, k) * d[i - 1]) / (d[i - 1] + d[i]);
+        for (let i = 0; i < n; i++)
+            m.push(i === 0 ? t0 : i === n - 1 ? t1 : { x: mid(i, 'x'), y: mid(i, 'y') });
+        for (let i = 0; i + 1 < n; i++)
+            for (let s = 0, c = Math.max(1, Math.round(d[i] / 3)); s < c; s++) {
+                const t = s / c, r = 1 - t, at = k => Q[i][k] * (1 + 2 * t) * r * r + m[i][k] * d[i] * t * r * r + Q[i + 1][k] * t * t * (3 - 2 * t) - m[i + 1][k] * d[i] * t * t * r;
+                out.push({ x: at('x'), y: at('y') });
+            }
+        return [...out, Q[n - 1]];
+    }
+    // оба хода: ширина — тропы, рука пера — как у дорог; у троп концы ходов стоят в концах хода самих троп (рука пера у тропы запада
+    // отведена в другую сторону: она идёт навстречу — без этого стык шагал бы на полторы единицы). Начало у двери — под ступенью:
+    // круглый торец прячется под ней на NS_UNDER ед. Ось — без точек у самого конца тропы запада (ближе ширины улицы): стёжка входит
+    // в ось полого, а не углом. Улица короче подхода к дому — стёжке негде лечь
     function nightStreetTrod(main, west, east, step) {
         const M = main.pts, kw = nsEnd(west, M[0]), ke = nsEnd(east, M[M.length - 1]), a = west.pts[kw], b = east.pts[ke], hw = a.hw || 2.5, far = 2 * (M[0].hw || 5);
-        const pt = p => ({ x: p.x, y: p.y, st: 'trail', hw });
-        const line = { kind: 'road', id: NS_TROD_ID, town: true, pts: [pt(a), ...M.filter(p => Math.hypot(p.x - a.x, p.y - a.y) > far && Math.hypot(p.x - b.x, p.y - b.y) > far).map(pt), pt(b)] };
-        const base = nightRoadRun(line), run = { hw: Float64Array.from(base.hw), x: Float64Array.from(base.x), y: Float64Array.from(base.y) }, n = line.pts.length;
-        for (const [i, t, k] of [[0, nightRoadRun(west), kw], [n - 1, nightRoadRun(east), ke]]) {
-            run.x[i] = t.x[k];
-            run.y[i] = t.y[k];
-        }
-        return { line, run: nightStreetDoor(run, step) };
+        const at = ([x, y]) => ({ x: (step[0] + step[2]) / 2 + x, y: step[3] + y }), I = NS_IN.map(at), O = NS_OUT.map(at), door = at([0, hw - NS_UNDER]);
+        const axis = [a, ...M.filter(p => Math.hypot(p.x - a.x, p.y - a.y) > far && p.x < I[0].x)], k = axis.length - 1;
+        if (k < 2)
+            return [];
+        const out = nsCurve([door, ...O, b], nsDir(door, O[0]), nsDir(b, east.pts[ke ? ke - 1 : 1]));
+        const way = [...axis.slice(0, k), ...nsCurve([axis[k], ...I, O[NS_JOIN]], nsDir(axis[k - 1], axis[k]), nsDir(O[NS_JOIN - 1], O[NS_JOIN + 1]))];
+        return [[NS_TROD_ID, way, 0, west, kw], [NS_TROD_ID + '-door', out, out.length - 1, east, ke]].map(([id, pts, i, trail, j]) => {
+            const line = { kind: 'road', id, town: true, pts: pts.map(p => ({ x: p.x, y: p.y, st: 'trail', hw })) }, base = nightRoadRun(line), t = nightRoadRun(trail);
+            const run = { hw: base.hw, x: Float64Array.from(base.x), y: Float64Array.from(base.y) };
+            run.x[i] = t.x[j];
+            run.y[i] = t.y[j];
+            return { line, run };
+        });
     }
     // у порога полотно подходит к ступени: край хода со стороны дома уходит под неё на NS_UNDER ед. — ступень его закрывает
-    // (вдоль её переднего края кромка шла второй линией, а отдельный отвод стёжки печатался выступом); по сторонам ступени подход
+    // (вдоль её переднего края кромка шла второй линией, а отдельный отвод печатался выступом); по сторонам ступени подход
     // сходит на нет за NS_DOOR ед. Ход у порога шире — в сторону дома, дальний его край на месте: у порога утоптано шире.
     // Подходит только ход, что идёт у самой ступени (край не дальше NS_REACH ед. от её переднего края)
     function nightStreetDoor(run, step) {
@@ -60294,33 +60400,6 @@ System.register("proto3d/terrain", [], function (exports_148, context_148) {
             run.y[i] -= d / 2;
         }
         return run;
-    }
-    // полотно своего хода (точки i0…i1): лентой — ширина меняется от точки к точке ровно, без ступенек (у дорог переход ширины —
-    // десятые доли единицы на шаг, там хватает мазка на шаг; здесь — до единицы с лишним). Звено — четырёхугольник между точками,
-    // в каждой точке — круг её ширины: стык звеньев без шва, концы круглые, как у мазков дорог. Одна точка — полотна нет, как в тоне
-    function nightStreetStroke(rc, run, i0, i1, L, kx, ky) {
-        if (i1 <= i0)
-            return;
-        const X = i => (run.x[i] - L.x0) * kx, Y = i => (run.y[i] - L.y0) * ky, R = i => Math.max(0.5, run.hw[i] * kx);
-        rc.fillStyle = 'rgb(255,255,255)';
-        for (let i = i0; i <= i1; i++) {
-            rc.beginPath();
-            rc.arc(X(i), Y(i), R(i), 0, 2 * Math.PI);
-            rc.fill();
-            if (i === i1)
-                break;
-            const dx = X(i + 1) - X(i), dy = Y(i + 1) - Y(i), l = Math.hypot(dx, dy);
-            if (l < 1e-9)
-                continue;
-            const nx = -dy / l, ny = dx / l, a = R(i), b = R(i + 1);
-            rc.beginPath();
-            rc.moveTo(X(i) + nx * a, Y(i) + ny * a);
-            rc.lineTo(X(i + 1) + nx * b, Y(i + 1) + ny * b);
-            rc.lineTo(X(i + 1) - nx * b, Y(i + 1) - ny * b);
-            rc.lineTo(X(i) - nx * a, Y(i) - ny * a);
-            rc.closePath();
-            rc.fill();
-        }
     }
     // куски линии внутри яруса (то же окно, что у мазков тона: ±40 ед.): fn(i0, i1) на каждый
     function nightStreetRuns(line, L, fn) {
@@ -60338,10 +60417,6 @@ System.register("proto3d/terrain", [], function (exports_148, context_148) {
             }
         }
     }
-    // холст тона яруса: узлы → картинка, поверх — дороги и вода (артерии игры). road — полотно дорог (ночная дорога): пустой
-    // объект, в него кладутся r — холст полотна от мира (вода режет его там же, где легла в тон), g — холст дневной полосы, как
-    // в тоне, land — картинка узлов (земля без дорог); без него (?nightroad=0) полотна нет. Тон с ним и без него — тот же до точки.
-    // street — улица дома ночью (проба ?nightstreet=, nightStreet выше): что ложится в полотно сверх дорог
     function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null, street = null) {
         const W1 = L.nx + 1, H1 = L.ny + 1;
         const small = document.createElement('canvas');
@@ -60366,22 +60441,24 @@ System.register("proto3d/terrain", [], function (exports_148, context_148) {
         const kx = w / (L.x1 - L.x0), ky = h / (L.y1 - L.y0);
         c.lineCap = 'round';
         c.lineJoin = 'round';
-        // полотно (ночная дорога): r — холст полотна, g — холст дневной полосы (оба в меру тона), land — картинка узлов: земля без дорог,
-        // та же, что легла под тон. Слои — отдельными холстами, без чтения картинок назад: сборка места дорожает мало
+        // полотно (ночная дорога): r — холст полотна (в road.fine раз мельче тона, но не больше 4096 точек по стороне), g — холст дневной
+        // полосы (в меру тона), land — картинка узлов: земля без дорог, та же, что легла под тон. Слои — отдельными холстами, без чтения картинок назад: сборка места дорожает мало
         let rc = null, gc = null;
+        const f = Math.min(road && road.fine || 1, Math.floor(4096 / Math.max(w, h))), rx = kx * f, ry = ky * f;
         if (road) {
-            const layer = () => { const x = document.createElement('canvas'); x.width = w; x.height = h; const k = x.getContext('2d'); k.fillStyle = 'rgb(0,0,0)'; k.fillRect(0, 0, w, h); k.lineCap = 'round'; k.lineJoin = 'round'; return [x, k]; };
-            [road.r, rc] = layer();
-            [road.g, gc] = layer();
+            const layer = m => { const x = document.createElement('canvas'); x.width = w * m; x.height = h * m; const k = x.getContext('2d'); k.fillStyle = 'rgb(0,0,0)'; k.fillRect(0, 0, w * m, h * m); k.lineCap = 'round'; k.lineJoin = 'round'; return [x, k]; };
+            [road.r, rc] = layer(f);
+            [road.g, gc] = layer(1);
             road.land = small;
         }
+        const tips = rc ? nightRoadTips(lines, street) : null; // торцы, что сходят на нет у непечатаемых улиц
         for (const line of lines) {
             if (line.kind === 'sky')
                 continue;
             let open = false, hw = 3, water = false, i0 = 0;
             // улица дома под флагом (both) — дорога, как все, но своим ходом: со сходом к тропам и подходом к порогу (nightStreet)
             const pave = rc && street ? street.paved.get(line) : null;
-            const isRoad = rc && (nightRoadLine(line) || !!pave), run = pave || (isRoad ? nightRoadRun(line) : null);
+            const isRoad = rc && (nightRoadLine(line) || !!pave), run = pave || (isRoad ? tips.get(line) || nightRoadRun(line) : null);
             const flush = i1 => {
                 if (!open)
                     return;
@@ -60398,11 +60475,11 @@ System.register("proto3d/terrain", [], function (exports_148, context_148) {
                 // полотно: дорога — по своему ходу (ширина и рука — от мира), вода режет его тем же мазком, что легла в тон
                 if (water) {
                     rc.strokeStyle = 'rgb(0,0,0)';
-                    rc.lineWidth = c.lineWidth;
+                    rc.lineWidth = c.lineWidth * f;
                     rc.stroke();
                 }
                 else if (isRoad)
-                    (pave ? nightStreetStroke : nightRoadStroke)(rc, run, i0, i1, L, kx, ky);
+                    (pave ? nightRoadRibbon : nightRoadLay)(rc, run, i0, i1, L, rx, ry);
             };
             for (let i = 0; i < line.pts.length; i++) {
                 const p = line.pts[i];
@@ -60424,7 +60501,7 @@ System.register("proto3d/terrain", [], function (exports_148, context_148) {
                         gc.moveTo(X, Y);
                         if (water) {
                             rc.beginPath();
-                            rc.moveTo(X, Y);
+                            rc.moveTo(X * f, Y * f);
                         }
                     }
                 }
@@ -60433,7 +60510,7 @@ System.register("proto3d/terrain", [], function (exports_148, context_148) {
                     if (rc) {
                         gc.lineTo(X, Y);
                         if (water)
-                            rc.lineTo(X, Y);
+                            rc.lineTo(X * f, Y * f);
                     }
                 }
             }
@@ -60442,7 +60519,7 @@ System.register("proto3d/terrain", [], function (exports_148, context_148) {
         // стёжка (trod) — в то же полотно, своим ходом: в линиях мира её нет
         if (rc && street)
             for (const { line, run } of street.trod)
-                nightStreetRuns(line, L, (i0, i1) => nightStreetStroke(rc, run, i0, i1, L, kx, ky));
+                nightStreetRuns(line, L, (i0, i1) => nightRoadRibbon(rc, run, i0, i1, L, rx, ry));
         return cv;
     }
     exports_148("toneCanvas", toneCanvas);
@@ -60494,22 +60571,44 @@ System.register("proto3d/terrain", [], function (exports_148, context_148) {
             nrCell = (i, j) => { let h = Math.imul(i, 0x27d4eb2d) ^ Math.imul(j, 0x165667b1); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
             // ход полотна по линии: полуширина hw и середина (x, y) в каждой точке. Считается раз на линию — ярусы берут одно и то же
             NR_RUN = new WeakMap();
+            // полотно лентой (точки i0…i1): ширина меняется от точки к точке ровно, без ступенек (у дорог переход ширины — десятые доли единицы
+            // на шаг, там хватает мазка на шаг; здесь — до единицы с лишним). Звено — четырёхугольник между точками, в каждой точке — круг её
+            // ширины: стык звеньев без шва, концы круглые, как у мазков дорог. Так ложатся сходящие торцы дорог, улица дома и стёжка пробы.
+            // Перо не тоньше точки холста, с запасом (NR_NIB — его полуширина): тонкий хвост торца попадал то в одну точку, то в две пополам,
+            // и полотно рвалось на отдельные кольца кромки. Заметнее всего это во втором ярусе, где точка полотна — 2 ед. (NR_FINE ниже): он
+            // бывает и под ногами. Поднимается перо (run.pen) там, где мазок сузился до половины его ширины. Одна точка — полотна нет,
+            // как в тоне
+            exports_148("NR_NIB", NR_NIB = 0.6);
+            // торцы (круг правок 23.12 по проверке): тропа, что выходит на улицу, переулок или трассу, кончалась обрубком — улиц ночная дорога
+            // не печатает, и полотно обрывалось круглым торцом посреди поля (у начала тропы к костру, у троп к трассе; видно без флагов).
+            // Теперь оно сходит на нет, как мазок, когда поднимают перо: за NR_END точек (24 ед.) ширина сужается до острия — сперва полого,
+            // к концу круче; остриё — в ширину пера ленты. Вдвое длиннее (48 ед.) сход съедал само начало тропы: от двери дома входа на неё
+            // было не видно, а тропа к фонтану вся уходила в сужение (проверка 23.12). Сходят только тропы городка. Дороги сторон начинаются
+            // у ворот на подъёме: полная ширина там читается издали как вход в кольцо, а сход и вдвое короче его прятал. Сужается форма, а не
+            // светлота: кромка печатается там, где доля полотна — половина, и по полутону она легла бы поперёк дороги лишней линией. Где торец
+            // сходит, решает место, а не список: он стоит у полосы непечатаемой дороги (ближе суммы полуширин и NR_TOUCH ед. — тропы подходят к
+            // улице, а не заходят на неё), и никакая печатаемая его так же близко не подхватывает. Под флагом ?nightstreet= подхватывают улица
+            // дома (both) и стёжка (trod) — там торец полной ширины: стык без шва. Торец у вещи, у другой тропы и у огня на краю диска прежний;
+            // рельсы — не дорога: тропа к поезду кончается у поезда
+            exports_148("NR_END", NR_END = NR_TAPER), exports_148("NR_TOUCH", NR_TOUCH = 4);
+            NR_TIPS = new WeakMap();
             // ── улица дома ночью (проба к открытому вопросу (2) пункта Г7, ?nightstreet=): первый поход всегда начинается ночью у двери
             // дома пробуждения, а дом стоит на главной улице квартала (world/town.js STREETS: street — главные, lane — переулки;
             // world/house.js) — улиц ночная дорога не печатает, и от двери не видно ни одной дороги. Две пробы — два ответа из вопроса автора:
             // «печатать улицу дома» и «провести тропу от двери до ближней тропы». Обе живут внутри полотна ночной дороги: с ?nightroad=0
             // их нет, без флага полотно то же до точки, днём кадр тот же.
             //   both — улица дома печатается как дорога: полотно и кромки — как выбрала ночная дорога (при ?nightroad=edges — одни кромки);
-            //   trod — улица не печатается; по ней идёт утоптанная стёжка шириной с тропу («где мостовую разобрали — утоптано»,
-            //          render/etchPaths.js): от конца тропы запада у ворот — по оси улицы — до начала тропы к костру. Главная по канону
-            //          и есть сквозной ход — «от западных ворот, где кончается тропа запада, мимо крипты — к посёлку».
+            //   trod — улица не печатается; по земле идёт утоптанная стёжка шириной с тропу («где мостовую разобрали — утоптано»,
+            //          render/etchPaths.js): из двери — вперёд и дугой влево, к началу тропы к костру, и с запада — от конца тропы у ворот
+            //          по оси улицы к той же двери (nightStreetTrod). Главная по канону и есть сквозной ход — «от западных ворот, где
+            //          кончается тропа запада, мимо крипты — к посёлку».
             // Улица дома — главная улица квартала: на неё выходит дверь. Улица у церкви не печатается ни в одной пробе: дом в объёме вдвое
             // крупнее рисунка и стоит на ней западной стеной — её полотно ушло бы под стену и упёрлось в северную (вопрос мира — на слово
             // автора). Переулки, трасса, рельсы, эстакада и русло не печатаются тоже. Улица и дороги — одно полотно: кромка идёт по их
             // общему краю. Ход улицы и стёжки — свой (в линиях мира его нет: проба живёт здесь), считается раз:
             //   у концов улица сходит к тропе, что её продолжает: за NS_TAPER точек её середина приходит в конец тропы, а ширина — к ширине
             //   тропы (без схода широкая улица кончалась круглым торцом сбоку от тропы — «бутылка» с ухом);
-            //   у порога полотно подходит к ступени: край со стороны дома уходит под неё (nightStreetDoor)
+            //   у порога полотно подходит к ступени: край улицы со стороны дома уходит под неё (nightStreetDoor), стёжка из-под неё выходит
             exports_148("NIGHT_STREETS", NIGHT_STREETS = ['both', 'trod']);
             exports_148("nightStreetOf", nightStreetOf = q => (NIGHT_STREETS.includes(q) ? q : null));
             // улица дома и тропы, что её продолжают, — по именам мира (world/town.js, world/arteries.js)
@@ -60517,6 +60616,28 @@ System.register("proto3d/terrain", [], function (exports_148, context_148) {
             exports_148("NS_TAPER", NS_TAPER = 2 * NR_TAPER), exports_148("NS_UNDER", NS_UNDER = 2), exports_148("NS_DOOR", NS_DOOR = 24), exports_148("NS_REACH", NS_REACH = 8);
             // конец линии, ближний к точке to: номер её точки
             nsEnd = (L, to) => { const a = L.pts[0], b = L.pts[L.pts.length - 1]; return Math.hypot(a.x - to.x, a.y - to.y) <= Math.hypot(b.x - to.x, b.y - to.y) ? 0 : L.pts.length - 1; };
+            // стёжка: ею ходят люди, и ходят они к двери и от двери. Кто выходит, смотрит прямо на юг, и землю первый кадр видит с тридцати
+            // с лишним единиц (глаз — 21 ед., вниз от взгляда — 29°), а на телефоне стоя — ещё и по 14° в стороны: стёжка вдоль улицы лежала
+            // у самой ступени, под кадром, и куда идти, было не видно (проверка 23.12: первый кадр со стёжкой и без неё совпадал до точки).
+            // Ходов два, и сходятся они у дома:
+            //   из двери — шагнули вперёд, обогнули стороной угол дома с почтовым ящиком и пошли к огню: от ступени на юг и дугой влево,
+            //     в начало тропы к костру. Прямой участок длиннее, чем просит ящик: свернуть ближе — стёжка ушла бы под кадр телефона;
+            //   с запада — от конца тропы запада по оси улицы, а у дома полого к югу, в тот же выход из двери: дальше к костру идут одной
+            //     стёжкой. Напрямик вдоль дома, по оси до самой тропы, она легла бы второй рядом с первой; в обход двора, в вершину дуги, —
+            //     развилкой поперёк первого кадра, и «налево» пропадало (пробы 23.12, глазами).
+            // Опорные точки хода — в ед. мира от середины переднего края ступени: [к востоку, к югу]; сняты с руки и нарочно неровны. NS_JOIN —
+            // номер точки NS_OUT, в которую приходит путь с запада: ближе нижнего края первого кадра, в кадре стёжка одна
+            exports_148("NS_OUT", NS_OUT = [[-1, 16], [-3, 34], [-2, 52], [1, 68], [11, 83], [31, 88], [57, 73], [90, 38]]);
+            exports_148("NS_IN", NS_IN = [[-84, 8], [-56, 12], [-31, 23], [-13, 37]]), exports_148("NS_JOIN", NS_JOIN = 2);
+            nsDir = (a, b) => { const l = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: (b.x - a.x) / l, y: (b.y - a.y) / l }; };
+            // холст тона яруса: узлы → картинка, поверх — дороги и вода (артерии игры). road — полотно дорог (ночная дорога): пустой
+            // объект, в него кладутся r — холст полотна от мира (вода режет его там же, где легла в тон), g — холст дневной полосы, как
+            // в тоне, land — картинка узлов (земля без дорог); без него (?nightroad=0) полотна нет. Тон с ним и без него — тот же до точки.
+            // road.fine — во сколько раз холст полотна (только r) мельче холста тона (NR_FINE — по ярусам: ближний к дому, второй, весь мир,
+            // двор). Во втором ярусе точка тона — 4 ед., сами тропы — 4–5, а ярус этот бывает и под ногами: от дома до трассы мир не
+            // дособирается. В его меру торцы кончались обрубком, а узкие тропы рвались на кольца кромки (проверка 23.12)
+            // street — улица дома ночью (проба ?nightstreet=, nightStreet выше): что ложится в полотно сверх дорог
+            exports_148("NR_FINE", NR_FINE = [1, 2, 1, 1]);
         }
     };
 });
@@ -60761,8 +60882,14 @@ System.register("proto3d/render", ["proto3d/moon"], function (exports_150, conte
             return t;
         };
         // ── буферы ──
-        const vao = () => { const v = gl.createVertexArray(); gl.bindVertexArray(v); return v; };
-        const buf = (data, target = gl.ARRAY_BUFFER, usage = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, usage); return b; };
+        // made — буферы вещи, которую сейчас собирают (счёт — с её vao): запись вещи берёт их себе (bufs), и вместе с ней их отдаёт drop.
+        // Без этого после каждой пересборки места 14–16 МБ прежних буферов ждали сборщика мусора (проверка 23.12)
+        let made = [];
+        const vao = () => { const v = gl.createVertexArray(); gl.bindVertexArray(v); made = []; return v; };
+        const buf = (data, target = gl.ARRAY_BUFFER, usage = gl.STATIC_DRAW) => { const b = gl.createBuffer(); made.push(b); gl.bindBuffer(target, b); gl.bufferData(target, data, usage); return b; };
+        const drop = o => { if (!o)
+            return; gl.deleteVertexArray(o.vao); for (const b of o.bufs)
+            gl.deleteBuffer(b); };
         R.heightTexture = (H, w, h) => {
             const t = tex(7);
             gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -60793,7 +60920,7 @@ System.register("proto3d/render", ["proto3d/moon"], function (exports_150, conte
             gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
             buf(L.idx, gl.ELEMENT_ARRAY_BUFFER);
             gl.bindVertexArray(null);
-            R.levels.push({ vao: v, n: L.idx.length, toneTex, decalTex, heightTex, roadTex, hn: [L.nx, L.ny], rect: L.rect, shadow: L.shadow !== false });
+            R.levels.push({ vao: v, bufs: made, n: L.idx.length, toneTex, decalTex, heightTex, roadTex, hn: [L.nx, L.ny], rect: L.rect, shadow: L.shadow !== false });
         };
         const quad = new Float32Array([-0.5, 0, 0.5, 0, -0.5, 1, 0.5, 1]);
         R.setCards = (data, count, atlasTex) => {
@@ -60808,7 +60935,7 @@ System.register("proto3d/render", ["proto3d/moon"], function (exports_150, conte
                 gl.vertexAttribDivisor(1 + i, 1);
             }
             gl.bindVertexArray(null);
-            R.cards = { vao: v, count, atlasTex, buf: cb };
+            R.cards = { vao: v, bufs: made, count, atlasTex, buf: cb };
         };
         R.addSolid = (mesh, atlasTex) => {
             const v = vao();
@@ -60828,7 +60955,7 @@ System.register("proto3d/render", ["proto3d/moon"], function (exports_150, conte
             } // объём из плана: как лежит штрих
             buf(mesh.idx, gl.ELEMENT_ARRAY_BUFFER);
             gl.bindVertexArray(null);
-            R.solids.push({ vao: v, n: mesh.idx.length, atlasTex, on: true });
+            R.solids.push({ vao: v, bufs: made, n: mesh.idx.length, atlasTex, on: true });
             return R.solids[R.solids.length - 1];
         };
         // формы: key — имя (по нему включают и обновляют); dynamic — пересобирается каждый кадр (огонь, фигура);
@@ -60852,6 +60979,7 @@ System.register("proto3d/render", ["proto3d/moon"], function (exports_150, conte
                 gl.enableVertexAttribArray(3);
                 gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
                 m.bi = buf(mesh.idx, gl.ELEMENT_ARRAY_BUFFER, usage);
+                m.bufs = made;
                 gl.bindVertexArray(null);
                 R.models.set(key, m);
             }
@@ -60883,7 +61011,7 @@ System.register("proto3d/render", ["proto3d/moon"], function (exports_150, conte
                 gl.enableVertexAttribArray(0);
                 gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
                 gl.bindVertexArray(null);
-                R.sparks = { vao: v, buf: b, n: 0 };
+                R.sparks = { vao: v, bufs: made, buf: b, n: 0 };
             }
             else {
                 gl.bindBuffer(gl.ARRAY_BUFFER, R.sparks.buf);
@@ -60898,7 +61026,7 @@ System.register("proto3d/render", ["proto3d/moon"], function (exports_150, conte
                 gl.enableVertexAttribArray(0);
                 gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
                 gl.bindVertexArray(null);
-                R.dustPts = { vao: v, buf: b, n: 0 };
+                R.dustPts = { vao: v, bufs: made, buf: b, n: 0 };
             }
             else {
                 gl.bindBuffer(gl.ARRAY_BUFFER, R.dustPts.buf);
@@ -60908,25 +61036,14 @@ System.register("proto3d/render", ["proto3d/moon"], function (exports_150, conte
         };
         // сцену — долой (перед сборкой другого места): буферы и картинки прежней освобождаются
         R.reset = () => {
-            const delVao = o => { if (o && o.vao)
-                gl.deleteVertexArray(o.vao); };
             for (const L of R.levels) {
-                delVao(L);
+                drop(L);
                 for (const t of [L.toneTex, L.decalTex, L.heightTex, ...(L.roadTex ? [L.roadTex.r, L.roadTex.g, L.roadTex.land] : [])])
                     if (t)
                         gl.deleteTexture(t);
             }
-            for (const S of R.solids)
-                delVao(S);
-            for (const m of R.models.values()) {
-                delVao(m);
-                for (const b of [m.bp, m.bn, m.ba, m.bq, m.bi])
-                    gl.deleteBuffer(b);
-            }
-            delVao(R.cards);
-            delVao(R.points);
-            delVao(R.sparks);
-            delVao(R.dustPts);
+            for (const o of [...R.solids, ...R.models.values(), R.cards, R.points, R.sparks, R.dustPts])
+                drop(o);
             if (R.cards && R.cards.atlasTex)
                 gl.deleteTexture(R.cards.atlasTex);
             R.levels = [];
@@ -60939,17 +61056,13 @@ System.register("proto3d/render", ["proto3d/moon"], function (exports_150, conte
             R.holes = packHoles();
         };
         R.setPoints = data => {
-            if (R.points) {
-                gl.deleteVertexArray(R.points.vao);
-                if (R.points.b)
-                    gl.deleteBuffer(R.points.b);
-            } // лист по часу меняет точки на ходу: прежние — прочь
+            drop(R.points); // лист по часу меняет точки на ходу: прежние — прочь
             const v = vao();
-            const b = buf(data);
+            buf(data);
             gl.enableVertexAttribArray(0);
             gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
             gl.bindVertexArray(null);
-            R.points = { vao: v, n: data.length / 4, b };
+            R.points = { vao: v, bufs: made, n: data.length / 4 };
         };
         // ── кадры ──
         const shadowTex = tex(2);
@@ -61538,9 +61651,16 @@ void main() {
     }
   }
 #ifdef NIGHT_ROAD
-  // кромки — той же линией, что горизонтали: костью по тёмному, в точку шириной; перо сухое — линия рвётся штрихами
-  // (клетки мира по пять точек), к ночи штрихов больше; днём кромок нет
-  if (uNR.x > 0.5 && code < 0.1 && lum < 0.42 && roadW > 1e-4 && abs(road - 0.5) < 0.5 * roadW && nrHash(floor(wp / 5.0) + 11.0) < 0.88 * nk) code = 0.4;
+  // кромки — той же линией, что горизонтали: в точку шириной, костью по тёмному, НОЧЬЮ по светлому; перо сухое — линия рвётся
+  // штрихами (клетки мира по пять точек). Жребий пера один, и нажим полный уже с шестой доли ночи дороги: на закате и восходе
+  // светлеющее полотно на несколько секунд равно земле по светлоте (nk 0,15–0,4: песок юга, позже всех — снег), и дорогу держит
+  // контур. Днём (nk 0) кромок нет. По светлой земле — только в смену света: к ночи НОЧЬ сходит (nk 0,7–0,9), и у костра и ламп
+  // кадр ночи прежний
+  if (uNR.x > 0.5 && code < 0.1 && roadW > 1e-4 && abs(road - 0.5) < 0.5 * roadW) {
+    float pen = 0.88 * min(1.0, nk * 6.0);
+    if (lum >= 0.42) pen *= clamp((0.9 - nk) * 5.0, 0.0, 1.0);
+    if (nrHash(floor(wp / 5.0) + 11.0) < pen) code = lum < 0.42 ? 0.4 : 0.2;
+  }
 #endif
   o = vec4(lum, code, 0.0, code > 0.5 ? 0.0 : 1.0);
 }`;
@@ -67355,9 +67475,9 @@ System.register("proto3d/wakehouse", ["proto3d/mesh", "proto3d/models"], functio
     }
     exports_161("houseFloor", houseFloor);
     function doorFree(x, y, door, fire) {
-        const ux = fire[0] - door[0], uy = fire[1] - door[1], L = Math.hypot(ux, uy) || 1;
-        const t = Math.max(0, Math.min(DOOR_FREE.PATH, ((x - door[0]) * ux + (y - door[1]) * uy) / L)); // ближайшая точка первых шагов пути
-        return Math.hypot(x - door[0] - ux / L * t, y - door[1] - uy / L * t) < DOOR_FREE.R;
+        const dx = x - door[0], dy = y - door[1], ux = fire[0] - door[0], uy = fire[1] - door[1], L = Math.hypot(ux, uy) || 1;
+        const t = Math.max(0, Math.min(DOOR_FREE.PATH, (dx * ux + dy * uy) / L)); // ближайшая точка первых шагов пути
+        return Math.hypot(dx - ux / L * t, dy - uy / L * t) < DOOR_FREE.R || Math.hypot(dx, dy - Math.max(0, Math.min(DOOR_FREE.AXIS, dy))) < DOOR_FREE.SIDE;
     }
     exports_161("doorFree", doorFree);
     // ── стена с проёмами: ряд клеток между границами проёмов; наружная половина — камень, внутренняя — обои ──
@@ -67997,12 +68117,14 @@ System.register("proto3d/wakehouse", ["proto3d/mesh", "proto3d/models"], functio
             // Вещи квартала вокруг дома (огрызок стены, печная труба, мёртвый фонарь, дверная арка) стоят плоскими рисунками: в 25 ед. от двери
             // одна точка такого рисунка — 20–30 точек кадра, с ребра он сходит в линию; и это первая вещь в первом кадре под открытым небом.
             // Пока они не собраны формами, там, где к ним подходят вплотную в первую минуту, их нет: ближе R ед. к двери и к первым PATH ед.
-            // прямой от двери к костру. Зона отдельная — поляну дома (HOUSE_CLEAR) не растягиваем: по ней стирается нарисованный двор
+            // прямой от двери к костру. И там, куда из двери смотрят: дверь выходит на юг, а не к костру, — ближе SIDE ед. к первым AXIS ед.
+            // её оси (проверка сведённого 23.12: посреди первого кадра снаружи стояли фонарь в 133 ед. и огрызок стены в 198). Дальше карточка
+            // — не выше шестой доли кадра. Зона отдельная — поляну дома (HOUSE_CLEAR) не растягиваем: по ней стирается нарисованный двор
             // и прячутся деревья. Слов осмотра и света у этих вещей нет — ничего не теряется. Точки — в мерах карты мира (x, y)
-            exports_161("DOOR_FREE", DOOR_FREE = { R: 110, PATH: 120 });
+            exports_161("DOOR_FREE", DOOR_FREE = { R: 110, PATH: 120, AXIS: 200, SIDE: 70 });
             // порог — ступень перед дверью (её брус в buildWakeHouse — те же числа), в мерах формы: [x0, x1, z0, z1]. Дом стоит у самого
             // края главной улицы: ночное полотно улицы подходит к ступени и краем уходит под неё (terrain.js nightStreetDoor, проба
-            // ?nightstreet=) — брус ступени стоит на земле и край закрывает
+            // ?nightstreet=both), а стёжка (trod) из-под неё выходит — брус ступени стоит на земле и край закрывает
             exports_161("HOUSE_STEP", HOUSE_STEP = [-6, 6, 0, 2]);
             exports_161("HOUSE_HOLE", HOUSE_HOLE = [[IN.x0 - 0.6, IN.z0 - 0.6], [IN.x1 + 0.6, IN.z0 - 0.6], [IN.x1 + 0.6, -0.4], [IN.x0 - 0.6, -0.4]]); // земля под домом вырезана: пол свой
             // груда одеяла на своей кровати: сетка N×M над простынёй, у ног; точка (i, j) — в осях формы
@@ -68946,7 +69068,9 @@ System.register("proto3d/town", ["proto3d/mesh", "proto3d/models", "proto3d/wake
                 ['cross', buildCross, 1.5, [0, 0], [[0, 0, 3.2], [12, 6.5, 3.2]], [-16, 16, -16, 16]],
                 // дом пробуждения: земля под ним вырезана — пол свой; упоры — стены с проёмами и мебель; дверь держит main.js, пока закрыта
                 ['wake_house', wakehouse_js_1.buildWakeHouse, 2, [0, 0], wakehouse_js_1.HOUSE_BLOCKERS, wakehouse_js_1.HOUSE_CLEAR, { holes: [['p', ...wakehouse_js_1.HOUSE_HOLE]], floor: wakehouse_js_1.houseFloor, floorBox: [-18.6, 18.6, -30.6, 2.2], live: wakehouse_js_1.liveWakeHouse, view: [112, 6] }],
-                ['house_mailbox', buildMailbox, 1, [0, 0], [[0, 0, 2.2]]],
+                // дом вдвое крупнее своего рисунка, а ящик стоял по рисунку — в его южной стене: шедший от двери к костру упирался в него
+                // (проверка сведённого 23.12). Сдвиг ставит его к углу дома так же, как на рисунке: 9 ед. от стены до столбика
+                ['house_mailbox', buildMailbox, 1, [17, 0], [[0, 0, 2.2]]],
                 ['church', buildChurch, 3, [0, 0], [[-30.5, -6, -3, 0], [6, 30.5, -3, 0], [-30.5, -27.5, -84, -3], [27.5, 30.5, -84, -3], [-30.5, 30.5, -84, -81], [-38.5, -30.5, -84, 0], [30.5, 38.5, -84, 0], [-51, -39, -8, 8], [39, 51, -8, 8], [-4.5, 4.5, -80, -75]], [-53, 53, -87, 10], { live: liveChurch }],
                 // театр и радио в рисунке — соседи; выросшие, они въехали бы друг в друга: театр сдвинут на двадцать восемь точек
                 // к востоку, мачта — на сорок пять к западу (п)
@@ -77040,9 +77164,18 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison", "proto3d/sea
             }
             catch (e) { /* захвата нет — щелчок по кадру */ }
         };
+        // мир не соберётся (main.js fail: нет WebGL2, сборка сорвалась): причина уже стоит под кнопкой — строку не трогаем, кнопку
+        // отпускаем, ни звука, ни полного экрана
+        const broken = () => !!(window.__p3 && window.__p3.error);
         // вход: жест разблокирует звук, заставка играет целиком, дальше эфир — трек кольца (как в игре: main.js startGame).
         // late — нажали раньше, чем встал бандл: жест взял встроенный скрипт страницы (build.js: звук, весь экран), вход — сейчас
         function go(late = false) {
+            if (broken()) {
+                const b = document.querySelector('#entry-btn');
+                if (b)
+                    b.classList.remove('on');
+                return;
+            }
             want = true;
             awake();
             const A = window.ArdetAudio;
@@ -77068,12 +77201,12 @@ System.register("proto3d/shell", ["src/ui/title", "src/ui/liaison", "proto3d/sea
                 lockMouse();
         }
         function tryEnter() {
-            if (!want || entered)
-                return;
+            if (!want || entered || broken())
+                return; // мир сорвался, а «подхват» листа (resume) пришёл позже: на причину строку ожидания не кладём
             if (!h.ready()) {
-                waitLine(!(window.__p3 && window.__p3.error));
+                waitLine(true);
                 return;
-            } // мир не соберётся — ждать нечего (main.js fail)
+            }
             entered = true;
             if (entry)
                 entry.style.display = 'none';
@@ -90078,7 +90211,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_202, conte
 });
 System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/ringthings", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "proto3d/inktone", "src/world/arteries", "src/world/disc", "src/sprites/locations/canon", "src/world/potemkin", "src/world/placeStamp", "src/render/breath", "proto3d/shell", "proto3d/seam", "proto3d/plate", "proto3d/sky", "proto3d/under", "proto3d/under7", "proto3d/under2", "proto3d/under4", "proto3d/under1", "proto3d/under6", "src/render/mindfx", "proto3d/undersound", "proto3d/cart", "proto3d/cartmap", "proto3d/carteggs", "proto3d/talk", "proto3d/deeds", "proto3d/ux", "src/ui/liaison", "proto3d/tulip", "proto3d/sheet", "src/world/folkResidents", "src/world/sky", "src/world/names", "src/ui/signature", "src/content/folk_residents", "src/world/useActions", "src/world/relook"], function (exports_203, context_203) {
     "use strict";
-    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_21, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_2, inktone_js_1, arteries_js_17, disc_js_50, canon_js_4, potemkin_js_4, placeStamp_js_2, breath_js_7, shell_js_1, seam_js_3, plate_js_1, sky_js_20, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, cart_js_3, cartmap_js_1, carteggs_js_2, TALK, DEEDS, ux_js_1, liaison_js_2, tulip_js_1, sheet_js_1, folkResidents_js_5, sky_js_21, names_js_6, signature_js_2, folk_residents_js_3, useActions_js_16, relook_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, curZone, seam, lastF, medBuf, MOON_INK, NIGHT_ROAD, CARRIERS, patBuf, PAT0, inkBuf, patOf, MED_Q, ringQ, SEAM_Q, UND, UNDER_Q, UNDER_FROM, CART_Q, SKY_PROBE, CART_STYLE, CART_STILL, CART_VIGN, CART_WALK, cart, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, downAt, RELOOK_KEY, saveRelook3, formBack, talkOf, SIT_REACH, DEED_REACH, deedT, DEED_Q, deedAge, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, BSTROKE, NIGHT_STREET, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, formKeyOf, SP, CF, WHL, HOUSE_K, STREET, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, sheet, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, POT_CONE, POT_TURN, POT_MEMORY, potT, potYaw, potPitch, potFakes, potReveal, potStill, headSway, headSwayT, swayNow, potSeen, revealBuf, figMesh, floors, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, KEYS, keysShown, HINT, cartSmall, CART_PREP_MS, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, keys, stick, lookTouch, lookPend, LOOK_TOUCH, plateK, useLab, lookAway, lookLines, lookLine, lookTalk, pageAt, shutAt, evAt, lookOwn, lookKept, lookShown, lookPlace, talk, refreshName, SKY_TAG3, DEED_SOUND, tulip, planeT, planeSt, TULIP_HOME, PLANE_Q, resLoc, nileTalk, papers, papersHeld, capTimer, ACT, lockOwn, escAt, mouseFine, radioOpen, lockSt, textPicked, lightBuf, lightBufS, lightK, EMPTY, dustBuf, dreamShown, HOOKS, dbgOn;
+    var W, terrain_js_2, atlas_js_1, solid_js_1, archvol_js_1, noise_js_1, mesh_js_21, models_js_11, figures_js_2, trees_js_1, town_js_9, townfar_js_3, wakehouse_js_2, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_2, inktone_js_1, arteries_js_17, disc_js_50, canon_js_4, potemkin_js_4, placeStamp_js_2, breath_js_7, shell_js_1, seam_js_3, plate_js_1, sky_js_20, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, cart_js_3, cartmap_js_1, carteggs_js_2, TALK, DEEDS, ux_js_1, liaison_js_2, tulip_js_1, sheet_js_1, folkResidents_js_5, sky_js_21, names_js_6, signature_js_2, folk_residents_js_3, useActions_js_16, relook_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, RECENTER_Y, farOff, curZone, seam, lastF, medBuf, MOON_INK, NIGHT_ROAD, CARRIERS, patBuf, PAT0, inkBuf, patOf, MED_Q, ringQ, SEAM_Q, UND, UNDER_Q, UNDER_FROM, CART_Q, SKY_PROBE, CART_STYLE, CART_STILL, CART_VIGN, CART_WALK, cart, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, downAt, RELOOK_KEY, saveRelook3, formBack, talkOf, SIT_REACH, DEED_REACH, deedT, DEED_Q, deedAge, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, BSTROKE, NIGHT_STREET, shell, worldUp, EYE, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, formKeyOf, SP, CF, WHL, HOUSE_K, STREET, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, sheet, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, POT_CONE, POT_TURN, POT_MEMORY, potT, potYaw, potPitch, potFakes, potReveal, potStill, headSway, headSwayT, swayNow, potSeen, revealBuf, figMesh, floors, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, KEYS, keysShown, HINT, cartSmall, CART_PREP_MS, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, keys, stick, lookTouch, lookPend, LOOK_TOUCH, plateK, useLab, lookAway, lookLines, lookLine, lookTalk, pageAt, shutAt, evAt, lookOwn, lookKept, lookShown, lookPlace, talk, refreshName, SKY_TAG3, DEED_SOUND, tulip, planeT, planeSt, TULIP_HOME, PLANE_Q, resLoc, nileTalk, papers, papersHeld, capTimer, ACT, lockOwn, escAt, mouseFine, radioOpen, lockSt, textPicked, lightBuf, lightBufS, lightK, EMPTY, dustBuf, dreamShown, HOOKS, dbgOn;
     var __moduleName = context_203 && context_203.id;
     // зона мира: кольцо (0 — городок, 1–9 — эпохи, 10+ — за огнём) и сторона (south, north, east, west, plain)
     function sideOf(x, y) {
@@ -90266,7 +90399,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         const LA = terrain_js_2.makeLevel(H, CX, CY, { x0: CX - 240, y0: CY - 120, nx: 160, ny: 160, sx: 3, sy: 1.5 });
         const L0 = terrain_js_2.makeLevel(H, CX, CY, { x0: CX - 960, y0: CY - 432, nx: 320, ny: 320, sx: 6, sy: 3, hole: LA });
         await nextFrame();
-        const L1 = terrain_js_2.makeLevel(H, CX, CY, { x0: CX - 3840, y0: CY - 1920, nx: 320, ny: 320, sx: 24, sy: 12, hole: L0 });
+        const L1 = terrain_js_2.makeLevel(H, CX, CY, { x0: CX - 3840, y0: CY - 2160, nx: 320, ny: 360, sx: 24, sy: 12, hole: L0 });
+        const FARBOX = { x0: L1.x0, y0: CY - 1920, x1: L1.x1, y1: CY + 1920 }; // вещи вдали (постройки, формы, деревья): земля второго яруса идёт дальше них
         await nextFrame();
         const i0 = Math.floor((-1500 - CX) / 160), i1 = Math.ceil((W.D.WORLD_W + 1500 - CX) / 160);
         const j0 = Math.floor((-1500 - CY) / 80), j1 = Math.ceil((W.D.WORLD_H + 1500 - CY) / 80);
@@ -90276,7 +90410,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         await nextFrame();
         const toneAt = terrain_js_2.makeToneAt(W.D, W.R);
         const rectOf = L => new Float32Array([L.x0 - CX, (L.y0 - CY) * terrain_js_2.ZS, 1 / (L.x1 - L.x0), 1 / ((L.y1 - L.y0) * terrain_js_2.ZS)]);
-        const roads = NIGHT_ROAD ? [0, 1, 2, 3].map(() => ({})) : []; // полотно дорог ярусов (три слоя: terrain.js toneCanvas); без ночной дороги (?nightroad=0) его нет
+        // полотно дорог ярусов (три слоя: terrain.js toneCanvas; мера — NR_FINE); без ночной дороги (?nightroad=0) его нет
+        const roads = NIGHT_ROAD ? terrain_js_2.NR_FINE.map(fine => ({ fine })) : [];
         const tones = [terrain_js_2.toneCanvas(L0, toneAt, W.arteryLines, arteries_js_17.RAISED, 1, roads[0], STREET), terrain_js_2.toneCanvas(L1, toneAt, W.arteryLines, arteries_js_17.RAISED, 0.25, roads[1], STREET), terrain_js_2.toneCanvas(L2, toneAt, W.arteryLines, arteries_js_17.RAISED, 1 / 16, roads[2], STREET), terrain_js_2.toneCanvas(LA, toneAt, W.arteryLines, arteries_js_17.RAISED, 2, roads[3], STREET)];
         const roadTex = i => (roads[i] ? R.roadTexture(roads[i]) : null);
         if (NIGHT_ROAD)
@@ -90289,7 +90424,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         // место, вставшее формой (таблицы BUILDS и TOWN_BUILDS), берётся всегда — и мелкое, и лежащее в земле: его рисунок
         // по земле не кладётся, землю под ним даёт форма
         const isForm = T => T.kind === 'место' && (FORM_IDS.has(T.id) || !!(T.loc && FORM_IDS.has(T.loc.streetKey)));
-        const mid = W.thingsIn(L1.x0, L1.y0, L1.x1, L1.y1).filter(T => !nearSet.has(T.kind + ':' + T.ax + ':' + T.gy) && (isForm(T) || (!T.flat && (T.kind === 'место' ? T.big >= 900 : T.big >= 1500))));
+        const mid = W.thingsIn(FARBOX.x0, FARBOX.y0, FARBOX.x1, FARBOX.y1).filter(T => !nearSet.has(T.kind + ':' + T.ax + ':' + T.gy) && (isForm(T) || (!T.flat && (T.kind === 'место' ? T.big >= 900 : T.big >= 1500))));
         const all = [...near, ...mid];
         const upright = all.filter(T => !T.flat || isForm(T)), flat = near.filter(T => T.flat && !isForm(T));
         // поляны форм: считаются здесь, до рисунка по земле, и тем же списком живёт отсев карточек ниже.
@@ -90306,7 +90441,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 if (!l || !Number.isFinite(l.x))
                     continue;
                 const gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy;
-                if (gx < L1.x0 || gx > L1.x1 || gy < L1.y0 || gy > L1.y1)
+                if (gx < FARBOX.x0 || gx > FARBOX.x1 || gy < FARBOX.y0 || gy > FARBOX.y1)
                     continue;
                 clears.push({ x0: gx + clear[0] * k, x1: gx + clear[1] * k, y0: gy + clear[2] * k / terrain_js_2.ZS, y1: gy + clear[3] * k / terrain_js_2.ZS });
             }
@@ -90479,8 +90614,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             if (!l || !Number.isFinite(l.x))
                 continue;
             const gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy;
-            if (gx < L1.x0 || gx > L1.x1 || gy < L1.y0 || gy > L1.y1)
-                continue; // за дальним ярусом земли место не собирается
+            if (gx < FARBOX.x0 || gx > FARBOX.x1 || gy < FARBOX.y0 || gy > FARBOX.y1)
+                continue; // за дальним краем вещей место не собирается
             // карточки у места может и не быть: у рисунка, который почти пуст (русло — одна лужа), лист её не держит
             const c = byId(id) || { thing: { flat: true }, w: l.w, h: l.h, bare: true }, p = at(gx, gy);
             const gm = (x, z) => (groundY(gx + x * k, gy + z * k / terrain_js_2.ZS) - p[1]) / k;
@@ -90700,7 +90835,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 if (r)
                     blockers.push({ x: tr.x, y: tr.gy, r, tree: true }); // ствол — упор
             }
-            for (const tr of W.treesIn(L1.x0, L1.y0, L1.x1, L1.y1)) {
+            for (const tr of W.treesIn(FARBOX.x0, FARBOX.y0, FARBOX.x1, FARBOX.y1)) {
                 if (trees_js_1.TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3]) || inClear(tr.x, tr.gy) || ((inTown(tr.x, tr.gy) || nearHouse(tr.x, tr.gy)) && TOWN_SP.has(tr.sp)))
                     continue;
                 const p = at(tr.x, tr.gy);
@@ -92718,7 +92853,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             const z = zoneOf(S.x, S.y);
             if (curZone.ring >= 0 && (z.ring !== curZone.ring || z.side !== curZone.side))
                 seamStart(seam_js_3.seamKind(curZone, z));
-            else if (Math.hypot(S.x - CX, S.y - CY) > RECENTER)
+            else if (farOff(S.x - CX, S.y - CY))
                 seamStart('recenter');
         }
         // разлив нилометра (канон nileLevel): секунды наверху, на юге колец эпох; внизу у шкалы — влажный след, выше девятой зарубки — ниша
@@ -93524,10 +93659,13 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 return;
             }
             mouseDown = true;
-            if (cart || talk)
-                return; // на карте мышь не нужна: курсор виден; в разговоре — кнопки протокола (У7)
+            if (cart || talk || liaison_js_2.isLiaisonOpen())
+                return; // на карте мышь не нужна: курсор виден; в разговоре — кнопки протокола (У7); открыта строка Ё — пишут, закроют — мышь возьмёт первый шаг (В1)
             askLock();
         });
+        // открыта строка Ё — щелчок по кадру ввода из неё не уносит: иначе буквы шли в мир, а Esc её уже не закрывал. Палец — как был
+        canvas.addEventListener('mousedown', e => { if (mouseDown && liaison_js_2.isLiaisonOpen())
+            e.preventDefault(); });
         canvas.addEventListener('contextmenu', e => e.preventDefault()); // меню браузера над кадром не нужно: правая кнопка — не дело (В3 д); над бумагой оно остаётся — текст копируют
         window.addEventListener('pointerup', e => {
             if (e.pointerId === tap.id) {
@@ -93944,7 +94082,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
             lights: lightBuf, lightsS: lightBufS, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
             haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, moonInk: sky.az === undefined ? MOON_INK : 0.4, moonCut: sky.az === undefined ? 1 : 0, fireZ: UND ? 1e9 : 7000, idZ: 900,
-            skyTone: sky.bone, // небо костью (?sky=bone; sky.js): тон у горизонта, к зениту, крутизна, вид солнца, доля виньетки; без флага — нет
+            skyTone: sky.bone, // небо костью (?sky=bone; sky.js skyProbe) — семь чисел: тон у горизонта, к зениту, крутизна, вид солнца, доля виньетки, контур против неба, доля строк развёртки; без флага — нет
             wake: wakeAll,
             plate: pl, mis: plate_js_1.misregAt(pl, tk), scr: CALM ? null : plate_js_1.scratchUniforms(pl, tk / 60, R.w, R.h, plateK()), dry: plate_js_1.penDry(S.phase), tick: tk, glitch: sw ? sw.glitch : 0, gclock: seam_js_3.glitchClock(tk, CALM), seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1, dark: darkF, frost: UND ? UND.frostScreen : 0,
             // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
@@ -94057,17 +94195,32 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
     }
     function fail(e) {
         console.error(e);
+        const why = 'проба не собралась: ' + (e && e.message || e);
         const el = $('p3load');
         if (el) {
             el.hidden = false;
-            el.textContent = 'проба не собралась: ' + (e && e.message || e);
+            el.textContent = why;
         }
         window.__p3 = { error: String(e && e.stack || e) };
-        // мир не соберётся (нет WebGL2, сборка сорвалась): строка под кнопкой обещала бы «несколько секунд» без срока (проверка быстрых
-        // правок 23.12). Нажали уже после — её не ставят ни ранний скрипт (build.js EARLY_GO), ни оболочка (shell.js tryEnter): оба видят error
-        const w = document.querySelector('#entry-wait');
-        if (w)
-            w.hidden = true;
+        // мир не соберётся (нет WebGL2, сборка сорвалась). Строка сборки лежит под заглавной — её не видно: на странице стояла одна
+        // нажатая кнопка на чёрном (проверка сведённого 23.12). Та же причина — первой строкой, без журнала шейдера — встаёт под кнопкой
+        // на место «несколько секунд», кнопка отпущена: входить некуда. Нажмут после — строку никто не снимет и кнопка не залипнет:
+        // ранний скрипт (build.js EARLY_GO) и оболочка (shell.js go) видят error
+        const art = document.querySelector('#entry-art'), btn = document.querySelector('#entry-btn');
+        if (art) {
+            let w = document.querySelector('#entry-wait');
+            if (!w) {
+                w = document.createElement('div');
+                w.id = 'entry-wait';
+                w.setAttribute('role', 'status');
+                art.append(w);
+            }
+            w.className = 'why';
+            w.textContent = why.split('\n')[0];
+            w.hidden = false;
+        }
+        if (btn)
+            btn.classList.remove('on');
     }
     return {
         setters: [
@@ -94269,6 +94422,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
             GAME = shell_js_1.gameOn(); // лист игры (build.js --ardet3d): мир ждёт за заглавной, кнопки пробы убраны
             RECENTER = 2400; // запас: мир дособирается при смене зоны (кольцо или сторона), это — подстраховка
+            // и к северу, и к югу — раньше: второй ярус земли (loadScene) кончается в 2160 ед., дальше третий, с клеткой 160 × 80 ед. и точкой
+            // полотна в 16: земля под ногами расходилась с рельефом, а ночью дорога пропадала. Городок от южных ворот до северных — 2050 ед.:
+            // черта за ним, и по пути через городок мир не дособирается
+            RECENTER_Y = 2060, farOff = (dx, dy) => Math.hypot(dx, dy) > RECENTER || Math.abs(dy) > RECENTER_Y;
             curZone = { ring: -1, side: '' };
             // шов (seam.js): кадр распускается → изнанка, пока мир собирается → сборка; lastF — последний кадр, по нему печатается изнанка
             seam = null, lastF = null;
@@ -94416,9 +94573,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             BSTROKE = qn('bstroke', 1) > 0;
             // улица дома ночью — проба к открытому вопросу (2) пункта Г7 (weave/UX_GAMEDEV_2026-12-21.md): первый поход начинается ночью
             // у двери дома, а дом стоит на главной улице квартала, которой ночная дорога не печатает. ?nightstreet=both — улица дома как
-            // дорога (полотно и кромки), trod — утоптанная стёжка по ней, от тропы запада до тропы к костру; у порога полотно подходит
-            // к ступени. Живёт внутри ночной дороги: без неё (?nightroad=0) флаг ничего не делает; без флага и с любым другим словом
-            // полотно прежнее, днём кадр тот же (terrain.js nightStreet, toneCanvas); рисовальщик пробы не знает
+            // дорога (полотно и кромки), у порога полотно подходит к ступени; trod — утоптанная стёжка: из двери вперёд и дугой налево,
+            // к тропе к костру, и с запада — от тропы запада к той же двери. Живёт внутри ночной дороги: без неё (?nightroad=0) флаг
+            // ничего не делает; без флага и с любым другим словом полотно прежнее, днём кадр тот же (terrain.js nightStreet, toneCanvas);
+            // рисовальщик пробы не знает
             NIGHT_STREET = terrain_js_2.nightStreetOf(Q.get('nightstreet'));
             shell = null, worldUp = false;
             // ── мера ──
