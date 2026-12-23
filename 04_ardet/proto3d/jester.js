@@ -575,6 +575,10 @@ const bellTpl = () => { if (bellTpl.is) return bellTpl.is; const t = new Mesh();
 const jingle = (m, x, y, z, r = 0.5) => m.push().move(x, y, z).scale(r).stamp(bellTpl()).pop();
 const LEG_G = { tone: 0.5, code: 0, emis: 0.2, hatch: 'ring', slant: 0.28 }, LEG_N = { tone: 0.2, code: 0, emis: 0, hatch: 'ring', slant: -0.28 };   // серая нога серой и остаётся — в тени не чернеет
 const SKIN = { ...BONE, hatch: 'ring', slant: 0.2 };
+// издали (sim.far — главный цикл, дальше FAR_W) та же фигура — из меньшего числа граней: отрезков и точек по кругу меньше, лоскуты в три точки
+export const FAR_W = 190;
+let far = false;
+const fine = m => (far ? Math.max(1, m - 1) : m), round = n => (far ? Math.max(4, n - 3) : n);
 // радиус по узлам [доля, радиус]: между узлами — плавно
 const knots = K => u => { let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++; const [a, p] = K[i], [b, q] = K[i + 1]; return p + (q - p) * smooth01((u - a) / (b - a)); };
 const bump = (u, c, w) => { const x = (u - c) / w; return Math.exp(-x * x); };
@@ -594,8 +598,8 @@ const LEG_R = knots([[0, 1.9], [0.2, 1.85], [0.42, 1.25], [0.52, 1.12], [0.58, 1
 // нога по трём точкам: бедро чуть вперёд, икра назад, колено выступает; front — куда смотрит колено
 function legForm(m, hip, knee, ank, front, ink) {
   const at = (a, b, t, f) => [0, 1, 2].map(c => a[c] + (b[c] - a[c]) * t + front[c] * f);
-  const P = spline([at(hip, knee, -0.06, 0), at(hip, knee, 0.45, 0.28), at(knee, knee, 0, 0.16), at(knee, ank, 0.36, -0.42), at(knee, ank, 0.75, -0.12), ank], 3);
-  m.sweep(P, (u, a) => LEG_R(u) * (1 + 0.2 * bump(u, 0.7, 0.11) * Math.max(0, -Math.cos(a)) + 0.14 * bump(u, 0.52, 0.04) * Math.max(0, Math.cos(a)) + 0.08 * bump(u, 0.22, 0.14) * Math.cos(a)), 8, { ...ink, front });
+  const P = spline([at(hip, knee, -0.06, 0), at(hip, knee, 0.45, 0.28), at(knee, knee, 0, 0.16), at(knee, ank, 0.36, -0.42), at(knee, ank, 0.75, -0.12), ank], fine(3));
+  m.sweep(P, (u, a) => LEG_R(u) * (1 + 0.2 * bump(u, 0.7, 0.11) * Math.max(0, -Math.cos(a)) + 0.14 * bump(u, 0.52, 0.04) * Math.max(0, Math.cos(a)) + 0.08 * bump(u, 0.22, 0.14) * Math.cos(a)), round(8), { ...ink, front });
 }
 // башмак: мягкий, с подъёмом и пяткой, носок загнут; подошва плоская. at(t, y) — точка на высоте y в t шагах от щиколотки вперёд,
 // side — вбок; у щиколотки — отворот зубцами
@@ -610,7 +614,7 @@ function shoeForm(m, at, side, ink) {
 }
 function cuffForm(m, ank, axis, front, right, ink) {                          // отворот у щиколотки: шесть зубцов от голени вниз и наружу
   const up = unit(axis), P = (a, r, h) => [0, 1, 2].map(c => ank[c] + up[c] * h + (right[c] * Math.sin(a) + front[c] * Math.cos(a)) * r);
-  for (let k = 0; k < 6; k++) { const a = (k + 0.5) / 6 * TAU, tg = [0, 1, 2].map(c => right[c] * Math.cos(a) - front[c] * Math.sin(a)); m.leaf([P(a, 0.72, 1.75), P(a, 1.25, 1.5), P(a, 1.85, 0.75), P(a, 2.35 + hh(k, 2, 3) * 0.5, 0.35 + hh(k, 5, 3) * 0.5)], u => 0.78 * (1 - u * u), tg, P(a, 1, 0).map((v, c) => v - ank[c]), { ...ink, fine: 2, thin: true }); }
+  for (let k = 0; k < 6; k++) { const a = (k + 0.5) / 6 * TAU, tg = [0, 1, 2].map(c => right[c] * Math.cos(a) - front[c] * Math.sin(a)); m.leaf([P(a, 0.72, 1.75), P(a, 1.25, 1.5), P(a, 1.85, 0.75), P(a, 2.35 + hh(k, 2, 3) * 0.5, 0.35 + hh(k, 5, 3) * 0.5)], u => 0.78 * (1 - u * u), tg, P(a, 1, 0).map((v, c) => v - ank[c]), { ...ink, fine: fine(2), thin: true }); }
 }
 // юбка складками: клинья накрест, по краю — лоскуты цепочек в два слоя, концы загнуты
 function skirtForm(m, X) {
@@ -618,9 +622,9 @@ function skirtForm(m, X) {
   const ring = (r, y, fl) => Array.from({ length: K }, (_, k) => { const u = ph + k / K * TAU, q = r * (1 + (k % 2 ? fl : -fl)); return run ? rimPt(P, u, q, y) : [P.hip + Math.sin(u) * q, y + P.by, Math.cos(u) * q * HEM_SZ]; });
   const one = m.id(); m.loft([ring(HEM_R, HEM_Y, 0.1), ring(5.3, 18.7, 0.08), ring(4.3, 20.4, 0.05), ring(3.25, 22.2, 0.02)], { ...CLOTH, id: one, gores: k => ink(k >> 1) });
   const strip = (ch, u, w, ink2, a, b, tag) => {
-    const out = [Math.sin(u), 0, Math.cos(u)], side = [Math.cos(u), 0, -Math.sin(u)], top = run ? rimPt(P, u, tag, HEM_Y + 1.5) : [P.hip + Math.sin(u) * tag, HEM_Y + 1.5 + P.by, Math.cos(u) * tag * HEM_SZ], pts = curl(spline([top, ...ch.points()], 3), side.map(v => -v), a, 0.35);
+    const out = [Math.sin(u), 0, Math.cos(u)], side = [Math.cos(u), 0, -Math.sin(u)], top = run ? rimPt(P, u, tag, HEM_Y + 1.5) : [P.hip + Math.sin(u) * tag, HEM_Y + 1.5 + P.by, Math.cos(u) * tag * HEM_SZ], pts = curl(spline([top, ...ch.points()], fine(3)), side.map(v => -v), a, 0.35);
     for (const p of pts) if (p[1] < 0.35) p[1] = 0.35;
-    m.leaf(pts, q => w * (1 - Math.pow(q, 1.7)) * (0.82 + 0.4 * Math.sin(q * Math.PI)), side, out, { ...ink2, fold: 0.5 });
+    m.leaf(pts, q => w * (1 - Math.pow(q, 1.7)) * (0.82 + 0.4 * Math.sin(q * Math.PI)), side, out, { ...ink2, fold: 0.5, thin: far });
     if (b) { const e = tipOf(pts); jingle(m, e[0], e[1] - 0.35, e[2], 0.46); }
   };
   sim.lines.forEach((ch, k) => strip(ch, lineAt(k), 1.5, CLOTH, 0.5 + hh(k, 3, 8) * 1.3, false, HEM_R - 1.7));
@@ -642,14 +646,14 @@ const ARM_R = knots([[0, 1.0], [0.07, 1.62], [0.16, 1.68], [0.34, 1.18], [0.5, 1
 function armForm(m, arm, X, ai) {
   const { dir, A, B, C: Cc, ax, pn, fw, curl: cu, point } = arm, ink = dir < 0 ? CLOTH_R : CLOTH, L3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   const wr = L3(B, Cc, 0.86), elb = unit([0, 1, 2].map(c => B[c] - (A[c] + Cc[c]) / 2));                                                       // куда смотрит локоть
-  const path = spline([[A[0] - dir * 1.3, A[1] + 0.35, A[2]], [A[0] + dir * 0.1, A[1] + 0.1, A[2]], L3(A, B, 0.5), L3(L3(A, B, 0.93), B, 0.6).map((v, c) => v - elb[c] * 0.12), L3(B, wr, 0.45), wr], 3);
-  const one = m.id(); m.sweep(path, (u, a) => ARM_R(u) * (1 + 0.05 * Math.sin(u * 46)), 8, { ...ink, id: one, front: elb.map(v => -v) });
+  const path = spline([[A[0] - dir * 1.3, A[1] + 0.35, A[2]], [A[0] + dir * 0.1, A[1] + 0.1, A[2]], L3(A, B, 0.5), L3(L3(A, B, 0.93), B, 0.6).map((v, c) => v - elb[c] * 0.12), L3(B, wr, 0.45), wr], fine(3));
+  const one = m.id(); m.sweep(path, (u, a) => ARM_R(u) * (1 + 0.05 * Math.sin(u * 46)), round(8), { ...ink, id: one, front: elb.map(v => -v) });
   // раструб: ткань висит от предплечья, у корня шириной в него, книзу сходится; конец загнут, на нём бубенец
-  const fo = unit([0, 1, 2].map(c => Cc[c] - B[c])), pts = curl(spline([L3(B, Cc, 0.3), ...X.sim.tippets[ai].points().slice(1)], 2), fo, dir * 1.5, 0.45), e = tipOf(pts);
-  m.leaf(pts, q => 2.1 * Math.pow(1 - q, 0.8) * (1 - 0.25 * Math.sin(q * Math.PI)) + 0.08, u => lerp3(fo, [dir * 0.5, 0, 0.86], Math.min(1, u * 1.2)), [dir, 0, 0], { ...ink, id: one, fold: 0.35 });
+  const fo = unit([0, 1, 2].map(c => Cc[c] - B[c])), pts = curl(spline([L3(B, Cc, 0.3), ...X.sim.tippets[ai].points().slice(1)], fine(2)), fo, dir * 1.5, 0.45), e = tipOf(pts);
+  m.leaf(pts, q => 2.1 * Math.pow(1 - q, 0.8) * (1 - 0.25 * Math.sin(q * Math.PI)) + 0.08, u => lerp3(fo, [dir * 0.5, 0, 0.86], Math.min(1, u * 1.2)), [dir, 0, 0], { ...ink, id: one, fold: 0.35, thin: far });
   jingle(m, e[0], e[1] - 0.4, e[2], 0.5);
   // манжета: рваные зубцы вокруг запястья, к кисти
-  const F = framesOf([B, wr], elb)[0]; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, o = [0, 1, 2].map(c => F.f[c] * Math.cos(a) + F.r[c] * Math.sin(a)), tg = [0, 1, 2].map(c => -F.f[c] * Math.sin(a) + F.r[c] * Math.cos(a)), q = 1.5 + hh(k, ai, 3) * 0.7; m.leaf([[0.5, -0.5], [1.05, 0.35], [q, 0.9 + hh(k, ai, 7) * 0.6]].map(([r, t]) => [0, 1, 2].map(c => wr[c] + o[c] * r + F.t[c] * t)), u => 0.6 * (1 - u * u), tg, o, { ...BONE_D, hatch: 'along', fine: 2, thin: true }); }
+  const F = framesOf([B, wr], elb)[0]; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, o = [0, 1, 2].map(c => F.f[c] * Math.cos(a) + F.r[c] * Math.sin(a)), tg = [0, 1, 2].map(c => -F.f[c] * Math.sin(a) + F.r[c] * Math.cos(a)), q = 1.5 + hh(k, ai, 3) * 0.7; m.leaf([[0.5, -0.5], [1.05, 0.35], [q, 0.9 + hh(k, ai, 7) * 0.6]].map(([r, t]) => [0, 1, 2].map(c => wr[c] + o[c] * r + F.t[c] * t)), u => 0.6 * (1 - u * u), tg, o, { ...BONE_D, hatch: 'along', fine: fine(2), thin: true }); }
   handForm(m, { Cc, wr, ax, pn, fw, cu, point });
 }
 // кисть: ладонь уже к запястью, пальцы длинные, с суставами; смыкаются на рукояти и раскрываются веером
@@ -660,9 +664,9 @@ function handForm(m, { Cc, wr, ax, pn, fw, cu, point }) {
   for (let f = 0; f < 4; f++) {                                                                       // пальцы: мизинец … указательный (последний — под ножом)
     const t = f - 1.5, a0 = t * 0.46, len = (1.34 - Math.abs(t) * 0.14), up = f === 3 ? point : 0, sx = (v, w) => v + (w - v) * up;
     m.sweep([V(a0, 0.55, 0), V(sx(a0 + mix(0.3 + t * 0.12, 0), a0), sx(0.6 + mix(0.85, 0.5) * len, 1.7), sx(mix(-0.12, 0.42), 0)),
-      V(sx(a0 + mix(0.75 + t * 0.3, 0), a0), sx(0.6 + mix(1.65, 0.3) * len, 2.9), sx(mix(-0.05, 1.2), 0)), V(sx(a0 + mix(1.2 + t * 0.5, 0), a0), sx(0.6 + mix(2.35, -0.45) * len, BAL.TIP[1]), sx(mix(0.35, 1.25), 0))], u => fr(u), 5, { ...ink, fine: 2 });
+      V(sx(a0 + mix(0.75 + t * 0.3, 0), a0), sx(0.6 + mix(1.65, 0.3) * len, 2.9), sx(mix(-0.05, 1.2), 0)), V(sx(a0 + mix(1.2 + t * 0.5, 0), a0), sx(0.6 + mix(2.35, -0.45) * len, BAL.TIP[1]), sx(mix(0.35, 1.25), 0))], u => fr(u), round(5), { ...ink, fine: fine(2) });
   }
-  m.sweep([V(0.6, -0.3, 0.1), V(0.95 + mix(0.55, 0), mix(-0.1, -0.2), mix(0.75, 0.9)), V(0.95 + mix(1.35, -0.2), mix(0.15, 0.5), mix(1.35, 1.35))], u => 0.3 - 0.18 * u, 5, { ...ink, fine: 2 });   // большой
+  m.sweep([V(0.6, -0.3, 0.1), V(0.95 + mix(0.55, 0), mix(-0.1, -0.2), mix(0.75, 0.9)), V(0.95 + mix(1.35, -0.2), mix(0.15, 0.5), mix(1.35, 1.35))], u => 0.3 - 0.18 * u, round(5), { ...ink, fine: fine(2) });   // большой
 }
 // хвост с лезвием
 function tailForm(m, X) {
@@ -749,6 +753,7 @@ const capeTpl = () => { if (capeTpl.is) return capeTpl.is; const m = new Mesh();
 // sim — её цепочки (makeWSim, stepWSim); без них — честный покой на шаге tk. Высоты — BODY: земля — ноль, подбородок — 34, зубцы короны — 48
 export function buildW(m, tk, head = 0, sim = null) {
   if (!sim) sim = settleWSim(makeWSim(), tk, head);
+  far = !!sim.far;
   const run = runOf(sim), R = wRoots(tk, head, sim.jug, run), { hip, tc, hx, by, bow } = R.P, X = { R, sim, run, tk }, st = sim.jug, sit = R.P.sit;
   // ноги: левая (для смотрящего) серая, правая чёрная (слово автора 11.12: «штаны без ромбов, просто серо-чёрные»); башмаки — киноварь и ночь
   const legs = run ? R.P.legs : [-1, 1].map(side => { const L = standLeg(side, hip, by * (1 - sit)), k = sit, mixk = (a, b) => a + (b - a) * k; return { ...L, hip: [L.hip[0], BODY.HIP + by, 0], knee: [mixk(L.knee[0], side * SIT.KNEE[0]), mixk(L.knee[1], SIT.KNEE[1]), mixk(L.knee[2], SIT.KNEE[2])], ank: [mixk(L.ank[0], side * 3.9), L.ank[1], mixk(L.ank[2], 6.4)] }; });
@@ -774,7 +779,7 @@ export function buildW(m, tk, head = 0, sim = null) {
   for (let k = 0; k < COLLAR_N; k++) { const b = sim.collar[k].point(1); jingle(m, b[0], b[1], b[2], 0.42); }
   sim.tails.forEach((ch, i) => {
     const pts = [R.tails[i][0], R.tails[i][2], ...ch.points()], e = pts[pts.length - 1];
-    m.sweep(spline(pts, 3), HORN_R, 8, { ...(i === 0 ? CLOTH_R : CLOTH), hatch: 'ring', slant: 0.25, front: [0, 0, 1] });
+    m.sweep(spline(pts, fine(3)), HORN_R, round(8), { ...(i === 0 ? CLOTH_R : CLOTH), hatch: 'ring', slant: 0.25, front: [0, 0, 1] });
     jingle(m, e[0], e[1] - 0.6, e[2], 0.72);
   });
   // каскад: три вещи накрест из руки в руку (wThing): летит — одной тяжестью, вертится вокруг своей середины;
