@@ -9138,12 +9138,13 @@ test('край · зов: интонация — вопрос взлетает �
     if (kind === 'ask') ok(hi[0] > from2 && hi[1] - m >= 4.5, `вопрос не поднялся: ${P.f.map(q => q[1].toFixed(1))}`);
     if (kind === 'vow') ok(hi[0] < P.len * 0.62 && end < hi[1] - 3 && end > -3, `обещание не сошло: ${P.f.map(q => q[1].toFixed(1))}`);
     if (kind === 'near') { ok(end === hi[1] && end - P.f[0][1] >= 3.5, 'не поднялось'); ok(P.syl[0].t > 0.3 && P.n[1][1] > 0.2 && P.a[0][1] === 0, 'нет вдоха'); ok(P.m[P.m.length - 1][1] < 300 && P.a[P.a.length - 2][1] >= 0.9, 'не оборвалось на полуслове'); }
-    eq([P.a[0][1], P.a[P.a.length - 1][1], P.n[P.n.length - 1][1]], [0, 0, 0], kind + ' — края фразы не в тишине:');
+    eq([P.a[0][1], P.n[0][1], P.a[P.a.length - 1][1], P.n[P.n.length - 1][1]], [0, 0, 0, 0], kind + ' — края фразы не в тишине:'); ok(P.n[P.n.length - 1][0] <= P.len, kind + ': вздох длиннее фразы');
     // гласный не стоит: рот за полсекунды уходит с места; соседние слоги — разными ртами
     const mouth = t => { let i = 1; while (i < P.m.length - 1 && P.m[i][0] < t) i++; const a = P.m[i - 1], b = P.m[i], u = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0] || 1))); return [Math.log(a[1] + (b[1] - a[1]) * u), Math.log(a[2] + (b[2] - a[2]) * u)]; };
     for (let t = P.syl[0].t; t < P.len - 0.15; t += 0.02) { const o = mouth(t); let u = t; while (u < P.len && Math.abs(mouth(u)[0] - o[0]) + Math.abs(mouth(u)[1] - o[1]) < 0.1) u += 0.01; ok(u - t < 0.5, `${kind}: гласный стоит ${(u - t).toFixed(2)} с`); }
     const s0 = P.syl[0].t; sec += P.syl[N - 1].t + P.syl[N - 1].d - s0; syl += N; durs.push(...P.syl.map(s => s.d));
   }
+  for (const c of [0, 0.5, 0.999]) for (const kind of ['ask', 'vow', 'near']) ok(callPhrase(kind, () => c).syl.length >= 2, 'дурной случай вешает фразу');
   // порядок: спросили — пообещали — «сейчас скажу»; издали без вопроса не начинают, сказанного нет нигде
   for (let n = 0; n < 400; n++) { const k = (n % 10) / 9, S = callSong(k, rnd).join(' '); ok(/^(ask )*(vow ){1,2}near$/.test(S) && (k > 0.7 || S.startsWith('ask')), `порядок на ${k.toFixed(1)}: ${S}`); }
   const rate = syl / sec, mean = durs.reduce((a, b) => a + b) / durs.length, cv = Math.sqrt(durs.reduce((a, b) => a + (b - mean) ** 2, 0) / durs.length) / mean; ok(rate > 3 && rate < 6, `слогов в секунду ${rate.toFixed(1)}`); ok(cv > 0.25, `ритм ровный: ${cv.toFixed(2)}`);

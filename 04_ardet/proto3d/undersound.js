@@ -550,7 +550,7 @@ export function fireWall(level) {
     }
   }
   const L = wallL;
-  if (ride(L, 0.95 * k ** 1.3, k > 0 ? 0.35 : 0.4, () => { if (wallL === L) wallL = null; })) { L.air.frequency.setTargetAtTime(240 * 20 ** (k ** 0.75), t, 0.35); L.dry.gain.setTargetAtTime(k, t, 0.3); if (!spare && !callL && t > L.born + 2) spare = dunes(); }
+  if (ride(L, 0.95 * k ** 1.3, k > 0 ? 0.35 : 0.4, () => { if (wallL === L) wallL = null; })) { L.air.frequency.setTargetAtTime(240 * 20 ** (k ** 0.85), t, 0.35); L.dry.gain.setTargetAtTime(k, t, 0.3); if (!spare && !callL && t > L.born + 2) spare = dunes(); }
   if (k > 0.05 && t > L.crack - 0.25) {                                        // треск — по часам, а не по кадрам: редко, гроздьями
     let at = Math.max(t + 0.01, L.crack);
     for (let n = Math.random() < 0.4 ? 2 + Math.floor(Math.random() * 3) : 1; n > 0; n--) { snap(at, 0.1 + 0.42 * Math.random() ** 2, 0.7 + 0.7 * Math.random(), L.dry, Math.random() * 1.7 - 0.85); at += 0.03 + 0.12 * Math.random(); }
@@ -587,7 +587,7 @@ export function callPhrase(kind, rnd = Math.random) {
   const top = kind === 'ask' ? (rnd() < 0.65 ? N - 1 : N - 2) : kind === 'vow' ? N - 2 : N - 1, peak = R(6.5, 9), beat = Math.floor(rnd() * 2);
   let t = 0, at = null, e = null;
   if (kind === 'near') { P.n.push([0, 0], [0.24, 0.3], [0.36, 0.06]); P.m.push([0, 420, 1300], [0.34, 540, 1650]); t = 0.42; }   // вдох
-  const go = (v, w) => Math.abs(Math.log(v[0] / w[0])) + Math.abs(Math.log(v[1] / w[1]));
+  const far = (v, by) => { const q = MOUTHS.filter(w => !v || Math.abs(Math.log(v[0] / w[0])) + Math.abs(Math.log(v[1] / w[1])) >= by); return q[Math.floor(rnd() * q.length)]; };
   for (let i = 0; i < N; i++) {
     const last = i === N - 1, hit = i === top || (i < top && i % 2 === beat);              // ударные длиннее, громче и выше
     const d = (kind === 'ask' ? (i === top ? R(0.3, 0.38) : hit ? R(0.2, 0.26) : R(0.11, 0.16)) : kind === 'vow' ? (last ? R(0.34, 0.44) : hit ? R(0.24, 0.31) : R(0.13, 0.19)) : last ? R(0.28, 0.36) : R(0.15, 0.2));
@@ -600,19 +600,19 @@ export function callPhrase(kind, rnd = Math.random) {
     else p = i === top ? [2.4, 1.6, -0.7] : [-0.9, -1.7, rnd() < 0.4 ? 0.6 : -2.2];
     e = p[2];
     const loud = (hit ? 1 : R(0.4, 0.62)) * (kind === 'vow' ? 1 - 0.28 * k : 1), gap = last ? 0 : R(0.025, 0.06);
-    let v; do v = MOUTHS[Math.floor(rnd() * MOUTHS.length)]; while (at && go(at, v) < 0.3);   // следующий гласный далеко от прежнего
-    let w; do w = MOUTHS[Math.floor(rnd() * MOUTHS.length)]; while (go(v, w) < 0.22);
+    const v = far(at, 0.3), w = far(v, 0.22);                                              // следующий гласный далеко от прежнего, и к концу слога рот уже идёт дальше
     const s = R(0.95, 1.05), on = c[3][Math.floor(rnd() * c[3].length)], q = last ? 0.85 : d > 0.25 ? 0.55 : 0.3; at = w;
     P.syl.push({ t, d, hit, c: c[0] });
     P.f.push([t, p[0]], [t + d * 0.45, p[1]], [t + d, p[2]]);
     const cut = kind === 'near' && last, hold = cut ? d - 0.045 : d * (kind === 'ask' && i === top ? 0.82 : 0.7);     // «сейчас скажу» обрывается, а не затихает
     P.a.push([t, i ? c[2] * loud : 0], [t + Math.min(0.07, d * 0.4), loud], [t + hold, loud * (cut ? 1.05 : 0.82)], [t + d, last ? 0 : loud * 0.3]);
     P.m.push([t, on[0] * s, on[1] * s], [t + d * 0.38, v[0] * s, v[1] * s], [t + d, v[0] + (w[0] - v[0]) * q, v[1] + (w[1] - v[1]) * q]);
-    P.n.push([t, c[0] === 'hush' ? 0.6 : 0.14], [t + 0.06, 0.15 * loud], [t + d * 0.8, kind === 'vow' && last ? 0.3 : 0.15 * loud], [t + d, kind === 'vow' && last ? 0.16 : 0.12]);
+    if (!i && kind !== 'near') P.n.push([0, 0]);                                              // придыхание — тоже с тишины
+    P.n.push([t + 0.015, c[0] === 'hush' ? 0.6 : 0.14], [t + 0.06, 0.15 * loud], [t + d * 0.8, kind === 'vow' && last ? 0.3 : 0.15 * loud], [t + d, kind === 'vow' && last ? 0.16 : 0.12]);
     t += d + gap;
   }
-  if (kind === 'near') P.m[P.m.length - 1] = [t, 280, 1100];                             // рот закрылся на полуслове
-  P.n.push([t + (kind === 'vow' ? 0.35 : 0.08), 0]); P.len = t + 0.1;
+  if (kind === 'near') P.m[P.m.length - 1] = [t, 280, 1100]; else if (kind === 'vow') P.m.push([t + 0.34, 350, 1130]);   // рот закрылся на полуслове; на вздохе — закрывается
+  P.n.push([t + (kind === 'vow' ? 0.35 : 0.08), 0]); P.len = t + (kind === 'vow' ? 0.36 : 0.1);   // обещание кончается вздохом
   return P;
 }
 // эхо пустыни: рассеянный хвост, без стен — голоса сливаются и отступают вдаль. Считается одним каналом, по сторонам — задержкой.
@@ -638,14 +638,14 @@ function voiceUp(L, f0, size, pan) {
 }
 // фраза — голосу: t0 — когда, lv — громкость, slow — насколько растянул, wide — насколько широко интонирует
 function utter(V, P, t0, lv, slow = 1, wide = 1, breath = 0.6) {
-  const go = (par, pts, f) => { par.setValueAtTime(f(pts[0]), t0 + pts[0][0] * slow); for (const q of pts) par.linearRampToValueAtTime(f(q), t0 + q[0] * slow); };
+  const go = (par, pts, f) => pts.forEach((q, i) => (i ? par.linearRampToValueAtTime(f(q), t0 + q[0] * slow) : par.setValueAtTime(f(q), t0 + q[0] * slow)));
   const hz = q => V.f0 * 2 ** (q[1] * wide / 12), o = V.o.frequency; o.setValueAtTime(hz(P.f[0]), t0);          // высота — не углами: к каждой точке подходит с разбега
   P.f.forEach((q, i) => { if (i) { const a = P.f[i - 1][0] * slow; o.setTargetAtTime(hz(q), t0 + a, Math.max(0.012, (q[0] * slow - a) / 2.2)); } });
   go(V.voc.gain, P.a, q => q[1] * lv); go(V.asp.gain, P.n, q => q[1] * lv * breath);
   go(V.b1.frequency, P.m, q => q[1]); go(V.b2.frequency, P.m, q => q[2]); go(V.b3.frequency, P.m, q => 2200 + 0.33 * q[2]);
   V.till = t0 + P.len * slow + 0.05;
 }
-// порядок фраз: спросили — пообещали — «сейчас скажу», и всё сначала: сказанного не будет никогда. У самой кромки уже не спрашивают
+// порядок фраз: спросили — пообещали — «сейчас скажу», и всё сначала: сказать так и не скажут. У самой кромки уже и не спрашивают
 export const callSong = (k, rnd = Math.random) => [...(k > 0.7 && rnd() < 0.5 ? [] : ['ask']), ...(rnd() < 0.35 ? ['ask'] : []), 'vow', ...(rnd() < 0.3 ? ['vow'] : []), 'near'];
 let callL = null;
 function callUp() {
@@ -682,10 +682,10 @@ export function edgeCall(level) {
   if (!free.length) { L.next = t0 + 0.3; return; }
   if (!L.song.length) { L.song = callSong(k, R); L.who = Math.floor(R() * Math.min(L.voices.length, 4)); }
   const kind = L.song.shift(), P = callPhrase(kind, R), one = L.voices[L.who], own = kind !== 'ask' && free.includes(one);      // обещает и «сейчас скажет» один и тот же, спрашивает — другой
-  const lead = own ? one : free.find(v => v !== one) || free[0], len = P.len * L.pace;
+  const rest = free.filter(v => v !== one), lead = own ? one : rest.length ? rest[Math.floor(R() * Math.min(rest.length, 3))] : free[0], len = P.len * L.pace;
   utter(lead, P, t0, 1, L.pace);
   free.filter(v => v !== lead).slice(0, Math.round(4.4 * k - 0.6 * R())).forEach((v, i) => utter(v, P, t0 + (0.03 + 0.12 * R()) * (1.4 - k), 0.7 - 0.08 * i, L.pace * (0.97 + 0.07 * R()), 0.75 + 0.45 * R(), kind === 'near' ? 0.4 : 0.15));   // остальные подхватывают; перед «сейчас скажу» вдыхают все
-  L.next = t0 + (kind === 'near' ? len + (1 + 0.9 * R()) * (1.35 - 0.45 * k) : L.song[0] !== 'near' && k > 0.5 && R() < 0.35 ? len * 0.75 : len + (0.2 + 1.1 * (1 - k)) * (0.7 + 0.6 * R()));
+  L.next = t0 + (kind === 'near' ? len + (1 + 0.9 * R()) * (1.35 - 0.45 * k) : L.song[0] !== 'near' && k > 0.5 && R() < 0.35 ? len * 0.75 : len + (0.12 + 1.1 * (1 - k)) * (0.7 + 0.6 * R()));
 }
 // миг падения: стена, зов и огонь прохода обрываются за 75 мс — без щелчка; дальше тихо, пока не позовут снова
 export function fallHush() {
