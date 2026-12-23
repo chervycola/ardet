@@ -9002,6 +9002,11 @@ test('край · падение: пять секунд, песок смыкае
   const at = m.indexOf('if (S.fall) { lookLag(dt); fallStep(dt); return; }'); ok(at > 0 && at < m.indexOf('if (CLOCK) { const ph0'), 'в падении идёт час');
   ok(/atEdge && going && !seam && fallsAt\(/.test(m), 'падает и тот, кто стоит');
   ok(/if \(seam \|\| S\.fall\) return;/.test(m), 'строка сборки ложится на подпись падения');
+  // держали клавишу, когда упали: дома её автоповтор не ведёт и не будит — до нового нажатия; палец на стике — тоже
+  const kd = m.slice(m.indexOf("window.addEventListener('keydown', e => {"), m.indexOf("keys.add(e.code);")), at1 = kd.indexOf('if (staleKeys.has(e.code))'); ok(at1 > 0 && at1 < kd.indexOf('wakeSkip()'), 'зажатая с падения клавиша будит дома');
+  const st = new Set(['KeyW']), pass1 = new Function('staleKeys', 'e', /if \(staleKeys\.has\(e\.code\)\) \{[^\n]*?staleKeys\.delete\(e\.code\); \}/.exec(kd)[0] + ' return true;');
+  ok(pass1(st, { code: 'KeyW', repeat: true, preventDefault() {} }) !== true && st.size === 1, 'автоповтор прошёл'); ok(pass1(st, { code: 'KeyD', repeat: false }) === true, 'другая клавиша не прошла'); ok(pass1(st, { code: 'KeyW', repeat: false }) === true && st.size === 0, 'новое нажатие не прошло');
+  ok(/for \(const k of keys\) staleKeys\.add\(k\); keys\.clear\(\);/.test(m) && /stick\.on = false; stick\.id = -1; showStick\(false\);\s+\/\/ и палец на стике/.test(m), 'падение не отпускает клавиш и стика');
 });
 test('край · после падения: W в городке встречает как вернувшегося — раз целиком, потом первой репликой; песок у ботинок — раз', () => {
   TALK3._resetTalk(); const l = W.locations.find(q => q.id === 'jester_home'), full = l.talkLinesReturn.length;

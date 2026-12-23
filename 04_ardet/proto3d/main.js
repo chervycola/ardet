@@ -1745,6 +1745,9 @@ function skyLight0() {
 
 // ── ход: вязкий, как в игре (разгон и остановка не сразу), в гору медленнее ──
 const keys = new Set();
+// клавиши, которые держали, когда упали: их автоповтор дома не ходит и не будит — до нового нажатия (просыпаются девять секунд, а
+// зажатая W поднимала с кровати в первую же)
+const staleKeys = new Set();
 const stick = { on: false, id: -1, x0: 0, y0: 0, dx: 0, dy: 0 };
 const lookTouch = { id: -1, x: 0, y: 0 };
 // на телефоне взгляд вязкий (слово автора 18.12: «на телефоне будто резкая чувствительность, сделай более вязкой»): палец
@@ -1892,7 +1895,8 @@ function edgeTick(dt, wx, wy, going) {
 }
 // падение: мир встал — W как вкопанный, звук кончился; стихия смыкается, подпись — и дома открываются веки. Час суток не меняется
 function fallStart() {
-  closeLook(); dropFocus(); papers.length = 0; keys.clear(); lookPend.x = 0; lookPend.y = 0;
+  closeLook(); dropFocus(); papers.length = 0; for (const k of keys) staleKeys.add(k); keys.clear(); lookPend.x = 0; lookPend.y = 0;
+  stick.on = false; stick.id = -1; showStick(false);      // и палец на стике: поведёт с нового касания
   S.vx = 0; S.vz = 0;
   S.fall = { t: 0, elem: edgeSt.elem, tk: TK !== null ? TK : S.t * 60, level: rot.level, sound: false, done: false };
   if (edgeWOut) edgeWOut = edgeWStep(edgeW, { dt: 0, level: Math.max(rot.level, 95), left: 0, eye: [S.x - CX, (S.y - CY) * ZS], yaw: S.yaw, out: outwardAt(S.x, S.y), frozen: true, calm: CALM });
@@ -1962,7 +1966,7 @@ function step(dt) {
   // край: жар вяжет ход, проход ведёт, песок держит; лента тянет сама — это снос, а не шаг
   const atEdge = !UND && !HST.inside; let pullX = 0, pullY = 0;
   if (atEdge) { edgeTick(dt, wantX, wantZ, going); if (edgeSt.depth >= 0 && !seam) [pullX, pullY] = rotPull(rot, { x: S.x, y: S.y, walk: WALK, wantX, wantY: wantZ, yaw: S.yaw }); }
-  else { wantK[0] = wantX; wantK[1] = wantZ; wantK[2] = 1; }
+  else { wantK[0] = wantX; wantK[1] = wantZ; wantK[2] = 1; USND.fireWall(0); USND.edgeCall(0); }   // под землёй и дома огня не слышно
   const rate = (going ? 3.6 : 5.5) * dt * wantK[2];
   S.vx += (wantK[0] - S.vx) * Math.min(1, rate); S.vz += (wantK[1] - S.vz) * Math.min(1, rate);
   const sp = Math.hypot(S.vx, S.vz);
@@ -2416,6 +2420,7 @@ function bindInput(canvas) {
     // открывал «Печь», стрелка на ползунке поворачивала взгляд). WASD — миру всегда: иначе странник залипнет
     if (!keyForWorld(e)) return;
     if (S.held || S.busy) return;                           // заглавная (вход — её клавишами) или мир дособирается
+    if (staleKeys.has(e.code)) { if (e.repeat) { if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); return; } staleKeys.delete(e.code); }   // держат с падения
     // зажатая клавиша не листает разговор и не делает дело дважды (как у прежней игры); пробел и PageUp страницу и зажатыми не крутят
     if (e.repeat && /^(KeyE|KeyF|KeyQ|Enter|Space|PageUp)$/.test(e.code)) { if (e.code === 'Space' || e.code === 'PageUp') e.preventDefault(); return; }
     if (!e.repeat && lockOnKey(e.code, lockSt)) askLock();     // клавиша хода — мышь смотрит (В1)
@@ -2438,8 +2443,8 @@ function bindInput(canvas) {
     if (!lockLost({ own, focus: document.hasFocus(), line: isLiaisonOpen(), held: S.held || S.busy, escMs: performance.now() - escAt })) return;
     if (S.lookOpen) closeLook(); else keysSay('esc');
   });
-  window.addEventListener('keyup', e => keys.delete(e.code));
-  window.addEventListener('blur', () => keys.clear());
+  window.addEventListener('keyup', e => { keys.delete(e.code); staleKeys.delete(e.code); });
+  window.addEventListener('blur', () => { keys.clear(); staleKeys.clear(); });
   // лист спрятали (вкладка, телефон погас): кадров нет — вагонетка не шагает, и её ровные звуки (качение, тормоз, визг на кривой,
   // звонок в нише) так и тянулись бы; глушим их, вернулся — шаг вагонетки ставит их заново. И опись пройденного — в карман: скрытую
   // вкладку на телефоне могут закрыть, а пишется она раз в 5 с пути
