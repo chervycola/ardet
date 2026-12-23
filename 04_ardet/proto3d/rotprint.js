@@ -18,6 +18,8 @@ export const unitOf = (w, h) => Math.min(h / 360, w / 230);              // то
 
 // ── решётка: сторона клетки — целыми точками прежней игры, ступенями от 1 до 8 ──
 export const stepOf = k => (k < AT.GRID ? 0 : Math.min(8, 1 + Math.floor((k - AT.GRID) / (1 - AT.GRID) * 7 + 1e-6)));
+// вглубь — сразу, назад — с запасом: у самого порога решётка не прыгает туда-сюда (was — нынешняя ступень, −1 — ещё нет)
+export const stepNear = (k, was) => { const n = stepOf(k); return was >= 0 && n < was ? Math.min(was, stepOf(k + 0.012)) : n; };
 // c — сторона клетки, d — точка в ней (дальше — ночь), ox, oy — начало решётки левее и ниже кадра: посередине кадра — клетка с номером,
 // кратным четырём, и с новой ступенью решётка раздаётся от середины; cols, rows — сколько клеток
 export function gridOf(n, w, h) {
@@ -161,15 +163,16 @@ export function screenBox(b, VP, w, h, pad = 3) {
 export const SINK = { sand: 1, ice: 2, lake: 3, junk: 4 };
 export const WINS = 32;
 // окошки сыплются сверху и ложатся: сперва мелкие, потом крупнее, места — вразброс, но ровно по кадру (последовательность R2);
-// к f = 0,85 кадр завален, что осталось открытым, гаснет в оттиске. [x0, y0, x1, y1] — от низа кадра
-export function winsOf(f, w, h) {
+// к f = 0,85 кадр завален, что осталось открытым, гаснет в оттиске; «меньше движения» — не падают, а встают на место. [x0, y0, x1, y1]
+// — от низа кадра
+export function winsOf(f, w, h, calm = false) {
   const u = unitOf(w, h), out = [];
   for (let i = 0; i < WINS; i++) {
     const k = i / (WINS - 1), fall = (f - 0.03 - 0.72 * Math.pow(k, 0.8)) / 0.1;
     if (fall <= 0) break;
     const big = k * k, W = Math.round(Math.min((58 + rnd(i * 2) * 58) * u * (1 + 3 * big), w * (0.55 + 0.25 * big))), H = Math.round(Math.min((36 + rnd(i * 3) * 26) * u * (1 + 3.2 * big), h * 0.62));
     const px = (0.5 + (i + 1) * 0.7548776662) % 1, py = (0.5 + (i + 1) * 0.5698402910) % 1;
-    const x = Math.round(px * w - W * (0.2 + 0.6 * px)), y = Math.round(py * h - H * (0.25 + 0.72 * py)), e = clamp(fall, 0, 1), dy = Math.round((1 - e * e) * (h - y + 4));
+    const x = Math.round(px * w - W * (0.2 + 0.6 * px)), y = Math.round(py * h - H * (0.25 + 0.72 * py)), e = calm ? 1 : clamp(fall, 0, 1), dy = Math.round((1 - e * e) * (h - y + 4));
     out.push([x, y + dy, x + W, y + dy + H]);
   }
   return out;

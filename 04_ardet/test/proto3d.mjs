@@ -9441,6 +9441,9 @@ test('край · печать: пороги и число сбоев — пре
   // ступени: сторона клетки на 360 рядов — 1…8, монотонно, кадр любой меры — та же доля
   const st = []; for (let k = 0; k <= 1.0001; k += 0.001) st.push(RP.stepOf(k)); ok(st.every((n, i) => !i || n - st[i - 1] === 0 || n - st[i - 1] === 1), 'решётка скачет или мельчает вглубь');
   eq([0.149, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].map(RP.stepOf), [0, 1, 2, 3, 4, 5, 7, 8], 'ступени:'); eq(RP.gridOf(0, 960, 540), null, 'решётка до порога:');
+  // у порога решётка не прыгает: вглубь — сразу, назад — с запасом
+  eq([RP.stepNear(0.16, -1), RP.stepNear(0.149, 0), RP.stepNear(0.151, 0), RP.stepNear(0.145, 1), RP.stepNear(0.13, 1), RP.stepNear(0.9, 1), RP.stepNear(0.2, 7)], [1, 0, 1, 1, 0, 7, 1], 'ступень у порога:');
+  { let was = 3, flips = 0; for (let i = 0; i < 400; i++) { const n = RP.stepNear(0.514 + 0.004 * Math.sin(i * 0.7), was); if (n !== was) flips++; was = n; } ok(flips <= 1, 'решётка дрожит на пороге: ' + flips); }
   eq([1, 2, 4, 8].map(n => RP.gridOf(n, 640, 360).c), [2, 2, 4, 8], 'клетка у кадра прежней игры:'); eq([1, 2, 4, 8].map(n => RP.gridOf(n, 960, 540).c), [2, 3, 6, 12], 'клетка на столе:'); eq([1, 2, 4, 8].map(n => RP.gridOf(n, 390, 844).c), [2, 3, 7, 14], 'клетка на телефоне стоя:');
   for (const [w, h] of [[960, 540], [390, 844], [1400, 800], [844, 390]]) for (let n = 1; n <= 8; n++) { const g = RP.gridOf(n, w, h);
     ok(g.ox >= 0 && g.oy >= 0 && g.cols * g.c >= w + g.ox && g.rows * g.c >= h + g.oy && g.cols <= Math.ceil(w / 2) + 16 && g.rows <= Math.ceil(h / 2) + 16, `решётка ${n} не закрывает кадр ${w}×${h} или не влезает в лист клеток`);
@@ -9500,6 +9503,8 @@ test('край · печать: распад — коды кадра, клетк
   S.R.reset(); eq(S.count(), n0, 'после пересборки места осталось лишнее:'); eq(F(2000).length, 4, 'после пересборки пишет сначала:'); S.R.resize(32, 16); eq(S.count(), n0, 'после смены меры осталось лишнее:'); eq(F(2001).length, 4, 'после смены меры пишет сначала:'); eq(S.G.live.alien, [], 'отдано чужое:');
   // отпустило — кадр прежний, прошлое не хранится
   eq(S.frame({}).length, 1, 'отпустило:'); F(2003); eq(S.calls.filter(q => q[0] === 'framebufferTextureLayer').map(q => q[5]), [0], 'после передышки пишет не сначала:');
+  // пишется середина кадра — та самая, что показывает раскладка полос
+  const S3 = rotStand(960, 540), c = S3.frame({ rot: { k: 0.9, tick: 1 } }), st3 = S3.calls.find(q => q[0] === 'texStorage3D'), L3 = FEED.layout(0.9, 960, 540); eq([c[1].u.uFrom, st3.slice(4, 6)], [[L3.cx0], [L3.pw, 540]], 'откуда пишется и какой меры слой:');
   // небо костью — та же печать, коды даёт его программа
   const S2 = rotStand(), b = S2.frame({ rot: { k: 0.9, tick: 1 }, skyTone: [0.6, 0.4, 2, 1, 1, 1, 1] }); eq([b.length, b[0].u.uMode, b[0].u.uSky], [4, [3], [0.6, 0.4, 2, 1]], 'распад под небом костью:');
 });
@@ -9571,7 +9576,7 @@ test('край · печать: падение — своё у каждой ст
   for (let e = -1; e <= 1; e += 0.02) for (let t = 0; t < 30; t += 0.7) lo = Math.min(lo, top({ y: 1 }, e, 1, e * 0.889, t)); ok(lo - 1 >= dens, 'на h = 1 песок ещё виден: ' + (lo - 1).toFixed(3)); ok(top({ y: 0 }, 0, 0, 0.1, 3) < 0 && top({ y: 0.4 }, 0, 1, 0, 0) > 0.5 && top({ y: 0.4 }, 0, 1, 0, 0) < 0.65, 'песок до срока или не там');
   // хлам: окошек всё больше, каждое легло и лежит; к 0,85 кадр завален; слов нет
   for (const [w, h] of [[960, 540], [390, 844]]) { let was = 0; for (let f = 0; f <= 1.0001; f += 0.05) { const L = RP.winsOf(f, w, h); ok(L.length >= was && L.length <= RP.WINS && L.every(b => b[2] - b[0] >= 40 && b[3] - b[1] >= 30 && b.every(Number.isInteger)), 'окошки на ' + f.toFixed(2)); was = L.length; }
-    const L = RP.winsOf(0.85, w, h); let c = 0, n = 0; for (let y = 3; y < h; y += 7) for (let x = 3; x < w; x += 7) { n++; if (L.some(b => x >= b[0] && x < b[2] && y >= b[1] && y < b[3])) c++; } eq(L.length, RP.WINS, 'окошек:'); ok(c / n > 0.88, `завалено ${w}×${h}: ${(c / n).toFixed(2)}`); eq(RP.winsOf(1, w, h).slice(0, 9), RP.winsOf(0.7, w, h).slice(0, 9), 'лежащее шевелится:'); }
+    const L = RP.winsOf(0.85, w, h); let c = 0, n = 0; for (let y = 3; y < h; y += 7) for (let x = 3; x < w; x += 7) { n++; if (L.some(b => x >= b[0] && x < b[2] && y >= b[1] && y < b[3])) c++; } eq(L.length, RP.WINS, 'окошек:'); ok(c / n > 0.88, `завалено ${w}×${h}: ${(c / n).toFixed(2)}`); eq(RP.winsOf(1, w, h).slice(0, 9), RP.winsOf(0.7, w, h).slice(0, 9), 'лежащее шевелится:'); eq(RP.winsOf(0.1, w, h, true), RP.winsOf(1, w, h).slice(0, RP.winsOf(0.1, w, h).length), '«меньше движения» — окошки падают:'); }
   ok(!/fillText|[А-Яа-я]{3,}/.test(ROT_SRC.slice(ROT_SRC.indexOf('const ROT_FS')).replace(/\/\/[^\n]*/g, '')), 'в печати падения слова');
   // падение печатается и там, где распада нет; кадр — тем же ходом
   const S = rotStand(960, 540); for (const kind of ['sand', 'ice', 'lake', 'junk']) { const L = S.frame({ sink: { h: 0.5, f: 0.5, kind, tick: 60 } }), u = L[L.length - 1].u; eq([L.length, u.uSink, u.uWinN[0] > 0], [2, [RP.SINK[kind], 0.5, 0.5, 1], kind === 'junk'], kind + ':'); }
