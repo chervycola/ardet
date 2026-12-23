@@ -652,7 +652,7 @@ function callUp() {
   const L = layer(); let z = (Math.random() * 4294967296) | 0;                          // зерно захода: чьи голоса, как высоко, кто заводит
   L.rnd = () => { z = (z + 0x6D2B79F5) | 0; let q = Math.imul(z ^ (z >>> 15), 1 | z); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; };
   const R = (a, b) => a + (b - a) * L.rnd();
-  L.mix = amp(1); L.dry = amp(0.6); L.air = filt('lowpass', 900, 0.4); L.far = amp(0.7); L.gust = amp(0.3); L.hiss = run(L, noise(), L.rnd() * 2);
+  L.mix = amp(1); L.dry = amp(0.6); L.air = filt('lowpass', 900, 0.4); L.far = amp(0.95); L.gust = amp(0.5); L.hiss = run(L, noise(), L.rnd() * 2);
   chain(L.mix, L.dry, L.air); L.wet = amp(0.8); const late = ctx.createDelay(0.05); late.delayTime.value = 0.019;
   chain(L.mix, spare || dunes(), L.wet, panner(-0.6), L.air); chain(L.wet, late, panner(0.6), L.air); spare = null; chain(L.air, L.far, amp(0.19), L.g);
   chain(run(L, wave(1.4), L.rnd() * 8), L.gust, L.far.gain);                                // доносит ветром: издали звук то ближе, то дальше
@@ -673,7 +673,7 @@ export function edgeCall(level) {
   if ((!callL && k <= 0) || !edgeReady()) return;
   const t = ctx.currentTime, L = callL || (callL = callUp()), R = L.rnd;
   if (ride(L, 0.95 * k ** 0.45, k > 0 ? 0.6 : 0.35, () => { if (callL === L) callL = null; })) {
-    for (const [par, v] of [[L.air.frequency, 850 * 4 ** k], [L.dry.gain, 0.6 + 0.8 * k], [L.wet.gain, 0.8 - 0.4 * k], [L.far.gain, 0.65 + 0.25 * k], [L.gust.gain, 0.45 - 0.3 * k], [L.low.gain, 0.016 + 0.034 * k]]) par.setTargetAtTime(v, t, 0.5);
+    for (const [par, v] of [[L.air.frequency, 850 * 4 ** k], [L.dry.gain, 0.6 + 0.8 * k], [L.wet.gain, 0.8 - 0.4 * k], [L.far.gain, 0.95 - 0.05 * k], [L.gust.gain, 0.5 - 0.35 * k], [L.low.gain, 0.016 + 0.034 * k]]) par.setTargetAtTime(v, t, 0.5);
     L.bass.frequency.setTargetAtTime(55 * (36.7 / 55) ** k, t, 0.9);
   }
   if (L.voices.length < Math.min(5, 2 + Math.floor(3.6 * k))) L.voices.push(voiceUp(L, ...L.cast[L.voices.length]));   // издали голосов двое, у кромки — пятеро; по одному за кадр
@@ -702,9 +702,9 @@ export function sinkSand(sec = 2.2) {
   if (t < sandTill) return;
   sandTill = t + len;
   const sr = ctx.sampleRate, b = ctx.createBuffer(1, Math.floor(sr * 1.7), sr), d = b.getChannelData(0);                  // крупа: каждая песчинка — отдельный удар
-  for (let i = 0; i < 2400; i++) d[Math.floor(Math.random() * d.length)] = (Math.random() < 0.5 ? -1 : 1) * (0.15 + 0.85 * Math.random() ** 3);
+  for (let i = 0; i < 1500; i++) d[Math.floor(Math.random() * d.length)] = (Math.random() < 0.5 ? -1 : 1) * (0.12 + 0.88 * Math.random() ** 4);
   const L = { src: [] }, lid = filt('lowpass', 9000, 0.5), g = amp(0), wavy = amp(0.7), grit = ctx.createBufferSource(); grit.buffer = b; grit.loop = true;
-  chain(run(L, grit), filt('bandpass', 3600, 0.5), amp(0.9), wavy); chain(run(L, noise(), Math.random() * 2), filt('bandpass', 4200, 0.5), amp(0.09), wavy); chain(run(L, noise(), Math.random() * 2), filt('lowpass', 170, 0.7), amp(0.3), wavy);
+  chain(run(L, grit), filt('bandpass', 3400, 0.6), amp(1.5), wavy); chain(run(L, noise(), Math.random() * 2), filt('bandpass', 4200, 0.5), amp(0.045), wavy); chain(run(L, noise(), Math.random() * 2), filt('lowpass', 170, 0.7), amp(0.3), wavy);
   chain(run(L, wave(19), Math.random() * 8), amp(0.5), wavy.gain); chain(wavy, lid, g, out);
   env(g, t, [[0.18, 0.3], [end * 0.55, 0.34], [end * 0.86, 0.16], [end, 0]]);
   lid.frequency.setValueAtTime(9000, t); lid.frequency.exponentialRampToValueAtTime(3800, t + end * 0.5); lid.frequency.exponentialRampToValueAtTime(240, t + end);
