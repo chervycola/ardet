@@ -993,18 +993,20 @@ export function emberShape() {
 // языки — по клеткам земли FLAME_CELL: { at — с какого языка, n — сколько, x, z — середина, r — охват }; угли — отдельно
 const FLAME_CELL = 180, FLAME_NEAR = 430, FLAME_FAR = 2720;
 export function flameBlocks(data) {
-  const cells = new Map(), ash = [], n = data.length / 8, live = [];
+  const cells = new Map(), ash = [], n = data.length / 8, one = k => data.subarray(k * 8, k * 8 + 8), blocks = [];
   for (let k = 0; k < n; k++) {
-    const q = data.subarray(k * 8, k * 8 + 8); if (q[7] >= 4) { ash.push(...q); continue; }
-    const key = Math.floor(q[0] / FLAME_CELL) + ':' + Math.floor(q[2] / FLAME_CELL); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(q);
+    if (data[k * 8 + 7] >= 4) { ash.push(k); continue; }
+    const key = Math.floor(data[k * 8] / FLAME_CELL) * 4096 + Math.floor(data[k * 8 + 2] / FLAME_CELL), c = cells.get(key);
+    if (c) c.push(k); else cells.set(key, [k]);
   }
-  const blocks = [];
+  const pack = list => { const d = new Float32Array(list.length * 8); list.forEach((k, i) => d.set(one(k), i * 8)); return d; };
+  let at = 0;
   for (const c of cells.values()) {
-    const X = c.map(q => q[0]), Z = c.map(q => q[2]), x = (Math.min(...X) + Math.max(...X)) / 2, z = (Math.min(...Z) + Math.max(...Z)) / 2;
-    blocks.push({ at: live.length / 8, n: c.length, x, z, r: Math.max(...c.map(q => Math.hypot(q[0] - x, q[2] - z) + q[4] + q[3])) });
-    for (const q of c) live.push(...q);
+    const X = c.map(k => data[k * 8]), Z = c.map(k => data[k * 8 + 2]), x = (Math.min(...X) + Math.max(...X)) / 2, z = (Math.min(...Z) + Math.max(...Z)) / 2;
+    blocks.push({ at, n: c.length, x, z, r: Math.max(...c.map((k, i) => Math.hypot(X[i] - x, Z[i] - z) + data[k * 8 + 3] + data[k * 8 + 4])) });
+    at += c.length;
   }
-  return { live: new Float32Array(live), ash: new Float32Array(ash), blocks };
+  return { live: pack([...cells.values()].flat()), ash: pack(ash), blocks };
 }
 // как рисовать клетку в этом кадре: 0 — не видна (за спиной, сбоку, дальше дальности), 1 — целиком, 2 — простым шаблоном
 export function blockLod(b, F) {
