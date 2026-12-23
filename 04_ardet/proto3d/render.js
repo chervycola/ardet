@@ -1462,8 +1462,12 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
   };
 
   // ── буферы ──
-  const vao = () => { const v = gl.createVertexArray(); gl.bindVertexArray(v); return v; };
-  const buf = (data, target = gl.ARRAY_BUFFER, usage = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, usage); return b; };
+  // made — буферы вещи, которую сейчас собирают (счёт — с её vao): запись вещи берёт их себе (bufs), и вместе с ней их отдаёт drop.
+  // Без этого после каждой пересборки места 14–16 МБ прежних буферов ждали сборщика мусора (проверка 23.12)
+  let made = [];
+  const vao = () => { const v = gl.createVertexArray(); gl.bindVertexArray(v); made = []; return v; };
+  const buf = (data, target = gl.ARRAY_BUFFER, usage = gl.STATIC_DRAW) => { const b = gl.createBuffer(); made.push(b); gl.bindBuffer(target, b); gl.bufferData(target, data, usage); return b; };
+  const drop = o => { if (!o) return; gl.deleteVertexArray(o.vao); for (const b of o.bufs) gl.deleteBuffer(b); };
   R.heightTexture = (H, w, h) => {
     const t = tex(7);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -1489,7 +1493,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     buf(L.nrm); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
     buf(L.idx, gl.ELEMENT_ARRAY_BUFFER);
     gl.bindVertexArray(null);
-    R.levels.push({ vao: v, n: L.idx.length, toneTex, decalTex, heightTex, roadTex, hn: [L.nx, L.ny], rect: L.rect, shadow: L.shadow !== false });
+    R.levels.push({ vao: v, bufs: made, n: L.idx.length, toneTex, decalTex, heightTex, roadTex, hn: [L.nx, L.ny], rect: L.rect, shadow: L.shadow !== false });
   };
   const quad = new Float32Array([-0.5, 0, 0.5, 0, -0.5, 1, 0.5, 1]);
   R.setCards = (data, count, atlasTex) => {            // data: по 12 чисел на карточку
@@ -1498,7 +1502,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     const cb = buf(data, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW);
     for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(1 + i); gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(1 + i, 1); }
     gl.bindVertexArray(null);
-    R.cards = { vao: v, count, atlasTex, buf: cb };
+    R.cards = { vao: v, bufs: made, count, atlasTex, buf: cb };
   };
   R.addSolid = (mesh, atlasTex) => {                    // mesh: pos, nrm, uv, idx
     const v = vao();
@@ -1508,7 +1512,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     if (mesh.mat) { buf(mesh.mat); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 0, 0); }   // объём из плана: как лежит штрих
     buf(mesh.idx, gl.ELEMENT_ARRAY_BUFFER);
     gl.bindVertexArray(null);
-    R.solids.push({ vao: v, n: mesh.idx.length, atlasTex, on: true });
+    R.solids.push({ vao: v, bufs: made, n: mesh.idx.length, atlasTex, on: true });
     return R.solids[R.solids.length - 1];
   };
   // формы: key — имя (по нему включают и обновляют); dynamic — пересобирается каждый кадр (огонь, фигура);
@@ -1523,7 +1527,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
       m.bn = buf(mesh.nrm, gl.ARRAY_BUFFER, usage); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
       m.ba = buf(mesh.att, gl.ARRAY_BUFFER, usage); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
       m.bq = buf(mesh.pat, gl.ARRAY_BUFFER, usage); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
-      m.bi = buf(mesh.idx, gl.ELEMENT_ARRAY_BUFFER, usage);
+      m.bi = buf(mesh.idx, gl.ELEMENT_ARRAY_BUFFER, usage); m.bufs = made;
       gl.bindVertexArray(null);
       R.models.set(key, m);
     } else {
@@ -1540,31 +1544,28 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
   };
   R.updateCards = data => { if (!R.cards) return; gl.bindBuffer(gl.ARRAY_BUFFER, R.cards.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); };
   R.setSparks = data => {                               // искры: по 4 числа, каждый кадр
-    if (!R.sparks) { const v = vao(); const b = buf(data, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); R.sparks = { vao: v, buf: b, n: 0 }; }
+    if (!R.sparks) { const v = vao(); const b = buf(data, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); R.sparks = { vao: v, bufs: made, buf: b, n: 0 }; }
     else { gl.bindBuffer(gl.ARRAY_BUFFER, R.sparks.buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); }
     R.sparks.n = data.length / 4;
   };
   R.setDust = data => {
-    if (!R.dustPts) { const v = vao(); const b = buf(data, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); R.dustPts = { vao: v, buf: b, n: 0 }; }
+    if (!R.dustPts) { const v = vao(); const b = buf(data, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); R.dustPts = { vao: v, bufs: made, buf: b, n: 0 }; }
     else { gl.bindBuffer(gl.ARRAY_BUFFER, R.dustPts.buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); }
     R.dustPts.n = data.length / 4;
   };
   // сцену — долой (перед сборкой другого места): буферы и картинки прежней освобождаются
   R.reset = () => {
-    const delVao = o => { if (o && o.vao) gl.deleteVertexArray(o.vao); };
-    for (const L of R.levels) { delVao(L); for (const t of [L.toneTex, L.decalTex, L.heightTex, ...(L.roadTex ? [L.roadTex.r, L.roadTex.g, L.roadTex.land] : [])]) if (t) gl.deleteTexture(t); }
-    for (const S of R.solids) delVao(S);
-    for (const m of R.models.values()) { delVao(m); for (const b of [m.bp, m.bn, m.ba, m.bq, m.bi]) gl.deleteBuffer(b); }
-    delVao(R.cards); delVao(R.points); delVao(R.sparks); delVao(R.dustPts);
+    for (const L of R.levels) { drop(L); for (const t of [L.toneTex, L.decalTex, L.heightTex, ...(L.roadTex ? [L.roadTex.r, L.roadTex.g, L.roadTex.land] : [])]) if (t) gl.deleteTexture(t); }
+    for (const o of [...R.solids, ...R.models.values(), R.cards, R.points, R.sparks, R.dustPts]) drop(o);
     if (R.cards && R.cards.atlasTex) gl.deleteTexture(R.cards.atlasTex);
     R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.sparks = null; R.dustPts = null; R.holes = packHoles();
   };
   R.setPoints = data => {                               // по 4 числа: x, y, z, величина
-    if (R.points) { gl.deleteVertexArray(R.points.vao); if (R.points.b) gl.deleteBuffer(R.points.b); }   // лист по часу меняет точки на ходу: прежние — прочь
+    drop(R.points);                                      // лист по часу меняет точки на ходу: прежние — прочь
     const v = vao();
-    const b = buf(data); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+    buf(data); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
-    R.points = { vao: v, n: data.length / 4, b };
+    R.points = { vao: v, bufs: made, n: data.length / 4 };
   };
 
   // ── кадры ──

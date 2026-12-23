@@ -271,8 +271,8 @@ function titleCss() {
 const WAIT_SAY = (fs.readFileSync(path.join(__dirname, 'proto3d/shell.js'), 'utf8').match(/\nexport const WAIT_SAY = '([^'\n]+)';/) || [])[1];
 if (!WAIT_SAY) throw new Error('в proto3d/shell.js не найдены слова строки ожидания (WAIT_SAY)');
 const EARLY_GO = "(function(){var b=document.getElementById('entry-btn'),a=document.getElementById('entry-art'),w=null;if(!b)return;"
-  + "function go(){if(window.__fallIn)return;window.__fallIn=true;b.classList.add('on');"
-  + "if(a&&!w&&!(window.__p3&&window.__p3.error)){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent=" + JSON.stringify(WAIT_SAY) + ";a.appendChild(w);}"
+  + "function go(){if(window.__fallIn||(window.__p3&&window.__p3.error))return;window.__fallIn=true;b.classList.add('on');"
+  + "if(a&&!w){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent=" + JSON.stringify(WAIT_SAY) + ";a.appendChild(w);}"
   + "try{if(window.ArdetAudio)window.ArdetAudio.unlock();if(window.ArdetFS&&window.matchMedia&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)window.ArdetFS.enter();}catch(e){}}"
   + "function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='\u0443'))return;e.preventDefault();go();}"
   + "b.addEventListener('click',go);document.addEventListener('keydown',key);"

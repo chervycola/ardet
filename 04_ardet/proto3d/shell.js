@@ -90,9 +90,14 @@ export function initShell(h) {
     try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* захвата нет — щелчок по кадру */ }
   };
 
+  // мир не соберётся (main.js fail: нет WebGL2, сборка сорвалась): причина уже стоит под кнопкой — строку не трогаем, кнопку
+  // отпускаем, ни звука, ни полного экрана
+  const broken = () => !!(window.__p3 && window.__p3.error);
+
   // вход: жест разблокирует звук, заставка играет целиком, дальше эфир — трек кольца (как в игре: main.js startGame).
   // late — нажали раньше, чем встал бандл: жест взял встроенный скрипт страницы (build.js: звук, весь экран), вход — сейчас
   function go(late = false) {
+    if (broken()) { const b = document.querySelector('#entry-btn'); if (b) b.classList.remove('on'); return; }
     want = true;
     awake();
     const A = window.ArdetAudio;
@@ -106,7 +111,7 @@ export function initShell(h) {
   }
   function tryEnter() {
     if (!want || entered) return;
-    if (!h.ready()) { waitLine(!(window.__p3 && window.__p3.error)); return; }   // мир не соберётся — ждать нечего (main.js fail)
+    if (!h.ready()) { waitLine(true); return; }
     entered = true;
     if (entry) entry.style.display = 'none';
     document.documentElement.classList.add('p3in');

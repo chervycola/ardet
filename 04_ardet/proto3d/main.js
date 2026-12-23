@@ -2363,7 +2363,7 @@ function bindInput(canvas) {
       return;
     }
     mouseDown = true;
-    if (cart || talk) return;                              // на карте мышь не нужна: курсор виден; в разговоре — кнопки протокола (У7)
+    if (cart || talk || isLiaisonOpen()) return;           // на карте мышь не нужна: курсор виден; в разговоре — кнопки протокола (У7); открыта строка Ё — пишут, закроют — мышь возьмёт первый шаг (В1)
     askLock();
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());   // меню браузера над кадром не нужно: правая кнопка — не дело (В3 д); над бумагой оно остаётся — текст копируют
@@ -2612,7 +2612,7 @@ function draw() {
     sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
     lights: lightBuf, lightsS: lightBufS, lightK, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
     haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, moonInk: sky.az === undefined ? MOON_INK : 0.4, moonCut: sky.az === undefined ? 1 : 0, fireZ: UND ? 1e9 : 7000, idZ: 900,
-    skyTone: sky.bone,                                   // небо костью (?sky=bone; sky.js): тон у горизонта, к зениту, крутизна, вид солнца, доля виньетки; без флага — нет
+    skyTone: sky.bone,                                   // небо костью (?sky=bone; sky.js skyProbe) — семь чисел: тон у горизонта, к зениту, крутизна, вид солнца, доля виньетки, контур против неба, доля строк развёртки; без флага — нет
     wake: wakeAll,
     plate: pl, mis: misregAt(pl, tk), scr: CALM ? null : scratchUniforms(pl, tk / 60, R.w, R.h, plateK()), dry: penDry(S.phase), tick: tk, glitch: sw ? sw.glitch : 0, gclock: glitchClock(tk, CALM), seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1, dark: darkF, frost: UND ? UND.frostScreen : 0,
     // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
@@ -2696,10 +2696,18 @@ const dbgOn = () => !GAME || $('p3').classList.contains('dbg');
 
 function fail(e) {
   console.error(e);
-  const el = $('p3load'); if (el) { el.hidden = false; el.textContent = 'проба не собралась: ' + (e && e.message || e); }
+  const why = 'проба не собралась: ' + (e && e.message || e);
+  const el = $('p3load'); if (el) { el.hidden = false; el.textContent = why; }
   window.__p3 = { error: String(e && e.stack || e) };
-  // мир не соберётся (нет WebGL2, сборка сорвалась): строка под кнопкой обещала бы «несколько секунд» без срока (проверка быстрых
-  // правок 23.12). Нажали уже после — её не ставят ни ранний скрипт (build.js EARLY_GO), ни оболочка (shell.js tryEnter): оба видят error
-  const w = document.querySelector('#entry-wait'); if (w) w.hidden = true;
+  // мир не соберётся (нет WebGL2, сборка сорвалась). Строка сборки лежит под заглавной — её не видно: на странице стояла одна
+  // нажатая кнопка на чёрном (проверка сведённого 23.12). Та же причина — первой строкой, без журнала шейдера — встаёт под кнопкой
+  // на место «несколько секунд», кнопка отпущена: входить некуда. Нажмут после — строку никто не снимет и кнопка не залипнет:
+  // ранний скрипт (build.js EARLY_GO) и оболочка (shell.js go) видят error
+  const art = document.querySelector('#entry-art'), btn = document.querySelector('#entry-btn');
+  if (art) {
+    let w = document.querySelector('#entry-wait'); if (!w) { w = document.createElement('div'); w.id = 'entry-wait'; w.setAttribute('role', 'status'); art.append(w); }
+    w.className = 'why'; w.textContent = why.split('\n')[0]; w.hidden = false;
+  }
+  if (btn) btn.classList.remove('on');
 }
 boot().catch(fail);

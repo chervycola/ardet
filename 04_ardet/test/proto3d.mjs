@@ -6309,7 +6309,7 @@ test('вагонетка v2 · правки 2: кнопки оболочки п�
   ok(!/rgba|opacity|blur|shadow/.test(css.replace('box-shadow: 0 0 0 1px var(--bone);', '')), 'у кнопки стука на карте полупрозрачная смесь: ' + css);
 });
 
-test('вагонетка v2: цена — кадр карты ≤ 2 мс (медиана), смена вида ≤ 50 мс (у каждого вида — лучший из трёх замеров: под чужой нагрузкой единичный замер растягивается; и холодная сборка — одиночная, в новые буферы, медиана ≤ 50 мс); с пасхалками в кадре — в атласе и на листе, стол и телефон', () => {
+test('вагонетка v2: цена — кадр карты ≤ 2 мс (медиана), смена вида ≤ 50 мс (у каждого вида — лучший из трёх замеров: под чужой нагрузкой единичный замер растягивается; и холодная сборка — в новые буферы, тоже лучшая из трёх, медиана ≤ 50 мс); с пасхалками в кадре — в атласе и на листе, стол и телефон', () => {
   const med = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
   for (const [style, w, h, small] of [['atlas', 960, 540, false], ['sheet', 960, 540, false], ['sheet', 585, 1266, true]]) {
     const walked = new Map(); CRT.walkAdd(walked, 'W', 0, 6000); CRT.walkAdd(walked, 'S', 0, 8000);
@@ -6317,7 +6317,7 @@ test('вагонетка v2: цена — кадр карты ≤ 2 мс (мед
     for (const k of CART_NET.views) M.prepare(k);
     const lay = []; for (const k of CART_NET.views) { let best = Infinity; for (let r = 0; r < 3; r++) { M.drop(); const t0 = performance.now(); M.layout(k); best = Math.min(best, performance.now() - t0); } lay.push(best); }
     // холодная сборка: без запаса буферов (всё — новое, как первая сборка вида и сборка мусора за ней); тёплая её не видела
-    const cold = []; for (const k of CART_NET.views) { M.drop(true); const t0 = performance.now(); M.layout(k); cold.push(performance.now() - t0); }
+    const cold = []; for (const k of CART_NET.views) { let best = Infinity; for (let r = 0; r < 3; r++) { M.drop(true); const t0 = performance.now(); M.layout(k); best = Math.min(best, performance.now() - t0); } cold.push(best); }
     const st = v2at('S', 300, 1, 300, CRT.EGGS); const fr = [];
     for (let i = 0; i < 180; i++) { CRT.cartStep(CART_NET, st, 1 / 60, { fwd: true }); M.layout(CRT.viewOf(CART_NET, st)); M.draw(st, { t: i / 60, knocks: [i / 60 - 0.5], now: i / 60 }); fr.push(M.ms.frame); }
     const s2 = v2at('WN', 6000), e2 = eggRing('WN', 6000), s3 = v2at('S', 4000), e3 = eggCat(s3, 'walk', 0), bs = CART_NET.stations.find(S => S.key === 'basement'), s4 = v2at('W', bs.s), e4 = CEGG.eggState(CART_NET);
@@ -6439,7 +6439,7 @@ test('У7 · стол: клавиши не миру — помеченные, с
   const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html'), at = read('../src/audio/ardet-tracks.js');
   ok(/window\.addEventListener\('keydown', e => \{\n(\s*\/\/[^\n]*\n)*\s*if \(!keyForWorld\(e\)\) return;\n\s*if \(S\.held \|\| S\.busy\) return;/.test(mn), 'клавиши мира не сверяются раньше всего');
   ok(/const relock = !!document\.pointerLockElement;\n\s*freeLock\(\);\n\s*talk = \{ loc, lines, set, i: 0, name: opts\.name, relock \};/.test(mn) && /function freeLock\(\) \{\n  if \(document\.pointerLockElement && document\.exitPointerLock\) \{ lockOwn = true; document\.exitPointerLock\(\); \}\n\}/.test(mn), 'в разговоре мышь не отпускается (щелчок по «— Уйти» листал реплику)');
-  ok(/if \(cart \|\| talk\) return;\s*\/\/ на карте мышь не нужна[^\n]*\n\s*askLock\(\);\n/.test(mn) && /function askLock\(\) \{\n  const c = \$\('p3c'\);\n  try \{ const p = c\.requestPointerLock && c\.requestPointerLock\(\); if \(p && p\.catch\) p\.catch\(\(\) => \{\}\); \}/.test(mn), 'в разговоре щелчок по кадру снова берёт мышь');
+  ok(/if \(cart \|\| talk \|\| isLiaisonOpen\(\)\) return;\s*\/\/ на карте мышь не нужна[^\n]*\n\s*askLock\(\);\n/.test(mn) && /function askLock\(\) \{\n  const c = \$\('p3c'\);\n  try \{ const p = c\.requestPointerLock && c\.requestPointerLock\(\); if \(p && p\.catch\) p\.catch\(\(\) => \{\}\); \}/.test(mn), 'в разговоре щелчок по кадру снова берёт мышь');
   // фишка «F» — в самой плашке дела (критика 22.12, И3), только при мыши: на телефоне плашка без фишки
   const hov = (pg.match(/@media \(hover: hover\) \{\n([\s\S]*?)\n\}/) || [])[1] || '';
   ok(/#p3bUse::before \{ content: 'F'; \}/.test(hov) && !/content: 'F'/.test(pg.replace(hov, '')), 'фишки «F» у кнопки дела нет (или она и на телефоне)');
@@ -6724,7 +6724,7 @@ test('У3 · экран не гаснет: замок экрана — при в
   ok(K(nav, { visibilityState: 'visible' }) && calls.join() === 'screen' && caught.length === 1, 'замок экрана не просится или отказ не ловится');
   eq(K(nav, { visibilityState: 'hidden' }), null, 'спрятанный лист просит замок:'); eq(calls.length, 1, 'просьб:');
   eq([K({}, { visibilityState: 'visible' }), K(null, null), K({ wakeLock: { request: () => { throw new Error('нет'); } } }, { visibilityState: 'visible' })], [null, null, null], 'без замка у браузера:');
-  ok(/function go\(late = false\) \{\n    want = true;\n    awake\(\);/.test(sh) && /document\.addEventListener\('visibilitychange', \(\) => \{ if \(want\) awake\(\); \}\);/.test(sh), 'вход не просит замок экрана или вернувшийся лист его не возвращает');
+  ok(/function go\(late = false\) \{\n    if \(broken\(\)\) [^\n]*\n    want = true;\n    awake\(\);/.test(sh) && /document\.addEventListener\('visibilitychange', \(\) => \{ if \(want\) awake\(\); \}\);/.test(sh), 'вход не просит замок экрана или вернувшийся лист его не возвращает');
 });
 
 test('У7 · мышь смотрит сразу: вход жестом в готовый мир — захват кадра; мир не готов, палец или карта вагонетки — как прежде', () => {
@@ -6734,7 +6734,7 @@ test('У7 · мышь смотрит сразу: вход жестом в гот
   ok(/const cv = \$\('p3c'\)/.test(lm) && /p3\.classList\.contains\('cart'\)/.test(lm) && /matchMedia\('\(pointer: fine\)'\)\.matches/.test(lm) && /cv\.requestPointerLock\(\)/.test(lm) && /p\.catch\(\(\) => \{\}\)/.test(lm), 'захват — не кадра, или на карте вагонетки, или при пальце');
   // ранний вход (мир ещё собирался) жеста не имеет — захвата нет, как прежде: первым щелчком по кадру (вне карты и вне
   // разговора: в разговоре мышь отпущена — У7 исполнителя A)
-  ok(/if \(window\.__fallIn && title\) title\.go\(true\);/.test(sh) && /if \(cart \|\| talk\) return;\s+\/\/ на карте мышь не нужна/.test(read('../proto3d/main.js')), 'ранний вход захватывает мышь без жеста или щелчок по кадру больше не захватывает');
+  ok(/if \(window\.__fallIn && title\) title\.go\(true\);/.test(sh) && /if \(cart \|\| talk \|\| isLiaisonOpen\(\)\) return;\s+\/\/ на карте мышь не нужна/.test(read('../proto3d/main.js')), 'ранний вход захватывает мышь без жеста или щелчок по кадру больше не захватывает');
 });
 
 // ── СТЫК ДВУХ ВЕТОК БЫСТРЫХ ПРАВОК 21.12: исполнитель A (У1–У4, У7–У11) и исполнитель B (Г1–Г4, У5, У6, У3, У7) ──
@@ -6756,10 +6756,11 @@ test('стык A·B · мышь: вход жестом в готовый мир 
   };
   // мир (A): щелчок по кадру, начало разговора и уход из него — дословно из main.js; разговор у них общий. lockOwn — «захват
   // сняла сама игра» (pointerlockchange по ней не считает это Esc)
-  const world = new Function('canvas', 'document', '$', 'S', 'TALK', 'tap', 'stick', 'lookTouch', 'showStick', 'wakeSkip', 'closeLook', 'drawTalk', 'nileTalk', 'refreshName',
+  const world = new Function('canvas', 'document', '$', 'S', 'TALK', 'tap', 'stick', 'lookTouch', 'showStick', 'wakeSkip', 'closeLook', 'drawTalk', 'nileTalk', 'refreshName', 'isLiaisonOpen',
     'let talk = null, cart = null, seam = null, mouseDown = false, lockOwn = false;\n' + cut(mn, "  canvas.addEventListener('pointerdown', e => {", "  window.addEventListener('pointerup', e => {")
     + fnSrc(mn, 'askLock') + fnSrc(mn, 'freeLock') + fnSrc(mn, 'talkOpen') + fnSrc(mn, 'talkLeave') + '\nreturn { talkOpen, talkLeave, get own() { return lockOwn; }, get talk() { return talk; } };')(cv, doc, id => els[id] || el(), { lookOpen: false }, { talkPick: () => ({ lines: ['Пришёл.', 'Уйти'], set: 0 }), talkStart() {}, talkEnd() {} },
-    { id: -1 }, { on: false }, { id: -1 }, () => {}, () => {}, () => {}, () => {}, () => null, () => {});
+    { id: -1 }, { on: false }, { id: -1 }, () => {}, () => {}, () => {}, () => {}, () => null, () => {}, () => note);
+  let note = false;
   const click = () => cv.on.pointerdown({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 640, clientY: 360, timeStamp: 0 });
   const locked = () => doc.pointerLockElement === cv;
   // вход жестом в готовый мир — мышь взята без щелчка по кадру
@@ -6776,6 +6777,9 @@ test('стык A·B · мышь: вход жестом в готовый мир 
   // захвата до беседы не было — после неё не просим (возьмёт клавиша хода или щелчок)
   doc.exitPointerLock(); world.talkOpen({ id: 'jester_home' }); ok(world.talk.relock === false, 'беседа без захвата помечена «вернуть захват»'); world.talkLeave(true);
   ok(!locked() && cv.asks === 3, 'после беседы без захвата он попросился: просьб ' + cv.asks);
+  // открыта строка Ё — пишут: щелчок по кадру мышь не берёт (проверка сведённого 23.12: курсор пропадал посреди записки); закрыли — берёт
+  note = true; click(); ok(!locked() && cv.asks === 3, 'щелчок по кадру при открытой строке Ё взял мышь'); note = false; click(); ok(locked() && cv.asks === 4, 'строка Ё закрыта, а щелчок по кадру мышь не берёт');
+  doc.exitPointerLock();
   // в листе: дочитал реплики или нажал «Уйти» — ушёл рукой; закрытие бумаги (Esc, смена места) — нет
   ok(/else talkLeave\(true\); \}\n/.test(mn) && /if \(!pageHeld\(evAt - pageAt\)\) talkLeave\(true\); \}\); op\.append\(lv\); \}/.test(mn) && /if \(talk\) \{ talkLeave\(\); return; \}/.test(mn), 'уход рукой и уход закрытием бумаги не различаются');
   // ранний вход (нажали до бандла) и вход в мир, который дособрался позже, — без жеста: мышь не берётся, как прежде
@@ -6882,7 +6886,7 @@ const OLD_BUILT = what => { const pages = ['index.html', 'mobile.html', 'ardet.h
 // страница до бандла — как её видит ранний скрипт: кнопка, рамка картины, документ; что и когда положено в рамку
 const earlyPage = (win = {}) => {
   const H = {}, D = {}, cls = new Set(), kids = [], made = [];
-  const btn = { addEventListener: (t, f) => { H[t] = f; }, removeEventListener: (t, f) => { if (H[t] === f) delete H[t]; }, classList: { add: c => cls.add(c) } };
+  const btn = { addEventListener: (t, f) => { H[t] = f; }, removeEventListener: (t, f) => { if (H[t] === f) delete H[t]; }, classList: { add: c => cls.add(c), remove: c => cls.delete(c) } };
   const put = el => { kids.push({ el, on: cls.has('on') }); return el; };
   const art = { appendChild: put, append: put, querySelector: q => (q === '#entry-wait' ? (kids.map(k => k.el).find(e => e.id === 'entry-wait') || null) : null) };
   const doc = { getElementById: id => ({ 'entry-btn': btn, 'entry-art': art })[id] || null, createElement: tag => { const el = { tag, id: '', hidden: false, attrs: {}, textContent: '', setAttribute(k, v) { this.attrs[k] = v; } }; made.push(el); return el; },
@@ -6903,7 +6907,7 @@ test('П6 · строка ожидания встаёт вместе с нажа
     eq([el.tag, el.id, el.attrs.role, el.textContent, el.hidden, on], ['div', 'entry-wait', 'status', SH.WAIT_SAY, false, true], f + ': строка раннего скрипта (последнее — кнопка уже нажата):');
     q.H.click({}); q.D.keydown({ key: 'Enter', preventDefault() {} });
     eq([q.kids.length, q.made.length], [1, 1], f + ': повторное нажатие ставит вторую строку:');
-    ok(/b\.classList\.add\('on'\);if\(a&&!w&&!\(window\.__p3&&window\.__p3\.error\)\)\{w=document\.createElement\('div'\);w\.id='entry-wait';/.test(src), f + ': строка — не сразу за нажатой кнопкой');
+    ok(/b\.classList\.add\('on'\);if\(a&&!w\)\{w=document\.createElement\('div'\);w\.id='entry-wait';/.test(src), f + ': строка — не сразу за нажатой кнопкой');
     // кнопку и рамку скрипт берёт сразу: бандл позже подменяет getElementById (shim.js) — нажатие и тогда ставит строку в настоящую рамку
     const p = earlyPage(); new Function('window', 'document', 'navigator', src)(p.win, p.doc, {});
     p.doc.getElementById = () => ({ appendChild() { throw new Error('строка ушла в пустой холст'); } });
@@ -6923,17 +6927,33 @@ test('П6 · строка ожидания встаёт вместе с нажа
     s.waitLine(true); eq([q.kids.length, q.made.length, early.hidden], [1, 1, false], 'оболочка поставила вторую строку или спрятала готовую:');
     s.waitLine(false); eq(early.hidden, true, 'мир собрался, а строка раннего скрипта стоит:');
   }
-  { // мир не соберётся (нет WebGL2, сборка сорвалась): строка обещала бы «несколько секунд» без срока. Нажали до сбоя — fail её прячет;
-    // нажали после — не ставят ни ранний скрипт, ни оболочка
-    const failSrc = fnSrc(read('../proto3d/main.js'), 'fail');
-    const q = earlyPage(); new Function('window', 'document', 'navigator', read('../build/index.html').match(EARLY_RE)[1])(q.win, q.doc, {}); q.H.click({});
-    const load = { hidden: true, textContent: '' }, log = [];
-    const boom = (win, art) => new Function('$', 'window', 'document', 'console', failSrc + '\nfail(new Error("WebGL2 недоступен"));')(id => (id === 'p3load' ? load : null), win, { querySelector: art.querySelector }, { error: e => log.push(e.message) });
-    eq(q.kids[0].el.hidden, false, 'до сбоя строка ожидания:'); boom(q.win, q.art);
-    eq([q.kids[0].el.hidden, load.hidden, /WebGL2/.test(load.textContent), /WebGL2/.test(q.win.__p3.error), log.length], [true, false, true, true, 1], 'мир не собрался — строка ожидания спрятана, причина сказана:');
-    for (const f of ['../build/ardet3d.html', '../build/index.html']) { const late = earlyPage(); boom(late.win, late.art); new Function('window', 'document', 'navigator', read(f).match(EARLY_RE)[1])(late.win, late.doc, {}); late.H.click({}); eq([late.kids.length, late.cls.has('on')], [0, true], f + ': нажали после сбоя — строк, кнопка нажата:'); }
-    const lines = [], go = win => new Function('window', 'h', 'waitLine', 'entry', 'document', 'let entered = false, want = true, resume = null;\n' + cutY(sh, '  function tryEnter() {', '  const title = initTitle(') + '\ntryEnter(); return entered;')(win, { ready: () => false, enter() { throw new Error('вход в несобранный мир'); } }, on => lines.push(on), null, null);
-    eq([go({}), go({ __p3: { ready: false } }), go({ __p3: { error: 'нет WebGL2' } }), lines], [false, false, false, [true, true, false]], 'оболочка: мир собирается — строка есть; мир не соберётся — строки нет:');
+  { // мир не соберётся (нет WebGL2, сборка сорвалась): строка сборки с причиной лежит под заглавной, её не видно. fail ставит причину на
+    // место строки ожидания (нет её — заводит сам) — первой строкой, без журнала — и отпускает кнопку. Нажали после сбоя — причину никто
+    // не снимает, кнопка не залипает: ни ранний скрипт, ни оболочка не ждут, не будят звук и не уходят в полный экран
+    const failSrc = fnSrc(read('../proto3d/main.js'), 'fail'), WHY = 'проба не собралась: WebGL2 недоступен', load = { hidden: true, textContent: '' }, log = [];
+    const docOf = q => ({ createElement: q.doc.createElement, querySelector: t => (t === '#entry-art' ? q.art : t === '#entry-btn' ? q.btn : q.art.querySelector(t)) });
+    const boom = q => new Function('$', 'window', 'document', 'console', failSrc + '\nfail(new Error("WebGL2 недоступен\\nжурнал шейдера"));')(id => (id === 'p3load' ? load : null), q.win, docOf(q), { error: e => log.push(e.message) });
+    const see = q => [q.kids.map(({ el }) => [el.id, el.attrs.role, el.className, el.textContent, el.hidden]), q.cls.has('on')], STANDS = [[['entry-wait', 'status', 'why', WHY, false]], false];
+    for (const f of ['../build/ardet3d.html', '../build/index.html']) {
+      const page = () => { const q = earlyPage(); new Function('window', 'document', 'navigator', read(f).match(EARLY_RE)[1])(q.win, q.doc, {}); return q; };
+      const q = page(); q.H.click({}); eq([q.kids.length, q.kids[0].el.textContent, q.cls.has('on')], [1, SH.WAIT_SAY, true], f + ': нажали до сбоя — строка ожидания и нажатая кнопка:');
+      boom(q); eq(see(q), STANDS, f + ': нажали, потом сбой — причина на месте строки ожидания, кнопка отпущена:');
+      const l = page(); boom(l); eq(see(l), STANDS, f + ': сбой без нажатия — причина стоит:');
+      l.H.click({}); l.D.keydown({ key: 'Enter', preventDefault() {} }); eq([see(l), !!l.win.__fallIn], [STANDS, false], f + ': нажали после сбоя — причина стоит, кнопка не залипла, вход не ждёт:');
+    }
+    eq([load.hidden, load.textContent.startsWith(WHY), log.length], [false, true, 4], 'строка сборки под заглавной — как была:');
+    // листа без заглавной (проба proto3d.html) причина под кнопкой не касается
+    const bare = {}; new Function('$', 'window', 'document', 'console', failSrc + '\nfail(new Error("x"));')(() => null, bare, { querySelector: () => null, createElement() { throw new Error('строку завели без заглавной'); } }, { error() {} });
+    ok(/x/.test(bare.__p3.error), 'сбой в пробе не записан');
+    // оболочка: мир собирается — нажали, строка ожидания есть; мир не соберётся — кнопку отпускает и больше ничего
+    const run = p3 => { const calls = [], q = earlyPage({ ...p3, ArdetAudio: { unlock: () => calls.push('звук'), playOnce() {} }, ArdetFS: { enter: () => calls.push('весь экран') }, matchMedia: () => ({ matches: true }) }); q.cls.add('on');
+      const inn = new Function('window', 'h', 'waitLine', 'entry', 'document', 'awake', 'lockMouse', 'let entered = false, want = false, resume = null;\n' + cutY(sh, '  const broken = () => ', '  const title = initTitle(') + '\ngo(); return entered;')(
+        q.win, { ready: () => false, enter() { throw new Error('вход в несобранный мир'); } }, on => calls.push('строка ожидания ' + on), null, docOf(q), () => calls.push('не гаснуть'), () => calls.push('мышь'));
+      return [inn, calls.join(', '), q.cls.has('on')]; };
+    const WAITS = [false, 'не гаснуть, звук, весь экран, строка ожидания true', true];
+    eq([run({}), run({ __p3: { ready: false } }), run({ __p3: { error: 'нет WebGL2' } })], [WAITS, WAITS, [false, '', false]], 'оболочка: мир собирается / собирается / не соберётся:');
+    // причина длиннее строки ожидания — переносится и не шире экрана
+    ok(/\n#entry-wait\.why \{ width: max-content; max-width: min\(76vw, 520px\); box-sizing: border-box; white-space: normal;/.test(read('../src/style.css')), 'причина под кнопкой не переносится');
   }
   { // не нажимали: строки нет (пустой холст подмены за неё не принят) — оболочка ставит свою, теми же словами
     const q = earlyPage(), s = shell(q);
@@ -7103,15 +7123,17 @@ test('И2 · опись эфира — кожей бумаги игры: глу�
   ok(rules.length > 100 && label.length >= 3 && label.every(([, d]) => !/(?:^|[;\s])(?:background|box-shadow|backdrop-filter|color|border|font|width|height|filter)[\w-]*\s*:/.test(d)), 'лист задаёт вид ярлыка ♫: ' + label.map(r => r.join(' {')).join(' | '));
 });
 
-test('Д3 · у порога — без карточек квартала: зона у двери и на первых шагах к костру, поляна дома прежняя; в 30/60/100 ед. от двери карточек было 1/2/8 — стало 0/0/0', () => {
-  const mn = read('../proto3d/main.js'), Z = WH.doorFree, { R, PATH } = WH.DOOR_FREE;
-  eq([R, PATH], [110, 120], 'мера зоны:'); eq(WH.HOUSE_CLEAR, [-21, 21, -33, 5], 'поляна дома:');
+test('Д3 · у порога — без карточек квартала: зона у двери, на первых шагах к костру и по оси двери, поляна дома прежняя; в 30/60/100 ед. от двери карточек было 1/2/8 — стало 0/0/0, прямо от двери ближайшая была в 133 ед. — стала дальше 250', () => {
+  const mn = read('../proto3d/main.js'), Z = WH.doorFree, { R, PATH, AXIS, SIDE } = WH.DOOR_FREE;
+  eq([R, PATH, AXIS, SIDE], [110, 120, 200, 70], 'мера зоны:'); eq(WH.HOUSE_CLEAR, [-21, 21, -33, 5], 'поляна дома:');
   // форма зоны: круг у двери и полоса той же ширины вдоль первых шагов прямой к костру
   const d0 = [0, 0], f0 = [600, 0];
   eq([Z(0, 0, d0, f0), Z(-109, 0, d0, f0), Z(-111, 0, d0, f0), Z(0, 109, d0, f0), Z(0, -111, d0, f0)], [true, true, false, true, false], 'круг у двери:');
-  eq([Z(120, 109, d0, f0), Z(120, -109, d0, f0), Z(60, 111, d0, f0), Z(229, 0, d0, f0), Z(231, 0, d0, f0), Z(190, 80, d0, f0), Z(200, 80, d0, f0)], [true, true, false, true, false, true, false], 'полоса вдоль пути и её конец:');
-  // путь в другую сторону — и полоса туда же: на юг; наискось (3 : 4)
-  eq([Z(0, 229, d0, [0, 600]), Z(0, 231, d0, [0, 600]), Z(229, 0, d0, [0, 600]), Z(-8, 156, d0, [300, 400]), Z(137.4, 183.2, d0, [300, 400]), Z(138.6, 184.8, d0, [300, 400]), Z(184.8, 138.6, d0, [300, 400])], [true, false, false, true, true, false, false], 'зона не поворачивается за путём:');
+  eq([Z(120, 109, d0, f0), Z(120, -109, d0, f0), Z(60, -111, d0, f0), Z(229, 0, d0, f0), Z(231, 0, d0, f0), Z(190, 80, d0, f0), Z(200, 80, d0, f0)], [true, true, false, true, false, true, false], 'полоса вдоль пути и её конец:');
+  // по оси двери (дверь выходит на юг, путь — нет): полоса SIDE в обе стороны, до AXIS с полукругом; на север её нет
+  eq([Z(0, 269, d0, f0), Z(0, 271, d0, f0), Z(69, 150, d0, f0), Z(-69, 150, d0, f0), Z(71, 150, d0, f0), Z(-71, 150, d0, f0), Z(0, -150, d0, f0)], [true, false, true, true, false, false, false], 'полоса по оси двери:');
+  // путь в другую сторону — и полоса туда же: на север; наискось (3 : 4)
+  eq([Z(0, -229, d0, [0, -600]), Z(0, -231, d0, [0, -600]), Z(229, 0, d0, [0, -600]), Z(-8, 156, d0, [300, 400]), Z(137.4, 183.2, d0, [300, 400]), Z(138.6, 184.8, d0, [300, 400]), Z(184.8, 138.6, d0, [300, 400])], [true, false, false, true, true, false, false], 'зона не поворачивается за путём:');
   // мир: дверь и костёр — как их берёт main.js; карточки квартала — вещи рода «квартал»
   const wh = W.locations.find(l => l.id === 'wake_house'), cf = W.locations.find(l => l.id === 'campfire');
   const door = [wh.x + wh.w / 2, wh.y + wh.h], fire = [Math.round(cf.x + FIRE_PARTS.FX), Math.round(cf.y + FIRE_PARTS.FY)], TW = W.D.TOWN;
@@ -7119,12 +7141,40 @@ test('Д3 · у порога — без карточек квартала: зо�
   const inZ = Q.filter(t => Z(t.ax, t.gy, door, fire)), rest = Q.filter(t => !Z(t.ax, t.gy, door, fire)), cnt = L => [30, 60, 100].map(r => L.filter(t => dist(t) < r).length);
   eq(cnt(Q), [1, 2, 8], 'карточек квартала в 30/60/100 ед. от двери — было:'); eq(cnt(rest), [0, 0, 0], 'стало:');
   ok(Math.min(...rest.map(dist)) >= R, 'ближайшая оставшаяся карточка ближе ' + R + ' ед. от двери: ' + Math.min(...rest.map(dist)).toFixed(0));
-  eq([Q.length, inZ.length], [69, 10], 'карточек квартала в городке и в зоне:'); ok(rest.filter(t => dist(t) < 400).length >= 15, 'квартал вокруг дома опустел');
+  // первый кадр снаружи — прямо из двери: в средней трети кадра (0,3 вбок на 1 вперёд) ближайшая карточка дальше 250 ед.
+  const ahead = L => Math.round(Math.min(...L.filter(t => t.gy > door[1] && Math.abs(t.ax - door[0]) < 0.35 * (t.gy - door[1]) && dist(t) >= R).map(dist)));
+  eq(ahead(Q), 133, 'ближайшая карточка прямо от двери — была:'); ok(ahead(rest) > 250, 'ближайшая карточка прямо от двери — стала: ' + ahead(rest));
+  eq([Q.length, inZ.length], [69, 14], 'карточек квартала в городке и в зоне:'); ok(rest.filter(t => dist(t) < 400).length >= 15, 'квартал вокруг дома опустел');
   // ничего не теряется: слов осмотра и света у вещей зоны нет
   ok(inZ.every(t => !(t.look && t.look.length) && !t.light && !t.flat), 'в зоне — вещь со словами, светом или лежачая: ' + inZ.filter(t => (t.look && t.look.length) || t.light || t.flat).map(t => t.name));
   // сборка сцены: прячутся только карточки квартала — и в объёме, и без него; дверь и костёр — те же точки
   ok(/\{ const door = \[WHL\.x \+ WHL\.w \/ 2, WHL\.y \+ WHL\.h\], fire = \[SCENES\.fire\.cx, SCENES\.fire\.cy\];\n\s*for \(const c of cards\) \{ const T = c\.thing; if \(T\.kind === 'квартал' && !hidden\.has\(c\) && doorFree\(T\.ax, T\.gy, door, fire\)\) \{ hidden\.add\(c\); c\.volOnly = true; \} \} \}/.test(mn), 'сборка сцены не прячет карточки квартала у двери (или прячет не только их)');
   ok(/fire: \{ name: 'у костра', cx: Math\.round\(CF\.x \+ FIRE_PARTS\.FX\), cy: Math\.round\(CF\.y \+ FIRE_PARTS\.FY\),/.test(mn) && /cardsAll\.set\(c\.volOnly \? zero : r, i \* 12\);/.test(mn), 'точка костра или отсев карточек в main.js изменились');
+});
+
+test('ящик у дома: стоит за углом укрупнённого дома, от стены — как на рисунке; от порога к костру, на восток и вдоль стены мимо него проходят (упирался шедший прямо к костру: ящик стоял в южной стене)', () => {
+  const mn = read('../proto3d/main.js'), B = Object.fromEntries(TWN.TOWN_BUILDS.map(r => [r[0], r])), L = id => W.locations.find(l => l.id === id), ZS = 2;
+  // место формы и её упоры — как их ставит сборка сцены (main.js): середина рисунка по низу плюс сдвиг; прямоугольник — foot, круг — упор
+  ok(/const gx = l\.x \+ l\.w \/ 2 \+ dx, gy = l\.y \+ l\.h \+ dy;/.test(mn) && /for \(const r of rects\) if \(r\.length === 4\) foot\(gx, gy, k, r\); else blockers\.push\(\{ x: gx \+ r\[0\] \* k, y: gy \+ r\[1\] \* k \/ ZS, r: r\[2\] \* k \}\);/.test(mn), 'форма и её упоры ставятся иначе');
+  const at = id => { const l = L(id), [, , k, [dx, dy]] = B[id]; return [l.x + l.w / 2 + dx, l.y + l.h + dy, k]; };
+  const solid = shift => ['wake_house', 'house_mailbox'].flatMap(id => { const [gx, gy, k] = at(id), sx = id === 'house_mailbox' ? shift : 0; return B[id][4].map(r => (r.length === 4 ? { x0: gx + r[0] * k, x1: gx + r[1] * k, y0: gy + r[2] * k / ZS, y1: gy + r[3] * k / ZS } : { x: gx + sx + r[0] * k, y: gy + r[1] * k / ZS, r: r[2] * k })); });
+  const [hx, hy, hk] = at('wake_house'), [mx, my] = at('house_mailbox'), wh = L('wake_house'), mb = L('house_mailbox');
+  const corner = hx + Math.max(...B.wake_house[4].filter(r => r.length === 4).map(r => r[1])) * hk;                 // восточный угол дома, каким он стоит
+  near(mx - corner, mb.x + mb.w / 2 - (wh.x + wh.w), 0.01, 'от стены дома до столбика — как на рисунке:'); eq([mx - corner, my], [9, hy], 'ящик у южного угла, в 9 ед. от стены:');
+  // ход: проверка упоров и скольжение — дословно из main.js; тот же шаг, что в игре при 60 кадрах
+  const ringSrc = mn.slice(mn.indexOf('    const ring = (x, y) => {'), mn.indexOf('    const free = UND ? (x, y) => {'));
+  ok(ringSrc.length > 200 && /\n    if \(free\(nx, ny\)\) \{ S\.x = nx; S\.y = ny; \}\n    else if \(free\(nx, S\.y\)\) \{ S\.x = nx; S\.vz \*= 0\.5; \}\n    else if \(free\(S\.x, ny\)\) \{ S\.y = ny; S\.vx \*= 0\.5; \}\n    else \{ S\.vx = 0; S\.vz = 0; \}\n/.test(mn), 'ход или упоры в main.js изменились');
+  const walk = (blockers, x, y, tx, ty, sec = 6) => { const S = { vol: true, x, y, vx: 0, vz: 0 }, ring = new Function('S', 'blockers', 'ZS', 'CX', 'CY', 'inSlab', 'HST', ringSrc + '\nreturn ring;')(S, blockers, ZS, 0, 0, () => false, {}), free = (a, b) => !ring(a, b);
+    const l = Math.hypot(tx - x, (ty - y) * ZS), ux = (tx - x) / l * 46, uz = (ty - y) * ZS / l * 46, dt = 1 / 60;
+    for (let i = 0; i < sec * 60; i++) { S.vx += (ux - S.vx) * 3.6 * dt; S.vz += (uz - S.vz) * 3.6 * dt; const nx = S.x + S.vx * dt, ny = S.y + S.vz * dt / ZS;
+      if (free(nx, ny)) { S.x = nx; S.y = ny; } else if (free(nx, S.y)) { S.x = nx; S.vz *= 0.5; } else if (free(S.x, ny)) { S.y = ny; S.vx *= 0.5; } else { S.vx = 0; S.vz = 0; } }
+    return S.x; };
+  const cf = W.locations.find(l => l.id === 'campfire'), fire = [cf.x + FIRE_PARTS.FX, cf.y + FIRE_PARTS.FY], now = solid(0), was = solid(-B.house_mailbox[3][0]);
+  for (const [nm, dx, dy, tx, ty] of [['от порога к костру', 0, 6, ...fire], ['подальше от порога к костру', 0, 10, ...fire], ['от косяка к костру', 8, 4, ...fire], ['вдоль стены к костру', 8, 1.2, ...fire], ['на восток мимо ящика', 0, 6, hx + 600, hy + 6]]) {
+    ok(walk(now, hx + dx, hy + dy, tx, ty) > mx + 60, nm + ': упёрся у x = ' + (walk(now, hx + dx, hy + dy, tx, ty) - hx).toFixed(1) + ' от двери'); }
+  ok(walk(was, hx, hy + 6, ...fire) < corner, 'прежнее место ящика ход к костру не держало — проверка ни о чём');
+  // цель осмотра — там же, где форма: у карточки с формой её место — место формы (c.tf)
+  ok(/c\.tf = \{ k, rot: 0, X: p\[0\], Y: p\[1\], Z: p\[2\], half: 0, ax0: l\.x \+ l\.w \/ 2 \}; c\.model = true;/.test(mn) && /if \(c\.bare && l\.name && l\.look\) targets\.push\(\{ id: l\.id, X: p\[0\], Y: p\[1\] \+ 8, Z: p\[2\],/.test(mn), 'цель осмотра не идёт за формой');
 });
 
 test('Д7 · дыхание камеры: встал — через 2,5 с покоя крен за 1,5 с сходит к нулю, с первым шагом возвращается; стоящий кадр — без крена с первого кадра; «меньше движения» — как было', () => {
@@ -7436,7 +7486,7 @@ test('В3 д · листает только левая кнопка; меню б
   const pd = xCut(mn, "  canvas.addEventListener('pointerdown', e => {", "  canvas.addEventListener('contextmenu', e => e.preventDefault());");
   const H = {}, tap = { id: -1 }, S = { lookOpen: true }, cv = { addEventListener: (t, f) => { H[t] = f; }, getBoundingClientRect: () => ({ left: 0, width: 1280 }), setPointerCapture() {} };
   let asks = 0;
-  new Function('canvas', 'S', 'tap', 'stick', 'lookTouch', 'showStick', 'wakeSkip', 'askLock', 'let mouseDown = false, cart = null, talk = null;\n' + pd)(cv, S, tap, { on: false }, { id: -1 }, () => {}, () => {}, () => asks++);
+  new Function('canvas', 'S', 'tap', 'stick', 'lookTouch', 'showStick', 'wakeSkip', 'askLock', 'isLiaisonOpen', 'let mouseDown = false, cart = null, talk = null;\n' + pd)(cv, S, tap, { on: false }, { id: -1 }, () => {}, () => {}, () => asks++, () => false);
   const down = o => { tap.id = -1; H.pointerdown({ pointerId: 7, pointerType: 'mouse', clientX: 700, clientY: 250, timeStamp: 10, ...o }); return tap.id; };
   eq([down({ button: 0 }), down({ button: 2 }), down({ button: 1 }), down({ button: 3 })], [7, -1, -1, -1], 'какая кнопка мыши листает бумагу (левая — 7, прочие — нет):');
   eq([down({ pointerType: 'touch', button: 0, clientX: 900 }), down({ pointerType: 'pen', button: 0 }), down({})], [7, 7, 7], 'палец, перо и событие без кнопки:');
@@ -7491,25 +7541,27 @@ test('И1 · шёпот: кайма тушью НОЧЬ, как у инея; м�
   const pg = read('../proto3d/page.html'), mn = read('../proto3d/main.js');
   const rule = sel => { const m = pg.match(new RegExp('\\n' + sel.replace(/[.#]/g, '\\$&') + ' \\{([^}]*)\\}')); ok(m, 'нет правила ' + sel); return m[1]; };
   const base = rule('#p3whisper'), near0 = rule('#p3whisper.near'), wall = rule('#p3whisper.wall'), frost = rule('#p3whisper.frost');
-  // кайма: по два слоя туши НОЧЬ в 1 и 2 px — тем же приёмом, что у инея; буква остаётся призрачной (0,58 у стены)
+  // кайма: по два слоя туши НОЧЬ в 1 и 2 px — тем же приёмом, что у инея. У стены своей краски и каймы нет — те же, что у уха: с костью
+  // 0,58 штрихи 14 px давали на светлой штриховке прежние 2,1:1 (проверка сведённого 23.12; с 0,86 — 3,9:1)
   const ink = s => (s.match(/text-shadow: ([^;]*);/) || [])[1] || '', layers = (s, px) => (ink(s).match(new RegExp('0 0 ' + px + 'px #0D0B0A', 'g')) || []).length;
-  ok(layers(base, 1) >= 2 && layers(base, 2) >= 2 && layers(wall, 1) >= 2 && layers(wall, 2) >= 2, 'у шёпота нет каймы тушью: ' + ink(base) + ' | ' + ink(wall));
-  ok(layers(frost, 1) >= 2 && layers(frost, 2) >= 2 && [base, wall].every(r => layers(r, 1) === layers(frost, 1) && layers(r, 2) === layers(frost, 2)), 'кайма шёпота — не как у инея');
-  // призрачность — краской буквы (кость 0,86 у уха, 0,58 у стены), а не всей строки: кайма под буквой — в полную силу, край держит
+  ok(layers(base, 1) >= 2 && layers(base, 2) >= 2, 'у шёпота нет каймы тушью: ' + ink(base));
+  ok(!/(?:^|[;\s])(?:color|text-shadow|opacity)\s*:/.test(wall) && !/(?:^|[;\s])(?:color|text-shadow|opacity)\s*:/.test(near0), 'у стены или у уха своя краска или кайма: ' + wall);
+  ok(layers(frost, 1) >= 2 && layers(frost, 2) >= 2 && layers(base, 1) === layers(frost, 1) && layers(base, 2) === layers(frost, 2), 'кайма шёпота — не как у инея');
+  // призрачность — краской буквы (кость 0,86), а не всей строки: кайма под буквой — в полную силу, край держит
   const alpha = r => +((r.match(/[; ]color: rgba\(217, 207, 184, (0\.\d+)\);/) || [])[1] || NaN), twin = r => +((ink(r).match(/^1\.6px -1\.2px 0 rgba\(217, 207, 184, (0\.\d+)\)/) || [])[1] || NaN);
-  eq([alpha(base), alpha(wall)], [0.86, 0.58], 'призрачность буквы (у уха, у стены):');
+  eq(alpha(base), 0.86, 'призрачность буквы:');
   ok(!/opacity: 0\.\d/.test(base + near0 + wall) && /color: var\(--bone\); opacity: 0\.95;/.test(frost), 'призрачность — всей строкой: кайма гаснет вместе с буквой (или строка инея потускнела)');
   ok(/font-size: 14px;/.test(wall) && /font: italic 400 19px\/1\.3 'Cormorant Garamond', Georgia, serif;/.test(base), 'перо шёпота сменилось (кегль, курсив)');
-  // двойник — той же доли от буквы, что был (0,32), у обоих шёпотов
-  for (const [nm, r] of [['у уха', base], ['у стены', wall]]) near(twin(r) / alpha(r), 0.32, 0.012, 'двойник ' + nm + ' — доля от буквы:');
+  // двойник — той же доли от буквы, что был (0,32)
+  near(twin(base) / alpha(base), 0.32, 0.012, 'двойник — доля от буквы:');
   const cols = [...(base + near0 + wall).matchAll(/rgba\((\d+), (\d+), (\d+),/g)].map(m => m.slice(1, 4).join());
-  ok(cols.length >= 6 && cols.every(c => c === '217,207,184' || c === '13,11,10') && !/#[0-9a-fA-F]{3,6}\b/.test((base + near0 + wall).replace(/#0D0B0A/g, '')) && !/border-radius/.test(base + near0 + wall), 'в шёпоте чужая краска или скругление: ' + cols);
+  ok(cols.length >= 3 && cols.every(c => c === '217,207,184' || c === '13,11,10') && !/#[0-9a-fA-F]{3,6}\b/.test((base + near0 + wall).replace(/#0D0B0A/g, '')) && !/border-radius/.test(base + near0 + wall), 'в шёпоте чужая краска или скругление: ' + cols);
   // перенос: у шёпота нет nowrap (он остался только строке инея), ширина — не шире 70 % кадра
   ok(!/white-space/.test(base + near0 + wall) && /white-space: nowrap;/.test(frost), 'шёпот не переносится (nowrap)');
   ok(/max-width: min\(70%, 520px\);/.test(wall) && /width: min\(70%, 520px\); text-align: center;/.test(near0) && /text-wrap: balance;/.test(wall) && /text-wrap: balance;/.test(near0), 'шёпоту не задана ширина переноса');
   ok(/\n#p3whisper\.wall\.right \{ text-align: right; \}/.test(pg) && !/transform/.test(wall) && /transform: translate\(-50%, -50%\);/.test(near0), 'у стены строка сдвинута на полширины или у уха не посередине');
   // двойник — тенью той же строки (идёт за переносом), а не второй строкой поверх; недописанный хвост занимает место невидимо
-  ok(/text-shadow: 1\.6px -1\.2px 0 rgba\(217, 207, 184, 0\.\d+\),/.test(base) && /text-shadow: 1\.6px -1\.2px 0 rgba\(217, 207, 184, 0\.\d+\),/.test(wall) && !/#p3whisper::after/.test(pg) && !/attr\(data-t\)/.test(pg), 'двойник шёпота — отдельной строкой: перенос у него свой');
+  ok(/text-shadow: 1\.6px -1\.2px 0 rgba\(217, 207, 184, 0\.\d+\),/.test(base) && !/#p3whisper::after/.test(pg) && !/attr\(data-t\)/.test(pg), 'двойник шёпота — отдельной строкой: перенос у него свой');
   ok(/\n#p3whisper \.p3rest \{ visibility: hidden; \}/.test(pg), 'недописанный хвост виден или не занимает места');
   ok(/@keyframes p3ghostW \{ 0%, 100% \{ transform: translate\(0, 0\); \} 50% \{ transform: translate\(0\.7px, -0\.5px\); \} \}/.test(pg) && /animation: p3ghostW 2\.6s ease-in-out infinite;/.test(wall) && /@media \(prefers-reduced-motion: reduce\) \{ #p3whisper\.near, #p3whisper\.wall \{ animation: none; \} \}/.test(pg), 'дрожь шёпота у стены сдвигает строку на полширины или идёт при «меньше движения»');
   // место — дословно из main.js whisper(): жребий подставной
@@ -8007,22 +8059,30 @@ test('Г7 · ?nightroad=0 (и off, none) — прежняя игра: шейде
 
 // стекло-самописец вместо WebGL2: рисовальщик собирается и печатает кадр как есть, а всё, что он дал шейдерам, — в записи.
 // Постоянные — числа (места текстур — подряд, как в GL); программа знает юниформы своих шейдеров после препроцессора
-// (#define, #ifdef, #endif — вложенных нет): без #define NIGHT_ROAD юниформ ночной дороги у шейдера земли нет
+// (#define, #ifdef, #endif — вложенных нет): без #define NIGHT_ROAD юниформ ночной дороги у шейдера земли нет.
+// Кроме записи оно ведёт учёт: юниформа помнит свою программу (own — та ли сейчас в деле), в миг рисования видно, какая текстура
+// стоит в ячейке каждого сэмплера программы (see), а live — что создано и не удалено (текстуры, буферы, наборы вершин)
 const g7Glass = () => {
-  const K = new Map(), log = []; let unit = 0;
+  const K = new Map(), log = [], live = { tex: new Set(), buf: new Set(), vao: new Set(), alien: [] }, bound = new Map(), att = new Map(); let unit = 0, prog = null, fbo = null;
+  const make = kind => () => { const o = {}; live[kind].add(o); return o; }, kill = kind => o => { if (o && !live[kind].delete(o)) live.alien.push(kind); };
+  const drew = how => () => { log.push({ [how]: true, into: fbo, see: Object.fromEntries(prog.smp.map(n => [n, prog.val[n] === undefined ? undefined : bound.get(prog.val[n])])) }); };
   const num = k => { const m = /^TEXTURE(\d+)$/.exec(k); if (m) return 33984 + +m[1]; if (!K.has(k)) K.set(k, 40000 + K.size); return K.get(k); };
   const uniforms = src => { const def = new Set(), out = []; let keep = true;
     for (const l of src.split('\n')) { const t = l.trim(), m = /^#(define|ifdef) (\w+)/.exec(t);
       if (m && m[1] === 'define') def.add(m[2]); else if (m) keep = def.has(m[2]); else if (t === '#endif') keep = true; else if (keep) out.push(l.replace(/\/\/.*$/, '')); }
-    return [...out.join('\n').matchAll(/\buniform\s+(?:(?:highp|mediump|lowp)\s+)?\w+\s+([^;]+);/g)].flatMap(m => m[1].split(',').map(s => s.trim().replace(/\[.*$/, ''))); };
+    return [...out.join('\n').matchAll(/\buniform\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+([^;]+);/g)].flatMap(m => m[2].split(',').map(s => [s.trim().replace(/\[.*$/, ''), m[1]])); };
   const fn = {
     createShader: type => ({ type }), shaderSource: (sh, src) => { sh.src = src; }, getShaderParameter: () => true,
-    createProgram: () => ({ sh: [] }), attachShader: (p, sh) => { p.sh.push(sh); }, linkProgram: p => { p.un = [...new Set(p.sh.flatMap(s => uniforms(s.src)))]; },
-    getProgramParameter: (p, what) => (what === num('ACTIVE_UNIFORMS') ? p.un.length : true), getActiveUniform: (p, i) => ({ name: p.un[i] }), getUniformLocation: (p, name) => ({ name }),
-    activeTexture: u => { unit = u - 33984; }, bindTexture: (target, t) => { log.push({ unit, t }); }, drawElements: () => { log.push({ draw: true }); },
+    createProgram: () => ({ sh: [] }), attachShader: (p, sh) => { p.sh.push(sh); }, linkProgram: p => { const u = p.sh.flatMap(s => uniforms(s.src)); p.un = [...new Set(u.map(q => q[0]))]; p.smp = [...new Set(u.filter(q => /^sampler/.test(q[1])).map(q => q[0]))]; p.val = {}; },
+    getProgramParameter: (p, what) => (what === num('ACTIVE_UNIFORMS') ? p.un.length : true), getActiveUniform: (p, i) => ({ name: p.un[i] }), getUniformLocation: (p, name) => ({ name, p }), useProgram: p => { prog = p; },
+    activeTexture: u => { unit = u - 33984; }, bindTexture: (target, t) => { bound.set(unit, t); log.push({ unit, t }); }, drawElements: drew('draw'), drawArrays: drew('print'), drawArraysInstanced: drew('cards'),
+    createTexture: make('tex'), createBuffer: make('buf'), createVertexArray: make('vao'), deleteTexture: kill('tex'), deleteBuffer: kill('buf'), deleteVertexArray: kill('vao'),
+    createFramebuffer: () => ({}), bindFramebuffer: (_, f) => { fbo = f; }, framebufferTexture2D: (_, a, __, t) => { att.set(fbo, { ...att.get(fbo), [a]: t }); },
   };
-  const gl = new Proxy({}, { get: (_, k) => (typeof k !== 'string' ? undefined : /^[A-Z][A-Z0-9_]*$/.test(k) ? num(k) : fn[k] || (k.startsWith('uniform') ? (at, ...v) => { if (at) log.push({ u: at.name, v }); } : () => ({}))) });
-  return { gl, log, canvas: { width: 0, height: 0, getContext: () => gl } };
+  const gl = new Proxy({}, { get: (_, k) => (typeof k !== 'string' ? undefined : /^[A-Z][A-Z0-9_]*$/.test(k) ? num(k) : fn[k] || (k.startsWith('uniform') ? (at, ...v) => { if (!at) return; const own = at.p === prog; if (own) prog.val[at.name] = v[0]; log.push({ u: at.name, v, own }); } : () => ({}))) });
+  // текстуры кадра: цвет и глубина сцены, глубина карты теней (и куда она пишется) — как их привязал рисовальщик
+  const target = () => { const C = num('COLOR_ATTACHMENT0'), D = num('DEPTH_ATTACHMENT'), L = [...att], sc = L.find(([, a]) => a[C]), sh = L.find(([, a]) => !a[C]); return { color: sc && sc[1][C], depth: sc && sc[1][D], shadow: sh && sh[1][D], shadowFbo: sh && sh[0] }; };
+  return { gl, log, live, target, canvas: { width: 0, height: 0, getContext: () => gl } };
 };
 
 test('Г7 · рисовальщик на деле: вариант, что дала main.js, он держит от сборки до кадра и после пересборки места; шейдеру земли — кромки, тон, ночь и полотно своего яруса; с ?nightroad=0 — ничего', () => {
@@ -8075,6 +8135,49 @@ test('Г7 · рисовальщик на деле: вариант, что дал
   // вариант у рисовальщика — один на всю игру: после сборки его никто не переписывает, ни сам рисовальщик, ни main.js
   const set = /\bR\.nightRoad\s*(?:\|\||&&|\?\?)?=(?!=)/;
   ok(!set.test(G7.rd) && !set.test(G7.mn), 'вариант ночной дороги у рисовальщика переписывают на ходу');
+});
+
+test('рисовальщик: юниформа — всегда своей программы, в ячейке — своя текстура: тени, земля, постройки, карточки, оттиск; и с небом костью, и поверх прошлого кадра, и карта вагонетки', () => {
+  // прежние проверки сверяли текст шейдеров и числа кадра; что оттиск читает глубину из ячейки глубины, а место юниформы берёт у той
+  // программы, которая в деле, не держал никто (проверка сведённого 23.12: две порчи прошли незамеченными)
+  const G7 = g7(), G = g7Glass(), R = RND.createRenderer(G.canvas, { nightRoad: 'both' }); R.resize(8, 4);
+  const T = () => R.canvasTexture({}), f = n => new Float32Array(n), idx = new Uint32Array(3);
+  const W1 = { tone: T(), decal: T(), height: R.heightTexture(f(4), 2, 2), road: R.roadTexture({ r: {}, g: {}, land: {} }), atlas: T(), noise: R.noiseTexture(new Uint8Array(4), 2) };
+  R.addLevel({ pos: f(9), nrm: f(9), idx, nx: 1, ny: 1, rect: [0, 0, 1, 1] }, W1.tone, W1.decal, W1.height, W1.road);
+  R.addSolid({ pos: f(9), nrm: f(9), uv: f(6), mat: f(3), idx }, W1.atlas); R.setModel('форма', { pos: f(9), nrm: f(9), att: f(12), pat: f(12), idx }); R.setCards(f(12), 1, W1.atlas); R.setPoints(f(4)); R.setSparks(f(4)); R.setDust(f(4));
+  const cam = { eye: [0, 40, 0], right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1], tanX: 1, tanY: 0.6, near: 1, far: 9000, sunDir: [0, 1, 0], shadows: true, shadowMat: new Float32Array(16), shadowVP: new Float32Array(16), lines: true, contourStep: 8, noiseTex: W1.noise };
+  const F = { ...cam, ...G7.skyF(0.25), night: false }, bone = { ...F, skyTone: [0.6, 0.4, 2, 1, 1, 1, 1] };
+  const run = (what, go) => {
+    G.log.length = 0; go(); const at = G.target(), draws = G.log.filter(e => e.see), prints = draws.filter(e => e.print && 'uScene' in e.see);
+    const WANT = { uTone: W1.tone, uDecal: W1.decal, uHeight: W1.height, uRoad: W1.road.r, uRoadDay: W1.road.g, uLand: W1.road.land, uAtlas: W1.atlas, uNoise: W1.noise, uScene: at.color, uDepth: at.depth, uShadow: at.shadow };
+    ok(at.color && at.depth && at.shadow && new Set(Object.values(WANT)).size === Object.keys(WANT).length, what + ': текстуры кадра не различить');
+    eq([...new Set(G.log.filter(e => e.u && !e.own).map(e => e.u))], [], what + ': юниформы отданы чужой программе:');
+    const seen = new Set();
+    // пока карта теней пишется, читать её нельзя: в её ячейке — пусто
+    for (const e of draws) for (const [n, t] of Object.entries(e.see)) { ok(n in WANT, what + ': неизвестный сэмплер ' + n); if (n === 'uShadow' && e.into === at.shadowFbo) { eq(t, null, what + ': карта теней читается, пока пишется:'); continue; } seen.add(n); ok(t === WANT[n], `${what}: у сэмплера ${n} в ячейке ${t === undefined ? 'ничего' : 'текстура ' + (Object.entries(WANT).find(q => q[1] === t) || ['чужая'])[0]}`); }
+    eq(prints.length, 1, what + ': оттисков за кадр:'); return [...seen].sort();
+  };
+  const ALL = ['uAtlas', 'uDecal', 'uDepth', 'uHeight', 'uLand', 'uNoise', 'uRoad', 'uRoadDay', 'uScene', 'uShadow', 'uTone'], POST = ['uDepth', 'uNoise', 'uScene'];
+  eq(run('кадр', () => R.frame(F)), ALL, 'кадр: какие ячейки проверены:'); eq(run('небо костью', () => R.frame(bone)), ALL, 'небо костью: какие ячейки проверены:');
+  eq(run('оттиск поверх прошлого кадра', () => R.post(F)), POST, 'оттиск: какие ячейки проверены:'); eq(run('то же, небо костью', () => R.post(bone)), POST, 'оттиск, небо костью:');
+  eq(run('карта вагонетки', () => R.cartMap(F, new Uint8Array(8 * 4 * 4))), POST, 'карта: какие ячейки проверены:');
+  R.resize(16, 8); eq(run('кадр другой меры', () => R.frame(F)), ALL, 'после смены меры кадра:');
+});
+
+test('рисовальщик: пересборка места отдаёт всё, что держало прежнее, — текстуры, буферы и наборы вершин; ни одного дважды', () => {
+  // на каждом шве, спуске и подъёме место собирается заново: R.reset отдавал текстуры и формы, а буферы земли, построек, карточек, искр
+  // и пыли (14–16 МБ) ждали сборщика мусора. Стекло считает созданное и не удалённое; удалённое дважды или чужое — отдельно (alien)
+  const G = g7Glass(), R = RND.createRenderer(G.canvas, { nightRoad: 'both' }); R.resize(8, 4); const noise = R.noiseTexture(new Uint8Array(4), 2); ok(G.live.tex.has(noise), 'стекло не считает текстур');
+  const T = () => R.canvasTexture({}), f = n => new Float32Array(n), idx = new Uint32Array(3), count = () => ['tex', 'buf', 'vao'].map(k => G.live[k].size), base = count();
+  const level = road => R.addLevel({ pos: f(9), nrm: f(9), idx, nx: 1, ny: 1, rect: [0, 0, 1, 1] }, T(), T(), R.heightTexture(f(4), 2, 2), road ? R.roadTexture({ r: {}, g: {}, land: {} }) : null);
+  const mesh = { pos: f(9), nrm: f(9), att: f(12), pat: f(12), idx };
+  const build = () => { const atlas = T(); level(true); level(false); level(true); R.addSolid({ pos: f(9), nrm: f(9), uv: f(6), mat: f(3), idx }, atlas); R.addSolid({ pos: f(9), nrm: f(9), uv: f(6), idx }, atlas); R.setCards(f(12), 1, atlas);
+    // формы, искры, пыль и точки обновляются на ходу — нового при этом не заводят (точки — заводят, а прежние отдают)
+    for (let k = 0; k < 3; k++) { R.setModel('неподвижное', mesh); R.setModel('огонь', mesh, { dynamic: true }); R.setSparks(f(8)); R.setDust(f(8)); R.setPoints(f(4)); R.updateCards(f(12)); } };
+  // место: текстур 1 + 6 + 3 + 6; буферов — по 3 у яруса, 5 и 4 у построек, 2 у карточек, по 5 у форм, по одному у искр, пыли и точек; наборов вершин 11
+  build(); const full = count(); eq(full.map((n, i) => n - base[i]), [16, 33, 11], 'место держит текстур, буферов, наборов вершин:');
+  for (let k = 0; k < 3; k++) { R.reset(); eq(count(), base, 'после пересборки ' + (k + 1) + ' осталось лишнее (текстур, буферов, наборов вершин):'); build(); eq(count(), full, 'место, собранное заново, держит столько же:'); }
+  R.reset(); R.reset(); eq([count(), G.live.alien], [base, []], 'пустое место отдаёт второй раз или удалено чужое:');
 });
 
 test('Г7 · холсты полотна отданы рисовальщику текстурами — память холстов сразу назад: после загрузки всех ярусов, не раньше', () => {
