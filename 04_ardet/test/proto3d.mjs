@@ -7266,7 +7266,7 @@ function xKeys({ mouse = true, radioOpen = null } = {}) {
   const st = { S: { held: false, busy: false, lookOpen: false }, talk: null, cart: null, radio: false, note: false, mouse, esc: -1e9 };
   const ACT = new Proxy({}, { get: (_, k) => () => log.push(String(k)) });
   new Function('window', 'document', '$', 'S', 'st', 'keyForWorld', 'lockOnKey', 'GAME', 'DEV', 'dbgOn', 'ACT', 'backLook', 'closeLook', 'keysSay', 'wakeSkip', 'keys', 'performance', 'mouseFine', 'radioOpen', 'isLiaisonOpen',
-    'let escAt = -1e9; const talk = null, cart = null;\n' + fnSrc(mn, 'askLock')
+    'let escAt = -1e9; const talk = null, cart = null, staleKeys = new Set();\n' + fnSrc(mn, 'askLock')
     + 'const lockSt = ' + lockSt.replace('!!talk', '!!st.talk').replace('!!cart', '!!st.cart') + ';\n' + src.replace(/\bcart && \//, 'st.cart && /') + '\nst.escAt = () => escAt;')(
     { addEventListener: (t, f) => { H[t] = f; } }, doc, id => (id === 'p3c' ? cv : xEl()), st.S, st, UX.keyForWorld, UX.lockOnKey, true, false, () => false, ACT,
     () => { log.push('back'); return true; }, () => log.push('close'), ev => log.push('keys:' + ev), () => {}, new Set(), { now: () => 5000 }, () => st.mouse, radioOpen || (() => st.radio), () => st.note);
