@@ -330,7 +330,7 @@ export function spill(m, kind) {
     return;
   }
   if (kind !== 'sand') return;
-  m.poly(rim(2.12, 0).map(([a, b]) => [a + 0.05, F - 0.006, b + 0.06]), { ...SHADE, id: floorId(cz) });   // тень под кромкой: на светлом дневном полу горка отделяется от досок
+  m.poly(rim(1.94, 0).map(([a, b]) => [a + 0.1, F - 0.006, b + 0.12]), { ...SHADE, id: floorId(cz) });   // тень под кромкой: на светлом дневном полу горка отделяется от досок
   const sand = t => ({ tone: t, code: C.GROUND, emis: 0.02, id: floorId(cz) }), top = [cx - 0.05, F + 0.62, cz + 0.02];
   const R = [[rim(1.9, 0), 0, 0.5], [rim(1.35, 1), 0.2, 0.72], [rim(0.6, 2), 0.5, 0.86]];
   for (let j = 0; j < 2; j++) for (let k = 0; k < N; k++) { const n = (k + 1) % N, [A, ya] = R[j], [B, yb, tn] = R[j + 1];
