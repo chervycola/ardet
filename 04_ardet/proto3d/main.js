@@ -105,9 +105,11 @@ const medBuf = new Float32Array(16);                    // носитель: н�
 // ?moon=bone — прежняя костяная, как на эталоне мира (G0_1_v2_dark): для сравнения. Солнце — костью всегда (moonInk ниже);
 // ущерб плоской игры по левому краю диска — у луны любой краски, у солнца нет (moonCut ниже)
 const MOON_INK = Q.get('moon') === 'bone' ? 0.4 : 0.8;
-// ночная дорога — проба Г7 прогонов UX 21.12 (weave/UX_GAMEDEV_2026-12-21.md): ночью, в сумерки и на рассвете от дороги
-// оставались одни горизонтали. ?nightroad=edges — кромки линией горизонталей, surface — полотну своя светлота, both — то и другое;
-// днём кадр тот же. Без флага (и с любым другим словом) — прежняя игра (terrain.js toneCanvas, render.js TERRAIN_FS)
+// ночная дорога — Г7 прогонов UX 21.12 (weave/UX_GAMEDEV_2026-12-21.md): ночью, в сумерки и на рассвете от дороги
+// оставались одни горизонтали. Теперь земля ночью печатает полотно дорог: кромки линией горизонталей и полотну своя светлота —
+// both, вид по умолчанию (слово автора 22.12 — «Полотно и кромки»); днём кадр тот же. Флаг — для сравнения: ?nightroad=edges —
+// одни кромки, surface — одна светлота полотна; ?nightroad=0 (и off, none) — прежний кадр без ночной дороги; both и любое
+// другое слово — как без флага (terrain.js nightRoadOf и toneCanvas, render.js TERRAIN_FS)
 const NIGHT_ROAD = nightRoadOf(Q.get('nightroad'));
 // кольца 1–3 печатаются своими носителями (выбивка, тессера, нож) — веткой узора (номер и параметры, seam.js); слово автора
 // 20.12, вопрос 1 записки о рисовке эпох. ?carriers=0 — прежняя общая гравюра колец 1–3 (кадры «было — стало»)
@@ -402,7 +404,7 @@ async function loadScene(key, first = false) {
   await nextFrame();
   const toneAt = makeToneAt(W.D, W.R);
   const rectOf = L => new Float32Array([L.x0 - CX, (L.y0 - CY) * ZS, 1 / (L.x1 - L.x0), 1 / ((L.y1 - L.y0) * ZS)]);
-  const roads = NIGHT_ROAD ? [0, 1, 2, 3].map(() => ({})) : [];   // полотно дорог ярусов (три слоя: terrain.js toneCanvas) — только под флагом
+  const roads = NIGHT_ROAD ? [0, 1, 2, 3].map(() => ({})) : [];   // полотно дорог ярусов (три слоя: terrain.js toneCanvas); без ночной дороги (?nightroad=0) его нет
   const tones = [toneCanvas(L0, toneAt, W.arteryLines, RAISED, 1, roads[0]), toneCanvas(L1, toneAt, W.arteryLines, RAISED, 0.25, roads[1]), toneCanvas(L2, toneAt, W.arteryLines, RAISED, 1 / 16, roads[2]), toneCanvas(LA, toneAt, W.arteryLines, RAISED, 2, roads[3])];
   const roadTex = i => (roads[i] ? R.roadTexture(roads[i]) : null);
   if (NIGHT_ROAD) R.nightRoadAt = [CX, CY * ZS];                    // жребий пера ночной дороги — на мире: середина сцены
@@ -477,6 +479,9 @@ async function loadScene(key, first = false) {
   R.addLevel({ ...L0, rect: rectOf(L0) }, R.canvasTexture(tones[0]), R.canvasTexture(decal, { nearest: true }), R.heightTexture(L0.H, L0.nx + 1, L0.ny + 1), roadTex(0));
   R.addLevel({ ...L1, rect: rectOf(L1), shadow: false }, R.canvasTexture(tones[1]), null, null, roadTex(1));
   R.addLevel({ ...L2, rect: rectOf(L2), shadow: false }, R.canvasTexture(tones[2]), null, null, roadTex(2));
+  // холсты полотна отданы рисовальщику текстурами — память холстов сразу назад: иначе собранное место держит её до следующей
+  // сборки (замер 22.12, стол: страница легче на 55 МБ). Картинка узлов (land) мала — остаётся как есть
+  for (const road of roads) road.r.width = road.r.height = road.g.width = road.g.height = 0;
 
   // ── карточки ──
   const cards = atlas.cards.filter(c => c.page === 0), extra = [];
