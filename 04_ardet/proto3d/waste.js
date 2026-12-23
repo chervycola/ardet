@@ -398,40 +398,49 @@ export function buildTanker(m, g) {
 
 // ── КУПОЛ-КЛЕТКА ── «Купол из прутьев. На воротах правило в две строки: „ДВОЕ ВХОДЯТ. ОДИН ВЫХОДИТ“». Стоит поперёк дороги
 // между двумя гребнями: ворота — на северном, выход — на южном, внутри — ложбина. Нижнее кольцо ровное, прутья от него — до
-// своей земли, где бы она ни была: песок ходит сквозь клетку, человек — нет, только в ворота. Внутри пусто; висят два пояса
-// на ремнях (живое: ходят на ветру)
-export const DOME = { R: 90, H: 76, N: 20, GATE: 14.2, TOP: 33, LAT: [0, 0.27, 0.55, 0.84, 1.12, 1.36] };
-const domeRing = G => { const { R, N } = DOME; return Math.max(...Array.from({ length: 48 }, (_, k) => { const a = k / 48 * TAU; return Math.abs(Math.sin(a)) < 0.16 ? -1e9 : G(Math.sin(a) * R, Math.cos(a) * R); })) + 1.2; };
-const ribAt = k => (k + 0.5) / DOME.N * TAU;                                       // ворота — между прутьями: в углах 0 (север) и π (юг)
+// своей земли, где бы она ни была: песок ходит сквозь клетку, человек — нет, только в ворота. Ворота широки: лента уже сносит
+// вбок, а пройти насквозь можно, не поворачивая. Внутри пусто; висят два пояса на ремнях (живое: ходят на ветру)
+export const DOME = { R: 90, H: 76, N: 20, GATE: 19, TOP: 33, LAT: [0, 0.27, 0.55, 0.84, 1.12, 1.36] };
+const domeRing = G => { const { R } = DOME; return Math.max(...Array.from({ length: 48 }, (_, k) => { const a = k / 48 * TAU; return Math.abs(Math.sin(a)) < 0.25 ? -1e9 : G(Math.sin(a) * R, Math.cos(a) * R); })) + 1.2; };
+const ribAt = k => (k + 0.5) / DOME.N * TAU;                                       // ворота — в углах 0 (север) и π (юг), между двумя рёбрами
 const onDome = (yr, a, f) => [Math.sin(a) * DOME.R * Math.cos(f), yr + DOME.H * Math.sin(f), Math.cos(a) * DOME.R * Math.cos(f)];
-const isGate = k => { const n = ((k % DOME.N) + DOME.N) % DOME.N; return n === DOME.N - 1 || n === DOME.N / 2 - 1; };   // пролёт k → k + 1
+// сколько рёбер от середины ворот до ребра k (0 — ближайшее): рёбра у ворот стоят на их балке, пролёты рядом закрыты створками рамы
+const fromGate = k => { const h = DOME.N / 2, n = ((k % h) + h) % h; return Math.min(n, h - 1 - n); };
+const span3 = k => { const h = DOME.N / 2, n = ((k % h) + h) % h; return n === h - 1 || n === 0 || n === h - 2; };                 // пролёт k → k + 1: ворота и по одному с боков
 export function buildDome(m, g, o = {}) {
   return north(m, g, 0, G => {
-    const { R, N, GATE, TOP, LAT } = DOME, yr = domeRing(G), rib = T(0.2), thin = T(0.24);
+    const { R, H, N, GATE, TOP, LAT } = DOME, yr = domeRing(G), rib = T(0.2), thin = T(0.24), Z = R + 1;
+    const gy = [1, -1].map(s => Math.max(G(-GATE, s * Z), G(GATE, s * Z), G(0, s * Z))), beam = z => gy[z > 0 ? 0 : 1] + TOP + 1.5;
     for (let k = 0; k < N; k++) {
-      const a = ribAt(k), x = Math.sin(a) * R, z = Math.cos(a) * R, pts = [[x, G(x, z) - 4, z]]; if (yr - G(x, z) > 6) pts.push([x, yr - 2, z]);
+      const a = ribAt(k), x = Math.sin(a) * R, z = Math.cos(a) * R;
+      if (fromGate(k) === 0) { const yb = beam(z), f = Math.asin(clamp((yb - yr) / H, 0.1, 0.9)), q = onDome(yr, a, f); bar(m, [x, yb, Math.sign(z) * Z], q, 1.2, rib); m.tube([q, ...LAT.filter(l => l > f + 0.05).map(l => onDome(yr, a, l))], 1.4, 4, rib); continue; }   // ребро над воротами
+      const pts = [[x, G(x, z) - 4, z]]; if (yr - G(x, z) > 6) pts.push([x, yr - 2, z]);
       m.tube([...pts, ...LAT.map(f => onDome(yr, a, f))], 1.4, 4, rib);                                                       // ребро: из песка до венца
     }
-    LAT.forEach((f, j) => { for (let k = 0; k < N; k++) { if (j < 1 && isGate(k)) continue; bar(m, onDome(yr, ribAt(k), f), onDome(yr, ribAt(k + 1), f), j === 0 || j === LAT.length - 1 ? 1.4 : 0.95, j === 0 ? rib : thin); } });
-    for (let j = 0; j + 1 < LAT.length; j++) for (let k = 0; k < N; k++) { if ((j === 0 && isGate(k)) || hh(k, j, 171) < 0.07) continue; const s = (j + k) % 2; bar(m, onDome(yr, ribAt(k + s), LAT[j]), onDome(yr, ribAt(k + 1 - s), LAT[j + 1]), 0.55, thin, 3); }   // раскосы: где-то выпали
-    for (let k = 0; k < N; k++) {                                                                                               // частые прутья у земли — не пролезть
-      if (isGate(k)) continue;
-      for (const t of [0.27, 0.5, 0.73]) { const a = ribAt(k) + t / N * TAU, x = Math.sin(a) * R * 0.995, z = Math.cos(a) * R * 0.995, bend = hh(k, t * 100, 173) < 0.08 ? 5 : 0; m.tube([[x, G(x, z) - 3, z], [x * (1 + bend / R), (G(x, z) + yr) / 2 + 3, z * (1 + bend / R)], onDome(yr, a, LAT[1])], 0.6, 3, thin); }
-      const a = ribAt(k), b = ribAt(k + 1), p = [Math.sin(a) * R, 0, Math.cos(a) * R], q = [Math.sin(b) * R, 0, Math.cos(b) * R], lo = Math.max(G(p[0], p[2]), G(q[0], q[2])); if (yr - lo > 16) bar(m, [p[0], lo + (yr - lo) * 0.45, p[2]], [q[0], lo + (yr - lo) * 0.45, q[2]], 0.9, thin);
-    }
+    LAT.forEach((f, j) => { for (let k = 0; k < N; k++) { if (j < 2 && span3(k)) continue; bar(m, onDome(yr, ribAt(k), f), onDome(yr, ribAt(k + 1), f), j === 0 || j === LAT.length - 1 ? 1.4 : 0.95, j === 0 ? rib : thin); } });
+    for (let j = 0; j + 1 < LAT.length; j++) for (let k = 0; k < N; k++) { if ((j < 2 && span3(k)) || hh(k, j, 171) < 0.07) continue; const s = (j + k) % 2; bar(m, onDome(yr, ribAt(k + s), LAT[j]), onDome(yr, ribAt(k + 1 - s), LAT[j + 1]), 0.55, thin, 3); }   // раскосы: где-то выпали
+    // частые прутья у земли — не пролезть; где земля низко — ещё одна перекладина
+    const cage = (p, q, up) => { const lo = Math.max(G(p[0], p[2]), G(q[0], q[2])), mid = lo + (yr - lo) * 0.45; if (yr - lo > 16) bar(m, [p[0], mid, p[2]], [q[0], mid, q[2]], 0.9, thin);
+      for (const t of [0.26, 0.5, 0.74]) { const x = lerp(p[0], q[0], t), z = lerp(p[2], q[2], t), bend = hh(x, z, 173) < 0.07 ? 5 : 0; m.tube([[x, G(x, z) - 3, z], [x * (1 + bend / R), (G(x, z) + yr) / 2 + 3, z * (1 + bend / R)], [0, 1, 2].map(k => lerp(p[k + 3], q[k + 3], t) - (k === 1 ? up : 0))], 0.6, 3, thin); } };
+    for (let k = 0; k < N; k++) if (!span3(k)) cage([...onDome(yr, ribAt(k), 0), ...onDome(yr, ribAt(k), LAT[1])], [...onDome(yr, ribAt(k + 1), 0), ...onDome(yr, ribAt(k + 1), LAT[1])], 0);
     { const top = onDome(yr, 0, Math.PI / 2), hub = LAT[LAT.length - 1]; for (let k = 0; k < N; k += 4) bar(m, onDome(yr, ribAt(k), hub), top, 0.9, thin); m.push().move(...top).lathe([[2.6, -1.4], [3, 0], [2, 1.4], [0.01, 1.8]], 10, { ...rib, id: m.id() }); m.pop(); }
-    // ворота: рамы перед прутьями, створки распахнуты; над северными — щит с правилом
+    // ворота: рама перед прутьями, по бокам — глухие пролёты до второго ребра, створки распахнуты; над северными — щит с правилом
     for (const s of [1, -1]) {
-      const z = s * (R + 1), y = Math.max(G(-GATE, z), G(GATE, z), G(0, z)), o2 = T(0.22);
-      for (const x of [-GATE, GATE]) { m.box(x - 1.7, G(x, z) - 5, z - 1.7, x + 1.7, y + TOP + 1.7, z + 1.7, o2); const b = [x, y + TOP, z], e = onDome(yr, Math.atan2(x, z), LAT[2]); bar(m, b, e, 1, thin); }
+      const z = s * Z, y = gy[s > 0 ? 0 : 1], o2 = T(0.22);
+      for (const x of [-1, 1]) {
+        const px = x * GATE, a2 = s > 0 ? x * ribAt(1) : Math.PI - x * ribAt(1), r0 = onDome(yr, a2, 0), r1 = onDome(yr, a2, LAT[1]);
+        m.box(px - 1.7, G(px, z) - 5, z - 1.7, px + 1.7, y + TOP + 1.7, z + 1.7, o2);
+        bar(m, [px, yr, z], r0, 1.4, rib); bar(m, [px, r1[1], z], r1, 0.95, thin); bar(m, [px, y + TOP + 1, z], onDome(yr, a2, LAT[2]), 1, thin); bar(m, [px, r1[1], z], r0, 0.55, thin, 3);
+        cage([px, yr, z, px, r1[1], z], [...r0, ...r1], 0);
+      }
       m.box(-GATE - 3, y + TOP, z - 1.5, GATE + 3, y + TOP + 3, z + 1.5, o2);
-      for (const x of [-1, 1]) { const w = 13, a = x * 1.25, hx = x * (GATE - 0.6), out = s; for (let k = 0; k <= 4; k++) { const d = w * k / 4, px = hx + Math.sin(a) * d * 0.3 + x * d * 0.55, pz = z + out * d * 0.82, gy = G(px, pz); bar(m, [px, gy + (k % 4 ? 2 : -1.5), pz], [px, y + TOP - 6, pz], k % 4 ? 0.45 : 0.8, thin, 3); } for (const h of [3.4, TOP - 6.4]) bar(m, [hx, y + h, z], [hx + Math.sin(a) * w * 0.3 + x * w * 0.55, y + h, z + out * w * 0.82], 0.7, thin, 3); }
+      for (const x of [-1, 1]) { const w = 16, a = x * 1.25, hx = x * (GATE + 0.6); for (let k = 0; k <= 4; k++) { const d = w * k / 4, px = hx + x * d * 0.62, pz = z + s * d * 0.78, g0 = G(px, pz); bar(m, [px, g0 + (k % 4 ? 2 : -1.5), pz], [px, y + TOP - 6, pz], k % 4 ? 0.45 : 0.8, thin, 3); } for (const h of [3.4, TOP - 6.4]) bar(m, [hx, y + h, z], [hx + x * w * 0.62, y + h, z + s * w * 0.78], 0.7, thin, 3); }
       if (s < 0) continue;
-      const W = 33, h0 = y + TOP + 4.4, H = 17.4, bd = { ...BONE, id: m.id() }; m.push().move(0, h0, z + 1.2).rotX(0.07);
-      { const e = [[-W, 0.6], [-W + 5, -0.5], [W - 9, 0], [W, 1], [W - 0.7, H * 0.55], [W + 0.4, H - 0.7], [6, H + 0.4], [-W + 1, H - 0.4], [-W - 0.4, H * 0.5]]; m.poly(e.map(([x, v]) => [x, v, 0.9]), bd); m.poly(e.map(([x, v]) => [x, v, 0]).reverse(), T(0.24)); for (let k = 0; k < e.length; k++) { const p = e[k], q = e[(k + 1) % e.length]; m.quad([p[0], p[1], 0], [q[0], q[1], 0], [q[0], q[1], 0.9], [p[0], p[1], 0.9], T(0.3)); }
-        { const id = m.id(); for (const v of [H * 0.5 - 0.1]) m.quad([-W + 0.6, v, 0.94], [W - 0.6, v + 0.15, 0.94], [W - 0.6, v + 0.42, 0.94], [-W + 0.6, v + 0.27, 0.94], { ...INK, id }); for (const x of [-W + 2, W - 2.4]) for (const v of [2, H - 2.6]) m.box(x - 0.4, v - 0.4, 0.9, x + 0.4, v + 0.4, 1.2, { ...INK, id }); } }
+      const W = 33, h0 = y + TOP + 4.4, B = 17.4, bd = { ...BONE, id: m.id() }; m.push().move(0, h0, z + 1.2).rotX(0.07);
+      { const e = [[-W, 0.6], [-W + 5, -0.5], [W - 9, 0], [W, 1], [W - 0.7, B * 0.55], [W + 0.4, B - 0.7], [6, B + 0.4], [-W + 1, B - 0.4], [-W - 0.4, B * 0.5]]; m.poly(e.map(([x, v]) => [x, v, 0.9]), bd); m.poly(e.map(([x, v]) => [x, v, 0]).reverse(), T(0.24)); for (let k = 0; k < e.length; k++) { const p = e[k], q = e[(k + 1) % e.length]; m.quad([p[0], p[1], 0], [q[0], q[1], 0], [q[0], q[1], 0.9], [p[0], p[1], 0.9], T(0.3)); }
+        const id = m.id(); m.quad([-W + 0.6, B * 0.5 - 0.1, 0.94], [W - 0.6, B * 0.5 + 0.05, 0.94], [W - 0.6, B * 0.5 + 0.32, 0.94], [-W + 0.6, B * 0.5 + 0.17, 0.94], { ...INK, id }); for (const x of [-W + 2, W - 2.4]) for (const v of [2, B - 2.6]) m.box(x - 0.4, v - 0.4, 0.9, x + 0.4, v + 0.4, 1.2, { ...INK, id }); }
       WASTE_SAY.ws_4.forEach((t, i) => brush(m, t, (u, v) => [u - 0.6, (i ? 1.7 : 10.2) + v, 1], { h: 5.5, gap: 1.2, hw: 0.54, ink: INK, wild: 0.22, step: 20, s: 9 + i }));
-      for (const x of [-GATE, GATE]) m.box(x - 0.9, -2, -1.2, x + 0.9, H - 1, 0, o2); m.pop();
+      for (const x of [-GATE, GATE]) m.box(x - 0.9, -2, -1.2, x + 0.9, B - 1, 0, o2); m.pop();
     }
     if (!o.live) for (const s of [-1, 1]) sling(m, yr, G, s, 0, 0);
   });
@@ -456,7 +465,7 @@ export function liveDome(m, tk, E, g, mem) {
   });
 }
 // упоры купола: кольцо кругами, в воротах — столбы и распахнутые створки
-const DOME_FEET = (() => { const out = [], { R, GATE } = DOME, a0 = (GATE + 7.6) / R, n = 38; for (const c of [0, Math.PI]) for (let k = 0; k <= n; k++) { const a = c + a0 + (Math.PI - 2 * a0) * k / n; out.push([Math.sin(a) * R, Math.cos(a) * R, 6]); } for (const z of [-R - 1, R + 1]) for (const x of [-1, 1]) { const e = Math.sign(z); out.push([x * GATE, z, 3.4], [x * (GATE + 3.6), z + e * 5.4, 2.8], [x * (GATE + 7.4), z + e * 10.4, 2.8]); } return out; })();
+const DOME_FEET = (() => { const out = [], { R, GATE } = DOME, a0 = (GATE + 7.6) / R, n = 38; for (const c of [0, Math.PI]) for (let k = 0; k <= n; k++) { const a = c + a0 + (Math.PI - 2 * a0) * k / n; out.push([Math.sin(a) * R, Math.cos(a) * R, 6]); } for (const s of [-1, 1]) for (const x of [-1, 1]) for (const [d, r] of [[0, 3], [7, 2.8], [13.5, 2.8]]) out.push([x * (GATE + d * 0.62), s * (R + 1 + d * 0.78), r]); return out; })();
 
 // ── ХРОМОВЫЙ ОТПЕЧАТОК ── «На камне — серебряный отпечаток губ. Рядом пустой баллончик хромовой краски. Следы шин — все в
 // одну сторону, к краю». Дальше неё нет ничего: валун, губы — костью, баллончик в песке; следы — лентами, на юг
