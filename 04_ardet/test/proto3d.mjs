@@ -9054,7 +9054,7 @@ test('край · пустошь: шесть вещей собираются, к
     ok(top >= lo && top <= hi, `${id}: рост ${top.toFixed(0)}, а надо ${lo}…${hi}`); const L = Math.max(B[1] - B[0], B[3] - B[2]); ok(L >= l0 && L <= l1, `${id}: длина ${L.toFixed(0)}, а надо ${l0}…${l1}`);
     if (id !== 'ws_5') ok(out === 0, `${id}: ${out} вершин за поляной`);                                                          // у отпечатка за поляну уходят следы шин
   }
-  const sc = new Mesh(); WST.wasteScatter(sc, { cx: 12673, cy: 22516, ground: W.heightAt }); all += sc.count; ok(all <= 30000, `граней всего ${all}`);
+  const most = Math.max(...[[12673, 22516], [12600, 22900], [12640, 22150], [12400, 23300]].map(([cx, cy]) => { const sc = new Mesh(); WST.wasteScatter(sc, { cx, cy, ground: W.heightAt }); return sc.count; })); all += most; ok(all <= 30000, `граней всего ${all}, из них мелочь ${most}`);
   let best = 1e9; for (let k = 0; k < 4; k++) { const t0 = performance.now(); for (const id of WIDS) { const { row, g } = wasteForm(id); row[1](new Mesh(), g, {}); } WST.wasteScatter(new Mesh(), { cx: 12673, cy: 22516, ground: W.heightAt }); best = Math.min(best, performance.now() - t0); } ok(best < 300, `собирается ${best.toFixed(0)} мс`);
 });
 test('край · пустошь: ничего не висит — каждый кусок стоит на земле или держится за то, что стоит; упор — там, где форма', () => {

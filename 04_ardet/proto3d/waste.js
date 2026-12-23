@@ -6,7 +6,7 @@
 // собирается в осях смотрящего (x — вправо, z — к нему) и ставится поворотом (north). Барханы неровны, поэтому всё, что
 // стоит, берёт землю своего места (g) и уходит ниже неё.
 // Краски: ночь и кость, тепла за огнём нет; киноварь — три пломбы на баках перехватчика, точкой.
-// Скалы, камни и плиты — выпуклые глыбы по плоскостям (hull): грань — плоскость, ребро — линия, как в гравюре.
+// Скалы и камни — выпуклые глыбы по плоскостям (hull): грань — плоскость, ребро — линия, как в гравюре.
 // ═══════════════════════════════════════
 import { C } from './mesh.js';
 import { WASTE_SIGNS } from '../src/content/wasteland.js';
@@ -18,7 +18,7 @@ const hh = (a, b, s) => { const v = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) *
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
 const INK = { tone: 0, code: C.NIGHT, emis: 0 }, BONE = { tone: 1, code: C.BONE, emis: 0 }, SEAL = { tone: 1, code: C.CINNABAR, emis: 0 };
-const IRON = T(0.17), IRON_D = T(0.1), TIN = T(0.52, { emis: 0.05 });
+const IRON = T(0.17), TIN = T(0.52, { emis: 0.05 });
 // песок формы — грань-земля: печатается, как земля вокруг, и без линии на стыке
 const SAND = g => ({ tone: g.tone ?? 0.62, code: C.GROUND, emis: 0, id: 0 });
 
@@ -57,11 +57,11 @@ export function hull(m, planes, ink) {
   return m;
 }
 // плоскости столба: K боков (наклон slope — рад., вверх), верх с наклоном, срезы верхних рёбер, низ
-function block(cx, cz, y0, y1, r, s, { K = 7, slope = 0.06, tip = 0.1, cut = 2, squash = 1 } = {}) {
+function block(cx, cz, y0, y1, r, s, { K = 7, slope = 0.06, tip = 0.1, cut = 2 } = {}) {
   const P = [], ph = hh(s, 1, 5) * TAU;
   for (let k = 0; k < K; k++) {
     const a = ph + (k + (hh(s, k, 7) - 0.5) * 0.7) / K * TAU, t = slope + (hh(s, k, 9) - 0.5) * 0.09, d = r * (0.8 + 0.28 * hh(s, k, 11));
-    const n = [Math.sin(a) * Math.cos(t), Math.sin(t), Math.cos(a) * Math.cos(t) * squash];
+    const n = [Math.sin(a) * Math.cos(t), Math.sin(t), Math.cos(a) * Math.cos(t)];
     P.push([...n, n[0] * (cx + Math.sin(a) * d) + n[1] * y0 + n[2] * (cz + Math.cos(a) * d)]);
   }
   const top = (a, t, y, at) => { const n = [Math.sin(a) * Math.sin(t), Math.cos(t), Math.cos(a) * Math.sin(t)]; P.push([...n, n[0] * (cx + Math.sin(a) * at) + n[1] * y + n[2] * (cz + Math.cos(a) * at)]); };
@@ -491,10 +491,11 @@ export function buildChromeRock(m, g) {
     const band = { ...SAND(g), tone: (g.tone ?? 0.62) * 0.5 };
     TRACKS.forEach((L, t) => {
       const at = u => { const f = u * (L.length - 1), i = Math.min(L.length - 2, Math.floor(f)), q = f - i, p = [L[Math.max(0, i - 1)], L[i], L[i + 1], L[Math.min(L.length - 1, i + 2)]], c = k => 0.5 * (2 * p[1][k] + (p[2][k] - p[0][k]) * q + (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k]) * q * q + (3 * p[1][k] - p[0][k] - 3 * p[2][k] + p[3][k]) * q * q * q); return [c(0), c(1)]; };
-      const pt = (u, off, up) => { const a = at(Math.max(0, u - 0.004)), b = at(Math.min(1, u + 0.004)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, c = at(u), x = c[0] - (b[1] - a[1]) / l * off, z = c[1] + (b[0] - a[0]) / l * off; return [x, G(x, z) + up, z]; };
-      const n = 104, id = m.id(), bid = m.id();
+      // ось следа — точками, с поперечной в каждой: лента и протектор берут их, а не считают кривую заново
+      const n = 104, id = m.id(), bid = m.id(), axis = Array.from({ length: n + 1 }, (_, k) => { const a = at(Math.max(0, k / n - 0.004)), b = at(Math.min(1, k / n + 0.004)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [...at(k / n), -(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
+      const pt = (u, off, up) => { const f = u * n, i = Math.min(n - 1, Math.floor(f)), q = f - i, a = axis[i], b = axis[i + 1], c = k => lerp(a[k], b[k], q), x = c(0) + c(2) * off, z = c(1) + c(3) * off; return [x, G(x, z) + up, z]; };
       for (const e of [-1, 1]) for (let k = 0; k < n; k++) {
-        const u = k / n, v = (k + 1) / n, w = 1.9, c = e * 8.8; if (hh(Math.floor(k / 3), t * 2 + e, 185) < 0.1 + (k > n - 24 ? (k - n + 24) / 34 : 0)) continue;                                                       // местами задуло, вдали — чаще
+        const u = k / n, v = (k + 1) / n, w = 1.9, c = e * 8.8; if (hh(Math.floor(k / 3), t * 2 + e, 185) < 0.1 + (k > n - 24 ? (k - n + 24) / 34 : k < 9 ? (9 - k) / 11 : 0)) continue;                                                       // местами задуло, вдали — чаще
         const up = k < 40 ? 0.3 : 0.6; m.quad(pt(u, c - w, up), pt(u, c + w, up), pt(v, c + w, up), pt(v, c - w, up), { ...band, id: bid });
         if (k > (t < 2 ? 46 : 30)) continue;
         { const a = u + 0.2 / n, b = a + 0.3 / n, d = 0.5 / n; for (const side of [-1, 1]) m.quad(pt(a + d, c, up + 0.14), pt(b + d, c, up + 0.14), pt(b, c + side * w * 0.9, up + 0.14), pt(a, c + side * w * 0.9, up + 0.14), { ...INK, id }); }
@@ -507,7 +508,7 @@ export function buildChromeRock(m, g) {
 // scattered at edges», «Cracked earth at edges»). Кучками, редко, только в песке за огнём; места — от мира, а не от сцены:
 // откуда бы её ни собрали, кость лежит там же. Без слов и упоров. m — в осях сцены; ground(x, y) — земля мира
 export const SCATTER = { CELL: 130, REACH: 900, MAX: 24, SKIP: 30 };
-const CRUST = { D: 25, N: 23 };
+const CRUST = { D: 25, N: 19 };
 export function wasteSpots(cx, cy, ground) {
   const { CELL, REACH, MAX, SKIP } = SCATTER, out = [], own = WASTE_AT;
   for (let i = Math.floor((cx - REACH) / CELL); i <= (cx + REACH) / CELL; i++) for (let j = Math.floor((cy - REACH) / CELL); j <= (cy + REACH) / CELL; j++) {
