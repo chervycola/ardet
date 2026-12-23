@@ -933,6 +933,8 @@ float lumOf(vec4 s) { if (s.b > 0.0015) return s.r; return s.g > 0.9 ? s.r * 0.7
 // высоты над горизонтом
 uniform vec4 uSky;
 uniform float uSkyVig;
+uniform float uSkyEdge;                                      // контур вещи против светлого неба, точек: 2 — светлой вещи вторая точка внутрь (sky.js BONE.EDGE), 1 — одна
+uniform float uSkyScan;                                      // доля затемнения строк развёртки на небе костью (кольцо 8): 1 — как на земле, 0 — небо гравюрой
 float skyBone(float el) { float b = max(0.0, 1.0 - el * uSky.z); return uSky.y + (uSky.x - uSky.y) * b * b; }
 // тон неба в точке: дымка у горизонта, как была, и кость неба — что светлее; ниже горизонта — туман
 float skyLum(float el) { if (el < 0.0) return uFogLum; float hb = max(0.0, 1.0 - el * 3.5); return max(uHaze * hb * hb, skyBone(el)); }
@@ -1223,6 +1225,21 @@ void main() {
         }
       }
     }
+#ifdef SKY_BONE
+    // светлая вещь против светлого неба (стена под низким солнцем: Фарос утром — тон лица 0,72 против неба 0,82; проверка 23.12):
+    // одной линии в точку мало — тон лица и неба один, и держит вещь только она. Вторая точка контура ложится внутрь вещи: точка,
+    // от которой до неба две, а соседняя — контур против неба и той же вещи (скачка глубины к ней нет: ближний столб перед стеной
+    // стену не чернит). Только светлой вещи — её тон (растр — по тону с дымкой, штрих — по краске) ближе 0,3 к тону неба: тёмной
+    // хватает массы. Огонь и тёплое — без контура, как были; ночью и на тёмном небе skyE — ноль
+    if (uSkyEdge > 1.5 && skyE >= 0.5 && far < 0.0 && !solidInk && !edge) {
+      float mine = code > 0.3 && code < 0.5 ? 1.0 : code < 0.1 ? lum : 0.0;
+      if (mine > skyE - 0.3) for (int i = 0; i < 4; i++) {
+        ivec2 pn = clamp(p + offs[i], ivec2(0), mx), pf = clamp(p + 2 * offs[i], ivec2(0), mx);
+        float dn = texelFetch(uDepth, pn, 0).r, tn = 0.055 * (1.0 - dn) + 2e-7;
+        if (dn < 1.0 && d - dn <= tn && texelFetch(uDepth, pf, 0).r >= 1.0 && 1.0 - (2.0 * dn - d) > tn && 1.0 - dn > tn && texelFetch(uScene, pn, 0).a >= 0.5) { code = 0.2; edge = true; }
+      }
+    }
+#endif
   }
 
   // вода: тёмная гладь, отражение неба, рябь; code=0.03 — из MODEL_FS
@@ -1261,7 +1278,14 @@ void main() {
   else col = lum > thB ? BONE : NIGHT;
   // видеострока: строки развёртки темнее через одну (тёплое сползает на точку вправо целиком — приводкой, выше); тепло — нет:
   // огонь и окно сплошные и в кольце 8, и в U5 («тепло не растрируется», NEUROSTYLE:25)
+#ifdef SKY_BONE
+  // небо костью в кольце 8: большая светлая плоскость через строку сереет, и башня против неё — серое на сером (проверка 23.12).
+  // Доля uSkyScan (sky.js BONE.SCAN; ?skyScan=0 — небо гравюрой, без затемнения строк) — пока небо костью; небо гаснет — строки
+  // возвращаются плавно, и ночью счёт тот же, что без флага
+  if (!warm && mA.w > 0.001 && mod(gl_FragCoord.y, 2.0) >= 1.0) col = mix(col, NIGHT, 0.45 * mA.w * (sky ? 1.0 - (1.0 - uSkyScan) * clamp(uSky.x * 4.0, 0.0, 1.0) : 1.0));
+#else
   if (!warm && mA.w > 0.001 && mod(gl_FragCoord.y, 2.0) >= 1.0) col = mix(col, NIGHT, 0.45 * mA.w);
+#endif
   // изнанка: между рядами утка — ночь, основа проступает через четыре точки, на концах светлых протяжек — узелки
   if (back && uSeam.y > 0.001) {
     bool lit = col.r > 0.5;
@@ -1733,7 +1757,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     // небо костью (?sky=bone; main.js F.skyTone): оттиск с веткой SKY_BONE собирается по первой просьбе кадра; без флага — прежний
     const pp = F.skyTone ? (P.postSky || (P.postSky = program(gl, POST_VS, defineIn(POST_FS, 'SKY_BONE')))) : P.post;
     gl.useProgram(pp.p);
-    if (F.skyTone) { const t = F.skyTone; gl.uniform4f(pp.u.uSky, t[0], t[1], t[2], t[3]); gl.uniform1f(pp.u.uSkyVig, t[4] ?? 1); }
+    if (F.skyTone) { const t = F.skyTone; gl.uniform4f(pp.u.uSky, t[0], t[1], t[2], t[3]); gl.uniform1f(pp.u.uSkyVig, t[4] ?? 1); gl.uniform1f(pp.u.uSkyEdge, t[5] ?? 1); gl.uniform1f(pp.u.uSkyScan, t[6] ?? 1); }
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, sceneTex);
     gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, depthTex);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, F.noiseTex);

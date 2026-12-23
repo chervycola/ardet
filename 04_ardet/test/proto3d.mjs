@@ -4332,11 +4332,12 @@ test('небо и сумерки · флаги: ?sky=bone и ?dusk=1 — ров�
   // адрес — выражение main.js как есть: без флагов пробы нет (null) — и обёртка света отдаёт прежний счёт
   eq(['', 'phase=0.25&tk=600', 'sky=', 'sky=black', 'dusk=0', 'dusk=yes', 'sun=disc', 'skyTone=0.9,0.7', 'duskBand=0.7&duskAmb=0.6', 'moon=bone&nightroad=both'].map(SKY0.probeOf),
     Array(10).fill(null), 'проба без флагов:');
-  eq(SKY0.probeOf('sky=bone'), { bone: true, dusk: false, sun: 'ring', H: SKYM.BONE.H, Z: SKYM.BONE.Z, vign: SKYM.BONE.VIGN, band: SKYM.DUSK.BAND, amb: SKYM.DUSK.AMB }, 'небо костью:');
-  eq(SKY0.probeOf('dusk=1&phase=0.49'), { bone: false, dusk: true, sun: 'ring', H: 0.93, Z: 0.8, vign: 0.5, band: 0.58, amb: 0.42 }, 'сумерки:');
-  eq(SKY0.probeOf('sky=bone&dusk=1&sun=disc&skyTone=0.9,0.7&skyVign=0&duskBand=0.7&duskAmb=0.62'), { bone: true, dusk: true, sun: 'disc', H: 0.9, Z: 0.7, vign: 0, band: 0.7, amb: 0.62 }, 'оба и числа вкуса:');
+  eq(['skyEdge=1', 'duskHold=0.35', 'skyDim=0.25', 'skyScan=0', 'skyEdge=1&duskHold=0.35&skyDim=0.25&skyScan=0'].map(SKY0.probeOf), Array(5).fill(null), 'числа круга правок без флагов пробы:');
+  eq(SKY0.probeOf('sky=bone'), { bone: true, dusk: false, sun: 'ring', H: SKYM.BONE.H, Z: SKYM.BONE.Z, vign: SKYM.BONE.VIGN, band: SKYM.DUSK.BAND, amb: SKYM.DUSK.AMB, edge: SKYM.BONE.EDGE, scan: SKYM.BONE.SCAN, hold: SKYM.DUSK.HOLD, dim: SKYM.DUSK.DIM }, 'небо костью:');
+  eq(SKY0.probeOf('dusk=1&phase=0.49'), { bone: false, dusk: true, sun: 'ring', H: 0.93, Z: 0.8, vign: 0.5, band: 0.58, amb: 0.42, edge: 2, scan: 1, hold: 0.12, dim: 0.12 }, 'сумерки:');
+  eq(SKY0.probeOf('sky=bone&dusk=1&sun=disc&skyTone=0.9,0.7&skyVign=0&duskBand=0.7&duskAmb=0.62'), { bone: true, dusk: true, sun: 'disc', H: 0.9, Z: 0.7, vign: 0, band: 0.7, amb: 0.62, edge: 2, scan: 1, hold: 0.12, dim: 0.12 }, 'оба и числа вкуса:');
   // числа вкуса — в мере: небо не темнее половины и не светлее кости, полоса с дымкой не светлее кости, свет заката — между ночью и днём
-  eq(SKY0.probeOf('sky=bone&skyTone=2,0.1&skyVign=7&duskBand=5&duskAmb=0'), { bone: true, dusk: false, sun: 'ring', H: 1, Z: 0.5, vign: 1, band: 0.88, amb: 0.35 }, 'числа вне меры:');
+  eq(SKY0.probeOf('sky=bone&skyTone=2,0.1&skyVign=7&duskBand=5&duskAmb=0'), { bone: true, dusk: false, sun: 'ring', H: 1, Z: 0.5, vign: 1, band: 0.88, amb: 0.35, edge: 2, scan: 1, hold: 0.12, dim: 0.12 }, 'числа вне меры:');
   eq(SKY0.probeOf('sky=bone&skyTone=x&duskBand=&duskAmb=abc'), SKY0.probeOf('sky=bone'), 'не числа:');
   ok(SKYM.BASE.HAZE + 0.88 <= 1 && SKYM.DUSK.BAND + SKYM.BASE.HAZE <= 0.75, 'полоса сумерек светлее кости или гуще 0,75');
   // флаги читает только счёт света: одно место в main.js, оттиску — одно поле кадра
@@ -4358,7 +4359,7 @@ test('небо и сумерки · без флагов — прежняя иг�
   ok(/post: program\(gl, POST_VS, POST_FS\),?\s/.test(rd), 'прежний оттиск собирается не из прежнего текста');
   ok(/\n    const pp = F\.skyTone \? \(P\.postSky \|\| \(P\.postSky = program\(gl, POST_VS, defineIn\(POST_FS, 'SKY_BONE'\)\)\)\) : P\.post;\n/.test(rd), 'оттиск с веткой пробы печатает и без флага');
   eq((rd.match(/'SKY_BONE'/g) || []).length, 1, 'ветку пробы включают не в одном месте:');
-  for (const w of ['uSky', 'uSkyVig', 'skyBone', 'skyLum', 'skyE', 'sunR', 'vs']) {
+  for (const w of ['uSky', 'uSkyVig', 'uSkyEdge', 'uSkyScan', 'skyBone', 'skyLum', 'skyE', 'sunR', 'vs']) {
     ok(!new RegExp('\\b' + w + '\\b').test(SKY0.off), 'без флага в оттиске — ' + w); ok(new RegExp('\\b' + w + '\\b').test(SKY0.on), 'с флагом в оттиске нет ' + w);
   }
   ok(!/#ifdef|#else|#endif/.test(SKY0.off + SKY0.on), 'в оттиске ветки не только пробы неба');
@@ -4366,7 +4367,8 @@ test('небо и сумерки · без флагов — прежняя иг�
   for (const l of ['    lum = uHaze * hBand * hBand;\n    if (el < 0.0) lum = uFogLum;\n', '{ far = dn >= 1.0 ? 0.0 : lumOf(texelFetch(uScene, pn, 0)); }\n', 'float other = texelFetch(uDepth, pn, 0).r >= 1.0 ? 0.0 : lumOf(sn);\n', '    col = mix(col, NIGHT, min(vk, 0.85));\n  }\n'])
     ok(SKY0.off.includes(l), 'без флага в оттиске нет прежней строки: ' + l.trim());
   // числа неба идут только в программу под флагом; под землёй (небо изнанки) и на карте вагонетки поля нет — оттиск прежний
-  ok(/if \(F\.skyTone\) \{ const t = F\.skyTone; gl\.uniform4f\(pp\.u\.uSky, t\[0\], t\[1\], t\[2\], t\[3\]\); gl\.uniform1f\(pp\.u\.uSkyVig, t\[4\] \?\? 1\); \}/.test(rd), 'числа неба идут в оттиск и без флага');
+  ok(/\n    if \(F\.skyTone\) \{ const t = F\.skyTone; gl\.uniform4f\(pp\.u\.uSky, t\[0\], t\[1\], t\[2\], t\[3\]\); gl\.uniform1f\(pp\.u\.uSkyVig, t\[4\] \?\? 1\); gl\.uniform1f\(pp\.u\.uSkyEdge, t\[5\] \?\? 1\); gl\.uniform1f\(pp\.u\.uSkyScan, t\[6\] \?\? 1\); \}\n/.test(rd), 'числа неба идут в оттиск и без флага');
+  eq((rd.match(/pp\.u\.uSky\w*/g) || []).length, 4, 'числа неба идут в оттиск не одной строкой:');
   const DS = new Function('return ' + ((/\nconst DARK_SKY = (\{[^\n]*?\});/.exec(MN_SRC) || [])[1] || 'null') + ';')();
   ok(DS && !('bone' in DS), 'у неба изнанки есть небо костью');
   const cf = MN_SRC.slice(MN_SRC.indexOf('function cartFrame('), MN_SRC.indexOf('R.cartMap(', MN_SRC.indexOf('function cartFrame(')));
@@ -4453,14 +4455,14 @@ test('небо и сумерки · ?sky=bone: днём тон неба 0,93 у 
   eq([S.H, S.Z], [0.93, 0.8], 'тон неба (у горизонта, к зениту):');
   for (const p of SKY0.PH) {
     const sk = GSKY.skyAt(p), L = SKY0.at(p), Q = SKY0.at(p, 'sky=bone');
-    ok(Array.isArray(Q.bone) && Q.bone.length === 5, 'под флагом нет чисел неба на фазе ' + p);
+    ok(Array.isArray(Q.bone) && Q.bone.length === 7, 'под флагом нет чисел неба на фазе ' + p);
     // без солнца (сумерки, ночь, рассвет) небо костью — нули, а запись света — прежняя: кадр тот же; ночью — и с флагом сумерек
     if (!sk.sun) { eq(Q.bone.slice(0, 2), [0, 0], 'небо костью без солнца на ' + p + ':'); eq({ ...Q, bone: undefined }, { ...L, bone: undefined }, 'свет без солнца на ' + p + ':'); }
     if (sk.name === 'ночь') eq(SKY0.at(p, 'sky=bone&dusk=1'), Q, 'ночь с обоими флагами на ' + p + ':');
     // день под солнцем: тон неба — полный; туман тянется к тону у горизонта (без флага — к ночным 0,03) и встаёт дальше (12 000 против
     // 5000: доминанта за две-три тысячи единиц остаётся тёмной массой против неба, а не бледнеет вместе с далью); свет — прежний
     if (sk.sun && sk.sun.elev >= B.SUN_ELEV) {
-      eq(Q.bone, [S.H, S.Z, S.S, 1, S.VIGN], 'небо днём на ' + p + ':'); near(Q.fogLum, S.H, 1e-12, 'туман днём на ' + p + ':'); eq(L.fogLum, B.FOG_NIGHT, 'туман днём без флага:');
+      eq(Q.bone, [S.H, S.Z, S.S, 1, S.VIGN, S.EDGE, S.SCAN], 'небо днём на ' + p + ':'); near(Q.fogLum, S.H, 1e-12, 'туман днём на ' + p + ':'); eq(L.fogLum, B.FOG_NIGHT, 'туман днём без флага:');
       eq([Q.fogD, L.fogD], [S.FOG_D, B.FOG_D_DAY], 'даль дымки днём (под флагом, без флага) на ' + p + ':');
       eq([Q.sun, Q.amb, Q.haze, Q.stars, Q.dir], [L.sun, L.amb, L.haze, L.stars, L.dir], 'свет днём на ' + p + ':');
     }
@@ -4487,7 +4489,7 @@ test('небо и сумерки · ?sky=bone: днём тон неба 0,93 у 
   // доминанта за три тысячи единиц днём: дымка съедает меньше трети её тона (при прежней дали — почти половину)
   ok(1 - Math.exp(-3000 / S.FOG_D) < 0.3 && 1 - Math.exp(-3000 / B.FOG_D_DAY) > 0.4, 'даль дневной дымки под флагом съедает доминанту');
   // вкус автора — числом по адресу: тон неба и доля виньетки доходят до оттиска
-  eq(SKY0.at(0.25, 'sky=bone&skyTone=0.9,0.7&skyVign=0&sun=disc').bone, [0.9, 0.7, S.S, 2, 0], 'числа вкуса в кадре:');
+  eq(SKY0.at(0.25, 'sky=bone&skyTone=0.9,0.7&skyVign=0&sun=disc').bone, [0.9, 0.7, S.S, 2, 0, 2, 1], 'числа вкуса в кадре:');
 });
 
 test('небо и сумерки · ?sky=bone: контур против неба — по тону неба (на светлом — линия ночью, тёмной вещи она не нужна; на тёмном — как было); виньетка на небе — тоном, без гладкой серой; солнцу — кольцо ночью', () => {
@@ -4576,6 +4578,172 @@ test('небо и сумерки · оба флага — сутки одной 
   // свет — тот же, что под одним флагом сумерек: небо его не трогает (даль дымки — только пока в небе солнце)
   for (const p of SKY0.PH) { const a = Q(p), b = SKY0.at(p, 'dusk=1'); eq([a.sun, a.amb, a.haze, a.stars, a.dir], [b.sun, b.amb, b.haze, b.stars, b.dir], 'свет с обоими флагами на ' + p + ':');
     if (!GSKY.skyAt(p).sun) eq([a.fogD, a.fogLum], [b.fogD, b.fogLum], 'туман без солнца с обоими флагами на ' + p + ':'); }
+});
+
+// ── НЕБО КОСТЬЮ И СУМЕРКИ, круг правок по независимой проверке 23.12: стена под низким солнцем сливалась с костяным небом (Фарос
+// утром: тон лица 0,72 против неба 0,82 — лицо держала одна линия контура); под ?dusk=1 тень на восходе темнела за 12 с; башня кольца 8
+// против неба через строку развёртки — серое на сером; закат с обоими флагами суетливее прежнего. Правка одна — контур светлой вещи
+// против светлого неба в две точки; остальное — числа листа под слово автора (?duskHold=, ?skyDim=, ?skyScan=): без них счёт прежний ──
+// контур оттиска — строки шейдера как есть, в JS: от допуска скачка глубины до конца правила. src — оттиск с веткой пробы или без неё
+const SKY_EDGE = (() => {
+  const of = src => {
+    const a = src.indexOf('    float tol = 0.055 * (1.0 - d) + 2e-7;'), b = src.indexOf('\n\n  // вода: тёмная гладь');
+    if (a < 0 || b < a) throw new Error('в оттиске нет правила контура');
+    let body = src.slice(a, b); if (!body.endsWith('\n  }')) throw new Error('правило контура кончается не скобкой'); body = body.slice(0, -4);
+    body = body.replace(/ivec2 offs\[4\] = ivec2\[4\]\(((?:ivec2\(-?\d+, -?\d+\)(?:, )?){4})\);/, (m, v) => 'const offs = [' + v.replace(/ivec2\((-?\d+), (-?\d+)\)/g, '[$1, $2]') + '];')
+      .replace(/ivec2\((-?\d+), (-?\d+)\)/g, '[$1, $2]').replace(/ivec2\(0\)/g, '[0, 0]')
+      .replace(/clamp\(p \+ (\d+) \* offs\[i\], \[0, 0\], mx\)/g, 'cl(add(p, mul($1, offs[i])))').replace(/clamp\(p \+ offs\[i\], \[0, 0\], mx\)/g, 'cl(add(p, offs[i]))')
+      .replace(/clamp\(p - offs\[i\], \[0, 0\], mx\)/g, 'cl(sub(p, offs[i]))').replace(/clamp\(p \+ \((i == 0 \? \[1, 0\] : \[0, 1\])\), \[0, 0\], mx\)/g, 'cl(add(p, $1))')
+      .replace(/texelFetch\(uDepth, (\w+), 0\)\.r/g, 'D($1)').replace(/texelFetch\(uScene, (\w+), 0\)/g, 'SC($1)')
+      .replace(/\b(?:float|bool|ivec2|vec4|int) /g, 'let ').replace(/\b(abs|max|min)\(/g, 'Math.$1(');
+    const left = body.replace(/\/\/[^\n]*/g, '').match(/\b(texelFetch|clamp|ivec[234]|vec[234]|mix|step|smoothstep|mod|fract|floor)\b/);
+    if (left || !/const offs = \[\[1, 0\], \[-1, 0\], \[0, 1\], \[0, -1\]\];/.test(body)) throw new Error('правило контура не читается: ' + (left ? left[0] : 'соседи не четыре стороны'));
+    const lum = (/\nfloat lumOf\(vec4 s\) \{ ([^\n]*) \}\n/.exec(src) || [])[1]; if (!lum) throw new Error('в оттиске нет тона точки');
+    const lumOf = new Function('s', lum);
+    const fn = new Function('p', 'd', 's', 'code', 'lum', 'skyE', 'uSkyEdge', 'D', 'SC', 'lumOf', 'cl', 'add', 'sub', 'mul', 'uNear', 'uFar', 'uIdZ', 'let edge = false;\n' + body + '\nreturn { code, edge, far };');
+    // кадр-малютка: G — строки снизу вверх (y вверх, как в оттиске), точка — '.' небо или буква вещи; T — буква → точка сцены
+    // { r — тон, g — краска, b — номер грани, a — 1 (0 — огонь и тёплое), d — глубина }. Отдаёт краску каждой точки после контура
+    return (G, T, { skyE = 0, edge = 2 } = {}) => {
+      const H = G.length, Wd = G[0].length, at = ([x, y]) => (G[H - 1 - y][x] === '.' ? null : T[G[H - 1 - y][x]]);
+      const cl = ([x, y]) => [Math.min(Math.max(x, 0), Wd - 1), Math.min(Math.max(y, 0), H - 1)];
+      const D = q => (at(q) ? at(q).d : 1), SC = q => (at(q) ? { r: at(q).r, g: at(q).g ?? 0, b: at(q).b ?? 0, a: at(q).a ?? 1 } : { r: 0, g: 0, b: 0, a: 1 });
+      const out = [];
+      for (let y = H - 1; y >= 0; y--) { let row = '';
+        for (let x = 0; x < Wd; x++) { const t = at([x, y]);
+          if (!t) { row += '.'; continue; }
+          const s = SC([x, y]), r = fn([x, y], t.d, s, s.g, s.r, skyE, edge, D, SC, lumOf, cl, (a, b) => [a[0] + b[0], a[1] + b[1]], (a, b) => [a[0] - b[0], a[1] - b[1]], (k, a) => [k * a[0], k * a[1]], 0.5, 9000, 900);
+          row += r.edge ? (Math.abs(r.code - C.NIGHT) < 1e-9 ? 'N' : Math.abs(r.code - C.BONE) < 1e-9 ? 'B' : '?') : (Math.abs(r.code - s.g) < 1e-9 ? '-' : '!'); }
+        out.push(row); }
+      return out;
+    };
+  };
+  return { on: of(SKY0.on), off: of(SKY0.off) };
+})();
+
+test('небо и сумерки · круг правок: светлой вещи против светлого неба — контур ночью в две точки, вторая внутрь вещи; тёмной вещи, огню, ночи и без флага — как было; ?skyEdge=1 — в одну', () => {
+  const S = SKYM.BONE, day = SKY0.at(0.03, 'sky=bone&dusk=1'), T0 = SKY0.tone(SKY0.U(day), day.haze, day.fogLum);
+  // утро Фароса (фаза 0,03): солнце выше 0,12 — небо полное; тон неба за лицом башни — 0,8…0,93
+  eq(day.bone.slice(0, 3), [S.H, S.Z, S.S], 'небо утром:'); const skyE = T0.skyLum(0.3); ok(skyE > 0.8 && skyE < 0.9, 'тон неба за башней: ' + skyE);
+  // башня 8 × 9 точек против неба; низ кадра — край (соседа нет). Лицо под солнцем — тон 0,72, растром
+  const G = ['........................', '........................', '........................', '........AAAAAAAA........', '........AAAAAAAA........', '........AAAAAAAA........',
+    '........AAAAAAAA........', '........AAAAAAAA........', '........AAAAAAAA........', '........AAAAAAAA........', '........AAAAAAAA........', '........AAAAAAAA........'];
+  const wall = r => ({ A: { r, d: 0.5 } });
+  const two = ['........................', '........................', '........................', '........NNNNNNNN........', '........NNNNNNNN........', '........NN----NN........',
+    '........NN----NN........', '........NN----NN........', '........NN----NN........', '........NN----NN........', '........NN----NN........', '........NN----NN........'];
+  const one = c => two.map((r, i) => (i === 4 ? '........' + c + '------' + c + '........' : i > 4 ? r.replace(/NN----NN/, c + '------' + c) : r.replace(/N/g, c)));
+  eq(SKY_EDGE.on(G, wall(0.72), { skyE }), two, 'светлая стена против светлого неба (тон 0,72 против ' + skyE.toFixed(2) + '):');
+  // в одну точку — как было: по адресу (?skyEdge=1), у тёмной вещи (масса держит сама), ночью (линия костью) и без флага
+  eq(SKY_EDGE.on(G, wall(0.72), { skyE, edge: 1 }), one('N'), 'контур в одну точку по адресу:');
+  eq(SKY_EDGE.on(G, wall(0.3), { skyE }), one('N'), 'тёмная вещь против светлого неба:');
+  eq(SKY_EDGE.on(G, wall(0.72), { skyE: 0 }), one('B'), 'светлая вещь ночью:'); eq(SKY_EDGE.off(G, wall(0.72)), one('B'), 'без флага:');
+  eq(SKY_EDGE.on(G, wall(0.3), { skyE: 0 }), SKY_EDGE.off(G, wall(0.3)), 'тёмная вещь ночью — не как без флага:');
+  // «светлая» — тон ближе NEAR к тону неба: порог — из sky.js, в оттиске — то же число
+  const near_ = +(/\n      if \(mine > skyE - ([\d.]+)\) for \(int i = 0; i < 4; i\+\+\) \{\n/.exec(SKY0.on) || [])[1];
+  eq([near_, S.NEAR, S.EDGE], [0.3, 0.3, 2], 'порог светлой вещи (оттиск, sky.js) и ширина контура:');
+  eq(SKY_EDGE.on(G, wall(skyE - S.NEAR + 0.01), { skyE }), two, 'вещь чуть светлее порога:'); eq(SKY_EDGE.on(G, wall(skyE - S.NEAR - 0.01), { skyE }), one('N'), 'вещь чуть темнее порога:');
+  // штрих по лицу: светлый штрих (краска КОСТЬ) у края темнеет в линию, тёмный остаётся собой; огонь и тёплое — без контура, и
+  // вторая точка за ними не встаёт (сосед без контура линии не даёт)
+  const ink = g => ({ A: { r: 0.2, g, d: 0.5 } }), rows = (o, i) => o[i].slice(8, 16);
+  eq([rows(SKY_EDGE.on(G, ink(C.BONE), { skyE }), 6), rows(SKY_EDGE.on(G, ink(C.NIGHT), { skyE }), 6)], ['NN----NN', 'N------N'], 'штрих костью и штрих ночью у края:');
+  // тон под сплошной краской не в счёт: тёмный штрих по светлой стене — уже линия, а киноварь (сплошная и растром) у края вещи
+  // второй точкой не чернеет — красного не убывает
+  for (const g of [C.NIGHT, C.CINNABAR, C.CINNABAR_RASTER]) eq(rows(SKY_EDGE.on(G, { A: { r: 0.95, g, d: 0.5 } }, { skyE }), 6), 'N------N', 'сплошная краска ' + g + ' по светлому тону у края:');
+  const fire = SKY_EDGE.on(G.map((r, i) => (i >= 6 && i <= 8 ? r.replace('........A', '........F') : r)), { A: { r: 0.72, d: 0.5 }, F: { r: 1, g: C.CANDLE, a: 0, d: 0.5 } }, { skyE });
+  eq([rows(fire, 7), rows(fire, 5), rows(fire, 10)], ['------NN', 'NN----NN', 'NN----NN'], 'огонь на краю вещи: контур и вторая точка за ним:');
+  // тонкая светлая вещь (столб в три точки) — вся линией; рядом с ближней вещью вторая точка не встаёт там, где соседняя — не контур
+  // против неба (стена далеко за ближним столбом: скачок глубины держит ближний)
+  const pole = SKY_EDGE.on(['.........', '...AAA...', '...AAA...', '...AAA...', '...AAA...'], wall(0.9), { skyE });
+  eq(pole, ['.........', '...NNN...', '...NNN...', '...NNN...', '...NNN...'], 'столб в три точки:');
+  const near2 = SKY_EDGE.on(['..........', '..PWWWWW..', '..PWWWWW..', '..PWWWWW..'], { P: { r: 0.9, d: 0.1 }, W: { r: 0.9, d: 0.9 } }, { skyE });
+  eq([near2[1], near2[2], near2[3]], ['..NNNNNN..', '..NNNNNN..', '..N---NN..'], 'ближний столб перед дальней стеной (верх, второй ряд, низ):');
+  // вещь на дальней плоскости кадра (глубина — у единицы): скачка к небу нет, первой точки нет — нет и второй
+  eq(SKY_EDGE.on(G, { A: { r: 0.72, d: 1 - 1e-7 } }, { skyE }), G.map(r => r.replace(/A/g, '-')), 'вещь на дальней плоскости:');
+  // ветка — только под флагом; правило стоит в конце контура, после ребра формы, и читает то же небо, что первая точка
+  ok(!/uSkyEdge|mine > skyE/.test(SKY0.off), 'без флага в оттиске — вторая точка контура');
+  const blk = SKY0.on.slice(SKY0.on.indexOf('    if (uSkyEdge > 1.5 && skyE >= 0.5 && far < 0.0 && !solidInk && !edge) {'), SKY0.on.indexOf('\n\n  // вода: тёмная гладь'));
+  ok(blk.length > 300 && SKY0.on.indexOf('if (abs(mine - other) < 0.55)') < SKY0.on.indexOf('if (uSkyEdge > 1.5'), 'вторая точка контура стоит не после ребра формы');
+  ok(/if \(dn < 1\.0 && d - dn <= tn && texelFetch\(uDepth, pf, 0\)\.r >= 1\.0 && 1\.0 - \(2\.0 \* dn - d\) > tn && 1\.0 - dn > tn && texelFetch\(uScene, pn, 0\)\.a >= 0\.5\) \{ code = 0\.2; edge = true; \}/.test(blk), 'вторая точка — не ночью или не за контуром против неба');
+  // по адресу: в две — по умолчанию, ровно «1» — в одну; число доходит до оттиска шестым
+  eq(['1', '2', '', null, '0', '1.0', ' 1', 'one'].map(SKYM.edgeOf), [1, 2, 2, 2, 2, 2, 2, 2], 'контур по слову:');
+  eq([SKY0.at(0.03, 'sky=bone').bone[5], SKY0.at(0.03, 'sky=bone&skyEdge=1').bone[5], SKY0.at(0.75, 'sky=bone&dusk=1').bone[5], SKY0.probeOf('sky=bone&skyEdge=1').edge], [2, 1, 2, 1], 'ширина контура в кадре:');
+  ok(/gl\.uniform1f\(pp\.u\.uSkyEdge, t\[5\] \?\? 1\);/.test(read('../proto3d/render.js')), 'ширина контура не идёт в оттиск');
+});
+
+test('небо и сумерки · круг правок: ?duskHold= — до какой высоты солнца тень держит свет заката и рассвета; без числа — счёт первой пробы (сходит с солнцем); свет и лампы — те же', () => {
+  const B = SKYM.BASE, D = SKYM.DUSK;
+  eq([D.HOLD, D.DIM], [B.SUN_ELEV, B.SUN_ELEV], 'без чисел — вместе с солнцем:');
+  // без числа — формула первой пробы, до числа: пока солнце ниже 0,12, ровный свет — 0,30 + (0,42 − 0,30)·(1 − k)
+  for (const p of SKY0.PH) { const sk = GSKY.skyAt(p); if (!sk.sun) continue; const k = SKYM.sunK(sk), Q = SKY0.at(p, 'dusk=1');
+    eq(Q.amb, k >= 1 ? B.AMB_DAY : B.AMB_DAY + (D.AMB - B.AMB_DAY) * (1 - k), 'ровный свет без числа на ' + p + ':'); eq(SKY0.at(p, 'dusk=1&duskHold=0.12'), Q, 'число 0,12 — не счёт без числа на ' + p + ':'); }
+  // с числом 0,35: выше него день прежний (запись — до числа); между 0,12 и 0,35 ровный свет ещё выше дневных 0,30 и сходит к ним
+  // без подъёмов; в миг заката — тот же, что без числа (сумерки начинаются с того же света); сила солнца, тени, лампы, туман — как были
+  let held = 0, days = 0;
+  for (const p of SKY0.PH) { const sk = GSKY.skyAt(p), L = SKY0.at(p), Q0 = SKY0.at(p, 'dusk=1'), Q = SKY0.at(p, 'dusk=1&duskHold=0.35');
+    if (!sk.sun) { eq(Q, Q0, 'сумерки и ночь с числом на ' + p + ':'); continue; }
+    eq({ ...Q, amb: 0 }, { ...Q0, amb: 0 }, 'число тронуло не ровный свет на ' + p + ':'); eq(LF.lampGain(Q.sun, Q.moon), LF.lampGain(L.sun, L.moon), 'сила ламп на ' + p + ':');
+    if (sk.sun.elev >= 0.35) { eq(Q, L, 'день выше 0,35 на ' + p + ':'); days++; continue; }
+    near(Q.amb, B.AMB_DAY + (D.AMB - B.AMB_DAY) * (1 - SKY0.smooth(sk.sun.elev / 0.35)), 1e-12, 'ровный свет на ' + p + ':');
+    ok(Q.amb > B.AMB_DAY && Q.amb <= D.AMB + 1e-12 && Q.amb >= Q0.amb - 1e-12, 'ровный свет вне меры на ' + p + ': ' + Q.amb);
+    if (sk.sun.elev >= B.SUN_ELEV) { held++; eq(Q0.amb, B.AMB_DAY, 'без числа тень под солнцем выше 0,12 — не дневная на ' + p + ':'); } }
+  ok(held > 100 && days > 600, 'часы между 0,12 и 0,35 не покрыты: ' + held + ', ' + days);
+  const morn = SKY0.PH.filter(p => p <= 0.06);
+  for (let i = 1; i < morn.length; i++) ok(SKY0.at(morn[i], 'dusk=1&duskHold=0.35').amb <= SKY0.at(morn[i - 1], 'dusk=1&duskHold=0.35').amb + 1e-12, 'ровный свет после восхода растёт на ' + morn[i]);
+  near(SKY0.at(0.4199, 'dusk=1&duskHold=0.35').amb, D.AMB, 1e-4, 'свет в миг заката с числом:'); near(SKY0.at(0.42, 'dusk=1&duskHold=0.35').amb, D.AMB, 1e-9, 'свет сумерек с числом:');
+  // зачем число: в тени (солнца нет — только ровный свет) кадр на восходе отдаёт свет рассвета втрое дольше и втрое мягче за шаг
+  const half = q => SKY0.PH.find(p => p < 0.2 && SKY0.at(p, q).amb <= (B.AMB_DAY + D.AMB) / 2), step = q => Math.max(...morn.slice(1).map((p, i) => SKY0.at(morn[i], q).amb - SKY0.at(p, q).amb));
+  ok(half('dusk=1&duskHold=0.35') / half('dusk=1') > 2.7 && step('dusk=1') / step('dusk=1&duskHold=0.35') > 2.7, `тень с числом держит свет не втрое дольше: полпути на ${half('dusk=1')} и ${half('dusk=1&duskHold=0.35')}, шаг ${step('dusk=1').toFixed(4)} и ${step('dusk=1&duskHold=0.35').toFixed(4)}`);
+  // без скачка и в мере: число — от 0,12 (ниже — как без числа) до 1; не число — как без числа; без флага сумерек числа нет
+  let worst = 0; for (let i = 0; i < SKY0.PH.length; i++) worst = Math.max(worst, Math.abs(SKY0.at(SKY0.PH[i], 'dusk=1&duskHold=0.35').amb - SKY0.at(SKY0.PH[(i + 1) % SKY0.PH.length], 'dusk=1&duskHold=0.35').amb));
+  ok(worst <= 0.03, 'ровный свет с числом прыгает на ' + worst.toFixed(3));
+  eq(['0.35', '0.05', '7', 'x', ''].map(v => SKY0.probeOf('dusk=1&duskHold=' + v).hold), [0.35, 0.12, 1, 0.12, 0.12], 'число по адресу:');
+  eq(SKY0.at(0.03, 'sky=bone&duskHold=0.35'), SKY0.at(0.03, 'sky=bone'), 'число без флага сумерек:');
+});
+
+test('небо и сумерки · круг правок: ?skyDim= — с какой высоты солнца темнеет зенит (оба флага); без числа — за закат, как в первой пробе; горизонт и свет — те же', () => {
+  const B = SKYM.BASE, S = SKYM.BONE, D = SKYM.DUSK, Q = (p, q = '') => SKY0.at(p, 'sky=bone&dusk=1' + q);
+  // без числа — формула первой пробы, до числа: зенит и крутизна — по доле дня k (солнце ниже 0,12)
+  for (const p of SKY0.PH) { const sk = GSKY.skyAt(p); if (!sk.sun) continue; const k = SKYM.sunK(sk);
+    eq(Q(p).bone.slice(0, 3), [S.H * (1 - (1 - D.HS) * (1 - k)), S.Z * (1 - (1 - D.ZS) * (1 - k)), S.S + (D.SS - S.S) * (1 - k)], 'небо без числа на ' + p + ':'); eq(Q(p, '&skyDim=0.12'), Q(p), 'число 0,12 — не счёт без числа на ' + p + ':'); }
+  // с числом 0,25: выше него небо полное; ниже — зенит темнее, спад круче, без подъёмов к закату; горизонт — как без числа; в миг
+  // заката — то же небо, что без числа (сумерки начинаются с него же); свет и туман число не трогает
+  let dim = 0;
+  for (const p of SKY0.PH) { const sk = GSKY.skyAt(p), a = Q(p), b = Q(p, '&skyDim=0.25');
+    eq({ ...b, bone: 0 }, { ...a, bone: 0 }, 'число тронуло свет на ' + p + ':'); eq([b.bone[0], ...b.bone.slice(3)], [a.bone[0], ...a.bone.slice(3)], 'число тронуло горизонт или числа оттиска на ' + p + ':');
+    if (!sk.sun) { eq(b, a, 'сумерки и ночь с числом на ' + p + ':'); continue; }
+    if (sk.sun.elev >= 0.25) { eq(b.bone.slice(0, 3), [S.H, S.Z, S.S], 'небо выше 0,25 на ' + p + ':'); continue; }
+    const kz = SKY0.smooth(sk.sun.elev / 0.25); near(b.bone[1], S.Z * (1 - (1 - D.ZS) * (1 - kz)), 1e-12, 'зенит на ' + p + ':'); near(b.bone[2], S.S + (D.SS - S.S) * (1 - kz), 1e-12, 'крутизна на ' + p + ':');
+    ok(b.bone[1] <= a.bone[1] + 1e-12 && b.bone[1] >= S.Z * D.ZS - 1e-12, 'зенит с числом вне меры на ' + p); if (sk.sun.elev >= B.SUN_ELEV) { dim++; ok(b.bone[1] < S.Z && a.bone[1] === S.Z, 'зенит между 0,12 и 0,25 не темнеет на ' + p); } }
+  ok(dim > 50, 'часы между 0,12 и 0,25 не покрыты: ' + dim);
+  const eve = SKY0.PH.filter(p => p >= 0.36 && p < 0.42);
+  for (let i = 1; i < eve.length; i++) ok(Q(eve[i], '&skyDim=0.25').bone[1] <= Q(eve[i - 1], '&skyDim=0.25').bone[1] + 1e-12, 'зенит к закату светлеет на ' + eve[i]);
+  near(Q(0.4199, '&skyDim=0.25').bone[1], S.Z * D.ZS, 1e-3, 'зенит в миг заката с числом:'); eq(Q(0.42, '&skyDim=0.25'), Q(0.42), 'сумерки с числом:');
+  // зачем число: зенит темнеет вдвое дольше и вдвое мягче за шаг суток (закат с обоими флагами был суетливее прежнего)
+  const step = q => Math.max(...eve.slice(1).map((p, i) => Q(eve[i], q).bone[1] - Q(p, q).bone[1]));
+  ok(step('') / step('&skyDim=0.25') > 1.9, 'зенит с числом темнеет не мягче: ' + step('').toFixed(4) + ' и ' + step('&skyDim=0.25').toFixed(4));
+  // в мере: от 0,12 до 1; не число — как без числа; без флага сумерек небо гаснет с солнцем, как гасло, — числа нет
+  eq(['0.25', '0.05', '7', 'x', ''].map(v => SKY0.probeOf('sky=bone&dusk=1&skyDim=' + v).dim), [0.25, 0.12, 1, 0.12, 0.12], 'число по адресу:');
+  for (const p of [0.005, 0.03, 0.25, 0.41]) eq(SKY0.at(p, 'sky=bone&skyDim=0.25'), SKY0.at(p, 'sky=bone'), 'число без флага сумерек на ' + p + ':');
+});
+
+test('небо и сумерки · круг правок: ?skyScan=0 — небо костью без затемнения строк развёртки (кольцо 8); без числа, на земле, ночью и без флага — как было; небо гаснет — строки возвращаются без скачка', () => {
+  const S = SKYM.BONE, on = SKY0.on;
+  // строка оттиска как есть: доля затемнения строки — 0,45 × сила носителя × (на небе — по числу и по тону неба)
+  const m = /\n  if \(!warm && mA\.w > 0\.001 && mod\(gl_FragCoord\.y, 2\.0\) >= 1\.0\) col = mix\(col, NIGHT, ([^;\n]+)\);\n/.exec(on);
+  ok(m, 'в оттиске под флагом нет строк развёртки с долей неба');
+  const k = (sky, scan, tone, w = 0.9) => new Function('mA', 'sky', 'uSkyScan', 'uSky', 'clamp', 'return ' + m[1] + ';')({ w }, sky, scan, { x: tone }, (v, a, b) => Math.min(Math.max(v, a), b));
+  // по умолчанию — как было: на небе и на земле доля та же, что без флага (0,45 × 0,9 у видеостроки кольца 8)
+  eq([S.SCAN, SKY0.at(0.25, 'sky=bone').bone[6], SKY0.at(0.25, 'sky=bone&skyScan=0').bone[6], SKY0.at(0.25, 'sky=bone&skyScan=0.5').bone[6]], [1, 1, 0, 0.5], 'доля строк по умолчанию и по адресу:');
+  for (const tone of [0, 0.1, 0.5, 0.93]) for (const sky of [true, false]) near(k(sky, 1, tone), 0.45 * 0.9, 1e-12, 'строки без числа (небо ' + sky + ', тон ' + tone + '):');
+  ok(SKY0.off.includes('\n  if (!warm && mA.w > 0.001 && mod(gl_FragCoord.y, 2.0) >= 1.0) col = mix(col, NIGHT, 0.45 * mA.w);\n') && !/uSkyScan/.test(SKY0.off), 'без флага строки развёртки — не прежней строкой');
+  eq((on.match(/mod\(gl_FragCoord\.y, 2\.0\) >= 1\.0\) col = mix/g) || []).length, 1, 'строки развёртки под флагом темнят не одной строкой:');
+  // с числом 0: небо днём — без затемнения строк; земля — как была; ночью (тон неба ноль) — как было; между — плавно, по тону неба
+  eq([k(true, 0, 0.93), k(true, 0, 0.25)], [0, 0], 'небо костью с числом 0:'); near(k(false, 0, 0.93), 0.45 * 0.9, 1e-12, 'земля с числом 0:'); near(k(true, 0, 0), 0.45 * 0.9, 1e-12, 'ночное небо с числом 0:');
+  near(k(true, 0, 0.125), 0.45 * 0.9 * 0.5, 1e-12, 'небо гаснет — строки наполовину:'); near(k(true, 0.5, 0.93), 0.45 * 0.9 * 0.5, 1e-12, 'число 0,5 — строки вполсилы:');
+  let prev = k(true, 0, 0); for (let t = 0.01; t <= 0.93; t += 0.01) { const v = k(true, 0, t); ok(v <= prev + 1e-12 && prev - v <= 0.45 * 0.9 * 0.041, 'строки с тоном неба идут вспять или скачком на ' + t.toFixed(2)); prev = v; }
+  // число доходит до оттиска седьмым; в мере 0…1; ночью под флагами доля в кадре есть, а тон неба — ноль: счёт тот же, что без флага
+  ok(/gl\.uniform1f\(pp\.u\.uSkyScan, t\[6\] \?\? 1\);/.test(read('../proto3d/render.js')), 'доля строк не идёт в оттиск');
+  eq(['0', '1', '-3', '9', 'x', ''].map(v => SKY0.probeOf('sky=bone&skyScan=' + v).scan), [0, 1, 0, 1, 1, 1], 'число по адресу:');
+  eq(SKY0.at(0.75, 'sky=bone&dusk=1&skyScan=0').bone.slice(0, 2), [0, 0], 'ночью тон неба — не ноль:');
 });
 
 test('лист по часу: что горит в какой час — лампы и окна тела от сумерек до рассвета, днём гаснут; что рисунок зажигает сам — в его час; огонь и угли — всегда; живое не сдвигается', () => {

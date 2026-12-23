@@ -15,6 +15,12 @@
 // Для листа и вопросов вкуса: ?sun=ring|disc|bone — вид солнца на костяном небе (кольцо ночью — по умолчанию; диск ночью;
 // костью, как было), ?skyTone=0.93,0.8 — тон неба у горизонта и к зениту, ?skyVign=0.5 — доля виньетки на небе, ?duskBand=0.58 —
 // сила полосы сумерек сверх дымки, ?duskAmb=0.42 — общий свет в миг заката. Чистые части — без DOM: test/proto3d.mjs.
+// Круг правок по проверке 23.12 (стена под низким солнцем сливалась с костяным небом; под ?dusk=1 тень на восходе темнела за 12 с;
+// башня кольца 8 — серое на сером; закат с обоими флагами суетливее прежнего):
+//   светлой вещи против светлого неба — контур ночью в две точки (по умолчанию; ?skyEdge=1 — в одну, как было в первой пробе);
+//   для листа и слова автора: ?duskHold=0.35 — до какой высоты солнца тень держит свет заката и рассвета (0,12 — как было: сходит
+//   вместе с солнцем), ?skyDim=0.25 — с какой высоты солнца темнеет зенит (0,12 — как было), ?skyScan=0 — небо костью без затемнения
+//   строк развёртки (кольцо 8; 1 — как было).
 // ═══════════════════════════════════════
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
@@ -28,7 +34,10 @@ export const BASE = { AMB_DAY: 0.30, AMB_NIGHT: 0.30 - 0.19, HAZE: 0.12, FOG_NIG
 // VIGN — доля виньетки пластины на небе: она ложится на него тоном, точками ночи гуще к краю, а не гладкой серой;
 // FOG_D — даль дневной дымки (без флага — 5000, и тянется она к ночи): к тону неба тянется даль, а доминанта кольца
 // за две-три тысячи единиц остаётся тёмной массой против светлого неба, не бледнеет вместе с далью
-export const BONE = { H: 0.93, Z: 0.80, S: 1.6, VIGN: 0.5, FOG_D: 12000 };
+export const BONE = { H: 0.93, Z: 0.80, S: 1.6, VIGN: 0.5, FOG_D: 12000, EDGE: 2, NEAR: 0.3, SCAN: 1 };
+// EDGE — контур вещи против светлого неба, точек: светлой вещи (её тон ближе NEAR к тону неба — стена под низким солнцем: Фарос утром,
+// 0,72 против 0,82) одной линии мало, вторая точка ложится внутрь вещи; тёмной вещи хватает массы. SCAN — доля затемнения строк
+// развёртки на небе костью (кольцо 8): 1 — как на земле, 0 — небо гравюрой
 // сумерки: AMB — общий свет в миг заката (ровный, без теней: солнце село, луна не встала): выше ночных 0,35, но не настолько,
 // чтобы в тени построек вечер вышел светлее дня (там днём 0,30; при 0,50 у костра городка кости в кадре на закате прибывало);
 // BAND — полоса у горизонта сверх дымки в середине сумерек; FOG — тон тумана в миг заката (без флага — 0,55: даль встаёт светлой мглой, и постройки в ней
@@ -36,7 +45,11 @@ export const BONE = { H: 0.93, Z: 0.80, S: 1.6, VIGN: 0.5, FOG_D: 12000 };
 // вместе с костью неба: HS и ZS — доля тона у горизонта и к зениту в миг заката (зенит темнеет за закат, горизонт держится),
 // SS — крутизна спада в миг заката, HM и ZM — к какой доле луны тон сходит, BS — крутизна полосы дымки в оттиске
 // (render.js POST_FS: 1 − высота × 3,5): к ней кость неба сужается, и полосу сумерек перенимает дымка
-export const DUSK = { AMB: 0.42, BAND: 0.58, FOG: 0.25, MIST: 3, STARS: 0.8, HS: 0.9, ZS: 0.2, SS: 2.6, HM: 0.9, ZM: 0.3, BS: 3.5 };
+export const DUSK = { AMB: 0.42, BAND: 0.58, FOG: 0.25, MIST: 3, STARS: 0.8, HS: 0.9, ZS: 0.2, SS: 2.6, HM: 0.9, ZM: 0.3, BS: 3.5, HOLD: 0.12, DIM: 0.12 };
+// HOLD — до какой высоты солнца ровный свет заката и рассвета ещё держится (к ней сходит к дневным 0,30): 0,12 — вместе с солнцем,
+// за 11,6 с; в тени, где солнца нет, кадр на восходе тогда темнеет за те же секунды (проверка 23.12: юг кольца 2, 14,8 → 7,3 % кости);
+// выше — тень отдаёт свет рассвета дольше, но и свет под низким солнцем прибывает (число — слово автора, ?duskHold=).
+// DIM — с какой высоты солнца темнеет зенит костяного неба (оба флага): 0,12 — за закат; выше — раньше и медленнее (?skyDim=)
 // солнце на костяном небе: кольцо ночью по краю диска (диск — костью, без точек растра), диск ночью, костью — как было
 export const SUNS = ['ring', 'disc', 'bone'];
 export const SUN_CODE = { bone: 0, ring: 1, disc: 2 };
@@ -45,6 +58,7 @@ export const SUN_CODE = { bone: 0, ring: 1, disc: 2 };
 export const skyBoneOf = v => v === 'bone';
 export const duskOf = v => v === '1';
 export const sunOf = v => (SUNS.includes(v) ? v : 'ring');
+export const edgeOf = v => (v === '1' ? 1 : BONE.EDGE);                // контур против светлого неба: ровно «1» — в одну точку, иначе — в две
 const numOf = (v, d, a, b) => (v !== null && v !== undefined && v !== '' && Number.isFinite(+v) ? clamp(+v, a, b) : d);
 // проба по адресу: get — чтение флага (URLSearchParams.get). null — флагов нет: игра прежняя
 export function skyProbeOf(get) {
@@ -55,6 +69,8 @@ export function skyProbeOf(get) {
     bone, dusk, sun: sunOf(get('sun')),
     H: numOf(t[0], BONE.H, 0.5, 1), Z: numOf(t[1], BONE.Z, 0.5, 1), vign: numOf(get('skyVign'), BONE.VIGN, 0, 1),
     band: numOf(get('duskBand'), DUSK.BAND, 0, 0.88), amb: numOf(get('duskAmb'), DUSK.AMB, 0.35, 1.05),
+    edge: edgeOf(get('skyEdge')), scan: numOf(get('skyScan'), BONE.SCAN, 0, 1),
+    hold: numOf(get('duskHold'), DUSK.HOLD, BASE.SUN_ELEV, 1), dim: numOf(get('skyDim'), DUSK.DIM, BASE.SUN_ELEV, 1),
   };
 }
 
@@ -73,8 +89,9 @@ export const sunK = sk => (sk && sk.sun ? smooth(sk.sun.elev / BASE.SUN_ELEV) : 
 export function duskLight(L, sk, P = {}) {
   const amb0 = P.amb ?? DUSK.AMB, band = P.band ?? DUSK.BAND;
   if (sk.sun) {
-    const k = sunK(sk);
-    return k >= 1 ? L : { ...L, amb: BASE.AMB_DAY + (amb0 - BASE.AMB_DAY) * (1 - k), fogLum: L.fogLum + (DUSK.FOG - BASE.FOG_SET) * (1 - k) };
+    // ровный свет заката держится до высоты солнца hold (0,12 — сходит вместе с солнцем, как в первой пробе); туман — по солнцу
+    const k = sunK(sk), kh = smooth(sk.sun.elev / (P.hold ?? DUSK.HOLD));
+    return kh >= 1 ? L : { ...L, amb: BASE.AMB_DAY + (amb0 - BASE.AMB_DAY) * (1 - kh), fogLum: L.fogLum + (DUSK.FOG - BASE.FOG_SET) * (1 - k) };
   }
   const m = clamp(sk.moon, 0, 1);
   if (m >= 1) return L;
@@ -94,8 +111,9 @@ export function duskLight(L, sk, P = {}) {
 export function boneSky(sk, P = {}) {
   const H = P.H ?? BONE.H, Z = P.Z ?? BONE.Z;
   if (sk.sun) {
-    const k = sunK(sk);
-    return P.dusk ? [H * (1 - (1 - DUSK.HS) * (1 - k)), Z * (1 - (1 - DUSK.ZS) * (1 - k)), BONE.S + (DUSK.SS - BONE.S) * (1 - k)] : [H * k, Z * k, BONE.S];
+    // зенит темнеет с высоты солнца dim (0,12 — за закат, как в первой пробе), с ним сужается спад; горизонт — по солнцу
+    const k = sunK(sk), kz = smooth(sk.sun.elev / (P.dim ?? DUSK.DIM));
+    return P.dusk ? [H * (1 - (1 - DUSK.HS) * (1 - k)), Z * (1 - (1 - DUSK.ZS) * (1 - kz)), BONE.S + (DUSK.SS - BONE.S) * (1 - kz)] : [H * k, Z * k, BONE.S];
   }
   const m = clamp(sk.moon, 0, 1);
   if (!P.dusk || m >= 1) return [0, 0, DUSK.BS];
@@ -103,7 +121,8 @@ export function boneSky(sk, P = {}) {
 }
 
 // свет кадра под флагами: L — запись main.js skyLight без флагов, sk — небо игры, P — проба (skyProbeOf). Сначала сумерки,
-// потом небо: bone — пять чисел оттиску (тон у горизонта, к зениту, крутизна, вид солнца, доля виньетки); днём туман тянется
+// потом небо: bone — семь чисел оттиску (тон у горизонта, к зениту, крутизна, вид солнца, доля виньетки, контур против светлого неба
+// в точках, доля затемнения строк развёртки на небе); днём туман тянется
 // к тону неба у горизонта — к ночным 0,03 прибавляется разница, по доле дня (в миг заката — как без неба костью), — и встаёт
 // дальше: BONE.FOG_D
 export function skyProbe(L, sk, P) {
@@ -112,7 +131,7 @@ export function skyProbe(L, sk, P) {
   if (!P.bone) return D;
   const b = boneSky(sk, P), k = sunK(sk);
   return {
-    ...D, bone: [b[0], b[1], b[2], SUN_CODE[P.sun] ?? SUN_CODE.ring, P.vign ?? BONE.VIGN],
+    ...D, bone: [b[0], b[1], b[2], SUN_CODE[P.sun] ?? SUN_CODE.ring, P.vign ?? BONE.VIGN, P.edge ?? BONE.EDGE, P.scan ?? BONE.SCAN],
     fogLum: sk.sun ? D.fogLum + ((P.H ?? BONE.H) - BASE.FOG_NIGHT) * k : D.fogLum, fogD: sk.sun ? D.fogD + (BONE.FOG_D - BASE.FOG_D_DAY) * k : D.fogD,
   };
 }
