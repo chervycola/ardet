@@ -373,10 +373,10 @@ export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null, st
   c.drawImage(small, 0.5, 0.5, W1 - 1, H1 - 1, 0, 0, w, h);
   const kx = w / (L.x1 - L.x0), ky = h / (L.y1 - L.y0);
   c.lineCap = 'round'; c.lineJoin = 'round';
-  // полотно (ночная дорога): r — холст полотна, g — холст дневной полосы (оба в меру тона), land — картинка узлов: земля без дорог,
-  // та же, что легла под тон. Слои — отдельными холстами, без чтения картинок назад: сборка места дорожает мало
+  // полотно (ночная дорога): r — холст полотна (в road.fine раз мельче тона, но не больше 4096 точек по стороне), g — холст дневной
+  // полосы (в меру тона), land — картинка узлов: земля без дорог, та же, что легла под тон. Слои — отдельными холстами, без чтения картинок назад: сборка места дорожает мало
   let rc = null, gc = null;
-  const f = road && road.fine || 1, rx = kx * f, ry = ky * f;
+  const f = Math.min(road && road.fine || 1, Math.floor(4096 / Math.max(w, h))), rx = kx * f, ry = ky * f;
   if (road) {
     const layer = m => { const x = document.createElement('canvas'); x.width = w * m; x.height = h * m; const k = x.getContext('2d'); k.fillStyle = 'rgb(0,0,0)'; k.fillRect(0, 0, w * m, h * m); k.lineCap = 'round'; k.lineJoin = 'round'; return [x, k]; };
     [road.r, rc] = layer(f); [road.g, gc] = layer(1); road.land = small;

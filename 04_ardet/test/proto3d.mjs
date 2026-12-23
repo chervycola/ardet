@@ -1402,7 +1402,7 @@ test('игра в объёме, мир: ждёт за заглавной, про
     && /enter: \(\{ quiet \}\) => \{ S\.held = false; \$\('p3c'\)\.tabIndex = 0; if \(S\.wakeDue && !quiet\) S\.wake = \{ t: 0, len: HST\.first \? WAKE\.FIRST : WAKE\.AGAIN, first: HST\.first \}; S\.wakeDue = false; \},/.test(mn), 'пробуждение начинается с загрузкой листа, а не со входом');
   ok(/if \(S\.held \|\| S\.busy\) return;/.test(mn) && /if \(!dbgOn\(\) && \/\^Digit\[1-9\]\$\/\.test\(e\.code\)\) return;/.test(mn), 'клавиши мира слышны на заглавной или цифры пробы — в игре');
   ok(/const xy = \/\^xy:/.test(mn) && /if \(!\(SC\.xy && !first\)\) \{ S\.yaw = /.test(mn), 'сцены «точка» нет или взгляд в ней сбрасывается');
-  ok(/if \(GAME && !S\.wake && !HST\.inside && !seam && !UND\) \{/.test(mn) && /else if \(farOff\(S\.x - CX, S\.y - CY, curZone\.ring\)\) seamStart\('recenter'\);/.test(mn)
+  ok(/if \(GAME && !S\.wake && !HST\.inside && !seam && !UND\) \{/.test(mn) && /else if \(farOff\(S\.x - CX, S\.y - CY\)\) seamStart\('recenter'\);/.test(mn)
     && /if \(!moveTo\(\{ x: S\.x, y: S\.y \}, false, true\)\)/.test(mn), 'мир не дособирается вокруг идущего');
   ok(/if \(!SCENES\[key\] && !SC\.xy\) \{/.test(mn) && /if \(!keep\) \{ keys\.clear\(\); stick\.on = false; showStick\(false\);( lookPend\.x = 0; lookPend\.y = 0;)? \}/.test(mn), 'в «точке» странника сдвигает поиск места, или досборка мира отпускает клавиши');
   ok(/jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,/.test(mn) && /draw\(\);\n    const c = \$\('p3c'\), k = Math\.min\(1, 640 \/ c\.width\)/.test(mn), 'оболочке не отдан перенос, кадр, бумага или правка');
@@ -8204,8 +8204,8 @@ test('рисовальщик: пересборка места отдаёт вс�
 });
 
 test('Г7 · холсты полотна отданы рисовальщику текстурами — память холстов сразу назад: после загрузки всех ярусов, не раньше', () => {
-  // ночная дорога теперь у всех: два холста полотна на ярус (полотно и дневная полоса, в меру тона) держало бы собранное место
-  // до следующей сборки — на столе около 55 МБ. Текстуры загружены — холсты сжимаются в ноль; картинка узлов (land) мала и остаётся
+  // ночная дорога теперь у всех: два холста полотна на ярус (полотно и дневная полоса) держало бы собранное место до следующей
+  // сборки — на столе около 80 МБ, половина — мелкое полотно второго яруса. Текстуры загружены — холсты сжимаются в ноль; картинка узлов (land) мала и остаётся
   const G7 = g7(), mn = G7.mn;
   const freeE = (/\n  (for \(const road of roads\) [^;]+;)\n/.exec(mn) || [])[1];
   ok(freeE, 'в main.js холсты полотна не отпускаются');
@@ -8997,25 +8997,48 @@ test('Г7 · полотно мельче тона (второй ярус): до�
     same(fine.road.r, twice.road.r, why + ': полотно'); same(fine.road.g, plain.road.g, why + ': дневная полоса'); same(fine.cv, plain.cv, why + ': тон');
     if (L === N.TOWN) ok(fine.road.r.strokes.some(q => q.s === N.BLACK), why + ': воды в ярусе нет — проверять нечего');
   }
+  // предел текстуры — 4096 точек: второй ярус игры в него входит вдвое мельче тона, а ярусу, чей тон уже у предела, мельче не дать
+  const L = /const L1 = makeLevel\(H, CX, CY, \{ x0: CX - \d+, y0: CY - \d+, nx: (\d+), ny: (\d+), sx: (\d+), sy: (\d+), hole: L0 \}\);/.exec(g7().mn).slice(1).map(Number);
+  const wide = (w, h, ppp, fine) => { const q = N.rec({ ...N.NEXT, x1: N.NEXT.x0 + w, y1: N.NEXT.y0 + h }, ppp, null, [], fine); return [q.cv, q.road.r, q.road.g].map(c => [c.width, c.height]); };
+  eq(wide(L[0] * L[2], L[1] * L[3], 0.25, TRN.NR_FINE[1]), [[1920, 1080], [3840, 2160], [1920, 1080]], 'холсты второго яруса игры (тон, полотно, дневная полоса):');
+  eq(wide(5000, 3000, 1, 2), [[4096, 3000], [4096, 3000], [4096, 3000]], 'ярус шире предела:');
 });
 
-test('досборка вокруг идущего: на кольцах до конца второго яруса земли странник не доходит — третий (клетка 160 × 80 ед., точка полотна 16 ед.) под ногами не бывает; в городке от ворот до ворот лишней сборки нет', () => {
-  const mn = g7().mn, m = /const RECENTER = (\d+);/.exec(mn), y = /\nconst RECENTER_Y = (\d+), farOff = (\(dx, dy, ring\) => [^;]+);/.exec(mn);
+test('досборка вокруг идущего: до конца второго яруса земли странник не доходит — третий (клетка 160 × 80 ед., точка полотна 16 ед.) под ногами не бывает; через городок, от южных ворот до северных, мир не дособирается', () => {
+  const mn = g7().mn, m = /const RECENTER = (\d+);/.exec(mn), y = /\nconst RECENTER_Y = (\d+), farOff = (\(dx, dy\) => [^;]+);/.exec(mn);
   ok(m && y, 'в main.js нет правила досборки');
   const far = new Function('RECENTER', 'RECENTER_Y', 'return ' + y[2] + ';')(+m[1], +y[1]);
   const L = /const L1 = makeLevel\(H, CX, CY, \{ x0: CX - (\d+), y0: CY - (\d+), nx: (\d+), ny: (\d+), sx: (\d+), sy: (\d+), hole: L0 \}\);/.exec(mn).slice(1).map(Number);
   eq([2 * L[0], 2 * L[1]], [L[2] * L[4], L[3] * L[5]], 'второй ярус стоит не посередине:');
+  eq([L[0] % 160, L[1] % 80], [0, 0], 'край второго яруса не на клетке третьего — между ними щель:');
   // кругом: где мир ещё не дособирают, там под ногами — второй ярус, и до его края не меньше пяти шагов сетки
-  for (let a = 0; a < 360; a++) { const u = Math.cos(a * Math.PI / 180), v = Math.sin(a * Math.PI / 180); let d = 0; while (!far(u * d, v * d, 1)) d += 5; ok(d >= 1500 && Math.abs(u * d) <= L[0] - 5 * L[4] && Math.abs(v * d) <= L[1] - 5 * L[5], `${a}°: мир дособирается в ${d} ед., это у края яруса или слишком часто`); }
-  for (const ring of [1, 9, 10]) eq([far(2399, 0, ring), far(2401, 0, ring), far(0, 1839, ring), far(0, -1841, ring), far(100, 1841, ring)], [false, true, false, true, true], `правило досборки, кольцо ${ring}:`);
-  // городок: от южных ворот до северных — дальше 1840 ед., но сборка там встала бы перед самым швом кольца. Её нет, а последние шаги
-  // тропы до ворот лежат на третьем ярусе — земля в нём по тропе расходится с рельефом меньше чем на 5 ед.
-  eq([far(0, 2399, 0), far(0, -2401, 0), far(2401, 0, 0)], [false, true, true], 'правило досборки в городке:');
-  const gate = id => W.arteryLines.find(l => l.id === id).pts[0], [G0, G1] = [gate('road:south'), gate('road:north')];
-  ok(DISC.ringAt(G0.x, G0.y - 5) === 0 && DISC.ringAt(G1.x, G1.y + 5) === 0 && Math.abs(G1.y - G0.y) > +y[1], 'ворота не на краю городка');
-  for (const [a, b, id] of [[G0, G1, 'road:town-p-north'], [G1, G0, 'road:town-p-south']]) { ok(!far(b.x - a.x, b.y - a.y, 0), id + ': перед воротами — лишняя сборка');
-    const L2 = makeLevel(W.heightAt, a.x, a.y, { x0: a.x - 3200, y0: a.y - 3200, nx: 40, ny: 80, sx: 160, sy: 80 }), P = W.arteryLines.find(l => l.id === id).pts.filter(p => Math.abs(p.y - a.y) > L[1]);
-    const off = P.map(p => Math.abs(levelHeight(L2, p.x, p.y) - W.heightAt(p.x, p.y))); ok(P.length >= 10 && Math.max(...off) < 5, `${id}: на последних шагах до ворот (${P.length} точек) сетка расходится с рельефом на ${Math.max(...off).toFixed(1)} ед.`); }
+  for (let a = 0; a < 360; a++) { const u = Math.cos(a * Math.PI / 180), v = Math.sin(a * Math.PI / 180); let d = 0; while (!far(u * d, v * d)) d += 5; ok(d >= 1500 && Math.abs(u * d) <= L[0] - 5 * L[4] && Math.abs(v * d) <= L[1] - 5 * L[5], `${a}°: мир дособирается в ${d} ед., это у края яруса или слишком часто`); }
+  eq([far(2399, 0), far(2401, 0), far(0, +y[1] - 1), far(0, 1 - y[1]), far(0, -y[1] - 1), far(100, +y[1] + 1)], [false, true, false, false, true, true], 'правило досборки:');
+  // насквозь через городок: сборка вставала бы перед самым швом кольца. От ворот до ворот её нет, и второй ярус дотягивается за ворота
+  const gate = id => W.arteryLines.find(l => l.id === id).pts[0], [G0, G1] = [gate('road:south'), gate('road:north')], span = Math.abs(G1.y - G0.y);
+  ok(DISC.ringAt(G0.x, G0.y - 5) === 0 && DISC.ringAt(G1.x, G1.y + 5) === 0 && span > 1920, 'ворота не на краю городка');
+  ok(!far(G1.x - G0.x, G1.y - G0.y), 'между воротами — лишняя сборка мира'); ok(L[1] - span >= 100, `второй ярус кончается в ${L[1] - span} ед. за дальними воротами`);
+  let deep = 0; for (let x = 10700; x <= 14700; x += 20) { let a = null, b = null; for (let v = 10700; v <= 12960; v += 5) if (DISC.ringAt(x, v) === 0) { a ??= v; b = v; } if (a !== null) deep = Math.max(deep, b - a); }
+  ok(deep > 2000 && !far(0, deep), `городок глубиной ${deep} ед. — черта досборки проходит внутри него`);
+  // вещи вдали — в прежних мерах (±1920): земля идёт дальше них, а не они за ней
+  ok(/const FARBOX = \{ x0: L1\.x0, y0: CY - 1920, x1: L1\.x1, y1: CY \+ 1920 \};/.test(mn) && (mn.match(/gy < FARBOX\.y0 \|\| gy > FARBOX\.y1\) continue;/g) || []).length === 2
+    && /W\.thingsIn\(FARBOX\.x0, FARBOX\.y0, FARBOX\.x1, FARBOX\.y1\)/.test(mn) && /W\.treesIn\(FARBOX\.x0, FARBOX\.y0, FARBOX\.x1, FARBOX\.y1\)/.test(mn), 'вещи вдали собираются не в своих мерах');
+});
+
+test('тихая досборка доводится до конца: в той же зоне кадр распускается за полсекунды и мир собирается ровно один раз; у шва кольца шаг назад стягивает кадр без сборки', () => {
+  const mn = g7().mn, body = fnSrc(mn, 'seamStep');
+  const run = (kind, zones) => {                                  // zones(t) — где стоит странник; мир собран в кольце 1, юг
+    const cur = { ring: 1, side: 'south' }, calls = []; let t = 0;
+    const o = new Function('SEAM', 'seamKind', 'clamp', 'zoneOf', 'curZone', 'S', 'moveTo', 'shell', `let seam = { kind: '${kind}', stage: 'unravel', k: 0, t: 0, clock: 0 };\n${body}\nreturn { step: seamStep, get: () => seam };`)(
+      SM.SEAM, SM.seamKind, (v, a, b) => Math.max(a, Math.min(b, v)), () => zones(t), cur, { x: 5, y: 7 }, (...a) => { calls.push(a); return true; }, null);
+    for (; t < 6 && o.get() && o.get().stage === 'unravel'; t += 1 / 60) o.step(1 / 60);
+    return { t, calls, seam: o.get() };
+  };
+  const same = () => ({ ring: 1, side: 'south' }), next = () => ({ ring: 2, side: 'south' });
+  const q = run('recenter', same); eq([q.calls.length, q.seam && q.seam.stage, q.seam && q.seam.kind], [1, 'under', 'recenter'], 'тихая досборка:');
+  ok(Math.abs(q.t - SM.SEAM.recenter.unravel) < 0.05, `кадр распускался ${q.t.toFixed(2)} с`); eq(q.calls[0], [{ x: 5, y: 7 }, false, true], 'мир собирается там, где стоят, ход не отпускается:');
+  const r = run('ring', next); eq([r.calls.length, r.seam && r.seam.stage, r.seam && r.seam.kind], [1, 'under', 'ring'], 'шов кольца:');
+  const b = run('ring', t => (t < 0.6 ? next() : same())); eq([b.calls.length, b.seam], [0, null], 'шагнул назад, а мир собрался или шов остался:');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

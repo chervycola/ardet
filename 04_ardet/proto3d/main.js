@@ -89,11 +89,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const GAME = gameOn();                                 // лист игры (build.js --ardet3d): мир ждёт за заглавной, кнопки пробы убраны
 const RECENTER = 2400;                                 // запас: мир дособирается при смене зоны (кольцо или сторона), это — подстраховка
-// и к северу, и к югу — раньше: второй ярус земли кончается в 1920 ед. Дальше на кольцевых дугах под ногами оказывался третий, клетка
-// 160 × 80 ед.: земля расходилась с рельефом до 16 ед., а дорога ночью лежала пятном. На главных дорогах сборок не прибавилось.
-// В городке (кольцо 0) — по-прежнему: от южных ворот до северных 2050 ед., и лишняя сборка вставала перед самым швом кольца, а
-// земля на последних шагах до ворот расходится с рельефом не больше чем на 4 ед.
-const RECENTER_Y = 1840, farOff = (dx, dy, ring) => Math.hypot(dx, dy) > RECENTER || ring > 0 && Math.abs(dy) > RECENTER_Y;
+// и к северу, и к югу — раньше: второй ярус земли (loadScene) кончается в 2160 ед., дальше третий, с клеткой 160 × 80 ед. и точкой
+// полотна в 16: земля под ногами расходилась с рельефом, а ночью дорога пропадала. Городок от южных ворот до северных — 2050 ед.:
+// черта за ним, и по пути через городок мир не дособирается
+const RECENTER_Y = 2060, farOff = (dx, dy) => Math.hypot(dx, dy) > RECENTER || Math.abs(dy) > RECENTER_Y;
 // зона мира: кольцо (0 — городок, 1–9 — эпохи, 10+ — за огнём) и сторона (south, north, east, west, plain)
 function sideOf(x, y) {
   if (x > TOWN.x1 && y < TOWN.y0) { const a = Math.atan2(TOWN.y0 - y, x - TOWN.x1) / (Math.PI / 2); if (a > 0.2 && a < 0.8) return 'plain'; }
@@ -415,7 +414,8 @@ async function loadScene(key, first = false) {
   const LA = makeLevel(H, CX, CY, { x0: CX - 240, y0: CY - 120, nx: 160, ny: 160, sx: 3, sy: 1.5 });
   const L0 = makeLevel(H, CX, CY, { x0: CX - 960, y0: CY - 432, nx: 320, ny: 320, sx: 6, sy: 3, hole: LA });
   await nextFrame();
-  const L1 = makeLevel(H, CX, CY, { x0: CX - 3840, y0: CY - 1920, nx: 320, ny: 320, sx: 24, sy: 12, hole: L0 });
+  const L1 = makeLevel(H, CX, CY, { x0: CX - 3840, y0: CY - 2160, nx: 320, ny: 360, sx: 24, sy: 12, hole: L0 });
+  const FARBOX = { x0: L1.x0, y0: CY - 1920, x1: L1.x1, y1: CY + 1920 };   // вещи вдали (постройки, формы, деревья): земля второго яруса идёт дальше них
   await nextFrame();
   const i0 = Math.floor((-1500 - CX) / 160), i1 = Math.ceil((W.D.WORLD_W + 1500 - CX) / 160);
   const j0 = Math.floor((-1500 - CY) / 80), j1 = Math.ceil((W.D.WORLD_H + 1500 - CY) / 80);
@@ -440,7 +440,7 @@ async function loadScene(key, first = false) {
   // место, вставшее формой (таблицы BUILDS и TOWN_BUILDS), берётся всегда — и мелкое, и лежащее в земле: его рисунок
   // по земле не кладётся, землю под ним даёт форма
   const isForm = T => T.kind === 'место' && (FORM_IDS.has(T.id) || !!(T.loc && FORM_IDS.has(T.loc.streetKey)));
-  const mid = W.thingsIn(L1.x0, L1.y0, L1.x1, L1.y1).filter(T => !nearSet.has(T.kind + ':' + T.ax + ':' + T.gy) && (isForm(T) || (!T.flat && (T.kind === 'место' ? T.big >= 900 : T.big >= 1500))));
+  const mid = W.thingsIn(FARBOX.x0, FARBOX.y0, FARBOX.x1, FARBOX.y1).filter(T => !nearSet.has(T.kind + ':' + T.ax + ':' + T.gy) && (isForm(T) || (!T.flat && (T.kind === 'место' ? T.big >= 900 : T.big >= 1500))));
   const all = [...near, ...mid];
   const upright = all.filter(T => !T.flat || isForm(T)), flat = near.filter(T => T.flat && !isForm(T));
 
@@ -453,7 +453,7 @@ async function loadScene(key, first = false) {
       if (!clear || seen.has(id)) continue; seen.add(id);
       const l = loc(id); if (!l || !Number.isFinite(l.x)) continue;
       const gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy;
-      if (gx < L1.x0 || gx > L1.x1 || gy < L1.y0 || gy > L1.y1) continue;
+      if (gx < FARBOX.x0 || gx > FARBOX.x1 || gy < FARBOX.y0 || gy > FARBOX.y1) continue;
       clears.push({ x0: gx + clear[0] * k, x1: gx + clear[1] * k, y0: gy + clear[2] * k / ZS, y1: gy + clear[3] * k / ZS });
     } }
 
@@ -576,7 +576,7 @@ async function loadScene(key, first = false) {
     if (seenBuild.has(id)) continue; seenBuild.add(id);
     const l = loc(id); if (!l || !Number.isFinite(l.x)) continue;
     const gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy;
-    if (gx < L1.x0 || gx > L1.x1 || gy < L1.y0 || gy > L1.y1) continue;                     // за дальним ярусом земли место не собирается
+    if (gx < FARBOX.x0 || gx > FARBOX.x1 || gy < FARBOX.y0 || gy > FARBOX.y1) continue;                     // за дальним краем вещей место не собирается
     // карточки у места может и не быть: у рисунка, который почти пуст (русло — одна лужа), лист её не держит
     const c = byId(id) || { thing: { flat: true }, w: l.w, h: l.h, bare: true }, p = at(gx, gy);
     const gm = (x, z) => (groundY(gx + x * k, gy + z * k / ZS) - p[1]) / k;
@@ -708,7 +708,7 @@ async function loadScene(key, first = false) {
       hidden.add(c); nNear++;
       const r = treeFoot(tr); if (r) blockers.push({ x: tr.x, y: tr.gy, r, tree: true });      // ствол — упор
     }
-    for (const tr of W.treesIn(L1.x0, L1.y0, L1.x1, L1.y1)) {
+    for (const tr of W.treesIn(FARBOX.x0, FARBOX.y0, FARBOX.x1, FARBOX.y1)) {
       if (TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3]) || inClear(tr.x, tr.gy) || ((inTown(tr.x, tr.gy) || nearHouse(tr.x, tr.gy)) && TOWN_SP.has(tr.sp))) continue;
       const p = at(tr.x, tr.gy); tm.push().move(p[0], p[1], p[2]); buildTree(tm, tr, 0); tm.pop(); nFar++;
     }
@@ -1856,7 +1856,7 @@ function step(dt) {
   if (GAME && !S.wake && !HST.inside && !seam && !UND) {
     const z = zoneOf(S.x, S.y);
     if (curZone.ring >= 0 && (z.ring !== curZone.ring || z.side !== curZone.side)) seamStart(seamKind(curZone, z));
-    else if (farOff(S.x - CX, S.y - CY, curZone.ring)) seamStart('recenter');
+    else if (farOff(S.x - CX, S.y - CY)) seamStart('recenter');
   }
   // разлив нилометра (канон nileLevel): секунды наверху, на юге колец эпох; внизу у шкалы — влажный след, выше девятой зарубки — ниша
   if (GAME && !UND && curZone.ring >= 1 && curZone.ring <= 9 && curZone.side === 'south') { pocket.south += dt; southSave += dt; if (southSave > 5) { southSave = 0; savePocket(); } }
