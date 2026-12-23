@@ -2648,9 +2648,12 @@ function draw() {
         R.setDust(d); }
       if (live.w) {
         stepWSim(live.sim, tk, S.wHead);                 // что на W висит — докачивается до этого шага (phys.js)
-        live.sim.g = footing(live.w[0], live.w[1], live.w[2], live.yaw);
-        live.sim.far = Math.hypot(eye[0] - live.w[0], eye[2] - live.w[2]) > FAR_W;       // издали — из меньшего числа граней
-        live.wm.clear().move(live.w[0], live.w[1], live.w[2]).rotY(live.yaw); buildW(live.wm, tk, S.wHead, live.sim); R.setModel('w', live.wm.flush(), { dynamic: true });
+        // издали — из меньшего числа граней и реже: дальше 190 ед. — через кадр, дальше 500 — раз в пять
+        const wd = Math.hypot(eye[0] - live.w[0], eye[2] - live.w[2]), every = wd > 500 ? 5 : wd > 190 ? 2 : 1; live.sim.far = wd > FAR_W; live.n = (live.n || 0) + 1;
+        if (live.n % every === 0 || !R.models.get('w') || !R.models.get('w').n) {
+          live.sim.g = footing(live.w[0], live.w[1], live.w[2], live.yaw);
+          live.wm.clear().move(live.w[0], live.w[1], live.w[2]).rotY(live.yaw); buildW(live.wm, tk, S.wHead, live.sim); R.setModel('w', live.wm.flush(), { dynamic: true });
+        }
       }
     } else {
       for (const key of ['fire-core', 'fire-hull', 'w']) if (R.models.get(key)) R.setModel(key, EMPTY, { dynamic: true });

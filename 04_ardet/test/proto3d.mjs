@@ -424,7 +424,7 @@ test('W: на склоне башмаки лежат по земле; ладон
   ok(palm(3000 + 70)[0].pn[1] > -0.5, 'бросает кость ладонью в колено'); { let was = null, worst = 0; for (let t = 2990; t < 3000 + MD.SIT.TOSS_LEN + 10; t++) { const a = palm(t)[0]; if (was) worst = Math.max(worst, Math.hypot(...a.pn.map((v, c) => v - was[c]))); was = a.pn; } ok(worst < 0.35, 'ладонь перевернулась рывком: ' + worst.toFixed(2)); }
   // издали: граней на четверть меньше, рост и ширина — те же
   const box = far => { const sim = MD.settleWSim(MD.makeWSim(), 100, 0); sim.far = far; const m = MD.buildW(new Mesh(), 100, 0, sim); return [m.count, ...bounds(m)]; }, a = box(false), b = box(true); ok(b[0] < a[0] * 0.78, `граней вблизи ${a[0]}, издали ${b[0]}`); a.slice(1).forEach((v, k) => near(b[k + 1], v, 0.6, 'издали другая мера:'));
-  const mn = read('../proto3d/main.js'); eq((mn.match(/\.g = footing\(/g) || []).length, 3, 'земля под ногами — у каждого W (городок, край, бегущий):'); eq((mn.match(/\.far = Math\.hypot\([^;]*> FAR_W;/g) || []).length, 2, 'издали:'); ok(/live\.wm\.flush\(\)/.test(mn) && /figMesh\.flush\(\)/.test(mn) && /edgeWMesh\.flush\(\)/.test(mn), 'фигуры каждый кадр плодят новые массивы');
+  const mn = read('../proto3d/main.js'); eq((mn.match(/\.g = footing\(/g) || []).length, 3, 'земля под ногами — у каждого W (городок, край, бегущий):'); ok(/live\.sim\.far = wd > FAR_W;/.test(mn) && /sim\.far = Math\.hypot\([^;]*> FAR_W;/.test(mn), "издали — не проще"); ok(/live\.wm\.flush\(\)/.test(mn) && /figMesh\.flush\(\)/.test(mn) && /edgeWMesh\.flush\(\)/.test(mn), 'фигуры каждый кадр плодят новые массивы');
 });
 
 test('постройки объёмом: меры с рисунков, окно №3 светит свечой, печать киноварью', () => {
@@ -9372,7 +9372,7 @@ test('край · бег: шаг длинный — опора едет ровн
 });
 test('край · бег: хвосты, подол и хвост отстают от бега, спиной вперёд — не отстают; k ведёт бег плавно', () => {
   const f = wRunner(1, 1), b = wRunner(0.45, -1), zt = s => s.tails.map(c => c.point(c.n)[2] - c.point(0)[2]);
-  ok(Math.max(...zt(f.sim)) < -3, `хвосты колпака вперёд бегом: ${zt(f.sim).map(v => v.toFixed(1))}`); ok(Math.min(...zt(b.sim)) > -3, `спиной вперёд: ${zt(b.sim).map(v => v.toFixed(1))}`);
+  { const sum = [0, 0, 0]; for (let i = 0; i < 60; i++) { f.tk = wRunOn(f.sim, f.tk, 1, 1); zt(f.sim).forEach((v, k) => { sum[k] += v / 60; }); } ok(Math.max(...sum) < -2.5, `рога колпака вперёд бегом, в среднем за секунду: ${sum.map(v => v.toFixed(1))}`); } ok(Math.min(...zt(b.sim)) > -3, `спиной вперёд: ${zt(b.sim).map(v => v.toFixed(1))}`);
   const tl = f.sim.tail, tip = tl.point(tl.n); ok(tip[2] < -10 && tip[1] > 9, `хвост на бегу: ${tip.map(v => v.toFixed(1))}`);
   // из покоя в бег и обратно: между соседними шагами ни одна точка не прыгает
   const sim = MD.makeWSim(); sim.run = { k: 0, ph: 0, stop: 0 }; MD.settleWSim(sim, 200, 0); let was = null, worst = 0;

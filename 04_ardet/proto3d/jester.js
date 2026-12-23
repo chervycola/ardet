@@ -38,7 +38,7 @@ export const JUG = (() => {
   const v0 = d => { const a = PT(d), b = PC(-d); return [(b[0] - a[0]) / FLY, (b[1] - a[1]) / FLY + G * FLY / 2, (b[2] - a[2]) / FLY]; };   // скорость броска рукой d
   const v1 = d => { const v = v0(-d); return [v[0], v[1] - G * FLY, v[2]]; };                                                              // скорость вещи, прилетающей в руку d
   const spin = d => (AC(-d) + d * TAU - AT(d)) / FLY;                                                                                      // вращение вещи, брошенной рукой d: один оборот по ходу
-  return { S, CYC, CATCH, CARRY, G, GRIP, TH, CA, LO, FO, AT, AC, AL, PT, PC, v0, v1, spin, u, mid, GIVE: 0.42, WHIP: 0.5, L1: 8.7, L2: 8.4, SHO: d => [d * 5.0, 30.2, -0.1], POLE: d => [0.5 * d, -0.6, -0.62] };
+  return { S, CYC, CATCH, CARRY, G, GRIP, TH, CA, LO, FO, AT, AC, AL, PT, PC, v0, v1, spin, u, mid, GIVE: 0.42, WHIP: 0.5, L1: 8.7, L2: 8.4, SHO: d => [d * 4.9, 30.0, 1.0], POLE: d => [0.5 * d, -0.6, -0.62] };
 })();
 // кисть руки d на шаге time: где хват (точка на рукояти), куда смотрит остриё, насколько сжата, держит ли
 export function jugHand(d, time) {
@@ -85,7 +85,10 @@ export function restOf(st, tk) {
 // кисть с учётом остановки: то же, что jugHand, плюс rest — насколько опущена
 function restHand(d, tk, st) {
   const J = JUG, steady = jugHand(d, tk);
-  if (!st || st.stop === null || st.stop === undefined || tk < st.stop || (st.start !== null && st.start !== undefined && tk >= st.start)) return { ...steady, rest: 0 };
+  if (!st || st.stop === null || st.stop === undefined || tk < st.stop || (st.start !== null && st.start !== undefined && tk >= st.start)) {
+    const k = st && st.start !== null && st.start !== undefined && tk >= st.start ? 1 - smooth01((tk - st.start) / 12) : 0;     // пустили — кулак раскрывается к своему счёту за двенадцать шагов, а не разом
+    return { ...steady, curl: steady.curl + (Math.max(steady.curl, 0.9) - steady.curl) * k, rest: 0 };
+  }
   const t = tk - st.stop, lo = { pos: J.LO(d), ang: J.AL(d), curl: 1, hold: true };
   let base;
   if (d < 0) base = t <= J.CATCH + J.CARRY - REST_PH ? steady : lo;                                        // левая: ловит как ловила, доносит до низа ковша и ждёт
@@ -129,7 +132,7 @@ export const planted = st => !!st && st.sit >= 1 && st.hands > 0;               
 function tossHand(u, fire) {
   if (u < 0 || u >= TOSS_LEN) return null;
   const d = SIT.HAND, f = Math.hypot(fire[0], fire[2]) || 1, fx = fire[0] / f, fz = fire[2] / f;
-  const knee = [d * KNEE[0], KNEE[1] + 0.9, KNEE[2] + 0.2], pile = [SIT.PILE[0], 2.2, SIT.PILE[2]], back = [-6.6 - fx * 3.6, 16.8, 0.6 - fz * 3.6], rel = [-6.6 + fx * 6.0, 18.4, 0.6 + fz * 6.0], thru = [-6.6 + fx * 7.4, 14.6, 0.6 + fz * 7.4];
+  const knee = [d * KNEE[0], KNEE[1] + 1.4, KNEE[2] + 0.2], pile = [SIT.PILE[0], 2.2, SIT.PILE[2]], back = [-8.6 - fx * 3.0, 19.8, -0.6 - fz * 3.6], rel = [-6.6 + fx * 6.0, 18.4, 0.6 + fz * 6.0], thru = [-6.6 + fx * 7.4, 14.6, 0.6 + fz * 7.4];
   const K = [[0, knee], [TOSS_GRAB, pile], [75, back], [TOSS_REL, rel], [100, thru], [TOSS_LEN - 5, knee], [TOSS_LEN, knee]];
   let k = 0; while (k < K.length - 2 && u >= K[k + 1][0]) k++;
   const w = smooth01((u - K[k][0]) / (K[k + 1][0] - K[k][0])), pos = K[k][1].map((v, i) => v + (K[k + 1][1][i] - v) * w);
@@ -156,7 +159,7 @@ export function wHand(d, tk, st) {
   const by = -SIT_DROP * s, g = handsOf(st);
   let pos = [h.pos[0], Math.max(h.pos[1], PLANT_Y - by), h.pos[2]], ang = h.ang, curl = h.curl, hold = true, lap = 0;   // кулак — не ниже хвата воткнутого; lap — насколько ладонь лежит на колене
   if (st.hands > 0) {
-    const knee = [d * KNEE[0], KNEE[1] + 0.9 - by, KNEE[2] + 0.2];
+    const knee = [d * KNEE[0], KNEE[1] + 1.4 - by, KNEE[2] + 0.2];
     pos = pos.map((v, k) => mix(v, knee[k], g)); ang = mix(ang, Math.PI / 2 - d * 1.35, g); curl = mix(1, 0.32, Math.min(1, g * 3)); hold = false; lap = g;
     const t = d === SIT.HAND && st.tossAt !== null && st.tossAt !== undefined && st.fire ? tossHand(tk - st.tossAt, st.fire) : null;
     if (t) { const u = tk - st.tossAt; pos = [t.pos[0], t.pos[1] - by, t.pos[2]]; ang = t.ang; curl = t.curl; lap = g * (1 - smooth01(u / 36) * (1 - smooth01((u - TOSS_LEN + 44) / 40))); }
@@ -170,10 +173,10 @@ export function wThing(i, tk, st) {
   if (!st || !has(st.stop) || tk < st.stop) return steady;
   const f = jugThing(i, st.stop);
   // после пуска: что по счёту брошено ещё до него — на самом деле не бросали: оно лежит в руке, куда «летит»
-  if (has(st.start) && tk >= st.start) return steady.k * J.S < st.start ? { ...steady, in: steady.in === 0 ? -steady.from : steady.in, kk: f.k } : steady;
+  if (has(st.start) && tk >= st.start) return steady.k * J.S < st.start ? { ...steady, in: steady.in === 0 ? -steady.from : steady.in, kk: f.k, first: f.in !== 0 } : steady;
   if (f.in !== 0) return { ...f, first: true };                                                              // была в руке — в ней и осталась
   const dt = tk - f.k * J.S;
-  if (dt >= FLY) return { ...f, in: -f.from, first: false };                                                 // долетела
+  if (dt >= FLY) return { ...f, in: -f.from, first: false, since: dt - FLY };                                                 // долетела
   const p = J.PT(f.from), v = J.v0(f.from), ang = J.AT(f.from) + J.spin(f.from) * dt;
   return { ...f, in: 0, ang, mid: [p[0] + v[0] * dt, p[1] + v[1] * dt - J.G * dt * dt / 2, p[2] + v[2] * dt] };
 }
@@ -282,10 +285,10 @@ const WEAPON = {
 // поза на шаге tk: пошатывание (как в игре) и присед в такт каскаду — каждый бросок чуть подгибает колени
 function wPose(tk, rest = 0, sit = 0, bal = 0) {
   // вес — на правой ноге: таз чуть к ней, плечи — навстречу; от этого линия тела живая и стоя
-  const still = Math.max(sit, bal), sw = Math.sin(tk * 0.0045) * (1 - 0.65 * still), hip = (sw + 0.5) * (1 - sit), sh = -sw * 0.8 - 0.35 * (1 - sit), hd = Math.sin(tk * 0.0045 - 0.8) * (1 - 0.65 * still);
+  const still = Math.max(sit, bal), sw = Math.sin(tk * 0.0045) * (1 - 0.65 * still), hip = (sw + 1.2) * (1 - sit), sh = -sw * 0.8 - 0.8 * (1 - sit), hd = Math.sin(tk * 0.0045 - 0.8) * (1 - 0.65 * still);
   // руки опущены — не приседает; сидя — таз у земли, плечи ещё ходят; с ножом на пальце голова чуть запрокинута.
   // Головы W не опускает никогда (слово автора 11.12)
-  return { hip, sh, tc: (hip + sh) / 2, hx: sh + hd * 0.6, by: -0.36 * (0.5 - 0.5 * Math.cos(tk / THROW * TAU)) * (1 - rest) - SIT_DROP * sit, bow: -0.2 * bal, sit };
+  return { hip, sh, tc: (hip + sh) / 2, hx: sh + hd * 0.6, by: -0.36 * (0.5 - 0.5 * Math.cos(tk / THROW * TAU)) * (1 - rest) - 0.7 * (1 - sit) - SIT_DROP * sit, bow: -0.2 * bal, sit };
 }
 // руки на шаге tk: плечо A, локоть B, ладонь C, хват H (точка на рукояти) и оси кисти — в осях фигуры.
 // Оси кисти: ax — вдоль рукояти к острию, pn — куда смотрит ладонь (внутрь, к середине), fw — куда идут пальцы (к смотрящему)
@@ -312,14 +315,14 @@ function wArms(P, tk, st = null) {
 }
 // ── МЕРЫ ТЕЛА (слово автора 23.12: «сделать шута не таким топорным»; рефы — references/шут, …): голова — меньше четверти роста,
 // ноги — почти половина, плечи покатые, талия узкая. Высоты — от земли, в осях фигуры
-export const BODY = { ANKLE: 2.2, KNEE: 10.2, HIP: 18.2, PELVIS: 19.4, WAIST: 22.2, CHEST: 28.4, SHOULDER: 30.2, NECK: 34.2, TOP: 44.7, HEAD: 0.92, FWD: 0.9 };
+export const BODY = { ANKLE: 2.2, KNEE: 10.2, HIP: 18.2, PELVIS: 19.4, WAIST: 22.2, CHEST: 28.4, SHOULDER: 30.2, NECK: 34.2, TOP: 44.7, HEAD: 0.92, FWD: 2.3 };
 const NECK = BODY.NECK;                                   // где голова W сидит на шее: вокруг этой высоты она наклоняется
 const COLLAR_Y = 32.4;                                   // вокруг этой высоты ворот наклоняется на бегу
 const COLLAR_N = 10, DAG_N = 10, LINE_N = 9, HEM_R = 5.7, HEM_SZ = 0.8, HEM_Y = 17.6;
 const HOOD = [[1.9, 34.2], [3.5, 35.5], [4.35, 37.3], [4.5, 40.6], [4.1, 42.6], [2.7, 44.2], [0, 44.8]];
 const CAPE = { R: 6.5, SZ: 0.74, Y: 28.6 };                                                                   // куда ложатся концы ворота: на плечи и чуть ниже
-const dagLen = k => 3.4 + hh(k, 4, 2) * 3.6, dagAt = k => -Math.PI / DAG_N + (k + 0.5) / DAG_N * TAU;
-const lineLen = k => 5.6 + hh(k, 9, 6) * 4.6, lineAt = k => (k + 0.5 + (hh(k, 5, 6) - 0.5) * 0.5) / LINE_N * TAU;          // нижний слой: лоскуты подлиннее, между клиньями
+const dagLen = k => 3.6 + hh(k, 4, 2) * 6.4, dagAt = k => -Math.PI / DAG_N + (k + 0.5) / DAG_N * TAU;
+const lineLen = k => 6.0 + hh(k, 9, 6) * 6.0, lineAt = k => (k + 0.5 + (hh(k, 5, 6) - 0.5) * 0.5) / LINE_N * TAU;          // нижний слой: лоскуты подлиннее, между клиньями
 const hoodR = y => { for (let k = 0; k < HOOD.length - 1; k++) if (y <= HOOD[k + 1][1]) { const a = HOOD[k], b = HOOD[k + 1]; return a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); } return 0; };
 // ── БЕГ (край мира, edgew.js; слово автора 28.11: «бегает вокруг … по траектории как собачка и резко останавливается») ──
 // sim.run = { k, ph, stop }: k — сила бега 0…1 (от четверти — уже бег, без каскада; дальше растут размах и прыжок), ph — фаза шага в
@@ -406,12 +409,12 @@ function wRoots(tk, head, st = null, run = null) {
   const c = Math.cos(head), s = Math.sin(head), c2 = Math.cos(head / 2), s2 = Math.sin(head / 2), cb = Math.cos(P.bow), sb = Math.sin(P.bow), hb = run ? P.hb : P.by, hz = (run ? P.hz : 0) + BODY.FWD;
   // точка из осей головы: голова наклоняется на шее (NECK), потом поворачивается
   const hs = BODY.HEAD, H = (x0, y, z0) => { const x = x0 * hs, z = z0 * hs, yb = (y - NECK) * hs, y2 = yb * cb - z * sb, z2 = yb * sb + z * cb; return [P.hx + x * c + z2 * s, NECK + y2 + hb, -x * s + z2 * c + hz]; };
-  const tails = [[H(-2.4, 42.7, -0.4), H(-6.3, 43.8, -1.3), H(-4.7, 44.9, -0.8)], [H(2.4, 42.7, -0.4), H(6.3, 43.8, -1.3), H(4.7, 44.9, -0.8)], [H(0.1, 42.4, -2.2), H(0.4, 43.2, -6.2), H(0.3, 44.3, -4.6)]];        // хвосты колпака: из-под обода короны, начало жёсткое
+  const tails = [[H(-3.2, 40.7, -0.6), H(-7.0, 42.4, -1.4), H(-5.6, 43.0, -1.0)], [H(3.2, 40.7, -0.6), H(7.0, 42.4, -1.4), H(5.6, 43.0, -1.0)], [H(0.1, 42.4, -2.2), H(0.4, 43.2, -6.2), H(0.3, 44.3, -4.6)]];        // хвосты колпака: из-под обода короны, начало жёсткое
   const collar = [], dags = [], lines = [];
-  for (let k = 0; k < COLLAR_N; k++) { const um = k / COLLAR_N * TAU, x = Math.sin(um) * CAPE.R + P.sh - P.hx, z = Math.cos(um) * CAPE.R * CAPE.SZ, q = [P.hx + x * c2 + (z - BODY.FWD * 0.6) * s2, CAPE.Y + hb, -x * s2 + (z - BODY.FWD * 0.6) * c2 + hz]; collar.push(run ? turn3(q, [P.hx, COLLAR_Y + hb, hz], P.lean * 0.6, P.tw * 0.5) : q); }
+  for (let k = 0; k < COLLAR_N; k++) { const um = k / COLLAR_N * TAU, w = Math.sin(um) ** 2, x = Math.sin(um) * (CAPE.R + 1.0 * w) + P.sh - P.hx, z = Math.cos(um) * CAPE.R * CAPE.SZ, q = [P.hx + x * c2 + (z - BODY.FWD * 0.6) * s2, CAPE.Y + 0.7 * w + hb, -x * s2 + (z - BODY.FWD * 0.6) * c2 + hz]; collar.push(run ? turn3(q, [P.hx, COLLAR_Y + hb, hz], P.lean * 0.6, P.tw * 0.5) : q); }
   for (let k = 0; k < DAG_N; k++) { const u = dagAt(k); dags.push(run ? rimPt(P, u) : [P.hip + Math.sin(u) * HEM_R, HEM_Y + P.by, Math.cos(u) * HEM_R * HEM_SZ]); }
   for (let k = 0; k < LINE_N; k++) { const u = lineAt(k), r = HEM_R - 1.1; lines.push(run ? rimPt(P, u, r, HEM_Y + 0.5) : [P.hip + Math.sin(u) * r, HEM_Y + 0.5 + P.by, Math.cos(u) * r * HEM_SZ]); }
-  const tail = [P.hip + 1.2, 20.6 + P.by, -2.6];
+  const tail = [P.hip + 1.2, 19.4 + P.by, -2.0];
   return { P, arms, tails, collar, dags, lines, elbows: arms.map(a => lerp3(a.B, a.C, 0.3)), tail: run ? turn3(tail, P.pel, P.pl, P.pw) : tail };
 }
 // руки W сейчас — для проверок
@@ -458,9 +461,9 @@ function wStepOnce(sim, tk, head, dt, run = null) {
   };
   const wind = run ? ph => (j, a) => { wWind(tk, ph + j * 0.4, a); runWind(run, tk, ph + j * 0.7, a); } : ph => (j, a) => wWind(tk, ph + j * 0.4, a);
   // на бегу клинья подола лежат на бёдрах, а не проходят сквозь них
-  const legHit = run ? (p, i) => { for (const L of P.legs) { offLimb(p, i, L.hip, L.knee, 2.0); offLimb(p, i, L.knee, L.ank, 1.7); } } : null;
+  const legHit = run ? (p, i) => { for (const L of P.legs) { offLimb(p, i, L.hip, L.knee, 2.7); offLimb(p, i, L.knee, L.ank, 2.2); } } : null;
   sim.tails.forEach((ch, k) => ch.step(R.tails[k][1][0], R.tails[k][1][1], R.tails[k][1][2], dt, wind(k * 3), headHit));
-  sim.collar.forEach((ch, k) => ch.step(R.collar[k][0], R.collar[k][1], R.collar[k][2], dt, wind(7 + k)));
+  { const armHit = (p, i) => { for (const a of R.arms) offLimb(p, i, a.A, a.B, 2.0); }; sim.collar.forEach((ch, k) => ch.step(R.collar[k][0], R.collar[k][1], R.collar[k][2], dt, wind(7 + k), armHit)); }
   sim.dags.forEach((ch, k) => ch.step(R.dags[k][0], R.dags[k][1], R.dags[k][2], dt, wind(20 + k), legHit));
   sim.lines.forEach((ch, k) => ch.step(R.lines[k][0], R.lines[k][1], R.lines[k][2], dt, wind(31 + k), legHit));
   sim.tippets.forEach((ch, k) => ch.step(R.elbows[k][0], R.elbows[k][1], R.elbows[k][2], dt, wind(40 + k * 5), bodyHit));
@@ -581,7 +584,7 @@ const jingle = (m, x, y, z, r = 0.5) => m.push().move(x, y, z).scale(r).stamp(be
 const LEG_G = { tone: 0.5, code: 0, emis: 0.2, hatch: 'ring', slant: 0.28 }, LEG_N = { tone: 0.2, code: 0, emis: 0, hatch: 'ring', slant: -0.28 };   // серая нога серой и остаётся — в тени не чернеет
 const SKIN = { ...BONE, hatch: 'ring', slant: 0.2 };
 // издали (sim.far — главный цикл, дальше FAR_W) та же фигура — из меньшего числа граней: отрезков и точек по кругу меньше, лоскуты в три точки
-export const FAR_W = 190;
+export const FAR_W = 120;
 let far = false;
 const fine = m => (far ? Math.max(1, m - 1) : m), round = n => (far ? Math.max(4, n - 3) : n);
 // радиус по узлам [доля, радиус]: между узлами — плавно
@@ -628,19 +631,19 @@ function skirtForm(m, X) {
   const one = m.id(); m.loft([ring(HEM_R, HEM_Y, 0.1), ring(5.3, 18.7, 0.08), ring(4.3, 20.4, 0.05), ring(3.25, 22.2, 0.02)], { ...CLOTH, id: one, gores: k => ink(k >> 1) });
   const strip = (ch, u, w, ink2, a, b, tag) => {
     const out = [Math.sin(u), 0, Math.cos(u)], side = [Math.cos(u), 0, -Math.sin(u)], top = run ? rimPt(P, u, tag, HEM_Y + 1.5) : [P.hip + Math.sin(u) * tag, HEM_Y + 1.5 + P.by, Math.cos(u) * tag * HEM_SZ], pts = curl(spline([top, ...ch.points()], fine(3)), side.map(v => -v), a, 0.35);
-    for (const p of pts) if (p[1] < 0.35) p[1] = 0.35;
-    m.leaf(pts, q => w * (1 - Math.pow(q, 1.7)) * (0.82 + 0.4 * Math.sin(q * Math.PI)), side, out, { ...ink2, fold: 0.5, thin: far });
+    const floor = 0.35 + 0.45 * P.sit; for (const p of pts) if (p[1] < floor) p[1] = floor;
+    m.leaf(pts, q => w * Math.min(1, 0.3 + q * 3) * (1 - Math.pow(q, 1.7)) * (0.82 + 0.4 * Math.sin(q * Math.PI)), side, out, { ...ink2, fold: 0.5, thin: far });
     if (b) { const e = tipOf(pts); jingle(m, e[0], e[1] - 0.35, e[2], 0.46); }
   };
-  sim.lines.forEach((ch, k) => strip(ch, lineAt(k), 1.5, CLOTH, 0.5 + hh(k, 3, 8) * 1.3, false, HEM_R - 1.7));
-  sim.dags.forEach((ch, k) => strip(ch, dagAt(k), 1.72, { ...ink(k), id: one }, 0.9 + hh(k, 7, 8) * 1.4, dagLen(k) > 4.6, HEM_R - 1.3));
+  sim.lines.forEach((ch, k) => strip(ch, lineAt(k), 1.15, CLOTH, 0.5 + hh(k, 3, 8) * 1.3, false, HEM_R - 2.6));
+  sim.dags.forEach((ch, k) => strip(ch, dagAt(k), 1.5, { ...ink(k), id: one }, 1.1 + hh(k, 7, 8) * 1.6, dagLen(k) > 5.6, HEM_R - 2.2));
 }
 // камзол: грудь, спина чуть сутулая, талия узкая; низ собран в складки под поясом; три пуговицы, ворот — отдельно
-const TORSO = [[21.4, -0.1, 3.15, 2.45], [22.6, -0.2, 2.8, 2.1], [24.4, -0.3, 3.2, 2.3], [26.8, -0.45, 4.0, 2.7], [28.8, -0.45, 4.45, 2.85], [30.4, -0.2, 4.25, 2.55], [31.6, 0.35, 2.9, 2.1], [33.4, 1.1, 1.7, 1.55]];
+const TORSO = [[21.4, -0.1, 3.15, 2.45], [22.6, -0.3, 2.7, 2.1], [24.4, -0.35, 3.0, 2.3], [26.8, 0.0, 3.8, 2.75], [28.8, 0.55, 4.3, 2.95], [30.4, 1.15, 4.1, 2.65], [31.6, 1.8, 2.9, 2.1], [33.4, 2.5, 1.7, 1.55]];
 const torsoAt = y => { let i = 0; while (i < TORSO.length - 2 && y > TORSO[i + 1][0]) i++; const a = TORSO[i], b = TORSO[i + 1], w = smooth01((y - a[0]) / (b[0] - a[0])); return [1, 2, 3].map(c => a[c] + (b[c] - a[c]) * w); };
 function torsoForm(m, dHip, dSh) {
   const K = 14, rings = [], sx = y => dHip + (dSh - dHip) * smooth01((y - 21.6) / 9), ring = (y, e, f) => { const [z0, rx, rz] = torsoAt(y), x0 = sx(y); return Array.from({ length: K }, (_, k) => { const a = k / K * TAU, q = f ? f(k, Math.cos(a)) : 1; return [x0 + Math.sin(a) * (rx + e) * q, y, z0 + Math.cos(a) * (rz + e) * q]; }); };
-  for (let y = 21.4; y <= 33.41; y += 1.0) { const g = Math.max(0, 1 - (y - 21.4) / 4) * 0.05, hump = 0.16 * bump(y, 29.8, 1.9), brisket = 0.06 * bump(y, 27.4, 1.6); rings.push(ring(y, 0, (k, c) => 1 + (k % 2 ? g : -g) + hump * Math.max(0, -c) + brisket * Math.max(0, c))); }
+  for (let y = 21.4; y <= 33.41; y += 1.0) { const g = Math.max(0, 1 - (y - 21.4) / 4) * 0.05, hump = 0.24 * bump(y, 29.6, 2.2), brisket = 0.06 * bump(y, 27.4, 1.6); rings.push(ring(y, 0, (k, c) => 1 + (k % 2 ? g : -g) + hump * Math.max(0, -c) + brisket * Math.max(0, c))); }
   m.loft(rings, { ...CLOTH, tone: 0.17 });
   m.loft([[22.0, 0.12], [22.35, 0.34], [23.0, 0.34], [23.35, 0.12]].map(([y, e]) => ring(y, e)), { ...DARK, tone: 0.3, hatch: 'ring' });   // пояс
   { const x = sx(22.7); m.box(x - 0.62, 22.2, 2.15, x + 0.62, 23.2, 2.45, { ...BONE_D, id: m.id() }); m.box(x - 0.3, 22.48, 2.3, x + 0.3, 22.92, 2.52, { ...NIGHT, id: m.id() }); }
@@ -658,7 +661,7 @@ function armForm(m, arm, X, ai) {
   m.leaf(pts, q => 2.1 * Math.pow(1 - q, 0.8) * (1 - 0.25 * Math.sin(q * Math.PI)) + 0.08, u => lerp3(fo, [dir * 0.5, 0, 0.86], Math.min(1, u * 1.2)), [dir, 0, 0], { ...ink, id: one, fold: 0.35, thin: far });
   jingle(m, e[0], e[1] - 0.4, e[2], 0.5);
   // манжета: рваные зубцы вокруг запястья, к кисти
-  const F = framesOf([B, wr], elb)[0]; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, o = [0, 1, 2].map(c => F.f[c] * Math.cos(a) + F.r[c] * Math.sin(a)), tg = [0, 1, 2].map(c => -F.f[c] * Math.sin(a) + F.r[c] * Math.cos(a)), q = 1.5 + hh(k, ai, 3) * 0.7; m.leaf([[0.5, -0.5], [1.05, 0.35], [q, 0.9 + hh(k, ai, 7) * 0.6]].map(([r, t]) => [0, 1, 2].map(c => wr[c] + o[c] * r + F.t[c] * t)), u => 0.6 * (1 - u * u), tg, o, { ...BONE_D, hatch: 'along', fine: fine(2), thin: true }); }
+  const F = framesOf([B, wr], elb)[0]; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, o = [0, 1, 2].map(c => F.f[c] * Math.cos(a) + F.r[c] * Math.sin(a)), tg = [0, 1, 2].map(c => -F.f[c] * Math.sin(a) + F.r[c] * Math.cos(a)), q = 1.3 + hh(k, ai, 3) * 0.4; m.leaf([[0.5, -0.5], [1.1, -0.1], [q, 0.25 + hh(k, ai, 7) * 0.4]].map(([r, t]) => [0, 1, 2].map(c => wr[c] + o[c] * r + F.t[c] * t)), u => 0.6 * (1 - u * u), tg, o, { ...BONE_D, hatch: 'along', fine: fine(2), thin: true }); }
   handForm(m, { Cc, wr, ax, pn, fw, cu, point, run: !!X.run });
 }
 // кисть: ладонь уже к запястью, пальцы длинные, с суставами; смыкаются на рукояти и раскрываются веером
@@ -669,14 +672,14 @@ function handForm(m, { Cc, wr, ax, pn, fw, cu, point, run }) {
   for (let f = 0; f < 4; f++) {                                                                       // пальцы: мизинец … указательный (последний — под ножом)
     const t = f - 1.5, a0 = t * 0.46, len = (1.34 - Math.abs(t) * 0.14), up = f === 3 ? point : 0, sx = (v, w) => v + (w - v) * up;
     m.sweep([V(a0, 0.55, 0), V(sx(a0 + mix(0.3 + t * 0.12, 0), a0), sx(0.6 + mix(0.85, 0.5) * len, 1.7), sx(mix(-0.12, 0.42), 0)),
-      V(sx(a0 + mix(0.75 + t * 0.3, 0), a0), sx(0.6 + mix(1.65, 0.3) * len, 2.9), sx(mix(-0.05, 1.2), 0)), V(sx(a0 + mix(1.2 + t * 0.5, 0), a0), sx(0.6 + mix(2.35, -0.45) * len, BAL.TIP[1]), sx(mix(0.35, 1.25), 0))], run && up ? u => fr(u) * (1 + 0.55 * up) : fr, round(5), { ...ink, fine: fine(2) });   // говорит на бегу — палец потолще: он-то и должен быть виден
+      V(sx(a0 + mix(0.75 + t * 0.3, 0), a0), sx(0.6 + mix(1.65, 0.3) * len, 2.9), sx(mix(-0.05, 1.2), 0)), V(sx(a0 + mix(1.2 + t * 0.5, 0), a0), sx(0.6 + mix(2.35, -0.45) * len, BAL.TIP[1]), sx(mix(0.35, 1.25), 0))], run && up ? u => fr(u) * (1 + 0.55 * up) : fr, round(5), { ...ink, id: m.id(), fine: fine(2) });   // говорит на бегу — палец потолще: он-то и должен быть виден
   }
-  m.sweep([V(0.6, -0.3, 0.1), V(0.95 + mix(0.55, 0), mix(-0.1, -0.2), mix(0.75, 0.9)), V(0.95 + mix(1.35, -0.2), mix(0.15, 0.5), mix(1.35, 1.35))], u => 0.3 - 0.18 * u, round(5), { ...ink, fine: fine(2) });   // большой
+  m.sweep([V(0.6, -0.3, 0.1), V(0.95 + mix(0.55, 0), mix(-0.1, -0.2), mix(0.75, 0.9)), V(0.95 + mix(1.35, -0.2), mix(0.15, 0.5), mix(1.35, 1.35))], u => 0.3 - 0.18 * u, round(5), { ...ink, id: m.id(), fine: fine(2) });   // большой
 }
 // хвост с лезвием
 function tailForm(m, X) {
   const pts = X.sim.tail.points(), a = pts[pts.length - 2], e = pts[pts.length - 1]; if (X.sim.g) for (const p of pts) p[1] = Math.max(p[1], Math.min(4, X.sim.g(p[0], p[2])) + 0.55);
-  m.sweep(pts, u => 0.78 - 0.45 * u, 6, { ...CLOTH, hatch: 'ring', slant: 0.4 });
+  { const q = pts.map((p, k) => (k && k < pts.length - 1 ? [0, 1, 2].map(c => pts[k - 1][c] * 0.28 + p[c] * 0.44 + pts[k + 1][c] * 0.28) : p)); m.sweep(spline(q, fine(3)), u => 0.78 - 0.45 * u, 6, { ...CLOTH, hatch: 'ring', slant: 0.4 }); }
   let d = [e[0] - a[0], e[1] - a[1], e[2] - a[2]]; const dl = Math.hypot(d[0], d[1], d[2]) || 1; d = [d[0] / dl, d[1] / dl, d[2] / dl];
   const sl = Math.hypot(d[0], d[1]), w = sl < 0.05 ? [1, 0, 0] : [d[1] / sl, -d[0] / sl, 0];
   const at = (f, g) => [e[0] + d[0] * f + w[0] * g, Math.max(0.08, e[1] + d[1] * f + w[1] * g), e[2] + d[2] * f + w[2] * g], id = m.id();
@@ -687,7 +690,7 @@ function tailForm(m, X) {
 const FACE = { Y0: 34.3, Y1: 42.0, W: knots([[0, 0.85], [0.1, 1.45], [0.25, 2.25], [0.45, 2.95], [0.62, 3.2], [0.85, 2.95], [1, 2.4]]) };
 const faceZ = (x, y) => {
   const v = Math.max(0, Math.min(1, (y - FACE.Y0) / (FACE.Y1 - FACE.Y0))), w = FACE.W(v), s = Math.max(-1, Math.min(1, x / w)), e = Math.abs(s);
-  return 4.45 - 1.7 * e * e * e * e - 0.7 * e * e + 0.62 * bump(v, 0.03, 0.1) - 0.5 * bump(v, 1.0, 0.2) + 0.62 * bump(v, 0.755, 0.065) * (1 - bump(e, 0, 0.12) * 0.35) + 0.62 * bump(v, 0.46, 0.09) * bump(e, 0.6, 0.2)
+  return 4.45 - 1.7 * e * e * e * e - 0.7 * e * e + 1.0 * bump(v, 0.03, 0.11) - 0.5 * bump(v, 1.0, 0.2) + 0.85 * bump(v, 0.755, 0.07) * (1 - bump(e, 0, 0.12) * 0.35) + 0.62 * bump(v, 0.46, 0.09) * bump(e, 0.6, 0.2)
     - 1.0 * bump(v, 0.61, 0.095) * bump(e, 0.46, 0.2) - 0.7 * bump(v, 0.27, 0.11) * bump(e, 0.8, 0.2) + 0.55 * bump(v, 0.22, 0.12) * bump(e, 0, 0.45) + 0.8 * bump(v, 0.55, 0.1) * bump(e, 0, 0.1);
 };
 // где на лице тень: виски, под надбровьем, впалые щёки, под скулой — там белила дают лечь штриху
@@ -696,16 +699,17 @@ function buildFace(m, blink) {
   const J = 15, K = 13, id = m.id(), SKULL = { tone: 1, code: 0, emis: 0.5, hatch: 'ring', id };
   const rings = Array.from({ length: J }, (_, j) => { const v = j / (J - 1), y = FACE.Y0 + v * (FACE.Y1 - FACE.Y0), w = FACE.W(v); return Array.from({ length: K }, (_2, k) => { const s = Math.sin((k / (K - 1) - 0.5) * Math.PI), x = s * w; return [x, y, faceZ(x, y)]; }); });
   m.loft(rings, { ...SKULL, open: true, inks: (k, j) => { const [x, y] = rings[j][k], q = faceDip(x, y); return { tone: 1 - 0.25 * q, emis: 0.5 - 0.3 * q }; } });
+  m.loft([rings[0], rings[0].map(([x, y, z]) => [x * 1.05, y - 0.22, 1.7 + (z - 1.7) * 0.72]), rings[0].map(([x, y, z]) => [x * 1.7, y - 0.35, 1.5 + (z - 1.7) * 0.12])], { ...SKULL, tone: 0.72, emis: 0.12, open: true });   // донце челюсти: от подбородка к горлу
   const N = { ...NIGHT, id: m.id() }, Rd = { ...RED_S, id: m.id() }, on = (h = 0.06) => (x, y) => faceZ(x, y) + h;
   // глазницы: тёмные, неровные, как у черепа; дно плоское — по краю
-  const eye = (cx, ragged) => disc(cx, 39.05, 1.18, 1.12, 11).map(([x, y], k) => [x + (hh(k, cx, 4) - 0.5) * ragged, y + (hh(k, cx, 9) - 0.5) * ragged]), flat = h => (x, y) => 4.5 + h - 0.1 * Math.abs(x);
+  const eye = (cx, ragged) => disc(cx, 39.05, 1.18, 1.12, 11).map(([x, y], k) => [x + (hh(k, cx, 4) - 0.5) * ragged, y + (hh(k, cx, 9) - 0.5) * ragged]), flat = h => (x, y) => { const e = Math.abs(x); return 4.95 + h - 0.16 - 0.06 * e - 0.15 * e * e; };
   const E1 = eye(-1.52, 0.22), E2 = eye(1.52, 0.22); spot(m, E1, flat(0.16), N);
   spot(m, [[-1.7, 38.0], [-1.34, 38.0], [-1.34, 40.1], [-1.7, 40.1]], flat(0.24), Rd); spot(m, [[-2.2, 39.3], [-0.86, 39.3], [-0.86, 39.64], [-2.2, 39.64]], flat(0.24), Rd);   // крест — латинский, длинной ногой
   if (blink) spot(m, [[0.45, 38.95], [2.6, 38.95], [2.6, 39.25], [0.45, 39.25]], flat(0.2), N);
   else { spot(m, E2, flat(0.16), N); spot(m, disc(1.72, 38.9, 0.3, 0.3, 6), flat(0.26), Rd); }                                                                                  // правый — чёрный с красной искрой
   spot(m, [[-0.5, 37.05], [-0.12, 36.95], [0, 37.2], [0.12, 36.95], [0.5, 37.05], [0.2, 38.0], [0, 38.3], [-0.2, 38.0]], on(0.1), N);                                          // нос черепа — сердечком
   // улыбка-шрам — форма: от скулы до скулы, зубы в ряд, губы киноварью; лежит на лице, повторяя его округлость
-  const WM = 2.85, yU = x => 35.8 + 2.0 * Math.pow(Math.abs(x) / WM, 1.9), yL = x => yU(x) - 1.05 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / WM, 2.6)), 0.55);
+  const WM = 2.85, yU = x => 35.8 + 2.9 * Math.pow(Math.abs(x) / WM, 1.7), yL = x => yU(x) - 1.05 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / WM, 2.6)), 0.55);
   const strip = (lo, hi, z, ink, n = 16) => m.loft(Array.from({ length: n + 1 }, (_, i) => { const x = (i / n * 2 - 1) * WM, a = lo(x), b = hi(x); return [0, 1, 2].map(k => { const y = a + (b - a) * k / 2; return [x, y, faceZ(x, y) + z]; }); }), { ...ink, open: true });
   const lip = x => 0.25 * (1 - 0.45 * Math.pow(Math.abs(x) / WM, 3));
   strip(yL, yU, 0.07, { tone: 1, code: C.BONE, emis: 0, id });
@@ -749,7 +753,7 @@ const ruffTpl = () => { if (ruffTpl.is) return ruffTpl.is; const m = new Mesh(),
   m.loft([ring(1.5, 0.05), ring(2.8, 0.5), ring(4.1, 0.66), ring(4.95, 0.76, true)], { ...BONE, tone: 0.88, emis: 0.12, hatch: 'along' }); return (ruffTpl.is = m); };
 const capeTpl = () => { if (capeTpl.is) return capeTpl.is; const m = new Mesh();
   for (let k = 0; k < COLLAR_N; k++) {
-    const u = k / COLLAR_N * TAU, s = Math.sin(u), c = Math.cos(u), P = (r, y, z = CAPE.SZ) => [s * r, y, c * r * z], pts = spline([P(2.0, 32.7), P(4.1, 31.7), P(5.7, 30.4), P(CAPE.R, CAPE.Y)], 3);
+    const u = k / COLLAR_N * TAU, s = Math.sin(u), c = Math.cos(u), P = (r, y, z = CAPE.SZ) => [s * r, y, c * r * z], w = s * s, pts = spline([P(2.0, 32.7), P(4.1 + 0.5 * w, 31.7 + 0.9 * w), P(5.7 + 0.9 * w, 30.4 + 1.3 * w), P(CAPE.R + 1.0 * w, CAPE.Y + 0.7 * w)], 3);
     m.leaf(pts, q => 1.75 * (1 - Math.pow(q, 1.8)) * (1 + 0.35 * Math.sin(q * Math.PI)), [c, 0, -s * CAPE.SZ], [s, 0.6, c], { ...(k % 2 ? CLOTH_R : CLOTH), fold: 0.3 });
   }
   return (capeTpl.is = m); };
@@ -766,7 +770,7 @@ export function buildW(m, tk, head = 0, sim = null) {
     const mid = [0, 1, 2].map(c => (L.hip[c] + L.ank[c]) / 2), bent = [0, 1, 2].map(c => L.knee[c] - mid[c]), toe = [L.out, 0, L.fwd], bl = Math.hypot(...bent), front = unit([0, 1, 2].map(c => bent[c] * Math.min(1, bl) + toe[c] * 0.4)), ink = i ? CLOTH : CLOTH_R;
     const ca = Math.cos(L.al), sa = Math.sin(L.al), cf = Math.cos(L.fl), sf = Math.sin(L.fl), al = Math.hypot(L.out, L.fwd) || 1, ox = L.out / al, oz = L.fwd / al;
     // земля под ступнёй и под носком (sim.g — главный цикл): на склоне башмак лежит по склону, а не уходит в него
-    const lay = (x, z) => (sim.g ? Math.max(-4, Math.min(4, sim.g(x, z))) : 0), g0 = lay(L.ank[0], L.ank[2]), gT = lay(L.ank[0] + ox * 8, L.ank[2] + oz * 8), ank = [L.ank[0], L.ank[1] + g0, L.ank[2]], knee = [L.knee[0], L.knee[1] + g0 * 0.5, L.knee[2]];
+    const lay = (x, z) => (sim.g ? Math.max(-4, Math.min(4, sim.g(x, z))) : 0), gA = lay(L.ank[0], L.ank[2]), gB = lay(L.ank[0] + ox * 8, L.ank[2] + oz * 8), up = Math.max(0, lay(L.ank[0] + ox * 4, L.ank[2] + oz * 4) - (gA + gB) / 2), g0 = gA + up, gT = gB + up, ank = [L.ank[0], L.ank[1] + g0, L.ank[2]], knee = [L.knee[0], L.knee[1] + g0 * 0.5, L.knee[2]];
     legForm(m, L.hip, knee, ank, front, i ? LEG_N : LEG_G);
     const at = (t, y) => { let u = t, v = y - ANKLE; if (t > 3) { const a = u - 3, b = v + 1; u = 3 + a * cf - b * sf; v = -1 + a * sf + b * cf; } const f = u * ca + v * sa, h = v * ca - u * sa; return [ank[0] + ox * f, ank[1] + h + (gT - g0) * Math.max(-0.2, f / 8), ank[2] + oz * f]; };
     shoeForm(m, at, [oz, 0, -ox], ink);
@@ -808,7 +812,10 @@ export function buildW(m, tk, head = 0, sim = null) {
           const grip = [arm.H[0] + q[0] * JUG.GRIP, arm.H[1] + q[1] * JUG.GRIP, arm.H[2]], stand = [0, 1, 2].map(k => arm.tip[k] + axis[k] * BAL.LEN);
           let a0 = arm.ang % TAU; if (a0 < 0) a0 += TAU;                                // переворот — короткой дорогой: остриём вниз
           m.push().move(grip[0] + (stand[0] - grip[0]) * w, grip[1] + (stand[1] - grip[1]) * w, grip[2] + (stand[2] - grip[2]) * w).rotX(tz * w).rotZ(a0 + (1.5 * Math.PI - tx - a0) * w);
-        } else { const ang = arm.ang - th.in * n * 0.4, q = JUG.u(ang); m.push().move(arm.H[0] + q[0] * JUG.GRIP, arm.H[1] + q[1] * JUG.GRIP, arm.H[2] + n * 0.5).rotZ(ang); }
+        } else {                                                                       // вторая вещь в кулаке расходится веером за восемь шагов после ловли; пустили каскад — веер сходится
+          const go = st && st.start !== null && st.start !== undefined && tk >= st.start ? 1 - smooth01((tk - st.start) / 10) : 1, fan = n * go * (th.since === undefined ? 1 : smooth01(th.since / 8));
+          const ang = arm.ang - th.in * fan * 0.4, q = JUG.u(ang); m.push().move(arm.H[0] + q[0] * JUG.GRIP, arm.H[1] + q[1] * JUG.GRIP, arm.H[2] + fan * 0.5).rotZ(ang);
+        }
       } else m.push().move(tc + th.mid[0], th.mid[1] + by, th.mid[2] + (i - 1) * 0.12).rotZ(th.ang);
       if (belt) m.scale(1 - belt);
       (WEAPON[kind] || WEAPON['кинжал'])(m);
