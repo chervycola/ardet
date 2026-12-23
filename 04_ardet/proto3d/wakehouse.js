@@ -76,9 +76,8 @@ export function doorFree(x, y, door, fire) {
   const t = Math.max(0, Math.min(DOOR_FREE.PATH, (dx * ux + dy * uy) / L));                   // ближайшая точка первых шагов пути
   return Math.hypot(dx - ux / L * t, dy - uy / L * t) < DOOR_FREE.R || Math.hypot(dx, dy - Math.max(0, Math.min(DOOR_FREE.AXIS, dy))) < DOOR_FREE.SIDE;
 }
-// порог — ступень перед дверью (её брус в buildWakeHouse — те же числа), в мерах формы: [x0, x1, z0, z1]. Дом стоит у самого
-// края главной улицы: ночное полотно улицы подходит к ступени и краем уходит под неё (terrain.js nightStreetDoor, проба
-// ?nightstreet=both), а стёжка (trod) из-под неё выходит — брус ступени стоит на земле и край закрывает
+// порог — ступень перед дверью (её брус в buildWakeHouse — те же числа), в мерах формы: [x0, x1, z0, z1]. Из-под неё
+// выходит тропа к костру (doortrail.js): брус ступени стоит на земле и закрывает круглый торец полотна
 export const HOUSE_STEP = [-6, 6, 0, 2];
 export const HOUSE_HOLE = [[IN.x0 - 0.6, IN.z0 - 0.6], [IN.x1 + 0.6, IN.z0 - 0.6], [IN.x1 + 0.6, -0.4], [IN.x0 - 0.6, -0.4]];   // земля под домом вырезана: пол свой
 

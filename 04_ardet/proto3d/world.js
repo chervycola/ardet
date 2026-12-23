@@ -47,6 +47,10 @@ import { drawNPC_nocturnal } from '../src/sprites/npcs/nocturnal.js';
 import { RESIDENTS, RESIDENT_PROPS } from '../src/world/folkResidents.js';
 import { wind } from '../src/world/wind.js';                 // ветер — один на весь мир (игра): проба качает им деревья
 import { STENCIL } from '../src/sprites/locations/canon.js';   // буквы трафарета на баке мусорки
+import { HOUSE_STEP } from './wakehouse.js';
+import { TOWN_BUILDS } from './town.js';
+import { ZS } from './terrain.js';
+import { layDoorTrail } from './doortrail.js';
 
 // фигуры у своих мест игра рисует своими рисовальщиками (main.js npcDrawFn)
 const NPC_DRAW = { jester: drawNPC_jester, sol: drawNPC_sol, elder: drawNPC_elder, nocturnal: drawNPC_nocturnal };
@@ -88,6 +92,16 @@ buildAftermathProps();
 buildTissue(archProps.filter(p => p.name));
 buildFinds(); buildFindProps();
 // <<< сборка мира
+
+// ступень у двери дома пробуждения прямоугольником мира [x0, y0, x1, y1] — и две тропы от неё, к костру и на запад (doortrail.js):
+// в плоской игре их нет. Ложатся после сборки, поверх готового мира: ни одна вещь из-за них не сдвинулась
+export const doorStep = (() => {
+  const h = locations.find(l => l.id === 'wake_house'), row = TOWN_BUILDS.find(b => b[0] === 'wake_house');
+  if (!h || !row) return null;
+  const k = row[2], x = h.x + h.w / 2 + row[3][0], y = h.y + h.h + row[3][1], [x0, x1, z0, z1] = HOUSE_STEP;
+  return [x + x0 * k, y + z0 * k / ZS, x + x1 * k, y + z1 * k / ZS];
+})();
+export const doorTrails = layDoorTrail(arteryLines, doorStep);
 
 export { D, R, locations, arteryLines, surfaceOf, onArtery, fireSites, skyAt, shadowAt, DAY_LEN, isBlocked, setCtx, wind, STENCIL };
 export const heightAt = R.heightAt;
