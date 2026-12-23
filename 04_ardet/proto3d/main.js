@@ -26,7 +26,7 @@ import { extrude } from './solid.js';
 import { archVolume, archDepth } from './archvol.js';        // объём постройки эпохи из плана набора (этап 2 плана моделирования)
 import { blueNoise } from './noise.js';
 import { Mesh } from './mesh.js';
-import { fireStatic, fireLive, fireSparks, buildW, makeWSim, stepWSim, jugDrive, sitOf, balOf, SIT, BAL, buildBonePile, buildLog, buildSmallFire, BUILDS, BUILD_K, GROW, SHIFT } from './models.js';
+import { fireStatic, fireLive, fireSparks, buildW, makeWSim, stepWSim, jugDrive, sitOf, balOf, SIT, BAL, FAR_W, buildBonePile, buildLog, buildSmallFire, BUILDS, BUILD_K, GROW, SHIFT } from './models.js';
 import { FIGURES, buildFolk, folkOn, folkYaw, folkStill } from './figures.js';
 import { buildTree, treeFoot, TREE_SMALL } from './trees.js';
 import { TOWN_BUILDS as TOWN_NEAR, radioLight } from './town.js';
@@ -685,6 +685,7 @@ async function loadScene(key, first = false) {
         const yaw = wyaw + seat.turn * sitOf(sim.jug);
         const head = turnTo(mem, 'head', wHeadWant(sim.jug, yaw, Math.atan2(fp[0] - p[0], fp[2] - p[2])), tk, 0.015);
         fl.boost = tossFlare(sim.jug, tk);
+        sim.far = Math.hypot(E.ex - p[0], E.ez - p[2]) > FAR_W;
         m.push().rotY(yaw); stepWSim(sim, tk, head); buildW(m, tk, head, sim); m.pop();
       } });
       hidden.add(c); blockers.push({ x: l.x + 12, y: l.y + 46, r: 7 });
@@ -2605,7 +2606,7 @@ function draw() {
     // обстановка фигурам (распорядок): сутки, сила ветра, где странник, где солнце
     const E = { time: sky.time, wind: wnd.s, wx: wnd.x, ex: eye[0], ez: eye[2], sun: sky.az === undefined ? null : sky.dir, az: sky.az ?? null, el: sky.el ?? 0, tk };
     if (vol) for (const f of figs) { if (f.away && f.away()) continue; figMesh.push().move(f.p[0], f.p[1], f.p[2]).rotY(f.yaw); f.build(figMesh, tk, f.l, E, f); figMesh.pop(); }
-    R.setModel('figs', vol && figMesh.count ? figMesh.out() : EMPTY, { dynamic: true });
+    R.setModel('figs', vol && figMesh.count ? figMesh.flush() : EMPTY, { dynamic: true });
   }
   // W ещё раз (edgew.js): бежит вокруг, как собачка; упал — стоит как вкопанный. Распад его не берёт (keep — rotprint.js)
   { const w = vol && edgeWOut; if (w || R.models.get('edgew')) {
@@ -2615,7 +2616,7 @@ function draw() {
       const wt = S.fall ? S.t * 60 : tk;
       edgeWMesh.clear().move(w.x, groundY(CX + w.x, CY + w.z / ZS), w.z).rotY(w.yaw); stepWSim(edgeWSim, wt, 0); buildW(edgeWMesh, wt, 0, edgeWSim);
     }
-    R.setModel('edgew', w ? edgeWMesh.out() : EMPTY, { dynamic: true, keep: true });
+    R.setModel('edgew', w ? edgeWMesh.flush() : EMPTY, { dynamic: true, keep: true });
   } }
   if (live) {
     if (vol) {
@@ -2641,7 +2642,8 @@ function draw() {
         R.setDust(d); }
       if (live.w) {
         stepWSim(live.sim, tk, S.wHead);                 // что на W висит — докачивается до этого шага (phys.js)
-        live.wm.clear().move(live.w[0], live.w[1], live.w[2]).rotY(live.yaw); buildW(live.wm, tk, S.wHead, live.sim); R.setModel('w', live.wm.out(), { dynamic: true });
+        live.sim.far = Math.hypot(eye[0] - live.w[0], eye[2] - live.w[2]) > FAR_W;       // издали — из меньшего числа граней
+        live.wm.clear().move(live.w[0], live.w[1], live.w[2]).rotY(live.yaw); buildW(live.wm, tk, S.wHead, live.sim); R.setModel('w', live.wm.flush(), { dynamic: true });
       }
     } else {
       for (const key of ['fire-core', 'fire-hull', 'w']) if (R.models.get(key)) R.setModel(key, EMPTY, { dynamic: true });

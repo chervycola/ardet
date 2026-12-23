@@ -17,7 +17,7 @@ import { shelfPack, tightBox, buildAtlas, warmLightPx, redMass, RED_MASS, RED_DO
 import { ZS, makeLevel, levelHeight } from '../proto3d/terrain.js';
 import { extrude } from '../proto3d/solid.js';
 import { M4, shadowMatrices, packHoles, inHoles, HOLE_N, toneCode } from '../proto3d/render.js';
-import { Mesh, C, inkOf } from '../proto3d/mesh.js';
+import { Mesh, C, inkOf, spline, sweepRings } from '../proto3d/mesh.js';
 // формы берут карты точек и каскад из модулей игры — тем нужен браузер: заглушки стенда
 await import('../hunt/sheet/env.mjs');
 const MD = await import('../proto3d/models.js');
@@ -265,6 +265,24 @@ test('краски форм: свеча и киноварь — сплошным
   ok(/code > 0\.9\) col = /.test(r) && /code > 0\.7\) col = CINN/.test(r) && /code > 0\.5\) col = CANDLE/.test(r) && /code > 0\.3\) col = BONE/.test(r) && /code > 0\.1\) col = NIGHT/.test(r), 'оттиск читает ту же шкалу');
 });
 
+// мягкие формы (слово автора 23.12: «сделать шута не таким топорным»): гладкая линия, оболочка по кольцам, лоскут, штамп, свой штрих
+test('мягкие формы: линия — через свои точки; оболочка смотрит наружу; сгиб и клинья; штамп и свои массивы — те же числа', () => {
+  const pts = [[0, 0, 0], [1, 4, 0], [0, 8, 2], [0, 12, 0]], line = spline(pts, 4); eq(line.length, 13, 'точек линии:'); pts.forEach((p, k) => p.forEach((v, c) => near(line[k * 4][c], v, 1e-9, 'линия мимо своей точки:')));
+  // обход грани и нормаль — в одну сторону; нормаль — от оси; у острия — конечная
+  const check = (m, what) => { let bad = 0; for (let t = 0; t < m.i.length; t += 3) { const [A, B, D] = [0, 1, 2].map(k => { const i = m.i[t + k] * 3; return [m.p[i], m.p[i + 1], m.p[i + 2]]; }), u = B.map((v, c) => v - A[c]), v = D.map((q, c) => q - A[c]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n), i = m.i[t] * 3; if (l > 1e-6 && n[0] * m.n[i] + n[1] * m.n[i + 1] + n[2] * m.n[i + 2] < 0) bad++; } eq(bad, 0, what + ': граней против нормали'); ok(m.n.every(Number.isFinite), what + ': нормаль — не число'); for (let i = 0; i < m.n.length; i += 3) near(Math.hypot(m.n[i], m.n[i + 1], m.n[i + 2]), 1, 1e-6, what + ': длина нормали:'); };
+  const a = new Mesh(); a.sweep(pts, u => 2 * (1 - u), 8, { fine: 4, hatch: 'ring', slant: 0.3, tone: 0.5 }); check(a, 'рог'); let inn = 0; for (let i = 0; i < a.p.length; i += 3) { const c = line.reduce((q, p) => (Math.hypot(p[0] - a.p[i], p[1] - a.p[i + 1], p[2] - a.p[i + 2]) < Math.hypot(q[0] - a.p[i], q[1] - a.p[i + 1], q[2] - a.p[i + 2]) ? p : q)); if ((a.p[i] - c[0]) * a.n[i] + (a.p[i + 1] - c[1]) * a.n[i + 1] + (a.p[i + 2] - c[2]) * a.n[i + 2] < -1e-6) inn++; } eq(inn, 0, 'нормалей внутрь:');
+  // свой штрих: у линий координаты по телу — растут вдоль рога, метка 0,25 (render.js OWN); без hatch — графа узора пуста
+  const own = m => { const q = []; for (let k = 0; k < m.q.length; k += 4) q.push([m.q[k], m.q[k + 1], m.q[k + 2]]); return q; }; ok(own(a).every(q => q[2] === 0.25) && Math.max(...own(a).map(q => q[1])) > 12, 'линии не идут по телу'); const plain = new Mesh(); plain.sweep(pts, 1, 6, { tone: 0.5 }); ok(plain.q.every(v => v === 0), 'штрих по телу без спроса');
+  // лоскут: сгиб посередине острый — вершины там двойные; края тоньше к концу
+  const b = new Mesh(); b.leaf([[0, 10, 3], [0, 6, 4], [0.5, 2, 5]], u => 1.4 * (1 - u), [1, 0, 0], [0, 0, 1], { tone: 0.5 }); check(b, 'лоскут'); eq([b.count, b.p.length / 3], [16, 18], 'лоскут, граней и вершин:');
+  { const at = k => b.n.slice(k * 3, k * 3 + 3), dup = []; for (let i = 0; i < 18; i++) for (let j = i + 1; j < 18; j++) if ([0, 1, 2].every(c => b.p[i * 3 + c] === b.p[j * 3 + c]) && b.p[i * 3 + 1] > 3) dup.push(at(i).reduce((q, v, c) => q + v * at(j)[c], 0)); ok(dup.length === 2 && dup.every(q => q < 0.9), 'сгиб сглажен: ' + dup); }
+  // клинья: краска полосы от края до края; вершины двоятся только на границе клиньев
+  const g = new Mesh(), R = [0, 5, 10].map(y => g.ring(8, y, 3)); g.loft(R, { gores: k => (k < 4 ? { tone: 0.8 } : { tone: 0.1 }) }); check(g, 'клинья'); eq([g.count, g.p.length / 3], [32, 30], 'клинья, граней и вершин:'); for (let t = 0; t < g.i.length; t += 3) eq(new Set([0, 1, 2].map(k => g.a[g.i[t + k] * 4])).size, 1, 'грань в две краски:');
+  // штамп под поворотом и мерой — та же форма, что собранная на месте; свои массивы — те же числа, что новые
+  const T = new Mesh(); T.sweep(pts, 1.5, 6, { tone: 0.5, hatch: 'along' }); const s1 = new Mesh(), s2 = new Mesh(); for (const m of [s1, s2]) m.move(3, 1, -2).rotY(0.7).scale(0.8); s1.stamp(T); s2.sweep(pts, 1.5, 6, { tone: 0.5, hatch: 'along' }); eq(s1.count, s2.count); s1.p.forEach((v, i) => near(v, s2.p[i], 1e-9, 'штамп не на месте:')); s1.n.forEach((v, i) => near(v, s2.n[i], 1e-6, 'нормаль штампа:'));
+  const o = a.out(), f = a.flush(); for (const k of ['pos', 'nrm', 'att', 'pat', 'idx']) { eq([f[k].length, f[k].constructor.name], [o[k].length, o[k].constructor.name], k + ':'); ok(f[k].every((v, i) => v === o[k][i]), 'свои массивы — другие числа: ' + k); }
+  eq(sweepRings(pts, 1, 5).p.length, 4 * 5 * 3, 'колец × точек:');
+});
 test('формы берут рисунок из игры: карты черепа и лица, места частей костра, каскад W', () => {
   eq([FIRE_PARTS.SKULL.length, FIRE_PARTS.SKULL[0].length, FIRE_PARTS.FACE.length, FIRE_PARTS.FACE[0].length], [23, 25, 15, 9]);
   ok(FIRE_PARTS.PAL.B && FIRE_PARTS.PAL.n && Array.isArray(FIRE_PARTS.MOON) && FIRE_PARTS.SPEAR.base && FIRE_PARTS.PIKE.tip, 'части костра названы');
@@ -336,12 +354,14 @@ test('физика деталей: цепочка висит по отвесу, 
 test('W объёмом: без нимба и карт; на капюшоне — старая корона, трико без узора (серое и чёрное); тело стоит — поворачивается одна голова', () => {
   const m = MD.buildW(new Mesh(), 100), b = bounds(m);
   ok(m.count > 1800, 'граней мало: ' + m.count);
-  ok(b[2] > -1.5 && b[2] < 0.5 && b[3] > 46 && b[3] < 62, 'от земли до зубцов короны и дуги каскада: ' + [b[2], b[3]]);
+  ok(b[2] > -0.5 && b[2] < 0.5 && b[3] > 46 && b[3] < 68, 'от земли до зубцов короны и дуги каскада: ' + [b[2], b[3]]);
   ok(b[0] > -24 && b[1] < 24, 'с каскадом и лентами рукавов — не шире сорока восьми: ' + [b[0], b[1]]);
   const n = MD.buildW(new Mesh(), 130);
   ok(m.p.length !== n.p.length || m.p.some((v, k) => Math.abs(v - n.p[k]) > 0.2), 'каскад и пошатывание идут');
   const codes = c => m.a.filter((v, k) => k % 4 === 1 && v === c).length;
-  ok(codes(C.BONE) >= 7, 'лицо — костью сплошным'); ok(codes(C.CINNABAR) > 20, 'крест, искра глаза, улыбка, камень короны — киноварью'); ok(codes(C.CINNABAR_RASTER) > 200, 'полотнища — киноварью с растром');
+  ok(codes(C.BONE) >= 40, 'зубы — костью сплошным');
+  // лицо белое при любом свете: белила светят сами; в ямах — чуть слабее, туда ложится штрих
+  { let n = 0, dim = 9; for (let k = 0; k < m.p.length / 3; k++) if (m.a[k * 4] >= 0.75 && m.a[k * 4 + 1] === 0 && m.a[k * 4 + 3] >= 0.2 && m.p[k * 3 + 1] > 34) { n++; dim = Math.min(dim, m.a[k * 4 + 3]); } ok(n > 300 && dim >= 0.2, `лицо: вершин ${n}, свой свет от ${dim}`); } ok(codes(C.CINNABAR) > 20, 'крест, искра глаза, улыбка, камень короны — киноварью'); ok(codes(C.CINNABAR_RASTER) > 200, 'полотнища — киноварью с растром');
   // нимба нет (слово автора 11.12): свечи в фигуре нет ни на одном шаге
   for (const tk of [0, 100, 112, 300, 560, 900]) ok(!MD.buildW(new Mesh(), tk).a.some((v, k) => k % 4 === 1 && v === C.CANDLE), 'свеча в фигуре на шаге ' + tk);
   // карт у ног нет: у земли — только башмаки с загнутыми носами
@@ -349,14 +369,17 @@ test('W объёмом: без нимба и карт; на капюшоне —
   ok(x0 > -13 && x1 < 14, 'у ног лишнее: ' + [x0, x1]);
   // трико без ромбов (слово автора 11.12): узора по развёртке нет; левая нога серая, правая чёрная
   ok(!m.out().pat.some((v, k) => k % 4 === 2 && v > 0.5), 'на фигуре остался узор ромбами');
-  const legTone = sx => { const t = new Set(); for (let k = 0; k < m.p.length; k += 3) if (m.p[k + 1] > 7 && m.p[k + 1] < 10 && Math.abs(m.p[k] - sx) < 1.9 && Math.abs(m.p[k + 2]) < 2.4) t.add(+m.a[(k / 3) * 4].toFixed(2)); return [...t]; };
-  const P0 = Math.sin(100 * 0.0045); eq(legTone(P0 - 2.8), [0.5], 'левая нога — серая:'); eq(legTone(P0 + 3.2), [0.07], 'правая нога — чёрная:');
+  const legTone = sx => { const t = new Set(); for (let k = 0; k < m.p.length; k += 3) if (m.p[k + 1] > 5.5 && m.p[k + 1] < 9 && Math.abs(m.p[k] - sx) < 1.7 && Math.abs(m.p[k + 2]) < 3.2) t.add(+m.a[(k / 3) * 4].toFixed(2)); return [...t]; };
+  const P0 = Math.sin(100 * 0.0045) + 0.5; eq(legTone(P0 - 3.2), [0.5], 'левая нога — серая:'); eq(legTone(P0 + 3.0), [0.2], 'правая нога — чёрная:');
+  // не топорный (слово автора 23.12): голова — не больше четверти роста, ноги от бедра — не меньше трети; ткань, руки и ноги — своим штрихом по телу
+  ok((MD.BODY.TOP - MD.BODY.NECK) * MD.BODY.HEAD < MD.BODY.TOP * 0.25 && MD.BODY.HIP > MD.BODY.TOP * 0.38, 'пропорции: ' + JSON.stringify(MD.BODY));
+  { let own = 0; for (let k = 2; k < m.q.length; k += 4) if (m.q[k] > 0.2 && m.q[k] < 0.3) own++; ok(own > m.q.length / 4 * 0.7, 'своего штриха мало: ' + own); }
   // корона (слово автора 11.12): обод и зубцы над капюшоном, спереди — киноварный камень; рогов колпака нет — из-под обода два хвоста с бубенцами
-  let crown = 0, top = 0; for (let k = 0; k < m.p.length; k += 3) if (m.p[k + 1] > 42.7 && Math.abs(m.p[k + 2]) < 4.4 && Math.hypot(m.p[k] - 0.4, m.p[k + 2]) < 8.5) { crown++; top = Math.max(top, m.p[k + 1]); }   // вещи каскада летят перед фигурой — не в счёт
-  ok(crown > 120 && top > 46 && top < 49.5, 'короны над капюшоном не видно: вершин ' + crown + ', верх ' + top);
+  let crown = 0, top = 0; for (let k = 0; k < m.p.length; k += 3) if (m.p[k + 1] > 41.9 && Math.abs(m.p[k + 2]) < 5.4 && Math.hypot(m.p[k] - 0.4, m.p[k + 2]) < 6.5) { crown++; top = Math.max(top, m.p[k + 1]); }   // вещи каскада летят перед фигурой — не в счёт
+  ok(crown > 120 && top > 45.5 && top < 49.5, 'короны над капюшоном не видно: вершин ' + crown + ', верх ' + top);
   const sim = MD.settleWSim(MD.makeWSim(), 100, 0);
-  for (const ch of sim.tails) { const a = ch.point(0), e = ch.point(ch.n); ok(a[1] - e[1] > 9 && Math.abs(Math.abs(a[0]) - 6.5) < 2.5, 'хвост колпака не висит из-под короны: ' + [a, e]); }
-  eq([sim.tails.length, sim.collar.length, sim.dags.length, sim.tippets.length, sim.tail.n], [2, 10, 10, 2, 13], 'что висит: хвосты колпака, бубенцы ворота, клинья, ленты, хвост');
+  sim.tails.forEach((ch, i) => { const a = ch.point(0), e = ch.point(ch.n); ok(a[1] - e[1] > (i < 2 ? 7 : 5) && (i < 2 ? Math.abs(Math.abs(a[0]) - 5.8) < 2.5 : a[2] < -3), 'рог колпака не висит из-под короны: ' + [a, e]); });
+  eq([sim.tails.length, sim.collar.length, sim.dags.length, sim.lines.length, sim.tippets.length, sim.tail.n], [3, 10, 10, 9, 2, 13], 'что висит: три рога колпака, бубенцы ворота, лоскуты юбки в два слоя, раструбы, хвост');
   // голова поворачивается, тело стоит: ниже плеч от поворота ничего не сдвигается; хвосты колпака идут за головой
   const a0 = MD.buildW(new Mesh(), 100, 0), a1 = MD.buildW(new Mesh(), 100, 0.6);
   eq(a0.p.length, a1.p.length);
@@ -366,28 +389,28 @@ test('W объёмом: без нимба и карт; на капюшоне —
 });
 
 test('W: всё, что висит, живёт от тела — голова повернулась, хвосты колпака качнулись; снимок и живой счёт сходятся', () => {
-  const sim = MD.settleWSim(MD.makeWSim(), 0, 0), rest = sim.tails[0].point(6);
+  const sim = MD.settleWSim(MD.makeWSim(), 0, 0), END = sim.tails[0].n, rest = sim.tails[0].point(END);
   // живой счёт пять секунд: числа конечны, звенья целы, ничего не проваливается под землю
   let stretch = 0, low = 1e9, fastT = 0, fastRib = 0;
   for (let tk = 1; tk <= 300; tk++) {
     MD.stepWSim(sim, tk, 0);
-    for (const ch of [...sim.tails, ...sim.collar, ...sim.dags, ...sim.tippets, sim.tail]) for (let k = 1; k <= ch.n; k++) { const a = ch.point(k - 1), b2 = ch.point(k); if (!b2.every(Number.isFinite)) throw new Error('не число на шаге ' + tk); stretch = Math.max(stretch, Math.abs(Math.hypot(b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]) - ch.L[k - 1]) / ch.L[k - 1]); low = Math.min(low, b2[1]); }
+    for (const ch of [...sim.tails, ...sim.collar, ...sim.dags, ...sim.lines, ...sim.tippets, sim.tail]) for (let k = 1; k <= ch.n; k++) { const a = ch.point(k - 1), b2 = ch.point(k); if (!b2.every(Number.isFinite)) throw new Error('не число на шаге ' + tk); stretch = Math.max(stretch, Math.abs(Math.hypot(b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]) - ch.L[k - 1]) / ch.L[k - 1]); low = Math.min(low, b2[1]); }
     fastRib = Math.max(fastRib, sim.tippets[0].tipSpeed(), sim.tippets[1].tipSpeed());
   }
   ok(stretch < 0.02, 'звено растянулось на ' + (stretch * 100).toFixed(1) + '%'); ok(low > 0.4, 'ушло под землю: ' + low);
   ok(fastRib > 4, 'ленты рукавов не качаются от бросков: ' + fastRib);
   // снимок на остановленном шаге — тот же миг, что в живом счёте
   const snap = MD.settleWSim(MD.makeWSim(), 300, 0); let d = 0;
-  for (let i = 0; i < 2; i++) for (let k = 0; k <= 6; k++) { const p = snap.tails[i].point(k), q = sim.tails[i].point(k); d = Math.max(d, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])); }
+  for (let i = 0; i < 3; i++) for (let k = 0; k <= snap.tails[i].n; k++) { const p = snap.tails[i].point(k), q = sim.tails[i].point(k); d = Math.max(d, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])); }
   ok(d < 0.4, 'снимок и живой счёт разошлись на ' + d);
   // голова повернулась за секунду — хвосты качнуло; встала — докачались
-  const before = sim.tails[0].point(6);
+  const before = sim.tails[0].point(END);
   for (let tk = 301; tk <= 360; tk++) { MD.stepWSim(sim, tk, 0.7 * (tk - 300) / 60); fastT = Math.max(fastT, sim.tails[0].tipSpeed(), sim.tails[1].tipSpeed()); }
-  const turned = sim.tails[0].point(6);
+  const turned = sim.tails[0].point(END);
   ok(Math.hypot(turned[0] - before[0], turned[2] - before[2]) > 1.5 && fastT > 4, 'хвосты колпака не пошли за головой: ' + [before, turned, fastT]);
   ok(Math.abs(rest[1] - before[1]) < 1.5, 'в покое хвост висит на своей высоте');
   // тот же шаг второй раз — счёт не идёт (кадр с остановленным шагом не дрожит)
-  const again = sim.tails[0].point(6); MD.stepWSim(sim, 360, 0.7); eq(sim.tails[0].point(6), again, 'на том же шаге цепочки стоят:');
+  const again = sim.tails[0].point(END); MD.stepWSim(sim, 360, 0.7); eq(sim.tails[0].point(END), again, 'на том же шаге цепочки стоят:');
 });
 
 test('постройки объёмом: меры с рисунков, окно №3 светит свечой, печать киноварью', () => {
@@ -762,7 +785,7 @@ test('W: каскад останавливается и пускается бе�
   const st = { stop, start: null };
   eq([0, 1, 2].map(i => MD.wThing(i, stop + 50, st).in).sort(), [-1, 1, 1], 'всё долетело: одна в левой, две в правой');
   near(MD.restOf(st, stop + 100), 1, 1e-9, 'руки опущены:'); eq(MD.restOf(st, stop - 1), 0, 'до остановки руки в каскаде:');
-  for (const d of [-1, 1]) { const h = MD.wHand(d, stop + 120, st); ok(h.pos[1] < 13 && Math.abs(h.pos[0]) > 8 && h.hold && h.curl > 0.99, 'рука ' + d + ' не вдоль тела: ' + h.pos); ok(Math.sin(h.ang) < -0.9, 'остриё не вниз'); }
+  for (const d of [-1, 1]) { const h = MD.wHand(d, stop + 120, st); ok(h.pos[1] < 15 && Math.abs(h.pos[0]) > 8 && h.hold && h.curl > 0.99, 'рука ' + d + ' не вдоль тела: ' + h.pos); ok(Math.sin(h.ang) < -0.9, 'остриё не вниз'); }
   // переходы гладкие: остановка, руки вниз, пуск — кисти и вещи без скачков
   const go = { stop, start: MD.jugStartAt(stop, 1300) };
   let wh = 0, wt = 0;
@@ -825,7 +848,7 @@ test('W: свой ритм — каскад, нож на пальце, у огн
     ok(wh < 1.6, 'кисть дёрнулась при посадке или подъёме: ' + wh.toFixed(2)); ok(!tossCut, 'бросок оборван подъёмом');
     eq([sim.jug.mode, sim.jug.stop, sim.jug.sit], ['каскад', null, 0], 'к концу круга снова каскад:'); }
   // голову W не опускает: наклон вперёд не задаётся нигде (с ножом — чуть назад, к ножу)
-  const src = read('../proto3d/models.js'); ok(/bow: -0\.2 \* bal,/.test(src) && !/bow: 0\.3 \* rest/.test(src), 'W опускает голову');
+  const src = read('../proto3d/jester.js'); ok(/bow: -0\.2 \* bal,/.test(src) && !/bow: 0\.3 \* rest/.test(src), 'W опускает голову');
 });
 
 test('распорядок: условия — сутки, ветер, странник рядом или далеко; занятие не дёргается; на новое место идут ногами', () => {
@@ -3754,7 +3777,7 @@ test('перо по суткам: сухость — счёт плоской и�
   ok(model.includes('${PEN_GLSL}') && solid.includes('${PEN_GLSL}') && !/uniform float uDry|float ph\(/.test(model + solid), 'у форм и построек — разные перья');
   ok(/float penKeep\(float f, float a, float gf, float ga\) \{ return penKeepW\(f, a, HW0 \* exp2\(max\(0\.0, ceil\(log2\(max\(gf, 1e-6\) \* HT \/ HW0\)\)\)\), ga\); \}/.test(model), 'у форм шаг пропусков — не шаг их линий');
   ok(/float k1 = penKeep\(f1, a1, fwidth\(f1\), fwidth\(a1\)\), k2 = penKeep\(f2, a2, fwidth\(f2\), fwidth\(a2\)\);/.test(model), 'пропуски не по обоим семействам');
-  ok(/ink = strokes\(f1, vAtt\.x \* 0\.34\) \* k1;/.test(model) && /ink = D > 0\.94 \? 1\.0 : max\(strokes\(f1, D\) \* k1, strokes\(f2, \(D - 0\.5\) \* 1\.7\) \* k2\);/.test(model) && /ink = strokes\(f1, lum \* 1\.5\) \* k1;/.test(model), 'пропуски не во всех линиях или в заливке');
+  ok(/ink = strokes\(f1, vAtt\.x \* 0\.34\) \* k1;/.test(model) && /ink = D > 0\.94 \? 1\.0 : max\(strokes\(f1, D\) \* k1, strokes\(f2, \(D - 0\.5\) \* 1\.7\) \* k2\);/.test(model) && /ink = strokes\(f1, OWN \? [^;]+ : lum \* 1\.5\) \* k1;/.test(model), 'пропуски не во всех линиях или в заливке');
   // штрих построек (ревью: два пера в одном кадре): каждая линия рвётся клеткой своего семейства — тот же ряд f, тот же шаг,
   // что у самой линии; заливка бумаги pt — без пропусков. У семей с шагом по тону (lineD, резец, камешки, нож) перо рвёт линию
   // изнутри клеткой шага-основы stepOf(g, ht): выросший к тени шаг (до десятков точек) ставил на чёрных стенах столбики; в сплошной
@@ -9291,7 +9314,7 @@ test('край · огонь: в кадр идут только видимые �
 // ═══ КРАЙ · W БЕЖИТ (proto3d/edgew.js и бег в models.js; слово автора 28.11: «бегает вокруг … как собачка и резко останавливается») ═══
 const angD = a => Math.atan2(Math.sin(a), Math.cos(a)), DEG = Math.PI / 180;
 const wSame = (a, b) => ['p', 'n', 'a', 'q', 'i'].every(k => a[k].length === b[k].length && a[k].every((v, i) => v === b[k][i]));
-const wChains = s => [...s.tails, ...s.collar, ...s.dags, ...s.tippets, s.tail];
+const wChains = s => [...s.tails, ...s.collar, ...s.dags, ...s.lines, ...s.tippets, s.tail];
 // бег на n шагов мира: фаза идёт way·0,15 за шаг (девять радиан в секунду)
 function wRunOn(sim, tk, n, k, way = 1) { for (let i = 0; i < n; i++) { tk++; sim.run = { k, ph: sim.run.ph + way * 0.15, stop: 0 }; MD.stepWSim(sim, tk, 0); } return tk; }
 const wRunner = (k = 1, way = 1, n = 100) => { const sim = MD.makeWSim(); sim.run = { k, ph: 0, stop: 0 }; MD.settleWSim(sim, 300, 0); return { sim, tk: wRunOn(sim, 300, n, k, way) }; };
@@ -9306,25 +9329,26 @@ function wAround({ sec = 40, hz = 60, seed = 1, yaw = () => 0, v = () => 42, lev
   return T;
 }
 const wShare = (T, half) => T.filter(q => q.on && Math.abs(q.fi) < half * DEG).length / T.filter(q => q.on).length;
-test('край · бег: без бега фигура и цепочки W — прежние до последнего числа: каскад, нож, у огня', () => {
-  // суммы сняты с прежнего кода (main 213e1f1): сорок шагов каскада, ножа на пальце, посиделок у огня
-  for (const [tk0, night, head, mode, count, want] of [[100, false, 0, 'каскад', 2449, 111.2459], [1700, false, 0.3, 'балансирует нож', 2417, 179.45442], [4300, true, -0.2, 'сидит у огня', 2505, 55.97873]]) {
+test('край · бег: без бега фигура и цепочки W — те же до последнего числа: каскад, нож, у огня', () => {
+  // сорок шагов каскада, ножа на пальце, посиделок у огня: пустой sim.run не трогает ничего
+  for (const [tk0, night, head, mode] of [[100, false, 0, 'каскад'], [1700, false, 0.3, 'балансирует нож'], [4300, true, -0.2, 'сидит у огня']]) {
     const mk = run => { const s = MD.makeWSim(), mem = {}; s.jug.fire = [-22, 0, 61]; if (run) s.run = { k: 0, ph: 1, stop: 0 }; const j = t => MD.jugDrive(s.jug, mem, q => LF.wMode(q, night), t); j(tk0); MD.settleWSim(s, tk0, head); for (let i = 1; i <= 40; i++) { if (run) s.run.ph += 0.2; j(tk0 + i); MD.stepWSim(s, tk0 + i, head); } return s; };
-    const a = mk(false), b = mk(true), ma = MD.buildW(new Mesh(), tk0 + 40, head, a), mb = MD.buildW(new Mesh(), tk0 + 40, head, b); let sum = 0; for (let i = 0; i < ma.p.length; i++) sum += ma.p[i] * Math.sin(i * 0.37 + 1);
-    eq([a.jug.mode, ma.count], [mode, count], ''); ok(Math.abs(sum - want) < 2e-5, `${mode}: сумма ${sum.toFixed(5)}, была ${want}`);
+    const a = mk(false), b = mk(true), ma = MD.buildW(new Mesh(), tk0 + 40, head, a), mb = MD.buildW(new Mesh(), tk0 + 40, head, b);
+    eq(a.jug.mode, mode, '');
     ok(wSame(ma, mb), `${mode}: с пустым sim.run фигура другая`); wChains(a).forEach((c, i) => ok(c.p.every((v, j) => v === wChains(b)[i].p[j]), `${mode}: цепочка ${i} другая`));
   }
 });
 test('край · бег: шаг длинный — опора едет ровно с землёй, есть полёт, ноги не под землёй; корпус вперёд, лицо прямо, в руках пусто', () => {
   for (const f of [-0.1, -0.05, 0, 0.05, 0.1]) { const a = MD.runFoot(f), b = MD.runFoot(f + 0.02); ok(Math.abs((b[0] - a[0]) / 0.02 + EWM.STRIDE) < 6, `опора на доле ${f}: ${((b[0] - a[0]) / 0.02).toFixed(1)}`); }
-  let air = 0, n = 0; const zs = [[], []];
+  let air = 0, n = 0; const zs = [[], []], STAND_TEETH = [];
+  { const s = MD.makeWSim(); s.run = { k: 0, ph: 0, stop: 1 }; MD.settleWSim(s, 300, 0); const m = MD.buildW(new Mesh(), 300, 0, s); for (let i = 0; i < m.p.length; i += 3) if (Math.abs(m.a[i / 3 * 4 + 1] - C.BONE) < 1e-6) STAND_TEETH.push([m.p[i], m.p[i + 1], m.p[i + 2]]); }
   for (let q = 0; q < 24; q++) {
     const { sim, tk } = q ? { sim: MD.makeWSim(), tk: 300 } : wRunner(); if (q) { sim.run = { k: 1, ph: q / 24 * 2 * Math.PI, stop: 0 }; MD.settleWSim(sim, 300, 0); }
     const m = MD.buildW(new Mesh(), tk, 0, sim); let low = 9, face = null; const vz = [1e9, 1e9];
     for (let i = 0; i < m.p.length; i += 3) { const [x, y, z] = [m.p[i], m.p[i + 1], m.p[i + 2]]; ok(Number.isFinite(x + y + z), 'не число'); low = Math.min(low, y); if (Math.abs(m.a[i / 3 * 4 + 1] - C.BONE) < 1e-6) (face = face || []).push([x, y, z]); if (y < 11 && z < 0) { const s = x < 0 ? 0 : 1; vz[s] = Math.min(vz[s], z); } }
     n++; if (low > 0.8) air++; ok(low > -0.75, `фаза ${q}: ниже земли на ${(-low).toFixed(2)}`); vz.forEach((v, s) => zs[s].push(v));
-    ok(face && Math.max(...face.map(p => p[2])) - Math.min(...face.map(p => p[2])) < 1e-6, `фаза ${q}: лицо наклонено`); ok(face.some(p => p[1] > 35), 'голова опущена');
-    const run = MD.runOf(sim); ok(run.w === 1 && run.e === 0, JSON.stringify(run)); ok(m.count < 2560, `граней ${m.count}`);
+    { const sp = (F, c) => Math.max(...F.map(p => p[c])) - Math.min(...F.map(p => p[c])); ok(face && [0, 1, 2].every(c => Math.abs(sp(face, c) - sp(STAND_TEETH, c)) < 1e-6), `фаза ${q}: лицо наклонено`); } ok(face.some(p => p[1] > 34), 'голова опущена');
+    const run = MD.runOf(sim); ok(run.w === 1 && run.e === 0, JSON.stringify(run)); ok(m.count < 11600, `граней ${m.count}`);
   }
   ok(air >= n * 0.2, `в полёте ${air} из ${n}`); ok(zs.every(z => Math.min(...z) < -14), `нога назад: ${zs.map(z => Math.min(...z).toFixed(1))}`);
   // оружие — за спиной: ни одной стальной грани клинка перед грудью; у каскада — есть
@@ -9333,21 +9357,21 @@ test('край · бег: шаг длинный — опора едет ровн
 });
 test('край · бег: хвосты, подол и хвост отстают от бега, спиной вперёд — не отстают; k ведёт бег плавно', () => {
   const f = wRunner(1, 1), b = wRunner(0.45, -1), zt = s => s.tails.map(c => c.point(c.n)[2] - c.point(0)[2]);
-  ok(Math.max(...zt(f.sim)) < -3.5, `хвосты колпака вперёд бегом: ${zt(f.sim).map(v => v.toFixed(1))}`); ok(Math.min(...zt(b.sim)) > -3, `спиной вперёд: ${zt(b.sim).map(v => v.toFixed(1))}`);
+  ok(Math.max(...zt(f.sim)) < -3, `хвосты колпака вперёд бегом: ${zt(f.sim).map(v => v.toFixed(1))}`); ok(Math.min(...zt(b.sim)) > -3, `спиной вперёд: ${zt(b.sim).map(v => v.toFixed(1))}`);
   const tl = f.sim.tail, tip = tl.point(tl.n); ok(tip[2] < -10 && tip[1] > 9, `хвост на бегу: ${tip.map(v => v.toFixed(1))}`);
   // из покоя в бег и обратно: между соседними шагами ни одна точка не прыгает
   const sim = MD.makeWSim(); sim.run = { k: 0, ph: 0, stop: 0 }; MD.settleWSim(sim, 200, 0); let was = null, worst = 0;
-  for (let i = 1; i <= 90; i++) { const k = i < 40 ? Math.min(1, i / 30) : Math.max(0, 1 - (i - 50) / 30); sim.run = { k, ph: i * 0.15, stop: 0 }; MD.stepWSim(sim, 200 + i, 0); const m = sim.tails[0].point(6).concat(sim.tail.point(13)); if (was) worst = Math.max(worst, ...m.map((v, j) => Math.abs(v - was[j]))); was = m; }
+  for (let i = 1; i <= 90; i++) { const k = i < 40 ? Math.min(1, i / 30) : Math.max(0, 1 - (i - 50) / 30); sim.run = { k, ph: i * 0.15, stop: 0 }; MD.stepWSim(sim, 200 + i, 0); const m = sim.tails[0].point(sim.tails[0].n).concat(sim.tail.point(13)); if (was) worst = Math.max(worst, ...m.map((v, j) => Math.abs(v - was[j]))); was = m; }
   ok(worst < 4.5, `скачок ${worst.toFixed(2)}`); eq(MD.runOf(sim), null, 'после бега — прежний W:');
 });
 test('край · бег: спиной вперёд — вприсядку, нагнувшись к тебе, палец кружит у лица; замер — во весь рост', () => {
   const chin = m => { let y = 1e9; for (let i = 0; i < m.p.length; i += 3) if (Math.abs(m.a[i / 3 * 4 + 1] - C.BONE) < 1e-6) y = Math.min(y, m.p[i + 1]); return y; };
-  const tip = sim => { const L = MD.buildW(new Mesh(), sim.tk, 0, sim); let y = -1; for (let i = 0; i < L.p.length; i += 3) if (L.p[i] < -5 && L.p[i] > -13 && L.p[i + 2] > 2 && L.a[i / 3 * 4] === MD.BONE.tone && L.a[i / 3 * 4 + 1] === 0 && L.p[i + 1] < 35) y = Math.max(y, L.p[i + 1]); return y; };
+  const tip = sim => { const L = MD.buildW(new Mesh(), sim.tk, 0, sim); let y = -1; for (let i = 0; i < L.p.length; i += 3) if (L.p[i] < -5 && L.p[i] > -13 && L.p[i + 2] > 2 && L.a[i / 3 * 4] === MD.BONE.tone && L.a[i / 3 * 4 + 1] === 0 && L.p[i + 1] < 42) y = Math.max(y, L.p[i + 1]); return y; };
   const f = wRunner(1, 1), b = wRunner(0.45, -1), up = chin(MD.buildW(new Mesh(), f.tk, 0, f.sim)), dn = chin(MD.buildW(new Mesh(), b.tk, 0, b.sim)); ok(up - dn > 3.5, `подбородок бегом ${up.toFixed(1)}, вприсядку ${dn.toFixed(1)}`);
   const ys = [], xs = []; for (let i = 0; i < 90; i++) { b.tk = wRunOn(b.sim, b.tk, 1, 0.45, -1); const R = MD.wArmsOf(b.sim), a = R[0]; ok(a.point > 0.95 && a.fw[1] > 0.9, `палец не вверх: ${a.point.toFixed(2)} ${a.fw.map(v => v.toFixed(2))}`); ys.push(a.C[1]); xs.push(a.C[0]); }
   const span = v => Math.max(...v) - Math.min(...v); ok(span(xs) > 2.5 && span(ys) > 2.5, `палец не кружит: ${span(xs).toFixed(1)} × ${span(ys).toFixed(1)}`); ok(tip(b.sim) > dn - 2, `палец ниже лица: ${tip(b.sim).toFixed(1)}`);
-  for (let i = 1; i <= 6; i++) { b.sim.run = { ...b.sim.run, stop: 1 }; MD.stepWSim(b.sim, b.tk + i, 0); } const st = chin(MD.buildW(new Mesh(), b.tk + 6, 0, b.sim)); ok(Math.abs(st - 29.8) < 0.01, `замер не во весь рост: подбородок ${st.toFixed(2)}`);
-  ok(MD.wArmsOf(b.sim).every(a => a.point === 0 && a.C[1] < 13 && Math.abs(a.C[0]) > 7), 'руки не по швам');
+  for (let i = 1; i <= 6; i++) { b.sim.run = { ...b.sim.run, stop: 1 }; MD.stepWSim(b.sim, b.tk + i, 0); } const st = chin(MD.buildW(new Mesh(), b.tk + 6, 0, b.sim)); { const s = MD.makeWSim(); s.run = { k: 0, ph: 0, stop: 1 }; MD.settleWSim(s, 300, 0); const want = chin(MD.buildW(new Mesh(), 300, 0, s)); ok(want > MD.BODY.NECK && Math.abs(st - want) < 0.01, `замер не во весь рост: подбородок ${st.toFixed(2)}, стоя ${want.toFixed(2)}`); }
+  ok(MD.wArmsOf(b.sim).every(a => a.point === 0 && a.C[1] < 15.5 && Math.abs(a.C[0]) > 6), 'руки не по швам');
 });
 test('край · бег: встал как вкопанный — за десятую секунды на обеих ногах, руки по швам, лицо прямо, дальше ни одной перемены', () => {
   for (const [hz, steps] of [[60, 6], [20, 2]]) for (const way of [1, -1]) {
