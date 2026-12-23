@@ -106,7 +106,7 @@ export function initShell(h) {
   }
   function tryEnter() {
     if (!want || entered) return;
-    if (!h.ready()) { waitLine(true); return; }
+    if (!h.ready()) { waitLine(!(window.__p3 && window.__p3.error)); return; }   // мир не соберётся — ждать нечего (main.js fail)
     entered = true;
     if (entry) entry.style.display = 'none';
     document.documentElement.classList.add('p3in');

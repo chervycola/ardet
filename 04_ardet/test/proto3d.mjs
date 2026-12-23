@@ -2263,8 +2263,8 @@ test('игра в объёме под именами index и mobile: полны
   // флаги: сайт; связи с канцелярией нет (на сайте нет её проводов), музыка — обычным поиском игры (assets/ рядом, затем ../assets/)
   const scripts = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]), sh = [...sheet.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   eq(scripts.length, 4, 'тегов script:');
-  // в конце — поля выреза ярлыка ♫ (прогоны UX 21.12, У9)
-  ok(/^window\.ARDET_BUILD='[^']+';window\.ARDET_SIZES=\{[^;]*\};window\.ARDET_3D=1;window\.ARDET_SITE=1;console\.log\('\[оттиск\]', '[^']+'\);window\.ARDET_RADIO_TOP='calc\(12px \+ env\(safe-area-inset-top, 0px\)\)';window\.ARDET_RADIO_RIGHT='calc\(12px \+ env\(safe-area-inset-right, 0px\)\)';$/.test(scripts[0]), 'флаги страницы сайта: ' + scripts[0].slice(-120));
+  // в конце — поля выреза ярлыка ♫ (прогоны UX 21.12, У9) и он же без системной подсказки (критика 22.12, И4)
+  ok(/^window\.ARDET_BUILD='[^']+';window\.ARDET_SIZES=\{[^;]*\};window\.ARDET_3D=1;window\.ARDET_SITE=1;console\.log\('\[оттиск\]', '[^']+'\);window\.ARDET_RADIO_TOP='calc\(12px \+ env\(safe-area-inset-top, 0px\)\)';window\.ARDET_RADIO_RIGHT='calc\(12px \+ env\(safe-area-inset-right, 0px\)\)';window\.ARDET_RADIO_NOTIP=1;$/.test(scripts[0]), 'флаги страницы сайта: ' + scripts[0].slice(-120));
   ok(!/ARDET_LIAISON|ARDET_MUSIC_BASE|ARDET_BUILT_AT/.test(scripts[0]) && !/window\.ARDET_SITE/.test(sh[0]), 'связь или адрес музыки — на сайте, или флаг сайта — в листе площадки');
   // всё остальное — то же, что в листе площадки: кадр с заглавной, треки игры, бандл
   const body = s => s.slice(s.indexOf('<div id="p3">'), s.indexOf('<script>'));
@@ -3534,7 +3534,7 @@ test('вещь кольца без слов: чёрный тюльпан на п
     && W.locations.filter(l => l.name === 'панельная девятиэтажка').length >= 1, 'дом тюльпана не закреплён');
   ok(/if \(!tulip \|\| UND\) \{ if \(planeSt\.at != null\) planeSt = \{ \.\.\.planeSt, at: null \}; return; \}/.test(mn), 'срок пролёта переживает уход от дома');
   ok(/planeTick\(\);/.test(mn) && /USND\.planeOver\(1, PLANE\.LEN, PLANE\.PEAK\)/.test(mn) && /DEEDS\.notePlane\(planeSt\.day\)/.test(mn) && /export function planeOver\(/.test(us), 'самолёт не проведён');
-  ok((mn.match(/closeLook\(\); tulip = null;/g) || []).length === 3, 'тюльпан переживает смену сцены');   // третье — карта вагонетки (loadCart)
+  ok((mn.match(/closeLook\(\); lookKept\.clear\(\); tulip = null;/g) || []).length === 3, 'тюльпан переживает смену сцены');   // третье — карта вагонетки (loadCart)
   ok(/const p = pt\(c\.wx0 \+ sx \/ n, T\.gy - \(c\.wy0 \+ sy \/ n\), lz\);/.test(mn)
     && /const lz = tulip && tulip\.card === c && wd \? wd\.back \* t\.k \+ 0\.3 : \(wd \? Math\.max\(wd\.wall, fz \?\? -1e9\) \* t\.k : 0\) \+ 2;/.test(mn),
     'свет тёплого окна висит перед стеной, уходит в рельеф или горит поверх тюльпана');
@@ -6460,15 +6460,15 @@ test('У8 · дверь дома: у самой двери подпись и F �
 });
 
 // мини-документ для описи эфира (src/audio/ardet-tracks.js): элементы с видом, классами, детьми и слушателями
-function radioWorld() {
+function radioWorld(flags = {}) {
   const docL = {};
-  const mk = tag => { const e = { tagName: tag.toUpperCase(), style: {}, children: [], parent: null, ls: {}, dataset: {}, innerHTML: '', textContent: '', value: '', blurred: 0,
+  const mk = tag => { const e = { tagName: tag.toUpperCase(), style: {}, children: [], parent: null, ls: {}, dataset: {}, innerHTML: '', textContent: '', value: '', blurred: 0, attrs: {}, setAttribute(k, v) { e.attrs[k] = String(v); },
     classList: { s: new Set(), add(c) { this.s.add(c); }, remove(c) { this.s.delete(c); }, toggle(c, on) { if (on === undefined ? !this.s.has(c) : on) this.s.add(c); else this.s.delete(c); }, contains(c) { return this.s.has(c); } },
     appendChild(c) { c.parent = e; e.children.push(c); return c; }, addEventListener(t, fn) { (e.ls[t] = e.ls[t] || []).push(fn); },
     querySelectorAll: sel => (sel === 'input' ? [mk('input'), mk('input')] : []), contains(x) { for (let q = x; q; q = q.parent) if (q === e) return true; return false; }, blur() { e.blurred++; } }; return e; };
   const body = mk('body'), head = mk('head');
   const doc = { readyState: 'complete', body, head, createElement: mk, addEventListener(t, fn) { (docL[t] = docL[t] || []).push(fn); } };
-  const win = { AudioContext: function () { return { state: 'running' }; } }, ls = { getItem: () => null, setItem() {} };
+  const win = { AudioContext: function () { return { state: 'running' }; }, ...flags }, ls = { getItem: () => null, setItem() {} };
   new Function('window', 'document', 'localStorage', 'setTimeout', 'clearTimeout', 'fetch', 'screen', read('../src/audio/ardet-tracks.js'))(win, doc, ls, () => 0, () => {}, () => Promise.resolve({ ok: false }), {});
   const wrap = body.children.find(c => c.tagName === 'DIV' && c.children.length), btn = wrap.children[0], panel = body.children.find(c => c !== wrap);
   const fire = (t, ev) => { let prevented = false; for (const fn of docL[t] || []) fn({ defaultPrevented: prevented, preventDefault() { prevented = true; }, ...ev }); return prevented; };
@@ -6891,7 +6891,7 @@ test('П6 · строка ожидания встаёт вместе с нажа
     eq([el.tag, el.id, el.attrs.role, el.textContent, el.hidden, on], ['div', 'entry-wait', 'status', SH.WAIT_SAY, false, true], f + ': строка раннего скрипта (последнее — кнопка уже нажата):');
     q.H.click({}); q.D.keydown({ key: 'Enter', preventDefault() {} });
     eq([q.kids.length, q.made.length], [1, 1], f + ': повторное нажатие ставит вторую строку:');
-    ok(/b\.classList\.add\('on'\);if\(a&&!w\)\{w=document\.createElement\('div'\);w\.id='entry-wait';/.test(src), f + ': строка — не сразу за нажатой кнопкой');
+    ok(/b\.classList\.add\('on'\);if\(a&&!w&&!\(window\.__p3&&window\.__p3\.error\)\)\{w=document\.createElement\('div'\);w\.id='entry-wait';/.test(src), f + ': строка — не сразу за нажатой кнопкой');
     // кнопку и рамку скрипт берёт сразу: бандл позже подменяет getElementById (shim.js) — нажатие и тогда ставит строку в настоящую рамку
     const p = earlyPage(); new Function('window', 'document', 'navigator', src)(p.win, p.doc, {});
     p.doc.getElementById = () => ({ appendChild() { throw new Error('строка ушла в пустой холст'); } });
@@ -6910,6 +6910,18 @@ test('П6 · строка ожидания встаёт вместе с нажа
     ok(s.wait() === early, 'оболочка не подобрала строку раннего скрипта');
     s.waitLine(true); eq([q.kids.length, q.made.length, early.hidden], [1, 1, false], 'оболочка поставила вторую строку или спрятала готовую:');
     s.waitLine(false); eq(early.hidden, true, 'мир собрался, а строка раннего скрипта стоит:');
+  }
+  { // мир не соберётся (нет WebGL2, сборка сорвалась): строка обещала бы «несколько секунд» без срока. Нажали до сбоя — fail её прячет;
+    // нажали после — не ставят ни ранний скрипт, ни оболочка
+    const failSrc = fnSrc(read('../proto3d/main.js'), 'fail');
+    const q = earlyPage(); new Function('window', 'document', 'navigator', read('../build/index.html').match(EARLY_RE)[1])(q.win, q.doc, {}); q.H.click({});
+    const load = { hidden: true, textContent: '' }, log = [];
+    const boom = (win, art) => new Function('$', 'window', 'document', 'console', failSrc + '\nfail(new Error("WebGL2 недоступен"));')(id => (id === 'p3load' ? load : null), win, { querySelector: art.querySelector }, { error: e => log.push(e.message) });
+    eq(q.kids[0].el.hidden, false, 'до сбоя строка ожидания:'); boom(q.win, q.art);
+    eq([q.kids[0].el.hidden, load.hidden, /WebGL2/.test(load.textContent), /WebGL2/.test(q.win.__p3.error), log.length], [true, false, true, true, 1], 'мир не собрался — строка ожидания спрятана, причина сказана:');
+    for (const f of ['../build/ardet3d.html', '../build/index.html']) { const late = earlyPage(); boom(late.win, late.art); new Function('window', 'document', 'navigator', read(f).match(EARLY_RE)[1])(late.win, late.doc, {}); late.H.click({}); eq([late.kids.length, late.cls.has('on')], [0, true], f + ': нажали после сбоя — строк, кнопка нажата:'); }
+    const lines = [], go = win => new Function('window', 'h', 'waitLine', 'entry', 'document', 'let entered = false, want = true, resume = null;\n' + cutY(sh, '  function tryEnter() {', '  const title = initTitle(') + '\ntryEnter(); return entered;')(win, { ready: () => false, enter() { throw new Error('вход в несобранный мир'); } }, on => lines.push(on), null, null);
+    eq([go({}), go({ __p3: { ready: false } }), go({ __p3: { error: 'нет WebGL2' } }), lines], [false, false, false, [true, true, false]], 'оболочка: мир собирается — строка есть; мир не соберётся — строки нет:');
   }
   { // не нажимали: строки нет (пустой холст подмены за неё не принят) — оболочка ставит свою, теми же словами
     const q = earlyPage(), s = shell(q);
@@ -7172,22 +7184,22 @@ function xKeys({ mouse = true, radioOpen = null } = {}) {
   const src = xCut(mn, "  window.addEventListener('keydown', e => {", '\n  });\n'), lockSt = (/\nconst lockSt = (\{[^\n]*\});\n/.exec(mn) || [])[1];
   ok(lockSt, 'в листе нет состояния захвата (lockSt)');
   const H = {}, log = [], doc = { pointerLockElement: null }, cv = { asks: 0, requestPointerLock() { this.asks++; doc.pointerLockElement = this; return Promise.resolve(); } };
-  const st = { S: { held: false, busy: false, lookOpen: false }, talk: null, cart: null, radio: false, mouse, esc: -1e9 };
+  const st = { S: { held: false, busy: false, lookOpen: false }, talk: null, cart: null, radio: false, note: false, mouse, esc: -1e9 };
   const ACT = new Proxy({}, { get: (_, k) => () => log.push(String(k)) });
-  new Function('window', 'document', '$', 'S', 'st', 'keyForWorld', 'lockOnKey', 'GAME', 'DEV', 'dbgOn', 'ACT', 'backLook', 'closeLook', 'keysSay', 'wakeSkip', 'keys', 'performance', 'mouseFine', 'radioOpen',
+  new Function('window', 'document', '$', 'S', 'st', 'keyForWorld', 'lockOnKey', 'GAME', 'DEV', 'dbgOn', 'ACT', 'backLook', 'closeLook', 'keysSay', 'wakeSkip', 'keys', 'performance', 'mouseFine', 'radioOpen', 'isLiaisonOpen',
     'let escAt = -1e9; const talk = null, cart = null;\n' + fnSrc(mn, 'askLock')
     + 'const lockSt = ' + lockSt.replace('!!talk', '!!st.talk').replace('!!cart', '!!st.cart') + ';\n' + src.replace(/\bcart && \//, 'st.cart && /') + '\nst.escAt = () => escAt;')(
     { addEventListener: (t, f) => { H[t] = f; } }, doc, id => (id === 'p3c' ? cv : xEl()), st.S, st, UX.keyForWorld, UX.lockOnKey, true, false, () => false, ACT,
-    () => { log.push('back'); return true; }, () => log.push('close'), ev => log.push('keys:' + ev), () => {}, new Set(), { now: () => 5000 }, () => st.mouse, radioOpen || (() => st.radio));
+    () => { log.push('back'); return true; }, () => log.push('close'), ev => log.push('keys:' + ev), () => {}, new Set(), { now: () => 5000 }, () => st.mouse, radioOpen || (() => st.radio), () => st.note);
   const key = (code, o = {}) => { const e = { code, repeat: false, defaultPrevented: false, ctrlKey: false, metaKey: false, altKey: false, target: { tagName: 'CANVAS' }, pd: 0, preventDefault() { this.pd++; }, ...o }; H.keydown(e); return e; };
   return { key, log, doc, cv, st };
 }
 
 test('В1 · мышь смотрит: клавиша хода (W, A, S, D, стрелки) просит захват кадра — у мыши, без захвата, вне беседы, карты и описи ♫; Esc и телефон — нет', () => {
-  const L = UX.lockOnKey, free = { mouse: true, locked: false, talk: false, cart: false, radio: false };
+  const L = UX.lockOnKey, free = { mouse: true, locked: false, talk: false, cart: false, radio: false, note: false };
   for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) ok(L(code, free) === true, code + ' не просит захват');
   for (const code of ['Escape', 'KeyE', 'KeyF', 'KeyQ', 'Enter', 'Space', 'ShiftLeft', 'PageUp', 'Tab', 'Digit1']) ok(L(code, free) === false, code + ' просит захват');
-  for (const k of ['locked', 'talk', 'cart', 'radio']) ok(L('KeyW', { ...free, [k]: true }) === false, 'захват просится при ' + k);
+  for (const k of ['locked', 'talk', 'cart', 'radio', 'note']) ok(L('KeyW', { ...free, [k]: true }) === false, 'захват просится при ' + k);
   ok(L('KeyW', { ...free, mouse: false }) === false && L('KeyW', null) === false, 'захват просится без мыши (телефон)');
   // в листе: обработчик клавиш дословно. Ранний FALL IN вошёл без жеста — захвата нет; W его берёт
   { const K = xKeys(); K.key('KeyW'); ok(K.cv.asks === 1 && K.doc.pointerLockElement === K.cv, 'клавиша хода не взяла мышь: просьб ' + K.cv.asks);
@@ -7197,6 +7209,8 @@ test('В1 · мышь смотрит: клавиша хода (W, A, S, D, ст�
   { const K = xKeys(); for (const code of ['Escape', 'KeyE', 'KeyF', 'KeyQ', 'Enter', 'Space', 'PageUp', 'ShiftLeft']) K.key(code); eq(K.cv.asks, 0, 'не клавиша хода просит захват (на Esc — нельзя):'); }
   { const K = xKeys(); K.st.talk = {}; K.key('KeyW'); K.st.talk = null; K.st.cart = {}; K.key('KeyW'); K.st.cart = null; K.st.radio = true; K.key('KeyW'); eq(K.cv.asks, 0, 'в беседе, на карте вагонетки или при открытой описи ♫ просят захват:');
     K.st.radio = false; K.key('KeyW'); eq(K.cv.asks, 1, 'после них клавиша хода мышь не берёт:'); }
+  // строка записки (Ё) открыта: щёлкнули мимо поля — фокус ушёл, клавиша хода дошла до мира, а курсор ещё нужен строке
+  { const K = xKeys(); K.st.note = true; K.key('KeyW'); K.key('ArrowLeft'); eq(K.cv.asks, 0, 'при открытой строке записки просят захват:'); K.st.note = false; K.key('KeyW'); eq(K.cv.asks, 1, 'строка закрыта, а клавиша хода мышь не берёт:'); }
   { const K = xKeys({ mouse: false }); K.key('KeyW'); K.key('ArrowUp'); eq(K.cv.asks, 0, 'на телефоне (указатель — не мышь) просят захват:'); }
   { const K = xKeys(); K.st.S.held = true; K.key('KeyW'); K.st.S.held = false; K.st.S.busy = true; K.key('KeyW'); eq(K.cv.asks, 0, 'за заглавной или пока мир собирается просят захват:'); }
   { const K = xKeys(); K.key('KeyW', { ctrlKey: true }); K.key('ArrowLeft', { target: { tagName: 'INPUT' } }); eq(K.cv.asks, 0, 'Ctrl+W или стрелка на ползунке просят захват:'); }
@@ -7204,7 +7218,7 @@ test('В1 · мышь смотрит: клавиша хода (W, A, S, D, ст�
   const mn = read('../proto3d/main.js');
   ok(/const mouseFine = \(\) => \{ try \{ return !!\(window\.matchMedia && window\.matchMedia\('\(pointer: fine\)'\)\.matches\); \} catch \(e\) \{ return false; \} \};/.test(mn), 'мышь узнаётся не по (pointer: fine)');
   ok(/const radioOpen = \(\) => \{ const p = document\.querySelector\('#ardetRadioPanel'\); return !!p && getComputedStyle\(p\)\.display !== 'none'; \};/.test(mn), 'открытая опись ♫ не узнаётся');
-  ok(/get mouse\(\) \{ return mouseFine\(\); \}, get locked\(\) \{ return !!document\.pointerLockElement; \}, get talk\(\) \{ return !!talk; \}, get cart\(\) \{ return !!cart; \}, get radio\(\) \{ return radioOpen\(\); \}/.test(mn), 'состояние захвата — не живое');
+  ok(/get mouse\(\) \{ return mouseFine\(\); \}, get locked\(\) \{ return !!document\.pointerLockElement; \}, get talk\(\) \{ return !!talk; \}, get cart\(\) \{ return !!cart; \}, get radio\(\) \{ return radioOpen\(\); \}, get note\(\) \{ return isLiaisonOpen\(\); \}/.test(mn), 'состояние захвата — не живое');
   // на карте вагонетки мышь отпускает сама игра — тем же freeLock, что беседа
   ok(/\n  freeLock\(\);\n  \$\('p3load'\)\.hidden = true;\n  \$\('p3'\)\.classList\.add\('cart'\);/.test(mn) && mn.split('document.exitPointerLock()').length === 2, 'захват снимают мимо freeLock — pointerlockchange примет это за Esc');
 });
@@ -7317,6 +7331,8 @@ test('В3 а · бумага помнит лист: закрылась недо�
   // в листе: память — по самой вещи (после досборки мира вещи новые — память не переносится); закрытие любым путём
   const mn = read('../proto3d/main.js');
   ok(/function closeLook\(keep = false\) \{\n  if \(talk\) \{ talkLeave\(\); return; \}[^\n]*\n  keepLook\(\);/.test(mn) && /function openText\(o, front = false\) \{\n  keepLook\(\);/.test(mn), 'бумага запоминается не при всяком закрытии');
+  // место сменилось — вещи собраны заново: прежние листы не держим (после закрытия: оно само кладёт недочитанное в память)
+  { const resets = mn.split('\n').filter(l => l.startsWith('  R.reset(); levels = [];')); ok(resets.length >= 3 && resets.every(l => /papers\.length = 0; closeLook\(\); lookKept\.clear\(\);/.test(l)), 'со сменой места память листов остаётся на прежних вещах: ' + resets.length); }
 });
 
 test('В3 б · взгляд ушёл — бумага ждёт: закрывается, когда вещи нет в конусе 0,6 с подряд; вернул взгляд — счёт сначала; в беседе не закрывается', () => {
@@ -7470,7 +7486,7 @@ test('И1 · шёпот: кайма тушью НОЧЬ, как у инея; м�
   // призрачность — краской буквы (кость 0,86 у уха, 0,58 у стены), а не всей строки: кайма под буквой — в полную силу, край держит
   const alpha = r => +((r.match(/[; ]color: rgba\(217, 207, 184, (0\.\d+)\);/) || [])[1] || NaN), twin = r => +((ink(r).match(/^1\.6px -1\.2px 0 rgba\(217, 207, 184, (0\.\d+)\)/) || [])[1] || NaN);
   eq([alpha(base), alpha(wall)], [0.86, 0.58], 'призрачность буквы (у уха, у стены):');
-  ok(!/opacity: 0\.\d/.test(base + near + wall) && /color: var\(--bone\); opacity: 0\.95;/.test(frost), 'призрачность — всей строкой: кайма гаснет вместе с буквой (или строка инея потускнела)');
+  ok(!/opacity: 0\.\d/.test(base + near0 + wall) && /color: var\(--bone\); opacity: 0\.95;/.test(frost), 'призрачность — всей строкой: кайма гаснет вместе с буквой (или строка инея потускнела)');
   ok(/font-size: 14px;/.test(wall) && /font: italic 400 19px\/1\.3 'Cormorant Garamond', Georgia, serif;/.test(base), 'перо шёпота сменилось (кегль, курсив)');
   // двойник — той же доли от буквы, что был (0,32), у обоих шёпотов
   for (const [nm, r] of [['у уха', base], ['у стены', wall]]) near(twin(r) / alpha(r), 0.32, 0.012, 'двойник ' + nm + ' — доля от буквы:');
@@ -7546,6 +7562,13 @@ test('И4 · свои знаки на бумаге и кнопках: выдел
   ok(/\n#p3look ::selection \{ background: var\(--sepia\); color: var\(--paper\); \}/.test(pg) && /\n#p3look::selection \{ background: var\(--sepia\); color: var\(--paper\); \}/.test(pg), 'выделение на бумаге — системное синее');
   ok(/\n#p3look \{ scrollbar-width: none; \}\n#p3look::-webkit-scrollbar \{ display: none; \}/.test(pg) && /#p3look \{[^}]*overflow: auto;/.test(pg), 'у бумаги системная полоса прокрутки (или бумага перестала прокручиваться)');
   ok(!/\btitle="/.test(pg), 'в листе остались подсказки title');
+  // и в собранных страницах, и у ярлыка ♫ с паузой: имя знака — читалке, а не системной подсказкой (модуль музыки общий: у прежней игры — как было)
+  for (const f of ['../build/ardet3d.html', '../build/index.html', '../build/mobile.html']) { const h = read(f), body = h.slice(h.indexOf('<div id="p3">'), h.indexOf('<script>', h.indexOf('<div id="p3">')));
+    ok(body.length > 2000 && !/\btitle="/.test(body), f + ': подсказка title: ' + (body.match(/<[^>]*\btitle="[^>]*>/) || [''])[0]); }
+  { const R3 = radioWorld({ ARDET_RADIO_NOTIP: 1 }), R2 = radioWorld(); for (const R of [R3, R2]) R.click();
+    const top = R => R.panel.children[0].innerHTML.match(/<button class="pause"[^>]*>/)[0];
+    eq([R3.btn.attrs, R2.btn.attrs], [{ 'aria-label': 'музыка' }, { title: 'музыка' }], 'имя ярлыка ♫ — в объёме, у прежней игры:');
+    ok(/ aria-label="(?:пауза|продолжить)">/.test(top(R3)) && !/title=/.test(top(R3)) && / title="(?:пауза|продолжить)">/.test(top(R2)), 'имя паузы: ' + top(R3) + ' | ' + top(R2)); }
   ok(/\n#p3 button \{ font-variant-emoji: text; \}/.test(pg), 'кнопкам не задан текстовый вид знаков');
   // textSign: знак, который умеет быть цветным эмодзи, а по умолчанию текстовый, получает U+FE0E; прочее не трогается
   const VS = '\uFE0E';

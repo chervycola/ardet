@@ -332,6 +332,7 @@ let potFakes = [], potReveal = new Map(), potStill = 0;   // potStill — сек
 // странник стоит, крена нет (и снимок с ?tk= воспроизводим); крен приходит с первым шагом и сходит через POT_STILL с покоя
 const headSway = { k: 0, still: POT_STILL + 1 };
 let headSwayT = null;
+const swayNow = () => ({ k: headSway.k, still: headSway.still });   // сила крена и секунд покоя — для проверок снаружи (window.__p3.sway: наверху и в изнанке)
 const potSeen = new Map();                                // id подделки → когда (S.t) её шов в последний раз стоял на POT_SEAM и выше
 const revealBuf = new Float32Array(16);
 const figMesh = new Mesh();
@@ -397,7 +398,7 @@ async function loadScene(key, first = false) {
   if (UND) { UND = null; USND.roomOn(false); USND.hum(false); USND.river(false); USND.trainStop(); underUi(); }   // поднялся (или поезд привёз) — внизу больше никого
   const SC = sceneOf(key), whoId = String(key).startsWith('who:') ? String(key).slice(4) : null;
   CX = SC.cx; CY = SC.cy;
-  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = W.locations; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook(); tulip = null;
+  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = W.locations; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook(); lookKept.clear(); tulip = null;
   HST.at = null; HST.heart = null; HST.fill = null; HST.lamps = []; HST.inside = false;
   archVols = 0; sheet = null;
   $('p3name').hidden = true; $('p3bLook').hidden = true; $('p3bUse').hidden = true;
@@ -948,7 +949,7 @@ async function loadScene(key, first = false) {
     pot: () => ({ still: potStill, reveal: [...potReveal] }), tulip: () => tulip && { p: tulip.p, ww: tulip.ww, plane: S.t - planeT, st: planeSt } };   // для проверок снаружи (shot.mjs и ходовые)
   // лист по часу: на какой час напечатан, сколько построек от часа зависит, сколько ещё ждут, сколько перепечатано, самый долгий кадр перепечатки, мс
   window.__p3.sheet = () => sheet && { hour: sheet.hour, cards: sheet.cards.length, lamps: sheet.cards.filter(hasLamps).length, stale: sheet.cards.filter(c => !fresh(c, sheet.hour)).length, printed: sheet.printed, ms: Math.round(sheet.ms * 10) / 10 };
-  window.__p3.sway = () => ({ k: headSway.k, still: headSway.still });   // дыхание камеры: сила крена и секунд покоя — для проверок снаружи
+  window.__p3.sway = swayNow;
   curZone = zoneOf(S.x, S.y);                            // зона — по ногам: середина сцены округлена, у самой границы она бывает по ту сторону
   // показуха: подделки — цели сцены, чьё место мира держит шов (src/world/potemkin.js seamOf, как у прежней игры: таблички колец
   // с полем potemkin, постройки эпох, пять мест городка — всего 55; Г3, прогоны 21.12: объём знал только пять городских).
@@ -995,7 +996,7 @@ async function loadUnder(key, first = false, from = null) {
   // у хода о двух концах (катакомбы) — начало осей и старт у того входа, каким спустился
   const ent = W.locations.find(l => l.id === ((P.entrances && from && P.entrances[from]) || P.entrance)) || W.locations.find(l => l.id === P.entrance), start = (P.starts && from && P.starts[from]) || P.start;
   CX = Math.round(ent.x + ent.w / 2); CY = Math.round(ent.y + ent.h);
-  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = []; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook(); tulip = null;
+  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = []; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook(); lookKept.clear(); tulip = null;
   HST.at = null; HST.heart = null; HST.fill = null; HST.lamps = []; HST.inside = false;
   archVols = 0; cardsAll = null; cardsVol = null; potFakes = []; potReveal.clear(); trees = [0, 0, 0]; sheet = null;
   $('p3name').hidden = true; $('p3bLook').hidden = true; $('p3bUse').hidden = true;
@@ -1080,6 +1081,7 @@ async function loadUnder(key, first = false, from = null) {
       heart: { k: UND.heart.k, dark: UND.heart.dark, pulse: UND.heart.pulse, told: UND.heart.told, glows: UND.heart.glows.length }, sprouts: UND.grow.sprouts.length, mossHeard: pocket.mossHeard,
       touched: UND.touched, covered: ONK_STATE.covered, polish: ONK_STATE.polish, humOn: !!UND.humOn, nile: U1_STATE.level, niche: U1_STATE.niche, curtain: U1_STATE.curtain, palm: pocket.palm && { ...pocket.palm }, palmT: UND.palm ? UND.palm.t : -1, shade: UND.shade.k, sky: { ...UND.sky }, south: pocket.south,
       signed: pocket.signed, doorOpen: U4_STATE.open, inCut: UND.inCut, off: { ...UND.off }, offRoll: UND.offRoll, door: UND.door, deep: { ...UND.deep }, miner: { ...UND.miner }, canary: { ...UND.canary }, writing: UND.t >= UND.whisperUntil } };
+  window.__p3.sway = swayNow;
   S.busy = false;
 }
 // подпись клавиш и кнопка стука: внизу — «Q — стук». На карте вагонетки подписи клавиш нет (в рисунке карты слов нет, §5.3);
@@ -1124,7 +1126,7 @@ function cartSprites(net, open) {
 }
 async function loadCart() {
   S.busy = true; S.scene = 'cart';
-  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = []; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook(); tulip = null;
+  R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; solidLocs = []; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook(); lookKept.clear(); tulip = null;
   HST.at = null; HST.heart = null; HST.fill = null; HST.lamps = []; HST.inside = false;
   archVols = 0; cardsAll = null; cardsVol = null; potFakes = []; potReveal.clear(); trees = [0, 0, 0]; sheet = null;
   $('p3name').hidden = true; $('p3bLook').hidden = true; $('p3bUse').hidden = true;
@@ -2301,7 +2303,7 @@ function askLock() {
 function freeLock() {
   if (document.pointerLockElement && document.exitPointerLock) { lockOwn = true; document.exitPointerLock(); }
 }
-const lockSt = { get mouse() { return mouseFine(); }, get locked() { return !!document.pointerLockElement; }, get talk() { return !!talk; }, get cart() { return !!cart; }, get radio() { return radioOpen(); } };
+const lockSt = { get mouse() { return mouseFine(); }, get locked() { return !!document.pointerLockElement; }, get talk() { return !!talk; }, get cart() { return !!cart; }, get radio() { return radioOpen(); }, get note() { return isLiaisonOpen(); } };
 // выделяют текст бумаги: щелчок, которым кончилась протяжка мышью по строке, её не листает (В3 д)
 const textPicked = () => { try { const sel = window.getSelection && window.getSelection(); return !!sel && !sel.isCollapsed && String(sel).trim().length > 1 && $('p3look').contains(sel.anchorNode); } catch (e) { return false; } };
 
@@ -2696,5 +2698,8 @@ function fail(e) {
   console.error(e);
   const el = $('p3load'); if (el) { el.hidden = false; el.textContent = 'проба не собралась: ' + (e && e.message || e); }
   window.__p3 = { error: String(e && e.stack || e) };
+  // мир не соберётся (нет WebGL2, сборка сорвалась): строка под кнопкой обещала бы «несколько секунд» без срока (проверка быстрых
+  // правок 23.12). Нажали уже после — её не ставят ни ранний скрипт (build.js EARLY_GO), ни оболочка (shell.js tryEnter): оба видят error
+  const w = document.querySelector('#entry-wait'); if (w) w.hidden = true;
 }
 boot().catch(fail);

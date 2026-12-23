@@ -228,6 +228,8 @@
   // нажал — раскрывается опись эфира — пауза и открытые треки; нажал ещё раз — свернулась.
   const ui=(function(){
     let btn=null,panel=null,list=null,open=false,syncVol=null;
+    // имя знака — всплывающей подсказкой; игра в объёме просит без неё (ARDET_RADIO_NOTIP): те же слова — только читалке
+    const NAME=window.ARDET_RADIO_NOTIP?'aria-label':'title';
     const paused=()=>!!ctx&&ctx.state!=='running';
     function build(){
       if(btn||!document.body) return;
@@ -269,7 +271,7 @@
       document.head.appendChild(css);
       const wrap=document.createElement('div'); wrap.id='ardetRadioWrap';
       btn=document.createElement('button'); btn.id='ardetRadioBtn';
-      btn.innerHTML='<b>\u266b</b>'; btn.title='музыка';
+      btn.innerHTML='<b>\u266b</b>'; btn.setAttribute(NAME,'музыка');
       panel=document.createElement('div'); panel.id='ardetRadioPanel';
       list=document.createElement('div'); panel.appendChild(list);
       // громкость: два ползунка, строятся раз — перерисовка описи их не трогает (тянешь — не сбросит)
@@ -301,7 +303,7 @@
     function refresh(){
       if(!panel||!open) return;
       const pz=paused();
-      let h=`<div class="hd"><h4>опись эфира</h4><button class="pause" data-id="__pause" title="${pz?'продолжить':'пауза'}">${pz?'\u25ba':'\u275a\u275a'}</button></div>`;
+      let h=`<div class="hd"><h4>опись эфира</h4><button class="pause" data-id="__pause" ${NAME}="${pz?'продолжить':'пауза'}">${pz?'\u25ba':'\u275a\u275a'}</button></div>`;
       h+=`<button data-id="__auto"${(!radioPick&&current&&current.id===locationId)?' class="now"':''}>эфир локации</button>`;
       // весь эфир на своих местах: найденное — названием, ненайденное — прочерком (место занято)
       for(const id of order()){

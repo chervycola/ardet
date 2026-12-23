@@ -266,12 +266,13 @@ function titleCss() {
 // Строку ожидания ставит он же, сразу за нажатой кнопкой (П6 критики 22.12: её ставила оболочка из бандла — на 2 Мбит/с нажатая
 // кнопка стояла без слова 26–29 с): слова — оболочки (shell.js WAIT_SAY), вид — стиля заглавной (#entry-wait); оболочка, встав,
 // подбирает готовую строку. Кнопку и рамку картины скрипт берёт сразу: позже getElementById подменит бандл (proto3d/shim.js).
+// Мир не соберётся (proto3d/main.js fail) — строки нет: обещать «несколько секунд» нечего.
 // Полный экран и поворот — телефону, по условию его вёрстки (В7 критики 22.12), как в shell.js go
 const WAIT_SAY = (fs.readFileSync(path.join(__dirname, 'proto3d/shell.js'), 'utf8').match(/\nexport const WAIT_SAY = '([^'\n]+)';/) || [])[1];
 if (!WAIT_SAY) throw new Error('в proto3d/shell.js не найдены слова строки ожидания (WAIT_SAY)');
 const EARLY_GO = "(function(){var b=document.getElementById('entry-btn'),a=document.getElementById('entry-art'),w=null;if(!b)return;"
   + "function go(){if(window.__fallIn)return;window.__fallIn=true;b.classList.add('on');"
-  + "if(a&&!w){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent=" + JSON.stringify(WAIT_SAY) + ";a.appendChild(w);}"
+  + "if(a&&!w&&!(window.__p3&&window.__p3.error)){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent=" + JSON.stringify(WAIT_SAY) + ";a.appendChild(w);}"
   + "try{if(window.ArdetAudio)window.ArdetAudio.unlock();if(window.ArdetFS&&window.matchMedia&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)window.ArdetFS.enter();}catch(e){}}"
   + "function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='\u0443'))return;e.preventDefault();go();}"
   + "b.addEventListener('click',go);document.addEventListener('keydown',key);"
@@ -282,11 +283,11 @@ function renderArdet3d(js, site = false) {
   if (!entry) throw new Error('в src/template.html не найдена заглавная');
   // лист площадки: связь с канцелярией и музыка строго рядом с листом. Сайт: проводов площадки нет — строки записок нет;
   // музыку и картины страница ищет как игра (assets/ рядом, затем ../assets/); кнопки пробы — по ?dev (ARDET_SITE)
-  // ярлык ♫ — с полями выреза экрана (прогоны UX 21.12, У9: лёжа он вставал под вырез); ARDET_RADIO_* читает src/audio/ardet-tracks.js
+  // ярлык ♫ — с полями выреза экрана (прогоны UX 21.12, У9: лёжа он вставал под вырез) и без системной подсказки (И4 критики 22.12); ARDET_RADIO_* читает src/audio/ardet-tracks.js
   const flags = `window.ARDET_BUILD='${stamp}';window.ARDET_SIZES=${JSON.stringify(assetSizes())};window.ARDET_3D=1;`
     + (site ? `window.ARDET_SITE=1;console.log('[оттиск]', '${stamp}');`
       : `window.ARDET_LIAISON=1;window.ARDET_BUILT_AT=${Date.now()};window.ARDET_MUSIC_BASE='assets/music/';`)
-    + `window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';`;
+    + `window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;`;
   const audio = fs.readFileSync('src/audio/ardet-tracks.js', 'utf8').replace(/<\/script>/gi, '<\\/script>');
   let page = fs.readFileSync('proto3d/page.html', 'utf8');
   const swap = (re, to) => { if (!re.test(page)) throw new Error('в proto3d/page.html нет места: ' + re); page = page.replace(re, () => to); };
@@ -296,7 +297,7 @@ function renderArdet3d(js, site = false) {
   // сайта строки записок нет — и VT323 нет; стили шрифтов страница сайта берёт из шапки шаблона (ниже), блок листа туда не идёт
   swap(/\/\* __FONTS__ \*\//, site ? '' : fontsCss({ bases: FONTS_ROOT, vt323: true, embed: FONT_SHEET }));
   swap(/\/\* __SHELL_CSS__ \*\//, titleCss());
-  swap(/<!-- __SHELL_IN__ -->/, '<button id="p3bMore" type="button" title="Кнопки пробы — клавиша 0" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>');
+  swap(/<!-- __SHELL_IN__ -->/, '<button id="p3bMore" type="button" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>');
   swap(/<!-- __SHELL_BODY__ -->/, entry);
   swap(/<!-- __SHELL_SCRIPTS__ -->/, `<script>${flags}</script>\n<script>${EARLY_GO}</script>\n<script>${audio}</script>`);
   if (!site) return page.replace('/* __JS__ */', () => js);

@@ -85,11 +85,11 @@ export function paperScroll(top, view, full, line = 24) {
 // ═══ Быстрые правки по критике 22.12 (weave/CRITIQUE_2026-12-22.md) ═══
 
 // мышь смотрит (В1): клавиша хода — W, A, S, D, стрелки — просит захват кадра, если указатель — мышь, захвата нет и мышь
-// сейчас не нужна курсором: нет беседы (её листают кнопки протокола), карты вагонетки и открытой описи ♫. Нажатие клавиши —
+// сейчас не нужна курсором: нет беседы (её листают кнопки протокола), карты вагонетки, открытой описи ♫ и строки записки. Нажатие клавиши —
 // жест, браузер разрешит; на Esc не просим (она в правило и не входит); зажатая клавиша (повтор) не просит заново.
-// st: { mouse, locked, talk, cart, radio }
+// st: { mouse, locked, talk, cart, radio, note }
 const MOVE = /^(KeyW|KeyA|KeyS|KeyD|ArrowUp|ArrowDown|ArrowLeft|ArrowRight)$/;
-export const lockOnKey = (code, st) => MOVE.test(code) && !!st && !!st.mouse && !st.locked && !st.talk && !st.cart && !st.radio;
+export const lockOnKey = (code, st) => MOVE.test(code) && !!st && !!st.mouse && !st.locked && !st.talk && !st.cart && !st.radio && !st.note;
 // захват снят: не игрой (own — снимает разговор и карта), при окне в фокусе, строка записки закрыта, заглавная пройдена,
 // и это не эхо Esc, уже дошедшего до игры (escMs — сколько прошло с её Esc) — значит, Esc забрал браузер: считаем его тем
 // же Esc (открыта бумага — закрыть, иначе вернуть строку клавиш). st: { own, focus, line, held, escMs }
