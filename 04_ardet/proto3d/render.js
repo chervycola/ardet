@@ -1303,7 +1303,7 @@ void main() {
   // киновари — «чёрная форма сверху», как в плоской игре (src/render/ink.js); огонь без рисунка сдвигается чисто
   if (warmIn > 0.0 && !(warmKey && (edge || (code > 0.1 && code < 0.3)))) code = warmIn;
   bool warm = code > 0.5 && code < 0.9;                                            // сплошное тепло: пластина его не трогает
-  if (uMode == 3) { o = vec4(lum, code, edge ? 1.0 : 0.0, s.a); return; }          // коды кадра — печати распада: тон, краска, контур, метка keep
+  if (uMode == 3) { o = vec4(lum, code, edge ? 1.0 : min(s.b, 0.9), s.a); return; }   // коды кадра — печати распада: тон, краска, контур (1) или номер грани, метка keep
   vec3 col;
   if (code > 0.9) col = uMode == 2 ? mix(NIGHT, CINN, clamp(lum, 0.0, 1.0)) : (lum > th ? CINN : NIGHT);
   else if (code > 0.7) col = CINN;
@@ -1477,19 +1477,21 @@ void main() {
   for (int i = 0; i < 16; i++) { if (i >= uTearN) break; if (q.y >= uTear[i].x && q.y < uTear[i].y) sh = uTear[i].z; }
   for (int i = 0; i < 28; i++) { if (i >= uBlockN) break; ivec3 b = uBlock[i]; if (all(greaterThanEqual(q, b.xy)) && all(lessThan(q, b.xy + b.z))) { m = b.xy + b.z / 2; big = true; } }
   ivec2 a = (m - ivec2(sh, 0)) * c - uGrid.yz;
-  float tone = 0.0, bone = 0.0, red = 0.0, warm = 0.0, cinn = 0.0, n = float(c * c);
+  // bone — кость линией (горизонталь, контур, звезда), cut — ночь линией по светлой земле; грани форм и растр — массой, тоном
+  float tone = 0.0, bone = 0.0, cut = 0.0, red = 0.0, warm = 0.0, cinn = 0.0, n = float(c * c);
   for (int y = 0; y < c; y++) for (int x = 0; x < c; x++) {
     vec4 s = texelFetch(uCodes, clamp(a + ivec2(x, y), ivec2(0), uSize - 1), 0);
     if (s.g > 0.9) red += s.r;
     else if (s.g > 0.5) { warm += 1.0; if (s.g > 0.7) cinn += 1.0; }
-    else if (s.g > 0.3) bone += 1.0;
-    else if (s.g < 0.1) tone += s.r;
+    else if (s.g > 0.3) { if (s.b < 0.002 || s.b > 0.95) bone += 1.0; else tone += 1.0; }
+    else if (s.g > 0.1) { if (s.b > 0.95 || (s.b < 0.002 && s.r > 0.3)) cut += 1.0; }
+    else tone += s.r;
   }
   float rest = max(n - warm, 1.0), line = min(1.0, bone * float(c) / rest);
   vec2 v = (vec2(q * c - uGrid.yz) + 0.5 * float(c)) / vec2(uSize) * 2.0 - 1.0;
-  tone = (tone + bone + red) / rest * (1.0 - uInkK.w * smoothstep(0.4, 1.8, dot(v, v)));
+  tone = (tone + bone + red) / max(rest - cut, 1.0) * (1.0 - uInkK.w * smoothstep(0.4, 1.8, dot(v, v)));
   float th = 15.5 - float(bayer(q));                                 // клетка горит, пока её доля из шестнадцати выше
-  float light = min(1.0, tone * 1.2);
+  float light = uGrid.w < c ? clamp((tone - 0.02) * 1.5, 0.0, 1.0) : tone;   // щели съели свет — светлая земля ровной решёткой, без дыр; рисунок — в полутени
   bool mass = light * 16.0 * uInkK.x > th, held = line * 16.0 * uInkK.y > th;
   int ink = 0, side = 0;
   if (big) { side = c; ink = light > 0.16 ? 4 : 0; if (light > 0.16 && uInkK.z < 0.5) ink = 1; }
@@ -1497,7 +1499,9 @@ void main() {
     // кость уходит в пепел: масса — точка за точкой, своим Байером; линия стоит костью
     bool ash = !held && float(bayer(q + ivec2(1, 2))) + 0.5 < 16.0 * uInkK.z;
     ink = red > tone * 0.5 * n ? 3 : ash ? 4 : 1;
-    side = held ? uGrid.w : max(1, int(floor(float(uGrid.w) * mix(0.45, 1.0, smoothstep(0.04, 0.4, light)) + 0.5)));
+    float w = held ? 1.0 : mix(0.45, 1.0, smoothstep(0.04, 0.4, light));
+    if (!held && cut * float(c) > 0.6 * n && uInkK.y * 16.0 > float(bayer(q + ivec2(2, 1)))) w *= 0.45;   // линия ночи по светлому — рядом мелких точек
+    side = max(1, int(floor(float(uGrid.w) * w + 0.5)));
   }
   if (warm > 0.5 * n) ink = cinn * 2.0 > warm ? 3 : 2;               // клетка тёплого: пока сплошь, у самого падения — точкой
   if (warm > 0.5 * n) side = uGrid.w;
@@ -1546,7 +1550,7 @@ int world(ivec2 p) {
     if (i >= uPanelN) break;
     ivec4 a = uPanel[i], b = uPanelB[i];
     if (p.x < a.x || p.x >= a.y) continue;
-    if (bayer(q) >= b.y) break;                                      // полоса проявляется клетка за клеткой
+    if (p.y * 16 >= b.y * uSize.y + bayer(q) * uSize.y / 12) break;     // входит снизу вверх, рваным краем: тёплое в ней не дробится
     if (p.x == b.z) return 0;
     int row = (uSize.y - 1 - p.y + a.w) % (uSize.y + b.w);           // сверху вниз; между «постами» — шов ночи
     if (row >= uSize.y) return 0;
@@ -1567,8 +1571,10 @@ int world(ivec2 p) {
 int base(ivec2 p, ivec2 w) {                                         // w — та же точка в плывущем мире
   if (inKeep(p)) {
     vec4 s = code(p);
-    if (kept(s)) return inkOf(s, nz(p));
-    for (int i = 0; i < 4; i++) if (kept(code(p + (i < 2 ? ivec2(1 - 2 * i, 0) : ivec2(0, 5 - 2 * i))))) return 0;   // обводка ночью: решётка к форме не липнет
+    bool in0 = kept(s), rim = false;
+    for (int i = 0; i < 4; i++) if (kept(code(p + (i < 2 ? ivec2(1 - 2 * i, 0) : ivec2(0, 5 - 2 * i)))) != in0) rim = true;
+    if (in0) { int k = inkOf(s, nz(p)); return rim && k == 0 ? 1 : k; }  // по краю тёмного — линия костью: форма целая, что бы ни было за ней
+    if (rim) return 0;                                               // и ночь вокруг: решётка к форме не липнет
   }
   return world(w);
 }
@@ -1633,7 +1639,8 @@ void main() {
       }
     }
   } else if (kind == 4) {
-    // хлам: пустые окошки с крестиком — верхнее закрывает нижние
+    // хлам: пустые окошки с крестиком — верхнее закрывает нижние; что осталось открытым, под конец гаснет
+    if (float(bayer(p / max(1, int(uU + 0.5)))) < 16.0 * smoothstep(0.74, 0.92, f)) ink = 0;
     for (int i = ${WINS} - 1; i >= 0; i--) {
       if (i >= uWinN) continue;
       ivec4 b = uWin[i];

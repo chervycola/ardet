@@ -158,19 +158,17 @@ export function screenBox(b, VP, w, h, pad = 3) {
 // ── падение (F.sink): номер стихии оттиску; окошки хлама — прямоугольниками, верхние последними ──
 export const SINK = { sand: 1, ice: 2, lake: 3, junk: 4 };
 export const WINS = 32;
-// окошки сыплются сверху и ложатся: сперва мелкие, потом всё крупнее; к f = 0,86 кадр завален целиком. [x0, y0, x1, y1] — от низа кадра
+// окошки сыплются сверху и ложатся: сперва мелкие, потом крупнее, места — вразброс, но ровно по кадру (последовательность R2);
+// к f = 0,85 кадр завален, что осталось открытым, гаснет в оттиске. [x0, y0, x1, y1] — от низа кадра
 export function winsOf(f, w, h) {
   const u = unitOf(w, h), out = [];
   for (let i = 0; i < WINS; i++) {
-    const t0 = 0.04 + 0.7 * i / WINS, fall = (f - t0) / 0.12;
+    const k = i / (WINS - 1), fall = (f - 0.03 - 0.72 * Math.pow(k, 0.8)) / 0.1;
     if (fall <= 0) break;
-    const g = i / (WINS - 1), big = g * g * g, W = Math.round(Math.min((52 + rnd(i * 2) * 60) * u * (1 + 4 * big), w * (0.5 + 0.7 * big))), H = Math.round((30 + rnd(i * 3) * 28) * u * (1 + 4.4 * big));
-    // место: по кадру вразброс, но последние восемь закрывают его по порядку — плиткой 4×2 с нахлёстом
-    const k = i - (WINS - 8);
-    let x = Math.round(rnd(i * 5 + 1) * (w + W * 0.4) - W * 0.7), y = Math.round(rnd(i * 7 + 2) * (h + H * 0.3) - H * 0.6), ww = W, hh = H;
-    if (k >= 0) { ww = Math.ceil(w / 4 * 1.25); hh = Math.ceil(h / 2 * 1.2); x = Math.round((k & 3) * w / 4 - ww * 0.1 + (rnd(i) - 0.5) * ww * 0.08); y = Math.round((k >> 2) * h / 2 - hh * 0.08 + (rnd(i + 9) - 0.5) * hh * 0.04); }
-    const e = clamp(fall, 0, 1), dy = Math.round((1 - e * e) * (h - y + 4));
-    out.push([x, y + dy, x + ww, y + dy + hh]);
+    const big = k * k, W = Math.round(Math.min((58 + rnd(i * 2) * 58) * u * (1 + 3 * big), w * (0.55 + 0.25 * big))), H = Math.round(Math.min((36 + rnd(i * 3) * 26) * u * (1 + 3.2 * big), h * 0.62));
+    const px = (0.5 + (i + 1) * 0.7548776662) % 1, py = (0.5 + (i + 1) * 0.5698402910) % 1;
+    const x = Math.round(px * w - W * (0.2 + 0.6 * px)), y = Math.round(py * h - H * (0.25 + 0.72 * py)), e = clamp(fall, 0, 1), dy = Math.round((1 - e * e) * (h - y + 4));
+    out.push([x, y + dy, x + W, y + dy + H]);
   }
   return out;
 }
