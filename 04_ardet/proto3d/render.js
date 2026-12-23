@@ -916,7 +916,7 @@ void main() {
   H *= far * (0.95 + 0.09 * wv + 0.05 * sin(t * (1.1 + seed) + seed * 50.0));
   if (kind > 2.5) H *= 0.64 + 0.36 * uFl.y;                            // стенки прохода: огонь лёг — они встают по плечо
   // вершина рвётся: кончик отходит лоскутом, язык садится и снова тянется
-  float T = 3.2 + 2.6 * h1(seed * 91.0), cyc = t / T + seed * 7.3, p = fract(cyc), tears = step(0.3, h1(floor(cyc) * 0.37 + seed * 61.0));
+  float T = 3.2 + 2.6 * h1(seed * 91.0), cyc = t / T + seed * 7.3, p = fract(cyc), tears = step(0.3, h1(floor(cyc) * 0.37 + seed * 61.0)) * (1.0 - uFl.w);   // «меньше движения» — лоскутов нет
   float cut = 1.0 - 0.24 * tears * smoothstep(0.0, 0.14, p) * (1.0 - smoothstep(0.3, 0.97, p));
   // ложится: первый ряд, за ним второй и третий — как трава под ветром; кто идёт снаружи — от него в стороны
   float f = aQ.z * smoothstep(0.0, 1.0, clamp(uFl.y * 2.15 - 0.42 * min(kind, 2.0) - 0.3 * h1(seed * 17.0), 0.0, 1.0));
@@ -925,7 +925,7 @@ void main() {
   vec2 bow = uBlow * 0.75; bow *= min(1.0, 0.9 / max(length(bow), 1e-3)); bow += lie * 0.2;
   gA0 = min(length(lie), 1.4); gA1 = length(bow);
   gD = lie + bow; gD = length(gD) > 1e-4 ? normalize(gD) : vec2(1.0, 0.0);
-  gL = H * (1.0 - smoothstep(0.55, 1.0, f)) * (1.0 - 0.5 * ps);
+  gL = H * (1.0 - 0.4 * smoothstep(0.0, 0.6, f)) * (1.0 - smoothstep(0.6, 1.0, f)) * (1.0 - 0.5 * ps);   // ложится и убывает
   gB = aP.xyz - vec3(0.0, 0.3 + 0.05 * R, 0.0);
   float v = 0.0, x = 0.0, front = 0.0, up = 0.0, side = 0.0;           // место на языке: вдоль оси, поперёк, к глазу, выше кончика
   float sw = 0.0;
@@ -950,11 +950,12 @@ void main() {
     float k = pow(sin(3.14159 * q), 0.6) * smoothstep(9.0, 14.0, R * px);
     v = 0.34 + 0.42 * q + aT.y * (0.12 + 0.11 * z) * k;
     x = R * ((1.0 - v) * (z - 0.5) * 0.8 + aT.x * (0.2 + 0.2 * z) * (1.1 - q) * k); front = 1.6; vCode = 0.6;
-  } else {                                                             // лоскуты: бывший кончик уходит вверх и по ветру
-    float q = clamp((p - 0.1 * aT.w) / 0.6, 0.0, 1.0), k = tears * (1.0 - q) * smoothstep(7.0, 11.0, R * px) * (aT.w < 0.5 ? 1.0 : 0.6);
-    float a = q * (seed - 0.5) * 5.0, ca = cos(a), sa = sin(a), lx = aT.x * R * 0.22 * k, ly = aT.y * H * 0.13 * k;   // летит — поворачивается
-    v = 0.9; up = H * (0.05 + 0.6 * q) + lx * sa + ly * ca;
-    x = R * ((aT.w < 0.5 ? 0.0 : 0.35) + 0.4 * sin(q * 4.0 + seed * 20.0) * q) + lx * ca - ly * sa; side = 0.45 * H * q; vCode = 0.8;
+  } else {                                                             // лоскуты: бывший кончик выходит из языка, уходит вверх и по ветру, тает
+    float q = clamp((p - 0.12 * aT.w) / 0.62, 0.0, 1.0), k = tears * smoothstep(7.0, 11.0, R * px) * (aT.w < 0.5 ? 1.0 : 0.65);
+    float a = (q * 1.6 + 0.3) * (h1(seed * 19.0 + aT.w) - 0.5) * 2.0, ca = cos(a), sa = sin(a);                          // чуть кренится на лету
+    float lx = aT.x * min(R * 0.13, 0.7) * k * smoothstep(0.0, 0.2, q) * (1.0 - q), ly = aT.y * min(H * 0.12, 2.2) * k * (1.0 - q * q);
+    v = 0.86; up = H * (0.7 * q - 0.02) + lx * sa + ly * ca;
+    x = R * ((aT.w < 0.5 ? 0.0 : 0.3 * q) + 0.35 * sin(q * 4.0 + seed * 20.0) * q) + lx * ca - ly * sa; side = 0.45 * H * q; vCode = 0.8;
     gL *= step(f + ps, 0.3); up *= step(f + ps, 0.3);
   }
   sw = R * (0.7 * v * sin(t * 0.9 + seed * TAU + v * 2.6) + 0.5 * v * v * sin(t * 1.7 + seed * 41.0) + 1.1 * v * v * (h1(seed * 83.0) - 0.5));
@@ -977,7 +978,8 @@ export function flameShape(far = false) {
   for (const n of far ? [0] : [0, 1]) { const a = add(-1, 0.2, 2, n), b = add(0, 0, 2, n), c = add(1, 0.2, 2, n), d = add(0, 1, 2, n); i.push(a, b, d, b, c, d); }   // клин: низ углом
   if (!far) {
     const a = add(0.1, 0.2, 1), b = add(0.5, 0.26, 1), c = add(1, 1, 1), d = add(0.05, 0.52, 1); i.push(a, b, c, a, c, d);
-    for (const part of [3, 4]) for (const n of [0, 1]) { const a = add(0, -1, part, n), b = add(1, part === 3 ? 0.25 : -0.1, part, n), c = add(0, 1, part, n), d = add(-1, part === 3 ? -0.35 : 0.2, part, n); i.push(a, b, c, a, c, d); }
+    for (const n of [0, 1]) { const a = add(0, -1, 3, n), b = add(1, 0.25, 3, n), c = add(0, 1, 3, n), d = add(-1, -0.35, 3, n); i.push(a, b, c, a, c, d); }
+    for (const n of [0, 1]) { const a = add(0.2, -1, 4, n), b = add(1, -0.25, 4, n), c = add(-0.5, 1, 4, n), d = add(-1, 0.05, 4, n); i.push(a, b, c, a, c, d); }
   }
   return { v: new Float32Array(v), i: new Uint16Array(i) };
 }

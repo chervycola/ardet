@@ -9100,9 +9100,10 @@ test('край · огонь: свет стены — до трёх огней �
   const g = RG.GATE_PTS[26], a = at(g.x, g.y, 0).reduce((s, L) => s + L.k, 0), b = at(g.x, g.y, 1).reduce((s, L) => s + L.k, 0); ok(b < a * 0.75 && b > 0, `в проходе свет ${a.toFixed(2)} → ${b.toFixed(2)}`);
 });
 test('край · огонь: идущий снаружи возвращается — пламя перед ним расступается, внутри и в пустыне — нет', () => {
-  const k = (cur, out) => { const p = RF.rimPass({ cur, out }, 5, 7); return p ? p[2] : 0; }, D0 = W.D.RINGS_D;
-  eq([k(D0 + 70, false), k(D0 + 400, true), k(D0 - 3, true), RF.rimPass(null, 0, 0)], [0, 0, 0, null], 'расступается зря:'); eq(RF.rimPass({ cur: D0 + 70, out: true }, 5, 7), [5, 7, 1], 'в огне:');
-  ok(k(D0 + 136, true) > 0.99 && k(D0 + 14, true) > 0.95, 'у рядов ещё не расступилось'); let mx = 0; for (let d = -10; d < 300; d++) mx = Math.max(mx, Math.abs(k(D0 + d, true) - k(D0 + d + 1, true))); ok(mx < 0.13, `скачок ${mx.toFixed(2)}`);
+  const k = (cur, out, open = 0) => { const p = RF.rimPass({ cur, out, open }, 5, 7); return p ? p[2] : 0; }, D0 = W.D.RINGS_D;
+  eq([k(D0 + 70, false, 1), k(D0 + 400, true), k(D0 - 3, true), RF.rimPass(null, 0, 0)], [0, 0, 0, null], 'расступается зря:'); eq(RF.rimPass({ cur: D0 + 70, out: true }, 5, 7), [5, 7, 1], 'в огне:');
+  eq(k(RG.HOLD, false) + k(RG.HOLD + 3, false), 0, 'перед упёршимся изнутри стена расступилась:'); eq(k(D0 + 70, false, 0), 1, 'рассвет застал в проходе — пламя встало в лицо:');
+  ok(k(D0 + 136, true) > 0.99 && k(D0 + 14, true) > 0.95, 'у рядов ещё не расступилось'); let mx = 0; for (let d = -10; d < 300; d++) for (const o of [true, false]) mx = Math.max(mx, Math.abs(k(D0 + d, o) - k(D0 + d + 1, o))); ok(mx < 0.2, `скачок ${mx.toFixed(2)}`);
 });
 test('край · огонь: рисовальщик — нет языков или F.flames, и прохода нет; числа доходят до шейдера; пересборка места отдаёт буферы', () => {
   const G = g7Glass(), inst = [], gl = new Proxy(G.gl, { get: (t, k) => (k === 'drawElementsInstanced' ? (...a) => inst.push(a) : t[k]) }), R = RND.createRenderer({ width: 0, height: 0, getContext: () => gl }); R.resize(8, 4);

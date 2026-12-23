@@ -54,7 +54,35 @@ const turn = (x, y) => Math.min(0.9999, (Math.atan2(y, x) / TAU + 1) % 1);
 const GX = GATE_PTS.map(p => p.x), GY = GATE_PTS.map(p => p.y);
 const GBOX = [Math.min(...GX) - RIMF.FALL, Math.max(...GX) + RIMF.FALL, Math.min(...GY) - RIMF.FALL, Math.max(...GY) + RIMF.FALL];
 const byGate = (x, y) => (x > GBOX[0] && x < GBOX[1] && y > GBOX[2] && y < GBOX[3] ? gateAt(x, y).d : Infinity);
-export const fallAt = (x, y) => { const g = byGate(x, y); return g >= RIMF.FALL ? 0 : 1 - smooth((g - GATE_HALF - 4) / (RIMF.FALL - GATE_HALF - 4)); };
+export const fallAt = (x, y) => { const g = byGate(x, y); return g >= RIMF.FALL ? 0 : 1 - Math.pow(smooth((g - GATE_HALF - 4) / (RIMF.FALL - GATE_HALF - 4)), 1.4); };
+
+// языки одного отрезка кромки: ряд ri, реже и шире в m раз. Отрезок считается раз и помнится: идущий вдоль кромки досчитывает только новые
+const memo = new Map(), SITES = [];
+function strip(k, ri, m) {
+  const key = k * 64 + ri * 16 + Math.round(m * 4), got = memo.get(key); if (got) return got;
+  if (!SITES.length) SITES.push(...fireSites.map(f => rimFrac(f.x, f.y, DM) * PERIM));
+  const tall = s => { let b = 0; for (const q of SITES) { let d = Math.abs(q - s); d = Math.min(d, PERIM - d); if (d < 150) b = Math.max(b, Math.exp(-(d * d) / 2700)); } return b; };
+  const r = ROWS[ri], want = RINGS_D + r.OFF, M = 24, q = [], out = []; let L = 0, t;
+  // кромка рваная: шаг — по её настоящей длине
+  for (let j = 0; j <= M; j++) { const s = (k + j / M) * SEG, p = onRim(s, want, t); t = p.t; if (j) L += Math.hypot(p.x - q[j - 1].x, p.y - q[j - 1].y); q.push({ x: p.x, y: p.y, s, t, L }); }
+  // крупные языки вперемешку с мелкими; между соседями — половина их полуширин, всё вместе — ровно на длину отрезка
+  const mid = (r.R[0] + (r.R[1] - r.R[0]) * 0.37) * m, n = Math.max(2, Math.round(L / mid)), big = i => Math.pow(hash(k * 64 + i, ri, 5), 1.7), wide = i => lerp(r.R[0], r.R[1], big(i)) * m;
+  let sum = 0; const pos = []; for (let i = 0; i < n; i++) { sum += wide(i) / 2; pos.push(sum); sum += wide(i) / 2; }
+  for (let i = 0, j = 1; i < n; i++) {
+    const h = c => hash(k * 64 + i, ri, c), a = pos[i] * L / sum, u0 = big(i);
+    while (j < M && q[j].L < a) j++;
+    const A = q[j - 1], B = q[j], u = (a - A.L) / (B.L - A.L || 1), s = lerp(A.s, B.s, u), p = onRim(s, want, lerp(A.t, B.t, u));
+    // вперёд и назад — по нормали самой кромки: у крутого изгиба шаг по радиусу разорвал бы ряд. Глубина при этом — в пределах ZIG
+    const l = Math.hypot(B.x - A.x, B.y - A.y) || 1; let ex = -(B.y - A.y) / l, ey = (B.x - A.x) / l; if (ex * p.nx + ey * p.ny < 0) { ex = -ex; ey = -ey; }
+    const steep = Math.max(1, (warpedDist(p.x + ex * 2, p.y + ey * 2) - want) / 2, (want - warpedDist(p.x - ex * 2, p.y - ey * 2)) / 2), z = (i % 2 ? 1 : -1) * r.ZIG * (0.7 + 0.3 * h(2)) / steep, x = p.x + ex * z, y = p.y + ey * z;
+    // рост: медленная волна вдоль кромки и зубцы — крупный язык выше; у места костра стена поднимается
+    const b = tall(s), w = 0.42 * wave(s, WIDE, 1) + 0.13 * wave(s, SHORT, 2) + 0.35 * u0 + 0.25 * h(3), H = lerp(r.H[0], r.H[1], clamp(1.45 * w - 0.2, 0, 1));
+    out.push([x, y, lerp(H, r.TOP * (0.72 + 0.16 * u0 + 0.12 * h(4)), b), wide(i) * (1 + 0.12 * b), h(6), fallAt(x, y), KIND.ROW + ri + turn(p.nx, p.ny)]);
+  }
+  if (memo.size > 1200) memo.clear();
+  memo.set(key, out);
+  return out;
+}
 
 let cover = null;                                         // где сейчас стоят языки: середина и даль — для точек огня вдали
 // языки вокруг середины сцены (cx, cy); ground(x, y) — высота земли. at — откуда мерить даль, если идущий ушёл от середины (main.js
@@ -63,9 +91,7 @@ export function rimFlames({ cx, cy, ground, at = null }) {
   const [fx, fy] = at || [cx, cy];
   cover = null;
   if (Math.abs(townDist(fx, fy) - DM) - 150 > RIMF.REACH) return new Float32Array(0);
-  const out = [], put = (x, y, H, R, seed, fall, kind, ox, oy) => out.push(x - cx, ground(x, y), y - cy, H, R, seed, fall, kind + turn(ox, oy));
-  const sites = fireSites.map(f => rimFrac(f.x, f.y, DM) * PERIM);
-  const tall = s => { let b = 0; for (const q of sites) { let d = Math.abs(q - s); d = Math.min(d, PERIM - d); if (d < 150) b = Math.max(b, Math.exp(-(d * d) / 2700)); } return b; };
+  const out = [], put = (x, y, H, R, seed, fall, kind) => out.push(x - cx, ground(x, y), y - cy, H, R, seed, fall, kind);
   // отрезки кромки — от ближнего к идущему в обе стороны, пока не кончится даль
   const k0 = Math.floor(rimFrac(fx, fy, DM) * SEGS), segs = [];
   for (const dir of [1, -1]) for (let j = dir > 0 ? 0 : 1; j < SEGS / 2; j++) {
@@ -74,34 +100,13 @@ export function rimFlames({ cx, cy, ground, at = null }) {
     segs.push({ k, d, o: dir * j });
   }
   segs.sort((a, b) => a.o - b.o);
-  ROWS.forEach((r, ri) => {
-    const want = RINGS_D + r.OFF; let guess;
-    for (const { k, d } of segs) {
-      const m = d < RIMF.FULL + 70 ? 1 : d < 2050 ? 2 : 3.4;                 // во сколько раз реже и шире
-      if (m > 3 && ri === 2) continue;                                       // третий ряд издали за вторым не виден
-      const far = 1 - smooth((d - RIMF.REACH + 750) / 700); if (far < 0.05) continue;
-      // отрезок рваный: шаг — по его настоящей длине
-      const M = 24, q = []; let L = 0;
-      for (let j = 0; j <= M; j++) { const s = (k + j / M) * SEG, p = onRim(s, want, guess); guess = p.t; if (j) L += Math.hypot(p.x - q[j - 1].x, p.y - q[j - 1].y); q.push({ x: p.x, y: p.y, s, t: p.t, L }); }
-      // крупные языки вперемешку с мелкими; между соседями — половина их полуширин, всё вместе — ровно на длину отрезка
-      const mid = (r.R[0] + (r.R[1] - r.R[0]) * 0.37) * m, n = Math.max(2, Math.round(L / mid)), big = i => Math.pow(hash(k * 64 + i, ri, 5), 1.7), wide = i => lerp(r.R[0], r.R[1], big(i)) * m;
-      let sum = 0; const pos = []; for (let i = 0; i < n; i++) { sum += wide(i) / 2; pos.push(sum); sum += wide(i) / 2; }
-      for (let i = 0, j = 1; i < n; i++) {
-        const h = c => hash(k * 64 + i, ri, c), a = pos[i] * L / sum, u0 = big(i);
-        while (j < M && q[j].L < a) j++;
-        const u = (a - q[j - 1].L) / (q[j].L - q[j - 1].L || 1), s = lerp(q[j - 1].s, q[j].s, u), back = i % 2;
-        const p = onRim(s, want, lerp(q[j - 1].t, q[j].t, u));
-        // вперёд и назад — по нормали самой кромки: у крутого изгиба шаг по радиусу разорвал бы ряд. Глубина при этом — в пределах ZIG
-        { const l = Math.hypot(q[j].x - q[j - 1].x, q[j].y - q[j - 1].y) || 1; let ex = -(q[j].y - q[j - 1].y) / l, ey = (q[j].x - q[j - 1].x) / l; if (ex * p.nx + ey * p.ny < 0) { ex = -ex; ey = -ey; }
-          const steep = Math.max(1, (warpedDist(p.x + ex * 2, p.y + ey * 2) - want) / 2, (want - warpedDist(p.x - ex * 2, p.y - ey * 2)) / 2), z = (back ? 1 : -1) * r.ZIG * (0.7 + 0.3 * h(2)) / steep; p.x += ex * z; p.y += ey * z; }
-        // рост: медленная волна вдоль кромки и зубцы — крупный язык выше; у места костра стена поднимается
-        const b = tall(s), w = 0.42 * wave(s, WIDE, 1) + 0.13 * wave(s, SHORT, 2) + 0.35 * u0 + 0.25 * h(3), H = lerp(r.H[0], r.H[1], clamp(1.45 * w - 0.2, 0, 1));
-        const top = lerp(H, r.TOP * (0.72 + 0.16 * u0 + 0.12 * h(4)), b);
-        put(p.x, p.y, top * far, wide(i) * (1 + 0.12 * b), h(6), fallAt(p.x, p.y), KIND.ROW + ri, p.nx, p.ny);
-      }
-    }
-  });
-  if (Math.hypot(GX[24] - fx, GY[24] - fy) < 2050) gate(put);
+  for (let ri = 0; ri < ROWS.length; ri++) for (const { k, d } of segs) {
+    const m = d < RIMF.FULL + 70 ? 1 : d < 2050 ? 2 : 3.4;                   // во сколько раз реже и шире
+    if (m > 3 && ri === 2) continue;                                         // третий ряд издали за вторым не виден
+    const far = 1 - smooth((d - RIMF.REACH + 750) / 700); if (far < 0.05) continue;
+    for (const q of strip(k, ri, m)) put(q[0], q[1], q[2] * far, q[3], q[4], q[5], q[6]);
+  }
+  if (Math.hypot(GX[24] - fx, GY[24] - fy) < 2050) for (const q of gate()) put(...q);
   const N = RIMF.N; let data = Float32Array.from(out);
   if (data.length > RIMF.MAX * N) {                                          // больше меры — уходят самые дальние
     const ix = Array.from({ length: data.length / N }, (_, i) => i), dist = ix.map(i => Math.hypot(data[i * N] + cx - fx, data[i * N + 2] + cy - fy));
@@ -112,8 +117,11 @@ export function rimFlames({ cx, cy, ground, at = null }) {
   return data;
 }
 
-// проход: стенки по обе стороны оси — по плечо и выше; угли по его земле (видны, когда огонь лёг)
-function gate(put) {
+// проход: стенки по обе стороны оси — по плечо и выше; угли по его земле (видны, когда огонь лёг). Считается раз
+let gateList = null;
+function gate() {
+  if (gateList) return gateList;
+  const list = [], put = (...q) => list.push(q);
   const LEN = GATE_PTS[GATE_PTS.length - 1].s;
   const axis = a => { let i = 1; while (i < GATE_PTS.length - 1 && GATE_PTS[i].s < a) i++; const p = GATE_PTS[i - 1], q = GATE_PTS[i], u = (a - p.s) / (q.s - p.s); return [lerp(p.x, q.x, u), lerp(p.y, q.y, u)]; };   // за концом оси — прямо, как шла
   const along = a => { const p = axis(a - 10), q = axis(a + 10), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; };
@@ -127,7 +135,7 @@ function gate(put) {
       const wd = warpedDist(x, y);
       if (wd < RINGS_D + 14 || wd > OUTER - 4) continue;
       if (was && Math.hypot(x - was[0], y - was[1]) < (wide(i) + wide(i - 1)) * 0.5) continue;
-      put(x, y, lerp(WALL.H[0], WALL.H[1], 0.4 * wave(a * 3.1, SHORT, 9) + 0.35 * h(3) + 0.25 * (wide(i) - WALL.R[0]) / (WALL.R[1] - WALL.R[0])), wide(i), h(6), 0, KIND.WALL, tx, ty);
+      put(x, y, lerp(WALL.H[0], WALL.H[1], 0.4 * wave(a * 3.1, SHORT, 9) + 0.35 * h(3) + 0.25 * (wide(i) - WALL.R[0]) / (WALL.R[1] - WALL.R[0])), wide(i), h(6), 0, KIND.WALL + turn(tx, ty));
       was = [x, y]; i++;
     }
   }
@@ -136,8 +144,9 @@ function gate(put) {
     if (wd < 9 || wd > FIRE_W - 14) continue;
     const near = Math.min(...ROWS.map(r => Math.abs(wd - r.OFF - 6)));          // гуще там, где стоял ряд
     if (h(2) > (near < 15 ? 0.95 : 0.4)) continue;
-    put(x, y, 0.7 + 0.5 * h(3), 3.5 + 3 * h(4), h(5), 1, KIND.EMBER, tx, ty);
+    put(x, y, 0.7 + 0.5 * h(3), 3.5 + 3 * h(4), h(5), 1, KIND.EMBER + turn(tx, ty));
   }
+  return (gateList = list);
 }
 
 // у этой точки кромки уже стоят языки: точку огня там не ставят (main.js warmPoints)
@@ -159,10 +168,10 @@ export function rimLights(x, y, { cx, cy, ground, open = 0 }) {
   return out;
 }
 
-// идущий снаружи возвращается: пламя перед ним расступается («назад — всегда»). edge — состояние края (edge.js edgeStep), X, Z — где он
-// в сцене; отдаёт F.flames.pass: [X, Z, k], k — от нуля в пустыне до единицы в огне и снова к нулю у внутренней кромки
+// пламя расступается перед идущим: он возвращается снаружи («назад — всегда») или рассвет застал его в проходе и огонь встаёт вокруг.
+// edge — состояние края (edge.js edgeStep), X, Z — где он в сцене; отдаёт F.flames.pass: [X, Z, k], k 0…1. Упёршемуся изнутри — нет
 export function rimPass(edge, X, Z) {
-  if (!edge || !edge.out) return null;
-  const k = smooth((OUTER + 44 - edge.cur) / 34) * smooth((edge.cur - RINGS_D + 2) / 13);
+  if (!edge) return null;
+  const d = edge.cur - RINGS_D, k = smooth((FIRE_W + 44 - d) / 34) * (edge.out ? smooth((d + 2) / 13) : smooth((d - 10) / 8) * (1 - (edge.open || 0)));
   return k > 0.001 ? [X, Z, k] : null;
 }
