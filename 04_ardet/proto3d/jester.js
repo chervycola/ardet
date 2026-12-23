@@ -323,7 +323,7 @@ const hoodR = y => { for (let k = 0; k < HOOD.length - 1; k++) if (y <= HOOD[k +
 // Счёт ноги — в осях фигуры от точки под тазом: опора короткая, стопа едет назад ровно с ходом земли (STRIDE — единиц на круг фазы
 // при полной силе, edgew.js), остальное — полёт: задняя подбирается пяткой к тазу, колено выносится вперёд, стопа тянется к земле.
 const RUN_L1 = 8.2, RUN_L2 = 8.2, ANKLE = BODY.ANKLE, RUN_IN = 0.25, LEG = 1.25;                                      // бедро, голень; щиколотка над подошвой; с какой силы это уже бег
-// [доля круга, z, y щиколотки, стопа (рад; + — на носок), изгиб носка, скорость z]: ноль доли — середина опоры
+// [доля круга, z и y щиколотки, стопа (рад; + — на носок), изгиб носка]: ноль доли — середина опоры
 const RUN_KEYS = [[-0.12, 6.76, 2.0, -0.12, 0], [-0.05, 1.65, 2.0, 0, 0], [0.05, -5.65, 2.7, 0.22, 0.22], [0.12, -10.76, 4.4, 0.9, 0.75], [0.21, -11.8, 9.2, 1.2, 0.7], [0.32, -8.2, 10.8, 1.3, 0.55],
   [0.44, -0.6, 8.2, 0.85, 0.3], [0.56, 6.0, 7.8, 0.3, 0.1], [0.68, 9.9, 6.8, -0.12, 0.15], [0.78, 8.9, 4.5, -0.3, 0.1], [0.88, 6.76, 2.0, -0.12, 0]].map(q => [q[0], q[1] * LEG, ANKLE + (q[2] - 2.0) * LEG, q[3], q[4]]);                        // счёт — для ноги в 13,8; у W теперь нога длиннее
 const RUN_TAN = RUN_KEYS.map((q, i) => [1, 2, 3, 4].map(c => {                                     // наклон в узле: по соседям; на опоре z идёт ровно
@@ -355,11 +355,11 @@ const standLeg = (side, hip = 0, by = 0) => { const lx = hip + (side < 0 ? -2.9 
 function runPose(P0, r) {
   if (r.e >= 1) return STAND_P;
   const { w, a, ph, dir } = r, f0 = ph / TAU, lift = Math.pow(a, 0.6), s = -Math.sin(ph + 0.2), q = w * (1 - r.e), bk = Math.max(0, -dir);   // s: +1 — левая нога впереди, −1 — правая; bk — спиной вперёд: вприсядку, нагнувшись к тому, кому говорит
-  const hip = P0.hip * (1 - w) * (1 - r.e) - 0.45 * Math.cos(ph) * q, by = P0.by * (1 - w) * (1 - r.e) + ((0.2 - 2.0 * Math.cos(2 * ph)) * lift - 4.8 * bk) * LEG * q;
+  const o = (1 - w) * (1 - r.e), sway = -0.45 * Math.cos(ph) * q, hip = P0.hip * o + sway, by = P0.by * o + ((0.2 - 2.0 * Math.cos(2 * ph)) * lift - 4.8 * bk) * LEG * q;
   const lean = (dir > 0 ? 0.31 * a * dir : 0.42 * bk) * q, tw = -0.34 * s * lift * q, pw = 0.3 * s * lift * q, pl = lean * 0.4;
-  const P = { ...P0, hip, by, sh: P0.sh * (1 - q) + hip * q * 0.6, bow: P0.bow * (1 - q), lean, tw, pw, pl }; P.tc = (P.hip + P.sh) / 2;
+  const P = { ...P0, hip, by, sh: P0.sh * o + sway * 0.6, bow: P0.bow * o, lean, tw, pw, pl }; P.tc = (P.hip + P.sh) / 2;
   P.piv = [P.tc, BODY.WAIST + by, 0]; P.pel = [hip, BODY.PELVIS + by, 0];
-  const n = turn3([P0.hx * (1 - q) + P.sh * q, NECK + by, 0], P.piv, lean, tw); P.hx = n[0]; P.hb = n[1] - NECK; P.hz = n[2];
+  const n = turn3([P0.hx * o + sway * 0.6, NECK + by, 0], P.piv, lean, tw); P.hx = n[0]; P.hb = n[1] - NECK; P.hz = n[2];
   P.legs = [-1, 1].map((side, i) => {
     const [z, y, al, fl] = runFoot(f0 + i * 0.5), from = standLeg(side, P0.hip, P0.by), to = standLeg(side), H = turn3([hip + side * 2.0, BODY.HIP + by, 0], P.pel, 0, pw), wx = side * 1.75 + hip * 0.4;
     const hipJ = [H[0], H[1], H[2] + side * -s * 0.5 * a], ank = [wx * (1 + 0.9 * bk), ANKLE + (y - ANKLE) * lift, z * a + 3.0 * bk];
@@ -389,7 +389,7 @@ function runArms(P, old) {
     return { ...o, dir: d, A: lerp3(A, S0.A, e), B: lerp3(one.E, S0.B, e), C: lerp3(one.C, S0.C, e), ...Q, curl: lerp(lerp(o.curl, 0.7 + 0.3 * up, r.w), S0.curl, e), point: Math.max(o.point * (1 - r.w), up * (1 - e)) };
   });
 }
-// кромка подола в точке u окружности: где колено поднято — подол приподнят бедром, присел — вздулся
+// кромка подола в точке u окружности: где колено поднято — подол приподнят бедром
 function rimPt(P, u, R = HEM_R, y = HEM_Y) {
   let up = 0, fz = 0;
   if (y < HEM_Y + 1) for (const L of P.legs) { const k = smooth01((L.knee[1] - P.by - 11.2) / 4.2) * (1 - P.run.e) * P.run.w, c = Math.max(0, Math.cos(u - L.side * 0.42)); up += k * c * c * 2.1; fz += k * c * c * 1.5; }
@@ -397,7 +397,7 @@ function rimPt(P, u, R = HEM_R, y = HEM_Y) {
 }
 // корни всего, что висит, на шаге tk при повороте головы head (в осях фигуры)
 function wRoots(tk, head, st = null, run = null) {
-  let P = wPose(tk, restOf(st, tk), sitOf(st), balOf(st)), arms = run && run.w * (1 - run.e) >= 1 || run && run.e >= 1 ? STAND_ARMS() : wArms(P, tk, st);
+  let P = wPose(tk, restOf(st, tk), sitOf(st), balOf(st)), arms = run && (run.w >= 1 || run.e >= 1) ? STAND_ARMS() : wArms(P, tk, st);   // бежит или замер — каскад рук не считается
   if (run) { P = runPose(P, run); arms = runArms(P, arms); }
   const c = Math.cos(head), s = Math.sin(head), c2 = Math.cos(head / 2), s2 = Math.sin(head / 2), cb = Math.cos(P.bow), sb = Math.sin(P.bow), hb = run ? P.hb : P.by, hz = (run ? P.hz : 0) + BODY.FWD;
   // точка из осей головы: голова наклоняется на шее (NECK), потом поворачивается
@@ -504,7 +504,8 @@ function runStepOnce(sim, tk, head, dt, k, ph) {
   if (h0 <= 0) { sim.k0 = k; sim.ph0 = ph; }
   const h = h0 < stop ? Math.min(stop, h0 + dt / HALT) : Math.max(stop, h0 - dt / UNHALT);
   if (h > 0 && h >= h0) { if (h0 <= 0) sim.from = chainsOf(sim).map(c => c.p.slice()); if (h > h0) toRest(sim, tk, head, h); sim.halt = h; return; }
-  sim.halt = h; wStepOnce(sim, tk, head, dt, runAt(h > 0 ? sim.k0 : k, h > 0 ? sim.ph0 : ph, h, sim.way ?? 1));
+  sim.k0 = k; sim.ph0 = ph; sim.halt = h;                   // бежит или отмирает — с нынешней силой и фазой
+  wStepOnce(sim, tk, head, dt, runAt(k, ph, h, sim.way ?? 1));
 }
 const runs = sim => !!sim.run && ((sim.run.k || 0) > 0 || (sim.run.stop || 0) > 0 || (sim.halt || 0) > 0 || !!(sim.was && sim.was.k > 0));
 const noteRun = sim => { sim.was = { k: sim.run.k || 0, ph: sim.run.ph || 0, stop: sim.run.stop || 0 }; };
