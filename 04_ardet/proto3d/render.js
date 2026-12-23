@@ -21,7 +21,7 @@
 // точек, рваными рядами, полосами прошлого (rotprint.js; здесь — CELL_FS, ROT_FS, TAPE_FS): этому оттиск отдаёт коды кадра (uMode 3).
 // ═══════════════════════════════════════
 import { moonAt } from './moon.js';                     // где луна в кадре: её потёки печатаются в точках кадра
-import { stepOf, gridOf, inkOf, tearsOf, blocksOf, dropsOf, makeTape, tapeStep, tapeSize, TAPE_LAYERS, makeWipe, wipeStep, unitOf, heatAmp, fireSide, boxOf, screenBox, winsOf, WINS, SINK, AT } from './rotprint.js';   // печать распада
+import { stepNear, gridOf, inkOf, tearsOf, blocksOf, dropsOf, makeTape, tapeStep, tapeSize, TAPE_LAYERS, makeWipe, wipeStep, unitOf, heatAmp, fireSide, boxOf, screenBox, winsOf, WINS, SINK, AT } from './rotprint.js';   // печать распада
 
 // ── матрицы (по столбцам, как в GL) ──
 export const M4 = {
@@ -1461,6 +1461,7 @@ int inkOf(vec4 s, float th) { return s.g > 0.9 ? (s.r > th ? 3 : 0) : s.g > 0.7 
 const CELL_FS = `#version 300 es
 precision highp float;
 precision highp int;
+precision highp sampler2D;                                           // в точке текстуры — номера, а не краска: до единицы
 uniform sampler2D uCodes;
 uniform ivec2 uSize;
 uniform ivec4 uGrid;                                                 // сторона клетки, начало решётки по x и y, точка в клетке
@@ -1511,6 +1512,7 @@ void main() {
 const TAPE_FS = `#version 300 es
 precision highp float;
 precision highp int;
+precision highp sampler2D;
 uniform sampler2D uCodes, uNoise;
 uniform int uFrom;                                                   // с какой точки кадра
 out vec4 o;
@@ -1523,6 +1525,7 @@ void main() {
 const ROT_FS = `#version 300 es
 precision highp float;
 precision highp int;
+precision highp sampler2D;
 precision highp sampler2DArray;
 uniform sampler2D uCodes, uCells, uNoise;
 uniform sampler2DArray uTape;
@@ -1532,7 +1535,7 @@ uniform int uPanelN, uDropN, uWinN;
 uniform ivec4 uPanel[4], uPanelB[4];                                 // полоса: x от, x до, слой, прокрутка | с какой точки записи, до какой высоты поднялась, линия ночи, шов
 uniform ivec2 uDrop[5];
 uniform ivec4 uKeepBox;                                              // где в кадре форма keep: x от, y от, x до, y до (пусто — нет)
-uniform float uWarm, uU;                                             // доля клеток, где и тепло точками; точка прежней игры
+uniform float uWarm, uU, uWave;                                      // доля клеток, где и тепло точками; точка прежней игры; размах волны над жижей
 uniform vec4 uSink;                                                  // падение: стихия (1 песок, 2 лёд, 3 жижа, 4 хлам), сколько закрыла, доля падения, часы (с)
 uniform ivec4 uWin[${WINS}];
 out vec4 o;
@@ -1613,7 +1616,7 @@ void main() {
     at = ivec2(floor(mid + r * mid / half2)); w = at;
   } else if (kind == 3) {
     float band = floor(float(p.y) / max(1.0, 3.0 * uU));              // жижа: мир плывёт волной, рядами по три точки
-    w.x += int(floor(sin(band * 0.27 + t * 2.6) * (2.0 + 10.0 * f) * min(1.0, f * 6.0) * uU + 0.5));
+    w.x += int(floor(sin(band * 0.27 + t * 2.6) * (2.0 + 10.0 * f) * min(1.0, f * 6.0) * uWave + 0.5));
   }
   if (ink < 0) ink = base(at, w);
   if (kind == 1) {
@@ -2064,7 +2067,8 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  const calmNow = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };   // «меньше движения» — как CALM в main.js
+  let calmQ = null;
+  const calmNow = () => { try { calmQ = calmQ || matchMedia('(prefers-reduced-motion: reduce)'); return calmQ.matches; } catch (e) { return false; } };   // «меньше движения» — как CALM в main.js
   // ── печать распада (rotprint.js) ──
   // Буферы заводятся с первым кадром распада и отдаются с местом: коды кадра (R.w×R.h), клетки (самая мелкая решётка — половина кадра),
   // прошлое — слоями по одному байту на точку (стол 304×540×48 — 7,9 МБ). Места в ячейках: 12 — коды, 13 — клетки, 14 — прошлое
@@ -2101,7 +2105,7 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
   function rotPass(F) {
     const rot = F.rot && F.rot.k > 0 ? F.rot : null, sink = F.sink && (F.sink.f > 0 || F.sink.h > 0) ? F.sink : null;
     if (!rot && !sink) { if (wipe.n > 0 || tape.hist.length) { tape = makeTape(); } wipe.n = 0; return false; }
-    const k = rot ? rot.k : 0, tick = rot ? rot.tick : sink.tick || 0, calm = !!(rot && rot.calm), wp = wipeStep(wipe, stepOf(k), tick);
+    const k = rot ? rot.k : 0, tick = rot ? rot.tick : sink.tick || 0, calm = !!(rot && rot.calm), wp = wipeStep(wipe, stepNear(k, wipe.n), tick);
     if (!wp.n && !sink && wp.part >= 1) { if (tape.hist.length) tape = makeTape(); return false; }   // мельче первого порога — кадр как был
     rotOpen();
     const w = R.w, h = R.h, bare = (!wp.n || (!wp.from && wp.part < 1)) && !sink;   // часть кадра — ещё (или уже) целая
@@ -2139,7 +2143,7 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
       gl.uniform1i(u.uBlockN, blocks.length); gl.uniform3iv(u.uBlock, pack(blocks, 28, 3));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    const u = P.rot.u, drops = dropsOf(k, tick, calm, w, h), s = D.sink, wins = s && s.kind === 'junk' ? winsOf(s.f, w, h) : [];
+    const u = P.rot.u, drops = dropsOf(k, tick, calm, w, h), s = D.sink, wins = s && s.kind === 'junk' ? winsOf(s.f, w, h, calm || calmNow()) : [];
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
     gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y0, w, y1 - y0);
     gl.useProgram(P.rot.p); rotTex(P.rot, F);
@@ -2151,7 +2155,7 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
     gl.uniform4iv(u.uPanelB, pack(D.panels.map(p => [p.src, Math.round(p.a * h * 13 / 12), p.edge, p.gap]), 4, 4));
     gl.uniform1i(u.uDropN, drops.length); gl.uniform2iv(u.uDrop, pack(drops, 5, 2));
     gl.uniform4iv(u.uKeepBox, keepAt(F) || [0, 0, 0, 0]);
-    gl.uniform1f(u.uWarm, q.warm); gl.uniform1f(u.uU, unitOf(w, h));
+    gl.uniform1f(u.uWarm, q.warm); gl.uniform1f(u.uU, unitOf(w, h)); gl.uniform1f(u.uWave, unitOf(w, h) * (s && (calm || calmNow()) ? 0.25 : 1));
     gl.uniform4f(u.uSink, s ? SINK[s.kind] || 1 : 0, s ? s.h : 0, s ? s.f : 0, s ? (s.tick || 0) / 60 % 1000 : 0);
     gl.uniform1i(u.uWinN, wins.length); gl.uniform4iv(u.uWin, pack(wins, WINS, 4));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
