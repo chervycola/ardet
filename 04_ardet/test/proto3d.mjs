@@ -9042,10 +9042,10 @@ test('край · печать: пороги и число сбоев — пре
     eq([RP.tearsOf(k, 600, false, g, 960, 540).length, RP.blocksOf(k, 600, false, g, 960, 540).length, RP.dropsOf(k, 600, false, 960, 540).length], [at(0.35, tn), at(0.6, bn), at(0.8, dn)], 'сбоев на ' + k + ' (ряды, клетки, провалы):');
   }
   eq(RP.dropsOf(1, 600, false, 960, 540).length, 5, 'провалов на полном распаде:');
-  // сдвиг ряда — не дальше k·23 точек на 640 ширины (и клетка: меньше одной клетки не едет); «меньше движения» — вполсилы
+  // сдвиг ряда — не дальше k·23 точек на 640 ширины и не на целое число клеток (в ровной решётке разрыв виден); «меньше движения» — вполсилы
   for (const k of [0.4, 0.6, 0.9, 1]) for (const calm of [false, true]) { let mx = 0; const g = RP.gridOf(RP.stepOf(k), 960, 540);
-    for (let t = 0; t < 6000; t += 7) for (const [a, b, dx] of RP.tearsOf(k, t, calm, g, 960, 540)) { ok(dx !== 0 && b > a, 'ряд порван, а стоит'); mx = Math.max(mx, Math.abs(dx) * g.c); }
-    ok(mx <= Math.max(g.c, k * amp / 2 * (calm ? 0.5 : 1) * 1.5 + g.c / 2) && mx >= g.c, `сдвиг на ${k}: ${mx}`); }
+    for (let t = 0; t < 6000; t += 7) for (const [a, b, dx] of RP.tearsOf(k, t, calm, g, 960, 540)) { ok(dx % g.c !== 0 && Number.isInteger(dx) && b > a, 'ряд порван, а стоит ровно: ' + dx); mx = Math.max(mx, Math.abs(dx)); }
+    const lim = k * amp / 2 * (calm ? 0.5 : 1) * 1.5; ok(mx <= lim + 0.5 && mx > lim * 0.8 && mx < 128, `сдвиг на ${k}: ${mx} при пределе ${lim}`); }
   // ступени: сторона клетки на 360 рядов — 1…8, монотонно, кадр любой меры — та же доля
   const st = []; for (let k = 0; k <= 1.0001; k += 0.001) st.push(RP.stepOf(k)); ok(st.every((n, i) => !i || n - st[i - 1] === 0 || n - st[i - 1] === 1), 'решётка скачет или мельчает вглубь');
   eq([0.149, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].map(RP.stepOf), [0, 1, 2, 3, 4, 5, 7, 8], 'ступени:'); eq(RP.gridOf(0, 960, 540), null, 'решётка до порога:');
@@ -9075,7 +9075,7 @@ test('край · печать: полосы ленты — раскладка, 
 });
 // кадр на стекле-самописце (g7Glass): что рисовальщик печатает и куда; сверх него — слои прошлого и рамка печати
 const rotStand = (w = 16, h = 8) => {
-  const G = g7Glass(), calls = [], gl = new Proxy({}, { get: (_, k) => (['texStorage3D', 'framebufferTextureLayer', 'scissor', 'viewport', 'deleteFramebuffer', 'createFramebuffer'].includes(k) ? (...a) => { calls.push([k, ...a]); return G.gl[k](...a); } : G.gl[k]) });
+  const G = g7Glass(), calls = [], gl = new Proxy({}, { get: (_, k) => (['texStorage3D', 'framebufferTextureLayer', 'scissor', 'depthRange', 'colorMask', 'depthFunc'].includes(k) ? (...a) => { calls.push([k, ...a]); return G.gl[k](...a); } : G.gl[k]) });
   const R = RND.createRenderer({ width: 0, height: 0, getContext: () => gl }); R.resize(w, h);
   const noise = R.noiseTexture(new Uint8Array(4), 2), f = n => new Float32Array(n), mesh = { pos: Float32Array.from([-1, 0, -50, 1, 0, -50, 0, 2, -50]), nrm: f(9), att: f(12), pat: f(12), idx: new Uint32Array(3) };
   const F = { eye: [0, 1, 0], right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1], tanX: 1, tanY: 0.6, near: 1, far: 9000, sunDir: [0, 1, 0], shadows: false, lines: true, contourStep: 8, noiseTex: noise, ...g7().skyF(0.75), night: true, mode: 1, mis: 3, tick: 600, rim: [0, -300, 40, 40], rimR: 400 };
@@ -9133,9 +9133,12 @@ test('край · печать: краски — только палитра к�
   eq([0.2, 0.3, 0.6].map(k => share(lit, 1, k)), [16, 16, 16], 'светлая земля на 0,2 · 0,3 · 0,6, клеток из 16:'); ok(share(lit, 1, 0.9) >= 4 && share(lit, 1, 0.9) <= 7 && share(lit, 1, 1) === 2, `на 0,9 — ${share(lit, 1, 0.9)}, на 1 — ${share(lit, 1, 1)}`);
   eq([0, 0.03, 0.5].map(v => share(lit, v, 0.3)), [0, 0, 8], 'ночь — ночью, полутень — половина:'); eq([share(held, 1, 0.3), share(held, 1, 0.6) > 6 && share(held, 1, 0.6) < 12, share(held, 1, 0.9) <= 2], [16, true, true], 'линия: на 0,3 цела, на 0,6 — редкими точками, на 0,9 её нет:');
   // тёплое: порядок в оттиске — своей формой, а не точкой клетки; дробится только долей uWarm (с 0,95)
-  const w = rotCut('int world(ivec2 p) {', 'int base('); ok(/if \(s > 0\.5 && s < 0\.9\) return float\(bayer\(q\)\) \+ 0\.5 < 16\.0 \* uWarm && !\(dot && what == 1\) \? 0 : s > 0\.7 \? 3 : 2;/.test(w), 'тёплое дробит решётка');
+  const w = rotCut('int world(ivec2 p) {', 'int base('); ok(/if \(s > 0\.5 && s < 0\.9\) return float\(bayer\(q\)\) \+ 0\.5 < 16\.0 \* uWarm && !\(on && what == 1\) \? 0 : s > 0\.7 \? 3 : 2;/.test(w), 'тёплое дробит решётка');
   // ленту обходят решётка, рваные ряды и крупные клетки (полосы — раньше клеток), а провалы едят и её (раньше полос)
   const i = [w.indexOf('uDropN'), w.indexOf('uPanelN'), w.indexOf('texelFetch(uCells')]; ok(i[0] > 0 && i[0] < i[1] && i[1] < i[2], 'порядок: провалы, лента, решётка — ' + i);
+  // полоса входит снизу: не проявилась — её нет вовсе, проявилась — до верха; между — рваным краем
+  const up = rotExpr(/if \((p\.y >= b\.y - \(15 - bayer\(q\)\) \* uSize\.y \/ 192)\) break;/, ['p', 'b', 'bayer', 'q', 'uSize']), rise = a => { let n = 0; for (let y = 0; y < 540; y++) for (let i = 0; i < 16; i++) if (!up({ y }, { y: Math.round(a * 540 * 13 / 12) }, () => i, 0, { y: 540 })) n++; return n / 8640; };
+  ok(/Math\.round\(p\.a \* h \* 13 \/ 12\)/.test(read('../proto3d/render.js')), 'высота полосы'); eq([rise(0), rise(1)], [0, 1], 'полоса на 0 и на 1:'); ok(Math.abs(rise(0.5) - 0.5) < 0.02, 'на половине: ' + rise(0.5).toFixed(3));
   ok(/if \(p\.x == b\.z\) return 0;/.test(w) && /if \(row >= uSize\.y\) return 0;/.test(w), 'нет линии ночи по краю полосы или шва между постами');
 });
 test('край · печать: форма keep — помечена в сцене, прежние проверки контура её не отличают; в оттиске — целой поверх решётки и лент, с контуром', () => {
@@ -9152,6 +9155,9 @@ test('край · печать: форма keep — помечена в сцен
   const r = box([-5, -5, -100, 5, 5, -100]); ok(r && r[0] >= 480 - 24 - 5 && r[2] <= 480 + 24 + 5 && r[1] < 270 && r[3] > 270 && r[3] <= 270 + 23 + 5, 'рамка: ' + r); eq([box([-5, -5, 100, 5, 5, 120]), box([-5, -5, -3, 5, 5, 3]), box([500, 0, -100, 510, 5, -100]), RP.boxOf([])], [null, [0, 0, 960, 540], null, null], 'за спиной, вплотную, сбоку, пусто:');
   const S = rotStand(960, 540), K = keep => { S.R.setModel('W', S.mesh, { dynamic: true, keep }); const L = S.frame({ rot: { k: 0.5, tick: 600 } }), q = L[L.length - 1].u.uKeepBox[0], m = S.G.log.filter(e => e.u === 'uKeep').map(e => e.v[0]); return [[...(q || [])], m]; };
   const [q0, m0] = K(false), [q1, m1] = K(true); eq([q0, m0, m1], [[0, 0, 0, 0], [0], [1]], 'без метки рамки нет, с меткой — есть:'); ok(q1[2] > q1[0] && q1[3] > q1[1] && q1[2] - q1[0] < 60, 'рамка формы в кадре: ' + q1);
+  // с лентой бархан форму уже не заслоняет: на её месте — дальняя глубина, потом она заново; что переключали — как было
+  const draws = k => { S.frame(k === null ? {} : { rot: { k, tick: 9000 } }); return [S.G.log.filter(e => e.draw).length, S.calls.filter(q => ['depthRange', 'colorMask', 'depthFunc'].includes(q[0])).map(q => q.map(x => (typeof x === 'number' && x > 1 ? 'GL' : x)).join(' '))]; };
+  eq([draws(null)[0], draws(0.5)[0], draws(0.6)[0]], [1, 1, 3], 'форма рисуется раз, в глубоком распаде — ещё дважды:'); const st = draws(0.6)[1]; eq(st.filter(q => /^depthRange/.test(q)), ['depthRange 1 1', 'depthRange 0 1'], 'глубина:'); eq(st.filter(q => /^colorMask/.test(q)), ['colorMask false false false false', 'colorMask true true true true'], 'краска:'); ok(st.lastIndexOf('depthFunc GL') === st.indexOf('depthRange 0 1') + 1, 'сравнение глубины не вернули');
 });
 test('край · печать: дрожь воздуха — целыми точками, до трёх; на 0,3 едва, «меньше движения» — вчетверо слабее; сильнее к огню', () => {
   eq([RP.heatAmp(0), RP.heatAmp(1), RP.heatAmp(1, true), RP.heatAmp(5), RP.heatAmp(undefined)], [0, 3, 0.75, 3, 0], 'размах:');
@@ -9162,12 +9168,14 @@ test('край · печать: дрожь воздуха — целыми то�
   // где огонь: к югу от городка внутри кольца — на юг, снаружи — назад, к городку
   eq(RP.fireSide([0, -300, 40, 40], 400).map(v => +v.toFixed(3) + 0), [0, 1, 140], 'внутри:'); eq(RP.fireSide([0, -500, 40, 40], 400).map(v => +v.toFixed(3) + 0), [0, -1, 60], 'снаружи:'); eq(RP.fireSide(null, 0)[2], 1e4, 'без кольца:');
   const S = rotStand(), u = S.frame({ heat: 1 }); eq([u.length, u[0].u.uHeat], [1, [3, 0, 1, 140]], 'жар в кадре — одним проходом:');
+  // шейдеры распада собираются у огня, по одному за кадр, — за огнём их уже не ждут
+  const made = () => ['rotCell', 'rotTape', 'rot'].filter(n => S.R.P[n]).length, n1 = made(); S.frame({ heat: 0.2 }); const n2 = made(); S.frame({}); const n3 = made(); S.frame({ heat: 0.2 }); eq([n1, n2, n3, made()], [1, 2, 2, 3], 'шейдеров распада по кадрам:');
 });
 test('край · печать: падение — своё у каждой стихии прежней игры, к концу чистая ночь; песок на 1 закрыл кадр, окошки завалили его, без слов', () => {
   eq(Object.keys(RP.SINK).sort(), [...new Set(Object.values(RG.ELEM))].sort(), 'стихии:'); eq(Object.values(RP.SINK), [1, 2, 3, 4], 'номера:');
   const main = ROT_SRC.slice(ROT_SRC.lastIndexOf('void main() {')); ok(main.indexOf('if (kind > 0 && f >= 1.0) { o = vec4(PAL[0] / 255.0, 1.0); return; }') > 0, 'на 1 — не чистая ночь');
   // песок: на h ≥ 1 светлый слой ушёл выше кадра; до того поверхность — на своей доле
-  const top = rotExpr(/float top = (uSink\.y \* 1\.42[\s\S]*?);\n  int g = /, ['uSink', 'e', 'on', 'x', 't']), dens = 0.34; let lo = 9; ok(/float k = max\(0\.0, 1\.0 - d \/ 0\.34\);/.test(ROT_SRC), 'глубина светлого слоя');
+  const top = rotExpr(/float top = (uSink\.y \* [\d.]+ \* \(1\.0 \+ [\s\S]*?);\n  int g = /, ['uSink', 'e', 'on', 'x', 't']), dens = 0.34; let lo = 9; ok(/float k = max\(0\.0, 1\.0 - d \/ 0\.34\);/.test(ROT_SRC), 'глубина светлого слоя');
   for (let e = -1; e <= 1; e += 0.02) for (let t = 0; t < 30; t += 0.7) lo = Math.min(lo, top({ y: 1 }, e, 1, e * 0.889, t)); ok(lo - 1 >= dens, 'на h = 1 песок ещё виден: ' + (lo - 1).toFixed(3)); ok(top({ y: 0 }, 0, 0, 0.1, 3) < 0 && top({ y: 0.4 }, 0, 1, 0, 0) > 0.5 && top({ y: 0.4 }, 0, 1, 0, 0) < 0.65, 'песок до срока или не там');
   // хлам: окошек всё больше, каждое легло и лежит; к 0,85 кадр завален; слов нет
   for (const [w, h] of [[960, 540], [390, 844]]) { let was = 0; for (let f = 0; f <= 1.0001; f += 0.05) { const L = RP.winsOf(f, w, h); ok(L.length >= was && L.length <= RP.WINS && L.every(b => b[2] - b[0] >= 40 && b[3] - b[1] >= 30 && b.every(Number.isInteger)), 'окошки на ' + f.toFixed(2)); was = L.length; }

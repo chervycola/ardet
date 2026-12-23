@@ -37,13 +37,15 @@ export const inkOf = k => ({
 export const HZ = { PLAY: 8, CALM: 2 };
 const beat = (tick, calm) => Math.floor(tick * (calm ? HZ.CALM : HZ.PLAY) / 60 + 1e-6);
 const slot = (b, i, lo, span) => { const hold = lo + Math.floor(rnd(i * 5 + 3) * span); return Math.floor((b + i) / hold) + i * 101; };
-// рваные ряды: [ряд от, до, сдвиг] — в клетках: экран стоит, едет картинка в нём
+// рваные ряды: [ряд клеток от, до, сдвиг в точках кадра]. Едет сам ряд, с точками, и не на целое число клеток: решётка ровная, и
+// разрыв в ней виден сразу; полоса вдвое выше прежней — в пустыне рвать нечего, кроме горизонталей
 export function tearsOf(k, tick, calm, g, w, h) {
   const u = unitOf(w, h), n = g && k > AT.TEAR ? Math.floor((k - AT.TEAR) * 22) : 0, b = beat(tick, calm), out = [];
   for (let i = 0; i < n; i++) {
     const s = slot(b, i, 1, 3), y = Math.floor(rnd(s * 7 + i) * g.rows), hh = 1 + Math.floor(rnd(s * 3 + i * 5) * (2 + k * 9));
-    const dx = (rnd(s + i * 11) - 0.5) * k * 46 * (calm ? 0.5 : 1) * u / g.c;
-    out.push([y, y + Math.max(1, Math.round(hh * u / g.c)), Math.sign(dx || 1) * Math.max(1, Math.round(Math.abs(dx)))]);
+    let dx = Math.round((rnd(s + i * 11) - 0.5) * k * 46 * (calm ? 0.5 : 1) * u);
+    if (dx % g.c === 0) dx -= Math.sign(dx || -1) * (g.c >> 1);
+    out.push([y, y + Math.max(1, Math.round(2 * hh * u / g.c)), dx]);
   }
   return out;
 }
