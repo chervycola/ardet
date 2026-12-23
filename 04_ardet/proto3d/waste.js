@@ -509,8 +509,10 @@ export function buildChromeRock(m, g) {
 // откуда бы её ни собрали, кость лежит там же. Без слов и упоров. m — в осях сцены; ground(x, y) — земля мира
 export const SCATTER = { CELL: 130, REACH: 900, MAX: 24, SKIP: 30, FACES: 6200 };   // FACES — столько граней набралось, и дальние кучки не ставятся
 const CRUST = { D: 25, N: 19 };
-// рёбра за южными воротами купола стоят всегда: их видно тому, кто выходит
-const BEHIND = { x: 12658, y: 23229, s: 28847, kind: 'ribs' };
+// рёбра за южными воротами купола стоят всегда: их видно тому, кто выходит, — дальше до самого падения вещей почти нет
+const BEHIND = { x: 12654, y: 23122, s: 28847, kind: 'ribs' };
+// у самого выхода из огня дорога чистая: первое, что видно за огнём, — пустыня и купол, а не горсть костей под ногами
+const CLEAR = { x: 12676, half: 95, depth: 0.2 };
 export function wasteSpots(cx, cy, ground) {
   const { CELL, REACH, MAX, SKIP } = SCATTER, out = [], own = WASTE_AT, b = { ...BEHIND, far: Math.hypot(BEHIND.x - cx, BEHIND.y - cy) }; if (b.far < REACH - 40) out.push(b);
   for (let i = Math.floor((cx - REACH) / CELL); i <= (cx + REACH) / CELL; i++) for (let j = Math.floor((cy - REACH) / CELL); j <= (cy + REACH) / CELL; j++) {
@@ -519,7 +521,7 @@ export function wasteSpots(cx, cy, ground) {
     const crust = r < 0.13; if (depthOut(x, y) < 0 || sideOut(x, y) !== 'south') continue;
     if (crust) for (let k = 0; k < 7; k++) { let bx = x, by = y, bh = ground(x, y); for (let a = 0; a < 8; a++) { const px = x + Math.sin(a / 8 * TAU) * 9, py = y + Math.cos(a / 8 * TAU) * 9, h = ground(px, py); if (h < bh) { bh = h; bx = px; by = py; } } if (bx === x && by === y) break; x = bx; y = by; }   // корка — на дне ложбины
     const d = depthOut(x, y), far = Math.hypot(x - cx, y - cy);
-    if (d < 0.035 || d > 0.93 || sideOut(x, y) !== 'south' || far > REACH - 40) continue;
+    if (d < 0.035 || d > 0.93 || sideOut(x, y) !== 'south' || far > REACH - 40 || (d < CLEAR.depth && Math.abs(x - CLEAR.x) < CLEAR.half)) continue;
     if (own.some(q => x > q.x + q.box[0] - SKIP && x < q.x + q.box[1] + SKIP && y > q.y + q.box[2] - SKIP && y < q.y + q.box[3] + SKIP) || out.some(q => Math.hypot(q.x - x, q.y - y) < 70)) continue;
     out.push({ x, y, far, s: i * 57 + j * 131, kind: crust ? 'crust' : r < 0.23 ? 'ribs' : r < 0.31 ? 'skull' : r < 0.38 ? 'spine' : 'loose' });
   }
@@ -556,7 +558,7 @@ export function wasteScatter(m, { cx, cy, ground, tone = 0.62 }) {
     if (q.kind === 'ribs') { RIB(m, G, x, z, a, 22, s, o); VERT(m, G, x + Math.cos(a) * 14, z - Math.sin(a) * 14, a, 7, s, { ...BONE, id: m.id() }); }
     if (q.kind === 'skull') { put(0, 0, 0.7, a, -0.16, 0.3 * (hh(s, 2, 223) - 0.5), () => skull(m, 0.95)); VERT(m, G, x - Math.cos(a) * 9, z + Math.sin(a) * 9, a + Math.PI + 0.4, 4, s, { ...BONE, id: m.id() }); }
     if (q.kind === 'spine') { VERT(m, G, x, z, a, 13, s, o); put(-Math.cos(a) * 11, Math.sin(a) * 11, 1.2, a + Math.PI, -0.3, 0.5, () => skull(m, 0.7, 0)); }
-    if (q.kind === 'loose' || (q.kind === 'crust' && s % 2)) for (let k = 0; k < 3; k++) { const dx = (hh(s, k, 225) - 0.5) * 34, dz = (hh(s, k, 227) - 0.5) * 26, t = hh(s, k, 229) * TAU, l = 2.2 + 2.2 * hh(s, k, 231), P = u => { const X = x + dx + Math.cos(t) * u, Z = z + dz + Math.sin(t) * u; return [X, G(X, Z) + 0.35, Z]; }; m.tube([P(-l), P(-l * 0.88), P(-l * 0.55), P(l * 0.55), P(l * 0.88), P(l)], u => [0.5, 0.86, 0.4, 0.4, 0.86, 0.5][Math.round(u * 5)], 5, o); }   // мослы
+    if (q.kind === 'loose' || (q.kind === 'crust' && s % 2)) for (let k = 0; k < 3; k++) { const dx = (hh(s, k, 225) - 0.5) * 34, dz = (hh(s, k, 227) - 0.5) * 26, t = hh(s, k, 229) * TAU, l = 2.2 + 2.2 * hh(s, k, 231), P = u => { const X = x + dx + Math.cos(t) * u, Z = z + dz + Math.sin(t) * u; return [X, G(X, Z) + 0.1 + 0.2 * (u / l), Z]; }; m.tube([P(-l), P(-l * 0.88), P(-l * 0.55), P(l * 0.55), P(l * 0.88), P(l)], u => [0.5, 0.86, 0.4, 0.4, 0.86, 0.5][Math.round(u * 5)], 6, { tone: 0.95, code: 0, emis: 0, id: m.id() }); }   // мослы: полузанесены, печатаются по свету
   }
   return spots;
 }

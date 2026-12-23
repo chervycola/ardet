@@ -8,7 +8,7 @@
 // Меры — в точках формы; строка таблицы ставит дом вдвое крупнее (как и раньше): странник ростом 12 таких точек.
 // Оси: x — вправо, если смотреть с улицы (на восток), y — вверх, z — к улице (на юг); начало — середина фасада у земли.
 // ═══════════════════════════════════════
-import { C } from './mesh.js';
+import { C, spline } from './mesh.js';
 import { T, hh, BONE, BONE_D, NIGHT, RED_S } from './models.js';
 
 const SHADE = { tone: 0, code: C.NIGHT, emis: 0 };
@@ -315,8 +315,8 @@ function mossThread(m, cx, cz) {
   const tuft = (x, z, r, n, k0) => { for (let k = 0; k < n; k++) { const a = (k + hh(k0, k, 3)) / n * Math.PI * 2, l = r * (0.45 + 0.6 * hh(k0, k, 5)), c = Math.cos(a), q = Math.sin(a), w = r * 0.13, zz = v => Math.min(-1.06, v);
     m.quad([x - q * w, F + 0.02, zz(z + c * w)], [x + c * l, F + 0.01 + 0.05 * hh(k0, k, 9), zz(z + q * l)], [x + q * w, F + 0.02, zz(z - c * w)], [x - c * w, F + 0.02, zz(z - q * w)], ink(0.05 + 0.1 * hh(k0, k, 6))); } };
   for (let k = 0; k < 9; k++) tuft(cx - 5.9 + k * 0.19 + 0.1 * hh(k, 1, 1), -1.16 - 0.22 * hh(k, 2, 1), 0.3 + 0.12 * hh(k, 3, 1), 9, k);
-  const pts = [[cx - 4.6, -1.35], [cx - 3.9, -1.95], [cx - 3.0, -1.6], [cx - 2.2, -2.2], [cx - 1.4, -1.95], [cx - 0.8, cz + 0.6]];
-  for (let i = 0; i + 1 < pts.length; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = 6;
+  const pts = spline([[cx - 4.6, -1.35], [cx - 3.9, -1.95], [cx - 3.0, -1.6], [cx - 2.2, -2.2], [cx - 1.4, -1.95], [cx - 0.8, cz + 0.6]].map(([x, z]) => [x, 0, z]), 3).map(p => [p[0], p[2]]);   // побег гнётся, а не ломается
+  for (let i = 0; i + 1 < pts.length; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = 2;
     for (let k = 0; k < n; k++) { const u = k / n, thin = 1 - 0.6 * (i + u) / pts.length; tuft(ax + (bx - ax) * u + 0.07 * (hh(i, k, 4) - 0.5), az + (bz - az) * u + 0.07 * (hh(i, k, 8) - 0.5), (0.16 + 0.12 * hh(i, k, 2)) * thin, 7, 40 + i * 9 + k); } }
 }
 export function spill(m, kind) {
@@ -330,6 +330,7 @@ export function spill(m, kind) {
     return;
   }
   if (kind !== 'sand') return;
+  m.poly(rim(2.12, 0).map(([a, b]) => [a + 0.05, F - 0.006, b + 0.06]), { ...SHADE, id: floorId(cz) });   // тень под кромкой: на светлом дневном полу горка отделяется от досок
   const sand = t => ({ tone: t, code: C.GROUND, emis: 0.02, id: floorId(cz) }), top = [cx - 0.05, F + 0.62, cz + 0.02];
   const R = [[rim(1.9, 0), 0, 0.5], [rim(1.35, 1), 0.2, 0.72], [rim(0.6, 2), 0.5, 0.86]];
   for (let j = 0; j < 2; j++) for (let k = 0; k < N; k++) { const n = (k + 1) % N, [A, ya] = R[j], [B, yb, tn] = R[j + 1];

@@ -5,6 +5,9 @@
 // ═══════════════════════════════════════
 import { digitalText } from '../src/render/digital.js';
 
+// слова W — дословно src/world/edgeJester.js SAY; сам модуль сюда не берём: он ведёт за собой холсты прежней игры (test/proto3d.mjs)
+export const EDGE_W_SAY = 'Ещё кружок.\nНе оглядывайся.';
+
 const NIGHT = '#0D0B0A', BONE = '#D9CFB8', CINNABAR = '#C23B2B';
 const FONT = px => px + 'px "Press Start 2P","VT323",monospace';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

@@ -21,7 +21,10 @@ const hash = (a, b, c = 0) => { let n = Math.imul(a | 0, 374761393) ^ Math.imul(
 // места, где огонь уже не ложится; LIGHT — за сколько единиц огонь светит идущему
 export const RIMF = { N: 8, MAX: 2600, FULL: 1400, WALK: 2430, REACH: 3300, FALL: 110, LIGHT: 420 };
 // вид языка: целая часть — что это, дробная — куда «наружу» (доля круга, от оси X к оси Z)
-export const KIND = { ROW: 0, WALL: 3, EMBER: 4 };       // 0, 1, 2 — ряды; 3 — стенка прохода; 4 — угли на его земле
+export const KIND = { ROW: 0, WALL: 3, EMBER: 4 };       // 0, 1, 2 — ряды; 3 — стенка прохода; 4 — угли: на земле прохода (fall 1 — видны, когда огонь лёг) и у подошвы стены (fall 0 — всегда)
+// подошва: редкие угли перед первым рядом и за последним — огонь не обрезан по земле начисто. IN, OUT — глубина от начала гари, STEP — через сколько единиц,
+// SHARE — какая доля мест занята, NEAR — до какой дали от идущего (дальше их не видно), MAX — своя мера: языков они не вытесняют
+export const FOOT = { IN: [8.6, 13.5], OUT: [FIRE_W - 9, FIRE_W - 3], STEP: 8, SHARE: 0.58, NEAR: 820, MAX: 300 };
 // ряды: OFF — глубина от начала гари, ZIG — на сколько языки стоят вперёд и назад через одного (соседние не спорят, кто ближе),
 // R — полуширина от мелкого до крупного (шаг — по ней: языки заходят друг за друга вполовину), H — рост, TOP — рост у места костра
 export const ROWS = [
@@ -140,8 +143,23 @@ export function rimFlames({ cx, cy, ground, at = null }) {
     const keep = new Set(ix.sort((a, b) => dist[a] - dist[b]).slice(0, RIMF.MAX));
     data = data.filter((_, i) => keep.has(Math.floor(i / N)));
   }
+  const foot = footEmbers(segs, cx, cy, ground); if (foot.length) { const all = new Float32Array(data.length + foot.length); all.set(data); all.set(foot, data.length); data = all; }
   if (data.length) cover = { x: fx, y: fy, r: RIMF.REACH - 380 };
   return data;
+}
+
+// угли у подошвы: от ближних к идущему отрезков кромки, с обеих сторон огня; в проходе — свои (gate)
+function footEmbers(segs, cx, cy, ground) {
+  const out = [];
+  for (const { k, d } of [...segs].sort((a, b) => a.d - b.d)) {
+    if (d > FOOT.NEAR || out.length >= FOOT.MAX * RIMF.N) break;
+    for (const [e, at] of [[0, FOOT.IN], [1, FOOT.OUT]]) for (let j = 0, n = Math.round(SEG / FOOT.STEP); j < n; j++) {
+      const h = c => hash(k * 40 + j, e, 60 + c); if (h(1) > FOOT.SHARE) continue;
+      const p = onRim((k + (j + h(2)) / n) * SEG, RINGS_D + lerp(at[0], at[1], h(3))); if (byGate(p.x, p.y) < GATE_HALF + 6) continue;
+      out.push(p.x - cx, ground(p.x, p.y), p.y - cy, 0.55 + 0.45 * h(4), 2.2 + 2.6 * h(5), h(6), 0, KIND.EMBER + turn(p.nx, p.ny));
+    }
+  }
+  return out.slice(0, FOOT.MAX * RIMF.N);
 }
 
 // проход: стенки по обе стороны оси — по плечо и выше; угли по его земле (видны, когда огонь лёг). Считается раз

@@ -71,8 +71,8 @@ import { FIRE_ID, makeEdge, edgeStep, edgeBlocked, edgeWalk, outwardAt, fireOpts
 import { makeRot, rotStep, rotPull, calmOf, fallsAt, leftTo, slowAt, wadeAt, slideAt, FALL, FALL_SAY, fallView } from './rot.js';   // за огнём: распад, лента тянет, песок, падение
 import { rimFlames, rimLights, rimCovers, rimPass } from './rimfire.js';   // огонь кольца вблизи — стеной языков
 import { makeEdgeW, edgeWStep } from './edgew.js';       // W ещё раз, незадолго до падения: носится вокруг, как собачка
-import { SAY as EDGE_W_SAY } from '../src/world/edgeJester.js';
-import { drawSay, drawFallWords } from './fall.js';      // реплика W и подпись падения — точками поверх распада
+import { tick } from '../src/core/time.js';
+import { EDGE_W_SAY, drawSay, drawFallWords } from './fall.js';      // реплика W и подпись падения — точками поверх распада
 import { WASTE_BUILDS, wasteScatter } from './waste.js';   // вещи пустоши юга — формами; кости и треснувшая корка в ложбинах
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
 import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
@@ -1808,7 +1808,7 @@ function seamUnder(dt) {
   if (seam.close !== undefined) {
     seam.close += turn ? dt / (turn * 0.5) : 1;
     if (seam.close >= 1) {
-      seam.stage = 'assemble'; seam.t = 0; seam.close = undefined; seam.medTo = UND ? mediumByName(UND.P.medium(UND.P.area(S.x - CX, (S.y - CY) * ZS))) : mediumOf(ringQ());
+      seam.stage = 'assemble'; seam.t = 0; seam.close = undefined; seam.medTo = UND ? mediumByName(UND.P.medium(UND.P.area(S.x - CX, (S.y - CY) * ZS))) : mediumHere();   // к тому носителю, что будет и после шва: у кромки огня он уже плывёт
       seam.patTo = UND ? PAT0 : patOf(ringQ());
       if (shell && SEAM[seam.kind].sound) shell.seam('arrive', UND ? { under: true } : { ring: curZone.ring, side: curZone.side, kind: seam.kind });
       return;
@@ -1904,7 +1904,7 @@ function fallStart() {
   closeLook(); dropFocus(); papers.length = 0; for (const k of keys) staleKeys.add(k); keys.clear(); lookPend.x = 0; lookPend.y = 0;
   stick.on = false; stick.id = -1; showStick(false);      // и палец на стике: поведёт с нового касания
   S.vx = 0; S.vz = 0;
-  S.fall = { t: 0, elem: edgeSt.elem, tk: TK !== null ? TK : S.t * 60, level: rot.level, sound: false, done: false };
+  S.fall = { t: 0, n: 0, elem: edgeSt.elem, tk: TK !== null ? TK : S.t * 60, level: rot.level, sound: false, done: false };
   if (edgeWOut) edgeWOut = edgeWStep(edgeW, { dt: 0, level: Math.max(rot.level, 95), left: 0, eye: [S.x - CX, (S.y - CY) * ZS], yaw: S.yaw, out: outwardAt(S.x, S.y), frozen: true, calm: CALM });
   USND.fallHush();
   if (shell && shell.fell) shell.fell();
@@ -1912,13 +1912,15 @@ function fallStart() {
 function fallStep(dt) {
   const F = S.fall;
   if (F.done) return;
-  if (FALL_Q === null) F.t += dt;
+  if (FALL_Q === null) { F.t += dt; for (; F.n < F.t * 60; F.n++) tick(); }   // часы цифровой дрожи (src/core/time.js) идут только здесь: подпись передаётся и сбоит
   if (!F.sound && F.t >= FALL.GRAB) { F.sound = true; if (F.elem === 'sand') USND.sinkSand(FALL.SINK - FALL.GRAB); }
   if (F.t < FALL.LEN || FALL_Q !== null) return;
   F.done = true;
   noteFall(F.elem); TALK.talkFell();                       // у порога — песок или лужа; W в городке встретит как вернувшегося
-  loadScene('wake').then(() => { S.fall = null; rot = makeRot(); Object.assign(edgeSt, makeEdge()); edgeW = makeEdgeW(edgeMem.falls + 1); edgeWOut = null; edgeWSim = null; }, fail);
+  loadScene('wake').then(() => { S.fall = null; edgeReset(); }, fail);
 }
+// край — с чистого листа: дома после падения и там, куда перенесли; иначе распад и бегущий W пришли бы следом
+function edgeReset() { rot = makeRot(); Object.assign(edgeSt, makeEdge()); edgeW = makeEdgeW(edgeMem.falls + 1); edgeWOut = null; edgeWSim = null; }
 function lookLag(dt) {                                    // камера догоняет палец
   if (!lookPend.x && !lookPend.y) return;
   const k = 1 - Math.exp(-dt / LOOK_TOUCH.LAG), ax = lookPend.x * k, ay = lookPend.y * k;
@@ -2012,7 +2014,8 @@ function step(dt) {
     else { S.vx = 0; S.vz = 0; }
     S.bob += sp * dt * 0.115;
   }
-  if (atEdge && going && !seam && fallsAt(edgeSt.depth, rot.level)) { fallStart(); return; }   // последним движением, при открытой дороге назад
+  // последним движением — и только наружу: по льду и жиже заносит за черту и того, кто встал, а шаг назад или вбок оттуда — спасение, всегда
+  if (atEdge && going && !seam && fallsAt(edgeSt.depth, rot.level)) { const o = outwardAt(S.x, S.y); if (wantX * o[0] + wantZ * o[1] > 0) { fallStart(); return; } }
   const want = footY(S.x, S.y) + (S.lying ? EYE_LIE + (EYE - EYE_LIE) * (1 - S.lying.t) : S.seated ? EYE_SIT : EYE - (atEdge ? wadeAt(edgeSt.elem, edgeSt.depth) : 0));   // песок и жижа — вязнешь: глаз ниже
   S.camY += (want - S.camY) * (1 - Math.exp(-dt / (S.seated ? 0.085 : 0.16)));
   // W стоит как стоит (вполоборота к огню); за идущим поворачивает только голову — немного и не сразу.
@@ -2790,9 +2793,9 @@ function moveTo(to, quiet, keep = false) {
   let key = null;
   if (typeof to === 'string') { const k = 'at:' + to; if (W.locations.some(l => (l.id === to || l.streetKey === to) && Number.isFinite(l.x)) && sceneOf(k)) key = k; }
   else if (to && Number.isFinite(to.x) && Number.isFinite(to.y)) key = 'xy:' + Math.round(to.x * 10) / 10 + ',' + Math.round(to.y * 10) / 10;
-  if (!key || S.busy || cart) return false;                // карта вагонетки этапа 0 — без выходов
+  if (!key || S.busy || cart || S.fall) return false;      // карта вагонетки этапа 0 — без выходов; падаешь — дорога одна, домой
   $('p3c').tabIndex = 0;                                   // в мире холст — в обходе Tab (лист обновился под рукой входит без HOOKS.enter)
-  if (!keep) { keys.clear(); stick.on = false; showStick(false); lookPend.x = 0; lookPend.y = 0; }
+  if (!keep) { keys.clear(); stick.on = false; showStick(false); lookPend.x = 0; lookPend.y = 0; edgeReset(); }
   if (to && Number.isFinite(to.phase)) S.phase = ((to.phase % 1) + 1) % 1;   // лист обновился под рукой — час тот же, что был
   loadScene(key, false).then(() => { S.held = false; S.wakeDue = false; if (quiet) { S.seated = false; S.wake = null; } }, fail);
   return true;

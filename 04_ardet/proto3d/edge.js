@@ -107,7 +107,7 @@ export const edgeMem = { falls: 0, spill: null };
 export function loadEdge(d) {
   edgeMem.falls = d && Number.isFinite(d.falls) ? d.falls : 0;
   edgeMem.spill = d && ['sand', 'wet', 'moss'].includes(d.spill) ? d.spill : null;
-  if (d && d.jf) loadJesterFire(d.jf);
+  if (d && d.jf) loadJesterFire({ ...d.jf, games: Math.max(0, Math.trunc(+d.jf.games) || 0) });   // счёт партий — целый: по нему W выбирает масть и слова
 }
 export const saveEdge = () => { try { localStorage.setItem(KEY, JSON.stringify({ jf: saveJesterFire(), falls: edgeMem.falls, spill: edgeMem.spill })); } catch (e) { /* не помнится */ } };
 try { loadEdge(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { /* не помнится */ }

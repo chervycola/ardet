@@ -17,7 +17,8 @@ function noise(x, y, s) {
 }
 // числа: LEN — от гребня до гребня, H — высота, WIND — доля наветренного склона, IN — на скольких единицах от огня пустыня берёт своё
 // LOW — у дальней кромки барханы сходят на нет: там W забегает вперёд, и на ровном его видно целиком; дальше — только песок
-export const DUNE = { LEN: 212, H: 33, WIND: 0.62, IN: 170, LOW: [560, 860, 0.2] };
+// LANE — напротив прохода ветер прометает жёлоб: [x оси, полуширина, доля барханов на оси]. По нему назад видно огонь — «обратно — всегда»
+export const DUNE = { LEN: 212, H: 33, WIND: 0.62, IN: 170, LOW: [560, 860, 0.2], LANE: [12676, 210, 0.22] };
 // профиль бархана 0…1 по доле u от подошвы до подошвы: подъём выпуклый, гребень, осыпь
 export function dune(u) {
   u -= Math.floor(u);
@@ -28,11 +29,12 @@ export function dune(u) {
 // высота пустыни в точке мира; out — сколько единиц за огнём
 export function desertAt(x, y, out = 0) {
   const low = 1 - (1 - DUNE.LOW[2]) * smooth((out - DUNE.LOW[0]) / (DUNE.LOW[1] - DUNE.LOW[0]));
+  const ln = (x - DUNE.LANE[0]) / DUNE.LANE[1], lane = 1 - (1 - DUNE.LANE[2]) * Math.exp(-ln * ln);
   const wob = (noise(x / 260, y / 260, 41) - 0.5) * 1.5 + (noise(x / 110, y / 130, 42) - 0.5) * 0.24;   // гребни гнутся серпом
   const field = 0.3 + 0.7 * smooth((noise(x / 520, y / 380, 43) - 0.24) / 0.4);                        // поля дюн и ровный песок
   const tall = 0.62 + 0.76 * noise(x / 230 + 7.3, y / 230, 44);
   const small = dune(y / 61 + (noise(x / 74, y / 74, 45) - 0.5) * 1.1);                                // мелкая гряда поверх больших
-  return 17 + (10 + 16 * low) * noise(x / 610, y / 610, 46) + low * (DUNE.H * field * tall * dune(y / DUNE.LEN + wob) + 3.2 * small * (0.4 + 0.6 * field));
+  return 17 + (10 + 16 * low) * noise(x / 610, y / 610, 46) + low * (DUNE.H * lane * field * tall * dune(y / DUNE.LEN + wob) + 3.2 * small * (0.4 + 0.6 * field));
 }
 // высота земли в объёме: h — по карте прежней игры; за огнём на юге — пустыня. У самой кромки — прежняя
 export function desertHeight(x, y, h) {

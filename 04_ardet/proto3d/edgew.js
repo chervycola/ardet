@@ -11,7 +11,7 @@
 export const STRIDE = 91.25;                                 // единиц земли на круг фазы (два шага) при полной силе бега
 export const strideAt = k => STRIDE * Math.max(0.22, Math.min(1, k));                    // слабее бег — короче шаг, а не реже
 // числа: распад — когда выходит, уходит, может прийти снова, когда край уже рядом; единицы и секунды
-export const EW = { MEET: 62, LEAVE: 45, AGAIN: 30, LAST: 95, LEFT: 70, FROM: 150, GONE: 300, NEAR: 26, SAY_AT: 0.8, TALK: 2.8, TALK_D: 51, END_D: 43, TURN: 1.6 };
+export const EW = { MEET: 62, LEAVE: 45, AGAIN: 30, LAST: 95, LEFT: 70, FROM: 150, GONE: 300, NEAR: 26, SAY_AT: 0.8, TALK: 2.8, TALK_D: 74, END_D: 64, TURN: 1.6 };   // TALK_D, END_D — с такой дали из-под песка (глаз ≈13) видно корону и остаётся место строке
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a + (b - a) * k;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -94,7 +94,7 @@ function tick(st, h, I) {
     } else { tx = -Math.sin(bt) * D - qx; tz = Math.cos(bt) * D - qz; const l = Math.hypot(tx, tz) || 1e-6, v = Math.min(V, 6.5 * l), tn = D * dg / h; tx = tx * v / l - Math.cos(bt) * tn; tz = tz * v / l - Math.sin(bt) * tn; face = l < 60 || d > 90; }
     const k = 1 - Math.exp(-h / 0.075); st.wx += (tx - st.wx) * k; st.wz += (tz - st.wz) * k;
     if (st.talk >= 0) st.talk += h;
-    else if (!st.said && st.t >= EW.SAY_AT + 0.02 && Math.abs(fi) < 0.17 && d > 45 && d < 53.5 && Math.abs(wrap(Math.atan2(-qx, -qz) - st.yaw)) < 0.5) { st.said = say = true; st.talk = 0; }   // перед глазами, лицом к тебе — говорит
+    else if (!st.said && st.t >= EW.SAY_AT + 0.02 && Math.abs(fi) < 0.17 && Math.abs(d - D) < 5 && Math.abs(wrap(Math.atan2(-qx, -qz) - st.yaw)) < 0.5) { st.said = say = true; st.talk = 0; }   // перед глазами, лицом к тебе — говорит
   } else {                                                                                                                // отпустило — наружу; идущий на дороге — обегает
     const al = qx * I.ux + qz * I.uz, si = qx * -I.uz + qz * I.ux, V = 175 * pace; let tx = I.ux, tz = I.uz;
     if (al < 20 && Math.abs(si) < 46) { const s = si < 0 ? -1 : 1, px = -I.uz * s * 52 + I.ux * 24 - qx, pz = I.ux * s * 52 + I.uz * 24 - qz, l = Math.hypot(px, pz) || 1; tx = px / l; tz = pz / l; }

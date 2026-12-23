@@ -916,7 +916,7 @@ void main() {
   vec2 rt = vec2(te.z, -te.x) / dist;
   if (kind > 3.5) {                                                    // угли на земле прохода: дышат шесть секунд (src/render/breath.js), каждый по разу за вдох
     float c = aT.w, a = h1(seed * 57.0 + c * 3.1) * TAU, br = 0.5 - 0.5 * cos((uFl.x / 360.0 + seed) * TAU);
-    float hot = 0.25 + 0.65 * br - h1(seed * 13.0 + c * 7.7), k = smoothstep(-0.06, 0.08, hot) * smoothstep(0.55, 0.95, uFl.y);
+    float hot = 0.25 + 0.65 * br - h1(seed * 13.0 + c * 7.7), k = smoothstep(-0.06, 0.08, hot) * mix(1.0, smoothstep(0.55, 0.95, uFl.y), aQ.z);   // угли прохода — когда огонь лёг; у подошвы стены (fall 0) — всегда
     vec2 q = aP.xz + vec2(cos(a), sin(a)) * R * sqrt(h1(seed * 91.0 + c * 5.3)) + rt * aT.x * (0.4 + 1.1 * h1(seed * 33.0 + c * 2.3)) * k;
     vCode = hot > 0.3 ? 0.6 : 0.8;
     gl_Position = uVP * vec4(q.x, aP.y + 0.1 + aT.y * H * k, q.y, 1.0);
@@ -928,6 +928,8 @@ void main() {
   // рост: волна идёт вдоль кромки, у языка своё дыхание
   float wv = sin(dot(aP.xz, vec2(0.047, 0.029)) - t * 0.85 + 1.4 * sin(dot(aP.xz, vec2(-0.011, 0.017)) + t * 0.23));
   H *= far * (0.95 + 0.09 * wv + 0.05 * sin(t * (1.1 + seed) + seed * 50.0));
+  // снаружи, из глубины пустыни, стена выше: над гребнями видно, куда назад («обратно — всегда»); изнутри она прежняя
+  H *= 1.0 + 1.8 * smoothstep(0.15, 0.5, dot(te.xz / dist, vec2(cos(an), sin(an)))) * smoothstep(420.0, 950.0, dist);
   if (kind > 2.5) H *= 0.64 + 0.36 * uFl.y;                            // стенки прохода: огонь лёг — они встают по плечо
   // вершина рвётся: кончик отходит лоскутом, язык садится и снова тянется
   float T = 3.2 + 2.6 * h1(seed * 91.0), cyc = t / T + seed * 7.3, p = fract(cyc), tears = step(0.3, h1(floor(cyc) * 0.37 + seed * 61.0)) * (1.0 - uFl.w);   // «меньше движения» — лоскутов нет
@@ -992,7 +994,7 @@ export function flameShape(far = false) {
   for (const n of far ? [0] : [0, 1]) { const a = add(-1, 0.2, 2, n), b = add(0, 0, 2, n), c = add(1, 0.2, 2, n), d = add(0, 1, 2, n); i.push(a, b, d, b, c, d); }   // клин: низ углом
   if (!far) {
     const a = add(0.1, 0.2, 1), b = add(0.5, 0.26, 1), c = add(1, 1, 1), d = add(0.05, 0.52, 1); i.push(a, b, c, a, c, d);
-    for (const n of [0, 1]) { const a = add(0, -1, 3, n), b = add(1, 0.25, 3, n), c = add(0, 1, 3, n), d = add(-1, -0.35, 3, n); i.push(a, b, c, a, c, d); }
+    for (const n of [0, 1]) { const a = add(0, -1, 3, n), b = add(0.95, -0.45, 3, n), c = add(0.34, 0.25, 3, n), d = add(0.12, 1, 3, n), e = add(-0.4, 0.1, 3, n), f = add(-0.95, -0.6, 3, n); i.push(a, b, f, b, c, f, f, c, e, c, d, e); }   // просвет — язычок остриём кверху
     for (const n of [0, 1]) { const a = add(0.2, -1, 4, n), b = add(1, -0.25, 4, n), c = add(-0.5, 1, 4, n), d = add(-1, 0.05, 4, n); i.push(a, b, c, a, c, d); }
   }
   return { v: new Float32Array(v), i: new Uint16Array(i) };
@@ -1016,7 +1018,7 @@ export function flameBlocks(data) {
   let at = 0;
   for (const c of cells.values()) {
     const X = c.map(k => data[k * 8]), Z = c.map(k => data[k * 8 + 2]), x = (Math.min(...X) + Math.max(...X)) / 2, z = (Math.min(...Z) + Math.max(...Z)) / 2;
-    blocks.push({ at, n: c.length, x, z, r: Math.max(...c.map((k, i) => Math.hypot(X[i] - x, Z[i] - z) + data[k * 8 + 3] + data[k * 8 + 4])) });
+    blocks.push({ at, n: c.length, x, z, r: Math.max(...c.map((k, i) => Math.hypot(X[i] - x, Z[i] - z) + data[k * 8 + 3] * 2.8 + data[k * 8 + 4])) });
     at += c.length;
   }
   return { live: pack([...cells.values()].flat()), ash: pack(ash), blocks };
@@ -2166,7 +2168,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
         gl.bindVertexArray(f.vao); for (let k = 0; k < 2; k++) gl.vertexAttribPointer(1 + k, 4, gl.FLOAT, false, 32, b.at * 32 + k * 16);
         gl.drawElementsInstanced(gl.TRIANGLES, f.k, gl.UNSIGNED_SHORT, 0, b.n);
       }
-      if (L.open > 0.5 && R.flames.embers) { const f = R.flames.embers; gl.bindVertexArray(f.vao); gl.drawElementsInstanced(gl.TRIANGLES, f.k, gl.UNSIGNED_SHORT, 0, f.n); }
+      if (R.flames.embers) { const f = R.flames.embers; gl.bindVertexArray(f.vao); gl.drawElementsInstanced(gl.TRIANGLES, f.k, gl.UNSIGNED_SHORT, 0, f.n); }
     }
     if (F.rot && F.rot.k >= AT.TAPE) keepWhole(F, VP);
     if (R.points && R.points.n) {
