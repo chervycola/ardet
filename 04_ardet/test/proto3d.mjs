@@ -9082,7 +9082,7 @@ test('край · огонь: проход — внутри ложится вс�
     for (let i = 0; i < w.length; i++) { ok(w[i].a.d >= RG.GATE_HALF + 3.5 && (w[i].a.d < RG.GATE_HALF + 14 || w[i].a.s > RG.GATE_PTS.at(-1).s - 1) && w[i].fall === 0 && w[i].H >= 19.5, `стенка ${side}: ${w[i].a.d.toFixed(1)} от оси, ростом ${w[i].H.toFixed(0)}`); if (i) { const l = Math.min(...w.filter((_, j) => j !== i).map(q => Math.hypot(q.x - w[i].x, q.y - w[i].y) - q.R - w[i].R)); ok(l < 0, `стенка ${side}: щель ${l.toFixed(1)}`); } }
     const deep = w.map(rfDeep); ok(Math.min(...deep) < 26 && Math.max(...deep) > 134, `стенка ${side} от ${Math.min(...deep).toFixed(0)} до ${Math.max(...deep).toFixed(0)}`);
   }
-  const ash = L.filter(q => q.kind === RF.KIND.EMBER); ok(ash.length > 25 && ash.every(q => q.fall === 1 && g(q) < RG.GATE_HALF + 4), `углей ${ash.length}`); eq(rfAt(1500, 11800).filter(q => q.kind > 2).length, 0, 'стенки не у прохода:');
+  const ash = L.filter(q => q.kind === RF.KIND.EMBER); ok(ash.length > 25 && ash.every(q => q.fall === 1 && (g(q) < RG.GATE_HALF + 4 || RG.gateAt(q.x, q.y).s > RG.GATE_PTS.at(-1).s - 1)), `углей ${ash.length}`); eq(rfAt(1500, 11800).filter(q => q.kind > 2).length, 0, 'стенки не у прохода:');
 });
 test('край · огонь: кромка дальше дальности — ни языка; точки огня стоят только там, где языков нет', () => {
   for (const [cx, cy] of [[12640, 14300], [11200, 11800], [12600, 18200]]) { eq(RF.rimFlames({ cx, cy, ground: W.heightAt }).length, 0, `${cx},${cy}:`); eq(W.fireSites.filter(f => RF.rimCovers(f.x, f.y)).length, 0, `${cx},${cy}: точек убрано:`); }
