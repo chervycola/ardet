@@ -159,7 +159,7 @@ export function wHand(d, tk, st) {
     const knee = [d * KNEE[0], KNEE[1] + 0.9 - by, KNEE[2] + 0.2];
     pos = pos.map((v, k) => mix(v, knee[k], g)); ang = mix(ang, Math.PI / 2 - d * 1.35, g); curl = mix(1, 0.32, Math.min(1, g * 3)); hold = false; lap = g;
     const t = d === SIT.HAND && st.tossAt !== null && st.tossAt !== undefined && st.fire ? tossHand(tk - st.tossAt, st.fire) : null;
-    if (t) { const u = tk - st.tossAt; pos = [t.pos[0], t.pos[1] - by, t.pos[2]]; ang = t.ang; curl = t.curl; lap = g * (1 - smooth01(u / 22) * (1 - smooth01((u - TOSS_LEN + 32) / 26))); }
+    if (t) { const u = tk - st.tossAt; pos = [t.pos[0], t.pos[1] - by, t.pos[2]]; ang = t.ang; curl = t.curl; lap = g * (1 - smooth01(u / 36) * (1 - smooth01((u - TOSS_LEN + 44) / 40))); }
   }
   return { ...h, pos, ang, curl, hold, lap };
 }

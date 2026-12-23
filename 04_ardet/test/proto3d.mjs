@@ -413,6 +413,20 @@ test('W: всё, что висит, живёт от тела — голова п
   const again = sim.tails[0].point(END); MD.stepWSim(sim, 360, 0.7); eq(sim.tails[0].point(END), again, 'на том же шаге цепочки стоят:');
 });
 
+test('W: на склоне башмаки лежат по земле; ладони у огня — на коленях, вниз; издали граней меньше, а фигура та же', () => {
+  // склон в четверть под ступнями: ни одна точка башмака не уходит в землю глубже волоса, и пятка от неё не отрывается
+  const slope = (x, z) => 0.25 * z - 0.12 * x, feet = g => { const sim = MD.settleWSim(MD.makeWSim(), 100, 0); if (g) sim.g = g; const m = MD.buildW(new Mesh(), 100, 0, sim), out = []; for (let k = 0; k < m.p.length; k += 3) if (m.p[k + 1] < 5.5 && Math.abs(m.p[k]) < 13) out.push([m.p[k], m.p[k + 1] - (g ? g(m.p[k], m.p[k + 2]) : 0), m.p[k + 2]]); return out; };
+  const on = feet(slope), flat = feet(null), low = F => Math.min(...F.map(q => q[1])), sunk = F => F.filter(q => q[1] < -0.45).length; ok(low(flat) > -0.35 && sunk(on) === 0, `на ровном ${low(flat).toFixed(2)}, на склоне в земле точек ${sunk(on)}, глубже всего ${low(on).toFixed(2)}`);
+  { const sim = MD.settleWSim(MD.makeWSim(), 100, 0), m = MD.buildW(new Mesh(), 100, 0, sim); let deep = 9; for (let k = 0; k < m.p.length; k += 3) if (m.p[k + 1] < 5.5 && Math.abs(m.p[k]) < 13) deep = Math.min(deep, m.p[k + 1] - slope(m.p[k], m.p[k + 2])); ok(deep < -1, 'склон ничего не меняет — проверка пустая: ' + deep.toFixed(2)); }
+  // у огня: ладонь вниз, пальцы вперёд и по голени; у бросающей кость — своё, потом снова на колене
+  const st = { stop: 1012, start: null, mode: 'сидит у огня', sit: 1, hands: 1, seated: 2000, tossAt: 3000, bal: 0, balAt: null, fire: [-22, 0, 61] }, palm = t => { const sim = MD.makeWSim(); Object.assign(sim.jug, st); MD.settleWSim(sim, t, 0, 4); return MD.wArmsOf(sim); };
+  for (const t of [2900, 3000 + MD.SIT.TOSS_LEN + 5]) for (const a of palm(t)) ok(a.pn[1] < -0.8 && a.fw[2] > 0.8 && a.fw[1] < -0.3, `шаг ${t}, рука ${a.dir}: ладонь ${a.pn.map(v => v.toFixed(2))}, пальцы ${a.fw.map(v => v.toFixed(2))}`);
+  ok(palm(3000 + 70)[0].pn[1] > -0.5, 'бросает кость ладонью в колено'); { let was = null, worst = 0; for (let t = 2990; t < 3000 + MD.SIT.TOSS_LEN + 10; t++) { const a = palm(t)[0]; if (was) worst = Math.max(worst, Math.hypot(...a.pn.map((v, c) => v - was[c]))); was = a.pn; } ok(worst < 0.35, 'ладонь перевернулась рывком: ' + worst.toFixed(2)); }
+  // издали: граней на четверть меньше, рост и ширина — те же
+  const box = far => { const sim = MD.settleWSim(MD.makeWSim(), 100, 0); sim.far = far; const m = MD.buildW(new Mesh(), 100, 0, sim); return [m.count, ...bounds(m)]; }, a = box(false), b = box(true); ok(b[0] < a[0] * 0.78, `граней вблизи ${a[0]}, издали ${b[0]}`); a.slice(1).forEach((v, k) => near(b[k + 1], v, 0.6, 'издали другая мера:'));
+  const mn = read('../proto3d/main.js'); eq((mn.match(/\.g = footing\(/g) || []).length, 3, 'земля под ногами — у каждого W (городок, край, бегущий):'); eq((mn.match(/\.far = Math\.hypot\([^;]*> FAR_W;/g) || []).length, 2, 'издали:'); ok(/live\.wm\.flush\(\)/.test(mn) && /figMesh\.flush\(\)/.test(mn) && /edgeWMesh\.flush\(\)/.test(mn), 'фигуры каждый кадр плодят новые массивы');
+});
+
 test('постройки объёмом: меры с рисунков, окно №3 светит свечой, печать киноварью', () => {
   const office = MD.buildOffice(new Mesh()), tower = MD.buildTower(new Mesh()), block = MD.buildBlock(new Mesh()), log = MD.buildLog(new Mesh());
   const bo = bounds(office), bt = bounds(tower), bb = bounds(block), bl = bounds(log);
