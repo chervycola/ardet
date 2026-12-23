@@ -90,8 +90,10 @@ const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 const GAME = gameOn();                                 // лист игры (build.js --ardet3d): мир ждёт за заглавной, кнопки пробы убраны
 const RECENTER = 2400;                                 // запас: мир дособирается при смене зоны (кольцо или сторона), это — подстраховка
 // и к северу, и к югу — раньше: второй ярус земли кончается в 1920 ед. Дальше на кольцевых дугах под ногами оказывался третий, клетка
-// 160 × 80 ед.: земля расходилась с рельефом до 16 ед., а дорога ночью лежала пятном. На главных дорогах сборок не прибавилось
-const RECENTER_Y = 1840, farOff = (dx, dy) => Math.hypot(dx, dy) > RECENTER || Math.abs(dy) > RECENTER_Y;
+// 160 × 80 ед.: земля расходилась с рельефом до 16 ед., а дорога ночью лежала пятном. На главных дорогах сборок не прибавилось.
+// В городке (кольцо 0) — по-прежнему: от южных ворот до северных 2050 ед., и лишняя сборка вставала перед самым швом кольца, а
+// земля на последних шагах до ворот расходится с рельефом не больше чем на 4 ед.
+const RECENTER_Y = 1840, farOff = (dx, dy, ring) => Math.hypot(dx, dy) > RECENTER || ring > 0 && Math.abs(dy) > RECENTER_Y;
 // зона мира: кольцо (0 — городок, 1–9 — эпохи, 10+ — за огнём) и сторона (south, north, east, west, plain)
 function sideOf(x, y) {
   if (x > TOWN.x1 && y < TOWN.y0) { const a = Math.atan2(TOWN.y0 - y, x - TOWN.x1) / (Math.PI / 2); if (a > 0.2 && a < 0.8) return 'plain'; }
@@ -1854,7 +1856,7 @@ function step(dt) {
   if (GAME && !S.wake && !HST.inside && !seam && !UND) {
     const z = zoneOf(S.x, S.y);
     if (curZone.ring >= 0 && (z.ring !== curZone.ring || z.side !== curZone.side)) seamStart(seamKind(curZone, z));
-    else if (farOff(S.x - CX, S.y - CY)) seamStart('recenter');
+    else if (farOff(S.x - CX, S.y - CY, curZone.ring)) seamStart('recenter');
   }
   // разлив нилометра (канон nileLevel): секунды наверху, на юге колец эпох; внизу у шкалы — влажный след, выше девятой зарубки — ниша
   if (GAME && !UND && curZone.ring >= 1 && curZone.ring <= 9 && curZone.side === 'south') { pocket.south += dt; southSave += dt; if (southSave > 5) { southSave = 0; savePocket(); } }
