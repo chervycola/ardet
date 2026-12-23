@@ -21,7 +21,8 @@ export const EDGE = { LIE: 2.4, RISE: 3.2, PRESS: 0.8, SAY_EVERY: 120, FAR: 700 
 // ── что с краем сейчас ──
 // cur — глубина под ногами (warpedDist), depth — доля пустыни за огнём (−1 — не там), heat — жар, open — насколько проход лёг,
 // near — близость кромки (0…1 на полутысяче единиц): носитель кадра начинает плыть; wall — до оси прохода под ногами
-export const makeEdge = () => ({ cur: 0, depth: -1, heat: 0, open: 0, near: 0, wall: 0, out: false, side: 'south', elem: 'sand', press: 0, saidAt: -1e9, was: null });
+// back — возвращается снаружи сквозь огонь: языки перед ним пригибаются («обратно — всегда»)
+export const makeEdge = () => ({ cur: 0, depth: -1, heat: 0, open: 0, near: 0, wall: 0, back: 0, out: false, side: 'south', elem: 'sand', press: 0, saidAt: -1e9, was: null });
 // наружу: от ближайшей точки городка (у углов кольцо скруглено)
 export function outwardAt(x, y) {
   const dx = x - clamp(x, TOWN.x0, TOWN.x1), dy = y - clamp(y, TOWN.y0, TOWN.y1), l = Math.hypot(dx, dy);
@@ -38,12 +39,14 @@ export function edgeStep(st, { x, y, t, dt, wantX = 0, wantY = 0, now = 0, force
   if (st.was === null) { st.open = tonight ? 1 : 0; st.was = tonight; }                  // мир собран: проход уже лежит или стоит — без хода
   if (tonight !== st.was) { st.was = tonight; if (tonight) ev = { lie: true }; }
   st.open = clamp(st.open + (tonight ? dt / EDGE.LIE : -dt / EDGE.RISE), 0, 1);
-  if (d < RINGS_D - EDGE.FAR) { st.heat = 0; st.press = 0; st.wall = 0; return ev; }
+  if (d < RINGS_D - EDGE.FAR) { st.heat = 0; st.press = 0; st.wall = 0; st.back = 0; return ev; }
   st.wall = gateAt(x, y).d;
   st.heat = heatAt(x, y, st.open);
   if (st.depth >= 0) { st.side = sideOut(x, y); st.elem = ELEM[st.side]; }
   // упёрся в огонь и всё идёт наружу — строка под ногами, раз в две минуты
-  const o = outwardAt(x, y), into = wantX * o[0] + wantY * o[1] > 6;
+  const o = outwardAt(x, y), way = wantX * o[0] + wantY * o[1], into = way > 6;
+  const home = st.out && d < OUTER + 110 && (d < OUTER - 1 || way < -6);
+  st.back = clamp(st.back + (home ? dt / 0.7 : -dt / 1.8), 0, 1);
   if (!st.out && into && d > HOLD - 16 && d < LET && !(tonight && st.wall < GATE_HALF)) {
     st.press += dt;
     if (st.press >= EDGE.PRESS && now - st.saidAt >= EDGE.SAY_EVERY) { st.saidAt = now; ev = { ...ev, say: HOLD_SAY }; }
@@ -106,10 +109,11 @@ const KEY = 'ardet3d_edge';
 export const edgeMem = { falls: 0, spill: null };
 export function loadEdge(d) {
   edgeMem.falls = d && Number.isFinite(d.falls) ? d.falls : 0;
-  edgeMem.spill = d && (d.spill === 'sand' || d.spill === 'wet') ? d.spill : null;
+  edgeMem.spill = d && ['sand', 'wet', 'moss'].includes(d.spill) ? d.spill : null;
   if (d && d.jf) loadJesterFire(d.jf);
 }
 export const saveEdge = () => { try { localStorage.setItem(KEY, JSON.stringify({ jf: saveJesterFire(), falls: edgeMem.falls, spill: edgeMem.spill })); } catch (e) { /* не помнится */ } };
 try { loadEdge(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { /* не помнится */ }
-// упал: у ботинок в доме — песок (юг) или лужа (лёд растаял, жижа стекла); хлам следа не оставляет
-export function noteFall(elem) { edgeMem.falls++; edgeMem.spill = elem === 'sand' ? 'sand' : elem === 'ice' || elem === 'lake' ? 'wet' : null; saveEdge(); }
+// упал: у ботинок в доме — песок (юг) или лужа (лёд растаял, жижа стекла); хлам своего следа не оставляет. И нитка мха — всегда: в самой
+// первой пустоши (апрель, archive/ardet_wasteland.html) упавшего вытаскивал домой мох; слов об этом больше нет — осталась нитка
+export function noteFall(elem) { edgeMem.falls++; edgeMem.spill = elem === 'sand' ? 'sand' : elem === 'ice' || elem === 'lake' ? 'wet' : 'moss'; saveEdge(); }

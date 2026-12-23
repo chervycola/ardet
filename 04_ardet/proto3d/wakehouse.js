@@ -305,12 +305,25 @@ function boots(m) {
 }
 
 // след падения у ботинок (п; edge.js edgeMem.spill): вернулся из-за огня — ботинки принесли пустыню. sand — песок юга: горка
-// у зева упавшего ботинка, языком к двери, и россыпь; wet — лёд растаял, жижа стекла: тёмная лужица. Слов нет (слово автора 28.10:
+// у зева упавшего ботинка, языком к двери, и россыпь; wet — лёд растаял, жижа стекла: тёмная лужица; moss — только нитка мха (она — при
+// любом падении). Слов нет (слово автора 28.10:
 // «при пробуждении … не нужен текст»), ушёл из дома — больше не встретится
+// мох от щели под дверью к ботинкам: подушечка в щели и от неё побег кустиками — тёмный, рыхлый; тянул назад и отпустил у порога
+function mossThread(m, cx, cz) {
+  const F = HS.FL + 0.03, id = floorId(-2), ink = (t, e = 0.002) => ({ tone: t, code: C.GROUND, emis: e, id });
+  // кустик: короткие листики веером, у середины гуще
+  const tuft = (x, z, r, n, k0) => { for (let k = 0; k < n; k++) { const a = (k + hh(k0, k, 3)) / n * Math.PI * 2, l = r * (0.45 + 0.6 * hh(k0, k, 5)), c = Math.cos(a), q = Math.sin(a), w = r * 0.13, zz = v => Math.min(-1.06, v);
+    m.quad([x - q * w, F + 0.02, zz(z + c * w)], [x + c * l, F + 0.01 + 0.05 * hh(k0, k, 9), zz(z + q * l)], [x + q * w, F + 0.02, zz(z - c * w)], [x - c * w, F + 0.02, zz(z - q * w)], ink(0.05 + 0.1 * hh(k0, k, 6))); } };
+  for (let k = 0; k < 9; k++) tuft(cx - 5.9 + k * 0.19 + 0.1 * hh(k, 1, 1), -1.16 - 0.22 * hh(k, 2, 1), 0.3 + 0.12 * hh(k, 3, 1), 9, k);
+  const pts = [[cx - 4.6, -1.35], [cx - 3.9, -1.95], [cx - 3.0, -1.6], [cx - 2.2, -2.2], [cx - 1.4, -1.95], [cx - 0.8, cz + 0.6]];
+  for (let i = 0; i + 1 < pts.length; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = 6;
+    for (let k = 0; k < n; k++) { const u = k / n, thin = 1 - 0.6 * (i + u) / pts.length; tuft(ax + (bx - ax) * u + 0.07 * (hh(i, k, 4) - 0.5), az + (bz - az) * u + 0.07 * (hh(i, k, 8) - 0.5), (0.16 + 0.12 * hh(i, k, 2)) * thin, 7, 40 + i * 9 + k); } }
+}
 export function spill(m, kind) {
-  const { x, z } = HS.BOOTS, F = HS.FL + 0.02, cx = x + 1.35, cz = z + 1.2, N = 26;
+  const { x, z } = HS.BOOTS, F = HS.FL + 0.02, cx = x + 1.35, cz = z + 0.72, N = 26;
   // кромка — плавная, языком к двери; грань-земля: печатается точками по свету, без штриха и без контура
-  const rim = (r, k0) => Array.from({ length: N }, (_, k) => { const a = k / N * Math.PI * 2, q = r * (1 + 0.16 * Math.sin(a * 2 + 0.7) + 0.1 * Math.sin(a * 3 + 2.1) + 0.05 * Math.sin(a * 7 + k0)); return [cx + Math.sin(a) * q * 1.3 - Math.max(0, -Math.sin(a)) * r * 0.35, cz + Math.cos(a) * q * 0.86]; });
+  const rim = (r, k0) => Array.from({ length: N }, (_, k) => { const a = k / N * Math.PI * 2, q = r * (1 + 0.16 * Math.sin(a * 2 + 0.7) + 0.1 * Math.sin(a * 3 + 2.1) + 0.05 * Math.sin(a * 7 + k0)); return [cx + Math.sin(a) * q * 1.3 - Math.max(0, -Math.sin(a)) * r * 0.35, Math.min(-1.08, cz + Math.cos(a) * q * 0.86)]; });
+  mossThread(m, cx, cz);
   if (kind === 'wet') {
     m.poly(rim(1.45, 1).map(([a, b]) => [a, F, b]), { ...SHADE, id: floorId(cz) });
     m.quad([cx - 0.9, F + 0.01, cz + 0.5], [cx + 0.5, F + 0.01, cz + 0.62], [cx + 0.55, F + 0.01, cz + 0.55], [cx - 0.9, F + 0.01, cz + 0.42], { ...BONE_D, id: floorId(cz) });   // блик — одной чертой
@@ -323,7 +336,7 @@ export function spill(m, kind) {
     m.quad([A[k][0], F + ya, A[k][1]], [A[n][0], F + ya, A[n][1]], [B[n][0], F + yb, B[n][1]], [B[k][0], F + yb, B[k][1]], sand(tn)); }
   for (let k = 0; k < N; k++) { const n = (k + 1) % N, B = R[2][0]; m.tri([B[k][0], F + 0.5, B[k][1]], [B[n][0], F + 0.5, B[n][1]], top, sand(0.95)); }
   for (let k = 0; k < 60; k++) {                                                   // россыпь: гуще у горки, реже к двери
-    const u = hh(k, 3, 9), gx = cx + (hh(k, 1, 4) - 0.5) * 4.4 * (0.7 + u) - u * u * 4.4, gz = cz + 0.4 + u * 2.4 * hh(k, 8, 2) - hh(k, 5, 6) * 1.7, r = 0.028 + 0.04 * hh(k, 2, 2);
+    const u = hh(k, 3, 9), gx = cx + (hh(k, 1, 4) - 0.5) * 4.4 * (0.7 + u) - u * u * 4.4, gz = Math.min(-1.12, cz + 0.4 + u * 2.4 * hh(k, 8, 2) - hh(k, 5, 6) * 1.7), r = 0.028 + 0.04 * hh(k, 2, 2);
     m.quad([gx - r, F, gz + r], [gx + r, F, gz + r], [gx + r, F, gz - r], [gx - r, F, gz - r], { tone: 0.8, code: C.GROUND, emis: 0.6, id: floorId(gz) }); }
 }
 

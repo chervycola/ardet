@@ -73,7 +73,7 @@ import { rimFlames, rimLights, rimCovers } from './rimfire.js';   // огонь 
 import { makeEdgeW, edgeWStep } from './edgew.js';       // W ещё раз, незадолго до падения: носится вокруг, как собачка
 import { SAY as EDGE_W_SAY } from '../src/world/edgeJester.js';
 import { drawSay, drawFallWords } from './fall.js';      // реплика W и подпись падения — точками поверх распада
-import { WASTE_BUILDS } from './waste.js';              // вещи пустоши юга — формами
+import { WASTE_BUILDS, wasteScatter } from './waste.js';   // вещи пустоши юга — формами; кости и треснувшая корка в ложбинах
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
 import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
 import { focusCone, focusScore, isTap, keyForWorld, keysLine, keysLineOn, paperScroll, lockOnKey, lockLost, pageHeld, paperAway, paperKept, paperBack, wheelState, wheelBack, wheelPx, downNow, typo, textSign } from './ux.js';   // ввод и бумага: фокус, касание, клавиши, строка клавиш (прогоны UX 21.12); мышь, лист, спуск, типографика (критика 22.12)
@@ -757,6 +757,7 @@ async function loadScene(key, first = false) {
   if (flyPath) for (const c of cards) { const T = c.thing; if (T.kind !== 'линия неба' || !inTown(T.ax, T.gy)) continue; hidden.add(c); }
   R.setHoles(holes); if (R.holes.dropped) console.warn('проёмов больше, чем берёт земля:', R.holes.dropped);
   solidLocs = W.locations.filter(q => !formed.has(q.id));                             // в портал церкви войти можно: плоская рамка места больше не держит
+  if (CY + 900 > TOWN.y1 + RINGS_D + FIRE_W) wasteScatter(statics, { cx: CX, cy: CY, ground: groundY });   // за огнём, на юге
   if (statics.count) R.setModel('statics', statics.out());
   if (reds.count) R.setModel('redmass', reds.out(), { redMass: true });   // ночью её киноварь печатает тон (render.js uRedNight), днём — как было
   // Прочие места — рисунком, выдавленным в толщину: стоят неподвижно, к идущему не поворачиваются; постройки — крупнее
@@ -954,7 +955,7 @@ async function loadScene(key, first = false) {
   S.seated = false; S.wake = null;
   if (SC.wake && HST.at) {
     HST.door = HST.want = first ? clamp(qn('door', 0), 0, 1) : 0; HST.boots = true; HST.shod = false; HST.mem = {};
-    HST.spill = ['sand', 'wet'].includes(Q.get('spill')) ? Q.get('spill') : edgeMem.spill;   // упал за краем — ботинки принесли песок (?spill= — для снимков)
+    HST.spill = ['sand', 'wet', 'moss'].includes(Q.get('spill')) ? Q.get('spill') : edgeMem.spill;   // упал за краем — ботинки принесли песок (?spill= — для снимков)
     S.seated = !(first && (Q.get('x') !== null || Q.get('y') !== null));
     if (S.seated && TK === null && qn('wake', 1) !== 0) { if (S.held) S.wakeDue = true; else S.wake = { t: 0, len: HST.first ? WAKE.FIRST : WAKE.AGAIN, first: HST.first }; }
   }
@@ -2731,7 +2732,7 @@ function draw() {
     medP: patBuf,                                        // ветка узора носителя (кольца 1–3): новый, прежний
     ink: inkBuf,                                         // доля кости нового и прежнего носителя — штриху построек (строка шва — medLine)
     // край: стена огня, дрожь воздуха у неё, распад за ней и падение (rimfire.js, rotprint.js)
-    flames: rimOn && !UND ? { tick: tk, open: edgeSt.open, wind: [wca * wnd.s, wsa * wnd.s] } : null,
+    flames: rimOn && !UND ? { tick: tk, open: edgeSt.open, wind: [wca * wnd.s, wsa * wnd.s], pass: edgeSt.back > 0.01 ? [S.x - CX, (S.y - CY) * ZS, edgeSt.back] : null } : null,
     heat: UND || HST.inside ? 0 : edgeSt.heat,
     rot: rotNow(), sink: fv ? { h: fv.h, f: fv.f, kind: S.fall.elem, tick: S.t * 60 } : null,
   };
