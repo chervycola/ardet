@@ -1061,7 +1061,7 @@ test('места городка формами, этап 1б: дальний к�
   const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js'), pg = read('../proto3d/page.html');
   eq((rn.match(/if \(inHole\(vW\.xz\)\) discard;/g) || []).length, 2, 'проём в земле и в её тени:'); ok(/terrainD: program\(gl, TERRAIN_VS, TERRAIN_DEPTH_FS\)/.test(rn) && /const hOn = R\.holesOn !== false;/.test(rn), 'тень земли без проёмов или проёмы при карточках');
   ok(/if \(code > 0\.02 && code < 0\.1\) \{/.test(rn) && C.GROUND === 0.05, 'грань-земля не красится как земля');
-  ok(/function footY\(x, y\) \{\s*if \(UND\) \{ const v = UND\.P\.floor\(x - CX, \(y - CY\) \* ZS\);[^\n]*\n\s*if \(!S\.vol\) return groundY\(x, y\);/.test(mn) && /const h0 = footY\(S\.x, S\.y\);/.test(mn) && /const want = footY\(S\.x, S\.y\) \+ \((?:S\.lying \? [^:]+: )?S\.seated \? EYE_SIT : EYE\);/.test(mn), 'пол формы не под ногами');
+  ok(/function footY\(x, y\) \{\s*if \(UND\) \{ const v = UND\.P\.floor\(x - CX, \(y - CY\) \* ZS\);[^\n]*\n\s*if \(!S\.vol\) return groundY\(x, y\);/.test(mn) && /const h0 = footY\(S\.x, S\.y\);/.test(mn) && /const want = footY\(S\.x, S\.y\) \+ \((?:S\.lying \? [^:]+: )?S\.seated \? EYE_SIT : EYE - \(atEdge \? wadeAt\(edgeSt\.elem, edgeSt\.depth\) : 0\)\);/.test(mn), 'пол формы не под ногами');
   ok(/R\.setHoles\(holes\);/.test(mn) && /const isForm = T => T\.kind === 'место' && \(FORM_IDS\.has\(T\.id\) \|\| !!\(T\.loc && FORM_IDS\.has\(T\.loc\.streetKey\)\)\);/.test(mn) && /flat = near\.filter\(T => T\.flat && !isForm\(T\)\)/.test(mn), 'проёмы не идут в кадр или лежачее кладётся рисунком под форму');
   ok(/tour\(\) \{[^}]*loadScene\('at:' \+ TOUR\[\(i \+ 1\) % TOUR\.length\]\)/.test(mn) && /e\.code === 'Digit8'\) ACT\.tour\(\)/.test(mn) && /id="p3bTour"[^>]*>обход</.test(pg), 'обхода нет');
   const tour = JSON.parse(mn.match(/const TOUR = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
@@ -1295,7 +1295,7 @@ test('вещи дома — вещи игры: имена и слова осмо
   ok(/id="p3lookStamp"/.test(pg) && /--cinnabar: #C23B2B/.test(pg) && /st\.textContent = o\.stamp \|\| ''; st\.hidden = !o\.stamp;/.test(mn) && /function openLook\(\) \{\n  if \(!S\.focus \|\| !\(S\.focus\.look \|\| S\.focus\.stamp\)\) return;/.test(mn) && /o = rt \|\| sm \? \{ \.\.\.f, name: f\.name, look: \(rt \|\| f\.look\) \+ \(sm \? '\\n\\n' \+ sm : ''\) \} : f;\n  openText\(o, !rt\);/.test(mn), 'печати двери нет на карточке');
   ok(/id="p3bUse"/.test(pg) && /const f = S\.focus, u = f && f\.use;\n(\s*if \(f && f\.id && u\) \{ noteUse\(f\.id\); saveRelook3\(\); \}[^\n]*\n)?\s*if \(u === 'door'\) \{ HST\.want = HST\.door > 0\.5 \? 0 : 1;/.test(mn) && /e\.code === 'KeyF'\) ACT\.use\(\)/.test(mn), 'двери нет дела');
   ok(/on: \(\) => HST\.door < 0\.6, door: true \}\);/.test(mn) && /if \(b\.door && x > b\.x0 && x < b\.x1 && y > b\.y0 && y < b\.y1\) \{ HST\.want = 1; return true; \}/.test(mn), 'дверь заперта');
-  ok(/if \(was && !HST\.inside && hz > 0\) \{ HST\.boots = false; HST\.shod = true; \}/.test(mn), 'вышел — и не обулся');
+  ok(/if \(was && !HST\.inside && hz > 0\) \{ HST\.boots = false; HST\.shod = true; if \(edgeMem\.spill\) \{ edgeMem\.spill = null; saveEdge\(\); \} \}/.test(mn), 'вышел — и не обулся (или песок с падения ждёт и в следующий раз)');
   ok(/if \(!!T\.room !== HST\.inside \|\| \(T\.shown && !T\.shown\(\)\)\) continue;/.test(mn), 'вещи дома видны сквозь стену');
   // свет: тёплое пятно одно — огонёк у сердца, и только в доме; окно и щель двери — не тёплые
   ok(WH.houseLights(0, 1).concat(WH.houseLights(1, 0), WH.houseLights(0.5, 0.5)).every(L => L.warm === false), 'в доме второй тёплый свет');
@@ -1472,7 +1472,7 @@ test('шов между зонами в листе: кадр, оттиск по�
   ok(/if \(curZone\.ring >= 0 && \(z\.ring !== curZone\.ring \|\| z\.side !== curZone\.side\)\) seamStart\(seamKind\(curZone, z\)\);/.test(mn) && /if \(seam && seamStep\(dt\)\) return;/.test(mn), 'шов не начинается со сменой зоны');
   ok(/if \(seam && seam\.stage === 'under'\) seamUnder\(dt\);\n    else if \(!S\.busy\)/.test(mn) && /R\.post\(\{ \.\.\.lastF, /.test(mn) && /R\.frame\(F\); lastF = F;/.test(mn), 'изнанка не печатается поверх последнего кадра');
   ok(/function draw\(\) \{\n  if \(S\.busy\) return;/.test(mn), 'кадр рисуется по сброшенной сцене');
-  ok(/function say\(msg\) \{ if \(seam\) return;/.test(mn) && !/glitchT/.test(mn), 'на шве — строка сборки или прежний глитч');
+  ok(/function say\(msg\) \{ if \(seam \|\| S\.fall\) return;/.test(mn) && !/glitchT/.test(mn), 'на шве — строка сборки или прежний глитч');
   ok(/curZone = zoneOf\(S\.x, S\.y\);/.test(mn), 'зона после сборки — не по ногам (у границы шов пошёл бы снова)');
   ok(/zone: \(\) => \(\{ ring: curZone\.ring, side: curZone\.side \}\),/.test(mn) && /seaming: \(\) => !!seam,/.test(mn) && /shell\.seam\('arrive', UND \? \{ under: true \} : \{ ring: curZone\.ring, side: curZone\.side, kind: seam\.kind \}\)/.test(mn), 'оболочке не отданы зона, шов или прибытие');
   // оттиск: шов, носитель (новый выше строки, прежний ниже) и один оттиск поверх последнего кадра
@@ -1590,12 +1590,12 @@ test('носители колец 1–3 по умолчанию: выбивка,
   ok(crawl && crawlP && crawlP[1] === crawl[1], 'на роспуске ветка не ползёт или ползёт не так, как узор носителя');
   // лист: свои носители — по умолчанию, ?carriers=0 — гравюра; ветка идёт с носителем через шов (спуск, шаг, сборка) и в кадр; внизу её нет
   ok(/const CARRIERS = qn\('carriers', 1\) > 0;/.test(mn) && /const patOf = ring => patternOf\(ring, CARRIERS\);/.test(mn), 'носители колец 1–3 не по умолчанию или ?carriers=0 не читается');
-  ok(/med: mediumOf\(ringQ\(\)\), medTo: null, to: null, (plate: plateNow\(\), )?pat: patOf\(ringQ\(\)\) \};\n  loadUnder/.test(mn) && /seam = \{ kind, stage: 'unravel', k: 0, t: 0, clock: 0, med: mediumOf\(ringQ\(\)\), medTo: null, to: null, (plate: plateNow\(\), )?pat: patOf\(ringQ\(\)\) \};/.test(mn)
+  ok(/med: mediumOf\(ringQ\(\)\), medTo: null, to: null, (plate: plateNow\(\), )?pat: patOf\(ringQ\(\)\) \};\n  loadUnder/.test(mn) && /seam = \{ kind, stage: 'unravel', k: 0, t: 0, clock: 0, med: mediumHere\(\), medTo: null, to: null, (plate: plateNow\(\), )?pat: patOf\(ringQ\(\)\) \};/.test(mn)
     && /seam\.patTo = UND \? PAT0 : patOf\(ringQ\(\)\);/.test(mn) && /setMed\(seam\.med, seam\.med, seam\.pat, seam\.pat\);/.test(mn), 'ветка теряется на шве');
   // ревью: ?med= на шве — носитель, ветка и пластина читают одно кольцо (иначе посреди шва проба падала к настоящему кольцу);
   // шов и его звук — по настоящей зоне
   ok(/\nconst ringQ = \(\) => MED_Q !== null \? MED_Q : curZone\.ring;/.test(mn) && /seam\.medTo = UND \? [^\n]* : mediumOf\(ringQ\(\)\);/.test(mn)
-    && /const ringNow = ringQ\(\), patNow/.test(mn) && /: mediumOf\(ringQ\(\)\);   \/\/ внизу — носитель пласта/.test(mn) && (mn.match(/MED_Q !== null/g) || []).length === 1, 'носитель, ветка и пластина на шве — с разных колец');
+    && /const ringNow = ringQ\(\), patNow/.test(mn) && /: mediumHere\(\);   \/\/ внизу — носитель пласта/.test(mn) && /function mediumHere\(\) \{ const m = mediumOf\(ringQ\(\)\);/.test(mn) && (mn.match(/MED_Q !== null/g) || []).length === 1, 'носитель, ветка и пластина на шве — с разных колец');
   ok(/seamStart\(seamKind\(curZone, z\)\)/.test(mn) && /\{ ring: curZone\.ring, side: curZone\.side, kind: seam\.kind \}/.test(mn), 'шов или его звук — не по настоящей зоне');
   ok(/\n    medP: patBuf, /.test(mn) && /patNow = UND \? PAT0 : patOf\(ringNow\)/.test(mn), 'ветка не доходит до кадра или есть в изнанке');
 });
@@ -3389,7 +3389,7 @@ test('дела у мест: сцена канона дословно, своё �
   ok(!DEEDS.deedOf(W.locations.find(l => l.id === 'am_policy')), 'возраст без строки ответа стал делом');
   ok(/if \(deedT\.has\(f\.id\) && S\.t - deedT\.get\(f\.id\) < DEEDS\.deedBusy\(key\)\) return;/.test(mn) && /if \(sc && sc\.sermon\) return;/.test(mn) && /if \(S\.lookOpen && lookShown && lookShown\.deed\) return;/.test(mn), 'повтор дела перебивает отклик, речь огня садит пламя или F повторяет сцену');
   ok(DEEDS.deedScene('campfire_throw', 7, true).sermon && !DEEDS.deedScene('campfire_throw', 6, true).sermon, 'речь огня не помечена');
-  ok(/residentsNow\(\(DEEDS\.deedMem\.day \+ S\.phase - worldClock\(0\)\) \* W\.DAY_LEN\);/.test(mn) && /RES\.leftOfLine = S\.x < bl\.x \+ 20;/.test(mn) && /RES\.exam\.sat \+= dt \* 60;/.test(mn), 'жители живут по часам прежней игры');
+  ok(/const tickNow = \(\) => \(DEEDS\.deedMem\.day \+ S\.phase - worldClock\(0\)\) \* W\.DAY_LEN;/.test(mn) && /\n  residentsNow\(tickNow\(\)\);/.test(mn) && /RES\.leftOfLine = S\.x < bl\.x \+ 20;/.test(mn) && /RES\.exam\.sat \+= dt \* 60;/.test(mn), 'жители живут по часам прежней игры');
   // машинист смотрит на ручку (прямо перед ним, чуть ниже глаза): голову к окну не поворачивает, опускает
   ok(/look: -0\.03 \* look, nod: -0\.14 \* look/.test(read('../proto3d/wrecks.js')), 'машинист смотрит к окну');
   // корка — на кромке гнезда: под ней гнездо, а не воздух
@@ -3421,7 +3421,7 @@ test('разбор ревью разговоров и тумбы: модули �
   // в разговоре стоят — до сидения и изнанки: ход не поднимает сидящего посреди разговора
   ok(mn.indexOf('if (talk) { f = 0; s = 0; }') > 0 && mn.indexOf('if (talk) { f = 0; s = 0; }') < mn.indexOf("if (UND) { const moved = Math.hypot(f, s)") && mn.split('if (talk) { f = 0; s = 0; }').length === 2, 'ход в разговоре читают раньше, чем его гасят');
   // уйти — с любой реплики (на телефоне нет Esc); очередь бумажек разговор не ест
-  ok(/if \(!last\) \{ const lv = document\.createElement\('button'\);[^\n]*talkLeave\(true\)/.test(mn), 'уйти можно только с последней реплики');
+  ok(/if \(!last \|\| \(opts\.length && !talk\.done\)\) put\(TALK\.LEAVE, \(\) => talkLeave\(true\), ' p3leave'\);/.test(mn), 'уйти можно только с последней реплики (или от выбора у огня не уйти)');
   ok(/if \(S\.lookOpen\) closeLook\(true\);/.test(mn) && /function closeLook\(keep = false\)/.test(mn), 'разговор съедает бумажку из очереди');
   // канцелярии: ключ look: — только у лица вещи; правка в разговоре перерисовывает реплику
   ok(/pp\.kind === 'look' && pp\.loc \? lookKey/.test(sh) && /refresh: \(\) => \{ if \(talk\) \{ drawTalk\(\); return; \}/.test(mn), 'реплика уходит в канцелярию ключом осмотра');
@@ -6444,7 +6444,7 @@ test('У7 · стол: клавиши не миру — помеченные, с
   for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'KeyE', 'KeyF', 'Escape']) ok(k(code, { target: { tagName: 'BUTTON' } }), 'у кнопки ' + code + ' не дошла до мира — странник залипнет');
   const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html'), at = read('../src/audio/ardet-tracks.js');
   ok(/window\.addEventListener\('keydown', e => \{\n(\s*\/\/[^\n]*\n)*\s*if \(!keyForWorld\(e\)\) return;\n\s*if \(S\.held \|\| S\.busy\) return;/.test(mn), 'клавиши мира не сверяются раньше всего');
-  ok(/const relock = !!document\.pointerLockElement;\n\s*freeLock\(\);\n\s*talk = \{ loc, lines, set, i: 0, name: opts\.name, relock \};/.test(mn) && /function freeLock\(\) \{\n  if \(document\.pointerLockElement && document\.exitPointerLock\) \{ lockOwn = true; document\.exitPointerLock\(\); \}\n\}/.test(mn), 'в разговоре мышь не отпускается (щелчок по «— Уйти» листал реплику)');
+  ok(/const relock = !!document\.pointerLockElement;\n\s*freeLock\(\);\n\s*\/\/[^\n]*\n\s*talk = \{ loc, lines: \[\.\.\.lines\], set, i: [^\n]+, name: opts\.name, relock, done: false \};/.test(mn) && /function freeLock\(\) \{\n  if \(document\.pointerLockElement && document\.exitPointerLock\) \{ lockOwn = true; document\.exitPointerLock\(\); \}\n\}/.test(mn), 'в разговоре мышь не отпускается (щелчок по «— Уйти» листал реплику)');
   ok(/if \(cart \|\| talk \|\| isLiaisonOpen\(\)\) return;\s*\/\/ на карте мышь не нужна[^\n]*\n\s*askLock\(\);\n/.test(mn) && /function askLock\(\) \{\n  const c = \$\('p3c'\);\n  try \{ const p = c\.requestPointerLock && c\.requestPointerLock\(\); if \(p && p\.catch\) p\.catch\(\(\) => \{\}\); \}/.test(mn), 'в разговоре щелчок по кадру снова берёт мышь');
   // фишка «F» — в самой плашке дела (критика 22.12, И3), только при мыши: на телефоне плашка без фишки
   const hov = (pg.match(/@media \(hover: hover\) \{\n([\s\S]*?)\n\}/) || [])[1] || '';
@@ -6553,7 +6553,7 @@ test('У11 · «меньше движения»: качания и крена г
   ok(blk.length > 300 && !/uTick/.test(blk) && (blk.match(/uGClock/g) || []).length === 5 && /floor\(uGClock \* 3\.0\)/.test(blk), 'сбой оттиска идёт по шагу мира, а не по своим часам');
   ok(/uniform float uTick, uGlitch, uGClock;/.test(rd) && /gl\.uniform1f\(pp\.u\.uGClock, F\.gclock \?\? F\.tick \?\? 0\);/.test(rd) && /gclock: glitchClock\(tk, CALM\),/.test(mn), 'часы сбоя не доходят до оттиска');
   // крен — тот же (волна вынесена в wakehouse.js headRoll, сила — по покою: Д7 критики 22.12), в «меньше движения» его нет вовсе
-  ok(/if \(!S\.wake && !CALM && swayK > 0\) \{\n\s*const br = headRoll\(tk\) \* swayK;/.test(mn) && /S\.camY \+ \(CALM \? 0 : Math\.sin\(S\.bob \* Math\.PI \* 2\) \* 0\.45 \* Math\.min\(1, moving\)\)/.test(mn), '«меньше движения» не снимает крен или качание головы');
+  ok(/if \(!S\.wake && !CALM && swayK > 0\) \{\n\s*const br = headRoll\(tk\) \* swayK;/.test(mn) && /S\.camY - \(fv \? fv\.drop \* [^:]+ : 0\) \+ \(CALM \? 0 : Math\.sin\(S\.bob \* Math\.PI \* 2\) \* 0\.45 \* Math\.min\(1, moving\)\)/.test(mn), '«меньше движения» не снимает крен или качание головы');
   for (const tk of [0, 600, 720, 12345.6]) near(WH.headRoll(tk), 0.003 * Math.sin(tk * 0.013) + 0.002 * Math.sin(tk * 0.0071), 1e-15, 'волна крена на шаге ' + tk + ':');
 });
 
@@ -6765,7 +6765,7 @@ test('стык A·B · мышь: вход жестом в готовый мир 
   // мир (A): щелчок по кадру, начало разговора и уход из него — дословно из main.js; разговор у них общий. lockOwn — «захват
   // сняла сама игра» (pointerlockchange по ней не считает это Esc)
   const world = new Function('canvas', 'document', '$', 'S', 'TALK', 'tap', 'stick', 'lookTouch', 'showStick', 'wakeSkip', 'closeLook', 'drawTalk', 'nileTalk', 'refreshName', 'isLiaisonOpen',
-    'let talk = null, cart = null, seam = null, mouseDown = false, lockOwn = false;\n' + cut(mn, "  canvas.addEventListener('pointerdown', e => {", "  window.addEventListener('pointerup', e => {")
+    "const FIRE_ID = 'jester_fire', fireLeave = () => {}; " + 'let talk = null, cart = null, seam = null, mouseDown = false, lockOwn = false;\n' + cut(mn, "  canvas.addEventListener('pointerdown', e => {", "  window.addEventListener('pointerup', e => {")
     + fnSrc(mn, 'askLock') + fnSrc(mn, 'freeLock') + fnSrc(mn, 'talkOpen') + fnSrc(mn, 'talkLeave') + '\nreturn { talkOpen, talkLeave, get own() { return lockOwn; }, get talk() { return talk; } };')(cv, doc, id => els[id] || el(), { lookOpen: false }, { talkPick: () => ({ lines: ['Пришёл.', 'Уйти'], set: 0 }), talkStart() {}, talkEnd() {} },
     { id: -1 }, { on: false }, { id: -1 }, () => {}, () => {}, () => {}, () => {}, () => null, () => {}, () => note);
   let note = false;
@@ -6794,7 +6794,7 @@ test('стык A·B · мышь: вход жестом в готовый мир 
   note = false; click(); press(); ok(locked() && cv.asks === 4 && kept === 1, 'строка Ё закрыта, а щелчок по кадру мышь не берёт или съеден');
   doc.exitPointerLock();
   // в листе: дочитал реплики или нажал «Уйти» — ушёл рукой; закрытие бумаги (Esc, смена места) — нет
-  ok(/else talkLeave\(true\); \}\n/.test(mn) && /if \(!pageHeld\(evAt - pageAt\)\) talkLeave\(true\); \}\); op\.append\(lv\); \}/.test(mn) && /if \(talk\) \{ talkLeave\(\); return; \}/.test(mn), 'уход рукой и уход закрытием бумаги не различаются');
+  ok(/else talkLeave\(true\); \}\n/.test(mn) && /put\(TALK\.LEAVE, \(\) => talkLeave\(true\), ' p3leave'\);/.test(mn) && /if \(talk\) \{ talkLeave\(\); return; \}/.test(mn), 'уход рукой и уход закрытием бумаги не различаются');
   // ранний вход (нажали до бандла) и вход в мир, который дособрался позже, — без жеста: мышь не берётся, как прежде
   cv.asks = 0;
   shell({ v: true }).go(true);
@@ -7459,7 +7459,7 @@ test('В3 в · лист не листается первые 0,25 с после
   const mn = read('../proto3d/main.js');
   ok(/look\(\) \{ const was = S\.lookOpen; if \(was\) advanceLook\(\); else if \(!S\.wake && !pageHeld\(evAt - shutAt\)\) openLook\(\);/.test(mn), 'дребезг дочитавшего нажатия открывает осмотр заново');
   // кнопки протокола свежую реплику тоже не листают: двойной щелчок по «Продолжить...» вторым попадал в «Уйти»
-  ok(/b\.addEventListener\('click', e => \{ e\.stopPropagation\(\); if \(!pageHeld\(evAt - pageAt\)\) talkNext\(\); \}\);/.test(mn) && /lv\.addEventListener\('click', e => \{ e\.stopPropagation\(\); if \(!pageHeld\(evAt - pageAt\)\) talkLeave\(true\); \}\);/.test(mn), 'кнопки протокола листают свежую реплику');
+  ok(/const put = \(text, fn, cls = ''\) => \{[^\n]*b\.addEventListener\('click', e => \{ e\.stopPropagation\(\); if \(!pageHeld\(evAt - pageAt\)\) fn\(\); \}\); op\.append\(b\); \};/.test(mn) && /put\(last \? TALK\.LEAVE : TALK\.NEXT, talkNext\);/.test(mn) && /put\(textSign\(o\.label\), \(\) => talkChoose\(o\.key\)\);/.test(mn), 'кнопки протокола листают свежую реплику');
   // время нажатия берётся раньше всех обработчиков, у события; метка от эпохи (старые Safari) приводится к часам листа
   const cap = (/\n  for \(const t of \['keydown', 'pointerdown', 'pointerup', 'click'\]\) window\.addEventListener\(t, (e => \{[^\n]*\}), true\);\n/.exec(mn) || [])[1];
   ok(cap && mn.indexOf(cap) < mn.indexOf("  window.addEventListener('keydown', e => {\n"), 'время нажатия не берётся раньше обработчиков');

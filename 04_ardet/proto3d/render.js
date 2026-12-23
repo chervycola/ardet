@@ -885,6 +885,7 @@ uniform sampler2D uNoise;
 uniform vec2 uRes, uTan;
 uniform mat3 uCamRot;
 uniform float uNear, uFar, uPat, uNight, uHaze, uFogD, uFogLum, uEdges, uStars, uFireZ, uIdZ, uMoonPhase;
+uniform vec4 uRim; uniform float uRimR;                              // кольцо огня: середина городка от глаза (x, z) и его полуразмеры; радиус (0 — не спрашивают) — rimFar
 uniform float uMoonInk;                                      // краска луны: 0.8 — киноварь (по умолчанию, слово автора 20.12), 0.4 — кость (?moon=bone; солнце)
 uniform vec4 uMoonAt;                                        // светило в кадре (moon.js moonAt): середина диска — целая точка кадра, мера — точек кадра на точку плоской игры по x и y; z = 0 — светила нет
 uniform float uMoonCut;                                      // ущерб плоской игры по левому краю диска: 1 — луна (киноварь и кость), 0 — солнце
@@ -924,18 +925,6 @@ float snz(vec2 c) { vec2 i = floor(c), f = fract(c); f = f * f * (3.0 - 2.0 * f)
   return mix(mix(nz(i), nz(i + vec2(1.0, 0.0)), f.x), mix(nz(i + vec2(0.0, 1.0)), nz(i + vec2(1.0, 1.0)), f.x), f.y); }
 
 // узор на сфере вокруг глаза: шесть граней, развёртка равноугольная (точки узора почти равны)
-// кольцо огня по этому лучу — вдали? Земля в кадре тянется до бесконечности, и нитка огня ложилась на любой горизонт — и у самой
-// кромки, где огонь стоит рядом, и за ним, где дальше только пустыня. Идём лучом до кольца (городок — прямоугольник, кольцо —
-// ровно uRimR от него): ближе RIM_NEAR — там языки и костры, нитки нет; глаз за кольцом — нет вовсе. uRimR = 0 — не спрашивают
-uniform vec4 uRim; uniform float uRimR;                              // середина городка от глаза (x, z), его полуразмеры
-const float RIM_NEAR = 2600.0;
-bool rimFar(vec2 u) {
-  if (uRimR <= 0.0) return true;
-  u = normalize(u);
-  float t = 0.0;
-  for (int i = 0; i < 14; i++) { float s = uRimR - length(max(abs(u * t - uRim.xy) - uRim.zw, 0.0)); if (s < 8.0) break; t += s; }
-  return t > RIM_NEAR;
-}
 vec3 dirQ(vec3 d) {
   vec3 a = abs(d); vec2 uv; float f;
   if (a.z >= a.x && a.z >= a.y) { uv = vec2(d.x, d.y) / a.z; f = d.z > 0.0 ? 0.0 : 1.0; }
@@ -960,6 +949,17 @@ float skyBone(float el) { float b = max(0.0, 1.0 - el * uSky.z); return uSky.y +
 float skyLum(float el) { if (el < 0.0) return uFogLum; float hb = max(0.0, 1.0 - el * 3.5); return max(uHaze * hb * hb, skyBone(el)); }
 #endif
 
+// кольцо огня по этому лучу — вдали? Земля в кадре тянется до бесконечности, и нитка огня ложилась на любой горизонт — и у самой
+// кромки, где огонь стоит рядом, и за ним, где дальше только пустыня. Идём лучом до кольца (городок — прямоугольник, кольцо —
+// ровно uRimR от него): ближе RIM_NEAR — там языки и костры, нитки нет; глаз за кольцом — нет вовсе. uRimR = 0 — не спрашивают
+const float RIM_NEAR = 2600.0;
+bool rimFar(vec2 u) {
+  if (uRimR <= 0.0) return true;
+  u = normalize(u);
+  float t = 0.0;
+  for (int i = 0; i < 14; i++) { float s = uRimR - length(max(abs(u * t - uRim.xy) - uRim.zw, 0.0)); if (s < 8.0) break; t += s; }
+  return t > RIM_NEAR;
+}
 // ── свои носители колец 1–3 (seam.js stipple · tessera · woodcut; слово автора 20.12 — вопрос 1 записки о рисовке эпох,
 // вариант «б»): порог ветки в целой точке узора. Все три неподвижны; тон честный (доля ночи ≈ 1 − яркость), кроме ножа днём:
 // у него порог сдвинут к чёрному. Писаны без векторной арифметики — тест вычисляет их как есть (test/proto3d.mjs) ──
