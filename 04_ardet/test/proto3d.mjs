@@ -55,6 +55,12 @@ const F1M = await import('../proto3d/field.js');              // формы по
 const F2M = await import('../proto3d/field2.js');             // формы поля: нилометр наверху
 const F3M = await import('../proto3d/field3.js');             // формы поля: третья полоса
 const F4M = await import('../proto3d/field4.js');             // формы поля: четвёртая полоса
+const EG = await import('../proto3d/edge.js');                // край: партия у огня, проход, ход, память (слово автора 23.12)
+const RG = await import('../proto3d/rimgeo.js');              // мера края: огонь, проход, глубина за ним
+const ROT = await import('../proto3d/rot.js');                // за огнём: распад, лента, песок, падение
+const DN = await import('../proto3d/dunes.js');               // барханы за огнём
+const GJF = await import('../src/world/jesterFire.js');       // костёр W у огня прежней игры
+const GBR = await import('../src/world/brainrot.js');         // распад прежней игры
 const GMIND = await import('../src/render/mindfx.js');        // сон в ходе мха прежней игры
 const GUT = await import('../src/content/underside.js');       // осмотры изнанки прежней игры
 const GUA = await import('../src/world/useActions.js');        // сцены спусков прежней игры
@@ -8902,6 +8908,124 @@ test('тихая досборка доводится до конца: в той 
   ok(Math.abs(q.t - SM.SEAM.recenter.unravel) < 0.05, `кадр распускался ${q.t.toFixed(2)} с`); eq(q.calls[0], [{ x: 5, y: 7 }, false, true], 'мир собирается там, где стоят, ход не отпускается:');
   const r = run('ring', next); eq([r.calls.length, r.seam && r.seam.stage, r.seam && r.seam.kind], [1, 'under', 'ring'], 'шов кольца:');
   const b = run('ring', t => (t < 0.6 ? next() : same())); eq([b.calls.length, b.seam], [0, null], 'шагнул назад, а мир собрался или шов остался:');
+});
+
+
+// ═══ КРАЙ И ПАДЕНИЕ (weave/EDGE_FALL_2026-12-23.md; слово автора 23.12: «Край и падение») ═══
+const EDGE_T = 1000, edgeLoc = () => W.locations.find(l => l.id === 'jester_fire');
+// огонь стоит или лежит: чистое состояние прежней игры перед каждой проверкой
+const edgeFresh = () => { GJF._resetJesterFire(); return EG.makeEdge(); };
+// ход: странник жмёт в сторону dir (единичный вектор) sec секунд — теми же правилами, что main.js step: жар, проход, песок, снос не считаем
+function edgeRun(st, x, y, dir, sec, { t = EDGE_T, hz = 60, v = 46, turn = null } = {}) {
+  let now = 0; const says = [];
+  for (let k = 0; k < sec * hz; k++) {
+    now += 1 / hz; const d = turn ? turn(x, y) : dir, w = [d[0] * v, d[1] * v];
+    const ev = EG.edgeStep(st, { x, y, t, dt: 1 / hz, wantX: w[0], wantY: w[1], now }); if (ev && ev.say) says.push([now, ev.say]);
+    const q = EG.edgeWalk(st, x, y, w), nx = x + q[0] / hz, ny = y + q[1] / hz;
+    if (!EG.edgeBlocked(st, nx, ny)) { x = nx; y = ny; } else if (!EG.edgeBlocked(st, nx, y)) x = nx; else if (!EG.edgeBlocked(st, x, ny)) y = ny;
+  }
+  return { x, y, d: W.D.warpedDist(x, y), says };
+}
+test('край · огонь держит: с дорог всех сторон и с поля наружу не пускает, назад и вдоль — свободно', () => {
+  for (const [side, dir] of [['south', [0, 1]], ['north', [0, -1]], ['east', [1, 0]], ['west', [-1, 0]]]) for (const off of [0, 300, -420]) {
+    const p = W.D.trailPoint(side, W.D.RINGS_D - 260), st = edgeFresh(), x = p.x + (dir[0] ? 0 : off), y = p.y + (dir[1] ? 0 : off), at = W.D.warpedDist(x, y);
+    const r = edgeRun(st, x, y, dir, 14);
+    ok(at < W.D.RINGS_D - 40 && r.d > W.D.RINGS_D - 40 && r.d <= RG.HOLD + 0.1, `${side} ${off}: дошёл до ${r.d.toFixed(0)} (кромка ${W.D.RINGS_D}, держит с ${RG.HOLD})`);
+    const b = edgeRun(st, r.x, r.y, [-dir[0], -dir[1]], 2); ok(b.d < r.d - 50, `${side} ${off}: назад на 2 с ушёл с ${r.d.toFixed(0)} на ${b.d.toFixed(0)}`);
+    const a = edgeRun(st, r.x, r.y, [dir[1], dir[0]], 2); ok(Math.hypot(a.x - r.x, a.y - r.y) > 60, `${side} ${off}: вдоль кромки не идёт (${Math.hypot(a.x - r.x, a.y - r.y).toFixed(0)})`);
+  }
+});
+test('край · жар: ход вязнет у кромки, строка под ногами — та же, что у прежней игры, и раз в две минуты', () => {
+  const src = readFileSync(new URL('../src/world/jesterFire.js', import.meta.url), 'utf8');
+  ok(src.includes(EG.HOLD_SAY), 'строки нет у прежней игры');
+  const st = edgeFresh(), p = W.D.trailPoint('north', W.D.RINGS_D - 200);
+  const r = edgeRun(st, p.x + 300, p.y, [0, -1], 60); eq(r.says.length, 1, `за минуту строк: ${r.says.map(q => q[0].toFixed(1))}`); eq(r.says[0][1], EG.HOLD_SAY, '');
+  const r2 = edgeRun(EG.makeEdge(), p.x + 300, p.y, [0, 1], 20); eq(r2.says.length, 0, 'строка тому, кто уходит');
+  const o = EG.outwardAt(r.x, r.y), v = EG.edgeWalk(st, r.x, r.y, [o[0] * 46, o[1] * 46]), al = EG.edgeWalk(st, r.x, r.y, [-o[1] * 46, o[0] * 46]);
+  ok(Math.hypot(...v) < 12 && Math.hypot(...al) > 45.9, `в огонь ${Math.hypot(...v).toFixed(1)}, вдоль ${Math.hypot(...al).toFixed(1)}`);
+});
+test('край · партия: под последней репликой W — его же слова выбора; сыграл — огонь лёг до рассвета, попросил — отказ до рассвета', () => {
+  edgeFresh(); const l = edgeLoc(), D0 = W.DAY_LEN;
+  eq(EG.fireOpts(l).map(o => o.key + ' ' + o.label), ['fire_play ♠ Сыграть', 'fire_ask … Попросить пройти'], 'выбор:');
+  eq(EG.fireOpts(W.locations.find(q => q.id === 'jester_home')), [], 'у костра городка выбора нет:');
+  let r = EG.fireDo('fire_play', EDGE_T); ok(/сдаёт по три/.test(r.text) && !r.opened, r.text);
+  eq(EG.fireOpts(l).map(o => o.key + ' ' + o.label), ['fire_move ♠ Ходить', 'fire_yield ↓ Поддаться'], 'сдал:');
+  r = EG.fireDo('fire_move', EDGE_T); ok(r.opened && /ложится ниже, как трава под ветром/.test(r.text), r.text); ok(EG.openTonight(EDGE_T) && !EG.openTonight(EDGE_T + D0), 'проход живёт до рассвета');
+  ok(/уже лёг/.test(EG.fireDo('fire_ask', EDGE_T).text), 'просит, когда огонь уже лёг');
+  edgeFresh(); r = EG.fireDo('fire_ask', EDGE_T); ok(/Сегодня — нельзя/.test(r.text) && !r.opened, r.text);
+  EG.fireDo('fire_play', EDGE_T); r = EG.fireDo('fire_move', EDGE_T); ok(!r.opened && !EG.openTonight(EDGE_T) && !/ложится ниже/.test(r.text), 'попросил и сыграл — огонь лёг');
+  EG.fireDo('fire_play', EDGE_T + D0); ok(EG.fireDo('fire_yield', EDGE_T + D0).opened, 'на следующие сутки поддался — огонь не лёг');
+  EG.fireDo('fire_play', EDGE_T); EG.fireLeave(); eq(EG.fireOpts(l)[0].key, 'fire_play', 'ушёл посреди партии — карты остались сданными:');
+  const look = l.look; ok(look.endsWith(EG.LAST_LOOK) && !EG.fireLook(look, true).includes('без щели') && EG.fireLook(look, false) === look, 'осмотр W при лежащем огне'); edgeFresh();
+});
+test('край · проход: у костра W огонь лёг — идущий на юг проходит, не поворачивая; мимо прохода — стена; закрыт — не пускает', () => {
+  for (const [x0, yaw] of [[12600, 0], [12585, 0.35], [12620, -0.35], [12600, 0.2]]) {
+    const st = edgeFresh(); GJF.JF.parted = 0; st.was = null;
+    let mx = 0, x = x0, y = 22290; const dir = [-Math.sin(yaw), Math.cos(yaw)];
+    for (let k = 0; k < 24 && !st.out; k++) { const r = edgeRun(st, x, y, dir, 0.5); x = r.x; y = r.y; if (r.d > RG.HOLD && r.d < RG.LET) mx = Math.max(mx, RG.gateDist(x, y)); }
+    ok(st.out && mx <= RG.GATE_HALF + 0.5, `x0=${x0} yaw=${yaw}: вышел ${st.out}, у (${x.toFixed(0)}, ${y.toFixed(0)}), дальше от оси ${mx.toFixed(1)}`);
+  }
+  const st = edgeFresh(); GJF.JF.parted = 0; const far = edgeRun(st, 12300, 22300, [0, 1], 12); ok(!st.out && far.d <= RG.HOLD + 0.1, `мимо прохода вышел: ${far.d.toFixed(0)}`);
+  const s2 = edgeFresh(), sh = edgeRun(s2, 12600, 22290, [0, 1], 12); ok(!s2.out && sh.d <= RG.HOLD + 0.1, `закрыт, а прошёл: ${sh.d.toFixed(0)}`);
+  // обратно — всегда: снаружи огонь не держит нигде
+  for (const x of [12200, 12600, 13100]) { const s3 = edgeFresh(); let q = { x, y: 22700 }; for (let k = 0; k < 40; k++) q = edgeRun(s3, q.x, q.y, [0, -1], 0.5); ok(q.d < W.D.RINGS_D - 60 && !s3.out, `обратно у x=${x}: остановился на ${q.d.toFixed(0)}`); }
+  edgeFresh();
+});
+test('край · распад — числа прежней игры: глубина ведёт, покой отпускает вдвое, шаг назад слабее, падение у дальней кромки', () => {
+  const src = readFileSync(new URL('../src/world/brainrot.js', import.meta.url), 'utf8');
+  ok(/0\.97/.test(src) && /0\.04/.test(src) && /0\.93/.test(src) && /1\.15/.test(src), 'числа у прежней игры другие');
+  const st = ROT.makeRot(), go = (depth, sec, still, hz = 60) => { for (let k = 0; k < sec * hz; k++) ROT.rotStep(st, { depth, still, dt: 1 / hz }); return st.level; };
+  const a = go(0.6, 5, false); ok(Math.abs(a - ROT.rotTarget(0.6)) < 0.3 && a > 50 && a < 62, `на 0,6 распад ${a.toFixed(1)}`);
+  const b = go(0.6, 9, true); ok(b < a * 0.52 && b > a * 0.45, `постоял — ${b.toFixed(1)} из ${a.toFixed(1)}`);
+  const c = go(0.3, 3, false); ok(c < 25, `назад на 0,3 — ${c.toFixed(1)}`); eq(go(-1, 5, false), 0, 'ушёл в город — распад:');
+  const p = ROT.makeRot(), q = ROT.makeRot(); for (let k = 0; k < 120; k++) ROT.rotStep(p, { depth: 0.7, still: false, dt: 1 / 60 }); for (let k = 0; k < 40; k++) ROT.rotStep(q, { depth: 0.7, still: false, dt: 1 / 20 });
+  ok(Math.abs(p.level - q.level) < 0.05, `60 и 20 кадров: ${p.level.toFixed(2)} и ${q.level.toFixed(2)}`);
+  ok(!ROT.fallsAt(0.96, 90) && ROT.fallsAt(0.971, 60) && ROT.fallsAt(0.9, 99.5) && !ROT.fallsAt(0.8, 99.9), 'где падает'); eq(ROT.leftTo(-1), Infinity, '');
+  eq(ROT.FALL_SAY, 'вы упали в брейнрот', ''); ok(src.includes(ROT.FALL_SAY), 'подпись не та, что у прежней игры');
+});
+test('край · лента и песок: тянет наружу и всегда слабее шага, стоящего — всё тише; песок держит, лёд скользит', () => {
+  const st = ROT.makeRot(); st.level = 100;
+  const p = ROT.rotPull(st, { x: 12600, y: 23300, walk: 46, wantX: 0, wantY: 46, yaw: 0 }); ok(p[1] > 15 && p[1] <= 46 * 0.55 + 0.01, `к краю тянет ${p[1].toFixed(1)}`);
+  const b = ROT.rotPull(st, { x: 12600, y: 23300, walk: 46, wantX: 0, wantY: -46, yaw: Math.PI }); ok(b[1] < p[1] * 0.3 && b[1] > 0, `уходящего держит ${b[1].toFixed(1)}`);
+  const near = { ...st, still: 0, depth: 0.96 }; eq(ROT.rotPull(near, { x: 12600, y: 23560, walk: 46, wantX: 0, wantY: 0, yaw: 0 }), [0, 0], 'стоящего у самой кромки сносит:');
+  st.still = 5; const s5 = ROT.rotPull(st, { x: 12600, y: 23300, walk: 46, wantX: 0, wantY: 0, yaw: 0 }); ok(Math.hypot(...s5) < 1e-6, `постоявшего пять секунд тянет ${s5}`);
+  eq([ROT.slowAt('sand', 1), ROT.slowAt('ice', 1), ROT.slowAt('sand', -1)], [0.5, 1, 1], 'песок:'); ok(ROT.slideAt('ice', 0.5) === 1 && ROT.slideAt('sand', 0.5) === 0, 'лёд');
+  ok(ROT.wadeAt('sand', 0.9) > 7 && ROT.wadeAt('sand', 0) === 0 && ROT.wadeAt('junk', 1) === 0, 'глаз');
+  eq([[12600, 23300], [24600, 11800], [12600, 300], [200, 11800]].map(q => ROT.elemAt(...q)), ['sand', 'junk', 'ice', 'lake'], 'стихии сторон:');
+});
+test('край · падение: пять секунд, песок смыкается, глаз уходит вниз, подпись — на ночи', () => {
+  let was = -1; for (let t = 0; t <= ROT.FALL.LEN; t += 0.1) { const v = ROT.fallView(t, 'sand'); ok(v.h >= was - 1e-9, `песок отступил на ${t.toFixed(1)}`); was = v.h; ok(!(v.words > 0) || v.black, `подпись раньше ночи на ${t.toFixed(1)}`); }
+  const e = ROT.fallView(ROT.FALL.LEN, 'sand'); ok(e.h > 1.1 && e.f === 1 && e.words === 1 && e.drop === 1, JSON.stringify(e)); eq(ROT.fallView(0, 'sand').h, 0, 'с порога:'); eq(ROT.fallView(2, 'ice').drop, 0, 'лёд вниз не тянет:');
+  const m = readFileSync(new URL('../proto3d/main.js', import.meta.url), 'utf8');
+  const at = m.indexOf('if (S.fall) { lookLag(dt); fallStep(dt); return; }'); ok(at > 0 && at < m.indexOf('if (CLOCK) { const ph0'), 'в падении идёт час');
+  ok(/atEdge && going && !seam && fallsAt\(/.test(m), 'падает и тот, кто стоит');
+  ok(/if \(seam \|\| S\.fall\) return;/.test(m), 'строка сборки ложится на подпись падения');
+});
+test('край · после падения: W в городке встречает как вернувшегося — раз целиком, потом первой репликой; песок у ботинок — раз', () => {
+  TALK3._resetTalk(); const l = W.locations.find(q => q.id === 'jester_home'), full = l.talkLinesReturn.length;
+  ok(TALK3.talkPick(l).set === 'first', ''); TALK3.talkFell(); let p = TALK3.talkPick(l);
+  eq(p.set, 'back', ''); ok(p.lines.length === full + 1 && /^Пришёл\./.test(p.lines[0]) && /^W\./.test(p.lines[1]), `не знакомы: ${p.lines.slice(0, 2)}`);   // знакомство встаёт второй
+  TALK3.talkEnd(l, false, p.set); eq(TALK3.talkPick(l).set, 'back', 'не дочитал — встреча впереди:'); TALK3.talkEnd(l, true, p.set); eq(TALK3.talkPick(l).set, 'first', 'дальше — как шло:');
+  TALK3.talkFell(); p = TALK3.talkPick(l); eq([p.set, p.lines.length], ['back', 1], 'второе падение:'); TALK3.talkEnd(l, true, p.set); ok(TALK3.talkPick(l).set !== 'back', '');
+  const edgeL = edgeLoc(); TALK3.talkFell(); ok(TALK3.talkPick(edgeL).set !== 'back', 'у огня встречает как вернувшегося'); TALK3._resetTalk();
+  EG.loadEdge(null); eq(EG.edgeMem.spill, null, ''); for (const [e, w] of [['sand', 'sand'], ['ice', 'wet'], ['lake', 'wet'], ['junk', null]]) { EG.noteFall(e); eq(EG.edgeMem.spill, w, e + ':'); } eq(EG.edgeMem.falls, 4, 'падений:');
+  EG.loadEdge({ falls: 2, spill: 'кровь', jf: { parted: 3, refused: 1, games: 2, caught: true } }); eq([EG.edgeMem.falls, EG.edgeMem.spill, GJF.JF.parted, GJF.JF.caught], [2, null, 3, true], 'память:'); EG.loadEdge(null); edgeFresh();
+  for (const kind of ['sand', 'wet']) { const m = new Mesh(), B = WH.HS.BOOTS; WH.spill(m, kind); ok(m.count > (kind === 'sand' ? 60 : 5), `${kind}: ${m.count}`); let up = 0; for (let k = 0; k < m.p.length; k += 3) { ok(Math.hypot(m.p[k] - B.x, m.p[k + 2] - B.z) < 7 && m.p[k + 1] > WH.HS.FL && m.p[k + 1] < WH.HS.FL + 0.7, `${kind}: точка вне порога ${m.p.slice(k, k + 3)}`); if (m.n[k + 1] > 0.5) up++; } ok(up > m.p.length / 3 * 0.9, `${kind}: лицом вниз`); }
+});
+test('край · барханы: только за огнём и только на юге; склоны — под шаг, гребни выше странника; карта прежней игры та же', () => {
+  let steep = 0, n = 0, lo = 1e9, hi = -1e9, crest = 0, was = 0, up = false;
+  for (let y = 22700; y < 23640; y += 3) for (let x = 11600; x < 13700; x += 35) { const h = W.heightAt(x, y), s = Math.max(Math.abs(W.heightAt(x, y + 3) - h), Math.abs(W.heightAt(x + 3, y) - h)) / 3; n++; if (s > 1.25) steep++; lo = Math.min(lo, h); hi = Math.max(hi, h); }
+  ok(steep < n * 0.004, `круче 1,25 — ${steep} из ${n}`); ok(hi - lo > 40 && hi < 110 && lo > 0, `от ${lo.toFixed(0)} до ${hi.toFixed(0)}`);
+  for (let y = 22600; y < 23600; y += 4) { const h = W.heightAt(12600, y); if (h < was && up) { crest++; up = false; } else if (h > was + 0.5) up = true; was = h; } ok(crest >= 4 && crest <= 16, `гребней по дороге наружу: ${crest}`);
+  for (const [x, y] of [[12600, 22300], [12600, 22400], [12600, 14000], [11200, 11800], [24600, 11800], [12600, 300], [200, 11800], [3000, 3000]]) eq(W.heightAt(x, y), W.R.heightAt(x, y), `${x},${y}: высота изменилась`);
+  const j = (x, y) => Math.abs(DN.desertHeight(x, y, 30) - DN.desertHeight(x, y + 1, 30)); let mx = 0; for (let y = 22400; y < 22900; y++) for (const x of [11900, 12600, 13300]) mx = Math.max(mx, j(x, y)); ok(mx < 1.3, `ступень на входе в пустыню ${mx.toFixed(2)}`);
+});
+test('край · кольцо огня — порог: в огне мир тот, откуда вошёл, — один шов наружу и один обратно', () => {
+  const m = readFileSync(new URL('../proto3d/main.js', import.meta.url), 'utf8'), src = /const RIM = RINGS \+ 1;\nfunction zoneOf\(x, y\) \{[^\n]*\n/.exec(m); ok(src, 'zoneOf не нашёлся');
+  const mk = new Function('RINGS', 'ringAt', 'sideOf', 'get', src[0].replace(/curZone/g, 'get()') + 'return zoneOf;');
+  let cur = { ring: 9, side: 'south' }; const z = mk(W.D.RINGS, W.D.ringAt, () => 'south', () => cur), seen = [];
+  const path = []; for (let y = 22300; y < 22700; y += 4) path.push(y); for (const y of [...path, ...path.slice().reverse()]) { const q = z(12600, y); if (q.ring !== cur.ring) { seen.push(`${cur.ring}→${q.ring}`); cur = q; } }
+  eq(seen, ['9→11', '11→9'], 'швы:');
 });
 
 console.log(`${pass}/${pass + fail} passed`);

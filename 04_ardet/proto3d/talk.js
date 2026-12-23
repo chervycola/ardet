@@ -4,7 +4,8 @@
 // имя). Окно — бумага осмотра (main.js), шапкой «Протокол беседы · …», репликой целиком, «Продолжить...» и «Уйти»,
 // пометкой на полях. Слов своих нет. Чистое — без DOM: main.js рисует, проверки (test/proto3d.mjs) зовут прямо.
 // Своя память в этом браузере (ключ ardet3d_talk), отдельно от сохранения прежней игры: та пишет своё целиком
-// раз в полминуты, и общий ключ гонялся бы с ней. Падения в объёме нет — встречи «после возвращения» тоже нет.
+// раз в полминуты, и общий ключ гонялся бы с ней. Упал за краем и проснулся дома — W в городке встречает «после возвращения»
+// (слово автора 23.12: «Край и падение»): в первый раз — весь разговор, после следующих падений — его первая реплика; дальше — как шло.
 // Дочитанное помнится по месту, а не по фигуре: у прежней игры W у костра городка и W у огня края — одна запись
 // ('jester'), и дочитанный у огня разговор открывал в городке «Опять ты.» без первой встречи
 // ═══════════════════════════════════════
@@ -12,12 +13,14 @@ import { pickTalk, protocolWhen } from '../src/ui/protocol.js';
 import { hearLine, nameOf, blankName, personOf, saveNames, loadNames } from '../src/world/names.js';
 
 const KEY = 'ardet3d_talk';
+// back — упал и ещё не виделся с W: 'full' — впереди весь разговор «после возвращения», 'again' — его первая реплика
+const BACK = ['full', 'again'], HOME = 'jester_home';
 function load() {
   try {
     const d = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(KEY)) || '{}') || {};
     const arr = a => (Array.isArray(a) ? a.filter(x => typeof x === 'string') : []);
-    return { talkedTo: arr(d.talkedTo), names: arr(d.names), read: arr(d.read) };
-  } catch (e) { return { talkedTo: [], names: [], read: [] }; }
+    return { talkedTo: arr(d.talkedTo), names: arr(d.names), read: arr(d.read), back: BACK.includes(d.back) ? d.back : null };
+  } catch (e) { return { talkedTo: [], names: [], read: [], back: null }; }
 }
 export const talkMem = load();
 loadNames(talkMem.names, talkMem.talkedTo);
@@ -35,6 +38,10 @@ export const hasTalk = loc => !!(loc && !SILENT.has(loc.npc) && Array.isArray(lo
 // Знакомство — по withIntro. lines — подмена (нилометр мерит своё, Дежурный — своё)
 export function talkPick(loc, lines) {
   if (lines) return { lines, set: 'own' };
+  if (talkMem.back && Array.isArray(loc.talkLinesReturn) && loc.talkLinesReturn.length) {
+    const all = pickTalk(loc, true, true);                                      // не представился до падения — реплика знакомства встаёт второй (withIntro)
+    return { lines: talkMem.back === 'again' ? all.slice(0, 1) : all, set: 'back' };
+  }
   const second = Array.isArray(loc.talkLinesSecond) && loc.talkLinesSecond.length > 0;
   if (second && talkMem.read.includes(loc.id + ':second')) return { lines: [loc.talkLinesSecond[0]], set: 'after' };
   const read = talkMem.read.includes(loc.id);
@@ -56,10 +63,13 @@ export function talkHear(loc, line) {
 // только его первая реплика)
 export function talkEnd(loc, atEnd, set = 'first') {
   if (!atEnd) return;
+  if (set === 'back') { talkMem.back = null; if (!talkMem.read.includes(loc.id + ':back')) talkMem.read.push(loc.id + ':back'); saveTalk(); return; }
   const key = set === 'second' ? loc.id + ':second' : set === 'first' ? loc.id : null;
   if (!key || talkMem.read.includes(key)) return;
   talkMem.read.push(key); saveTalk();
 }
+// упал за краем (main.js fallStep): W в городке встретит как вернувшегося
+export function talkFell() { talkMem.back = talkMem.read.includes(HOME + ':back') ? 'again' : 'full'; saveTalk(); }
 // сутки этого захода — для «когда» в шапке: счёт оборотов часов объёма (main.js зовёт, когда сутки перевалили)
 export function talkNextDay() { day++; }
 // шапка протокола: «Протокол беседы · имя» (+ пустая строка под имя, пока фигура не представилась) и «когда»
@@ -71,4 +81,4 @@ export function talkHead(loc, phaseName, name) {
 export const MARGIN_SIGNED = 'подпись свидетеля:', MARGIN_NONE = 'пометка на полях: свидетель от подписи уклонился';
 export const NEXT = 'Продолжить...', LEAVE = 'Уйти';
 // под отладку и проверки
-export function _resetTalk() { talkMem.talkedTo = []; talkMem.names = []; talkMem.read = []; day = 1; loadNames([], []); }
+export function _resetTalk() { talkMem.talkedTo = []; talkMem.names = []; talkMem.read = []; talkMem.back = null; day = 1; loadNames([], []); }

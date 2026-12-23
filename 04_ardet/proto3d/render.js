@@ -924,6 +924,18 @@ float snz(vec2 c) { vec2 i = floor(c), f = fract(c); f = f * f * (3.0 - 2.0 * f)
   return mix(mix(nz(i), nz(i + vec2(1.0, 0.0)), f.x), mix(nz(i + vec2(0.0, 1.0)), nz(i + vec2(1.0, 1.0)), f.x), f.y); }
 
 // узор на сфере вокруг глаза: шесть граней, развёртка равноугольная (точки узора почти равны)
+// кольцо огня по этому лучу — вдали? Земля в кадре тянется до бесконечности, и нитка огня ложилась на любой горизонт — и у самой
+// кромки, где огонь стоит рядом, и за ним, где дальше только пустыня. Идём лучом до кольца (городок — прямоугольник, кольцо —
+// ровно uRimR от него): ближе RIM_NEAR — там языки и костры, нитки нет; глаз за кольцом — нет вовсе. uRimR = 0 — не спрашивают
+uniform vec4 uRim; uniform float uRimR;                              // середина городка от глаза (x, z), его полуразмеры
+const float RIM_NEAR = 2600.0;
+bool rimFar(vec2 u) {
+  if (uRimR <= 0.0) return true;
+  u = normalize(u);
+  float t = 0.0;
+  for (int i = 0; i < 14; i++) { float s = uRimR - length(max(abs(u * t - uRim.xy) - uRim.zw, 0.0)); if (s < 8.0) break; t += s; }
+  return t > RIM_NEAR;
+}
 vec3 dirQ(vec3 d) {
   vec3 a = abs(d); vec2 uv; float f;
   if (a.z >= a.x && a.z >= a.y) { uv = vec2(d.x, d.y) / a.z; f = d.z > 0.0 ? 0.0 : 1.0; }
@@ -1180,7 +1192,7 @@ void main() {
 #endif
     // край диска горит: там, где небо встречает дальнюю землю, — нитка сплошного тепла
     float db = texelFetch(uDepth, clamp(p - ivec2(0, 1), ivec2(0), mx), 0).r;
-    if (db < 1.0 && uNear * uFar / (uFar - db * (uFar - uNear)) > uFireZ) code = 0.6;
+    if (db < 1.0 && uNear * uFar / (uFar - db * (uFar - uNear)) > uFireZ && rimFar(dir.xz)) code = 0.6;
     // звезда — там, где ничего не легло и диск светила её не закрыл: тёмная сторона (серп, ущерб) прячет звёзды за собой,
     // а дымку — нет (воздух перед светилом), она печатается растром, как небо рядом
     if (star && !behind && code < 0.1) code = 0.4;
@@ -1760,7 +1772,8 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, R.w, R.h, gl.RGBA, gl.UNSIGNED_BYTE, cartRows);
     postPass(F);
   };
-  const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float32Array(32), PLATE0 = { grain: 0, cell: 1, film: 0, edge: 0, vign: [0, 0, 0, 0] };
+  const RIM0 = [0, 0, 0, 0];
+const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float32Array(32), PLATE0 = { grain: 0, cell: 1, film: 0, edge: 0, vign: [0, 0, 0, 0] };
   function postPass(F) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, R.w, R.h);
@@ -1779,7 +1792,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     gl.uniform1f(pp.u.uPat, (Math.PI / 4) * (R.h / 2) / F.tanY);
     gl.uniform1f(pp.u.uNight, F.night ? 1 : 0); gl.uniform1f(pp.u.uHaze, F.haze);
     gl.uniform1f(pp.u.uFogD, F.fogD); gl.uniform1f(pp.u.uFogLum, F.fogLum);
-    gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform1f(pp.u.uIdZ, F.idZ ?? 900); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars); gl.uniform1f(pp.u.uMoonPhase, F.moonPhase ?? 0); gl.uniform1f(pp.u.uMoonInk, F.moonInk ?? 0.4);
+    gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform4fv(pp.u.uRim, F.rim || RIM0); gl.uniform1f(pp.u.uRimR, F.rim ? F.rimR : 0); gl.uniform1f(pp.u.uIdZ, F.idZ ?? 900); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars); gl.uniform1f(pp.u.uMoonPhase, F.moonPhase ?? 0); gl.uniform1f(pp.u.uMoonInk, F.moonInk ?? 0.4);
     // светило — только местом в кадре (moon.js moonAt: целая середина и мера диска; светило и косинус его радиуса — sunDir и disc
     // кадра); без светила в кадре — нули, и оттиск лунного не считает. Ущерб — у луны, не у солнца
     { const m = moonAt(F, R.w, R.h); gl.uniform4f(pp.u.uMoonAt, m ? m.x : 0, m ? m.y : 0, m ? m.kx : 0, m ? m.ky : 0); gl.uniform1f(pp.u.uMoonCut, F.moonCut ?? 0); }

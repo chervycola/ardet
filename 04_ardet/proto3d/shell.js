@@ -167,5 +167,7 @@ export function initShell(h) {
   return {
     worldReady() { waitLine(false); tryEnter(); }, entered: () => entered,
     seam(ev, z) { try { if (entered) seamSound(window.ArdetAudio, ev, z); } catch (e) { /* звук мир не роняет */ } },
+    // упал в брейнрот — его трек в опись и следующим (как у прежней игры: main.js brainrot.freeze)
+    fell() { try { const A = window.ArdetAudio; if (entered && A && A.open) A.open('brainrot'); } catch (e) { /* звук мир не роняет */ } },
   };
 }

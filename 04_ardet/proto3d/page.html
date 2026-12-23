@@ -61,6 +61,8 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 #p3lookOpts .p3opt { font: 400 17px/1.3 var(--text); letter-spacing: 0; text-transform: none; color: var(--sepia); background: none; border: 0; padding: 2px 0; cursor: pointer; text-align: left; }   /* общий вид кнопок пробы (#p3 button) — прописью; реплика протокола — книжным, как у прежней игры */
 #p3lookOpts .p3opt::before { content: '— '; }
 #p3lookOpts .p3opt:hover, #p3lookOpts .p3opt:focus-visible { text-decoration: underline; text-decoration-color: var(--cinnabar); outline: none; }
+#p3lookOpts.choice { flex-direction: column; align-items: flex-start; }   /* выбор у костра W на краю: ходы столбцом, «Уйти» — последним */
+#p3lookOpts.choice .p3marg { margin-left: 0; }
 #p3lookOpts .p3marg { font: italic 400 13px/1.3 var(--text); opacity: 0.85; margin-left: auto; }
 #p3lookOpts .p3marg svg { vertical-align: middle; }
 /* своя печать вещи — крупно, поперёк слов осмотра (как в игре: дверь дома — «выхода нет», надпись над ручкой) */

@@ -473,3 +473,9 @@ export function phoneCut(sec = 0.03) {
 export function knockEcho(level = 1, at = 0) { if (!ensure()) return; tone(175, 85, 0.1, 0.075 * level, at); burst('bandpass', 1900, 2, [[0.004, 0.05 * level], [0.04, 0]], at); }
 // вагонетка стоит и звук ей не нужен (карта закрыта)
 export function cartQuiet() { roll(0); brake(0); curve(0); phoneCut(); }
+// ЗАГЛУШКА (часть Д собирается отдельно)
+export function fireWall() {}
+export function gateFall() {}
+export function edgeCall() {}
+export function fallHush() {}
+export function sinkSand() {}

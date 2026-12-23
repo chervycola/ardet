@@ -304,6 +304,29 @@ function boots(m) {
   m.push().move(x + 2.5, F + 0.48, z + 0.2).rotY(2.2).rotZ(Math.PI / 2); boot(m, true); m.pop();
 }
 
+// след падения у ботинок (п; edge.js edgeMem.spill): вернулся из-за огня — ботинки принесли пустыню. sand — песок юга: горка
+// у зева упавшего ботинка, языком к двери, и россыпь; wet — лёд растаял, жижа стекла: тёмная лужица. Слов нет (слово автора 28.10:
+// «при пробуждении … не нужен текст»), ушёл из дома — больше не встретится
+export function spill(m, kind) {
+  const { x, z } = HS.BOOTS, F = HS.FL + 0.02, cx = x + 1.35, cz = z + 1.2, N = 26;
+  // кромка — плавная, языком к двери; грань-земля: печатается точками по свету, без штриха и без контура
+  const rim = (r, k0) => Array.from({ length: N }, (_, k) => { const a = k / N * Math.PI * 2, q = r * (1 + 0.16 * Math.sin(a * 2 + 0.7) + 0.1 * Math.sin(a * 3 + 2.1) + 0.05 * Math.sin(a * 7 + k0)); return [cx + Math.sin(a) * q * 1.3 - Math.max(0, -Math.sin(a)) * r * 0.35, cz + Math.cos(a) * q * 0.86]; });
+  if (kind === 'wet') {
+    m.poly(rim(1.45, 1).map(([a, b]) => [a, F, b]), { ...SHADE, id: floorId(cz) });
+    m.quad([cx - 0.9, F + 0.01, cz + 0.5], [cx + 0.5, F + 0.01, cz + 0.62], [cx + 0.55, F + 0.01, cz + 0.55], [cx - 0.9, F + 0.01, cz + 0.42], { ...BONE_D, id: floorId(cz) });   // блик — одной чертой
+    return;
+  }
+  if (kind !== 'sand') return;
+  const sand = t => ({ tone: t, code: C.GROUND, emis: 0.02, id: floorId(cz) }), top = [cx - 0.05, F + 0.62, cz + 0.02];
+  const R = [[rim(1.9, 0), 0, 0.5], [rim(1.35, 1), 0.2, 0.72], [rim(0.6, 2), 0.5, 0.86]];
+  for (let j = 0; j < 2; j++) for (let k = 0; k < N; k++) { const n = (k + 1) % N, [A, ya] = R[j], [B, yb, tn] = R[j + 1];
+    m.quad([A[k][0], F + ya, A[k][1]], [A[n][0], F + ya, A[n][1]], [B[n][0], F + yb, B[n][1]], [B[k][0], F + yb, B[k][1]], sand(tn)); }
+  for (let k = 0; k < N; k++) { const n = (k + 1) % N, B = R[2][0]; m.tri([B[k][0], F + 0.5, B[k][1]], [B[n][0], F + 0.5, B[n][1]], top, sand(0.95)); }
+  for (let k = 0; k < 60; k++) {                                                   // россыпь: гуще у горки, реже к двери
+    const u = hh(k, 3, 9), gx = cx + (hh(k, 1, 4) - 0.5) * 4.4 * (0.7 + u) - u * u * 4.4, gz = cz + 0.4 + u * 2.4 * hh(k, 8, 2) - hh(k, 5, 6) * 1.7, r = 0.028 + 0.04 * hh(k, 2, 2);
+    m.quad([gx - r, F, gz + r], [gx + r, F, gz + r], [gx + r, F, gz - r], [gx - r, F, gz - r], { tone: 0.8, code: C.GROUND, emis: 0.6, id: floorId(gz) }); }
+}
+
 // ── следы в пыли (п): пол в пыли, и пыль помнит, где прошли. Журнал пуст — следы остались: «мир помнит тело».
 // След — две тёмные отметины (пятка и стопа) без контура: виден там, где светит огонёк или окно.
 // Запись следа: [x, z, куда (радианы от севера по часовой), левый ли, обут ли, старый ли] ──
@@ -420,6 +443,7 @@ export function liveWakeHouse(m, tk, E) {
   const dist = H.dist ?? 999, near = dist < 8 ? 1 : dist < 18 ? (18 - dist) / 10 : 0;
   doorLeaf(m, open, near);
   if (H.boots) boots(m);
+  if (H.spill && H.near !== false) spill(m, H.spill);
   if (H.near !== false) for (const p of H.dust || []) footprint(m, p);
   const a = (H.slit ?? 0.3) * (1 - open * 0.6);                                   // из-под двери — полоса на пол сеней
   if (a >= 0.12) { const F = HS.FL + 0.02; m.poly([[HS.DOOR.x0 + 0.6, F, -1.02], [HS.DOOR.x1 - 0.6, F, -1.02], [HS.DOOR.x1 + 0.4, F, -3.6], [HS.DOOR.x0 - 0.2, F, -3.6]], glow(a)); }
