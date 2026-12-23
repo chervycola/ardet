@@ -26,7 +26,9 @@ site/
   assets/music/       title.mp3 (≈24 МБ) и другие треки, когда появятся
   assets/portraits/   портреты протокола беседы (jester, sol, nocturnal…)
   assets/places/      картины мест — вклейки в окно осмотра (weave/PLACES.md), когда появятся
-  assets/scenes/      entry-wide.webp — заглавная (16:9; имя новое, чтобы кеш не подсунул прежний оттиск)
+  assets/scenes/      entry-wide.webp — заглавная (16:9; имя новое, чтобы кеш не подсунул прежний оттиск);
+                      entry-card.jpg — картинка карточки ссылки (1200×630, обрезка той же заглавной)
+  assets/fonts/       шрифты игры (woff2 и тексты лицензий) — сервер Google страницам не нужен; папку заливать целиком
   walk/               мир текстом для читающих без глаз (дверь из <noscript> заглавной)
   404.html .htaccess robots.txt
 ```

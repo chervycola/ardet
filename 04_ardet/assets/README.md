@@ -11,6 +11,8 @@
 | Путь | Что это |
 |---|---|
 | `icons/` | Значки сайта: `favicon-32.png`, `apple-touch-icon.png`, `icon-512.png` (из эмблемы) |
+| `fonts/` | Шрифты страниц (woff2, SIL OFL 1.1) и тексты лицензий — [`fonts/README.md`](fonts/README.md) |
+| `scenes/` | `entry-wide.webp` — заглавная, картина автора; `entry-card.jpg` — её обрезка 1200×630 для карточки ссылки |
 | `logo/ardet-emblem.jpg` | Эмблема автора — источник значков |
 | `music/` | Музыка мира: `title.mp3` (заставка, 24,6 МБ); правила эфира и имена будущих треков — [`music/README.md`](music/README.md) |
 | `portraits/` | *Пока нет.* Сюда кладутся портреты для диалогов (`jester.png`, `sol.png` и т.д., список — `../src/assets/manifest.js`, задание — `../weave/PORTRAITS.md`). Игра подхватывает файл сама; пока файла нет, рамки нет |
