@@ -696,11 +696,11 @@ function buildFace(m, blink) {
   else { spot(m, E2, flat(0.16), N); spot(m, disc(1.72, 38.9, 0.3, 0.3, 6), flat(0.26), Rd); }                                                                                  // правый — чёрный с красной искрой
   spot(m, [[-0.5, 37.05], [-0.12, 36.95], [0, 37.2], [0.12, 36.95], [0.5, 37.05], [0.2, 38.0], [0, 38.3], [-0.2, 38.0]], on(0.1), N);                                          // нос черепа — сердечком
   // улыбка-шрам — форма: от скулы до скулы, зубы в ряд, губы киноварью; лежит на лице, повторяя его округлость
-  const WM = 2.5, yU = x => 35.78 + 1.35 * Math.pow(Math.abs(x) / WM, 2.0), yL = x => yU(x) - 0.92 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / WM, 2.4)), 0.6);
+  const WM = 2.85, yU = x => 35.8 + 2.0 * Math.pow(Math.abs(x) / WM, 1.9), yL = x => yU(x) - 1.05 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / WM, 2.6)), 0.55);
   const strip = (lo, hi, z, ink, n = 16) => m.loft(Array.from({ length: n + 1 }, (_, i) => { const x = (i / n * 2 - 1) * WM, a = lo(x), b = hi(x); return [0, 1, 2].map(k => { const y = a + (b - a) * k / 2; return [x, y, faceZ(x, y) + z]; }); }), { ...ink, open: true });
-  const lip = x => 0.2 * (1 - 0.55 * Math.pow(Math.abs(x) / WM, 3));
+  const lip = x => 0.25 * (1 - 0.45 * Math.pow(Math.abs(x) / WM, 3));
   strip(yL, yU, 0.07, { tone: 1, code: C.BONE, emis: 0, id });
-  for (let k = 0; k < 9; k++) { const x = (k - 4) * 0.5, a = yL(x), b = yU(x), y = q => a + (b - a) * q; for (let i = 0; i < 2; i++) { const y0 = y(i / 2), y1 = y((i + 1) / 2); m.quad([x - 0.06, y0, faceZ(x, y0) + 0.12], [x + 0.06, y0, faceZ(x, y0) + 0.12], [x + 0.06, y1, faceZ(x, y1) + 0.12], [x - 0.06, y1, faceZ(x, y1) + 0.12], N); } }
+  for (let k = 0; k < 9; k++) { const x = (k - 4) * 0.55, a = yL(x), b = yU(x), y = q => a + (b - a) * q; for (let i = 0; i < 2; i++) { const y0 = y(i / 2), y1 = y((i + 1) / 2); m.quad([x - 0.06, y0, faceZ(x, y0) + 0.12], [x + 0.06, y0, faceZ(x, y0) + 0.12], [x + 0.06, y1, faceZ(x, y1) + 0.12], [x - 0.06, y1, faceZ(x, y1) + 0.12], N); } }
   strip(x => yU(x) - lip(x) * 0.7, x => yU(x) + lip(x), 0.16, Rd); strip(x => yL(x) - lip(x), x => yL(x) + lip(x) * 0.45, 0.16, Rd);
 }
 function buildHood(m) {
@@ -709,7 +709,7 @@ function buildHood(m) {
     rings.push(Array.from({ length: K }, (_, k) => { const a = k / K * TAU, c = Math.cos(a), q = r * (1 + (k % 2 ? 0.03 : -0.03) * (1 - 0.5 * u)); return [Math.sin(a) * q * (1 - 0.06 * Math.max(0, -c)), y, z0 + c * q * (c < 0 ? deep : 0.72)]; })); }
   m.loft(rings, { ...CLOTH, gores: seam });
   // край капюшона — валиком вокруг лица: накрест, как и сам
-  const edge = Array.from({ length: 25 }, (_, k) => { const a = k / 24 * TAU, v = 0.5 - 0.5 * Math.cos(a), y = FACE.Y0 - 0.25 + v * (FACE.Y1 - FACE.Y0 + 0.35), w = FACE.W(v) + 0.12, x = Math.sin(a) * w * (0.35 + 0.65 * Math.min(1, Math.abs(Math.sin(a)) * 1.6)); return [Math.sign(Math.sin(a) || 1) * Math.min(w, Math.abs(Math.sin(a)) * w * 1.35 + 0.02), y, 2.75 + 0.45 * bump(v, 0.5, 0.5)]; });
+  const edge = Array.from({ length: 25 }, (_, k) => { const a = k / 24 * TAU, v = 0.5 - 0.5 * Math.cos(a), y = FACE.Y0 - 0.75 + v * (FACE.Y1 - FACE.Y0 + 0.85), w = FACE.W(v) + 0.12, x = Math.sin(a) * w * (0.35 + 0.65 * Math.min(1, Math.abs(Math.sin(a)) * 1.6)); return [Math.sign(Math.sin(a) || 1) * Math.min(w, Math.abs(Math.sin(a)) * w * 1.35 + 0.02), y, 2.75 + 0.45 * bump(v, 0.5, 0.5) - 1.1 * bump(v, 0, 0.16)]; });
   m.sweep(edge.slice(0, 13), 0.5, 6, { ...CLOTH, hatch: 'ring' }); m.sweep(edge.slice(12), 0.5, 6, { ...CLOTH_R, hatch: 'ring' });
 }
 // корона — старая, мятая, набекрень поверх капюшона (слово автора 11.12): обод в заплатах, пять зубцов с шишками — один погнут, один
