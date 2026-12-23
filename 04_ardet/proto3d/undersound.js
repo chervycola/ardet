@@ -543,9 +543,9 @@ export function fireWall(level) {
     const slow = run(L, wave(0.9), Math.random() * 8), swell = amp(0.68), drift = amp(0.07); chain(slow, amp(0.27), swell.gain); slow.connect(drift); swell.connect(L.air);
     for (const side of [-1, 1]) {                                             // две половины стены: у каждой свой шум и свои хлопки
       const n = run(L, noise(), Math.random() * 2), p = panner(0.6 * side); n.playbackRate.value = side < 0 ? 0.83 : 1.07; drift.connect(n.playbackRate); p.connect(swell);   // скорость шума плавает: петля не слышна
-      const low = filt('lowpass', 78, 1.1), body = filt('bandpass', 135, 0.7), top = filt('lowpass', 520, 0.5), lick = filt('bandpass', 820, 0.45), puff = amp(0.035), tip = amp(0.03), deep = amp(1.5);
+      const low = filt('lowpass', 78, 1.1), body = filt('bandpass', 135, 0.7), top = filt('lowpass', 520, 0.5), lick = filt('bandpass', 820, 0.45), puff = amp(0.035), tip = amp(0.024), deep = amp(1.5);
       chain(n, low, deep, p); chain(n, body, amp(9), bend(x => Math.tanh(1.6 * x + 0.35) - 0.336), top, puff, p); chain(n, lick, tip, p);
-      const flap = run(L, wave(side < 0 ? 16 : 18.5), Math.random() * 8), lift = bend(x => Math.max(0, x + 0.25) ** 1.7); flap.connect(lift); chain(lift, amp(0.16), puff.gain); chain(lift, amp(0.05), tip.gain); chain(lift, amp(0.9), deep.gain);
+      const flap = run(L, wave(side < 0 ? 16 : 18.5), Math.random() * 8), lift = bend(x => Math.max(0, x + 0.25) ** 1.7); flap.connect(lift); chain(lift, amp(0.16), puff.gain); chain(lift, amp(0.04), tip.gain); chain(lift, amp(0.9), deep.gain);
       L.sag.push(low, body, top, lick);
     }
   }
@@ -553,7 +553,7 @@ export function fireWall(level) {
   if (ride(L, 0.95 * k ** 1.3, k > 0 ? 0.35 : 0.4, () => { if (wallL === L) wallL = null; })) { L.air.frequency.setTargetAtTime(240 * 20 ** (k ** 0.85), t, 0.35); L.dry.gain.setTargetAtTime(k, t, 0.3); if (!spare && !callL && t > L.born + 2) spare = dunes(); }
   if (k > 0.05 && t > L.crack - 0.25) {                                        // треск — по часам, а не по кадрам: редко, гроздьями
     let at = Math.max(t + 0.01, L.crack);
-    for (let n = Math.random() < 0.4 ? 2 + Math.floor(Math.random() * 3) : 1; n > 0; n--) { snap(at, 0.1 + 0.42 * Math.random() ** 2, 0.7 + 0.7 * Math.random(), L.dry, Math.random() * 1.7 - 0.85); at += 0.03 + 0.12 * Math.random(); }
+    for (let n = Math.random() < 0.4 ? 2 + Math.floor(Math.random() * 3) : 1; n > 0; n--) { snap(at, 0.17 + 0.4 * Math.random() ** 2, 0.7 + 0.7 * Math.random(), L.dry, Math.random() * 1.7 - 0.85); at += 0.03 + 0.12 * Math.random(); }
     L.crack = at + 0.25 - Math.log(1 - Math.random()) * 1.1;
   }
 }
@@ -673,7 +673,7 @@ export function edgeCall(level) {
   if ((!callL && k <= 0) || !edgeReady()) return;
   const t = ctx.currentTime, L = callL || (callL = callUp()), R = L.rnd;
   if (ride(L, 0.95 * k ** 0.45, k > 0 ? 0.6 : 0.35, () => { if (callL === L) callL = null; })) {
-    for (const [par, v] of [[L.air.frequency, 850 * 4 ** k], [L.dry.gain, 0.6 + 0.8 * k], [L.wet.gain, 0.8 - 0.4 * k], [L.far.gain, 0.95 - 0.05 * k], [L.gust.gain, 0.5 - 0.35 * k], [L.low.gain, 0.016 + 0.034 * k]]) par.setTargetAtTime(v, t, 0.5);
+    for (const [par, v] of [[L.air.frequency, 850 * 4 ** k], [L.dry.gain, 0.6 + 0.8 * k], [L.wet.gain, 0.8 - 0.4 * k], [L.far.gain, 0.95 - 0.05 * k], [L.gust.gain, 0.5 - 0.35 * k], [L.low.gain, 0.015 + 0.021 * k]]) par.setTargetAtTime(v, t, 0.5);
     L.bass.frequency.setTargetAtTime(55 * (36.7 / 55) ** k, t, 0.9);
   }
   if (L.voices.length < Math.min(5, 2 + Math.floor(3.6 * k))) L.voices.push(voiceUp(L, ...L.cast[L.voices.length]));   // издали голосов двое, у кромки — пятеро; по одному за кадр
