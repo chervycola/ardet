@@ -1452,7 +1452,7 @@ test('игра в объёме, мир: ждёт за заглавной, про
   ok(/const xy = \/\^xy:/.test(mn) && /if \(!\(SC\.xy && !first\)\) \{ S\.yaw = /.test(mn), 'сцены «точка» нет или взгляд в ней сбрасывается');
   ok(/if \(GAME && !S\.wake && !HST\.inside && !seam && !UND\) \{/.test(mn) && /else if \(farOff\(S\.x - CX, S\.y - CY\)\) seamStart\('recenter'\);/.test(mn)
     && /if \(!moveTo\(\{ x: S\.x, y: S\.y \}, false, true\)\)/.test(mn), 'мир не дособирается вокруг идущего');
-  ok(/if \(!SCENES\[key\] && !SC\.xy\) \{/.test(mn) && /if \(!keep\) \{ keys\.clear\(\); stick\.on = false; showStick\(false\);( lookPend\.x = 0; lookPend\.y = 0;)? \}/.test(mn), 'в «точке» странника сдвигает поиск места, или досборка мира отпускает клавиши');
+  ok(/if \(!SCENES\[key\] && !SC\.xy\) \{/.test(mn) && /if \(!keep\) \{ keys\.clear\(\); stick\.on = false; showStick\(false\);( lookPend\.x = 0; lookPend\.y = 0;)?( edgeReset\(\);)? \}/.test(mn), 'в «точке» странника сдвигает поиск места, или досборка мира отпускает клавиши');
   ok(/jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,/.test(mn) && /draw\(\);\n    const c = \$\('p3c'\), k = Math\.min\(1, 640 \/ c\.width\)/.test(mn), 'оболочке не отдан перенос, кадр, бумага или правка');
   ok(/GAME \? 'собираю мир игры — несколько секунд' : msg/.test(mn), 'в игре строка сборки — рабочая');
   // у вещей для осмотра есть id — по нему записка называет бумагу и правка находит текст
@@ -1636,7 +1636,7 @@ test('носители колец 1–3 по умолчанию: выбивка,
     && /seam\.patTo = UND \? PAT0 : patOf\(ringQ\(\)\);/.test(mn) && /setMed\(seam\.med, seam\.med, seam\.pat, seam\.pat\);/.test(mn), 'ветка теряется на шве');
   // ревью: ?med= на шве — носитель, ветка и пластина читают одно кольцо (иначе посреди шва проба падала к настоящему кольцу);
   // шов и его звук — по настоящей зоне
-  ok(/\nconst ringQ = \(\) => MED_Q !== null \? MED_Q : curZone\.ring;/.test(mn) && /seam\.medTo = UND \? [^\n]* : mediumOf\(ringQ\(\)\);/.test(mn)
+  ok(/\nconst ringQ = \(\) => MED_Q !== null \? MED_Q : curZone\.ring;/.test(mn) && /seam\.medTo = UND \? [^\n]* : mediumHere\(\);/.test(mn)
     && /const ringNow = ringQ\(\), patNow/.test(mn) && /: mediumHere\(\);   \/\/ внизу — носитель пласта/.test(mn) && /function mediumHere\(\) \{ const m = mediumOf\(ringQ\(\)\);/.test(mn) && (mn.match(/MED_Q !== null/g) || []).length === 1, 'носитель, ветка и пластина на шве — с разных колец');
   ok(/seamStart\(seamKind\(curZone, z\)\)/.test(mn) && /\{ ring: curZone\.ring, side: curZone\.side, kind: seam\.kind \}/.test(mn), 'шов или его звук — не по настоящей зоне');
   ok(/\n    medP: patBuf, /.test(mn) && /patNow = UND \? PAT0 : patOf\(ringNow\)/.test(mn), 'ветка не доходит до кадра или есть в изнанке');
@@ -6485,7 +6485,7 @@ test('У7 · стол: клавиши не миру — помеченные, с
   ok(!k('ArrowLeft', { target: { tagName: 'DIV', isContentEditable: true } }), 'стрелка в правке ушла миру');
   for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'KeyE', 'KeyF', 'Escape']) ok(k(code, { target: { tagName: 'BUTTON' } }), 'у кнопки ' + code + ' не дошла до мира — странник залипнет');
   const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html'), at = read('../src/audio/ardet-tracks.js');
-  ok(/window\.addEventListener\('keydown', e => \{\n(\s*\/\/[^\n]*\n)*\s*if \(!keyForWorld\(e\)\) return;\n\s*if \(S\.held \|\| S\.busy\) return;/.test(mn), 'клавиши мира не сверяются раньше всего');
+  ok(/window\.addEventListener\('keydown', e => \{\n(\s*\/\/[^\n]*\n)*\s*if \(!keyForWorld\(e\)\) return;\n(\s*if \(S\.fall\) \{ staleKeys\.add\(e\.code\);[^\n]*\n)?\s*if \(S\.held \|\| S\.busy\) return;/.test(mn), 'клавиши мира не сверяются раньше всего');
   ok(/const relock = !!document\.pointerLockElement;\n\s*freeLock\(\);\n\s*\/\/[^\n]*\n\s*talk = \{ loc, lines: \[\.\.\.lines\], set, i: [^\n]+, name: opts\.name, relock, done: false \};/.test(mn) && /function freeLock\(\) \{\n  if \(document\.pointerLockElement && document\.exitPointerLock\) \{ lockOwn = true; document\.exitPointerLock\(\); \}\n\}/.test(mn), 'в разговоре мышь не отпускается (щелчок по «— Уйти» листал реплику)');
   ok(/if \(cart \|\| talk \|\| isLiaisonOpen\(\)\) return;\s*\/\/ на карте мышь не нужна[^\n]*\n\s*askLock\(\);\n/.test(mn) && /function askLock\(\) \{\n  const c = \$\('p3c'\);\n  try \{ const p = c\.requestPointerLock && c\.requestPointerLock\(\); if \(p && p\.catch\) p\.catch\(\(\) => \{\}\); \}/.test(mn), 'в разговоре щелчок по кадру снова берёт мышь');
   // фишка «F» — в самой плашке дела (критика 22.12, И3), только при мыши: на телефоне плашка без фишки
@@ -7220,9 +7220,10 @@ test('ящик у дома: стоит за углом укрупнённого 
   const [hx, hy, hk] = at('wake_house'), [mx, my] = at('house_mailbox'), wh = L('wake_house'), mb = L('house_mailbox');
   const corner = hx + Math.max(...B.wake_house[4].filter(r => r.length === 4).map(r => r[1])) * hk;                 // восточный угол дома, каким он стоит
   near(mx - corner, mb.x + mb.w / 2 - (wh.x + wh.w), 0.01, 'от стены дома до столбика — как на рисунке:'); eq([mx - corner, my], [9, hy], 'ящик у южного угла, в 9 ед. от стены:');
-  // ход: проверка упоров и скольжение — дословно из main.js; тот же шаг, что в игре при 60 кадрах
+  // ход: проверка упоров и скольжение по осям — дословно из main.js; тот же шаг, что в игре при 60 кадрах. Обхода круглых упоров (around) здесь
+  // нет нарочно: мимо ящика проходят и без него
   const ringSrc = mn.slice(mn.indexOf('    const ring = (x, y) => {'), mn.indexOf('    const free = UND ? (x, y) => {'));
-  ok(ringSrc.length > 200 && /\n    if \(free\(nx, ny\)\) \{ S\.x = nx; S\.y = ny; \}\n    else if \(free\(nx, S\.y\)\) \{ S\.x = nx; S\.vz \*= 0\.5; \}\n    else if \(free\(S\.x, ny\)\) \{ S\.y = ny; S\.vx \*= 0\.5; \}\n    else \{ S\.vx = 0; S\.vz = 0; \}\n/.test(mn), 'ход или упоры в main.js изменились');
+  ok(ringSrc.length > 200 && /\n    if \(free\(nx, ny\)\) \{ S\.x = nx; S\.y = ny; \}\n(    else if \(\(q = around\(\)\)\) \{ S\.x = q\[0\]; S\.y = q\[1\]; \}\n)?    else if \(free\(nx, S\.y\)\) \{ S\.x = nx; S\.vz \*= 0\.5; \}\n    else if \(free\(S\.x, ny\)\) \{ S\.y = ny; S\.vx \*= 0\.5; \}\n    else \{ S\.vx = 0; S\.vz = 0; \}\n/.test(mn), 'ход или упоры в main.js изменились');
   const walk = (blockers, x, y, tx, ty, sec = 6) => { const S = { vol: true, x, y, vx: 0, vz: 0 }, ring = new Function('S', 'blockers', 'ZS', 'CX', 'CY', 'inSlab', 'HST', ringSrc + '\nreturn ring;')(S, blockers, ZS, 0, 0, () => false, {}), free = (a, b) => !ring(a, b);
     const l = Math.hypot(tx - x, (ty - y) * ZS), ux = (tx - x) / l * 46, uz = (ty - y) * ZS / l * 46, dt = 1 / 60;
     for (let i = 0; i < sec * 60; i++) { S.vx += (ux - S.vx) * 3.6 * dt; S.vz += (uz - S.vz) * 3.6 * dt; const nx = S.x + S.vx * dt, ny = S.y + S.vz * dt / ZS;
@@ -7768,7 +7769,7 @@ test('И8 · Tab: до входа холст игры вне обхода (tabin
   ok(/<canvas id="p3c" tabindex="-1" aria-label="[^"]+"><\/canvas>/.test(pg), 'холст игры до входа — в обходе Tab');
   ok(/if \(!GAME\) canvas\.tabIndex = 0;[^\n]*\n\s*bindInput\(canvas\);/.test(mn), 'в листе пробы (мир сразу) холст не возвращён в обход');
   ok(/enter: \(\{ quiet \}\) => \{ S\.held = false; \$\('p3c'\)\.tabIndex = 0;/.test(mn), 'со входом холст не возвращён в обход');
-  ok(/if \(!key \|\| S\.busy \|\| cart\) return false;[^\n]*\n\s*\$\('p3c'\)\.tabIndex = 0;/.test(mn), 'вход без заглавной (лист обновился под рукой) оставляет холст вне обхода');
+  ok(/if \(!key \|\| S\.busy \|\| cart \|\| S\.fall\) return false;[^\n]*\n\s*\$\('p3c'\)\.tabIndex = 0;/.test(mn), 'вход без заглавной (лист обновился под рукой) оставляет холст вне обхода');
   ok(/\nhtml:not\(\.p3in\) #p3bMore \{ visibility: hidden; \}\nhtml:not\(\.p3in\) body:has\(#entry\) #p3bar \{ visibility: hidden; \}/.test(pg), 'кнопки пробы или ⋯ под заглавной ловят фокус');
   // в собранных листах: до кнопки FALL IN в разметке нет ничего, что ловит Tab, — кроме спрятанного правилами выше и атрибутом hidden
   for (const f of ['../build/index.html', '../build/ardet3d.html']) {
