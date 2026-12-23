@@ -606,7 +606,7 @@ export function callPhrase(kind, rnd = Math.random) {
     P.f.push([t, p[0]], [t + d * 0.45, p[1]], [t + d, p[2]]);
     const cut = kind === 'near' && last, hold = cut ? d - 0.045 : d * (kind === 'ask' && i === top ? 0.82 : 0.7);     // «сейчас скажу» обрывается, а не затихает
     P.a.push([t, i ? c[2] * loud : 0], [t + Math.min(0.07, d * 0.4), loud], [t + hold, loud * (cut ? 1.05 : 0.82)], [t + d, last ? 0 : loud * 0.3]);
-    P.m.push([t, on[0] * s, on[1] * s], [t + d * 0.38, v[0] * s, v[1] * s], [t + d, v[0] + (w[0] - v[0]) * q, v[1] + (w[1] - v[1]) * q]);
+    P.m.push([t, on[0] * s, on[1] * s], [t + d * 0.38, v[0] * s, v[1] * s], [t + d, (v[0] + (w[0] - v[0]) * q) * s, (v[1] + (w[1] - v[1]) * q) * s]);
     if (!i && kind !== 'near') P.n.push([0, 0]);                                              // придыхание — тоже с тишины
     P.n.push([t + 0.015, c[0] === 'hush' ? 0.6 : 0.14], [t + 0.06, 0.15 * loud], [t + d * 0.8, kind === 'vow' && last ? 0.3 : 0.15 * loud], [t + d, kind === 'vow' && last ? 0.16 : 0.12]);
     t += d + gap;
