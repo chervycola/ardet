@@ -7995,12 +7995,14 @@ const g7 = () => G7c || (G7c = (() => {
     js(unsample(nb)).split('\n').filter(l => !l.trim().startsWith('//')).join('\n').replace(/\bfloat /g, 'let ') + '\nreturn [tone, road];');
   return { rd, mn, tr, fs, on, pre, curve, nrHash, skyF, of, nrOf, edgeE, edge, js, samples, nb, night };
 })());
+// градиент самописцев: откуда, куда и какими остановками
+const recGradient = (...line) => ({ line, stops: [], addColorStop(o, c) { this.stops.push([o, c]); } });
 // холст-самописец: какие мазки и какой ширины легли (в точках холста), без растра — для ширины полотна по ярусам
 const g7Rec = () => { const cv = { width: 0, height: 0, strokes: [] }; let path = [];
   const ctx = { lineWidth: 1, strokeStyle: '', fillStyle: '', lineCap: '', lineJoin: '', imageSmoothingEnabled: true,
     beginPath() { path = []; }, moveTo(x, y) { path.push([x, y]); }, lineTo(x, y) { path.push([x, y]); },
     stroke() { cv.strokes.push({ w: this.lineWidth, s: this.strokeStyle, pts: path.slice() }); },
-    fillRect() {}, drawImage() {}, putImageData() {}, createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }) };
+    fillRect() {}, drawImage() {}, putImageData() {}, createLinearGradient: recGradient, createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }) };
   cv.getContext = () => ctx; return cv; };
 const g7WithRec = fn => { const d = globalThis.document, was = d.createElement; d.createElement = t => (t === 'canvas' ? g7Rec() : was(t)); try { return fn(); } finally { d.createElement = was; } };
 
@@ -8445,7 +8447,7 @@ test('Г7 · одна выборка полотна — светлоте, сре
   // дневную полосу снимают тем серым, каким она легла в тон: 128 (terrain.js toneCanvas) — он же ROAD_TONE
   // Своя светлота есть у одной линии, у тропы от двери дома (doortrail.js): от неё ночью остаётся не больше 0,06 тона — и только там,
   // где полотно, что гуляет на ±1,2 ед., полосы не закрыло
-  ok(/const ink = water \? 26 : line\.tone \|\| 128;\n\s+c\.strokeStyle = `rgb\(\$\{ink\},\$\{ink\},\$\{ink\}\)`;/.test(G7.tr) && RND.ROAD_TONE === 128 / 255 && /\(land - 128\.0 \/ 255\.0\)/.test(G7.nb), 'дневная полоса снимается не тем серым, каким легла');
+  ok(/c\.strokeStyle = water \? 'rgb\(26,26,26\)' : line\.tone \? toneInk\(c, line, L, kx, ky\) : 'rgb\(128,128,128\)';/.test(G7.tr) && RND.ROAD_TONE === 128 / 255 && /\(land - 128\.0 \/ 255\.0\)/.test(G7.nb), 'дневная полоса снимается не тем серым, каким легла');
   ok(W.arteryLines.every(l => !l.tone || Math.abs(l.tone - 128) / 255 <= 0.06), 'своя светлота полосы оставляет ночью заметный след: ' + W.arteryLines.filter(l => l.tone).map(l => l.id + ' ' + l.tone));
 });
 
@@ -8482,8 +8484,11 @@ const nsRec = () => { const cv = { width: 0, height: 0, strokes: [], fills: [], 
     arc(x, y, r, a0, a1) { path.push({ c: [x, y, r], whole: a0 === 0 && Math.abs(a1 - 2 * Math.PI) < 1e-12 }); },
     stroke() { cv.strokes.push({ w: this.lineWidth, s: this.strokeStyle, ends: this.lineCap + ' ' + this.lineJoin, pts: path.slice() }); },
     fill() { const c = path.find(p => p.c); cv.fills.push(c ? { s: this.fillStyle, c: c.c, whole: c.whole && path.length === 1 } : { s: this.fillStyle, pts: path.slice() }); },
-    fillRect(x, y, w, h) { cv.rects.push({ s: this.fillStyle, r: [x, y, w, h] }); }, drawImage() {}, putImageData() {}, createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }) };
+    fillRect(x, y, w, h) { cv.rects.push({ s: this.fillStyle, r: [x, y, w, h] }); }, drawImage() {}, putImageData() {}, createLinearGradient: recGradient, createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }) };
   cv.getContext = () => ctx; return cv; };
+// краска мазка в точке холста, серым: ровная — своя, градиент — по проекции точки на его ход; пусто — null
+const nsGrey = (s, u, v) => { if (s === null) return null; const n = c => +/^rgb\((\d+),\1,\1\)$/.exec(c)[1]; if (typeof s === 'string') return n(s);
+  const [x0, y0, x1, y1] = s.line, t = Math.max(0, Math.min(1, ((u - x0) * (x1 - x0) + (v - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2))), [[a, p], [b, q]] = s.stops; if (s.stops.length !== 2 || a !== 0 || b !== 1) throw new Error('градиент не из двух остановок'); return n(p) + (n(q) - n(p)) * t; };
 const nsWithRec = fn => { const d = globalThis.document, was = d.createElement; d.createElement = t => (t === 'canvas' ? nsRec() : was(t)); try { return fn(); } finally { d.createElement = was; } };
 // сравнение больших списков: в сообщении — счёт и первое расхождение, а не оба списка целиком
 const nsSame = (a, b, m) => { const A = a.map(v => JSON.stringify(v)), B = b.map(v => JSON.stringify(v)); if (A.length !== B.length) throw new Error(`${m} ждали ${B.length}, вышло ${A.length}`);
@@ -8539,8 +8544,8 @@ const ns = () => NSc || (NSc = (() => {
 const nsDeg = (ax, ay, bx, by) => Math.atan2(ax * by - ay * bx, ax * bx + ay * by) * 180 / Math.PI;   // поворот от одного хода к другому: минус — влево (в мире юг — вниз)
 
 test('тропа от двери · две обычные линии мира — тропы городка той же ширины, последними в списке, после сборки мира; в плоской игре их нет; от пробы ?nightstreet= не осталось ничего', () => {
-  const N = ns(), G7 = g7(), src = f => read('../' + f), names = [DT.DOOR_TRAIL, DT.DOOR_WEST];
-  eq(names, ['road:town-p-door', 'road:town-p-door-west'], 'имена:');
+  const N = ns(), G7 = g7(), src = f => read('../' + f), names = [DT.DOOR_WEST, DT.DOOR_TRAIL];
+  eq(names, ['road:town-p-door-west', 'road:town-p-door'], 'имена, в порядке печати — светлая последней:');
   eq([W.arteryLines.slice(-2).map(l => l.id), W.doorTrails.map(l => l.id), names.map(id => W.arteryLines.filter(l => l.id === id).length)], [names, names, [1, 1]], 'линии тропы в мире:');
   // линия — как у прочих троп: вид, городок, поверхность, ширина соседей; длина вдоль неё — нарастающим счётом
   for (const l of [N.trail, N.back]) { let s = 0;
@@ -8581,9 +8586,14 @@ test('тропа от двери · ход: из-под ступени впер�
   const turns = P.slice(2).map((p, i) => nsDeg(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y, p.x - P[i + 1].x, p.y - P[i + 1].y)), left = -turns.filter(v => v < 0).reduce((a, b) => a + b, 0), right = turns.filter(v => v > 0).reduce((a, b) => a + b, 0);
   ok(left > 120 && right > 5 && right < 45, `дуга: влево ${left.toFixed(0)}°, вправо ${right.toFixed(0)}°`); ok(Math.max(...turns.map(Math.abs)) < 12, `дуга гранями: излом ${Math.max(...turns.map(Math.abs)).toFixed(0)}° в точке`);
   ok(P.every((p, i, a) => i === 0 || Math.hypot(p.x - a[i - 1].x, p.y - a[i - 1].y) < 4.5), 'звенья дуги длиннее 4,5 ед.: вблизи видны грани');
-  // к стыку ход распрямляется в одну сторону: на последних 60 ед. назад, влево, не качает. Волна в 12° читалась издали уступом
-  { let a = 0, low = 0, top0 = 0; for (let i = 1; i + 1 < n; i++) if (P[i].s > P[n - 1].s - 60) { a += nsDeg(run.x[i] - run.x[i - 1], run.y[i] - run.y[i - 1], run.x[i + 1] - run.x[i], run.y[i + 1] - run.y[i]); top0 = Math.max(top0, a); low = Math.min(low, a - top0); }
-    ok(low > -5 && a > 15, `у стыка ход качает: влево ${low.toFixed(0)}°, всего вправо ${a.toFixed(0)}°`); }
+  // дуга не качает. До самого левого курса поворот только влево: ось — с допуском у порога, ход пера — с 28 ед., дальше порога. Последние
+  // 60 ед. — только вправо: волна пера в 12° у стыка читалась издали уступом. За стыком гнётся сама тропа к костру (15° на первых 18 ед.) —
+  // она прежняя
+  const heads = (X, Y) => { const h = [0]; for (let i = 1; i + 1 < X.length; i++) h.push(h[i - 1] + nsDeg(X[i] - X[i - 1], Y[i] - Y[i - 1], X[i + 1] - X[i], Y[i + 1] - Y[i])); return h; };
+  const rise = h => { let v = h[0], m = 0; for (const a of h) { v = Math.min(v, a); m = Math.max(m, a - v); } return m; };          // наибольший поворот вправо по ходу
+  { const at = s => P.findIndex(p => p.s > s), bend = h => h.indexOf(Math.min(...h)) + 1, axis = heads(P.map(p => p.x), P.map(p => p.y)), pen = heads(run.x, run.y), tail = pen.slice(at(P[n - 1].s - 60));
+    const got = [rise(axis.slice(0, bend(axis))), rise(pen.slice(at(28), bend(pen))), rise(tail.map(v => -v)), tail[tail.length - 1] - Math.min(...tail)];
+    ok(got[0] < 7 && got[1] < 5 && got[2] < 5 && got[3] > 15, `ход качает: в дуге назад ось ${got[0].toFixed(0)}°, перо ${got[1].toFixed(0)}°; у стыка влево ${got[2].toFixed(0)}°, вправо ${got[3].toFixed(0)}°`); }
   // вглубь — ровно настолько, чтобы первый кадр её видел, и не длиннее нужного: напрямик 125 ед., у пробы было 240
   const top = Math.max(...run.y) - Y, len = P[n - 1].s; ok(top > 72 && top < 84, `тропа уходит от дома на ${top.toFixed(0)} ед.`); ok(len < 228 && len > 200, `длина тропы ${len.toFixed(0)} ед.`);
   ok(Math.abs(Math.hypot(P[n - 1].x - P[0].x, P[n - 1].y - P[0].y) - 125) < 2, 'дом или начало тропы к костру переехали: ход собирать заново');
@@ -8596,8 +8606,8 @@ test('тропа от двери · ход: из-под ступени впер�
 });
 
 test('тропа от двери · печатается как все дороги: днём — полосой в тон земли (и без ночной дороги), ночью — полотном полной ширины; прочее — до точки то, что было до неё', () => {
-  const N = ns(), two = [N.trail.id, N.back.id], TONE = 'rgb(128,128,128)', OWN = `rgb(${DT.DOOR_TONE},${DT.DOOR_TONE},${DT.DOOR_TONE})`;
-  // своё у тропы к костру одно — дневная полоса светлее прочих дорог, немного: ярче — и на стыке она обрывалась бы торцом
+  const N = ns(), two = [N.trail.id, N.back.id], TONE = 'rgb(128,128,128)', OWN = `rgb(${DT.DOOR_TONE},${DT.DOOR_TONE},${DT.DOOR_TONE}) → ${TONE}`, inkOf = q => (typeof q.s === 'string' ? q.s : q.s.stops.map(v => v[1]).join(' → '));
+  // своё у тропы к костру одно — дневная полоса светлее прочих дорог, немного: ярче — и ночью остаток выглядывал бы из-под полотна
   ok(DT.DOOR_TONE > 134 && DT.DOOR_TONE < 150, 'светлота дневной полосы тропы: ' + DT.DOOR_TONE); eq(W.arteryLines.filter(l => l.tone).map(l => [l.id, l.tone]), [[N.trail.id, DT.DOOR_TONE]], 'линии со своей светлотой:');
   // отпечатки мазков (ширина, краска, точки) сняты с main b415007: мир без тропы от двери печатается так же, как тогда. Если линии
   // мира у дома переложены — отпечатки снять заново с того кода, а не с этого
@@ -8613,7 +8623,7 @@ test('тропа от двери · печатается как все доро�
     nsSame(N.strokesBut(o, [...two, N.fire.id]), N.strokesBut(was, [N.fire.id]), name + ': мазки полотна:');
     for (const [cv, what, ink] of [[o.cv, 'тон', TONE], [o.road.g, 'дневная полоса', N.WHITE], [o.road.r, 'полотно', N.WHITE]]) for (const l of [N.trail, N.back]) {
       const Z = cv.strokes.filter(q => N.who(o, q, cv) === l.id), pts = N.wins(l.pts, L).reduce((a, [i, j]) => a + j - i + 1, 0);
-      eq([Z.length, Z.map(q => q.s), Z.map(q => +(q.w / o.k).toFixed(6)), Z.reduce((a, q) => a + q.pts.length, 0)], [1, [cv === o.cv && l === N.trail ? OWN : ink], [5], pts], `${name}, ${what}, ${l.id}: мазков, краска, ширина, точек:`); }
+      eq([Z.length, Z.map(inkOf), Z.map(q => +(q.w / o.k).toFixed(6)), Z.reduce((a, q) => a + q.pts.length, 0)], [1, [cv === o.cv && l === N.trail ? OWN : ink], [5], pts], `${name}, ${what}, ${l.id}: мазков, краска, ширина, точек:`); }
     // лентой в полотне лежат одни сходящие торцы, и торцов тропы от двери среди них нет
     const got = N.laid(o, o.road.r), want = N.ribbons(W.arteryLines, L, o.k);
     eq([o.cv.fills.length, o.road.g.fills.length, o.cv.rects.length, o.road.r.rects.length, o.road.g.rects.length, Object.keys(o.road).sort()], [0, 0, 0, 1, 1, ['g', 'land', 'r']], name + ': заливки тона и дневной полосы, прямоугольники и имена слоёв:');
@@ -8647,11 +8657,14 @@ test('тропа от двери · точка за точкой: днём от 
   // чем накрыта точка мира — краской последнего мазка над ней (ширина мазка — его), пусто — земля. Ближний ярус сцены дома
   const o = N.rec(N.HOME, 2), was = N.rec(N.HOME, 2, N.bare), ink = (o, cv, x, y) => { const u = (x - o.L.x0) * o.k, v = (y - o.L.y0) * o.k; let c = null;
     for (const q of cv.strokes) for (let i = 0; i + 1 < q.pts.length; i++) { const [ax, ay] = q.pts[i], dx = q.pts[i + 1][0] - ax, dy = q.pts[i + 1][1] - ay, t = Math.max(0, Math.min(1, ((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy || 1)));
-      if (Math.hypot(u - ax - dx * t, v - ay - dy * t) <= q.w / 2) { c = q.s; break; } } return c; };
+      if (Math.hypot(u - ax - dx * t, v - ay - dy * t) <= q.w / 2) { c = q.s; break; } } return c; }, grey = (o, cv, x, y) => { const g = nsGrey(ink(o, cv, x, y), (x - o.L.x0) * o.k, (y - o.L.y0) * o.k); return g === null ? null : Math.round(g); };
   // день: за улицей дома (она шириной 10 и сама светлее земли) до тропы была голая земля; полоса — тоном дорог, светлее земли квартала
-  const far = P.map((p, i) => i).filter(i => P[i].y > y1 + 18 && P[i].s < P[n - 1].s - 24);
+  const TOTAL = P[n - 1].s, far = P.map((p, i) => i).filter(i => P[i].y > y1 + 18 && P[i].s < TOTAL - TRN.TONE_FADE - 1);
   ok(far.length > 40, 'за улицей дома тропы почти нет: точек ' + far.length);
-  eq([[...new Set(far.map(i => ink(was, was.cv, P[i].x, P[i].y)))], [...new Set(far.map(i => ink(o, o.cv, P[i].x, P[i].y)))]], [[null], [`rgb(${DT.DOOR_TONE},${DT.DOOR_TONE},${DT.DOOR_TONE})`]], 'днём по ходу тропы: до неё и с ней:');
+  eq([[...new Set(far.map(i => grey(was, was.cv, P[i].x, P[i].y)))], [...new Set(far.map(i => grey(o, o.cv, P[i].x, P[i].y)))]], [[null], [DT.DOOR_TONE]], 'днём по ходу тропы: до неё и с ней:');
+  // у ступени она лежит поверх улицы и линии на запад — светлая сверху; к стыку за TONE_FADE ед. ровно сходит на общие 128, без торца
+  { const near = P.filter(p => p.y > y1 && p.s < 21), tail = P.filter(p => p.s >= TOTAL - TRN.TONE_FADE).map(p => grey(o, o.cv, p.x, p.y)); ok(near.length >= 5, 'у ступени точек хода мало'); eq([...new Set(near.map(p => grey(o, o.cv, p.x, p.y)))], [DT.DOOR_TONE], 'днём у самой ступени:');
+    ok(TRN.TONE_FADE === 40 && tail.length >= 12 && tail[0] >= DT.DOOR_TONE - 2 && tail[tail.length - 1] === 128 && tail.every((v, i) => i === 0 || (v <= tail[i - 1] && tail[i - 1] - v <= 3)), 'к стыку светлота сходит не ровно: ' + tail); }
   const toneAt = TRN.makeToneAt(W.D, W.R), ground = far.map(i => toneAt(P[i].x, P[i].y, W.heightAt(P[i].x, P[i].y)));
   ok(Math.max(...ground) < DT.DOOR_TONE / 255 - 0.09 && Math.min(...ground) > 0.3, 'полоса тропы не светлее земли под ней: земля ' + [Math.min(...ground), Math.max(...ground)].map(v => v.toFixed(2)));
   // то же — точками настоящего холста: ярус у дома, как его печатает игра, с тропой и без неё. Самописец мазков не видит ни земли,

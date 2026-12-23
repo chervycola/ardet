@@ -234,6 +234,16 @@ function nightRoadLay(rc, run, i0, i1, L, kx, ky) {
 // двор). Во втором ярусе точка тона — 4 ед., сами тропы — 4–5, а ярус этот бывает и под ногами: от дома до трассы мир не
 // дособирается. В его меру торцы кончались обрубком, а узкие тропы рвались на кольца кромки (проверка 23.12)
 export const NR_FINE = [1, 2, 1, 1];
+// дневная полоса своей светлоты (line.tone — у тропы от двери дома, doortrail.js): за последние TONE_FADE ед. сходит на общую, серую
+// 128, — в соседнюю тропу полоса входит без светлого торца (проверка 23.12). Ночью шейдер снимает всякую полосу как серую 128
+// (render.js), и от своей светлоты остаётся до 0,06 тона там, где полотно полосы не закрыло: на кадр — десяток-другой точек
+export const TONE_FADE = 40;
+function toneInk(c, line, L, kx, ky) {
+  const P = line.pts, e = P[P.length - 1], b = P.find(p => p.s > e.s - TONE_FADE), X = p => (p.x - L.x0) * kx, Y = p => (p.y - L.y0) * ky;
+  const g = c.createLinearGradient(X(b), Y(b), X(e), Y(e));
+  g.addColorStop(0, `rgb(${line.tone},${line.tone},${line.tone})`); g.addColorStop(1, 'rgb(128,128,128)');
+  return g;
+}
 export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null) {
   const W1 = L.nx + 1, H1 = L.ny + 1;
   const small = document.createElement('canvas'); small.width = W1; small.height = H1;
@@ -266,10 +276,7 @@ export function toneCanvas(L, toneAt, lines, RAISED, pxPerPoint, road = null) {
     const isRoad = rc && nightRoadLine(line), run = isRoad ? tips.get(line) || nightRoadRun(line) : null;
     const flush = i1 => {
       if (!open) return;
-      // дорога — серым 128; своя светлота — у тропы от двери дома (doortrail.js, tone). Ночью шейдер снимает полосу как 128
-      // (render.js), и от своей светлоты остаётся 0,06 тона там, где полотно полосы не закрыло: на кадр — десяток-другой точек
-      const ink = water ? 26 : line.tone || 128;
-      c.strokeStyle = `rgb(${ink},${ink},${ink})`;
+      c.strokeStyle = water ? 'rgb(26,26,26)' : line.tone ? toneInk(c, line, L, kx, ky) : 'rgb(128,128,128)';
       c.lineWidth = Math.max(1, 2 * hw * kx); c.stroke(); open = false;
       if (!rc) return;
       // дневная полоса — теми же мазками, что тон: дорога ночи — светом, всё, что легло поверх неё (вода, улицы, рельсы), — режет

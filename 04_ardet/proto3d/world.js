@@ -97,7 +97,6 @@ buildFinds(); buildFindProps();
 // в плоской игре их нет. Ложатся после сборки, поверх готового мира: ни одна вещь из-за них не сдвинулась
 export const doorStep = (() => {
   const h = locations.find(l => l.id === 'wake_house'), row = TOWN_BUILDS.find(b => b[0] === 'wake_house');
-  if (!h || !row) return null;
   const k = row[2], x = h.x + h.w / 2 + row[3][0], y = h.y + h.h + row[3][1], [x0, x1, z0, z1] = HOUSE_STEP;
   return [x + x0 * k, y + z0 * k / ZS, x + x1 * k, y + z1 * k / ZS];
 })();

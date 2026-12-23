@@ -18,8 +18,8 @@ const STREET = 'road:q-main', TO_FIRE = 'road:town-p-quarter', WEST = 'road:west
 // видит. Тропа у самой стены лежала бы под кадром, и куда идти, было бы не видно; на телефоне стоя кадр ещё и узкий — по 14° в стороны
 const DOOR_OUT = [[-1, 16], [-3, 34], [-2, 50], [3, 65], [15, 76], [32, 77], [62, 57], [97, 19]];
 // Днём полоса к костру светлее прочих дорог (те — серым 128, terrain.js toneCanvas): земля квартала у двери сама светлая, и в 128
-// тропа читалась не лучше улицы у церкви, а та вдвое шире и уводит прочь от огня (проверка 23.12). Ярче не надо: на стыке с тропой
-// к костру полоса обрывалась бы заметным торцом
+// тропа читалась не лучше улицы у церкви, а та вдвое шире и уводит прочь от огня (проверка 23.12). К стыку с тропой к костру
+// светлота сходит на общую. Ярче нельзя: остаток полосы выглядывал бы ночью из-под полотна (terrain.js toneInk)
 export const DOOR_TONE = 143;
 const UNDER = 2;                                                             // начало уходит под ступень: круглый торец прячется под ней
 const dir = (a, b) => { const l = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: (b.x - a.x) / l, y: (b.y - a.y) / l }; };
@@ -38,7 +38,8 @@ function smoothThrough(Q, t0, t1) {
 }
 // step — ступень дома прямоугольником мира [x0, y0, x1, y1]; передний край — южный. Кладёт обе линии в lines и отдаёт их.
 // Направление у обеих — от двери: на стыке ход идёт туда же, куда у соседа, и рука пера (nightRoadRun) отводит оба полотна в одну
-// сторону — стык без шага. Нет улицы дома или её троп — класть нечего
+// сторону — стык без шага. Полоса к костру ложится последней: у ступени обе идут вместе, и верхней должна быть светлая. Нет улицы
+// дома или её троп — класть нечего
 export function layDoorTrail(lines, step) {
   const by = id => lines.find(l => l.id === id), street = by(STREET), fire = by(TO_FIRE), west = by(WEST);
   if (!street || !fire || !west || !step) return [];
@@ -50,7 +51,7 @@ export function layDoorTrail(lines, step) {
   if (axis.length < 3) return [];
   const lay = (id, P, own = {}) => { let s = 0; const line = { kind: 'road', id, town: true, ...own, pts: P.map((p, i) => ({ x: p.x, y: p.y, s: i ? s += Math.hypot(p.x - P[i - 1].x, p.y - P[i - 1].y) : 0, st: 'trail', hw })) }; lines.push(line); return line; };
   return [
-    lay(DOOR_TRAIL, smoothThrough([door, ...O, f0], dir(door, O[0]), dir(f0, f1)), { tone: DOOR_TONE }),
     lay(DOOR_WEST, smoothThrough([door, ...axis, w0], dir(door, axis[0]), dir(w0, w1))),
+    lay(DOOR_TRAIL, smoothThrough([door, ...O, f0], dir(door, O[0]), dir(f0, f1)), { tone: DOOR_TONE }),
   ];
 }
