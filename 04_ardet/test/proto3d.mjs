@@ -9027,6 +9027,135 @@ test('край · кольцо огня — порог: в огне мир то�
   const path = []; for (let y = 22300; y < 22700; y += 4) path.push(y); for (const y of [...path, ...path.slice().reverse()]) { const q = z(12600, y); if (q.ring !== cur.ring) { seen.push(`${cur.ring}→${q.ring}`); cur = q; } }
   eq(seen, ['9→11', '11→9'], 'швы:');
 });
+// ── край · звук (undersound.js, конец): вместо звука — запись узлов: время ведёт проверка, у параметра честный счёт автоматики,
+// поэтому скачок громкости (щелчок) виден числом. Каждой проверке — свой модуль: контекст у него один на всю жизнь
+const EDGE_SND = []; for (let k = 0; k < 9; k++) EDGE_SND.push(await import('../proto3d/undersound.js?край=' + k));
+function tapeAudio(fn, { state = 'running', win = true, nav = null } = {}) {
+  const T = { t: 0, state, ctx: 0, woke: 0, nodes: [], timers: [], sr: 48000 };
+  class Par { constructor(v) { this.v0 = v; this.ev = []; }
+    get value() { return this.at(T.t); } set value(v) { this.v0 = v; this.ev = []; }
+    add(k, t, v, tau) { ok(Number.isFinite(t) && Number.isFinite(v) && t >= T.t - 1e-9, `автоматика в прошлом или не число: ${k} ${t} ${v}`); this.ev.push({ k, t, v, tau }); this.ev.sort((a, b) => a.t - b.t); return this; }
+    setValueAtTime(v, t) { return this.add('set', t, v); } linearRampToValueAtTime(v, t) { return this.add('lin', t, v); } setTargetAtTime(v, t, tau) { return this.add('to', t, v, tau); }
+    exponentialRampToValueAtTime(v, t) { ok(v > 0, 'показательный разгон к нулю'); return this.add('exp', t, v); }
+    cancelScheduledValues(t) { this.ev = this.ev.filter(e => e.t < t - 1e-9); return this; }
+    at(t) { let v = this.v0, a = null; const now = (e, x) => (e && e.k === 'to' ? e.v + (e.from - e.v) * Math.exp(-(x - e.t) / e.tau) : v);
+      for (const e of this.ev) { if (e.t > t) { if (e.k === 'lin' || e.k === 'exp') { const q = a ? a.t : 0, u = (t - q) / (e.t - q || 1); return e.k === 'lin' ? v + (e.v - v) * u : v * (e.v / v) ** u; } break; } e.from = v = now(a, e.t); if (e.k !== 'to') v = e.v; a = e; }
+      return now(a, t); } }
+  class Node { constructor(kind, pars = {}) { this.kind = kind; this.to = []; this.from = []; for (const k in pars) this[k] = new Par(pars[k]); T.nodes.push(this); }
+    connect(n) { this.to.push(n); if (n.from) n.from.push(this); return n; } disconnect() { this.to = []; this.off = true; }
+    start(t = T.t) { this.on = Math.max(t, T.t); } stop(t = T.t) { this.end = Math.max(t, T.t); } setPeriodicWave(w) { this.wave = w; } }
+  const buf = (c, n, sr) => { const d = Array.from({ length: c }, () => new Float32Array(n)); return { length: n, sampleRate: sr, duration: n / sr, getChannelData: k => d[k] }; };
+  class AC { constructor() { T.ctx++; this.sampleRate = T.sr; this.destination = { kind: 'динамик', from: [] }; T.ac = this; } get currentTime() { return T.t; } get state() { return T.state; } resume() { T.woke++; return Promise.resolve(); }
+    createBuffer(c, n, sr) { return buf(c, n, sr); } createPeriodicWave(re, im) { return { re, im }; } }
+  for (const [k, p] of Object.entries({ Gain: { gain: 1 }, Oscillator: { frequency: 440, detune: 0 }, BufferSource: { playbackRate: 1, detune: 0 }, BiquadFilter: { frequency: 350, detune: 0, Q: 1, gain: 0 }, StereoPanner: { pan: 0 }, WaveShaper: {}, Convolver: {}, Delay: { delayTime: 0 } })) AC.prototype['create' + k] = () => new Node(k, p);
+  const was = { win: Object.getOwnPropertyDescriptor(globalThis.window, 'AudioContext'), webkit: globalThis.window.webkitAudioContext, st: globalThis.setTimeout, ct: globalThis.clearTimeout, now: Date.now, nav: Object.getOwnPropertyDescriptor(globalThis, 'navigator') };
+  let id = 1; globalThis.setTimeout = (f, ms = 0) => { T.timers.push({ id, at: T.t + ms / 1000, f }); return id++; }; globalThis.clearTimeout = i => { T.timers = T.timers.filter(q => q.id !== i); }; Date.now = () => 1e12 + T.t * 1000;
+  Object.defineProperty(globalThis.window, 'AudioContext', { value: win ? AC : undefined, configurable: true, writable: true }); globalThis.window.webkitAudioContext = undefined;
+  Object.defineProperty(globalThis, 'navigator', { value: nav || {}, configurable: true, writable: true });
+  T.go = (sec, f = () => {}, fps = 60, see = () => {}) => { for (let i = 0, n = Math.round(sec * fps); i < n; i++) { T.t += 1 / fps; for (const q of T.timers.filter(q => q.at <= T.t)) { T.timers.splice(T.timers.indexOf(q), 1); q.f(); } f(T.t); see(T.t); } };
+  T.live = () => T.nodes.filter(n => n.on !== undefined && !(n.end <= T.t) && !(n.kind === 'BufferSource' && !n.loop && T.t > n.on + 0.2)); T.out = () => T.ac.destination.from; T.bus = () => T.out()[0].from.filter(n => !n.off);
+  try { return fn(T); } finally { if (was.win) Object.defineProperty(globalThis.window, 'AudioContext', was.win); else delete globalThis.window.AudioContext; globalThis.window.webkitAudioContext = was.webkit; globalThis.setTimeout = was.st; globalThis.clearTimeout = was.ct; Date.now = was.now; if (was.nav) Object.defineProperty(globalThis, 'navigator', was.nav); }
+}
+const edgeDice = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+test('край · звук: пока зовут нулём, контекста нет или он спит — ни узла и ни ошибки; спящий будят не чаще раза в секунду; до жеста контекст не заводят', () => {
+  const U = EDGE_SND[0], all = k => { U.fireWall(k); U.edgeCall(k); U.gateFall(); U.fallHush(); U.sinkSand(2); };
+  tapeAudio(() => { all(1); all(NaN); }, { win: false });
+  tapeAudio(T => { T.go(2, () => { U.fireWall(0); U.edgeCall(0); U.fireWall(-1); U.edgeCall(undefined); U.fallHush(); }); eq(T.ctx, 0, 'ноль завёл контекст:'); });
+  tapeAudio(T => { T.go(3, () => all(1)); eq(T.ctx, 0, 'контекст до жеста:'); }, { nav: { userActivation: { hasBeenActive: false } } });
+  tapeAudio(T => { T.go(4, () => all(1)); eq([T.ctx, T.nodes.length], [1, 1], 'спит — а узлы есть:'); ok(T.woke >= 2 && T.woke <= 5, `будили ${T.woke} раз за 4 с`); T.state = 'interrupted'; T.go(1, () => all(1)); eq(T.nodes.length, 1, 'прерван — а узлы есть:');
+    T.state = 'running'; T.go(1, () => { U.fireWall(1); U.edgeCall(0.5); }); ok(T.live().length > 8, 'проснулся, а тихо'); U.fallHush(); T.go(1); }, { state: 'suspended', nav: { userActivation: { hasBeenActive: true } } });
+});
+test('край · звук: узлы не копятся — сто двадцать вызовов в секунду держат одну связку; ноль — и через три секунды снято всё', () => {
+  const U = EDGE_SND[1];
+  tapeAudio(T => {
+    T.go(3, () => { U.fireWall(1); U.edgeCall(1); }, 120); const fixed = () => T.live().filter(n => n.loop || n.kind === 'Oscillator'), a = fixed().length, made = T.nodes.length, flt = () => T.nodes.filter(n => n.kind === 'BiquadFilter').length, f0 = flt();
+    ok(a > 10 && a < 24, `источников ${a}`); T.go(20, () => { U.fireWall(1); U.edgeCall(1); }, 120); eq([fixed().length, flt()], [a, f0], 'связка выросла:');
+    ok(T.nodes.length - made < 20 * 14, `за 20 с узлов прибыло ${T.nodes.length - made} — только щелчки`); ok(T.nodes.length - made > 20, 'щелчков нет');
+    eq(T.out().length, 1, 'мимо общей громкости:'); eq(T.bus().length, 1, 'выходов у края:');
+    T.go(3, () => { U.fireWall(0); U.edgeCall(0); }); eq(T.live().length, 0, 'ноль, а источники идут:'); eq(T.bus()[0].from.filter(n => !n.off).length, 0, 'слои не сняты:');
+    const n = T.nodes.length; T.go(2, () => { U.fireWall(0); U.edgeCall(0); }); eq(T.nodes.length, n, 'ноль ставит узлы:');
+    for (let k = 0; k < 40; k++) T.go(0.1, () => { U.fireWall(k % 2 ? 0.4 : 0); U.edgeCall(k % 2 ? 0.4 : 0); }); eq(T.bus()[0].from.filter(q => !q.off).length, 2, 'мигание нулём плодит слои:'); ok(fixed().length <= a, `мигание: источников ${fixed().length}`);
+  });
+});
+test('край · звук: щелчков нет — громкость слоёв едет разгоном при любых скачках близости; кадры кончились (вкладка скрыта, дом) — за три секунды стихает само', () => {
+  const U = EDGE_SND[2];
+  tapeAudio(T => {
+    U.fireWall(0.5); U.edgeCall(0.5); const L = T.bus()[0].from.slice(); eq(L.length, 2, 'слоёв:'); let was = null, step = 0, top = 0;
+    const see = t => { for (let q = t; q < t + 1 / 60; q += 0.001) { const v = L.map(n => n.gain.at(q)); v.forEach((x, i) => { step = Math.max(step, was ? Math.abs(x - was[i]) : 0); top = Math.max(top, x); }); was = v; } };
+    let k = 0; T.go(6, () => { k++; const v = [1, 0, 0.2, 1, 0.05, 0.9][Math.floor(k / 17) % 6]; U.fireWall(v); U.edgeCall(v); }, 60, see);
+    ok(step < 0.006, `скачок громкости за миллисекунду ${step.toFixed(4)}`); ok(top > 0.5 && top <= 1, `громкость слоя до ${top.toFixed(2)}`);
+    T.go(1, () => { U.fireWall(1); U.edgeCall(1); }, 60, see); const loud = L.map(n => n.gain.at(T.t)); T.go(0.8, () => {}, 60, see); L.forEach((n, i) => ok(n.gain.at(T.t) > loud[i] * 0.95, 'редкие кадры рвут звук'));
+    T.go(2.2, () => {}, 60, see); L.forEach(n => ok(n.gain.at(T.t) < 0.02, `без кадров звучит ${n.gain.at(T.t).toFixed(3)}`)); ok(step < 0.006, 'щелчок на уходе'); T.go(1); eq(T.live().length, 0, 'без кадров узлы остались:');
+  });
+});
+test('край · звук: стена — издали один низ, вблизи пламя и треск; треск редкий и по часам, а не по кадрам; гул дёргается, а высота не гуляет', () => {
+  const U = EDGE_SND[3];
+  tapeAudio(T => {
+    const air = () => T.nodes.filter(n => n.kind === 'BiquadFilter' && n.type === 'lowpass' && n.to.some(q => q.from && T.bus()[0].from.includes(q)))[0], snaps = () => T.nodes.filter(n => n.kind === 'BufferSource' && !n.loop);
+    T.go(3, () => U.fireWall(0.15)); const far = air().frequency.at(T.t), vol = T.bus()[0].from[0].gain.at(T.t); T.go(3, () => U.fireWall(1)); const near = air().frequency.at(T.t);
+    ok(far < 500 && near > 3500, `слышно до ${far.toFixed(0)} Гц издали и до ${near.toFixed(0)} вблизи`); ok(vol < 0.15 && T.bus()[0].from[0].gain.at(T.t) > 0.85, 'близость не слышна');
+    const n0 = snaps().length; T.go(60, () => U.fireWall(1), 30); const a = snaps().length - n0; T.go(60, () => U.fireWall(1), 120); const b = snaps().length - n0 - a;
+    ok(a > 25 && a < 110 && b > 25 && b < 110, `щелчков в минуту: ${a} при 30 кадрах, ${b} при 120`);
+    const at = snaps().map(n => n.on).sort((x, y) => x - y), gaps = at.slice(1).map((x, i) => x - at[i]); ok(gaps.some(g => g < 0.16) && gaps.some(g => g > 2), 'треск ровный, как часы');
+    for (const f of T.nodes.filter(n => n.kind === 'BiquadFilter' && n !== air())) eq([f.frequency.ev.length, f.frequency.from], [0, undefined], 'высота гула гуляет, как у ветра:');
+    const flaps = T.nodes.filter(n => n.loop && n.playbackRate.v0 * T.sr > 8 && n.playbackRate.v0 * T.sr < 40); eq(flaps.length, 2, 'хлопков пламени:');
+  });
+});
+test('край · звук: огонь в проходе ложится раз — гул съезжает вниз за две с половиной секунды, потом выдох, потом угли, каждый тише', () => {
+  const U = EDGE_SND[4];
+  tapeAudio(T => {
+    T.go(2, () => U.fireWall(1)); const n0 = T.nodes.length, body = T.nodes.filter(n => n.kind === 'BiquadFilter' && n.type === 'bandpass')[0]; U.gateFall(); const mine = T.nodes.slice(n0), t0 = T.t; U.gateFall(); U.gateFall(); eq(T.nodes.length, n0 + mine.length, 'второй раз поверх первого:');
+    const bp = mine.filter(n => n.kind === 'BiquadFilter' && n.type === 'bandpass'); eq(bp.length, 3, 'осадка в две полосы и выдох:');
+    for (const b of bp.slice(0, 2)) ok(b.frequency.at(t0 + 2.5) < b.frequency.at(t0) / 4, 'гул не осел'); ok(bp[0].frequency.at(t0 + 2.5) < 70, ''); const g = b => b.to[0].gain;
+    ok(g(bp[0]).at(t0 + 0.6) > 0.2 && g(bp[0]).at(t0 + 2.5) < 0.001, 'осадка не кончилась за 2,5 с'); ok(bp[2].from[0].on >= t0 + 1.9 && g(bp[2]).at(t0 + 2.4) > 0.02 && g(bp[2]).at(t0 + 3.6) < 0.001, 'выдох не после осадки');
+    const coal = mine.filter(n => n.kind === 'BufferSource' && !n.loop); ok(coal.length >= 4 && coal.length <= 8, `углей ${coal.length}`); const at = coal.map(n => n.on - t0), lv = coal.map(n => n.to[0].gain.v0); ok(at[0] > 2.4 && at[at.length - 1] < 6, `угли ${at.map(x => x.toFixed(1))}`); ok(lv.every((x, i) => !i || x < lv[i - 1]) && at.every((x, i) => !i || x > at[i - 1]), 'угли не затихают');
+    T.go(2.6, () => U.fireWall(0.6)); ok(body.detune.at(T.t) < -900, `стена не осела: ${body.detune.at(T.t)}`); T.go(10, () => U.fireWall(0.6)); ok(body.detune.at(T.t) > -120, 'стена не поднялась'); const k = T.nodes.length; U.gateFall(); ok(T.nodes.length > k, 'на другую ночь огонь лёг молча');
+  });
+});
+test('край · звук: миг падения — стена, зов и огонь прохода гаснут за 60–90 мс ровным спуском; дальше тихо; позвали снова — встают заново', () => {
+  const U = EDGE_SND[5];
+  tapeAudio(T => {
+    T.go(4, () => { U.fireWall(0.7); U.edgeCall(1); }); U.gateFall(); const b = T.bus(); eq(b.length, 1, ''); const t = T.t; U.fallHush(); const g = x => b[0].gain.at(t + x); let step = 0; for (let x = 0; x < 0.1; x += 0.001) step = Math.max(step, g(x) - g(x + 0.001));
+    eq(g(0), 1, 'обрыв с места:'); ok(g(0.06) > 0 && g(0.09) === 0, `гаснет: 60 мс — ${g(0.06).toFixed(2)}, 90 мс — ${g(0.09).toFixed(2)}`); ok(step < 0.02, `щелчок ${step.toFixed(3)}`);
+    T.go(0.4); eq(T.bus().length, 0, 'после обрыва выход не снят:'); const n = T.nodes.length; T.go(6); eq([T.nodes.length, T.live().length], [n, 0], 'в тишине что-то живёт:');
+    U.sinkSand(2.2); ok(T.nodes.length > n && T.bus().length >= 1, 'песок молчит'); T.go(1, () => { U.fireWall(0.5); U.edgeCall(0.3); }); const nb = T.nodes.filter(q => q.kind === 'Gain' && q.from.length === 2 && q.to[0] === T.out()[0]); ok(T.live().length > 8, 'позвали снова — тихо'); U.fallHush(); U.fallHush(); T.go(4); eq(T.live().length, 0, '');
+  });
+});
+test('край · звук: песок — шелест глохнет сверху вниз и кончается раньше срока, последняя песчинка — одна и ровно на нём', () => {
+  const U = EDGE_SND[6];
+  tapeAudio(T => {
+    T.go(0.1); U.sinkSand(2.2); const t = T.t, n = T.nodes.length; U.sinkSand(2.2); eq(T.nodes.length, n, 'дважды:'); const lid = T.nodes.filter(q => q.kind === 'BiquadFilter' && q.frequency.ev.length)[0], g = lid.to[0].gain, last = T.nodes.filter(q => q.kind === 'Oscillator');
+    ok(lid.frequency.at(t) > 6000 && lid.frequency.at(t + 1.1) > 2500 && lid.frequency.at(t + 1.98) < 400, 'не глохнет'); let up = 0; for (let x = 0; x < 2; x += 0.05) if (lid.frequency.at(t + x + 0.05) > lid.frequency.at(t + x)) up++; eq(up, 0, 'светлеет:');
+    ok(g.at(t + 0.6) > 0.25 && g.at(t + 1.7) < g.at(t + 1) && g.at(t + 1.99) < 0.001, 'к концу не тише'); eq(last.length, 1, 'последних песчинок:'); ok(Math.abs(last[0].on - t - 2.2) < 0.01 && last[0].end - last[0].on < 0.1, 'песчинка не на сроке'); ok(last[0].to[0].gain.at(t + 2.206) < 0.05, 'песчинка громкая');
+    T.go(2.6); eq(T.live().length, 0, 'песок не кончился:');
+  });
+});
+test('край · зов: интонация — вопрос взлетает на последнем ударном, обещание сходит и не договаривает, «сейчас скажу» поднимается и закрывает рот', () => {
+  const { callPhrase } = EDGE_SND[7], rnd = edgeDice(23), med = a => a.slice().sort((x, y) => x - y)[a.length >> 1], durs = []; let sec = 0, syl = 0;
+  for (let n = 0; n < 900; n++) {
+    const kind = ['ask', 'vow', 'near'][n % 3], P = callPhrase(kind, rnd), hi = P.f.reduce((a, q) => (q[1] > a[1] ? q : a)), m = med(P.f.map(q => q[1])), end = P.f[P.f.length - 1][1], N = P.syl.length, from2 = P.syl[Math.max(0, N - 2)].t;
+    ok(N >= 2 && N <= 9 && P.len < 3.4, `${kind}: слогов ${N}, ${P.len.toFixed(1)} с`); for (const q of [P.f, P.a, P.n, P.m]) q.forEach((x, i) => ok(x.every(Number.isFinite) && (!i || x[0] >= q[i - 1][0]), `${kind}: дорожка назад`));
+    if (kind === 'ask') ok(hi[0] > from2 && hi[1] - m >= 4.5, `вопрос не поднялся: ${P.f.map(q => q[1].toFixed(1))}`);
+    if (kind === 'vow') ok(hi[0] < P.len * 0.62 && end < hi[1] - 3 && end > -3, `обещание не сошло: ${P.f.map(q => q[1].toFixed(1))}`);
+    if (kind === 'near') { ok(end === hi[1] && end - P.f[0][1] >= 3.5, 'не поднялось'); ok(P.syl[0].t > 0.3 && P.n[1][1] > 0.2 && P.a[0][1] === 0, 'нет вдоха'); ok(P.m[P.m.length - 1][1] < 300 && P.a[P.a.length - 2][1] >= 0.9, 'не оборвалось на полуслове'); }
+    eq([P.a[0][1], P.a[P.a.length - 1][1], P.n[P.n.length - 1][1]], [0, 0, 0], kind + ' — края фразы не в тишине:');
+    // гласный не стоит: рот за полсекунды уходит с места; соседние слоги — разными ртами
+    const mouth = t => { let i = 1; while (i < P.m.length - 1 && P.m[i][0] < t) i++; const a = P.m[i - 1], b = P.m[i], u = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0] || 1))); return [Math.log(a[1] + (b[1] - a[1]) * u), Math.log(a[2] + (b[2] - a[2]) * u)]; };
+    for (let t = P.syl[0].t; t < P.len - 0.15; t += 0.02) { const o = mouth(t); let u = t; while (u < P.len && Math.abs(mouth(u)[0] - o[0]) + Math.abs(mouth(u)[1] - o[1]) < 0.1) u += 0.01; ok(u - t < 0.5, `${kind}: гласный стоит ${(u - t).toFixed(2)} с`); }
+    const s0 = P.syl[0].t; sec += P.syl[N - 1].t + P.syl[N - 1].d - s0; syl += N; durs.push(...P.syl.map(s => s.d));
+  }
+  const rate = syl / sec, mean = durs.reduce((a, b) => a + b) / durs.length, cv = Math.sqrt(durs.reduce((a, b) => a + (b - mean) ** 2, 0) / durs.length) / mean; ok(rate > 3 && rate < 6, `слогов в секунду ${rate.toFixed(1)}`); ok(cv > 0.25, `ритм ровный: ${cv.toFixed(2)}`);
+});
+test('край · зов: у каждого захода свои голоса; издали двое, у кромки пятеро; низ садится от 55 к 36,7 герца и звучит обертонами; постоял — отходит', () => {
+  const U = EDGE_SND[8], seen = [], real = Math.random; Math.random = edgeDice(4);
+  try { tapeAudio(T => {
+    const saws = () => T.nodes.filter(n => n.kind === 'Oscillator' && n.type === 'sawtooth' && !(n.end <= T.t)), bass = () => T.nodes.filter(n => n.wave && !(n.end <= T.t))[0], layer = () => T.bus()[0].from.filter(n => !n.off)[0].gain.at(T.t);
+    for (let k = 0; k < 3; k++) { T.go(6, () => U.edgeCall(0.1)); eq(saws().length, 2, 'голосов издали:'); const b0 = bass().frequency.at(T.t), far = layer(); ok(b0 > 50 && b0 < 55.1, `низ издали ${b0.toFixed(1)}`);
+      T.go(8, () => U.edgeCall(1)); eq(saws().length, 5, 'голосов у кромки:'); const b1 = bass().frequency.at(T.t), near = layer(); ok(Math.abs(b1 - 36.7) < 0.2, `низ у кромки ${b1.toFixed(1)}`); ok(near > far * 2, 'не громче'); ok(bass().wave.re.filter((x, i) => i > 6 && Math.hypot(x, bass().wave.im[i]) > 0.1).length >= 8, 'в телефоне низа не слышно — нет обертонов');
+      T.go(5, () => U.edgeCall(0.1)); ok(bass().frequency.at(T.t) > 52 && layer() < near * 0.5, 'постоял — а не отпустило'); seen.push(saws().map(n => n.frequency.v0.toFixed(1)).join()); T.go(3, () => U.edgeCall(0)); eq(T.live().length, 0, 'не снят:'); }
+  }); } finally { Math.random = real; }
+  eq(new Set(seen).size, 3, 'заходы на один голос:');
+});
 
 console.log(`${pass}/${pass + fail} passed`);
 if (fail) process.exit(1);
