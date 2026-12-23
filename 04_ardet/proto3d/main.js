@@ -1905,7 +1905,7 @@ function fallStep(dt) {
   if (F.t < FALL.LEN || FALL_Q !== null) return;
   F.done = true;
   noteFall(F.elem); TALK.talkFell();                       // у порога — песок или лужа; W в городке встретит как вернувшегося
-  loadScene('wake').then(() => { S.fall = null; rot = makeRot(); edgeW = makeEdgeW(); edgeWOut = null; edgeWSim = null; }, fail);
+  loadScene('wake').then(() => { S.fall = null; rot = makeRot(); Object.assign(edgeSt, makeEdge()); edgeW = makeEdgeW(); edgeWOut = null; edgeWSim = null; }, fail);
 }
 function lookLag(dt) {                                    // камера догоняет палец
   if (!lookPend.x && !lookPend.y) return;
