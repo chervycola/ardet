@@ -793,7 +793,7 @@ async function loadScene(key, first = false) {
   // карточки эстакады из игры (линия неба над городком) под формой не нужны: прячутся там, где встала форма
   if (flyPath) for (const c of cards) { const T = c.thing; if (T.kind !== 'линия неба' || !inTown(T.ax, T.gy)) continue; hidden.add(c); }
   R.setHoles(holes); if (R.holes.dropped) console.warn('проёмов больше, чем берёт земля:', R.holes.dropped);
-  if (RUIN) for (const f of quarterRuins(statics, { cx: CX, cy: CY, ZS, box: FARBOX, ground: groundY, road: (x, y, r) => W.onArtery(x, y, r), clear: inClear, quiet: (x, y) => doorFree(x, y, [WHL.x + WHL.w / 2, WHL.y + WHL.h], [SCENES.fire.cx, SCENES.fire.cy]) })) blockers.push(f);   // квартал: печные трубы, огрызки стен, груды
+  if (RUIN) for (const f of quarterRuins(statics, { cx: CX, cy: CY, ZS, box: FARBOX, ground: groundY, road: (x, y, r) => W.onArtery(x, y, r), clear: inClear, quiet: (x, y) => doorFree(x, y, [WHL.x + WHL.w / 2, WHL.y + WHL.h], [SCENES.fire.cx, SCENES.fire.cy]) })) blockers.push(f);   // квартал: цоколи, печные трубы, фонари, машины
   solidLocs = W.locations.filter(q => !formed.has(q.id) && !(RUIN && !RUIN_KEEP.has(q.id) && townSpot(q.x + q.w / 2, q.y + q.h)));                             // в портал церкви войти можно: плоская рамка места больше не держит
   if (CY + 900 > TOWN.y1 + RINGS_D + FIRE_W) wasteScatter(statics, { cx: CX, cy: CY, ground: groundY });   // за огнём, на юге
   if (statics.count) R.setModel('statics', statics.out());
@@ -1014,7 +1014,7 @@ async function loadScene(key, first = false) {
     house: HST,
     life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug,
     zone: () => ({ ring: curZone.ring, side: curZone.side }), seam: () => seam && { kind: seam.kind, stage: seam.stage, k: seam.k, t: seam.t },
-    ruin: () => RUIN, wholes: () => wholes.map(q => ({ id: q.id, k: +q.k.toFixed(2) })),
+    ruin: () => RUIN, wholes: () => wholes.map(q => ({ id: q.id, k: +q.k.toFixed(2) })), figIds: () => figs.map(f => f.l && f.l.id), foot: footY, floors, solid: (x, y, cur) => W.isBlocked(x - 6, y - 23, solidLocs, cur),
     edge: () => ({ ...edgeSt, level: rot.level, still: rot.still, fall: S.fall && { ...S.fall }, w: edgeWOut && { ...edgeWOut }, rim: rimOn, mem: { ...edgeMem } }), talk: () => talk && { i: talk.i, lines: [...talk.lines], opts: (talk.opts || []).map(o => o.label), done: talk.done },
     pot: () => ({ still: potStill, reveal: [...potReveal] }), tulip: () => tulip && { p: tulip.p, ww: tulip.ww, plane: S.t - planeT, st: planeSt } };   // для проверок снаружи (shot.mjs и ходовые)
   // лист по часу: на какой час напечатан, сколько построек от часа зависит, сколько ещё ждут, сколько перепечатано, самый долгий кадр перепечатки, мс
@@ -2242,7 +2242,7 @@ function openText(o, front = false) {
   { const pl = placeLine(o), el = lookPlaceEl(); el.textContent = pl; el.hidden = !pl; }   // печать места — малой строкой под именем
   putPage(lookLines[0]);
   $('p3look').classList.toggle('more', lookLines.length > 1);
-  // своя печать вещи — крупно поперёк слов (дверь); печать канцелярии (o.act: «подлинник уничтожен по акту», «погашено») — под словами, кривовато
+  // своя печать вещи — крупно поперёк слов (дверь); печать канцелярии (o.act: ruins.js STAMPS) — под словами, кривовато
   { const st = $('p3lookStamp'), a = o.stamp ? '' : o.act || ''; st.textContent = o.stamp || a; st.hidden = !st.textContent; $('p3look').classList.toggle('stamped', !!o.stamp); $('p3look').classList.toggle('acted', !!a); }
   $('p3look').hidden = false; S.lookOpen = true; $('p3').classList.add('looking');
 }
