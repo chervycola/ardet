@@ -36,6 +36,15 @@ function strongbox(m) {                                                         
   m.push().move(1.6, 14.6, 1.7); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, b = (k + 1) / 8 * TAU, P = (u, r, z) => [Math.sin(u) * r, Math.cos(u) * r, z]; m.quad(P(a, 2.1, 0), P(b, 2.1, 0), P(b, 3, 0), P(a, 3, 0), iron); } for (let k = 0; k < 3; k++) { m.push().rotZ(k * TAU / 6 + 0.2).box(-2.4, -0.28, -0.2, 2.4, 0.28, 0.1, iron).pop(); } m.pop();
   m.box(1, 19.4, 0.9, 2.2, 21.2, 1.2, iron);
 }
+// от флигеля бюро находок — один стеллаж: полки пусты, вещи разобраны; на верхней висит последняя бирка, и на ней ничего не написано
+const LOST = { x: 74, z: -7 };
+function lostShelf(m, g) {
+  const id = m.id(), o = T(0.2, { id }), W = 9.6, D = 4.4, H = 27; m.push().move(LOST.x, g(LOST.x, LOST.z), LOST.z).rotY(-0.16).rotZ(-0.045);
+  for (const [x, z, h] of [[-W, 0, H], [W, 0, H - 1.4], [-W, -D, H], [W, -D, H - 5]]) m.box(x - 0.55, -5, z - 0.55, x + 0.55, h, z + 0.55, o);
+  for (const [y, r] of [[5.4, 0], [11.6, 0.02], [18, -0.015], [24, 0]]) { m.push().move(0, y, -D / 2).rotZ(r); m.box(-W, 0, -D / 2, W, 0.7, D / 2, T(0.26, { id: m.id() })); m.pop(); }
+  m.tube([[2.6, 24, 0.9], [2.7, 21.6, 1.1]], 0.1, 3, T(0.5)); m.push().move(2.7, 21.6, 1.1).rotZ(0.12); m.poly([[-1, 0], [1, 0], [1.3, -0.7], [1.3, -3.4], [-1.3, -3.4], [-1.3, -0.7]].reverse().map(([x, y]) => [x, y, 0]), { ...BONE, id: m.id() }); m.poly([[-1, 0], [1, 0], [1.3, -0.7], [1.3, -3.4], [-1.3, -3.4], [-1.3, -0.7]].map(([x, y]) => [x, y, -0.05]), BONE_D); m.pop();
+  m.pop(); drift(m, LOST.x + 1, LOST.z + 1.4, 24, 6, 2.2, { g, seed: 31 });
+}
 export function buildRuinOffice(m, g = FLAT) {
   const wall = T(0.24, { id: m.id() }), cut = CUT(-0.04, { id: m.id() }), led = T(0.26, { id: m.id() });
   brickWall(m, { a0: -49.6, a1: 9.2, at: 0, t: 7, y0: -8, top: OFFICE_FRONT, holes: [{ a0: OW.x0, a1: OW.x1, y0: OW.y0, y1: OW.y1 }], step: 4, tooth: 2.8, ink: wall, back: wall, brk: cut });
@@ -58,6 +67,7 @@ export function buildRuinOffice(m, g = FLAT) {
   heap(m, -24, -31, 15, 8, 17, { g, n: 8, size: [2, 5], tone: 0.24, slabs: 1, long: 1 }); heap(m, 12, -12, 9, 6, 23, { g, n: 7, size: [1.6, 4], tone: 0.24, slabs: 1, long: 0 });
   drift(m, -24, 0.6, 52, 8, 3.4, { g, seed: 4 }); drift(m, -50.2, -28, 44, 8, 3.4, { yaw: -Math.PI / 2, g, seed: 6 });
   mossPad(m, -52, 4, 4.4, { g, h: 1.4, seed: 2, tufts: 6 }); mossPad(m, 28, -57.5, 5, { g: (x, z) => g(x, z) + 6.4, h: 1.1, seed: 5, tufts: 6, sz: 0.5 });
+  lostShelf(m, g);
   return m;
 }
 // знак «№3» — чертами: N, кружок с чертой, тройка
@@ -81,7 +91,7 @@ export function wholeOffice(m) {
   mossPad(m, x0 - 0.4, 2.2, 3.2, { y: sy, h: 1.1, seed: 4, tufts: 6, sz: 0.62 }); mossPad(m, -35.6, 0.5, 2.6, { y: 13.4, h: 0.8, seed: 6, tufts: 4, sz: 0.5 });
   return m;
 }
-export const OFFICE_FEET = [[-50.6, 9.6, -7.8, 1.2], [-52.6, 2.4, 2.2], [OW.x0 - 3, OW.x1 + 3, 1.2, 6.2], [-50.6, -42.2, -54.4, -7.8], [20, 42, -47, -28.6], [-24, -31, 11], [12, -12, 6.6], [40, 54.4, -5, 0.4], [48.8, 54.4, -60, -27], [48.8, 54.4, -14, -5], [-42.6, -8, -60, -54], [20, 54, -60, -54.8]];
+export const OFFICE_FEET = [[64, 84, -13, -5], [-50.6, 9.6, -7.8, 1.2], [-52.6, 2.4, 2.2], [OW.x0 - 3, OW.x1 + 3, 1.2, 6.2], [-50.6, -42.2, -54.4, -7.8], [20, 42, -47, -28.6], [-24, -31, 11], [12, -12, 6.6], [40, 54.4, -5, 0.4], [48.8, 54.4, -60, -27], [48.8, 54.4, -14, -5], [-42.6, -8, -60, -54], [20, 54, -60, -54.8]];
 
 // ── БИБЛИОТЕКА ── угловая колонна держит угол балки: балка идёт на обе стороны, поэтому и с костра, и с тропы это одна буква «Г». Вторая,
 // с другого конца фасада, обломана: она втрое ближе к огню и в кадре должна быть ниже башни рядом. Третья легла на юго-запад, как стояла, — барабан
@@ -323,7 +333,7 @@ export function wholeLantern(m, g = FLAT) {
 }
 
 export const RUIN_NEAR = [
-  ['office', buildRuinOffice, 1, [0, 0], OFFICE_FEET, [-64, 62, -68, 12], { view: [170, 5],
+  ['office', buildRuinOffice, 1, [0, 0], OFFICE_FEET, [-64, 62, -68, 12], { view: [170, 5], clears: [[60, 90, -18, 16]],
     whole: { at: [-24, 24, 2], r: 16, size: 17, build: wholeOffice, words: ['Окно №3'], stamp: 'quenched' } }],
   ['library', buildRuinLibrary, 1, [0, 0], LIBRARY_FEET, [-122, 124, -72, 20], { view: [230, 5], clears: [[-104, -40, 20, 88]],
     whole: { at: [RACK.x, 18, RACK.z + 3], r: 14, size: 13, build: wholeLibrary, words: ['На полке 3.14', 'На корешке Архивариус'] } }],
