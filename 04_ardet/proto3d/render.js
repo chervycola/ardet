@@ -886,10 +886,13 @@ const POINT_FS = `#version 300 es
 precision highp float;
 layout(location=0) out vec4 o;
 void main() { o = vec4(1.0, 0.6, 0.0, 0.0); }`;
+// пылинка в воздухе — точка, самое большее две на две, и без контура: крупнее она печаталась плиткой 7 × 7 с рамкой, и на пустом небе
+// (развалины городка) висели квадратики
+const DUST_VS = POINT_VS.replace('1.0, 7.0)', '1.0, 2.0)');
 const DUST_FS = `#version 300 es
 precision highp float;
 layout(location=0) out vec4 o;
-void main() { o = vec4(0.55, 0.0, 0.0, 1.0); }`;
+void main() { o = vec4(0.75, 0.0, 0.0, 0.0); }`;
 
 // ── огонь кольца (rimfire.js): язык вырезан из бумаги — тело киноварью, у земли клинья свечой, внутри острые светлые просветы,
 // сбоку зубец, вершина рвётся и отлетает лоскутом. Один шаблон на всех, места и рост — инстансами; шевелится всё здесь.
@@ -1842,7 +1845,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     card: program(gl, CARD_VS, CARD_FS), cardD: program(gl, CARD_VS, CARD_DEPTH_FS),
     solid: program(gl, SOLID_VS, SOLID_FS), solidD: program(gl, SOLID_VS, SOLID_DEPTH_FS),
     model: program(gl, MODEL_VS, MODEL_FS), modelD: program(gl, MODEL_VS, MODEL_DEPTH_FS),
-    point: program(gl, POINT_VS, POINT_FS), dust: program(gl, POINT_VS, DUST_FS), post: program(gl, POST_VS, POST_FS),
+    point: program(gl, POINT_VS, POINT_FS), dust: program(gl, DUST_VS, DUST_FS), post: program(gl, POST_VS, POST_FS),
   };
   const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, sparks: null, dustPts: null, flames: null, w: 0, h: 0, nightRoad, nightRoadAt: [0, 0] };
   R.holes = packHoles();
