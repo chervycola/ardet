@@ -10,6 +10,7 @@
 // ═══════════════════════════════════════
 import { lookCount } from '../src/world/relook.js';
 import { RUIN_HOME } from './ruin_home.js';
+import { RUIN_BLOCK } from './ruin_block.js';
 import { RUIN_NEAR } from './ruin_near.js';
 import { RUIN_WEST } from './ruin_west.js';
 import { RUIN_EAST } from './ruin_east.js';
@@ -21,8 +22,8 @@ export const RUIN_KEEP = new Set(['campfire', 'jester_home', 'luna_tag', 'firelo
 export const RUIN_GONE = new Set(['sol_home', 'elder_home', 'nocturnal_home', 'folk_prompter', 'folk_lostfound']);
 // строки развалин — как в TOWN_BUILDS: [место, сборщик, мера, сдвиг, упоры, поляна, что нужно]; сборщику третьим доводом —
 // { live, face, whole, seen(id) }. Своё в последнем: whole { at: [x, y, z], r, size } — где стоит целая вещь (меры формы),
-// stamp — печать на бумаге, traces [{ id, at, r }] — следы людей
-export const RUIN_ROWS = [...RUIN_HOME, ...RUIN_NEAR, ...RUIN_WEST, ...RUIN_EAST];
+// stamp — печать на бумаге, traces [{ id, at, r }] — следы людей, things [{ id, at, r, words(место по id) }] — что нашёл сам: без печати, вещь на месте
+export const RUIN_ROWS = [...RUIN_HOME, ...RUIN_BLOCK, ...RUIN_NEAR, ...RUIN_WEST, ...RUIN_EAST];
 export const RUIN_IDS = new Set(RUIN_ROWS.map(r => r[0]));
 
 // печати канона (NEUROSTYLE_ROTAPRINT): «документы края: мир горит по акту, огонь оформлен»; «гасят марки, долги и огонь»
@@ -55,6 +56,7 @@ export function ruinTargets(row, l, find, at) {
   const paper = (L, w, name) => ({ id: L.id, ruin: true, X: 0, Y: 0, Z: 0, name, get look() { return L.look || ''; }, stamp: '', act: o.stamp || ACT, r: Math.max(22, (w.r || 8) * k), size: (w.size || w.r || 6) * k, at: at(w.at) });
   if (o.whole && l.look && ruinSeen(l.id)) out.push(paper(l, o.whole, l.name || ''));
   for (const t of o.traces || []) { const L = find(t.id); if (L && L.look && ruinSeen(t.id)) out.push(paper(L, t, L.npc && !String(L.npc).startsWith('folk_') ? '' : L.name || '')); }
+  for (const h of o.things || []) { const look = h.words(find); if (look) out.push({ id: h.id, ruin: true, X: 0, Y: 0, Z: 0, name: '', look, stamp: '', act: '', r: Math.max(18, h.r * k), size: h.r * k, at: at(h.at) }); }
   for (const q of out) { [q.X, q.Y, q.Z] = q.at; delete q.at; }
   return out;
 }

@@ -97,7 +97,7 @@ function slab(m, along, a0, a1, y0, y1, o, i, holes, inkOut, inkIn) {
 }
 // обои выцвели: редкий узор светлее поля; панель снизу темнее, плинтус. Грань — лицом в комнату
 // face: 'n' — северная стена (смотрит на юг), 's', 'w', 'e'; a0…a1 — вдоль стены; at — где стоит грань
-function paper(m, face, a0, a1, at, seed, skip = () => false) {
+export function paper(m, face, a0, a1, at, seed, skip = () => false) {
   const { FL, CH } = HS, d = face === 'n' || face === 'w' ? 0.03 : -0.03, id = m.id();
   const q = (u0, v0, u1, v1, ink) => {
     if (face === 'n' || face === 's') m.quad([u0, v0, at + d], [u1, v0, at + d], [u1, v1, at + d], [u0, v1, at + d], ink);
@@ -120,7 +120,7 @@ function heapPoint(i, j) {
 }
 const heapTris = (i, j) => { const P = heapPoint; return [[P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)], [P(i, j + 1), P(i + 1, j), P(i, j)]]; };
 // ── кровать: железная рама, изголовье прутьями у стены, матрас; made — застелена туго, иначе — смята ──
-function bed(m, B, made) {
+export function bed(m, B, made) {
   const { x0, x1, z0, z1 } = B, F = HS.FL, iron = T(0.16), id = m.id();
   for (const [x, z] of [[x0, z0], [x1 - 0.5, z0], [x0, z1 - 0.5], [x1 - 0.5, z1 - 0.5]]) m.box(x, F, z, x + 0.5, F + (z === z0 ? 6.6 : 3.8), z + 0.5, { ...iron, id });   // стойки: у изголовья выше
   m.box(x0, F + 1.7, z0 + 0.3, x1, F + 2.4, z1 - 0.2, T(0.2, { id }));                                              // рама
@@ -148,7 +148,7 @@ function bed(m, B, made) {
   }
 }
 // табурет, на нём журнал: тёмная обложка, этикетка пустая; закладка — единственный красный в доме
-function stool(m) {
+export function stool(m) {
   const { x, z } = HS.STOOL, F = HS.FL, id = m.id();
   for (const [dx, dz] of [[-1.3, -1.3], [1.0, -1.3], [-1.3, 1.0], [1.0, 1.0]]) m.box(x + dx, F, z + dz, x + dx + 0.3, F + 3, z + dz + 0.3, T(0.2, { id }));
   m.box(x - 1.2, F + 1.2, z - 0.1, x + 1.2, F + 1.4, z + 0.1, T(0.2, { id })); m.box(x - 1.5, F + 3, z - 1.5, x + 1.5, F + 3.3, z + 1.5, T(0.34));
@@ -160,7 +160,7 @@ function stool(m) {
   m.box(x + 0.5, y + 0.2, z + 0.85, x + 0.68, y + 0.26, z + 1.52, { ...RED_S, id: rid }); m.box(x + 0.5, y - 0.9, z + 1.5, x + 0.68, y + 0.26, z + 1.56, { ...RED_S, id: rid });   // закладка свисает с края
 }
 // изразцовая печь: холодная; плитка рядами, карниз, чугунная дверца; зола у дверцы — старая
-function stove(m) {
+export function stove(m) {
   const { x0, x1, z0, z1, h } = HS.STOVE, F = HS.FL, id = m.id();
   m.box(x0 - 0.3, F, z0 - 0.3, x1, F + 0.9, z1, T(0.4)); m.box(x0, F + 0.9, z0, x1, F + h, z1, T(0.7, { id }));
   m.box(x0 - 0.4, F + h, z0 - 0.4, x1, F + h + 0.8, z1, T(0.8)); m.box(x0 + 1.5, F + h + 0.8, z0 + 1.5, x1 - 1.2, HS.CH, z1 - 1.5, T(0.56));   // карниз; ход в трубу
@@ -175,7 +175,7 @@ function stove(m) {
   for (let k = 0; k < 8; k++) { const ax = x0 - 0.7 - hh(k, 2, 9) * 1.6, az = dz0 - 0.4 + hh(k, 3, 9) * 3; m.box(ax, F, az, ax + 0.22, F + 0.07, az + 0.22, { ...BONE_D, tone: 0.6, id: aid }); }   // зола
 }
 // окно: проём в стене уже есть; здесь рама светлее, переплёт крестом, подоконник. inward — куда лицом рама (+1 — на юг)
-function windowFrame(m, x0, x1, z, inward, sill) {
+export function windowFrame(m, x0, x1, z, inward, sill) {
   const [y0, y1] = HS.WIN_Y, zf = z + inward * 0.02, id = m.id(), f = T(0.6, { id });
   m.box(x0 - 0.4, y0 - 0.4, Math.min(zf, zf + inward * 0.15), x1 + 0.4, y0, Math.max(zf, zf + inward * 0.15), f); m.box(x0 - 0.4, y1, Math.min(zf, zf + inward * 0.15), x1 + 0.4, y1 + 0.4, Math.max(zf, zf + inward * 0.15), f);
   m.box(x0 - 0.4, y0, Math.min(zf, zf + inward * 0.15), x0, y1, Math.max(zf, zf + inward * 0.15), f); m.box(x1, y0, Math.min(zf, zf + inward * 0.15), x1 + 0.4, y1, Math.max(zf, zf + inward * 0.15), f);
@@ -243,7 +243,7 @@ const floorId = z => 60 + Math.max(0, Math.min(14, Math.floor((z - IN.z0) / 2)))
 // open 0…1: створка уходит наружу, на улицу. Петли — на западном косяке
 export const DOOR_SWING = 1.75;
 export const DOOR_WORDS = 'ВЫХОДА НЕТ';
-function doorLeaf(m, open, near = 1) {
+export function doorLeaf(m, open, near = 1) {
   const { DOOR, FL } = HS, w = DOOR.x1 - DOOR.x0, y0 = FL + 0.3, y1 = DOOR.y1 - 0.15;
   m.push().move(DOOR.x0, 0, -0.5).rotY(-DOOR_SWING * open);
   const bid = m.id();
@@ -298,7 +298,7 @@ function boot(m, worn) {
     for (const z of [1.05, 1.25]) m.box(-0.4, -0.02, z, 0.4, 0, z + 0.06, T(0.2, { id: wid })); }                   // рант
 }
 // ботинки у порога: стоптаны; один стоит, другой завалился — подошвой к идущему из комнаты
-function boots(m) {
+export function boots(m) {
   const { x, z } = HS.BOOTS, F = HS.FL;
   m.push().move(x, F, z).rotY(0.14); boot(m, false); m.pop();
   m.push().move(x + 2.5, F + 0.48, z + 0.2).rotY(2.2).rotZ(Math.PI / 2); boot(m, true); m.pop();

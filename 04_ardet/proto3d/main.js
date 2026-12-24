@@ -244,6 +244,7 @@ let shell = null, worldUp = false;
 
 // ── мера ──
 const EYE = 21;                                        // глаз: странник — 24 точки ростом
+const LEDGE = 5;                                       // выше такого уступа с лестницы развалины не шагнуть
 const EYE_SIT = 17;                                    // глаз сидящего на краю кровати
 const WALK = 46, RUN = 104;                            // единиц в секунду (в игре шаг 102 — в объёме это бег)
 const NEAR = 2, FAR = 220000;
@@ -558,7 +559,8 @@ async function loadScene(key, first = false) {
   const place = (gx, gy, fn, k = 1, to = statics) => { const p = at(gx, gy); to.push().move(p[0], p[1], p[2]); if (k !== 1) to.scale(k); fn(to, p); to.pop(); };
   // упор по следу вещи: прямоугольник в её осях (x вправо, z на юг) — в точки мира
   const feet = [];                                       // следы выросших вещей на карте — чтобы следующая не въехала в прежнюю
-  const foot = (gx, gy, k, [x0, x1, z0, z1]) => { const f = { x0: gx + x0 * k, x1: gx + x1 * k, y0: gy + z0 * k / ZS, y1: gy + z1 * k / ZS }; blockers.push(f); feet.push(f); };
+  // пятое число упора — высота его верха (в мерах формы): кто стоит выше (на лестнице развалины), того он не держит
+  const foot = (gx, gy, k, [x0, x1, z0, z1, top]) => { const f = { x0: gx + x0 * k, x1: gx + x1 * k, y0: gy + z0 * k / ZS, y1: gy + z1 * k / ZS }; if (top !== undefined) f.top = groundY(gx, gy) + top * k; blockers.push(f); feet.push(f); };
   const grow = (c, k) => { const tg = targets.find(t => t.card === c); if (tg) { tg.X = c.tf.X; tg.Z = c.tf.Z; tg.Y = c.tf.Y + Math.min(c.h * k, 44) * 0.5; tg.r = Math.max(tg.r, c.w * k * 0.6); tg.size = Math.max(tg.size || 0, c.w * k * 0.6); } };
 
   const TW = W.D.TOWN, TC = [(TW.x0 + TW.x1) / 2, (TW.y0 + TW.y1) / 2], inTown = (x, y) => x > TW.x0 && x < TW.x1 && y > TW.y0 && y < TW.y1;
@@ -625,13 +627,13 @@ async function loadScene(key, first = false) {
     if (o.live) figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
     for (const h of o.holes || []) { if (h[0] === 'e') holes.ellipses.push([p[0] + h[1] * k, p[2] + h[2] * k, h[3] * k, h[4] * k]); else holes.polys.push(h.slice(1).map(([x, z]) => [p[0] + x * k, p[2] + z * k])); }
     if (o.floor) { const b = o.floorBox || clear;
-      floors.push({ x0: gx + b[0] * k, x1: gx + b[1] * k, y0: gy + b[2] * k / ZS, y1: gy + b[3] * k / ZS, f: (wx, wy) => { const v = o.floor((wx - gx) / k, (wy - gy) * ZS / k, gm); return v === undefined || v === null ? null : p[1] + v * k; } }); }
+      floors.push({ ledge: !!o.ledge, x0: gx + b[0] * k, x1: gx + b[1] * k, y0: gy + b[2] * k / ZS, y1: gy + b[3] * k / ZS, f: (wx, wy) => { const v = o.floor((wx - gx) / k, (wy - gy) * ZS / k, gm); return v === undefined || v === null ? null : p[1] + v * k; } }); }
     if (c.thing.flat) c.volOnly = true;                                                   // лежачее карточкой не стоит: ни в объёме, ни без него
     if (broken) targets.push(...ruinTargets(formRow, l, loc, q => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k]));
     else if (c.bare && l.name && l.look) targets.push({ id: l.id, X: p[0], Y: p[1] + 8, Z: p[2], name: l.name, look: l.look, r: Math.max(30, l.w * k * 0.6), size: l.w * k * 0.6, card: c });
     hidden.add(c);
     c.tf = { k, rot: 0, X: p[0], Y: p[1], Z: p[2], half: 0, ax0: l.x + l.w / 2 }; c.model = true;
-    for (const r of rects) if (r.length === 4) foot(gx, gy, k, r); else blockers.push({ x: gx + r[0] * k, y: gy + r[1] * k / ZS, r: r[2] * k });
+    for (const r of rects) if (r.length >= 4) foot(gx, gy, k, r); else blockers.push({ x: gx + r[0] * k, y: gy + r[1] * k / ZS, r: r[2] * k });
     grow(c, k);
     if (id === 'wake_house') {                                                             // дом пробуждения: дверь-упор, вещи для осмотра, свет
       HST.at = { gx, gy, k, p };
@@ -2018,6 +2020,7 @@ function step(dt) {
       if (!S.vol) return false;
       for (const b of blockers) {
         if (b.on && !b.on()) continue;                                                      // дверь открыта — не держит
+        if (b.top !== undefined && h0 > b.top - 3) continue;                                // стоишь выше его верха — не держит
         if (b.door && x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1) { HST.want = 1; return true; }   // не заперта: толкнул — пошла
         if (b.r !== undefined) { const d = Math.hypot(x - b.x, (y - b.y) * ZS); if (d < b.r && d < Math.hypot(S.x - b.x, (S.y - b.y) * ZS)) return true; }
         else if (b.slab) { if (inSlab(b, x, y) && !inSlab(b, S.x, S.y)) return true; }
@@ -2025,6 +2028,8 @@ function step(dt) {
       }
       return false;
     };
+    // край высокого пола (лестница развалины, o.ledge): с него не шагают в пустоту — ни вниз с площадки, ни мимо марша
+    const ledge = !UND && S.vol && floors.some(F => F.ledge && S.x > F.x0 && S.x < F.x1 && S.y > F.y0 && S.y < F.y1 && F.f(S.x, S.y) !== null);
     const free = UND ? (x, y) => {                                                            // изнанка: сквозь породу не ходят
       const v = UND.P.floor(x - CX, (y - CY) * ZS), len = Math.hypot(x - S.x, (y - S.y) * ZS);
       if (v === null || (v - h0) / Math.max(0.01, len) >= 2.4) return false;
@@ -2032,7 +2037,8 @@ function step(dt) {
       for (let k = 1, n = Math.ceil(len / 2); k < n; k++) { const f = k / n; if (UND.P.floor(S.x + (x - S.x) * f - CX, (S.y + (y - S.y) * f - CY) * ZS) === null) return false; }   // по пути — пол: длинный шаг не перепрыгнет дверь
       return true;
     }
-      : (x, y) => !W.isBlocked(x - 6, y - 23, solidLocs, cur) && !ring(x, y) && !edgeBlocked(edgeSt, x, y) && (footY(x, y) - h0) / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * ZS)) < 2.4;
+      : (x, y) => { if (W.isBlocked(x - 6, y - 23, solidLocs, cur) || ring(x, y) || edgeBlocked(edgeSt, x, y)) return false;
+        const up = footY(x, y) - h0; return up / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * ZS)) < 2.4 && !(ledge && up < -LEDGE); };
     // круглый упор — столб, дерево, прутья купола — обходят, а не упираются: шаг выталкивает по радиусу круга, и остаётся ход вдоль него
     const around = () => {
       if (UND || !S.vol) return null;
