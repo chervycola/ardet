@@ -37,7 +37,7 @@ window.__run = (cells, cw) => {
   const med = new Float32Array(16), pat = new Float32Array(8), ink = new Float32Array(2 * INK_STRIDE); med.set(mediumOf(0), 0); med.set(mediumOf(0), 8); { const p = patternOf(0, true); if (p) { pat.set(p, 0); pat.set(p, 4); } }
   const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, tris = [], bad = []; let box = null;
   cells.forEach((c0, n) => {
-    const m = new Mesh(), ground = Object.assign(() => 0, { tone: 0.42 }), o = { ...OPT, ...(c0.opt || {}) }; m.scale(K); fn(m, ground, o); if ((c0.whole ?? OPT.whole) && row && row[6] && row[6].whole && row[6].whole.build) row[6].whole.build(m, ground); tris.push(m.count);
+    const m = new Mesh(), ground = Object.assign(() => 0, { tone: 0.42 }), o = { ...OPT, ...(c0.opt || {}) }; m.scale(K); fn(m, ground, o); if ((c0.whole ?? OPT.whole) && row && row[6] && row[6].whole && row[6].whole.build) { row[6].whole.build(m, ground); if (row[6].whole.live) row[6].whole.live(m, c0.tk ?? 600, ground); } tris.push(m.count);
     const P = m.p, b = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]; let nan = 0; for (let i = 0; i < P.length; i++) { if (!Number.isFinite(P[i])) nan++; const k = i % 3 * 2; b[k] = Math.min(b[k], P[i]); b[k + 1] = Math.max(b[k + 1], P[i]); } box = b.map(v => +v.toFixed(1)); if (nan) bad.push('NaN × ' + nan);
     for (let i = 3; i < m.a.length; i += 4) if (m.a[i - 3] < 0 || m.a[i - 3] > 1.01) { bad.push('тон вне 0…1: ' + m.a[i - 3].toFixed(2)); break; }
     const size = Math.max(b[1] - b[0], (b[3] - Math.max(0, b[2])) * 1.5, b[5] - b[4]), c = { az: 0, d: Math.max(60, size * 1.15), h: 21, phase: 0.75, x: (b[0] + b[1]) / 2, z: (b[4] + b[5]) / 2, ...c0 };
