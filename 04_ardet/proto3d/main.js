@@ -30,6 +30,8 @@ import { fireStatic, fireLive, fireSparks, buildW, makeWSim, stepWSim, jugDrive,
 import { FIGURES, buildFolk, folkOn, folkYaw, folkStill } from './figures.js';
 import { buildTree, treeFoot, TREE_SMALL } from './trees.js';
 import { TOWN_BUILDS as TOWN_NEAR, radioLight } from './town.js';
+import { ruinFlags, townGone, ruinSeen, townRows, ruinThing, ruinTargets, RUIN_KEEP } from './ruins.js';   // городок после полного круга: остались костёр и W
+import { quarterRuins, ruinFlyover } from './ruin_quarter.js';
 import { FAR_BUILDS } from './townfar.js';
 import { HS, houseInside, HOUSE_TARGETS, houseLights, houseBeam, DOOR_BLOCK, DUST, WAKE, wakeLid, wakeBlocks, wakeSway, doorUse, doorFree, headRoll, rollStep } from './wakehouse.js';
 import { THINGS as HOUSE_THINGS, houseThings } from '../src/world/house.js';   // слова осмотра вещей дома — из игры
@@ -258,6 +260,13 @@ const FORM_IDS = new Set([...BUILDS, ...TOWN_BUILDS].map(b => b[0]));
 // место по имени, а для табличек слоя — по их постоянному ключу (имя места у них на лету: st_N)
 const loc = id => W.locations.find(l => l.id === id || l.streetKey === id);
 const formKeyOf = l => (l && FORM_IDS.has(l.streetKey) ? l.streetKey : l && l.id);
+// городок после полного круга (ruins.js): считается в начале каждой сборки мира — упал за краем, и дома просыпаешься уже в развалинах.
+// formsNow — таблица форм сейчас: в развалинах строки городка подменены, чего не стало — нет
+ruinFlags(Q);
+let RUIN = townGone(edgeMem.falls);
+const townSpot = (x, y) => x > W.D.TOWN.x0 && x < W.D.TOWN.x1 && y > W.D.TOWN.y0 && y < W.D.TOWN.y1;
+const inTownId = id => { const l = loc(id); return !!l && townSpot(l.x + l.w / 2, l.y + l.h); };
+const ALL_BUILDS = [...BUILDS, ...TOWN_BUILDS], RUIN_BUILDS = townRows(ALL_BUILDS, true, inTownId), formsNow = () => (RUIN ? RUIN_BUILDS : ALL_BUILDS);
 const SP = W.D.trailPoint('south', 0);                 // где южная тропа выходит из городка (проход в вале)
 const CF = loc('campfire');
 const WHL = loc('wake_house'), HOUSE_K = TOWN_BUILDS.find(b => b[0] === 'wake_house')[2];
@@ -283,7 +292,7 @@ function sceneOf(key) {
   const l = W.locations.find(q => q.id === nm || q.streetKey === nm);          // вещь кольца зовётся и по ключу таблички: имя места у неё на лету
   if (!l || !Number.isFinite(l.x)) return null;
   if (at) {
-    const fk = formKeyOf(l), row = [...TOWN_BUILDS, ...BUILDS].find(b => b[0] === fk), k = row ? row[2] : 1, sh = row ? row[3] : [0, 0], cl = row && row[5] ? row[5] : [-l.w / 2, l.w / 2, -l.h * 0.3, 0];
+    const fk = formKeyOf(l), row = (RUIN ? RUIN_BUILDS : [...TOWN_BUILDS, ...BUILDS]).find(b => b[0] === fk), k = row ? row[2] : 1, sh = row ? row[3] : [0, 0], cl = row && row[5] ? row[5] : [-l.w / 2, l.w / 2, -l.h * 0.3, 0];
     const vw = row && row[6] && row[6].view;                                                // строка таблицы может сама сказать, откуда смотреть: [далеко, вверх]
     const far = vw ? vw[0] : Math.max(74, (cl[1] - cl[0]) * k * 0.6);
     let sx = far * 0.28, sy = (vw ? 0 : Math.max(0, cl[3]) * k) / ZS + far / ZS, pitch = vw ? vw[1] : 3;
@@ -413,9 +422,14 @@ async function boot() {
   requestAnimationFrame(loop);
 }
 
+// куда смотрит проснувшийся в развалинах: костёр — в левой трети кадра, в проломе (стоя на телефоне кадр узкий — ближе к середине)
+function ruinWake(x, y) {
+  const f = SCENES.fire, a = Math.atan2(x - f.cx, -(y - f.cy) * ZS) * 180 / Math.PI, half = Math.atan(Math.tan(FOV_Y / 2) * innerWidth / Math.max(1, innerHeight)) * 180 / Math.PI;
+  return { yaw: a + Math.min(20, half * 0.45), pitch: 1 };
+}
 // ── сборка места: земля вокруг его середины, вещи карточками, объёмы, свет ──
 async function loadScene(key, first = false) {
-  S.busy = true; S.scene = key;
+  S.busy = true; S.scene = key; RUIN = townGone(edgeMem.falls);
   if (UND) { UND = null; USND.roomOn(false); USND.hum(false); USND.river(false); USND.trainStop(); underUi(); }   // поднялся (или поезд привёз) — внизу больше никого
   const SC = sceneOf(key), whoId = String(key).startsWith('who:') ? String(key).slice(4) : null;
   CX = SC.cx; CY = SC.cy;
@@ -451,12 +465,13 @@ async function loadScene(key, first = false) {
   say('вещи: расстановка игры');
   await nextFrame();
   // ближнее — всё; дальше — только крупное (постройки, башни): мелочь оттуда не видна
-  const near = W.thingsIn(L0.x0 - 200, L0.y0 - 300, L0.x1 + 200, L0.y1 + 200);
+  const stays = T => !RUIN || ruinThing(T, townSpot);                                     // городка нет — нет и его рисунков (ruins.js)
+  const near = W.thingsIn(L0.x0 - 200, L0.y0 - 300, L0.x1 + 200, L0.y1 + 200).filter(stays);
   const nearSet = new Set(near.map(T => T.kind + ':' + T.ax + ':' + T.gy));
   // место, вставшее формой (таблицы BUILDS и TOWN_BUILDS), берётся всегда — и мелкое, и лежащее в земле: его рисунок
   // по земле не кладётся, землю под ним даёт форма
   const isForm = T => T.kind === 'место' && (FORM_IDS.has(T.id) || !!(T.loc && FORM_IDS.has(T.loc.streetKey)));
-  const mid = W.thingsIn(FARBOX.x0, FARBOX.y0, FARBOX.x1, FARBOX.y1).filter(T => !nearSet.has(T.kind + ':' + T.ax + ':' + T.gy) && (isForm(T) || (!T.flat && (T.kind === 'место' ? T.big >= 900 : T.big >= 1500))));
+  const mid = W.thingsIn(FARBOX.x0, FARBOX.y0, FARBOX.x1, FARBOX.y1).filter(T => stays(T) && !nearSet.has(T.kind + ':' + T.ax + ':' + T.gy) && (isForm(T) || (!T.flat && (T.kind === 'место' ? T.big >= 900 : T.big >= 1500))));
   const all = [...near, ...mid];
   const upright = all.filter(T => !T.flat || isForm(T)), flat = near.filter(T => T.flat && !isForm(T));
 
@@ -465,7 +480,7 @@ async function loadScene(key, first = false) {
   // чем собираются формы, — и проступал из-под своего же двора, собранного объёмом
   const clears = [], inClear = (x, y) => clears.some(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1);
   { const seen = new Set();
-    for (const [id, , k, [dx, dy], , clear] of [...BUILDS, ...TOWN_BUILDS]) {
+    for (const [id, , k, [dx, dy], , clear] of formsNow()) {
       if (!clear || seen.has(id)) continue; seen.add(id);
       const l = loc(id); if (!l || !Number.isFinite(l.x)) continue;
       const gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy;
@@ -588,7 +603,8 @@ async function loadScene(key, first = false) {
   // в мерах формы от её начала либо undefined — «тут пола нет»), в пределах floorBox (по умолчанию — поляна).
   // Сборщику вторым доводом идёт g(x, z) — высота земли под точкой формы, в её мерах, от её начала
   const holes = { ellipses: [], polys: [] };
-  for (const [id, fn, k, [dx, dy], rects, clear, o = {}] of [...BUILDS, ...TOWN_BUILDS]) {
+  for (const formRow of formsNow()) {
+    const [id, fn, k, [dx, dy], rects, clear, o = {}] = formRow, broken = RUIN && !RUIN_KEEP.has(id) && inTownId(id);   // broken — развалина: её вещи и следы — ruinTargets
     if (seenBuild.has(id)) continue; seenBuild.add(id);
     const l = loc(id); if (!l || !Number.isFinite(l.x)) continue;
     const gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy;
@@ -603,7 +619,7 @@ async function loadScene(key, first = false) {
     // face — куда смотрит форма, если ей это важно: за городком вещи смотрят на городок (тот же faceOf, что у фигур)
     const face = faceOf(gx, gy);
     { const bd = Number.isFinite(o.back) ? o.back : Math.PI; formBack.set(id, bd); formBack.set(l.id, bd); }   // изнанка формы — в её мерах (формы не повёрнуты)
-    place(gx, gy, m => fn(m, gm, { live: !!o.live, face }), k, o.redMass ? reds : statics);
+    place(gx, gy, m => fn(m, gm, broken ? { live: !!o.live, face, whole: ruinSeen(l.id), seen: ruinSeen } : { live: !!o.live, face }), k, o.redMass ? reds : statics);
     // дело у места (deeds.js): deed — секунд с последнего, done — сколько раз сделано за всё время (монеты лежат)
     const dk = DEEDS.deedOf(l);
     if (o.live) figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
@@ -611,7 +627,8 @@ async function loadScene(key, first = false) {
     if (o.floor) { const b = o.floorBox || clear;
       floors.push({ x0: gx + b[0] * k, x1: gx + b[1] * k, y0: gy + b[2] * k / ZS, y1: gy + b[3] * k / ZS, f: (wx, wy) => { const v = o.floor((wx - gx) / k, (wy - gy) * ZS / k, gm); return v === undefined || v === null ? null : p[1] + v * k; } }); }
     if (c.thing.flat) c.volOnly = true;                                                   // лежачее карточкой не стоит: ни в объёме, ни без него
-    if (c.bare && l.name && l.look) targets.push({ id: l.id, X: p[0], Y: p[1] + 8, Z: p[2], name: l.name, look: l.look, r: Math.max(30, l.w * k * 0.6), size: l.w * k * 0.6, card: c });
+    if (broken) targets.push(...ruinTargets(formRow, l, loc, q => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k]));
+    else if (c.bare && l.name && l.look) targets.push({ id: l.id, X: p[0], Y: p[1] + 8, Z: p[2], name: l.name, look: l.look, r: Math.max(30, l.w * k * 0.6), size: l.w * k * 0.6, card: c });
     hidden.add(c);
     c.tf = { k, rot: 0, X: p[0], Y: p[1], Z: p[2], half: 0, ax0: l.x + l.w / 2 }; c.model = true;
     for (const r of rects) if (r.length === 4) foot(gx, gy, k, r); else blockers.push({ x: gx + r[0] * k, y: gy + r[1] * k / ZS, r: r[2] * k });
@@ -628,8 +645,8 @@ async function loadScene(key, first = false) {
       HST.fill = { X: 0, Y: 0, Z: 0, r: 170, k: 0, warm: false, breath: 0, ph: 0, flicker: 0, indoor: true };
       lights.push(...HST.lamps, HST.heart, HST.fill);
     }
-    if (id === 'radio') figs.push({ p, yaw: 0, l, build: (m, tk) => { m.push().scale(k); radioLight(m, tk); m.pop(); } });   // красный огонь на верхушке мигает
-    if (id === 'folk_beacon') {
+    if (id === 'radio' && !RUIN) figs.push({ p, yaw: 0, l, build: (m, tk) => { m.push().scale(k); radioLight(m, tk); m.pop(); } });   // красный огонь на верхушке мигает
+    if (id === 'folk_beacon' && !RUIN) {
       // смотритель на площадке — фигурой в свой рост (крой и работа — из таблицы жителей игры)
       const F = folkOn(id, l, 0);
       if (F) figs.push({ p: [p[0] + 2.5 * k, p[1] + 67.6 * k, p[2] - 6 * k], yaw: folkYaw(F.o), l, mem: {}, build: (m, tk, _l, E, f) => { const G = folkOn(id, l, tk); if (G) buildFolk(m, folkStill(id, G, f, E, tk), tk); } });
@@ -743,7 +760,8 @@ async function loadScene(key, first = false) {
   // торец настила моста; оттуда плавной дугой — на линию карты; опоры — не на рельсах и не на трассе
   let flyPath = null;
   { const row = TOWN_BUILDS.find(b => b[0] === 'overpass'), ol = loc('overpass'), line = W.townFlyover();
-    if (row && ol && line && line.pts.length > 2 && formed.has('overpass')) {
+    if (RUIN) { if (line) for (const f of ruinFlyover(statics, line, { cx: CX, cy: CY, ZS, ground: groundY, free: (x, y, r) => !W.onArtery(x, y, r, line) && !blockedAt(x, y, r) })) blockers.push(f); }
+    else if (row && ol && line && line.pts.length > 2 && formed.has('overpass')) {
       const k = row[2], gx = ol.x + ol.w / 2 + row[3][0], gy = ol.y + ol.h + row[3][1], base = groundY(gx, gy);
       const J = [gx + OV_JOIN.x * k, gy + OV_JOIN.z * k / ZS], rest = line.pts.filter(q => q.x > J[0] + 44), F = rest[0];
       if (F) {
@@ -760,7 +778,8 @@ async function loadScene(key, first = false) {
   // карточки эстакады из игры (линия неба над городком) под формой не нужны: прячутся там, где встала форма
   if (flyPath) for (const c of cards) { const T = c.thing; if (T.kind !== 'линия неба' || !inTown(T.ax, T.gy)) continue; hidden.add(c); }
   R.setHoles(holes); if (R.holes.dropped) console.warn('проёмов больше, чем берёт земля:', R.holes.dropped);
-  solidLocs = W.locations.filter(q => !formed.has(q.id));                             // в портал церкви войти можно: плоская рамка места больше не держит
+  if (RUIN) for (const f of quarterRuins(statics, { cx: CX, cy: CY, ZS, box: FARBOX, ground: groundY, road: (x, y, r) => W.onArtery(x, y, r), clear: inClear, taken: (x, y, r) => blockedAt(x, y, r) })) blockers.push(f);   // квартал: печные трубы, огрызки стен, груды
+  solidLocs = W.locations.filter(q => !formed.has(q.id) && !(RUIN && !RUIN_KEEP.has(q.id) && townSpot(q.x + q.w / 2, q.y + q.h)));                             // в портал церкви войти можно: плоская рамка места больше не держит
   if (CY + 900 > TOWN.y1 + RINGS_D + FIRE_W) wasteScatter(statics, { cx: CX, cy: CY, ground: groundY });   // за огнём, на юге
   if (statics.count) R.setModel('statics', statics.out());
   if (reds.count) R.setModel('redmass', reds.out(), { redMass: true });   // ночью её киноварь печатает тон (render.js uRedNight), днём — как было
@@ -935,6 +954,7 @@ async function loadScene(key, first = false) {
 
   // где встать: у жителя — напротив лица, чуть сбоку; если там стена или между нами что-то стоит — обходим кругом
   let st = SC.start;
+  if (SC.wake && RUIN) st = { ...st, ...ruinWake(CX + st.x, CY + st.y) };                 // проснулся в развалинах: вместо восточной стены — ночь и далёкий костёр
   if (!SCENES[key] && !SC.xy) {                           // «точка» — встать ровно в неё, места не искать
     const fx = who ? who[0] : SC.face ? SC.face[0] : 0, fy = who ? who[1] / ZS : SC.face ? SC.face[1] : 0, a0 = Math.atan2(st.x - fx, (st.y - fy) * ZS);   // к кому или к чьему лицу пришли
     const hf = groundY(CX + fx, CY + fy) + 3;                                           // ноги того, к кому пришли
@@ -1000,7 +1020,7 @@ async function loadScene(key, first = false) {
   // дела у мест (deeds.js): у места своё дело — сцена канона дословно; у жителя с разговором F — дело,
   // разговор — дочитав осмотр (у прежней игры подсказка F тоже зовёт дело раньше разговора)
   for (const T of targets) {
-    if (!T.id || T.room || (T.use && T.use !== 'talk')) continue;
+    if (!T.id || T.room || T.ruin || (T.use && T.use !== 'talk')) continue;                 // у развалины дела нет: делать его больше не с кем и не с чем
     const ud = Object.getOwnPropertyDescriptor(T, 'use'); if (ud && ud.get) continue;
     const l = loc(T.id), d = DEEDS.deedOf(l); if (!d) continue;
     // дело — с руки (у прежней игры F достаёт на 60 точек и подводит к вещи); спуск, чьей изнанки ещё нет, — сцена один раз
@@ -1773,7 +1793,7 @@ function houseStep(dt) {
   if (!A) { HST.inside = false; return; }
   const hx = (S.x - A.gx) / A.k, hz = (S.y - A.gy) * ZS / A.k, was = HST.inside;
   HST.inside = S.vol && houseInside(hx, hz);
-  if (was && !HST.inside && hz > 0) { HST.boots = false; HST.shod = true; if (edgeMem.spill) { edgeMem.spill = null; saveEdge(); } }   // вышел — значит, обулся; песок в следующий раз не ждёт
+  if (was && !HST.inside && (hz > 0 || RUIN)) { HST.boots = false; HST.shod = true; if (edgeMem.spill) { edgeMem.spill = null; saveEdge(); } }   // вышел — значит, обулся; песок в следующий раз не ждёт
   HST.near = Math.hypot(hx, hz + 15) < 60;
   HST.dist = Math.hypot(hx - 5, hz + 1);
   // следы в пыли убраны (слово автора 13.12: «они отвлекают»)
@@ -2061,7 +2081,7 @@ function focus() {
   const ex = S.x - CX, ez = (S.y - CY) * ZS, eye = { x: ex, z: ez, y: S.camY, yaw: S.yaw, pitch: S.pitch }, cone = focusCone(Math.tan(FOV_Y / 2) * R.w / R.h);
   let best = null, bs = Infinity;
   for (const T of targets) {
-    if (!!T.room !== HST.inside || (T.shown && !T.shown())) continue;                       // сквозь стену не смотрят
+    if ((!!T.room !== HST.inside && !(RUIN && T.room)) || (T.shown && !T.shown())) continue; // сквозь стену не смотрят; в развалинах стены нет
     const q = focusScore(T, eye, cone);
     if (q !== null && q < bs) { best = T; bs = q; }
   }
@@ -2131,7 +2151,7 @@ function openLook() {
   if (back) { openText(f.back); lookOwn = { key, o: f.back, front: false, base }; return; }   // с тыла — оборот, как «↺ ОБОЙТИ»
   // повторный осмотр (world/relook.js): второй и дальше — одна подробность по обстановке; видано всё — снова первый текст
   let rt = null;
-  if (f.id && !f.room) { noteLook(f.id); rt = relookText(f.id, lookTags3()); saveRelook3(); }
+  if (f.id && !f.room && !f.ruin) { noteLook(f.id); rt = relookText(f.id, lookTags3()); saveRelook3(); }   // бумага развалины — всегда первая: подробностей у вещи, которой нет, не прибавится
   // шов показухи, проявившийся неподвижному взгляду, осмотр дописывает последним абзацем (как у прежней игры: potemkin.js lookText)
   const sm = potSeam(f.id), o = rt || sm ? { ...f, name: f.name, look: (rt || f.look) + (sm ? '\n\n' + sm : '') } : f;
   openText(o, !rt);
@@ -2188,7 +2208,8 @@ function openText(o, front = false) {
   { const pl = placeLine(o), el = lookPlaceEl(); el.textContent = pl; el.hidden = !pl; }   // печать места — малой строкой под именем
   putPage(lookLines[0]);
   $('p3look').classList.toggle('more', lookLines.length > 1);
-  { const st = $('p3lookStamp'); st.textContent = o.stamp || ''; st.hidden = !o.stamp; $('p3look').classList.toggle('stamped', !!o.stamp); }
+  // своя печать вещи — крупно поперёк слов (дверь); печать канцелярии (o.act: «подлинник уничтожен по акту», «погашено») — под словами, кривовато
+  { const st = $('p3lookStamp'), a = o.stamp ? '' : o.act || ''; st.textContent = o.stamp || a; st.hidden = !st.textContent; $('p3look').classList.toggle('stamped', !!o.stamp); $('p3look').classList.toggle('acted', !!a); }
   $('p3look').hidden = false; S.lookOpen = true; $('p3').classList.add('looking');
 }
 function advanceLook() {
@@ -2250,7 +2271,7 @@ function drawTalk() {
   if (h.blank) { const b = document.createElement('span'); b.className = 'p3blank'; nm.append(b); }
   const when = document.createElement('span'); when.className = 'p3when'; when.textContent = h.when; nm.append(when);
   putPage(line); $('p3look').scrollTop = 0;
-  $('p3look').classList.remove('more', 'stamped'); $('p3lookStamp').hidden = true;
+  $('p3look').classList.remove('more', 'stamped', 'acted'); $('p3lookStamp').hidden = true;
   const op = $('p3lookOpts'); op.textContent = ''; op.hidden = false;
   // кнопки протокола свежую реплику тоже не листают (В3 в): двойной щелчок по «Продолжить...» попадал вторым в «Уйти»
   const put = (text, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.className = 'p3opt' + cls; b.textContent = text; b.addEventListener('click', e => { e.stopPropagation(); if (!pageHeld(evAt - pageAt)) fn(); }); op.append(b); };
@@ -2681,9 +2702,9 @@ function draw() {
   }
 
   // дом: огонёк у сердца идёт с идущим и светит только в доме; окно — луной или серым днём; из-под двери — полоса
-  if (HST.at && HST.heart) { const on = HST.inside ? 1 : 0, sk = W.skyAt(S.phase), dl = daylightOf(sk), mo = sk.moon || 0, HL = houseLights(dl, mo);
+  if (HST.at && HST.heart) { const on = HST.inside && !RUIN ? 1 : 0, sk = W.skyAt(S.phase), dl = daylightOf(sk), mo = sk.moon || 0, HL = houseLights(dl, mo);
     HST.heart.X = eye[0]; HST.heart.Y = eye[1] - 5; HST.heart.Z = eye[2]; HST.heart.k = on * qn('hk', 0.8); HST.heart.r = qn('hr', 52); HST.fill.X = eye[0]; HST.fill.Y = eye[1] + 3; HST.fill.Z = eye[2]; HST.fill.k = on * qn('fk', 0.12 + 0.06 * dl);
-    HST.lamps.forEach((L, i) => { L.k = HL[i].k; }); HST.slit = (0.14 + 0.12 * mo) * (1 - dl) + 0.42 * dl; HST.beam = houseBeam(dl, mo, Q.get('beam') === 'sky' ? sky.dir : null); }
+    HST.lamps.forEach((L, i) => { L.k = RUIN ? 0 : HL[i].k; }); HST.slit = (0.14 + 0.12 * mo) * (1 - dl) + 0.42 * dl; HST.beam = houseBeam(dl, mo, Q.get('beam') === 'sky' ? sky.dir : null); }
   // изнанка: свет — уголёк у руки (тёплая сердцевина и круг света); сквозняк того, кто не поздоровался, жмёт круг;
   // поезд за спиной гонит по стенам окна
   let darkF = null;
