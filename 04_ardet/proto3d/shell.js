@@ -158,9 +158,9 @@ export function initShell(h) {
       if (isLiaisonOpen() && document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       const A = window.ArdetAudio;
       if (!entered || !A || !h.ready()) return;
-      const home = h.inHouse(), under = h.under();      // в доме и в изнанке эфир новых треков не начинает (канон)
-      if (A.setQuiet) A.setQuiet(home || under);
-      if (!home && !under && !h.seaming()) A.setLocation(ringTrack(h.zone().ring));
+      const home = h.inHouse(), under = h.under(), dead = !!(h.dead && h.dead());      // в доме и в изнанке эфир новых треков не начинает (канон); в развалинах городка — тоже: вышка лежит
+      if (A.setQuiet) A.setQuiet(home || under || dead);
+      if (!home && !under && !dead && !h.seaming()) A.setLocation(ringTrack(h.zone().ring));
     } catch (e) { /* оболочка мир не роняет */ }
   }, 1000);
 

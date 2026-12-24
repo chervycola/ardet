@@ -1,43 +1,68 @@
 // ═══════════════════════════════════════
 // ГОРОДОК В РАЗВАЛИНАХ — после полного круга (weave/TOWN_RUINS_2026-12-24.md). Слово автора 9.07: «сделав полный цикл и
 // вернувшись в провинциальный город, игрок увидит, что остался лишь костёр и шут на фоне постиндустриальных развалин. без
-// изначального тиражирования». Полный круг — путь, который в объёме уже есть: городок → кольца → партия с W → огонь → падение → дом;
-// упал хоть раз (edge.js edgeMem.falls) — дома просыпаешься уже в развалинах.
-// Здесь — что от городка остаётся как было, что убрано, чем подменены формы и чью бумагу ещё можно открыть.
-//   Осмотренное остаётся (канон, слово автора 16.11): в развалине цела одна вещь — если странник это место осматривал
-//   (src/world/relook.js lookCount). Её бумага — прежние слова дословно, с печатью канона. Не смотрел — ни вещи, ни имени, ни бумаги.
-// Новых слов в развалинах нет. Для снимков: ?town=ruins|whole, ?seen=all|none|id,id — память браузера они не меняют.
+// изначального тиражирования». Круг — от костра до костра: был у костра городка, прошёл за огонь края и вернулся — упал (дома просыпаешься
+// уже в развалинах) или вышел назад пешком. Кто у костра не был, того падение возвращает в целый городок: терять ему нечего.
+//   Остановись — и вернётся. В груде каждого места скрыта одна целая вещь — та, о которой говорил осмотр. Осматривал место до того, как
+//   его не стало (канон 16.11: «осмотренное остаётся»), — она стоит сразу. Не смотрел — проступает точками под неподвижным взглядом, как
+//   у подделок проступает шов (main.js potStill), только наоборот: подделка под взглядом редеет, вещь — собирается. Бумага у неё — один
+//   уцелевший абзац прежних слов, дословно. Счёта и подсказок нет.
+//   Не насовсем: развалины живут, пока открыта страница. Со следующим входом городок цел — но у вещей, чью гибель странник видел,
+//   на бумаге печать канона «ВЗАМЕН УТРАЧЕННОГО» («вещь оказывается дубликатом, выданным взамен утраченного»).
+// Новых слов нет. Для снимков: ?town=ruins|whole, ?seen=all|none|id,id — память браузера они не меняют.
 // ═══════════════════════════════════════
 import { lookCount } from '../src/world/relook.js';
 import { RUIN_HOME } from './ruin_home.js';
 import { RUIN_BLOCK } from './ruin_block.js';
 import { RUIN_NEAR } from './ruin_near.js';
 import { RUIN_WEST } from './ruin_west.js';
+import { RUIN_ROAD } from './ruin_road.js';
 import { RUIN_EAST } from './ruin_east.js';
 
-// остаётся как было, со своими словами и делами: огонь и W — слово автора; земля не разваливается (ямы, русло, озеро, спуски, равнина);
-// пифос — «бочка показывает, что можно жить без здания» (философия §8); мох помнит; табличка дороги переживает дорогу
-export const RUIN_KEEP = new Set(['campfire', 'jester_home', 'luna_tag', 'firelog', 'pithos', 'crater', 'riverbed', 'lake', 'pit', 'basement', 'crypt', 'nocturnal', 'altar', 'lc_gate']);
-// кого больше нет: фигуры городка. Их след, если с ними говорили или смотрели на них, — у развалин (o.traces строки)
-export const RUIN_GONE = new Set(['sol_home', 'elder_home', 'nocturnal_home', 'folk_prompter', 'folk_lostfound']);
-// строки развалин — как в TOWN_BUILDS: [место, сборщик, мера, сдвиг, упоры, поляна, что нужно]; сборщику третьим доводом —
-// { live, face, whole, seen(id) }. Своё в последнем: whole { at: [x, y, z], r, size } — где стоит целая вещь (меры формы),
-// stamp — печать на бумаге, traces [{ id, at, r }] — следы людей, things [{ id, at, r, words(место по id) }] — что нашёл сам: без печати, вещь на месте
-export const RUIN_ROWS = [...RUIN_HOME, ...RUIN_BLOCK, ...RUIN_NEAR, ...RUIN_WEST, ...RUIN_EAST];
+// остаётся как было, со своими словами и делами: огонь и W — слово автора; земля не разваливается (ямы, русло, озеро, спуски, равнина); пифос —
+// «бочка показывает, что можно жить без здания» (философия §8); мох помнит; врата вросли и открыты всегда — на них городок стоит (DRAMATURGY);
+// крест с тёплым камнем; колодец — та же земля; автобус и стена афиш — память о погибших: её не ломают и печатей на неё не ставят
+export const RUIN_KEEP = new Set(['campfire', 'jester_home', 'luna_tag', 'firelog', 'pithos', 'crater', 'riverbed', 'lake', 'pit', 'basement', 'crypt', 'nocturnal', 'altar', 'lc_gate', 'gates', 'cross', 'town_well', 'bus', 'posterwall']);
+// дела, которым нужен тот, кого больше нет: рука Лунного над равниной
+export const RUIN_NO_DEED = new Set(['nocturnal']);
+// строки развалин — как в TOWN_BUILDS: [место, сборщик, мера, сдвиг, упоры, поляна, что нужно]; груда собирается всегда. В последнем — своё:
+//   whole { at: [x, y, z], r, size, build(m, g), live(m, tk, g), words: [начала абзацев осмотра], stamp } — целая вещь отдельной формой (меры строки, пересекаться с
+//   грудой не должна), где на неё смотреть, что остаётся на бумаге; live — её живое, пока она стоит (мигает курсор); forAll — стоит сразу у всех;
+//   things [{ id, at, r, words(место по id) }] — что нашёл сам: без печати; clears — ещё поляны, если одной мало; ledge — с краёв не шагнуть
+export const RUIN_ROWS = [...RUIN_HOME, ...RUIN_BLOCK, ...RUIN_NEAR, ...RUIN_WEST, ...RUIN_ROAD, ...RUIN_EAST];
 export const RUIN_IDS = new Set(RUIN_ROWS.map(r => r[0]));
+// печати канона (NEUROSTYLE_ROTAPRINT, «Печати»): каждая — только там, где говорит своё
+export const STAMPS = { quenched: 'ПОГАШЕНО', archive: 'ХРАНИТЬ ВЕЧНО.\nВЫДАЧЕ НЕ ПОДЛЕЖИТ', returned: 'ВЕРНУТЬ ПОДАТЕЛЮ.\nПОДАТЕЛЬ ВЫБЫЛ', once: 'ПОВТОРНО\nНЕ ВЫДАЁТСЯ', replaced: 'ВЗАМЕН\nУТРАЧЕННОГО' };
 
-// печати канона (NEUROSTYLE_ROTAPRINT): «документы края: мир горит по акту, огонь оформлен»; «гасят марки, долги и огонь»
-export const ACT = 'ПОДЛИННИК УНИЧТОЖЕН\nПО АКТУ', QUENCHED = 'ПОГАШЕНО';
-
+// ── что помнится. mem — в браузере: был ли у костра городка; lost — чью гибель видел. run — пока открыта страница ──
+const KEY = 'ardet3d_town';
+export const townMem = { fire: false, lost: [] };
+export const townRun = { gone: false, seen: new Set(), found: new Set() };
+export function loadTown(d) { townMem.fire = !!(d && d.fire); townMem.lost = d && Array.isArray(d.lost) ? [...new Set(d.lost.filter(id => typeof id === 'string' && RUIN_IDS.has(id)))] : []; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(townMem)); } catch (e) { /* не помнится */ } };
+try { loadTown(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { /* не помнится */ }
 let townQ = null, seenQ = null;
 export function ruinFlags(Q) { const t = Q.get('town'), s = Q.get('seen'); townQ = t === 'ruins' || t === 'whole' ? t : null; seenQ = s === null ? null : s === 'all' || s === 'none' ? s : new Set(s.split(',')); }
-// упал за краем хоть раз — городка больше нет
-export const townGone = falls => (townQ ? townQ === 'ruins' : falls > 0);
-// осматривал ли странник это место до того, как его не стало
-export const ruinSeen = id => (seenQ === 'all' ? true : seenQ === 'none' ? false : seenQ ? seenQ.has(id) : lookCount(id) > 0);
 
-// таблица форм городка сейчас: rows — прежние строки; ruin — городка нет. Места, которым развалина ещё не собрана, пропадают совсем —
-// и не печатаются снова прежними
+export const townGone = () => (townQ ? townQ === 'ruins' : townRun.gone);
+// постоял у костра городка — круг начат
+export const FIRE_NEAR = 130;
+export function noteFire() { if (townMem.fire) return; townMem.fire = true; save(); }
+// вернулся из-за огня: круг замкнут — если начинался у костра. Осмотренное до этой минуты остаётся стоять; осмотр самих развалин ничего к нему не прибавит
+export function circleDone() {
+  if (!townMem.fire || townRun.gone) return townRun.gone;
+  townRun.gone = true; townRun.seen = new Set([...RUIN_IDS].filter(id => lookCount(id) > 0));
+  for (const id of townRun.seen) if (!townMem.lost.includes(id)) townMem.lost.push(id);
+  save(); return true;
+}
+const seenNow = id => (seenQ === 'all' ? true : seenQ === 'none' ? false : seenQ ? seenQ.has(id) : townQ === 'ruins' ? lookCount(id) > 0 : townRun.seen.has(id));
+export const wholeStands = (id, o) => !!o.forAll || seenNow(id) || townRun.found.has(id);
+export function noteFound(id) { townRun.found.add(id); if (townQ || townMem.lost.includes(id)) return; townMem.lost.push(id); save(); }
+// цел ли городок, а вещь — уже дубликат: её прежнюю странник видел в развалинах
+export const isCopy = id => !townGone() && townMem.lost.includes(id);
+
+// таблица форм сейчас: rows — прежние строки (у одного места их бывает две — берётся первая). В развалинах место городка — либо строка развалины,
+// либо прежняя, если остаётся; нет ни того ни другого — нет и места: старой маленькой копией оно не вернётся
 export function townRows(rows, ruin, inTown) {
   if (!ruin) return rows;
   return [...RUIN_ROWS, ...rows.filter(r => !RUIN_IDS.has(r[0]) && (RUIN_KEEP.has(r[0]) || !inTown(r[0])))];
@@ -47,16 +72,17 @@ export function townRows(rows, ruin, inTown) {
 export function ruinThing(T, inT) {
   if (!inT(T.ax, T.gy)) return true;
   if (T.kind === 'место') return RUIN_KEEP.has(T.id);
-  if (T.kind === 'вещь жителя' || T.kind === 'квартал' || T.kind === 'линия неба' || T.kind === 'мост') return false;
-  return true;
+  return !['вещь жителя', 'квартал', 'линия неба', 'мост'].includes(T.kind);
 }
-// цели развалины: целая вещь и следы людей. row — строка, l — место, find — место по id, at — точка формы [x, y, z] → мир
+// абзацы осмотра дословно: по началу абзаца; слова места — живые (правка канцелярии меняет их на ходу)
+export function paragraphs(look, starts) {
+  const all = String(look || '').split('\n\n').map(s => s.trim()).filter(Boolean);
+  return starts.map(b => all.find(s => s.startsWith(b))).filter(Boolean).join('\n\n');
+}
+// цели развалины: целая вещь и найденное. l — место, find — место по id, at — точка формы → мир; high — видно только с её высоты (лестница)
 export function ruinTargets(row, l, find, at) {
-  const o = row[6] || {}, k = row[2], out = [];
-  const paper = (L, w, name) => ({ id: L.id, ruin: true, X: 0, Y: 0, Z: 0, name, get look() { return L.look || ''; }, stamp: '', act: o.stamp || ACT, r: Math.max(22, (w.r || 8) * k), size: (w.size || w.r || 6) * k, at: at(w.at) });
-  if (o.whole && l.look && ruinSeen(l.id)) out.push(paper(l, o.whole, l.name || ''));
-  for (const t of o.traces || []) { const L = find(t.id); if (L && L.look && ruinSeen(t.id)) out.push(paper(L, t, L.npc && !String(L.npc).startsWith('folk_') ? '' : L.name || '')); }
-  for (const h of o.things || []) { const look = h.words(find); if (look) out.push({ id: h.id, ruin: true, X: 0, Y: 0, Z: 0, name: '', look, stamp: '', act: '', r: Math.max(18, h.r * k), size: h.r * k, at: at(h.at) }); }
-  for (const q of out) { [q.X, q.Y, q.Z] = q.at; delete q.at; }
+  const o = row[6] || {}, k = row[2], out = [], put = (q, p) => { const [X, Y, Z] = at(p); out.push({ ruin: true, X, Y, Z, name: '', stamp: '', act: '', ...q }); }, w = o.whole;
+  if (w && w.words && paragraphs(l.look, w.words)) put({ id: l.id, get look() { return paragraphs(l.look, w.words); }, get name() { return l.name || ''; }, act: STAMPS[w.stamp] || '', r: Math.max(22, (w.r || 8) * k), size: (w.size || w.r || 6) * k, whole: true }, w.at);
+  for (const h of o.things || []) if (h.words(find)) put({ id: h.id, get look() { return h.words(find); }, r: Math.max(18, h.r * k), size: h.r * k }, h.at);
   return out;
 }

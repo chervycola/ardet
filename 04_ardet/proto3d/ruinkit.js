@@ -1,36 +1,38 @@
 // ═══════════════════════════════════════
 // НАБОР ОБЛОМКОВ — из него сложены развалины городка (weave/TOWN_RUINS_2026-12-24.md): стена со сломом (кирпич — зубцами,
 // панель — косым сколом), плита на арматуре, груда, балка, решётка мачты, труба, провод, печь с трубой, колонна, рама, песок языком, мох.
-// Ночью от формы остаётся контур: он ложится там, где сменился номер грани (id). Поэтому у стены один номер на лицо, а не на
-// каждый кирпич: слом читается краем, не сеткой. Днём тон держат растр и штрих — тоном краски (T(0…1)); тёмное — меньше 0,28.
+// Как печатать развалину (разбор художника 24.12): ночью от формы остаётся контур — он ложится там, где сменился номер грани (id) или скакнула
+// глубина. Поэтому развалина — масса: лицо, спина и бока одним номером, срез вторым и светлее, прутья третьим; рядов кладки на стенах нет.
+// Живой городок расчерчен, развалина — чёрное пятно с рваным светлым краем. Целая вещь — наоборот: у каждой грани свой номер (по умолчанию),
+// и в чёрной груде она одна начерчена. Тона низкие (кирпич 0,3, бетон 0,42): светлая стена ночью покрывается полосами штриха.
+// Кирпич ломается неровными ступенями, бетон — косо и прутьями, сталь не ломается, а гнётся. Мох — место, где пропадает линия.
 // Оси — как у всех форм: x вправо, y вверх, z к смотрящему; g(x, z) — высота земли под точкой формы от её начала. Меры — единицы формы.
 // ═══════════════════════════════════════
 import { C, spline } from './mesh.js';
 import { T, hh, TAU } from './inks.js';
 
-export const BRICK = (v = 0, more) => T(0.5 + v, more), CONC = (v = 0, more) => T(0.66 + v, more), IRONW = (v = 0, more) => T(0.16 + v, more);   // кирпич, бетон, ржавое железо
-export const RUBBLE = 0.4;                                                      // тон груды — между землёй и стеной
+export const BRICK = (v = 0, more) => T(0.3 + v, more), CONC = (v = 0, more) => T(0.42 + v, more), IRONW = (v = 0, more) => T(0.16 + v, more);   // кирпич, бетон, ржавое железо
+export const CUT = (v = 0, more) => T(0.76 + v, more);                            // срез: свежий скол светлее стены
+export const MOSSY = { tone: 0.16, code: C.GROUND, emis: 0.004 };                 // мох: грань-земля со своим слабым светом — контура по краю нет
 export const HOLE = { tone: 0, code: C.NIGHT, emis: 0 };                         // тьма проёма: сплошная ночь
 export const FLAT = () => 0;
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // свой ряд случайных чисел 0…1 — по семени: форма одна и та же при каждой сборке
 export function dice(seed) { let n = 0; return (a = 0, b = 1) => a + (b - a) * hh(++n, seed * 1.37 + 0.5, 9.1); }
 
-// линия слома: высота стены вдоль неё по опорным точкам [[a, h], …]; rough — рвань в единицах высоты, tooth — её шаг
-export function jag(pts, { rough = 1.2, tooth = 2.4, seed = 1 } = {}) {
-  const P = pts.slice().sort((p, q) => p[0] - q[0]);
-  return a => {
-    if (a <= P[0][0]) return P[0][1] + (hh(Math.floor(a / tooth), seed, 2) - 0.5) * 2 * rough;
-    let h = P[P.length - 1][1];
-    for (let i = 1; i < P.length; i++) if (a <= P[i][0]) { const [x0, y0] = P[i - 1], [x1, y1] = P[i]; h = lerp(y0, y1, x1 > x0 ? (a - x0) / (x1 - x0) : 0); break; }
-    return h + (hh(Math.floor(a / tooth), seed, 2) - 0.5) * 2 * rough;
-  };
+// линия слома: высота стены вдоль неё по опорным точкам [[a, h], …]. Ступени неровные: ход 3–12 ед. (× run), у каждой своя высота в пределах
+// rough — ровная лесенка читается лестницей, а не сломом
+export function jag(pts, { rough = 1.6, run = 1, seed = 1 } = {}) {
+  const P = pts.slice().sort((p, q) => p[0] - q[0]), a0 = P[0][0], a1 = P[P.length - 1][0], S = [];
+  const base = a => { if (a <= a0) return P[0][1]; for (let i = 1; i < P.length; i++) if (a <= P[i][0]) { const [x0, y0] = P[i - 1], [x1, y1] = P[i]; return lerp(y0, y1, x1 > x0 ? (a - x0) / (x1 - x0) : 0); } return P[P.length - 1][1]; };
+  for (let a = a0, k = 0; a < a1 && k < 400; k++) { const w = (3 + 9 * hh(k, seed, 5) ** 1.6) * run, e = Math.min(a1, a + w); S.push([e, base((a + e) / 2) + (hh(k, seed, 2) - 0.5) * 2 * rough]); a = e; }
+  return a => { for (const [e, h] of S) if (a <= e) return h; return P[P.length - 1][1]; };
 }
 
 // ── КИРПИЧНАЯ СТЕНА СО СЛОМОМ ── ряды высотой step, край уступами в полкирпича (tooth). Вдоль оси along ('x' или 'z') от a0 до a1; at — где стоит
 // лицо, t — толщина (лицо смотрит в +ось поперёк; t откладывается назад). top — высота по длине (jag или число). holes — проёмы { a0, a1, y0, y1,
 // arch } (arch — подъём свода: верх проёма по дуге). ink — лицо, back — изнанка, brk — слом и откосы; seam — через сколько рядов линия шва (0 — без швов)
-export function brickWall(m, { along = 'x', a0, a1, at = 0, t = 3, y0 = -6, top, holes = [], step = 3, tooth = 2.4, ink = BRICK(), back = null, brk = null, seam = 0, seed = 1 }) {
+export function brickWall(m, { along = 'x', a0, a1, at = 0, t = 3, y0 = -6, top, holes = [], step = 3, tooth = 2.4, ink = BRICK(), back = null, brk = null, seam = 0 }) {
   const H = typeof top === 'function' ? top : () => top, n = Math.max(1, Math.round((a1 - a0) / tooth)), w = (a1 - a0) / n, cells = [];
   let hi = y0; for (let i = 0; i < n; i++) { const a = a0 + (i + 0.5) * w; cells.push(H(a)); hi = Math.max(hi, cells[i]); }
   const rows = Math.max(1, Math.ceil((hi - y0) / step)), on = (i, r) => {
@@ -39,7 +41,7 @@ export function brickWall(m, { along = 'x', a0, a1, at = 0, t = 3, y0 = -6, top,
     for (const h of holes) { if (a <= h.a0 || a >= h.a1 || y <= h.y0) continue; const u = (a - h.a0) / (h.a1 - h.a0) * 2 - 1, cap = h.y1 + (h.arch ? h.arch * Math.sqrt(Math.max(0, 1 - u * u)) : 0); if (y < cap) return false; }
     return true;
   };
-  const F = { ...ink, id: ink.id ?? m.id() }, B = { ...(back || ink), id: (back && back.id) ?? m.id() }, K = { ...(brk || { ...ink, tone: ink.tone * 0.78 }) }, kid = K.id ?? m.id(), sid = m.id();
+  const F = { ...ink, id: ink.id ?? m.id() }, B = back ? { ...back, id: back.id ?? m.id() } : F, K = { ...(brk || CUT()) }, kid = K.id ?? m.id(), sid = m.id();
   const q = along === 'x' ? (a, y, d) => [a, y, at - d] : (a, y, d) => [at - d, y, a], turn = along === 'x';
   const face = (p, ink2) => m.poly(turn ? p : p.slice().reverse(), ink2);
   for (let r = 0; r < rows; r++) {
@@ -67,9 +69,9 @@ export function brickWall(m, { along = 'x', a0, a1, at = 0, t = 3, y0 = -6, top,
 }
 
 // ── ПАНЕЛЬ СО СКОЛОМ ── бетон не крошится уступами, а ломается косо: верх — ломаная pts [[a, h], …] без зубцов. holes — окна { a0, a1, y0, y1 }
-export function panelWall(m, { along = 'x', a0, a1, at = 0, t = 3, y0 = -6, pts, holes = [], ink = CONC(), back = null, brk = null }) {
+export function panelWall(m, { along = 'x', a0, a1, at = 0, t = 3, y0 = -6, pts, holes = [], ink = CONC(), back = null, brk = null, jamb = null }) {
   const P = pts.slice().sort((p, q) => p[0] - q[0]), H = a => { if (a <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (a <= P[i][0]) return lerp(P[i - 1][1], P[i][1], (a - P[i - 1][0]) / Math.max(1e-6, P[i][0] - P[i - 1][0])); return P[P.length - 1][1]; };
-  const F = { ...ink, id: ink.id ?? m.id() }, B = { ...(back || ink), id: (back && back.id) ?? m.id() }, K = { ...(brk || { ...ink, tone: ink.tone * 0.72 }) }, kid = K.id ?? m.id();
+  const F = { ...ink, id: ink.id ?? m.id() }, B = back ? { ...back, id: back.id ?? m.id() } : F, K = { ...(brk || CUT()) }, kid = K.id ?? m.id(), J = { ...(jamb || { ...ink, tone: ink.tone * 0.6 }), id: m.id() };
   const cut = [...new Set([a0, a1, ...P.map(p => p[0]), ...holes.flatMap(h => [h.a0, h.a1])])].filter(a => a >= a0 && a <= a1).sort((p, q) => p - q);
   const q = along === 'x' ? (a, y, d) => [a, y, at - d] : (a, y, d) => [at - d, y, a], turn = along === 'x', face = (p, i2) => m.poly(turn ? p : p.slice().reverse(), i2);
   const bar = (x0, x1, l0, l1, h0, h1) => {                                      // кусок полосы: низ l0, l1, верх h0, h1
@@ -78,18 +80,18 @@ export function panelWall(m, { along = 'x', a0, a1, at = 0, t = 3, y0 = -6, pts,
   };
   for (let i = 0; i < cut.length - 1; i++) {
     const x0 = cut[i], x1 = cut[i + 1], c = (x0 + x1) / 2, h0 = H(x0), h1 = H(x1), hs = holes.filter(h => c > h.a0 && c < h.a1).sort((p, z) => p.y0 - z.y0); let lo = y0, open = false;
-    for (const h of hs) { const u = Math.min(h.y0, h0), v = Math.min(h.y0, h1); bar(x0, x1, lo, lo, u, v); if (Math.min(h0, h1) > h.y0) face([q(x0, h.y0, 0), q(x1, h.y0, 0), q(x1, h.y0, t), q(x0, h.y0, t)], { ...K, id: kid }); lo = h.y1; if (Math.max(h0, h1) <= h.y1) { open = true; break; } face([q(x0, h.y1, t), q(x1, h.y1, t), q(x1, h.y1, 0), q(x0, h.y1, 0)], { ...K, id: kid }); }
+    for (const h of hs) { const u = Math.min(h.y0, h0), v = Math.min(h.y0, h1); bar(x0, x1, lo, lo, u, v); if (Math.min(h0, h1) > h.y0) face([q(x0, h.y0, 0), q(x1, h.y0, 0), q(x1, h.y0, t), q(x0, h.y0, t)], J); lo = h.y1; if (Math.max(h0, h1) <= h.y1) { open = true; break; } face([q(x0, h.y1, t), q(x1, h.y1, t), q(x1, h.y1, 0), q(x0, h.y1, 0)], J); }
     if (!open) { bar(x0, x1, lo, lo, h0, h1); if (Math.max(h0, h1) > lo) face([q(x0, Math.max(lo, h0), 0), q(x1, Math.max(lo, h1), 0), q(x1, Math.max(lo, h1), t), q(x0, Math.max(lo, h0), t)], { ...K, id: kid }); }
   }
-  face([q(a0, y0, t), q(a0, y0, 0), q(a0, H(a0), 0), q(a0, H(a0), t)], { ...K, id: kid }); face([q(a1, y0, 0), q(a1, y0, t), q(a1, H(a1), t), q(a1, H(a1), 0)], { ...K, id: kid });
-  for (const h of holes) for (const [a, s] of [[h.a0, 1], [h.a1, -1]]) { const y1 = Math.min(h.y1, H(a)); if (y1 > h.y0) face(s > 0 ? [q(a, h.y0, 0), q(a, h.y0, t), q(a, y1, t), q(a, y1, 0)] : [q(a, h.y0, t), q(a, h.y0, 0), q(a, y1, 0), q(a, y1, t)], { ...K, id: kid }); }   // откосы окна
+  face([q(a0, y0, t), q(a0, y0, 0), q(a0, H(a0), 0), q(a0, H(a0), t)], B); face([q(a1, y0, 0), q(a1, y0, t), q(a1, H(a1), t), q(a1, H(a1), 0)], B);
+  for (const h of holes) for (const [a, s] of [[h.a0, 1], [h.a1, -1]]) { const y1 = Math.min(h.y1, H(a)); if (y1 > h.y0) face(s > 0 ? [q(a, h.y0, 0), q(a, h.y0, t), q(a, y1, t), q(a, y1, 0)] : [q(a, h.y0, t), q(a, h.y0, 0), q(a, y1, 0), q(a, y1, t)], J); }   // откосы окна: тёмные, светлый — только слом
   return m;
 }
 
 // ── ПЛИТА ── выпуклый контур в плане pts [[x, z], …] (против часовой, если смотреть сверху при z на смотрящего), верх на y = 0, вниз на t. edge — краска ребра
 export function plate(m, pts, t, ink = CONC(), edge = null) {
   let s = 0; for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length]; s += a[0] * b[1] - b[0] * a[1]; }
-  const P = s > 0 ? pts.slice().reverse() : pts, id = ink.id ?? m.id(), E = { ...(edge || { ...ink, tone: ink.tone * 0.7 }) }, eid = E.id ?? m.id();
+  const P = s > 0 ? pts.slice().reverse() : pts, id = ink.id ?? m.id(), E = { ...(edge || CUT(-0.04)) }, eid = E.id ?? m.id();
   m.poly(P.map(([x, z]) => [x, 0, z]), { ...ink, id }); m.poly(P.slice().reverse().map(([x, z]) => [x, -t, z]), { ...E, id: eid });
   for (let k = 0; k < P.length; k++) { const [ax, az] = P[k], [bx, bz] = P[(k + 1) % P.length]; m.quad([ax, -t, az], [bx, -t, bz], [bx, 0, bz], [ax, 0, az], { ...E, id: eid }); }
   return m;
@@ -109,28 +111,19 @@ export function rebar(m, at, dir, spread, n, len, seed = 1, ink = IRONW(0.02), r
   return m;
 }
 // обломок: скошенный брус величиной s; начало — середина его низа
-export function chunk(m, s, seed, ink = CONC(-0.1)) {
+export function chunk(m, s, seed, ink = CONC(-0.06)) {
   const q = dice(seed), w = s * q(0.6, 1.2), d = s * q(0.45, 0.95), h = s * q(0.35, 0.8), k = () => q(0.62, 1.02);
   return m.taper(-w / 2, -d / 2, w / 2, d / 2, -h * 0.35, -w / 2 * k(), -d / 2 * k(), w / 2 * k(), d / 2 * k(), h * 0.65, { ...ink, skip: 'd' });
 }
-// ── ГРУДА ── насыпь (грань-земля: точками по свету, сливается с двором) и обломки поверх: крупные у середины, мелочь по краю.
-// n — обломков, size — [мелкий, крупный], tone — [от, до], long — сколько торчит балок/прутьев. Возвращает радиус упора
-export function heap(m, x, z, R, H, seed, { g = FLAT, n = 12, size = [1.6, 5], tone = [0.3, 0.7], long = 2, sx = 1, sz = 1, mound = true } = {}) {
-  const q = dice(seed), Y = (px, pz) => g(px, pz), N = 11;
-  if (mound) {
-    const id = m.id(), top = Y(x, z) + H * 0.62, rim = Array.from({ length: N }, (_, k) => { const a = k / N * TAU, r = R * q(0.86, 1.12); const px = x + Math.sin(a) * r * sx, pz = z + Math.cos(a) * r * sz; return [px, Y(px, pz) - 0.4, pz]; });
-    const mid = Array.from({ length: N }, (_, k) => { const a = k / N * TAU, r = R * q(0.4, 0.58); const px = x + Math.sin(a) * r * sx, pz = z + Math.cos(a) * r * sz; return [px, Y(px, pz) + H * q(0.36, 0.54), pz]; });
-    const o = { tone: RUBBLE, code: C.GROUND, emis: 0, id };
-    for (let k = 0; k < N; k++) { const j = (k + 1) % N; m.quad(rim[k], rim[j], mid[j], mid[k], o); m.tri(mid[k], mid[j], [x, top, z], o); }
-  }
-  for (let k = 0; k < n; k++) {
-    const u = Math.sqrt((k + 0.5) / n), a = k * 2.39996 + q(0, 0.7), r = R * u * 0.96, px = x + Math.sin(a) * r * sx, pz = z + Math.cos(a) * r * sz, s = lerp(size[1], size[0], u) * q(0.7, 1.15);
-    m.push().move(px, Y(px, pz) + H * 0.6 * (1 - u) ** 0.8, pz).rotY(q(0, TAU)).rotZ(q(-0.45, 0.45)).rotX(q(-0.35, 0.35)); chunk(m, s, seed * 31 + k, T(q(tone[0], tone[1]))); m.pop();
-  }
-  for (let k = 0; k < long; k++) {
-    const a = q(0, TAU), r = R * q(0.1, 0.45), L = R * q(0.7, 1.25), px = x + Math.sin(a) * r * sx, pz = z + Math.cos(a) * r * sz, b = a + q(-0.6, 0.6), y = Y(px, pz) + H * 0.25;
-    ibeam(m, [px, y, pz], [px + Math.sin(b) * L * 0.8, y + L * q(0.25, 0.6), pz + Math.cos(b) * L * 0.8], 0.9, IRONW());
-  }
+// ── ГРУДА ── одно пятно: насыпь и обломки одним номером — линии внутри даёт только скачок глубины; наружу торчат slabs плит под 15–55° и long
+// балок. n — обломков, size — [мелкий, крупный], tone — тон пятна. sx, sz — вытянуть. Возвращает радиус упора
+export function heap(m, x, z, R, H, seed, { g = FLAT, n = 9, size = [2, 5], tone = 0.3, long = 1, slabs = 2, sx = 1, sz = 1 } = {}) {
+  const q = dice(seed), Y = (px, pz) => g(px, pz), N = 11, o = T(tone, { id: m.id() }), at = (a, r) => [x + Math.sin(a) * r * sx, z + Math.cos(a) * r * sz];
+  const rim = Array.from({ length: N }, (_, k) => { const [px, pz] = at(k / N * TAU, R * q(0.86, 1.12)); return [px, Y(px, pz) - 0.6, pz]; }), mid = Array.from({ length: N }, (_, k) => { const [px, pz] = at(k / N * TAU, R * q(0.4, 0.58)); return [px, Y(px, pz) + H * q(0.4, 0.62), pz]; }), top = [x, Y(x, z) + H * 0.74, z];
+  for (let k = 0; k < N; k++) { const j = (k + 1) % N; m.quad(rim[k], rim[j], mid[j], mid[k], o); m.tri(mid[k], mid[j], top, o); }
+  for (let k = 0; k < n; k++) { const u = Math.sqrt((k + 0.5) / n), a = k * 2.39996 + q(0, 0.7), [px, pz] = at(a, R * u * 0.96), s = lerp(size[1], size[0], u) * q(0.7, 1.15); m.push().move(px, Y(px, pz) + H * 0.62 * (1 - u) ** 0.8, pz).rotY(q(0, TAU)).rotZ(q(-0.45, 0.45)).rotX(q(-0.35, 0.35)); chunk(m, s, seed * 31 + k, o); m.pop(); }
+  for (let k = 0; k < slabs; k++) { const a = q(0, TAU) + k * 2.1, [px, pz] = at(a, R * q(0.15, 0.5)), w = R * q(0.5, 0.85), d = R * q(0.36, 0.6); m.push().move(px, Y(px, pz) + H * q(0.45, 0.8), pz).rotY(a + q(-0.4, 0.4)).rotX(q(0.26, 0.95)); plate(m, plateOutline(w, d, { broke: 'ew', seed: seed * 3 + k }), Math.max(1.2, R * 0.05), CONC(q(-0.04, 0.1))); m.pop(); }
+  for (let k = 0; k < long; k++) { const a = q(0, TAU), [px, pz] = at(a, R * q(0.1, 0.45)), L = R * q(0.7, 1.2), b = a + q(-0.6, 0.6), y = Y(px, pz) + H * 0.25; ibeam(m, [px, y, pz], [px + Math.sin(b) * L * 0.8, y + L * q(0.25, 0.6), pz + Math.cos(b) * L * 0.8], Math.max(0.9, R * 0.045), IRONW()); }
   return R * 0.72;
 }
 
@@ -141,7 +134,7 @@ export function span(m, a, b, fn) {
 }
 // двутавр от a до b, высота полки s; turn — поворот вокруг оси
 export function ibeam(m, a, b, s = 1.6, ink = IRONW(), turn = 0) {
-  span(m, a, b, L => { const id = ink.id ?? m.id(), o = { ...ink, id }, h = s, w = s * 0.72, k = s * 0.16; if (turn) m.rotZ(turn); m.box(-w / 2, h / 2 - k, 0, w / 2, h / 2, L, o); m.box(-w / 2, -h / 2, 0, w / 2, -h / 2 + k, L, o); m.box(-k / 2, -h / 2 + k, 0, k / 2, h / 2 - k, L, { ...o, skip: 'ud' }); });
+  span(m, a, b, L => { const id = ink.id ?? m.id(), o = { ...ink, id }, h = s, w = s * 0.72, k = s * 0.16, web = ink.id ? o : { ...ink, id: m.id() }; if (turn) m.rotZ(turn); m.box(-w / 2, h / 2 - k, 0, w / 2, h / 2, L, o); m.box(-w / 2, -h / 2, 0, w / 2, -h / 2 + k, L, o); m.box(-k / 2, -h / 2 + k, 0, k / 2, h / 2 - k, L, { ...web, skip: 'ud' }); });
   return m;
 }
 // ── РЕШЁТКА ── четыре пояса и раскосы от a до b: мачта, опора, стрела. w0, w1 — поперечник у концов; bays — секций; miss — доля выпавших прутьев
@@ -174,14 +167,14 @@ export function wire(m, a, b, sag, r = 0.16, ink = T(0.5), n = 12) {
 }
 
 // ── ПЕЧЬ С ТРУБОЙ ── на пепелище стоит она одна. Начало — середина низа лица (устье — на +z). tall — высота трубы, broke — труба обломана
-export function stove(m, { w = 13, d = 11, h = 12, tall = 34, broke = 0.15, seed = 1, tone = 0.6, g = FLAT } = {}) {
+export function stove(m, { w = 13, d = 11, h = 12, tall = 34, broke = 0.15, seed = 1, tone = 0.42, g = FLAT } = {}) {
   const q = dice(seed), base = -4, x0 = -w / 2, x1 = w / 2, id = m.id(), ink = T(tone, { id });
   m.box(x0 - 0.6, base, -d - 0.6, x1 + 0.6, 1.6, 0.6, T(tone - 0.14)); m.box(x0, 1.6, -d, x1, h, 0, ink);                                 // подпечье и тело
   m.box(x0 - 0.8, h, -d - 0.4, x1 + 0.8, h + 1.1, 0.9, T(tone + 0.12));                                                                      // лежанка: плита шире тела
   { const aw = w * 0.22, y0 = 3.4, y1 = h * 0.62, k = 6, P = [[-aw, y0, 0.04], [aw, y0, 0.04]]; for (let i = 0; i <= k; i++) { const a = i / k * Math.PI; P.push([Math.cos(a) * aw, y1 + Math.sin(a) * aw * 0.8, 0.04]); } m.poly(P, { ...HOLE, id: m.id() }); m.box(-aw - 1.2, y0 - 0.7, 0, aw + 1.2, y0, 1.5, T(tone + 0.1)); }   // устье под сводом и шесток
   const cw = Math.min(6, w * 0.42), cx = w * 0.16, cz = -d * 0.62, th = tall - q(0, tall * broke);
-  brickWall(m, { a0: cx - cw / 2, a1: cx + cw / 2, at: cz + cw / 2, t: cw, y0: h + 1.1, top: jag([[cx - cw / 2, th], [cx + cw / 2, th - q(0.5, 4)]], { rough: 0.8, tooth: 1.5, seed }), step: 2, tooth: 1.5, ink: T(tone - 0.08), back: T(tone - 0.12), brk: T(tone - 0.2) });
-  if (broke > 0.05) for (let k = 0; k < 6; k++) { const px = cx + q(-9, 9), pz = q(1, 9); m.push().move(px, g(px, pz), pz).rotY(q(0, 6)); chunk(m, q(1.2, 2.4), seed * 7 + k, T(tone - 0.1)); m.pop(); }   // кирпич с трубы — у подошвы
+  brickWall(m, { a0: cx - cw / 2, a1: cx + cw / 2, at: cz + cw / 2, t: cw, y0: h + 1.1, top: jag([[cx - cw / 2, th], [cx + cw / 2, th - q(0.5, 4)]], { rough: 0.8, run: 0.3, seed }), step: 2, tooth: 1.5, ink: T(tone - 0.06) });
+  if (broke > 0.05) { const o = T(tone - 0.04, { id: m.id() }); for (let k = 0; k < 6; k++) { const px = cx + q(-9, 9), pz = q(1, 9); m.push().move(px, g(px, pz), pz).rotY(q(0, 6)); chunk(m, q(1.2, 2.4), seed * 7 + k, o); m.pop(); } }   // кирпич с трубы — у подошвы
   return m;
 }
 // ── КОЛОННА ── ствол с каннелюрами на базе: h — сколько осталось; broke — скол верха косой. Начало — середина низа
@@ -215,13 +208,14 @@ export function drift(m, x, z, len, w, h, { yaw = 0, g = FLAT, tone = 0.5, seed 
   for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) m.quad(P[i][j + 1], P[i + 1][j + 1], P[i + 1][j], P[i][j], o);
   return m;
 }
-// ── МОХ ── подушка на земле или на камне: рваная кромка, тёмная, поверху кустики. R — радиус, h — толщина; y — на чём лежит (по умолчанию земля)
-export function mossPad(m, x, z, R, { g = FLAT, y = null, h = 0.8, seed = 1, n = 9, tufts = 5, tone = 0.17, sx = 1, sz = 1 } = {}) {
-  const q = dice(seed), id = m.id(), Y = (px, pz) => (y === null ? g(px, pz) : y), o = T(tone, { id }), rim = [], mid = [];
-  for (let k = 0; k < n; k++) { const a = k / n * TAU, r = R * q(0.72, 1.18), f = (rr, up) => { const px = x + Math.sin(a) * rr * sx, pz = z + Math.cos(a) * rr * sz; return [px, Y(px, pz) + up, pz]; }; rim.push(f(r, 0.03)); mid.push(f(r * 0.72, h * q(0.7, 1.1))); }
+// ── МОХ ── подушка на земле или на камне: место, где пропадает линия (MOSSY: контура по краю нет). R — радиус, h — толщина; y — на чём лежит
+// (по умолчанию земля); tufts — кустиков поверху
+export function mossPad(m, x, z, R, { g = FLAT, y = null, h = 0.8, seed = 1, n = 9, tufts = 5, sx = 1, sz = 1 } = {}) {
+  const q = dice(seed), Y = (px, pz) => (y === null ? g(px, pz) : y), o = { ...MOSSY, id: m.id() }, rim = [], mid = [];
+  for (let k = 0; k < n; k++) { const a = k / n * TAU, r = R * q(0.72, 1.18), f = (rr, up) => { const px = x + Math.sin(a) * rr * sx, pz = z + Math.cos(a) * rr * sz; return [px, Y(px, pz) + up, pz]; }; rim.push(f(r, 0.05)); mid.push(f(r * 0.72, h * q(0.7, 1.1))); }
   const top = [x, Y(x, z) + h * 1.15, z];
   for (let k = 0; k < n; k++) { const j = (k + 1) % n; m.quad(rim[k], rim[j], mid[j], mid[k], o); m.tri(mid[k], mid[j], top, o); }
-  for (let k = 0; k < tufts; k++) { const a = q(0, TAU), r = R * q(0.1, 0.7), px = x + Math.sin(a) * r * sx, pz = z + Math.cos(a) * r * sz, s = q(0.5, 1.1) * Math.min(1.4, h * 1.4); m.tri([px - s * 0.5, Y(px, pz) + h * 0.7, pz], [px + s * 0.5, Y(px, pz) + h * 0.7, pz], [px + q(-0.3, 0.3) * s, Y(px, pz) + h * 0.7 + s * 1.3, pz], T(tone + 0.12)); }
+  for (let k = 0; k < tufts; k++) { const a = q(0, TAU), r = R * q(0.1, 0.7), px = x + Math.sin(a) * r * sx, pz = z + Math.cos(a) * r * sz, s = q(0.5, 1.1) * Math.min(1.4, h * 1.4); m.tri([px - s * 0.5, Y(px, pz) + h * 0.7, pz], [px + s * 0.5, Y(px, pz) + h * 0.7, pz], [px + q(-0.3, 0.3) * s, Y(px, pz) + h * 0.7 + s * 1.3, pz], { ...o, tone: 0.3 }); }
   return m;
 }
 // жесть: гнутый лист w × l, завернувшийся край; лежит от точки в мерах формы (поворот — снаружи)

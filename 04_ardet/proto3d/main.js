@@ -30,8 +30,8 @@ import { fireStatic, fireLive, fireSparks, buildW, makeWSim, stepWSim, jugDrive,
 import { FIGURES, buildFolk, folkOn, folkYaw, folkStill } from './figures.js';
 import { buildTree, treeFoot, TREE_SMALL } from './trees.js';
 import { TOWN_BUILDS as TOWN_NEAR, radioLight } from './town.js';
-import { ruinFlags, townGone, ruinSeen, townRows, ruinThing, ruinTargets, RUIN_KEEP } from './ruins.js';   // городок после полного круга: остались костёр и W
-import { quarterRuins, ruinFlyover } from './ruin_quarter.js';
+import { ruinFlags, townGone, townRows, ruinThing, ruinTargets, wholeStands, noteFire, circleDone, noteFound, isCopy, townRun, FIRE_NEAR, STAMPS, RUIN_KEEP, RUIN_NO_DEED } from './ruins.js';   // городок после полного круга: остались костёр и W
+import { quarterRuins, ruinFlyover, fallenSpruce, spruceStands } from './ruin_quarter.js';
 import { FAR_BUILDS } from './townfar.js';
 import { HS, houseInside, HOUSE_TARGETS, houseLights, houseBeam, DOOR_BLOCK, DUST, WAKE, wakeLid, wakeBlocks, wakeSway, doorUse, doorFree, headRoll, rollStep } from './wakehouse.js';
 import { THINGS as HOUSE_THINGS, houseThings } from '../src/world/house.js';   // слова осмотра вещей дома — из игры
@@ -245,6 +245,9 @@ let shell = null, worldUp = false;
 // ── мера ──
 const EYE = 21;                                        // глаз: странник — 24 точки ростом
 const LEDGE = 5;                                       // выше такого уступа с лестницы развалины не шагнуть
+const WAKE_HOUR = 0.70;                                 // час пробуждения — ночь (PHASES)
+const CRACKLE_R = 900; let crackleAt = 0;              // треск костра в развалинах: до скольких единиц слышен
+const WHOLE_R = 74;                                    // с какого расстояния груда отдаёт вещь неподвижному взгляду, ед. (у большой — дальше)
 const EYE_SIT = 17;                                    // глаз сидящего на краю кровати
 const WALK = 46, RUN = 104;                            // единиц в секунду (в игре шаг 102 — в объёме это бег)
 const NEAR = 2, FAR = 220000;
@@ -261,10 +264,10 @@ const FORM_IDS = new Set([...BUILDS, ...TOWN_BUILDS].map(b => b[0]));
 // место по имени, а для табличек слоя — по их постоянному ключу (имя места у них на лету: st_N)
 const loc = id => W.locations.find(l => l.id === id || l.streetKey === id);
 const formKeyOf = l => (l && FORM_IDS.has(l.streetKey) ? l.streetKey : l && l.id);
-// городок после полного круга (ruins.js): считается в начале каждой сборки мира — упал за краем, и дома просыпаешься уже в развалинах.
+// городок после полного круга (ruins.js): считается в начале каждой сборки мира — упал за краем (или вернулся пешком), и городка больше нет.
 // formsNow — таблица форм сейчас: в развалинах строки городка подменены, чего не стало — нет
 ruinFlags(Q);
-let RUIN = townGone(edgeMem.falls);
+let RUIN = townGone();
 const townSpot = (x, y) => x > W.D.TOWN.x0 && x < W.D.TOWN.x1 && y > W.D.TOWN.y0 && y < W.D.TOWN.y1;
 const inTownId = id => { const l = loc(id); return !!l && townSpot(l.x + l.w / 2, l.y + l.h); };
 const ALL_BUILDS = [...BUILDS, ...TOWN_BUILDS], RUIN_BUILDS = townRows(ALL_BUILDS, true, inTownId), formsNow = () => (RUIN ? RUIN_BUILDS : ALL_BUILDS);
@@ -317,6 +320,8 @@ function sceneOf(key) {
   return { name: l.npc.startsWith('folk_') ? (l.name || 'житель').toLowerCase() : 'фигура', cx: Math.round(gx), cy: Math.round(gy), start: { x: sx, y: sy, yaw: Math.atan2(sx, -sy * ZS) * 180 / Math.PI, pitch: 4 }, phase: 2 };
 }
 let CX = 0, CY = 0;                                     // середина места: начало осей сцены
+// целые вещи развалин в этой сцене: { id, key — форма у рисовальщика, X, Z, R, k — насколько проступила, 0…1 }
+let wholes = [], ruinWoke = false;
 
 const S = {
   scene: sceneOf(Q.get('scene')) ? Q.get('scene') : 'wake',
@@ -430,7 +435,7 @@ function ruinWake(x, y) {
 }
 // ── сборка места: земля вокруг его середины, вещи карточками, объёмы, свет ──
 async function loadScene(key, first = false) {
-  S.busy = true; S.scene = key; RUIN = townGone(edgeMem.falls);
+  S.busy = true; S.scene = key; RUIN = townGone(); wholes = [];
   if (UND) { UND = null; USND.roomOn(false); USND.hum(false); USND.river(false); USND.trainStop(); underUi(); }   // поднялся (или поезд привёз) — внизу больше никого
   const SC = sceneOf(key), whoId = String(key).startsWith('who:') ? String(key).slice(4) : null;
   CX = SC.cx; CY = SC.cy;
@@ -481,12 +486,12 @@ async function loadScene(key, first = false) {
   // чем собираются формы, — и проступал из-под своего же двора, собранного объёмом
   const clears = [], inClear = (x, y) => clears.some(q => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1);
   { const seen = new Set();
-    for (const [id, , k, [dx, dy], , clear] of formsNow()) {
+    for (const [id, , k, [dx, dy], , clear, o = {}] of formsNow()) {
       if (!clear || seen.has(id)) continue; seen.add(id);
       const l = loc(id); if (!l || !Number.isFinite(l.x)) continue;
       const gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy;
       if (gx < FARBOX.x0 || gx > FARBOX.x1 || gy < FARBOX.y0 || gy > FARBOX.y1) continue;
-      clears.push({ x0: gx + clear[0] * k, x1: gx + clear[1] * k, y0: gy + clear[2] * k / ZS, y1: gy + clear[3] * k / ZS });
+      for (const c of [clear, ...(o.clears || [])]) clears.push({ x0: gx + c[0] * k, x1: gx + c[1] * k, y0: gy + c[2] * k / ZS, y1: gy + c[3] * k / ZS });
     } }
 
   // лежачее и дворы — рисунком на земле ближних ярусов
@@ -621,7 +626,7 @@ async function loadScene(key, first = false) {
     // face — куда смотрит форма, если ей это важно: за городком вещи смотрят на городок (тот же faceOf, что у фигур)
     const face = faceOf(gx, gy);
     { const bd = Number.isFinite(o.back) ? o.back : Math.PI; formBack.set(id, bd); formBack.set(l.id, bd); }   // изнанка формы — в её мерах (формы не повёрнуты)
-    place(gx, gy, m => fn(m, gm, broken ? { live: !!o.live, face, whole: ruinSeen(l.id), seen: ruinSeen } : { live: !!o.live, face }), k, o.redMass ? reds : statics);
+    place(gx, gy, m => fn(m, gm, { live: !!o.live, face }), k, o.redMass ? reds : statics);
     // дело у места (deeds.js): deed — секунд с последнего, done — сколько раз сделано за всё время (монеты лежат)
     const dk = DEEDS.deedOf(l);
     if (o.live) figs.push({ p, yaw: 0, l, mem: {}, build: (m, tk, _l, E, f) => { m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
@@ -629,7 +634,14 @@ async function loadScene(key, first = false) {
     if (o.floor) { const b = o.floorBox || clear;
       floors.push({ ledge: !!o.ledge, x0: gx + b[0] * k, x1: gx + b[1] * k, y0: gy + b[2] * k / ZS, y1: gy + b[3] * k / ZS, f: (wx, wy) => { const v = o.floor((wx - gx) / k, (wy - gy) * ZS / k, gm); return v === undefined || v === null ? null : p[1] + v * k; } }); }
     if (c.thing.flat) c.volOnly = true;                                                   // лежачее карточкой не стоит: ни в объёме, ни без него
-    if (broken) targets.push(...ruinTargets(formRow, l, loc, q => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k]));
+    if (broken) {
+      // целая вещь — своей формой: осмотренная стоит сразу, прочие проступают под неподвижным взглядом (wholeStep). Подпись и бумага — у той, что уже
+      // видна, и с её высоты: блюдце на третьем этаже с земли не читается, дверь первого — с площадки
+      const q = o.whole, Q3 = v => [p[0] + v[0] * k, p[1] + v[1] * k, p[2] + v[2] * k]; let W1 = null;
+      if (q && q.build) { const wm = new Mesh(); place(gx, gy, m => q.build(m, gm), k, wm); const key = 'whole:' + l.id, at3 = Q3(q.at), k0 = wholeStands(l.id, q) ? 1 : 0; if (wm.count) { R.setModel(key, wm.out(), { sift: k0 }); wholes.push(W1 = { id: l.id, key, X: at3[0], Y: at3[1], Z: at3[2], R: Math.max(WHOLE_R, (q.size || q.r || 8) * k * 3.2), k: k0 }); }
+        if (W1 && q.live) figs.push({ p, yaw: 0, l, away: () => W1.k < 1, build: (m, tk) => { m.push().scale(k); q.live(m, tk, gm); m.pop(); } }); }
+      for (const T of ruinTargets(formRow, l, loc, Q3)) { const y = T.Y, w1 = T.whole ? W1 : null; T.shown = () => (!w1 || w1.k > 0.6) && Math.abs(S.camY - EYE - y) < 34; targets.push(T); }
+    }
     else if (c.bare && l.name && l.look) targets.push({ id: l.id, X: p[0], Y: p[1] + 8, Z: p[2], name: l.name, look: l.look, r: Math.max(30, l.w * k * 0.6), size: l.w * k * 0.6, card: c });
     hidden.add(c);
     c.tf = { k, rot: 0, X: p[0], Y: p[1], Z: p[2], half: 0, ax0: l.x + l.w / 2 }; c.model = true;
@@ -741,12 +753,14 @@ async function loadScene(key, first = false) {
       const tr = c.thing.kind === 'дерево' ? c.thing.tree : null; if (!tr) continue;
       if (inClear(tr.x, tr.gy)) { hidden.add(c); c.volOnly = true; continue; }
       if ((inTown(tr.x, tr.gy) || nearHouse(tr.x, tr.gy)) && TOWN_SP.has(tr.sp)) { hidden.add(c); c.volOnly = true; continue; }
+      if (RUIN && tr.sp === 'deadspruce' && inTown(tr.x, tr.gy) && !spruceStands(tr)) { place(tr.x, tr.gy, m => fallenSpruce(m, tr.x * 3 + tr.gy, (x, z) => groundY(tr.x + x, tr.gy + z / ZS) - groundY(tr.x, tr.gy))); hidden.add(c); c.volOnly = true; continue; }   // сухой ельник лёг
       const p = at(tr.x, tr.gy); tm.push().move(p[0], p[1], p[2]); buildTree(tm, tr, 1); tm.pop();
       hidden.add(c); nNear++;
       const r = treeFoot(tr); if (r) blockers.push({ x: tr.x, y: tr.gy, r, tree: true });      // ствол — упор
     }
     for (const tr of W.treesIn(FARBOX.x0, FARBOX.y0, FARBOX.x1, FARBOX.y1)) {
       if (TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3]) || inClear(tr.x, tr.gy) || ((inTown(tr.x, tr.gy) || nearHouse(tr.x, tr.gy)) && TOWN_SP.has(tr.sp))) continue;
+      if (RUIN && tr.sp === 'deadspruce' && inTown(tr.x, tr.gy) && !spruceStands(tr)) { place(tr.x, tr.gy, m => fallenSpruce(m, tr.x * 3 + tr.gy, (x, z) => groundY(tr.x + x, tr.gy + z / ZS) - groundY(tr.x, tr.gy))); continue; }
       const p = at(tr.x, tr.gy); tm.push().move(p[0], p[1], p[2]); buildTree(tm, tr, 0); tm.pop(); nFar++;
     }
     if (tm.count) R.setModel('trees', tm.out());
@@ -780,7 +794,7 @@ async function loadScene(key, first = false) {
   // карточки эстакады из игры (линия неба над городком) под формой не нужны: прячутся там, где встала форма
   if (flyPath) for (const c of cards) { const T = c.thing; if (T.kind !== 'линия неба' || !inTown(T.ax, T.gy)) continue; hidden.add(c); }
   R.setHoles(holes); if (R.holes.dropped) console.warn('проёмов больше, чем берёт земля:', R.holes.dropped);
-  if (RUIN) for (const f of quarterRuins(statics, { cx: CX, cy: CY, ZS, box: FARBOX, ground: groundY, road: (x, y, r) => W.onArtery(x, y, r), clear: inClear, taken: (x, y, r) => blockedAt(x, y, r) })) blockers.push(f);   // квартал: печные трубы, огрызки стен, груды
+  if (RUIN) for (const f of quarterRuins(statics, { cx: CX, cy: CY, ZS, box: FARBOX, ground: groundY, road: (x, y, r) => W.onArtery(x, y, r), clear: inClear, quiet: (x, y) => doorFree(x, y, [WHL.x + WHL.w / 2, WHL.y + WHL.h], [SCENES.fire.cx, SCENES.fire.cy]) })) blockers.push(f);   // квартал: печные трубы, огрызки стен, груды
   solidLocs = W.locations.filter(q => !formed.has(q.id) && !(RUIN && !RUIN_KEEP.has(q.id) && townSpot(q.x + q.w / 2, q.y + q.h)));                             // в портал церкви войти можно: плоская рамка места больше не держит
   if (CY + 900 > TOWN.y1 + RINGS_D + FIRE_W) wasteScatter(statics, { cx: CX, cy: CY, ground: groundY });   // за огнём, на юге
   if (statics.count) R.setModel('statics', statics.out());
@@ -885,7 +899,10 @@ async function loadScene(key, first = false) {
   for (const c of cards) if (c.thing.kind === 'вещь жителя') { c.volOnly = true; hidden.add(c); }
 
   // ── свет ── (свет карточки — по её оттиску в листе: перепечатали лист по часу — свет считается заново, sheetStep)
+  // в развалинах огонь один: у края городка тёплое карточек (табличка с девятью огнями на южной тропе) не светит
+  const DARK_R = 420, dark = T => RUIN && T.id !== 'campfire' && T.ax > W.D.TOWN.x0 - DARK_R && T.ax < W.D.TOWN.x1 + DARK_R && T.gy > W.D.TOWN.y0 - DARK_R && T.gy < W.D.TOWN.y1 + DARK_R;
   const lightOf = c => {
+    if (dark(c.thing)) return;
     const T = c.thing, t = c.tf || { k: 1, rot: 0, X: c.X, Y: c.Y, Z: c.Z, half: 0, ax0: c.wx0 + c.w / 2 }, cr = Math.cos(t.rot), sr = Math.sin(t.rot);
     // точка вещи в мире: x — по карте игры, up — над землёй (в мерах рисунка), f — перед лицом
     const pt = (x, up, f) => { const lx = (x - t.ax0) * t.k, z = t.half + f; return [t.X + lx * cr + z * sr, t.Y + up * t.k, t.Z - lx * sr + z * cr]; };
@@ -983,7 +1000,7 @@ async function loadScene(key, first = false) {
     HST.door = HST.want = first ? clamp(qn('door', 0), 0, 1) : 0; HST.boots = true; HST.shod = false; HST.mem = {};
     HST.spill = ['sand', 'wet', 'moss'].includes(Q.get('spill')) ? Q.get('spill') : edgeMem.spill;   // упал за краем — ботинки принесли песок (?spill= — для снимков)
     S.seated = !(first && (Q.get('x') !== null || Q.get('y') !== null));
-    if (S.seated && TK === null && qn('wake', 1) !== 0) { if (S.held) S.wakeDue = true; else S.wake = { t: 0, len: HST.first ? WAKE.FIRST : WAKE.AGAIN, first: HST.first }; }
+    if (S.seated && TK === null && qn('wake', 1) !== 0) { if (S.held) S.wakeDue = true; else S.wake = wakeNow(); }
   }
   S.vx = 0; S.vz = 0; S.camY = footY(S.x, S.y) + (S.seated ? EYE_SIT : EYE);
   if (first) {
@@ -998,6 +1015,7 @@ async function loadScene(key, first = false) {
     house: HST,
     life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug,
     zone: () => ({ ring: curZone.ring, side: curZone.side }), seam: () => seam && { kind: seam.kind, stage: seam.stage, k: seam.k, t: seam.t },
+    ruin: () => RUIN, wholes: () => wholes.map(q => ({ id: q.id, k: +q.k.toFixed(2) })),
     edge: () => ({ ...edgeSt, level: rot.level, still: rot.still, fall: S.fall && { ...S.fall }, w: edgeWOut && { ...edgeWOut }, rim: rimOn, mem: { ...edgeMem } }), talk: () => talk && { i: talk.i, lines: [...talk.lines], opts: (talk.opts || []).map(o => o.label), done: talk.done },
     pot: () => ({ still: potStill, reveal: [...potReveal] }), tulip: () => tulip && { p: tulip.p, ww: tulip.ww, plane: S.t - planeT, st: planeSt } };   // для проверок снаружи (shot.mjs и ходовые)
   // лист по часу: на какой час напечатан, сколько построек от часа зависит, сколько ещё ждут, сколько перепечатано, самый долгий кадр перепечатки, мс
@@ -1012,11 +1030,13 @@ async function loadScene(key, first = false) {
   // постройка городка (театр — 125) — прежние 100 (круг правок 22.12, находка проверки)
   potFakes = [];
   for (const t of targets) {
-    if (!t.id || t.room || potFakes.some(f => f.id === t.id)) continue;
+    if (!t.id || t.room || t.ruin || potFakes.some(f => f.id === t.id)) continue;           // у развалины шва нет: прятать ей больше нечего
     const l = loc(t.id); if (!l || !seamOf(l)) continue;
     potFakes.push({ id: t.id, X: t.X, Z: t.Z, R: Math.min(100, Math.max(24, 1.6 * (t.size || t.r || 100))), tender: isTender(l), loc: l, target: t });
   }
   potReveal.clear(); potSeen.clear(); potStill = 0; potT = null;
+  // городок цел, а вещь — дубликат: её прежнюю странник видел в развалинах (ruins.js) — печать канона под словами осмотра
+  for (const T of targets) if (T.id && !T.room && !T.ruin && isCopy(T.id)) T.act = STAMPS.replaced;
   // спуск — дело у места (канон: «спуск — пасхалка, не кнопка»): у заклеенного входа метро — «под ленту»
   for (const T of targets) if (DOWN[T.id]) Object.assign(T, { use: 'down' }, DOWN[T.id]);
   // дела у мест (deeds.js): у места своё дело — сцена канона дословно; у жителя с разговором F — дело,
@@ -1024,7 +1044,7 @@ async function loadScene(key, first = false) {
   for (const T of targets) {
     if (!T.id || T.room || T.ruin || (T.use && T.use !== 'talk')) continue;                 // у развалины дела нет: делать его больше не с кем и не с чем
     const ud = Object.getOwnPropertyDescriptor(T, 'use'); if (ud && ud.get) continue;
-    const l = loc(T.id), d = DEEDS.deedOf(l); if (!d) continue;
+    const l = loc(T.id), d = DEEDS.deedOf(l); if (!d || (RUIN && RUIN_NO_DEED.has(T.id))) continue;
     // дело — с руки (у прежней игры F достаёт на 60 точек и подводит к вещи); спуск, чьей изнанки ещё нет, — сцена один раз
     const R0 = Math.max(DEED_REACH, (T.r || 30) + 30);
     T.deed = d.key;
@@ -1784,7 +1804,9 @@ const lookTouch = { id: -1, x: 0, y: 0 };
 // не крутит камеру сам, а копит поворот, и камера догоняет его с задержкой; отпустил — доворачивает плавно, как сквозь воду
 const lookPend = { x: 0, y: 0 }, LOOK_TOUCH = { K: 0.0036, LAG: 0.17 };
 // проснуться сразу (не в первый раз): муть и шатание сходят за полсекунды
-function wakeSkip() { if (S.wake && (!S.wake.first || S.wake.t > 3)) S.wake.t = Math.max(S.wake.t, S.wake.len - 0.5); }
+// сколько просыпаться: в первый раз — долго, потом коротко; первое пробуждение в развалинах — тоже не вдруг
+function wakeNow() { const slow = RUIN && !ruinWoke; if (RUIN) ruinWoke = true; return { t: 0, len: HST.first ? WAKE.FIRST : slow ? WAKE.RUIN : WAKE.AGAIN, first: HST.first, slow }; }
+function wakeSkip() { if (S.wake && ((!S.wake.first && !S.wake.slow) || S.wake.t > 3)) S.wake.t = Math.max(S.wake.t, S.wake.len - 0.5); }
 // до открытия глаз на экране ни строки, ни кнопок (слово автора 29.10); в падении — тоже: на кадре только подпись
 function curtain() { const w = !!S.wake || !!S.fall, el = $('p3'); if (el.classList.contains('waking') !== w) { el.classList.toggle('waking', w); document.documentElement.classList.toggle('p3wake', w); if (w) closeLook(); } }
 // дом за шаг: веки, дверь, ботинки, следы
@@ -1905,7 +1927,8 @@ function seamShow(q) {
 let edgeFont = false;
 const wantK = new Float32Array(3);                        // куда хочет идти — после жара, прохода и песка: [x, y, доля разгона]
 function edgeTick(dt, wx, wy, going) {
-  const ev = edgeStep(edgeSt, { x: S.x, y: S.y, t: tickNow(), dt, wantX: wx, wantY: wy, now: S.t, force: EDGE_Q });
+  const was = edgeSt.out, ev = edgeStep(edgeSt, { x: S.x, y: S.y, t: tickNow(), dt, wantX: wx, wantY: wy, now: S.t, force: EDGE_Q });
+  if (was && !edgeSt.out) circleDone();                 // вышел из-за огня пешком — круг тоже замкнут: городок сменится, пока до него идёшь
   if (ev && ev.lie) USND.gateFall();
   if (ev && ev.say) whisper(ev.say, true);
   if (edgeSt.near > 0 && !edgeFont) { edgeFont = true; try { document.fonts.load('16px "Press Start 2P"', 'вы'); } catch (e) { /* шрифт точками не встал — строка обычным */ } }   // шрифт слов поверх кадра: в листе им больше никто не пишет
@@ -1944,6 +1967,9 @@ function fallStep(dt) {
   if (F.t < FALL.LEN || FALL_Q !== null) return;
   F.done = true;
   noteFall(F.elem); TALK.talkFell();                       // у порога — песок или лужа; W в городке встретит как вернувшегося
+  circleDone();                                            // круг замкнут, если начинался у костра: дома — уже в развалинах (ruins.js)
+  // очнулся ночью, в тот же час, что при первом входе: сколько пролежал — неизвестно, а час, когда виден только огонь, — его
+  if (CLOCK) { if (S.phase > WAKE_HOUR) { TALK.talkNextDay(); DEEDS.nextDay(); } S.phase = WAKE_HOUR; }
   loadScene('wake').then(() => { dropHands(); S.fall = null; edgeReset(); }, fail);
 }
 // край — с чистого листа: дома после падения и там, куда перенесли; иначе распад и бегущий W пришли бы следом
@@ -1975,6 +2001,9 @@ function step(dt) {
   if (lid.under && lid.v >= 1) { const u = lid.under; lid = { v: 1, to: 0, sp: 1 / 1.8, say: null, go: null }; loadUnder(u.key, false, u.from).catch(fail); return; }   // уснул — ход мха
   if (lid.say && lid.to === 0 && lid.v < 0.4) { openText({ name: '', look: lid.say }); lid.say = null; }
   houseStep(dt);
+  // у костра городка: круг начат (ruins.js noteFire). В развалинах огонь — единственное, что звучит: треск слышен от дома и ведёт
+  if (live && live.fire && !UND) { const d = Math.hypot(S.x - CX - live.fire[0], (S.y - CY) * ZS - live.fire[2]); if (!RUIN && d < FIRE_NEAR) noteFire();
+    if (RUIN && d < CRACKLE_R && S.t >= crackleAt) { crackleAt = S.t + 0.3 + Math.random() * 1.9; USND.crackle(1 - d / CRACKLE_R); } }
   let f = 0, s = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
@@ -2613,7 +2642,7 @@ function draw() {
   if (UND && UND.shake > 0 && !CALM) { eye[0] += (Math.random() - 0.5) * 0.9 * UND.shake; eye[1] += (Math.random() - 0.5) * 0.7 * UND.shake; }   // поезд прошёл сзади — кадр трясётся
   // показуха: неподвижный взгляд вблизи подделки проявляет шов
   let potN = 0;
-  if (potFakes.length) {
+  if (potFakes.length || wholes.length) {
     const dtP = potT === null ? 0 : Math.max(0, Math.min(0.1, S.t - potT)); potT = S.t;
     const turn = dtP > 0 ? (Math.abs(Math.atan2(Math.sin(S.yaw - potYaw), Math.cos(S.yaw - potYaw))) + Math.abs(S.pitch - potPitch)) / dtP : 0; potYaw = S.yaw; potPitch = S.pitch;
     const reading = !!S.lookOpen;                          // за бумагой счёт ждёт: не идёт и не сбрасывается (как звонок тумбы)
@@ -2626,6 +2655,13 @@ function draw() {
       else if (r > 0) r = Math.max(0, r - POT_FALL * dtP);
       if (r > 0) potReveal.set(f.id, r); else potReveal.delete(f.id);
       if (r >= POT_SEAM) potSeen.set(f.id, S.t);
+    }
+    // целая вещь развалины — наоборот: под неподвижным взглядом проступает из груды и остаётся; отвернулся раньше — уходит обратно (ruins.js)
+    for (const q of wholes) {
+      if (q.k >= 1 || reading || dtP <= 0) continue;
+      const dx = q.X - eye[0], dz = q.Z - eye[2], d = Math.hypot(dx, dz), seen = d < 12 || (fwd[0] * dx + fwd[2] * dz) / (d * Math.hypot(fwd[0], fwd[2]) || 1) > POT_CONE;
+      q.k = d < q.R && seen && potStill > POT_STILL && Math.abs(q.Y - eye[1]) < 60 ? Math.min(1, q.k + dtP / 1.8) : Math.max(0, q.k - dtP / 1.2);
+      R.sift(q.key, q.k); if (q.k >= 1) { noteFound(q.id); USND.crackle(0.5); }
     }
     revealBuf.fill(0);
     const active = potFakes.filter(f => potReveal.has(f.id)).sort((a, b) =>
@@ -2877,12 +2913,13 @@ const HOOKS = {
   W,
   ready: () => worldUp && !S.busy,
   // вошёл с заглавной: мир пошёл; проснулся в доме — пробуждение начинается сейчас, а не с загрузкой листа
-  enter: ({ quiet }) => { S.held = false; $('p3c').tabIndex = 0; if (S.wakeDue && !quiet) S.wake = { t: 0, len: HST.first ? WAKE.FIRST : WAKE.AGAIN, first: HST.first }; S.wakeDue = false; },
+  enter: ({ quiet }) => { S.held = false; $('p3c').tabIndex = 0; if (S.wakeDue && !quiet) S.wake = wakeNow(); S.wakeDue = false; },
   waking: () => !!S.wake,
   inHouse: () => { const A = HST.at; return !!A && S.vol && houseInside((S.x - A.gx) / A.k, (S.y - A.gy) * ZS / A.k); },
   pos: () => ({ x: S.x, y: S.y }),
   zone: () => ({ ring: curZone.ring, side: curZone.side }),   // где собран мир — по нему встаёт трек кольца
   seaming: () => !!seam,                                  // идёт шов: эфир места не меняют, трек — по прибытии
+  dead: () => RUIN && curZone.ring === 0,                 // развалины городка: радиовышка лежит — эфира нет, слышно только костёр
   under: () => !!UND || !!cart,                           // внизу эфира нет: новых треков не начинают (канон); на карте вагонетки — тоже
   phase: () => S.phase,                                   // час мира — записке и возвращению на то же место
   jump: moveTo, shot: frameShot, paper: paperNow, patch: patchLook,

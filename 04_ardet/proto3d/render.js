@@ -741,6 +741,7 @@ layout(location=0) out vec4 o;
 uniform float uHatch;
 uniform float uRedNight;                                            // ночь, а форма помечена «киноварь массой» (main.js redmass — колоннада): её киноварь печатает тон
 uniform vec3 uEye;                                                  // глаз: у штриха по телу формы края, уходящие от него, гуще (OWN)
+uniform float uSift;                                                // форма проступает из груды (ruins.js): доля точек, 0…1; единица — вся. Пока проступает — без контура
 uniform float uKeep;                                                // форма, которую распад не берёт (R.setModel keep): точка помечена — A 0,75 вместо 1 и 0,25 вместо 0
 uniform int uRevealN;
 uniform vec4 uReveal[4];
@@ -766,7 +767,7 @@ float strokes(float f, float D) {
   thr = mix(1.0, thr, smoothstep(HT, HT * 1.5, P));
   return D > thr ? 1.0 : 0.0;
 }
-void main() {
+void shade() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   float code = vAtt.y, id = vAtt.z;
@@ -844,6 +845,11 @@ void main() {
       o.r = mix(o.r, o.r * 0.4, rk * 0.5);
     }
   }
+}
+void main() {
+  if (uSift < 0.999 && (float(BAYER[(int(gl_FragCoord.y) & 3) * 4 + (int(gl_FragCoord.x) & 3)]) + 0.5) / 16.0 > uSift) discard;
+  shade();
+  if (uSift < 0.999) o.a = uKeep > 0.5 ? 0.25 : 0.0;
 }`;
 
 const MODEL_DEPTH_FS = `#version 300 es
@@ -1929,7 +1935,9 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
   // cull: 'front' — видна только изнанка (оболочка огня: кайма вокруг сердцевины); shadow: false — тени не даёт;
   // redMass — на форме киноварь массой (колоннада): ночью её печатает тон (MODEL_FS uRedNight). W и огонь не помечаются;
   // keep — распад её не берёт (W у края): в сцене её точки помечены, в оттиске распада она печатается целой поверх всего
-  R.setModel = (key, mesh, { dynamic = false, cull = 'none', shadow = true, redMass = false, keep = false } = {}) => {
+  // sift — форма проступает: доля точек (R.sift меняет её на ходу); до единицы — без тени и без контура
+  R.sift = (key, k) => { const m = R.models.get(key); if (m) m.sift = k; };
+  R.setModel = (key, mesh, { dynamic = false, cull = 'none', shadow = true, redMass = false, keep = false, sift = 1 } = {}) => {
     const usage = dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW;
     let m = R.models.get(key);
     if (!m) {
@@ -1950,7 +1958,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
       gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bi); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.idx, usage);
       gl.bindVertexArray(null);
     }
-    m.n = mesh.idx.length; m.redMass = redMass; m.keep = keep; m.box = keep ? boxOf(mesh.pos) : null;
+    m.n = mesh.idx.length; m.redMass = redMass; m.keep = keep; m.sift = sift; m.box = keep ? boxOf(mesh.pos) : null;
     return m;
   };
   R.updateCards = data => { if (!R.cards) return; gl.bindBuffer(gl.ARRAY_BUFFER, R.cards.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); };
@@ -2098,10 +2106,10 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
       if (!depthOnly) { setLight(pm, F); gl.uniform1f(pm.u.uHatch, F.hatch ? 1 : 0); gl.uniform1f(pm.u.uDry, F.dry || 0); gl.uniform3fv(pm.u.uEye, F.eye); }
       { const rn = F.revealN || 0; gl.uniform1i(pm.u.uRevealN, rn); if (rn) gl.uniform4fv(pm.u.uReveal, F.reveal); }
       for (const m of R.models.values()) {
-        if (!m.on || !m.n || (depthOnly && !m.shadow)) continue;
+        if (!m.on || !m.n || (depthOnly && !m.shadow) || (m.sift ?? 1) < (depthOnly ? 0.999 : 0.001)) continue;
         if (m.cull === 'front') { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); }
         if (!depthOnly) gl.uniform1f(pm.u.uRedNight, m.redMass && F.night ? 1 : 0);   // ночью киноварь массой формы — тоном, как у построек
-        if (!depthOnly) gl.uniform1f(pm.u.uKeep, m.keep ? 1 : 0);
+        if (!depthOnly) { gl.uniform1f(pm.u.uKeep, m.keep ? 1 : 0); gl.uniform1f(pm.u.uSift, m.sift ?? 1); }
         gl.bindVertexArray(m.vao);
         gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
         if (m.cull === 'front') gl.disable(gl.CULL_FACE);
@@ -2131,7 +2139,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     gl.useProgram(P.modelD.p); gl.uniformMatrix4fv(d.uVP, false, VP); gl.uniform4f(d.uWind, w[0], w[1], w[2], w[3]); gl.uniform4f(d.uGust, g[0], g[1], g[2], g[3]); gl.uniform1i(d.uRevealN, 0);
     gl.colorMask(false, false, false, false); gl.depthFunc(gl.ALWAYS); gl.depthRange(1, 1); draw();
     gl.depthRange(0, 1); gl.depthFunc(gl.LEQUAL); gl.colorMask(true, true, true, true);
-    gl.useProgram(P.model.p); gl.uniform1f(P.model.u.uRedNight, 0); gl.uniform1f(P.model.u.uKeep, 1); draw();
+    gl.useProgram(P.model.p); gl.uniform1f(P.model.u.uRedNight, 0); gl.uniform1f(P.model.u.uSift, 1); gl.uniform1f(P.model.u.uKeep, 1); draw();
   }
 
   // F: { eye, right, up, fwd, tanX, tanY, near, far, sunDir, amb, sun, night, shadows, shadowMat, shadowVP, lights, lightK, ... }
