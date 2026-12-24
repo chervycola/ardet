@@ -4,8 +4,8 @@
 // пепелище держится дольше стен. Огрызков стен и дверных арок, что стояли здесь в целом городке, нет: стёрлись до земли, и горизонт открыт.
 // Мёртвые фонари согнуло, машины на трассе вросли по окна, мост над руслом — сваи. Сухой ельник на севере лёг буреломом.
 // Эстакада: настил рухнул, стоят опоры с арматурой на оголовках — ряд, которому больше нечего держать.
-// Всё — одной неподвижной формой: m — сборщик в осях сцены; ctx: { cx, cy, ZS, box, ground(x, y), road(x, y, r), clear(x, y), taken(x, y, r) } —
-// точки карты. Отдаёт упоры карты: { x, y, r } или { x0, x1, y0, y1 }.
+// Всё — одной неподвижной формой: m — сборщик в осях сцены; ctx: { cx, cy, ZS, box, ground(x, y), clear(x, y), quiet(x, y), trail(x, y) } —
+// точки карты: где не ставить, где не выше колена, где идёт тропа. Отдаёт упоры карты: { x, y, r } или { x0, x1, y0, y1 }.
 // ═══════════════════════════════════════
 import { FOUNDATIONS, LAMPS, CARS, BRIDGE, BUFFER } from '../src/world/town.js';
 import { T, hh, TAU } from './inks.js';
@@ -15,10 +15,11 @@ import { brickWall, plate, plateOutline, rebar, heap, stove, jag, dice, mossPad,
 // на первых шагах к костру: там, как и в целом городке, ничего выше колена (wakehouse.js doorFree)
 export const remainOf = (f, i, quiet = false) => (!quiet && (f.ruin ? f.ruin.kind === 'chimney' : hh(i, 5, 31) < 0.4) ? 'chimney' : 'plinth');
 
-function house(m, f, i, g, feet, quiet) {
+// passed(along, at, a0, a1) — где стену пересекает тропа: там кладки нет, по камням не ходят
+function house(m, f, i, g, feet, quiet, passed) {
   const w = f.x1 - f.x0, d = f.y1 - f.y0, X0 = -w / 2, X1 = w / 2, Z0 = -d / 2, Z1 = d / 2, q = dice(100 + i), kind = remainOf(f, i, quiet), ink = T(q(0.24, 0.36), { id: m.id() }), t = 3.4, wb = { t, y0: -6, step: 2, tooth: 3, ink }, hi = quiet ? 3.4 : 6.4;
   const low = (a0, a1, s) => jag([[a0, q(1.6, hi)], [a0 + (a1 - a0) * q(0.25, 0.45), q(0.6, hi)], [a0 + (a1 - a0) * q(0.6, 0.8), q(1, hi)], [a1, q(1.6, hi)]], { rough: 0.8, seed: s });
-  const gap = (a0, a1, side) => (f.face === side ? [{ a0: a0 + f.door - 4, a1: a0 + f.door + 4, y0: 0.2, y1: 40 }] : []);
+  const gap = (a0, a1, side) => [...(f.face === side ? [{ a0: a0 + f.door - 4, a1: a0 + f.door + 4, y0: 0.2, y1: 40 }] : []), ...passed(side === 'n' || side === 's' ? 'x' : 'z', side === 'n' ? Z0 : side === 's' ? Z1 : side === 'w' ? X0 : X1, a0, a1).map(([p, q]) => { const at = side === 'n' ? Z0 : side === 's' ? Z1 : side === 'w' ? X0 : X1, y = v => (side === 'n' || side === 's' ? g(v, at) : g(at, v)); return { a0: p, a1: q, y0: Math.min(y(p), y((p + q) / 2), y(q)) - 1, y1: 40 }; })];
   // цоколь по контуру, в фасаде — порог двери
   brickWall(m, { ...wb, a0: X0, a1: X1, at: Z0 + t, top: low(X0, X1, i * 4), holes: gap(X0, X1, 'n') }); brickWall(m, { ...wb, a0: X0, a1: X1, at: Z1, top: low(X0, X1, i * 4 + 1), holes: gap(X0, X1, 's') });
   brickWall(m, { ...wb, along: 'z', a0: Z0 + t, a1: Z1 - t, at: X0 + t, top: low(Z0, Z1, i * 4 + 2), holes: gap(Z0, Z1, 'w') }); brickWall(m, { ...wb, along: 'z', a0: Z0 + t, a1: Z1 - t, at: X1, top: low(Z0, Z1, i * 4 + 3), holes: gap(Z0, Z1, 'e') });
@@ -28,11 +29,11 @@ function house(m, f, i, g, feet, quiet) {
     feet.push([sx - 7, sx + 7, -8, 7]);
   } else if (!quiet && q() < 0.5) heap(m, q(-w * 0.2, w * 0.2), q(-d * 0.1, d * 0.25), Math.min(w, d) * q(0.3, 0.42), q(2.4, 5), i + 40, { g, n: 6, size: [1.4, 4], long: q() < 0.4 ? 1 : 0, slabs: q() < 0.5 ? 1 : 0 });
   if (q() < 0.4) mossPad(m, q(X0 + 4, X1 - 4), q(Z0 + 4, Z1 - 4), q(3, 5.5), { g, h: 1, seed: i + 60, tufts: 5 });
-  if (q() < 0.5) drift(m, 0, Z1 + 0.4, w * 0.9, q(6, 11), q(1.6, 3.4), { g, seed: i + 70 });                      // песок — всегда с юга: съедает низ стены
+  if (q() < 0.5 && !passed('x', Z1 + 4, X0, X1).length) drift(m, 0, Z1 + 0.4, w * 0.9, q(6, 11), q(1.6, 3.4), { g, seed: i + 70 });                      // песок — всегда с юга: съедает низ стены
 }
 // мёртвый фонарь: столб согнуло; каждый третий лежит — и тот, что у двери дома пробуждения
-function lamp(m, i, g, down = i % 3 === 1) {
-  const q = dice(300 + i), id = m.id(), o = IRONW(0, { id }), a = q(0, TAU), c = Math.cos(a), s = Math.sin(a);
+function lamp(m, i, g, down = i % 3 === 1, turn = 0) {
+  const q = dice(300 + i), id = m.id(), o = IRONW(0, { id }), a = q(0, TAU) + turn, c = Math.cos(a), s = Math.sin(a);
   if (down) { m.tube([[0, g(0, 0) + 0.8, 0], [c * 13, g(c * 13, s * 13) + 0.8, s * 13], [c * 25, g(c * 25, s * 25) + 0.9, s * 25]], 0.75, 5, o); m.push().move(c * 26, g(c * 26, s * 26) + 1.4, s * 26).rotY(q(0, 6)); m.box(-2, -1.3, -1.6, 2, 1.3, 1.6, T(0.24, { id })); m.pop(); m.box(-1.6, -3, -1.6, 1.6, 2.2, 1.6, T(0.3)); return; }
   const b = q(3, 9); m.box(-1.5, -4, -1.5, 1.5, 2.6, 1.5, T(0.3)); m.tube([[0, 0, 0], [c * b * 0.1, 12, s * b * 0.1], [c * b * 0.45, 21, s * b * 0.45], [c * b * 1.2, 26, s * b * 1.2], [c * b * 1.9, 25, s * b * 1.9]], u => 0.85 - 0.3 * u, 5, o); m.push().move(c * b * 2, 23.6, s * b * 2).rotZ(q(-0.5, 0.5)); m.taper(-1.9, -1.5, 1.9, 1.5, -1.6, -1.2, -1, 1.2, 1, 1.4, T(0.24, { id })); m.pop();
 }
@@ -55,13 +56,16 @@ export function fallenSpruce(m, seed, g) {
 export const spruceStands = tr => hh(Math.floor(tr.x / 150), Math.floor(tr.gy / 150), 9) < 0.34 && hh(tr.x, tr.gy, 4) < 0.7;
 
 export function quarterRuins(m, ctx) {
-  const { cx, cy, ZS, box, ground, clear, quiet } = ctx, out = [], inBox = (x, y) => x > box.x0 && x < box.x1 && y > box.y0 && y < box.y1;
+  const { cx, cy, ZS, box, ground, clear, quiet, trail = () => false } = ctx, out = [], inBox = (x, y) => x > box.x0 && x < box.x1 && y > box.y0 && y < box.y1;
   const at = (x, y, fn) => { const y0 = ground(x, y); m.push().move(x - cx, y0, (y - cy) * ZS); fn((px, pz) => ground(x + px, y + pz / ZS) - y0); m.pop(); };
   FOUNDATIONS.forEach((f, i) => {
     const x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2; if (!inBox(x, y) || [[f.x0, f.y0], [f.x1, f.y0], [f.x0, f.y1], [f.x1, f.y1], [x, y]].some(p => clear(p[0], p[1]))) return;
-    const feet = []; at(x, y, g => house(m, f, i, g, feet, quiet(x, y))); for (const [a, b, c, d] of feet) out.push({ x0: x + a, x1: x + b, y0: y + c / ZS, y1: y + d / ZS });
+    const passed = (along, p, a0, a1) => { const L = []; for (let a = a0; a <= a1; a += 1) { const [px, pz] = along === 'x' ? [a, p] : [p, a]; if (!trail(x + px, y + pz / ZS)) continue; const q = L[L.length - 1]; if (q && a - q[1] < 1.5) q[1] = a; else L.push([a, a]); } return L.map(([p0, p1]) => [p0 - 1, p1 + 1]); };
+    const feet = []; at(x, y, g => house(m, f, i, g, feet, quiet(x, y), passed)); for (const [a, b, c, d] of feet) out.push({ x0: x + a, x1: x + b, y0: y + c / ZS, y1: y + d / ZS });
   });
-  LAMPS.forEach((l, i) => { if (!inBox(l.x, l.gy) || clear(l.x, l.gy)) return; const down = i % 3 === 1 || quiet(l.x, l.gy); at(l.x, l.gy, g => lamp(m, i, g, down)); if (!down) out.push({ x: l.x, y: l.gy, r: 2.4 }); });
+  LAMPS.forEach((l, i) => { if (!inBox(l.x, l.gy) || clear(l.x, l.gy)) return; const down = i % 3 === 1 || quiet(l.x, l.gy), a0 = dice(300 + i)(0, TAU);
+    const across = t => [6, 12, 18, 24, 29].some(r => trail(l.x + Math.cos(a0 + t) * r, l.gy + Math.sin(a0 + t) * r / ZS)); let turn = 0; if (down) for (let k = 0; k < 8 && across(turn); k++) turn += TAU / 8;   // лёг — но не поперёк тропы
+    at(l.x, l.gy, g => lamp(m, i, g, down, turn)); if (!down) out.push({ x: l.x, y: l.gy, r: 2.4 }); });
   CARS.forEach((c, i) => { if (!inBox(c.x, c.gy) || clear(c.x, c.gy)) return; at(c.x, c.gy, g => car(m, i, g)); out.push({ x0: c.x - 17, x1: c.x + 17, y0: c.gy - 8, y1: c.gy + 8 }); });
   // мост над руслом: сваи и две доски, по которым не ходят — рядом сухое дно
   if (inBox(BRIDGE.x, BRIDGE.gy)) at(BRIDGE.x, BRIDGE.gy, g => { const w = T(0.2), H = BRIDGE.half; for (const [x, z, h, r] of [[-H, -4, 9, 0.05], [-H, 6, 6, -0.16], [H, -4, 7, 0.12], [H, 6, 10, -0.04]]) { m.push().move(x, g(x, z), z).rotZ(r); m.box(-1.2, -6, -1.2, 1.2, h, 1.2, w); m.pop(); }

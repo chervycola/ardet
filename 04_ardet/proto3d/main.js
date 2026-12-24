@@ -31,6 +31,7 @@ import { FIGURES, buildFolk, folkOn, folkYaw, folkStill } from './figures.js';
 import { buildTree, treeFoot, TREE_SMALL } from './trees.js';
 import { TOWN_BUILDS as TOWN_NEAR, radioLight } from './town.js';
 import { ruinFlags, townGone, townRows, ruinThing, ruinTargets, wholeStands, noteFire, circleDone, noteFound, isCopy, wholeStep, WHOLE, FIRE_NEAR, STAMPS, RUIN_KEEP, RUIN_NO_DEED } from './ruins.js';   // городок после полного круга: остались костёр и W
+import { DOOR_TRAIL, DOOR_WEST } from './doortrail.js';
 import { quarterRuins, ruinFlyover, fallenSpruce, spruceStands } from './ruin_quarter.js';
 import { FAR_BUILDS } from './townfar.js';
 import { HS, houseInside, HOUSE_TARGETS, houseLights, houseBeam, DOOR_BLOCK, DUST, WAKE, wakeLid, wakeBlocks, wakeSway, doorUse, doorFree, headRoll, rollStep } from './wakehouse.js';
@@ -246,6 +247,9 @@ let shell = null, worldUp = false;
 const EYE = 21;                                        // глаз: странник — 24 точки ростом
 const LEDGE = 5;                                       // выше такого уступа с лестницы развалины не шагнуть
 const WAKE_HOUR = 0.70;                                 // час пробуждения — ночь (PHASES)
+// тропа от двери дома: её линии проложены в объёме и в сетке дорог игры не числятся — кладка квартала расступается перед ней
+const DOOR_LINES = W.arteryLines.filter(l => l.id === DOOR_TRAIL || l.id === DOOR_WEST);
+const onDoorTrail = (x, y) => DOOR_LINES.some(l => l.pts.some((p, i) => { if (!i) return false; const a = l.pts[i - 1], dx = p.x - a.x, dy = p.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a.x - dx * t, y - a.y - dy * t) < 7; }));
 const CRACKLE_R = 900; let crackleAt = 0;              // треск костра в развалинах: до скольких единиц слышен
 const EYE_SIT = 17;                                    // глаз сидящего на краю кровати
 const WALK = 46, RUN = 104;                            // единиц в секунду (в игре шаг 102 — в объёме это бег)
@@ -793,7 +797,7 @@ async function loadScene(key, first = false) {
   // карточки эстакады из игры (линия неба над городком) под формой не нужны: прячутся там, где встала форма
   if (flyPath) for (const c of cards) { const T = c.thing; if (T.kind !== 'линия неба' || !inTown(T.ax, T.gy)) continue; hidden.add(c); }
   R.setHoles(holes); if (R.holes.dropped) console.warn('проёмов больше, чем берёт земля:', R.holes.dropped);
-  if (RUIN) for (const f of quarterRuins(statics, { cx: CX, cy: CY, ZS, box: FARBOX, ground: groundY, road: (x, y, r) => W.onArtery(x, y, r), clear: inClear, quiet: (x, y) => doorFree(x, y, [WHL.x + WHL.w / 2, WHL.y + WHL.h], [SCENES.fire.cx, SCENES.fire.cy]) })) blockers.push(f);   // квартал: цоколи, печные трубы, фонари, машины
+  if (RUIN) for (const f of quarterRuins(statics, { cx: CX, cy: CY, ZS, box: FARBOX, ground: groundY, trail: onDoorTrail, clear: inClear, quiet: (x, y) => doorFree(x, y, [WHL.x + WHL.w / 2, WHL.y + WHL.h], [SCENES.fire.cx, SCENES.fire.cy]) })) blockers.push(f);   // квартал: цоколи, печные трубы, фонари, машины
   solidLocs = W.locations.filter(q => !formed.has(q.id) && !(RUIN && !RUIN_KEEP.has(q.id) && townSpot(q.x + q.w / 2, q.y + q.h)));                             // в портал церкви войти можно: плоская рамка места больше не держит
   if (CY + 900 > TOWN.y1 + RINGS_D + FIRE_W) wasteScatter(statics, { cx: CX, cy: CY, ground: groundY });   // за огнём, на юге
   if (statics.count) R.setModel('statics', statics.out());
