@@ -87,7 +87,7 @@ export const OFFICE_FEET = [[-50.6, 9.6, -7.8, 1.2], [-52.6, 2.4, 2.2], [OW.x0 -
 // с другого конца фасада, обломана: она втрое ближе к огню и в кадре должна быть ниже башни рядом. Третья легла на юго-запад, как стояла, — барабан
 // за барабаном, каждый следующий глубже в песке. Фронтон воткнулся углом, стеллажи сгорели до стоек. Целая вещь: одна полка в чёрном остове,
 // протёрта; на ней одна книга — светлая среди угля
-const STONE = 0.36;                                                                                        // камень колонн: светлее — ночью ложится сеткой
+const STONE = 0.54;                                                                                        // камень библиотеки: днём по нему ложится штрих и колонны белые, ночью — одни грани
 const LIB = { col: [-90, -4], broke: [100, -30], floor: 11 };                                             // крайние колонны фасада (models.js buildLibrary ×2.4): по ним видна его ширина; стилобат сел
 // ствол с каннелюрами: r0 внизу, r1 наверху, slant — косой скол; n — граней вдвое больше (мелче — вдали каша)
 function shaft(m, r0, r1, y0, y1, { n = 6, slant = 0, dir = 0, tone = STONE } = {}) {
@@ -95,7 +95,7 @@ function shaft(m, r0, r1, y0, y1, { n = 6, slant = 0, dir = 0, tone = STONE } = 
   for (let k = 0; k < n * 2; k++) m.quad(P(k, r0, y0), P(k + 1, r0, y0), P(k + 1, r1, top(k + 1)), P(k, r1, top(k)), T(tone, { id: k % 2 ? a : b }));
   return m.poly(Array.from({ length: n * 2 }, (_, k) => P(k, r1, top(k))), CUT());
 }
-function pedestal(m, r, y, tone = STONE + 0.04) { m.box(-r * 1.36, y - 12, -r * 1.36, r * 1.36, y + 3.6, r * 1.36, T(tone - 0.08)); m.push().move(0, y + 3.6, 0).lathe([[r * 1.2, 0], [r * 1.24, 1.4], [r * 1.02, 2.8]], 12, { smooth: true, ...T(tone) }).pop(); }
+function pedestal(m, r, y, tone = STONE) { m.box(-r * 1.36, y - 12, -r * 1.36, r * 1.36, y + 3.6, r * 1.36, T(tone - 0.08)); m.push().move(0, y + 3.6, 0).lathe([[r * 1.2, 0], [r * 1.24, 1.4], [r * 1.02, 2.8]], 12, { smooth: true, ...T(tone) }).pop(); }
 // остов стеллажа: стойки и доски одним номером; полки [y, от, до, на сколько просел правый конец]
 function rack(m, w, d, posts, shelves, tone = 0.17) {
   const o = T(tone, { id: m.id() }); posts.forEach((h, k) => { const x = (k % 2 ? 1 : -1) * w / 2, z = (k < 2 ? 1 : -1) * d / 2; m.taper(x - 0.8, z - 0.6, x + 0.8, z + 0.6, -5, x - 0.45, z - 0.4, x + 0.6, z + 0.4, h, o); });
@@ -104,14 +104,14 @@ function rack(m, w, d, posts, shelves, tone = 0.17) {
 }
 const RACK = { x: -9, z: -21, w: 23, d: 6.4, y: 14.6, yaw: 0.1 };                                          // остов, в котором уцелела полка
 export function buildRuinLibrary(m, g = FLAT) {
-  const F = LIB.floor, [cx, cz] = LIB.col, [bx, bz] = LIB.broke, stone = T(0.36, { id: m.id() }), tread = CUT(-0.2, { id: m.id() });
+  const F = LIB.floor, [cx, cz] = LIB.col, [bx, bz] = LIB.broke, stone = T(0.44, { id: m.id() }), tread = CUT(-0.16, { id: m.id() });
   // ступени: у западного конца целы, к востоку обламываются одна за другой и уходят в песок
   for (const [y0, y1, z1, x0, x1, e] of [[-9, 3, 17, -118, -34, 7], [3, 7, 12, -115, -45, 5], [7, F, 7, -112, -57, 6]]) {
     const z0 = -15.5, P = [[x0, z1], [x1 - e, z1], [x1, z1 - 5], [x1 - e * 0.4, z1 - 11], [x1 - e * 1.6, z0], [x0, z0]]; m.poly(P.map(([x, z]) => [x, y1, z]), tread); P.forEach(([x, z], k) => { const [X, Z] = P[(k + 1) % P.length]; m.quad([x, y0, z], [X, y0, Z], [X, y1, Z], [x, y1, z], stone); });
   }
   // угловая колонна и угол антаблемента на ней
-  m.push().move(cx, 0, cz); pedestal(m, 7.8, F); shaft(m, 7.8, 6.6, F + 6.4, 124); m.push().move(0, 124, 0).lathe([[6.7, 0], [7.4, 1.6], [10.6, 5.4]], 12, { smooth: true, ...T(STONE + 0.04) }).pop(); m.box(-12.4, 129.4, -12.4, 12.4, 132.6, 12.4, T(STONE)); m.pop();
-  { const o = T(0.26, { id: m.id() }), k = CUT(-0.06, { id: m.id() }), c = T(0.27, { id: m.id() }), X0 = cx - 11.6, Z1 = cz + 10.4, Z0 = cz - 10;
+  m.push().move(cx, 0, cz); pedestal(m, 7.8, F); shaft(m, 7.8, 6.6, F + 6.4, 124); m.push().move(0, 124, 0).lathe([[6.7, 0], [7.4, 1.6], [10.6, 5.4]], 12, { smooth: true, ...T(STONE) }).pop(); m.box(-12.4, 129.4, -12.4, 12.4, 132.6, 12.4, T(STONE)); m.pop();
+  { const o = T(0.42, { id: m.id() }), k = CUT(-0.06, { id: m.id() }), c = T(STONE, { id: m.id() }), X0 = cx - 11.6, Z1 = cz + 10.4, Z0 = cz - 10;
     prism(m, [[X0, 132.6], [cx + 30, 132.6], [cx + 36, 137], [cx + 33, 143], [X0, 143]], Z0, Z1, o, k); prism(m, [[X0 - 2.6, 143], [cx + 40, 143], [cx + 35, 147], [cx + 24, 150], [X0 - 2.6, 150]], Z0, Z1 + 2.6, c, k);
     m.push().move(X0, 0, Z0).rotY(Math.PI / 2); prism(m, [[0, 132.6], [22, 132.6], [27, 138], [24, 143], [0, 143]], 0, 19.6, o, k); prism(m, [[0, 143], [31, 143], [26, 147.4], [13, 150], [0, 150]], -2.6, 19.6, c, k); m.pop();
     { const id = m.id(); for (const [x, z, dx, dz, l] of [[cx + 33, cz + 6, 5, 3, 12], [cx + 35, cz - 2, 7, -2, 16], [cx + 32, cz - 7, 4, -4, 9], [cx - 8, cz - 33, -2, -5, 11], [cx + 1, cz - 36, 2, -7, 15], [cx + 5, cz - 34, 4, -4, 8]]) m.tube([[x, 136, z], [x + dx * 0.7, 134, z + dz * 0.7], [x + dx, 136 - l, z + dz]], 0.3, 3, IRONW(0.02, { id })); } }   // прутья висят
@@ -123,7 +123,7 @@ export function buildRuinLibrary(m, g = FLAT) {
   for (const [x, z, len, sink, ry] of [[74, -18, 13, 3.4, 1.2], [24, -14, 11, 6.4, 0.5]]) { m.push().move(x, g(x, z) + 7.4 - sink, z).rotY(ry).rotX(Math.PI / 2 + 0.08); shaft(m, 7.6, 7.4, -len / 2, len / 2, {}); m.poly(m.ring(12, -len / 2, 7.2).reverse(), CUT(-0.1)); m.pop(); }
   // фронтон: острый угол ушёл в землю, обломанный конец навис
   m.push().move(15, g(15, -40) - 9, -40).rotY(-0.1).rotZ(0.5).rotX(-0.08);
-  { const o = T(0.26, { id: m.id() }), c = T(0.36, { id: m.id() }), k = CUT(-0.04, { id: m.id() }), tan = 0.3; prism(m, [[0, 0], [61, 0], [57, 6], [62, 11], [56, 16.6], [0, 0.4]], -3.6, 3.4, o, k); prism(m, [[-4, 0.2], [57, 0.2 + 57 * tan], [53, 4.6 + 53 * tan], [-5, 3.6]], -5, 6, c, k); prism(m, [[-5, -3.6], [58, -3.6], [63, -0.2], [-5, -0.2]], -5, 6, c, k); for (let x = 18; x < 56; x += 8) m.box(x, 0.4, 3.4, x + 3.6, 3, 5, c); rebar(m, [60, 6, 0], [1, 0.1, 0], [0, 8, 3], 5, 9, 5); }
+  { const o = T(0.26, { id: m.id() }), c = T(STONE, { id: m.id() }), k = CUT(-0.04, { id: m.id() }), tan = 0.3; prism(m, [[0, 0], [61, 0], [57, 6], [62, 11], [56, 16.6], [0, 0.4]], -3.6, 3.4, o, k); prism(m, [[-4, 0.2], [57, 0.2 + 57 * tan], [53, 4.6 + 53 * tan], [-5, 3.6]], -5, 6, c, k); prism(m, [[-5, -3.6], [58, -3.6], [63, -0.2], [-5, -0.2]], -5, 6, c, k); for (let x = 18; x < 56; x += 8) m.box(x, 0.4, 3.4, x + 3.6, 3, 5, c); rebar(m, [60, 6, 0], [1, 0.1, 0], [0, 8, 3], 5, 9, 5); }
   m.pop();
   // стеллажи — до стоек; под ними спёкшиеся книги
   m.push().move(RACK.x, g(RACK.x, RACK.z), RACK.z).rotY(RACK.yaw); rack(m, RACK.w + 1.8, RACK.d + 1, [9, 38, 46, 53], [[3.4, 0, 1, 0.6], [29.6, 0, 0.66, -5], [40, 0.04, 0.46, 2.6]]); m.pop();
@@ -297,7 +297,7 @@ export const TERMINAL_FEET = [[-34, 10, -24.6, -7.6], [TRM.x, TRM.z - 4, 13.4]];
 // что было выше головы, теперь на уровне глаз. Протёрты два стекла, одно против другого, на прямой к костру: с северо-запада огонь W стоит ровно
 // на холодном фитиле. Сам фонарь света не даёт
 export function buildRuinLantern(m, g = FLAT) {
-  const q = dice(91), id = m.id(); drift(m, 0.6, 4.4, 17, 9, 2.4, { yaw: 0.2, g, seed: 92 }); drift(m, -0.4, -3.6, 15, 7, 2.2, { yaw: Math.PI + 0.3, g, seed: 93 });
+  const q = dice(91), id = m.id(); drift(m, 0.6, 4.4, 17, 9, 2.4, { yaw: 0.2, g, tone: 0.45, seed: 92 }); drift(m, -0.4, -3.6, 15, 7, 2.2, { yaw: Math.PI + 0.3, g, tone: 0.45, seed: 93 });
   for (let k = 0; k < 9; k++) { const a = k * 2.4 + 0.5, r = 5 + 0.9 * k, x = Math.sin(a) * r, z = Math.cos(a) * r, y = g(x, z) + 0.35 + (r < 9 ? 0.5 : 0), s = q(0.9, 2), b = q(0, TAU), P = (u, l) => [x + Math.sin(b + u) * l, y + q(0, 0.5), z + Math.cos(b + u) * l]; m.tri(P(0, s * 1.4), P(2.1, s), P(4.1, s), T(0.66, { id })); }
   return m;
 }
