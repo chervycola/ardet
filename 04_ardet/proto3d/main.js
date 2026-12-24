@@ -2072,7 +2072,7 @@ function step(dt) {
       return true;
     }
       : (x, y) => { if (W.isBlocked(x - 6, y - 23, solidLocs, cur) || ring(x, y) || edgeBlocked(edgeSt, x, y)) return false;
-        const up = footY(x, y) - h0; return up / Math.max(0.01, Math.hypot(x - S.x, (y - S.y) * ZS)) < 2.4 && !(ledge && up < -LEDGE); };
+        const up = footY(x, y) - h0, len = Math.hypot(x - S.x, (y - S.y) * ZS); return up / Math.max(0.01, len) < 2.4 && !(ledge && up < -LEDGE - len); };   // len: бегом при редких кадрах шаг длиной в полмарша — это ступени, а не обрыв
     // круглый упор — столб, дерево, прутья купола — обходят, а не упираются: шаг выталкивает по радиусу круга, и остаётся ход вдоль него
     const around = () => {
       if (UND || !S.vol) return null;
