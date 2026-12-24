@@ -30,7 +30,7 @@ import { fireStatic, fireLive, fireSparks, buildW, makeWSim, stepWSim, jugDrive,
 import { FIGURES, buildFolk, folkOn, folkYaw, folkStill } from './figures.js';
 import { buildTree, treeFoot, TREE_SMALL } from './trees.js';
 import { TOWN_BUILDS as TOWN_NEAR, radioLight } from './town.js';
-import { ruinFlags, townGone, townRows, ruinThing, ruinTargets, wholeStands, noteFire, circleDone, noteFound, isCopy, wholeStep, WHOLE, FIRE_NEAR, STAMPS, RUIN_KEEP, RUIN_NO_DEED } from './ruins.js';   // городок после полного круга: остались костёр и W
+import { ruinFlags, townGone, townRows, ruinThing, ruinDark, ruinTargets, wholeStands, noteFire, circleDone, noteFound, isCopy, wholeStep, WHOLE, FIRE_NEAR, STAMPS, RUIN_KEEP, RUIN_NO_DEED } from './ruins.js';   // городок после полного круга: остались костёр и W
 import { DOOR_TRAIL, DOOR_WEST } from './doortrail.js';
 import { quarterRuins, ruinFlyover, fallenSpruce, spruceStands } from './ruin_quarter.js';
 import { FAR_BUILDS } from './townfar.js';
@@ -905,7 +905,7 @@ async function loadScene(key, first = false) {
 
   // ── свет ── (свет карточки — по её оттиску в листе: перепечатали лист по часу — свет считается заново, sheetStep)
   // в развалинах огонь один: у края городка тёплое карточек (табличка с девятью огнями на южной тропе) не светит
-  const DARK_R = 420, dark = T => RUIN && T.id !== 'campfire' && T.ax > W.D.TOWN.x0 - DARK_R && T.ax < W.D.TOWN.x1 + DARK_R && T.gy > W.D.TOWN.y0 - DARK_R && T.gy < W.D.TOWN.y1 + DARK_R;
+  const dark = T => RUIN && ruinDark(T, W.D.TOWN);
   const lightOf = c => {
     if (dark(c.thing)) return;
     const T = c.thing, t = c.tf || { k: 1, rot: 0, X: c.X, Y: c.Y, Z: c.Z, half: 0, ax0: c.wx0 + c.w / 2 }, cr = Math.cos(t.rot), sr = Math.sin(t.rot);

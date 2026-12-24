@@ -48,10 +48,10 @@ export const townGone = () => (townQ ? townQ === 'ruins' : townRun.gone);
 // постоял у костра городка — круг начат
 export const FIRE_NEAR = 130;
 export function noteFire() { if (townMem.fire) return; townMem.fire = true; save(); }
-// вернулся из-за огня: круг замкнут — если начинался у костра. Осмотренное до этой минуты остаётся стоять; осмотр самих развалин ничего к нему не прибавит
+// вернулся из-за огня: круг замкнут — если начинался у костра (следующий начнётся у него же). Осмотренное до этой минуты остаётся стоять; осмотр самих развалин ничего к нему не прибавит
 export function circleDone() {
   if (!townMem.fire || townRun.gone) return townRun.gone;
-  townRun.gone = true; townRun.seen = new Set([...RUIN_IDS].filter(id => lookCount(id) > 0));
+  townRun.gone = true; townMem.fire = false; townRun.seen = new Set([...RUIN_IDS].filter(id => lookCount(id) > 0));
   for (const id of townRun.seen) if (!townMem.lost.includes(id)) townMem.lost.push(id);
   save(); return true;
 }
@@ -84,6 +84,9 @@ export function ruinThing(T, inT) {
   if (T.kind === 'место') return RUIN_KEEP.has(T.id);
   return !['вещь жителя', 'квартал', 'линия неба', 'мост'].includes(T.kind);
 }
+// тёплое карточек в развалинах не светит: огонь в городке один. R — и за кромкой тоже: табличка с девятью огнями на южной тропе видна из него
+export const DARK_R = 420;
+export const ruinDark = (T, B) => T.id !== 'campfire' && T.ax > B.x0 - DARK_R && T.ax < B.x1 + DARK_R && T.gy > B.y0 - DARK_R && T.gy < B.y1 + DARK_R;
 // абзацы осмотра дословно: по началу абзаца; слова места — живые (правка канцелярии меняет их на ходу)
 export function paragraphs(look, starts) {
   const all = String(look || '').split('\n\n').map(s => s.trim()).filter(Boolean);

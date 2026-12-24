@@ -9903,7 +9903,8 @@ test('развалины · круг — от костра до костра: б
   RUN_(true, ['ruins', 'office']); eq(RN.townGone(), false, 'у костра был, за огнём нет:'); eq([RN.circleDone(), RN.townGone()], [true, true], 'круг замкнут:');
   eq([RN.wholeStands('ruins', {}), RN.wholeStands('office', {}), RN.wholeStands('church', {}), RN.wholeStands('church', { forAll: true })], [true, true, false, true], 'что стоит сразу:'); eq([...RN.townMem.lost].sort(), ['office', 'ruins'], 'утраченное:');
   GREL.noteLook('church'); eq([RN.circleDone(), RN.wholeStands('church', {}), RN.townMem.lost.includes('church')], [true, false, false], 'осмотр в развалинах засчитан:');
-  RN.noteFound('church'); eq([RN.wholeStands('church', {}), RN.townMem.lost.includes('church')], [true, true], 'проступившее под взглядом не осталось:'); eq(['ruins', 'church'].map(RN.isCopy), [false, false], 'в развалинах бумага уже зовёт вещь дубликатом:');
+  RN.noteFound('church'); eq([RN.wholeStands('church', {}), RN.townMem.lost.includes('church')], [true, true], 'проступившее под взглядом не осталось:');
+  eq(RN.townMem.fire, false, 'круг замкнут, а следующий уже начат без костра:'); Object.assign(RN.townRun, { gone: false }); eq(RN.circleDone(), false, 'второй круг — и снова без костра:'); RN.townRun.gone = true; eq(['ruins', 'church'].map(RN.isCopy), [false, false], 'в развалинах бумага уже зовёт вещь дубликатом:');
 });
 test('развалины · до следующего входа: городок цел, на бумаге виденного в развалинах — «взамен утраченного», на прочем печати нет; в память не ложится чужое; снимок памяти не трогает', () => {
   const kept = { fire: true, lost: ['ruins', 'church'] }; RUN_(false); RN.loadTown(JSON.parse(JSON.stringify({ ...kept, lost: [...kept.lost, 'ruins', 'нет такого', 7, null] })));
@@ -9920,6 +9921,16 @@ test('развалины · состав городка: каждое место
   // новое место в городке не проскочит молча: у него либо развалина, либо оно остаётся, либо записано здесь как исчезнувшее без следа
   const GONE = ['house_mailbox', 'elder_home', 'sol_home']; const forms = new Set(ALL_ROWS_.map(r => r[0]).filter(inTownId_)); eq([...forms].filter(id => !RN.RUIN_IDS.has(id) && !RN.RUIN_KEEP.has(id) && !GONE.includes(id) && !locOf_(id).npc), [], 'о месте городка не решено, что с ним стало:');
   for (const id of [...RN.RUIN_KEEP]) ok(locOf_(id) && inTownId_(id), `${id}: в списке остающегося, а в городке его нет`); for (const id of RN.RUIN_IDS) ok(locOf_(id) && inTownId_(id), `${id}: развалина не в городке`);
+});
+test('развалины · поимённо: что остаётся, что стоит развалиной, где какая печать, чьи дела сняты; круг начинают у самого огня; тёплое в городке и у его края не светит', () => {
+  const names = s => s.split(' ').sort();
+  eq([...RN.RUIN_KEEP].sort(), names('campfire jester_home luna_tag firelog pithos crater riverbed lake pit basement crypt nocturnal altar lc_gate gates cross town_well bus posterwall'), 'остаётся:');
+  eq([...RN.RUIN_IDS].sort(), names('wake_house house_mailbox ruins office library folk_beacon graffiti terminal lantern1 church theater radio fountain vending pipeline raven watchtower overpass train powerline billboard banner exit tent junkyard rocket pizzeria dumpster'), 'развалины:');
+  const w = RN.RUIN_ROWS.map(r => [r[0], (r[6] || {}).whole || {}]); eq(Object.fromEntries(w.filter(q => q[1].stamp).map(([id, q]) => [id, q.stamp]).sort()), { dumpster: 'quenched', house_mailbox: 'returned', office: 'quenched', raven: 'archive', wake_house: 'once' }, 'печати:');
+  eq(w.filter(q => q[1].forAll).map(q => q[0]).sort(), ['dumpster', 'house_mailbox', 'wake_house'], 'стоит сразу у всех:'); eq(w.filter(q => !q[1].words).map(q => q[0]), [], 'без целой вещи:'); eq(w.filter(q => !q[1].build && !q[1].forAll).map(q => q[0]), [], 'целой вещи не собрать:');
+  eq(RN.RUIN_ROWS.flatMap(r => ((r[6] || {}).things || []).map(t => t.id)).sort(), ['overpass_note', 'ruin_saucer'], 'найденное:'); eq([...RN.RUIN_NO_DEED], ['nocturnal'], 'дела сняты:');
+  ok(RN.FIRE_NEAR >= 90 && RN.FIRE_NEAR <= 200, 'у костра — это ближе ' + RN.FIRE_NEAR); const T = W.D.TOWN, D = (id, ax, gy) => RN.ruinDark({ id, ax, gy }, T);
+  eq([D('campfire', T.x0 + 900, T.y0 + 800), D('office', T.x0 + 900, T.y0 + 800), D('st_9', T.x0 + 900, T.y1 + 300), D('st_9', T.x0 + 900, T.y1 + 900), D('a', T.x1 + 300, T.y0), D('a', T.x0 - 900, T.y0)], [false, true, true, false, true, false], 'что погашено:'); ok(/const dark = T => RUIN && ruinDark\(T, W\.D\.TOWN\);/.test(read('../proto3d/main.js')) && /if \(dark\(c\.thing\)\) return;/.test(read('../proto3d/main.js')), 'погашенное светит');
 });
 test('развалины · рисунки: жителей, их вещей, карточек мест, квартала и линии неба в городке нет; костёр, W, деревья и всё за городком — на месте', () => {
   const inT = (x, y) => x < 100, T = (kind, id, ax = 0) => ({ kind, id, ax, gy: 0 });
