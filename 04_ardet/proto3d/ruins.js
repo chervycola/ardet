@@ -61,6 +61,16 @@ export function noteFound(id) { townRun.found.add(id); if (townQ || townMem.lost
 // цел ли городок, а вещь — уже дубликат: её прежнюю странник видел в развалинах
 export const isCopy = id => !townGone() && townMem.lost.includes(id);
 
+// вещь проступает: странник рядом и взгляд стоит на ней дольше срока покоя (still — секунд покоя, need — срок); отвернулся раньше — уходит обратно
+// в груду. q — { X, Y, Z, R, k }; отдаёт true в миг, когда встала вся: дальше она стоит сама
+export const WHOLE = { R: 74, RISE: 1.8, FALL: 1.2, DY: 60, AT: 12 };                       // R — с какого расстояния (у большой вещи — дальше), DY — и с какой высоты
+export function wholeStep(q, { eye, fwd, still, need, cone, dt }) {
+  if (q.k >= 1 || dt <= 0) return false;
+  const dx = q.X - eye[0], dz = q.Z - eye[2], d = Math.hypot(dx, dz), seen = d < WHOLE.AT || (fwd[0] * dx + fwd[2] * dz) / (d * Math.hypot(fwd[0], fwd[2]) || 1) > cone;
+  q.k = d < q.R && seen && still > need && Math.abs(q.Y - eye[1]) < WHOLE.DY ? Math.min(1, q.k + dt / WHOLE.RISE) : Math.max(0, q.k - dt / WHOLE.FALL);
+  return q.k >= 1;
+}
+
 // таблица форм сейчас: rows — прежние строки (у одного места их бывает две — берётся первая). В развалинах место городка — либо строка развалины,
 // либо прежняя, если остаётся; нет ни того ни другого — нет и места: старой маленькой копией оно не вернётся
 export function townRows(rows, ruin, inTown) {
@@ -81,7 +91,7 @@ export function paragraphs(look, starts) {
 }
 // цели развалины: целая вещь и найденное. l — место, find — место по id, at — точка формы → мир; high — видно только с её высоты (лестница)
 export function ruinTargets(row, l, find, at) {
-  const o = row[6] || {}, k = row[2], out = [], put = (q, p) => { const [X, Y, Z] = at(p); out.push({ ruin: true, X, Y, Z, name: '', stamp: '', act: '', ...q }); }, w = o.whole;
+  const o = row[6] || {}, k = row[2], out = [], put = (q, p) => { const [X, Y, Z] = at(p); out.push(Object.defineProperties({ ruin: true, X, Y, Z, name: '', stamp: '', act: '' }, Object.getOwnPropertyDescriptors(q))); }, w = o.whole;   // слова — геттером, а не копией
   if (w && w.words && paragraphs(l.look, w.words)) put({ id: l.id, get look() { return paragraphs(l.look, w.words); }, get name() { return l.name || ''; }, act: STAMPS[w.stamp] || '', r: Math.max(22, (w.r || 8) * k), size: (w.size || w.r || 6) * k, whole: true }, w.at);
   for (const h of o.things || []) if (h.words(find)) put({ id: h.id, get look() { return h.words(find); }, r: Math.max(18, h.r * k), size: h.r * k }, h.at);
   return out;

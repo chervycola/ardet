@@ -30,10 +30,10 @@ function house(m, f, i, g, feet, quiet) {
   if (q() < 0.4) mossPad(m, q(X0 + 4, X1 - 4), q(Z0 + 4, Z1 - 4), q(3, 5.5), { g, h: 1, seed: i + 60, tufts: 5 });
   if (q() < 0.5) drift(m, 0, Z1 + 0.4, w * 0.9, q(6, 11), q(1.6, 3.4), { g, seed: i + 70 });                      // песок — всегда с юга: съедает низ стены
 }
-// мёртвый фонарь: столб согнуло; каждый третий лежит
-function lamp(m, i, g) {
+// мёртвый фонарь: столб согнуло; каждый третий лежит — и тот, что у двери дома пробуждения
+function lamp(m, i, g, down = i % 3 === 1) {
   const q = dice(300 + i), id = m.id(), o = IRONW(0, { id }), a = q(0, TAU), c = Math.cos(a), s = Math.sin(a);
-  if (i % 3 === 1) { m.tube([[0, g(0, 0) + 0.8, 0], [c * 13, g(c * 13, s * 13) + 0.8, s * 13], [c * 25, g(c * 25, s * 25) + 0.9, s * 25]], 0.75, 5, o); m.push().move(c * 26, g(c * 26, s * 26) + 1.4, s * 26).rotY(q(0, 6)); m.box(-2, -1.3, -1.6, 2, 1.3, 1.6, T(0.24, { id })); m.pop(); m.box(-1.6, -3, -1.6, 1.6, 2.2, 1.6, T(0.3)); return; }
+  if (down) { m.tube([[0, g(0, 0) + 0.8, 0], [c * 13, g(c * 13, s * 13) + 0.8, s * 13], [c * 25, g(c * 25, s * 25) + 0.9, s * 25]], 0.75, 5, o); m.push().move(c * 26, g(c * 26, s * 26) + 1.4, s * 26).rotY(q(0, 6)); m.box(-2, -1.3, -1.6, 2, 1.3, 1.6, T(0.24, { id })); m.pop(); m.box(-1.6, -3, -1.6, 1.6, 2.2, 1.6, T(0.3)); return; }
   const b = q(3, 9); m.box(-1.5, -4, -1.5, 1.5, 2.6, 1.5, T(0.3)); m.tube([[0, 0, 0], [c * b * 0.1, 12, s * b * 0.1], [c * b * 0.45, 21, s * b * 0.45], [c * b * 1.2, 26, s * b * 1.2], [c * b * 1.9, 25, s * b * 1.9]], u => 0.85 - 0.3 * u, 5, o); m.push().move(c * b * 2, 23.6, s * b * 2).rotZ(q(-0.5, 0.5)); m.taper(-1.9, -1.5, 1.9, 1.5, -1.6, -1.2, -1, 1.2, 1, 1.4, T(0.24, { id })); m.pop();
 }
 // машина на трассе: кузов врос по окна, колёс нет, стёкол нет
@@ -61,7 +61,7 @@ export function quarterRuins(m, ctx) {
     const x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2; if (!inBox(x, y) || [[f.x0, f.y0], [f.x1, f.y0], [f.x0, f.y1], [f.x1, f.y1], [x, y]].some(p => clear(p[0], p[1]))) return;
     const feet = []; at(x, y, g => house(m, f, i, g, feet, quiet(x, y))); for (const [a, b, c, d] of feet) out.push({ x0: x + a, x1: x + b, y0: y + c / ZS, y1: y + d / ZS });
   });
-  LAMPS.forEach((l, i) => { if (!inBox(l.x, l.gy) || clear(l.x, l.gy)) return; at(l.x, l.gy, g => lamp(m, i, g)); if (i % 3 !== 1) out.push({ x: l.x, y: l.gy, r: 2.4 }); });
+  LAMPS.forEach((l, i) => { if (!inBox(l.x, l.gy) || clear(l.x, l.gy)) return; const down = i % 3 === 1 || quiet(l.x, l.gy); at(l.x, l.gy, g => lamp(m, i, g, down)); if (!down) out.push({ x: l.x, y: l.gy, r: 2.4 }); });
   CARS.forEach((c, i) => { if (!inBox(c.x, c.gy) || clear(c.x, c.gy)) return; at(c.x, c.gy, g => car(m, i, g)); out.push({ x0: c.x - 17, x1: c.x + 17, y0: c.gy - 8, y1: c.gy + 8 }); });
   // мост над руслом: сваи и две доски, по которым не ходят — рядом сухое дно
   if (inBox(BRIDGE.x, BRIDGE.gy)) at(BRIDGE.x, BRIDGE.gy, g => { const w = T(0.2), H = BRIDGE.half; for (const [x, z, h, r] of [[-H, -4, 9, 0.05], [-H, 6, 6, -0.16], [H, -4, 7, 0.12], [H, 6, 10, -0.04]]) { m.push().move(x, g(x, z), z).rotZ(r); m.box(-1.2, -6, -1.2, 1.2, h, 1.2, w); m.pop(); }

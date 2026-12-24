@@ -30,7 +30,7 @@ import { fireStatic, fireLive, fireSparks, buildW, makeWSim, stepWSim, jugDrive,
 import { FIGURES, buildFolk, folkOn, folkYaw, folkStill } from './figures.js';
 import { buildTree, treeFoot, TREE_SMALL } from './trees.js';
 import { TOWN_BUILDS as TOWN_NEAR, radioLight } from './town.js';
-import { ruinFlags, townGone, townRows, ruinThing, ruinTargets, wholeStands, noteFire, circleDone, noteFound, isCopy, townRun, FIRE_NEAR, STAMPS, RUIN_KEEP, RUIN_NO_DEED } from './ruins.js';   // городок после полного круга: остались костёр и W
+import { ruinFlags, townGone, townRows, ruinThing, ruinTargets, wholeStands, noteFire, circleDone, noteFound, isCopy, wholeStep, WHOLE, FIRE_NEAR, STAMPS, RUIN_KEEP, RUIN_NO_DEED } from './ruins.js';   // городок после полного круга: остались костёр и W
 import { quarterRuins, ruinFlyover, fallenSpruce, spruceStands } from './ruin_quarter.js';
 import { FAR_BUILDS } from './townfar.js';
 import { HS, houseInside, HOUSE_TARGETS, houseLights, houseBeam, DOOR_BLOCK, DUST, WAKE, wakeLid, wakeBlocks, wakeSway, doorUse, doorFree, headRoll, rollStep } from './wakehouse.js';
@@ -247,7 +247,6 @@ const EYE = 21;                                        // глаз: странн
 const LEDGE = 5;                                       // выше такого уступа с лестницы развалины не шагнуть
 const WAKE_HOUR = 0.70;                                 // час пробуждения — ночь (PHASES)
 const CRACKLE_R = 900; let crackleAt = 0;              // треск костра в развалинах: до скольких единиц слышен
-const WHOLE_R = 74;                                    // с какого расстояния груда отдаёт вещь неподвижному взгляду, ед. (у большой — дальше)
 const EYE_SIT = 17;                                    // глаз сидящего на краю кровати
 const WALK = 46, RUN = 104;                            // единиц в секунду (в игре шаг 102 — в объёме это бег)
 const NEAR = 2, FAR = 220000;
@@ -638,7 +637,7 @@ async function loadScene(key, first = false) {
       // целая вещь — своей формой: осмотренная стоит сразу, прочие проступают под неподвижным взглядом (wholeStep). Подпись и бумага — у той, что уже
       // видна, и с её высоты: блюдце на третьем этаже с земли не читается, дверь первого — с площадки
       const q = o.whole, Q3 = v => [p[0] + v[0] * k, p[1] + v[1] * k, p[2] + v[2] * k]; let W1 = null;
-      if (q && q.build) { const wm = new Mesh(); place(gx, gy, m => q.build(m, gm), k, wm); const key = 'whole:' + l.id, at3 = Q3(q.at), k0 = wholeStands(l.id, q) ? 1 : 0; if (wm.count) { R.setModel(key, wm.out(), { sift: k0 }); wholes.push(W1 = { id: l.id, key, X: at3[0], Y: at3[1], Z: at3[2], R: Math.max(WHOLE_R, (q.size || q.r || 8) * k * 3.2), k: k0 }); }
+      if (q && q.build) { const wm = new Mesh(); place(gx, gy, m => q.build(m, gm), k, wm); const key = 'whole:' + l.id, at3 = Q3(q.at), k0 = wholeStands(l.id, q) ? 1 : 0; if (wm.count) { R.setModel(key, wm.out(), { sift: k0 }); wholes.push(W1 = { id: l.id, key, X: at3[0], Y: at3[1], Z: at3[2], R: Math.max(WHOLE.R, (q.size || q.r || 8) * k * 3.2), k: k0 }); }
         if (W1 && q.live) figs.push({ p, yaw: 0, l, away: () => W1.k < 1, build: (m, tk) => { m.push().scale(k); q.live(m, tk, gm); m.pop(); } }); }
       for (const T of ruinTargets(formRow, l, loc, Q3)) { const y = T.Y, w1 = T.whole ? W1 : null; T.shown = () => (!w1 || w1.k > 0.6) && Math.abs(S.camY - EYE - y) < 34; targets.push(T); }
     }
@@ -2657,11 +2656,9 @@ function draw() {
       if (r >= POT_SEAM) potSeen.set(f.id, S.t);
     }
     // целая вещь развалины — наоборот: под неподвижным взглядом проступает из груды и остаётся; отвернулся раньше — уходит обратно (ruins.js)
-    for (const q of wholes) {
-      if (q.k >= 1 || reading || dtP <= 0) continue;
-      const dx = q.X - eye[0], dz = q.Z - eye[2], d = Math.hypot(dx, dz), seen = d < 12 || (fwd[0] * dx + fwd[2] * dz) / (d * Math.hypot(fwd[0], fwd[2]) || 1) > POT_CONE;
-      q.k = d < q.R && seen && potStill > POT_STILL && Math.abs(q.Y - eye[1]) < 60 ? Math.min(1, q.k + dtP / 1.8) : Math.max(0, q.k - dtP / 1.2);
-      R.sift(q.key, q.k); if (q.k >= 1) { noteFound(q.id); USND.crackle(0.5); }
+    if (!reading) for (const q of wholes) {
+      const k0 = q.k; if (wholeStep(q, { eye, fwd, still: potStill, need: POT_STILL, cone: POT_CONE, dt: dtP })) { noteFound(q.id); USND.crackle(0.5); }
+      if (q.k !== k0) R.sift(q.key, q.k);
     }
     revealBuf.fill(0);
     const active = potFakes.filter(f => potReveal.has(f.id)).sort((a, b) =>
@@ -2685,7 +2682,7 @@ function draw() {
 
   // живое: огонь (сердцевина и оболочка), W — пересобираются на каждом кадре
   const vol = S.vol; R.holesOn = vol;
-  for (const [key, on] of [['statics', vol], ['redmass', vol], ['trees', vol]]) { const m = R.models.get(key); if (m) m.on = on; }
+  for (const [key, on] of [['statics', vol], ['redmass', vol], ['trees', vol], ...wholes.map(q => [q.key, vol])]) { const m = R.models.get(key); if (m) m.on = on; }
   for (const s of R.solids) if (s.vol) s.on = vol;
   if (figs.length || R.models.get('figs')) {
     figMesh.clear();
