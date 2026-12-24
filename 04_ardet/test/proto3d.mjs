@@ -9976,6 +9976,11 @@ test('развалины · квартал: на каждом фундамент
   { const on = []; for (let i = 0; i < q.m.p.length; i += 3) { const x = q.m.p[i] + q.cx, y = q.m.p[i + 2] / ZS + q.cy; if (Math.abs(x - 11200) < 120 && Math.abs(y - 11880) < 60 && q.m.p[i + 1] - W.heightAt(x, y) > 0.5 && doorTrail_(x, y, 5)) on.push([x, y].map(Math.round)); } eq(on.slice(0, 3), [], 'на тропе от двери стоит кладка:'); }
   ok(QR.remainOf({ ruin: { kind: 'chimney' } }, 0, false) === 'chimney' && QR.remainOf({ ruin: { kind: 'chimney' } }, 0, true) === 'plinth' && QR.remainOf({ ruin: { kind: 'wall' } }, 0, false) !== undefined, 'что стоит на фундаменте'); ok(Math.hypot(dx - q.cx, dy - q.cy) < 2000, '');
 });
+test('развалины · тропы целого городка ведут и здесь: ни один упор не стоит ближе 6 ед. к оси (дом пробуждения на своей улице — как был)', () => {
+  const T = W.D.TOWN, bad = [], feet = []; for (const row of RN.RUIN_ROWS) { if (['wake_house', 'house_mailbox'].includes(row[0])) continue; const l = locOf_(row[0]), [dx, dy] = row[3], k = row[2], gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy; for (const f of row[4]) feet.push([row[0], f.length === 3 ? { x: gx + f[0] * k, y: gy + f[1] * k / ZS, r: f[2] * k } : { x0: gx + f[0] * k, x1: gx + f[1] * k, y0: gy + f[2] * k / ZS, y1: gy + f[3] * k / ZS }]); }
+  for (const L of W.arteryLines) { if (!/^road:(town|q)-/.test(L.id)) continue; for (const p of L.pts) { if (!inTown_(p.x, p.y)) continue; for (const [id, b] of feet) { const d = b.r !== undefined ? Math.hypot(p.x - b.x, p.y - b.y) - b.r : Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.y0 - p.y, 0, p.y - b.y1)); if (d < 6) { bad.push(`${L.id} — ${id} (${Math.round(p.x)}, ${Math.round(p.y)}): ${d.toFixed(1)}`); break; } } } }
+  eq([...new Set(bad.map(q => q.split(' (')[0]))], [], 'тропа упирается: ' + bad.slice(0, 3).join('; '));
+});
 test('пылинки у костра — точки, а не плитки: самое большее 2 × 2, без контура; искры — прежние', () => {
   const rd = read('../proto3d/render.js'); ok(/const DUST_VS = POINT_VS\.replace\('1\.0, 7\.0\)', '1\.0, 2\.0\)'\);/.test(rd) && /gl_PointSize = clamp\([^\n]*, 1\.0, 7\.0\);/.test(rd) && /dust: program\(gl, DUST_VS, DUST_FS\)/.test(rd), 'мера пылинки'); const o = /const DUST_FS = `[\s\S]*?o = vec4\(([^)]*)\)/.exec(rd)[1].split(',').map(Number); eq([o[1], o[3]], [0, 0], 'краска и контур пылинки:');
 });
