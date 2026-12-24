@@ -333,7 +333,7 @@ export const RUIN_NEAR = [
   ['graffiti', buildRuinGraffiti, 1, [0, 0], GRAFFITI_FEET, [-42, 24, -31, 18], { view: [90, 3],
     whole: { at: [GRF.x - 6, 8, GRF.z + 2], r: 13, size: 12, build: wholeGraffiti, words: ['Бетонная стена, покрытая слоями краски'] } }],
   ['terminal', buildRuinTerminal, 1, [0, 0], TERMINAL_FEET, [-58, 40, -30, 8], { view: [80, 2],
-    whole: { at: [TRM.x, 13, TRM.z], r: 14, size: 13, build: wholeTerminal, live: liveTerminalWhole, words: ['Курсор мигает'] } }],
+    whole: { feet: [[26, 38, -14, -1]], at: [TRM.x, 13, TRM.z], r: 14, size: 13, build: wholeTerminal, live: liveTerminalWhole, words: ['Курсор мигает'] } }],
   ['lantern1', buildRuinLantern, 1, [0, 0], LANTERN_FEET, [-14, 14, -14, 14], { view: [60, 2],
     whole: { at: [LNT.x, 19, 0], r: 8, size: 6, build: wholeLantern, words: ['Фонарь погас'] } }],
 ];

@@ -642,7 +642,8 @@ async function loadScene(key, first = false) {
       // видна, и с её высоты: блюдце на третьем этаже с земли не читается, дверь первого — с площадки
       const q = o.whole, Q3 = v => [p[0] + v[0] * k, p[1] + v[1] * k, p[2] + v[2] * k]; let W1 = null;
       if (q && q.build) { const wm = new Mesh(); place(gx, gy, m => q.build(m, gm), k, wm); const key = 'whole:' + l.id, at3 = Q3(q.at), k0 = wholeStands(l.id, q) ? 1 : 0; if (wm.count) { R.setModel(key, wm.out(), { sift: k0 }); wholes.push(W1 = { id: l.id, key, X: at3[0], Y: at3[1], Z: at3[2], R: Math.max(WHOLE.R, (q.size || q.r || 8) * k * 3.2), k: k0 }); }
-        if (W1 && q.live) figs.push({ p, yaw: 0, l, away: () => W1.k < 1, build: (m, tk) => { m.push().scale(k); q.live(m, tk, gm); m.pop(); } }); }
+        if (W1) for (const r of q.feet || []) blockers.push({ x0: gx + r[0] * k, x1: gx + r[1] * k, y0: gy + r[2] * k / ZS, y1: gy + r[3] * k / ZS, on: () => W1.k >= 1 });   // упор целой вещи — с той минуты, как встала
+        if (W1 && q.live) figs.push({ p, yaw: 0, l, away: () => W1.k < 1, build: (m, tk, _l, E) => { m.push().scale(k); q.live(m, tk, gm, E); m.pop(); } }); }
       for (const T of ruinTargets(formRow, l, loc, Q3)) { const y = T.Y, w1 = T.whole ? W1 : null; T.shown = () => (!w1 || w1.k > 0.6) && Math.abs(S.camY - EYE - y) < 34; targets.push(T); }
     }
     else if (c.bare && l.name && l.look) targets.push({ id: l.id, X: p[0], Y: p[1] + 8, Z: p[2], name: l.name, look: l.look, r: Math.max(30, l.w * k * 0.6), size: l.w * k * 0.6, card: c });

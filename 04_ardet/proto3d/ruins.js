@@ -27,7 +27,7 @@ export const RUIN_KEEP = new Set(['campfire', 'jester_home', 'luna_tag', 'firelo
 export const RUIN_NO_DEED = new Set(['nocturnal']);
 // строки развалин — как в TOWN_BUILDS: [место, сборщик, мера, сдвиг, упоры, поляна, что нужно]; груда собирается всегда. В последнем — своё:
 //   whole { at: [x, y, z], r, size, build(m, g), live(m, tk, g), words: [начала абзацев осмотра], stamp } — целая вещь отдельной формой (меры строки, пересекаться с
-//   грудой не должна), где на неё смотреть, что остаётся на бумаге; live — её живое, пока она стоит (мигает курсор); forAll — стоит сразу у всех;
+//   грудой не должна), где на неё смотреть, что остаётся на бумаге; live — её живое, пока она стоит (мигает курсор); feet — её упоры, пока она стоит; forAll — стоит сразу у всех;
 //   things [{ id, at, r, words(место по id) }] — что нашёл сам: без печати; clears — ещё поляны, если одной мало; ledge — с краёв не шагнуть
 export const RUIN_ROWS = [...RUIN_HOME, ...RUIN_BLOCK, ...RUIN_NEAR, ...RUIN_WEST, ...RUIN_ROAD, ...RUIN_EAST];
 export const RUIN_IDS = new Set(RUIN_ROWS.map(r => r[0]));

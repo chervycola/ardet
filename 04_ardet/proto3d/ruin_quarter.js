@@ -71,6 +71,7 @@ export function quarterRuins(m, ctx) {
   if (inBox(BRIDGE.x, BRIDGE.gy)) at(BRIDGE.x, BRIDGE.gy, g => { const w = T(0.2), H = BRIDGE.half; for (const [x, z, h, r] of [[-H, -4, 9, 0.05], [-H, 6, 6, -0.16], [H, -4, 7, 0.12], [H, 6, 10, -0.04]]) { m.push().move(x, g(x, z), z).rotZ(r); m.box(-1.2, -6, -1.2, 1.2, h, 1.2, w); m.pop(); }
     m.push().move(-H * 0.5, g(-H * 0.5, 0) + 3.4, 1).rotZ(-0.2).rotY(0.05); m.box(-H * 0.6, 0, -2, H * 0.6, 0.9, 0.4, T(0.26)); m.box(-H * 0.4, 0, 1.4, H * 0.7, 0.9, 3.6, T(0.22)); m.pop(); });
   // тупик у рельсов: брус на двух стойках, одна подломилась
+  if (inBox(BUFFER.x, BUFFER.gy)) out.push({ x0: BUFFER.x - 2.4, x1: BUFFER.x + 2.4, y0: BUFFER.gy - 9 / ZS, y1: BUFFER.gy + 9 / ZS });
   if (inBox(BUFFER.x, BUFFER.gy)) at(BUFFER.x, BUFFER.gy, g => { m.box(-1.4, -4, -7, 1.4, 9, -4.6, T(0.2)); m.push().move(0, g(0, 6), 6).rotX(0.5); m.box(-1.4, -4, -1.2, 1.4, 7, 1.2, T(0.2)); m.pop(); m.push().move(0, 6.2, 0).rotX(0.22); m.box(-1.8, 0, -10, 1.8, 3, 10, T(0.3)); m.pop(); });
   return out;
 }

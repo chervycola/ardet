@@ -379,11 +379,11 @@ const EXIT_FEET = [[-57, 13, -10, -3], [39, -2.4, 3.6], ...slices([60.6, -17.4],
 export const RUIN_ROAD = [
   ['overpass', buildRuinOverpass, 1, [0, 0], OVERPASS_FEET, [-206, 170, -70, 16], { view: [150, 9],
     things: [{ id: 'overpass_note', at: [-33, 22, -7], r: 9, words: () => NOTE }],
-    whole: { at: [SIGN[0], 24, SIGN[1]], r: 22, size: 21, build: wholeOverpass, words: ['Эстакада'] } }],
-  ['train', buildRuinTrain, 1, [0, 0], TRAIN_FEET, [-112, 82, -62, 24], { view: [120, 4], live: liveRuinTrain, whole: { at: [30, 16, -11], r: 30, size: 30, build: wholeTrain, words: ['На боку вагона, мелом'] } }],
+    whole: { feet: [[13, 37, -5, 2]], at: [SIGN[0], 24, SIGN[1]], r: 22, size: 21, build: wholeOverpass, words: ['Эстакада'] } }],
+  ['train', buildRuinTrain, 1, [0, 0], TRAIN_FEET, [-112, 82, -62, 24], { view: [120, 4], live: liveRuinTrain, whole: { feet: [[6, 36, -10, 4]], at: [30, 16, -11], r: 30, size: 30, build: wholeTrain, words: ['На боку вагона, мелом'] } }],
   // смотреть — на середину пролёта; высота точки — не выше роста: бумага открывается с той земли, где стоишь (main.js T.shown)
   ['powerline', buildRuinPowerline, 1, [0, 0], POWER_FEET, [-104, 112, -80, -40], { view: [175, 13], whole: { at: [6, 26, -63], r: 40, size: 52, build: wholePowerline, words: ['Между двумя столбами'] } }],
   ['billboard', buildRuinBillboard, 1, [0, 0], BILL_FEET, [-108, 112, -104, 8], { view: [118, 9], whole: { at: [-12, 20, -28], r: 24, size: 20, build: wholeBillboard, words: ['Just Do It — уцелело'] } }],
-  ['banner', buildRuinBanner, 1, [0, 0], BANNER_FEET, [-140, 140, -12, 14], { view: [150, 6], live: liveRuinBanner, whole: { at: [8, 22, 0], r: 22, size: 14, build: wholeBanner, words: ['Внизу мелко'] } }],
-  ['exit', buildRuinExit, 1, [0, 0], EXIT_FEET, [-64, 66, -24, 14], { view: [96, 5], whole: { at: [EX.LAST[0], 20, EX.LAST[1]], r: 22, size: 17, build: wholeExit, words: ['На последнем указателе'] } }],
+  ['banner', buildRuinBanner, 1, [0, 0], BANNER_FEET, [-140, 140, -12, 14], { view: [150, 6], live: liveRuinBanner, whole: { feet: [[-6, 24, 1, 8]], at: [8, 22, 0], r: 22, size: 14, build: wholeBanner, words: ['Внизу мелко'] } }],
+  ['exit', buildRuinExit, 1, [0, 0], EXIT_FEET, [-64, 66, -24, 14], { view: [96, 5], whole: { feet: [[12, 48, 3, 8]], at: [EX.LAST[0], 20, EX.LAST[1]], r: 22, size: 17, build: wholeExit, words: ['На последнем указателе'] } }],
 ];
