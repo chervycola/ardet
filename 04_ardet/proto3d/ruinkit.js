@@ -166,16 +166,19 @@ export function wire(m, a, b, sag, r = 0.16, ink = T(0.5), n = 12) {
   return m.tube(Array.from({ length: n + 1 }, (_, k) => { const u = k / n; return [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - sag * 4 * u * (1 - u), lerp(a[2], b[2], u)]; }), r, 3, ink);
 }
 
-// ── ПЕЧЬ С ТРУБОЙ ── на пепелище стоит она одна. Начало — середина низа лица (устье — на +z). tall — высота трубы, broke — труба обломана
-export function stove(m, { w = 13, d = 11, h = 12, tall = 34, broke = 0.15, seed = 1, tone = 0.42, g = FLAT } = {}) {
+// ── ПЕЧЬ С ТРУБОЙ ── на пепелище стоит она одна. Начало — середина низа лица (устье — на +z). tall — высота трубы, broke — труба обломана.
+// flue — что с трубой: 'tall' стоит, 'bare' нет её, 'lain' легла рядом тремя кусками в сторону side (1 — на +x). Отдаёт, докуда она легла: [x0, x1, z0, z1]
+export function stove(m, { w = 13, d = 11, h = 12, tall = 34, broke = 0.15, seed = 1, tone = 0.42, g = FLAT, flue = 'tall', side = 1 } = {}) {
   const q = dice(seed), base = -4, x0 = -w / 2, x1 = w / 2, id = m.id(), ink = T(tone, { id });
   m.box(x0 - 0.6, base, -d - 0.6, x1 + 0.6, 1.6, 0.6, T(tone - 0.14)); m.box(x0, 1.6, -d, x1, h, 0, ink);                                 // подпечье и тело
   m.box(x0 - 0.8, h, -d - 0.4, x1 + 0.8, h + 1.1, 0.9, T(tone + 0.12));                                                                      // лежанка: плита шире тела
   { const aw = w * 0.22, y0 = 3.4, y1 = h * 0.62, k = 6, P = [[-aw, y0, 0.04], [aw, y0, 0.04]]; for (let i = 0; i <= k; i++) { const a = i / k * Math.PI; P.push([Math.cos(a) * aw, y1 + Math.sin(a) * aw * 0.8, 0.04]); } m.poly(P, { ...HOLE, id: m.id() }); m.box(-aw - 1.2, y0 - 0.7, 0, aw + 1.2, y0, 1.5, T(tone + 0.1)); }   // устье под сводом и шесток
   const cw = Math.min(6, w * 0.42), cx = w * 0.16, cz = -d * 0.62, th = tall - q(0, tall * broke);
-  brickWall(m, { a0: cx - cw / 2, a1: cx + cw / 2, at: cz + cw / 2, t: cw, y0: h + 1.1, top: jag([[cx - cw / 2, th], [cx + cw / 2, th - q(0.5, 4)]], { rough: 0.8, run: 0.3, seed }), step: 2, tooth: 1.5, ink: T(tone - 0.06) });
+  const up = flue === 'tall' ? th : h + q(3, 5.4); brickWall(m, { a0: cx - cw / 2, a1: cx + cw / 2, at: cz + cw / 2, t: cw, y0: h + 1.1, top: jag([[cx - cw / 2, up], [cx + cw / 2, up - q(0.5, 4) - (flue === 'tall' ? broke * 14 : 0)]], { rough: 0.8, run: 0.3, seed }), step: 2, tooth: 1.5, ink: T(tone - 0.06) });
+  if (flue === 'lain') { let x = side * (w / 2 + 3.4); for (const L of [q(9, 12), q(6.5, 9), q(4, 6)]) { const z = cz + 2 + q(-1.6, 1.6); m.push().move(x, g(x + side * L / 2, z) + cw / 2 - 0.7, z).rotY(q(-0.16, 0.16)).rotZ(-side * Math.PI / 2); brickWall(m, { a0: -cw / 2, a1: cw / 2, at: cw / 2, t: cw, y0: 0, top: jag([[-cw / 2, L], [cw / 2, L - q(0.6, 2.6)]], { rough: 0.6, run: 0.3, seed: seed + Math.round(L * 9) }), step: 2, tooth: 1.5, ink: T(tone - 0.06) }); m.pop(); x += side * (L + q(1.4, 3)); }
+    const e = side * (w / 2 + 2.6); return [Math.min(e, x), Math.max(e, x), cz + 2 - cw * 0.7, cz + 2 + cw * 0.7]; }
   if (broke > 0.05) { const o = T(tone - 0.04, { id: m.id() }); for (let k = 0; k < 6; k++) { const px = cx + q(-9, 9), pz = q(1, 9); m.push().move(px, g(px, pz), pz).rotY(q(0, 6)); chunk(m, q(1.2, 2.4), seed * 7 + k, o); m.pop(); } }   // кирпич с трубы — у подошвы
-  return m;
+  return null;
 }
 // ── КОЛОННА ── ствол с каннелюрами на базе: h — сколько осталось; broke — скол верха косой. Начало — середина низа
 export function column(m, r, h, { n = 10, base = true, slant = 0.35, tone = 0.72, seed = 1 } = {}) {

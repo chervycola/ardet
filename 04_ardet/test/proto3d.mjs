@@ -74,6 +74,9 @@ const GUSR = await import('../src/render/underside.js');      // шрифт на
 const WEAVE = await import('../src/content/world_weave.js');  // эпохи колец: имена треков
 const RN = await import('../proto3d/ruins.js');              // городок в развалинах (слово автора 24.12)
 const RBL = await import('../proto3d/ruin_block.js');          // дом №7: лестница на третий этаж
+const RRD = await import('../proto3d/ruin_road.js');            // трасса в развалинах: слова на щите, клочке, опоре
+const RKIT = await import('../proto3d/ruinkit.js');            // набор развалин: печь, стена, плита
+const GTOWN = await import('../src/world/town.js');            // городок прежней игры: фундаменты
 const QR = await import('../proto3d/ruin_quarter.js');         // квартал и эстакада в развалинах
 const GREL = await import('../src/world/relook.js');           // память осмотров
 const SITE = createRequire(import.meta.url)('../site.js');     // папка сайта: что кладётся в корень под каким именем
@@ -1060,7 +1063,7 @@ test('места городка формами, этап 1б: дальний к�
   const gR = flat(); near(TFR.riverY(0, -15, gR), -3.4, 1e-6, 'дно русла:'); eq(TFR.riverY(27.2, -15, gR), undefined, 'за берегом:'); near(TFR.riverY(26.9, -15, gR), 0, 0.02, 'у берега — земля:'); near(bb.riverbed[3], 15, 0.01, 'щит:');
   // подвал: пять углов; вода на четырнадцать ниже кромки; по маршу — до воды и не глубже
   eq(B.basement[6].holes[0].length - 1, 5, 'углов в подвале:'); near(bb.basement[2], -27, 0.01, 'дно подвала:'); ok(vs(M.basement, (x, y, z, c) => isG(c) && Math.abs(y + 14) < 1e-6) >= 5, 'воды нет');
-  near(TFR.basementY(-15, -33), -0.5, 1e-9, 'площадка:'); near(TFR.basementY(4, -33), -13, 1e-9, 'марш:'); near(TFR.basementY(5.9, -33), -13.1, 1e-9, 'у воды:'); eq(TFR.basementY(7, -33), undefined, 'в воде пола нет:'); eq(TFR.basementY(0, -29), undefined, 'мимо марша:');
+  near(TFR.basementY(-14, -33), -0.5, 1e-9, 'у марша площадка:'); near(TFR.basementY(-17, -33), 0, 1e-9, 'площадка вровень с землёй:'); near(TFR.basementY(-17, -33, () => 2.4), 2.4, 1e-9, 'и с высокой:'); near(TFR.basementY(4, -33), -12.5, 1e-9, 'марш:'); near(TFR.basementY(5.9, -33), -13.1, 1e-9, 'у воды:'); eq(TFR.basementY(7, -33), undefined, 'в воде пола нет:'); eq(TFR.basementY(0, -29), undefined, 'мимо марша:');
   { let prev = 0; for (let x = -17; x <= 6; x += 0.5) { const y = TFR.basementY(x, -33); ok(y <= prev + 1e-9 && y >= -13.1 - 1e-9, 'марш не вниз или ниже воды'); prev = y; } }
   // крипта: проём арки свободен, ступени вниз; дальше — темно
   near(bb.crypt[3], 34, 0.01, 'скат плитой:'); eq(tris(M.crypt, (x, y, z) => Math.abs(x) < 9.2 && y > 1 && y < 17 && z > -5.01 && z < 0.3), 0, 'арка заложена:');
@@ -1328,7 +1331,7 @@ test('дом пробуждения — настоящий изнутри: ст�
 test('вещи дома — вещи игры: имена и слова осмотра оттуда; над ручкой двери — её печать; дверь открывается на улицу', () => {
   const T = GHOUSE.THINGS, mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html');
   eq(WH.HOUSE_TARGETS.map(t => t.id).sort(), T.map(t => t.id).sort(), 'вещи дома:');
-  ok(/const th = HOUSE_THINGS\.find\(q => q\.id === t\.id\);/.test(mn) && /name: th\.name, get look\(\) \{ houseThings\(!W\.skyAt\(S\.phase\)\.sun\); return th\.look; \}/.test(mn) && /stamp: th\.stamp \|\| null/.test(mn), 'слова осмотра — не из игры');
+  ok(/const th = HOUSE_THINGS\.find\(q => q\.id === t\.id\);/.test(mn) && /name: th\.name, get look\(\) \{ houseThings\(!W\.skyAt\(S\.phase\)\.sun\); return RUIN && th\.id === 'h_window' \? roofless\(th\.look\) : th\.look; \}/.test(mn) && /stamp: th\.stamp \|\| null/.test(mn), 'слова осмотра — не из игры');
   const door = T.find(t => t.id === 'h_door');
   eq(WH.DOOR_WORDS, door.stamp.toUpperCase(), 'надпись над ручкой:');
   const shut = homeLive({ door: 0, slit: 0, dist: 5 }), wide = homeLive({ door: 1, slit: 0, dist: 5 }), bb = bounds(shut), bw = bounds(wide);
@@ -2402,7 +2405,7 @@ test('игра в объёме: сутки идут сами — круг за �
   ok(/lightK\[i\] = L\.k \* br \* \(L\.boost \|\| 1\) \* \(L\.indoor \? 1\.25 : lampGain\(sky\.sun, sky\.moon\)\);/.test(mn) && /HL = houseLights\(dl, mo\);/.test(mn) && /HST\.beam = houseBeam\(dl, mo,/.test(mn), 'свет дома или сила огней — по-прежнему ступенькой');
   ok(/sun: sky\.az === undefined \? null : sky\.dir,/.test(mn), 'жителям в сумерках солнцем отдают луну');
   // лист обновился под рукой — час тот же: место уходит с часом и с ним возвращается
-  ok(/if \(Number\.isFinite\(ph\)\) o\.phase = Math\.round\(ph \* 1000\) \/ 1000;/.test(sh) && /resume = \{ x: r\.x, y: r\.y, phase: r\.phase \};/.test(sh) && /h\.jump\(\{ x: r\.x, y: r\.y, phase: r\.phase \}, true\)/.test(sh), 'оболочка не несёт час с местом');
+  ok(/if \(Number\.isFinite\(ph\)\) o\.phase = Math\.round\(ph \* 1000\) \/ 1000;/.test(sh) && /resume = \{ x: r\.x, y: r\.y, phase: r\.phase, /.test(sh) && /h\.jump\(\{ x: r\.x, y: r\.y, phase: r\.phase, [^}]*\}, true\)/.test(sh), 'оболочка не несёт час с местом');
   ok(/if \(to && Number\.isFinite\(to\.phase\)\) S\.phase = \(\(to\.phase % 1\) \+ 1\) % 1;/.test(mn) && /phase: \(\) => S\.phase,/.test(mn), 'мир не принимает час при переносе');
 });
 
@@ -6816,7 +6819,7 @@ test('стык A·B · мышь: вход жестом в готовый мир 
   // мир (A): щелчок по кадру, начало разговора и уход из него — дословно из main.js; разговор у них общий. lockOwn — «захват
   // сняла сама игра» (pointerlockchange по ней не считает это Esc)
   const world = new Function('canvas', 'document', '$', 'S', 'TALK', 'tap', 'stick', 'lookTouch', 'showStick', 'wakeSkip', 'closeLook', 'drawTalk', 'nileTalk', 'refreshName', 'isLiaisonOpen',
-    "const FIRE_ID = 'jester_fire', fireLeave = () => {}; " + 'let talk = null, cart = null, seam = null, mouseDown = false, lockOwn = false;\n' + cut(mn, "  canvas.addEventListener('pointerdown', e => {", "  window.addEventListener('pointerup', e => {")
+    "const FIRE_ID = 'jester_fire', RUIN = false, fireLeave = () => {}; " + 'let talk = null, cart = null, seam = null, mouseDown = false, lockOwn = false;\n' + cut(mn, "  canvas.addEventListener('pointerdown', e => {", "  window.addEventListener('pointerup', e => {")
     + fnSrc(mn, 'askLock') + fnSrc(mn, 'freeLock') + fnSrc(mn, 'talkOpen') + fnSrc(mn, 'talkLeave') + '\nreturn { talkOpen, talkLeave, get own() { return lockOwn; }, get talk() { return talk; } };')(cv, doc, id => els[id] || el(), { lookOpen: false }, { talkPick: () => ({ lines: ['Пришёл.', 'Уйти'], set: 0 }), talkStart() {}, talkEnd() {} },
     { id: -1 }, { on: false }, { id: -1 }, () => {}, () => {}, () => {}, () => {}, () => null, () => {}, () => note);
   let note = false;
@@ -8941,8 +8944,8 @@ test('досборка вокруг идущего: до конца второг
   ok(!far(G1.x - G0.x, G1.y - G0.y), 'между воротами — лишняя сборка мира'); ok(L[1] - span >= 100, `второй ярус кончается в ${L[1] - span} ед. за дальними воротами`);
   let deep = 0; for (let x = 10700; x <= 14700; x += 20) { let a = null, b = null; for (let v = 10700; v <= 12960; v += 5) if (DISC.ringAt(x, v) === 0) { a ??= v; b = v; } if (a !== null) deep = Math.max(deep, b - a); }
   ok(deep > 2000 && !far(0, deep), `городок глубиной ${deep} ед. — черта досборки проходит внутри него`);
-  // вещи вдали — в прежних мерах (±1920): земля идёт дальше них, а не они за ней
-  ok(/const FARBOX = \{ x0: L1\.x0, y0: CY - 1920, x1: L1\.x1, y1: CY \+ 1920 \};/.test(mn) && (mn.match(/gy < FARBOX\.y0 \|\| gy > FARBOX\.y1\) continue;/g) || []).length === 2
+  // вещи вдали — в прежних мерах (±1920; в развалинах к югу дальше — там зиккурат): земля идёт дальше них, а не они за ней
+  ok(/const FARBOX = \{ x0: L1\.x0, y0: CY - 1920, x1: L1\.x1, y1: CY \+ \(RUIN \? 2000 : 1920\) \};/.test(mn) && (mn.match(/gy < FARBOX\.y0 \|\| gy > FARBOX\.y1\) continue;/g) || []).length === 2
     && /W\.thingsIn\(FARBOX\.x0, FARBOX\.y0, FARBOX\.x1, FARBOX\.y1\)/.test(mn) && /W\.treesIn\(FARBOX\.x0, FARBOX\.y0, FARBOX\.x1, FARBOX\.y1\)/.test(mn), 'вещи вдали собираются не в своих мерах');
 });
 
@@ -9596,8 +9599,8 @@ test('край · печать: форма keep — помечена в сцен
   const rd = read('../proto3d/render.js'), model = rd.slice(rd.indexOf('const MODEL_FS'), rd.indexOf('const MODEL_DEPTH_FS')), main = model.slice(model.indexOf('void shade()')), sift = main.slice(main.indexOf('void main()'));
   // все четыре выхода шейдера форм — с меткой: 1 → 0,75, 0 → 0,25; сравнения с 0,5 в оттиске — те же
   eq((main.match(/if \(uKeep > 0\.5\) o\.a = 0\.25 \+ 0\.5 \* o\.a;/g) || []).length, 2, 'метка у сплошной краски и у земли-грани:'); eq((main.match(/uKeep > 0\.5 \? 0\.75 : 1\.0\)/g) || []).length, 2, 'метка у растра и штриха:'); eq((main.match(/\bo = vec4\(/g) || []).length, 4, 'выходов шейдера форм:');
-  // вещь, что проступает: пока не проступила вся — точками по решётке и без метки контура; проступила — печатается, как всё
-  ok(/^void main\(\) \{\n  if \(uSift < 0\.999 && [^\n]* > uSift\) discard;\n  shade\(\);\n  if \(uSift < 0\.999\) o\.a = uKeep > 0\.5 \? 0\.25 : 0\.0;\n\}/.test(sift), 'проступающая вещь печатается иначе');
+  // вещь, что проступает: пока не встала вся — точками по решётке и без метки контура; проступила — печатается, как всё
+  ok(/^void main\(\) \{\n  if \(uSift > 0\.999\) \{ shade\(\); return; \}\n  float q = [^\n]*;\n  if \(q > uSift \* SIFT_ALL\) discard;\n  shade\(\);\n  if \(uSift < SIFT_LINE\) o\.a = uKeep > 0\.5 \? 0\.25 : 0\.0;\n  if \([^\n]* && o\.g < 0\.55\) \{ o\.r = 1\.0; o\.g = 0\.4; \}\n\}/.test(sift), 'проступающая вещь печатается иначе');
   eq([...new Set((POST_ALL.match(/\.a (?:<|>|>=) [\d.]+/g) || []).map(q => q.split(' ')[2]))], ['0.5'], 'оттиск сравнивает метку контура не с половиной:'); eq([0.75 > 0.5, 0.25 < 0.5], [true, true], '');
   const kept = rotExpr(/bool kept\(vec4 s\) \{ return ([^;]+); \}/, ['abs', 's']); eq([0, 1, 0.25, 0.75, 64 / 255, 191 / 255].map(a => kept(Math.abs, { a })), [false, false, true, true, true, true], 'что помечено:');
   ok(/R\.setModel = \(key, mesh, \{ [^}]*keep = false, sift = 1 \} = \{\}\) =>/.test(rd) && /if \(!depthOnly\) \{ gl\.uniform1f\(pm\.u\.uKeep, m\.keep \? 1 : 0\); gl\.uniform1f\(pm\.u\.uSift, m\.sift \?\? 1\); \}/.test(rd), 'метка не доходит до шейдера форм'); ok(/R\.setModel\('edgew', [^\n]*keep: true \}\)/.test(read('../proto3d/main.js')), 'бегущий W не помечен');
@@ -9717,11 +9720,11 @@ test('край · пустошь: мелочь — только в песке з
 });
 
 // ── край · проводка: настоящие функции main.js над настоящими модулями края; звук, бумага и сборка мира — записью вызовов ──
-const edgeWire = ({ x = 12676, y = 22700, yaw = 0 } = {}) => {
+const edgeWire = ({ x = 12676, y = 22700, yaw = 0, gone = true } = {}) => {
   const mn = read('../proto3d/main.js'), log = [], one = re => { const m = re.exec(mn); ok(m, 'в main.js нет строки: ' + re); return m[0]; }, put = n => (...a) => { log.push([n, ...a]); };
   const snd = new Proxy({}, { get: (_, k) => put(k) }), S = { x, y, yaw, t: 0, vx: 0, vz: 0, fall: null, phase: 0.3 }, keys = new Set(['KeyW']), env = {
     ...EG, ...RG, ...ROT, ...EWM, TOWN: W.D.TOWN, RINGS_D: W.D.RINGS_D, FIRE_W: W.D.FIRE_W, S, keys, staleKeys: new Set(), USND: snd, W, CX: 12640, CY: 22900, ZS: 1, WALK: 46, CALM: false, EDGE_Q: false, EDGEW_Q: false, FALL_Q: null, TK: null, EDGE_W_SAY: FALLW.EDGE_W_SAY,
-    circleDone: put('circleDone'), WAKE_HOUR: 0.7, CLOCK: true, DEEDS: { nextDay: put('deedsDay') },
+    circleDone: put('circleDone'), townGone: () => gone, WAKE_HOUR: 0.7, CLOCK: true, DEEDS: { nextDay: put('deedsDay') },
     smooth: k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, tickNow: () => 1000, whisper: put('whisper'), $: () => null, document: { fonts: { load() {} } }, papers: [1], lookPend: { x: 1, y: 1 }, stick: { on: true, id: 4 }, showStick: put('showStick'),
     closeLook: put('closeLook'), dropFocus: put('dropFocus'), curtain: put('curtain'), shell: { fell: put('shell.fell') }, TALK: { talkFell: put('talkFell'), talkNextDay: put('talkDay') }, tick: put('tick'), loadScene: k => { log.push(['loadScene', k]); return { then: f => { f(); } }; }, fail: e => { throw e; } };
   const src = ['edgeTick', 'fallStart', 'fallStep'].map(n => fnSrc(mn, n)).join('\n') + '\n' + one(/\nfunction edgeReset\(\) \{[^\n]*\}\n/) + one(/\nfunction dropHands\(\) \{[^\n]*\}\n/) + `\nfunction pulled(dt, wantX, wantZ, going, seam, atEdge = true) { let pullX = 0, pullY = 0; ${one(/\n  if \(atEdge\) \{ edgeTick\(dt, wantX, wantZ, going\);[^\n]*\n/)} return [pullX, pullY]; }`
@@ -9744,6 +9747,8 @@ test('край · проводка: путь за огнём — песок де
   // круг замкнут раз, и до сборки дома: дом собирается уже в развалинах; очнулся ночью, в час пробуждения того же дня
   { const at = k => o.log.findIndex(q => q[0] === k); eq([o.n('circleDone'), at('circleDone') < at('loadScene'), S.phase, o.n('talkDay')], [1, true, 0.7, 0], 'круг и час:'); } eq([EG.edgeMem.falls, EG.edgeMem.spill], [1, 'sand'], 'память падения:');
   ok(Math.abs(o.n('tick') - ROT.FALL.LEN * 60) <= 2, 'часы дрожи за падение прошли ' + o.n('tick')); EG.loadEdge(null); edgeFresh();
+  // городок цел (у костра не был) — час тот же, в который упал
+  { const p = edgeWire({ gone: false }); p.go([0, 1], 40); for (let i = 0; i < 60 * (ROT.FALL.LEN + 0.2) && p.S.fall; i++) p.fallStep(1 / 60); eq([p.n('loadScene'), p.S.phase, p.n('talkDay')], [1, 0.3, 0], 'упал, а городок цел:'); EG.loadEdge(null); edgeFresh(); }
 });
 test('край · проводка: «шаг назад — спасение, всегда» — занесло за черту и встал: назад, вбок и стоя не падают, только наружу', () => {
   edgeFresh();
@@ -9880,20 +9885,22 @@ test('край · мелочи под проверкой: у ног — лужа
   // земля пустыни на рубеже юга и соседних сторон: обрыва нет
   { let worst = 0; for (const [ex, sx] of [[W.D.TOWN.x1, 1], [W.D.TOWN.x0, -1]]) for (const t of [6900, 7050, 7200]) for (let s = -240; s < 320; s += 3) { const h = q => DN.desertHeight(ex + sx * t, W.D.TOWN.y1 + t + q, 17); worst = Math.max(worst, Math.abs(h(s + 3) - h(s)) / 3); } ok(worst > 0.02 && worst < 1.2, `на рубеже сторон круче ${worst.toFixed(2)}`); }
   { const keep = RF.RIMF.MAX, far = L => L.filter(q => q.kind < 4).map(q => Math.hypot(q.x - 12640, q.y - 22150)); try { const all = far(rfAt(12640, 22150)).sort((a, b) => a - b); RF.RIMF.MAX = 700; const got = far(rfAt(12640, 22150)); ok(got.length <= 700 && Math.max(...got) < all[760], `из семисот самый дальний ${Math.max(...got).toFixed(0)}, а семьсот шестидесятый из всех — ${all[760].toFixed(0)}`); } finally { RF.RIMF.MAX = keep; } }
-  tapeAudio(T => { const U = EDGE_SND[9]; T.go(3, () => { U.fireWall(0.6); U.edgeCall(1); }); ok(T.live().length > 8, 'зов молчит'); U.fallHush(); T.go(0.5); eq(T.live().length, 0, 'после падения ещё живёт:'); });
+  tapeAudio(T => { const U = EDGE_SND[9]; T.go(3, () => { U.fireWall(0.6); U.edgeCall(1); }); ok(T.live().length > 8, 'зов молчит'); U.fallHush(); T.go(0.8); eq(T.live().length, 0, 'после падения ещё живёт:'); });
 });
 
 // ── городок в развалинах (weave/TOWN_RUINS_2026-12-24.md) ──
 const RUN_ = (fire, looked = []) => { GREL._resetRelook(); RN.ruinFlags(new URLSearchParams('')); RN.loadTown(null); Object.assign(RN.townRun, { gone: false, seen: new Set(), found: new Set() }); for (const id of looked) GREL.noteLook(id); if (fire) RN.noteFire(); };
 const inTown_ = (x, y) => x > W.D.TOWN.x0 && x < W.D.TOWN.x1 && y > W.D.TOWN.y0 && y < W.D.TOWN.y1;
 const locOf_ = id => W.locations.find(l => l.id === id || l.streetKey === id), inTownId_ = id => { const l = locOf_(id); return !!l && inTown_(l.x + l.w / 2, l.y + l.h); };
-const ALL_ROWS_ = [...MD.BUILDS, ...TWN.TOWN_BUILDS], RUIN_ROWS_ = () => RN.townRows(ALL_ROWS_, true, inTownId_);
+const ALL_ROWS_ = [...MD.BUILDS, ...TWN.TOWN_BUILDS, ...TFR.FAR_BUILDS, ...ROAD_ALL, ...F1M.FIELD_BUILDS, ...F2M.FIELD2_BUILDS, ...F3M.FIELD3_BUILDS, ...F4M.FIELD4_BUILDS, ...RT.RING_BUILDS, ...WST.WASTE_BUILDS], RUIN_ROWS_ =   // та же таблица, что в main.js (проверка «состав»)
+  () => RN.townRows(ALL_ROWS_, true, inTownId_);
 // форма развалины на своей земле: место в мире, высота земли под точкой — как ставит сборка сцены
 const ruinAt = row => { const l = locOf_(row[0]), [dx, dy] = row[3], gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy, k = row[2], h0 = W.heightAt(gx, gy); return { l, gx, gy, k, h0, g: Object.assign((x, z) => (W.heightAt(gx + x * k, gy + z * k / ZS) - h0) / k, { tone: 0.3 }) }; };
 const ruinMesh = (row, whole = false) => { const A = ruinAt(row), m = new Mesh(); if (whole) row[6].whole.build(m, A.g); else row[1](m, A.g, { live: false, face: 0 }); return { ...A, m }; };
 
 // глаз сидящего на кровати дома: где он в мире; квартал — как его ставит сборка сцены (main.js): поляны развалин, тишина у двери
 const HS_SEAT_ = () => { const l = locOf_('wake_house'), k = TWN.TOWN_BUILDS.find(b => b[0] === 'wake_house')[2], gx = l.x + l.w / 2, gy = l.y + l.h; return [gx + WH.HS.SEAT.x * k, W.heightAt(gx, gy) + 17, gy * ZS + WH.HS.SEAT.z * k]; };
+const SCENE_FIRE_ = () => { const cf = locOf_('campfire'); return [cf.x + FIRE_PARTS.FX, cf.y + FIRE_PARTS.FY]; };
 const doorTrail_ = (x, y, r = 7) => W.arteryLines.filter(l => /^road:town-p-door/.test(l.id)).some(l => l.pts.some((p, i) => { if (!i) return false; const a = l.pts[i - 1], dx = p.x - a.x, dy = p.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a.x - dx * t, y - a.y - dy * t) < r; }));
 const quarter_ = () => { const clears = [], cx = 11700, cy = 11700, l = locOf_('wake_house'), cf = locOf_('campfire'), door = [l.x + l.w / 2, l.y + l.h], fire = [cf.x + FIRE_PARTS.FX, cf.y + FIRE_PARTS.FY], quiet = (x, y) => WH.doorFree(x, y, door, fire), m = new Mesh();
   for (const [id, , k, [dx, dy], , clear, o = {}] of RUIN_ROWS_()) { const q = locOf_(id); if (!q || !clear || !Number.isFinite(q.x)) continue; for (const c of [clear, ...(o.clears || [])]) clears.push([q.x + q.w / 2 + dx + c[0] * k, q.x + q.w / 2 + dx + c[1] * k, q.y + q.h + dy + c[2] * k / ZS, q.y + q.h + dy + c[3] * k / ZS]); }
@@ -9901,7 +9908,7 @@ const quarter_ = () => { const clears = [], cx = 11700, cy = 11700, l = locOf_('
 test('развалины · круг — от костра до костра: без костра городок цел; осмотренное до падения стоит и записано в утраченное; осмотр самих развалин не в счёт', () => {
   RUN_(false, ['ruins', 'office']); eq([RN.circleDone(), RN.townGone(), RN.townMem.lost.length], [false, false, 0], 'у костра не был:');
   RUN_(true, ['ruins', 'office']); eq(RN.townGone(), false, 'у костра был, за огнём нет:'); eq([RN.circleDone(), RN.townGone()], [true, true], 'круг замкнут:');
-  eq([RN.wholeStands('ruins', {}), RN.wholeStands('office', {}), RN.wholeStands('church', {}), RN.wholeStands('church', { forAll: true })], [true, true, false, true], 'что стоит сразу:'); eq([...RN.townMem.lost].sort(), ['office', 'ruins'], 'утраченное:');
+  eq([RN.wholeStands('ruins', {}), RN.wholeStands('office', {}), RN.wholeStands('church', {}), RN.wholeStands('church', { forAll: true })], [true, true, false, true], 'что стоит сразу:'); eq([...RN.townMem.lost].sort(), ['dumpster', 'house_mailbox', 'office', 'ruins', 'wake_house'], 'утраченное — осмотренное и то, что стоит у всех:');
   GREL.noteLook('church'); eq([RN.circleDone(), RN.wholeStands('church', {}), RN.townMem.lost.includes('church')], [true, false, false], 'осмотр в развалинах засчитан:');
   RN.noteFound('church'); eq([RN.wholeStands('church', {}), RN.townMem.lost.includes('church')], [true, true], 'проступившее под взглядом не осталось:');
   eq(RN.townMem.fire, false, 'круг замкнут, а следующий уже начат без костра:'); Object.assign(RN.townRun, { gone: false }); eq(RN.circleDone(), false, 'второй круг — и снова без костра:'); RN.townRun.gone = true; eq(['ruins', 'church'].map(RN.isCopy), [false, false], 'в развалинах бумага уже зовёт вещь дубликатом:');
@@ -9915,6 +9922,7 @@ test('развалины · до следующего входа: городок
   RN.ruinFlags(new URLSearchParams('town=whole')); RN.townRun.gone = true; eq(RN.townGone(), false, 'town=whole:'); RUN_(false);
 });
 test('развалины · состав городка: каждое место решено — остаётся, развалина или нет его; целый городок — прежняя таблица; за городком всё как было', () => {
+  { const mn = read('../proto3d/main.js'), T = /\nconst TOWN_BUILDS = \[([^\]]*)\];/.exec(mn)[1].split(',').map(q => q.trim()); eq(T, ['...TOWN_NEAR', '...FAR_BUILDS', '...ROAD_A', '...ROAD_B', '...FIELD_BUILDS', '...FIELD2_BUILDS', '...FIELD3_BUILDS', '...FIELD4_BUILDS', '...RING_BUILDS', '...WASTE_BUILDS'], 'таблица форм в игре пополнилась — проверки развалин её не знают:'); }
   ok(RN.townRows(ALL_ROWS_, false, inTownId_) === ALL_ROWS_, 'в целом городке таблица форм другая'); const now = RUIN_ROWS_(), town = now.filter(r => inTownId_(r[0]));
   for (const r of town) ok(RN.RUIN_IDS.has(r[0]) || RN.RUIN_KEEP.has(r[0]), `${r[0]}: в развалинах стоит прежней формой, а оставаться не должно`); eq(town.filter(r => RN.RUIN_IDS.has(r[0]) && !RN.RUIN_ROWS.includes(r)).map(r => r[0]), [], 'прежняя копия рядом с развалиной:');
   eq([...RN.RUIN_KEEP].filter(id => RN.RUIN_IDS.has(id)), [], 'и остаётся, и развалина:'); eq(now.filter(r => !inTownId_(r[0])).map(r => r[0]), ALL_ROWS_.filter(r => !inTownId_(r[0])).map(r => r[0]), 'за городком:'); eq(new Set(RN.RUIN_ROWS.map(r => r[0])).size, RN.RUIN_ROWS.length, 'две строки на одну развалину:');
@@ -9947,10 +9955,14 @@ test('развалины · формы: числа целы, тон в мере,
     if (o.whole) { const q = o.whole; ok(q.at.every(Number.isFinite) && q.words.length > 0, id + ': вещь без места или слов'); if (B) { let d = 1e9; for (let i = 0; i < B.m.p.length; i += 3) d = Math.min(d, Math.hypot(B.m.p[i] - q.at[0], B.m.p[i + 1] - q.at[1], B.m.p[i + 2] - q.at[2])); ok(d < (q.size || q.r || 8) + 4, `${id}: вещь в ${d.toFixed(0)} ед. от точки взгляда`); } }
   }
   ok(sum < 62000, 'граней на городок: ' + sum);
+  // и живое — тоже: тёплое в городке одно, огонь; ещё его отражение в прожекторе каланчи
+  const E = { time: 'ночь', wind: 0.6, wx: 1, az: 0, el: 0, sun: null, x: 0, z: 40, sfx: { crackle() {} }, house: { dist: 4, door: 1, boots: true, spill: { sand: 1, wet: 1, moss: 1 } } }; let alive = 0;
+  for (const row of RN.RUIN_ROWS) { const A = ruinAt(row), o = row[6] || {}; for (const [nm, fn] of [['живое груды', o.live && ((m, tk) => o.live(m, tk, E, A.g, {}))], ['живое вещи', o.whole && o.whole.live && ((m, tk) => o.whole.live(m, tk, A.g, E))]]) if (fn) for (const tk of [0, 31, 90, 260, 777]) { const m = new Mesh(); fn(m, tk); alive++; ok(m.p.every(Number.isFinite), `${row[0]}, ${nm}: не число`); let warm = 0; for (let i = 0; i < m.p.length / 3; i++) { const c = m.a[i * 4 + 1]; if ((c > 0.5 && c < 0.7) || c > 0.7) warm++; } ok(row[0] === 'folk_beacon' ? warm > 0 : warm === 0, `${row[0]}, ${nm}, миг ${tk}: тёплых граней ${warm / 3}`); } }
+  ok(alive >= 35, 'живого проверено ' + alive);
 });
 test('развалины · слова: на бумаге — уцелевшие абзацы прежнего осмотра дословно, печать — одна из пяти; нашёл сам — без печати; новых слов нет', () => {
   for (const row of RN.RUIN_ROWS) { const l = locOf_(row[0]), T = RN.ruinTargets(row, l, locOf_, p => p), w = (row[6] || {}).whole; if (!w) continue; const t = T.find(q => q.whole); ok(t, row[0] + ': бумаги нет'); const all = String(l.look).split('\n\n').map(s => s.trim());
-    eq(t.look.split('\n\n').filter(s => !all.includes(s)), [], row[0] + ', не из осмотра:'); eq(t.look.split('\n\n').length, w.words.length, row[0] + ', абзацев:'); ok(!w.stamp || RN.STAMPS[w.stamp], `${row[0]}: печати «${w.stamp}» нет`); eq([t.name, t.act], [l.name || '', w.stamp ? RN.STAMPS[w.stamp] : ''], row[0] + ':'); for (const q of T.filter(q => !q.whole)) eq([q.name, q.act, q.look.length > 10], ['', '', true], row[0] + ', найденное:'); }
+    if (typeof w.words === 'function') { eq([row[0], l.talkLines.includes(t.look)], ['folk_beacon', true], 'слова не из осмотра и не из реплик:'); continue; } eq(t.look.split('\n\n').filter(s => !all.includes(s)), [], row[0] + ', не из осмотра:'); eq(t.look.split('\n\n').length, w.words.length, row[0] + ', абзацев:'); ok(!w.stamp || RN.STAMPS[w.stamp], `${row[0]}: печати «${w.stamp}» нет`); eq([t.name, t.act], [l.name || '', w.stamp ? RN.STAMPS[w.stamp] : ''], row[0] + ':'); for (const q of T.filter(q => !q.whole)) eq([q.name, q.act, q.look.length > 10], ['', '', true], row[0] + ', найденное:'); }
   eq(Object.values(RN.STAMPS), ['ПОГАШЕНО', 'ХРАНИТЬ ВЕЧНО.\nВЫДАЧЕ НЕ ПОДЛЕЖИТ', 'ВЕРНУТЬ ПОДАТЕЛЮ.\nПОДАТЕЛЬ ВЫБЫЛ', 'ПОВТОРНО\nНЕ ВЫДАЁТСЯ', 'ВЗАМЕН\nУТРАЧЕННОГО'], 'печати канона:');
   // правка канцелярии меняет слова на ходу — и в развалинах тоже
   const row = RN.RUIN_ROWS.find(r => r[0] === 'ruins'), l = { ...locOf_('ruins') }, t = RN.ruinTargets(row, l, locOf_, p => p).find(q => q.whole), was = t.look; l.look = l.look.replace(was.split('\n\n')[0], was.split('\n\n')[0] + ' Правка.'); ok(t.look.includes('Правка.'), 'слова развалины застыли');
@@ -9960,7 +9972,7 @@ test('развалины · лестница дома №7: с земли на �
   const P = [[cx + S + m, cz + S + 14], [cx + S + m, cz - S - m], [cx - S - m, cz - S - m], [cx - S - m, cz + S + 8], [cx + 4, cz + S + 8]]; let h = y(...P[0]), top = h, worst = 0; for (let i = 1; i < P.length; i++) { const [a, b] = [P[i - 1], P[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s = 0.12; s <= L; s += 0.12) { const v = y(a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L); worst = Math.max(worst, (v - h) / 0.12); h = v; } top = h; }
   near(top, H * 3, 0.01, 'высота площадки:'); ok(worst < 2.4, 'самое крутое место: ' + worst.toFixed(2)); ok(o.ledge === true, 'край лестницы не держит');
   // край: с площадки третьего этажа во все стороны — либо пол, либо пустота ниже LEDGE: туда шага нет (main.js free)
-  const mn = read('../proto3d/main.js'), LEDGE = +/const LEDGE = ([\d.]+);/.exec(mn)[1]; ok(/&& !\(ledge && up < -LEDGE - len\); \};/.test(mn), 'main.js: край пола не держит'); let drop = 0; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; for (let r = 1; r < 40; r += 0.5) { const v = y(cx + Math.sin(a) * r, cz + S + 10 + Math.cos(a) * r); if (H * 3 - v > LEDGE) { drop++; break; } if (v > H * 3 + 1) break; } } ok(drop > 12, 'площадка — не площадка: пустота только с ' + drop + ' сторон из 24');
+  const mn = read('../proto3d/main.js'), LEDGE = +/const LEDGE = ([\d.]+);/.exec(mn)[1]; ok(LEDGE >= 3 && LEDGE <= 8, 'край держит от ' + LEDGE); ok(/&& !\(ledge && up < -LEDGE - len\); \};/.test(mn), 'main.js: край пола не держит'); let drop = 0; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; for (let r = 1; r < 40; r += 0.5) { const v = y(cx + Math.sin(a) * r, cz + S + 10 + Math.cos(a) * r); if (H * 3 - v > LEDGE) { drop++; break; } if (v > H * 3 + 1) break; } } ok(drop > 12, 'площадка — не площадка: пустота только с ' + drop + ' сторон из 24');
 });
 test('развалины · остановись — и вернётся: взгляд стоит 2,5 с — вещь проступает за 1,8 с; отвернулся или пошёл раньше — уходит обратно; встала — стоит', () => {
   const NEED = 2.5, mk = () => ({ X: 0, Y: 10, Z: -40, R: RN.WHOLE.R, k: 0 }), go = (q, still, sec, more = {}) => { let hit = 0; for (let t = 0; t < sec; t += 1 / 60) if (RN.wholeStep(q, { eye: [0, 21, 0], fwd: [0, 0, -1], still: still + (more.grow ? t : 0), need: NEED, cone: 0.9, dt: 1 / 60, ...more })) hit++; return hit; };
@@ -10029,6 +10041,65 @@ test('развалины · тишина и свет: вышка лежит — 
   const mn = read('../proto3d/main.js'), sh = read('../proto3d/shell.js');
   for (const [n, re] of [['эфир', /\n  dead: \(\) => RUIN && curZone\.ring === 0,/], ['огонь вышки', /if \(id === 'radio' && !RUIN\) figs\.push/], ['смотритель каланчи', /if \(id === 'folk_beacon' && !RUIN\) \{/], ['лампы дома', /HST\.lamps\.forEach\(\(L, i\) => \{ L\.k = RUIN \? 0 : HL\[i\]\.k; \}\);/], ['огонёк у сердца', /const on = HST\.inside && !RUIN \? 1 : 0/], ['швы подделок', /if \(!t\.id \|\| t\.room \|\| t\.ruin \|\|/], ['дела', /if \(!T\.id \|\| T\.room \|\| T\.ruin \|\| /], ['круг начат', /if \(!RUIN && d < FIRE_NEAR\) noteFire\(\);/], ['треск ведёт', /if \(RUIN && d < CRACKLE_R && S\.t >= crackleAt\)/], ['дубликат', /if \(T\.id && !T\.room && !T\.ruin && isCopy\(T\.id\)\) T\.act = STAMPS\.replaced;/], ['счёт осмотров', /if \(f\.id && !f\.room && !f\.ruin\) \{ noteLook\(f\.id\);/]]) ok(re.test(mn), n + ': в main.js иначе');
   ok(/if \(!home && !under && !dead && /.test(sh), 'оболочка: в развалинах эфир ищет трек'); const R0 = +/const CRACKLE_R = ([\d.]+)/.exec(mn)[1], wh = locOf_('wake_house'), cf = locOf_('campfire'); ok(Math.hypot(wh.x + wh.w / 2 - cf.x - FIRE_PARTS.FX, wh.y + wh.h - cf.y - FIRE_PARTS.FY) < R0, 'у дома костра не слышно');
+});
+test('развалины · вещь проступает светом: её собирают светлые точки — ни на одном шаге не гаснет больше, чем зажглось; к двум третям она вся и с контуром, дальше точки только редеют, к концу — ни одной', () => {
+  const rd = read('../proto3d/render.js'), SA = +/SIFT_ALL = ([\d.]+)/.exec(rd)[1], SL = +/SIFT_LINE = ([\d.]+)/.exec(rd)[1], [, a, b] = /if \(q > uSift \* ([\d.]+) - ([\d.]+) && o\.g < 0\.55\) \{ o\.r = 1\.0; o\.g = 0\.4; \}/.exec(rd).map(Number);
+  const dots = s => { let on = 0, lit = 0; for (let k = 0; k < 16; k++) { const q = (k + 0.5) / 16; if (q > s * SA) continue; on++; if (q > s * a - b) lit++; } return { on: on / 16, lit: lit / 16 }; };
+  for (let s = 0.08; s < 0.62; s += 0.02) { const d = dots(s); ok(d.lit >= d.on * 0.35, `на ${s.toFixed(2)} пути: стоит ${d.on.toFixed(2)}, светит ${d.lit.toFixed(2)} — вещь проедает дыру`); }
+  eq([dots(SL).on, dots(0.62).on], [1, dots(0.62).on], 'контур встаёт раньше, чем вещь вся на месте:'); ok(dots(SL).on === 1 && SL <= 0.75, 'вся на месте к ' + SL); let was = 1; for (let s = SL; s < 1; s += 0.02) { const d = dots(s).lit; ok(d <= was, `на ${s.toFixed(2)} точек стало больше`); was = d; } ok(dots(0.62).lit < 0.5, 'сплошное белое пятно: ' + dots(0.62).lit); eq(dots(0.97).lit, 0, 'к концу ещё светят:');
+  ok(/m\.keep = keep; m\.sift = sift;/.test(rd), 'первая доля вещи до рисовальщика не доходит');
+});
+test('развалины · W: первой встречи со словами «Тут живут» здесь не бывает; вернулся пешком — встречает так же, как упавшего; первая встреча остаётся за целым городком', () => {
+  const jh = locOf_('jester_home'), M = TALK3.talkMem, was = JSON.stringify(M), put = o => Object.assign(M, { talkedTo: [], names: [], read: [], back: null }, o), said = p => p.lines.join('\n');
+  try {
+    for (const read_ of [[], ['jester_home'], ['jester_home', 'jester_home:second'], ['jester_home:back'], ['jester_home', 'jester_home:back']]) for (const back of [null, 'full', 'again']) { put({ read: [...read_], back }); ok(!/Тут живут|Метут, чинят/.test(said(TALK3.talkPick(jh, null, true))), `прочитано ${read_.join(', ') || 'ничего'}, вернулся ${back}: в развалинах «тут живут»`); }
+    put({}); const p = TALK3.talkPick(jh, null, true); eq([p.lines, p.set], [[jh.talkLinesSecond[0]], 'after'], 'не говорил с W до того:'); TALK3.talkEnd(jh, true, p.set); eq(M.read, [], 'разговор в развалинах записан вместо первой встречи:'); ok(/Тут живут/.test(said(TALK3.talkPick(jh))), 'первая встреча в целом городке пропала');
+    put({ back: 'full' }); eq(TALK3.talkPick(jh, null, true).set, 'back', 'вернулся, в развалинах:'); const fb = locOf_('jester_fire'); if (fb) eq(TALK3.talkPick(fb, null, true).lines, TALK3.talkPick(fb).lines, 'W у огня края развалин не знает:');
+  } finally { Object.assign(M, JSON.parse(was)); }
+  const mn = read('../proto3d/main.js'); ok(/if \(was && !edgeSt\.out && circleDone\(\)\) TALK\.talkFell\(\);/.test(mn), 'вышел из-за огня пешком — W не встречает'); ok(/TALK\.talkPick\(loc, opts\.lines \|\| \([^\n]*\), RUIN\);/.test(mn), 'разговор не знает, что вокруг развалины');
+});
+test('развалины · эфир: что играло — сходит на нет за четыре секунды и возвращается за огнём; на шве слышен; выбранный рукой трек звучит и здесь, пока не кончится', () => {
+  let v = 1, n = 0; while (v > 0 && n < 999) { v = SH.hushStep(v, true, 0.05); n++; } near(n * 0.05, SH.HUSH, 0.1, 'гаснет, с:'); ok(SH.HUSH >= 2 && SH.HUSH <= 8, 'обрывается: ' + SH.HUSH); eq([SH.hushStep(0, true, 1), SH.hushStep(1, false, 1)], [0, 1], 'за край:'); ok(SH.hushStep(0, false, 1) > 0, 'не возвращается');
+  // рукой: нажал — прежний трек уже остановлен, новый грузится; играет — держим; кончился или сменился — снова тишина
+  let o = { id: null }; o = SH.ownStep(o, null); ok(o, 'трек ещё грузится, а выбор забыт'); o = SH.ownStep(o, 'brainrot'); eq(o && o.id, 'brainrot', 'выбран:'); ok(SH.ownStep(o, 'brainrot'), 'играет, а забыт'); eq([SH.ownStep(o, null), SH.ownStep(o, 'edge'), SH.ownStep(null, 'edge')], [null, null, null], 'кончился, сменился, не выбирал:');
+  const sh = read('../proto3d/shell.js'); ok(/hushStep\(air, !!\(h\.dead && h\.dead\(\)\) && !h\.seaming\(\) && !own, dt\); if \(v !== air\) A\.setVolume\(air = v\);/.test(sh), 'громкость эфира развалин не слушается'); ok(/closest\('#ardetRadioPanel button\[data-id\]'\)/.test(sh) && /b\.dataset\.id !== '__pause'/.test(sh), 'выбор рукой не замечен'); ok(/setVolume\(f\)\{/.test(read('../src/audio/ardet-tracks.js')) && /data-id="\$\{id\}"/.test(read('../src/audio/ardet-tracks.js')), 'эфир устроен иначе');
+});
+test('развалины · слова места: прожектор говорит словом смотрителя, у вышки — диски, а не «играет»; окно ночью — без «квадрата» на полу; на опоре — оба абзаца; щит, клочок и надписи — дословно', () => {
+  const T = id => { const row = RN.RUIN_ROWS.find(r => r[0] === id); return RN.ruinTargets(row, locOf_(id), locOf_, p => p).find(q => q.whole).look; };
+  ok(locOf_('folk_beacon').talkLines.includes(T('folk_beacon')) && /^Свечу возвращающимся/.test(T('folk_beacon')), 'прожектор: ' + T('folk_beacon')); ok(/^У основания — стопка дисков/.test(T('radio')) && !/Радио играет/.test(T('radio')), 'вышка: ' + T('radio')); ok(/^На отдельном клочке/.test(T('billboard')), 'билборд: ' + T('billboard'));
+  const th = q => { GHOUSE.houseThings(q); return GHOUSE.THINGS.find(t => t.id === 'h_window').look; }, night = th(true), day = th(false); eq(RN.roofless(night), 'Окно. За стеклом — пустая улица и мёртвый фонарь.', 'окно ночью:'); eq(RN.roofless(day), day, 'окно днём:'); th(true); ok(/return RUIN && th\.id === 'h_window' \? roofless\(th\.look\) : th\.look;/.test(read('../proto3d/main.js')), 'окно в развалинах — прежними словами');
+  const text = GUA.useTexts.overpass_rope.text; eq(RRD.NOTE.split('\n\n').filter(p => !text.includes(p)), [], 'записка на опоре — не из сцены:'); eq(RRD.NOTE.split('\n\n').length, 2, 'абзацев на опоре:');
+  ok(locOf_('overpass').look.includes(RRD.SHIELD.join(' ')), 'щит моста: ' + RRD.SHIELD.join(' ')); for (const w of RRD.BILL_WORDS) ok(locOf_('billboard').look.includes(w), 'на клочке: ' + w);
+  // правка канцелярии сменила первые слова абзаца — бумага не немеет: абзац берётся по своему месту
+  for (const row of RN.RUIN_ROWS) { const w = (row[6] || {}).whole; if (!w || !Array.isArray(w.words)) continue; const l = { ...locOf_(row[0]) }; for (const b of w.words) { ok(l.look.includes(b), row[0] + ': ' + b); l.look = l.look.replace(b, 'Иначе'); } const t = RN.ruinTargets(row, l, locOf_, p => p).find(q => q.whole); ok(t && t.look.split('\n\n').length === w.words.length && t.look.split('\n\n').every(p => p.startsWith('Иначе')), `${row[0]}: правка первых слов — и бумаги нет`); }
+});
+test('развалины · память: снимок ?town= в неё не пишет; лист обновился под рукой — развалины вокруг те же; под землёй и на карте вещей развалин нет; записке не названы те, кого нет', () => {
+  const Q = s => RN.ruinFlags(new URLSearchParams(s)); RUN_(false, ['office']); for (const t of ['whole', 'ruins']) { Q('town=' + t); RN.noteFire(); eq([RN.circleDone(), RN.townMem.fire, RN.townMem.lost, RN.townRun.gone], [t === 'ruins', false, [], false], `снимок town=${t}:`); } Q('');
+  RUN_(true, ['office']); eq(RN.runSnap(), null, 'в целом городке нести нечего:'); RN.circleDone(); RN.noteFound('church'); const s = JSON.parse(JSON.stringify(RN.runSnap())); RUN_(false); eq(RN.townGone(), false, 'новый лист:'); RN.runBack(s); eq([RN.townGone(), ...['office', 'church', 'radio'].map(id => RN.wholeStands(id, {}))], [true, true, true, false], 'лист обновился под рукой:'); for (const bad of [null, undefined]) { RUN_(false); RN.runBack(bad); eq(RN.townGone(), false, 'нести нечего:'); } RN.runBack({ seen: 5, found: ['нет такого'] }); eq([RN.townGone(), RN.townRun.found.size], [true, 0], 'битое:'); RUN_(false);
+  const sh = read('../proto3d/shell.js'), mn = read('../proto3d/main.js'); ok(/if \(q\) o\.ruin = q; return o;/.test(sh) && /phase: r\.phase, ruin: r\.ruin \}; want = true;/.test(sh) && /h\.jump\(\{ x: r\.x, y: r\.y, phase: r\.phase, ruin: r\.ruin \}, true\)/.test(sh) && /if \(quiet && to && to\.ruin\) runBack\(to\.ruin\);[\s\S]{0,400}?loadScene\(key, false\)/.test(mn), 'развалины с местом не уходят или не возвращаются');
+  for (const [n, re] of [['наверху', /S\.scene = key; RUIN = townGone\(\); wholes = \[\];/], ['под землёй', /S\.scene = 'under:' \+ key; wholes = \[\];/], ['на карте', /S\.scene = 'cart'; wholes = \[\];/]]) ok(re.test(mn), n + ': вещи прежней сцены проступают');
+  // записка в канцелярию: «у кого стоишь» — только то, что есть
+  const gone = l => inTownId_(l.id) && !RN.RUIN_KEEP.has(l.id) && !RN.RUIN_IDS.has(l.id), sol = locOf_('sol_home'), x = sol.x + sol.w / 2, y = sol.y + sol.h; eq(SH.nearOf(W.locations, x, y).id, 'sol_home', 'у Сол:'); const q = SH.nearOf(W.locations, x, y, 600, gone); ok(q && q.id !== 'sol_home' && !gone(locOf_(q.id)), 'в развалинах у того, кого нет: ' + (q && q.id)); ok(/gone: l => RUIN && inTownId\(l\.id\) && !RUIN_KEEP\.has\(l\.id\) && !RUIN_IDS\.has\(l\.id\),/.test(mn) && /hereOf\(h\.W, p\.x, p\.y, h\.inHouse\(\), h\.gone\)/.test(sh), 'записка о развалинах не знает');
+});
+test('развалины · печи квартала — в трёх видах: труба стоит, легла рядом, осталось тело; подряд одинаковых нет, легшая труба не на тропе и держит', () => {
+  const F = GTOWN.FOUNDATIONS.map((f, i) => [f, i]).filter(([f, i]) => QR.remainOf(f, i) === 'chimney').map(([, i]) => i), L = F.map(QR.flueOf), n = k => L.filter(q => q === k).length; ok(F.length >= 8 && F.length <= 14, 'печей ' + F.length); eq([...new Set(L)].sort(), ['bare', 'lain', 'tall'], 'виды:'); ok(L.every((q, i) => !i || q !== L[i - 1]), 'подряд: ' + L.join(' ')); ok(n('tall') <= F.length * 0.6, 'труб стоит ' + n('tall')); eq(F.filter(i => !(GTOWN.FOUNDATIONS[i].ruin && GTOWN.FOUNDATIONS[i].ruin.kind === 'chimney')), [], 'печь там, где в целом городке трубы не было:');
+  for (const flue of ['tall', 'lain', 'bare']) for (const side of [1, -1]) { const m = new Mesh(), r = RKIT.stove(m, { flue, side, tall: 50, broke: 0.5, seed: 4 }); let top = 0, far = 0; for (let i = 0; i < m.p.length; i += 3) { top = Math.max(top, m.p[i + 1]); far = Math.max(far, m.p[i] * side); } ok(flue === 'tall' ? top > 22 : top < 19, `${flue}: верх ${top.toFixed(0)}`); ok(flue === 'lain' ? r && far > 20 && Math.max(r[0] * side, r[1] * side) >= far - 3 : r === null, `${flue}, сторона ${side}: легла до ${far.toFixed(0)}, упор ${r}`); }
+});
+
+test('затопленный подвал — не ловушка: по лестнице сойти к воде и подняться обратно, шагом и бегом, при любых кадрах; в целом городке и в развалинах', () => {
+  const row = TFR.FAR_BUILDS.find(b => b[0] === 'basement'), A = ruinAt(row), k = row[2], mn = read('../proto3d/main.js'), LEDGE = +/const LEDGE = ([\d.]+);/.exec(mn)[1], src = mn.slice(mn.indexOf('    const ring = (x, y) => {'), mn.indexOf('    // круглый упор — столб, дерево')); ok(RN.RUIN_KEEP.has('basement'), 'в развалинах подвал другой');
+  // мир: место — в единицах мира, как в сцене; земля — мира, пол — формы
+  const wx = x => A.gx + x * k, wy = z => A.gy + z * k / ZS, floorAt = (x, y) => { const v = row[6].floor((x - A.gx) / k, (y - A.gy) * ZS / k, A.g); return v === undefined || v === null ? null : A.h0 + v * k; }, foot = (x, y) => { const v = floorAt(x, y); return v === null ? W.heightAt(x, y) : v; };
+  const blockers = row[4].map(f => (f.length === 3 ? { x: wx(f[0]), y: wy(f[1]), r: f[2] * k } : { x0: wx(f[0]), x1: wx(f[1]), y0: wy(f[2]), y1: wy(f[3]) })), b = row[6].floorBox, floors = [{ x0: wx(b[0]), x1: wx(b[1]), y0: wy(b[2]), y1: wy(b[3]), f: floorAt }];
+  const at = new Function('S', 'h0', 'blockers', 'floors', 'footY', 'ZS', 'CX', 'CY', 'UND', 'W', 'solidLocs', 'cur', 'edgeBlocked', 'edgeSt', 'HST', 'LEDGE', 'inSlab', src + '\nreturn { ring, free };'), move = (S, tx, ty, v, dt) => { const l = Math.hypot(tx - S.x, (ty - S.y) * ZS) || 1, { free } = at(S, foot(S.x, S.y), blockers, floors, foot, ZS, 0, 0, null, { isBlocked: () => false }, [], {}, () => false, {}, {}, LEDGE, () => false), nx = S.x + (tx - S.x) / l * Math.min(l, v * dt), ny = S.y + (ty - S.y) / l * Math.min(l, v * dt); if (free(nx, ny)) { S.x = nx; S.y = ny; } else if (free(nx, S.y)) S.x = nx; else if (free(S.x, ny)) S.y = ny; };
+  const z = -32.6, TOPS = [wx(-26), wy(z)], WATER = [wx(4.6), wy(z)];
+  for (const [v, dt] of [[46, 1 / 60], [104, 1 / 60], [46, 1 / 30], [104, 1 / 30], [46, 1 / 10], [104, 1 / 10]]) { const S = { vol: true, x: TOPS[0], y: TOPS[1] }, go = ([x, y]) => { for (let t = 0; t < 8 && Math.hypot(S.x - x, S.y - y) > 1.5; t += dt) move(S, x, y, v, dt); }; go(WATER); const low = foot(S.x, S.y) - A.h0; ok(low < -20, `шаг ${v}, кадр ${dt.toFixed(3)}: к воде не сошёл — ${low.toFixed(1)}`); go(TOPS); ok(Math.abs(S.x - TOPS[0]) < 3 && foot(S.x, S.y) - A.h0 > -4, `шаг ${v}, кадр ${dt.toFixed(3)}: наверх не вышел — стоит в ${((S.x - A.gx) / k).toFixed(1)}`); }
+});
+test('развалины · час и веки: ночью просыпается только тот, у кого городка больше нет; шагнул в первые секунды — сидит, с третьей — встаёт, и глаза открываются; треск костра слышен от кровати', () => {
+  const mn = read('../proto3d/main.js'); ok(/if \(CLOCK && townGone\(\)\) \{ if \(S\.phase > WAKE_HOUR\) \{[^}]*\} S\.phase = WAKE_HOUR; \}/.test(mn), 'час сменился и у того, чей городок цел');
+  const cond = /if \(S\.seated\) \{ if \((Math\.hypot\(f, s\) > 0\.01 && [^\n]*?)\) \{ S\.seated = false; wakeSkip\(\); \}/.exec(mn)[1], up = new Function('S', 'f', 's', 'return ' + cond + ';'), at = (wake, go = 1) => !!up({ wake }, go, 0), W_ = o => ({ t: 1, len: 14, first: false, slow: false, ...o });
+  eq([at(null), at(null, 0), at(W_({ len: 2 })), at(W_({ slow: true })), at(W_({ slow: true, t: 3.1 })), at(W_({ first: true, t: 5 })), at(W_({ first: true, t: 13 }))], [true, false, true, false, true, false, true], 'когда встаёт:'); ok(/function wakeSkip\(\) \{ if \(S\.wake && \(\(!S\.wake\.first && !S\.wake\.slow\) \|\| S\.wake\.t > 3\)\) S\.wake\.t = Math\.max\(S\.wake\.t, S\.wake\.len - 0\.5\); \}/.test(mn), 'встал, а глаза не открылись');
+  const R0 = +/const CRACKLE_R = ([\d.]+)/.exec(mn)[1], lv = new Function('d', 'CRACKLE_R', 'return ' + /USND\.crackle\((Math\.min\([^\n]*?)\); \} \}/.exec(mn)[1] + ';'), bed = HS_SEAT_(), F = SCENE_FIRE_(), d = Math.hypot(bed[0] - F[0], bed[2] - F[1] * ZS); ok(lv(d, R0) > 1 && lv(20, R0) > lv(d, R0) && lv(20, R0) <= 2.6 && lv(R0 - 1, R0) < 0.05, `треск: у кровати ${lv(d, R0).toFixed(2)}, у огня ${lv(20, R0).toFixed(2)}, у края ${lv(R0 - 1, R0).toFixed(2)}`);
 });
 
 console.log(`${pass}/${pass + fail} passed`);

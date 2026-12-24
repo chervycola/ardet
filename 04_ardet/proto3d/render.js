@@ -741,7 +741,7 @@ layout(location=0) out vec4 o;
 uniform float uHatch;
 uniform float uRedNight;                                            // ночь, а форма помечена «киноварь массой» (main.js redmass — колоннада): её киноварь печатает тон
 uniform vec3 uEye;                                                  // глаз: у штриха по телу формы края, уходящие от него, гуще (OWN)
-uniform float uSift;                                                // форма проступает из груды (ruins.js): доля точек, 0…1; единица — вся. Пока проступает — без контура
+uniform float uSift;                                                // форма проступает из груды (ruins.js): доля пути, 0…1; единица — вся
 uniform float uKeep;                                                // форма, которую распад не берёт (R.setModel keep): точка помечена — A 0,75 вместо 1 и 0,25 вместо 0
 uniform int uRevealN;
 uniform vec4 uReveal[4];
@@ -846,10 +846,16 @@ void shade() {
     }
   }
 }
+// Проступание — в два такта. Сперва вещь собирают светлые точки: ночью её тон чёрный, и без них она проедала бы в рисунке дыру. К двум третям
+// пути она вся на месте — и сквозь точки встаёт контур, а сами они редеют до последней. Тёплое и киноварь — своей краской с первой точки
+const float SIFT_ALL = 1.6, SIFT_LINE = 0.66;
 void main() {
-  if (uSift < 0.999 && (float(BAYER[(int(gl_FragCoord.y) & 3) * 4 + (int(gl_FragCoord.x) & 3)]) + 0.5) / 16.0 > uSift) discard;
+  if (uSift > 0.999) { shade(); return; }
+  float q = (float(BAYER[(int(gl_FragCoord.y) & 3) * 4 + (int(gl_FragCoord.x) & 3)]) + 0.5) / 16.0;
+  if (q > uSift * SIFT_ALL) discard;
   shade();
-  if (uSift < 0.999) o.a = uKeep > 0.5 ? 0.25 : 0.0;
+  if (uSift < SIFT_LINE) o.a = uKeep > 0.5 ? 0.25 : 0.0;
+  if (q > uSift * 1.3 - 0.2 && o.g < 0.55) { o.r = 1.0; o.g = 0.4; }
 }`;
 
 const MODEL_DEPTH_FS = `#version 300 es

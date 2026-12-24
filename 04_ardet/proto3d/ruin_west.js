@@ -103,7 +103,7 @@ export function buildRuinChurch(m, g = () => 0) {
   // переплёт: от него остались две дуги левого ланцета и средник
   { const o = T(0.62, { id: m.id() }), r = 1.7; arcTube(m, -30, 183, 27, 0, 1.05, Z, r, o); arcTube(m, -3, 183, 27, Math.PI, Math.PI - 1.05, Z, r, o); m.tube([[-1.6, CHW.SILL, Z], [-1.6, 184, Z], [-1.2, 193, Z]], r, 5, o); m.tube([[-31.5, CHW.SILL, Z], [-31.5, 184, Z]], 1.3, 4, o); }
   // надпись над входом — полустёрта; под ней — баллончиком
-  letters(m, 'LASCIATE OGNI SPERANZA', -58, 113, 0.15, 1.12, { ink: BONE_D, seed: 250, worn: 0.3, slip: 0.12, w: 0.42 }); letters(m, 'А шо, были?', 29, 100, 0.15, 0.66, { ink: RED_S, seed: 7, slip: 1, w: 0.36, rise: 0.07 });
+  letters(m, 'LASCIATE OGNI SPERANZA', -58, 113, 0.15, 1.12, { ink: { tone: 1, code: C.BONE, emis: 0 }, seed: 250, worn: 0.3, slip: 0.12, w: 0.42 }); letters(m, 'А шо, были?', 29, 100, 0.15, 0.66, { ink: RED_S, seed: 7, slip: 1, w: 0.36, rise: 0.07 });
   // правый контрфорс: три яруса, каждый уже нижнего; верх сбит
   { const X = 87, B = (y0, y1, hx, z0, z1, o = stone, more = {}) => m.box(X - hx, y0, z0, X + hx, y1, z1, { ...o, ...more }), cap = T(0.56, { id: m.id() });
     B(-8, 66, 18, -40, 28); m.taper(X - 18, -40, X + 18, 28, 66, X - 14.5, -31, X + 14.5, 19, 78, cap); B(78, 132, 14.5, -31, 19); m.taper(X - 14.5, -31, X + 14.5, 19, 132, X - 11, -22, X + 11, 10, 143, cap);
@@ -173,10 +173,10 @@ export function theaterFloor(x, z, g = () => 0) {
   if (r > TH.S1 && r <= TH.R4 && thRow(4, a)) y = Math.max(y, TH.Y4); if (r > TH.R4 && r <= TH.RC && thRow(5, a)) y = Math.max(y, TH.Y5); if (r > TH.R5 && r <= TH.RC + 0.4 && a > 0 && a < Math.PI) y = Math.max(y, thWall(Math.floor(a / Math.PI * TH_WALL))); return y;
 }
 export function buildRuinTheater(m, g = () => 0) {
-  const sand = GR(g.tone ?? 0.42, { id: 0 }), stone = T(0.3, { id: m.id() }), seat = T(0.56, { id: m.id() }), cut = CUT(-0.06, { id: m.id() }), P = (a, r, y) => { const [x, z] = thAt(a, r); return [x, y, z]; };
+  const sand = GR(g.tone ?? 0.42, { id: 0 }), sandB = GR(g.tone ?? 0.42, { id: m.id() }), stone = T(0.3, { id: m.id() }), seat = T(0.56, { id: m.id() }), cut = CUT(-0.06, { id: m.id() }), P = (a, r, y) => { const [x, z] = thAt(a, r); return [x, y, z]; };
   // песок и бугор: сетка по углу и радиусу
   { const N = 26, A0 = -0.36, A1 = Math.PI + 0.36, RR = a => [thInner(a), ...[0.25, 0.5, 0.75, 1].map(u => lerp(thInner(a), TH.S1, u)), TH.R4, TH.RC, 116, 129, TH.OUT], rows = Array.from({ length: N + 1 }, (_, i) => { const a = lerp(A0, A1, i / N); return RR(a).map(r => P(a, r, thSand(a, r, g))); });
-    for (let i = 0; i < N; i++) for (let j = 0; j < rows[0].length - 1; j++) m.quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j], sand); }
+    for (let i = 0; i < N; i++) for (let j = 0; j < rows[0].length - 1; j++) m.quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j], j === 4 || j === 8 ? sandB : sand); }                                      // две полосы — своим номером: ночью склон без единой линии чёрен, и ряды висели бы в пустоте
   // ряд дугой: подступёнок, сиденье, торцы на разрывах
   const tier = (r0, r1, y, lo, on, d = 0.115) => { const n = Math.ceil(Math.PI / d); for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI, a1 = (i + 1) / n * Math.PI, c = (a0 + a1) / 2; if (!on(c)) continue; const L = [lo(a0), lo(a1)]; m.quad(P(a1, r0, L[1]), P(a0, r0, L[0]), P(a0, r0, y), P(a1, r0, y), stone); m.quad(P(a0, r0, y), P(a0, r1, y), P(a1, r1, y), P(a1, r0, y), seat); if (!on(c - Math.PI / n)) m.quad(P(a0, r0, L[0]), P(a0, r1, L[0]), P(a0, r1, y), P(a0, r0, y), cut); if (!on(c + Math.PI / n)) m.quad(P(a1, r1, L[1]), P(a1, r0, L[1]), P(a1, r0, y), P(a1, r1, y), cut); } };
   tier(TH.S1, TH.R4, TH.Y4, a => thSand(a, TH.S1, g) - 3, a => thRow(4, a)); tier(TH.R4, TH.R5, TH.Y5, a => (thRow(4, a) ? TH.Y4 : thSand(a, TH.R4, g) - 3), a => thRow(5, a));
@@ -330,7 +330,7 @@ export function liveRuinFountain(m, tk, E = {}, g = () => 0) {
   }
   m.pop();
 }
-// целое: постамент со словом и ангел без головы. Одно крыло светлее — его протирают; тряпка — на карнизе
+// целое: постамент со словом и ангел без головы. Одно крыло светлее — его протирают
 export const STONE_WORD = 'ПОМНИ';
 export function wholeFountain(m, g = () => 0) {
   m.push().move(0, foBase(g) + 1.72, FO.Z);
@@ -346,7 +346,6 @@ export function wholeFountain(m, g = () => 0) {
     m.tube((clean ? B : [B[0], B[1], [6.9, 24.4, -3.5]]).map(([x, y, z]) => [s * x, y, z]), u => 1.1 - (clean ? 0.5 : 0.2) * u, 5, T(clean ? 0.96 : 0.36, { cap: true }));
     for (const [row, len, wd, dz] of [[0, 1, 1.3, 0], [1, 0.5, 1.45, 0.5]]) for (let k = 0; k < F; k++) { const u = (k + 0.5) / 8, [x, y, z] = at(u), L = (row ? 8 : 8 + 10 * Math.sin(u * 2.2)) * (row ? 0.75 : 1) * (clean ? 1 : 0.9 - k * 0.12), lean = (u - 0.25) * 0.55, ex = x + Math.sin(lean) * L, ey = y - Math.cos(lean) * L, o = T(tone - (k % 2) * (clean ? 0.12 : 0.06), { id: m.id() }), Q = (px, py) => [s * px, py, z + dz + 0.02 * k]; m.poly([Q(x - wd, y - 0.4), Q(x + wd, y - 0.4), Q(ex + wd * 0.9, ey + 1.6), Q(ex, ey), Q(ex - wd * 0.9, ey + 1.6)], o); } }
   m.pop();
-  { const a = T(0.88), b = T(0.7); m.quad([-7.4, 16.05, 7.5], [-3.6, 16.05, 7.6], [-3.4, 16.05, 4.4], [-7.2, 16.05, 4], a); m.quad([-7.4, 16.05, 7.55], [-5.4, 16.05, 7.6], [-5.6, 11.8, 7.9], [-7.6, 12.6, 7.7], b); m.quad([-5.4, 16.05, 7.6], [-3.6, 16.05, 7.6], [-3.5, 12.8, 7.7], [-5.6, 11.8, 7.9], a); }   // тряпка
   mossPad(m, 6, -6, 3.2, { y: 1.8, h: 1, seed: 7, tufts: 5 }); m.pop();
   // шапочка доктора — на борту: скелета под ней больше нет
   m.push().move(0, foBase(g), FO.Z); foShift(m, 0); m.move(Math.sin(0.42) * 26, FO.H, Math.cos(0.42) * 26).rotY(0.3); m.lathe([[1.35, 0], [1.6, 1.3]], 8, { ...T(0.8) }); m.poly(m.ring(8, 1.3, 1.6), BONE); { const o = { ...RED_S, id: m.id() }; m.quad([-0.5, 0.5, 1.56], [0.5, 0.5, 1.56], [0.5, 0.8, 1.6], [-0.5, 0.8, 1.6], o); m.quad([-0.15, 0.15, 1.52], [0.15, 0.15, 1.52], [0.15, 1.15, 1.62], [-0.15, 1.15, 1.62], o); } m.pop(); m.pop();
@@ -549,7 +548,7 @@ const WATCH_FEET = [[WA_A[0], WA_A[1], 4], [WA_B[0], WA_B[1], 4], [25, 13, 3.4],
 export const RUIN_WEST = [
   ['church', buildRuinChurch, 1, [0, 0], CHURCH_FEET, [-159, 159, -261, 40], { view: [230, 14], whole: { feet: [[-19, 19, -94, -74]], at: [ALTAR[0], 13, ALTAR[1] + 4], r: 22, size: 29, build: wholeChurch, words: ['Готический силуэт без крыши'] } }],
   ['theater', buildRuinTheater, 1, [28, 0], THEATER_FEET, [-146, 146, -173, 12], { view: [170, 5], floor: theaterFloor, floorBox: [-142, 142, -166, 16], clears: [[-34, 86, 12, 92]], whole: { feet: POSTER_FEET, at: [POSTER.x, 22, POSTER.z], r: 18, size: 22, build: wholeTheater, words: ['У входа — афиша'] } }],
-  ['radio', buildRuinRadio, 1, [-45, 0], RADIO_FEET, [-112, 112, -140, 36], { view: [150, 4], clears: RADIO_CLEARS, whole: { feet: SET_FEET, at: [SET.x, 14, SET.z], r: 16, size: 17, build: wholeRadio, words: ['Радио играет'] } }],
+  ['radio', buildRuinRadio, 1, [-45, 0], RADIO_FEET, [-112, 112, -140, 36], { view: [150, 4], clears: RADIO_CLEARS, whole: { feet: SET_FEET, at: [SET.x, 14, SET.z], r: 16, size: 17, build: wholeRadio, words: ['У основания — стопка дисков'] } }],
   ['fountain', buildRuinFountain, 1, [0, 0], FOUNTAIN_FEET, [-50, 38, -61, 14], { view: [90, -2], live: liveRuinFountain, whole: { feet: [[0, FO.Z, 11]], at: [0, 22, FO.Z + 6], r: 14, size: 22, build: wholeFountain, words: ['Каменная чаша'] } }],
   ['vending', buildRuinVending, 1, [0, 0], VENDING_FEET, [-42, 20, -34, 20], { view: [90, 2], whole: { feet: [[RULES.x, RULES.z, 6.4]], at: [RULES.x, 17, RULES.z], r: 12, size: 14, build: wholeVending, words: ['Ниже, мельче'] } }],
   ['pipeline', buildRuinPipeline, 1, [0, 0], PIPELINE_FEET, [-74, 98, -62, 35], { view: [130, 3], get clears() { return thinClears(); }, whole: { feet: SLAB_FEET, at: [SLAB.x, 11, SLAB.z + 3], r: 16, size: 20, build: wholePipeline, words: ['Под чертой'] } }],

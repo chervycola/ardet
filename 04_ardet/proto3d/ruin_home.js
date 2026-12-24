@@ -59,7 +59,7 @@ export function buildRuinHouse(m, g = () => 0, opt = {}) {
   { const cx = (STOVE.x0 + STOVE.x1) / 2, cz = (STOVE.z0 + STOVE.z1) / 2; brickWall(m, { a0: cx - 2.5, a1: cx + 2.5, at: cz + 2.5, t: 5, y0: FL + STOVE.h + 0.8, top: jag([[cx - 2.5, 40.5], [cx, 41.5], [cx + 2.5, 37]], { rough: 0.4, run: 0.45, seed: 3 }), step: 2, tooth: 1.25, ink: T(0.34) }); }
   // щипец: стропила по западной стене и обломок конька — в небо; две балки потолка торчат из стены
   const S0 = [-16.4, 21.4, -29.4], TOP = [-16.4, 35.2, -15];
-  ibeam(m, S0, TOP, 0.9, beam, Math.PI / 2); ibeam(m, [-16.4, 21, -0.8], [-16.4, 30.4, -9.8], 0.9, beam, Math.PI / 2); ibeam(m, [-18.6, 35.6, -15], [-7.4, 34.4, -15.4], 1.1, beam); ibeam(m, [-12.4, 23.2, -27.8], [-12.2, 34.2, -15.8], 0.8, beam, Math.PI / 2);
+  ibeam(m, S0, TOP, 0.9, beam, Math.PI / 2); ibeam(m, [-16.4, 14.6, -0.6], [-16.4, 28, -11.6], 0.9, beam, Math.PI / 2); ibeam(m, [-18.6, 35.6, -15], [-7.4, 34.4, -15.4], 1.1, beam); ibeam(m, [-12.4, 23.2, -27.8], [-12.2, 34.2, -15.8], 0.8, beam, Math.PI / 2);
   for (const [z, x1, dy] of [[-26.6, -8.6, 0.8], [-20.4, -11.4, 2.2], [-8.2, -9.4, 1.4]]) ibeam(m, [-17.4, 17.4, z], [x1, 17.4 - dy, z + 0.6], 0.9, beam);
   // рухнувшая восточная стена: плашмя во дворе, обоями вверх
   FALLEN.forEach(([x, z, w, d, ry, rx, broke, seed]) => {

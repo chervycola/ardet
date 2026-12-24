@@ -36,14 +36,16 @@ export const hasTalk = loc => !!(loc && !SILENT.has(loc.npc) && Array.isArray(lo
 // реплики этого разговора и какой это набор: первый; дочитан первый — второй; дочитан и второй — дальше только его первая
 // реплика («Опять ты. / Зато целый.»), как молчит маячник: «Одну. Больше не держу» на повторе звучала бы сбоем.
 // Знакомство — по withIntro. lines — подмена (нилометр мерит своё, Дежурный — своё)
-export function talkPick(loc, lines) {
+// ruin — городок в развалинах (ruins.js): первой встречи там быть не может — в ней «Тут живут. / Метут, чинят, считают», а некому. Не говорил с W до
+// того — он отвечает первой репликой второго разговора, и встреча остаётся за целым городком
+export function talkPick(loc, lines, ruin = false) {
   if (lines) return { lines, set: 'own' };
   if (talkMem.back && Array.isArray(loc.talkLinesReturn) && loc.talkLinesReturn.length) {
     const all = pickTalk(loc, true, true);                                      // не представился до падения — реплика знакомства встаёт второй (withIntro)
     return { lines: talkMem.back === 'again' ? all.slice(0, 1) : all, set: 'back' };
   }
   const second = Array.isArray(loc.talkLinesSecond) && loc.talkLinesSecond.length > 0;
-  if (second && talkMem.read.includes(loc.id + ':second')) return { lines: [loc.talkLinesSecond[0]], set: 'after' };
+  if (second && ((ruin && loc.id === HOME && !talkMem.read.includes(HOME)) || talkMem.read.includes(loc.id + ':second'))) return { lines: [loc.talkLinesSecond[0]], set: 'after' };
   const read = talkMem.read.includes(loc.id);
   return { lines: pickTalk(loc, false, read), set: second && read ? 'second' : 'first' };
 }
@@ -68,7 +70,7 @@ export function talkEnd(loc, atEnd, set = 'first') {
   if (!key || talkMem.read.includes(key)) return;
   talkMem.read.push(key); saveTalk();
 }
-// упал за краем (main.js fallStep): W в городке встретит как вернувшегося
+// вернулся из-за огня — упал (main.js fallStep) или вышел пешком, замкнув круг: W в городке встретит как вернувшегося
 export function talkFell() { talkMem.back = talkMem.read.includes(HOME + ':back') ? 'again' : 'full'; saveTalk(); }
 // сутки этого захода — для «когда» в шапке: счёт оборотов часов объёма (main.js зовёт, когда сутки перевалили)
 export function talkNextDay() { day++; }

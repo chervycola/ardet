@@ -20,6 +20,12 @@ export const gameOn = () => typeof window !== 'undefined' && !!window.ARDET_3D;
 // строка ожидания под кнопкой — слова одни на оболочку и на ранний скрипт страницы (build.js EARLY_GO берёт их отсюда)
 export const WAIT_SAY = 'собираю мир — несколько секунд';
 
+// эфир в развалинах городка: что играло — за HUSH секунд сходит на нет, а не обрывается; вышел из них — так же возвращается. v — громкость сейчас, 0…1
+export const HUSH = 4;
+export const hushStep = (v, silent, dt) => Math.max(0, Math.min(1, v + (silent ? -dt : dt) / HUSH));
+// выбрал трек в описи эфира сам — он звучит и там, пока не кончится или не сменится: own — { id }, now — что играет
+export function ownStep(own, now) { if (!own) return null; if (own.id === null) { if (now) own.id = now; return own; } return now === own.id ? own : null; }
+
 // звук шва (main.js зовёт shell.seam): start — эфир между станциями и плёнка тянется; arrive — эфир сходит, трек кольца:
 // впервые здесь — открыть (играет сразу или следом), иначе — эфир места; cancel — шагнул назад, всё как было
 export function seamSound(A, ev, z) {
@@ -31,24 +37,24 @@ export function seamSound(A, ev, z) {
   if (A.has && !A.has(id)) A.open(id);
   A.setLocation(id);
 }
-// ближайшее место мира к ногам — как в игре (main.js liaisonHere): { id, name, d } или null
-export function nearOf(locations, fx, fy, max = 600) {
+// ближайшее место мира к ногам — как в игре (main.js liaisonHere): { id, name, d } или null. gone(место) — его больше нет (городок в развалинах: жители)
+export function nearOf(locations, fx, fy, max = 600, gone = null) {
   let best = null, bd = 1e9;
   for (const l of locations) {
-    if (!Number.isFinite(l.x) || l.under || l.house) continue;
+    if (!Number.isFinite(l.x) || l.under || l.house || (gone && gone(l))) continue;
     const d = Math.hypot(Math.max(l.x - fx, 0, fx - (l.x + l.w)), Math.max(l.y - fy, 0, fy - (l.y + l.h)));
     if (d < bd) { bd = d; best = l; }
   }
   return best && bd < max ? { id: best.id, name: best.name || '', d: Math.round(bd) } : null;
 }
 // где странник — записке и присутствию. В доме — без точки выхода: обновился лист — проснётся дома, как всегда
-export function hereOf(W, x, y, inHouse) {
+export function hereOf(W, x, y, inHouse, gone = null) {
   const fx = Math.round(x), fy = Math.round(y), o = { where: inHouse ? 'house' : 'street', x: fx, y: fy };
   if (inHouse) return o;
   const ring = W.D.ringAt(fx, fy);
   o.ring = ring;
   if (ring >= 1 && ring <= W.D.RINGS) o.side = W.R.sideAt(fx, fy);
-  const near = nearOf(W.locations, fx, fy);
+  const near = nearOf(W.locations, fx, fy, 600, gone);
   if (near) o.near = near;
   return o;
 }
@@ -116,7 +122,7 @@ export function initShell(h) {
     if (entry) entry.style.display = 'none';
     document.documentElement.classList.add('p3in');
     const r = resume; resume = null;
-    if (r && h.jump({ x: r.x, y: r.y, phase: r.phase }, true)) return;   // лист обновился под рукой: на то же место и в тот же час, без пробуждения
+    if (r && h.jump({ x: r.x, y: r.y, phase: r.phase, ruin: r.ruin }, true)) return;   // лист обновился под рукой: на то же место и в тот же час, без пробуждения
     h.enter({ quiet: false });
   }
   const title = initTitle({ onGo: go });
@@ -129,7 +135,7 @@ export function initShell(h) {
   if (liaisonOn()) {
     initLiaison({
       // до входа странник нигде: дом. С местом уходит час мира (сутки идут сами): лист обновился под рукой — час тот же
-      here: () => { if (!entered) return { where: 'house', x: 0, y: 0 }; const p = h.pos(), o = hereOf(h.W, p.x, p.y, h.inHouse()), ph = h.phase ? h.phase() : NaN; if (Number.isFinite(ph)) o.phase = Math.round(ph * 1000) / 1000; return o; },
+      here: () => { if (!entered) return { where: 'house', x: 0, y: 0 }; const p = h.pos(), o = hereOf(h.W, p.x, p.y, h.inHouse(), h.gone), ph = h.phase ? h.phase() : NaN; if (Number.isFinite(ph)) o.phase = Math.round(ph * 1000) / 1000; const q = h.run ? h.run() : null; if (q) o.ruin = q; return o; },
       jump: to => (entered ? h.jump(to, false) : false),
       shot: h.shot,
       onPaper: h.paper,
@@ -142,7 +148,7 @@ export function initShell(h) {
       // лист обновился под рукой — странник там, где стоял: без заглавной и без пробуждения; был дома — проснётся дома
       resume: r => {
         if (entered || !r || r.where !== 'street' || !Number.isFinite(r.x) || !Number.isFinite(r.y)) return;
-        resume = { x: r.x, y: r.y, phase: r.phase }; want = true;
+        resume = { x: r.x, y: r.y, phase: r.phase, ruin: r.ruin }; want = true;
         // жеста входа не было — звук разблокирует первое же нажатие (заставка при этом не играет: эфир — по месту)
         const wake = () => { try { if (window.ArdetAudio) window.ArdetAudio.unlock(); } catch (e) { /* звука нет */ } for (const ev of ['pointerdown', 'keydown']) window.removeEventListener(ev, wake, true); };
         for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, wake, true);
@@ -163,6 +169,18 @@ export function initShell(h) {
       if (!home && !under && !dead && !h.seaming()) A.setLocation(ringTrack(h.zone().ring));
     } catch (e) { /* оболочка мир не роняет */ }
   }, 1000);
+
+  // громкость эфира — своим шагом: в развалинах гаснет (дома — тоже: дом среди них), выбранный рукой трек слышен и там
+  let air = 1, own = null, airT = performance.now();
+  document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('#ardetRadioPanel button[data-id]') : null; if (b && b.dataset.id !== '__pause') own = { id: null }; }, true);
+  setInterval(() => {
+    try {
+      const A = window.ArdetAudio, t = performance.now(), dt = Math.min(0.5, (t - airT) / 1000); airT = t;
+      if (!entered || !A || !A.setVolume || !h.ready()) return;
+      own = ownStep(own, A.nowPlaying);
+      const v = hushStep(air, !!(h.dead && h.dead()) && !h.seaming() && !own, dt); if (v !== air) A.setVolume(air = v);   // на шве эфир слышен: он и есть звук перехода
+    } catch (e) { /* оболочка мир не роняет */ }
+  }, 60);
 
   return {
     worldReady() { waitLine(false); tryEnter(); }, entered: () => entered,

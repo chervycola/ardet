@@ -12,6 +12,7 @@
 // Новых слов нет. Для снимков: ?town=ruins|whole, ?seen=all|none|id,id — память браузера они не меняют.
 // ═══════════════════════════════════════
 import { lookCount } from '../src/world/relook.js';
+import { locations } from '../src/world/locations.js';
 import { RUIN_HOME } from './ruin_home.js';
 import { RUIN_BLOCK } from './ruin_block.js';
 import { RUIN_NEAR } from './ruin_near.js';
@@ -26,7 +27,7 @@ export const RUIN_KEEP = new Set(['campfire', 'jester_home', 'luna_tag', 'firelo
 // дела, которым нужен тот, кого больше нет: рука Лунного над равниной
 export const RUIN_NO_DEED = new Set(['nocturnal']);
 // строки развалин — как в TOWN_BUILDS: [место, сборщик, мера, сдвиг, упоры, поляна, что нужно]; груда собирается всегда. В последнем — своё:
-//   whole { at: [x, y, z], r, size, build(m, g), live(m, tk, g), words: [начала абзацев осмотра], stamp } — целая вещь отдельной формой (меры строки, пересекаться с
+//   whole { at: [x, y, z], r, size, build(m, g), live(m, tk, g), words: [начала абзацев осмотра] или words(место), stamp } — целая вещь отдельной формой (меры строки, пересекаться с
 //   грудой не должна), где на неё смотреть, что остаётся на бумаге; live — её живое, пока она стоит (мигает курсор); feet — её упоры, пока она стоит; forAll — стоит сразу у всех;
 //   things [{ id, at, r, words(место по id) }] — что нашёл сам: без печати; clears — ещё поляны, если одной мало; ledge — с краёв не шагнуть
 export const RUIN_ROWS = [...RUIN_HOME, ...RUIN_BLOCK, ...RUIN_NEAR, ...RUIN_WEST, ...RUIN_ROAD, ...RUIN_EAST];
@@ -47,17 +48,21 @@ export function ruinFlags(Q) { const t = Q.get('town'), s = Q.get('seen'); townQ
 export const townGone = () => (townQ ? townQ === 'ruins' : townRun.gone);
 // постоял у костра городка — круг начат
 export const FIRE_NEAR = 130;
-export function noteFire() { if (townMem.fire) return; townMem.fire = true; save(); }
+export function noteFire() { if (townQ || townMem.fire) return; townMem.fire = true; save(); }
 // вернулся из-за огня: круг замкнут — если начинался у костра (следующий начнётся у него же). Осмотренное до этой минуты остаётся стоять; осмотр самих развалин ничего к нему не прибавит
 export function circleDone() {
+  if (townQ) return townGone();                               // снимок: памяти не трогаем
   if (!townMem.fire || townRun.gone) return townRun.gone;
-  townRun.gone = true; townMem.fire = false; townRun.seen = new Set([...RUIN_IDS].filter(id => lookCount(id) > 0));
+  townRun.gone = true; townMem.fire = false; townRun.seen = new Set(RUIN_ROWS.filter(r => lookCount(r[0]) > 0 || ((r[6] || {}).whole || {}).forAll).map(r => r[0]));       // что стоит у всех, то все и видели: дом, ящик у него, мусорка
   for (const id of townRun.seen) if (!townMem.lost.includes(id)) townMem.lost.push(id);
   save(); return true;
 }
+// лист обновился под рукой (канцелярия, shell.js resume): странник стоит где стоял — и развалины вокруг него те же
+export const runSnap = () => (townRun.gone ? { seen: [...townRun.seen], found: [...townRun.found] } : null);
+export function runBack(d) { if (!d) return; const ids = a => new Set((Array.isArray(a) ? a : []).filter(id => RUIN_IDS.has(id))); townRun.gone = true; townRun.seen = ids(d.seen); townRun.found = ids(d.found); }
 const seenNow = id => (seenQ === 'all' ? true : seenQ === 'none' ? false : seenQ ? seenQ.has(id) : townQ === 'ruins' ? lookCount(id) > 0 : townRun.seen.has(id));
 export const wholeStands = (id, o) => !!o.forAll || seenNow(id) || townRun.found.has(id);
-export function noteFound(id) { townRun.found.add(id); if (townQ || townMem.lost.includes(id)) return; townMem.lost.push(id); save(); }
+export function noteFound(id) { townRun.found.add(id); if (townQ || !RUIN_IDS.has(id) || townMem.lost.includes(id)) return; townMem.lost.push(id); save(); }
 // цел ли городок, а вещь — уже дубликат: её прежнюю странник видел в развалинах
 export const isCopy = id => !townGone() && townMem.lost.includes(id);
 
@@ -87,15 +92,20 @@ export function ruinThing(T, inT) {
 // тёплое карточек в развалинах не светит: огонь в городке один. R — и за кромкой тоже: табличка с девятью огнями на южной тропе видна из него
 export const DARK_R = 420;
 export const ruinDark = (T, B) => T.id !== 'campfire' && T.ax > B.x0 - DARK_R && T.ax < B.x1 + DARK_R && T.gy > B.y0 - DARK_R && T.gy < B.y1 + DARK_R;
-// абзацы осмотра дословно: по началу абзаца; слова места — живые (правка канцелярии меняет их на ходу)
-export function paragraphs(look, starts) {
-  const all = String(look || '').split('\n\n').map(s => s.trim()).filter(Boolean);
-  return starts.map(b => all.find(s => s.startsWith(b))).filter(Boolean).join('\n\n');
+// абзацы осмотра дословно: по началу абзаца; слова места — живые (правка канцелярии меняет их на ходу). Правка сменила и начало — абзац берётся по
+// своему месту: nums — номера этих абзацев в исходных словах (PARA)
+const parts = look => String(look || '').split('\n\n').map(s => s.trim()).filter(Boolean);
+export function paragraphs(look, starts, nums = []) {
+  const all = parts(look);
+  return starts.map((b, i) => all.find(s => s.startsWith(b)) || all[nums[i]]).filter(Boolean).join('\n\n');
 }
+export const PARA = new Map(RUIN_ROWS.filter(r => Array.isArray(((r[6] || {}).whole || {}).words)).map(r => { const l = locations.find(q => q.id === r[0]), all = parts(l && l.look); return [r[0], r[6].whole.words.map(b => all.findIndex(s => s.startsWith(b)))]; }));
+// окно дома ночью: крыши нет — и лунный свет лежит везде, а не «на полу квадратом»; слова прежние, до этого места
+export const roofless = look => { const i = String(look || '').indexOf(';'); return i < 0 ? look : look.slice(0, i) + '.'; };
 // цели развалины: целая вещь и найденное. l — место, find — место по id, at — точка формы → мир; high — видно только с её высоты (лестница)
 export function ruinTargets(row, l, find, at) {
-  const o = row[6] || {}, k = row[2], out = [], put = (q, p) => { const [X, Y, Z] = at(p); out.push(Object.defineProperties({ ruin: true, X, Y, Z, name: '', stamp: '', act: '' }, Object.getOwnPropertyDescriptors(q))); }, w = o.whole;   // слова — геттером, а не копией
-  if (w && w.words && paragraphs(l.look, w.words)) put({ id: l.id, get look() { return paragraphs(l.look, w.words); }, get name() { return l.name || ''; }, act: STAMPS[w.stamp] || '', r: Math.max(22, (w.r || 8) * k), size: (w.size || w.r || 6) * k, whole: true }, w.at);
+  const o = row[6] || {}, k = row[2], out = [], put = (q, p) => { const [X, Y, Z] = at(p); out.push(Object.defineProperties({ ruin: true, X, Y, Z, name: '', stamp: '', act: '' }, Object.getOwnPropertyDescriptors(q))); }, w = o.whole, say = () => (!w || !w.words ? '' : typeof w.words === 'function' ? w.words(l) : paragraphs(l.look, w.words, PARA.get(l.id)));   // слова — геттером, а не копией
+  if (say()) put({ id: l.id, get look() { return say(); }, get name() { return l.name || ''; }, act: STAMPS[w.stamp] || '', r: Math.max(22, (w.r || 8) * k), size: (w.size || w.r || 6) * k, whole: true }, w.at);
   for (const h of o.things || []) if (h.words(find)) put({ id: h.id, get look() { return h.words(find); }, r: Math.max(18, h.r * k), size: h.r * k }, h.at);
   return out;
 }
