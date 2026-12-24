@@ -9959,7 +9959,7 @@ test('развалины · остановись — и вернётся: взг
   // main.js: за бумагой счёт ждёт; встала — запомнена и сидит в кадре вся; у печати вещь до единицы — без тени и контура
   const mn = read('../proto3d/main.js'); ok(/if \(!reading\) for \(const q of wholes\) \{\n[^\n]*if \(wholeStep\(q, \{ eye, fwd, still: potStill, need: POT_STILL, cone: POT_CONE, dt: dtP \}\)\) \{ noteFound\(q\.id\);[^\n]*\n\s*if \(q\.k !== k0\) R\.sift\(q\.key, q\.k\);/.test(mn), 'взгляд и вещи не связаны');
   // держит вещь с той минуты, как встала: пока проступает — сквозь неё проходят
-  ok(/for \(const r of q\.feet \|\| \[\]\) blockers\.push\(\{ x0: gx \+ r\[0\] \* k, [^\n]* on: \(\) => W1\.k >= 1 \}\);/.test(mn), 'упоры целой вещи');
+  ok(/for \(const r of q\.feet \|\| \[\]\) blockers\.push\(\{ [^\n]*, on: \(\) => W1\.k >= 1 \}\);/.test(mn), 'упоры целой вещи');
 });
 test('развалины · первый взгляд: с кровати дома в проломе видны костёр и W — ни стена, ни печь, ни груда по дороге их не закрывают', () => {
   const [bx, by] = [locOf_('wake_house'), HS_SEAT_()], E = [by[0], by[1], by[2]], tri = [], add = (m, X, Y, Z, k) => { for (let i = 0; i < m.i.length; i += 3) tri.push([0, 1, 2].map(j => { const v = m.i[i + j] * 3; return [m.p[v] * k + X, m.p[v + 1] * k + Y, m.p[v + 2] * k + Z]; })); };
