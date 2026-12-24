@@ -734,7 +734,7 @@ test('горящая мусорка объёмом: бак с трафарето
   const d = WR.buildDumpster(new Mesh(), GCANON.STENCIL), b = bounds(d);
   ok(d.count > 800 && b[0] > -48 && b[1] < 49 && b[3] > 40 && b[3] < 46 && b[2] >= 0, 'мусорка в мерах рисунка (куча 92, бак 39×27, крышка выше): ' + b);
   // трафарет — буквами игры: сколько точек в буквах, столько отметин костью
-  let px = 0; for (const [word] of WR.DUMP_WORDS) for (const ch of word) for (const row of GCANON.STENCIL[ch]) for (const c of row) if (c === 'X') px++;
+  let px = 0; for (const [word] of WR.DUMP_WORDS) for (const ch of word) for (const row of WR.dumpFont(GCANON.STENCIL)[ch]) for (const c of row) if (c === 'X') px++;
   eq(WR.DUMP_WORDS.map(w => w[0]), ['SYSTEM', 'SUICIDE'], 'слова трафарета — из рисунка игры:');
   eq(d.a.filter((v, k) => k % 4 === 1 && v === C.BONE).length, px * 4, 'точек трафарета:');
   ok(WR.buildDumpster(new Mesh(), null).count < d.count, 'без букв игры трафарета нет');
@@ -9980,7 +9980,7 @@ test('развалины · остановись — и вернётся: взг
   { const q = mk(); go(q, 3, 0.9); ok(q.k > 0.4 && q.k < 0.6, 'за 0,9 с — ' + q.k); go(q, 0, 0.7); eq(q.k, 0, 'шагнул — не ушла обратно:'); }
   for (const [n, more, at] of [['смотрит мимо', { fwd: [1, 0, 0] }], ['издали', {}, { Z: -90 }], ['с земли на третий этаж', {}, { Y: 95 }]]) { const q = { ...mk(), ...at }; go(q, 9, 4, more); eq(q.k, 0, n + ':'); } { const q = { ...mk(), Z: -5 }; go(q, 9, 4, { fwd: [0, 0, 1] }); eq(q.k, 1, 'вплотную взгляд не нужен:'); }
   // main.js: за бумагой счёт ждёт; встала — запомнена и сидит в кадре вся; у печати вещь до единицы — без тени и контура
-  const mn = read('../proto3d/main.js'); ok(/if \(!reading\) for \(const q of wholes\) \{\n[^\n]*if \(wholeStep\(q, \{ eye, fwd, still: potStill, need: POT_STILL, cone: POT_CONE, dt: dtP \}\)\) \{ noteFound\(q\.id\);[^\n]*\n\s*if \(q\.k !== k0\) R\.sift\(q\.key, q\.k\);/.test(mn), 'взгляд и вещи не связаны');
+  const mn = read('../proto3d/main.js'); ok(/for \(const q of wholes\) \{\n[^\n]*\n[^\n]*if \(wholeStep\(q, \{ eye, fwd, still: potStill, need: POT_STILL, cone: POT_CONE, dt: dtP \}\)\) \{ noteFound\(q\.id\);[^\n]*\n\s*if \(q\.k !== k0\) R\.sift\(q\.key, q\.k\);/.test(mn), 'взгляд и вещи не связаны');
   // держит вещь с той минуты, как встала: пока проступает — сквозь неё проходят
   ok(/for \(const r of q\.feet \|\| \[\]\) blockers\.push\(\{ [^\n]*, on: \(\) => W1\.k >= 1 \}\);/.test(mn), 'упоры целой вещи');
 });
@@ -10100,6 +10100,12 @@ test('развалины · час и веки: ночью просыпаетс�
   const cond = /if \(S\.seated\) \{ if \((Math\.hypot\(f, s\) > 0\.01 && [^\n]*?)\) \{ S\.seated = false; wakeSkip\(\); \}/.exec(mn)[1], up = new Function('S', 'f', 's', 'return ' + cond + ';'), at = (wake, go = 1) => !!up({ wake }, go, 0), W_ = o => ({ t: 1, len: 14, first: false, slow: false, ...o });
   eq([at(null), at(null, 0), at(W_({ len: 2 })), at(W_({ slow: true })), at(W_({ slow: true, t: 3.1 })), at(W_({ first: true, t: 5 })), at(W_({ first: true, t: 13 }))], [true, false, true, false, true, false, true], 'когда встаёт:'); ok(/function wakeSkip\(\) \{ if \(S\.wake && \(\(!S\.wake\.first && !S\.wake\.slow\) \|\| S\.wake\.t > 3\)\) S\.wake\.t = Math\.max\(S\.wake\.t, S\.wake\.len - 0\.5\); \}/.test(mn), 'встал, а глаза не открылись');
   const R0 = +/const CRACKLE_R = ([\d.]+)/.exec(mn)[1], lv = new Function('d', 'CRACKLE_R', 'return ' + /USND\.crackle\((Math\.min\([^\n]*?)\); \} \}/.exec(mn)[1] + ';'), bed = HS_SEAT_(), F = SCENE_FIRE_(), d = Math.hypot(bed[0] - F[0], bed[2] - F[1] * ZS); ok(lv(d, R0) > 1 && lv(20, R0) > lv(d, R0) && lv(20, R0) <= 2.6 && lv(R0 - 1, R0) < 0.05, `треск: у кровати ${lv(d, R0).toFixed(2)}, у огня ${lv(20, R0).toFixed(2)}, у края ${lv(R0 - 1, R0).toFixed(2)}`);
+});
+test('развалины · прочитанное остаётся: открыл бумагу, пока вещь ещё собиралась, — она досбирается и под бумагой, и отвернувшись; каждую вещь видно с конца её тропы', () => {
+  // раньше: подпись — с 0,6 пути, а насовсем — с единицы; нажал E между ними, отошёл — вещь уходила, и утраченным её не записывало
+  const step = (q, more = {}) => RN.wholeStep(q, { eye: [0, 21, 0], fwd: [0, 0, 1], still: 0, need: 2.5, cone: 0.9, dt: 1 / 60, ...more }), q = { X: 0, Y: 10, Z: -40, R: RN.WHOLE.R, k: 0.62, kept: true }; let hit = 0, t = 0; for (; t < 5 && q.k < 1; t += 1 / 60) if (step(q)) hit++; eq([q.k, hit], [1, 1], 'прочитанная, спиной к ней:'); ok(t < 1, 'досбиралась ' + t.toFixed(1)); eq(step(q), false, 'встаёт второй раз:'); const p = { ...q, k: 0.62, kept: false }; step(p); ok(p.k < 0.62, 'непрочитанная не уходит');
+  const mn = read('../proto3d/main.js'); ok(/for \(const q of wholes\) \{\n\s*if \(reading && !q\.kept\) continue;/.test(mn), 'под бумагой не досбирается'); ok(/if \(f\.whole\) \{ const q = wholes\.find\(w => w\.id === f\.id\); if \(q\) q\.kept = true; noteFound\(f\.id\); \}/.test(fnSrc(mn, 'openLook')), 'открыл бумагу — а вещь не записана'); ok(/R: Math\.max\(WHOLE\.R, \(q\.size \|\| q\.r \|\| 8\) \* k \* WHOLE\.FAR\), k: k0/.test(mn), 'откуда видно — считается иначе');
+  const L = W.arteryLines.filter(l => /^road:(town|q)-/.test(l.id)); for (const row of RN.RUIN_ROWS) { const w = (row[6] || {}).whole; if (!w || !w.build) continue; const A = ruinAt(row), X = A.gx + w.at[0] * row[2], Y = A.gy + w.at[2] * row[2] / ZS, R0 = Math.max(RN.WHOLE.R, (w.size || w.r || 8) * row[2] * RN.WHOLE.FAR), own = L.find(l => l.id === 'road:town-p-' + row[0]), c = [A.l.x + A.l.w / 2, A.l.y + A.l.h], end = own ? [own.pts[0], own.pts[own.pts.length - 1]].sort((a, b) => Math.hypot(a.x - c[0], a.y - c[1]) - Math.hypot(b.x - c[0], b.y - c[1]))[0] : null, d = end ? Math.hypot(end.x - X, (end.y - Y) * ZS) : Math.min(...L.flatMap(l => l.pts.map(p => Math.hypot(p.x - X, (p.y - Y) * ZS)))); ok(d < R0 - 4, `${row[0]}: с конца тропы ${d.toFixed(0)} ед., а отзывается с ${R0.toFixed(0)}`); }
 });
 
 console.log(`${pass}/${pass + fail} passed`);

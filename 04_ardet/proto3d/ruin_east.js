@@ -12,7 +12,7 @@ import { C, spline } from './mesh.js';
 import { T, hh, TAU, BONE, BONE_D } from './inks.js';
 import { brickWall, panelWall, plate, plateOutline, rebar, heap, ibeam, flight, mossPad, drift, jag, dice, span, CONC, IRONW, CUT, HOLE, FLAT } from './ruinkit.js';
 import { TENT } from './town.js';                                                // прежние дуги палатки
-import { DUMP_WORDS } from './wrecks.js';
+import { DUMP_WORDS, dumpFont } from './wrecks.js';
 import { STENCIL } from '../src/sprites/locations/canon.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -343,7 +343,7 @@ export function buildRuinDumpster(m, g = FLAT) {
   { const r = T(0.1, { id: rib }), y0 = 1, y1 = H - 2, e = 0.9; for (const x of [-16, 16]) for (const s of [1, -1]) { const q = (dx, y, d) => [x + dx, y, s * (hz(y) + d)], f = p => m.poly(s > 0 ? p : p.slice().reverse(), r); f([q(-0.55, y0, e), q(0.55, y0, e), q(0.55, y1, e), q(-0.55, y1, e)]); f([q(-0.55, y0, 0), q(-0.55, y0, e), q(-0.55, y1, e), q(-0.55, y1, 0)]); f([q(0.55, y0, e), q(0.55, y0, 0), q(0.55, y1, 0), q(0.55, y1, e)]); } }
   // трафарет: буквы те же, краска потекла
   { const id = m.id(), zf = y => hz(y) + 0.09, mark = (x0, y0, x1, y1, ink) => m.quad([x0, y0, zf(y0)], [x1, y0, zf(y0)], [x1, y1, zf(y1)], [x0, y1, zf(y1)], ink), DY = y => 39 - y;
-    for (const [word, x0, y0] of DUMP_WORDS) [...word].forEach((ch, i) => { STENCIL[ch].forEach((row, j) => { for (let k = 0; k < 3;) { if (row[k] !== 'X') { k++; continue; } let e = k; while (e < 3 && row[e] === 'X') e++; mark(x0 + i * 4 + k - 24, DY(y0 + j) - 1, x0 + i * 4 + e - 24, DY(y0 + j), { ...LINE, id }); k = e; } }); if (hh(i, x0, 3) < 0.45) { const x = x0 + i * 4 + (i % 3) - 24, y = DY(y0 + 5); mark(x + 0.3, y - 1.2 - (i & 1), x + 0.75, y, { ...LINE, id }); } }); }
+    for (const [word, x0, y0] of DUMP_WORDS) [...word].forEach((ch, i) => { dumpFont(STENCIL)[ch].forEach((row, j) => { for (let k = 0; k < row.length;) { if (row[k] !== 'X') { k++; continue; } let e = k; while (e < row.length && row[e] === 'X') e++; mark(x0 + i * 4 + k - 24, DY(y0 + j) - 1, x0 + i * 4 + e - 24, DY(y0 + j), { ...LINE, id }); k = e; } }); if (hh(i, x0, 3) < 0.45) { const x = x0 + i * 4 + (i % 3) - 24, y = DY(y0 + 5); mark(x + 0.3, y - 1.2 - (i & 1), x + 0.75, y, { ...LINE, id }); } }); }
   // зола: насыпана к задней стенке, кромка — тонкий светлый край
   { const q = dice(17), n = 9, zr = -hz(H) + 0.7, ash = DUST(0.34, { id: m.id() }), E = [], F = [], B = []; for (let k = 0; k <= n; k++) { const x = lerp(-hx(H) + 0.8, hx(H) - 0.8, k / n), y = 25.2 + q(-0.9, 0.7) - 0.7 * Math.abs(k / n - 0.4); E.push([x, y, -6.2 + q(-1.6, 1.8)]); F.push([x * 0.97, y - 5.4, hz(H) - 1]); B.push([x, y - 0.4, zr]); }
     for (let k = 0; k < n; k++) { m.quad(F[k], F[k + 1], E[k + 1], E[k], ash); m.quad(E[k], E[k + 1], B[k + 1], B[k], ash); const u = (p, d) => [p[0], p[1] + d, p[2] + 0.12 - d * 0.3]; m.quad(u(E[k], -0.08), u(E[k + 1], -0.08), u(E[k + 1], 0.18), u(E[k], 0.18), { ...LINE, id: rim }); } }

@@ -199,9 +199,12 @@ export function buildMachinist(m, tk, look = 0) {
 // ── ГОРЯЩАЯ МУСОРКА ──
 // трафарет на баке — буквами игры (sprites/locations/canon.js STENCIL; main.js передаёт их сюда)
 export const DUMP_WORDS = [['SYSTEM', 12, 18], ['SUICIDE', 10, 25]];
+// «M» у игры в три точки шириной, и вблизи на баке читалось «SYSTEH»; она в слове последняя — в объёме ей есть куда стать в пять
+export const dumpFont = f => (f ? { ...f, M: ['X...X', 'XX.XX', 'X.X.X', 'X...X', 'X...X'] } : f);
 const DX = x => x - 24, DY = y => 47 - y;                         // рисунок места → оси формы: середина бака, земля кучи
 const zFront = y => 10 + (y - 8) / 27 * 1.5;                      // передняя стенка бака на высоте y: кверху шире
-export function buildDumpster(m, font = null) {
+export function buildDumpster(m, font0 = null) {
+  const font = dumpFont(font0);
   const PLATE = T(0.24), DK = T(0.12);
   // куча: тёмный холм хлама вокруг бака, мелкие светлые обломки
   m.lathe([[46, 0], [38, 3.4], [26, 6.4], [14, 8.4], [0, 9]], 12, { ...T(0.1), sz: 0.5, id: m.id() });
@@ -214,7 +217,7 @@ export function buildDumpster(m, font = null) {
   // краска вспучена жаром, ржа — по передней стенке
   { const id = m.id(); for (let k = 0; k < 26; k++) { const x = DX(6 + hh(k, 1, 3) * 36), y = DY(14 + hh(k, 1, 5) * 24); mark(m, x, y, x + 1 + (k & 1), y + 1, zFront(y) + 0.05, T(hh(k, 1, 7) < 0.5 ? 0.24 : 0.12, { id })); } }
   // трафарет: буквы костью, краска потекла
-  if (font) { const id = m.id(); for (const [word, x0, y0] of DUMP_WORDS) [...word].forEach((ch, i) => { (font[ch] || []).forEach((row, j) => { for (let k = 0; k < 3; k++) if (row[k] === 'X') { const x = DX(x0 + i * 4 + k), y = DY(y0 + j); mark(m, x, y - 1, x + 1, y, zFront(y) + 0.09, { ...BONE_S, id }); } }); if (hh(i, x0, 3) < 0.45) { const x = DX(x0 + i * 4 + (i % 3)), y = DY(y0 + 5); mark(m, x, y - 1 - (i & 1), x + 1, y, zFront(y) + 0.09, T(0.6, { id })); } }); }
+  if (font) { const id = m.id(); for (const [word, x0, y0] of DUMP_WORDS) [...word].forEach((ch, i) => { (font[ch] || []).forEach((row, j) => { for (let k = 0; k < row.length; k++) if (row[k] === 'X') { const x = DX(x0 + i * 4 + k), y = DY(y0 + j); mark(m, x, y - 1, x + 1, y, zFront(y) + 0.09, { ...BONE_S, id }); } }); if (hh(i, x0, 3) < 0.45) { const x = DX(x0 + i * 4 + (i % 3)), y = DY(y0 + 5); mark(m, x, y - 1 - (i & 1), x + 1, y, zFront(y) + 0.09, T(0.6, { id })); } }); }
   // крышка откинута назад: стоит за баком, рёбра к нам
   m.box(-16, 35, -13.2, 16, 44.5, -12.4, { ...PLATE, id: m.id() });
   { const id = m.id(); for (let k = 0; k < 4; k++) m.box(-16 + k * 9, 35.5, -12.4, -14 + k * 9, 41.5, -11.9, T(0.2, { id })); }

@@ -642,7 +642,7 @@ async function loadScene(key, first = false) {
       // целая вещь — своей формой: осмотренная стоит сразу, прочие проступают под неподвижным взглядом (wholeStep). Подпись и бумага — у той, что уже
       // видна, и с её высоты: блюдце на третьем этаже с земли не читается, дверь первого — с площадки
       const q = o.whole, Q3 = v => [p[0] + v[0] * k, p[1] + v[1] * k, p[2] + v[2] * k]; let W1 = null;
-      if (q && q.build) { const wm = new Mesh(); place(gx, gy, m => q.build(m, gm), k, wm); const key = 'whole:' + l.id, at3 = Q3(q.at), k0 = wholeStands(l.id, q) ? 1 : 0; if (wm.count) { R.setModel(key, wm.out(), { sift: k0 }); wholes.push(W1 = { id: l.id, key, X: at3[0], Y: at3[1], Z: at3[2], R: Math.max(WHOLE.R, (q.size || q.r || 8) * k * 3.2), k: k0 }); }
+      if (q && q.build) { const wm = new Mesh(); place(gx, gy, m => q.build(m, gm), k, wm); const key = 'whole:' + l.id, at3 = Q3(q.at), k0 = wholeStands(l.id, q) ? 1 : 0; if (wm.count) { R.setModel(key, wm.out(), { sift: k0 }); wholes.push(W1 = { id: l.id, key, X: at3[0], Y: at3[1], Z: at3[2], R: Math.max(WHOLE.R, (q.size || q.r || 8) * k * WHOLE.FAR), k: k0 }); }
         if (W1) for (const r of q.feet || []) blockers.push({ ...(r.length === 3 ? { x: gx + r[0] * k, y: gy + r[1] * k / ZS, r: r[2] * k } : { x0: gx + r[0] * k, x1: gx + r[1] * k, y0: gy + r[2] * k / ZS, y1: gy + r[3] * k / ZS }), on: () => W1.k >= 1 });   // упор целой вещи — с той минуты, как встала
         if (W1 && q.live) figs.push({ p, yaw: 0, l, away: () => W1.k < 1, build: (m, tk, _l, E) => { m.push().scale(k); q.live(m, tk, gm, E); m.pop(); } }); }
       for (const T of ruinTargets(formRow, l, loc, Q3)) { const y = T.Y, w1 = T.whole ? W1 : null; T.shown = () => (!w1 || w1.k > 0.6) && Math.abs(S.camY - EYE - y) < 34; targets.push(T); }
@@ -2194,6 +2194,7 @@ function openLook() {
   // повторный осмотр (world/relook.js): второй и дальше — одна подробность по обстановке; видано всё — снова первый текст
   let rt = null;
   if (f.id && !f.room && !f.ruin) { noteLook(f.id); rt = relookText(f.id, lookTags3()); saveRelook3(); }   // бумага развалины — всегда первая: подробностей у вещи, которой нет, не прибавится
+  if (f.whole) { const q = wholes.find(w => w.id === f.id); if (q) q.kept = true; noteFound(f.id); }                     // прочитал — вещь остаётся, хоть бы ещё и проступала
   // шов показухи, проявившийся неподвижному взгляду, осмотр дописывает последним абзацем (как у прежней игры: potemkin.js lookText)
   const sm = potSeam(f.id), o = rt || sm ? { ...f, name: f.name, look: (rt || f.look) + (sm ? '\n\n' + sm : '') } : f;
   openText(o, !rt);
@@ -2664,7 +2665,8 @@ function draw() {
       if (r >= POT_SEAM) potSeen.set(f.id, S.t);
     }
     // целая вещь развалины — наоборот: под неподвижным взглядом проступает из груды и остаётся; отвернулся раньше — уходит обратно (ruins.js)
-    if (!reading) for (const q of wholes) {
+    for (const q of wholes) {
+      if (reading && !q.kept) continue;                    // за бумагой счёт ждёт — кроме той, чью бумагу читают: она встаёт до конца
       const k0 = q.k; if (wholeStep(q, { eye, fwd, still: potStill, need: POT_STILL, cone: POT_CONE, dt: dtP })) { noteFound(q.id); USND.crackle(0.5); }
       if (q.k !== k0) R.sift(q.key, q.k);
     }

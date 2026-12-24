@@ -67,10 +67,12 @@ export function noteFound(id) { townRun.found.add(id); if (townQ || !RUIN_IDS.ha
 export const isCopy = id => !townGone() && townMem.lost.includes(id);
 
 // вещь проступает: странник рядом и взгляд стоит на ней дольше срока покоя (still — секунд покоя, need — срок); отвернулся раньше — уходит обратно
-// в груду. q — { X, Y, Z, R, k }; отдаёт true в миг, когда встала вся: дальше она стоит сама
-export const WHOLE = { R: 74, RISE: 1.8, FALL: 1.2, DY: 60, AT: 12 };                       // R — с какого расстояния (у большой вещи — дальше), DY — и с какой высоты
+// в груду. q — { X, Y, Z, R, k, kept }; отдаёт true в миг, когда встала вся: дальше она стоит сама. kept — странник открыл её бумагу, не дождавшись:
+// прочитанное остаётся («осмотренное остаётся»), и вещь досбирается, куда бы он потом ни смотрел
+export const WHOLE = { R: 84, FAR: 3.6, RISE: 1.8, FALL: 1.2, DY: 60, AT: 12 };                       // R — с какого расстояния (у большой вещи — дальше: её мера × FAR), DY — и с какой высоты
 export function wholeStep(q, { eye, fwd, still, need, cone, dt }) {
   if (q.k >= 1 || dt <= 0) return false;
+  if (q.kept) { q.k = Math.min(1, q.k + dt / WHOLE.RISE); return q.k >= 1; }
   const dx = q.X - eye[0], dz = q.Z - eye[2], d = Math.hypot(dx, dz), seen = d < WHOLE.AT || (fwd[0] * dx + fwd[2] * dz) / (d * Math.hypot(fwd[0], fwd[2]) || 1) > cone;
   q.k = d < q.R && seen && still > need && Math.abs(q.Y - eye[1]) < WHOLE.DY ? Math.min(1, q.k + dt / WHOLE.RISE) : Math.max(0, q.k - dt / WHOLE.FALL);
   return q.k >= 1;
