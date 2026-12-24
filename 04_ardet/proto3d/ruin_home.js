@@ -96,7 +96,8 @@ export function buildRuinMailbox(m, g = () => 0) {
   m.push().move(2.9, 11.2, 0.9).rotZ(-0.62).rotX(0.12); m.box(-5, -4, -2.6, 5, 3, 2.6, T(0.32)); m.box(-5, 3, -2.6, 5, 3.3, 2.6, T(0.44)); m.box(-3, -0.4, 2.6, 3, 0.4, 2.7, { ...T(0.04) }); m.box(-2, -0.1, 2.6, 1, 1.3, 2.85, { ...BONE, id: m.id() }); m.pop();
   mossPad(m, -2.4, 0.6, 2.6, { g, h: 0.6, seed: 3 });
 }
+const YARD = [HOUSE_CLEAR[0], 42, -37, 9];                                                                     // двор — вместе с рухнувшей стеной: домов квартала и деревьев на ней нет
 export const RUIN_HOME = [
-  ['wake_house', buildRuinHouse, 2, [0, 0], RUIN_HOUSE_BLOCKERS, HOUSE_CLEAR, { holes: [['p', ...HOUSE_HOLE]], floor: houseFloor, floorBox: [-18.6, 18.6, -30.6, 2.2], live: liveRuinHouse, view: [70, 4] }],
+  ['wake_house', buildRuinHouse, 2, [0, 0], RUIN_HOUSE_BLOCKERS, YARD, { holes: [['p', ...HOUSE_HOLE]], floor: houseFloor, floorBox: [-18.6, 18.6, -30.6, 2.2], live: liveRuinHouse, view: [70, 4] }],
   ['house_mailbox', buildRuinMailbox, 1, [17, 0], [[0, 0, 2.2]]],
 ];
