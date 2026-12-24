@@ -9983,6 +9983,13 @@ test('развалины · тропы целого городка ведут и
   for (const L of W.arteryLines) { if (!/^road:(town|q)-/.test(L.id)) continue; for (const p of L.pts) { if (!inTown_(p.x, p.y) || [L.pts[0], L.pts[L.pts.length - 1]].some(e => Math.hypot(p.x - e.x, p.y - e.y) < 14)) continue; for (const [id, b] of feet) { const d = b.r !== undefined ? Math.hypot(p.x - b.x, p.y - b.y) - b.r : Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.y0 - p.y, 0, p.y - b.y1)); if (d < 6) { bad.push(`${L.id} — ${id} (${Math.round(p.x)}, ${Math.round(p.y)}): ${d.toFixed(1)}`); break; } } } }
   eq([...new Set(bad.map(q => q.split(' (')[0]))], [], 'тропа упирается: ' + bad.slice(0, 3).join('; '));
 });
+test('развалины · невидимых стен нет: в каждом упоре что-то стоит — у груды своё, у целой вещи своё', () => {
+  // точки граней выше 2 ед. над землёй, в клетках по 3 ед. (косяк третьего этажа дома №7 держит и наверху)
+  const pts = (m, g, k) => { const S = new Set(); for (let i = 0; i < m.i.length; i += 3) { const T = [0, 1, 2].map(j => { const v = m.i[i + j] * 3; return [m.p[v], m.p[v + 1], m.p[v + 2]]; }), n = Math.min(60, Math.max(1, Math.ceil(Math.max(...[0, 1, 2].map(j => Math.hypot(...T[j].map((c, q) => c - T[(j + 1) % 3][q])))) * k / 2))); for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) { const c = n - a - b, p = [0, 1, 2].map(q => (T[0][q] * a + T[1][q] * b + T[2][q] * c) / n), h = (p[1] - g(p[0], p[2])) * k; if (h > 2) S.add(Math.floor(p[0] * k / 3) + ':' + Math.floor(p[2] * k / 3)); } } return S; };
+  const bare = []; for (const row of RN.RUIN_ROWS) { const w = (row[6] || {}).whole || {}, k = row[2], A = ruinMesh(row), check = (feet, S, nm) => { for (const f of feet) { const [x0, x1, z0, z1] = (f.length === 3 ? [f[0] - f[2], f[0] + f[2], f[1] - f[2], f[1] + f[2]] : f).map(v => v * k); let n = 0; for (let i = Math.floor(x0 / 3); i <= Math.floor(x1 / 3); i++) for (let j = Math.floor(z0 / 3); j <= Math.floor(z1 / 3); j++) if (S.has(i + ':' + j)) n++; if (!n) bare.push(`${row[0]}, ${nm} [${f.map(v => +v.toFixed(1))}]`); } };
+    check(row[4], pts(A.m, A.g, k), 'груда'); if (w.feet) check(w.feet, pts(ruinMesh(row, true).m, A.g, k), 'вещь'); }
+  eq(bare, [], 'упор есть, а стоять там нечему:');
+});
 test('пылинки у костра — точки, а не плитки: самое большее 2 × 2, без контура; искры — прежние', () => {
   const rd = read('../proto3d/render.js'); ok(/const DUST_VS = POINT_VS\.replace\('1\.0, 7\.0\)', '1\.0, 2\.0\)'\);/.test(rd) && /gl_PointSize = clamp\([^\n]*, 1\.0, 7\.0\);/.test(rd) && /dust: program\(gl, DUST_VS, DUST_FS\)/.test(rd), 'мера пылинки'); const o = /const DUST_FS = `[\s\S]*?o = vec4\(([^)]*)\)/.exec(rd)[1].split(',').map(Number); eq([o[1], o[3]], [0, 0], 'краска и контур пылинки:');
 });

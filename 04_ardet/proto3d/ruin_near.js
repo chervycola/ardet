@@ -216,7 +216,7 @@ export function liveBeacon(m, tk, g = FLAT) {
   const tongue = (w, h, z, ink) => { const id = m.id(), o = { ...ink, id }, L = [[0.55, 0.1], [1, 0.32], [0.62, 0.62], [0, 1]]; let a = [-w * 0.3, 0], b = [w * 0.3, 0]; for (const [k, u] of L) { const c = sw * u * u * 1.6, A = [c - w * k * 0.5, h * u], B = [c + w * k * 0.5, h * u]; m.quad([a[0], a[1], z], [b[0], b[1], z], [B[0], B[1], z], [A[0], A[1], z], o); a = A; b = B; } };
   tongue(2.3, H, 0, { ...RED_S, emis: 2 }); tongue(1.2, H * 0.56, 0.12, { ...CANDLE, emis: 2 }); m.pop();
 }
-export const BEACON_FEET = [[BCN.x, BCN.z, BCN.R + 1], [BCN.lamp[0], BCN.lamp[1], 9.6], [-14.5, -14, 5.6], [51, -12, 17], [38, -20, 7], [64, -4, 9], [-59, 0, 7]];
+export const BEACON_FEET = [[BCN.x, BCN.z, BCN.R + 1], [-14.5, -14, 5.6], [51, -12, 17], [38, -20, 7], [64, -4, 9], [-59, 0, 7]];
 
 // ── СТЕНА ГРАФФИТИ ── стены нет: мох стал ею, а она — почвой. Из бугра торчит один скол бетона, лицом к тропе; выше 15 здесь ничего —
 // это прямая от двери к огню. Целая вещь — буква: от последнего слова первая, чёрным по остатку белого слоя, с потёком; дальше — мох
@@ -321,7 +321,6 @@ export function wholeLantern(m, g = FLAT) {
   m.pop(); mossPad(m, LNT.x - 3, -3, 2.6, { g, h: 1.2, seed: 95, tufts: 6 });
   return m;
 }
-export const LANTERN_FEET = [[LNT.x, 0, 3.6]];
 
 export const RUIN_NEAR = [
   ['office', buildRuinOffice, 1, [0, 0], OFFICE_FEET, [-64, 62, -68, 12], { view: [170, 5],
@@ -329,11 +328,11 @@ export const RUIN_NEAR = [
   ['library', buildRuinLibrary, 1, [0, 0], LIBRARY_FEET, [-122, 124, -72, 20], { view: [230, 5], clears: [[-104, -40, 20, 88]],
     whole: { at: [RACK.x, 18, RACK.z + 3], r: 14, size: 13, build: wholeLibrary, words: ['На полке 3.14', 'На корешке Архивариус'] } }],
   ['folk_beacon', buildRuinBeacon, 1, [-41, 66], BEACON_FEET, [-74, 10, -46, 16], { view: [190, 5], clears: [[28, 92, -36, 18]],
-    whole: { at: [BCN.lamp[0] + 3, LAMP.y, BCN.lamp[1] + 1], r: 13, size: 12, build: wholeBeacon, live: liveBeacon, words: ['Пожарная каланча'] } }],
+    whole: { feet: [[BCN.lamp[0], BCN.lamp[1], 9.6]], at: [BCN.lamp[0] + 3, LAMP.y, BCN.lamp[1] + 1], r: 13, size: 12, build: wholeBeacon, live: liveBeacon, words: ['Пожарная каланча'] } }],
   ['graffiti', buildRuinGraffiti, 1, [0, 0], GRAFFITI_FEET, [-42, 24, -31, 18], { view: [90, 3],
     whole: { at: [GRF.x - 6, 8, GRF.z + 2], r: 13, size: 12, build: wholeGraffiti, words: ['Бетонная стена, покрытая слоями краски'] } }],
   ['terminal', buildRuinTerminal, 1, [0, 0], TERMINAL_FEET, [-58, 40, -30, 8], { view: [80, 2],
     whole: { feet: [[26, 38, -14, -1]], at: [TRM.x, 13, TRM.z], r: 14, size: 13, build: wholeTerminal, live: liveTerminalWhole, words: ['Курсор мигает'] } }],
-  ['lantern1', buildRuinLantern, 1, [0, 0], LANTERN_FEET, [-14, 14, -14, 14], { view: [60, 2],
-    whole: { at: [LNT.x, 19, 0], r: 8, size: 6, build: wholeLantern, words: ['Фонарь погас'] } }],
+  ['lantern1', buildRuinLantern, 1, [0, 0], [], [-14, 14, -14, 14], { view: [60, 2],
+    whole: { feet: [[LNT.x, 0, 3.6]], at: [LNT.x, 19, 0], r: 8, size: 6, build: wholeLantern, words: ['Фонарь погас'] } }],
 ];

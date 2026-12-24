@@ -26,13 +26,13 @@ const GLYPH = {
 };
 const WIDE = { I: 3, ',': 2.8, ' ': 3.4, ш: 5.6, б: 4.6, о: 4.6, л: 4.4, ы: 4.8, и: 4.4, М: 5.6 };
 export const wordWidth = (str, k) => [...str].reduce((s, ch) => s + (WIDE[ch] || 5.2), 0) * k;
-// строка от (x, y) в плоскости z: k — мера, worn — доля стёртых мазков: от мазка остаётся нить, и только у букв, где мазков много (Е без нижнего — уже Г); slip — пляска букв, w — полуширина мазка
+// строка от (x, y) в плоскости z: k — мера, worn — доля стёртых мазков: мазок тоньше, но цел: с нитью вместо него издали читалось «LASCIATF»; только у букв, где мазков много (Е без нижнего — уже Г); slip — пляска букв, w — полуширина мазка
 export function letters(m, str, x, y, z, k, { ink = BONE, seed = 1, worn = 0, slip = 0.5, w = 0.36, rise = 0 } = {}) {
   const o = { ...ink, id: ink.id ?? m.id() }; let cur = x;
   [...str].forEach((ch, i) => {
     const dy = (hh(i, seed, 1) - 0.5) * slip * k + (cur - x) * rise;
     (GLYPH[ch] || []).forEach(([ax, ay, bx, by], j) => {
-      const dx = bx - ax, d2 = by - ay, l = Math.hypot(dx, d2) || 1, q = w * (0.8 + 0.4 * hh(i, j + 2, seed)) * (GLYPH[ch].length > 5 && hh(i * 11 + j, seed, 5) < worn ? 0.36 : 1), nx = -d2 / l * q, ny = dx / l * q, ex = dx / l * q * 0.7, ey = d2 / l * q * 0.7, P = (px, py) => [cur + px * k, y + py * k + dy, z];
+      const dx = bx - ax, d2 = by - ay, l = Math.hypot(dx, d2) || 1, q = w * (0.8 + 0.4 * hh(i, j + 2, seed)) * (GLYPH[ch].length > 5 && hh(i * 11 + j, seed, 5) < worn ? 0.66 : 1), nx = -d2 / l * q, ny = dx / l * q, ex = dx / l * q * 0.7, ey = d2 / l * q * 0.7, P = (px, py) => [cur + px * k, y + py * k + dy, z];
       m.quad(P(ax - nx - ex, ay - ny - ey), P(bx - nx + ex, by - ny + ey), P(bx + nx + ex, by + ny + ey), P(ax + nx - ex, ay + ny - ey), o);
     });
     cur += (WIDE[ch] || 5.2) * k;
@@ -144,7 +144,7 @@ export function wholeChurch(m, g = () => 0) {
   m.pop();
 }
 // упоры церкви: стена по обе стороны портала, контрфорс, груда, пинакль, бочка; алтарь — вещь, держит и он. Низ стен по колено не держит
-const CHURCH_FEET = [[-97, -18, -11.5, 1], [18, 70, -11.5, 1], [69, 105, -40, 28], [-86, -46, 10, 36], [44, 88, 17, 35], [34, 13, 6.8], [-19, 19, -94, -74]];
+const CHURCH_FEET = [[-97, -18, -11.5, 1], [18, 70, -11.5, 1], [69, 105, -40, 28], [-86, -46, 10, 36], [44, 88, 17, 35], [34, 13, 6.8]];
 
 // ── ТЕАТР ТЕНЕЙ ── полукруг рядов занесло песком: видны два верхних и кое-где гребни нижних. Песок — склон, по нему можно взойти к верхним рядам и сесть
 // лицом к сцене; на западе он перевалил через стену, и там бугор переходят насквозь. Сцена пуста: круг, трещина. У сцены будка суфлёра: короб без крышки,
@@ -223,7 +223,7 @@ export function wholeTheater(m, g = () => 0) {
   m.push().move(13, g(x + 13 * Math.cos(yaw), z - 13 * Math.sin(yaw)) - g(x, z), 6); m.lathe([[2.7, -1], [3.5, 5]], 10, { smooth: true, ...T(0.3) }); m.poly(m.ring(10, 4.3, 3.36), BONE); m.lathe([[3.5, 5], [3.7, 5.4]], 10, { smooth: true, ...T(0.6) }); m.tube([[0.6, 3.6, 0], [3, 9.6, -1.4]], 0.34, 4, T(0.44)); arcTube(m, 0, 4.8, 3.6, 0.2, Math.PI - 0.2, 0, 0.18, T(0.5), 7); m.pop();
   mossPad(m, -19, 0.5, 4, { y: 0, h: 1.4, seed: 6, tufts: 6 }); m.pop();
 }
-const THEATER_FEET = [[PROMPT[0] - 8, PROMPT[0] + 8, PROMPT[1] - 7, PROMPT[1] + 6, 8], ...[-1, -0.6, -0.2, 0.2, 0.6, 1].map(u => [POSTER.x + Math.cos(POSTER.yaw) * 18.6 * u, POSTER.z - Math.sin(POSTER.yaw) * 18.6 * u, 3.6])];
+const THEATER_FEET = [[PROMPT[0] - 8, PROMPT[0] + 8, PROMPT[1] - 7, PROMPT[1] + 6, 8]], POSTER_FEET = [-1, -0.6, -0.2, 0.2, 0.6, 1].map(u => [POSTER.x + Math.cos(POSTER.yaw) * 18.6 * u, POSTER.z - Math.sin(POSTER.yaw) * 18.6 * u, 3.6]);
 
 // ── РАДИОВЫШКА ── пятьсот единиц мачты лежат поперёк взгляда от костра. Подножие вывернуло из башмаков, на трёх пятых длины хребет переломило, и обе половины
 // встали коленом: под ним проходят. У подножия решётка с дом — в неё входят, как в тоннель; две тропы идут сквозь неё у вершины. Огонь на верхушке мигал
@@ -285,7 +285,7 @@ export function wholeRadio(m, g = () => 0) {
 }
 const ballAt = (m, x, y, z, r, ink, n = 7) => m.push().move(x, y, z).lathe([[0, -r], [r * 0.8, -r * 0.6], [r, 0], [r * 0.8, r * 0.6], [0, r]], n, { smooth: true, ...ink }).pop();
 // упоры мачты: лежащие пояса — цепочкой кругов, с прорывами на тропах, у лаза и под коленом; башмаки; ящик
-const RADIO_FEET = [...[[MA_N, -1], [MA_S, 1]].flatMap(([R, sd]) => R.flatMap(([a, b]) => { const n = Math.max(1, Math.round((b - a) / 5.4)); return Array.from({ length: n + 1 }, (_, k) => { const s = lerp(a, b, k / n); return [...maAt(s, sd * maW(s) / 2), 2.6]; }); })), ...[[-28, -28], [-28, 28], [12, -30], [12, 30]].map(([s, a]) => [...maAt(s, a), 8.4]), [...maAt(8, -112), 5.6], [...maAt(84, -80), 5.6], ...[-1, 0, 1].map(u => [SET.x + Math.cos(SET.yaw) * 8 * u, SET.z - Math.sin(SET.yaw) * 8 * u, 7.6])].map(f => f.map(v => +v.toFixed(2)));
+const RADIO_FEET = [...[[MA_N, -1], [MA_S, 1]].flatMap(([R, sd]) => R.flatMap(([a, b]) => { const n = Math.max(1, Math.round((b - a) / 5.4)); return Array.from({ length: n + 1 }, (_, k) => { const s = lerp(a, b, k / n); return [...maAt(s, sd * maW(s) / 2), 2.6]; }); })), ...[[-28, -28], [-28, 28], [12, -30], [12, 30]].map(([s, a]) => [...maAt(s, a), 8.4]), [...maAt(8, -112), 5.6], [...maAt(84, -80), 5.6]].map(f => f.map(v => +v.toFixed(2))), SET_FEET = [-1, 0, 1].map(u => [SET.x + Math.cos(SET.yaw) * 8 * u, SET.z - Math.sin(SET.yaw) * 8 * u, 7.6]);
 // поляны вдоль мачты — узкие
 const RADIO_CLEARS = [120, 174, 234, 294, 352, 408, 462, 512].map(s => { const [x, z] = maAt(s); return [Math.round(x - 38), Math.round(x + 38), Math.round(z - 44), Math.round(z + 44)]; });
 
@@ -351,7 +351,7 @@ export function wholeFountain(m, g = () => 0) {
   // шапочка доктора — на борту: скелета под ней больше нет
   m.push().move(0, foBase(g), FO.Z); foShift(m, 0); m.move(Math.sin(0.42) * 26, FO.H, Math.cos(0.42) * 26).rotY(0.3); m.lathe([[1.35, 0], [1.6, 1.3]], 8, { ...T(0.8) }); m.poly(m.ring(8, 1.3, 1.6), BONE); { const o = { ...RED_S, id: m.id() }; m.quad([-0.5, 0.5, 1.56], [0.5, 0.5, 1.56], [0.5, 0.8, 1.6], [-0.5, 0.8, 1.6], o); m.quad([-0.15, 0.15, 1.52], [0.15, 0.15, 1.52], [0.15, 1.15, 1.62], [-0.15, 1.15, 1.62], o); } m.pop(); m.pop();
 }
-const FOUNTAIN_FEET = [...Array.from({ length: 17 }, (_, i) => { const k = i < 13 ? i : i + 3, a = (k + 0.5) / 20 * TAU; return [Math.sin(a) * 25.4, FO.Z + Math.cos(a) * 25.4, 3.7]; }), [0, FO.Z, 11], [Math.sin(14.5 / 20 * TAU) * 40.5, FO.Z + Math.cos(14.5 / 20 * TAU) * 40.5, 6.4]].map(f => f.map(v => +v.toFixed(2)));
+const FOUNTAIN_FEET = [...Array.from({ length: 17 }, (_, i) => { const k = i < 13 ? i : i + 3, a = (k + 0.5) / 20 * TAU; return [Math.sin(a) * 25.4, FO.Z + Math.cos(a) * 25.4, 3.7]; }), [Math.sin(14.5 / 20 * TAU) * 40.5, FO.Z + Math.cos(14.5 / 20 * TAU) * 40.5, 6.4]].map(f => f.map(v => +v.toFixed(2)));
 
 // ── ТОРГОВЫЙ АВТОМАТ ── ушёл в песок по грудь и накренился: торчат верх, экран и полка за выбитым стеклом. Экран тёмный, по стеклу трещины. Из песка рядом —
 // колесо велосипеда: крутить больше нечего
@@ -390,7 +390,7 @@ export function wholeVending(m, g = () => 0) {
   { const w = T(0.7, { id: m.id() }); for (const [a, b, c, d] of [[2.6, -7.9, 7.6, -7.6], [2.6, -4.1, 7.6, -3.8], [2.6, -7.9, 2.9, -3.8], [7.3, -7.9, 7.6, -3.8], [4.95, -7.9, 5.2, -3.8]]) m.quad([a, b, z1], [c, b, z1], [c, d, z1], [a, d, z1], w); for (const [cx, r] of [[3.9, 0.85], [6.3, 1]]) { bar(cx - 0.12, cx + 0.12, -7.6, 1.2, f); m.poly(Array.from({ length: 9 }, (_, k) => [cx + Math.sin(k / 9 * TAU) * r, -5.8 + Math.cos(k / 9 * TAU) * r, z1]), f); } }   // комната с окном на лес
   m.pop(); mossPad(m, x + 1, z + 3, 4.4, { g, h: 1.2, seed: 5, tufts: 6 });
 }
-const VENDING_FEET = [[-17, 13, -24, -4], [-3, -6, 7], [-33, 0, 3], [RULES.x, RULES.z, 6.4]];
+const VENDING_FEET = [[-17, 13, -24, -4], [-3, -6, 7], [-33, 0, 3]];
 
 // ── РЖАВЫЙ ТРУБОПРОВОД ── звенья разошлись по швам и лежат враздробь: одно ещё держится концом на опоре, одно откатилось, одно вскрыто — края внутрь.
 // Опоры стоят и держат воздух. Дальше, к озеру, — тонкие трубы по тем же местам, где лежали (src/world/town.js PIPES), только уже не на опорах
@@ -452,7 +452,7 @@ export function wholePipeline(m, g = () => 0) {
   const rows = [[4, 13.2], [6.4, 10.7], [1.6, 8.2], [8.6, 5.7], [0, 3.2]]; rows.forEach(([b, y], i) => { ln(-15, y, -13.6, y + 0.1, 0.42, ch); if (i > 3) return; for (let u = -12, k = 0; u < b - 1; k++) { const v = Math.min(b, u + 1.6 + 2.4 * hh(k, i, 4)); ln(u, y + (hh(k, i, 7) - 0.5) * 0.4, v, y + (hh(k, i, 8) - 0.5) * 0.4, 0.42, ch); u = v + 0.9; } ln(-12.8, y - 0.7 + hh(i, 1, 2) * 0.5, b + 1.4, y + 0.5 + hh(i, 2, 2) * 0.6, 0.24, cr, zf + 0.06); });   // четыре версии перечёркнуты; пятая — только номер
   m.pop(); m.push().move(x, g(x, z) - 0.6, z).rotY(yaw); m.push().move(-6.4, 1.62, 5).rotY(0.5).rotZ(Math.PI / 2); m.lathe([[0.42, -1.6], [0.42, 1.4], [0.3, 1.6]], 7, { smooth: true, cap: 'ud', ...BONE }); m.pop(); { const d = { ...T(0.7), id: m.id() }; for (const [a, b] of [[-5, 5.4], [-7.8, 4.6], [-6, 4.2]]) m.box(a, 1.2, b, a + 0.5, 1.4, b + 0.4, d); } mossPad(m, w + 0.5, 4, 4, { y: 0.8, h: 1.2, seed: 5, tufts: 5 }); m.pop();
 }
-const PIPELINE_FEET = [[-11.5, 3.5, -44.5, -17.6], [39.5, 54.5, -41.6, -14.6], [-44, -29, -46.6, -20], ...[0, 0.25, 0.5, 0.75, 1].map(u => [lerp(-16, -32, u), lerp(-48, -20, u), 9.4]), ...[0.3, 0.48, 0.66, 0.84, 1].map(u => [lerp(-17, 33, u), lerp(-32, -27, u), 9]), ...[0, 0.2, 0.4, 0.6, 0.8, 1].map(u => [lerp(35, 75, u), lerp(-11, 3, u), 9.6]), ...[0, 0.33, 0.66, 1].map(u => [lerp(67, 90, u), lerp(-38, -28, u), lerp(9, 4, u)]), ...[-1, -0.5, 0, 0.5, 1].map(u => [SLAB.x + 15 * u * Math.cos(SLAB.yaw), SLAB.z + 2 - 15 * u * Math.sin(SLAB.yaw), 5])];
+const PIPELINE_FEET = [[-11.5, 3.5, -44.5, -17.6], [39.5, 54.5, -41.6, -14.6], [-44, -29, -46.6, -20], ...[0, 0.25, 0.5, 0.75, 1].map(u => [lerp(-16, -32, u), lerp(-48, -20, u), 9.4]), ...[0.3, 0.48, 0.66, 0.84, 1].map(u => [lerp(-17, 33, u), lerp(-32, -27, u), 9]), ...[0, 0.2, 0.4, 0.6, 0.8, 1].map(u => [lerp(35, 75, u), lerp(-11, 3, u), 9.6]), ...[0, 0.33, 0.66, 1].map(u => [lerp(67, 90, u), lerp(-38, -28, u), lerp(9, 4, u)])], SLAB_FEET = [-1, -0.5, 0, 0.5, 1].map(u => [SLAB.x + 15 * u * Math.cos(SLAB.yaw), SLAB.z + 2 - 15 * u * Math.sin(SLAB.yaw), 5]);
 const thinFeet = () => thinPipes().flatMap(p => { const [a, b] = THIN_LIE[p.kind], n = 5; return Array.from({ length: n + 1 }, (_, k) => { const u = k / n; return [...thinAt(p, [lerp(a[0], b[0], u), lerp(a[1], b[1], u)]), 3, lerp(a[2], b[2], u)]; }).filter(f => f[3] > 3).map(f => f.slice(0, 3)); });   // держит только то, что выше колена
 const thinClears = () => thinPipes().map(p => (p.kind === 'elbow' ? [p.x - 16, p.x + 16, p.z - p.L / 2 - 6, p.z + p.L / 2 + 10] : [p.x - p.L / 2 - 4, p.x + p.L / 2 + 4, p.z - 14, p.z + 14]));
 
@@ -544,17 +544,17 @@ export function steamPost(m, tk, g = () => 0) {
   for (const [H, dx, p0] of [[7.4, -0.3, 0], [4.4, 0.5, 2.1]]) { const N = 7, ph = tk * 0.018 + p0, at = u => [dx + Math.sin(ph + u * 3.6) * (0.1 + u * 0.7), u * H, Math.cos(ph * 0.8 + u * 2.6) * 0.4 * u], w = u => (0.14 + 0.24 * u) * Math.min(1, (1 - u) * 3); for (let i = 0; i < N; i++) { const u = i / N, v = (i + 1) / N, a = at(u), b = at(v), e = 0.52 - 0.2 * u + 0.05 * Math.sin(ph * 1.7 - u * 5); m.quad([a[0] - w(u), a[1], a[2]], [a[0] + w(u), a[1], a[2]], [b[0] + w(v), b[1], b[2]], [b[0] - w(v), b[1], b[2]], { tone: 0, code: C.GROUND, emis: e, id: 0 }); } }
   m.pop();
 }
-const WATCH_FEET = [[WA_A[0], WA_A[1], 4], [WA_B[0], WA_B[1], 4], [25, 13, 3.4], [-28, 31, -51, -19], [WA_B[0] + 25, WA_B[1] + 19, 5], [WA_B[0] + 13, WA_B[1] + 10, 5], ...[0, 0.17, 0.34, 0.5, 0.67, 0.83, 1].map(u => [lerp(37, 88, u), lerp(16.4, 34, u), 3.4]), [POST.x - 5, POST.z + 1, 6.6], [POST.x + 5, POST.z - 1.2, 6.6], [POST.bx, POST.bz, 4.2]];
+const WATCH_FEET = [[WA_A[0], WA_A[1], 4], [WA_B[0], WA_B[1], 4], [25, 13, 3.4], [-28, 31, -51, -19], [WA_B[0] + 25, WA_B[1] + 19, 5], [WA_B[0] + 13, WA_B[1] + 10, 5], ...[0, 0.17, 0.34, 0.5, 0.67, 0.83, 1].map(u => [lerp(37, 88, u), lerp(16.4, 34, u), 3.4])];
 
 export const RUIN_WEST = [
-  ['church', buildRuinChurch, 1, [0, 0], CHURCH_FEET, [-159, 159, -261, 40], { view: [230, 14], whole: { at: [ALTAR[0], 13, ALTAR[1] + 4], r: 22, size: 29, build: wholeChurch, words: ['Готический силуэт без крыши'] } }],
-  ['theater', buildRuinTheater, 1, [28, 0], THEATER_FEET, [-146, 146, -173, 12], { view: [170, 5], floor: theaterFloor, floorBox: [-142, 142, -166, 16], clears: [[-34, 86, 12, 92]], whole: { at: [POSTER.x, 22, POSTER.z], r: 18, size: 22, build: wholeTheater, words: ['У входа — афиша'] } }],
-  ['radio', buildRuinRadio, 1, [-45, 0], RADIO_FEET, [-112, 112, -140, 36], { view: [150, 4], clears: RADIO_CLEARS, whole: { at: [SET.x, 14, SET.z], r: 16, size: 17, build: wholeRadio, words: ['Радио играет'] } }],
-  ['fountain', buildRuinFountain, 1, [0, 0], FOUNTAIN_FEET, [-50, 38, -61, 14], { view: [90, -2], live: liveRuinFountain, whole: { at: [0, 22, FO.Z + 6], r: 14, size: 22, build: wholeFountain, words: ['Каменная чаша'] } }],
-  ['vending', buildRuinVending, 1, [0, 0], VENDING_FEET, [-42, 20, -34, 20], { view: [90, 2], whole: { at: [RULES.x, 17, RULES.z], r: 12, size: 14, build: wholeVending, words: ['Ниже, мельче'] } }],
-  ['pipeline', buildRuinPipeline, 1, [0, 0], PIPELINE_FEET, [-74, 98, -62, 35], { view: [130, 3], get clears() { return thinClears(); }, whole: { at: [SLAB.x, 11, SLAB.z + 3], r: 16, size: 20, build: wholePipeline, words: ['Под чертой'] } }],
+  ['church', buildRuinChurch, 1, [0, 0], CHURCH_FEET, [-159, 159, -261, 40], { view: [230, 14], whole: { feet: [[-19, 19, -94, -74]], at: [ALTAR[0], 13, ALTAR[1] + 4], r: 22, size: 29, build: wholeChurch, words: ['Готический силуэт без крыши'] } }],
+  ['theater', buildRuinTheater, 1, [28, 0], THEATER_FEET, [-146, 146, -173, 12], { view: [170, 5], floor: theaterFloor, floorBox: [-142, 142, -166, 16], clears: [[-34, 86, 12, 92]], whole: { feet: POSTER_FEET, at: [POSTER.x, 22, POSTER.z], r: 18, size: 22, build: wholeTheater, words: ['У входа — афиша'] } }],
+  ['radio', buildRuinRadio, 1, [-45, 0], RADIO_FEET, [-112, 112, -140, 36], { view: [150, 4], clears: RADIO_CLEARS, whole: { feet: SET_FEET, at: [SET.x, 14, SET.z], r: 16, size: 17, build: wholeRadio, words: ['Радио играет'] } }],
+  ['fountain', buildRuinFountain, 1, [0, 0], FOUNTAIN_FEET, [-50, 38, -61, 14], { view: [90, -2], live: liveRuinFountain, whole: { feet: [[0, FO.Z, 11]], at: [0, 22, FO.Z + 6], r: 14, size: 22, build: wholeFountain, words: ['Каменная чаша'] } }],
+  ['vending', buildRuinVending, 1, [0, 0], VENDING_FEET, [-42, 20, -34, 20], { view: [90, 2], whole: { feet: [[RULES.x, RULES.z, 6.4]], at: [RULES.x, 17, RULES.z], r: 12, size: 14, build: wholeVending, words: ['Ниже, мельче'] } }],
+  ['pipeline', buildRuinPipeline, 1, [0, 0], PIPELINE_FEET, [-74, 98, -62, 35], { view: [130, 3], get clears() { return thinClears(); }, whole: { feet: SLAB_FEET, at: [SLAB.x, 11, SLAB.z + 3], r: 16, size: 20, build: wholePipeline, words: ['Под чертой'] } }],
   ['raven', buildRuinRaven, 1, [0, 0], RAVEN_FEET, [-63, 78, -52, 45], { view: [120, 4], clears: [[70, 122, -78, 0]], whole: { at: [TOME.x, 9, TOME.z], r: 12, size: 13, build: wholeRaven, words: ['На обложке — символы'], stamp: 'archive' } }],
-  ['watchtower', buildRuinWatchtower, 1, [0, 0], WATCH_FEET, [-36, 58, -60, 22], { view: [150, 8], clears: [[30, 98, 6, 44]], whole: { at: [POST.x - 4, 14, POST.z], r: 14, size: 18, build: wholeWatchtower, live: steamPost, words: ['На платформе — термос'] } }],
+  ['watchtower', buildRuinWatchtower, 1, [0, 0], WATCH_FEET, [-36, 58, -60, 22], { view: [150, 8], clears: [[30, 98, 6, 44]], whole: { feet: [[POST.x - 5, POST.z + 1, 6.6], [POST.x + 5, POST.z - 1.2, 6.6], [POST.bx, POST.bz, 4.2]], at: [POST.x - 4, 14, POST.z], r: 14, size: 18, build: wholeWatchtower, live: steamPost, words: ['На платформе — термос'] } }],
 ];
 // упоры тонких труб известны, только когда собран мир (PIPES): строка отдаёт их вместе с прочими
 { const row = RUIN_WEST.find(r => r[0] === 'pipeline'), own = row[4]; Object.defineProperty(row, 4, { enumerable: true, get: () => [...own, ...thinFeet()] }); }
