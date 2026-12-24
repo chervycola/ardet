@@ -397,9 +397,10 @@ function blockedAt(x, y, pad = 5) {
   if (UND) return UND.P.floor(x - CX, (y - CY) * ZS) === null;
   if (W.isBlocked(x - 6, y - 23, solidLocs, null)) return true;
   for (const b of blockers) {
+    if (b.on && !b.on()) continue;                                                        // открытая дверь, вещь, что ещё не проступила
     if (b.r !== undefined) { if (Math.hypot(x - b.x, (y - b.y) * ZS) < b.r + pad) return true; }
     else if (b.slab) { const dx = x - CX - b.X, dz = (y - CY) * ZS - b.Z, lx = dx * b.cr - dz * b.sr, lz = dx * b.sr + dz * b.cr, i = Math.floor(lx / b.k + b.w / 2); if (Math.abs(lz) <= b.half + pad && i >= 0 && i < b.w && b.cols[i] === 1) return true; }
-    else if (!(b.on && !b.on()) && x > b.x0 - pad && x < b.x1 + pad && y > b.y0 - pad && y < b.y1 + pad) return true;
+    else if (x > b.x0 - pad && x < b.x1 + pad && y > b.y0 - pad && y < b.y1 + pad) return true;
   }
   return false;
 }
