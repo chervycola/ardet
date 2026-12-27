@@ -78,6 +78,8 @@ export const SEAM = {
   ring:     { unravel: 1.8, under: 2.6, turn: 0.8, assemble: 3.4, blocks: [8, 4, 2, 1], glitch: 0.35, sound: true },
   side:     { unravel: 0.8, under: 0.9, turn: 0.5, assemble: 1.7, blocks: [4, 2, 1], glitch: 0.2, sound: true },
   recenter: { unravel: 0.5, under: 0, turn: 0, assemble: 0.8, blocks: [], glitch: 0, sound: false },
+  // огонь дошёл до того, чего сцена не знала, а странник стоит или сидит: кадр не рассыпается — замер, и пошло дальше (костёр растёт, main.js fireStep)
+  hold:     { unravel: 0, under: 0, turn: 0, assemble: 0, blocks: [], glitch: 0, sound: false },
 };
 
 // «меньше движения» (прогоны UX 21.12, У11: его включают от укачивания и мигрени, а сбой перебрасывал блоки каждый кадр):
@@ -93,6 +95,7 @@ export function seamFrame(sm, calm = false) {
   const P = SEAM[sm.kind] || SEAM.recenter, turn = P.turn > 0 ? (calm ? 0.06 : P.turn) : 0;
   const ease = calm ? 0.35 : 1;
   const out = { u: [0, 0, 0, sm.clock || 0], wake: [0, 1, 1, 1], glitch: 0, medLine: 1 };
+  if (sm.kind === 'hold') return out;
   if (sm.stage === 'unravel') { out.u[0] = smooth(sm.k) * ease; return out; }
   if (sm.stage === 'under') {
     if (!turn) { out.u[0] = ease; return out; }

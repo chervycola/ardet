@@ -192,7 +192,8 @@ export const archDepth = plans => Math.max(0, ...plans.map(pl => layoutOf(pl.log
 export function archVolume(data, AS, card, at, plans, minA = 102) {
   const lay = plans.map(pl => ({ pl, ...layoutOf(pl.log, pl.h) })), D = Math.max(0, ...lay.map(l => l.D));
   if (!D) return null;
-  const pos = [], nrm = [], uv = [], idx = [], mat = [];
+  const pos = [], nrm = [], uv = [], idx = [], mat = [], part = [];                // part — какая часть плана: номер плана · 4096 + номер части; у нарисованного мимо плана — часть, что стоит прямо над ним, −1 — над ним ничего (огонь: burnrings.js)
+  let pk = -1;
   let mk = 0;                                                                     // как лежит штрих у части, которая строится (matClass)
   const sc = at.scale ?? 1, rot = at.rot ?? 0, cr = Math.cos(rot), sr = Math.sin(rot), pz = at.Z - D * sc / 2;
   const opaque = (x, y) => { if (!data) return true; x = Math.floor(x); y = Math.floor(y); return x >= 0 && y >= 0 && x < card.w && y < card.h && data[((card.v0 + y) * AS + card.u0 + x) * 4 + 3] >= minA; };
@@ -202,7 +203,7 @@ export function archVolume(data, AS, card, at, plans, minA = 102) {
     pos.push(at.X + wx * cr + wz * sr, at.Y + (card.h - y) * sc, pz - wx * sr + wz * cr);
     nrm.push(n[0] * cr + n[2] * sr, ny, -n[0] * sr + n[2] * cr);
     uv.push((card.u0 + clamp(t[0], 0.01, card.w - 0.01)) / AS + (back === true ? REAR : back || 0), (card.v0 + clamp(t[1], 0.01, card.h - 0.01)) / AS);
-    mat.push(mk);
+    mat.push(mk); part.push(pk);
     return pos.length / 3 - 1;
   };
   const tri = (a, b, c) => idx.push(a, b, c);
@@ -250,7 +251,7 @@ export function archVolume(data, AS, card, at, plans, minA = 102) {
     return out;
   };
   let quads = 0;
-  for (const { pl, parts } of lay) {
+  for (const [li, { pl, parts }] of lay.entries()) {
     const ox = pl.ox, oy = pl.oy, ground = pl.h - 1.5;
     const T = q => [q[0] + ox, q[1] + oy];                                       // точка плана → точка рисунка
     // призма: многоугольник poly (точки плана) от zf до zb; holes — прямоугольные ниши в лице (только у бруса)
@@ -336,7 +337,7 @@ export function archVolume(data, AS, card, at, plans, minA = 102) {
     };
     for (const p of parts) {
       if (!p.kind || p.kind === 'skip' || p.op === 'clear') continue;
-      mk = matClass(p.mat);
+      mk = matClass(p.mat); pk = li * 4096 + p.i;
       if (p.kind === 'niche') { niche(p); continue; }
       if (p.kind === 'lathe') { latheOf(p, rowsOf(p), p.zc, p.op === 'round' ? 0.8 : 1); continue; }
       if ((p.kind === 'roof' || p.kind === 'tower') && p.quad && Math.abs(p.dB - p.dT) > 0.05) { frustum(p, p.zc, p.dB, p.dT); continue; }
@@ -355,6 +356,9 @@ export function archVolume(data, AS, card, at, plans, minA = 102) {
     }
     return 0;
   };
+  // что стоит над точкой рисунка: самая низкая часть плана выше неё — её оно и держит
+  // тонкая перекладина (траверса опоры, карниз в две точки) над нарисованным — не опора: провода под ней сгорают, а не висят чёрточками над пепелищем
+  const over = (x, y) => { let best = -1, bot = -Infinity; lay.forEach(({ pl, parts }, li) => { for (const p of parts) if (p.kind && p.kind !== 'skip' && p.op !== 'clear' && p.op !== 'cut' && p.y1 - p.y0 > 3 && x >= p.x0 + pl.ox && x <= p.x1 + pl.ox && p.y1 + pl.oy <= y + 2 && p.y1 + pl.oy > bot) { bot = p.y1 + pl.oy; best = li * 4096 + p.i; } }); return best; };
   if (data) {
     mk = 0;
     const mask = new Uint8Array(card.w * card.h);
@@ -365,10 +369,10 @@ export function archVolume(data, AS, card, at, plans, minA = 102) {
     for (let y = 0; y < card.h; y++) for (let x = 0; x < card.w;) {
       if (mask[y * card.w + x] || !opaque(x, y)) { x++; continue; }
       let e = x; while (e < card.w && !mask[y * card.w + e] && opaque(e, y)) e++;
-      const z0 = surfaceZ((x + e) / 2, y + 0.5, e - x);
+      const z0 = surfaceZ((x + e) / 2, y + 0.5, e - x); pk = over((x + e) / 2, y);
       for (const [z, back] of [[z0 + 0.35, 0], [z0 - 0.35, SHEET_BACK]]) quad([[x, y, z], [e, y, z], [e, y + 1, z], [x, y + 1, z]], [[x, y], [e, y], [e, y + 1], [x, y + 1]], [0, 0, back ? -1 : 1], back);
       quads++; x = e;
     }
   }
-  return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), uv: new Float32Array(uv), mat: new Float32Array(mat), idx: new Uint32Array(idx), quads, depth: D * sc, D };
+  return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), uv: new Float32Array(uv), mat: new Float32Array(mat), part: new Int32Array(part), idx: new Uint32Array(idx), quads, depth: D * sc, D };
 }

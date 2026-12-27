@@ -206,14 +206,17 @@ export function sash(m, x0, x1, y0, y1, z, { nx = 2, ny = 2, bar = 0.5, miss = 0
 
 // ── ПЕСОК ── язык у стены: гребень у (x, z) вдоль угла yaw длиной len, спадает на ширину w вперёд; грань-земля — без контура стыка с двором
 export function drift(m, x, z, len, w, h, { yaw = 0, g = FLAT, tone = 0.5, seed = 1, n = 7 } = {}) {
-  const q = dice(seed), c = Math.cos(yaw), s = Math.sin(yaw), W = (u, v) => [x + u * c + v * s, z - u * s + v * c], id = m.id(), o = { tone, code: C.GROUND, emis: 0, id }, P = [];
+  const q = dice(seed), c = Math.cos(yaw), s = Math.sin(yaw), W = (u, v) => [x + u * c + v * s, z - u * s + v * c], id = m.id(), o = { tone: KIT.sand ?? tone, code: C.GROUND, emis: 0, id }, P = [];
   for (let i = 0; i <= n; i++) { const u = (i / n - 0.5) * len, k = Math.sin(Math.PI * i / n) ** 0.7, H = h * k * q(0.8, 1.12), row = []; for (const [v, y] of [[0, 1], [0.3, 0.62], [0.65, 0.2], [1, -0.06]]) { const [px, pz] = W(u, v * w * (0.45 + 0.55 * k)); row.push([px, g(px, pz) + H * y - 0.15, pz]); } P.push(row); }
   for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) m.quad(P[i][j + 1], P[i + 1][j + 1], P[i + 1][j], P[i][j], o);
   return m;
 }
 // ── МОХ ── подушка на земле или на камне: место, где пропадает линия (MOSSY: контура по краю нет). R — радиус, h — толщина; y — на чём лежит
 // (по умолчанию земля); tufts — кустиков поверху
+// свежее ли пепелище: на нём ещё не вырос мох, а намёты — из золы (main.js ставит на время сборки места)
+export const KIT = { moss: true, sand: null };
 export function mossPad(m, x, z, R, { g = FLAT, y = null, h = 0.8, seed = 1, n = 9, tufts = 5, sx = 1, sz = 1 } = {}) {
+  if (!KIT.moss) return m;
   const q = dice(seed), Y = (px, pz) => (y === null ? g(px, pz) : y), o = { ...MOSSY, id: m.id() }, rim = [], mid = [];
   for (let k = 0; k < n; k++) { const a = k / n * TAU, r = R * q(0.72, 1.18), f = (rr, up) => { const px = x + Math.sin(a) * rr * sx, pz = z + Math.cos(a) * rr * sz; return [px, Y(px, pz) + up, pz]; }; rim.push(f(r, 0.05)); mid.push(f(r * 0.72, h * q(0.7, 1.1))); }
   const top = [x, Y(x, z) + h * 1.15, z];

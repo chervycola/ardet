@@ -36,8 +36,9 @@ export const hasTalk = loc => !!(loc && !SILENT.has(loc.npc) && Array.isArray(lo
 // реплики этого разговора и какой это набор: первый; дочитан первый — второй; дочитан и второй — дальше только его первая
 // реплика («Опять ты. / Зато целый.»), как молчит маячник: «Одну. Больше не держу» на повторе звучала бы сбоем.
 // Знакомство — по withIntro. lines — подмена (нилометр мерит своё, Дежурный — своё)
-// ruin — городок в развалинах (ruins.js): первой встречи там быть не может — в ней «Тут живут. / Метут, чинят, считают», а некому. Не говорил с W до
-// того — он отвечает первой репликой второго разговора, и встреча остаётся за целым городком
+// ruin — городок опустел (растущий костёр): целым он уже не будет, и первую встречу беречь не для чего — W проводит её всю, кроме реплики «Тут живут. /
+// Метут, чинят, считают»: некому
+const LIVE_HERE = /^Тут живут\./;
 export function talkPick(loc, lines, ruin = false) {
   if (lines) return { lines, set: 'own' };
   if (talkMem.back && Array.isArray(loc.talkLinesReturn) && loc.talkLinesReturn.length) {
@@ -45,9 +46,9 @@ export function talkPick(loc, lines, ruin = false) {
     return { lines: talkMem.back === 'again' ? all.slice(0, 1) : all, set: 'back' };
   }
   const second = Array.isArray(loc.talkLinesSecond) && loc.talkLinesSecond.length > 0;
-  if (second && ((ruin && loc.id === HOME && !talkMem.read.includes(HOME)) || talkMem.read.includes(loc.id + ':second'))) return { lines: [loc.talkLinesSecond[0]], set: 'after' };
+  if (second && talkMem.read.includes(loc.id + ':second')) return { lines: [loc.talkLinesSecond[0]], set: 'after' };
   const read = talkMem.read.includes(loc.id);
-  return { lines: pickTalk(loc, false, read), set: second && read ? 'second' : 'first' };
+  const L = pickTalk(loc, false, read); return { lines: ruin && loc.id === HOME && !read ? L.filter(s => !LIVE_HERE.test(s)) : L, set: second && read ? 'second' : 'first' };
 }
 export const talkLinesOf = (loc, lines) => talkPick(loc, lines).lines;
 // открыл разговор — поговорил (как прежняя игра: talkedTo — на открытии, ui.js menuAction)

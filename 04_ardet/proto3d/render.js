@@ -21,6 +21,8 @@
 // входит в шейдер только под флагом, без него оттиск прежний. За огнём (F.rot) и в падении (F.sink) кадр печатается иначе — решёткой
 // точек, рваными рядами, полосами прошлого (rotprint.js; здесь — CELL_FS, ROT_FS, TAPE_FS): этому оттиск отдаёт коды кадра (uMode 3).
 // ═══════════════════════════════════════
+import { RING_EDGE } from '../src/world/disc.js';                 // гарь: кольца 3–5 печатаются темнее
+import { BURN_LAG, SIFT_W } from './burnlook.js';                // костёр растёт: за сколько пути огня вещь догорает
 import { moonAt } from './moon.js';                     // где луна в кадре: её потёки печатаются в точках кадра
 import { stepNear, gridOf, inkOf, tearsOf, blocksOf, dropsOf, makeTape, tapeStep, tapeSize, TAPE_LAYERS, makeWipe, wipeStep, unitOf, heatAmp, fireSide, boxOf, screenBox, winsOf, WINS, SINK, AT } from './rotprint.js';   // печать распада
 
@@ -179,21 +181,54 @@ export function inHoles(Hh, x, z) {
   return false;
 }
 
+// ── костёр растёт (burn.js; weave/BURN_2026-12-27.md) ── Мир напечатан — и горит, как бумага: тлеющая кромка, за ней чёрная кайма, дальше
+// пепел. У каждой точки своя мера — сколько пути осталось до неё огню; uFront — где он сейчас. burnLeft — сколько точке вещи до среза
+// (минус — сгорела): B — мера, высота над землёй, рост вещи, сколько её останется (−1 — развалина: проступает там, где прежняя вещь уже
+// сгорела); live — горит ли ещё. Рваный край стоит на мире (uWorld — середина сцены), а не на сцене: мир дособрался — срез на месте.
+// Ничего не горит — ветка не исполняется, кадр прежний (R.frame: F.front не дан)
+const BURN_GLSL = `
+uniform float uFront;
+uniform vec2 uWorld;
+uniform vec3 uEyeB; uniform vec4 uHot[2];                                // глаз; что горит СВЕЧОЙ издали: X, Z, радиус, доля (main.js hotStep)
+float bqh(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float bqn(vec2 p) { vec2 i = floor(p), f = fract(p), s = f * f * (3.0 - 2.0 * f); return mix(mix(bqh(i), bqh(i + vec2(1.0, 0.0)), s.x), mix(bqh(i + vec2(0.0, 1.0)), bqh(i + vec2(1.0, 1.0)), s.x), s.y); }
+float BK = 0.0;                                                     // доля пути: 0 — огонь подошёл, 1 — срез на месте
+float burnLeft(vec4 B, vec2 p, out float live) {
+  float H = max(B.z, 1.0), k = (uFront - B.x) / (${BURN_LAG.toFixed(1)} + H), q = clamp(k, 0.0, 1.0), keep = max(B.w, 0.0);
+  live = k <= 0.0 ? 0.0 : 1.0 - smoothstep(0.98, 1.12, k); BK = k;                      // срез начинается выше вещи: занялась — ещё цела
+  float u = p.x * 0.83 + p.y * 1.13, n = 0.62 * bqn(vec2(u * 0.07, B.y * 0.035)) + 0.38 * bqn(vec2(u * 0.24 + 7.0, B.y * 0.1)) - 0.5, s = q * q * (3.0 - 2.0 * q);
+  if (B.w < -2.5) { live = 0.0; return B.x - uFront; }                                                       // обломок поодаль: проступает весь, точками (MODEL_FS main)
+  if (B.w < -1.5) { live = 0.0; if (k <= 0.0) return 1e5; return B.y + 0.5 - (H * 1.15 + 3.0) * smoothstep(0.15, 1.0, k) - n * 5.0; }   // развалина, где прежней вещи не стояло: поднимается от земли
+  return mix(H * 1.2 + 8.0, keep > 0.5 ? keep : -3.0, s) + n * mix(8.0 + 0.5 * min(H, 70.0), min(keep * 0.7, 30.0), s) - B.y;
+}
+// толщина среза — в точках кадра: u единиц мира вблизи, но не тоньше точки и не толще пяти; лежачая вещь тлеет по рваному краю, а не вся разом
+float cutW(float left, vec3 w, float u) { vec3 f = fwidth(w); return length(vec2(dFdx(left), dFdy(left))) * clamp(u / max(max(f.x, f.y), max(f.z, 1e-4)), 1.1, 5.0); }
+// чем горит срез: СВЕЧОЙ — у самых ног и у того, что горит крупнее всего вокруг (дом за спиной W); прочее тлеет КОСТЬЮ, кусок за куском: тёплых пятен в кадре — три, а
+// не по одному на каждую горящую крышу. Мера — от глаза до точки, а не вдоль взгляда: повернул голову — краска та же
+vec4 cutInk(vec3 w, float y, float id) {
+  float far = smoothstep(130.0, 200.0, distance(w, uEyeB)); for (int i = 0; i < 2; i++) if (distance(w.xz, uHot[i].xy) < uHot[i].z) far = min(far, 1.0 - uHot[i].w);
+  vec2 p = w.xz + uWorld; return bqh(floor(vec2(p.x * 0.83 + p.y * 1.13, y) * 0.14)) < far ? vec4(1.0, 0.4, id, 1.0) : vec4(0.9, 0.6, id, 0.0);
+}
+// копоть: у среза черно, ниже — потёками; доля прежнего тона краски. Ложится не вдруг: пока огонь только подошёл, вещь прежняя
+float sootOf(float left, vec2 p, float y) { return mix(1.0, mix(0.10, 0.76, smoothstep(1.0, 50.0, left)) * (0.58 + 0.66 * bqn(vec2((p.x * 0.83 + p.y * 1.13) * 0.21, y * 0.025))), smoothstep(0.0, 0.4, BK)); }
+`;
+
 const TERRAIN_VS = `#version 300 es
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNrm;
+layout(location=2) in float aB;                                     // мера огня (burn.js burnAt)
 uniform mat4 uVP;
 uniform vec4 uToneRect;
-out vec3 vW; out vec3 vN; out vec2 vUV;
+out vec3 vW; out vec3 vN; out vec2 vUV; out float vB;
 void main() {
-  vW = aPos; vN = aNrm;
+  vW = aPos; vN = aNrm; vB = aB;
   vUV = (aPos.xz - uToneRect.xy) * uToneRect.zw;
   gl_Position = uVP * vec4(aPos, 1.0);
 }`;
 
 const TERRAIN_FS = `#version 300 es
 precision highp float;
-in vec3 vW; in vec3 vN; in vec2 vUV;
+in vec3 vW; in vec3 vN; in vec2 vUV; in float vB;
 layout(location=0) out vec4 o;
 uniform sampler2D uTone, uDecal;
 uniform highp sampler2D uHeight;
@@ -224,6 +259,8 @@ float heightSmooth(vec2 uv) {
 ${LIGHT_GLSL}
 ${TONE_GLSL}
 ${HOLES_GLSL}
+${BURN_GLSL}
+uniform float uBurn, uBreath;                                       // горит ли что-то на этом ярусе; дыхание углей, 0…1
 void main() {
   if (inHole(vW.xz)) discard;
   float tone = texture(uTone, vUV).r;
@@ -232,7 +269,7 @@ void main() {
   // Ночью дневной полосы нет — под ней земля, а дорогу кладёт полотно: своей светлотой (surface, both), лунный свет печатает её
   // растром, или тоном дороги (edges). Ночь дороги nk днём — ноль: тон, горизонтали и кромки — как без ночной дороги. Жребий пера —
   // по точке мира wp, а не сцены: мир дособирается вокруг идущего, а штрихи и срез стоят на своих местах
-  float nk = uNR.z, road = 0.0;
+  float nk = uNR.z, road = 0.0, dayRoad = 0.0;
   vec2 wp = vW.xz + uNRo;
   if (uNR.w > 0.5) {
     road = texture(uRoad, vUV).r;
@@ -240,7 +277,8 @@ void main() {
     // в тон серым 128 поверх земли с долей g (и на краю, в долю точки), — снимается ровно она: тон + g·(земля − 128), без каймы.
     // Светлее легла одна, у тропы от двери дома (terrain.js toneInk): от неё остаётся до 0,06 тона, где полотно её не закрыло
     float land = texture(uLand, (vUV * uHN + 0.5) / (uHN + 1.0)).r;
-    tone += nk * texture(uRoadDay, vUV).r * (land - 128.0 / 255.0);
+    dayRoad = texture(uRoadDay, vUV).r;
+    tone += nk * dayRoad * (land - 128.0 / 255.0);
     tone = mix(tone, uNR.y, nk * road);
   }
   float roadW = fwidth(road);
@@ -255,6 +293,23 @@ void main() {
   if (uHasDecal > 0.5) {
     vec4 dc = texture(uDecal, vUV);
     if (dc.a > 0.5) { float dl; spriteTone(dc.rgb / dc.a, dl, code); tone = dl; }
+  }
+  // гарь: за кромкой — черно, дальше — пепел: редкие светлые хлопья по чёрному; дорога не горит — только сереет. back — сколько единиц
+  // пути огонь уже прошёл дальше этой точки (кромка рваная), foot — точка кадра в единицах земли
+  float back = -1.0, foot = 1.0;
+  if (uBurn > 0.5) {
+    vec2 bp = vW.xz + uWorld; foot = max(fwidth(vW.x), fwidth(vW.z));
+    back = uFront - vB + (bqn(bp * 0.085) - 0.5) * 15.0 + (bqn(bp * 0.31) - 0.5) * 5.0;
+    if (back > 0.0) {
+      float flake = smoothstep(0.5, 0.85, bqn(bp * 0.8) * 0.55 + bqn(bp * 0.23 + 5.0) * 0.45), 
+        // у колец 3–5 печать темнее (нож, гравюра, растр): днём хлопья светлее, иначе на гари не отличить дня от ночи
+        dim = smoothstep(${(RING_EDGE[2] - 60).toFixed(1)}, ${(RING_EDGE[2] + 60).toFixed(1)}, vB) * (1.0 - smoothstep(${(RING_EDGE[5] - 60).toFixed(1)}, ${(RING_EDGE[5] + 60).toFixed(1)}, vB)) * (1.0 - uNight),
+        ash = 0.08 + smoothstep(10.0, 190.0, back) * (0.1 + (0.26 + 0.4 * dim) * flake), way = 0.0;
+#ifdef NIGHT_ROAD
+      way = max(dayRoad, road);                                      // дорога не горит — только сереет
+#endif
+      code = 0.0; tone = mix(min(tone, ash), tone * 0.62, way);
+    }
   }
   float lum = curve(tone * (uAmb + uSun * direct + pointLights(vW)));
   // горизонтали — как в земле штрихом (render/etch.js): по тёмному — костью («костяная штриховка
@@ -287,6 +342,18 @@ void main() {
     if (nrHash(floor(wp / 5.0) + 11.0) < pen) code = lum < 0.42 ? 0.4 : 0.2;
   }
 #endif
+  // тлеющая кромка — нитка СВЕЧИ по земле: в точках кадра, а не в единицах мира — вблизи не толще четырёх, вдали не тоньше одной (огонь видно издали, как и
+  // край); за ней гаснут угли: дышат, как костёр, и чем дальше огонь, тем их меньше. На крутом склоне углей нет: там клетка углей встала бы столбиком
+  if (uBurn > 0.5 && back > -1.0) {
+    float w = length(vec2(dFdx(back), dFdy(back))) * clamp(0.7 / foot, 1.2, 3.5),                      // по наклону самой рваной кромки: где она ложится полого, линия не расплывается пятном
+          rip = length(vec2(dFdx(vB), dFdy(vB))) / max(foot, 1e-4);                                    // на черте городка мера рвётся (городок догорел давно, кольцо — сейчас): кромки там нет
+    if (back >= 0.0 && back < w && rip < 6.0) { o = vec4(0.9, 0.6, 0.0, 0.0); return; }
+    if (back > 0.0 && back < 110.0 && foot < 1.2 && n.y > 0.82) {
+      vec2 q = (vW.xz + uWorld) / 1.15, cell = floor(q), in1 = fract(q) - 0.5 - (vec2(bqh(cell + 5.0), bqh(cell + 8.0)) - 0.5) * 0.55;
+      float h = bqh(cell + 3.1), hot = h - 0.962 - back * 0.00036 + 0.012 * (uBreath - 0.5) * step(0.5, bqh(cell + 17.0)), r = 0.07 + 0.17 * bqh(cell + 9.0);
+      if (hot > 0.0 && dot(in1, in1) < max(r * r, foot * foot * 0.09)) { o = vec4(0.9, back < 70.0 || h > 0.99 ? 0.6 : 0.8, 0.0, 0.0); return; }
+    }
+  }
   o = vec4(lum, code, 0.0, code > 0.5 ? 0.0 : 1.0);
 }`;
 
@@ -309,7 +376,7 @@ uniform mat4 uVP;
 uniform vec3 uCam;
 uniform float uToLight;
 ${LIGHT_GLSL}
-out vec2 vUV; out float vLight; out float vGlow;
+out vec2 vUV; out float vLight; flat out vec4 vBurn; out vec2 vBw;             // мера огня у опоры, —, рост, 0; vBw — вдоль карточки и высота на ней
 void main() {
   vec3 base = aPosW.xyz;
   float a = aBox.z;
@@ -322,29 +389,41 @@ void main() {
   vec3 probe = base + vec3(0.0, min(aBox.x * 0.5, 14.0), 0.0) + uSunDir * (aPosW.w * 0.5 + 3.0);
   float wrap = 0.6 + 0.8 * max(dot(d, normalize(vec3(uSunDir.x, 0.0, uSunDir.z) + vec3(1e-5, 0.0, 0.0))), 0.0);
   vLight = uAmb + uSun * wrap * shadowAt(probe) + pointLights(base + vec3(0.0, min(aBox.x * 0.5, 14.0), 0.0));
-  vGlow = aBox.w;
+  bool stone = aBox.w > 5e4 && aBox.w < 5e8;                       // каменное (мера + 1e5): только чернеет
+  vBurn = vec4(aBox.w == 0.0 ? 1e9 : stone ? aBox.w - 1e5 : aBox.w, 0.0, aBox.x, stone ? aBox.x * 1.3 : 0.0); vBw = vec2(aCorner.x * aPosW.w + base.x * 0.7 + base.z * 0.9, aCorner.y * aBox.x);
   gl_Position = uVP * vec4(w, 1.0);
 }`;
 
 const CARD_FS = `#version 300 es
 precision highp float;
-in vec2 vUV; in float vLight; in float vGlow;
+in vec2 vUV; in float vLight; flat in vec4 vBurn; in vec2 vBw;
 layout(location=0) out vec4 o;
 uniform sampler2D uAtlas;
+uniform float uBurn;
 ${TONE_GLSL}
+${BURN_GLSL}
 void main() {
   vec4 t = texture(uAtlas, vUV);
+  float fw = fwidth(vBw.y);
   if (t.a < 0.4) discard;
   float lum, code;
   spriteTone(t.rgb / t.a, lum, code);
+  if (uBurn > 0.5 && uFront > vBurn.x) {                             // трава и мелочь поля сгорают дотла
+    float live, left = burnLeft(vec4(vBurn.x, vBw.y, vBurn.z, vBurn.w), vec2(vBw.x, 0.0), live);
+    if (left < 0.0) discard;
+    if (live > 0.0 && left < max(0.5, 1.2 * fw)) { o = vec4(0.9, 0.6, 0.0, 0.0); return; }
+    lum *= sootOf(left * 3.0, vec2(vBw.x, 0.0), vBw.y); code = 0.0;
+  }
   o = vec4(smoothstep(0.10, 0.85, lum * vLight), code, 0.0, code > 0.5 ? 0.0 : 1.0);
 }`;
 
 const CARD_DEPTH_FS = `#version 300 es
 precision highp float;
-in vec2 vUV; in float vLight; in float vGlow;
+in vec2 vUV; in float vLight; flat in vec4 vBurn; in vec2 vBw;
 uniform sampler2D uAtlas;
-void main() { if (texture(uAtlas, vUV).a < 0.4) discard; }`;
+uniform float uBurn;
+${BURN_GLSL}
+void main() { if (texture(uAtlas, vUV).a < 0.4) discard; float live; if (uBurn > 0.5 && uFront > vBurn.x && burnLeft(vec4(vBurn.x, vBw.y, vBurn.z, vBurn.w), vec2(vBw.x, 0.0), live) < 0.0) discard; }`;
 
 // объём из рисунка: рисунок выдавлен в толщину (как вещь из бумаги — в брусок)
 const SOLID_VS = `#version 300 es
@@ -352,9 +431,10 @@ layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNrm;
 layout(location=2) in vec2 aUV;
 layout(location=3) in float aMat;                                   // как лежит штрих на части (archvol.js matClass); у рисунка в толщину — 0
+layout(location=4) in vec4 aBurn;                                   // огонь: мера, высота, рост, остаток (burn.js burnVerts); без него — uBurn 0
 uniform mat4 uVP;
-out vec3 vW; out vec3 vN; out vec2 vUV; flat out float vMat;
-void main() { vW = aPos; vN = aNrm; vUV = aUV; vMat = aMat; gl_Position = uVP * vec4(aPos, 1.0); }`;
+out vec3 vW; out vec3 vN; out vec2 vUV; flat out float vMat; out vec4 vBurn;
+void main() { vW = aPos; vN = aNrm; vUV = aUV; vMat = aMat; vBurn = aBurn; gl_Position = uVP * vec4(aPos, 1.0); }`;
 
 // сухое перо по суткам — один счёт у штриха форм (MODEL_FS) и у штриха построек (SOLID_FS bstroke):
 // в кадре одно перо, к ночи пропуски на линиях тех и других
@@ -373,7 +453,7 @@ float penKeepW(float f, float a, float w, float ga) {
 
 const SOLID_FS = `#version 300 es
 precision highp float;
-in vec3 vW; in vec3 vN; in vec2 vUV; flat in float vMat;
+in vec3 vW; in vec3 vN; in vec2 vUV; flat in float vMat; in vec4 vBurn;
 layout(location=0) out vec4 o;
 uniform sampler2D uAtlas;
 uniform float uOwn;                                                  // объём постройки из плана: грань, стоящая к солнцу спиной, своей тенью не гасится
@@ -619,13 +699,23 @@ vec4 bstroke(vec4 o0, vec3 n, float l, float sh, float code) {
   float ink = fm.x, pt = fm.y;
   return vec4(ink > 0.5 ? 1.0 - pt : pt, 0.0, 0.0, 1.0);
 }
+uniform float uBurn;
+${BURN_GLSL}
 void main() {
   bool rear = vUV.x > 3.5;                                          // спина объёма из плана: к u прибавлено 4 (archvol.js)
   bool back = !rear && vUV.x > 1.5;                                 // изнанка рисунка: к u прибавлено 2 (solid.js)
   vec4 t = texture(uAtlas, vec2(rear ? vUV.x - 4.0 : back ? vUV.x - 2.0 : vUV.x, vUV.y));
+  // горит: выше среза стены уже нет — сквозь пролом видно изнанку дальних стен; кромка тлеет, ниже — копоть
+  float live = 0.0, left = 1e5;
+  if (uBurn > 0.5) {
+    left = burnLeft(vBurn, vW.xz + uWorld, live);
+    if (left < 0.0) discard;
+    if (live > 0.0 && t.a >= 0.4 && left < cutW(left, vW, 0.7)) { o = cutInk(vW, vBurn.y, 0.0); return; }
+  }
   if (t.a < 0.4) discard;
   float lum, code;
   spriteTone(t.rgb / t.a, lum, code);
+  if (uBurn > 0.5 && BK > 0.0) { lum *= sootOf(left, vW.xz + uWorld, vBurn.y); if (BK > 0.15) code = 0.0; }
   // ночью «киноварь только точками» (STYLE_SYSTEM.md:18): у постройки с красным массой (колонны, клинья, сукно) её
   // киноварь печатает тон своей краски — растр по свету, как прочая краска: пеплом и костью. Правило — на всю карточку:
   // точка на такой постройке (вешка пирамиды) ночью гаснет вместе с массой; у прочих построек точки остаются
@@ -672,11 +762,14 @@ void main() {
 
 const SOLID_DEPTH_FS = `#version 300 es
 precision highp float;
-in vec3 vW; in vec3 vN; in vec2 vUV;
+in vec3 vW; in vec3 vN; in vec2 vUV; in vec4 vBurn;
 uniform sampler2D uAtlas;
 uniform int uRevealN;
 uniform vec4 uReveal[4];
+uniform float uBurn;
+${BURN_GLSL}
 void main() {
+  float live; if (uBurn > 0.5 && burnLeft(vBurn, vW.xz + uWorld, live) < 0.0) discard;
   if (texture(uAtlas, vec2(vUV.x > 3.5 ? vUV.x - 4.0 : vUV.x > 1.5 ? vUV.x - 2.0 : vUV.x, vUV.y)).a < 0.4) discard;
   if (uRevealN > 0) {
     float rk = 0.0;
@@ -705,10 +798,11 @@ layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNrm;
 layout(location=2) in vec4 aAtt;
 layout(location=3) in vec4 aPat;
+layout(location=4) in vec4 aBurn;     // огонь: мера, высота, рост, остаток (burn.js burnVerts); без него — uBurn 0
 uniform mat4 uVP;
 uniform vec4 uWind;   // ветер игры: куда дует (cos, sin), сила, тик
 uniform vec4 uGust;   // полосы порывов: сдвиг вдоль и поперёк ветра; начало осей сцены на карте (x) — для своей фазы дерева
-out vec3 vW; out vec3 vN; flat out vec4 vAtt; out vec4 vPat;
+out vec3 vW; out vec3 vN; flat out vec4 vAtt; out vec4 vPat; out vec4 vBurn;
 // шум порывов — тот же, что в игре (world/wind.js noise2): полосы посильнее идут по ветру
 float wh(vec2 i) { return fract(sin(i.x * 127.1 + i.y * 311.7) * 43758.5453); }
 float wn(vec2 p) {
@@ -731,12 +825,12 @@ void main() {
     if (ws > 0.0) d += dir * (s * 1.65 + sin(t * 0.03 + aPos.x * 0.37 + aPos.z * 0.29) * (0.5 + s * 1.6)) * ws;
     p.xz += d; pat = vec4(0.0);
   }
-  vW = p; vN = aNrm; vAtt = aAtt; vPat = pat; gl_Position = uVP * vec4(p, 1.0);
+  vW = p; vN = aNrm; vAtt = aAtt; vPat = pat; vBurn = aBurn; gl_Position = uVP * vec4(p, 1.0);
 }`;
 
 const MODEL_FS = `#version 300 es
 precision highp float;
-in vec3 vW; in vec3 vN; flat in vec4 vAtt; in vec4 vPat;
+in vec3 vW; in vec3 vN; flat in vec4 vAtt; in vec4 vPat; in vec4 vBurn;
 layout(location=0) out vec4 o;
 uniform float uHatch;
 uniform float uRedNight;                                            // ночь, а форма помечена «киноварь массой» (main.js redmass — колоннада): её киноварь печатает тон
@@ -745,8 +839,11 @@ uniform float uSift;                                                // форм�
 uniform float uKeep;                                                // форма, которую распад не берёт (R.setModel keep): точка помечена — A 0,75 вместо 1 и 0,25 вместо 0
 uniform int uRevealN;
 uniform vec4 uReveal[4];
+uniform float uBurn;
+float TONE = 0.0;                                                   // тон вершины; у горящего и сгоревшего — с копотью
 ${LIGHT_GLSL}
 ${PEN_GLSL}
+${BURN_GLSL}
 const float HT = 2.5, HW0 = 0.3;
 const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
 // сухое перо у форм (penKeepW): шаг линий — тот же, что у strokes. gf, ga — fwidth(f), fwidth(a): их считают вне ветвей
@@ -771,6 +868,14 @@ void shade() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   float code = vAtt.y, id = vAtt.z;
+  TONE = vAtt.x;
+  // огонь (burnLeft): у прежней вещи срез идёт сверху вниз, у развалины — то же место наоборот: она видна там, где прежняя уже сгорела
+  if (uBurn > 0.5) {
+    float live, left = burnLeft(vBurn, vW.xz + uWorld, live); bool rise = vBurn.w < -0.5;
+    if (rise ? left >= 0.0 : left < 0.0) discard;
+    if (!rise && live > 0.0 && left < cutW(left, vW, 0.5)) { o = cutInk(vW, vBurn.y, id); return; }
+    if (BK > 0.0) { TONE *= rise ? 1.0 - 0.5 * live : sootOf(left, vW.xz + uWorld, vBurn.y); if (!rise && BK > 0.15) code = code > 0.02 && code < 0.1 ? code : 0.0; }
+  }
   // ночью «киноварь только точками» (STYLE_SYSTEM.md:18): у формы с красным массой её киноварь ложится тоном своей краски —
   // штрихом по свету, пеплом и костью, как у постройки (SOLID_FS uRedNight); днём — сплошной, как было
   if (uRedNight > 0.5 && code > 0.7 && code < 0.9) code = 0.0;
@@ -784,7 +889,7 @@ void shade() {
   if (code > 0.02 && code < 0.1) {                                  // грань-земля: свет и растр — как у земли пробы; вода (0.03) помечается отдельно для отражений
     // + свой свет: пар и дыхание видны и в темноте; у светящейся грани-земли контура нет — пар тает, а не остаётся рамкой
     float gc = code < 0.04 ? 0.03 : 0.0;
-    o = vec4(curve(vAtt.x * (uAmb + uSun * sunOn(ndl) * shadowAt(vW + n * 0.8) + pointLights(vW)) + vAtt.w), gc, id, vAtt.w > 0.001 ? 0.0 : 1.0);
+    o = vec4(curve(TONE * (uAmb + uSun * sunOn(ndl) * shadowAt(vW + n * 0.8) + pointLights(vW)) + vAtt.w), gc, id, vAtt.w > 0.001 ? 0.0 : 1.0);
     if (uKeep > 0.5) o.a = 0.25 + 0.5 * o.a;
     return;
   }
@@ -792,10 +897,10 @@ void shade() {
   float sw = mix(sunOn(ndl), min(ndl * 1.7, 2.2), 0.5);
   float l = uAmb + uSun * sw * shadowAt(vW + n * 0.7 + uSunDir * 0.5) + pointLightsN(vW, n);
   l *= (0.7 + 0.3 * smoothstep(0.0, 5.0, vW.y)) * (0.75 + 0.25 * smoothstep(0.0, 1.5, vW.y));
-  float lum = curve(vAtt.x * l + vAtt.w);
+  float lum = curve(TONE * l + (uBurn > 0.5 && BK > 0.15 ? 0.0 : vAtt.w));
   bool red = code > 0.9;
   if (uHatch < 0.5) { o = vec4(lum, code, id, uKeep > 0.5 ? 0.75 : 1.0); return; }
-  bool paper = vAtt.x >= 0.28 || red;
+  bool paper = TONE >= 0.28 || red;
   bool alt = false;
   if (vPat.z > 0.5) { float c = floor(vPat.x + vPat.y) + floor(vPat.x - vPat.y); alt = mod(c, 2.0) > 0.5; }
   // a1, a2 — вдоль линий семейств f1, f2 (по ним сухое перо оставляет пропуски)
@@ -815,7 +920,7 @@ void shade() {
     pc = red ? 0.8 : 0.4; ic = 0.2;
     if (D > 0.94 && !red) {
       // глухая тень: сплошная ночь, по ней редкий светлый штрих по форме — чем светлее вещь, тем он чаще (ступени и стены в тени читаются)
-      ink = strokes(f1, vAtt.x * 0.34) * k1; pc = 0.2; ic = 0.4; tone = 0.03;
+      ink = strokes(f1, TONE * 0.34) * k1; pc = 0.2; ic = 0.4; tone = 0.03;
     } else {
       ink = D > 0.94 ? 1.0 : max(strokes(f1, D) * k1, strokes(f2, (D - 0.5) * 1.7) * k2);
       tone = D > 0.94 ? 0.0 : 0.3 + 0.7 * lum;
@@ -850,20 +955,24 @@ void shade() {
 // пути она вся на месте — и сквозь точки встаёт контур, а сами они редеют до последней. Тёплое и киноварь — своей краской с первой точки
 const float SIFT_ALL = 1.6, SIFT_LINE = 0.66;
 void main() {
-  if (uSift > 0.999) { shade(); return; }
+  float sift = uBurn > 0.5 && vBurn.w < -2.5 ? min(uSift, max((uFront - vBurn.x) / ${SIFT_W.toFixed(1)}, 0.001)) : uSift;                  // обломки, что лежат не под прежней вещью, — так же, как целая вещь из груды
+  if (sift > 0.999) { shade(); return; }
   float q = (float(BAYER[(int(gl_FragCoord.y) & 3) * 4 + (int(gl_FragCoord.x) & 3)]) + 0.5) / 16.0;
-  if (q > uSift * SIFT_ALL) discard;
+  if (q > sift * SIFT_ALL) discard;
   shade();
-  if (uSift < SIFT_LINE) o.a = uKeep > 0.5 ? 0.25 : 0.0;
-  if (q > uSift * 1.3 - 0.2 && o.g < 0.55) { o.r = 1.0; o.g = 0.4; }
+  if (sift < SIFT_LINE) o.a = uKeep > 0.5 ? 0.25 : 0.0;
+  if (q > sift * 1.3 - 0.2 && o.g < 0.55) { o.r = 1.0; o.g = 0.4; }
 }`;
 
 const MODEL_DEPTH_FS = `#version 300 es
 precision highp float;
-in vec3 vW; in vec3 vN; flat in vec4 vAtt; in vec4 vPat;
+in vec3 vW; in vec3 vN; flat in vec4 vAtt; in vec4 vPat; in vec4 vBurn;
 uniform int uRevealN;
 uniform vec4 uReveal[4];
+uniform float uBurn;
+${BURN_GLSL}
 void main() {
+  if (uBurn > 0.5) { float live, left = burnLeft(vBurn, vW.xz + uWorld, live); if (vBurn.w < -2.5 ? left > -${SIFT_W.toFixed(1)} : vBurn.w < -0.5 ? left >= 0.0 : left < 0.0) discard; }
   if (uRevealN > 0) {
     float rk = 0.0;
     for (int i = 0; i < 4; i++) {
@@ -913,6 +1022,7 @@ uniform mat4 uVP;
 uniform vec3 uEye, uPass;        // uPass: где идущий, вернувшийся снаружи (x, z), и насколько пламя расступилось
 uniform vec4 uFl;                // шаг мира, проход лёг 0…1, точек кадра на единицу в единице от глаза, «меньше движения»
 uniform vec2 uBlow;              // ветер
+uniform float uPal;              // кромка растущего костра (burnfire.js): низкий пал — издали выше не становится
 flat out float vCode;
 const float TAU = 6.2831853;
 float h1(float n) { return fract(sin(n * 127.1 + 3.17) * 43758.5453); }
@@ -944,7 +1054,7 @@ void main() {
   float wv = sin(dot(aP.xz, vec2(0.047, 0.029)) - t * 0.85 + 1.4 * sin(dot(aP.xz, vec2(-0.011, 0.017)) + t * 0.23));
   H *= far * (0.95 + 0.09 * wv + 0.05 * sin(t * (1.1 + seed) + seed * 50.0));
   // снаружи, из глубины пустыни, стена выше: над гребнями видно, куда назад («обратно — всегда»); изнутри она прежняя
-  H *= 1.0 + 1.8 * smoothstep(0.15, 0.5, dot(te.xz / dist, vec2(cos(an), sin(an)))) * smoothstep(420.0, 950.0, dist);
+  H *= 1.0 + (1.0 - uPal) * 1.8 * smoothstep(0.15, 0.5, dot(te.xz / dist, vec2(cos(an), sin(an)))) * smoothstep(420.0, 950.0, dist);
   if (kind > 2.5) H *= 0.64 + 0.36 * uFl.y;                            // стенки прохода: огонь лёг — они встают по плечо
   // вершина рвётся: кончик отходит лоскутом, язык садится и снова тянется
   float T = 3.2 + 2.6 * h1(seed * 91.0), cyc = t / T + seed * 7.3, p = fract(cyc), tears = step(0.3, h1(floor(cyc) * 0.37 + seed * 61.0)) * (1.0 - uFl.w);   // «меньше движения» — лоскутов нет
@@ -1853,7 +1963,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     model: program(gl, MODEL_VS, MODEL_FS), modelD: program(gl, MODEL_VS, MODEL_DEPTH_FS),
     point: program(gl, POINT_VS, POINT_FS), dust: program(gl, DUST_VS, DUST_FS), post: program(gl, POST_VS, POST_FS),
   };
-  const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, sparks: null, dustPts: null, flames: null, w: 0, h: 0, nightRoad, nightRoadAt: [0, 0] };
+  const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, sparks: null, dustPts: null, flames: null, pal: null, w: 0, h: 0, nightRoad, nightRoadAt: [0, 0] };
   R.holes = packHoles();
   // проёмы сцены: ellipses — [x, z, rx, rz]; polys — [[x, z], …] выпуклые, до восьми вершин
   R.setHoles = (h = {}) => { R.holes = packHoles(h); return R.holes; };
@@ -1916,9 +2026,10 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     const v = vao();
     buf(L.pos); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     buf(L.nrm); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+    if (L.burn) { buf(L.burn); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0); }   // мера огня в узлах (burn.js)
     buf(L.idx, gl.ELEMENT_ARRAY_BUFFER);
     gl.bindVertexArray(null);
-    R.levels.push({ vao: v, bufs: made, n: L.idx.length, toneTex, decalTex, heightTex, roadTex, hn: [L.nx, L.ny], rect: L.rect, shadow: L.shadow !== false });
+    R.levels.push({ vao: v, bufs: made, n: L.idx.length, toneTex, decalTex, heightTex, roadTex, hn: [L.nx, L.ny], rect: L.rect, shadow: L.shadow !== false, burn: !!L.burn });
   };
   const quad = new Float32Array([-0.5, 0, 0.5, 0, -0.5, 1, 0.5, 1]);
   R.setCards = (data, count, atlasTex) => {            // data: по 12 чисел на карточку
@@ -1935,9 +2046,10 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     buf(mesh.nrm); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
     buf(mesh.uv); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
     if (mesh.mat) { buf(mesh.mat); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 0, 0); }   // объём из плана: как лежит штрих
+    if (mesh.burn) { buf(mesh.burn); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 0, 0); }   // подписи огня (burnlook.js burnVerts)
     buf(mesh.idx, gl.ELEMENT_ARRAY_BUFFER);
     gl.bindVertexArray(null);
-    R.solids.push({ vao: v, bufs: made, n: mesh.idx.length, atlasTex, on: true });
+    R.solids.push({ vao: v, bufs: made, n: mesh.idx.length, atlasTex, on: true, burn: !!mesh.burn });
     return R.solids[R.solids.length - 1];
   };
   // формы: key — имя (по нему включают и обновляют); dynamic — пересобирается каждый кадр (огонь, фигура);
@@ -1955,6 +2067,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
       m.bn = buf(mesh.nrm, gl.ARRAY_BUFFER, usage); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
       m.ba = buf(mesh.att, gl.ARRAY_BUFFER, usage); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
       m.bq = buf(mesh.pat, gl.ARRAY_BUFFER, usage); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+      if (mesh.burn) { buf(mesh.burn); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 0, 0); m.burn = true; }   // подписи огня: у неподвижных форм (burnlook.js)
       m.bi = buf(mesh.idx, gl.ELEMENT_ARRAY_BUFFER, usage); m.bufs = made;
       gl.bindVertexArray(null);
       R.models.set(key, m);
@@ -1984,10 +2097,12 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
   // огонь кольца (rimfire.js rimFlames): по 8 чисел на язык. Языки разложены по клеткам земли: в кадр идут только клетки, что видны,
   // дальние — простым шаблоном (flameBlocks). Угли прохода (вид 4) — своим и только когда он лёг. Пусто — прежние буферы прочь,
   // и прохода в кадре нет; программа собирается с первым огнём
-  R.setFlames = data => {
-    if (R.flames) for (const o of [R.flames, R.flames.far, R.flames.embers]) drop(o);
-    R.flames = null;
-    const n = data ? data.length / 8 : 0; if (!n) return;
+  // Второй огонь — кромка растущего костра (burnfire.js palFlames, R.setPal): те же языки, свои буферы
+  const dropFlames = f => { if (f) for (const o of [f, f.far, f.embers]) drop(o); };
+  R.setFlames = data => { dropFlames(R.flames); R.flames = flameSet(data); };
+  R.setPal = data => { dropFlames(R.pal); R.pal = flameSet(data); };
+  const flameSet = data => {
+    const n = data ? data.length / 8 : 0; if (!n) return null;
     if (!P.flame) P.flame = program(gl, FLAME_VS, FLAME_FS);
     const { live, ash, blocks } = flameBlocks(data);
     const make = (shape, d) => {                          // d — языки этого набора или уже готовый буфер
@@ -2000,14 +2115,15 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
       gl.bindVertexArray(null);
       return { vao: v, bufs: made, at, n: d.length / 8 || 0, k: shape.i.length };
     };
-    R.flames = make(flameShape(), live); R.flames.blocks = blocks;
-    R.flames.far = make(flameShape(true), R.flames.at); R.flames.embers = ash.length ? make(emberShape(), ash) : null;
+    const f = make(flameShape(), live); f.blocks = blocks;
+    f.far = make(flameShape(true), f.at); f.embers = ash.length ? make(emberShape(), ash) : null;
+    return f;
   };
   // сцену — долой (перед сборкой другого места): буферы и картинки прежней освобождаются
   R.reset = () => {
     for (const L of R.levels) { drop(L); for (const t of [L.toneTex, L.decalTex, L.heightTex, ...(L.roadTex ? [L.roadTex.r, L.roadTex.g, L.roadTex.land] : [])]) if (t) gl.deleteTexture(t); }
     for (const o of [...R.solids, ...R.models.values(), R.cards, R.points, R.sparks, R.dustPts]) drop(o);
-    R.setFlames(null);
+    R.setFlames(null); R.setPal(null);
     if (R.cards && R.cards.atlasTex) gl.deleteTexture(R.cards.atlasTex);
     R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.sparks = null; R.dustPts = null; R.holes = packHoles();
     rotDrop();                                           // прошлое ленты — тоже прежнего места
@@ -2054,6 +2170,9 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     gl.uniform1i(u.uShadow, 2);
     gl.uniform4fv(u.uLights, F.lights); gl.uniform1fv(u.uLightK, F.lightK);
   };
+  // костёр растёт: где огонь сейчас (F.front; не дан — ничего не горит) и где на мире стоит сцена
+  const NO_HOT = new Float32Array(8);
+  const setFire = (pr, F) => { gl.uniform1f(pr.u.uFront, F.front ?? -1e9); gl.uniform2f(pr.u.uWorld, F.world ? F.world[0] : 0, F.world ? F.world[1] : 0); if (pr.u.uEyeB) gl.uniform3fv(pr.u.uEyeB, F.eye); if (pr.u.uHot) gl.uniform4fv(pr.u.uHot, F.hot || NO_HOT); };
 
   function drawScene(F, VP, depthOnly) {
     // земля
@@ -2072,9 +2191,12 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     }
     // ночная дорога: кромки, тон полотна ночью, ночь дороги по свету кадра; у яруса без полотна — w = 0
     const nr = R.nightRoad && !depthOnly ? [R.nightRoad !== 'surface' ? 1 : 0, R.nightRoad !== 'edges' ? NIGHT_ROAD_TONE : ROAD_TONE, nightRoadKey(F)] : null;
+    const fire = F.front !== undefined;
+    if (!depthOnly) { setFire(pt, F); gl.uniform1f(pt.u.uBreath, F.breath ?? 0.5); }
     for (const L of R.levels) {
       if (depthOnly && !L.shadow) continue;
       if (!depthOnly) {
+        gl.uniform1f(pt.u.uBurn, fire && L.burn ? 1 : 0);
         gl.uniform4fv(pt.u.uToneRect, L.rect);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, L.toneTex);
         gl.uniform1f(pt.u.uHasDecal, L.decalTex ? 1 : 0);
@@ -2093,14 +2215,14 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     const ps = depthOnly ? P.solidD : P.solid;
     gl.useProgram(ps.p);
     gl.uniformMatrix4fv(ps.u.uVP, false, VP);
-    gl.uniform1i(ps.u.uAtlas, 3);
+    gl.uniform1i(ps.u.uAtlas, 3); setFire(ps, F);
     if (!depthOnly) { setLight(ps, F); if (F.lightsS) gl.uniform4fv(ps.u.uLights, F.lightsS); }   // постройкам — свой ряд огней: окно тюльпана светит перед своей стеной (main.js lightOf)
     // штрих построек держит тон носителя кадра: его доля кости (main.js — таблицы inktone.js), строка шва, ключ и туман — как у оттиска
     if (!depthOnly) { gl.uniform4fv(ps.u.uInk, F.ink || INK0); gl.uniform1f(ps.u.uMedLine, F.medLine ?? 1); gl.uniform1f(ps.u.uResY, R.h); gl.uniform1f(ps.u.uLow, lowKey(F)); gl.uniform1f(ps.u.uFogD, F.fogD ?? 1e9); gl.uniform1f(ps.u.uFogLum, F.fogLum ?? 0); }
     { const rn = F.revealN || 0; gl.uniform1i(ps.u.uRevealN, rn); if (rn) gl.uniform4fv(ps.u.uReveal, F.reveal); }
     for (const S of R.solids) {
       if (!S.on) continue;
-      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, S.atlasTex);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, S.atlasTex); gl.uniform1f(ps.u.uBurn, fire && S.burn ? 1 : 0);
       if (!depthOnly) { gl.uniform1f(ps.u.uOwn, S.own ? 1 : 0); gl.uniform1f(ps.u.uRedNight, S.redMass && F.night ? 1 : 0); }
       if (!depthOnly) { gl.uniform1f(ps.u.uStroke, R.bstroke && S.ring ? S.ring : 0); gl.uniform1f(ps.u.uDry, F.dry || 0); }   // штрих кольца — у объёма из плана (без ?bstroke=0); перо сохнет, как у форм
       gl.bindVertexArray(S.vao);
@@ -2114,9 +2236,11 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
       { const w = F.wind || [1, 0, 0, 0], g = F.gust || [0, 0, 0, 0]; gl.uniform4f(pm.u.uWind, w[0], w[1], w[2], w[3]); gl.uniform4f(pm.u.uGust, g[0], g[1], g[2], g[3]); }   // тень качается вместе с деревом
       if (!depthOnly) { setLight(pm, F); gl.uniform1f(pm.u.uHatch, F.hatch ? 1 : 0); gl.uniform1f(pm.u.uDry, F.dry || 0); gl.uniform3fv(pm.u.uEye, F.eye); }
       { const rn = F.revealN || 0; gl.uniform1i(pm.u.uRevealN, rn); if (rn) gl.uniform4fv(pm.u.uReveal, F.reveal); }
+      setFire(pm, F);
       for (const m of R.models.values()) {
         if (!m.on || !m.n || (depthOnly && !m.shadow) || (m.sift ?? 1) < (depthOnly ? 0.999 : 0.001)) continue;
         if (m.cull === 'front') { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); }
+        gl.uniform1f(pm.u.uBurn, fire && m.burn ? 1 : 0);
         if (!depthOnly) gl.uniform1f(pm.u.uRedNight, m.redMass && F.night ? 1 : 0);   // ночью киноварь массой формы — тоном, как у построек
         if (!depthOnly) { gl.uniform1f(pm.u.uKeep, m.keep ? 1 : 0); gl.uniform1f(pm.u.uSift, m.sift ?? 1); }
         gl.bindVertexArray(m.vao);
@@ -2131,7 +2255,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
       gl.uniformMatrix4fv(pc.u.uVP, false, VP);
       gl.uniform3fv(pc.u.uCam, F.eye);
       gl.uniform1f(pc.u.uToLight, depthOnly ? 1 : 0);
-      gl.uniform1i(pc.u.uAtlas, 3);
+      gl.uniform1i(pc.u.uAtlas, 3); setFire(pc, F); gl.uniform1f(pc.u.uBurn, fire ? 1 : 0);
       setLight(pc, depthOnly ? { ...F, shadows: false } : F);
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, R.cards.atlasTex);
       gl.bindVertexArray(R.cards.vao);
@@ -2145,10 +2269,10 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     const L = [...R.models.values()].filter(m => m.keep && m.on && m.n), d = P.modelD.u, w = F.wind || [1, 0, 0, 0], g = F.gust || [0, 0, 0, 0];
     if (!L.length) return;
     const draw = () => { for (const m of L) { gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); } };
-    gl.useProgram(P.modelD.p); gl.uniformMatrix4fv(d.uVP, false, VP); gl.uniform4f(d.uWind, w[0], w[1], w[2], w[3]); gl.uniform4f(d.uGust, g[0], g[1], g[2], g[3]); gl.uniform1i(d.uRevealN, 0);
+    gl.useProgram(P.modelD.p); gl.uniformMatrix4fv(d.uVP, false, VP); gl.uniform4f(d.uWind, w[0], w[1], w[2], w[3]); gl.uniform4f(d.uGust, g[0], g[1], g[2], g[3]); gl.uniform1i(d.uRevealN, 0); gl.uniform1f(d.uBurn, 0);
     gl.colorMask(false, false, false, false); gl.depthFunc(gl.ALWAYS); gl.depthRange(1, 1); draw();
     gl.depthRange(0, 1); gl.depthFunc(gl.LEQUAL); gl.colorMask(true, true, true, true);
-    gl.useProgram(P.model.p); gl.uniform1f(P.model.u.uRedNight, 0); gl.uniform1f(P.model.u.uSift, 1); gl.uniform1f(P.model.u.uKeep, 1); draw();
+    gl.useProgram(P.model.p); gl.uniform1f(P.model.u.uBurn, 0); gl.uniform1f(P.model.u.uRedNight, 0); gl.uniform1f(P.model.u.uSift, 1); gl.uniform1f(P.model.u.uKeep, 1); draw();
   }
 
   // F: { eye, right, up, fwd, tanX, tanY, near, far, sunDir, amb, sun, night, shadows, shadowMat, shadowVP, lights, lightK, ... }
@@ -2173,19 +2297,21 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     const proj = M4.perspective(F.tanX, F.tanY, F.near, F.far);
     const VP = M4.mul(proj, M4.view(F.right, F.up, F.fwd, F.eye));
     drawScene(F, VP, false);
-    if (F.flames && R.flames) {                           // огонь кольца: ни языков, ни F.flames — кадр прежний
-      const L = F.flames, u = P.flame.u, w = L.wind || [0, 0], q = L.pass || [0, 0, 0];
+    // огонь кольца и кромка костра: ни языков, ни их доли в F (flames, pal) — кадр прежний
+    for (const [set, L, pal] of [[R.flames, F.flames, 0], [R.pal, F.pal, 1]]) {
+      if (!set || !L) continue;
+      const u = P.flame.u, w = L.wind || [0, 0], q = L.pass || [0, 0, 0];
       gl.useProgram(P.flame.p);
-      gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uEye, F.eye); gl.uniform3f(u.uPass, q[0], q[1], q[2]); gl.uniform2f(u.uBlow, w[0], w[1]);
+      gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uEye, F.eye); gl.uniform3f(u.uPass, q[0], q[1], q[2]); gl.uniform2f(u.uBlow, w[0], w[1]); gl.uniform1f(u.uPal, pal);
       gl.uniform4f(u.uFl, (L.tick || 0) % 216000, L.open || 0, (R.h / 2) / F.tanY, L.calm ? 1 : 0);   // шаг — по кругу в час: дальше числам шейдера не хватает точности
-      gl.bindBuffer(gl.ARRAY_BUFFER, R.flames.at);
-      for (const b of R.flames.blocks) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, set.at);
+      for (const b of set.blocks) {
         const lod = blockLod(b, F); if (!lod) continue;
-        const f = lod === 1 ? R.flames : R.flames.far;
+        const f = lod === 1 ? set : set.far;
         gl.bindVertexArray(f.vao); for (let k = 0; k < 2; k++) gl.vertexAttribPointer(1 + k, 4, gl.FLOAT, false, 32, b.at * 32 + k * 16);
         gl.drawElementsInstanced(gl.TRIANGLES, f.k, gl.UNSIGNED_SHORT, 0, b.n);
       }
-      if (R.flames.embers) { const f = R.flames.embers; gl.bindVertexArray(f.vao); gl.drawElementsInstanced(gl.TRIANGLES, f.k, gl.UNSIGNED_SHORT, 0, f.n); }
+      if (set.embers) { const f = set.embers; gl.bindVertexArray(f.vao); gl.drawElementsInstanced(gl.TRIANGLES, f.k, gl.UNSIGNED_SHORT, 0, f.n); }
     }
     if (F.rot && F.rot.k >= AT.TAPE) keepWhole(F, VP);
     if (R.points && R.points.n) {

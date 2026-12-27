@@ -8,7 +8,7 @@
 // ═══════════════════════════════════════
 import { C } from './mesh.js';
 import { T, hh, TAU, BONE, BONE_D, NIGHT, RED_S } from './inks.js';
-import { plate, plateOutline, rebar, chunk, heap, span, ibeam, wire, drift, mossPad, tin, dice, spline, CONC, IRONW, CUT, HOLE, FLAT } from './ruinkit.js';
+import { plate, plateOutline, rebar, chunk, heap, span, ibeam, wire, drift, mossPad, tin, dice, spline, CONC, IRONW, CUT, HOLE, FLAT, KIT } from './ruinkit.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const LINE = { tone: 1, code: C.BONE, emis: 0 };                                  // сплошная кость: мел и краска знаков читаются при любом свете
@@ -155,6 +155,7 @@ function wheelset(m, x, y, z, turn) {
 }
 // куст высокой травы: узкие листья, каждый — две грани, кончик клонится наружу; sway — куда он ушёл по ветру
 function grass(m, x, z, h, n, R, seed, g, sway = 0) {
+  if (!KIT.moss) return;                                                        // на свежем пепелище травы ещё нет
   const q = dice(seed), ids = [m.id(), m.id()];
   for (let k = 0; k < n; k++) {
     const a = k * 2.4 + q(-0.4, 0.4), r = R * q(0.1, 0.8), px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r * 0.6, H = h * q(0.45, 1.15), lx = Math.sin(a) * H * q(0.12, 0.5) + sway * H / h, lz = Math.cos(a) * H * q(0.02, 0.2), b = q(-0.7, 0.7), w = q(0.15, 0.27), cx = Math.cos(b) * w, cz = Math.sin(b) * w, y = g(px, pz) - 0.5, o = T(0.26, { id: ids[k & 1] });

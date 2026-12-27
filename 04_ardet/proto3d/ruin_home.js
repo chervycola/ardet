@@ -100,7 +100,7 @@ const YARD = [HOUSE_CLEAR[0], 42, -37, 9];                                      
 export const RUIN_HOME = [
   ['wake_house', buildRuinHouse, 2, [0, 0], RUIN_HOUSE_BLOCKERS, YARD, { holes: [['p', ...HOUSE_HOLE]], floor: houseFloor, floorBox: [-18.6, 18.6, -30.6, 2.2], live: liveRuinHouse, view: [70, 4],
     // из «стены, крыша, дверь» цела одна дверь: она и есть целая вещь — стоит у всех
-    whole: { forAll: true, at: [0, 7, 1.4], r: 7, size: 7, words: ['Единственный целый дом'], stamp: 'once' } }],
+    whole: { forAll: true, at: [0, 7, 1.4], r: 7, size: 7, words: [{ say: 'Здесь просыпаются.' }], stamp: 'once' } }],
   // ящик у двери — первая бумага развалин: извещение о неявке в место, которого нет
   ['house_mailbox', buildRuinMailbox, 1, [17, 0], [[0, 0, 2.2]], null, { whole: { forAll: true, at: [4, 13, 3], r: 12, size: 8, words: ['В почтовом ящике — извещение'], stamp: 'returned' } }],
 ];

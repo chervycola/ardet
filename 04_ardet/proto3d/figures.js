@@ -475,8 +475,10 @@ export function buildFolk(m, o, tk) {
 // ── ВЕЩИ ЖИТЕЛЕЙ ── то, что в рисунке стоит при жителе; меры — точки рисунка, лицом по +z
 // флигель бюро находок: окошко без номера, за ним стеллаж с бирками и приёмщик — голова и плечи (уходит вглубь сверять
 // и возвращается). k — во сколько раз флигель крупнее рисунка (он — часть Канцелярии); человек в окне — в свой рост
-export function buildAnnex(m, tk, k = 2) {
+// part — 'thing' — сам флигель, 'man' — один приёмщик: человек съезжает раньше огня, а флигель горит вместе с Канцелярией (main.js, F.thing)
+export function buildAnnex(m, tk, k = 2, part = '') {
   const W2 = 10 * k, Hh = 22 * k, Dp = 13 * k, WALL = T(0.62);
+  if (part !== 'man') {
   m.box(-W2, 0, -Dp, W2, Hh, 0, { ...WALL, skip: 'f' }); m.box(-W2 - 0.8 * k, Hh, -Dp - 0.8 * k, W2 + 0.8 * k, Hh + 1.6 * k, 0.8 * k, T(0.2));
   const hole = { x0: -6 * k, x1: 6 * k, y0: 9 * k, y1: 17 * k, depth: 5 * k, back: { ...NIGHT, tone: 0.03 }, jamb: T(0.24) };
   wall(m, -W2, W2, 0, Hh, 0, [hole], WALL);
@@ -484,7 +486,8 @@ export function buildAnnex(m, tk, k = 2) {
   // стеллаж в глубине: полки и бирки — киноварь, кость, пепел
   { const zs = -5 * k + 0.3, id = m.id(); for (const y of [11.6, 14.4]) m.box(-5.6 * k, y * k, zs, 5.6 * k, y * k + 0.3 * k, zs + 1.6 * k, T(0.3, { id }));
     [RED_S, BONE, ASH].forEach((ink, i) => m.box((-4.6 + i * 3.6) * k, 14.7 * k, zs + 1.0 * k, (-3.2 + i * 3.6) * k, 16.1 * k, zs + 1.3 * k, { ...ink, id: m.id() })); }
-  if ((((tk + 900) % 1800) + 1800) % 1800 < 1500) {                                             // приёмщик у окна
+  }
+  if (part !== 'thing' && (((tk + 900) % 1800) + 1800) % 1800 < 1500) {                                             // приёмщик у окна
     const y0 = 9 * k - 19 + 0.4;                                                                // плечи — над подоконником
     m.push().move(0.5 * k, y0, -2.6 * k);
     m.lathe([[3.9, 14], [3.5, 18.4], [2.7, 19.5]], 8, { sz: 0.62, cap: 'u', ...T(0.3) });
@@ -495,14 +498,17 @@ export function buildAnnex(m, tk, k = 2) {
   return m;
 }
 // будка суфлёра: низкий козырёк раковиной, внутри тёплый отсвет, видна макушка и рука с тетрадью (листает)
-export function buildPrompterBox(m, tk) {
+export function buildPrompterBox(m, tk, part = '') {
   const SH = T(0.17), n = 8;
+  if (part !== 'man') {
   for (let k = 0; k < n; k++) {                                                                   // раковина: сзади выше, к залу раскрыта
     const a0 = Math.PI * k / n, a1 = Math.PI * (k + 1) / n, P = (a, r, y) => [Math.cos(a) * r, y, -Math.sin(a) * r * 0.8];
     m.quad(P(a0, 8, 0), P(a1, 8, 0), P(a1, 6.6, 9.5), P(a0, 6.6, 9.5), T(k % 2 ? 0.17 : 0.2, { id: m.id() }));
     m.tri(P(a0, 6.6, 9.5), P(a1, 6.6, 9.5), [0, 12, -2.2], SH);
   }
   m.box(-8, 0, -0.4, 8, 2.2, 0.4, T(0.2));
+  }
+  if (part === 'thing') return m;
   m.box(-5, 2.4, -3.2, 5, 4.2, -2.8, { tone: 0.72, code: 0, emis: 0.45, id: m.id() });           // отсвет страниц
   m.push().move(-2.2, 1.2, -1.6).lathe([[2.5, 2.4], [2.3, 4.6], [0, 5.6]], 7, { smooth: true, ...T(0.2) }).pop();   // макушка
   const kx = Math.sin(tk * 0.06) > 0 ? 0.9 : 0;
@@ -521,7 +527,7 @@ export function buildKilnRows(m, tk) {
 }
 
 // ── КТО ГДЕ СТОИТ ── по роли места (loc.npc): at(l) — где ноги на карте мира, yaw — куда повёрнута (от юга к востоку),
-// build(m, tk, l) — фигура и её вещи в своих осях, r — упор, h — на какой высоте взгляд; named — место носит своё
+// build(m, tk, l) — фигура в своих осях, thing(m, l, tk) — вещь, при которой она живёт (флигель, будка, ряды табличек): стоит, и когда человек съехал, r — упор, h — на какой высоте взгляд; named — место носит своё
 // название (это не имя человека). Жители с кроем из таблицы игры встают общим кроем; кого здесь нет — остаётся карточкой
 const resident = id => RESIDENTS.find(r => r.id === id);
 const folkOf = (id, l, tk) => { const S = resident(id), F = S && S.fig ? S.fig(l, tk) : null; return F ? { x: F.x - (l.x + l.w / 2), up: -F.gy, o: F.o } : null; };
@@ -538,11 +544,11 @@ export const FIGURES = {
     } },
   elder: { at: l => [l.x + 12, l.y + 28], yaw: 0, r: 12, h: 24, build: (m, tk) => buildElder(m, tk) },   // сидит внутри палатки (она теперь формой, town.js): в восьми точках за её стойками
   nocturnal: { at: l => [l.x + 16, l.y + 62], yaw: 0, r: 9, h: 40, build: (m, tk) => buildNocturnal(m, tk) },
-  folk_lostfound: { at: l => [l.x + l.w / 2, l.y + l.h], yaw: 0, rect: [-21, 21, -26, 2], h: 26, named: true, build: (m, tk) => buildAnnex(m, tk, 2) },
-  folk_prompter: { at: l => [l.x + l.w / 2, l.y + l.h], yaw: 0, r: 8, h: 6, named: true, build: (m, tk) => buildPrompterBox(m, tk) },
+  folk_lostfound: { at: l => [l.x + l.w / 2, l.y + l.h], yaw: 0, rect: [-21, 21, -26, 2], h: 26, named: true, build: (m, tk) => buildAnnex(m, tk, 2, 'man'), thing: m => buildAnnex(m, 0, 2, 'thing') },
+  folk_prompter: { at: l => [l.x + l.w / 2, l.y + l.h], yaw: 0, r: 8, h: 6, named: true, build: (m, tk) => buildPrompterBox(m, tk, 'man'), thing: m => buildPrompterBox(m, 0, 'thing') },
   folk_kiln: { at: l => [l.x + l.w / 2, l.y + l.h], yaw: 0, r: 0, h: 16, named: true,
+    thing: (m, l, tk) => { m.push().move(13 - l.w / 2, 0, 0); buildKilnRows(m, tk); m.pop(); },
     build: (m, tk, l, E, f) => {
-      m.push().move(13 - l.w / 2, 0, 0); buildKilnRows(m, tk); m.pop();
       const F = folkOf('folk_kiln', l, tk); if (!F) return;
       const o = E && f ? folkStill('folk_kiln', F, f, E, tk) : F.o;
       m.push().move(F.x, F.up, 1).rotY(folkYaw(o)); buildFolk(m, o, tk); m.pop();

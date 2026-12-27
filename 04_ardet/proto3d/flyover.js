@@ -26,8 +26,10 @@ export function flyoverPlan(len, span = 114, free = null) {
 
 // P — точки линии в осях сцены [{ X, Z, s }] от стыка с мостом; o: und, top — низ и верх настила (высоты сцены),
 // hw — полуширина настила, ground(X, Z) — земля, plan — раскладка (flyoverPlan), k — мера моста
-export function buildFlyover(m, P, o) {
-  const { und, top, hw, ground, plan, k = 3 } = o, STEP = 12, n = Math.max(1, Math.ceil(plan.end / STEP)), S = [];
+export function buildFlyover(m, P, o) { flyDeck(m, P, o); return flyPiers(m, P, o); }
+// настил и опоры — порознь: горят они каждый своим срезом (main.js)
+export function flyDeck(m, P, o) {
+  const { und, top, hw, plan, k = 3 } = o, STEP = 12, n = Math.max(1, Math.ceil(plan.end / STEP)), S = [];
   for (let i = 0; i <= n; i++) { const s = plan.end * i / n, q = flyAt(P, s); S.push({ s, X: q.X, Z: q.Z, nx: -q.tz, nz: q.tx, tx: q.tx, tz: q.tz }); }
   // на изломе линии нормаль — средняя между соседями: настил не рвётся
   for (let i = 1; i < S.length - 1; i++) { const a = S[i - 1], b = S[i + 1], nx = a.nx + b.nx, nz = a.nz + b.nz, l = Math.hypot(nx, nz) || 1; S[i].mx = nx / l; S[i].mz = nz / l; }
@@ -52,8 +54,10 @@ export function buildFlyover(m, P, o) {
   { const e = S[S.length - 1]; face(m, [E(e, -1, und), E(e, 1, und), E(e, 1, top), E(e, -1, top)], T(0.34, { id: m.id() }), [e.X + e.tx * 900, und, e.Z + e.tz * 900]);
     const id = m.id(); for (let j = 0; j < 7; j++) { const w = (j / 6 * 2 - 1) * hw * 0.86, y = und + 3 + hh(j, 3, 7) * (top - und - 6), p0 = [e.X + e.mx * w, y, e.Z + e.mz * w], L = 9 + hh(j, 5, 9) * 16, sag = 4 + hh(j, 7, 11) * 14;
       m.tube([p0, [p0[0] + e.tx * L * 0.5, y - sag * 0.2, p0[2] + e.tz * L * 0.5], [p0[0] + e.tx * L + e.mx * (hh(j, 9, 3) - 0.5) * 6, y - sag, p0[2] + e.tz * L + e.mz * (hh(j, 9, 3) - 0.5) * 6]], 0.5, 3, { ...RUST, id }); } }
-  // опоры: столб рядами опалубки и оголовок; стоят по ходу линии, до земли и чуть в неё
-  const feet = [];
+}
+// опоры: столб рядами опалубки и оголовок; стоят по ходу линии, до земли и чуть в неё
+export function flyPiers(m, P, o) {
+  const { und, ground, plan, k = 3 } = o, feet = [];
   for (const s of plan.piers) { const q = flyAt(P, s), g = ground(q.X, q.Z), a = Math.atan2(q.tx, q.tz) - Math.PI / 2, pl = 6 * k, pw = 6.5 * k;
     m.push().move(q.X, g - 2 * k, q.Z).rotY(a); courses(m, -pl, -pw, pl, pw, 0, und - (g - 2 * k) - 2 * k, 4 * k, 0.5, Math.round(s)); m.box(-pl - k, und - (g - 2 * k) - 2 * k, -pw - 1.4 * k, pl + k, und - (g - 2 * k), pw + 1.4 * k, T(0.62)); m.pop();
     feet.push({ X: q.X, Z: q.Z, r: Math.hypot(pl, pw) * 0.82 }); }

@@ -122,7 +122,7 @@ export function initShell(h) {
     if (entry) entry.style.display = 'none';
     document.documentElement.classList.add('p3in');
     const r = resume; resume = null;
-    if (r && h.jump({ x: r.x, y: r.y, phase: r.phase, ruin: r.ruin }, true)) return;   // лист обновился под рукой: на то же место и в тот же час, без пробуждения
+    if (r && h.jump({ x: r.x, y: r.y, phase: r.phase }, true)) return;   // лист обновился под рукой: на то же место и в тот же час, без пробуждения
     h.enter({ quiet: false });
   }
   const title = initTitle({ onGo: go });
@@ -135,7 +135,7 @@ export function initShell(h) {
   if (liaisonOn()) {
     initLiaison({
       // до входа странник нигде: дом. С местом уходит час мира (сутки идут сами): лист обновился под рукой — час тот же
-      here: () => { if (!entered) return { where: 'house', x: 0, y: 0 }; const p = h.pos(), o = hereOf(h.W, p.x, p.y, h.inHouse(), h.gone), ph = h.phase ? h.phase() : NaN; if (Number.isFinite(ph)) o.phase = Math.round(ph * 1000) / 1000; const q = h.run ? h.run() : null; if (q) o.ruin = q; return o; },
+      here: () => { if (!entered) return { where: 'house', x: 0, y: 0 }; const p = h.pos(), o = hereOf(h.W, p.x, p.y, h.inHouse(), h.gone), ph = h.phase ? h.phase() : NaN; if (Number.isFinite(ph)) o.phase = Math.round(ph * 1000) / 1000; return o; },
       jump: to => (entered ? h.jump(to, false) : false),
       shot: h.shot,
       onPaper: h.paper,
@@ -148,7 +148,7 @@ export function initShell(h) {
       // лист обновился под рукой — странник там, где стоял: без заглавной и без пробуждения; был дома — проснётся дома
       resume: r => {
         if (entered || !r || r.where !== 'street' || !Number.isFinite(r.x) || !Number.isFinite(r.y)) return;
-        resume = { x: r.x, y: r.y, phase: r.phase, ruin: r.ruin }; want = true;
+        resume = { x: r.x, y: r.y, phase: r.phase }; want = true;
         // жеста входа не было — звук разблокирует первое же нажатие (заставка при этом не играет: эфир — по месту)
         const wake = () => { try { if (window.ArdetAudio) window.ArdetAudio.unlock(); } catch (e) { /* звука нет */ } for (const ev of ['pointerdown', 'keydown']) window.removeEventListener(ev, wake, true); };
         for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, wake, true);
@@ -178,13 +178,14 @@ export function initShell(h) {
       const A = window.ArdetAudio, t = performance.now(), dt = Math.min(0.5, (t - airT) / 1000); airT = t;
       if (!entered || !A || !A.setVolume || !h.ready()) return;
       own = ownStep(own, A.nowPlaying);
-      const v = hushStep(air, !!(h.dead && h.dead()) && !h.seaming() && !own, dt); if (v !== air) A.setVolume(air = v);   // на шве эфир слышен: он и есть звук перехода
+      const v = hushStep(air, !!(h.dead && h.dead()) && !own, dt); if (v !== air) A.setVolume(air = v);
     } catch (e) { /* оболочка мир не роняет */ }
   }, 60);
 
   return {
     worldReady() { waitLine(false); tryEnter(); }, entered: () => entered,
-    seam(ev, z) { try { if (entered) seamSound(window.ArdetAudio, ev, z); } catch (e) { /* звук мир не роняет */ } },
+    // шов — звук эфира между станциями; из пепла в пепел ловить нечего: перехода не слышно, и трек сгоревшей эпохи не встаёт
+    seam(ev, z) { try { if (!entered) return; const A = window.ArdetAudio; if (h.dead && h.dead()) { if (ev !== 'start' && A && A.seamEnd) A.seamEnd(); return; } seamSound(A, ev, z); } catch (e) { /* звук мир не роняет */ } },
     // упал в брейнрот — его трек в опись и следующим (как у прежней игры: main.js brainrot.freeze)
     fell() { try { const A = window.ArdetAudio; if (entered && A && A.open) A.open('brainrot'); } catch (e) { /* звук мир не роняет */ } },
   };

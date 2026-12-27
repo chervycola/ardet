@@ -88,11 +88,12 @@ const SPEC = {
   },
   cypress(m, v, d) { const h = 24 + (v % 3) * 3; m.tube([[0, 0, 0], [0, 3, 0]], 0.6, 3, BARK); spindle(m, 2, h, 3.4, 0.75, v, d, FOL_D); },
   poplar(m, v, d) { const h = 34 + (v % 3) * 2; m.tube([[0, 0, 0], [0, 6, 0]], 0.6, 3, BARK); spindle(m, 4, h, 3.6, 0.6, v, d, FOL); },
-  palm(m, v, d) {
+  palm(m, v, d, snow, bare) {
     const h = 22 + (v % 3) * 3, lean = (v % 2 ? 1 : -1) * (2 + v % 3), pts = [], at = y => lean * (y / h) ** 2 * 2;
     for (let k = 0; k <= 6; k++) { const y = h * k / 6; pts.push([at(y), y, 0]); }
     m.tube(pts, u => 1.15 - 0.25 * u, d ? 6 : 4, T(0.26));
     if (d) { const id = m.id(); for (let y = 1.5; y < h; y += 3) m.push().move(at(y), y, 0).lathe([[1.28 - 0.25 * y / h, 0], [1.28 - 0.25 * y / h, 0.5]], 6, { ...T(0.5), id, smooth: true }).pop(); }   // ствол кольцами
+    if (bare) return;                                                            // обгорела: один гнутый ствол
     const tx = at(h), leaves = [[-9, -2], [-7, -5], [-3, -7], [3, -7], [7, -5], [9, -2], [-5, 1], [5, 1]], n = d ? 4 : 2;
     leaves.forEach(([lx, ly], i) => {                                            // листья веером: дугой вверх и вниз
       const az = i / leaves.length * TAU + v, pp = [];
@@ -229,9 +230,9 @@ export function buildTree(m, tr, d = 1) {
   m.push().rotY(hh(Math.round(tr.x), Math.round(tr.gy), 7) * TAU).scale(k);
   const px = m.M[9], by = m.M[10], pz = m.M[11];
   STRANDS = [];
-  SPEC[sp](m, tr.v | 0, d, !!tr.snow);
+  SPEC[sp](m, tr.v | 0, d, !!tr.snow, !!tr.bare);
   m.pop();
-  const strands = STRANDS, flex = FLEX[sp] || 0, v1 = m.p.length / 3;
+  const strands = STRANDS, flex = FLEX[sp] || 0, v1 = m.p.length / 3; m.hang = strands.map(([a, b, top]) => [a, b, top * k]);   // плети этого дерева: с какой высоты висят (костёр: main.js plant)
   STRANDS = null;
   if (flex > 0) {
     let H = 1;
@@ -246,3 +247,7 @@ export function buildTree(m, tr, d = 1) {
   }
   return m;
 }
+
+// что остаётся от дерева за огнём (burn.js): крупное — голым остовом, хвойное — сухой елью, сухостой — обломком; кусты, камыш, пни и бурелом — дотла (null)
+const CHARRED = { spruce: 'deadspruce', pine: 'deadspruce', cypress: 'deadspruce', dead: 'snag', deadspruce: 'snag', snag: 'snag', stump: null, bush: null, log: null, reed: null, deadreed: null, bamboo: null };
+export const charredOf = tr => { if (tr.sp === 'palm') return { ...tr, bare: true }; const sp = tr.sp in CHARRED ? CHARRED[tr.sp] : 'dead'; return sp ? { ...tr, sp, snow: false } : null; };
