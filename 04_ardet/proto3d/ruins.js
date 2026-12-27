@@ -23,7 +23,7 @@ import { RUIN_EAST } from './ruin_east.js';
 // крест с тёплым камнем; колодец — та же земля; автобус и стена афиш — память о погибших: её не ломают и печатей на неё не ставят
 export const RUIN_KEEP = new Set(['campfire', 'jester_home', 'luna_tag', 'firelog', 'pithos', 'crater', 'riverbed', 'lake', 'pit', 'basement', 'crypt', 'nocturnal', 'altar', 'lc_gate', 'gates', 'cross', 'town_well', 'bus', 'posterwall']);
 // дела, которым нужен тот, кого больше нет: рука Лунного над равниной
-export const RUIN_NO_DEED = new Set(['nocturnal']);
+export const RUIN_NO_DEED = new Map([['nocturnal', 'nocturnal_home']]);
 // строки развалин — как в TOWN_BUILDS: [место, сборщик, мера, сдвиг, упоры, поляна, что нужно]; груда собирается всегда. В последнем — своё:
 //   whole { at: [x, y, z], r, size, build(m, g), live(m, tk, g), words: [начала абзацев осмотра] или words(место), stamp } — целая вещь отдельной формой (меры строки, пересекаться с
 //   грудой не должна), где на неё смотреть, что остаётся на бумаге; live — её живое, пока она стоит (мигает курсор); feet — её упоры, пока она стоит; forAll — стоит сразу у всех;

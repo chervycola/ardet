@@ -22,7 +22,7 @@
 // точек, рваными рядами, полосами прошлого (rotprint.js; здесь — CELL_FS, ROT_FS, TAPE_FS): этому оттиск отдаёт коды кадра (uMode 3).
 // ═══════════════════════════════════════
 import { RING_EDGE } from '../src/world/disc.js';                 // гарь: кольца 3–5 печатаются темнее
-import { BURN_LAG, SIFT_W, GAP_UP } from './burnlook.js';                // костёр растёт: за сколько пути огня вещь догорает
+import { BURN_LAG, GAP_UP } from './burnlook.js';                // костёр растёт: за сколько пути огня вещь догорает
 import { moonAt } from './moon.js';                     // где луна в кадре: её потёки печатаются в точках кадра
 import { stepNear, gridOf, inkOf, tearsOf, blocksOf, dropsOf, makeTape, tapeStep, tapeSize, TAPE_LAYERS, makeWipe, wipeStep, unitOf, heatAmp, fireSide, boxOf, screenBox, winsOf, WINS, SINK, AT } from './rotprint.js';   // печать распада
 
@@ -958,7 +958,7 @@ void shade() {
 // пути она вся на месте — и сквозь точки встаёт контур, а сами они редеют до последней. Тёплое и киноварь — своей краской с первой точки
 const float SIFT_ALL = 1.6, SIFT_LINE = 0.66;
 void main() {
-  float sift = uBurn > 0.5 && vBurn.w < -2.5 ? min(uSift, max((uFront - vBurn.x) / ${SIFT_W.toFixed(1)}, 0.001)) : uSift;                  // обломки, что лежат не под прежней вещью, — так же, как целая вещь из груды
+  float sift = uBurn > 0.5 && vBurn.w < -2.5 ? min(uSift, max((uFront - vBurn.x) / vBurn.z, 0.001)) : uSift;                  // обломки, что лежат не под прежней вещью, — так же, как целая вещь из груды
   if (sift > 0.999) { shade(); return; }
   float q = (float(BAYER[(int(gl_FragCoord.y) & 3) * 4 + (int(gl_FragCoord.x) & 3)]) + 0.5) / 16.0;
   if (q > sift * SIFT_ALL) discard;
@@ -975,7 +975,7 @@ uniform vec4 uReveal[4];
 uniform float uBurn;
 ${BURN_GLSL}
 void main() {
-  if (uBurn > 0.5) { float live, left = burnLeft(vBurn, vW.xz + uWorld, live); if (vBurn.w < -2.5 ? left > -${SIFT_W.toFixed(1)} : vBurn.w < -0.5 ? left >= 0.0 : left < 0.0) discard; }
+  if (uBurn > 0.5) { float live, left = burnLeft(vBurn, vW.xz + uWorld, live); if (vBurn.w < -2.5 ? left > -vBurn.z : vBurn.w < -0.5 ? left >= 0.0 : left < 0.0) discard; }
   if (uRevealN > 0) {
     float rk = 0.0;
     for (int i = 0; i < 4; i++) {

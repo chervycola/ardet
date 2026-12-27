@@ -92,8 +92,11 @@ export function looseOf(me, v, over) {
   const share = n ? near / n : 1, thin = (me.x1 - me.x0) * (me.z1 - me.z0) < 200 && me.top > 40; if (thin && share < 0.75) return 'side';                 // водосточная труба у фасада: без стены за спиной висит одним кончиком
   if (share >= 0.45) return '';
   const H = B.filter(b => b[5] > me.top * 0.4); let off = 0; for (let i = 0; i < 100; i++) { const x = me.x0 + (me.x1 - me.x0) * (i % 10 + 0.5) / 10, z = me.z0 + (me.z1 - me.z0) * (Math.floor(i / 10) + 0.5) / 10; if (!H.some(b => x > b[0] - ASIDE && x < b[1] + ASIDE && z > b[2] - ASIDE && z < b[3] + ASIDE)) off++; }
-  return off >= 30 ? 'side' : share < 0.2 ? 'inside' : '';
+  return off >= 30 ? (me.top >= 0.6 * Math.max(...over.list.map(q => q.top)) ? '' : 'side') : share < 0.2 ? 'inside' : '';            // ростом почти с саму вещь (столбы вышки) — это она и есть: стоит из-под среза, а не вырастает заново
 }
+
+// рослый обломок, у которого середина следа мимо прежней вещи (столбы вышки с досками по одну сторону), — всё равно она: ростом с неё и рядом с ней
+const twin = (over, me) => over.list.find(q => q.own && me.top >= 0.6 * q.top && me.x0 < q.x1 && me.x1 > q.x0 && me.z0 < q.z1 && me.z1 > q.z0) || null;
 
 // подписи вершин from…to формы: pos — точки в осях сцены, base — высота подошвы, at(X, Z) — мера огня. Рост H, если не дан, — по самой высокой вершине.
 //   parts — куски формы (partsOfForm): у куска свой рост, у неширокого — и своя мера, одна на весь; у широкого висящее сгорает не позже своей опоры;
@@ -103,7 +106,7 @@ export function looseOf(me, v, over) {
 //   rise — развалина под прежней вещью: over — её куски, развалина открывается сверху вниз, по мере того как та сгорает (остаток −1). Где прежней вещи не
 //   стояло (квартал, упавшая мачта) — поднимается от земли сама, своим ростом (остаток −2), и через late единиц пути: когда та, что рядом, почти догорела.
 // Отдаёт { data, H, b0, b1, parts } — и меру, с которой вещь занимается и на которой кончается
-export function burnVerts(pos, from, to, base, at, { keep = 0, H = 0, rise = false, share = null, parts = null, over = null, late = 0, apart = false, full = false } = {}) {
+export function burnVerts(pos, from, to, base, at, { keep = 0, H = 0, rise = false, share = null, parts = null, over = null, late = 0, apart = false, full = false, sift = 0 } = {}) {
   const under = typeof base === 'function' ? base : () => base;                       // подошва у длинного — своя в каждой точке
   let h = H; if (!h) for (let i = from; i < to; i++) h = Math.max(h, pos[i * 3 + 1] - under(pos[i * 3], pos[i * 3 + 2]));
   if (parts) for (const q of parts.list) if (q.own && q.b === undefined) q.b = at((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2);
@@ -117,20 +120,24 @@ export function burnVerts(pos, from, to, base, at, { keep = 0, H = 0, rise = fal
   const dueOf = (me, x, z, old) => {
     const t = me ? me.top : h, here = me ? mid(me) : at(x, z), cx = me ? (me.x0 + me.x1) / 2 : x, cz = me ? (me.z0 + me.z1) / 2 : z, main = over.list.reduce((a, p) => (!a || p.top > a.top ? p : a), null), on = me ? partOver(over, cx, cz) : old; let was = on && main && on.top * 2 > main.top ? on : main, b, low = full ? t : t / 2;
     if (me && me.loose === 'inside' && me.old) { was = me.old; b = Math.min(at(cx, was.z0), at(cx, was.z1), at(was.x0, cz), at(was.x1, cz)); }                 // в нутре: виден с той поры, как опустилась ближняя к огню стена
-    // сбоку: упал с ближнего тела, что было не ниже его. Пока оно рядом с ним выше, обломка нет — иначе развалина стоит перед целой стеной. Обломок ростом почти с саму
-    // вещь (столб вышки) — это она и есть: ждёт, пока от неё останется треть
+    // сбоку: упал с ближнего тела, что было не ниже его. Пока оно рядом с ним выше, обломка нет — иначе развалина стоит перед целой стеной.
     else if (me && me.loose === 'side') { let bd = Infinity, k = -1; over.bars.forEach((q, i) => { if (!q[6] || q[5] < t * 0.8) return; const d = Math.hypot(Math.max(q[0] - cx, 0, cx - q[1]), Math.max(q[2] - cz, 0, cz - q[3])); if (d < bd) { bd = d; k = i; } });
-      if (k >= 0) { const q = over.bars[k], part = over.list[over.piece[k]], to = (v, a, b) => Math.max(a, Math.min(b, v)); was = part; low = t < part.top * 0.6 ? t : part.top * 0.3; b = part.b ?? Math.min(over.hold ? over.hold[k] : Infinity, Math.max(...[[me.x0, me.z0], [me.x1, me.z0], [me.x0, me.z1], [me.x1, me.z1]].map(([X, Z]) => at(to(X, q[0], q[1]), to(Z, q[2], q[3]))))); } }
+      if (k >= 0) { const q = over.bars[k], part = over.list[over.piece[k]], to = (v, a, b) => Math.max(a, Math.min(b, v)); was = part; low = t; b = part.b ?? Math.min(over.hold ? over.hold[k] : Infinity, Math.max(...[[me.x0, me.z0], [me.x1, me.z0], [me.x0, me.z1], [me.x1, me.z1]].map(([X, Z]) => at(to(X, q[0], q[1]), to(Z, q[2], q[3]))))); } }
     // и пока над ним самим что-то висит (кровля над нутром, настил над завалом), его не видно: срез здесь должен опуститься до его верха
     return Math.max(here + (me && me.loose === 'inside' && was ? burnW(was.top) * cutAt(was.top, Math.min(t, was.top)) : 6), was ? (b ?? was.b ?? mid(was)) + burnW(was.top) * cutAt(was.top, low) : here + late);
   };
+  // кусок стоит из-под среза, а часть его — в стороне (лестница у ноги вышки, опрокинутый монитор): прежняя вещь её не закрывает, и висела бы она верхушкой.
+  // Такой брусок, если сам стоит на земле, проступает целиком, точками, когда срез рядом опустился до его верха
+  const stray = !(rise && over && parts && parts.bars && !apart) ? null : parts.bars.map((q, k) => { const me = parts.list[parts.piece[k]]; if (!me.own || me.loose || q[5] <= KNEE || q[4] > 6) return null; if (me.old === undefined) me.old = partOver(over, (me.x0 + me.x1) / 2, (me.z0 + me.z1) / 2, 3, me.top) || twin(over, me); const o = me.old, X = (q[0] + q[1]) / 2, Z = (q[2] + q[3]) / 2; if (!o || (X > o.x0 - CLOSE && X < o.x1 + CLOSE && Z > o.z0 - CLOSE && Z < o.z1 + CLOSE)) return null; return [Math.max(at(X, Z) + 6, (o.b ?? mid(o)) + burnW(o.top) * cutAt(o.top, Math.min(q[5], o.top))), siftW(Math.max(q[5], q[1] - q[0], q[3] - q[2]))]; });
   const data = new Float32Array((to - from) * 4); let b0 = Infinity, b1 = -Infinity, end = -Infinity;
   for (let i = from, q = 0; i < to; i++, q += 4) {
-    const x = pos[i * 3], z = pos[i * 3 + 2], me = parts ? parts.list[parts.of[i - from]] : null; if (rise && over && me && me.old === undefined) me.old = me.own ? partOver(over, (me.x0 + me.x1) / 2, (me.z0 + me.z1) / 2, 3, me.top) : null;
+    const x = pos[i * 3], z = pos[i * 3 + 2], me = parts ? parts.list[parts.of[i - from]] : null; if (rise && over && me && me.old === undefined) me.old = me.own ? partOver(over, (me.x0 + me.x1) / 2, (me.z0 + me.z1) / 2, 3, me.top) || twin(over, me) : null;
     const old = rise && over ? (me && me.own ? me.old : partOver(over, x, z, 3, pos[i * 3 + 1] - under(x, z))) : null, c = rise ? old : me, tall = c ? Math.max(1, c.top) : rise && over ? Math.max(1, me ? me.top : h) : h;
+    const far = stray && stray[parts.pc[i - from]]; if (far) { data[q] = far[0]; data[q + 1] = pos[i * 3 + 1] - under(x, z); data[q + 2] = far[1]; data[q + 3] = -3; b0 = Math.min(b0, far[0]); b1 = Math.max(b1, far[0] + far[1]); end = Math.max(end, far[0] + far[1]); continue; }
     if (rise && over && (apart || (me && (me.loose === 'side' || (me.loose === 'inside' && !(me.old && me.old.own)))))) {
       const t = me ? me.top : h; let b2 = me ? me.due : undefined; if (b2 === undefined) { b2 = dueOf(me, x, z, old); if (me) me.due = b2; }
-      data[q] = b2; data[q + 1] = pos[i * 3 + 1] - under(x, z); data[q + 2] = Math.max(1, t); data[q + 3] = -3; if (b2 < b0) b0 = b2; if (b2 + SIFT_W > b1) b1 = b2 + SIFT_W; end = Math.max(end, b2 + SIFT_W); continue;
+      const w = sift || siftW(me ? Math.max(me.top, me.x1 - me.x0, me.z1 - me.z0) : h);
+      data[q] = b2; data[q + 1] = pos[i * 3 + 1] - under(x, z); data[q + 2] = w; data[q + 3] = -3; if (b2 < b0) b0 = b2; if (b2 + w > b1) b1 = b2 + w; end = Math.max(end, b2 + w); continue;      // у обломка в графе роста — за сколько пути он проступает
     }
     const b = (c && c.b !== undefined ? c.b : rise && old ? Math.min(at(x, z), heldAt(x, z)) : me && me.b !== undefined ? me.b : hold && !rise ? Math.min(at(x, z), hold[parts.pc[i - from]]) : at(x, z)) + (rise && over && !old ? late : 0); if (b < b0) b0 = b; if (b > b1) b1 = b; end = Math.max(end, b + burnW(tall) * BURN_END);
     // остов выше прежней кроны (или стены) не торчит над живым деревом: открывается с её верхом
@@ -140,11 +147,12 @@ export function burnVerts(pos, from, to, base, at, { keep = 0, H = 0, rise = fal
 }
 
 // GAP_UP — на столько выше среза прежней стены начинается развалина: лежит она почти в той же плоскости и иначе закрывала бы тлеющую нитку.
-// SIFT_W — за сколько пути огня обломок проступает; cutAt — на какой доле пути срез вещи ростом H опускается до высоты y
+// siftW — за сколько пути огня проступает обломок такого размера: мелкий — за SIFT_W, столб вышки, рухнувшая мачта, плита — до SIFT_MAX, иначе они
+// возникают из воздуха; cutAt — на какой доле пути срез вещи ростом H опускается до высоты y
 const easeBack = s => 0.5 - Math.sin(Math.asin(1 - 2 * Math.max(0, Math.min(1, s))) / 3);                 // обратная к плавному ходу 3k² − 2k³
-export const SIFT_W = 14, GAP_UP = 2.5, cutAt = (H, y) => easeBack(1 - (y + 3) / (H * 1.2 + 11));
+export const SIFT_W = 14, SIFT_MAX = 60, siftW = size => Math.max(SIFT_W, Math.min(SIFT_MAX, SIFT_W + 0.3 * (size - 30))), GAP_UP = 2.5, cutAt = (H, y) => easeBack(1 - (y + 3) / (H * 1.2 + 11));
 // когда развалина открывается в точке y — по её подписи: тем же, чем её печатает краска
-export const openAt = (b, y, H, keep) => (keep < -2.5 ? b + SIFT_W / 2 : b + burnW(H) * (keep < -1.5 ? 0.15 + 0.85 * easeBack((y + 0.5) / (H * 1.15 + 3)) : cutAt(H, keep < -0.5 ? Math.max(-2.5, y - GAP_UP) : y)));
+export const openAt = (b, y, H, keep) => (keep < -2.5 ? b + H / 2 : b + burnW(H) * (keep < -1.5 ? 0.15 + 0.85 * easeBack((y + 0.5) / (H * 1.15 + 3)) : cutAt(H, keep < -0.5 ? Math.max(-2.5, y - GAP_UP) : y)));
 // упоры места — по его же кускам: прежний держит, пока в его следе хоть что-то стоит на высоте тела; упор груды — с той поры, как заметная её доля там видна.
 // Считается то, что проходит через след именно на высоте тела (BODY): раскос мачты над крышей сгоревшей будки не держит никого.
 // sig — что отдал burnVerts (с i0, i1 — своими гранями в наборе), m — набор, box — след упора в осях сцены. Нет в следе ничего — null

@@ -54,7 +54,10 @@ function ovRebar(m, sway) {                                               // swa
 const pos = v => Math.max(0, v);
 // канат чуть ходит, верёвка качается, арматура покачивается — на ветру сильнее (счёт игры: draw_overpass)
 export const ovSway = (tk, wind = 0) => ({ rope: Math.sin(pos(tk) * 0.004) * (0.6 + wind), hang: Math.sin(pos(tk) * 0.003 + 1) * (0.8 + wind), bar: i => Math.sin(pos(tk) * 0.005 + i * 2) * 1.2 });
-export function liveOverpass(m, tk, E) { const q = ovSway(tk, E.wind || 0); ovRope(m, q.rope); ovHang(m, q.hang); ovRebar(m, q.bar); }
+// горят порознь, каждый — с тем настилом, на котором висит (lives; top — держится верхом): канат — с первым из двух, перетёртая верёвка — с западным, прутья — с восточным
+const hung = f => Object.assign(f, { top: true });
+const LIVES_OVERPASS = [hung((m, tk, E) => ovRope(m, ovSway(tk, E.wind || 0).rope)), hung((m, tk, E) => ovHang(m, ovSway(tk, E.wind || 0).hang)), hung((m, tk, E) => ovRebar(m, ovSway(tk, E.wind || 0).bar))];
+export function liveOverpass(m, tk, E, g) { for (const f of LIVES_OVERPASS) f(m, tk, E, g); }
 export function buildOverpass(m, g, opt = {}) {
   const { ZC, HW, TOP, UND, PW } = OV, z0 = ZC - HW, z1 = ZC + HW;
   // устой и остаток насыпи за ним; опоры с оголовками — бетон в опалубке рядами
@@ -167,7 +170,9 @@ function jkPress(m, Y, d) {                                               // ш�
 }
 const JK_CUBE_Z = -1.3;                                                   // куб — чуть вглубь от лицевой стенки жёлоба: внутри короба его не видно
 export const JK_STROKE = 6.8, JK_SLIDE = 12;                              // ход плиты — до обода воронки; выезд куба — как в рисунке
-export function liveJunkyard(m, tk, E, g) { const y0 = jkY0(g), Y = v => y0 + v, c = pressCube(tk); jkPress(m, Y, JK_STROKE * pressDown(tk)); jCube(m, -13.9 - (1 - c.u) * JK_SLIDE, Y(8.4), JK_CUBE_Z, c.v, false); }
+// плита пресса — на воронке, куб — на роликах: горят они порознь (lives)
+const LIVES_JUNKYARD = [(m, tk, E, g) => { const y0 = jkY0(g); jkPress(m, v => y0 + v, JK_STROKE * pressDown(tk)); }, (m, tk, E, g) => { const c = pressCube(tk); jCube(m, -13.9 - (1 - c.u) * JK_SLIDE, jkY0(g) + 8.4, JK_CUBE_Z, c.v, false); }];
+export function liveJunkyard(m, tk, E, g) { for (const f of LIVES_JUNKYARD) f(m, tk, E, g); }
 export function buildJunkyard(m, g, opt = {}) {
   const { PX0, PX1, PZ0, PZ1, TX0, TX1, TZ0, TZ1, FL, TT, CAR, WALL_Z } = JK;
   // ── стена кубов позади: семь рядов, верх ступенькой ──
@@ -359,12 +364,12 @@ export function buildPizzeria(m, g, opt = {}) {
 // ── ТАБЛИЦА · трасса на востоке, часть вторая: [место, сборщик, мера, сдвиг, упоры, поляна, o] ──
 export const ROAD_B = [
   // мост: поезд стоит прямо перед западным пролётом (рельсы идут под эстакадой) — смотреть лучше с юго-востока
-  ['overpass', buildOverpass, 3, [0, 0], [[-66, -42, OV.ZC - 9, OV.ZC + 9], [-20, -6, OV.ZC - 8, OV.ZC + 8], [27, 37, OV.ZC - 8, OV.ZC + 8], [-6.5, 27, OV.ZC - 8, OV.ZC + 8]], [-68, 52, OV.ZC - 12.5, 4.5], { view: [150, 13], live: liveOverpass }],
+  ['overpass', buildOverpass, 3, [0, 0], [[-66, -42, OV.ZC - 9, OV.ZC + 9], [-20, -6, OV.ZC - 8, OV.ZC + 8], [27, 37, OV.ZC - 8, OV.ZC + 8], [-6.5, 27, OV.ZC - 8, OV.ZC + 8]], [-68, 52, OV.ZC - 12.5, 4.5], { view: [150, 13], live: liveOverpass, lives: LIVES_OVERPASS }],
   // ракета отодвинута от настила на шаг к северо-востоку (п): в мере ×3 стабилизаторы вставали под самую кромку моста
   ['rocket', buildRocket, 3, [6, -18], [[0, 0, 7.5], [-17, 3, 1.6]], [-23, 12, -11, 9], { view: [140, 16], live: liveRocket }],
   // кладбище машин: между прессом, штабелем, машиной и фурой можно ходить
   ['junkyard', buildJunkyard, 2, [0, 0], [[JK.PX0 - 3, JK.PX1, JK.PZ0 - 3, JK.PZ1 + 6.5], [JK.PX1, -8, -6.6, 4.6], [-8.6, 12.2, -8.4, 4], [12, 39, -45, 6.5], [39.8, 50.6, -6.4, 4.4], [JK.TX0, JK.TX1 + 1, JK.TZ0 - 0.5, JK.TZ1 + 0.5], [-15.5, 47.5, JK.WALL_Z - 5.5, JK.WALL_Z + 5.5]],
-    [-49, 53, -72, 14], { view: [190, 9], live: liveJunkyard }],
+    [-49, 53, -72, 14], { view: [190, 9], live: liveJunkyard, lives: LIVES_JUNKYARD }],
   // пиццерия: под домом земля вырезана (дом стоит на своей площадке; зал за витриной — со своим полом)
   ['pizzeria', buildPizzeria, 2, [0, 0], [[-PZ.W - 1, PZ.W + 1, -PZ.D - 2, PZ.ZF + 1], [47.5, 74.5, 5, 31]], [-74, 82, -48, 36],
     { holes: [['p', [-PZ.W, -PZ.D - 1], [PZ.W, -PZ.D - 1], [PZ.W, PZ.ZF], [-PZ.W, PZ.ZF]]], view: [235, 10], live: livePizzeria }],

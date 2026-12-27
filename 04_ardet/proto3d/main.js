@@ -31,9 +31,9 @@ import { FIGURES, buildFolk, folkOn, folkYaw, folkStill } from './figures.js';
 import { buildTree, treeFoot, charredOf, TREE_SMALL } from './trees.js';
 import { TOWN_BUILDS as TOWN_NEAR, radioLight } from './town.js';
 import { ruinFlags, ruinRowOf, thingBurns, ruinDark, ruinTargets, wholeStands, wholeStep, paragraphs, roofless, WHOLE, STAMPS, RUIN_KEEP, RUIN_ROWS, RUIN_IDS, RUIN_NO_DEED } from './ruins.js';   // что стоит на месте сгоревшего в городке
-import { BURN, HEART, REACH, burnAt, burnIn, burnNow, burnsAt, aheadOf, burnFlags, burnTick, burnMem, limitOf, limitNow, saveBurn, walkCell, noteKept, noteWoke, secsTo } from './burn.js';   // костёр растёт и медленно сжигает мир от середины (слово автора 27.12)
+import { BURN, HEART, REACH, burnAt, burnIn, burnNow, burnsAt, aheadOf, firstIn, burnFlags, burnTick, burnLay, burnBack, burnStay, ashAge, burnMem, saveBurn, walkCell, noteKept, noteWoke, secsTo } from './burn.js';   // костёр растёт и медленно сжигает мир от середины (слово автора 27.12)
 import { stops, gapTo, shutIn, stopsNear } from './ways.js';           // упоры под ногами: держит ли шаг, не заперт ли
-import { palFlames, palLights, palNear } from './burnfire.js';   // кромка огня: низкий пал, свет, треск
+import { palFlames, palLights, palNear, CROSS } from './burnfire.js';   // кромка огня: низкий пал, свет, треск
 import { burnVerts, partsOfForm, partOver, splitLong, burnW, BURN_END, cutAt, leftAt, KNEE, holdsTill, showsFrom, wallsOf } from './burnlook.js';   // как горит вещь: подписи вершин
 import { ringBurns, ringShare, fieldStone, keepOfPlans, keepAt, colsLeft, MASSIF, lastWords } from './burnrings.js';   // что остаётся от эпох
 import { DOOR_TRAIL, DOOR_WEST } from './doortrail.js';
@@ -282,6 +282,8 @@ const ALL_BUILDS = [...BUILDS, ...TOWN_BUILDS];
 // до чего раньше следующей сборки не дойдёт — целым; между ними — и тем и другим: прежняя вещь сгорает на глазах, а развалина проступает
 // из-под неё. AHEAD — сколько пути огня сцена знает наперёд (burn.js aheadOf); burnNext — мера ближайшей вещи дальше: дошёл до неё — мир тихо пересобирается
 burnFlags(Q, GAME); ruinFlags(Q);
+// ?burn=new забывает один раз: флаг уходит из адреса, и перезагрузка той же страницы обход уже не стирает
+if (Q.get('burn') === 'new') { try { const u = new URL(location.href); u.searchParams.delete('burn'); history.replaceState(history.state, '', u.href); } catch (e) { /* адрес не меняется — забудет ещё раз */ } }
 let F0 = burnNow(), AHEAD = aheadOf(F0), burnNext = Infinity, houseNext = Infinity;   // houseNext — порог дома: он из целого в сгоревший меняется разом
 const bAt = l => burnAt(l.x + l.w / 2, l.y + l.h);                                          // мера места — по его подошве
 const EARTH = new Set(Object.keys(DOWN));                                                   // спуски в изнанку, все до одного: под сгоревшим миром она цела, и дорога назад открыта
@@ -293,18 +295,18 @@ const burntId = id => { const l = loc(id); return !!l && Number.isFinite(l.x) &&
 const EMPTY_TOWN = -REACH + 900;                                                            // огонь прошёл столько от костра — больше половины жителей съехали
 const townEmpty = () => burnNow() > EMPTY_TOWN;
 // дом пробуждения сгорает между сборками, а не на глазах: в горящем не просыпаются. Огонь у стены — дома уже нет
-const APART = new Set(['raven', 'radio', 'tent', 'pipeline', 'powerline', 'vending', 'exit', 'billboard']);   // здесь обломки лежат не там, где стояла вещь (burnlook.js apart)
-const MOSS_BACK = 900, ASH_SAND = 0.2, RUIN_SOOT = 0.82;                                                                       // во сколько раз темнее своей краски развалина на пепелище
-// Дом меняется целиком — и не на глазах: пока странник смотрит на него, он цел; отвернулся или отошёл — к следующему взгляду там развалина (HOUSE_WAIT — дольше
-// этого пути огонь не ждёт). До порога десяток секунд, а мир и так пересобирается — меняется заодно: дважды подряд мир не собирается
+const APART = new Set(['raven', 'radio', 'tent', 'pipeline', 'powerline', 'vending', 'exit', 'billboard', 'terminal', 'house_mailbox']);   // здесь обломки лежат не там, где стояла вещь (burnlook.js apart)
+const DUG = { LATE: 70, SIFT: 40 }, MOSS_S = 3000, SOOT_S = 6000, ASH_SAND = 0.2, RUIN_SOOT = 0.82;                                         // MOSS_S — через сколько секунд игры ветер принесёт на пепелище мох и чистый песок; RUIN_SOOT —                                                                       // во сколько раз темнее своей краски развалина на пепелище
+// Дом меняется целиком — и не на глазах: пока странник смотрит на него, он цел, сколько ни смотри; отвернулся или отошёл — к следующему взгляду там
+// развалина. До порога десяток секунд, а мир и так пересобирается — меняется заодно: дважды подряд мир не собирается
 // давно пора). Смотрит — это когда в кадре хоть кусок стены: у бокового угла дома дверь за краем кадра, а дом во весь кадр; издали — пока он крупнее пылинки (HOUSE_FAR).
 // Мимолётный взгляд в сторону — не «отвернулся»: HOUSE_AWAY секунд дома не видно — тогда
 // Оглянулся посреди распуска — кадр собирается обратно, и HOUSE_REST секунд за дом не принимаются: второй раз подряд он не рябит
-const HOUSE_LAG = 30, HOUSE_WAIT = 330, HOUSE_FAR = 1500, HOUSE_AWAY = 1.1, HOUSE_REST = 15; let houseAt = -1e9, houseWait = -1e9;
+const HOUSE_LAG = 30, HOUSE_FAR = 1500, HOUSE_AWAY = 1.1, HOUSE_REST = 15; let houseAt = -1e9, houseWait = -1e9;
 let rimOfHouse = null; const houseRim = () => rimOfHouse || (rimOfHouse = (() => { const r = TOWN_BUILDS.find(q => q[0] === 'wake_house'), k = r[2], gx = WHL.x + WHL.w / 2 + r[3][0], gy = WHL.y + WHL.h + r[3][1], B = r[4].map(q => (q.length > 3 ? q : [q[0] - q[2], q[0] + q[2], q[1] - q[2], q[1] + q[2]])), x0 = gx + Math.min(...B.map(q => q[0])) * k, x1 = gx + Math.max(...B.map(q => q[1])) * k, y0 = gy + Math.min(...B.map(q => q[2])) * k / ZS, y1 = gy + Math.max(...B.map(q => q[3])) * k / ZS, P = []; for (let i = 0; i <= 6; i++) for (const [x, y] of [[x0 + (x1 - x0) * i / 6, y0], [x0 + (x1 - x0) * i / 6, y1], [x0, y0 + (y1 - y0) * i / 6], [x1, y0 + (y1 - y0) * i / 6]]) P.push([x, y]); return P; })());
 const inFrame = (P, far) => { const half = Math.cos(Math.min(Math.PI, Math.atan(Math.tan(FOV_Y / 2) * (R && R.h > 0 ? R.w / R.h : 1.8)) + 0.1)), c = Math.cos(S.yaw), s = Math.sin(S.yaw); return P.some(([x, y]) => { const dx = x - S.x, dz = (y - S.y) * ZS, d = Math.hypot(dx, dz); return d < far && (c * dz - s * dx) / (d || 1) > half; }); };
-const houseSeen = F => F < bAt(WHL) - HOUSE_LAG + HOUSE_WAIT && inFrame(houseRim(), HOUSE_FAR);
-const burntHouse = keep => { const b = bAt(WHL) - HOUSE_LAG; return burnsAt(F0) && (F0 > b || secsTo(b) < 10) && !(keep && !HST.gone && houseSeen(F0)); };
+const houseSeen = () => inFrame(houseRim(), HOUSE_FAR);
+const burntHouse = keep => { const b = bAt(WHL) - HOUSE_LAG; return burnsAt(F0) && (F0 > b || secsTo(b) < 10) && !(keep && !HST.gone && houseSeen()); };
 const SP = W.D.trailPoint('south', 0);                 // где южная тропа выходит из городка (проход в вале)
 const CF = loc('campfire');
 const WHL = loc('wake_house'), HOUSE_K = TOWN_BUILDS.find(b => b[0] === 'wake_house')[2];
@@ -420,8 +422,8 @@ function setHolesNow(sets = holeBase) { holeBase = sets; const on = sets.filter(
 // стена огня собирается вокруг идущего: ушёл вдоль кромки на пятьсот единиц — густота пересчитана по нему (rimfire.js at)
 let rimAt = [0, 0];
 function rimSet(x, y) { rimAt = [x, y]; const fl = rimFlames({ cx: CX, cy: CY, ground: groundY, at: rimAt }); rimOn = fl.length > 0; R.setFlames(fl); }
-// кромка растущего костра (burnfire.js): языки — вокруг идущего; кромка сдвинулась или он ушёл — считаются заново. waits — огонь дошёл до
-// непройденной эпохи и ждёт. Дорога не горит; костёр, W и всё, что остаётся, огонь обходит
+// кромка растущего костра (burnfire.js): языки — вокруг идущего; кромка сдвинулась или он ушёл — считаются заново.
+// Дорога не горит; костёр, W и всё, что остаётся, огонь обходит
 let palAt = null, palOn = false, palStay = [], palPts = null;
 // где земли под огнём нет: вода, провал (проём в земле — у озера городка, пропасти, кратера, подвала), лунный пол — всё, что огонь обходит
 const noGround = (x, y) => { const X = x - CX, Z = (y - CY) * ZS; for (const q of holeBase) { if (q.on && !q.on()) continue; for (const [a, b, rx, rz] of q.ellipses) if (((X - a) / (rx + 5)) ** 2 + ((Z - b) / (rz + 5)) ** 2 < 1) return true; for (const L of q.polys) if (inPoly(L, X, Z)) return true; } return floors.some(F => !F.on && x > F.x0 && x < F.x1 && y > F.y0 && y < F.y1 && F.f(x, y) !== null); };
@@ -446,11 +448,10 @@ function hotStep(eye, F) {
   }
   return hotBuf;
 }
-const palWaits = F => F >= 0 && F >= limitOf(burnMem.cells) - 0.5;
 function palStep() {
   const F = burnNow(); if (UND || cart || !burnsAt(F)) { if (palOn) { R.setPal(null); palOn = false; palAt = null; } return; }
-  if (palAt && Math.abs(F - palAt[2]) < 0.35 && Math.hypot(S.x - palAt[0], S.y - palAt[1]) < 90 && palAt[3] === CX && palAt[4] === CY) return;
-  palAt = [S.x, S.y, F, CX, CY]; const d = palFlames(F, { at: [S.x, S.y], cx: CX, cy: CY, ground: groundY, free: (x, y) => W.onArtery(x, y, 1) || waterAt(x, y) > 0 || noGround(x, y), stay: talk && talk.loc && Number.isFinite(talk.loc.x) ? [...palStay, [talk.loc.x + talk.loc.w / 2, talk.loc.y + talk.loc.h, 16]] : palStay, waits: palWaits(F) }); palOn = d.length > 0; palPts = d; R.setPal(d);
+  if (palAt && palAt[3] === CX && palAt[4] === CY && ((Math.abs(F - palAt[2]) < (F >= 0 && F < CROSS + 0.4 ? 0.02 : 0.35) && Math.hypot(S.x - palAt[0], S.y - palAt[1]) < 90) || (S.t >= palAt[5] && S.t - palAt[5] < 0.1))) return;   // и не чаще десяти раз в секунду
+  palAt = [S.x, S.y, F, CX, CY, S.t]; const d = palFlames(F, { at: [S.x, S.y], cx: CX, cy: CY, ground: groundY, free: (x, y, m = 0) => W.onArtery(x, y, 1 + m) || waterAt(x, y) > 0 || noGround(x, y), stay: [...palStay, ...(talk && talk.loc && Number.isFinite(talk.loc.x) ? [[talk.loc.x + talk.loc.w / 2, talk.loc.y + talk.loc.h, 16]] : []), ...figs.filter(f => f.leave !== undefined && !f.left && F > f.leave - 60).map(f => { const a = f.mem && f.mem.at ? f.mem.at : [f.p[0], f.p[2]]; return [a[0] + CX, a[1] / ZS + CY, 16]; })] }); palOn = d.length > 0; palPts = d; R.setPal(d);
 }
 function footY(x, y) {
   if (UND) { const v = UND.P.floor(x - CX, (y - CY) * ZS); return v !== null ? v : (UND.P.floor(S.x - CX, (S.y - CY) * ZS) ?? 0); }   // изнанка: пол места; мимо пола — тот, где стоит
@@ -506,10 +507,13 @@ function ruinWake(x, y) {
 }
 // ── сборка места: земля вокруг его середины, вещи карточками, объёмы, свет ──
 async function loadScene(key, first = false, keep = false) {
+  if (!keep) { const to = sceneOf(key); if (to && byTown(to.cx, to.cy)) burnBack(first); }                                    // в городок издалека и не ногами: пока странника не было, городок догорел
   S.busy = true; S.scene = key; F0 = burnNow(); AHEAD = aheadOf(F0); burnNext = Infinity; houseNext = Infinity; wholes = [];
   if (UND) { UND = null; USND.roomOn(false); USND.hum(false); USND.river(false); USND.trainStop(); underUi(); }   // поднялся (или поезд привёз) — внизу больше никого
   const SC = sceneOf(key), whoId = String(key).startsWith('who:') ? String(key).slice(4) : null;
   CX = SC.cx; CY = SC.cy;
+  // мир пересобрался вокруг стоящего: житель, что остался у него на глазах, никуда не делся
+  const stayed = new Set(keep ? figs.filter(f => f.leave !== undefined && !f.left && burnNow() > f.leave - BURN.LEAVE).map(f => f.l) : []);
   R.reset(); levels = []; targets = []; lights = []; blockers = []; floors = []; pyres = []; hotNow = [null, null]; hotBuf.fill(0); hotT = -1; solidLocs = W.locations; live = null; figs = []; who = null; S.focus = null; papers.length = 0; closeLook(); lookKept.clear(); tulip = null;
   HST.gone = burntHouse(keep); HST.at = null; loose = null; nearWas = null; HST.heart = null; HST.fill = null; HST.lamps = []; HST.inside = false;
   archVols = 0; sheet = null;
@@ -546,8 +550,9 @@ async function loadScene(key, first = false, keep = false) {
   // ближнее — всё; дальше — только крупное (постройки, башни): мелочь оттуда не видна
   // чего огонь не оставил, того нет: мелочь поля и квартал — дотла, место городка — развалиной (ruins.js), место кольца — тем, что от него стоит
   // (burnrings.js). Постройку, форму и дерево решает их же сборка: им нужен рост. hot — огню есть что показать в этой сцене
-  const hot = burnsAt(F0 + AHEAD), burnsT = T => thingBurns(T, townSpot) && (T.kind !== 'место' || locBurns(T.loc));
-  const stays = T => { if (!hot || T.kind === 'дерево' || !burnsT(T)) return true; const lag = T.kind !== 'место' ? (fieldStone(T) ? Infinity : 115) : townSpot(T.ax, T.gy) ? 420 : T.arch || FORM_IDS.has(formKeyOf(T.loc)) || ringShare(T.loc) ? Infinity : 200; return F0 < burnAt(T.ax, T.gy) + lag; };
+  const hot = burnsAt(F0 + AHEAD); if (!hot) burnNext = firstIn(FARBOX);              // огонь ещё в яме — сцена о нём не знает; выйдет и подойдёт — соберётся заново
+  const burnsT = T => thingBurns(T, townSpot) && (T.kind !== 'место' || locBurns(T.loc));
+  const stays = T => { if (!hot || T.kind === 'дерево' || !burnsT(T) || (T.loc && stayed.has(T.loc))) return true; const lag = T.kind !== 'место' ? (fieldStone(T) ? Infinity : 115) : townSpot(T.ax, T.gy) ? 420 : T.arch || FORM_IDS.has(formKeyOf(T.loc)) || ringShare(T.loc) ? Infinity : 200; return F0 < burnAt(T.ax, T.gy) + lag; };
   const near = W.thingsIn(L0.x0 - 200, L0.y0 - 300, L0.x1 + 200, L0.y1 + 200).filter(stays);
   const nearSet = new Set(near.map(T => T.kind + ':' + T.ax + ':' + T.gy));
   // место, вставшее формой (таблицы BUILDS и TOWN_BUILDS), берётся всегда — и мелкое, и лежащее в земле: его рисунок
@@ -712,8 +717,7 @@ async function loadScene(key, first = false, keep = false) {
   // в мерах формы от её начала либо undefined — «тут пола нет»), в пределах floorBox (по умолчанию — поляна).
   // Сборщику вторым доводом идёт g(x, z) — высота земли под точкой формы, в её мерах, от её начала
   // жители съезжают раньше огня (burn.js LEAVE): movedOut — к сборке их уже нет; leaveOf — мера, с которой уходят на глазах у сцены (draw)
-  // (огонь стоит у непройденной эпохи — там никто никуда не съезжает)
-  const movedOut = l => hot && locBurns(l) && F0 > bAt(l) - BURN.LEAVE && bAt(l) < limitNow(), leaveOf = l => (hot && locBurns(l) ? bAt(l) : undefined);
+  const movedOut = l => hot && locBurns(l) && F0 > bAt(l) - BURN.LEAVE && !stayed.has(l), leaveOf = l => (hot && locBurns(l) ? bAt(l) : undefined);
   // цель сгорающего места: в городке её сменит развалина; в кольце у обгоревшего — один уцелевший абзац прежних слов, последний, и печать «ПОГАШЕНО»
   const scorch = (t, l, spot) => { t.spot = spot; const say = l.look !== undefined ? () => l.look : () => t.look0, was = t.shown; t.look0 = t.look;
     if (spot.share > 0) Object.defineProperties(t, { look: { configurable: true, enumerable: true, get: () => (spot.fallen() ? lastWords(say()) : say()) }, act: { configurable: true, enumerable: true, get: () => (spot.fallen() ? STAMPS.quenched : '') }, ruin: { configurable: true, enumerable: true, get: () => spot.fallen() } });
@@ -727,6 +731,8 @@ async function loadScene(key, first = false, keep = false) {
   // не разом. Кусок следа, где на высоте тела ничего нет (нутро дома), снимается с первой сгоревшей стеной — в пролом входят, а у груды встаёт с последней
   const BIT = 24, bits = (r, k) => { if (r.length < 4) return [r]; const nx = Math.max(1, Math.ceil((r[1] - r[0]) * k / BIT)), nz = Math.max(1, Math.ceil((r[3] - r[2]) * k / BIT)), L = []; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) L.push([r[0] + (r[1] - r[0]) * i / nx, r[0] + (r[1] - r[0]) * (i + 1) / nx, r[2] + (r[3] - r[2]) * j / nz, r[2] + (r[3] - r[2]) * (j + 1) / nz, ...r.slice(4)]); return L; };
   // from — с какого упора; kin — это куски одного следа
+  // boxOf3 — след набора точек (целой вещи)
+  const boxOf3 = P => { const q = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; for (let i = 0; i < P.length; i += 3) { q.x0 = Math.min(q.x0, P[i]); q.x1 = Math.max(q.x1, P[i]); q.z0 = Math.min(q.z0, P[i + 2]); q.z1 = Math.max(q.z1, P[i + 2]); } return q; };
   // у круглого смотрим середину следа: по краю его задевает и чужое — нога мачты рядом со сгоревшим баком
   const boxAt = q => { const R = q.r === undefined ? undefined : q.r * 0.75; return R === undefined ? { x0: q.x0 - CX - 0.5, x1: q.x1 - CX + 0.5, z0: (q.y0 - CY) * ZS - 0.5, z1: (q.y1 - CY) * ZS + 0.5 } : { x0: q.x - R - CX, x1: q.x + R - CX, z0: (q.y - CY) * ZS - R, z1: (q.y - CY) * ZS + R }; };
   const gate = (spot, r, m, from, old, kin = false) => {                             // r и m в сами упоры не попадают: они живут до следующей сборки и держали бы в памяти весь набор
@@ -738,7 +744,7 @@ async function loadScene(key, first = false, keep = false) {
   // Отдаёт false — от прежней вещи не осталось ничего
   const putForm = (formRow, l, as, spot = null) => {
     const [id, fn, k, [dx, dy], rects, clear, o = {}] = formRow, broken = as === 'ruin' || as === 'rising';   // broken — развалина: её вещи и следы — ruinTargets
-    const inForce = as === 'burning' && spot.share < 0.25 ? () => !spot.fallen() : as === 'rising' ? () => spot.fallen() : null, quiet = as === 'burning' ? () => spot.lit() : as === 'rising' ? () => !spot.fallen() : undefined;
+    const inForce = as === 'burning' && spot.share < 0.25 ? () => !spot.fallen() : as === 'rising' ? () => spot.fallen() : null, quiet = as === 'burning' ? () => spot.lit() : as === 'rising' ? () => burnNow() < spot.b1 : undefined;
     const gx = l.x + l.w / 2 + dx, gy = l.y + l.h + dy;
     if (gx < FARBOX.x0 || gx > FARBOX.x1 || gy < FARBOX.y0 || gy > FARBOX.y1) return false;                 // за дальним краем вещей место не собирается
     // карточки у места может и не быть: у рисунка, который почти пуст (русло — одна лужа), лист её не держит; у развалины своей карточки нет
@@ -751,16 +757,16 @@ async function loadScene(key, first = false, keep = false) {
     // face — куда смотрит форма, если ей это важно: за городком вещи смотрят на городок (тот же faceOf, что у фигур)
     const face = faceOf(gx, gy);
     if (as !== 'rising') { const bd = Number.isFinite(o.back) ? o.back : Math.PI; formBack.set(id, bd); formBack.set(l.id, bd); }   // изнанка формы — в её мерах (формы не повёрнуты)
-    // развалина — в копоти: на пепелище светлее всего то, что уцелело (целая вещь места, её форма — отдельно). Мох и чистый песок ветер приносит позже,
-    // когда огонь ушёл на MOSS_BACK единиц; пока намело золы
-    const old = !broken || !hot || F0 > bAt(l) + MOSS_BACK; if (broken && !old) gm.tone = ASH_SAND;
+    // развалина — в копоти: на пепелище светлее всего то, что уцелело (целая вещь места, её форма — отдельно). Мох и чистый песок ветер приносит
+    // не скоро (MOSS_S); пока намело золы
+    const old = !broken || !hot || ashAge(bAt(l), F0) > MOSS_S; if (broken && !old) gm.tone = ASH_SAND;
     let kin = null; const town = townSpot(gx, gy), whole = m => { const a0 = m.a.length; KIT.moss = old; KIT.sand = old ? null : ASH_SAND; place(gx, gy, q => fn(q, gm, { live: !!o.live, face }), k, m); if (broken) for (let i = a0; i < m.a.length; i += 4) m.a[i] *= RUIN_SOOT; KIT.moss = true; KIT.sand = null; };
-    if (as === 'burning') { kin = kindle(o.redMass ? burningRed : burning, whole, p[1], { town, share: (i, H) => spot.share * H }, q => !(spot.share > 0) && F0 >= q.b1); if (!kin) return false; turnAt(spot, kin); spot.parts = kin.parts; }
+    if (as === 'burning') { kin = kindle(o.redMass ? burningRed : burning, whole, p[1], { town, share: (i, H) => spot.share * H }, q => !(spot.share > 0) && F0 >= q.b1); if (!kin) return false; turnAt(spot, kin); spot.parts = kin.parts; spot.was = [kin, (o.redMass ? burningRed : burning).m]; }
     else if (as === 'rising') kin = kindle(rising, whole, p[1], { town, rise: true, H: spot.H, over: spot.parts || { list: [] }, late: spot.parts ? burnW(spot.H) * 0.8 : 0, apart: APART.has(id) });
     else whole(o.redMass ? reds : statics);
     // дело у места (deeds.js): deed — секунд с последнего, done — сколько раз сделано за всё время (монеты лежат)
     const dk = DEEDS.deedOf(l);
-    if (o.live) figs.push({ p, yaw: 0, l, mem: {}, away: quiet, build: (m, tk, _l, E, f) => { KIT.moss = old; m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); KIT.moss = true; } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
+    if (o.live) for (const live of (as === 'burning' && o.lives) || [o.live]) figs.push({ p, yaw: 0, l, mem: {}, away: quiet, hang: as === 'burning' ? { parts: spot.parts, b: spot.b, town, top: !!live.top } : null, build: (m, tk, _l, E, f) => { KIT.moss = old; m.push().scale(k); live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); KIT.moss = true; } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
     // пол и проём сгорающего места гаснут не разом, а там, где огонь уже сжёг то, что над ними: на пепле нет ни дыры, ни невидимого помоста
     const burnsOff = as === 'burning' && !(spot.share > 0) ? (X, Z, y) => { const c = partOver(spot.parts, X, Z, 3, y) || { top: spot.H }; return [c.b, burnW(c.top) * cutAt(c.top, y)]; } : null;
     if (o.holes) { const q = { on: inForce, ellipses: [], polys: [], till: burnsOff ? burnsOff(p[0] + (clear ? (clear[0] + clear[1]) / 2 * k : 0), p[2] + (clear ? (clear[2] + clear[3]) / 2 * k : 0), 0)[1] : undefined }; holeSets.push(q); for (const h of o.holes) { if (h[0] === 'e') q.ellipses.push([p[0] + h[1] * k, p[2] + h[2] * k, h[3] * k, h[4] * k]); else q.polys.push(h.slice(1).map(([x, z]) => [p[0] + x * k, p[2] + z * k])); } }
@@ -771,7 +777,8 @@ async function loadScene(key, first = false, keep = false) {
       // целая вещь — своей формой: осмотренная стоит сразу, прочие проступают под неподвижным взглядом (wholeStep). Подпись и бумага — у той, что уже
       // видна, и с её высоты: блюдце на третьем этаже с земли не читается, дверь первого — с площадки
       const q = o.whole, Q3 = v => [p[0] + v[0] * k, p[1] + v[1] * k, p[2] + v[2] * k]; let W1 = null;
-      if (q && q.build) { const wm = new Mesh(); place(gx, gy, m => q.build(m, gm), k, wm); const key = 'whole:' + l.id, at3 = Q3(q.at), k0 = wholeStands(l.id, q) ? 1 : 0, on = as === 'rising' ? () => spot.fallen() : null; if (wm.count) { R.setModel(key, wm.out(), { sift: k0 }); wholes.push(W1 = { id: l.id, key, X: at3[0], Y: at3[1], Z: at3[2], R: Math.max(WHOLE.R, (q.size || q.r || 8) * k * WHOLE.FAR), k: k0, on }); }
+      if (q && q.build) { const wm = new Mesh(); place(gx, gy, m => q.build(m, gm), k, wm); const key = 'whole:' + l.id, at3 = Q3(q.at), kept = wholeStands(l.id, q); let on = null; if (as === 'rising') { const till = spot.was && wm.count ? holdsTill(spot.was[0], spot.was[1], boxOf3(wm.p)) : null; if (spot.was) spot.was[0].body = null; const from = q.hangs ? Math.max(till ?? -Infinity, spot.b1) : till; on = Number.isFinite(from) ? () => spot.fallen() && burnNow() > from : () => spot.fallen(); }   // не раньше, чем в её следе догорит прежнее: навес не встаёт сквозь вагоны
+        const k0 = kept && (!on || on()) ? 1 : 0; if (wm.count) { R.setModel(key, wm.out(), { sift: k0 }); wholes.push(W1 = { id: l.id, key, X: at3[0], Y: at3[1], Z: at3[2], R: Math.max(WHOLE.R, (q.size || q.r || 8) * k * WHOLE.FAR), k: k0, kept, on }); }
         if (W1) for (const r of q.feet || []) blockers.push({ ...(r.length === 3 ? { x: gx + r[0] * k, y: gy + r[1] * k / ZS, r: r[2] * k } : { x0: gx + r[0] * k, x1: gx + r[1] * k, y0: gy + r[2] * k / ZS, y1: gy + r[3] * k / ZS }), on: () => W1.k >= 1 && (!W1.on || W1.on()) });   // упор целой вещи — с той минуты, как встала
         if (W1 && q.live) figs.push({ p, yaw: 0, l, away: () => W1.k < 1 || !!(W1.on && !W1.on()), build: (m, tk, _l, E) => { m.push().scale(k); q.live(m, tk, gm, E); m.pop(); } }); }
       for (const T of ruinTargets(formRow, l, loc, Q3)) { const y = T.Y, w1 = T.whole ? W1 : null; T.shown = () => (!inForce || inForce()) && (!w1 || w1.k > 0.6) && Math.abs(S.camY - EYE - y) < 34; targets.push(T); }
@@ -799,50 +806,53 @@ async function loadScene(key, first = false, keep = false) {
     if (id === 'folk_beacon' && !broken && !movedOut(l)) {
       // смотритель на площадке — фигурой в свой рост (крой и работа — из таблицы жителей игры)
       const F = folkOn(id, l, 0);
-      let fig = null; if (F) figs.push(fig = { leave: leaveOf(l), p: [p[0] + 2.5 * k, p[1] + 67.6 * k, p[2] - 6 * k], yaw: folkYaw(F.o), l, mem: {}, build: (m, tk, _l, E, f) => { const G = folkOn(id, l, tk); if (G) buildFolk(m, folkStill(id, G, f, E, tk), tk); } });
+      let fig = null; if (F) figs.push(fig = { leave: leaveOf(l), perch: true, p: [p[0] + 2.5 * k, p[1] + 67.6 * k, p[2] - 6 * k], yaw: folkYaw(F.o), l, mem: {}, build: (m, tk, _l, E, f) => { const G = folkOn(id, l, tk); if (G) buildFolk(m, folkStill(id, G, f, E, tk), tk); } });
       // с ним говорят снизу, от подножия: взгляд меряется по земле, высота площадки ему не мешает. Сказал однажды — дальше молчит (канон)
       if (l.look) targets.push({ id: 'folk_beacon', X: p[0] + 2.5 * k, Y: p[1] + 67.6 * k + 16, Z: p[2] - 6 * k, name: l.name, look: l.look, ...talkOf(l), shown: () => !(fig && fig.left), r: 60 });
       if (l.id === whoId) who = [p[0] + 2.5 * k, p[2] - 6 * k];
     }
     return true;
   };
+  // своя форма (без строки таблицы) горит так же: build(m) — в набор сцены; отдаёт огонь места, null — не горит, false — сгорела дотла
+  const putOwn = (l, gx, gy, k, build) => { const whole = m => place(gx, gy, build, k, m); const b = burnAt(gx, gy); if (!hot || !locBurns(l) || F0 + AHEAD < b - 120) { whole(statics); return null; } const spot = spotOf(b), r = kindle(burning, whole, at(gx, gy)[1], { town: townSpot(gx, gy) }, q => F0 >= q.b1); if (r) { turnAt(spot, r); spot.kin = r; spot.parts = r.parts; spot.was = [r, burning.m]; } return r ? spot : false; };   // мера — там, где вещь стоит, а не где её место (models.js SHIFT)
+  const until = (spot, from) => { gate(spot, spot.kin, burning.m, from, true); spot.kin.body = null; };
+  // поезд и мусорка собираются раньше своих развалин: обломки открываются из-под них, а целая вещь (навес у поезда) ждёт, пока вагоны догорят в её следе
+  const OWN = { train: l => putOwn(l, l.x + l.w / 2, l.y + l.h, TRAIN_K, m => buildTrain(m)), dumpster: l => putOwn(l, l.x + l.w / 2, l.y + l.h + 3, 1, m => buildDumpster(m, W.STENCIL)) }, owned = new Map();
+  const ownOf = l => { if (!owned.has(l.id)) owned.set(l.id, OWN[l.id](l)); return owned.get(l.id); };
   for (const { row, ruin, l, b, when } of rowsNow) {
     if (seenBuild.has(l.id) || (row && seenBuild.has(row[0]))) continue;
     if (when === 'whole') { if (row) putForm(row, l, 'whole'); continue; }
     if (l.id === 'wake_house') { const c = byId('wake_house'); if (c) { hidden.add(c); c.volOnly = true; c.gone = true; } putForm(ruin, l, 'ruin'); continue; }
-    const spot = spotOf(b, 60, ruin || townSpot(l.x + l.w / 2, l.y + l.h) ? 0 : ringShare(l));
+    const own = OWN[l.id] && byId(l.id) && when === 'near' ? ownOf(l) : null, spot = own || spotOf(b, 60, ruin || townSpot(l.x + l.w / 2, l.y + l.h) ? 0 : ringShare(l));
     // прежняя вещь: если от неё что-то стоит (кольца) или огонь ещё не прошёл её совсем
     const still = !!row && (when === 'near' || spot.share > 0) && putForm(row, l, 'burning', spot);
     if (!still) { const c = row && byId(row[0]); if (c) { hidden.add(c); c.volOnly = true; c.gone = true; } }
-    if (ruin) putForm(ruin, l, when === 'near' && F0 < spot.b1 ? 'rising' : 'ruin', spot);
+    if (ruin) putForm(ruin, l, when === 'near' && own !== false && F0 < spot.b1 ? 'rising' : 'ruin', spot);
   }
   // поезд и горящая мусорка — формами (wrecks.js): фигура там живёт внутри вещи. Машинист — в будке, на своём месте,
   // в свой рост (поезд крупнее рисунка в TRAIN_K раз); из трубы идёт пар. У мусорки огонь, дым и бес: дым собирается
   // в него, когда идущий ближе 150 точек, и расходится, когда отошёл
-  // своя форма (без строки таблицы) горит так же: build(m) — в набор сцены; отдаёт огонь места, null — не горит, false — сгорела дотла
-  const putOwn = (l, gx, gy, k, build) => { const whole = m => place(gx, gy, build, k, m); const b = burnAt(gx, gy); if (!hot || !locBurns(l) || F0 + AHEAD < b - 120) { whole(statics); return null; } const spot = spotOf(b), r = kindle(burning, whole, at(gx, gy)[1], { town: townSpot(gx, gy) }, q => F0 >= q.b1); if (r) { turnAt(spot, r); spot.kin = r; } return r ? spot : false; };   // мера — там, где вещь стоит, а не где её место (models.js SHIFT)
-  const until = (spot, from) => gate(spot, spot.kin, burning.m, from, true);
   { const l = loc('train'), c = byId('train');
-    const k = TRAIN_K, gx = l ? l.x + l.w / 2 : 0, gy = l ? l.y + l.h : 0, spot = l && c ? putOwn(l, gx, gy, k, m => buildTrain(m)) : false;
+    const k = TRAIN_K, gx = l ? l.x + l.w / 2 : 0, gy = l ? l.y + l.h : 0, spot = l && c ? ownOf(l) : false;
     if (l && c && spot === false) { hidden.add(c); c.volOnly = true; c.gone = true; }
     if (l && c && spot !== false) {
       const p = at(gx, gy), P = q => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k], n0 = blockers.length, quiet = spot ? () => spot.lit() : undefined;
       hidden.add(c); c.tf = { k, rot: 0, X: p[0], Y: p[1], Z: p[2], half: 0, ax0: l.x + l.w / 2 }; c.model = true;
       for (const r of TRAIN_FEET) foot(gx, gy, k, r); if (spot) until(spot, n0);
       const cab = P(trainPoint(TRAIN_CAB.x, TRAIN_CAB.floor, TRAIN_CAB.z)), stack = P(trainPoint(TRAIN_STACK[0], TRAIN_STACK[1])), eye = P(trainPoint(TRAIN_CAB.eye[0], TRAIN_CAB.eye[1], 8.2));
-      const fig = { p: cab, yaw: -Math.PI / 2, l, leave: leaveOf(l), build: (m, tk) => buildMachinist(m, tk, DEEDS.brakeLook(deedAge('train'))) }; if (!movedOut(l)) figs.push(fig); else fig.left = true;   // лицом вперёд — к носу; дёрнули стоп-кран — смотрит на ручку
+      const fig = { p: cab, yaw: -Math.PI / 2, l, leave: leaveOf(l), perch: true, build: (m, tk) => buildMachinist(m, tk, DEEDS.brakeLook(deedAge('train'))) }; if (!movedOut(l)) figs.push(fig); else fig.left = true;   // лицом вперёд — к носу; дёрнули стоп-кран — смотрит на ручку
       figs.push({ p: stack, yaw: 0, l, away: spot ? () => burnNow() > burnAt(stack[0] + CX, stack[2] / ZS + CY) : undefined, build: (m, tk) => buildSteam(m, tk, W.wind.x) });
       if (c.thing.look) targets.push({ id: c.thing.id || null, X: eye[0], Y: eye[1], Z: eye[2], name: c.thing.name, get look() { return fig.left ? paragraphs(c.thing.look, ['На боку вагона, мелом']) : c.thing.look; }, ...talkOf(l), host: fig, r: 70 }), spot && scorch(targets[targets.length - 1], l, spot);   // машинист говорит из будки
       if (l.id === whoId) who = [eye[0], eye[2]];
       lights.push({ X: cab[0], Y: cab[1] + 30, Z: cab[2] - 4, r: 52, k: 0.55, warm: false, breath: 0, ph: 0, flicker: 0.03, burn: spot ? spot.b : undefined });   // тусклый свет места — в будке: машиниста видно и ночью
     } }
   { const l = loc('dumpster'), c = byId('dumpster');
-    const spot = l && c ? putOwn(l, l.x + l.w / 2, l.y + l.h + 3, 1, m => buildDumpster(m, W.STENCIL)) : false;
+    const spot = l && c ? ownOf(l) : false;
     if (l && c && spot === false) { hidden.add(c); c.volOnly = true; c.gone = true; }
     if (l && c && spot !== false) {
       const gx = l.x + l.w / 2, gy = l.y + l.h + 3, p = at(gx, gy), st = { pres: 0, last: -1 }, n0 = blockers.length;
       hidden.add(c); c.tf = { k: 1, rot: 0, X: p[0], Y: p[1], Z: p[2], half: 0, ax0: l.x + l.w / 2 }; c.model = true;
-      for (const r of DUMP_FEET) foot(gx, gy, 1, r); if (spot) until(spot, n0);
+      for (const r of DUMP_FEET) foot(gx, gy, 1, r); if (spot) { until(spot, n0); c.fire = spot; }       // занялась — своего огня в ней больше нет (lightCard)
       // ветер рвёт дым: в бурю бес не собирается, кто бы ни подошёл
       figs.push({ p, yaw: 0, l, mem: st, away: spot ? () => spot.lit() : undefined, build: (m, tk, _l, E) => { st.key = demonWind(E.wind) < 0.5 ? 'дым рвёт ветром' : Math.hypot(S.x - gx, (S.y - gy) * ZS) < 150 ? 'собирается из дыма' : 'дым'; buildDumpsterLive(m, tk, stepDemon(st, tk, Math.hypot(S.x - gx, (S.y - gy) * ZS) < 150) * demonWind(E.wind), W.wind.x); } });
       if (c.thing.look) targets.push({ id: c.thing.id || null, X: p[0], Y: p[1] + 30, Z: p[2] + 12, name: c.thing.name, look: c.thing.look, ...talkOf(l), r: 60 }), spot && scorch(targets[targets.length - 1], l, spot);
@@ -888,7 +898,7 @@ async function loadScene(key, first = false, keep = false) {
     }
     if (!F) continue;                                         // житель общего кроя — ниже, когда встанут выросшие постройки
     const g0 = F.at(l), sh = SHIFT[T.id] || [0, 0], gx = g0[0] + sh[0], gy = g0[1] + sh[1], p = at(gx, gy);
-    const fig = { p, yaw: F.yaw, l, mem: {}, leave: leaveOf(l), build: F.build };
+    const fig = { p, yaw: F.yaw, l, mem: {}, leave: leaveOf(l), perch: !!(F.thing || F.inside), build: F.build };
     figs.push(fig);
     hidden.add(c);
     if (l.id === whoId) who = [p[0], p[2]];
@@ -975,15 +985,20 @@ async function loadScene(key, first = false, keep = false) {
   // карточки эстакады из игры (линия неба над городком) под формой не нужны: прячутся там, где встала форма
   if (flyPath) for (const c of cards) { const T = c.thing; if (T.kind !== 'линия неба' || !inTown(T.ax, T.gy)) continue; hidden.add(c); }
   setHolesNow(holeSets);
-  // квартал: цоколи, печные трубы, фонари, машины — где дом уже сгорел; где горит — проступают из-под него
+  // квартал: цоколи, печные трубы, фонари, машины — где уже сгорело, стоят; где горит — проступают из-под пепла точками, когда огонь ушёл на DUG.LATE единиц:
+  // в целом городке их не видно, и расти из ещё не тронутой земли им рано
   if (hot && F0 + AHEAD > -REACH) {
-    // копоть сходит понемногу, пока огонь уходит: бок и верх цоколя (верх чернее — на нём лежит пепел); разом они белели бы на глазах, с пересборкой
-    const quarterSoot = (x, y) => { const k = smooth((F0 - burnAt(x, y) - 250) / 1100); return [0.62 + 0.38 * k, 0.26 + 0.74 * k]; };
-    const under = (X, Z) => groundY(X + CX, Z / ZS + CY), ctx = { cx: CX, cy: CY, ZS, box: FARBOX, ground: groundY, trail: onDoorTrail, clear: (x, y) => gladeOf(x, y) > 0, old: (x, y) => F0 > burnAt(x, y) + MOSS_BACK, ash: ASH_SAND, soot: quarterSoot, quiet: (x, y) => doorFree(x, y, [WHL.x + WHL.w / 2, WHL.y + WHL.h], [SCENES.fire.cx, SCENES.fire.cy]) }, k0 = rising.m.p.length / 3;
+    // копоть сходит понемногу, за час игры: бок и верх цоколя (верх чернее — на нём лежит пепел); разом они белели бы на глазах, с пересборкой
+    const quarterSoot = (x, y) => { const k = smooth((ashAge(burnAt(x, y), F0) - 600) / SOOT_S); return [0.62 + 0.38 * k, 0.26 + 0.74 * k]; };
+    const under = (X, Z) => groundY(X + CX, Z / ZS + CY), ctx = { cx: CX, cy: CY, ZS, box: FARBOX, ground: groundY, trail: onDoorTrail, clear: (x, y) => gladeOf(x, y) > 0, old: (x, y) => ashAge(burnAt(x, y), F0) > MOSS_S, ash: ASH_SAND, soot: quarterSoot, quiet: (x, y) => doorFree(x, y, [WHL.x + WHL.w / 2, WHL.y + WHL.h], [SCENES.fire.cx, SCENES.fire.cy]) }, k0 = rising.m.p.length / 3;
     for (const f of quarterRuins(statics, { ...ctx, pick: (x, y) => F0 > burnAt(x, y) + 170 })) blockers.push(f);
     const i0 = rising.m.i.length;
-    for (const f of quarterRuins(rising.m, { ...ctx, pick: (x, y) => { const b = burnAt(x, y); return F0 <= b + 170 && F0 + AHEAD > b; } })) { const b = burnAt(f.x ?? (f.x0 + f.x1) / 2, f.y ?? (f.y0 + f.y1) / 2) + 50; blockers.push({ ...f, on: () => burnNow() > b }); }
-    if (rising.m.p.length / 3 > k0) rising.sig.push(burnVerts(rising.m.p, k0, rising.m.p.length / 3, under, bXZ, { rise: true, H: 34, over: { list: [] }, parts: partsOfForm(rising.m.p, k0, rising.m.p.length / 3, rising.m.i, i0, rising.m.i.length, under) }).data);
+    const feet = quarterRuins(rising.m, { ...ctx, pick: (x, y) => { const b = burnAt(x, y); return F0 <= b + 170 && F0 + AHEAD > b; } });
+    if (rising.m.p.length / 3 > k0) {
+      const r = burnVerts(rising.m.p, k0, rising.m.p.length / 3, under, bXZ, { rise: true, H: 34, over: { list: [] }, apart: true, late: DUG.LATE, sift: DUG.SIFT, parts: partsOfForm(rising.m.p, k0, rising.m.p.length / 3, rising.m.i, i0, rising.m.i.length, under) }).data; rising.sig.push(r);
+      // упор печи, машины, тупика — с той минуты, как то, что лежит в его следе, проступило наполовину
+      for (const f of feet) { const q = boxAt(f), P = rising.m.p; let b = Infinity; for (let i = 0, j = k0 * 3; i < r.length; i += 4, j += 3) if (r[i] < b && P[j] > q.x0 && P[j] < q.x1 && P[j + 2] > q.z0 && P[j + 2] < q.z1) b = r[i]; b = (b < Infinity ? b : burnAt(f.x ?? (f.x0 + f.x1) / 2, f.y ?? (f.y0 + f.y1) / 2) + DUG.LATE) + DUG.SIFT / 2; blockers.push({ ...f, dug: true, on: () => burnNow() > b }); }
+    }
   }
   solidBase = W.locations.filter(q => !formed.has(q.id) && !SHIFT[q.id]); solidsNow();                       // в портал церкви войти можно: плоская рамка места больше не держит; сгоревшее — тоже
   if (CY + 900 > TOWN.y1 + RINGS_D + FIRE_W) wasteScatter(statics, { cx: CX, cy: CY, ground: groundY });   // за огнём, на юге
@@ -1069,7 +1084,7 @@ async function loadScene(key, first = false, keep = false) {
     if (T.kind !== 'место' || !l || !l.npc || hidden.has(c) || FIGURES[l.npc]) continue;
     const G = folkOn(l.npc, l, 0); if (!G) continue;
     if (movedOut(l)) { hidden.add(c); c.volOnly = true; c.gone = true; continue; }
-    const fig = c.who = { leave: leaveOf(l) };                                            // c.who — чья карточка: ушёл — и света от неё нет (lightCard)
+    const fig = c.who = { leave: leaveOf(l), perch: true };                                            // c.who — чья карточка: ушёл — и света от неё нет (lightCard)
     const g0x = l.x + l.w / 2, g0y = l.y + l.h, o2 = outOf(g0x, g0y), mx = o2[0] - g0x, my = o2[1] - g0y;
     const gx = g0x + mx, gy = g0y + my, rot = faceOf(gx, gy), pc = cards.find(q => q.thing.kind === 'вещь жителя' && q.thing.of === T.id);
     let piv = at(gx, gy), half = 0, ax0 = g0x;
@@ -1257,15 +1272,16 @@ async function loadScene(key, first = false, keep = false) {
   for (const T of targets) {
     if (!T.id || T.room || T.ruin || (T.use && T.use !== 'talk')) continue;                 // у развалины дела нет: делать его больше не с кем и не с чем
     const ud = Object.getOwnPropertyDescriptor(T, 'use'); if (ud && ud.get) continue;
-    const l = loc(T.id), d = DEEDS.deedOf(l); if (!d || (townEmpty() && RUIN_NO_DEED.has(T.id))) continue;
+    const l = loc(T.id), d = DEEDS.deedOf(l), who = RUIN_NO_DEED.get(T.id), fig = who && figs.find(f => f.l && f.l.id === who), gone = () => !!who && hot && (!fig || !!fig.left); if (!d) continue;                       // gone — дело было с тем, кто съехал
     // дело — с руки (у прежней игры F достаёт на 60 точек и подводит к вещи); спуск, чьей изнанки ещё нет, — сцена один раз
     const R0 = Math.max(DEED_REACH, (T.r || 30) + 30);
     T.deed = d.key;
-    Object.defineProperty(T, 'use', { get: () => (d.once && seenScenes.has(T.id) ? null : reach(T, R0) ? 'scene' : null), configurable: true, enumerable: true });
+    Object.defineProperty(T, 'use', { get: () => (gone() || (d.once && seenScenes.has(T.id)) ? null : reach(T, R0) ? 'scene' : null), configurable: true, enumerable: true });
     Object.defineProperty(T, 'useLabel', { get: () => DEEDS.labelOf(l), configurable: true, enumerable: true });
   }
   // от вещи ничего не осталось — нет и её подписи: на пустом пепле читать нечего
   for (const T of targets) if (T.card && T.card.gone) T.shown = () => false;
+  for (const f of figs) if (f.leave !== undefined && stayed.has(f.l)) { f.gone = null; f.came = -1e9; }                              // стоял на глазах до пересборки: уйдёт — растает, а не пропадёт
   // место занялось — не до дел и не до разговоров; сгорело — нет и оборота. Человек съехал раньше (поезд, палатка: host) — вещь ещё читается, а говорить и пить чай не с кем
   { const T = targets.find(t => t.id === 'tent' && !t.ruin), l = loc('elder_home'); if (T && l) T.host = figs.find(f => f.l === l) || (movedOut(l) ? { left: true } : null); }
   for (const T of targets) if (T.spot || T.host) { const d = Object.getOwnPropertyDescriptor(T, 'use'), back = T.back, talk = T.talk, sp = T.spot, who = T.host, lit = () => !!sp && sp.lit(), left = () => !!who && !!who.left;
@@ -2057,7 +2073,7 @@ function seamStep(dt) {
     seam.k = clamp(seam.k + (away ? dt : -2 * dt) / P.unravel, 0, 1);
     if (!away && seam.k <= 0) { seam = null; if (shell) shell.seam('cancel', {}); return false; }   // шагнул назад — кадр стянулся
     if (seam.k < 1) return false;
-    const was = seam.kind, next = seamKind(curZone, z); if (next === 'recenter' && (S.lookOpen || talk || HST.inside || (seam.home && houseSeen(burnNow())))) { if (seam.home) houseWait = S.t + HOUSE_REST; seam = null; return false; }   // открыл бумагу, пока мир собирался пересобраться, — подождёт
+    const was = seam.kind, next = seamKind(curZone, z); if (next === 'recenter' && (S.lookOpen || talk || HST.inside || (seam.home && houseSeen()))) { if (seam.home) houseWait = S.t + HOUSE_REST; seam = null; return false; }   // открыл бумагу, пока мир собирался пересобраться, — подождёт
     seam.kind = was === 'hold' && next === 'recenter' ? was : next;           // пока распускался, мог уйти дальше — шов по тому, где стоит
     if (shell && !SEAM[was].sound && SEAM[seam.kind].sound) shell.seam('start', { kind: seam.kind });
     seam.to = z; seam.stage = 'under'; seam.t = 0;
@@ -2186,6 +2202,7 @@ function fallStep(dt) {
   if (F.t < FALL.LEN || FALL_Q !== null) return;
   F.done = true;
   noteFall(F.elem); TALK.talkFell();                       // у порога — песок или лужа; W в городке встретит как вернувшегося
+  burnLay();                                               // карта обойдена — городок, пока он лежал, догорел
   // дом сгорел — очнулся ночью, в тот же час, что при первом входе: сколько пролежал — неизвестно, а час, когда виден только огонь, — его.
   // Дом цел — час тот же, в который упал
   if (CLOCK && burnNow() > bAt(WHL) - HOUSE_LAG) { if (S.phase > WAKE_HOUR) { TALK.talkNextDay(); DEEDS.nextDay(); } S.phase = WAKE_HOUR; }
@@ -2198,8 +2215,10 @@ function lookLag(dt) {                                    // камера дог
   const k = 1 - Math.exp(-dt / LOOK_TOUCH.LAG), ax = lookPend.x * k, ay = lookPend.y * k;
   S.yaw += ax; S.pitch = clamp(S.pitch - ay, -1.2, 1.2); lookPend.x -= ax; lookPend.y -= ay; if (Math.abs(lookPend.x) + Math.abs(lookPend.y) < 2e-4) { lookPend.x = 0; lookPend.y = 0; }
 }
-// костёр растёт (burn.js): время идёт, пока играешь; пройденная сторона кольца; что вокруг уже сгорело — упоры, пол, проёмы. Огонь дошёл до
+// костёр растёт (burn.js): пройденная сторона кольца; обойдены все — время огня идёт, пока играешь; что вокруг уже сгорело — упоры, пол, проёмы. Огонь дошёл до
 // того, чего сцена не знала, — мир тихо пересобирается, как вдали от середины; не в доме, не в разговоре и не за бумагой
+// рядом ли странник с городком: при нём огонь идёт своим шагом, без него городок догорает к возвращению (burn.js AWAY)
+const NEAR_TOWN = 700, byTown = (x, y) => { const T = W.D.TOWN; return Math.max(T.x0 - x, x - T.x1, T.y0 - y, y - T.y1) < NEAR_TOWN; }, nearTown = () => !UND && !cart && byTown(S.x, S.y);
 let fireAt = 0, litOut = 0, trailAt = null, palCrack = 0, palEar = 0, palEarAt = 0, palHum = 0;   // palHum — гул кромки рядом: тем же огнём, что стена у края, только тише
 const quietNow = () => !seam && !S.busy && !S.wake && !HST.inside && !S.lookOpen && !talk && !S.lying;
 // огонь никого не запирает: рядом что-то встало (развалина открылась, вещь поднялась, мир пересобрался) — и если отсюда не выйти (ways.js shutIn), то, что
@@ -2218,7 +2237,7 @@ function looseStep(stuck = false) {                        // stuck — дави
 }
 function fireStep(dt) {
   if (TK !== null) return;
-  const F = burnTick(dt);
+  const F = burnTick(dt, nearTown(), !UND && !cart);
   // пока идёт шов, странник тоже идёт: путь считается по земле под ногами, а не по прежней зоне
   { const z = UND || cart || HST.inside ? null : seam ? zoneOf(S.x, S.y) : curZone; if (z && z.ring >= 1 && z.ring <= RINGS) { const d = trailAt ? Math.hypot(S.x - trailAt[0], S.y - trailAt[1]) : 0; if (d < 40) walkCell(z.ring, z.side, d); trailAt = [S.x, S.y]; } else trailAt = null; }
   palHum = 0; if (UND || cart || !burnsAt(F)) return;
@@ -2226,8 +2245,10 @@ function fireStep(dt) {
   { if (S.t - palEarAt > 0.2 || S.t < palEarAt) { palEarAt = S.t; palEar = palOn ? palNear(F, palPts, S.x - CX, (S.y - CY) * ZS) : 0; } const k = HST.inside ? 0 : palEar; palHum = 0.36 * k; if (k > 0.15 && S.t >= palCrack) { palCrack = S.t + 0.25 + Math.random() * (2.4 - 1.5 * k); USND.crackle(0.55 * k); } }
   if (S.t - fireAt > 1 || S.t < fireAt) { fireAt = S.t; solidsNow(); looseStep(); if (holeBase.some(q => q.on)) setHolesNow(); const n = lights.filter(L => (L.burn !== undefined && F > L.burn) || (L.who && L.who.left)).length; if (n !== litOut && sheet) { litOut = n; sheet.points(sheet.hour); } }   // litOut — сколько огней мест уже погасло: точки их окон гаснут с ними
   // сидишь на бревне и смотришь, как догорает городок, — он догорает (moveTo сажает обратно). Стоишь — кадр только замирает; идёшь — тихая досборка
-  if (F > houseNext && houseSeen(F)) houseAt = S.t; const home = F > houseNext && (S.t - houseAt > HOUSE_AWAY || S.t < houseAt) && !(S.t < houseWait && houseWait - S.t <= HOUSE_REST);
-  if ((F > burnNext || home) && quietNow()) { seamStart(Math.hypot(S.vx, S.vz) > 8 ? 'recenter' : 'hold'); seam.home = !(F > burnNext); }
+  // дом далеко (его и не видно) — ради него стоящего не останавливают: сменится, когда странник пойдёт
+  const still = Math.hypot(S.vx, S.vz) <= 8, off = still && Math.hypot(S.x - WHL.x - WHL.w / 2, (S.y - WHL.y - WHL.h) * ZS) > HOUSE_FAR;
+  if (F > houseNext && houseSeen()) houseAt = S.t; const home = F > houseNext && !off && (S.t - houseAt > HOUSE_AWAY || S.t < houseAt) && !(S.t < houseWait && houseWait - S.t <= HOUSE_REST);
+  if ((F > burnNext || home) && quietNow()) { seamStart(still ? 'hold' : 'recenter'); seam.home = !(F > burnNext); }
 }
 function step(dt) {
   S.t += dt;
@@ -2442,7 +2463,7 @@ function openLook() {
   let rt = null;
   if (f.id && !f.room && !f.ruin) { noteLook(f.id); rt = relookText(f.id, lookTags3()); saveRelook3(); }   // бумага развалины — всегда первая: подробностей у вещи, которой нет, не прибавится
   // «осмотренное остаётся»: прочитал целую вещь на пепелище — стоит, хоть бы ещё и проступала; осмотрел место до огня — его вещь огонь не возьмёт
-  if (f.id && !f.room && RUIN_IDS.has(f.id) && (f.whole || !f.ruin)) { const q = wholes.find(w => w.id === f.id); if (q) { if (f.whole) q.kept = true; else { q.k = 1; R.sift(q.key, 1); } } noteKept(f.id); }
+  if (f.id && !f.room && RUIN_IDS.has(f.id) && (f.whole || !f.ruin)) { const q = wholes.find(w => w.id === f.id); if (q) { if (f.whole) q.kept = true; else if (q.on && !q.on()) q.kept = true; else { q.k = 1; R.sift(q.key, 1); } } noteKept(f.id); }
   // шов показухи, проявившийся неподвижному взгляду, осмотр дописывает последним абзацем (как у прежней игры: potemkin.js lookText)
   const sm = potSeam(f.id), o = rt || sm ? { ...f, name: f.name, look: (rt || f.look) + (sm ? '\n\n' + sm : '') } : f;
   openText(o, !rt);
@@ -2872,12 +2893,23 @@ let dustBuf = null;
 function hashF(n) { n = ((n >>> 0) * 2654435761) >>> 0; return (n & 0xffff) / 0x10000; }
 let dreamShown = false;
 setDreamPalette({ MP: [138, 141, 143] });               // в объёме зелёного нет: бледный мох сна — пеплом
-const STEP_BACK = 36;                                       // единиц до огня, когда житель уходит и на глазах
-// житель съезжает раньше огня — и не на глазах: огонь ближе BURN.LEAVE — фигуры нет, как только странник отвёл взгляд; у самого порога — и так
+const FADE_S = 1.4, fadeMesh = [new Mesh(), new Mesh(), new Mesh(), new Mesh()];
+// живая часть места (крышка пресса, фигуры на сцене, провод) сгорает со своей опорой: на той мере, когда срез вещи под ней опустится до её середины
+// (опоры врозь — и части врозь: строка места, lives)
+function hangOff(f, P) {
+  const h = f.hang; if (!P.length) return h.b; const lo = [1e9, 1e9, 1e9], here = (X, Z) => burnIn(h.town)(X + CX, Z / ZS + CY), hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[i + k]); hi[k] = Math.max(hi[k], P[i + k]); }
+  if (h.top) { let b = Infinity; const seen = new Set(), y = hi[1] - f.p[1]; for (let i = 0; i < P.length; i += 3) { if (P[i + 1] < hi[1] - 2) continue; const X = P[i], Z = P[i + 2], key = Math.round(X) + ',' + Math.round(Z); if (seen.has(key)) continue; seen.add(key); const c = partOver(h.parts, X, Z, 6, y); if (c) b = Math.min(b, (c.b ?? here(X, Z)) + burnW(c.top) * cutAt(c.top, Math.min(y, c.top))); } return b < Infinity ? b : h.b; }   // висит: держится верхом — уходит с первой опорой, что сгорит
+  const X = (lo[0] + hi[0]) / 2, Z = (lo[2] + hi[2]) / 2, y = (lo[1] + hi[1]) / 2 - f.p[1]; if (hi[1] - f.p[1] < 6) return here(X, Z);          // лист под дубом, капля у земли — опоры им не надо: огонь прошёл — их нет
+  const c = partOver(h.parts, X, Z, 3, y); return c ? (c.b ?? here(X, Z)) + burnW(c.top) * cutAt(c.top, y) : h.b;
+}
+const STEP_BACK = 36, FACE = 170;                           // единиц до огня, когда житель уходит и на глазах, — если смотрят издали: ближе FACE лица видны
+// житель съезжает раньше огня — и не на глазах: огонь ближе BURN.LEAVE — фигуры нет, как только странник отвёл взгляд. Издали он и так пылинка: уходит за
+// шаг до огня. А вблизи, пока на него смотрят, стоит — пал его обходит (palStep): исчезнуть в упор хуже. Кто сидит в вещи или на ней (perch: кабина, каланча,
+// будка, лодка), с нею не остаётся: вещь горит — уходит и на глазах
 function movesOut(f, eye, fwd) {
-  const F = burnNow(); if (F < f.leave - BURN.LEAVE || f.leave >= limitNow() || (talk && talk.loc === f.l)) return;                       // разговор не обрывают: договорят — тогда
+  const F = burnNow(); if (F < f.leave - BURN.LEAVE || (talk && talk.loc === f.l)) return;                       // разговор не обрывают: договорят — тогда
   const at = f.mem && f.mem.at ? f.mem.at : [f.p[0], f.p[2]], dx = at[0] - eye[0], dz = at[1] - eye[2], d = Math.hypot(dx, dz), seen = d < 700 && (fwd[0] * dx + fwd[2] * dz) / (d * Math.hypot(fwd[0], fwd[2]) || 1) > 0.55;
-  if (F > f.leave - STEP_BACK || !seen) f.left = true;                              // смотришь не отрываясь — уходит за шаг до огня: в языках никто не стоит
+  if (!seen || (F > f.leave - STEP_BACK && (d >= FACE || f.perch))) { f.left = true; f.hush = !seen; fireAt = -1e9; }                          // и огонёк из его руки гаснет с ним: список точек — на том же шаге (fireStep)
 }
 function draw() {
   if (S.busy) return;                                     // мир собирается (сцена сброшена): кадр не трогаем — по нему печатается изнанка
@@ -2911,20 +2943,21 @@ function draw() {
     const reading = !!S.lookOpen;                          // за бумагой счёт ждёт: не идёт и не сбрасывается (как звонок тумбы)
     if (!reading) potStill = moving < 0.05 && turn < POT_TURN ? potStill + dtP : 0;
     for (const f of potFakes) {
-      if (f.target.spot && f.target.spot.fallen()) { potReveal.delete(f.id); continue; }          // сгорела: прятать ей больше нечего
+      const lit = !!f.target.spot && f.target.spot.lit();                               // занялась: прятать ей больше нечего, и огонь виден сквозь решётку — она спадает своим ходом
       const dx = f.X - eye[0], dz = f.Z - eye[2], d = Math.hypot(dx, dz), seen = d > 1e-3 && (fwd[0] * dx + fwd[2] * dz) / (d * Math.hypot(fwd[0], fwd[2]) || 1) > POT_CONE;
       let r = potReveal.get(f.id) || 0;
       if (reading) { /* ждёт */ }
-      else if (d < POT_R && seen && potStill > POT_STILL) r = Math.min(1, r + POT_RISE * dtP);
+      else if (!lit && d < POT_R && seen && potStill > POT_STILL) r = Math.min(1, r + POT_RISE * dtP);
       else if (r > 0) r = Math.max(0, r - POT_FALL * dtP);
       if (r > 0) potReveal.set(f.id, r); else potReveal.delete(f.id);
-      if (r >= POT_SEAM) potSeen.set(f.id, S.t);
+      if (!lit && r >= POT_SEAM) potSeen.set(f.id, S.t);
     }
     // целая вещь развалины — наоборот: под неподвижным взглядом проступает из груды и остаётся; отвернулся раньше — уходит обратно (ruins.js)
     for (const q of wholes) {
-      if (q.on && !q.on()) continue;                       // прежняя вещь ещё не сгорела: под ней смотреть не на что
+      if (q.on && !q.on()) { q.since = undefined; continue; }                       // прежняя вещь ещё не сгорела: под ней смотреть не на что
+      if (q.on && q.since === undefined) q.since = S.t;    // и покой считается с той минуты, как догорела, — иначе вещь выскочит разом
       if (reading && !q.kept) continue;                    // за бумагой счёт ждёт — кроме той, чью бумагу читают: она встаёт до конца
-      const k0 = q.k; if (wholeStep(q, { eye, fwd, still: potStill, need: POT_STILL, cone: POT_CONE, dt: dtP })) { noteKept(q.id); USND.crackle(0.5); }
+      const k0 = q.k; if (wholeStep(q, { eye, fwd, still: q.on ? Math.min(potStill, S.t - q.since) : potStill, need: POT_STILL, cone: POT_CONE, dt: dtP })) { noteKept(q.id); USND.crackle(0.5); }
       if (q.k !== k0) R.sift(q.key, q.k);
     }
     revealBuf.fill(0);
@@ -2955,7 +2988,21 @@ function draw() {
     figMesh.clear();
     // обстановка фигурам (распорядок): сутки, сила ветра, где странник, где солнце
     const E = { time: sky.time, wind: wnd.s, wx: wnd.x, ex: eye[0], ez: eye[2], sun: sky.az === undefined ? null : sky.dir, az: sky.az ?? null, el: sky.el ?? 0, tk };
-    if (vol) for (const f of figs) { if (f.leave !== undefined && !f.left) movesOut(f, eye, fwd); if (f.left || (f.away && f.away())) continue; figMesh.push().move(f.p[0], f.p[1], f.p[2]).rotY(f.yaw); f.build(figMesh, tk, f.l, E, f); figMesh.pop(); }
+    // кто ушёл или догорел в кадре, растворяется точками за FADE_S секунд, а не пропадает; живое развалины так же проступает. У каждого свой набор (их не больше
+    // четырёх). Отвёл взгляд — уходит сразу (hush: movesOut)
+    let nFade = 0;
+    if (vol) for (const f of figs) {
+      if (f.leave !== undefined && !f.left) movesOut(f, eye, fwd);
+      const put = m => { m.push().move(f.p[0], f.p[1], f.p[2]).rotY(f.yaw); f.build(m, tk, f.l, E, f); m.pop(); return m; };
+      if (f.hang) { f.off = hangOff(f, put(fadeMesh[0].clear()).p); f.hang = null; }                                   // один раз на сцену
+      const out = f.left || (f.off !== undefined ? burnNow() > f.off : !!(f.away && f.away())), now = TK === null ? S.t : -1e9;
+      if (f.gone === undefined) { f.gone = out ? -1e9 : null; f.came = -1e9; }                                          // к сборке его уже (или ещё) нет либо он на месте — без точек
+      else if (out && f.gone === null) f.gone = f.hush ? -1e9 : now; else if (!out && f.gone !== null) { f.gone = null; f.came = now; }
+      const k = out ? 1 - (S.t - f.gone) / FADE_S : Math.min(1, 0.05 + (S.t - f.came) / FADE_S); if (!(k > 0) || (out && nFade >= fadeMesh.length)) continue;
+      if (!out && (k >= 1 || nFade >= fadeMesh.length)) { put(figMesh); continue; }
+      const m = put(fadeMesh[nFade].clear()), key = 'leave' + nFade++; R.setModel(key, m.count ? m.flush() : EMPTY, { dynamic: true, sift: k }); R.models.get(key).on = true;
+    }
+    for (let i = nFade; i < fadeMesh.length; i++) { const m = R.models.get('leave' + i); if (m) m.on = false; }
     R.setModel('figs', vol && figMesh.count ? figMesh.flush() : EMPTY, { dynamic: true });
   }
   // W ещё раз (edgew.js): бежит вокруг, как собачка; упал — стоит как вкопанный. Распад его не берёт (keep — rotprint.js)
@@ -3065,8 +3112,8 @@ function draw() {
   // восемь ближних огней; костёр дышит шесть секунд (как угли в игре)
   const rimL = rimOn && !UND ? rimLights(S.x, S.y, { cx: CX, cy: CY, ground: groundY, open: edgeSt.open, tick: tk }) : null;   // огонь кольца рядом — на землю и вещи
   const Fnow = burnNow(); palStep();
-  const palL = palOn ? palLights(Fnow, S.x, S.y, { cx: CX, cy: CY, ground: groundY, waits: palWaits(Fnow) }) : null;   // кромка костра рядом — тоже светит
-  const near = [...lights, ...(rimL || []), ...(palL || [])].filter(L => (L.burn === undefined || Fnow < L.burn) && !(L.who && L.who.left)).map(L => ({ L, d: Math.hypot(L.X - eye[0], L.Z - eye[2]) })).sort((a, b) => a.d - b.d).slice(0, 8);
+  const palL = palOn ? palLights(Fnow, S.x, S.y, { cx: CX, cy: CY, ground: groundY }) : null;   // кромка костра рядом — тоже светит
+  const near = [...lights, ...(rimL || []), ...(palL || [])].filter(L => L.k > 0 && (L.burn === undefined || Fnow < L.burn) && !(L.who && L.who.left)).map(L => ({ L, d: Math.hypot(L.X - eye[0], L.Z - eye[2]) })).sort((a, b) => a.d - b.d).slice(0, 8);
   lightBuf.fill(0); lightBufS.fill(0); lightK.fill(0);
   near.forEach(({ L }, i) => {
     const br = L.fire ? 1 - L.breath * (1 - breathAt(tk, L.ph)) - L.flicker * 0.25 * Math.sin(tk * 0.31) * Math.sin(tk * 0.117)
@@ -3140,6 +3187,7 @@ function moveTo(to, quiet, keep = false) {
   if (typeof to === 'string') { const k = 'at:' + to; if (W.locations.some(l => (l.id === to || l.streetKey === to) && Number.isFinite(l.x)) && sceneOf(k)) key = k; }
   else if (to && Number.isFinite(to.x) && Number.isFinite(to.y)) key = 'xy:' + Math.round(to.x * 10) / 10 + ',' + Math.round(to.y * 10) / 10;
   if (!key || S.busy || cart || S.fall) return false;      // карта вагонетки этапа 0 — без выходов; падаешь — дорога одна, домой
+  if (quiet) burnStay();                                   // лист обновился под рукой: странник никуда не возвращался — и городок не догорал
   $('p3c').tabIndex = 0;                                   // в мире холст — в обходе Tab (лист обновился под рукой входит без HOOKS.enter)
   if (!keep) { keys.clear(); stick.on = false; showStick(false); lookPend.x = 0; lookPend.y = 0; edgeReset(); }
   if (to && Number.isFinite(to.phase)) S.phase = ((to.phase % 1) + 1) % 1;   // лист обновился под рукой — час тот же, что был
@@ -3178,6 +3226,7 @@ function patchLook(id, text) {
   return true;
 }
 addEventListener('pagehide', () => saveBurn());            // закрыл — огонь ждёт: наигранное записано
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveBurn(); });                            // свёрнутый браузер телефон закрывает и без pagehide
 const HOOKS = {
   W,
   ready: () => worldUp && !S.busy,

@@ -318,16 +318,16 @@ function rope(m, g, sw) {
   const N = 28, id = m.id(); m.tube(Array.from({ length: N + 1 }, (_, k) => ropeAt(g, k / N, sw)), 0.5, 3, T(0.4, { id })); const o = T(0.6, { id: m.id() });
   for (let k = 0; k < 17; k++) { const u = 0.06 + k * 0.055; if (Math.abs(u - 0.5) < 0.03 || hh(k, 2, 9) < 0.2) continue; const p = ropeAt(g, u, sw), l = 2.2 + hh(k, 4, 9) * 3.6, b = sw * Math.sin(u * TAU) * 0.12; m.tri([p[0] - 0.42, p[1] + 0.7, p[2] + 0.3], [p[0] + 0.42, p[1] + 0.7, p[2] + 0.3], [p[0] + (hh(k, 5, 9) - 0.5) * 2, p[1] - l, p[2] + b], o); }   // завязки
 }
-export function liveRuinBanner(m, tk, E, g = FLAT) { rope(m, g, ropeSway(tk, E.wind || 0)); }
+// с середины свисает конец с узлом: на нём ничего не осталось. Держится на тросе — и приходит вместе с ним, а не раньше
+function knotEnd(m, g) { const p = ropeAt(g, 0.5), [ex, el] = BN.END, id = m.id(); m.tube([p, [p[0] + ex * 0.5, p[1] - el * 0.5, 0.5], [p[0] + ex, p[1] - el, 0.4]], 0.36, 4, T(0.5, { id })); m.push().move(p[0], p[1], p[2]).lathe([[0, -1.1], [1.1, -0.4], [1, 0.6], [0, 1.1]], 6, { smooth: true, ...T(0.5), id }).pop(); }
+export function liveRuinBanner(m, tk, E, g = FLAT) { rope(m, g, ropeSway(tk, E.wind || 0)); knotEnd(m, g); }
 export function buildRuinBanner(m, g = FLAT, opt = {}) {
   for (const s of [-1, 1]) { const x = s * BN.X, y = g(x, 0), H = BN.H + (s < 0 ? 2 : -1), id = m.id(), o = IRONW(0.06, { id });
     // столб тянуло тросом: покосился внутрь, пята вывернула землю
     m.push().move(x, y, 0).rotZ(s * 0.035).rotX(s * 0.02); m.taper(-3, -3, 3, 3, -7, -2.6, -2.6, 2.6, 2.6, H, o); m.box(-3.4, H, -3.4, 3.4, H + 1.6, 3.4, IRONW(0.24)); { const b = m.id(); for (const h of [10, 30, 46]) m.box(-3.5, h, -3.5, 3.5, h + 1.2, 3.5, IRONW(0.16, { id: b })); }
     m.tube([[-s * 2.6, H - 3.4, 0], [-s * 4.6, H - 3, 0], [-s * 4.4, H - 5, 0]], 0.5, 4, IRONW(0.3)); m.box(-6, -6, -5, 6, 1.6 - (s > 0 ? 0.6 : 0), 5, CONC(-0.02)); m.pop();
     drift(m, x, 3.4, 26, 10, 3.4, { g, seed: 21 + s, n: 5 }); }
-  if (!opt.live) rope(m, g, 0);
-  // с середины свисает конец с узлом: на нём ничего не осталось
-  { const p = ropeAt(g, 0.5), [ex, el] = BN.END, id = m.id(); m.tube([p, [p[0] + ex * 0.5, p[1] - el * 0.5, 0.5], [p[0] + ex, p[1] - el, 0.4]], 0.36, 4, T(0.5, { id })); m.push().move(p[0], p[1], p[2]).lathe([[0, -1.1], [1.1, -0.4], [1, 0.6], [0, 1.1]], 6, { smooth: true, ...T(0.5), id }).pop(); }
+  if (!opt.live) { rope(m, g, 0); knotEnd(m, g); }
   // клочья полотна в песке — под тросом
   for (const [x, z, w, a, sd] of [[-74, 6, 9, 0.4, 2], [58, -7, 12, -0.5, 5], [88, 8, 7, 1.1, 8]]) { m.push().move(x, g(x, z) + 0.5, z).rotY(a); const q = dice(sd), id = m.id(), P = Array.from({ length: 5 }, (_, k) => [[w * (k / 4 - 0.5), q(0, 1.4), q(1.4, 2.6)], [w * (k / 4 - 0.5), q(0.6, 2.4), q(-1, 0.4)], [w * (k / 4 - 0.5), 0, q(-3, -1.6)]]); for (let k = 0; k < 4; k++) for (let j = 0; j < 2; j++) m.quad(P[k][j], P[k + 1][j], P[k + 1][j + 1], P[k][j + 1], T(0.6, { id })); m.pop(); }
   mossPad(m, -128, -6, 4, { g, h: 1.4, seed: 5, tufts: 6 });
@@ -393,6 +393,6 @@ export const RUIN_ROAD = [
   // смотреть — на середину пролёта; высота точки — не выше роста: бумага открывается с той земли, где стоишь (main.js T.shown)
   ['powerline', buildRuinPowerline, 1, [0, 0], POWER_FEET, [-104, 112, -80, -40], { view: [175, 13], whole: { at: [6, 26, -63], r: 40, size: 52, build: wholePowerline, words: ['Между двумя столбами'] } }],
   ['billboard', buildRuinBillboard, 1, [0, 0], BILL_FEET, [-108, 112, -104, 8], { view: [118, 5], whole: { feet: [[...billAt(...BL.SCRAP), 2.6]], at: [billAt(...BL.SCRAP)[0], 16, billAt(...BL.SCRAP)[1]], r: 14, size: 11, build: wholeBillboard, words: ['На отдельном клочке'] } }],
-  ['banner', buildRuinBanner, 1, [0, 0], BANNER_FEET, [-140, 140, -12, 14], { view: [150, 6], live: liveRuinBanner, whole: { feet: [[-6, 24, 1, 8]], at: [8, 22, 0], r: 22, size: 14, build: wholeBanner, words: ['Внизу мелко'] } }],
+  ['banner', buildRuinBanner, 1, [0, 0], BANNER_FEET, [-140, 140, -12, 14], { view: [150, 6], live: liveRuinBanner, whole: { feet: [[-6, 24, 1, 8]], at: [8, 22, 0], r: 22, size: 14, hangs: true, build: wholeBanner, words: ['Внизу мелко'] } }],
   ['exit', buildRuinExit, 1, [0, 0], EXIT_FEET, [-64, 66, -24, 14], { view: [96, 5], whole: { feet: [[12, 48, 3, 8]], at: [EX.LAST[0], 20, EX.LAST[1]], r: 22, size: 17, build: wholeExit, words: ['На последнем указателе'] } }],
 ];

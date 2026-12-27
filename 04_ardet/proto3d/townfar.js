@@ -499,7 +499,12 @@ export const RAVEN_NECK = 1.9;
 export const RAVEN_CRUST = [11.4, 35.85, 8.5];                                                    // где лежит корка: кромка гнезда перед птицей
 const PECK_END = PECKS.AT + PECKS.N * PECKS.EVERY + 0.4;
 export function ravenHead(x, z) { let a = Math.atan2(x - 12.5, z - 6.5) + 0.5; a = Math.atan2(Math.sin(a), Math.cos(a)); return Math.max(-RAVEN_NECK, Math.min(RAVEN_NECK, a)); }   // куда смотреть: угол от оси тела
-export function liveRaven(m, tk, E, g, mem) {
+function ravenLeaf(m, tk, E, g) {
+  // лист под дубом: ветер поднимает и кладёт
+  const lift = Math.max(0, Math.sin(pos(tk) * 0.004 + 1.3)) * (0.4 + (E.wind || 0) * 2.2), dir = (E.wx || 0) < 0 ? -1 : 1, x = 14 + lift * 3 * dir, z = 6;
+  m.push().move(x, g(x, z) + 0.14 + lift * 2, z).rotY(0.7).rotZ(lift * 0.5 * dir); m.box(-1.5, 0, -1, 1.5, 0.06, 1, { ...BONE_D, tone: 0.84, id: m.id() }); m.pop();
+}
+function ravenOnNest(m, tk, E, g, mem) {
   const pk = peckAt(E.deed), pecking = E.deed >= 0 && E.deed < PECK_END;
   const want = pecking ? ravenHead(RAVEN_CRUST[0] + 1.1, RAVEN_CRUST[2] + 0.4) : ravenHead(E.x, E.z), dt = mem.tk === undefined ? -1 : Math.max(0, Math.min(30, tk - mem.tk));   // клюёт — воздух рядом с коркой
   mem.head = dt < 0 ? want : mem.head + (want - mem.head) * (1 - Math.pow(0.94, dt)); mem.tk = tk;
@@ -507,10 +512,9 @@ export function liveRaven(m, tk, E, g, mem) {
   // корка (дело «НАКОРМИТЬ ВОРОНА», deeds.js): «Ты кладёшь корку на ветку. Ворон клюёт — но не корку». Не взята — лежит
   // на кромке гнезда перед птицей (кромка там — на высоте 35,8)
   if (E.done) { const [x, y, z] = RAVEN_CRUST; m.push().move(x, y, z).rotY(0.6); m.box(-0.9, 0, -0.5, 0.9, 0.55, 0.5, { ...BONE_D, tone: 0.5, id: m.id() }); m.box(-0.75, 0.55, -0.38, 0.75, 0.62, 0.38, { ...BONE_D, tone: 0.66, id: m.id() }); m.pop(); }
-  // лист под дубом: ветер поднимает и кладёт
-  const lift = Math.max(0, Math.sin(pos(tk) * 0.004 + 1.3)) * (0.4 + (E.wind || 0) * 2.2), dir = (E.wx || 0) < 0 ? -1 : 1, x = 14 + lift * 3 * dir, z = 6;
-  m.push().move(x, g(x, z) + 0.14 + lift * 2, z).rotY(0.7).rotZ(lift * 0.5 * dir); m.box(-1.5, 0, -1, 1.5, 0.06, 1, { ...BONE_D, tone: 0.84, id: m.id() }); m.pop();
 }
+const LIVES_RAVEN = [ravenOnNest, ravenLeaf];                              // горят порознь: птица — с гнездом, лист — у земли (lives)
+export function liveRaven(m, tk, E, g, mem) { for (const f of LIVES_RAVEN) f(m, tk, E, g, mem); }
 
 // ── ТАБЛИЦА · дальний круг и земля. Строка — как в TOWN_BUILDS: [место, сборщик, мера, сдвиг, упоры, поляна, o];
 // o.holes — проёмы в земле, o.floor — пол под ногами (см. main.js) ──
@@ -529,7 +533,7 @@ export const FAR_BUILDS = [
     [-29, 29, -41, -2], { holes: [['p', ...BS.P]], floor: basementY, floorBox: [-17, 6.5, -35, BS.SZ], view: [92, -8] }],
   ['crypt', buildCrypt, 1.5, [0, 0], [[-17, -CRY.HW, -CRY.D, 0], [CRY.HW, 17, -CRY.D, 0], [-17, -CRY.HW, CRY.BACK, -CRY.D], [CRY.HW, 17, CRY.BACK, -CRY.D], [-17, 17, CRY.BACK - 4, CRY.BACK], [-CRY.HW, CRY.HW, CRY.BACK, -23]],
     [-21, 21, -41, 6], { holes: [['p', [-CRY.HW, -CRY.D + 0.6], [CRY.HW, -CRY.D + 0.6], [CRY.HW, CRY.BACK], [-CRY.HW, CRY.BACK]]], floor: cryptY, floorBox: [-CRY.HW, CRY.HW, CRY.BACK, -CRY.D + 1], live: liveCrypt }],
-  ['raven', buildRaven, 3, [0, 0], [[0, 0, 4.4]], [-21, 21, -16, 15], { view: [175, 13], live: liveRaven }],
+  ['raven', buildRaven, 3, [0, 0], [[0, 0, 4.4]], [-21, 21, -16, 15], { view: [175, 13], live: liveRaven, lives: LIVES_RAVEN }],
   ['altar', buildAltar, 1, [0, 0], [[AL.X, AL.Z, AL.R]], [-30, 31, -42, -2], { live: liveAltar }],
   ['watchtower', buildWatchtower, 2, [0, 0], [[-WT.HW, WT.Z1, 1.6], [WT.HW, WT.Z1, 1.6], [WT.HW, WT.Z0, 1.6], [-WT.HW, WT.Z0, 1.6], [-5.5, 3.5, WT.Z1 + 2, WT.Z1 + 4.4]], [-17, 17, -13, 11], { view: [165, 12], live: liveWatchtower }],
 ];

@@ -1,16 +1,18 @@
 // ═══════════════════════════════════════
 // КОСТЁР РАСТЁТ — огонь городка медленно сжигает мир от середины (weave/BURN_2026-12-27.md). Слова автора 27.12: «пусть костёр
 // расширяется с течением времени, по логике сжигая эпохи от безвременного городка до наших дней / но небыстро»; «костёр пусть пока остаётся
-// после любых приключений, но идея с пропажей объектов актуальная»; «нужен обход колец всех и всей огромной карты во все стороны».
+// после любых приключений, но идея с пропажей объектов актуальная»; «нужен обход колец всех и всей огромной карты во все стороны»;
+// «Сначала обход карты».
 //   Где: по городку — кругом от костра; у кромки городка огонь стоит, пока не догорит весь городок; дальше — по кольцам эпох, от первого
 //   к девятому, той же рваной кромкой, что у самих колец (disc.js warpedDist). Мера одна на всех — burnAt(x, y): сколько единиц пути
 //   осталось огню; в городке меньше нуля, за ним — глубина колец. Точка сгорела, когда burnAt < фронта.
-//   Когда: по наигранному времени (закрыл игру — огонь ждёт). Городок — четыре часа: сперва растёт только круг у самого костра, к концу
-//   огонь идёт быстрее; каждая эпоха — ещё час.
-//   Огонь не обгоняет странника: эпоха занимается, когда обойдена со всех пяти сторон. Обошёл всю карту — городок к возвращению догорел.
+//   Когда: сначала обход. Пока странник не прошёл все девять колец со всех пяти сторон, костёр — просто костёр, и мир цел. Закрылась последняя сторона — огонь
+//   вышел из ямы. Вернувшийся застаёт костёр и W среди развалин (слово автора 9.07): пока его нет рядом, городок догорает минуты за четыре; при нём —
+//   небыстро, полчаса, и сперва растёт только круг у самого костра. Дальше — эпоха за эпохой, по часу игры каждая; закрыл игру — огонь ждёт.
 //   Костёр и W остаются всегда. Счёта, подсказок и слов об этом нет.
-// Для снимков: ?burn=0…10 (0 — костёр как костёр, 1 — городок догорел, 1.5 — первая эпоха наполовину) или ?front= — сам фронт, ?burnspeed=60 — во столько раз
-// быстрее, ?burn=new — начать заново (единственный, что память меняет), ?tour=last — обойдено всё, кроме юга первого кольца. Память браузера снимки не меняют.
+// Для снимков: ?burn=0…10 (0 — костёр как костёр, 1 — городок догорел, 1.5 — первая эпоха наполовину) или ?front= — сам фронт; ?tour=all — карта обойдена, огонь
+// выходит из ямы сейчас; ?tour=last — обойдено всё, кроме юга первого кольца; ?burnspeed=4 — обойдена, и огонь вчетверо быстрее. Память браузера они не меняют.
+// ?burn=new — забыть обход и огонь: единственный, что память меняет.
 // Чистый модуль: ни холста, ни страницы — проверки зовут прямо (test/proto3d.mjs).
 // ═══════════════════════════════════════
 import { TOWN, RINGS, RINGS_D, RING_EDGE, RING_WS, warpedDist, rimPoint, rimPerim, rimFrac } from '../src/world/disc.js';
@@ -20,11 +22,12 @@ import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const CF = locations.find(l => l.id === 'campfire');
 export const HEART = { x: CF.x + FIRE_PARTS.FX, y: CF.y + FIRE_PARTS.FY };                         // костёр городка: отсюда всё
-// R0 — свой круг костра, его огонь и так держит; TOWN_H, RING_H — часов игры на городок и на эпоху; EASE — в городке сперва медленно;
+// R0 — свой круг костра, его огонь и так держит; TOWN_H, RING_H — часов игры на городок (при страннике) и на эпоху; AWAY — во сколько раз быстрее догорает
+// городок, пока странника рядом нет; EASE — в городке сперва медленно;
 // WOB — насколько кромка рваная: размах крупной волны и мелкой, единиц (вместе они гуляют положе самого луча — огонь нигде не перескакивает
 // вперёд себя), и с какого расстояния от костра они в полную силу; LEAVE — за сколько единиц до огня съезжают жители; CELL — сколько
 // единиц пути по кольцу с одной стороны, чтобы она считалась пройденной, а не задетой
-export const BURN = { R0: 12, TOWN_H: 4, RING_H: 1, EASE: 1.8, WOB: [90, 22, 420], LEAVE: 140, CELL: 300 };
+export const BURN = { R0: 12, TOWN_H: 0.5, RING_H: 1, AWAY: 8, EASE: 1.8, WOB: [90, 22, 420], LEAVE: 140, CELL: 300 };
 // самый дальний угол городка вместе с волной кромки: догорит он — догорел городок
 export const REACH = Math.ceil(Math.max(...[[TOWN.x0, TOWN.y0], [TOWN.x1, TOWN.y0], [TOWN.x0, TOWN.y1], [TOWN.x1, TOWN.y1]].map(([x, y]) => Math.hypot(x - HEART.x, y - HEART.y))) + (BURN.WOB[0] + BURN.WOB[1]) / 2) + 1;
 // TAIL — сколько ещё пути после девятой эпохи (ещё час): земля дальше не горит, там огонь края, а высокое у него догорает до своего остатка
@@ -95,72 +98,89 @@ export const SIDES = ['south', 'east', 'north', 'west', 'plain'];
 export const cellKey = (ring, side) => ring + ':' + side;
 export const CELLS = Array.from({ length: RINGS }, (_, k) => SIDES.map(s => cellKey(k + 1, s))).flat();
 const CELL_SET = new Set(CELLS);
-// сколько колец подряд, считая от городка, обойдено со всех сторон: дальше огонь не идёт
-export function ringsWalked(cells) { let n = 0; while (n < RINGS && SIDES.every(s => cells.has(cellKey(n + 1, s)))) n++; return n; }
-export const limitOf = cells => { const n = ringsWalked(cells); return n >= RINGS ? F_END : RING_EDGE[n]; };
 
-// ── память: наигранное огнём время, пройденные стороны, что остаётся стоять, просыпался ли уже в сгоревшем доме ──
+// ── память: пройденные стороны, наигранное огнём время, что остаётся стоять, просыпался ли уже в сгоревшем доме ──
 // kept — «осмотренное остаётся» (канон 16.11): место осмотрели до огня — его целая вещь стоит на пепелище сразу; вещь поднялась из груды под
 // неподвижным взглядом (ruins.js) — тоже остаётся, и в следующий раз
-const KEY = 'ardet3d_burn', END = TOWN_S + (RINGS + 1) * RING_S;
-// way — сколько пути уже пройдено по стороне, что ещё не засчитана: закрыл игру — не начинать сначала
-export const burnMem = { t: 0, cells: new Set(), kept: new Set(), woke: false, way: new Map() };
-const pick = d => { const o = d && typeof d === 'object' ? d : {}, arr = a => (Array.isArray(a) ? a.filter(q => typeof q === 'string') : []); return { t: Number.isFinite(o.t) && o.t > 0 ? Math.min(o.t, END) : 0, cells: arr(o.cells).filter(q => CELL_SET.has(q)), kept: arr(o.kept), woke: o.woke === true, way: Object.entries(o.way && typeof o.way === 'object' && !Array.isArray(o.way) ? o.way : {}).filter(([k, v]) => CELL_SET.has(k) && Number.isFinite(v) && v > 0).map(([k, v]) => [k, Math.min(v, BURN.CELL - 1)]) }; };
-export function loadBurn(d) { const o = pick(d); burnMem.t = o.t; burnMem.cells = new Set(o.cells); burnMem.kept = new Set(o.kept); burnMem.woke = o.woke; burnMem.way = new Map(o.way); }
-let burnQ = null, speedQ = 1, tourQ = false;
-const shot = () => burnQ !== null || tourQ || speedQ !== 1;                                             // снимок — в память ни слова
-// две вкладки не стирают друг друга: из того, что лежит, и того, что здесь, пишется большее — огонь назад не ходит. fresh — начать заново (?burn=new)
+const KEY = 'ardet3d_burn', END = TOWN_S + (RINGS + 1) * RING_S, VER = 2, OLD_S = 4 * 3600;     // первая запись — ещё без VER: в тот день городок горел и без обхода, четыре часа
+// way — сколько пути уже пройдено по стороне, что ещё не засчитана: закрыл игру — не начинать сначала; far — странник наверху и далеко от городка
+export const burnMem = { t: 0, cells: new Set(), kept: new Set(), woke: false, way: new Map(), far: false };
+const pick = d => {
+  const o = d && typeof d === 'object' ? d : {}, arr = a => (Array.isArray(a) ? a.filter(q => typeof q === 'string') : []), cells = [...new Set(arr(o.cells).filter(q => CELL_SET.has(q)))], all = cells.length === CELLS.length;
+  let t = Number.isFinite(o.t) && o.t > 0 ? o.t : 0; if (o.v !== VER) t = t < OLD_S ? t * TOWN_S / OLD_S : t - OLD_S + TOWN_S;
+  // карта не обойдена — огню гореть рано: наигранное по прежнему правилу не в счёт, городок снова цел
+  return { t: all ? Math.min(t, END) : 0, cells, kept: arr(o.kept), woke: all && o.woke === true, far: o.far === true, way: Object.entries(o.way && typeof o.way === 'object' && !Array.isArray(o.way) ? o.way : {}).filter(([k, v]) => CELL_SET.has(k) && Number.isFinite(v) && v > 0).map(([k, v]) => [k, Math.min(v, BURN.CELL - 1)]) };
+};
+export function loadBurn(d) { const o = pick(d); burnMem.t = o.t; burnMem.cells = new Set(o.cells); burnMem.kept = new Set(o.kept); burnMem.woke = o.woke; burnMem.far = o.far; burnMem.way = new Map(o.way); }
+let burnQ = null, speedQ = null, tourQ = null, oldQ = false;
+const shot = () => burnQ !== null || tourQ !== null || speedQ !== null;                                             // снимок — в память ни слова
+// две вкладки не стирают друг друга: из того, что лежит, и того, что здесь, пишется большее — огонь назад не ходит. Пройденное в другой вкладке — пройдено и
+// здесь: закрыли карту вдвоём — огонь выходит в обеих. fresh — начать заново (?burn=new)
 export function saveBurn(fresh = false) {
-  if (shot()) return;
+  if (shot() || before !== null) return;                                                       // за заглавной ещё ничего не случилось
   try {
     let o = null; if (!fresh) { try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; } }
     const p = pick(o), cells = new Set([...p.cells, ...burnMem.cells]), way = {}; for (const [k, v] of [...p.way, ...burnMem.way]) if (!cells.has(k)) way[k] = Math.round(Math.max(way[k] || 0, v));
-    localStorage.setItem(KEY, JSON.stringify({ t: Math.round(Math.max(p.t, burnMem.t)), cells: [...cells], kept: [...new Set([...p.kept, ...burnMem.kept])], woke: p.woke || burnMem.woke, way }));
+    burnMem.cells = cells; burnMem.way = new Map(Object.entries(way).map(([k, v]) => [k, Math.max(v, burnMem.way.get(k) || 0)]));
+    localStorage.setItem(KEY, JSON.stringify({ v: VER, t: Math.round(Math.max(p.t, burnMem.t)), cells: [...cells], kept: [...new Set([...p.kept, ...burnMem.kept])], woke: p.woke || burnMem.woke, far: burnMem.far, way }));
   } catch (e) { /* не помнится */ }
 }
 try { loadBurn(JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(KEY)) || 'null')); } catch (e) { /* не помнится */ }
 // game — лист игры; проба без флагов — целый мир, как всегда: огонь растёт только в игре
 export function burnFlags(Q, game = true) {
-  if (Q.get('burn') === 'new') { loadBurn(null); burnQ = null; tourQ = false; speedQ = 1; saveBurn(true); return; }        // ?burn=new — забыть всё: костёр снова просто костёр
+  if (Q.get('burn') === 'new') { loadBurn(null); burnQ = null; tourQ = null; speedQ = null; oldQ = false; saveBurn(true); return; }        // ?burn=new — забыть всё: костёр снова просто костёр
   const b = Q.get('burn'), v = Q.get('burnspeed'), t = Q.get('town');
   const f = Q.get('front'); burnQ = f !== null && f !== '' && Number.isFinite(+f) ? clamp(+f, F_MIN, F_END) : b !== null && b !== '' && Number.isFinite(+b) ? frontStage(clamp(+b, 0, RINGS + 1)) : t === 'ruins' ? 0 : t === 'whole' || (!game && v === null && !Q.get('tour')) ? F_MIN : null;
-  speedQ = v !== null && +v > 0 ? +v : 1; tourQ = Q.get('tour') === 'last';
-  if (tourQ) burnMem.cells = new Set(CELLS.filter(k => k !== cellKey(1, 'south')));
+  oldQ = burnQ === 0 && t === 'ruins' && f === null && b === null; speedQ = v !== null && +v > 0 ? +v : null; tourQ = ['last', 'all'].includes(Q.get('tour')) ? Q.get('tour') : null;
+  if (tourQ || speedQ !== null) burnMem.far = false; if (tourQ) burnMem.t = 0; if (tourQ === 'last') burnMem.cells = new Set(CELLS.filter(k => k !== cellKey(1, 'south'))); else if (tourQ || speedQ !== null) burnMem.cells = new Set(CELLS);
 }
 
-// фронт сейчас; есть ли что показать (первые минуты костёр — просто костёр); обошёл всё
+// фронт сейчас; есть ли что показать; обойдена ли карта
 export const burnNow = () => (burnQ !== null ? burnQ : frontOf(burnMem.t));
 export const burnsAt = F => F > F_MIN + 0.5;
-// докуда огню сейчас можно: у снимка (?front=, ?burn=) края нет
-export const limitNow = () => (burnQ !== null ? Infinity : limitOf(burnMem.cells));
 export const allWalked = () => burnMem.cells.size === CELLS.length;
-// время идёт — только наигранное: огонь стоит у кромки непройденной эпохи. Обошёл всю карту — огонь догоняет: городок догорает за время обратной
-// дороги (HURRY — во сколько раз быстрее). save — раз в SAVE секунд. Отдаёт фронт
-export const HURRY = 60, SAVE = 20;
-export const burnRate = () => Math.max(speedQ, allWalked() && burnMem.t < TOWN_S ? HURRY : 1);
-// сколько настоящих секунд огню до фронта F
-export const secsTo = F => (F === Infinity || burnQ !== null ? Infinity : (timeOf(F) - burnMem.t) / burnRate());
+// время идёт — только наигранное и только после обхода. near — странник у городка: при нём огонь идёт своим шагом, без него городок догорает в AWAY раз
+// быстрее — за время обратной дороги. Пишется раз в SAVE секунд. Отдаёт фронт
+export const SAVE = 20;
+export const burnRate = (near = true) => (speedQ ?? 1) * (!near && burnMem.t < TOWN_S ? BURN.AWAY : 1);
+// сколько настоящих секунд огню до фронта F, если стоять рядом
+export const secsTo = F => (F === Infinity || burnQ !== null || !allWalked() ? Infinity : (timeOf(F) - burnMem.t) / burnRate());
 let unsaved = 0;
-export function burnTick(dt) {
-  if (burnQ !== null || !(dt > 0)) return burnNow();
-  const top = timeOf(limitOf(burnMem.cells)); if (burnMem.t >= top) return burnNow();
-  burnMem.t = Math.min(top, burnMem.t + dt * burnRate());
+// up — странник наверху: под землёй и в вагонетке не «далеко», а «там, откуда спустился»
+export function burnTick(dt, near = true, up = true) {
+  before = null; if (up) burnMem.far = !near;                                                   // мир пошёл — странник вошёл
+  if (burnQ !== null || !(dt > 0) || !allWalked() || burnMem.t >= END) return burnNow();
+  burnMem.t = Math.min(END, burnMem.t + dt * burnRate(near));
   if ((unsaved += dt) >= SAVE) { unsaved = 0; saveBurn(); }
   return burnNow();
 }
-// на сколько пути огня вперёд сцене собирать и целое, и сгоревшее: столько огонь пройдёт за четверть часа с небольшим — реже этого мир ради него не
-// пересобирается. У непройденной эпохи огонь стоит — и дальше её кромки знать нечего
+// упал за край, очнулся дома: сколько пролежал — неизвестно, а городок за это время догорел. burnBack — вернулся в городок издалека и не ногами (поезд, нора,
+// новый вход в игру, закрытую далеко отсюда): то же самое. Ушёл из игры, глядя на пожар, — он ждёт там, где стоял
+// first — мир собирается за заглавной, и странник ещё не вошёл: обновилась страница у него под рукой — он встанет, где стоял, и никуда не возвращался (burnStay)
+let before = null;
+export function burnBack(first = false) { before = null; if (!burnMem.far) return; if (first) before = burnMem.t; burnLay(); }
+export function burnStay() { if (before !== null) burnMem.t = before; before = null; }
+export function burnLay() { if (burnQ !== null || !allWalked() || burnMem.t >= TOWN_S) return; burnMem.t = TOWN_S; if (before === null) saveBurn(); }
+// сколько секунд игры прошло с тех пор, как огонь F прошёл меру b: мох, песок и чистая кладка возвращаются по времени, а не по пути огня.
+// ?town=ruins — городок давно в развалинах
+export const ashAge = (b, F) => (oldQ ? Infinity : timeOf(F) - timeOf(b));
+// на сколько пути огня вперёд сцене собирать и целое, и сгоревшее. Горящий городок — весь сразу: при страннике он сгорает без единой пересборки. В кольцах —
+// столько, сколько огонь пройдёт за четверть часа с небольшим. Огонь ещё в яме — ничего: сцена о нём не знает
 export function aheadOf(F) {
-  if (burnQ !== null) return 420;
-  const rate = Math.max(speedQ, allWalked() && F < 0 ? HURRY : 1), top = limitOf(burnMem.cells);
-  return clamp(Math.min(top, frontOf(Math.min(END, timeOf(F) + 1000 * rate))) - F, 45, 460);
+  if (burnQ !== null ? !burnsAt(F) : !allWalked()) return 0;
+  return Math.max(0, -F) + (burnQ !== null ? 420 : clamp(frontOf(Math.min(END, Math.max(timeOf(F), TOWN_S) + 1000 * (speedQ ?? 1))) - Math.max(F, 0), 45, 460));
+}
+// мера ближайшей к огню точки прямоугольника, с запасом: сцена, собранная до огня, пересоберётся, когда он к ней подойдёт
+export function firstIn({ x0, y0, x1, y1 }, n = 16) {
+  const dx = (x1 - x0) / n, dy = (y1 - y0) / n; let b = Infinity; for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) b = Math.min(b, burnAt(x0 + dx * i, y0 + dy * j)); return b - 0.75 * Math.hypot(dx, dy);
 }
 // путь по кольцу с одной стороны: набрал CELL единиц — сторона пройдена. true — в тот миг, когда пройдена
 export function walkCell(ring, side, step) {
   const k = cellKey(ring, side); if (!CELL_SET.has(k) || burnMem.cells.has(k) || !(step > 0)) return false;
-  const d = (burnMem.way.get(k) || 0) + step; burnMem.way.set(k, d); if (d < BURN.CELL) return false;
+  const was = burnMem.way.get(k) || 0, d = was + step; burnMem.way.set(k, d);
+  if (d < BURN.CELL) { if (Math.floor(d / 100) > Math.floor(was / 100)) saveBurn(); return false; }                       // недобранное пишется раз в сотню единиц
   burnMem.way.delete(k); burnMem.cells.add(k); saveBurn(); return true;
 }
 export const noteKept = id => { if (burnMem.kept.has(id)) return; burnMem.kept.add(id); saveBurn(); };
 export const noteWoke = () => { if (burnMem.woke) return; burnMem.woke = true; saveBurn(); };
-export const _resetBurn = () => { loadBurn(null); burnQ = null; speedQ = 1; tourQ = false; unsaved = 0; };
+export const _resetBurn = () => { before = null; loadBurn(null); burnQ = null; speedQ = null; tourQ = null; oldQ = false; unsaved = 0; };

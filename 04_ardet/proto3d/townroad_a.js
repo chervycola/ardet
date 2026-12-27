@@ -287,7 +287,10 @@ function plWire(m, g, hung, hum) {
 // гудит: секунду с небольшим из четырёх провод дрожит (игра: draw_powerline)
 export const plHum = tk => { const t = Math.floor(pos(tk)); return t % 240 < 70 && ((t >> 1) & 1) ? 0.8 : 0; };
 export const plSway = (tk, wind, dx) => Math.sin(pos(tk) * 0.004 + dx) * (0.5 + wind * 3);
-export function livePowerline(m, tk, E, g) { const G = plGeom(g), w = E.wind || 0; plHang(m, G.armL, G.zp, dx => plSway(tk, w, dx)); plWire(m, g, G.hung, plHum(tk)); }
+// у левого столба — обрывки; гудящий провод лежит на вагоне: горят они порознь (lives) — обрывки с концом траверсы, провод с местом
+const LIVES_POWERLINE = [Object.assign((m, tk, E, g) => { const G = plGeom(g), w = E.wind || 0; plHang(m, G.armL, G.zp, dx => plSway(tk, w, dx)); }, { top: true }),   // top — держится верхом: уходит с концом траверсы
+  (m, tk, E, g) => plWire(m, g, plGeom(g).hung, plHum(tk))];
+export function livePowerline(m, tk, E, g) { for (const f of LIVES_POWERLINE) f(m, tk, E, g); }
 export function buildPowerline(m, g = FLAT, opt = {}) {
   const { K, Z, XL, XR, HL, HR, LEAN, SAG } = PL, wood = T(0.3), wire = T(0.1);
   const insul = (x, y, z, up = 1) => { m.push().move(x, y, z); if (up < 0) m.rotZ(Math.PI); m.box(-1.6, 0, -1, 1.6, 1.2, 1, T(0.12)); m.lathe([[1.5, 1.2], [1.7, 3.4], [1, 5], [1, 6]], 7, { smooth: true, cap: 'u', ...BONE_D }); m.pop(); };
@@ -329,6 +332,6 @@ export const ROAD_A = [
   ['exit', buildExit, 2, [0, 0], [[-22, -1, 1.7], [0, -1, 1.7], [19.5, 0, 2.3]], [-31, 31, -6, 6], { view: [120, 9], live: liveExit }],
   ['billboard', buildBillboard, 2, [0, 0], [[-52, 48, -52, 1]], [-54, 56, -52, 1], { floor: billboardY, floorBox: [-54, 52, -48, -3], view: [118, -9] }],
   // поляна столбов — узкой полосой: севернее сразу идёт поляна «Обрушенного моста»
-  ['powerline', buildPowerline, 1, [0, 0], [[PL.XL, PL.Z, 6.6], [PL.XR, PL.Z, 6.6]], [-58, 112, -78, -60], { view: [175, 13], live: livePowerline }],
+  ['powerline', buildPowerline, 1, [0, 0], [[PL.XL, PL.Z, 6.6], [PL.XR, PL.Z, 6.6]], [-58, 112, -78, -60], { view: [175, 13], live: livePowerline, lives: LIVES_POWERLINE }],
   ['lc_gate', buildClause, 1.5, [0, 0], [[-6, 6, -2, 2]], [-6, 6, -2, 2], { view: [42, 3] }],
 ];
