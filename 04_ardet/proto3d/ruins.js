@@ -20,8 +20,8 @@ import { RUIN_EAST } from './ruin_east.js';
 
 // остаётся как было, со своими словами и делами: огонь и W — слово автора; земля не разваливается (ямы, русло, озеро, спуски, равнина); пифос —
 // «бочка показывает, что можно жить без здания» (философия §8); мох помнит; врата вросли и открыты всегда — на них городок стоит (DRAMATURGY);
-// крест с тёплым камнем; колодец — та же земля; автобус и стена афиш — память о погибших: её не ломают и печатей на неё не ставят
-export const RUIN_KEEP = new Set(['campfire', 'jester_home', 'luna_tag', 'firelog', 'pithos', 'crater', 'riverbed', 'lake', 'pit', 'basement', 'crypt', 'nocturnal', 'altar', 'lc_gate', 'gates', 'cross', 'town_well', 'bus', 'posterwall']);
+// крест с тёплым камнем; колодец — та же земля; Sol не съезжает и не горит: огонь дошёл до него — и он восходит (solrise.js, слово автора 27.12); автобус и стена афиш — память о погибших: её не ломают и печатей на неё не ставят
+export const RUIN_KEEP = new Set(['campfire', 'jester_home', 'luna_tag', 'firelog', 'pithos', 'crater', 'riverbed', 'lake', 'pit', 'basement', 'crypt', 'nocturnal', 'sol_home', 'altar', 'lc_gate', 'gates', 'cross', 'town_well', 'bus', 'posterwall']);
 // дела, которым нужен тот, кого больше нет: рука Лунного над равниной
 export const RUIN_NO_DEED = new Map([['nocturnal', 'nocturnal_home']]);
 // строки развалин — как в TOWN_BUILDS: [место, сборщик, мера, сдвиг, упоры, поляна, что нужно]; груда собирается всегда. В последнем — своё:

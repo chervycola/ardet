@@ -207,7 +207,14 @@ export function wMode(tk, night = false, ph = 0) {
 }
 // ── Sol: днём лицо идёт за солнцем; ночью маска опущена, лучи стоят ──
 // face — поворот головы (к солнцу, не дальше 0,9), bow — наклон (ночью вниз, в зенит — вверх), spin — доля вращения лучей
-export function solLife(time, sunDir) {
+// rise — взошёл (solrise.js), 0…1: ночью он больше не спит — ночь теперь его время, ветка поднята, лучи идут; за солнцем почти не поворачивается — солнце он сам;
+// маска склонена над золой и днём, и ночью. Лучи идут медленнее: на вдох — ровно один
+export function solLife(time, sunDir, rise = 0) {
+  const L = solDay(time, sunDir); if (!(rise > 0)) return L;
+  const to = (a, b) => a + (b - a) * rise;
+  return { key: rise > 0.5 ? 'взошёл' : L.key, face: L.face * to(1, 0.35), bow: to(L.bow, 0.26), spin: to(L.spin, 0.5843), arm: L.arm * (1 - Math.min(1, rise * 1.6)) };
+}
+function solDay(time, sunDir) {
   if (time === 'ночь' || !sunDir) return { key: 'спит стоя', face: 0, bow: 0.32, spin: 0, arm: 1 };
   const face = Math.max(-0.9, Math.min(0.9, Math.atan2(sunDir[0], sunDir[2]))), up = Math.max(0, Math.min(1, sunDir[1]));
   return { key: 'идёт за солнцем', face: face * (1 - up * up), bow: -0.4 * up * up, spin: 1, arm: 0 };

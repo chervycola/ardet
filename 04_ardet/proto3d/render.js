@@ -95,6 +95,27 @@ float pointLightsN(vec3 wp, vec3 n) {
   }
   return l;
 }
+// Сол взошёл (solrise.js): свет от его короны — далеко, а по земле и стенам от его ног идут четырнадцать лучей — широких, с резким краем; между ними
+// остаётся пятая доля. Луч и промежуток равны: они там, где cos(14·угол + поворот) выше и ниже нуля; четырнадцатая степень — умножениями, без арктангенса.
+// На каждом вдохе от его ног по лучам идёт кольцо: в луче оно тёмное, между лучами — светлое; у ног выходит волосом, крепнет, а к половине охвата снова сходит на нет.
+// Оно только на земле (ring): стена, что стоит к нему лицом, мигнула бы вся разом.
+// Не взошёл — сила ноль: счёт прежний
+uniform vec4 uSolAt, uSolK;                               // корона: x, y, z и охват; сила, косинус и синус поворота лучей, радиус кольца (solrise.js waveOf)
+vec2 cx(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+float solBeam(vec2 d, float ring) {
+  float dd = dot(d, d), q = 1.0 - dd / (uSolAt.w * uSolAt.w);
+  if (q <= 0.0) return 0.0;
+  float i = inversesqrt(max(dd, 1e-3));
+  vec2 z = d * i, z2 = cx(z, z), z4 = cx(z2, z2), z14 = cx(cx(cx(z4, z4), z4), z2);
+  bool lit = z14.x * uSolK.y - z14.y * uSolK.z > 0.0;
+  if (ring > 0.5 && abs(dd * i - uSolK.w) < min(0.3 * uSolK.w - 4.2, 9.0 - 18.0 * uSolK.w / uSolAt.w)) lit = !lit;
+  return uSolK.x * q * q * (lit ? 1.0 : 0.22);
+}
+float solOn(vec3 wp, vec3 n) {
+  vec3 d = uSolAt.xyz - wp;
+  float s = solBeam(-d.xz, 0.0);
+  return s > 0.0 ? s * (0.25 + 0.75 * max(dot(n, normalize(d)), 0.0)) : 0.0;
+}
 // огни на постройке — тоже по наклону грани, но огонь не точка: пламя величиной в четверть своего охвата. Грань, перед
 // которой огонь стоит, светится и вскользь (ореол окна и жаровни на своей стене — не меньше трёх четвертей прежнего в
 // четверти охвата); грань, за которой он, — в ночи (пятая доля, как у форм): к очагу лицом — в свету, спиной — во тьме,
@@ -316,7 +337,8 @@ void main() {
       code = 0.0; tone = mix(min(tone, ash), tone * 0.62, way);
     }
   }
-  float lum = curve(tone * (uAmb + uSun * direct + pointLights(vW)));
+  // лучи Сола (solBeam): по золе свет виден и сам — гарь под ним сереет, как на солнце
+  float lum = curve(tone * (uAmb + uSun * direct + pointLights(vW)) + (uSolK.x > 0.0 ? solBeam(vW.xz - uSolAt.xz, 1.0) * (0.34 + 0.7 * tone) : 0.0));
   // горизонтали — как в земле штрихом (render/etch.js): по тёмному — костью («костяная штриховка
   // по чёрному»), по полутени — тёмные; освещённое — чистая земля. Гуще, чем через точку, — не линией, а тоном
   if (code < 0.1 && uLines > 0.5) {
@@ -394,6 +416,7 @@ void main() {
   vec3 probe = base + vec3(0.0, min(aBox.x * 0.5, 14.0), 0.0) + uSunDir * (aPosW.w * 0.5 + 3.0);
   float wrap = 0.6 + 0.8 * max(dot(d, normalize(vec3(uSunDir.x, 0.0, uSunDir.z) + vec3(1e-5, 0.0, 0.0))), 0.0);
   vLight = uAmb + uSun * wrap * shadowAt(probe) + pointLights(base + vec3(0.0, min(aBox.x * 0.5, 14.0), 0.0));
+  if (uSolK.x > 0.0) vLight += solBeam(base.xz - uSolAt.xz, 0.0) * 0.7;
   bool stone = aBox.w > 5e4 && aBox.w < 5e8;                       // каменное (мера + 1e5): только чернеет
   vBurn = vec4(aBox.w == 0.0 ? 1e9 : stone ? aBox.w - 1e5 : aBox.w, 0.0, aBox.x, stone ? aBox.x * 1.3 : 0.0); vBw = vec2(aCorner.x * aPosW.w + base.x * 0.7 + base.z * 0.9, aCorner.y * aBox.x);
   gl_Position = uVP * vec4(w, 1.0);
@@ -735,6 +758,7 @@ void main() {
   // огни — по наклону грани (pointLightsS): у очага «пол-объёма в свету, пол-объёма в ночи» (кольцо 4); сквозь стену
   // огонь больше не светит, а ореол своего окна на своей стене — не меньше трёх четвертей прежнего в четверти охвата
   float l = uAmb + uSun * (0.42 + 0.98 * ndl) * sh + pointLightsS(vW, n);
+  if (uSolK.x > 0.0) l += solOn(vW, n);
   // контактная тень: у земли стены темнее — основание утоплено в грунт
   float ao = smoothstep(0.0, 7.0, vW.y);
   l *= 0.65 + 0.35 * ao;
@@ -894,13 +918,14 @@ void shade() {
   if (code > 0.02 && code < 0.1) {                                  // грань-земля: свет и растр — как у земли пробы; вода (0.03) помечается отдельно для отражений
     // + свой свет: пар и дыхание видны и в темноте; у светящейся грани-земли контура нет — пар тает, а не остаётся рамкой
     float gc = code < 0.04 ? 0.03 : 0.0;
-    o = vec4(curve(TONE * (uAmb + uSun * sunOn(ndl) * shadowAt(vW + n * 0.8) + pointLights(vW)) + vAtt.w), gc, id, vAtt.w > 0.001 ? 0.0 : 1.0);
+    o = vec4(curve(TONE * (uAmb + uSun * sunOn(ndl) * shadowAt(vW + n * 0.8) + pointLights(vW)) + vAtt.w + (uSolK.x > 0.0 ? solBeam(vW.xz - uSolAt.xz, 1.0) * (0.34 + 0.7 * TONE) : 0.0)), gc, id, vAtt.w > 0.001 ? 0.0 : 1.0);
     if (uKeep > 0.5) o.a = 0.25 + 0.5 * o.a;
     return;
   }
   // выдержка по ровной земле делает стену в полдень почти чёрной: стене — среднее между ней и прямым счётом
   float sw = mix(sunOn(ndl), min(ndl * 1.7, 2.2), 0.5);
   float l = uAmb + uSun * sw * shadowAt(vW + n * 0.7 + uSunDir * 0.5) + pointLightsN(vW, n);
+  if (uSolK.x > 0.0) l += solOn(vW, n);
   l *= (0.7 + 0.3 * smoothstep(0.0, 5.0, vW.y)) * (0.75 + 0.25 * smoothstep(0.0, 1.5, vW.y));
   float lum = curve(TONE * l + (uBurn > 0.5 && BK > 0.15 ? 0.0 : vAtt.w));
   bool red = code > 0.9;
@@ -2167,6 +2192,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     rotDrop();                                           // кадр другой меры — и решётка, и запись прошлого с начала
   };
 
+  const SOL0 = new Float32Array(4);                       // Сол не взошёл
   const setLight = (pr, F) => {
     const u = pr.u;
     gl.uniform3fv(u.uSunDir, F.sunDir); gl.uniform1f(u.uAmb, F.amb); gl.uniform1f(u.uSun, F.sun);
@@ -2174,6 +2200,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     gl.uniformMatrix4fv(u.uShadowMat, false, F.shadowMat);
     gl.uniform1i(u.uShadow, 2);
     gl.uniform4fv(u.uLights, F.lights); gl.uniform1fv(u.uLightK, F.lightK);
+    gl.uniform4fv(u.uSolAt, F.sol ? F.sol.at : SOL0); gl.uniform4fv(u.uSolK, F.sol ? F.sol.k : SOL0);
   };
   // костёр растёт: где огонь сейчас (F.front; не дан — ничего не горит) и где на мире стоит сцена
   const NO_HOT = new Float32Array(8);
