@@ -14,6 +14,18 @@ export function stops(b, x0, y0, x, y, zs = 1, inSlab = () => false) {
 }
 // сколько от точки до упора, единиц (внутри — ноль или меньше)
 export const gapTo = (b, x, y, zs = 1) => (b.r !== undefined ? Math.hypot(x - b.x, (y - b.y) * zs) - b.r : b.slab ? 0 : Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1) * zs));
+// упоры округи (x, y) ± R, разложенные по клеткам: точка → те, кто мог бы в ней держать (стены построек — в любой). Вода ниже расходится на тысячи шажков,
+// и спроси каждый у всех упоров вокруг — у горящей свалки это полсотни миллисекунд
+const BIN = 16;
+export function stopsNear(list, x, y, R, zs = 1) {
+  const wide = list.filter(b => b.slab), M = new Map(), key = (i, j) => i * 65536 + j, bin = v => Math.floor(v / BIN);
+  for (const b of list) {
+    if (b.slab) continue;
+    const [x0, x1, y0, y1] = b.r !== undefined ? [b.x - b.r, b.x + b.r, b.y - b.r / zs, b.y + b.r / zs] : [b.x0, b.x1, b.y0, b.y1];
+    for (let i = bin(Math.max(x0, x - R)); i <= bin(Math.min(x1, x + R)); i++) for (let j = bin(Math.max(y0, y - R)); j <= bin(Math.min(y1, y + R)); j++) { const q = M.get(key(i, j)); if (q) q.push(b); else M.set(key(i, j), [b, ...wide]); }
+  }
+  return (px, py) => M.get(key(bin(px), bin(py))) || wide;
+}
 // заперт ли тот, кто стоит в (x, y): вода, пущенная оттуда клетками по CELL, не уходит дальше R. blocked(x0, y0, x, y) — держит ли шаг хоть что-нибудь
 const CELL = 3;
 export function shutIn(x, y, blocked, R = 46) {

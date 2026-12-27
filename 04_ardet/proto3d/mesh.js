@@ -316,4 +316,6 @@ export class Mesh {
   }
   // готовые массивы для рисовальщика
   out() { return { pos: new Float32Array(this.p), nrm: new Float32Array(this.n), att: new Float32Array(this.a), pat: new Float32Array(this.q), idx: new Uint32Array(this.i) }; }
+  // набор отдан рисовальщику — рабочие массивы больше не нужны (у сцены с огнём это десятки мегабайт)
+  drop() { this.p = []; this.n = []; this.a = []; this.q = []; this.i = []; }
 }

@@ -22,7 +22,7 @@
 // точек, рваными рядами, полосами прошлого (rotprint.js; здесь — CELL_FS, ROT_FS, TAPE_FS): этому оттиск отдаёт коды кадра (uMode 3).
 // ═══════════════════════════════════════
 import { RING_EDGE } from '../src/world/disc.js';                 // гарь: кольца 3–5 печатаются темнее
-import { BURN_LAG, SIFT_W } from './burnlook.js';                // костёр растёт: за сколько пути огня вещь догорает
+import { BURN_LAG, SIFT_W, GAP_UP } from './burnlook.js';                // костёр растёт: за сколько пути огня вещь догорает
 import { moonAt } from './moon.js';                     // где луна в кадре: её потёки печатаются в точках кадра
 import { stepNear, gridOf, inkOf, tearsOf, blocksOf, dropsOf, makeTape, tapeStep, tapeSize, TAPE_LAYERS, makeWipe, wipeStep, unitOf, heatAmp, fireSide, boxOf, screenBox, winsOf, WINS, SINK, AT } from './rotprint.js';   // печать распада
 
@@ -142,11 +142,13 @@ const HOLES_GLSL = `
 uniform vec4 uHoleE[${HOLE_N}];
 uniform vec3 uHoleC[${HOLE_N}];
 uniform vec3 uHoleP[${HOLE_N * 8}];
+uniform float uHoleT[${HOLE_N}];                                         // сколько пути огню пройти дальше точки, чтобы проём там закрылся
 uniform int uHoleNE, uHoleNP;
-bool inHole(vec2 p) {
+bool inHole(vec2 p, float gone) {
   for (int i = 0; i < ${HOLE_N}; i++) { if (i >= uHoleNE) break; vec2 d = (p - uHoleE[i].xy) * uHoleE[i].zw; if (dot(d, d) < 1.0) return true; }
   for (int i = 0; i < ${HOLE_N}; i++) {
     if (i >= uHoleNP) break;
+    if (gone > uHoleT[i]) continue;                                        // пол над проёмом тут уже сгорел — под ногами снова земля, в пепле
     vec2 d = p - uHoleC[i].xy; if (dot(d, d) > uHoleC[i].z) continue;
     bool inside = true;
     for (int k = 0; k < 8; k++) { vec3 e = uHoleP[i * 8 + k]; if (e.x * p.x + e.y * p.y + e.z > 0.0) { inside = false; break; } }
@@ -157,9 +159,10 @@ bool inHole(vec2 p) {
 
 // проёмы — в числа для рисовальщика (чистый счёт, проверяется в node): эллипс — середина и обратные полуоси;
 // многоугольник — охват (середина, квадрат радиуса) и до восьми сторон (nx, nz, d): точка внутри, где все отрицательны.
+// till — у многоугольника на месте, что горит: насколько огонь должен уйти дальше точки, чтобы проём там закрылся (пол дома сгорел)
 // Лишнее сверх HOLE_N не берётся — сколько не взято, в dropped
-export function packHoles({ ellipses = [], polys = [] } = {}) {
-  const Hh = { ne: 0, np: 0, e: new Float32Array(HOLE_N * 4), c: new Float32Array(HOLE_N * 3), p: new Float32Array(HOLE_N * 24), dropped: Math.max(0, ellipses.length - HOLE_N) + Math.max(0, polys.length - HOLE_N) };
+export function packHoles({ ellipses = [], polys = [], till = [] } = {}) {
+  const Hh = { ne: 0, np: 0, t: Float32Array.from({ length: HOLE_N }, (_, i) => till[i] ?? 1e9), e: new Float32Array(HOLE_N * 4), c: new Float32Array(HOLE_N * 3), p: new Float32Array(HOLE_N * 24), dropped: Math.max(0, ellipses.length - HOLE_N) + Math.max(0, polys.length - HOLE_N) };
   for (const [x, z, rx, rz] of ellipses.slice(0, HOLE_N)) { Hh.e.set([x, z, 1 / rx, 1 / rz], Hh.ne * 4); Hh.ne++; }
   for (const poly of polys.slice(0, HOLE_N)) {
     const n = Math.min(8, poly.length), cx = poly.slice(0, n).reduce((a, q) => a + q[0], 0) / n, cz = poly.slice(0, n).reduce((a, q) => a + q[1], 0) / n;
@@ -199,7 +202,7 @@ float burnLeft(vec4 B, vec2 p, out float live) {
   float u = p.x * 0.83 + p.y * 1.13, n = 0.62 * bqn(vec2(u * 0.07, B.y * 0.035)) + 0.38 * bqn(vec2(u * 0.24 + 7.0, B.y * 0.1)) - 0.5, s = q * q * (3.0 - 2.0 * q);
   if (B.w < -2.5) { live = 0.0; return B.x - uFront; }                                                       // обломок поодаль: проступает весь, точками (MODEL_FS main)
   if (B.w < -1.5) { live = 0.0; if (k <= 0.0) return 1e5; return B.y + 0.5 - (H * 1.15 + 3.0) * smoothstep(0.15, 1.0, k) - n * 5.0; }   // развалина, где прежней вещи не стояло: поднимается от земли
-  return mix(H * 1.2 + 8.0, keep > 0.5 ? keep : -3.0, s) + n * mix(8.0 + 0.5 * min(H, 70.0), min(keep * 0.7, 30.0), s) - B.y;
+  return mix(H * 1.2 + 8.0, keep > 0.5 ? keep : -3.0, s) + n * mix(8.0 + 0.5 * min(H, 70.0), min(keep * 0.7, 30.0), s) - B.y + (B.w < -0.5 ? ${GAP_UP.toFixed(1)} : 0.0);
 }
 // толщина среза — в точках кадра: u единиц мира вблизи, но не тоньше точки и не толще пяти; лежачая вещь тлеет по рваному краю, а не вся разом
 float cutW(float left, vec3 w, float u) { vec3 f = fwidth(w); return length(vec2(dFdx(left), dFdy(left))) * clamp(u / max(max(f.x, f.y), max(f.z, 1e-4)), 1.1, 5.0); }
@@ -262,7 +265,7 @@ ${HOLES_GLSL}
 ${BURN_GLSL}
 uniform float uBurn, uBreath;                                       // горит ли что-то на этом ярусе; дыхание углей, 0…1
 void main() {
-  if (inHole(vW.xz)) discard;
+  if (inHole(vW.xz, uBurn > 0.5 ? uFront - vB : -1e9)) discard;
   float tone = texture(uTone, vUV).r;
 #ifdef NIGHT_ROAD
   // одна выборка полотна — светлоте, срезу горизонталей и кромке: они в приводке (рука пера и ширина — уже в полотне, от мира).
@@ -296,10 +299,10 @@ void main() {
   }
   // гарь: за кромкой — черно, дальше — пепел: редкие светлые хлопья по чёрному; дорога не горит — только сереет. back — сколько единиц
   // пути огонь уже прошёл дальше этой точки (кромка рваная), foot — точка кадра в единицах земли
-  float back = -1.0, foot = 1.0;
+  float back = -1.0, foot = 1.0, slope = 0.0, tear = 0.0;          // slope, tear — наклон рваной кромки и самой меры в точке кадра: производные считаются вне ветвей
   if (uBurn > 0.5) {
     vec2 bp = vW.xz + uWorld; foot = max(fwidth(vW.x), fwidth(vW.z));
-    back = uFront - vB + (bqn(bp * 0.085) - 0.5) * 15.0 + (bqn(bp * 0.31) - 0.5) * 5.0;
+    back = uFront - vB + (bqn(bp * 0.085) - 0.5) * 15.0 + (bqn(bp * 0.31) - 0.5) * 5.0; slope = length(vec2(dFdx(back), dFdy(back))); tear = length(vec2(dFdx(vB), dFdy(vB)));
     if (back > 0.0) {
       float flake = smoothstep(0.5, 0.85, bqn(bp * 0.8) * 0.55 + bqn(bp * 0.23 + 5.0) * 0.45), 
         // у колец 3–5 печать темнее (нож, гравюра, растр): днём хлопья светлее, иначе на гари не отличить дня от ночи
@@ -345,8 +348,8 @@ void main() {
   // тлеющая кромка — нитка СВЕЧИ по земле: в точках кадра, а не в единицах мира — вблизи не толще четырёх, вдали не тоньше одной (огонь видно издали, как и
   // край); за ней гаснут угли: дышат, как костёр, и чем дальше огонь, тем их меньше. На крутом склоне углей нет: там клетка углей встала бы столбиком
   if (uBurn > 0.5 && back > -1.0) {
-    float w = length(vec2(dFdx(back), dFdy(back))) * clamp(0.7 / foot, 1.2, 3.5),                      // по наклону самой рваной кромки: где она ложится полого, линия не расплывается пятном
-          rip = length(vec2(dFdx(vB), dFdy(vB))) / max(foot, 1e-4);                                    // на черте городка мера рвётся (городок догорел давно, кольцо — сейчас): кромки там нет
+    float w = slope * clamp(0.7 / foot, n.y < 0.6 ? 2.2 : 1.2, 3.5),                                   // по наклону самой рваной кромки: где она ложится полого, линия не расплывается пятном; на отвесной стене — не тоньше двух точек, иначе рвётся
+          rip = tear / max(foot, 1e-4);                                                                // на черте городка мера рвётся (городок догорел давно, кольцо — сейчас): кромки там нет
     if (back >= 0.0 && back < w && rip < 6.0) { o = vec4(0.9, 0.6, 0.0, 0.0); return; }
     if (back > 0.0 && back < 110.0 && foot < 1.2 && n.y > 0.82) {
       vec2 q = (vW.xz + uWorld) / 1.15, cell = floor(q), in1 = fract(q) - 0.5 - (vec2(bqh(cell + 5.0), bqh(cell + 8.0)) - 0.5) * 0.55;
@@ -365,7 +368,7 @@ const TERRAIN_DEPTH_FS = `#version 300 es
 precision highp float;
 in vec3 vW;
 ${HOLES_GLSL}
-void main() { if (inHole(vW.xz)) discard; }`;
+void main() { if (inHole(vW.xz, -1e9)) discard; }`;
 
 const CARD_VS = `#version 300 es
 layout(location=0) in vec2 aCorner;
@@ -708,9 +711,9 @@ void main() {
   // горит: выше среза стены уже нет — сквозь пролом видно изнанку дальних стен; кромка тлеет, ниже — копоть
   float live = 0.0, left = 1e5;
   if (uBurn > 0.5) {
-    left = burnLeft(vBurn, vW.xz + uWorld, live);
+    left = burnLeft(vBurn, vW.xz + uWorld, live); float cw = cutW(left, vW, 0.7);            // производные — вне ветвей: внутри них видеокарта вправе дать что угодно
     if (left < 0.0) discard;
-    if (live > 0.0 && t.a >= 0.4 && left < cutW(left, vW, 0.7)) { o = cutInk(vW, vBurn.y, 0.0); return; }
+    if (live > 0.0 && t.a >= 0.4 && left < cw) { o = cutInk(vW, vBurn.y, 0.0); return; }
   }
   if (t.a < 0.4) discard;
   float lum, code;
@@ -871,9 +874,9 @@ void shade() {
   TONE = vAtt.x;
   // огонь (burnLeft): у прежней вещи срез идёт сверху вниз, у развалины — то же место наоборот: она видна там, где прежняя уже сгорела
   if (uBurn > 0.5) {
-    float live, left = burnLeft(vBurn, vW.xz + uWorld, live); bool rise = vBurn.w < -0.5;
+    float live, left = burnLeft(vBurn, vW.xz + uWorld, live), cw = cutW(left, vW, 0.5); bool rise = vBurn.w < -0.5;   // производные — вне ветвей
     if (rise ? left >= 0.0 : left < 0.0) discard;
-    if (!rise && live > 0.0 && left < cutW(left, vW, 0.5)) { o = cutInk(vW, vBurn.y, id); return; }
+    if (!rise && live > 0.0 && left < cw) { o = cutInk(vW, vBurn.y, id); return; }
     if (BK > 0.0) { TONE *= rise ? 1.0 - 0.5 * live : sootOf(left, vW.xz + uWorld, vBurn.y); if (!rise && BK > 0.15) code = code > 0.02 && code < 0.1 ? code : 0.0; }
   }
   // ночью «киноварь только точками» (STYLE_SYSTEM.md:18): у формы с красным массой её киноварь ложится тоном своей краски —
@@ -2182,7 +2185,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     const hOn = R.holesOn !== false;                                                    // вещи карточками — земля целая
     gl.uniform1i(pt.u.uHoleNE, hOn ? R.holes.ne : 0); gl.uniform1i(pt.u.uHoleNP, hOn ? R.holes.np : 0);
     if (R.holes.ne) gl.uniform4fv(pt.u.uHoleE, R.holes.e);
-    if (R.holes.np) { gl.uniform3fv(pt.u.uHoleC, R.holes.c); gl.uniform3fv(pt.u.uHoleP, R.holes.p); }
+    if (R.holes.np) { gl.uniform3fv(pt.u.uHoleC, R.holes.c); gl.uniform3fv(pt.u.uHoleP, R.holes.p); gl.uniform1fv(pt.u.uHoleT, R.holes.t); }
     if (!depthOnly) {
       setLight(pt, F);
       gl.uniform1i(pt.u.uTone, 0); gl.uniform1i(pt.u.uDecal, 1); gl.uniform1i(pt.u.uHeight, 8);
