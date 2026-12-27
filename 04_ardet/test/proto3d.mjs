@@ -105,7 +105,10 @@ const PROTO = await import('../src/ui/protocol.js');          // выбор на
 const STREET = await import('../src/world/street.js');        // таблички улицы игры: у них постоянный ключ
 
 let pass = 0, fail = 0;
+// ONLY='часть названия|другая' node test/proto3d.mjs — только эти проверки (по ходу работы; перед выкладкой — весь набор)
+const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 function test(name, fn) {
+  if (ONLY && !ONLY.test(name)) return;
   try {
     const r = fn();
     // харнесс проверки не ждёт: асинхронная проверка прошла бы молча, что бы в ней ни сломалось

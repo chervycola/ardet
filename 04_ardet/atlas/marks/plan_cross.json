@@ -1,0 +1,39 @@
+{
+ "things": {},
+ "plan": {
+  "axial:south": {
+   "м2": "nilometer",
+   "п3": "U1:scale"
+  },
+  "porticoes:south": {
+   "м1": "colonnade",
+   "п2": "st_225"
+  },
+  "steamshadows:south": {
+   "м2": "st_131"
+  },
+  "steamshadows:east": {
+   "п1": "gas_grate"
+  },
+  "neon:east": {
+   "п1": "carriage_89"
+  },
+  "lightgarden:west": {
+   "п3": "U2:east"
+  },
+  "twohearths:west": {
+   "п3": "st_237"
+  },
+  "axial:plain": {
+   "п3": "st_11"
+  },
+  "catastrophes:plain": {
+   "п1": "U4:kart"
+  },
+  "now:plain": {
+   "ф1": "U4:kart",
+   "ф3": "st_221",
+   "п4": "st_221"
+  }
+ }
+}
