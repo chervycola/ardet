@@ -116,6 +116,8 @@ export function burnVerts(pos, from, to, base, at, { keep = 0, H = 0, rise = fal
   // кусок не под стеной (looseOf) проступает целиком, точками, — как обломок поодаль; в нутре — только у широкой вещи: у небольшой все стены горят вровень и низ закрывают
   if (rise && over && over.bars && parts && !apart) { const V = parts.list.map(() => []); for (let i = from; i < to; i++) V[parts.of[i - from]].push(pos[i * 3], pos[i * 3 + 1] - under(pos[i * 3], pos[i * 3 + 2]), pos[i * 3 + 2]); parts.list.forEach((q, c) => { if (q.own && q.loose === undefined) q.loose = looseOf(q, V[c], over); }); }
   const mid = q => at((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2);
+  // дальний от огня угол куска: цоколь квартала проступает, когда огонь прошёл его весь. Лежит поперёк места, где круг медлит (burn.js BITES), — ждёт следующего куска
+  const tail = q => { const e = Math.max(at(q.x0, q.z0), at(q.x1, q.z0), at(q.x0, q.z1), at(q.x1, q.z1)); return e - mid(q) > Math.hypot(q.x1 - q.x0, q.z1 - q.z0) ? e + 24 : e; };
   // когда ему проступить: срез той вещи, с которой он упал, дошёл до его середины, — и не раньше, чем огонь прошёл здесь
   const dueOf = (me, x, z, old) => {
     const t = me ? me.top : h, here = me ? mid(me) : at(x, z), cx = me ? (me.x0 + me.x1) / 2 : x, cz = me ? (me.z0 + me.z1) / 2 : z, main = over.list.reduce((a, p) => (!a || p.top > a.top ? p : a), null), on = me ? partOver(over, cx, cz) : old; let was = on && main && on.top * 2 > main.top ? on : main, b, low = full ? t : t / 2;
@@ -124,7 +126,7 @@ export function burnVerts(pos, from, to, base, at, { keep = 0, H = 0, rise = fal
     else if (me && me.loose === 'side') { let bd = Infinity, k = -1; over.bars.forEach((q, i) => { if (!q[6] || q[5] < t * 0.8) return; const d = Math.hypot(Math.max(q[0] - cx, 0, cx - q[1]), Math.max(q[2] - cz, 0, cz - q[3])); if (d < bd) { bd = d; k = i; } });
       if (k >= 0) { const q = over.bars[k], part = over.list[over.piece[k]], to = (v, a, b) => Math.max(a, Math.min(b, v)); was = part; low = t; b = part.b ?? Math.min(over.hold ? over.hold[k] : Infinity, Math.max(...[[me.x0, me.z0], [me.x1, me.z0], [me.x0, me.z1], [me.x1, me.z1]].map(([X, Z]) => at(to(X, q[0], q[1]), to(Z, q[2], q[3]))))); } }
     // и пока над ним самим что-то висит (кровля над нутром, настил над завалом), его не видно: срез здесь должен опуститься до его верха
-    return Math.max(here + (me && me.loose === 'inside' && was ? burnW(was.top) * cutAt(was.top, Math.min(t, was.top)) : 6), was ? (b ?? was.b ?? mid(was)) + burnW(was.top) * cutAt(was.top, low) : here + late);
+    return Math.max(sift && me ? tail(me) : -Infinity, here + (me && me.loose === 'inside' && was ? burnW(was.top) * cutAt(was.top, Math.min(t, was.top)) : 6), was ? (b ?? was.b ?? mid(was)) + burnW(was.top) * cutAt(was.top, low) : here + late);
   };
   // кусок стоит из-под среза, а часть его — в стороне (лестница у ноги вышки, опрокинутый монитор): прежняя вещь её не закрывает, и висела бы она верхушкой.
   // Такой брусок, если сам стоит на земле, проступает целиком, точками, когда срез рядом опустился до его верха

@@ -22,6 +22,7 @@
 // точек, рваными рядами, полосами прошлого (rotprint.js; здесь — CELL_FS, ROT_FS, TAPE_FS): этому оттиск отдаёт коды кадра (uMode 3).
 // ═══════════════════════════════════════
 import { RING_EDGE } from '../src/world/disc.js';                 // гарь: кольца 3–5 печатаются темнее
+import { LAND_GLSL } from './burnpath.js';                            // и даль от костра по мере огня — земле
 import { BURN_LAG, GAP_UP } from './burnlook.js';                // костёр растёт: за сколько пути огня вещь догорает
 import { moonAt } from './moon.js';                     // где луна в кадре: её потёки печатаются в точках кадра
 import { stepNear, gridOf, inkOf, tearsOf, blocksOf, dropsOf, makeTape, tapeStep, tapeSize, TAPE_LAYERS, makeWipe, wipeStep, unitOf, heatAmp, fireSide, boxOf, screenBox, winsOf, WINS, SINK, AT } from './rotprint.js';   // печать распада
@@ -263,6 +264,7 @@ ${LIGHT_GLSL}
 ${TONE_GLSL}
 ${HOLES_GLSL}
 ${BURN_GLSL}
+${LAND_GLSL}
 uniform float uBurn, uBreath;                                       // горит ли что-то на этом ярусе; дыхание углей, 0…1
 void main() {
   if (inHole(vW.xz, uBurn > 0.5 ? uFront - vB : -1e9)) discard;
@@ -302,7 +304,7 @@ void main() {
   float back = -1.0, foot = 1.0, slope = 0.0, tear = 0.0;          // slope, tear — наклон рваной кромки и самой меры в точке кадра: производные считаются вне ветвей
   if (uBurn > 0.5) {
     vec2 bp = vW.xz + uWorld; foot = max(fwidth(vW.x), fwidth(vW.z));
-    back = uFront - vB + (bqn(bp * 0.085) - 0.5) * 15.0 + (bqn(bp * 0.31) - 0.5) * 5.0; slope = length(vec2(dFdx(back), dFdy(back))); tear = length(vec2(dFdx(vB), dFdy(vB)));
+    float bB = landB(vB); back = landB(uFront) - bB + (bqn(bp * 0.085) - 0.5) * 15.0 + (bqn(bp * 0.31) - 0.5) * 5.0; slope = length(vec2(dFdx(back), dFdy(back))); tear = length(vec2(dFdx(bB), dFdy(bB)));
     if (back > 0.0) {
       float flake = smoothstep(0.5, 0.85, bqn(bp * 0.8) * 0.55 + bqn(bp * 0.23 + 5.0) * 0.45), 
         // у колец 3–5 печать темнее (нож, гравюра, растр): днём хлопья светлее, иначе на гари не отличить дня от ночи

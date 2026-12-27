@@ -6,7 +6,7 @@
 // Чистый модуль: ни холста, ни страницы — проверки зовут прямо (test/proto3d.mjs).
 // ═══════════════════════════════════════
 import { RINGS_D } from '../src/world/disc.js';
-import { frontAt, frontLen, frontU, frontSides, inTown, vnoise, F_MIN } from './burn.js';
+import { frontAt, frontLen, frontU, frontSides, inTown, vnoise, restOf, F_MIN } from './burn.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
 const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
@@ -19,8 +19,8 @@ export const PAL = { STEP: 10, NEAR: 1150, H: [2.6, 8.5], R: [1.3, 3], SHARE: 0.
 const EMBER = 4, SOFT = 6;
 // номеров на круг: степень двойки, чтобы шаг был не больше STEP
 export const slotsOf = F => 1 << Math.max(5, Math.ceil(Math.log2(frontLen(F) / PAL.STEP)));
-// доля силы: выходя из ямы, огонь набирает её на первых шагах
-export const palForce = F => (F >= RINGS_D - 1 ? 0 : smooth((F - F_MIN) / PAL.RISE));        // дошёл до огня края — дальше горит он
+// доля силы: выходя из ямы, огонь набирает её на первых шагах; съел свой кусок и ждёт — опадает на треть (burn.js restOf)
+export const palForce = F => (F >= RINGS_D - 1 ? 0 : smooth((F - F_MIN) / PAL.RISE) * (1 - 0.38 * smooth(restOf(F))));        // дошёл до огня края — дальше горит он
 
 // языки вокруг идущего: at — [x, y] мира, cx, cy — середина сцены, ground(x, y) — высота земли, free(x, y) — дорога ли здесь (огня нет), stay — [[x, y, r]…]
 // что остаётся: огонь расступается; третий довод free — на сколько единиц от края дороги ещё считать дорогой. Отдаёт по восемь чисел на язык — как rimfire.js: X, Y, Z, рост, полуширина, зерно, fall, вид
