@@ -7,10 +7,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 6 640 134. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 6 640 134. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 6 658 928. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 6 658 928. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:title" content="ARDET">
-<meta property="og:description" content="опись листа. знаков: 6 640 134. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<meta property="og:description" content="опись листа. знаков: 6 658 928. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:image" content="https://ardet.art/assets/scenes/entry-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -375,7 +375,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='2495b57 · 2026-12-27';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '2495b57 · 2026-12-27');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
+<script>window.ARDET_BUILD='ec15d18 · 2026-12-27';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', 'ec15d18 · 2026-12-27');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
 <script>(function(){var b=document.getElementById('entry-btn'),a=document.getElementById('entry-art'),w=null;if(!b)return;function go(){if(window.__fallIn||(window.__p3&&window.__p3.error))return;window.__fallIn=true;b.classList.add('on');if(a&&!w){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent="собираю мир — несколько секунд";a.appendChild(w);}try{if(window.ArdetAudio)window.ArdetAudio.unlock();if(window.ArdetFS&&window.matchMedia&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)window.ArdetFS.enter();}catch(e){}}function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='у'))return;e.preventDefault();go();}b.addEventListener('click',go);document.addEventListener('keydown',key);window.__fallInOff=function(){b.removeEventListener('click',go);document.removeEventListener('keydown',key);};})();</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
@@ -60409,6 +60409,8 @@ System.register("proto3d/mesh", [], function (exports_149, context_149) {
                 }
                 // готовые массивы для рисовальщика
                 out() { return { pos: new Float32Array(this.p), nrm: new Float32Array(this.n), att: new Float32Array(this.a), pat: new Float32Array(this.q), idx: new Uint32Array(this.i) }; }
+                // набор отдан рисовальщику — рабочие массивы больше не нужны (у сцены с огнём это десятки мегабайт)
+                drop() { this.p = []; this.n = []; this.a = []; this.q = []; this.i = []; }
             };
             exports_149("Mesh", Mesh);
         }
@@ -65733,7 +65735,7 @@ System.register("proto3d/world", ["proto3d/dunes", "proto3d/roadbed", "proto3d/s
 });
 System.register("proto3d/burnlook", [], function (exports_161, context_161) {
     "use strict";
-    var BURN_LAG, burnW, BURN_END, GAP, KNOT, OWN, gapOf, LONG, partOver, easeBack, SIFT_W, cutAt, openAt, KNEE;
+    var BURN_LAG, burnW, BURN_END, GAP, KNOT, OWN, gapOf, LONG, partOver, ASIDE, CLOSE, easeBack, SIFT_W, GAP_UP, cutAt, openAt, KNEE, BODY, clipBy, SEEN, WALL;
     var __moduleName = context_161 && context_161.id;
     function partsOfForm(pos, from, to, idx, i0, i1, under) {
         const n = to - from, up = new Int32Array(n), find = a => { while (up[a] !== a)
@@ -65806,7 +65808,7 @@ System.register("proto3d/burnlook", [], function (exports_161, context_161) {
                 if (!b.flat && b.y0 <= a.y1 + GAP && b.y1 >= a.y0 - GAP && b.z0 <= a.z1 + GAP && b.z1 >= a.z0 - GAP)
                     fn(a, b, i, j);
             }
-        } }, touch = (a, b) => (a.body && b.body) || (b.body && into(a, b)) || (a.body && into(b, a)) || (!a.body && !b.body && a.v.length < 200 && b.v.length < 200 && (knot(a, b) || knot(b, a)));
+        } }, touch = (a, b) => (a.lies && a.lies !== b) || (b.lies && b.lies !== a) ? false : (a.body && b.body) || (b.body && into(a, b)) || (a.body && into(b, a)) || (!a.body && !b.body && a.v.length < 200 && b.v.length < 200 && (knot(a, b) || knot(b, a)));
         // два прута: конец одного — у ребра другого (решётка мачты, каркас): держатся вместе, хоть ни один и не тело
         function knot(a, b) { if (!b.e) {
             b.e = [];
@@ -65821,6 +65823,16 @@ System.register("proto3d/burnlook", [], function (exports_161, context_161) {
                     return true;
             }
         } return false; }
+        // плоское, что лежит на теле (кромка верхнего диска, крышка бака), — его, а не прута, что проходит рядом: сгорела стопка — нет и кромки
+        for (const a of L) {
+            if (a.flat || a.body || a.y0 < 3 || a.y1 - a.y0 > KNOT)
+                continue;
+            for (const b of L)
+                if (b.body && !b.flat && b.y1 <= a.y0 + GAP && a.y0 - b.y1 <= KNOT && a.cx > b.x0 && a.cx < b.x1 && a.cz > b.z0 && a.cz < b.z1 && (!a.lies || b.y1 > a.lies.y1))
+                    a.lies = b;
+            if (a.lies)
+                join(a.r, a.lies.r);
+        }
         pairs(() => true, (a, b) => { if (find(a.r) !== find(b.r) && touch(a, b))
             join(a.r, b.r); });
         // висящее, что ни во что не упёрлось (шатёр над срубом, флюгер, табличка на проводе), — к ближайшему куску: опора у него есть, даже если мастер оставил щель
@@ -65911,7 +65923,7 @@ System.register("proto3d/burnlook", [], function (exports_161, context_161) {
                 f[2] = Math.min(f[2], b.v[i + 2]);
                 f[3] = Math.max(f[3], b.v[i + 2]);
             } return f; };
-        return { of, list, pc, links, foot: L.map(footOf), bars: L.map(b => [b.x0, b.x1, b.z0, b.z1]) };
+        return { of, list, pc, links, foot: L.map(footOf), bars: L.map(b => [b.x0, b.x1, b.z0, b.z1, b.y0, b.y1, b.body]), piece: L.map(b => num.get(find(b.r))), wire: L.map(b => { const d = Math.hypot(b.x1 - b.x0, b.z1 - b.z0); return !b.body && b.y0 >= 3 && d > 60 && b.s / (2 * d) < 2; }) };
     }
     exports_161("partsOfForm", partsOfForm);
     // до какой меры держится каждый брусок широкого куска: стоящий на земле — пока горит его след (что нависло дальше, падает с ним), висящий — не дольше лучшей из своих опор, и так по цепи до земли
@@ -65919,17 +65931,32 @@ System.register("proto3d/burnlook", [], function (exports_161, context_161) {
         const hold = parts.foot.map(f => (f ? Math.max(at(f[0], f[2]), at(f[1], f[2]), at(f[0], f[3]), at(f[1], f[3])) : -Infinity));
         for (const l of parts.links)
             l.b = Math.max(at(l.x0, l.z0), at(l.x1, l.z0), at(l.x0, l.z1), at(l.x1, l.z1));
-        for (let go = true, k = 0; go && k < 60; k++) {
+        const W = parts.wire || [], pass = free => { for (let go = true, k = 0; go && k < 60; k++) {
             go = false;
             for (const l of parts.links)
                 for (const [a, b] of [[l.i, l.j], [l.j, l.i]]) {
+                    if (W[a] || (W[b] && !free[a]))
+                        continue;
                     const h = Math.min(hold[b], l.b);
                     if (h > hold[a]) {
                         hold[a] = h;
                         go = true;
                     }
                 }
-        }
+        } };
+        pass([]);
+        // провод сам на чём-то висит и опорой ничему не служит: держится, пока целы оба его конца, — упал столб, упал и провод; а что висит на одном проводе — с ним
+        W.forEach((w, i) => { if (!w)
+            return; const q = parts.bars[i], long = q[1] - q[0] > q[3] - q[2], end = [-Infinity, -Infinity]; for (const l of parts.links) {
+            const j = l.i === i ? l.j : l.j === i ? l.i : -1;
+            if (j < 0 || W[j])
+                continue;
+            const t = long ? ((l.x0 + l.x1) / 2 - q[0]) / (q[1] - q[0]) : ((l.z0 + l.z1) / 2 - q[2]) / (q[3] - q[2]), e = t < 0.5 ? 0 : 1;
+            end[e] = Math.max(end[e], hold[j]);
+        } const has = end.filter(v => v > -Infinity); if (has.length)
+            hold[i] = Math.min(...has); });
+        if (W.some(Boolean))
+            pass(hold.map(h => h === -Infinity));
         return hold.map(h => (h === -Infinity ? Infinity : h)); // ни на чём не держится (провод, отдельная грань) — по своей мере
     }
     function splitLong(m, i0) {
@@ -65977,15 +66004,48 @@ System.register("proto3d/burnlook", [], function (exports_161, context_161) {
         }
     }
     exports_161("splitLong", splitLong);
+    function looseOf(me, v, over) {
+        const B = over.bars.filter(b => b[6]);
+        if (!B.length || me.top <= 24)
+            return '';
+        let near = 0, n = 0;
+        for (let i = 0; i < v.length; i += 3) {
+            const x = v[i], y = v[i + 1], z = v[i + 2];
+            if (y < 8)
+                continue;
+            n++;
+            for (const b of B) {
+                const ax = Math.max(b[0] - x, x - b[1]), ay = Math.max(b[4] - y, y - b[5]), az = Math.max(b[2] - z, z - b[3]), out = Math.hypot(Math.max(0, ax), Math.max(0, ay), Math.max(0, az));
+                if ((out > 0 ? out : -Math.max(ax, ay, az)) < CLOSE) {
+                    near++;
+                    break;
+                }
+            }
+        }
+        const share = n ? near / n : 1, thin = (me.x1 - me.x0) * (me.z1 - me.z0) < 200 && me.top > 40;
+        if (thin && share < 0.75)
+            return 'side'; // водосточная труба у фасада: без стены за спиной висит одним кончиком
+        if (share >= 0.45)
+            return '';
+        const H = B.filter(b => b[5] > me.top * 0.4);
+        let off = 0;
+        for (let i = 0; i < 100; i++) {
+            const x = me.x0 + (me.x1 - me.x0) * (i % 10 + 0.5) / 10, z = me.z0 + (me.z1 - me.z0) * (Math.floor(i / 10) + 0.5) / 10;
+            if (!H.some(b => x > b[0] - ASIDE && x < b[1] + ASIDE && z > b[2] - ASIDE && z < b[3] + ASIDE))
+                off++;
+        }
+        return off >= 30 ? 'side' : share < 0.2 ? 'inside' : '';
+    }
+    exports_161("looseOf", looseOf);
     // подписи вершин from…to формы: pos — точки в осях сцены, base — высота подошвы, at(X, Z) — мера огня. Рост H, если не дан, — по самой высокой вершине.
     //   parts — куски формы (partsOfForm): у куска свой рост, у неширокого — и своя мера, одна на весь; у широкого висящее сгорает не позже своей опоры;
     //   apart — обломки лежат не там, где стояла вещь (гнездо с дерева, рухнувшая мачта, осевшая палатка): каждый проступает целиком, светлыми точками, когда срез
     //   прежней вещи дошёл до его середины (остаток −3): открывайся он сверху вниз — висел бы верхушками в воздухе. Прежняя вещь — самая высокая: лежачая мачта ждёт,
-    //   пока упадёт стоячая, хоть и легла поверх будки; и не раньше, чем огонь прошёл там, где обломок лежит;
+    //   пока упадёт стоячая, хоть и легла поверх будки; и не раньше, чем огонь прошёл там, где обломок лежит; full — когда срез дошёл до его верха, а не до середины;
     //   rise — развалина под прежней вещью: over — её куски, развалина открывается сверху вниз, по мере того как та сгорает (остаток −1). Где прежней вещи не
     //   стояло (квартал, упавшая мачта) — поднимается от земли сама, своим ростом (остаток −2), и через late единиц пути: когда та, что рядом, почти догорела.
     // Отдаёт { data, H, b0, b1, parts } — и меру, с которой вещь занимается и на которой кончается
-    function burnVerts(pos, from, to, base, at, { keep = 0, H = 0, rise = false, share = null, parts = null, over = null, late = 0, apart = false } = {}) {
+    function burnVerts(pos, from, to, base, at, { keep = 0, H = 0, rise = false, share = null, parts = null, over = null, late = 0, apart = false, full = false } = {}) {
         const under = typeof base === 'function' ? base : () => base; // подошва у длинного — своя в каждой точке
         let h = H;
         if (!h)
@@ -66005,6 +66065,42 @@ System.register("proto3d/burnlook", [], function (exports_161, context_161) {
                 if (over.hold[i] < b && x > q[0] - 3 && x < q[1] + 3 && z > q[2] - 3 && z < q[3] + 3)
                     b = over.hold[i];
             } return b; };
+        // кусок не под стеной (looseOf) проступает целиком, точками, — как обломок поодаль; в нутре — только у широкой вещи: у небольшой все стены горят вровень и низ закрывают
+        if (rise && over && over.bars && parts && !apart) {
+            const V = parts.list.map(() => []);
+            for (let i = from; i < to; i++)
+                V[parts.of[i - from]].push(pos[i * 3], pos[i * 3 + 1] - under(pos[i * 3], pos[i * 3 + 2]), pos[i * 3 + 2]);
+            parts.list.forEach((q, c) => { if (q.own && q.loose === undefined)
+                q.loose = looseOf(q, V[c], over); });
+        }
+        const mid = q => at((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2);
+        // когда ему проступить: срез той вещи, с которой он упал, дошёл до его середины, — и не раньше, чем огонь прошёл здесь
+        const dueOf = (me, x, z, old) => {
+            const t = me ? me.top : h, here = me ? mid(me) : at(x, z), cx = me ? (me.x0 + me.x1) / 2 : x, cz = me ? (me.z0 + me.z1) / 2 : z, main = over.list.reduce((a, p) => (!a || p.top > a.top ? p : a), null), on = me ? partOver(over, cx, cz) : old;
+            let was = on && main && on.top * 2 > main.top ? on : main, b, low = full ? t : t / 2;
+            if (me && me.loose === 'inside' && me.old) {
+                was = me.old;
+                b = Math.min(at(cx, was.z0), at(cx, was.z1), at(was.x0, cz), at(was.x1, cz));
+            } // в нутре: виден с той поры, как опустилась ближняя к огню стена
+            // сбоку: упал с ближнего тела, что было не ниже его. Пока оно рядом с ним выше, обломка нет — иначе развалина стоит перед целой стеной. Обломок ростом почти с саму
+            // вещь (столб вышки) — это она и есть: ждёт, пока от неё останется треть
+            else if (me && me.loose === 'side') {
+                let bd = Infinity, k = -1;
+                over.bars.forEach((q, i) => { if (!q[6] || q[5] < t * 0.8)
+                    return; const d = Math.hypot(Math.max(q[0] - cx, 0, cx - q[1]), Math.max(q[2] - cz, 0, cz - q[3])); if (d < bd) {
+                    bd = d;
+                    k = i;
+                } });
+                if (k >= 0) {
+                    const q = over.bars[k], part = over.list[over.piece[k]], to = (v, a, b) => Math.max(a, Math.min(b, v));
+                    was = part;
+                    low = t < part.top * 0.6 ? t : part.top * 0.3;
+                    b = part.b ?? Math.min(over.hold ? over.hold[k] : Infinity, Math.max(...[[me.x0, me.z0], [me.x1, me.z0], [me.x0, me.z1], [me.x1, me.z1]].map(([X, Z]) => at(to(X, q[0], q[1]), to(Z, q[2], q[3])))));
+                }
+            }
+            // и пока над ним самим что-то висит (кровля над нутром, настил над завалом), его не видно: срез здесь должен опуститься до его верха
+            return Math.max(here + (me && me.loose === 'inside' && was ? burnW(was.top) * cutAt(was.top, Math.min(t, was.top)) : 6), was ? (b ?? was.b ?? mid(was)) + burnW(was.top) * cutAt(was.top, low) : here + late);
+        };
         const data = new Float32Array((to - from) * 4);
         let b0 = Infinity, b1 = -Infinity, end = -Infinity;
         for (let i = from, q = 0; i < to; i++, q += 4) {
@@ -66012,12 +66108,11 @@ System.register("proto3d/burnlook", [], function (exports_161, context_161) {
             if (rise && over && me && me.old === undefined)
                 me.old = me.own ? partOver(over, (me.x0 + me.x1) / 2, (me.z0 + me.z1) / 2, 3, me.top) : null;
             const old = rise && over ? (me && me.own ? me.old : partOver(over, x, z, 3, pos[i * 3 + 1] - under(x, z))) : null, c = rise ? old : me, tall = c ? Math.max(1, c.top) : rise && over ? Math.max(1, me ? me.top : h) : h;
-            if (rise && apart && over) {
-                const t = me ? me.top : h, mid = q => at((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2);
+            if (rise && over && (apart || (me && (me.loose === 'side' || (me.loose === 'inside' && !(me.old && me.old.own)))))) {
+                const t = me ? me.top : h;
                 let b2 = me ? me.due : undefined;
                 if (b2 === undefined) {
-                    const main = over.list.reduce((a, p) => (!a || p.top > a.top ? p : a), null), on = me ? partOver(over, (me.x0 + me.x1) / 2, (me.z0 + me.z1) / 2) : old, was = on && main && on.top * 2 > main.top ? on : main, here = me ? mid(me) : at(x, z);
-                    b2 = Math.max(here + 6, was ? (was.b ?? mid(was)) + burnW(was.top) * cutAt(was.top, t / 2) : here + late);
+                    b2 = dueOf(me, x, z, old);
                     if (me)
                         me.due = b2;
                 }
@@ -66048,52 +66143,92 @@ System.register("proto3d/burnlook", [], function (exports_161, context_161) {
         return { data, H: h, b0, b1: end, parts, from };
     }
     exports_161("burnVerts", burnVerts);
-    function* facesIn(sig, m, box) {
+    // грани места на высоте тела — считаются один раз на вещь
+    function bodyOf(sig, m) {
+        if (sig.body)
+            return sig.body;
+        const L = [];
         for (let t = sig.i0; t < sig.i1; t += 3) {
-            let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-            const v = [m.i[t], m.i[t + 1], m.i[t + 2]];
-            for (const q of v) {
-                const x = m.p[q * 3], z = m.p[q * 3 + 2], y = sig.data[(q - sig.from) * 4 + 1];
-                if (x < x0)
-                    x0 = x;
-                if (x > x1)
-                    x1 = x;
-                if (z < z0)
-                    z0 = z;
-                if (z > z1)
-                    z1 = z;
-                if (y < y0)
-                    y0 = y;
-                if (y > y1)
-                    y1 = y;
-            }
-            if (y1 > 4 && x1 >= box.x0 && x0 <= box.x1 && z1 >= box.z0 && z0 <= box.z1)
-                yield [v.map(q => (q - sig.from) * 4), y0, y1];
+            const v = [m.i[t], m.i[t + 1], m.i[t + 2]], q = v.map(k => (k - sig.from) * 4), y = q.map(k => sig.data[k + 1]);
+            if (Math.max(...y) <= BODY[0] || Math.min(...y) >= BODY[1])
+                continue;
+            const P = clipBy(v.map((k, i) => [m.p[k * 3], y[i], m.p[k * 3 + 2], sig.data[q[i]]]), 1, BODY[0], BODY[1]);
+            if (!P.length)
+                continue;
+            const X = P.map(a => a[0]), Z = P.map(a => a[2]);
+            L.push({ P, H: sig.data[q[0] + 2], keep: sig.data[q[0] + 3], x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) });
         }
+        return (sig.body = L);
     }
+    function* bodyIn(sig, m, box) { for (const f of bodyOf(sig, m)) {
+        if (f.x1 < box.x0 || f.x0 > box.x1 || f.z1 < box.z0 || f.z0 > box.z1)
+            continue;
+        const P = clipBy(clipBy(f.P, 0, box.x0, box.x1), 2, box.z0, box.z1);
+        if (P.length)
+            yield [P, f];
+    } }
     function holdsTill(sig, m, box) {
         let F = null;
-        for (const [v] of facesIn(sig, m, box))
-            for (const q of v) {
-                const [b, , H, keep] = sig.data.subarray(q, q + 4);
-                if (keep > KNEE)
-                    return Infinity;
-                F = Math.max(F ?? -Infinity, b + burnW(H) * cutAt(H, KNEE));
-            }
+        for (const [P, f] of bodyIn(sig, m, box)) {
+            if (f.keep > KNEE)
+                return Infinity;
+            const w = burnW(f.H) * cutAt(f.H, KNEE);
+            for (const p of P)
+                F = Math.max(F ?? -Infinity, p[3] + w);
+        }
         return F;
     }
     exports_161("holdsTill", holdsTill);
     function showsFrom(sig, m, box) {
         const L = [];
-        for (const [v, y0, y1] of facesIn(sig, m, box)) {
-            if (y0 > 34)
-                continue;
-            const [b, , H, keep] = sig.data.subarray(v[0], v[0] + 4);
-            L.push(openAt(b, Math.max(4, Math.min(34, (y0 + Math.min(y1, 34)) / 2)), H, keep));
+        let all = 0;
+        for (const [P, f] of bodyIn(sig, m, box)) {
+            let a = 0.01, y = 0, b = 0;
+            for (let i = 0; i < P.length; i++) {
+                y += P[i][1] / P.length;
+                b += P[i][3] / P.length;
+            }
+            for (let i = 1; i + 1 < P.length; i++) {
+                const u = [0, 1, 2].map(k => P[i][k] - P[0][k]), v = [0, 1, 2].map(k => P[i + 1][k] - P[0][k]);
+                a += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
+            }
+            all += a;
+            L.push([openAt(b, y, f.H, f.keep), a]);
         }
-        return L.length ? L.sort((a, b) => a - b)[L.length >> 1] : null;
+        if (!L.length)
+            return null;
+        L.sort((p, q) => p[0] - q[0]);
+        let sum = 0;
+        for (const [F, a] of L) {
+            sum += a;
+            if (sum >= all * SEEN)
+                return F;
+        }
+        return L[L.length - 1][0];
     }
     exports_161("showsFrom", showsFrom);
+    function wallsOf(mesh, base, { X, Z, cr, sr }) {
+        const set = new Set(), key = (i, j) => (i + 4096) * 8192 + j + 4096, { pos, idx } = mesh;
+        for (let t = 0; t < idx.length; t += 3) {
+            const v = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3], y = v.map(k => pos[k + 1] - base);
+            if (Math.max(...y) <= BODY[0] || Math.min(...y) >= BODY[1])
+                continue;
+            const [a, b, c] = v, ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], wx = pos[c] - pos[a], wy = pos[c + 1] - pos[a + 1], wz = pos[c + 2] - pos[a + 2], ny = uz * wx - ux * wz;
+            if (ny * ny > 0.5 * ((uy * wz - uz * wy) ** 2 + ny * ny + (ux * wy - uy * wx) ** 2))
+                continue; // верх цоколя, пол — не стена
+            const P = clipBy(v.map((k, i) => { const dx = pos[k] - X, dz = pos[k + 2] - Z; return [dx * cr - dz * sr, y[i], dx * sr + dz * cr]; }), 1, BODY[0], BODY[1]);
+            for (let i = 0; i < P.length; i++) {
+                const A = P[i], B = P[(i + 1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(B[0] - A[0], B[2] - A[2]) / (WALL / 2)));
+                for (let q = 0; q <= n; q++)
+                    set.add(key(Math.floor((A[0] + (B[0] - A[0]) * q / n) / WALL), Math.floor((A[2] + (B[2] - A[2]) * q / n) / WALL)));
+            }
+        }
+        return { cells: [...set].map(k => [(Math.floor(k / 8192) - 4096 + 0.5) * WALL, (k % 8192 - 4096 + 0.5) * WALL]), near: (lx, lz) => { const i = Math.floor(lx / WALL), j = Math.floor(lz / WALL); for (let a = -1; a <= 1; a++)
+                for (let b = -1; b <= 1; b++)
+                    if (set.has(key(i + a, j + b)))
+                        return true; return false; } };
+    }
+    exports_161("wallsOf", wallsOf);
     // тот же срез, что в краске (render.js burnLeft), без рваного края: сколько точке до среза, единиц; минус — сгорела. keep −2 — развалина, что поднимается сама:
     // минус — уже поднялась
     function leftAt(front, b, h, H, keep) {
@@ -66109,7 +66244,7 @@ System.register("proto3d/burnlook", [], function (exports_161, context_161) {
         if (k <= 0)
             return Infinity;
         const q = Math.min(1, k), s = q * q * (3 - 2 * q), end = keep > 0.5 ? keep : -3;
-        return (H * 1.2 + 8) * (1 - s) + end * s - h;
+        return (H * 1.2 + 8) * (1 - s) + end * s - h + (keep < -0.5 ? GAP_UP : 0);
     }
     exports_161("leftAt", leftAt);
     return {
@@ -66160,14 +66295,41 @@ System.register("proto3d/burnlook", [], function (exports_161, context_161) {
                 }
                 return best;
             });
+            // где лежит кусок развалины относительно прежней вещи: в стороне от её стен — половина следа и больше на пустом месте; в её пустом нутре — рядом с его гранями
+            // нет ни одной прежней. Открывайся такой сверху вниз, вместе со срезом, — он висел бы верхушкой в воздухе: ниже среза его ещё нет, а закрыть это нечем.
+            // v — вершины куска [x, y, z, …] в мере формы, over — куски прежней вещи. Отдаёт 'side', 'inside' или '' — под стеной
+            ASIDE = 12, CLOSE = 4;
+            // GAP_UP — на столько выше среза прежней стены начинается развалина: лежит она почти в той же плоскости и иначе закрывала бы тлеющую нитку.
             // SIFT_W — за сколько пути огня обломок проступает; cutAt — на какой доле пути срез вещи ростом H опускается до высоты y
             easeBack = s => 0.5 - Math.sin(Math.asin(1 - 2 * Math.max(0, Math.min(1, s))) / 3); // обратная к плавному ходу 3k² − 2k³
-            exports_161("SIFT_W", SIFT_W = 14), exports_161("cutAt", cutAt = (H, y) => easeBack(1 - (y + 3) / (H * 1.2 + 11)));
+            exports_161("SIFT_W", SIFT_W = 14), exports_161("GAP_UP", GAP_UP = 2.5), exports_161("cutAt", cutAt = (H, y) => easeBack(1 - (y + 3) / (H * 1.2 + 11)));
             // когда развалина открывается в точке y — по её подписи: тем же, чем её печатает краска
-            exports_161("openAt", openAt = (b, y, H, keep) => (keep < -2.5 ? b + SIFT_W / 2 : b + burnW(H) * (keep < -1.5 ? 0.15 + 0.85 * easeBack((y + 0.5) / (H * 1.15 + 3)) : cutAt(H, y))));
-            // упоры места — по его же кускам: прежний держит, пока вещь в его следе стоит выше колена; упор груды — с той поры, как большую часть её в следе видно.
+            exports_161("openAt", openAt = (b, y, H, keep) => (keep < -2.5 ? b + SIFT_W / 2 : b + burnW(H) * (keep < -1.5 ? 0.15 + 0.85 * easeBack((y + 0.5) / (H * 1.15 + 3)) : cutAt(H, keep < -0.5 ? Math.max(-2.5, y - GAP_UP) : y))));
+            // упоры места — по его же кускам: прежний держит, пока в его следе хоть что-то стоит на высоте тела; упор груды — с той поры, как заметная её доля там видна.
+            // Считается то, что проходит через след именно на высоте тела (BODY): раскос мачты над крышей сгоревшей будки не держит никого.
             // sig — что отдал burnVerts (с i0, i1 — своими гранями в наборе), m — набор, box — след упора в осях сцены. Нет в следе ничего — null
-            exports_161("KNEE", KNEE = 12);
+            exports_161("KNEE", KNEE = 12), exports_161("BODY", BODY = [4, 34]);
+            // часть грани между a и b по оси c (0 — x, 1 — высота, 2 — z); точка — [x, высота, z, мера]
+            clipBy = (P, c, a, b) => { for (const [v, up] of [[a, true], [b, false]]) {
+                const Q = [];
+                for (let i = 0; i < P.length; i++) {
+                    const A = P[i], B = P[(i + 1) % P.length], ia = up ? A[c] >= v : A[c] <= v, ib = up ? B[c] >= v : B[c] <= v;
+                    if (ia)
+                        Q.push(A);
+                    if (ia !== ib) {
+                        const t = (v - A[c]) / (B[c] - A[c]);
+                        Q.push(A.map((q, k) => q + (B[k] - q) * t));
+                    }
+                }
+                P = Q;
+                if (P.length < 1)
+                    return P;
+            } return P; };
+            // заметная доля — SEEN всей видимой в следе поверхности; отвесная стена и плита считаются по своей площади, прут — почти ничем
+            SEEN = 0.3;
+            // где у постройки кольца на высоте тела стоят стены: клетками по следу, в её осях (lx — вдоль лица, lz — вглубь). mesh — её объём (pos, idx), base — подошва,
+            // at — { X, Z, cr, sr }: где стоит и как повёрнута. near(lx, lz) — у стены ли точка: своя клетка или соседняя; cells — середины клеток со стеной
+            WALL = 5;
         }
     };
 });
@@ -66537,9 +66699,10 @@ System.register("proto3d/render", ["src/world/disc", "proto3d/burnlook", "proto3
     exports_164("toneCode", toneCode);
     // проёмы — в числа для рисовальщика (чистый счёт, проверяется в node): эллипс — середина и обратные полуоси;
     // многоугольник — охват (середина, квадрат радиуса) и до восьми сторон (nx, nz, d): точка внутри, где все отрицательны.
+    // till — у многоугольника на месте, что горит: насколько огонь должен уйти дальше точки, чтобы проём там закрылся (пол дома сгорел)
     // Лишнее сверх HOLE_N не берётся — сколько не взято, в dropped
-    function packHoles({ ellipses = [], polys = [] } = {}) {
-        const Hh = { ne: 0, np: 0, e: new Float32Array(HOLE_N * 4), c: new Float32Array(HOLE_N * 3), p: new Float32Array(HOLE_N * 24), dropped: Math.max(0, ellipses.length - HOLE_N) + Math.max(0, polys.length - HOLE_N) };
+    function packHoles({ ellipses = [], polys = [], till = [] } = {}) {
+        const Hh = { ne: 0, np: 0, t: Float32Array.from({ length: HOLE_N }, (_, i) => till[i] ?? 1e9), e: new Float32Array(HOLE_N * 4), c: new Float32Array(HOLE_N * 3), p: new Float32Array(HOLE_N * 24), dropped: Math.max(0, ellipses.length - HOLE_N) + Math.max(0, polys.length - HOLE_N) };
         for (const [x, z, rx, rz] of ellipses.slice(0, HOLE_N)) {
             Hh.e.set([x, z, 1 / rx, 1 / rz], Hh.ne * 4);
             Hh.ne++;
@@ -67058,6 +67221,7 @@ System.register("proto3d/render", ["src/world/disc", "proto3d/burnlook", "proto3
             if (R.holes.np) {
                 gl.uniform3fv(pt.u.uHoleC, R.holes.c);
                 gl.uniform3fv(pt.u.uHoleP, R.holes.p);
+                gl.uniform1fv(pt.u.uHoleT, R.holes.t);
             }
             if (!depthOnly) {
                 setLight(pt, F);
@@ -67750,11 +67914,13 @@ void spriteTone(vec3 c, out float lum, out float code) {
 uniform vec4 uHoleE[${HOLE_N}];
 uniform vec3 uHoleC[${HOLE_N}];
 uniform vec3 uHoleP[${HOLE_N * 8}];
+uniform float uHoleT[${HOLE_N}];                                         // сколько пути огню пройти дальше точки, чтобы проём там закрылся
 uniform int uHoleNE, uHoleNP;
-bool inHole(vec2 p) {
+bool inHole(vec2 p, float gone) {
   for (int i = 0; i < ${HOLE_N}; i++) { if (i >= uHoleNE) break; vec2 d = (p - uHoleE[i].xy) * uHoleE[i].zw; if (dot(d, d) < 1.0) return true; }
   for (int i = 0; i < ${HOLE_N}; i++) {
     if (i >= uHoleNP) break;
+    if (gone > uHoleT[i]) continue;                                        // пол над проёмом тут уже сгорел — под ногами снова земля, в пепле
     vec2 d = p - uHoleC[i].xy; if (dot(d, d) > uHoleC[i].z) continue;
     bool inside = true;
     for (int k = 0; k < 8; k++) { vec3 e = uHoleP[i * 8 + k]; if (e.x * p.x + e.y * p.y + e.z > 0.0) { inside = false; break; } }
@@ -67780,7 +67946,7 @@ float burnLeft(vec4 B, vec2 p, out float live) {
   float u = p.x * 0.83 + p.y * 1.13, n = 0.62 * bqn(vec2(u * 0.07, B.y * 0.035)) + 0.38 * bqn(vec2(u * 0.24 + 7.0, B.y * 0.1)) - 0.5, s = q * q * (3.0 - 2.0 * q);
   if (B.w < -2.5) { live = 0.0; return B.x - uFront; }                                                       // обломок поодаль: проступает весь, точками (MODEL_FS main)
   if (B.w < -1.5) { live = 0.0; if (k <= 0.0) return 1e5; return B.y + 0.5 - (H * 1.15 + 3.0) * smoothstep(0.15, 1.0, k) - n * 5.0; }   // развалина, где прежней вещи не стояло: поднимается от земли
-  return mix(H * 1.2 + 8.0, keep > 0.5 ? keep : -3.0, s) + n * mix(8.0 + 0.5 * min(H, 70.0), min(keep * 0.7, 30.0), s) - B.y;
+  return mix(H * 1.2 + 8.0, keep > 0.5 ? keep : -3.0, s) + n * mix(8.0 + 0.5 * min(H, 70.0), min(keep * 0.7, 30.0), s) - B.y + (B.w < -0.5 ? ${burnlook_js_1.GAP_UP.toFixed(1)} : 0.0);
 }
 // толщина среза — в точках кадра: u единиц мира вблизи, но не тоньше точки и не толще пяти; лежачая вещь тлеет по рваному краю, а не вся разом
 float cutW(float left, vec3 w, float u) { vec3 f = fwidth(w); return length(vec2(dFdx(left), dFdy(left))) * clamp(u / max(max(f.x, f.y), max(f.z, 1e-4)), 1.1, 5.0); }
@@ -67841,7 +68007,7 @@ ${HOLES_GLSL}
 ${BURN_GLSL}
 uniform float uBurn, uBreath;                                       // горит ли что-то на этом ярусе; дыхание углей, 0…1
 void main() {
-  if (inHole(vW.xz)) discard;
+  if (inHole(vW.xz, uBurn > 0.5 ? uFront - vB : -1e9)) discard;
   float tone = texture(uTone, vUV).r;
 #ifdef NIGHT_ROAD
   // одна выборка полотна — светлоте, срезу горизонталей и кромке: они в приводке (рука пера и ширина — уже в полотне, от мира).
@@ -67875,10 +68041,10 @@ void main() {
   }
   // гарь: за кромкой — черно, дальше — пепел: редкие светлые хлопья по чёрному; дорога не горит — только сереет. back — сколько единиц
   // пути огонь уже прошёл дальше этой точки (кромка рваная), foot — точка кадра в единицах земли
-  float back = -1.0, foot = 1.0;
+  float back = -1.0, foot = 1.0, slope = 0.0, tear = 0.0;          // slope, tear — наклон рваной кромки и самой меры в точке кадра: производные считаются вне ветвей
   if (uBurn > 0.5) {
     vec2 bp = vW.xz + uWorld; foot = max(fwidth(vW.x), fwidth(vW.z));
-    back = uFront - vB + (bqn(bp * 0.085) - 0.5) * 15.0 + (bqn(bp * 0.31) - 0.5) * 5.0;
+    back = uFront - vB + (bqn(bp * 0.085) - 0.5) * 15.0 + (bqn(bp * 0.31) - 0.5) * 5.0; slope = length(vec2(dFdx(back), dFdy(back))); tear = length(vec2(dFdx(vB), dFdy(vB)));
     if (back > 0.0) {
       float flake = smoothstep(0.5, 0.85, bqn(bp * 0.8) * 0.55 + bqn(bp * 0.23 + 5.0) * 0.45), 
         // у колец 3–5 печать темнее (нож, гравюра, растр): днём хлопья светлее, иначе на гари не отличить дня от ночи
@@ -67924,8 +68090,8 @@ void main() {
   // тлеющая кромка — нитка СВЕЧИ по земле: в точках кадра, а не в единицах мира — вблизи не толще четырёх, вдали не тоньше одной (огонь видно издали, как и
   // край); за ней гаснут угли: дышат, как костёр, и чем дальше огонь, тем их меньше. На крутом склоне углей нет: там клетка углей встала бы столбиком
   if (uBurn > 0.5 && back > -1.0) {
-    float w = length(vec2(dFdx(back), dFdy(back))) * clamp(0.7 / foot, 1.2, 3.5),                      // по наклону самой рваной кромки: где она ложится полого, линия не расплывается пятном
-          rip = length(vec2(dFdx(vB), dFdy(vB))) / max(foot, 1e-4);                                    // на черте городка мера рвётся (городок догорел давно, кольцо — сейчас): кромки там нет
+    float w = slope * clamp(0.7 / foot, n.y < 0.6 ? 2.2 : 1.2, 3.5),                                   // по наклону самой рваной кромки: где она ложится полого, линия не расплывается пятном; на отвесной стене — не тоньше двух точек, иначе рвётся
+          rip = tear / max(foot, 1e-4);                                                                // на черте городка мера рвётся (городок догорел давно, кольцо — сейчас): кромки там нет
     if (back >= 0.0 && back < w && rip < 6.0) { o = vec4(0.9, 0.6, 0.0, 0.0); return; }
     if (back > 0.0 && back < 110.0 && foot < 1.2 && n.y > 0.82) {
       vec2 q = (vW.xz + uWorld) / 1.15, cell = floor(q), in1 = fract(q) - 0.5 - (vec2(bqh(cell + 5.0), bqh(cell + 8.0)) - 0.5) * 0.55;
@@ -67942,7 +68108,7 @@ void main() {}`;
 precision highp float;
 in vec3 vW;
 ${HOLES_GLSL}
-void main() { if (inHole(vW.xz)) discard; }`;
+void main() { if (inHole(vW.xz, -1e9)) discard; }`;
             CARD_VS = `#version 300 es
 layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 aPosW;
@@ -68279,9 +68445,9 @@ void main() {
   // горит: выше среза стены уже нет — сквозь пролом видно изнанку дальних стен; кромка тлеет, ниже — копоть
   float live = 0.0, left = 1e5;
   if (uBurn > 0.5) {
-    left = burnLeft(vBurn, vW.xz + uWorld, live);
+    left = burnLeft(vBurn, vW.xz + uWorld, live); float cw = cutW(left, vW, 0.7);            // производные — вне ветвей: внутри них видеокарта вправе дать что угодно
     if (left < 0.0) discard;
-    if (live > 0.0 && t.a >= 0.4 && left < cutW(left, vW, 0.7)) { o = cutInk(vW, vBurn.y, 0.0); return; }
+    if (live > 0.0 && t.a >= 0.4 && left < cw) { o = cutInk(vW, vBurn.y, 0.0); return; }
   }
   if (t.a < 0.4) discard;
   float lum, code;
@@ -68439,9 +68605,9 @@ void shade() {
   TONE = vAtt.x;
   // огонь (burnLeft): у прежней вещи срез идёт сверху вниз, у развалины — то же место наоборот: она видна там, где прежняя уже сгорела
   if (uBurn > 0.5) {
-    float live, left = burnLeft(vBurn, vW.xz + uWorld, live); bool rise = vBurn.w < -0.5;
+    float live, left = burnLeft(vBurn, vW.xz + uWorld, live), cw = cutW(left, vW, 0.5); bool rise = vBurn.w < -0.5;   // производные — вне ветвей
     if (rise ? left >= 0.0 : left < 0.0) discard;
-    if (!rise && live > 0.0 && left < cutW(left, vW, 0.5)) { o = cutInk(vW, vBurn.y, id); return; }
+    if (!rise && live > 0.0 && left < cw) { o = cutInk(vW, vBurn.y, id); return; }
     if (BK > 0.0) { TONE *= rise ? 1.0 - 0.5 * live : sootOf(left, vW.xz + uWorld, vBurn.y); if (!rise && BK > 0.15) code = code > 0.02 && code < 0.1 ? code : 0.0; }
   }
   // ночью «киноварь только точками» (STYLE_SYSTEM.md:18): у формы с красным массой её киноварь ложится тоном своей краски —
@@ -77807,7 +77973,7 @@ System.register("proto3d/ruins", ["proto3d/burn", "src/world/locations", "proto3
 // ═══════════════════════════════════════
 System.register("proto3d/ways", [], function (exports_182, context_182) {
     "use strict";
-    var gapTo, CELL;
+    var gapTo, BIN, CELL;
     var __moduleName = context_182 && context_182.id;
     // держит ли упор b шаг из (x0, y0) в (x, y): в себя не пускает, а кто уже внутри — выйти может. Круг { x, y, r }, прямоугольник { x0, x1, y0, y1 }, стена
     // постройки { slab } — inSlab(b, x, y) говорит, есть ли она в точке. zs — во сколько раз глубина длиннее своей меры (terrain.js ZS)
@@ -77821,6 +77987,24 @@ System.register("proto3d/ways", [], function (exports_182, context_182) {
         return x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && !(x0 > b.x0 && x0 < b.x1 && y0 > b.y0 && y0 < b.y1);
     }
     exports_182("stops", stops);
+    function stopsNear(list, x, y, R, zs = 1) {
+        const wide = list.filter(b => b.slab), M = new Map(), key = (i, j) => i * 65536 + j, bin = v => Math.floor(v / BIN);
+        for (const b of list) {
+            if (b.slab)
+                continue;
+            const [x0, x1, y0, y1] = b.r !== undefined ? [b.x - b.r, b.x + b.r, b.y - b.r / zs, b.y + b.r / zs] : [b.x0, b.x1, b.y0, b.y1];
+            for (let i = bin(Math.max(x0, x - R)); i <= bin(Math.min(x1, x + R)); i++)
+                for (let j = bin(Math.max(y0, y - R)); j <= bin(Math.min(y1, y + R)); j++) {
+                    const q = M.get(key(i, j));
+                    if (q)
+                        q.push(b);
+                    else
+                        M.set(key(i, j), [b, ...wide]);
+                }
+        }
+        return (px, py) => M.get(key(bin(px), bin(py))) || wide;
+    }
+    exports_182("stopsNear", stopsNear);
     function shutIn(x, y, blocked, R = 46) {
         const n = Math.ceil(R / CELL) + 1, w = 2 * n + 1, seen = new Uint8Array(w * w), q = [[0, 0]];
         seen[n * w + n] = 1;
@@ -77850,6 +78034,9 @@ System.register("proto3d/ways", [], function (exports_182, context_182) {
         execute: function () {
             // сколько от точки до упора, единиц (внутри — ноль или меньше)
             exports_182("gapTo", gapTo = (b, x, y, zs = 1) => (b.r !== undefined ? Math.hypot(x - b.x, (y - b.y) * zs) - b.r : b.slab ? 0 : Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1) * zs)));
+            // упоры округи (x, y) ± R, разложенные по клеткам: точка → те, кто мог бы в ней держать (стены построек — в любой). Вода ниже расходится на тысячи шажков,
+            // и спроси каждый у всех упоров вокруг — у горящей свалки это полсотни миллисекунд
+            BIN = 16;
             // заперт ли тот, кто стоит в (x, y): вода, пущенная оттуда клетками по CELL, не уходит дальше R. blocked(x0, y0, x, y) — держит ли шаг хоть что-нибудь
             CELL = 3;
         }
@@ -78285,9 +78472,9 @@ System.register("proto3d/ruin_quarter", ["src/world/town", "proto3d/inks", "prot
     exports_186("fallenSpruce", fallenSpruce);
     function quarterRuins(m, ctx) {
         const { cx, cy, ZS, box, ground, clear, quiet, trail = () => false, pick = null } = ctx, out = [], inBox = (x, y) => x > box.x0 && x < box.x1 && y > box.y0 && y < box.y1 && (!pick || pick(x, y));
-        const at = (x, y, fn) => { const y0 = ground(x, y), old = !ctx.old || ctx.old(x, y); ruinkit_js_7.KIT.moss = old; ruinkit_js_7.KIT.sand = old ? null : ctx.ash ?? null; const a0 = m.a.length; m.push().move(x - cx, y0, (y - cy) * ZS); fn((px, pz) => ground(x + px, y + pz / ZS) - y0); m.pop(); ruinkit_js_7.KIT.moss = true; ruinkit_js_7.KIT.sand = null; if (!old && ctx.soot)
+        const at = (x, y, fn) => { const y0 = ground(x, y), old = !ctx.old || ctx.old(x, y); ruinkit_js_7.KIT.moss = old; ruinkit_js_7.KIT.sand = old ? null : ctx.ash ?? null; const a0 = m.a.length; m.push().move(x - cx, y0, (y - cy) * ZS); fn((px, pz) => ground(x + px, y + pz / ZS) - y0); m.pop(); ruinkit_js_7.KIT.moss = true; ruinkit_js_7.KIT.sand = null; const sk = ctx.soot ? ctx.soot(x, y) : null; if (sk)
             for (let i = a0; i < m.a.length; i += 4)
-                m.a[i] *= ctx.soot; }; // на свежей гари — ни мха, ни чистого песка
+                m.a[i] *= sk[m.n[i / 4 * 3 + 1] > 0.7 ? 1 : 0]; }; // на свежей гари — ни мха, ни чистого песка, а верх цоколя чернее бока: пепел лежит на нём, и он не светлее земли вокруг
         town_js_9.FOUNDATIONS.forEach((f, i) => {
             const x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
             if (!inBox(x, y) || [[f.x0, f.y0], [f.x1, f.y0], [f.x0, f.y1], [f.x1, f.y1], [x, y]].some(p => clear(p[0], p[1])))
@@ -101475,7 +101662,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_231, conte
 });
 System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/ruins", "proto3d/burn", "proto3d/ways", "proto3d/burnfire", "proto3d/burnlook", "proto3d/burnrings", "proto3d/doortrail", "proto3d/ruin_quarter", "proto3d/ruinkit", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/ringthings", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "proto3d/inktone", "src/world/arteries", "src/world/disc", "src/world/lake", "src/sprites/locations/canon", "src/world/potemkin", "src/world/placeStamp", "src/render/breath", "proto3d/shell", "proto3d/seam", "proto3d/plate", "proto3d/sky", "proto3d/under", "proto3d/under7", "proto3d/under2", "proto3d/under4", "proto3d/under1", "proto3d/under6", "src/render/mindfx", "proto3d/undersound", "proto3d/cart", "proto3d/cartmap", "proto3d/carteggs", "proto3d/edge", "proto3d/rot", "proto3d/rimfire", "proto3d/edgew", "src/core/time", "proto3d/fall", "proto3d/waste", "proto3d/talk", "proto3d/deeds", "proto3d/ux", "src/ui/liaison", "proto3d/tulip", "proto3d/sheet", "src/world/folkResidents", "src/world/sky", "src/world/names", "src/ui/signature", "src/content/folk_residents", "src/world/useActions", "src/world/relook"], function (exports_232, context_232) {
     "use strict";
-    var W, terrain_js_3, atlas_js_1, solid_js_1, archvol_js_2, noise_js_1, mesh_js_30, models_js_12, figures_js_2, trees_js_1, town_js_14, ruins_js_1, burn_js_3, ways_js_1, burnfire_js_1, burnlook_js_2, burnrings_js_1, doortrail_js_2, ruin_quarter_js_1, ruinkit_js_8, townfar_js_3, wakehouse_js_4, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_2, life_js_2, render_js_2, inktone_js_1, arteries_js_17, disc_js_60, lake_js_7, canon_js_6, potemkin_js_4, placeStamp_js_2, breath_js_7, shell_js_1, seam_js_3, plate_js_1, sky_js_20, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, cart_js_3, cartmap_js_1, carteggs_js_2, edge_js_1, rot_js_1, rimfire_js_1, edgew_js_2, time_js_27, fall_js_1, waste_js_1, TALK, DEEDS, ux_js_1, liaison_js_2, tulip_js_1, sheet_js_1, folkResidents_js_5, sky_js_21, names_js_6, signature_js_2, folk_residents_js_3, useActions_js_16, relook_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, RECENTER_Y, farOff, RIM, curZone, EDGE_Q, ROT_Q, FALL_Q, FALL_AS, EDGEW_Q, edgeSt, rot, edgeW, edgeWOut, edgeWSaid, rimOn, wordsShown, edgeWMesh, edgeWSim, DRIFT, seam, lastF, medBuf, MOON_INK, NIGHT_ROAD, CARRIERS, patBuf, PAT0, inkBuf, patOf, MED_Q, ringQ, SEAM_Q, UND, UNDER_Q, UNDER_FROM, CART_Q, SKY_PROBE, CART_STYLE, CART_STILL, CART_VIGN, CART_WALK, cart, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, downAt, RELOOK_KEY, saveRelook3, formBack, talkOf, SIT_REACH, DEED_REACH, deedT, DEED_Q, deedAge, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, BSTROKE, shell, worldUp, EYE, STAIR, LEDGE, WAKE_HOUR, DOOR_LINES, onDoorTrail, CRACKLE_R, crackleAt, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, formKeyOf, townSpot, ALL_BUILDS, F0, AHEAD, burnNext, houseNext, bAt, EARTH, locBurns, TOPS, topOf, burntId, EMPTY_TOWN, townEmpty, APART, MOSS_BACK, ASH_SAND, RUIN_SOOT, HOUSE_LAG, HOUSE_WAIT, HOUSE_FAR, HOUSE_AWAY, houseAt, rimOfHouse, houseRim, inFrame, houseSeen, burntHouse, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, wholes, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, sheet, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, POT_CONE, POT_TURN, POT_MEMORY, potT, potYaw, potPitch, potFakes, potReveal, potStill, headSway, headSwayT, swayNow, potSeen, revealBuf, figMesh, floors, solidBase, holeBase, rimAt, palAt, palOn, palStay, palPts, noGround, inPoly, pyres, hotBuf, hotNow, hotT, HOT, palWaits, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, KEYS, keysShown, HINT, cartSmall, CART_PREP_MS, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, safeTop, cssPx, footing, keys, staleKeys, stick, lookTouch, lookPend, LOOK_TOUCH, plateK, edgeFont, wantK, fireAt, litOut, trailAt, palCrack, palEar, palEarAt, palHum, quietNow, LOOSE, loose, nearWas, stuckT, holds, inSlab, useLab, lookAway, nameOld, lookLines, lookLine, lookTalk, pageAt, shutAt, evAt, lookOwn, lookKept, lookShown, lookPlace, talk, refreshName, tickNow, SKY_TAG3, DEED_SOUND, tulip, planeT, planeSt, TULIP_HOME, PLANE_Q, resLoc, nileTalk, papers, papersHeld, capTimer, ACT, lockOwn, escAt, mouseFine, radioOpen, lockSt, textPicked, lightBuf, lightBufS, lightK, EMPTY, dustBuf, dreamShown, STEP_BACK, SAY_SEC, HOOKS, dbgOn;
+    var W, terrain_js_3, atlas_js_1, solid_js_1, archvol_js_2, noise_js_1, mesh_js_30, models_js_12, figures_js_2, trees_js_1, town_js_14, ruins_js_1, burn_js_3, ways_js_1, burnfire_js_1, burnlook_js_2, burnrings_js_1, doortrail_js_2, ruin_quarter_js_1, ruinkit_js_8, townfar_js_3, wakehouse_js_4, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_2, life_js_2, render_js_2, inktone_js_1, arteries_js_17, disc_js_60, lake_js_7, canon_js_6, potemkin_js_4, placeStamp_js_2, breath_js_7, shell_js_1, seam_js_3, plate_js_1, sky_js_20, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, cart_js_3, cartmap_js_1, carteggs_js_2, edge_js_1, rot_js_1, rimfire_js_1, edgew_js_2, time_js_27, fall_js_1, waste_js_1, TALK, DEEDS, ux_js_1, liaison_js_2, tulip_js_1, sheet_js_1, folkResidents_js_5, sky_js_21, names_js_6, signature_js_2, folk_residents_js_3, useActions_js_16, relook_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, RECENTER_Y, farOff, RIM, curZone, EDGE_Q, ROT_Q, FALL_Q, FALL_AS, EDGEW_Q, edgeSt, rot, edgeW, edgeWOut, edgeWSaid, rimOn, wordsShown, edgeWMesh, edgeWSim, DRIFT, seam, lastF, medBuf, MOON_INK, NIGHT_ROAD, CARRIERS, patBuf, PAT0, inkBuf, patOf, MED_Q, ringQ, SEAM_Q, UND, UNDER_Q, UNDER_FROM, CART_Q, SKY_PROBE, CART_STYLE, CART_STILL, CART_VIGN, CART_WALK, cart, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, downAt, RELOOK_KEY, saveRelook3, formBack, talkOf, SIT_REACH, DEED_REACH, deedT, DEED_Q, deedAge, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, BSTROKE, shell, worldUp, EYE, STAIR, LEDGE, WAKE_HOUR, DOOR_LINES, onDoorTrail, CRACKLE_R, crackleAt, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, formKeyOf, townSpot, ALL_BUILDS, F0, AHEAD, burnNext, houseNext, bAt, EARTH, locBurns, TOPS, topOf, burntId, EMPTY_TOWN, townEmpty, APART, MOSS_BACK, ASH_SAND, RUIN_SOOT, HOUSE_LAG, HOUSE_WAIT, HOUSE_FAR, HOUSE_AWAY, HOUSE_REST, houseAt, houseWait, rimOfHouse, houseRim, inFrame, houseSeen, burntHouse, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, wholes, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, sheet, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, POT_CONE, POT_TURN, POT_MEMORY, potT, potYaw, potPitch, potFakes, potReveal, potStill, headSway, headSwayT, swayNow, potSeen, revealBuf, figMesh, floors, solidBase, holeBase, rimAt, palAt, palOn, palStay, palPts, noGround, inPoly, pyres, hotBuf, hotNow, hotT, HOT, flameOf, palWaits, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, KEYS, keysShown, HINT, cartSmall, CART_PREP_MS, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, safeTop, cssPx, footing, keys, staleKeys, stick, lookTouch, lookPend, LOOK_TOUCH, plateK, edgeFont, wantK, fireAt, litOut, trailAt, palCrack, palEar, palEarAt, palHum, quietNow, LOOSE, SHUT, loose, nearWas, stuckT, holds, inSlab, useLab, lookAway, nameOld, lookLines, lookLine, lookTalk, pageAt, shutAt, evAt, lookOwn, lookKept, lookShown, lookPlace, talk, refreshName, tickNow, SKY_TAG3, DEED_SOUND, tulip, planeT, planeSt, TULIP_HOME, PLANE_Q, resLoc, nileTalk, papers, papersHeld, capTimer, ACT, lockOwn, escAt, mouseFine, radioOpen, lockSt, textPicked, lightBuf, lightBufS, lightK, EMPTY, dustBuf, dreamShown, STEP_BACK, SAY_SEC, HOOKS, dbgOn;
     var __moduleName = context_232 && context_232.id;
     // зона мира: кольцо (0 — городок, 1–9 — эпохи, 10+ — за огнём) и сторона (south, north, east, west, plain)
     function sideOf(x, y) {
@@ -101538,14 +101725,15 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         return W.heightAt(x, y);
     }
     function solidsNow() { solidLocs = burn_js_3.burnsAt(burn_js_3.burnNow()) ? solidBase.filter(l => !(Number.isFinite(l.x) && locBurns(l) && burn_js_3.burnNow() > bAt(l) + 60 && !(burnrings_js_1.ringShare(l) > 0))) : solidBase; }
-    function setHolesNow(sets = holeBase) { holeBase = sets; const on = sets.filter(q => !q.on || q.on()); R.setHoles({ ellipses: on.flatMap(q => q.ellipses), polys: on.flatMap(q => q.polys) }); if (R.holes.dropped)
+    function setHolesNow(sets = holeBase) { holeBase = sets; const on = sets.filter(q => !q.on || q.on()); R.setHoles({ ellipses: on.flatMap(q => q.ellipses), polys: on.flatMap(q => q.polys), till: on.flatMap(q => q.polys.map(() => q.till)) }); if (R.holes.dropped)
         console.warn('проёмов больше, чем берёт земля:', R.holes.dropped); }
     function rimSet(x, y) { rimAt = [x, y]; const fl = rimfire_js_1.rimFlames({ cx: CX, cy: CY, ground: groundY, at: rimAt }); rimOn = fl.length > 0; R.setFlames(fl); }
     function hotStep(eye, F) {
         const still = TK !== null || hotT < 0, dt = still ? 0 : Math.max(0, S.t - hotT);
         hotT = S.t;
-        const size = q => { if (!q || F <= q.b0 || F >= q.b1)
-            return 0; const R = Math.max(12, Math.min(120, q.R)); return Math.sqrt(q.H * R) / Math.max(40, Math.hypot(q.X - eye[0], q.Z - eye[2]) - R * 0.6); };
+        // велик пожар ровно настолько, сколько от вещи ещё стоит: пока срез над крышей — его не видно, а догорающая куча не важнее дома, что занялся за ней
+        const size = q => { const h = q ? flameOf(q, F) : 0; if (!(h > 0))
+            return 0; const R = Math.max(12, Math.min(120, q.R)); return Math.sqrt(h * R) / Math.max(40, Math.hypot(q.X - eye[0], q.Z - eye[2]) - R * 0.6); };
         const top = pyres.map(q => [size(q), q]).filter(q => q[0] > HOT.SEE).sort((a, b) => b[0] - a[0]).slice(0, 2).map(q => q[1]), least = top.length > 1 ? size(top[1]) : 0, out = top[0] && !hotNow.includes(top[0]) ? (size(hotNow[0]) < size(hotNow[1]) ? 0 : 1) : -1; // out — чьё место самому крупному
         for (let i = 0; i < 2; i++) {
             let q = hotNow[i];
@@ -101789,7 +101977,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 if (!q.ruin)
                     return 2;
                 g = 1;
-            } return g; }, inClear = (x, y) => { const g = gladeOf(x, y); return g === 2 || (g === 1 && F0 > burn_js_3.burnAt(x, y)); };
+            } return g; }, inClear = (x, y) => { const g = gladeOf(x, y); return g === 2 || (g === 1 && F0 > burn_js_3.burnAt(x, y) + 115); }; // мелочь поляны догорает за тот же путь, что и вся трава поля; дерево — своим ростом (plant)
         // места-формы сцены: row — прежняя форма, ruin — развалина на её месте. when: 'whole' — огонь не дойдёт сюда до следующей сборки, 'gone' — прошёл
         // давно, 'near' — между: нужны обе. Дом пробуждения горит между сборками, а не на глазах: в горящем не просыпаются
         const rowsNow = [];
@@ -102047,15 +102235,25 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         // turn — когда у сгорающего дотла места в силу входит развалина (её слова, пол, проёмы, целая вещь): срез опустился до колена
         const turnAt = (spot, r) => { spot.H = r.H; spot.b1 = r.b1; if (!(spot.share > 0))
             spot.turn = spot.b + burnlook_js_2.burnW(r.H) * burnlook_js_2.cutAt(r.H, burnlook_js_2.KNEE); return r; };
-        // упор — по кускам вещи: прежний держит, пока вещь в его следе стоит, упор груды — когда она видна. Длинный поделён (bits): огонь проходит его не разом
-        const bits = (r, k) => { if (r.length < 4)
-            return [r]; const nx = Math.max(1, Math.ceil((r[1] - r[0]) * k / 40)), nz = Math.max(1, Math.ceil((r[3] - r[2]) * k / 40)), L = []; for (let i = 0; i < nx; i++)
+        // упор — по кускам вещи: прежний держит, пока вещь в его следе стоит, упор груды — когда она видна. Длинный поделён (bits) кусками по BIT: огонь проходит его
+        // не разом. Кусок следа, где на высоте тела ничего нет (нутро дома), снимается с первой сгоревшей стеной — в пролом входят, а у груды встаёт с последней
+        const BIT = 24, bits = (r, k) => { if (r.length < 4)
+            return [r]; const nx = Math.max(1, Math.ceil((r[1] - r[0]) * k / BIT)), nz = Math.max(1, Math.ceil((r[3] - r[2]) * k / BIT)), L = []; for (let i = 0; i < nx; i++)
             for (let j = 0; j < nz; j++)
                 L.push([r[0] + (r[1] - r[0]) * i / nx, r[0] + (r[1] - r[0]) * (i + 1) / nx, r[2] + (r[3] - r[2]) * j / nz, r[2] + (r[3] - r[2]) * (j + 1) / nz, ...r.slice(4)]); return L; };
-        const gate = (spot, r, m, from, old) => { for (let i = from; i < blockers.length; i++) {
-            const q = blockers[i], R = q.r === undefined ? null : q.r, box = R === null ? { x0: q.x0 - CX - 2, x1: q.x1 - CX + 2, z0: (q.y0 - CY) * terrain_js_3.ZS - 2, z1: (q.y1 - CY) * terrain_js_3.ZS + 2 } : { x0: q.x - R - CX, x1: q.x + R - CX, z0: (q.y - CY) * terrain_js_3.ZS - R, z1: (q.y - CY) * terrain_js_3.ZS + R }, F1 = r ? (old ? burnlook_js_2.holdsTill : burnlook_js_2.showsFrom)(r, m, box) : null;
-            q.on = F1 === null ? () => old !== spot.fallen() : old ? () => burn_js_3.burnNow() < F1 : () => burn_js_3.burnNow() > F1;
-        } };
+        // from — с какого упора; kin — это куски одного следа
+        // у круглого смотрим середину следа: по краю его задевает и чужое — нога мачты рядом со сгоревшим баком
+        const boxAt = q => { const R = q.r === undefined ? undefined : q.r * 0.75; return R === undefined ? { x0: q.x0 - CX - 0.5, x1: q.x1 - CX + 0.5, z0: (q.y0 - CY) * terrain_js_3.ZS - 0.5, z1: (q.y1 - CY) * terrain_js_3.ZS + 0.5 } : { x0: q.x - R - CX, x1: q.x + R - CX, z0: (q.y - CY) * terrain_js_3.ZS - R, z1: (q.y - CY) * terrain_js_3.ZS + R }; };
+        const gate = (spot, r, m, from, old, kin = false) => {
+            const F = [];
+            for (let i = from; i < blockers.length; i++)
+                F.push(r ? (old ? burnlook_js_2.holdsTill : burnlook_js_2.showsFrom)(r, m, boxAt(blockers[i])) : null);
+            const has = kin ? F.filter(v => v !== null) : [], other = has.length ? (old ? Math.min(...has) : Math.max(...has)) : null;
+            for (let i = from; i < blockers.length; i++) {
+                const F1 = F[i - from] ?? other;
+                blockers[i].on = F1 === null ? () => old !== spot.fallen() : old ? () => burn_js_3.burnNow() < F1 : () => burn_js_3.burnNow() > F1;
+            }
+        };
         // место-форма: whole — стоит; burning — горит на глазах или стоит обгоревшей; ruin — развалина на её месте; rising — проступает из-под неё.
         // Отдаёт false — от прежней вещи не осталось ничего
         const putForm = (formRow, l, as, spot = null) => {
@@ -102106,8 +102304,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             const dk = DEEDS.deedOf(l);
             if (o.live)
                 figs.push({ p, yaw: 0, l, mem: {}, away: quiet, build: (m, tk, _l, E, f) => { ruinkit_js_8.KIT.moss = old; m.push().scale(k); o.live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); ruinkit_js_8.KIT.moss = true; } }); // sfx — звуки места (бумага на ветру, звонок у тумбы)
+            // пол и проём сгорающего места гаснут не разом, а там, где огонь уже сжёг то, что над ними: на пепле нет ни дыры, ни невидимого помоста
+            const burnsOff = as === 'burning' && !(spot.share > 0) ? (X, Z, y) => { const c = burnlook_js_2.partOver(spot.parts, X, Z, 3, y) || { top: spot.H }; return [c.b, burnlook_js_2.burnW(c.top) * burnlook_js_2.cutAt(c.top, y)]; } : null;
             if (o.holes) {
-                const q = { on: inForce, ellipses: [], polys: [] };
+                const q = { on: inForce, ellipses: [], polys: [], till: burnsOff ? burnsOff(p[0] + (clear ? (clear[0] + clear[1]) / 2 * k : 0), p[2] + (clear ? (clear[2] + clear[3]) / 2 * k : 0), 0)[1] : undefined };
                 holeSets.push(q);
                 for (const h of o.holes) {
                     if (h[0] === 'e')
@@ -102118,7 +102318,12 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             }
             if (o.floor) {
                 const b = o.floorBox || clear;
-                floors.push({ ledge: !!o.ledge, on: inForce, x0: gx + b[0] * k, x1: gx + b[1] * k, y0: gy + b[2] * k / terrain_js_3.ZS, y1: gy + b[3] * k / terrain_js_3.ZS, f: (wx, wy) => { const v = o.floor((wx - gx) / k, (wy - gy) * terrain_js_3.ZS / k, gm); return v === undefined || v === null ? null : p[1] + v * k; } });
+                floors.push({ ledge: !!o.ledge, on: inForce, x0: gx + b[0] * k, x1: gx + b[1] * k, y0: gy + b[2] * k / terrain_js_3.ZS, y1: gy + b[3] * k / terrain_js_3.ZS, f: (wx, wy) => { const v = o.floor((wx - gx) / k, (wy - gy) * terrain_js_3.ZS / k, gm); if (v === undefined || v === null)
+                        return null; if (burnsOff) {
+                        const [b, w] = burnsOff(wx - CX, (wy - CY) * terrain_js_3.ZS, Math.max(0, v * k));
+                        if (burn_js_3.burnNow() > (b ?? burn_js_3.burnIn(town)(wx, wy)) + w)
+                            return null;
+                    } return p[1] + v * k; } });
             }
             if (c.thing.flat)
                 c.volOnly = true; // лежачее карточкой не стоит: ни в объёме, ни без него
@@ -102158,16 +102363,18 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             hidden.add(c);
             c.tf = { k, rot: 0, X: p[0], Y: p[1], Z: p[2], half: 0, ax0: l.x + l.w / 2 };
             c.model = true;
-            {
+            for (const q of rects) {
                 const n0 = blockers.length;
-                for (const r of inForce ? rects.flatMap(q => bits(q, k)) : rects)
+                for (const r of inForce ? bits(q, k) : [q])
                     if (r.length >= 4)
                         foot(gx, gy, k, r);
                     else
                         blockers.push({ x: gx + r[0] * k, y: gy + r[1] * k / terrain_js_3.ZS, r: r[2] * k });
                 if (inForce)
-                    gate(spot, kin, (as === 'rising' ? rising : o.redMass ? burningRed : burning).m, n0, as === 'burning');
+                    gate(spot, kin, (as === 'rising' ? rising : o.redMass ? burningRed : burning).m, n0, as === 'burning', true);
             }
+            if (kin)
+                kin.body = null; // грани на высоте тела нужны были только упорам
             grow(c, k);
             if (id === 'wake_house') { // дом пробуждения: дверь-упор, вещи для осмотра, свет
                 HST.at = { gx, gy, k, p };
@@ -102400,9 +102607,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             let nNear = 0, nFar = 0;
             const TOWN_SP = new Set(['palm', 'bamboo', 'dead', 'stump']);
             const hx = WHL.x + WHL.w / 2, hy = WHL.y + WHL.h / 2, HOUSE_VIEW = 400;
-            // сухая ель городка, до которой дошёл огонь, лежит (каждая четвёртая ещё стоит)
-            const layDown = tr => { if (!hot || tr.sp !== 'deadspruce' || !inTown(tr.x, tr.gy) || ruin_quarter_js_1.spruceStands(tr) || F0 < burn_js_3.burnAt(tr.x, tr.gy) + 60)
-                return false; place(tr.x, tr.gy, m => ruin_quarter_js_1.fallenSpruce(m, tr.x * 3 + tr.gy, (x, z) => groundY(tr.x + x, tr.gy + z / terrain_js_3.ZS) - groundY(tr.x, tr.gy))); return true; };
+            // сухая ель городка после огня лежит (каждая четвёртая ещё стоит)
+            const falls = tr => tr.sp === 'deadspruce' && inTown(tr.x, tr.gy) && !ruin_quarter_js_1.spruceStands(tr), lying = (tr, to) => place(tr.x, tr.gy, m => ruin_quarter_js_1.fallenSpruce(m, tr.x * 3 + tr.gy, (x, z) => groundY(tr.x + x, tr.gy + z / terrain_js_3.ZS) - groundY(tr.x, tr.gy)), 1, to);
             const nearHouse = (x, y) => Math.abs(x - hx) < HOUSE_VIEW && Math.abs(y - hy) < HOUSE_VIEW;
             // дерево и огонь: что впереди — стоит; что горит — сгорает на глазах, а из-под кроны проступает чёрный остов; что позади — остов (trees.js charredOf).
             // Лесная мелочь сгорает дотла. Отдаёт, стоит ли ещё ствол
@@ -102415,16 +102621,25 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     grow(tm, tr);
                     return true;
                 }
-                const bare = under ? null : trees_js_1.charredOf(tr), r = F0 > b + 420 ? null : kindle(burning, m => { grow(m, tr); hang = m.hang || []; }, p[1], { one: b }, q => F0 >= q.b1);
+                const lies = !under && falls(tr), bare = under || lies ? null : trees_js_1.charredOf(tr), r = F0 > b + 420 ? null : kindle(burning, m => { grow(m, tr); hang = m.hang || []; }, p[1], { one: b }, q => F0 >= q.b1);
                 if (r)
                     for (const [s0, s1, top] of hang)
                         for (let i = s0; i < s1; i++)
                             r.data[(i - r.from) * 4 + 1] = top; // плеть висит на кроне — сгорает вместе с тем, на чём висит
+                // остов проступает из-под кроны вслед за срезом; у сухой ели кроны нет, а остов толще ствола — он встаёт целиком, точками, когда ствол догорел до его верха
+                const ash = r && { list: [{ x0: -1e9, x1: 1e9, z0: -1e9, z1: 1e9, top: r.H, own: true, b }] }, bald = tr.sp === 'deadspruce' || tr.sp === 'dead';
                 if (bare) {
                     if (r)
-                        kindle(rising, m => char(m, () => grow(m, bare)), p[1], { rise: true, H: r.H, one: b });
+                        kindle(rising, m => char(m, () => grow(m, bare)), p[1], bald ? { rise: true, one: b, apart: true, full: true, over: ash } : { rise: true, H: r.H, one: b });
                     else
                         char(tm, () => grow(tm, bare));
+                }
+                // лежащий ствол проступает на пепле точками, когда стоящий догорел до комля, а не вдруг, вместе со сборкой
+                if (lies) {
+                    if (r)
+                        kindle(rising, m => lying(tr, m), (X, Z) => groundY(X + CX, Z / terrain_js_3.ZS + CY), { rise: true, H: 8, one: b, apart: true, over: ash });
+                    else
+                        lying(tr, statics);
                 }
                 return bare ? true : r ? () => burn_js_3.burnNow() < r.b1 : false; // остова нет — держит, пока не сгорело
             };
@@ -102434,7 +102649,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 const tr = c.thing.kind === 'дерево' ? c.thing.tree : null;
                 if (!tr)
                     continue;
-                if (inClear(tr.x, tr.gy)) {
+                if (gladeOf(tr.x, tr.gy) === 2) {
                     hidden.add(c);
                     c.volOnly = true;
                     continue;
@@ -102444,11 +102659,6 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     c.volOnly = true;
                     continue;
                 }
-                if (layDown(tr)) {
-                    hidden.add(c);
-                    c.volOnly = true;
-                    continue;
-                } // сухой ельник лёг
                 hidden.add(c);
                 nNear++;
                 const stands = plant(tr, 1), r = stands && trees_js_1.treeFoot(tr);
@@ -102456,9 +102666,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     blockers.push({ x: tr.x, y: tr.gy, r, tree: true, on: stands === true ? undefined : stands }); // ствол — упор
             }
             for (const tr of W.treesIn(FARBOX.x0, FARBOX.y0, FARBOX.x1, FARBOX.y1)) {
-                if (trees_js_1.TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3]) || inClear(tr.x, tr.gy) || ((inTown(tr.x, tr.gy) || nearHouse(tr.x, tr.gy)) && TOWN_SP.has(tr.sp)))
-                    continue;
-                if (layDown(tr))
+                if (trees_js_1.TREE_SMALL.has(tr.sp) || (tr.x >= nb[0] && tr.x <= nb[2] && tr.gy >= nb[1] && tr.gy <= nb[3]) || gladeOf(tr.x, tr.gy) === 2 || ((inTown(tr.x, tr.gy) || nearHouse(tr.x, tr.gy)) && TOWN_SP.has(tr.sp)))
                     continue;
                 plant(tr, 0);
                 nFar++;
@@ -102466,6 +102674,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             if (tm.count)
                 R.setModel('trees', tm.out());
             trees = [nNear, nFar, tm.count];
+            tm.drop();
         }
         for (const c of cards) {
             const T = c.thing;
@@ -102559,7 +102768,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         setHolesNow(holeSets);
         // квартал: цоколи, печные трубы, фонари, машины — где дом уже сгорел; где горит — проступают из-под него
         if (hot && F0 + AHEAD > -burn_js_3.REACH) {
-            const under = (X, Z) => groundY(X + CX, Z / terrain_js_3.ZS + CY), ctx = { cx: CX, cy: CY, ZS: terrain_js_3.ZS, box: FARBOX, ground: groundY, trail: onDoorTrail, clear: (x, y) => gladeOf(x, y) > 0, old: (x, y) => F0 > burn_js_3.burnAt(x, y) + MOSS_BACK, ash: ASH_SAND, soot: 0.62, quiet: (x, y) => wakehouse_js_4.doorFree(x, y, [WHL.x + WHL.w / 2, WHL.y + WHL.h], [SCENES.fire.cx, SCENES.fire.cy]) }, k0 = rising.m.p.length / 3;
+            // копоть сходит понемногу, пока огонь уходит: бок и верх цоколя (верх чернее — на нём лежит пепел); разом они белели бы на глазах, с пересборкой
+            const quarterSoot = (x, y) => { const k = smooth((F0 - burn_js_3.burnAt(x, y) - 250) / 1100); return [0.62 + 0.38 * k, 0.26 + 0.74 * k]; };
+            const under = (X, Z) => groundY(X + CX, Z / terrain_js_3.ZS + CY), ctx = { cx: CX, cy: CY, ZS: terrain_js_3.ZS, box: FARBOX, ground: groundY, trail: onDoorTrail, clear: (x, y) => gladeOf(x, y) > 0, old: (x, y) => F0 > burn_js_3.burnAt(x, y) + MOSS_BACK, ash: ASH_SAND, soot: quarterSoot, quiet: (x, y) => wakehouse_js_4.doorFree(x, y, [WHL.x + WHL.w / 2, WHL.y + WHL.h], [SCENES.fire.cx, SCENES.fire.cy]) }, k0 = rising.m.p.length / 3;
             for (const f of ruin_quarter_js_1.quarterRuins(statics, { ...ctx, pick: (x, y) => F0 > burn_js_3.burnAt(x, y) + 170 }))
                 blockers.push(f);
             const i0 = rising.m.i.length;
@@ -102588,6 +102799,12 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             R.setModel('statics', statics.out());
         if (reds.count)
             R.setModel('redmass', reds.out(), { redMass: true }); // ночью её киноварь печатает тон (render.js uRedNight), днём — как было
+        // наборы ушли на видеокарту: рабочие массивы сцены — у горящего городка это полсотни мегабайт — до следующей сборки держать незачем
+        const tris = statics.count;
+        for (const m of [statics, reds, burning.m, burningRed.m, rising.m])
+            m.drop();
+        for (const q of [burning, burningRed, rising])
+            q.sig.length = 0;
         // Прочие места — рисунком, выдавленным в толщину: стоят неподвижно, к идущему не поворачиваются; постройки — крупнее
         // рисунка. В городке вещь стоит лицом на юг, как нарисована. За городком — лицом к городку: оттуда к ней идут
         // (на плоской карте всё видно с юга; в объёме вышедший из городка на юг видел бы одни спины). Фигуры остаются карточками
@@ -102695,6 +102912,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 } return q; };
                 noSlit(cols);
                 const slab = { slab: true, X: c.tf.X, Z: c.tf.Z, cr: Math.cos(rot), sr: Math.sin(rot), k, w: c.w, half: depth / 2 + 4 };
+                // в точке постройки: стоит ли рядом стена (по граням её объёма на высоте тела) — держит она; пустое нутро держит, пока нигде нет пролома: вошёл в него — ходи
+                const inside = (walls, bR, W1) => { const first = walls.cells.reduce((a, [x, z]) => Math.min(a, bR(slab.X + x * slab.cr + z * slab.sr + CX, (slab.Z - x * slab.sr + z * slab.cr) / terrain_js_3.ZS + CY)), Infinity) + W1; return (x, y) => { const F = burn_js_3.burnNow(); if (F >= bR(x, y) + W1)
+                    return false; if (F < first)
+                    return true; const dx = x - CX - slab.X, dz = (y - CY) * terrain_js_3.ZS - slab.Z; return walls.near(dx * slab.cr - dz * slab.sr, dx * slab.sr + dz * slab.cr); }; };
                 if (!spot)
                     blockers.push({ ...slab, cols, on: null });
                 // что останется, держит всегда; прочее — пока срез над этой точкой стены не опустился до колена
@@ -102703,7 +102924,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     if (after.includes(1))
                         blockers.push({ ...slab, cols: after, on: null });
                     if (goes.includes(1))
-                        blockers.push({ ...slab, cols: goes, live: (x, y) => burn_js_3.burnNow() < bR(x, y) + W1 });
+                        blockers.push({ ...slab, cols: goes, live: inside(burnlook_js_2.wallsOf(mesh, c.Y, slab), bR, W1) });
                 }
                 grow(c, k);
             }
@@ -102990,7 +103211,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         }
         $('p3load').hidden = true;
         caption();
-        window.__p3 = { S, wind: W.wind, cards: list.length, failed: atlas.failed, things: all.length, archVols, atlasSize: AS, tris: statics.count, ready: false, blockers, targets, center: [CX, CY], figs: figs.length, trees, scene: S.scene, who,
+        window.__p3 = { S, wind: W.wind, cards: list.length, failed: atlas.failed, things: all.length, archVols, atlasSize: AS, tris, ready: false, blockers, targets, center: [CX, CY], figs: figs.length, trees, scene: S.scene, who,
             house: HST,
             life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug,
             zone: () => ({ ring: curZone.ring, side: curZone.side }), seam: () => seam && { kind: seam.kind, stage: seam.stage, k: seam.k, t: seam.t },
@@ -104478,6 +104699,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 return false;
             const was = seam.kind, next = seam_js_3.seamKind(curZone, z);
             if (next === 'recenter' && (S.lookOpen || talk || HST.inside || (seam.home && houseSeen(burn_js_3.burnNow())))) {
+                if (seam.home)
+                    houseWait = S.t + HOUSE_REST;
                 seam = null;
                 return false;
             } // открыл бумагу, пока мир собирался пересобраться, — подождёт
@@ -104730,11 +104953,12 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         }
         if (loose && Math.hypot(S.x - loose.x, (S.y - loose.y) * terrain_js_3.ZS) > LOOSE)
             loose = null;
-        const h0 = footY(S.x, S.y), near = blockers.filter(b => !b.door && (!b.on || b.on()) && !(b.top !== undefined && h0 > b.top - 3) && (b.slab || ways_js_1.gapTo(b, S.x, S.y, terrain_js_3.ZS) < LOOSE)), was = nearWas;
+        const h0 = footY(S.x, S.y), near = blockers.filter(b => !b.door && (!b.on || b.on()) && !(b.top !== undefined && h0 > b.top - 3) && (b.slab ? Math.hypot(S.x - CX - b.X, (S.y - CY) * terrain_js_3.ZS - b.Z) - Math.hypot(b.w * b.k / 2, b.half) : ways_js_1.gapTo(b, S.x, S.y, terrain_js_3.ZS)) < SHUT + 6), was = nearWas;
         nearWas = near;
         if (loose || (!stuck && was && near.every(b => was.includes(b))))
             return;
-        const shut = off => ways_js_1.shutIn(S.x, S.y, (x0, y0, x, y) => W.isBlocked(x - 6, y - 23, solidLocs, { x: x0 - 6, y: y0 - 23 }) || near.some(b => !off.has(b) && ways_js_1.stops(b, x0, y0, x, y, terrain_js_3.ZS, inSlab)));
+        const R = SHUT + 40, lay = solidLocs.filter(l => { const b = l.solidBox || l; return (l.solid || l.solidBox) && b.x < S.x + R && b.x + b.w > S.x - R && b.y < S.y + R && b.y + b.h > S.y - R; }), by = ways_js_1.stopsNear(near, S.x, S.y, SHUT + 8, terrain_js_3.ZS);
+        const shut = off => ways_js_1.shutIn(S.x, S.y, (x0, y0, x, y) => by(x, y).some(b => !off.has(b) && ways_js_1.stops(b, x0, y0, x, y, terrain_js_3.ZS, inSlab)) || W.isBlocked(x - 6, y - 23, lay, { x: x0 - 6, y: y0 - 23 }), SHUT);
         if (!shut(new Set()))
             return;
         const fresh = new Set(was ? near.filter(b => !was.includes(b)) : near);
@@ -104787,7 +105011,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         // сидишь на бревне и смотришь, как догорает городок, — он догорает (moveTo сажает обратно). Стоишь — кадр только замирает; идёшь — тихая досборка
         if (F > houseNext && houseSeen(F))
             houseAt = S.t;
-        const home = F > houseNext && (S.t - houseAt > HOUSE_AWAY || S.t < houseAt);
+        const home = F > houseNext && (S.t - houseAt > HOUSE_AWAY || S.t < houseAt) && !(S.t < houseWait && houseWait - S.t <= HOUSE_REST);
         if ((F > burnNext || home) && quietNow()) {
             seamStart(Math.hypot(S.vx, S.vz) > 8 ? 'recenter' : 'hold');
             seam.home = !(F > burnNext);
@@ -106890,8 +107114,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             // этого пути огонь не ждёт). До порога десяток секунд, а мир и так пересобирается — меняется заодно: дважды подряд мир не собирается
             // давно пора). Смотрит — это когда в кадре хоть кусок стены: у бокового угла дома дверь за краем кадра, а дом во весь кадр; издали — пока он крупнее пылинки (HOUSE_FAR).
             // Мимолётный взгляд в сторону — не «отвернулся»: HOUSE_AWAY секунд дома не видно — тогда
-            HOUSE_LAG = 30, HOUSE_WAIT = 330, HOUSE_FAR = 1500, HOUSE_AWAY = 1.1;
-            houseAt = -1e9;
+            // Оглянулся посреди распуска — кадр собирается обратно, и HOUSE_REST секунд за дом не принимаются: второй раз подряд он не рябит
+            HOUSE_LAG = 30, HOUSE_WAIT = 330, HOUSE_FAR = 1500, HOUSE_AWAY = 1.1, HOUSE_REST = 15;
+            houseAt = -1e9, houseWait = -1e9;
             rimOfHouse = null;
             houseRim = () => rimOfHouse || (rimOfHouse = (() => { const r = TOWN_BUILDS.find(q => q[0] === 'wake_house'), k = r[2], gx = WHL.x + WHL.w / 2 + r[3][0], gy = WHL.y + WHL.h + r[3][1], B = r[4].map(q => (q.length > 3 ? q : [q[0] - q[2], q[0] + q[2], q[1] - q[2], q[1] + q[2]])), x0 = gx + Math.min(...B.map(q => q[0])) * k, x1 = gx + Math.max(...B.map(q => q[1])) * k, y0 = gy + Math.min(...B.map(q => q[2])) * k / terrain_js_3.ZS, y1 = gy + Math.max(...B.map(q => q[3])) * k / terrain_js_3.ZS, P = []; for (let i = 0; i <= 6; i++)
                 for (const [x, y] of [[x0 + (x1 - x0) * i / 6, y0], [x0 + (x1 - x0) * i / 6, y1], [x0, y0 + (y1 - y0) * i / 6], [x1, y0 + (y1 - y0) * i / 6]])
@@ -107007,6 +107232,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             // pyres — всё, что в сцене горит: середина, размах, рост, с какой меры и по какую
             pyres = [], hotBuf = new Float32Array(8), hotNow = [null, null], hotT = -1;
             HOT = { SEE: 0.09, MORE: 1.5, SEC: 1.6 };
+            // сколько единиц роста ещё стоит под срезом: q — { H, b0, b1 } — рост, с какой меры занялось и на какой догорит последняя точка
+            flameOf = (q, F) => { const w = burnlook_js_2.burnW(q.H); return F < q.b0 + w * burnlook_js_2.cutAt(q.H, q.H * 0.97) || F >= q.b1 ? 0 : Math.max(1, Math.min(q.H, burnlook_js_2.leftAt(F, q.b1 - w * burnlook_js_2.BURN_END, 0, q.H, 0))); };
             palWaits = F => F >= 0 && F >= burn_js_3.limitOf(burn_js_3.burnMem.cells) - 0.5;
             // ── ИЗНАНКА (under.js — U5 метро, under7.js — U7 холодная жила): сцена-подземелье. Земли, неба и погоды нет; свет — уголёк
             // у руки; начало осей — у входа наверху: на карте мира странник там, где спустился (канон) ──
@@ -107063,8 +107290,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             quietNow = () => !seam && !S.busy && !S.wake && !HST.inside && !S.lookOpen && !talk && !S.lying;
             // огонь никого не запирает: рядом что-то встало (развалина открылась, вещь поднялась, мир пересобрался) — и если отсюда не выйти (ways.js shutIn), то, что
             // встало, не держит, пока странник не отойдёт на LOOSE единиц; не хватило и этого — не держит ничего вокруг
-            LOOSE = 60;
-            loose = null, nearWas = null, stuckT = 0;
+            LOOSE = 60, SHUT = 90;
+            loose = null, nearWas = null, stuckT = 0; // SHUT — на сколько должен быть выход, чтобы считалось, что он есть: двор между грудами бывает в пятьдесят единиц
             holds = b => !(b.on && !b.on()) && !(loose && loose.set.has(b));
             inSlab = (b, x, y) => { const dx = x - CX - b.X, dz = (y - CY) * terrain_js_3.ZS - b.Z, lx = dx * b.cr - dz * b.sr, lz = dx * b.sr + dz * b.cr; if (Math.abs(lz) > b.half)
                 return false; const i = Math.floor(lx / b.k + b.w / 2); return i >= 0 && i < b.w && b.cols[i] === 1 && (!b.live || b.live(x, y)); };
