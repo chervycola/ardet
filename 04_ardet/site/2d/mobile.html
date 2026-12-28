@@ -7,10 +7,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 5 018 304. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 5 018 304. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 5 035 164. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 5 035 164. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:title" content="ARDET">
-<meta property="og:description" content="опись листа. знаков: 5 018 304. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<meta property="og:description" content="опись листа. знаков: 5 035 164. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:image" content="https://ardet.art/assets/scenes/entry-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -974,7 +974,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='94d4db5 · 2026-12-28';console.log('[оттиск]', '94d4db5 · 2026-12-28');
+<script>window.ARDET_BUILD='8541384 · 2026-12-28';console.log('[оттиск]', '8541384 · 2026-12-28');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_MOBILE=1;window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -989,6 +989,8 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
 //  · выбор на радио — явное действие: включается сразу; по окончании
 //    радио возвращается в эфир локации;
 //  · пока файла трека нет — тихая процедурная заглушка (90 с и «конец»);
+//  · трек звучит по мере загрузки (28.12; П1 критики 22.12): прежде он качался целиком и целиком же разбирался в памяти — заставка
+//    молчала 24 секунды на 10 Мбит/с и занимала 217 МБ, и так с каждым треком, до закрытия страницы;
 //  · тишина по расписанию (слово автора 3.12; разбор KRZ: «большую часть игры музыки нет»):
 //    между треками эфир молчит от полутора до трёх с половиной минут — слышен мир;
 //    в доме и изнанке новый трек не начинается: тот, что играл, доигрывает (правило первое),
@@ -1002,15 +1004,20 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
 //   ArdetAudio.setQuiet(bool)  — дом, изнанка, сцена: эфир новых треков не начинает
 //   ArdetAudio.open(id)        — событие открыло трек (брейнрот): следующим
 //   ArdetAudio.has(id)         — трек уже в коллекции (найден)
+//   ArdetAudio.hold(bool)      — пауза всего эфира, та же, что в описи
+//   ArdetAudio.halt()          — мир не собрался: замолчать (заставка начинается в самом нажатии, раньше сборки)
 //   ArdetAudio.seam(kind) / seamEnd() — шов между зонами в объёме (proto3d/seam.js): эфир между станциями,
 //                                играющий трек тянется, как плёнка; seamEnd — эфир сходит, трек выправляется (не обрывается)
+//   ArdetAudio.onpart = f      — кому нужен сам звук загодя (картинка слышит музыку, proto3d/ear.js): f({ id, bpm, B, t, from }) на каждый уложенный кусок — B — разобранный звук,
+//                                t — секунда трека у его нулевого отсчёта, from — с какой секунды куска он пошёл в дело; уложенные раньше отдаются сразу
+//   ArdetAudio.hearing         — что слышно в этот миг: { id, bpm, t } (t — секунда трека, с задержкой устройства) или null: тишина, пауза, гул вместо файла, ползунок на нуле
 //   ArdetFS.enter()            — на весь экран
 // В объёме (window.ARDET_3D) эфир — по кольцам эпох: в описи — заставка, городок, девять колец, край, брейнрот;
 // кольцо, где странник впервые, открывает свой трек (proto3d/shell.js seamSound). Зоны старой игры — в её описи.
 // ═══════════════════════════════════════════════════════════════════
 (function(){
   const TRACKS = {
-    title:       { file:'title.mp3',       name:'заставка',   hz:55,  fifth:true,  noise:0.05 },
+    title:       { file:'title.mp3',       name:'заставка',   hz:55,  fifth:true,  noise:0.05, bpm:103, at:2.292 },   // bpm — темп (он в тегах файла), at — секунда сильной доли; не знаем — не пишем: игра послушает сама
     townlet:     { file:'townlet.mp3',     name:'городок',    hz:65.4,fifth:true,  noise:0.04 },
     bridge:      { file:'bridge.mp3',      name:'за мостом',  hz:73.4,fifth:false, noise:0.07 },
     edge:        { file:'edge.mp3',        name:'край',       hz:49,  fifth:false, noise:0.12 },
@@ -1023,7 +1030,7 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
     toxic:       { file:'toxic.mp3',       name:'зона',       hz:70,  fifth:false, noise:0.10 },
     quarter:     { file:'quarter.mp3',     name:'квартал',    hz:38,  fifth:false, noise:0.07 },
     // открывается падением в брейнрот (не локацией)
-    brainrot:    { file:'brainrot.mp3',    name:'брейнрот',   hz:41.2,fifth:false, noise:0.16 },
+    brainrot:    { file:'brainrot.mp3',    name:'брейнрот',   hz:41.2,fifth:false, noise:0.16, bpm:137, at:0.948 },
     // кольца эпох — игра в объёме (имена — EPOCHS из content/world_weave.js); пока файла нет — свой гул:
     // интервал над басом (iv) от чистой квинты к тритону и полутону, шума больше к нашему времени
     axial:        { file:'axial.mp3',        name:'три огня',       hz:55,  fifth:true,  noise:0.03 },
@@ -1054,10 +1061,11 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
   try{ const v=parseFloat(localStorage.getItem(MUS_KEY)); if(isFinite(v)) musMul=Math.max(0,Math.min(1.5,v)); }catch(e){}
   const gainNow=()=>VOL*volMul*musMul;
   let current=null;              // {id, stop(), isDrone}
-  let loadingId=null;            // трек в декодировании — эфир ждёт
+  let loadingId=null;            // трек вот-вот зазвучит — эфир ждёт
+  let held=false;                // пауза рукой: нажатие в игре её не снимает
+  let onpart=null;
   let locationId=null;           // эфир: чей трек играть следующим
   let radioPick=null;            // выбранный на радио (one-shot)
-  const buffers={};
   let collection=new Set(['title']);
   try{ JSON.parse(localStorage.getItem(LS_KEY)||'[]').forEach(t=>collection.add(t)); }catch(e){}
 
@@ -1066,26 +1074,173 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
     if(ctx) return;
     const AC=window.AudioContext||window.webkitAudioContext;
     if(!AC) return;
-    ctx=new AC();
+    ctx=new AC(); if(ctx.addEventListener) ctx.addEventListener('statechange',()=>ui.refresh());      // прервали и вернули — знак паузы в описи не врёт
     master=ctx.createGain(); master.gain.value=gainNow(); master.connect(ctx.destination);
   }
 
-  // музыка может лежать по-разному относительно страницы — пробуем базы
-  const BASES=[ (window.ARDET_MUSIC_BASE||null), 'assets/music/', '../assets/music/', '../../assets/music/' ].filter(Boolean);
-  let baseFound=null;
-  async function loadBuffer(id){
-    if(buffers[id]!==undefined) return buffers[id];
-    for(const b of (baseFound?[baseFound]:BASES)){
-      try{
-        const r=await fetch(b+TRACKS[id].file);
-        if(!r.ok) continue;
-        buffers[id]=await ctx.decodeAudioData(await r.arrayBuffer());
-        baseFound=b;
-        return buffers[id];
-      }catch(e){}
-    }
-    buffers[id]=null; return null;
+  // ── поток: трек по кускам ──
+  // Кусок файла (Range) → целые кадры mp3 → decodeAudioData → встык за прежним, по часам узлов. Путь звука тот же, что и был.
+  // Не <audio>: он запасается на полной скорости, мегабайта четыре, и на медленной сети мир грузился бы на полминуты дольше (замер 28.12),
+  // а у айфона идёт к узлам своей дорогой. Стык: кадр mp3 помнит прошлые, поэтому кусок берёт с собой последние кадры прежнего (PRE);
+  // на нахлёсте оба куска одинаковы до отсчёта — у его конца и переход. Куска не разобрать (незнакомый браузер) — трек берётся целиком, как прежде
+  const AHEAD=40, LEAN=24;       // сек: сколько держать впереди; LEAN — пока страница ещё грузится: канал нужен миру, но слабый телефон, собирая мир, не отвечает секунд пятнадцать подряд
+  const FIRST=4, SAFE=12, PART=10;   // сек: первый кусок короткий — зазвучать сразу; пока страница грузится — длинный (SAFE): лист вот-вот замолчит надолго; дальше кусок не длиннее запаса, а кончился запас — снова длинный, иначе музыка рвалась бы каждые пять секунд
+  const PRE=14, JOIN=0.008, FADE=0.05;                      // кадров нахлёста; сек перехода на стыке; сек, чтобы сойти на нет: обрыв на полуволне — щелчок
+  const TAPE=10;                 // сек: на сколько плёнка может отстать, пока тянется
+  const WAIT=20;                 // сек: сервер замолчал посреди ответа — бросить и спросить заново (телефон ушёл с одной сети на другую, и прежнее соединение висит)
+  const ASK_AGAIN=600;           // сек: файла не было — спросить ещё раз не раньше (автор мог залить)
+  const GIVE_UP=300;             // сек: сети нет — столько ждать её, не бросая трека
+  const BASES=[...new Set([ (window.ARDET_MUSIC_BASE||null), 'assets/music/', '../assets/music/', '../../assets/music/' ].filter(Boolean))];   // музыка может лежать по-разному относительно страницы
+  let baseFound=null, ahead=AHEAD;
+  const none=new Map();
+  const later=(f,ms)=>setTimeout(f,ms), decode=ab=>new Promise((ok,no)=>{ const p=ctx.decodeAudioData(ab,ok,no); if(p&&p.then) p.then(ok,no); });
+  // кадр mp3 (слой III): длина в байтах, отсчётов, частота
+  const KB1=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320], KB2=[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160], HZ=[44100,48000,32000];
+  function frameAt(b,i){
+    if(b[i]!==255||(b[i+1]&224)!==224) return null;
+    const v=(b[i+1]>>3)&3, k=b[i+2]>>4, h=(b[i+2]>>2)&3; if(v===1||((b[i+1]>>1)&3)!==1||!k||k===15||h===3) return null;
+    const n=v===3?1152:576, hz=HZ[h]>>(v===3?0:v===2?1:2); return { len:Math.floor(n/8*(v===3?KB1:KB2)[k]*1000/hz)+((b[i+2]>>1)&1), n, hz };
   }
+  // файл подряд: кусками, если сервер их отдаёт (206), иначе одним ответом — но читая его не быстрее, чем нужно. plain — первый раз спросить без Range
+  function source(url,signal,plain){
+    let at=0, size=Infinity, rd=null, end=false, drop=0;      // size — известен с первого ответа; drop — сколько пропустить: на просьбу о куске пришёл файл целиком (его перезалили, и у браузера в запасе прежний)
+    const ask=o=>{                                            // запрос, который не ждёт вечно: тишина дольше WAIT — оборвать
+      const c=typeof AbortController==='function'?new AbortController():null, off=()=>{ if(c) c.abort(); }; if(signal){ if(signal.aborted) off(); else signal.addEventListener('abort',off,{ once:true }); }
+      const soon=p=>new Promise((ok,no)=>{ const tm=later(()=>{ off(); no(new Error('сервер молчит')); },WAIT*1000); p.then(v=>{ clearTimeout(tm); ok(v); },e=>{ clearTimeout(tm); no(e); }); });
+      return { soon, r:soon(fetch(url,{ ...o, signal:c?c.signal:undefined })) };
+    };
+    const reader=(r,soon)=>{ const g=r.body.getReader(); return ()=>soon(g.read()); };
+    return { skip(n){ if(!rd&&!end) { at+=n; return true; } return false; },
+      async read(n){
+        for(;;){
+          if(end) return null;
+          if(rd){ let p; try{ p=await rd(); }catch(e){ rd=null; throw e; } if(p.done){ end=true; continue; } if(drop>=p.value.length){ drop-=p.value.length; continue; } const v=drop?p.value.slice(drop):p.value; drop=0; at+=v.length; return v; }
+          const q=Math.min(n,size-at), A=ask({ headers:plain&&!at?{}:{ Range:`bytes=${at}-${at+q-1}` }, cache:at?'default':'no-cache' }), r=await A.r;      // первый кусок сверяет с сервером, не перезалит ли файл
+          if(r.status===416){ end=true; continue; }
+          if(!r.ok) throw Object.assign(new Error('файла нет'),{ none:r.status<500 });
+          const body=r.body&&r.body.getReader; if(r.status!==206&&body){ rd=reader(r,A.soon); drop=at; continue; }
+          let b; if(!body) b=new Uint8Array(await A.soon(r.arrayBuffer())); else { const g=reader(r,A.soon), L=[]; let len=0; for(;;){ const p=await g(); if(p.done) break; L.push(p.value); len+=p.value.length; } b=new Uint8Array(len); len=0; for(const x of L){ b.set(x,len); len+=x.length; } }
+          const m=/\/(\d+)\s*$/.exec((r.headers&&r.headers.get('content-range'))||''); at+=b.length; if(m) size=+m[1];
+          if(r.status!==206||at>=size||(size===Infinity&&b.length<q)) end=true;
+          if(b.length) return b;
+        } } };
+  }
+  // нарезка на куски из целых кадров: cut(сек) → { bytes, f0 — номер первого кадра (вместе с нахлёстом), pre, n, per, hz } | null — конец.
+  // Сорвалась сеть — не потеряно ничего: тот же кусок можно спросить снова
+  function cutter(src){
+    let b=new Uint8Array(0), i=0, f=0, tail=[], M=1, pre=PRE, eof=false, seen=false, rate=0;      // rate — байт в секунде: просить ровно столько, сколько нужно куску
+    const fill=async n=>{ const q=await src.read(Math.max(65536,Math.min(1<<22,Math.ceil(n)))); if(!q){ eof=true; return; } const z=new Uint8Array(b.length+q.length); z.set(b); z.set(q,b.length); b=z; };
+    async function start(){                                       // теги и пустой кадр-оглавление — мимо
+      while(b.length<4096&&!eof) await fill(180224);
+      if(b[0]===73&&b[1]===68&&b[2]===51){ i=10+(b[6]<<21|b[7]<<14|b[8]<<7|b[9]); if(i>b.length&&src.skip(i-b.length)){ b=new Uint8Array(0); i=0; } while(b.length-i<4096&&!eof) await fill(180224); }
+      for(let k=0;;k++,i++){ if(i>b.length-4||k>65536) throw Object.assign(new Error('не mp3'),{ other:true }); const h=frameAt(b,i); if(h&&(i+h.len>b.length-4||frameAt(b,i+h.len))){
+        let w=''; for(let q=i+4;q<i+44;q++) w+=String.fromCharCode(b[q]); if(/Xing|Info|VBRI/.test(w)) i+=h.len;
+        while(M<200&&(M*h.n*ctx.sampleRate)%h.hz) M++; if(M===200) M=1; pre=Math.ceil(PRE/M)*M; rate=h.len*h.hz/h.n; break; } }      // M — через сколько кадров граница попадает ровно в отсчёт, если частоты разные
+      seen=true;
+    }
+    return async sec=>{
+      if(!seen) await start();
+      if(i>262144){ b=b.slice(i); i=0; }
+      const i0=i, new_=[]; let s=0, h=null, one=null;
+      try{ while(s<sec||new_.length%M){
+        if(b.length-i<4096&&!eof){ await fill((sec-s)*rate+8192-(b.length-i)); continue; }
+        h=frameAt(b,i); if(!h){ if(i>=b.length-4) break; i++; continue; }
+        if(b.length-i<h.len) break;
+        one=h; new_.push([i,i+h.len]); i+=h.len; s+=h.n/h.hz;
+      } }catch(e){ i=i0; throw e; }
+      if(!new_.length) return null;
+      const list=[...tail,...new_.map(([x,y])=>b.slice(x,y))], bytes=new Uint8Array(list.reduce((q,x)=>q+x.length,0)); let o=0; for(const x of list){ bytes.set(x,o); o+=x.length; }
+      const c={ bytes, f0:f-tail.length, pre:tail.length, n:new_.length, per:one.n, hz:one.hz }; f+=new_.length; tail=list.slice(-pre); return c;
+    };
+  }
+  // на сколько отсчётов B у места b сдвинут против A у места a: у 320 кбит/с — ноль; у скромных файлов разборщик выбрасывает первые
+  // кадры куска (им не хватает памяти о прошлых), а иной ещё и срезает начало — всё это видно по самому звуку. S — где искать, отсчётов
+  function fit(A,a,B,b,S){
+    const x=A.getChannelData(0), y=B.getChannelData(0), W=384; let e=0; for(let k=0;k<W;k++) e+=Math.abs(x[a+k]||0); if(!(e>0.05)) return 0;
+    const miss=(d,top)=>{ let q=0; for(let k=0;k<W&&q<top;k++) q+=Math.abs((x[a+k]||0)-(y[b+d+k]||0)); return q; };
+    let best=miss(0,Infinity), at=0; if(best<e*0.05) return 0;
+    for(let d=1;d<=S;d++) for(const q of [d,-d]) if(b+q>=0){ const m=miss(q,best); if(m<best){ best=m; at=q; } }
+    return best<e*0.35?at:0;
+  }
+  // проигрыватель: готов, когда разобран первый кусок; start() — зазвучал. Отдаёт null, если файла нет. Ответили «нет» — запомнили и десять минут не спрашиваем;
+  // сеть моргнула — спросим ещё дважды: второй раз без Range (иной сервер сжимает всё подряд, и просьба о куске у него срывается)
+  async function openTrack(id,onended){
+    if(none.has(id)&&ctx.currentTime-none.get(id)<ASK_AGAIN) return null;
+    for(let go=0;go<3;go++){
+      let gone=true; if(go){ await new Promise(ok=>later(ok,go*1200)); if(loadingId!==id) return null; }
+      for(const base of (baseFound?[baseFound]:BASES)) for(const whole of [false,true]){
+        const stop=typeof AbortController==='function'?new AbortController():null, signal=stop?stop.signal:undefined, url=base+TRACKS[id].file; let cut=cutter(source(url,signal,go===1)), c=null, B=null;
+        try{ c=await cut(whole?Infinity:ahead===LEAN?SAFE:FIRST); }catch(e){
+          if(!e.other){ if(!e.none) gone=false; break; }                                              // нет в этой папке — следующая
+          try{ B=await decode(await (await fetch(url,{ signal })).arrayBuffer()); c={ f0:0, pre:0, n:1, per:B.duration, hz:1 }; cut=async()=>null; }catch(e2){ break; }      // не mp3 (ogg, m4a) — целиком, одним куском
+        }
+        if(!c) break;
+        if(!B) try{ B=await decode(c.bytes.buffer); }catch(e){ /* куска не разобрать */ }
+        if(B&&B.duration>(c.n*c.per/c.hz)*0.5){ baseFound=base; return player(id,cut,c,B,stop,onended); }
+      }
+      if(gone){ none.set(id,ctx.currentTime); return null; }
+    }
+    return null;
+  }
+  function player(id,cut,c0,B0,stop,onended){
+    const bus=ctx.createGain(), tape=ctx.createDelay(TAPE), gate=ctx.createGain(); tape.channelCount=2; tape.channelCountMode='explicit'; bus.connect(tape); tape.connect(gate); gate.connect(master);
+    const laid=[]; let dead=false, busy=false, eof=false, tries=0, lost=0, tm=null;
+    const last=()=>laid[laid.length-1], R=ctx.sampleRate, left=()=>last().end-ctx.currentTime;
+    function lay(B,c){
+      const per=c.per*R/c.hz, A=last(), s=ctx.createBufferSource(), g=ctx.createGain(), now=ctx.currentTime; let from=0, o=0, when=Math.ceil((now+0.03)*R)/R;      // o — на сколько отсчётов звук в куске раньше своего места по счёту кадров
+      s.buffer=B; s.connect(g); g.connect(bus);
+      if(A){
+        const a=Math.round((c.f0+c.pre-3-A.f0)*per)+A.o, b=Math.round((c.pre-3)*per), join=A.at+a/R; o=fit(A.B,a,B,b,Math.ceil(10*per)); from=b+o;
+        if(join>now+0.01) when=join; else from+=Math.round((Math.min(when,A.end)-join)*R);              // стык уже позади: продолжить с того места, где прежний сейчас, — или где он кончился
+        if(A.end>when){ A.g.gain.setValueAtTime(1,when); A.g.gain.linearRampToValueAtTime(0,when+JOIN); try{ A.s.stop(when+JOIN+0.01); }catch(e){ /* уже кончился */ } }
+        g.gain.value=0; g.gain.setValueAtTime(0,when); g.gain.linearRampToValueAtTime(1,when+JOIN);      // value — тоже ноль: миг старта округляется, и первый отсчёт проскочил бы в полную силу
+      }
+      s.start(when,from/R); laid.push({ s, g, B, o, f0:c.f0, at:when-from/R, from:when, end:when+((c.pre+c.n)*per+o-from)/R, t:c.f0*c.per/c.hz-o/R });
+      { const e=last().end; g.gain.setValueAtTime(1,e-JOIN); g.gain.linearRampToValueAtTime(0,e); }      // сойти на нет в конце: следующий кусок может и не поспеть, а обрыв на полуволне — щелчок
+      while(laid.length>1&&laid[1].from<now-1) laid.shift();
+      tell(last());
+    }
+    const tell=l=>{ if(onpart) try{ onpart({ id, bpm:TRACKS[id].bpm||0, B:l.B, t:l.t, from:l.from-l.at }); }catch(e){ /* кто слушает — сам отвечает; музыке это не помеха */ } };
+    const over=()=>{ if(dead) return; const w=last().end+slack(ctx.currentTime)[0]-ctx.currentTime; if(w<=0.005) done(); else tm=later(over,Math.max(20,Math.min(1000,w*1000))); };   // узел доиграл, а плёнка — ещё нет: сколько она отстала, столько и дозвучит
+    const quit=()=>{ dead=true; clearTimeout(tm); if(stop) stop.abort(); };
+    const done=()=>{ if(dead) return; quit(); try{ gate.disconnect(); }catch(e){} onended&&onended(); };
+    async function pump(){
+      if(dead||busy) return; busy=true;
+      try{ while(!dead&&!eof&&left()<ahead){ const c=await cut(left()<=0?SAFE:Math.max(FIRST/2,Math.min(PART,left()))); if(dead) return; if(!c){ eof=true; break; } const B=await decode(c.bytes.buffer); if(dead) return; lay(B,c); tries=0; lost=0; } }
+      catch(e){ tries++; const n=ctx.currentTime; if(!lost) lost=n||1e-3; else if(n-lost>GIVE_UP) eof=true; }      // сеть пропала: впереди ещё сорок секунд, за них обычно возвращается; нет — ждём её дальше, трек остаётся на своём месте
+      busy=false; if(dead) return;
+      if(eof){ if(left()<=0) over(); else last().s.onended=over; } else tm=later(pump,tries?Math.min(15000,1000*2**(tries-1)):1000);
+    }
+    // плёнка тянется, как у магнитофона: читаем её чуть медленнее, чем она идёт, — ход и высота ниже вместе; отставание остаётся до конца трека
+    let knots=[[0,0],[1e9,0]];
+    const slack=t=>{ let k=0; while(k<knots.length-2&&knots[k+1][0]<=t) k++; const [t0,d0]=knots[k], [t1,d1]=knots[k+1], r=(d1-d0)/(t1-t0); return [d0+r*(t-t0),r]; };
+    function bend(cents,sec){
+      const t=ctx.currentTime, d=tape.delayTime; let [D,r]=slack(t); const to=1-Math.pow(2,cents/1200), r0=r, K=12; if(D>TAPE-3&&to>0) return;
+      d.cancelScheduledValues(t); d.linearRampToValueAtTime(D,t); knots=[[t,D]];
+      for(let k=1;k<=K;k++){ const q=r0+(to-r0)*k/K; D+=(r+q)/2*sec/K; r=q; knots.push([t+sec*k/K,D]); }
+      if(!to){ const e=Math.ceil(D*ctx.sampleRate)/ctx.sampleRate; knots[K][1]=e; D=e; }
+      const hold=to>0?Math.min(20,(TAPE-1-D)/to):1; knots.push([t+sec+hold,D+to*hold]); knots.push([t+sec+hold+1e6,D+to*hold]); for(const [x,y] of knots.slice(1)) d.linearRampToValueAtTime(y,x);
+    }
+    return { id, isDrone:false, bend, start(){ lay(B0,c0); pump(); },
+      // где игла: секунда трека, которая сейчас слышна (без задержки самого устройства)
+      time(){ if(!laid.length) return 0; const x=ctx.currentTime-slack(ctx.currentTime)[0]; let q=laid[0]; for(const l of laid) if(l.from<=x) q=l; return Math.max(0,q.t+Math.min(x,q.end)-q.at); },
+      parts(){ laid.forEach(tell); },
+      again(){ if(tries&&!busy&&!dead){ clearTimeout(tm); pump(); } },                              // сеть вернулась — спросить сейчас же
+      stop(){ if(dead) return; quit(); const t=ctx.currentTime; gate.gain.setValueAtTime(1,t); gate.gain.linearRampToValueAtTime(0,t+FADE); later(()=>{ for(const l of laid) try{ l.s.stop(); }catch(e){ /* уже стоит */ } gate.disconnect(); },FADE*1000+60); } };
+  }
+  // пауза и ход всего эфира. Звук прервали (звонок) или не пустили без нажатия — любое нажатие его возвращает; пауза рукой остаётся паузой
+  function hold(on){ held=on; if(on) return ctx.suspend(); const p=ctx.resume(); airStart(); return p; }
+  // Айфон после звонка или блокировки бывает и «running», а часы звука стоят (отчёты по iOS 26–27): два нажатия подряд застали тот же миг — усыпить и разбудить
+  let seenT=-1, seenAt=0, nap=0;                                                               // nap — до какого мига спим нарочно: касание приходит тремя событиями подряд, и второе будило бы сразу
+  function poke(){
+    if(!ctx||!unlocked||held) return;
+    const n=Date.now(); if(n<nap) return;
+    if(ctx.state!=='running'){ ctx.resume(); return; }
+    const t=ctx.currentTime; if(t!==seenT){ seenT=t; seenAt=n; return; }
+    if(n-seenAt>800){ seenAt=n; nap=n+240; ctx.suspend().then(()=>later(()=>{ if(!held) ctx.resume(); },250)); }
+  }
+  for(const t of ['pointerup','touchend','click','keydown']) document.addEventListener(t,poke,true);
+  if(window.addEventListener) window.addEventListener('online',()=>{ if(current&&current.again) current.again(); });
 
   // ── заглушка: конечный гул (пока нет файла) ──
   function makeDrone(cfg,onended){
@@ -1120,17 +1275,6 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
       d.cancelScheduledValues(t); d.setValueAtTime(d.value,t); d.linearRampToValueAtTime(v.det+c,t+sec); }); }
     return { stop:kill, bend, isDrone:true };
   }
-  function makeFilePlayer(buf,onended){
-    const g=ctx.createGain(); g.gain.value=1; g.connect(master);
-    const src=ctx.createBufferSource(); src.buffer=buf; src.loop=false;
-    src.connect(g); src.onended=()=>{ setTimeout(()=>g.disconnect(),100); onended&&onended(); };
-    src.start();
-    // плёнка тянется: скорость и высота вместе, как у магнитофона; трек не обрывается
-    function bend(c,sec){ const t=ctx.currentTime, r=src.playbackRate;
-      r.cancelScheduledValues(t); r.setValueAtTime(r.value,t); r.linearRampToValueAtTime(Math.pow(2,c/1200),t+sec); }
-    return { stop(){ try{src.onended=null;src.stop();}catch(e){} setTimeout(()=>g.disconnect(),100); }, bend, isDrone:false };
-  }
-
   // ── шов между зонами: эфир между станциями (слово автора 17.12 — переходы «насыщенными эффектами»).
   //    Шорох сквозь узкий фильтр — ручку крутят, частота ходит; мимо проскакивают свисты станций; редкий треск.
   //    Тихо, через общий ползунок «музыка»; сам сходит, если прибытия не дождался ──
@@ -1181,25 +1325,26 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
     waitT=setTimeout(()=>{ waitT=null; rested=true; airStart(); }, sec*1000);
   }
   function airStart(){           // начать трек локации, если тишина выдержана и место не тихое
-    if(!unlocked||!ctx||current||loadingId||quiet||!rested) return;
+    if(!unlocked||!ctx||current||loadingId||quiet||!rested||held) return;
     const id=nextId(); if(id) startTrack(id);
   }
   async function startTrack(id){
     if(!ctx||!TRACKS[id]) return;
     loadingId=id;
-    const buf=await loadBuffer(id);
-    if(loadingId!==id || current) return;     // пока грузили — план сменился
-    loadingId=null;
     const onended=()=>{ current=null; ui.refresh();
       if(radioPick){ const nid=nextId(); if(nid) startTrack(nid); }     // открытое событием — сразу следом
       else rest(PAUSE_MIN+Math.random()*(PAUSE_MAX-PAUSE_MIN)); };       // иначе — тишина по расписанию
-    current = buf ? makeFilePlayer(buf,onended) : makeDrone(TRACKS[id],onended);
+    const P=await openTrack(id,onended);
+    if(loadingId!==id || current){ if(P) P.stop(); return; }     // пока грузили — план сменился
+    loadingId=null;
+    current = P || makeDrone(TRACKS[id],onended);
+    if(P) P.start();
     current.id=id;
     ui.refresh();
   }
   function hardSwitch(id){                    // радио/заставка: включить сразу
     if(!ctx) return;
-    loadingId=null;
+    loadingId=null; none.delete(id);             // выбрали рукой — спросить сервер, даже если недавно файла не было
     if(current){ const c=current; current=null; c.stop(); }
     startTrack(id);
   }
@@ -1211,7 +1356,7 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
     let btn=null,panel=null,list=null,open=false,syncVol=null;
     // имя знака — всплывающей подсказкой; игра в объёме просит без неё (ARDET_RADIO_NOTIP): те же слова — только читалке
     const NAME=window.ARDET_RADIO_NOTIP?'aria-label':'title';
-    const paused=()=>!!ctx&&ctx.state!=='running';
+    const paused=()=>held||(!!ctx&&ctx.state!=='running');
     function build(){
       if(btn||!document.body) return;
       const top=window.ARDET_RADIO_TOP||'12px';
@@ -1295,10 +1440,10 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
       list.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
         const id=b.dataset.id;
         if(id==='__pause'){                                  // пауза всего эфира
-          if(ctx){ if(ctx.state==='running') ctx.suspend().then(refresh,refresh); else ctx.resume().then(refresh,refresh); }
+          if(ctx) hold(!paused()).then(refresh,refresh);
           return;
         }
-        if(paused()&&ctx) ctx.resume();                      // выбрал трек — эфир снова идёт
+        if(paused()&&ctx){ held=false; ctx.resume(); }       // выбрал трек — эфир снова идёт
         if(id==='__auto'){ radioPick=null; if(locationId&&(!current||current.id!==locationId)) hardSwitch(locationId); }
         else { radioPick=null; hardSwitch(id); }
         refresh();
@@ -1312,13 +1457,15 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
   window.ArdetAudio={
     unlock(){
       ensureCtx(); if(!ctx) return;
-      if(ctx.state==='suspended') ctx.resume();
+      if(ctx.state!=='running'&&!held) ctx.resume();
       unlocked=true; ui.build();
       airStart();
     },
-    playOnce(id){                       // трек заставки: сразу, вне очереди
+    playOnce(id,lean=false){            // трек заставки: сразу, вне очереди; lean — страница ещё грузится, запас вперёд — малый
       if(!unlocked) this.unlock();
       if(!ctx) return;
+      ahead=lean?LEAN:AHEAD;
+      if(loadingId===id||(current&&current.id===id)) return;      // уже начат ранним нажатием (build.js EARLY_GO) — второй раз не заводим
       hardSwitch(id);
     },
     setLocation(id){                    // локация: открыть трек + эфир
@@ -1342,6 +1489,12 @@ if ('ontouchstart' in window || (navigator.maxTouchPoints||0) > 0) window.ARDET_
       if(unlocked && !current && !loadingId) startTrack(nextId());
     },
     has(id){ return collection.has(id); },
+    hold(on){ return ctx?hold(!!on):Promise.resolve(); },
+    get held(){ return held; },
+    halt(){ loadingId=null; radioPick=null; if(current){ const c=current; current=null; c.stop(); } },
+    get time(){ return current&&current.time?current.time():null; },
+    get onpart(){ return onpart; }, set onpart(f){ onpart=f; if(f&&current&&current.parts) current.parts(); },
+    get hearing(){ if(!current||!current.time||!ctx||ctx.state!=='running'||!(gainNow()>0)) return null; return { id:current.id, bpm:TRACKS[current.id].bpm||0, at:TRACKS[current.id].at, t:current.time()-(ctx.outputLatency||ctx.baseLatency||0) }; },
     seam(kind){                         // шов начался: эфир между станциями, играющий трек тянется (не обрывается)
       dialStart(kind);
       if(current&&current.bend) current.bend(-180,kind==='ring'?1.8:0.8);

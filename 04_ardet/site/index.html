@@ -7,10 +7,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 6 905 511. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 6 905 511. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 6 950 565. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 6 950 565. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:title" content="ARDET">
-<meta property="og:description" content="опись листа. знаков: 6 905 511. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<meta property="og:description" content="опись листа. знаков: 6 950 565. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:image" content="https://ardet.art/assets/scenes/entry-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -224,7 +224,7 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
    две половины одной строки, нижнюю рвёт вбок */
 #p3under { position: absolute; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 0); width: max-content; max-width: min(80%, 680px); text-align: center; text-wrap: balance; pointer-events: none;
   font: italic 500 clamp(21px, 1.35vw, 28px)/1.3 'Cormorant Garamond', Georgia, serif; font-variant-emoji: text; color: rgba(217, 207, 184, 0.92); letter-spacing: 0.02em; text-shadow: var(--inkover); animation: p3ghostU 2.6s ease-in-out infinite; }
-#p3under.lenta { font: 400 16px/1.5 'Press Start 2P', 'VT323', monospace; letter-spacing: 0; color: var(--bone); animation: none;   /* кайма — глухая, в две клетки шрифта: у девятого кольца сама земля рябит квадратами */
+#p3under.lenta { font: 400 16px/1.5 'Press Start 2P', monospace; letter-spacing: 0; color: var(--bone); animation: none;   /* кайма — глухая, в две клетки шрифта: у девятого кольца сама земля рябит квадратами */
   text-shadow: -0.125em -0.125em 0 #0D0B0A, 0 -0.125em 0 #0D0B0A, 0.125em -0.125em 0 #0D0B0A, -0.125em 0 0 #0D0B0A, 0.125em 0 0 #0D0B0A, -0.125em 0.125em 0 #0D0B0A, 0 0.125em 0 #0D0B0A, 0.125em 0.125em 0 #0D0B0A, -0.25em -0.25em 0 #0D0B0A, -0.125em -0.25em 0 #0D0B0A, 0 -0.25em 0 #0D0B0A, 0.125em -0.25em 0 #0D0B0A, 0.25em -0.25em 0 #0D0B0A, -0.25em -0.125em 0 #0D0B0A, 0.25em -0.125em 0 #0D0B0A, -0.25em 0 0 #0D0B0A, 0.25em 0 0 #0D0B0A, -0.25em 0.125em 0 #0D0B0A, 0.25em 0.125em 0 #0D0B0A, -0.25em 0.25em 0 #0D0B0A, -0.125em 0.25em 0 #0D0B0A, 0 0.25em 0 #0D0B0A, 0.125em 0.25em 0 #0D0B0A, 0.25em 0.25em 0 #0D0B0A; }
 #p3under.lenta span { display: block; clip-path: inset(-8px -9999px 50% -9999px); }
 #p3under.lenta span + span { position: absolute; left: 0; right: 0; top: 0; clip-path: inset(50% -9999px -8px -9999px); }
@@ -406,8 +406,8 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='94d4db5 · 2026-12-28';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '94d4db5 · 2026-12-28');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
-<script>(function(){var b=document.getElementById('entry-btn'),a=document.getElementById('entry-art'),w=null;if(!b)return;function go(){if(window.__fallIn||(window.__p3&&window.__p3.error))return;window.__fallIn=true;b.classList.add('on');if(a&&!w){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent="собираю мир — несколько секунд";a.appendChild(w);}try{if(window.ArdetAudio)window.ArdetAudio.unlock();if(window.ArdetFS&&window.matchMedia&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)window.ArdetFS.enter();}catch(e){}}function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='у'))return;e.preventDefault();go();}b.addEventListener('click',go);document.addEventListener('keydown',key);window.__fallInOff=function(){b.removeEventListener('click',go);document.removeEventListener('keydown',key);};})();</script>
+<script>window.ARDET_BUILD='8541384 · 2026-12-28';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '8541384 · 2026-12-28');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
+<script>(function(){var b=document.getElementById('entry-btn'),a=document.getElementById('entry-art'),w=null;if(!b)return;function go(){if(window.__fallIn||(window.__p3&&window.__p3.error))return;window.__fallIn=true;b.classList.add('on');if(a&&!w){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent="собираю мир — несколько секунд";a.appendChild(w);}try{var A=window.ArdetAudio;if(A){A.unlock();if(A.playOnce)A.playOnce('title',true);}if(window.ArdetFS&&window.matchMedia&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)window.ArdetFS.enter();}catch(e){}}function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='у'))return;e.preventDefault();go();}b.addEventListener('click',go);document.addEventListener('keydown',key);window.__fallInOff=function(){b.removeEventListener('click',go);document.removeEventListener('keydown',key);};})();</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
 // Правила (канон автора):
@@ -418,6 +418,8 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
 //  · выбор на радио — явное действие: включается сразу; по окончании
 //    радио возвращается в эфир локации;
 //  · пока файла трека нет — тихая процедурная заглушка (90 с и «конец»);
+//  · трек звучит по мере загрузки (28.12; П1 критики 22.12): прежде он качался целиком и целиком же разбирался в памяти — заставка
+//    молчала 24 секунды на 10 Мбит/с и занимала 217 МБ, и так с каждым треком, до закрытия страницы;
 //  · тишина по расписанию (слово автора 3.12; разбор KRZ: «большую часть игры музыки нет»):
 //    между треками эфир молчит от полутора до трёх с половиной минут — слышен мир;
 //    в доме и изнанке новый трек не начинается: тот, что играл, доигрывает (правило первое),
@@ -431,15 +433,20 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
 //   ArdetAudio.setQuiet(bool)  — дом, изнанка, сцена: эфир новых треков не начинает
 //   ArdetAudio.open(id)        — событие открыло трек (брейнрот): следующим
 //   ArdetAudio.has(id)         — трек уже в коллекции (найден)
+//   ArdetAudio.hold(bool)      — пауза всего эфира, та же, что в описи
+//   ArdetAudio.halt()          — мир не собрался: замолчать (заставка начинается в самом нажатии, раньше сборки)
 //   ArdetAudio.seam(kind) / seamEnd() — шов между зонами в объёме (proto3d/seam.js): эфир между станциями,
 //                                играющий трек тянется, как плёнка; seamEnd — эфир сходит, трек выправляется (не обрывается)
+//   ArdetAudio.onpart = f      — кому нужен сам звук загодя (картинка слышит музыку, proto3d/ear.js): f({ id, bpm, B, t, from }) на каждый уложенный кусок — B — разобранный звук,
+//                                t — секунда трека у его нулевого отсчёта, from — с какой секунды куска он пошёл в дело; уложенные раньше отдаются сразу
+//   ArdetAudio.hearing         — что слышно в этот миг: { id, bpm, t } (t — секунда трека, с задержкой устройства) или null: тишина, пауза, гул вместо файла, ползунок на нуле
 //   ArdetFS.enter()            — на весь экран
 // В объёме (window.ARDET_3D) эфир — по кольцам эпох: в описи — заставка, городок, девять колец, край, брейнрот;
 // кольцо, где странник впервые, открывает свой трек (proto3d/shell.js seamSound). Зоны старой игры — в её описи.
 // ═══════════════════════════════════════════════════════════════════
 (function(){
   const TRACKS = {
-    title:       { file:'title.mp3',       name:'заставка',   hz:55,  fifth:true,  noise:0.05 },
+    title:       { file:'title.mp3',       name:'заставка',   hz:55,  fifth:true,  noise:0.05, bpm:103, at:2.292 },   // bpm — темп (он в тегах файла), at — секунда сильной доли; не знаем — не пишем: игра послушает сама
     townlet:     { file:'townlet.mp3',     name:'городок',    hz:65.4,fifth:true,  noise:0.04 },
     bridge:      { file:'bridge.mp3',      name:'за мостом',  hz:73.4,fifth:false, noise:0.07 },
     edge:        { file:'edge.mp3',        name:'край',       hz:49,  fifth:false, noise:0.12 },
@@ -452,7 +459,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
     toxic:       { file:'toxic.mp3',       name:'зона',       hz:70,  fifth:false, noise:0.10 },
     quarter:     { file:'quarter.mp3',     name:'квартал',    hz:38,  fifth:false, noise:0.07 },
     // открывается падением в брейнрот (не локацией)
-    brainrot:    { file:'brainrot.mp3',    name:'брейнрот',   hz:41.2,fifth:false, noise:0.16 },
+    brainrot:    { file:'brainrot.mp3',    name:'брейнрот',   hz:41.2,fifth:false, noise:0.16, bpm:137, at:0.948 },
     // кольца эпох — игра в объёме (имена — EPOCHS из content/world_weave.js); пока файла нет — свой гул:
     // интервал над басом (iv) от чистой квинты к тритону и полутону, шума больше к нашему времени
     axial:        { file:'axial.mp3',        name:'три огня',       hz:55,  fifth:true,  noise:0.03 },
@@ -483,10 +490,11 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   try{ const v=parseFloat(localStorage.getItem(MUS_KEY)); if(isFinite(v)) musMul=Math.max(0,Math.min(1.5,v)); }catch(e){}
   const gainNow=()=>VOL*volMul*musMul;
   let current=null;              // {id, stop(), isDrone}
-  let loadingId=null;            // трек в декодировании — эфир ждёт
+  let loadingId=null;            // трек вот-вот зазвучит — эфир ждёт
+  let held=false;                // пауза рукой: нажатие в игре её не снимает
+  let onpart=null;
   let locationId=null;           // эфир: чей трек играть следующим
   let radioPick=null;            // выбранный на радио (one-shot)
-  const buffers={};
   let collection=new Set(['title']);
   try{ JSON.parse(localStorage.getItem(LS_KEY)||'[]').forEach(t=>collection.add(t)); }catch(e){}
 
@@ -495,26 +503,173 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
     if(ctx) return;
     const AC=window.AudioContext||window.webkitAudioContext;
     if(!AC) return;
-    ctx=new AC();
+    ctx=new AC(); if(ctx.addEventListener) ctx.addEventListener('statechange',()=>ui.refresh());      // прервали и вернули — знак паузы в описи не врёт
     master=ctx.createGain(); master.gain.value=gainNow(); master.connect(ctx.destination);
   }
 
-  // музыка может лежать по-разному относительно страницы — пробуем базы
-  const BASES=[ (window.ARDET_MUSIC_BASE||null), 'assets/music/', '../assets/music/', '../../assets/music/' ].filter(Boolean);
-  let baseFound=null;
-  async function loadBuffer(id){
-    if(buffers[id]!==undefined) return buffers[id];
-    for(const b of (baseFound?[baseFound]:BASES)){
-      try{
-        const r=await fetch(b+TRACKS[id].file);
-        if(!r.ok) continue;
-        buffers[id]=await ctx.decodeAudioData(await r.arrayBuffer());
-        baseFound=b;
-        return buffers[id];
-      }catch(e){}
-    }
-    buffers[id]=null; return null;
+  // ── поток: трек по кускам ──
+  // Кусок файла (Range) → целые кадры mp3 → decodeAudioData → встык за прежним, по часам узлов. Путь звука тот же, что и был.
+  // Не <audio>: он запасается на полной скорости, мегабайта четыре, и на медленной сети мир грузился бы на полминуты дольше (замер 28.12),
+  // а у айфона идёт к узлам своей дорогой. Стык: кадр mp3 помнит прошлые, поэтому кусок берёт с собой последние кадры прежнего (PRE);
+  // на нахлёсте оба куска одинаковы до отсчёта — у его конца и переход. Куска не разобрать (незнакомый браузер) — трек берётся целиком, как прежде
+  const AHEAD=40, LEAN=24;       // сек: сколько держать впереди; LEAN — пока страница ещё грузится: канал нужен миру, но слабый телефон, собирая мир, не отвечает секунд пятнадцать подряд
+  const FIRST=4, SAFE=12, PART=10;   // сек: первый кусок короткий — зазвучать сразу; пока страница грузится — длинный (SAFE): лист вот-вот замолчит надолго; дальше кусок не длиннее запаса, а кончился запас — снова длинный, иначе музыка рвалась бы каждые пять секунд
+  const PRE=14, JOIN=0.008, FADE=0.05;                      // кадров нахлёста; сек перехода на стыке; сек, чтобы сойти на нет: обрыв на полуволне — щелчок
+  const TAPE=10;                 // сек: на сколько плёнка может отстать, пока тянется
+  const WAIT=20;                 // сек: сервер замолчал посреди ответа — бросить и спросить заново (телефон ушёл с одной сети на другую, и прежнее соединение висит)
+  const ASK_AGAIN=600;           // сек: файла не было — спросить ещё раз не раньше (автор мог залить)
+  const GIVE_UP=300;             // сек: сети нет — столько ждать её, не бросая трека
+  const BASES=[...new Set([ (window.ARDET_MUSIC_BASE||null), 'assets/music/', '../assets/music/', '../../assets/music/' ].filter(Boolean))];   // музыка может лежать по-разному относительно страницы
+  let baseFound=null, ahead=AHEAD;
+  const none=new Map();
+  const later=(f,ms)=>setTimeout(f,ms), decode=ab=>new Promise((ok,no)=>{ const p=ctx.decodeAudioData(ab,ok,no); if(p&&p.then) p.then(ok,no); });
+  // кадр mp3 (слой III): длина в байтах, отсчётов, частота
+  const KB1=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320], KB2=[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160], HZ=[44100,48000,32000];
+  function frameAt(b,i){
+    if(b[i]!==255||(b[i+1]&224)!==224) return null;
+    const v=(b[i+1]>>3)&3, k=b[i+2]>>4, h=(b[i+2]>>2)&3; if(v===1||((b[i+1]>>1)&3)!==1||!k||k===15||h===3) return null;
+    const n=v===3?1152:576, hz=HZ[h]>>(v===3?0:v===2?1:2); return { len:Math.floor(n/8*(v===3?KB1:KB2)[k]*1000/hz)+((b[i+2]>>1)&1), n, hz };
   }
+  // файл подряд: кусками, если сервер их отдаёт (206), иначе одним ответом — но читая его не быстрее, чем нужно. plain — первый раз спросить без Range
+  function source(url,signal,plain){
+    let at=0, size=Infinity, rd=null, end=false, drop=0;      // size — известен с первого ответа; drop — сколько пропустить: на просьбу о куске пришёл файл целиком (его перезалили, и у браузера в запасе прежний)
+    const ask=o=>{                                            // запрос, который не ждёт вечно: тишина дольше WAIT — оборвать
+      const c=typeof AbortController==='function'?new AbortController():null, off=()=>{ if(c) c.abort(); }; if(signal){ if(signal.aborted) off(); else signal.addEventListener('abort',off,{ once:true }); }
+      const soon=p=>new Promise((ok,no)=>{ const tm=later(()=>{ off(); no(new Error('сервер молчит')); },WAIT*1000); p.then(v=>{ clearTimeout(tm); ok(v); },e=>{ clearTimeout(tm); no(e); }); });
+      return { soon, r:soon(fetch(url,{ ...o, signal:c?c.signal:undefined })) };
+    };
+    const reader=(r,soon)=>{ const g=r.body.getReader(); return ()=>soon(g.read()); };
+    return { skip(n){ if(!rd&&!end) { at+=n; return true; } return false; },
+      async read(n){
+        for(;;){
+          if(end) return null;
+          if(rd){ let p; try{ p=await rd(); }catch(e){ rd=null; throw e; } if(p.done){ end=true; continue; } if(drop>=p.value.length){ drop-=p.value.length; continue; } const v=drop?p.value.slice(drop):p.value; drop=0; at+=v.length; return v; }
+          const q=Math.min(n,size-at), A=ask({ headers:plain&&!at?{}:{ Range:`bytes=${at}-${at+q-1}` }, cache:at?'default':'no-cache' }), r=await A.r;      // первый кусок сверяет с сервером, не перезалит ли файл
+          if(r.status===416){ end=true; continue; }
+          if(!r.ok) throw Object.assign(new Error('файла нет'),{ none:r.status<500 });
+          const body=r.body&&r.body.getReader; if(r.status!==206&&body){ rd=reader(r,A.soon); drop=at; continue; }
+          let b; if(!body) b=new Uint8Array(await A.soon(r.arrayBuffer())); else { const g=reader(r,A.soon), L=[]; let len=0; for(;;){ const p=await g(); if(p.done) break; L.push(p.value); len+=p.value.length; } b=new Uint8Array(len); len=0; for(const x of L){ b.set(x,len); len+=x.length; } }
+          const m=/\/(\d+)\s*$/.exec((r.headers&&r.headers.get('content-range'))||''); at+=b.length; if(m) size=+m[1];
+          if(r.status!==206||at>=size||(size===Infinity&&b.length<q)) end=true;
+          if(b.length) return b;
+        } } };
+  }
+  // нарезка на куски из целых кадров: cut(сек) → { bytes, f0 — номер первого кадра (вместе с нахлёстом), pre, n, per, hz } | null — конец.
+  // Сорвалась сеть — не потеряно ничего: тот же кусок можно спросить снова
+  function cutter(src){
+    let b=new Uint8Array(0), i=0, f=0, tail=[], M=1, pre=PRE, eof=false, seen=false, rate=0;      // rate — байт в секунде: просить ровно столько, сколько нужно куску
+    const fill=async n=>{ const q=await src.read(Math.max(65536,Math.min(1<<22,Math.ceil(n)))); if(!q){ eof=true; return; } const z=new Uint8Array(b.length+q.length); z.set(b); z.set(q,b.length); b=z; };
+    async function start(){                                       // теги и пустой кадр-оглавление — мимо
+      while(b.length<4096&&!eof) await fill(180224);
+      if(b[0]===73&&b[1]===68&&b[2]===51){ i=10+(b[6]<<21|b[7]<<14|b[8]<<7|b[9]); if(i>b.length&&src.skip(i-b.length)){ b=new Uint8Array(0); i=0; } while(b.length-i<4096&&!eof) await fill(180224); }
+      for(let k=0;;k++,i++){ if(i>b.length-4||k>65536) throw Object.assign(new Error('не mp3'),{ other:true }); const h=frameAt(b,i); if(h&&(i+h.len>b.length-4||frameAt(b,i+h.len))){
+        let w=''; for(let q=i+4;q<i+44;q++) w+=String.fromCharCode(b[q]); if(/Xing|Info|VBRI/.test(w)) i+=h.len;
+        while(M<200&&(M*h.n*ctx.sampleRate)%h.hz) M++; if(M===200) M=1; pre=Math.ceil(PRE/M)*M; rate=h.len*h.hz/h.n; break; } }      // M — через сколько кадров граница попадает ровно в отсчёт, если частоты разные
+      seen=true;
+    }
+    return async sec=>{
+      if(!seen) await start();
+      if(i>262144){ b=b.slice(i); i=0; }
+      const i0=i, new_=[]; let s=0, h=null, one=null;
+      try{ while(s<sec||new_.length%M){
+        if(b.length-i<4096&&!eof){ await fill((sec-s)*rate+8192-(b.length-i)); continue; }
+        h=frameAt(b,i); if(!h){ if(i>=b.length-4) break; i++; continue; }
+        if(b.length-i<h.len) break;
+        one=h; new_.push([i,i+h.len]); i+=h.len; s+=h.n/h.hz;
+      } }catch(e){ i=i0; throw e; }
+      if(!new_.length) return null;
+      const list=[...tail,...new_.map(([x,y])=>b.slice(x,y))], bytes=new Uint8Array(list.reduce((q,x)=>q+x.length,0)); let o=0; for(const x of list){ bytes.set(x,o); o+=x.length; }
+      const c={ bytes, f0:f-tail.length, pre:tail.length, n:new_.length, per:one.n, hz:one.hz }; f+=new_.length; tail=list.slice(-pre); return c;
+    };
+  }
+  // на сколько отсчётов B у места b сдвинут против A у места a: у 320 кбит/с — ноль; у скромных файлов разборщик выбрасывает первые
+  // кадры куска (им не хватает памяти о прошлых), а иной ещё и срезает начало — всё это видно по самому звуку. S — где искать, отсчётов
+  function fit(A,a,B,b,S){
+    const x=A.getChannelData(0), y=B.getChannelData(0), W=384; let e=0; for(let k=0;k<W;k++) e+=Math.abs(x[a+k]||0); if(!(e>0.05)) return 0;
+    const miss=(d,top)=>{ let q=0; for(let k=0;k<W&&q<top;k++) q+=Math.abs((x[a+k]||0)-(y[b+d+k]||0)); return q; };
+    let best=miss(0,Infinity), at=0; if(best<e*0.05) return 0;
+    for(let d=1;d<=S;d++) for(const q of [d,-d]) if(b+q>=0){ const m=miss(q,best); if(m<best){ best=m; at=q; } }
+    return best<e*0.35?at:0;
+  }
+  // проигрыватель: готов, когда разобран первый кусок; start() — зазвучал. Отдаёт null, если файла нет. Ответили «нет» — запомнили и десять минут не спрашиваем;
+  // сеть моргнула — спросим ещё дважды: второй раз без Range (иной сервер сжимает всё подряд, и просьба о куске у него срывается)
+  async function openTrack(id,onended){
+    if(none.has(id)&&ctx.currentTime-none.get(id)<ASK_AGAIN) return null;
+    for(let go=0;go<3;go++){
+      let gone=true; if(go){ await new Promise(ok=>later(ok,go*1200)); if(loadingId!==id) return null; }
+      for(const base of (baseFound?[baseFound]:BASES)) for(const whole of [false,true]){
+        const stop=typeof AbortController==='function'?new AbortController():null, signal=stop?stop.signal:undefined, url=base+TRACKS[id].file; let cut=cutter(source(url,signal,go===1)), c=null, B=null;
+        try{ c=await cut(whole?Infinity:ahead===LEAN?SAFE:FIRST); }catch(e){
+          if(!e.other){ if(!e.none) gone=false; break; }                                              // нет в этой папке — следующая
+          try{ B=await decode(await (await fetch(url,{ signal })).arrayBuffer()); c={ f0:0, pre:0, n:1, per:B.duration, hz:1 }; cut=async()=>null; }catch(e2){ break; }      // не mp3 (ogg, m4a) — целиком, одним куском
+        }
+        if(!c) break;
+        if(!B) try{ B=await decode(c.bytes.buffer); }catch(e){ /* куска не разобрать */ }
+        if(B&&B.duration>(c.n*c.per/c.hz)*0.5){ baseFound=base; return player(id,cut,c,B,stop,onended); }
+      }
+      if(gone){ none.set(id,ctx.currentTime); return null; }
+    }
+    return null;
+  }
+  function player(id,cut,c0,B0,stop,onended){
+    const bus=ctx.createGain(), tape=ctx.createDelay(TAPE), gate=ctx.createGain(); tape.channelCount=2; tape.channelCountMode='explicit'; bus.connect(tape); tape.connect(gate); gate.connect(master);
+    const laid=[]; let dead=false, busy=false, eof=false, tries=0, lost=0, tm=null;
+    const last=()=>laid[laid.length-1], R=ctx.sampleRate, left=()=>last().end-ctx.currentTime;
+    function lay(B,c){
+      const per=c.per*R/c.hz, A=last(), s=ctx.createBufferSource(), g=ctx.createGain(), now=ctx.currentTime; let from=0, o=0, when=Math.ceil((now+0.03)*R)/R;      // o — на сколько отсчётов звук в куске раньше своего места по счёту кадров
+      s.buffer=B; s.connect(g); g.connect(bus);
+      if(A){
+        const a=Math.round((c.f0+c.pre-3-A.f0)*per)+A.o, b=Math.round((c.pre-3)*per), join=A.at+a/R; o=fit(A.B,a,B,b,Math.ceil(10*per)); from=b+o;
+        if(join>now+0.01) when=join; else from+=Math.round((Math.min(when,A.end)-join)*R);              // стык уже позади: продолжить с того места, где прежний сейчас, — или где он кончился
+        if(A.end>when){ A.g.gain.setValueAtTime(1,when); A.g.gain.linearRampToValueAtTime(0,when+JOIN); try{ A.s.stop(when+JOIN+0.01); }catch(e){ /* уже кончился */ } }
+        g.gain.value=0; g.gain.setValueAtTime(0,when); g.gain.linearRampToValueAtTime(1,when+JOIN);      // value — тоже ноль: миг старта округляется, и первый отсчёт проскочил бы в полную силу
+      }
+      s.start(when,from/R); laid.push({ s, g, B, o, f0:c.f0, at:when-from/R, from:when, end:when+((c.pre+c.n)*per+o-from)/R, t:c.f0*c.per/c.hz-o/R });
+      { const e=last().end; g.gain.setValueAtTime(1,e-JOIN); g.gain.linearRampToValueAtTime(0,e); }      // сойти на нет в конце: следующий кусок может и не поспеть, а обрыв на полуволне — щелчок
+      while(laid.length>1&&laid[1].from<now-1) laid.shift();
+      tell(last());
+    }
+    const tell=l=>{ if(onpart) try{ onpart({ id, bpm:TRACKS[id].bpm||0, B:l.B, t:l.t, from:l.from-l.at }); }catch(e){ /* кто слушает — сам отвечает; музыке это не помеха */ } };
+    const over=()=>{ if(dead) return; const w=last().end+slack(ctx.currentTime)[0]-ctx.currentTime; if(w<=0.005) done(); else tm=later(over,Math.max(20,Math.min(1000,w*1000))); };   // узел доиграл, а плёнка — ещё нет: сколько она отстала, столько и дозвучит
+    const quit=()=>{ dead=true; clearTimeout(tm); if(stop) stop.abort(); };
+    const done=()=>{ if(dead) return; quit(); try{ gate.disconnect(); }catch(e){} onended&&onended(); };
+    async function pump(){
+      if(dead||busy) return; busy=true;
+      try{ while(!dead&&!eof&&left()<ahead){ const c=await cut(left()<=0?SAFE:Math.max(FIRST/2,Math.min(PART,left()))); if(dead) return; if(!c){ eof=true; break; } const B=await decode(c.bytes.buffer); if(dead) return; lay(B,c); tries=0; lost=0; } }
+      catch(e){ tries++; const n=ctx.currentTime; if(!lost) lost=n||1e-3; else if(n-lost>GIVE_UP) eof=true; }      // сеть пропала: впереди ещё сорок секунд, за них обычно возвращается; нет — ждём её дальше, трек остаётся на своём месте
+      busy=false; if(dead) return;
+      if(eof){ if(left()<=0) over(); else last().s.onended=over; } else tm=later(pump,tries?Math.min(15000,1000*2**(tries-1)):1000);
+    }
+    // плёнка тянется, как у магнитофона: читаем её чуть медленнее, чем она идёт, — ход и высота ниже вместе; отставание остаётся до конца трека
+    let knots=[[0,0],[1e9,0]];
+    const slack=t=>{ let k=0; while(k<knots.length-2&&knots[k+1][0]<=t) k++; const [t0,d0]=knots[k], [t1,d1]=knots[k+1], r=(d1-d0)/(t1-t0); return [d0+r*(t-t0),r]; };
+    function bend(cents,sec){
+      const t=ctx.currentTime, d=tape.delayTime; let [D,r]=slack(t); const to=1-Math.pow(2,cents/1200), r0=r, K=12; if(D>TAPE-3&&to>0) return;
+      d.cancelScheduledValues(t); d.linearRampToValueAtTime(D,t); knots=[[t,D]];
+      for(let k=1;k<=K;k++){ const q=r0+(to-r0)*k/K; D+=(r+q)/2*sec/K; r=q; knots.push([t+sec*k/K,D]); }
+      if(!to){ const e=Math.ceil(D*ctx.sampleRate)/ctx.sampleRate; knots[K][1]=e; D=e; }
+      const hold=to>0?Math.min(20,(TAPE-1-D)/to):1; knots.push([t+sec+hold,D+to*hold]); knots.push([t+sec+hold+1e6,D+to*hold]); for(const [x,y] of knots.slice(1)) d.linearRampToValueAtTime(y,x);
+    }
+    return { id, isDrone:false, bend, start(){ lay(B0,c0); pump(); },
+      // где игла: секунда трека, которая сейчас слышна (без задержки самого устройства)
+      time(){ if(!laid.length) return 0; const x=ctx.currentTime-slack(ctx.currentTime)[0]; let q=laid[0]; for(const l of laid) if(l.from<=x) q=l; return Math.max(0,q.t+Math.min(x,q.end)-q.at); },
+      parts(){ laid.forEach(tell); },
+      again(){ if(tries&&!busy&&!dead){ clearTimeout(tm); pump(); } },                              // сеть вернулась — спросить сейчас же
+      stop(){ if(dead) return; quit(); const t=ctx.currentTime; gate.gain.setValueAtTime(1,t); gate.gain.linearRampToValueAtTime(0,t+FADE); later(()=>{ for(const l of laid) try{ l.s.stop(); }catch(e){ /* уже стоит */ } gate.disconnect(); },FADE*1000+60); } };
+  }
+  // пауза и ход всего эфира. Звук прервали (звонок) или не пустили без нажатия — любое нажатие его возвращает; пауза рукой остаётся паузой
+  function hold(on){ held=on; if(on) return ctx.suspend(); const p=ctx.resume(); airStart(); return p; }
+  // Айфон после звонка или блокировки бывает и «running», а часы звука стоят (отчёты по iOS 26–27): два нажатия подряд застали тот же миг — усыпить и разбудить
+  let seenT=-1, seenAt=0, nap=0;                                                               // nap — до какого мига спим нарочно: касание приходит тремя событиями подряд, и второе будило бы сразу
+  function poke(){
+    if(!ctx||!unlocked||held) return;
+    const n=Date.now(); if(n<nap) return;
+    if(ctx.state!=='running'){ ctx.resume(); return; }
+    const t=ctx.currentTime; if(t!==seenT){ seenT=t; seenAt=n; return; }
+    if(n-seenAt>800){ seenAt=n; nap=n+240; ctx.suspend().then(()=>later(()=>{ if(!held) ctx.resume(); },250)); }
+  }
+  for(const t of ['pointerup','touchend','click','keydown']) document.addEventListener(t,poke,true);
+  if(window.addEventListener) window.addEventListener('online',()=>{ if(current&&current.again) current.again(); });
 
   // ── заглушка: конечный гул (пока нет файла) ──
   function makeDrone(cfg,onended){
@@ -549,17 +704,6 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
       d.cancelScheduledValues(t); d.setValueAtTime(d.value,t); d.linearRampToValueAtTime(v.det+c,t+sec); }); }
     return { stop:kill, bend, isDrone:true };
   }
-  function makeFilePlayer(buf,onended){
-    const g=ctx.createGain(); g.gain.value=1; g.connect(master);
-    const src=ctx.createBufferSource(); src.buffer=buf; src.loop=false;
-    src.connect(g); src.onended=()=>{ setTimeout(()=>g.disconnect(),100); onended&&onended(); };
-    src.start();
-    // плёнка тянется: скорость и высота вместе, как у магнитофона; трек не обрывается
-    function bend(c,sec){ const t=ctx.currentTime, r=src.playbackRate;
-      r.cancelScheduledValues(t); r.setValueAtTime(r.value,t); r.linearRampToValueAtTime(Math.pow(2,c/1200),t+sec); }
-    return { stop(){ try{src.onended=null;src.stop();}catch(e){} setTimeout(()=>g.disconnect(),100); }, bend, isDrone:false };
-  }
-
   // ── шов между зонами: эфир между станциями (слово автора 17.12 — переходы «насыщенными эффектами»).
   //    Шорох сквозь узкий фильтр — ручку крутят, частота ходит; мимо проскакивают свисты станций; редкий треск.
   //    Тихо, через общий ползунок «музыка»; сам сходит, если прибытия не дождался ──
@@ -610,25 +754,26 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
     waitT=setTimeout(()=>{ waitT=null; rested=true; airStart(); }, sec*1000);
   }
   function airStart(){           // начать трек локации, если тишина выдержана и место не тихое
-    if(!unlocked||!ctx||current||loadingId||quiet||!rested) return;
+    if(!unlocked||!ctx||current||loadingId||quiet||!rested||held) return;
     const id=nextId(); if(id) startTrack(id);
   }
   async function startTrack(id){
     if(!ctx||!TRACKS[id]) return;
     loadingId=id;
-    const buf=await loadBuffer(id);
-    if(loadingId!==id || current) return;     // пока грузили — план сменился
-    loadingId=null;
     const onended=()=>{ current=null; ui.refresh();
       if(radioPick){ const nid=nextId(); if(nid) startTrack(nid); }     // открытое событием — сразу следом
       else rest(PAUSE_MIN+Math.random()*(PAUSE_MAX-PAUSE_MIN)); };       // иначе — тишина по расписанию
-    current = buf ? makeFilePlayer(buf,onended) : makeDrone(TRACKS[id],onended);
+    const P=await openTrack(id,onended);
+    if(loadingId!==id || current){ if(P) P.stop(); return; }     // пока грузили — план сменился
+    loadingId=null;
+    current = P || makeDrone(TRACKS[id],onended);
+    if(P) P.start();
     current.id=id;
     ui.refresh();
   }
   function hardSwitch(id){                    // радио/заставка: включить сразу
     if(!ctx) return;
-    loadingId=null;
+    loadingId=null; none.delete(id);             // выбрали рукой — спросить сервер, даже если недавно файла не было
     if(current){ const c=current; current=null; c.stop(); }
     startTrack(id);
   }
@@ -640,7 +785,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
     let btn=null,panel=null,list=null,open=false,syncVol=null;
     // имя знака — всплывающей подсказкой; игра в объёме просит без неё (ARDET_RADIO_NOTIP): те же слова — только читалке
     const NAME=window.ARDET_RADIO_NOTIP?'aria-label':'title';
-    const paused=()=>!!ctx&&ctx.state!=='running';
+    const paused=()=>held||(!!ctx&&ctx.state!=='running');
     function build(){
       if(btn||!document.body) return;
       const top=window.ARDET_RADIO_TOP||'12px';
@@ -724,10 +869,10 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
       list.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
         const id=b.dataset.id;
         if(id==='__pause'){                                  // пауза всего эфира
-          if(ctx){ if(ctx.state==='running') ctx.suspend().then(refresh,refresh); else ctx.resume().then(refresh,refresh); }
+          if(ctx) hold(!paused()).then(refresh,refresh);
           return;
         }
-        if(paused()&&ctx) ctx.resume();                      // выбрал трек — эфир снова идёт
+        if(paused()&&ctx){ held=false; ctx.resume(); }       // выбрал трек — эфир снова идёт
         if(id==='__auto'){ radioPick=null; if(locationId&&(!current||current.id!==locationId)) hardSwitch(locationId); }
         else { radioPick=null; hardSwitch(id); }
         refresh();
@@ -741,13 +886,15 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   window.ArdetAudio={
     unlock(){
       ensureCtx(); if(!ctx) return;
-      if(ctx.state==='suspended') ctx.resume();
+      if(ctx.state!=='running'&&!held) ctx.resume();
       unlocked=true; ui.build();
       airStart();
     },
-    playOnce(id){                       // трек заставки: сразу, вне очереди
+    playOnce(id,lean=false){            // трек заставки: сразу, вне очереди; lean — страница ещё грузится, запас вперёд — малый
       if(!unlocked) this.unlock();
       if(!ctx) return;
+      ahead=lean?LEAN:AHEAD;
+      if(loadingId===id||(current&&current.id===id)) return;      // уже начат ранним нажатием (build.js EARLY_GO) — второй раз не заводим
       hardSwitch(id);
     },
     setLocation(id){                    // локация: открыть трек + эфир
@@ -771,6 +918,12 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
       if(unlocked && !current && !loadingId) startTrack(nextId());
     },
     has(id){ return collection.has(id); },
+    hold(on){ return ctx?hold(!!on):Promise.resolve(); },
+    get held(){ return held; },
+    halt(){ loadingId=null; radioPick=null; if(current){ const c=current; current=null; c.stop(); } },
+    get time(){ return current&&current.time?current.time():null; },
+    get onpart(){ return onpart; }, set onpart(f){ onpart=f; if(f&&current&&current.parts) current.parts(); },
+    get hearing(){ if(!current||!current.time||!ctx||ctx.state!=='running'||!(gainNow()>0)) return null; return { id:current.id, bpm:TRACKS[current.id].bpm||0, at:TRACKS[current.id].at, t:current.time()-(ctx.outputLatency||ctx.baseLatency||0) }; },
     seam(kind){                         // шов начался: эфир между станциями, играющий трек тянется (не обрывается)
       dialStart(kind);
       if(current&&current.bend) current.bend(-180,kind==='ring'?1.8:0.8);
@@ -67231,7 +67384,7 @@ System.register("proto3d/render", ["src/world/disc", "proto3d/burnpath", "proto3
             if (!n)
                 return null;
             if (!P.flame)
-                P.flame = program(gl, FLAME_VS, FLAME_FS);
+                P.flame = program(gl, R.hear ? defineIn(FLAME_VS, 'HEAR') : FLAME_VS, FLAME_FS);
             const { live, ash, blocks } = flameBlocks(data);
             const make = (shape, d) => {
                 const v = vao();
@@ -67361,6 +67514,8 @@ System.register("proto3d/render", ["src/world/disc", "proto3d/burnpath", "proto3
             }
             if (!depthOnly) {
                 setLight(pt, F);
+                if (F.lightG)
+                    gl.uniform1fv(pt.u.uLightK, F.lightG); // землю музыка ведёт сама; стены — медленной силой (lightK)
                 gl.uniform1i(pt.u.uTone, 0);
                 gl.uniform1i(pt.u.uDecal, 1);
                 gl.uniform1i(pt.u.uHeight, 8);
@@ -67583,6 +67738,8 @@ System.register("proto3d/render", ["src/world/disc", "proto3d/burnpath", "proto3
                 gl.uniform3f(u.uPass, q[0], q[1], q[2]);
                 gl.uniform2f(u.uBlow, w[0], w[1]);
                 gl.uniform1f(u.uPal, pal);
+                if (L.grow !== undefined)
+                    gl.uniform1f(u.uGrow, L.grow);
                 gl.uniform4f(u.uFl, (L.tick || 0) % 216000, L.open || 0, (R.h / 2) / F.tanY, L.calm ? 1 : 0); // шаг — по кругу в час: дальше числам шейдера не хватает точности
                 gl.bindBuffer(gl.ARRAY_BUFFER, set.at);
                 for (const b of set.blocks) {
@@ -68920,6 +69077,9 @@ uniform vec4 uFl;                // шаг мира, проход лёг 0…1, 
 uniform vec2 uBlow;              // ветер
 uniform float uPal;              // кромка растущего костра (burnfire.js): низкий пал — издали выше не становится
 flat out float vCode;
+#ifdef HEAR
+uniform float uGrow;
+#endif
 const float TAU = 6.2831853;
 float h1(float n) { return fract(sin(n * 127.1 + 3.17) * 43758.5453); }
 float n1(float x, float s) { float i = floor(x), f = x - i; return mix(h1(i + s), h1(i + 1.0 + s), f * f * (3.0 - 2.0 * f)); }
@@ -68949,6 +69109,9 @@ void main() {
   // рост: волна идёт вдоль кромки, у языка своё дыхание
   float wv = sin(dot(aP.xz, vec2(0.047, 0.029)) - t * 0.85 + 1.4 * sin(dot(aP.xz, vec2(-0.011, 0.017)) + t * 0.23));
   H *= far * (0.95 + 0.09 * wv + 0.05 * sin(t * (1.1 + seed) + seed * 50.0));
+#ifdef HEAR
+  H *= uGrow + 1.0;
+#endif
   // снаружи, из глубины пустыни, стена выше: над гребнями видно, куда назад («обратно — всегда»); изнутри она прежняя
   H *= 1.0 + (1.0 - uPal) * 1.8 * smoothstep(0.15, 0.5, dot(te.xz / dist, vec2(cos(an), sin(an)))) * smoothstep(420.0, 950.0, dist);
   if (kind > 2.5) H *= 0.64 + 0.36 * uFl.y;                            // стенки прохода: огонь лёг — они встают по плечо
@@ -71075,9 +71238,9 @@ System.register("proto3d/solrise", ["proto3d/inks", "proto3d/mesh"], function (e
     // ── кадр ── q — всё, что частям надо знать о сейчас: g — рост, br — вдох, beat — удар сердца, rot — поворот лучей, px — точка кадра в единицах на единицу
     // дали, eye — глаз в мерах фигуры, at — он же от его ног в мерах мира, dist — сколько до него. lw — полуширина линии не тоньше точки кадра: издали нимб и сияние не рвутся, вблизи — тонки, как резцом
     // far — издали: меньше граней; dim — с горизонта: одна мантия и солнце; calm — «меньше движения»: ни вихря, ни кольца
-    function stateOf(g, tk, { rot = 0, eye = null, px = 0.002, calm = false } = {}) {
+    function stateOf(g, tk, { rot = 0, eye = null, px = 0.002, calm = false, mus = 0, hit = 0 } = {}) {
         const { K, lift } = sizeOf(g, tk), turn = RISE.TURN * smooth(g), c = Math.cos(turn), s = Math.sin(turn), w = eye || [0, 21, 230], dist = Math.hypot(w[0], w[2]), e = [(c * w[0] - s * w[2]) / K, (w[1] - lift) / K, (s * w[0] + c * w[2]) / K];
-        return { g, tk, br: breathOf(tk), beat: beatOf(tk), rot, px, K, lift, turn, eye: e, at: w, dist, calm, far: dist > 620, dim: dist > 2500, lw: (x, y, z, w, s = 1) => Math.max(w, 0.52 * px * Math.hypot(e[0] - x, e[1] - y, e[2] - z) / s) };
+        return { g, tk, br: breathOf(tk), beat: Math.max(beatOf(tk), hit), mus, rot, px, K, lift, turn, eye: e, at: w, dist, calm, far: dist > 620, dim: dist > 2500, lw: (x, y, z, w, s = 1) => Math.max(w, 0.52 * px * Math.hypot(e[0] - x, e[1] - y, e[2] - z) / s) };
     }
     exports_171("stateOf", stateOf);
     // язык пламени: гранёная труба вдоль изогнутой оси. ax(u) — точка оси, rad(u) — радиус
@@ -71289,7 +71452,7 @@ System.register("proto3d/solrise", ["proto3d/inks", "proto3d/mesh"], function (e
             return;
         const id = m.id(), lean = Math.sin(tk * 0.006) * 0.5;
         for (const [dx, dy, H, r, ph] of TONGUES) {
-            const [x, y, z] = at(12.4 + dx, 54.5 + dy, 1.5), h = H * s * (0.92 + 0.08 * Math.sin(tk * 0.031 + ph * 2.3));
+            const [x, y, z] = at(12.4 + dx, 54.5 + dy, 1.5), h = H * s * (0.92 + 0.08 * Math.sin(tk * 0.031 + ph * 2.3)) * (1 + 0.16 * q.mus);
             flame(m, u => [x + u * (0.9 * Math.sin(u * 4.6 - tk * 0.052 + ph) + lean * u * 1.6), y + u * h, z + 0.6 * u * Math.sin(u * 3.4 - tk * 0.041 + ph * 1.7)], u => r * s * (u < 0.24 ? 0.62 + 1.58 * u : Math.pow(1 - (u - 0.24) / 0.76, 1.15)) * (1 + 0.1 * Math.sin(u * 9 - tk * 0.09 + ph)), q.far ? 5 : 9, 5, { ...GOLD, id }, ph);
         }
         if (q.far)
@@ -72576,7 +72739,7 @@ System.register("proto3d/figures", ["proto3d/mesh", "proto3d/models", "src/world
                             f.light.Y = f.lightY - 7 * L.arm;
                         if (!(g > 0))
                             return part === 'fire' ? m : buildSol(m, tk, L);
-                        const q = solrise_js_1.stateOf(g, tk, { rot: L.rot, eye: [E.ex - f.p[0], (E.ey ?? 21) - f.p[1], E.ez - f.p[2]], px: E.px, calm: E.calm }), at = buildRisen(m, tk, L, q, f.mem, f.ground || (() => 0), part);
+                        const q = solrise_js_1.stateOf(g, tk, { rot: L.rot, eye: [E.ex - f.p[0], (E.ey ?? 21) - f.p[1], E.ez - f.p[2]], px: E.px, calm: E.calm, mus: E.mus, hit: E.hit }), at = buildRisen(m, tk, L, q, f.mem, f.ground || (() => 0), part);
                         if (f.light) {
                             f.light.X = at[0];
                             f.light.Y = at[1];
@@ -87334,7 +87497,7 @@ System.register("src/ui/liaison", [], function (exports_208, context_208) {
 });
 System.register("proto3d/undersound", [], function (exports_209, context_209) {
     "use strict";
-    var ctx, out, room, noiseBuf, train, AMB_KEY, PHONE, loud, vol, slider, hidden, PRESS, pressed, awake, hideT, noise, filt, humL, riverL, cl, rollL, brakeL, curveL, phoneL, edgeB, edgeWoke, amp, chain, panner, bend, slowBuf, layers, run, snaps, wallL, gateTill, MOUTHS, ONSETS, duneIR, spare, block, callSong, callL, sandTill, anew;
+    var ctx, out, room, noiseBuf, train, AMB_KEY, PHONE, loud, vol, slider, hidden, PRESS, pressed, seenT, seenAt, nap, awake, hideT, noise, filt, humL, riverL, cl, rollL, brakeL, curveL, phoneL, edgeB, edgeWoke, amp, chain, panner, bend, slowBuf, layers, run, snaps, wallL, gateTill, MOUTHS, ONSETS, duneIR, spare, block, callSong, callL, sandTill, anew;
     var __moduleName = context_209 && context_209.id;
     function ownSlider() {
         if (typeof window === 'undefined' || (slider && window.ArdetAmb === slider))
@@ -87370,6 +87533,8 @@ System.register("proto3d/undersound", [], function (exports_209, context_209) {
     function setUp(c) {
         ownSlider();
         exports_209("ctx", ctx = c);
+        seenT = -1;
+        nap = 0;
         exports_209("out", out = ctx.createGain());
         out.gain.value = loud();
         out.connect(ctx.destination);
@@ -87381,8 +87546,28 @@ System.register("proto3d/undersound", [], function (exports_209, context_209) {
     }
     // жест: завести звук и разбудить. Айфон отдаёт его только в самом нажатии, а касание считает нажатием, когда палец отпущен, — поэтому слушаем
     // и то и другое, и всё время: звук засыпает и потом (звонок, чужая музыка), а разбудить его с кадра нельзя. Вход зовёт сам (shell.js go)
-    function unlock() { pressed = Date.now(); if (!ctx || ctx.state !== 'running')
-        ensure(); }
+    function unlock() {
+        pressed = Date.now();
+        if (ctx && pressed < nap)
+            return; // усыпили нарочно: касание приходит тремя событиями подряд, и второе будило бы сразу
+        if (!ctx || ctx.state !== 'running') {
+            ensure();
+            return;
+        }
+        // айфон после звонка или блокировки бывает и «running», а часы звука стоят: два нажатия подряд застали тот же миг — усыпить и разбудить (так же — у музыки, ardet-tracks.js poke)
+        const t = ctx.currentTime;
+        if (t !== seenT) {
+            seenT = t;
+            seenAt = pressed;
+        }
+        else if (pressed - seenAt > 800) {
+            seenAt = pressed;
+            nap = pressed + 240;
+            const c = ctx;
+            c.suspend().then(() => setTimeout(() => { if (!hidden())
+                c.resume().catch(() => { }); }, 250), () => { });
+        }
+    }
     exports_209("unlock", unlock);
     // огибающая: точки [секунды от t0, громкость]
     function env(g, t0, pts) { g.gain.setValueAtTime(0, t0); for (const [dt, v] of pts)
@@ -88784,7 +88969,7 @@ System.register("proto3d/undersound", [], function (exports_209, context_209) {
             // Готов ли звук. Спит или прерван (звонок) — не ставится ни одного узла: иначе всё, что кадр назвал за минуту тишины, — треск кромки, сердце мха, капель — грянет
             // разом, когда палец коснётся экрана. Исключение — миг сразу после нажатия (PRESS): контекст уже будят, и звук самого дела встанет вовремя
             PRESS = 1500;
-            pressed = -1e9;
+            pressed = -1e9, seenT = -1, seenAt = 0, nap = 0;
             awake = () => ctx.state === 'running' || Date.now() - pressed < PRESS;
             if (typeof window !== 'undefined' && window.addEventListener)
                 for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
@@ -89229,6 +89414,12 @@ System.register("proto3d/plate", [], function (exports_211, context_211) {
     exports_211("misregAt", misregAt);
     function scratchesAt(P, sec, w, h, k = 1.5) {
         const out = [];
+        if (P.hitAt !== undefined)
+            for (let j = 0; j < 2; j++) {
+                const s = Math.round(P.hitAt * 10), u = (sec - P.hitAt - 0.04 * j) / (0.12 + 0.16 * hs(s, 10 + j));
+                if (u > 0 && u < 1)
+                    out.push({ x: hs(s, 30 + j) * w, y: hs(s, 40 + j) * h, ang: Math.PI / 2 + (hs(s, 50 + j) - 0.5) * 0.12, len: (20 + hs(s, 60 + j) * 160) * k, a: SCR_MAX * Math.sin(Math.PI * u), ph: hs(s, 70 + j) * 10, amp: 1.5 * k, fr: 0.05 / k });
+            } // удар трека — два волоска
         if (!(P.scr > 0))
             return out;
         const s0 = Math.floor(sec);
@@ -103870,10 +104061,393 @@ System.register("proto3d/ux", [], function (exports_239, context_239) {
         }
     };
 });
-System.register("proto3d/tulip", [], function (exports_240, context_240) {
+// ═══════════════════════════════════════
+// МИР СЛЫШИТ МУЗЫКУ (слово автора 28.12: «сможешь ли ты синхронизировать визуальные эффекты со звуковыми?»). Проба: ?hear=1. Записка — weave/MUSIC_2026-12-28.md
+// Музыка ведёт только то, что и без неё дышит само: пламя, круг света на земле, искры, звёзды, бросок W, огонь на вышке, сердце Сола, распад за краем.
+// Нового в кадре не появляется. Удар двигает форму и часы вещей, а не яркость: стены домов печатаются штрихом по порогу, и на каждый удар стена
+// мигала бы целиком. Стенам — только громкость фразы, медленно. Меры замерены 28.12: чаще двух раз в секунду в кадре не мигает ничего.
+// Всё — нули, пока нет флага, музыки или звука: x·(1 + k·0) = x, x + 0 = x — кадр прежний точка в точку. «Меньше движения» снимает всё.
+// Сигналы — от уха (ear.js). Чистый счёт: ни экрана, ни часов.
+// ═══════════════════════════════════════
+System.register("proto3d/heard", [], function (exports_240, context_240) {
+    "use strict";
+    var HEAR, CUES, BURST, LIFE, ease, lock, seen, radioTk, _resetHear;
+    var __moduleName = context_240 && context_240.id;
+    // raw — что слышно сейчас: { id, t, bpm, pos, level, bass, mid, high, hit, hits } или null; tk — шаг мира; still — мир стоит (падение)
+    function heardStep(dt, raw, tk, still = false) {
+        const R = raw && !still ? raw : null, was = HEAR.hit;
+        ease('on', R ? 1 : 0, 2, 2, dt);
+        ease('bass', R ? R.bass : 0, 0.05, 0.25, dt);
+        ease('mid', R ? R.mid : 0, 0.05, 0.25, dt);
+        ease('high', R ? R.high : 0, 0.02, 0.15, dt);
+        ease('level', R ? R.level : 0, 0.1, 0.5, dt);
+        ease('slow', R ? R.level : 0, 1.5, 2, dt);
+        HEAR.hit = R ? R.hit : Math.max(0, was - dt * 3); // удар уже найден и сходит сам: сглаживать — значит опоздать
+        HEAR.tear = !R ? Math.min(HEAR.tear, HEAR.hit) : R.id === 'brainrot' ? HEAR.hit : 0;
+        if (R && was < 0.5 && HEAR.hit >= 0.5)
+            HEAR.hitAt = tk / 60;
+        if (!HEAR.on)
+            HEAR.hitAt = undefined;
+        const cue = !!R && (CUES[R.id] || []).some(([a, b]) => R.t >= a && R.t < b);
+        ease('hush', cue ? 1 : 0, 1.1, 0.07, dt);
+        if (HEAR.bursts.length && tk / 60 - HEAR.bursts[0][0] > LIFE)
+            HEAR.bursts.shift();
+        if (!R)
+            return;
+        HEAR.fire += 24 * dt * HEAR.bass; // на басу пламя живёт быстрее: ведём время, а не яркость
+        if (R.hits !== seen) {
+            seen = R.hits;
+            const l = HEAR.bursts[HEAR.bursts.length - 1];
+            if (R.hit > 0.5 && !cue && (!l || tk / 60 - l[0] >= BURST))
+                HEAR.bursts.push([tk / 60, HEAR.hush > 0.3 ? 1 : 0.3 + 0.3 * R.level, R.hits % 9973]);
+        }
+        if (R.pos !== null && R.bpm) {
+            lock('w', 25, R.bpm < 120 ? 2 / 3 : 1, R.pos, R.bpm, tk, dt);
+            lock('spark', 140, R.bpm < 120 ? 4 : 5, R.pos, R.bpm, tk, dt);
+            lock('rot', 7.5, 0.25, R.pos, R.bpm, tk, dt);
+        }
+    }
+    exports_240("heardStep", heardStep);
+    return {
+        setters: [],
+        execute: function () {
+            // on — звучит ли трек (0…1, за две секунды); bass, mid, high, level — громкость полос и целого; hit — удар; slow — громкость фразы (полторы секунды);
+            // tear — удар брейнрота: кадр у него и так рвётся, пусть рвётся в такт (съезжает тёплая краска); hush — мир затаил дыхание (сцена трека); w, spark, rot, fire — на сколько шагов сдвинуты свои часы вещей: бросок W, круг искр, сбои распада, языки пламени;
+            // hitAt — миг последнего удара по часам мира, с; bursts — горсти искр: [миг, сила, зерно]
+            exports_240("HEAR", HEAR = { on: 0, bass: 0, mid: 0, high: 0, hit: 0, tear: 0, level: 0, slow: 0, hush: 0, w: 0, spark: 0, rot: 0, fire: 0, hitAt: undefined, bursts: [] });
+            // сцены по отметкам: место в треке известно до мига, и мир успевает затаиться вместе с ним. [с какой секунды, по какую]
+            // заставка: восемь басовых нот подряд, провал — и первый большой удар. Кто сел у костра в первую ночь, застаёт его у огня
+            exports_240("CUES", CUES = { title: [[142.1, 149.1]] });
+            BURST = 1.7, LIFE = 1.7; // с: искры с ударом — не чаще; сколько живёт горсть (deedfx.js CRACK_LIFE)
+            ease = (k, v, at, rel, dt) => { const q = v > HEAR[k] ? at : rel; HEAR[k] += (v - HEAR[k]) * (1 - Math.exp(-dt / q)); if (!v && HEAR[k] < 1e-3)
+                HEAR[k] = 0; };
+            // свои часы вещи ложатся в долю: STEP шагов мира вещи — PER долей трека. Идут чуть быстрее или медленнее, не дальше LIM от нужного, рывка нет. pos — где трек, в долях
+            lock = (k, step, per, pos, bpm, tk, dt, LIM = 0.04) => { const w = (tk + HEAR[k]) / step, b = pos / per; let e = (b - Math.floor(b)) - (w - Math.floor(w)); e -= Math.round(e); const base = step / (per * 3600 / bpm); HEAR[k] += (base + Math.max(-LIM, Math.min(LIM, e * 1.2 * step / 60)) - 1) * 60 * dt; };
+            seen = 0;
+            // огонь на вышке: она и передаёт эфир — горит в удар. Давно ударов нет (тихая часть трека) — мигает сама, как всегда. Отдаёт шаг для radioLight (town.js): 0 — горит, 60 — нет
+            exports_240("radioTk", radioTk = tk => { const a = HEAR.hitAt === undefined ? 1e9 : tk / 60 - HEAR.hitAt; return a > 5 ? tk : a < 0.3 ? 0 : 60; });
+            exports_240("_resetHear", _resetHear = () => { Object.assign(HEAR, { on: 0, bass: 0, mid: 0, high: 0, hit: 0, tear: 0, level: 0, slow: 0, hush: 0, w: 0, spark: 0, rot: 0, fire: 0, hitAt: undefined }); HEAR.bursts.length = 0; seen = 0; });
+        }
+    };
+});
+// ═══════════════════════════════════════
+// СЛУХ — что мир слышит в музыке, которая играет (слово автора 28.12: «сможешь ли ты синхронизировать визуальные эффекты со звуковыми?»; задумано —
+// weave/REST_SOUND_2026-12-28.md §7 «на слух»): насколько громко, где бас, когда удар, какая сейчас доля. Любой трек, без подготовки.
+// Мера: мир слышит музыку, а не мигает под неё. Поэтому всё здесь — относительно самого трека и с памятью о нём: тихая часть остаётся тихой, шум
+// басом не становится, удар — не чаще трёх раз в секунду (чаще — уже мигание, от него бывает плохо), первые полторы секунды мир только прислушивается.
+//   На входе — децибелы, какие отдаёт AnalyserNode.getFloatFrequencyData (fftSize 2048, smoothingTimeConstant 0); ничего не играет — null.
+//   На выходе — H.out, один и тот же объект: level — громкость, около секунды; bass, mid, high — огибающие полос; hit — удар низа: единица и к нулю за
+//   треть секунды; hits — сколько их было; beat — где мы внутри доли (четверти): 0 — сама доля; часы с ударами не сошлись — null. Всё — от 0 до 1.
+//   Не чаще трёх раз в секунду обещано только ударам, полосы бывают и быстрее: они — для мелкого (пламя, звёзды, лампы), а свет всего кадра — только от level.
+// Экрана, часов и случая модуль не знает: dt — сколько прошло музыки, в секундах. Другой bpm — другой трек: слушает заново. Кадры — любые, хоть рваные.
+// ═══════════════════════════════════════
+System.register("proto3d/hear", [], function (exports_241, context_241) {
+    "use strict";
+    var HEAR, DB, PAST, LAST, up, cl, wrap, makeHear;
+    var __moduleName = context_241 && context_241.id;
+    // трек кончился: следующий слушает с чистого листа. Счётчик ударов не сбрасывается — по нему узнают новый удар
+    function forget(H) { H.age = H.avg = H.mean = H.best = H.n = H.hn = H.held = 0; H.top = HEAR.FLOOR; H.lock = false; H.ref.fill(0); H.big.fill(0); }
+    function hearStep(H, freq, { rate, fft, dt, bpm = 0 }) {
+        const o = H.out, { amp, env, ref, big } = H;
+        if (!(dt > 0))
+            return o;
+        if (bpm !== H.bpm) {
+            if (H.bpm)
+                forget(H);
+            H.bpm = bpm;
+        }
+        // полосы: мощность всех частот, что в неё попали. Пусто — это −∞ децибел, мощность ноль
+        let all = 0;
+        for (let b = 0; b < 3; b++) {
+            let p = 0;
+            if (freq) {
+                const k = fft / rate, end = Math.min(freq.length, Math.round(HEAR.EDGE[b + 1] * k));
+                for (let i = Math.max(1, Math.round(HEAR.EDGE[b] * k)); i < end; i++)
+                    p += Math.exp(freq[i] * DB);
+            }
+            amp[b] = Math.sqrt(p);
+            all += p;
+        }
+        all = Math.sqrt(all);
+        const on = all > HEAR.SILENT, before = H.avg;
+        H.t += dt;
+        if (on) {
+            H.off = 0;
+            H.age += dt;
+        }
+        else {
+            all = 0;
+            if ((H.off += dt) > (freq ? HEAR.WAIT : HEAR.FORGET) && H.age)
+                forget(H);
+        }
+        // громкость. first — в самом начале средняя берётся честной средней, а не ползёт от нуля
+        const first = on ? dt / H.age : 0, q = cl(H.age / HEAR.START), soft = q * q * (3 - 2 * q);
+        H.avg += (all - H.avg) * Math.max(1 - Math.exp(-dt / HEAR.LEVEL), first);
+        if (on && H.age <= HEAR.START) {
+            H.mean += (all - H.mean) * first;
+            H.top = Math.max(HEAR.FLOOR, H.mean * up(HEAR.HEAD));
+        }
+        else if (on) {
+            H.best = Math.max(H.best, H.avg);
+            H.top = Math.max(HEAR.FLOOR, H.top * up(-HEAR.EASE * dt), H.avg, H.best * up(-HEAR.KEEP));
+        }
+        o.level += (soft * cl(1 + 20 * Math.log10(H.avg / H.top) / HEAR.RANGE) - o.level) * (1 - Math.exp(-dt / HEAR.GLIDE));
+        if (o.level < 1e-3)
+            o.level = 0;
+        // огибающие: вверх — сразу (окно анализатора и так сглаживает кадр-другой), вниз — своим спадом
+        for (let b = 0; b < 3; b++) {
+            if (on) {
+                big[b] = Math.max(big[b], amp[b]);
+                ref[b] = Math.max(amp[b], ref[b] * up(-HEAR.REST * dt), big[b] * HEAR.HOLD);
+            }
+            env[b] = Math.max(on ? soft * cl(amp[b] / Math.max(ref[b], HEAR.SHARE[b] * H.top)) : 0, env[b] * Math.exp(-dt / HEAR.FALL[b]));
+            if (env[b] < 1e-3)
+                env[b] = 0;
+        }
+        o.bass = env[0];
+        o.mid = env[1];
+        o.high = env[2];
+        // удар — не громкий низ, а крутой: от прошлых кадров к этому. От старых к новым: past — самое громкое с тех пор, иначе удар — и всякая дрожь внутри гула
+        let past = 0, steep = false;
+        for (let i = Math.max(0, H.n - PAST); i < H.n; i++) {
+            const ago = H.t - H.when[i % PAST];
+            if (ago > HEAR.FAR)
+                continue;
+            past = Math.max(past, H.was[i % PAST]);
+            if (amp[0] - past >= Math.max(HEAR.LOUD * before, (HEAR.RISE + HEAR.OLD * Math.max(0, ago - HEAR.SLOW)) * ref[0]))
+                steep = true;
+        }
+        H.was[H.n % PAST] = amp[0];
+        H.when[H.n++ % PAST] = H.t;
+        const hit = on && steep && H.age > HEAR.START && H.t - H.at >= HEAR.GAP;
+        if (hit) {
+            H.at = H.t;
+            o.hits++;
+        }
+        const left = cl(1 - (H.t - H.at) / HEAR.LIFE);
+        o.hit = left * left;
+        // часы: идут сами — темп известен, удары только поправляют
+        o.beat = null;
+        if (!(bpm > 0) || !freq)
+            return o;
+        const adv = dt * bpm / 60, turn = HEAR.TURN * adv;
+        H.raw += adv;
+        H.held += dt;
+        H.zero += Math.max(-turn, Math.min(turn, wrap(H.aim - H.zero)));
+        if (hit)
+            tick(H);
+        if (H.lock && H.held < HEAR.WAIT) {
+            const b = H.raw - H.zero;
+            o.beat = b - Math.floor(b);
+        }
+        return o;
+    }
+    exports_241("hearStep", hearStep);
+    // удар для часов. Попал в долю — подтвердил и чуть поправил ход. Мимо — запомнили, но с места не сошли: бочка то и дело играет в слабую долю, в «и», и это не повод
+    // перескакивать. Перейдут, только если их давно никто не подтверждал и почти все удары легли в другую точку. Отпущенные часы свою долю помнят: первый же удар в неё их возвращает
+    function tick(H) {
+        const e = wrap(H.raw - H.aim), shown = H.lock && H.held < HEAR.WAIT;
+        if (H.lock && Math.abs(e) <= HEAR.GATE) {
+            if (!shown)
+                H.zero = H.aim;
+            H.aim += e * HEAR.PULL;
+            H.held = H.hn = 0;
+            return;
+        }
+        H.ph[H.hn++ % LAST] = H.raw;
+        if (shown)
+            return;
+        const n = Math.min(H.hn, LAST);
+        let best = 0, half = 0, mean = 0, wide = 0;
+        for (let i = 0; i < n; i++) {
+            let c = 0, h = 0, s = 0, s2 = 0;
+            for (let j = 0; j < n; j++) {
+                const d = wrap(H.ph[j] - H.ph[i]), a = Math.abs(d);
+                if (a <= HEAR.GATE) {
+                    c++;
+                    s += d;
+                    s2 += d * d;
+                }
+                else if (a >= 0.5 - HEAR.GATE)
+                    h++;
+            }
+            if (c > best) {
+                best = c;
+                half = h;
+                mean = H.ph[i] + s / c;
+                wide = s2 / c - (s / c) ** 2;
+            }
+        }
+        if (best < (H.lock ? HEAR.MANY : HEAR.NEED) || best + half < HEAR.MOST * n || wide > HEAR.TIGHT ** 2)
+            return;
+        H.zero = H.aim = mean;
+        H.lock = true;
+        H.held = H.hn = 0;
+    }
+    return {
+        setters: [],
+        execute: function () {
+            exports_241("HEAR", HEAR = {
+                EDGE: [40, 230, 2500, 12000], // границы полос, Гц: низ — от баса до стука бочки, середина, верх
+                SILENT: 1e-4, FLOOR: 2e-3, // тише — тишина; мерка громкости ниже не опускается: шипение плёнки — не музыка
+                START: 1.5, FORGET: 1, // сколько прислушивается; через сколько секунд после конца забывает трек
+                LEVEL: 0.5, GLIDE: 0.4, RANGE: 24, // громкость: средняя за столько, ход за столько; размах — 24 дБ
+                HEAD: 6, EASE: 0.06, KEEP: 8, // её мерка: начало — ещё не весь трек, берёт 6 дБ запаса; оседает на 0,06 дБ/с, но не дальше 8 дБ от самого громкого
+                FALL: [0.25, 0.18, 0.12], // полосы спадают: низ тяжелее, верх легче, с
+                SHARE: [1.6, 0.4, 0.15], REST: 0.3, HOLD: 0.4, // единица полосы — её же вершина (оседает на 0,3 дБ/с, не ниже 0,4 сильнейшей), но не меньше этой доли от мерки громкости: нет в треке баса — нет его и здесь
+                RISE: 0.37, LOUD: 0.85, FAR: 0.115, // удар — низ вырос на 0,37 своей вершины и на 0,85 громкости трека против самого громкого за последние 115 мс
+                SLOW: 0.05, OLD: 4, // прошлый кадр старше 50 мс — спрос строже: за десятую секунды высоко поднимется и мягкая волна баса
+                GAP: 1 / 3 + 0.005, LIFE: 0.34, // не чаще трёх в секунду; сколько удар живёт
+                GATE: 0.12, NEED: 4, TIGHT: 0.045, MOST: 0.85, MANY: 7, // часы сошлись: четыре удара легли в одну точку доли, кучно, и почти все последние — в неё или в «и»; перейти в другую точку — семь из восьми
+                PULL: 0.25, TURN: 0.2, WAIT: 8, // подстройка — на четверть ошибки, ходом быстрее или медленнее на пятую; без подтверждения идут восемь секунд
+            });
+            DB = Math.LN10 / 10, PAST = 64, LAST = 8; // сколько прошлых кадров помнит низ (хватит и на 240 в секунду) и сколько ударов — часы
+            up = dB => Math.pow(10, dB / 20), cl = v => (v < 0 ? 0 : v > 1 ? 1 : v), wrap = v => v - Math.round(v);
+            exports_241("makeHear", makeHear = () => ({
+                out: { level: 0, bass: 0, mid: 0, high: 0, hit: 0, hits: 0, beat: null },
+                t: 0, age: 0, off: 0, at: -9, // часы слуха; сколько слушает трек; сколько тихо; когда был удар
+                avg: 0, mean: 0, top: HEAR.FLOOR, best: 0, // громкость сейчас, средняя за начало, мерка, самое громкое
+                amp: new Float64Array(3), env: new Float64Array(3), ref: new Float64Array(3), big: new Float64Array(3), // полосы: сейчас, огибающая, вершина, сильнейшая
+                n: 0, was: new Float64Array(PAST), when: new Float64Array(PAST), // прошлые кадры низа
+                bpm: 0, raw: 0, zero: 0, aim: 0, lock: false, held: 0, hn: 0, ph: new Float64Array(LAST), // часы: сколько долей прошло, где у них ноль и где он должен быть, сошлись ли, сколько без подтверждения; чужие удары
+            }));
+        }
+    };
+});
+System.register("proto3d/ear", ["proto3d/hear"], function (exports_242, context_242) {
+    "use strict";
+    var hear_js_1, N, HALF, LEN, EAR, win, cos, sin, rev, re, im, dbA, dbB, makeEar, _spec, silence;
+    var __moduleName = context_242 && context_242.id;
+    // два кадра разом: один — действительной частью, другой — мнимой. На выходе — децибелы, как у AnalyserNode (окно Блэкмана, без сглаживания)
+    function spectrum() {
+        for (let s = 2; s <= N; s <<= 1) {
+            const h = s >> 1, d = N / s;
+            for (let i = 0; i < N; i += s)
+                for (let j = 0, k = 0; j < h; j++, k += d) {
+                    const a = i + j, b = a + h, x = re[b] * cos[k] - im[b] * sin[k], y = re[b] * sin[k] + im[b] * cos[k];
+                    re[b] = re[a] - x;
+                    im[b] = im[a] - y;
+                    re[a] += x;
+                    im[a] += y;
+                }
+        }
+        const q = 1 / (4 * N * N), lg = 10 / Math.LN10;
+        for (let k = 0; k < HALF; k++) {
+            const m = (N - k) & (N - 1), a = re[k] + re[m], b = im[k] - im[m], c = im[k] + im[m], e = re[m] - re[k];
+            dbA[k] = lg * Math.log((a * a + b * b) * q + 1e-30);
+            dbB[k] = lg * Math.log((c * c + e * e) * q + 1e-30);
+        }
+    }
+    function fresh(E, id, bpm) { E.id = id; E.bpm = bpm; E.H = hear_js_1.makeHear(); E.n = -1; E.count = 0; E.parts.length = 0; E.hits.length = 0; }
+    // новый кусок трека: B — разобранный звук, t — секунда трека у его начала, from — откуда он пошёл в дело
+    function earPart(E, { id, bpm = 0, B, t, from }) {
+        if (id !== E.id || t + from < E.n * EAR.STEP - 1)
+            fresh(E, id, bpm); // другой трек — или тот же, но сначала
+        if (E.n < 0 && !E.parts.length)
+            E.n = Math.max(-1, Math.floor((t + from) / EAR.STEP) - 1); // застали с середины — оттуда и слушаем
+        E.parts.push({ x: B.getChannelData(0), y: B.numberOfChannels > 1 ? B.getChannelData(1) : null, rate: B.sampleRate, t, from: t + from, to: t + B.length / B.sampleRate });
+    }
+    exports_242("earPart", earPart);
+    // окно, что кончается в секунду s: оба уха вместе
+    function take(p, s, out) { const e = Math.round((s - p.t) * p.rate) - N; for (let i = 0; i < N; i++) {
+        const k = e + i, v = k < 0 || k >= p.x.length ? 0 : p.y ? (p.x[k] + p.y[k]) / 2 : p.x[k];
+        out[rev[i]] = v * win[i];
+    } }
+    // поработать не дольше ms: отдаёт, есть ли ещё что слушать
+    function earWork(E, ms, clock = () => performance.now()) {
+        const t0 = clock();
+        while (E.parts.length) {
+            const s = (E.n + 1) * EAR.STEP;
+            while (E.parts.length > 1 && E.parts[1].from <= s)
+                E.parts.shift();
+            const p = E.parts[0];
+            if (s + EAR.STEP > p.to) {
+                if (E.parts.length < 2) {
+                    E.parts.length = 0;
+                    return false;
+                }
+                E.parts.shift();
+                continue;
+            }
+            take(p, s, re);
+            take(p, s + EAR.STEP, im);
+            spectrum();
+            for (const f of [dbA, dbB]) {
+                const o = hear_js_1.hearStep(E.H, f, { rate: p.rate, fft: N, dt: EAR.STEP, bpm: E.bpm }), k = ++E.n % LEN;
+                E.T.set([o.level, o.bass, o.mid, o.high], k * 4);
+                E.beat[k] = o.beat === null ? -1 : o.beat;
+                if (o.hits > E.count) {
+                    E.count = o.hits;
+                    E.hits.push(E.n * EAR.STEP);
+                    if (E.hits.length > 160)
+                        E.hits.shift();
+                }
+            }
+            if (clock() - t0 >= ms)
+                return true;
+        }
+        return false;
+    }
+    exports_242("earWork", earWork);
+    function earLook(E, id, t, o) {
+        const s = t + EAR.LATE, x = s / EAR.STEP, k = Math.floor(x), f = x - k;
+        if (id !== E.id || k < 0 || k + 1 > E.n || k <= E.n - LEN) {
+            o.level = o.bass = o.mid = o.high = o.hit = 0;
+            o.beat = null;
+            o.soon = Infinity;
+            return o;
+        }
+        const a = k % LEN * 4, b = (k + 1) % LEN * 4, T = E.T, mix = i => T[a + i] + (T[b + i] - T[a + i]) * f;
+        o.level = mix(0);
+        o.bass = mix(1);
+        o.mid = mix(2);
+        o.high = mix(3);
+        const q = E.beat[k % LEN];
+        o.beat = q < 0 ? null : (q + f * EAR.STEP * E.bpm / 60) % 1;
+        let i = E.hits.length - 1;
+        while (i >= 0 && E.hits[i] > s)
+            i--;
+        o.soon = i + 1 < E.hits.length ? E.hits[i + 1] - s : Infinity;
+        const left = i < 0 ? 0 : Math.max(0, 1 - (s - E.hits[i]) / hear_js_1.HEAR.LIFE);
+        o.hit = left * left;
+        o.hits = i < 0 ? 0 : Math.round(E.hits[i] * 1000);
+        return o;
+    }
+    exports_242("earLook", earLook);
+    return {
+        setters: [
+            function (hear_js_1_1) {
+                hear_js_1 = hear_js_1_1;
+            }
+        ],
+        execute: function () {
+            N = 2048, HALF = N / 2, LEN = 4096; // окно; сколько шагов помнит таблица: чуть больше минуты
+            exports_242("EAR", EAR = { STEP: 1 / 60, LATE: 0.030 }); // шаг слуха, с; настолько слух узнаёт удар позже самого удара (окно и порог) — на столько и читаем вперёд
+            win = new Float64Array(N), cos = new Float64Array(HALF), sin = new Float64Array(HALF), rev = new Uint16Array(N), re = new Float64Array(N), im = new Float64Array(N), dbA = new Float32Array(HALF), dbB = new Float32Array(HALF);
+            for (let i = 0; i < N; i++) {
+                win[i] = 0.42 - 0.5 * Math.cos(2 * Math.PI * i / N) + 0.08 * Math.cos(4 * Math.PI * i / N);
+                let r = 0;
+                for (let b = 0; b < 11; b++)
+                    if (i >> b & 1)
+                        r |= 1 << 10 - b;
+                rev[i] = r;
+            }
+            for (let i = 0; i < HALF; i++) {
+                cos[i] = Math.cos(2 * Math.PI * i / N);
+                sin[i] = -Math.sin(2 * Math.PI * i / N);
+            }
+            exports_242("makeEar", makeEar = () => ({ id: null, bpm: 0, H: null, n: -1, parts: [], T: new Float32Array(LEN * 4), beat: new Float32Array(LEN), hits: [], count: 0 }));
+            // спектр одного окна, что кончается в секунду s, — для проверок
+            exports_242("_spec", _spec = (x, rate, s) => { take({ x, y: null, rate, t: 0 }, s, re); im.fill(0); spectrum(); return dbA; });
+            // что слышно в секунду трека t; o — куда писать. Ещё не разобрано или уже забыто — тишина
+            exports_242("silence", silence = () => ({ level: 0, bass: 0, mid: 0, high: 0, hit: 0, hits: 0, beat: null, soon: Infinity }));
+        }
+    };
+});
+System.register("proto3d/tulip", [], function (exports_243, context_243) {
     "use strict";
     var T, isCandle, TULIP, PLANE;
-    var __moduleName = context_240 && context_240.id;
+    var __moduleName = context_243 && context_243.id;
     function warmBox(data, AS, card) {
         let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
         for (let y = 0; y < card.h; y++)
@@ -103888,7 +104462,7 @@ System.register("proto3d/tulip", [], function (exports_240, context_240) {
             }
         return x1 < 0 ? null : { x0, y0, x1: x1 + 1, y1: y1 + 1 };
     }
-    exports_240("warmBox", warmBox);
+    exports_243("warmBox", warmBox);
     // точка на лице постройки, как её ставит archvol.js (vert): x, y — точки карточки (y вниз), z — от лица (линии земли
     // рисунка) наружу, назад — в минус; at — место объёма { X, Y, Z, scale, rot }, D — глубина объёма по плану (archDepth)
     function facePoint(card, at, D, x, y, z = 0) {
@@ -103896,7 +104470,7 @@ System.register("proto3d/tulip", [], function (exports_240, context_240) {
         const wx = (x - card.w / 2) * sc, wz = z * sc + D * sc / 2;
         return [at.X + wx * cr + wz * sr, at.Y + (card.h - y) * sc, pz - wx * sr + wz * cr];
     }
-    exports_240("facePoint", facePoint);
+    exports_243("facePoint", facePoint);
     // глубина окна в объёме: стена вокруг окна и стекло (дно ниши) — по вершинам объёма в рамке окна (archvol.js кладёт
     // лицо дома не на линию земли: у панельного дома стена с окнами — на шесть с лишним точек глубже цоколя)
     // вершина объёма — обратно в точки рисунка (x, y; y вниз) и глубину от лица z: обратный ход facePoint
@@ -103922,7 +104496,7 @@ System.register("proto3d/tulip", [], function (exports_240, context_240) {
         }
         return wall > -1e9 ? { wall, back } : null;
     }
-    exports_240("windowDepth", windowDepth);
+    exports_243("windowDepth", windowDepth);
     // лицо над точкой рисунка (px, py): самая передняя грань объёма, чья проекция на рисунок её накрывает, — её z там.
     // Окно бывает написано на рельефе перед стеной (у «вокзала двух часов» касса — на поясе намако перед нишей): углов рельефа
     // в рамке окна нет, и по одним вершинам свет уходил бы в толщу пояса (ревью тюльпана). Нет такой грани — null
@@ -103948,7 +104522,7 @@ System.register("proto3d/tulip", [], function (exports_240, context_240) {
         }
         return best;
     }
-    exports_240("faceZAt", faceZAt);
+    exports_243("faceZAt", faceZAt);
     function buildTulip(m, ww, depth = 4, shake = 0, tk = 0) {
         const sill = T(0.4, { id: m.id() }), pot = T(0.2, { id: m.id() }), leaf = T(0.1, { id: m.id() }), cup = T(0.05, { id: m.id() });
         m.box(-ww / 2, -0.3, 0, ww / 2, 0.05, depth + 0.5, sill); // подоконник — доска по низу проёма, чуть наружу
@@ -103974,7 +104548,7 @@ System.register("proto3d/tulip", [], function (exports_240, context_240) {
         m.pop();
         return m;
     }
-    exports_240("buildTulip", buildTulip);
+    exports_243("buildTulip", buildTulip);
     function planeStep(st, E) {
         const s = { ...st };
         if (!E.night || !E.near || s.day === E.day) {
@@ -103993,14 +104567,14 @@ System.register("proto3d/tulip", [], function (exports_240, context_240) {
         }
         return { fly: false, st: s };
     }
-    exports_240("planeStep", planeStep);
+    exports_243("planeStep", planeStep);
     // дрожь стёкол: самолёт ближе всего на PEAK-й секунде; до и после — тише; t — секунд с начала пролёта
     function planeShake(t) {
         if (!(t > 3) || t > 10.5)
             return 0;
         return Math.sin(Math.PI * (t - 3) / 7.5) ** 2;
     }
-    exports_240("planeShake", planeShake);
+    exports_243("planeShake", planeShake);
     return {
         setters: [],
         execute: function () {
@@ -104016,22 +104590,22 @@ System.register("proto3d/tulip", [], function (exports_240, context_240) {
             // ═══════════════════════════════════════
             T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
             // окно в рисунке: тёплая краска (свеча канона #E28A3A) — её рамка в точках карточки
-            exports_240("isCandle", isCandle = (r, g, b) => r >= 200 && g >= 110 && g <= 170 && b <= 90);
+            exports_243("isCandle", isCandle = (r, g, b) => r >= 200 && g >= 110 && g <= 170 && b <= 90);
             // ── форма: тюльпан стоит в проёме окна на подоконнике, перед стеклом — тёмный силуэт на тёплом. Горшок ближе к краю,
             // стебель, два листа, бутон — закрытый, почти чёрный. ww — ширина окна, depth — глубина проёма (точки мира); оси —
             // у стекла, по низу окна: x вдоль стены, z — наружу. shake 0…1 — дрожь (самолёт), tk — шаги
-            exports_240("TULIP", TULIP = { POT: 2.4, STEM: 4.6, CUP: 3.0, WW: 14.4 }); // окно WW точек (дом в мере 2,4): тюльпан в горшке — две трети его
+            exports_243("TULIP", TULIP = { POT: 2.4, STEM: 4.6, CUP: 3.0, WW: 14.4 }); // окно WW точек (дом в мере 2,4): тюльпан в горшке — две трети его
             // ── самолёт: раз за ночь, тому, кто у дома (кухня видна). Решение — чистое: { day, at, atDay } — сутки, когда уже прошёл,
             // когда пройдёт (секунды игры) и на какую ночь назначен; E — { night, near, day, t, rnd } → { fly: начать ли сейчас, st }.
             // Срок — к подходу: ушёл от дома — снят, вернулся — свой новый (иначе вернувшегося встречал бы самолёт с порога)
-            exports_240("PLANE", PLANE = { NEAR: 420, WAIT: [6, 34], LEN: 14, PEAK: 6.5 });
+            exports_243("PLANE", PLANE = { NEAR: 420, WAIT: [6, 34], LEN: 14, PEAK: 6.5 });
         }
     };
 });
-System.register("proto3d/sheet", ["src/world/sky"], function (exports_241, context_241) {
+System.register("proto3d/sheet", ["src/world/sky"], function (exports_244, context_244) {
     "use strict";
     var sky_js_19, SHEET, DARK, CANDLE, WARM_ALWAYS, LIVE_LAMPS, hourOf, lampLit, isCandle, liveLamps, hasLamps, fresh;
-    var __moduleName = context_241 && context_241.id;
+    var __moduleName = context_244 && context_244.id;
     // рисовать на час p: рисунки игры видят этот час при любом шаге; после — час снова по шагу, что бы ни случилось
     function atPhase(p, fn) {
         sky_js_19.printPhase(p);
@@ -104042,7 +104616,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_241, conte
             sky_js_19.printPhase(null);
         }
     }
-    exports_241("atPhase", atPhase);
+    exports_244("atPhase", atPhase);
     // тело карточки c (лист atlas.js: slot — ячейка; thing.body — тело без живого слоя) — один раз, в ячейку: от часа оно
     // не зависит. По нему ищутся лампы; при перепечатке на него ложится одно живое (thing.over) — тело без запечённого
     // холста красится миллисекундами, живое — долями миллисекунды
@@ -104061,7 +104635,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_241, conte
         }
         return g.getImageData(0, 0, s.w, s.h);
     }
-    exports_241("bodyOf", bodyOf);
+    exports_244("bodyOf", bodyOf);
     // лампы тела: точки СВЕЧИ в теле — номера в ячейке. null — ламп нет или тёплое тела не лампа
     function lampsOf(c, body) {
         const T = c.thing, s = c.slot;
@@ -104073,7 +104647,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_241, conte
                 idx.push(i);
         return idx.length ? Int32Array.from(idx) : null;
     }
-    exports_241("lampsOf", lampsOf);
+    exports_244("lampsOf", lampsOf);
     // есть ли в ячейке s листа (data — весь лист, W точек в строке) хоть одна точка СВЕЧИ: у неподвижной постройки без неё
     // тело и не рисуют — от часа она не зависит
     function hasCandle(data, W, s) {
@@ -104083,7 +104657,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_241, conte
                     return true;
         return false;
     }
-    exports_241("hasCandle", hasCandle);
+    exports_244("hasCandle", hasCandle);
     // погасить: точки маски, что в оттиске ещё СВЕЧА, — в НОЧЬ (что рисунок уже закрыл сам, не трогается)
     function douse(data, idx) {
         let n = 0;
@@ -104094,7 +104668,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_241, conte
             }
         return n;
     }
-    exports_241("douse", douse);
+    exports_244("douse", douse);
     // погасить всю свечу оттиска — у ламп живого слоя (LIVE_LAMPS): маски у них нет, живое кладёт лампы поверх тела
     function douseAll(data) {
         let n = 0;
@@ -104105,7 +104679,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_241, conte
             }
         return n;
     }
-    exports_241("douseAll", douseAll);
+    exports_244("douseAll", douseAll);
     // напечатать карточку на фазу p: рисунок ложится заново (redraw) — на час p, тем же шагом, что при сборке листа: в ячейку —
     // готовое тело (c.sheet.body), поверх — живое; нет тела — весь рисунок. Днём лампы тела гаснут, у ламп живого слоя — вся
     // свеча, уже поверх живого. ctx — холст листа. Возвращает данные ячейки (RGBA, slot.w × slot.h)
@@ -104136,13 +104710,13 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_241, conte
         c.sheet.hour = hour;
         return img.data;
     }
-    exports_241("printCard", printCard);
+    exports_244("printCard", printCard);
     // данные ячейки — в данные листа (data — весь лист, W точек в строке)
     function intoSheet(data, W, s, cell) {
         for (let j = 0; j < s.h; j++)
             data.set(cell.subarray(j * s.w * 4, (j + 1) * s.w * 4), ((s.y + j) * W + s.x) * 4);
     }
-    exports_241("intoSheet", intoSheet);
+    exports_244("intoSheet", intoSheet);
     // где новый оттиск ячейки s разошёлся с листом: рамка изменённых точек в точках листа или null — оттиск тот же.
     // В текстуру и в мипы уходит только она: у лампы это несколько точек, а не вся постройка
     function changed(data, W, s, cell) {
@@ -104163,7 +104737,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_241, conte
             }
         return x1 < 0 ? null : { x: s.x + x0, y: s.y + y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
     }
-    exports_241("changed", changed);
+    exports_244("changed", changed);
     // рамка r листа — плотными строками RGBA (так её берёт texSubImage2D)
     function cut(data, W, r) {
         const out = new Uint8Array(r.w * r.h * 4);
@@ -104171,7 +104745,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_241, conte
             out.set(data.subarray(((r.y + j) * W + r.x) * 4, ((r.y + j) * W + r.x + r.w) * 4), j * r.w * 4);
         return out;
     }
-    exports_241("cut", cut);
+    exports_244("cut", cut);
     // ключ оттиска карточки — свёртка её точек в листе (FNV-1a по словам RGBA): одинаковый оттиск — тот же ключ. По нему
     // свет карточки считается один раз на оттиск (main.js lightCard), а не на каждую перепечатку
     function printKey(data, W, c) {
@@ -104182,7 +104756,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_241, conte
                 h = Math.imul(h ^ u[i], 16777619);
         return h >>> 0;
     }
-    exports_241("printKey", printKey);
+    exports_244("printKey", printKey);
     // что перепечатать в этот кадр: карточки, напечатанные не так, как надо в этот час, ближе near к глазу (ex, ez — оси
     // сцены), ближние первыми и не больше n. Дальние ждут, пока к ним подойдут
     function due(list, hour, ex, ez, near = SHEET.NEAR, n = SHEET.PER_FRAME) {
@@ -104197,7 +104771,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_241, conte
         got.sort((a, b) => a[0] - b[0]);
         return got.slice(0, n).map(q => q[1]);
     }
-    exports_241("due", due);
+    exports_244("due", due);
     // мипы рамки (x, y, w, h): она, расширенная до кратной 2^L, и уровни 1…L в ней — средним 2×2 от данных уровня 0
     // (data — весь лист W×H, RGBA по строкам), как generateMipmap. Уровни выше L и всё за рамкой не трогаются
     function mipsOf(data, W, H, x, y, w, h, L = SHEET.MIP) {
@@ -104228,7 +104802,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_241, conte
         }
         return out;
     }
-    exports_241("mipsOf", mipsOf);
+    exports_244("mipsOf", mipsOf);
     return {
         setters: [
             function (sky_js_19_1) {
@@ -104236,7 +104810,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_241, conte
             }
         ],
         execute: function () {
-            exports_241("SHEET", SHEET = {
+            exports_244("SHEET", SHEET = {
                 NEAR: 1600, // ближе — перепечатать: лампа рисунка (3 точки × 2,4 постройки) отсюда — около двух точек кадра 960×540;
                 // дальше перемену почти не видно — допечатается, когда подойдёшь
                 PER_FRAME: 2, // карточек за кадр — не больше,
@@ -104244,31 +104818,31 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_241, conte
                 MIP: 5, // мипы изменённого — до 5-го уровня (там точка — 32×32 листа); выше лампа — сотые доли точки, уровень прежний
                 FADE: 2.5, // свет перепечатанной лампы разгорается и гаснет за 2,5 с (main.js sheetStep): без вспышки; сама лампа — сплошное пятно, сразу
             });
-            exports_241("DARK", DARK = [13, 11, 10, 255]); // погасшее окно — НОЧЬ #0D0B0A
+            exports_244("DARK", DARK = [13, 11, 10, 255]); // погасшее окно — НОЧЬ #0D0B0A
             CANDLE = [226, 138, 58]; // СВЕЧА #E28A3A — так игра пишет лампы и окна (render/archlights.js)
             // тёплое тела, которое не лампа: «угли сбережены» (sprites/arch/axial.js), «горячий коридор в щель» (sprites/arch/now.js)
-            exports_241("WARM_ALWAYS", WARM_ALWAYS = new Set(['вежа с бубном', 'серверный ангар']));
+            exports_244("WARM_ALWAYS", WARM_ALWAYS = new Set(['вежа с бубном', 'серверный ангар']));
             // лампы живого слоя: рисунок игры зажигает их в любой час (лампады в окнах кольца Софии мерцают и днём —
             // sprites/arch/lightgarden.js sofiaLive), а записка (§3, кольцо 3: «гасить днём») просит дня без них. Плоскую игру не
             // трогаем: днём лист гасит всю свечу такой постройки, как лампы тела (под лампадой в теле — НОЧЬ окна)
-            exports_241("LIVE_LAMPS", LIVE_LAMPS = new Set(['Айя-София']));
-            exports_241("hourOf", hourOf = p => sky_js_19.skyAt(p).name);
+            exports_244("LIVE_LAMPS", LIVE_LAMPS = new Set(['Айя-София']));
+            exports_244("hourOf", hourOf = p => sky_js_19.skyAt(p).name);
             // что горит в какой час: лампа и окно тела — от сумерек до рассвета; днём — нет
-            exports_241("lampLit", lampLit = hour => hour !== 'день');
-            exports_241("isCandle", isCandle = (d, k) => d[k + 3] > 200 && Math.abs(d[k] - CANDLE[0]) < 6 && Math.abs(d[k + 1] - CANDLE[1]) < 6 && Math.abs(d[k + 2] - CANDLE[2]) < 6);
+            exports_244("lampLit", lampLit = hour => hour !== 'день');
+            exports_244("isCandle", isCandle = (d, k) => d[k + 3] > 200 && Math.abs(d[k] - CANDLE[0]) < 6 && Math.abs(d[k + 1] - CANDLE[1]) < 6 && Math.abs(d[k + 2] - CANDLE[2]) < 6);
             liveLamps = c => !!(c.thing.loc && LIVE_LAMPS.has(c.thing.loc.name));
             // гаснет ли у карточки что-нибудь днём: лампы тела или лампы живого слоя (main.js: погасить при сборке днём, точки издалека)
-            exports_241("hasLamps", hasLamps = c => !!(c.sheet && (c.sheet.mask || liveLamps(c))));
+            exports_244("hasLamps", hasLamps = c => !!(c.sheet && (c.sheet.mask || liveLamps(c))));
             // напечатана ли карточка так, как надо в час hour: у неподвижной постройки (still) час меняет одно горение ламп —
             // сумерки, ночь и рассвет её не перепечатывают; живой слой рисунка — по каждому часу
-            exports_241("fresh", fresh = (c, hour) => (c.sheet.still ? lampLit(c.sheet.hour) === lampLit(hour) : c.sheet.hour === hour));
+            exports_244("fresh", fresh = (c, hour) => (c.sheet.still ? lampLit(c.sheet.hour) === lampLit(hour) : c.sheet.hour === hour));
         }
     };
 });
-System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/ruins", "proto3d/burn", "proto3d/ways", "proto3d/solrise", "proto3d/burnfire", "proto3d/burnlook", "proto3d/burnrings", "proto3d/doortrail", "proto3d/ruin_quarter", "proto3d/ruinkit", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/ringthings", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "proto3d/inktone", "src/world/arteries", "src/world/disc", "src/world/lake", "src/sprites/locations/canon", "src/world/potemkin", "src/world/placeStamp", "src/render/breath", "proto3d/shell", "proto3d/seam", "proto3d/plate", "proto3d/sky", "proto3d/under", "proto3d/under7", "proto3d/under2", "proto3d/under4", "proto3d/under1", "proto3d/under6", "src/render/mindfx", "proto3d/undersound", "proto3d/oversound", "proto3d/deedsound", "src/world/surface", "proto3d/rest", "proto3d/glassmoss", "src/world/idle", "src/world/whisper", "src/world/quietSound", "src/render/digital", "src/render/ghost", "proto3d/cart", "proto3d/cartmap", "proto3d/carteggs", "proto3d/edge", "proto3d/rot", "proto3d/rimfire", "proto3d/edgew", "src/core/time", "proto3d/fall", "proto3d/waste", "proto3d/talk", "proto3d/deeds", "proto3d/ux", "src/ui/liaison", "proto3d/tulip", "proto3d/sheet", "src/world/folkResidents", "src/world/sky", "src/world/names", "src/ui/signature", "src/content/folk_residents", "src/world/useActions", "src/world/relook"], function (exports_242, context_242) {
+System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/ruins", "proto3d/burn", "proto3d/ways", "proto3d/solrise", "proto3d/burnfire", "proto3d/burnlook", "proto3d/burnrings", "proto3d/doortrail", "proto3d/ruin_quarter", "proto3d/ruinkit", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/ringthings", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "proto3d/inktone", "src/world/arteries", "src/world/disc", "src/world/lake", "src/sprites/locations/canon", "src/world/potemkin", "src/world/placeStamp", "src/render/breath", "proto3d/shell", "proto3d/seam", "proto3d/plate", "proto3d/sky", "proto3d/under", "proto3d/under7", "proto3d/under2", "proto3d/under4", "proto3d/under1", "proto3d/under6", "src/render/mindfx", "proto3d/undersound", "proto3d/oversound", "proto3d/deedsound", "src/world/surface", "proto3d/rest", "proto3d/glassmoss", "src/world/idle", "src/world/whisper", "src/world/quietSound", "src/render/digital", "src/render/ghost", "proto3d/cart", "proto3d/cartmap", "proto3d/carteggs", "proto3d/edge", "proto3d/rot", "proto3d/rimfire", "proto3d/edgew", "src/core/time", "proto3d/fall", "proto3d/waste", "proto3d/talk", "proto3d/deeds", "proto3d/ux", "proto3d/heard", "proto3d/ear", "src/ui/liaison", "proto3d/tulip", "proto3d/sheet", "src/world/folkResidents", "src/world/sky", "src/world/names", "src/ui/signature", "src/content/folk_residents", "src/world/useActions", "src/world/relook"], function (exports_245, context_245) {
     "use strict";
-    var W, terrain_js_3, atlas_js_1, solid_js_1, archvol_js_2, noise_js_1, mesh_js_31, models_js_12, figures_js_2, trees_js_2, town_js_14, ruins_js_1, burn_js_3, ways_js_1, solrise_js_2, burnfire_js_1, burnlook_js_2, burnrings_js_1, doortrail_js_2, ruin_quarter_js_1, ruinkit_js_8, townfar_js_3, wakehouse_js_4, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_2, life_js_2, render_js_2, inktone_js_1, arteries_js_19, disc_js_61, lake_js_8, canon_js_6, potemkin_js_4, placeStamp_js_2, breath_js_7, shell_js_1, seam_js_3, plate_js_1, sky_js_20, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, OSND, deedsound_js_1, surface_js_1, rest_js_1, glassmoss_js_1, idle_js_2, whisper_js_3, quietSound_js_1, digital_js_4, ghost_js_3, cart_js_3, cartmap_js_1, carteggs_js_2, edge_js_2, rot_js_1, rimfire_js_1, edgew_js_2, time_js_27, fall_js_1, waste_js_1, TALK, DEEDS, ux_js_1, liaison_js_2, tulip_js_1, sheet_js_1, folkResidents_js_5, sky_js_21, names_js_6, signature_js_2, folk_residents_js_3, useActions_js_17, relook_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, RECENTER_Y, farOff, RIM, curZone, EDGE_Q, ROT_Q, FALL_Q, FALL_AS, EDGEW_Q, edgeSt, rot, edgeW, edgeWOut, edgeWSaid, rimOn, wordsShown, edgeWMesh, edgeWSim, DRIFT, seam, lastF, medBuf, MOON_INK, NIGHT_ROAD, CARRIERS, patBuf, PAT0, inkBuf, patOf, MED_Q, ringQ, SEAM_Q, UND, UNDER_Q, UNDER_FROM, CART_Q, SKY_PROBE, CART_STYLE, CART_STILL, CART_VIGN, CART_WALK, cart, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, downAt, RELOOK_KEY, saveRelook3, formBack, talkOf, SIT_REACH, DEED_REACH, deedT, DEED_Q, deedAge, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, BSTROKE, shell, worldUp, EYE, STAIR, LEDGE, WAKE_HOUR, DOOR_LINES, onDoorTrail, CRACKLE_R, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, formKeyOf, townSpot, ALL_BUILDS, F0, AHEAD, burnNext, houseNext, bAt, EARTH, locBurns, TOPS, topOf, burntId, EMPTY_TOWN, townEmpty, APART, DUG, MOSS_S, SOOT_S, ASH_SAND, RUIN_SOOT, HOUSE_LAG, HOUSE_FAR, HOUSE_AWAY, HOUSE_REST, houseAt, houseWait, rimOfHouse, houseRim, inFrame, houseSeen, burntHouse, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, wholes, S, HST, saveWoke, houseNow, CALM, TK, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, sheet, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, POT_CONE, POT_TURN, POT_MEMORY, potT, potYaw, potPitch, potFakes, potReveal, potStill, headSway, headSwayT, swayNow, potSeen, revealBuf, figMesh, solFig, solMem, solN, solMesh, solRise, solUp, floors, solidBase, holeBase, rimAt, palAt, palOn, palStay, palPts, noGround, inPoly, pyres, hotBuf, hotNow, hotT, HOT, flameOf, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, KEYS, keysShown, HINT, cartSmall, CART_PREP_MS, told, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, safeTop, cssPx, footing, keys, staleKeys, stick, lookTouch, lookPend, LOOK_TOUCH, plateK, REST_Q, WHISPER_Q, GAZE_ON, SAYS, QUIET, rest, gaze, said, quietSwap, restOff, restNew, whispering, quietHeard, quietAt, quietLast, mossAll, mossJob, mossOf, mossPic, mossN, mossT, underOn, skullMark, restInfo, edgeFont, wantK, NEAR_TOWN, byTown, nearTown, AT_FIRE, atFire, fireAt, litOut, trailAt, palCrack, palEar, palEarAt, palHum, quietNow, LOOSE, SHUT, loose, nearWas, stuckT, holds, inSlab, SIDE, EAR, heard, FLOOR_OF, floorFoot, underFoot, crackClock, cracks, crackN, crackNow, useLab, lookAway, nameOld, lookLines, lookLine, lookTalk, pageAt, shutAt, evAt, lookOwn, lookKept, lookShown, lookPlace, stampFalls, talk, refreshName, tickNow, SKY_TAG3, tulip, planeT, planeSt, TULIP_HOME, PLANE_Q, resLoc, deedLoud, nileTalk, papers, papersHeld, capTimer, ACT, lockOwn, escAt, mouseFine, radioOpen, lockSt, textPicked, lightBuf, lightBufS, lightK, EMPTY, dustBuf, dreamShown, solSparks, FADE_S, fadeMesh, STEP_BACK, FACE, SAY_SEC, HOOKS, dbgOn;
-    var __moduleName = context_242 && context_242.id;
+    var W, terrain_js_3, atlas_js_1, solid_js_1, archvol_js_2, noise_js_1, mesh_js_31, models_js_12, figures_js_2, trees_js_2, town_js_14, ruins_js_1, burn_js_3, ways_js_1, solrise_js_2, burnfire_js_1, burnlook_js_2, burnrings_js_1, doortrail_js_2, ruin_quarter_js_1, ruinkit_js_8, townfar_js_3, wakehouse_js_4, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_2, life_js_2, render_js_2, inktone_js_1, arteries_js_19, disc_js_61, lake_js_8, canon_js_6, potemkin_js_4, placeStamp_js_2, breath_js_7, shell_js_1, seam_js_3, plate_js_1, sky_js_20, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, OSND, deedsound_js_1, surface_js_1, rest_js_1, glassmoss_js_1, idle_js_2, whisper_js_3, quietSound_js_1, digital_js_4, ghost_js_3, cart_js_3, cartmap_js_1, carteggs_js_2, edge_js_2, rot_js_1, rimfire_js_1, edgew_js_2, time_js_27, fall_js_1, waste_js_1, TALK, DEEDS, ux_js_1, heard_js_1, ear_js_1, liaison_js_2, tulip_js_1, sheet_js_1, folkResidents_js_5, sky_js_21, names_js_6, signature_js_2, folk_residents_js_3, useActions_js_17, relook_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, RECENTER_Y, farOff, RIM, curZone, EDGE_Q, ROT_Q, FALL_Q, FALL_AS, EDGEW_Q, edgeSt, rot, edgeW, edgeWOut, edgeWSaid, rimOn, wordsShown, edgeWMesh, edgeWSim, DRIFT, seam, lastF, medBuf, MOON_INK, NIGHT_ROAD, CARRIERS, patBuf, PAT0, inkBuf, patOf, MED_Q, ringQ, SEAM_Q, UND, UNDER_Q, UNDER_FROM, CART_Q, SKY_PROBE, CART_STYLE, CART_STILL, CART_VIGN, CART_WALK, cart, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, downAt, RELOOK_KEY, saveRelook3, formBack, talkOf, SIT_REACH, DEED_REACH, deedT, DEED_Q, deedAge, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, BSTROKE, shell, worldUp, EYE, STAIR, LEDGE, WAKE_HOUR, DOOR_LINES, onDoorTrail, CRACKLE_R, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, formKeyOf, townSpot, ALL_BUILDS, F0, AHEAD, burnNext, houseNext, bAt, EARTH, locBurns, TOPS, topOf, burntId, EMPTY_TOWN, townEmpty, APART, DUG, MOSS_S, SOOT_S, ASH_SAND, RUIN_SOOT, HOUSE_LAG, HOUSE_FAR, HOUSE_AWAY, HOUSE_REST, houseAt, houseWait, rimOfHouse, houseRim, inFrame, houseSeen, burntHouse, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, wholes, S, HST, saveWoke, houseNow, CALM, TK, HEAR_ON, EARS, HO, earOn, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, sheet, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, POT_CONE, POT_TURN, POT_MEMORY, potT, potYaw, potPitch, potFakes, potReveal, potStill, headSway, headSwayT, swayNow, potSeen, revealBuf, figMesh, solFig, solMem, solN, solMesh, solRise, solUp, floors, solidBase, holeBase, rimAt, palAt, palOn, palStay, palPts, noGround, inPoly, pyres, hotBuf, hotNow, hotT, HOT, flameOf, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, KEYS, keysShown, HINT, cartSmall, CART_PREP_MS, told, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, safeTop, cssPx, footing, keys, staleKeys, stick, lookTouch, lookPend, LOOK_TOUCH, plateK, REST_Q, WHISPER_Q, GAZE_ON, SAYS, QUIET, rest, gaze, said, quietSwap, restOff, restNew, whispering, quietHeard, quietAt, quietLast, mossAll, mossJob, mossOf, mossPic, mossN, mossT, underOn, skullMark, restInfo, edgeFont, wantK, NEAR_TOWN, byTown, nearTown, AT_FIRE, atFire, fireAt, litOut, trailAt, palCrack, palEar, palEarAt, palHum, quietNow, LOOSE, SHUT, loose, nearWas, stuckT, holds, inSlab, SIDE, EAR, heard, FLOOR_OF, floorFoot, underFoot, crackClock, cracks, crackN, crackNow, useLab, lookAway, nameOld, lookLines, lookLine, lookTalk, pageAt, shutAt, evAt, lookOwn, lookKept, lookShown, lookPlace, stampFalls, talk, refreshName, tickNow, SKY_TAG3, tulip, planeT, planeSt, TULIP_HOME, PLANE_Q, resLoc, deedLoud, nileTalk, papers, papersHeld, capTimer, ACT, lockOwn, escAt, mouseFine, radioOpen, lockSt, textPicked, lightBuf, lightBufS, lightK, lightG, EMPTY, dustBuf, dreamShown, solSparks, FADE_S, fadeMesh, STEP_BACK, FACE, SAY_SEC, HOOKS, dbgOn;
+    var __moduleName = context_245 && context_245.id;
     // зона мира: кольцо (0 — городок, 1–9 — эпохи, 10+ — за огнём) и сторона (south, north, east, west, plain)
     function sideOf(x, y) {
         if (x > disc_js_61.TOWN.x1 && y < disc_js_61.TOWN.y0) {
@@ -104319,6 +104893,26 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         const a = inT ? 0 : Math.atan2((TW.x0 + TW.x1) / 2 - gx, ((TW.y0 + TW.y1) / 2 - gy) * terrain_js_3.ZS), fx = Math.sin(a), fz = Math.cos(a);
         const sx = fx * 78 + fz * 30, sy = (fz * 78 - fx * 30) / terrain_js_3.ZS;
         return { name: l.npc.startsWith('folk_') ? (l.name || 'житель').toLowerCase() : 'фигура', cx: Math.round(gx), cy: Math.round(gy), start: { x: sx, y: sy, yaw: Math.atan2(sx, -sy * terrain_js_3.ZS) * 180 / Math.PI, pitch: 4 }, phase: 2 };
+    }
+    function earNow() {
+        const A = window.ArdetAudio;
+        if (!A)
+            return null;
+        if (!earOn) {
+            earOn = true;
+            A.onpart = p => ear_js_1.earPart(EARS, p);
+        } // уложенное раньше (заставка началась с нажатия) отдаст сразу
+        ear_js_1.earWork(EARS, 2);
+        const h = A.hearing;
+        if (!h)
+            return null;
+        ear_js_1.earLook(EARS, h.id, h.t, HO);
+        HO.id = h.id;
+        HO.t = h.t;
+        HO.bpm = h.bpm;
+        const k = h.t * h.bpm / 60;
+        HO.pos = !h.bpm ? null : h.at !== undefined ? (h.t - h.at) * h.bpm / 60 : HO.beat === null ? null : k + ((HO.beat - k) % 1 + 1.5) % 1 - 0.5; // где трек, в долях: по разметке, а нет её — по часам уха
+        return HO;
     }
     function solDraw(tk, E) {
         const f = solFig, d = Math.hypot(E.ex - f.p[0], E.ez - f.p[2]), every = !(f.mem.grow > 0) ? 1 : d > 2500 ? 12 : d > 620 ? 6 : 4, was = R.models.get('sol');
@@ -104445,6 +105039,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         const canvas = $('p3c');
         R = render_js_2.createRenderer(canvas, { nightRoad: NIGHT_ROAD });
         R.bstroke = BSTROKE;
+        R.hear = HEAR_ON;
         resize();
         noiseTex = R.noiseTexture(noise_js_1.blueNoise(64), 64);
         if (qn('ui', 1) === 0)
@@ -105053,7 +105648,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 lights.push(...HST.lamps, HST.heart, HST.fill);
             }
             if (id === 'radio' && !broken)
-                figs.push({ p, yaw: 0, l, away: quiet, build: (m, tk) => { m.push().scale(k); town_js_14.radioLight(m, tk); m.pop(); } }); // красный огонь на верхушке мигает
+                figs.push({ p, yaw: 0, l, away: quiet, build: (m, tk0) => { const tk = heard_js_1.radioTk(tk0); m.push().scale(k); town_js_14.radioLight(m, tk); m.pop(); } }); // красный огонь на верхушке мигает; играет музыка — в удар: эфир отсюда
             if (id === 'folk_beacon' && !broken && !movedOut(l)) {
                 // смотритель на площадке — фигурой в свой рост (крой и работа — из таблицы жителей игры)
                 const F = figures_js_2.folkOn(id, l, 0);
@@ -105245,7 +105840,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 // слова осмотра у огня зависят от знакомства (W или «он»): берутся живыми, а не снимком при сборке
                 if (T.look)
                     targets.push({ id: T.id || null, X: p[0], Y: p[1] + 30, Z: p[2], name: '', get look() { return edge_js_2.fireLook(l.look || T.look, edgeSt.open > 0.5); }, ...talkOf(l), shown: () => !edgeWOut, r: 34 });
-                figs.push({ p: fp, yaw: 0, l, build: (m, tk) => models_js_12.buildSmallFire(m, tk) });
+                figs.push({ p: fp, yaw: 0, l, build: (m, tk) => models_js_12.buildSmallFire(m, tk + heard_js_1.HEAR.fire) });
                 blockers.push({ x: l.x - 16, y: l.y + 46, r: 7 });
                 lights.push(fl);
                 continue;
@@ -105913,6 +106508,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         // лист по часу: на какой час напечатан, сколько построек от часа зависит, сколько ещё ждут, сколько перепечатано, самый долгий кадр перепечатки, мс
         window.__p3.sheet = () => sheet && { hour: sheet.hour, cards: sheet.cards.length, lamps: sheet.cards.filter(sheet_js_1.hasLamps).length, stale: sheet.cards.filter(c => !sheet_js_1.fresh(c, sheet.hour)).length, printed: sheet.printed, ms: Math.round(sheet.ms * 10) / 10 };
         window.__p3.sway = swayNow;
+        window.__p3.heard = () => ({ ...heard_js_1.HEAR, bursts: heard_js_1.HEAR.bursts.length, ear: EARS ? EARS.n : null, todo: EARS ? EARS.parts.length : 0, raw: { ...HO } });
         window.__p3.rest = restInfo;
         window.__p3.cracks = () => cracks.map(q => ({ age: S.t - q.t, big: q.big }));
         curZone = zoneOf(S.x, S.y); // зона — по ногам: середина сцены округлена, у самой границы она бывает по ту сторону
@@ -108004,6 +108600,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
     }
     function step(dt) {
         S.t += dt;
+        if (HEAR_ON)
+            heard_js_1.heardStep(dt, earNow(), S.t * 60, !!S.fall);
         if (S.fall) {
             lookLag(dt);
             fallStep(dt);
@@ -108284,7 +108882,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         // W стоит как стоит (вполоборота к огню); за идущим поворачивает только голову — немного и не сразу.
         // Занят он по своему ритму (life.js wMode): каскад, нож на пальце, у огня; от того, рядом ли странник, это не зависит
         if (live && live.w) {
-            const ex = S.x - CX, ez = (S.y - CY) * terrain_js_3.ZS, tkN = TK !== null ? TK : S.t * 60, first = live.mem.tkJ === undefined, night = skyLight().time === 'ночь', J = live.sim.jug;
+            const ex = S.x - CX, ez = (S.y - CY) * terrain_js_3.ZS, tkN = (TK !== null ? TK : S.t * 60) + heard_js_1.HEAR.w, first = live.mem.tkJ === undefined, night = skyLight().time === 'ночь', J = live.sim.jug;
             models_js_12.jugDrive(J, live.mem, t => life_js_2.wMode(t, night), tkN);
             live.yaw = W_YAW + live.turn * models_js_12.sitOf(J); // садясь, поворачивается к огню
             const want = wHeadWant(J, live.yaw, Math.atan2(live.fire[0] - live.w[0], live.fire[2] - live.w[2]), { a: Math.atan2(ex - live.w[0], ez - live.w[2]), d: Math.hypot(ex - live.w[0], ez - live.w[2]) });
@@ -108294,8 +108892,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         // приношение (deeds.js): «Пламя оседает, как весы под гирей, и выпрямляется» — свет с ним
         if (live && live.light) {
             const sk = DEEDS.fireSink(deedAge('campfire'));
-            live.light.boost = (live.w ? live.light.boost : 1) * (1 - 0.5 * sk) * (1 + 0.22 * crackNow());
-        }
+            live.light.boost = (live.w ? live.light.boost : 1) * (1 - 0.5 * sk) * (1 + 0.08 * heard_js_1.HEAR.slow - 0.1 * heard_js_1.HEAR.hush);
+            live.light.full = live.light.boost * (1 + 0.22 * crackNow()) * (1 - 0.22 * heard_js_1.HEAR.hush);
+        } // full — земле; стенам — без щелчка: штрих на них встаёт по порогу, и на каждый щелчок стена дома №7 мигала целиком (замер 28.12)
         focus();
         soundStep(going);
         restTick(dt, going);
@@ -109140,7 +109739,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         const pitch = S.pitch + (fv ? fv.up : 0), cp = Math.cos(pitch), sp = Math.sin(pitch), sn = Math.sin(S.yaw), cs = Math.cos(S.yaw);
         const fwd = [-sn * cp, sp, cs * cp];
         let right = [-cs, 0, -sn], up = render_js_2.V3.cross(right, fwd);
-        const tk = TK !== null ? TK : S.fall ? S.fall.tk : S.t * 60; // шаги мира: живое идёт в том же темпе, что в игре
+        const tk = TK !== null ? TK : S.fall ? S.fall.tk : S.t * 60, tkW = tk + heard_js_1.HEAR.w; // шаги мира: живое идёт в том же темпе, что в игре
         // пробуждение: веки, сборка кадра блоками, голову ведёт маятником (wakehouse.js); «меньше движения» — без шатания
         const wu = S.wake ? S.wake.t / S.wake.len : 1, wb = wakehouse_js_4.wakeBlocks(wu), wakeF = [wakehouse_js_4.wakeLid(wu), wb.coarse, wb.fine, wb.scan];
         {
@@ -109253,7 +109852,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             // обстановка фигурам (распорядок): сутки, сила ветра, где странник, где солнце
             const E = { time: sky.time, wind: wnd.s, wx: wnd.x, ex: eye[0], ez: eye[2], sun: sky.az === undefined ? null : sky.dir, az: sky.az ?? null, el: sky.el ?? 0, tk };
             // Сол: докуда дошёл к нему огонь, высота глаза и точка кадра (издали линии не тоньше неё). Взошёл — собирается своей формой, а не в общем наборе; на горизонте, пока не взошёл, его нет
-            Object.assign(E, { rise: vol ? solRise() : 0, ey: eye[1], px: 2 * tanY / R.h, calm: CALM });
+            Object.assign(E, { rise: vol ? solRise() : 0, ey: eye[1], px: 2 * tanY / R.h, calm: CALM, mus: heard_js_1.HEAR.bass, hit: heard_js_1.HEAR.hit });
             if (solFig) {
                 solFig.up = E.rise > 0 || !solFig.light;
                 if (vol && !(E.rise > 0))
@@ -109333,12 +109932,14 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 const f = live.fire;
                 live.core.clear().move(f[0], f[1], f[2]);
                 live.hull.clear().move(f[0], f[1], f[2]);
-                models_js_12.fireLive(live.core, live.hull, tk, [eye[0] - f[0], eye[1] - f[1], eye[2] - f[2]], DEEDS.fireSink(deedAge('campfire')) - 0.09 * crackNow());
+                models_js_12.fireLive(live.core, live.hull, tk + heard_js_1.HEAR.fire, [eye[0] - f[0], eye[1] - f[1], eye[2] - f[2]], -0.1 * heard_js_1.HEAR.bass - 0.08 * heard_js_1.HEAR.hit + 0.4 * heard_js_1.HEAR.hush + DEEDS.fireSink(deedAge('campfire')) - 0.09 * crackNow());
                 R.setModel('fire-core', live.core.out(), { dynamic: true, shadow: false });
                 R.setModel('fire-hull', live.hull.out(), { dynamic: true, cull: 'front', shadow: false });
-                const sp4 = models_js_12.fireSparks(tk);
+                const sp4 = models_js_12.fireSparks(tk + heard_js_1.HEAR.spark);
                 for (const q of cracks)
                     DEEDS.crackSparks(S.t - q.t, q.big, q.seed, sp4);
+                for (const [t, big, seed] of heard_js_1.HEAR.bursts)
+                    DEEDS.crackSparks(S.t - t, big, seed, sp4);
                 for (let k = 0; k < sp4.length; k += 4) {
                     sp4[k] += f[0];
                     sp4[k + 1] += f[1];
@@ -109361,6 +109962,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     R.setDust(d);
                 }
                 if (live.w) {
+                    const tk = tkW;
                     models_js_12.stepWSim(live.sim, tk, S.wHead); // что на W висит — докачивается до этого шага (phys.js)
                     // издали — из меньшего числа граней и реже: дальше 190 ед. — через кадр, дальше 500 — раз в пять
                     const wd = Math.hypot(eye[0] - live.w[0], eye[2] - live.w[2]), every = wd > 500 ? 5 : wd > 190 ? 2 : 1;
@@ -109391,14 +109993,14 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             HST.heart.X = eye[0];
             HST.heart.Y = eye[1] - 5;
             HST.heart.Z = eye[2];
-            HST.heart.k = on * qn('hk', 0.8);
+            HST.heart.k = on * qn('hk', 0.8) * (1 + 0.15 * heard_js_1.HEAR.bass);
             HST.heart.r = qn('hr', 52);
             HST.fill.X = eye[0];
             HST.fill.Y = eye[1] + 3;
             HST.fill.Z = eye[2];
             HST.fill.k = on * qn('fk', 0.12 + 0.06 * dl);
             HST.lamps.forEach((L, i) => { L.k = HST.gone ? 0 : HL[i].k; });
-            HST.slit = (0.14 + 0.12 * mo) * (1 - dl) + 0.42 * dl;
+            HST.slit = ((0.14 + 0.12 * mo) * (1 - dl) + 0.42 * dl) * (1 + 0.4 * heard_js_1.HEAR.bass);
             HST.beam = wakehouse_js_4.houseBeam(dl, mo, Q.get('beam') === 'sky' ? sky.dir : null);
         }
         // изнанка: свет — уголёк у руки (тёплая сердцевина и круг света); сквозняк того, кто не поздоровался, жмёт круг;
@@ -109512,11 +110114,13 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         lightBuf.fill(0);
         lightBufS.fill(0);
         lightK.fill(0);
+        lightG.fill(0);
         near.forEach(({ L }, i) => {
-            const br = L.fire ? 1 - L.breath * (1 - breath_js_7.breathAt(tk, L.ph)) - L.flicker * 0.25 * Math.sin(tk * 0.31) * Math.sin(tk * 0.117)
-                : 1 - L.breath * (0.5 + 0.5 * Math.sin((tk / 360 + L.ph) * Math.PI * 2)) - L.flicker * 0.3 * Math.sin(tk * 0.15 + i * 2.3);
+            const fl = L.fire ? L.flicker * 0.25 * Math.sin(tk * 0.31) * Math.sin(tk * 0.117) : 0, br = L.fire ? 1 - L.breath * (1 - breath_js_7.breathAt(tk, L.ph))
+                : (1 - L.breath * (0.5 + 0.5 * Math.sin((tk / 360 + L.ph) * Math.PI * 2)) - L.flicker * 0.3 * Math.sin(tk * 0.15 + i * 2.3)) * (L.warm && !L.indoor ? 1 + 0.12 * heard_js_1.HEAR.slow : 1);
             lightBuf.set([L.X, L.Y, L.Z, L.r], i * 4);
             lightK[i] = L.k * br * (L.boost || 1) * (L.indoor ? 1.25 : life_js_2.lampGain(sky.sun, sky.moon)); // в доме темно и днём
+            lightG[i] = L.fire ? L.k * (br - fl) * (L.full || L.boost || 1) * (L.indoor ? 1.25 : life_js_2.lampGain(sky.sun, sky.moon)) * (1 + 0.12 * heard_js_1.HEAR.bass) : lightK[i]; // земле — с ударом и мерцанием, стенам (lightK) — без них
             lightBufS.set(L.S ? [L.S[0], L.S[1], L.S[2], L.r] : [L.X, L.Y, L.Z, L.r], i * 4); // постройкам — у окна тюльпана свет перед стеной (lightOf)
         });
         // шов на ходу (распускается, сборка) и носитель эпохи: по кольцу, где собран мир; ?med=, ?seam= — для снимков пробы
@@ -109535,24 +110139,24 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         } // тон носителя — штриху построек
         const wk = sw && !S.wake ? sw.wake : wakeF, wakeAll = lid.v > 0 ? [Math.max(wk[0], lid.v), wk[1], wk[2], wk[3]] : wk; // веки по воле мира — поверх
         // пластина кольца: зерно, кромка, виньетка, приводка тёплого, волоски (в «меньше движения» их нет); перо — по часу суток
-        const pl = plateNow();
+        const pl0 = plateNow(), pl = heard_js_1.HEAR.hitAt === undefined ? pl0 : { ...pl0, misreg: pl0.misreg + (heard_js_1.HEAR.tear > 0.5 && pl0.misreg > 0 ? 1 : 0), hitAt: heard_js_1.HEAR.hitAt };
         const F = {
             eye, right, up, fwd, tanX, tanY, patY: Math.tan(FOV_Y / 2), near: UND ? 0.5 : NEAR, far: UND ? 8000 : FAR, // под землёй — ближе: у стены под углом глаз за неё не заглядывает
             sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
-            lights: lightBuf, lightsS: lightBufS, lightK, sol: solUp() > 0 && S.vol ? solrise_js_2.lightOf(solUp(), tk, solFig.p, life_js_2.lampGain(sky.sun, sky.moon), CALM) : null, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
-            haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, moonInk: sky.az === undefined ? MOON_INK : 0.4, moonCut: sky.az === undefined ? 1 : 0, fireZ: UND ? 1e9 : 7000, rim: UND ? null : [(disc_js_61.TOWN.x0 + disc_js_61.TOWN.x1) / 2 - S.x, ((disc_js_61.TOWN.y0 + disc_js_61.TOWN.y1) / 2 - S.y) * terrain_js_3.ZS, (disc_js_61.TOWN.x1 - disc_js_61.TOWN.x0) / 2, (disc_js_61.TOWN.y1 - disc_js_61.TOWN.y0) / 2 * terrain_js_3.ZS], rimR: disc_js_61.RINGS_D + disc_js_61.FIRE_W / 2, idZ: 900,
+            lights: lightBuf, lightsS: lightBufS, lightK, lightG, sol: solUp() > 0 && S.vol ? solrise_js_2.lightOf(solUp(), tk, solFig.p, life_js_2.lampGain(sky.sun, sky.moon), CALM) : null, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
+            haze: sky.haze * (1 + 0.5 * heard_js_1.HEAR.slow), fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars * (1 + 0.5 * heard_js_1.HEAR.high), moonPhase: sky.night ? 1 - sky.moon : 0, moonInk: sky.az === undefined ? MOON_INK : 0.4, moonCut: sky.az === undefined ? 1 : 0, fireZ: UND ? 1e9 : 7000, rim: UND ? null : [(disc_js_61.TOWN.x0 + disc_js_61.TOWN.x1) / 2 - S.x, ((disc_js_61.TOWN.y0 + disc_js_61.TOWN.y1) / 2 - S.y) * terrain_js_3.ZS, (disc_js_61.TOWN.x1 - disc_js_61.TOWN.x0) / 2, (disc_js_61.TOWN.y1 - disc_js_61.TOWN.y0) / 2 * terrain_js_3.ZS], rimR: disc_js_61.RINGS_D + disc_js_61.FIRE_W / 2, idZ: 900,
             skyTone: sky.bone, // небо костью (?sky=bone; sky.js skyProbe) — семь чисел: тон у горизонта, к зениту, крутизна, вид солнца, доля виньетки, контур против неба, доля строк развёртки; без флага — нет
             wake: wakeAll,
             plate: pl, mis: plate_js_1.misregAt(pl, tk), scr: CALM ? null : plate_js_1.scratchUniforms(pl, tk / 60, R.w, R.h, plateK()), dry: plate_js_1.penDry(S.phase), tick: tk, glitch: sw ? sw.glitch : 0, gclock: seam_js_3.glitchClock(tk, CALM), seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1, dark: darkF, frost: UND ? UND.frostScreen : 0,
             // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
             wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
             revealN: potN, reveal: revealBuf,
-            front: !UND && burn_js_3.burnsAt(Fnow) ? Fnow : undefined, world: [CX, CY * terrain_js_3.ZS], hot: !UND && burn_js_3.burnsAt(Fnow) ? hotStep(eye, Fnow) : null, breath: breath_js_7.breathAt(tk, 0), pal: palOn ? { tick: tk, wind: [wca * wnd.s * 0.5, wsa * wnd.s * 0.5], pass: HST.inside ? null : [eye[0], eye[2], 1], calm: CALM } : null, // костёр растёт: где огонь, где на мире стоит сцена, вдох углей
+            front: !UND && burn_js_3.burnsAt(Fnow) ? Fnow : undefined, world: [CX, CY * terrain_js_3.ZS], hot: !UND && burn_js_3.burnsAt(Fnow) ? hotStep(eye, Fnow) : null, breath: breath_js_7.breathAt(tk, 0), pal: palOn ? { grow: HEAR_ON ? 0.2 * heard_js_1.HEAR.bass : undefined, tick: tk, wind: [wca * wnd.s * 0.5, wsa * wnd.s * 0.5], pass: HST.inside ? null : [eye[0], eye[2], 1], calm: CALM } : null, // костёр растёт: где огонь, где на мире стоит сцена, вдох углей
             medP: patBuf, // ветка узора носителя (кольца 1–3): новый, прежний
             ink: inkBuf, // доля кости нового и прежнего носителя — штриху построек (строка шва — medLine)
             // край: стена огня, дрожь воздуха у неё, распад за ней и падение (rimfire.js, rotprint.js)
-            flames: rimOn && !UND ? { tick: tk, open: edgeSt.open, wind: [wca * wnd.s, wsa * wnd.s], calm: CALM, pass: rimfire_js_1.rimPass(edgeSt, eye[0], eye[2]) } : null,
-            heat: UND || HST.inside ? 0 : edgeSt.heat,
+            flames: rimOn && !UND ? { grow: HEAR_ON ? 0.2 * heard_js_1.HEAR.bass : undefined, tick: tk, open: edgeSt.open, wind: [wca * wnd.s, wsa * wnd.s], calm: CALM, pass: rimfire_js_1.rimPass(edgeSt, eye[0], eye[2]) } : null,
+            heat: UND || HST.inside ? 0 : Math.min(1, edgeSt.heat * (1 + 0.4 * heard_js_1.HEAR.bass)),
             rot: rotNow(), sink: fv ? { h: fv.h, f: fv.f, kind: S.fall.elem, tick: S.t * 60 } : null,
         };
         R.frame(F);
@@ -109574,7 +110178,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
     // распад кадру: за огнём — по глубине; в падении — всё, что осталось, за полсекунды доходит до конца. ?rot= — для снимков
     function rotNow() {
         const k = ROT_Q !== null ? ROT_Q : S.fall ? Math.min(1, S.fall.level / 100 + S.fall.t * 0.12) : UND ? 0 : rot.level / 100;
-        return k > 0.004 ? { k, tick: S.t * 60, calm: CALM } : null;
+        return k > 0.004 ? { k, tick: S.t * 60 + heard_js_1.HEAR.rot, calm: CALM } : null;
     }
     function wordsOver(F, fv) {
         const u = S.t - edgeWSaid, line = !S.fall && edgeWOut && u >= 0 && u < SAY_SEC, dc = $('p3dream');
@@ -109729,6 +110333,11 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         }
         if (btn)
             btn.classList.remove('on');
+        try {
+            if (window.ArdetAudio && window.ArdetAudio.halt)
+                window.ArdetAudio.halt();
+        }
+        catch (err) { /* и так молчит */ } // раннее нажатие уже завело заставку, а войти некуда
     }
     return {
         setters: [
@@ -109967,6 +110576,12 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             },
             function (ux_js_1_1) {
                 ux_js_1 = ux_js_1_1;
+            },
+            function (heard_js_1_1) {
+                heard_js_1 = heard_js_1_1;
+            },
+            function (ear_js_1_1) {
+                ear_js_1 = ear_js_1_1;
             },
             function (liaison_js_2_1) {
                 liaison_js_2 = liaison_js_2_1;
@@ -110311,6 +110926,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             TK = Q.get('tk') !== null && !isNaN(+Q.get('tk')) ? +Q.get('tk') : null; // остановить живое на шаге (для снимков)
             // сутки идут сами — в игре (как в прежней: 12 минут на круг, world/sky.js); в пробе час стоит, пока его не сменят кнопкой
             // (?clock=1 — пустить и там; ?clock=0 — остановить в игре). На остановленном шаге (?tk) час тоже стоит
+            // мир слышит музыку (heard.js): проба ?hear=1; «меньше движения» и снимок на остановленном шаге — не слышит. Ухо берёт куски трека загодя, работает по паре миллисекунд в кадр
+            HEAR_ON = Q.get('hear') === '1' && !CALM && TK === null, EARS = HEAR_ON ? ear_js_1.makeEar() : null, HO = ear_js_1.silence();
+            earOn = false;
             CLOCK = TK === null && (GAME ? qn('clock', 1) !== 0 : qn('clock', 0) > 0);
             levels = [], targets = [], lights = [], blockers = [];
             archVols = 0; // сколько построек эпох в сцене встало объёмом из плана набора
@@ -110654,7 +111272,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             catch (e) {
                 return false;
             } };
-            lightBuf = new Float32Array(32), lightBufS = new Float32Array(32), lightK = new Float32Array(8), EMPTY = new mesh_js_31.Mesh().out(); // lightBufS — те же огни для построек (у окна тюльпана — перед стеной)
+            lightBuf = new Float32Array(32), lightBufS = new Float32Array(32), lightK = new Float32Array(8), lightG = new Float32Array(8), EMPTY = new mesh_js_31.Mesh().out(); // lightBufS — те же огни для построек (у окна тюльпана — перед стеной)
             dustBuf = null;
             dreamShown = false;
             mindfx_js_1.setDreamPalette({ MP: [138, 141, 143] }); // в объёме зелёного нет: бледный мох сна — пеплом
