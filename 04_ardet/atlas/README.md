@@ -103,5 +103,6 @@
 - `atlas/marks/*.json` — концепция, приём шутки, соль, связи, сверка замысла: предложено помощниками, правится руками, проверка — `node atlas/check_marks.mjs`
 - `atlas/notes.json` — замечания к текстам
 - `atlas/concepts.mjs` — концепции; их текст — `weave/PHILOSOPHY_MAP.md`
+- `atlas/paths.json` — пути идей: станции от начала истории до костра, с источниками. `id` — вещь игры, `at` — встать на её место, `r, s, lat, lon, year` — место из географии мира. О них — `weave/IDEAS_2026-12-28.md`
 - `atlas/tasks.mjs` — эти инструкции
 - `atlas/history.json` — когда что появилось: `HIST=<полная копия истории> node atlas/history.mjs`
