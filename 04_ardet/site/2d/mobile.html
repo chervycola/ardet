@@ -7,10 +7,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 5 017 828. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 5 017 828. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 5 018 304. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 5 018 304. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:title" content="ARDET">
-<meta property="og:description" content="опись листа. знаков: 5 017 828. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<meta property="og:description" content="опись листа. знаков: 5 018 304. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:image" content="https://ardet.art/assets/scenes/entry-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -974,7 +974,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='089bea0 · 2026-12-28';console.log('[оттиск]', '089bea0 · 2026-12-28');
+<script>window.ARDET_BUILD='94d4db5 · 2026-12-28';console.log('[оттиск]', '94d4db5 · 2026-12-28');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_MOBILE=1;window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -37681,14 +37681,14 @@ System.register("render/digital", ["core/time", "core/prefs"], function (exports
     var __moduleName = context_93 && context_93.id;
     function setStill(v) { still = !!v; }
     exports_93("setStill", setStill);
-    // что со строкой сейчас: { kind: 'still'|'jump'|'tear'|'swap'|'drop', dx, at }
-    function digitalState(seed = 0, len = 1) {
+    // что со строкой сейчас: { kind: 'still'|'jump'|'tear'|'swap'|'drop', dx, at }; now — шаг (в объёме часы игры стоят, шаг у него свой)
+    function digitalState(seed = 0, len = 1, now = time_js_15.t) {
         if (prefs_js_3.reducedMotion() || still)
             return { kind: 'still', dx: 0, at: -1 };
-        const w = (time_js_15.t / WINDOW) | 0, inW = time_js_15.t - w * WINDOW;
+        const w = (now / WINDOW) | 0, inW = now - w * WINDOW;
         if (inW >= BURST || hash(w * 733 + seed * 17) >= 0.27)
             return { kind: 'still', dx: 0, at: -1 };
-        const k = (time_js_15.t / STEP) | 0, r = hash(k * 911 + seed * 53 + 3), s = hash(k * 157 + seed * 29) < 0.5 ? -1 : 1;
+        const k = (now / STEP) | 0, r = hash(k * 911 + seed * 53 + 3), s = hash(k * 157 + seed * 29) < 0.5 ? -1 : 1;
         const dx = s * (2 + ((hash(k * 61 + seed) * 2.99) | 0)); // 2–4 точки
         if (r < 0.36)
             return { kind: 'jump', dx, at: -1 };
@@ -37806,6 +37806,13 @@ System.register("world/idle", ["core/time", "render/scaler", "audio/audio", "wor
     exports_94("announce", announce);
     function _resetUnderfoot() { lastSaid = ''; msgLife = 0; currentMsg = ''; idleTimer = 0; }
     exports_94("_resetUnderfoot", _resetUnderfoot);
+    // строка покоя: случайная из словаря, но по его правилам — о месте только виденное (lineOpen), слова ленты только у ленты, имя только
+    // по знакомству. Одна на две игры: в объёме её берёт proto3d/main.js. rnd — жребий 0…1; сказать нечего — пусто
+    function pickIdle(lentaNear = false, rnd = Math.random) {
+        const pool = (lentaNear ? MSGS : QUIET_MSGS).filter(lineOpen);
+        return pool.length ? _underfootLine(pool[Math.floor(rnd() * pool.length)]) : '';
+    }
+    exports_94("pickIdle", pickIdle);
     // lentaNear: странник там, где лента (main.js: кольцо ≥ RINGS); по умолчанию — тихое место
     function update(isMoving, lentaNear = false) {
         if (isMoving) {
@@ -37814,9 +37821,9 @@ System.register("world/idle", ["core/time", "render/scaler", "audio/audio", "wor
         }
         idleTimer++;
         if (idleTimer === LINE_AT) {
-            const pool = (lentaNear ? MSGS : QUIET_MSGS).filter(lineOpen);
-            if (pool.length) {
-                currentMsg = _underfootLine(pool[Math.floor(Math.random() * pool.length)]);
+            const line = pickIdle(lentaNear);
+            if (line) {
+                currentMsg = line;
                 msgLife = 240;
             }
         }
