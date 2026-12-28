@@ -7,10 +7,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 5 035 142. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 5 035 142. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 5 035 372. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 5 035 372. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:title" content="ARDET">
-<meta property="og:description" content="опись листа. знаков: 5 035 142. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
+<meta property="og:description" content="опись листа. знаков: 5 035 372. из них видимых: 1 427. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:image" content="https://ardet.art/assets/scenes/entry-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -974,7 +974,7 @@ html.rm #gw.wake, html.rm #gw.wake.short { animation-name: wakeblurLite; }
 </div>
 
 <canvas id="cur" width="20" height="20"></canvas>
-<script>window.ARDET_BUILD='5e89166 · 2026-12-28';console.log('[оттиск]', '5e89166 · 2026-12-28');
+<script>window.ARDET_BUILD='8625c41 · 2026-12-28';console.log('[оттиск]', '8625c41 · 2026-12-28');
 // порог. вход со стороны холста. освещение не предусмотрено.
 window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_MUSIC_BASE='assets/music/';
 // на таче правый верхний угол занят кнопкой карты — радио левее
@@ -30398,7 +30398,7 @@ System.register("render/hand", [], function (exports_66, context_66) {
 });
 System.register("world/inscriptions", ["core/time", "render/context", "render/scaler", "render/hand", "content/eggs_transfer"], function (exports_67, context_67) {
     "use strict";
-    var time_js_6, context_js_1, scaler_js_11, hand_js_1, hiddenInscriptions, eggs_transfer_js_2, GROUPS, count, wallPhrases, wallProx, byId, locOf, revealHook, SHOW_AT, revealedOf, UNQUOTED, wallWhere, scribble, strokeW, MASKS, PLACES, _scribble, _wallMask, C, U, S, T, TOWN, _colors;
+    var time_js_6, context_js_1, scaler_js_11, hand_js_1, hiddenInscriptions, eggs_transfer_js_2, GROUPS, count, wallPhrases, wallRows, wallProx, byId, locOf, revealHook, SHOW_AT, revealedOf, UNQUOTED, wallWhere, scribble, strokeW, MASKS, PLACES, _scribble, _wallMask, C, U, S, T, TOWN, _colors;
     var __moduleName = context_67 && context_67.id;
     // фразы стены рядами: по ручной разметке или по запятым и кавычкам — [[ряд, ряд], [ряд], …]
     function phraseRows(id) {
@@ -30631,7 +30631,7 @@ System.register("world/inscriptions", ["core/time", "render/context", "render/sc
         }
     }
     exports_67("draw", draw);
-    // для проверок и листа-пробы: надпись места проступила целиком
+    // для проверок и листа-пробы: надпись места проступила целиком; этим же объём говорит осмотру, что стена прочитана
     function _revealNow(locId) { wallProx[locId] = SHOW_AT + 120; }
     exports_67("_revealNow", _revealNow);
     function _hideAll() { for (const k of Object.keys(wallProx))
@@ -30682,6 +30682,8 @@ System.register("world/inscriptions", ["core/time", "render/context", "render/sc
             count = (s, ch) => s.split(ch).length - 1;
             // фразы стены — мыслями на сцене (world/heard.js): ряды одной фразы идут подряд
             exports_67("wallPhrases", wallPhrases = id => phraseRows(id).map(r => r.join(' ')));
+            // они же рядами: в объёме буквы на стене настоящие, и разбивка строк своя (proto3d/wallhand.js)
+            exports_67("wallRows", wallRows = phraseRows);
             wallProx = {};
             // локации по id — один раз (надписей на постройках эпох сотня)
             byId = null;
