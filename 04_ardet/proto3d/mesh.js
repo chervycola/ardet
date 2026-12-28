@@ -268,7 +268,7 @@ export class Mesh {
     }
     return this.loft({ J: n, K, p: R }, { ...o, open: true, crease: o.soft ? null : [K >> 1] });
   }
-  // готовая форма T (другой Mesh, собранный раз) — на место: те же грани под нынешним поворотом; номера — свои
+  // готовая форма T (другой Mesh, собранный раз) — на место: те же грани под нынешним поворотом; номера — свои (id — один на всё, keep — как в заготовке)
   stamp(T, o = {}) {
     const P = this.p, N = this.n, A = this.a, U = this.q, I = this.i, m = this.M, base = P.length / 3, n = T.p.length / 3, map = STAMP_ID.fill(0), one = o.id !== undefined ? o.id / 255 : 0;
     // длина поворота (штамп бывает с масштабом): нормаль — единичная
@@ -276,7 +276,7 @@ export class Mesh {
     for (let i = 0, a = 0; i < n * 3; i += 3, a += 4) {
       const x = T.p[i], y = T.p[i + 1], z = T.p[i + 2], u = T.n[i] * sc, v = T.n[i + 1] * sc, w = T.n[i + 2] * sc, g = Math.round(T.a[a + 2] * 255);
       P.push(m[0] * x + m[3] * y + m[6] * z + m[9], m[1] * x + m[4] * y + m[7] * z + m[10], m[2] * x + m[5] * y + m[8] * z + m[11]); N.push(m[0] * u + m[3] * v + m[6] * w, m[1] * u + m[4] * v + m[7] * w, m[2] * u + m[5] * v + m[8] * w);
-      A.push(T.a[a], T.a[a + 1], one || (map[g] || (map[g] = this.id())) / 255, T.a[a + 3]); U.push(T.q[a], T.q[a + 1], T.q[a + 2], T.q[a + 3]);
+      A.push(T.a[a], T.a[a + 1], one || (o.keep ? T.a[a + 2] : (map[g] || (map[g] = this.id())) / 255), T.a[a + 3]); U.push(T.q[a], T.q[a + 1], T.q[a + 2], T.q[a + 3]);
     }
     const t = T.i; for (let i = 0; i < t.length; i += 3) I.push(base + t[i], base + t[i + 1], base + t[i + 2]);
     return this;

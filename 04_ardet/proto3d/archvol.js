@@ -179,6 +179,16 @@ export function layoutOf(log, planH) {
     const d = Math.max(1, Math.min(p.w, m.D));
     if (base) set(p, 'body', base.zf, Math.max(base.zb, base.zf - d)); else set(p, 'body', m.zc + d / 2, m.zc - d / 2);
   }
+  // 7 — круглое стоит на том, что под ним: разошлись по глубине (низ — вровень с лицом хозяина, верх — по середине массы) — верхнее переезжает на ось нижнего, и всё, что на нём, — с ним.
+  // Так висели в воздухе голова каменной бабы, верхушки минаретов, маковка ставкирки
+  for (const p of [...live].sort((a, b) => b.y1 - a.y1)) {
+    if (p.kind === 'cap' && p.host && p.host.dz) { p.dz = p.host.dz; for (const k of ['zf', 'zb', 'zc']) p[k] += p.dz; continue; }
+    if (p.kind !== 'lathe' && p.kind !== 'pillar') continue;
+    const Q = live.filter(q => q !== p && (q.kind === 'lathe' || q.kind === 'pillar' || q.kind === 'cap') && Math.abs(p.y1 - q.y0) <= 1.5 && Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0) >= 0.5 * Math.min(p.w, q.w) && p.w <= 1.8 * q.w);
+    if (!Q.length || Q.some(q => Math.min(p.zf, q.zf) - Math.max(p.zb, q.zb) > -0.5)) continue;                       // под ним есть хоть одна опора на его глубине — стоит
+    const q = p.kind === 'lathe' ? Q[0] : Q.find(q => q.dz); if (!q) continue;                                         // шпиль едет только за тем, на чём стоит
+    p.dz = q.zc - p.zc; for (const k of ['zf', 'zb', 'zc']) p[k] += p.dz;
+  }
   return { parts, D, masses: [...masses.values()] };
 }
 

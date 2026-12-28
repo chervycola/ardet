@@ -56,6 +56,8 @@ function phraseRows(id) {
 }
 // фразы стены — мыслями на сцене (world/heard.js): ряды одной фразы идут подряд
 export const wallPhrases = id => phraseRows(id).map(r => r.join(' '));
+// они же рядами: в объёме буквы на стене настоящие, и разбивка строк своя (proto3d/wallhand.js)
+export const wallRows = phraseRows;
 const wallProx = {};
 // локации по id — один раз (надписей на постройках эпох сотня)
 let byId = null;
@@ -273,6 +275,6 @@ export function draw(camera, locations) {
     }
   }
 }
-// для проверок и листа-пробы: надпись места проступила целиком
+// для проверок и листа-пробы: надпись места проступила целиком; этим же объём говорит осмотру, что стена прочитана
 export function _revealNow(locId) { wallProx[locId] = SHOW_AT + 120; }
 export function _hideAll() { for (const k of Object.keys(wallProx)) delete wallProx[k]; }
