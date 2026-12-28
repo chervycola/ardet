@@ -50,7 +50,14 @@ export const TASKS = [
 Проверь: чувствуется ли замысел «{essence}»; нет ли двух вещей об одном; есть ли, где остановиться; не пусто ли на дороге; не спорят ли тексты.
 Сними три кадра с дороги (npm run build:proto3d, node proto3d/shot.mjs /tmp/a.png "scene=xy:{x},{y}&phase=0.25&ui=0" 960x540).
 Ответ — список: что оставить, что убрать, что поправить, что добавить. Не больше десяти строк. Ничего не чини.` },
+  { id: 'path', n: 'Поставить следующую вещь пути', for: 'path', t: `Поставь в игре ardet следующую вещь одного из путей идей — одну, но хорошо.
+Прочти: 04_ardet/weave/LINKS.md (что уже стоит, с чем связано, что дальше) и 04_ardet/{card} — как образец записи. Станции без вещи — в 04_ardet/atlas/paths.json: у них нет id; поле g говорит, чего не хватает.
+Выбери одну. Открой её источник и проверь факт. Найди пустое место у дороги её кольца и стороны: cd 04_ardet && node atlas/place.mjs.
+Вещь молчит: ни имени, ни осмотра. С дороги читается силуэтом, вблизи — одна подробность, одна точная странность. К игроку не поворачивается, себя не объясняет.
+Сделай: сборщик и строку put(…) в proto3d/pathways.js; запись в atlas/links.json (id, n, path, st, c, w, eye, was, rhyme, unsaid, next, src); id — станции в atlas/paths.json.
+Нужны слова — предложи их там же, в поле words: в игру они попадут после слова автора.
+Проверь: кадры с дороги днём и ночью (npm run build:proto3d, node proto3d/shot.mjs /tmp/a.png "scene=at:<id>&phase=0.25&ui=0" 960x540, потом phase=0.75), ONLY='вещ. пути|вещи путей' node test/proto3d.mjs, node atlas/build.mjs.` },
 ];
 // какие дела подходят вещи: чего у неё нет — то и предлагаем первым
-export function tasksFor(t) { const L = []; if (t.form === 'карточка' && t.k !== 'след' && t.k !== 'табличка') L.push('form'); if (t.k === 'фигура' && !t.talk) L.push('talk'); if (!t.use && t.k !== 'табличка' && t.k !== 'след' && !/^U\d/.test(t.id)) L.push('use'); L.push('text', 'eye', 'link'); return L; }
+export function tasksFor(t) { if (t.k === 'вещь пути') return ['path', 'eye', 'link']; const L = []; if (t.form === 'карточка' && t.k !== 'след' && t.k !== 'табличка') L.push('form'); if (t.k === 'фигура' && !t.talk) L.push('talk'); if (!t.use && t.k !== 'табличка' && t.k !== 'след' && !/^U\d/.test(t.id)) L.push('use'); L.push('text', 'eye', 'link'); return L; }
 export const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v[k] === undefined || v[k] === null || v[k] === '' ? '—' : String(v[k])));
