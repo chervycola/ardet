@@ -100,6 +100,7 @@ const SHT = await import('../proto3d/sheet.js');              // лист рис
 const SKYM = await import('../proto3d/sky.js');              // пробы Д1 и Д2 критики 22.12: небо костью днём, свой свет сумерек и рассвета
 const CRT = await import('../proto3d/cart.js');               // вагонетка: сеть, ход, круг, станции (план подземки, этап 0)
 const CMAP = await import('../proto3d/cartmap.js');           // карта вагонетки: рисунок в буфер кодов
+const BLK = await import('../proto3d/blackout.js');           // браузер отобрал видеокарту: чёрный экран при живых буквах
 const CEGG = await import('../proto3d/carteggs.js');          // пасхалки вагонетки: пятно-след, звон по кольцу, «раз — потом два», кот, ниши, эхо тупика
 const UX = await import('../proto3d/ux.js');                 // ввод и бумага: фокус, касание, клавиши, строка клавиш (прогоны UX 21.12)
 const OVS = await import('../proto3d/oversound.js'), USD = await import('../proto3d/undersound.js'), DSD = await import('../proto3d/deedsound.js'), SGR = await import('../proto3d/soundgrain.js');   // звук наверху: голоса, общий контекст, дела, зёрна
@@ -11360,6 +11361,27 @@ hearTest('мусор на входе и счёт: пустой анализат�
 const HD = await import('../proto3d/heard.js');
 const hdRun = (raw, sec, { fps = 60, t0 = 0, each = () => {}, keep = false } = {}) => { if (!keep) HD._resetHear(); const n = Math.round(sec * fps); for (let i = 0; i < n; i++) { const t = t0 + i / fps; HD.heardStep(1 / fps, raw(t), t * 60); each(t, HD.HEAR); } return HD.HEAR; };
 const hdRaw = (o = {}) => ({ id: 'title', t: 0, bpm: 103, pos: null, level: 0, bass: 0, mid: 0, high: 0, hit: 0, hits: 0, ...o }), HD0 = ['on', 'bass', 'mid', 'high', 'hit', 'tear', 'level', 'slow', 'hush'];
+test('картина пропала: отдали видеокарту — мир собирается заново, не отдали — страница обновляется сама, дважды подряд — говорим причину; свёрнутая не в счёт', () => {
+  const run = (B, sec, o = {}) => { for (let t = 0; t < sec; t += 0.1) { const w = BLK.blackStep(B, 0.1, o); if (w) return w; } return null; };
+  { const B = BLK.makeBlack(); eq(BLK.blackStep(B, 1), null, 'картина на месте:'); ok(BLK.blackLost(B) && !BLK.blackLost(B), 'одна пропажа посчитана дважды'); eq([B.n, B.thrift, run(B, 3)], [1, 1, null], 'ждём:');
+    B.back = true; eq([run(B, 2, { busy: true }), run(B, 1), B.lost], [null, 'build', false], 'мир ещё собирается вхолостую · отдали:'); }
+  { const B = BLK.makeBlack(); BLK.blackLost(B); eq([run(B, 60, { seen: false }), run(B, BLK.BLACK.WAIT - 0.5), run(B, 1), run(B, 30)], [null, null, 'load', null], 'страница свёрнута · ждём · обновить · один раз:'); }
+  { const B = BLK.makeBlack(); BLK.blackLost(B, 1); eq(B.thrift, 0, 'свернули страницу — беречь кадр не за что:'); }
+  // через обновление: место, час и взгляд — пока записка свежая; бережность — и потом; обновлялись дважды — говорим
+  { const B = BLK.makeBlack(); BLK.blackLost(B); const raw = BLK.blackNote(B, 1000, { x: 11560.04, y: 11790, yaw: 2.3, phase: 0.75 }), A = BLK.makeBlack(); eq([BLK.blackRead(A, raw, 1020), A.tries, A.thrift], [{ x: 11560, y: 11790, yaw: 2.3, phase: 0.75 }, 1, 1], 'обновилась:');
+    BLK.blackLost(A); const C2 = BLK.makeBlack(); BLK.blackRead(C2, BLK.blackNote(A, 1040, { x: 1, y: 2, yaw: 0, phase: 0 }), 1050); eq(C2.tries, 2, 'дважды:'); BLK.blackLost(C2); eq(run(C2, 9), 'tell', 'третий раз — причина словами:');
+    const D = BLK.makeBlack(); eq([BLK.blackRead(D, raw, 1000 + BLK.BLACK.FRESH), D.tries, D.thrift], [null, 0, 1], 'записка старая:'); const E = BLK.makeBlack(); eq([BLK.blackRead(E, BLK.blackNote(B, 5, { x: NaN, y: NaN, yaw: 0, phase: 0 }), 6), E.tries], [null, 1], 'места нет (дом, падение, изнанка):');
+    for (const q of [null, '', '{', '7', '[]', '{"at":"x"}']) eq(BLK.blackRead(BLK.makeBlack(), q, 10), null, 'чужая записка ' + q + ':'); }
+  // точка кадра: SE 2020 — как у прочих айфонов, стол — прежний
+  eq([BLK.dotOf(750, 1334, 2, { touch: true }), BLK.dotOf(828, 1792, 2, { touch: true }), BLK.dotOf(1170, 2532, 3, { touch: true }), BLK.dotOf(1920, 1080), BLK.dotOf(1280, 720), BLK.dotOf(3840, 2160, 2), BLK.dotOf(5120, 2880, 2)], [2, 2, 2, 2, 1, 4, 5], 'точка кадра (SE 2020 · 11 · 13 · столы):');
+  eq([1, 2].map(k => BLK.dotOf(750, 1334, 2, { touch: true, thrift: k })), [3, 3], 'бережный кадр SE:'); ok(BLK.dotOf(1920, 1080, 1, { thrift: 2 }) === 3, 'столу после пропажи — на ступень крупнее, не больше');
+  // проводка: холст слышит пропажу, рисовальщик собирается заново, цикл кадра не встаёт от одной ошибки, телефон не просит карту посильнее
+  const mn = read('../proto3d/main.js'), sh = read('../proto3d/shell.js');
+  ok(/addEventListener\('webglcontextlost', e => \{ e\.preventDefault\(\);/.test(mn) && /addEventListener\('webglcontextrestored', \(\) => \{ black\.back = true; \}\)/.test(mn), 'холст пропажи не слышит');
+  ok(/const loop = now => \{\s*requestAnimationFrame\(loop\);/.test(mn) && /if \(black\.lost\) \{ glassStep\(dt\); return; \}/.test(mn) && /catch \(e\) \{ frameFail\(e\); \}/.test(mn), 'ошибка в кадре останавливает картину насовсем');
+  ok(/power: TOUCH \? 'default' : 'high-performance'/.test(mn) && /if \(h\.black && h\.black\(\)\) back\(\{ here: true \}\);/.test(sh) && /if \(r && r\.here\) \{ h\.enter\(\{ quiet: true \}\); return; \}/.test(sh), 'после обновления страницы странник не там, где стоял');
+  ok(/for \(const cv of \[\.\.\.tones, decal, decalA\]\) if \(cv\) cv\.width = cv\.height = 0;/.test(mn), 'холсты земли держат память телефона после того, как ушли на видеокарту');
+});
 test('картинка слышит музыку · тихо — ровно нули, кадр прежний; трек кончился — всё сходит к нулю само, часы вещей замирают без рывка назад; мир стоит (падение) — не слышит', () => {
   hdRun(() => null, 3); eq([...HD0, 'w', 'spark', 'rot', 'fire'].map(k => HD.HEAR[k]), Array(13).fill(0), 'без музыки не нули:'); eq([HD.HEAR.hitAt, HD.HEAR.bursts.length, HD.radioTk(777)], [undefined, 0, 777], 'удар без музыки:');
   const loud = t => hdRaw({ id: 'brainrot', bpm: 137, t, pos: t * 137 / 60, level: 1, bass: 1, mid: 1, high: 1, hit: 1, hits: 1 }); hdRun(loud, 8); ok(HD0.slice(0, 8).every(k => HD.HEAR[k] > 0.9 && HD.HEAR[k] <= 1), 'громкая музыка: ' + HD0.map(k => k + ' ' + HD.HEAR[k].toFixed(2)));

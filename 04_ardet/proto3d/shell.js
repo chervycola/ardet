@@ -124,14 +124,24 @@ export function initShell(h) {
     if (entry) entry.style.display = 'none';
     document.documentElement.classList.add('p3in');
     const r = resume; resume = null;
+    if (r && r.here) { h.enter({ quiet: true }); return; }   // страница обновилась из-за пропавшей картины: мир уже собран там, где он стоял
     if (r && h.jump({ x: r.x, y: r.y, phase: r.phase }, true)) return;   // лист обновился под рукой: на то же место и в тот же час, без пробуждения
     h.enter({ quiet: false });
   }
+  // на то же место, без заглавной и без пробуждения. Жеста входа не было — звук разблокирует первое же нажатие (заставка при этом не играет: эфир — по месту)
+  const back = r => {
+    resume = r; want = true;
+    const wake = () => { try { if (window.ArdetAudio) window.ArdetAudio.unlock(); } catch (e) { /* звука нет */ } for (const ev of ['pointerdown', 'keydown']) window.removeEventListener(ev, wake, true); };
+    for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, wake, true);
+    tryEnter();
+  };
   const title = initTitle({ onGo: go });
   // ранний FALL IN (У5): кнопку видно раньше, чем мир её слышит, — нажатие поймал встроенный скрипт страницы (build.js EARLY_GO);
   // теперь кнопку слушает заглавная, а нажатие не теряется: вход — как будто нажали сейчас
   if (typeof window.__fallInOff === 'function') { try { window.__fallInOff(); } catch (e) { /* ловить больше нечего */ } }
   if (window.__fallIn && title) title.go(true);
+
+  if (h.black && h.black()) back({ here: true });            // браузер забирал видеокарту, страница обновилась сама (blackout.js)
 
   // связь с канцелярией — тот же модуль, что в интерактивной версии
   if (liaisonOn()) {
@@ -150,11 +160,7 @@ export function initShell(h) {
       // лист обновился под рукой — странник там, где стоял: без заглавной и без пробуждения; был дома — проснётся дома
       resume: r => {
         if (entered || !r || r.where !== 'street' || !Number.isFinite(r.x) || !Number.isFinite(r.y)) return;
-        resume = { x: r.x, y: r.y, phase: r.phase }; want = true;
-        // жеста входа не было — звук разблокирует первое же нажатие (заставка при этом не играет: эфир — по месту)
-        const wake = () => { try { if (window.ArdetAudio) window.ArdetAudio.unlock(); } catch (e) { /* звука нет */ } for (const ev of ['pointerdown', 'keydown']) window.removeEventListener(ev, wake, true); };
-        for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, wake, true);
-        tryEnter();
+        back({ x: r.x, y: r.y, phase: r.phase });
       },
     });
   }

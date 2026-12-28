@@ -1989,8 +1989,9 @@ const INK0 = new Float32Array(72).map((_, i) => Math.min(i % 36, 32) / 32);
 
 // nightRoad — ночная дорога (terrain.js nightRoadOf: both — вид по умолчанию, edges и surface — для сравнения): земля печатает
 // полотно дорог ночью; null (?nightroad=0 в main.js; и когда рисовальщику его не дали) — шейдер земли прежний, без ветки
-export function createRenderer(canvas, { nightRoad = null } = {}) {
-  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+// power — просить ли у браузера карту посильнее: телефону — нет (у таких страниц он отбирает картину первой: blackout.js)
+export function createRenderer(canvas, { nightRoad = null, power = 'high-performance' } = {}) {
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: power });
   if (!gl) throw new Error('WebGL2 недоступен');
   const P = {
     terrain: program(gl, TERRAIN_VS, nightRoad ? defineIn(TERRAIN_FS, 'NIGHT_ROAD') : TERRAIN_FS), terrainD: program(gl, TERRAIN_VS, TERRAIN_DEPTH_FS),

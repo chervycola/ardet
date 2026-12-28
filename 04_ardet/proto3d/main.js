@@ -55,6 +55,7 @@ const TOWN_BUILDS = [...TOWN_NEAR, ...FAR_BUILDS, ...ROAD_A, ...ROAD_B, ...FIELD
 import { buildTrain, buildSteam, buildMachinist, trainPoint, TRAIN_K, TRAIN_CAB, TRAIN_STACK, TRAIN_FEET, buildDumpster, buildDumpsterLive, stepDemon, DUMP_FEET } from './wrecks.js';
 import { timeOf, condOf, folkLife, easeTo, turnTo, workPhase, wMode, demonWind, clockStep, daylightOf, lampGain } from './life.js';
 import { createRenderer, shadowMatrices, V3, lowKey } from './render.js';
+import { BLACK, makeBlack, blackStep, blackLost, blackNote, blackRead, dotOf } from './blackout.js';   // браузер отобрал видеокарту: холст чёрный, а буквы живы (слово автора 28.12)
 import { inkTone, INK_STRIDE } from './inktone.js';           // доля кости носителя кадра — штриху построек (render.js SOLID_FS bstroke)
 import { RAISED } from '../src/world/arteries.js';
 import { ringAt, TOWN, RINGS, RINGS_D, FIRE_W } from '../src/world/disc.js';
@@ -372,8 +373,11 @@ let CX = 0, CY = 0;                                     // середина ме
 // целые вещи развалин в этой сцене: { id, key — форма у рисовальщика, X, Z, R, k — насколько проступила, 0…1 }
 let wholes = [];
 
+// страница обновилась сама, потому что пропала картина (blackout.js): где странник стоял; место берётся раз, бережность помнится, пока жива вкладка
+const black = makeBlack(), blackAt = GAME ? (() => { try { const at = blackRead(black, sessionStorage.getItem(BLACK.KEY), Date.now() / 1000); if (at) sessionStorage.setItem(BLACK.KEY, JSON.stringify({ at: Date.now() / 1000, tries: black.tries, thrift: black.thrift })); return at; } catch (e) { return null; } })() : null;
+if (Q.get('thrift') !== null) black.thrift = clamp(Math.round(qn('thrift', 0)), 0, 2);   // ?thrift=1 — бережный кадр сразу (для сравнения)
 const S = {
-  scene: sceneOf(Q.get('scene')) ? Q.get('scene') : 'wake',
+  scene: blackAt ? 'xy:' + blackAt.x + ',' + blackAt.y : sceneOf(Q.get('scene')) ? Q.get('scene') : 'wake',
   x: 0, y: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, camY: 0, bob: 0, phaseI: 0, phase: 0, mode: qn('mode', 1), vol: qn('vol', 1) > 0, hatch: qn('hatch', 1) > 0, fine: qn('fine', 1) > 0, gale: clamp(Math.round(qn('gale', 0)), 0, 2),
   t: 0, focus: null, lookOpen: false, wHead: 0, busy: false, seated: false, wake: null, fall: null,
   held: GAME, wakeDue: false,                            // игра: пока заглавная — мир стоит; пробуждение начнётся со входом
@@ -512,17 +516,67 @@ function blockedAt(x, y, pad = 5) {
 
 function say(msg) { if (seam || S.fall) return; const el = $('p3load'); if (el) { el.hidden = false; el.textContent = GAME ? 'собираю мир игры — несколько секунд' : msg; } }   // на шве сборку показывает изнанка, не строка
 
+// ── картина пропала (blackout.js) ── телефон отобрал видеокарту: ждём её, собираем мир на том же месте, а не отдаёт — обновляем страницу и встаём туда же
+const TOUCH = !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+let hidAt = -Infinity, badFrames = 0, probe2 = null;     // hidAt — когда страницу прятали; probe2 — жив ли обычный холст: у айфона вместе с картиной гибнут и они
+document.addEventListener('visibilitychange', () => { hidAt = performance.now(); });
+const epoch = () => Date.now() / 1000;
+function glassOn() {                                     // рисовальщик заново: на том же холсте, в той же мере
+  R = createRenderer($('p3c'), { nightRoad: NIGHT_ROAD, power: TOUCH ? 'default' : 'high-performance' });
+  R.bstroke = BSTROKE; R.hear = HEAR_ON; resize(); noiseTex = R.noiseTexture(blueNoise(64), 64);
+}
+function glassGuard(canvas) {
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (S.t > 90) black.tries = 0; if (blackLost(black, document.hidden ? 0 : (performance.now() - hidAt) / 1000)) { if (!S.fall) { seam = null; if (shell) shell.seam('cancel', {}); } say('собираю мир заново'); } });
+  canvas.addEventListener('webglcontextrestored', () => { black.back = true; });
+  try { probe2 = document.createElement('canvas'); probe2.width = probe2.height = 320; const g = probe2.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 320); } catch (e) { probe2 = null; }
+}
+const canvasAlive = () => { try { return !probe2 || probe2.getContext('2d').getImageData(160, 160, 1, 1).data[0] > 200; } catch (e) { return true; } };
+function glassReload() {
+  saveBurn(); try { const at = !S.held && !S.fall && !S.wake && !UND && !cart && !HST.inside; sessionStorage.setItem(BLACK.KEY, blackNote(black, epoch(), at ? { x: S.x, y: S.y, yaw: S.yaw, phase: S.phase } : { x: NaN, y: NaN, yaw: 0, phase: S.phase })); } catch (e) { /* не помнится — проснётся дома */ }
+  location.reload();
+}
+function glassStep(dt) {
+  const w = blackStep(black, dt, { seen: !document.hidden, busy: S.busy });
+  if (w === 'load') { glassReload(); return; }
+  if (w === 'tell') { const el = $('p3load'); if (el) { el.hidden = false; el.textContent = 'браузер забрал у страницы видеокарту: закрой лишние вкладки и открой игру заново'; } return; }
+  if (w !== 'build') return;
+  if (!canvasAlive()) { glassReload(); return; }          // рисунки мира тоже погибли — собирать не из чего
+  try { glassOn(); } catch (e) { black.lost = true; return; }   // отобрали снова — ждём дальше
+  if (S.fall) return;                                     // падает — дом соберётся сам
+  if (cart) { loadCart().catch(fail); return; }
+  if (UND) { const at = [S.x, S.y, S.yaw]; loadUnder(UND.key).then(() => { if (UND && UND.P.floor(at[0] - CX, (at[1] - CY) * ZS) !== null) { S.x = at[0]; S.y = at[1]; S.yaw = at[2]; } }, fail); return; }
+  if (S.held) { loadScene(S.scene, true).catch(fail); return; }
+  moveTo({ x: S.x, y: S.y }, false, true);
+}
+// кадр бросил ошибку: прежде цикл на этом вставал насовсем. Теперь следующий кадр пробует снова; ошибка уходит в журнал браузера, а не напечаталось две
+// секунды подряд — причина строкой: с чужого телефона журнала не прочесть
+function frameFail(e) {
+  if (++badFrames === 1) setTimeout(() => { throw e; }, 0);
+  if (badFrames === 120) { const el = $('p3load'); if (el) { el.hidden = false; el.textContent = 'кадр не печатается: ' + (e && e.message || e); } }
+}
+// ?diag=1 — что за телефон и что с картиной, строками поверх кадра: снимок экрана вместо журнала браузера
+function diagLines() {
+  const pre = document.createElement('pre'), errs = [], add = m => { errs.push(String(m).slice(0, 160)); if (errs.length > 5) errs.shift(); }; pre.id = 'p3diag';
+  pre.style.cssText = 'position:fixed;left:8px;top:calc(8px + env(safe-area-inset-top, 0px));right:8px;z-index:2147483647;margin:0;padding:8px;background:#0D0B0A;color:#D9CFB8;font:11px/1.4 monospace;white-space:pre-wrap;pointer-events:none';
+  document.body.append(pre); addEventListener('error', e => add(e.message)); addEventListener('unhandledrejection', e => add('обещание: ' + (e.reason && e.reason.message || e.reason)));
+  let frames = 0, at = performance.now(); const count = () => { frames++; requestAnimationFrame(count); }; requestAnimationFrame(count);
+  setInterval(() => {
+    const now = performance.now(), fps = frames * 1000 / (now - at), gl = R && R.gl, x = gl && !gl.isContextLost() && gl.getExtension('WEBGL_debug_renderer_info'), os = /OS (\d+[_\d]*)|Android [\d.]+|Windows NT [\d.]+|Mac OS X [\d_.]+/.exec(navigator.userAgent); frames = 0; at = now;
+    pre.textContent = ['оттиск ' + (window.ARDET_BUILD || 'локальный') + ' · ' + (os ? os[0] : '?') + ' · Safari ' + ((/Version\/([\d.]+)/.exec(navigator.userAgent) || [])[1] || '—'), 'карта: ' + (gl ? (x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.isContextLost() ? 'ОТОБРАНА' : 'имя скрыто') : 'НЕТ WebGL2'),
+      'экран ' + innerWidth + '×' + innerHeight + ' ×' + devicePixelRatio + ' · кадр ' + (R ? R.w + '×' + R.h : '—') + ' · точка ' + pix + (black.thrift ? ' (бережно ' + black.thrift + ')' : ''), 'кадров в секунду ' + fps.toFixed(0) + ' · отбирали картину ' + black.n + ' · обновлялась ' + black.tries,
+      'место ' + S.scene + ' · ' + (S.busy ? 'собирается' : S.held ? 'за заглавной' : S.wake ? 'просыпается' : 'идёт') + (badFrames ? ' · кадров с ошибкой ' + badFrames : ''), ...errs.map(m => '! ' + m)].join('\n');
+  }, 1000);
+}
 async function boot() {
   const canvas = $('p3c');
-  R = createRenderer(canvas, { nightRoad: NIGHT_ROAD });
-  R.bstroke = BSTROKE; R.hear = HEAR_ON;
-  resize();
-  noiseTex = R.noiseTexture(blueNoise(64), 64);
+  if (Q.get('diag') === '1') diagLines();
+  glassGuard(canvas); glassOn();
   if (qn('ui', 1) === 0) $('p3').classList.add('bare');
   if (!GAME) canvas.tabIndex = 0;                         // проба — мир сразу; в игре холст до входа вне обхода Tab (критика 22.12, И8: первым по Tab — FALL IN), со входом — в нём
   bindInput(canvas);
   if (GAME) { $('p3').classList.add('game'); gameUi(); shell = initShell(HOOKS); }   // заглавная встаёт сразу; мир собирается за ней
-  await (CART_Q ? loadCart() : UNDER_Q ? loadUnder(UNDER_Q, true, UNDER_FROM) : loadScene(S.scene, true));   // ?cart=1 — сразу карта вагонетки; ?under=u5 — сразу вниз
+  await (CART_Q ? loadCart() : UNDER_Q ? loadUnder(UNDER_Q, true, UNDER_FROM) : loadScene(S.scene, true));
+  if (blackAt) { if (blackAt.yaw !== null) S.yaw = blackAt.yaw; if (blackAt.phase !== null) S.phase = blackAt.phase; }   // ?cart=1 — сразу карта вагонетки; ?under=u5 — сразу вниз
   worldUp = true; if (shell) shell.worldReady();
   glassLoop();
   let last = performance.now();
@@ -530,10 +584,14 @@ async function boot() {
   // главный поток ещё дособирал сцену. Ранний FALL IN входит в мир здесь же, в worldReady, — и пробуждение начиналось
   // с −0,6 с (круг правок 22.12, находка проверки: через 5 с после готовности пробуждение стояло на −0,21 из 24)
   const loop = now => {
+    requestAnimationFrame(loop);                          // сперва — следующий кадр: ошибка в этом не остановит картину насовсем
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
-    if (seam && seam.stage === 'under') seamUnder(dt);
-    else if (!S.busy) { if (!S.held) { step(dt); draw(); } window.__p3.ready = true; }
-    requestAnimationFrame(loop);
+    if (black.lost) { glassStep(dt); return; }
+    try {
+      if (seam && seam.stage === 'under') seamUnder(dt);
+      else if (!S.busy) { if (!S.held) { step(dt); draw(); } window.__p3.ready = true; }
+      badFrames = 0;
+    } catch (e) { frameFail(e); }
   };
   requestAnimationFrame(loop);
 }
@@ -671,6 +729,7 @@ async function loadScene(key, first = false, keep = false) {
   // холсты полотна отданы рисовальщику текстурами — память холстов сразу назад: иначе собранное место держит её до следующей
   // сборки (замер 22.12, стол: страница легче на 55 МБ). Картинка узлов (land) мала — остаётся как есть
   for (const road of roads) road.r.width = road.r.height = road.g.width = road.g.height = 0;
+  for (const cv of [...tones, decal, decalA]) if (cv) cv.width = cv.height = 0;            // и тон земли, и рисунок на ней: телефону эта память дороже всего (28.12)
 
   // ── карточки ──
   const cards = atlas.cards.filter(c => c.page === 0), extra = [];
@@ -2045,7 +2104,9 @@ let safeTop = 0, cssPx = 1;                              // вырез экра�
 function resize() {
   const dpr = window.devicePixelRatio || 1, host = $('p3');
   const dw = Math.max(1, Math.round(host.clientWidth * dpr)), dh = Math.max(1, Math.round(host.clientHeight * dpr));
-  pix = Math.max(1, Math.round(Math.sqrt(dw * dh / (S.fine ? 960 * 540 : 640 * 360))));
+  // телефону с плотным экраном — точка не мельче двух: у SE 2020 (750×1334) мера округлялась до одной, и кадр был вчетверо тяжелее, чем у айфона 11, — его
+  // картину браузер и отбирал (слово автора 28.12). Уже отбирали — ещё на ступень крупнее
+  pix = dotOf(dw, dh, dpr, { fine: S.fine, touch: TOUCH, thrift: black.thrift });
   const w = Math.ceil(dw / pix), h = Math.ceil(dh / pix), cv = $('p3c');
   cv.style.width = (w * pix / dpr) + 'px'; cv.style.height = (h * pix / dpr) + 'px';
   { const dc = $('p3dream'); if (dc) { dc.width = w; dc.height = h; dc.style.width = cv.style.width; dc.style.height = cv.style.height; } }   // слой сна — в тех же точках кадра
@@ -3431,7 +3492,8 @@ const HOOKS = {
   W,
   ready: () => worldUp && !S.busy,
   // вошёл с заглавной: мир пошёл; проснулся в доме — пробуждение начинается сейчас, а не с загрузкой листа
-  enter: ({ quiet }) => { S.held = false; $('p3c').tabIndex = 0; if (S.wakeDue && !quiet) S.wake = wakeNow(); S.wakeDue = false; },
+  enter: ({ quiet }) => { S.held = false; $('p3c').tabIndex = 0; if (S.wakeDue && !quiet) S.wake = wakeNow(); S.wakeDue = false; if (quiet) burnStay(); },
+  black: () => blackAt,                                   // страница обновилась из-за пропавшей картины: где он стоял (мир уже собран там)
   waking: () => !!S.wake,
   inHouse: () => { const A = HST.at; return !!A && S.vol && houseInside((S.x - A.gx) / A.k, (S.y - A.gy) * ZS / A.k); },
   pos: () => ({ x: S.x, y: S.y }),
