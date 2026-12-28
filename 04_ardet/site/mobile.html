@@ -7,10 +7,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 6 750 526. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 6 750 526. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 6 750 620. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 6 750 620. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:title" content="ARDET">
-<meta property="og:description" content="опись листа. знаков: 6 750 526. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<meta property="og:description" content="опись листа. знаков: 6 750 620. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:image" content="https://ardet.art/assets/scenes/entry-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -375,7 +375,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='d41c8ed · 2026-12-27';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', 'd41c8ed · 2026-12-27');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
+<script>window.ARDET_BUILD='089bea0 · 2026-12-28';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '089bea0 · 2026-12-28');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
 <script>(function(){var b=document.getElementById('entry-btn'),a=document.getElementById('entry-art'),w=null;if(!b)return;function go(){if(window.__fallIn||(window.__p3&&window.__p3.error))return;window.__fallIn=true;b.classList.add('on');if(a&&!w){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent="собираю мир — несколько секунд";a.appendChild(w);}try{if(window.ArdetAudio)window.ArdetAudio.unlock();if(window.ArdetFS&&window.matchMedia&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)window.ArdetFS.enter();}catch(e){}}function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='у'))return;e.preventDefault();go();}b.addEventListener('click',go);document.addEventListener('keydown',key);window.__fallInOff=function(){b.removeEventListener('click',go);document.removeEventListener('keydown',key);};})();</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
@@ -71158,8 +71158,8 @@ System.register("proto3d/solrise", ["proto3d/inks", "proto3d/mesh"], function (e
         }
         // складка видна, если к глазу смотрит её место на обводе — хоть на одной высоте (с запасом: тело собирается не каждый кадр); прочие закрыты передними и подкладкой
         const [ex, , ez] = q.eye, id = m.id(), rows = [0.3, 0.62, 1].map(t => profAt(t * s)), seen = Array.from({ length: FOLDS }, (_, f) => [0, 0.5, 1].some(h => rows.some(([, , rx, rz, op]) => { const a = op + (inks_js_3.TAU - 2 * op) * (f + h) / FOLDS, sa = Math.sin(a), ca = Math.cos(a), nx = sa / rx, nz = ca / rz, dx = ex - sa * rx, dz = ez - ca * rz; return nx * dx + nz * dz > -0.3 * Math.hypot(nx, nz) * Math.hypot(dx, dz); })));
-        // тень — сплошная ночь; вблизи по ней тонкие линии вдоль складки (изнанка края видна снизу): складки берут их по одной, каждая со своего расстояния
-        const LIT = BONE_S, HALF = halfOf(q), FINE = { tone: 0.24, emis: 0 }, DIM = Array.from({ length: FOLDS + 1 }, (_, f) => (q.dist < 100 + 80 * inks_js_3.hh(f, 8, 61) ? FINE : NIGHT_S));
+        // тень — сплошная ночь; у самого подола, где над головой изнанка края, по ней тонкие линии вдоль складки: складки берут их по одной, каждая со своего расстояния
+        const LIT = BONE_S, HALF = halfOf(q), FINE = { tone: 0.24, emis: 0 }, fine = Array.from({ length: FOLDS + 1 }, (_, f) => q.dist < 62 + 14 * inks_js_3.hh(f, 8, 61)), low = J - 5;
         for (let f = 0; f < FOLDS; f++) {
             if (!seen[f])
                 continue;
@@ -71169,10 +71169,10 @@ System.register("proto3d/solrise", ["proto3d/inks", "proto3d/mesh"], function (e
             const k0 = f * 4, W = (e - f + 1) * 4 + 1, P = new Float64Array((J + 1) * W * 3);
             for (let j = 0; j <= J; j++)
                 P.set(A.subarray((j * K1 + k0) * 3, (j * K1 + k0 + W) * 3), j * W * 3);
-            m.loft({ J: J + 1, K: W, p: P }, { open: true, hatch: 'along', tone: 0.5, id, inks: k => { const c = (k + k0) & 3; return c === 3 ? LIT : c === 0 ? HALF : DIM[(k + k0) >> 2]; } });
+            m.loft({ J: J + 1, K: W, p: P }, { open: true, hatch: 'along', tone: 0.5, id, inks: (k, j) => { const c = (k + k0) & 3; return c === 3 ? LIT : c === 0 ? HALF : j >= low && fine[(k + k0) >> 2] ? FINE : NIGHT_S; } });
             f = e;
         }
-        m.loft({ J: J + 1, K: FOLDS + 1, p: B }, { open: true, hatch: 'along', ...(q.dist < 110 ? FINE : NIGHT_S) });
+        m.loft({ J: J + 1, K: FOLDS + 1, p: B }, q.dist < 70 ? { open: true, hatch: 'along', inks: (k, j) => (j >= low ? FINE : NIGHT_S) } : { open: true, ...NIGHT_S });
     }
     exports_171("cloakOf", cloakOf);
     function crustOf(m, q) {
