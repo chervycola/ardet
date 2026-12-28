@@ -133,5 +133,21 @@ const OLD = new Set(['lake_stone', 'fountain_coin', 'powerline_touch', 'raven_fe
 // дело сделано: key — дело, said — что сказала сцена (у жителей она бывает разной: спичка одна, табличка сохнет или уже треснула). Отдаёт, сколько секунд это звучит:
 // пока звучит, повтор того же дела поверх себя не ложится (main.js doDeed)
 export function deedSound(key, said = '') { if (!OLD.has(key) && !USND.ready()) return 0; const f = DEED_SOUND[key]; return reachOf(() => { if (f) f(String(said || '')); else touch(); }); }
+// ── уголёк в ладони (ember.js) ── рука вышла — ткань; пальцы раскрылись — в ладони треснуло, а впереди вдохнуло и хлопнуло пламя; сжались — пожар осел, как в
+// приношении; встал сам — громче прежнего, и треск сквозь пальцы. ev — что случилось, pan — с какой стороны пожар
+const COAL = {
+  tick: [0.12, b => b.grit(1, 4, 2100, 6400, 0.12, 0.05)],
+  rise: [1.9, b => b.hiss(1, 60, u => 240 + 1500 * Math.sin(Math.PI * Math.min(1, u * 1.6)) ** 2, 1.7, 0, 0.12, 1.7, 26).hit(0.5, [[52, 1, 0.12], [97, 0.5, 0.06]], 14, 0.03)],
+};
+const ember = (name, at, lv, o = {}) => play(grain('coal-' + name, COAL[name], o.kinds || 3), { at, lv: lv * R(0.88, 1.08), rate: (o.rate || 1) * R(0.96, 1.05), pan: o.pan || 0 });
+export const COAL_SOUND = {
+  out: pan => own('cloth', 0.05, 0.03, { pan }),
+  away: pan => own('cloth', 0.1, 0.022, { pan, rate: 0.92 }),
+  tick: pan => ember('tick', 0, 0.03, { kinds: 6, pan }),
+  open: pan => { ember('tick', 0.05, 0.045, { kinds: 6, pan: 0.3 }); ember('rise', 0.12, 0.15, { pan }); },
+  shut: pan => own('sink', 0.1, 0.13, { rate: 0.95, pan }),
+  again: pan => { ember('rise', 0.04, 0.22, { pan, rate: 0.94 }); ember('tick', 0.4, 0.07, { kinds: 6, pan: 0.3 }); ember('tick', 0.52, 0.05, { kinds: 6, pan: 0.3 }); },
+};
+export function coalSound(ev, pan = 0) { if (COAL_SOUND[ev] && USND.ready()) COAL_SOUND[ev](pan); }
 // спуск в изнанку — тоже дело со своей сценой: звучит она
 export function downSound(scene) { deedSound(Object.keys(useTexts).find(k => useTexts[k] === scene), scene && scene.text); }

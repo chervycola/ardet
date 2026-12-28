@@ -98,7 +98,7 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 #p3.looking #p3ghost, #p3.looking #p3swipe, #p3.waking #p3ghost, #p3.waking #p3swipe, #p3.cart #p3ghost, #p3.cart #p3swipe, #p3.bare #p3ghost, #p3.bare #p3swipe { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #p3ghost i, #p3swipe i { animation: none; } #p3keys, #p3ghost, #p3swipe { transition: none; } }
 #p3.bare #p3bar, #p3.bare #p3foot, #p3.bare #p3cap { display: none; }
-#p3.looking #p3foot { visibility: hidden; }
+#p3.looking #p3foot, #p3.palm #p3foot { visibility: hidden; }   /* бумага; рука с угольком (ember.js) — восемь секунд без подписей */
 #p3.waking #p3bar, #p3.waking #p3foot, #p3.waking #p3cap { visibility: hidden; }   /* пробуждение: до открытия глаз на экране ни строки */
 @media (hover: none) { #p3keys { display: none; } }
 @media (max-width: 620px) { #p3cap { top: calc(88px + env(safe-area-inset-top, 0px)); max-width: calc(100% - 32px); } }   /* подпись — под двумя рядами кнопок */

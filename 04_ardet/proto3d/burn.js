@@ -130,16 +130,16 @@ function fromV2(t) {
 }
 // way — сколько пути уже пройдено по стороне, что ещё не засчитана: закрыл игру — не начинать сначала; far — странник наверху и далеко от городка;
 // trips — сколько раз ходил в последнее кольцо; out — сходил, а к костру ещё не вернулся (1 — далеко, 2 — уже у городка); trail — сколько прошёл по нему в этот раз
-export const burnMem = { t: 0, cells: new Set(), kept: new Set(), woke: false, way: new Map(), far: false, trips: 0, out: 0, trail: 0 };
+export const burnMem = { t: 0, cells: new Set(), kept: new Set(), woke: false, way: new Map(), far: false, trips: 0, out: 0, trail: 0, hand: 0 };   // hand — после которого похода уже доставал руку и видел в ней уголёк (ember.js)
 const LAST = q => q.startsWith(RINGS + ':');
 const pick = d => {
   const o = d && typeof d === 'object' ? d : {}, arr = a => (Array.isArray(a) ? a.filter(q => typeof q === 'string') : []), cells = [...new Set(arr(o.cells).filter(q => CELL_SET.has(q)))], all = cells.length === CELLS.length;
   let t = Number.isFinite(o.t) && o.t > 0 ? o.t : 0; if (o.v !== VER) t = fromV2(o.v === 2 ? t : fromV1(t));
   // записи, где о походах ещё не знали: горел городок только после обхода, а не обошёл — всё начнётся со следующего похода
   const trips = Number.isInteger(o.trips) && o.trips >= 0 ? o.trips : 0; if (o.v !== VER && !all) t = 0;
-  return { t: Math.min(t, all ? END : timeOf(biteEnd(trips))), cells, kept: arr(o.kept), woke: (all || t > 0) && o.woke === true, trips, out: trips && (o.out === 1 || o.out === 2) ? o.out : 0, trail: Number.isFinite(o.trail) ? clamp(o.trail, 0, BURN.CELL - 1) : 0, far: o.far === true, way: Object.entries(o.way && typeof o.way === 'object' && !Array.isArray(o.way) ? o.way : {}).filter(([k, v]) => CELL_SET.has(k) && Number.isFinite(v) && v > 0).map(([k, v]) => [k, Math.min(v, BURN.CELL - 1)]) };
+  return { t: Math.min(t, all ? END : timeOf(biteEnd(trips))), cells, kept: arr(o.kept), woke: (all || t > 0) && o.woke === true, trips, hand: Number.isInteger(o.hand) ? clamp(o.hand, 0, trips) : 0, out: trips && (o.out === 1 || o.out === 2) ? o.out : 0, trail: Number.isFinite(o.trail) ? clamp(o.trail, 0, BURN.CELL - 1) : 0, far: o.far === true, way: Object.entries(o.way && typeof o.way === 'object' && !Array.isArray(o.way) ? o.way : {}).filter(([k, v]) => CELL_SET.has(k) && Number.isFinite(v) && v > 0).map(([k, v]) => [k, Math.min(v, BURN.CELL - 1)]) };
 };
-export function loadBurn(d) { const o = pick(d); burnMem.t = o.t; burnMem.cells = new Set(o.cells); burnMem.kept = new Set(o.kept); burnMem.woke = o.woke; burnMem.far = o.far; burnMem.way = new Map(o.way); burnMem.trips = o.trips; burnMem.out = o.out; burnMem.trail = o.trail; }
+export function loadBurn(d) { const o = pick(d); burnMem.t = o.t; burnMem.cells = new Set(o.cells); burnMem.kept = new Set(o.kept); burnMem.woke = o.woke; burnMem.far = o.far; burnMem.way = new Map(o.way); burnMem.trips = o.trips; burnMem.out = o.out; burnMem.trail = o.trail; burnMem.hand = o.hand; }
 let burnQ = null, speedQ = null, tourQ = null, tripsQ = null, oldQ = false;
 const shot = () => burnQ !== null || tourQ !== null || speedQ !== null || tripsQ !== null;                                             // снимок — в память ни слова
 // две вкладки не стирают друг друга: из того, что лежит, и того, что здесь, пишется большее — огонь назад не ходит. Пройденное в другой вкладке — пройдено и
@@ -149,8 +149,8 @@ export function saveBurn(fresh = false) {
   try {
     let o = null; if (!fresh) { try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; } }
     const p = pick(o), cells = new Set([...p.cells, ...burnMem.cells]), way = {}; for (const [k, v] of [...p.way, ...burnMem.way]) if (!cells.has(k)) way[k] = Math.round(Math.max(way[k] || 0, v));
-    burnMem.trips = Math.max(p.trips, burnMem.trips); burnMem.cells = cells; burnMem.way = new Map(Object.entries(way).map(([k, v]) => [k, Math.max(v, burnMem.way.get(k) || 0)]));
-    localStorage.setItem(KEY, JSON.stringify({ v: VER, t: Math.round(Math.max(p.t, burnMem.t)), cells: [...cells], kept: [...new Set([...p.kept, ...burnMem.kept])], woke: p.woke || burnMem.woke, far: burnMem.far, trips: burnMem.trips, out: burnMem.out, trail: Math.round(burnMem.trail), way }));
+    burnMem.trips = Math.max(p.trips, burnMem.trips); burnMem.hand = Math.max(p.hand, burnMem.hand); burnMem.cells = cells; burnMem.way = new Map(Object.entries(way).map(([k, v]) => [k, Math.max(v, burnMem.way.get(k) || 0)]));
+    localStorage.setItem(KEY, JSON.stringify({ v: VER, t: Math.round(Math.max(p.t, burnMem.t)), cells: [...cells], kept: [...new Set([...p.kept, ...burnMem.kept])], woke: p.woke || burnMem.woke, far: burnMem.far, trips: burnMem.trips, out: burnMem.out, trail: Math.round(burnMem.trail), hand: burnMem.hand, way }));
   } catch (e) { /* не помнится */ }
 }
 try { loadBurn(JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(KEY)) || 'null')); } catch (e) { /* не помнится */ }
@@ -161,7 +161,7 @@ export function burnFlags(Q, game = true) {
   const f = Q.get('front'); burnQ = f !== null && f !== '' && Number.isFinite(+f) ? clamp(+f, F_MIN, F_END) : b !== null && b !== '' && Number.isFinite(+b) ? frontStage(clamp(+b, 0, RINGS + 1)) : t === 'ruins' ? 0 : t === 'whole' || (!game && v === null && !Q.get('tour') && !Q.get('trips')) ? F_MIN : null;
   oldQ = burnQ === 0 && t === 'ruins' && f === null && b === null; speedQ = v !== null && +v > 0 ? +v : null; tourQ = ['last', 'all'].includes(Q.get('tour')) ? Q.get('tour') : null;
   tripsQ = +Q.get('trips') >= 1 ? Math.floor(+Q.get('trips')) : null;
-  if (tourQ || tripsQ || speedQ !== null) { burnMem.far = false; burnMem.out = 0; burnMem.trail = 0; }
+  if (tourQ || tripsQ || speedQ !== null) { burnMem.far = false; burnMem.out = 0; burnMem.trail = 0; burnMem.hand = 0; }
   if (tripsQ) { burnMem.trips = tripsQ; burnMem.out = 1; burnMem.cells = new Set(CELLS.filter(k => SIDES.indexOf(k.split(':')[1]) < Math.min(tripsQ, SIDES.length - 1))); burnMem.t = timeOf(biteAt(tripsQ)); return; }
   if (tourQ) burnMem.t = 0; if (tourQ === 'last') { burnMem.cells = new Set(CELLS.filter(k => k !== cellKey(1, 'south'))); burnMem.trips = BITES.length; burnMem.t = timeOf(biteEnd(BITES.length)); } else if (tourQ || speedQ !== null) burnMem.cells = new Set(CELLS);
 }
@@ -170,6 +170,9 @@ export function burnFlags(Q, game = true) {
 export const burnNow = () => (burnQ !== null ? burnQ : frontOf(burnMem.t));
 export const burnsAt = F => F > F_MIN + 0.5;
 export const allWalked = () => burnMem.cells.size === CELLS.length;
+// вернулся в горящее, а руки ещё не доставал; достал и увидел — до следующего похода
+export const handDue = () => burnQ === null && burnMem.trips > burnMem.hand;
+export function noteHand() { if (!handDue()) return; burnMem.hand = burnMem.trips; saveBurn(); }
 // докуда огню гореть, в его секундах: карта обойдена — до конца; иначе — по походам в последнее кольцо. К костру ещё не вернулся — огонь ждёт его там, где
 // застанет: что горит, горит при нём, и Сол восходит при нём
 export const topTime = () => (allWalked() ? END : burnMem.trips ? timeOf((burnMem.out ? biteAt : biteEnd)(burnMem.trips)) : 0);

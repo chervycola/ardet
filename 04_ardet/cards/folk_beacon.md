@@ -16,7 +16,7 @@
 
 > Пожарная каланча. Наверху — керосиновый прожектор с зеркалом, повёрнутый не наружу, а внутрь мира. Маячник смазывает ось; не оборачивается — оборачиваться не его жанр.
 
-## Разговор  `src/content/folk_residents.js:129, src/content/world_folk.js:44`
+## Разговор  `src/content/folk_residents.js:129, src/content/world_folk.js:44, proto3d/ember.js:7`
 
 ### первый разговор
 
