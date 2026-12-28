@@ -33,7 +33,7 @@
 | `neon.mp3` | кольцо 8, неон |
 | `now.mp3` | кольцо 9, сейчас |
 | `edge.mp3` | край, у огня |
-| `brainrot.mp3` | падение в брейнрот |
+| `brainrot.mp3` | падение в брейнрот (есть) |
 
 Прежняя игра (`2d/`): `title` `townlet` `bridge` `edge` `axial_south` `settlement` `street` `highway` `forest` `toxic` `quarter` `brainrot`.
 
