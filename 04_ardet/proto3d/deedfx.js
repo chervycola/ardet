@@ -4,9 +4,26 @@
 // ═══════════════════════════════════════
 // костёр: «Пламя оседает, как весы под гирей, и выпрямляется» — чаша весов: вниз, чуть выше меры, на место.
 // t — секунд с приношения; доля, на которую языки ниже (меньше нуля — чуть выше)
+// SINK_AT — вещь долетела до золы: тогда и слышно (deedsound.js campfire_throw), и видно
+export const SINK_AT = 0.22;
 export function fireSink(t) {
-  if (!(t >= 0) || t > 3.2) return 0;
-  return 0.42 * Math.exp(-t / 0.9) * Math.sin(Math.PI * t / 0.7);
+  t -= SINK_AT; if (!(t >= 0) || t > 3.2) return 0;
+  return 0.42 * Math.exp(-t / 1.05) * Math.sin(Math.PI * t / 0.9);
+}
+// полено треснуло (oversound.js crackStep) — в тот же миг пламя вздрогнуло и вверх пошла горсть искр. age — секунд от щелчка, big 0…1 — сила, seed — какой щелчок
+// по счёту: горсть у каждого своя. Искры — от середины огня: [x, y, z, величина], как у fireSparks
+export const CRACK_LIFE = 1.6;
+const roll = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+export const crackFlare = (age, big = 1) => (age >= 0 && age < 0.7 ? (0.35 + 0.65 * big) * Math.min(1, age / 0.02) * Math.exp(-age / 0.13) : 0);
+export function crackSparks(age, big, seed, out = []) {
+  if (!(age >= 0 && age < CRACK_LIFE)) return out;
+  const n = 3 + Math.round(9 * big), aim = roll(seed, 1) * 6.2832;
+  for (let i = 0; i < n; i++) {
+    const h = k => roll(seed * 7 + i, k), life = 0.6 + (CRACK_LIFE - 0.6) * h(2), u = age / life; if (u >= 1) continue;
+    const a = aim + (h(3) - 0.5) * 2.4, wide = (10 + 26 * h(4)) * (0.6 + 0.4 * big), up = (62 + 92 * h(5)) * (0.55 + 0.45 * big), run = (1 - Math.exp(-2.6 * age)) / 2.6;   // вылетели и вязнут в воздухе
+    out.push(Math.cos(a) * wide * run + Math.sin(age * 9 + i) * 0.8 * u, 7 + up * run + 5 * age, Math.sin(a) * wide * run, (1.5 - 0.9 * u) * (0.7 + 0.5 * h(6)));
+  }
+  return out;
 }
 // озеро: «Круги расходятся — но не симметрично. Они идут только в одну сторону: к тебе». Круги — дугами от места,
 // куда упал камень, в сторону бросившего; i — номер круга, t — секунд с броска. Радиус и сила; круга нет — null

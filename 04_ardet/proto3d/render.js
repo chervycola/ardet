@@ -2410,7 +2410,7 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
     gl.uniform2f(pp.u.uRes, R.w, R.h); gl.uniform2f(pp.u.uTan, F.tanX, F.tanY);
     gl.uniformMatrix3fv(pp.u.uCamRot, false, new Float32Array([...F.right, ...F.up, ...F.fwd]));
     gl.uniform1f(pp.u.uNear, F.near); gl.uniform1f(pp.u.uFar, F.far);
-    gl.uniform1f(pp.u.uPat, (Math.PI / 4) * (R.h / 2) / F.tanY);
+    gl.uniform1f(pp.u.uPat, (Math.PI / 4) * (R.h / 2) / (F.patY || F.tanY));   // шаг узора — по полю зрения, с каким смотрят всегда: у вещи кадр чуть сходится (main.js), а точки растра и звёзды стоят на своих местах
     gl.uniform1f(pp.u.uNight, F.night ? 1 : 0); gl.uniform1f(pp.u.uHaze, F.haze);
     gl.uniform1f(pp.u.uFogD, F.fogD); gl.uniform1f(pp.u.uFogLum, F.fogLum);
     gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform4fv(pp.u.uRim, F.rim || RIM0); gl.uniform1f(pp.u.uRimR, F.rim ? F.rimR : 0); gl.uniform1f(pp.u.uIdZ, F.idZ ?? 900); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars); gl.uniform1f(pp.u.uMoonPhase, F.moonPhase ?? 0); gl.uniform1f(pp.u.uMoonInk, F.moonInk ?? 0.4);

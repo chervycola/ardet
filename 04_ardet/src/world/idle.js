@@ -117,17 +117,21 @@ export const _lastUnderfoot = () => lastSaid;
 export const _currentLine = () => currentMsg;
 export function _resetUnderfoot() { lastSaid = ''; msgLife = 0; currentMsg = ''; idleTimer = 0; }
 
+// строка покоя: случайная из словаря, но по его правилам — о месте только виденное (lineOpen), слова ленты только у ленты, имя только
+// по знакомству. Одна на две игры: в объёме её берёт proto3d/main.js. rnd — жребий 0…1; сказать нечего — пусто
+export function pickIdle(lentaNear = false, rnd = Math.random) {
+  const pool = (lentaNear ? MSGS : QUIET_MSGS).filter(lineOpen);
+  return pool.length ? _underfootLine(pool[Math.floor(rnd() * pool.length)]) : '';
+}
+
 // lentaNear: странник там, где лента (main.js: кольцо ≥ RINGS); по умолчанию — тихое место
 export function update(isMoving, lentaNear = false) {
   if (isMoving) { idleTimer = 0; return; }
   idleTimer++;
 
   if (idleTimer === LINE_AT) {
-    const pool = (lentaNear ? MSGS : QUIET_MSGS).filter(lineOpen);
-    if (pool.length) {
-      currentMsg = _underfootLine(pool[Math.floor(Math.random() * pool.length)]);
-      msgLife = 240;
-    }
+    const line = pickIdle(lentaNear);
+    if (line) { currentMsg = line; msgLife = 240; }
   }
 
   if (idleTimer === SOUND_AT) {

@@ -24,12 +24,12 @@ const STEP = 2;             // внутри сбоя — новое положе
 let still = false;
 export function setStill(v) { still = !!v; }
 
-// что со строкой сейчас: { kind: 'still'|'jump'|'tear'|'swap'|'drop', dx, at }
-export function digitalState(seed = 0, len = 1) {
+// что со строкой сейчас: { kind: 'still'|'jump'|'tear'|'swap'|'drop', dx, at }; now — шаг (в объёме часы игры стоят, шаг у него свой)
+export function digitalState(seed = 0, len = 1, now = t) {
   if (reducedMotion() || still) return { kind: 'still', dx: 0, at: -1 };
-  const w = (t / WINDOW) | 0, inW = t - w * WINDOW;
+  const w = (now / WINDOW) | 0, inW = now - w * WINDOW;
   if (inW >= BURST || hash(w * 733 + seed * 17) >= 0.27) return { kind: 'still', dx: 0, at: -1 };
-  const k = (t / STEP) | 0, r = hash(k * 911 + seed * 53 + 3), s = hash(k * 157 + seed * 29) < 0.5 ? -1 : 1;
+  const k = (now / STEP) | 0, r = hash(k * 911 + seed * 53 + 3), s = hash(k * 157 + seed * 29) < 0.5 ? -1 : 1;
   const dx = s * (2 + ((hash(k * 61 + seed) * 2.99) | 0));          // 2–4 точки
   if (r < 0.36) return { kind: 'jump', dx, at: -1 };
   if (r < 0.68) return { kind: 'tear', dx, at: -1 };

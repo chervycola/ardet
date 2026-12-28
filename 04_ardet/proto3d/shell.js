@@ -15,6 +15,7 @@
 import { initTitle } from '../src/ui/title.js';
 import { initLiaison, liaisonOn, isLiaisonOpen } from '../src/ui/liaison.js';
 import { ringTrack } from './seam.js';
+import { unlock } from './undersound.js';               // звук мира — в том же жесте, что и эфир
 
 export const gameOn = () => typeof window !== 'undefined' && !!window.ARDET_3D;
 // строка ожидания под кнопкой — слова одни на оболочку и на ранний скрипт страницы (build.js EARLY_GO берёт их отсюда)
@@ -106,6 +107,7 @@ export function initShell(h) {
     if (broken()) { const b = document.querySelector('#entry-btn'); if (b) b.classList.remove('on'); return; }
     want = true;
     awake();
+    try { unlock(); } catch (e) { /* звука нет — идём молча */ }
     const A = window.ArdetAudio;
     if (A) { try { A.unlock(); if (!resume) A.playOnce('title'); } catch (e) { /* звука нет — идём молча */ } }
     // весь экран и поворот — телефону, по тому же условию, что вся его вёрстка (page.html: @media (hover: none) and (pointer: coarse)).

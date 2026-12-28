@@ -2,30 +2,57 @@
 // ЗВУК ИЗНАНКИ В ОБЪЁМЕ — без музыки (канон: в изнанке эфир новых треков не начинает, «под землёй эфира нет»).
 // Гул и сквозняк, капель; шорох ленты на входе; выдох и долгий вдох из глубины на пороге; стук и его эхо, иногда —
 // ответный стук из темноты; поезд за спиной. Всё процедурно (Web Audio), громкость — «атмосфера» в описи эфира
-// (ardet_vol_amb), как у звука мира прежней игры. Контекст встаёт по первому делу странника (жест уже был — вход).
+// (ardet_vol_amb), как у звука мира прежней игры. Контекст один на весь мир: здесь он встаёт, просыпается и замолкает, отсюда же берут
+// приёмы голоса верха (oversound.js) и дела (deedsound.js) — всё, что в конце строки export.
 // ═══════════════════════════════════════
 let ctx = null, out = null, room = null, noiseBuf = null, train = null;
 const AMB_KEY = 'ardet_vol_amb';
+// общая громкость. На телефоне — на 3,5 дБ больше: его динамик не отдаёт низа, а на нём стоят и шаг, и колокол, и дальний поезд (в запас это уже проверено: столько же даёт ползунок на полутора)
+const PHONE = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches ? 1.5 : 1;
+const loud = () => 0.5 * vol * PHONE;
 let vol = 1;
 try { const v = parseFloat(localStorage.getItem(AMB_KEY)); if (isFinite(v)) vol = Math.max(0, Math.min(1.5, v)); } catch (e) { /* без хранилища — как задумано */ }
-// ползунок «атмосфера» в описи эфира зовёт window.ArdetAmb: в прежней игре его ставит audio.js, в объёме — этот модуль
-if (typeof window !== 'undefined' && !window.ArdetAmb) {
-  window.ArdetAmb = {
+// ползунок «атмосфера» в описи эфира зовёт window.ArdetAmb: в прежней игре его ставит audio.js, в объёме — этот модуль. Лист объёма несёт и audio.js (с делами мест),
+// и тот встаёт раньше: пока здесь было «ставлю, если ещё нет», ползунок двигал один прежний звук, а мир слышал его только после перезагрузки. Теперь — оба
+let slider = null;
+function ownSlider() {
+  if (typeof window === 'undefined' || (slider && window.ArdetAmb === slider)) return;
+  const old = window.ArdetAmb;
+  window.ArdetAmb = slider = {
     get: () => vol,
-    set: v => { vol = Math.max(0, Math.min(1.5, +v || 0)); try { localStorage.setItem(AMB_KEY, String(vol)); } catch (e) { /* не помнится */ } if (out) out.gain.value = 0.5 * vol; },
+    set: v => { if (old && old.set) old.set(v); vol = Math.max(0, Math.min(1.5, +v || 0)); try { localStorage.setItem(AMB_KEY, String(vol)); } catch (e) { /* не помнится */ } if (out) out.gain.value = loud(); },
   };
 }
+ownSlider();
 
+const hidden = () => typeof document !== 'undefined' && !!document.hidden;
+// Готов ли звук. Спит или прерван (звонок) — не ставится ни одного узла: иначе всё, что кадр назвал за минуту тишины, — треск кромки, сердце мха, капель — грянет
+// разом, когда палец коснётся экрана. Исключение — миг сразу после нажатия (PRESS): контекст уже будят, и звук самого дела встанет вовремя
+const PRESS = 1500; let pressed = -1e9;
+const awake = () => ctx.state === 'running' || Date.now() - pressed < PRESS;
 function ensure() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return true; }
+  if (ctx) { if (ctx.state !== 'running' && !hidden()) ctx.resume().catch(() => {}); return awake(); }   // не только 'suspended': после звонка айфон держит звук в 'interrupted'
   const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
   if (!AC) return false;
-  try { ctx = new AC(); } catch (e) { return false; }
-  out = ctx.createGain(); out.gain.value = 0.5 * vol; out.connect(ctx.destination);
+  try { setUp(new AC()); } catch (e) { return false; }
+  return awake();
+}
+function setUp(c) {
+  ownSlider(); ctx = c; out = ctx.createGain(); out.gain.value = loud(); out.connect(ctx.destination);
   const len = ctx.sampleRate * 2; noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-  return true;
 }
+// жест: завести звук и разбудить. Айфон отдаёт его только в самом нажатии, а касание считает нажатием, когда палец отпущен, — поэтому слушаем
+// и то и другое, и всё время: звук засыпает и потом (звонок, чужая музыка), а разбудить его с кадра нельзя. Вход зовёт сам (shell.js go)
+export function unlock() { pressed = Date.now(); if (!ctx || ctx.state !== 'running') ensure(); }
+if (typeof window !== 'undefined' && window.addEventListener) for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock, true);
+// лист спрятан — молчит и мир, на полуслове: контекст стоит, пока не вернёшься, и под землёй, и в вагонетке. Громкость сходит раньше — без щелчка
+let hideT = 0;
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => {
+  if (!ctx) return; clearTimeout(hideT); const t = ctx.currentTime, g = out.gain; g.cancelScheduledValues(t);
+  if (hidden()) { g.setTargetAtTime(0, t, 0.015); hideT = setTimeout(() => { if (hidden()) ctx.suspend().catch(() => {}); }, 90); }
+  else { ensure(); g.setTargetAtTime(loud(), t, 0.06); }
+});
 const noise = () => { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; return s; };
 const filt = (type, f, q = 0.7) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
 // огибающая: точки [секунды от t0, громкость]
@@ -38,10 +65,10 @@ function burst(type, f, q, pts, at = 0, dest = out) {
   n.start(t0); n.stop(t0 + end + 0.05);
   return { n, b, g, t0 };
 }
-function tone(f0, f1, len, lv, at = 0, type = 'sine') {
+function tone(f0, f1, len, lv, at = 0, type = 'sine', dest = out) {
   const t0 = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t0 + len);
-  env(g, t0, [[0.005, lv], [len, 0]]); o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + len + 0.05);
+  env(g, t0, [[0.005, lv], [len, 0]]); o.connect(g); g.connect(dest); o.start(t0); o.stop(t0 + len + 0.05);
 }
 
 // гул и сквозняк — пока странник внизу; в холодной жиле (u7) — гул кабельного коллектора: трансформатор, 50 и 100 герц
@@ -177,11 +204,11 @@ export function laugh(level = 0.4) { if (!ensure()) return; const n = 3 + Math.f
 // репродуктор прочищает горло: шипение тарелки (sec — сколько), с треском
 export function speakerHiss(sec = 2.5) { if (!ensure()) return; burst('bandpass', 3200, 0.6, [[0.1, 0.05], [sec - 0.2, 0.04], [sec, 0]]); for (let k = 0; k < 6; k++) burst('highpass', 4000, 1, [[0.003, 0.05], [0.02, 0]], Math.random() * sec); }
 // голос тарелки — с расстановкой, без слов (слова — на бумажке): девять слогов в узкой полосе, как из старого громкоговорителя
-export function speakerVoice() {
+export function speakerVoice(after = 0) {
   if (!ensure()) return;
   const syl = [0, 0.32, 1.1, 1.36, 1.6, 1.84, 2.6, 2.86, 3.1];
   syl.forEach((at, k) => {
-    const t0 = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain(), b1 = filt('bandpass', 700 + (k % 3) * 220, 6), b2 = filt('bandpass', 1500, 4);
+    const t0 = ctx.currentTime + after + at, o = ctx.createOscillator(), g = ctx.createGain(), b1 = filt('bandpass', 700 + (k % 3) * 220, 6), b2 = filt('bandpass', 1500, 4);
     o.type = 'sawtooth'; o.frequency.setValueAtTime(128 - k * 1.5, t0); env(g, t0, [[0.03, 0.05], [0.18, 0.035], [0.24, 0]]);
     o.connect(b1); o.connect(b2); b1.connect(g); b2.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 0.3);
   });
@@ -476,10 +503,11 @@ export function cartQuiet() { roll(0); brake(0); curve(0); phoneCut(); }
 // ── край (weave/EDGE_FALL_2026-12-23.md §5): стена огня, проход, зов, падение, песок ──
 // Стену и зов main.js зовёт каждый кадр: узлы ставятся раз, дальше меняется только громкость и тон, разгоном. Позвали нулём или
 // перестали звать (вкладка скрыта, вошёл в дом, спустился) — слой за секунду-две сходит сам и отдаёт узлы.
-// Контекста нет, он спит или жеста ещё не было — молчат. Всё, кроме песка, идёт через один выход: падение обрывает его разом.
+// Контекста нет, он спит или жеста ещё не было — молчат. Всё, кроме песка, идёт через один выход: падение обрывает его разом. Через него же — весь звук
+// верха (oversound.js): и ветер, и шаги, и костёр кончаются в тот же миг.
 let edgeB = null, edgeWoke = -1e9;
 function edgeReady() {
-  if (!ctx || ctx.state === 'suspended') {
+  if (!ctx || ctx.state !== 'running') {
     const ua = typeof navigator !== 'undefined' && navigator.userActivation, n = Date.now();
     if ((ua && !ua.hasBeenActive) || n - edgeWoke < 1000) return false;      // до жеста звука не дают; спящий контекст будим раз в секунду
     edgeWoke = n; if (!ensure()) return false;
@@ -501,11 +529,12 @@ function wave(perSec) {
   }
   const s = ctx.createBufferSource(); s.buffer = slowBuf; s.loop = true; s.playbackRate.value = perSec / 20; return s;
 }
-// слой: g — его громкость, src — источники. Автоматику ставим не чаще двенадцати раз в секунду
-function layer() { const g = amp(0); g.connect(edgeOut()); return { g, src: [], at: -1, on: null, tm: 0 }; }
+// слой: g — его громкость, src — источники, drop — забыть его: снят. Автоматику ставим не чаще двенадцати раз в секунду
+const layers = new Set();
+function layer() { const g = amp(0), L = { g, src: [], at: -1, on: null, tm: 0, drop: null }; g.connect(edgeOut()); layers.add(L); return L; }
 const run = (L, n, at) => { if (at === undefined) n.start(); else n.start(ctx.currentTime, at); L.src.push(n); return n; };
 function ride(L, v, tau, drop) {
-  const t = ctx.currentTime, on = v > 0;
+  const t = ctx.currentTime, on = v > 0; L.drop = drop;
   if (on === L.on && (!on || t - L.at < 0.08)) return false;                 // ноль зовут каждый кадр: срок снятия отсчитан с первого
   L.at = t; L.on = on;
   L.g.gain.cancelScheduledValues(t); L.g.gain.setTargetAtTime(v, t, tau);
@@ -513,7 +542,7 @@ function ride(L, v, tau, drop) {
   clearTimeout(L.tm); L.tm = setTimeout(() => { quit(L); drop(); }, on ? 3200 : 2200);
   return on;
 }
-function quit(L) { clearTimeout(L.tm); for (const n of L.src) try { n.stop(); } catch (e) { /* уже стоит */ } try { L.g.disconnect(); } catch (e) { /* уже снят */ } }
+function quit(L) { layers.delete(L); clearTimeout(L.tm); for (const n of L.src) try { n.stop(); } catch (e) { /* уже стоит */ } try { L.g.disconnect(); } catch (e) { /* уже снят */ } }
 
 // сухие щелчки гари: шесть крупинок — удар, короткий звон, осыпь мелочи следом; лепятся по одной, по мере надобности
 const snaps = [];
@@ -690,9 +719,9 @@ export function edgeCall(level) {
 // миг падения: стена, зов и огонь прохода обрываются за 75 мс — без щелчка; дальше тихо, пока не позовут снова
 export function fallHush() {
   if (!ctx || !edgeB) return;
-  const t = ctx.currentTime + 0.01, b = edgeB, L = [wallL, callL]; edgeB = null; wallL = null; callL = null; gateTill = -1;
+  const t = ctx.currentTime + 0.01, b = edgeB, L = [...layers]; edgeB = null; gateTill = -1; for (const l of L) if (l.drop) l.drop();
   b.gain.setValueAtTime(1, t); b.gain.linearRampToValueAtTime(0, t + 0.065);
-  setTimeout(() => { L.forEach(l => l && quit(l)); try { b.disconnect(); } catch (e) { /* уже снят */ } }, 200);
+  setTimeout(() => { L.forEach(quit); try { b.disconnect(); } catch (e) { /* уже снят */ } }, 200);
 }
 // песок сыплется и смыкается над головой: сухой шелест глохнет, к концу — только низ; последняя песчинка — ровно на sec
 let sandTill = -1;
@@ -711,3 +740,12 @@ export function sinkSand(sec = 2.2) {
   for (const n of L.src) n.stop(t + end + 0.05);
   tone(4300, 3500, 0.02, 0.03, len);
 }
+// чужой контекст вместо своего — проверкам и стенду (OfflineAudioContext): всё, что помнил прежний, забыто; null — свой, по первому делу. Приёмы, что
+// лепят звук загодя, забывают своё сами: anew
+const anew = [];
+export function _useCtx(c) {
+  for (const L of layers) clearTimeout(L.tm); layers.clear(); clearTimeout(hideT); snaps.length = 0; for (const f of anew) f();
+  room = train = humL = riverL = rollL = brakeL = curveL = phoneL = edgeB = slowBuf = wallL = callL = duneIR = spare = noiseBuf = null; edgeWoke = -1e9; gateTill = sandTill = -1; ctx = out = null;
+  if (c) setUp(c);
+}
+export { ctx, out, noise, filt, env, burst, tone, amp, chain, panner, bend, wave, layer, run, ride, quit, snap, dunes, edgeOut as stage, edgeReady as ready, anew };
