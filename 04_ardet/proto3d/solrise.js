@@ -167,14 +167,14 @@ export function cloakOf(m, q) {
   }
   // складка видна, если к глазу смотрит её место на обводе — хоть на одной высоте (с запасом: тело собирается не каждый кадр); прочие закрыты передними и подкладкой
   const [ex, , ez] = q.eye, id = m.id(), rows = [0.3, 0.62, 1].map(t => profAt(t * s)), seen = Array.from({ length: FOLDS }, (_, f) => [0, 0.5, 1].some(h => rows.some(([, , rx, rz, op]) => { const a = op + (TAU - 2 * op) * (f + h) / FOLDS, sa = Math.sin(a), ca = Math.cos(a), nx = sa / rx, nz = ca / rz, dx = ex - sa * rx, dz = ez - ca * rz; return nx * dx + nz * dz > -0.3 * Math.hypot(nx, nz) * Math.hypot(dx, dz); })));
-  // тень — сплошная ночь; вблизи по ней тонкие линии вдоль складки (изнанка края видна снизу): складки берут их по одной, каждая со своего расстояния
-  const LIT = BONE_S, HALF = halfOf(q), FINE = { tone: 0.24, emis: 0 }, DIM = Array.from({ length: FOLDS + 1 }, (_, f) => (q.dist < 100 + 80 * hh(f, 8, 61) ? FINE : NIGHT_S));
+  // тень — сплошная ночь; у самого подола, где над головой изнанка края, по ней тонкие линии вдоль складки: складки берут их по одной, каждая со своего расстояния
+  const LIT = BONE_S, HALF = halfOf(q), FINE = { tone: 0.24, emis: 0 }, fine = Array.from({ length: FOLDS + 1 }, (_, f) => q.dist < 62 + 14 * hh(f, 8, 61)), low = J - 5;
   for (let f = 0; f < FOLDS; f++) {
     if (!seen[f]) continue; let e = f; while (e + 1 < FOLDS && seen[e + 1]) e++;
     const k0 = f * 4, W = (e - f + 1) * 4 + 1, P = new Float64Array((J + 1) * W * 3); for (let j = 0; j <= J; j++) P.set(A.subarray((j * K1 + k0) * 3, (j * K1 + k0 + W) * 3), j * W * 3);
-    m.loft({ J: J + 1, K: W, p: P }, { open: true, hatch: 'along', tone: 0.5, id, inks: k => { const c = (k + k0) & 3; return c === 3 ? LIT : c === 0 ? HALF : DIM[(k + k0) >> 2]; } }); f = e;
+    m.loft({ J: J + 1, K: W, p: P }, { open: true, hatch: 'along', tone: 0.5, id, inks: (k, j) => { const c = (k + k0) & 3; return c === 3 ? LIT : c === 0 ? HALF : j >= low && fine[(k + k0) >> 2] ? FINE : NIGHT_S; } }); f = e;
   }
-  m.loft({ J: J + 1, K: FOLDS + 1, p: B }, { open: true, hatch: 'along', ...(q.dist < 110 ? FINE : NIGHT_S) });
+  m.loft({ J: J + 1, K: FOLDS + 1, p: B }, q.dist < 70 ? { open: true, hatch: 'along', inks: (k, j) => (j >= low ? FINE : NIGHT_S) } : { open: true, ...NIGHT_S });
 }
 
 // ── трещины ── на плечах мантия спеклась коркой: пластины кости и пепла, под ними — раскалённое; оно и видно в щелях, шире на вдохе. Идут от ворота вниз.
