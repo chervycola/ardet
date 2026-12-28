@@ -1472,7 +1472,7 @@ test('пробуждение — по расписанию игры: веки ч
     eq([skip({ t: 2, len: 24, first: true }), skip({ t: 4, len: 24, first: true }), skip({ t: 2, len: 14, slow: true }), skip({ t: 4, len: 14, slow: true }), skip({ t: 0.5, len: 9 })], [2, 23.5, 2, 13.5, 8.5], 'пропуск пробуждения:'); }
   ok(/const roll = S\.wake && !CALM \? wakeSway\(wu, S\.wake\.t\) : 0;/.test(mn) && /prefers-reduced-motion: reduce/.test(mn), '«меньше движения» не снимает шатание');
   ok(/uniform vec4 uWake;/.test(rn) && /if \(uWake\.x > 0\.001\)/.test(rn) && /gl\.uniform4fv\(pp\.u\.uWake, F\.wake \|\| \[0, 1, 1, 1\]\);/.test(rn), 'веки и блоки не дошли до оттиска');
-  ok(/scene: sceneOf\(Q\.get\('scene'\)\) \? Q\.get\('scene'\) : 'wake',/.test(mn) && /wake: \{ name: 'дом',[^\n]*wake: true \},\n  fire:/.test(mn), 'вход в мир — не в доме');
+  ok(/scene: blackAt \? 'xy:' \+ blackAt\.x \+ ',' \+ blackAt\.y : sceneOf\(Q\.get\('scene'\)\) \? Q\.get\('scene'\) : 'wake',/.test(mn) && /wake: \{ name: 'дом',[^\n]*wake: true \},\n  fire:/.test(mn), 'вход в мир — не в доме');
 });
 
 test('следы в пыли убраны (слово автора 13.12: «они отвлекают»); первое пробуждение помнится', () => {
@@ -1553,7 +1553,7 @@ test('игра в объёме, мир: ждёт за заглавной, про
   ok(/held: GAME, wakeDue: false,/.test(mn) && /if \(!S\.busy\) \{ if \(!S\.held\) \{ step\(dt\); draw\(\); \} window\.__p3\.ready = true; \}/.test(mn), 'мир не ждёт за заглавной');
   ok(/if \(GAME\) \{ \$\('p3'\)\.classList\.add\('game'\); gameUi\(\); shell = initShell\(HOOKS\); \}/.test(mn) && /worldUp = true; if \(shell\) shell\.worldReady\(\);/.test(mn), 'оболочка не поднята до сборки мира');
   ok(/\{ if \(S\.held\) S\.wakeDue = true; else S\.wake = wakeNow\(\); \}/.test(mn)
-    && /enter: \(\{ quiet \}\) => \{ S\.held = false; \$\('p3c'\)\.tabIndex = 0; if \(S\.wakeDue && !quiet\) S\.wake = wakeNow\(\); S\.wakeDue = false; \},/.test(mn), 'пробуждение начинается с загрузкой листа, а не со входом');
+    && /enter: \(\{ quiet \}\) => \{ S\.held = false; \$\('p3c'\)\.tabIndex = 0; if \(S\.wakeDue && !quiet\) S\.wake = wakeNow\(\); S\.wakeDue = false; if \(quiet\) burnStay\(\); \},/.test(mn), 'пробуждение начинается с загрузкой листа, а не со входом');
   ok(/if \(S\.held \|\| S\.busy\) return;/.test(mn) && /if \(!dbgOn\(\) && \/\^Digit\[1-9\]\$\/\.test\(e\.code\)\) return;/.test(mn), 'клавиши мира слышны на заглавной или цифры пробы — в игре');
   ok(/const xy = \/\^xy:/.test(mn) && /if \(!\(SC\.xy && !first\)\) \{ S\.yaw = /.test(mn), 'сцены «точка» нет или взгляд в ней сбрасывается');
   ok(/if \(GAME && !S\.wake && !HST\.inside && !seam && !UND\) \{/.test(mn) && /else if \(farOff\(S\.x - CX, S\.y - CY\) && !S\.lookOpen && !talk\) seamStart\('recenter'\);/.test(mn)
@@ -1618,7 +1618,7 @@ test('шов между зонами в листе: кадр, оттиск по�
   const mn = read('../proto3d/main.js'), rd = read('../proto3d/render.js'), at = read('../src/audio/ardet-tracks.js');
   // кадр: шов — по смене кольца или стороны; изнанка печатается, пока мир собирается; сцена сброшена — кадр не трогаем
   ok(/if \(curZone\.ring >= 0 && \(z\.ring !== curZone\.ring \|\| z\.side !== curZone\.side\)\) seamStart\(seamKind\(curZone, z\)\);/.test(mn) && /if \(seam && seamStep\(dt\)\) return;/.test(mn), 'шов не начинается со сменой зоны');
-  ok(/if \(seam && seam\.stage === 'under'\) seamUnder\(dt\);\n    else if \(!S\.busy\)/.test(mn) && /R\.post\(\{ \.\.\.lastF, /.test(mn) && /R\.frame\(F\); lastF = F;/.test(mn), 'изнанка не печатается поверх последнего кадра');
+  ok(/if \(seam && seam\.stage === 'under'\) seamUnder\(dt\);\n\s*else if \(!S\.busy\)/.test(mn) && /R\.post\(\{ \.\.\.lastF, /.test(mn) && /R\.frame\(F\); lastF = F;/.test(mn), 'изнанка не печатается поверх последнего кадра');
   ok(/function draw\(\) \{\n  if \(S\.busy\) return;/.test(mn), 'кадр рисуется по сброшенной сцене');
   ok(/function say\(msg\) \{ if \(seam \|\| S\.fall\) return;/.test(mn) && !/glitchT/.test(mn), 'на шве — строка сборки или прежний глитч');
   ok(/curZone = zoneOf\(S\.x, S\.y\);/.test(mn), 'зона после сборки — не по ногам (у границы шов пошёл бы снова)');
@@ -2499,7 +2499,7 @@ test('игра в объёме: сутки идут сами — круг за �
   ok(/lightK\[i\] = L\.k \* br \* \(L\.boost \|\| 1\) \* \(L\.indoor \? 1\.25 : lampGain\(sky\.sun, sky\.moon\)\);/.test(mn) && /HL = houseLights\(dl, mo\);/.test(mn) && /HST\.beam = houseBeam\(dl, mo,/.test(mn), 'свет дома или сила огней — по-прежнему ступенькой');
   ok(/sun: sky\.az === undefined \? null : sky\.dir,/.test(mn), 'жителям в сумерках солнцем отдают луну');
   // лист обновился под рукой — час тот же: место уходит с часом и с ним возвращается
-  ok(/if \(Number\.isFinite\(ph\)\) o\.phase = Math\.round\(ph \* 1000\) \/ 1000;/.test(sh) && /resume = \{ x: r\.x, y: r\.y, phase: r\.phase \}/.test(sh) && /h\.jump\(\{ x: r\.x, y: r\.y, phase: r\.phase \}, true\)/.test(sh), 'оболочка не несёт час с местом');
+  ok(/if \(Number\.isFinite\(ph\)\) o\.phase = Math\.round\(ph \* 1000\) \/ 1000;/.test(sh) && /back\(\{ x: r\.x, y: r\.y, phase: r\.phase \}\);/.test(sh) && /h\.jump\(\{ x: r\.x, y: r\.y, phase: r\.phase \}, true\)/.test(sh), 'оболочка не несёт час с местом');
   ok(/if \(to && Number\.isFinite\(to\.phase\)\) S\.phase = \(\(to\.phase % 1\) \+ 1\) % 1;/.test(mn) && /phase: \(\) => S\.phase,/.test(mn), 'мир не принимает час при переносе');
 });
 
@@ -5417,7 +5417,7 @@ test('вагонетка в листе: флаг ?cart=1/all, без флага 
   eq((mn.match(/\bcart = \{/g) || []).length, 1, 'cart заводится не в одном месте:');
   const lc = mn.indexOf('async function loadCart()'), lcEnd = mn.indexOf('\n}\n', lc);
   ok(lc > 0 && mn.indexOf('cart = {') > lc && mn.indexOf('cart = {') < lcEnd, 'cart заводится вне loadCart');
-  eq((mn.match(/loadCart\(\)/g) || []).length, 2, 'loadCart зовут не только под флагом:');
+  eq([(mn.match(/loadCart\(\)/g) || []).length, /if \(cart\) \{ loadCart\(\)\.catch\(fail\); return; \}/.test(mn)], [3, true], 'loadCart зовут не только под флагом (третий — собрать заново ту карту, что была, когда пропала картина):');
   ok(mn.includes('await (CART_Q ? loadCart() : UNDER_Q ? loadUnder(UNDER_Q, true, UNDER_FROM) : loadScene(S.scene, true));'), 'карта не встаёт сразу под флагом');
   // ветки: в шаге — до смены зоны и счёта юга; в кадре — после «сцена сброшена»
   const sp = mn.indexOf('function step(dt) {'), cb = mn.indexOf('  if (cart) { cartTick(dt); return; }'), zn = mn.indexOf('if (GAME && !S.wake && !HST.inside && !seam && !UND)'), so = mn.indexOf('pocket.south += dt');
@@ -7043,8 +7043,8 @@ test('круг правок · ранний вход: шаг кадра не б�
   ok(a > 0 && b > a && mn.indexOf('shell.worldReady()') < a, 'в main.js не найден цикл кадров после сборки мира');
   // цикл — дословно из main.js; вход уже случился (ранний FALL IN: worldReady → enter), пробуждение — с нуля
   const S = { busy: false, held: false, wake: { t: 0, len: 24 } }, dts = [], frames = [];
-  const make = new Function('performance', 'requestAnimationFrame', 'seam', 'seamUnder', 'S', 'step', 'draw', 'window', mn.slice(a, b) + '\n  return loop;');
-  const loop = make({ now: () => 10000 }, f => frames.push(f), null, () => {}, S, dt => { dts.push(dt); S.wake.t += dt; }, () => {}, { __p3: {} });
+  const make = new Function('performance', 'requestAnimationFrame', 'seam', 'seamUnder', 'S', 'step', 'draw', 'window', 'black', 'glassStep', 'frameFail', 'badFrames', mn.slice(a, b) + '\n  return loop;');
+  const loop = make({ now: () => 10000 }, f => frames.push(f), null, () => {}, S, dt => { dts.push(dt); S.wake.t += dt; }, () => {}, { __p3: {} }, { lost: false }, () => {}, e => { throw e; }, 0);
   // первый кадр помечен раньше «last» на 618 мс (так в прогоне: S.t −0,618), дальше — кадры по 1,6–1,9 с (графика программная)
   for (const now of [9382, 11272, 12902, 14416, 14466]) loop(now);
   ok(frames.length >= 5, 'цикл не просит следующий кадр');
@@ -8213,7 +8213,7 @@ test('Г7 · ночная дорога по умолчанию — both (сло�
   eq(['0', 'off', 'none'].filter(w => TRN.nightRoadOf(w) !== null), [], 'слово не выключает:');
   ok(!/\blocation\b|URLSearchParams|\bQ\.get\b/.test(G7.tr), 'terrain.js читает адрес сам');
   // флаг доходит до рисовальщика и до сборки земли — один и тот же
-  ok(/R = createRenderer\(canvas, \{ nightRoad: NIGHT_ROAD \}\);/.test(G7.mn), 'рисовальщик не знает флага');
+  ok(/R = createRenderer\(\$\('p3c'\), \{ nightRoad: NIGHT_ROAD, power: TOUCH \? 'default' : 'high-performance' \}\);/.test(G7.mn), 'рисовальщик не знает флага');
   ok(/\n  if \(NIGHT_ROAD\) R\.nightRoadAt = \[CX, CY \* ZS\];/.test(G7.mn), 'жребий пера стоит на сцене, а не на мире');
   eq((G7.mn.match(/\bNIGHT_ROAD\b/g) || []).length, 4, 'флаг ночной дороги читают не только рисовальщик и сборка земли:');
 });
