@@ -7,10 +7,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 6 950 565. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 6 950 565. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 6 951 518. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 6 951 518. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:title" content="ARDET">
-<meta property="og:description" content="опись листа. знаков: 6 950 565. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<meta property="og:description" content="опись листа. знаков: 6 951 518. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:image" content="https://ardet.art/assets/scenes/entry-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -406,7 +406,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='8541384 · 2026-12-28';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '8541384 · 2026-12-28');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
+<script>window.ARDET_BUILD='61c4f32 · 2026-12-28';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '61c4f32 · 2026-12-28');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
 <script>(function(){var b=document.getElementById('entry-btn'),a=document.getElementById('entry-art'),w=null;if(!b)return;function go(){if(window.__fallIn||(window.__p3&&window.__p3.error))return;window.__fallIn=true;b.classList.add('on');if(a&&!w){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent="собираю мир — несколько секунд";a.appendChild(w);}try{var A=window.ArdetAudio;if(A){A.unlock();if(A.playOnce)A.playOnce('title',true);}if(window.ArdetFS&&window.matchMedia&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)window.ArdetFS.enter();}catch(e){}}function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='у'))return;e.preventDefault();go();}b.addEventListener('click',go);document.addEventListener('keydown',key);window.__fallInOff=function(){b.removeEventListener('click',go);document.removeEventListener('keydown',key);};})();</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
@@ -63352,7 +63352,7 @@ System.register("proto3d/models", ["proto3d/mesh", "proto3d/inks", "proto3d/jest
             exports_154("BUILDS", BUILDS = [
                 ['office', buildOffice, 2.0, [0, 0], [[-26, 28, -31, 7], [29.4, 41.8, -4, -2], [28.2, 46.3, 8.4, 10.8]]], // дом, доска актов, лента очереди
                 ['folk_beacon', buildTower, 3.4, [-41, 66], [[-7, 7, -13, 1]]], // переставлена вперёд, в проём между библиотекой и домом: на прежнем месте её закрыл выросший дом
-                ['ruins', buildBlock, 4.0, [0, 0], [[-51, 31, -23, 1], [30, 54, -17, 5]], null, { live: liveBlock }], // дом с завалом у левого торца, завал справа
+                ['ruins', buildBlock, 4.0, [0, 0], [[-51, 31, -23, 1], [30, 54, -17, 5]], null, { live: liveBlock, tenant: ' В окне — силуэт чёрного кота.' }], // дом с завалом у левого торца, завал справа; tenant: живое в нём — жилец: съезжает раньше огня, как все жители, и фраза о нём уходит из осмотра
                 ['library', buildLibrary, 2.4, [0, 0], [[-54, 56, -31, 7]], null, { live: liveLibrary }],
                 ['terminal', buildTerminal, 1, [0, 0], [[-23, 23, -9, 9]], null, { live: liveTerminal }],
                 ['vending', buildVending, 1, [0, 0], [[-13, 18, -17, 1]], null, { live: liveVending }],
@@ -105447,7 +105447,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         // у каждой вещи в объёме — своя привязка (tf): где стоит ось, во сколько раз крупнее рисунка, как повёрнута;
         // по ней ставятся её свет и взгляд на неё
         // поляны: где форма встала крупнее своего рисунка, деревья и мелочь поля убираются (игра сажала их вокруг рисунка)
-        const formed = new Set(); // clears и inClear собраны выше, до рисунка по земле
+        const formed = new Set(), tenants = new Map(); // clears и inClear собраны выше, до рисунка по земле
         // o — что форме нужно от земли: holes — проёмы в земле (['e', x, z, rx, rz] — эллипс, ['p', [x, z], …] — выпуклый
         // многоугольник; в мерах формы): землю там даёт сама форма; floor(x, z, g) — её пол под ногами идущего (высота
         // в мерах формы от её начала либо undefined — «тут пола нет»), в пределах floorBox (по умолчанию — поляна).
@@ -105544,9 +105544,11 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 whole(o.redMass ? reds : statics);
             // дело у места (deeds.js): deed — секунд с последнего, done — сколько раз сделано за всё время (монеты лежат)
             const dk = DEEDS.deedOf(l);
-            if (o.live)
+            if (o.tenant && !tenants.has(l.id))
+                tenants.set(l.id, { say: o.tenant, left: movedOut(l) }); // живое в доме — жилец (кот в окне №7)
+            if (o.live && !(o.tenant && movedOut(l)))
                 for (const live of (as === 'burning' && o.lives) || [o.live])
-                    figs.push({ p, yaw: 0, l, mem: {}, away: quiet, hang: as === 'burning' ? { parts: spot.parts, b: spot.b, town, top: !!live.top } : null, build: (m, tk, _l, E, f) => { ruinkit_js_8.KIT.moss = old; m.push().scale(k); live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); ruinkit_js_8.KIT.moss = true; } }); // sfx — звуки места (бумага на ветру, звонок у тумбы)
+                    figs.push({ p, yaw: 0, l, mem: {}, away: quiet, ...(o.tenant ? { leave: leaveOf(l), perch: true, tenant: tenants.get(l.id) } : null), hang: as === 'burning' ? { parts: spot.parts, b: spot.b, town, top: !!live.top } : null, build: (m, tk, _l, E, f) => { ruinkit_js_8.KIT.moss = old; m.push().scale(k); live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); ruinkit_js_8.KIT.moss = true; } }); // sfx — звуки места (бумага на ветру, звонок у тумбы)
             // пол и проём сгорающего места гаснут не разом, а там, где огонь уже сжёг то, что над ними: на пепле нет ни дыры, ни невидимого помоста
             const burnsOff = as === 'burning' && !(spot.share > 0) ? (X, Z, y) => { const c = burnlook_js_2.partOver(spot.parts, X, Z, 3, y) || { top: spot.H }; return [c.b, burnlook_js_2.burnW(c.top) * burnlook_js_2.cutAt(c.top, y)]; } : null;
             if (o.holes) {
@@ -106559,6 +106561,13 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         for (const T of targets)
             if (T.card && T.card.gone)
                 T.shown = () => false;
+        for (const T of targets) {
+            const q = !T.ruin && tenants.get(T.id);
+            if (!q)
+                continue;
+            const d = Object.getOwnPropertyDescriptor(T, 'look'), say = d.get ? d.get.bind(T) : () => d.value;
+            Object.defineProperty(T, 'look', { configurable: true, enumerable: true, get: () => (q.left ? String(say()).replace(q.say, '') : say()) });
+        } // жилец съехал — в осмотре о нём ни слова
         for (const f of figs)
             if (f.leave !== undefined && stayed.has(f.l)) {
                 f.gone = null;
@@ -109723,6 +109732,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         const at = f.mem && f.mem.at ? f.mem.at : [f.p[0], f.p[2]], dx = at[0] - eye[0], dz = at[1] - eye[2], d = Math.hypot(dx, dz), seen = d < 700 && (fwd[0] * dx + fwd[2] * dz) / (d * Math.hypot(fwd[0], fwd[2]) || 1) > 0.55;
         if (!seen || (F > f.leave - STEP_BACK && (d >= FACE || f.perch))) {
             f.left = true;
+            if (f.tenant)
+                f.tenant.left = true;
             f.hush = !seen;
             fireAt = -1e9;
         } // и огонёк из его руки гаснет с ним: список точек — на том же шаге (fireStep)
