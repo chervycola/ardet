@@ -10,6 +10,8 @@
 
 **Форма:** `proto3d/townroad_a.js · buildExit`
 
+**Огонь:** горит, когда обойдены все 45 клеток
+
 ## Осмотр  `src/content/looks.js:101, proto3d/townroad_a.js:122`
 
 > Дорога уходит за край карты.

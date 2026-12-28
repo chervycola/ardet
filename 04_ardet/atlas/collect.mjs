@@ -23,6 +23,10 @@ export async function collect() {
   const src = []; for (const d of ['src/content', 'src/content/cells', 'src/world', 'proto3d']) if (existsSync(path.join(ROOT, d))) for (const f of readdirSync(path.join(ROOT, d))) if (f.endsWith('.js')) src.push([`${d}/${f}`, read(`${d}/${f}`)]);
   const at = t => { const s = String(t || '').split('\n').find(q => q.trim().length > 8); if (!s) return null; const parts = s.split(/["'`\\]/).sort((a, b) => b.length - a.length), q = parts[0].trim().slice(0, 48); if (q.length < 8) return null; const all = []; for (const [f, x] of src) for (let i = x.indexOf(q); i >= 0; i = x.indexOf(q, i + q.length)) all.push(`${f}:${x.slice(0, i).split('\n').length}`); return all.length ? all.slice(0, 4).join(', ') : null; };   // все копии: одни и те же слова могут лежать в двух местах — править надо обе
   const twice = e => { if (!e) return null; const a = String(e.text || ''), b = String(e.text || ''); return { title: e.title || '', text: a, again: b !== a ? b : (e.again || '') }; };
+  // ── огонь городка: после которого похода в последнее кольцо место горит — по правилу игры (burn.js, ruins.js) ──
+  const BN = await I('proto3d/burn.js'), { RUIN_KEEP } = await I('proto3d/ruins.js'), TRIP = ['первого', 'второго', 'третьего', 'четвёртого'];
+  const FIRE = { campfire: 'отсюда идёт огонь; сам костёр стоит всегда', sol_home: 'не горит: когда огонь доходит до него — после второго похода, — он восходит (`proto3d/solrise.js`, правило 13 в `weave/BURN_2026-12-27.md`); посмотреть: `?trips=2&scene=fire`' };
+  const fireOf = (l, x, y) => { if (FIRE[l.id]) return FIRE[l.id]; if (RUIN_KEEP.has(l.id)) return 'огонь обходит: стоит и на пепелище'; const at = BN.burnIn(BN.laneOf(x, y))(x, y), n = TRIP.findIndex((_, i) => at < BN.biteEnd(i + 1)); return (l.npc ? 'съезжает раньше огня: ' : n < 0 ? 'горит, ' : 'горит ') + (n < 0 ? 'когда обойдены все 45 клеток' : `после ${TRIP[n]} похода в последнее кольцо`); };
   // ── вещи ──
   const kindOf = l => (l.npc ? 'фигура' : l.archDraw ? 'постройка' : l.aftermath ? 'вещь нити' : l.streetForm === 'plaque' ? 'табличка' : l.zone !== 'street' ? 'место' : l.streetForm === 'building' ? 'дом' : l.streetForm === 'surface' ? 'след' : 'вещь');
   const mid = l => [l.x + l.w / 2, l.y + l.h], out = [];
@@ -45,6 +49,7 @@ export async function collect() {
     if (l.archLandmark) o.main = true; if (l.garment) o.garment = l.garment; if (afm.AFTERMATH_UNSAID && afm.AFTERMATH_UNSAID[l.id]) { o.unsaid = afm.AFTERMATH_UNSAID[l.id]; }
     const fm = forms.get(l.id) || forms.get(key); o.form = fm ? 'форма' : l.npc && FIG[l.id] !== undefined ? 'форма' : l.npc ? 'форма' : l.archDraw ? 'объём' : 'карточка';
     if (fm) { o.formAt = fm.file + (fm.fn ? ' · ' + fm.fn : ''); if (fm.live) o.live = true; } if (l.npc || l.archLife || l.light) o.live = true;
+    if (town) o.fire = fireOf(l, x, y);
     o.at = at(l.look); out.push(o);
   }
   const byKey = new Map(out.filter(o => o.key).map(o => [o.key, o.id])); for (const o of out) if (o.with) { o.with = byKey.get(o.with) || null; if (!o.with) delete o.with; }

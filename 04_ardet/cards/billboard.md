@@ -12,6 +12,8 @@
 
 **Форма:** `proto3d/townroad_a.js · buildBillboard`
 
+**Огонь:** горит, когда обойдены все 45 клеток
+
 ## Осмотр  `src/content/looks.js:36, proto3d/townroad_a.js:172`
 
 > Just Do It — уцелело на жести. Галочка стоит, но продукта уже нет.
