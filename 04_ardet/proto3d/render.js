@@ -1054,6 +1054,9 @@ uniform vec4 uFl;                // шаг мира, проход лёг 0…1, 
 uniform vec2 uBlow;              // ветер
 uniform float uPal;              // кромка растущего костра (burnfire.js): низкий пал — издали выше не становится
 flat out float vCode;
+#ifdef HEAR
+uniform float uGrow;
+#endif
 const float TAU = 6.2831853;
 float h1(float n) { return fract(sin(n * 127.1 + 3.17) * 43758.5453); }
 float n1(float x, float s) { float i = floor(x), f = x - i; return mix(h1(i + s), h1(i + 1.0 + s), f * f * (3.0 - 2.0 * f)); }
@@ -1083,6 +1086,9 @@ void main() {
   // рост: волна идёт вдоль кромки, у языка своё дыхание
   float wv = sin(dot(aP.xz, vec2(0.047, 0.029)) - t * 0.85 + 1.4 * sin(dot(aP.xz, vec2(-0.011, 0.017)) + t * 0.23));
   H *= far * (0.95 + 0.09 * wv + 0.05 * sin(t * (1.1 + seed) + seed * 50.0));
+#ifdef HEAR
+  H *= uGrow + 1.0;
+#endif
   // снаружи, из глубины пустыни, стена выше: над гребнями видно, куда назад («обратно — всегда»); изнутри она прежняя
   H *= 1.0 + (1.0 - uPal) * 1.8 * smoothstep(0.15, 0.5, dot(te.xz / dist, vec2(cos(an), sin(an)))) * smoothstep(420.0, 950.0, dist);
   if (kind > 2.5) H *= 0.64 + 0.36 * uFl.y;                            // стенки прохода: огонь лёг — они встают по плечо
@@ -2133,7 +2139,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
   R.setPal = data => { dropFlames(R.pal); R.pal = flameSet(data); };
   const flameSet = data => {
     const n = data ? data.length / 8 : 0; if (!n) return null;
-    if (!P.flame) P.flame = program(gl, FLAME_VS, FLAME_FS);
+    if (!P.flame) P.flame = program(gl, R.hear ? defineIn(FLAME_VS, 'HEAR') : FLAME_VS, FLAME_FS);
     const { live, ash, blocks } = flameBlocks(data);
     const make = (shape, d) => {                          // d — языки этого набора или уже готовый буфер
       const v = vao();
@@ -2216,7 +2222,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
     if (R.holes.ne) gl.uniform4fv(pt.u.uHoleE, R.holes.e);
     if (R.holes.np) { gl.uniform3fv(pt.u.uHoleC, R.holes.c); gl.uniform3fv(pt.u.uHoleP, R.holes.p); gl.uniform1fv(pt.u.uHoleT, R.holes.t); }
     if (!depthOnly) {
-      setLight(pt, F);
+      setLight(pt, F); if (F.lightG) gl.uniform1fv(pt.u.uLightK, F.lightG);   // землю музыка ведёт сама; стены — медленной силой (lightK)
       gl.uniform1i(pt.u.uTone, 0); gl.uniform1i(pt.u.uDecal, 1); gl.uniform1i(pt.u.uHeight, 8);
       gl.uniform1f(pt.u.uNight, F.night ? 1 : 0); gl.uniform1f(pt.u.uStep, F.contourStep); gl.uniform1f(pt.u.uLines, F.lines ? 1 : 0);
       if (R.nightRoad) { gl.uniform1i(pt.u.uRoad, 9); gl.uniform1i(pt.u.uRoadDay, 10); gl.uniform1i(pt.u.uLand, 11); gl.uniform2f(pt.u.uNRo, R.nightRoadAt[0], R.nightRoadAt[1]); }
@@ -2334,7 +2340,7 @@ export function createRenderer(canvas, { nightRoad = null } = {}) {
       if (!set || !L) continue;
       const u = P.flame.u, w = L.wind || [0, 0], q = L.pass || [0, 0, 0];
       gl.useProgram(P.flame.p);
-      gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uEye, F.eye); gl.uniform3f(u.uPass, q[0], q[1], q[2]); gl.uniform2f(u.uBlow, w[0], w[1]); gl.uniform1f(u.uPal, pal);
+      gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uEye, F.eye); gl.uniform3f(u.uPass, q[0], q[1], q[2]); gl.uniform2f(u.uBlow, w[0], w[1]); gl.uniform1f(u.uPal, pal); if (L.grow !== undefined) gl.uniform1f(u.uGrow, L.grow);
       gl.uniform4f(u.uFl, (L.tick || 0) % 216000, L.open || 0, (R.h / 2) / F.tanY, L.calm ? 1 : 0);   // шаг — по кругу в час: дальше числам шейдера не хватает точности
       gl.bindBuffer(gl.ARRAY_BUFFER, set.at);
       for (const b of set.blocks) {

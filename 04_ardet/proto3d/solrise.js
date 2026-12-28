@@ -58,9 +58,9 @@ export const footOf = (g, r = 9) => mix(r, 58, 1 - Math.pow(1 - clamp01(g), 1.6)
 // ── кадр ── q — всё, что частям надо знать о сейчас: g — рост, br — вдох, beat — удар сердца, rot — поворот лучей, px — точка кадра в единицах на единицу
 // дали, eye — глаз в мерах фигуры, at — он же от его ног в мерах мира, dist — сколько до него. lw — полуширина линии не тоньше точки кадра: издали нимб и сияние не рвутся, вблизи — тонки, как резцом
 // far — издали: меньше граней; dim — с горизонта: одна мантия и солнце; calm — «меньше движения»: ни вихря, ни кольца
-export function stateOf(g, tk, { rot = 0, eye = null, px = 0.002, calm = false } = {}) {
+export function stateOf(g, tk, { rot = 0, eye = null, px = 0.002, calm = false, mus = 0, hit = 0 } = {}) {
   const { K, lift } = sizeOf(g, tk), turn = RISE.TURN * smooth(g), c = Math.cos(turn), s = Math.sin(turn), w = eye || [0, 21, 230], dist = Math.hypot(w[0], w[2]), e = [(c * w[0] - s * w[2]) / K, (w[1] - lift) / K, (s * w[0] + c * w[2]) / K];
-  return { g, tk, br: breathOf(tk), beat: beatOf(tk), rot, px, K, lift, turn, eye: e, at: w, dist, calm, far: dist > 620, dim: dist > 2500, lw: (x, y, z, w, s = 1) => Math.max(w, 0.52 * px * Math.hypot(e[0] - x, e[1] - y, e[2] - z) / s) };
+  return { g, tk, br: breathOf(tk), beat: Math.max(beatOf(tk), hit), mus, rot, px, K, lift, turn, eye: e, at: w, dist, calm, far: dist > 620, dim: dist > 2500, lw: (x, y, z, w, s = 1) => Math.max(w, 0.52 * px * Math.hypot(e[0] - x, e[1] - y, e[2] - z) / s) };
 }
 const strip = (m, A, B, ink) => { for (let k = 0; k < A.length - 1; k++) m.quad(A[k], A[k + 1], B[k + 1], B[k], ink); };
 // язык пламени: гранёная труба вдоль изогнутой оси. ax(u) — точка оси, rad(u) — радиус
@@ -239,7 +239,7 @@ const TONGUES = [[-2.4, -3.6, 10, 1.5, 0], [2.3, -2.8, 11, 1.5, 1.7], [-1.0, -1.
 export function torchOf(m, q, at) {
   const { g, tk } = q, s = smooth((g - 0.05) / 0.6); if (s <= 0.02) return; const id = m.id(), lean = Math.sin(tk * 0.006) * 0.5;
   for (const [dx, dy, H, r, ph] of TONGUES) {
-    const [x, y, z] = at(12.4 + dx, 54.5 + dy, 1.5), h = H * s * (0.92 + 0.08 * Math.sin(tk * 0.031 + ph * 2.3));
+    const [x, y, z] = at(12.4 + dx, 54.5 + dy, 1.5), h = H * s * (0.92 + 0.08 * Math.sin(tk * 0.031 + ph * 2.3)) * (1 + 0.16 * q.mus);
     flame(m, u => [x + u * (0.9 * Math.sin(u * 4.6 - tk * 0.052 + ph) + lean * u * 1.6), y + u * h, z + 0.6 * u * Math.sin(u * 3.4 - tk * 0.041 + ph * 1.7)], u => r * s * (u < 0.24 ? 0.62 + 1.58 * u : Math.pow(1 - (u - 0.24) / 0.76, 1.15)) * (1 + 0.1 * Math.sin(u * 9 - tk * 0.09 + ph)), q.far ? 5 : 9, 5, { ...GOLD, id }, ph);
   }
   if (q.far) return; const [x, y, z] = at(12.8, 53.6, 3.0); flame(m, u => [x + 0.5 * u * Math.sin(u * 4 - tk * 0.05), y + u * 8.5 * s, z + 0.5], u => 0.62 * s * Math.sin(Math.PI * Math.min(1, u * 0.85 + 0.15)), 7, 4, { ...BONE_S, id: m.id() });

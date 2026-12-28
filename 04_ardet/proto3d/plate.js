@@ -87,6 +87,7 @@ export const SCR_N = 4, SCR_MAX = 0.42;
 const hs = (s, j) => { const n = Math.sin(s * 127.1 + j * 311.7) * 43758.5453; return n - Math.floor(n); };
 export function scratchesAt(P, sec, w, h, k = 1.5) {
   const out = [];
+  if (P.hitAt !== undefined) for (let j = 0; j < 2; j++) { const s = Math.round(P.hitAt * 10), u = (sec - P.hitAt - 0.04 * j) / (0.12 + 0.16 * hs(s, 10 + j)); if (u > 0 && u < 1) out.push({ x: hs(s, 30 + j) * w, y: hs(s, 40 + j) * h, ang: Math.PI / 2 + (hs(s, 50 + j) - 0.5) * 0.12, len: (20 + hs(s, 60 + j) * 160) * k, a: SCR_MAX * Math.sin(Math.PI * u), ph: hs(s, 70 + j) * 10, amp: 1.5 * k, fr: 0.05 / k }); }   // удар трека — два волоска
   if (!(P.scr > 0)) return out;
   const s0 = Math.floor(sec);
   for (const s of [s0, s0 - 1]) {                                  // вспышка прошлой секунды могла не догореть

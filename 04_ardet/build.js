@@ -263,6 +263,7 @@ function titleCss() {
 // ранний FALL IN (У5 прогонов 21.12): кнопку видно с первого кадра, а слушает её заглавная (ui/title.js) лишь когда встанет бандл —
 // через 3–8 с; нажатие в этом окне терялось. Этот скрипт стоит сразу за разметкой заглавной: помнит нажатие (window.__fallIn),
 // держит кнопку нажатой (.on), жест отдаёт звуку и полному экрану, как вход (proto3d/shell.js go); initShell его снимает и входит.
+// Заставка начинается тут же, пока мир собирается: она идёт потоком (28.12), а вне нажатия айфон её не пустит. Мир не соберётся — fail её снимет.
 // Строку ожидания ставит он же, сразу за нажатой кнопкой (П6 критики 22.12: её ставила оболочка из бандла — на 2 Мбит/с нажатая
 // кнопка стояла без слова 26–29 с): слова — оболочки (shell.js WAIT_SAY), вид — стиля заглавной (#entry-wait); оболочка, встав,
 // подбирает готовую строку. Кнопку и рамку картины скрипт берёт сразу: позже getElementById подменит бандл (proto3d/shim.js).
@@ -273,7 +274,7 @@ if (!WAIT_SAY) throw new Error('в proto3d/shell.js не найдены слов
 const EARLY_GO = "(function(){var b=document.getElementById('entry-btn'),a=document.getElementById('entry-art'),w=null;if(!b)return;"
   + "function go(){if(window.__fallIn||(window.__p3&&window.__p3.error))return;window.__fallIn=true;b.classList.add('on');"
   + "if(a&&!w){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent=" + JSON.stringify(WAIT_SAY) + ";a.appendChild(w);}"
-  + "try{if(window.ArdetAudio)window.ArdetAudio.unlock();if(window.ArdetFS&&window.matchMedia&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)window.ArdetFS.enter();}catch(e){}}"
+  + "try{var A=window.ArdetAudio;if(A){A.unlock();if(A.playOnce)A.playOnce('title',true);}if(window.ArdetFS&&window.matchMedia&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)window.ArdetFS.enter();}catch(e){}}"
   + "function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='\u0443'))return;e.preventDefault();go();}"
   + "b.addEventListener('click',go);document.addEventListener('keydown',key);"
   + "window.__fallInOff=function(){b.removeEventListener('click',go);document.removeEventListener('keydown',key);};})();";

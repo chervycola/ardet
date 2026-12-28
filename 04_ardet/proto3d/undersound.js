@@ -28,7 +28,7 @@ ownSlider();
 const hidden = () => typeof document !== 'undefined' && !!document.hidden;
 // Готов ли звук. Спит или прерван (звонок) — не ставится ни одного узла: иначе всё, что кадр назвал за минуту тишины, — треск кромки, сердце мха, капель — грянет
 // разом, когда палец коснётся экрана. Исключение — миг сразу после нажатия (PRESS): контекст уже будят, и звук самого дела встанет вовремя
-const PRESS = 1500; let pressed = -1e9;
+const PRESS = 1500; let pressed = -1e9, seenT = -1, seenAt = 0, nap = 0;
 const awake = () => ctx.state === 'running' || Date.now() - pressed < PRESS;
 function ensure() {
   if (ctx) { if (ctx.state !== 'running' && !hidden()) ctx.resume().catch(() => {}); return awake(); }   // не только 'suspended': после звонка айфон держит звук в 'interrupted'
@@ -38,13 +38,18 @@ function ensure() {
   return awake();
 }
 function setUp(c) {
-  ownSlider(); ctx = c; out = ctx.createGain(); out.gain.value = loud(); out.connect(ctx.destination);
+  ownSlider(); ctx = c; seenT = -1; nap = 0; out = ctx.createGain(); out.gain.value = loud(); out.connect(ctx.destination);
   const len = ctx.sampleRate * 2; noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
 }
 // жест: завести звук и разбудить. Айфон отдаёт его только в самом нажатии, а касание считает нажатием, когда палец отпущен, — поэтому слушаем
 // и то и другое, и всё время: звук засыпает и потом (звонок, чужая музыка), а разбудить его с кадра нельзя. Вход зовёт сам (shell.js go)
-export function unlock() { pressed = Date.now(); if (!ctx || ctx.state !== 'running') ensure(); }
+export function unlock() {
+  pressed = Date.now(); if (ctx && pressed < nap) return;                                             // усыпили нарочно: касание приходит тремя событиями подряд, и второе будило бы сразу
+  if (!ctx || ctx.state !== 'running') { ensure(); return; }
+  // айфон после звонка или блокировки бывает и «running», а часы звука стоят: два нажатия подряд застали тот же миг — усыпить и разбудить (так же — у музыки, ardet-tracks.js poke)
+  const t = ctx.currentTime; if (t !== seenT) { seenT = t; seenAt = pressed; } else if (pressed - seenAt > 800) { seenAt = pressed; nap = pressed + 240; const c = ctx; c.suspend().then(() => setTimeout(() => { if (!hidden()) c.resume().catch(() => {}); }, 250), () => {}); }
+}
 if (typeof window !== 'undefined' && window.addEventListener) for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock, true);
 // лист спрятан — молчит и мир, на полуслове: контекст стоит, пока не вернёшься, и под землёй, и в вагонетке. Громкость сходит раньше — без щелчка
 let hideT = 0;

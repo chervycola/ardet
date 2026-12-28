@@ -98,6 +98,8 @@ import { WASTE_BUILDS, wasteScatter } from './waste.js';   // вещи пуст�
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
 import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
 import { focusCone, focusScore, isTap, keyForWorld, keysLine, keysLineOn, paperScroll, lockOnKey, lockLost, pageHeld, paperAway, paperKept, paperBack, wheelState, wheelBack, wheelPx, downNow, typo, textSign } from './ux.js';   // ввод и бумага: фокус, касание, клавиши, строка клавиш (прогоны UX 21.12); мышь, лист, спуск, типографика (критика 22.12)
+import { HEAR, heardStep, radioTk } from './heard.js';  // мир слышит музыку (?hear=1)
+import { makeEar, earPart, earWork, earLook, silence } from './ear.js';   // и слышит её загодя
 import { isLiaisonOpen } from '../src/ui/liaison.js';   // строка записки открыта — мышь отпускает оболочка (shell.js): это не Esc
 import { warmBox, facePoint, windowDepth, faceZAt, buildTulip, planeStep, planeShake, PLANE } from './tulip.js';   // чёрный тюльпан на кухне: вещь без слов
 import { SHEET, hourOf, lampLit, atPhase, bodyOf, lampsOf, hasCandle, hasLamps, printCard, intoSheet, changed, cut, printKey, fresh, due, mipsOf } from './sheet.js';   // лист рисунков по часу: лампы горят в свой час
@@ -387,6 +389,15 @@ const CALM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)'
 const TK = Q.get('tk') !== null && !isNaN(+Q.get('tk')) ? +Q.get('tk') : null;   // остановить живое на шаге (для снимков)
 // сутки идут сами — в игре (как в прежней: 12 минут на круг, world/sky.js); в пробе час стоит, пока его не сменят кнопкой
 // (?clock=1 — пустить и там; ?clock=0 — остановить в игре). На остановленном шаге (?tk) час тоже стоит
+// мир слышит музыку (heard.js): проба ?hear=1; «меньше движения» и снимок на остановленном шаге — не слышит. Ухо берёт куски трека загодя, работает по паре миллисекунд в кадр
+const HEAR_ON = Q.get('hear') === '1' && !CALM && TK === null, EARS = HEAR_ON ? makeEar() : null, HO = silence(); let earOn = false;
+function earNow() {
+  const A = window.ArdetAudio; if (!A) return null;
+  if (!earOn) { earOn = true; A.onpart = p => earPart(EARS, p); }                      // уложенное раньше (заставка началась с нажатия) отдаст сразу
+  earWork(EARS, 2); const h = A.hearing; if (!h) return null; earLook(EARS, h.id, h.t, HO); HO.id = h.id; HO.t = h.t; HO.bpm = h.bpm;
+  const k = h.t * h.bpm / 60; HO.pos = !h.bpm ? null : h.at !== undefined ? (h.t - h.at) * h.bpm / 60 : HO.beat === null ? null : k + ((HO.beat - k) % 1 + 1.5) % 1 - 0.5;      // где трек, в долях: по разметке, а нет её — по часам уха
+  return HO;
+}
 const CLOCK = TK === null && (GAME ? qn('clock', 1) !== 0 : qn('clock', 0) > 0);
 
 let R, noiseTex, levels = [], targets = [], lights = [], blockers = [];
@@ -504,7 +515,7 @@ function say(msg) { if (seam || S.fall) return; const el = $('p3load'); if (el) 
 async function boot() {
   const canvas = $('p3c');
   R = createRenderer(canvas, { nightRoad: NIGHT_ROAD });
-  R.bstroke = BSTROKE;
+  R.bstroke = BSTROKE; R.hear = HEAR_ON;
   resize();
   noiseTex = R.noiseTexture(blueNoise(64), 64);
   if (qn('ui', 1) === 0) $('p3').classList.add('bare');
@@ -829,7 +840,7 @@ async function loadScene(key, first = false, keep = false) {
       HST.fill = { X: 0, Y: 0, Z: 0, r: 170, k: 0, warm: false, breath: 0, ph: 0, flicker: 0, indoor: true };
       lights.push(...HST.lamps, HST.heart, HST.fill);
     }
-    if (id === 'radio' && !broken) figs.push({ p, yaw: 0, l, away: quiet, build: (m, tk) => { m.push().scale(k); radioLight(m, tk); m.pop(); } });   // красный огонь на верхушке мигает
+    if (id === 'radio' && !broken) figs.push({ p, yaw: 0, l, away: quiet, build: (m, tk0) => { const tk = radioTk(tk0); m.push().scale(k); radioLight(m, tk); m.pop(); } });   // красный огонь на верхушке мигает; играет музыка — в удар: эфир отсюда
     if (id === 'folk_beacon' && !broken && !movedOut(l)) {
       // смотритель на площадке — фигурой в свой рост (крой и работа — из таблицы жителей игры)
       const F = folkOn(id, l, 0);
@@ -919,7 +930,7 @@ async function loadScene(key, first = false, keep = false) {
       if (l.id === whoId) who = [p[0], p[2]];
       // слова осмотра у огня зависят от знакомства (W или «он»): берутся живыми, а не снимком при сборке
       if (T.look) targets.push({ id: T.id || null, X: p[0], Y: p[1] + 30, Z: p[2], name: '', get look() { return fireLook(l.look || T.look, edgeSt.open > 0.5); }, ...talkOf(l), shown: () => !edgeWOut, r: 34 });
-      figs.push({ p: fp, yaw: 0, l, build: (m, tk) => buildSmallFire(m, tk) });
+      figs.push({ p: fp, yaw: 0, l, build: (m, tk) => buildSmallFire(m, tk + HEAR.fire) });
       blockers.push({ x: l.x - 16, y: l.y + 46, r: 7 });
       lights.push(fl);
       continue;
@@ -1284,7 +1295,7 @@ async function loadScene(key, first = false, keep = false) {
     pot: () => ({ still: potStill, reveal: [...potReveal] }), tulip: () => tulip && { p: tulip.p, ww: tulip.ww, plane: S.t - planeT, st: planeSt } };   // для проверок снаружи (shot.mjs и ходовые)
   // лист по часу: на какой час напечатан, сколько построек от часа зависит, сколько ещё ждут, сколько перепечатано, самый долгий кадр перепечатки, мс
   window.__p3.sheet = () => sheet && { hour: sheet.hour, cards: sheet.cards.length, lamps: sheet.cards.filter(hasLamps).length, stale: sheet.cards.filter(c => !fresh(c, sheet.hour)).length, printed: sheet.printed, ms: Math.round(sheet.ms * 10) / 10 };
-  window.__p3.sway = swayNow; window.__p3.rest = restInfo; window.__p3.cracks = () => cracks.map(q => ({ age: S.t - q.t, big: q.big }));
+  window.__p3.sway = swayNow; window.__p3.heard = () => ({ ...HEAR, bursts: HEAR.bursts.length, ear: EARS ? EARS.n : null, todo: EARS ? EARS.parts.length : 0, raw: { ...HO } }); window.__p3.rest = restInfo; window.__p3.cracks = () => cracks.map(q => ({ age: S.t - q.t, big: q.big }));
   curZone = zoneOf(S.x, S.y);                            // зона — по ногам: середина сцены округлена, у самой границы она бывает по ту сторону
   // показуха: подделки — цели сцены, чьё место мира держит шов (src/world/potemkin.js seamOf, как у прежней игры: таблички колец
   // с полем potemkin, постройки эпох, пять мест городка — всего 55; Г3, прогоны 21.12: объём знал только пять городских).
@@ -2428,6 +2439,7 @@ function soundStep(going) {
 }
 function step(dt) {
   S.t += dt;
+  if (HEAR_ON) heardStep(dt, earNow(), S.t * 60, !!S.fall);
   if (S.fall) { lookLag(dt); fallStep(dt); return; }      // падаешь: мир стоит — ни часов, ни шва, ни хода; оглядеться можно
   if (CLOCK) { const ph0 = S.phase; S.phase = clockStep(S.phase, dt, W.DAY_LEN); if (S.phase < ph0 - 0.5) { TALK.talkNextDay(); DEEDS.nextDay(); } }
   residentsStep(dt);
@@ -2536,7 +2548,7 @@ function step(dt) {
   // W стоит как стоит (вполоборота к огню); за идущим поворачивает только голову — немного и не сразу.
   // Занят он по своему ритму (life.js wMode): каскад, нож на пальце, у огня; от того, рядом ли странник, это не зависит
   if (live && live.w) {
-    const ex = S.x - CX, ez = (S.y - CY) * ZS, tkN = TK !== null ? TK : S.t * 60, first = live.mem.tkJ === undefined, night = skyLight().time === 'ночь', J = live.sim.jug;
+    const ex = S.x - CX, ez = (S.y - CY) * ZS, tkN = (TK !== null ? TK : S.t * 60) + HEAR.w, first = live.mem.tkJ === undefined, night = skyLight().time === 'ночь', J = live.sim.jug;
     jugDrive(J, live.mem, t => wMode(t, night), tkN);
     live.yaw = W_YAW + live.turn * sitOf(J);                                            // садясь, поворачивается к огню
     const want = wHeadWant(J, live.yaw, Math.atan2(live.fire[0] - live.w[0], live.fire[2] - live.w[2]), { a: Math.atan2(ex - live.w[0], ez - live.w[2]), d: Math.hypot(ex - live.w[0], ez - live.w[2]) });
@@ -2544,7 +2556,7 @@ function step(dt) {
     live.light.boost = tossFlare(J, tkN);
   }
   // приношение (deeds.js): «Пламя оседает, как весы под гирей, и выпрямляется» — свет с ним
-  if (live && live.light) { const sk = DEEDS.fireSink(deedAge('campfire')); live.light.boost = (live.w ? live.light.boost : 1) * (1 - 0.5 * sk) * (1 + 0.22 * crackNow()); }
+  if (live && live.light) { const sk = DEEDS.fireSink(deedAge('campfire')); live.light.boost = (live.w ? live.light.boost : 1) * (1 - 0.5 * sk) * (1 + 0.08 * HEAR.slow - 0.1 * HEAR.hush); live.light.full = live.light.boost * (1 + 0.22 * crackNow()) * (1 - 0.22 * HEAR.hush); }   // full — земле; стенам — без щелчка: штрих на них встаёт по порогу, и на каждый щелчок стена дома №7 мигала целиком (замер 28.12)
   focus();
   soundStep(going);
   restTick(dt, going);
@@ -3063,7 +3075,7 @@ function bindInput(canvas) {
 function showStick(on, x, y) { const el = $('p3stick'); el.hidden = !on; if (on) { el.style.left = x + 'px'; el.style.top = y + 'px'; moveStick(0, 0); } }
 function moveStick(dx, dy) { $('p3knob').style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; }
 
-const lightBuf = new Float32Array(32), lightBufS = new Float32Array(32), lightK = new Float32Array(8), EMPTY = new Mesh().out();   // lightBufS — те же огни для построек (у окна тюльпана — перед стеной)
+const lightBuf = new Float32Array(32), lightBufS = new Float32Array(32), lightK = new Float32Array(8), lightG = new Float32Array(8), EMPTY = new Mesh().out();   // lightBufS — те же огни для построек (у окна тюльпана — перед стеной)
 let dustBuf = null;
 function hashF(n) { n = ((n >>> 0) * 2654435761) >>> 0; return (n & 0xffff) / 0x10000; }
 let dreamShown = false;
@@ -3094,7 +3106,7 @@ function draw() {
   const fv = S.fall ? fallView(S.fall.t, S.fall.elem) : null;   // падение: глаз уходит вниз, голова запрокидывается, мир стоит
   const pitch = S.pitch + (fv ? fv.up : 0), cp = Math.cos(pitch), sp = Math.sin(pitch), sn = Math.sin(S.yaw), cs = Math.cos(S.yaw);
   const fwd = [-sn * cp, sp, cs * cp]; let right = [-cs, 0, -sn], up = V3.cross(right, fwd);
-  const tk = TK !== null ? TK : S.fall ? S.fall.tk : S.t * 60;   // шаги мира: живое идёт в том же темпе, что в игре
+  const tk = TK !== null ? TK : S.fall ? S.fall.tk : S.t * 60, tkW = tk + HEAR.w;   // шаги мира: живое идёт в том же темпе, что в игре
   // пробуждение: веки, сборка кадра блоками, голову ведёт маятником (wakehouse.js); «меньше движения» — без шатания
   const wu = S.wake ? S.wake.t / S.wake.len : 1, wb = wakeBlocks(wu), wakeF = [wakeLid(wu), wb.coarse, wb.fine, wb.scan];
   { const roll = S.wake && !CALM ? wakeSway(wu, S.wake.t) : 0; if (roll) { const c = Math.cos(roll), q = Math.sin(roll), r0 = right, u0 = up; right = [r0[0] * c + u0[0] * q, r0[1] * c + u0[1] * q, r0[2] * c + u0[2] * q]; up = [u0[0] * c - r0[0] * q, u0[1] * c - r0[1] * q, u0[2] * c - r0[2] * q]; } }
@@ -3167,7 +3179,7 @@ function draw() {
     // обстановка фигурам (распорядок): сутки, сила ветра, где странник, где солнце
     const E = { time: sky.time, wind: wnd.s, wx: wnd.x, ex: eye[0], ez: eye[2], sun: sky.az === undefined ? null : sky.dir, az: sky.az ?? null, el: sky.el ?? 0, tk };
     // Сол: докуда дошёл к нему огонь, высота глаза и точка кадра (издали линии не тоньше неё). Взошёл — собирается своей формой, а не в общем наборе; на горизонте, пока не взошёл, его нет
-    Object.assign(E, { rise: vol ? solRise() : 0, ey: eye[1], px: 2 * tanY / R.h, calm: CALM });
+    Object.assign(E, { rise: vol ? solRise() : 0, ey: eye[1], px: 2 * tanY / R.h, calm: CALM, mus: HEAR.bass, hit: HEAR.hit });
     if (solFig) { solFig.up = E.rise > 0 || !solFig.light; if (vol && !(E.rise > 0)) solFig.mem.grow = 0; }
     if (E.rise > 0) solDraw(tk, E); else for (const k of ['sol', 'solfire']) { const m = R.models.get(k); if (m) m.on = false; }
     // кто ушёл или догорел в кадре, растворяется точками за FADE_S секунд, а не пропадает; живое развалины так же проступает. У каждого свой набор (их не больше
@@ -3203,10 +3215,10 @@ function draw() {
     if (vol) {
       const f = live.fire;
       live.core.clear().move(f[0], f[1], f[2]); live.hull.clear().move(f[0], f[1], f[2]);
-      fireLive(live.core, live.hull, tk, [eye[0] - f[0], eye[1] - f[1], eye[2] - f[2]], DEEDS.fireSink(deedAge('campfire')) - 0.09 * crackNow());
+      fireLive(live.core, live.hull, tk + HEAR.fire, [eye[0] - f[0], eye[1] - f[1], eye[2] - f[2]], -0.1 * HEAR.bass - 0.08 * HEAR.hit + 0.4 * HEAR.hush + DEEDS.fireSink(deedAge('campfire')) - 0.09 * crackNow());
       R.setModel('fire-core', live.core.out(), { dynamic: true, shadow: false });
       R.setModel('fire-hull', live.hull.out(), { dynamic: true, cull: 'front', shadow: false });
-      const sp4 = fireSparks(tk); for (const q of cracks) DEEDS.crackSparks(S.t - q.t, q.big, q.seed, sp4); for (let k = 0; k < sp4.length; k += 4) { sp4[k] += f[0]; sp4[k + 1] += f[1]; sp4[k + 2] += f[2]; }
+      const sp4 = fireSparks(tk + HEAR.spark); for (const q of cracks) DEEDS.crackSparks(S.t - q.t, q.big, q.seed, sp4); for (const [t, big, seed] of HEAR.bursts) DEEDS.crackSparks(S.t - t, big, seed, sp4); for (let k = 0; k < sp4.length; k += 4) { sp4[k] += f[0]; sp4[k + 1] += f[1]; sp4[k + 2] += f[2]; }
       R.setSparks(new Float32Array(solSparks(sp4, tk, eye)));
       // пылинки в воздухе: ~48 крупинок вокруг глаза, дрейфуют на ветру
       { const N = 48, d = dustBuf || (dustBuf = new Float32Array(N * 4));
@@ -3222,6 +3234,7 @@ function draw() {
         }
         R.setDust(d); }
       if (live.w) {
+        const tk = tkW;
         stepWSim(live.sim, tk, S.wHead);                 // что на W висит — докачивается до этого шага (phys.js)
         // издали — из меньшего числа граней и реже: дальше 190 ед. — через кадр, дальше 500 — раз в пять
         const wd = Math.hypot(eye[0] - live.w[0], eye[2] - live.w[2]), every = wd > 500 ? 5 : wd > 190 ? 2 : 1; live.sim.far = wd > FAR_W; live.n = (live.n || 0) + 1;
@@ -3240,8 +3253,8 @@ function draw() {
   if (vol && !live && solUp() > 0) R.setSparks(new Float32Array(solSparks([], tk, eye)));   // костра в сцене нет, а искры Сола есть
   // дом: огонёк у сердца идёт с идущим и светит только в доме; окно — луной или серым днём; из-под двери — полоса
   if (HST.at && HST.heart) { const on = HST.inside && !HST.gone ? 1 : 0, sk = W.skyAt(S.phase), dl = daylightOf(sk), mo = sk.moon || 0, HL = houseLights(dl, mo);
-    HST.heart.X = eye[0]; HST.heart.Y = eye[1] - 5; HST.heart.Z = eye[2]; HST.heart.k = on * qn('hk', 0.8); HST.heart.r = qn('hr', 52); HST.fill.X = eye[0]; HST.fill.Y = eye[1] + 3; HST.fill.Z = eye[2]; HST.fill.k = on * qn('fk', 0.12 + 0.06 * dl);
-    HST.lamps.forEach((L, i) => { L.k = HST.gone ? 0 : HL[i].k; }); HST.slit = (0.14 + 0.12 * mo) * (1 - dl) + 0.42 * dl; HST.beam = houseBeam(dl, mo, Q.get('beam') === 'sky' ? sky.dir : null); }
+    HST.heart.X = eye[0]; HST.heart.Y = eye[1] - 5; HST.heart.Z = eye[2]; HST.heart.k = on * qn('hk', 0.8) * (1 + 0.15 * HEAR.bass); HST.heart.r = qn('hr', 52); HST.fill.X = eye[0]; HST.fill.Y = eye[1] + 3; HST.fill.Z = eye[2]; HST.fill.k = on * qn('fk', 0.12 + 0.06 * dl);
+    HST.lamps.forEach((L, i) => { L.k = HST.gone ? 0 : HL[i].k; }); HST.slit = ((0.14 + 0.12 * mo) * (1 - dl) + 0.42 * dl) * (1 + 0.4 * HEAR.bass); HST.beam = houseBeam(dl, mo, Q.get('beam') === 'sky' ? sky.dir : null); }
   // изнанка: свет — уголёк у руки (тёплая сердцевина и круг света); сквозняк того, кто не поздоровался, жмёт круг;
   // поезд за спиной гонит по стенам окна
   let darkF = null;
@@ -3298,11 +3311,12 @@ function draw() {
   const Fnow = burnNow(); palStep();
   const palL = palOn ? palLights(Fnow, S.x, S.y, { cx: CX, cy: CY, ground: groundY }) : null;   // кромка костра рядом — тоже светит
   const near = [...lights, ...(rimL || []), ...(palL || [])].filter(L => L.k > 0 && (L.burn === undefined || Fnow < L.burn) && !(L.who && L.who.left)).map(L => ({ L, d: Math.hypot(L.X - eye[0], L.Z - eye[2]) })).sort((a, b) => a.d - b.d).slice(0, 8);
-  lightBuf.fill(0); lightBufS.fill(0); lightK.fill(0);
+  lightBuf.fill(0); lightBufS.fill(0); lightK.fill(0); lightG.fill(0);
   near.forEach(({ L }, i) => {
-    const br = L.fire ? 1 - L.breath * (1 - breathAt(tk, L.ph)) - L.flicker * 0.25 * Math.sin(tk * 0.31) * Math.sin(tk * 0.117)
-      : 1 - L.breath * (0.5 + 0.5 * Math.sin((tk / 360 + L.ph) * Math.PI * 2)) - L.flicker * 0.3 * Math.sin(tk * 0.15 + i * 2.3);
+    const fl = L.fire ? L.flicker * 0.25 * Math.sin(tk * 0.31) * Math.sin(tk * 0.117) : 0, br = L.fire ? 1 - L.breath * (1 - breathAt(tk, L.ph))
+      : (1 - L.breath * (0.5 + 0.5 * Math.sin((tk / 360 + L.ph) * Math.PI * 2)) - L.flicker * 0.3 * Math.sin(tk * 0.15 + i * 2.3)) * (L.warm && !L.indoor ? 1 + 0.12 * HEAR.slow : 1);
     lightBuf.set([L.X, L.Y, L.Z, L.r], i * 4); lightK[i] = L.k * br * (L.boost || 1) * (L.indoor ? 1.25 : lampGain(sky.sun, sky.moon));   // в доме темно и днём
+    lightG[i] = L.fire ? L.k * (br - fl) * (L.full || L.boost || 1) * (L.indoor ? 1.25 : lampGain(sky.sun, sky.moon)) * (1 + 0.12 * HEAR.bass) : lightK[i];   // земле — с ударом и мерцанием, стенам (lightK) — без них
     lightBufS.set(L.S ? [L.S[0], L.S[1], L.S[2], L.r] : [L.X, L.Y, L.Z, L.r], i * 4);   // постройкам — у окна тюльпана свет перед стеной (lightOf)
   });
   // шов на ходу (распускается, сборка) и носитель эпохи: по кольцу, где собран мир; ?med=, ?seam= — для снимков пробы
@@ -3315,24 +3329,24 @@ function draw() {
   { const low = lowKey(sky); inkTone(medBuf, 0, patBuf, 0, low, inkBuf, 0); inkTone(medBuf, 8, patBuf, 4, low, inkBuf, INK_STRIDE); }   // тон носителя — штриху построек
   const wk = sw && !S.wake ? sw.wake : wakeF, wakeAll = lid.v > 0 ? [Math.max(wk[0], lid.v), wk[1], wk[2], wk[3]] : wk;   // веки по воле мира — поверх
   // пластина кольца: зерно, кромка, виньетка, приводка тёплого, волоски (в «меньше движения» их нет); перо — по часу суток
-  const pl = plateNow();
+  const pl0 = plateNow(), pl = HEAR.hitAt === undefined ? pl0 : { ...pl0, misreg: pl0.misreg + (HEAR.tear > 0.5 && pl0.misreg > 0 ? 1 : 0), hitAt: HEAR.hitAt };
   const F = {
     eye, right, up, fwd, tanX, tanY, patY: Math.tan(FOV_Y / 2), near: UND ? 0.5 : NEAR, far: UND ? 8000 : FAR,   // под землёй — ближе: у стены под углом глаз за неё не заглядывает
     sunDir: sky.dir, amb: sky.amb, sun: sky.sun, night: sky.night, shadows: sky.sun > 0.03, shadowMat: sm.mat, shadowVP: sm.VP,
-    lights: lightBuf, lightsS: lightBufS, lightK, sol: solUp() > 0 && S.vol ? solLightOf(solUp(), tk, solFig.p, lampGain(sky.sun, sky.moon), CALM) : null, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
-    haze: sky.haze, fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars, moonPhase: sky.night ? 1 - sky.moon : 0, moonInk: sky.az === undefined ? MOON_INK : 0.4, moonCut: sky.az === undefined ? 1 : 0, fireZ: UND ? 1e9 : 7000, rim: UND ? null : [(TOWN.x0 + TOWN.x1) / 2 - S.x, ((TOWN.y0 + TOWN.y1) / 2 - S.y) * ZS, (TOWN.x1 - TOWN.x0) / 2, (TOWN.y1 - TOWN.y0) / 2 * ZS], rimR: RINGS_D + FIRE_W / 2, idZ: 900,
+    lights: lightBuf, lightsS: lightBufS, lightK, lightG, sol: solUp() > 0 && S.vol ? solLightOf(solUp(), tk, solFig.p, lampGain(sky.sun, sky.moon), CALM) : null, contourStep: 3.6, lines: true, noiseTex, mode: [1, 0, 2][S.mode], edges: true, hatch: S.hatch,
+    haze: sky.haze * (1 + 0.5 * HEAR.slow), fogD: sky.fogD, fogLum: sky.fogLum, disc: sky.disc, stars: sky.stars * (1 + 0.5 * HEAR.high), moonPhase: sky.night ? 1 - sky.moon : 0, moonInk: sky.az === undefined ? MOON_INK : 0.4, moonCut: sky.az === undefined ? 1 : 0, fireZ: UND ? 1e9 : 7000, rim: UND ? null : [(TOWN.x0 + TOWN.x1) / 2 - S.x, ((TOWN.y0 + TOWN.y1) / 2 - S.y) * ZS, (TOWN.x1 - TOWN.x0) / 2, (TOWN.y1 - TOWN.y0) / 2 * ZS], rimR: RINGS_D + FIRE_W / 2, idZ: 900,
     skyTone: sky.bone,                                   // небо костью (?sky=bone; sky.js skyProbe) — семь чисел: тон у горизонта, к зениту, крутизна, вид солнца, доля виньетки, контур против неба, доля строк развёртки; без флага — нет
     wake: wakeAll,
     plate: pl, mis: misregAt(pl, tk), scr: CALM ? null : scratchUniforms(pl, tk / 60, R.w, R.h, plateK()), dry: penDry(S.phase), tick: tk, glitch: sw ? sw.glitch : 0, gclock: glitchClock(tk, CALM), seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1, dark: darkF, frost: UND ? UND.frostScreen : 0,
     // ветер деревьям: куда дует, сила, шаг; полосы порывов — в осях карты (сцена сдвинута на свою середину)
     wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
     revealN: potN, reveal: revealBuf,
-    front: !UND && burnsAt(Fnow) ? Fnow : undefined, world: [CX, CY * ZS], hot: !UND && burnsAt(Fnow) ? hotStep(eye, Fnow) : null, breath: breathAt(tk, 0), pal: palOn ? { tick: tk, wind: [wca * wnd.s * 0.5, wsa * wnd.s * 0.5], pass: HST.inside ? null : [eye[0], eye[2], 1], calm: CALM } : null,   // костёр растёт: где огонь, где на мире стоит сцена, вдох углей
+    front: !UND && burnsAt(Fnow) ? Fnow : undefined, world: [CX, CY * ZS], hot: !UND && burnsAt(Fnow) ? hotStep(eye, Fnow) : null, breath: breathAt(tk, 0), pal: palOn ? { grow: HEAR_ON ? 0.2 * HEAR.bass : undefined, tick: tk, wind: [wca * wnd.s * 0.5, wsa * wnd.s * 0.5], pass: HST.inside ? null : [eye[0], eye[2], 1], calm: CALM } : null,   // костёр растёт: где огонь, где на мире стоит сцена, вдох углей
     medP: patBuf,                                        // ветка узора носителя (кольца 1–3): новый, прежний
     ink: inkBuf,                                         // доля кости нового и прежнего носителя — штриху построек (строка шва — medLine)
     // край: стена огня, дрожь воздуха у неё, распад за ней и падение (rimfire.js, rotprint.js)
-    flames: rimOn && !UND ? { tick: tk, open: edgeSt.open, wind: [wca * wnd.s, wsa * wnd.s], calm: CALM, pass: rimPass(edgeSt, eye[0], eye[2]) } : null,
-    heat: UND || HST.inside ? 0 : edgeSt.heat,
+    flames: rimOn && !UND ? { grow: HEAR_ON ? 0.2 * HEAR.bass : undefined, tick: tk, open: edgeSt.open, wind: [wca * wnd.s, wsa * wnd.s], calm: CALM, pass: rimPass(edgeSt, eye[0], eye[2]) } : null,
+    heat: UND || HST.inside ? 0 : Math.min(1, edgeSt.heat * (1 + 0.4 * HEAR.bass)),
     rot: rotNow(), sink: fv ? { h: fv.h, f: fv.f, kind: S.fall.elem, tick: S.t * 60 } : null,
   };
   R.frame(F); lastF = F;
@@ -3345,7 +3359,7 @@ function draw() {
 // распад кадру: за огнём — по глубине; в падении — всё, что осталось, за полсекунды доходит до конца. ?rot= — для снимков
 function rotNow() {
   const k = ROT_Q !== null ? ROT_Q : S.fall ? Math.min(1, S.fall.level / 100 + S.fall.t * 0.12) : UND ? 0 : rot.level / 100;
-  return k > 0.004 ? { k, tick: S.t * 60, calm: CALM } : null;
+  return k > 0.004 ? { k, tick: S.t * 60 + HEAR.rot, calm: CALM } : null;
 }
 // слова поверх кадра — точками кадра, распад их не крошит: реплика W, пока бежит, над его головой; подпись падения
 const SAY_SEC = 4;                                        // реплика держится четыре секунды — как у прежней игры
@@ -3451,5 +3465,6 @@ function fail(e) {
     w.className = 'why'; w.textContent = why.split('\n')[0]; w.hidden = false;
   }
   if (btn) btn.classList.remove('on');
+  try { if (window.ArdetAudio && window.ArdetAudio.halt) window.ArdetAudio.halt(); } catch (err) { /* и так молчит */ }   // раннее нажатие уже завело заставку, а войти некуда
 }
 boot().catch(fail);

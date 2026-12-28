@@ -585,7 +585,7 @@ export const FIGURES = {
       const g = growStep(f.mem, E.rise || 0, tk), L = solEase(f.mem, solLife(E.time, sun, g), tk);
       f.mem.key = L.key; if (f.light) f.light.Y = f.lightY - 7 * L.arm;
       if (!(g > 0)) return part === 'fire' ? m : buildSol(m, tk, L);
-      const q = stateOf(g, tk, { rot: L.rot, eye: [E.ex - f.p[0], (E.ey ?? 21) - f.p[1], E.ez - f.p[2]], px: E.px, calm: E.calm }), at = buildRisen(m, tk, L, q, f.mem, f.ground || (() => 0), part);
+      const q = stateOf(g, tk, { rot: L.rot, eye: [E.ex - f.p[0], (E.ey ?? 21) - f.p[1], E.ez - f.p[2]], px: E.px, calm: E.calm, mus: E.mus, hit: E.hit }), at = buildRisen(m, tk, L, q, f.mem, f.ground || (() => 0), part);
       if (f.light) { f.light.X = at[0]; f.light.Y = at[1]; f.light.Z = at[2]; f.light.r = 92 + 90 * g; }
     } },
   elder: { at: l => [l.x + 12, l.y + 28], yaw: 0, r: 12, h: 24, inside: true, build: (m, tk) => buildElder(m, tk) },   // сидит внутри палатки (она теперь формой, town.js): в восьми точках за её стойками
