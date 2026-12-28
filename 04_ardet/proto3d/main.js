@@ -749,7 +749,7 @@ async function loadScene(key, first = false, keep = false) {
   // у каждой вещи в объёме — своя привязка (tf): где стоит ось, во сколько раз крупнее рисунка, как повёрнута;
   // по ней ставятся её свет и взгляд на неё
   // поляны: где форма встала крупнее своего рисунка, деревья и мелочь поля убираются (игра сажала их вокруг рисунка)
-  const formed = new Set();                                                  // clears и inClear собраны выше, до рисунка по земле
+  const formed = new Set(), tenants = new Map();                             // clears и inClear собраны выше, до рисунка по земле
   // o — что форме нужно от земли: holes — проёмы в земле (['e', x, z, rx, rz] — эллипс, ['p', [x, z], …] — выпуклый
   // многоугольник; в мерах формы): землю там даёт сама форма; floor(x, z, g) — её пол под ногами идущего (высота
   // в мерах формы от её начала либо undefined — «тут пола нет»), в пределах floorBox (по умолчанию — поляна).
@@ -804,7 +804,8 @@ async function loadScene(key, first = false, keep = false) {
     else whole(o.redMass ? reds : statics);
     // дело у места (deeds.js): deed — секунд с последнего, done — сколько раз сделано за всё время (монеты лежат)
     const dk = DEEDS.deedOf(l);
-    if (o.live) for (const live of (as === 'burning' && o.lives) || [o.live]) figs.push({ p, yaw: 0, l, mem: {}, away: quiet, hang: as === 'burning' ? { parts: spot.parts, b: spot.b, town, top: !!live.top } : null, build: (m, tk, _l, E, f) => { KIT.moss = old; m.push().scale(k); live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); KIT.moss = true; } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
+    if (o.tenant && !tenants.has(l.id)) tenants.set(l.id, { say: o.tenant, left: movedOut(l) });                      // живое в доме — жилец (кот в окне №7)
+    if (o.live && !(o.tenant && movedOut(l))) for (const live of (as === 'burning' && o.lives) || [o.live]) figs.push({ p, yaw: 0, l, mem: {}, away: quiet, ...(o.tenant ? { leave: leaveOf(l), perch: true, tenant: tenants.get(l.id) } : null), hang: as === 'burning' ? { parts: spot.parts, b: spot.b, town, top: !!live.top } : null, build: (m, tk, _l, E, f) => { KIT.moss = old; m.push().scale(k); live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); KIT.moss = true; } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
     // пол и проём сгорающего места гаснут не разом, а там, где огонь уже сжёг то, что над ними: на пепле нет ни дыры, ни невидимого помоста
     const burnsOff = as === 'burning' && !(spot.share > 0) ? (X, Z, y) => { const c = partOver(spot.parts, X, Z, 3, y) || { top: spot.H }; return [c.b, burnW(c.top) * cutAt(c.top, y)]; } : null;
     if (o.holes) { const q = { on: inForce, ellipses: [], polys: [], till: burnsOff ? burnsOff(p[0] + (clear ? (clear[0] + clear[1]) / 2 * k : 0), p[2] + (clear ? (clear[2] + clear[3]) / 2 * k : 0), 0)[1] : undefined }; holeSets.push(q); for (const h of o.holes) { if (h[0] === 'e') q.ellipses.push([p[0] + h[1] * k, p[2] + h[2] * k, h[3] * k, h[4] * k]); else q.polys.push(h.slice(1).map(([x, z]) => [p[0] + x * k, p[2] + z * k])); } }
@@ -1326,6 +1327,7 @@ async function loadScene(key, first = false, keep = false) {
   }
   // от вещи ничего не осталось — нет и её подписи: на пустом пепле читать нечего
   for (const T of targets) if (T.card && T.card.gone) T.shown = () => false;
+  for (const T of targets) { const q = !T.ruin && tenants.get(T.id); if (!q) continue; const d = Object.getOwnPropertyDescriptor(T, 'look'), say = d.get ? d.get.bind(T) : () => d.value; Object.defineProperty(T, 'look', { configurable: true, enumerable: true, get: () => (q.left ? String(say()).replace(q.say, '') : say()) }); }   // жилец съехал — в осмотре о нём ни слова
   for (const f of figs) if (f.leave !== undefined && stayed.has(f.l)) { f.gone = null; f.came = -1e9; }                              // стоял на глазах до пересборки: уйдёт — растает, а не пропадёт
   // место занялось — не до дел и не до разговоров; сгорело — нет и оборота. Человек съехал раньше (поезд, палатка: host) — вещь ещё читается, а говорить и пить чай не с кем
   { const T = targets.find(t => t.id === 'tent' && !t.ruin), l = loc('elder_home'); if (T && l) T.host = figs.find(f => f.l === l) || (movedOut(l) ? { left: true } : null); }
@@ -3097,7 +3099,7 @@ const STEP_BACK = 36, FACE = 170;                           // единиц до
 function movesOut(f, eye, fwd) {
   const F = burnNow(); if (F < f.leave - BURN.LEAVE || (talk && talk.loc === f.l)) return;                       // разговор не обрывают: договорят — тогда
   const at = f.mem && f.mem.at ? f.mem.at : [f.p[0], f.p[2]], dx = at[0] - eye[0], dz = at[1] - eye[2], d = Math.hypot(dx, dz), seen = d < 700 && (fwd[0] * dx + fwd[2] * dz) / (d * Math.hypot(fwd[0], fwd[2]) || 1) > 0.55;
-  if (!seen || (F > f.leave - STEP_BACK && (d >= FACE || f.perch))) { f.left = true; f.hush = !seen; fireAt = -1e9; }                          // и огонёк из его руки гаснет с ним: список точек — на том же шаге (fireStep)
+  if (!seen || (F > f.leave - STEP_BACK && (d >= FACE || f.perch))) { f.left = true; if (f.tenant) f.tenant.left = true; f.hush = !seen; fireAt = -1e9; }                          // и огонёк из его руки гаснет с ним: список точек — на том же шаге (fireStep)
 }
 function draw() {
   if (S.busy) return;                                     // мир собирается (сцена сброшена): кадр не трогаем — по нему печатается изнанка

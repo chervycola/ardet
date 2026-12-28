@@ -626,7 +626,7 @@ export function buildLibrary(m, g, opt = {}) {
 export const BUILDS = [
   ['office', buildOffice, 2.0, [0, 0], [[-26, 28, -31, 7], [29.4, 41.8, -4, -2], [28.2, 46.3, 8.4, 10.8]]],   // дом, доска актов, лента очереди
   ['folk_beacon', buildTower, 3.4, [-41, 66], [[-7, 7, -13, 1]]],   // переставлена вперёд, в проём между библиотекой и домом: на прежнем месте её закрыл выросший дом
-  ['ruins', buildBlock, 4.0, [0, 0], [[-51, 31, -23, 1], [30, 54, -17, 5]], null, { live: liveBlock }],   // дом с завалом у левого торца, завал справа
+  ['ruins', buildBlock, 4.0, [0, 0], [[-51, 31, -23, 1], [30, 54, -17, 5]], null, { live: liveBlock, tenant: ' В окне — силуэт чёрного кота.' }],   // дом с завалом у левого торца, завал справа; tenant: живое в нём — жилец: съезжает раньше огня, как все жители, и фраза о нём уходит из осмотра
   ['library', buildLibrary, 2.4, [0, 0], [[-54, 56, -31, 7]], null, { live: liveLibrary }],
   ['terminal', buildTerminal, 1, [0, 0], [[-23, 23, -9, 9]], null, { live: liveTerminal }],
   ['vending', buildVending, 1, [0, 0], [[-13, 18, -17, 1]], null, { live: liveVending }],
