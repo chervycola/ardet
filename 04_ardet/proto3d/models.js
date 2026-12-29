@@ -12,6 +12,9 @@
 //            бирка (sprites/locations/canon.js, world/folkResidents.js); фигуры — в figures.js.
 // Оси формы: x — вправо, y — вверх, z — к смотрящему (в мире — на юг). tk — шаги мира, 60 в секунду.
 // ═══════════════════════════════════════
+import { TOWN_INK, TERM, termEnd } from './townink.js';
+import { PAINT, write, paper, skin } from './ink.js';
+import { setType } from './type.js';
 import { C } from './mesh.js';
 import { hh, TAU, BONE, BONE_D, ASH, NIGHT, DARK, RED, RED_S, CANDLE, FLAME, WOOD, STONE, SOOT, STEEL, STEEL_D, IRON, T, spot, disc, bell, bone } from './inks.js';
 export * from './jester.js';                                  // W — своим файлом
@@ -85,6 +88,7 @@ export function fireStatic(m, g = () => 0) {
     m.tube([[bx - lean * 0.03, by - 1, bz], [tx, by + H - 4, tz]], 0.58, 5, { ...WOOD, cap: true });
     m.push().move(tx + 0.3, by + H - 14.5, tz + 0.6); pikeFace(m); m.pop();
   }
+  TOWN_INK.campfire(m, { g });
   return m;
 }
 
@@ -277,7 +281,7 @@ export function buildOffice(m) {
   // окно №3: в нижних стёклах — тёмное (бумаги, плечи), перед свечой
   { const z = -0.9 + 0.32, id = m.id(); for (const [x0, x1, y1] of [[-18.6, -17, 20.2], [-15.6, -12.4, 21.6], [-13.8, -12.9, 23.2], [-9.2, -6.6, 19]]) m.quad([x0, 17, z], [x1, 17, z], [x1, y1, z], [x0, y1, z], { ...NIGHT, id }); }
   m.box(-20, 29, 0, -4.4, 30, 0.6, TRIM); m.box(-20.6, 16.1, 0, -3.8, 17, 1.0, DK); m.box(-17, 14.9, 0, -7, 15.9, 0.5, TRIM);   // перемычка, подоконник, дощечка
-  m.box(-20, 6, 0, -5, 13, 0.9, T(0.4)); m.quad([-19, 7, 0.95], [-13, 7, 0.95], [-13, 12, 0.95], [-19, 12, 0.95], T(0.62)); m.quad([-12.2, 7, 0.95], [-6, 7, 0.95], [-6, 12, 0.95], [-12.2, 12, 0.95], T(0.34)); m.box(-20.3, 13, 0, -4.7, 13.6, 1.1, TRIM);   // витрина под окном
+  m.box(-20, 6, 0, -5, 13, 0.9, T(0.4)); TOWN_INK.office(m); m.box(-20.3, 13, 0, -4.7, 13.6, 1.1, TRIM);   // витрина под окном
   m.box(3.5, 32, 0, 19.5, 32.8, 0.6, TRIM); m.quad([5, 24, -0.74], [8.6, 24, -0.74], [8.6, 31, -0.74], [5, 31, -0.74], T(0.6));   // перемычка, блик в стекле
   m.box(19, 26, 0, 24, 30, 2.6, T(0.22)); m.box(19.3, 27.2, 2.6, 23.7, 27.7, 2.75, DK); m.box(19.3, 28.6, 2.6, 23.7, 29.1, 2.75, DK);   // ящик со ставнями
   // дверь: две створки с филёнками, над ней табличка, ручки, косяк костью; ступени
@@ -381,10 +385,14 @@ export function buildBlock(m, g, opt = {}) {
     // первый этаж: слева заложено досками, растяжка, дверь под козырьком, шахматная решётка, панели
     wall(m, a, b, 0, G, 0, [{ x0: -11.4, x1: -4.3, y0: 0, y1: 8, depth: 1.5, back: T(0.03) }], T(0.52));
     { let y = 0.3; for (let k = 0; k < 5; k++) { m.box(a + 1, y, 0, -13, y + 1.7, 0.5, T(0.2 + (k % 2) * 0.04)); y += 1.9; } }
-    { const id = m.id(), z = 0.62; m.quad([a + 5, 5.4, z], [-16, 5.4, z], [-16, 7.4, z], [a + 5, 7.4, z], { ...BONE, id }); const lid = m.id(); for (let x = a + 6; x < -17; x += 1.9) m.quad([x, 5.8, z + 0.05], [x + 0.9, 5.8, z + 0.05], [x + 0.9 + (hh(x, 1, 2) - 0.5) * 0.8, 7, z + 0.05], [x + (hh(x, 2, 2) - 0.5) * 0.8, 7, z + 0.05], { ...NIGHT, id: lid }); }
+    // на досках — казённая полоска; на кирпиче у подъезда, белой краской: слова осмотра (looks.js ruins); помельче — другие руки (inscriptions.js ruins)
+    { const id = m.id(), S = paper(m, (u, v, n) => [a + 4.4 + u, 5.2 + v, 0.6 + n], { w: 26, h: 2.3, seed: 371, torn: 0.2, rot: -0.012, o: { ...PAINT.paper, id } }); setType(m, S, 'причина: плач. восстановлено. плач учтён', { ...PAINT.black, id }, { face: 'sign', h: 1, x: 13, y: 0.65, align: 'c', fit: 0 }); }
     m.box(-13, 8.6, 0, -3, 9.4, 3.2, T(0.82));
-    { const id = m.id(); m.quad([4, 0, 0.3], [10, 0, 0.3], [10, 8, 0.3], [4, 8, 0.3], { ...BONE, id }); for (let i = 0; i < 6; i++) for (let j = 0; j < 8; j++) if ((i + j) & 1) m.quad([4 + i, j, 0.36], [5 + i, j, 0.36], [5 + i, j + 1, 0.36], [4 + i, j + 1, 0.36], { ...NIGHT, id }); }
-    { const id = m.id(); for (const y of [2.5, 5, 7.5]) m.box(11, y, 0, b - 0.5, y + 0.4, 0.3, T(0.2, { id })); }
+    { const id = m.id(), x0 = -2.2, x1 = b - 0.4, brick = T(0.3, { id }), joint = T(0.16, { id }), at = (u, v, n) => [u, v, 0.12 + n]; m.quad([x0, 0, 0.1], [x1, 0, 0.1], [x1, G - 0.5, 0.1], [x0, G - 0.5, 0.1], brick);
+      const K = skin(m, at), J = m.st8(joint); for (let r = 0; r * 0.95 < G - 0.5; r++) { K.bit((x0 + x1) / 2, r * 0.95, (x1 - x0) / 2, 0.07, 0, J); for (let x = x0 + (r & 1 ? 1.1 : 0); x < x1; x += 2.2) K.bit(x, r * 0.95 + 0.47, 0.06, 0.47, 0, J); }
+      const o = { ...PAINT.white, id: m.id() }; write(m, at, 'ЖИЛЬЦЫ СЪЕХАЛИ', o, { pen: 'brush', h: 2.75, w: 0.15, x: x0 + 1, y: 5.8, fit: x1 - x0 - 2, rot: 0.012, dance: 0.7, size: 0.07, gap: 1.5, n: 0.05, seed: 81 }); write(m, at, 'РАНЬШЕ ПОЖАРА', o, { pen: 'brush', h: 2.75, w: 0.15, x: x0 + 2.4, y: 2.2, fit: x1 - x0 - 4, rot: -0.008, dance: 0.7, size: 0.07, gap: 1.5, n: 0.05, seed: 82, drip: 0.35 });
+      write(m, at, 'дом горит изнутри тише', { ...PAINT.white, id: m.id() }, { pen: 'chalk', h: 0.85, w: 0.13, x: 16.5, y: 0.75, fit: 12, slant: 0.18, dance: 0.5, n: 0.06, seed: 83 }); }
+    write(m, (u, v, n) => [u, v, 0.6 + n], 'ключ под ковриком ждёт', { ...PAINT.white, id: m.id() }, { pen: 'chalk', h: 0.95, w: 0.13, x: -39, y: 2.7, fit: 14, slant: 0.14, dance: 0.6, seed: 84 });
   });
   faceOf(m, 'b', X0, X1, D, ([a, b]) => { facade(a, b, false); wall(m, a, b, 0, G, 0, [], T(0.5)); });
   for (const sd of ['l', 'r']) faceOf(m, sd, X0, X1, D, ([a, b]) => {
@@ -407,6 +415,7 @@ export function buildBlock(m, g, opt = {}) {
   };
   heap(X1 + 11, -8, 12, 18, 22, 4); heap(X0 - 3.5, -3, 4, 4.5, 6, 9);
   for (const [x0, y0, z0, x1, y1, z1] of [[X1 + 3, 1, -2, X1 + 21, 22, -9], [X1 + 6, 0.5, -12, X1 + 19, 15, -5], [X1 + 1, 0.5, -6, X1 + 14, 9, 2]]) m.tube([[x0, y0, z0], [x1, y1, z1]], 0.55, 4, { ...T(0.2), cap: true });
+  TOWN_INK.ruins(m, { X0 });
   return m;
 }
 
@@ -417,14 +426,12 @@ export function buildBlock(m, g, opt = {}) {
 // экран терминала живёт: четыре записи сессии, нижняя ждёт ввода — курсор мигает; изредка экран проседает на миг
 // (игра: draw_terminal). Строки собираются и неподвижной формой (без курсора), и живой частью
 function termLines(m, cursor) {
-  const id = m.id(), z = 4 - 1.2 + 0.08, ink = { tone: 1, code: C.BONE, emis: 0, id };                // строки на экране: нижняя — ярче (ждёт ввода)
-  for (let r = 0; r < 4; r++) { let x = -1.8; const y = 36.6 - r * 3.6;
-    for (let k = 0; k < 5; k++) { const w = 1.4 + hh(r, k, 3) * 2.2; if (x + w > 16) break; if (hh(r, k, 5) > 0.22 || r === 3) m.quad([x, y, z], [x + w, y, z], [x + w, y + 0.9, z], [x, y + 0.9, z], ink); x += w + 0.9; }
-    if (r === 3 && cursor) m.quad([x, y - 0.3, z], [x + 1.1, y - 0.3, z], [x + 1.1, y + 1.2, z], [x, y + 1.2, z], ink); }
+  if (!cursor) return; const id = m.id(), z = TERM.z, [x, y] = termEnd(), ink = { tone: 1, code: C.BONE, emis: 0, id };   // строки — townink.js terminal; здесь — курсор
+  m.quad([x, y - 0.3, z], [x + 1.1, y - 0.3, z], [x + 1.1, y + 1.4, z], [x, y + 1.4, z], ink);
 }
 export const termCursor = tk => ((Math.floor(Math.max(0, tk)) >> 5) & 1) === 1;                       // курсор: полсекунды есть, полсекунды нет
 export const termDip = tk => Math.floor(Math.max(0, tk)) % 397 < 3;                                   // экран проседает: на миг, раз в шесть с половиной секунд
-export function liveTerminal(m, tk) { if (!termDip(tk)) termLines(m, termCursor(tk)); }
+export function liveTerminal(m, tk) { if (termDip(tk)) m.quad([-3.4, 23.2, 3.02], [17.4, 23.2, 3.02], [17.4, 39.9, 3.02], [-3.4, 39.9, 3.02], { ...NIGHT, tone: 0.02, id: m.id() }); else termLines(m, termCursor(tk)); }
 export function buildTerminal(m, g, opt = {}) {
   const METAL = T(0.42), DKW = T(0.18);
   m.box(-23, 15.5, -8, 23, 19.5, 8, T(0.3));                                       // столешница
@@ -435,7 +442,7 @@ export function buildTerminal(m, g, opt = {}) {
   m.box(-7, 19.5, -8, 23, 45, 4, { ...METAL, skip: 'f' });                         // ящик экрана; лицо — стеной с проёмом
   m.box(-7.4, 44.2, -8.3, 23.4, 45.2, 4.3, T(0.8));
   wall(m, -7, 23, 19.5, 45, 4, [{ x0: -3.5, x1: 17.5, y0: 23, y1: 40, depth: 1.2, back: { ...NIGHT, tone: 0.02 }, jamb: T(0.2) }], METAL);
-  if (!opt.live) termLines(m, false);
+  TOWN_INK.terminal(m);
   m.box(19.2, 21.5, 4, 21.4, 23.2, 4.5, T(0.75)); m.box(-6, 30, 4, -4.6, 34, 4.4, DKW);   // лампочка питания, решётка
   { const id = m.id(); for (const [x, z, w] of [[-19, 2, 5], [-14, -3, 6], [-8, 4, 4]]) m.box(x, 0, z, x + w, 0.5, z + 3.4, T(0.7, { id })); }   // бумаги под столом
   return m;
@@ -464,11 +471,10 @@ export function buildVending(m, g, opt = {}) {
     { x0: 3.8, x1: 11, y0: 19, y1: 24, depth: 1, back: T(0.06) },
     { x0: -10.5, x1: 9.5, y0: 6.8, y1: 9.8, depth: 2, back: T(0.03) },
   ], BODY);
-  { const id = m.id(); for (let k = 0; k < 7; k++) if (hh(k, 2, 7) > 0.3) m.quad([-9.6 + k * 2.7, 46.8, -0.5], [-8.2 + k * 2.7, 46.8, -0.5], [-8.2 + k * 2.7 + (hh(k, 1, 1) - 0.5), 49.2, -0.5], [-9.6 + k * 2.7, 49.2, -0.5], { ...BONE, id }); }
+  TOWN_INK.vending(m);
   if (!opt.live) vendScreen(m, 0, -1);                                             // колесо на экране — живое (vendScreen)
   { const id = m.id(); for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { if (hh(r, k, 9) < 0.35) continue; const x = -9.6 + k * 2.8, y = 11.4 + r * 5.2, h = 2 + hh(r, k, 4) * 2.2; m.box(x, y, -2.0, x + 1.9, y + h, -1.2, T(hh(r, k, 6) > 0.5 ? 0.8 : 0.3, { id: m.id() })); }
     m.box(-7, 22, -2.0, -6, 23, -1.2, { ...RED_S, id }); }
-  m.box(4, 36, 0, 10.5, 43, 0.3, T(0.9)); m.quad([5.4, 37.6, 0.36], [9, 37.6, 0.36], [9, 41.6, 0.36], [5.4, 41.6, 0.36], NIGHT);   // ярлык
   { const id = m.id(); for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) m.box(4.6 + k * 2, 26.6 + r * 2, 0, 5.8 + k * 2, 27.8 + r * 2, 0.35, T(0.82, { id })); }   // кнопки
   { const id = m.id(); for (let k = 0; k < 10; k++) m.box(X1 - 2.6, 9 + k * 4.2, 0, X1 - 1.4, 10 + k * 4.2, 0.4, T(0.25, { id })); }   // заклёпки по правому краю
   // велосипед у левого бока: два колеса, рама, руль
@@ -530,9 +536,7 @@ export function buildPithos(m) {
 // бирка у костра: колышек, на нём бумажка с двумя строками
 export function buildTag(m) {
   m.box(-0.9, 0, -0.35, -0.2, 15, 0.35, T(0.2)); m.box(-3, 0, -1.2, 2.4, 0.7, 1.2, T(0.16));
-  const id = m.id();
-  m.box(-0.2, 7.6, -0.15, 4.6, 14.2, 0.15, { ...BONE, id });
-  for (const y of [11.6, 9.6]) m.quad([0.6, y, 0.2], [3.8 - (y < 10 ? 1 : 0), y, 0.2], [3.8 - (y < 10 ? 1 : 0), y + 0.7, 0.2], [0.6, y + 0.7, 0.2], { ...NIGHT, id });
+  TOWN_INK.tag(m, { z: 0.12 });
   m.box(-0.9, 14.6, -0.3, -0.1, 15.4, 0.4, { ...RED_S, id: m.id() });
   return m;
 }
@@ -616,6 +620,7 @@ export function buildLibrary(m, g, opt = {}) {
   m.box(-32.4, 37.6, -6.9, -31.2, 41.4, -6.3, { tone: 1, code: 0, emis: 0.5 });       // свеча на полке
   m.box(0.2, 49.6, -8.5, 3.8, 51.4, -8.2, T(0.9));                                  // табличка
   if (!opt.live) { libBook(m, null); for (let i = 0; i < 2; i++) libPage(m, i, 0, 0, 0); }   // книга на ступенях и два листа — живые (liveLibrary)
+  TOWN_INK.library(m);
   return m;
 }
 

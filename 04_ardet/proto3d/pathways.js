@@ -21,7 +21,7 @@ const roll = (a, b) => { const s = Math.sin(a * 91.7 + b * 217.3) * 24634.6345; 
 // дотла. Имени и осмотра нет намеренно. Строка формы — PATH_BUILDS, как у прочих мест: [id, сборщик, мера, сдвиг, упоры, поляна, { … }] (models.js BUILDS)
 export const PATH_THINGS = [], PATH_BUILDS = [];
 // что вещи путей и стены помнят о страннике — в его браузере; ?burn=new забывает всё разом (main.js)
-export const PATH_KEYS = ['ardet3d_first', 'ardet3d_queue', 'ardet3d_boat', 'ardet3d_walls', 'ardet3d_sun'];
+export const PATH_KEYS = ['ardet3d_first', 'ardet3d_queue', 'ardet3d_boat', 'ardet3d_sun'];
 export { filHome };                                                                       // проснулся дома — фигуры с досок снова на местах
 const put = (id, [x, y], more, ...row) => { PATH_THINGS.push({ id, name: '', look: '', x: x - 10, y: y - 10, w: 20, h: 10, zone: 'street', path: true, ...more }); PATH_BUILDS.push([id, ...row]); };
 

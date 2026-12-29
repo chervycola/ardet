@@ -6,9 +6,12 @@
 // z к смотрящему; начало — середина низа места). Краски — канона: тёплого нет; киноварь — один ранец в автобусе
 // (он красный и в рисунке).
 // ═══════════════════════════════════════
+import { TOWN_INK } from './townink.js';
 import { C } from './mesh.js';
 import { T, hh, BONE, BONE_D, NIGHT, WOOD, IRON } from './models.js';
-import { STONE, MOSS, RUST, SHADE } from './town.js';
+import { PAINT, write, paper, skin, rnd } from './ink.js';
+import { setType, stack } from './type.js';
+import { STONE, SHADE } from './town.js';
 import { face } from './townfar.js';
 
 const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t, FLAT = () => 0;                     // FLAT — земля, когда её не дали (проверки): ровная
@@ -65,7 +68,7 @@ export function buildBus(m, g = FLAT, opt = {}) {
     for (const h of holes.filter(q => q[2] === WIN[0])) frame(m, h, z, 0.9, 0.35, T(0.05));          // чёрные рамы окон
   }
   // трафарет «ШКОЛА №1» — штрихами меж полос, на ближнем борту
-  { const id = m.id(), o = T(0.12, { id }); for (let k = 0; k < 8; k++) { if (k === 5) continue; const x = -9 + k * 4; m.box(x, 17.2, 0, x + 3, 17.8, 0.05, o); m.box(x + (k & 1 ? 2 : 0), 16.5, 0, x + (k & 1 ? 3 : 1), 17.1, 0.05, o); m.box(x, 15.8, 0, x + 3, 16.4, 0.05, hh(k, 9, 589) < 0.4 ? T(0.8, { id }) : o); } }
+  { const id = m.id(); setType(m, (u, v, n) => [u, v, n], 'ШКОЛА №1', { ...PAINT.black, id }, { face: 'poster', h: 2.7, x: 3, y: 14.9, align: 'c', track: 0.18, sx: 1.2, n: 0.06, bridge: { ...T(0.64), id } }); }
   // целые окна: створка сдвинута (перемычка, стойка), блик; у выбитых — осколки по углам
   for (let k = 0; k < 5; k++) { const [x0, x1, y0, y1] = wins(k), broken = k === 1 || k === 3, id = m.id();
     if (!broken) { m.box(x0, y1 - 1.1, -0.25, x1, y1 - 0.5, 0.25, T(0.16, { id })); m.box(x0 + 2.2, y0, -0.2, x0 + 2.8, y1 - 1.1, 0.2, T(0.12, { id })); m.box(x1 - 1, y1 - 2.4, 0.2, x1 - 0.3, y1 - 1.6, 0.26, { ...LINE, id: m.id() }); }
@@ -145,8 +148,7 @@ export function buildExit(m, g = FLAT, opt = {}) {
     face(m, [[BX1 - 3, BY1, zf], [BX1, BY1 - 3, zf], [BX1 - 2.2, BY1 - 2.2, zf + 1.3]], T(0.07, { id: m.id() }), [BX1, BY1, 40]);        // отогнутый угол
     // стрелка — наружу: древко и наконечник
     m.box(-13, 29, zf, -4, 31, zf + 0.06, ln); face(m, [[-4, 26, zf + 0.06], [0.4, 30, zf + 0.06], [-4, 34, zf + 0.06]], ln, [0, 30, 40]);
-    // строки стёрты: по месту букв — пятна краски
-    for (const y of [34.2, 26.2]) for (let k = 0; k < 5; k++) if (hh(k, y, 543) > 0.25) { const x = BX0 + 3 + k * 4; m.box(x, y, zf, x + 2 + (k & 1), y + 0.9, zf + 0.04, T(x < BX0 + 12 ? 0.12 : 0.34, { id })); } }
+  }
   // последний столб: брус, траверса, изоляторы, подкос, скобы
   const PX = EX_PX, py = g(PX, 0);
   m.box(PX - 1.5, py - 3, -1.5, PX + 1.5, 38, 1.5, T(0.22)); m.box(PX - 1.5, 38, -1.5, PX + 1.5, 38.1, 1.5, T(0.12));
@@ -160,9 +162,8 @@ export function buildExit(m, g = FLAT, opt = {}) {
   { const id = m.id(), z = 1.5, x0 = PX - 4, y0 = 13; m.box(x0, y0, z, x0 + 8, y0 + 5, z + 0.2, T(0.25, { id })); const f = z + 0.2;
     for (let k = 0; k < 9; k++) m.box(x0 + hh(k, 9, 549) * 7.2, y0 + hh(k, 10, 551) * 4.3, f, x0 + hh(k, 9, 549) * 7.2 + 0.8, y0 + hh(k, 10, 551) * 4.3 + 0.7, f + 0.03, T(k & 1 ? 0.12 : 0.18, { id }));
     for (const x of [x0 + 1, x0 + 6.4]) m.box(x, y0 + 3.6, f, x + 0.6, y0 + 4.2, f + 0.12, T(0.6));
-    const sc = G(0.74, { id }); m.box(x0 + 1.7, y0 + 2.5, f, x0 + 3.3, y0 + 2.85, f + 0.05, sc); m.box(x0 + 1.3, y0 + 1.5, f, x0 + 1.65, y0 + 2.5, f + 0.05, sc); m.box(x0 + 3.3, y0 + 1.5, f, x0 + 3.65, y0 + 2.5, f + 0.05, sc); m.box(x0 + 1.7, y0 + 1.2, f, x0 + 3.3, y0 + 1.5, f + 0.05, sc); m.box(x0 + 2.3, y0 + 1.8, f, x0 + 2.8, y0 + 2.2, f + 0.05, sc);   // «@» — кольцом с точкой
-    m.box(x0 + 4.3, y0 + 1.5, f, x0 + 5.2, y0 + 1.8, f + 0.05, sc); m.box(x0 + 6.2, y0 + 1.5, f, x0 + 6.9, y0 + 1.8, f + 0.05, sc);                                                                // строка — стёрлась
     m.box(x0 + 2, y0 - 2, z, x0 + 2.5, y0, z + 0.04, T(0.26)); m.box(x0 + 5, y0 - 1, z, x0 + 5.5, y0, z + 0.04, T(0.26)); }
+  TOWN_INK.exit(m, { PX, zf });
   // подножие: щебень обочины, бурьян у стоек
   for (let k = 0; k < 14; k++) { const x = -29 + hh(k, 12, 553) * 56, z = -3 + hh(k, 13, 553) * 6; m.box(x, g(x, z) - 0.2, z, x + 1 + hh(k, 1, 3), g(x, z) + 0.5, z + 1, STONE(k % 3 ? -0.14 : 0.02)); }
   for (const [wx, n] of [[-25, 3], [-20, 2], [1, 3], [16, 3], [22, 2]]) for (let k = 0; k < n; k++) { const x = wx + k * 1.1, y = g(x, 1.2); m.box(x, y - 0.5, 1 + (k & 1) * 0.6, x + 0.24, y + 1.2 + (k & 1) * 1.6, 1.22 + (k & 1) * 0.6, T(k & 1 ? 0.18 : 0.24)); }
@@ -214,10 +215,13 @@ export function buildBillboard(m, g = FLAT) {
     for (let k = 0; k < 16; k++) { const u = 2 + Math.round(hh(k, 1, 313) * 93), L = 2 + Math.round(hh(k, 1, 315) * 9); if (u > W - 9 && L < 9) continue; R(u, 1, 0.6, L, Tb(0.27, { id: plate }), 0.03); } }
   face(m, [P(W - 7, 0), P(W, 7), P(W - 3.4, 4.4, 2.4)], Tb(0.6, { id: m.id() }));                              // отогнутый угол — изнанкой, цинком
   // «JUST DO IT.» — уцелело, облезло
-  { const ink = { ...LINE, id: m.id() }; let u = 3; for (const ch of 'JUST DO IT.') { if (ch === ' ') { u += 2; continue; } const gl = BB_GLYPH[ch]; for (let j = 0; j < 5; j++) for (let i = 0; i < gl[j].length; i++) if (gl[j][i] === '#' && hh(u + i, 2 + j, 331) >= 0.1) R(u + i, 2 + j, 1, 1, ink, 0.07); u += gl[0].length + 1; } }
+  const on = (u0, v0) => (u, v, n) => P(u0 + u, v0 - v, n);                                          // лист лицом к читающему: v щита идёт вниз
+  { const ink = { ...LINE, id: m.id() }; setType(m, on(3, 8.4), 'JUST DO IT.', ink, { face: 'poster', h: 6.2, sx: 1.12, skew: 0.2, n: 0.07 });
+    const A = m.st8(PL), K = skin(m, on(3, 8.4)), Rr = rnd(331); for (let k = 0; k < 46; k++) { const x = 37 * Rr(), y = 6.2 * Rr(), r = 0.15 + 0.7 * Rr() * Rr(); K.fan(Array.from({ length: 6 }, (_, i) => [x + Math.cos(i * 1.047) * r * (0.6 + 0.8 * Rr()), y + Math.sin(i * 1.047) * r * (0.5 + 0.6 * Rr())]), 0.1, A); } }     // краска облезла до жести
   // продукта нет: от его щита — пустая рамка на болтах, клей полосами
   { const id = m.id(); R(42, 1, 23, 7, Tb(0.22, { id })); R(42, 1, 23, 0.6, Tb(0.36, { id }), 0.08); R(42, 1, 0.6, 7, Tb(0.36, { id }), 0.08); R(42, 7.4, 23, 0.6, Tb(0.08, { id }), 0.08);
     for (const [u, v] of [[43, 2], [63, 2], [43, 6], [63, 6]]) R(u, v, 0.8, 0.8, { ...SHADE, id }, 0.1); for (let k = 0; k < 5; k++) R(46 + Math.round(hh(k, 14, 349) * 15), 3 + Math.round(hh(k, 15, 351) * 3), 2, 0.7, Tb(0.34, { id }), 0.09); }
+  { const id = m.id(), S = paper(m, on(45.4, 6.6), { w: 16, h: 4.2, seed: 97, torn: 0.1, rot: 0.03, n: 0.1, o: { ...PAINT.old, id } }), o = { ...PAINT.black, id }; setType(m, S, 'носитель.', o, { face: 'type', h: 1, x: 0.8, y: 2.4, n: 0.02 }); setType(m, S, 'содержание утрачено', o, { face: 'type', h: 1, x: 0.8, y: 0.8, fit: 14, n: 0.02 }); }   // в пустой рамке — бирка
   // галочка стоит — большая, простая: короткий штрих вниз, длинный вверх
   { const ink = { ...LINE, id: m.id() }; for (let k = 0; k < 6; k++) R(70 + k, 8 + k, 2, 3, ink, 0.07);
     for (let k = 0; k <= 16; k++) { const th = 3 - Math.round(k / 11); R(76 + k, 13 - Math.round(k * 0.55) - th + 1, 1, th + (k < 3 ? 1 : 0), ink, 0.07); } }
@@ -236,15 +240,15 @@ export function buildBillboard(m, g = FLAT) {
     for (let k = 0; k < 6; k++) R(18 + k, 30 - Math.round(k * 1.2), 1, 1 + (k > 2 ? 1 : 0), k2, n); R(24, 24, 0.7, 7, k2, n); R(25, 31, 15, 0.6, k2, n);
     for (let i = 0; i < 9; i++) if (hh(i, 11, 339) > 0.2) R(26 + i, 24, 0.8, 0.8, k1, n); R(26, 29, 0.8, 0.8, k1, n); R(34, 29, 0.8, 0.8, k1, n); R(27, 30, 7, 0.7, k1, n);
     for (const eu of [27, 31]) { R(eu, 26, 3, 0.7, k1, n); R(eu, 28, 3, 0.7, k1, n); R(eu, 27, 0.8, 1, k1, n); R(eu + 2.2, 27, 0.8, 1, k1, n); }                    // 0 0
-    for (let k = 0; k < 13; k++) if (k % 3 !== 1) R(25 + k, 32, 0.8, 0.6, k2, n); }
+    write(m, on(24.6, 32.7), 'effective altruism', k1, { pen: 'finger', h: 1.25, w: 0.13, fit: 15.6, slant: 0.12, dance: 0.4, n, seed: 91 }); }
   // чек с аукциона: сумма жирно, строки мелко, карандаш в углу
   { const id = m.id(), n = 0.14; R(43, 22, 8, 11, Tb(0.95, { id }), 0.1); R(44, 24, 6, 2, Tb(0.16, { id }), n); R(45, 24, 0.8, 0.8, Tb(0.95, { id }), 0.16); R(48, 25, 0.8, 0.8, Tb(0.95, { id }), 0.16);
-    for (let v = 27; v < 31; v++) R(44, v, v & 1 ? 4 : 6, 0.5, Tb(0.3, { id }), n); R(48, 31.2, 2, 0.6, Tb(0.1, { id }), n); }
+    for (let v = 27; v < 30; v++) R(44, v, v & 1 ? 4 : 6, 0.5, Tb(0.3, { id }), n); write(m, on(43.6, 32.4), 'это был jpeg', Tb(0.1, { id }), { pen: 'finger', h: 0.95, w: 0.1, fit: 7, rot: 0.06, slant: 0.2, dance: 0.4, n, seed: 92 }); }
   // клочок усталым почерком: слово жирно — зачёркнуто; ниже строка карандашом, вкось
   { const id = m.id(), n = 0.14; R(76, 19, 19, 12, Tb(0.68, { id }), 0.1); R(76, 19, 19, 0.7, Tb(0.78, { id }), 0.12);
-    for (let u = 78; u < 92; u++) { const hgt = hh(u, 18, 357) < 0.3 ? 3 : 2; if (hh(u, 19, 359) >= 0.15) R(u, 23 - hgt + 1 + (u % 4 === 0 ? 1 : 0), 0.8, hgt, Tb(0.16, { id }), n); }
-    R(77, 22 - 0.2, 17, 0.6, Tb(0.08, { id }), 0.17);
-    for (let u = 79; u < 92; u++) if (hh(u, 20, 361) > 0.25) R(u, 27 + (u > 87 ? -1 : 0) - (u % 3 === 0 ? 1 : 0), 0.8, 0.7 + (u % 5 === 0 ? 0.6 : 0), Tb(0.3, { id }), n); }
+    write(m, on(78, 24), 'WAGMI', Tb(0.12, { id }), { pen: 'finger', h: 3, w: 0.15, fit: 14, slant: 0.1, dance: 0.5, n, seed: 93 }); R(77, 22.3, 16.4, 0.45, Tb(0.08, { id }), 0.17); write(m, on(78.4, 29.4), 'NGMI. всё же', Tb(0.12, { id }), { pen: 'finger', h: 1.9, w: 0.12, fit: 15, rot: 0.05, slant: 0.18, dance: 0.5, n, seed: 94 }); }
+  // листок с цитатой, которой не было: набрано, ниже — пометка проверки (inscriptions.js billboard)
+  { const id = m.id(), S = paper(m, on(53, 32.8), { w: 21, h: 10.4, seed: 95, torn: 0.35, rot: -0.02, n: 0.12, o: Tb(0.86, { id }) }), o = { ...PAINT.black, id }; stack(m, S, o, { x: 1, y: 9.4, w: 19, gap: 0.42 }, [['«что я думаю', 'book', 1.25, { align: 'l' }], ['о западной цивилизации?', 'book', 1.25, { align: 'l' }], ['это была бы хорошая идея»', 'book', 1.25, { align: 'l' }], ['— ганди', 'book', 1.1, { align: 'r' }]]); write(m, S, 'апокриф. след с 1960-х', { ...PAINT.red, id }, { pen: 'finger', h: 1, w: 0.12, x: 1, y: 0.8, fit: 14, slant: 0.2, dance: 0.35, n: 0.05, seed: 96 }); }
   // позади: ноги подломились — двутавры рваными верхами; левый с накладкой на болтах и обломком раскоса, правый сложился вбок
   { const zs = P(0, 0)[2] - 2.6, ibeam = (x, z, hs, ink) => { hs.forEach((h, i) => { const y = g(x + i, z); if (i === 0 || i === 4) m.box(x + i, y - 2, z - 2, x + i + 1, y + h, z + 2, ink(i)); else m.box(x + i, y - 2, z - 0.5, x + i + 1, y + h, z + 0.5, ink(i)); }); };
     const xl = -28.5, yl = g(xl, zs); ibeam(xl, zs, [9, 10, 8, 9, 7], i => T(i === 0 ? 0.5 : i === 4 ? 0.14 : 0.3)); m.box(xl - 1, yl + 3, zs - 2.3, xl + 6, yl + 5, zs + 2.3, T(0.24)); { const id = m.id(); for (const x of [xl - 0.4, xl + 4.6]) m.box(x, yl + 3.6, zs + 2.3, x + 0.8, yl + 4.4, zs + 2.5, T(0.56, { id })); }
@@ -310,6 +314,7 @@ export function buildPowerline(m, g = FLAT, opt = {}) {
   { const a = [XL + 21, armL + 9.6, zp], b = [topR[0] + 24, armR + 9.6, zp]; m.tube(Array.from({ length: 21 }, (_, k) => { const u = k / 20; return [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - 4 * SAG * u * (1 - u), zp]; }), 0.4, 3, wire); }
   // оборванный провод — через вагон к ногам (plWire); в живой части он гудит
   if (!opt.live) plWire(m, g, hung, 0);
+  TOWN_INK.powerline(m, { yl, yr });
   return m;
 }
 
@@ -318,7 +323,7 @@ export function buildPowerline(m, g = FLAT, opt = {}) {
 export function buildClause(m, g = FLAT) {
   const y0 = g(0, 0); m.box(-1, y0 - 3, -1, 1, 26, 1, { ...WOOD, tone: 0.22 }); m.box(-1, 26, -1, 1, 26.1, 1, T(0.1));
   const z = 1.02, id = m.id(); m.box(-5, 11, 1, 5, 24, z, { ...BONE, id }); m.box(-5, 10.6, 1, 5, 11, z, { ...BONE_D, id });
-  for (let i = 0; i < 5; i++) m.box(-4, 21.3 - i * 1.7, z, 4, 21.9 - i * 1.7, z + 0.04, T(0.5, { id }));                                       // пять пунктов одним кеглем
+  TOWN_INK.clause(m, { z });
   { const o = T(0.2, { id }), x0 = -4, yq = 11.6; m.box(x0, yq, z, x0 + 2.2, yq + 0.3, z + 0.04, o); m.box(x0, yq + 1.9, z, x0 + 2.2, yq + 2.2, z + 0.04, o); m.box(x0, yq, z, x0 + 0.3, yq + 2.2, z + 0.04, o); m.box(x0 + 1.9, yq, z, x0 + 2.2, yq + 2.2, z + 0.04, o); }   // квадратик пуст
   for (const [x, y] of [[-4.4, 23.2], [3.8, 23.2]]) m.box(x, y, z, x + 0.6, y + 0.5, z + 0.14, T(0.5));                                           // кнопки
   return m;

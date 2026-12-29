@@ -11,9 +11,13 @@
 // запёкшаяся); экран в машине — костью (третьей краски в оттиске пробы нет).
 // Живое в игре здесь стоит неподвижно: канат и верёвка не качаются, пресс стоит в верхней точке, «В» не мигает, свеча не дрожит.
 // ═══════════════════════════════════════
+import { TOWN_INK } from './townink.js';
 import { C } from './mesh.js';
 import { T, wall, recess, hh, BONE, BONE_D, NIGHT, RED_S, CANDLE } from './models.js';
 import { RUST, SHADE, ball, courses } from './town.js';
+import { handLines } from './ink.js';
+
+import { neon } from './signs.js';
 
 const TAU = Math.PI * 2;
 const G = (tone, more) => ({ tone, code: C.GROUND, emis: 0, ...more }), LINE = { tone: 1, code: C.BONE, emis: 0 };
@@ -85,14 +89,10 @@ export function buildOverpass(m, g, opt = {}) {
     { const id = m.id(); for (let k = 0; k < 16; k++) { const x = -9 + hh(k, 1, 31) * 38, z = hh(k, 2, 33) < 0.5 ? z1 + 0.5 + hh(k, 3, 35) * 2.6 : z0 - 0.5 - hh(k, 3, 35) * 2.6, w = 0.8 + hh(k, 4, 37) * 1.6, y = g(x, z); m.box(x, y - 0.2, z - w / 2, x + w, y + 0.5 + hh(k, 5, 39) * 0.8, z + w / 2, CONC(k & 1 ? -0.1 : 0.06, { id })); } } }   // крошка
   // столб со щитом на краю пролёта: строк не прочесть; ниже — отдельная табличка, новее, на двух винтах
   { const z = z1 - 0.7, f = z + 0.56; m.box(-16, TOP + 0.7, z - 0.5, -14, TOP + 13, z + 0.5, T(0.42)); m.box(-23, TOP + 13, z - 0.4, -7, TOP + 22, z + 0.5, T(0.24));
-    m.box(-22, TOP + 14, z + 0.5, -8, TOP + 21, f, { ...BONE_D, tone: 0.8, id: m.id() }); { const id = m.id(); for (let k = 0; k < 4; k++) dashes(m, -21, TOP + 19.4 - k * 1.5 - (k ? 0.5 : 0), f, 12, x => hh(x + 29, k, 179) < (k === 0 ? 0.85 : 0.6), k === 0 ? { ...NIGHT, id } : T(0.3, { id }), 0.75, k === 0 ? 1 : 0.7); }
-    m.box(-20, TOP + 6, z + 0.5, -10, TOP + 11, z + 0.9, T(0.3)); m.box(-19, TOP + 7, z + 0.9, -11, TOP + 10, z + 0.98, { ...BONE, id: m.id() }); { const id = m.id(); dashes(m, -18, TOP + 7.7, z + 0.98, 6, x => hh(x + 32, 9, 181) < 0.7, { ...NIGHT, id }, 0.7, 0.7); for (const x of [-18.8, -11.6]) m.box(x, TOP + 9.3, z + 0.98, x + 0.4, TOP + 9.7, z + 1.06, T(0.4, { id })); } }
+    m.box(-22, TOP + 14, z + 0.5, -8, TOP + 21, f, { ...BONE_D, tone: 0.8, id: m.id() }); TOWN_INK.overpass(m, { TOP, f });
+    m.box(-20, TOP + 6, z + 0.5, -10, TOP + 11, z + 0.9, T(0.3)); m.box(-19, TOP + 7, z + 0.9, -11, TOP + 10, z + 0.98, { ...BONE, id: m.id() }); { const id = m.id(); for (const x of [-18.8, -11.6]) m.box(x, TOP + 9.3, z + 0.98, x + 0.4, TOP + 9.7, z + 1.06, T(0.4, { id })); } }
   // на западной опоре, лицом к идущему: аэрозолем киноварь, подтёк; ниже маркером — другой рукой; рядом записка в плёнке
-  { const zf = ZC + PW, id = m.id(), px = (gx, gy, ink, w = 1, h = 1) => m.box(gx - 50, 60 - gy - h, zf, gx - 50 + w, 60 - gy, zf + 0.07, ink);
-    for (const [gx, gy] of [[32, 40], [33, 39], [34, 40], [35, 41], [36, 39], [37, 40], [38, 39], [39, 41], [40, 40], [33, 43], [34, 42], [35, 43], [37, 43], [38, 42], [39, 43]]) px(gx, gy, { ...RED_S, id });
-    px(36, 44, { ...RED_S, id }, 1, 2);
-    const mid = m.id(); for (const [gx, gy] of [[33, 47], [34, 46], [35, 47], [36, 47], [38, 46], [39, 47]]) px(gx, gy, { ...SHADE, id: mid });
-    const nid = m.id(); m.box(-13, 5, zf, -9, 10, zf + 0.12, { ...BONE, id: nid }); m.box(-12, 7, zf + 0.12, -10, 7.5, zf + 0.18, { ...NIGHT, id: nid }); m.box(-12, 6, zf + 0.12, -11, 6.5, zf + 0.18, { ...NIGHT, id: nid }); }
+  TOWN_INK.pier(m, { z: ZC + PW });
   // канат над провалом: у краёв в две пряди, к середине — нитка с пропусками (ovRope); верёвка с края у опоры:
   // узел на отбойнике — морской; конец перетёрт (ovHang). Оба ходят — в живой части
   ball(m, -7.4, TOP + 2.2, z1 + 0.2, 0.9, T(0.5), 6);
@@ -123,7 +123,7 @@ export function buildRocket(m, g, opt = {}) {
   m.pop();
   // табличка у основания: две строки; под ней — баллончик
   m.box(-17.5, -2, 2.5, -16.5, 12.2, 3.5, T(0.14)); m.box(-20.2, 11.8, 2.4, -11.8, 16.2, 3, T(0.2)); m.box(-19.8, 12.2, 3, -12.2, 15.8, 3.08, { ...BONE_D, tone: 0.82, id: m.id() });
-  { const id = m.id(); dashes(m, -19.2, 14.4, 3.08, 7, k => k !== 4, { ...NIGHT, id }, 0.7, 0.8); dashes(m, -19.2, 12.9, 3.08, 6, k => k !== 2, T(0.3, { id }), 0.7, 0.6); }
+  TOWN_INK.rocket(m);
   m.push().move(-14.4, 0.7, 5.4).rotY(0.5).rotZ(Math.PI / 2); m.lathe([[0.7, -1.4], [0.7, 1.1], [0.4, 1.4]], 7, { smooth: true, cap: 'ud', ...BONE_D }); m.pop();
   return m;
 }
@@ -183,8 +183,7 @@ export function buildJunkyard(m, g, opt = {}) {
     m.box(PX0, Y(-6), PZ0, PX1, Y(46), PZ1, T(0.36));                                                // короб: клёпаная сталь
     { const id = m.id(); for (const h of [12, 24, 40]) for (let x = PX0 + 2; x < PX1 - 1; x += 3) m.box(x, Y(h), zf, x + 0.6, Y(h + 0.6), zf + 0.22, T(0.2, { id })); }   // клёпка
     m.box(-40, Y(27), zf, -22, Y(37), zf + 0.4, T(0.2));                                              // щит: «УНИФИКАТОР» штрихами, «3000» читается
-    { const id = m.id(); dashes(m, -39, Y(34.2), zf + 0.4, 16, k => hh(k, 5, 159) < 0.75, T(0.6, { id }), 0.7, 0.9 );
-      let dx = -38; for (const d of [3, 0, 0, 0]) { const gl = JK_DIGIT[d]; for (let yy = 0; yy < 5; yy++) for (let xx = 0; xx < 3; xx++) if (gl[yy][xx] === '#') m.box(dx + xx, Y(32 - yy), zf + 0.4, dx + xx + 1, Y(33 - yy), zf + 0.48, { ...LINE, id }); dx += 4; } }
+    TOWN_INK.press(m, { Y, z: zf + 0.4 });
     { const rid = m.id(), nid = m.id(); for (let k = 0; k < 8; k++) m.box(-40 + k * 2, Y(43), zf, -39 + k * 2, Y(45), zf + 0.1, k & 1 ? { ...RED_S, id: rid } : { ...SHADE, id: nid }); }   // полосы у пасти — киноварь, мало
     m.taper(-40, PZ0 + 3, -22, PZ1 - 3, Y(46), -45, PZ0 - 2, -17, PZ1 + 2, Y(63), T(0.42));             // воронка: шире кверху
     m.box(-45.6, Y(63), PZ0 - 2.6, -16.4, Y(65), PZ1 + 2.6, T(0.6)); m.poly([[-44.4, Y(65.05), PZ1 + 1.4], [-17.6, Y(65.05), PZ1 + 1.4], [-17.6, Y(65.05), PZ0 - 1.4], [-44.4, Y(65.05), PZ0 - 1.4]], SHADE);   // обод, пасть — темно
@@ -226,12 +225,12 @@ export function buildJunkyard(m, g, opt = {}) {
       m.poly([P(-10.2, 14), P(10.2, 14), P(9.2, 20.4), P(-9.2, 20.4)], o);
       for (const hx of [-6.5, 2.5]) m.poly([[hx, 15.6, zr(15.6) + 0.05], [hx + 4, 15.6, zr(15.6) + 0.05], [hx + 4, 18.6, zr(18.6) + 0.05], [hx, 18.6, zr(18.6) + 0.05]], T(0.2, { id }));   // подголовники — пусто
       for (let k = 0; k < 5; k++) m.poly([[2.5 + k, 15 + k * 0.6, zr(15 + k * 0.6) + 0.08], [3.5 + k, 15 + k * 0.6, zr(15 + k * 0.6) + 0.08], [3.5 + k, 15.7 + k * 0.6, zr(15.7 + k * 0.6) + 0.08], [2.5 + k, 15.7 + k * 0.6, zr(15.7 + k * 0.6) + 0.08]], T(0.56, { id }));   // ремень пристёгнут через ничто
-      m.poly([[-2.5, 19, zr(19) + 0.08], [0.2, 19, zr(19) + 0.08], [0.2, 19.9, zr(19.9) + 0.08], [-2.5, 19.9, zr(19.9) + 0.08]], { ...LINE, emis: 2, id: m.id() });   // экран у лобового — горит ровно
-      m.poly([[-5, 19, zr(19) + 0.08], [-3.2, 19, zr(19) + 0.08], [-3.2, 19.7, zr(19.7) + 0.08], [-5, 19.7, zr(19.7) + 0.08]], T(0.8, { id })); }   // акт под стеклом
+      TOWN_INK.car(m, { zr });
+      m.poly([[4.4, 19, zr(19) + 0.08], [6.2, 19, zr(19) + 0.08], [6.2, 19.7, zr(19.7) + 0.08], [4.4, 19.7, zr(19.7) + 0.08]], T(0.8, { id })); }   // акт под стеклом
     { const id = m.id(); for (const s of [-1, 1]) { const x = y => s * (13.2 - (y - 13) / 8.6 * 1.8 + 0.05); m.poly([[x(14.2), 14.2, -7], [x(14.2), 14.2, 17.4], [x(20.4), 20.4, 13.2], [x(20.4), 20.4, -3.4]], { ...SHADE, id }); m.box(s * 13.5, 5, 13, s * 13.56, 9.4, 21, { ...NIGHT, id }); m.box(s * 13.5, 5, -21, s * 13.56, 9.4, -13, { ...NIGHT, id }); } }   // боковые стёкла, арки
     m.box(-14, 5, 25.5, 14, 9, 26.4, T(0.74)); m.box(-14, 4.2, 25, 14, 5, 26.4, T(0.4));                 // бампер
     { const id = m.id(); for (const x of [-12.5, 9.5]) m.box(x, 9.4, 25.5, x + 3, 11.4, 25.58, { ...DULL_RED, id }); }   // фонари — давно не горят
-    { const id = m.id(); m.box(-4.5, 6, 26.4, 4.5, 8.6, 26.48, { ...BONE, id }); dashes(m, -4, 6.8, 26.48, 9, () => true, { ...NIGHT, id }, 0.55, 1); }   // номер: AUTOPILOT — штрихами
+    { const id = m.id(); m.box(-4.5, 6, 26.4, 4.5, 8.6, 26.48, { ...BONE, id }); }   // номер: AUTOPILOT — штрихами
     for (const x of [-12.4, 12.4]) for (const z of [17, -17]) wheel(m, x, 3.5, z, 3.5, 1.5, true, 0.5);
     m.pop(); }
   // ── штабель спереди и куб справа от машины ──
@@ -268,10 +267,9 @@ function seams(m, x0, x1, y0, y1, z, holes, step, ink) {
 export const signOn = tk => { const q = pos(tk) % 150; return q < 96 || (q > 104 && q < 112); };
 export const signSpark = (tk, i) => { const q = (Math.floor(pos(tk)) + i * 517) % 3600; return q < 5 ? q : -1; };
 export const ovenGlow = tk => 0.5 + 0.5 * Math.sin(pos(tk) / 360 * TAU);
-function pzB(m, on) {                                                     // «В»: горит — киноварью, верх костью; погасла — тёмно-красным
-  const z1 = PZ.ZF + 3.6, lit = m.id(), rid = m.id();
-  GLYPH['В'].forEach((row, j) => { for (let c = 0; c < 4; c++) if (row[c] === 'X') { const x = -20 + c, y = 37 - j; m.box(x, y, z1, x + 1, y + 1, z1 + 0.3, !on ? { ...DULL_RED, id: rid } : j === 0 ? { ...LINE, id: lit } : { ...RED_S, id: rid }); } });
-}
+// буквы вывески — трубками, по прописи: каждая отдельно, чтобы первая жила своей жизнью
+let PZL = null; const pzLetters = () => PZL || (PZL = [...'ВАВИЛОН'].map((ch, i) => handLines(ch, 6.2, { seed: 3 }).lines.map(P => P.map(([a, b]) => [-19.6 + i * 5.15 + a, 32.7 + b]))));
+function pzB(m, on) { neon(m, (u, v, n) => [u, v, PZ.ZF + 3.6 + n], pzLetters()[0], { r: 0.3, off: 0.6, on: true, o: on ? RED_S : DULL_RED }); }      // «В»: горит — киноварью; погасла — тёмно-красным
 const pzOven = (m, a) => { m.push().move(-16, 1, -27.5); m.box(-1.2, 1.5, 6.06, 1.2, 2.5, 6.1, { ...DULL_RED, tone: 0.25 + 0.75 * a, id: m.id() }); m.pop(); };
 export function livePizzeria(m, tk) {
   m.push().move(0, PZ.LIFT, 0);
@@ -338,7 +336,7 @@ export function buildPizzeria(m, g, opt = {}) {
     const pid = m.id(), pen = { ...T(0.2), id: pid };
     for (let k = 0; k < 9; k++) { const jx = k < 5 ? 4.6 : 21.4, y = 24 - (k < 5 ? k : k - 5) * 4; for (const dx of [0, 0.55, 1.1, 1.65]) m.box(jx + dx, y - 2, zb + 0.06, jx + dx + 0.2, y, zb + 0.1, pen); m.poly([[jx - 0.2, y - 1.7, zb + 0.1], [jx + 2.1, y - 0.6, zb + 0.1], [jx + 2.1, y - 0.4, zb + 0.1], [jx - 0.2, y - 1.5, zb + 0.1]], pen); }
     for (const dx of [0, 0.7]) m.box(21.4 + dx, 6, zb + 0.06, 21.6 + dx, 8, zb + 0.1, pen);                                                                 // и ещё две — сорок семь
-    const my = g(14, 4) - PZ.LIFT; m.box(4, my - 0.3, ZF, 24, my + 0.5, ZF + 5.4, T(0.3)); { const wid = m.id(); for (let k = 0; k < 7; k++) m.box(6.4 + k * 2 + (k > 3 ? 1 : 0), my + 0.5, ZF + 1.6, 7.4 + k * 2 + (k > 3 ? 1 : 0), my + 0.56, ZF + 3.8, { ...BONE_D, id: wid }); } }   // «Welcome» — штрихами; ключ под ним не видно
+    const my = g(14, 4) - PZ.LIFT; m.box(4, my - 0.3, ZF, 24, my + 0.5, ZF + 5.4, T(0.08)); TOWN_INK.mat(m, { y: my + 0.5 }); }   // «Welcome»; ключ под ним не видно
   // заколоченное окно: доски поперёк и крест-накрест, гвозди
   { const id = m.id(); for (let k = 0; k < 4; k++) { const y = 22 - k * 5; m.box(28.5, y, ZF - 0.5, 59.5, y + 2, ZF + 0.3, T(0.34, { id: (id + k) % 250 + 1 })); m.box(30.5 + (k & 1) * 24, y + 0.8, ZF + 0.3, 31.1 + (k & 1) * 24, y + 1.4, ZF + 0.38, T(0.7, { id })); }
     for (const s of [-1, 1]) { m.push().move(44, 16, ZF + 0.6).rotZ(s * 0.588); m.box(-18, -1, -0.3, 18, 1, 0.3, T(s < 0 ? 0.4 : 0.3)); m.pop(); } }
@@ -346,16 +344,14 @@ export function buildPizzeria(m, g, opt = {}) {
   { const z0 = ZF + 1.4, z1 = ZF + 3.6, dead = m.id();
     m.box(-23, 31, z0, 17, 40, z1, T(0.12)); m.box(-23, 40, z0, 17, 40.4, z1 + 0.2, T(0.3)); for (const x of [-21, 15]) m.box(x - 0.4, 28, ZF + 0.6, x + 0.4, 31, z0 + 1, T(0.2));
     { const id = m.id(); for (let k = 0; k < 35; k += 3) m.box(-20 + k, 31.4, z1, -18.2 + k, 31.9, z1 + 0.08, T(0.3, { id })); }
-    [...'ВАВИЛОН'].forEach((ch, i) => GLYPH[ch].forEach((row, j) => { for (let c = 0; c < 4; c++) { if (row[c] !== 'X') continue; const x = -20 + i * 5 + c, y = 37 - j;
-      if (i === 0) continue;                                                // «В» — живая (pzB)
-      if (hh(x + 70, 88 - y, 221) >= 0.06) m.box(x, y, z1, x + 1, y + 1, z1 + 0.2, T(j === 0 ? 0.62 : 0.44, { id: dead })); } }));
+    pzLetters().forEach((L, i) => { if (i) neon(m, (u, v, n) => [u, v, z1 + n], L, { r: 0.24, off: 0.55, on: false, id: dead }); });                                     // «В» — живая (pzB)
     if (!opt.live) pzB(m, true); }
   m.pop();
   // ── справа в кустах — пирамида коробок от пиццы; на верхней — чек ──
   { const bx = 49, bz = 6, y0 = g(61, 18);
     for (let l = 0; l < 4; l++) for (let i = 0; i < 4 - l; i++) for (let j = 0; j < 4 - l; j++) { const id = m.id(); m.push().move(bx + l * 3 + i * 6 + 3, y0 + l * 3, bz + l * 3 + j * 6 + 3).rotY((hh(i + l * 5, j, 241) - 0.5) * 0.16);
       m.box(-2.95, l ? 0 : -1.5, -2.95, 2.95, 2.9, 2.95, T(0.66, { id })); m.box(-2.95, 2.9, -2.95, 2.95, 2.98, 2.95, T(0.8, { id })); m.box(-2.98, 1.38, -2.98, 2.98, 1.52, 2.98, { ...NIGHT, id, skip: 'ud' }); if (j === 3 - l) m.box(-1, 0.3, 2.95, 1, 1.1, 3.01, T(0.4, { id })); m.pop(); }   // коробки плоские — по две в ряду; жирное пятно
-    m.push().move(bx + 12, y0 + 12.02, bz + 12).rotY(0.4).rotX(0.12); m.box(-1.6, 0, -2.2, 1.6, 0.06, 2.2, { ...BONE, id: m.id() }); { const id = m.id(); for (let k = 0; k < 4; k++) m.box(-1.1, 0.06, -1.6 + k * 0.9, 0.9 - (k & 1) * 0.6, 0.1, -1.3 + k * 0.9, T(0.5, { id })); } m.pop();   // чек выцвел
+    m.push().move(bx + 12, y0 + 12.02, bz + 12).rotY(0.4).rotX(0.12); m.box(-1.6, 0, -2.2, 1.6, 0.06, 2.2, { ...BONE, id: m.id() }); TOWN_INK.receipt(m); m.pop();   // чек выцвел
     for (const [x, z, r] of [[45, 8, 3.2], [43.5, 14, 2.6], [45.5, 21, 2.8], [77, 9, 3], [78.5, 16, 2.6], [77, 24, 3.2], [44, 28, 2.2], [79, 30, 2.4]]) { const y = g(x, z); ball(m, x, y + r * 0.7, z, r, T(0.2), 6); ball(m, x + r * 0.6, y + r * 1.3, z - 0.6, r * 0.66, T(0.26), 5);
       m.tube([[x - 1, y, z + 1], [x - 1.6, y + r * 1.9, z + 1.4]], 0.14, 3, T(0.3)); m.tube([[x + 1.2, y, z + 0.6], [x + 2.2, y + r * 2.2, z + 1]], 0.14, 3, T(0.24)); } }   // кусты, стебли
   return m;

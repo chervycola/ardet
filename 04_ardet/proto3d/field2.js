@@ -1,6 +1,8 @@
 // ═══════════════════════════════════════
 // ВЕЩИ КОЛЕЦ ОБЪЁМОМ — вторая партия: входы в подземье, поезд, мусорка, лунный дом.
 // ═══════════════════════════════════════
+import { TOWN_INK } from './townink.js';
+import { setType } from './type.js';
 import { C } from './mesh.js';
 
 const hh = (a, b, s) => { const v = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
@@ -254,9 +256,9 @@ export function buildMetro(m, g) {
   m.quad([-W + 1, 4, D + 2.1], [W - 1, 4, D + 2.1], [W - 1, 6, D + 2.1], [-W + 1, 6, D + 2.1], T(0.86, { id: tid }));
   m.quad([-W + 1, 10, D + 2.1], [W - 1, 10, D + 2.1], [W - 1, 12, D + 2.1], [-W + 1, 12, D + 2.1], T(0.86, { id: tid }));
   m.quad([-W + 1, 16, D + 2.1], [W - 1, 16, D + 2.1], [W - 1, 18, D + 2.1], [-W + 1, 18, D + 2.1], T(0.86, { id: tid }));
-  // буква М над входом
-  const mid = m.id();
-  m.quad([-4, 18, D + 2.2], [4, 18, D + 2.2], [4, 20, D + 2.2], [-4, 20, D + 2.2], { ...RED_S, id: mid });
+  // над входом — полустёртый трафарет, рядом мелом кролик; буква погашена
+  TOWN_INK.metro(m, { z: D + 4.05, zs: D + 2.05 });
+  { const id = m.id(); setType(m, (u, v, n) => [u, 22.2 + v, D + 1 + n], 'М', { ...RED_S, id }, { face: 'sign', h: 5, x: 0, y: 0, align: 'c', way: 'cast', depth: 0.8, side: T(0.3, { id: m.id() }), n: 0 }); }
   return m;
 }
 

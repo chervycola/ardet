@@ -1,0 +1,197 @@
+{
+ "poster": {
+  "file": "oswald/Oswald_700Bold.ttf",
+  "what": "узкий гротеск: афиши и щиты XX века",
+  "chars": "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя0123456789.,:;!?—–-«»„“\"'()/№…·+=%&@#_°ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz”’$²ѣÉÈÊÂÀÎÔÛŒÆØÇÄÖÜéèêâàîôûœæøçäöüſ÷Å",
+  "tol": 8
+ },
+ "fat": {
+  "file": "playfair-display/PlayfairDisplay_900Black.ttf",
+  "what": "жирная антиква: афиши XIX века",
+  "chars": "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя0123456789.,:;!?—–-«»„“\"'()/№…·+=%&@#_°ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz”’$²ѣÉÈÊÂÀÎÔÛŒÆØÇÄÖÜéèêâàîôûœæøçäöüſ÷",
+  "tol": 8
+ },
+ "book": {
+  "file": "old-standard-tt/OldStandardTT_700Bold.ttf",
+  "what": "книжный набор XIX века",
+  "chars": "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя0123456789.,:;!?—–-«»„“\"'()/№…·+=%&@#_°ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzѣѢіІ”’$²ÉÈÊÂÀÎÔÛŒÆØÇÄÖÜéèêâàîôûœæøçäöüſ÷",
+  "tol": 10
+ },
+ "sign": {
+  "file": "pt-sans-narrow/PTSansNarrow_700Bold.ttf",
+  "what": "казённые таблички",
+  "chars": "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя0123456789.,:;!?—–-«»„“\"'()/№…·+=%&@#_°ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz”’$²ѣÉÈÊÂÀÎÔÛŒÆØÇÄÖÜéèêâàîôûœæøçäöüſ÷",
+  "tol": 11
+ },
+ "marker": {
+  "file": "caveat/Caveat_700Bold.ttf",
+  "what": "рука, маркером",
+  "chars": "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя0123456789.,:;!?—–-«»„“\"'()/№…·+=%&@#_°ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz”’$²ѣ",
+  "tol": 10
+ },
+ "roman": {
+  "file": "cinzel/Cinzel_700Bold.ttf",
+  "what": "римские прописные: резьба по камню",
+  "chars": "ABCDEFGHIJKLMNOPQRSTUVWXYZ·.,'0123456789ÉÈÊÂÀÎÔÛŒÆØÇÄÖÜéèêâàîôûœæøçäöüſ÷",
+  "tol": 7
+ },
+ "aram": {
+  "file": "noto-sans-imperial-aramaic/NotoSansImperialAramaic_400Regular.ttf",
+  "what": "имперский арамейский",
+  "chars": "𐡌𐡍𐡀𐡕𐡒𐡋𐡅𐡐𐡓𐡎𐡉",
+  "tol": 9
+ },
+ "kanji": {
+  "file": "yuji-boku/YujiBoku_400Regular.ttf",
+  "what": "кисть: Китай и Япония",
+  "chars": "西出陽關無故人勸君更盡一杯酒三疊母は事似島へ長崎を最後の被爆地に張到此遊不非好漢草戸も住替る代ぞひな家天子第號玄黃宇宙洪荒太平文明開化和魂洋才新橋九龍皇帝南門城字寛永年正月生国日本森右近夫房齊大聖毋越塞蘭渡田入迹奈尓波都佐久夜己希哲學間交際仲社會ザンギリ頭叩いてみれば音がす定所輩笠巾とらせ通き乘物か淵閣",
+  "tol": 10
+ },
+ "type": {
+  "file": "ibm-plex-mono/IBMPlexMono_700Bold.ttf",
+  "what": "пишущая машинка: акты, бирки, выписки",
+  "chars": "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюяABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;!?-–—«»„“”’'\"()/%№·…°$&+=#@²ѣÉÈÊÂÀÎÔÛŒÆØÇÄÖÜéèêâàîôûœæøçäöüſ÷ð",
+  "tol": 12
+ },
+ "screen": {
+  "file": "vt323/VT323_400Regular.ttf",
+  "what": "точечные знаки старого экрана",
+  "chars": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;!?-–—«»„“”’'\"()/%№·…°$&+=#@²",
+  "tol": 1
+ },
+ "script": {
+  "file": "marck-script/MarckScript_400Regular.ttf",
+  "what": "скоропись пером: письма, записки, листки",
+  "chars": "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюяѣABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÉÈÊÂÀÎÔÛŒÆØÇÄÖÜéèêâàîôûœæøçäöüſ0123456789.,:;!?'—+",
+  "tol": 10
+ },
+ "pencjk": {
+  "file": "lxgw-wenkai-tc/LXGWWenKaiTC_700Bold.ttf",
+  "what": "знаки ровной чертой: нож, мел, доска",
+  "chars": "張三到此一遊母は無事似島へ太平天囯九龍皇帝曾灶財二四五六七八十銷燬抽書目",
+  "tol": 10
+ },
+ "slab": {
+  "file": "kelly-slab/KellySlab_400Regular.ttf",
+  "what": "рубленый плакатный шрифт стройки",
+  "chars": "ЗДЕСЬБУТВОРЦЛАПЯИК—0123456789 ",
+  "tol": 10
+ },
+ "block": {
+  "file": "russo-one/RussoOne_400Regular.ttf",
+  "what": "буквы на крыше",
+  "chars": "СЛАВТРУДNORGE",
+  "tol": 8
+ },
+ "hiero": {
+  "file": "noto-sans-egyptian-hieroglyphs/NotoSansEgyptianHieroglyphs_400Regular.ttf",
+  "what": "иероглифы",
+  "chars": "𓊏𓊪𓀾𓋹𓈖𓐍𓆓𓏏𓇿𓎛𓇳𓄟𓋴𓅝",
+  "tol": 9
+ },
+ "arab": {
+  "file": "aref-ruqaa/ArefRuqaa_700Bold.ttf",
+  "what": "рукъа: строка запечена одним знаком",
+  "words": [
+   "أبو الهول",
+   "ساء من رأى",
+   "جراج الأوبرا",
+   "الشكك ممنوع",
+   "عم عشم مات",
+   "نجيب محفوظ",
+   "أم كلثوم نجيب محفوظ",
+   "فاطمة نجيب محفوظ",
+   "١",
+   "٤",
+   "٥",
+   "٩",
+   "/"
+  ],
+  "tol": 8
+ },
+ "brahmi": {
+  "file": "noto-sans-brahmi/NotoSansBrahmi-Regular.ttf",
+  "what": "брахми: дарственные Санчи; слог — целым словом",
+  "words": [
+   "𑀤𑀸𑀦𑀁",
+   "𑀯𑁂𑀤𑀺𑀲𑀓𑁂𑀳𑀺",
+   "𑀤𑀁𑀢𑀓𑀸𑀭𑁂𑀳𑀺",
+   "𑀭𑀼𑀧𑀓𑀁𑀫𑀁",
+   "𑀓𑀢𑀁",
+   "𑀓𑁂𑀓𑀝𑁂𑀬𑀧𑀼𑀭𑀲",
+   "𑀥𑀫𑀲𑀺𑀯𑀲"
+  ],
+  "tol": 9
+ },
+ "kufi": {
+  "file": "reem-kufi/ReemKufi_700Bold.ttf",
+  "what": "куфи: строка запечена одним знаком",
+  "words": [
+   "سر من راى",
+   "فإن تحرقوا القرطاس",
+   "لا تحرقوا الذي تضمنه القرطاس",
+   "بل هو في صدري",
+   "إن احترقت مصر بقي",
+   "وإن غرقت بقي",
+   "العمر",
+   "قصير",
+   "والصناعة",
+   "طويلة"
+  ],
+  "tol": 8
+ },
+ "goth": {
+  "file": "unifrakturcook/UnifrakturCook_700Bold.ttf",
+  "what": "ломаное письмо: балка фахверка, граффити каменщиков",
+  "chars": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzßſäöü0123456789.,·-",
+  "tol": 9
+ },
+ "ustav": {
+  "file": "shafarik/Shafarik_400Regular.ttf",
+  "what": "устав: резьба по белому камню",
+  "chars": "АБВГДЕЖЗИІКЛМНОПРСТУФХЦЧШЩЪЫЬѢꙖѦѠѲꙀ·҃ЮЯ",
+  "tol": 10
+ },
+ "ivrit": {
+  "file": "frank-ruhl-libre/FrankRuhlLibre_900Black.ttf",
+  "what": "квадратное письмо: пропись",
+  "chars": "אבגדה",
+  "tol": 8
+ },
+ "nast": {
+  "file": "gulzar/Gulzar-Regular.ttf",
+  "what": "насталик: стихи кофеен, имена на расписном занавесе",
+  "words": [
+   "رفتیم به",
+   "صندوق عدم",
+   "یک یک باز",
+   "رستم",
+   "سهراب",
+   "یکی داستان است پر آب چشم"
+  ],
+  "tol": 8
+ },
+ "naskh": {
+  "file": "amiri/Amiri-Bold.ttf",
+  "what": "насх: подпись мастера в картуше",
+  "chars": "۰۱۲۸",
+  "words": [
+   "محمد رضا",
+   "بن استاد حسین",
+   "بنا اصفهانی"
+  ],
+  "tol": 8
+ },
+ "gothic": {
+  "file": "dela-gothic-one/DelaGothicOne_400Regular.ttf",
+  "what": "вывеска: Япония 1970-х",
+  "chars": "中銀カプセルタワービル",
+  "tol": 10
+ },
+ "canon": {
+  "file": "im-fell-french-canon-sc/IMFellFrenchCanonSC_400Regular.ttf",
+  "what": "старая антиква: свинец XVII–XVIII веков",
+  "chars": "ABCDEFGHIJKLMNOPQRSTUVWXYZÉÈÀÇ0123456789.,:;'’-",
+  "tol": 9
+ }
+}

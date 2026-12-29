@@ -71,13 +71,13 @@ async function bundleWithEsbuild(entry = 'src/main.js') {
 
 // entry — вход; name — имя входного модуля в бандле (путь от общего корня файлов, без .js);
 // start — чем запустить (по умолчанию сразу)
-function bundleWithTsc(entry = 'src/main.js', name = 'main', start = n => `System.import("${n}");`) {
+function bundleWithTsc(entry = 'src/main.js', name = 'main', start = n => `System.import("${n}");`, bare = false) {
   const out = path.join(os.tmpdir(), `ardet-system-bundle-${name.replace(/\W/g, '_')}.js`);
   const args = [
     '--allowJs', '--checkJs', 'false',
     '--module', 'system', '--target', 'es2020',
     '--moduleResolution', 'node', '--skipLibCheck',
-    '--outFile', out, entry,
+    '--outFile', out, ...(bare ? ['--removeComments'] : []), entry,   // bare — без комментариев: в странице игры их было два мегабайта
   ];
   const candidates = [
     path.join(__dirname, 'node_modules', 'typescript', 'bin', 'tsc'),
@@ -230,7 +230,7 @@ async function bundleProto3d() {
   let js, bundler;
   const later = body => `requestAnimationFrame(function(){setTimeout(function(){${body}},30);});`;
   try { js = later(await bundleWithEsbuild('proto3d/main.js')); bundler = 'esbuild'; }
-  catch (e) { js = bundleWithTsc('proto3d/main.js', 'proto3d/main', n => later(`System.import("${n}");`)); bundler = 'tsc+systemjs'; }
+  catch (e) { js = bundleWithTsc('proto3d/main.js', 'proto3d/main', n => later(`System.import("${n}");`), true); bundler = 'tsc+systemjs'; }
   const lb = js.match(/.{0,40}\(\?<[=!].{0,20}/);
   if (lb) { console.error('✗ в бандле пробы lookbehind: …' + lb[0] + '…'); process.exit(1); }
   return { js: js.replace(/<\/script>/gi, '<\\/script>'), bundler };

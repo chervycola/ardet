@@ -6,7 +6,10 @@
 // Во сколько раз форма крупнее рисунка и где её упоры — в таблице TOWN_BUILDS (как BUILDS в models.js).
 // Краски — канона: камень и дерево тоном, тёплого нет (свечи здесь не горят), киноварь — только там, где она в рисунке.
 // ═══════════════════════════════════════
+import { TOWN_INK } from './townink.js';
 import { C } from './mesh.js';
+import { PAINT, paper, bars, skin, rnd, rule, frame } from './ink.js';
+import { setType, stack } from './type.js';
 import { T, wall, hh, BONE, BONE_D, NIGHT, WOOD, STEEL_D, IRON, RED_S } from './models.js';
 import { buildWakeHouse, liveWakeHouse, houseFloor, HOUSE_BLOCKERS, HOUSE_CLEAR, HOUSE_HOLE } from './wakehouse.js';
 import { coinAt, coinSpot, COIN, COINS_SHOWN } from './deedfx.js';
@@ -83,8 +86,10 @@ export function buildChurch(m) {
   for (let k = 1; k <= 3; k++) { const o = T(0.6 - k * 0.07, { id: m.id() }), hw = 6 + 2 * k - 1, z = 0.2 + (3 - k) * 0.5;
     arc(m, -hw, 20, 2 * hw, 2 * hw, 0, Math.PI / 3, z, 0.55, o, 7); arc(m, hw, 20, 2 * hw, 2 * hw, Math.PI, Math.PI * 2 / 3, z, 0.55, o, 7);
     for (const s of [-1, 1]) m.box(s * hw - 0.55, 0, z - 0.55, s * hw + 0.55, 20, z + 0.55, o); }
-  m.box(-19.5, 41, 0, 20.5, 44, 0.5, T(0.6)); { const id = m.id(); for (let k = 0; k < 38; k++) if (hh(k >> 2, 6, 111) >= 0.35 && (k & 3) !== 3) m.box(-18.5 + k, 41.8 + (hh(k, 8, 115) < 0.5 ? 0 : 0.8), 0.5, -17.9 + k, 43 + (k % 4 === 0 ? 0.6 : 0), 0.56, { ...T(0.28), id }); }
-  { const id = m.id(); for (const [gx, gy] of [[66, 56], [67, 55], [68, 56], [67, 57], [70, 57], [71, 56], [72, 57], [73, 56], [74, 55], [74, 57], [76, 56], [77, 55], [77, 57], [78, 56], [80, 55], [80, 57], [71, 58], [71, 59], [71, 60], [77, 58]]) m.box(gx - 52.5, 91 - gy, 0, gx - 51.5, 92 - gy, 0.07, { ...RED_S, id }); }
+  { const id = m.id(), at = (u, v, n) => [u, v, 0.8 + n]; m.box(-22.5, 40.4, 0, 22.5, 44.4, 0.8, T(0.6, { id }));      // плита над порталом: резано в камне, полустёрто (looks.js church)
+    setType(m, at, 'LASCIATE OGNI SPERANZA', { ...PAINT.black, id }, { face: 'roman', h: 1.9, x: 0, y: 41.5, align: 'c', track: 0.1, way: 'cut', lit: { ...PAINT.white, id }, n: 0.03 });
+    const K = skin(m, at), A = m.st8(T(0.6, { id })), R = rnd(66); for (let k = 0; k < 26; k++) { const c = -19 + 38 * R(), w = 0.5 + 1.6 * R() * R(); K.fan(Array.from({ length: 7 }, (_, i) => [c + Math.cos(i / 7 * TAU) * w * (0.6 + 0.6 * R()), 42.4 + (R() - 0.5) * 1.6 + Math.sin(i / 7 * TAU) * 0.55 * (0.6 + 0.6 * R())]), 0.07, A); } }
+  TOWN_INK.church(m);
   // боковые стены нефа, дальняя стена с щелью окна апсиды; пол плитами; алтарь с чёрной тетрадью
   for (const s of [-1, 1]) courses(m, s < 0 ? -W : W - TH, -D, s < 0 ? -W + TH : W, -TH, 0, 78, 5, s < 0 ? 0.5 : 0.42, s + 3);
   for (let y = 0, k = 0; y < 70; y += 5, k++) { const o = T(0.44 + (k % 2 ? -0.05 : 0), { id: 100 + k }), slit = y >= 22 && y < 30; for (const [a, b] of slit ? [[-W, -1], [1, W]] : [[-W, W]]) m.box(a, y, -D, b, y + 5, -D + TH, o); }
@@ -200,10 +205,12 @@ export function buildTheater(m, g, opt = {}) {
     m.taper(gx - 3.4, gz - 1.1, gx + 1.2, gz + 1.4, 5, gx - 3, gz - 0.9, gx + 1, gz + 1.2, 14, T(0.17)); m.box(gx - 2.4, 13.2, gz + 1.2, gx - 0.2, 14, gz + 1.5, T(0.66)); m.box(gx + 1.1, 11.4, gz + 0.4, gx + 1.8, 13.2, gz + 0.9, { ...BONE, id: m.id() });
     m.box(gx + 4, 0, gz - 1.5, gx + 10, 5.4, gz + 1.5, T(0.16)); m.box(gx + 4, 5.4, gz - 1.7, gx + 10, 6, gz + 1.7, T(0.22)); m.box(gx + 4.6, 6, gz - 1.2, gx + 9.4, 6.5, gz + 1.2, { ...BONE, id: m.id() }); m.box(gx + 6.9, 6, gz - 1.2, gx + 7.1, 6.6, gz + 1.2, T(0.5)); }
   // афиша у входа: название стёрто, строки, полоска наклеена поверх; в углу — штамп
-  { const z = -1; for (const x of [-25, -14]) m.box(x - 0.4, 0, z - 0.4, x + 0.4, 12, z + 0.4, T(0.14));
-    m.box(-26, 11, z - 0.5, -12, 23, z + 0.3, T(0.2)); m.box(-25, 12, z + 0.3, -13, 22, z + 0.36, { ...T(0.78), id: m.id() }); m.box(-25, 15, z + 0.36, -13, 18, z + 0.42, { ...BONE, id: m.id() });
-    { const id = m.id(); for (let k = 0; k < 10; k++) if (k !== 4) m.box(-24 + k, 16.2, z + 0.42, -23.4 + k, 16.9, z + 0.46, { ...T(0.3), id }); m.box(-24, 13.2, z + 0.36, -18, 13.8, z + 0.4, { ...T(0.4), id }); }
-    { const id = m.id(); for (const [dx, dy] of [[10, 14], [9, 13], [11, 13], [10, 12]]) m.box(-26 + dx, dy, z + 0.36, -25 + dx, dy + 1, z + 0.44, { ...RED_S, id }); } }
+  { const z = -1; for (const x of [-26.5, -13]) m.box(x - 0.4, 0, z - 0.4, x + 0.4, 12, z + 0.4, T(0.14));
+    m.box(-28, 6.2, z - 0.5, -11.5, 29, z + 0.3, T(0.2)); const at = (u, v, n) => [-27 + u, 10 + v, z + 0.3 + n], id = m.id(), S = paper(m, at, { x: 0.5, y: 0.4, w: 13.5, h: 17.6, seed: 202, torn: 0.4, rot: 0.01, o: { ...PAINT.paper, id }, miss: 'ne', part: 0.12 }), o = { ...PAINT.black, id };
+    frame(m, S, o, 0.6, 0.6, 12.3, 16.4, 0.2); { const K = skin(m, S), A = m.st8({ ...PAINT.old, id }), R = rnd(9); for (let k = 0; k < 60; k++) K.bit(1.8 + 10 * R(), 12.6 + 2.6 * R(), 0.5 + 1.2 * R(), 0.12 + 0.2 * R(), 0.03, A); }        // название стёрто
+    rule(m, S, o, 2, 11.6, 11.6, 11.6, 0.16); const y = stack(m, S, o, { x: 1.4, y: 10.8, w: 10.8, gap: 0.5 }, [['...каждый вечер.', 'book', 1.25], ['и ещё', 'book', 1.05], ['бесчисленное', 'fat', 1.5, { fit: true }], ['число раз.', 'book', 1.25]]); rule(m, S, o, 2, y, 11.6, y, 0.16); bars(m, S, o, { x: 1.8, y: y - 1, w: 10, rows: 2, seed: 5 });
+    TOWN_INK.theater(m, { S, id });
+    { const q = m.id(), Z = paper(m, S, { x: -1.2, y: 1.1, w: 14.6, h: 2.6, seed: 203, torn: 0.3, rot: 0.05, n: 0.08, o: { ...PAINT.white, id: q } }); setType(m, Z, 'актуально', { ...PAINT.red, id: q }, { face: 'poster', h: 1.35, x: 7.3, y: 0.7, align: 'c', n: 0.02, track: 0.06 }); } }
   return m;
 }
 
@@ -225,6 +232,7 @@ export function buildTent(m) {
     m.poly(P(-W), T(0.34)); m.poly(P(-W + 0.1).reverse(), inside); m.poly(P(W).reverse(), T(0.22)); m.poly(P(W - 0.1), inside); }
   for (const s of [-1, 1]) { m.box(s * 29 - 0.5, 0, 0.5, s * 29 + 0.5, EAVE + 1, 1.5, RUST); m.tube([[s * 29, EAVE, 1], [s * 38, 1.5, 3]], 0.16, 3, T(0.7)); m.box(s * 38 - 0.5, 0, 2.5, s * 38 + 0.5, 2.6, 3.5, T(0.2)); }   // стойки, растяжки, колышки
   for (let y = 16; y < EAVE; y += 3) { const w = 1 + (y - 16) * 0.16; m.box(-28.4, y, 0.2, -28.4 + w, y + 3, 0.8, T(0.3 - ((y / 3) & 1) * 0.06)); } m.box(-29.6, 24, 0.9, -26, 24.8, 1.2, T(0.7));   // полог откинут, привязан
+  TOWN_INK.tent(m, TENT);
   m.tube([[-19.5, EAVE - 1.5, 0.6], [20.5, EAVE - 2.4, 0.6]], 0.14, 3, T(0.24));                 // бечёвка с травами
   for (let k = 0; k < 6; k++) { const hx = -18.5 + k * 7 + (k > 2 ? 2 : 0), L = 3 + (k & 1), y = EAVE - 1.6 - k * 0.15; m.box(hx - 1, y - 2 - L, 0.2, hx + 1.2, y - 2, 1, T(k % 3 ? 0.22 : 0.16)); m.box(hx - 0.15, y - 2, 0.5, hx + 0.15, y, 0.7, T(0.6)); }
   m.quad([-W, 0.12, 1], [W, 0.12, 1], [W, 0.12, -D], [-W, 0.12, -D], T(0.17));                   // пол
@@ -256,7 +264,7 @@ export function buildRadio(m) {
   for (const [ax, by] of [[-27, 103], [27, 103], [-21, 67], [21, 67]]) { const w = hw(by) * Math.sign(ax); m.tube([[w, by, Z], [ax, 0.5, Z]], 0.14, 3, T(0.3)); m.box(ax - 1.5, 0, Z - 1, ax + 1.5, 1, Z + 1, T(0.14)); }   // растяжки, якоря
   // стопка дисков: каждый следующий тоньше; последний — прозрачный: одна кромка
   m.push().move(-11.5, 0, Z + 21); let y = 0; for (const [th, tone] of [[2, 0.2], [2, 0.34], [1, 0.26], [1, 0.4]]) { m.lathe([[4.5, y], [4.5, y + th]], 10, { smooth: true, cap: 'u', ...T(tone) }); y += th; }
-  m.tube(Array.from({ length: 13 }, (_, k) => [Math.sin(k / 12 * TAU) * 4.5, y + 0.4, Math.cos(k / 12 * TAU) * 4.5]), 0.14, 3, T(0.6)); m.pop();
+  m.push().move(1.2, 0, 0); TOWN_INK.disc(m); m.pop(); m.pop();
   m.box(-5, 0, Z + 19, -1, 2, Z + 21.5, T(0.08)); m.box(-4, 2, Z + 19.6, -2, 2.06, Z + 21, T(0.5, { id: m.id() }));   // телефон у основания: лента едет сама
   return m;
 }
@@ -291,6 +299,7 @@ export function buildGates(m) {
     { const id = m.id(); for (let k = 0; k < 7; k++) { const t = k * 1.9, h = 2 + hh(k, s, 13) * 4; m.box(hx + dx * t - 0.9, 0, 3 + dz * t - 0.9, hx + dx * t + 0.9, h, 3 + dz * t + 0.9, { ...T(k % 3 ? 0.22 : 0.16), id }); } }
     { const id = m.id(); for (let k = 0; k < 12; k++) { const t = 2 + k * 0.8 + Math.sin(k * 1.3) * 1.5; m.box(hx + dx * t - 0.4, 6 + k * 3, 3 + dz * t - 0.4, hx + dx * t + 0.4, 6.9 + k * 3, 3 + dz * t + 0.4, { ...T(k % 4 ? 0.3 : 0.4), id }); } } }
   m.tube([[-27, 0, 9], [-27.3, 12, 9.2], [-26.6, 21, 9]], 0.4, 4, WOOD); ball(m, -27, 23.5, 9, 3.2, T(0.26), 6); ball(m, -25, 21.5, 8, 2, T(0.32), 5);   // деревце сквозь левую створку
+  TOWN_INK.gates(m);
   // порог и плиты дорожки за ним; первое блюдце молока
   m.box(-12, 0, -1.5, 12, 0.7, 1.5, T(0.5)); for (const z of [-9, -16, -23, -30]) m.box(-5, 0, z - 2, 5, 0.4, z + 2, T(0.4 + hh(z, 1, 3) * 0.1));
   m.push().move(2.5, 0.1, -4.5).lathe([[2.8, 0], [3.2, 0.7], [2.4, 0.75]], 8, { ...T(0.56) }); m.poly(m.ring(8, 0.7, 2.4), { ...BONE, id: m.id() }); m.pop();
@@ -350,9 +359,10 @@ export function buildFountain(m) {
   { const id = m.id(); for (let k = 0; k < 14; k++) { const a = hh(k, 5, 5) * TAU, r = 13 + hh(k, 6, 5) * 3; m.box(Math.sin(a) * r - 0.4, 2.02, Math.cos(a) * r - 0.4, Math.sin(a) * r + 0.4, 2.12, Math.cos(a) * r + 0.4, { ...T(0.7), id }); } }   // монеты лицом вверх
   for (const fx of [-15, -6, 9, 16]) { const z = -Math.sqrt(Math.max(0, 18.5 * 18.5 - fx * fx)); m.box(fx - 1, 6, z - 1, fx + 1, 8, z + 1, STONE(0.08)); }   // обрубки фигур — одни ступни
   // столб и постамент с надписью штрихами; ангел без головы: ряса, левое крыло, правое отбито, шея — скол
-  m.box(-3.5, 2, -3.5, 3.5, 19, 3.5, STONE()); m.box(-4.5, 10, -4.5, 4.5, 14, 4.5, STONE(0.1)); { const id = m.id(); for (let k = 0; k < 5; k++) m.box(-3 + k * 1.4, 10.8 + (k & 1), 4.5, -2.4 + k * 1.4, 12.8 + (k & 1), 4.56, { ...NIGHT, id }); }
+  m.box(-3.5, 2, -3.5, 3.5, 19, 3.5, STONE()); m.box(-4.5, 10, -4.5, 4.5, 14, 4.5, STONE(0.1)); { const id = m.id(); m.quad([-4.5, 10, 4.52], [4.5, 10, 4.52], [4.5, 14, 4.52], [-4.5, 14, 4.52], STONE(0.1, { id })); setType(m, (u, v, n) => [u, v, 4.53 + n], 'ПОМНИ', { ...PAINT.black, id }, { face: 'fat', h: 1.9, x: 0, y: 11.1, align: 'c', track: 0.08, way: 'cut', lit: { ...PAINT.white, id }, n: 0.03, sx: 0.86 }); }
   m.taper(-2.8, -2.2, 2.8, 2.2, 19, -1.9, -1.5, 1.9, 1.5, 29, STONE(0.08)); m.box(-1.3, 29, -1, 1.3, 30.6, 1, STONE(-0.1));
   { const id = m.id(); for (let k = 0; k < 6; k++) m.box(-3 - k, 30 - k * 0.6 - (6 - k * 0.7), -1.4, -2 - k, 30 - k * 0.6, -0.8, STONE(k & 1 ? 0 : 0.08, { id })); } m.box(2.8, 26, -1.4, 4.6, 29, -0.8, STONE(-0.04));
+  TOWN_INK.fountain(m);
   m.box(-0.5, 6, 3.5, 0, 9, 3.56, MOSS); m.box(1, 5, 3.5, 1.5, 8.4, 3.56, T(0.22));              // жижа по столбу — потёк
   // крысиный скелет в докторской шапочке — у кромки справа
   { const id = m.id(), o = { ...BONE, id }; m.box(20, 0.2, 12, 22, 2, 13.4, o); m.box(22, 0.6, 12.4, 26, 1.4, 13, o); for (let k = 0; k < 3; k++) m.box(23 + k, 0.4, 12, 23.4 + k, 1.8, 13.4, o); m.box(26, 0.4, 12.5, 29, 0.9, 12.9, o);

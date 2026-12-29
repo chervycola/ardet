@@ -103,11 +103,12 @@ import { focusCone, focusScore, isTap, keyForWorld, keysLine, keysLineOn, paperS
 import { HEAR, heardStep, radioTk } from './heard.js';  // мир слышит музыку (?hear=1)
 import { makeEar, earPart, earWork, earLook, silence } from './ear.js';   // и слышит её загодя
 import { isLiaisonOpen } from '../src/ui/liaison.js';   // строка записки открыта — мышь отпускает оболочка (shell.js): это не Esc
-import { WALL, WALL_SIDES, FIXED, wallMap, wallEnv, placeWall, writeWall, wallAt } from './wallhand.js';   // надписи на стенах эпох: рукой своего века
+import { WALL, WALL_SIDES, wallMap, wallEnv, placeAreas, inkWall, wallAt } from './wallhand.js';   // где у постройки эпохи есть место надписи
+import { inkOfArch } from './epochink.js';   // надписи эпох: чем и как их делали люди своего времени (слово автора 29.12)
 import { wallRows, wallShown, wallWhere, _revealNow as wallRead } from '../src/world/inscriptions.js';
 import { makeWalk, walkStep, loadFirst, saveFirst } from './firstwalk.js';   // тихая запись первого пути от двери к костру
 import { TALLY, buildTally, PATH_THINGS, PATH_BUILDS, PATH_KEYS, filHome } from './pathways.js';      // вещи путей идей: молчат, понятны глазами
-import { buildAdds, reachOfWall, toWall, fromWall } from './archadds.js';              // прибавки к постройкам эпох: знак на блоке, рука на стене
+import { buildAdds, reachOfWall, toWall, fromWall, planAt, planK } from './archadds.js';              // прибавки к постройкам эпох: знак на блоке, рука на стене
 import { warmBox, facePoint, windowDepth, faceZAt, buildTulip, planeStep, planeShake, PLANE } from './tulip.js';   // чёрный тюльпан на кухне: вещь без слов
 import { SHEET, hourOf, lampLit, atPhase, bodyOf, lampsOf, hasCandle, hasLamps, printCard, intoSheet, changed, cut, printKey, fresh, due, mipsOf } from './sheet.js';   // лист рисунков по часу: лампы горят в свой час
 import { R as RES, residentsNow, EXAM_SIT } from '../src/world/folkResidents.js';   // дела жителей: их шаг мира ставит объём
@@ -885,7 +886,7 @@ async function loadScene(key, first = false, keep = false) {
     // дело у места (deeds.js): deed — секунд с последнего, done — сколько раз сделано за всё время (монеты лежат)
     const dk = DEEDS.deedOf(l);
     if (o.tenant && !tenants.has(l.id)) tenants.set(l.id, { say: o.tenant, left: movedOut(l) });                      // живое в доме — жилец (кот в окне №7)
-    if (o.live && !(o.tenant && movedOut(l))) for (const live of (as === 'burning' && o.lives) || [o.live]) figs.push({ p, yaw: 0, l, mem: {}, away: quiet || o.away, ...(o.own ? { own: 'own:' + id, every: o.own, n: 0 } : null), ...(o.tenant ? { leave: leaveOf(l), perch: true, tenant: tenants.get(l.id) } : null), hang: as === 'burning' ? { parts: spot.parts, b: spot.b, town, top: !!live.top } : null, build: (m, tk, _l, E, f) => { KIT.moss = old; m.push().scale(k); live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, sky: E.sky, phase: E.phase, still: E.still, trips: E.trips, fx: E.fx, fz: E.fz, brim: E.brim, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); KIT.moss = true; } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
+    if (o.live && !(o.tenant && movedOut(l))) for (const live of (as === 'burning' && o.lives) || [o.live]) figs.push({ p, yaw: 0, l, mem: {}, away: quiet || o.away, ...(o.own ? { own: 'own:' + id, every: o.own, n: 0 } : null), ...(o.tenant ? { leave: leaveOf(l), perch: true, tenant: tenants.get(l.id) } : null), hang: as === 'burning' ? { parts: spot.parts, b: spot.b, town, top: !!live.top } : null, build: (m, tk, _l, E, f) => { KIT.moss = old; m.push().scale(k); live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, y: (E.ey - p[1]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, sky: E.sky, phase: E.phase, still: E.still, trips: E.trips, fx: E.fx, fz: E.fz, brim: E.brim, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); KIT.moss = true; } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
     if (o.lamps && !broken) for (const q of o.lamps) lights.push({ X: p[0] + q.x * k, Y: p[1] + q.y * k, Z: p[2] + q.z * k, r: q.r * k, k: q.k, warm: true, breath: q.breath || 0, ph: q.ph || 0, flicker: q.flicker || 0, own: q.dot === false ? 'none' : 'night', burn: spot ? spot.b : undefined, ...(q.at ? { go: () => { const v = q.at(q.stop(S.phase, as === 'burning')); return [p[0] + v.x * k, p[1] + v.y * k, p[2] + v.z * k, v.k]; } } : null) });   // огонь самой вещи: свеча, угли
     // пол и проём сгорающего места гаснут не разом, а там, где огонь уже сжёг то, что над ними: на пепле нет ни дыры, ни невидимого помоста
     const burnsOff = as === 'burning' && !(spot.share > 0) ? (X, Z, y) => { const c = partOver(spot.parts, X, Z, 3, y) || { top: spot.H }; return [c.b, burnW(c.top) * cutAt(c.top, y)]; } : null;
@@ -1378,7 +1379,7 @@ async function loadScene(key, first = false, keep = false) {
     house: HST, own: () => figs.filter(f => f.own).map(f => [f.own, !!(R.models.get(f.own) || {}).on]),
     life: () => [...figs.filter(f => f.mem && f.mem.key).map(f => [f.l.id, f.mem.key]), ...(live && live.w ? [['jester_home', live.mem.key]] : [])], w: () => live && live.sim.jug,
     zone: () => ({ ring: curZone.ring, side: curZone.side }), seam: () => seam && { kind: seam.kind, stage: seam.stage, k: seam.k, t: seam.t },
-    burn: () => ({ hot: [...hotBuf], pyres, front: burnNow(), at: F0, next: burnNext, t: burnMem.t, cells: burnMem.cells.size, trips: burnMem.trips, out: burnMem.out, kept: [...burnMem.kept], gone: HST.gone, burning: [...['burning', 'burningRed', 'rising'].map(k => (R.models.get(k) || { n: 0 }).n / 3)] }), walls: () => walls.map(w => ({ id: w.q.id, on: w.on, k: w.k, at: w.at.map(p => [Math.round(p[0] + CX), Math.round(p[2] / ZS + CY)]), P: w.P })), arch: () => [...archAt, ...formWalls].map(({ vol, spot, ...q }) => q), archReach: (id, a, b) => { const q = archAt.find(t => t.id === id); return q && reachOfWall(q, a, b); }, hand: () => ({ ...hand, due: handDue(), seen: burnMem.hand, see: fireAhead(burnNow()), hot: hotNow.map((q, i) => q && [Math.round(q.X + CX), Math.round(q.Z / ZS + CY), +hotBuf[i * 4 + 3].toFixed(2)]) }), sol: () => solFig && { rise: solRise(), grow: solUp(), foot: solFoot(solUp()), rot: solFig.mem.rot, key: solFig.mem.key }, ruin: () => HST.gone, wholes: () => wholes.map(q => ({ id: q.id, k: +q.k.toFixed(2) })), figIds: () => figs.map(f => f.l && f.l.id), foot: footY, floors, solid: (x, y, cur) => W.isBlocked(x - 6, y - 23, solidLocs, cur),
+    burn: () => ({ hot: [...hotBuf], pyres, front: burnNow(), at: F0, next: burnNext, t: burnMem.t, cells: burnMem.cells.size, trips: burnMem.trips, out: burnMem.out, kept: [...burnMem.kept], gone: HST.gone, burning: [...['burning', 'burningRed', 'rising'].map(k => (R.models.get(k) || { n: 0 }).n / 3)] }), groundAt: (x, y) => groundY(x, y), wallsMissed: () => [...archAt, ...formWalls].flatMap(q => { const P = wallSpots.get(q.id + ':' + q.k.toFixed(3)) || []; return inkOfArch(loc(q.id)).map((s, i) => [s, i]).filter(([s]) => !s.body && !P.some(p => p.spec === s)).map(([s, i]) => q.id + '/' + i + ' ' + (s.says ? s.says[0] : 'рисунок')); }), walls: () => walls.map(w => ({ id: w.q.id, key: w.key, on: w.on, k: w.k, P: w.P.map(p => { const S0 = WALL_SIDES[p.side], u = p.u + p.w / 2, v = p.v + p.h / 2, a = fromWall(w.q, ...S0.back(u, v, wallAt(p, u, v))), b = fromWall(w.q, ...S0.back(u, v, wallAt(p, u, v) + 10)); return { side: p.side, x: a[0] + CX, y: a[2] / ZS + CY, z: a[1], nx: (b[0] - a[0]) / 10, ny: (b[2] - a[2]) / 10, w: p.w, h: p.h, k: p.k, lum: p.lum, cos: p.cos, n: w.P.indexOf(p), says: p.spec.says ? p.spec.says[0] : '' }; }) })), arch: () => [...archAt, ...formWalls].map(({ vol, spot, ...q }) => q), archReach: (id, a, b) => { const q = archAt.find(t => t.id === id); return q && reachOfWall(q, a, b); }, hand: () => ({ ...hand, due: handDue(), seen: burnMem.hand, see: fireAhead(burnNow()), hot: hotNow.map((q, i) => q && [Math.round(q.X + CX), Math.round(q.Z / ZS + CY), +hotBuf[i * 4 + 3].toFixed(2)]) }), sol: () => solFig && { rise: solRise(), grow: solUp(), foot: solFoot(solUp()), rot: solFig.mem.rot, key: solFig.mem.key }, ruin: () => HST.gone, wholes: () => wholes.map(q => ({ id: q.id, k: +q.k.toFixed(2) })), figIds: () => figs.map(f => f.l && f.l.id), foot: footY, floors, solid: (x, y, cur) => W.isBlocked(x - 6, y - 23, solidLocs, cur), blocked: (x, y) => blockedAt(x, y, 4),
     edge: () => ({ ...edgeSt, level: rot.level, still: rot.still, fall: S.fall && { ...S.fall }, w: edgeWOut && { ...edgeWOut }, rim: rimOn, mem: { ...edgeMem } }), talk: () => talk && { i: talk.i, lines: [...talk.lines], opts: (talk.opts || []).map(o => o.label), done: talk.done },
     pot: () => ({ still: potStill, reveal: [...potReveal] }), tulip: () => tulip && { p: tulip.p, ww: tulip.ww, plane: S.t - planeT, st: planeSt } };   // для проверок снаружи (shot.mjs и ходовые)
   // лист по часу: на какой час напечатан, сколько построек от часа зависит, сколько ещё ждут, сколько перепечатано, самый долгий кадр перепечатки, мс
@@ -2805,49 +2806,39 @@ function refreshLook() {
   lookShown.seam = sm; lookTalk = lt; lookOwn = own && { ...own, o, base: String(own.key.look || '') };   // слова вещи — уже новые
   if (at > 0 && lookLines.length > 1) { lookLine = Math.min(at, lookLines.length - 1); putPage(lookLines[lookLine]); $('p3look').classList.toggle('more', lookLine < lookLines.length - 1); }
 }
-// ── РУКА НА СТЕНЕ (wallhand.js) ── надписи построек эпох. Место строк — по объёму и краске, при сборке сцены, пока лист под рукой (одному зданию — один раз за
-// сеанс); буквы — когда странник подходит. Постоял рядом, глядя на стену, — проступили; проступили целиком — остаются и помнятся в этом браузере (ardet3d_walls)
-const wallSpots = new Map(), wallSeen = new Map(), WALLS_Q = Q.get('walls') === '1', WALLS_KEY = 'ardet3d_walls'; let walls = [], formWalls = [];   // formWalls — постройки эпох, что стоят своей формой (погост): стена — по самой форме
-//    // wallSeen: id → сколько проступило, 0…1; ?walls=1 — проступили все сразу
-if (GAME) try { const v = JSON.parse(localStorage.getItem(WALLS_KEY) || 'null'); if (Array.isArray(v)) for (const id of v) if (typeof id === 'string' && wallRows(id).length) { wallSeen.set(id, 1); wallRead(id); } } catch (e) { /* не помнится */ }
-const wallKeep = () => { if (GAME && !WALLS_Q) try { localStorage.setItem(WALLS_KEY, JSON.stringify([...wallSeen].filter(([, k]) => k >= 1).map(([id]) => id))); } catch (e) { /* не помнится */ } };
-// чем лежит надпись: буквами (сейчас), ?wallhand=strokes — штрихом, слова только в осмотре (слово автора 25.10), ?wallhand=read — штрихом, а прочёл осмотр — буквами. Проба: на выбор автору
-let wallPage = null;                                      // чья стена на последнем листе открытой бумаги
-const WALL_HAND = Q.get('wallhand'), wallKnown = new Set(), wallStrokes = id => WALL_HAND === 'strokes' || (WALL_HAND === 'read' && !wallKnown.has(id));
+// ── НАДПИСИ ЭПОХ (epochink.js; где им место — wallhand.js) ── стоят всегда, как в жизни: их сделали люди своего времени, а не взгляд странника. Место — по объёму и краске, при сборке
+// сцены, пока лист под рукой (одному зданию — один раз за сеанс); сама надпись собирается, когда странник рядом (у больших — издали: far), и расходится, когда он ушёл
+const wallSpots = new Map(); let walls = [], formWalls = [];   // formWalls — постройки эпох, что стоят своей формой (погост): стена — по самой форме
 function wallsNew(AD, AS) {
   walls = []; if (!AD) return;
   const roads = W.arteryLines.filter(l => /^road:/.test(l.id)).flatMap(l => l.pts);
   for (const q of [...archAt, ...formWalls]) {
-    const phrases = wallRows(q.id); if (!phrases.length) continue;
+    const specs = inkOfArch(loc(q.id)); if (!specs.length) continue;
     const key = q.id + ':' + q.k.toFixed(3); let P = wallSpots.get(key);
     if (!P) {
       const { pos, idx, uv } = q.vol, L = new Float32Array(pos.length); for (let i = 0; i < pos.length; i += 3) { const v = toWall(q, pos[i], pos[i + 1], pos[i + 2]); L[i] = v[0]; L[i + 1] = v[1]; L[i + 2] = v[2]; }
       const ink = uv && ((a, b, c, l0, l1, l2) => { const u = (l0 * uv[a * 2] + l1 * uv[b * 2] + l2 * uv[c * 2]) % 2, v = l0 * uv[a * 2 + 1] + l1 * uv[b * 2 + 1] + l2 * uv[c * 2 + 1], i = (Math.floor(v * AS) * AS + Math.floor(u * AS)) * 4; return (AD[i] + AD[i + 1] + AD[i + 2]) / 765; });
       const maps = {}; for (const s of Object.keys(WALL_SIDES)) maps[s] = wallMap(L, idx, s, -16, WALL.HIGH + 30, ink);
       const near = roads.filter(t => Math.hypot(t.x - CX - q.X, (t.y - CY) * ZS - q.Z) < 2200).map(t => [t.x - CX, (t.y - CY) * ZS]);
-      const env = wallEnv(q, maps, { height: (X, Z) => W.heightAt(X + CX, Z / ZS + CY), free: (X, Z) => !blockedAt(X + CX, Z / ZS + CY, 4), roads: near, fromWall });
-      P = placeWall(maps, phrases, env, FIXED[q.id]); wallSpots.set(key, P);
+      const env = wallEnv(q, maps, { height: (X, Z) => W.heightAt(X + CX, Z / ZS + CY), free: (X, Z) => !blockedAt(X + CX, Z / ZS + CY, 4), roads: near, fromWall }); env.plan = (w, x, y) => planAt(q, w, x, y); env.band = (s, a, b) => wallMap(L, idx, s, a, b, ink);
+      P = placeAreas(maps, specs, env); wallSpots.set(key, P);
     }
-    walls.push({ q, P, key: 'hand:' + q.id, on: false, k: -1, at: P.length ? P.map(p => fromWall(q, ...WALL_SIDES[p.side].back(p.mid, p.v, wallAt(p, p.mid, p.v)))) : [fromWall(q, 0, 20, 0)] });   // негде писать — слова прочтёт осмотр
+    // у одной постройки надписи двух дальностей: мелкие — рядом, а буквы на крыше и полотнище видны с дороги
+    for (const far of [false, true]) { const A = P.filter(p => !!p.spec.far === far), B = specs.filter(s => s.body && !!s.far === far); if (!A.length && !B.length) continue; walls.push({ q, P: A, B, key: (far ? 'sign:' : 'hand:') + q.id, see: far ? WALL.FAR : WALL.SEE, drop: far ? WALL.GONE : WALL.DROP, on: false, k: -1, v: 0, at: A.length ? A.map(p => fromWall(q, ...WALL_SIDES[p.side].back(p.u + p.w / 2, p.v, wallAt(p, p.u + p.w / 2, p.v)))) : [fromWall(q, 0, 20, 0)] }); }
   }
 }
+// телу надписи (body) даны: plan — точка чертежа, k — сколько мер мира во всей его ширине, soil — земля под точкой
 function wallsTick(dt) {
-  const X = S.x - CX, Z = (S.y - CY) * ZS, still = restOff() ? 0 : rest.t, fx = -Math.sin(S.yaw), fz = Math.cos(S.yaw);
-  // дочитал бумагу до слов о стене и закрыл — на стене теперь буквы; недочитал — штрих остаётся
-  if (WALL_HAND === 'read') { if (S.lookOpen) wallPage = lookOwn && lookOwn.key.id && lookLine >= lookLines.length - 1 && wallSay(lookOwn.key) ? lookOwn.key.id : null; else if (wallPage) { wallKnown.add(wallPage); wallPage = null; } }
+  const X = S.x - CX, Z = (S.y - CY) * ZS;
   for (const w of walls) {
-    const d = Math.min(...w.at.map(p => Math.hypot(p[0] - X, p[2] - Z))), lit = w.q.spot && w.q.spot.lit(), id = w.q.id;       // занялась — надписи с неё сходят
-    if (lit || d > WALL.DROP) { if (w.on) { R.setModel(w.key, EMPTY); w.on = false; w.k = -1; } continue; }
-    if (w.on && w.strokes !== wallStrokes(id)) { w.on = false; w.k = -1; w.turn = 0; }                                                         // прочёл — штрих собирается буквами
-    if (!w.on && d < WALL.SEE) { const m = new Mesh(); w.strokes = wallStrokes(id); writeWall(m, w.P, (x, y, z) => fromWall(w.q, x, y, z), { strokes: w.strokes }); R.setModel(w.key, m.out(), { shadow: false, sift: 0 }); w.on = true; }
-    if (!w.on) continue;
-    // отвечает тому, кто стоит и смотрит на неё; ушёл раньше срока — буквы уходят обратно в камень
-    let v = wallSeen.get(id) || 0; if (v < 1) { const R0 = (FIXED[id] && FIXED[id].near) || WALL.NEAR, on = WALLS_Q || (still >= WALL.STILL && w.at.some(p => { const dx = p[0] - X, dz = p[2] - Z, l = Math.hypot(dx, dz); return l < R0 && (dx * fx + dz * fz) / Math.max(1, l) > 0.72; })); v = clamp(v + (on ? dt / WALL.RISE : -dt / WALL.SINK), 0, 1); if (v > 0 || wallSeen.has(id)) wallSeen.set(id, v); if (v >= 1) { wallRead(id); wallKeep(); } }
-    if (w.turn < 1) v = Math.min(v, w.turn = Math.min(1, w.turn + dt / WALL.RISE));
-    if (Math.abs(v - w.k) > 0.004) R.sift(w.key, w.k = v);
+    const d = Math.min(...w.at.map(p => Math.hypot(p[0] - X, p[2] - Z))), lit = w.q.spot && w.q.spot.lit();                             // занялась — надписи с неё сходят
+    if (lit || d > w.drop) { if (w.on) { R.setModel(w.key, EMPTY); w.on = false; w.k = -1; w.v = 0; } continue; }
+    if (!w.on && d < w.see) { const m = new Mesh(), put = (x, y, z) => fromWall(w.q, x, y, z); inkWall(m, w.P, put); for (const s of w.B) s.body(m, put, { seed: s.seed || 1, plan: (W0, x, y) => planAt(w.q, W0, x, y), k: planK(w.q, 1), soil: (x, z) => { const g = fromWall(w.q, x, 0, z); return W.heightAt(g[0] + CX, g[2] / ZS + CY) - w.q.Y; } }); R.setModel(w.key, m.out(), { shadow: false, sift: 0 }); w.on = true; w.v = d < w.see * 0.6 ? 1 : 0; }
+    if (!w.on) continue; w.v = Math.min(1, w.v + dt / WALL.RISE); if (Math.abs(w.v - w.k) > 0.004) R.sift(w.key, w.k = w.v);
   }
 }
-const wallSay = f => { const L = f.id && wallSeen.get(f.id) >= 1 && !f.ruin ? wallShown(f.id) : []; return L.length ? `${wallWhere(f.loc)}, рукой: ${L.join(' · ')}.` : null; };
+// осмотр постройки договаривает её надписи словами: они на виду
+const wallSay = f => { if (!f.id || f.ruin || !f.loc || !f.loc.archDraw || !wallRows(f.id).length) return null; wallRead(f.id); const on = inkOfArch(f.loc).flatMap(s => s.says || []), L = wallRows(f.id).some(r => r.some(s => on.includes(s))) ? wallShown(f.id) : []; return L.length ? `${wallWhere(f.loc)}, рукой: ${L.join(' · ')}.` : null; };
 // шов подделки — тому, кто его видел: проявился на POT_SEAM и больше сейчас или не позже POT_MEMORY секунд назад
 function potSeam(id) {
   const f = id && potFakes.find(q => q.id === id);
@@ -3355,7 +3346,7 @@ function draw() {
   if (figs.length || R.models.get('figs')) {
     figMesh.clear();
     // обстановка фигурам (распорядок): сутки, сила ветра, где странник, где солнце
-    const E = { time: sky.time, wind: wnd.s, wx: wnd.x, ex: eye[0], ez: eye[2], sun: sky.az === undefined ? null : sky.dir, az: sky.az ?? null, el: sky.el ?? 0, tk, sky, phase: S.phase, still: restOff() ? 0 : rest.t, trips: burnMem.trips, fx: fwd[0], fz: fwd[2], brim: Math.cos(Math.atan(tanX) + 0.06) };
+    const E = { time: sky.time, wind: wnd.s, wx: wnd.x, ex: eye[0], ey: eye[1], ez: eye[2], sun: sky.az === undefined ? null : sky.dir, az: sky.az ?? null, el: sky.el ?? 0, tk, sky, phase: S.phase, still: restOff() ? 0 : rest.t, trips: burnMem.trips, fx: fwd[0], fz: fwd[2], brim: Math.cos(Math.atan(tanX) + 0.06) };
     // Сол: докуда дошёл к нему огонь, высота глаза и точка кадра (издали линии не тоньше неё). Взошёл — собирается своей формой, а не в общем наборе; на горизонте, пока не взошёл, его нет
     Object.assign(E, { rise: vol ? solRise() : 0, ey: eye[1], px: 2 * tanY / R.h, calm: CALM, mus: HEAR.bass, hit: HEAR.hit });
     if (solFig) { solFig.up = E.rise > 0 || !solFig.light; if (vol && !(E.rise > 0)) solFig.mem.grow = 0; }

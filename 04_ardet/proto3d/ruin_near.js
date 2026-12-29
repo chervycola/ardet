@@ -7,6 +7,8 @@
 // ═══════════════════════════════════════
 import { C } from './mesh.js';
 import { T, hh, BONE, BONE_D, NIGHT, RED_S, CANDLE, TAU } from './inks.js';
+import { PAINT, write } from './ink.js';
+import { setType, stack } from './type.js';
 import { termCursor } from './models.js';
 import { brickWall, plate, rebar, heap, chunk, mossPad, drift, jag, dice, CUT, CONC, IRONW, HOLE, MOSSY, FLAT } from './ruinkit.js';
 
@@ -70,8 +72,6 @@ export function buildRuinOffice(m, g = FLAT) {
   lostShelf(m, g);
   return m;
 }
-// знак «№3» — чертами: N, кружок с чертой, тройка
-const NO3 = [[[0, 0], [0, 6]], [[0, 6], [2.6, 0]], [[2.6, 0], [2.6, 6]], [[4, 3.4], [5.4, 3.4], [5.4, 5.4], [4, 5.4], [4, 3.4]], [[4, 2.1], [5.4, 2.1]], [[7.3, 5.4], [8.6, 6], [9.9, 5.2], [9.9, 3.9], [8.6, 3.2], [10, 2.4], [10, 0.9], [8.6, 0.1], [7.2, 0.7]]];
 export function wholeOffice(m) {
   const { x0, x1, y0, y1 } = OW, z = -3.4, f = 0.62;
   // рама: коробка, два стояка, перекладина; нижняя створка посередине отворена к пришедшему — приём не закрыт
@@ -86,8 +86,8 @@ export function wholeOffice(m) {
   { const X0 = -17.6, X1 = -12, P = [[-2.6, sy + 0.06], [4.7, sy + 0.06], [5.3, sy - 2.4], [5.2, sy - 5.6]]; for (let k = 1; k < 4; k++) { const [z0, a] = P[k - 1], [z1, b] = P[k]; m.quad([X0, b, z1], [X1, b, z1], [X1, a, z0], [X0, a, z0], BONE); }
     const q = (a, b) => [a, b, 5.34], id = m.id(); for (let k = 0; k < 3; k++) line(m, q, [[X0 + 0.8, sy - 2.5 - k * 0.95], [X1 - (k === 2 ? 3 : 0.8), sy - 2.5 - k * 0.95]], 0.36, { ...NIGHT, id }); }
   // над окном — номер; под подоконником — табличка: часы, очередь, откуда она начинается
-  m.box(-31.6, 43.4, 0.05, -17.4, 52.4, 0.9, T(0.12)); { const id = m.id(); for (const p of NO3) line(m, (a, b) => [-29.6 + a, 44.9 + b, 0.96], p, 0.95, { ...BONE, id }); }
-  m.box(-37.6, 3.4, 0.05, -19.4, 13.6, 0.8, T(0.12)); scrawl(m, (a, b) => [a, b, 0.86], -36, -21, 11.8, 5, 1.75, 0.6, { ...BONE_D, id: m.id() }, 8);
+  m.box(-31.6, 43.4, 0.05, -17.4, 52.4, 0.9, T(0.12)); setType(m, (u, v, n) => [-24.5 + u, 44.8 + v, 0.96 + n], '№3', { ...PAINT.white, id: m.id() }, { face: 'sign', h: 6, x: 0, y: 0, align: 'c', n: 0 });
+  m.box(-37.6, 3.4, 0.05, -19.4, 13.6, 0.8, T(0.12)); stack(m, (u, v, n) => [-37.6 + u, 3.4 + v, 0.84 + n], { ...PAINT.lime, id: m.id() }, { x: 1, y: 9.4, w: 16.2, gap: 0.6 }, [['Приём бланков', 'sign', 1.5], ['о выдаче бланков.', 'sign', 1.3], ['Часы работы: почти.', 'sign', 1], ['Очередь начинается не отсюда.', 'sign', 1], ['Откуда — уточняется в окне №3', 'sign', 1]]);
   mossPad(m, x0 - 0.4, 2.2, 3.2, { y: sy, h: 1.1, seed: 4, tufts: 6, sz: 0.62 }); mossPad(m, -35.6, 0.5, 2.6, { y: 13.4, h: 0.8, seed: 6, tufts: 4, sz: 0.5 });
   return m;
 }
@@ -151,7 +151,7 @@ export function wholeLibrary(m, g = FLAT) {
   m.push().move(x, g(x, z), z).rotY(yaw);
   m.box(-W, y, Z0, W, y + 1.5, Z1, T(0.52)); for (const s of [-1, 1]) m.box(s * W - 0.7, y - 6.4, Z0 + 0.2, s * W + 0.7, y + 11.6, d / 2, T(0.27));
   { const o = { tone: 0.3, code: C.GROUND, emis: 0, id: m.id() }, h = y + 1.54, E = [[W - 0.7, Z1 - 0.1], [W - 1.6, Z1 - 0.1], [W - 3.6, 1.6], [W - 6.4, -0.8], [W - 10.4, -2.2], [W - 15, Z0 + 0.5], [W - 15, Z0 + 0.1], [W - 0.7, Z0 + 0.1]]; for (let k = 1; k < E.length - 1; k++) m.tri([E[0][0], h, E[0][1]], [E[k + 1][0], h, E[k + 1][1]], [E[k][0], h, E[k][1]], o); }   // пыль — там, куда рука не дошла
-  m.box(1.2, y - 1.1, Z1 + 0.02, 6, y + 1.2, Z1 + 0.3, T(0.12)); { const id = m.id(), q = (a, b) => [1.8 + a * 1.2, y - 0.66 + b * 1.2, Z1 + 0.36]; for (const d of [[[0, 1.15], [0.55, 1.2], [0.7, 0.95], [0.3, 0.64], [0.72, 0.36], [0.5, 0.02], [0, 0.06]], [[1.05, 0], [1.05, 0.2]], [[1.35, 0.95], [1.62, 1.2], [1.62, 0]], [[2.66, 0], [2.66, 1.2], [2, 0.4], [2.95, 0.4]]]) line(m, q, d, 0.2, { ...BONE, id }); }   // 3.14
+  m.box(1.2, y - 1.1, Z1 + 0.02, 6, y + 1.2, Z1 + 0.3, T(0.12)); write(m, (u, v, n) => [1.8 + u, y - 0.6 + v, Z1 + 0.34 + n], '3.14', { ...PAINT.white, id: m.id() }, { pen: 'nib', h: 1.4, w: 0.16, fit: 3.6, dance: 0.05, n: 0, seed: 132 });    // 3.14
   m.push().move(-W + 3.5, y + 1.56, 0.5).rotZ(0.2);
   m.box(-1.7, 0, -2.6, 1.7, 9.8, 2.8, T(0.86)); for (const v of [1.2, 8]) m.box(-1.85, v, 2, 1.85, v + 0.5, 3, T(0.5)); { const q = (a, b) => [a, b, 2.87], id = m.id(), o = { ...NIGHT, id }; line(m, q, [[-1, 6.8], [-0.2, 5.9], [1, 7]], 0.5, o); line(m, q, [[-1, 4.7], [1, 4.7]], 0.46, o); line(m, q, [[-1, 3.4], [0.3, 3.4]], 0.46, o); }
   m.pop();
@@ -250,8 +250,7 @@ export function wholeGraffiti(m, g = FLAT) {
   slabPlane(m, g);
   // остаток белого слоя — рваным пятном; буква поверх него
   const X = -14.4, Y = 3.4; m.poly([[X - 0.2, Y - 1.6], [X + 6, Y - 2.4], [X + 13.8, Y - 1.2], [X + 15.6, Y + 3.4], [X + 14, Y + 8.6], [X + 15, Y + 13.4], [X + 9, Y + 15.6], [X + 2.6, Y + 14.4], [X + 0.6, Y + 8]].map(([a, b]) => [a, b, 0.14]), T(0.97));
-  { const o = { ...NIGHT, tone: 0.02, id: m.id() }, L = (a, b) => [a, b, 0.28]; line(m, L, [[X + 1.6, Y], [X + 7, Y + 13.4]], 2.7, o); line(m, L, [[X + 6.6, Y + 13.4], [X + 12.6, Y]], 2.7, o); line(m, L, [[X + 3.4, Y + 4.3], [X + 10.8, Y + 4.3]], 2.3, o);
-    for (const [a, b, l, t] of [[X + 1.9, Y + 0.4, 5.4, 0.62], [X + 6.2, Y + 3.6, 6.4, 0.5], [X + 12.4, Y + 0.2, 3.4, 0.56]]) { line(m, L, [[a, b], [a + 0.1, b - l]], t, o); m.poly(m.ring(6, 0, t * 0.8).map(([u, , v]) => [a + 0.1 + u, b - l + v, 0.28]).reverse(), o); } }
+  { const id = m.id(); write(m, (u, v, n) => [X + 1.4 + u, Y + v, 0.28 + n], 'A', { ...PAINT.black, id, dust: id }, { pen: 'spray', h: 13.6, w: 0.14, slant: 0.1, n: 0, seed: 31, drip: 1 }); }   // тот же баллончик, что до огня
   // дальше по плите — мох: на месте остального слова
   { const o = { ...MOSSY, id: m.id() }, r = dice(77); for (const [a, b, s] of [[5.4, 6, 4.4], [9.4, 3, 5], [4.4, 13, 3.4], [10.6, 9.4, 3.4], [-15.6, 17, 2.6]]) { const rim = m.ring(9, 0, 1).map(([u, , v]) => { const k = s * r(0.72, 1.12); return [a + u * k, b + v * k, 0.1]; }), top = [a, b, 1.3]; rim.forEach((p, k) => m.tri(rim[(k + 1) % 9], p, top, o)); for (let k = 0; k < 5; k++) { const u = r(-0.6, 0.6) * s, v = r(-0.6, 0.6) * s; m.tri([a + u - 0.4, b + v, 0.8], [a + u + 0.4, b + v, 0.8], [a + u, b + v + 0.8, 2.2], { ...o, tone: 0.34 }); } } }
   m.pop(); return m;

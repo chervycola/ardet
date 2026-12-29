@@ -6,8 +6,9 @@
 // Тело стоит на месте, к идущему не поворачивается; живёт то же, что в рисунке: лучи и пламя Sol, перо Старца,
 // звёзды, нити и песок Лунного, рука жителя с вещью. Имён фигуры не носят (world/names.js) — имена ставит игра.
 // ═══════════════════════════════════════
+import { TOWN_INK } from './townink.js';
 import { C, Mesh, inkOf } from './mesh.js';
-import { T, wall, spot, disc, hh, BONE, BONE_D, ASH, NIGHT, DARK, RED_S, CANDLE, FLAME, WOOD } from './models.js';
+import { T, wall, spot, disc, hh, BONE, BONE_D, NIGHT, DARK, RED_S, CANDLE, FLAME, WOOD } from './models.js';
 import { RESIDENTS } from '../src/world/folkResidents.js';
 import { folkLife, condOf, solLife, solEase } from './life.js';
 import { REST, HEAD, poseOf, stateOf, crownOf, gloryOf, heartOf, cloakOf, crustOf, sleeveOf, torchOf, ribbonOf, groundOf, branchOf, swirlOf, growStep, smooth } from './solrise.js';   // Сол восходит
@@ -528,7 +529,7 @@ export function buildAnnex(m, tk, k = 2, part = '') {
   m.box(-7 * k, 8.4 * k, 0, 7 * k, 9 * k, 1.2 * k, WOOD);                                       // подоконник
   // стеллаж в глубине: полки и бирки — киноварь, кость, пепел
   { const zs = -5 * k + 0.3, id = m.id(); for (const y of [11.6, 14.4]) m.box(-5.6 * k, y * k, zs, 5.6 * k, y * k + 0.3 * k, zs + 1.6 * k, T(0.3, { id }));
-    [RED_S, BONE, ASH].forEach((ink, i) => m.box((-4.6 + i * 3.6) * k, 14.7 * k, zs + 1.0 * k, (-3.2 + i * 3.6) * k, 16.1 * k, zs + 1.3 * k, { ...ink, id: m.id() })); }
+    TOWN_INK.annex(m, { k, z: zs + 1.35 * k }); }
   }
   if (part !== 'thing' && (((tk + 900) % 1800) + 1800) % 1800 < 1500) {                                             // приёмщик у окна
     const y0 = 9 * k - 19 + 0.4;                                                                // плечи — над подоконником

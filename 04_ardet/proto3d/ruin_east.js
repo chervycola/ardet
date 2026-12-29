@@ -9,34 +9,15 @@
 // а выше 16 ближе 14 к ним ничего глухого.
 // ═══════════════════════════════════════
 import { C, spline } from './mesh.js';
-import { T, hh, TAU, BONE, BONE_D } from './inks.js';
+import { T, TAU, BONE, BONE_D } from './inks.js';
 import { brickWall, panelWall, plate, plateOutline, rebar, heap, ibeam, flight, mossPad, drift, jag, dice, span, CONC, IRONW, CUT, HOLE, FLAT } from './ruinkit.js';
 import { TENT } from './town.js';                                                // прежние дуги палатки
-import { DUMP_WORDS, dumpFont } from './wrecks.js';
-import { STENCIL } from '../src/sprites/locations/canon.js';
+import { TOWN_INK } from './townink.js';
+import { setType } from './type.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const LINE = { tone: 1, code: C.BONE, emis: 0 };                                     // сплошная кость: нить, буква, край листа — тоньше штриха
 const DUST = (tone, more) => ({ tone, code: C.GROUND, emis: 0, ...more });           // пыль, песок, зола — растром, как земля
-
-// ── буквы штрихами: клетка 4 × 6, строчные ростом 4; только те, что стояли в прежних надписях ──
-const P_ = [[0, 0, 0, 6], [0, 6, 2.6, 6], [2.6, 6, 3.4, 5.2], [3.4, 5.2, 3.4, 3.8], [3.4, 3.8, 2.6, 3], [2.6, 3, 0, 3]], F_ = [[0, 0, 0, 6], [0, 6, 3.4, 6], [0, 3.1, 2.8, 3.1]];
-const GL = {
-  A: [[0, 0, 1.9, 6], [1.9, 6, 3.8, 0], [0.7, 2, 3.1, 2]], E: [...F_, [0, 0, 3.4, 0]], F: F_, H: [[0, 0, 0, 6], [3.6, 0, 3.6, 6], [0, 3.1, 3.6, 3.1]], I: [[0.3, 0, 0.3, 6]], L: [[0, 6, 0, 0], [0, 0, 3.2, 0]],
-  M: [[0, 0, 0, 6], [0, 6, 2, 2.2], [2, 2.2, 4, 6], [4, 6, 4, 0]], O: [[1, 0, 0, 1.4], [0, 1.4, 0, 4.6], [0, 4.6, 1, 6], [1, 6, 2.8, 6], [2.8, 6, 3.8, 4.6], [3.8, 4.6, 3.8, 1.4], [3.8, 1.4, 2.8, 0], [2.8, 0, 1, 0]],
-  P: P_, R: [...P_, [1.6, 3, 3.6, 0]], S: [[3.4, 5, 2.5, 6], [2.5, 6, 0.9, 6], [0.9, 6, 0, 5], [0, 5, 0, 4], [0, 4, 3.4, 2.1], [3.4, 2.1, 3.4, 1], [3.4, 1, 2.5, 0], [2.5, 0, 0.9, 0], [0.9, 0, 0, 1]],
-  T: [[1.8, 0, 1.8, 6], [0, 6, 3.6, 6]], U: [[0, 6, 0, 1.2], [0, 1.2, 1, 0], [1, 0, 2.6, 0], [2.6, 0, 3.6, 1.2], [3.6, 1.2, 3.6, 6]], W: [[0, 6, 1.1, 0], [1.1, 0, 2.2, 4.4], [2.2, 4.4, 3.3, 0], [3.3, 0, 4.4, 6]],
-  e: [[0, 2, 3, 2], [3, 2, 3, 3], [3, 3, 2.2, 4], [2.2, 4, 0.8, 4], [0.8, 4, 0, 3], [0, 3, 0, 1], [0, 1, 0.8, 0], [0.8, 0, 2.8, 0.2]], l: [[0.2, 0, 0.2, 6]], c: [[2.7, 3.5, 2, 4], [2, 4, 0.8, 4], [0.8, 4, 0, 3], [0, 3, 0, 1], [0, 1, 0.8, 0], [0.8, 0, 2.7, 0.4]],
-  o: [[0.8, 0, 0, 1], [0, 1, 0, 3], [0, 3, 0.8, 4], [0.8, 4, 2.2, 4], [2.2, 4, 3, 3], [3, 3, 3, 1], [3, 1, 2.2, 0], [2.2, 0, 0.8, 0]], m: [[0, 0, 0, 4], [0, 3.2, 0.9, 4], [0.9, 4, 1.7, 4], [1.7, 4, 2.2, 3.2], [2.2, 3.2, 2.2, 0], [2.2, 3.2, 3.1, 4], [3.1, 4, 3.9, 4], [3.9, 4, 4.4, 3.2], [4.4, 3.2, 4.4, 0]],
-  ':': [[0.3, 0.6, 0.3, 1.5], [0.3, 3.2, 0.3, 4.1]], '.': [[0.1, 0.35, 0.8, 0.35]],
-};
-const GW = { I: 0.6, l: 0.4, ':': 0.6, '.': 0.8, m: 4.4, M: 4, W: 4.4, e: 3, c: 2.7, o: 3, ' ': 1.6, O: 3.8, A: 3.8 };
-const wordWidth = (s, gap = 1.5) => [...s].reduce((q, ch) => q + (GW[ch] ?? 3.5) + gap, -gap);
-// строка: P(u, v) — плоскость надписи (u — вправо, v — вверх), k — мера клетки, w — ширина штриха в клетках
-function letters(m, s, P, k, w, ink, gap = 1.5) {
-  const o = { ...ink, id: ink.id ?? m.id() }; let x = 0;
-  for (const ch of s) { for (const [ax, ay, bx, by] of GL[ch] || []) { const l = Math.hypot(bx - ax, by - ay) || 1, ex = (bx - ax) / l * w * 0.5, ey = (by - ay) / l * w * 0.5, q = (a, b, s1) => P((x + a + s1 * -ey) * k, (b + s1 * ex) * k); m.quad(q(ax - ex, ay - ey, -1), q(bx + ex, by + ey, -1), q(bx + ex, by + ey, 1), q(ax - ex, ay - ey, 1), o); } x += (GW[ch] ?? 3.5) + gap; }
-}
 
 // вал песка вдоль ломаной: намело к тому, чего больше нет; грань-земля
 function bank(m, P, w, h, g, seed, tone = 0.46) {
@@ -186,7 +167,7 @@ export function wholeCar(m, g = FLAT) {
     m.quad([-12.4, 11.2, 27], [1, 11.4, 26.2], [1, 13.6, 16], [-12.4, 13.4, 16], W0); m.quad([1, 11.4, 26.2], [6.4, 15.4, 21.4], [6, 14.2, 16], [1, 13.6, 16], W1); m.quad([6.4, 15.4, 21.4], [12.4, 12.6, 19.8], [12.4, 13.4, 16], [6, 14.2, 16], W0); m.tri([1, 11.4, 26.2], [12.4, 12.6, 19.8], [6.4, 15.4, 21.4], T(0.6)); }
   { const o = { ...HOLE, id: m.id() }; m.quad([-12, 6.8, nose(-12) + 0.24], [-7, 6.8, nose(-7) + 0.24], [-7.6, 8.6, nose(-7.6) + 0.26], [-12.2, 8.8, nose(-12.2) + 0.26], o); m.quad([-5.4, 4.8, nose(-5) + 0.1], [1.4, 4.8, nose(1.4) + 0.1], [1.4, 6, nose(1.4) + 0.14], [-5.4, 6, nose(-5) + 0.14], o); }   // фара цела одна; решётка
   // номер: висит на одном винте
-  m.push().move(-1.6, 7, 30).rotZ(-0.2); m.box(-6.4, -1.7, -0.1, 6.4, 1.7, 0.15, T(0.16)); { const k = 0.31, w = wordWidth('AUTOPILOT', 1.1) * k; letters(m, 'AUTOPILOT', (u, v) => [u - w / 2, v - 0.93, 0.2], k, 0.76, LINE, 1.1); } m.pop();
+  m.push().move(-1.6, 7, 30).rotZ(-0.2); m.box(-6.4, -1.7, -0.1, 6.4, 1.7, 0.15, T(0.16)); setType(m, (u, v, n) => [u, v - 0.93, 0.2 + n], 'AUTOPILOT', { ...LINE, id: m.id() }, { face: 'sign', h: 1.9, x: 0, y: 0, align: 'c', fit: 11.4, n: 0 }); m.pop();
   // багажник, корма, крыша, заднее стекло
   m.quad([12.6, 12.8, -29.2], [-12.6, 12.8, -29.2], [-12.4, 14, -20], [12.4, 14, -20], W0); m.quad([X, 4, -30], [-X, 4, -30], [-12.6, 12.8, -29.2], [12.6, 12.8, -29.2], W1); m.quad([-9.6, 20.8, 4], [9.6, 20.8, 4], [9.4, 20.5, -9], [-9.4, 20.5, -9], W0); m.quad([12.4, 14, -20], [-12.4, 14, -20], [-9.4, 20.5, -9], [9.4, 20.5, -9], T(0.12));
   // боковые стёкла: стойки белые, за стеклом темно; на водительском месте — ремень через ничто
@@ -242,7 +223,7 @@ export function buildRuinRocket(m, g = FLAT) {
 const RK_SIGN = [-37, 11], RK_SIGN_YAW = 0.14;
 export function wholeRocket(m, g = FLAT) {
   const [x, z] = RK_SIGN; m.push().move(x, g(x, z), z).rotY(RK_SIGN_YAW); m.box(-1.2, -6, -1.2, 1.2, 25.4, 1.2, T(0.34)); m.box(-12.4, 12.4, 1.2, 12.4, 26.4, 2.2, T(0.14)); { const id = m.id(), o = T(0.6, { id }); m.box(-12.8, 26.4, 1, 12.8, 27, 2.6, o); m.box(-12.8, 11.8, 1, 12.8, 12.4, 2.6, o); m.box(-13, 11.8, 1, -12.4, 27, 2.6, o); m.box(12.4, 11.8, 1, 13, 27, 2.6, o); }
-  const Z = 2.24, line = (s, y, k, w) => { const W = wordWidth(s) * k; letters(m, s, (u, v) => [u - W / 2, y + v, Z], k, w, LINE); }; line('MARS:', 20.4, 0.72, 0.86); line('A FRESH START.', 16.6, 0.345, 0.74);
+  const Z = 2.24, line = (s, y, k, w) => setType(m, (u, v, n) => [u, y + v, Z + n], s, { ...LINE, id: m.id() }, { face: 'poster', h: 6 * k, x: 0, y: 0, align: 'c', fit: w, n: 0 }); line('MARS:', 20.4, 0.72, 12); line('A FRESH START.', 16.6, 0.345, 21);
   { const o = { ...LINE, id: m.id() }; for (let k = 0; k < 15; k++) if (k !== 8 && k !== 10) m.quad([-9.2 + k * 1.26, 14.2, Z], [-8.5 + k * 1.26, 14.2, Z], [-8.5 + k * 1.26, 14.75, Z], [-9.2 + k * 1.26, 14.75, Z], o); }   // цена билета — чертами
   m.pop(); mossPad(m, x + 1.5, z + 1.4, 3.4, { g, h: 0.9, seed: 12, tufts: 6 });
   const p = onShield(-15, RK.MID), cx = p[0], cz = p[2] + 4.6; m.push().move(cx, g(cx, cz), cz); m.lathe([[2.9, -1], [3.1, 0.5], [2.7, 0.9]], 10, { smooth: true, cap: 'u', ...T(0.24) }); m.lathe([[1.9, 0.9], [1.3, 1.5], [1.12, 2.4], [1.1, 4.6]], 9, { smooth: true, ...BONE }); m.poly(m.ring(9, 4.6, 1.1), { ...BONE_D, id: m.id() }); m.tube([[0, 4.5, 0], [0.1, 5.2, 0], [0.55, 5.6, 0.1]], 0.13, 3, T(0.03)); m.tube([[1.05, 4.4, 0.4], [1.3, 3, 0.5], [1.5, 1.6, 0.6]], 0.3, 4, { ...BONE, id: m.id() }); m.pop();
@@ -315,7 +296,7 @@ export function wholePizzeria(m, g = FLAT) {
   const [a, b] = PB.DOOR, F = PB.FZ, c = (a + b) / 2, z0 = F + 6, z1 = F + 19, y = Math.max(...[a, c, b].flatMap(x => [z0, (z0 + z1) / 2, z1].map(z => g(x, z)))) + 0.1, ys = Math.max(g(a, F), g(c, F), g(b, F));
   m.box(a - 1.2, ys - 8, F - 4.6, b + 1.2, ys + 1.6, F + 1.4, T(0.4)); m.box(a - 0.4, ys + 1.6, F - 3.4, b + 0.4, ys + 2.3, F - 1.6, T(0.6));                          // порог, на нём планка стёрта
   m.box(a, y - 3, z0, b, y + 0.7, z1, T(0.08)); { const id = m.id(), o = T(0.6, { id }), Y = y + 0.76, R = (x0, x1, za, zb) => m.quad([x0, Y, zb], [x1, Y, zb], [x1, Y, za], [x0, Y, za], o); R(a + 1, b - 1, z0 + 1, z0 + 1.5); R(a + 1, b - 1, z1 - 1.5, z1 - 1); R(a + 1, a + 1.5, z0 + 1.5, z1 - 1.5); R(b - 1.5, b - 1, z0 + 1.5, z1 - 1.5); }
-  const k = 0.78, w = wordWidth('Welcome') * k; letters(m, 'Welcome', (u, v) => [c - w / 2 + u, y + 0.8, z1 - 4.4 - v * 1.12], k, 0.84, LINE);
+  setType(m, (u, v, n) => [c + u, y + 0.8 + n, z1 - 4.4 - v * 1.12], 'Welcome', { ...LINE, id: m.id() }, { face: 'fat', h: 4.6, x: 0, y: 0, align: 'c', fit: 25, n: 0 });
   // ключ: кольцо с одной стороны угла, бородка с другой
   { const o = { ...BONE, id: m.id() }, K = (t, n = 0, h = 0.35) => [a + 1.1 + (t + n) * 0.7071, y - 0.4 + h, z1 - 1.1 + (t - n) * 0.7071]; m.tube([K(-2.4), K(5)], 0.28, 4, { ...o, cap: true }); m.tube(Array.from({ length: 11 }, (_, i) => { const q = i / 10 * TAU; return K(-3.9 + Math.cos(q) * 1.5, Math.sin(q) * 1.25); }), 0.3, 4, o); for (const [t, l] of [[3.5, 1.5], [4.5, 1.1]]) m.quad(K(t - 0.36, 0, 0.5), K(t + 0.36, 0, 0.5), K(t + 0.36, -l, 0.5), K(t - 0.36, -l, 0.5), o); }
   mossPad(m, b + 6, F + 4, 3.2, { g, h: 0.8, seed: 21, tufts: 5 }); mossPad(m, a - 5, F + 2, 2.6, { g, h: 0.7, seed: 22, tufts: 4 });
@@ -342,8 +323,7 @@ export function buildRuinDumpster(m, g = FLAT) {
     for (let k = 0; k < L; k++) { m.quad(V(k, -0.7, 0.5), V(k, 1, 0.5), V(k + 1, 1, 0.5), V(k + 1, -0.7, 0.5), e); m.quad(V(k, 1, -1), V(k + 1, 1, -1), V(k + 1, 1, 0.5), V(k, 1, 0.5), e); } }
   { const r = T(0.1, { id: rib }), y0 = 1, y1 = H - 2, e = 0.9; for (const x of [-16, 16]) for (const s of [1, -1]) { const q = (dx, y, d) => [x + dx, y, s * (hz(y) + d)], f = p => m.poly(s > 0 ? p : p.slice().reverse(), r); f([q(-0.55, y0, e), q(0.55, y0, e), q(0.55, y1, e), q(-0.55, y1, e)]); f([q(-0.55, y0, 0), q(-0.55, y0, e), q(-0.55, y1, e), q(-0.55, y1, 0)]); f([q(0.55, y0, e), q(0.55, y0, 0), q(0.55, y1, 0), q(0.55, y1, e)]); } }
   // трафарет: буквы те же, краска потекла
-  { const id = m.id(), zf = y => hz(y) + 0.09, mark = (x0, y0, x1, y1, ink) => m.quad([x0, y0, zf(y0)], [x1, y0, zf(y0)], [x1, y1, zf(y1)], [x0, y1, zf(y1)], ink), DY = y => 39 - y;
-    for (const [word, x0, y0] of DUMP_WORDS) [...word].forEach((ch, i) => { dumpFont(STENCIL)[ch].forEach((row, j) => { for (let k = 0; k < row.length;) { if (row[k] !== 'X') { k++; continue; } let e = k; while (e < row.length && row[e] === 'X') e++; mark(x0 + i * 4 + k - 24, DY(y0 + j) - 1, x0 + i * 4 + e - 24, DY(y0 + j), { ...LINE, id }); k = e; } }); if (hh(i, x0, 3) < 0.45) { const x = x0 + i * 4 + (i % 3) - 24, y = DY(y0 + 5); mark(x + 0.3, y - 1.2 - (i & 1), x + 0.75, y, { ...LINE, id }); } }); }
+  TOWN_INK.stencil(m, y => hz(y) + 0.09);
   // зола: насыпана к задней стенке, кромка — тонкий светлый край
   { const q = dice(17), n = 9, zr = -hz(H) + 0.7, ash = DUST(0.34, { id: m.id() }), E = [], F = [], B = []; for (let k = 0; k <= n; k++) { const x = lerp(-hx(H) + 0.8, hx(H) - 0.8, k / n), y = 25.2 + q(-0.9, 0.7) - 0.7 * Math.abs(k / n - 0.4); E.push([x, y, -6.2 + q(-1.6, 1.8)]); F.push([x * 0.97, y - 5.4, hz(H) - 1]); B.push([x, y - 0.4, zr]); }
     for (let k = 0; k < n; k++) { m.quad(F[k], F[k + 1], E[k + 1], E[k], ash); m.quad(E[k], E[k + 1], B[k + 1], B[k], ash); const u = (p, d) => [p[0], p[1] + d, p[2] + 0.12 - d * 0.3]; m.quad(u(E[k], -0.08), u(E[k + 1], -0.08), u(E[k + 1], 0.18), u(E[k], 0.18), { ...LINE, id: rim }); } }

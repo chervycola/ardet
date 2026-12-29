@@ -8,6 +8,7 @@
 // Поезд в мире крупнее рисунка (TRAIN_K): тогда машинист в свой рост умещается в будке, а котёл выходит выше человека.
 // Оси форм: x вправо (в мерах рисунка места), y вверх от земли, z на юг (к смотрящему). Имён тут нет.
 // ═══════════════════════════════════════
+import { TOWN_INK } from './townink.js';
 import { C } from './mesh.js';
 import { T, hh, BONE, NIGHT, CANDLE, FLAME } from './models.js';
 import { buildFolk } from './figures.js';
@@ -78,10 +79,11 @@ function wagon(m, x0, len, zn, v, chalk, roll = 0) {
   m.push().move(0, 0, zn).rotX(roll).move(0, 0, -zn);                                                       // привалился: дальний край приподнят
   m.box(x0, 0, zb, x0 + len, H, zn, { ...UND, skip: 'u', id: m.id() });
   // бок, ставший верхом: слева краска светлее; окна — в ряд, у крыши (дальний край); дверь посередине
-  { const id = m.id(); m.quad([x0, H, zn], [x0 + len * 0.35, H, zn], [x0 + len * 0.35, H, zb], [x0, H, zb], { ...MG_L, id }); m.quad([x0 + len * 0.35, H, zn], [x0 + len, H, zn], [x0 + len, H, zb], [x0 + len * 0.35, H, zb], { ...MG, id }); }
+  { const id = m.id(); m.quad([x0, H, zn], [x0 + len * 0.35, H, zn], [x0 + len * 0.35, H, zb], [x0, H, zb], { ...MG_L, tone: MG_L.tone * 0.5, id }); m.quad([x0 + len * 0.35, H, zn], [x0 + len, H, zn], [x0 + len, H, zb], [x0 + len * 0.35, H, zb], { ...MG, tone: MG.tone * 0.5, id }); }   // краска темнее, чем на боку: мел по ней виден
   { const id = m.id(), e = H + 0.05; for (let k = 0; x0 + 3 + k * 5 + 3 < x0 + len - 2; k++) { const wx = x0 + 3 + k * 5; m.quad([wx, e, zb + 3.6], [wx + 3, e, zb + 3.6], [wx + 3, e, zb + 1.2], [wx, e, zb + 1.2], { ...NIGHT_S, id }); if (hh(k, v, 3) < 0.35) m.quad([wx + 2, e + 0.03, zb + 2.6], [wx + 3, e + 0.03, zb + 2.6], [wx + 3, e + 0.03, zb + 1.6], [wx + 2, e + 0.03, zb + 1.6], T(0.6, { id: m.id() })); }   // осколок
     const dx = x0 + (len >> 1) - 2; m.quad([dx, e, zb + 8.6], [dx + 5, e, zb + 8.6], [dx + 5, e, zb + 1.2], [dx, e, zb + 1.2], T(0.2, { id: m.id() })); m.quad([dx + 4, e + 0.03, zb + 8], [dx + 4.5, e + 0.03, zb + 8], [dx + 4.5, e + 0.03, zb + 1.8], [dx + 4, e + 0.03, zb + 1.8], { ...NIGHT_S, id: m.id() }); }
-  if (chalk) { const id = m.id(), e = H + 0.06; for (const [row, from, to, s0] of [[zb + 6.2, 2, len - 3, 21], [zb + 8, 4, len - 10, 23]]) for (let cx = x0 + from, k = 0; cx < x0 + to; k++) { const h = hh(k, v, s0); if (h < 0.16) { cx += 2; continue; } m.quad([cx, e, row + 0.5], [cx + 0.6, e, row + 0.5], [cx + 0.6, e, row - (h < 0.7 ? 0.5 : 1.3)], [cx, e, row - (h < 0.7 ? 0.5 : 1.3)], { ...BONE_S, id }); cx += h > 0.55 ? 2 : 1; } }
+  if (chalk === 1) TOWN_INK.wagon(m, { x: x0, y: H + 0.07, z: zb });                                     // мел сцепщика; у второго — приписка
+  if (chalk === 2) TOWN_INK.station(m, { x: x0 + (len >> 1) + 4, y: H + 0.07, z: zb + 7.4 });
   // крыша ушла от нас: дальняя стенка — выпуклая кромка
   m.box(x0 + 0.5, 1, zb - 1.2, x0 + len - 0.5, H - 1, zb, { ...T(0.2), id: m.id() });
   // днище к нам: настил досками, балки по краям
@@ -126,6 +128,7 @@ export function buildTrain(m) {
     { const id = m.id(); for (let k = 0; k < 9; k++) { mark(m, 12 + k * 2, 20.2, 12.5 + k * 2, 20.7, zo, T(0.5, { id })); mark(m, 12 + k * 2, 15.2, 12.5 + k * 2, 15.7, zo, T(0.4, { id })); } }
     { const id = m.id(); for (let k = 0; k < 12; k++) if (hh(k, sd + 2, 5) < 0.6) { const x = 11 + hh(k, sd + 2, 7) * 17, y = 15 + hh(k, sd + 2, 9) * 5; mark(m, x, y, x + 0.8 + hh(k, 1, 3), y + 0.8 + (hh(k, 2, 3) < 0.3 ? 1 : 0), zo + sd * 0.02, { ...RUST, id }); } }
   }
+  TOWN_INK.engine(m, { z: 8.68 }); TOWN_INK.cab(m, { z: 8.28 });
   // котёл цилиндром, бандажи; дымовая коробка темнее, дверца; фонарь мёртвый — стекло пеплом
   m.push().move(3, 21.5, 0).rotZ(-Math.PI / 2).lathe([[7.4, 0], [7.4, 28]], 14, { ...BOIL, smooth: true, id: m.id() }).pop();
   for (const bx of [9, 16, 23]) m.push().move(bx, 21.5, 0).rotZ(-Math.PI / 2).lathe([[7.62, 0], [7.62, 1]], 14, { ...BAND, smooth: true, id: m.id() }).pop();
@@ -171,7 +174,7 @@ export function buildTrain(m) {
   m.pop();
   // ── вагоны легли набок — с пути, к северу; сцепка оборвана ──
   const zn = (-12 + 7) / TRAIN_K;
-  wagon(m, 51, 35, zn, 3, true, 0.3); wagon(m, 89, 31, zn, 7, false, 0.42);
+  wagon(m, 51, 35, zn, 3, 1, 0.3); wagon(m, 89, 31, zn, 7, 2, 0.42);
   m.pop();
   return m;
 }
@@ -218,7 +221,7 @@ export function buildDumpster(m, font0 = null) {
   // краска вспучена жаром, ржа — по передней стенке
   { const id = m.id(); for (let k = 0; k < 26; k++) { const x = DX(6 + hh(k, 1, 3) * 36), y = DY(14 + hh(k, 1, 5) * 24); mark(m, x, y, x + 1 + (k & 1), y + 1, zFront(y) + 0.05, T(hh(k, 1, 7) < 0.5 ? 0.24 : 0.12, { id })); } }
   // трафарет: буквы костью, краска потекла
-  if (font) { const id = m.id(); for (const [word, x0, y0] of DUMP_WORDS) [...word].forEach((ch, i) => { (font[ch] || []).forEach((row, j) => { for (let k = 0; k < row.length; k++) if (row[k] === 'X') { const x = DX(x0 + i * 4 + k), y = DY(y0 + j); mark(m, x, y - 1, x + 1, y, zFront(y) + 0.09, { ...BONE_S, id }); } }); if (hh(i, x0, 3) < 0.45) { const x = DX(x0 + i * 4 + (i % 3)), y = DY(y0 + 5); mark(m, x, y - 1 - (i & 1), x + 1, y, zFront(y) + 0.09, T(0.6, { id })); } }); }
+  TOWN_INK.dumpster(m, { DX });
   // крышка откинута назад: стоит за баком, рёбра к нам
   m.box(-16, 35, -13.2, 16, 44.5, -12.4, { ...PLATE, id: m.id() });
   { const id = m.id(); for (let k = 0; k < 4; k++) m.box(-16 + k * 9, 35.5, -12.4, -14 + k * 9, 41.5, -11.9, T(0.2, { id })); }
@@ -237,7 +240,7 @@ export function buildDumpster(m, font0 = null) {
   m.push().move(DX(30.5), 0, 17).lathe([[0.3, 0], [4.2, 1], [4.4, 3.6], [2.8, 6], [0.6, 7.2]], 7, { ...T(0.07), smooth: true, id: m.id() }).pop();
   // вывеска мелким шрифтом — на колышке слева; ящик мерча — справа: футболки с трафаретом, ценник
   m.box(DX(-19) - 0.4, 0, 8.6, DX(-19) + 0.4, 17, 9.4, { ...T(0.3), id: m.id() });
-  m.box(DX(-23), 16, 9.4, DX(-14), 21, 9.9, { ...T(0.88), id: m.id() }); { const id = m.id(); for (let k = 0; k < 7; k++) mark(m, DX(-22 + k), 18 - (k & 1), DX(-22 + k) + 0.7, 18.7 - (k & 1), 9.95, T(0.14, { id })); }
+  m.box(DX(-23), 16, 9.4, DX(-14), 21, 9.9, { ...T(0.88), id: m.id() });
   m.box(DX(60), 0, 2, DX(72), 11, 10, { ...T(0.3), id: m.id() });
   { const id = m.id(), rid = m.id(); for (const fx of [61, 65, 68]) { m.box(DX(fx), 11, 4, DX(fx) + 3, 13, 8, T(0.05, { id })); mark(m, DX(fx) + 1, 11.6, DX(fx) + 2, 12.6, 8.05, { ...RED_S, id: rid }); } }
   m.box(DX(70), 11, 5, DX(72), 13.4, 5.4, { ...T(0.9), id: m.id() });

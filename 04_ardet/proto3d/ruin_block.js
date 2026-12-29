@@ -9,6 +9,9 @@
 // Меры — единицы мира (строка таблицы ×1): странник 24. Начало — середина места, фасад — z = 0, дом уходит на −z.
 // ═══════════════════════════════════════
 import { T, hh, BONE, BONE_D } from './inks.js';
+import { PAINT, write } from './ink.js';
+import { NAPBOX, buildNapbox, liveNap } from './napbox.js';
+import { purr } from './oversound.js';
 import { brickWall, panelWall, plate, plateOutline, rebar, heap, ibeam, flight, mossPad, drift, jag, dice, CONC, HOLE, IRONW } from './ruinkit.js';
 
 // лестница: шахта — квадрат вокруг (cx, cz); полосы маршей шириной B вокруг неё; пролёт — L, этаж — 2 марша по H
@@ -29,15 +32,12 @@ export function stairFloor(x, z, g = () => 0) {
 }
 
 // ── надпись на стене подъезда: белой краской, от руки. Буквы — мазками, меры знака 4 × 6 ──
-const GLYPH = { Ж: [[0, 6, 1.7, 3], [0, 0, 1.7, 3], [2, 0, 2, 6], [4, 6, 2.3, 3], [4, 0, 2.3, 3]], И: [[0, 0, 0, 6], [0, 0.4, 3.6, 5.6], [3.6, 0, 3.6, 6]], Л: [[0, 0, 1.6, 6], [1.6, 6, 3.4, 6], [3.4, 6, 3.4, 0]], Ь: [[0, 0, 0, 6], [0, 0, 2.8, 0.2], [2.8, 0.2, 2.8, 2.8], [2.8, 2.8, 0, 3]], Ц: [[0, 6, 0, 0], [0, 0, 3.4, 0], [3, 0, 3, 6], [3.6, 0, 3.6, -1.3]], Ы: [[0, 0, 0, 6], [0, 0, 2, 0], [2, 0, 2, 2.8], [2, 2.8, 0, 3], [3.7, 0, 3.7, 6]], С: [[3.4, 5.6, 1, 6], [1, 6, 0, 4.4], [0, 4.4, 0, 1.4], [0, 1.4, 1.2, 0], [1.2, 0, 3.5, 0.5]], Ъ: [[0, 6, 1.2, 6], [1.2, 6, 1.2, 0], [1.2, 0, 3.4, 0.2], [3.4, 0.2, 3.4, 2.7], [3.4, 2.7, 1.2, 3]], Е: [[0, 0, 0, 6], [0, 6, 3, 6], [0, 3.1, 2.4, 3.1], [0, 0, 3.2, 0]], Х: [[0, 0, 3.6, 6], [0, 6, 3.4, 0]], А: [[0, 0, 1.8, 6], [1.8, 6, 3.6, 0], [0.7, 2.2, 3, 2.2]], Р: [[0, 0, 0, 6], [0, 6, 2.8, 5.8], [2.8, 5.8, 2.8, 3.2], [2.8, 3.2, 0, 3]], Н: [[0, 0, 0, 6], [3.4, 0, 3.4, 6], [0, 3.1, 3.4, 3.1]], Ш: [[0, 6, 0, 0], [0, 0, 4, 0], [2, 0, 2, 5.8], [4, 0, 4, 6]], П: [[0, 0, 0, 6], [0, 6, 3.4, 6], [3.4, 6, 3.4, 0]], О: [[1, 0, 0, 1.6], [0, 1.6, 0, 4.6], [0, 4.6, 1.2, 6], [1.2, 6, 2.8, 6], [2.8, 6, 3.6, 4.4], [3.6, 4.4, 3.6, 1.4], [3.6, 1.4, 2.6, 0], [2.6, 0, 1, 0]] };
 export const WALL_WORDS = ['ЖИЛЬЦЫ СЪЕХАЛИ', 'РАНЬШЕ ПОЖАРА'];                                            // дословно — осмотр дома (looks.js ruins)
-function paint(m, str, x, y, z, k, seed) {
-  const id = m.id(), o = { ...BONE, id }; let cur = x;
-  [...str].forEach((ch, i) => { const dy = (hh(i, seed, 1) - 0.5) * 0.7 * k; for (const [ax, ay, bx, by] of GLYPH[ch] || []) { const dx = bx - ax, d2 = by - ay, l = Math.hypot(dx, d2) || 1, w = 0.36 * (0.8 + 0.4 * hh(i, ay + bx, seed)), nx = -d2 / l * w, ny = dx / l * w, P = (px, py) => [cur + px * k, y + py * k + dy, z]; m.quad(P(ax - nx, ay - ny), P(bx - nx, by - ny), P(bx + nx, by + ny), P(ax + nx, ay + ny), o); m.quad(P(ax + nx, ay + ny), P(bx + nx, by + ny), P(bx - nx, by - ny), P(ax - nx, ay - ny), o); }
-    cur += (ch === ' ' ? 3.6 : 5.2) * k; });
-}
+const paint = (m, str, x, y, z, k, seed) => write(m, (u, v, n) => [x + u, y + v, z + n], str, { ...PAINT.white, id: m.id() }, { pen: 'brush', hair: 3, h: 6 * k, w: 0.15, fit: str.length * 5.2 * k, dance: 0.6, size: 0.06, gap: 1.5, n: 0.05, seed: 80 + seed, drip: 0.25 });
 
-export function buildRuinBlock(m, g = () => 0) {
+// пожарный шкаф — на стене шахты, справа от двери лифта; живое в нём — спящий (napbox.js)
+const NAP = [XE - 8.9, TOP.y + 9.4, ZS0 - 0.38];
+export function buildRuinBlock(m, g = () => 0, opt = {}) {
   const y0 = foot0(g), t = 2.4;
   // ── лестничная клетка: три марша вокруг шахты, площадки, столбы под углами ──
   const mid = c => c + B / 2;
@@ -67,6 +67,7 @@ export function buildRuinBlock(m, g = () => 0) {
   { const id = m.id(), f = T(0.18, { id }); const h = TOP.y + DOOR_H; m.box(TOP.x0 + 0.4, TOP.y, TOP.z0 + 2.4, TOP.x0 + 2.8, h + 0.6, TOP.z0 + 3, f); m.box(TOP.x0 + 0.4, TOP.y, TOP.z0 + 11, TOP.x0 + 2.8, h + 0.6, TOP.z0 + 11.6, f); m.box(TOP.x0 + 0.4, h, TOP.z0 + 2.4, TOP.x0 + 2.8, h + 0.6, TOP.z0 + 11.6, f); }
   // блюдце: молоко свежее
   { const [x, y, z] = SAUCER; m.push().move(x, y, z).lathe([[1.1, 0], [1.25, 0.25], [2.5, 0.75], [2.6, 1]], 12, { smooth: true, ...BONE_D }).lathe([[2.6, 1], [2.3, 0.86], [0, 0.8]], 12, { smooth: true, ...BONE, emis: 0.35 }).pop(); }
+  m.push().move(...NAP); buildNapbox(m); if (!opt.live) liveNap(m, 0); m.pop();
   // ── первый этаж под площадкой: проём тринадцатой ──
   panelWall(m, { a0: XW - B, a1: TOP.x1 - 4, at: TOP.z1 - 0.2, t: 2.4, y0: -8, pts: [[XW - B, 31], [XW - 6, 34], [XW + 6, 29], [TOP.x1 - 10, 14], [TOP.x1 - 4, 6]], holes: [door(XW - 9, XW + 0.4, doorY(g))], ink: CONC(-0.02) });
   m.quad([XW - B + 1, -6, TOP.z1 - 6], [TOP.x1 - 5, -6, TOP.z1 - 6], [TOP.x1 - 5, 34, TOP.z1 - 6], [XW - B + 1, 34, TOP.z1 - 6], HOLE);
@@ -90,6 +91,12 @@ export function buildRuinBlock(m, g = () => 0) {
   drift(m, -92, 3, 60, 14, 4, { g, seed: 4 }); drift(m, 42, 4, 34, 10, 3, { g, seed: 6 }); mossPad(m, -108, -22, 7, { g: (x, z) => g(x, z) + 1, h: 1.6, seed: 2, tufts: 8 }); mossPad(m, XE + B - 3, ZS0 + 4, 4, { g, h: 1, seed: 5, tufts: 6 }); mossPad(m, TOP.x1 - 9, TOP.z1 - 4, 2.6, { y: TOP.y, h: 0.7, seed: 8, tufts: 6 });
   return m;
 }
+// спящий дышит и мурчит: слышно с площадки, со двора — нет
+export function liveRuinBlock(m, tk, E, g, mem) {
+  m.push().move(...NAP); liveNap(m, tk); m.pop(); if (!E || !mem) return m;
+  const n = Math.floor(tk / 60 / NAPBOX.breath); if (mem.breath !== n) { mem.breath = n; purr(1 - Math.hypot(E.x - NAP[0] - 4, (E.y || 0) - NAP[1] - 2, E.z - NAP[2] - 3) / 38); }
+  return m;
+}
 // целое: дверь с двадцатью замками в проёме тринадцатой и слова на стене — «белой краской по кирпичу»
 const doorY = g => g(XW - 4, TOP.z1) + 0.4;
 export function wholeBlock(m, g = () => 0) {
@@ -106,5 +113,5 @@ export const BLOCK_FEET = [
 ];
 // запись терминала о блюдце — дословно src/content/terminal_db.js cat_saucer, без знаков приглашения (test/proto3d.mjs сверяет)
 export const SAUCER_WORDS = 'блюдце, третий этаж, дом №7\nмолоко: свежее\nналивающий: не установлен\nкот: был';
-export const RUIN_BLOCK = [['ruins', buildRuinBlock, 1, [0, 0], BLOCK_FEET, [-212, 122, -94, 6], { floor: stairFloor, floorBox: [XW - B - 1, XE + B + 1, ZN - B - 1, TOP.z1 + 1], ledge: true, whole: { at: [XW - 22, 12, -2], r: 18, size: 40, build: wholeBlock, words: ['Квартира 13, первый этаж'] }, view: [250, 3],
+export const RUIN_BLOCK = [['ruins', buildRuinBlock, 1, [0, 0], BLOCK_FEET, [-212, 122, -94, 6], { floor: stairFloor, floorBox: [XW - B - 1, XE + B + 1, ZN - B - 1, TOP.z1 + 1], ledge: true, live: liveRuinBlock, whole: { at: [XW - 22, 12, -2], r: 18, size: 40, build: wholeBlock, words: ['Квартира 13, первый этаж'] }, view: [250, 3],
   things: [{ id: 'ruin_saucer', at: [SAUCER[0], SAUCER[1] + 1, SAUCER[2]], r: 9, words: () => SAUCER_WORDS }] }]];

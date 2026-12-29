@@ -7,6 +7,7 @@
 // Где по форме можно пройти ниже земли (чаша кратера, дно русла, ступени), у неё свой пол под ногами (floor).
 // Краски — канона; тёплого нет; киноварь — только там, где она в рисунке (вентиль, черта на табличке).
 // ═══════════════════════════════════════
+import { TOWN_INK } from './townink.js';
 import { C } from './mesh.js';
 import { T, wall, hh, BONE, BONE_D, NIGHT, WOOD, IRON, RED_S } from './models.js';
 import { STONE, MOSS, RUST, SHADE, ball, courses, arc } from './town.js';
@@ -61,18 +62,15 @@ export function buildPipeline(m) {
   for (const cx of [-28, 0, 28]) { m.box(cx - 4, -6, -7.5, cx + 4, 9, 7.5, STONE(-0.04)); m.box(cx - 4.6, -6, -8.4, cx + 4.6, 2, 8.4, STONE(-0.12)); }   // бетонные опоры — ложементом
   // уцелевшая этикетка и два клочка от содранных
   { const lab = (x0, x1, an, hh2, ink) => { const r = R + 0.1, c = [0, CY + Math.sin(an) * r, Math.cos(an) * r], t = [0, Math.cos(an), -Math.sin(an)]; face(m, [[x0, c[1] - t[1] * hh2, c[2] - t[2] * hh2], [x1, c[1] - t[1] * hh2, c[2] - t[2] * hh2], [x1, c[1] + t[1] * hh2, c[2] + t[2] * hh2], [x0, c[1] + t[1] * hh2, c[2] + t[2] * hh2]], ink, [x0, c[1] + Math.sin(an) * 20, c[2] + Math.cos(an) * 20]); };
-    lab(-16, -10, 0.45, 2, { ...BONE_D, id: m.id() }); { const id = m.id(); lab(-15.2, -12.6, 0.52, 0.28, { ...NIGHT, id }); lab(-12, -10.8, 0.52, 0.28, { ...NIGHT, id }); lab(-15.2, -11.6, 0.36, 0.2, { ...NIGHT, id }); }
+    lab(-16, -10, 0.45, 2, { ...BONE_D, id: m.id() }); { const id = m.id(); TOWN_INK.pipe(m, { R, CY }); }
     lab(-33, -31.4, 0.3, 0.9, T(0.56)); lab(24, 26.2, 0.7, 0.7, T(0.5)); }
   // вентиль на трубе: шток, красное колесо — приржавело
   m.box(-10.6, CY + R - 0.4, -0.6, -9.4, CY + R + 4.4, 0.6, IRON); m.box(-11.4, CY + R - 0.2, -1.4, -8.6, CY + R + 1, 1.4, T(0.22));
   { const y = CY + R + 4.6, pts = Array.from({ length: 13 }, (_, k) => [-10 + Math.sin(k / 12 * TAU) * 3.6, y, Math.cos(k / 12 * TAU) * 3.6]); m.tube(pts, 0.5, 4, { ...RED_S, id: m.id() });
     for (let k = 0; k < 3; k++) { const an = k / 3 * TAU + 0.4; m.tube([[-10, y, 0], [-10 + Math.sin(an) * 3.4, y, Math.cos(an) * 3.4]], 0.3, 3, IRON); } }
   // бетон рядом, наклонён к идущему: мелом — три строки, черта, четыре версии (все перечёркнуты), пятая пустая
-  m.push().move(5, 2.4, 13.5).rotX(0.5); m.box(-15, 0, -5.5, 15, 3, 5.5, STONE(0.04));
-  { const id = m.id(), ch = { ...BONE, id }, y = 3.03, row = (z, x0, n, w = 1.3) => { for (let k = 0; k < n; k++) if (hh(k, z * 10, 5) > 0.12) m.box(x0 + k * (w + 0.5), y, z - 0.22, x0 + k * (w + 0.5) + w, y + 0.03, z + 0.22, ch); };
-    row(-4.4, -12, 7); row(-3.4, -12, 4); row(-2.4, -12, 11);                                    // дата, час, место
-    m.box(-13, y, -1.75, 8, y + 0.03, -1.55, ch);                                                // черта
-    for (let k = 0; k < 5; k++) { const z = -0.7 + k * 1.15; m.box(-13.4, y, z - 0.2, -12.9, y + 0.03, z + 0.2, ch); if (k < 4) { row(z, -12, 5 + (k * 3) % 4, 1.5); m.box(-12.4, y + 0.03, z - 0.07, -1 + (k * 3) % 4 * 2, y + 0.06, z + 0.07, ch); } } }   // версии — перечёркнуты; пятая — пусто
+  m.push().move(5, 2.4, 13.5).rotX(0.5); m.box(-15, 0, -5.5, 15, 3, 5.5, T(0.2));
+  TOWN_INK.slab(m, { y: 3.03 });
   m.pop();
   return m;
 }
@@ -123,6 +121,7 @@ export function buildPit(m, g) {
   for (let k = 0; k < 16; k++) { const u = (k + 0.5) / 16 * TAU, x = Math.sin(u) * RX * 1.13, z = Z + Math.cos(u) * RZ * 1.22, y = g(x, z);
     m.push().move(x, y - 0.25, z).lathe([[2.3, 0], [1.5, 0.9], [0.5, 1.45], [0, 1.5]], 7, { smooth: true, ...G(t0 + 0.07) }); m.pop();
     const xi = Math.sin(u + 0.08) * RX * 0.955, zi = Z + Math.cos(u + 0.08) * RZ * 0.955; m.box(xi - 0.6, y0 - 7.4, zi - 0.45, xi + 0.6, y0 - 6.8, zi + 0.45, G(t0 * 0.9, { id: m.id() })); }
+  TOWN_INK.pit(m, { g });
   return m;
 }
 
@@ -157,7 +156,7 @@ export function buildLake(m, g) {
   { const x = 34, z = -11; m.box(x - 1, wl - 2, z - 1, x + 1, wl + 12.5, z + 1, WOOD); m.box(x - 8, wl + 12, z + 0.4, x + 7, wl + 20, z + 1.1, T(0.2)); m.box(x - 7.5, wl + 12.5, z + 1.1, x + 6.5, wl + 19.5, z + 1.18, { ...BONE_D, tone: 0.8, id: m.id() });
     const f = z + 1.18, id = m.id(), n = { ...SHADE, id }; m.box(x - 6, wl + 14.6, f, x - 2, wl + 16.6, f + 0.06, n); m.box(x - 7, wl + 15.1, f, x - 6, wl + 16.1, f + 0.06, n); m.box(x - 2, wl + 15.6, f, x - 1.2, wl + 16.2, f + 0.06, n);   // рыба
     { const rid = m.id(); for (let k = 0; k < 6; k++) m.box(x - 7 + k, wl + 13.6 + k, f + 0.06, x - 6 + k, wl + 14.6 + k, f + 0.12, { ...RED_S, id: rid }); }                                                                                              // черта
-    { const lid = m.id(); for (let k = 0; k < 5; k++) { if (hh(k, 1, 205) < 0.8) m.box(x + k, wl + 17.4, f, x + k + 0.7, wl + 18, f + 0.06, T(0.2, { id: lid })); if (hh(k, 2, 207) < 0.7) m.box(x + k, wl + 15.4, f, x + k + 0.7, wl + 16, f + 0.06, T(0.2, { id: lid })); } }
+    TOWN_INK.lake(m, { x, z, wl });
     face(m, oval(10, x, z, 3.4, 1.7, wl + 0.03), G(0.22, { id: wat })); }                                                                                                                                                            // кольцо мути у основания
   return m;
 }
@@ -207,9 +206,7 @@ export function buildRiverbed(m, g) {
   // щит на берегу (на северном, лицом к идущему с юга): две строки; «м» закрашена в тон щита — видно только пятно
   { const x = -15, z = RB.Z - RB.RZ - 3, y = g(x, z); for (const px of [x - 6, x + 6]) m.box(px - 0.5, y - 1, z - 0.5, px + 0.5, y + 13, z + 0.5, WOOD);
     m.box(x - 9, y + 7, z + 0.5, x + 9, y + 15, z + 1, T(0.26)); const f = z + 1, bd = { ...BONE_D, tone: 0.78, id: m.id() }; m.box(x - 8.5, y + 7.5, f, x + 8.5, y + 14.5, f + 0.08, bd);
-    const id = m.id(); for (let k = 0; k < 15; k++) if (k !== 7) m.box(x - 7.6 + k, y + 11.6, f + 0.08, x - 6.9 + k, y + 13.4, f + 0.14, { ...NIGHT, id });
-    for (let k = 0; k < 9; k++) if (k !== 7) m.box(x - 7.6 + k, y + 8.6, f + 0.08, x - 6.9 + k, y + 10.4, f + 0.14, { ...NIGHT, id });
-    m.box(x + 2.2, y + 8.4, f + 0.08, x + 3.9, y + 10.6, f + 0.15, { ...BONE_D, tone: 0.7, id: m.id() }); }                                              // закрашено в тон щита
+    TOWN_INK.riverbed(m, { x, y, f, g }); }
   return m;
 }
 
@@ -247,14 +244,11 @@ export function buildBasement(m, g) {
     for (const k of [0, 2, 4]) m.tube([[-13.6 + 3 * k, -(1 + 2 * k), BS.SZ + 0.3], [-13.6 + 3 * k, -(1 + 2 * k) + 7.3, BS.SZ + 0.3]], 0.24, 3, RUST); m.tube([[-16.6, -0.4, BS.SZ + 0.3], [-16.6, 7, BS.SZ + 0.3]], 0.24, 3, RUST); }
   // задняя стена: мокрая полоса над водой, соль выше — вода была выше; надпись пеплом — два всплеска и строка в четыре знака, оборвана
   { const z = -34.94, id = m.id(); m.box(-13, WL, -35, 17, WL + 1.6, z, T(0.12, { id })); for (let x = -12; x < 17; x += 1) if (hh(x, 9, 533) < 0.6) m.box(x, -9, -35, x + 0.8, -8.7, z, { ...BONE_D, id }); }
-  { const z = -34.9, id = m.id(), o = T(0.62, { id }), d = T(0.2, { id }), r = (x, y, w, h, ink = o) => m.box(x, -y - h, -35, x + w, -y, z, ink);
-    for (const ox of [-2, 4]) { r(ox, 1, 1, 4); r(ox + 2, 3, 2, 2); r(ox + 3, 5, 1, 1, d); r(ox + 4, 1, 1, 3); r(ox + 4, 5, 1, 1); }
-    r(2, 7, 2, 1); r(1, 8, 1, 1); r(2, 9, 1, 1); r(1, 10, 2, 1); r(4, 7, 1, 4); r(5, 9, 1, 2); r(7, 9, 1, 2); r(8, 10, 1, 1); r(9, 8, 1, 3);
-    r(1, 11, 1, 2, d); r(4, 11, 1, 1, d); r(7, 11, 1, 2, d); }                                          // потёки
+  TOWN_INK.basement(m);
   // дверь в дальнем углу: доски, по пояс в воде, низ разбух; над ней карандашом — две строки
   { const z = -34.6, id = m.id(); m.box(10, WL - 1, -35, 16, -6, z, { ...WOOD, tone: 0.26, id }); for (const x of [11.8, 14]) m.box(x, WL, z, x + 0.3, -6, z + 0.05, { ...NIGHT, id }); m.box(10, -6.5, -35, 16, -6, z + 0.15, RUST); m.box(9.6, WL, -35, 10, -6, z + 0.15, RUST);
     m.box(10.8, -10.4, z, 15.2, -9.7, z + 0.2, T(0.14)); m.box(11, -11.2, z + 0.2, 11.6, -10.6, z + 0.5, T(0.56)); m.box(10, WL, -35, 16, WL + 1.8, z + 0.2, { ...MOSS, tone: 0.2 });
-    const pid = m.id(); for (const [x0, y, nn] of [[10, -2.2, 5], [11, -4, 4]]) for (let k = 0; k < nn; k++) if (hh(k, y, 535) > 0.15) m.box(x0 + k, y, -35, x0 + k + 0.6, y + 0.4, -34.95, { ...BONE_D, id: pid }); }
+  }
   { const id = m.id(); for (let k = 2; k < 7; k++) { const x = -14 + 3 * k; m.box(x + 0.6, WL + 0.01, BS.SZ + 1.5 + k * 0.5, x + 2.6, WL + 0.03, BS.SZ + 1.9 + k * 0.5, G(k > 4 ? 0.3 : 0.2, { id })); } }   // ступени — в воде бликом
   return m;
 }
@@ -290,8 +284,7 @@ export function buildCrypt(m) {
   for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const za = -D - k * 5.17, zb = za - 5.17; face(m, [[s * HW, top(za) - 0.6, za], [s * HW, top(zb) - 0.6, zb], [s * HW, -24, zb], [s * HW, -24, za]], T((s < 0 ? 0.34 : 0.26) - k * 0.045, { id: 140 + k }), [0, 0, (za + zb) / 2]); }
   m.poly([[-HW, -24, BACK + 0.4], [HW, -24, BACK + 0.4], [HW, 6, BACK + 0.4], [-HW, 6, BACK + 0.4]], SHADE); m.poly([[-HW, -22, -D - 30.2], [HW, -22, -D - 30.2], [HW, -22, BACK], [-HW, -22, BACK]], SHADE);
   // таблички ярусов: первая — у ближних ступеней, слева; четвёртая — глубже, справа, тусклее
-  { const id = m.id(); m.box(-HW, 6, -11, -HW + 0.3, 9.5, -7, { ...BONE_D, tone: 0.8, id }); for (const [y, n] of [[8.4, 3], [7.2, 2]]) for (let k = 0; k < n; k++) m.box(-HW + 0.3, y, -10.4 + k * 1.1, -HW + 0.36, y + 0.5, -9.7 + k * 1.1, { ...NIGHT, id }); }
-  { const id = m.id(); m.box(HW - 0.3, -3, -20, HW, 0, -16.5, T(0.5, { id })); m.box(HW - 0.36, -1.6, -19.4, HW - 0.3, -1.1, -17.2, { ...NIGHT, id }); }
+  TOWN_INK.crypt(m, { HW });
   for (let k = 0; k < 6; k++) { const x = -18 + hh(k, 1, 355) * 36; m.box(x, 0, 0.4 + (k & 1), x + 0.5, 2 + hh(k, 2, 3), 0.8 + (k & 1), T(0.26)); }   // сорняк у порога
   return m;
 }
@@ -329,6 +322,7 @@ export function buildRaven(m, g, opt = {}) {
   // под дубом — вырванные листы; перья, сор
   { const id = m.id(); for (const [x, z, w] of [[-19, 6, 3], [-13, 9, 2], [9, 8, 3], [15, 4, 2], [19, 9, 2], [-8, 11, 2], [4, 13, 2.4]]) { const y = g(x, z); m.push().move(x, y + 0.12, z).rotY(hh(x, z, 3) * 3); m.box(-w / 2, 0, -1, w / 2, 0.06, 1, { ...BONE_D, tone: 0.84, id }); m.pop(); } }
   for (let k = 0; k < 9; k++) { const x = -20 + hh(k, 6, 573) * 40, z = 2 + hh(k, 7, 573) * 10; m.box(x, g(x, z), z, x + 1.2, g(x, z) + 0.1, z + 0.3, T(0.14)); }
+  TOWN_INK.raven(m);
   return m;
 }
 
@@ -347,6 +341,7 @@ export function buildAltar(m, g, opt = {}) {
   // нити в стороны: по земле, извиваясь; концы уходят в землю
   { const id = m.id(); for (let k = 0; k < 11; k++) { const a = k / 11 * TAU + 0.2, L = 15 + hh(k, 1, 3) * 13, pts = []; for (let s = 0; s <= 6; s++) { const d = 10.6 + (L - 10.6) * s / 6, wv = Math.sin(s * 1.9 + k) * 0.9, x = X + Math.cos(a) * d - Math.sin(a) * wv, z = Z + Math.sin(a) * d + Math.cos(a) * wv; pts.push([x, g(x, z) + (s === 6 ? -0.3 : 0.22), z]); } m.tube(pts, 0.2, 3, T(k % 4 ? 0.26 : 0.36, { id })); } }
   for (const [x, z, r] of [[-17.5, -13.5, 2.6], [18.5, -15.5, 2.9], [-11.5, -27, 2.3], [14.5, -28, 2.5]]) ball(m, x, g(x, z) + r * 0.45, z, r, STONE(hh(x, z, 3) * 0.1 - 0.06), 7);   // валуны вокруг
+  TOWN_INK.altar(m, { g });
   return m;
 }
 
@@ -371,6 +366,7 @@ export function buildWatchtower(m) {
   m.push().move(7, PT + 0.12, -0.5).lathe([[1, 0], [1, 4.2], [0.7, 4.8]], 8, { smooth: true, ...T(0.62) }); m.lathe([[0.75, 4.8], [0.75, 5.6]], 8, { smooth: true, cap: 'u', ...T(0.14) }); m.pop();
   m.push().move(10.5, PT + 0.14, 2.2).rotY(0.2); { const id = m.id(); for (const s of [-1, 1]) { m.push().rotZ(s * 0.12); m.box(s > 0 ? 0 : -2.2, 0, -1.5, s > 0 ? 2.2 : 0, 0.3, 1.5, { ...BONE_D, tone: 0.84, id }); for (let q = 0; q < 3; q++) m.box(s > 0 ? 0.4 : -1.9, 0.3, -1 + q * 0.8, s > 0 ? 1.9 : -0.4, 0.34, -0.75 + q * 0.8, { ...NIGHT, id }); m.pop(); } } m.pop();
   m.box(1, PT + 0.12, 2.4, 4.2, PT + 0.5, 4, T(0.1)); m.box(1.3, PT + 0.5, 3.3, 2, PT + 0.54, 3.8, SHADE);                                                // камера заклеена
+  TOWN_INK.watchtower(m);
   return m;
 }
 
