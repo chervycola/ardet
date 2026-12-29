@@ -836,6 +836,7 @@ uniform mat4 uVP;
 uniform vec4 uWind;   // ветер игры: куда дует (cos, sin), сила, тик
 uniform vec4 uGust;   // полосы порывов: сдвиг вдоль и поперёк ветра; начало осей сцены на карте (x) — для своей фазы дерева
 uniform vec3 uEye;    // глаз: от него — толщина провода
+uniform float uFront, uFallK;    // где огонь сейчас; сколько секунд он идёт одну единицу пути
 out vec3 vW; out vec3 vN; flat out vec4 vAtt; out vec4 vPat; out vec4 vBurn;
 // шум порывов — тот же, что в игре (world/wind.js noise2): полосы посильнее идут по ветру
 float wh(vec2 i) { return fract(sin(i.x * 127.1 + i.y * 311.7) * 43758.5453); }
@@ -851,6 +852,7 @@ void main() {
   if (aPat.w < -0.5) {                                      // провод (skyline.js wire): вблизи нитка, вдали толще, чтобы не рвалась на точки; x — доля провиса: середина ходит под ветром
     p += aNrm * (clamp(0.08 + distance(p.xz, uEye.xz) * 0.00058, 0.15, 1.1) - 0.15);
     p.xz += uWind.xy * (sin(uWind.w * 0.027 + aPat.y) * uWind.z * aPat.x * 1.1); pat = vec4(0.0);
+    if (aBurn.z > 0.5 && uFront > aBurn.x) { float t = (uFront - aBurn.x) * uFallK; p.y -= min(max(aBurn.y - 0.4, 0.0), 70.0 * t * t); }   // опора сгорела — падает весь пролёт, как падает всякое тело, и лежит на земле
   } else if (aPat.w != 0.0 || aPat.z < 0.0) {
     vec2 dir = uWind.xy, across = vec2(-dir.y, dir.x), piv = aPat.xy;
     float n = wn(vec2((dot(piv, dir) + uGust.x) / 170.0, (dot(piv, across) + uGust.y) / 300.0));
@@ -2229,7 +2231,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
   };
   // костёр растёт: где огонь сейчас (F.front; не дан — ничего не горит) и где на мире стоит сцена
   const NO_HOT = new Float32Array(8);
-  const setFire = (pr, F) => { gl.uniform1f(pr.u.uFront, F.front ?? -1e9); if (pr.u.uFlare) gl.uniform1f(pr.u.uFlare, F.flare || 0); gl.uniform2f(pr.u.uWorld, F.world ? F.world[0] : 0, F.world ? F.world[1] : 0); if (pr.u.uEyeB) gl.uniform3fv(pr.u.uEyeB, F.eye); if (pr.u.uHot) gl.uniform4fv(pr.u.uHot, F.hot || NO_HOT); };
+  const setFire = (pr, F) => { gl.uniform1f(pr.u.uFront, F.front ?? -1e9); if (pr.u.uFallK) gl.uniform1f(pr.u.uFallK, F.fallK ?? 50); if (pr.u.uFlare) gl.uniform1f(pr.u.uFlare, F.flare || 0); gl.uniform2f(pr.u.uWorld, F.world ? F.world[0] : 0, F.world ? F.world[1] : 0); if (pr.u.uEyeB) gl.uniform3fv(pr.u.uEyeB, F.eye); if (pr.u.uHot) gl.uniform4fv(pr.u.uHot, F.hot || NO_HOT); };
 
   // чьими программами и в сколько заходов: [программа, рука]. Рука: нет — кадр без рисовки, false — рисовка, true — прежняя рука в рисовке (заход есть, когда есть кому)
   function turns(kind, depthOnly, K, list) {

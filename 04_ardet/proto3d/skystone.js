@@ -22,8 +22,8 @@ export const STONE = {
 // что стоит: пролёты идут кусками, между кусками прорехи; у аркад прорех больше
 const stands = { aqueduct: k => k % 11 < 6 + Math.floor(5 * fr(Math.floor(k / 11) * 3.1)), arcade: k => k % 9 < 3 + Math.floor(4 * fr(Math.floor(k / 9) * 5.7 + 2)), stream: () => true };
 
-// раскладка — раз на весь мир. lines — линии игры, free(x, y, поле) — можно ли поставить опору, height(x, y) — земля
-export function stoneRuns(lines, free, height) {
+// раскладка — раз на весь мир. lines — линии игры, free(x, y, поле) — можно ли поставить опору, height(x, y) — земля; solid(x, y, поле) — нет ли тут постройки: перед ней труба уходит под землю
+export function stoneRuns(lines, free, height, solid = null) {
   const out = [];
   for (const L of lines) {
     if ((L.kind !== 'sky' && L.kind !== 'river') || /^(sky|river):town/.test(L.id)) continue;
@@ -38,7 +38,7 @@ export function stoneRuns(lines, free, height) {
       for (let k = 0; k <= n; k++) {
         const s = r.s0 + (r.s1 - r.s0) * k / n; let q = at(s), ok = q.ok && free(q.x, q.y, S.ROAD);
         if (!ok && k && k < n && kind !== 'pipe') for (const d of [5, -5, 10, -10, 15, -15]) { const z = at(s + d); if (z.ok && free(z.x, z.y, S.ROAD)) { q = z; ok = true; break; } }
-        P.push({ x: q.x, y: q.y, ok: ok || kind === 'pipe', road: !ok, g: height(q.x, q.y) });
+        const deep = kind === 'pipe' && !!solid && !solid(q.x, q.y, S.PITCH); P.push({ x: q.x, y: q.y, ok: ok || kind === 'pipe', road: !ok && !deep, deep, g: height(q.x, q.y) });
       }
       // верх ровный: земля сглажена на три опоры в обе стороны, но опора не короче четырёх пятых
       P.forEach((q, k) => { let a = 0, b = 0; for (let j = -3; j <= 3; j++) { const z = P[k + j]; if (z) { a += z.g * (4 - Math.abs(j)); b += 4 - Math.abs(j); } } q.lift = kind === 'stream' ? Math.min(1, 0.08 + 0.2 * Math.min(k, n - k)) : 1; q.D = Math.max(a / b + S.H * q.lift, q.g + S.H * 0.8 * q.lift); });
@@ -116,12 +116,14 @@ function crown(m, kind, A, B, tone, far, u0 = 0, u1 = 1, ends = '') {
 function pinnacle(m, q, tone) { m.push().move(q.X, q.D + STONE.arcade.T, q.Z).rotY(Math.atan2(-q.ty, q.tx)); const o = T(tone * 1.1, { id: m.id() }); m.box(-1.7, 0, -1.7, 1.7, 6, 1.7, o); m.taper(-2.2, -2.2, 2.2, 2.2, 6, -0.1, -0.1, 0.1, 0.1, 17, T(tone * 1.2, { id: m.id() })); m.pop(); }
 const rose = (m, q, tone, sd) => { const S = STONE.arcade, c = [q.X + q.nx * sd * (S.d + 0.12), q.D - 9, q.Z + q.ny * sd * (S.d + 0.12)], P = Array.from({ length: 10 }, (_, k) => { const a = k / 10 * Math.PI * 2 * -sd; return [c[0] + q.tx * Math.cos(a) * 3, c[1] + Math.sin(a) * 3, c[2] + q.ty * Math.cos(a) * 3]; }); m.poly(P, { ...NIGHT, id: m.id() }); };
 
-// труба реки: идёт низко на козлах, а над дорогой поднимается буквой «П», как теплотрасса; у сухого русла — обломанный фланец и чёрный зев
+// труба реки: идёт низко на козлах, над дорогой поднимается буквой «П», как теплотрасса, а перед домом ныряет в землю и выходит за ним; у сухого русла — обломанный фланец и чёрный зев
 function pipeline(m, R, o, feet) {
   const S = STONE.pipe, Q = R.P, tone = 0.42, L = []; let id = m.id();
-  Q.forEach((q, k) => { const up = z => z && z.road; if (up(q) && !up(Q[k - 1])) { const a = Q[k - 1] || q; L.push([mix(a.X, q.X, 0.35), a.D, mix(a.Z, q.Z, 0.35), k], [mix(a.X, q.X, 0.35), a.g + S.UP, mix(a.Z, q.Z, 0.35), k]); } if (!up(q)) { if (up(Q[k - 1])) { const a = Q[k - 1]; L.push([mix(a.X, q.X, 0.65), q.g + S.UP, mix(a.Z, q.Z, 0.65), k], [mix(a.X, q.X, 0.65), q.D, mix(a.Z, q.Z, 0.65), k]); } L.push([q.X, q.D, q.Z, k]); } });
+  // колено: у ближней к ровному месту трети пролёта; is — 1 над дорогой, −1 под землёй, 0 на козлах
+  const is = q => (q.road ? 1 : q.deep ? -1 : 0), lev = (q, s) => (s > 0 ? q.g + S.UP : s < 0 ? q.g - 9 : q.D);
+  Q.forEach((q, k) => { const a = Q[k - 1] || q, s = is(q), z = k ? is(a) : 0; if (s !== z) { const t = s ? 0.35 : 0.65, w = s ? a : q, X = mix(a.X, q.X, t), Z = mix(a.Z, q.Z, t); L.push([X, lev(w, z), Z, k], [X, lev(w, s), Z, k]); } if (!s) L.push([q.X, q.D, q.Z, k]); });
   const seen = p => Math.abs(p[0]) < o.half[0] && Math.abs(p[2]) < o.half[1]; for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i]; if (!seen(a) && !seen(b)) continue; const far = Math.hypot(a[0], a[2]) > 900; if (i % 12 === 0) id = m.id(); m.tube([a.slice(0, 3), b.slice(0, 3)], S.R, far ? 5 : 8, { ...T(tone, { id }), smooth: true, cap: far ? '' : 'ab' }); if (!far) { m.push().move(...b.slice(0, 3)); m.sphere ? m.sphere(S.R * 1.02, T(tone, { id })) : m.lathe([[0, -S.R], [S.R * 0.72, -S.R * 0.7], [S.R, 0], [S.R * 0.72, S.R * 0.7], [0, S.R]], 8, { ...T(tone, { id }), smooth: true }); m.pop(); } }
-  Q.forEach((q, k) => { if (q.road || !o.near(q)) return; const far = Math.hypot(q.X, q.Z) > 700, w = 4.4, top = q.D - S.R + 0.4, e = T(0.3, { id: m.id() }); for (const s of [-1, 1]) m.tube([[q.X + q.nx * w * s * 1.3, q.g - 4, q.Z + q.ny * w * s * 1.3], [q.X + q.nx * w * s * 0.7, top, q.Z + q.ny * w * s * 0.7]], 0.55, 4, e); if (!far) { m.tube([[q.X - q.nx * w, top, q.Z - q.ny * w], [q.X + q.nx * w, top, q.Z + q.ny * w]], 0.6, 4, e); if (k % 2 === 0) for (const s of [-0.7, 0.7]) m.tube([[q.X + q.tx * s - q.tx * 0.45, q.D, q.Z + q.ty * s - q.ty * 0.45], [q.X + q.tx * s + q.tx * 0.45, q.D, q.Z + q.ty * s + q.ty * 0.45]], S.R * 1.35, 8, { ...T(0.55, { id: m.id() }), cap: 'ab' }); } });
+  Q.forEach((q, k) => { if (q.road || q.deep || !o.near(q)) return; const far = Math.hypot(q.X, q.Z) > 700, w = 4.4, top = q.D - S.R + 0.4, e = T(0.3, { id: m.id() }); for (const s of [-1, 1]) m.tube([[q.X + q.nx * w * s * 1.3, q.g - 4, q.Z + q.ny * w * s * 1.3], [q.X + q.nx * w * s * 0.7, top, q.Z + q.ny * w * s * 0.7]], 0.55, 4, e); if (!far) { m.tube([[q.X - q.nx * w, top, q.Z - q.ny * w], [q.X + q.nx * w, top, q.Z + q.ny * w]], 0.6, 4, e); if (k % 2 === 0) for (const s of [-0.7, 0.7]) m.tube([[q.X + q.tx * s - q.tx * 0.45, q.D, q.Z + q.ty * s - q.ty * 0.45], [q.X + q.tx * s + q.tx * 0.45, q.D, q.Z + q.ty * s + q.ty * 0.45]], S.R * 1.35, 8, { ...T(0.55, { id: m.id() }), cap: 'ab' }); } });
   const e = Q[Q.length - 1]; if (o.near(e)) { const c = [e.X + e.tx * 1.2, e.D, e.Z + e.ty * 1.2]; m.tube([[e.X - e.tx * 1.4, e.D, e.Z - e.ty * 1.4], c], S.R * 1.4, 10, { ...T(0.5, { id: m.id() }), cap: 'ab' }); m.tube([[c[0], c[1], c[2]], [c[0] + e.tx * 0.2, c[1], c[2] + e.ty * 0.2]], S.R * 0.95, 10, { ...NIGHT, id: m.id(), cap: 'ab' }); }
   void feet;
 }
@@ -152,9 +154,11 @@ export function buildStone(m, runs, o) {
   }
   return feet;
 }
+// опоре тесно и после сдвига — отходит до полупролёта, а если и там дом, пролёт остаётся двойным: внутри чужого дома столба не бывает
+export const clearPlan = (pl, ok) => ({ ...pl, piers: pl.piers.map(v => (ok(v) ? v : [38, -38, 48, -48, 57, -57].map(d => v + d).find(ok))).filter(v => v !== undefined) });
 // эстакада последнего кольца: настил на бетонных опорах, с обоих концов оборван — построена из ниоткуда в никуда (flyover.js — та же, что над городком)
 function overpass(m, R, o, g, feet) {
-  const S = STONE.flyover; let s = 0; const P = R.pts.map((q, i) => { const X = q.x - o.cx, Z = (q.y - o.cy) * o.ZS; if (i) s += Math.hypot(q.x - R.pts[i - 1].x, (q.y - R.pts[i - 1].y) * o.ZS); return { X, Z, s }; }), hs = P.map(q => g(q.X, q.Z)).sort((a, b) => a - b), und = Math.max(hs[Math.floor(hs.length * 0.6)] + S.H, hs[hs.length - 1] + S.H * 0.62), plan = R.plan ||= flyoverPlan(s, S.PITCH, v => { let i = 1; while (i < P.length - 1 && P[i].s < v) i++; return o.free(P[i].X + o.cx, P[i].Z / o.ZS + o.cy, S.ROAD); }), opt = { und, top: und + S.T, hw: S.hw, k: S.k, plan, ground: g };
+  const S = STONE.flyover; let s = 0; const P = R.pts.map((q, i) => { const X = q.x - o.cx, Z = (q.y - o.cy) * o.ZS; if (i) s += Math.hypot(q.x - R.pts[i - 1].x, (q.y - R.pts[i - 1].y) * o.ZS); return { X, Z, s }; }), hs = P.map(q => g(q.X, q.Z)).sort((a, b) => a - b), und = Math.max(hs[Math.floor(hs.length * 0.6)] + S.H, hs[hs.length - 1] + S.H * 0.62), ok = v => { let i = 1; while (i < P.length - 1 && P[i].s < v) i++; return o.free(P[i].X + o.cx, P[i].Z / o.ZS + o.cy, S.ROAD); }, plan = R.plan ||= clearPlan(flyoverPlan(s, S.PITCH, ok), ok), opt = { und, top: und + S.T, hw: S.hw, k: S.k, plan, ground: g };
   flyDeck(m, P, opt); for (const f of flyPiers(m, P, opt)) feet.push({ x: f.X + o.cx, y: f.Z / o.ZS + o.cy, r: f.r });
   const a = P[0], b = P[1], l = Math.hypot(b.X - a.X, b.Z - a.Z) || 1, tx = (b.X - a.X) / l, tz = (b.Z - a.Z) / l, E = (v, y) => [a.X - tz * v, y, a.Z + tx * v]; quad(m, E(-S.hw, und), E(S.hw, und), E(S.hw, und + S.T), E(-S.hw, und + S.T), [a.X + tx * 20, und, a.Z + tz * 20], T(0.34, { id: m.id() }));
   const id = m.id(); for (let j = 0; j < 6; j++) { const v = (j / 5 * 2 - 1) * S.hw * 0.85, p = E(v, und + 2 + fr(j * 3) * (S.T - 4)), L = 8 + fr(j * 5) * 14, sag = 3 + fr(j * 7) * 12; m.tube([p, [p[0] - tx * L * 0.5, p[1] - sag * 0.2, p[2] - tz * L * 0.5], [p[0] - tx * L, p[1] - sag, p[2] - tz * L]], 0.45, 3, T(0.3, { id })); }
