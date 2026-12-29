@@ -20,11 +20,14 @@
 // и три потёка, как в плоской игре. Небо костью днём (проба Д1 критики 22.12, ?sky=bone; sky.js) — ветка SKY_BONE оттиска: она
 // входит в шейдер только под флагом, без него оттиск прежний. За огнём (F.rot) и в падении (F.sink) кадр печатается иначе — решёткой
 // точек, рваными рядами, полосами прошлого (rotprint.js; здесь — CELL_FS, ROT_FS, TAPE_FS): этому оттиск отдаёт коды кадра (uMode 3).
+// У кольца бывает своя рисовка (looks.js, R.setLook): вещи — её шейдерами, врезанными в копии здешних, печать — её проходами; живое и места памяти —
+// прежней рукой поверх. Нет её — программы и кадр прежние.
 // ═══════════════════════════════════════
 import { RING_EDGE } from '../src/world/disc.js';                 // гарь: кольца 3–5 печатаются темнее
 import { LAND_GLSL } from './burnpath.js';                            // и даль от костра по мере огня — земле
 import { BURN_LAG, GAP_UP } from './burnlook.js';                // костёр растёт: за сколько пути огня вещь догорает
 import { moonAt } from './moon.js';                     // где луна в кадре: её потёки печатаются в точках кадра
+import { lookBook, HAND } from './looks.js';               // рисовки колец: врезка в копии шейдеров и своя печать
 import { stepNear, gridOf, inkOf, tearsOf, blocksOf, dropsOf, makeTape, tapeStep, tapeSize, TAPE_LAYERS, makeWipe, wipeStep, unitOf, heatAmp, fireSide, boxOf, screenBox, winsOf, WINS, SINK, AT } from './rotprint.js';   // печать распада
 
 // ── матрицы (по столбцам, как в GL) ──
@@ -1985,6 +1988,8 @@ void main() {
 }`;
 
 export const SHADOW_SIZE = 2048;
+// тексты, в копии которых врезаются рисовки колец (looks.js); сами они от этого не меняются
+export const SRC = { TERRAIN_VS, TERRAIN_FS, SOLID_VS, SOLID_FS, MODEL_VS, MODEL_FS, CARD_VS, CARD_FS, POST_VS, POST_FS };
 // доля кости без носителя (P(v) = v, гравюра): штриху построек, пока кадр не дал таблиц (main.js F.ink)
 const INK0 = new Float32Array(72).map((_, i) => Math.min(i % 36, 32) / 32);
 
@@ -2095,8 +2100,9 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
   // redMass — на форме киноварь массой (колоннада): ночью её печатает тон (MODEL_FS uRedNight). W и огонь не помечаются;
   // keep — распад её не берёт (W у края): в сцене её точки помечены, в оттиске распада она печатается целой поверх всего
   // sift — форма проступает: доля точек (R.sift меняет её на ходу); до единицы — без тени и без контура
+  // alive — живое (фигуры, W, кот, птицы, деревья), memory — часть места памяти (надпись на его стене): в рисовке кольца их печатает прежняя рука (looks.js HAND)
   R.sift = (key, k) => { const m = R.models.get(key); if (m) m.sift = k; };
-  R.setModel = (key, mesh, { dynamic = false, cull = 'none', shadow = true, redMass = false, keep = false, sift = 1 } = {}) => {
+  R.setModel = (key, mesh, { dynamic = false, cull = 'none', shadow = true, redMass = false, keep = false, sift = 1, alive = false, memory = false } = {}) => {
     const usage = dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW;
     let m = R.models.get(key);
     if (!m) {
@@ -2118,7 +2124,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
       gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bi); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.idx, usage);
       gl.bindVertexArray(null);
     }
-    m.n = mesh.idx.length; m.redMass = redMass; m.keep = keep; m.sift = sift; m.box = keep ? boxOf(mesh.pos) : null;
+    m.n = mesh.idx.length; m.redMass = redMass; m.keep = keep; m.sift = sift; m.alive = alive; m.memory = memory; m.box = keep ? boxOf(mesh.pos) : null;
     return m;
   };
   R.updateCards = data => { if (!R.cards) return; gl.bindBuffer(gl.ARRAY_BUFFER, R.cards.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); };
@@ -2186,19 +2192,30 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
   gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
 
   let sceneTex = null, depthTex = null;
-  const sceneFbo = gl.createFramebuffer();
+  const sceneFbo = gl.createFramebuffer(), sheetTex = (unit, inner, format, type) => { const t = tex(unit); gl.texImage2D(gl.TEXTURE_2D, 0, inner, R.w, R.h, 0, format, type, null); params(gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE); return t; };
   R.resize = (w, h) => {
     if (w === R.w && h === R.h) return;
     R.w = w; R.h = h; canvas.width = w; canvas.height = h;
     if (sceneTex) { gl.deleteTexture(sceneTex); gl.deleteTexture(depthTex); }
-    sceneTex = tex(4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); params(gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE);
-    depthTex = tex(5); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null); params(gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE);
+    sceneTex = sheetTex(4, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE); depthTex = sheetTex(5, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT);
     gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     rotDrop();                                           // кадр другой меры — и решётка, и запись прошлого с начала
+    looks.resize();
   };
+
+  // ── рисовки колец (looks.js) ── R.setLook(запись | null) — чья рука печатает; R.warmLook(запись) — собрать её программы загодя, по одной за шаг перебора; R.rehearse — примерить; R.look — та, что печатает.
+  // Кадру она нужна не всегда: F.plain (изнанка, дом изнутри), падение и распад печатаются прежней рукой
+  const handOf = k => { const n = 'hand_' + k; if (!P[n]) { const [vs, fs] = k === 'solid' ? [SOLID_VS, SOLID_FS] : k === 'model' ? [MODEL_VS, MODEL_FS] : [POST_VS, POST_FS]; P[n] = program(gl, vs, HAND[k](fs)); } return P[n]; };
+  // прежняя рука поверх напечатанного: живое и места памяти — тем же оттиском, по одним своим точкам; пластина, шов и сбой — не здесь. page — светлый лист: контур против неба — ночью (ветка SKY_BONE)
+  const handPrint = (F, to, page) => print({ ...F, plate: null, scr: null, mis: 0, wake: null, seam: null, glitch: 0, heat: 0, skyTone: page > 0.5 ? [page, page, 0, 0, 0, 2, 0] : null }, to, false, handOf(page > 0.5 ? 'sky' : 'post'));
+  const looks = lookBook(R, { program: (vs, fs) => program(gl, vs, fs), SRC: { ...SRC, TERRAIN_FS: nightRoad ? defineIn(TERRAIN_FS, 'NIGHT_ROAD') : TERRAIN_FS }, shadowMatrices, hand: handPrint,
+    handWarm: function* (posts) { for (const k of ['solid', 'model', ...posts]) if (!P['hand_' + k]) { handOf(k); yield 'hand_' + k; } } });
+  Object.defineProperty(R, 'look', { get: () => looks.now });
+  R.glass = () => ({ scene: sceneTex, depth: depthTex }); R.setLook = L => looks.set(L); R.warmLook = L => looks.warm(L);
+  const lookFor = F => (looks.now && !F.plain && !F.sink && !(F.rot && F.rot.k > 0) ? looks.now : null);
 
   const SOL0 = new Float32Array(4);                       // Сол не взошёл
   const setLight = (pr, F) => {
@@ -2214,9 +2231,15 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
   const NO_HOT = new Float32Array(8);
   const setFire = (pr, F) => { gl.uniform1f(pr.u.uFront, F.front ?? -1e9); if (pr.u.uFlare) gl.uniform1f(pr.u.uFlare, F.flare || 0); gl.uniform2f(pr.u.uWorld, F.world ? F.world[0] : 0, F.world ? F.world[1] : 0); if (pr.u.uEyeB) gl.uniform3fv(pr.u.uEyeB, F.eye); if (pr.u.uHot) gl.uniform4fv(pr.u.uHot, F.hot || NO_HOT); };
 
-  function drawScene(F, VP, depthOnly) {
+  // чьими программами и в сколько заходов: [программа, рука]. Рука: нет — кадр без рисовки, false — рисовка, true — прежняя рука в рисовке (заход есть, когда есть кому)
+  function turns(kind, depthOnly, K, list) {
+    if (depthOnly || !K) return [[P[kind + (depthOnly ? 'D' : '')]]];
+    const T = [[K.prog(kind) || P[kind], false]]; for (const q of list) if (q.on && q.n && !K.mine(q)) { T.push([handOf(kind), true]); break; } return T;
+  }
+  // K — рисовка кольца (looks.js): вещи — её программами, живое (m.alive) и места памяти (S.memory) — прежней рукой, вторым заходом. Без неё заход один, прежний
+  function drawScene(F, VP, depthOnly, K = null) {
     // земля
-    const pt = depthOnly ? P.terrainD : P.terrain;
+    const pt = depthOnly ? P.terrainD : (K && K.prog('terrain')) || P.terrain;
     gl.useProgram(pt.p);
     gl.uniformMatrix4fv(pt.u.uVP, false, VP);
     const hOn = R.holesOn !== false;                                                    // вещи карточками — земля целая
@@ -2233,6 +2256,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
     const nr = R.nightRoad && !depthOnly ? [R.nightRoad !== 'surface' ? 1 : 0, R.nightRoad !== 'edges' ? NIGHT_ROAD_TONE : ROAD_TONE, nightRoadKey(F)] : null;
     const fire = F.front !== undefined;
     if (!depthOnly) { setFire(pt, F); gl.uniform1f(pt.u.uBreath, F.breath ?? 0.5); }
+    if (K) K.feed(pt, F);
     for (const L of R.levels) {
       if (depthOnly && !L.shadow) continue;
       if (!depthOnly) {
@@ -2252,38 +2276,42 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
       gl.drawElements(gl.TRIANGLES, L.n, gl.UNSIGNED_INT, 0);
     }
     // объёмы из рисунков
-    const ps = depthOnly ? P.solidD : P.solid;
-    gl.useProgram(ps.p);
-    gl.uniformMatrix4fv(ps.u.uVP, false, VP);
-    gl.uniform1i(ps.u.uAtlas, 3); setFire(ps, F);
-    if (!depthOnly) { setLight(ps, F); if (F.lightsS) gl.uniform4fv(ps.u.uLights, F.lightsS); }   // постройкам — свой ряд огней: окно тюльпана светит перед своей стеной (main.js lightOf)
-    // штрих построек держит тон носителя кадра: его доля кости (main.js — таблицы inktone.js), строка шва, ключ и туман — как у оттиска
-    if (!depthOnly) { gl.uniform4fv(ps.u.uInk, F.ink || INK0); gl.uniform1f(ps.u.uMedLine, F.medLine ?? 1); gl.uniform1f(ps.u.uResY, R.h); gl.uniform1f(ps.u.uLow, lowKey(F)); gl.uniform1f(ps.u.uFogD, F.fogD ?? 1e9); gl.uniform1f(ps.u.uFogLum, F.fogLum ?? 0); }
-    { const rn = F.revealN || 0; gl.uniform1i(ps.u.uRevealN, rn); if (rn) gl.uniform4fv(ps.u.uReveal, F.reveal); }
-    for (const S of R.solids) {
-      if (!S.on) continue;
-      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, S.atlasTex); gl.uniform1f(ps.u.uBurn, fire && S.burn ? 1 : 0);
-      if (!depthOnly) { gl.uniform1f(ps.u.uOwn, S.own ? 1 : 0); gl.uniform1f(ps.u.uRedNight, S.redMass && F.night ? 1 : 0); }
-      if (!depthOnly) { gl.uniform1f(ps.u.uStroke, R.bstroke && S.ring ? S.ring : 0); gl.uniform1f(ps.u.uDry, F.dry || 0); }   // штрих кольца — у объёма из плана (без ?bstroke=0); перо сохнет, как у форм
-      gl.bindVertexArray(S.vao);
-      gl.drawElements(gl.TRIANGLES, S.n, gl.UNSIGNED_INT, 0);
+    for (const [ps, hand] of turns('solid', depthOnly, K, R.solids)) {
+      gl.useProgram(ps.p);
+      gl.uniformMatrix4fv(ps.u.uVP, false, VP);
+      gl.uniform1i(ps.u.uAtlas, 3); setFire(ps, F);
+      if (!depthOnly) { setLight(ps, F); if (F.lightsS) gl.uniform4fv(ps.u.uLights, F.lightsS); }   // постройкам — свой ряд огней: окно тюльпана светит перед своей стеной (main.js lightOf)
+      // штрих построек держит тон носителя кадра: его доля кости (main.js — таблицы inktone.js), строка шва, ключ и туман — как у оттиска
+      if (!depthOnly) { gl.uniform4fv(ps.u.uInk, F.ink || INK0); gl.uniform1f(ps.u.uMedLine, F.medLine ?? 1); gl.uniform1f(ps.u.uResY, R.h); gl.uniform1f(ps.u.uLow, lowKey(F)); gl.uniform1f(ps.u.uFogD, F.fogD ?? 1e9); gl.uniform1f(ps.u.uFogLum, F.fogLum ?? 0); }
+      { const rn = F.revealN || 0; gl.uniform1i(ps.u.uRevealN, rn); if (rn) gl.uniform4fv(ps.u.uReveal, F.reveal); }
+      if (hand === false) K.feed(ps, F);
+      for (const S of R.solids) {
+        if (!S.on || (hand !== undefined && K.mine(S) === hand)) continue;
+        gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, S.atlasTex); gl.uniform1f(ps.u.uBurn, fire && S.burn ? 1 : 0);
+        if (!depthOnly) { gl.uniform1f(ps.u.uOwn, S.own ? 1 : 0); gl.uniform1f(ps.u.uRedNight, S.redMass && F.night ? 1 : 0); }
+        if (!depthOnly) { gl.uniform1f(ps.u.uStroke, hand !== false && R.bstroke && S.ring ? S.ring : 0); gl.uniform1f(ps.u.uDry, F.dry || 0); }   // штрих кольца — у объёма из плана (без ?bstroke=0); перо сохнет, как у форм
+        if (hand === false) K.feed(ps, F, S);
+        gl.bindVertexArray(S.vao);
+        gl.drawElements(gl.TRIANGLES, S.n, gl.UNSIGNED_INT, 0);
+      }
     }
     // формы из граней
-    if (R.models.size) {
-      const pm = depthOnly ? P.modelD : P.model;
+    if (R.models.size) for (const [pm, hand] of turns('model', depthOnly, K, R.models.values())) {
       gl.useProgram(pm.p);
       gl.uniformMatrix4fv(pm.u.uVP, false, VP);
       { const w = F.wind || [1, 0, 0, 0], g = F.gust || [0, 0, 0, 0]; gl.uniform4f(pm.u.uWind, w[0], w[1], w[2], w[3]); gl.uniform4f(pm.u.uGust, g[0], g[1], g[2], g[3]); }   // тень качается вместе с деревом
-      if (!depthOnly) { setLight(pm, F); gl.uniform1f(pm.u.uHatch, F.hatch ? 1 : 0); gl.uniform1f(pm.u.uDry, F.dry || 0); }
+      if (!depthOnly) { setLight(pm, F); gl.uniform1f(pm.u.uHatch, (hand ? F.was : F).hatch ? 1 : 0); gl.uniform1f(pm.u.uDry, F.dry || 0); }
       gl.uniform3fv(pm.u.uEye, F.eye);                                             // и для тени: провод в ней той же толщины
       { const rn = F.revealN || 0; gl.uniform1i(pm.u.uRevealN, rn); if (rn) gl.uniform4fv(pm.u.uReveal, F.reveal); }
       setFire(pm, F);
+      if (hand === false) K.feed(pm, F);
       for (const m of R.models.values()) {
-        if (!m.on || !m.n || (depthOnly && !m.shadow) || (m.sift ?? 1) < (depthOnly ? 0.999 : 0.001)) continue;
+        if (!m.on || !m.n || (depthOnly && !m.shadow) || (m.sift ?? 1) < (depthOnly ? 0.999 : 0.001) || (hand !== undefined && K.mine(m) === hand)) continue;
         if (m.cull === 'front') { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); }
         gl.uniform1f(pm.u.uBurn, fire && m.burn ? 1 : 0);
         if (!depthOnly) gl.uniform1f(pm.u.uRedNight, m.redMass && F.night ? 1 : 0);   // ночью киноварь массой формы — тоном, как у построек
         if (!depthOnly) { gl.uniform1f(pm.u.uKeep, m.keep ? 1 : 0); gl.uniform1f(pm.u.uSift, m.sift ?? 1); }
+        if (hand === false) gl.uniform1f(pm.u.uAlive, m.alive ? 1 : 0);
         gl.bindVertexArray(m.vao);
         gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
         if (m.cull === 'front') gl.disable(gl.CULL_FACE);
@@ -2291,13 +2319,13 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
     }
     // карточки
     if (R.cards && R.cards.count) {
-      const pc = depthOnly ? P.cardD : P.card;
+      const pc = depthOnly ? P.cardD : (K && K.prog('card')) || P.card;
       gl.useProgram(pc.p);
       gl.uniformMatrix4fv(pc.u.uVP, false, VP);
       gl.uniform3fv(pc.u.uCam, F.eye);
       gl.uniform1f(pc.u.uToLight, depthOnly ? 1 : 0);
       gl.uniform1i(pc.u.uAtlas, 3); setFire(pc, F); gl.uniform1f(pc.u.uBurn, fire ? 1 : 0);
-      setLight(pc, depthOnly ? { ...F, shadows: false } : F);
+      setLight(pc, depthOnly ? { ...F, shadows: false } : F); if (K) K.feed(pc, F);
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, R.cards.atlasTex);
       gl.bindVertexArray(R.cards.vao);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, F.cardCount ?? R.cards.count);
@@ -2317,7 +2345,9 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
   }
 
   // F: { eye, right, up, fwd, tanX, tanY, near, far, sunDir, amb, sun, night, shadows, shadowMat, shadowVP, lights, lightK, ... }
-  R.frame = F => {
+  R.frame = F => frame(F, lookFor(F));
+  function frame(F0, K) {
+    const F = K ? K.light(F0) : F0;
     gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     // 1 · тени
@@ -2336,8 +2366,8 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
     gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadowTex);
     const proj = M4.perspective(F.tanX, F.tanY, F.near, F.far);
-    const VP = M4.mul(proj, M4.view(F.right, F.up, F.fwd, F.eye));
-    drawScene(F, VP, false);
+    const VP = M4.mul(proj, M4.view(F.right, F.up, F.fwd, F.eye)); F0.VP = F.VP = VP;
+    drawScene(F, VP, false, K);
     // огонь кольца и кромка костра: ни языков, ни их доли в F (flames, pal) — кадр прежний
     for (const [set, L, pal] of [[R.flames, F.flames, 0], [R.pal, F.pal, 1]]) {
       if (!set || !L) continue;
@@ -2377,11 +2407,21 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
       gl.drawArrays(gl.POINTS, 0, R.dustPts.n);
     }
     // 3 · оттиск
-    postPass(F);
+    postPass(F, K);
+  }
+  // примерка рисовки L на прошлом кадре F: первый рисунок новой программой видеокарта готовит дольше прочих, и первый кадр сборки замирал бы. Кадр — на листке в восемь точек, пока по прежнему
+  // печатается изнанка; два раза — со швом и без него: у листа и у буфера заготовки свои. Вещи — через одну то её рукой, то прежней: понадобятся обе. Ленту распада примерка не трогает
+  R.rehearse = (F, L) => {
+    if (!F || !L || (looks.now && looks.now.L === L)) return;
+    const was = [sceneTex, depthTex, R.w, R.h], look = looks.of(L); let turn = 0;
+    const lay = (c, d) => { sceneTex = c; depthTex = d; gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, d, 0); };
+    R.w = R.h = 8; const c = sheetTex(4, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE), d = sheetTex(5, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT); lay(c, d);
+    try { for (const seam of [[0.5, 0, 0, 0], null]) frame({ ...F, plain: false, sink: null, rot: null, heat: 0, wake: null, glitch: 0, seam }, { ...look, trial: true, light: q => ({ ...look.light(q), shadows: false }), mine: () => (turn ^= 1) === 1 }); }
+    finally { look.sleep(); [, , R.w, R.h] = was; lay(was[0], was[1]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteTexture(c); gl.deleteTexture(d); }
   };
   // только оттиск — поверх последнего кадра: сцена и глубина остаются от прошлого R.frame (R.reset их не трогает).
   // Пока мир дособирается, так печатается изнанка шва (main.js seamUnder)
-  R.post = F => postPass(F);
+  R.post = F => { const K = lookFor(F); postPass(K ? K.light(F) : F, K); };
   // карта вагонетки (proto3d/cartmap.js; план weave/UNDERGROUND_CART_2026-12-19.md §7): буфер кодов кадра (R — тон, G — краска,
   // B = 0, A — контур; R.w×R.h, верхний ряд первым) кладётся в буфер сцены как есть, глубина — постоянная и меньше 1 во всём кадре
   // (иначе ветка неба положит дымку, звёзды, диск луны и нитку СВЕЧИ на стыке «неба» и «земли»), дальше — тот же оттиск
@@ -2403,15 +2443,15 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
 const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float32Array(32), PLATE0 = { grain: 0, cell: 1, film: 0, edge: 0, vign: [0, 0, 0, 0] };
   // оттиск с костяным небом — собрать, пока он ещё не нужен (второе солнце, road_p9.js): иначе первый его кадр запинается
   R.warmSky = () => { if (!P.postSky) P.postSky = program(gl, POST_VS, defineIn(POST_FS, 'SKY_BONE')); };
-  // кадр на лист: за огнём и в падении — печатью распада, везде — оттиском, как был
-  function postPass(F) { if (rotPass(F)) return; print(F); if (F.heat > 0) rotMake(false); }
-  // to — куда: null — на лист; coded — коды кадра (uMode 3) для печати распада: без пластины и без приводки
-  function print(F, to = null, coded = false) {
+  // кадр на лист: за огнём и в падении — печатью распада, у кольца с рисовкой — её проходами, везде — оттиском, как был
+  function postPass(F, K = null) { if (!(K && K.trial) && rotPass(F)) return; if (K) K.print(F); else print(F); if (F.heat > 0) rotMake(false); }
+  // to — куда: null — на лист; coded — коды кадра (uMode 3) для печати распада: без пластины и без приводки; by — чем (handPrint), без него — своим
+  function print(F, to = null, coded = false, by = null) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to);
     gl.viewport(0, 0, R.w, R.h);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     // небо костью (?sky=bone; main.js F.skyTone): оттиск с веткой SKY_BONE собирается по первой просьбе кадра; без флага — прежний
-    const pp = F.skyTone ? (R.warmSky(), P.postSky) : P.post;
+    const pp = by || (F.skyTone ? (R.warmSky(), P.postSky) : P.post);
     gl.useProgram(pp.p);
     if (F.skyTone) { const t = F.skyTone; gl.uniform4f(pp.u.uSky, t[0], t[1], t[2], t[3]); gl.uniform1f(pp.u.uSkyVig, t[4] ?? 1); gl.uniform1f(pp.u.uSkyEdge, t[5] ?? 1); gl.uniform1f(pp.u.uSkyScan, t[6] ?? 1); }
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, sceneTex);
