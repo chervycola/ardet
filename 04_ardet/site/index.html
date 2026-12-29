@@ -7,10 +7,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 7 431 725. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 7 431 725. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 7 433 753. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 7 433 753. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:title" content="ARDET">
-<meta property="og:description" content="опись листа. знаков: 7 431 725. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<meta property="og:description" content="опись листа. знаков: 7 433 753. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:image" content="https://ardet.art/assets/scenes/entry-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -406,7 +406,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='59d0462 · 2026-12-29';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '59d0462 · 2026-12-29');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
+<script>window.ARDET_BUILD='6f57e6f · 2026-12-29';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '6f57e6f · 2026-12-29');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
 <script>(function(){var b=document.getElementById('entry-btn'),a=document.getElementById('entry-art'),w=null;if(!b)return;function go(){if(window.__fallIn||(window.__p3&&window.__p3.error))return;window.__fallIn=true;b.classList.add('on');if(a&&!w){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent="собираю мир — несколько секунд";a.appendChild(w);}try{var A=window.ArdetAudio;if(A){A.unlock();if(A.playOnce)A.playOnce('title',true);}if(window.ArdetFS&&window.matchMedia&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)window.ArdetFS.enter();}catch(e){}}function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='у'))return;e.preventDefault();go();}b.addEventListener('click',go);document.addEventListener('keydown',key);window.__fallInOff=function(){b.removeEventListener('click',go);document.removeEventListener('keydown',key);};})();</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
@@ -62696,7 +62696,8 @@ System.register("proto3d/render", ["src/world/disc", "proto3d/burnpath", "proto3
             gl.uniform4fv(u.uSolK, F.sol ? F.sol.k : SOL0);
         };
         const NO_HOT = new Float32Array(8);
-        const setFire = (pr, F) => { gl.uniform1f(pr.u.uFront, F.front ?? -1e9); if (pr.u.uFlare)
+        const setFire = (pr, F) => { gl.uniform1f(pr.u.uFront, F.front ?? -1e9); if (pr.u.uFallK)
+            gl.uniform1f(pr.u.uFallK, F.fallK ?? 50); if (pr.u.uFlare)
             gl.uniform1f(pr.u.uFlare, F.flare || 0); gl.uniform2f(pr.u.uWorld, F.world ? F.world[0] : 0, F.world ? F.world[1] : 0); if (pr.u.uEyeB)
             gl.uniform3fv(pr.u.uEyeB, F.eye); if (pr.u.uHot)
             gl.uniform4fv(pr.u.uHot, F.hot || NO_HOT); };
@@ -64065,6 +64066,7 @@ uniform mat4 uVP;
 uniform vec4 uWind;   // ветер игры: куда дует (cos, sin), сила, тик
 uniform vec4 uGust;   // полосы порывов: сдвиг вдоль и поперёк ветра; начало осей сцены на карте (x) — для своей фазы дерева
 uniform vec3 uEye;    // глаз: от него — толщина провода
+uniform float uFront, uFallK;    // где огонь сейчас; сколько секунд он идёт одну единицу пути
 out vec3 vW; out vec3 vN; flat out vec4 vAtt; out vec4 vPat; out vec4 vBurn;
 // шум порывов — тот же, что в игре (world/wind.js noise2): полосы посильнее идут по ветру
 float wh(vec2 i) { return fract(sin(i.x * 127.1 + i.y * 311.7) * 43758.5453); }
@@ -64080,6 +64082,7 @@ void main() {
   if (aPat.w < -0.5) {                                      // провод (skyline.js wire): вблизи нитка, вдали толще, чтобы не рвалась на точки; x — доля провиса: середина ходит под ветром
     p += aNrm * (clamp(0.08 + distance(p.xz, uEye.xz) * 0.00058, 0.15, 1.1) - 0.15);
     p.xz += uWind.xy * (sin(uWind.w * 0.027 + aPat.y) * uWind.z * aPat.x * 1.1); pat = vec4(0.0);
+    if (aBurn.z > 0.5 && uFront > aBurn.x) { float t = (uFront - aBurn.x) * uFallK; p.y -= min(max(aBurn.y - 0.4, 0.0), 70.0 * t * t); }   // опора сгорела — падает весь пролёт, как падает всякое тело, и лежит на земле
   } else if (aPat.w != 0.0 || aPat.z < 0.0) {
     vec2 dir = uWind.xy, across = vec2(-dir.y, dir.x), piv = aPat.xy;
     float n = wn(vec2((dot(piv, dir) + uGust.x) / 170.0, (dot(piv, across) + uGust.y) / 300.0));
@@ -99106,9 +99109,9 @@ System.register("proto3d/skyline", ["proto3d/mesh"], function (exports_277, cont
 });
 System.register("proto3d/skystone", ["proto3d/mesh", "proto3d/flyover", "src/world/disc"], function (exports_278, context_278) {
     "use strict";
-    var mesh_js_40, flyover_js_1, disc_js_61, T, NIGHT, fr, mix, cl, STONE, stands, boxOf, rose;
+    var mesh_js_40, flyover_js_1, disc_js_61, T, NIGHT, fr, mix, cl, STONE, stands, boxOf, rose, clearPlan;
     var __moduleName = context_278 && context_278.id;
-    function stoneRuns(lines, free, height) {
+    function stoneRuns(lines, free, height, solid = null) {
         const out = [];
         for (const L of lines) {
             if ((L.kind !== 'sky' && L.kind !== 'river') || /^(sky|river):town/.test(L.id))
@@ -99158,7 +99161,8 @@ System.register("proto3d/skystone", ["proto3d/mesh", "proto3d/flyover", "src/wor
                                 break;
                             }
                         }
-                    P.push({ x: q.x, y: q.y, ok: ok || kind === 'pipe', road: !ok, g: height(q.x, q.y) });
+                    const deep = kind === 'pipe' && !!solid && !solid(q.x, q.y, S.PITCH);
+                    P.push({ x: q.x, y: q.y, ok: ok || kind === 'pipe', road: !ok && !deep, deep, g: height(q.x, q.y) });
                 }
                 P.forEach((q, k) => { let a = 0, b = 0; for (let j = -3; j <= 3; j++) {
                     const z = P[k + j];
@@ -99302,16 +99306,12 @@ System.register("proto3d/skystone", ["proto3d/mesh", "proto3d/flyover", "src/wor
     function pipeline(m, R, o, feet) {
         const S = STONE.pipe, Q = R.P, tone = 0.42, L = [];
         let id = m.id();
-        Q.forEach((q, k) => { const up = z => z && z.road; if (up(q) && !up(Q[k - 1])) {
-            const a = Q[k - 1] || q;
-            L.push([mix(a.X, q.X, 0.35), a.D, mix(a.Z, q.Z, 0.35), k], [mix(a.X, q.X, 0.35), a.g + S.UP, mix(a.Z, q.Z, 0.35), k]);
-        } if (!up(q)) {
-            if (up(Q[k - 1])) {
-                const a = Q[k - 1];
-                L.push([mix(a.X, q.X, 0.65), q.g + S.UP, mix(a.Z, q.Z, 0.65), k], [mix(a.X, q.X, 0.65), q.D, mix(a.Z, q.Z, 0.65), k]);
-            }
-            L.push([q.X, q.D, q.Z, k]);
-        } });
+        const is = q => (q.road ? 1 : q.deep ? -1 : 0), lev = (q, s) => (s > 0 ? q.g + S.UP : s < 0 ? q.g - 9 : q.D);
+        Q.forEach((q, k) => { const a = Q[k - 1] || q, s = is(q), z = k ? is(a) : 0; if (s !== z) {
+            const t = s ? 0.35 : 0.65, w = s ? a : q, X = mix(a.X, q.X, t), Z = mix(a.Z, q.Z, t);
+            L.push([X, lev(w, z), Z, k], [X, lev(w, s), Z, k]);
+        } if (!s)
+            L.push([q.X, q.D, q.Z, k]); });
         const seen = p => Math.abs(p[0]) < o.half[0] && Math.abs(p[2]) < o.half[1];
         for (let i = 1; i < L.length; i++) {
             const a = L[i - 1], b = L[i];
@@ -99327,7 +99327,7 @@ System.register("proto3d/skystone", ["proto3d/mesh", "proto3d/flyover", "src/wor
                 m.pop();
             }
         }
-        Q.forEach((q, k) => { if (q.road || !o.near(q))
+        Q.forEach((q, k) => { if (q.road || q.deep || !o.near(q))
             return; const far = Math.hypot(q.X, q.Z) > 700, w = 4.4, top = q.D - S.R + 0.4, e = T(0.3, { id: m.id() }); for (const s of [-1, 1])
             m.tube([[q.X + q.nx * w * s * 1.3, q.g - 4, q.Z + q.ny * w * s * 1.3], [q.X + q.nx * w * s * 0.7, top, q.Z + q.ny * w * s * 0.7]], 0.55, 4, e); if (!far) {
             m.tube([[q.X - q.nx * w, top, q.Z - q.ny * w], [q.X + q.nx * w, top, q.Z + q.ny * w]], 0.6, 4, e);
@@ -99413,8 +99413,8 @@ System.register("proto3d/skystone", ["proto3d/mesh", "proto3d/flyover", "src/wor
         const S = STONE.flyover;
         let s = 0;
         const P = R.pts.map((q, i) => { const X = q.x - o.cx, Z = (q.y - o.cy) * o.ZS; if (i)
-            s += Math.hypot(q.x - R.pts[i - 1].x, (q.y - R.pts[i - 1].y) * o.ZS); return { X, Z, s }; }), hs = P.map(q => g(q.X, q.Z)).sort((a, b) => a - b), und = Math.max(hs[Math.floor(hs.length * 0.6)] + S.H, hs[hs.length - 1] + S.H * 0.62), plan = R.plan || (R.plan = flyover_js_1.flyoverPlan(s, S.PITCH, v => { let i = 1; while (i < P.length - 1 && P[i].s < v)
-            i++; return o.free(P[i].X + o.cx, P[i].Z / o.ZS + o.cy, S.ROAD); })), opt = { und, top: und + S.T, hw: S.hw, k: S.k, plan, ground: g };
+            s += Math.hypot(q.x - R.pts[i - 1].x, (q.y - R.pts[i - 1].y) * o.ZS); return { X, Z, s }; }), hs = P.map(q => g(q.X, q.Z)).sort((a, b) => a - b), und = Math.max(hs[Math.floor(hs.length * 0.6)] + S.H, hs[hs.length - 1] + S.H * 0.62), ok = v => { let i = 1; while (i < P.length - 1 && P[i].s < v)
+            i++; return o.free(P[i].X + o.cx, P[i].Z / o.ZS + o.cy, S.ROAD); }, plan = R.plan || (R.plan = clearPlan(flyover_js_1.flyoverPlan(s, S.PITCH, ok), ok)), opt = { und, top: und + S.T, hw: S.hw, k: S.k, plan, ground: g };
         flyover_js_1.flyDeck(m, P, opt);
         for (const f of flyover_js_1.flyPiers(m, P, opt))
             feet.push({ x: f.X + o.cx, y: f.Z / o.ZS + o.cy, r: f.r });
@@ -99451,6 +99451,7 @@ System.register("proto3d/skystone", ["proto3d/mesh", "proto3d/flyover", "src/wor
             stands = { aqueduct: k => k % 11 < 6 + Math.floor(5 * fr(Math.floor(k / 11) * 3.1)), arcade: k => k % 9 < 3 + Math.floor(4 * fr(Math.floor(k / 9) * 5.7 + 2)), stream: () => true };
             boxOf = P => ({ x0: Math.min(...P.map(q => q.x)), x1: Math.max(...P.map(q => q.x)), y0: Math.min(...P.map(q => q.y)), y1: Math.max(...P.map(q => q.y)) });
             rose = (m, q, tone, sd) => { const S = STONE.arcade, c = [q.X + q.nx * sd * (S.d + 0.12), q.D - 9, q.Z + q.ny * sd * (S.d + 0.12)], P = Array.from({ length: 10 }, (_, k) => { const a = k / 10 * Math.PI * 2 * -sd; return [c[0] + q.tx * Math.cos(a) * 3, c[1] + Math.sin(a) * 3, c[2] + q.ty * Math.cos(a) * 3]; }); m.poly(P, { ...NIGHT, id: m.id() }); };
+            exports_278("clearPlan", clearPlan = (pl, ok) => ({ ...pl, piers: pl.piers.map(v => (ok(v) ? v : [38, -38, 48, -48, 57, -57].map(d => v + d).find(ok))).filter(v => v !== undefined) }));
         }
     };
 });
@@ -108151,7 +108152,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_311, conte
 });
 System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/ruins", "proto3d/burn", "proto3d/ways", "proto3d/road_p9", "proto3d/solrise", "proto3d/burnfire", "proto3d/burnlook", "proto3d/burnrings", "proto3d/doortrail", "proto3d/ruin_quarter", "proto3d/ruinkit", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/ringthings", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "proto3d/ember", "proto3d/blackout", "proto3d/inktone", "src/world/arteries", "src/world/disc", "src/world/lake", "src/sprites/locations/canon", "src/world/potemkin", "src/world/placeStamp", "src/render/breath", "proto3d/shell", "proto3d/seam", "proto3d/looks", "proto3d/burnwords", "proto3d/plate", "proto3d/sky", "proto3d/under", "proto3d/under7", "proto3d/under2", "proto3d/under4", "proto3d/under1", "proto3d/under6", "src/render/mindfx", "proto3d/undersound", "proto3d/oversound", "proto3d/deedsound", "src/world/surface", "proto3d/rest", "proto3d/glassmoss", "src/world/idle", "src/world/whisper", "src/world/quietSound", "src/render/digital", "src/render/ghost", "proto3d/cart", "proto3d/cartmap", "proto3d/carteggs", "proto3d/edge", "proto3d/rot", "proto3d/rimfire", "proto3d/edgew", "src/core/time", "proto3d/fall", "proto3d/waste", "proto3d/talk", "proto3d/deeds", "proto3d/ux", "proto3d/heard", "proto3d/ear", "src/ui/liaison", "proto3d/wallhand", "proto3d/epochink", "src/world/inscriptions", "proto3d/firstwalk", "proto3d/skyline", "proto3d/skystone", "proto3d/pathways", "proto3d/archadds", "proto3d/tulip", "proto3d/sheet", "src/world/folkResidents", "src/world/sky", "src/world/names", "src/ui/signature", "src/content/folk_residents", "src/world/useActions", "src/world/relook"], function (exports_312, context_312) {
     "use strict";
-    var W, terrain_js_5, atlas_js_1, solid_js_1, archvol_js_2, noise_js_1, mesh_js_66, models_js_12, figures_js_2, trees_js_2, town_js_14, ruins_js_1, burn_js_9, ways_js_1, road_p9_js_1, solrise_js_2, burnfire_js_1, burnlook_js_2, burnrings_js_1, doortrail_js_2, ruin_quarter_js_1, ruinkit_js_8, townfar_js_3, wakehouse_js_4, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_2, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_2, ember_js_1, blackout_js_1, inktone_js_1, arteries_js_19, disc_js_62, lake_js_8, canon_js_5, potemkin_js_4, placeStamp_js_2, breath_js_9, shell_js_1, seam_js_3, looks_js_5, burnwords_js_2, plate_js_1, sky_js_20, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, OSND, deedsound_js_1, surface_js_1, rest_js_1, glassmoss_js_1, idle_js_2, whisper_js_3, quietSound_js_1, digital_js_4, ghost_js_3, cart_js_3, cartmap_js_1, carteggs_js_2, edge_js_2, rot_js_1, rimfire_js_1, edgew_js_2, time_js_27, fall_js_1, waste_js_1, TALK, DEEDS, ux_js_1, heard_js_1, ear_js_1, liaison_js_2, wallhand_js_1, epochink_js_1, inscriptions_js_3, firstwalk_js_1, skyline_js_1, skystone_js_1, pathways_js_1, archadds_js_1, tulip_js_1, sheet_js_1, folkResidents_js_5, sky_js_21, names_js_6, signature_js_2, folk_residents_js_3, useActions_js_17, relook_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, RECENTER_Y, farOff, RIM, LINES, strip, ROAD_BY, ALONG, roadPts, curZone, EDGE_Q, ROT_Q, FALL_Q, FALL_AS, EDGEW_Q, edgeSt, rot, edgeW, edgeWOut, edgeWSaid, rimOn, wordsShown, edgeWMesh, edgeWSim, DRIFT, seam, lastF, medBuf, MOON_INK, NIGHT_ROAD, CARRIERS, patBuf, PAT0, inkBuf, patOf, MED_Q, ringQ, SEAM_Q, UND, UNDER_Q, UNDER_FROM, CART_Q, SKY_PROBE, CART_STYLE, CART_STILL, CART_VIGN, CART_WALK, cart, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, downAt, RELOOK_KEY, saveRelook3, formBack, talkOf, SIT_REACH, DEED_REACH, deedT, DEED_Q, deedAge, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, BSTROKE, LOOK_BARE, LOOK_Q, LOOK_ON, lookHere, shell, worldUp, EYE, STAIR, LEDGE, WAKE_HOUR, DOOR_LINES, onDoorTrail, CRACKLE_R, EYE_SIT, WALK, RUN, NEAR, FAR, NEAR_WALL, WALL_BY, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, BREATHES, loc, formKeyOf, townSpot, ALL_BUILDS, skyRuns, skyStones, skyFree, underLine, SKY_BUSY, SKY_FORM, F0, AHEAD, burnNext, houseNext, bAt, EARTH, locBurns, TOPS, topOf, burntId, EMPTY_TOWN, townEmpty, APART, DUG, MOSS_S, SOOT_S, ASH_SAND, RUIN_SOOT, HOUSE_LAG, HOUSE_FAR, HOUSE_AWAY, HOUSE_REST, houseAt, houseWait, rimOfHouse, houseRim, inFrame, houseSeen, burntHouse, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, wholes, black, blackAt, S, HST, saveWoke, houseNow, CALM, TK, HEAR_ALL, HEAR_ON, EARS, HO, earOn, stoodFor, listening, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, sheet, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, POT_CONE, POT_TURN, POT_MEMORY, potT, potYaw, potPitch, potFakes, potReveal, potStill, lookStill, glassSoft, headSway, headSwayT, swayNow, potSeen, revealBuf, figMesh, moveMesh, solFig, solMem, solN, solMesh, solRise, solUp, solB, solFar, roamOf, roams, floors, solidBase, holeBase, rimAt, palAt, palOn, palStay, palPts, noGround, inPoly, archAt, pyres, hotBuf, hotNow, hotT, HOT, flameOf, blazeOf, TOUCH, hidAt, badFrames, probe2, epoch, canvasAlive, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, KEYS, keysShown, HINT, cartSmall, CART_PREP_MS, told, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, safeTop, cssPx, footing, sunClock, keys, staleKeys, stick, lookTouch, lookPend, LOOK_TOUCH, plateK, REST_Q, WHISPER_Q, GAZE_ON, SAYS, QUIET, rest, gaze, said, quietSwap, restOff, restNew, whispering, quietHeard, quietAt, quietLast, mossAll, mossJob, mossOf, mossPic, mossN, mossT, underOn, skullMark, restInfo, edgeFont, wantK, NEAR_TOWN, byTown, nearTown, AT_FIRE, atFire, firstWalk, hand, handMesh, PALM_Q, palmL, handLag, handYaw, handTickAt, handOn, fireAt, litOut, trailAt, palCrack, palEar, palEarAt, palHum, quietNow, LOOSE, SHUT, loose, nearWas, stuckT, holds, inSlab, SIDE, EAR, heard, FLOOR_OF, floorFoot, underFoot, crackClock, cracks, crackN, crackNow, useLab, lookAway, nameOld, lookLines, lookLine, lookTalk, pageAt, shutAt, evAt, lookOwn, lookKept, wallSpots, walls, formWalls, wallSay, lookShown, lookPlace, stampFalls, talk, refreshName, tickNow, SKY_TAG3, tulip, planeT, planeSt, TULIP_HOME, PLANE_Q, resLoc, deedLoud, nileTalk, papers, papersHeld, capTimer, ACT, lockOwn, escAt, mouseFine, radioOpen, lockSt, textPicked, lightBuf, lightBufS, lightK, lightG, EMPTY, dustBuf, dreamShown, solSparks, FADE_S, fadeMesh, STEP_BACK, FACE, LOOK_SIDE, poleBuf, POLES, home7, SAY_SEC, HOOKS, dbgOn;
+    var W, terrain_js_5, atlas_js_1, solid_js_1, archvol_js_2, noise_js_1, mesh_js_66, models_js_12, figures_js_2, trees_js_2, town_js_14, ruins_js_1, burn_js_9, ways_js_1, road_p9_js_1, solrise_js_2, burnfire_js_1, burnlook_js_2, burnrings_js_1, doortrail_js_2, ruin_quarter_js_1, ruinkit_js_8, townfar_js_3, wakehouse_js_4, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_2, TOWN_BUILDS, wrecks_js_1, life_js_2, render_js_2, ember_js_1, blackout_js_1, inktone_js_1, arteries_js_19, disc_js_62, lake_js_8, canon_js_5, potemkin_js_4, placeStamp_js_2, breath_js_9, shell_js_1, seam_js_3, looks_js_5, burnwords_js_2, plate_js_1, sky_js_20, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, OSND, deedsound_js_1, surface_js_1, rest_js_1, glassmoss_js_1, idle_js_2, whisper_js_3, quietSound_js_1, digital_js_4, ghost_js_3, cart_js_3, cartmap_js_1, carteggs_js_2, edge_js_2, rot_js_1, rimfire_js_1, edgew_js_2, time_js_27, fall_js_1, waste_js_1, TALK, DEEDS, ux_js_1, heard_js_1, ear_js_1, liaison_js_2, wallhand_js_1, epochink_js_1, inscriptions_js_3, firstwalk_js_1, skyline_js_1, skystone_js_1, pathways_js_1, archadds_js_1, tulip_js_1, sheet_js_1, folkResidents_js_5, sky_js_21, names_js_6, signature_js_2, folk_residents_js_3, useActions_js_17, relook_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, RECENTER_Y, farOff, RIM, LINES, strip, LET_GO, ROAM, ROAD_BY, ALONG, SIDE_BY, roadPts, curZone, EDGE_Q, ROT_Q, FALL_Q, FALL_AS, EDGEW_Q, edgeSt, rot, edgeW, edgeWOut, edgeWSaid, rimOn, wordsShown, edgeWMesh, edgeWSim, DRIFT, seam, lastF, medBuf, MOON_INK, NIGHT_ROAD, CARRIERS, patBuf, PAT0, inkBuf, patOf, MED_Q, ringQ, SEAM_Q, UND, UNDER_Q, UNDER_FROM, CART_Q, SKY_PROBE, CART_STYLE, CART_STILL, CART_VIGN, CART_WALK, cart, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, downAt, RELOOK_KEY, saveRelook3, formBack, talkOf, SIT_REACH, DEED_REACH, deedT, DEED_Q, deedAge, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, BSTROKE, LOOK_BARE, LOOK_Q, LOOK_ON, lookHere, shell, worldUp, EYE, STAIR, LEDGE, WAKE_HOUR, DOOR_LINES, onDoorTrail, CRACKLE_R, EYE_SIT, WALK, RUN, NEAR, FAR, NEAR_WALL, WALL_BY, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, BREATHES, loc, formKeyOf, townSpot, ALL_BUILDS, skyRuns, skyStones, skyFree, underLine, SKY_BUSY, SKY_FORM, F0, AHEAD, burnNext, houseNext, bAt, EARTH, locBurns, TOPS, topOf, burntId, EMPTY_TOWN, townEmpty, APART, DUG, MOSS_S, SOOT_S, ASH_SAND, RUIN_SOOT, HOUSE_LAG, HOUSE_FAR, HOUSE_AWAY, HOUSE_REST, houseAt, houseWait, rimOfHouse, houseRim, inFrame, houseSeen, burntHouse, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, wholes, black, blackAt, S, HST, saveWoke, houseNow, CALM, TK, HEAR_ALL, HEAR_ON, EARS, HO, earOn, stoodFor, listening, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, sheet, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, POT_CONE, POT_TURN, POT_MEMORY, potT, potYaw, potPitch, potFakes, potReveal, potStill, lookStill, glassSoft, headSway, headSwayT, swayNow, potSeen, revealBuf, figMesh, moveMesh, solFig, solMem, solN, solMesh, solRise, solUp, solB, solFar, roamOf, roams, floors, solidBase, holeBase, burnAtT, rimAt, palAt, palOn, palStay, palPts, noGround, inPoly, archAt, pyres, hotBuf, hotNow, hotT, HOT, flameOf, blazeOf, TOUCH, hidAt, badFrames, probe2, epoch, canvasAlive, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, KEYS, keysShown, HINT, cartSmall, CART_PREP_MS, told, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, safeTop, cssPx, footing, sunClock, keys, staleKeys, stick, lookTouch, lookPend, LOOK_TOUCH, plateK, REST_Q, WHISPER_Q, GAZE_ON, SAYS, QUIET, rest, gaze, said, quietSwap, restOff, restNew, whispering, quietHeard, quietAt, quietLast, mossAll, mossJob, mossOf, mossPic, mossN, mossT, underOn, skullMark, restInfo, edgeFont, wantK, NEAR_TOWN, byTown, nearTown, AT_FIRE, atFire, firstWalk, hand, handMesh, PALM_Q, palmL, handLag, handYaw, handTickAt, handOn, fireAt, litOut, trailAt, palCrack, palEar, palEarAt, palHum, quietNow, LOOSE, SHUT, loose, nearWas, stuckT, holds, inSlab, SIDE, EAR, heard, FLOOR_OF, floorFoot, underFoot, crackClock, cracks, crackN, crackNow, useLab, lookAway, nameOld, lookLines, lookLine, lookTalk, pageAt, shutAt, evAt, lookOwn, lookKept, wallSpots, walls, formWalls, wallSay, lookShown, lookPlace, stampFalls, talk, refreshName, tickNow, SKY_TAG3, tulip, planeT, planeSt, TULIP_HOME, PLANE_Q, resLoc, deedLoud, nileTalk, papers, papersHeld, capTimer, ACT, lockOwn, escAt, mouseFine, radioOpen, lockSt, textPicked, lightBuf, lightBufS, lightK, lightG, EMPTY, dustBuf, dreamShown, solSparks, FADE_S, fadeMesh, STEP_BACK, FACE, LOOK_SIDE, poleBuf, POLES, home7, SAY_SEC, HOOKS, dbgOn;
     var __moduleName = context_312 && context_312.id;
     function sideOf(x, y) {
         if (x > disc_js_62.TOWN.x1 && y < disc_js_62.TOWN.y0) {
@@ -108168,47 +108169,54 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         if (q < m)
             m = q;
     } return Math.sqrt(m); }
+    function linesAt(n, side, x, y) { const e = W.D.RING_EDGE[n], l = LINES[side] && LINES[side][n]; if (!l)
+        return [e, e, e, e]; const u = Math.max(0, Math.min(1, (roadAway(side, x, y) - ROAD_BY[0]) / (ROAD_BY[1] - ROAD_BY[0]))), near = 1 - u * u * (3 - 2 * u), a = e + l[0] * near, b = e + l[1] * near; return [a, b, Math.min(e, a, b), Math.max(e, a, b)]; }
     function lineStep(x, y, fresh = false) {
-        const q = strip, d = W.D.warpedDist(x, y), r = disc_js_62.ringAt(x, y), side = sideOf(x, y), L = LINES[side], s = Math.hypot(x - q.x, y - q.y), jump = fresh || s > 300;
-        let n = 0, a = 0, b = 0;
-        if (jump) {
+        const q = strip, d = W.D.warpedDist(x, y), r = disc_js_62.ringAt(x, y), side = sideOf(x, y), s = Math.hypot(x - q.x, y - q.y), jump = fresh || s > 300;
+        if (jump)
             q.vr = 1;
-            q.n = 0;
-        }
-        else if (s > 0)
+        else if (s > 0) {
             q.vr += ((d - q.d) / s - q.vr) * (1 - Math.exp(-s / 60));
+            q.way += s;
+        }
         q.d = d;
         q.x = x;
         q.y = y;
-        if (L && r >= 1 && r <= disc_js_62.RINGS)
-            for (const k of [r - 1, r]) {
-                const l = L[k], e = W.D.RING_EDGE[k];
-                if (!l || d <= e + Math.min(0, l[0]) || d > e + Math.max(0, l[1]))
-                    continue;
-                const u = Math.max(0, Math.min(1, (roadAway(side, x, y) - ROAD_BY[0]) / (ROAD_BY[1] - ROAD_BY[0]))), near = 1 - u * u * (3 - 2 * u);
-                a = e + l[0] * near;
-                b = e + l[1] * near;
-                if (d > Math.min(e, a) && d <= Math.max(e, b))
-                    n = k;
-            }
-        if (!n) {
-            q.n = 0;
-            q.last = r;
+        if (r < 1 || r > disc_js_62.RINGS) {
+            q.ring = 0;
             return;
         }
-        if (q.n !== n) {
-            q.n = n;
-            q.done = false;
-            q.ring = jump ? (d > a ? n + 1 : n) : q.last === n || q.last === n + 1 ? q.last : r;
+        if (jump || !q.ring || Math.abs(r - q.ring) > 1) {
+            q.ring = r;
+            q.hot = 0;
+            for (const n of [r - 1, r])
+                if (n >= 1 && n < disc_js_62.RINGS) {
+                    const [a, , lo, hi] = linesAt(n, side, x, y);
+                    if (d > lo && d <= hi)
+                        q.ring = d > a ? n + 1 : n;
+                }
+            return;
         }
-        if (!q.done && !jump && ((q.vr > ALONG && d > a && q.ring === n) || (q.vr < -ALONG && d <= b && q.ring === n + 1))) {
-            q.ring = q.ring === n ? n + 1 : n;
-            q.done = true;
+        for (const n of [q.ring, q.ring - 1]) {
+            if (n < 1 || n >= disc_js_62.RINGS)
+                continue;
+            const [a, b, lo, hi] = linesAt(n, side, x, y), out = q.ring === n;
+            if (q.hot === n && q.way > ROAM)
+                q.hot = 0;
+            if ((out ? d > hi + LET_GO : d <= lo - LET_GO) || (q.hot !== n && (out ? (d > a && q.vr > ALONG) || (d > hi && q.vr > -ALONG) : (d <= b && q.vr < -ALONG) || (d <= lo && q.vr < ALONG)))) {
+                q.ring = out ? n + 1 : n;
+                q.hot = n;
+                q.way = 0;
+                return;
+            }
         }
-        q.last = q.ring;
     }
-    function ringSeen(x, y) { const r = disc_js_62.ringAt(x, y); return strip.n && (r === strip.n || r === strip.n + 1) ? strip.ring : r; }
-    function zoneOf(x, y) { const r0 = ringSeen(x, y), r = r0 !== RIM ? r0 : curZone.ring > RIM ? RIM + 1 : RIM - 1; return { ring: r, side: r >= 1 ? sideOf(x, y) : 'town' }; }
+    function ringSeen(x, y) { const r = disc_js_62.ringAt(x, y); return strip.ring && r >= 1 && r <= disc_js_62.RINGS && Math.abs(r - strip.ring) <= 1 && Math.hypot(x - strip.x, y - strip.y) < 300 ? strip.ring : r; }
+    function sideSeen(x, y) { const s = sideOf(x, y), c = curZone.side; if (s === c || !c || c === 'town')
+        return s; for (let k = 0; k < 8; k++)
+        if (sideOf(x + Math.cos(k * Math.PI / 4) * SIDE_BY, y + Math.sin(k * Math.PI / 4) * SIDE_BY) === c)
+            return c; return s; }
+    function zoneOf(x, y) { const r0 = ringSeen(x, y), r = r0 !== RIM ? r0 : curZone.ring > RIM ? RIM + 1 : RIM - 1; return { ring: r, side: r >= 1 ? sideSeen(x, y) : 'town' }; }
     function mediumHere() { const m = seam_js_3.mediumOf(ringQ()); if (MED_Q === null && !UND && curZone.ring === disc_js_62.RINGS && edgeSt.near > 0)
         m[DRIFT] = Math.max(m[DRIFT], 0.5 * edgeSt.near); return m; }
     function nearNow() {
@@ -108235,9 +108243,10 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             if (Number.isFinite(l.x) && !l.archDraw && W.D.ringAt(l.x, l.y) >= 1)
                 glades.push({ x0: l.x - 3, x1: l.x + l.w + 3, y0: l.y + l.h - 9, y1: l.y + l.h + 9 });
         skyFree = skyline_js_1.freeOf(W.arteryLines.filter(l => l.kind === 'road' || l.kind === 'arc'), glades, walls);
-        skyRuns = skyline_js_1.chainsOf(W.arteryProps, skyline_js_1.freeOf(W.arteryLines.filter(l => l.kind !== 'sky'), glades, walls));
+        skyStones = skystone_js_1.stoneRuns(W.arteryLines, skyFree, W.heightAt, skyline_js_1.freeOf([], [], walls));
+        const decks = skyStones.filter(r => r.kind === 'flyover').flatMap(r => r.pts.map(p => ({ x0: p.x - 34, x1: p.x + 34, y0: p.y - 34, y1: p.y + 34 })));
+        skyRuns = skyline_js_1.chainsOf(W.arteryProps, skyline_js_1.freeOf(W.arteryLines.filter(l => l.kind !== 'sky'), [...glades, ...decks], walls));
         underLine = skyline_js_1.clearing(skyRuns);
-        skyStones = skystone_js_1.stoneRuns(W.arteryLines, skyFree, W.heightAt);
     }
     function sceneOf(key) {
         if (SCENES[key])
@@ -108349,6 +108358,13 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         }
         return W.heightAt(x, y);
     }
+    function fallPace(F) { const dt = S.t - burnAtT.t; if (dt > 1e-3 || dt < 0) {
+        const d = F - burnAtT.F;
+        if (dt > 0 && dt < 1 && d >= 0 && d < 50)
+            burnAtT.v += (d / dt - burnAtT.v) * Math.min(1, dt * 6);
+        burnAtT.F = F;
+        burnAtT.t = S.t;
+    } return 1 / Math.max(burnAtT.v, 0.02); }
     function solidsNow() { solidLocs = burn_js_9.burnsAt(burn_js_9.burnNow()) ? solidBase.filter(l => !(Number.isFinite(l.x) && locBurns(l) && burn_js_9.burnNow() > bAt(l) + 60 && !(burnrings_js_1.ringShare(l) > 0))) : solidBase; }
     function setHolesNow(sets = holeBase) { holeBase = sets; const on = sets.filter(q => !q.on || q.on()); R.setHoles({ ellipses: on.flatMap(q => q.ellipses), polys: on.flatMap(q => q.polys), till: on.flatMap(q => q.polys.map(() => q.till)) }); if (R.holes.dropped)
         console.warn('проёмов больше, чем берёт земля:', R.holes.dropped); }
@@ -109559,8 +109575,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     till(b);
                     w.build(m);
                 }
-                else if (F0 <= b + 420)
-                    kindle(burning, w.build, under, { one: b }, q => F0 >= q.b1);
+                else
+                    kindle(burning, w.build, under, { one: b, share: () => 1e3 });
             }
             if (m.count)
                 R.setModel('skyline', m.out());
@@ -112237,7 +112253,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 }
                 return hit && Math.hypot(X - S.x, (Y - S.y) * terrain_js_5.ZS) > 0.03 * Math.hypot(nx - S.x, (ny - S.y) * terrain_js_5.ZS) && free(X, Y) ? [X, Y] : null;
             };
-            const aslant = () => { const dx = nx - S.x, dz = (ny - S.y) * terrain_js_5.ZS; for (const a of [0.6, -0.6, 1.05, -1.05]) {
+            const aslant = () => { const dx = nx - S.x, dz = (ny - S.y) * terrain_js_5.ZS; for (const a of [0.6, -0.6, 1.05, -1.05, 1.4, -1.4]) {
                 const c = Math.cos(a) * 0.85, s = Math.sin(a) * 0.85, X = S.x + dx * c - dz * s, Y = S.y + (dx * s + dz * c) / terrain_js_5.ZS;
                 if (free(X, Y))
                     return [X, Y];
@@ -113539,7 +113555,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         for (const L of lights)
             if (L.go)
                 [L.X, L.Y, L.Z, L.k] = L.go();
-        const Fnow = burn_js_9.burnNow();
+        const Fnow = burn_js_9.burnNow(), fallK = fallPace(Fnow);
         palStep();
         const palL = palOn ? burnfire_js_1.palLights(Fnow, S.x, S.y, { cx: CX, cy: CY, ground: groundY }) : null;
         handDraw(eye, right, up, fwd, tanX, tanY, moving, tk);
@@ -113593,7 +113609,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             plate: pl, mis: plate_js_1.misregAt(pl, tk), scr: CALM ? null : plate_js_1.scratchUniforms(pl, tk / 60, R.w, R.h, plateK()), dry: plate_js_1.penDry(S.phase), tick: tk, glitch: sw ? sw.glitch : 0, gclock: seam_js_3.glitchClock(tk, CALM), seam: sw ? sw.u : null, med: medBuf, medLine: sw ? sw.medLine : 1, dark: darkF, frost: UND ? UND.frostScreen : 0,
             wind: [wca, wsa, wnd.s, tk], gust: [CX * wca + CY * wsa - wnd.phase, -CX * wsa + CY * wca, CX, 0],
             revealN: potN, reveal: revealBuf,
-            front: !UND && burn_js_9.burnsAt(Fnow) ? Fnow : undefined, world: [CX, CY * terrain_js_5.ZS], hot: !UND && burn_js_9.burnsAt(Fnow) ? hotStep(eye, Fnow) : null, flare: ember_js_1.flareOf(hand.kin) - 1, breath: breath_js_9.breathAt(tk, 0), pal: palOn ? { grow: (HEAR_ON ? 0.2 * heard_js_1.HEAR.bass : 0) + hand.kin, tick: tk, wind: [wca * wnd.s * 0.5, wsa * wnd.s * 0.5], pass: HST.inside ? null : [eye[0], eye[2], 1], calm: CALM } : null,
+            front: !UND && burn_js_9.burnsAt(Fnow) ? Fnow : undefined, fallK, world: [CX, CY * terrain_js_5.ZS], hot: !UND && burn_js_9.burnsAt(Fnow) ? hotStep(eye, Fnow) : null, flare: ember_js_1.flareOf(hand.kin) - 1, breath: breath_js_9.breathAt(tk, 0), pal: palOn ? { grow: (HEAR_ON ? 0.2 * heard_js_1.HEAR.bass : 0) + hand.kin, tick: tk, wind: [wca * wnd.s * 0.5, wsa * wnd.s * 0.5], pass: HST.inside ? null : [eye[0], eye[2], 1], calm: CALM } : null,
             medP: patBuf,
             ink: inkBuf,
             flames: rimOn && !UND ? { grow: HEAR_ON ? 0.2 * heard_js_1.HEAR.bass : undefined, tick: tk, open: edgeSt.open, wind: [wca * wnd.s, wsa * wnd.s], calm: CALM, pass: rimfire_js_1.rimPass(edgeSt, eye[0], eye[2]) } : null,
@@ -114120,7 +114136,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             RECENTER_Y = 2060, farOff = (dx, dy) => Math.hypot(dx, dy) > RECENTER || Math.abs(dy) > RECENTER_Y;
             RIM = disc_js_62.RINGS + 1;
             LINES = { north: { 3: [0, 190], 6: [-215, -60], 7: [-300, -60], 8: [-240, 0] }, west: { 6: [-240, 0], 7: [130, 400], 8: [0, 150] }, east: { 1: [0, 260], 5: [-120, 0], 6: [-120, 0], 7: [-230, 0] }, south: { 7: [90, 420], 8: [90, 450] }, plain: { 5: [0, 240], 7: [0, 230], 8: [60, 350] } };
-            strip = { n: 0, ring: 0, last: 0, done: false, d: 0, x: 0, y: 0, vr: 1 }, ROAD_BY = [90, 220], ALONG = 0.35, roadPts = {};
+            strip = { ring: 0, hot: 0, way: 0, d: 0, x: 0, y: 0, vr: 1 }, LET_GO = 380, ROAM = 900, ROAD_BY = [90, 220], ALONG = 0.35, SIDE_BY = 140, roadPts = {};
             curZone = { ring: -1, side: '' };
             EDGE_Q = Q.get('edge') === 'open', ROT_Q = Q.get('rot') !== null && Q.get('rot') !== '' && !isNaN(+Q.get('rot')) ? clamp(+Q.get('rot'), 0, 1) : null;
             FALL_Q = Q.get('fall') !== null && Q.get('fall') !== '' && !isNaN(+Q.get('fall')) ? Math.max(0, +Q.get('fall')) : null, FALL_AS = ['sand', 'ice', 'lake', 'junk'].includes(Q.get('fallAs')) ? Q.get('fallAs') : null;
@@ -114384,6 +114400,7 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
             roamOf = null, roams = [];
             floors = [];
             solidBase = W.locations, holeBase = [];
+            burnAtT = { F: 0, t: 0, v: 0 };
             rimAt = [0, 0];
             palAt = null, palOn = false, palStay = [], palPts = null;
             noGround = (x, y) => { const X = x - CX, Z = (y - CY) * terrain_js_5.ZS; for (const q of holeBase) {
