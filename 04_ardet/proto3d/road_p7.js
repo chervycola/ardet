@@ -22,15 +22,24 @@ const POST = 5;                                                                 
 export const RAYS = SLITS.map(([t, w, L], i) => { const a = Math.atan2(t, SQ.D), [dx, dz] = out(Math.sin(a), Math.cos(a)); return { i, dx, dz, w, L, r0: SQ.D / Math.cos(a) + 1.5 }; });
 export const POST_AT = [RAYS[POST].dx * (RAYS[POST].L + 1.8), RAYS[POST].dz * (RAYS[POST].L + 1.8)];
 
-// видна ли земля с верха щели: бугор на пути заслоняет — за ним ни полосы, ни луча. Счёт — раз на луч и на землю
-const shade = new WeakMap(), STEP = 4;
-function seen(g, q, r) { let all = shade.get(g); if (!all) shade.set(g, all = []); let V = all[q.i]; if (!V) { V = all[q.i] = []; const ys = g(0, 0) + SQ.BASE + SQ.SY + SQ.O; let top = -1e9; for (let r1 = q.r0; r1 <= q.L + STEP * 2; r1 += STEP) { const e = (g(q.dx * r1, q.dz * r1) - ys) / Math.max(1, r1 - q.r0 + 1.5); V.push(e >= top - 0.006); top = Math.max(top, e); } } return V[Math.max(0, Math.round((r - q.r0) / STEP))] !== false; }
+// где на пути луча тень бугра: [с какой дали, по какую]. Земля видна с верха щели — значит, светло; за гребнем ни полосы, ни луча. Счёт — раз на луч и на землю
+const shade = new WeakMap(), STEP = 4, FADE = 28;
+function darkOf(g, q) {
+  let all = shade.get(g); if (!all) shade.set(g, all = []); if (all[q.i]) return all[q.i];
+  const S = all[q.i] = [], ys = g(0, 0) + SQ.BASE + SQ.SY + SQ.O; let top = -1e9, was = true;
+  for (let r = q.r0; r <= q.L + STEP * 2; r += STEP) { const e = (g(q.dx * r, q.dz * r) - ys) / Math.max(1, r - q.r0 + 1.5), on = e >= top - 0.006; top = Math.max(top, e); if (was && !on) S.push([r - STEP / 2, 1e9]); if (on && !was) S.at(-1)[1] = r - STEP / 2; was = on; }
+  return S;
+}
+// сколько света на дали r: у гребня луч скользит и сходит на нет заранее — и шириной, и яркостью, — и так же набирает силу за тенью. Кончался разом — на бугре висел светлый лист
+const glow = (g, q, r) => darkOf(g, q).reduce((k, [a, b]) => Math.min(k, smooth((r < a ? a - r : r > b ? r - b : 0) / FADE)), 1);
 // полоса на земле от r0 до r1 вдоль луча: ложится по рельефу; edge — рваный ли край
 function strip(m, g, q, r0, r1, k, up, o, rag = 0, dim = null) {
-  const n = Math.max(1, Math.ceil((r1 - r0) / 5)), P = [], nx = -q.dz, nz = q.dx;
-  for (let j = 0; j <= n; j++) { const r = r0 + (r1 - r0) * j / n, end = rag ? cl((q.L - r) / 26) : 1, half = (0.35 + r * q.w * 0.5) * k * (rag ? 0.35 + 0.65 * Math.sqrt(end) : 1), a = rag * half * (roll(j, q.i) - 0.5), b = rag * half * (roll(j, q.i + 9) - 0.5), cx = q.dx * r, cz = q.dz * r;
+  const n = Math.max(1, Math.ceil((r1 - r0) / 5)), P = [], K = [], nx = -q.dz, nz = q.dx, hill = darkOf(g, q).length > 0, at = j => r0 + (r1 - r0) * j / n;
+  for (let j = 0; j <= n; j++) { const r = at(j), end = rag ? cl((q.L - r) / 26) : 1, cx = q.dx * r, cz = q.dz * r, wide = (0.35 + r * q.w * 0.5) * k * (rag ? 0.35 + 0.65 * Math.sqrt(end) : 1);
+    // у луча, что лезет на бугор, ширина — по земле, а не по плану: на крутом боку план давал полосу вдвое шире
+    const half = hill ? wide * (K[j] = glow(g, q, r)) / Math.hypot(1, (g(cx + nx * wide, cz + nz * wide) - g(cx - nx * wide, cz - nz * wide)) / (2 * wide)) : wide, a = rag * half * (roll(j, q.i) - 0.5), b = rag * half * (roll(j, q.i + 9) - 0.5);
     P.push([-half + a, 0, half + b].map(s => { const x = cx + nx * s, z = cz + nz * s; return [x, g(x, z) + up, z]; })); }
-  for (let j = 0; j < n; j++) if (seen(g, q, r0 + (r1 - r0) * (j + 0.5) / n)) for (let s = 0; s < 2; s++) m.quad(P[j][s], P[j + 1][s], P[j + 1][s + 1], P[j][s + 1], dim ? { ...o, emis: dim(r0 + (r1 - r0) * (j + 0.5) / n) } : o);
+  for (let j = 0; j < n; j++) if (!hill || K[j] + K[j + 1] > 0.08) for (let s = 0; s < 2; s++) m.quad(P[j][s], P[j + 1][s], P[j + 1][s + 1], P[j][s + 1], dim ? { ...o, emis: Math.max(0.002, dim(at(j + 0.5)) * (hill ? glow(g, q, at(j + 0.5)) : 1)) } : o);
 }
 // ── стена: бетон, залитый в опалубку ── три захватки по высоте, щиты по полстены; стык — неглубокая канавка, а не край доски: контур стену не режет (один номер на стену). Дырки стяжек — рядами
 const LIFT = [12.3, 24.7];                                                                 // где кончались захватки

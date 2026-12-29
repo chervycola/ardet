@@ -832,6 +832,7 @@ layout(location=4) in vec4 aBurn;     // огонь: мера, высота, р�
 uniform mat4 uVP;
 uniform vec4 uWind;   // ветер игры: куда дует (cos, sin), сила, тик
 uniform vec4 uGust;   // полосы порывов: сдвиг вдоль и поперёк ветра; начало осей сцены на карте (x) — для своей фазы дерева
+uniform vec3 uEye;    // глаз: от него — толщина провода
 out vec3 vW; out vec3 vN; flat out vec4 vAtt; out vec4 vPat; out vec4 vBurn;
 // шум порывов — тот же, что в игре (world/wind.js noise2): полосы посильнее идут по ветру
 float wh(vec2 i) { return fract(sin(i.x * 127.1 + i.y * 311.7) * 43758.5453); }
@@ -844,7 +845,10 @@ void main() {
   vec3 p = aPos; vec4 pat = aPat;
   // дерево: в графе узора — основание (x, z), −размах пряди, вес качания (trees.js buildTree). Ствол стоит, крону ведёт
   // ветер — наклон по силе порыва и свой качок (числа рисунка игры: 2,2 и 1,4), чуть поперёк и мелкая дрожь листвы
-  if (aPat.w != 0.0 || aPat.z < 0.0) {
+  if (aPat.w < -0.5) {                                      // провод (skyline.js wire): вблизи нитка, вдали толще, чтобы не рвалась на точки; x — доля провиса: середина ходит под ветром
+    p += aNrm * (clamp(0.08 + distance(p.xz, uEye.xz) * 0.00058, 0.15, 1.1) - 0.15);
+    p.xz += uWind.xy * (sin(uWind.w * 0.027 + aPat.y) * uWind.z * aPat.x * 1.1); pat = vec4(0.0);
+  } else if (aPat.w != 0.0 || aPat.z < 0.0) {
     vec2 dir = uWind.xy, across = vec2(-dir.y, dir.x), piv = aPat.xy;
     float n = wn(vec2((dot(piv, dir) + uGust.x) / 170.0, (dot(piv, across) + uGust.y) / 300.0));
     float s = uWind.z * (0.55 + 0.9 * n * n * (3.0 - 2.0 * n)), t = uWind.w, ph = (piv.x + uGust.z) * 0.07;
@@ -2270,7 +2274,8 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
       gl.useProgram(pm.p);
       gl.uniformMatrix4fv(pm.u.uVP, false, VP);
       { const w = F.wind || [1, 0, 0, 0], g = F.gust || [0, 0, 0, 0]; gl.uniform4f(pm.u.uWind, w[0], w[1], w[2], w[3]); gl.uniform4f(pm.u.uGust, g[0], g[1], g[2], g[3]); }   // тень качается вместе с деревом
-      if (!depthOnly) { setLight(pm, F); gl.uniform1f(pm.u.uHatch, F.hatch ? 1 : 0); gl.uniform1f(pm.u.uDry, F.dry || 0); gl.uniform3fv(pm.u.uEye, F.eye); }
+      if (!depthOnly) { setLight(pm, F); gl.uniform1f(pm.u.uHatch, F.hatch ? 1 : 0); gl.uniform1f(pm.u.uDry, F.dry || 0); }
+      gl.uniform3fv(pm.u.uEye, F.eye);                                             // и для тени: провод в ней той же толщины
       { const rn = F.revealN || 0; gl.uniform1i(pm.u.uRevealN, rn); if (rn) gl.uniform4fv(pm.u.uReveal, F.reveal); }
       setFire(pm, F);
       for (const m of R.models.values()) {

@@ -26,6 +26,11 @@ function hillside(m, g) {
     return Array.from({ length: N + 1 }, (_, j) => { const z = mix(z0, BACK, j / N), t = g(x, z), h = y + heap(x, z) + 0.5 * (roll(x, Math.round(z)) - 0.5) * cl((y + heap(x, z) - t) / 8), d = h - t; let Y = Math.max(h, t) + (Math.abs(d) < SOFT ? (SOFT - Math.abs(d)) ** 2 / (4 * SOFT) : 0); if (on && j < 3) Y = Math.max(t + 0.2, j ? cl(Y, on[2] + 0.3 - 0.5 * j, on[2] + 0.3 + j * 3) : on[2] + 0.3); return { x, z, Y: Y + 0.15, t, d, wall: j === 0 && (k < 0 || on) }; }); });
   const cell = (i, j) => [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]], keep = COL.slice(1).map((_, i) => Array.from({ length: N }, (_, j) => cell(i, j).some(q => q.d > -SOFT)));
   const full = (i, j) => [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]].every(([a, b]) => (b < 0 ? grid[i][j].wall : keep[a] && keep[a][b])); grid.forEach((R, i) => R.forEach((q, j) => { if (!full(i, j) && !q.wall) q.Y = q.t - 0.5; }));
+  // гребень земли местами острее клетки и выходит сквозь снег узкой прорезью — на теневом боку она белеет. Грань щупаем частой сеткой и поднимаем её углы над ним; край на стене и край под землёй
+  // стоят. Где гребень торчит выше BARE, он и есть склон — там снег его не прячет
+  const F = 8, BARE = 1.2, over = (c, f) => { let top = 0; for (let a = 0; a <= F; a++) for (let b = 0; b <= F - a; b++) { const w = [a / F, b / F, 1 - (a + b) / F], at = k => c[0].q[k] * w[0] + c[1].q[k] * w[1] + c[2].q[k] * w[2], e = g(at('x'), at('z')) + 0.25 - at('Y'); if (e > 0) { top = Math.max(top, e); if (f) f(w, e); } } return top; };
+  const T = []; keep.forEach((K, i) => K.forEach((on, j) => { const Q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => ({ q: grid[a][b], up: grid[a][b].wall ? 0 : 1, in: full(a, b) })); if (on && Q.every(c => c.in) && Q.some(c => c.q.Y - c.q.t < 7)) for (const c of [[Q[0], Q[1], Q[2]], [Q[0], Q[2], Q[3]]]) { const e = over(c); if (e > 0.12 && e < BARE) T.push(c); } }));
+  for (let pass = 0, worst = 1; pass < 8 && worst > 0.03; pass++) { worst = 0; for (const c of T) worst = Math.max(worst, over(c, (w, e) => { const n = c.reduce((v, q, i) => v + q.up * w[i] * w[i], 0); if (n > 0.02) c.forEach((q, i) => { q.q.Y += e * q.up * w[i] / n; }); })); }
   keep.forEach((K, i) => K.forEach((on, j) => { if (on) m.quad(...cell(i, j).map(q => [q.x, q.Y, q.z]), o); }));
 }
 function portal(m, g) {
@@ -135,13 +140,35 @@ function caseOf(m, g, shut) {
 const WET = [[0, 1.5, 8.5], [-0.5, 5, 9.5], [1, 9, 7], [0, 13, 4], [-2, 18, 2.4], [-1.4, 24, 1.8], [-3.4, 30, 1.3], [-3, 35, 0.4]];
 function wet(m, g) { const y0 = g(0, 0), o = { tone: 0.1, code: C.WATER, emis: 0, id: m.id() }, W = bend(WET.map(([x, z]) => [x, z]), 3), H = bend(WET.map(([, z, w]) => [w, z]), 3); for (let k = 0; k < W.length - 1; k++) { const q = (i, s) => { const r = Math.max(0.3, H[i][0]) * (0.82 + 0.36 * roll(i, s + 4)), x = W[i][0] + s * r, z = W[i][1]; return [x, (z < 2.3 ? Math.max(y0 + 0.03, g(x, z)) : g(x, z)) + 0.4, z]; }; m.quad(q(k, -1), q(k + 1, -1), q(k + 1, 1), q(k, 1), o); }
   m.quad([-GL.DW, y0 + 0.08, 2.1], [GL.DW, y0 + 0.08, 2.1], [GL.DW, y0 + 0.08, -GL.DEEP], [-GL.DW, y0 + 0.08, -GL.DEEP], o); }
-// ── дым ── вытолкнуло из-под двери понизу, дальше встаёт столбом: его видно и от очков, поверх склона. Клубы — одним пятном: ни граней, ни контура
-const PUFFS = 46, LAST_S = 30;
+// ── дым ── вытолкнуло из-под двери понизу клубом: его видно и от очков, поверх склона. Следом с четверть минуты тянет оттуда, где под дверь уходил шнур, — и тянет, как всякий дым: сперва
+// ровно, тонкими лентами, что вьются друг около друга то плашмя, то ребром; выше карниза ленты срываются в клубы, клубы нагоняют друг друга и редеют. Иссякает — и клубов
+// нет, лента доходит выше; под конец — нитка. Одним пятном: ни граней, ни контура
+const PUFFS = 30, BURST = 11, LAST_S = 30, STEP = 0.24, CALM_H = 22, BANDS = [[1, 0, 0, 16.5, 6], [0.55, 2.4, 0.4, 12, 5], [0.42, 4.3, 1, 9.5, 5]];   // CALM_H — докуда дым идёт ровно; ленты: толщина, сдвиг волны, когда пошла и иссякла, граней
+const drift = (c, s) => { const i = Math.floor(c); return mix(roll(i, s), roll(i + 1, s), smooth(c - i)); };                                       // гладкий жребий: соседние мерки сходятся
+const gas = e => ({ tone: 0, code: C.GROUND, emis: e, id: 0 });
+// где дым, вышедший t секунд назад: вперёд из-под двери и вверх; h — высота, вьётся волной, что едет вместе с ним
+const rise = t => 6.5 * t * (1 - Math.exp(-t * 2.6)) + 0.2 * t * t, stem = (s, t, h, wx, ph) => { const k = smooth(h / 13); return [1.6 - 2.4 * smooth(h / 20) + wx * (t * 0.12) ** 2 + 2.7 * k * Math.sin(0.27 * h - 1.75 * s + ph) + 3.4 * smooth(h / 36) * Math.sin(0.1 * h - 0.65 * s + 1 + ph * 0.35), 0.4 + h, -3 + 7.8 * (1 - Math.exp(-t * 1.5)) + 1.2 * k * Math.sin(0.25 * h - 1.65 * s + 1.9 + ph)]; };
+// клуб: ком с рваным краем
+const lump = (m, x, y, z, r, i, prof, o) => m.loft(prof.map(([q, h], j) => Array.from({ length: 7 }, (_, k) => { const a = i + k / 7 * TAU, n = roll(k + j * 7, i + 31), e = r * q * (0.8 + 0.42 * n); return [x + Math.sin(a) * e, y + r * h * (0.88 + 0.28 * n), z + Math.cos(a) * e]; })), o);
+const BIG = [[0.04, -0.86], [0.62, -0.66], [1, -0.05], [0.7, 0.6], [0.04, 0.86]], SMALL = [[0.04, -0.86], [0.9, -0.38], [0.94, 0.34], [0.04, 0.88]];
 function smoke(m, g, s, E) {
-  const y0 = g(0, 0), wx = (E.wx || 0.2) * 9; for (let i = 0; i < PUFFS; i++) { const burst = i < 11, born = burst ? 0.12 + i * 0.045 : 0.45 + (i - 11) * 0.4, t = s - born, life = burst ? 9 + 2 * roll(i, 2) : 11 - (i - 11) * 0.09; if (t <= 0 || t > life) continue;
-    const u = t / life, push = 1 - Math.exp(-t * 2.6), k = burst ? 1 : (1 - (i - 11) / 44) * (0.7 + 0.6 * roll(i, 6)), r = (1 + (burst ? 8.5 : 6.5) * k * Math.sqrt(u)) * (1 - smooth((u - 0.6) / 0.4)); if (r < 0.2) continue;
-    const x = (roll(i, 3) - 0.5) * 2 * (burst ? 7.5 + 7 * push : 4 + 5 * u) + wx * (t * 0.12) ** 2 + Math.sin(t * 0.8 + i * 1.7) * 1.6 * push, y = y0 + 0.6 + r * 0.6 + (burst ? 8.5 : 6.5) * t * push * push + (burst ? 0.28 : 0.2) * t * t, z = (burst ? 1 + 15 * push * (0.5 + 0.7 * roll(i, 4)) : 1 + 7 * push);
-    const o = { tone: 0, code: C.GROUND, emis: 0.62 * (1 - 0.5 * u), id: 0, smooth: true }; m.push().move(x, y, z).rotY(i); m.lathe([[0, -r * 0.86], [r * 0.62, -r * 0.66], [r, -r * 0.05], [r * 0.7, r * 0.6], [0, r * 0.86]], 7, o); m.pop(); }
+  const y0 = g(0, 0), wx = (E.wx || 0.2) * 9;
+  for (let i = 0; i < PUFFS; i++) {
+    const burst = i < BURST, j = i - BURST, t = s - (burst ? 0.12 + i * 0.045 : 0.45 + j * 0.4), life = burst ? 9 + 2 * roll(i, 2) : 11 - j * 0.09; if (t <= 0 || t > life) continue;
+    const u = t / life, push = 1 - Math.exp(-t * 2.6), h = rise(t), r = (burst ? 1 + 8.5 * Math.sqrt(u) : (1 - (j / 26) ** 2) * (0.75 + 0.5 * roll(i, 6)) * (1 + 6.5 * Math.sqrt(u)) * smooth((h - CALM_H) / 14)) * (1 - smooth((u - 0.6) / 0.4)); if (r < 0.2) continue;
+    if (burst) lump(m, (roll(i, 3) - 0.5) * 2 * (7.5 + 7 * push) + wx * (t * 0.12) ** 2 + Math.sin(t * 0.8 + i * 1.7) * 1.6 * push, y0 + 0.6 + r * 0.6 + 8.5 * t * push * push + 0.28 * t * t, 1 + 15 * push * (0.5 + 0.7 * roll(i, 4)), r, i, BIG, gas(0.62 * (1 - 0.5 * u)));
+    else { const [x, y, z] = stem(s, t, h, wx, 0), o = 0.35 * r; lump(m, x + (roll(i, 3) - 0.5) * 2 * o, y0 + y, z + (roll(i, 4) - 0.5) * 2 * o, r, i, SMALL, gas(0.62 * (1 - 0.5 * u))); } }
+  BANDS.forEach((q, i) => band(m, y0, s, wx, q, i));
+}
+// лента собрана из мерок: каждая вышла из щели в свой миг b и дальше едет сама — с толщиной и разрывами, что ей достались
+function band(m, y0, s, wx, [w, ph, b0, b1, K], i) {
+  let P = []; const B = [], out = () => { const Q = P; P = []; if (Q.length > 2) m.sweep(Q.map(p => p.at), (u, a, j) => { const p = Q[j], c = Math.cos(a - p.turn), n = Math.sin(a - p.turn); return p.r * 0.4 / Math.hypot(0.4 * c, n) * (0.85 + 0.3 * roll(Math.round(a / TAU * K), p.n)); }, K, gas(0.7)); };
+  for (let j = Math.max(0, Math.ceil((s - 8.4) / STEP)); j * STEP < Math.min(s, b1); j++) if (j * STEP >= b0) B.push([j * STEP, j]); if (s > b0 && s < b1) B.push([s, 0]);
+  for (const [b, n] of B) {
+    const t = s - b, h = rise(t), top = 34 + 26 * smooth((b - 4) / 6), age = b - b0; if (h > top * 1.25) { out(); continue; } const give = smooth(age / 0.4) * mix(1.6, 1, smooth((age - 1) / 2.5)) * (1 - 0.8 * smooth((age - 4) / (b1 - b0 - 4))) * (b > b1 - 0.4 ? 0.3 : 1);
+    const r = w * (0.5 + 0.036 * h) * give * (0.72 + 0.56 * drift(b * 1.1, 70 + i)) * smooth((drift(b * 1.35, 60 + i) + 1.1 - 1.15 * h / top) * 4) * (1 - smooth((h / top - 0.85) / 0.4)); if (r < 0.06 && t > 0.1) { out(); continue; }
+    const at = stem(s, t, h, wx, ph); at[1] += y0; P.push({ at, r: Math.max(0.1, r), turn: 0.17 * h - 1.2 * s + ph, n }); }
+  out();
 }
 // ── огонёк ── сидит на конце шнура: язычок, искры, ниточка дыма. Стоит на месте: ждёт
 function spark(m, g, tk, E) {

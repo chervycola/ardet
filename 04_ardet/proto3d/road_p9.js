@@ -78,15 +78,29 @@ function burst(m, f) { if (!(f > 0 && f < 1)) return; const id = m.id(), up = Ma
   for (let k = 0; k < 34; k++) { const a = k / 34 * TAU + roll(k, 51) * 0.5, lean = 0.12 + 0.62 * roll(k, 52), H = (30 + 88 * roll(k, 53) ** 1.4) * (1.25 - lean) * up, lo = cl(f * 1.5 - 0.35), at = q => [LAKE.HX + Math.cos(a) * (3 + 9 * roll(k, 55) + lean * H * q ** 1.7), 0.6 + H * q * (1.12 - 0.12 * q), LAKE.HZ + Math.sin(a) * (3 + 9 * roll(k, 55) + lean * H * q ** 1.7) * 0.92]; if (H < 2) continue;
     m.tube([at(lo * 0.7), at(lo * 0.7 + 0.25 * (1 - lo * 0.7)), at(lo * 0.7 + 0.6 * (1 - lo * 0.7)), at(1)], u => (0.9 + 1.5 * roll(k, 54)) * (1 - u) ** 0.8 * (1 - 0.5 * f) + 0.04, 4, { ...BONE, id });
     for (let d = 0; d < 3; d++) { const q = 1.04 + 0.13 * d + 0.1 * roll(k, 57 + d), [x, y, z] = at(q), fall = 120 * Math.max(0, f - 0.45) ** 2 * (1 + d * 0.3), r = 0.35 + 0.5 * roll(k, 60 + d); if (y - fall > 0.8) m.push().move(x, y - fall, z).lathe([[0, -r], [r, 0], [0, r * 1.3]], 4, { ...BONE, id }).pop(); } } }
-// струи рвутся и ползут вверх: сплошная струя читалась стеблем камыша, а не паром
-function steam(m, age, t, wind, wx) {
-  const k0 = Math.min(1, age / 3) * (1 - age / SUN2.FOG); if (!(k0 > 0)) return; const id = m.id(), o = { tone: 1, code: C.BONE, emis: 0, id };
-  const thick = 0.3 + 0.75 * cl(1 - age / 16);                                           // первые секунды пар валит — виден и от стены огня
-  for (let i = 0; i < 11; i++) {
-    const x0 = LAKE.HX + (roll(i, 61) - 0.5) * LAKE.R * 1.4, z0 = LAKE.HZ + (roll(i, 62) - 0.5) * LAKE.R * 1.1, H = (24 + 32 * roll(i, 63)) * k0, n = 16, sp = 0.32 + 0.2 * roll(i, 64);
-    const at = u => { const w = 0.6 + 7 * u * u; return [x0 + wx * wind * 60 * u * u + Math.sin(u * 7.5 - t * 1.1 + i * 2.1) * w, 0.8 + H * u, z0 + Math.cos(u * 6.1 - t * 0.8 + i) * w * 0.7]; };
-    const go = (t * sp + roll(i, 65)) % (1 / n * 3);                                        // рисунок разрывов едет вверх вместе с паром
-    for (let s = -3; s < n; s++) { if (((s % 3) + 3) % 3 === 2) continue; const a = cl(s / n + go), b = cl((s + 0.92) / n + go); if (b - a < 0.01) continue; const u = (a + b) / 2, r = thick * (0.35 + 1.1 * u) * (1 - u) ** 0.8; if (r < 0.06) continue; m.tube([at(a), at(u), at(b)], q => r * Math.sin(Math.PI * (0.12 + 0.76 * q)), 4, o); }
+// ── пар ── первые секунды — низкое сплошное облако над самой водой: клубы серым растром, без граней и контура; у воды каждый гаснет в черноту, а верх рассыпается точками — края нет. Потом редеет
+// клуб за клубом, под ним открывается чёрный круг, и минуту ещё парит вода. Струи — только издали: вблизи тонкая читалась щепкой, а рваная и с дороги — пунктиром
+const VAPOR = { N: 12, K: 10, EDGE: 140, JETS: 3, THICK: 4, THIN: 12, NEAR: 60 }, PUFF = [[1.03, 0], [1, 0.13, 0.46, 0.12], [0.94, 0.31, 0.78, 0.32], [0.82, 0.54, 0.95, 0.58], [0.62, 0.77, 1, 0.82], [0.34, 0.94, 1, 0.97], [0.01, 1, 1, 1]];   // PUFF — кольца клуба снизу вверх: радиус, высота, доля света у густого и у осевшего
+function steam(m, f, t0, E) {
+  const { HX, HZ, R } = LAKE, V = VAPOR, k0 = 1 - f / SUN2.FOG; if (!(f > 0.25 && k0 > 0)) return; const t = t0 * (E.calm ? 0.3 : 1), wind = (E.wx || 0) * (E.wind || 0), P = [];
+  for (let i = 0; i < V.N; i++) {
+    const q = (i + 0.5) / V.N, a0 = i * 2.39996 + 0.3, s = f - 0.25 - 0.7 * q; if (s <= 0) continue; const die = V.THICK + (V.THIN - V.THICK) * roll(i, 81), thin = smooth((f - die) / 5), left = (0.55 + 0.35 * roll(i, 82)) * smooth(k0 * 2.4);
+    const r = (10.5 + 4 * roll(i, 83)) * (1.12 - 0.34 * q) * (1 - Math.exp(-s * 1.7)) * mix(1, left, thin); if (r < 0.8) continue;
+    const rr = R * 0.64 * Math.sqrt(q) * (1 - Math.exp(-f * 1.9)), x = HX + Math.cos(a0) * rr + wind * (3 + 0.8 * Math.min(s, 12)) + Math.sin(t * 0.31 + i) * 1.4, z = HZ + Math.sin(a0) * rr * 0.92 + Math.cos(t * 0.27 + i * 1.7) * 1.4, h = r * mix(0.7 + 0.42 * roll(i, 84), 0.24, thin), lit = mix(0.54 + 0.1 * (roll(i, 86) - 0.5), 0.45, thin); P[i] = [x, z, r, h, thin];
+    m.loft(PUFF.map(([c, y], j) => Array.from({ length: V.K }, (_, k) => { const a = k / V.K * TAU, w = r * c * (1 + 0.16 * Math.sin(a * 2 + i * 1.7 + t * 0.21) + 0.11 * Math.sin(a * 3 - i * 2.3 + j * 0.7 - t * 0.34) + 0.05 * Math.sin(a * 4 + t * 0.7 + i)); return [x + Math.sin(a) * w, 0.66 + h * y * (1 + 0.12 * Math.sin(a * 2 + i + t * 0.4)), z + Math.cos(a) * w]; })), { id: 0, inks: (_, j) => ({ tone: 0, code: C.GROUND, emis: 0.02 + lit * mix(PUFF[j + 1][2], PUFF[j + 1][3], thin) }) });
+  }
+  // точка — квадратик лицом к глазу, на экране всегда одной меры
+  const o = { ...BONE, id: m.id() }, dot = (x, y, z, k) => { const dx = E.x - x, dz = E.z - z, l = Math.hypot(dx, dz) || 1, d = Math.hypot(l, E.y - y), w = d * 0.0027 * k, ux = dz / l * w, uz = -dx / l * w; if (d < 14) return; m.quad([x - ux, y - w, z - uz], [x + ux, y - w, z + uz], [x + ux, y + w, z + uz], [x - ux, y + w, z - uz], o); };
+  for (let i = 0; i < V.EDGE; i++) if (P[i % V.N]) {
+    const [x, z, r, h, thin] = P[i % V.N], T0 = 3.5 + 3 * roll(i, 91), c = t / T0 + roll(i, 92), n = Math.floor(c), u = c - n, a = roll(i, 93 + n % 7) * TAU, e = 0.35 + 1.1 * roll(i, 101 + n % 5), l = 0.9 + 0.7 * u * u + 0.2 * u; if (roll(i, 95) < thin * 0.6) continue;
+    dot(x + Math.cos(a) * Math.cos(e) * r * l + wind * 9 * u * u, 0.8 + Math.sin(e) * h * l + (1.5 + 4 * roll(i, 96)) * u * u, z + Math.sin(a) * Math.cos(e) * r * l, 1.25 * Math.sin(Math.PI * (0.18 + 0.78 * u)));
+  }
+  // подошёл — струи оседают в облако, а не тончают до волоска
+  const far = smooth((Math.hypot(E.x - HX, E.z - HZ) - V.NEAR) / 45) * smooth((f - 2.4) / 3.5); if (!(far > 0.05)) return;
+  for (let i = 0; i < V.JETS; i++) {
+    const a = i * 2.39996 + 1, L = (30 + 26 * roll(i, 63)) * far * (0.5 + 0.5 * k0), at = u => [HX + Math.cos(a) * R * 0.5 + wind * (18 + 60 * u) * u + Math.sin(u * 5.4 - t * 0.55 + i * 0.7) * (0.6 + 4.2 * u), 10 + L * u, HZ + Math.sin(a) * R * 0.45 + Math.cos(u * 4.4 - t * 0.45 + i) * (0.6 + 3.4 * u)], wide = u => (0.35 + 0.65 * far) * (0.8 + 2.6 * u) * (0.6 + 0.4 * k0) * (1 - smooth((u - 0.45) / 0.55)) * (0.8 + 0.4 * Math.sin(u * 13 - t * 1.3 + i * 2)) + 0.02;
+    m.loft(Array.from({ length: 11 }, (_, j) => { const u = j / 10, [x, y, z] = at(u), w = wide(u); return m.ring(4, y, w, w, i).map(q => [q[0] + x, q[1], q[2] + z]); }), { id: 0, inks: (_, j) => ({ tone: 0.08, code: C.GROUND, emis: 0.6 - 0.032 * j }) });
+    for (let k = 0; k < 30; k++) { const u = (t * (0.05 + 0.02 * roll(i, 64)) + k / 30 + 0.02 * roll(k, i)) % 1; if (roll(k, i + 7) > far * (0.4 + 0.6 * k0)) continue; const [x, y, z] = at(u), w = 1 + 6 * u; dot(x + (roll(k, i + 11) - 0.5) * w, y, z + (roll(k, i + 13) - 0.5) * w, (1.25 - 0.45 * u) * (1 - smooth((u - 0.8) / 0.2))); }
   }
 }
 // след в небе: две полосы рядом, расходятся и рвутся; через минуту с небольшим их нет. Самого камня не показываем
@@ -109,7 +123,7 @@ export function liveLake(m, tk, E, g, mem) {
   if (due(E) && !E.paper && t - mem.t0 > 2 && d < LAKE.NEAR && d > 40 && (E.vel || 0) > 20) { st.t = 0; st.at = st.now; try { localStorage.setItem(KEY, '1'); } catch (e) { /* не запомнится — случится ещё раз */ } }   // закрыл страницу до удара — второй вспышки не будет: придёт к готовой полынье
   if (st.t !== null) { if (st.t > 0.35) trail(m, st.t - 0.35);
     const f = st.t - SUN2.HUSH; if (f > 0 && !mem.boom && !load()) { if (!clear) st.at += f; else { mem.boom = true; keep(); sound(E, 'удар', BOOM, LAKE.HX, LAKE.HZ, { R: 2600, lv: 0.5 }); sound(E, 'лёд', CRACK, LAKE.HX, LAKE.HZ, { R: 900, lv: 0.16, at: 0.12 }); } }
-    if (mem.boom) { const u = cl(f / SUN2.OPEN); hole(m, u); burst(m, f / 2.4); steam(m, Math.max(0, f - 0.5), t, E.wind || 0, E.wx || 0); if (f > SUN2.FOG) mem.old = true; }
+    if (mem.boom) { const u = cl(f / SUN2.OPEN); hole(m, u); burst(m, f / 2.4); steam(m, f, t, E); if (f > SUN2.FOG) mem.old = true; }
     else if (load() && !built) hole(m); }
   else if (load() && !built) hole(m);
 }

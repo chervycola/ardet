@@ -22,9 +22,10 @@ const CA = Math.cos(OVAL.AX), SA = Math.sin(OVAL.AX);
 // овал ↔ земля: p — поперёк, q — вдоль лучей (к щитам — минус)
 const ground = (p, q) => [p * CA + q * SA, -p * SA + q * CA]; export const inOval = (x, z) => [(x * CA - z * SA) / OVAL.A, (x * SA + z * CA) / OVAL.B];
 const HOME = v.unit([HEART.x - AT[0], 180, HEART.y - AT[1]]);                                                        // середина мира: далеко на юге, у самой земли
-// дорога через овал — чтобы ни скамья, ни трава на неё не встали и тропа не пропала под проталиной
-const ROAD = [[79, 95], [55, 74], [32, 51], [14, 26], [2, -1], [-14, -26], [-37, -49], [-61, -70]];
-const offRoad = (x, z) => { let b = 1e9; for (let i = 0; i < ROAD.length - 1; i++) { const [x0, z0] = ROAD[i], dx = ROAD[i + 1][0] - x0, dz = ROAD[i + 1][1] - z0, t = cl(((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz)); b = Math.min(b, Math.hypot(x - x0 - dx * t, z - z0 - dz * t)); } return b; };
+// дорога мира в мерах вещи (world.js arteryLines road:north): через овал и дальше, между щитами — чтобы ни скамья, ни трава, ни валик на неё не встали и тропа не пропала под проталиной
+const ROAD = [[82, 124], [28, 59], [14, 33], [0, -6], [-11, -28], [-29, -52], [-65, -92], [-81, -117], [-87, -141], [-84, -194], [-90, -260]];
+const offLine = ([x0, z0], [x1, z1], x, z) => { const dx = x1 - x0, dz = z1 - z0, t = cl(((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz)); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t); };
+const offRoad = (x, z) => { let b = 1e9; for (let i = 0; i < ROAD.length - 1; i++) b = Math.min(b, offLine(ROAD[i], ROAD[i + 1], x, z)); return b; };
 
 // ── свет ── k — сила 0…1, each — у каждого щита своя, off — на сколько ушло его пятно (в долях овала)
 export function lightOf(E, tk) {
@@ -63,7 +64,7 @@ const mote = (m, P, q, eye, o) => { const dx = P[0] - eye[0], dz = P[2] - eye[2]
 const DUST = 60, RAYS = 9, DASH = 8, NEAR = 72;
 const rayOf = (gm, F, L, i) => (a, b, u, low = false) => { const A = onto(F, a * SH.W / 2, b * SH.H / 2, 1.5), [x, z] = ground((a + L.off[i][0]) * OVAL.A * 0.94, (-b + L.off[i][1]) * OVAL.B * 0.94), B = [x, (low ? gm(x, z) : gm(0, 0)) + 0.8, z]; return v.add(A, v.sub(B, A), u); };
 const rayEnds = (at, i, k) => { const c = -1 + 2 * (k + 0.5 + 0.6 * (roll(k, i + 80) - 0.5)) / RAYS; return [at(c, -1, 0), at(c * 0.94, 0.5 + 0.4 * roll(k, i + 90), 1, true)]; };
-const dashes = (at, i, f) => { for (let k = 0; k < RAYS; k++) { const [A, B] = rayEnds(at, i, k), D = v.sub(B, A); for (let j = 0; j < DASH; j++) { const q = k * 17 + j, u0 = (j + 0.45 * roll(q, i + 60)) / DASH, u1 = u0 + (0.38 + 0.34 * roll(q, i + 61)) / DASH; f(v.add(A, D, u0), v.add(A, D, u1), q); } } };
+const dashes = (at, i, f, n = DASH, more = 0) => { for (let k = 0; k < RAYS; k++) { const [A, B] = rayEnds(at, i, k), D = v.sub(B, A); for (let j = 0; j < n; j++) { const q = k * 17 + j, u0 = (j + 0.45 * roll(q, i + 60)) / n, u1 = u0 + (0.38 + more + 0.34 * roll(q, i + 61)) / n; f(v.add(A, D, u0), v.add(A, D, u1), q); } } };
 function beam(m, gm, F, L, i, eye, tk, calm) {
   const e = L.each[i] * L.k, at = rayOf(gm, F, L, i);
   if (e > 0.06) { const o = G(1, 0.95, 246), wide = (P, q) => { const d = Math.hypot(...v.sub(P, eye)); return Math.min(0.36, d * 0.0016) * (0.55 + 0.6 * roll(q, i + 70)) * (L.day ? 1 : 0.4 + 0.7 * e) * smooth((d - NEAR) / 60); }; dashes(at, i, (P, Q, q) => { const w0 = wide(P, q), w1 = wide(Q, q); if (Math.max(w0, w1) > 0.02) thread(m, P, Q, w0, w1, eye, o); }); }
@@ -90,19 +91,38 @@ export function bedOver(gm, R) {
   for (let pass = 0; pass < 6; pass++) { let worst = 0; for (const { pts: q } of cells) for (let t = 1; t < q.length - 1; t++) { const A = q[0], B = q[t], D = q[t + 1]; for (let i = 0; i <= FEEL; i++) for (let j = 0; j <= FEEL - i; j++) { const u = i / FEEL, w = j / FEEL, o = 1 - u - w, e = gm(A[0] * o + B[0] * u + D[0] * w, A[2] * o + B[2] * u + D[2] * w) + LIE * 0.6 - (A[1] * o + B[1] * u + D[1] * w); if (e > 0) { worst = Math.max(worst, e); const f = e / (o * o + u * u + w * w); A[1] += f * o; B[1] += f * u; D[1] += f * w; } } } if (worst < 0.03) break; }
   return cells;
 }
-const beds = new WeakMap();
+// клетка снаружи овала у дороги режется по её кромкам: полотно и под светом идёт ровной полосой, а не углами клеток → [[точки, дорога ли], …]
+const WAY_W = 7, split = (P, f) => { const A = [], B = []; P.forEach((p, i) => { const q = P[(i + 1) % P.length], a = f(p), b = f(q); (a >= 0 ? A : B).push(p); if ((a < 0) !== (b < 0)) { const c = v.add(p, v.sub(q, p), a / (a - b)); A.push(c); B.push(c); } }); return [A, B]; };
+function byWay(pts) {
+  const cx = pts.reduce((n, p) => n + p[0], 0) / pts.length, cz = pts.reduce((n, p) => n + p[2], 0) / pts.length; let best = 1e9, S = null; for (let i = 0; i < ROAD.length - 1; i++) { const d = offLine(ROAD[i], ROAD[i + 1], cx, cz); if (d < best) { best = d; S = [ROAD[i], ROAD[i + 1]]; } }
+  const [[x0, z0], [x1, z1]] = S, l = Math.hypot(x1 - x0, z1 - z0), side = p => ((p[0] - x0) * (z1 - z0) - (p[2] - z0) * (x1 - x0)) / l, [L, rest] = split(pts, p => side(p) - WAY_W), [M, R] = split(rest, p => side(p) + WAY_W); return [[L, false], [M, true], [R, false]].filter(q => q[0].length > 2);
+}
+const beds = new WeakMap(), NIGHT_WAY = 1.15;                                             // светлота полотна дорог ночью — как у земли (render.js NIGHT_ROAD_TONE): клетки снаружи овала видны только ночью
 function bedOf(gm) {
   let B = beds.get(gm); if (B) return B; const snow = gm.tone ?? 0.84;
-  // дорога в проталине талая — темнее той же дороги снаружи, но светлее голой земли по бокам: тропа не теряется
-  B = bedOver(gm, BED).map(c => { const a = (angOf(c.k) + angOf(c.k + 1)) / 2, rm = (c.r0 + c.r1) / 2, wet = c.r1 <= 1, rim = !wet && c.r0 === 1, [x, z] = edge(rm, a), tone = wet ? mix(0.3, 0.16 + 0.14 * roll(c.k, Math.round(c.r0 * 50)), smooth((offRoad(x, z) - 5) / 8)) * (c.r1 > 0.95 ? 0.6 : 1) : mix(snow * 0.5, snow, smooth((offRoad(x, z) - 5) / 5)); return { wet, rim, tone, p: Math.sin(a) * rm * rag(a), q: Math.cos(a) * rm * rag(a), pts: c.pts }; });
+  // дорога в проталине талая — темнее той же дороги снаружи, но светлее голой земли по бокам: тропа не теряется. rime — светлота ночью: край проталины схватывает инеем, клетками, и к снегу он сходит
+  // постепенно, а не чёрным серпом там, откуда ушёл свет
+  B = bedOver(gm, BED).flatMap(c => { const a = (angOf(c.k) + angOf(c.k + 1)) / 2, rm = (c.r0 + c.r1) / 2, wet = c.r1 <= 1, rim = !wet && c.r0 === 1, [x, z] = edge(rm, a), tone = wet ? mix(0.3, 0.16 + 0.14 * roll(c.k, Math.round(c.r0 * 50)), smooth((offRoad(x, z) - 5) / 8)) * (c.r1 > 0.95 ? 0.6 : 1) : snow, one = { wet, under: rim && c.pts.every(p => offRoad(p[0], p[2]) > 15), tone, rime: mix(tone, (offRoad(x, z) < WAY_W ? NIGHT_WAY : snow) * (0.26 + 0.34 * roll(c.k, 57)), smooth((rm - 0.82) / 0.16)), p: Math.sin(a) * rm * rag(a), q: Math.cos(a) * rm * rag(a), pts: c.pts }; return wet || one.under || c.pts.every(p => offRoad(p[0], p[2]) > 16) ? [one] : byWay(c.pts).map(([pts, way]) => ({ ...one, pts, tone: way ? NIGHT_WAY : snow })); });
   beds.set(gm, B); return B;
+}
+// снежный валик по краю проталины: внутри срез, снаружи скат. У дороги сходит на нет — там его стоптали
+const RIM = 64, ridge = a => 1.5 + 0.9 * Math.sin(a * 5) + 0.6 * Math.sin(a * 11), LAMP = [SH.AT.reduce((s, p) => s + p[0] / 3, 0), SH.UP, SH.AT.reduce((s, p) => s + p[1] / 3, 0)];
+function rimOf(gm) {
+  const B = bedOf(gm); if (B.rim) return B.rim; const R = B.rim = { m: new Mesh(), of: [] }, snow = { tone: (gm.tone ?? 0.84) * 1.05, code: C.GROUND, emis: 0, id: 0 }, P = (r, a, up) => { const [x, z] = edge(r, a); return [x, gm(x, z) + up, z]; };
+  // k — сколько света берёт бок: к щитам лицом — весь, от них — половину; dusk — светлота ночью: днём срез печатается штрихом, а ночью он — тот же снег, что рядом, и той же печатью
+  const side = (pts, o, r, a, dusk) => { const at = R.m.a.length; R.m.quad(...pts, o); const n = R.m.n.slice(-3), c = [0, 1, 2].map(i => (pts[0][i] + pts[1][i] + pts[2][i] + pts[3][i]) / 4); R.of.push({ at, to: R.m.a.length, tone: o.tone, code: o.code, dusk, p: Math.sin(a) * r * rag(a), q: Math.cos(a) * r * rag(a), k: 0.5 + 0.5 * Math.max(0, v.dot(n, v.unit(v.sub(LAMP, c)))) }); };
+  const at = Array.from({ length: RIM + 1 }, (_, k) => { const a = k / RIM * TAU, w = smooth((offRoad(...edge(1.04, a)) - 8) / 9), on = (r, up) => P(1 + r * w, a, mix(0.3, up, w)); return { a, w, foot: on(0, 0.3), top: on(0.035, ridge(a)), out: on(0.12, 0.2) }; });
+  for (let k = 0; k < RIM; k++) { const A = at[k], E = at[k + 1], a = (A.a + E.a) / 2; if (A.w + E.w < 0.02) continue; side([A.foot, E.foot, E.top, A.top], { ...T(0.3), id: 250 }, 1.02, a, 0.7); side([A.top, E.top, E.out, A.out], snow, 1.08, a, snow.tone); }
+  return R;
 }
 export function bedMesh(gm) { const m = new Mesh(); for (const c of bedOf(gm)) if (c.wet) m.poly(c.pts, G(c.tone, 0, 1)); return m; }
 function patch(m, gm, L) {
   const B = bedOf(gm), id = m.id();
   if (!B.T) { B.T = new Mesh(); for (const c of B) if (c.wet) { c.at = B.T.a.length; B.T.poly(c.pts, G(c.tone, 0, 1)); c.to = B.T.a.length; } }
-  const A = B.T.a, up = L.day ? 0.16 : 0.9; for (const c of B) if (c.wet) { const e = Math.max(0.002, shine(L, c.p, c.q) * up); for (let k = c.at + 3; k < c.to; k += 4) A[k] = e; } m.stamp(B.T, { id });
-  if (!L.day) for (const c of B) if (!c.wet && !c.rim) { const e = shine(L, c.p, c.q); if (e > 0.03) m.poly(c.pts, G(c.tone, e * 0.6, id)); }
+  const A = B.T.a, up = L.day ? 0.16 : 0.9; for (const c of B) if (c.wet) { const e = Math.max(0.002, shine(L, c.p, c.q) * up), tone = L.day ? c.tone : mix(c.tone, c.rime, L.k); for (let k = c.at; k < c.to; k += 4) { A[k] = tone; A[k + 3] = e; } } m.stamp(B.T, { id });
+  if (!L.day) for (const c of B) if (!c.wet && !c.under) { const e = shine(L, c.p, c.q); if (e > 0.03) m.poly(c.pts, G(c.tone, e * 0.6, id)); }
+  // валик: днём — снег и тёмный срез, как всякий снег; ночью светится вместе с соседями — без этого он лежал между двумя светлыми полями чёрной лентой
+  const K = rimOf(gm); for (const c of K.of) { const e = L.day ? 0 : shine(L, c.p, c.q) * 0.9 * c.k, tone = L.day ? c.tone : mix(c.tone, c.dusk, L.k); for (let k = c.at; k < c.to; k += 4) { K.m.a[k] = tone; K.m.a[k + 1] = L.day ? c.code : C.GROUND; K.m.a[k + 3] = e > 0.03 ? e : 0; } } m.stamp(K.m, { keep: true });
 }
 // после огня: щиты светят на пепел. Свет лежит клетками — внутри овала гуще, к краю редеет до ничего; под ним пятна гари и линии земли, как на пепелище кругом, только ночью по светлому
 const GLOW = Array.from({ length: 21 }, (_, k) => k * 0.066), LINE = 2.8;
@@ -115,11 +135,15 @@ function glow(m, g) {
     if (e > 0.2) for (let t = 1; t < c.pts.length - 1; t++) { const T3 = [c.pts[0], c.pts[t], c.pts[t + 1]], lo = Math.min(...T3.map(p => p[1])), hi = Math.max(...T3.map(p => p[1])); for (let h = Math.ceil(lo / LINE) * LINE; h < hi; h += LINE) { const X = []; for (let i = 0; i < 3; i++) { const P = T3[i], Q = T3[(i + 1) % 3]; if ((P[1] < h) !== (Q[1] < h)) X.push(v.add(P, v.sub(Q, P), (h - P[1]) / (Q[1] - P[1]))); } if (X.length < 2) continue; const [P, Q] = X, l = Math.hypot(Q[0] - P[0], Q[2] - P[2]); if (l < 0.05) continue; const w = 0.24, nx = -(Q[2] - P[2]) / l * w, nz = (Q[0] - P[0]) / l * w, up = 0.12, q = [[P[0] - nx, P[1] + up, P[2] - nz], [Q[0] - nx, Q[1] + up, Q[2] - nz], [Q[0] + nx, Q[1] + up, Q[2] + nz], [P[0] + nx, P[1] + up, P[2] + nz]]; m.quad(...((nx * (Q[2] - P[2]) - nz * (Q[0] - P[0])) < 0 ? q : q.reverse()), ink); } }
   }
 }
-// и бледные нити к щитам. Неподвижное не умеет сходить на нет у глаза, поэтому нить здесь — строка ледяных игл: издали она светлая черта, а вблизи — редкие искры в воздухе. До дороги не доходят
-const UPROAD = [...ROAD, [-83, -123], [-85, -172], [-90, -250]], offWay = P => { let b = 1e9; for (let i = 0; i < UPROAD.length - 1; i++) for (let k = 0; k <= 8; k++) b = Math.min(b, Math.hypot(P[0] - mix(UPROAD[i][0], UPROAD[i + 1][0], k / 8), P[2] - mix(UPROAD[i][1], UPROAD[i + 1][1], k / 8))); return b; }, NEEDLES = 44;
+// и бледные нити к щитам. Неподвижное не умеет сходить на нет у глаза — кроме проводов: их толщину даёт краска, от дали до глаза (render.js MODEL_VS, метка −1 в графе узора: точка сдвигается по
+// нормали, и чем нормаль длиннее, тем круче нить толстеет). Так и здесь: подошёл — волос, отошёл — черта; свет, а не трос. Каждая черта — две полоски крест-накрест: видна и с дороги, и с поля. Что прошло бы у самых глаз идущего по дороге — не рисуем
+const HAIR = 0.02, SWELL = 6, WAY = ROAD.slice(1).flatMap((p, i) => Array.from({ length: 8 }, (_, k) => [mix(ROAD[i][0], p[0], k / 8), mix(ROAD[i][1], p[1], k / 8)]));
 function paleRays(m, g, F, L) {
-  const o = G(0.5, 0.9, 246); F.forEach((f, i) => { const at = rayOf(g, f, L, i); for (let k = 0; k < RAYS; k++) { const [A, B] = rayEnds(at, i, k), D = v.sub(B, A), d = v.unit(D), s = v.unit(v.cross(d, [0, 1, 0])), t = v.cross(s, d);
-    for (let j = 0; j < NEEDLES; j++) { const q = k * 71 + j, P = v.add(A, D, (j + roll(q, i + 60)) / NEEDLES); if (offWay(P) < 34 + 14 * roll(q, i + 63)) continue; const a = roll(q, i + 61) * Math.PI, w = v.add(v.add([0, 0, 0], s, Math.cos(a)), t, Math.sin(a)), l = 0.9 + 1.3 * roll(q, i + 62), h = 0.15; m.tri(v.add(P, w, h), v.add(P, w, -h), v.add(P, d, l * 2), o); } } });
+  const o = G(0, 0.9, 246), eyes = WAY.map(([x, z]) => [x, g(x, z) + 21, z]); F.forEach((f, i) => dashes(rayOf(g, f, L, i), i, (P, Q, q) => {
+    const d = v.sub(Q, P); if (eyes.some(e => Math.hypot(...v.sub(e, v.add(P, d, cl(v.dot(v.sub(e, P), d) / v.dot(d, d))))) < 14)) return;
+    const s = v.unit(v.cross(d, [0, 1, 0])), t = v.unit(v.cross(s, d)), w = SWELL * (0.75 + 0.5 * roll(q, i + 70));
+    for (const [e, up] of [[s, t], [t, s]]) { m.quad(v.add(P, e, -HAIR), v.add(Q, e, -HAIR), v.add(Q, e, HAIR), v.add(P, e, HAIR), o); const n0 = m.n.length - 12, q0 = m.q.length - 16, E = m.D(...e), U = m.D(...up); for (let j = 0; j < 4; j++) { for (let c = 0; c < 3; c++) m.n[n0 + j * 3 + c] = E[c] * (j < 2 ? -w : w) + U[c] * 0.02; m.q[q0 + j * 4 + 3] = -1; } }
+  }, 7, 0.16));
 }
 // лужицы талой воды: в них стоит то же, что в щитах, — днём белое, ночью тёплое
 const POOLS = [[-0.42, -0.35, 5.5, 2.8], [0.5, 0.1, 6.5, 3.2], [-0.2, 0.42, 4.6, 2.4], [0.34, -0.55, 4, 2.2], [0.62, 0.42, 3.4, 2]].map(([p, q, a, b], i) => [...ground(p * OVAL.A, q * OVAL.B), a, b, i]);
@@ -174,13 +198,11 @@ export function liveMirrors(m, tk, E, gm, mem) {
     const n = Math.floor(tk / 60 / T0 + roll(s, 4) - 0.42 / T0); (mem.drip ||= [])[i] ??= n; if (n !== mem.drip[i]) { mem.drip[i] = n; sound(E, 'капля', [0.12, b => b.drops(1, 2, 900, 2100, 0.03)], x, z, { R: 110, lv: 0.03, rate: 0.85 + 0.35 * roll(s, n) }); } });
 }
 
-// ── неподвижное ── стойки щитов и снежная кромка проталины; после огня — и сами щиты со своим светом: он приходит не отсюда
+// ── неподвижное ── стойки щитов; после огня — и сами щиты со своим светом: он приходит не отсюда
 export function buildMirrors(m, g, o = {}) {
   for (const [x, z] of SH.AT) { const y = g(x, z); m.push().move(x, y, z); m.box(-8, -8, -8, 8, 2.6, 8, T(0.62)); m.lathe([[4, 2.6], [4, 3.8], [3, 4.2], [2.6, SH.UP - 8]], 12, { smooth: true, ...T(0.4) }); m.lathe([[3.6, SH.UP - 9], [3.6, SH.UP - 4]], 10, { smooth: true, cap: 'ud', ...T(0.2) }); m.lathe([[2.2, SH.UP - 4], [2.2, SH.UP + 2.4]], 8, { cap: 'u', ...T(0.3) });
     m.box(-2.6, 12, 2.6, 2.6, 21, 5.2, T(0.5)); m.tube([[1.4, 12, 4], [1.6, 5, 5.4], [3.4, 2.7, 6.4]], 0.4, 5, T(0.12)); for (let k = 0; k < 7; k++) m.box(-2.4, 24 + k * 4, -3.4, 2.4, 24.6 + k * 4, -2.8, T(0.2)); m.pop(); }   // шкаф мотора, кабель, скобы лестницы
   if (o.hot) { const L = { day: false, k: 1, each: [1, 1, 1], off: [[0, 0], [0, 0], [0, 0]], rise: 1 }, F = heads(g).map(M => axes(M, HOME)); F.forEach((f, i) => { plate(m, f, L, i, null, false); }); glow(m, g); paleRays(m, g, F, L); return m; }
-  const n2 = 72, id = m.id(), P = (r, a, up) => { const [x, z] = edge(r, a); return [x, g(x, z) + up, z]; }, sn = { tone: (g.tone ?? 0.84) * 1.05, code: C.GROUND, emis: 0, id };
-  for (let k = 0; k < n2; k++) { const a0 = k / n2 * TAU, a1 = (k + 1) / n2 * TAU, [x, z] = edge(1.04, (a0 + a1) / 2); if (offRoad(x, z) < 11) continue; const h = q => 1.5 + 0.9 * Math.sin(q * 5) + 0.6 * Math.sin(q * 11); m.quad(P(1.0, a0, 0.3), P(1.0, a1, 0.3), P(1.035, a1, h(a1)), P(1.035, a0, h(a0)), { ...T(0.3), id: 250 }); m.quad(P(1.035, a0, h(a0)), P(1.035, a1, h(a1)), P(1.12, a1, 0.2), P(1.12, a0, 0.2), sn); }
   return m;
 }
 export function buildBenches(m, g) {
