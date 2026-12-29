@@ -59,7 +59,7 @@ export async function collect() {
   const { PATH_THINGS, PATH_BUILDS } = await I('proto3d/pathways.js'), LK = JSON.parse(read('atlas/links.json')), rowFn = new Map(PATH_BUILDS.map(r => [r[0], r[1] && r[1].name]));
   for (const q of LK.things) {
     const l = PATH_THINGS.find(z => z.id === q.id), h = q.host && out.find(z => z.id === q.host); if (!l && !h) throw new Error(`links.json: у «${q.id}» нет ни места в proto3d/pathways.js, ни хозяина (host)`);
-    const [x, y] = l ? mid(l) : [h.x, h.y], r = l ? D.ringAt(x, y) : h.r; out.push({ id: q.id, n: q.n, k: 'вещь пути', r: r > 9 ? 10 : r, s: r ? (l ? sideAt(x, y) : h.s) : 'town', x: Math.round(x), y: Math.round(y), look: '', mute: true, ...(h && !l ? { on: q.host } : {}), form: 'форма', formAt: q.form || `proto3d/pathways.js · ${rowFn.get(q.id) || ''}`, eye: q.eye, was: q.was, unsaid: q.unsaid, next: q.next || [], words: q.words || [], src: q.src || [], path: q.path });
+    const [x, y] = l ? mid(l) : [h.x, h.y], r = l ? D.ringAt(x, y) : h.r; out.push({ id: q.id, n: q.n, k: 'вещь пути', r: r > 9 ? 10 : r, s: r ? (l ? sideAt(x, y) : h.s) : 'town', x: Math.round(x), y: Math.round(y), look: '', mute: true, ...(h && !l ? { on: q.host } : {}), form: 'форма', formAt: q.form || `proto3d/pathways.js · ${rowFn.get(q.id) || ''}`, eye: q.eye, was: q.was, ...(q.ours ? { ours: q.ours } : {}), unsaid: q.unsaid, next: q.next || [], words: q.words || [], src: q.src || [], path: q.path });
   }
   for (const l of PATH_THINGS) if (!l.of && !LK.things.some(q => q.id === l.id)) throw new Error(`atlas/links.json: нет записи о «${l.id}» — допиши, с чем она связана`);
   // ── изнанка: тексты ходов ──

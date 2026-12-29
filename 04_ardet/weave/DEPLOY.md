@@ -49,11 +49,11 @@ site/
 ## Собрать самому
 
 ```
-npm run site          # = node build.js --ardet3d && node build.js && node site.js
+npm run site          # = node build.js --ardet3d && node site.js; плоская (2d/) стоит как есть, обе — npm run site:both
 ```
 
-Обе игры собираются заново (`build/index.html`, `build/mobile.html`, `build/2d/…`), и из них и `assets/` складывается
-`site/`. Порядок выпуска, чтобы оттиск на заставке называл коммит исходников: коммит исходников → `npm run site` →
+Собирается игра в объёме (`build/index.html`, `build/mobile.html`), прежняя (`build/2d/…`) берётся как есть, и из них и `assets/`
+складывается `site/`. Порядок выпуска, чтобы оттиск на заставке называл коммит исходников: коммит исходников → `npm run site` →
 коммит собранного (`build/` и `site/`). С 10.11 в папку сайта входят `robots.txt`, `walk/` и `404.html` с `.htaccess`
 (страница 404 с телом мира; `.htaccess` работает на Apache, на другом хостинге страницу 404 назначают в панели).
 
