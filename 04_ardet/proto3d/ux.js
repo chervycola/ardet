@@ -95,6 +95,15 @@ export const lockOnKey = (code, st) => MOVE.test(code) && !!st && !!st.mouse && 
 // же Esc (открыта бумага — закрыть, иначе вернуть строку клавиш). st: { own, focus, line, held, escMs }
 export const LOCK_ESC_ECHO = 400;
 export const lockLost = st => !!st && !st.own && !!st.focus && !st.line && !st.held && !(st.escMs < LOCK_ESC_ECHO);
+// первый рывок захваченной мыши: забирая мышь, браузер переносит курсор и отдаёт этот перенос странице как движение. Поймано 29.12 на входе: (−649, −302) первым
+// же событием — взгляд уходил на 89° вбок и на 41° вверх, и вместо мира стояло пустое небо с подписями. Пока захват свеж — первые два движения или LOCK_FRESH мс, —
+// рывок крупнее LOCK_JUMP точек не считается; обычное ведение мыши мельче и проходит сразу. st — счёт захвата { on }, снимает его и смена захвата
+export const LOCK_FRESH = 250, LOCK_JUMP = 60;
+export function lockJump(st, locked, dx, dy, ms) {
+  if (!locked) { st.on = false; return false; }
+  if (!st.on) { st.on = true; st.at = ms; st.n = 0; }
+  return (st.n++ < 2 || ms - st.at < LOCK_FRESH) && Math.hypot(dx, dy) > LOCK_JUMP;
+}
 
 // бумага осмотра (В3). HOLD — сколько мс после появления листа он не листается (два E за 0,1 с пролистывали непрочитанное);
 // AWAY — сколько секунд мира подряд у взгляда нет вещи, прежде чем бумага закроется (движение мыши на 188 px закрывало её

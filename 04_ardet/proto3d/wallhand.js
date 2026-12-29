@@ -59,18 +59,27 @@ const seedOf = s => { let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(
 
 const glyphsOf = (text, H) => (H.down ? [...EAST[text]].map(signOf) : H.runes ? [...runesOf(text)].map(ch => RUNE[ch] || null) : [...text].map(ch => (ch === ' ' ? null : GLYPH[ch] || null)));
 const SPACE = 3.2;
+// ── ШТРИХОМ ── слово автора 25.10: «надписи штрихами». По знаку на букву, как рука плоской игры (src/render/hand.js handWrite): стойка, у половины знаков — перекладина, у каждого
+// четвёртого — росчерк сверху; пробел — просвет, стрелка остаётся стрелкой. Прочесть нельзя: слова — в осмотре. Одна и та же надпись всегда ложится одними и теми же штрихами,
+// тем же инструментом и на том же месте, что буквы. Знаку востока — два штриха в клетке
+const PX = 1.6, mixOf = (seed, k, code) => { let h = (seed * 131 + k * 977 + code * 61) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
+const strokeOf = (ch, k, seed, x = 0) => { const h = mixOf(seed, k, ch.codePointAt(0)), y = PX * (1.5 - ((h >> 2) & 1)), g = [[x, 0, x, PX * (3 - (h & 1))]]; if (h & 2) g.push([x, y, x + PX * 1.3, y]); if ((h & 24) === 24) g.push([x - 0.2, PX * 3.6, x + PX * 1.5, PX * 3.6]); g.adv = PX * (2 + ((h >> 5) & 1)); return g; };
+export const strokesOf = (text, hand, seed) => (HANDS[hand].down ? [...EAST[text]].map((ch, i) => [...strokeOf(ch, i, seed, 1.2), ...strokeOf(ch, i + 50, seed, 3.9)]) : [...text].map((ch, i) => (ch === ' ' ? null : ch === '→' ? GLYPH[ch] : strokeOf(ch, i, seed))));
+const strokeW = G => G.reduce((u, g) => u + (g ? g.adv || wideOf(g) + 1.6 : PX * 3), 0);
 // столбец: знак в клетке 6, шаг вниз — STEP
 const STEP = 7.1; const tallOf = (text, h, hand) => { const H = HANDS[hand], k = h * (H.h || 1) / 6; return H.down ? ([...EAST[text]].length * STEP - STEP + 6) * k : 6 * k; };
 export function rowWidth(text, h, hand, seed = 1) { const H = HANDS[hand], k = h * (H.h || 1) / 6; if (H.down) return 6 * k; let u = 0; glyphsOf(text, H).forEach((g, i) => { u += g ? (wideOf(g) + H.gap) * k * (1 + (hh(i, seed, 1) - 0.5) * 2 * H.size) : SPACE * k; }); return Math.max(0, u - H.gap * k); }
 const BONE = { tone: 1, code: C.BONE, emis: 0 }, HALO = { tone: 0, code: C.GROUND, emis: 0.003 };
 // строка: at(u, v, n) — точка стены (u — вправо для читающего, v — вверх, n — от стены); h — рост прописной. Вокруг черты — ореол: ночь без контура. Днём стена вокруг буквы
 // расступается, и её видно на растре светлого камня, а ночью ореола нет
-export function writeRow(m, text, at, h, hand, { seed = 1, fine = 0 } = {}) {
-  const H = HANDS[hand], G = glyphsOf(text, H), k = h * (H.h || 1) / 6, W = H.w * k, ids = [m.id(), m.id()];
+export function writeRow(m, text, at, h, hand, { seed = 1, fine = 0, strokes = false } = {}) {
+  const H = HANDS[hand], G = strokes ? strokesOf(text, hand, seed) : glyphsOf(text, H), k = h * (H.h || 1) / 6, W = H.w * k, ids = [m.id(), m.id()];
+  // штрих ложится на то же место: разрежен или сжат под ширину букв и стоит по её середине
+  const full = strokes && !H.down ? rowWidth(text, h, hand, seed) : 0, fit = full ? Math.min(1.25, Math.max(0.8, full / (strokeW(G) * k))) : 1, from = full ? (full - strokeW(G) * k * fit) / 2 : 0;
   // черта от a до b полуширины wd; e — на сколько полуширин она длиннее. По неровному (fine) — короткими звеньями: каждое ложится на свой камень
   const bar = (a, b, wd, n, o, e = 0.6) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, cx = dx / l, cy = dy / l, nx = -cy * wd, ny = cx * wd, s0 = -wd * e, len = l + 2 * wd * e, N = fine ? Math.ceil(len / fine) : 1; for (let z = 0; z < N; z++) { const p = s0 + len * z / N, q = s0 + len * (z + 1) / N, X = (s, k) => at(a[0] + cx * s + nx * k, a[1] + cy * s + ny * k, n); m.quad(X(p, -1), X(q, -1), X(q, 1), X(p, 1), o); } };
-  for (const halo of [1, 0]) { let u = 0; G.forEach((g, i) => {
-    if (!g) { u += SPACE * k; return; }
+  for (const halo of [1, 0]) { let u = from; G.forEach((g, i) => {
+    if (!g) { u += (strokes ? PX * 3 * fit : SPACE) * k; return; }
     const lift = H.down ? (G.length - 1 - i) * STEP * k : 0;
     const kk = k * (1 + (hh(i, seed, 1) - 0.5) * 2 * H.size), dy = (hh(i, seed, 2) - 0.5) * H.dance * k, rot = (hh(i, seed, 3) - 0.5) * 0.12 * (H.dance > 0.2 ? 1 : 0), P = (x, y) => [u + (x + y * H.slant + y * rot) * kk, y * kk + dy + lift];
     g.forEach((L, j) => { for (let q = 0; q + 3 < L.length; q += 2) {
@@ -80,9 +89,9 @@ export function writeRow(m, text, at, h, hand, { seed = 1, fine = 0 } = {}) {
       if (H.way === 'chalk') { const n = Math.max(1, Math.round(len / (W * 2.4))); for (let z = 0; z < n; z++) { if (n > 2 && hh(s, z, seed) < 0.12) continue; bar(at2(z / n, (hh(i, j * 7 + z, seed) - 0.5) * W * 0.24), at2(Math.min(1, (z + 1.08) / n), (hh(i, j * 7 + z, seed) - 0.5) * W * 0.24), ww * (0.8 + 0.5 * hh(z, i, j)), 0.3, o, 0.1); } }
       else if (H.way === 'stencil' && len > 3.4 * k) { const c = 0.42 + 0.16 * hh(s, seed, 6), g1 = 0.36 * k / len; bar(a, at2(c - g1), ww, 0.3, o, 0.5); bar(at2(c + g1), b, ww, 0.3, o, 0.5); }                                                                 // перемычка: краска там не прошла
       else bar(a, b, ww, 0.3, o);
-      if (H.serif && Math.abs(b[0] - a[0]) < 0.4 * Math.abs(b[1] - a[1])) for (const [e, end] of [[a, q === 0], [b, q + 4 >= L.length]]) if (end) bar([e[0] - H.serif * 0.5 * k, e[1]], [e[0] + H.serif * 0.5 * k, e[1]], ww * 0.6, 0.32, o);
+      if (H.serif && !strokes && Math.abs(b[0] - a[0]) < 0.4 * Math.abs(b[1] - a[1])) for (const [e, end] of [[a, q === 0], [b, q + 4 >= L.length]]) if (end) bar([e[0] - H.serif * 0.5 * k, e[1]], [e[0] + H.serif * 0.5 * k, e[1]], ww * 0.6, 0.32, o);
     } });
-    if (!H.down) u += (wideOf(g) + H.gap) * kk;
+    if (!H.down) u += strokes ? (g.adv || wideOf(g) + 1.6) * fit * k : (wideOf(g) + H.gap) * kk;
   }); }
   return m;
 }
@@ -189,4 +198,4 @@ export function wallAt(p, u, v) {
   const i = Math.floor((u - M.u0) / CELL), j = Math.floor((v - M.v0) / CELL); let top = -Infinity; for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) if (a >= 0 && b >= 0 && a < M.nu && b < M.nv) { const n = M.N[b * M.nu + a]; if (Number.isFinite(n) && Math.abs(n - flat) < 9) top = Math.max(top, n); }
   return Number.isFinite(top) ? top + 0.7 : flat;                                        // с запасом: меж клетками камень бывает выше, а башня сужается кверху
 }
-export function writeWall(m, places, put) { for (const p of places) { const S = WALL_SIDES[p.side]; for (const r of p.rows) { const c = Math.cos(r.tilt || 0), s = Math.sin(r.tilt || 0); writeRow(m, r.text, (u0, v0, n) => { let u = r.u + u0, v = r.v + v0; if (r.tilt) { const x = u - r.tu, y = v - r.tv; u = r.tu + x * c - y * s; v = r.tv + x * s + y * c; } return put(...S.back(u, v, wallAt(p, u, v) + (p.M ? 7 : 1) * n)); }, r.h, r.hand, { seed: r.seed, fine: p.M ? 1.4 : 0 }); } } return m; }
+export function writeWall(m, places, put, { strokes = false } = {}) { for (const p of places) { const S = WALL_SIDES[p.side]; for (const r of p.rows) { const c = Math.cos(r.tilt || 0), s = Math.sin(r.tilt || 0); writeRow(m, r.text, (u0, v0, n) => { let u = r.u + u0, v = r.v + v0; if (r.tilt) { const x = u - r.tu, y = v - r.tv; u = r.tu + x * c - y * s; v = r.tv + x * s + y * c; } return put(...S.back(u, v, wallAt(p, u, v) + (p.M ? 7 : 1) * n)); }, r.h, r.hand, { seed: r.seed, fine: p.M ? 1.4 : 0, strokes }); } } return m; }

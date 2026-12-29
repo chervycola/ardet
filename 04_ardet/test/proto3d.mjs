@@ -7476,6 +7476,14 @@ test('В1 · мышь смотрит: клавиша хода (W, A, S, D, ст�
   ok(/\n  freeLock\(\);\n  \$\('p3load'\)\.hidden = true;\n  \$\('p3'\)\.classList\.add\('cart'\);/.test(mn) && mn.split('document.exitPointerLock()').length === 2, 'захват снимают мимо freeLock — pointerlockchange примет это за Esc');
 });
 
+test('В1 · первый рывок захваченной мыши не уводит взгляд в небо: перенос курсора при захвате движением не считается, обычное ведение — сразу, и так после каждого захвата', () => {
+  const J = UX.lockJump, mn = read('../proto3d/main.js'), run = L => { const st = { on: false }; return L.map(a => J(st, ...a)); };
+  eq(run([[false, 649, 302, 0], [true, -649, -302, 900], [true, 3, 1, 916], [true, 12, -4, 933]]), [false, true, false, false], 'пойманный случай:');
+  eq(run([[true, 8, 2, 0], [true, -640, 0, 60], [true, 400, 0, 240], [true, 400, 0, 260]]), [false, true, true, false], 'рывок пришёл вторым или в первую четверть секунды:');
+  eq(run([[true, 5, 0, 0], [true, 5, 0, 900], [true, 300, 40, 916]]), [false, false, false], 'быстрый поворот мышью съеден:'); eq(run([[true, 40, 40, 0]]), [false], 'обычное первое движение съедено:');
+  { const st = { on: false }; J(st, true, 1, 0, 0); J(st, true, 1, 0, 1); J(st, true, 1, 0, 2); st.on = false; ok(J(st, true, -500, 0, 9000), 'второй захват без движения между ними — рывок прошёл'); }
+  ok(/if \(e\.pointerType !== 'touch' && lockJump\(lockMv, document\.pointerLockElement === canvas, e\.movementX \|\| 0, e\.movementY \|\| 0, e\.timeStamp\)\) return;\n    if \(e\.pointerId === tap\.id\) tap\.m \+=/.test(mn), 'рывок доходит до взгляда или до счёта касания'); ok(/addEventListener\('pointerlockchange', \(\) => \{ lockMv\.on = false; \}\)/.test(mn), 'новый захват не считается свежим');
+});
 test('В1 · захват снят не игрой при окне в фокусе — это Esc, который забрал браузер: бумага закрывается, иначе возвращается строка клавиш', () => {
   const T = UX.lockLost, ok0 = { own: false, focus: true, line: false, held: false, escMs: 1e9 };
   ok(T(ok0) === true, 'Esc браузера не узнан');
@@ -11822,6 +11830,17 @@ test('рука на стене: у каждой утверждённой стр�
 });
 
 const { wallRows: wallRowsT } = await import('../src/world/inscriptions.js');
+test('рука на стене · штрихом (?wallhand): знак на букву, пробел — просвет, стрелка — стрелка; та же ширина и место, что у букв; одна надпись — одни штрихи; без флага — буквы', () => {
+  const { strokesOf, writeRow, rowWidth, handOf } = WLH, mn = read('../proto3d/main.js');
+  for (const s of ['KILROY WAS HERE', 'ЗДЕСЬ БЫЛ', 'IORSALAFARAR BRUTU', 'Вход в бассейн →']) {
+    const h = handOf(s), G = strokesOf(s, h, 5); eq([G.length, G.filter(g => !g).length], [[...s].length, [...s].filter(c => c === ' ').length], s + ': знаков или просветов не столько, сколько букв и пробелов:');
+    eq(JSON.stringify(strokesOf(s, h, 5)), JSON.stringify(G), s + ': второй раз другой рукой:'); ok(G.filter(Boolean).every(g => g.length <= 3 && g.every(l => l.length === 4 || g.length > 0)), s + ': в знаке больше трёх черт');
+    const span = strokes => { let a = 1e9, z = -1e9; writeRow({ id: () => 1, quad: (...p) => { for (const q of p.slice(0, 4)) { a = Math.min(a, q[0]); z = Math.max(z, q[0]); } } }, s, (u, v, n) => [u, v, n], 5, h, { seed: 5, strokes }); return [a, z]; }, L = span(false), Z = span(true);
+    ok(Math.abs((L[0] + L[1]) / 2 - (Z[0] + Z[1]) / 2) < rowWidth(s, 5, h, 5) * 0.08 && Z[1] - Z[0] < (L[1] - L[0]) * 1.12 && Z[1] - Z[0] > (L[1] - L[0]) * 0.7, s + ': штрих вылез за место букв: ' + [L, Z].map(q => q.map(v => v.toFixed(1))).join(' / '));
+  }
+  ok(strokesOf('Вход в бассейн →', 'pen', 1).at(-1).length > 1 && JSON.stringify(strokesOf('А →', 'pen', 1).at(-1)) === JSON.stringify(strokesOf('Б В →', 'pen', 9).at(-1)), 'стрелка стала штрихом');
+  ok(/WALL_HAND = Q\.get\('wallhand'\)/.test(mn) && /wallStrokes = id => WALL_HAND === 'strokes' \|\| \(WALL_HAND === 'read' && !wallKnown\.has\(id\)\)/.test(mn), 'без флага легли бы штрихи'); ok(/if \(S\.lookOpen\) wallPage = lookOwn && lookOwn\.key\.id && lookLine >= lookLines\.length - 1 && wallSay\(lookOwn\.key\) \? lookOwn\.key\.id : null; else if \(wallPage\) \{ wallKnown\.add\(wallPage\); wallPage = null; \}/.test(mn), 'дочитанное не становится буквами, или становится недочитанное');
+});
 test('рука на стене · все постройки: у каждой утверждённой фразы есть место; строка по всей длине над землёй и не на другой строке; читается слева направо, стена — к дороге', () => {
   // слева направо для стоящего перед стеной: вправо = (−наружу) × вверх
   for (const [s, S] of Object.entries(WLH.WALL_SIDES)) { const o = S.out, a = S.back(0, 0, 0), b = S.back(1, 0, 0), r = [o[2], 0, -o[0]]; ok(b.every((v, i) => Math.abs(v - a[i] - r[i]) < 1e-9), `сторона ${s}: строка задом наперёд`); }

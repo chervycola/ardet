@@ -99,7 +99,7 @@ import { EDGE_W_SAY, drawSay, drawFallWords } from './fall.js';      // репл
 import { WASTE_BUILDS, wasteScatter } from './waste.js';   // вещи пустоши юга — формами; кости и треснувшая корка в ложбинах
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
 import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
-import { focusCone, focusScore, isTap, keyForWorld, keysLine, keysLineOn, paperScroll, lockOnKey, lockLost, pageHeld, paperAway, paperKept, paperBack, wheelState, wheelBack, wheelPx, downNow, typo, textSign } from './ux.js';   // ввод и бумага: фокус, касание, клавиши, строка клавиш (прогоны UX 21.12); мышь, лист, спуск, типографика (критика 22.12)
+import { focusCone, focusScore, isTap, keyForWorld, keysLine, keysLineOn, paperScroll, lockOnKey, lockLost, lockJump, pageHeld, paperAway, paperKept, paperBack, wheelState, wheelBack, wheelPx, downNow, typo, textSign } from './ux.js';   // ввод и бумага: фокус, касание, клавиши, строка клавиш (прогоны UX 21.12); мышь, лист, спуск, типографика (критика 22.12)
 import { HEAR, heardStep, radioTk } from './heard.js';  // мир слышит музыку (?hear=1)
 import { makeEar, earPart, earWork, earLook, silence } from './ear.js';   // и слышит её загодя
 import { isLiaisonOpen } from '../src/ui/liaison.js';   // строка записки открыта — мышь отпускает оболочка (shell.js): это не Esc
@@ -2811,6 +2811,9 @@ const wallSpots = new Map(), wallSeen = new Map(), WALLS_Q = Q.get('walls') === 
 //    // wallSeen: id → сколько проступило, 0…1; ?walls=1 — проступили все сразу
 if (GAME) try { const v = JSON.parse(localStorage.getItem(WALLS_KEY) || 'null'); if (Array.isArray(v)) for (const id of v) if (typeof id === 'string' && wallRows(id).length) { wallSeen.set(id, 1); wallRead(id); } } catch (e) { /* не помнится */ }
 const wallKeep = () => { if (GAME && !WALLS_Q) try { localStorage.setItem(WALLS_KEY, JSON.stringify([...wallSeen].filter(([, k]) => k >= 1).map(([id]) => id))); } catch (e) { /* не помнится */ } };
+// чем лежит надпись: буквами (сейчас), ?wallhand=strokes — штрихом, слова только в осмотре (слово автора 25.10), ?wallhand=read — штрихом, а прочёл осмотр — буквами. Проба: на выбор автору
+let wallPage = null;                                      // чья стена на последнем листе открытой бумаги
+const WALL_HAND = Q.get('wallhand'), wallKnown = new Set(), wallStrokes = id => WALL_HAND === 'strokes' || (WALL_HAND === 'read' && !wallKnown.has(id));
 function wallsNew(AD, AS) {
   walls = []; if (!AD) return;
   const roads = W.arteryLines.filter(l => /^road:/.test(l.id)).flatMap(l => l.pts);
@@ -2830,13 +2833,17 @@ function wallsNew(AD, AS) {
 }
 function wallsTick(dt) {
   const X = S.x - CX, Z = (S.y - CY) * ZS, still = restOff() ? 0 : rest.t, fx = -Math.sin(S.yaw), fz = Math.cos(S.yaw);
+  // дочитал бумагу до слов о стене и закрыл — на стене теперь буквы; недочитал — штрих остаётся
+  if (WALL_HAND === 'read') { if (S.lookOpen) wallPage = lookOwn && lookOwn.key.id && lookLine >= lookLines.length - 1 && wallSay(lookOwn.key) ? lookOwn.key.id : null; else if (wallPage) { wallKnown.add(wallPage); wallPage = null; } }
   for (const w of walls) {
     const d = Math.min(...w.at.map(p => Math.hypot(p[0] - X, p[2] - Z))), lit = w.q.spot && w.q.spot.lit(), id = w.q.id;       // занялась — надписи с неё сходят
     if (lit || d > WALL.DROP) { if (w.on) { R.setModel(w.key, EMPTY); w.on = false; w.k = -1; } continue; }
-    if (!w.on && d < WALL.SEE) { const m = new Mesh(); writeWall(m, w.P, (x, y, z) => fromWall(w.q, x, y, z)); R.setModel(w.key, m.out(), { shadow: false, sift: 0 }); w.on = true; }
+    if (w.on && w.strokes !== wallStrokes(id)) { w.on = false; w.k = -1; w.turn = 0; }                                                         // прочёл — штрих собирается буквами
+    if (!w.on && d < WALL.SEE) { const m = new Mesh(); w.strokes = wallStrokes(id); writeWall(m, w.P, (x, y, z) => fromWall(w.q, x, y, z), { strokes: w.strokes }); R.setModel(w.key, m.out(), { shadow: false, sift: 0 }); w.on = true; }
     if (!w.on) continue;
     // отвечает тому, кто стоит и смотрит на неё; ушёл раньше срока — буквы уходят обратно в камень
     let v = wallSeen.get(id) || 0; if (v < 1) { const R0 = (FIXED[id] && FIXED[id].near) || WALL.NEAR, on = WALLS_Q || (still >= WALL.STILL && w.at.some(p => { const dx = p[0] - X, dz = p[2] - Z, l = Math.hypot(dx, dz); return l < R0 && (dx * fx + dz * fz) / Math.max(1, l) > 0.72; })); v = clamp(v + (on ? dt / WALL.RISE : -dt / WALL.SINK), 0, 1); if (v > 0 || wallSeen.has(id)) wallSeen.set(id, v); if (v >= 1) { wallRead(id); wallKeep(); } }
+    if (w.turn < 1) v = Math.min(v, w.turn = Math.min(1, w.turn + dt / WALL.RISE));
     if (Math.abs(v - w.k) > 0.004) R.sift(w.key, w.k = v);
   }
 }
@@ -3197,7 +3204,9 @@ function bindInput(canvas) {
     if (e.pointerType !== 'touch') mouseDown = false;
   });
   window.addEventListener('pointercancel', e => { if (e.pointerId === stick.id) { stick.on = false; stick.id = -1; showStick(false); } if (e.pointerId === lookTouch.id) lookTouch.id = -1; if (e.pointerId === tap.id) tap.id = -1; });
+  const lockMv = { on: false }; document.addEventListener('pointerlockchange', () => { lockMv.on = false; });      // захват сменился — его первый рывок ещё впереди (ux.js lockJump)
   window.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'touch' && lockJump(lockMv, document.pointerLockElement === canvas, e.movementX || 0, e.movementY || 0, e.timeStamp)) return;
     if (e.pointerId === tap.id) tap.m += Math.hypot(e.movementX || 0, e.movementY || 0);
     if (e.pointerType === 'touch') {
       if (e.pointerId === stick.id) {
