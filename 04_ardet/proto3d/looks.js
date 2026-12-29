@@ -5,7 +5,7 @@
 //     key      — имя: ?look=имя — эта рисовка на любом кольце;
 //     ink      — GLSL с функцией lookInk: что вещь, земля и форма кладут в кадр сцены. Нет её — прежний кадр сцены, без штриха и горизонталей;
 //     card     — GLSL с функцией lookCard: то же для карточек (мелочь поля, рисунок лицом к глазу). Нет её — карточка прежняя;
-//     patch    — { solid | model | terrain | card: [[было, стало], …] } — точечные замены строк в своей копии шейдера;
+//     patch    — { solid | model | terrain | card: [[было, стало], …] } — точечные замены строк в своей копии шейдера; solidVS, modelVS … — то же в вершинном;
 //     passes   — { имя: GLSL } — проходы своей печати: тело шейдера, перед ним встаёт KIT (look_kit.js); свой вершинный шейдер — { vs, fs } целиком;
 //     make(K)  — отдаёт { print(F) — напечатать кадр, scene(gl, u, F, S) — свои числа шейдерам сцены, drop() — отдать своё };
 //     over     — печатать поверх прежнего оттиска: мир остаётся как был, рисовка берёт только помеченные вещи (S.matter, m.matter) и кладёт их и то, что они бросают вокруг, на готовый лист; пока идёт шов — её нет;
@@ -105,14 +105,17 @@ export const HAND = {
 export function sources(SRC, L) {
   const out = {}, put = (k, ink) => { out[k] = HOOKS[k](SRC[k.toUpperCase() + '_FS']).replace(HEAD, () => SCENE + ink + '\n'); };
   if (L.ink) for (const k of L.over ? ['solid', 'model'] : ['solid', 'model', 'terrain']) put(k, L.ink); if (L.card) put('card', L.card);
-  for (const [k, list] of Object.entries(L.patch || {})) for (const [a, b] of list) { if (!out[k]) throw new Error(`рисовка ${L.key}: замена строк в прежнем шейдере — ${k}`); out[k] = once(out[k], a, b); }
+  for (const [k, list] of Object.entries(L.patch || {})) if (!/VS$/.test(k)) for (const [a, b] of list) { if (!out[k]) throw new Error(`рисовка ${L.key}: замена строк в прежнем шейдере — ${k}`); out[k] = once(out[k], a, b); }
   return out;
 }
+
+// вершинный шейдер — прежний; рисовке, что гнёт саму вещь (пластик в пожаре), — его копия с заменами (patch.solidVS)
+export const vertexOf = (SRC, L, k) => ((L.patch || {})[k + 'VS'] || []).reduce((s, [a, b]) => once(s, a, b), SRC[k.toUpperCase() + '_VS']);
 
 // собрать рисовку для рисовальщика R. tools — render.js: { program(vs, fs), SRC — тексты шейдеров, shadowMatrices, hand(F, куда, светел ли лист) — прежняя рука поверх }
 export function weaveLook(R, L, tools) {
   const { program, SRC, shadowMatrices } = tools, gl = R.gl, src = sources(SRC, L), K = makeKit(R, L, tools), one = L.make(K), P = {}; let at0 = null;                                  // когда кончился шов
-  const prog = k => P[k] || (src[k] ? (P[k] = told(`рисовка ${L.key} · ${k}`, src[k], () => program(SRC[k.toUpperCase() + '_VS'], src[k]))) : null);
+  const prog = k => P[k] || (src[k] ? (P[k] = told(`рисовка ${L.key} · ${k}`, src[k], () => program(vertexOf(SRC, L, k), src[k]))) : null);
   return { L, K,
     prog,                                                                                            // программа сцены: 'terrain', 'solid', 'model', 'card'; null — прежняя
     mine: L.over ? q => !!q.matter && !q.memory && !q.alive : q => !q.memory && (!!L.all || !q.alive),                                                   // моя ли вещь: память — никогда, живое — если просила (all)
