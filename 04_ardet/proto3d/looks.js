@@ -8,6 +8,7 @@
 //     patch    — { solid | model | terrain | card: [[было, стало], …] } — точечные замены строк в своей копии шейдера;
 //     passes   — { имя: GLSL } — проходы своей печати: тело шейдера, перед ним встаёт KIT (look_kit.js); свой вершинный шейдер — { vs, fs } целиком;
 //     make(K)  — отдаёт { print(F) — напечатать кадр, scene(gl, u, F, S) — свои числа шейдерам сцены, drop() — отдать своё };
+//     over     — печатать поверх прежнего оттиска: мир остаётся как был, рисовка берёт только помеченные вещи (S.matter, m.matter) и кладёт их и то, что они бросают вокруг, на готовый лист; пока идёт шов — её нет;
 //     light(F) — свой свет: отдаёт только то, что меняет ({ sunDir, amb, sun, … }); page — светел ли лист, 0…1, числом или счётом page(F) (контур живого — ночью по светлому); smooth — гладить ли холст; all — живое тоже рисует она.
 //   Тексты render.js не правятся: врезка идёт в копию, и если строка-якорь пропала или их две — ошибка сразу (test/proto3d.mjs).
 //   Живое (фигуры, W, кот, птицы, деревья) и места памяти в любой рисовке печатает прежняя рука — HAND, ниже.
@@ -16,6 +17,7 @@
 import { makeKit, told, SCENE, BY_HAND } from './look_kit.js';
 // ввоз, место в списке и имя в RING_LOOK — под строкой своего кольца: рисовки пишут врозь, и сводятся они без спора
 import BLANK from './look_blank.js';
+import MATTER from './look_matter.js';                                                              // вещество эпохи на ключевых вещах — у любого кольца
 // 1 · три огня
 // 2 · портики и сады
 // 3 · свет и сад
@@ -32,7 +34,7 @@ import { CATALOG, BLACK_PLASTIC } from './look_plastic.js';
 import { LAYERS, SCAN_LOOK } from './look_soon.js';
 
 const ALL = [
-  BLANK,
+  BLANK, MATTER,
   // 1 · три огня
   // 2 · портики и сады
   // 3 · свет и сад
@@ -62,8 +64,8 @@ export const RING_LOOK = {
   // 9 · сейчас
   9: 'plastic',
 };
-// q — что просят (main.js ?look=): '1' — у каждого кольца своя, имя — эта на любом кольце, прочее — прежний мир
-export const lookOf = (ring, q) => (ring < 0 || ring > 9 ? null : LOOKS[q === '1' ? RING_LOOK[ring] : q] || null);
+// q — что просят (main.js ?look=): '1' — вещество эпохи на ключевых вещах, гравюра вокруг (слово автора 29.12); 'all' — у колец 8 и 9 своя рисовка всего кадра; имя — эта на любом кольце; прочее — прежний мир
+export const lookOf = (ring, q) => (ring < 0 || ring > 9 ? null : LOOKS[q === '1' ? (ring ? 'matter' : '') : q === 'all' ? RING_LOOK[ring] || (ring ? 'matter' : '') : q] || null);
 
 export function once(src, a, b) { const i = src.indexOf(a); if (i < 0 || src.indexOf(a, i + 1) >= 0) throw new Error('рисовка: врезка не нашлась или не одна — ' + a.trim().slice(0, 70)); return src.slice(0, i) + b + src.slice(i + a.length); }
 
@@ -102,30 +104,31 @@ export const HAND = {
 // тексты сцены с этой рисовкой: { solid, model, terrain, card } — чего нет, то прежнее
 export function sources(SRC, L) {
   const out = {}, put = (k, ink) => { out[k] = HOOKS[k](SRC[k.toUpperCase() + '_FS']).replace(HEAD, () => SCENE + ink + '\n'); };
-  if (L.ink) for (const k of ['solid', 'model', 'terrain']) put(k, L.ink); if (L.card) put('card', L.card);
+  if (L.ink) for (const k of L.over ? ['solid', 'model'] : ['solid', 'model', 'terrain']) put(k, L.ink); if (L.card) put('card', L.card);
   for (const [k, list] of Object.entries(L.patch || {})) for (const [a, b] of list) { if (!out[k]) throw new Error(`рисовка ${L.key}: замена строк в прежнем шейдере — ${k}`); out[k] = once(out[k], a, b); }
   return out;
 }
 
 // собрать рисовку для рисовальщика R. tools — render.js: { program(vs, fs), SRC — тексты шейдеров, shadowMatrices, hand(F, куда, светел ли лист) — прежняя рука поверх }
 export function weaveLook(R, L, tools) {
-  const { program, SRC, shadowMatrices } = tools, gl = R.gl, src = sources(SRC, L), K = makeKit(R, L, tools), one = L.make(K), P = {};
+  const { program, SRC, shadowMatrices } = tools, gl = R.gl, src = sources(SRC, L), K = makeKit(R, L, tools), one = L.make(K), P = {}; let at0 = null;                                  // когда кончился шов
   const prog = k => P[k] || (src[k] ? (P[k] = told(`рисовка ${L.key} · ${k}`, src[k], () => program(SRC[k.toUpperCase() + '_VS'], src[k]))) : null);
   return { L, K,
     prog,                                                                                            // программа сцены: 'terrain', 'solid', 'model', 'card'; null — прежняя
-    mine: q => !q.memory && (!!L.all || !q.alive),                                                   // моя ли вещь: память — никогда, живое — если просила (all)
+    mine: L.over ? q => !!q.matter && !q.memory && !q.alive : q => !q.memory && (!!L.all || !q.alive),                                                   // моя ли вещь: память — никогда, живое — если просила (all)
     // свет: свой или прежний. Своё светило — и своя карта теней; место луны и солнца на небе — всегда настоящее
     light(F) {
+      if (L.over) return { ...F, was: F, now: F.now || {}, orb: F.orb || F.sunDir };                   // свет и штрих — общие с миром
       const G = { ...F, hatch: false, lines: false, ...(L.light ? L.light(F) : null), was: F, now: F.now || {}, orb: F.orb || F.sunDir };   // штрих и горизонтали — прежней руки; ей их вернёт was
       if (G.sunDir !== F.sunDir) { const m = shadowMatrices(G.sunDir, [F.eye[0] + F.fwd[0] * 420, F.eye[1] - 21, F.eye[2] + F.fwd[2] * 420], 900, 7000); G.shadowMat = m.mat; G.shadowVP = m.VP; } return G; },
     // числа шейдеру сцены: S — постройка (своя на каждую), null — раз на программу
     feed(pr, F, S = null) {
       const u = pr.u;
-      if (S) { const [x, z, r] = S.at || [0, 0, 0]; gl.uniform1f(u.uObj, 0); gl.uniform4f(u.uPart, x, z, Math.sin(r), Math.cos(r)); }
+      if (S) { const [x, z, r] = S.at || [0, 0, 0]; gl.uniform1f(u.uObj, 0); gl.uniform1f(u.uMatter, S.matter || 0); gl.uniform4f(u.uPart, x, z, Math.sin(r), Math.cos(r)); }
       else { K.now(u, F); gl.uniform3fv(u.uLookR, F.right); gl.uniform3fv(u.uLookU, F.up); gl.uniform3fv(u.uLookF, F.fwd); gl.uniform1f(u.uObj, -1); gl.uniform1f(u.uAlive, 0); }
       if (one.scene) one.scene(gl, u, F, S);
     },
-    print: F => one.print(F),
+    print: L.over ? F => { const t = (F.tick || 0) / 60; if (K.busy(F)) { at0 = t; return; } const show = at0 === null || t < at0 ? 1 : Math.min(1, (t - at0) / 1.4); if (show >= 1) at0 = null; const seen = new Set(); for (const q of [...R.solids, ...R.models.values()]) if (q.on && q.n && q.matter && !q.memory) seen.add(q.matter); if (seen.size) one.print({ ...F, show, seen }); } : F => one.print(F),
     *warm() { for (const k of ['terrain', 'solid', 'model', 'card']) if (src[k] && !P[k]) { prog(k); yield k; } yield* K.warm(); },   // собрать загодя: по одной программе за шаг
     sleep() { K.sleep(); if (one.drop) one.drop(); },                                                // не печатает: буферы — долой, программы ждут
     drop() { K.drop(); if (one.drop) one.drop(); for (const k of Object.keys(P)) { gl.deleteProgram(P[k].p); delete P[k]; } } };
@@ -143,7 +146,7 @@ export function lookBook(R, tools) {
       for (const [k, q] of shelf) if (shelf.size > 2 && q !== now) { q.drop(); shelf.delete(k); }
       return now;
     },
-    *warm(L) { if (L) { yield* take(L).warm(); yield* tools.handWarm(typeof L.page === 'function' ? ['post', 'sky'] : [L.page > 0.5 ? 'sky' : 'post']); } },
+    *warm(L) { if (L) { yield* take(L).warm(); if (L.over) return; yield* tools.handWarm(typeof L.page === 'function' ? ['post', 'sky'] : [L.page > 0.5 ? 'sky' : 'post']); } },
     resize() { for (const q of shelf.values()) q.sleep(); },
   };
 }

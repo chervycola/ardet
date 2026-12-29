@@ -68,6 +68,7 @@ import { placeStamp } from '../src/world/placeStamp.js';                      //
 import { breathAt } from '../src/render/breath.js';
 import { gameOn, initShell } from './shell.js';        // игра в объёме: заглавная, музыка, связь (в листе пробы спит)
 import { SEAM, seamKind, seamPace, seamFrame, mediumOf, mediumByName, patternOf, glitchClock } from './seam.js';   // шов между зонами и носитель эпохи
+import { matterOf, STONE, WOOD, STEEL } from './matter.js';
 import { LOOKS, lookOf } from './looks.js';             // рисовки колец: у места свой способ изображать (слово автора 29.12)
 import { isMemory } from './burnwords.js';             // места памяти: их в любой рисовке печатает прежняя рука
 import { plateOf, plateUnder, plateMix, misregAt, scratchUniforms, penDry } from './plate.js';   // пластина кольца и перо по суткам
@@ -1216,11 +1217,11 @@ async function loadScene(key, first = false, keep = false) {
     const m = new Mesh(), o = { cx: CX, cy: CY, ZS, box: FARBOX, ground: groundY, free: skyFree }, under = (X, Z) => groundY(X + CX, Z / ZS + CY), bOn = (x, y) => (hot ? burnAt(x, y) : Infinity), inFar = q => q.x > FARBOX.x0 && q.x < FARBOX.x1 && q.y > FARBOX.y0 && q.y < FARBOX.y1, till = b => { if (b < Infinity) burnNext = Math.min(burnNext, b); };
     // камень и железо стоят. Дойдёт огонь раньше новой сборки или уже прошёл — они в наборе горящего: копоть ложится на них вслед за кромкой, на глазах
     let b0 = Infinity; if (hot) for (const L of [...skyRuns.filter(r => r[0].kind === 'pylon'), ...skyStones.map(r => r.P || r.pts)]) for (const q of L) if (inFar(q)) b0 = Math.min(b0, burnAt(q.x, q.y));
-    const mass = to => blockers.push(...buildIron(to, skyRuns, o), ...buildStone(to, skyStones, o)); if (F0 + AHEAD < b0) { till(b0); mass(m); } else kindle(burning, mass, under, { by: bXZ, spans: null, raw: true, H: 80, share: i => burning.m.p[i * 3 + 1] - under(burning.m.p[i * 3], burning.m.p[i * 3 + 2]) + 34 });   // остаётся вся: срезу у каждой точки — на 34 выше её самой
+    const mass = to => blockers.push(...buildIron(to, skyRuns, o), ...buildStone(to, skyStones, o)); if (F0 + AHEAD < b0) { till(b0); if (LOOK_ON) { const mi = new Mesh(), ms = new Mesh(); blockers.push(...buildIron(mi, skyRuns, o), ...buildStone(ms, skyStones, o)); if (mi.count) R.setModel('skyline-iron', mi.out(), { matter: STEEL }); if (ms.count) R.setModel('skyline-stone', ms.out(), { matter: STONE }); } else mass(m); } else kindle(burning, mass, under, { by: bXZ, spans: null, raw: true, H: 80, share: i => burning.m.p[i * 3 + 1] - under(burning.m.p[i * 3], burning.m.p[i * 3 + 2]) + 34 });   // остаётся вся: срезу у каждой точки — на 34 выше её самой
     // столб сгорает срезом до пня; провод падает, когда огонь дошёл до любой из двух его опор, и остаётся лежать на золе (render.js MODEL_VS)
     for (const p of polesOf(skyRuns, o)) { const b = bOn(p.x, p.y), foot = { x: p.x, y: p.y, r: p.r, pole: true }; if (F0 + AHEAD < b) { till(b); p.build(m); blockers.push(foot); continue; } p.stump(m); const r = F0 > b + 420 ? null : kindle(burning, p.build, p.gy, { one: b }, q => F0 >= q.b1); if (r) blockers.push({ ...foot, on: () => burnNow() < r.b1 }); }
     for (const w of wiresOf(skyRuns, o)) { const b = Math.min(...w.ends.map(q => bOn(...q))); if (F0 + AHEAD < b) { till(b); w.build(m); } else kindle(burning, w.build, under, { one: b, share: () => 1e3 }); }
-    if (m.count) R.setModel('skyline', m.out());
+    if (m.count) R.setModel('skyline', m.out(), { matter: WOOD });                                   // камень, дерево и железо линии неба — вещество эпохи (matter.js): в рисовке у каждого свой набор, без неё — общий
   }
   { const put = (key, set, o) => { if (!set.m.count) return; const n = set.sig.reduce((a, q) => a + q.length, 0), burn = new Float32Array(n); let i = 0; for (const q of set.sig) { burn.set(q, i); i += q.length; } R.setModel(key, { ...set.m.out(), burn }, o); };
     put('burning', burning); put('burningRed', burningRed, { redMass: true }); put('rising', rising); if (LOOK_ON) { put('burnTree', burnTree, { alive: true }); put('riseTree', riseTree, { alive: true }); } }
@@ -1274,7 +1275,7 @@ async function loadScene(key, first = false, keep = false) {
     const s = R.addSolid(mesh, atlasTex); s.vol = true; if (vol) { archVols++; s.own = true; }
     s.redMass = redMass(AD, AS, c).mass;                                                       // киноварь массой: ночью — тоном краски (render.js uRedNight)
     if (vol) s.ring = ring;                                                                          // семья штриха по кольцу (render.js bstroke)
-    s.name = (l0 && l0.name) || ''; s.at = [c.X, c.Z - depth / 2, rot]; s.memory = !!l0 && isMemory(l0.look);   // рисовке кольца (looks.js): какая вещь, где её середина и лицо; место памяти печатает прежняя рука
+    s.name = (l0 && l0.name) || ''; s.at = [c.X, c.Z - depth / 2, rot]; s.memory = !!l0 && isMemory(l0.look); s.matter = matterOf(l0);   // рисовке кольца (looks.js): какая вещь, где её середина и лицо; место памяти печатает прежняя рука
     c.tf = { k, rot, X: c.X, Y: c.Y, Z: c.Z - depth / 2, half: depth / 2, ax0: c.wx0 + c.w / 2, vol: vol ? { vol, place, D: volD } : null };   // vol — чтобы тёплое окно светило со своей стены
     if (k !== 1) {
       // упор выросшей постройки: по столбцам рисунка — где у земли есть краска, там стена (в ворота пилона пройти можно)
@@ -3452,7 +3453,7 @@ function draw() {
 
   // живое: огонь (сердцевина и оболочка), W — пересобираются на каждом кадре
   const vol = S.vol; R.holesOn = vol;
-  for (const [key, on] of [['statics', vol], ['redmass', vol], ['trees', vol], ['adds', vol], ['skyline', vol], ...walls.map(w => [w.key, vol && w.on]), ['burning', vol], ['burningRed', vol], ['burnTree', vol], ...['rising', 'riseTree'].map(k => [k, vol && burnsAt(burnNow())]), ...wholes.map(q => [q.key, vol && (!q.on || q.on())])]) { const m = R.models.get(key); if (m) m.on = on; }
+  for (const [key, on] of [['statics', vol], ['redmass', vol], ['trees', vol], ['adds', vol], ['skyline', vol], ['skyline-iron', vol], ['skyline-stone', vol], ...walls.map(w => [w.key, vol && w.on]), ['burning', vol], ['burningRed', vol], ['burnTree', vol], ...['rising', 'riseTree'].map(k => [k, vol && burnsAt(burnNow())]), ...wholes.map(q => [q.key, vol && (!q.on || q.on())])]) { const m = R.models.get(key); if (m) m.on = on; }
   for (const s of R.solids) if (s.vol) s.on = vol;
   if (figs.length || R.models.get('figs')) {
     figMesh.clear(); moveMesh.clear();

@@ -12,11 +12,13 @@ uniform float uGo, uStill, uGaze, uCalm;           // ход: 0 — стоит, 
 uniform vec2 uToTown, uToEdge; uniform float uEdgeD;   // куда городок и куда край — единичные (x, z); сколько единиц до края
 uniform float uRing, uSide;                        // кольцо 0…9; сторона: 0 — юг, 1 — север, 2 — восток, 3 — запад, 4 — равнина
 uniform vec3 uEyeW;                                // глаз в осях мира: узор держится за мир, хотя сцена пересобралась
+uniform float uShow;                               // «поверх» (over): насколько вещество проступило после шва, 0…1
 uniform float uHouse7, uAshK;                      // 1 — дом №7 цел, окно горит, 0 — сгорел; сгорела ли земля под ногами 0…1
 uniform vec4 uPole[6]; uniform float uPoleN;       // опоры ЛЭП вокруг странника по порядку линии: (x, высота крюков, z) в осях сцены и жив ли провод до следующей (1/0); сколько их (0 — линии рядом нет)
 `;
 // перед lookInk и lookCard — в каждом шейдере сцены. Место в мире: vec3(vW.x + uWorld.x, vW.y, vW.z + uWorld.y); огонь: uBurn, uFront, vBurn (мера точки), BK
 export const SCENE = `
+uniform float uMatter;                             // вещество постройки или формы (matter.js), 0 — нет
 uniform float uObj, uAlive;                        // своё число постройки (ставит scene() рисовки; у прочего вещь приходит доводом); 1 — живое, если рисовка просит его себе (all)
 uniform vec4 uPart;                                // постройка: середина (x, z) и куда смотрит её лицо (x, z)
 uniform vec3 uLookR, uLookU, uLookF;               // оси глаза: вправо, вверх, вперёд
@@ -139,7 +141,7 @@ export function makeKit(R, L, { program, SRC, hand }) {
     const q = F.now || {}, W = F.world || [0, 0], town = F.rim ? unit2(F.rim[0], F.rim[1], [0, 1]) : [0, 1], edge = F.rim ? fireSide(F.rim, F.rimR) : [0, 1, 1e4];
     gl.uniform1f(u.uNightK, q.night ?? (F.night ? 1 : 0)); gl.uniform1f(u.uPhase, q.phase || 0); gl.uniform1f(u.uGo, q.go || 0); gl.uniform1f(u.uStill, q.still || 0); gl.uniform1f(u.uGaze, q.gaze || 0); gl.uniform1f(u.uCalm, q.calm ? 1 : 0);
     gl.uniform2f(u.uToTown, town[0], town[1]); gl.uniform2f(u.uToEdge, edge[0], edge[1]); gl.uniform1f(u.uEdgeD, edge[2]); gl.uniform1f(u.uRing, q.ring || 0); gl.uniform1f(u.uSide, q.side || 0);
-    gl.uniform3f(u.uEyeW, F.eye[0] + W[0], F.eye[1], F.eye[2] + W[1]); gl.uniform1f(u.uHouse7, q.house ?? 1); gl.uniform1f(u.uAshK, q.ash || 0); if (u.uPole) gl.uniform4fv(u.uPole, q.poles || NO_POLES); gl.uniform1f(u.uPoleN, q.poleN || 0);
+    gl.uniform3f(u.uEyeW, F.eye[0] + W[0], F.eye[1], F.eye[2] + W[1]); gl.uniform1f(u.uShow, F.show ?? 1); gl.uniform1f(u.uHouse7, q.house ?? 1); gl.uniform1f(u.uAshK, q.ash || 0); if (u.uPole) gl.uniform4fv(u.uPole, q.poles || NO_POLES); gl.uniform1f(u.uPoleN, q.poleN || 0);
   };
   // числа, что нужны любой печати: кадр, глаз, глубина, светило, луна, край, огни — и что сейчас
   K.feed = (u, F) => {
@@ -159,6 +161,7 @@ export function makeKit(R, L, { program, SRC, hand }) {
   K.blur = (F, a, second, r = 1, out = a) => { K.run('blur', second, F, { uFrom: a }, { uStep: [r / a.w, 0] }); K.run('blur', out, F, { uFrom: second }, { uStep: [0, r / a.h] }); return out; };
   // последний проход рисовки — сразу на лист; пока идёт шов, веки, сбой или дрожит воздух — в картину, а на лист её кладёт ткань шва
   K.seamy = F => !!((F.seam && (F.seam[0] > 0.001 || F.seam[2] > 0.001)) || (F.wake && (F.wake[0] > 0.001 || F.wake[1] > 1.5 || F.wake[2] > 1.5)) || F.glitch > 0.01 || F.heat > 0);
+  K.busy = F => !!((F.seam && (F.seam[0] > 0.001 || F.seam[2] > 0.001)) || (F.wake && (F.wake[0] > 0.001 || F.wake[1] > 1.5 || F.wake[2] > 1.5)) || F.glitch > 0.01);   // шов, веки или сбой: ткань — у прежнего оттиска
   K.sheet = F => (K.seamy(F) ? K.buf('pic', R.w, R.h, { linear: false }) : null);
   // напечатано: поверх — живое и память прежней рукой, потом — ткань шва
   K.done = (F, to) => {

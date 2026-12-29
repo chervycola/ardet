@@ -2104,7 +2104,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
   // sift — форма проступает: доля точек (R.sift меняет её на ходу); до единицы — без тени и без контура
   // alive — живое (фигуры, W, кот, птицы, деревья), memory — часть места памяти (надпись на его стене): в рисовке кольца их печатает прежняя рука (looks.js HAND)
   R.sift = (key, k) => { const m = R.models.get(key); if (m) m.sift = k; };
-  R.setModel = (key, mesh, { dynamic = false, cull = 'none', shadow = true, redMass = false, keep = false, sift = 1, alive = false, memory = false } = {}) => {
+  R.setModel = (key, mesh, { dynamic = false, cull = 'none', shadow = true, redMass = false, keep = false, sift = 1, alive = false, memory = false, matter = 0 } = {}) => {
     const usage = dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW;
     let m = R.models.get(key);
     if (!m) {
@@ -2126,7 +2126,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
       gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bi); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.idx, usage);
       gl.bindVertexArray(null);
     }
-    m.n = mesh.idx.length; m.redMass = redMass; m.keep = keep; m.sift = sift; m.alive = alive; m.memory = memory; m.box = keep ? boxOf(mesh.pos) : null;
+    m.n = mesh.idx.length; m.redMass = redMass; m.keep = keep; m.sift = sift; m.alive = alive; m.memory = memory; m.matter = matter; m.box = keep ? boxOf(mesh.pos) : null;
     return m;
   };
   R.updateCards = data => { if (!R.cards) return; gl.bindBuffer(gl.ARRAY_BUFFER, R.cards.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); };
@@ -2236,7 +2236,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
   // чьими программами и в сколько заходов: [программа, рука]. Рука: нет — кадр без рисовки, false — рисовка, true — прежняя рука в рисовке (заход есть, когда есть кому)
   function turns(kind, depthOnly, K, list) {
     if (depthOnly || !K) return [[P[kind + (depthOnly ? 'D' : '')]]];
-    const T = [[K.prog(kind) || P[kind], false]]; for (const q of list) if (q.on && q.n && !K.mine(q)) { T.push([handOf(kind), true]); break; } return T;
+    const T = [[K.prog(kind) || P[kind], false]]; for (const q of list) if (q.on && q.n && !K.mine(q)) { T.push([K.L.over ? P[kind] : handOf(kind), true]); break; } return T;
   }
   // K — рисовка кольца (looks.js): вещи — её программами, живое (m.alive) и места памяти (S.memory) — прежней рукой, вторым заходом. Без неё заход один, прежний
   function drawScene(F, VP, depthOnly, K = null) {
@@ -2313,7 +2313,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
         gl.uniform1f(pm.u.uBurn, fire && m.burn ? 1 : 0);
         if (!depthOnly) gl.uniform1f(pm.u.uRedNight, m.redMass && F.night ? 1 : 0);   // ночью киноварь массой формы — тоном, как у построек
         if (!depthOnly) { gl.uniform1f(pm.u.uKeep, m.keep ? 1 : 0); gl.uniform1f(pm.u.uSift, m.sift ?? 1); }
-        if (hand === false) gl.uniform1f(pm.u.uAlive, m.alive ? 1 : 0);
+        if (hand === false) { gl.uniform1f(pm.u.uAlive, m.alive ? 1 : 0); gl.uniform1f(pm.u.uMatter, m.matter || 0); }
         gl.bindVertexArray(m.vao);
         gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
         if (m.cull === 'front') gl.disable(gl.CULL_FACE);
@@ -2446,7 +2446,7 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
   // оттиск с костяным небом — собрать, пока он ещё не нужен (второе солнце, road_p9.js): иначе первый его кадр запинается
   R.warmSky = () => { if (!P.postSky) P.postSky = program(gl, POST_VS, defineIn(POST_FS, 'SKY_BONE')); };
   // кадр на лист: за огнём и в падении — печатью распада, у кольца с рисовкой — её проходами, везде — оттиском, как был
-  function postPass(F, K = null) { if (!(K && K.trial) && rotPass(F)) return; if (K) K.print(F); else print(F); if (F.heat > 0) rotMake(false); }
+  function postPass(F, K = null) { if (!(K && K.trial) && rotPass(F)) return; if (!K || K.L.over) print(F); if (K) K.print(F); if (F.heat > 0) rotMake(false); }
   // to — куда: null — на лист; coded — коды кадра (uMode 3) для печати распада: без пластины и без приводки; by — чем (handPrint), без него — своим
   function print(F, to = null, coded = false, by = null) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to);
