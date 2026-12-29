@@ -11813,6 +11813,10 @@ test('«в случае пожара»: красный шкаф на треть�
   const K = Array.from({ length: 210 }, (_, i) => NAP.napBreath(i)); ok(Math.max(...K) > 1.03 && Math.min(...K) < 0.97 && Math.abs(NAP.napBreath(0) - NAP.napBreath(210)) < 1e-9, 'не дышит ровно'); let ear = 0; for (let t = 0; t < 3600; t += 6) ear += NAP.napEar(t); ok(ear > 6 && ear < 40, 'ухо: ' + ear);
   // шкаф — на стене шахты над площадкой: рядом с блюдцем, выше пола на рост кота
   const with0 = NRB.buildRuinBlock(new Mesh(), () => 0, { live: true }), full = NRB.buildRuinBlock(new Mesh(), () => 0); eq(full.count - with0.count, cat.count, 'живое не отделено:'); const L = NRB.liveRuinBlock(new Mesh(), 0), lb = bounds(L), [sx, sy, sz] = NRB.SAUCER; ok(Math.hypot((lb[0] + lb[1]) / 2 - sx, (lb[4] + lb[5]) / 2 - sz) < 34 && lb[2] > sy + 8 && lb[3] < sy + 20, 'кот не у блюдца: ' + lb.map(v => v.toFixed(0)));
+  // к коту не войти глазами: на площадке шкаф держит, под площадкой ходят свободно, вдоль края — проход
+  const hold = (x, z, h) => NRB.BLOCK_FEET.some(r => r.length > 3 && x > r[0] && x < r[1] && z > r[2] && z < r[3] && !(r[4] !== undefined && h > r[4] - 3) && !(r[5] !== undefined && h < r[5] - 3)), Y = NRB.SAUCER[1], box0 = bounds(L);
+  for (let x = box0[0]; x <= box0[1]; x += 1) ok(hold(x, (box0[4] + box0[5]) / 2, Y) && hold(x, box0[5] + 4, Y) && !hold(x, box0[5] + 4, 0), 'шкаф не держит или держит под площадкой: x ' + x.toFixed(1)); ok([-16, -12, -8].every(x => !hold(x, -18, Y)), 'вдоль края площадки не пройти');
+  { const mn = read('../proto3d/main.js'); eq((mn.match(/b\.low !== undefined && h0 < b\.low - 3/g) || []).length, 2, 'низ упора помнят не оба места:'); }
 });
 
 const PMP = await import('../proto3d/path_map.js'), WLH = await import('../proto3d/wallhand.js');
@@ -11823,7 +11827,7 @@ test('вещь пути · карта досюда: дальше третьег�
   const star = (az, el, x) => { const m = new Mesh(); liveMap(m, 0, { az, el, x, z: 0 }); return m.count > 0; }; eq([star(0.4, 0.4, -100), star(0.4, 0.4, 100), star(2.6, 0.4, -100), star(2.6, 0.4, 100), star(0.4, 1.4, -100), star(null, 0, -100)], [true, false, false, true, false, false], 'звезда не с той стороны или не в тот час:');
 });
 // ── НАДПИСИ: руками своего времени (weave/STYLE_2026-12-29.md) ──
-const EPI = await import('../proto3d/epochink.js'), COLL = await import('../tools/type/collect.mjs'), { wallRows: wallRowsT } = await import('../src/world/inscriptions.js'), WALLS_LOG = JSON.parse(read('../atlas/walls.json'));
+const EPI = await import('../proto3d/epochink.js'), COLL = await import('../tools/type/collect.mjs'), WINS = await import('../src/world/inscriptions.js'), { wallRows: wallRowsT } = WINS, WALLS_LOG = JSON.parse(read('../atlas/walls.json'));
 const bareText = s => String(s).normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().replace(/[ϹϾ]/g, 'Σ').replace(/[^\p{L}\p{N}\p{Lo}]/gu, '');
 const inkedArch = W.locations.filter(l => l.archDraw && EPI.inkOfArch(l).length);
 test('надписи эпох · слова: утверждённые строки стоят все и дословно, на своих постройках; новые — только подлинные, из описи с источником; у рисунка без слов — пометка', () => {
@@ -11831,11 +11835,18 @@ test('надписи эпох · слова: утверждённые строк
   for (const l of W.locations.filter(q => q.archDraw)) {
     const rows = wallRowsT(l.id).flat(), S = EPI.inkOfArch(l), says = S.flatMap(s => s.says || []), key = EPI.archInkKey(l); for (const r of rows) if (!says.includes(r) && !W.locations.some(q => q.archDraw && q.name === l.name && q.archSide === l.archSide && wallRowsT(q.id).flat().includes(r) && EPI.inkOfArch(q).some(s => (s.says || []).includes(r)))) lost.push(`${l.id}: ${r}`);   // у построек-близнецов слова общие: строка стоит хотя бы на одной for (const r of says) if (!rows.includes(r)) strange.push(`${l.id}: ${r}`);
     // слово на стене и слово в описи — одно, хоть и записаны по-разному: без надстрочных, лунная сигма — та же сигма, знаки препинания не в счёт
-    for (const c of S.flatMap(s => s.cites || [])) { const b = log.get(key) || log.get(key.replace(/#\d+$/, '')), k = bareText(c), w = [...new Set(c.split(/[\s·|/,.:!?;()«»„“"—–-]+/).map(bareText).filter(q => q.length > 1))], m = b && b.marks.find(q => { const t = bareText(q.text); return k && (t.includes(k) || (t.length > 1 && k.includes(t)) || (w.length && w.filter(x => t.includes(x)).length >= Math.max(1, w.length * 0.5))); }); if (!m || (m.source || '').trim().length < 4) unsourced.push(`${l.id}: ${c}`); }
+    for (const c of S.flatMap(s => s.cites || [])) { const b = log.get(key) || log.get(key.replace(/#\d+$/, '')), k = bareText(c), w = [...new Set(c.split(/[\s·|/,.:!?;()«»„“"—–-]+/).map(bareText).filter(q => q.length > 1))], m = b && b.marks.find(q => { if (!k && q.text.includes(c)) return true; const t = bareText(q.text); return k && (t.includes(k) || (t.length > 1 && k.includes(t)) || (w.length && w.filter(x => t.includes(x)).length >= Math.max(1, w.length * 0.5))); }); if (!m || (m.source || '').trim().length < 4) unsourced.push(`${l.id}: ${c}`); }
   }
   eq(lost, [], 'утверждённые строки пропали:'); eq(strange, [], 'в says — не утверждённое (новым место в cites):'); eq(unsourced, [], 'новое слово без описи или источника:'); ok(inkedArch.length > 95, 'построек с надписями: ' + inkedArch.length);
 });
 const WRITING = await COLL.collectWriting();
+// цель осмотра у построек колец знает только номер (main.js cards): бумага и ей договаривает слова, а чужих не приписывает
+test('надписи · бумага: осмотр постройки приводит её строки — и у цели, что знает один номер; строки, которой на стене нет, нет и в бумаге; у пепла и у места городка — ничего', () => {
+  const mn = read('../proto3d/main.js'), a = mn.indexOf('const wallSay = '), src = mn.slice(a, mn.indexOf('\n', a)), I = WINS, loc = id => W.locations.find(l => l.id === id);
+  const say = new Function('loc', 'wallRows', 'wallRead', 'inkOfArch', 'wallShown', 'wallWhere', src + '\nreturn wallSay;')(loc, I.wallRows, I._revealNow, EPI.inkOfArch, I.wallShown, I.wallWhere); ok(/_revealNow as wallRead/.test(mn), 'строки открывает не та дверца');
+  const said = []; for (const l of W.locations.filter(q => q.archDraw && I.wallRows(q.id).length)) { const s = say({ id: l.id, name: l.name }), on = EPI.inkOfArch(l).flatMap(q => q.says || []), has = I.wallRows(l.id).some(r => r.some(q => on.includes(q))); ok(!s === !has, l.id + (has ? ': бумага молчит о том, что на стене' : ': бумага приводит, чего на стене нет')); if (s) { ok(/^На стене, рукой: «.+»\.$/.test(s), l.id + ': ' + s); said.push(l.id); } }
+  ok(said.length > 60, 'договорено построек: ' + said.length); eq([say({ id: said[0], ruin: true }), say({ id: 'church' }), say({ id: 'нет такой' }), say({})], [null, null, null, null], 'лишнее:');
+});
 test('надписи · буквы: у каждой строки городка и колец есть все знаки; ни одна форма не падает; прохожий пишет мелко, крупно — только то, что хотели показать с дороги', () => {
   eq(WRITING.missing.map(q => `${q.face || q.pen}: ${q.ch} («${q.text}»)`), [], 'нет знака:'); eq(WRITING.fail, [], 'падает:'); ok(WRITING.said.length > 500, 'строк ' + WRITING.said.length);
   // никаких штрихов вместо букв: рука одна — настоящая
@@ -11851,8 +11862,8 @@ test('надписи эпох · место: каждой нашлось мес�
     const S = EPI.inkOfArch(l), P = WLH.placeAreas(maps, S, env); n += P.length; for (const s of S) if (!s.body && !P.some(p => p.spec === s)) bare.push(`${l.id}: ${(s.says || s.cites || ['рисунок']).join(' / ')}`);
     for (const p of P) { if (!p.spec.rect && !p.spec.at) for (const k of [0.1, 0.5, 0.9]) { const up = p.v - env.ground(p.side, p.u + p.w * k); if (up < -1) low.push(`${l.id}: ${(p.spec.says || p.spec.cites || ['рисунок'])[0]} ${up.toFixed(0)}`); } const m = new Mesh(); WLH.inkWall(m, [p], (x, y, z) => [x, y, z]); ok(m.count > 0 && m.p.every(Number.isFinite), `${l.id}: пусто или не число — ${(p.spec.says || p.spec.cites || ['рисунок'])[0]}`); ok(m.i.length / 3 < 7000, `${l.id}: граней ${m.i.length / 3} — ${(p.spec.says || p.spec.cites || ['рисунок'])[0]}`); }
   }
-  // берёза и полотнище меж опор тоньше, чем видит грубый объём проверки: в игре, с листом красок, место есть (сверено кадрами)
-  eq(bare.filter(q => !/^(ar_102: МИСЮСЬ|ar_128: SAVE)/.test(q)), [], 'надписи без места:'); eq(low, [], 'строка под землёй:'); ok(n > 130, 'мест ' + n);
+  // берёза, полотнище меж опор и столб световых коробов тоньше, чем видит грубый объём проверки: в игре, с листом красок, место есть (сверено кадрами)
+  eq(bare.filter(q => !/^(ar_102: МИСЮСЬ|ar_128: SAVE|ar_155: рисунок)/.test(q)), [], 'надписи без места:'); eq(low, [], 'строка под землёй:'); ok(n > 130, 'мест ' + n);
 });
 
 // ── Вещи путей · солнце на колёсах и слон на четырёх досках (path_sun.js, path_fil.js) ──

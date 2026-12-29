@@ -151,9 +151,9 @@ export const TOWN_INK = {
     TOWN_INK.stencil(m, v => 10 + (v - 8) / 27 * 1.5 + 0.1);
     { const k = own(m, PAINT.black); stack(m, front(DX(-23), 16, 9.92), k, { x: 0.7, y: 3.9, w: 7.6, gap: 0.55 }, [['основано', 'book', 0.95], ['выжившими', 'book', 0.95]]); }
   },
-  stencil(m, z) {
-    const wall = (u, v, n) => [u, v, z(v) + n], id = m.id(), o = { ...PAINT.white, id }, rust = { tone: 0.26, code: 0, emis: 0, id }; for (const [s, y] of [['SYSTEM', 24], ['SUICIDE', 17]]) setType(m, wall, s, o, { face: 'poster', h: 5, x: 0, y, align: 'c', track: 0.14, sx: 1.05, n: 0.03, bridge: rust });
-    { const K = skin(m, wall), A = m.st8(rust), B = m.st8({ ...PAINT.soot, id }), R = rnd(27); for (let i = 0; i < 90; i++) { const x = -15 + 30 * R(), y = 16.6 + 13 * R() ** 1.7, r = 0.12 + 0.5 * R() * R(); K.fan(Array.from({ length: 6 }, (_, k) => [x + Math.cos(k * 1.047) * r * (0.6 + 0.8 * R()), y + Math.sin(k * 1.047) * r * (0.5 + 0.6 * R())]), 0.07, R() < 0.5 ? A : B); } }
+  stencil(m, z, low = 0) {   // low — на сколько ниже: у сгоревшего бака стенка короче
+    const wall = (u, v, n) => [u, v, z(v) + n], id = m.id(), o = { ...PAINT.white, id }, rust = { tone: 0.26, code: 0, emis: 0, id }; for (const [s, y] of [['SYSTEM', 24 - low], ['SUICIDE', 17 - low]]) setType(m, wall, s, o, { face: 'poster', h: 5, x: 0, y, align: 'c', track: 0.14, sx: 1.05, n: 0.03, bridge: rust });
+    { const K = skin(m, wall), A = m.st8(rust), B = m.st8({ ...PAINT.soot, id }), R = rnd(27); for (let i = 0; i < 90; i++) { const x = -15 + 30 * R(), y = 16.6 - low + 13 * R() ** 1.7, r = 0.12 + 0.5 * R() * R(); K.fan(Array.from({ length: 6 }, (_, k) => [x + Math.cos(k * 1.047) * r * (0.6 + 0.8 * R()), y + Math.sin(k * 1.047) * r * (0.5 + 0.6 * R())]), 0.07, R() < 0.5 ? A : B); } }
   },
   // ── свалка ── пресс: имя трафаретом, номер накладными; у машины — номер тиснением и экран
   press(m, { Y, z }) { const at = front(0, 0, z), id = m.id(), o = { ...PAINT.white, id }; setType(m, at, 'УНИФИКАТОР', o, { face: 'poster', h: 2.3, x: -31, y: Y(33.4), align: 'c', fit: 16, n: 0.03, bridge: { tone: 0.2, code: 0, emis: 0, id } }); setType(m, at, '3000', { ...PAINT.white, id: m.id() }, { face: 'poster', h: 4, x: -31, y: Y(28.2), align: 'c', track: 0.16, way: 'cast', depth: 0.5, side: { tone: 0.24, code: 0, emis: 0 }, n: 0 }); },

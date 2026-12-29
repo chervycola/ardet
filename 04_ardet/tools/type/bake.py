@@ -58,7 +58,13 @@ for face, q in json.load(open(os.path.join(HERE, 'faces.json'), encoding='utf-8'
     items = [(ch, cm[ord(ch)], gs[cm[ord(ch)]].width) for ch in dict.fromkeys(q.get('chars', '')) if ord(ch) in cm and ch != ' ']
     miss = [ch for ch in q.get('chars', '') if ord(ch) not in cm and ch != ' ']
     for w in q.get('words', []):                                 # связное письмо (арабское): слово целиком — одним знаком
-        B = hb.Buffer(); B.add_str(w); B.guess_segment_properties(); hf = hb.Font(hb.Face(hb.Blob.from_file_path(f))); hb.shape(hf, B); items.append((w, [(font.getGlyphName(i.codepoint), p.x_advance, p.x_offset, p.y_offset) for i, p in zip(B.glyph_infos, B.glyph_positions)], sum(p.x_advance for p in B.glyph_positions)))
+        B = hb.Buffer(); B.add_str(w); B.guess_segment_properties(); hf = hb.Font(hb.Face(hb.Blob.from_file_path(f))); hb.shape(hf, B); G = [[font.getGlyphName(i.codepoint), p.x_advance, p.x_offset, p.y_offset] for i, p in zip(B.glyph_infos, B.glyph_positions)]
+        # рукъа поднимает последнюю букву слова, а её точку забывает внизу: точка едет вместе с буквой
+        for z in range(len(G) - 1):
+            if G[z][1] == 0 and G[z + 1][1] > 0 and G[z + 1][3]:
+                I = hb.Buffer(); I.add_str(next((c for c in 'ظ' if c in w), 'ظ')); I.guess_segment_properties(); hb.shape(hf, I); one = [(font.getGlyphName(i.codepoint), p.y_offset) for i, p in zip(I.glyph_infos, I.glyph_positions)]
+                if len(one) > 1 and one[0] == (G[z][0], G[z][3]) and one[1][0] == G[z + 1][0]: G[z][3] += G[z + 1][3]
+        items.append((w, [tuple(q) for q in G], sum(q[1] for q in G)))
     blob, index, tol = b'', [], q.get('tol', TOL)
     for ch, name, w in items:
         if isinstance(name, str): P, T = cut(gs, name, k, tol)

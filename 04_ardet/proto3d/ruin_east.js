@@ -323,7 +323,7 @@ export function buildRuinDumpster(m, g = FLAT) {
     for (let k = 0; k < L; k++) { m.quad(V(k, -0.7, 0.5), V(k, 1, 0.5), V(k + 1, 1, 0.5), V(k + 1, -0.7, 0.5), e); m.quad(V(k, 1, -1), V(k + 1, 1, -1), V(k + 1, 1, 0.5), V(k, 1, 0.5), e); } }
   { const r = T(0.1, { id: rib }), y0 = 1, y1 = H - 2, e = 0.9; for (const x of [-16, 16]) for (const s of [1, -1]) { const q = (dx, y, d) => [x + dx, y, s * (hz(y) + d)], f = p => m.poly(s > 0 ? p : p.slice().reverse(), r); f([q(-0.55, y0, e), q(0.55, y0, e), q(0.55, y1, e), q(-0.55, y1, e)]); f([q(-0.55, y0, 0), q(-0.55, y0, e), q(-0.55, y1, e), q(-0.55, y1, 0)]); f([q(0.55, y0, e), q(0.55, y0, 0), q(0.55, y1, 0), q(0.55, y1, e)]); } }
   // трафарет: буквы те же, краска потекла
-  TOWN_INK.stencil(m, y => hz(y) + 0.09);
+  TOWN_INK.stencil(m, y => hz(y) + 0.09, 4.4);
   // зола: насыпана к задней стенке, кромка — тонкий светлый край
   { const q = dice(17), n = 9, zr = -hz(H) + 0.7, ash = DUST(0.34, { id: m.id() }), E = [], F = [], B = []; for (let k = 0; k <= n; k++) { const x = lerp(-hx(H) + 0.8, hx(H) - 0.8, k / n), y = 25.2 + q(-0.9, 0.7) - 0.7 * Math.abs(k / n - 0.4); E.push([x, y, -6.2 + q(-1.6, 1.8)]); F.push([x * 0.97, y - 5.4, hz(H) - 1]); B.push([x, y - 0.4, zr]); }
     for (let k = 0; k < n; k++) { m.quad(F[k], F[k + 1], E[k + 1], E[k], ash); m.quad(E[k], E[k + 1], B[k + 1], B[k], ash); const u = (p, d) => [p[0], p[1] + d, p[2] + 0.12 - d * 0.3]; m.quad(u(E[k], -0.08), u(E[k + 1], -0.08), u(E[k + 1], 0.18), u(E[k], 0.18), { ...LINE, id: rim }); } }

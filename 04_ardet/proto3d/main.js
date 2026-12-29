@@ -788,7 +788,7 @@ async function loadScene(key, first = false, keep = false) {
   // упор по следу вещи: прямоугольник в её осях (x вправо, z на юг) — в точки мира
   const feet = [];                                       // следы выросших вещей на карте — чтобы следующая не въехала в прежнюю
   // пятое число упора — высота его верха (в мерах формы): кто стоит выше (на лестнице развалины), того он не держит
-  const foot = (gx, gy, k, [x0, x1, z0, z1, top]) => { const f = { x0: gx + x0 * k, x1: gx + x1 * k, y0: gy + z0 * k / ZS, y1: gy + z1 * k / ZS }; if (top !== undefined) f.top = groundY(gx, gy) + top * k; blockers.push(f); feet.push(f); };
+  const foot = (gx, gy, k, [x0, x1, z0, z1, top, low]) => { const f = { x0: gx + x0 * k, x1: gx + x1 * k, y0: gy + z0 * k / ZS, y1: gy + z1 * k / ZS }; if (top !== undefined) f.top = groundY(gx, gy) + top * k; if (low !== undefined) f.low = groundY(gx, gy) + low * k; blockers.push(f); feet.push(f); };
   const grow = (c, k) => { const tg = targets.find(t => t.card === c); if (tg) { tg.X = c.tf.X; tg.Z = c.tf.Z; tg.Y = c.tf.Y + Math.min(c.h * k, 44) * 0.5; tg.r = Math.max(tg.r, c.w * k * 0.6); tg.size = Math.max(tg.size || 0, c.w * k * 0.6); } };
 
   const TW = W.D.TOWN, TC = [(TW.x0 + TW.x1) / 2, (TW.y0 + TW.y1) / 2], inTown = (x, y) => x > TW.x0 && x < TW.x1 && y > TW.y0 && y < TW.y1;
@@ -2510,7 +2510,7 @@ const inSlab = (b, x, y) => { const dx = x - CX - b.X, dz = (y - CY) * ZS - b.Z,
 function looseStep(stuck = false) {                        // stuck — давит вперёд, а с места не сходит: проверить, даже если вокруг ничего не вставало
   if (UND || cart || !S.vol || HST.inside) { loose = null; nearWas = null; return; }
   if (loose && Math.hypot(S.x - loose.x, (S.y - loose.y) * ZS) > LOOSE) loose = null;
-  const h0 = footY(S.x, S.y), near = blockers.filter(b => !b.door && (!b.on || b.on()) && !(b.top !== undefined && h0 > b.top - 3) && (b.slab ? Math.hypot(S.x - CX - b.X, (S.y - CY) * ZS - b.Z) - Math.hypot(b.w * b.k / 2, b.half) : gapTo(b, S.x, S.y, ZS)) < SHUT + 6), was = nearWas; nearWas = near;
+  const h0 = footY(S.x, S.y), near = blockers.filter(b => !b.door && (!b.on || b.on()) && !(b.top !== undefined && h0 > b.top - 3) && !(b.low !== undefined && h0 < b.low - 3) && (b.slab ? Math.hypot(S.x - CX - b.X, (S.y - CY) * ZS - b.Z) - Math.hypot(b.w * b.k / 2, b.half) : gapTo(b, S.x, S.y, ZS)) < SHUT + 6), was = nearWas; nearWas = near;
   if (loose || (!stuck && was && near.every(b => was.includes(b)))) return;
   const R = SHUT + 40, lay = solidLocs.filter(l => { const b = l.solidBox || l; return (l.solid || l.solidBox) && b.x < S.x + R && b.x + b.w > S.x - R && b.y < S.y + R && b.y + b.h > S.y - R; }), by = stopsNear(near, S.x, S.y, SHUT + 8, ZS);
   const shut = off => shutIn(S.x, S.y, (x0, y0, x, y) => by(x, y).some(b => !off.has(b) && stops(b, x0, y0, x, y, ZS, inSlab)) || W.isBlocked(x - 6, y - 23, lay, { x: x0 - 6, y: y0 - 23 }), SHUT);
@@ -2636,7 +2636,7 @@ function step(dt) {
       if (!S.vol) return false;
       for (const b of blockers) {
         if (!holds(b)) continue;                                                            // дверь открыта — не держит
-        if (b.top !== undefined && h0 > b.top - 3) continue;                                // стоишь выше его верха — не держит
+        if ((b.top !== undefined && h0 > b.top - 3) || (b.low !== undefined && h0 < b.low - 3)) continue;   // стоишь выше его верха или под его низом — не держит
         if (b.door && x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1) { HST.want = 1; return true; }   // не заперта: толкнул — пошла
         if (stops(b, S.x, S.y, x, y, ZS, inSlab)) return true;
       }
@@ -2838,7 +2838,7 @@ function wallsTick(dt) {
   }
 }
 // осмотр постройки договаривает её надписи словами: они на виду
-const wallSay = f => { if (!f.id || f.ruin || !f.loc || !f.loc.archDraw || !wallRows(f.id).length) return null; wallRead(f.id); const on = inkOfArch(f.loc).flatMap(s => s.says || []), L = wallRows(f.id).some(r => r.some(s => on.includes(s))) ? wallShown(f.id) : []; return L.length ? `${wallWhere(f.loc)}, рукой: ${L.join(' · ')}.` : null; };
+const wallSay = f => { const l = f.loc || loc(f.id); if (!f.id || f.ruin || !l || !l.archDraw || !wallRows(f.id).length) return null; wallRead(f.id); const on = inkOfArch(l).flatMap(s => s.says || []), L = wallRows(f.id).some(r => r.some(s => on.includes(s))) ? wallShown(f.id) : []; return L.length ? `${wallWhere(l)}, рукой: ${L.join(' · ')}.` : null; };
 // шов подделки — тому, кто его видел: проявился на POT_SEAM и больше сейчас или не позже POT_MEMORY секунд назад
 function potSeam(id) {
   const f = id && potFakes.find(q => q.id === id);
