@@ -7,10 +7,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <title>ARDET</title>
-<!-- опись листа. знаков: 7 235 190. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
-<meta name="description" content="опись листа. знаков: 7 235 190. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<!-- опись листа. знаков: 7 239 860. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/ -->
+<meta name="description" content="опись листа. знаков: 7 239 860. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:title" content="ARDET">
-<meta property="og:description" content="опись листа. знаков: 7 235 190. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
+<meta property="og:description" content="опись листа. знаков: 7 239 860. из них видимых: 376. остальное отдано холсту. то же место текстом: /walk/">
 <meta property="og:image" content="https://ardet.art/assets/scenes/entry-card.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -406,7 +406,7 @@ html.rm #entry-canvas, html.rm #entry-glitch, html.rm #entry-btn { transition: n
   <button id="p3bMore" type="button" aria-label="кнопки пробы">⋯</button><div id="p3live" aria-live="polite"></div>
 </div>
 <div id="entry"><canvas id="entry-canvas" aria-hidden="true"></canvas><canvas id="entry-glitch" aria-hidden="true"></canvas><div id="entry-art"><div id="entry-afisha" aria-label="афиша выступлений"></div><button type="button" id="entry-btn" aria-label="fall in — войти">FALL IN</button></div><div id="build-stamp"></div></div>
-<script>window.ARDET_BUILD='8625c41 · 2026-12-28';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', '8625c41 · 2026-12-28');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
+<script>window.ARDET_BUILD='df5cf7b · 2026-12-29';window.ARDET_SIZES={"assets/icons/apple-touch-icon.png":38026,"assets/icons/favicon-32.png":1907,"assets/icons/icon-512.png":265722,"assets/logo/ardet-emblem.jpg":146910,"assets/portraits/jester.png":2728101,"assets/portraits/nocturnal.png":2337733,"assets/portraits/sol.png":2688145,"assets/scenes/entry-card.jpg":160682,"assets/scenes/entry-wide.webp":293960};window.ARDET_3D=1;window.ARDET_SITE=1;console.log('[оттиск]', 'df5cf7b · 2026-12-29');window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;</script>
 <script>(function(){var b=document.getElementById('entry-btn'),a=document.getElementById('entry-art'),w=null;if(!b)return;function go(){if(window.__fallIn||(window.__p3&&window.__p3.error))return;window.__fallIn=true;b.classList.add('on');if(a&&!w){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent="собираю мир — несколько секунд";a.appendChild(w);}try{var A=window.ArdetAudio;if(A){A.unlock();if(A.playOnce)A.playOnce('title',true);}if(window.ArdetFS&&window.matchMedia&&window.matchMedia('(hover: none) and (pointer: coarse)').matches)window.ArdetFS.enter();}catch(e){}}function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='у'))return;e.preventDefault();go();}b.addEventListener('click',go);document.addEventListener('keydown',key);window.__fallInOff=function(){b.removeEventListener('click',go);document.removeEventListener('keydown',key);};})();</script>
 <script>// ═══════════════════════════════════════════════════════════════════
 // ARDET AUDIO v2 — треки по очереди, значок музыки (опись эфира), коллекция. Без кроссфейдов.
@@ -104370,7 +104370,7 @@ System.register("proto3d/deeds", ["src/world/useActions", "src/world/names", "sr
 // ═══════════════════════════════════════
 System.register("proto3d/ux", [], function (exports_242, context_242) {
     "use strict";
-    var FOCUS, focusCone, TAP, isTap, OWN, CONTROL, keysLine, MOVE, lockOnKey, LOCK_ESC_ECHO, lockLost, PAPER, pageHeld, paperAway, paperKept, WHEEL, wheelState, wheelPx, DESCENT, downNow, NBSP, ONE, BEFORE, SIGN, PALM, TEXT_SIGN, EMOJI_SIGN, textSign;
+    var FOCUS, focusCone, TAP, isTap, OWN, CONTROL, keysLine, MOVE, lockOnKey, LOCK_ESC_ECHO, lockLost, LOCK_FRESH, LOCK_JUMP, PAPER, pageHeld, paperAway, paperKept, WHEEL, wheelState, wheelPx, DESCENT, downNow, NBSP, ONE, BEFORE, SIGN, PALM, TEXT_SIGN, EMOJI_SIGN, textSign;
     var __moduleName = context_242 && context_242.id;
     // оценка вещи T для глаза eye { x, z, y, yaw, pitch } (оси сцены, как в main.js focus): угол до неё / её угловой радиус
     // (+ d/DIST) — чем меньше, тем вернее «на неё смотрят»; null — вне досягаемости или конуса. Мера на глаз — T.size (у карточки —
@@ -104440,6 +104440,19 @@ System.register("proto3d/ux", [], function (exports_242, context_242) {
         return Math.min(full - view, top + Math.max(line, view - line));
     }
     exports_242("paperScroll", paperScroll);
+    function lockJump(st, locked, dx, dy, ms) {
+        if (!locked) {
+            st.on = false;
+            return false;
+        }
+        if (!st.on) {
+            st.on = true;
+            st.at = ms;
+            st.n = 0;
+        }
+        return (st.n++ < 2 || ms - st.at < LOCK_FRESH) && Math.hypot(dx, dy) > LOCK_JUMP;
+    }
+    exports_242("lockJump", lockJump);
     // шаг назад: бумага прокручена — сперва вверх на высоту окна без строки (зеркало paperScroll); null — уже у верха: лист назад
     function paperBack(top, view, line = 24) {
         if (!(top > 2))
@@ -104519,6 +104532,10 @@ System.register("proto3d/ux", [], function (exports_242, context_242) {
             // же Esc (открыта бумага — закрыть, иначе вернуть строку клавиш). st: { own, focus, line, held, escMs }
             exports_242("LOCK_ESC_ECHO", LOCK_ESC_ECHO = 400);
             exports_242("lockLost", lockLost = st => !!st && !st.own && !!st.focus && !st.line && !st.held && !(st.escMs < LOCK_ESC_ECHO));
+            // первый рывок захваченной мыши: забирая мышь, браузер переносит курсор и отдаёт этот перенос странице как движение. Поймано 29.12 на входе: (−649, −302) первым
+            // же событием — взгляд уходил на 89° вбок и на 41° вверх, и вместо мира стояло пустое небо с подписями. Пока захват свеж — первые два движения или LOCK_FRESH мс, —
+            // рывок крупнее LOCK_JUMP точек не считается; обычное ведение мыши мельче и проходит сразу. st — счёт захвата { on }, снимает его и смена захвата
+            exports_242("LOCK_FRESH", LOCK_FRESH = 250), exports_242("LOCK_JUMP", LOCK_JUMP = 60);
             // бумага осмотра (В3). HOLD — сколько мс после появления листа он не листается (два E за 0,1 с пролистывали непрочитанное);
             // AWAY — сколько секунд мира подряд у взгляда нет вещи, прежде чем бумага закроется (движение мыши на 188 px закрывало её
             // сразу); KEEP — сколько секунд мира недочитанная бумага помнит лист: E у той же вещи открывает с него
@@ -105102,25 +105119,27 @@ System.register("proto3d/wallhanzi", [], function (exports_247, context_247) {
 });
 System.register("proto3d/wallhand", ["proto3d/mesh", "proto3d/wallfont", "proto3d/wallhanzi"], function (exports_248, context_248) {
     "use strict";
-    var mesh_js_33, wallfont_js_1, wallhanzi_js_1, hh, WALL, HANDS, BY, FIXED, HAND_OF, handOf, HAND_ROWS, seedOf, glyphsOf, SPACE, STEP, tallOf, BONE, HALO, WALL_SIDES, CELL, ROUGH;
+    var mesh_js_33, wallfont_js_1, wallhanzi_js_1, hh, WALL, HANDS, BY, FIXED, HAND_OF, handOf, HAND_ROWS, seedOf, glyphsOf, SPACE, PX, mixOf, strokeOf, strokesOf, strokeW, STEP, tallOf, BONE, HALO, WALL_SIDES, CELL, ROUGH;
     var __moduleName = context_248 && context_248.id;
     function rowWidth(text, h, hand, seed = 1) { const H = HANDS[hand], k = h * (H.h || 1) / 6; if (H.down)
         return 6 * k; let u = 0; glyphsOf(text, H).forEach((g, i) => { u += g ? (wallfont_js_1.wideOf(g) + H.gap) * k * (1 + (hh(i, seed, 1) - 0.5) * 2 * H.size) : SPACE * k; }); return Math.max(0, u - H.gap * k); }
     exports_248("rowWidth", rowWidth);
     // строка: at(u, v, n) — точка стены (u — вправо для читающего, v — вверх, n — от стены); h — рост прописной. Вокруг черты — ореол: ночь без контура. Днём стена вокруг буквы
     // расступается, и её видно на растре светлого камня, а ночью ореола нет
-    function writeRow(m, text, at, h, hand, { seed = 1, fine = 0 } = {}) {
-        const H = HANDS[hand], G = glyphsOf(text, H), k = h * (H.h || 1) / 6, W = H.w * k, ids = [m.id(), m.id()];
+    function writeRow(m, text, at, h, hand, { seed = 1, fine = 0, strokes = false } = {}) {
+        const H = HANDS[hand], G = strokes ? strokesOf(text, hand, seed) : glyphsOf(text, H), k = h * (H.h || 1) / 6, W = H.w * k, ids = [m.id(), m.id()];
+        // штрих ложится на то же место: разрежен или сжат под ширину букв и стоит по её середине
+        const full = strokes && !H.down ? rowWidth(text, h, hand, seed) : 0, fit = full ? Math.min(1.25, Math.max(0.8, full / (strokeW(G) * k))) : 1, from = full ? (full - strokeW(G) * k * fit) / 2 : 0;
         // черта от a до b полуширины wd; e — на сколько полуширин она длиннее. По неровному (fine) — короткими звеньями: каждое ложится на свой камень
         const bar = (a, b, wd, n, o, e = 0.6) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, cx = dx / l, cy = dy / l, nx = -cy * wd, ny = cx * wd, s0 = -wd * e, len = l + 2 * wd * e, N = fine ? Math.ceil(len / fine) : 1; for (let z = 0; z < N; z++) {
             const p = s0 + len * z / N, q = s0 + len * (z + 1) / N, X = (s, k) => at(a[0] + cx * s + nx * k, a[1] + cy * s + ny * k, n);
             m.quad(X(p, -1), X(q, -1), X(q, 1), X(p, 1), o);
         } };
         for (const halo of [1, 0]) {
-            let u = 0;
+            let u = from;
             G.forEach((g, i) => {
                 if (!g) {
-                    u += SPACE * k;
+                    u += (strokes ? PX * 3 * fit : SPACE) * k;
                     return;
                 }
                 const lift = H.down ? (G.length - 1 - i) * STEP * k : 0;
@@ -105148,14 +105167,14 @@ System.register("proto3d/wallhand", ["proto3d/mesh", "proto3d/wallfont", "proto3
                         } // перемычка: краска там не прошла
                         else
                             bar(a, b, ww, 0.3, o);
-                        if (H.serif && Math.abs(b[0] - a[0]) < 0.4 * Math.abs(b[1] - a[1]))
+                        if (H.serif && !strokes && Math.abs(b[0] - a[0]) < 0.4 * Math.abs(b[1] - a[1]))
                             for (const [e, end] of [[a, q === 0], [b, q + 4 >= L.length]])
                                 if (end)
                                     bar([e[0] - H.serif * 0.5 * k, e[1]], [e[0] + H.serif * 0.5 * k, e[1]], ww * 0.6, 0.32, o);
                     }
                 });
                 if (!H.down)
-                    u += (wallfont_js_1.wideOf(g) + H.gap) * kk;
+                    u += strokes ? (g.adv || wallfont_js_1.wideOf(g) + 1.6) * fit * k : (wallfont_js_1.wideOf(g) + H.gap) * kk;
             });
         }
         return m;
@@ -105389,7 +105408,7 @@ System.register("proto3d/wallhand", ["proto3d/mesh", "proto3d/wallfont", "proto3
         return Number.isFinite(top) ? top + 0.7 : flat; // с запасом: меж клетками камень бывает выше, а башня сужается кверху
     }
     exports_248("wallAt", wallAt);
-    function writeWall(m, places, put) { for (const p of places) {
+    function writeWall(m, places, put, { strokes = false } = {}) { for (const p of places) {
         const S = WALL_SIDES[p.side];
         for (const r of p.rows) {
             const c = Math.cos(r.tilt || 0), s = Math.sin(r.tilt || 0);
@@ -105397,7 +105416,7 @@ System.register("proto3d/wallhand", ["proto3d/mesh", "proto3d/wallfont", "proto3
                 const x = u - r.tu, y = v - r.tv;
                 u = r.tu + x * c - y * s;
                 v = r.tv + x * s + y * c;
-            } return put(...S.back(u, v, wallAt(p, u, v) + (p.M ? 7 : 1) * n)); }, r.h, r.hand, { seed: r.seed, fine: p.M ? 1.4 : 0 });
+            } return put(...S.back(u, v, wallAt(p, u, v) + (p.M ? 7 : 1) * n)); }, r.h, r.hand, { seed: r.seed, fine: p.M ? 1.4 : 0, strokes });
         }
     } return m; }
     exports_248("writeWall", writeWall);
@@ -105459,6 +105478,15 @@ System.register("proto3d/wallhand", ["proto3d/mesh", "proto3d/wallfont", "proto3
                 h = (h * 31 + c.codePointAt(0)) % 9973; return h; };
             glyphsOf = (text, H) => (H.down ? [...wallhanzi_js_1.EAST[text]].map(wallhanzi_js_1.signOf) : H.runes ? [...wallfont_js_1.runesOf(text)].map(ch => wallfont_js_1.RUNE[ch] || null) : [...text].map(ch => (ch === ' ' ? null : wallfont_js_1.GLYPH[ch] || null)));
             SPACE = 3.2;
+            // ── ШТРИХОМ ── слово автора 25.10: «надписи штрихами». По знаку на букву, как рука плоской игры (src/render/hand.js handWrite): стойка, у половины знаков — перекладина, у каждого
+            // четвёртого — росчерк сверху; пробел — просвет, стрелка остаётся стрелкой. Прочесть нельзя: слова — в осмотре. Одна и та же надпись всегда ложится одними и теми же штрихами,
+            // тем же инструментом и на том же месте, что буквы. Знаку востока — два штриха в клетке
+            PX = 1.6, mixOf = (seed, k, code) => { let h = (seed * 131 + k * 977 + code * 61) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
+            strokeOf = (ch, k, seed, x = 0) => { const h = mixOf(seed, k, ch.codePointAt(0)), y = PX * (1.5 - ((h >> 2) & 1)), g = [[x, 0, x, PX * (3 - (h & 1))]]; if (h & 2)
+                g.push([x, y, x + PX * 1.3, y]); if ((h & 24) === 24)
+                g.push([x - 0.2, PX * 3.6, x + PX * 1.5, PX * 3.6]); g.adv = PX * (2 + ((h >> 5) & 1)); return g; };
+            exports_248("strokesOf", strokesOf = (text, hand, seed) => (HANDS[hand].down ? [...wallhanzi_js_1.EAST[text]].map((ch, i) => [...strokeOf(ch, i, seed, 1.2), ...strokeOf(ch, i + 50, seed, 3.9)]) : [...text].map((ch, i) => (ch === ' ' ? null : ch === '→' ? wallfont_js_1.GLYPH[ch] : strokeOf(ch, i, seed)))));
+            strokeW = G => G.reduce((u, g) => u + (g ? g.adv || wallfont_js_1.wideOf(g) + 1.6 : PX * 3), 0);
             // столбец: знак в клетке 6, шаг вниз — STEP
             STEP = 7.1;
             tallOf = (text, h, hand) => { const H = HANDS[hand], k = h * (H.h || 1) / 6; return H.down ? ([...wallhanzi_js_1.EAST[text]].length * STEP - STEP + 6) * k : 6 * k; };
@@ -107788,7 +107816,7 @@ System.register("proto3d/sheet", ["src/world/sky"], function (exports_260, conte
 });
 System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terrain", "proto3d/atlas", "proto3d/solid", "proto3d/archvol", "proto3d/noise", "proto3d/mesh", "proto3d/models", "proto3d/figures", "proto3d/trees", "proto3d/town", "proto3d/ruins", "proto3d/burn", "proto3d/ways", "proto3d/solrise", "proto3d/burnfire", "proto3d/burnlook", "proto3d/burnrings", "proto3d/doortrail", "proto3d/ruin_quarter", "proto3d/ruinkit", "proto3d/townfar", "proto3d/wakehouse", "src/world/house", "proto3d/townroad_a", "proto3d/townroad_b", "proto3d/field", "proto3d/field2", "proto3d/field3", "proto3d/field4", "proto3d/ringthings", "proto3d/flyover", "proto3d/wrecks", "proto3d/life", "proto3d/render", "proto3d/ember", "proto3d/blackout", "proto3d/inktone", "src/world/arteries", "src/world/disc", "src/world/lake", "src/sprites/locations/canon", "src/world/potemkin", "src/world/placeStamp", "src/render/breath", "proto3d/shell", "proto3d/seam", "proto3d/plate", "proto3d/sky", "proto3d/under", "proto3d/under7", "proto3d/under2", "proto3d/under4", "proto3d/under1", "proto3d/under6", "src/render/mindfx", "proto3d/undersound", "proto3d/oversound", "proto3d/deedsound", "src/world/surface", "proto3d/rest", "proto3d/glassmoss", "src/world/idle", "src/world/whisper", "src/world/quietSound", "src/render/digital", "src/render/ghost", "proto3d/cart", "proto3d/cartmap", "proto3d/carteggs", "proto3d/edge", "proto3d/rot", "proto3d/rimfire", "proto3d/edgew", "src/core/time", "proto3d/fall", "proto3d/waste", "proto3d/talk", "proto3d/deeds", "proto3d/ux", "proto3d/heard", "proto3d/ear", "src/ui/liaison", "proto3d/wallhand", "src/world/inscriptions", "proto3d/firstwalk", "proto3d/pathways", "proto3d/archadds", "proto3d/tulip", "proto3d/sheet", "src/world/folkResidents", "src/world/sky", "src/world/names", "src/ui/signature", "src/content/folk_residents", "src/world/useActions", "src/world/relook"], function (exports_261, context_261) {
     "use strict";
-    var W, terrain_js_3, atlas_js_1, solid_js_1, archvol_js_2, noise_js_1, mesh_js_40, models_js_12, figures_js_2, trees_js_2, town_js_14, ruins_js_1, burn_js_5, ways_js_1, solrise_js_2, burnfire_js_1, burnlook_js_2, burnrings_js_1, doortrail_js_2, ruin_quarter_js_1, ruinkit_js_8, townfar_js_3, wakehouse_js_4, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_2, life_js_2, render_js_2, ember_js_1, blackout_js_1, inktone_js_1, arteries_js_19, disc_js_61, lake_js_8, canon_js_6, potemkin_js_4, placeStamp_js_2, breath_js_8, shell_js_1, seam_js_3, plate_js_1, sky_js_20, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, OSND, deedsound_js_1, surface_js_1, rest_js_1, glassmoss_js_1, idle_js_2, whisper_js_3, quietSound_js_1, digital_js_4, ghost_js_3, cart_js_3, cartmap_js_1, carteggs_js_2, edge_js_2, rot_js_1, rimfire_js_1, edgew_js_2, time_js_27, fall_js_1, waste_js_1, TALK, DEEDS, ux_js_1, heard_js_1, ear_js_1, liaison_js_2, wallhand_js_1, inscriptions_js_3, firstwalk_js_1, pathways_js_1, archadds_js_1, tulip_js_1, sheet_js_1, folkResidents_js_5, sky_js_21, names_js_6, signature_js_2, folk_residents_js_3, useActions_js_17, relook_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, RECENTER_Y, farOff, RIM, curZone, EDGE_Q, ROT_Q, FALL_Q, FALL_AS, EDGEW_Q, edgeSt, rot, edgeW, edgeWOut, edgeWSaid, rimOn, wordsShown, edgeWMesh, edgeWSim, DRIFT, seam, lastF, medBuf, MOON_INK, NIGHT_ROAD, CARRIERS, patBuf, PAT0, inkBuf, patOf, MED_Q, ringQ, SEAM_Q, UND, UNDER_Q, UNDER_FROM, CART_Q, SKY_PROBE, CART_STYLE, CART_STILL, CART_VIGN, CART_WALK, cart, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, downAt, RELOOK_KEY, saveRelook3, formBack, talkOf, SIT_REACH, DEED_REACH, deedT, DEED_Q, deedAge, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, BSTROKE, shell, worldUp, EYE, STAIR, LEDGE, WAKE_HOUR, DOOR_LINES, onDoorTrail, CRACKLE_R, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, formKeyOf, townSpot, ALL_BUILDS, F0, AHEAD, burnNext, houseNext, bAt, EARTH, locBurns, TOPS, topOf, burntId, EMPTY_TOWN, townEmpty, APART, DUG, MOSS_S, SOOT_S, ASH_SAND, RUIN_SOOT, HOUSE_LAG, HOUSE_FAR, HOUSE_AWAY, HOUSE_REST, houseAt, houseWait, rimOfHouse, houseRim, inFrame, houseSeen, burntHouse, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, wholes, black, blackAt, S, HST, saveWoke, houseNow, CALM, TK, HEAR_ON, EARS, HO, earOn, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, sheet, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, POT_CONE, POT_TURN, POT_MEMORY, potT, potYaw, potPitch, potFakes, potReveal, potStill, headSway, headSwayT, swayNow, potSeen, revealBuf, figMesh, solFig, solMem, solN, solMesh, solRise, solUp, roamOf, roams, floors, solidBase, holeBase, rimAt, palAt, palOn, palStay, palPts, noGround, inPoly, archAt, pyres, hotBuf, hotNow, hotT, HOT, flameOf, blazeOf, TOUCH, hidAt, badFrames, probe2, epoch, canvasAlive, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, KEYS, keysShown, HINT, cartSmall, CART_PREP_MS, told, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, safeTop, cssPx, footing, keys, staleKeys, stick, lookTouch, lookPend, LOOK_TOUCH, plateK, REST_Q, WHISPER_Q, GAZE_ON, SAYS, QUIET, rest, gaze, said, quietSwap, restOff, restNew, whispering, quietHeard, quietAt, quietLast, mossAll, mossJob, mossOf, mossPic, mossN, mossT, underOn, skullMark, restInfo, edgeFont, wantK, NEAR_TOWN, byTown, nearTown, AT_FIRE, atFire, firstWalk, hand, handMesh, PALM_Q, palmL, handLag, handYaw, handTickAt, handOn, fireAt, litOut, trailAt, palCrack, palEar, palEarAt, palHum, quietNow, LOOSE, SHUT, loose, nearWas, stuckT, holds, inSlab, SIDE, EAR, heard, FLOOR_OF, floorFoot, underFoot, crackClock, cracks, crackN, crackNow, useLab, lookAway, nameOld, lookLines, lookLine, lookTalk, pageAt, shutAt, evAt, lookOwn, lookKept, wallSpots, wallSeen, WALLS_Q, WALLS_KEY, walls, formWalls, wallKeep, wallSay, lookShown, lookPlace, stampFalls, talk, refreshName, tickNow, SKY_TAG3, tulip, planeT, planeSt, TULIP_HOME, PLANE_Q, resLoc, deedLoud, nileTalk, papers, papersHeld, capTimer, ACT, lockOwn, escAt, mouseFine, radioOpen, lockSt, textPicked, lightBuf, lightBufS, lightK, lightG, EMPTY, dustBuf, dreamShown, solSparks, FADE_S, fadeMesh, STEP_BACK, FACE, SAY_SEC, HOOKS, dbgOn;
+    var W, terrain_js_3, atlas_js_1, solid_js_1, archvol_js_2, noise_js_1, mesh_js_40, models_js_12, figures_js_2, trees_js_2, town_js_14, ruins_js_1, burn_js_5, ways_js_1, solrise_js_2, burnfire_js_1, burnlook_js_2, burnrings_js_1, doortrail_js_2, ruin_quarter_js_1, ruinkit_js_8, townfar_js_3, wakehouse_js_4, house_js_2, townroad_a_js_1, townroad_b_js_1, field_js_1, field2_js_1, field3_js_1, field4_js_1, ringthings_js_1, flyover_js_1, TOWN_BUILDS, wrecks_js_2, life_js_2, render_js_2, ember_js_1, blackout_js_1, inktone_js_1, arteries_js_19, disc_js_61, lake_js_8, canon_js_6, potemkin_js_4, placeStamp_js_2, breath_js_8, shell_js_1, seam_js_3, plate_js_1, sky_js_20, under_js_1, under7_js_1, under2_js_1, under4_js_1, under1_js_1, under6_js_3, mindfx_js_1, USND, OSND, deedsound_js_1, surface_js_1, rest_js_1, glassmoss_js_1, idle_js_2, whisper_js_3, quietSound_js_1, digital_js_4, ghost_js_3, cart_js_3, cartmap_js_1, carteggs_js_2, edge_js_2, rot_js_1, rimfire_js_1, edgew_js_2, time_js_27, fall_js_1, waste_js_1, TALK, DEEDS, ux_js_1, heard_js_1, ear_js_1, liaison_js_2, wallhand_js_1, inscriptions_js_3, firstwalk_js_1, pathways_js_1, archadds_js_1, tulip_js_1, sheet_js_1, folkResidents_js_5, sky_js_21, names_js_6, signature_js_2, folk_residents_js_3, useActions_js_17, relook_js_3, $, Q, qn, nextFrame, clamp, smooth, GAME, RECENTER, RECENTER_Y, farOff, RIM, curZone, EDGE_Q, ROT_Q, FALL_Q, FALL_AS, EDGEW_Q, edgeSt, rot, edgeW, edgeWOut, edgeWSaid, rimOn, wordsShown, edgeWMesh, edgeWSim, DRIFT, seam, lastF, medBuf, MOON_INK, NIGHT_ROAD, CARRIERS, patBuf, PAT0, inkBuf, patOf, MED_Q, ringQ, SEAM_Q, UND, UNDER_Q, UNDER_FROM, CART_Q, SKY_PROBE, CART_STYLE, CART_STILL, CART_VIGN, CART_WALK, cart, UND_KEY, POCKET0, pocket, southSave, savePocket, seenScenes, downAt, RELOOK_KEY, saveRelook3, formBack, talkOf, SIT_REACH, DEED_REACH, deedT, DEED_Q, deedAge, DOWN, DARK_SKY, lid, emberMesh, whisperTimer, DEV, NOTES, ARCHVOL, BSTROKE, shell, worldUp, EYE, STAIR, LEDGE, WAKE_HOUR, DOOR_LINES, onDoorTrail, CRACKLE_R, EYE_SIT, WALK, RUN, NEAR, FAR, FOV_Y, PHASES, MODES, GALES, W_YAW, SLAB, FORM_IDS, loc, formKeyOf, townSpot, ALL_BUILDS, F0, AHEAD, burnNext, houseNext, bAt, EARTH, locBurns, TOPS, topOf, burntId, EMPTY_TOWN, townEmpty, APART, DUG, MOSS_S, SOOT_S, ASH_SAND, RUIN_SOOT, HOUSE_LAG, HOUSE_FAR, HOUSE_AWAY, HOUSE_REST, houseAt, houseWait, rimOfHouse, houseRim, inFrame, houseSeen, burntHouse, SP, CF, WHL, HOUSE_K, SCENES, SCENE_KEYS, WHO, TOUR, CX, CY, wholes, black, blackAt, S, HST, saveWoke, houseNow, CALM, TK, HEAR_ON, EARS, HO, earOn, CLOCK, R, noiseTex, levels, targets, lights, blockers, archVols, sheet, cardsAll, cardsVol, live, figs, trees, who, windTk, solidLocs, POT_STILL, POT_RISE, POT_FALL, POT_SEAM, POT_R, POT_CONE, POT_TURN, POT_MEMORY, potT, potYaw, potPitch, potFakes, potReveal, potStill, headSway, headSwayT, swayNow, potSeen, revealBuf, figMesh, solFig, solMem, solN, solMesh, solRise, solUp, roamOf, roams, floors, solidBase, holeBase, rimAt, palAt, palOn, palStay, palPts, noGround, inPoly, archAt, pyres, hotBuf, hotNow, hotT, HOT, flameOf, blazeOf, TOUCH, hidAt, badFrames, probe2, epoch, canvasAlive, PLACES, dutyMesh, puffMesh, meterMesh, winMesh, cacheMesh, typistMesh, bloomMesh, diggerMesh, KEYS, keysShown, HINT, cartSmall, CART_PREP_MS, told, mossLinger, mossNight, EYE_LIE, reach, reach3, pix, safeTop, cssPx, footing, keys, staleKeys, stick, lookTouch, lookPend, LOOK_TOUCH, plateK, REST_Q, WHISPER_Q, GAZE_ON, SAYS, QUIET, rest, gaze, said, quietSwap, restOff, restNew, whispering, quietHeard, quietAt, quietLast, mossAll, mossJob, mossOf, mossPic, mossN, mossT, underOn, skullMark, restInfo, edgeFont, wantK, NEAR_TOWN, byTown, nearTown, AT_FIRE, atFire, firstWalk, hand, handMesh, PALM_Q, palmL, handLag, handYaw, handTickAt, handOn, fireAt, litOut, trailAt, palCrack, palEar, palEarAt, palHum, quietNow, LOOSE, SHUT, loose, nearWas, stuckT, holds, inSlab, SIDE, EAR, heard, FLOOR_OF, floorFoot, underFoot, crackClock, cracks, crackN, crackNow, useLab, lookAway, nameOld, lookLines, lookLine, lookTalk, pageAt, shutAt, evAt, lookOwn, lookKept, wallSpots, wallSeen, WALLS_Q, WALLS_KEY, walls, formWalls, wallKeep, wallPage, WALL_HAND, wallKnown, wallStrokes, wallSay, lookShown, lookPlace, stampFalls, talk, refreshName, tickNow, SKY_TAG3, tulip, planeT, planeSt, TULIP_HOME, PLANE_Q, resLoc, deedLoud, nileTalk, papers, papersHeld, capTimer, ACT, lockOwn, escAt, mouseFine, radioOpen, lockSt, textPicked, lightBuf, lightBufS, lightK, lightG, EMPTY, dustBuf, dreamShown, solSparks, FADE_S, fadeMesh, STEP_BACK, FACE, SAY_SEC, HOOKS, dbgOn;
     var __moduleName = context_261 && context_261.id;
     // зона мира: кольцо (0 — городок, 1–9 — эпохи, 10+ — за огнём) и сторона (south, north, east, west, plain)
     function sideOf(x, y) {
@@ -112338,6 +112366,15 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
     }
     function wallsTick(dt) {
         const X = S.x - CX, Z = (S.y - CY) * terrain_js_3.ZS, still = restOff() ? 0 : rest.t, fx = -Math.sin(S.yaw), fz = Math.cos(S.yaw);
+        // дочитал бумагу до слов о стене и закрыл — на стене теперь буквы; недочитал — штрих остаётся
+        if (WALL_HAND === 'read') {
+            if (S.lookOpen)
+                wallPage = lookOwn && lookOwn.key.id && lookLine >= lookLines.length - 1 && wallSay(lookOwn.key) ? lookOwn.key.id : null;
+            else if (wallPage) {
+                wallKnown.add(wallPage);
+                wallPage = null;
+            }
+        }
         for (const w of walls) {
             const d = Math.min(...w.at.map(p => Math.hypot(p[0] - X, p[2] - Z))), lit = w.q.spot && w.q.spot.lit(), id = w.q.id; // занялась — надписи с неё сходят
             if (lit || d > wallhand_js_1.WALL.DROP) {
@@ -112348,9 +112385,15 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                 }
                 continue;
             }
+            if (w.on && w.strokes !== wallStrokes(id)) {
+                w.on = false;
+                w.k = -1;
+                w.turn = 0;
+            } // прочёл — штрих собирается буквами
             if (!w.on && d < wallhand_js_1.WALL.SEE) {
                 const m = new mesh_js_40.Mesh();
-                wallhand_js_1.writeWall(m, w.P, (x, y, z) => archadds_js_1.fromWall(w.q, x, y, z));
+                w.strokes = wallStrokes(id);
+                wallhand_js_1.writeWall(m, w.P, (x, y, z) => archadds_js_1.fromWall(w.q, x, y, z), { strokes: w.strokes });
                 R.setModel(w.key, m.out(), { shadow: false, sift: 0 });
                 w.on = true;
             }
@@ -112368,6 +112411,8 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     wallKeep();
                 }
             }
+            if (w.turn < 1)
+                v = Math.min(v, w.turn = Math.min(1, w.turn + dt / wallhand_js_1.WALL.RISE));
             if (Math.abs(v - w.k) > 0.004)
                 R.sift(w.key, w.k = v);
         }
@@ -112911,7 +112956,11 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
         } if (e.pointerId === lookTouch.id)
             lookTouch.id = -1; if (e.pointerId === tap.id)
             tap.id = -1; });
+        const lockMv = { on: false };
+        document.addEventListener('pointerlockchange', () => { lockMv.on = false; }); // захват сменился — его первый рывок ещё впереди (ux.js lockJump)
         window.addEventListener('pointermove', e => {
+            if (e.pointerType !== 'touch' && ux_js_1.lockJump(lockMv, document.pointerLockElement === canvas, e.movementX || 0, e.movementY || 0, e.timeStamp))
+                return;
             if (e.pointerId === tap.id)
                 tap.m += Math.hypot(e.movementX || 0, e.movementY || 0);
             if (e.pointerType === 'touch') {
@@ -114559,6 +114608,9 @@ System.register("proto3d/main", ["proto3d/shim", "proto3d/world", "proto3d/terra
                     localStorage.setItem(WALLS_KEY, JSON.stringify([...wallSeen].filter(([, k]) => k >= 1).map(([id]) => id)));
                 }
                 catch (e) { /* не помнится */ } };
+            // чем лежит надпись: буквами (сейчас), ?wallhand=strokes — штрихом, слова только в осмотре (слово автора 25.10), ?wallhand=read — штрихом, а прочёл осмотр — буквами. Проба: на выбор автору
+            wallPage = null; // чья стена на последнем листе открытой бумаги
+            WALL_HAND = Q.get('wallhand'), wallKnown = new Set(), wallStrokes = id => WALL_HAND === 'strokes' || (WALL_HAND === 'read' && !wallKnown.has(id));
             wallSay = f => { const L = f.id && wallSeen.get(f.id) >= 1 && !f.ruin ? inscriptions_js_3.wallShown(f.id) : []; return L.length ? `${inscriptions_js_3.wallWhere(f.loc)}, рукой: ${L.join(' · ')}.` : null; };
             // бумага: слова вещи или сцены ({ name, look, stamp }); абзацы — по одному, дальше — нажатием
             lookShown = null; // что на бумаге: имя, слова и лицо ли это вещи (его правит канцелярия по ключу look:)
