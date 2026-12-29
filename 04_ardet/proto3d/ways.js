@@ -28,7 +28,13 @@ export function stopsNear(list, x, y, R, zs = 1) {
 }
 // заперт ли тот, кто стоит в (x, y): вода, пущенная оттуда клетками по CELL, не уходит дальше R. blocked(x0, y0, x, y) — держит ли шаг хоть что-нибудь
 const CELL = 3;
+// вжался в острый угол между двумя кругами — шаг в клетку не проходит ни в одну сторону, а мелкий проходит. Это угол, а не ловушка: прежде упоры снимались и тут, и сквозь стену можно было пройти (проверка дорог, 29.12)
 export function shutIn(x, y, blocked, R = 46) {
+  if (!pooled(x, y, blocked, R)) return false;
+  for (const r of [0.5, 1, 2, 3]) for (let k = 0; k < 16; k++) { const a = k / 8 * Math.PI, X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r; if (!blocked(x, y, X, Y) && !pooled(X, Y, blocked, R)) return false; }
+  return true;
+}
+function pooled(x, y, blocked, R) {
   const n = Math.ceil(R / CELL) + 1, w = 2 * n + 1, seen = new Uint8Array(w * w), q = [[0, 0]]; seen[n * w + n] = 1;
   while (q.length) {
     const [i, j] = q.pop(), px = x + i * CELL, py = y + j * CELL; if (Math.hypot(i, j) * CELL >= R) return false;

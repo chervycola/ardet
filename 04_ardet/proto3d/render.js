@@ -2396,6 +2396,8 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
   };
   const RIM0 = [0, 0, 0, 0];
 const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float32Array(32), PLATE0 = { grain: 0, cell: 1, film: 0, edge: 0, vign: [0, 0, 0, 0] };
+  // оттиск с костяным небом — собрать, пока он ещё не нужен (второе солнце, road_p9.js): иначе первый его кадр запинается
+  R.warmSky = () => { if (!P.postSky) P.postSky = program(gl, POST_VS, defineIn(POST_FS, 'SKY_BONE')); };
   // кадр на лист: за огнём и в падении — печатью распада, везде — оттиском, как был
   function postPass(F) { if (rotPass(F)) return; print(F); if (F.heat > 0) rotMake(false); }
   // to — куда: null — на лист; coded — коды кадра (uMode 3) для печати распада: без пластины и без приводки
@@ -2404,7 +2406,7 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
     gl.viewport(0, 0, R.w, R.h);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     // небо костью (?sky=bone; main.js F.skyTone): оттиск с веткой SKY_BONE собирается по первой просьбе кадра; без флага — прежний
-    const pp = F.skyTone ? (P.postSky || (P.postSky = program(gl, POST_VS, defineIn(POST_FS, 'SKY_BONE')))) : P.post;
+    const pp = F.skyTone ? (R.warmSky(), P.postSky) : P.post;
     gl.useProgram(pp.p);
     if (F.skyTone) { const t = F.skyTone; gl.uniform4f(pp.u.uSky, t[0], t[1], t[2], t[3]); gl.uniform1f(pp.u.uSkyVig, t[4] ?? 1); gl.uniform1f(pp.u.uSkyEdge, t[5] ?? 1); gl.uniform1f(pp.u.uSkyScan, t[6] ?? 1); }
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, sceneTex);
@@ -2420,7 +2422,7 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
     gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform4fv(pp.u.uRim, F.rim || RIM0); gl.uniform1f(pp.u.uRimR, F.rim ? F.rimR : 0); gl.uniform1f(pp.u.uIdZ, F.idZ ?? 900); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars); gl.uniform1f(pp.u.uMoonPhase, F.moonPhase ?? 0); gl.uniform1f(pp.u.uMoonInk, F.moonInk ?? 0.4);
     // светило — только местом в кадре (moon.js moonAt: целая середина и мера диска; светило и косинус его радиуса — sunDir и disc
     // кадра); без светила в кадре — нули, и оттиск лунного не считает. Ущерб — у луны, не у солнца
-    { const m = moonAt(F, R.w, R.h); gl.uniform4f(pp.u.uMoonAt, m ? m.x : 0, m ? m.y : 0, m ? m.kx : 0, m ? m.ky : 0); gl.uniform1f(pp.u.uMoonCut, F.moonCut ?? 0); }
+    { const m = moonAt(F.orb ? { ...F, sunDir: F.orb } : F, R.w, R.h); gl.uniform4f(pp.u.uMoonAt, m ? m.x : 0, m ? m.y : 0, m ? m.kx : 0, m ? m.ky : 0); gl.uniform1f(pp.u.uMoonCut, F.moonCut ?? 0); }
     gl.uniform1i(pp.u.uMode, coded ? 3 : F.mode);
     // пластина (plate.js): зерно, ячейка, плёнка, кромка; виньетка кольца; царапины; приводка тёплого — без неё оттиск чистый
     { const pl = F.plate || PLATE0; gl.uniform4f(pp.u.uPlate, pl.grain, pl.cell, pl.film, pl.edge); gl.uniform4fv(pp.u.uVig, pl.vign); }

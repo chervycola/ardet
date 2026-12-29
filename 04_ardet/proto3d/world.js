@@ -8,6 +8,7 @@
 import { desertHeight } from './dunes.js';
 import { makeRoadbed } from './roadbed.js';
 import { ringBed } from './path_sun.js';
+import { lakeBed, unstone } from './road_p9_lake.js';
 import './shim.js';
 import { setCtx } from '../src/render/context.js';
 import * as D from '../src/world/disc.js';
@@ -21,7 +22,8 @@ import { basinCores, propsIn, drawProp } from '../src/world/lake.js';
 import { buildTown, flyover as townFly } from '../src/world/town.js';
 import * as R from '../src/world/relief.js';
 import { landCarve } from '../src/world/landforms.js';
-import { buildArteryProps, arteryPropsIn } from '../src/render/arteryProps.js';
+import { buildArteryProps, arteryPropsIn, arteryProps } from '../src/render/arteryProps.js';
+export { arteryProps };                                                    // линия неба целиком: места опор для форм (skyline.js)
 import { buildFields } from '../src/world/fields.js';
 import { buildLandmarks, landmarks, landmarkBoxes } from '../src/world/landmarks.js';
 import { buildLandmarkProps, landmarkPropsIn } from '../src/render/landmarkProps.js';
@@ -107,7 +109,7 @@ export const doorTrails = layDoorTrail(arteryLines, doorStep);
 
 export { D, R, locations, arteryLines, surfaceOf, onArtery, fireSites, skyAt, shadowAt, DAY_LEN, isBlocked, setCtx, wind, STENCIL };
 // земля объёма: рельеф игры, за огнём на юге — барханы в меру объёма (dunes.js), под южной и северной дорогой — укатанное полотно (roadbed.js)
-export const heightAt = ringBed(makeRoadbed((x, y) => desertHeight(x, y, R.heightAt(x, y))));   // и ровный круг под колеёй солнца (path_sun.js)
+export const heightAt = lakeBed(unstone(ringBed(makeRoadbed((x, y) => desertHeight(x, y, R.heightAt(x, y))))));   // и ровный круг под колеёй солнца (path_sun.js), и лёд озерца на равнине (road_p9_lake.js)
 export const townFlyover = () => townFly;                    // линия эстакады городка (за «Обрушенным мостом»): { pts: [{ x, y, s, ok }] }
 export const treesIn = (x0, y0, x1, y1) => floraIn(x0, y0, x1, y1);   // деревья игры: { sp, x, gy, v, snow }
 
@@ -173,7 +175,7 @@ export function thingsIn(x0, y0, x1, y1, step = 0) {
   const prop = (p, kind, mx = 6, up = 6) => out.push({
     kind, id: p.id || undefined, name: p.name || p.kind || '', look: p.look || '', flat: !!p.flat,
     x0: p.x - p.w / 2 - mx, y0: p.gy - p.h - up, w: p.w + mx * 2, h: p.h + up + 6, ax: p.x, gy: p.gy, big: p.w * p.h,
-    draw: ctx => p.draw(ctx),
+    draw: ctx => p.draw(ctx), src: p,
   });
   for (const p of archProps) if (inb(p.x, p.gy)) prop(p, 'утварь');
   for (const p of arteryPropsIn(x0, y0, x1, y1)) prop(p, 'линия неба', 4, 4);

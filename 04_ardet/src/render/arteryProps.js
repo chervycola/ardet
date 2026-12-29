@@ -242,16 +242,17 @@ function wires(L, r, kind) {
   };
   // крепления проводов на опоре k: точки на экране
   const hooks = k => { const A = P0[k], n = at(k); return arms.map(([o, h]) => ({ x: A.x + n.nx * o, y: A.y + n.ny * o - h + 2 })); };
+  let before = null;
   for (let k = 0; k < P0.length; k++) {
     const A = P0[k];
-    if (!A.ok) continue;
+    if (!A.ok) { before = null; continue; }
     const n = at(k), last = k === P0.length - 1 || !P0[k + 1].ok;
     const next = !last ? P0[k + 1] : null;
     const pts = [A, ...hooks(k)];
     if (next) pts.push(next, ...hooks(k + 1));
     const bx = box(pts, Ht + 4, 4);
     const lean = pole ? (fr(k * 7 + A.s) - 0.5) * 4 : 0;               // старые столбы клонятся
-    piece(bx.x0, bx.y0, bx.x1, bx.y1, Math.max(bx.gy, A.y), c => {
+    const own = piece(bx.x0, bx.y0, bx.x1, bx.y1, Math.max(bx.gy, A.y), c => {
       const x = q(A.x), g = q(A.y);
       if (pole) {
         for (let y = 0; y < Ht; y++) R(c, y < 2 ? N : WOOD, x + q(lean * y / Ht), g - y - 1, 2, 1);
@@ -285,6 +286,9 @@ function wires(L, r, kind) {
         for (const h of hooks(k)) for (let j = 0; j < 3; j++) R(c, j % 2 ? P : K, q(h.x), q(h.y) + 2 + j, 1, 1);
       }
     }, pole ? 'pole' : 'pylon');
+    own.span = { x: A.x, y: A.y, nx: n.nx, ny: n.ny, pole, lean };       // где стоит сама опора: объёму (proto3d/skyline.js) нужны места, а не рисунок
+    if (before) before.next = own;
+    before = next ? own : null;
   }
 }
 

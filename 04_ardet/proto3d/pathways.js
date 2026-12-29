@@ -13,6 +13,7 @@ import { buildSeat, buildSeatStone, liveSeat, SEAT_FEET } from './path_seat.js';
 import { buildSun, liveSun, cartFeet, goldLight, stopAt, CART_R, RING } from './path_sun.js';
 import { BOARDS, buildBoard, liveBoard, buildMan, liveMan, manGone, manFeet, boardFloor, filHome } from './path_fil.js';
 import { QUEUE, buildQueue, buildMounds, liveQueue, queueFeetOn, QUEUE_FEET } from './path_queue.js';
+import { ROAD_ROWS, ROAD_KEYS } from './roads.js';
 
 const T = (tone, more) => ({ tone, code: 0, ...more }), NIGHT = T(0.03), BONE = T(0.86), STONE = T(0.26);
 const roll = (a, b) => { const s = Math.sin(a * 91.7 + b * 217.3) * 24634.6345; return s - Math.floor(s); };
@@ -21,7 +22,7 @@ const roll = (a, b) => { const s = Math.sin(a * 91.7 + b * 217.3) * 24634.6345; 
 // дотла. Имени и осмотра нет намеренно. Строка формы — PATH_BUILDS, как у прочих мест: [id, сборщик, мера, сдвиг, упоры, поляна, { … }] (models.js BUILDS)
 export const PATH_THINGS = [], PATH_BUILDS = [];
 // что вещи путей и стены помнят о страннике — в его браузере; ?burn=new забывает всё разом (main.js)
-export const PATH_KEYS = ['ardet3d_first', 'ardet3d_queue', 'ardet3d_boat', 'ardet3d_sun'];
+export const PATH_KEYS = ['ardet3d_first', 'ardet3d_queue', 'ardet3d_boat', 'ardet3d_sun', ...ROAD_KEYS];
 export { filHome };                                                                       // проснулся дома — фигуры с досок снова на местах
 const put = (id, [x, y], more, ...row) => { PATH_THINGS.push({ id, name: '', look: '', x: x - 10, y: y - 10, w: 20, h: 10, zone: 'street', path: true, ...more }); PATH_BUILDS.push([id, ...row]); };
 
@@ -46,6 +47,8 @@ put('path_contract_heap', [20884, 11998], { stone: true, of: 'path_contract' }, 
 // Счёт · мёртвые души: ряд уходит от дороги в поле. Три дерева мешают видеть его с дороги — вынуты по одному; крест на старом кургане рядом не тронут: он в очередь не встал
 put('path_queue', [19697, 8155], {}, buildQueue, 1, [0, 0], QUEUE_FEET, [-56, 34, -22, 338], { live: liveQueue, view: [118, 1], feetOn: queueFeetOn, clears: [[-134, -122, -16, -2], [-157, -145, 63, 77], [5, 17, 164, 178]], lamps: [{ x: 11.5, y: QUEUE.TOP + 6.4, z: -1.4, r: 78, k: 0.85, breath: 0.12, flicker: 0.08, ph: 0.4 }] });
 put('path_queue_mounds', [19697, 8155], { stone: true, of: 'path_queue' }, buildMounds, 1, [0, 0], [], null, {});
+// Пустые дороги колец 7–9: у каждой вещи свой файл (roads.js)
+for (const r of ROAD_ROWS) put(...r);
 
 // ── КОСТЬ С ЗАРУБКАМИ ── путь «Счёт», первая ступень: кость из гор Лебомбо, около 43 000 лет, двадцать девять зарубок, резаны разными лезвиями в разное время; что ими
 // считали, неизвестно. Лежит у камней костра перед бревном, на двух голышах. За просветом — зарубки посвежее: по одной на каждое возвращение странника из последнего
