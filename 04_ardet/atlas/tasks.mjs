@@ -41,6 +41,13 @@ export const TASKS = [
 Прочти: 04_ardet/{card}; концепции — 04_ardet/atlas/concepts.mjs (сорок строк); пути идей через весь мир — 04_ardet/weave/IDEAS_2026-12-28.md, разделы 2 и 3; куда идёт сюжет — 04_ardet/weave/PLOT_POWER_2026-12-28.md, разделы 2 и 8.
 Реши: верно ли указаны концепция, приём шутки и связи; чего не хватает. Связь — это одна история, один предмет-переселенец, ответ на ту же мысль или причина и след; соседство связью не считается.
 Правка — в 04_ardet/atlas/marks/{side}.json, запись "{id}" (поля c, j, w, l); проверка — node atlas/check_marks.mjs, потом node atlas/build.mjs.` },
+  { id: 'wall', n: 'Поправить надпись на стене', for: 'arch', t: `Поправь надписи на постройке «{name}» (id {id}) в игре ardet.
+Прочти: 04_ardet/{card} — раздел «На стене»: кто писал, зачем, перевод, источник, номер нового слова; закон стиля — 04_ardet/weave/STYLE_2026-12-29.md. Больше ничего.
+Как устроено: у каждого кольца свой файл — 04_ardet/proto3d/ink_r1.js … ink_r9.js; запись постройки — по ключу «сегмент:сторона:имя» (правила записи — шапка 04_ardet/proto3d/epochink.js). Место — rect в точках чертежа фасада, рисует draw. Перья — proto3d/ink.js, наборные шрифты — proto3d/typefaces.js.
+Снять: убери запись или строку в cites и отметку с этим номером в 04_ardet/atlas/walls.json. Утверждённые строки (says) не трогай: они слово в слово из src/content/arch_walls.js.
+Поставить: только случай, который был, — с источником, своим языком и письмом своего времени; в walls.json — отметка с новым номером. Своей выдумки не вноси: предложи её в карточке с пометкой «нужно слово автора».
+Новые знаки: добавь их в tools/type/faces.json и пересобери набор, как сказано в шапке tools/type/bake.py; node tools/type/need.mjs --check покажет, чего не хватает.
+Проверь глазами днём и ночью: издали постройка выглядит построенной, вблизи видно руку. Проверка: ONLY='надписи' node test/proto3d.mjs, потом node atlas/walls.mjs и node atlas/build.mjs.` },
   { id: 'cell', n: 'Поставить недостающее из замысла', for: 'cell', t: `В клетке «{cell}» ({where}) игры ardet не хватает задуманного. Возьми один пункт: {missing}
 Прочти: замысел клетки — ключ '{cellkey}' в 04_ardet/src/content/world_cells.js (одна запись); соседние вещи — карточки или атлас.
 Сделай предложение, а не код: что это за вещь, где стоит, что видно, осмотр до 400 знаков, дело, чем связана с соседями, какая концепция. Запиши в 04_ardet/cards/new/{cellslug}.md с пометкой «нужно слово автора».
@@ -59,5 +66,5 @@ export const TASKS = [
 Проверь: кадры с дороги днём и ночью (npm run build:proto3d, node proto3d/shot.mjs /tmp/a.png "scene=at:<id>&phase=0.25&ui=0" 960x540, потом phase=0.75), ONLY='вещ. пути|вещи путей' node test/proto3d.mjs, node atlas/build.mjs.` },
 ];
 // какие дела подходят вещи: чего у неё нет — то и предлагаем первым
-export function tasksFor(t) { if (t.k === 'вещь пути') return ['path', 'eye', 'link']; const L = []; if (t.form === 'карточка' && t.k !== 'след' && t.k !== 'табличка') L.push('form'); if (t.k === 'фигура' && !t.talk) L.push('talk'); if (!t.use && t.k !== 'табличка' && t.k !== 'след' && !/^U\d/.test(t.id)) L.push('use'); L.push('text', 'eye', 'link'); return L; }
+export function tasksFor(t) { if (t.k === 'вещь пути') return ['path', 'eye', 'link']; const L = []; if (t.form === 'карточка' && t.k !== 'след' && t.k !== 'табличка') L.push('form'); if (t.k === 'фигура' && !t.talk) L.push('talk'); if (!t.use && t.k !== 'табличка' && t.k !== 'след' && !/^U\d/.test(t.id)) L.push('use'); if (t.wall) L.unshift('wall'); L.push('text', 'eye', 'link'); return L; }
 export const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v[k] === undefined || v[k] === null || v[k] === '' ? '—' : String(v[k])));
