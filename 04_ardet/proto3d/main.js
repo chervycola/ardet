@@ -303,9 +303,9 @@ const ARCHVOL = clamp(Math.round(qn('archvol', 9)), 0, 9);
 // штрих на постройках из плана (вопрос 2 записки о рисовке эпох, weave/EPOCH_DRAWING_2026-12-19.md; слово автора 20.12 —
 // всем кольцам): на гранях в тени, семьёй своего кольца (render.js SOLID_FS). ?bstroke=0 — растром, как было (для сравнения)
 const BSTROKE = qn('bstroke', 1) > 0;
-// ── рисовки колец (looks.js; слово автора 29.12: «т.к. мы загружаемся примерно по локациям, то давай придумывать рисовки») ── ?look=1 — у каждого кольца своя; ?look=имя
-// (neon, plastic, black, tube, layers, scan, blank) — эта на любом кольце; ?look=0 — прежний мир. LOOK_BARE решает, что без ключа: '0' — прежний мир, '1' — у каждого своя
-const LOOK_BARE = '0', LOOK_Q = Q.get('look') || LOOK_BARE, LOOK_ON = LOOK_Q !== '0';
+// ── рисовки колец (looks.js; слово автора 29.12: «т.к. мы загружаемся примерно по локациям, то давай придумывать рисовки») ── вещество эпохи на ключевых вещах — у всех, без ключа (слово автора
+// 30.12); ?look=0 — прежний мир, для сравнения; ?look=all — у колец 8 и 9 рисовка всего кадра; ?look=имя (neon, plastic, black, tube, layers, scan, blank) — эта на любом кольце
+const LOOK_BARE = '1', LOOK_Q = Q.get('look') || LOOK_BARE, LOOK_ON = LOOK_Q !== '0';
 if (LOOK_ON && !['1', 'all'].includes(LOOK_Q) && !LOOKS[LOOK_Q]) console.warn(`рисовки «${LOOK_Q}» нет; есть: ${Object.keys(LOOKS).join(', ')}`);
 // рисовка того места, где собран мир (кольцо — как у носителя: ringQ). За огнём её нет: там распад
 const lookHere = () => (LOOK_ON ? lookOf(ringQ(), LOOK_Q) : null);
