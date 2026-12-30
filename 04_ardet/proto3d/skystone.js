@@ -9,6 +9,7 @@
 import { C } from './mesh.js';
 import { flyDeck, flyPiers, flyoverPlan } from './flyover.js';
 import { TOWN } from '../src/world/disc.js';
+export const CAST = 3000;                                               // метка в свободной графе узора (штрих её не читает): литой бетон, швов кладки нет — matter_stone.js
 const T = (tone, more) => ({ tone, code: 0, emis: 0, ...more }), NIGHT = { tone: 0, code: C.NIGHT, emis: 0 };
 const fr = n => { const v = Math.sin(n * 127.13 + 3.1) * 43758.5453; return v - Math.floor(v); }, mix = (a, b, k) => a + (b - a) * k, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 // PITCH — от опоры до опоры; H — от земли до низа верха; T — сам верх; w, d — полширины опоры вдоль и поперёк; ROAD — от середины дороги до опоры
@@ -133,7 +134,7 @@ export function buildStone(m, runs, o) {
   const feet = [], g = (X, Z) => o.ground(X + o.cx, Z / o.ZS + o.cy), env = { ...o, half: [(o.box.x1 - o.box.x0) / 2, (o.box.y1 - o.box.y0) / 2 * o.ZS], near: q => q.x > o.box.x0 && q.x < o.box.x1 && q.y > o.box.y0 && q.y < o.box.y1 };
   for (const R of runs) {
     if (R.box.x1 < o.box.x0 || R.box.x0 > o.box.x1 || R.box.y1 < o.box.y0 || R.box.y0 > o.box.y1) continue;
-    if (R.kind === 'flyover') { overpass(m, R, env, g, feet); continue; }
+    if (R.kind === 'flyover') { const v0 = m.q.length; overpass(m, R, env, g, feet); for (let k = v0; k < m.q.length; k += 4) if (!m.q[k] && !m.q[k + 1] && !m.q[k + 2] && !m.q[k + 3]) m.q[k] = CAST; continue; }
     const S = STONE[R.kind], P = R.P.map(q => ({ ...q, X: q.x - o.cx, Z: (q.y - o.cy) * o.ZS, tx: q.ny, ty: -q.nx })), n = P.length - 1;
     if (R.kind === 'pipe') { pipeline(m, { P }, env, feet); continue; }
     for (let k = 0; k <= n; k++) {

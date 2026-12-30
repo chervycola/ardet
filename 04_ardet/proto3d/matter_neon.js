@@ -23,18 +23,24 @@ vec4 neonInk(vec4 o0, vec3 n, float tone, float l, float sh, float code, float o
     if (BK > 0.0 && left < 90.0) {
       float heat = left + 9.0 * (bqn(vec2(u * 0.13, vBurn.y * 0.09)) - 0.5); if (left < 46.0) { t = 29.0; lit = heat < 7.0 || (heat >= 14.0 && heat < 25.0) ? 1.0 : 0.0; off = heat < 14.0 ? 1.0 : 0.0; }      // у среза жесть калёная: 3 — свечой, 2 и 1 — вишнёвая, 0 — копоть
       if (abs(n.y) < 0.5) {                                                                                               // стекло гнули в пламени — в пламени оно и разгибается: обводка провисает между держателями и стекает
-        float A = smoothstep(90.0, 25.0, left), x = u / 26.0, i = floor(x), f = x - i, r1 = bqh(vec2(i, 3.0)), r2 = bqh(vec2(i, 11.0)), hang = A * (4.0 * f * (1.0 - f) * (9.0 + 26.0 * r1) + 30.0 * r2 * r2 * exp(-pow((f - 0.35 - 0.3 * r1) * 9.0, 2.0)));
+        float A = smoothstep(90.0, 25.0, left), x = u / 26.0, i = floor(x), f = x - i, r1 = bqh(vec2(i, 3.0)), r2 = bqh(vec2(i, 11.0)), hang = A * (4.0 * f * (1.0 - f) * (9.0 + 26.0 * r1) + 30.0 * r2 * r2 * exp(-81.0 * (f - 0.35 - 0.3 * r1) * (f - 0.35 - 0.3 * r1)));
         float q = (vBurn.y + hang) / 34.0, e = abs(fract(q) - 0.5) * 34.0, k = max(0.9, 0.9 * hw);
         if (floor(q) > 0.0 && e < k * (1.0 + 1.5 * A * r2) && bqh(vec2(i, floor(q) + 40.0)) > 0.25) { t = 30.0; lit = 1.0; off = 1.0; }
       }
     }
   }
+  #ifdef HOUSE
+  if (uRedNight > 0.5 && t < 29.0 && vUV.x < 1.5) { vec4 c = texture(uAtlas, vUV); float q, r; spriteTone(c.rgb / max(c.a, 0.01), q, r); if (r > 0.7) t = 31.0; }                                       // красное, что ночью печатается тоном (render.js uRedNight): буква им — светится
+  #endif
   return mcode(o0.r, ${ID}, id, (128.0 + t + 32.0 * lit + 64.0 * off) / 255.0);
 }
 `;
 const NE = `
 bool neIs(vec4 s) { return int(s.g * 255.0 + 0.5) == ${12 + ID}; }
 int neA(vec4 s) { return int(s.a * 255.0 + 0.5) - 128; }
+bool neRed(vec4 s) { return neIs(s) && (neA(s) & 31) == 31; }
+int neT(vec4 s) { int t = neA(s) & 31; return t == 31 ? 9 : t; }                                                         // тон краски; 31 — красная, её тон — девять
+bool neWord(vec4 v) { int c = int(v.g * 255.0 + 0.5); return v.b > 0.002 && (c == 102 || c < 2) || neRed(v); }              // краска надписи: кость, чёрная, красная
 float neZ(vec4 q) { return exp2((q.g * 255.0 + q.b) / 255.0 * 14.0); }                                                    // даль того, что светит в клетке
 `;
 // трубки: где они и что с ними. r — горит (0 — стекло), g — что: 0,25 — трубка, 0,5 — закрашенная перемычка, 1 — буква; b — место на отрезке 0…1, a — вес: 1 — очерк, 0,6 — ребро и окно, 0,55 — рисунок
@@ -49,17 +55,17 @@ float onAt(vec3 cell, vec3 mid, float z) {
   return hushed(mid, fract(h * 31.7)) * mix(step(0.2, h) * mix(0.72, 1.0, h3), 0.85, smoothstep(800.0, 1400.0, z)) * smoothstep(0.0, 0.08, uNeOn.x * 1.08 - fract(h * 31.3)) * smoothstep(54.0 + 26.0 * h2, 82.0 + 28.0 * h2, distance(mid, uEyeW - vec3(0.0, 6.0, 0.0))) * step(uNeOn.z, h2 + 0.001) * smoothstep(0.0, 0.08, uNeOn.y * 1.08 - q) * smoothstep(0.0, 0.3, uShow * 1.3 - q);
 }
 bool apart(int a, int b) { return float(abs(a - b)) > 2.4 + 0.24 * float(max(a, b)); }                                       // разные ли краски: в тёмном глаз видит и малую разницу
-bool like(ivec2 q, float b, int t) { vec4 v = texelFetch(uScene, inFrame(q), 0); return neIs(v) && abs(v.b - b) < 0.002 && !apart(neA(v) & 31, t); }
+bool like(ivec2 q, float b, int t) { vec4 v = texelFetch(uScene, inFrame(q), 0); return neIs(v) && abs(v.b - b) < 0.002 && !apart(neT(v), t); }
 void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy); vec4 s = texelFetch(uScene, p, 0); o = vec4(0.0); int c = int(s.g * 255.0 + 0.5); if (c != ${12 + ID} && !(c == 102 && s.b > 0.002)) return;
+  ivec2 p = ivec2(gl_FragCoord.xy); vec4 s = texelFetch(uScene, p, 0); o = vec4(0.0); int c = int(s.g * 255.0 + 0.5); bool red = neRed(s), dim = c < 2 && s.b > 0.002 || red; if (c != ${12 + ID} && !(c == 102 && s.b > 0.002) && !dim) return;           // dim — буква тёмная или красная: ночью она в кадре простым тоном
   float d = depthAt(p); if (d >= 1.0) return; float z = linZ(d), px = z * uTan.y * 2.0 / uRes.y; vec3 P = rayOf(vec2(p) + 0.5) * z, w = uEyeW + P;
-  if (c == 102) {                                                                                                         // буква на вещи: кость сплошной краской; крупное белое — просто побелено
+  if (c == 102 || dim) {                                                                                                  // буква на вещи: кость сплошной краской; крупное белое — просто побелено. Тёмная лежит на самой стене: человек перед вывеской буквой не станет
     float R = clamp(7.0 / px, 3.0, 16.0); int m = 0, k = 0, dead = 0;
-    for (int i = 0; i < 8; i++) { float a = float(i) * 0.7853982; ivec2 q = inFrame(p + ivec2(round(vec2(cos(a), sin(a)) * R))); vec4 v = texelFetch(uScene, q, 0); if (int(v.g * 255.0 + 0.5) == 102) k++; else if (neIs(v) && abs(linZ(depthAt(q)) - z) < 14.0) { m++; if (neA(v) >= 64 || (neA(v) & 31) > 28) dead++; } }
-    if (m >= 2 && k <= 5) o = vec4(dead * 2 > m ? 0.0 : onAt(floor(w / 23.0), w, 9e3), 1.0, 0.0, 1.0);
-    return;
+    for (int i = 0; i < 8; i++) { float a = float(i) * 0.7853982; ivec2 q = inFrame(p + ivec2(round(vec2(cos(a), sin(a)) * R))); vec4 v = texelFetch(uScene, q, 0); if (red ? neRed(v) : dim ? !neIs(v) : int(v.g * 255.0 + 0.5) == 102) k++; else if (neIs(v) && abs(linZ(depthAt(q)) - z) < (dim ? 2.0 + 0.004 * z : 14.0)) { m++; if (neA(v) >= 64 || neT(v) > 28) dead++; } }
+    if (m >= (dim ? 3 : 2) && k <= 5) { o = vec4(dead * 2 > m ? 0.0 : onAt(floor(w / 23.0), w, 9e3), 1.0, dim ? 1.0 : 0.0, 1.0); return; }
+    if (!red) return;                                                                                                     // красное во всю стену — не буква: краска как краска
   }
-  int A = neA(s), t = A & 31; if (t > 28) return;
+  int A = neA(s), t = neT(s); if (t > 28) return;
   float tol = 0.055 * (1.0 - d) + 2e-7, big = max(4.0, z * 0.025), k = 0.0; bvec2 ax = bvec2(false); vec2 g = vec2(0.0);
   const ivec2 N[4] = ivec2[4](ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1));
   for (int i = 0; i < 4; i++) { float dn = depthAt(p + N[i]), dp = depthAt(p - N[i]); bool e = dn - (2.0 * d - dp) > tol && dn - d > tol && depthAt(p + N[i] * 2) - d > tol && (dn >= 1.0 || linZ(dn) - z > big);
@@ -67,11 +73,11 @@ void main() {
     if (e) { k = 1.0; g += vec2(N[i]); if (i < 2) ax.x = true; else ax.y = true; } }
   // ребро, окно, рисунок: обводится то, что по обе стороны шире самой трубки, — рябь, решётка и тонкий откос остаются темнотой
   if (k < 0.5 && z < 2400.0) for (int i = 1; i < 4; i += 2) { vec4 m = texelFetch(uScene, inFrame(p + N[i]), 0); if (!neIs(m) || abs(depthAt(p + N[i]) - d) > 4.0 * tol) continue;
-    int u = neA(m) & 31, W = i > 1 || abs(u - t) * 2 > max(u, t) ? 2 : 3;                                                              // чёрная фигура на поле — и тонкая: ноги коня, рука с поводом
+    int u = neT(m), W = i > 1 || abs(u - t) * 2 > max(u, t) ? 2 : 3;                                                              // чёрная фигура на поле — и тонкая: ноги коня, рука с поводом
     bool face = abs(m.b - s.b) > 0.002, draw = apart(u, t); if (!face && !draw) continue;
     if (!like(p - N[i] * W, s.b, t) || like(p + N[i] * (W + 1), s.b, t)) continue;
     bool run = false; for (int j = -1; j < 2 && !run; j += 2) for (int c = -1; c < 2 && !run; c++) { ivec2 q = p + N[4 - i] * 3 * j + N[i] * c; run = like(q, s.b, t) && !like(q + N[i], s.b, t); } if (!run) continue;            // короче трёх точек — не линия
-    if (!face) { int R = int(clamp(8.0 / px, 3.0, 12.0)); bool word = false; for (int j = 0; j < 4 && !word; j++) { vec4 v = texelFetch(uScene, inFrame(p + N[j] * R), 0); word = int(v.g * 255.0 + 0.5) == 102 && v.b > 0.002; } if (word) continue; }   // под буквами рисунок не обводится: надпись должна читаться
+    if (!face) { int R = int(clamp(8.0 / px, 3.0, 12.0)); bool word = false; for (int j = 0; j < 4 && !word; j++) { vec4 v = texelFetch(uScene, inFrame(p + N[j] * R), 0); word = neWord(v); } if (word) continue; }   // под буквами рисунок не обводится: надпись должна читаться
     k = max(k, face ? 0.6 : 0.55); if (i < 2) ax.x = true; else ax.y = true; }
   if (k < 0.1) return;
   // вдоль чего идёт: на экране — поперёк скачка, в мире — по оси, что меняется быстрее; по ней и режем на отрезки
@@ -166,7 +172,8 @@ float neDome(vec3 dir, vec4 T, vec4 D) { if (D.w <= 0.0) return 0.0; vec2 v = T.
 float neTube(ivec2 p, out vec3 c, out vec3 q) {
   c = q = NIGHT; vec4 H = texelFetch(uNeNear, p, 0); if (H.b < 0.5) return 0.0;
   vec2 off = floor(H.rg * 255.0 + 0.5) - 128.0; ivec2 m = inFrame(p + ivec2(off)); vec4 T = texelFetch(uNeLine, m, 0); float zq = linZ(depthAt(m)), len = length(off), on = smoothstep(0.03, 0.35, T.r);
-  if (T.g > 0.9) { if (len > 0.1) return 0.0; bool rim = false; const ivec2 N[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1)); for (int i = 0; i < 4; i++) if (texelFetch(uNeLine, inFrame(p + N[i]), 0).g < 0.9) rim = true; c = mix(ASH * 0.5, rim ? mix(uNeGas, BONE, 0.4) : BONE, T.r); q = BONE * 0.92; return 1.0; }
+  if (T.g > 0.9) { if (len > 0.1 || (T.b > 0.5 && uNe.y < 0.5)) return 0.0; bool rim = false;                                     // тёмная буква днём — своей краской
+    const ivec2 N[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1)); for (int i = 0; i < 4; i++) if (texelFetch(uNeLine, inFrame(p + N[i]), 0).g < 0.9) rim = true; c = mix(ASH * 0.5, rim ? mix(uNeGas, BONE, 0.4) : BONE, T.r); q = BONE * 0.92; return 1.0; }
   float rad = neR(T.a, zq), px = zq * 2.0 * uTan.y / uRes.y, a = abs(T.b - 0.5) * 26.0, t = len / rad; bool thick = rad > 1.4, near = rad > 2.4;                // a — сколько единиц от середины отрезка
   if (T.g > 0.4) { if (!thick) { c = NIGHT; q = NIGHT; return clamp(0.5 + rad - len, 0.0, 1.0); } if (t > 0.45) return 0.0; c = ASH * 0.42; q = NIGHT; return 1.0; }      // между отрезками стекло закрашено чёрным, по нему — провод
   if (thick && abs(a - 6.5) * 2.0 < max(1.1 * px, 0.7) && (on < 0.5 || len > rad)) { float r = rad + (near ? 0.45 * rad + 1.0 : 1.3); if (len < r + 0.5) { bool e = near && on < 0.5 && (len > r - 0.7 || t < 0.5); c = e ? NIGHT : ASH * 0.62; q = e ? NIGHT : ASH * 0.55; return clamp(0.5 + r - len, 0.0, 1.0); } }   // держатель — поперёк: у горящей виден только по бокам
@@ -178,7 +185,7 @@ float neTube(ivec2 p, out vec3 c, out vec3 q) {
 }
 vec3 neonPrint(ivec2 p, vec4 s, float d, float z, vec3 w, float e) {
   if (!neLive()) return NIGHT;
-  int A = neA(s), t = A & 31; float paint = t > 28 ? 0.12 : float(t) / 28.0, lit = float((A >> 5) & 1), th = nz(p), fw = z * 2.0 * uTan.y / uRes.y; vec4 M = texture(uNeMix, gl_FragCoord.xy / uRes) * uNeK;
+  int A = neA(s), t = neT(s); float paint = t > 28 ? 0.12 : float(t) / 28.0, lit = float((A >> 5) & 1), th = nz(p), fw = z * 2.0 * uTan.y / uRes.y; vec4 M = texture(uNeMix, gl_FragCoord.xy / uRes) * uNeK;
   // листы жести: шов — в точку, вблизи; издали их нет
   vec3 n = fw < 0.8 || uNe.y < 1.0 ? normalAt(p, d) : vec3(0.0); float u = abs(n.x) > abs(n.z) ? w.z : w.x; vec2 g = abs(n.y) > 0.7 ? w.xz / vec2(52.0) : vec2(u / 52.0, w.y / 39.0); bool seam = fw < 0.8 && t < 29 && paint > 0.2 && any(lessThan((0.5 - abs(fract(g) - 0.5)) * vec2(52.0, 39.0), vec2(0.55 * fw)));
   float h = (M.r * 1.5 + M.g * 1.1 + M.b * 0.9) * (0.2 + 1.1 * paint); vec3 col = h > th ? mix(NIGHT, uNeGas, h > 1.0 + th ? 0.8 : 0.5) : NIGHT;                 // стена у трубки освещена: видно, чем она крашена
@@ -202,6 +209,7 @@ vec4 neonOver(ivec2 p, vec4 s, float d, float z) {
   }
   if (z < uNe.w) halo = 0.0;
   vec3 w = uEyeW + ray * z; float far = neNear(w.xz);
+  float road = s.b < 0.0015 ? smoothstep(mix(0.52, 0.17, uNightK), mix(0.62, 0.25, uNightK), s.r) : 0.0; if (road > 0.5) return vec4(mix(NIGHT, uNeGas, 0.5), min(halo * 0.25, 0.25) * uNe.y);      // полотно дороги (render.js, Г7) не мокнет: по нему идут
   if (dir.y < 0.0 && uNe.z > 0.01 && far < 360.0 && s.b < 0.0015) {                                                            // мокнет земля; у форм — людей, деревьев, машин — свой номер грани, их вода не трогает
     vec3 n = normalAt(p, d);
     if (n.y > 0.86) {
@@ -246,16 +254,16 @@ let S = null;
 function hushOf(A) { const q = A.find(q => q.shut); return q ? [q.x, q.z, Math.hypot(q.w, q.d) * 1.25 + 40, 1.01 * clamp((q.shut + q.d + 70 - q.D) / 60, 0, 1)] : [0, 0, 0, 0]; }
 function things(R, F) {
   const W = F.world || [0, 0], L = [];
-  for (const q of R.solids) if (q.on && q.n && q.matter === ID && !q.memory && q.at) { const [x, z, r] = q.at, D = Math.hypot(x - F.eye[0], z - F.eye[2]), s = SIZE[q.name] || [100, 60, 240]; L.push({ x: x + W[0], z: z + W[1], s: Math.sin(r), c: Math.cos(r), D, w: s[0], d: s[1], h: s[2], shut: q.shut || 0, fire: F.front === undefined ? -1e9 : F.front - warpedDist(x + W[0], z + W[1]), k: smooth(350, 1000, D) * (1 - smooth(2600, 3700, D)) }); }
+  for (const q of R.solids) if (q.on && q.n && q.matter === ID && !q.memory && q.at) { const [x, z, r] = q.at, D = Math.hypot(x - F.eye[0], z - F.eye[2]), s = SIZE[q.name] || [100, 60, 240]; L.push({ x: x + W[0], z: z + W[1], s: Math.sin(r), c: Math.cos(r), D, w: s[0], d: s[1], h: s[2], shut: q.shut || 0, fire: F.front === undefined ? -1e9 : F.front - warpedDist(x + W[0], z + W[1]), k: smooth(350, 1000, D) * (1 - smooth(1500, 2300, D)) }); }
   return L.sort((a, b) => a.D - b.D);
 }
 // где в кадре неоновые вещи: полоса кадра по их углам, с запасом; ничего не видно — null
 function frameOf(L, F, w, h) {
   let x0 = 1e9, x1 = -1e9; const W = F.world || [0, 0];
-  for (const q of L) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+  for (const q of L) { let fore = false, rear = false, X0 = 1e9, X1 = -1e9; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     const u = a * (q.w * 1.25 + 14), v = b * (q.d * 1.25 + 14), x = q.x - W[0] + u * q.c + v * q.s - F.eye[0], z = q.z - W[1] - u * q.s + v * q.c - F.eye[2], f = x * F.fwd[0] + z * F.fwd[2], r = x * F.right[0] + z * F.right[2];
-    for (const y of [-160, q.h + 160]) { const g = f + y * F.fwd[1]; if (g < 30) { if (q.D < 800) return [0, 0, w, h]; continue; } const X = (r / g / F.tanX * 0.5 + 0.5) * w; x0 = Math.min(x0, X); x1 = Math.max(x1, X); }   // смотришь вверх — верх вещи ближе к середине кадра, чем низ
-  }
+    for (const y of [-160, q.h + 160]) { const g = f + y * F.fwd[1]; if (g < 30) { rear = true; continue; } fore = true; const X = (r / g / F.tanX * 0.5 + 0.5) * w; X0 = Math.min(X0, X); X1 = Math.max(X1, X); }   // смотришь вверх — верх вещи ближе к середине кадра, чем низ
+  } if (fore && rear && q.D < 800) return [0, 0, w, h]; if (fore) { x0 = Math.min(x0, X0); x1 = Math.max(x1, X1); } }                      // вся за спиной — считать нечего
   x0 = Math.max(0, Math.floor(x0) - 14); x1 = Math.min(w, Math.ceil(x1) + 14); return x1 > x0 ? [x0, 0, x1 - x0, h] : null;
 }
 // сколько от глаза до стен вещи

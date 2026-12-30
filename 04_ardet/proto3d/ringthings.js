@@ -6,6 +6,7 @@
 // ═══════════════════════════════════════
 import { C } from './mesh.js';
 import { buildDig } from './path_sun.js';
+import { woodMark } from './matter_wood.js';
 
 const hh = (a, b, s) => { const v = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 const T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
@@ -253,6 +254,7 @@ export function buildPogost(m, g) {
   // сруб садится на нижний угол подножия: земля под равниной ровной не бывает
   const y0 = Math.min(g(-HW, -HZ), g(HW, -HZ), g(-HW, HZ), g(HW, HZ), g(-19, 0)) - 0.8;
   const oct = (y, r) => m.ring(K8, y, r, r, Math.PI / K8);
+  let i0 = m.i.length; const wooden = () => { woodMark(m, i0); i0 = m.i.length; };   // деревянное — вещество (matter_wood.js); тропа и холмики — земля
 
   m.push().move(0, y0, 0);
 
@@ -350,6 +352,7 @@ export function buildPogost(m, g) {
     for (const sz of [-1, 1]) q4(m, sz, [-GW - 1.8, e, sz * hz], [GW + 1.8, e, sz * hz], [GW + 1.8, a, 0], [-GW - 1.8, a, 0], T(0.14));
     for (const sx of [-1, 1]) t3(m, -sx, [sx * (GW + 1.8), e, -hz], [sx * (GW + 1.8), e, hz], [sx * (GW + 1.8), a, 0], T(0.1)); }
 
+  wooden();
   // тропа от ворот к всходам крыльца: в обход сруба (|x|, |z| ≤ 13.4) и упора крыльца
   // (x −20.4…−12.6, z ±5.2) — иначе тропа нарисована сквозь стену, по которой не пройти
   { const P = [[0, ZF - 2], [0, 28], [-5, 22], [-12, 18], [-18, 14], [-22, 7], [-25, 1]], UP = 0.26;
@@ -383,12 +386,12 @@ export function buildPogost(m, g) {
   ];
   for (let i = 0; i < GRAVES.length; i++) {
     const [x, z, H, kind] = GRAVES[i];
-    holmik(m, g, x + 4.6, z, 4.6 + hh(x, z, 97) * 0.8, 101);
+    holmik(m, g, x + 4.6, z, 4.6 + hh(x, z, 97) * 0.8, 101); i0 = m.i.length;
     m.push().move(x, g(x, z) - 0.5, z).rotY((hh(x, z, 13) - 0.5) * 0.24).rotZ((hh(x, z, 19) - 0.5) * 0.3);
     // перекладина могильного креста — 0.25 высоты в полуразмах: при 0.5 она шла страннику
     // поперёк глаз и заметала камеру
     if (kind) golubets(m, H, i); else krest(m, H, 0.30 + hh(x, z, 29) * 0.07, T(0.18 + hh(x, z, 37) * 0.07), 0.25);
-    m.pop();
+    m.pop(); wooden();
   }
   return m;
 }

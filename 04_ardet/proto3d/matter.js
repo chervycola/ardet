@@ -6,6 +6,7 @@
 // обсерватория — дерево: «выкрашен в цвет кирпича, как у тех, кто строит из кирпича». Как вещество печатается — look_matter.js и matter_*.js. Места памяти вещества
 // не носят: их печатает прежняя рука (burnwords.js isMemory).
 // ═══════════════════════════════════════
+import { MAT } from '../src/sprites/arch/kit.js';
 export const STONE = 1, WOOD = 2, STEEL = 3, NEON = 4, PLASTIC = 5, MATTER_NAMES = ['', 'камень', 'дерево', 'сталь', 'неон', 'пластик'];
 const T = {
   [STONE]: ['зиккурат Этеменанки', 'дорический храм', 'пилон с обелиском', 'ступа', 'святилище с черепами', 'каменная ладья и сейд', 'курган с каменной бабой', 'Фаросский маяк', 'Пантеон', 'пещерный храм-чайтья', 'акведук', 'брох', 'башня лимеса', 'стена в лесах',
@@ -17,9 +18,21 @@ const T = {
 };
 const OF = new Map(Object.entries(T).flatMap(([m, L]) => L.map(n => [n, +m])));
 const NOT = new Set(['ar_5']);   // первая вежа дерновая; из жердей — вторая, без покрышки
-export const matterOf = l => (l && !NOT.has(l.id) && OF.get(l.name)) || 0;
+export const matterOf = l => (l && l.archDraw && !NOT.has(l.id) && OF.get(l.name)) || 0;     // у дороги бывает дощечка с тем же именем — она не постройка
 export const MATTER_LIST = T;
+// ИЗ ЧЕГО ЧАСТЬ — по чертежу (kit.js MAT): у одной постройки вещества свои. Цоколь пагоды каменный, леса у сфинкса деревянные, ярус башни лимеса дощатый. Листву и то, что нарисовано само по себе в воздухе — пар, дым, птиц (alive; 99 — archvol.js LOOSE), — не трогает никто;
+// снег, лёд, песок, гравий и войлок (wild) в кольцах 1–7 печатает прежняя рука, а в восьмом и девятом и снег — литой. Чего здесь нет — проёмы, черепица, стекло, краска стен, — идёт со всей вещью
+export const PART = {
+  alive: [MAT.MOSS, 99], wild: [MAT.SNOW, MAT.ICE, MAT.SAND, MAT.GRAVEL, MAT.FELT],
+  [STONE]: [MAT.ASHLAR, MAT.RUBBLE, MAT.BRICK, MAT.BASALT, MAT.MARBLE, MAT.GRANITE, MAT.SANDSTONE, MAT.BAKED, MAT.DRYSTONE, MAT.ROCK, MAT.SOOTSAND, MAT.QING, MAT.MADARA, MAT.STRATA, MAT.REDSAND, MAT.CONCRETE],
+  [WOOD]: [MAT.LOGS, MAT.BOARD, MAT.THATCH, MAT.TIMBER, MAT.WATTLE, MAT.CLAPBOARD, MAT.RUSTBOARD, MAT.FALU, MAT.LEMEKH, MAT.TARRED, MAT.CLINKER, MAT.SPON],
+};
+// вещество части: p — материал, k — вещество всей постройки; 0 — прежняя рука. Тот же счёт — в шейдере (look_matter.js partMatter)
+export const partMatter = (p, k) => (PART.alive.includes(p) ? 0 : k > STEEL ? k : PART.wild.includes(p) ? 0 : k === STEEL ? k : PART[STONE].includes(p) ? STONE : PART[WOOD].includes(p) ? WOOD : k);
 // Осмотр этих вывесок говорит, что они не горят: «подсветка погашена», «ни один не горит», «вязь над витриной погасла». Осмотр читают вблизи — вот к этому времени они и погасли
 // (matter_neon.js). Издали светятся. Мир двух правд не мирит.
 const SHUT = new Set(['ar_133', 'ar_132', 'ar_122']);
 export const shutOf = l => !!(l && SHUT.has(l.id));
+// пар над градирней нарисован вместе с ней: внутри рамки (x0, y0, x1, y1 в точках чертежа) всё, что мимо чертежа, — воздух, а не вещество
+const AIR = { 'градирня и цех': [6, -60, 58, 25] };
+export const airOf = l => (l && l.archDraw && AIR[l.name]) || null;

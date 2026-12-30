@@ -131,7 +131,7 @@ export function weaveLook(R, L, tools) {
       else { K.now(u, F); gl.uniform3fv(u.uLookR, F.right); gl.uniform3fv(u.uLookU, F.up); gl.uniform3fv(u.uLookF, F.fwd); gl.uniform1f(u.uObj, -1); gl.uniform1f(u.uAlive, 0); }
       if (one.scene) one.scene(gl, u, F, S);
     },
-    print: L.over ? F => { const t = (F.tick || 0) / 60; if (K.busy(F)) { at0 = t; return; } const show = at0 === null || t < at0 ? 1 : Math.min(1, (t - at0) / 1.4); if (show >= 1) at0 = null; const seen = new Set(); for (const q of [...R.solids, ...R.models.values()]) if (q.on && q.n && q.matter && !q.memory) seen.add(q.matter); if (seen.size) one.print({ ...F, show, seen }); } : F => one.print(F),
+    print: L.over ? F => { const t = (F.tick || 0) / 60, torn = K.torn(F); if (torn >= 1) { at0 = t; return; } const back = at0 === null || t < at0 ? 1 : Math.min(1, (t - at0) / 1.4), show = Math.min(back, 1 - torn); if (back >= 1) at0 = null; const seen = new Set(); for (const q of [...R.solids, ...R.models.values()]) if (q.on && q.n && q.matter && !q.memory) { seen.add(q.matter); if (q.matter < 3) seen.add(1).add(2); } if (seen.size) one.print({ ...F, show, seen }); } : F => one.print(F),
     *warm() { for (const k of ['terrain', 'solid', 'model', 'card']) if (src[k] && !P[k]) { prog(k); yield k; } yield* K.warm(); },   // собрать загодя: по одной программе за шаг
     sleep() { K.sleep(); if (one.drop) one.drop(); },                                                // не печатает: буферы — долой, программы ждут
     drop() { K.drop(); if (one.drop) one.drop(); for (const k of Object.keys(P)) { gl.deleteProgram(P[k].p); delete P[k]; } } };

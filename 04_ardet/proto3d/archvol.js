@@ -21,6 +21,8 @@ import { MAT } from '../src/sprites/arch/kit.js';
 const STAND = new Set([MAT.BOARD, MAT.TIMBER, MAT.FALU, MAT.TARRED, MAT.THATCH, MAT.TILE, MAT.SLATE, MAT.KAWARA, MAT.ROOFIRON, MAT.LEMEKH, MAT.SPON]);
 const GLASSY = new Set([MAT.GLASS, MAT.CURTAIN, MAT.TINT, MAT.DIAGRID, MAT.MIRROR]);
 export const matClass = m => (GLASSY.has(m) ? 2 : STAND.has(m) ? 1 : 0);
+// в вершину идёт и сам материал — дробью, двухсотыми: штриху она не видна (он сверяет с половинами), а веществу эпохи говорит, из чего часть (matter.js PART)
+export const matMark = m => matClass(m) + m / 200, LOOSE = 99;         // LOOSE — нарисовано мимо плана и ни за что не держится: пар над градирней, дым, птица
 
 // правила глубины, в долях ширины и высоты
 export const AV = {
@@ -189,6 +191,17 @@ export function layoutOf(log, planH) {
     const q = p.kind === 'lathe' ? Q[0] : Q.find(q => q.dz); if (!q) continue;                                         // шпиль едет только за тем, на чём стоит
     p.dz = q.zc - p.zc; for (const k of ['zf', 'zb', 'zc']) p[k] += p.dz;
   }
+  // 8 — прочее, что по рисунку стоит на соседе, а по глубине оторвано от всех соседей дальше шести точек: острия частокола, главки беседок, фонарь на столбе. Переезжает на середину
+  // того, на чём стоит; снизу вверх, поэтому и стоящее на нём едет следом
+  const solid = q => q.kind && !['skip', 'relief', 'niche', 'recess'].includes(q.kind) && q.op !== 'cut' && q.zf !== undefined;
+  for (const p of [...live].sort((a, b) => b.y1 - a.y1)) {
+    if (!solid(p) || p.y1 >= planH - 2) continue;
+    const Q = live.filter(q => q !== p && solid(q) && !(q.y1 <= p.y0 + 1.5 && q.w <= p.w) && (Math.abs(p.y1 - q.y0) <= 3 || (q.y0 < p.y1 && q.y1 > p.y0)) && Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0) >= 0.5 * Math.min(p.w, q.w));
+    if (!Q.length || Q.some(q => Math.min(p.zf, q.zf) - Math.max(p.zb, q.zb) > -6)) continue;
+    const q = Q.filter(q => q.y1 > p.y1).sort((a, b) => Math.abs(p.y1 - a.y0) - Math.abs(p.y1 - b.y0))[0]; if (!q) continue;
+    const dz = q.kind === 'body' && p.w > 0.5 * q.w && p.d < q.d ? q.zf - p.zf : q.zc - p.zc;           // перила и парапет во весь фасад — по его краю, а не посреди крыши
+    p.dz = (p.dz || 0) + dz; for (const k of ['zf', 'zb', 'zc']) p[k] += dz;
+  }
   return { parts, D, masses: [...masses.values()] };
 }
 
@@ -303,7 +316,7 @@ export function archVolume(data, AS, card, at, plans, minA = 102) {
       if (x1 - x0 < 0.5 || y1 - y0 < 0.5) return;
       const q = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
       quad(q.map(v => [v[0] + ox, v[1] + oy, zn]), q.map(T), [0, 0, 1]); quads++;
-      mk = matClass(w.mat);                                                       // откосы — стена
+      mk = matMark(w.mat);                                                       // откосы — стена
       for (let k = 0; k < 4; k++) {
         const a = q[k], b = q[(k + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), nx = dy / L, ny = -dx / L;   // наружу проёма — в стену
         const ink = edgeInk(T(a), T(b), nx, ny, null) || edgeInk(T(a), T(b), -nx, -ny, null); if (!ink) continue;
@@ -347,7 +360,7 @@ export function archVolume(data, AS, card, at, plans, minA = 102) {
     };
     for (const p of parts) {
       if (!p.kind || p.kind === 'skip' || p.op === 'clear') continue;
-      mk = matClass(p.mat); pk = li * 4096 + p.i;
+      mk = matMark(p.mat); pk = li * 4096 + p.i;
       if (p.kind === 'niche') { niche(p); continue; }
       if (p.kind === 'lathe') { latheOf(p, rowsOf(p), p.zc, p.op === 'round' ? 0.8 : 1); continue; }
       if ((p.kind === 'roof' || p.kind === 'tower') && p.quad && Math.abs(p.dB - p.dT) > 0.05) { frustum(p, p.zc, p.dB, p.dT); continue; }
@@ -358,13 +371,19 @@ export function archVolume(data, AS, card, at, plans, minA = 102) {
     }
   }
   // что нарисовано мимо плана — тонким листом, строками закрашенных точек: на глубине той части, у которой нарисовано
-  // (факел на уступе — у стены уступа, а не в воздухе перед подошвой); рядом ничего нет — по лицу
+  // (факел на уступе — у стены уступа, а не в воздухе перед подошвой). Лицо части — на той высоте, где рисунок её касается: башня кверху тоньше, труба по бокам дальше, чем посередине
+  const faceZ = (q, px, py) => {
+    if (q.kind === 'niche') return q.wall.zf;
+    if ((q.kind === 'roof' || q.kind === 'tower') && q.quad && Math.abs(q.dB - q.dT) > 0.05) return q.zc + (q.dT + (q.dB - q.dT) * clamp((py - q.y0) / Math.max(q.y1 - q.y0, 1e-6), 0, 1)) / 2;
+    if (q.kind === 'lathe') { const s = span(q.poly, clamp(py, q.y0 + 1e-3, q.y1 - 1e-3)); if (s) { const R = (s[1] - s[0]) / 2, dx = px - (s[0] + s[1]) / 2; return q.zc + (q.op === 'round' ? 0.8 : 1) * Math.sqrt(Math.max(0, R * R - dx * dx)); } }
+    return q.zf;
+  };
   const surfaceZ = (cx, cy, len) => {
     for (const r of [1.5, 3, 5]) for (const [dx, dy] of [[0, r], [-len / 2 - r, 0], [len / 2 + r, 0], [0, -r]]) for (const { pl, parts } of lay) {
       const px = cx + dx - pl.ox, py = cy + dy - pl.oy;
-      for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; if (q.zf !== undefined && q.kind && q.kind !== 'skip' && q.op !== 'clear' && inPoly(q.poly, px, py)) return q.kind === 'niche' ? q.wall.zf : q.zf; }
+      for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; if (q.zf !== undefined && q.kind && q.kind !== 'skip' && q.op !== 'clear' && inPoly(q.poly, px, py)) return faceZ(q, px, py); }
     }
-    return 0;
+    return null;
   };
   // что стоит над точкой рисунка: самая низкая часть плана выше неё — её оно и держит
   // тонкая перекладина (траверса опоры, карниз в две точки) над нарисованным — не опора: провода под ней сгорают, а не висят чёрточками над пепелищем
@@ -376,12 +395,23 @@ export function archVolume(data, AS, card, at, plans, minA = 102) {
       if (p.op === 'clear') continue;
       for (let y = Math.max(0, Math.floor(p.y0 + pl.oy)); y < Math.min(card.h, Math.ceil(p.y1 + pl.oy)); y++) { const s = span(p.poly, y + 0.5 - pl.oy); if (!s) continue; for (let x = Math.max(0, Math.round(s[0] + pl.ox)); x < Math.min(card.w, Math.round(s[1] + pl.ox)); x++) mask[y * card.w + x] = 1; }
     }
+    // строки рисунка мимо плана; кто за что держится: рядом ничего нет — глубина та же, что у соседней строки, и так до самой опоры (провод — весь на глубине своей мачты,
+    // обод колеса — на глубине спиц). Ни за что не держится и на земле не стоит — островок (LOOSE): висит сам, как пар
+    const runs = [], at_ = new Int32Array(card.w * card.h).fill(-1); let low = 0; for (const { pl, parts } of lay) for (const p of parts) if (p.op !== 'clear') low = Math.max(low, p.y1 + pl.oy);
     for (let y = 0; y < card.h; y++) for (let x = 0; x < card.w;) {
       if (mask[y * card.w + x] || !opaque(x, y)) { x++; continue; }
       let e = x; while (e < card.w && !mask[y * card.w + e] && opaque(e, y)) e++;
-      const z0 = surfaceZ((x + e) / 2, y + 0.5, e - x); pk = over((x + e) / 2, y);
+      for (let i = x; i < e; i++) at_[y * card.w + i] = runs.length;
+      runs.push({ x, e, y, z: surfaceZ((x + e) / 2, y + 0.5, e - x), held: y >= low - 4, air: lay.some(({ pl }) => pl.air && x >= pl.ox + pl.air[0] && e <= pl.ox + pl.air[2] && y >= pl.oy + pl.air[1] && y < pl.oy + pl.air[3]) }); x = e;
+    }
+    const near = (r, f) => { for (let y = Math.max(0, r.y - 1); y <= Math.min(card.h - 1, r.y + 1); y++) for (let x = Math.max(0, r.x - 1); x < Math.min(card.w, r.e + 1); x++) f(y * card.w + x); };
+    const spread = (has, give) => { const Q = runs.filter(has); for (let j = 0; j < Q.length; j++) near(Q[j], n => { const r = runs[at_[n]]; if (r && !has(r)) { give(r, Q[j]); Q.push(r); } }); };
+    for (const r of runs) near(r, n => { if (mask[n]) r.held = true; });
+    spread(r => r.held, r => { r.held = true; }); spread(r => r.z !== null, (r, q) => { r.z = q.z; });
+    for (const { x, e, y, z: zr, held, air } of runs) {
+      const z0 = zr ?? 0; mk = held && !air ? 0 : LOOSE / 200; pk = over((x + e) / 2, y);
       for (const [z, back] of [[z0 + 0.35, 0], [z0 - 0.35, SHEET_BACK]]) quad([[x, y, z], [e, y, z], [e, y + 1, z], [x, y + 1, z]], [[x, y], [e, y], [e, y + 1], [x, y + 1]], [0, 0, back ? -1 : 1], back);
-      quads++; x = e;
+      quads++;
     }
   }
   return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), uv: new Float32Array(uv), mat: new Float32Array(mat), part: new Int32Array(part), idx: new Uint32Array(idx), quads, depth: D * sc, D };

@@ -87,7 +87,7 @@ float sink(vec2 c) { vec2 i = floor(c), f = fract(c); f = f * f * (3.0 - 2.0 * f
 // краска рисунка в точке мира Q, если там та же вещь; −1 — не она
 float toneAt(vec3 Q) { vec3 v = (Q - uEye) * uCamRot; if (v.z < 1.0) return -1.0; vec2 c = v.xy / (v.z * uTan) * 0.5 + 0.5; if (any(greaterThan(abs(c - 0.5), vec2(0.4999)))) return -1.0; ivec2 p = ivec2(c * uRes); vec4 s = texelFetch(uScene, p, 0); if (!plast(s) || abs(linZ(depthAt(p)) - v.z) > 9.0 + v.z * 0.012) return -1.0; return clamp((s.a - 0.512) / 0.236, 0.0, 1.0); }
 // не ребро ли: там нормаль случайна, и блик рассыпался бы искрами
-bool evenAt(ivec2 p, float d) { float t = 0.0016 * (1.0 - d) + 4e-7; return abs(depthAt(p + ivec2(1, 0)) + depthAt(p - ivec2(1, 0)) - 2.0 * d) < t && abs(depthAt(p + ivec2(0, 1)) + depthAt(p - ivec2(0, 1)) - 2.0 * d) < t; }
+bool evenAt(ivec2 p, float d) { float t = 0.0004 * (1.0 - d) + 4e-7; return abs(depthAt(p + ivec2(1, 0)) + depthAt(p - ivec2(1, 0)) - 2.0 * d) < t && abs(depthAt(p + ivec2(0, 1)) + depthAt(p - ivec2(0, 1)) - 2.0 * d) < t; }
 // нормаль грани ровнее, чем по соседней точке: на ровном — плечо в три точки (глубина вдали груба, и край блика рвался бы)
 vec3 calmN(ivec2 p, float d) {
   float a = depthAt(p + ivec2(3, 0)), b = depthAt(p - ivec2(3, 0)), c = depthAt(p + ivec2(0, 3)), e = depthAt(p - ivec2(0, 3)), tol = 0.0035 * (1.0 - d) + 4e-7; if (abs(a + b - 2.0 * d) > tol || abs(c + e - 2.0 * d) > tol) return normalAt(p, d);
@@ -114,11 +114,11 @@ void main() {
   n1 = normalize(n1);
   // ── тиснение ── свет сверху слева: точка светлее той, что ближе к свету, — выступ, темнее — впадина. Поперёк — точка рисунка, не мельче точки кадра; издали сводится в тон
   bool wall = abs(n.y) < 0.5; vec3 right = normalize(abs(n.y) > 0.95 ? vec3(A.w, 0.0, -A.z) : vec3(n.z, 0.0, -n.x)), upF = normalize(cross(n, right)); float rel = 1.0;
-  if (!flat5 && px < 3.6) {
+  if (px < 3.6) {
     float w = max(1.9, px), fade = smoothstep(3.6, 0.9, px), sum = 0.0, h0 = relief(tone);
     vec2 to = (scr(P + (upF - right) * 0.7071 * w) - vec2(p) - 0.5) / 3.0;
     for (int i = 1; i <= 3; i++) { ivec2 c = inFrame(p + ivec2(round(to * float(i)))); vec4 sc = texelFetch(uScene, c, 0); if (!plast(sc) || abs(linZ(texelFetch(uDepth, c, 0).r) - z) > 4.0 + 0.02 * z) continue; float h = h0 - relief(clamp((sc.a - 0.512) / 0.236, 0.0, 1.0)); sum += sign(h) * clamp(abs(h) - 0.05, 0.0, 0.6); }
-    rel += 0.30 * sum * fade;
+    rel += (flat5 ? 0.20 : 0.30) * sum * fade;
   }
   float cx = dot(P.xz - A.xy, right.xz), hw = abs(dot(right.xz, vec2(A.w, -A.z))) * B.x + abs(dot(right.xz, A.zw)) * B.z; bool face = dot(n.xz, A.zw) > 0.85;
   if (wall && far < 420.0) { float w = max(px * 0.7, 0.10), st = max(px * 0.9, 0.34); vec2 c = vec2(cx, q.y); rel += (flat5 ? 0.16 : 0.42) * (mould(c, w, face, hw) - mould(c + vec2(-1.0, 1.0) * st, w, face, hw)) * smoothstep(420.0, 240.0, far); }
@@ -134,16 +134,19 @@ void main() {
   vec3 cold = vec3(0.92, 0.975, 1.06), lit = H * cold * (0.74 + 0.22 * n1.y + 0.16 * dot(n1, lampDir())) * rel * ink * sag * foot * mix(0.74, 1.05, pow(yy, 0.7));
   vec3 col = mix(mix(dark, lit, lamp), dayC, day);
   if (flat5) {
-    // хромакей: одна краска, ни тени, ни блика. Вблизи — кресты из ленты, по которым потом сведут картинку
-    vec2 g = vec2(62.0, 54.0), c = vec2(cx, q.y - 24.0) / g, m = abs(c - floor(c) - 0.5) * g; float w = max(px * 0.6, 0.12), mark = wall ? smoothstep(0.42 + w, 0.42 - w, min(m.x, m.y)) * smoothstep(3.6 + w, 3.6 - w, max(m.x, m.y)) * smoothstep(1.7, 0.8, px) : 0.0;
-    col = GREEN * mix(mix(0.42, 0.80, lamp), 1.0, day) * rel * (1.0 - 0.42 * mark);
+    // хромакей: одна краска, ни тени, ни блика; окна, двери и швы — той же зеленью, темнее. Вблизи — кресты из ленты, по которым потом сведут картинку: у самой стены их вчетверо больше, иначе весь кадр — пустой лист
+    vec2 g = vec2(62.0, 54.0), c = vec2(cx, q.y - 24.0) / g, m = abs(c - floor(c) - 0.5) * g; float w = max(px * 0.6, 0.12), close = smoothstep(130.0, 80.0, far); vec2 c2 = c * 2.0 + 0.5, m2 = abs(c2 - floor(c2) - 0.5) * g * 0.5; float mark = wall ? smoothstep(0.42 + w, 0.42 - w, min(m.x, m.y)) * smoothstep(3.6 + w, 3.6 - w, max(m.x, m.y)) * smoothstep(1.7, 0.8, px) : 0.0;
+    if (wall && close > 0.0) mark = max(mark, close * smoothstep(0.30 + w, 0.30 - w, min(m2.x, m2.y)) * smoothstep(2.2 + w, 2.2 - w, max(m2.x, m2.y)));
+    // у самой стены видно, что это ткань: нить над нитью
+    float wv = smoothstep(0.17, 0.08, px); if (wv > 0.0) { vec2 wq = (wall ? vec2(cx, q.y) : P.xz) / 0.5, fw2 = fract(wq) - 0.5; bool warp = mod(floor(wq.x) + floor(wq.y), 2.0) > 0.5; float yarn = warp ? fw2.x : fw2.y, run = warp ? fw2.y : fw2.x; rel *= 1.0 + wv * (0.16 * (1.0 - 4.0 * yarn * yarn) - 0.13 - 0.10 * smoothstep(0.30, 0.5, abs(run))); }
+    col = GREEN * mix(mix(0.60, 0.80, lamp), 1.0, day) * rel * mix(0.60, 1.0, smoothstep(0.07, 0.30, tone)) * mix(0.93, 1.05, smoothstep(0.45, 0.80, tone)) * (1.0 - 0.42 * mark);
   }
   else {
     float seen = mix(mix(0.14, 0.24, lamp), 0.20, day), nv = clamp(-dot(v, n1), 0.0, 1.0); col += BONE * rib * seen;                                                   // фаска ловит свет
     col = mix(col, BONE * mix(mix(0.30, 0.80, lamp), 1.0, day), (0.03 + 0.97 * pow(1.0 - nv, 4.0)) * mix(0.22, 0.34, day) * step(melt, 0.0));
     // блик: литьё чуть выпукло, поэтому окно на вещи одной меры — в четверть её ширины, откуда ни смотри, и сидит выше середины. Стоит оно в стороне городка: на стенах, что к нему спиной, его нет
-    float m = clamp(min(hw, 0.5 * B.y), 14.0, 200.0), bend = 0.85 / m, hi = min(0.44 * B.y, 175.0); vec3 f0 = right * tan(clamp(cx * bend, -0.95, 0.95)) + upF * tan(clamp((q.y - hi) * bend, -0.95, 0.95)), r; vec2 te = normalize(uEye.xz - A.xy + 1e-3); f0 += normalize(n + vec3(te.x, 0.0, te.y) * 0.6); r = reflect(v, normalize(f0)); float win = 0.0;      // литьё круглее своих граней: и косая грань ловит окно
-    if (uHomeK > 0.0 && melt <= 0.0 && dot(n.xz, uToTown) > 0.10 && dot(r.xz, uToTown) > 0.80 * length(r.xz) && abs(r.y - 0.12) < 0.62 && evenAt(p, d)) { vec2 sk = vec2(cx, q.y) * 0.045; win = winAt(reflect(v, normalize(f0 + right * (sink(sk + 40.0) * 0.030) + upF * (sink(sk + 90.0) * 0.030))), 0.75 * px * (1.0 / far + 2.0 * bend)) * uHomeK * smoothstep(0.10, 0.30, dot(n.xz, uToTown)); }
+    float m = clamp(min(hw, 0.5 * B.y), 14.0, 200.0), bend = 0.85 / m, hi = min(0.44 * B.y, 175.0); vec3 f0 = right * tan(clamp(cx * bend, -0.95, 0.95)) + upF * tan(clamp((q.y - hi) * bend, -0.95, 0.95)), r; vec2 te = normalize(uEye.xz - A.xy + 1e-3); f0 += normalize(n + vec3(te.x, 0.0, te.y) * 0.6 * smoothstep(90.0, 300.0, far)); r = reflect(v, normalize(f0)); float win = 0.0;      // издали литьё круглее своих граней, и косая грань тоже ловит окно; вблизи — честная грань
+    if (uHomeK > 0.0 && melt <= 0.0 && abs(n.y) < 0.62 && dot(n.xz, uToTown) > 0.10 && dot(r.xz, uToTown) > 0.80 * length(r.xz) && abs(r.y - 0.12) < 0.62 && evenAt(p, d)) { vec2 sk = vec2(cx, q.y) * 0.045; win = winAt(reflect(v, normalize(f0 + right * (sink(sk + 40.0) * 0.030) + upF * (sink(sk + 90.0) * 0.030))), 0.75 * px * (1.0 / far + 2.0 * bend)) * uHomeK * smoothstep(0.10, 0.30, dot(n.xz, uToTown)); }
     col = mix(col, mix(CANDLE, BONE, day), win * mix(0.94, 0.90, day));
     // со спины в литье лежит другое — огонь края: тонкая нитка поперёк, где у выпуклой стены горизонт. Идёшь домой — вещи провожают ею
     if (melt <= 0.0 && day < 0.98 && dot(n.xz, uToEdge) > 0.12 && abs(r.y) < 0.12 && evenAt(p, d)) { float w = max(0.016, 0.8 * px * (1.0 / far + 2.0 * bend)), hz = r.y - 0.012 - 0.020 * sink(vec2(atan(r.x, r.z) * 26.0, uTick * 0.012 * (1.0 - uCalm))); col = mix(col, mix(CINN, CANDLE, 0.55), smoothstep(w * 1.6, w * 0.4, abs(hz)) * smoothstep(0.15, 0.55, dot(normalize(r.xz + 1e-4), uToEdge)) * smoothstep(0.12, 0.35, dot(n.xz, uToEdge)) * smoothstep(3500.0, 1200.0, uEdgeD) * (0.62 - 0.35 * lamp) * (1.0 - day)); }
@@ -164,19 +167,19 @@ void main() {
   o = vec4(max(col + th * 0.007, 0.0), 1.0);
 }
 `;
-// что вещь бросает на гравюру: пятно тени под собой, круг света от датчика, отсвет зелёной полосы. Кладётся гладко (с альфой), а не точкой: гладкое пятно посреди растра
+// что вещь бросает на гравюру: пятно тени под собой, круг света от датчика, отсвет зелёной полосы. Тень и отсвет — гладко (с альфой); свет — точкой, как весь мир: гладкий он показывал бы грани склона
 const CAST = KNOW + `
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy); float d = depthAt(p); vec4 s = texelFetch(uScene, p, 0); int m = int(s.g * 255.0 + 0.5); if (d >= 1.0 || (m > 12 && m < 18) || byHand(s) || warmInk(s) || puff(s)) discard;
   float z = linZ(d), day = 1.0 - uNightK, as = 0.0, al = 0.0, ag = 0.0, at = 0.0, sp = 0.0; vec3 P = uEye + rayOf(vec2(p) + 0.5) * z;
   for (int i = 0; i < PN; i++) {
-    if (float(i) >= uPlN) break; vec4 B = uPlBox[i], T = uPlSt[i]; float sd = max(around(inAxes(P.xz - uPlAt[i].xy, uPlAt[i].zw), B.xz), 0.0), dy = abs(P.y - B.w), R = clamp(0.26 * B.y + 0.30 * max(B.x, B.z), 30.0, 240.0); if (sd > (T.x > 4.5 ? 320.0 : max(R, 190.0 + 0.25 * B.x))) continue;
-    if (T.x > 4.5) sp = max(sp, exp(-sd / 75.0) * smoothstep(130.0, 50.0, dy) * mix(mix(0.13, 0.46, T.y), 0.60, day));                  // хромакей: тени под ним нет — его ещё нет; есть зелёный рефлекс на земле
+    if (float(i) >= uPlN) break; vec4 B = uPlBox[i], T = uPlSt[i]; float sd = max(around(inAxes(P.xz - uPlAt[i].xy, uPlAt[i].zw), B.xz), 0.0), dy = abs(P.y - B.w), R = clamp(0.26 * B.y + 0.30 * max(B.x, B.z), 30.0, 240.0); if (sd > max(R, 190.0 + 0.25 * B.x)) continue;
+    if (T.x > 4.5) sp = max(sp, exp(-sd / 46.0) * smoothstep(130.0, 50.0, dy) * mix(mix(0.12, 0.34, T.y), 0.58, day));                  // хромакей: тени под ним нет — его ещё нет; есть зелёный рефлекс на земле
     else as = max(as, (1.0 - smoothstep(0.10, 1.0, sd / R)) * smoothstep(130.0, 50.0, dy)); at = max(at, exp(-sd / 16.0) * smoothstep(90.0, 40.0, dy)); float f = pow(clamp(1.0 - sd / (190.0 + 0.25 * B.x), 0.0, 1.0), 1.6); al = 1.0 - (1.0 - al) * (1.0 - T.z * f * smoothstep(200.0, 80.0, dy)); ag = max(ag, T.w * (1.0 - T.y) * exp(-sd / 8.0) * smoothstep(40.0, 15.0, dy));
   }
   if (as + al + ag + sp < 0.004) discard; vec3 n = normalAt(p, d); if (dot(n, P - uEye) > 0.0) n = -n; float lay = smoothstep(0.35, 0.80, n.y) * (s.b > 0.002 ? 0.35 : 1.0);                                        // номер грани — у форм: это чья-то вещь, а не земля
-  float th = nz(p + ivec2(17, 31)) - 0.5; as *= lay * 0.90 * exp(-z / 6000.0); al *= uNightK * 0.78 * mix(0.16, 1.0, lay) * (0.35 + 0.65 * n.y * n.y) * (1.0 - 0.80 * at); ag *= uNightK * lay * 0.30;
-  vec3 cs = mix(NIGHT, vec3(0.115, 0.108, 0.100), day), cl = mix(BONE, ASH, 0.75) * 1.18, c = cs * as; float a = as;
+  float th = nz(p + ivec2(17, 31)) - 0.5; as *= lay * 0.90 * exp(-z / 6000.0); al = step(nz(p + ivec2(5, 23)) + 0.004, al * uNightK * 0.80 * (s.b > 0.002 ? 0.35 : smoothstep(-0.1, 0.35, n.y)) * (0.86 + 0.14 * n.y) * (1.0 - 0.80 * at)); ag *= uNightK * lay * 0.30;
+  vec3 cs = mix(NIGHT, vec3(0.115, 0.108, 0.100), day), cl = mix(BONE, ASH, 0.6), c = cs * as; float a = as;
   c = cl * al + c * (1.0 - al); a = al + a * (1.0 - al); sp *= mix(0.30, 1.0, lay) * exp(-z / 6000.0); c = GREEN * 0.92 * sp + c * (1.0 - sp); a = sp + a * (1.0 - sp); c = GREEN * ag + c * (1.0 - ag); a = ag + a * (1.0 - ag); if (a < 0.004) discard;
   o = vec4(max(c + th * 0.010 * min(a * 4.0, 1.0), 0.0), a) * vec4(vec3(uShow), uShow);
 }
@@ -251,7 +254,7 @@ export default { id: 5, name: 'plastic', ink: INK,
     sense.step({ t: (F.tick || 0) / 60, x: F.eye[0] + W[0], z: F.eye[2] + W[1], fwd: F.fwd, go: now.go || 0, calm: !!now.calm }, L, F.front);
     let near = null, wide = null, n = 0;
     for (const t of L) {
-      const q = t.q, l = sense.lamps.get(t.key) || { k: 0, f: 0, glow: 0 }, a = frameOf(F.VP, { ...q, hw: q.ax, hd: q.az, y: q.y - q.ay, H: q.H + q.ay }, l.hot ? 0.36 * q.H : 3, w, h), b = frameOf(F.VP, q, Math.max(l.f > 0.01 ? 200 + 0.25 * q.hw : 0, t.S.plInk === 5 ? 320 : Math.min(240, 0.26 * q.H + 0.30 * Math.max(q.hw, q.hd))), w, h); if (!a && !b) continue;      // не на листе — и не считаем
+      const q = t.q, l = sense.lamps.get(t.key) || { k: 0, f: 0, glow: 0 }, a = frameOf(F.VP, { ...q, hw: q.ax, hd: q.az, y: q.y - q.ay, H: q.H + q.ay }, l.hot ? 0.36 * q.H : 3, w, h), b = frameOf(F.VP, q, Math.max(l.f > 0.01 ? 200 + 0.25 * q.hw : 0, Math.min(240, 0.26 * q.H + 0.30 * Math.max(q.hw, q.hd))), w, h); if (!a && !b) continue;      // не на листе — и не считаем
       at.set([q.x, q.z, q.sn, q.cs], n * 4); box.set([q.hw, q.H, q.hd, q.y], n * 4); st.set([t.S.plInk, l.k, l.f, l.glow], n * 4); key.set([t.S.at[0], t.S.at[1], W[0], W[1]], n * 4); near = join(near, a); wide = join(wide, b); n++;
     }
     if (!n) return null; const nums = { uPlN: n }, heat = F.heat > 0 ? heatAmp(F.heat, !!now.calm) : 0, e = heat ? fireSide(F.rim, F.rimR) : [0, 0, 0];
