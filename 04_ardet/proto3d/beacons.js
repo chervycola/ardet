@@ -33,4 +33,10 @@ export function lightFrom([X, Y, Z], out, eye) {
   const h = [eye[0] - X, eye[2] - Z], k = Math.min(out / Math.max(Math.hypot(...h), 1), 0.5), p = [X + h[0] * k, Y, Z + h[1] * k], d = eye.map((v, i) => v - p[i]), m = Math.min(10 / Math.max(Math.hypot(...d), 1), 0.5); return p.map((v, i) => v + d[i] * m);
 }
 // восемь чисел на огонь: место и величина; краска, на сколько вынести к глазу от оси, мигает ли, свой такт дыхания
+// письмо дочитано — огонь, о котором оно, вспыхивает: разгорается за секунду, держится, сходит; «меньше движения» — ровнее и слабее. Прошло — null
+export const aimFlare = (t, calm = false) => { if (!(t >= 0) || t > 7) return null; const up = Math.min(1, t / (calm ? 2 : 1)), down = Math.min(1, (7 - t) / 3.4), s = q => q * q * (3 - 2 * q); return s(up) * s(down) * (calm ? 0.5 : 1); };
+// то же место и краска; сила вспышки — в седьмом числе: 2 + k (render.js BEACON_VS)
+// pale — вспышка костью, а не своей краской: Останкинская башня в 2000 году горела как раз наверху, погибли трое, и красной звезды на ней быть не должно
+export const PALE = new Set(['ar_141']);
+export const flareRow = (row, k, pale = false) => (k > 0 ? row.map((v, i) => (i === 6 ? 2 + k : i === 4 && pale ? 0.4 : v)) : row);
 export const beaconRow = ([X, Y, Z], size, ink, out, blink = false, seed = 0) => [X, Y, Z, size, ink, out, blink ? 1 : 0, seed];

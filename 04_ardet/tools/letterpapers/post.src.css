@@ -1,0 +1,154 @@
+/* ── ПИСЬМА: БУМАГА СВОЕГО ВРЕМЕНИ ── data-post="n" ставит main.js (pageMeta): те же слова и та же печать места, а лист — какой был у этой почты (weave/LETTERS_2026-12-30.md).
+   Только краски канона, без картинок и новых шрифтов, без скруглений и размытых теней: волокно, сгиб и тень — штрихом в точку, как в гравюре. Кегль — не меньше обычного (15), контраст — от 5:1.
+   Как сделано: бумага осмотра становится прозрачным окном-сеткой, лист — его ::before под печатью и словами: сколько бы строк ни вышло, он тянется с ними и вместе с ними прокручивается.
+   Край — clip-path (точки у краёв — в пикселях, вдоль — в долях: лист любой ширины); линия по краю и жёсткая тень — drop-shadow без размытия: идут за рваным краем и по дыркам.
+   Ширина строки кое-где — по словам: у птичьей бумаги и у бирки строка держит фразу, у экрана последнюю обрезает край, у сгоревшего бумага кончается там, где обрывается слово */
+#p3look[data-post] { display: grid; grid-template: auto auto / minmax(0, 1fr); padding: 0; background: none; box-shadow: none; overflow-x: hidden;
+  filter: drop-shadow(1px 1px 0 var(--sepia)) drop-shadow(-1px -1px 0 var(--sepia)) drop-shadow(6px 6px 0 rgba(13, 11, 10, 0.55)); }
+#p3look[data-post][hidden] { display: none; }
+#p3look[data-post]::before { content: ''; grid-area: 1 / 1 / 3 / 2; z-index: -1; }
+#p3look[data-post] #p3lookPlace { position: relative; grid-area: 1 / 1; place-self: center start; margin: 0; }
+#p3look[data-post] #p3lookText { position: relative; grid-area: 2 / 1; text-rendering: geometricPrecision; }   /* ширина букв без подгонки к точкам: строки рвутся в тех же местах на любом экране */
+#p3look[data-post] :is(#p3lookPlace, #p3lookText)::before, #p3look[data-post] :is(#p3lookPlace, #p3lookText)::after { position: absolute; z-index: -1; pointer-events: none; }
+#p3look[data-post].more::after { position: static; grid-area: 2 / 1; place-self: end; margin: 0 14px 10px 0; opacity: 0.7; }
+
+/* 1 · папирус: полоски вдоль и поперёк, стык листов, бока — в торчащих волокнах; обвязан жгутом, на жгуте комок глины с печатью */
+#p3look[data-post="1"] { width: min(556px, calc(100% - 12px)); grid-template-rows: 82px auto; }
+#p3look[data-post="1"]::before { margin: 1px 1px 2px; clip-path: {{papyrus}}; background:
+  repeating-linear-gradient(90deg, var(--night) 0 4px, var(--sepia) 4px 6px) 0 41px / 100% 2px no-repeat, linear-gradient(rgba(13, 11, 10, 0.28), rgba(13, 11, 10, 0.28)) 0 44px / 100% 2px no-repeat,
+  linear-gradient(90deg, transparent calc(74% - 11px), rgba(58, 48, 38, 0.12) calc(74% - 11px) 74%, rgba(58, 48, 38, 0.6) 74% calc(74% + 1px), transparent calc(74% + 1px)),
+  repeating-linear-gradient(180.4deg, rgba(58, 48, 38, 0.3) 0 1px, transparent 1px 13px), repeating-linear-gradient(179.7deg, transparent 0 5px, rgba(58, 48, 38, 0.2) 5px 6px, transparent 6px 19px), repeating-linear-gradient(180deg, transparent 0 2px, rgba(232, 220, 195, 0.7) 2px 3px, transparent 3px 7px),
+  repeating-linear-gradient(90.3deg, rgba(58, 48, 38, 0.16) 0 1px, transparent 1px 11px), repeating-linear-gradient(89.6deg, transparent 0 8px, rgba(58, 48, 38, 0.18) 8px 9px, transparent 9px 29px),
+  linear-gradient(90deg, rgba(58, 48, 38, 0.09) 0 11%, transparent 11% 24%, rgba(58, 48, 38, 0.06) 24% 41%, transparent 41% 58%, rgba(58, 48, 38, 0.1) 58% 74%, transparent 74% 86%, rgba(58, 48, 38, 0.07) 86%),
+  linear-gradient(rgba(58, 48, 38, 0.08) 0 17%, transparent 17% 38%, rgba(58, 48, 38, 0.08) 38% 56%, transparent 56% 81%, rgba(58, 48, 38, 0.08) 81%), linear-gradient(rgba(226, 138, 58, 0.1), rgba(226, 138, 58, 0.1)), var(--bone); }
+#p3look[data-post="1"] #p3lookText { padding: 2px 40px 26px 42px; font-size: 16px; line-height: 1.6; color: var(--night); }
+#p3look[data-post="1"] #p3lookPlace { margin-left: 44px; width: 104px; padding: 13px 15px 12px; border: 0; outline: 0; font-size: 10px; line-height: 1.32; letter-spacing: 1.5px; text-align: center; text-wrap: balance; color: var(--paper); transform: rotate(-3deg); }
+#p3look[data-post="1"] #p3lookPlace::before { content: ''; inset: 0; clip-path: {{clay}}; background:
+  repeating-linear-gradient(158deg, rgba(217, 207, 184, 0.42) 0 1px, transparent 1px 3px) 0 0 / 46% 24% no-repeat, repeating-linear-gradient(158deg, rgba(217, 207, 184, 0.42) 0 1px, transparent 1px 3px) 0 0 / 11% 62% no-repeat,
+  repeating-linear-gradient(158deg, var(--night) 0 1px, transparent 1px 3px) 100% 100% / 62% 17% no-repeat, repeating-linear-gradient(158deg, var(--night) 0 1px, transparent 1px 3px) 100% 100% / 11% 70% no-repeat, var(--sepia); }
+#p3look[data-post="1"].more::after { margin: 0 34px 12px 0; }
+
+/* 2 · птичья бумага: полоска в палец шириной, поля срезаны по самые буквы, поперёк — след трубочки; вверху осталось неразвёрнутое, на нём и печать. У края — чьё-то перо */
+#p3look[data-post="2"] { width: 262px; grid-template-rows: 32px auto; }
+#p3look[data-post="2"]::before { margin: 18px 32px 2px 22px; clip-path: {{strip}}; background:
+  linear-gradient(rgba(13, 11, 10, 0.55) 0 15px, transparent 15px 17px, rgba(13, 11, 10, 0.5) 17px 18px, transparent 18px 20px, rgba(13, 11, 10, 0.35) 20px 21px, transparent 21px 24px, rgba(13, 11, 10, 0.2) 24px 25px, transparent 25px),
+  linear-gradient(0deg, var(--sepia) 0 2px, transparent 2px 3px, rgba(58, 48, 38, 0.6) 3px 4px, transparent 4px 6px, rgba(58, 48, 38, 0.42) 6px 7px, transparent 7px 10px, rgba(58, 48, 38, 0.26) 10px 11px, transparent 11px 15px, rgba(58, 48, 38, 0.14) 15px 16px, transparent 16px),
+  repeating-linear-gradient(rgba(58, 48, 38, 0.16) 0 1px, transparent 1px 3px, rgba(58, 48, 38, 0.08) 3px 4px, transparent 4px 34px), var(--paper); }
+#p3look[data-post="2"] #p3lookPlace { place-self: center stretch; margin: 1px 24px 0 14px; padding: 9px 0 8px; border: 0; outline: 0; text-align: center; letter-spacing: 1.6px; white-space: nowrap; color: var(--night); transform: none; }
+#p3look[data-post="2"] #p3lookPlace::before { content: ''; inset: 0; clip-path: {{roll}}; background:
+  linear-gradient(90deg, var(--sepia) 0 1px, transparent 1px 3px, rgba(58, 48, 38, 0.7) 3px 4px, transparent 4px 6px, rgba(58, 48, 38, 0.45) 6px 7px, transparent 7px calc(100% - 7px), rgba(58, 48, 38, 0.45) calc(100% - 7px) calc(100% - 6px), transparent calc(100% - 6px) calc(100% - 4px), rgba(58, 48, 38, 0.7) calc(100% - 4px) calc(100% - 3px), transparent calc(100% - 3px) calc(100% - 1px), var(--sepia) calc(100% - 1px)),
+  linear-gradient(transparent 0 2px, rgba(58, 48, 38, 0.3) 2px 3px, transparent 3px calc(100% - 9px), rgba(58, 48, 38, 0.35) calc(100% - 9px) calc(100% - 8px), transparent calc(100% - 8px) calc(100% - 6px), rgba(58, 48, 38, 0.55) calc(100% - 6px) calc(100% - 5px), transparent calc(100% - 5px) calc(100% - 4px), rgba(58, 48, 38, 0.8) calc(100% - 4px) calc(100% - 3px), transparent calc(100% - 3px) calc(100% - 2px), var(--sepia) calc(100% - 2px)), var(--paper); }
+#p3look[data-post="2"] #p3lookText { padding: 15px 42px 24px 34px; line-height: 1.6; text-wrap: wrap; }
+#p3look[data-post="2"] #p3lookText::after { content: ''; z-index: 0; right: 71px; bottom: 12px; width: 29px; height: 104px; transform: rotate(42deg); transform-origin: 50% 100%; clip-path: {{feather}}; background:
+  linear-gradient(90deg, transparent calc(50% - 1px), var(--night) calc(50% - 1px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+  linear-gradient(transparent 22%, rgba(13, 11, 10, 0.72) 22% 31%, transparent 31% 44%, rgba(13, 11, 10, 0.72) 44% 53%, transparent 53%),
+  repeating-linear-gradient(118deg, rgba(13, 11, 10, 0.5) 0 1px, transparent 1px 3px), var(--ash); }
+#p3look[data-post="2"].more::after { margin: 0 40px 6px 0; }
+
+/* 3 · тетрадка из-под почтового камня: сгибы протёрлись, на перекрестье дыра, в угол натекла смола вместе с узором парусины. Печать — лоскут той же парусины. На узком экране — одна страница */
+#p3look[data-post="3"] { --v: none; width: min(620px, calc(100% - 20px)); grid-template-rows: 50px auto;
+  filter: drop-shadow(1px 1px 0 var(--sepia)) drop-shadow(-1px -1px 0 var(--sepia)) drop-shadow(3px 2px 0 var(--bone)) drop-shadow(1px 1px 0 var(--sepia)) drop-shadow(5px 5px 0 rgba(13, 11, 10, 0.55)); }
+#p3look[data-post="3"]::before { margin: 1px 1px 2px; clip-path: {{fold1}}; background: var(--v),
+  linear-gradient(transparent calc(52% - 13px), rgba(58, 48, 38, 0.1) calc(52% - 13px) calc(52% - 12px), transparent calc(52% - 12px) calc(52% - 8px), rgba(58, 48, 38, 0.16) calc(52% - 8px) calc(52% - 7px), transparent calc(52% - 7px) calc(52% - 4px), rgba(58, 48, 38, 0.26) calc(52% - 4px) calc(52% - 3px), transparent calc(52% - 3px) calc(52% - 1px), rgba(58, 48, 38, 0.6) calc(52% - 1px) 52%, transparent 52%),
+  repeating-linear-gradient(rgba(58, 48, 38, 0.06) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(58, 48, 38, 0.07) 0 1px, transparent 1px 25px), var(--paper); }
+#p3look[data-post="3"] #p3lookPlace { margin: 6px 0 0 22px; padding: 8px 16px 7px 15px; border: 0; outline: 0; letter-spacing: 2.1px; color: var(--paper); transform: rotate(-1.6deg); }
+#p3look[data-post="3"] #p3lookPlace::before { content: ''; inset: 0; clip-path: {{canvas}}; background: repeating-linear-gradient(rgba(217, 207, 184, 0.17) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(217, 207, 184, 0.13) 0 1px, transparent 1px 3px), var(--night); }
+#p3look[data-post="3"] #p3lookText { padding: 8px 28px 32px; font: italic 400 16px/1.5 var(--text); }
+#p3look[data-post="3"] #p3lookText::after { content: ''; right: 2px; bottom: 2px; width: 128px; height: 68px; clip-path: {{tar}}; background: repeating-linear-gradient(rgba(217, 207, 184, 0.2) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(217, 207, 184, 0.15) 0 1px, transparent 1px 3px), radial-gradient(ellipse 100% 100% at 100% 100%, var(--night) 0 66%, var(--sepia) 66% 78%, rgba(58, 48, 38, 0.62) 78%); }
+#p3look[data-post="3"].more::after { place-self: end start; margin: 0 0 8px 28px; }
+@media (min-width: 560px) {
+  #p3look[data-post="3"] { --v: linear-gradient(90deg, transparent calc(50% - 26px), rgba(58, 48, 38, 0.12) calc(50% - 26px) calc(50% - 25px), transparent calc(50% - 25px) calc(50% - 19px), rgba(58, 48, 38, 0.18) calc(50% - 19px) calc(50% - 18px), transparent calc(50% - 18px) calc(50% - 13px), rgba(58, 48, 38, 0.27) calc(50% - 13px) calc(50% - 12px), transparent calc(50% - 12px) calc(50% - 8px), rgba(58, 48, 38, 0.38) calc(50% - 8px) calc(50% - 7px), transparent calc(50% - 7px) calc(50% - 4px), rgba(58, 48, 38, 0.55) calc(50% - 4px) calc(50% - 3px), transparent calc(50% - 3px) calc(50% - 1px), var(--sepia) calc(50% - 1px) 50%, transparent 50%); }
+  #p3look[data-post="3"]::before { clip-path: {{bifold}}; }
+  #p3look[data-post="3"] #p3lookText { columns: 2; column-gap: 62px; }
+}
+
+/* 4 · письмо, сложенное само в себя: поле, четыре клапана, углы косым сгибом, прорези под бумажный язычок — насквозь; вместо рамки у печати места — одни буквы, как на первых почтовых штемпелях; сургуч сломан.
+   Второй лист — сноска: мелко, под чертой (в поле он последний; в ящике за ним идут другие — тогда его узнают по data-sheet="2") */
+#p3look[data-post="4"] { --f: 42px; --x: linear-gradient(45deg, transparent calc(50% - 0.6px), rgba(58, 48, 38, 0.6) calc(50% - 0.6px) calc(50% + 0.6px), transparent calc(50% + 0.6px)); --y: linear-gradient(-45deg, transparent calc(50% - 0.6px), rgba(58, 48, 38, 0.6) calc(50% - 0.6px) calc(50% + 0.6px), transparent calc(50% + 0.6px));
+  width: min(584px, calc(100% - 16px)); grid-template-rows: var(--f) auto; }
+#p3look[data-post="4"]::before { margin: 1px 1px 2px; clip-path: {{locked}}; background:
+  var(--x) 0 0 / var(--f) var(--f) no-repeat, var(--x) 100% 100% / var(--f) var(--f) no-repeat, var(--y) 100% 0 / var(--f) var(--f) no-repeat, var(--y) 0 100% / var(--f) var(--f) no-repeat,
+  linear-gradient(transparent calc(var(--f) - 1px), rgba(58, 48, 38, 0.6) calc(var(--f) - 1px) var(--f), transparent var(--f) calc(100% - var(--f)), rgba(58, 48, 38, 0.75) calc(100% - var(--f)) calc(100% - var(--f) + 1px), transparent calc(100% - var(--f) + 1px)),
+  linear-gradient(90deg, transparent calc(var(--f) - 1px), rgba(58, 48, 38, 0.6) calc(var(--f) - 1px) var(--f), transparent var(--f) calc(100% - var(--f)), rgba(58, 48, 38, 0.75) calc(100% - var(--f)) calc(100% - var(--f) + 1px), transparent calc(100% - var(--f) + 1px)),
+  repeating-linear-gradient(rgba(58, 48, 38, 0.34) 0 1px, transparent 1px 4px) 50% 100% / calc(100% - 2 * var(--f)) var(--f) no-repeat,
+  repeating-linear-gradient(90deg, rgba(58, 48, 38, 0.24) 0 1px, transparent 1px 4px) 100% 50% / var(--f) calc(100% - 2 * var(--f)) no-repeat, var(--paper); }
+#p3look[data-post="4"] #p3lookPlace { place-self: center; padding: 0; border: 0; outline: 0; font-size: 11px; letter-spacing: 3px; color: var(--sepia); transform: rotate(-0.8deg); }
+#p3look[data-post="4"] #p3lookText { padding: 14px calc(var(--f) + 16px) calc(var(--f) + 20px); font-size: 17px; line-height: 1.5; }
+#p3look[data-post="4"] #p3lookText::after { content: ''; left: calc(50% - 38px); bottom: 5px; width: 74px; height: 52px; clip-path: {{wax}}; background:
+  repeating-linear-gradient(140deg, var(--bone) 0 1px, transparent 1px 4px) 5px 9px / 9px 17px no-repeat,
+  radial-gradient(circle at 50% 50%, transparent 0 15px, var(--night) 15px 16px, transparent 16px 18px, rgba(13, 11, 10, 0.5) 18px 19px, var(--cinnabar) 19px),
+  repeating-linear-gradient(45deg, rgba(13, 11, 10, 0.62) 0 1px, transparent 1px 3px), var(--cinnabar); }
+#p3look[data-post="4"].more::after { margin: 0 calc(var(--f) + 10px) calc(var(--f) + 6px) 0; }
+#p3look[data-post="4"]:is(:not(.more), [data-sheet="2"]) #p3lookText { padding-top: 84px; font-size: 15px; }
+#p3look[data-post="4"]:is(:not(.more), [data-sheet="2"]) #p3lookText::before { content: ''; left: calc(var(--f) + 16px); top: 76px; width: 96px; height: 1px; background: var(--sepia); }
+@media (max-width: 479px) {
+  #p3look[data-post="4"] { --f: 34px; }
+  #p3look[data-post="4"] #p3lookPlace { font-size: 10px; letter-spacing: 2px; }
+  #p3look[data-post="4"] #p3lookText { padding: 12px calc(var(--f) + 8px) calc(var(--f) + 30px) calc(var(--f) + 12px); }
+  #p3look[data-post="4"]:is(:not(.more), [data-sheet="2"]) #p3lookText::before { left: calc(var(--f) + 12px); }
+}
+
+/* 5 · письмо из цинкового шара: лист тоньше четырёх граммов, сложен вчетверо и ещё раз; вода стояла в нём не однажды и каждый раз уходила по-своему — кромки разводов одна за другой. Лапы на листе нет: он был запаян, кот его не трогал */
+#p3look[data-post="5"] { --w: rgba(58, 48, 38, 0.44); --f: rgba(58, 48, 38, 0.1); width: min(372px, calc(100% - 12px)); grid-template-rows: 54px auto; }
+#p3look[data-post="5"]::before { clip-path: polygon(3px 2px, 38% 0, calc(100% - 5px) 3px, 100% 36%, calc(100% - 3px) calc(100% - 4px), 61% 100%, 2px calc(100% - 2px), 0 57%); margin: 0 1px 1px; background:
+  radial-gradient(ellipse 78% 62% at 105% 109%, transparent 0 91%, var(--w) 91% 92%, transparent 92%), radial-gradient(ellipse 60% 47% at 103% 107%, var(--f) 0 93%, var(--w) 93% 94.6%, transparent 94.6%), radial-gradient(ellipse 34% 25% at 101% 104%, var(--f) 0 92%, var(--w) 92% 94%, transparent 94%),
+  radial-gradient(ellipse 46% 40% at -5% -8%, var(--f) 0 94%, var(--w) 94% 95.8%, transparent 95.8%), radial-gradient(ellipse 27% 24% at -3% -6%, var(--f) 0 92%, var(--w) 92% 94.4%, transparent 94.4%),
+  linear-gradient(90deg, transparent calc(50% - 1px), rgba(58, 48, 38, 0.5) calc(50% - 1px) 50%, var(--bone) 50% calc(50% + 1px), transparent calc(50% + 1px)), linear-gradient(transparent calc(54% - 1px), rgba(58, 48, 38, 0.5) calc(54% - 1px) 54%, var(--bone) 54% calc(54% + 1px), transparent calc(54% + 1px)),
+  linear-gradient(90deg, transparent calc(25% - 1px), rgba(58, 48, 38, 0.24) calc(25% - 1px) 25%, transparent 25% calc(75% - 1px), rgba(58, 48, 38, 0.24) calc(75% - 1px) 75%, transparent 75%), var(--paper); }
+#p3look[data-post="5"] #p3lookPlace { place-self: end center; margin: 0 0 3px; padding: 4px 10px 3px; border: 1px solid var(--sepia); outline: 1px solid rgba(58, 48, 38, 0.5); outline-offset: 2px; letter-spacing: 2.1px; color: var(--sepia); transform: rotate(-1.4deg); }
+#p3look[data-post="5"] #p3lookText { justify-self: center; width: 20.2em; max-width: calc(100% - 40px); padding: 12px 0 26px; font-size: 16px; line-height: 1.55; text-wrap: wrap; }
+@media (max-width: 391px) { #p3look[data-post="5"] #p3lookText { font-size: 15px; } }
+
+/* 6 · листовка: две краски разошлись, печать рыхлая, угол загнулся в полёте. Лист косит, слова — нет */
+#p3look[data-post="6"] { --n: linear-gradient(var(--night), var(--night)); --r: linear-gradient(var(--cinnabar), var(--cinnabar)); --s: linear-gradient(var(--sepia), var(--sepia)); width: min(520px, calc(100% - 20px)); grid-template-rows: 62px auto; }
+#p3look[data-post="6"]::before { margin: 8px 6px; transform: rotate(-1.1deg); clip-path: {{leaflet}}; background:
+  var(--s) calc(100% - 29px) 0 / 1px 30px no-repeat, var(--s) 100% 29px / 30px 1px no-repeat, linear-gradient(45deg, transparent calc(50% - 6px), rgba(58, 48, 38, 0.3) calc(50% - 6px) calc(50% - 5px), transparent calc(50% - 5px) calc(50% - 3px), rgba(58, 48, 38, 0.6) calc(50% - 3px) calc(50% - 2px), transparent calc(50% - 2px)) 100% 0 / 30px 30px no-repeat, linear-gradient(var(--paper), var(--paper)) 100% 0 / 30px 30px no-repeat,
+  var(--n) 13px 12px / calc(100% - 26px) 3px no-repeat, var(--n) 13px calc(100% - 12px) / calc(100% - 26px) 3px no-repeat, var(--n) 13px 12px / 3px calc(100% - 24px) no-repeat, var(--n) calc(100% - 13px) 12px / 3px calc(100% - 24px) no-repeat,
+  var(--r) 16px 9px / calc(100% - 26px) 3px no-repeat, var(--r) 16px calc(100% - 15px) / calc(100% - 26px) 3px no-repeat, var(--r) 16px 9px / 3px calc(100% - 24px) no-repeat, var(--r) calc(100% - 10px) 9px / 3px calc(100% - 24px) no-repeat,
+  radial-gradient(rgba(58, 48, 38, 0.34) 0.7px, transparent 0.8px) 0 0 / 5px 5px, var(--bone); }
+#p3look[data-post="6"] #p3lookPlace { place-self: end stretch; margin: 0 38px 0 36px; padding: 6px 4px 5px; border: 0; outline: 0; background: var(--night); color: var(--bone); text-align: center; letter-spacing: 2.4px; transform: rotate(-0.8deg); box-shadow: 2px -2px 0 var(--cinnabar); }
+#p3look[data-post="6"] #p3lookPlace::before { content: ''; inset: 0; background: radial-gradient(rgba(217, 207, 184, 0.75) 0.6px, transparent 0.8px) 3px 2px / 23px 17px, radial-gradient(rgba(217, 207, 184, 0.6) 0.5px, transparent 0.7px) 9px 5px / 37px 13px, radial-gradient(rgba(217, 207, 184, 0.7) 0.7px, transparent 0.9px) 17px 9px / 53px 19px; }
+#p3look[data-post="6"] #p3lookText { padding: 13px 38px 40px 37px; font: 600 16px/1.42 var(--text); color: var(--night); text-shadow: 1.4px -1px 0 rgba(194, 59, 43, 0.42); }
+#p3look[data-post="6"] #p3lookText::after { content: ''; inset: 10px 34px 36px; z-index: 1; background: radial-gradient(var(--bone) 0.5px, transparent 0.7px) 0 0 / 17px 11px, radial-gradient(var(--bone) 0.6px, transparent 0.8px) 6px 3px / 31px 19px, radial-gradient(var(--bone) 0.5px, transparent 0.7px) 2px 5px / 23px 29px; }
+#p3look[data-post="6"].more::after { margin: 0 40px 30px 0; }
+@media (max-width: 479px) { #p3look[data-post="6"] #p3lookPlace { letter-spacing: 1.5px; } }
+
+/* 7 · телеграмма: разлинованный бланк, каждая строка — своя наклеенная полоска (первая легла чуть вбок). Полоски — строчный блок, каждой строке свой край: box-decoration-break; лист — собственный фон бумаги, едет со словами (local) */
+#p3look[data-post="7"] { --l: linear-gradient(rgba(58, 48, 38, 0.6), rgba(58, 48, 38, 0.6)); display: block; width: min(500px, calc(100% - 20px)); padding: 0 16px 26px 66px; text-indent: 7px; filter: none; box-shadow: 0 0 0 1px var(--sepia), 6px 6px 0 rgba(13, 11, 10, 0.55); background:
+  linear-gradient(var(--sepia), var(--sepia)) 10px 53px / calc(100% - 20px) 2px no-repeat local,
+  var(--l) 48px 54px / 1px calc(100% - 64px) no-repeat local, var(--l) calc(100% - 117px) 10px / 1px 44px no-repeat local, var(--l) calc(100% - 63px) 10px / 1px 44px no-repeat local, var(--l) calc(100% - 10px) 31px / 107px 1px no-repeat local,
+  repeating-linear-gradient(transparent 0 33px, rgba(58, 48, 38, 0.45) 33px 34px) calc(100% - 10px) 55px / calc(100% - 59px) calc(100% - 66px) no-repeat local,
+  repeating-linear-gradient(var(--sepia) 0 1px, transparent 1px 17px) 20px 71px / 17px 137px no-repeat local, var(--l) 20px 71px / 1px 137px no-repeat local, var(--l) 36px 71px / 1px 137px no-repeat local,
+  repeating-linear-gradient(rgba(138, 141, 143, 0.55) 0 1px, transparent 1px 2px) local, var(--bone); }
+#p3look[data-post="7"]::before { content: none; }
+#p3look[data-post="7"].more::after { position: absolute; margin: 0; }
+#p3look[data-post="7"] #p3lookPlace { display: table; margin: 17px 0 24px -52px; text-indent: 0; border-color: var(--sepia); color: var(--sepia); background: var(--bone); }
+#p3look[data-post="7"] #p3lookText { display: inline; padding: 6px 10px 5px; background: var(--paper); box-shadow: 0 0 0 1px rgba(58, 48, 38, 0.7), 2px 2px 0 1px rgba(13, 11, 10, 0.4); -webkit-box-decoration-break: clone; box-decoration-break: clone; font: 500 15px/34px var(--ui); letter-spacing: 0.1em; color: var(--night); }
+@media (max-width: 479px) {
+  #p3look[data-post="7"] { padding-left: 24px; background:
+    linear-gradient(var(--sepia), var(--sepia)) 10px 53px / calc(100% - 20px) 2px no-repeat local, var(--l) calc(100% - 117px) 10px / 1px 44px no-repeat local, var(--l) calc(100% - 63px) 10px / 1px 44px no-repeat local, var(--l) calc(100% - 10px) 31px / 107px 1px no-repeat local,
+    repeating-linear-gradient(transparent 0 33px, rgba(58, 48, 38, 0.45) 33px 34px) 10px 55px / calc(100% - 20px) calc(100% - 66px) no-repeat local, repeating-linear-gradient(rgba(138, 141, 143, 0.55) 0 1px, transparent 1px 2px) local, var(--bone); }
+  #p3look[data-post="7"] #p3lookPlace { margin-left: -10px; letter-spacing: 1.6px; }
+}
+
+/* 8 · экран: чёрная плитка в трещинах, светлая карточка; последняя строка упёрлась в край и обрезана на полубукве. В нижнем углу уже мох */
+#p3look[data-post="8"] { width: 336px; max-width: calc(100% - 16px); grid-template-rows: minmax(104px, 27vh) auto; filter: none; }
+#p3look[data-post="8"]::before { margin: 1px; box-shadow: 0 0 0 1px var(--ash); background: linear-gradient(var(--ash), var(--ash)) 50% 14px / 46px 3px no-repeat, linear-gradient(var(--bone), var(--bone)) 50% calc(100% - 11px) / 104px 3px no-repeat, var(--night); }
+#p3look[data-post="8"] #p3lookPlace { place-self: end stretch; margin: 0 10px; padding: 13px 14px 5px 34px; border: 0; outline: 0; background: linear-gradient(var(--night), var(--night)) 14px 11px / 13px 13px no-repeat, var(--bone); color: var(--sepia); transform: none; }
+#p3look[data-post="8"] #p3lookPlace::before { content: ''; right: -9px; bottom: 100%; width: 160px; height: 102px; clip-path: {{glass}}; background: var(--bone); }
+#p3look[data-post="8"] #p3lookPlace::after { content: ''; }
+#p3look[data-post="8"].more #p3lookPlace::after { content: '▾'; right: 12px; top: 9px; font: 500 14px/1 var(--ui); z-index: 0; }
+#p3look[data-post="8"] #p3lookText { margin: 0 4px 40px 10px; padding: 0 0 1px 14px; clip-path: inset(0 6px 0 0); background: var(--bone); color: var(--night); font: 500 15px/1.5 var(--ui); text-wrap: wrap; }
+#p3look[data-post="8"]::after, #p3look[data-post="8"].more::after { content: ''; position: static; grid-area: 2 / 1; place-self: end start; width: 74px; height: 22px; margin: 0 0 1px 6px; opacity: 1; clip-path: {{moss}}; background: #3D4A3A; }
+
+/* 9 · сгоревший лист: бумага — ночь, чернила — серебром, как на сожжённых письмах; справа по краю ещё тлеет, медленно. Слово обрывается там, где кончился лист */
+#p3look[data-post="9"] { width: 316px; max-width: calc(100% - 16px); grid-template-rows: 56px auto; filter: none; }
+#p3look[data-post="9"]::before { margin-bottom: 2px; clip-path: {{rim}}; background: linear-gradient(90deg, rgba(138, 141, 143, 0.7) 0 38%, transparent 38%), linear-gradient(rgba(138, 141, 143, 0.7) 0 34px, var(--candle) 34px 66px, var(--cinnabar) 66px 72px, var(--candle) 72px 104px, var(--sepia) 104px 110px, var(--candle) 110px 142px, var(--cinnabar) 142px 150px, rgba(138, 141, 143, 0.7) 150px); animation: p3smoulder 5.6s ease-in-out infinite; }
+#p3look[data-post="9"] #p3lookPlace { margin: 6px 0 0 34px; border-color: rgba(138, 141, 143, 0.6); outline-color: rgba(138, 141, 143, 0.3); color: var(--ash); }
+#p3look[data-post="9"] #p3lookText { padding: 2px 20px 46px 34px; color: var(--ash); font-size: 18px; line-height: 28px; text-wrap: wrap; text-shadow: 0.4px 0 0 var(--ash); }
+#p3look[data-post="9"] #p3lookText::before { content: ''; inset: -56px 0 2px; clip-path: {{burnt}}; background: var(--night); }
+#p3look[data-post="9"] #p3lookText::after { content: ''; inset: -56px 0 2px; clip-path: {{crack}}; background: rgba(138, 141, 143, 0.5); }
+#p3look[data-post="9"] ::selection { background: var(--ash); color: var(--night); }
+#p3look[data-post="9"].more::after { margin: 0 118px 34px 0; color: var(--ash); }
+@keyframes p3smoulder { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { #p3look[data-post="9"]::before { animation: none; } }

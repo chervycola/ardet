@@ -13,6 +13,8 @@ import { setType, stack } from './type.js';
 import { T, wall, hh, BONE, BONE_D, NIGHT, WOOD, STEEL_D, IRON, RED_S } from './models.js';
 import { buildWakeHouse, liveWakeHouse, houseFloor, HOUSE_BLOCKERS, HOUSE_CLEAR, HOUSE_HOLE } from './wakehouse.js';
 import { coinAt, coinSpot, COIN, COINS_SHOWN } from './deedfx.js';
+import { inBox } from './post.js';
+import { boxLetters } from './post_box.js';
 
 const TAU = Math.PI * 2;
 export const STONE = (v = 0, more) => T(0.5 + v, more), TURF = T(0.2), MOSS = T(0.3), RUST = T(0.24), DIM = { ...NIGHT, tone: 0.03 };
@@ -43,11 +45,11 @@ export function buildCross(m) {
 }
 
 // ── ДОМ ПРОБУЖДЕНИЯ ── настоящий изнутри: proto3d/wakehouse.js (комната, сени, дверь, вещи, следы в пыли)
-// почтовый ящик у дома: столбик, ящик, щель; уголок извещения торчит
-export function buildMailbox(m) {
+// почтовый ящик у дома: столбик, ящик, щель; уголок извещения торчит. Вокруг — письма, что уже дома (post.js inBox; post_box.js)
+export function buildMailbox(m, g = () => 0) {
   m.box(-1, 0, -1, 1, 12, 1, T(0.16)); m.box(-5, 11, -2.6, 5, 18, 2.6, T(0.32)); m.box(-5, 18, -2.6, 5, 18.3, 2.6, T(0.44));
   m.box(-3, 14.6, 2.6, 3, 15.4, 2.7, NIGHT); m.box(-2, 14.9, 2.6, 1, 16.3, 2.85, { ...BONE, id: m.id() });
-  return m;
+  return boxLetters(m, inBox(), { g });
 }
 
 // ── ЗАБРОШЕННАЯ ЦЕРКОВЬ ── фасадом: контрфорсы с пинаклями (правый сломан, верх лежит у подножия), щипец обломан

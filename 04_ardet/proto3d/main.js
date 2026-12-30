@@ -31,7 +31,7 @@ import { FIGURES, buildFolk, folkOn, folkYaw, folkStill } from './figures.js';
 import { buildTree, treeFoot, charredOf, TREE_SMALL } from './trees.js';
 import { TOWN_BUILDS as TOWN_NEAR, radioLight, RADIO } from './town.js';
 import { ruinFlags, ruinRowOf, thingBurns, ruinDark, ruinTargets, wholeStands, wholeStep, paragraphs, roofless, WHOLE, STAMPS, RUIN_KEEP, RUIN_ROWS, RUIN_IDS, RUIN_NO_DEED } from './ruins.js';   // что стоит на месте сгоревшего в городке
-import { BURN, HEART, REACH, farF, landAt, burnAt, burnIn, laneOf, burnNow, burnsAt, aheadOf, firstIn, burnFlags, burnTick, handDue, noteHand, burnLay, burnBack, burnStay, ashAge, burnMem, saveBurn, walkCell, noteKept, noteWoke, secsTo } from './burn.js';   // костёр растёт и медленно сжигает мир от середины (слово автора 27.12)
+import { BURN, HEART, REACH, farF, landAt, burnAt, burnIn, laneOf, burnNow, burnsAt, aheadOf, firstIn, burnFlags, burnTick, handDue, noteHand, burnLay, burnBack, burnStay, ashAge, burnMem, saveBurn, walkCell, noteKept, noteWoke, secsTo, cellKey, SIDES as FIRE_SIDES } from './burn.js';   // костёр растёт и медленно сжигает мир от середины (слово автора 27.12)
 import { stops, gapTo, shutIn, stopsNear } from './ways.js';           // упоры под ногами: держит ли шаг, не заперт ли
 import { secondSun, sun2Tick, sun2Age, sun2Warm, sun2Jolt, onIce } from './road_p9.js';                  // равнина, кольцо 9: свет, от которого тени обходят ноги
 import { RISE, riseAt, footOf as solFoot, sparksOf, lightOf as solLightOf } from './solrise.js';   // огонь дошёл до Сола — он восходит
@@ -59,7 +59,7 @@ import { createRenderer, shadowMatrices, V3, lowKey } from './render.js';
 import { HAND, handAt, makeHand, handStep, slowed, flareOf, sinkOf, buildHand, buildCoal, handPose, bowl } from './ember.js';   // вернулся в горящий городок, достал руку — а в ней уголёк (слово автора 28.12)
 import { BLACK, makeBlack, blackStep, blackLost, blackNote, blackRead, dotOf } from './blackout.js';   // браузер отобрал видеокарту: холст чёрный, а буквы живы (слово автора 28.12)
 import { inkTone, INK_STRIDE } from './inktone.js';           // доля кости носителя кадра — штриху построек (render.js SOLID_FS bstroke)
-import { RAISED } from '../src/world/arteries.js';
+import { RAISED, onArtery } from '../src/world/arteries.js';
 import { ringAt, TOWN, RINGS, RINGS_D, FIRE_W } from '../src/world/disc.js';
 import { waterAt } from '../src/world/lake.js';          // большое озеро и ручьи: вода не горит
 import { FIRE_PARTS } from '../src/sprites/locations/canon.js';
@@ -115,12 +115,15 @@ import { makeWalk, walkStep, loadFirst, saveFirst } from './firstwalk.js';   // 
 import { chainsOf, freeOf, clearing, buildIron, polesOf, wiresOf, SKY, HOOKS as CROOKS } from './skyline.js';                                                 // опоры и провода колец 6–8
 import { buildStone, stoneRuns } from './skystone.js';                                                      // акведук, аркады, эстакада, труба реки
 import { boxOf, midOf, outOf, fineAt, nearOf, ACROSS } from './loadbox.js';   // сколько мира собрано вокруг
-import { firesFrom, lampOf, beaconAt, beaconRow, inkOf as beaconInk, homeView, grandFrom } from './beacons.js';   // огни на горизонте
+import { firesFrom, lampOf, beaconAt, beaconRow, inkOf as beaconInk, homeView, grandFrom, flareRow, PALE, aimFlare } from './beacons.js';   // огни на горизонте
 import { CELLARS, LEAST, climbOf, farOf, stationsFrom, seatOf, mouthOf, stopOf, passOf, boardHold, arriveKind, arriveHold, murmursAt, revealAt } from './carttrip.js';   // поездка: посадка, стоянка, выход
 import { HATCHES, REST as LID_REST, buildLids } from './way_under.js';                                             // люки на линию внутри подземелий
 import { WAY_THINGS, WAY_BUILDS, DOORS, DOOR_REACH, standOf } from './cartways.js';                   // входы в подземку у построек (план вагонетки §6)
 import { TALLY, buildTally, PATH_THINGS, PATH_BUILDS, PATH_KEYS, filHome } from './pathways.js';      // вещи путей идей: молчат, понятны глазами
 import { PRESS } from './roadkit.js';
+import { POST, POST_KEY, LETTERS, postMem, letterOf, dueIn, deliverPost, boxPages, readPost, savePost, loadPost, skyClear, skyQuiet } from './post.js';     // письма: правила и память
+import { makePostGame, postFlag } from './postgame.js';                                                  // ход одного письма
+import * as PSND from './postsound.js';                                                                     // чем письма слышно
 import { buildAdds, reachOfWall, toWall, fromWall, planAt, planK } from './archadds.js';              // прибавки к постройкам эпох: знак на блоке, рука на стене
 import { warmBox, facePoint, windowDepth, faceZAt, girthAt, buildTulip, planeStep, planeShake, PLANE } from './tulip.js';   // чёрный тюльпан на кухне: вещь без слов
 import { SHEET, hourOf, lampLit, atPhase, bodyOf, lampsOf, hasCandle, hasLamps, printCard, intoSheet, changed, cut, printKey, fresh, due, mipsOf } from './sheet.js';   // лист рисунков по часу: лампы горят в свой час
@@ -386,7 +389,8 @@ const SKY_FORM = /^(?:aqueduct|ruin|arcade|flyover|pipe|pylon|pole)$/;          
 // из-под неё. AHEAD — сколько пути огня сцена знает наперёд (burn.js aheadOf); burnNext — мера ближайшей вещи дальше: дошёл до неё — мир тихо пересобирается
 burnFlags(Q, GAME); ruinFlags(Q);
 // ?burn=new забывает один раз: флаг уходит из адреса, и перезагрузка той же страницы обход уже не стирает
-if (Q.get('burn') === 'new') for (const k of PATH_KEYS) try { localStorage.removeItem(k); } catch (e) { /* и так не помнилось */ }   // первый путь, очередь, лодка, стены
+if (Q.get('burn') === 'new') for (const k of [...PATH_KEYS, POST_KEY]) try { localStorage.removeItem(k); } catch (e) { /* и так не помнилось */ }   // первый путь, очередь, лодка, стены
+if (Q.get('burn') === 'new') loadPost(null);              // письма прочитаны из памяти раньше, чем снят ключ (post.js)
 if (Q.get('burn') === 'new') { try { const u = new URL(location.href); u.searchParams.delete('burn'); history.replaceState(history.state, '', u.href); } catch (e) { /* адрес не меняется — забудет ещё раз */ } }
 let F0 = burnNow(), AHEAD = aheadOf(F0), burnNext = Infinity, houseNext = Infinity;   // houseNext — порог дома: он из целого в сгоревший меняется разом
 const bAt = l => burnAt(l.x + l.w / 2, l.y + l.h);                                          // мера места — по его подошве
@@ -582,8 +586,18 @@ const inPoly = (L, x, z) => { let c = false; for (let i = 0, j = L.length - 1; i
 // смотришь — не важно, меняет только шаг, и не вдруг: новое должно быть крупнее в полтора раза, прежнее гаснет, и лишь потом разгорается новое.
 // pyres — всё, что в сцене горит: середина, размах, рост, с какой меры и по какую
 // огни на горизонте этой сцены (beacons.js) и сколько их сейчас горит: огонь дошёл до постройки или вышки — её огонёк гаснет сразу, а не со следующей сборкой
-let beacons = [], beaconsLit = -1; const beaconsNow = hour => (lampLit(hour) ? beacons.filter(q => !(burnNow() > q.b)) : []);
-function setBeacons(hour) { const on = beaconsNow(hour); beaconsLit = on.length; R.setBeacons(new Float32Array(on.flatMap(q => q.row))); }
+let beacons = [], beaconsLit = -1; const beaconsNow = hour => beacons.filter(q => !(burnNow() > q.b) && ((lampLit(hour) && (!q.mail || q.mail === postMem.aim)) || (aimed && q.id === aimed.id)));        // mail — о чём пишет письмо: пока не прочитано, огня нет; прочитано — ночью горит, как у своих
+function setBeacons(hour) { const on = beaconsNow(hour); beaconsLit = on.length; R.setBeacons(new Float32Array(on.flatMap(q => (aimed && q.id === aimed.id ? flareRow(q.row, aimed.k, PALE.has(q.id)) : q.row)))); }
+// дочитал письмо — огонь, о котором оно, вспыхивает на горизонте, и днём тоже: «Приглашение не направлялось. Огонь направлен» (beacons.js flareAt). О чём пишет письмо этого кольца — главная постройка
+// следующего: в сцене она с самого начала, пока письмо не прочитано, и ещё одну сборку после
+let aimed = null;                                         // { id, t — когда дочитал, k — сила вспышки }
+const postNight = () => { const s = W.skyAt(S.phase); return !s.sun && s.moon > 0.5; };       // темно ли для почты: у хода и у кадра — одинаково, и в полнолуние тоже (как sky.night)
+const postThing = n => { const q = letterOf(n); return q && q.place ? W.grandThings().filter(T => T.loc.name === q.place) : []; };
+const postWrites = ring => (GAME || POST_Q ? [POST_Q ? POST_Q.n : ring, postMem.aim].filter((n, i, L) => n && Math.abs(n - ring) <= 1 && L.indexOf(n) === i && (n === postMem.aim || dueIn(n, postBeen))).flatMap(postThing) : []);
+function postAim(n) { const T = postThing(n)[0]; if (T) aimed = { id: T.loc.id, s: 0, k: 0 }; }
+function aimStep(dt) { if (!aimed || !sheet || UND) return; 
+  // ждёт взгляда: пока постройка не в кадре, вспышка почти стоит (полминуты, не дольше), увидел — догорает своим ходом
+  const at = beacons.find(q => q.id === aimed.id), seen = at && inFrame([[at.row[0] + CX, at.row[2] / ZS + CY]], 1e9); aimed.s += dt * (seen || aimed.s < 1 ? 1 : 0.1); const k = aimFlare(aimed.s, CALM); if (k === null) aimed = null; else if (Math.abs(k - aimed.k) < 0.01) return; else aimed.k = k; setBeacons(sheet.hour); }
 let archAt = [];                                       // куда встали постройки эпох в этой сцене — прибавкам к ним и надписям стен (archadds.js)
 let pyres = [], hotBuf = new Float32Array(8), hotNow = [null, null], hotT = -1;
 const HOT = { SEE: 0.09, MORE: 1.5, SEC: 1.6 };
@@ -721,6 +735,8 @@ function ruinWake(x, y) {
 async function loadScene(key, first = false, keep = false) {
   if (!keep) { const to = sceneOf(key); if (to && byTown(to.cx, to.cy)) burnBack(first); }                                    // в городок издалека и не ногами: пока странника не было, городок догорел
   S.busy = true; S.scene = key; F0 = burnNow(); AHEAD = aheadOf(F0); burnNext = Infinity; houseNext = Infinity; wholes = []; const tookAt = performance.now();
+  if (!seam) POSTAL.drop(true);                                                               // перенесли — письмо, что лежало в поле, осталось там
+  deliverPost(postMissed, POSTAL.lying());                                                      // прочитанное и пропущенное ждёт дома (post.js)
   lit = false; if (UND) { UND = null; USND.roomOn(false); USND.hum(false); USND.river(false); USND.trainStop(); underUi(); }   // поднялся (или поезд привёз) — внизу больше никого
   const SC = sceneOf(key), whoId = String(key).startsWith('who:') ? String(key).slice(4) : null;
   // середина места: в кольце — посередине его дороги (в стороне от неё — впереди по ходу), а странник стоит там, где стоял; FROM — где он (мир)
@@ -781,7 +797,7 @@ async function loadScene(key, first = false, keep = false) {
   const mid = W.thingsIn(FARBOX.x0, FARBOX.y0, FARBOX.x1, FARBOX.y1).filter(T => stays(T) && !nearSet.has(T.kind + ':' + T.ax + ':' + T.gy) && (isForm(T) || (!T.flat && (ofTown(T) || (T.kind === 'место' ? T.big >= (F0 >= 0 ? 1600 : 900) : T.big >= (F0 >= 0 ? 2600 : 1500))))));        // в развалинах горизонт пустее: мелочь дальних колец там спорила бы линиями с огнём и W
   // главные постройки колец — всегда: дальний ориентир, по которому видно, что впереди и откуда пришёл
   // сверх тех, что и так в ящике, — четыре самых высоких над горизонтом (из городка — два): все десять стоили сборке 0,4 с и пятой части листа. И прочее, что с дороги этого кольца выше семи градусов
-  const held = new Set([...near, ...mid].map(T => T.loc).filter(Boolean)), grand0 = grandFrom(from, [CX, CY], W.grandThings().filter(T => !held.has(T.loc) && stays(T))), grand = [...grand0, ...high.filter(T => !held.has(T.loc) && stays(T) && !grand0.some(q => q.loc === T.loc))], afar = new Set(grand);      // afar — стоят дальше края вещей: ради огня, дошедшего до них, мир не пересобирается
+  const held = new Set([...near, ...mid].map(T => T.loc).filter(Boolean)), grand0 = grandFrom(from, [CX, CY], W.grandThings().filter(T => !held.has(T.loc) && stays(T))), grand = [...grand0, ...[...high, ...postWrites(from)].filter((T, i, L) => !held.has(T.loc) && stays(T) && !grand0.some(q => q.loc === T.loc) && L.findIndex(q => q.loc === T.loc) === i)], afar = new Set(grand);      // afar — стоят дальше края вещей: ради огня, дошедшего до них, мир не пересобирается
   const all = [...near, ...mid, ...grand];
   // в игре дерево всегда стоит формой: рисунок его в лист не нужен — а их сотни, и лист с ними вырастал вчетверо (замер 30.12). В пробе объём можно выключить, там — как было
   const bare = GAME && S.vol, grown = T => bare && T.kind === 'дерево' && !!T.tree && !T.flat, woods = all.filter(grown);
@@ -1467,7 +1483,8 @@ async function loadScene(key, first = false, keep = false) {
   palStay = [[HEART.x, HEART.y, 16], ...W.locations.filter(l => Number.isFinite(l.x) && l.x > FARBOX.x0 && l.x < FARBOX.x1 && l.y > FARBOX.y0 && l.y < FARBOX.y1 && !locBurns(l) && l.id !== 'campfire').map(l => [l.x + l.w / 2, l.y + l.h, l.archDraw ? Math.min(160, l.w * 1.2) : Math.min(60, Math.max(10, l.w * 0.6))])]; if (!HST.gone) palStay.push([WHL.x + WHL.w / 2, WHL.y + WHL.h - 30, 62]); palAt = null;   // дом, пока цел, — тоже: внутри пламени не бывает
   rimSet(...FROM);                                        // языки огня у кромки: густо — вокруг идущего
   // огни на горизонте (beacons.js): у главных построек своего и соседнего кольца — там же, где у них огонь в рисунке (место — по самому объёму: он крупнее рисунка и повёрнут); у радиовышки городка — отовсюду, кроме него самого
-  beacons = []; { const ring = ringSeen(FROM[0], FROM[1]), town = loc('radio'); for (const T of firesFrom(ring, FROM, W.grandThings())) { const q = archAt.find(a => a.id === T.loc.id), l = T.loc; if (!q) continue; const p = lampOf(q.card, l), f = beaconAt(q, p, p.open ? null : faceZAt(q.vol, q.card, q.place, q.volD, p.u, p.v), p.open ? girthAt(q.vol, q.card, q.place, q.volD, p.u, p.v, q.volD / 2) : 0); beacons.push({ b: burnAt(l.archX, l.archGy), row: beaconRow(f.at, 5 * q.k, beaconInk(l.archLight), f.out, false, l.archX) }); }
+  if (GAME || POST_Q) POSTAL.warm(ringSeen(FROM[0], FROM[1]));                                                       // почте этого кольца — собрать тяжёлое сейчас, а не в кадре
+  beacons = []; { const ring = ringSeen(FROM[0], FROM[1]), town = loc('radio'); const own = firesFrom(ring, FROM, W.grandThings()), mail = postWrites(ring).filter(T => T.loc.archLight && !own.includes(T)); for (const T of [...own, ...mail]) { const q = archAt.find(a => a.id === T.loc.id), l = T.loc; if (!q) continue; const p = lampOf(q.card, l), f = beaconAt(q, p, p.open ? null : faceZAt(q.vol, q.card, q.place, q.volD, p.u, p.v), p.open ? girthAt(q.vol, q.card, q.place, q.volD, p.u, p.v, q.volD / 2) : 0); beacons.push({ id: l.id, b: burnAt(l.archX, l.archGy), mail: own.includes(T) ? 0 : LETTERS.find(L => L.place === l.name).n, row: beaconRow(f.at, 5 * q.k, beaconInk(l.archLight), f.out, false, l.archX) }); }
     if (ring >= 1 && ring <= RINGS && town && RADIO_K) { const x = town.x + town.w / 2 + RADIO_AT[0], y = town.y + town.h + RADIO_AT[1], q = at(x, y); beacons.push({ b: burnAt(x, y), row: beaconRow([q[0], q[1] + (RADIO.H + 2) * RADIO_K, q[2] + RADIO.Z * RADIO_K], 3 * RADIO_K, 0.8, 4 * RADIO_K, true) }); } }
   const warmPoints = hour => {
     const pts = [];
@@ -1572,6 +1589,7 @@ async function loadScene(key, first = false, keep = false) {
   { const pt = targets.find(T => T.id === 'pithos'); if (pt) { Object.defineProperty(pt, 'use', { get: () => (pocket.mossHeard ? (S.lying ? 'sleep' : 'lie') : null), configurable: true }); Object.defineProperty(pt, 'useLabel', { get: () => (S.lying ? '☾ уснуть' : '☾ лечь'), configurable: true }); } }
   S.lying = null; mossLinger = 0;
   window.__p3.look = () => ({ key: R.look && R.look.L.key, plain: !!(lastF && lastF.plain), now: lastF && lastF.now });                // чья рисовка печатает — для проверок снаружи
+  window.__p3.post = () => POSTAL.info();                                                   // письмо в пути (postgame.js)
   window.__p3.aim = () => { focus(); return S.focus ? S.focus.id || S.focus.name || '?' : null; };   // для проверок снаружи: фокус сейчас, без кадра
   window.__p3.frame = () => lastF && { eye: [...lastF.eye], up: [...lastF.up], tick: lastF.tick, gclock: lastF.gclock, glitch: lastF.glitch };   // и глаз последнего кадра («меньше движения»)
   // рисовка этого места — загодя, по программе за кадр, и примерка на прошлом кадре: пока мир за изнанкой (или за заглавной), а не первым кадром после шва
@@ -1585,6 +1603,7 @@ async function loadScene(key, first = false, keep = false) {
 const PLACES = { u5: PLACE_U5, u7: PLACE_U7, u2: PLACE_U2, u4: PLACE_U4, u6: PLACE_U6, u1: PLACE_U1 };
 const dutyMesh = new Mesh(), puffMesh = new Mesh(), meterMesh = new Mesh(), winMesh = new Mesh(), cacheMesh = new Mesh(), typistMesh = new Mesh(), bloomMesh = new Mesh(), diggerMesh = new Mesh();
 async function loadUnder(key, first = false, from = null) {
+  POSTAL.away();                                           // спустился — письмо в поле не ждёт
   const P = PLACES[key];
   S.busy = true; S.scene = 'under:' + key; wholes = [];           // вещи развалин остались наверху: внизу им не проступать
   // у хода о двух концах (катакомбы) — начало осей и старт у того входа, каким спустился
@@ -1726,6 +1745,7 @@ function cartSprites(net, open) {
 // from — посадка в игре (boardCart; картина пропала — cartSeat): { station, zone — где спустился, at — если уже ехал: ребро, ед., куда смотрит }; null — проба под ?cart=
 let netKeep = null;
 async function loadCart(from = null) {
+  POSTAL.away();                                           // уехал — тоже: шаг мира на линии до почты не доходит, и «(1)» осталось бы у вкладки
   S.busy = true; S.scene = 'cart'; wholes = [];
   if (UND) { UND = null; USND.roomOn(false); USND.hum(false); USND.river(false); USND.trainStop(); underUi(); }           // из подземелья — на линию: кнопка стука уходит и встаёт уже в угол листа (cartOn)
   { const w = $('p3whisper'); clearTimeout(whisperTimer); if (w) w.hidden = true; }                                        // шёпот остаётся там, где сказан: наверху ли, внизу ли
@@ -2695,6 +2715,26 @@ function edgeTick(dt, wx, wy, going) {
   if (edgeWOut && edgeWOut.say) { edgeWSaid = S.t; const el = $('p3live'); if (el) el.textContent = EDGE_W_SAY; }
   if (edgeWOut && !edgeWOut.on) edgeWOut = null;
 }
+// ── ПИСЬМА (post.js, postgame.js) ── одно за раз; пока странник наверху, на своих ногах. Здесь — только мир, каким его видит почта
+const POST_Q = postFlag(Q.get('post')), postHeld = () => S.lookOpen && !!lookShown && lookShown.id === 'post';
+// бывал ли в кольце n; за огнём был тот, кто падал. Домой девятое письмо ложится ещё и тому, кто походил по последнему кольцу и ушёл из него: не взял — значит, пропустил
+const postBeen = n => (n > RINGS ? edgeMem.falls > 0 : FIRE_SIDES.some(s => burnMem.cells.has(cellKey(n, s)))), postMissed = n => postBeen(n) || (n > RINGS && burnMem.trips > 0 && ringSeen(S.x, S.y) < RINGS);
+let holySpots = null; const holyAll = () => (holySpots ||= W.locations.filter(l => Number.isFinite(l.x) && isMemory(l.look)).map(l => [l.x + l.w / 2, l.y + l.h]));
+const holyNear = (x, y, r = POST.MEMORY) => holyAll().some(([a, b]) => Math.hypot(a - x, (b - y) * ZS) < r);
+let postJolt = -9;                                        // телефон в траве вздрогнул — вздрагивает и взгляд: кто играет без звука, тоже поймёт, что рядом что-то есть
+const POSTAL = makePostGame({ S, ZS, calm: CALM, flag: POST_Q, mid: () => [CX, CY], ground: groundY, footing: (X, Y, Z, yaw) => footing(X, Y, Z, yaw), vol: () => S.vol,
+  here: () => !UND && !cart && !S.fall && !S.wake && !HST.inside, ring: () => (GAME ? curZone.ring : 0), been: postBeen, inward: () => outwardAt(S.x, S.y).map(v => -v),
+  hour: () => W.skyAt(S.phase).name, busy: () => !!seam || S.busy, quiet: () => quietNow() && !S.seated && !papers.length && !(burnsAt(burnNow()) && burnAt(S.x, S.y) < burnNow() + 90), free: () => !S.lookOpen && !talk && !seam,
+  blocked: (x, y, r) => blockedAt(x, y, r), water: (x, y) => waterAt(x, y) > 0 || noGround(x, y), holy: holyNear, shy: ({ ids, r }, x, y) => ids.some(id => { const l = loc(id); return l && Math.hypot(l.x + l.w / 2 - x, (l.y + l.h - y) * ZS) < r + l.w / 2; }), same: (x, y) => { const r = ringSeen(x, y); return r === ringSeen(S.x, S.y) && (!(r >= 1 && r <= RINGS) || sideSeen(x, y) === sideSeen(S.x, S.y)); }, inFrame: P => inFrame(P, 1600), road: (x, y, r) => onArtery(x, y, r),
+  behind: (x, y) => { const dx = x - S.x, dy = y - S.y, d = Math.hypot(dx, dy * ZS); for (let u = 9; u < d - 9; u += 5) if (blockedAt(S.x + dx * u / d, S.y + dy * u / d, 1)) return true; return false; }, focused: T => S.focus === T,
+  crowded: (x, y, r) => targets.some(T => T.id !== 'post' && Math.hypot(T.X - (x - CX), T.Z - (y - CY) * ZS) < r + 6),
+  // над дорогой почты по воздуху ни башни, ни опоры, а под ней — ни одного места памяти
+  airClear: (x, y, yaw, air) => { const P = { X: x - CX, Z: (y - CY) * ZS, Y: groundY(x, y), dx: Math.sin(yaw), dz: Math.cos(yaw) }; return skyClear(archAt, P, air) && skyQuiet(holyAll().map(([a, b]) => [a - CX, (b - CY) * ZS]), P, air); },
+  targets: () => targets, lights: () => lights, blockers: () => blockers, unfocus: T => { if (S.focus === T) dropFocus(); }, held: () => postHeld(),
+  model: (d, K, k = 1) => R.setModel('post', d, { dynamic: true, alive: K.alive !== false, ...(k < 1 ? { sift: Math.max(0.02, k) } : null), ...K.look }), hide: () => R.setModel('post', EMPTY, { dynamic: true }),
+  air: () => ({ tk: TK !== null ? TK : S.t * 60, wind: W.wind.s, wx: W.wind.x, night: postNight() }), openText: o => openText(o), aim: n => postAim(n),
+  sound: (name, X, Z, y, more) => { const [d, pan, back] = heard(X, Z); PSND.post(name, { d: Math.hypot(d, y - 14), pan: pan * Math.min(1, d / 24), back, ...more }); }, prep: PSND.prep, device: { title: PSND.device.title, buzz: p => { postJolt = S.t; return PSND.device.buzz(p); } },
+  tone: (x, y) => makeToneAt(W.D, W.R)(x, y, W.heightAt(x, y)) });
 // падение: мир встал — W как вкопанный, звук кончился; стихия смыкается, подпись — и дома открываются веки. Час суток не меняется
 function fallStart() {
   closeLook(); dropFocus(); papers.length = 0; dropHands();
@@ -2826,10 +2866,11 @@ function soundStep(going) {
   else if (!going && EAR.go && EAR.sp > 20 && S.bob - 0.75 - EAR.foot > 0.35) OSND.step(underFoot(), 0, 0.45, 0, { at: 0.12 });
   EAR.foot = n; EAR.go = going; EAR.sp = sp; if (!going && sp < 1) { S.bob = 0.5; EAR.foot = -1; }
   // бумага: открылась, перевернулась, легла; печать — следом. Сцену дела озвучивает само дело. В разговоре — перо писаря, на каждой реплике. В ходе мха звука нет: мох его ест
-  const page = S.lookOpen ? lookShown : null, was = EAR.page, turned = page && (page !== was || lookLine !== EAR.line), said = talk && (talk !== EAR.talk || talk.i !== EAR.i);
+  const page = S.lookOpen ? lookShown : null, was = EAR.page, glass = (page || was || {}).glass,         // восьмое письмо — экран: бумаге молчать
+     turned = page && (page !== was || lookLine !== EAR.line), said = talk && (talk !== EAR.talk || talk.i !== EAR.i);
   if (UND && UND.key === 'u6') { /* тихо */ } else if (said) OSND.pen();
-  else if (!talk && turned) { if (page !== was) OSND.stampHush(); if (page === was || page.sermon || !(page.deed || page.down)) OSND.paper(was ? 'turn' : 'open'); if (page !== was && /stamped|acted/.test($('p3look').className)) OSND.stamp(CALM ? 0 : OSND.STAMP_AT); }
-  else if (!S.lookOpen && (was || EAR.talk) && !fresh) { OSND.stampHush(); OSND.paper('lay'); }
+  else if (!talk && turned) { if (page !== was) OSND.stampHush(); if (!glass && (page === was || page.sermon || !(page.deed || page.down))) OSND.paper(was ? 'turn' : 'open'); if (page !== was && /stamped|acted/.test($('p3look').className)) OSND.stamp(CALM ? 0 : OSND.STAMP_AT); }
+  else if (!S.lookOpen && (was || EAR.talk) && !fresh) { OSND.stampHush(); if (!glass) OSND.paper('lay'); }
   EAR.page = page; EAR.line = lookLine; EAR.talk = talk; EAR.i = talk ? talk.i : 0;
   if (UND) return;
   const wall = HST.inside && !HST.gone ? 1 - 0.55 * HST.door : 0;                        // за стеной; дверь открыта — слышнее
@@ -2971,6 +3012,7 @@ function step(dt) {
   soundStep(going);
   if (walls.length && !UND) wallsTick(dt);
   if (firstWalk) { const rec = walkStep(firstWalk, dt, { inside: HST.inside, ok: !UND && !cart && !S.fall && !S.wake && !HST.gone, x: S.x, y: S.y, yaw: S.yaw, d: Math.hypot(S.x - HEART.x, S.y - HEART.y), sat: S.seated }); if (rec) { saveFirst(rec); firstWalk = null; } }
+  POSTAL.tick(dt); aimStep(dt);
   restTick(dt, going);
 }
 
@@ -3023,6 +3065,18 @@ let pageAt = -1e9, shutAt = -1e9;                         // shutAt — когд
 let evAt = 0;
 function putPage(text) {
   $('p3lookText').textContent = typo(text); pageAt = performance.now();
+  if (!talk) pageMeta();
+}
+// чей лист на бумаге: у письма она своего времени (page.html [data-post]) и печать отправителя; у прочего — имя вещи и печать её места, малой строкой. Развернул письмо из ящика — прочитал
+let lookMeta = [], lookOwnPlace = '';
+function pageMeta() {
+  const q = lookMeta[lookLine] || null, box = !!(lookShown && lookShown.pages), pl = q ? q.place : lookOwnPlace, at = lookPlaceEl();
+  if (q) $('p3look').dataset.post = q.post; else delete $('p3look').dataset.post;
+  { const p = lookMeta[lookLine - 1]; if (q && p && p.post === q.post) $('p3look').dataset.sheet = 2; else delete $('p3look').dataset.sheet; }       // второй лист того же письма — сноска, мелким
+  at.textContent = pl; at.hidden = !pl;
+  $('p3lookName').hidden = !(lookShown && lookShown.name) || (box && !!q);
+  if (box) { const st = $('p3lookStamp'), a = !q && !!st.textContent; st.hidden = !a; $('p3look').classList.toggle('acted', a); }       // печать канцелярии — на извещении, а не на чужих письмах
+  if (q && box) readPost(q.post);
 }
 // сколько ещё прокручивать открытую бумагу (null — нечего; бумага с печатью не прокручивается)
 function paperLeft() {
@@ -3050,7 +3104,8 @@ function keepLook() {
 // но не открывается окно диалога после»). Esc закрывает осмотр без разговора
 function openLook() {
   if (!S.focus || !(S.focus.look || S.focus.stamp)) return;
-  const f = S.focus, back = !!(f.atBack && f.back), key = back ? f.back : f, base = String(key.look || ''), k = lookKept.get(key);
+  if (S.focus.letter) { POSTAL.take(); return; }                                           // письмо: сперва отвечает вещь, потом бумага (postgame.js)
+  const f = S.focus, back = !!(f.atBack && f.back), mail = f.id === 'house_mailbox' && !back ? boxPages() : [], key = back ? f.back : f, base = String(key.look || '') + (mail.length ? '\n' + mail.length : ''), k = lookKept.get(key);
   lookKept.delete(key);
   if (k && k.base === base && paperKept(S.t - k.t)) {                                    // недочитанная — с того же листа
     openText(k.o, k.front); if (k.seam) lookShown.seam = k.seam; lookTalk = k.talk; lookOwn = { key, o: k.o, front: k.front, base };
@@ -3065,7 +3120,7 @@ function openLook() {
   // «осмотренное остаётся»: прочитал целую вещь на пепелище — стоит, хоть бы ещё и проступала; осмотрел место до огня — его вещь огонь не возьмёт
   if (f.id && !f.room && RUIN_IDS.has(f.id) && (f.whole || !f.ruin)) { const q = wholes.find(w => w.id === f.id); if (q) { if (f.whole) q.kept = true; else if (q.on && !q.on()) q.kept = true; else { q.k = 1; R.sift(q.key, 1); } } noteKept(f.id); }
   // шов показухи, проявившийся неподвижному взгляду, осмотр дописывает последним абзацем (как у прежней игры: potemkin.js lookText)
-  const sm = [potSeam(f.id), wallSay(f)].filter(Boolean).join('\n\n') || null, o = rt || sm ? { ...f, name: f.name, look: (rt || f.look) + (sm ? '\n\n' + sm : '') } : f;
+  const sm = [potSeam(f.id), wallSay(f)].filter(Boolean).join('\n\n') || null, o = rt || sm || mail.length ? { ...f, name: f.name, look: (rt || f.look) + (sm ? '\n\n' + sm : ''), pages: mail } : f;
   openText(o, !rt);
   if (sm) lookShown.seam = sm;                                                             // шов на бумаге — его не теряет и правка канцелярии (refreshLook)
   lookTalk = f.talk || (f.loc && f.use === 'talk' ? f.loc : null);
@@ -3080,7 +3135,7 @@ function refreshLook() {
   if (!T) return;
   const sm = lookShown.seam || null, lt = lookTalk, at = lookLine, own = lookOwn, o = sm ? { ...T, name: T.name, look: T.look + '\n\n' + sm } : T;
   lookOwn = null;                                                                          // та же бумага новыми словами: недочитанной её не запоминаем
-  openText(o, true);
+  openText(lookShown.pages && lookShown.id === 'house_mailbox' ? { ...o, pages: boxPages(lookMeta.map(q => (q && q.post) || 0)) } : o, true);                       // письма в ящике остаются на своих листах
   lookShown.seam = sm; lookTalk = lt; lookOwn = own && { ...own, o, base: String(own.key.look || '') };   // слова вещи — уже новые
   if (at > 0 && lookLines.length > 1) { lookLine = Math.min(at, lookLines.length - 1); putPage(lookLines[lookLine]); $('p3look').classList.toggle('more', lookLine < lookLines.length - 1); }
 }
@@ -3152,13 +3207,14 @@ function openText(o, front = false) {
   keepLook();                                              // осмотр вещи сменила другая бумага (сцена дела, бумажка) — он помнит лист
   lookTalk = null; lookAway = null;
   const raw = String(o.look || '').replace(/<[^>]+>/g, '');
-  lookShown = { name: o.name || '', look: raw, front, id: o.id || null };   // id — чья это бумага: записка и правка идут к ней, а не к вещи, что сейчас в фокусе
+  lookShown = { name: o.name || '', look: raw, front, id: o.id || null, pages: !!(o.pages && o.pages.length) }; lookShown.glass = o.post === 8;   // id — чья это бумага: записка и правка идут к ней, а не к вещи, что сейчас в фокусе
   lookLines = raw.split('\n\n').filter(s => s.trim());
   if (!lookLines.length) lookLines = [raw];
-  lookLine = 0;
+  // письмо печатается на бумаге своего времени и под печатью отправителя; в почтовом ящике письма — следом за извещением, каждое своим листом (post.js)
+  lookMeta = lookLines.map(() => (o.post ? { post: o.post, place: o.place || '' } : null));
+  for (const p of o.pages || []) for (const s of p.text.split('\n\n')) { lookLines.push(s); lookMeta.push(p); }
+  lookLine = 0; lookOwnPlace = placeLine(o);
   $('p3lookName').textContent = o.name || '';
-  $('p3lookName').hidden = !o.name;
-  { const pl = placeLine(o), el = lookPlaceEl(); el.textContent = pl; el.hidden = !pl; }   // печать места — малой строкой под именем
   putPage(lookLines[0]);
   $('p3look').classList.toggle('more', lookLines.length > 1);
   // своя печать вещи — крупно поперёк слов (дверь); печать канцелярии (o.act: ruins.js STAMPS) — под словами, кривовато
@@ -3339,7 +3395,7 @@ function paperAfter(o) { if (papersHeld()) papers.push(o); else openText(o); }
 function closeLook(keep = false) {
   if (talk) { talkLeave(); return; }                       // бумагу разговора закрывают уходом: смена места, спуск, Esc
   keepLook();                                              // осмотр вещи закрылся недочитанным — помнит лист (В3 а)
-  $('p3look').hidden = true; S.lookOpen = false; $('p3').classList.remove('looking'); lookLines = []; lookLine = 0; lookTalk = null; lookShown = null; lookAway = null;
+  $('p3look').hidden = true; S.lookOpen = false; $('p3').classList.remove('looking'); lookLines = []; lookMeta = []; lookLine = 0; lookTalk = null; lookShown = null; lookAway = null; delete $('p3look').dataset.post; delete $('p3look').dataset.sheet;
   if (!keep && papers.length) { if (!UND) papers.length = 0; else if (!papersHeld()) openText(papers.shift()); }
 }
 
@@ -3592,6 +3648,7 @@ function draw() {
   }
   const eye = [S.x - CX, S.camY - (fv ? fv.drop * Math.max(0, S.camY - footY(S.x, S.y) - 1.8) : 0) + (CALM ? 0 : Math.sin(S.bob * Math.PI * 2) * 0.45 * Math.min(1, moving)), (S.y - CY) * ZS];
   if (sun2Warm()) R.warmSky();
+  { const u = S.t - postJolt; if (!CALM && u >= 0 && u < 0.43 && (u < 0.17 || u > 0.26)) { eye[0] += 0.16 * Math.sin(u * 190); eye[1] += 0.1 * Math.sin(u * 170 + 1); } }
   { const j = CALM ? 0 : sun2Jolt(); if (j > 0) { eye[0] += (Math.random() - 0.5) * 1.1 * j; eye[1] += (Math.random() - 0.5) * 0.9 * j; } }   // удар о лёд: земля вздрогнула
   if (UND && UND.shake > 0 && !CALM) { eye[0] += (Math.random() - 0.5) * 0.9 * UND.shake; eye[1] += (Math.random() - 0.5) * 0.7 * UND.shake; }   // поезд прошёл сзади — кадр трясётся
   // неподвижный взгляд — счёт идёт всегда: им проявляется шов подделки, проступает целая вещь развалины и сходится кадр у вещи (rest.js)
@@ -3676,6 +3733,7 @@ function draw() {
     R.setModel('figs', vol && figMesh.count ? figMesh.flush() : EMPTY, { dynamic: true, alive: true });
     if (drawn || R.models.get('moves')) R.setModel('moves', vol && moveMesh.count ? moveMesh.flush() : EMPTY, { dynamic: true });
   }
+  POSTAL.draw({ eye, tk, wind: wnd.s, wx: wnd.x, night: postNight(), held: postHeld() });                                              // письмо в пути (postgame.js)
   // W ещё раз (edgew.js): бежит вокруг, как собачка; упал — стоит как вкопанный. Распад его не берёт (keep — rotprint.js)
   { const w = vol && edgeWOut; if (w || R.models.get('edgew')) {
     if (w) {
@@ -3910,6 +3968,8 @@ function paperNow() {
   if (!S.lookOpen || !lookShown) return null;
   // лицо вещи — с её ключом (правка встаёт в осмотр); изнанка, повторный осмотр, сцена дела, бумажка — без ключа: слова те, что на бумаге
   // вещь — та, чья бумага открыта (фокус за время чтения мог уйти к соседке: записка и правка ушли бы к ней); сцена дела — у вещи в фокусе
+  // лист письма — слова письма, а не вещи, у которой его читают (ящик у двери)
+  { const q = lookMeta[lookLine]; if (q && q.post) return { kind: 'text', loc: { id: '', name: '' }, title: '', text: String(lookLines[lookLine] || '') }; }
   const id = lookShown.id || (S.focus && S.focus.id) || '';
   return { kind: lookShown.front && lookShown.id ? 'look' : 'text', loc: { id, name: lookShown.name }, title: lookShown.name, text: lookShown.look };
 }
@@ -3922,8 +3982,8 @@ function patchLook(id, text) {
   for (const T of targets) if (T.id === id) { const d = Object.getOwnPropertyDescriptor(T, 'look'); if (!d || !d.get) T.look = text; }
   return true;
 }
-addEventListener('pagehide', () => saveBurn());            // закрыл — огонь ждёт: наигранное записано
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveBurn(); });                            // свёрнутый браузер телефон закрывает и без pagehide
+addEventListener('pagehide', () => { saveBurn(); savePost(); });            // закрыл — огонь ждёт: наигранное записано
+document.addEventListener('visibilitychange', () => { if (document.hidden) { saveBurn(); savePost(); } });                            // свёрнутый браузер телефон закрывает и без pagehide
 const HOOKS = {
   W,
   ready: () => worldUp && !S.busy,

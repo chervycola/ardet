@@ -9,7 +9,9 @@
 import { C } from './mesh.js';
 import { T, hh, BONE } from './inks.js';
 import { HS, HOUSE_CLEAR, HOUSE_HOLE, houseFloor, paper, bed, stool, stove, windowFrame, doorLeaf, boots, spill } from './wakehouse.js';
-import { brickWall, jag, plate, heap, chunk, drift, mossPad, ibeam, sash, dice, CUT } from './ruinkit.js';
+import { brickWall, jag, plate, heap, chunk, drift, mossPad, ibeam, sash, dice, CUT, KIT } from './ruinkit.js';
+import { inBox } from './post.js';
+import { burntLetters } from './post_box.js';
 
 const R = (tone, more) => ({ tone, code: C.GROUND, emis: 0, ...more });
 const W = HS.W, D = HS.D, FL = HS.FL, IN = { x0: -17, x1: 17, z0: -29, z1: -1 };
@@ -95,6 +97,7 @@ export function buildRuinMailbox(m, g = () => 0) {
   m.push().rotZ(-0.24).rotX(0.1); m.box(-1, -3, -1, 1, 12, 1, T(0.16)); m.pop();
   m.push().move(2.9, 11.2, 0.9).rotZ(-0.62).rotX(0.12); m.box(-5, -4, -2.6, 5, 3, 2.6, T(0.32)); m.box(-5, 3, -2.6, 5, 3.3, 2.6, T(0.44)); m.box(-3, -0.4, 2.6, 3, 0.4, 2.7, { ...T(0.04) }); m.box(-2, -0.1, 2.6, 1, 1.3, 2.85, { ...BONE, id: m.id() }); m.pop();
   mossPad(m, -2.4, 0.6, 2.6, { g, h: 0.6, seed: 3 });
+  burntLetters(m, inBox(), { g, box: [[2.9, 11.2, 0.9], -0.62, 0.12], moss: KIT.moss });                        // письма, что были дома: каждое — как его материал (post_box.js)
 }
 const YARD = [HOUSE_CLEAR[0], 42, -37, 9];                                                                     // двор — вместе с рухнувшей стеной: домов квартала и деревьев на ней нет
 export const RUIN_HOME = [

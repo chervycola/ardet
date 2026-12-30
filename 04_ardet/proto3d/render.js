@@ -1048,19 +1048,26 @@ layout(location=1) in vec4 aInk;
 uniform mat4 uVP;
 uniform vec3 uEye;
 uniform float uPx, uTick;
-flat out float vInk;
+flat out float vInk, vFl;
 void main() {
   vec2 h = uEye.xz - aPos.xz; vec3 p = aPos.xyz; p.xz += h * min(aInk.y / max(length(h), 1.0), 0.5);   // от оси — по горизонтали к глазу, на толщину своей постройки: окно барабана или проём фонаря, что смотрит на странника
-  vec3 d = uEye - p; p += d * min(10.0 / max(length(d), 1.0), 0.5);                                  // и на волос перед своей стеной; чужая его закроет
+  vec3 d = uEye - p; p += d * min((10.0 + 60.0 * max(0.0, aInk.z - 2.0)) / max(length(d), 1.0), 0.5);                                  // и на волос перед своей стеной; чужая его закроет
   gl_Position = uVP * vec4(p, 1.0); vInk = aInk.x;
-  gl_PointSize = clamp(uPx * aPos.w * (0.94 + 0.06 * sin(uTick * 0.13 + aInk.w)) / max(gl_Position.w, 1.0), uPx * 0.0072, uPx * 0.0165);
-  if (aInk.z > 0.5 && mod(uTick, 120.0) >= 50.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  float fl = max(0.0, aInk.z - 2.0); vFl = fl;                                                                // вспышка: письмо дочитано (beacons.js aimFlare)
+  gl_PointSize = clamp(uPx * aPos.w * (0.94 + 0.06 * sin(uTick * 0.13 + aInk.w)) * (1.0 + 3.0 * fl) / max(gl_Position.w, 1.0), uPx * (0.0072 + 0.056 * fl), uPx * (0.0165 + 0.075 * fl));
+  if (aInk.z > 0.5 && aInk.z < 1.5 && mod(uTick, 120.0) >= 50.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 const BEACON_FS = `#version 300 es
 precision highp float;
-flat in float vInk;
+flat in float vInk, vFl;
 layout(location=0) out vec4 o;
-void main() { o = vec4(1.0, vInk + 0.02, 0.0, 0.0); }`;                 // на две сотых больше краски — метка: сдвиг печати вбок шире самой точки, и огонь на горизонте стоит без сдвига (farFire)
+void main() {
+  if (vFl > 0.02) {                                                              // вспышка — восемь лучей, косые короче: четыре читались крестом, а горит и мечеть, и гробница
+    vec2 c = gl_PointCoord * 2.0 - 1.0, p = abs(c), q = abs(vec2(c.x + c.y, c.x - c.y)) * 1.12; float e = 1.0 + 0.9 * (1.0 - vFl);
+    if (min(p.x, p.y) * 7.0 * vFl + max(p.x, p.y) > e && min(q.x, q.y) * 7.0 * vFl + max(q.x, q.y) > e) discard;
+  }
+  o = vec4(1.0, vInk + 0.02, 0.0, 0.0);
+}`;                 // на две сотых больше краски — метка: сдвиг печати вбок шире самой точки, и огонь на горизонте стоит без сдвига (farFire)
 // пылинка в воздухе — точка, самое большее две на две, и без контура: крупнее она печаталась плиткой 7 × 7 с рамкой, и на пустом небе
 // (развалины городка) висели квадратики
 const DUST_VS = POINT_VS.replace('1.0, 7.0)', '1.0, 2.0)');
