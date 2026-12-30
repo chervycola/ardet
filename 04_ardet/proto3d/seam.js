@@ -80,6 +80,10 @@ export const SEAM_WALK = 46, seamPace = v => Math.max(1, Math.min(2.3, v / SEAM_
 export const SEAM = {
   ring:     { unravel: 1.8, under: 2.6, turn: 0.8, assemble: 3.4, blocks: [8, 4, 2, 1], glitch: 0.35, sound: true },
   side:     { unravel: 0.8, under: 0.9, turn: 0.5, assemble: 1.7, blocks: [4, 2, 1], glitch: 0.2, sound: true },
+  // посадка в вагонетку: ткань повернулась — и за ней чистый лист; карандаш на нём проступает от уголька (cartmap.js reveal), поэтому клеток и сбоя нет
+  board:    { unravel: 0, under: 2.6, turn: 0.8, assemble: 2.6, blocks: [], glitch: 0, sound: true },
+  // прибытие вагонетки в городок из городка: ни эпоха, ни сторона не сменились — коротко, без сбоя и без эфира (carttrip.js)
+  lane:     { unravel: 0, under: 0.9, turn: 0.5, assemble: 1.7, blocks: [4, 2, 1], glitch: 0, sound: false },
   recenter: { unravel: 0.5, under: 0, turn: 0, assemble: 0.8, blocks: [], glitch: 0, sound: false },
   // огонь дошёл до того, чего сцена не знала, а странник стоит или сидит: кадр не рассыпается — замер, и пошло дальше (костёр растёт, main.js fireStep)
   hold:     { unravel: 0, under: 0, turn: 0, assemble: 0, blocks: [], glitch: 0, sound: false },

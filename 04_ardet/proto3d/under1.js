@@ -20,6 +20,7 @@ import { UNDER_TEXT } from '../src/content/underside.js';
 import { MURMURS } from '../src/world/underside.js';
 import { useTexts } from '../src/world/useActions.js';
 import { MOSS_PACE } from './under6.js';
+import { buildHatches, floorRound, hatchBlocks, hatchHoles, lineStarts, lineTargets } from './way_under.js';   // люки на линию
 
 const T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -96,7 +97,7 @@ function pathPt(s, off, y) {
 export function u1Floor(X, Z) {
   const { FLOOR: F, TOPW, STAIRS: St, PASS: P, BRANCH: Br, NICHE: N, COPY: Cp, CURTAIN: Cu, ORIG: O } = U1;
   if (X > St.top + 2 && X < 0 && Math.abs(Z) < St.half - 2) return X <= St.x0 ? TOPW : F + (TOPW - F) * (-X / -St.x0);   // ступени — ровным подъёмом
-  if (X >= 0 && X < P.x1 + 2 && Math.abs(Z) < P.half - 2) return F;
+  if (X >= 0 && X < P.x1 + 2 && Math.abs(Z) < P.half - 2) return hatchBlocks('u1', X, Z) ? null : F;                    // у стены — люк на линию
   if (X > Br.x0 + 2 && X < Br.x1 - 2 && Z >= P.half - 2 && Z < Br.z1 - 10) return F - 9 * clamp((Z - P.half) / 18, 0, 1);   // три ступени вниз, дальше — завал
   const d = cistIn(X, Z);
   if (d > 2) {
@@ -162,6 +163,8 @@ export function u1Targets() {
     { id: 'u1_copy', X: U1.LECTERN.x, Y: F + 10, Z: U1.LECTERN.z, r: 10, name: '', look: '', stamp: STAMP_COPY, noLay: true, shown: () => U1_STATE.niche && U1_STATE.area === 'copy' },
     { id: 'u1_curtain', X: 807, Y: F + 11, Z: U1.CURTAIN.z, r: 12, name: '', look: '', use: 'curtain', noLay: true, shown: () => U1_STATE.niche && U1_STATE.curtain < 0.5 && U1_STATE.area === 'copy' },
     { id: 'u1_palm', X: U1.PALM.x - 1, Y: F + U1.PALM.y, Z: U1.PALM.z, r: 9, name: '', look: '', use: 'palm', noLay: true, shown: () => U1_STATE.niche && U1_STATE.area === 'orig' },
+    // люки на линию (way_under.js): у западных ступеней и у цистерны — без слов
+    ...lineTargets('u1', st => PASSAGE.has(U1_STATE.area) || (st === 'ar_41' && U1_STATE.area === 'stairs')),
   ];
 }
 
@@ -224,10 +227,10 @@ export function buildU1(m) {
   wallX(St.top + 0.5, -5.5, 5.5, TOPW + 0.5, TOPW + 18, G(0.06, 8));                                                                            // дверца, чёрная от смолы
   wallX(St.top + 0.6, -5.4, 5.4, TOPW + 0.05, TOPW + 0.45, { tone: 0.9, code: C.LIT, id: 9 });                                                   // щель под дверцей
   // ── ход: пол по векам, свод, торцы; стены рядами; на юге — подход к крипте; на северной стене у шва — трещина ──
-  m.quad([0, F, -P.half], [U1.B1, F, -P.half], [U1.B1, F, P.half], [0, F, P.half], G(0.32, 10));
+  const HO = hatchHoles('u1'), slab = (x0, x1, o) => floorRound(x0, x1, -P.half, P.half, HO, (a, b, c, d) => m.quad([a, F, c], [b, F, c], [b, F, d], [a, F, d], o));   // пол с вырезами под люки
+  slab(0, U1.B1, G(0.32, 10));
   for (let x = U1.B1; x < U1.B2; x += 14) m.quad([x + 0.2, F, -P.half], [Math.min(x + 14, U1.B2) - 0.2, F, -P.half], [Math.min(x + 14, U1.B2) - 0.2, F, P.half], [x + 0.2, F, P.half], G(0.38 + 0.06 * hh(x, 3)));
   m.quad([U1.B1, F - 0.05, -P.half], [U1.B2, F - 0.05, -P.half], [U1.B2, F - 0.05, P.half], [U1.B1, F - 0.05, P.half], G(0.18, 11));
-  m.quad([U1.B2, F, -P.half], [P.x1, F, -P.half], [P.x1, F, P.half], [U1.B2, F, P.half], G(0.36, 12));
   for (let x = 0; x < P.x1; x += 24) { const xb = Math.min(x + 24, P.x1), t = x < U1.B1 ? 0.2 : x < U1.B2 ? 0.52 : 0.44; m.quad([x, F + H, -P.half], [xb, F + H, -P.half], [xb, F + H, P.half], [x, F + H, P.half], G(t + 0.05 * hh(x, 4)));
     if (x < U1.B1) m.box(x, F + H - 2.2, -P.half + 0.06, x + 2.6, F + H, P.half - 0.06, G(0.16, 13)); else if (x >= U1.B2) m.box(x - 0.15, F + H - 0.1, -P.half, x + 0.15, F + H, P.half, G(0.2, 14)); }
   const BRH = 32, cutS = (a, b, y0) => (y0 < F + BRH && a < Br.x1 && b > Br.x0 ? [[a, Br.x0], [Br.x1, b]].filter(([p, q]) => q - p > 0.2) : [[a, b]]);   // проём — по верх ряда
@@ -303,6 +306,7 @@ export function buildU1(m) {
   { const s = SLIT_S, y0 = stairY(PATH_LEN); m.quad(pathPt(s - 3.6, 0.1, y0 + 5), pathPt(s + 3.6, 0.1, y0 + 5), pathPt(s + 3.6, 0.1, F + U1.MOUTH), pathPt(s - 3.6, 0.1, F + U1.MOUTH), T(0.22, { id: 64 }));
     m.quad(pathPt(s - 2.6, 0.16, y0 + 6), pathPt(s + 2.6, 0.16, y0 + 6), pathPt(s + 2.6, 0.16, F + U1.MOUTH), pathPt(s - 2.6, 0.16, F + U1.MOUTH), T(0.04, { code: C.NIGHT, id: 65 })); }   // прорезь к устью — перед кладкой
   if (N) buildCave(m);
+  slab(U1.B2, P.x1, G(0.36, 12)); buildHatches(m, 'u1');              // пол песчаника и люки на линию: у ступеней и у цистерны
   return m;
 }
 
@@ -408,6 +412,6 @@ export function shadowStep(Sh, dt, { facing, moving }) {
 export const CURTAIN_UP = 2.2;
 
 // ── место для движка изнанки (main.js): два конца — запад (ставкирка; id — по upKey 'stave'), восток (нилометр) ──
-export const PLACE_U1 = { key: 'u1', entrance: 'nilometer', entrances: { west: null, east: 'nilometer' }, start: U1.START_W, starts: { west: U1.START_W, east: U1.START_E },
+export const PLACE_U1 = { key: 'u1', entrance: 'nilometer', entrances: { west: null, east: 'nilometer' }, start: U1.START_W, starts: { west: U1.START_W, east: U1.START_E, ...lineStarts('u1') },
   floor: (X, Z) => u1Floor(X, Z), area: u1Area, cold: () => 0, targets: u1Targets, build: buildU1, medium: u1Medium, whispers: a => U1_WHISPERS[a] || null, echo: u1Echo,
   drip: () => false, draft: () => 0, heart: u1Heart, pace: a => (u1Heart(a) ? MOSS_PACE : 1), dark: a => a !== 'copy' };

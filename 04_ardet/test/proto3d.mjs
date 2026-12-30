@@ -1075,7 +1075,7 @@ test('места городка формами, этап 1а: крест, дом
   const tl = W.locations.find(q => q.id === 'tent'), el = W.locations.find(q => q.npc === 'elder'), eg = FG.FIGURES.elder.at(el), dz = eg[1] - (tl.y + tl.h), dx = eg[0] - (tl.x + tl.w / 2);
   ok(dz < -2 && dz > -26 && Math.abs(dx) < 28, 'Старец не внутри палатки: ' + [dx, dz]);
   const mn = read('../proto3d/main.js');
-  ok(/const ALL_BUILDS = \[\.\.\.BUILDS, \.\.\.TOWN_BUILDS, \.\.\.PATH_BUILDS\];/.test(mn) && /for \(const c of \[clear, \.\.\.\(o\.clears \|\| \[\]\)\]\) clears\.push\(\{ x0: gx \+ c\[0\] \* k/.test(mn) && /if \(gladeOf\(tr\.x, tr\.gy\) === 2 \|\| underLine/.test(mn) && /radioLight\(m, tk\)/.test(mn), 'места городка не подключены к кадру');
+  ok(/const ALL_BUILDS = \[\.\.\.BUILDS, \.\.\.TOWN_BUILDS, \.\.\.PATH_BUILDS, \.\.\.WAY_BUILDS\];/.test(mn) && /for \(const c of \[clear, \.\.\.\(o\.clears \|\| \[\]\)\]\) clears\.push\(\{ x0: gx \+ c\[0\] \* k/.test(mn) && /if \(gladeOf\(tr\.x, tr\.gy\) === 2 \|\| underLine/.test(mn) && /radioLight\(m, tk\)/.test(mn), 'места городка не подключены к кадру');
   // кто чем встаёт (костёр растёт) — раскладка мест сцены и цикл, что их ставит, строками main.js как есть; putForm здесь только записывает. Место берётся первой строкой
   // таблиц (наброски поля под тем же ключом не встают), и встают все; поляна — у каждой вставшей формы и у бревна костра (его ставит своя сборка), больше ни у кого. Игра только
   // началась — эти девять целы; городок догорел — на месте сгоревшего развалина, а крест и врата стоят, как стояли; огонь у церкви — она горит, из-под неё проступает развалина
@@ -1268,7 +1268,7 @@ test('городок живёт: у двадцати двух мест и у д�
   for (const id of ['overpass', 'rocket', 'bus', 'exit', 'powerline']) { const [, fn, , , , , o] = B[id], m = new Mesh(); o.live(m, 40, day, flat(), {}); eq(m.count, fn(new Mesh(), flat()).count - fn(new Mesh(), flat(), { live: true }).count, id + ', вынуто и собрано живым:'); }
   // подключено к кадру: сборщик узнаёт, что живое соберут отдельно; живая часть стоит в мере формы и знает, где идущий, ветер и солнце
   const mn = read('../proto3d/main.js'), rn = read('../proto3d/render.js');
-  ok(/const face = faceOf\(gx, gy\);/.test(mn) && /whole = m => \{ const a0 = m\.a\.length; KIT\.moss = old; KIT\.sand = old \? null : ASH_SAND; place\(gx, gy, q => fn\(q, gm, \{ live: !!o\.live, face, \.\.\.\(l\.path \? \{ far: Math\.hypot\(FROM\[0\] - gx, \(FROM\[1\] - gy\) \* ZS\), hot: as === 'burning', phase: ph0, rise: solFar\(\) \} : null\) \}\), k, m\);/.test(mn) && /else whole\(cast \? warm\.m : o\.redMass \? reds : statics\);/.test(mn) && /if \(o\.live && !\(o\.tenant && movedOut\(l\)\)\) for \(const live of \(as === 'burning' && o\.lives\) \|\| \[o\.live\]\) figs\.push\(\{ p, yaw: 0, l, alive: BREATHES\.has\(id\), mem: \{\}, away: quiet \|\| o\.away, \.\.\.\(o\.own \? \{ own: 'own:' \+ id, every: o\.own, n: 0 \} : null\), \.\.\.\(o\.tenant \? \{ leave: leaveOf\(l\), perch: true, tenant: tenants\.get\(l\.id\) \} : null\), hang: as === 'burning' \? \{ parts: spot\.parts, b: spot\.b, town, top: !!live\.top \} : null, build: \(m, tk, _l, E, f\) => \{ KIT\.moss = old; m\.push\(\)\.scale\(k\); live\(m, tk, \{ face, time: E\.time, wind: E\.wind, wx: E\.wx, az: E\.az, el: E\.el, sun: E\.sun, x: \(E\.ex - p\[0\]\) \/ k, y: \(E\.ey - p\[1\]\) \/ k, z: \(E\.ez - p\[2\]\) \/ k, house: id === 'wake_house' \? houseNow\(\) : undefined, sfx: USND, paper: S\.lookOpen, sky: E\.sky, phase: E\.phase, still: E\.still, vel: E\.vel, yaw: E\.yaw, calm: E\.calm, rise: E\.solFar, trips: E\.trips, seam: E\.seam, fx: E\.fx, fz: E\.fz, brim: E\.brim, deed: deedAge\(l\.id\), done: dk \? Math\.max\(DEEDS\.deedCount\(dk\.key\), DEED_Q\[0\] === l\.id \? 1 : 0\) : 0 \}, gm, f\.mem\); m\.pop\(\); KIT\.moss = true; \} \}\);/.test(mn), 'живые части не подключены к кадру');
+  ok(/const face = faceOf\(gx, gy\);/.test(mn) && /whole = m => \{ const a0 = m\.a\.length; KIT\.moss = old; KIT\.sand = old \? null : ASH_SAND; place\(gx, gy, q => fn\(q, gm, \{ live: !!o\.live, face, \.\.\.\(l\.path \? \{ far: Math\.hypot\(FROM\[0\] - gx, \(FROM\[1\] - gy\) \* ZS\), hot: burnt, phase: ph0, rise: solFar\(\) \} : null\) \}\), k, m\);/.test(mn) && /else whole\(cast \? warm\.m : o\.redMass \? reds : statics\);/.test(mn) && /if \(o\.live && !\(\(o\.tenant \|\| o\.flees\) && movedOut\(l\)\)\) for \(const live of \(burnt && o\.lives\) \|\| \[o\.live\]\) figs\.push\(\{ p, yaw: 0, l, alive: BREATHES\.has\(id\), mem: \{\}, away: quiet \|\| o\.away, \.\.\.\(o\.own \? \{ own: 'own:' \+ id, every: o\.own, n: 0 \} : null\), \.\.\.\(o\.tenant \|\| o\.flees \? \{ leave: leaveOf\(l\), perch: true, tenant: tenants\.get\(l\.id\) \} : null\), hang: as === 'burning' && !o\.flees \? \{ parts: spot\.parts, b: spot\.b, town, top: !!live\.top \} : null, build: \(m, tk, _l, E, f\) => \{ KIT\.moss = old; m\.push\(\)\.scale\(k\); live\(m, tk, \{ face, time: E\.time, wind: E\.wind, wx: E\.wx, az: E\.az, el: E\.el, sun: E\.sun, x: \(E\.ex - p\[0\]\) \/ k, y: \(E\.ey - p\[1\]\) \/ k, z: \(E\.ez - p\[2\]\) \/ k, house: id === 'wake_house' \? houseNow\(\) : undefined, sfx: USND, paper: S\.lookOpen, sky: E\.sky, phase: E\.phase, still: E\.still, vel: E\.vel, yaw: E\.yaw, calm: E\.calm, rise: E\.solFar, trips: E\.trips, seam: E\.seam, fx: E\.fx, fz: E\.fz, brim: E\.brim, deed: deedAge\(l\.of \|\| l\.id\), done: dk \? Math\.max\(DEEDS\.deedCount\(dk\.key\), DEED_Q\[0\] === l\.id \? 1 : 0\) : 0 \}, gm, f\.mem\); m\.pop\(\); KIT\.moss = true; \} \}\);/.test(mn), 'живые части не подключены к кадру');
   ok(/az: sk\.sun\.az, el: sk\.sun\.elev \};/.test(mn), 'живым частям не идёт место солнца');
   // костёр растёт: живое места — при нём, пока оно не занялось; живое развалины — с той минуты, как прежняя вещь сгорела (putForm из main.js как есть; кадр спрашивает away)
   { const shown = as => { const Q = sceneFire(mn, { F0: 1000 }); Q.putForm(B.vending, W.locations.find(l => l.id === 'vending'), as, Q.spotOf(1000)); eq(Q.figs.length, 1, as + ', живых частей:'); return [999, 1001, 1200].map(F => { Q.now.F = F; return !(Q.figs[0].away && Q.figs[0].away()); }); };
@@ -1348,7 +1348,7 @@ test('живое у костра: экран терминала, колесо и
   { const st = t => MD.vendState(t); eq([st(0).sp, st(16).sp, st(32).sp], [0, 1, 0], 'спицы:'); eq([0, 50, 100, 250, 300].map(t => st(t).n), [0, 1, 2, 5, 0], 'мериты:'); let off = 0; for (let t = 0; t < 7000; t += 7) if (!st(t).on) off++; ok(off > 10 && off < 120, 'экран автомата не проваливается или проваливается часто: ' + off);
     const a = new Mesh(), b = new Mesh(); MD.liveVending(a, 16 * 2 + 1); MD.liveVending(b, 16 * 3 + 1); ok(a.count === b.count && a.count > 20 && a.p.some((v, i) => v !== b.p[i]), 'колесо не крутится'); }
   eq([5, 10, 20, 100, 305].map(MD.catTail), [1, 2, 1, 0, 1], 'хвост кота:');
-  { const row = MD.BUILDS.find(r => r[0] === 'ruins'), a = new Mesh(), b = new Mesh(); row[6].live(a, 100); row[6].live(b, 10); eq(b.count - a.count, 2, 'хвост вздёрнут — одна клетка:'); ok(row[6].tenant && W.locations.find(l => l.id === 'ruins').look.split(row[6].tenant).length === 2, 'кот в окне — жилец, а его фразы в осмотре дома нет: ' + row[6].tenant); ok(/if \(o\.live && !\(o\.tenant && movedOut\(l\)\)\) for .*?\.\.\.\(o\.tenant \? \{ leave: leaveOf\(l\), perch: true, tenant: tenants\.get\(l\.id\) \} : null\), hang:/.test(read('../proto3d/main.js')) && /if \(f\.tenant\) f\.tenant\.left = true;/.test(read('../proto3d/main.js')) && /\(q\.left \? String\(say\(\)\)\.replace\(q\.say, ''\) : say\(\)\)/.test(read('../proto3d/main.js')), 'живое в окне не съезжает раньше огня или осмотр о нём ещё говорит'); const bb = bounds(a); ok(bb[0] > 18 && bb[1] < 27 && bb[2] > 21 && bb[3] < 27, 'кот не в окне кв. 42: ' + bb.slice(0, 4)); }
+  { const row = MD.BUILDS.find(r => r[0] === 'ruins'), a = new Mesh(), b = new Mesh(); row[6].live(a, 100); row[6].live(b, 10); eq(b.count - a.count, 2, 'хвост вздёрнут — одна клетка:'); ok(row[6].tenant && W.locations.find(l => l.id === 'ruins').look.split(row[6].tenant).length === 2, 'кот в окне — жилец, а его фразы в осмотре дома нет: ' + row[6].tenant); ok(/if \(o\.live && !\(\(o\.tenant \|\| o\.flees\) && movedOut\(l\)\)\) for .*?\.\.\.\(o\.tenant \|\| o\.flees \? \{ leave: leaveOf\(l\), perch: true, tenant: tenants\.get\(l\.id\) \} : null\), hang:/.test(read('../proto3d/main.js')) && /if \(f\.tenant\) f\.tenant\.left = true;/.test(read('../proto3d/main.js')) && /\(q\.left \? String\(say\(\)\)\.replace\(q\.say, ''\) : say\(\)\)/.test(read('../proto3d/main.js')), 'живое в окне не съезжает раньше огня или осмотр о нём ещё говорит'); const bb = bounds(a); ok(bb[0] > 18 && bb[1] < 27 && bb[2] > 21 && bb[3] < 27, 'кот не в окне кв. 42: ' + bb.slice(0, 4)); }
   // листы: размах идёт за ветром плавно; книга листается раз в полминуты в штиль и каждые несколько секунд на ветру
   { const calm = {}, windy = {}; let fc = 0, fw = 0; for (let tk = 0; tk <= 3700; tk += 2) { MD.libStep(calm, tk, 0.02, 0.01); if (calm.f === 0) fc++; MD.libStep(windy, tk, 0.5, -0.3); if (windy.f === 0) fw++; }
     eq(fc, 2, 'в штиль за минуту:'); ok(fw > 6 && fw < 24, 'на ветру книга листается не чаще: ' + fw); ok(calm.A < 0.06 && windy.A > 0.95 && windy.d === -1, 'размах листов не за ветром'); }
@@ -1567,7 +1567,7 @@ test('игра в объёме, мир: ждёт за заглавной, про
   // у вещей для осмотра есть id — по нему записка называет бумагу и правка находит текст
   // девятая — смотритель Каланчи: у него разговор, а своей цели у Каланчи нет (карточку прячет форма); десятая — бревно
   // у костра: на него садятся («СЕСТЬ» прежней игры)
-  eq((mn.match(/targets\.push\(\{ id: /g) || []).length, 11, 'вещей для осмотра с id:');
+  eq((mn.match(/targets\.push\(\{ id: /g) || []).length, 12, 'вещей для осмотра с id:');
   // заглушка пробы не выдаёт пустой холст за веки пробуждения: связь ждёт с ответом, пока они есть
   ok(/const ABSENT = new Set\(\['wakelids'\]\);/.test(shim) && /if \(el \|\| ABSENT\.has\(id\)\) return el;/.test(shim), 'заглушка подменяет веки пробуждения');
 });
@@ -1621,11 +1621,11 @@ test('шов между зонами в листе: кадр, оттиск по�
   const mn = read('../proto3d/main.js'), rd = read('../proto3d/render.js'), at = read('../src/audio/ardet-tracks.js');
   // кадр: шов — по смене кольца или стороны; изнанка печатается, пока мир собирается; сцена сброшена — кадр не трогаем
   ok(/if \(curZone\.ring >= 0 && \(z\.ring !== curZone\.ring \|\| z\.side !== curZone\.side\)\) seamStart\(seamKind\(curZone, z\)\);/.test(mn) && /if \(seam && seamStep\(dt\)\) return;/.test(mn), 'шов не начинается со сменой зоны');
-  ok(/if \(seam && seam\.stage === 'under'\) seamUnder\(dt\);\n\s*else if \(!S\.busy\)/.test(mn) && /R\.post\(\{ \.\.\.lastF, /.test(mn) && /R\.frame\(F\); lastF = F;/.test(mn), 'изнанка не печатается поверх последнего кадра');
+  ok(/if \(seam && seam\.stage === 'under'\) seamUnder\(dt\);\n\s*else if \(!S\.busy\)/.test(mn) && /R\.post\(\{ \.\.\.lastF, /.test(mn) && /R\.frame\(F\); lastF = worldF = F;/.test(mn), 'изнанка не печатается поверх последнего кадра');
   ok(/function draw\(\) \{\n  if \(S\.busy\) return;/.test(mn), 'кадр рисуется по сброшенной сцене');
   ok(/function say\(msg\) \{ if \(seam \|\| S\.fall\) return;/.test(mn) && !/glitchT/.test(mn), 'на шве — строка сборки или прежний глитч');
   ok(/curZone = zoneOf\(S\.x, S\.y\);/.test(mn), 'зона после сборки — не по ногам (у границы шов пошёл бы снова)');
-  ok(/zone: \(\) => \(\{ ring: curZone\.ring, side: curZone\.side \}\),/.test(mn) && /seaming: \(\) => !!seam,/.test(mn) && /shell\.seam\('arrive', UND \? \{ under: true \} : \{ ring: curZone\.ring, side: curZone\.side, kind: seam\.kind \}\)/.test(mn), 'оболочке не отданы зона, шов или прибытие');
+  ok(/zone: \(\) => \(\{ ring: curZone\.ring, side: curZone\.side \}\),/.test(mn) && /seaming: \(\) => !!seam,/.test(mn) && /shell\.seam\('arrive', UND \|\| cart \? \{ under: true \} : \{ ring: curZone\.ring, side: curZone\.side, kind: seam\.kind \}\)/.test(mn), 'оболочке не отданы зона, шов или прибытие');
   // оттиск: шов, носитель (новый выше строки, прежний ниже) и один оттиск поверх последнего кадра
   ok(/uniform vec4 uSeam;/.test(rd) && /uniform vec4 uMed\[4\];/.test(rd) && /uniform float uMedLine;/.test(rd) && /R\.post = F => \{ const K = lookFor\(F\); postPass\(K \? K\.light\(F\) : F, K\); \};/.test(rd), 'в оттиске нет шва, носителя или печати поверх кадра');
   ok(/gl\.uniform4fv\(pp\.u\.uSeam, F\.seam \|\| \[0, 0, 0, 0\]\);/.test(rd) && /gl\.uniform4fv\(pp\.u\.uMed, F\.med \|\| MED0\);/.test(rd), 'шов или носитель не доходят до оттиска');
@@ -1742,10 +1742,10 @@ test('носители колец 1–3 по умолчанию: выбивка,
   // лист: свои носители — по умолчанию, ?carriers=0 — гравюра; ветка идёт с носителем через шов (спуск, шаг, сборка) и в кадр; внизу её нет
   ok(/const CARRIERS = qn\('carriers', 1\) > 0;/.test(mn) && /const patOf = ring => patternOf\(ring, CARRIERS\);/.test(mn), 'носители колец 1–3 не по умолчанию или ?carriers=0 не читается');
   ok(/med: mediumOf\(ringQ\(\)\), medTo: null, to: null, (plate: plateNow\(\), )?pat: patOf\(ringQ\(\)\) \};\n  loadUnder/.test(mn) && /seam = \{ kind, stage: 'unravel', k: 0, t: 0, clock: 0, med: mediumHere\(\), medTo: null, to: null, (plate: plateNow\(\), )?pat: patOf\(ringQ\(\)\) \};/.test(mn)
-    && /seam\.patTo = UND \? PAT0 : patOf\(ringQ\(\)\);/.test(mn) && /setMed\(seam\.med, seam\.med, seam\.pat, seam\.pat\);/.test(mn), 'ветка теряется на шве');
+    && /seam\.patTo = UND \|\| cart \? PAT0 : patOf\(ringQ\(\)\);/.test(mn) && /setMed\(seam\.med, seam\.med, seam\.pat, seam\.pat\);/.test(mn), 'ветка теряется на шве');
   // ревью: ?med= на шве — носитель, ветка и пластина читают одно кольцо (иначе посреди шва проба падала к настоящему кольцу);
   // шов и его звук — по настоящей зоне
-  ok(/\nconst ringQ = \(\) => MED_Q !== null \? MED_Q : curZone\.ring;/.test(mn) && /seam\.medTo = UND \? [^\n]* : mediumHere\(\);/.test(mn)
+  ok(/\nconst ringQ = \(\) => MED_Q !== null \? MED_Q : curZone\.ring;/.test(mn) && /seam\.medTo = cart \? mediumOf\(0\) : UND \? [^\n]* : mediumHere\(\);/.test(mn)
     && /const ringNow = ringQ\(\), patNow/.test(mn) && /: mediumHere\(\);   \/\/ внизу — носитель пласта/.test(mn) && /function mediumHere\(\) \{ const m = mediumOf\(ringQ\(\)\);/.test(mn) && (mn.match(/MED_Q !== null/g) || []).length === 1, 'носитель, ветка и пластина на шве — с разных колец');
   ok(/seamStart\(seamKind\(curZone, z\)\)/.test(mn) && /\{ ring: curZone\.ring, side: curZone\.side, kind: seam\.kind \}/.test(mn), 'шов или его звук — не по настоящей зоне');
   ok(/\n    medP: patBuf, /.test(mn) && /patNow = UND \? PAT0 : patOf\(ringNow\)/.test(mn), 'ветка не доходит до кадра или есть в изнанке');
@@ -1929,7 +1929,7 @@ test('изнанка: слова — канон дословно, новых с�
 test('изнанка в листе: спуск — дело у заклеенного входа (сцена, потом вниз) швом; внизу — пол станции, свет уголька, стук на Q; эфир молчит; поезд — к колодцу', () => {
   const mn = read('../proto3d/main.js'), sh = read('../proto3d/shell.js'), pg = read('../proto3d/page.html');
   ok(/metro_sealed: \{ under: 'u5', useLabel: '↓ под ленту', scene: U5_TEXT\.sealed \}/.test(mn) && /for \(const T of targets\) if \(DOWN\[T\.id\]\) Object\.assign\(T, \{ use: 'down' \}, DOWN\[T\.id\]\);/.test(mn), 'у входа нет дела «под ленту»');
-  ok(/else if \(u === 'down'\) \{ if \(f\.locked && f\.locked\(\)\) \{ openText\(\{ name: f\.sceneLocked\.title, look: f\.sceneLocked\.text \}\); lookShown\.deed = 'locked'; downSound\(f\.sceneLocked\); \} else if \(!seenScenes\.has\(f\.id\)\) \{ seenScenes\.add\(f\.id\); openText\(\{ name: f\.scene\.title, look: f\.scene\.text \}\); lookShown\.down = f\.id; downAt = performance\.now\(\); downSound\(f\.scene\); \} else if \(downNow\(!!\(S\.lookOpen && lookShown && lookShown\.down === f\.id\), evAt - downAt\)\) goUnder\(f\.under, f\.from\); \}/.test(mn), 'первое дело не показывает сцену или второе не ведёт вниз');
+  ok(/else if \(u === 'down'\) \{ if \(f\.locked && f\.locked\(\)\) \{ openText\(\{ name: f\.sceneLocked\.title, look: f\.sceneLocked\.text \}\); lookShown\.deed = 'locked'; downSound\(f\.sceneLocked\); \} else if \(!seenScenes\.has\(f\.id\)\) \{ seenScenes\.add\(f\.id\); openText\(\{ name: f\.scene\.title, look: f\.scene\.text \}\); lookShown\.down = f\.id; downAt = performance\.now\(\); downSound\(f\.scene\); \} else if \(moreOf\(f\)\) nextOf\(\); else if \(downNow\(!!\(S\.lookOpen && lookShown && lookShown\.down === f\.id\), evAt - downAt\)\) goUnder\(f\.under, f\.from\); \}/.test(mn), 'первое дело не показывает сцену или второе не ведёт вниз');
   ok(/seam = \{ kind: 'ring', stage: 'under', k: 1, t: 0, clock: 0, med: mediumOf\(ringQ\(\)\)/.test(mn) && /loadUnder\(key(, false, from)?\)\.catch\(fail\)/.test(mn), 'спуск не швом');
   ok(/if \(UND\) \{ const v = UND\.P\.floor\(x - CX, \(y - CY\) \* ZS\);/.test(mn) && /const free = UND \?/.test(mn), 'внизу пол или стены — верхние');
   ok(/const sky = UND \? DARK_SKY : secondSun\(skyLight\(\), CALM\);/.test(mn) && /darkF = \[UND\.P\.dark && !UND\.P\.dark\(ar\) \? 0 : 1, seeR, kw\.r, kw\.a\];/.test(mn) && /dark: darkF/.test(mn), 'внизу видно небо или нет темноты');
@@ -2267,7 +2267,7 @@ test('дно в листе: подвал завода — «↓ в подвал�
   ok(/if \(UND\.P\.floor\(S\.x \+ \(x - S\.x\) \* f - CX, \(S\.y \+ \(y - S\.y\) \* f - CY\) \* ZS\) === null\) return false;/.test(mn), 'длинный шаг (низкая частота кадров) перепрыгивает закрытую гермодверь');
   ok(/for \(let d = 2; d <= 12; d \+= 2\) if \(UND\.P\.floor\(eye\[0\] \+ hx \* d, eye\[2\] \+ hz \* d\) === null\) \{ reach = Math\.max\(0\.5, d - 3\); break; \}/.test(mn), 'уголёк светит сквозь стену — у стены она чёрная');
   ok(/near: UND \? 0\.5 : S\.vol \? nearNow\(\) : NEAR, far: UND \? 8000 : FAR/.test(mn) && /doorOpen: U4_STATE\.open/.test(mn) && !/, open: U4_STATE\.open/.test(mn), 'под землёй у стены глаз заглядывает за неё, или в отчёте два ключа open');
-  ok(!/paperNext/.test(mn) && (mn.match(/papers\.length = 0; closeLook\(\);/g) || []).length === 5, 'на смене места очередь бумажек не сгорает (всплывёт наверху)');   // пятое — карта вагонетки (loadCart)
+  ok(!/paperNext/.test(mn) && (mn.match(/papers\.length = 0; closeLook\(\);/g) || []).length === 7, 'на смене места очередь бумажек не сгорает (всплывёт наверху)');   // пятое — карта вагонетки (loadCart), шестое и седьмое — посадка и выход
   ok(/else if \(ev === 'say'\) \{ USND\.speakerVoice\(\); paperAfter\(/.test(mn) && /UND\.greeted = true; paperAfter\(/.test(mn) && /paperAfter\(\{ name: '', look: U5_TEXT\.pass \}\)/.test(mn), 'событие перебивает читаемую бумагу (отбой съедал второй абзац журнала)');
   ok(/if \(pocket\.signed\) buildSignature\(cacheMesh\);/.test(mn), 'подписи в журнале не видно');
   ok(/cyc = Math\.floor\(\(tk \* 0\.11 - Math\.PI \* 1\.5\) \/ \(Math\.PI \* 2\)\)/.test(mn) && /swing = st === 'work' \? Math\.sin\(tk \* 0\.11\)/.test(read('../proto3d/under4.js')), 'удар кайла не по взмаху');
@@ -3045,7 +3045,7 @@ test('бездна · ход крипты: формы — шов кладки у
   ok(/const seamOf = \(r, side, k\) => \(k === 1 \? U1\.B1 : U1\.B2\) \+ \(hh\(r, side \* 7 \+ k, 11\) \* 2 - 1\) \* U1\.JIT;/.test(src) && U.B1 === 216 && U.B2 === 556 && U.JIT === 13, 'шов кладки не по рядам или не там');
   let y = 0; const tops = U.NOTCH.map(g => (y += g * U.NOTCH_K)); ok(tops.every((t, i) => !i || t - tops[i - 1] >= tops[1] - tops[0] - 1e-9) && tops.length === 8, 'насечки не гуще книзу или их не восемь');
   ok(U.FLOODS.every((f, i) => !i || f - U.FLOODS[i - 1] >= U.FLOODS[1] - U.FLOODS[0]) && Math.max(...U.FLOODS) < U.BLOCKS, 'следы паводков не гуще книзу или выше глыб');
-  { let holes = 0; const tri = []; for (let i = 0; i < o.pos.length; i += 9) { const ys = [o.pos[i + 1], o.pos[i + 4], o.pos[i + 7]]; if (ys.every(y => y > F - 0.01 && y < F + 0.7)) tri.push([[o.pos[i], o.pos[i + 2]], [o.pos[i + 3], o.pos[i + 5]], [o.pos[i + 6], o.pos[i + 8]]]); }
+  { let holes = 0; const tri = []; for (let i = 0; i < o.idx.length; i += 3) { const V = [0, 1, 2].map(k => { const q = o.idx[i + k] * 3; return [o.pos[q], o.pos[q + 1], o.pos[q + 2]]; }); if (V.every(v => v[1] > F - 0.01 && v[1] < F + 0.7)) tri.push(V.map(v => [v[0], v[2]])); }
     const inTri = (px, pz, [a, b, c]) => { const s1 = (b[0] - a[0]) * (pz - a[1]) - (b[1] - a[1]) * (px - a[0]), s2 = (c[0] - b[0]) * (pz - b[1]) - (c[1] - b[1]) * (px - b[0]), s3 = (a[0] - c[0]) * (pz - c[1]) - (a[1] - c[1]) * (px - c[0]); return (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0); };
     let band = 0; for (let x = 768; x <= 874; x += 0.5) for (let z = -44; z <= 34; z += 0.5) { const d = U1M.cistIn(x, z); if (d < 0.8 || d > 3 || U1M.PLACE_U1.floor(x, z) !== F) continue; band++;   // полоса у стен: трещины есть, дыр — нет
       const near = tri.filter(t => Math.abs(t[0][0] - x) < 14 && Math.abs(t[0][1] - z) < 14); if (!near.some(t => inTri(x, z, t))) holes++; }
@@ -3170,7 +3170,7 @@ test('вещь кольца формой: становище — сруб вен
   }
   // проводка: форма ищется и по ключу таблички, и твёрдость снимается с имени места
   const mn = read('../proto3d/main.js');
-  ok(/const loc = id => W\.locations\.find\(l => l\.id === id \|\| l\.streetKey === id\) \|\| PATH_THINGS\.find\(l => l\.id === id\);/.test(mn), 'место не ищется по ключу таблички');
+  ok(/const loc = id => W\.locations\.find\(l => l\.id === id \|\| l\.streetKey === id\) \|\| PATH_THINGS\.find\(l => l\.id === id\) \|\| WAY_THINGS\.find\(l => l\.id === id\);/.test(mn), 'место не ищется по ключу таблички');
   ok(/const byId = id => cards\.find\(c => c\.thing\.id === id \|\| !!\(c\.thing\.kind === 'место' && c\.thing\.loc && c\.thing\.loc\.streetKey === id\)\);/.test(mn), 'карточка таблички не прячется под форму');
   ok(/formed\.add\(id\); if \(l\.id !== id\) formed\.add\(l\.id\);/.test(mn), 'рамка таблички остаётся твёрдой поверх формы');
   // слов не добавлено: ни на фасаде, ни на обороте таблички слова «погост» нет.
@@ -3409,7 +3409,7 @@ test('вещь кольца формой: афишная тумба — на ш�
   // полоса на ветру собирается и без звука (в проверке звука нет)
   { const m = new Mesh(), mem = {}; for (let tk = 0; tk < 400; tk += 40) RT.liveTumba(m, tk, { wind: 0.6, x: 300, z: 0 }, () => 0, mem); ok(m.p.length > 0, 'живой полосы нет'); }
   // проводка: живому месту отдаётся звук; звонок есть в звуке
-  ok(/sfx: USND, paper: S\.lookOpen, sky: E\.sky, phase: E\.phase, still: E\.still, vel: E\.vel, yaw: E\.yaw, calm: E\.calm, rise: E\.solFar, trips: E\.trips, seam: E\.seam, fx: E\.fx, fz: E\.fz, brim: E\.brim, deed: deedAge\(l\.id\)/.test(read('../proto3d/main.js')), 'живому месту не отданы звук и бумага');
+  ok(/sfx: USND, paper: S\.lookOpen, sky: E\.sky, phase: E\.phase, still: E\.still, vel: E\.vel, yaw: E\.yaw, calm: E\.calm, rise: E\.solFar, trips: E\.trips, seam: E\.seam, fx: E\.fx, fz: E\.fz, brim: E\.brim, deed: deedAge\(l\.of \|\| l\.id\)/.test(read('../proto3d/main.js')), 'живому месту не отданы звук и бумага');
   ok(/export function bell\(n = 1\)/.test(read('../proto3d/undersound.js')), 'звонка нет в звуке');
 });
 
@@ -3560,7 +3560,7 @@ test('дела у мест: сцена канона дословно, своё �
   { const a = new Mesh(), b = new Mesh(); WR.buildMachinist(a, 40, 0); WR.buildMachinist(b, 40, 1); ok(a.p.join() !== b.p.join(), 'голова машиниста не повернулась'); }
   // проводка: дело — сцена; у жителя с разговором F — дело, разговор — за осмотром; звуки есть
   const mn = read('../proto3d/main.js'), us = read('../proto3d/undersound.js');
-  ok(/else if \(u === 'scene'\) doDeed\(f\);/.test(mn) && /T\.deed = d\.key;/.test(mn) && /get: \(\) => \(gone\(\) \|\| \(d\.once && seenScenes\.has\(T\.id\)\) \? null : reach\(T, R0\) \? 'scene' : null\)/.test(mn) && /lookTalk = f\.talk \|\|/.test(mn), 'дело не проведено');
+  ok(/else if \(u === 'scene'\) doDeed\(f\);/.test(mn) && /T\.deed = d\.key;/.test(mn) && /get: \(\) => \(gone\(\) \|\| \(d\.once && !down && seenScenes\.has\(T\.id\)\) \? null : reach\(T, R0\) \? \(down && seenScenes\.has\(T\.id\) \? 'board' : 'scene'\) : null\)/.test(mn) && /lookTalk = f\.talk \|\|/.test(mn), 'дело не проведено');
   // разбор ревью дел: спуски без изнанки — сцена раз; возраст — не дело; пока вещь отвечает — повтор не перебивает;
   // речь огня — без «весов»; F по открытой сцене дела не повторяет её; жители — по суткам объёма
   ok(GUS.DESCENTS && [...DEEDS.ONCE].every(k => GUS.DESCENTS[k]), 'спуск без изнанки не из списка спусков прежней игры');
@@ -5152,20 +5152,20 @@ test('вагонетка: ход руками — держишь ≈364 ед/с,
   // тормоз: с полного хода до нуля ≈2,3 с, замедление — 160 ед/с²
   { const st = CRT.placeCart(net, CRT.cartState(net), 'N', 100, 1, 364); let t = 0, v0 = st.v; CRT.cartStep(net, st, 0.1, { back: true }); near((v0 - st.v) / 0.1, 160, 1, 'замедление тормоза:'); t = 0.1;
     while (st.v > 0 && t < 5) { CRT.cartStep(net, st, 1 / 120, { back: true }); t += 1 / 120; } near(t, 2.3, 0.08, 'с полного хода до нуля, с:'); eq(st.dir, 1, 'тормоз развернул на ходу');
-    // встал на тормозе — стоит, сколько «назад» ни держи; развернуться — отпустить и держать снова ≈0,6 с
+    // встал на тормозе — стоит, сколько «назад» ни держи; развернуться — отпустить и держать снова ≈0,35 с
     for (let i = 0; i < 180; i++) CRT.cartStep(net, st, 1 / 120, { back: true });
     eq([st.dir, st.v], [1, 0], 'держал «назад» 1,5 с после остановки на тормозе — развернуло без отпускания:');
     CRT.cartStep(net, st, 0.05, {}); let r = 0;
     while (st.dir === 1 && r < 2) { CRT.cartStep(net, st, 1 / 120, { back: true }); r += 1 / 120; }
-    ok(st.dir === -1 && r >= 0.58 && r <= 0.65, 'отпустил и снова «назад» — разворот не за 0,6 с: ' + r.toFixed(3)); }
+    ok(st.dir === -1 && r >= 0.33 && r <= 0.4, 'отпустил и снова «назад» — разворот не за 0,35 с: ' + r.toFixed(3)); }
   // упор: брус поперёк — удар, ход ноль, дальше конца не уехать; держишь «вперёд» — удар не повторяется
   { const st = CRT.placeCart(net, CRT.cartState(net), 'S', net.tubes.S.L - 300, 1, 330), ev = [];
     for (let i = 0; i < 240; i++) { CRT.cartStep(net, st, 1 / 60, { fwd: true }); ev.push(...st.ev.filter(e => e.k === 'bump')); }
     // правка второй редакции: с радиуса прямо — на платформу, упор — в её конце (решение сборки §1.3, §2.3)
     eq(ev.length, 1, 'удар об упор не один:'); ok(ev[0].v > 250, 'удар без хода: ' + ev[0].v); eq([st.edge, st.s], ['plat:S', net.edges['plat:S'].L], 'вагонетка проехала упор:'); ok(st.v < 2, 'у упора не стоит: ' + st.v);
-    // разворот на стоянке: «назад» держать ≈0,6 с; раньше — нет
+    // разворот на стоянке у упора: «назад» — сразу; посреди трубы — держать ≈0,35 с
     let t = 0; while (st.dir === 1 && t < 2) { CRT.cartStep(net, st, 1 / 120, { back: true }); t += 1 / 120; }
-    ok(st.dir === -1 && t >= 0.58 && t <= 0.65, 'разворот на стоянке не за 0,6 с: ' + t.toFixed(3));
+    ok(st.dir === -1 && t <= 0.02, 'разворот у упора не сразу: ' + t.toFixed(3));
     for (let i = 0; i < 120; i++) CRT.cartStep(net, st, 1 / 60, { back: true });
     eq(st.dir, -1, 'держишь «назад» дальше — вагонетку развернуло ещё раз:');
     for (let i = 0; i < 120; i++) CRT.cartStep(net, st, 1 / 60, { fwd: true });
@@ -5177,7 +5177,7 @@ test('вагонетка: ход руками — держишь ≈364 ед/с,
 
 test('вагонетка: поворотный круг — защёлка 0,5 с, A/D — на одно устье за 0,8 с с храповиком, W — выехать в выбранное устье; частить бесполезно', () => {
   const net = CART_NET, C0 = CRT.CART;
-  eq([C0.LATCH, C0.TURN, C0.REVERSE, C0.WAIT], [0.5, 0.8, 0.6, 0.3], 'защёлка, поворот, разворот, срок до следующего устья:');
+  eq([C0.LATCH, C0.TURN, C0.REVERSE, C0.WAIT], [0.5, 0.8, 0.35, 0.3], 'защёлка, поворот, разворот, срок до следующего устья:');
   // подъехал к узлу — защёлка ловит: стоишь на круге, устье — то, откуда приехал
   const st = CRT.placeCart(net, CRT.cartState(net), 'W', 400, -1, 300), ev = [];
   for (let i = 0; i < 120 && st.at !== 'hub'; i++) { CRT.cartStep(net, st, 1 / 60, { fwd: true }); ev.push(...st.ev); }
@@ -5235,7 +5235,7 @@ test('вагонетка: станция под вагонеткой, откры
   const net = CART_NET, st = CRT.cartState(net);
   eq(CRT.stationUnder(net, st).id, 'pizzeria', 'на круге — не узел:');
   const at = (k, s, v = 0) => { CRT.placeCart(net, st, k, s, 1, v); return CRT.stationUnder(net, st); };
-  eq([at('W', 3261), at('W', 3261 + 100), at('W', 3261 - 110), at('W', 3261 + 200)].map(x => x && x.id), ['crypt', 'crypt', 'crypt', null], 'крипта под вагонеткой:');
+  eq([at('W', 3261), at('W', 3261 + 170), at('W', 3261 - 190), at('W', 3261 + 220)].map(x => x && x.id), ['crypt', 'crypt', 'crypt', null], 'крипта под вагонеткой:');
   eq([at('plat:W', net.edges['plat:W'].L), at('plat:N', net.edges['plat:N'].L), at('P', 9000), at('W', 7487)].map(x => x && x.id), ['ar_114', 'ar_112', null, 'ar_46'], 'конечные (у упора платформы — правка второй редакции) и срез U2:');
   const o1 = CRT.openSet(net, '1'), oa = CRT.openSet(net, 'all');
   eq([...o1].sort(), ['basement', 'crypt', 'pit', 'pizzeria'], '?cart=1 — открыты только городские (вторая редакция: и затопленный подвал, и гауптвахта):');
@@ -5431,21 +5431,21 @@ test('вагонетка в листе: флаг ?cart=1/all, без флага 
   ok(mn.includes("const CART_Q = ['1', 'all'].includes(Q.get('cart')) ? Q.get('cart') : null;") && /^let cart = null;$/m.test(mn), 'нет флага или cart не null без флага');
   // cart заводится только в loadCart, а loadCart зовётся только под флагом
   eq((mn.match(/\bcart = \{/g) || []).length, 1, 'cart заводится не в одном месте:');
-  const lc = mn.indexOf('async function loadCart()'), lcEnd = mn.indexOf('\n}\n', lc);
+  const lc = mn.indexOf('async function loadCart(from = null)'), lcEnd = mn.indexOf('\n}\n', lc);
   ok(lc > 0 && mn.indexOf('cart = {') > lc && mn.indexOf('cart = {') < lcEnd, 'cart заводится вне loadCart');
-  eq([(mn.match(/loadCart\(\)/g) || []).length, /if \(cart\) \{ loadCart\(\)\.catch\(fail\); return; \}/.test(mn)], [3, true], 'loadCart зовут не только под флагом (третий — собрать заново ту карту, что была, когда пропала картина):');
+  eq([(mn.match(/\bloadCart\(/g) || []).length, mn.includes('if (cart) { loadCart(cart.game ? cartSeat() : null).catch(fail); return; }'), mn.includes('loadCart({ station: id, zone: { ring: curZone.ring, side: curZone.side }, held: !!document.pointerLockElement }).catch(fail);')], [4, true, true], 'карту собирают не из трёх мест — под флагом, на посадке, взамен пропавшей картины:');
   ok(mn.includes('await (CART_Q ? loadCart() : UNDER_Q ? loadUnder(UNDER_Q, true, UNDER_FROM) : loadScene(S.scene, true));'), 'карта не встаёт сразу под флагом');
   // ветки: в шаге — до смены зоны и счёта юга; в кадре — после «сцена сброшена»
-  const sp = mn.indexOf('function step(dt) {'), cb = mn.indexOf('  if (cart) { cartTick(dt); return; }'), zn = mn.indexOf('if (GAME && !S.wake && !HST.inside && !seam && !UND && hand.t < 0)'), so = mn.indexOf('pocket.south += dt');
+  const sp = mn.indexOf('function step(dt) {'), cb = mn.indexOf('  if (cart) { if (seam) seamStep(dt); cartTick(dt); return; }'), zn = mn.indexOf('if (GAME && !S.wake && !HST.inside && !seam && !UND && hand.t < 0)'), so = mn.indexOf('pocket.south += dt');
   ok(sp > 0 && cb > sp && cb < zn && cb < so, 'ветка карты в шаге — не до смены зоны и счёта юга');
   ok(/function draw\(\) \{\n  if \(S\.busy\) return;[^\n]*\n  if \(cart\) \{ cartFrame\(\); return; \}/.test(mn), 'ветка карты в кадре не сразу после «сцена сброшена»');
   // эфира нет; подпись клавиш на езде убрана; стук и кнопка стука — те же
   ok(/under: \(\) => !!UND \|\| !!cart,/.test(mn), 'на карте заиграет эфир');
-  ok(/if \(k\) k\.hidden = !!cart;/.test(mn) && /if \(b\) b\.hidden = !UND && !cart;/.test(mn) && /if \(cart\) \{ cartKnock\(\); return; \}/.test(mn), 'подпись клавиш или стук на карте');
+  ok(/if \(k\) \{ const hands = HINT\.ride \|\| HINT\.turn; k\.hidden = !!cart && !hands;/.test(mn) && /if \(b\) b\.hidden = !UND && !cart;/.test(mn) && /if \(cart\) \{ cartKnock\(\); return; \}/.test(mn), 'подпись клавиш или стук на карте');
   ok(/__p3 = \{[^\n]*\n[^\n]*\n    cart: \(\) => cart && cartInfo\(\) \};/.test(mn), 'нет крючка пробы __p3.cart');
   // кадр карты (§7): ночи изнанки нет, дымки, тумана, огня горизонта, звёзд, луны и контура нет; носитель — гравюра; пластина — по кольцу под вагонеткой
   const cf = mn.slice(mn.indexOf('function cartFrame()'), mn.indexOf('\n}\n', mn.indexOf('function cartFrame()')));
-  for (const k of ['dark: null', 'haze: 0', 'fogD: 1e9', 'fogLum: 0', 'fireZ: 1e9', 'stars: 0', 'disc: 2', 'moonPhase: 0', 'edges: false', 'setMed(mediumOf(0), mediumOf(0), PAT0, PAT0);', 'plateMix(plateOf(ru.a, plateK()), plateOf(ru.b, plateK()), ru.t)', 'R.cartMap(F, M.buf)']) ok(cf.includes(k), 'кадр карты: нет «' + k + '»');
+  for (const k of ['dark: null', 'haze: 0', 'fogD: 1e9', 'fogLum: 0', 'fireZ: 1e9', 'stars: 0', 'disc: 2', 'moonPhase: 0', 'edges: false', 'setMed(mediumOf(0), seam ? seam.med : mediumOf(0), PAT0, seam ? seam.pat : PAT0);', 'plateMix(plateOf(ru.a, plateK()), plateOf(ru.b, plateK()), ru.t)', 'R.cartMap(F, M.buf)']) ok(cf.includes(k), 'кадр карты: нет «' + k + '»');
   eq(SM.RING_MEDIUM[0], 'engraving', 'носитель городка — не гравюра:');
   eq(MOON.moonAt({ sunDir: [0, 1, 0], fwd: [0, 0, 1], right: [1, 0, 0], up: [0, 1, 0], disc: 2, tanX: 1.6, tanY: 0.55 }, 960, 540), null, 'на карте есть луна:');
   // R.cartMap: буфер — в кадр сцены (снизу вверх), глубина — постоянная и меньше 1, дальше — тот же оттиск
@@ -5578,7 +5578,7 @@ test('вагонетка v2: перекрёстки с платформой, о�
   }
 });
 
-test('вагонетка v2: стрелка — A налево, D направо по ходу; ничего не нажал — прямо; только свободными руками; запор 40 + v·0,6; шаг пера 0,6 с и следующий через 0,3 с; частить не выгодно; перо назад за 200 ед. или при развороте; против шерсти — пружина', () => {
+test('вагонетка v2: стрелка — A налево, D направо по ходу; ничего не нажал — прямо; рычаг в руках — отпускает его сам; запор 40 + v·0,6; шаг пера 0,6 с и следующий через 0,3 с; частить не выгодно; перо назад за 200 ед. или при развороте; против шерсти — пружина', () => {
   const net = CART_NET, SW = CRT.SW;
   eq([SW.BLADE, SW.LOCK0, SW.BACK, SW.BUSY, SW.CALM], [0.6, 40, 200, 1, 4], 'числа стрелок:');
   // по ходу: на юг к нилометру — ветка направо (D), налево — упор; на запад к гауптвахте — налево (A)
@@ -5587,10 +5587,9 @@ test('вагонетка v2: стрелка — A налево, D направо
   // ничего не нажал — прямо; «в руке» — ближняя стрелка впереди
   { const st = v2at('S', 100, 1, 300), ev = v2run(st, 8, { fwd: true }, s => s.s > 1300);
     eq([st.edge, ev.filter(e => e.k === 'throw').length], ['S', 0], 'прямо по умолчанию:'); }
-  // руки заняты: держишь «вперёд» и жмёшь D — перо не идёт, strain не чаще раза в секунду
-  { const st = v2at('S', 100, 1, 300), ev = v2run(st, 3, t => ({ fwd: true, right: (t * 3) % 1 < 0.5 }), s => s.s > 1020);
-    const busy = ev.filter(e => e.k === 'busy').map(e => e.t);
-    ok(busy.length >= 1 && ev.every(e => e.k !== 'throw') && busy.every((t, i) => !i || t - busy[i - 1] >= SW.BUSY - 1e-9), 'руки заняты — перо пошло или strain чаще раза в секунду: ' + busy); eq(st.edge, 'S', 'с зажатым «вперёд» ушёл на ветку:'); }
+  // «вперёд» зажато, и жмёшь D (обычный хват при ходьбе): руки сами переходят на стрелку, рычаг ждёт, пока перо не встанет, и качает дальше
+  { const st = v2at('S', 100, 1, 300), n0 = st.strokes; let idle = 0; const ev = v2run(st, 8, k => { const moving = Object.values(st.blades).some(b => b.at !== b.to); if (moving && st.ph >= 0) idle++; return { fwd: true, right: k > 0.2 && k < 0.3 }; }, s => s.edge === 'spur:nilo' && s.s > 100);
+    ok(ev.some(e => e.k === 'throw') && st.edge === 'spur:nilo', 'с зажатым «вперёд» стрелка не послушалась: ' + st.edge); eq(idle, 0, 'рычаг качает, пока руки на стрелке:'); ok(st.strokes > n0 + 1, 'после стрелки рычаг не пошёл'); }
   // свободными руками: D — перо идёт 0,6 с, щелчок один; вагонетка уходит на ветку
   { const st = v2at('S', 100, 1, 300), ev = v2run(st, 6, t => ({ right: t > 0.2 && t < 0.25 }), s => s.edge === 'spur:nilo' && s.s > 100);
     const th = ev.find(e => e.k === 'throw'), bl = ev.filter(e => e.k === 'blade');
@@ -5742,7 +5741,7 @@ test('карта вагонетки v2: общий лик ×2 — вид ×2 в�
   ok(shared >= 6 && own >= 1, `видов из общего лика ${shared}, своих ${own}`);
   eq(A.lickInfo().filter(l => l.key === '×2').length, 1, 'общий лик ×2 не один:');
   const mn = read('../proto3d/main.js');
-  ok(mn.includes("for (const key of ['disc', ...net.mouths]) { map.prepare(key); await nextFrame(); }") && mn.includes("prep: net.views.filter(k => !['disc', ...net.mouths].includes(k))"), 'на сборке — не общий вид и радиусы, или дуги не в очереди');
+  ok(mn.includes("for (const key of from ? ['disc'] : ['disc', ...net.mouths]) { map.prepare(key); await nextFrame(); }") && mn.includes("prep: from ? [...net.mouths, ...net.views.filter(k => k !== 'disc' && !net.mouths.includes(k))] : net.views.filter(k => !['disc', ...net.mouths].includes(k))"), 'на сборке — не общий вид и радиусы, или дуги не в очереди');
 });
 
 test('карта вагонетки v2: канон по буферу во всех стилях — краски только {0, 51, 102, 117, 153}, СВЕЧА — одна точка (уголёк), LIT — только у открытых станций; перья, платформы и карандаш — кодами сети; лицо гравюры — без кромок', () => {
@@ -5792,9 +5791,9 @@ test('вагонетка v2: F — пасхальные ветки скрыты,
   }
   // карман: найденное — в поле branches по белому списку; под ?cart=all — все
   const mn = read('../proto3d/main.js');
-  ok(mn.includes("branches: Array.isArray(d.branches) ? [...new Set(d.branches.filter(id => CART_EGGS.includes(id)))] : [],") && mn.includes('palm: null, branches: [], walked: [] };'), 'в кармане нет поля веток с белым списком');
-  ok(mn.includes("got = discover(cart.net, st, cartLightR(cart.t), ") && mn.includes("if (got.length && CART_Q === '1') { for (const id of got) if (!pocket.branches.includes(id)) pocket.branches.push(id); savePocket(); }"), 'находка не пишется в карман');
-  ok(mn.includes("for (const id of CART_Q === 'all' ? CART_EGGS : [...pocket.branches,"), 'под ?cart=all ветки не все или карман не читается');
+  ok(mn.includes("branches: Array.isArray(d.branches) ? [...new Set(d.branches.filter(id => CART_EGGS.includes(id)))] : [],") && mn.includes('palm: null, branches: [], walked: [], stations: [], rode: false, turned: false };'), 'в кармане нет поля веток с белым списком');
+  ok(mn.includes("got = discover(cart.net, st, cartLightR(cart.t), ") && mn.includes("if (got.length && (cart.game || CART_Q === '1')) { for (const id of got) if (!pocket.branches.includes(id)) pocket.branches.push(id); savePocket(); }"), 'находка не пишется в карман');
+  ok(mn.includes("for (const id of CART_Q === 'all' && !from ? CART_EGGS : [...pocket.branches,"), 'под ?cart=all ветки не все или карман не читается');
 });
 
 test('вагонетка v2: звук — перо дошло, возврат пера, крестовина, пружина, «руки заняты» и «поздно», шейка петли, визг на кривой — из undersound.js', () => {
@@ -6111,7 +6110,7 @@ test('вагонетка v2 · правки: лист — опись пройд�
   const B = CMAP.makeCartMap({ ...CMAP_GEO(CRT.openSet(net, 'all'), 'sheet'), walked: 'all' }, 960, 540), VB = B.layout('W'); B.draw(st, { t: 0, now: 0 });
   { const T = VB.threads.W; let n = 0, on = 0; for (let i = 0; i < T.s.length; i++) { const x = T.px[i * 2], y = T.px[i * 2 + 1]; if (VB.mark[y * B.w + x] !== CMAP.MARK.FACE || Math.hypot(x - B.cart[0], y - B.cart[1]) < 12) continue; n++; if (B.buf[(y * B.w + x) * 4 + 1] === ink) on++; } ok(on / n > 0.95, '?cart=all: не всё пройдено'); }
   const mn = read('../proto3d/main.js');
-  ok(mn.includes("const walked = CART_Q === 'all' ? null : walkUnpack(net, CART_WALK === null ? pocket.walked : []);") && mn.includes("walked: walked || 'all' };") && mn.includes('if (walked) st.walked = walked;'), 'лист не рисует опись из кармана (или под ?cart=all — не всё)');
+  ok(mn.includes("const walked = CART_Q === 'all' && !from ? null : walkUnpack(net, CART_WALK === null ? pocket.walked : []);") && mn.includes("walked: walked || 'all',") && mn.includes('if (walked) st.walked = walked;'), 'лист не рисует опись из кармана (или под ?cart=all — не всё)');
   ok(mn.includes("if (st.v === 0 || cart.t - cart.walkAt >= 5) cartSaveWalk();"), 'опись не пишется в карман или пишется каждый кадр');
   ok(mn.includes("walked: Array.isArray(d.walked) ? d.walked.filter(r => Array.isArray(r) && r.length === 3 && typeof r[0] === 'string'"), 'опись из кармана не по образцу');
 });
@@ -6606,11 +6605,11 @@ test('У3 · телефон: ряд подписи пропускает пале
 test('У4 · телефон: подсказка хода рисунком — призрак стика до первого шага, черта-жест до первого поворота, кайма НОЧЬ у стика', () => {
   const pg = read('../proto3d/page.html'), mn = read('../proto3d/main.js');
   ok(pg.includes('<div id="p3ghost" aria-hidden="true"><i></i></div><div id="p3swipe" aria-hidden="true"><i></i></div>'), 'призрака стика или черты-жеста нет (или в них слова)');
-  ok(/@media \(hover: none\) and \(pointer: coarse\) \{ #p3ghost, #p3swipe \{ display: block; \} #p3\.hintwalk #p3ghost, #p3\.hintlook #p3swipe \{ opacity: 0\.42; \} \}/.test(pg) && /#p3ghost, #p3swipe \{ position: absolute; display: none; opacity: 0;/.test(pg), 'подсказка видна не только на сенсорном экране или без условия');
-  ok(/#p3\.looking #p3ghost, #p3\.looking #p3swipe, #p3\.waking #p3ghost, #p3\.waking #p3swipe, #p3\.cart #p3ghost, #p3\.cart #p3swipe/.test(pg), 'подсказка поверх бумаги, пробуждения или карты');
-  ok(/@keyframes p3nudge \{ 0%, 100% \{ transform: translateY\(0\); \} 40%, 62% \{ transform: translateY\(-40px\); \} \}/.test(pg) && /#p3ghost i \{[^}]*animation: p3nudge 1\.7s ease-in-out 0\.8s 2; \}/.test(pg) && /prefers-reduced-motion: reduce\) \{ #p3ghost i, #p3swipe i \{ animation: none; \}/.test(pg), 'ручка призрака не уходит вверх раз-другой (или ходит при «меньше движения»)');
+  ok(/@media \(hover: none\) and \(pointer: coarse\) \{ #p3ghost, #p3swipe \{ display: block; \} #p3\.hintwalk #p3ghost, #p3\.hintride #p3ghost, #p3\.hintturn #p3ghost, #p3\.hintlook #p3swipe \{ opacity: 0\.42; \} \}/.test(pg) && /#p3ghost, #p3swipe \{ position: absolute; display: none; opacity: 0;/.test(pg), 'подсказка видна не только на сенсорном экране или без условия');
+  ok(/#p3\.looking #p3ghost, #p3\.looking #p3swipe, #p3\.waking #p3ghost, #p3\.waking #p3swipe, #p3\.cart:not\(\.hintride\):not\(\.hintturn\) #p3ghost, #p3\.cart #p3swipe/.test(pg), 'подсказка поверх бумаги, пробуждения или карты');   // на карте призрак стика — только у того, кто ещё не ездил
+  ok(/@keyframes p3nudge \{ 0%, 100% \{ transform: translateY\(0\); \} 40%, 62% \{ transform: translateY\(-40px\); \} \}/.test(pg) && /#p3\.hintwalk #p3ghost i, #p3\.hintride #p3ghost i \{ animation: p3nudge 1\.7s ease-in-out 0\.8s 3; \}/.test(pg) && /#p3\.hintturn #p3ghost i \{ animation: p3nudgeX /.test(pg) && !/\n#p3ghost i \{[^}]*animation/.test(pg) && !/\n#p3swipe i \{[^}]*animation/.test(pg) && /prefers-reduced-motion: reduce\) \{ #p3 #p3ghost i, #p3 #p3swipe i \{ animation: none; \}/.test(pg), 'ручка призрака не уходит вверх раз-другой, ходит при «меньше движения» или отыгрывает ещё при загрузке страницы');
   ok(/#p3stick \{[^}]*box-shadow: 0 0 0 1px var\(--night\), inset 0 0 0 1px var\(--night\);/.test(pg) && /#p3knob \{[^}]*background: var\(--bone\); box-shadow: 0 0 0 1px var\(--night\); \}/.test(pg), 'у рамки или ручки стика нет каймы НОЧЬ');
-  const css = pg.slice(pg.indexOf('#p3ghost, #p3swipe {'), pg.indexOf('@media (prefers-reduced-motion: reduce) { #p3ghost i'));
+  const css = pg.slice(pg.indexOf('#p3ghost, #p3swipe {'), pg.indexOf('@media (prefers-reduced-motion: reduce) { #p3 #p3ghost i'));
   ok(css.length > 200 && !/#[0-9a-fA-F]{3,6}\b|rgba?\(|border-radius/.test(css), 'в подсказке чужие краски или скругления');
   // в листе: после первого пробуждения обе видны; первый шаг гасит призрак, первый поворот пальцем — черту
   ok(/if \(HST\.first\) \{ HST\.first = false; saveWoke\(\); hintSet\('walk', true\); hintSet\('look', true\); \}/.test(mn), 'подсказка хода не встаёт после первого пробуждения');
@@ -6681,8 +6680,8 @@ test('У9 · строка клавиш гаснет после шага и E (к
   eq([on('up'), on('down')], [false, false], 'второй спуск снова показал строку:');
   { const s2 = UX.keysLine(); ['step', 'look'].forEach(e => UX.keysLineOn(s2, e)); UX.keysLineOn(s2, 'down'); eq(UX.keysLineOn(s2, 'up'), false, 'поднялся, не постучав, — строка со стуком осталась наверху:'); }
   const mn = read('../proto3d/main.js'), pg = read('../proto3d/page.html');
-  ok(/const was = S\.lookOpen; if \(was\) advanceLook\(\); else if \(!S\.wake && !pageHeld\(evAt - shutAt\)\) openLook\(\); if \(was \|\| S\.lookOpen\) keysSay\('look'\);/.test(mn) && /if \(sp > 20\) \{ keysSay\('step'\);/.test(mn) && !/keysSay\('use'\)/.test(mn), 'шаг или E не доходят до строки (или её всё ещё ждёт F)');
-  ok(/if \(!UND \|\| UND\.ride\) return;\n\s*keysSay\('knock'\);/.test(mn) && /keysSay\(UND \? 'down' : 'up'\);/.test(mn) && /else if \(e\.code === 'Escape'\) \{ escAt = performance\.now\(\); if \(S\.lookOpen\) closeLook\(\); else keysSay\('esc'\); \}/.test(mn), 'стук, спуск или Esc не доходят до строки');
+  ok(/const was = S\.lookOpen; if \(cart && !was\) \{ cartLook\(\); return; \} if \(was\) advanceLook\(\); else if \(!S\.wake && !pageHeld\(evAt - shutAt\)\) openLook\(\); if \(was \|\| S\.lookOpen\) keysSay\('look'\);/.test(mn) && /if \(sp > 20\) \{ keysSay\('step'\);/.test(mn) && !/keysSay\('use'\)/.test(mn), 'шаг или E не доходят до строки (или её всё ещё ждёт F)');
+  ok(/if \(!UND \|\| UND\.ride\) return;\n\s*keysSay\('knock'\);/.test(mn) && /keysSay\(UND \? 'down' : 'up'\);/.test(mn) && /else if \(e\.code === 'Escape'\) \{ escAt = performance\.now\(\); if \(S\.lookOpen\) closeLook\(\); else if \(cart && cart\.game\) rideHelp\(\); else keysSay\('esc'\); \}/.test(mn), 'стук, спуск или Esc не доходят до строки');
   ok(/function keysSay\(ev\) \{\n\s*if \(!GAME\) return;\n\s*const on = keysLineOn\(KEYS, ev\);/.test(mn) && /k\.classList\.toggle\('gone', !on\);/.test(mn), 'строка не гаснет в листе');
   ok(/#p3keys \{ color: var\(--bone\); background: rgba\(13, 11, 10, 0\.78\);[^}]*\}\n#p3keys\.gone \{ opacity: 0; \}/.test(pg), 'строка клавиш — пеплом на ночи 0,6 или не гаснет');
   // опись ♫: Esc (помечен — бумага под ним не закрывается), касание мимо, захват мыши; касание по описи её не закрывает
@@ -7487,7 +7486,7 @@ test('В1 · мышь смотрит: клавиша хода (W, A, S, D, ст�
   ok(/const radioOpen = \(\) => \{ const p = document\.querySelector\('#ardetRadioPanel'\); return !!p && getComputedStyle\(p\)\.display !== 'none'; \};/.test(mn), 'открытая опись ♫ не узнаётся');
   ok(/get mouse\(\) \{ return mouseFine\(\); \}, get locked\(\) \{ return !!document\.pointerLockElement; \}, get talk\(\) \{ return !!talk; \}, get cart\(\) \{ return !!cart; \}, get radio\(\) \{ return radioOpen\(\); \}, get note\(\) \{ return isLiaisonOpen\(\); \}/.test(mn), 'состояние захвата — не живое');
   // на карте вагонетки мышь отпускает сама игра — тем же freeLock, что беседа
-  ok(/\n  freeLock\(\);\n  \$\('p3load'\)\.hidden = true;\n  \$\('p3'\)\.classList\.add\('cart'\);/.test(mn) && mn.split('document.exitPointerLock()').length === 2, 'захват снимают мимо freeLock — pointerlockchange примет это за Esc');
+  ok(/\n  freeLock\(\);\n  \$\('p3load'\)\.hidden = true;\n  if \(!from\) cartOn\(\);/.test(mn) && mn.split('document.exitPointerLock()').length === 2, 'захват снимают мимо freeLock — pointerlockchange примет это за Esc');
 });
 
 test('В1 · первый рывок захваченной мыши не уводит взгляд в небо: перенос курсора при захвате движением не считается, обычное ведение — сразу, и так после каждого захвата', () => {
@@ -7662,7 +7661,7 @@ test('В3 в · лист не листается первые 0,25 с после
   { // дочитавшее нажатие закрыло бумагу — его дребезг не открывает осмотр заново (второй осмотр показал бы другие слова)
     const P = xPaper([fire]); P.look(fire); P.adv(); P.adv(); P.adv(); P.adv(); ok(!P.S.lookOpen && P.V.shut === P.C.clock, 'дочитанная бумага не пометила время закрытия'); }
   const mn = read('../proto3d/main.js');
-  ok(/look\(\) \{ const was = S\.lookOpen; if \(was\) advanceLook\(\); else if \(!S\.wake && !pageHeld\(evAt - shutAt\)\) openLook\(\);/.test(mn), 'дребезг дочитавшего нажатия открывает осмотр заново');
+  ok(/look\(\) \{ const was = S\.lookOpen; if \(cart && !was\) \{ cartLook\(\); return; \} if \(was\) advanceLook\(\); else if \(!S\.wake && !pageHeld\(evAt - shutAt\)\) openLook\(\);/.test(mn), 'дребезг дочитавшего нажатия открывает осмотр заново');
   // кнопки протокола свежую реплику тоже не листают: двойной щелчок по «Продолжить...» вторым попадал в «Уйти»
   ok(/const put = \(text, fn, cls = ''\) => \{[^\n]*b\.addEventListener\('click', e => \{ e\.stopPropagation\(\); if \(!pageHeld\(evAt - pageAt\)\) fn\(\); \}\); op\.append\(b\); \};/.test(mn) && /put\(last \? TALK\.LEAVE : TALK\.NEXT, talkNext\);/.test(mn) && /put\(textSign\(o\.label\), \(\) => talkChoose\(o\.key\)\);/.test(mn), 'кнопки протокола листают свежую реплику');
   // время нажатия берётся раньше всех обработчиков, у события; метка от эпохи (старые Safari) приводится к часам листа
@@ -7737,21 +7736,22 @@ test('В4 · спуск: первое дело — сцена, второе — 
   const mk = () => {
     const S = { lookOpen: false, focus: null }, C = { clock: 1000, down: [], papers: [], tape: 0, uses: [] }, shown = { v: null }, seen = new Set();
     const f = new Function('S', 'C', 'shown', 'seenScenes', 'downNow', 'performance', 'noteUse', 'saveRelook3', 'downSound', 'goUnder', 'HST',
-      'let talk = null, lookShown = null, downAt = -1e9, evAt = 0;\nconst openText = o => { C.papers.push(o.name); lookShown = { name: o.name }; S.lookOpen = true; }, closeLook = () => { S.lookOpen = false; lookShown = null; };\n'
-      + use + '\nreturn { use, closeLook, set ev(v) { evAt = v; }, get shown() { return lookShown; }, set shown(v) { lookShown = v; } };')(
+      'let cart = null, talk = null, lookShown = null, downAt = -1e9, evAt = 0, pageAt = -1e9, lookLine = 0, lookLines = [];\nconst openText = o => { C.papers.push(o.name); lookShown = { name: o.name }; lookLines = String(o.look || "").split("\\n\\n"); lookLine = 0; pageAt = performance.now(); S.lookOpen = true; }, closeLook = () => { S.lookOpen = false; lookShown = null; }, advanceLook = () => { if (evAt - pageAt < 250) return; lookLine++; pageAt = performance.now(); };\n'
+      + /const moreOf = [^\n]*\nconst nextOf = [^\n]*\n/.exec(mn)[0] + use + '\nreturn { use, closeLook, set ev(v) { evAt = v; }, get shown() { return lookShown; }, set shown(v) { lookShown = v; }, get leaf() { return lookLine; } };')(
       S, C, shown, seen, UX.downNow, { now: () => C.clock }, id => C.uses.push(id), () => {}, () => C.tape++, (u, from) => C.down.push([u, from]), {});
     const F = at => { C.clock = at; f.ev = at; f.use(); };
     return { S, C, f, F, seen };
   };
   const metro = { id: 'metro_sealed', use: 'down', under: 'u5', from: undefined, scene: { title: 'ПОД ЛЕНТУ', text: 'Л1\n\nЛ2' } };
   { const { S, C, F } = mk(); S.focus = metro; F(1000); eq([C.papers, C.down, S.lookOpen, C.tape], [['ПОД ЛЕНТУ'], [], true, 1], 'первое F — сцена:');
-    F(1140); eq([C.down, C.papers.length], [[], 1], 'второе F через 0,14 с унесло вниз (или сцена встала заново):'); F(1699); eq(C.down, [], 'F через 0,699 с:');
-    F(1700); eq(C.down, [['u5', undefined]], 'F через 0,7 с — вниз:'); }
+    F(1140); eq([C.down, C.papers.length], [[], 1], 'второе F через 0,14 с унесло вниз (или сцена встала заново):'); F(1699); eq(C.down, [], 'F через 0,699 с:'); }
+  { // у сцены два листа: F открывает второй, а вниз — с последнего, и не раньше 0,7 с после него
+    const { S, C, f, F } = mk(); S.focus = metro; F(1000); F(1700); eq([f.leaf, C.down], [1, []], 'F с первого листа унесло вниз — второго не прочли:'); F(1840); eq(C.down, [], 'дребезг с последнего листа:'); F(2399); eq(C.down, [], 'F через 0,699 с после последнего листа:'); F(2400); eq(C.down, [['u5', undefined]], 'F через 0,7 с — вниз:'); }
   { const { S, C, f, F } = mk(); S.focus = metro; F(1000); f.closeLook(); F(1100); eq(C.down, [['u5', undefined]], 'сцену закрыли (Esc или дочитали) — второе F ведёт вниз сразу:'); }
   { // другая бумага поверх (осмотр той же вещи) — это уже не сцена: вниз
     const { S, C, f, F } = mk(); S.focus = metro; F(1000); f.shown = { name: 'осмотр' }; F(1100); eq(C.down.length, 1, 'при открытом осмотре (не сцене) F не ведёт вниз:'); }
   { // обработка первого F опоздала на полсекунды — срок считается от появления сцены, а второе F меряется временем нажатия
-    const { S, C, f } = mk(); S.focus = metro; C.clock = 1500; f.ev = 1000; f.use(); C.clock = 2300; f.ev = 1140; f.use(); eq(C.down, [], 'дребезг (нажат через 0,14 с), обработанный через 0,8 с, унёс вниз:');
+    const { S, C, f } = mk(); S.focus = { ...metro, scene: { title: 'ПОД ЛЕНТУ', text: 'Л1' } }; C.clock = 1500; f.ev = 1000; f.use(); C.clock = 2300; f.ev = 1140; f.use(); eq(C.down, [], 'дребезг (нажат через 0,14 с), обработанный через 0,8 с, унёс вниз:');
     C.clock = 2400; f.ev = 2199; f.use(); eq(C.down, [], 'F, нажатое за миг до срока:'); C.clock = 2500; f.ev = 2200; f.use(); eq(C.down.length, 1, 'F, нажатое через 0,7 с после появления сцены:'); }
   { // запертая задняя дверь вагона — сцена «заперто» каждый раз, вниз не ведёт; порядок не задет. Лист открыт — повтор ждёт: дверь уже отвечает
     const car = { id: 'carriage_89', use: 'down', under: 'u4', from: 'east', locked: () => true, scene: { title: 'ДВЕРЬ', text: 'Д' }, sceneLocked: { title: 'ЗАПЕРТО', text: 'З' } };
@@ -7769,6 +7769,8 @@ test('И1 · шёпот: кайма тушью НОЧЬ, как у инея; м�
   ok(layers(base, 1) >= 2 && layers(base, 2) >= 2, 'у шёпота нет каймы тушью: ' + ink(base));
   ok(layers(wall, 1) >= 3 && layers(wall, 2) >= 4 && layers(wall, 3) >= 2, 'кайма у стены поредела — на светлой штриховке строка снова бледнеет: ' + ink(wall));
   // и ни в одном другом правиле, в том числе под @media: бледная краска только у телефона прошла бы мимо первого. Толщина — тоже
+  // на листе вагонетки бумага цвета кости: строка — тушью, кайма — костью (30.12: кость по кости была серым пятном)
+  { const s = rule('#p3whisper.ink'); ok(/color: rgba\(13, 11, 10, 0\.9\)/.test(s) && (ink(s).match(/0 0 [1-3]px #D9CFB8/g) || []).length >= 4 && layers(s, 1) === 0, 'шёпот на листе — не тушью по кости: ' + s); }
   const every = [...pg.matchAll(/#p3whisper\.(?:near|wall)\b[^{}]*\{([^{}]*)\}/g)].map(m => (m[1] === wall ? wall.replace(/text-shadow: [^;]*;/, '') : m[1]));
   ok(every.length >= 4 && every.every(r => !/(?:^|[;\s])(?:color|text-shadow|opacity|filter|font|font-weight|font-family)\s*:/.test(r)), 'у стены или у уха в каком-то из правил своя краска, кайма, прозрачность или перо: ' + every.length + ' · ' + every.join(' | '));
   ok(layers(frost, 1) >= 2 && layers(frost, 2) >= 2 && layers(base, 1) === layers(frost, 1) && layers(base, 2) === layers(frost, 2), 'кайма шёпота — не как у инея');
@@ -7793,7 +7795,7 @@ test('И1 · шёпот: кайма тушью НОЧЬ, как у инея; м�
   const run = (rolls, text, near) => {
     const el = { style: {}, className: '', hidden: true, kids: [], set textContent(v) { this.kids = []; this._t = v; }, get textContent() { return this.kids.map(k => k.textContent).join(''); }, append(...k) { this.kids.push(...k); } };
     let i = 0; const timers = [];
-    new Function('$', 'UND', 'Math', 'document', 'setTimeout', 'clearTimeout', 'let whisperTimer = 0;\n' + fnSrc(mn, 'whisper') + '\nreturn whisper;')(
+    new Function('$', 'UND', 'Math', 'document', 'setTimeout', 'clearTimeout', 'let whisperTimer = 0; const cart = null;\n' + fnSrc(mn, 'whisper') + '\nreturn whisper;')(
       () => el, null, { random: () => rolls[i++ % rolls.length] }, { createElement: () => ({ textContent: '', className: '' }) }, (f, ms) => { timers.push([f, ms]); return timers.length; }, () => {})(text, near);
     return { el, tick: () => { const t = timers.shift(); if (t) t[0](); return t && t[1]; }, timers };
   };
@@ -9968,7 +9970,7 @@ test('край · проводка: перенос не тащит за собо
   const mn = read('../proto3d/main.js'), mv = fnSrc(mn, 'moveTo'), calls = []; let resets = 0;
   const go = (S, to, keep) => new Function('S', 'W', 'sceneOf', 'cart', '$', 'keys', 'stick', 'showStick', 'lookPend', 'edgeReset', 'loadScene', 'fail', mv + '\nreturn moveTo;')(S, W, () => true, null, () => ({}), new Set(), {}, () => {}, {}, () => { resets++; }, k => { calls.push(k); return { then() {} }; }, () => {})(to, false, keep);
   eq([go({ fall: { t: 1 } }, { x: 5, y: 5 }, false), calls.length, resets], [false, 0, 0], 'посреди падения перенесло:'); eq([go({}, { x: 5, y: 5 }, false), resets], [true, 1], 'перенос:'); eq([go({}, { x: 5, y: 5 }, true), resets], [true, 1], 'досборка на ходу — распад тот же:');
-  ok(/seam\.medTo = UND \? mediumByName\([^\n]*\) : mediumHere\(\);/.test(mn), 'к концу шва носитель без наплыва у кромки'); ok(/away: \(\) => !!edgeWOut,/.test(mn), 'два W разом'); ok(/EYE - \(atEdge \? wadeAt\(edgeSt\.elem, edgeSt\.depth\) : 0\)/.test(mn), 'в песке глаз не ниже');
+  ok(/seam\.medTo = cart \? mediumOf\(0\) : UND \? mediumByName\([^\n]*\) : mediumHere\(\);/.test(mn), 'к концу шва носитель без наплыва у кромки'); ok(/away: \(\) => !!edgeWOut,/.test(mn), 'два W разом'); ok(/EYE - \(atEdge \? wadeAt\(edgeSt\.elem, edgeSt\.depth\) : 0\)/.test(mn), 'в песке глаз не ниже');
 });
 test('край · проводка: партия — доиграл или попросил: выбор убран; ушёл посреди — карты собраны; огонь ложится со звуком', () => {
   const mn = read('../proto3d/main.js'), src = fnSrc(mn, 'talkChoose') + '\n' + fnSrc(mn, 'talkLeave');
@@ -10413,18 +10415,18 @@ test('костёр растёт · на свежем пепелище нет н�
 // собирался пересобраться ради огня. Сцена встаёт за секунду-полторы, поэтому их немного и проверки делят их между собой
 const MAIN_RE = /^import (?:(\{[^}]*\}|\* as \w+) from )?'([^']+)';/gm, MAIN_IN = {}; for (const [, , p] of read('../proto3d/main.js').matchAll(MAIN_RE)) MAIN_IN[p] = await import(new URL(p, new URL('../proto3d/main.js', import.meta.url))).catch(() => null);
 const { waterAt: waterAt_ } = await import('../src/world/lake.js'), NEXT_ = ['burnNext', 'houseNext'];                         // пороги, за которыми мир пересобирается ради огня: общий и — если он считается отдельно — дома
-const fireGame = (q, { game = false, boot = true } = {}) => {
+const fireGame = (q, { game = false, boot = true, snd = null, ls = null } = {}) => {
   const hush = new Proxy({}, { get: () => () => {} }), DONE = { then: f => { if (f) f(); return DONE; }, catch: () => DONE }, cv = () => globalThis.document.createElement('canvas');
   const page = new Map(), el = () => new Proxy(Object.assign(xEl(), { dataset: {} }), { get: (t, k) => (k in t || typeof k === 'symbol' ? t[k] : () => null) }), $ = id => page.get(id) || page.set(id, el()).get(id), G = g7Glass(), got = { solids: [], opts: {} }, draws = [], heads = []; let pr = null;
-  $('p3c').getContext = () => new Proxy(G.gl, { get: (t, k) => (k === 'useProgram' ? p => { pr = p; t.useProgram(p); } : /^draw(Elements|Arrays)/.test(String(k)) ? (...a) => { draws.push({ pr, burn: pr.val.uBurn, front: pr.val.uFront, pal: pr.val.uPal }); t[k](...a); } : t[k]) });
-  const IN = { ...MAIN_IN, './undersound.js': hush, './shell.js': { ...SH, gameOn: () => game, initShell: () => hush },
+  $('p3c').getContext = () => new Proxy(G.gl, { get: (t, k) => (k === 'useProgram' ? p => { pr = p; t.useProgram(p); } : /^uniform.*fv$/.test(String(k)) ? (...a) => { const v = a[a.length - 1]; if (!v || !(v.length >= 0)) throw new TypeError(`${String(k)}: вместо чисел ${v}`); return t[k](...a); } : /^draw(Elements|Arrays)/.test(String(k)) ? (...a) => { draws.push({ pr, burn: pr.val.uBurn, front: pr.val.uFront, pal: pr.val.uPal }); t[k](...a); } : t[k]) });
+  const IN = { ...MAIN_IN, './undersound.js': snd || hush, './shell.js': { ...SH, gameOn: () => game, initShell: () => hush },
     './terrain.js': { ...TRN, toneCanvas: (...a) => { if (a[5]) Object.assign(a[5], { r: cv(), g: cv(), land: cv() }); return cv(); }, makeLevel: (h, x, y, o) => TRN.makeLevel(h, x, y, o.nx % 4 || o.ny % 4 ? o : { ...o, nx: o.nx / 4, ny: o.ny / 4, sx: o.sx * 4, sy: o.sy * 4 }) },
     './render.js': { ...RND, createRenderer: (...a) => { const R = RND.createRenderer(...a), tap = (n, put) => { const f = R[n]; R[n] = (...b) => { put(...b); return f(...b); }; }; tap('setModel', (k, m, o) => { got[k] = m; got.opts[k] = o; }); tap('setPoints', d => { got.points = d; }); tap('setBeacons', d => { got.beacons = d; }); tap('setPal', d => { got.pal = d; }); tap('addSolid', m => { got.solids.push(m); }); return R; } } };
   const body = read('../proto3d/main.js').replace(MAIN_RE, (_, w, p) => { if (w) heads.push(`const ${w.replace(/^\* as /, '').replace(/ as /g, ': ')} = IN['${p}'];`); return ''; })
     .replace(/\basync function (\w+)\(/g, 'function $1(...a) { $1_(...a); return DONE; }\nfunction $1_(').replace(/\bawait /g, '').replace(/\nboot\(\)\.catch\(fail\);/, '');
   const listen = { addEventListener() {}, removeEventListener() {} }, screen = { innerWidth: 960, innerHeight: 540, matchMedia: () => ({ matches: false, ...listen }) };
   const env = { IN, DONE, document: { ...listen, getElementById: $, createElement: t => (t === 'canvas' ? cv() : el()), querySelector: () => null, querySelectorAll: () => [], documentElement: el(), body: el(), fonts: hush, pointerLockElement: null, hasFocus: () => true }, window: { ...listen, ...screen, devicePixelRatio: 1 }, location: { search: '?' + q },
-    localStorage: { getItem: () => null, setItem() {} }, performance: { now: () => 0 }, requestAnimationFrame: () => 0, setTimeout: () => 0, clearTimeout() {}, ...listen, ...screen, console: hush, navigator: {}, getComputedStyle: () => ({ getPropertyValue: () => '' }) };
+    localStorage: ls || { getItem: () => null, setItem() {} }, performance: { now: () => 0 }, requestAnimationFrame: () => 0, setTimeout: () => 0, clearTimeout() {}, ...listen, ...screen, console: hush, navigator: {}, getComputedStyle: () => ({ getPropertyValue: () => '' }) };
   let at; try { at = new Function(...Object.keys(env), '"use strict";\n' + heads.join('\n') + body + '\nreturn s => eval(s);')(...Object.values(env)); if (boot) at('boot')(); } catch (e) { throw new Error(`main.js без браузера не поднялся (?${q}): ` + (e && e.message || e)); } const S = at('S');
   const o = { at, got, draws, S, R: at('R'), CX: at('CX'), CY: at('CY'), next: Math.min(...NEXT_.map(n => at(`typeof ${n} === 'undefined' ? Infinity : ${n}`))), man: id => at('figs').find(f => f.l && f.l.id === id), target: id => at('targets').find(t => t.id === id),
     front: F => { BN.burnFlags(new URLSearchParams('front=' + F)); return o; }, step: (sec = 1.3) => { for (let k = 0; k < sec * 10; k++) at('step')(0.1); return o; }, frame: () => { draws.length = 0; at('draw')(); return at('lastF'); },
@@ -10811,7 +10813,7 @@ test('развалины · поимённо: что остаётся, что с
   eq(w.filter(q => q[1].forAll).map(q => q[0]).sort(), ['dumpster', 'house_mailbox', 'wake_house'], 'стоит сразу у всех:'); eq(w.filter(q => !q[1].words).map(q => q[0]), [], 'без целой вещи:'); eq(w.filter(q => !q[1].build && !q[1].forAll).map(q => q[0]), [], 'целой вещи не собрать:');
   eq(RN.RUIN_ROWS.flatMap(r => ((r[6] || {}).things || []).map(t => t.id)).sort(), ['overpass_note', 'ruin_saucer'], 'найденное:'); eq([...RN.RUIN_NO_DEED].flat(), ['nocturnal', 'nocturnal_home'], 'дела сняты:');
   const T = W.D.TOWN, D = (id, ax, gy) => RN.ruinDark({ id, ax, gy }, T);
-  eq([D('campfire', T.x0 + 900, T.y0 + 800), D('office', T.x0 + 900, T.y0 + 800), D('st_9', T.x0 + 900, T.y1 + 300), D('st_9', T.x0 + 900, T.y1 + 900), D('a', T.x1 + 300, T.y0), D('a', T.x0 - 900, T.y0)], [false, true, true, false, true, false], 'что погашено:'); ok(/const dark = T => F0 >= 0 && ruinDark\(T, W\.D\.TOWN\);/.test(read('../proto3d/main.js')) && /if \(dark\(c\.thing\) \|\| c\.gone\) return;/.test(read('../proto3d/main.js')), 'погашенное светит');
+  eq([D('campfire', T.x0 + 900, T.y0 + 800), D('office', T.x0 + 900, T.y0 + 800), D('st_9', T.x0 + 900, T.y1 + 300), D('st_9', T.x0 + 900, T.y1 + 900), D('a', T.x1 + 300, T.y0), D('a', T.x0 - 900, T.y0)], [false, true, true, false, true, false], 'что погашено:'); ok(/const dark = T => F0 >= 0 && ruinDark\(T, W\.D\.TOWN\);/.test(read('../proto3d/main.js')) && /if \(dark\(c\.thing\) \|\| c\.gone \|\| c\.lamped\) return;/.test(read('../proto3d/main.js')), 'погашенное светит');
 });
 test('развалины · рисунки: горят жители, их вещи, места, квартал, линия неба и трава поля; костёр, W, автобус, озеро и следы на земле — нет', () => {
   const inT = (x, y) => x < 100, T = (kind, id, ax = 0) => ({ kind, id, ax, gy: 0 });
@@ -11662,7 +11664,7 @@ restTest('в игре: слова места стоят у него, а не н�
   const w = at('live.w'), C = [g.CX, g.CY]; g.stand(w[0] + C[0], w[2] / ZS + C[1] + 40, w[0] + C[0], w[2] / ZS + C[1]); g.go(0.1, { draw: true }); const b = at('wHeadBox')(); ok(b && Math.abs(b.x - 50) < 3 && b.y > 5 && b.y < 60 && b.hh > 5 && b.hw > 2, 'голова W: ' + JSON.stringify(b)); { const hx = w[0] + C[0], hy = w[2] / ZS + C[1], top = () => parseFloat(el.style.top), off = () => Math.abs(top() - b.y) > b.hh - 0.5; at('whisper')('...проба...', false, { x: b.x, y: b.y }, [hx, hy, w[1] + 39]); ok(off(), `слова на лице W: ${top()} при голове ${b.y.toFixed(1)} ± ${b.hh.toFixed(1)}`); for (let i = 0; i < 6; i++) g.go(0.1, { draw: true }); ok(off(), 'слова сползли на лицо W: ' + top()); el.hidden = true; } g.stand(w[0] + C[0], w[2] / ZS + C[1] + 400, w[0] + C[0], w[2] / ZS + C[1]); g.go(0.1, { draw: true }); eq(at('wHeadBox')(), null, 'издали:');
   g.later(400); at('said = { end: -Infinity, id: null }'); g.stand(gate.x + 20, gate.y + gate.h + 30, gate.x + 20, gate.y); g.go(0.1); at('restNew(30.2)'); at("rest.line = { text: 'x', age: 0 }"); const n = g.said.length; g.go(2); eq(g.said.length, n, 'шёпот лёг на строку:'); g.go(3); eq(g.said.length, n + 1, 'строка ушла, а места не слышно:');
   // перо: открыл бумагу посреди слова — ждёт, закрыл — дописывает и стоит свои три с лишним секунды
-  const mn = read('../proto3d/main.js'), T = { now: 0, q: [] }, E2 = { classList: { add: () => { E2.out = T.now; }, remove() {}, contains: () => false }, style: {}, append: (...k) => { E2.kids = k; } }, S2 = { lookOpen: false }; new Function('$', 'S', 'UND', 'document', 'clearTimeout', 'setTimeout', 'toldPut', `let whisperTimer = 0, told = null; ${fnSrc(mn, 'whisper')}; return whisper;`)(() => E2, S2, null, { createElement: () => ({}) }, () => {}, (f, ms) => { T.q.push([T.now + ms, f]); return 1; }, () => {})('...пять...', false, { x: 50, y: 30 }, [0, 0, 0]);
+  const mn = read('../proto3d/main.js'), T = { now: 0, q: [] }, E2 = { classList: { add: () => { E2.out = T.now; }, remove() {}, contains: () => false }, style: {}, append: (...k) => { E2.kids = k; } }, S2 = { lookOpen: false }; new Function('$', 'S', 'UND', 'document', 'clearTimeout', 'setTimeout', 'toldPut', `let whisperTimer = 0, told = null; const cart = null; ${fnSrc(mn, 'whisper')}; return whisper;`)(() => E2, S2, null, { createElement: () => ({}) }, () => {}, (f, ms) => { T.q.push([T.now + ms, f]); return 1; }, () => {})('...пять...', false, { x: 50, y: 30 }, [0, 0, 0]);
   const run = to => { while (T.q.length && T.q[0][0] <= to) { const [t, f] = T.q.shift(); T.now = t; f(); } T.now = to; }; run(210); const half = E2.kids[0].textContent; ok(half.length > 1 && half.length < 6, 'начало: ' + half); S2.lookOpen = true; run(9000); eq([E2.kids[0].textContent, E2.out], [half, undefined], 'перо пишет под бумагой:'); S2.lookOpen = false; run(9000 + 70 * 10); eq(E2.kids[0].textContent, '...пять...', 'не дописал:'); run(9000 + 3300); eq(E2.out, undefined, 'погас рано:'); run(9000 + 5000); ok(E2.out > 9000 + 3400, 'не погас');
   ok(/toldStep\(\); wordsOver\(F, fv\);/.test(mn), 'слова не идут за вещью каждый кадр');
 });
@@ -11803,6 +11805,164 @@ test('уголёк в ладони · звук: у каждого события
   const ev = ['out', 'open', 'shut', 'again', 'away', 'tick']; eq(Object.keys(DSD.COAL_SOUND).sort(), [...ev].sort(), 'звуки минуты:'); const src = read('../proto3d/ember.js').split('\n').filter(l => !l.startsWith('//')).join('\n').replace(/\/\/[^\n]*/g, ''); eq(src.match(/[А-Яа-яЁё]{2,}/g), null, 'в минуте есть слова:'); ok(/if \(COAL_SOUND\[ev\] && USND\.ready\(\)\) COAL_SOUND\[ev\]\(pan\);/.test(read('../proto3d/deedsound.js')), 'звук зовут, когда звука ещё нет');
 });
 
+// ── ПОЕЗДКА В ИГРЕ (carttrip.js — правила, cartways.js и way_*.js — входы, way_under.js — люки внизу; слово автора 30.12: «Начать с вагонетки»; план — weave/UNDERGROUND_CART_2026-12-19.md §13) ──
+const TRIP = await import('../proto3d/carttrip.js'), WAY = await import('../proto3d/cartways.js'), WUN = await import('../proto3d/way_under.js'), { gapTo: GAP_ } = await import('../proto3d/ways.js'), MSH = await import('../proto3d/mesh.js');
+// карта и дела — настоящим main.js; run — секунды мира: на изнанке шва шагает шов, иначе — шаг и кадр
+const rideGame = (q = 'scene=at:crypt&phase=0.3', been = [], more = {}) => {
+  const g = fireGame(q, { game: true, ...more }), S = g.S; S.held = false; S.wake = null; g.at('(R.w = 320, R.h = 180)'); for (const id of been) g.at('openStation')(id);
+  g.run = (sec, dt = 0.1) => { for (let k = 0; k < sec / dt - 1e-6; k++) { if (g.at("!!(seam && seam.stage === 'under')")) g.at('seamUnder')(dt); else { g.at('step')(dt); g.at('draw')(); } } return g; };
+  g.cart = () => g.at("cart && { at: cart.st.at, edge: cart.st.edge, s: cart.st.s, v: cart.st.v, dir: cart.st.dir, mouth: cart.net.mouths[cart.st.mouth], stop: cart.stop, t: cart.t }");
+  g.hold = (code, sec) => { g.at('keys').add(code); g.run(sec); g.at('keys').delete(code); return g; };
+  g.use = id => { if (id) S.focus = g.target(id); g.at('ACT').use(); return g; };
+  return g;
+};
+test('поездка: у каждой станции есть вход и выход; вагонетка встаёт у той, под которой спустился; открыта — где был, у закрытой ни имени, ни выхода', () => {
+  const net = CART_NET, FAR = TRIP.farOf(W.locations), far = net.stations.filter(s => !s.town).map(s => s.id); eq([...FAR].sort(), [...far].sort(), 'дальние станции:');
+  const g = rideGame(), room = id => g.at('roomAt')(id), cellars = new Set(Object.values(TRIP.CELLARS).map(c => c.station));
+  // вход — дверь у постройки, подвал со сценой канона или люк внутри подземелья. Затопленный подвал и гауптвахта — только выход: за дверью «Если откроют — не заходи», а в яме живут
+  const noWay = net.stations.filter(s => !WAY.DOORS[s.id] && !cellars.has(s.id) && !room(s.id)).map(s => s.id); eq(noWay.sort(), ['basement', 'pit'], 'станции без входа:');
+  for (const s of net.stations) {
+    const q = TRIP.seatOf(net, s.id); ok(q, s.id + ': вагонетке негде встать'); const st = CRT.cartState(net, { tube: 'W' }); if (q.edge) CRT.placeCart(net, st, q.edge, q.s, q.dir, 0);
+    eq([CRT.stationUnder(net, st).id, CRT.viewOf(net, st)], [s.id, 'disc'], s.id + ': сел не у своей станции или лист не общий:');
+    const open = CRT.openSet(net, '1', []), a = TRIP.stopOf(net, st, open, { from: s.id, rooms: room }), b = TRIP.stopOf(net, st, CRT.openSet(net, '1', [s.id]), { from: s.id, rooms: room, greeted: true });
+    eq(a, s.town ? { id: s.id, up: true, room: false, blow: true } : { id: s.id, shut: true }, s.id + ': стоянка у того, кто здесь не был:'); ok(b.up && !b.blow && b.room === room(s.id), s.id + ': был и поздоровался, а наверх нельзя');
+    st.v = 40; if (st.at !== 'hub') eq(TRIP.stopOf(net, st, open, {}), null, s.id + ': дело на ходу:');
+  }
+  eq(TRIP.stationsFrom(['ar_123', 'ar_123', 'pizzeria', 'nope', 7, null], FAR), ['ar_123'], 'карман: белый список станций:'); eq([TRIP.stationsFrom(null, FAR), TRIP.stationsFrom({ a: 1 }, FAR)], [[], []], 'битый карман:');
+  eq(['S', 'W', 'N'], [TRIP.mouthOf(net, new Set(['ar_112', 'ar_123'])), TRIP.mouthOf(net, new Set(['crypt'])), TRIP.mouthOf(net, new Set(['ar_112']))], 'устье, выбранное у севшего в узле:');
+});
+test('поездка: ход глазами новичка — в узле круг сам встаёт туда, где открыто, а не откуда приехал; тормоз подводит к станции; у упора «вперёд» разворачивает; мимо открытой станции — её имя', () => {
+  const net = CART_NET, run = (st, sec, k = {}) => { for (let i = 0; i < sec * 60; i++) CRT.cartStep(net, st, 1 / 60, typeof k === 'function' ? k(i / 60) : k); return st; }, put = (e, s, dir, v = 0, been = []) => { const st = CRT.placeCart(net, CRT.cartState(net), e, s, dir, v); st.aim = from => TRIP.mouthOf(net, new Set(been), from); return st; };
+  // узел: приехал с запада с зажатым «вперёд» — круг сам ушёл на юг, к отелю; отпустил и нажал — поехал туда
+  { const st = put('W', 900, -1, 300, ['ar_123']); run(st, 6, { fwd: true }); eq([st.at, net.mouths[st.mouth], st.goal], ['hub', 'S', -1], 'приехал с запада, отель открыт:'); run(st, 0.2); run(st, 2, { fwd: true }); eq([st.edge, st.dir], ['S', 1], 'и поехал:'); }
+  { const st = put('W', 900, -1, 300); run(st, 9); ok(st.at === 'hub' && !['W'].includes(net.mouths[st.mouth]), 'нигде не был — круг остался на той трубе, откуда приехал'); eq(TRIP.mouthOf(net, new Set(), 'W'), 'E', 'напротив запада:'); eq([TRIP.mouthOf(net, new Set(['ar_123']), 'S') !== 'S', TRIP.mouthOf(net, new Set(['ar_123', 'ar_112']), 'S')], [true, 'N'], 'приехал с юга — на юг не ставит:'); }
+  { const st = put('W', 500, -1, 300, ['ar_112', 'ar_156']); let n = 0; while (st.at !== 'hub' && n++ < 900) CRT.cartStep(net, st, 1 / 60, {}); run(st, 0.7); eq([st.goal >= 0, st.turnTo !== 0], [true, true], 'круг не пошёл сам:'); run(st, 0.1, { left: true }); run(st, 4); eq([net.mouths[st.mouth], st.goal], ['W', -1], 'повели налево посреди хода — дошёл до севера и шагнул назад:'); }
+  // тормоз: где ни нажми на подъезде и над самой станцией — встанешь у неё; вдали от станций путь прежний
+  const crypt = CART_NET.stations.find(s => s.id === 'crypt').s; for (const d of [430, 300, 180, 60, 0, -60]) { const st = put('W', crypt + d, -1, 364); run(st, 6, { back: true }); eq([st.v, CRT.stationUnder(net, st) && CRT.stationUnder(net, st).id], [0, 'crypt'], `тормоз за ${d} ед. до крипты — встал в ${Math.round(st.s - crypt)}:`); }
+  { const st = put('N', 5000, 1, 364); run(st, 6, { back: true }); near(st.s - 5000, 364 * 364 / 320, 12, 'тормозной путь вдали от станций:'); }
+  // упор: зажатое «вперёд» стоит, новое — разворачивает и едет; «назад» у упора — сразу
+  { const E = net.edges['plat:N'], st = put('plat:N', E.L - 150, 1, 200); run(st, 3, { fwd: true }); eq([st.v, st.dir, Math.round(st.s - E.L)], [0, 1, 0], 'доехал до упора с зажатым «вперёд»:'); run(st, 0.1); run(st, 1.5, { fwd: true }); ok(st.dir === -1 && st.v > 60, 'новое «вперёд» у упора не развернуло: ' + st.dir); }
+  { const E = net.edges['plat:N'], st = put('plat:N', E.L, 1); run(st, 0.05, { back: true }); eq(st.dir, -1, 'короткое «назад» у упора:'); run(st, 1, { back: true }); eq(st.dir, -1, 'держит «назад» — вертится:'); }
+  // имя — ещё до станции; у закрытой и в покое — нет
+  const open = new Set(['crypt']), pass = (s, v = 300, o = open) => TRIP.passOf(net, put('W', s, -1, v), o); eq([pass(crypt + 500), pass(crypt - 100), pass(crypt - 260), pass(crypt + 700), pass(crypt + 300, 0), pass(crypt + 300, 300, new Set())], ['crypt', 'crypt', null, null, null, null], 'имя мимо станции (впереди · под собой · проехал · далеко · стоит · закрыта):');
+});
+test('поездка: ступени держат изнанку — счёт канона; прибытие — по тому, что сменилось; карандаш проступает от уголька; у места — его шёпот', () => {
+  eq([TRIP.CELLARS.crypt.steps, TRIP.CELLARS.church.steps, TRIP.CELLARS.pizzeria.steps, TRIP.climbOf('crypt'), TRIP.climbOf('pizzeria'), TRIP.climbOf('pit'), TRIP.climbOf('ar_1', { steps: 17 })], [9, 9, 13, 9, 13, TRIP.LEAST, 17], 'счёт ступеней:');
+  ok(/девять/.test(DEEDS.sceneOf('church_candle').look) && /девятого яруса/.test(DEEDS.sceneOf('crypt_descend').look) && /тринадцать ступеней/.test(DEEDS.sceneOf('pizzeria_enter').look), 'счёт не из канона');
+  near(TRIP.boardHold(13), 4.1, 1e-9, 'тринадцать ступеней:'); eq(TRIP.boardHold(2), SM.SEAM.board.under, 'короче шва посадка не бывает:');
+  const z = (ring, side) => ({ ring, side }); eq([TRIP.arriveKind(z(0, 'town'), z(0, 'town')), TRIP.arriveKind(z(0, 'town'), z(8, 'south')), TRIP.arriveKind(z(7, 'north'), z(7, 'west'))], ['lane', 'ring', 'side'], 'шов прибытия:');
+  ok(!SM.SEAM.lane.glitch && !SM.SEAM.lane.sound && SM.SEAM.lane.turn > 0 && !SM.SEAM.board.blocks.length && SM.SEAM.board.sound, 'в городке прибытие — без сбоя и эфира, посадка — без клеток');
+  eq([TRIP.revealAt(0, 1000), TRIP.revealAt(9, 1000)], [0, Infinity], 'лист до и после:'); let was = -1; for (let t = 0; t < 2.4; t += 0.1) { const r = TRIP.revealAt(t, 1000); ok(r >= was, 'карандаш отступает'); was = r; }
+  const at = id => CART_NET.stations.find(s => s.id === id), key = id => { const l = locOf_(id); return (l && l.upKey) || id; }; ok(TRIP.murmursAt(CART_NET, at('crypt'), key).includes('...не всё ещё предано...') && TRIP.murmursAt(CART_NET, at('pizzeria'), key).includes('...47 столов...'), 'шёпот чужого места');
+  ok(TRIP.murmursAt(CART_NET, CART_NET.stations.find(s => key(s.id) === 'cathedral'), key).includes('...гербаризация без описи...'), 'у собора — не его строки'); eq(TRIP.murmursAt(CART_NET, at('ar_123'), key), null, 'у отеля своих строк в каноне нет:');
+});
+test('поездка · проводка: крипта — сцена, потом вниз; подул на уголёк; руками до узла; наверх — у порога «Вавилона», спиной к нему; карман помнит путь', () => {
+  const g = rideGame(), S = g.S; S.focus = g.target('crypt'); eq(S.focus.use, null, 'дело издали:'); { const T = g.target('crypt'); g.stand(g.CX + T.X, g.CY + T.Z / ZS + 34, g.CX + T.X, g.CY + T.Z / ZS); }
+  g.use('crypt'); ok(S.lookOpen && !g.cart(), 'первое дело — не сцена'); g.at('closeLook')(); eq(g.target('crypt').use, 'board', 'второе дело:'); g.at("keys.add('KeyW')"); g.use('crypt');
+  eq([S.scene, g.at('seam.kind'), g.at('seam.stage'), +g.at('seam.hold').toFixed(1)], ['cart', 'board', 'under', 2.9], 'посадка:'); eq([g.at('keys.size'), g.at('HOOKS.under()')], [0, true], 'зажатая «вперёд» поехала сама или внизу эфир:');
+  g.run(2.6); eq(g.at('seam.stage'), 'under', 'девять ступеней не дозвучали:'); g.run(0.9); eq(g.at('seam.stage'), 'assemble', 'лист не повернулся:'); g.run(3);
+  let c = g.cart(); eq([g.at('seam'), c.edge, Math.round(c.s), c.dir, c.v], [null, 'W', 3261, -1, 0], 'где сел:'); eq(c.stop, { id: 'crypt', up: true, room: false, blow: true }, 'стоянка:'); eq([g.at("$('p3name').textContent"), g.at("$('p3bUse').textContent").includes('подуть на уголёк'), g.at('HINT.ride')], ['Вход в крипту', true, true], 'подпись, дело, подсказка рук:');
+  g.use(); g.run(3); ok(g.at('lit') && S.lookOpen, 'подул — а бумажки нет'); for (let k = 0; k < 6 && S.lookOpen; k++) g.at('closeLook')(); g.run(0.2); eq([S.lookOpen, g.cart().stop.blow], [false, false], 'бумажка не закрылась или здороваются дважды:');
+  g.hold('KeyW', 5); c = g.cart(); ok(c.v > 250 && c.s < 2600 && !c.stop && g.at("$('p3bUse').hidden"), 'не едет или дело на ходу: ' + JSON.stringify(c)); ok(!g.at('HINT.ride') && g.at('pocket.rode'), 'подсказка рук не ушла');
+  g.hold('KeyW', 9); c = g.cart(); eq([c.at, c.stop && c.stop.id, g.at("$('p3bUse').textContent").includes('наверх')], ['hub', 'pizzeria', true], 'у узла:'); eq(g.at('pocket.walked').map(r => r[0]), ['W'], 'пройденное не в кармане:');
+  g.use(); eq([g.at('cart'), g.at('seam.kind'), +g.at('seam.hold').toFixed(1)], [null, 'lane', 4.1], 'наверх:'); g.run(8); const l = locOf_('pizzeria'), dx = S.x - (l.x + l.w / 2), dy = S.y - (l.y + l.h), d = Math.hypot(dx, dy);
+  ok(!g.at('seam') && d > 30 && d < 90, `вышел в ${Math.round(d)} ед. от порога`); near(Math.cos(S.yaw - Math.atan2(-dx, dy)), 1, 1e-6, 'стоит не спиной к двери:'); ok(!g.at('lit') && !g.at('HOOKS.under()') && g.at("$('p3bLook').textContent") !== '✦ использовать', 'наверху — как внизу');
+});
+test('поездка: мир горит от середины — прогорает и лист: в прогаре ночь, сеть под ним цела и чертится костью; край рваный; мир цел — лист прежний', () => {
+  const net = CART_NET, st = CRT.placeCart(net, CRT.cartState(net), 'W', 3261, -1, 0), geo = { net, open: CRT.openSet(net, '1', ['ar_123']), ring: W.D.ringAt, roads: [], sprites: {}, style: 'sheet', walked: new Map([['W', [[0, 5000]]]]) }, draw = more => { const M = CMAP.makeCartMap({ ...geo, ...more }, 480, 270); M.layout('disc'); return [M, M.draw(st, { t: 5, knocks: [], now: 5 }).slice()]; };
+  const [M0, a] = draw({}), [M1, b] = draw({ burn: BN.burnAt, front: W.D.RING_EDGE[3], heart: BN.HEART }), at = (out, x, y) => out[(y * 480 + x) * 4 + 1], hub = M1.V.hub; eq(M0.V.hole, null, 'прогар в целом мире:'); ok(M1.V.hole, 'прогара нет');
+  let hole = 0, net0 = 0, edge = 0, lit = 0; for (let q = 0; q < 480 * 270; q++) { const h = M1.V.hole[q]; if (h === 255) { hole++; if (M1.V.own[q] !== -1) { net0++; if (b[q * 4 + 1] === 102 || b[q * 4] > 100 || b[q * 4 + 1] === 153) lit++; } } else if (h) edge++; ok([0, 51, 102, 117, 153].includes(b[q * 4 + 1]), 'чужая краска'); if (!h) ok(b[q * 4 + 1] === a[q * 4 + 1] && b[q * 4] === a[q * 4], 'лист тронут там, где не горел'); }
+  ok(hole > 480 * 270 * 0.02 && hole < 480 * 270 * 0.4, 'прогар: ' + hole); ok(net0 > 100 && edge > 300 && lit > net0 * 0.8, `нитей ${net0}, светится ${lit}, края ${edge}`); ok(M1.V.hole[hub[1] * 480 + hub[0]] === 255, 'горит не от середины'); eq([...Array(480 * 270).keys()].filter(q => b[q * 4 + 1] === 153).length, 1, 'тепло на листе одно:');
+  // край — не прямоугольник городка: у ровной кромки он уходит в обе стороны
+  const [M2] = draw({ burn: BN.burnAt, front: 0, heart: BN.HEART }); const rows = []; for (let y = 0; y < 270; y++) { let x0 = -1; for (let x = 0; x < 480; x++) if (M2.V.hole[y * 480 + x] === 255) { x0 = x; break; } if (x0 >= 0) rows.push(x0); } ok(rows.length > 6 && Math.max(...rows) - Math.min(...rows) > 6, 'дыра прямоугольная: ' + rows.join(' '));
+});
+// дверь у постройки: первое дело — ответ без слов, второе — вниз; приехал обратно — вход открыт, стоишь перед порогом спиной к нему; по дороге после падения — туда же руками
+if (WAY.DOORS.ar_123) test('поездка · проводка: отель — тросы ответили, потом вниз; станция открыта навсегда; после падения из крипты через узел на юг — к отелю, и руки держат «вперёд» меньше сорока секунд', () => {
+  const D = WAY.DOORS.ar_123, P = WAY.standOf(D), g = rideGame(`scene=xy:${P.x.toFixed(1)},${P.y.toFixed(1)}&phase=0.3`), S = g.S, T = () => g.at('targets').find(t => t.id === 'way:ar_123');
+  ok(T(), 'двери в сцене нет'); S.x = P.x + D.out[0] * 60; S.y = P.y + D.out[1] * 60; eq(T().use, null, 'дело издали:'); S.x = P.x; S.y = P.y; eq(T().use, 'cart', 'у порога дела нет:'); ok(/лифтовая шахта/.test(T().look), 'осмотр двери — не оборот постройки');
+  S.focus = T(); g.at('ACT').use(); eq([g.at('cart'), g.at('seam'), g.at('deedAge')(D.thing) < 0.01], [null, null, true], 'первое дело унесло вниз:'); g.at('ACT').use(); eq(g.at('seam'), null, 'дребезг унёс вниз:'); g.run(1); S.focus = T(); g.at('ACT').use();
+  eq([g.at('seam.kind'), g.at('pocket.stations')], ['board', ['ar_123']], 'второе дело:'); g.run(7); let c = g.cart(); eq([c.edge, Math.round(c.s), c.stop.id, c.stop.blow], ['plat:S', 250, 'ar_123', true], 'где сел:');
+  g.at('boardCart')('ar_123'); eq(g.at('seam'), null, 'сел в вагонетке в вагонетку'); S.t += 1; g.use(); g.run(3.2); for (let k = 0; k < 6 && S.lookOpen; k++) g.at('closeLook')(); g.run(0.2); eq(g.cart().stop.blow, false, 'здоровается дважды:'); g.use(); eq(g.at('seam.kind'), 'lane', 'вернулся туда же:'); g.run(8);
+  near(S.x, P.x, 0.2, 'вышел не у порога, x:'); near(S.y, P.y, 0.2, 'y:'); near(-Math.sin(S.yaw) * D.out[0] + Math.cos(S.yaw) * D.out[1], 1, 1e-3, 'смотрит не наружу:'); ok(g.at('deedAge')(D.thing) > 100, 'вход снова закрыт');
+  // после падения: крипта → узел → юг → отель
+  const q = rideGame('scene=at:crypt&phase=0.3', ['ar_123']); { const t = q.target('crypt'); q.stand(q.CX + t.X, q.CY + t.Z / ZS + 34, q.CX + t.X, q.CY + t.Z / ZS); } q.at('seenScenes').add('crypt'); q.use('crypt'); q.run(5); let held = 0, sec = 0; const W_ = n => { q.hold('KeyW', n); held += n; sec += n; }, idle = n => { q.run(n); sec += n; };
+  W_(9); for (let k = 0; k < 40 && q.cart().at !== 'hub'; k++) idle(0.5); eq(q.cart().at, 'hub', 'до узла не доехал:'); for (let k = 0; k < 6 && q.cart().mouth !== 'S'; k++) { q.hold('KeyA', 0.1); idle(1.2); sec += 0.1; } eq(q.cart().mouth, 'S', 'круг не повернулся на юг:');
+  for (let k = 0; k < 24 && !(q.cart().stop && q.cart().stop.id === 'ar_123' && q.cart().v < 1); k++) W_(1); for (let k = 0; k < 40 && !(q.cart().stop); k++) idle(0.5); eq(q.cart().stop && q.cart().stop.id, 'ar_123', 'до отеля не доехал: ' + JSON.stringify(q.cart())); ok(held < 40 && sec < 75, `держал «вперёд» ${held} с, ехал ${sec.toFixed(0)} с`);
+  q.use(); eq(q.at('seam.kind'), 'ring', 'из городка на юг восьмого кольца:'); q.run(9); near(Math.hypot(q.S.x - P.x, q.S.y - P.y), 0, 0.3, 'вышел не у отеля:');
+});
+test('поездка · проводка: закрытая станция не поддаётся; под станцией подземелье — сошёл у люка и вернулся в вагонетку; уголёк один на весь спуск', () => {
+  const g = rideGame(), S = g.S; g.at('boardCart')('crypt'); g.run(7); const place = (e, s) => { CRT.placeCart(g.at('cart.net'), g.at('cart.st'), e, s, -1, 0); g.run(0.3); };
+  place('plat:N', 250); let c = g.cart(); eq([c.stop, g.at("$('p3name').hidden"), g.at("$('p3bUse').textContent").includes('использовать')], [{ id: 'ar_112', shut: true }, true, true], 'закрытая станция:'); g.use(); g.run(0.5); ok(g.cart() && !g.at('seam'), 'закрытая станция выпустила');
+  if (!g.at('roomAt')('nilometer')) return; g.at('openStation')('nilometer'); g.at("cart.open.add('nilometer')"); place('spur:nilo', TRIP.seatOf(CART_NET, 'nilometer').s); c = g.cart(); eq([c.stop.id, c.stop.up, c.stop.room, g.at("$('p3bLook').hidden")], ['nilometer', true, true, false], 'стоянка над подземельем:');
+  g.at('lit = true'); g.at('ACT').look(); eq([g.at('cart'), g.at('seam.kind')], [null, 'ring'], 'сошёл:'); g.run(7); const st = g.at('PLACES.u1.starts')['line:nilometer']; eq([g.at('UND.key'), g.at('UND.greeted')], ['u1', true], 'куда сошёл, поздоровался ли:'); near(S.x - g.at('CX'), st.x, 1, 'встал не у люка:');
+  const T = g.at('targets').find(t => t.station === 'nilometer'); ok(T && T.use === 'cart', 'от люка до люка не дотянуться'); S.focus = T; g.at('ACT').use(); g.run(0.8); S.focus = T; if (!g.at('seam')) g.at('ACT').use(); eq(g.at('seam.kind'), 'board', 'обратно в вагонетку:'); g.run(7); eq([g.at('UND'), g.cart().edge, g.cart().stop.blow], [null, 'spur:nilo', false], 'снова на карте:');
+});
+// каждая из следующих проверок сперва ловила порчу: независимый проверяющий (30.12) испортил по одной тридцать одну строку, и прежние «поездки» заметили семь
+test('поездка · проводка: картина пропала на стоянке — вагонетка там же, подпись и кнопки на месте; подул — до бумажки наверх не уйти, дребезг её закрытия не уносит', () => {
+  const g = rideGame(), S = g.S, ui = () => [g.at("$('p3name').textContent"), g.at("$('p3name').hidden"), g.at("$('p3bUse').hidden"), g.at("$('p3bUse').textContent")]; g.at('boardCart')('crypt'); g.run(7); const c0 = g.cart(), u0 = ui(); eq([u0[1], u0[2]], [false, false], 'у стоянки нет подписи или дела:');
+  g.at('loadCart')(g.at('cartSeat')()); g.run(0.2); const c1 = g.cart(); eq([c1.edge, Math.round(c1.s), c1.dir, c1.stop], [c0.edge, Math.round(c0.s), c0.dir, c0.stop], 'после возврата картины вагонетка не там:'); eq(ui(), u0, 'подпись и кнопки после возврата картины:'); ok(c1.t >= c0.t && c1.t < c0.t + 1, 'время езды началось сначала: ' + c1.t);
+  g.use(); eq([!!g.cart(), g.at("$('p3bUse').hidden"), g.at("$('p3name').hidden")], [true, true, false], 'подул — и сразу можно наверх:'); g.use(); g.run(0.6); g.use(); eq([!!g.cart(), S.lookOpen], [true, false], 'второе нажатие унесло наверх мимо бумажки:');
+  g.run(2.2); ok(S.lookOpen, 'бумажка не встала'); g.at('evAt = 5000'); for (let k = 0; k < 6 && S.lookOpen; k++) g.use(); eq(S.lookOpen, false, 'бумажка не закрывается делом:'); g.at('evAt = 100'); g.use(); g.at('ACT').look(); ok(g.cart() && !g.at('seam'), 'дребезг закрытия бумажки унёс с карты'); g.run(0.2); g.at('evAt = 900'); g.use(); eq(g.at('seam.kind'), 'lane', 'наверх не пустило:');
+});
+test('поездка · проводка: первый путь не пишется дальше посадки; мышь смотрела — после карты снова смотрит; строка рук не гаснет от бумажки; шёпот и кнопка стука остаются наверху', () => {
+  const g = rideGame('scene=at:crypt&phase=0.3'), cl = () => String(g.at("$('p3keys').className")); let asked = 0; g.at("$('p3c')").requestPointerLock = () => { asked++; };
+  g.at('firstWalk = Object.assign(makeWalk(), { on: true, t: 9, pts: [[0, 1, 1, 0], [1, 20, 1, 0]] })'); g.at("$('p3whisper').hidden = false"); g.at('document').pointerLockElement = {}; g.at('document').exitPointerLock = () => { g.at('document').pointerLockElement = null; };
+  g.at('boardCart')('crypt'); eq([g.at('firstWalk.on'), g.at('firstWalk.pts.length')], [false, 0], 'путь от двери к костру пишется и в вагонетке:'); eq([g.at("$('p3whisper').hidden"), g.at("$('p3bKnock').hidden")], [true, true], 'за изнанкой — шёпот места или кнопка стука:'); g.run(7);
+  eq([g.at("$('p3bKnock').hidden"), g.at('HINT.ride')], [false, true], 'на листе кнопка стука, подсказка рук:'); g.at("$('p3keys').classList.remove('gone')"); g.at('keysSay')('look'); g.at('keysSay')('step'); eq(g.at('keysShown'), false, 'счёт клавиш не ведётся:'); ok(!/\bgone\b/.test(cl()) && g.at("$('p3keys').classList.contains('gone')") !== true, 'строка рук погасла от бумажки');
+  g.at('lit = true'); g.run(0.2); asked = 0; g.use(); eq([asked, g.at('cart')], [1, null], 'мышь после карты не смотрит:');
+  // шёпот места на листе — только слова тех, у чьей стоянки стоят
+  const q = rideGame(), L = TRIP.murmursAt(CART_NET, CART_NET.stations.find(s => s.id === 'crypt'), id => { const l = locOf_(id); return (l && l.upKey) || id; }); q.at('boardCart')('crypt'); q.run(8); eq(q.at("$('p3whisper').hidden") !== false, true, 'зашептало сразу:'); q.at('lit = true'); q.run(14); ok(L.length > 2 && q.at("$('p3whisper').hidden") === false && q.at('cart.whisperAt') > q.at('cart.t') + 1, 'у крипты на листе не шепчет');
+});
+test('поездка · проводка: спустился и поднялся по лестнице — станция открыта, и карман это помнит; крышки люков внизу собраны; звук: вниз — гул трубы, наверх — тишина', () => {
+  const m = new Map([['ardet3d_under', JSON.stringify({ stations: ['ar_123', 'nope'], rode: true })]]), log = [], ls = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }, snd = new Proxy({}, { get: (_, k) => (...a) => { log.push([String(k), ...a]); } }), g = rideGame(undefined, [], { ls, snd }), S = g.S, saved = () => JSON.parse(m.get('ardet3d_under')).stations;
+  eq([g.at('pocket.stations'), g.at('pocket.rode')], [['ar_123'], true], 'карман прочитан:'); g.at('goUnder')('u1', 'east'); eq(saved(), ['ar_123', 'nilometer'], 'спустился по лестнице, а станция закрыта:'); g.run(7); eq(g.at('UND.key'), 'u1', 'где:');
+  ok(g.got.lids && g.got.lids.pos && g.got.lids.pos.length > 900, 'крышек люков нет'); { const hm = new MSH.Mesh(); WUN.buildHatches(hm, 'u1'); ok(hm.i.length / 3 > 400 && WUN.HATCHES.u1.length === 2, 'самих люков нет: ' + hm.i.length / 3); }
+  const other = g.at('lineOf')('u1', 'cathedral_stave') || 'ar_41'; g.at('goUp')(); g.run(9); eq([g.at('UND'), saved().length >= 2], [null, true], 'наверху:'); g.at('pocket.stations.length = 0'); g.at('goUnder')('u7'); g.run(7); g.at('pocket.stations.length = 0'); g.at('goUp')(); ok(saved().includes('park_freezer'), 'поднялся по лестнице, а станция закрыта: ' + saved() + ' ' + other); g.run(9);
+  log.length = 0; g.at('boardCart')('crypt', TRIP.CELLARS.crypt); const names = () => log.map(q => q[0]); eq(log.find(q => q[0] === 'climb').slice(1, 4), [9, 'stairs', false], 'ступени вниз:'); g.run(7); ok(names().includes('roomOn') && log.filter(q => q[0] === 'roomOn').pop()[1] !== false, 'на карте нет гула трубы: ' + [...new Set(names())]);
+  g.at('lit = true'); g.run(0.2); log.length = 0; g.use(); eq([log.some(q => q[0] === 'roomOn' && q[1] === false), names().includes('cartQuiet'), log.find(q => q[0] === 'climb').slice(1, 4)], [true, true, [9, 'stairs', true]], 'наверх: гул трубы, качение, ступени:');
+});
+test('поездка · проводка: мир сгорел — лист в игре прогорел, рисунков сгоревшего на нём нет; лист проступает, а не стоит сразу; тепло на нём — один фонарь', () => {
+  const g = rideGame('scene=at:crypt&phase=0.3&burn=1'), M = () => g.at('cart.map'), warm = () => { const b = M().buf; let n = 0; for (let i = 1; i < b.length; i += 4) if (b[i] === CMAP.CODE.CANDLE) n++; return n; }, ink = () => { const b = M().buf; let n = 0; for (let i = 0; i < b.length; i += 4) if (b[i + 1] === CMAP.CODE.NIGHT || (b[i + 1] === CMAP.CODE.RASTER && b[i] < 120)) n++; return n; };
+  g.at('boardCart')('crypt'); for (let k = 0; k < 60 && !(g.at("seam && seam.stage === 'assemble'")); k++) g.run(0.1); g.run(0.2); const early = ink(); ok(M().V.hole && M().V.hole.some(v => v === 255), 'мир сгорел, а лист цел'); eq(Object.keys(g.at('cart.geo.sprites')).filter(id => ['pizzeria', 'church'].includes(id)), [], 'на листе рисунки сгоревшего:');
+  g.run(6); const full = ink(); ok(early < full * 0.7, `лист встал сразу: ${early} из ${full}`); const n = warm(); ok(n >= 5 && n <= 9, 'тёплых точек на листе: ' + n); { const was = g.at('paperAt')(0.1, 0.1); M().V.hole.fill(255); eq([was, g.at('paperAt')(0.1, 0.1)], [true, false], 'под строкой шёпота бумага, потом прогар:'); }
+  const w = rideGame(); w.at('boardCart')('crypt'); w.run(7); eq([w.at('cart.map.V.hole'), 'pizzeria' in w.at('cart.geo.sprites') || 'crypt' in w.at('cart.geo.sprites')], [null, true], 'мир цел: прогар, рисунки мест:');
+});
+if (WAY.DOORS.ar_123 && WAY.DOORS.st_209) test('поездка · проводка: дверь видна — есть и дело, откуда бы ни собрали мир; огонь ещё далеко — она цела и отвечает; прошёл — распахнута, и первое же нажатие ведёт вниз; кот уходит раньше огня', () => {
+  { const g = rideGame('scene=xy:14690,21080&phase=0.3'), T = g.at('targets').find(t => t.id === 'way:ar_123'); ok(T, 'дверь видна издали, а дела у неё не будет'); const P = WAY.standOf(WAY.DOORS.ar_123); g.stand(P.x, P.y, ...WAY.DOORS.ar_123.at); eq(T.use, 'cart', 'дошёл ногами, а дела нет:'); }
+  const D = WAY.DOORS.st_209, P = WAY.standOf(D), b = BN.burnAt(...D.at), at = more => { const g = rideGame(`scene=xy:${P.x.toFixed(1)},${P.y.toFixed(1)}&phase=0.3${more}`); g.T = g.at('targets').find(t => t.id === 'way:st_209'); g.live = () => g.at('figs').filter(f => f.l && f.l.id === D.thing && !f.left).length; g.S.focus = g.T; return g; };
+  const far = at('&front=' + Math.round(b - 600)); eq(far.live(), 1, 'огонь за шестьсот единиц, а двери уже нет:'); far.at('ACT').use(); eq([far.at('seam'), far.at('deedAge')(D.thing) < 1], [null, true], 'дверь не ответила:');
+  const gone = at('&burn=10'); eq(gone.live(), 0, 'сгорело, а живое стоит:'); gone.at('ACT').use(); eq(gone.at('seam.kind'), 'board', 'дверь распахнута, а первое нажатие вхолостую:');
+  if (WAY.DOORS.ar_139) { const K = WAY.DOORS.ar_139, Q = WAY.standOf(K), kb = BN.burnAt(...K.at), cat = more => rideGame(`scene=xy:${Q.x.toFixed(1)},${Q.y.toFixed(1)}&phase=0.3${more}`).at('figs').filter(f => f.l && f.l.id === 'way_kamch_cat'); const c = cat(''); eq([c.length, c[0].alive], [1, true], 'кота у люка нет или он — вещь:'); const n = cat('&front=' + Math.round(kb - BN.BURN.LEAVE - 60)); ok(n.length === 1 && Number.isFinite(n[0].leave) && !n[0].hang, 'кот горит вместе с люком'); eq(cat('&front=' + Math.round(kb - BN.BURN.LEAVE + 20)).length, 0, 'огонь у люка, а кот сидит:'); }
+});
+// входы: у каждого своя форма — в мере, без слов и чисел; отвечает на первое нажатие и потом стоит открытым; перед порогом — ровно и свободно
+const { eyeWalls: eyeWallsOf } = await import('../tools/eyewalls.mjs'), eyeWallsWay = id => eyeWallsOf(W, { PATH_THINGS: WAY.WAY_THINGS, PATH_BUILDS: WAY.WAY_BUILDS }, MSH.Mesh, id);
+const SFXN = names => new Proxy({}, { get: (_, k) => (...a) => { names.push(String(k)); } });
+for (const d of Object.values(WAY.DOORS)) test(`входы в подземку · ${d.station} (${d.thing})`, () => {
+  const i = WAY.WAY_THINGS.findIndex(l => l.id === d.thing), l = WAY.WAY_THINGS[i]; ok(l, 'двери не от чего открываться: формы ' + d.thing + ' нет'); ok(l.stone && l.path && !l.name && !l.look, 'вход сгорит с эпохой или заговорил');
+  ok(CART_NET.stations.some(s => s.id === d.station), 'такой станции нет'); near(Math.hypot(...d.out), 1, 1e-3, 'наружу — не единичный:'); ok(d.steps >= TRIP.LEAST && d.steps <= 24 && ['stairs', 'rungs', 'lift', 'hatch'].includes(d.how), 'ступени: ' + d.steps + ' ' + d.how);
+  const at = locOf_(d.station), foot = CRT.footOf(at); ok(Math.hypot(d.at[0] - foot.x, d.at[1] - foot.y) < 330, 'вход далеко от своего места: ' + Math.round(Math.hypot(d.at[0] - foot.x, d.at[1] - foot.y)));
+  const P = WAY.standOf(d), hill = (x, z) => W.heightAt(d.at[0] + x, d.at[1] + z) - W.heightAt(...d.at), parts = WAY.WAY_THINGS.map((q, k) => [q, WAY.WAY_BUILDS[k]]).filter(([q]) => q.id === d.thing || q.of === d.thing);
+  // от порога наружу, где встают и куда шагают, — ни упора, ни стены, ни обрыва
+  for (const k of [0, 15, 30, 50]) { const x = P.x + d.out[0] * k, y = P.y + d.out[1] * k; for (const [q, r] of parts) for (const f of r[4]) { const fx = q.x + q.w / 2 + r[3][0], fy = q.y + q.h + r[3][1], b = f.length > 3 ? { x0: fx + f[0] * r[2], x1: fx + f[1] * r[2], y0: fy + f[2] * r[2], y1: fy + f[3] * r[2] } : { x: fx + f[0] * r[2], y: fy + f[1] * r[2], r: f[2] * r[2] }; ok(GAP_(b, x, y) > 4, `${q.id}: в ${k} ед. от места, где встают, упор`); } if (!d.after) ok(!W.isBlocked(x - 6, y - 23, W.locations), `в ${k} ед. от места, где встают, твёрдое`);   // у люка в пепле дома уже нет
+    }
+  // земля под ногами — рельеф или настил входа (o.floor)
+  const under = (x, y) => { for (const [q, r] of parts) { const o = r[6] || {}; if (!o.floor) continue; const lx = x - (q.x + q.w / 2 + r[3][0]), lz = y - (q.y + q.h + r[3][1]), b = o.floorBox || r[5]; if (lx < b[0] || lx > b[1] || lz < b[2] || lz > b[3]) continue; const v = o.floor(lx, lz, Object.assign((u, w) => W.heightAt(q.x + q.w / 2 + r[3][0] + u, q.y + q.h + r[3][1] + w) - W.heightAt(...d.at), { tone: 0.4 })); if (v !== undefined && v !== null) return v; } return W.heightAt(x, y) - W.heightAt(...d.at); };
+  for (let k = 5; k <= 40; k += 5) ok(Math.abs(under(P.x + d.out[0] * k, P.y + d.out[1] * k) - under(P.x + d.out[0] * (k - 5), P.y + d.out[1] * (k - 5))) < 5, `в ${k + 30} ед. от порога круто`);
+  let faces = 0; for (const [q, r] of parts) { const [id, fn, k, , , clear, o = {}] = r, m = new MSH.Mesh(), g = Object.assign((x, z) => hill(x + q.x + q.w / 2 - d.at[0], z + q.y + q.h - d.at[1]), { tone: 0.4 }); fn(m, g, { live: !!o.live, face: 0 }); ok(m.p.every(Number.isFinite), id + ': не число в форме'); faces += m.i.length / 3; eq(k, 1, id + ': мера:'); ok(q.of || (clear && clear.length === 4), id + ': нет поляны');
+    if (!o.live) continue; const mem = {}, said = []; let was = null, jump = 0, top = 0; for (let n = 0; n < 700; n++) { const lm = new MSH.Mesh(); o.live(lm, n, { deed: n < 60 ? Infinity : (n - 60) / 60, done: 0, time: n / 60, wind: 0.4, wx: 1, x: 0, y: 21, z: 40, still: 2, vel: 0, phase: 0.3, seam: false, paper: false, calm: false, sfx: SFXN(said), rise: 0, trips: 0, fx: 0, fz: 1, yaw: 0, az: 0, el: 0.5, sun: 1, sky: {} }, g, mem); ok(lm.p.every(Number.isFinite), id + ': не число в живом, кадр ' + n); top = Math.max(top, lm.i.length / 3); if (was && was.length === lm.p.length) { let m2 = 0; for (let j = 0; j < was.length; j += 3) m2 = Math.max(m2, Math.hypot(lm.p[j] - was[j], lm.p[j + 1] - was[j + 1], lm.p[j + 2] - was[j + 2])); jump = Math.max(jump, m2); } was = lm.p.slice(); }
+    ok(top <= 1500, id + ': живых граней ' + top); ok(jump < 6, id + ': рывок ' + jump.toFixed(1)); ok(said.length <= 8, id + ': звуков за ответ ' + said.length);
+    // отвечает: через секунду-две после нажатия живое стоит не так, как без него, — в тот же миг, при том же ветре; и сгоревшим собирается тоже
+    if (id === d.thing) { const pose = deed => { const lm = new MSH.Mesh(), mm = {}; for (let n = 0; n <= 120; n++) { lm.clear(); o.live(lm, n, { deed: deed ? n / 60 : Infinity, done: 0, time: n / 60, wind: 0, wx: 1, x: 0, y: 21, z: 40, still: 2, vel: 0, phase: 0.3, seam: false, paper: false, calm: false, sfx: SFXN([]), rise: 0, trips: 0, fx: 0, fz: 1, yaw: 0, az: 0, el: 0.5, sun: 1, sky: {} }, g, mm); } return lm.p.slice(); }, a = pose(false), b = pose(true); let far = a.length === b.length ? 0 : 99; if (!far) for (let j = 0; j < a.length; j++) far = Math.max(far, Math.abs(a[j] - b[j])); ok(far > 0.5, id + ': на первое нажатие не отвечает — сдвиг ' + far.toFixed(2)); } }
+  ok(faces <= 4200, 'граней ' + faces);
+  for (const [q, r] of parts) { const m = new MSH.Mesh(), g = Object.assign((x, z) => hill(x + q.x + q.w / 2 - d.at[0], z + q.y + q.h - d.at[1]), { tone: 0.4 }); r[1](m, g, { live: !!(r[6] || {}).live, hot: true, face: 0 }); ok(m.p.every(Number.isFinite), r[0] + ': не число в сгоревшей форме'); }
+  const S = eyeWallsWay(d.thing).filter(s => s.x * d.out[0] + s.z * d.out[1] > -20); ok(!S.length, `глаз у самой грани или за ней: ${S.slice(0, 4).map(s => `[${s.x.toFixed(0)}, ${s.z.toFixed(0)}] ближе ${s.d.toFixed(1)}, точек ${s.n}, ${s.row}`).join('; ')}`);   // дальше двадцати за порогом — уже стена самого дома: туда не попасть
+});
+test('входы в подземку · свод: без слов и чисел, без чужих красок; у «Вавилона» — только в пепле; станция открывается своей дверью, дверь — своей вещью', () => {
+  const S = readdirSync(new URL('../proto3d/', import.meta.url)).filter(f => /^way(_\w+|kit)\.js$/.test(f)).map(f => [f, read('../proto3d/' + f)]); ok(S.length >= 14, 'файлов входов: ' + S.length); for (const [n, s] of S) ok(!/setType|signLetter|fillText|strokeText|glyph/i.test(s.replace(/\/\/.*$/gm, '')), n + ': на входе надпись');
+  for (const [k, d] of Object.entries(WAY.DOORS)) eq([k, WAY.WAY_THINGS.filter(l => l.id === d.thing).length], [d.station, 1], k + ': дверь не своя:'); eq(new Set(WAY.WAY_THINGS.map(l => l.id)).size, WAY.WAY_THINGS.length, 'две вещи с одним именем:');
+  ok(WAY.WAY_THINGS.some(l => l.after), 'люка в пепле нет'); for (const l of WAY.WAY_THINGS) { ok(l.id.startsWith('way_') && l.way, l.id + ': не вход'); if (l.after) { eq(l.after, 'pizzeria', l.id + ': в пепле чего?'); ok(WAY.DOORS.pizzeria && WAY.DOORS.pizzeria.after === 'pizzeria', 'дверь в пепле открыта и в целом доме'); } }
+  for (const q of WAY.WAY_THINGS.filter(l => !l.of)) for (const w of WAY.WAY_THINGS.filter(l => !l.of && l !== q)) ok(Math.hypot(q.x - w.x, q.y - w.y) > 300, q.id + ' и ' + w.id + ' рядом');
+});
 // ── ВЕЩИ ПУТЕЙ (pathways.js, archadds.js) и ТИХАЯ ЗАПИСЬ ПЕРВОГО ПУТИ (firstwalk.js) ── слово автора 28.12: «и дальше по очереди го думать и делать объекты»
 test('первый путь: пишется один раз, от двери до костра, с остановкой и оглядкой; упал, ушёл под землю, вернулся в дом — не путь; битое не читается', () => {
   // вышел, прошёл сто двадцать единиц, постоял четыре секунды и обернулся, дошёл, сел
@@ -11951,7 +12111,7 @@ test('вещи путей · огонь и первая сборка: камен
   PFI.filHome(); const B = PFI.BOARDS.north, [mx, mz] = B.w(...B.man), cold = new Mesh(), hot = new Mesh(), mem = {}; let n = 0; PFI.buildBoard('north')(cold, () => 0, {}); PFI.buildBoard('north')(hot, () => 0, { hot: true }); ok(hot.count > cold.count + 20, 'на пожарище нет следа фигуры');
   for (let i = 0; i < 400; i++) { const m = new Mesh(); PFI.liveBoard('north')(m, i * 3, { x: mx, z: mz + 80, fx: 0, fz: i < 200 ? -1 : 1, sfx: { tock: () => n++ } }, () => 0, mem); } eq([PFI.manGone('north')(), n], [false, 0], 'ушла, а стоит:'); PFI.buildBoard('north')(new Mesh(), () => 0, {});
   // первая сборка страницы: часа и места у странника ещё нет — берутся час и середина сцены
-  ok(/far: Math\.hypot\(FROM\[0\] - gx, \(FROM\[1\] - gy\) \* ZS\), hot: as === 'burning', phase: ph0, rise: solFar\(\) \}/.test(mn), 'вещам отдан час или место, которых ещё нет');
+  ok(/far: Math\.hypot\(FROM\[0\] - gx, \(FROM\[1\] - gy\) \* ZS\), hot: burnt, phase: ph0, rise: solFar\(\) \}/.test(mn) && /const burnt = as === 'burning' && \(!l\.way \|\| F0 > spot\.b\);/.test(mn), 'вещам отдан час или место, которых ещё нет');
   // без записи в браузере повозка стоит, где встала в этот раз
   PSU.sunForget(); const set = localStorage.setItem; localStorage.removeItem('ardet3d_sun'); try { localStorage.setItem = () => { throw new Error('нельзя'); }; eq([PSU.stopAt(0.61, true), PSU.stopAt(0.2, true)], [0.61, 0.61], 'без памяти упоры уехали:'); } finally { localStorage.setItem = set; PSU.sunForget(); }
   ok(/const q = R\.models\.get\(f\.own\); if \(q\) q\.on = !out; continue;/.test(mn), 'своя модель не гаснет'); ok(/if \(lit \|\| d > w\.drop\)/.test(mn), 'надпись стоит на горящей стене'); ok(/\['adds', vol\], \['skyline', vol\], \['skyline-iron', vol\], \['skyline-stone', vol\], \['forms-wood', vol\], \.\.\.walls\.map\(w => \[w\.key, vol && w\.on\]\)/.test(mn), 'без объёма прибавки и надписи висят');
@@ -12193,7 +12353,7 @@ test('рисовки колец · примерка: новая рисовка �
   for (const Q of LOOK_ALL) { const Z = lookStand(Q), left = () => [Z.G.live.tex.size, Z.G.live.buf.size, Z.G.live.vao.size, Z.G.live.alien.length], was = left(); let e = ''; try { Z.R.rehearse(Z.F, Q); } catch (q) { e = q.message; } eq([Q.key, e, left(), Z.R.look], [Q.key, '', was, null], 'примерка — рисовка, ошибка, картинок, буферов, наборов, чужих, кто печатает:'); }
   // на примерке — ни одной чужой ручки, и кадр после неё прежний; своя рисовка и пустота не примеряются
   eq([...new Set(A.G.log.filter(e => e.u && !e.own).map(e => e.u))], [], 'ручки отданы чужой программе:'); eq(A.frame(), WAS, 'кадр после примерки:'); A.R.setLook(L); A.G.log.length = 0; A.R.rehearse(A.F, L); A.R.rehearse(A.F, null); A.R.rehearse(null, LOOKM.LOOKS.plastic); eq(A.G.log.length, 0, 'та же, пустая и без прошлого кадра примеряются:');
-  ok(/for \(const _ of R\.warmLook\(lookHere\(\)\)\) await nextFrame\(\);\n  if \(lastF\) R\.rehearse\(\{ \.\.\.lastF, noiseTex \}, lookHere\(\)\);\n  S\.busy = false;/.test(read('../proto3d/main.js')), 'программы новой рисовки собираются не под изнанкой');
+  ok(/for \(const _ of R\.warmLook\(lookHere\(\)\)\) await nextFrame\(\);\n  if \(worldF\) R\.rehearse\(\{ \.\.\.worldF, noiseTex \}, lookHere\(\)\);\n  S\.busy = false;/.test(read('../proto3d/main.js')), 'программы новой рисовки собираются не под изнанкой');
   // идут из-за огня домой: на изнанке — распад, и примерка его ленту не рвёт — решётка второй раз строкой не ложится
   { const [B, C] = [0, 1].map(() => lookStand(L)), n = (Z, t) => { Z.frame({ rot: { k: 0.6, tick: t, calm: true } }); return Z.G.log.filter(e => e.see).map(e => Object.keys(e.see).join('+')); }; for (let t = 100; t <= 2100; t += 100) for (const Z of [B, C]) n(Z, t); [...B.R.warmLook(L)]; B.R.rehearse(B.F, L); for (const t of [2101, 2110, 2160]) eq(n(B, t), n(C, t), 'примерка сбила печать распада — проходы кадра:'); }
 });

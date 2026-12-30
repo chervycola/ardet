@@ -335,8 +335,23 @@ export function croak(level = 1, at = 0) {
   burst('bandpass', 1100, 1.4, [[0.03, 0.04 * level], [0.36, 0]], at);
 }
 // плечом в крест: глухо — не шатается
-export function thud(level = 1) { if (!ensure()) return; tone(95, 55, 0.22, 0.16 * level); burst('lowpass', 380, 1, [[0.006, 0.1 * level], [0.16, 0]]); }
+export function thud(level = 1, at = 0) { if (!ensure()) return; tone(95, 55, 0.22, 0.16 * level, at); burst('lowpass', 380, 1, [[0.006, 0.1 * level], [0.16, 0]], at); }
 // вентиль прикипел: железо тянет и не идёт, в конце — сухой щелчок
+// спуск и подъём вагонетки (carttrip.js): по шагу на ступень. stairs — подошва по камню, rungs — ладонь и подошва по железу, hatch — как ступени, но дощатые и гулкие, lift — клеть идёт на канатах: гул лебёдки, скрип, удар
+// посадки. Вниз каждый шаг глуше и ниже — наверх светлее; весь ряд ставится сразу, часами звука: пока собирается место, кадры стоят
+export function climb(n, how = 'stairs', up = false, gap = 0.3) {
+  if (!ensure()) return;
+  if (how === 'lift') {
+    const T = n * gap, b = burst('lowpass', up ? 110 : 150, 3, [[0.25, 0.1], [Math.max(0.4, T - 0.3), 0.09], [T, 0]]); b.b.frequency.linearRampToValueAtTime(up ? 160 : 90, b.t0 + T);
+    tone(up ? 48 : 58, up ? 62 : 44, T, 0.05, 0.05, 'triangle'); for (let t = 0.35; t < T - 0.2; t += 0.62) burst('bandpass', 500 + Math.random() * 240, 9, [[0.05, 0.03], [0.22, 0]], t + Math.random() * 0.12);
+    tone(95, 52, 0.26, 0.14, T); burst('lowpass', 420, 1, [[0.006, 0.09], [0.2, 0]], T); return;
+  }
+  for (let i = 0; i < n; i++) {
+    const at = 0.06 + i * gap + (Math.random() - 0.5) * 0.04, k = up ? (i + 1) / n : 1 - i / n, lv = 0.4 + 0.6 * k, r = 0.92 + Math.random() * 0.16;
+    if (how === 'rungs') { tone(620 * r * (0.8 + 0.2 * k), 560 * r, 0.22, 0.035 * lv, at, 'triangle'); burst('bandpass', (1500 + 700 * k) * r, 5, [[0.003, 0.05 * lv], [0.07, 0]], at); if (i % 2) burst('lowpass', 300, 1, [[0.01, 0.04 * lv], [0.09, 0]], at + 0.05); }
+    else { const w = how === 'hatch' ? 0.8 : 1; tone(120 * r * w, 70 * w, 0.11, 0.085 * lv, at); burst('lowpass', (520 + 900 * k) * r * w, 0.9, [[0.005, 0.085 * lv], [0.1, 0]], at); burst('highpass', 2600, 0.7, [[0.03, 0.012 * lv], [0.1, 0]], at + 0.05); }
+  }
+}
 export function strain(level = 1) {
   if (!ensure()) return;
   const t0 = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), b = filt('bandpass', 300, 6);

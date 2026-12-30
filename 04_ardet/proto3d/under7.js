@@ -15,6 +15,7 @@ import { C } from './mesh.js';
 import { UNDER_TEXT } from '../src/content/underside.js';
 import { MURMURS, FROST, FROST_FOREIGN, FROST_LINE, DUTY_POUR, DUTY_SHIFT, DUTY_LINE, WD_SILENCE, metLine } from '../src/world/underside.js';
 import { useTexts } from '../src/world/useActions.js';
+import { buildHatches, floorRound, hatchBlocks, hatchHoles, lineStarts, lineTargets } from './way_under.js';   // люк на линию
 
 const T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -45,7 +46,7 @@ const driftY = z => U7.TOP - (U7.TOP - U7.FLOOR) * clamp((z - U7.DRIFT.flat) / (
 export function u7Floor(X, Z) {
   const D = U7.DRIFT, V = U7.VEIN, K = U7.KAPT, W = U7.WD, H = U7.HEAT, F = U7.FLOOR;
   if (X > D.x0 && X < D.x1 && Z > D.z0 + 2 && Z <= D.z1) return driftY(Z);
-  if (X > V.x0 + 4 && X < V.x1 - 2 && Z > V.z0 + 4 && Z < V.z1 - 4) return F;
+  if (X > V.x0 + 4 && X < V.x1 - 2 && Z > V.z0 + 4 && Z < V.z1 - 4) return hatchBlocks('u7', X, Z) ? null : F;   // у стены против лаза — люк на линию
   if (X > K.x0 + 4 && X < K.x1 - 4 && Z >= V.z1 - 4 && Z < K.z1 - 4) {
     if (Math.hypot(X - U7.REEL.x, Z - U7.REEL.z) < U7.REEL.r + 3) return null;
     const S = U7.STOVE; if (X > S.x0 - 3 && X < S.x1 + 3 && Z > S.z0 - 3 && Z < S.z1 + 3) return null;
@@ -155,6 +156,7 @@ export function u7Targets() {
     { id: 'u_frost_line', X: V.x1 - 2, Y: F + 34, Z: (U7.WD.d0 + U7.WD.d1) / 2, r: 24, ...U7_TEXT.frostLine, use: 'read', useLabel: '❄ дочитать, не выдохнув' },
     { id: 'u_capsule', X: (U7.CAPS.x0 + U7.CAPS.x1) / 2, Y: F + 16, Z: (U7.CAPS.z0 + U7.CAPS.z1) / 2, r: 34, name: UNDER_TEXT.u_capsule.name, look: UNDER_TEXT.u_capsule.look, capsule: true },
     { id: 'u_meter', X: U7.METER.x - 2, Y: F + U7.METER.y - 6, Z: U7.METER.z, r: 14, ...U7_TEXT.meter },
+    ...lineTargets('u7'),                                                    // люк на линию (way_under.js) — без слов
   ];
 }
 
@@ -167,9 +169,9 @@ export function buildU7(m) {
   const floorQ = (x0, x1, z0, z1, y, o) => m.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], o);
   const frostTone = c => 0.4 + 0.42 * c;                                       // бетон в инее: белеет к морозу
   // кабели на кронштейнах вдоль стены жилы (канон: «кабели на кронштейнах»)
-  const cablesX = (z, x0, x1, side) => {
+  const cablesX = (z, x0, x1, side, from = 10) => {
     for (const y of [14, 18, 22]) m.tube([[x0, F + y, z - side * 2], [x1, F + y, z - side * 2]], 0.9, 4, T(0.22, { id: 30 }));
-    for (let x = x0 + 10; x < x1; x += V.rib) m.box(x - 0.6, F + 12, z - side * 4, x + 0.6, F + 24, z, T(0.3, { id: 31 }));
+    for (let x = x0 + from; x < x1; x += V.rib) m.box(x - 0.6, F + 12, z - side * 4, x + 0.6, F + 24, z, T(0.3, { id: 31 }));
   };
 
   // ── лаз: под дном морозилки площадка, скобы вверх, иней стрелкой вниз; штрек вниз к жиле, по стенам кабели «прочего» ──
@@ -189,7 +191,7 @@ export function buildU7(m) {
   // ── жила: кабельный коллектор, свод, иней гуще к востоку; на южной стене — опись инеем ──
   for (let x = V.x0; x < V.x1; x += 40) {
     const xa = x, xb = Math.min(x + 40, V.x1), c = u7Cold((xa + xb) / 2, (V.z0 + V.z1) / 2), o = T(frostTone(c), { id: 20 });
-    floorQ(xa, xb, V.z0, V.z1, F, T(0.28 + 0.4 * c, { id: 21 }));
+    floorRound(xa, xb, V.z0, V.z1, hatchHoles('u7'), (x0, x1, z0, z1) => floorQ(x0, x1, z0, z1, F, T(0.28 + 0.4 * c, { id: 21 })));   // с вырезом под люк
     floorQ(xa, xb, V.z0, V.z1, F + V.h, o);
     if (xb <= -D.wall || xa >= D.wall) wallZ(V.z0, xa, xb, F, F + V.h, o);
     else { if (xa < -D.wall) wallZ(V.z0, xa, -D.wall, F, F + V.h, o); if (xb > D.wall) wallZ(V.z0, D.wall, xb, F, F + V.h, o); wallZ(V.z0, -D.wall, D.wall, F + D.h, F + V.h, o); }
@@ -199,7 +201,9 @@ export function buildU7(m) {
     for (const [p, q] of segs) wallZ(V.z1, p, q, F, F + V.h, o);
     for (const [a, b] of opens) if (xa < b && xb > a) wallZ(V.z1, Math.max(xa, a), Math.min(xb, b), F + (a === K.x0 ? K.h : H.h), F + V.h, o);
   }
-  cablesX(V.z0, V.x0, V.x1, -1);
+  // проём лаза кабели обходят поверху, под сводом: лаз открыт, и с него видно жилу до стены
+  const GAP = D.wall + 6; cablesX(V.z0, V.x0, -GAP, -1); cablesX(V.z0, GAP, V.x1, -1, 8);
+  for (const [k, y] of [14, 18, 22].entries()) { const xs = D.wall + 1.6 + k * 1.9, yt = F + V.h - 1.1 - (k & 1) * 1.9, zt = V.z0 + 1.4 + (k >> 1) * 1.9; m.tube([[-GAP, F + y, V.z0 + 2], [-xs, F + y, V.z0 + 2], [-xs, yt, zt], [xs, yt, zt], [xs, F + y, V.z0 + 2], [GAP, F + y, V.z0 + 2]], 0.9, 4, T(0.22, { id: 30 })); }
   // западный конец — решётка (к крипте; не пройти); восточный — стена с проёмом криосклепа
   wallX(V.x0, V.z0, V.z1, F, F + V.h, T(0.4, { id: 22 }));
   for (let z = V.z0 + 4; z < V.z1; z += 5) m.box(V.x0 + 1, F, z - 0.5, V.x0 + 2, F + V.h - 2, z + 0.5, T(0.2, { id: 23 }));
@@ -286,6 +290,7 @@ export function buildU7(m) {
   m.tri([0.6, 0.6, -0.4], [1.2, 0.6, 0.4], [1.0, 1.8, 0], { tone: 0.2, code: 0, id: 87 }); m.tri([-0.6, 0.6, -0.4], [-1.2, 0.6, 0.4], [-1.0, 1.8, 0], { tone: 0.2, code: 0, id: 87 });
   m.pop();
   m.tube([[ct.x - 2.4, cy + 0.6, ct.z + 1], [ct.x - 1, cy + 0.6, ct.z + 3], [ct.x + 1.6, cy + 0.5, ct.z + 2.6]], 0.55, 4, T(0.2, { id: 87 }));   // хвост обёрнут
+  buildHatches(m, 'u7');                                                     // люк на линию — у стены против лаза
   return m;
 }
 
@@ -371,4 +376,4 @@ export function buildWindowFrost(m, c, thin) {
 }
 
 // ── место для движка изнанки (main.js): вход наверху, старт, пол, где стоит, мороз, вещи, формы, носитель, шёпоты ──
-export const PLACE_U7 = { key: 'u7', entrance: 'park_freezer', start: U7.START, floor: u7Floor, area: u7Area, cold: u7Cold, targets: u7Targets, build: buildU7, medium: u7Medium, whispers: a => U7_WHISPERS[a] || null };
+export const PLACE_U7 = { key: 'u7', entrance: 'park_freezer', start: U7.START, starts: lineStarts('u7'), floor: u7Floor, area: u7Area, cold: u7Cold, targets: u7Targets, build: buildU7, medium: u7Medium, whispers: a => U7_WHISPERS[a] || null };

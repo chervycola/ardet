@@ -21,6 +21,7 @@ import { C } from './mesh.js';
 import { UNDER_TEXT } from '../src/content/underside.js';
 import { MURMURS, BLOOM_LINE, HERB_LINE, answerOf } from '../src/world/underside.js';
 import { useTexts } from '../src/world/useActions.js';
+import { lineStarts, lineTargets } from './way_under.js';                    // обратно на линию — у торца среза
 
 const T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
 const LIME_T = 0.78;                                                      // известняк кирпича схрона
@@ -254,7 +255,7 @@ export function buildU2(m, visits = U2_STATE.visits || 0) {
     m.box(Tb.x0 + 4, FT, za, Tb.x0 + 6, FT + 0.8, zb, T(0.22, { id: 23 })); m.box(Tb.x1 - 6, FT, za, Tb.x1 - 4, FT + 0.8, zb, T(0.22, { id: 23 }));   // лотки по краям
   }
   wallZ(Tb.z1, Tb.x0 - 2, Tb.x1 + 2, FT, Tb.cy + Tb.r, T(0.4, { id: 24 }));
-  for (const zc of [Tb.c0, Tb.c1]) {                                                                                  // торцы последних колец
+  for (const zc of [Tb.c0, Tb.c1]) {                                                                                  // торцы последних колец; у северного — «на линию» (way_under.js HATCHES.u2)
     for (let k = 0; k < 14; k++) {
       const a = th0 + (Math.PI - 2 * th0) * k / 14, b = th0 + (Math.PI - 2 * th0) * (k + 1) / 14, r0 = Tb.r, r1 = Tb.r + 14;
       m.quad([Tb.cx + r0 * Math.cos(a), Tb.cy + r0 * Math.sin(a), zc], [Tb.cx + r0 * Math.cos(b), Tb.cy + r0 * Math.sin(b), zc], [Tb.cx + r1 * Math.cos(b), Tb.cy + r1 * Math.sin(b), zc], [Tb.cx + r1 * Math.cos(a), Tb.cy + r1 * Math.sin(a), zc], T(0.62, { id: 25 }));
@@ -489,5 +490,5 @@ export function buildDiggers(m, lights) {
 
 // ── место для движка изнанки (main.js): вход наверху по стороне (запад — колоннада, восток — собор; собор движок находит по
 // миру), старт по стороне, пол, где стоит, мороз (нет), вещи, формы, носитель, шёпоты ──
-export const PLACE_U2 = { key: 'u2', entrance: 'colonnade', entrances: { west: 'colonnade', east: null }, start: U2.START_W, starts: { west: U2.START_W, east: U2.START_E },
-  floor: (X, Z) => u2Floor(X, Z), area: u2Area, cold: () => 0, targets: u2Targets, build: buildU2, medium: u2Medium, whispers: a => U2_WHISPERS[a] || null };
+export const PLACE_U2 = { key: 'u2', entrance: 'colonnade', entrances: { west: 'colonnade', east: null }, start: U2.START_W, starts: { west: U2.START_W, east: U2.START_E, ...lineStarts('u2') },
+  floor: (X, Z) => u2Floor(X, Z), area: u2Area, cold: () => 0, targets: () => [...u2Targets(), ...lineTargets('u2')], build: buildU2, medium: u2Medium, whispers: a => U2_WHISPERS[a] || null };

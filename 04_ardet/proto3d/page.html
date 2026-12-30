@@ -89,14 +89,19 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 #p3ghost { left: calc(max(16px, env(safe-area-inset-left, 0px)) + 18px); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); width: 112px; height: 112px;
   border: 1px solid var(--bone); box-shadow: 0 0 0 1px var(--night), inset 0 0 0 1px var(--night); }
 #p3ghost i, #p3swipe i { position: absolute; width: 22px; height: 22px; background: var(--bone); box-shadow: 0 0 0 1px var(--night); }
-#p3ghost i { left: 50%; top: 50%; margin: -11px 0 0 -11px; animation: p3nudge 1.7s ease-in-out 0.8s 2; }
+#p3ghost i { left: 50%; top: 50%; margin: -11px 0 0 -11px; }
+/* ход ручки начинается вместе с подсказкой, а не с загрузкой страницы: там он отыгрывал впустую, и на экране стоял неподвижный квадрат (30.12). В узле вагонетки — вбок: повернуть круг */
+#p3.hintwalk #p3ghost i, #p3.hintride #p3ghost i { animation: p3nudge 1.7s ease-in-out 0.8s 3; }
+#p3.hintturn #p3ghost i { animation: p3nudgeX 1.9s ease-in-out 0.6s 4; }
 #p3swipe { right: calc(max(16px, env(safe-area-inset-right, 0px)) + 22px); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 108px; height: 0; border-top: 2px solid var(--bone); box-shadow: 0 0 0 1px var(--night); }
-#p3swipe i { right: -11px; top: -12px; animation: p3swipe 1.7s ease-in-out 1.2s 2; }
+#p3swipe i { right: -11px; top: -12px; }
+#p3.hintlook #p3swipe i { animation: p3swipe 1.7s ease-in-out 1.2s 2; }
 @keyframes p3nudge { 0%, 100% { transform: translateY(0); } 40%, 62% { transform: translateY(-40px); } }
+@keyframes p3nudgeX { 0%, 100% { transform: translateX(0); } 20%, 34% { transform: translateX(-40px); } 60%, 76% { transform: translateX(40px); } }
 @keyframes p3swipe { 0%, 100% { transform: translateX(0); } 45%, 62% { transform: translateX(-108px); } }
-@media (hover: none) and (pointer: coarse) { #p3ghost, #p3swipe { display: block; } #p3.hintwalk #p3ghost, #p3.hintlook #p3swipe { opacity: 0.42; } }
-#p3.looking #p3ghost, #p3.looking #p3swipe, #p3.waking #p3ghost, #p3.waking #p3swipe, #p3.cart #p3ghost, #p3.cart #p3swipe, #p3.bare #p3ghost, #p3.bare #p3swipe { visibility: hidden; }
-@media (prefers-reduced-motion: reduce) { #p3ghost i, #p3swipe i { animation: none; } #p3keys, #p3ghost, #p3swipe { transition: none; } }
+@media (hover: none) and (pointer: coarse) { #p3ghost, #p3swipe { display: block; } #p3.hintwalk #p3ghost, #p3.hintride #p3ghost, #p3.hintturn #p3ghost, #p3.hintlook #p3swipe { opacity: 0.42; } }
+#p3.looking #p3ghost, #p3.looking #p3swipe, #p3.waking #p3ghost, #p3.waking #p3swipe, #p3.cart:not(.hintride):not(.hintturn) #p3ghost, #p3.cart #p3swipe, #p3.bare #p3ghost, #p3.bare #p3swipe { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #p3 #p3ghost i, #p3 #p3swipe i { animation: none; } #p3keys, #p3ghost, #p3swipe { transition: none; } }
 #p3.bare #p3bar, #p3.bare #p3foot, #p3.bare #p3cap { display: none; }
 #p3.looking #p3foot, #p3.palm #p3foot { visibility: hidden; }   /* бумага; рука с угольком (ember.js) — восемь секунд без подписей */
 #p3.waking #p3bar, #p3.waking #p3foot, #p3.waking #p3cap { visibility: hidden; }   /* пробуждение: до открытия глаз на экране ни строки */
@@ -170,6 +175,9 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 @keyframes p3ghostW { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(0.7px, -0.5px); } }
 @media (prefers-reduced-motion: reduce) { #p3whisper.near, #p3whisper.wall { animation: none; } }
 @media (prefers-reduced-motion: reduce) { #p3whisper.thing, #p3whisper.side, #p3under { animation: none; } }
+/* на листе вагонетки — тушью с костяной каймой: кость на бумаге цвета кости была серым пятном (1,6:1; 30.12). Под прогаром строка остаётся костью */
+#p3whisper.ink { color: rgba(13, 11, 10, 0.9); text-shadow: 1.6px -1.2px 0 rgba(13, 11, 10, 0.2), 0 0 1px #D9CFB8, 0 0 1px #D9CFB8, 0 0 2px #D9CFB8, 0 0 2px #D9CFB8, 0 0 3px #D9CFB8, 0 0 5px #D9CFB8, 0 0 8px #D9CFB8; }
+#p3whisper.ink.wall { font-size: 17px; font-weight: 500; }
 #p3.waking #p3whisper, #p3.looking #p3whisper { visibility: hidden; }
 /* строка под ногами (proto3d/rest.js) — на тридцатой секунде покоя, живёт четыре. Без носителя: призрачно, с двойником и той же каймой, что у шёпота.
    Кегль и вес — на ступень больше шёпота, а на большом экране растут с кадром: её читают за четыре секунды. Стоит над подписью вещи и
@@ -200,6 +208,19 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 body:has(#p3.cart) #ardetRadioWrap, body:has(#p3.cart) #ardetRadioPanel { display: none; }
 #p3.cart #p3bKnock { background: var(--night); border-color: var(--night); box-shadow: 0 0 0 1px var(--bone); }
 #p3.cart #p3bKnock:active { background: var(--bone); color: var(--night); }
+/* стоянка в игре: имя места и дела — столбиком в правом нижнем углу, над «Q стук»: внизу посередине — южный край диска и отель. Всё непрозрачное, как кнопка стука.
+   Закрытая станция не поддаётся — подпись коротко дёргается */
+#p3.cart #p3at, #p3.cart #p3acts { flex-direction: column; align-items: flex-end; gap: 8px; }
+#p3.cart #p3name, #p3.cart #p3acts button { background: var(--night); color: var(--bone); border-color: var(--night); box-shadow: 0 0 0 1px var(--bone); }
+#p3.cart #p3acts button:active { background: var(--bone); color: var(--night); }
+#p3.cart #p3bUse { order: -1; }
+#p3.cart #p3at { max-width: 74vw; }
+#p3.cart #p3name { white-space: nowrap; }   /* в две строки имя закрывало узелок соседней станции */
+#p3.cart.upper #p3look { bottom: auto; top: calc(22px + env(safe-area-inset-top, 0px)); }   /* уголёк в нижней половине листа — бумажка сверху */
+#p3.cart #p3at.no { animation: p3no 0.16s linear 2; }
+@keyframes p3no { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@media (hover: none) and (pointer: coarse) { #p3.cart #p3at, #p3.cart #p3acts { gap: 14px; } }   /* поля касаний соседних кнопок не ложатся друг на друга */
+@media (prefers-reduced-motion: reduce) { #p3.cart #p3at.no { animation: none; outline: 1px solid var(--night); } }
 /* лист игры (build.js --ardet3d; proto3d/shell.js): кнопки пробы убраны, пока не позвали (⋯ или 0); справа — ярлык музыки */
 #p3.game #p3bar, #p3.game #p3cap { display: none; }
 #p3.game.dbg #p3bar { display: flex; right: calc(58px + env(safe-area-inset-right, 0px)); left: calc(52px + env(safe-area-inset-left, 0px)); }

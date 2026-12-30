@@ -25,6 +25,7 @@ import { UNDER_TEXT } from '../src/content/underside.js';
 import { MURMURS, JOURNAL_TEXT, DRILL_LINE, OFF_LINE, SIGNED_LOOK } from '../src/world/underside.js';
 import { useTexts } from '../src/world/useActions.js';
 import { UNDER_FONT } from '../src/render/underside.js';
+import { lineStarts, lineTargets } from './way_under.js';                    // обратно на линию — у торца среза
 import { ONK, ONK_STATE, ONK_AREAS, onkArea, onkFloor, onkEcho, ONK_WHISPERS, onkTargets, buildOnkalo, MOSS_PACE } from './under6.js';
 
 const T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
@@ -310,7 +311,7 @@ export function buildU4(m) {
     floorQ(xa, xb, -L.half - 1, L.half + 1, F, T(0.3, { id: 62 }));
     if (!openS) m.box(xa, F, L.half - 5, xb, F + 0.8, L.half - 3, T(0.22, { id: 63 })); m.box(xa, F, -L.half + 3, xb, F + 0.8, -L.half + 5, T(0.22, { id: 63 }));
   }
-  for (const xc of [L.c0, L.c1]) for (let k = 0; k < 14; k++) {                                                                       // торцы колец у среза
+  for (const xc of [L.c0, L.c1]) for (let k = 0; k < 14; k++) {                                                                       // торцы колец у среза; у западного — «на линию» (way_under.js HATCHES.u4)
     const a = th0 + (Math.PI - 2 * th0) * k / 14, b = th0 + (Math.PI - 2 * th0) * (k + 1) / 14, r0 = L.r, r1 = L.r + 14;
     m.quad([xc, L.cy + r0 * Math.sin(a), r0 * Math.cos(a)], [xc, L.cy + r0 * Math.sin(b), r0 * Math.cos(b)], [xc, L.cy + r1 * Math.sin(b), r1 * Math.cos(b)], [xc, L.cy + r1 * Math.sin(a), r1 * Math.cos(a)], T(0.62, { id: 64 }));
   }
@@ -580,10 +581,11 @@ export function buildScribe(m, writing, tk) {
 // ── место для движка изнанки (main.js): два конца — запад (подвал завода), восток (задняя дверь вагона 89 6), старт по концу ──
 // Онкало (этап 6.2) — штрек на юг от линии и зал в граните: его места проверяются раньше мест убежища; в зале — граница
 // бездны: ход по стуку сердца (шаг 0,85, превышение гасится), эхо гранита — дольше всех
-export const PLACE_U4 = { key: 'u4', entrance: 'factory_cellar', entrances: { west: 'factory_cellar', east: 'carriage_89' }, start: U4.START_W, starts: { west: U4.START_W, east: U4.START_E },
+const LINE_SEEN = new Set(['', 'cut', 'line']);
+export const PLACE_U4 = { key: 'u4', entrance: 'factory_cellar', entrances: { west: 'factory_cellar', east: 'carriage_89' }, start: U4.START_W, starts: { west: U4.START_W, east: U4.START_E, ...lineStarts('u4') },
   floor: (X, Z) => (onkArea(X, Z, U4.LINE.half) ? onkFloor(X, Z, U4.FLOOR, U4.LINE.half) : u4Floor(X, Z)),
   area: (X, Z) => onkArea(X, Z, U4.LINE.half) || u4Area(X, Z), cold: () => 0,
-  targets: () => u4Targets().map(t => (t.shown ? t : { ...t, shown: () => !ONK_AREAS.has(ONK_STATE.area) })).concat(onkTargets(U4.FLOOR)),   // сквозь гранит вещей убежища не видно
+  targets: () => u4Targets().map(t => (t.shown ? t : { ...t, shown: () => !ONK_AREAS.has(ONK_STATE.area) })).concat(onkTargets(U4.FLOOR), lineTargets('u4', () => LINE_SEEN.has(ONK_STATE.area))),   // сквозь гранит вещей убежища не видно; торец линии — только из неё и со среза
   build: m => { buildU4(m); buildOnkalo(m, U4.FLOOR, U4.LINE); return m; }, medium: a => (a === 'onkalo' ? 'charcoal' : u4Medium(a)),   // зал — бездна: уголь
   whispers: a => ONK_WHISPERS[a] || U4_WHISPERS[a] || null, echo: a => (ONK_WHISPERS[a] ? onkEcho(a) : u4Echo(a)),
   heart: a => a === 'onkalo', pace: a => (a === 'onkalo' ? MOSS_PACE : 1), drip: a => a !== 'onkalo', draft: (a, d) => (a === 'onkalo' ? 0 : d) };   // в бездне ни капели, ни сквозняка

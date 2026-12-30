@@ -40,9 +40,9 @@ const TAU = 2 * Math.PI, EPS = 1e-6;
 export const CART = {
   T: 1.0, WORK: 0.35, DV: 70, VMAX: 380, TAU: 16, B: 160,   // размах, рабочая часть, толчок, предел рычага, накат, тормоз
   STOP: 5,                                                  // тише этого накат встаёт: ниже пешего шага (46) в десять раз — ход кончился
-  LATCH: 0.5, TURN: 0.8, REVERSE: 0.6,                      // защёлка круга, поворот на устье, разворот на стоянке («назад» держать)
+  LATCH: 0.5, TURN: 0.8, REVERSE: 0.35,                     // защёлка круга, поворот на устье, разворот на стоянке («назад» держать; у упора — сразу)
   WAIT: 0.3,                                                // держат A/D после щелчка храповика — к следующему устью только через столько
-  CATCH: 120,                                               // станция «под вагонеткой» — в стольких ед. по ребру
+  CATCH: 200, HARD: 4,                                      // станция «под вагонеткой» — в стольких ед. по ребру (брус ещё касается узелка: один размах — сто семьдесят); во сколько раз крепче тормоз у станции
   JOINT: 180,                                               // стыки колеи (§8, совет плана к вопросу 5 — колея)
   DIODE: 100, GLOW: 1.4,                                    // мёртвые диоды по своду через 100 ед.; отблеск уголька держится 1,4 с (брус вагонетки
                                                             // проходит диод за ≈0,5 с — искре остаётся строчка позади)
@@ -445,9 +445,9 @@ function ringsOf(E, ring, step = 10) {
   return out;
 }
 
-// открытые станции: городские — всегда; прочие — только сверху (пока входов нет: ?cart=all — все)
-export function openSet(net, mode = '1') {
-  return new Set(net.stations.filter(S => S.town || mode === 'all').map(S => S.id));
+// открытые станции: городские — всегда; прочие — только сверху: been — где странник уже спускался (carttrip.js); ?cart=all — все
+export function openSet(net, mode = '1', been = []) {
+  return new Set(net.stations.filter(S => S.town || mode === 'all' || been.includes(S.id)).map(S => S.id));
 }
 // до какой ед. трубы нить сплошная: дальше по ходу от узла есть открытая станция (на трубе, на её отводе или дальняя) — до неё
 // сплошная, дальше «· · ·»
@@ -492,7 +492,7 @@ export function solidOf(net, open) {
 export function cartState(net, at = { tube: net.mouths[0] }) {
   const tube = at.tube || net.mouths[0];
   const st = { at: 'hub', tube, edge: tube, s: 0, dir: 1, v: 0, ph: -1, strokes: 0, mouth: Math.max(0, net.mouths.indexOf(tube)),
-    turn: 0, turnTo: 0, turnDir: 0, turnWait: 0, turnHeld: false, turnQueue: false, latch: 0, rev: 0, lockFwd: false, lockBack: false, t: 0, glints: [], ev: [], braking: false, pushing: false, dist: 0,
+    turn: 0, turnTo: 0, turnDir: 0, turnWait: 0, turnHeld: false, turnQueue: false, latch: 0, rev: 0, lockFwd: false, lockBack: false, goal: -1, aim: null, tap: 0, off: 0, t: 0, glints: [], ev: [], braking: false, pushing: false, dist: 0,
     blades: {}, armed: null, armedD: Infinity, swDir: 0, swWait: 0, swHeld: false, swQueue: false, swPrev: 0, busyAt: -9, calm: 0, neck: { at: 0, lock: null, twitch: -9, strokes: 0 },
     found: new Set(), view: tube, holdD: 0, walked: new Map(), walkN: 0 };
   if (at.s !== undefined && at.s > 0) placeCart(net, st, tube, at.s, at.dir || 1, at.v || 0);
@@ -517,17 +517,19 @@ function sub(net, st, h, K) {
     st.v = 0; st.braking = false; st.pushing = false; st.ph = -1; st.calm += h;
     if (st.latch > 0) { st.latch = Math.max(0, st.latch - h); return; }      // защёлка: стоишь, круг не идёт
     if (st.turnTo) {
+      if (st.goal >= 0 && turnKey(K)) { st.goal = -1; st.tap = turnKey(K); }        // круг шёл сам, а его повели: дойдёт до щелчка — и шаг туда, куда повели
       st.turn += h / C.TURN;
       if (st.turn >= 1) {                                                         // круг дошёл до устья: храповик — и круг встал
         st.mouth = (st.mouth + st.turnTo + net.mouths.length) % net.mouths.length; st.tube = st.edge = net.mouths[st.mouth]; st.turn = 0;
-        st.ev.push({ k: 'click' });
+        st.ev.push({ k: 'click' }); if (st.mouth === st.goal) st.goal = -1;
+        if (st.tap) { st.turnTo = st.tap; st.tap = 0; st.turnWait = 0; st.ev.push({ k: 'turn', d: st.turnTo }); return; }
         // круг встал. Дальше в ту же сторону — не раньше WAIT после щелчка: держат через щелчок или нажали снова — пойдёт, когда
         // выйдет срок; отпустили по щелчку — стоит (и на стике). Частить и тут бесполезно: касания не быстрее, чем держать
         st.turnDir = st.turnTo; st.turnTo = 0; st.turnWait = C.WAIT; st.turnHeld = turnKey(K) === st.turnDir; st.turnQueue = false;
       }
       return;
     }
-    const d = turnKey(K);
+    const d = turnKey(K); if (d) st.goal = -1;                                     // повели рукой — дальше круг слушается руки
     if (st.turnWait > 0) {
       st.turnWait = Math.max(0, st.turnWait - h);
       if (d !== st.turnDir) st.turnHeld = false; else if (!st.turnHeld) st.turnQueue = true;
@@ -538,14 +540,19 @@ function sub(net, st, h, K) {
       st.turnWait = 0; st.turnHeld = st.turnQueue = false;
       st.turnTo = d; st.turn = 0; st.ev.push({ k: 'turn', d }); return;
     }
+    // приехал — круг сам идёт к устью, что назвала поездка (st.aim: carttrip.js mouthOf); «вперёд» зажато — дойдёт и поедет
+    if (st.goal >= 0 && st.goal !== st.mouth && !(st.turnWait > 0)) { const n = net.mouths.length, k = (st.goal - st.mouth + n) % n; st.turnTo = k <= n / 2 ? 1 : -1; st.turn = 0; st.ev.push({ k: 'turn', d: st.turnTo, auto: true }); return; }
     if (K.fwd && !K.back && !st.lockFwd) {                                     // выехать в выбранное устье (приехал с зажатым «вперёд» — отпусти)
       st.at = 'tube'; st.tube = st.edge = net.mouths[st.mouth]; st.s = 0; st.dir = 1; st.v = 0; st.rev = 0; st.turnWait = 0; st.turnHeld = st.turnQueue = false;
       st.view = st.edge; st.holdD = 0; st.swPrev = turnKey(K);
       st.ev.push({ k: 'depart', tube: st.tube });
     } else return;
   }
-  // рычаг: такт свой; новый размах — только с концом прежнего и только если держат «вперёд» (тормоз — нет)
-  const want = K.fwd && !K.back;
+  // у упора вперёд ехать некуда: новое нажатие «вперёд» или «назад» разворачивает сразу (30.12: новичок стоял в тупике, и ничего не отвечало)
+  if (st.v === 0 && ((K.fwd && !K.back && !st.lockFwd) || (K.back && !K.fwd && !st.lockBack)) && atEnd(net, st)) { flip(st); if (K.back) st.lockBack = true; }
+  if (st.off > 0) st.off = Math.max(0, st.off - h);
+  // рычаг: такт свой; новый размах — только с концом прежнего и только если держат «вперёд» (тормоз — нет). off — руки на стрелке: рычаг ждёт, пока перо не встанет
+  const want = K.fwd && !K.back && !st.lockFwd && !(st.off > 0);
   if (st.ph >= 0) {
     const was = st.ph; st.ph += h;
     if (was < C.WORK && st.ph >= C.WORK) st.ev.push({ k: 'peak' });              // перелом размаха: лязг
@@ -555,7 +562,7 @@ function sub(net, st, h, K) {
   st.pushing = st.ph >= 0 && st.ph < C.WORK && !K.back;
   st.braking = !!K.back && st.v > 0;
   let a = -st.v / C.TAU;
-  if (st.braking) a = -C.B;
+  if (st.braking) a = -brakeAt(net, st);
   else if (st.pushing) a += Math.max(0, Math.min(C.DV, C.VMAX - st.v)) / C.WORK;
   const v0 = st.v;
   st.v = Math.max(0, st.v + a * h);
@@ -573,13 +580,23 @@ function sub(net, st, h, K) {
   // разворот на стоянке: держат «назад», а ход уже ноль
   if (st.v === 0 && K.back && !K.fwd && !st.lockBack) {
     st.rev += h;
-    if (st.rev >= C.REVERSE) {
-      st.dir = -st.dir; st.rev = 0; st.ph = -1; st.lockBack = true; st.ev.push({ k: 'reverse' });   // ещё раз — только отпустив
-      // перевод на один проход: развернулся — пройденные перья возвращаются сразу, не дожидаясь 200 ед. (иначе за спиной у перекрёстка
-      // оставалась щёлка на той ноге, куда теперь везёт «прямо» — правка по проверке кода)
-      for (const k in st.blades) if (st.blades[k].passedAt !== undefined) st.blades[k].passedAt = -Infinity;
-    }
+    if (st.rev >= C.REVERSE) { flip(st); st.lockBack = true; }                                   // ещё раз — только отпустив
   } else st.rev = 0;
+}
+// развернуться на месте. Перевод на один проход: пройденные перья возвращаются сразу, не дожидаясь 200 ед. (иначе за спиной у перекрёстка
+// оставалась щёлка на той ноге, куда теперь везёт «прямо» — правка по проверке кода)
+function flip(st) {
+  st.dir = -st.dir; st.rev = 0; st.ph = -1; st.ev.push({ k: 'reverse' });
+  for (const k in st.blades) if (st.blades[k].passedAt !== undefined) st.blades[k].passedAt = -Infinity;
+}
+const atEnd = (net, st) => { const J = nextJoint(net.edges[st.edge], st.s, st.dir); return Math.abs(J.s - st.s) < 1e-3 && net.nodes[J.node].kind === 'end'; };
+// тормоз у станции: тормозят, когда она впереди или только что под вагонеткой, — вагонетка встаёт у неё, а не в пятистах единицах за ней (30.12: на полном ходу
+// поймать станцию посреди трубы можно было за три четверти секунды). Крепче обычного — не больше чем в HARD раз; станции рядом нет — тормоз прежний
+function brakeAt(net, st) {
+  const C = CART, full = st.v * st.v / (2 * C.B); let d = Infinity;
+  for (const S of net.edges[st.edge].stations) { const q = (S.s - st.s) * st.dir; if (q > -0.88 * C.CATCH && q < d) d = q; }
+  if (!(d < full + 0.5 * C.CATCH)) return C.B;
+  return clamp(st.v * st.v / (2 * (d > 1 ? d : 0.9 * C.CATCH + d)), 0.7 * C.B, C.HARD * C.B);
 }
 
 // ── граф: следующий узел по ходу, сквозь узел, ход по рёбрам ──
@@ -620,11 +637,11 @@ function routeOf(net, st, N, pi, commit = false) {
 // сквозь узел: перенести вагонетку на ребро выхода; упор и круг узла — встать
 function through(net, st, N, K) {
   const pi = portIn(N, st.edge, st.s, st.dir);
-  if (N.kind === 'end' || pi < 0) { if (st.v > 2) st.ev.push({ k: 'bump', v: st.v }); st.v = 0; return false; }   // упор: брус поперёк, глухой удар
+  if (N.kind === 'end' || pi < 0) { if (st.v > 2) st.ev.push({ k: 'bump', v: st.v }); st.v = 0; st.ph = -1; st.lockFwd = !!(K && K.fwd); return false; }   // упор: брус поперёк, глухой удар; рычаг стоит, пока «вперёд» не нажмут снова
   if (N.kind === 'hub') {                                                         // узел: защёлка ловит
     st.ev.push({ k: 'latch', v: st.v });
     st.at = 'hub'; st.s = 0; st.v = 0; st.ph = -1; st.latch = CART.LATCH; st.mouth = net.mouths.indexOf(st.edge); st.turn = 0; st.turnTo = 0; st.dir = 1; st.lockFwd = !!K.fwd;
-    st.turnDir = 0; st.turnWait = 0; st.turnHeld = st.turnQueue = false;
+    st.turnDir = 0; st.turnWait = 0; st.turnHeld = st.turnQueue = false; st.goal = st.aim ? net.mouths.indexOf(st.aim(st.edge)) : -1;
     st.braking = false; st.pushing = false; st.rev = 0; st.holdD = 0;
     return false;
   }
@@ -780,15 +797,16 @@ function hands(net, st, h, K) {
   }
   if (d) throwBlade(st, b, d, K, press);
 }
-// перевести перо на шаг в сторону d: только свободными руками и не в запоре; «руки заняты» и «поздно» — strain не чаще BUSY с
+// перевести перо на шаг в сторону d — не в запоре; «поздно» — strain не чаще BUSY с
 function throwBlade(st, b, d, K, press) {
   const lock = SW.LOCK0 + st.v * SW.BLADE;
-  if (K.fwd || st.armedD <= lock) {
-    if (press && st.t - st.busyAt >= SW.BUSY) { st.busyAt = st.t; st.ev.push({ k: K.fwd ? 'busy' : 'late', key: st.armed }); }
+  if (st.armedD <= lock) {
+    if (press && st.t - st.busyAt >= SW.BUSY) { st.busyAt = st.t; st.ev.push({ k: 'late', key: st.armed }); }
     return;
   }
   const to = clamp(b.to + d, 0, b.n - 1);
   if (to === b.to) return;                                                        // крайнее положение — упор
+  if (K.fwd) { st.off = SW.BLADE; st.ph = -1; }                                      // рычаг в руках — отпускает его сам и берётся снова, как перо встанет (30.12: W с A — обычный хват, и стрелка на него молчала)
   b.to = to; b.back = false; st.swDir = d; st.swWait = 0; st.swHeld = st.swQueue = false;
   st.ev.push({ k: 'throw', key: st.armed, d });
 }
@@ -844,7 +862,7 @@ export function stickKeys(sk, f, s, dt, onHub) {
 export function placeCart(net, st, edge, s, dir = 1, v = 0) {
   const E = net.edges[edge]; if (!E) throw new Error('нет ребра ' + edge);
   const onHub = E.kind === 'tube' && !(s > 0);
-  Object.assign(st, { at: onHub ? 'hub' : 'tube', tube: edge, edge, s: clamp(s, 0, E.L), dir, v: onHub ? 0 : clamp(v, 0, CART.VMAX), ph: -1, latch: 0, turn: 0, turnTo: 0, turnDir: 0, turnWait: 0, turnHeld: false, turnQueue: false, rev: 0,
+  Object.assign(st, { at: onHub ? 'hub' : 'tube', tube: edge, edge, s: clamp(s, 0, E.L), dir, v: onHub ? 0 : clamp(v, 0, CART.VMAX), ph: -1, latch: 0, turn: 0, turnTo: 0, turnDir: 0, turnWait: 0, turnHeld: false, turnQueue: false, rev: 0, goal: -1, off: 0,
     mouth: Math.max(0, net.mouths.indexOf(E.kind === 'tube' ? edge : net.mouths[0])), blades: {}, armed: null, armedD: Infinity, swDir: 0, swWait: 0, swHeld: false, swQueue: false, swPrev: 0, calm: 0,
     neck: { at: 0, lock: null, twitch: -9, strokes: st.strokes || 0 }, view: E.kind === 'plat' ? E.far : E.run, holdD: 0 });
   if (!st.found) st.found = new Set();
