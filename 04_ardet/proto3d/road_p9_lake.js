@@ -11,5 +11,5 @@ export const edgeK = a => 1 + 0.045 * Math.sin(a * 3 + 0.7) + 0.03 * Math.sin(a 
 export function overIce(x, z) { const a = Math.atan2(z / LAKE.B, x / LAKE.A), r = Math.hypot(x / LAKE.A, z / LAKE.B); if (r < 0.01) return -LAKE.B; return (r - edgeK(a)) * Math.hypot(x, z) / r; }
 export const onIce = (x, y) => overIce(x - LAKE.X, y - LAKE.Y) < 0;
 // валуны рельефа, что заслоняли вещи: у огня — полынью, на островке у люка — торчал голым из снега. Земля на их месте — как вокруг: по четырём сторонам от валуна. Только в объёме
-export const STONES_OFF = [[22934, 6592, 30], [22247, 6947, 26]];
+export const STONES_OFF = [[22934, 6592, 30], [22247, 6947, 26], [22610, 6642, 30]];
 export const unstone = base => (x, y) => { for (const [X, Y, R] of STONES_OFF) { const u = x - X, v = y - Y, d = Math.hypot(u, v); if (d >= R) continue; const a = (u / R + 1) / 2, b = (v / R + 1) / 2, h = (mix(base(X - R, Y), base(X + R, Y), a) + mix(base(X, Y - R), base(X, Y + R), b)) / 2; return mix(h, base(x, y), smooth((d - R * 0.7) / (R * 0.3))); } return base(x, y); };

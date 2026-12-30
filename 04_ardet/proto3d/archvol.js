@@ -202,6 +202,12 @@ export function layoutOf(log, planH) {
     const dz = q.kind === 'body' && p.w > 0.5 * q.w && p.d < q.d ? q.zf - p.zf : q.zc - p.zc;           // перила и парапет во весь фасад — по его краю, а не посреди крыши
     p.dz = (p.dz || 0) + dz; for (const k of ['zf', 'zb', 'zc']) p[k] += dz;
   }
+  // 9 — терраса во всю ширину, под ней по рисунку сад и вода до самой черты земли, а в плане — ничего, кроме полоски у черты: под террасой насыпь, иначе с дороги она висела (Тадж-Махал)
+  for (const p of live) {
+    if (p.kind !== 'body' || planH - p.y1 < 0.15 * planH) continue; const W1 = Math.max(...live.map(q => q.x1)) - Math.min(...live.map(q => q.x0)); if (p.w < 0.98 * W1 || live.some(q => q !== p && solid(q) && q.y1 > p.y1 + 2 && q.y0 < planH - 8)) continue;
+    const q = live.find(q => q.kind === 'body' && q.rect && q.w >= 0.98 * W1 && q.y1 >= planH - 1 && q.y0 >= planH - 8); if (!q) continue;
+    for (const v of q.poly) if (v[1] < (q.y0 + q.y1) / 2) v[1] = p.y1; q.y0 = p.y1; q.h = q.y1 - q.y0; Object.assign(q, { zf: p.zf, zb: p.zb, zc: p.zc, d: p.d });
+  }
   return { parts, D, masses: [...masses.values()] };
 }
 

@@ -1041,6 +1041,26 @@ const POINT_FS = `#version 300 es
 precision highp float;
 layout(location=0) out vec4 o;
 void main() { o = vec4(1.0, 0.6, 0.0, 0.0); }`;
+// огонь на горизонте (beacons.js): место и величина; краска, на сколько вынести к глазу, мигает ли, свой такт. Не мельче двух точек кадра на холсте в 450 строк и не крупнее семи
+const BEACON_VS = `#version 300 es
+layout(location=0) in vec4 aPos;
+layout(location=1) in vec4 aInk;
+uniform mat4 uVP;
+uniform vec3 uEye;
+uniform float uPx, uTick;
+flat out float vInk;
+void main() {
+  vec2 h = uEye.xz - aPos.xz; vec3 p = aPos.xyz; p.xz += h * min(aInk.y / max(length(h), 1.0), 0.5);   // от оси — по горизонтали к глазу, на толщину своей постройки: окно барабана или проём фонаря, что смотрит на странника
+  vec3 d = uEye - p; p += d * min(10.0 / max(length(d), 1.0), 0.5);                                  // и на волос перед своей стеной; чужая его закроет
+  gl_Position = uVP * vec4(p, 1.0); vInk = aInk.x;
+  gl_PointSize = clamp(uPx * aPos.w * (0.94 + 0.06 * sin(uTick * 0.13 + aInk.w)) / max(gl_Position.w, 1.0), uPx * 0.0052, uPx * 0.0165);
+  if (aInk.z > 0.5 && mod(uTick, 120.0) >= 50.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+const BEACON_FS = `#version 300 es
+precision highp float;
+flat in float vInk;
+layout(location=0) out vec4 o;
+void main() { o = vec4(1.0, vInk + 0.02, 0.0, 0.0); }`;                 // на две сотых больше краски — метка: сдвиг печати вбок шире самой точки, и огонь на горизонте стоит без сдвига (farFire)
 // пылинка в воздухе — точка, самое большее две на две, и без контура: крупнее она печаталась плиткой 7 × 7 с рамкой, и на пустом небе
 // (развалины городка) висели квадратики
 const DUST_VS = POINT_VS.replace('1.0, 7.0)', '1.0, 2.0)');
@@ -1282,6 +1302,7 @@ float skyLum(float el) { if (el < 0.0) return uFogLum; float hb = max(0.0, 1.0 -
 // кромки, где огонь стоит рядом, и за ним, где дальше только пустыня. Идём лучом до кольца (городок — прямоугольник, кольцо —
 // ровно uRimR от него): ближе RIM_NEAR — там языки и костры, нитки нет; глаз за кольцом — нет вовсе. uRimR = 0 — не спрашивают
 const float RIM_NEAR = 2600.0;
+bool farFire(float g) { return abs(g - 0.62) < 0.006 || abs(g - 0.82) < 0.006; }     // огонь на горизонте (BEACON_FS)
 bool rimFar(vec2 u) {
   if (uRimR <= 0.0) return true;
   u = normalize(u);
@@ -1468,10 +1489,10 @@ void main() {
   int mis = max(uMis, mA.w > 0.45 ? 1 : 0);
   float warmIn = 0.0;                                                              // тёплая краска, легшая сюда со сдвигом
   bool warmKey = false;                                                            // пришла с формы, на которой рисунок (A сцены — 1): её контур и штрих — поверх
-  if (mis > 0) {
+  if (mis > 0 && !farFire(code)) {
     vec4 ws = texelFetch(uScene, clamp(p - ivec2(mis, 0), ivec2(0), mx), 0);
     float gs = ws.g;
-    if (gs > 0.5 && gs < 0.9) { warmIn = gs; warmKey = ws.a > 0.5; }
+    if (gs > 0.5 && gs < 0.9 && !farFire(gs)) { warmIn = gs; warmKey = ws.a > 0.5; }
     else if (code > 0.5 && code < 0.9) code = 0.0;
   }
   bool sky = d >= 1.0;
@@ -1528,9 +1549,10 @@ void main() {
     // ночью в точку плоской игры, пока небо костью; диск ночью (вид 2) — пока небо за ним светлое. Киноварь — краска луны
     if (sunR < 81.0 && code > 0.3 && code < 0.5 && uSky.x > 0.0 && ((uSky.w > 0.5 && uSky.w < 1.5 && sunR >= 64.0) || (uSky.w > 1.5 && skyBone(el) >= 0.5))) code = 0.2;
 #endif
-    // край диска горит: там, где небо встречает дальнюю землю, — нитка сплошного тепла
+    // край диска горит: там, где небо встречает дальнюю землю, — нитка сплошного тепла. Только на высоте земли: дальняя постройка стоит перед огнём чёрной, и по её краю нитка не идёт
     float db = texelFetch(uDepth, clamp(p - ivec2(0, 1), ivec2(0), mx), 0).r;
-    if (db < 1.0 && uNear * uFar / (uFar - db * (uFar - uNear)) > uFireZ && rimFar(dir.xz)) code = 0.6;
+    float zb = uNear * uFar / (uFar - db * (uFar - uNear));
+    if (db < 1.0 && zb > uFireZ && dir.y * min(zb, 12000.0) < 150.0 && rimFar(dir.xz)) code = 0.6;      // земля вдали тянется до бесконечности: высоту считаем не дальше двенадцати тысяч, иначе нитка мигала от наклона головы
     // звезда — там, где ничего не легло и диск светила её не закрыл: тёмная сторона (серп, ущерб) прячет звёзды за собой,
     // а дымку — нет (воздух перед светилом), она печатается растром, как небо рядом
     if (star && !behind && code < 0.1) code = 0.4;
@@ -2006,9 +2028,9 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
     card: program(gl, CARD_VS, CARD_FS), cardD: program(gl, CARD_VS, CARD_DEPTH_FS),
     solid: program(gl, SOLID_VS, SOLID_FS), solidD: program(gl, SOLID_VS, SOLID_DEPTH_FS),
     model: program(gl, MODEL_VS, MODEL_FS), modelD: program(gl, MODEL_VS, MODEL_DEPTH_FS),
-    point: program(gl, POINT_VS, POINT_FS), dust: program(gl, DUST_VS, DUST_FS), post: program(gl, POST_VS, POST_FS),
+    point: program(gl, POINT_VS, POINT_FS), beacon: program(gl, BEACON_VS, BEACON_FS), dust: program(gl, DUST_VS, DUST_FS), post: program(gl, POST_VS, POST_FS),
   };
-  const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, sparks: null, dustPts: null, flames: null, pal: null, w: 0, h: 0, nightRoad, nightRoadAt: [0, 0] };
+  const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, beacons: null, sparks: null, dustPts: null, flames: null, pal: null, w: 0, h: 0, nightRoad, nightRoadAt: [0, 0] };
   R.holes = packHoles();
   // проёмы сцены: ellipses — [x, z, rx, rz]; polys — [[x, z], …] выпуклые, до восьми вершин
   R.setHoles = (h = {}) => { R.holes = packHoles(h); return R.holes; };
@@ -2102,9 +2124,10 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
   // redMass — на форме киноварь массой (колоннада): ночью её печатает тон (MODEL_FS uRedNight). W и огонь не помечаются;
   // keep — распад её не берёт (W у края): в сцене её точки помечены, в оттиске распада она печатается целой поверх всего
   // sift — форма проступает: доля точек (R.sift меняет её на ходу); до единицы — без тени и без контура
+  // at, ink — литая придорожная вещь (matter: PLASTIC): её середина [X, Z, поворот] в осях сцены и краска (matter_plastic.js hue)
   // alive — живое (фигуры, W, кот, птицы, деревья), memory — часть места памяти (надпись на его стене): в рисовке кольца их печатает прежняя рука (looks.js HAND)
   R.sift = (key, k) => { const m = R.models.get(key); if (m) m.sift = k; };
-  R.setModel = (key, mesh, { dynamic = false, cull = 'none', shadow = true, redMass = false, keep = false, sift = 1, alive = false, memory = false, matter = 0 } = {}) => {
+  R.setModel = (key, mesh, { dynamic = false, cull = 'none', shadow = true, redMass = false, keep = false, sift = 1, alive = false, memory = false, matter = 0, at = null, ink = 0 } = {}) => {
     const usage = dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW;
     let m = R.models.get(key);
     if (!m) {
@@ -2126,7 +2149,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
       gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.bi); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.idx, usage);
       gl.bindVertexArray(null);
     }
-    m.n = mesh.idx.length; m.redMass = redMass; m.keep = keep; m.sift = sift; m.alive = alive; m.memory = memory; m.matter = matter; m.box = keep ? boxOf(mesh.pos) : null;
+    m.n = mesh.idx.length; m.redMass = redMass; m.keep = keep; m.sift = sift; m.alive = alive; m.memory = memory; m.matter = matter; m.at = at; m.plInk = ink; m.name = key; m.lump = null; m.box = keep ? boxOf(mesh.pos) : null;
     return m;
   };
   R.updateCards = data => { if (!R.cards) return; gl.bindBuffer(gl.ARRAY_BUFFER, R.cards.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); };
@@ -2168,10 +2191,10 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
   // сцену — долой (перед сборкой другого места): буферы и картинки прежней освобождаются
   R.reset = () => {
     for (const L of R.levels) { drop(L); for (const t of [L.toneTex, L.decalTex, L.heightTex, ...(L.roadTex ? [L.roadTex.r, L.roadTex.g, L.roadTex.land] : [])]) if (t) gl.deleteTexture(t); }
-    for (const o of [...R.solids, ...R.models.values(), R.cards, R.points, R.sparks, R.dustPts]) drop(o);
+    for (const o of [...R.solids, ...R.models.values(), R.cards, R.points, R.beacons, R.sparks, R.dustPts]) drop(o);
     R.setFlames(null); R.setPal(null);
     if (R.cards && R.cards.atlasTex) gl.deleteTexture(R.cards.atlasTex);
-    R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.sparks = null; R.dustPts = null; R.holes = packHoles();
+    R.levels = []; R.solids = []; R.models = new Map(); R.cards = null; R.points = null; R.beacons = null; R.sparks = null; R.dustPts = null; R.holes = packHoles();
     rotDrop();                                           // прошлое ленты — тоже прежнего места
   };
   R.setPoints = data => {                               // по 4 числа: x, y, z, величина
@@ -2180,6 +2203,13 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
     buf(data); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
     R.points = { vao: v, bufs: made, n: data.length / 4 };
+  };
+  R.setBeacons = data => {                              // по 8 чисел (beacons.js beaconRow)
+    drop(R.beacons); R.beacons = null; if (!data.length) return;
+    const v = vao(); buf(data);
+    for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16); }
+    gl.bindVertexArray(null);
+    R.beacons = { vao: v, bufs: made, n: data.length / 8 };
   };
 
   // ── кадры ──
@@ -2313,7 +2343,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
         gl.uniform1f(pm.u.uBurn, fire && m.burn ? 1 : 0);
         if (!depthOnly) gl.uniform1f(pm.u.uRedNight, m.redMass && F.night ? 1 : 0);   // ночью киноварь массой формы — тоном, как у построек
         if (!depthOnly) { gl.uniform1f(pm.u.uKeep, m.keep ? 1 : 0); gl.uniform1f(pm.u.uSift, m.sift ?? 1); }
-        if (hand === false) { gl.uniform1f(pm.u.uAlive, m.alive ? 1 : 0); gl.uniform1f(pm.u.uMatter, m.matter || 0); }
+        if (hand === false) { gl.uniform1f(pm.u.uAlive, m.alive ? 1 : 0); gl.uniform1f(pm.u.uMatter, m.matter || 0); if (m.at) gl.uniform4f(pm.u.uPart, m.at[0], m.at[1], Math.sin(m.at[2]), Math.cos(m.at[2])); }
         gl.bindVertexArray(m.vao);
         gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
         if (m.cull === 'front') gl.disable(gl.CULL_FACE);
@@ -2393,6 +2423,10 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
       gl.uniform1f(P.point.u.uPx, (R.h / 2) / F.tanY);
       gl.bindVertexArray(R.points.vao);
       gl.drawArrays(gl.POINTS, 0, R.points.n);
+    }
+    if (R.beacons) {
+      const u = P.beacon.u; gl.useProgram(P.beacon.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uEye, F.eye); gl.uniform1f(u.uPx, (R.h / 2) / F.tanY); gl.uniform1f(u.uTick, F.beat ?? F.tick);            // beat — часы радиовышки: играет музыка — мигает в удар (heard.js radioTk)
+      gl.bindVertexArray(R.beacons.vao); gl.drawArrays(gl.POINTS, 0, R.beacons.n);
     }
     if (R.sparks && R.sparks.n) {
       gl.useProgram(P.point.p);

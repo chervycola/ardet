@@ -67,6 +67,21 @@ export function faceZAt(vol, card, at, D, px, py) {
   }
   return best;
 }
+// толщина постройки на высоте точки рисунка (px, py): самое большее расстояние от оси — середины её толщи — до стены по кругу, не дальше far, в точках рисунка. Стен на этой высоте нет — ноль.
+// Огонь фонаря выносится к глазу на столько (beacons.js): маяк стоит лицом к городку, а с южной дороги видна его спина — и своя же стена закрывала огонь (30.12)
+export function girthAt(vol, card, at, D, px, py, far, n = 24) {
+  if (!vol.idx) return 0;
+  const to = cardOf(vol, card, at, D), p = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], rays = Array.from({ length: n }, (_, k) => [Math.cos(k * 2 * Math.PI / n), Math.sin(k * 2 * Math.PI / n)]); let best = 0;
+  for (let t = 0; t + 2 < vol.idx.length; t += 3) {
+    for (let k = 0; k < 3; k++) to(vol.idx[t + k] * 3, p[k]);
+    const cut = [];                                                                                  // грань на этой высоте — отрезок
+    for (let k = 0; k < 3; k++) { const a = p[k], b = p[(k + 1) % 3]; if ((a[1] < py) !== (b[1] < py)) { const s = (py - a[1]) / (b[1] - a[1]); cut.push([a[0] + (b[0] - a[0]) * s - px, a[2] + (b[2] - a[2]) * s + D / 2]); } }
+    if (cut.length < 2) continue;
+    const [[x0, z0], [x1, z1]] = cut, ex = x1 - x0, ez = z1 - z0;
+    for (const [c, s] of rays) { const d = c * ez - s * ex; if (Math.abs(d) < 1e-9) continue; const r = (x0 * ez - z0 * ex) / d, w = (x0 * s - z0 * c) / d; if (w >= -1e-6 && w <= 1 + 1e-6 && r > best && r <= far) best = r; }
+  }
+  return best;
+}
 
 // ── форма: тюльпан стоит в проёме окна на подоконнике, перед стеклом — тёмный силуэт на тёплом. Горшок ближе к краю,
 // стебель, два листа, бутон — закрытый, почти чёрный. ww — ширина окна, depth — глубина проёма (точки мира); оси —

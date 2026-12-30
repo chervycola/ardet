@@ -51,7 +51,7 @@ float around(vec2 l, vec2 b) { float r = 0.4 * min(b.x, b.y); vec2 e = abs(l) - 
 `;
 const BODY = KNOW + `
 uniform float uHomeK;
-vec3 hue(int k) { return k == 1 ? ASH : k == 2 ? MIST * 1.15 : k == 3 ? vec3(0.135, 0.128, 0.122) : k == 4 ? CINN : k == 5 ? GREEN : BONE; }
+vec3 hue(int k) { return k == 1 ? ASH : k == 2 ? MIST * 1.15 : k == 3 ? vec3(0.135, 0.128, 0.122) : k == 4 ? CINN : k == 5 ? GREEN : k == 6 ? vec3(0.36, 0.265, 0.185) : BONE; }
 vec3 lampDir() { return normalize(vec3(uToTown.x * 0.55 - uToTown.y * 0.40, 0.85, uToTown.y * 0.55 + uToTown.x * 0.40)); }   // лампа каталога: над плечом идущего от городка, часа суток не знает
 vec2 scr(vec3 Q) { vec3 v = (Q - uEye) * uCamRot; return (v.xy / (max(v.z, 0.5) * uTan) * 0.5 + 0.5) * uRes; }
 // окно №3: переплёт крестом, в нижнем углу сидит кот. r — куда отражает грань, w — точка кадра в мерах окна
@@ -130,7 +130,7 @@ void main() {
     float bead = smoothstep(0.10, 0.02, melt) * step(0.45, run.x); rel += (-0.34 * run.y * step(0.31, run.x) + 0.30 * bead * smoothstep(0.75, 0.0, abs(run.y + 0.35))) * smoothstep(3.0, 0.8, px); foot = 1.0;
   }
   vec3 dayC = H * st * rel * ink * sag * foot * mix(0.86, 1.04, smoothstep(0.0, 0.75, yy));
-  float amb = k == 3 ? 1.0 : k == 2 ? 0.74 : k == 4 ? 0.60 : 0.44; vec3 dark = H * amb * st * mix(1.0, rel, 0.8) * mix(0.75, 1.0, ink) * sag * mix(0.56, 1.10, smoothstep(0.0, 0.62, yy));
+  float amb = k == 3 ? 1.0 : k == 2 ? 0.74 : k == 4 || k == 6 ? 0.60 : 0.44; vec3 dark = H * amb * st * mix(1.0, rel, 0.8) * mix(0.75, 1.0, ink) * sag * mix(0.56, 1.10, smoothstep(0.0, 0.62, yy));
   vec3 cold = vec3(0.92, 0.975, 1.06), lit = H * cold * (0.74 + 0.22 * n1.y + 0.16 * dot(n1, lampDir())) * rel * ink * sag * foot * mix(0.74, 1.05, pow(yy, 0.7));
   vec3 col = mix(mix(dark, lit, lamp), dayC, day);
   if (flat5) {
@@ -140,6 +140,7 @@ void main() {
     // у самой стены видно, что это ткань: нить над нитью
     float wv = smoothstep(0.17, 0.08, px); if (wv > 0.0) { vec2 wq = (wall ? vec2(cx, q.y) : P.xz) / 0.5, fw2 = fract(wq) - 0.5; bool warp = mod(floor(wq.x) + floor(wq.y), 2.0) > 0.5; float yarn = warp ? fw2.x : fw2.y, run = warp ? fw2.y : fw2.x; rel *= 1.0 + wv * (0.16 * (1.0 - 4.0 * yarn * yarn) - 0.13 - 0.10 * smoothstep(0.30, 0.5, abs(run))); }
     col = GREEN * mix(mix(0.60, 0.80, lamp), 1.0, day) * rel * mix(0.60, 1.0, smoothstep(0.07, 0.30, tone)) * mix(0.93, 1.05, smoothstep(0.45, 0.80, tone)) * (1.0 - 0.42 * mark);
+    col = mix(col, NIGHT, smoothstep(1900.0, 3000.0, far));                                             // издали её уже заменили: на месте зелёной вещи — небо; зелень проступает, когда подходишь
   }
   else {
     float seen = mix(mix(0.14, 0.24, lamp), 0.20, day), nv = clamp(-dot(v, n1), 0.0, 1.0); col += BONE * rib * seen;                                                   // фаска ловит свет
@@ -173,9 +174,10 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy); float d = depthAt(p); vec4 s = texelFetch(uScene, p, 0); int m = int(s.g * 255.0 + 0.5); if (d >= 1.0 || (m > 12 && m < 18) || byHand(s) || warmInk(s) || puff(s)) discard;
   float z = linZ(d), day = 1.0 - uNightK, as = 0.0, al = 0.0, ag = 0.0, at = 0.0, sp = 0.0; vec3 P = uEye + rayOf(vec2(p) + 0.5) * z;
   for (int i = 0; i < PN; i++) {
-    if (float(i) >= uPlN) break; vec4 B = uPlBox[i], T = uPlSt[i]; float sd = max(around(inAxes(P.xz - uPlAt[i].xy, uPlAt[i].zw), B.xz), 0.0), dy = abs(P.y - B.w), R = clamp(0.26 * B.y + 0.30 * max(B.x, B.z), 30.0, 240.0); if (sd > max(R, 190.0 + 0.25 * B.x)) continue;
-    if (T.x > 4.5) sp = max(sp, exp(-sd / 46.0) * smoothstep(130.0, 50.0, dy) * mix(mix(0.12, 0.34, T.y), 0.58, day));                  // хромакей: тени под ним нет — его ещё нет; есть зелёный рефлекс на земле
-    else as = max(as, (1.0 - smoothstep(0.10, 1.0, sd / R)) * smoothstep(130.0, 50.0, dy)); at = max(at, exp(-sd / 16.0) * smoothstep(90.0, 40.0, dy)); float f = pow(clamp(1.0 - sd / (190.0 + 0.25 * B.x), 0.0, 1.0), 1.6); al = 1.0 - (1.0 - al) * (1.0 - T.z * f * smoothstep(200.0, 80.0, dy)); ag = max(ag, T.w * (1.0 - T.y) * exp(-sd / 8.0) * smoothstep(40.0, 15.0, dy));
+    if (float(i) >= uPlN) break; vec4 B = uPlBox[i], T = uPlSt[i]; float reach = min(190.0, 60.0 + 1.6 * B.y) + 0.25 * B.x; float sd = max(around(inAxes(P.xz - uPlAt[i].xy, uPlAt[i].zw), B.xz), 0.0), dy = abs(P.y - B.w), R = clamp(0.26 * B.y + 0.30 * max(B.x, B.z), 30.0, 240.0); if (sd > max(R, reach)) continue;
+    if (T.x > 4.5 && T.x < 5.5) sp = max(sp, exp(-sd / 46.0) * smoothstep(130.0, 50.0, dy) * mix(mix(0.12, 0.34, T.y), 0.58, day));                  // хромакей: тени под ним нет — его ещё нет; есть зелёный рефлекс на земле
+    else as = max(as, (1.0 - smoothstep(0.10, 1.0, sd / R)) * smoothstep(130.0, 50.0, dy)); at = max(at, exp(-sd / 16.0) * smoothstep(90.0, 40.0, dy)); float f = pow(clamp(1.0 - sd / reach, 0.0, 1.0), 1.6);                                                // круг света — по росту вещи: у мелкой он мал
+     al = 1.0 - (1.0 - al) * (1.0 - T.z * f * smoothstep(200.0, 80.0, dy)); ag = max(ag, T.w * (1.0 - T.y) * exp(-sd / 8.0) * smoothstep(40.0, 15.0, dy));
   }
   if (as + al + ag + sp < 0.004) discard; vec3 n = normalAt(p, d); if (dot(n, P - uEye) > 0.0) n = -n; float lay = smoothstep(0.35, 0.80, n.y) * (s.b > 0.002 ? 0.35 : 1.0);                                        // номер грани — у форм: это чья-то вещь, а не земля
   float th = nz(p + ivec2(17, 31)) - 0.5; as *= lay * 0.90 * exp(-z / 6000.0); al = step(nz(p + ivec2(5, 23)) + 0.004, al * uNightK * 0.80 * (s.b > 0.002 ? 0.35 : smoothstep(-0.1, 0.35, n.y)) * (0.86 + 0.14 * n.y) * (1.0 - 0.80 * at)); ag *= uNightK * lay * 0.30;
@@ -216,7 +218,7 @@ void main() {
 }
 `;
 
-// ── что чем отлито ── по одной постройке на сторону: КИНОВАРЬ и хромакей; место — в осях мира (имён-близнецов по две-три), прочим — по имени, раз и навсегда. 0 — белый (КОСТЬ), 1 — ПЕПЕЛ, 2 — МГЛА, 3 — чёрный, 4 — КИНОВАРЬ, 5 — хромакей
+// ── что чем отлито ── по одной постройке на сторону: КИНОВАРЬ и хромакей; место — в осях мира (имён-близнецов по две-три), прочим — по имени, раз и навсегда. 0 — белый (КОСТЬ), 1 — ПЕПЕЛ, 2 — МГЛА, 3 — чёрный, 4 — КИНОВАРЬ, 5 — хромакей, 6 — СЕПИЯ посветлее: бурая бутылка (только у придорожных вещей)
 const ONE = [['«Линия»', 15388, 22168, 5], ['библиотека у моря', 13782, 21937, 4], ['долгострой с краном', 18753, 2649, 5], ['серверный ангар', 11966, 1625, 4], ['стеклянная башня', 1684, 9870, 5], ['стеклянная башня', 1788, 9365, 4], ['экран-фасад', 23506, 15445, 5], ['стеклянная пагода', 23509, 8890, 4], ['игла над пустыней', 19896, 20233, 3]];
 const FEW = { '«огурец»': 1, 'серверный ангар': 2, 'библиотека у моря': 0, 'стеклянная башня': 0, 'стеклянная пагода': 0 };
 const NAMES = new Map(), named = s => { if (NAMES.has(s)) return NAMES.get(s); let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(0)) >>> 0; h = [0, 1, 0, 2, 0, 3][h % 6]; NAMES.set(s, h); return h; };
@@ -249,6 +251,7 @@ export default { id: 5, name: 'plastic', ink: INK,
   pre(K, F) {
     const R = K.R, W = F.world || [0, 0], w = R.w, h = R.h, now = F.now || {}, L = []; if (!F.VP) return null;
     for (const S of R.solids) if (S.on && S.n && S.matter === 5 && !S.memory) { const q = shapeOf(K.gl, S, W); L.push({ q, S, gap: gapTo(q, F.eye[0], F.eye[2]) }); }
+    for (const m of R.models.values()) if (m.on && m.n && m.matter === 5 && m.at) { const q = shapeOf(K.gl, m, W); L.push({ q, S: m, gap: gapTo(q, F.eye[0], F.eye[2]) }); }                       // литые придорожные вещи (pathways.js, строка с cast)
     if (!L.length) return null; L.sort((a, b) => a.gap - b.gap); L.length = Math.min(L.length, N);
     for (const t of L) { t.key = t.q.key; t.burn = t.q.burn; t.H = t.q.H; if (t.S.plInk === undefined) t.S.plInk = paintOf(t.S.name, t.q.cx + W[0], t.q.cz + W[1]); }
     sense.step({ t: (F.tick || 0) / 60, x: F.eye[0] + W[0], z: F.eye[2] + W[1], fwd: F.fwd, go: now.go || 0, calm: !!now.calm }, L, F.front);

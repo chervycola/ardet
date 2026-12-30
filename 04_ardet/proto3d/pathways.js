@@ -50,6 +50,26 @@ put('path_queue_mounds', [19697, 8155], { stone: true, of: 'path_queue' }, build
 // Пустые дороги колец 7–9: у каждой вещи свой файл (roads.js)
 for (const r of ROAD_ROWS) put(...r);
 
+// ── ЩЕЛИ МЕЖДУ УПОРАМИ ── уже полутора единиц (десять сантиметров) — не проход, а ловушка: странник протискивается в карман, игра считает его запертым и снимает упоры вокруг (main.js looseStep) — и он идёт
+// сквозь камень (проверка 30.12, памятник с конусом: 11 сторон из 120). В каждую такую щель — пробка. Ищем по всей вещи сразу, со всеми её частями; ползучие и навесные упоры не считаем
+export const SLIT = 1.6;
+const near = (a, b) => { if (a.r !== undefined && b.r !== undefined) { const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, g = d - a.r - b.r, m = a.r + g / 2; return [g, a.x + dx / d * m, a.y + dy / d * m]; }
+  if (b.r !== undefined) return near(b, a); if (a.r !== undefined) { const x = Math.max(b.x0, Math.min(b.x1, a.x)), y = Math.max(b.y0, Math.min(b.y1, a.y)), d = Math.hypot(x - a.x, y - a.y), g = d - a.r; return [g, x + (a.x - x) / (d || 1) * g / 2, y + (a.y - y) / (d || 1) * g / 2]; }
+  const ax = Math.max(a.x0, b.x0), bx = Math.min(a.x1, b.x1), ay = Math.max(a.y0, b.y0), by = Math.min(a.y1, b.y1); return [Math.hypot(Math.max(0, ax - bx), Math.max(0, ay - by)), (ax + bx) / 2, (ay + by) / 2]; };
+// упоры вещи id на карте, от её подошвы: круги { x, y, r } и прямоугольники { x0, x1, y0, y1 }; row — чья это строка; slits — щели между ними, что ничем не закрыты: [зазор, x, y, чьи упоры по краям]
+export function feetOf(id) {
+  const o = PATH_THINGS.find(l => l.id === id), L = []; PATH_THINGS.forEach((l, i) => { if (l.id !== id && l.of !== id) return; const [, , k, [dx, dy], feet] = PATH_BUILDS[i], x = l.x - o.x + dx, y = l.y - o.y + dy; for (const f of feet || []) if (!(f.length > 5 && f[5] > 20)) L.push(f.length === 3 ? { row: i, x: x + f[0] * k, y: y + f[1] * k, r: f[2] * k } : { row: i, x0: x + f[0] * k, x1: x + f[1] * k, y0: y + f[2] * k, y1: y + f[3] * k }); });
+  return L;
+}
+export function slits(L, sq = SLIT) {
+  const out = []; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const [g, x, y] = near(L[i], L[j]); if (g > 0 && g < sq && !L.some(q => (q.r !== undefined ? Math.hypot(x - q.x, y - q.y) < q.r : x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1))) out.push([g, x, y, L[i].row, L[j].row]); }
+  return out;
+}
+// пробка — в строке той части, что сгорит раньше (не каменной): нет соседа — нет и щели. Сама она может встать к третьему щелью — потому до четырёх раз
+for (const l of PATH_THINGS) { if (l.of) continue; const own = new Map();
+  for (let n = 0; n < 4; n++) { const add = slits(feetOf(l.id)); if (!add.length) break; for (const [g, x, y, a, b] of add) { const i = PATH_THINGS[a].stone ? b : a, q = PATH_THINGS[i], row = PATH_BUILDS[i], k = row[2]; if (!own.has(i)) own.set(i, row[4].length); row[4] = [...row[4], [+((l.x + x - q.x - row[3][0]) / k).toFixed(2), +((l.y + y - q.y - row[3][1]) / k).toFixed(2), +((g / 2 + 1.5) / k).toFixed(2)]]; } }
+  for (const [i, n] of own) { const o = PATH_BUILDS[i][6] || {}, on = o.feetOn; if (on) o.feetOn = q => on(Math.min(q, n - 1)); } }                 // свои упоры вещи знают, держат ли они; пробка — вместе с последним: у лыж — с лыжами
+
 // ── КОСТЬ С ЗАРУБКАМИ ── путь «Счёт», первая ступень: кость из гор Лебомбо, около 43 000 лет, двадцать девять зарубок, резаны разными лезвиями в разное время; что ими
 // считали, неизвестно. Лежит у камней костра перед бревном, на двух голышах. За просветом — зарубки посвежее: по одной на каждое возвращение странника из последнего
 // кольца. Кто их режет, не говорим: у W нож, у Старца опись, а кость была здесь до обоих.

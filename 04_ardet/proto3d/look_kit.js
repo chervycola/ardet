@@ -64,7 +64,7 @@ int skyInk(ivec2 p, vec3 dir) {
   if (uMoonAt.z > 0.0) { vec2 m = (vec2(p) + 0.5 - uMoonAt.xy) / uMoonAt.zw; bool red = uMoonInk > 0.7; if (m.x * m.x + m.y * m.y < 81.0) { if (moonLit(m.x, m.y)) return red ? 2 : 3; }
     else if (red && abs(m.x) < 9.0 && m.y < 0.0 && m.y > -18.0) { const float X[3] = float[3](-4.0, 1.0, 5.0), L[3] = float[3](5.0, 9.0, 3.0); float w = max(1.0, floor(uMoonAt.z + 0.5)); for (int i = 0; i < 3; i++) { float x0 = floor(uMoonAt.x + (X[i] + 0.5) * uMoonAt.z - 0.5 * w + 0.5), u = (x0 + 0.5 * w - uMoonAt.x) / uMoonAt.z, v = 0.5 - sqrt(max(0.0, 81.0 - u * u));
       if (float(p.x) >= x0 && float(p.x) < x0 + w && -m.y < 8.0 + L[i] + 0.6 * sin(uTick * 0.002 + X[i]) && moonLit(u, v) && depthAt(ivec2(uMoonAt.xy + vec2(u, v) * uMoonAt.zw)) >= 1.0) return 2; } } }
-  float b = depthAt(p - ivec2(0, 1)); return b < 1.0 && linZ(b) > uFireZ && rimFar(dir.xz) ? 1 : 0;
+  float b = depthAt(p - ivec2(0, 1)); return b < 1.0 && linZ(b) > uFireZ && dir.y * min(linZ(b), 12000.0) < 150.0 && rimFar(dir.xz) ? 1 : 0;
 }
 `;
 // ── готовые проходы ── ставятся в passes рисовки, кому нужны: размытие (K.blur; uStep — шаг в долях кадра) и четверть кадра (uTexel — точка исходного, uGain — во сколько раз ярче)

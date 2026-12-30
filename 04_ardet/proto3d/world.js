@@ -110,6 +110,25 @@ export const doorTrails = layDoorTrail(arteryLines, doorStep);
 export { D, R, locations, arteryLines, surfaceOf, onArtery, fireSites, skyAt, shadowAt, DAY_LEN, isBlocked, setCtx, wind, STENCIL };
 // земля объёма: рельеф игры, за огнём на юге — барханы в меру объёма (dunes.js), под южной и северной дорогой — укатанное полотно (roadbed.js)
 export const heightAt = lakeBed(unstone(ringBed(makeRoadbed((x, y) => desertHeight(x, y, R.heightAt(x, y))))));   // и ровный круг под колеёй солнца (path_sun.js), и лёд озерца на равнине (road_p9_lake.js)
+// дорога стороны side внутри кольца n: её середина (по ходу) и точки; дороги в кольце нет — null. roadGap — сколько от точки до дороги стороны
+const MIDS = new Map(), roadOf = side => arteryLines.find(l => l.id === 'road:' + side);
+export function ringMid(side, n) {
+  const key = side + n; if (MIDS.has(key)) return MIDS.get(key);
+  const line = roadOf(side), P = line ? line.pts.filter(p => D.ringAt(p.x, p.y) === n) : []; let out = null;
+  if (P.length > 1) { const s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y)); const L = s[s.length - 1], i = s.findIndex(v => v >= L / 2); out = { x: P[i].x, y: P[i].y, len: L, ends: [P[0], P[P.length - 1]] }; }
+  MIDS.set(key, out); return out;
+}
+export function roadGap(side, x, y) { const l = roadOf(side); let m = Infinity; if (l) for (const p of l.pts) m = Math.min(m, Math.hypot(p.x - x, p.y - y)); return m; }
+// главные постройки колец — теми же записями, что у thingsIn: в сцене они стоят всегда, как бы далеко ни был странник (main.js; прогоны UX 21.12, Г8)
+let grand = null; const thingOf = l => { const x = l.x + l.w / 2, y = l.y + l.h; return thingsIn(x - 1, y - 1, x + 1, y + 1).filter(T => T.loc === l && T.kind === 'место'); };
+export const grandThings = () => (grand ||= locations.filter(l => l.archLandmark && Number.isFinite(l.x)).flatMap(thingOf));
+// и прочее высокое: постройка, что хоть с одной точки дороги стороны side в кольце n поднимается над горизонтом выше HIGH градусов (в объёме она в 2,4 раза крупнее рисунка), стоит в сцене этого кольца, как бы далеко вбок ни была.
+// Ящик вещей вытянут вдоль дороги, и высокое сбоку то входило в него, то нет: «огурец» и стеклянная башня на западе стояли в кольцах 6 и 8, а в своём девятом пропадали (проверка 30.12)
+export const HIGH = 7; const HIGHS = new Map();
+export function highThings(side, n) {
+  const key = side + n; if (HIGHS.has(key)) return HIGHS.get(key); const line = roadOf(side), P = line ? line.pts.filter(p => D.ringAt(p.x, p.y) === n) : [], t = Math.tan(HIGH * Math.PI / 180);
+  const out = locations.filter(l => l.archDraw && Number.isFinite(l.x) && P.some(p => l.h * 2.4 > t * Math.hypot(p.x - l.archX, p.y - l.archGy))).flatMap(thingOf); HIGHS.set(key, out); return out;
+}
 export const townFlyover = () => townFly;                    // линия эстакады городка (за «Обрушенным мостом»): { pts: [{ x, y, s, ok }] }
 export const treesIn = (x0, y0, x1, y1) => floraIn(x0, y0, x1, y1);   // деревья игры: { sp, x, gy, v, snow }
 

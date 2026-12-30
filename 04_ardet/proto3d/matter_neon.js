@@ -254,7 +254,7 @@ let S = null;
 function hushOf(A) { const q = A.find(q => q.shut); return q ? [q.x, q.z, Math.hypot(q.w, q.d) * 1.25 + 40, 1.01 * clamp((q.shut + q.d + 70 - q.D) / 60, 0, 1)] : [0, 0, 0, 0]; }
 function things(R, F) {
   const W = F.world || [0, 0], L = [];
-  for (const q of R.solids) if (q.on && q.n && q.matter === ID && !q.memory && q.at) { const [x, z, r] = q.at, D = Math.hypot(x - F.eye[0], z - F.eye[2]), s = SIZE[q.name] || [100, 60, 240]; L.push({ x: x + W[0], z: z + W[1], s: Math.sin(r), c: Math.cos(r), D, w: s[0], d: s[1], h: s[2], shut: q.shut || 0, fire: F.front === undefined ? -1e9 : F.front - warpedDist(x + W[0], z + W[1]), k: smooth(350, 1000, D) * (1 - smooth(1500, 2300, D)) }); }
+  for (const q of R.solids) if (q.on && q.n && q.matter === ID && !q.memory && q.at) { const [x, z, r] = q.at, D = Math.hypot(x - F.eye[0], z - F.eye[2]), s = SIZE[q.name] || [100, 60, 240]; L.push({ grand: !!q.grand,  x: x + W[0], z: z + W[1], s: Math.sin(r), c: Math.cos(r), D, w: s[0], d: s[1], h: s[2], shut: q.shut || 0, fire: F.front === undefined ? -1e9 : F.front - warpedDist(x + W[0], z + W[1]), k: smooth(350, 1000, D) * (1 - smooth(1500, 2300, D)) }); }
   return L.sort((a, b) => a.D - b.D);
 }
 // где в кадре неоновые вещи: полоса кадра по их углам, с запасом; ничего не видно — null
@@ -272,7 +272,7 @@ function pre(K, F) {
   const A = things(K.R, F), L = A.slice(0, 3), q = F.now || {}, W = F.world || [0, 0], t = (F.tick || 0) / 60, first = !S, gl = K.gl; if (!L.length) return { nums: { uNe: [-1, 0, 0, 0] } };
   if (first) S = { t, gas: null }; const dt = first ? 0 : clamp(t - S.t, 0, 0.1), g = GASES[q.side || 0]; S.t = t; S.gas = S.gas ? S.gas.map((v, i) => v + clamp(g[i] - v, -dt / 2, dt / 2)) : [...g];
   const H = hourOf(q.phase ?? (F.night ? 0.75 : 0.25)), w = K.R.w, h = K.R.h, m = [Math.ceil(w / 4), Math.ceil(h / 4)], B = n => K.buf('ne' + n, ...m), full = n => K.buf('ne' + n, w, h, { linear: false }), ln = full('Line'), hor = full('Hor'), ver = full('Near'), src = B('Src'), any = B('Any'), mix = B('Mix');
-  const wall = L.reduce((a, q) => Math.min(a, wallTo(q, F.eye[0] + W[0], F.eye[2] + W[1])), 1e9), R = { uNeR: wall < 170 ? 8 : 3 }, box = frameOf(A.filter(q => q.D < 3900), F, w, h);
+  const wall = L.reduce((a, q) => Math.min(a, wallTo(q, F.eye[0] + W[0], F.eye[2] + W[1])), 1e9), R = { uNeR: wall < 170 ? 8 : 3 }, box = frameOf(A.filter(q => q.D < 3900 || q.grand), F, w, h);
   const power = A.reduce((a, q) => (q.D < 2200 ? Math.min(a, 1 - smooth(-430, -190, q.fire)) : a), 1);                      // огонь перебил линию у первой же вещи — гаснут все, и раньше, чем он до неё дошёл
   const wipe = b => { gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }; gl.disable(gl.SCISSOR_TEST); for (const b of [ln, ver]) wipe(b);
   if (box) {

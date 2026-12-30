@@ -93,9 +93,9 @@ function sagOf(A, B, want, o) {
 }
 
 // ── сборка сцены ── o: cx, cy, ZS — середина сцены; box — что строить; ground(x, y) — земля
-const seat = (q, o) => ({ ...q, X: q.x - o.cx, Z: (q.y - o.cy) * o.ZS, gy: o.ground(q.x, q.y), on: q.x > o.box.x0 && q.x < o.box.x1 && q.y > o.box.y0 && q.y < o.box.y1 });
+const seat = (q, o) => ({ ...q, X: q.x - o.cx, Z: (q.y - o.cy) * o.ZS, gy: o.ground(q.x, q.y), R: Math.hypot(q.x - o.cx, (q.y - o.cy) * o.ZS) / (o.wide || 1), on: q.x > o.box.x0 && q.x < o.box.x1 && q.y > o.box.y0 && q.y < o.box.y1 });
 const stand = (m, q, fn) => { m.push().move(q.X, q.gy, q.Z).rotY(turn(q)).scale(SKY[q.kind].K); fn(); m.pop(); };
-const afar = q => Math.hypot(q.X, q.Z) > 800;
+const afar = q => (q.R ?? Math.hypot(q.X, q.Z)) > 800;                                  // wide — во сколько раз шире подробное: кольцо собрано целиком, и странник бывает далеко от середины сцены
 // железные опоры: огонь их не берёт — копоть ложится вслед за кромкой (main.js). Отдаёт упоры ног
 export function buildIron(m, chains, o) {
   const feet = [], K = SKY.pylon.K, w = 7 * K; for (const run of chains) if (run[0].kind === 'pylon') for (const q0 of run) { const q = seat(q0, o); if (!q.on) continue; const foot = (a, b) => [q.x + q.nx * a - q.ny * b, q.y + (q.ny * a + q.nx * b) / o.ZS]; stand(m, q, () => pylon(m, afar(q), (sx, sz) => (o.ground(...foot(sx * w, sz * w)) - q.gy) / K)); for (const [a, b] of [[-w, -w], [w, -w], [-w, w], [w, w]]) { const [x, y] = foot(a, b); feet.push({ x, y, r: 2.2 }); } }
