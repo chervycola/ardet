@@ -1053,7 +1053,7 @@ void main() {
   vec2 h = uEye.xz - aPos.xz; vec3 p = aPos.xyz; p.xz += h * min(aInk.y / max(length(h), 1.0), 0.5);   // от оси — по горизонтали к глазу, на толщину своей постройки: окно барабана или проём фонаря, что смотрит на странника
   vec3 d = uEye - p; p += d * min(10.0 / max(length(d), 1.0), 0.5);                                  // и на волос перед своей стеной; чужая его закроет
   gl_Position = uVP * vec4(p, 1.0); vInk = aInk.x;
-  gl_PointSize = clamp(uPx * aPos.w * (0.94 + 0.06 * sin(uTick * 0.13 + aInk.w)) / max(gl_Position.w, 1.0), uPx * 0.0052, uPx * 0.0165);
+  gl_PointSize = clamp(uPx * aPos.w * (0.94 + 0.06 * sin(uTick * 0.13 + aInk.w)) / max(gl_Position.w, 1.0), uPx * 0.0072, uPx * 0.0165);
   if (aInk.z > 0.5 && mod(uTick, 120.0) >= 50.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 const BEACON_FS = `#version 300 es

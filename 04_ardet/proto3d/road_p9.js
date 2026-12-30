@@ -2,8 +2,9 @@
 // ПУСТЫЕ ДОРОГИ · Второе солнце (равнина 9). Замысел и источники — weave/ROADS_2026-12-29.md; общее для всех — roadkit.js
 //   На деле: 15 февраля 2013, Челябинск. Небесный камень на миг стал ярче солнца, и тени побежали по кругу. Все пошли к окнам — смотреть. Минуты через две пришла волна.
 //   Обломок пробил лёд озера Чебаркуль: полынья вышла почти круглой, метров шесть–восемь.
-//   Здесь: у дороги замёрзшее озерцо, больше ничего. Один раз за игру, когда странник подходит, — свет без звука, и тени всего вокруг обходят его ноги. Самого камня не видно: в небе один
-//   хозяин, Сол. Потом тихо. Потом удар, и во льду чёрный круг. Взошёл Сол раньше — вспышки уже не будет: полынья стоит, и всё.
+//   Здесь: у дороги замёрзшее озерцо, у берега вырублена лунка — отсюда носят воду к пальме (road_p9_palm.js), — больше ничего. Один раз за игру, когда странник подходит к пальме, — свет без
+//   звука, и тени всего вокруг обходят его ноги. Самого камня не видно: в небе один хозяин, Сол. Потом тихо. Потом удар, и во льду чёрный круг. Взошёл Сол раньше — вспышки уже не будет:
+//   полынья стоит, и всё.
 // Рифма: чёрный квадрат на той же дороге (road_p7.js) — солнце заперли; здесь оно упало. У взошедшего Сола с тыла тоже чёрный круг.
 // ═══════════════════════════════════════
 import { C, Mesh } from './mesh.js';
@@ -11,10 +12,11 @@ import { roll, cl, mix, smooth, sound } from './roadkit.js';
 const TAU = Math.PI * 2, T = (tone, more) => ({ tone, code: 0, emis: 0, ...more }), NIGHT = { tone: 0, code: C.NIGHT, emis: 0 }, BONE = { tone: 1, code: C.BONE, emis: 0 };
 
 import { LAKE, edgeK, overIce, onIce } from './road_p9_lake.js';
+import { PALM } from './road_p9_palm.js';
 export { LAKE, overIce, onIce };
 
 // ── СВЕТ ── t — секунд от начала; весь — четыре с половиной секунды, одно нарастание и один спад
-export const SUN2 = { RISE: 0.45, LAST: 4.6, HUSH: 10, OPEN: 1.9, FOG: 75 };   // HUSH — удар: кто остановился, видит его впереди; кто идёт, — сбоку, поравнявшись с озером; кто бежит, уже стоит у стены огня и слышит его за спиной
+export const SUN2 = { RISE: 0.45, LAST: 4.6, HUSH: 8, OPEN: 1.9, FOG: 75, REST: 0.6, PALM: 100 };   // HUSH — удар: кто остановился, видит его впереди; кто идёт, — сбоку, поравнявшись с озером; кто бежит, уже стоит у стены огня и слышит его за спиной
 const KEY = 'ardet3d_sun2'; export const KEYS = [KEY];
 const st = { t: null, done: null, at: 0, now: 0 };
 const load = () => { if (st.done === null) try { st.done = localStorage.getItem(KEY) === '1'; } catch (e) { st.done = false; } return st.done; };
@@ -35,6 +37,8 @@ export function secondSun(L, calm = false, t = st.t) {
 }
 // и небо на миг — кость (sky.js skyProbe: тон у горизонта, к зениту, крутизна, вид светила, доля виньетки, контур, строки развёртки)
 const skyOf = (b, k) => { const q = b || [0, 0, 1.6, 0, 0.6, 1, 0.5]; return [mix(q[0], 1, k), mix(q[1], 0.86, k), q[2], q[3], q[4], q[5], q[6]]; };
+// идёт от городка — свет ждёт, пока пальма не встанет впереди в PALM единицах: полторы секунды она в кадре, а потом тень её кроны обгоняет его и ложится на дорогу. С другой стороны — у озера, как подошёл
+const early = E => LAKE.X + E.x < PALM.AT[0] - SUN2.PALM;
 // есть ли чему случиться: один раз, пока не взошёл Сол
 const due = E => !load() && !(E.rise > 0) && st.t === null;
 export const holed = E => load() || (E && E.rise > 0);
@@ -62,6 +66,12 @@ function ice(m) {
   const dark = T(0.42, { id: m.id() }), line = { ...NIGHT, id: m.id() };
   for (const [x, z, l, w, a] of [[52, -30, 46, 7, 0.22], [18, 34, 60, 9, 0.12], [-78, 26, 34, 6, 0.3], [84, 16, 26, 5, 0.16], [-30, -50, 40, 5, 0.1]]) { const c = Math.cos(a), s = Math.sin(a), Q = Array.from({ length: 14 }, (_, k) => { const t = k / 14 * TAU, r = 0.8 + 0.35 * roll(k, x); return [x + Math.cos(t) * l * r * c - Math.sin(t) * w * r * s, z + Math.cos(t) * l * r * s + Math.sin(t) * w * r * c]; }); flat(m, [[x, z], ...Q, Q[0]], y + 0.1, dark); }
   for (const [x, z, a, len] of [[-110, 10, 0.12, 190], [-20, 66, -0.95, 120], [60, -62, 1.25, 96]]) { let p = [x, z], d = a; for (let i = 0; i < 12; i++) { d += (roll(i, x) - 0.5) * 0.7; const q = [p[0] + Math.cos(d) * len / 12, p[1] + Math.sin(d) * len / 12]; if (overIce(...q) > -3) break; const nx = -Math.sin(d) * 0.42, nz = Math.cos(d) * 0.42; m.quad([p[0] - nx, y + 0.18, p[1] - nz], [p[0] + nx, y + 0.18, p[1] + nz], [q[0] + nx, y + 0.18, q[1] + nz], [q[0] - nx, y + 0.18, q[1] - nz], line); p = q; } }
+}
+// лунка: вырублена, а не пробита, — почти квадрат; вынутый кусок льда лежит рядом. Мокрые кляксы от неё ведёт пальма
+function well(m) {
+  const { X, Z, R, TURN } = LAKE.WELL, y = 0.47, P = [[-R, R * 0.86], [R * 0.94, R * 0.8], [R, -R * 0.84], [-R * 0.93, -R * 0.9]], id = m.id(), o = T(0.6, { id: m.id() }); m.push().move(X, 0, Z).rotY(TURN); m.poly(P.map(([x, z]) => [x, y, z]), { ...NIGHT, id });
+  P.forEach(([x, z], k) => { const [u, v] = P[(k + 1) % 4], q = 1.24; m.quad([x * q, 0.4, z * q], [u * q, 0.4, v * q], [u, y + 0.5, v], [x, y + 0.5, z], o); });
+  m.push().move(R * 2.7, 0.3, R * 0.5).rotY(0.5).rotZ(0.12); m.taper(-R * 0.9, -R * 0.78, R * 0.86, R * 0.74, 0, -R * 0.84, -R * 0.7, R * 0.82, R * 0.7, 2.1, T(0.9)); m.pop(); m.pop();
 }
 // льдины: где легли, как повёрнуты; летят из середины по дуге
 const SLABS = Array.from({ length: 26 }, (_, k) => { const a = k / 26 * TAU + (roll(k, 1) - 0.5) * 0.2, d = LAKE.R + 5 + 26 * roll(k, 2) ** 1.6; return { x: LAKE.HX + Math.cos(a) * d, z: LAKE.HZ + Math.sin(a) * d * 0.92, a: roll(k, 3) * TAU, s: 3.4 + 6 * roll(k, 4) * (1 - (d - LAKE.R) / 60), tilt: (roll(k, 5) - 0.4) * 0.7, up: 24 + 46 * roll(k, 6) }; });
@@ -114,13 +124,13 @@ function trail(m, age) {
 }
 
 let built = false;                                                                     // полынья уже в неподвижном наборе — живое её не повторяет
-export function buildLake(m, g, o = {}) { ice(m); reeds(m, g); built = holed(o); if (built) hole(m); return m; }
+export function buildLake(m, g, o = {}) { ice(m); well(m); reeds(m, g); built = holed(o); if (built) hole(m); return m; }
 export function liveLake(m, tk, E, g, mem) {
   const t = tk / 60; if (mem.t0 === undefined) { mem.t0 = t; if (due(E)) warm = true; }
   const d = Math.max(0, overIce(E.x, E.z)), clear = Math.hypot(E.x - LAKE.HX, E.z - LAKE.HZ) > LAKE.R + 9;
   if (E.seam) mem.t0 = t;                                                              // пока мир перешивается на девятое кольцо — ждёт: два больших события разом гасят друг друга
-  // идёт мимо, ничего не читает — и до озера рукой подать
-  if (due(E) && !E.paper && t - mem.t0 > 2 && d < LAKE.NEAR && d > 40 && (E.vel || 0) > 20) { st.t = 0; st.at = st.now; try { localStorage.setItem(KEY, '1'); } catch (e) { /* не запомнится — случится ещё раз */ } }   // закрыл страницу до удара — второй вспышки не будет: придёт к готовой полынье
+  // идёт мимо, ничего не читает — пальма впереди и до озера рукой подать
+  if (due(E) && !E.paper && t - mem.t0 > SUN2.REST && !early(E) && d < LAKE.NEAR && d > 40 && (E.vel || 0) > 20) { st.t = 0; st.at = st.now; try { localStorage.setItem(KEY, '1'); } catch (e) { /* не запомнится — случится ещё раз */ } }   // закрыл страницу до удара — второй вспышки не будет: придёт к готовой полынье
   if (st.t !== null) { if (st.t > 0.35) trail(m, st.t - 0.35);
     const f = st.t - SUN2.HUSH; if (f > 0 && !mem.boom && !load()) { if (!clear) st.at += f; else { mem.boom = true; keep(); sound(E, 'удар', BOOM, LAKE.HX, LAKE.HZ, { R: 2600, lv: 0.5 }); sound(E, 'лёд', CRACK, LAKE.HX, LAKE.HZ, { R: 900, lv: 0.16, at: 0.12 }); } }
     if (mem.boom) { const u = cl(f / SUN2.OPEN); hole(m, u); burst(m, f / 2.4); steam(m, f, t, E); if (f > SUN2.FOG) mem.old = true; }
@@ -128,5 +138,5 @@ export function liveLake(m, tk, E, g, mem) {
   else if (load() && !built) hole(m);
 }
 // полынья держит только когда она есть
-export const LAKE_FEET = [[LAKE.HX, LAKE.HZ, LAKE.R - 1.5]], holeOn = () => load() || built;
+export const LAKE_FEET = [[LAKE.HX, LAKE.HZ, LAKE.R - 1.5], [LAKE.WELL.X, LAKE.WELL.Z, LAKE.WELL.R]], holeOn = i => i > 0 || load() || built;
 export const ROWS = [['path_hole', [LAKE.X, LAKE.Y], { stone: true }, buildLake, 1, [0, 0], LAKE_FEET, [-LAKE.A - 12, LAKE.A + 12, -LAKE.B - 12, LAKE.B + 12], { live: liveLake, feetOn: holeOn, view: [150, 6] }]];

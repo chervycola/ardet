@@ -168,19 +168,21 @@ void main() {
   o = vec4(max(col + th * 0.007, 0.0), 1.0);
 }
 `;
-// что вещь бросает на гравюру: пятно тени под собой, круг света от датчика, отсвет зелёной полосы. Тень и отсвет — гладко (с альфой); свет — точкой, как весь мир: гладкий он показывал бы грани склона
+// что вещь бросает на гравюру: пятно тени под собой, круг света от датчика, отсвет зелёной полосы. Тень и отсвет — гладко (с альфой); свет — точкой, как весь мир: гладкий он показывал бы грани склона.
+// Тень не бывает светлее земли: на черноте (пепел, чужая тень, политое) её нет. Сгорает вещь — вместе с ней гаснет и всё, что она бросала (uPlGo): мир пересоберётся ещё не скоро
 const CAST = KNOW + `
+uniform float uPlGo[PN];
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy); float d = depthAt(p); vec4 s = texelFetch(uScene, p, 0); int m = int(s.g * 255.0 + 0.5); if (d >= 1.0 || (m > 12 && m < 18) || byHand(s) || warmInk(s) || puff(s)) discard;
   float z = linZ(d), day = 1.0 - uNightK, as = 0.0, al = 0.0, ag = 0.0, at = 0.0, sp = 0.0; vec3 P = uEye + rayOf(vec2(p) + 0.5) * z;
   for (int i = 0; i < PN; i++) {
-    if (float(i) >= uPlN) break; vec4 B = uPlBox[i], T = uPlSt[i]; float reach = min(190.0, 60.0 + 1.6 * B.y) + 0.25 * B.x; float sd = max(around(inAxes(P.xz - uPlAt[i].xy, uPlAt[i].zw), B.xz), 0.0), dy = abs(P.y - B.w), R = clamp(0.26 * B.y + 0.30 * max(B.x, B.z), 30.0, 240.0); if (sd > max(R, reach)) continue;
-    if (T.x > 4.5 && T.x < 5.5) sp = max(sp, exp(-sd / 46.0) * smoothstep(130.0, 50.0, dy) * mix(mix(0.12, 0.34, T.y), 0.58, day));                  // хромакей: тени под ним нет — его ещё нет; есть зелёный рефлекс на земле
-    else as = max(as, (1.0 - smoothstep(0.10, 1.0, sd / R)) * smoothstep(130.0, 50.0, dy)); at = max(at, exp(-sd / 16.0) * smoothstep(90.0, 40.0, dy)); float f = pow(clamp(1.0 - sd / reach, 0.0, 1.0), 1.6);                                                // круг света — по росту вещи: у мелкой он мал
-     al = 1.0 - (1.0 - al) * (1.0 - T.z * f * smoothstep(200.0, 80.0, dy)); ag = max(ag, T.w * (1.0 - T.y) * exp(-sd / 8.0) * smoothstep(40.0, 15.0, dy));
+    if (float(i) >= uPlN) break; float own = 1.0 - uPlGo[i]; if (own < 0.004) continue; vec4 B = uPlBox[i], T = uPlSt[i]; float reach = min(190.0, 60.0 + 1.6 * B.y) + 0.25 * B.x; float sd = max(around(inAxes(P.xz - uPlAt[i].xy, uPlAt[i].zw), B.xz), 0.0), dy = abs(P.y - B.w), R = clamp(0.26 * B.y + 0.30 * max(B.x, B.z), 30.0, 240.0); if (sd > max(R, reach)) continue;
+    if (T.x > 4.5 && T.x < 5.5) sp = max(sp, own * exp(-sd / 46.0) * smoothstep(130.0, 50.0, dy) * mix(mix(0.12, 0.34, T.y), 0.58, day));                  // хромакей: тени под ним нет — его ещё нет; есть зелёный рефлекс на земле
+    else as = max(as, own * (1.0 - smoothstep(0.10, 1.0, sd / R)) * smoothstep(130.0, 50.0, dy)); at = max(at, own * exp(-sd / 16.0) * smoothstep(90.0, 40.0, dy)); float f = pow(clamp(1.0 - sd / reach, 0.0, 1.0), 1.6);                                                // круг света — по росту вещи: у мелкой он мал
+     al = 1.0 - (1.0 - al) * (1.0 - own * T.z * f * smoothstep(200.0, 80.0, dy)); ag = max(ag, own * T.w * (1.0 - T.y) * exp(-sd / 8.0) * smoothstep(40.0, 15.0, dy));
   }
   if (as + al + ag + sp < 0.004) discard; vec3 n = normalAt(p, d); if (dot(n, P - uEye) > 0.0) n = -n; float lay = smoothstep(0.35, 0.80, n.y) * (s.b > 0.002 ? 0.35 : 1.0);                                        // номер грани — у форм: это чья-то вещь, а не земля
-  float th = nz(p + ivec2(17, 31)) - 0.5; as *= lay * 0.90 * exp(-z / 6000.0); al = step(nz(p + ivec2(5, 23)) + 0.004, al * uNightK * 0.80 * (s.b > 0.002 ? 0.35 : smoothstep(-0.1, 0.35, n.y)) * (0.86 + 0.14 * n.y) * (1.0 - 0.80 * at)); ag *= uNightK * lay * 0.30;
+  float th = nz(p + ivec2(17, 31)) - 0.5; as *= lay * 0.90 * exp(-z / 6000.0) * mix(1.0, smoothstep(0.02, 0.14, s.r), day); al = step(nz(p + ivec2(5, 23)) + 0.004, al * uNightK * 0.80 * (s.b > 0.002 ? 0.35 : smoothstep(-0.1, 0.35, n.y)) * (0.86 + 0.14 * n.y) * (1.0 - 0.80 * at)); ag *= uNightK * lay * 0.30;
   vec3 cs = mix(NIGHT, vec3(0.115, 0.108, 0.100), day), cl = mix(BONE, ASH, 0.6), c = cs * as; float a = as;
   c = cl * al + c * (1.0 - al); a = al + a * (1.0 - al); sp *= mix(0.30, 1.0, lay) * exp(-z / 6000.0); c = GREEN * 0.92 * sp + c * (1.0 - sp); a = sp + a * (1.0 - sp); c = GREEN * ag + c * (1.0 - ag); a = ag + a * (1.0 - ag); if (a < 0.004) discard;
   o = vec4(max(c + th * 0.010 * min(a * 4.0, 1.0), 0.0), a) * vec4(vec3(uShow), uShow);
@@ -224,7 +226,9 @@ const FEW = { '«огурец»': 1, 'серверный ангар': 2, 'биб
 const NAMES = new Map(), named = s => { if (NAMES.has(s)) return NAMES.get(s); let h = 7; for (const c of s) h = (h * 31 + c.codePointAt(0)) >>> 0; h = [0, 1, 0, 2, 0, 3][h % 6]; NAMES.set(s, h); return h; };
 export function paintOf(name, x, z) { const q = ONE.find(o => o[0] === name && Math.abs(x - o[1]) < 40 && Math.abs(z - o[2]) < 260); return q ? q[3] : FEW[name] ?? named(name || ''); }
 
-const sense = makeSense(), at = new Float32Array(N * 4), box = new Float32Array(N * 4), st = new Float32Array(N * 4), key = new Float32Array(N * 4);
+// сколько придорожной вещи уже сгорело, 0…1: burn — её мера огня, H — рост (срез идёт тем же ходом: burnlook.js). Постройка не сгорает, а оплывает — у неё ноль всегда
+export const goneK = (front, burn, H) => { const k = Math.max(0, Math.min(1, (front - burn) / (BURN_LAG + H))); return k > 0 ? k * k * (3 - 2 * k) : 0; };
+const sense = makeSense(), at = new Float32Array(N * 4), box = new Float32Array(N * 4), st = new Float32Array(N * 4), key = new Float32Array(N * 4), go = new Float32Array(N);
 // где вещь на листе: рамка её ящика с запасом pad (единиц мира) в точках кадра; null — не видна
 function frameOf(VP, q, pad, w, h) {
   let x0 = 1, x1 = -1, y0 = 1, y1 = -1, back = 0; const a = q.hw + pad, b = q.hd + pad;
@@ -239,7 +243,7 @@ const join = (a, b) => (!a ? b : !b ? a : [Math.min(a[0], b[0]), Math.min(a[1], 
 // свой проход: в буфер — начисто, на лист — гладко поверх; рамка r — печатать только в ней
 function lay(K, F, name, to, r, nums, pic) {
   const gl = K.gl, p = K.prog(name), u = p.u, R = K.R; gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, to ? to.w : R.w, to ? to.h : R.h); gl.disable(gl.DEPTH_TEST); gl.useProgram(p.p); K.feed(u, F);
-  gl.uniform4fv(u.uPlAt, at); gl.uniform4fv(u.uPlBox, box); gl.uniform4fv(u.uPlSt, st); if (u.uPlKey) gl.uniform4fv(u.uPlKey, key); if (pic && u.uBody) { gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, pic.t); gl.uniform1i(u.uBody, 12); }
+  gl.uniform4fv(u.uPlAt, at); gl.uniform4fv(u.uPlBox, box); gl.uniform4fv(u.uPlSt, st); if (u.uPlKey) gl.uniform4fv(u.uPlKey, key); if (u.uPlGo) gl.uniform1fv(u.uPlGo, go); if (pic && u.uBody) { gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, pic.t); gl.uniform1i(u.uBody, 12); }
   for (const [n, v] of Object.entries(nums)) if (u[n]) { if (typeof v === 'number') gl.uniform1f(u[n], v); else gl['uniform' + v.length + 'fv'](u[n], v); }
   gl.enable(gl.SCISSOR_TEST); gl.scissor(r[0], r[1], r[2] - r[0], r[3] - r[1]); if (to) gl.disable(gl.BLEND); else { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
   gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
@@ -251,14 +255,14 @@ export default { id: 5, name: 'plastic', ink: INK,
   pre(K, F) {
     const R = K.R, W = F.world || [0, 0], w = R.w, h = R.h, now = F.now || {}, L = []; if (!F.VP) return null;
     for (const S of R.solids) if (S.on && S.n && S.matter === 5 && !S.memory) { const q = shapeOf(K.gl, S, W); L.push({ q, S, gap: gapTo(q, F.eye[0], F.eye[2]) }); }
-    for (const m of R.models.values()) if (m.on && m.n && m.matter === 5 && m.at) { const q = shapeOf(K.gl, m, W); L.push({ q, S: m, gap: gapTo(q, F.eye[0], F.eye[2]) }); }                       // литые придорожные вещи (pathways.js, строка с cast)
+    for (const m of R.models.values()) if (m.on && m.n && m.matter === 5 && m.at) { const q = shapeOf(K.gl, m, W); L.push({ q, S: m, gap: gapTo(q, F.eye[0], F.eye[2]), road: true }); }                       // литые придорожные вещи (pathways.js, строка с cast)
     if (!L.length) return null; L.sort((a, b) => a.gap - b.gap); L.length = Math.min(L.length, N);
     for (const t of L) { t.key = t.q.key; t.burn = t.q.burn; t.H = t.q.H; if (t.S.plInk === undefined) t.S.plInk = paintOf(t.S.name, t.q.cx + W[0], t.q.cz + W[1]); }
     sense.step({ t: (F.tick || 0) / 60, x: F.eye[0] + W[0], z: F.eye[2] + W[1], fwd: F.fwd, go: now.go || 0, calm: !!now.calm }, L, F.front);
     let near = null, wide = null, n = 0;
     for (const t of L) {
       const q = t.q, l = sense.lamps.get(t.key) || { k: 0, f: 0, glow: 0 }, a = frameOf(F.VP, { ...q, hw: q.ax, hd: q.az, y: q.y - q.ay, H: q.H + q.ay }, l.hot ? 0.36 * q.H : 3, w, h), b = frameOf(F.VP, q, Math.max(l.f > 0.01 ? 200 + 0.25 * q.hw : 0, Math.min(240, 0.26 * q.H + 0.30 * Math.max(q.hw, q.hd))), w, h); if (!a && !b) continue;      // не на листе — и не считаем
-      at.set([q.x, q.z, q.sn, q.cs], n * 4); box.set([q.hw, q.H, q.hd, q.y], n * 4); st.set([t.S.plInk, l.k, l.f, l.glow], n * 4); key.set([t.S.at[0], t.S.at[1], W[0], W[1]], n * 4); near = join(near, a); wide = join(wide, b); n++;
+      at.set([q.x, q.z, q.sn, q.cs], n * 4); box.set([q.hw, q.H, q.hd, q.y], n * 4); st.set([t.S.plInk, l.k, l.f, l.glow], n * 4); key.set([t.S.at[0], t.S.at[1], W[0], W[1]], n * 4); go[n] = t.road ? goneK(F.front, q.burn, q.H) : 0; near = join(near, a); wide = join(wide, b); n++;
     }
     if (!n) return null; const nums = { uPlN: n }, heat = F.heat > 0 ? heatAmp(F.heat, !!now.calm) : 0, e = heat ? fireSide(F.rim, F.rimR) : [0, 0, 0];
     if (wide) lay(K, F, 'plasticCast', null, wide, nums);

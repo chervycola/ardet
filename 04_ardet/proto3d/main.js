@@ -117,6 +117,7 @@ import { buildStone, stoneRuns } from './skystone.js';                          
 import { boxOf, midOf, outOf, fineAt, nearOf, ACROSS } from './loadbox.js';   // сколько мира собрано вокруг
 import { firesFrom, lampOf, beaconAt, beaconRow, inkOf as beaconInk, homeView, grandFrom } from './beacons.js';   // огни на горизонте
 import { TALLY, buildTally, PATH_THINGS, PATH_BUILDS, PATH_KEYS, filHome } from './pathways.js';      // вещи путей идей: молчат, понятны глазами
+import { PRESS } from './roadkit.js';
 import { buildAdds, reachOfWall, toWall, fromWall, planAt, planK } from './archadds.js';              // прибавки к постройкам эпох: знак на блоке, рука на стене
 import { warmBox, facePoint, windowDepth, faceZAt, girthAt, buildTulip, planeStep, planeShake, PLANE } from './tulip.js';   // чёрный тюльпан на кухне: вещь без слов
 import { SHEET, hourOf, lampLit, atPhase, bodyOf, lampsOf, hasCandle, hasLamps, printCard, intoSheet, changed, cut, printKey, fresh, due, mipsOf } from './sheet.js';   // лист рисунков по часу: лампы горят в свой час
@@ -155,7 +156,7 @@ const RIM = RINGS + 1;
 // Шов между эпохами занимает две с половиной сотни единиц пути, и всё это время вещей за чертой толком не видно. Где рядом с кромкой кольца стоит вещь дороги, черта сдвинута на пустой отрезок:
 // наружу эпоха меняется раньше, назад — ещё за кромкой, и к вещи кадр уже собран с обеих сторон; миновал вещь — ещё сотню единиц кадр цел. Сам мир не сдвинут — только шов, печать, трек и счёт пройденного
 // у кромки кольца n: [идёт наружу, идёт назад] — на сколько единиц черта дальше кромки (минус — ближе к городку)
-const LINES = { north: { 3: [0, 190], 6: [-215, -60], 7: [-300, -60], 8: [-240, 0] }, west: { 6: [-240, 0], 7: [130, 400], 8: [0, 150] }, east: { 1: [0, 260], 5: [-120, 0], 6: [-120, 0], 7: [-230, 0] }, south: { 7: [90, 420], 8: [90, 450] }, plain: { 5: [0, 240], 7: [0, 230], 8: [60, 270] } };
+const LINES = { north: { 3: [0, 190], 6: [-215, -60], 7: [-300, -60], 8: [-240, 0] }, west: { 6: [-240, 0], 7: [130, 400], 8: [-120, 150] }, east: { 1: [0, 260], 5: [-120, 0], 6: [-120, 0], 7: [-230, 0] }, south: { 7: [90, 420], 8: [90, 450] }, plain: { 5: [0, 240], 7: [0, 230], 8: [10, 340] } };
 // Черта с памятью. ring — эпоха, что показана; vr — насколько путь ведёт от городка, а не вдоль кольца: свою черту проходят ходом наружу или назад, а вдоль неё можно идти сколько угодно.
 // Сменилась эпоха у кромки (hot) — обратно у той же кромки она сменится, когда странник прошёл ещё ROAM пути (way) и идёт в ту сторону, или ушёл за все её черты на LET_GO: кто топчется у черты, того мир не дёргает.
 // Сдвиг живёт у самой дороги (ROAD_BY): в поле и на стыке сторон черта одна — кромка кольца
@@ -313,6 +314,7 @@ const LOOK_BARE = '1', LOOK_Q = Q.get('look') || LOOK_BARE, LOOK_ON = LOOK_Q !==
 if (LOOK_ON && !['1', 'all'].includes(LOOK_Q) && !LOOKS[LOOK_Q]) console.warn(`рисовки «${LOOK_Q}» нет; есть: ${Object.keys(LOOKS).join(', ')}`);
 // рисовка того места, где собран мир (кольцо — как у носителя: ringQ). За огнём её нет: там распад
 const lookHere = () => (LOOK_ON ? lookOf(ringQ(), LOOK_Q) : null);
+PRESS.cast = LOOK_ON;                                    // литья нет — литая вещь красит себя сама
 let shell = null, worldUp = false;
 
 // ── мера ──
@@ -989,6 +991,8 @@ async function loadScene(key, first = false, keep = false) {
     const dk = DEEDS.deedOf(l);
     if (o.tenant && !tenants.has(l.id)) tenants.set(l.id, { say: o.tenant, left: movedOut(l) });                      // живое в доме — жилец (кот в окне №7)
     if (o.live && !(o.tenant && movedOut(l))) for (const live of (as === 'burning' && o.lives) || [o.live]) figs.push({ p, yaw: 0, l, alive: BREATHES.has(id), mem: {}, away: quiet || o.away, ...(o.own ? { own: 'own:' + id, every: o.own, n: 0 } : null), ...(o.tenant ? { leave: leaveOf(l), perch: true, tenant: tenants.get(l.id) } : null), hang: as === 'burning' ? { parts: spot.parts, b: spot.b, town, top: !!live.top } : null, build: (m, tk, _l, E, f) => { KIT.moss = old; m.push().scale(k); live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, y: (E.ey - p[1]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, sky: E.sky, phase: E.phase, still: E.still, vel: E.vel, yaw: E.yaw, calm: E.calm, rise: E.solFar, trips: E.trips, seam: E.seam, fx: E.fx, fz: E.fz, brim: E.brim, deed: deedAge(l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); KIT.moss = true; } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
+    // литое, что не горит, а оплывает (o.flow): в кольце огня сборщик молчит, и ту же вещь — той же краской и с тем же якорем — ведёт своя модель, от целой до застывшей. Двух сразу не бывает
+    if (o.flow && as === 'burning') figs.push({ p, yaw: 0, l, own: 'own:' + id, every: o.own, n: 0, look: cast ? { matter: PLASTIC, at: casts.get(id).at, ink: o.cast } : null, build: m => { m.push().scale(k); o.flow(m, gm); m.pop(); } });
     if (o.lamps && !broken) for (const q of o.lamps) lights.push({ X: p[0] + q.x * k, Y: p[1] + q.y * k, Z: p[2] + q.z * k, r: q.r * k, k: q.k, warm: true, breath: q.breath || 0, ph: q.ph || 0, flicker: q.flicker || 0, own: q.dot === false ? 'none' : 'night', burn: spot ? spot.b : undefined, ...(q.at ? { go: () => { const v = q.at(q.stop(S.phase, as === 'burning')); return [p[0] + v.x * k, p[1] + v.y * k, p[2] + v.z * k, v.k]; } } : null) });   // огонь самой вещи: свеча, угли
     // пол и проём сгорающего места гаснут не разом, а там, где огонь уже сжёг то, что над ними: на пепле нет ни дыры, ни невидимого помоста
     const burnsOff = as === 'burning' && !(spot.share > 0) ? (X, Z, y) => { const c = partOver(spot.parts, X, Z, 3, y) || { top: spot.H }; return [c.b, burnW(c.top) * cutAt(c.top, y)]; } : null;
@@ -3507,7 +3511,7 @@ function draw() {
       if (f.hang) { f.off = hangOff(f, put(fadeMesh[0].clear()).p); f.hang = null; }                                   // один раз на сцену
       const out = f.left || (f.off !== undefined ? burnNow() > f.off : !!(f.away && f.away())), now = TK === null ? S.t : -1e9;
       // своя модель (o.own): меняется редко — собирается раз в f.every(даль) кадров, а не каждый; ушла — гаснет разом: уходят, пока не смотришь
-      if (f.own) { if (!out && f.n-- <= 0) { f.n = f.every(Math.hypot(eye[0] - f.p[0], eye[2] - f.p[2])); R.setModel(f.own, put((f.mesh ||= new Mesh()).clear()).flush(), { dynamic: true, alive: !!f.alive }); } const q = R.models.get(f.own); if (q) q.on = !out; continue; }
+      if (f.own) { if (!out && f.n-- <= 0) { f.n = f.every(Math.hypot(eye[0] - f.p[0], eye[2] - f.p[2])); R.setModel(f.own, put((f.mesh ||= new Mesh()).clear()).flush(), { dynamic: true, alive: !!f.alive, ...f.look }); } const q = R.models.get(f.own); if (q) q.on = !out; continue; }
       if (f.gone === undefined) { f.gone = out ? -1e9 : null; f.came = -1e9; }                                          // к сборке его уже (или ещё) нет либо он на месте — без точек
       else if (out && f.gone === null) f.gone = f.hush ? -1e9 : now; else if (!out && f.gone !== null) { f.gone = null; f.came = now; }
       const k = out ? 1 - (S.t - f.gone) / FADE_S : Math.min(1, 0.05 + (S.t - f.came) / FADE_S); if (!(k > 0) || (out && nFade >= fadeMesh.length)) continue;

@@ -19,3 +19,5 @@ export function hear(E, x, z, R = 220) { const dx = x - E.x, dz = z - E.z, d = M
 export function hit(E, body, x, z, { R = 220, lv = 0.05, rate = 1, soft = 1, at = 0 } = {}) { const h = hear(E, x, z, R); if (!h || !ready()) return false; OSND.play(OSND.grain('road:' + body + soft, knockOf(body, soft)), { lv: lv * h.lv, rate, pan: h.pan, back: h.back, at }); return true; }
 // своё зерно: make — как в soundgrain.js ([секунд, b => …])
 export function sound(E, key, make, x, z, { R = 220, lv = 0.05, rate = 1, at = 0 } = {}) { const h = hear(E, x, z, R); if (!h || !ready()) return false; OSND.play(OSND.grain('road:' + key, make), { lv: lv * h.lv, rate, pan: h.pan, back: h.back, at }); return true; }
+// чем печатают литое (строка с cast, matter_plastic.js): с ?look=0 литья нет — вещь печатается прежней рукой и красит себя сама, сплошной краской. Ставит main.js
+export const PRESS = { cast: true };
