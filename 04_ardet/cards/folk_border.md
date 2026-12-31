@@ -12,7 +12,7 @@
 
 > Меловая черта проведена по линейке прямо через чайный домик: через порог, комнату и ровно посередине стола. Два флагштока, один человек. Чайник стоит точно на черте: ничей — поэтому общий.
 
-## Разговор  `src/content/folk_residents.js:103, src/content/world_folk.js:50, proto3d/life.js:141`
+## Разговор  `src/content/folk_residents.js:103, src/content/world_folk.js:50, proto3d/life.js:154`
 
 ### первый разговор
 

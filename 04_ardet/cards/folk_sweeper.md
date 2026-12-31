@@ -14,7 +14,7 @@
 
 > Ступени уходят в туман в обе стороны. Подметальщик метёт сверху вниз веником из горного вереска. На ступени — блюдце с дождевой водой.
 
-## Разговор  `src/content/folk_residents.js:86, src/content/world_folk.js:51, proto3d/life.js:130`
+## Разговор  `src/content/folk_residents.js:86, src/content/world_folk.js:51, proto3d/life.js:142`
 
 ### первый разговор
 

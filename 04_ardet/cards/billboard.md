@@ -14,7 +14,7 @@
 
 **Огонь:** горит, когда обойдены все 45 клеток
 
-## Осмотр  `src/content/looks.js:36, proto3d/townroad_a.js:173`
+## Осмотр  `src/content/looks.js:36, proto3d/townroad_a.js:174`
 
 > Just Do It — уцелело на жести. Галочка стоит, но продукта уже нет.
 >
