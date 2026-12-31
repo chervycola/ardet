@@ -13,7 +13,8 @@ export { C, T, TAU, cl, mix, smooth, ease, part, roll };
 // ── КРАСКИ ── бумага и тушь — сплошные: лист узнаётся на любой земле. Прочее — растром, по свету
 export const PAPER = { tone: 1, code: C.BONE, emis: 0 }, INK = { tone: 0, code: C.NIGHT, emis: 0 }, WOOD = T(0.44), OLD = T(0.3), STONE = T(0.56), IRON = T(0.2), RUST = T(0.34), TIN = T(0.62), CLOTH = T(0.5), CLAY = T(0.48), WHITE = T(0.88), MOSS = T(0.3);
 // что осталось после огня: закопчено. Сгоревшее вещь просто не строит (if (q.ash) return)
-export const soot = (o, q, k = 0.38) => (q && q.ash ? { ...o, tone: o.tone * k } : o);
+// sear — насколько уже закоптилась, 0…1 (ход темнит за секунды: scrapgame.js); без него — сгорела, значит, вся
+export const soot = (o, q, k = 0.38) => { const s = !q ? 0 : q.sear ?? (q.ash ? 1 : 0); return s ? { ...o, tone: o.tone * (1 - (1 - k) * s) } : o; };
 // ответ вещи на E: 0 → 1 → 0 между секундами a и b; и просто «сделано» — 0 → 1
 export const kick = (q, a = 0, b = 0.7) => (q.open < a || q.open > b ? 0 : Math.sin(Math.PI * (q.open - a) / (b - a)));
 export const done = (q, a = 0, b = 0.5) => (q.open < 0 ? 0 : smooth((q.open - a) / (b - a)));
@@ -32,17 +33,22 @@ export function aloft(a, b, t, seed = 1, calm = false) {
   return { p: [base.p[0] + k * R * Math.sin(A) + sw * down * (1 - down) * 3, base.p[1] + H * k * (0.86 + 0.14 * Math.sin(t * 0.7 + 5 * s(6))), base.p[2] + k * R * Math.cos(A)], yaw: base.yaw + k * A * 0.8, pitch: base.pitch + q * k * 1.1 * Math.sin(t * 1.9 + s(7) * 6) + q * down * (1 - down) * 2.4 * Math.sin(t * 2.6), roll: base.roll + q * k * 0.9 * Math.sin(t * 1.3 + s(8) * 6) };
 }
 
+// издали черту не режут: сгибов всё равно не видно (ставит scrapgame.js buildScrap)
+export const LOD = { near: true };
 // ── ЛИСТ ── w × h, середина — в нуле, лицом к +z. curl — углы к зрителю, fold — сгиб посередине (+ — ребром к зрителю), torn — рваные края: 'l r t b'; z(x, y) — своя кривизна. Отдаёт on(x, y, up) — точку на листе
 export function sheet(m, o = {}) {
   const { w = 4.2, h = 5.8, nx = 2, ny = 3, curl = 0.3, fold = 0, torn = '', seed = 1 } = o, id = o.id ?? m.id(), face = { ...(o.face || PAPER), id };
   const Z = o.z || ((x, y) => { const X = 2 * x / w, Y = 2 * y / h; return curl * (0.5 * X * X + 0.5 * Y * Y) ** 1.4 + fold * (1 - Math.abs(X)); }), tear = (side, k) => (torn.includes(side) ? Math.min(w, h) * 0.11 * (roll(seed + side.charCodeAt(0), k) - 0.15) : 0), NX = torn ? Math.max(nx, 4) : nx, NY = torn ? Math.max(ny, 5) : ny;
   const X = (i, j) => { const u = i / NX, l = -w / 2 + tear('l', j), r = w / 2 - tear('r', j); return l + (r - l) * u; }, Y = (i, j) => { const v = j / NY, t = h / 2 - tear('t', i), b = -h / 2 + tear('b', i); return t + (b - t) * v; }, P = (i, j) => { const x = X(i, j), y = Y(i, j); return [x, y, Z(x, y)]; };
   for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) m.quad(P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j), face);
-  const on = (x, y, up = 0.035) => [x, y, Z(x, y) + up]; on.w = w; on.h = h; return on;
+  // чернила — по тем же граням, какими нарисован лист: по гладкой кривой они местами уходили под бумагу. cell — шаг, с которым режут черту: через сгиб и волну одной гранью не провести
+  const bend = fold || o.z ? 0.03 : 0, on = (x, y, up = 0.035) => [x, y, Math.max(Z(x, y), facet(Z, w, h, NX, NY, x, y)) + up + bend]; on.w = w; on.h = h; on.cell = bend && LOD.near ? Math.min(w / NX, h / NY) * 0.3 : 0; return on;
 }
+// высота грани листа w × h, поделённого на nx × ny, под точкой: mesh.js делит четырёхугольник от нижнего левого угла к верхнему правому
+export function facet(Z, w, h, nx, ny, x, y) { const u = cl((x / w + 0.5) * nx, 0, nx), v = cl((0.5 - y / h) * ny, 0, ny), i = Math.min(nx - 1, Math.floor(u)), j = Math.min(ny - 1, Math.floor(v)), a = u - i, b = v - j, F = (p, r) => Z((p / nx - 0.5) * w, (0.5 - r / ny) * h), A = F(i, j + 1), D = F(i + 1, j); if (a + b >= 1) { const B = F(i + 1, j + 1); return B + (1 - a) * (A - B) + (1 - b) * (D - B); } const O = F(i, j); return O + a * (D - O) + b * (A - O); }
 // прямоугольник на листе: чернила, штамп, фотография
-export const patch = (m, on, x0, y0, x1, y1, o = INK, up = 0.035) => m.quad(on(x0, y0, up), on(x1, y0, up), on(x1, y1, up), on(x0, y1, up), o);
-export function stroke(m, on, pts, w, o = INK, up = 0.035) { for (let k = 0; k + 1 < pts.length; k++) { const [x0, y0] = pts[k], [x1, y1] = pts[k + 1], l = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / l * w / 2, ny = (x1 - x0) / l * w / 2; m.quad(on(x0 - nx, y0 - ny, up), on(x1 - nx, y1 - ny, up), on(x1 + nx, y1 + ny, up), on(x0 + nx, y0 + ny, up), o); } }
+export function patch(m, on, x0, y0, x1, y1, o = INK, up = 0.035) { const p = on.cell ? cl(Math.ceil(Math.abs(x1 - x0) / on.cell), 1, 12) : 1, r = on.cell ? cl(Math.ceil(Math.abs(y1 - y0) / on.cell), 1, 12) : 1; for (let j = 0; j < r; j++) for (let i = 0; i < p; i++) { const a = mix(x0, x1, i / p), b = mix(x0, x1, (i + 1) / p), c = mix(y0, y1, j / r), d = mix(y0, y1, (j + 1) / r); m.quad(on(a, c, up), on(b, c, up), on(b, d, up), on(a, d, up), o); } }
+export function stroke(m, on, pts, w, o = INK, up = 0.035) { for (let k = 0; k + 1 < pts.length; k++) { const [x0, y0] = pts[k], [x1, y1] = pts[k + 1], l = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / l * w / 2, ny = (x1 - x0) / l * w / 2, n = on.cell ? cl(Math.ceil(l / on.cell), 1, 12) : 1; for (let i = 0; i < n; i++) { const X = mix(x0, x1, i / n), Y = mix(y0, y1, i / n), U = mix(x0, x1, (i + 1) / n), V = mix(y0, y1, (i + 1) / n); m.quad(on(X - nx, Y - ny, up), on(U - nx, V - ny, up), on(U + nx, V + ny, up), on(X + nx, Y + ny, up), o); } } }
 // ── СТРОКИ ── букв не прочесть, но это её собственный текст: каждое слово своей длины (правило STYLE §12б, 14). ink: 'type' — машинка, 'print' — печать, 'hand' — рука. Издали (near — нет) — строка одной полосой
 export function write(m, on, o = {}) {
   const { text = '', ink = 'type', size = 0.46, lead = 0.66, near = true, max = 99, seed = 1, face = INK, up } = o, L = o.left ?? -on.w / 2 + 0.45, R = o.right ?? on.w / 2 - 0.45, top = o.top ?? on.h / 2 - 0.75, bot = o.bottom ?? -on.h / 2 + 0.5, cw = size * (ink === 'hand' ? 0.4 : 0.46), id = o.id ?? m.id(), a = { ...face, id }, rows = [];

@@ -13,7 +13,19 @@ function once(m, q, key, make) { if (!q.near) return make(m); if (q.ash) key += 
 const g0 = (q, x, z) => q.ground(x, z), wall = z => (x, y, up = 0.05) => [x, y, z + up], LIGHT = (emis, tone = 1) => ({ tone, code: C.GROUND, emis }), or = (q, live, dead) => (q.ash ? dead : live);
 // земля под полосой: сколько она уходит вправо и вдоль — чтобы низкое и лежащее не висело краем
 const lean = (q, w, z = 0) => Math.atan2(g0(q, w / 2, z) - g0(q, -w / 2, z), w), bed = (q, x0, x1, z0, z1) => { let y = -Infinity; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) y = Math.max(y, g0(q, mix(x0, x1, i / 4), mix(z0, z1, j / 4))); return y; };
-const flatTag = (q, x, z) => ({ p: [x, bed(q, x - 1.6, x + 1.6, z - 0.2, z + 3.2) + 0.14, z], lies: true });
+// ── УПАВШЕЕ ── лежит по уклону: плоскость — по земле под ним (x0…x1, z0…z1) и поднята до высшей точки, чтобы ни край не висел, ни середина не тонула. [высота в нуле вещи, подъём к +x, подъём к +z]
+const LIES = new WeakMap();
+function lieOn(q, x0, x1, z0, z1) {
+  const M = LIES.get(q.ground) || new Map(), key = [x0, x1, z0, z1].join(), N = 6, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2; LIES.set(q.ground, M); if (M.has(key)) return M.get(key); let g = 0, b = 0, c = 0, up = -Infinity, sx = 0, sz = 0; const L = [];
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const x = mix(x0, x1, i / N), z = mix(z0, z1, j / N), y = g0(q, x, z); L.push([x, z, y]); g += y / (N + 1) ** 2; b += (x - xm) * y; sx += (x - xm) ** 2; c += (z - zm) * y; sz += (z - zm) ** 2; }
+  b /= sx; c /= sz; for (const [x, z, y] of L) up = Math.max(up, y - g - b * (x - xm) - c * (z - zm)); const P = [g + up - b * xm - c * zm, b, c]; M.set(key, P); return P;
+}
+// оси упавшего навзничь: y — от основания (оно на z0) назад по земле, лицо — вверх; up — на сколько поднята середина его толщины
+const prone = (m, [a, b, c], up, z0 = 0) => m.move(0, a + c * z0 + up, z0).rotZ(Math.atan(b)).rotX(FLAT - Math.atan(c));
+// лист на той же плоскости: (x, z) — его середина, up — над землёй
+const onLies = ([a, b, c], x, z, up, turn = 0) => { const s = Math.atan(Math.hypot(b, c)), f = s > 1e-4 ? Math.atan2(-b, -c) : 0; return { p: [x, a + b * x + c * z + up, z], yaw: f, pitch: FLAT + s, roll: turn - f, lies: true }; }, flatOn = (q, x, z, w, h, up, turn = 0) => onLies(lieOn(q, x - w / 2, x + w / 2, z - h / 2, z + h / 2), x, z, up, turn);
+// бирка на земле: узел — у самого края вещи (не дальше 0,4), картонка — наружу
+const flatTag = (q, x, z, yaw = 0) => ({ p: [x, bed(q, x - 1.6, x + 1.6, z - 0.2, z + 3.2) + 0.14, z], yaw, lies: true });
 // фигура, порезанная на треугольники (уши), — один раз на каждый очерк
 const CUT = new WeakMap();
 function cutUp(P) {
@@ -55,14 +67,16 @@ function tufts(m, L, z, k = 1, near = true, o = MOSS) { const id = m.id(); for (
 
 // ── l8 ── дверь в косяке посреди поля, стен нет. Шурупов три из четырёх, и табличка чуть просела. Порог стёрт: ходят. Ночью под дверью свет, а за дверью поле
 const l8 = {
-  r: 13, size: 11, eye: q => (q.ash ? [0, 1, 0] : [0, 15, 0]), reach: 80, view: 170, hit: 'latch', before: 0.8, tag: { p: [6.4, 13.2, 1.5] }, feet: q => (q.ash ? [] : [[-9, 0, 1.6], [-5, 0, 1.6], [-1, 0, 1.6], [3, 0, 1.6], [7, 0, 1.6], [9, 0, 1.6]]), tagAsh: q => flatTag(q, 9, 8),
-  paper: { look: { w: 8.2, h: 5.6, curl: 0 }, words: null, held: pose(-0.6, 17.4, 1, 0, 0, -0.035), ash: q => pose(-0.6, bed(q, -7, 7, -10, 16) + 1.28, 0, 0, FLAT, -0.035),
+  r: 13, size: 11, falls: true, eye: q => (q.ash ? [-0.6, 1, -16.4] : [0, 15, 0]), reach: 80, view: 170, hit: 'latch', before: 0.8, tag: { p: [5.35, 13.72, 1.42] }, feet: q => (q.ash ? [] : [[-9, 0, 1.6], [-5, 0, 1.6], [-1, 0, 1.6], [3, 0, 1.6], [7, 0, 1.6], [9, 0, 1.6]]), tagAsh: q => ({ p: onLies(lieOn(q, -7, 7, -28, 0), 5.3, -13, 1.45).p, yaw: -0.35, lies: true }),
+  paper: { look: { w: 8.2, h: 5.6, curl: 0 }, words: null, held: pose(-0.6, 17.4, 1, 0, 0, -0.035), ash: q => onLies(lieOn(q, -7, 7, -28, 0), -0.6, -17.4, 1.1, -0.035),
     draw(m0, on, q) { once(m0, q, 'l8', m => { const a = { ...INK, id: m.id() }; stroke(m, on, [[-3.85, -2.55], [3.85, -2.55], [3.85, 2.55], [-3.85, 2.55], [-3.85, -2.55]], 0.12, a); for (const [x, y] of [[-3.5, 2.2], [3.5, 2.2], [-3.5, -2.2]]) disc(m, on, x, y, 0.26, IRON, 6, 0.12); disc(m, on, 3.5, -2.2, 0.17, INK, 6);
       if (q.near) setType(m, on, 'НИИЧАВО', a, { face: 'sign', h: 1.15, x: 0, y: 1, align: 'c', n: 0.05 }); else patch(m, on, -2.9, 1.05, 2.9, 2.1, a); const L = ['Пн — магия', 'Вт — наука', 'Ср—Вс — хаос (штатно)']; if (q.near) L.forEach((s, i) => hand(m, on, s, { x: -3.2, y: 0.12 - i * 0.92, h: 0.62, w: 0.17, gap: 1.2, fit: 6.4 })); else L.forEach((s, i) => patch(m, on, -3.2, 0.2 - i * 0.92, [0.2, 0.2, 3.1][i], 0.52 - i * 0.92, a)); }); } },
   build(m, q) {
     const shut = 0.5 * kick(q, 0.12, 0.5), panel = () => { m.box(-7, 0, -0.45, 7, 28, 0.45, { ...soot(WOOD, q), id: m.id() }); for (const [y0, y1] of [[2, 11.5], [22.4, 26.5]]) for (const [x0, x1] of [[-5.6, -0.6], [0.6, 5.6]]) m.box(x0, y0, 0.45, x1, y1, 0.72, { ...soot(OLD, q), id: m.id() });
       const k = q.ash ? 0 : 0.9 * kick(q, 0, 0.8); m.push().move(5.4, 13.4, 0.45); m.box(-0.5, -1.3, 0, 0.5, 1, 0.14, { ...soot(T(0.7), q, 0.6), id: m.id() }); m.rotZ(-k); m.box(-2.2, -0.25, 0.4, 0.2, 0.25, 0.85, { ...soot(T(0.7), q, 0.6), id: m.id() }); m.pop(); };
-    if (q.ash) { m.push().move(0, bed(q, -7, 7, -10, 16) + 0.7, 17.4).rotX(FLAT); panel(); m.pop(); for (const s of [-1, 1]) { m.push().move(s * 8.4, g0(q, s * 8.4, 0), 0); cinders(m, 2, 4 + s); m.pop(); } return; }
+    if (q.ash) { m.push(); prone(m, lieOn(q, -7, 7, -28, 0), 0.5); panel();
+      // косяк сгорел там, где лёг вокруг двери
+      const k = { ...T(0.05), id: m.id() }; for (const [x, y0, y1, w] of [[-8.3, 1.5, 9.4, 0.7], [-8.5, 11, 15.6, 0.5], [-8.2, 19.8, 27.4, 0.65], [8.4, 0.8, 6.2, 0.6], [8.2, 9.8, 18.6, 0.7], [8.5, 22, 26.2, 0.5]]) m.box(x - w, y0, -0.6, x + w, y1, 0.1, k); for (const [x0, x1] of [[-7.6, -2.2], [0.6, 8.8]]) m.box(x0, 29, -0.6, x1, 30.2, 0.1, k); m.pop(); for (const s of [-1, 1]) { m.push().move(s * 8.4, g0(q, s * 8.4, 0), 0); cinders(m, 2, 4 + s); m.pop(); } return; }
     for (const s of [-1, 1]) { m.box(s * 8.4 - 1, -1.5, -1.1, s * 8.4 + 1, 28.6, 1.1, { ...OLD, id: m.id(), skip: 'f' }); m.quad([s * 8.4 - 1, -1.5, 1.1], [s * 8.4 + 1, -1.5, 1.1], [s * 8.4 + 1, 28.6, 1.1], [s * 8.4 - 1, 28.6, 1.1], { ...PAPER, id: m.id() }); stroke(m, wall(1.1), [[s * 8.9, 0], [s * 8.9, 28.4]], 0.1, INK); } m.box(-9.4, 28.6, -1.1, 9.4, 30.6, 1.1, { ...PAPER, id: m.id() }); m.box(-10.2, 30.6, -1.6, 10.2, 31.3, 1.7, { ...T(0.5), id: m.id() });
     // порог: серединой ниже краёв — столько раз переступили
     const S = [[-7.4, 0.6], [-4.6, 0.5], [-1.8, 0.2], [1.8, 0.2], [4.6, 0.5], [7.4, 0.6]], sid = m.id(), fid = m.id(); for (let i = 0; i < 5; i++) { const [a, ya] = S[i], [b, yb] = S[i + 1]; m.quad([a, ya, 1.7], [b, yb, 1.7], [b, yb, -1.4], [a, ya, -1.4], { ...T(0.6), id: sid }); m.quad([a, -1.5, 1.7], [b, -1.5, 1.7], [b, yb, 1.7], [a, ya, 1.7], { ...T(0.36), id: fid }); }
@@ -75,8 +89,8 @@ const l8 = {
 const onGlass = (q, x, y, z) => { const GLASS = -0.36 + 0.15 * kick(q, 0, 0.75) - 0.03 * kick(q, 0.75, 1.1), r = lean(q, 12, 1), c = Math.cos(r), s = Math.sin(r), X = x * c - y * s, Y = x * s + y * c; return { p: [X, g0(q, 0, 1) + 0.1 + Y * Math.cos(GLASS) - z * Math.sin(GLASS), 1.2 + Y * Math.sin(GLASS) + z * Math.cos(GLASS)], yaw: 0, pitch: GLASS, roll: r }; };
 const DOG = { body: [[0, -0.75], [0.05, 0.1], [0.6, 0.42], [2.1, 0.42], [2.75, 0.2], [2.85, -0.7], [2.1, -0.88], [0.7, -0.88]], head: [[2.05, 0.1], [2.1, 1.02], [2.4, 1.42], [2.95, 1.5], [3.2, 1.22], [3.8, 1.04], [3.82, 0.72], [3.1, 0.58], [2.8, 0]], ear: [[2.5, 1.44], [2.12, 1.3], [1.82, 0.62], [2.12, 0.5], [2.36, 0.9]] };
 const l10 = {
-  r: 9, size: 9, eye: q => (q.ash ? [0, 1, 3] : [0, 6, 0]), reach: 64, hit: 'glass', soft: 1.6, lv: 0.035, before: 0.8, tag: q => ({ p: [5.7, g0(q, 5.7, 2) + 4, 1.3], string: 0.7 }), tagAsh: q => flatTag(q, 8, 5), feet: q => (q.ash ? [] : [[0, -1.5, 5.4]]),
-  paper: { look: { w: 8, h: 5.8, curl: 0 }, words: null, held: q => { const k = kick(q, 0.08, 0.9), p = onGlass(q, 0.35 * k, 6.3 - 1.1 * k, -0.45); return { ...p, roll: p.roll - 0.13 * k }; }, ash: q => pose(0, bed(q, -5, 5, -2, 8) + 0.2, 3.4, 0, FLAT),
+  r: 9, size: 9, eye: q => (q.ash ? [0, 1, 3] : [0, 6, 0]), reach: 64, hit: 'glass', soft: 1.6, lv: 0.035, before: 0.8, tag: q => ({ p: [5.7, g0(q, 5.7, 2) + 3.9, 0.88], string: 0.7 }), tagAsh: q => flatTag(q, 6.4, 5.4, 0.35), feet: q => (q.ash ? [] : [[0, -1.5, 5.4]]),
+  paper: { look: { w: 8, h: 5.8, curl: 0 }, words: null, held: q => { const k = kick(q, 0.08, 0.9), p = onGlass(q, 0.35 * k, 6.3 - 1.1 * k, -0.45); return { ...p, roll: p.roll - 0.13 * k }; }, ash: q => onLies(lieOn(q, -6.2, 6.2, -3.4, 9.6), 0, 3.4, 0.2),
     draw(m0, on, q) { once(m0, q, 'l10', m => {
       const a = { ...INK, id: m.id() }, L = (P, w = 0.1) => stroke(m, on, P, w, a, 0.05); ring(m, on, -1.5, 2.05, 0.48, 0.11, a, 10); for (let k = 0; k < 8; k++) { const A = k / 8 * TAU; L([[-1.5 + Math.cos(A) * 0.66, 2.05 + Math.sin(A) * 0.62], [-1.5 + Math.cos(A) * 1.02, 2.05 + Math.sin(A) * 0.86]]); }
       for (const [x, y, r, skirt] of [[-3.2, 0.72, 0.32, 0], [-1.35, 0.5, 0.3, 1], [-2.25, -0.35, 0.25, 0]]) { ring(m, on, x, y, r, 0.1, a, 8); const n = y - r, h = n + 1.95; L([[x, n], [x, n - h * 0.5]]); if (skirt) L([[x, n - 0.1], [x - 0.5, n - h * 0.62], [x + 0.5, n - h * 0.62], [x, n - 0.1]]); for (const s of [-1, 1]) L([[x + s * 0.06, n - h * 0.5], [x + s * 0.26, -1.95]]); }
@@ -87,7 +101,7 @@ const l10 = {
   build(m, q) {
     const RUB = { ...T(0.05), id: m.id() }, W = 6.2, H = 13, frame = () => { m.box(-W, 0, -0.5, W, 0.9, 0.5, RUB); m.box(-W, H - 0.9, -0.5, W, H, 0.5, RUB); for (const s of [-1, 1]) m.box(s * W - (s > 0 ? 0.9 : 0), 0.9, -0.5, s * W + (s < 0 ? 0.9 : 0), H - 0.9, 0.5, RUB); m.box(-W + 0.9, 10, -0.3, W - 0.9, 10.5, 0.3, { ...T(0.12), id: m.id() });
       const on = wall(0.3), b = { ...PAPER, id: m.id() }; for (const P of [[[3.1, 11.9], [4.7, 10.9]], [[2.2, 11.8], [3.9, 10.8]], [[-5.2, 12], [-3.4, 11.2], [-2.6, 11.7]], [[-3.4, 11.2], [-3.7, 10.6]]]) stroke(m, on, P, 0.11, b); };
-    if (q.ash) { m.push().move(0, bed(q, -5, 5, -2, 8) + 0.55, 9.6).rotX(FLAT); frame(); m.pop(); m.push().move(-1, g0(q, -1, -5), -5); cinders(m, 2.6, 3); m.pop(); for (const s of [-1, 1]) m.box(s * 2 - 0.5, g0(q, s * 2, -4) + 0.05, -4.4, s * 2 + 0.5, g0(q, s * 2, -4) + 0.3, -3.6, { ...IRON, id: m.id() }); return; }
+    if (q.ash) { m.push(); prone(m, lieOn(q, -6.2, 6.2, -3.4, 9.6), 0.55, 9.6); frame(); m.pop(); m.push().move(-1, g0(q, -1, -5), -5); cinders(m, 2.6, 3); m.pop(); for (const s of [-1, 1]) m.box(s * 2 - 0.5, g0(q, s * 2, -4) + 0.05, -4.4, s * 2 + 0.5, g0(q, s * 2, -4) + 0.3, -3.6, { ...IRON, id: m.id() }); return; }
     m.push(); at(m, onGlass(q, 0, 0, 0)); frame(); m.move(0, 0, -0.15);
     // ранец за стеклом: крышка, ручка, пряжки, лямка по земле
     const LE = T(0.3), id = m.id(); m.box(-4.9, 0.6, -4.9, 4.9, 9.6, -0.9, { ...LE, id }); m.box(-5, 5.4, -1.05, 5, 9.75, -0.78, { ...T(0.4), id: m.id() }); m.box(-5, 9.6, -5, 5, 9.85, -0.78, { ...T(0.4), id: m.id() }); m.tube([[-1.4, 9.8, -2.6], [-1, 11, -2.6], [1, 11, -2.6], [1.4, 9.8, -2.6]], 0.24, 5, { ...LE, id: m.id() }); for (const s of [-1, 1]) { m.box(s * 3.2 - 0.45, 3, -0.86, s * 3.2 + 0.45, 6, -0.74, { ...LE, id: m.id() }); m.box(s * 3.2 - 0.6, 2.6, -0.88, s * 3.2 + 0.6, 3.6, -0.7, { ...PAPER, id: m.id() }); }
@@ -99,9 +113,9 @@ const l10 = {
 const ARC11 = [-3, 10.5, 14.6], SPAN = Array.from({ length: 15 }, (_, k) => Math.PI - k / 14 * 2.27), TORN = [[18.4, -2], [18.4, 1.6], [16.8, 1.6], [16.8, 4.4], [14, 4.4], [14, 7.2], [15.8, 7.2], [15.8, 10], [13.6, 10], [13.6, 12.6], [10.9, 12.6], [10.9, 15.4], [12.2, 15.4], [12.2, 18], [9.4, 18], [9.4, 20.4]];
 const ZAK = [[-17.6, -2], ...TORN, ...SPAN.slice().reverse().map(a => [ARC11[0] + Math.cos(a) * ARC11[2], ARC11[1] + Math.sin(a) * ARC11[2]])], BARE = [[...TORN, [6.5, 21.6], [5.2, 20], [7.3, 18.8], [9.1, 17.2], [10.3, 15.1], [9.9, 12.2], [12.4, 11.4], [12.9, 9.4], [13.7, 8], [12.7, 4.9], [11, 3.4], [12.2, 1], [10.4, -2]], [[-17.6, -2], [-9.6, -2], [-10.6, 0.6], [-13, 1.2], [-14.2, 3.2], [-17.6, 4.2]]], CHIP = [[9.2, 3], [11, 3.4], [12.7, 4.9], [11.7, 5.7], [10, 5]];
 const l11 = {
-  r: 18, size: 16, eye: q => (q.ash ? [0, 2, 0] : [-1, 11, 0]), reach: 84, view: 180, hit: 'stone', soft: 2.2, lv: 0.05, before: 0.9, tag: { p: [14.6, 11.4, 2.7] }, tagAsh: q => flatTag(q, 19.6, 8), feet: q => (q.ash ? [[-9, 0, 5], [0, 0, 5], [9, 0, 5]] : [[-15, 0, 3], [-10, 0, 3], [-5, 0, 3], [0, 0, 3], [5, 0, 3], [10, 0, 3], [15, 0, 3]]),
+  r: 18, size: 16, falls: true, eye: q => (q.ash ? [-1, 2.6, -10] : [-1, 11, 0]), reach: 84, view: 180, hit: 'stone', soft: 2.2, lv: 0.05, before: 0.9, tag: { p: [15.1, 9.95, 2.55] }, tagAsh: q => flatTag(q, 16.6, 2.3, -0.35), feet: q => (q.ash ? [[-14, -4, 4], [-7, -4, 4], [0, -4, 4], [7, -4, 4], [14, -4, 4], [-12, -14, 5], [-3, -17, 5], [6, -15, 5]] : [[-15, 0, 3], [-10, 0, 3], [-5, 0, 3], [0, 0, 3], [5, 0, 3], [10, 0, 3], [15, 0, 3]]),
   build(m, q) {
-    const Z = 2.2, on = wall(Z), side = T(0.5), [ax, ay, ar] = ARC11; if (q.ash) m.move(0, bed(q, -17, 17, -14, 12) - 1.1, 12).rotX(FLAT);
+    const Z = 2.2, on = wall(Z), side = T(0.5), [ax, ay, ar] = ARC11; if (q.ash) prone(m, lieOn(q, -17, 17, -24, 0), 0.8);
     once(m, q, 'l11', m => {
     slab(m, ZAK, -Z, Z, PAPER, soot(side, q)); for (const P of BARE) bricks(m, P, Z + 0.05, { o: soot(T(0.56), q) });
     // тяга над полукругом и лопатка под ней
@@ -146,8 +160,8 @@ const l23 = {
 // ── l26 ── строительный забор в три щита, третий упал; паспорт объекта под плёнкой: дом нарисован, срок переправлен четырнадцать раз. За забором колышки, верёвка и половик у входа
 const PLOT = { x0: -8, x1: 25, z0: -9, z1: -32, d0: 10, d1: 16 };
 const l26 = {
-  r: 20, size: 18, eye: q => (q.ash ? [8, 1, -20] : [0, 13, 0]), reach: 84, view: 190, hit: 'plank', soft: 1.6, before: 0.8, tag: { p: [5.9, 8.9, 0.9] }, tagAsh: q => flatTag(q, 15.4, -17), feet: q => (q.ash ? [] : Array.from({ length: 8 }, (_, i) => [-18.5 + i * 3.6, 0, 1.9])),
-  paper: { look: { w: 10.4, h: 7.6, curl: 0 }, words: null, held: pose(0, 13.2, 0.72), ash: q => pose(8, g0(q, 8, -20) + 0.2, -20, 0.05, FLAT + Math.atan2(g0(q, 8, -24) - g0(q, 8, -16), 8)),
+  r: 20, size: 18, eye: q => (q.ash ? [8, 1, -20] : [0, 13, 0]), reach: 84, view: 190, hit: 'plank', soft: 1.6, before: 0.8, tag: { p: [5.9, 8.9, 0.9] }, tagAsh: q => flatTag(q, 13.4, -17, -0.35), feet: q => (q.ash ? [] : Array.from({ length: 8 }, (_, i) => [-18.5 + i * 3.6, 0, 1.9])),
+  paper: { look: { w: 10.4, h: 7.6, curl: 0 }, words: null, held: pose(0, 13.2, 0.72), ash: q => flatOn(q, 8, -20, 10.4, 7.6, 0.16, 0.05),
     draw(m0, on, q) { once(m0, q, 'l26', m => { const a = { ...INK, id: m.id() }, L = (P, w = 0.1) => stroke(m, on, P, w, a); L([[-4.9, -3.5], [4.9, -3.5], [4.9, 3.5], [-4.9, 3.5], [-4.9, -3.5]], 0.12); L([[0.9, -3.5], [0.9, 3.5]]);
       // дом: пять этажей, подъезд
       L([[-4.2, -2.4], [-4.2, 2], [-0.8, 2], [-0.8, -2.4]]); L([[-4.2, 2], [-3.6, 2.6], [-0.2, 2.6], [-0.8, 2]]); L([[-0.2, 2.6], [-0.2, -2], [-0.8, -2.4]]); L([[-4.8, -2.4], [0.7, -2.4]]); for (let j = 0; j < 5; j++) for (let i = 0; i < 4; i++) if (j || i !== 1) patch(m, on, -3.95 + i * 0.82, -2 + j * 0.8, -3.5 + i * 0.82, -1.52 + j * 0.8, a); patch(m, on, -3.2, -2.4, -2.6, -1.5, a);
@@ -193,8 +207,8 @@ const l32 = {
 // ── l36 ── картинка в золочёной раме прислонена к борту грузовика: обезьяна из крупных квадратов, в профиль. На ценнике был миллион; единицу зачеркнули
 const APE = ['................', '....xxxxxx......', '...xxxxxxxxx....', '..xxxxxxxxxxx...', '..xxxxxxxxxxxx..', '..xxxxxxxoooo...', '.xxooxxxooeoo...', '.xooooxxooooo...', '.xooxoxxoooooo..', '.xxooxxxooooooo.', '..xxxxxoooooono.', '..xxxxooooooooo.', '..xxxxoommmmmm..', '..xxxxxoooooo...', '.xxxxxxxxoo.....', 'xxxxxxxxxxx.....'];
 const l36 = {
-  r: 13, size: 13, eye: q => (q.ash ? [0, 1, 4] : [0, 7.4, 1]), reach: 76, view: 170, hit: 'plank', soft: 1.8, before: 0.95, tag: { p: [10.3, 12.2, -2.4] }, tagAsh: q => flatTag(q, 8.6, 5), feet: q => (q.ash ? [] : [[-10.6, -1.4, 2.4], [-6.4, -1, 2.8], [-2, -0.6, 2.8], [2.5, -0.6, 2.8], [7, -1, 2.8], [11.4, -1.4, 2.4]]),
-  paper: { look: { w: 10.6, h: 10.6, curl: 0 }, words: null, held: q => pose(0, g0(q, 0, 2) + 7, 1.02, 0.06, -0.24), ash: q => pose(0.4, bed(q, -5, 5, -1, 9) + 0.2, 4, 0.12, FLAT),
+  r: 13, size: 13, eye: q => (q.ash ? [0, 1, 4] : [0, 7.4, 1]), reach: 76, view: 170, hit: 'plank', soft: 1.8, before: 0.95, tag: { p: [10.3, 12.2, -2.4] }, tagAsh: q => flatTag(q, 6.2, 7.4, -0.35), feet: q => (q.ash ? [] : [[-10.6, -1.4, 2.4], [-6.4, -1, 2.8], [-2, -0.6, 2.8], [2.5, -0.6, 2.8], [7, -1, 2.8], [11.4, -1.4, 2.4]]),
+  paper: { look: { w: 10.6, h: 10.6, curl: 0 }, words: null, held: q => pose(0, g0(q, 0, 2) + 7, 1.02, 0.06, -0.24), ash: q => flatOn(q, 0.4, 4, 10.6, 10.6, 0.16, 0.12),
     draw(m0, on, q) {
       const k = kick(q, 0, 0.9), all = m => { const N = 16, s = 10.2 / N, gap = k > 0 ? 0.02 : 0, INKS = { x: { ...INK, id: m.id() }, e: { ...INK, id: m.id() }, m: { ...INK, id: m.id() }, n: { ...INK, id: m.id() } }, ids = [m.id(), m.id(), m.id()];
       const cell = (i, j, n, c) => { const f = k * (1 + 1.6 * roll(i, j)), dx = (i + n / 2 - N / 2) * s * 0.36 * f, dy = (N / 2 - j - 0.5) * s * 0.36 * f + 1.2 * k * (roll(j, i) - 0.4), a = k * 3 * (roll(i + 3, j) - 0.5), up = 0.05 + 3.4 * f * roll(i, j + 5), cx = (i + n / 2 - N / 2) * s + dx, cy = (N / 2 - j - 0.5) * s + dy, w = n * s / 2 - gap, h = s / 2 - gap, ca = Math.cos(a), sa = Math.sin(a), o = c === 'o' ? { ...PAPER, id: ids[(i + j) % 3] } : INKS[c]; m.quad(...[[-w, -h], [w, -h], [w, h], [-w, h]].map(([u, v]) => on(cx + u * ca - v * sa, cy + u * sa + v * ca, up)), o); };
@@ -216,8 +230,8 @@ const l36 = {
 // ── l43 ── карта на щите у «Вавилона»: девять кругов, лучи, точка в середине. Внизу сорок семь столов — все нарисованы одинаково
 let peel43 = 0;
 const l43 = {
-  r: 12, size: 12, eye: q => (q.ash ? [0, 1, 2] : [0, 14.6, 0]), reach: 74, view: 160, hit: 'plank', soft: 1.4, before: 0.85, tag: { p: [6.6, 9.6, 0.9] }, tagAsh: q => flatTag(q, 7, 6), feet: q => (q.ash ? [] : [[-5.4, 0, 1.4], [-1.8, 0, 1.4], [1.8, 0, 1.4], [5.4, 0, 1.4]]),
-  paper: { look: { w: 9.8, h: 12.8, nx: 7, ny: 8, z: bent((x, y) => 0.03 + 0.012 * Math.abs(x / 5) + peel43 * 4.4 * Math.max(0, x / 4.9 + y / 6.4 - 1) ** 1.5, 9.8, 12.8, 7, 8) }, words: null, held: q => { peel43 = 0.06 + 1.1 * kick(q, 0, 0.8); return pose(0, 14.8, 0.66); }, ash: q => pose(0.6, bed(q, -4, 5, -3, 9) + 0.2, 3, -0.1, FLAT),
+  r: 12, size: 12, eye: q => (q.ash ? [0, 1, 2] : [0, 14.6, 0]), reach: 74, view: 160, hit: 'plank', soft: 1.4, before: 0.85, tag: { p: [6.6, 9.6, 0.9] }, tagAsh: q => flatTag(q, 5.4, 6, 0.35), feet: q => (q.ash ? [] : [[-5.4, 0, 1.4], [-1.8, 0, 1.4], [1.8, 0, 1.4], [5.4, 0, 1.4]]),
+  paper: { look: { w: 9.8, h: 12.8, nx: 7, ny: 8, z: bent((x, y) => 0.03 + 0.012 * Math.abs(x / 5) + peel43 * 4.4 * Math.max(0, x / 4.9 + y / 6.4 - 1) ** 1.5, 9.8, 12.8, 7, 8) }, words: null, held: q => { peel43 = 0.06 + 1.1 * kick(q, 0, 0.8); return pose(0, 14.8, 0.66); }, ash: q => flatOn(q, 0.6, 3, 9.8, 12.8, 0.16, -0.1),
     draw(m0, on, q) { const all = m => {
       const a = { ...INK, id: m.id() }, CY = 0.55, N = q.near ? 9 : 5, n = q.near ? 24 : 12; stroke(m, on, [[-4.55, -6.05], [4.55, -6.05], [4.55, 6.05], [-4.55, 6.05], [-4.55, -6.05]], 0.1, a); for (let r = 1; r <= N; r++) ring(m, on, 0, CY, 4.25 * r / N, 0.075, a, n); for (const A of [0.3, 1.9, 2.75, 4.1, 5.3]) stroke(m, on, [[Math.cos(A) * 0.35, CY + Math.sin(A) * 0.35], [Math.cos(A + 0.1) * 2.2, CY + Math.sin(A + 0.1) * 2.2], [Math.cos(A - 0.04) * 4.4, CY + Math.sin(A - 0.04) * 4.4]], 0.17, a, 0.06); disc(m, on, 0, CY, 0.3, a, 8, 0.07);
       if (q.near) for (let i = 0; i < 46; i++) { const r = 4.25 * (1 + Math.floor(i / 5.2)) / 9 - 0.03, A = i * 2.4 + roll(i, 3), s = 0.09 + 0.09 * roll(i, 4), x = Math.cos(A) * r, y = CY + Math.sin(A) * r; patch(m, on, x - s, y - s, x + s, y + s, a, 0.06); }
@@ -234,7 +248,7 @@ const l43 = {
 const PLATE = [[-18, -2.5], [17, -2.5], [17.3, 3.4], [18.6, 7.8], [16.8, 10.2], [17.2, 12.6], [11.4, 13.6], [9.6, 15.2], [-3, 15], [-11, 15.6], [-17.4, 14.6], [-18.5, 8]];
 const MOX = (() => { const L = [], k = 3 / 3.8; let u = 0; for (const ch of 'мох') { const g = GLYPH[ch]; for (const P of g) for (let i = 0; i + 3 < P.length; i += 2) { const d = Math.hypot(P[i + 2] - P[i], P[i + 3] - P[i + 1]) * k, n = Math.max(1, Math.round(d / 0.62)); for (let j = 0; j <= n; j++) L.push([(u + mix(P[i], P[i + 2], j / n)) * k, mix(P[i + 1], P[i + 3], j / n) * k]); } u += wideOf(g) + 1.7; } const seen = new Set(); return L.filter(([x, y]) => { const c = Math.round(x * 2.2) + ':' + Math.round(y * 2.2); return !seen.has(c) && seen.add(c); }).map(([x, y], i) => [x, y, 0.42 + 0.2 * roll(i, 2)]); })();
 const l48 = {
-  r: 18, size: 16, eye: q => [0, 7.6, 1], reach: 80, view: 180, hit: 'stone', soft: 1.2, lv: 0.035, before: 0.7, tag: { p: [11.6, 4.9, 1.7] }, tagAsh: { p: [11.6, 4.9, 1.7] }, feet: [[-15, 0, 2.8], [-10, 0, 2.8], [-5, 0, 2.8], [0, 0, 2.8], [5, 0, 2.8], [10, 0, 2.8], [15, 0, 2.8]],
+  r: 18, size: 16, eye: q => [0, 7.6, 1], reach: 80, view: 180, hit: 'stone', soft: 1.2, lv: 0.035, before: 0.7, tag: { p: [11.6, 4.9, 1.3] }, tagAsh: { p: [11.6, 4.9, 1.3] }, feet: [[-15, 0, 2.8], [-10, 0, 2.8], [-5, 0, 2.8], [0, 0, 2.8], [5, 0, 2.8], [10, 0, 2.8], [15, 0, 2.8]],
   build(m, q) {
     const Z = 1.4, on = wall(Z), y0 = Math.min(0, bed(q, -17, 17, -1, 2) - 0.4), up48 = kick(q, 0, 1.4), grow = 1 + 0.26 * up48 + (q.got ? 0.08 : 0); m.move(0, y0, 0); m.push().rotX(-0.07);
     once(m, q, 'l48', m => { const id = m.id(); slab(m, PLATE, -Z, Z, soot(T(0.56), q, 0.2), soot(T(0.4), q, 0.4));
@@ -268,7 +282,9 @@ const l57 = {
 // ── l62 ── дверной косяк «Вавилона»: сквозь него видны столы. Сорок семь зарубок снизу вверх, последняя — чуть выше глаз и глубже прочих. Сгорит всё, кроме него
 const CUTS = Array.from({ length: 47 }, (_, i) => 3.4 + i * 0.46), DEEP = CUTS[46];
 const l62 = {
-  r: 14, size: 13, eye: [4.4, 17.4, 1.4], reach: 78, view: 180, hit: 'plank', soft: 1, lv: 0.045, before: 0.9, tag: { p: [8.1, 13.8, 1.9] }, tagAsh: { p: [8.1, 13.8, 1.9] }, feet: [[-7.2, 0, 2], [7.4, 0, 2.2]],
+  r: 14, size: 13, eye: [4.4, 17.4, 1.4], reach: 78, view: 180, hit: 'plank', soft: 1, lv: 0.045, before: 0.9, tag: { p: [8.1, 13.8, 1.9] }, tagAsh: { p: [8.1, 13.8, 1.9] },
+  // упоры — стойки, кладка по бокам и распахнутая створка; сам проём свободен: сквозь него и ходят
+  pad: 1.2, feet: q => [[-7.1, 0, 1.8], [7.3, 0, 1.9], ...(q.ash ? [] : [[-10.8, -0.1, 1.7], [11.2, -0.1, 1.8], [-6.1, -4, 0.7], [-6.7, -7, 0.7], [-7.4, -10, 0.7], [-7.8, -12, 0.7]])],
   build(m, q) {
     const S = o => soot(o, q, 0.5), WD = { ...S(T(0.62)), id: m.id() }, tid = m.id(), y0 = Math.min(0, bed(q, -8, 8, -1, 1) - 0.4), X = 5.6, D = 1.7; m.move(0, y0, 0);
     m.box(-8.6, -2, -D, -X, 29, D, { ...S(T(0.62)), id: m.id() }); m.box(-9.6, 29, -D - 0.2, 10, 32.2, D + 0.2, { ...S(T(0.62)), id: m.id() }); m.box(-10.4, 32.2, -D - 0.8, 10.8, 33, D + 0.8, { ...S(T(0.5)), id: m.id() }); m.box(-8.6, -2, -D - 0.4, 9, 0.9, D + 0.6, { ...S(T(0.5)), id: m.id() });
@@ -332,9 +348,11 @@ const FACE = [0, 25.2, 2.5], HERO = {
   armL: [[-4.4, 21.9], [-5.9, 20.9], [-10.2, 15.6], [-8.6, 13.7], [-3.3, 13.1], [-3.3, 14.9], [-7.4, 15.9], [-4.8, 18.6]], armR: [[4.4, 21.9], [4.8, 18.6], [7.4, 15.9], [3.3, 14.9], [3.3, 13.1], [8.6, 13.7], [10.2, 15.6], [5.9, 20.9]],
   hair: (() => { const L = []; for (let k = 0; k <= 14; k++) { const A = 0.1 + k / 14 * (Math.PI - 0.2), t = 0.3 + 1.35 * Math.sin(A) ** 1.3 + 1.5 * Math.exp(-(((A - 1.05) / 0.3) ** 2)), R = 3.05 + t; L.push([Math.cos(A - 0.12 * t) * R, 25.2 + Math.sin(A - 0.12 * t) * R]); } for (let k = 0; k <= 8; k++) { const A = Math.PI - 0.24 - k / 8 * (Math.PI - 0.48); L.push([Math.cos(A) * 2.92, 25.2 + Math.sin(A) * 2.92]); } return L; })(),
 };
+// луна в дыре: неполная, кратеры — у края тени, где их и видно: [к тени, вверх, размер]; парами и столбиком «глаза и рот» не стоят
+const MOON = [[0.86, 0.52, 0.46], [0.3, -0.3, 0.24], [1.02, -0.62, 0.3], [0.42, -1.28, 0.36], [0.36, 1.42, 0.27], [-0.12, 0.62, 0.15]];
 const rock83 = q => (q.open < 0 ? sway(q, 0.012, 0.7) : 0.085 * Math.exp(-2.2 * q.open) * Math.sin(8.5 * q.open));
 const l83 = {
-  r: 15, size: 14, eye: q => (q.ash ? [0, 6, 3] : [0, 19, 1]), reach: 80, view: 180, hit: 'plank', soft: 2.2, before: 1, tag: { p: [7.4, 15.4, 0.8] }, tagAsh: q => ({ p: [2.6, 23.6, -0.3] }), feet: q => (q.ash ? [[0, -1, 1.2]] : [[-6, 0, 1.8], [-2, 0, 1.8], [2, 0, 1.8], [6, 0, 1.8]]),
+  r: 15, size: 14, eye: q => (q.ash ? [0, 6, 3] : [0, 19, 1]), reach: 80, view: 180, hit: 'plank', soft: 2.2, before: 1, tag: { p: [7.4, 15.4, 0.8] }, tagAsh: q => ({ p: [2.6, 23.6, -0.3] }), feet: q => (q.ash ? [[0, -1, 1.2]] : [[-7, 0, 1.8], [-3, 0, 1.8], [1, 0, 1.8], [5, 0, 1.8], [9, 0, 1.8], [12.6, 0, 1.6], [0, -5.4, 0.8]]),
   paper: { look: { w: 5, h: 5.8, curl: 0.16 }, words: null, held: q => { const a = rock83(q), y = 17.8, z = 1.1; return pose(0, y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a), 0, a, 0.03); }, ash: q => pose(1.4, bed(q, -2, 4, 2, 8) + 0.18, 5, 0.2, FLAT),
     draw(m, on, q) { const a = { ...INK, id: m.id() }, H = []; for (let k = 0; k < 16; k++) { const t = k / 16 * TAU; H.push([0.105 * 16 * Math.sin(t) ** 3, 0.75 + 0.105 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]); } fig(m, on, H.reverse(), a); write(m, on, { text: q.text, near: q.near, ink: 'print', size: 0.5, lead: 0.6, top: -1.35, left: -2, right: 1.2, max: 2, seed: 3 });
       // комментарии отключены: пустое облачко, зачёркнуто
@@ -347,7 +365,8 @@ const l83 = {
     m.box(-3.1, 12.7, Z, 3.1, 13.7, Z + 0.6, { ...PAPER, id: m.id() }); { const id = m.id(), P = circle(fx, fy, fr, 16), O = circle(fx, fy, fr + 0.95, 16); for (let k = 0; k < 16; k++) { const j = (k + 1) % 16; m.quad([...P[k], Z], [...O[k], Z], [...O[j], Z], [...P[j], Z], { ...PAPER, id }); if (q.near) m.quad([...P[k], -Z], [...P[j], -Z], [...O[j], -Z], [...O[k], -Z], { ...back, id }); if (q.near) m.quad([...O[k], Z], [...O[k], -Z], [...O[j], -Z], [...O[j], Z], { ...back, id }); } } slab(m, HERO.hair, -Z - 0.05, Z + 0.3, PAPER, T(0.3)); { const on3 = wall(Z + 0.3), a = { ...INK, id: m.id() }; for (let k = 0; k < 6; k++) { const A = 0.62 + k * 0.38, d = 0.34 + 0.3 * roll(k, 3); stroke(m, on3, [[Math.cos(A) * 3.2, 25.2 + Math.sin(A) * 3.2], [Math.cos(A - 0.12) * (3.5 + d), 25.2 + Math.sin(A - 0.12) * (3.5 + d)], [Math.cos(A - 0.32) * (3.9 + d), 25.2 + Math.sin(A - 0.32) * (3.9 + d)]], 0.13, a); } } for (const s of [-1, 1]) disc(m, wall(Z - 0.02), s * 3.5, 24.8, 0.62, PAPER, 8); rim(Z + 0.1);
     m.box(-0.5, 22.2, Z + 0.5, 0.5, 23.2, Z + 0.95, { ...WOOD, id: m.id() });
     // кто-то показался — и нет: луна
-    { const k = kick(q, 0.08, 1); if (k > 0) { const y = mix(17.4, fy, Math.min(1, k * 1.25)), on2 = (x, yy, up = 0) => [x, y + yy, -Z - 0.7 + up]; disc(m, on2, 0, 0, 2.3, PAPER, 16, 0); for (const [x, yy, r] of [[-0.85, 0.55, 0.42], [0.8, 0.7, 0.32], [0.25, -0.75, 0.5]]) disc(m, on2, x, yy, r, INK, 8, 0.05); } } m.pop();
+    { const k = kick(q, 0.08, 1); if (k > 0) { const y = mix(17.4, fy, Math.min(1, k * 1.25)), c = Math.cos(-0.42), s = Math.sin(-0.42), on2 = (u, v, up = 0) => [u * c - v * s, y + u * s + v * c, -Z - 0.7 + up]; m.poly(circle(0, 0, 2.36, 24).map(([u, v]) => on2(u > 0 ? u * 0.68 : u, v)), { ...PAPER, id: m.id() });
+      for (const [u, v, r] of MOON) { disc(m, on2, u, v, r, INK, 10, 0.05); if (r > 0.25) disc(m, on2, u + r * 0.3, v - r * 0.12, r * 0.6, PAPER, 8, 0.1); } } } m.pop();
     m.tube([[0, 14, -0.5], [0, g0(q, 0, -8), -8]], 0.45, 4, { ...OLD, id: m.id() });
   },
 };
@@ -363,7 +382,7 @@ function badge(m, on, i, q) {                                                   
 // подушка: углы оттянуты, бока впали, верх взбит
 const PILLOW = [[0.62, 0], [0.9, 0.7], [1, 1.7], [0.95, 2.7], [0.78, 3.5], [0.45, 4], [0.02, 4.15]], pillowRing = (k, y, n) => Array.from({ length: n }, (_, i) => { const A = i / n * TAU, c = Math.cos(A), s = Math.sin(A), u = Math.sign(s) * Math.abs(s) ** 0.42, v = Math.sign(c) * Math.abs(c) ** 0.42, pin = 0.93 + 0.17 * Math.abs(Math.sin(2 * A)) ** 5; return [u * 8.6 * k * pin, y, v * 4.7 * k * pin]; });
 const l84 = {
-  r: 11, size: 11, eye: q => (q.ash ? [0, 4, 4] : [0, 11, 3]), reach: 68, view: 160, hit: 'string', soft: 1.6, lv: 0.03, before: 0.85, tag: { p: [6.6, 6, 5.5], string: 0.9 }, tagAsh: { p: [6.6, 6, 5.5], string: 0.9 }, feet: [[-3.4, 0, 4.6], [3.4, 0, 4.6]],
+  r: 11, size: 11, eye: q => (q.ash ? [0, 4, 4] : [0, 11, 3]), reach: 68, view: 160, hit: 'string', soft: 1.6, lv: 0.03, before: 0.85, tag: { p: [6.6, 6, 4.88], string: 0.9 }, tagAsh: { p: [6.6, 6, 4.88], string: 0.9 }, feet: [[-3.4, 0, 4.6], [3.4, 0, 4.6]],
   paper: { look: { w: 6.8, h: 5.2, curl: 0.16 }, words: null, held: q => pose(0.6, 4.9 + Math.min(0, bed(q, -7, 7, -4, 5) - 0.3), 5.5 + sway(q, 0.08, 1.2), 0, 0.03 + sway(q, 0.03, 1.2), -0.03), ash: q => pose(-1.4, bed(q, -5, 2, 6, 11) + 0.17, 8.8, 0.16, FLAT),
     draw(m, on, q) { const a = { ...INK, id: m.id() }, D = ['18', '22', '24', '25']; for (let i = 0; i < 4; i++) { const y = 1.6 - i * 1.05; ring(m, on, -2.6, y, 0.31, 0.09, a, 8); if (i === 1) stroke(m, on, [[-3, y - 0.36], [-2.2, y + 0.36]], 0.13, a, 0.06); if (q.near) hand(m, on, D[i], { x: -1.95, y: y - 0.33, h: 0.68, w: 0.16, gap: 0.9, o: a }); else patch(m, on, -1.95, y - 0.2, -1.1, y + 0.2, a); stroke(m, on, [[-0.7, y - 0.24], [i === 1 ? 0.6 : 3, y - 0.24]], 0.07, a); if (i === 1) for (const [x0, x1] of [[0.8, 1.5], [1.7, 3]]) patch(m, on, x0, y - 0.16, x1, y + 0.16, a); } } },
   build(m, q) {
@@ -382,7 +401,7 @@ const l84 = {
 const WORDS = ['yeet', 'OK boomer', 'stonks', 'sus', 'simp', 'pog'], YEARS = ['2016-2019', '2019-2021', '2020-2022', '2020-2022', '2020-2022', '2020-2023'], SLAT = arch(-2.9, -1.6, 2.9, 7.6, 2, 3), GX = i => -19 + i * 6.9, GZ = i => -2.4 + 0.12 * (i - 3) ** 2, STUMP = [-26, 7.4];
 const plate85 = (m0, q, i, z) => once(m0, { near: q.near }, 'l85/' + i + '/' + z, m => { m.box(-2.65, 2.9, z, 2.65, 6, z + 0.14, { ...PAPER, id: m.id(), skip: 'b' }); const on = wall(z + 0.14), o = { ...INK, id: m.id() }; hand(m, on, WORDS[i], { x: 0, y: q.near ? 4.25 : 3.9, h: 1.3, w: 0.17, gap: 1.2, align: 'c', fit: 4.8, o, line: q.near ? pen : stroke }); if (q.near) hand(m, on, YEARS[i], { x: 0, y: 3.25, h: 0.52, w: 0.16, gap: 1, align: 'c', o, line: stroke }); });
 const l85 = {
-  r: 28, size: 22, eye: [0, 4.4, 0], reach: 84, view: 180, hit: 'string', soft: 2.8, lv: 0.018, before: 0.8, tag: q => flatTag(q, STUMP[0] + 6, 10), tagAsh: q => flatTag(q, STUMP[0] + 6, 10), feet: q => [[...STUMP, 3], ...(q.ash ? [] : [0, 1, 2, 3, 4].map(i => [GX(i), GZ(i), 2.4]))],
+  r: 28, size: 22, eye: [0, 4.4, 0], reach: 84, view: 180, hit: 'string', soft: 2.8, lv: 0.018, before: 0.8, tag: q => flatTag(q, STUMP[0] + 2.2, STUMP[1] + 2.5, -0.35), tagAsh: q => flatTag(q, STUMP[0] + 5.6, STUMP[1] + 3.8), feet: q => [[...STUMP, 3], [GX(5), GZ(5), 1.2], ...(q.ash ? [] : [...[0, 1, 2, 3, 4].map(i => [GX(i), GZ(i), 2.4]), [GX(5) + 0.4, GZ(5) + 4.4, 2.4], [GX(5) + 0.4, GZ(5) + 8.6, 2.4], [GX(6) + 6, GZ(5) + 3.9, 1.4]])],
   paper: { look: { w: 3.4, h: 5.6, curl: 0.1 }, words: { size: 0.44, lead: 0.6, top: 2.1, left: -1.3, right: 1.3 }, held: q => pose(STUMP[0] + 1.2, g0(q, ...STUMP) + 7, STUMP[1] - 1.5, 0.12, -0.42 + sway(q, 0.05, 1.3), -0.05), ash: q => pose(STUMP[0] + 3.4, g0(q, STUMP[0] + 3.4, STUMP[1] + 3) + 0.18, STUMP[1] + 3, 0.3, FLAT) },
   build(m, q) {
     const EARTH = { ...T(0.36), code: C.GROUND }; WORDS.forEach((w, i) => { const x = GX(i), z = GZ(i), y = g0(q, x, z), t = 0.09 * (roll(i, 1) - 0.5); m.push().move(x, g0(q, x, z + 5) - 0.1, z + 5).scale(1, 1, 1.75); once(m, { near: q.near }, 'l85/холмик', m => m.lathe(q.near ? [[2.7, -0.3], [2.3, 0.7], [1.2, 1.25], [0, 1.35]] : [[2.7, -0.3], [0, 1.6]], q.near ? 9 : 7, { ...EARTH, smooth: true, id: m.id() })); m.pop();
@@ -436,7 +455,7 @@ function lift6(q) { const t = q.open; return t < 0 ? 0 : 2 * ease(t, 0, 0.42) * 
 // ── eg_М7 ── столбик у фонтана, под жестяным козырьком распоряжение. В торце столбика, в трещине, ребром стоит монета: подпрыгнет — и сядет другой стороной
 const turn7 = q => { const n = q.mem.n ?? (q.got ? 1 : 0), k = q.open < 0 ? 1 : ease(q.open, 0.02, 0.62); return Math.PI * (q.open < 0 ? n : n - 1 + 3 * k); };
 const eg_М7 = {
-  r: 11, size: 11, eye: [0, 13, 1], reach: 70, view: 160, hit: 'chain', soft: 0.5, lv: 0.05, before: 0.95, onOpen: ({ mem, got }) => { mem.n = (mem.n ?? (got ? 1 : 0)) + 1; }, tag: { p: [4.7, 8.2, 1.4] }, tagAsh: { p: [4.7, 8.2, 1.4] }, feet: [[0, 0, 1.8]],
+  r: 11, size: 11, eye: [0, 13, 1], reach: 70, view: 160, hit: 'chain', soft: 0.5, lv: 0.05, before: 0.95, onOpen: ({ mem, got }) => { mem.n = (mem.n ?? (got ? 1 : 0)) + 1; }, tag: { p: [4.45, 8.2, 1.3] }, tagAsh: { p: [4.45, 8.2, 1.3] }, feet: [[0, 0, 1.8]],
   build(m, q) {
     const S = o => soot(o, q), y0 = Math.min(0, g0(q, 0, 0)), W1 = q.ash ? T(0.06) : T(0.44); m.move(0, y0, 0); m.box(-1.3, -2, -1.3, 1.3, 19, 1.1, { ...W1, id: m.id() }); m.quad([-0.22, 17.4, 1.12], [0.22, 17.4, 1.12], [0.3, 19.02, 1.12], [-0.3, 19.02, 1.12], { ...INK, id: m.id() }); m.box(-4.2, 5.6, 0.9, 4.2, 14.8, 1.2, { ...S(T(0.3)), id: m.id() });
     leaf(m, q, { at: pose(0, 10, 1.3, 0, 0, 0.015), look: { w: 7, h: 8, curl: 0 }, draw(m0, on) { once(m0, q, 'eg_М7', m2 => { const a = { ...INK, id: m2.id() }; if (q.near) { setType(m2, on, 'ВХОД К ФОНТАНУ —', a, { face: 'poster', h: 0.6, x: 0, y: 2.7, align: 'c', n: 0.04 }); setType(m2, on, 'ОДНА МОНЕТА', a, { face: 'poster', h: 0.6, x: 0, y: 1.75, align: 'c', n: 0.04 }); } else { patch(m2, on, -2.8, 2.7, 2.8, 3.25, a); patch(m2, on, -2, 1.75, 2, 2.3, a); } write(m2, on, { text: q.text.replace(/^.*?МОНЕТА; /, ''), near: q.near, ink: 'print', size: 0.52, lead: 0.74, top: 1.05, left: -2.9, right: 2.9, bottom: -2.9, seed: 5 }); stampOn(m2, on, 1.9, -2.9, 1.5, 1.2, -0.2, true); }); } });
@@ -451,13 +470,13 @@ const eg_М7 = {
 // ── eg_К24 ── обрывок барной перегородки у путей: на полке круги от стаканов, на гвозде рамка с выпиской
 const RAG = [[-8.6, -2], [8.6, -2], [8.6, 12], [8.1, 16.5], [9, 19], [7.5, 22.8], [8.3, 25.4], [5, 27.4], [1.4, 26.2], [-2.6, 28], [-6.4, 26.6], [-9, 23], [-8, 18], [-8.7, 12]];
 const eg_К24 = {
-  r: 13, size: 12, eye: q => (q.ash ? [0, 1, 4] : [0, 17, 1]), reach: 76, view: 170, hit: 'glass', soft: 1.8, lv: 0.03, before: 1, tag: { p: [5.2, 15.4, 1.3] }, tagAsh: q => flatTag(q, 6.6, 7), feet: q => (q.ash ? [] : [[-7, 2.2, 2.8], [-3.4, 2.2, 2.8], [0, 2.2, 2.8], [3.4, 2.2, 2.8], [7, 2.2, 2.8]]),
-  paper: { look: { w: 6.6, h: 8.4, curl: 0 }, words: null, held: q => pose(0, 18.6 + Math.min(0, g0(q, 0, 0)), 1.12, 0, 0, 0.03), ash: q => pose(0, bed(q, -4, 4, -1, 9) + 0.42, 4, 0.12, FLAT),
+  r: 13, size: 12, eye: q => (q.ash ? [0, 1, 4] : [0, 17, 1]), reach: 76, view: 170, hit: 'glass', soft: 1.8, lv: 0.03, before: 1, tag: { p: [5.2, 15.4, 0.7] }, tagAsh: q => flatTag(q, 4.6, 7.8, -0.35), feet: q => (q.ash ? [] : [[-7, 2.2, 2.8], [-3.4, 2.2, 2.8], [0, 2.2, 2.8], [3.4, 2.2, 2.8], [7, 2.2, 2.8]]),
+  paper: { look: { w: 6.6, h: 8.4, curl: 0 }, words: null, held: q => pose(0, 18.6 + Math.min(0, g0(q, 0, 0)), 1.12, 0, 0, 0.03), ash: q => flatOn(q, 0, 4, 7.8, 9.6, 0.42, 0.12),
     draw(m, on, q) { const a = { ...INK, id: m.id() }, L = (x0, x1, y, h = 0.3) => patch(m, on, x0, y, x1, y + h, a); L(-2.7, 1.2, 3.1, 0.4); stroke(m, on, [[-2.8, 2.6], [2.8, 2.6]], 0.08, a); for (const [y, w, s] of [[1.6, 1.3, 'БУДУЩЕЕ'], [0.4, 2.1, ''], [-0.8, 1.4, 'ПОТОМ']]) { L(-2.7, -2.7 + w, y); if (s && q.near) setType(m, on, s, a, { face: 'sign', h: 0.62, x: 2.7, y: y - 0.05, align: 'r', n: 0.05 }); else L(s ? -0.4 : 0.1, 2.7, y); stroke(m, on, [[-2.8, y - 0.34], [2.8, y - 0.34]], 0.06, a); }
       stampOn(m, on, 0.5, -2.5, 3.9, 1.5, 0.12); stampOn(m, on, 0.5, -2.5, 3.5, 1.1, 0.12); } },
   build(m, q) {
     const fr = () => { const F = { ...soot(T(0.3), q), id: m.id() }, w = 3.9, h = 4.8; m.box(-w, -h, -0.4, w, -h + 0.8, 0.35, F); m.box(-w, h - 0.8, -0.4, w, h, 0.35, F); m.box(-w, -h + 0.8, -0.4, -w + 0.8, h - 0.8, 0.35, F); m.box(w - 0.8, -h + 0.8, -0.4, w, h - 0.8, 0.35, F); };
-    if (q.ash) { m.push(); at(m, pose(0, bed(q, -4, 4, -1, 9) + 0.36, 4, 0.12, FLAT)); fr(); for (const P of [[[1.6, 3.6], [2.9, 2.2]], [[0.9, 3.7], [2.9, 1.5]]]) stroke(m, wall(0.3), P, 0.12, PAPER); m.pop(); m.push().move(0, g0(q, 0, -1.5), -1.5); cinders(m, 6, 7); m.pop(); return; }
+    if (q.ash) { m.push(); at(m, flatOn(q, 0, 4, 7.8, 9.6, 0.36, 0.12)); fr(); for (const P of [[[1.6, 3.6], [2.9, 2.2]], [[0.9, 3.7], [2.9, 1.5]]]) stroke(m, wall(0.3), P, 0.12, PAPER); m.pop(); m.push().move(0, g0(q, 0, -1.5), -1.5); cinders(m, 6, 7); m.pop(); return; }
     m.move(0, Math.min(0, g0(q, 0, 0)), 0); once(m, q, 'eg_К24', m => { slab(m, RAG, -0.5, 0.4, T(0.56), OLD);
     // обои в полоску, ниже — вагонка; полка, на ней круги
     { const id = m.id(); for (let i = 0; i < 9; i++) { const x = -7.4 + i * 1.8, t = 24.2 - 1.8 * roll(i, 2); m.quad([x, 11.6, 0.44], [x + 0.55, 11.6, 0.44], [x + 0.55, t, 0.44], [x, t, 0.44], { ...T(0.16), id }); } } for (let i = 0; i < 8; i++) m.box(-8.6 + i * 2.15, -2, 0.4, -8.6 + i * 2.15 + 2.03, 10.4, 0.7, { ...T(0.36 + 0.1 * roll(i, 5)), id: m.id() });
@@ -471,7 +490,7 @@ const eg_К24 = {
 // ── eg_К4 ── счёт за рекламу у рухнувшего щита: воткнут в грязь палочкой от мороженого
 const STICK = [[-0.9, -3], [0.9, -3], [0.9, 11], [0.6, 11.7], [0, 12], [-0.6, 11.7], [-0.9, 11]];
 const eg_К4 = {
-  r: 7, size: 7, eye: q => (q.ash ? [0, 0.6, 2] : [0, 6, 0]), reach: 58, hit: 'string', soft: 1.6, lv: 0.03, before: 1, tag: { p: [4.1, 3.7, 1], yaw: 0.2, string: 0.7 }, tagAsh: q => flatTag(q, 4.4, 4), feet: q => (q.ash ? [] : [[0, 0, 1]]),
+  r: 7, size: 7, eye: q => (q.ash ? [0, 0.6, 2] : [0, 6, 0]), reach: 58, hit: 'string', soft: 1.6, lv: 0.03, before: 1, tag: q => flatTag(q, 0.9, 0.35, 0.1), tagAsh: q => flatTag(q, 4, 2.8), feet: q => (q.ash ? [] : [[0, 0, 1]]),
   paper: { look: { w: 6.2, h: 7.8, nx: 3, ny: 4, curl: 0.3 }, words: null, held: q => { const t = q.open, a = t < 0 ? sway(q, 0.12, 1) : Math.PI * (ease(t, 0, 0.36) - ease(t, 0.52, 0.98)) * 0.98; return { p: [0.45 * Math.sin(a) + 0.1, 6.3, 0.45 * Math.cos(a)], yaw: a, pitch: -0.05, roll: 0.05 }; }, ash: q => pose(0.4, bed(q, -3, 3, -1, 5) + 0.18, 2, -0.2, FLAT),
     draw(m, on, q) { const a = { ...INK, id: m.id() }; patch(m, on, -2.2, 2.55, 0.4, 3, a); for (const [y, l, r] of [[1.6, 1.4, 1.2], [0.8, 2.2, 0.9], [0, 1.1, 1.6]]) { patch(m, on, -2.2, y, -2.2 + l, y + 0.3, a); patch(m, on, 2.2 - r, y, 2.2, y + 0.3, a); } stroke(m, on, [[-2.3, -0.5], [2.3, -0.5]], 0.09, a); patch(m, on, 0.6, -1.3, 2.2, -0.85, a);
       // поперёк, от руки

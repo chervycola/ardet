@@ -2434,7 +2434,7 @@ test('игра в объёме под именами index и mobile: полны
   ok(mn.indexOf('\nconst Q = ') > 0 && mn.indexOf('\nconst Q = ') < mn.indexOf('\nconst GAME = ') && mn.indexOf('\nconst GAME = ') < mn.indexOf('\nconst DEV = ') && mn.indexOf('\nconst DEV = ') < mn.indexOf('\nconst S = '), 'порядок: Q, GAME, DEV — до состояния (бандл поднимает объявления, значение было бы пустым)');
   ok(/if \(GAME && DEV && e\.code === 'Digit0'\) \{ \$\('p3'\)\.classList\.toggle\('dbg'\); return; \}/.test(mn), 'клавиша 0 открывает кнопки пробы гостю сайта');
   ok(/if \(m\) \{ if \(DEV\) m\.addEventListener\('click', \(\) => \{ \$\('p3'\)\.classList\.toggle\('dbg'\); m\.blur\(\); \}\); else m\.hidden = true; \}/.test(mn), 'кнопка «⋯» видна гостю сайта');
-  ok(/F — дело' \+[^;\n]*\(NOTES \? ' · Ё — записка' : ''\);/.test(mn), 'подпись клавиш зовёт писать записку там, где строки нет');
+  ok(/F — дело' \+[^;\n]*\(NOTES \? \(noteMem\.got\.length \? ' · Ё — в канцелярию' : ' · Ё — записка'\) : ''\);/.test(mn), 'подпись клавиш зовёт писать записку там, где строки нет');
 });
 
 test('прежняя версия — в своей папке; страницы и папка сайта — в git: раскладка сборки, сайта и правил', () => {
@@ -12119,7 +12119,7 @@ test('вещи путей · огонь и первая сборка: камен
   // без записи в браузере повозка стоит, где встала в этот раз
   PSU.sunForget(); const set = localStorage.setItem; localStorage.removeItem('ardet3d_sun'); try { localStorage.setItem = () => { throw new Error('нельзя'); }; eq([PSU.stopAt(0.61, true), PSU.stopAt(0.2, true)], [0.61, 0.61], 'без памяти упоры уехали:'); } finally { localStorage.setItem = set; PSU.sunForget(); }
   ok(/const q = R\.models\.get\(f\.own\); if \(q\) q\.on = !out; continue;/.test(mn), 'своя модель не гаснет'); ok(/if \(lit \|\| d > w\.drop\)/.test(mn), 'надпись стоит на горящей стене'); ok(/\['adds', vol\], \['skyline', vol\], \['skyline-iron', vol\], \['skyline-stone', vol\], \['forms-wood', vol\], \.\.\.walls\.map\(w => \[w\.key, vol && w\.on\]\)/.test(mn), 'без объёма прибавки и надписи висят');
-  ok(/if \(Q\.get\('burn'\) === 'new'\) for \(const k of \[\.\.\.PATH_KEYS, POST_KEY, NOTES_KEY\]\) try \{ localStorage\.removeItem\(k\); \}/.test(mn), '?burn=new помнит вещи путей и письма'); ok(/walkStep\(firstWalk, dt, \{ inside: HST\.inside, ok: !UND && !cart && !S\.fall && !S\.wake && !HST\.gone,/.test(mn), 'первый путь пишется под землёй или в падении');
+  ok(/if \(Q\.get\('burn'\) === 'new'\) for \(const k of \[\.\.\.PATH_KEYS, POST_KEY, NOTES_KEY, 'ardet-sign'\]\) try \{ localStorage\.removeItem\(k\); \}/.test(mn), '?burn=new помнит вещи путей, письма или записки'); ok(/walkStep\(firstWalk, dt, \{ inside: HST\.inside, ok: !UND && !cart && !S\.fall && !S\.wake && !HST\.gone,/.test(mn), 'первый путь пишется под землёй или в падении');
   // готовая форма со своими номерами: keep их не трогает
   const a = new Mesh(), c = new Mesh(), d = new Mesh(); a.box(0, 0, 0, 1, 1, 1, { tone: 0.5, code: 0, id: 77 }); c.stamp(a, { keep: true }); d.id(); d.stamp(a); near(c.a[2] * 255, 77, 0.01, 'номер потерян:'); ok(Math.abs(d.a[2] * 255 - 77) > 0.5, 'номер не свой');
 });
@@ -12732,6 +12732,7 @@ for (const f of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) (await import(`./lette
 { const SC = await import('../proto3d/scraps.js'), SG = await import('../proto3d/scrapgame.js'), KIT = await import('../proto3d/scrapkit.js'), { BODY } = await import('../proto3d/soundgrain.js'), { loreItems: lore } = await import('../src/content/lore.js'), { onArtery } = await import('../src/world/arteries.js');
   const noteTest = (name, fn) => test('записки · ' + name, () => { const LS = globalThis.localStorage, m = new Map(); globalThis.localStorage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; SC._resetNotes(); try { fn(); } finally { globalThis.localStorage = LS; SC._resetNotes(); } });
   const NT = await import('./scraps.mjs'); NT.default({ test: noteTest, ok, eq, near, Mesh, read, W, SC, SG, KIT, BODY, lore, onArtery, fireGame, CAB: await import('../proto3d/cabinet.js'), OWN_FIRE: (await import('../proto3d/scraptable.js')).OWN_FIRE });
+  (await import('./scraps_game.mjs')).default({ test: noteTest, ok, eq, near, Mesh, read, SC, SG, KIT, fireGame, CAB: await import('../proto3d/cabinet.js'), OF: await import('../proto3d/opisform.js'), SIGN: await import('../src/ui/signature.js') });
   NT.blank({ test: noteTest, ok, eq, Mesh, read, SC, fireGame, OF: await import('../proto3d/opisform.js'), INV: await import('../src/ui/inventory.js'), SIGN: await import('../src/ui/signature.js'), U4B: await import('../proto3d/under4.js') }); }
 
 console.log(`${pass}/${pass + fail} passed`);

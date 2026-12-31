@@ -396,7 +396,7 @@ const SKY_FORM = /^(?:aqueduct|ruin|arcade|flyover|pipe|pylon|pole)$/;          
 // из-под неё. AHEAD — сколько пути огня сцена знает наперёд (burn.js aheadOf); burnNext — мера ближайшей вещи дальше: дошёл до неё — мир тихо пересобирается
 burnFlags(Q, GAME); ruinFlags(Q);
 // ?burn=new забывает один раз: флаг уходит из адреса, и перезагрузка той же страницы обход уже не стирает
-if (Q.get('burn') === 'new') for (const k of [...PATH_KEYS, POST_KEY, NOTES_KEY]) try { localStorage.removeItem(k); } catch (e) { /* и так не помнилось */ }   // первый путь, очередь, лодка, стены
+if (Q.get('burn') === 'new') for (const k of [...PATH_KEYS, POST_KEY, NOTES_KEY, 'ardet-sign']) try { localStorage.removeItem(k); } catch (e) { /* и так не помнилось */ }   // первый путь, очередь, лодка, стены, письма, записки и росчерк под описью
 if (Q.get('burn') === 'new') loadNotes(null);
 if (Q.get('burn') === 'new') loadPost(null);              // письма прочитаны из памяти раньше, чем снят ключ (post.js)
 if (Q.get('burn') === 'new') { try { const u = new URL(location.href); u.searchParams.delete('burn'); history.replaceState(history.state, '', u.href); } catch (e) { /* адрес не меняется — забудет ещё раз */ } }
@@ -1599,6 +1599,7 @@ async function loadScene(key, first = false, keep = false) {
   { const pt = targets.find(T => T.id === 'pithos'); if (pt) { Object.defineProperty(pt, 'use', { get: () => (pocket.mossHeard ? (S.lying ? 'sleep' : 'lie') : null), configurable: true }); Object.defineProperty(pt, 'useLabel', { get: () => (S.lying ? '☾ уснуть' : '☾ лечь'), configurable: true }); } }
   S.lying = null; mossLinger = 0;
   window.__p3.look = () => ({ key: R.look && R.look.L.key, plain: !!(lastF && lastF.plain), now: lastF && lastF.now });                // чья рисовка печатает — для проверок снаружи
+  window.__p3.free = (x, y, r = 3, but = null) => { const own = blockers.filter(b => b.note && b.note === but); if (own.length) blockers = blockers.filter(b => !own.includes(b)); const ok = !blockedAt(x, y, r); if (own.length) blockers = [...blockers, ...own]; return ok; };   // свободна ли земля — для проверок снаружи; but — без упоров этой записки
   window.__p3.noted = id => NOTED.byId.get(id);
   window.__p3.notes = () => NOTED.info();                                                  // записки (scrapgame.js)
   window.__p3.post = () => POSTAL.info();                                                   // письмо в пути (postgame.js)
@@ -1715,7 +1716,7 @@ async function loadUnder(key, first = false, from = null) {
 }
 // подпись клавиш и кнопка стука: внизу — «Q — стук». На карте вагонетки подписи клавиш нет (в рисунке карты слов нет, §5.3);
 // кнопка стука — та же
-const keysText = () => { const k = $('p3keys'); if (k) k.textContent = 'WASD — идти · мышь — смотреть · Shift — быстрее · E — осмотреть · F — дело' + (UND ? ' · Q — стук' : '') + (noteMem.got.length ? ' · I — опись' : '') + (NOTES ? ' · Ё — записка' : ''); };
+const keysText = () => { const k = $('p3keys'); if (k) k.textContent = 'WASD — идти · мышь — смотреть · Shift — быстрее · E — осмотреть · F — дело' + (UND ? ' · Q — стук' : '') + (noteMem.got.length ? ' · I — опись' : '') + (NOTES ? (noteMem.got.length ? ' · Ё — в канцелярию' : ' · Ё — записка') : ''); };
 function underUi() {
   const k = $('p3keys'); if (GAME) keysText();
   if (k) { const hands = HINT.ride || HINT.turn; k.hidden = !!cart && !hands; if (hands) { k.textContent = HINT.ride ? 'W — качать · S — тормоз, разворот · A, D — повернуть · Q — стук' : 'A, D — повернуть · W — качать'; k.classList.remove('gone'); } else if (!cart) k.classList.toggle('gone', !keysShown); }   // руки на карте — пока не поехал и пока не повернул круг
@@ -2752,8 +2753,10 @@ const POSTAL = makePostGame({ S, ZS, calm: CALM, flag: POST_Q, mid: () => [CX, C
   tone: (x, y) => makeToneAt(W.D, W.R)(x, y, W.heightAt(x, y)) });
 // ── ЗАПИСКИ (scraps.js, scrapgame.js) ── 132 вещи архива по городку: прочёл — внесена в опись, на ней бирка. Огонь их не берёт (слово автора 30.12)
 const NOTED = makeScraps({ S, ZS, calm: CALM, heart: () => [HEART.x, HEART.y], leave: BURN.LEAVE, flag: notesFlag(Q.get('notes')), mid: () => [CX, CY], here: () => !UND && !cart, inBox: (x, y) => { const d = Math.hypot(x - FROM[0], (y - FROM[1]) * ZS); return d < (ringSeen(FROM[0], FROM[1]) ? 1500 : 4400); },
-  ground: groundY, footing: (X, Y, Z, yaw) => footing(X, Y, Z, yaw), burnAt, front: () => (burnsAt(burnNow()) ? burnNow() : null), age: b => ashAge(b, burnNow()), vol: () => S.vol, air: () => ({ tk: TK !== null ? TK : S.t * 60, wind: W.wind.s, wx: W.wind.x, night: postNight() }),
-  targets: () => targets, blockers: () => blockers, unfocus: T => { if (S.focus === T) dropFocus(); }, focused: T => S.focus === T, held: () => S.lookOpen && !!lookShown && lookShown.id === 'note', free: () => !S.lookOpen && !talk && !seam && !OPIS.on,
+  ground: groundY, footing: (X, Y, Z, yaw) => footing(X, Y, Z, yaw), burnAt: landAt, front: () => (burnsAt(burnNow()) ? burnNow() : null), age: b => ashAge(b, burnNow()), vol: () => S.vol, air: () => ({ tk: TK !== null ? TK : S.t * 60, wind: W.wind.s, wx: W.wind.x, night: postNight() }),
+  // стоит ли между двумя точками постройка: её стены — прямоугольники и плиты от двадцати четырёх единиц; столбы, стволы и вещи не в счёт
+  walled: (x0, y0, x1, y1) => { const n = Math.ceil(Math.hypot(x1 - x0, (y1 - y0) * ZS) / 4), W1 = blockers.filter(b => !b.note && holds(b) && (b.slab ? b.w * b.k >= 24 : b.x0 !== undefined && Math.max(b.x1 - b.x0, (b.y1 - b.y0) * ZS) >= 24)); for (let i = 1; i < n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; if (W1.some(b => (b.slab ? inSlab(b, x, y) : gapTo(b, x, y, ZS) <= 0))) return true; } return false; },
+  targets: () => targets, blockers: () => blockers, unfocus: T => { if (S.focus !== T) return; dropFocus(); if (S.lookOpen && lookAway === null) lookAway = S.t; }, focused: T => S.focus === T, held: () => S.lookOpen && !!lookShown && lookShown.id === 'note', blocked: (x, y) => blockedAt(x, y, 1), free: () => !S.lookOpen && !talk && !seam && !OPIS.on,
   model: (key, d, o) => R.setModel(key, d, o), hide: key => { if (R.models.get(key)) R.setModel(key, EMPTY, { dynamic: true }); }, openText: o => openText(o), openOpis: () => OPIS.open(), found: () => opisHint(),
   flap: (X, Z, at) => soundAt({ x: S.x - CX, z: (S.y - CY) * ZS, yaw: S.yaw }, 'sheet', PAPER_GRAIN.open, X, Z, { R: 420, lv: 0.05, rate: 0.85 + 0.2 * Math.random(), at }),
   hit: (body, X, Z, o) => hitAt({ x: S.x - CX, z: (S.y - CY) * ZS, yaw: S.yaw }, body, X, Z, o) });
@@ -2766,12 +2769,14 @@ function opisData() {
   return { notes: noteMem.got.map((id, i) => ({ n: i + 1, text: textOf(id) })), total: NOTES_ALL, incoming: [...postMem.got].map(n => ({ text: letterOf(n).text })), ways: [...ways].filter(([id]) => nm(id)).map(([id, k]) => `${nm(id)} → ${BELOW[k] || 'вниз'}`),
     rooms: [...new Set([...ways.values()].map(k => BELOW[k]).filter(Boolean))], rites, clothes: ['Пыльник — на плечах.'] };
 }
-const OPIS = makeOpis({ el: $('p3opis'), btn: $('p3bOpis'), known: noteMem.got.length, data: opisData, size: () => [innerWidth, innerHeight], touch: () => !mouseFine(), free: () => freeLock(), sound: k => OSND.paper(k),
+let opisLock = false;                                     // мышь вела взгляд, пока не открыли бланк, — закрыли, и снова ведёт
+const OPIS = makeOpis({ el: $('p3opis'), btn: $('p3bOpis'), known: noteMem.got.length, data: opisData, size: () => [innerWidth, innerHeight], touch: () => !mouseFine(), free: () => { opisLock = !!document.pointerLockElement; freeLock(); }, sound: k => OSND.paper(k),
   can: () => { if (S.held || S.busy || S.fall || S.wake || talk || cart || seam || UND && UND.ride) return false; if (S.lookOpen) closeLook(true); return true; },
-  onOpen() { const A = document.activeElement; if (A && A !== document.body && A.blur) A.blur(); keys.clear(); stick.on = false; showStick(false); $('p3').classList.add('opis'); HINT.opis = 0; opisLine(false); }, onClose() { $('p3').classList.remove('opis'); shutAt = performance.now(); } });
+  onOpen() { const A = document.activeElement; if (A && A !== document.body && A.blur && !$('p3opis').contains(A)) A.blur(); keys.clear(); stick.on = false; showStick(false); $('p3').classList.add('opis'); HINT.opis = 0; opisLine(false); }, onClose() { $('p3').classList.remove('opis'); shutAt = performance.now(); if (opisLock) { opisLock = false; askLock(); } } });
 // первая находка: на столе — строкой, где её перечитать; на телефоне встаёт «§». Открыл бланк или прошло двенадцать секунд — строки нет
 const opisBtn = () => { const b = $('p3bOpis'); if (b) b.hidden = !(noteMem.got.length || postMem.got.size); };
 function opisLine(on) { const k = $('p3keys'); if (!k || !GAME || cart) return; if (on) { k.textContent = 'I — опись'; k.classList.remove('gone'); } else if (k.textContent === 'I — опись') { k.classList.toggle('gone', !keysShown); setTimeout(() => { if (k.textContent === 'I — опись' && !HINT.opis) keysText(); }, keysShown ? 0 : 700); } }
+let lettersIn = postMem.got.size;                          // прочёл письмо раньше первой записки — «§» нужна и ему
 function opisHint() { opisBtn(); if (!GAME || noteMem.got.length > 1 || !mouseFine()) return; HINT.opis = S.t + 12; opisLine(true); }
 opisBtn();
 // падение: мир встал — W как вкопанный, звук кончился; стихия смыкается, подпись — и дома открываются веки. Час суток не меняется
@@ -2837,7 +2842,7 @@ function fireAhead(F) {
 function handTick(dt, F) {
   const dy = Math.atan2(Math.sin(S.yaw - handYaw), Math.cos(S.yaw - handYaw)); handYaw = S.yaw; handLag += (clamp(dt > 0 ? dy / dt * 0.12 : 0, -0.5, 0.5) - handLag) * Math.min(1, dt * 7);
   if (PALM_Q !== null) return;
-  const free = S.vol && !UND && !cart && !S.wake && !S.fall && !seam && !S.busy && !talk && !S.lookOpen && !HST.inside && !S.lying && !S.seated && !isLiaisonOpen(), ev = handStep(hand, dt, { due: free && handDue() && nearTown() && burnsAt(F), free, hurry: Math.hypot(S.vx, S.vz) / WALK, see: hand.t < HAND.OPEN && free && handDue() && burnsAt(F) && (([a, b]) => a > HAND.SEE || b > HAND.LINE)(fireAhead(F)) });
+  const free = S.vol && !UND && !cart && !S.wake && !S.fall && !seam && !S.busy && !talk && !S.lookOpen && !OPIS.on && !HST.inside && !S.lying && !S.seated && !isLiaisonOpen(), ev = handStep(hand, dt, { due: free && handDue() && nearTown() && burnsAt(F), free, hurry: Math.hypot(S.vx, S.vz) / WALK, see: hand.t < HAND.OPEN && free && handDue() && burnsAt(F) && (([a, b]) => a > HAND.SEE || b > HAND.LINE)(fireAhead(F)) });
   if (ev === 'shut') noteHand();
   if (handOn !== hand.k > 0.1) { handOn = !handOn; $('p3').classList.toggle('palm', handOn); }      // восемь секунд уголёк ничем не закрыт (page.html #p3.palm)
   if (!ev) { if (hand.t >= 0 && hand.grip < 0.3 && S.t > handTickAt) { coalSound('tick', 0.3); handTickAt = S.t + 0.5 + Math.random() * 1.1; } return; }
@@ -3052,7 +3057,7 @@ function step(dt) {
   soundStep(going);
   if (walls.length && !UND) wallsTick(dt);
   if (firstWalk) { const rec = walkStep(firstWalk, dt, { inside: HST.inside, ok: !UND && !cart && !S.fall && !S.wake && !HST.gone, x: S.x, y: S.y, yaw: S.yaw, d: Math.hypot(S.x - HEART.x, S.y - HEART.y), sat: S.seated }); if (rec) { saveFirst(rec); firstWalk = null; } }
-  POSTAL.tick(dt); NOTED.tick(dt); aimStep(dt); if (HINT.opis && S.t > HINT.opis) { HINT.opis = 0; opisLine(false); }
+  POSTAL.tick(dt); NOTED.tick(dt); aimStep(dt); if (postMem.got.size !== lettersIn) { lettersIn = postMem.got.size; opisBtn(); } if (HINT.opis && S.t > HINT.opis) { HINT.opis = 0; opisLine(false); }
   restTick(dt, going);
 }
 
@@ -3250,7 +3255,7 @@ function openText(o, front = false) {
   lookTalk = null; lookAway = null;
   const raw = String(o.look || '').replace(/<[^>]+>/g, '');
   lookShown = { name: o.name || '', look: raw, front, id: o.id || null, pages: !!(o.pages && o.pages.length) }; lookShown.glass = o.post === 8; lookShown.note = o.note || 0;   // id — чья это бумага: записка и правка идут к ней, а не к вещи, что сейчас в фокусе
-  lookLines = raw.split('\n\n').filter(s => s.trim());
+  lookLines = raw.split('\n\n').filter(s => s.trim()); $('p3look').scrollTop = 0;                                     // прежний лист докрутили — новый начинается сверху
   if (!lookLines.length) lookLines = [raw];
   // письмо печатается на бумаге своего времени и под печатью отправителя; в почтовом ящике письма — следом за извещением, каждое своим листом (post.js)
   lookMeta = lookLines.map(() => (o.post ? { post: o.post, place: o.place || '' } : null));
@@ -3514,7 +3519,7 @@ const lockSt = { get mouse() { return mouseFine(); }, get locked() { return !!do
 const textPicked = () => { try { const sel = window.getSelection && window.getSelection(); return !!sel && !sel.isCollapsed && String(sel).trim().length > 1 && $('p3look').contains(sel.anchorNode); } catch (e) { return false; } };
 
 function bindInput(canvas) {
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', resize); window.addEventListener('resize', () => OPIS.resize());
   // время нажатия — раньше всех обработчиков; у старых Safari метка события — от эпохи: приводим к часам листа
   for (const t of ['keydown', 'pointerdown', 'pointerup', 'click']) window.addEventListener(t, e => { const ts = e.timeStamp; evAt = ts > 1e11 ? ts - (Date.now() - performance.now()) : ts; }, true);
   window.addEventListener('keydown', e => {
@@ -3524,7 +3529,7 @@ function bindInput(canvas) {
     if (!keyForWorld(e)) return;
     if (S.fall) { staleKeys.add(e.code); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); return; }   // падаешь и пока собирается дом: зажатое в испуге пробуждение не съедает — ждёт нового нажатия
     if (S.held || S.busy) return;                           // заглавная (вход — её клавишами) или мир дособирается
-    if (OPIS.on && OPIS.key(e.code, e.repeat)) { escAt = performance.now(); e.preventDefault(); return; }                                       // открыт бланк описи — клавиши его (opisform.js key)
+    { const his = OPIS.on && OPIS.key(e.code, e.repeat); if (his) { if (his !== 'mute') { escAt = performance.now(); e.preventDefault(); } return; } }                                       // открыт бланк описи — клавиши его (opisform.js key)
     if (staleKeys.has(e.code)) { if (e.repeat) { if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); return; } staleKeys.delete(e.code); }   // держат с падения
     // зажатая клавиша не листает разговор и не делает дело дважды (как у прежней игры); пробел и PageUp страницу и зажатыми не крутят
     if (e.repeat && /^(KeyE|KeyF|KeyQ|Enter|Space|PageUp)$/.test(e.code)) { if (e.code === 'Space' || e.code === 'PageUp') e.preventDefault(); return; }

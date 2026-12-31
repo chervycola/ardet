@@ -19,6 +19,8 @@ import { THINGS as F } from './scraps_f.js';
 
 export const SCRAPS = { ...A, ...B, ...C, ...D, ...E, ...F };
 for (const id of OWN_FIRE) if (SCRAPS[id]) SCRAPS[id].fire = true;
+// заняты сами собой (пластинка, лента, таймер, пар, стрелка, палец): при «меньше движения» стоят, отвечают — как все
+export const BUSY = ['l13', 'l17', 'l23', 'l35', 'l80', 'l102', 'eg_Л6']; for (const id of BUSY) if (SCRAPS[id]) SCRAPS[id].busy = true;
 export { SCRAP_AT };
 const TEXT = new Map(loreItems.map(q => [q.id, q.text]));
 export const TOTAL = loreItems.length, textOf = id => TEXT.get(id) || '';
@@ -29,7 +31,8 @@ export const cardOf = id => textOf(id).replace(/\n\n+/g, '\n\u00a0\n');
 export const NOTES_KEY = 'ardet3d_notes', noteMem = { got: [] };
 const clean = L => (Array.isArray(L) ? [...new Set(L)].filter(id => TEXT.has(id)) : []);
 export function loadNotes(d) { noteMem.got = clean(d && d.got); }
-export function saveNotes() { try { const was = clean((JSON.parse(localStorage.getItem(NOTES_KEY) || 'null') || {}).got); for (const id of was) if (!noteMem.got.includes(id)) noteMem.got.push(id); localStorage.setItem(NOTES_KEY, JSON.stringify({ got: noteMem.got })); } catch (e) { /* не помнится */ } }
+// sham — список подставной (?notes=12): смотрят, а не находят; в память не пишется
+export function saveNotes() { if (noteMem.sham) return; let was = []; try { was = clean((JSON.parse(localStorage.getItem(NOTES_KEY) || 'null') || {}).got); } catch (e) { /* испорчена — считается пустой: иначе не запомнилось бы больше ничего */ } try { for (const id of was) if (!noteMem.got.includes(id)) noteMem.got.push(id); localStorage.setItem(NOTES_KEY, JSON.stringify({ got: noteMem.got })); } catch (e) { /* не помнится */ } }
 try { loadNotes(JSON.parse(localStorage.getItem(NOTES_KEY) || 'null')); } catch (e) { /* заново */ }
 export const noteNo = id => noteMem.got.indexOf(id) + 1;
 export function noteGot(id) { if (!TEXT.has(id) || noteNo(id)) return false; noteMem.got.push(id); saveNotes(); return true; }

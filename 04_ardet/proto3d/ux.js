@@ -31,7 +31,7 @@ export const focusCone = tanX => Math.min(FOCUS.CONE, FOCUS.FRAME * Math.atan(Ma
 // большое не забирает весь кадр. Соседка ближе к глазу, но сбоку (бирка у W) не перебивает фигуру, на которую смотрят
 export function focusScore(T, eye, cone) {
   const dx = T.X - eye.x, dz = T.Z - eye.z, d = Math.hypot(dx, dz);
-  if (d > FOCUS.REACH + T.r || d < FOCUS.MIN) return null;
+  if (d > FOCUS.REACH + T.r || d < (T.min ?? FOCUS.MIN)) return null;
   const h = -Math.sin(eye.yaw) * dx + Math.cos(eye.yaw) * dz;
   let c = h / d, dist = d;
   // в комнате вещи тесно: смотрят и по высоте (журнал под окном); но вещь с делом вблизи — по горизонтали: дверь на 7 ниже
@@ -40,7 +40,8 @@ export function focusScore(T, eye, cone) {
     const dy = T.Y - eye.y, d3 = Math.hypot(d, dy);
     c = (h * Math.cos(eye.pitch) + Math.sin(eye.pitch) * dy) / d3; dist = d3;
   }
-  const a = Math.acos(Math.max(-1, Math.min(1, c)));
+  // T.min = 0 — вещь мала, к ней подходят вплотную и встают над ней (записки): чем ближе, тем меньше весит угол — под ногами она ни «сбоку», ни «позади»
+  const a = Math.acos(Math.max(-1, Math.min(1, c))) * (T.min === 0 ? Math.min(1, d / 12) : 1);
   if (a > cone) return null;
   const rho = Math.min(cone, Math.atan2(T.size ?? T.r, dist));
   return a / Math.max(rho, 1e-3) + dist / FOCUS.DIST;

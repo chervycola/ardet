@@ -2,7 +2,7 @@
 //   Вещи мелкие, поэтому взяты крупнее настоящих в два — два с половиной раза, и у каждой свой очерк с тридцати единиц. Стекло пустое: видно ободком, краями и бликом (glass). Слова на вещах — только из текста этой записки.
 import { buildCat as walking, POSE, blend } from './way_cat.js';
 import { C, PAPER, INK, WOOD, OLD, IRON, TIN, T, TAU, FLAT, cl, mix, smooth, pose, write, patch, stroke, stampOn, nail, rock, cinders, kick, done, sway, soot, roll } from './scrapkit.js';
-import { spline } from './mesh.js';
+import { Mesh, spline } from './mesh.js';
 import { setType } from './type.js';
 import { GLYPH, wideOf } from './wallfont.js';
 
@@ -13,9 +13,10 @@ const back = (q, a, b, R) => { const M = q.mem || {}, v = q.open < 0 ? 0 : mix(M
 // уклон земли под точкой: лист лежит по ней, вещь стоит по ней же (k — насколько)
 const slope = (q, x, z, e = 2.2) => { const g = q.ground, a = (g(x + e, z) - g(x - e, z)) / (2 * e), b = (g(x, z + e) - g(x, z - e)) / (2 * e), l = Math.hypot(a, b); return [Math.atan(l), l > 1e-4 ? Math.atan2(-a, -b) : 0]; };
 const laid = (q, x, z, yaw = 0, up = 0.16) => { const [a, d] = slope(q, x, z); return { p: [x, q.ground(x, z) + up, z], yaw: d, pitch: FLAT + a, roll: yaw - d, lies: true }; };
-const low = (q, x, z) => ({ p: [x, Math.max(...[[0, 0], [-0.5, 1.4], [1.7, 1.2], [0, 2.9], [2.2, 2.6]].map(([a, b]) => q.ground(x + a, z + b))) + 0.1, z], lies: true });
 const stand = (m, q, x, z, yaw = 0, k = 1) => { const [a, d] = slope(q, x, z); return m.move(x, q.ground(x, z), z).rotY(d).rotX(a * k).rotY(yaw - d); };
-// low — бирка на земле: по самой высокой точке под картонкой, иначе на уклоне тонет. droop — край листа свесился: ниже y0 — вниз
+// узел бирки — на самой вещи (до грани — не дальше 0,4). down — лежит на земле: узел у края вещи, картонка — куда смотрит yaw; stood — точка вещи, поставленной stand: на склоне она уходит вместе с ней
+const down = (q, x, z, yaw = 0, more) => ({ p: [x, q.ground(x, z) + 0.14, z], yaw: yaw - 0.35, lies: true, ...more }), stood = (q, x, z, p, yaw = 0) => stand(new Mesh(), q, x, z, yaw).V(...p);
+// droop — край листа свесился: ниже y0 — вниз
 const droop = (y0, k = 0.12) => (x, y) => (y < y0 ? -k * (y0 - y) ** 2 : 0.012 * y * y);
 // бока круглого: x — по дуге, y — вверх; r — радиус на высоте y
 const round = (r, a0 = 0) => (x, y, up = 0) => { const R = typeof r === 'function' ? r(y) : r, a = a0 + x / R; return [Math.sin(a) * (R + up), y, Math.cos(a) * (R + up)]; };
@@ -37,11 +38,11 @@ const EGG = [[0, -1], [0.5, -0.87], [0.87, -0.5], [1, 0], [0.87, 0.5], [0.5, 0.8
 const egg = (m, x, y, z, a, b, c, o, n = 8, fine = true) => m.push().move(x, y, z).scale(a, b, c).lathe(fine ? EGG : EGG5, n, { smooth: true, ...o }).pop();
 
 // ── СТЕКЛО ── тело вращения prof ([[r, y], …] снизу вверх) пустое: ободок, донце, два края — там, где их видит гость, — и блик. at — где стоит в осях вещи
-function glass(m, q, prof, { at = [0, 0], n = q.near ? 18 : 10, w = 0.13, o = bone(m), glint = 1, base = 0.16, rim = 0.2 } = {}) {
+function glass(m, q, prof, { at = [0, 0], n = q.near ? 18 : 10, w = 0.13, o = bone(m), glint = 1, base = 0.16, rim = 0.2, gl = [[0.24, 0.66, 0], [0.42, 0.58, 0.17]] } = {}) {
   const A = Math.atan2(q.ex - at[0], q.ez - at[1]), [r0, y0] = prof[0], [r1, y1] = prof[prof.length - 1], S = (a, r, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
   for (const s of [-1, 1]) for (let i = 0; i + 1 < prof.length; i++) { const a = A + s * Math.PI / 2, [ra, ya] = prof[i], [rb, yb] = prof[i + 1]; m.quad(S(a, ra - w, ya), S(a, ra, ya), S(a, rb, yb), S(a, rb - w, yb), o); }
   m.lathe([[r1, y1 - rim], [r1 + 0.04, y1]], n, { ...o, smooth: true }); m.lathe([[r0, y0], [r0, y0 + base]], n, { ...o, smooth: true });
-  if (glint) { const g = own(m, PAPER), P = (u, a) => { let i = 0; const y = mix(y0, y1, u); while (i < prof.length - 2 && y > prof[i + 1][1]) i++; const [ra, ya] = prof[i], [rb, yb] = prof[i + 1]; return S(A - 0.72 + a, mix(ra, rb, (y - ya) / (yb - ya || 1)) + 0.03, y); }; for (const [u0, u1, a] of [[0.24, 0.66, 0], [0.42, 0.58, 0.17]]) m.quad(P(u0, a), P(u0, a + 0.075), P(u1, a + 0.075), P(u1, a), g); }
+  if (glint) { const g = own(m, PAPER), P = (u, a) => { let i = 0; const y = mix(y0, y1, u); while (i < prof.length - 2 && y > prof[i + 1][1]) i++; const [ra, ya] = prof[i], [rb, yb] = prof[i + 1]; return S(A - 0.72 + a, mix(ra, rb, (y - ya) / (yb - ya || 1)) + 0.03, y); }; for (const [u0, u1, a] of gl) m.quad(P(u0, a), P(u0, a + 0.075), P(u1, a + 0.075), P(u1, a), g); }
 }
 // пар, дым и пыль: точками кости, без контура; днём гуще, чем земля, ночью реже. haze — краска; puff — клуб лицом к гостю; wisps — вьющиеся ленты: тают шириной, а не краской
 const haze = (m, q, k = 1) => ({ tone: 0, code: C.GROUND, emis: (q.night ? 0.42 : 0.84) * k, id: m.id() });
@@ -54,7 +55,7 @@ function wisps(m, q, x, y, z, { n = 2, h = 6, w = 0.4, v = 0.3, k = 1 } = {}) {
 // ── l16 ── уличная колонка: рычаг, носик, сухое ведро, а в землю уходит не труба, а кабель. Отчёт стоит в ведре
 const PUMP = [2, -2.6, -0.2], PAIL = [-0.7, 3.2];
 const l16 = {
-  r: 9, eye: [0, 7.6, 1], reach: 66, hit: 'iron', soft: 1.5, before: 0.95, tag: q => ({ p: [3.5, 5.7 + q.ground(...PAIL), 5], yaw: 0.1 }), tagAsh: q => ({ p: [3.5, 5.7 + q.ground(...PAIL), 5], yaw: 0.1 }), feet: [[2, -2.6, 3], [-0.7, 3.2, 3.6]],
+  r: 9, eye: [0, 7.6, 1], reach: 66, hit: 'iron', soft: 1.5, before: 0.95, tag: q => ({ p: [0.35, 3.12 + q.ground(...PAIL), 6.62], yaw: 0.06, string: 0.8 }), tagAsh: q => ({ p: [0.35, 3.12 + q.ground(...PAIL), 6.62], yaw: 0.06, string: 0.8 }), feet: [[2, -2.6, 3], [-0.7, 3.2, 3.6]],
   paper: { look: { w: 4.6, h: 6.4, curl: 0.4 }, words: { size: 0.5, lead: 0.76 }, held: pose(-2.1, 7.1, 2.9, 0.16, -0.22, 0.17), ash: pose(-2.1, 7.1, 2.9, 0.16, -0.22, 0.17) },
   build(m, q) {
     const g = q.ground, k = kick(q, 0, 0.75), near = q.near, o = soot(IRON, q), lit = soot(T(0.42), q), n = near ? 12 : 7, [px, pz, yaw] = PUMP;
@@ -79,7 +80,7 @@ function crown(m, x, y, z, s, { near, a = 0, tilt = 0, dir = 0, up = true, o }) 
   if (near) { if (up) m.poly(P.map(([u, , w]) => [u * 0.62, 0.2, w * 0.62]).filter((_, i) => i % 2), own(m, o)); else m.poly(P.map(([u, , w]) => [u * 0.74, 0.2, w * 0.74]).filter((_, i) => i % 2), ink(m)); } m.pop();
 }
 const l19 = {
-  r: 11, eye: [1, 2.4, 1.4], hit: 'chain', soft: 1.6, lv: 0.035, before: 0.8, onOpen({ mem }) { mem.k = Math.min(8, (mem.k || 0) + 1); }, tag: q => low(q, -10, 1.4), tagAsh: q => low(q, -8, 1.8), feet: q => (q.ash ? [] : [[-5.4, -1.4, 3.4], [-1.6, -0.6, 2.6]]),
+  r: 11, eye: [1, 2.4, 1.4], hit: 'chain', soft: 1.6, lv: 0.035, before: 0.8, onOpen({ mem }) { mem.k = Math.min(8, (mem.k || 0) + 1); }, tag: q => down(q, -10, -0.4, -0.05), tagAsh: q => down(q, -5.5, 2.5, -0.75), feet: q => (q.ash ? [] : [[-5.4, -1.4, 3.4], [-1.6, -0.6, 2.6]]),
   paper: { look: { w: 5, h: 3.4, curl: 0.12 }, words: null, held: q => pose(-4.4, 3.65 + q.ground(-4.4, -1), 2.35, -0.16, -0.42, 0.05), ash: q => laid(q, -3, 2.2, 0.2, 0.3),
     draw(m, on, q) { frame(m, on, 4.4, 2.8, 0.1); setType(m, (u, v, n) => on(u, v, n), '347', ink(m), { face: 'poster', h: 1.75, x: 0, y: -0.62, align: 'c', n: 0.05 }); patch(m, on, -1.6, -1.05, 1.6, -0.88, ink(m)); } },
   build(m, q) {
@@ -87,7 +88,7 @@ const l19 = {
     // мешок лежит на боку, горловиной к горке
     if (!q.ash) { const A = [[-9.4, 1.4, -2.6, 0.5], [-8.8, 2, -2.4, 2.2], [-6.8, 2.5, -1.9, 3], [-4, 2.55, -1.2, 3.15], [-1.4, 2.2, -0.5, 2.7], [0.2, 1.75, 0, 2.05], [1.6, 1.7, 0.4, 2.35]], n = near ? 14 : 8, yaw = 0.27, s = [-Math.sin(yaw), Math.cos(yaw)], ring = (P, k = 1) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, w = 1 + 0.07 * Math.sin(a * 5 + P[0] * 1.7), u = Math.cos(a) * P[3] * 1.12 * w * k, v = Math.sin(a) * P[3] * 0.92 * w * k; return [P[0] - s[0] * u * 0.3, g(P[0], P[2]) + Math.max(0.02, P[1] + v), P[2] + u]; });
       m.loft(A.map(P => ring(P)), { ...own(m, T(0.5)), cap: 'a' }); m.loft([ring(A[6]), ring([1.9, 1.7, 0.5, 2.6]), ring([1.5, 1.7, 0.4, 2.7])], own(m, T(0.62))); const dark = ring(A[6], 0.94).map(([x, y, z]) => [x - 0.1, y, z]); m.poly(dark, ink(m)); m.poly(dark.slice().reverse(), ink(m));
-      m.tube([[-9, g(-9, -2.4) + 3.6, -1.6], [-9.7, g(-9, -2.4) + 2, -1.4], [-9.6, g(-9, -2.4) + 0.6, -1.2]], 0.13, 3, own(m, IRON)); } else { m.push().move(-5, g(-5, -1), -1); cinders(m, 3.4, 6); m.pop(); }
+      m.tube([[-9, g(-9, -2.4) + 3.6, -1.6], [-9.7, g(-9, -2.4) + 2, -1.4], [-9.75, g(-9.75, -1.1) + 0.7, -1.1], [-10, g(-10, -0.4) + 0.14, -0.4]], 0.13, 3, own(m, IRON)); } else { m.push().move(-5, g(-5, -1), -1); cinders(m, 3.4, 6); m.pop(); }
     // горка и дорожка
     const N = near ? 58 : 24, S = near ? 0.72 : 1; for (let i = 0; i < N; i++) { const a = roll(3, i) * TAU, d = Math.sqrt(roll(4, i)), x = HEAP[0] + Math.sin(a) * d * 5, z = HEAP[1] + Math.cos(a) * d * 4; crown(m, x, g(x, z) + heapY(x, z) + 0.05 * (i % 3), z, S, { near, a: i, tilt: 0.28 + 0.5 * roll(5, i), dir: Math.atan2(x - HEAP[0], z - HEAP[1]), up: roll(6, i) < 0.6, o: tone(i) }); }
     for (let i = 0; i < (near ? 13 : 7); i++) { const u = (i + 0.6) / (near ? 13 : 7), x = mix(7.2, 13.6, u) + 1.6 * (roll(8, i) - 0.5), z = mix(3.4, 9.4, u * u) + 2.4 * (roll(9, i) - 0.5); crown(m, x, g(x, z) + 0.04, z, S, { near, a: i, tilt: 0.1 * roll(5, i + 90), dir: i, up: roll(6, i + 90) < 0.5, o: tone(i + 90) }); }
@@ -99,7 +100,7 @@ const l19 = {
 
 // ── l22 ── плоская жестянка, крышка откинута. Внутри песок, с верхом
 const l22 = {
-  r: 7, eye: [0, 4, 0], reach: 66, hit: 'tin', soft: 2.2, lv: 0.03, before: 0.9, rest: 5, tag: q => low(q, 5, 4), tagAsh: q => low(q, 5, 4), feet: [[0, 0, 4]],
+  r: 7, eye: [0, 4, 0], reach: 66, hit: 'tin', soft: 2.2, lv: 0.03, before: 0.9, rest: 5, tag: q => ({ p: stood(q, 0, 0, [-2.62, 2.42, 4.28], 0.12), yaw: -0.45, string: 0.42 }), tagAsh: q => ({ p: stood(q, 0, 0, [-2.62, 2.42, 4.28], 0.12), yaw: -0.45, string: 0.42 }), feet: [[0, 0, 4]],
   build(m, q) {
     const g = q.ground, near = q.near, n = near ? 24 : 12, base = g(0, 0); m.push(); stand(m, q, 0, 0, 0.12);
     m.lathe([[4.5, -0.2], [4.6, 0.1], [4.6, 2.2]], n, { smooth: true, ...own(m, soot(TIN, q)) }); m.lathe([[4.6, 2], [4.84, 2.1], [4.84, 2.45], [4.5, 2.5]], n, { smooth: true, ...own(m, soot(T(0.8), q)) }); if (near) m.lathe([[4.63, 1], [4.63, 1.15]], n, ink(m));
@@ -145,7 +146,7 @@ const l29 = {
     const lit = q.ash ? smooth(q.age / 5) : 0, sooty = v => T(mix(v, soot(T(v), { ...q, ash: true }).tone, lit)), o = sooty(0.24); m.push(); stand(m, q, 0, -0.4, 0, 0.6); m.box(-7.4, -1.6, -4, 7.4, 1.1, 3.9, own(m, o)); m.poly([[-7.1, 1.1, 3.7], [5.6, 1.1, 3.7], [6.4, 1.1, 2.9], [7.1, 1.1, 2.6], [7.1, 1.1, -3.7], [-7.1, 1.1, -3.7]], own(m, o)); m.box(-7.1, 1.1, -3.7, 7.1, 2.3, 3.4, own(m, sooty(0.3))); if (q.near) { const c = ink(m); for (const P of [[[2.4, 3.3], [3.1, 1.9], [2.8, 0.8], [3.9, -0.6]], [[-6.9, 1.6], [-5.8, 1.9], [-5, 1.5]]]) stroke(m, (x, y, u = 0) => [x, 2.3 + u, y], P, 0.09, c, 0.03); } m.pop();
     if (q.flee === Infinity) return;
     // огонь у порога: встал, повернулся от костра и побежал (scrapgame.js flees); бирка бренчит на бегу
-    if (q.flee >= 0) { const u = q.flee, [ax, az] = q.away, to = Math.atan2(ax, az), turn = CATYAW + Math.atan2(Math.sin(to - CATYAW), Math.cos(to - CATYAW)) * smooth(u / 0.5), run = Math.max(0, u - 0.45), way = 17 * run * run * (run < 1.1 ? 1 : 0) + (run >= 1.1 ? 17 * 1.21 + 37.4 * (run - 1.1) : 0), X = -0.9 + ax * way, Z = -0.9 + az * way, low = mix(2.3, 0, smooth((way - 6) / 5)) + (way > 5 && way < 12 ? 1.1 * Math.sin((way - 5) / 7 * Math.PI) : 0);
+    if (q.flee >= 0) { const u = q.flee, [ax, az] = q.away, to = Math.atan2(ax, az), turn = CATYAW + Math.atan2(Math.sin(to - CATYAW), Math.cos(to - CATYAW)) * smooth(u / 0.5), run = Math.max(0, u - 0.45), way = run < 1.1 ? 17 * run * run : 20.57 + 37.4 * (run - 1.1), X = -0.9 + ax * way, Z = -0.9 + az * way, low = mix(2.3, 0, smooth((way - 6) / 5)) + (way > 5 && way < 12 ? 1.1 * Math.sin((way - 5) / 7 * Math.PI) : 0);
       m.push().move(X, low + q.ground(X, Z), Z).rotY(turn); const P = blend(POSE.sit, POSE.stand, smooth(u / 0.4)), N = P.neck, hop = Math.sin(way / 6.4 * TAU); walking(m, P, { step: run > 0 ? way / 6.4 : null, gait: Math.min(1.5, run * 2) });
       m.push().move(N[0], N[1] + 0.1, N[2] + 0.1).rotX(0.75); m.tube(Array.from({ length: 11 }, (_, i) => [Math.sin(i / 10 * TAU) * 1.02, 0, Math.cos(i / 10 * TAU) * 1.08]), 0.15, 4, bone(m)); m.pop(); m.push().move(N[0], N[1] - 0.75, N[2] + 0.85).rotX(0.35 * hop); m.box(-1.05, -1.6, -0.05, 1.05, -0.1, 0.07, bone(m)); m.pop(); m.pop(); return; }
     const t = q.near ? q.t : 3, x = -0.9, z = -0.9, M = q.mem || {}, V = Math.atan2(q.ex - x, q.ez - z) - CATYAW, v = Math.atan2(Math.sin(V), Math.cos(V));
@@ -159,23 +160,33 @@ const l29 = {
   },
 };
 
-// ── l30 ── каталожная карточка под блюдцем с молоком. Молоко налито; кем — никогда
+// ── l30 ── обломок каменной ступени, на нём каталожная карточка под глиняным блюдцем. Блюдце тёмное, со сколом, — белого здесь два: молоко и бумага. Через скол перебежала капля. Молоко налито; кем — никогда
+const STEP = 2.2, SAUCER = [-1.3, -0.9], CHIP = [-0.98, -0.3];
 const l30 = {
-  r: 6, eye: [0, 2, 0], hit: 'cup', soft: 1.4, before: 0.7, tag: q => low(q, 4.6, 4.4), tagAsh: q => low(q, 4.6, 4.4),
-  paper: { look: { w: 5.8, h: 4, curl: 0.12 }, words: { ink: 'hand', size: 0.42, lead: 0.64, top: 0.95, left: -2.4, right: 2.4 }, held: q => laid(q, 1.7, 2.1, -0.2), ash: q => laid(q, 1.7, 2.1, -0.2),
+  r: 7, eye: [0, STEP + 0.8, 0.6], reach: 66, hit: 'cup', soft: 1.4, before: 0.7, tag: q => ({ p: [1.85, STEP + 0.2 + q.ground(0, 0), -2.2], yaw: 0.25, lies: true }), tagAsh: q => ({ p: [1.85, STEP + 0.2 + q.ground(0, 0), -2.2], yaw: 0.25, lies: true }),
+  paper: { look: { w: 5.8, h: 4, curl: 0.1 }, words: { ink: 'hand', size: 0.42, lead: 0.64, top: 0.95, left: -2.4, right: 2.4 }, held: q => pose(2.5, STEP + 0.09 + q.ground(0, 0), 2.6, -0.2, FLAT), ash: q => pose(2.5, STEP + 0.09 + q.ground(0, 0), 2.6, -0.2, FLAT),
     draw(m, on) { stroke(m, on, [[-2.6, 1.42], [2.6, 1.42]], 0.07, ink(m)); const a = ink(m); m.poly(Array.from({ length: 8 }, (_, i) => on(Math.sin(i / 8 * TAU) * 0.24, -1.6 + Math.cos(i / 8 * TAU) * 0.24, 0.05)), a); } },
   build(m, q) {
-    m.push(); stand(m, q, -0.7, -0.4).move(0, 0.2, 0); const n = q.near ? 20 : 12; m.lathe([[1.4, 0], [1.6, 0.3], [3.15, 1.05]], n, { smooth: true, ...own(m, soot(T(0.6), q)) }); m.lathe([[3.15, 1.05], [3.02, 1.16], [2.3, 0.84]], n, { smooth: true, ...bone(m) }); if (q.near) m.lathe([[2.72, 1.04], [2.6, 0.99]], n, ink(m));
+    const near = q.near; m.move(0, q.ground(0, 0), 0);
+    // ступень: проступь с отбитым углом, под ней — кусок кладки
+    const P = [[-6, 5], [5.2, 5], [6.4, 3.6], [6.1, -1.8], [4.2, -3], [3.6, -4.7], [-5.6, -4.7], [-6.3, -1]], st = soot(T(0.2), q), id = m.id(); m.poly(P.map(([x, z]) => [x, STEP, z]), { ...st, tone: st.tone * 0.8, id }); { const e = m.id(); P.forEach((p, i) => { const r = P[(i + 1) % P.length]; m.quad([p[0], STEP - 0.85, p[1]], [r[0], STEP - 0.85, r[1]], [r[0], STEP, r[1]], [p[0], STEP, p[1]], { ...st, id: i > 1 && i < 5 ? m.id() : e }); }); } m.box(-5.5, -2, -4.2, 4.9, STEP - 0.85, 4.4, { ...own(m, soot(T(0.13), q)), skip: 'ud' });
+    // блюдце: глина, край отбит между углами CHIP
+    m.push().move(SAUCER[0], STEP, SAUCER[1]); const N = near ? 28 : 14, R = 3.55, cl1 = soot(T(0.15), q), body = own(m, cl1), inside = own(m, { ...cl1, tone: cl1.tone * 0.6 }), raw = own(m, soot(T(0.66), q)), hit = a => { const b = a > Math.PI ? a - TAU : a; return b > CHIP[0] && b < CHIP[1]; }, rim = i => { const a = i / N * TAU, c = hit(a) ? 0.8 + 0.2 * roll(4, i) : 0; return { a, r: R - c, y: 1.3 - 0.42 * c }; }, S = (a, r, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
+    for (let i = 0; i < N; i++) { const A = rim(i), B = rim(i + 1), h = hit((A.a + B.a) / 2); m.quad(S(A.a, 1.5, 0), S(B.a, 1.5, 0), S(B.a, 1.75, 0.35), S(A.a, 1.75, 0.35), body); m.quad(S(A.a, 1.75, 0.35), S(B.a, 1.75, 0.35), S(B.a, B.r, B.y), S(A.a, A.r, A.y), body); m.quad(S(A.a, A.r, A.y), S(B.a, B.r, B.y), S(B.a, B.r - 0.24, B.y + 0.06), S(A.a, A.r - 0.24, A.y + 0.06), h ? raw : body); m.quad(S(A.a, A.r - 0.24, A.y + 0.06), S(B.a, B.r - 0.24, B.y + 0.06), S(B.a, 2.4, 0.8), S(A.a, 2.4, 0.8), inside); }
     // молоко: рябь идёт сама, хотя никто не трогал
-    const a = kick(q, 0, 2.4), id = m.id(), R = 2.36, N = q.near ? 18 : 10, h = r => 0.8 + (a ? 0.09 * a * Math.sin(r * 5 - q.t * 14) : 0); for (const [r0, r1] of q.near ? [[0, 0.8], [0.8, 1.6], [1.6, R]] : [[0, R]]) for (let k = 0; k < N; k++) { const A = k / N * TAU, B = (k + 1) / N * TAU, P = (t, r) => [Math.sin(t) * r, h(r), Math.cos(t) * r]; m.quad(P(A, r0), P(A, r1), P(B, r1), P(B, r0), { ...PAPER, id }); }
-    if (a > 0.05) { const u = (q.open * 0.9) % 1; for (const k of [u, (u + 0.5) % 1]) { const r = 0.2 + k * 1.95, w = 0.07 * (1 - k) + 0.03; m.lathe([[r, 0.9], [r + w, 0.9]], N, own(m, INK)); } } m.pop();
+    const k = kick(q, 0, 2.4), milk = m.id(), W = 2.62, M = near ? 20 : 12, h = r => 0.92 + (k ? 0.1 * k * Math.sin(r * 5 - q.t * 14) : 0); for (const [r0, r1] of near ? [[0, 0.85], [0.85, 1.7], [1.7, W]] : [[0, W]]) for (let i = 0; i < M; i++) { const A = i / M * TAU, B = (i + 1) / M * TAU; m.quad(S(A, r0, h(r0)), S(A, r1, h(r1)), S(B, r1, h(r1)), S(B, r0, h(r0)), { ...PAPER, id: milk }); }
+    if (k > 0.05) { const u = (q.open * 0.9) % 1; for (const v of [u, (u + 0.34) % 1, (u + 0.67) % 1]) { const r = 0.2 + v * 2.2, w = 0.13 * (1 - v) + 0.05; m.lathe([[r, 1.05], [r + w, 1.05]], M, own(m, INK)); } }
+    // молоко ушло в скол: перелилось, стекло на камень и легло языком; взялись — следом сбегает ещё
+    { const a = -0.62, o = { ...PAPER, id: milk }, L = [[2.4, 0.97, 0.34], [2.84, 0.98, 0.2], [2.9, 0.06, 0.13], [3.5, 0.06, 0.19], [4, 0.06, 0.4], [4.4, 0.06, 0.42], [4.72, 0.06, 0.18]], p = (i, k) => { const [r, y, w] = L[i], c = Math.sin(a), z = Math.cos(a); return [c * r + z * k * w, y, z * r - c * k * w]; }; for (let i = 0; i + 1 < L.length; i++) m.quad(p(i + 1, -1), p(i + 1, 1), p(i, 1), p(i, -1), o); const dot = (u, v, e, y = 0.07) => m.poly(Array.from({ length: near ? 9 : 5 }, (_, i) => { const t = i / (near ? 9 : 5) * TAU; return [u + Math.sin(t) * e, y, v + Math.cos(t) * e * 0.85]; }), o); dot(-3.45, 4.25, 0.2);
+      if (q.open > 0.1 && q.open < 3.6) { const t = cl((q.open - 0.1) / 0.6), r = mix(2.5, 4.3, t), y = r < 2.9 ? 1.1 : 0.24, e = q.open < 0.7 ? 0.34 : 0.34 + 0.34 * smooth((q.open - 0.7) / 0.3) * (1 - done(q, 2.6, 3.6)); m.push().move(Math.sin(a) * r, y, Math.cos(a) * r).scale(e, t < 1 ? e * 0.7 : 0.12, e); m.lathe([[0.7, -0.6], [1, 0], [0.6, 0.75], [0, 1]], 8, { smooth: true, ...o }); m.pop(); } }
+    m.pop();
   },
 };
 
 // ── l31 ── штендер кофейни у обгорелой паперти. У ножки стакан, полный пепла; он и держит лист
 const BOARD = 14.4, ASH = { tone: 0.42, code: C.GROUND, emis: 0 };
 const l31 = {
-  r: 10, eye: q => (q.ash ? [3.6, 1.6, 7] : [0, 7.5, 2]), reach: 70, hit: 'hinge', soft: 1.4, before: 0.8, tag: { p: [-3.3, 13.9, 0.95] }, tagAsh: q => low(q, 6.8, 7), feet: q => (q.ash ? [[4.7, 5.3, 1.6]] : [[-2.4, 0, 3], [2.4, 0, 3], [4.7, 5.3, 1.6]]),
+  r: 10, eye: q => (q.ash ? [3.6, 1.6, 7] : [0, 7.5, 2]), reach: 70, hit: 'hinge', soft: 1.4, before: 0.8, tag: q => ({ p: [-3.3, BOARD - 1.1 + Math.max(q.ground(0, 3), q.ground(0, 0)), 0.82], string: 0.8 }), tagAsh: q => down(q, 6.02, 5.75, 0.7), feet: q => (q.ash ? [[4.7, 5.3, 1.6]] : [[-2.4, 0, 3], [2.4, 0, 3], [4.7, 5.3, 1.6]]),
   paper: { look: { w: 4.4, h: 6, curl: 0.25 }, words: { ink: 'print', size: 0.46, lead: 0.7 }, held: q => laid(q, 3.1, 7.8, 0.24), ash: q => laid(q, 3.1, 7.8, 0.24) },
   build(m, q) {
     const g = q.ground, near = q.near;
@@ -193,7 +204,7 @@ const l31 = {
 
 // ── l38 ── бумажный стакан на тумбе; на боку от руки — чужое имя, одна буква и клякса. Пустой, а лист держит
 const l38 = {
-  r: 7, eye: q => (q.ash ? [0.5, 2.4, 1.6] : [0, 9.4, 1]), reach: 66, hit: 'shell', soft: 2.2, lv: 0.04, before: 1.05, rest: 3, tag: { p: [-3.1, 5.4, 3.95] }, tagAsh: q => low(q, -3.4, 4), feet: q => (q.ash ? [[-0.4, 0.6, 2]] : [[0, 0, 4.4]]),
+  r: 7, eye: q => (q.ash ? [0.5, 2.4, 1.6] : [0, 9.4, 1]), reach: 66, hit: 'shell', soft: 2.2, lv: 0.04, before: 1.05, rest: 3, tag: { p: [-3.1, 5.4, 3.95] }, tagAsh: q => down(q, -1.62, 1.86, -0.6), feet: q => (q.ash ? [[-0.4, 0.6, 2]] : [[0, 0, 4.4]]),
   paper: { look: { w: 4.4, h: 6, ny: 7, z: droop(-0.6, 0.13) }, words: { size: 0.5, lead: 0.74, top: 0.6 }, held: pose(1.5, 8.14, 3, 0.1, FLAT), ash: q => laid(q, 1.6, 2.6, 0.1) },
   build(m, q) {
     const g = q.ground, near = q.near, y0 = q.ash ? g(-0.4, 0.6) + 0.22 : 8.22;
@@ -206,34 +217,40 @@ const l38 = {
   },
 };
 
-// ── l39 ── медицинская маска на сухой ветке, за одну петлю. Ткань помнит лицо: нос, рот. PUFF — вдох. Лист движка здесь — точка: маска лепится сама, но летит и ложится, как лист
+// ── l39 ── медицинская маска на сухой ветке: левая петля зацепилась за сук, правый угол лёг на другой, вторая петля висит свободно. Ткань помнит лицо: нос, рот.
+//   PUFF — дыхание: меньше нуля — вдох (ткань втянуло, лицо проступило), больше — выдох (складки разошлись). Лист движка здесь — точка: маска лепится сама, но летит и ложится, как лист
 let PUFF = 0;
-const FACE = (x, y) => { const X = x / 3.7, Y = y / 2.7, e = Math.max(0, 1 - X * X) * Math.max(0, 1 - 0.5 * Y * Y), g = (a, b, s, t) => Math.exp(-(((x - a) / s) ** 2) - ((y - b) / t) ** 2); return (1.35 + 1.6 * PUFF) * e ** 0.75 + (1.25 * g(0, 1.35, 0.6, 1.15) - 0.55 * g(0, -0.45, 1.25, 0.34) + 0.35 * g(0, -1.35, 0.95, 0.5)) * (1 - 0.75 * Math.max(0, PUFF)); };
-const TWIG = [2, 12.9, 0.4];
+const FACE = (x, y) => { const X = x / 3.7, Y = y / 2.7, e = Math.max(0, 1 - X * X) * Math.max(0, 1 - 0.5 * Y * Y), g = (a, b, s, t) => Math.exp(-(((x - a) / s) ** 2) - ((y - b) / t) ** 2); return Math.max(0.12, 1.35 + 1.5 * PUFF) * e ** 0.75 + (1.35 * g(0, 1.35, 0.62, 1.15) - 0.6 * g(0, -0.5, 1.25, 0.36) + 0.4 * g(0, -1.4, 0.95, 0.5)) * (1 - 0.75 * Math.max(0, PUFF) + 0.5 * Math.max(0, -PUFF)); };
+const TWIG = [-1.2, 13, 0.4], TILT = -0.36;
 const l39 = {
-  r: 9, eye: q => (q.ash ? [2.6, 1.6, 0.6] : [2.6, 9.4, 0]), reach: 70, hit: 'string', soft: 3, lv: 0.02, before: 1, tag: { p: [-3.9, 12, 0.6], string: 1 }, tagAsh: q => low(q, 7.2, -0.4), feet: q => (q.ash ? [] : [[-1.2, 0, 1.2]]),
-  paper: { look: { w: 0.02, h: 0.02, curl: 0 }, words: null, held: q => { const r = -0.98 + sway(q, 0.16, 0.8) - 0.05 * PUFF, c = Math.cos(r), s = Math.sin(r), px = -5.5, py = 0.3; return pose(TWIG[0] - (px * c - py * s), TWIG[1] - (px * s + py * c), 0.8, 0.12 + sway(q, 0.12, 1.1, 2), 0.05, r); }, ash: q => pose(2.6, Math.max(q.ground(2.6, 0.4), q.ground(5, 0.4), q.ground(0.4, 0.4)) + 1.95, 0.4, 0.3, Math.PI / 2 + 0.55, 0.2),
+  r: 9, eye: q => (q.ash ? [2.6, 1.6, 0.6] : [2.2, 10.4, 0.6]), reach: 70, hit: 'string', soft: 3, lv: 0.02, before: 1, tag: { p: [-7.1, 12.2, 0.72], string: 1 }, tagAsh: q => down(q, 7.3, 0.3, 0.7), feet: q => (q.ash ? [] : [[-4.4, 0, 1.2]]),
+  paper: { look: { w: 0.02, h: 0.02, curl: 0 }, words: null, held: q => { const r = TILT + sway(q, 0.06, 0.8) + 0.07 * PUFF, c = Math.cos(r), s = Math.sin(r), px = -5.5, py = 0.3; return pose(TWIG[0] - (px * c - py * s), TWIG[1] - (px * s + py * c), 0.8, 0.1 + sway(q, 0.1, 1.1, 2), 0.02, r); }, ash: q => pose(2.6, Math.max(q.ground(2.6, 0.4), q.ground(5, 0.4), q.ground(0.4, 0.4)) + 1.95, 0.4, 0.3, Math.PI / 2 + 0.55, 0.2),
     draw(m, on, q) {
-      const near = q.near, NU = near ? 14 : 8, NV = near ? 10 : 5, W = 3.7, X = u => W * u, Y = (u, v) => v * 2.7 * (1 - 0.4 * u * u) + (v > 0 ? 0.3 * v * Math.exp(-((u / 0.28) ** 2)) : 0), P = (u, v, d = 0) => { const x = X(u), y = Y(u, v); return [x, y, FACE(x, y) + d]; }, lit = own(m, PAPER), dim = own(m, T(0.5, { emis: 0.2 }));
+      const near = q.near, NU = near ? 14 : 8, NV = near ? 12 : 6, W = 3.7, sx = 1 - 0.07 * Math.max(0, PUFF), sy = 1 + (PUFF > 0 ? 0.3 : 0.14) * PUFF, X = u => W * u, Y = (u, v) => v * 2.7 * (1 - 0.34 * u * u) + (v > 0 ? 0.3 * v * Math.exp(-((u / 0.28) ** 2)) : 0), P = (u, v, d = 0) => { const x = X(u), y = Y(u, v); return [x * sx, y * sy, FACE(x, y) + d]; }, lit = own(m, PAPER), dim = own(m, T(0.5, { emis: 0.2 }));
       // свет сверху слева: отвёрнутые от него клетки — штрихом, остальное — бумага
       for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) { const u0 = -1 + 2 * i / NU, u1 = -1 + 2 * (i + 1) / NU, v0 = -1 + 2 * j / NV, v1 = -1 + 2 * (j + 1) / NV, x = X((u0 + u1) / 2), y = Y((u0 + u1) / 2, (v0 + v1) / 2), e = 0.06, dx = (FACE(x + e, y) - FACE(x - e, y)) / (2 * e), dy = (FACE(x, y + e) - FACE(x, y - e)) / (2 * e), l = Math.hypot(dx, dy, 1), s = (0.42 * dx - 0.5 * dy + 0.75) / l; m.quad(P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1), s < 0.36 ? dim : lit); }
-      // складки, проволока на носу, швы — с обеих сторон
-      const a = ink(m), S = (L, w, d) => { const Q = []; for (let i = 0; i + 1 < L.length; i++) for (let j = 0; j < 4; j++) Q.push(L[i].map((v, k) => mix(v, L[i + 1][k], j / 4))); Q.push(L[L.length - 1]); for (let i = 0; i + 1 < Q.length; i++) { const [A, B] = [Q[i], Q[i + 1]], p = P(...A, d), r = P(...B, d), h = w / 2; m.quad([p[0], p[1] - h, p[2]], [r[0], r[1] - h, r[2]], [r[0], r[1] + h, r[2]], [p[0], p[1] + h, p[2]], a); } };
-      for (const d of near ? [0.06, -0.06] : [0.06]) { for (const v of [0.5, 0.02, -0.46]) S([[-0.98, v], [-0.5, v - 0.03], [0, v - 0.05], [0.5, v - 0.03], [0.98, v]], 0.1, d); if (near) S([[-0.34, 0.9], [0, 0.93], [0.34, 0.9]], 0.2, d); }
+      // складки поперёк: линия, а под ней — тень заложенной ткани; проволока на носу; швы — с обеих сторон
+      const a = ink(m), S = (L, w, d, o = a) => { const Q = []; for (let i = 0; i + 1 < L.length; i++) for (let j = 0; j < 4; j++) Q.push(L[i].map((v, k) => mix(v, L[i + 1][k], j / 4))); Q.push(L[L.length - 1]); for (let i = 0; i + 1 < Q.length; i++) { const [A, B] = [Q[i], Q[i + 1]], p = P(...A, d), r = P(...B, d), h = w / 2; m.quad([p[0], p[1] - h, p[2]], [r[0], r[1] - h, r[2]], [r[0], r[1] + h, r[2]], [p[0], p[1] + h, p[2]], o); } }, pale = own(m, T(0.42, { emis: 0.12 }));
+      for (const d of near ? [0.06, -0.06] : [0.06]) { for (const v of [0.46, 0, -0.46]) { const L = k => [[-0.98, v - k], [-0.5, v - 0.03 - k], [0, v - 0.05 - k], [0.5, v - 0.03 - k], [0.98, v - k]]; if (near) S(L(0.075), 0.3, d * 0.8, pale); S(L(0), near ? 0.13 : 0.17, d); } S([[-0.42, 0.84], [-0.2, 0.86], [0, 0.88], [0.2, 0.86], [0.42, 0.84]], 0.36, d); }
       for (const s of [-1, 1]) for (const [v0, v1] of [[-1, 1]]) { const p = P(s * 0.94, v0, 0.07), r = P(s * 0.94, v1, 0.07); m.quad([p[0] - 0.05, p[1], p[2]], [p[0] + 0.05, p[1], p[2]], [r[0] + 0.05, r[1], r[2]], [r[0] - 0.05, r[1], r[2]], a); }
-      const th = own(m, PAPER), L = s => [[s * 3.6, 1.5, 0.05], [s * 4.7, 1.15, 0.3], [s * 5.45, 0.3, 0.3], [s * 4.8, -1, 0.3], [s * 3.6, -1.5, 0.05]]; m.tube(spline(L(-1), near ? 3 : 1), 0.13, 3, th); m.tube(spline(L(1).map(([x, y, z], i) => [x, y - (i > 0 && i < 4 ? 0.5 : 0), z]), near ? 3 : 1), 0.13, 3, th); } },
+      // петли: левая натянута до сука, правая висит — к земле, а не вдоль маски
+      const th = own(m, PAPER), e = 3.6 * sx, k = near ? 3 : 1, sag = q.ash ? 0 : 1, sw = 0.5 * PUFF + sway(q, 0.5, 1.3, 1); m.tube(spline([[-e, 1.6 * sy, 0.05], [-4.6, 1.05, 0.28], [-5.5, 0.3, 0.3], [-4.7, -0.6, 0.28], [-e, -1.6 * sy, 0.05]], k), 0.14, 3, th);
+      m.tube(spline(sag ? [[e, 1.6 * sy, 0.05], [4.5, 1.1, 0.3], [5.15 + 0.3 * sw, -1.1, 0.4], [5.1 + 0.8 * sw, -3.3, 0.4], [4.5 + sw, -4.3, 0.35], [3.85 + 0.7 * sw, -3.4, 0.3], [e, -1.6 * sy, 0.05]] : [[e, 1.5, 0.05], [4.7, 0.65, 0.9], [5.45, -0.2, 1.55], [4.8, -1.5, 1.3], [e, -1.5, 0.05]], k), 0.14, 3, th); } },
   build(m, q) {
-    PUFF = q.state === 0 ? kick(q, 0.02, 0.75) - 0.7 * kick(q, 0.75, 1.5) + (q.near && !q.calm ? 0.05 * Math.sin(q.t * 1.3) : 0) : q.state === 1 ? -0.4 * smooth((q.age - 26) / 8) : -0.4 + 0.5 * kick(q, 0.02, 0.8);
+    PUFF = q.state === 0 ? -0.95 * kick(q, 0, 0.46) + 1.15 * kick(q, 0.42, 1.05) - 0.4 * kick(q, 1.05, 1.7) + (q.near && !q.calm ? 0.07 * Math.sin(q.t * 1.3) : 0) : q.state === 1 ? -0.4 * smooth((q.age - 26) / 8) : -0.4 + 0.8 * kick(q, 0.02, 0.8);
     if (q.ash) { m.push().move(-1, q.ground(-1, 0), 0); cinders(m, 1.8, 3); m.pop(); return; }
     const o = own(m, OLD), n = q.near ? 6 : 3, br = (P, r0, r1) => m.tube(P, u => mix(r0, r1, u), n, o), a = sway(q, 0.05, 0.9);
-    m.push().rotZ(a * 0.2); br([[-1.8, -1.5, 0], [-1.3, 3, 0.2], [-0.8, 7, 0], [0.4, 10.4, 0.2], [1.5, 12.4, 0.3], [3, 14.2, 0.1]], 0.62, 0.2); br([[-0.8, 7, 0], [-2.6, 9.8, 0.3], [-3.9, 12.2, 0.5], [-4.3, 15.6, 0.2], [-5.4, 18, 0]], 0.42, 0.12); br([[3, 14.2, 0.1], [3.2, 16.4, -0.2], [4.6, 18.6, -0.4]], 0.2, 0.09); br([[3, 14.2, 0.1], [5.4, 14.9, 0.3], [7.4, 14.6, 0.4]], 0.18, 0.08); br([[-2.6, 9.8, 0.3], [-5, 10.4, 0.6], [-6.8, 11.8, 0.5]], 0.22, 0.09); br([[0.4, 10.4, 0.2], [0.2, 13, -0.4], [-1, 15.4, -0.5], [-0.8, 17.4, -0.4]], 0.26, 0.09); if (q.near) { br([[-4.1, 13.8, 0.4], [-3, 15, 0.8], [-2.9, 16.3, 0.7]], 0.14, 0.07); br([[-5.9, 11.1, 0.5], [-7.2, 10.8, 0.9]], 0.1, 0.06); br([[1.5, 12.4, 0.3], [1.1, 13.3, 1], [1.4, 14, 1.4]], 0.2, 0.12); } m.pop();
+    m.push().move(-3.2, 0, 0).rotZ(a * 0.2); br([[-1.8, -1.5, 0], [-1.3, 3, 0.2], [-0.8, 7, 0], [0.4, 10.4, 0.2], [1.5, 12.4, 0.3], [3, 14.2, 0.1]], 0.62, 0.2); br([[-0.8, 7, 0], [-2.6, 9.8, 0.3], [-3.9, 12.2, 0.5], [-4.3, 15.6, 0.2], [-5.4, 18, 0]], 0.42, 0.12); br([[3, 14.2, 0.1], [3.2, 16.4, -0.2], [4.6, 18.6, -0.4]], 0.2, 0.09); br([[3, 14.2, 0.1], [5.4, 14.9, 0.3], [7.4, 14.6, 0.4]], 0.18, 0.08); br([[-2.6, 9.8, 0.3], [-5, 10.4, 0.6], [-6.8, 11.8, 0.5]], 0.22, 0.09); br([[0.4, 10.4, 0.2], [0.2, 13, -0.4], [-1, 15.4, -0.5], [-0.8, 17.4, -0.4]], 0.26, 0.09); if (q.near) { br([[-4.1, 13.8, 0.4], [-3, 15, 0.8], [-2.9, 16.3, 0.7]], 0.14, 0.07); br([[-5.9, 11.1, 0.5], [-7.2, 10.8, 0.9]], 0.1, 0.06); br([[1.5, 12.4, 0.3], [1.1, 13.3, 1], [1.4, 14, 1.4]], 0.2, 0.12); }
+    // сук под правым углом: на него она и легла
+    br([[-1.05, 5.2, 0.1], [1.6, 6, 0.5], [5, 6.3, 0.9], [8, 6.6, 1.1], [9.6, 7.7, 1.25], [10.3, 9.6, 1.1]], 0.34, 0.11); if (q.near) br([[5, 6.3, 0.9], [6.6, 5.4, 1.2], [8.2, 5.3, 1.4]], 0.14, 0.07); m.pop();
   },
 };
 
-// ── l42 ── обломок балкона, на нём банка с окурками: два слоя, нижний старше. Банка держит лист
+// ── l42 ── обломок балкона, на нём банка с окурками: два слоя, нижний старше. Банка держит лист.
+//   Тронешь — прислонённый окурок упал на другой, и из горлышка вышло колечко дыма, как будто кто-то выдохнул. Никого
 const JARX = -1.9, JARZ = 0.5;
 const l42 = {
-  r: 10, eye: [0, 4.8, 1.4], reach: 66, hit: 'glass', soft: 2.6, lv: 0.03, before: 0.8, rest: 5, tag: q => ({ p: [6.1, 9.6 + q.ground(0, 0), -3.1], string: 1 }), tagAsh: q => ({ p: [6.1, 9.6 + q.ground(0, 0), -3.1], string: 1 }), feet: [[-4.6, 0, 3.6], [0, 0, 4], [4.6, 0, 3.6]],
+  r: 10, eye: [0, 4.8, 1.4], reach: 66, hit: 'glass', soft: 2.6, lv: 0.03, before: 1.05, rest: 5, tag: q => ({ p: [6.1, 9.6 + q.ground(0, 0), -3.1], string: 1 }), tagAsh: q => ({ p: [6.1, 9.6 + q.ground(0, 0), -3.1], string: 1 }), feet: [[-4.6, 0, 3.6], [0, 0, 4], [4.6, 0, 3.6]],
   paper: { look: { w: 4.6, h: 6, ny: 7, z: droop(-0.4, 0.14) }, words: { ink: 'hand', size: 0.46, lead: 0.72, top: 1 }, held: q => pose(1, 2.62 + q.ground(0, 0), 3.2, -0.12, FLAT), ash: q => pose(1, 2.62 + q.ground(0, 0), 3.2, -0.12, FLAT) },
   build(m, q) {
     const near = q.near, g0 = q.ground(0, 0), st = soot(T(0.42), q), fe = own(m, soot(IRON, q)); m.move(0, g0, 0);
@@ -251,13 +268,17 @@ const l42 = {
     if (q.ash) { const o = own(m, T(0.05)), n = near ? 20 : 10; for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU, c = Math.cos((a + b) / 2 - 0.1); if (c > 0.6) continue; for (let j = 0; j + 1 < prof.length; j++) { const S = (t, [r, y]) => [Math.sin(t) * r, y, Math.cos(t) * r]; m.quad(S(a, prof[j]), S(b, prof[j]), S(b, prof[j + 1]), S(a, prof[j + 1]), o); } } }
     glass(m, q, prof, { at: [JARX, JARZ] }); if (near) m.lathe([[2.05, 5.7], [2.18, 5.8], [2.18, 5.95], [2.05, 6.05]], 18, { smooth: true, ...bone(m) });
     // один ещё не погас
-    if (near && !q.ash) wisps(m, q, 0.5, 4, 0.4, { n: 1, h: 9, w: 0.2, v: 0.2 }); m.pop();
+    if (near && !q.ash) wisps(m, q, 0.5, 4, 0.4, { n: 1, h: 9, w: 0.2, v: 0.2 });
+    // колечко: из горлышка вверх, шире и тоньше. Сгорело — вместо дыма зола
+    if (near && q.open > 0.26 && q.open < 2.3) { const t = (q.open - 0.26) / 2.04, u = 1 - (1 - t) ** 2.2, R1 = 1 + 2.9 * u, r1 = 0.62 * Math.min(1, t * 9) * (1 - t) ** 0.7, A = Math.atan2(q.ex - JARX, q.ez - JARZ), K = 20, L = [], h = haze(m, q, q.ash ? 0.7 : 1); for (let i = 0; i <= K; i++) { const a = i / K * TAU, e = 1 + 0.07 * Math.sin(a * 3 + q.open * 5); L.push([Math.sin(a) * R1 * e, 0.12 * Math.sin(a * 2 + q.open * 4), Math.cos(a) * R1 * e]); } m.push().move((q.wx || 0) * 1.4 * t, 6.6 + 10.5 * u, 0).rotY(A).rotX(0.62); m.tube(L, a => r1 * (0.75 + 0.5 * Math.sin(a * 19) ** 2), 5, h); m.pop();
+      if (q.open < 0.95) for (let i = 0; i < 9; i++) { const v = (q.open - 0.26) / 0.69, a = roll(1, i) * TAU, d = (0.5 + 1.7 * v) * (0.4 + roll(2, i)), s = (0.3 + 0.55 * v) * (1 - v) ** 0.5; if (s > 0.06) puff(m, q, Math.sin(a) * d, 6.2 + 3.4 * v * (0.5 + roll(3, i)), Math.cos(a) * d, s, s * 0.85, h); } }
+    m.pop();
   },
 };
 
 // ── l46 ── котелок у порога крипты; крышка сдвинута на палец, под донцем листок вместо салфетки. Ещё тёплый
 const l46 = {
-  r: 8, eye: [0, 3.6, 1], reach: 66, hit: 'tin', soft: 1.6, lv: 0.04, before: 0.75, tag: q => ({ p: [3.1, 9.2 + q.ground(0, 0), -2.2], yaw: 0.1, string: 0.7 }), tagAsh: q => ({ p: [3.1, 9.2 + q.ground(0, 0), -2.2], yaw: 0.1, string: 0.7 }), feet: [[0, 0, 3.8]],
+  r: 8, eye: [0, 3.6, 1], reach: 66, hit: 'tin', soft: 1.6, lv: 0.04, before: 0.75, tag: q => ({ p: stood(q, 0, 0, [0.95, 9.78, -2.86]), yaw: 0.1, string: 0.6 }), tagAsh: q => ({ p: stood(q, 0, 0, [0.95, 9.78, -2.86]), yaw: 0.1, string: 0.6 }), feet: [[0, 0, 3.8]],
   paper: { look: { w: 8.4, h: 8.4, curl: 0.3, nx: 3 }, words: { ink: 'hand', size: 0.52, lead: 0.78, top: -2.05, left: -3.4, right: 3.4, bottom: -3.8 }, held: q => laid(q, 0.3, 2.1, 0.16), ash: q => laid(q, 0.3, 2.1, 0.16), draw(m, on, q) { frame(m, on, 7.8, 7.8, 0.09); if (q.near) { const o = ink(m); for (const [x, y, r, a0, a1] of [[-0.9, 1.75, 3.1, 2.3, 4.7], [0.85, 1.6, 3.15, 1.7, 3.9]]) { const P = []; for (let i = 0; i <= 14; i++) { const t = mix(a0, a1, i / 14); P.push([x + Math.sin(t) * r, y + Math.cos(t) * r]); } stroke(m, on, P, 0.075, o, 0.04); } } } },
   build(m, q) {
     const near = q.near, n = near ? 22 : 11, j = Math.abs(Math.sin(q.open * 13)) * kick(q, 0, 0.6), lip = (P, o) => m.lathe(near ? P : P.filter((_, i) => i % 2 === 0 || i === P.length - 1), n, { smooth: true, ...own(m, o) }); stand(m, q, 0, 0).move(0, 0.24, 0);
@@ -270,11 +291,13 @@ const l46 = {
   },
 };
 
-// ── l50 ── сливной отвод у трубы, фланец заглушен; к нему присох мокрый лист. Из-под листа капает, и расплылось ровно там, где имя
+// ── l50 ── сток трубопровода: колено выходит из глухого торца большой трубы (она слева, до торца — TORETS единиц), стояк уходит в землю, отвод заглушен фланцем; к нему присох мокрый лист.
+//   Из-под листа капает, и расплылось ровно там, где имя. Место и поворот (scraptable.js) — под этот торец: сдвинешь одно — двигай и другое. Сгорело — труба ушла, стояк оборван
 let BUBBLE = 0;
+const DUCT = { y: 9.2, z: -5.4, r: 3, end: -8.4, top: 18.8 };
 const l50 = {
-  r: 8, eye: [0, 7.6, 2], reach: 70, hit: 'clay', soft: 2, lv: 0.05, before: 0.85, tag: q => ({ p: [4.5, 9.7 + q.ground(0, 0), 2.95], yaw: 0.1, string: 1 }), tagAsh: q => ({ p: [4.5, 9.7 + q.ground(0, 0), 2.95], yaw: 0.1, string: 1 }), feet: [[0, 0.4, 3.4]], loop: { every: q => (q.ash ? 0 : 2.6), body: 'shell', soft: 3, lv: 0.012, R: 60, rate: 0.6 },
-  paper: { look: { w: 6, h: 7.4, nx: 8, ny: 9, torn: 'lb', z: (x, y) => 0.02 + 1.7 * BUBBLE * Math.max(0, 1 - ((x + 0.3) / 2.5) ** 2) * Math.max(0, 1 - ((y - 0.2) / 2.9) ** 2) }, words: null, held: q => pose(-0.2, 7.5 + q.ground(0, 0), 2.44, 0, 0, -0.05), ash: q => pose(-0.2, 7.5 + q.ground(0, 0), 2.44, 0, 0, -0.05),
+  r: 9, eye: [0, 8.8, 2], reach: 76, hit: 'clay', soft: 2, lv: 0.05, before: 0.85, tag: q => ({ p: [4.02, DUCT.y + 1.66 + q.ground(0, 0), 2.74], yaw: 0.1, string: 1.2 }), tagAsh: q => ({ p: [4.02, DUCT.y + 1.66 + q.ground(0, 0), 2.74], yaw: 0.1, string: 1.2 }), feet: q => [[0, 0.2, 3.4], [0, -5, 3], ...(q.ash ? [] : [[-5.4, -5.4, 3]])], loop: { every: q => (q.ash ? 0 : 2.6), body: 'shell', soft: 3, lv: 0.012, R: 60, rate: 0.6 },
+  paper: { look: { w: 6, h: 7.4, nx: 8, ny: 9, torn: 'lb', z: (x, y) => 0.02 + 1.7 * BUBBLE * Math.max(0, 1 - ((x + 0.3) / 2.5) ** 2) * Math.max(0, 1 - ((y - 0.2) / 2.9) ** 2) }, words: null, held: q => pose(-0.2, DUCT.y - 0.5 + q.ground(0, 0), 2.44, 0, 0, -0.05), ash: q => pose(-0.2, DUCT.y - 0.5 + q.ground(0, 0), 2.44, 0, 0, -0.05),
     draw(m, on, q) { const a = ink(m), up = 0.05 + 0.13 * BUBBLE, R = [['ТОКСИЧНОСТЬ', 2.35, 4.9], ['ПОДТВЕРЖДЕНА.', 1.4, 4.9], ['ПРОДОЛЖАЕМ.', 0.45, 4.3]]; for (const [s, y, w] of R) q.near ? setType(m, on, s, a, { face: 'sign', h: 0.62, x: -2.4, y, fit: w, n: up }) : patch(m, on, -2.4, y + 0.12, -2.4 + w, y + 0.5, a);
       // подпись: уцелели края, середина стекла вниз
       stroke(m, on, [[-2.3, -0.75], [-1.7, -0.75]], 0.12, a, up); if (q.near) { setType(m, on, 'D', a, { face: 'poster', h: 0.72, x: -1.35, y: -1.05, n: up }); setType(m, on, 'pon', a, { face: 'poster', h: 0.72, x: 0.05, y: -1.05, n: up }); setType(m, on, '196X', a, { face: 'poster', h: 0.62, x: 1.45, y: -2.2, n: up }); } else { patch(m, on, -1.35, -1, -0.95, -0.4, a); patch(m, on, 0.05, -1, 0.95, -0.5, a); }
@@ -282,13 +305,18 @@ const l50 = {
       if (q.near) for (const P of [[[-2.6, -2.6], [-1.6, -2.9], [-0.9, -2.7]], [[2.7, 0.9], [2.3, 0.2], [2.5, -0.6]], [[0.6, -3.2], [1.6, -3], [2.4, -3.25]]]) stroke(m, on, P, 0.05, a, up); } },
   build(m, q) {
     BUBBLE = q.state === 1 ? 0 : kick(q, 0, 0.8) * (q.ash ? 0.25 : 1); const near = q.near, g = q.ground, n = near ? 14 : 7, F = near ? 3 : 1, o = soot(T(0.24), q); m.move(0, g(0, 0), 0);
-    m.sweep([[0, -3, -5.4], [0, 3, -5.4], [0, 6.8, -4.2], [0, 8, -1.8], [0, 8, 1]], 3.3, n, { ...own(m, o), fine: F }); m.push().move(0, 1, -5.4); m.lathe([[4.1, -2], [4.1, 0.5], [3.4, 0.6]], n, own(m, soot(T(0.4), q))); m.pop();
+    // стояк: из земли вверх и коленом — к торцу большой трубы; у торца — воротник на болтах. Без трубы он оборван, край рваный
+    const { y: H, z: Z, r: R, end: E, top: Y } = DUCT, pipe = own(m, o), ring = own(m, soot(T(0.4), q)); m.push().move(0, 1, Z); m.lathe([[4.1, -2], [4.1, 0.5], [3.4, 0.6]], n, ring); m.pop();
+    if (!q.ash) { m.sweep([[0, -3, Z], [0, 6, Z], [0, Y - 4.4, Z], [-0.7, Y - 1.8, Z], [-2.2, Y - 0.4, Z], [-4.4, Y, Z], [E - 0.6, Y, Z]], R, n, { ...pipe, fine: F }); m.push().move(E + 1.1, Y, Z).rotZ(Math.PI / 2); m.lathe([[4.3, 0], [4.3, 1]], near ? 16 : 9, { ...ring, id: m.id(), cap: 'd' }); m.pop(); if (near) for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * TAU; m.push().move(E + 1.1, Y + Math.cos(a) * 3.65, Z + Math.sin(a) * 3.65).rotZ(-Math.PI / 2); m.lathe([[0.4, 0], [0.4, 0.4]], 5, { ...own(m, T(0.6)), cap: 'u' }); m.pop(); } }
+    else { const N = near ? 14 : 8, top = i => 13.6 + 2.6 * roll(9, i % N), P = (i, y, r) => [Math.sin(i / N * TAU) * r, y, Z + Math.cos(i / N * TAU) * r], in1 = own(m, T(0.06)); m.sweep([[0, -3, Z], [0, 6, Z], [0, 13.6, Z]], R, n, { ...pipe, fine: 1 }); for (let i = 0; i < N; i++) { m.quad(P(i, 13.5, R), P(i + 1, 13.5, R), P(i + 1, top(i + 1), R + 0.25), P(i, top(i), R + 0.25), pipe); m.quad(P(i + 1, 13.5, R - 0.25), P(i, 13.5, R - 0.25), P(i, top(i), R), P(i + 1, top(i + 1), R), in1); } m.poly(m.ring(N, 13.5, R - 0.2).map(([x, y, z]) => [x, y, z + Z]), in1); }
+    m.sweep([[0, H, Z], [0, H, 1]], R, n, { ...pipe, id: m.id(), fine: 1 });
     // фланец и болты
-    const f = near ? 20 : 12; m.push().move(0, 8, 0.6).rotX(Math.PI / 2); m.lathe([[5.2, 0], [5.2, 0.8]], f, { smooth: true, ...own(m, soot(T(0.36), q)) }); m.lathe([[5.2, 0.95], [5.2, 1.7]], f, { ...own(m, soot(T(0.42), q)), cap: 'u' }); if (near) m.lathe([[4.7, 0.7], [4.7, 1]], f, ink(m)); m.pop();
-    for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU; m.push().move(Math.sin(a) * 4.35, 8 + Math.cos(a) * 4.35, 2.3).rotX(Math.PI / 2); m.lathe([[0.46, 0], [0.46, 0.42]], near ? 6 : 4, { ...own(m, soot(T(0.6), q)), cap: 'u' }); m.pop(); }
-    if (near && !q.ash && q.open > 0.2 && q.open < 1.2) { const o = bone(m); for (let i = 0; i < 6; i++) { const t = q.open - 0.22 - 0.09 * roll(2, i), y = 3.9 - 30 * t * t, x = -2.1 + i * 0.78, e = 0.2 + 0.12 * roll(3, i); if (t > 0 && y > g(x, 3.1) - g(0, 0) + 0.2) { m.push().move(x, y, 2.95 + 0.4 * t).scale(e, e * 1.6, e); m.lathe([[0, -1], [0.8, -0.6], [1, 0], [0.5, 0.8], [0, 1.4]], 6, { smooth: true, ...o }); m.pop(); } } }
-    // лужа и капля
-    if (!q.ash) { const G = (x, z) => g(x, z) - g(0, 0), w = own(m, DAMP), N = 14, R = [2.9, 3.4, 3, 2.4, 2.9, 3.6, 3.3, 2.6, 3, 3.5, 3.1, 2.5, 2.8, 3.2]; m.poly(R.map((r, i) => { const a = i / N * TAU, x = Math.sin(a) * r, z = 4.2 + Math.cos(a) * r * 0.62; return [x, G(x, z) + 0.12, z]; }), w); if (near) { const u = (q.calm ? 0 : q.t % 2.6) / 2.6, y0 = 3.5, t = u * 2.6 - 1.9, y = t < 0 ? y0 : y0 - 32 * t * t, s = t < 0 ? 0.1 + 0.2 * smooth(u / 0.7) : 0.26, X = 0.5, Z = 2.9; if (y > G(X, Z) + 0.2) { m.push().move(X, y, Z).scale(s, s * 1.5, s); m.lathe([[0, -1], [0.8, -0.6], [1, 0], [0.5, 0.8], [0, 1.4]], 6, { smooth: true, ...bone(m) }); m.pop(); } const r = (u + 0.13) % 1 * 2.6; if (r < 0.9) { const k = r / 0.9, P = []; for (let i = 0; i <= 14; i++) { const a = i / 14 * TAU; P.push([X + Math.sin(a) * (0.3 + 1.7 * k), G(X, Z) + 0.18, 3.6 + Math.cos(a) * (0.2 + 1.1 * k)]); } m.tube(P, 0.05 * (1.2 - k), 3, bone(m)); } } }
+    const f = near ? 20 : 12; m.push().move(0, H, 0.6).rotX(Math.PI / 2); m.lathe([[5.2, 0], [5.2, 0.8]], f, { smooth: true, ...own(m, soot(T(0.36), q)) }); m.lathe([[5.2, 0.95], [5.2, 1.7]], f, { ...own(m, soot(T(0.42), q)), cap: 'u' }); if (near) m.lathe([[4.7, 0.7], [4.7, 1]], f, ink(m)); m.pop();
+    for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU; m.push().move(Math.sin(a) * 4.35, H + Math.cos(a) * 4.35, 2.3).rotX(Math.PI / 2); m.lathe([[0.46, 0], [0.46, 0.42]], near ? 6 : 4, { ...own(m, soot(T(0.6), q)), cap: 'u' }); m.pop(); }
+    if (near && !q.ash && q.open > 0.2 && q.open < 1.2) { const o = bone(m); for (let i = 0; i < 6; i++) { const t = q.open - 0.22 - 0.09 * roll(2, i), y = H - 4.1 - 30 * t * t, x = -2.1 + i * 0.78, e = 0.2 + 0.12 * roll(3, i); if (t > 0 && y > g(x, 3.1) - g(0, 0) + 0.2) { m.push().move(x, y, 2.95 + 0.4 * t).scale(e, e * 1.6, e); m.lathe([[0, -1], [0.8, -0.6], [1, 0], [0.5, 0.8], [0, 1.4]], 6, { smooth: true, ...o }); m.pop(); } } }
+    // лужа и капля: с нижней кромки фланца — в лужу; у лужи блик по краю, иначе в тени торца её не видно
+    if (!q.ash) { const G = (x, z) => g(x, z) - g(0, 0), w = own(m, DAMP), N = 14, W = [2.9, 3.4, 3, 2.4, 2.9, 3.6, 3.3, 2.6, 3, 3.5, 3.1, 2.5, 2.8, 3.2], X = 0.5, V = 2.7, rim = (i, k = 1) => { const a = i / N * TAU, r = W[(i % N + N) % N] * 1.12 * k, x = Math.sin(a) * r, z = 4.2 + Math.cos(a) * r * 0.66; return [x, G(x, z) + 0.12, z]; }; m.poly(W.map((_, i) => rim(i)), w); { const o = bone(m); for (const L of near ? [[-1, 0, 1, 2, 3], [6, 7, 8]] : [[-1, 0, 1, 2]]) m.tube(L.map(i => rim(i, 0.97)), 0.07, 3, o); }
+      if (near) { const u = (q.calm ? 0.3 : q.t % 2.6) / 2.6, y0 = H - 4.75, t = u * 2.6 - 1.7, y = t < 0 ? y0 : y0 - 32 * t * t, e = t < 0 ? 0.14 + 0.24 * smooth(u / 0.62) : 0.36; if (y > G(X, V) + 0.2) { m.push().move(X, y, V).scale(e, e * (t > 0.05 ? 1.9 : 1.4), e); m.lathe([[0, -1], [0.8, -0.6], [1, 0], [0.5, 0.8], [0, 1.4]], 7, { smooth: true, ...bone(m) }); m.pop(); } const r = (u * 2.6 - 2.14 + 2.6) % 2.6; if (r < 1) for (const d of [0, 0.22]) { const k = r - d; if (k <= 0) continue; const P = []; for (let i = 0; i <= 14; i++) { const a = i / 14 * TAU; P.push([X + Math.sin(a) * (0.3 + 2.1 * k), G(X, V) + 0.2, 3.7 + Math.cos(a) * (0.2 + 1.35 * k)]); } m.tube(P, 0.08 * (1.15 - k), 3, bone(m)); } } }
   },
 };
 
@@ -313,27 +341,29 @@ const l52 = {
   },
 };
 
-// ── l58 ── склянка с пробой на штативе у озера, на нём же бирка протокола. Вода прозрачная, и в ней вверх ногами завод с трубой, которого напротив нет
+// ── l58 ── склянка с пробой на штативе у озера, на нём же бирка протокола. Вода прозрачная, и в ней вверх ногами труба с дымом, которой напротив нет: висит от самой воды, дым стелется по донцу
 const l58 = {
-  r: 8, eye: [0.6, 7.4, 0], reach: 66, hit: 'glass', soft: 3, lv: 0.025, before: 0.9, tag: q => ({ p: [-5, 10.2 + q.ground(0, 0), 0.2], yaw: -0.1 }), tagAsh: q => ({ p: [-5, 10.2 + q.ground(0, 0), 0.2], yaw: -0.1 }), feet: [[-0.8, 0, 3.6]],
+  r: 8, eye: [0.6, 7.4, 0], reach: 66, hit: 'glass', soft: 3, lv: 0.025, before: 0.9, tag: q => ({ p: [-4.75, 11.05 + q.ground(0, 0), -0.92], yaw: -0.1, string: 0.9 }), tagAsh: q => ({ p: [-4.75, 11.05 + q.ground(0, 0), -0.92], yaw: -0.1, string: 0.9 }), feet: [[-0.8, 0, 3.6]],
   paper: { look: { w: 4.2, h: 5.4, curl: 0.2 }, words: { size: 0.43, lead: 0.66, top: 1.65 }, held: q => pose(6.3, 7.9 + q.ground(0, 0), 0.9, -0.16 + sway(q, 0.1, 0.9), 0.02, -0.03 + sway(q, 0.04, 1.2)), ash: q => pose(6.3, 7.9 + q.ground(0, 0), 0.9, -0.16, 0.02, -0.03), draw(m, on) { disc(m, on, 0, 2.3, 0.18, 0.18, ink(m), 0.05, 6); } },
   build(m, q) {
     const near = q.near, w = own(m, soot(IRON, q)), n = near ? 22 : 10, hoop = (r, y, t) => { const P = []; for (let i = 0; i <= n; i++) P.push([Math.sin(i / n * TAU) * r, y, Math.cos(i / n * TAU) * r]); m.tube(P, t, near ? 4 : 3, w); }; m.move(0, q.ground(0, 0), 0);
     // штатив: стержень воткнут позади, внизу кольцо под донце, вверху — лапка за горло; крючок с биркой
     m.tube([[-4.4, -1.5, -1.6], [-4.4, 14.4, -1.6]], 0.3, near ? 6 : 4, w); egg(m, -4.4, 14.5, -1.6, 0.48, 0.48, 0.48, w, near ? 6 : 4, false); hoop(3, 1.9, 0.2); m.tube([[-4.4, 1.9, -1.6], [-2.6, 1.9, -0.9]], 0.24, 4, w); m.tube([[-4.4, 11.5, -1.6], [-1, 11.5, -0.4]], 0.24, 4, w); for (const y of [1.9, 11.5]) m.box(-5, y - 0.5, -2.2, -3.8, y + 0.5, -1, own(m, soot(T(0.4), q))); hoop(1.35, 11.5, 0.22); m.tube([[1.2, 11.5, 0.3], [4.2, 11.9, 0.7], [6.2, 11.7, 0.8], [6.3, 10.2, 0.9]], 0.15, 3, w);
-    const prof = [[2.9, 2.1], [3.4, 2.6], [3.4, 8.8], [2.5, 10.2], [1.12, 11], [1.12, 12.8], [1.45, 13]], L = 9, A = Math.atan2(q.ex, q.ez), W = 3.2; m.push().move(0, 12.5, 0); m.lathe([[0.95, 0], [1.2, 0.9], [1.6, 1.1], [1.6, 1.8], [0, 2]], near ? 9 : 6, { smooth: true, ...own(m, soot(T(0.3), q)) }); m.pop();
+    const prof = [[2.9, 2.1], [3.4, 2.6], [3.4, 8.8], [2.5, 10.2], [1.12, 11], [1.12, 12.8], [1.45, 13]], L = 9.6, A = Math.atan2(q.ex, q.ez), W = 2.86; m.push().move(0, 12.5, 0); m.lathe([[0.95, 0], [1.2, 0.9], [1.6, 1.1], [1.6, 1.8], [0, 2]], near ? 9 : 6, { smooth: true, ...own(m, soot(T(0.3), q)) }); m.pop();
     // вода: уровень качнулся и сразу стал ровным
     const k = kick(q, 0, 0.75), tilt = 0.3 * k * Math.sin(q.open * 16), up = x => L + tilt * x, wob = y => (near && !q.calm ? 0.045 * Math.sin(y * 5 + q.t * 2.2) : 0) + 0.36 * k * Math.sin(y * 4 + q.open * 19), P = []; m.push().rotY(A); for (let i = 0; i <= n; i++) { const a = i / n * TAU, x = Math.sin(a) * W; P.push([x, up(x), Math.cos(a) * W]); } m.tube(P, 0.09, 3, bone(m)); if (near) for (const [x0, x1, z] of [[-2, -0.4, 1.1], [0.5, 1.9, -0.6], [-1.3, -0.5, -1.6]]) m.quad([x0, up(x0), z], [x1, up(x1), z], [x1, up(x1), z - 0.12], [x0, up(x0), z - 0.12], bone(m));
-    // отражение: корпус и труба полосами, полосы сбиты рябью
-    const a = ink(m), b = bone(m), on = (x, y, d = 0) => [x, y, d], y0 = L - 1.5, C = 0.75; { const N = near ? 5 : 1, h = 1.35 / N; for (let i = 0; i < N; i++) { const y = y0 - i * h, d = wob(y), x0 = i < N - 2 ? -2.75 : -1.9; patch(m, on, x0 + d, y - h * 0.88, 2.3 + d, y, b, 0); } if (near) for (const x of [-2.4, -1.65, -0.9, -0.15]) patch(m, on, x + wob(y0 - 0.5), y0 - 0.78, x + 0.42 + wob(y0 - 0.5), y0 - 0.26, a, 0.03); }
-    const S = 7, H = 3.7, base = y0 - 1.3; for (let i = 0; i < S; i++) { const u = i / S, y = base - H * u, h = H / S, e = mix(0.85, 0.52, u), e1 = mix(0.85, 0.52, u + 1 / S), d = wob(y), d1 = near ? wob(y - h) : d; m.quad(on(C - e1 + d, y - h), on(C + e1 + d, y - h), on(C + e + d, y), on(C - e + d, y), i % 2 ? a : b); }
-    for (let i = 0; i < (near ? 7 : 3); i++) { const u = i / (near ? 7 : 3), y = base - H - 0.02 - 0.26 * u, x = C - 0.35 - 2.7 * u, s = 0.26 + 0.18 * Math.sin(u * 3) + 0.1 * u; disc(m, on, x + wob(y), y + 0.12 * Math.sin(i * 2) + 0.3 * u, s * 1.25, s * 0.8, b, 0.01 * i, 7); } m.pop(); glass(m, q, prof, { base: 0.3, w: 0.16 });
+    // отражение: одна труба во всю воду — подошва у поверхности, жерло внизу, у жерла два пояса; дым одним телом стелется по донцу. Картинка откинута к глазу: сверху она не сплющена. Рябь сдвигает полосы
+    const a = ink(m), b = bone(m), on = (x, y, d = 0) => [x, y, d], C = 1.3, y0 = L - 0.1, y1 = 4.7, S = near ? 12 : 6, half = u => mix(0.86, 0.5, u) + 0.3 * Math.max(0, 1 - u * 8), dark = u => (u > 0.62 && u < 0.74) || (u > 0.84 && u < 0.96), cut = [...Array.from({ length: S + 1 }, (_, i) => i / S), 0.62, 0.74, 0.84, 0.96].sort((p, r) => p - r);
+    m.move(0, 6.2, 0).rotX(-0.62 * Math.atan2(Math.max(0, q.ey - 7), Math.hypot(q.ex, q.ez) || 1)).move(0, -6.2, 0);
+    for (let i = 0; i + 1 < cut.length; i++) { const u = cut[i], v = cut[i + 1]; if (v - u < 1e-3) continue; const y = mix(y0, y1, u), Y = mix(y0, y1, v), d = wob(y), d1 = wob(Y); m.quad(on(C - half(v) + d1, Y), on(C + half(v) + d1, Y), on(C + half(u) + d, y), on(C - half(u) + d, y), dark((u + v) / 2) ? a : b); } patch(m, on, C - 0.74 + wob(y1), y1 - 0.24, C + 0.74 + wob(y1), y1, b, 0.01);
+    { const e = { ...b, id: m.id() }, D = near ? 10 : 6; for (const [x, y, r] of [[1.25, 4.1, 0.42], [0.85, 3.62, 0.64], [0.1, 3.34, 0.86], [-0.85, 3.42, 1.04], [-1.75, 3.86, 0.98], [-2.3, 4.6, 0.68]]) disc(m, on, x + wob(y), y, r, r * 0.9, e, 0.02, D); if (near) for (const [x, y, r] of [[0.35, 3.25, 0.46], [-0.8, 3.4, 0.6], [-1.7, 3.95, 0.56]]) stroke(m, on, [0, 1, 2, 3, 4].map(i => { const t = -0.7 - i * 0.62; return [x + Math.cos(t) * r + wob(y), y + Math.sin(t) * r * 0.86]; }), 0.1, a, 0.05); }
+    m.pop(); glass(m, q, prof, { base: 0.3, w: 0.16, gl: [[0.42, 0.7, 0], [0.5, 0.62, 0.17]] });
   },
 };
 
 // ── l60 ── снимок под галькой на берегу, рядом сложенный зонт в полоску. E переворачивает: на обороте строка от руки
 const l60 = {
-  r: 9, eye: q => (q.ash ? [1, 0.8, 2.6] : [-0.6, 3, 1.6]), reach: 74, hit: 'shell', soft: 2.4, lv: 0.03, before: 1.05, rest: 7, tag: q => low(q, 6.2, 5.2), tagAsh: q => low(q, 6.2, 5.2), feet: q => (q.ash ? [] : [[-6.4, -2.6, 1.3]]),
+  r: 9, eye: q => (q.ash ? [1, 0.8, 2.6] : [-0.6, 3, 1.6]), reach: 74, hit: 'shell', soft: 2.4, lv: 0.03, before: 1.05, rest: 7, tag: q => down(q, 5.3, 3.4, 0.95), tagAsh: q => down(q, 5.3, 3.4, 0.95), feet: q => (q.ash ? [] : [[-6.4, -2.6, 1.3]]),
   paper: { look: { w: 8, h: 6, curl: 0 }, words: null, held: q => l60.lie(q, Math.PI * back(q, 0.05, 0.85, 7)), ash: q => l60.lie(q, 0),
     draw(m, on, q) {
       const a = ink(m), b = bone(m), sea = [0.35, 1.25]; stroke(m, on, [[-3.5, -2.1], [3.5, -2.1], [3.5, 2.5], [-3.5, 2.5], [-3.5, -2.1]], 0.12, a); patch(m, on, -3.5, sea[0], 3.5, sea[1], a, 0.04); if (q.near) for (const [x, y, l] of [[-3, 0.98, 1.1], [-1, 1.04, 1.6], [1.5, 0.95, 1.2], [-2.2, 0.7, 1.7], [0.7, 0.66, 1.5], [-3.1, 0.48, 0.8]]) patch(m, on, x, y - 0.035, x + l, y + 0.035, b, 0.06);
@@ -354,24 +384,28 @@ const l60 = {
   },
 };
 
-// ── l63 ── три пустых блюдца на расстоянии шага; между ними накапано, а после третьего — следы. Под последним листок
+// ── l63 ── три пустых блюдца на расстоянии шага; между ними накапано, а после третьего — следы. Под последним листок.
+//   Тронешь — подпрыгнут по очереди, каждое плеснёт следующему, а следы пройдут заново и дальше прежнего; потом лишние пропадут
 const DISH = [[-10, 5, 0.5], [-1, 1.4, 0.75], [7.6, -3.8, 1.1]];
 const l63 = {
-  r: 14, eye: [1, 1.4, 1], reach: 74, hit: 'cup', soft: 1.6, lv: 0.035, before: 1, tag: q => low(q, 3.4, 1.2), tagAsh: q => low(q, 3.4, 1.2),
+  r: 14, eye: [1, 1.4, 1], reach: 74, hit: 'cup', soft: 1.6, lv: 0.035, before: 1.05, rest: 4.6, tag: q => down(q, 0.45, 1.95, 0.95, { string: 2.1 }), tagAsh: q => down(q, 0.45, 1.95, 0.95, { string: 2.1 }),
   paper: { look: { w: 4.6, h: 6, curl: 0.2 }, words: { size: 0.46, lead: 0.7, top: 0.7 }, held: q => laid(q, 8.3, -0.8, 0.12), ash: q => laid(q, 8.3, -0.8, 0.12) },
   build(m, q) {
-    const g = q.ground, near = q.near, n = near ? 20 : 9; DISH.forEach(([x, z, dir], i) => { const k = kick(q, 0.24 * i, 0.24 * i + 0.34); m.push(); stand(m, q, x, z).move(0, 0.2 + 1.15 * k, 0).rotX(0.17 * k); m.lathe(near ? [[1.4, 0], [1.6, 0.3], [3.1, 1.05]] : [[1.5, 0], [3.1, 1.05]], n, { smooth: true, ...own(m, soot(T(0.6), q)) }); m.lathe(near ? [[3.1, 1.05], [2.98, 1.16], [2.1, 0.62], [1.7, 0.5], [0, 0.48]] : [[3.1, 1.05], [1.9, 0.5], [0, 0.48]], n, { smooth: true, ...bone(m) });
+    const g = q.ground, near = q.near, n = near ? 20 : 9; DISH.forEach(([x, z, dir], i) => { const t0 = 0.22 * i, k = kick(q, t0, t0 + 0.42), t = q.open - t0 - 0.42, w = t > 0 && t < 0.7 ? 0.16 * Math.exp(-5 * t) * Math.sin(t * 26) : 0; m.push(); stand(m, q, x, z).move(0, 0.2 + 2.9 * k + 1.6 * Math.abs(w), 0).rotY(dir).rotX(-0.46 * k + w).rotY(-dir); m.lathe(near ? [[1.4, 0], [1.6, 0.3], [3.1, 1.05]] : [[1.5, 0], [3.1, 1.05]], n, { smooth: true, ...own(m, soot(T(0.6), q)) }); m.lathe(near ? [[3.1, 1.05], [2.98, 1.16], [2.1, 0.62], [1.7, 0.5], [0, 0.48]] : [[3.1, 1.05], [1.9, 0.5], [0, 0.48]], n, { smooth: true, ...bone(m) });
       // вылизано в одну сторону: у края остались капли
       const c = Math.cos(dir), s = Math.sin(dir), on = (u, v, d = 0) => [u * c + v * s, 0.53 + d + Math.max(0, Math.hypot(u, v) - 1.7) * 0.36, u * s - v * c], a = ink(m), N = near ? 18 : 7; { const P = []; for (let j = 0; j <= N; j++) P.push([Math.sin(j / N * TAU) * 1.95, Math.cos(j / N * TAU) * 1.95]); stroke(m, on, P, 0.09, a, 0.04); } if (near) for (const [u, v, r] of [[0.1, 1.35, 0.2], [0.55, 1.1, 0.12], [-0.45, 1.15, 0.1]]) { const L = []; for (let j = 0; j <= 7; j++) L.push([u + Math.sin(j / 7 * TAU) * r, v + Math.cos(j / 7 * TAU) * r]); stroke(m, on, L, 0.06, a, 0.04); } m.pop(); });
     // капли от блюдца к блюдцу, дальше — лапы
     const o = bone(m), dn = near ? 7 : 4, drop = (x, z, r) => m.poly(Array.from({ length: dn }, (_, i) => { const a = i / dn * TAU, u = x + Math.sin(a) * r, v = z + Math.cos(a) * r; return [u, g(u, v) + 0.12, v]; }), o); for (const [a, b] of [[0, 1], [1, 2]]) for (let i = 0; i < 4; i++) { const u = 0.36 + 0.09 * i + 0.04 * roll(a, i), x = mix(DISH[a][0], DISH[b][0], u), z = mix(DISH[a][1], DISH[b][1], u) + 0.7 * (roll(a + 3, i) - 0.5); drop(x, z, [0.34, 0.2, 0.28, 0.16][i]); }
-    for (let i = 0; i < 6; i++) { const u = i + 0.4, x = DISH[2][0] + 3.6 + u * 2.3, z = DISH[2][1] - 2 - u * 1.9, h = 0.88, s = i % 2 ? 0.75 : -0.75, X = x + s * Math.sin(h), Z = z + s * Math.cos(h) * 0.9, f = 1.15 - 0.09 * i, fx = Math.cos(h - 0.2), fz = -Math.sin(h - 0.2); drop(X, Z, 0.44 * f); if (near) for (const [p, t] of [[0.62, -0.52], [0.82, -0.18], [0.82, 0.18], [0.62, 0.52]]) drop(X + fx * p * f - fz * t * f, Z + fz * p * f + fx * t * f, 0.17 * f); }
+    // плеснуло следующему: капли дугой
+    if (near && q.open > 0.05 && q.open < 1.2) for (let j = 0; j < 2; j++) for (let i = 0; i < 5; i++) { const t = (q.open - 0.22 * j - 0.1 - 0.035 * i) / 0.4; if (t <= 0 || t >= 1) continue; const A = DISH[j], B = DISH[j + 1], e = 0.34 - 0.04 * i, x = mix(A[0], B[0], 0.12 + 0.76 * t), z = mix(A[1], B[1], 0.12 + 0.76 * t) + 0.7 * (roll(7, i) - 0.5); m.push().move(x, g(x, z) + 1.6 + (4.6 + i * 0.5) * 4 * t * (1 - t) * 0.8, z).scale(e, e * 1.35, e); m.lathe([[0, -1], [0.8, -0.6], [1, 0], [0.5, 0.8], [0, 1.4]], 6, { smooth: true, ...o }); m.pop(); }
+    const step = i => (q.open < 0 ? (i < 6 ? 1 : 0) : smooth((q.open - 0.5 - 0.09 * i) / 0.07) * (i < 6 ? 1 : 1 - smooth((q.open - 3.4 - 0.09 * (i - 6)) / 0.3)));
+    for (let i = 0; i < 12; i++) { const n1 = step(i); if (n1 < 0.05) continue; const u = i + 0.4, x = DISH[2][0] + 3.6 + u * 2.3, z = DISH[2][1] - 2 - u * 1.9, h = 0.88, s = i % 2 ? 0.75 : -0.75, X = x + s * Math.sin(h), Z = z + s * Math.cos(h) * 0.9, f = Math.max(0.62, 1.15 - 0.09 * i) * n1, fx = Math.cos(h - 0.2), fz = -Math.sin(h - 0.2); drop(X, Z, 0.44 * f); if (near) for (const [p, t] of [[0.62, -0.52], [0.82, -0.18], [0.82, 0.18], [0.62, 0.52]]) drop(X + fx * p * f - fz * t * f, Z + fz * p * f + fx * t * f, 0.17 * f); }
   },
 };
 
 // ── l71 ── распечатка: одна линия, пик посередине. Лежит под простым камнем. Больше ничего
 const l71 = {
-  r: 7, eye: [0, 1.4, 1], hit: 'shell', soft: 5, lv: 0.015, before: 0.6, tag: q => low(q, 5.4, 4.4), tagAsh: q => low(q, 5.4, 4.4),
+  r: 7, eye: [0, 1.4, 1], hit: 'shell', soft: 5, lv: 0.015, before: 0.6, tag: q => down(q, 4.25, 2.9, 0.9), tagAsh: q => down(q, 4.25, 2.9, 0.9),
   paper: { look: { w: 7.6, h: 5.6, curl: 0.2 }, words: null, held: q => { const p = laid(q, 0.4, 1.6, 0.06); p.pitch += 0.05 * kick(q, 0, 0.6); return p; }, ash: q => laid(q, 0.4, 1.6, 0.06),
     draw(m, on, q) { const a = ink(m); stroke(m, on, [[-3.1, 2.1], [-3.1, -2], [3.2, -2]], 0.1, a); stroke(m, on, [[-3.1, -1.45], [-1.7, -1.4], [-0.95, -1.25], [-0.5, -0.4], [-0.05, 1.7], [0.4, -0.3], [0.9, -1.2], [1.7, -1.4], [3.1, -1.42]], 0.17, a); if (q.near) for (let i = 1; i < 7; i++) stroke(m, on, [[-3.1 + i * 0.9, -2], [-3.1 + i * 0.9, -2.16]], 0.07, a); } },
   build(m, q) { m.push().move(-2.5, q.ground(-2.5, -0.6) + 0.1, -0.7).rotY(0.4).scale(1.2, 1, 1); rock(m, 1.9, 1.9, 9, soot(T(0.3), q)); m.pop(); },
@@ -379,7 +413,7 @@ const l71 = {
 
 // ── l86 ── диплом на сковороде, края подрумянились. Плитка под ней холодная: вилка лежит на земле
 const l86 = {
-  r: 9, eye: q => [0, q.ash ? 2.4 : 6.6, 0.6], reach: 66, hit: 'iron', soft: 2.4, lv: 0.03, before: 0.85, tag: q => ({ p: [-3.4, 4.7 + q.ground(0, 0), 4.5], string: 1 }), tagAsh: q => low(q, -3.8, 4.8), feet: [[0, 0, 4.8]],
+  r: 9, eye: q => [0, q.ash ? 2.4 : 6.6, 0.6], reach: 66, hit: 'iron', soft: 2.4, lv: 0.03, before: 0.85, tag: q => ({ p: [-3.4, 4.7 + q.ground(0, 0), 4.5], string: 1 }), tagAsh: q => down(q, -3.5, 3.95, -0.2), feet: [[0, 0, 4.8]],
   paper: { look: { w: 6.6, h: 4.8, nx: 5, ny: 4, curl: 1.15 }, words: null, held: q => l86.fry(q, 0), ash: q => l86.fry(q, 1),
     draw(m, on, q) { const a = ink(m); frame(m, on, 5.5, 3.7, 0.13, a); if (q.near) frame(m, on, 5.05, 3.25, 0.06, a);
       patch(m, on, -1.6, 0.75, 1.6, 1.15, a); for (const [y, l] of [[0.3, 2], [-0.05, 1.7], [-0.4, 2.1]]) patch(m, on, -l, y - 0.06, l, y + 0.06, a); { disc(m, on, 1.55, -1.05, 0.5, 0.5, a, 0.05, 9); m.quad(on(1.3, -1.4, 0.05), on(1.5, -1.4, 0.05), on(1.4, -2, 0.05), on(1.15, -1.95, 0.05), a); m.quad(on(1.6, -1.4, 0.05), on(1.8, -1.4, 0.05), on(1.95, -1.95, 0.05), on(1.7, -2, 0.05), a); } if (q.near) stroke(m, on, [[-2, -1.2], [-1.7, -0.95], [-1.5, -1.35], [-1.2, -1], [-0.9, -1.25], [-0.5, -1.1]], 0.08, a);
@@ -399,17 +433,18 @@ const l86 = {
   },
 };
 
-// ── l87 ── гипсовая голова в деревянном кронциркуле: её меряют. На темени молоточек; под ножкой зажат лист
+// ── l87 ── гипсовая болванка в деревянном кронциркуле: её меряют. Лба, носа и скул хватает — ни глаз, ни рта: мерить нечего. На темени молоточек; под ножкой зажат лист
 const SKULL = [[0, 1.55, 1.35, -1.75], [1.1, 1.4, 1.15, -1.65], [1.75, 1.55, 2.1, -1.95], [2.3, 1.8, 2.75, -2.15], [2.9, 2.02, 2.6, -2.4], [3.35, 2.12, 2.85, -2.6], [3.85, 2.22, 2.68, -2.85], [4.6, 2.42, 2.62, -3.1], [5.25, 2.45, 2.3, -3.25], [5.85, 2.5, 2.85, -3.35], [6.7, 2.48, 2.72, -3.3], [7.5, 2.15, 2.15, -2.9], [8.1, 1.4, 1.2, -2.05], [8.4, 0.35, 0.2, -0.8]];
 function bust(m, q, o, squeeze = 0, dent = false) {
-  const n = q.near ? 14 : 8, rows = q.near ? SKULL : SKULL.filter((_, i) => [0, 2, 3, 6, 9, 11, 13].includes(i)); m.loft(rows.map(([y, w, f, b]) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, s = Math.sin(a), c = Math.cos(a), e = y > 5 && y < 5.6 && q.near && (i === 1 || i === n - 1) ? 0.5 : 0, d = dent && Math.abs(s) > 0.9 && y > 5 && y < 7 ? 0.8 : 0; return [s * (w - d) * (1 - squeeze), y, c * (c > 0 ? f - e : -b)]; })), { ...o, cap: 'b' });
-  const id = o.id; m.tri([-0.52, 4.05, 2.55], [0.52, 4.05, 2.55], [0, 4.25, 3.75], o); m.tri([0.52, 4.05, 2.55], [0.2, 5.8, 2.75], [0, 4.25, 3.75], o); m.tri([-0.2, 5.8, 2.75], [-0.52, 4.05, 2.55], [0, 4.25, 3.75], o); m.tri([0.2, 5.8, 2.75], [-0.2, 5.8, 2.75], [0, 4.25, 3.75], o);
-  for (const s of [-1, 1]) { egg(m, s * 2.42 * (1 - squeeze), 4.75, -0.5, 0.3, 0.75, 0.5, { ...o, id: m.id() }, q.near ? 6 : 4, false); if (q.near) { egg(m, s * 1.02, 5.2, 1.95, 0.5, 0.3, 0.34, { ...o, id: m.id() }, 7, false); m.box(s * 1.05 - 0.6, 5.72, 2.2, s * 1.05 + 0.6, 5.86, 2.72, { ...o, id }); } }
-  if (q.near) m.box(-0.72, 3.32, 2.5, 0.72, 3.4, 2.92, ink(m));
+  // лицо — одной плоскостью от надбровья до подбородка; скулы выступают (кольца 4,2…5 — точки 2 и n − 2)
+  const near = q.near, n = near ? 14 : 8, rows = near ? SKULL : SKULL.filter((_, i) => [0, 2, 3, 6, 9, 11, 13].includes(i)), w1 = 1 - squeeze; m.loft(rows.map(([y, w, f, b]) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, s = Math.sin(a), c = Math.cos(a), e = near && y > 4.2 && y < 5.4 ? (i === 2 || i === n - 2 ? 0.22 : i === 1 || i === n - 1 ? -0.1 : 0) : 0, d = dent && Math.abs(s) > 0.9 && y > 5 && y < 7 ? 0.8 : 0; return [s * (w - d + e) * w1, y, c * (c > 0 ? f + e : -b)]; })), { ...o, cap: 'b' });
+  // нос — клином, грани своими номерами: ребро видно линией; под ним и под надбровьем — тень
+  const nose = { ...o, id: m.id() }, side = { ...o, tone: o.tone * 0.55, emis: 0, id: m.id() }, T0 = [0, 4.2, 3.72], B = 5.78, L = [-0.55, 4.02, 2.5], R = [0.55, 4.02, 2.5]; m.quad([-0.17, 4.28, 3.66], [0.17, 4.28, 3.66], [0.26, B, 2.86], [-0.26, B, 2.86], nose); m.tri(R, [0.26, B, 2.7], [0.17, 4.28, 3.66], side); m.tri([-0.26, B, 2.7], L, [-0.17, 4.28, 3.66], nose); m.tri(L, R, T0, side);
+  for (const s of [-1, 1]) egg(m, s * 2.42 * w1, 4.75, -0.5, 0.3, 0.75, 0.5, { ...o, id: m.id() }, near ? 6 : 4, false);
 }
 const POST = 5.6, ARM = [[0, 0], [1.7, -0.5], [4, -2.6], [5.35, -5.4], [5.1, -7.4], [4, -8.4], [2.7, -8.55]];
 const l87 = {
-  r: 9, size: 10, eye: q => [0.6, q.ash ? 4 : 11.4, 1], reach: 74, hit: 'latch', soft: 1.2, lv: 0.04, before: 0.8, rest: 4, tag: q => ({ p: [-5.5, 13 + q.ground(0, 0), 0.9] }), tagAsh: q => low(q, 5.8, 4.4), feet: [[0, 0, 2.4]],
+  r: 9, size: 10, eye: q => [0.6, q.ash ? 4 : 11.4, 1], reach: 74, hit: 'latch', soft: 1.2, lv: 0.04, before: 0.8, rest: 4, tag: q => ({ p: [-5.5, 13 + q.ground(0, 0), 0.9] }), tagAsh: q => down(q, 4.6, 4.6, 0.9), feet: [[0, 0, 2.4]],
   paper: { look: { w: 4, h: 5.4, curl: 0.2 }, words: { size: 0.42, lead: 0.62 }, held: q => pose(4.5 + 0.62 * kick(q, 0, 0.36) - 0.16 * back(q, 0.24, 0.36, 4), 8.9 + q.ground(0, 0), 0.1, 0.1 + sway(q, 0.05, 1), 0, -0.04 + sway(q, 0.03, 1.2)), ash: q => laid(q, 2.6, 5.4, 0.3) },
   build(m, q) {
     const near = q.near, k = back(q, 0.24, 0.36, 4), wide = kick(q, 0, 0.36), G = T(0.93, { emis: q.night ? 0.5 : 0.13 }), g0 = q.ground(0, 0); m.move(0, g0, 0);
@@ -425,23 +460,32 @@ const l87 = {
   },
 };
 
-// ── l99 ── банка на перевёрнутой магазинной корзине; на банке ценник поверх ценника, толщиной в палец. Держит клей
+// ── l99 ── банка на перевёрнутой магазинной корзине; на крышке ценник поверх ценника, одиннадцать, ребром к подошедшему. Держит клей. Прежняя цена зачёркнута — и так на каждом.
+//   Тронешь — три верхних откидываются крышкой: под третьим слоем слово. В огне корзина оплывает под банкой: банка садится вместе с ней
+const TAGW = 3.7, TAGH = 2.35, PITCH = 0.32, LEDGE = 5, CAN = [3.75, 3.5], LEANS = 0.15;
 const l99 = {
-  r: 8, eye: q => [0, q.ash ? 3.8 : 8.6, 1.6], reach: 66, hit: 'string', soft: 3.4, lv: 0.03, before: 0.8, rest: 4, tag: q => ({ p: [4.7, 5.5 + q.ground(0, 0), 4.6], yaw: 0.1 }), tagAsh: q => low(q, 4.6, 3.6), feet: q => (q.ash ? [[0, 0, 3.4]] : [[-2, 0, 3.6], [2, 0, 3.6]]),
+  r: 8, eye: q => [0, q.ash ? 5 : 8.8, 1.2], reach: 70, hit: 'string', soft: 3.4, lv: 0.03, before: 0.95, rest: 4.2, tag: q => ({ p: [4.1, 4.25 + q.ground(0, 0), 4.96], yaw: 0.05, string: 1 }), tagAsh: q => ({ p: [2.38, 3.7 + q.ground(0, 0), 3.42], yaw: 0.62, string: 0.55 }), feet: q => (q.ash ? [[0, 0, 3.4]] : [[-2, 0, 3.6], [2, 0, 3.6]]),
   build(m, q) {
-    const near = q.near, n = near ? 20 : 11, g0 = q.ground(0, 0); m.move(0, g0, 0); let Y = 5.6;
-    if (!q.ash) { const d = own(m, T(0.07)), b = own(m, T(0.62)), x0 = 5.7, z0 = 4.1, x1 = 4.7, z1 = 3.3; m.taper(-x0, -z0, x0, z0, -0.8, -x1, -z1, x1, z1, 5.5, { ...d, skip: 'd' }); const bar = (a, c) => m.tube([a, c], 0.17, near ? 4 : 3, b), at = (u, v, s) => { const x = mix(x0, x1, v), z = mix(z0, z1, v); return s === 0 ? [u * x, v * 5.5, z + 0.05] : s === 1 ? [x + 0.05, v * 5.5, u * z] : s === 2 ? [u * x, v * 5.5, -z - 0.05] : [-x - 0.05, v * 5.5, u * z]; };
-      for (const s of near ? [0, 1, 2, 3] : [0, 1, 3]) { const K = s % 2 ? 3 : 5; for (let i = 0; i <= K; i++) { const u = -1 + 2 * i / K; bar(at(u, 0.02, s), at(u, 1, s)); } for (const v of near ? [0.34, 0.67, 1] : [0.5, 1]) bar(at(-1, v, s), at(1, v, s)); } if (near) for (let i = 1; i < 4; i++) { const u = -1 + i / 2; bar([u * x1, 5.55, -z1], [u * x1, 5.55, z1]); } m.box(-6, 0.1, -4.4, 6, 0.75, 4.4, { ...b, skip: 'ud', id: m.id() });
-      m.tube(spline([[-5.6, 0.5, 4.2], [-5.9, 0.4, 6.4], [-3, 0.35, 7.6], [2.6, 0.35, 7.7], [5.8, 0.4, 6.5], [5.6, 0.5, 4.2]], near ? 3 : 1), 0.26, near ? 4 : 3, own(m, T(0.2))); }
-    else { Y = 0.5; const o = own(m, T(0.05)), N = 13; m.poly(Array.from({ length: N }, (_, i) => { const a = i / N * TAU, r = 4.4 + 1.8 * roll(5, i), x = Math.sin(a) * r * 1.15, z = Math.cos(a) * r * 0.8; return [x, q.ground(x, z) - g0 + 0.22, z]; }), o); for (const [x, z, a] of [[-4, 2.2, 0.4], [3.4, -2, 1.2], [4.6, 1.6, 2.4]]) m.tube([[x, 0.3, z], [x + Math.sin(a) * 1.2, 0.9, z + Math.cos(a) * 1.2], [x + Math.sin(a) * 2.6, 0.3, z + Math.cos(a) * 2.6]], 0.2, 4, own(m, T(0.08))); }
-    // банка: два пояска, рёбра жестянки
-    const R = 3.1, H = 7.4; m.push().move(-0.2, Y, 0); m.lathe([[R, 0.3], [R, H - 0.3]], n, { smooth: true, ...own(m, soot(T(0.34), q, 0.3)) }); for (const y of [0, H - 0.45]) m.lathe([[R, y], [R + 0.2, y + 0.1], [R + 0.2, y + 0.35], [R, y + 0.45]], n, { smooth: true, ...own(m, soot(T(0.85), q)) }); m.lathe([[R, H - 0.05], [R - 0.3, H - 0.3], [0, H - 0.3]], n, { smooth: true, ...own(m, soot(T(0.42), q)) }); if (near) { m.lathe([[R - 0.7, H - 0.26], [R - 0.85, H - 0.26]], n, bone(m)); for (const y of [0.9, 1.3, 6.2]) m.lathe([[R + 0.03, y], [R + 0.03, y + 0.1]], n, own(m, soot(T(0.7), q))); }
-    // ценники: одиннадцать, каждый со своим сдвигом. Угол верхних трёх отогнут, один под другим; тронешь — отстаёт четвёртый
-    const k = back(q, 0.05, 0.45, 4), N = 11, w = 2.75, h = 1.95; for (let i = near ? 0 : 5; i < N; i++) { const top = N - 1 - i, z = R + 0.06 + 0.1 * i, fresh = top < 4, dx = fresh ? 0.03 * top : 0.3 * (roll(3, i) - 0.5), dy = 3.7 + (fresh ? 0 : 0.26 * (roll(4, i) - 0.5)), rot = fresh ? 0.03 : 0.1 * (roll(5, i) - 0.5), c = Math.cos(rot), s = Math.sin(rot), o = bone(m), P = (x, y, u = 0) => { const X = dx + x * c - y * s, Q = dy + x * s + y * c; return [X, Q, z + u - 0.05 * X * X]; };
-      const e = top < 3 ? [2.5, 1.65, 0.9][top] + 0.4 * k : top === 3 ? 0.9 * k : 0; if (e < 0.06) { m.poly([P(-w, -h), P(0, -h), P(w, -h), P(w, h), P(0, h), P(-w, h)], o); if (near && top === 3) { patch(m, P, 1.2, 0.2, 1.5, 1.4, ink(m), 0.03); patch(m, P, 1.8, 0.2, 2.1, 1.4, ink(m), 0.03); } continue; }
-      m.poly([P(-w, -h), P(0, -h), P(w, -h), P(w, h - e), P(w - e, h), P(Math.min(0, w - e - 0.1), h), P(-w, h)], o); m.tri(P(w, h - e, 0.03), P(w - e, h, 0.03), P(w - e * 0.72, h - e * 0.72, 0.05 + e * 0.5), own(m, T(0.5, { emis: 0.12 })));
-      if (top === 0) { const a = ink(m); patch(m, P, -2.35, 1.25, -0.1, 1.42, a, 0.03); for (const [x, x1] of [[-2.35, -1.75], [-1.45, -0.65], [-0.35, 0.25]]) patch(m, P, x, -0.75, x1, 0.95, a, 0.03); for (const x of [0.5, 0.95]) patch(m, P, x, -0.75, x + 0.3, -0.1, a, 0.03); if (near) for (let j = 0; j < 14; j++) patch(m, P, -2.35 + j * 0.33, -1.6, -2.35 + j * 0.33 + 0.08 + 0.12 * roll(9, j), -1.05, a, 0.03); } else if (near) { const a = ink(m); patch(m, P, w - e * 1.0 + 0.1 + (top === 1 ? -0.1 : 0.05), h - 0.62 - (top === 1 ? 0.5 : 0.2), w - 0.3, h - 0.45 - (top === 1 ? 0.5 : 0.2), a, 0.03); } }
-    m.pop();
+    const near = q.near, n = near ? 22 : 12, g0 = q.ground(0, 0), melt = q.sear ?? (q.ash ? 1 : 0), Y = mix(LEDGE, 0.45, smooth(melt * 1.1)); m.move(0, g0, 0);
+    if (!q.ash) { const d = own(m, T(0.07)), b = own(m, T(0.62 - 0.45 * melt)), h = Math.max(0.3, Y - 0.1), x0 = 5.9 + 0.9 * melt, z0 = 4.5 + 0.9 * melt, x1 = 4.9, z1 = 3.8; m.push().rotX(LEANS * (1 - melt)); m.taper(-x0, -z0, x0, z0, -1.2, -x1, -z1, x1, z1, h, { ...d, skip: 'd' }); const bar = (a, c) => m.tube([a, c], 0.18, near ? 4 : 3, b), at = (u, v, s) => { const x = mix(x0, x1, v) + 0.05, z = mix(z0, z1, v) + 0.05; return s === 0 ? [u * x, v * h, z] : s === 1 ? [x, v * h, u * z] : s === 2 ? [u * x, v * h, -z] : [-x, v * h, u * z]; };
+      for (const s of near ? [0, 1, 2, 3] : [0, 1, 3]) { const K = s % 2 ? 3 : 5; for (let i = 0; i <= K; i++) { const u = -1 + 2 * i / K; bar(at(u, -0.1, s), at(u, 1, s)); } for (const v of near ? [0.34, 0.67, 1] : [0.5, 1]) bar(at(-1, v, s), at(1, v, s)); } m.box(-x0 - 0.3, -0.1, -z0 - 0.3, x0 + 0.3, 0.6, z0 + 0.3, { ...b, skip: 'ud', id: m.id() }); m.pop();
+      m.tube(spline([[-5.8, 0.5, 4.6], [-6.1, 0.4, 6.8], [-3, 0.35, 8], [2.6, 0.35, 8.1], [6, 0.4, 6.9], [5.8, 0.5, 4.6]], near ? 3 : 1), 0.26, near ? 4 : 3, own(m, T(0.2))); }
+    else { const o = own(m, T(0.05)), N = 13; m.poly(Array.from({ length: N }, (_, i) => { const a = i / N * TAU, r = 4.6 + 1.8 * roll(5, i), x = Math.sin(a) * r * 1.15, z = Math.cos(a) * r * 0.86; return [x, q.ground(x, z) - g0 + 0.22, z]; }), o); for (const [x, z, a] of [[-4.6, 2.6, 0.4], [3.6, -3.4, 1.2], [5, 1.6, 2.4]]) m.tube([[x, 0.3, z], [x + Math.sin(a) * 1.2, 0.9, z + Math.cos(a) * 1.2], [x + Math.sin(a) * 2.6, 0.3, z + Math.cos(a) * 2.6]], 0.2, 4, own(m, T(0.08))); }
+    // банка: низкая, два пояска, рёбра жестянки
+    const [R, H] = CAN; m.rotX(LEANS * (1 - melt)).move(0, Y, 0.1); m.lathe([[R, 0.2], [R, H - 0.2]], n, { smooth: true, ...own(m, soot(T(0.3), q, 0.3)) }); for (const y of [0, H - 0.4]) m.lathe([[R, y], [R + 0.22, y + 0.1], [R + 0.22, y + 0.3], [R, y + 0.4]], n, { smooth: true, ...own(m, soot(T(0.85), q)) }); m.lathe([[R, H - 0.05], [R - 0.3, H - 0.2], [0, H - 0.2]], n, { smooth: true, ...own(m, soot(T(0.42), q)) }); if (near) for (const y of [1.1, 1.75, 2.4]) m.lathe([[R + 0.03, y], [R + 0.03, y + 0.12]], n, own(m, soot(T(0.7), q)));
+    // ценники: срезанные углы, дырка, прежняя цена зачёркнута. Каждый приклеен чуть криво и чуть дальше прежнего — сверху видно край каждого; между ними тёмная щель клея
+    const k = back(q, 0.02, 0.42, 4), N = 11, C = 1.25, O = [[-TAGW, -TAGH + C], [-TAGW + C, -TAGH], [TAGW, -TAGH], [TAGW, TAGH], [-TAGW + C, TAGH], [-TAGW, TAGH - C]], glue = own(m, T(0.03));
+    const plate = (o, y0, y1, e = 0) => { const L = O.map(([x, z]) => [x - Math.sign(x) * e, z - Math.sign(z) * e]); L.forEach((p, i) => { const r = L[(i + 1) % L.length]; m.quad([r[0], y0, r[1]], [p[0], y0, p[1]], [p[0], y1, p[1]], [r[0], y1, r[1]], o); }); };
+    // цена — волной, рука торопилась; черта поперёк — крупно
+    const price = (on, struck) => { const a = ink(m), Z = [[-1.55, -0.7], [-1.1, 0.95], [-0.6, -0.75], [-0.05, 0.95], [0.4, -0.7], [0.95, 0.9], [1.4, -0.7], [1.95, 0.75], [2.7, -0.55]]; stroke(m, on, Z, struck ? 0.2 : 0.3, a, 0.03); if (struck) stroke(m, on, [[-1.95, -1.45], [3.1, 1.55]], 0.52, a, 0.05); };
+    for (let i = 0; i < N; i++) { const top = N - 1 - i, y = H - 0.18 + PITCH * i, u = smooth((k * 1.24 - 0.12 * (2 - top)) / 1), f = top < 3 ? u * (1.72 + 0.2 * (2 - top)) : 0, o = bone(m), dx = 0.42 * (roll(3, i) - 0.5), dz = 0.1 * (5 - i) + 0.14 * (roll(4, i) - 0.5), on = (x, v, h = 0) => [x, 0.21 + h, -v];
+      m.push().move(dx, y, dz - TAGH).rotX(-f).rotY(f ? 0 : 0.11 * (roll(5, i) - 0.5)).move(0, 0, TAGH); if (i && !f) plate(glue, -PITCH + 0.2, 0, 0.16); plate(o, 0, 0.2);
+      if (top < 4) { m.poly(O.map(([x, z]) => [x, 0.2, z]).reverse(), o); if (top === 0 || top === 3) { disc(m, on, -2.75, 0, 0.36, 0.36, ink(m), 0.03, near ? 9 : 6); price(on, top === 0); } }
+      // изнанка отогнутых: на третьем — слово
+      if (f > 0.05) { m.poly(O.map(([x, z]) => [x, 0, z]), o); const un = (x, v, h = 0) => [x, -0.02 - h, v]; disc(m, un, -2.75, 0, 0.36, 0.36, ink(m), 0.03, near ? 9 : 6); if (top === 2) hand(m, un, 'купить', { x: 0.62, y: -0.72, h: 2.05, sx: 0.6, w: 0.34, gap: 1.7, slant: 0.05, seed: 6 }); }
+      m.pop(); }
+    // нитка из верхней дырки: на чём ценник висел, пока их не стали клеить
+    { const y = H - 0.18 + PITCH * (N - 1) + 0.24; if (k < 0.05) m.tube(spline([[-2.75, y, 0], [-3.7, y + 0.5, 0.5], [-4.6, y - 0.7, 1.3], [-4.5, y - 2.1, 1.9], [-4.85, y - 3, 2.1]], near ? 3 : 1), 0.08, 3, bone(m)); }
   },
 };
 
@@ -465,7 +509,7 @@ const eg_М8 = {
 // ── eg_Л5 ── лобовое стекло без машины, в резинке. Чистое: ни одной мухи. Под дворником протокол
 const SWEEP = [0.82, 2.6], HUB = [-1.6, 1.7];
 const eg_Л5 = {
-  r: 12, size: 9, eye: [1, 6.6, 0.6], reach: 74, hit: 'bakelite', soft: 3, lv: 0.05, before: 1.1, rest: 3, tag: q => ({ p: [8.4, 10.4 + q.ground(0, 0), -1.6], yaw: 0.1 }), tagAsh: q => ({ p: [8.4, 10.4 + q.ground(0, 0), -1.6], yaw: 0.1 }), feet: [[-9, -0.8, 1.9], [-6, -0.8, 1.9], [-3, -0.8, 1.9], [0, -0.8, 1.9], [3, -0.8, 1.9], [6, -0.8, 1.9], [9, -0.8, 1.9]],
+  r: 12, size: 9, eye: [1, 6.6, 0.6], reach: 74, hit: 'bakelite', soft: 3, lv: 0.05, before: 1.1, rest: 3, tag: q => ({ p: [6.9, 11.3 + q.ground(0, 0), -2.36], yaw: 0.28, string: 0.8 }), tagAsh: q => ({ p: [6.9, 11.66 + q.ground(0, 0), -2.67], yaw: 0.3, string: 0.35 }), feet: [[-9, -0.8, 1.9], [-6, -0.8, 1.9], [-3, -0.8, 1.9], [0, -0.8, 1.9], [3, -0.8, 1.9], [6, -0.8, 1.9], [9, -0.8, 1.9]],
   paper: { look: { w: 4.6, h: 6.2, curl: 0.12 }, words: { size: 0.5, lead: 0.74 }, held: q => pose(3, 6.7 + q.ground(0, 0), -0.55, 0.12, -0.23, -0.12), ash: q => pose(3, 6.7 + q.ground(0, 0), -0.55, 0.12, -0.23, -0.12) },
   build(m, q) {
     const near = q.near, g0 = q.ground(0, 0), S = (u, v, d = 0) => { const w = mix(11, 8.6, v), x = u * w; return [x, 1 + v * 10.6, -v * 2.5 - 1.6 * u * u + 0.4 + d]; }; m.move(0, g0, 0);
@@ -485,7 +529,7 @@ const eg_Л5 = {
 // ── eg_В7 ── полка у подвала: чистые круги в пыли, где стояли банки, — и одна банка, шестьдесят первого года. Опись на гвозде
 const JAR = [2.9, 9.35, 0.1];
 const eg_В7 = {
-  r: 11, eye: q => [0, q.ash ? 4 : 11, 0], reach: 70, hit: 'tin', soft: 0.7, lv: 0.035, before: 0.9, rest: 3, tag: q => ({ p: [8.4, 14.8 + q.ground(0, 0), 2.35], string: 1 }), tagAsh: q => low(q, 6, 4.4), feet: q => (q.ash ? [[2.4, 0.6, 2.4]] : [[-6.9, -0.4, 2.3], [-3.4, -0.4, 2.3], [0, -0.4, 2.3], [3.4, -0.4, 2.3], [6.9, -0.4, 2.3]]),
+  r: 11, eye: q => [0, q.ash ? 4 : 11, 0], reach: 70, hit: 'tin', soft: 0.7, lv: 0.035, before: 0.9, rest: 3, tag: q => ({ p: [8.4, 14.8 + q.ground(0, 0), 2.35], string: 1 }), tagAsh: q => down(q, 4, 2.05, 0.85), feet: q => (q.ash ? [[2.4, 0.6, 2.4]] : [[-6.9, -0.4, 2.3], [-3.4, -0.4, 2.3], [0, -0.4, 2.3], [3.4, -0.4, 2.3], [6.9, -0.4, 2.3]]),
   paper: { look: { w: 4.6, h: 6.2, curl: 0.35 }, words: { ink: 'hand', size: 0.5, lead: 0.8 }, held: q => pose(-6, 13.6, 2.35 + sway(q, 0.05, 1), 0.04, -0.03 + sway(q, 0.04, 1.1), 0.05), ash: q => laid(q, -3.6, 4.4, 0.24), draw(m, on, q) { const a = ink(m); if (q.near) stroke(m, on, [[1.15, 2.7], [1.15, -2.4]], 0.06, a); m.poly(Array.from({ length: 6 }, (_, i) => on(Math.sin(i / 6 * TAU) * 0.16, 2.72 + Math.cos(i / 6 * TAU) * 0.16, 0.05)), a); } },
   build(m, q) {
     const near = q.near, g = q.ground, n = near ? 20 : 11, puff = q.ash ? 0.5 : 0.25 + 0.6 * back(q, 0.02, 0.2, 3) - 0.0; m.push().move(0, q.ash ? 0 : g(0, 0), 0);
@@ -504,7 +548,7 @@ const eg_В7 = {
 // ── eg_Ж67 ── стул, на спинке камзол, подкладка распорота. Лоскут держит нитка с иглой; изнутри — слово, стежок к стежку, нитками разных лет
 let GLOW = 0;
 const eg_Ж67 = {
-  r: 10, size: 9, eye: q => [0, q.ash ? 1.5 : 10.4, 0], reach: 74, hit: 'string', soft: 3.4, lv: 0.02, before: 1, tag: q => ({ p: [5.7, 7 + q.ground(0, 0), 1.5], string: 1 }), tagAsh: q => low(q, 4.8, 5), feet: q => (q.ash ? [] : [[0, 0, 3.4]]),
+  r: 10, size: 9, eye: q => [0, q.ash ? 1.5 : 10.4, 0], reach: 74, hit: 'string', soft: 3.4, lv: 0.02, before: 1, tag: q => ({ p: [5.7, 7 + q.ground(0, 0), 1.5], string: 1 }), tagAsh: q => down(q, 5.2, 1.88, 0.6), feet: q => (q.ash ? [] : [[0, 0, 3.4]]),
   paper: { look: { w: 7.2, h: 4.4, curl: 0, torn: 'lrtb', nx: 6, ny: 4, z: (x, y) => 0.09 * Math.sin(x * 1.3 + 0.6) }, words: null, held: q => pose(0.1, 10.2 + q.ground(0, 0), 1.05 + sway(q, 0.06, 1), 0.02, -0.16 + sway(q, 0.05, 1.1), -0.05), ash: q => laid(q, 0, 3, 0.16),
     draw(m, on, q) {
       const dark = q.ash, face = own(m, dark ? T(0.1) : T(0.55 + 0.4 * GLOW, { emis: 0.7 * GLOW })), th = own(m, dark ? PAPER : INK); cover(m, on, -3.1, -1.8, 3.1, 1.8, face, 0.03, 6, 2);
@@ -532,7 +576,7 @@ const eg_Ж67 = {
 
 // ── cv_акт_метеообеспечения ── мешок реагента пробил шифер и схватился. Акт приклеен к нему
 const cv_акт = {
-  r: 11, size: 9, eye: [0, 7, 2], reach: 74, hit: 'clay', soft: 0.9, lv: 0.08, before: 0.85, tag: q => ({ p: [3.1, 10.4 + q.ground(0, 0), 1], yaw: 0.2 }), tagAsh: q => ({ p: [3.1, 10.4 + q.ground(0, 0), 1], yaw: 0.2 }), feet: [[-5, 0, 3.6], [0, 0, 4.4], [5, 0, 3.6]],
+  r: 11, size: 9, eye: [0, 7, 2], reach: 74, hit: 'clay', soft: 0.9, lv: 0.08, before: 0.85, tag: q => ({ p: [3.92, 9.4 + q.ground(0, 0), 0.66], yaw: 0.15, string: 0.8 }), tagAsh: q => down(q, 2.08, 6.6, 0.15), feet: [[-5, 0, 3.6], [0, 0, 4.4], [5, 0, 3.6]],
   paper: { look: { w: 4.6, h: 6, curl: 0.05, z: (x, y) => 0.1 - 0.05 * x * x + 0.02 * y }, words: { size: 0.5, lead: 0.74 }, held: q => pose(-0.3, 7.4 + q.ground(0, 0), 2.35, 0.05, -0.3, 0.06), ash: q => pose(-0.3, 7.4 + q.ground(0, 0), 2.35, 0.05, -0.3, 0.06), draw(m, on) { stampOn(m, on, 0.9, -2, 1.9, 0.9, -0.16); } },
   build(m, q) {
     const near = q.near, g0 = q.ground(0, 0); m.move(0, g0, 0);
@@ -545,7 +589,7 @@ const cv_акт = {
     for (const [x, z, a, s] of [[-5.6, 7.8, 0.4, 1], [5, 8.2, 1.9, 0.8], [7.6, 6, 2.6, 1.1]]) { m.push().move(x, q.ground(x, z) - g0 + 0.1, z).rotY(a); m.tri([-1.1 * s, 0, -0.6 * s], [1.2 * s, 0.2, -0.2 * s], [0.1 * s, 0.1, 1.1 * s], own(m, st)); m.pop(); }
     // мешок стоймя в пробоине: углы, пузо, верх зашит. Сгорела бумага — остался цемент той же формы
     const n = near ? 16 : 8, b = q.ash ? T(0.3, { emis: 0.05 }) : T(0.22), k = kick(q, 0, 0.6), G = [[-1.4, 2.6, 1.3], [0, 3.3, 1.8], [2.6, 3.7, 2.1], [5.4, 3.6, 2.05], [8, 3.4, 1.8], [9.6, 3.2, 1.1], [10.3, 3.25, 0.45]]; m.push().move(-0.2, 0.2, 0.9).rotX(-0.3).rotZ(0.05); m.loft(G.map(([y, w, d], j) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, s = Math.sin(a), c = Math.cos(a), f = p => Math.sign(p) * Math.abs(p) ** 0.72; return [f(s) * w * (1 + 0.03 * k), y + (j === G.length - 1 ? 0.25 * Math.sin(s * 5) : 0), f(c) * d * (1 + 0.09 * k) + 0.08 * Math.sin(s * 7 + y)]; })), { ...own(m, b), cap: 'ab' });
-    if (!q.ash) { const t = bone(m); for (let i = 0; i < (near ? 9 : 4); i++) { const x = mix(-2.8, 2.8, i / (near ? 8 : 3)); m.box(x - 0.2, 9.72, 0.95, x + 0.2, 9.94, 1.25, t); } } if (near) { const a = q.ash ? ink(m) : bone(m); for (const P of [[[-3.3, 6.8, 1.4], [-2.8, 5.2, 1.9], [-3, 3.4, 1.75]], [[3.1, 7.4, 1.3], [2.9, 5.6, 1.85], [3.2, 4, 1.68]], [[-2.4, 9, 1.4], [-1.2, 8.7, 1.62], [0.6, 8.9, 1.6]], [[1.6, 2.2, 2.18], [2.5, 2.7, 2.02], [3.3, 2.4, 1.5]]]) m.tube(P, 0.07, 3, a); } m.pop();
+    if (!q.ash) { const t = bone(m); for (let i = 0; i < (near ? 9 : 4); i++) { const x = mix(-2.8, 2.8, i / (near ? 8 : 3)); m.box(x - 0.2, 9.72, 0.95, x + 0.2, 9.94, 1.25, t); } m.tube(spline([[2.6, 9.85, 1.15], [3.7, 10.3, 1.5], [4.45, 9.9, 2.3], [4.6, 8.75, 2.55]], near ? 3 : 1), 0.1, 3, t); } if (near) { const a = q.ash ? ink(m) : bone(m); for (const P of [[[-3.3, 6.8, 1.4], [-2.8, 5.2, 1.9], [-3, 3.4, 1.75]], [[3.1, 7.4, 1.3], [2.9, 5.6, 1.85], [3.2, 4, 1.68]], [[-2.4, 9, 1.4], [-1.2, 8.7, 1.62], [0.6, 8.9, 1.6]], [[1.6, 2.2, 2.18], [2.5, 2.7, 2.02], [3.3, 2.4, 1.5]]]) m.tube(P, 0.07, 3, a); } m.pop();
     // пыль
     if (q.open >= 0 && q.open < 1.3) { const u = q.open / 1.3, r = near ? 26 : 6, o = haze(m, q); for (let i = 0; i < r; i++) { const a = roll(1, i) * TAU, d = (1 + 5.6 * smooth(u * 1.6)) * (0.5 + 0.6 * roll(2, i)), y = 9.6 + 3 * u * (0.3 + roll(3, i)) + 1.4 * (roll(4, i) - 0.5), s = (0.35 + 0.75 * smooth(u * 3)) * (0.4 + 1.1 * roll(5, i) ** 2) * smooth(u * 9) * (1 - u) ** 0.6; if (s > 0.08) puff(m, q, Math.sin(a) * d - 0.2, y, -1.4 + Math.cos(a) * d * 0.7, s, s * 0.8, o); } }
   },

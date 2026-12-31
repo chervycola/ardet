@@ -3,7 +3,7 @@
 // Внёс записку — её ящик (по номеру находки) задвинут, и на нём карточка с номером. Шкаф из взъерошенного становится ровным: видно без цифр и полос. E — раскрывается опись (opisform.js): клавишу I знать не нужно.
 // Городок сгорел — от шкафа рядами лежат карточки внесённого, на местах остальных — пустые жестяные рамки: учёт пережил учтённое. Мир этого не говорит (weave/NOTES_3D_2026-12-30.md §3в).
 // ═══════════════════════════════════════
-import { WOOD, OLD, TIN, PAPER, INK, MOSS, T, roll, kick, soot, digits, stroke, cinders } from './scrapkit.js';
+import { WOOD, OLD, TIN, PAPER, INK, T, roll, kick, soot, digits, stroke, cinders } from './scrapkit.js';
 
 export const COLS = 12, ROWS = 11, DRAWERS = COLS * ROWS, DW = 2.5, DH = 1.74, LEGS = 3.6, DEEP = 7.4, W2 = COLS * DW / 2;
 // насколько вытащен ящик, пока его записку не внесли; те, что вынули совсем, лежат рядом
@@ -32,10 +32,14 @@ export function buildCabinet(m, q) {
   m.quad([-W2, LEGS + 0.8, -0.6], [W2, LEGS + 0.8, -0.6], [W2, top - 0.4, -0.6], [-W2, top - 0.4, -0.6], { ...INK, id: m.id() });                                            // глубина за ящиками
   for (let i = 0; i < DRAWERS; i++) { const [x, y] = at(i); if (i < n) { const out = i === n - 1 ? 1.7 * kick(q, 0, 0.9) : 0; if (out > 0.02) drawer(m, x, y, -0.4, out + 0.4, q, i); face(m, x, y, 0.02 + out, q, i, i + 1); continue; }
     const L = pulled(i); if (L < Infinity) { drawer(m, x, y, -0.4, L + 0.4, q, i); continue; } const [gx, gz, a] = LOST.get(i); m.push().move(gx, q.ground(gx, gz) - 0.05, gz).rotY(a); drawer(m, -DW / 2, 0, -3, 6.2, q, i); m.pop(); }
-  // внесены все: на последнем ящике — тот же палец, что на последнем листе описи
-  if (n === DRAWERS && q.near) { const [x, y] = at(DRAWERS - 1), on = (a, b) => [x + DW - 0.5 + a, y + 0.55 + b, 0.12]; for (const r of [0.1, 0.2, 0.3]) { const P = []; for (let k = 0; k <= 6; k++) { const A = -1.9 + k * 0.62; P.push([Math.sin(A) * r * 0.8, Math.cos(A) * r]); } stroke(m, on, P, 0.05, { ...MOSS, id: m.id() }, 0); } }
+  // внесены все: на последнем ящике вместо номера — палец, тот же, что на последнем листе описи. Во всю карточку: видно от шага
+  if (n === DRAWERS) { const [x, y] = at(DRAWERS - 1), cx = x + DW / 2, cy = y + DH / 2 + 0.12, on = (a, b, up = 0) => [cx + a, cy + b, 0.12 + up]; m.quad([x + 0.2, y + 0.24, 0.1], [x + DW - 0.2, y + 0.24, 0.1], [x + DW - 0.2, y + DH - 0.1, 0.1], [x + 0.2, y + DH - 0.1, 0.1], { ...PAPER, id: m.id() });
+    const a = { ...INK, id: m.id() }; if (!q.near) m.quad(on(-0.34, -0.5), on(0.34, -0.5), on(0.34, 0.5), on(-0.34, 0.5), a); else for (const [r, from, to] of [[0.13, -2.6, 2.4], [0.27, -2.2, 2.6], [0.41, -2.5, 1.9], [0.55, -1.9, 2.3]]) { const P = []; for (let k = 0; k <= 9; k++) { const A = from + (to - from) * k / 9; P.push([Math.sin(A) * r * 0.76, Math.cos(A) * r * 1.02 - 0.03]); } stroke(m, on, P, 0.075, a, 0.02); } }
+  // спина: четыре доски и две планки поперёк — с тропы у библиотеки шкаф видят именно отсюда
+  { const z = -DEEP - 0.04, a = { ...INK, id: m.id() }; for (const x of [-W2 / 2, 0, W2 / 2]) m.quad([x + 0.07, LEGS + 0.8, z], [x - 0.07, LEGS + 0.8, z], [x - 0.07, top - 0.4, z], [x + 0.07, top - 0.4, z], a); for (const y of [LEGS + 3.4, top - 4]) m.box(-W2 - 0.3, y, -DEEP - 0.45, W2 + 0.3, y + 1.5, -DEEP, { ...WOOD, id: m.id() }); }
   return m;
 }
 // вещь для хода записок (scrapgame.js): opis — раскрывает опись, а не карточку
 export const CABINET = ['opis_cabinet', 11542, 11606, 38];
-export const CABINET_K = { opis: true, r: 16, size: 14, eye: q => (q.ash ? [0, 1, 4] : [0, 15, 0]), reach: 74, view: 190, hit: 'plank', soft: 2, lv: 0.035, before: 0.55, build: buildCabinet, feet: q => (q.ash ? [] : [-13, -7.8, -2.6, 2.6, 7.8, 13].map(x => [x, -3.6, 4.4])) };
+export const CABINET_K = { opis: true, r: 16, size: 14, eye: q => (q.ash ? [0, 1, 4] : [0, 15, 0]), reach: 74, view: 190, hit: 'plank', soft: 2, lv: 0.035, before: 0.55, build: buildCabinet, // упоры — по корпусу; пока не всё внесено, ящики торчат вперёд, и упор стоит перед ними
+  feet: q => (q.ash ? [] : [-13, -7.8, -2.6, 2.6, 7.8, 13].flatMap(x => (q.count < DRAWERS ? [[x, -3.6, 4.4], [x, 1.2, 4]] : [[x, -3.6, 4.4]]))) };

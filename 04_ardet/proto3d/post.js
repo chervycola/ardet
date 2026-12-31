@@ -42,8 +42,9 @@ export const postMem = (() => { try { return pickPost(JSON.parse(localStorage.ge
 export const loadPost = d => Object.assign(postMem, pickPost(d));
 // две вкладки одной игры: прочитанное в другой не стирается, а складывается со своим (как у огня, burn.js saveBurn)
 export function savePost() {
+  let old = pickPost(null); try { old = pickPost(JSON.parse(localStorage.getItem(POST_KEY) || 'null')); } catch (e) { /* испорчена — считается пустой */ }
   try {
-    const old = pickPost(JSON.parse(localStorage.getItem(POST_KEY) || 'null')); for (const k of ['got', 'home']) for (const n of old[k]) postMem[k].add(n);
+    for (const k of ['got', 'home']) for (const n of old[k]) postMem[k].add(n);
     localStorage.setItem(POST_KEY, JSON.stringify({ stay: Object.fromEntries(Object.entries(postMem.stay).map(([k, v]) => [k, Math.round(v)])), got: [...postMem.got], home: [...postMem.home], lost: postMem.lost, aim: postMem.aim }));
   } catch (e) { /* не помнится */ }
 }
