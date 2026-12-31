@@ -119,7 +119,7 @@ const l11 = {
 // ── l23 ── трансформаторная будка в рост человека; вытяжка на крыше — градирней, и из неё пар. На крыльце коробка из-под пончиков: пудра и кружок
 const BOOTH = { W: 6.6, D: 6, H: 21.5 };
 const l23 = {
-  r: 14, size: 13, eye: [0, 12, 5], reach: 80, view: 190, hit: 'iron', soft: 2.6, lv: 0.05, before: 1, live: true, tag: { p: [5.5, 8.2, 7], string: 0.7 }, tagAsh: { p: [5.5, 8.2, 7], string: 0.7 }, feet: [[0, -1, 8], [0, 9.4, 3.4]],
+  r: 14, size: 13, eye: [0, 12, 5], reach: 80, view: 190, hit: 'iron', soft: 2.6, lv: 0.05, before: 1, tag: { p: [5.5, 8.2, 7], string: 0.7 }, tagAsh: { p: [5.5, 8.2, 7], string: 0.7 }, feet: [[0, -1, 8], [0, 9.4, 3.4]],
   loop: { every: 0.9, body: 'iron', soft: 3.4, lv: 0.012, R: 100, rate: 0.36 },
   build(m, q) {
     const { W, D, H } = BOOTH, k = kick(q, 0, 1.7), y0 = Math.min(0, bed(q, -7, 7, -6, 6)), shake = q.near && !q.calm ? (0.012 + 0.17 * k) * Math.sin(q.t * 83) : 0, on = wall(D + 0.36), S = o => soot(o, q);
@@ -382,7 +382,7 @@ const l84 = {
 const WORDS = ['yeet', 'OK boomer', 'stonks', 'sus', 'simp', 'pog'], YEARS = ['2016-2019', '2019-2021', '2020-2022', '2020-2022', '2020-2022', '2020-2023'], SLAT = arch(-2.9, -1.6, 2.9, 7.6, 2, 3), GX = i => -19 + i * 6.9, GZ = i => -2.4 + 0.12 * (i - 3) ** 2, STUMP = [-26, 7.4];
 const plate85 = (m0, q, i, z) => once(m0, { near: q.near }, 'l85/' + i + '/' + z, m => { m.box(-2.65, 2.9, z, 2.65, 6, z + 0.14, { ...PAPER, id: m.id(), skip: 'b' }); const on = wall(z + 0.14), o = { ...INK, id: m.id() }; hand(m, on, WORDS[i], { x: 0, y: q.near ? 4.25 : 3.9, h: 1.3, w: 0.17, gap: 1.2, align: 'c', fit: 4.8, o, line: q.near ? pen : stroke }); if (q.near) hand(m, on, YEARS[i], { x: 0, y: 3.25, h: 0.52, w: 0.16, gap: 1, align: 'c', o, line: stroke }); });
 const l85 = {
-  r: 28, size: 22, eye: [0, 4.4, 0], reach: 84, view: 180, hit: 'string', soft: 2.8, lv: 0.018, before: 0.8, live: true, tag: q => flatTag(q, STUMP[0] + 6, 10), tagAsh: q => flatTag(q, STUMP[0] + 6, 10), feet: q => [[...STUMP, 3], ...(q.ash ? [] : [0, 1, 2, 3, 4].map(i => [GX(i), GZ(i), 2.4]))],
+  r: 28, size: 22, eye: [0, 4.4, 0], reach: 84, view: 180, hit: 'string', soft: 2.8, lv: 0.018, before: 0.8, tag: q => flatTag(q, STUMP[0] + 6, 10), tagAsh: q => flatTag(q, STUMP[0] + 6, 10), feet: q => [[...STUMP, 3], ...(q.ash ? [] : [0, 1, 2, 3, 4].map(i => [GX(i), GZ(i), 2.4]))],
   paper: { look: { w: 3.4, h: 5.6, curl: 0.1 }, words: { size: 0.44, lead: 0.6, top: 2.1, left: -1.3, right: 1.3 }, held: q => pose(STUMP[0] + 1.2, g0(q, ...STUMP) + 7, STUMP[1] - 1.5, 0.12, -0.42 + sway(q, 0.05, 1.3), -0.05), ash: q => pose(STUMP[0] + 3.4, g0(q, STUMP[0] + 3.4, STUMP[1] + 3) + 0.18, STUMP[1] + 3, 0.3, FLAT) },
   build(m, q) {
     const EARTH = { ...T(0.36), code: C.GROUND }; WORDS.forEach((w, i) => { const x = GX(i), z = GZ(i), y = g0(q, x, z), t = 0.09 * (roll(i, 1) - 0.5); m.push().move(x, g0(q, x, z + 5) - 0.1, z + 5).scale(1, 1, 1.75); once(m, { near: q.near }, 'l85/холмик', m => m.lathe(q.near ? [[2.7, -0.3], [2.3, 0.7], [1.2, 1.25], [0, 1.35]] : [[2.7, -0.3], [0, 1.6]], q.near ? 9 : 7, { ...EARTH, smooth: true, id: m.id() })); m.pop();
@@ -417,7 +417,7 @@ const l90 = {
 // ── eg_М6 ── крюк подъёмной машины: трос спущен из ниоткуда и уходит вверх, пока не теряется. На крюке лист описи
 const ROPE = [[0, 250], [256, 272], [281, 294], [305, 315], [328, 335], [351, 355]];
 const eg_М6 = {
-  r: 12, size: 12, eye: [0, 9, 0.6], reach: 80, view: 200, hit: 'chain', soft: 2, lv: 0.05, before: 1, live: true, tag: q => ({ p: [2.3, 20.4 + lift6(q), 1.2] }), tagAsh: q => ({ p: [2.3, 20.4 + lift6(q), 1.2] }), feet: [[0, 0, 1.6]],
+  r: 12, size: 12, eye: [0, 9, 0.6], reach: 80, view: 200, hit: 'chain', soft: 2, lv: 0.05, before: 1, tag: q => ({ p: [2.3, 20.4 + lift6(q), 1.2] }), tagAsh: q => ({ p: [2.3, 20.4 + lift6(q), 1.2] }), feet: [[0, 0, 1.6]],
   build(m, q) {
     const S = o => soot(o, q), up = lift6(q), dx = sway(q, 0.9, 0.35), dz = sway(q, 0.5, 0.29, 1); m.move(0, up, 0);
     for (const s of [-1, 1]) { const o = { ...PAPER, id: m.id() }; for (const [a, b] of ROPE) { const X = y => s * mix(1.3, 0.5, Math.min(1, y / 250)) + dx * (1 - y / 400), Zz = y => dz * (1 - y / 400), r = y => 0.17 + 0.0021 * y; m.tube([[X(a), 24 + a, Zz(a)], [X((a + b) / 2), 24 + (a + b) / 2, Zz((a + b) / 2)], [X(b), 24 + b, Zz(b)]], u => r(mix(a, b, u)), 4, o); } }

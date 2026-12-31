@@ -12,7 +12,14 @@ const own = (m, o = INK) => ({ ...o, id: m.id() }), flat = (x, y, up = 0) => [x,
 const haze = (m, tone) => ({ tone, code: C.GROUND, emis: 0.002, id: m.id() });
 // самая высокая земля под листом: чтобы лежал сверху, а не тонул краем
 const over = (q, x, z, r = 2) => Math.max(q.ground(x, z), q.ground(x - r, z), q.ground(x + r, z), q.ground(x, z - r), q.ground(x, z + r));
-const lies = (q, x, z, yaw = 0, up = 0.14, r = 2) => pose(x, over(q, x, z, r) + up, z, yaw, FLAT), tagAt = (x, z) => q => ({ p: [x, Math.max(q.ground(x, z), over(q, x + 0.8, z + 2.1, 1.3)) + 0.12, z], lies: true });
+// лист на земле: ложится по склону, а не по уровню, и приподнят ровно настолько, чтобы земля нигде не проступила; yaw — куда верхом, r — размах; ON_ASH — поверх головешек
+const ON_ASH = 0.36;
+function lies(q, x, z, yaw = 0, up = 0.14, r = 3) {
+  const g = q.ground, a = (g(x + r, z) - g(x - r, z)) / (2 * r), b = (g(x, z + r) - g(x, z - r)) / (2 * r), tilt = Math.atan(Math.hypot(a, b)), way = tilt > 0.01 ? Math.atan2(-a, -b) : 0; let lift = 0;
+  for (const [u, v] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) lift = Math.max(lift, g(x + u * r, z + v * r) - g(x, z) - (a * u + b * v) * r);
+  return { ...pose(x, g(x, z) + lift + up, z, way, FLAT + (tilt > 0.01 ? tilt : 0), yaw - way), lies: true };
+}
+const tagAt = (x, z) => q => ({ p: [x, Math.max(q.ground(x, z), over(q, x + 0.8, z + 2.1, 1.3)) + 0.12, z], lies: true });
 // пятно на земле двумя поясами, чтобы земля не проступала бугром: edge(k, доля) — точка от середины до края
 const pool = (m, N, edge, o) => { for (let k = 0; k < N; k++) { m.tri(edge(0, 0), edge(k, 0.5), edge(k + 1, 0.5), o); m.quad(edge(k, 0.5), edge(k, 1), edge(k + 1, 1), edge(k + 1, 0.5), o); } };
 const ashes = (m, q, x, z, r = 1.6, seed = 1) => { m.push().move(x, q.ground(x, z), z); cinders(m, r, seed); m.pop(); };
@@ -46,12 +53,12 @@ const post = (m, x, z, y1, t, o, y0 = -0.6) => m.box(x - t, y0, z - t, x + t, y1
 // дыры — приказывали трижды. Створка сгорит, проход свободен, а на пороге лежит «закрыто»
 const creak = q => 0.2 * kick(q, 0.03, 0.85);
 const l3 = {
-  r: 11, eye: q => (q.ash ? [0, 1.5, 4] : [0, 9, 0.6]), hit: 'hinge', soft: 1.1, lv: 0.05, before: 0.9, live: true, tag: { p: [3.1, 6.4, 1] }, tagAsh: tagAt(4.6, 4.4),
+  r: 11, eye: q => (q.ash ? [0, 1.5, 4] : [0, 9, 0.6]), hit: 'hinge', soft: 1.1, lv: 0.05, before: 0.9, tag: { p: [3.1, 6.4, 1] }, tagAsh: tagAt(4.6, 4.4),
   feet: stand([[-6.4, 0, 2], [-2.3, 0, 2.4], [2.3, 0, 2.4], [6.4, 0, 2], [-12, 2.4, 2.2]], [[-6.4, 0, 2], [6.4, 0, 2]]),
   paper: {
     look: { w: 4.4, h: 5.9, curl: 0.18, ...FINE }, words: { ink: 'print', size: 0.4, lead: 0.6, top: 0.55, bottom: -1.1, left: -1.6, right: 1.6 },
     held(q) { const a = creak(q), r = -0.07 + 0.1 * kick(q, 0.1, 1.2) * Math.sin(q.open * 17) + sway(q, 0.03), u = 4.8 - 0.3 * Math.cos(r) + 2.5 * Math.sin(r), y = 11.7 - 0.3 * Math.sin(r) - 2.5 * Math.cos(r); return { p: [-4.4 + Math.cos(a) * u + 0.5 * Math.sin(a), y, 0.5 * Math.cos(a) - Math.sin(a) * u], yaw: a, pitch: 0, roll: r }; },
-    ash: q => lies(q, 0.2, 5, 0.16, 0.16, 3),
+    ash: q => lies(q, 0.2, 5, 0.16),
     draw(m, on, q) {
       print(m, on, q, 'Закон', 'book', 0.92, 0, 1.15, { al: 'c' }); stampOn(m, on, 0.75, -1.9, 1.35, 1.35, 0.2, true); stroke(m, on, [[-1.6, -1.8], [-1.1, -1.5], [-0.9, -2.1], [-0.5, -1.6], [-0.2, -1.9]], 0.1, own(m));
       for (const [x, y, r] of [[-1.75, 2.6, 0.5], [1.8, 2.5, -0.7], ...(q.state ? [[0.3, 2.5, 0.2]] : [])]) { const a = own(m); patch(m, on, x - 0.17, y - 0.17, x + 0.17, y + 0.17, a); stroke(m, on, [[x, y], [x + 0.3 * r, y - 0.36]], 0.07, a); }
@@ -85,7 +92,7 @@ const l12 = {
     const turn = q.open < 0 ? 0 : smooth(q.open / 0.6) - smooth((q.open - 3.1) / 0.7), leaf = (a, d, w = 3.7, h = 5.2) => { m.push().rotY(-a).move(1.9 * (d || 1), 2.65, 0); const on = sheet(m, { w, h, curl: 0.1, nx: 2, ny: 2 }); return on; };
     m.push().move(NOOK[0], over(q, ...NOOK, 1.5) + 0.1, NOOK[1]).rotX(-0.17);
     for (const [a, s] of [[LEAF_R, 1], [LEAF_L - Math.PI, -1]]) { m.push().rotY(-a).box(Math.min(0, s * 3.95), 0, -0.26, Math.max(0, s * 3.95), 5.45, -0.1, own(m, T(0.14))).pop(); leaf(a, s); m.pop(); }
-    const on = leaf(mix(LEAF_R + 0.05, LEAF_L - 0.05, turn)); let y = 1.75; for (const s of ['Углов', 'в комнате', 'пять.']) { hand(m, on, q, s, 0.62, -1.35, y, { seed: y * 7, w: 0.11 }); y -= 0.88; }
+    const on = leaf(mix(LEAF_R + 0.05, LEAF_L - 0.05, turn)); let y = 1.75; for (const s of ['Углов', 'в комнате', 'пять.']) { hand(m, on, q, s, 0.6, -1.45, y, { seed: y * 7, w: 0.11, fit: 2.95 }); y -= 0.88; }
     write(m, on, { text: q.text.split('пять.')[1] || '', ink: 'hand', near: q.near, size: 0.4, lead: 0.56, top: -0.75, bottom: -2.35, left: -1.35, right: 1.55, seed: 5 }); m.pop(); m.pop();
   },
 };
@@ -93,20 +100,20 @@ const l12 = {
 // ── l21 ── столик с доской, на клетках бусины вместо фигур, партия брошена посередине. Один стул придвинут — на него так и не сели; другой отодвинут. Протокол лежит под низкой
 const TOP = 10, CELL = 1.02, SQ = (c, r) => [-5.4 + (c + 0.5) * CELL, (r - 3.5) * CELL], SIDE_A = [[0, 0], [0, 2], [0, 5], [0, 7], [1, 1], [1, 4], [1, 6], [2, 2], [2, 6]], SIDE_B = [[7, 1], [7, 3], [7, 6], [7, 7], [6, 0], [6, 2], [6, 5], [5, 3], [5, 6]], MOVES = [[3, 5], [4, 4], [3, 3], [2, 4]];
 const STRING = Array.from({ length: 13 }, (_, k) => { const u = k / 12; return u < 0.72 ? [3.2 + 4.6 * u / 0.72, 0, -1.2 + 0.9 * Math.sin(u * 5)] : [7.9 + 0.1 * (u - 0.72), -(u - 0.72) * 13, -0.4]; });
-const bead = (m, x, y, z, o, r = 0.46) => m.push().move(x, y, z).lathe([[0, -r], [r, 0], [0, r]], 5, own(m, o)).pop();
+const bead = (m, q, x, y, z, o, r = 0.46) => { m.push().move(x, y, z); if (q.near) m.lathe([[r * 0.6, -r * 0.8], [r, -r * 0.1], [r * 0.82, r * 0.6], [0, r]], 7, { ...own(m, o), smooth: true }); else m.box(-r * 0.8, -r, -r * 0.8, r * 0.8, r * 0.7, r * 0.8, { ...own(m, o), skip: 'db' }); m.pop(); };
 function chair(m, o, w = 5.8, h = 6.4, b = 13.4) { const s = w / 2; post(m, -s + 0.4, s - 0.4, h, 0.34, o); post(m, s - 0.4, s - 0.4, h, 0.34, o); post(m, -s + 0.4, -s + 0.4, b, 0.34, o); post(m, s - 0.4, -s + 0.4, b, 0.34, o); m.box(-s, h - 0.5, -s, s, h + 0.2, s, own(m, o)); for (const y of [b - 2, b - 4.6]) m.box(-s + 0.6, y, -s + 0.2, s - 0.6, y + 1.5, -s + 0.6, own(m, o)); }
 const l21 = {
   r: 10, eye: q => (q.ash ? [0, 1, 1] : [0, 10, 0]), hit: 'shell', soft: 1.4, lv: 0.04, before: 0.75, onOpen: count, tag: { p: [6.6, 9.5, 5.4] }, tagAsh: tagAt(9, 5), feet: stand([[-3.4, 0, 4.6], [4, 0, 4.6], [-8.6, 0.4, 3], [14.4, -1.6, 3]]),
-  paper: { look: { w: 3.9, h: 5.2, curl: 0.16, ...FINE }, words: { ink: 'hand', size: 0.36, lead: 0.5, top: 0, bottom: -2.3, left: -1.55, right: 1.6 }, held: pose(5.6, TOP + 0.5, 0.9, -0.12, FLAT), ash: q => lies(q, 6.2, 2.2, -0.2), draw(m, on, q) { hand(m, on, q, 'Партия №7', 0.66, -1.6, 0.72, { fit: 3.3, seed: 7 }); stroke(m, on, [[-1.6, 0.46], [1.6, 0.5]], 0.07, own(m)); } },
+  paper: { look: { w: 3.9, h: 5.2, curl: 0.16, ...FINE }, words: { ink: 'hand', size: 0.36, lead: 0.5, top: 0, bottom: -2.3, left: -1.55, right: 1.6 }, held: pose(5.6, TOP + 0.5, 0.9, -0.12, FLAT), ash: q => lies(q, 6.2, 2.2, -0.2, ON_ASH), draw(m, on, q) { hand(m, on, q, 'Партия №7', 0.66, -1.6, 0.72, { fit: 3.3, seed: 7 }); stroke(m, on, [[-1.6, 0.46], [1.6, 0.5]], 0.07, own(m)); } },
   build(m, q) {
     const F = fire(q), g = (x, z) => (F.gone ? q.ground(x, z) + 0.05 : TOP * F.sit), WH = T(F.gone ? 0.7 : 0.9), BK = T(F.gone ? 0.24 : 0.1);
     if (F.gone) { ashes(m, q, 0, 0, 5, 3); ashes(m, q, -8.5, 0.4, 2, 8); ashes(m, q, 14.4, -1.6, 2, 12); } else {
       m.push().scale(1, F.sit, 1); m.box(-6.4, TOP - 0.7, -5.2, 8.2, TOP, 5.2, own(m, F.ink(WOOD))); for (const [x, z] of [[-5.6, -4.4], [7.4, -4.4], [7.4, 4.4], [-5.6, 4.4]]) post(m, x, z, TOP - 0.7, 0.45, F.ink(OLD)); m.push().move(-8.5, 0, 0.4).rotY(Math.PI / 2); chair(m, F.ink(OLD)); m.pop(); m.push().move(14.4, q.ground(14.4, -1.6), -1.6).rotY(-2.1); chair(m, F.ink(OLD)); m.pop();
       const a = own(m, F.ink(T(0.92))), b = own(m, T(0.04)), on = (x, z, y = 0.05) => [x, TOP + y, z], sq = (x0, z0, x1, z1, o, y) => m.quad(on(x0, z1, y), on(x1, z1, y), on(x1, z0, y), on(x0, z0, y), o); sq(-5.6, -4.3, -5.2 + 8 * CELL, 4.3, a, 0.04); for (let c = 0; c < 8; c++) for (let r = 0; r < 8; r++) if ((c + r) % 2) { const [x, z] = SQ(c, r); sq(x - CELL / 2, z - CELL / 2, x + CELL / 2, z + CELL / 2, b, 0.07); } m.pop(); }
-    const put = ([c, r], o, hop = 0) => { const [x, z] = SQ(c, r); bead(m, x, g(x, z) + 0.48 + hop, z, o); }; for (const s of SIDE_A) put(s, WH); for (const s of SIDE_B) put(s, BK);
+    const put = ([c, r], o, hop = 0) => { const [x, z] = SQ(c, r); bead(m, q, x, g(x, z) + 0.48 + hop, z, o); }; for (const s of SIDE_A) put(s, WH); for (const s of SIDE_B) put(s, BK);
     // ход: одна бусина скатилась на соседнюю клетку и там осталась
     const k = q.mem.k || 0, u = q.open < 0 ? 1 : smooth(q.open / 0.55), A = MOVES[(k + 3) % 4], B = MOVES[k % 4]; put(k ? [mix(A[0], B[0], u), mix(A[1], B[1], u)] : B, WH, 0.35 * Math.sin(Math.PI * u));
-    if (q.near) for (const [i, [x, y, z]] of STRING.entries()) bead(m, x, F.gone ? q.ground(x, z) + 0.4 : TOP * F.sit + 0.75 + y, F.gone ? z + 1.4 + 0.2 * y : z, i % 3 ? WH : BK, 0.34); else if (!F.gone) m.tube(STRING.filter((_, i) => i % 3 === 0).map(([x, y, z]) => [x, TOP + 0.75 + y, z]), 0.3, 4, own(m, WH));
+    if (q.near) for (const [i, [x, y, z]] of STRING.entries()) bead(m, q, x, F.gone ? q.ground(x, z) + 0.4 : TOP * F.sit + 0.75 + y, F.gone ? z + 1.4 + 0.2 * y : z, i % 3 ? WH : BK, 0.34); else if (!F.gone) m.tube(STRING.filter((_, i) => i % 3 === 0).map(([x, y, z]) => [x, TOP + 0.75 + y, z]), 0.3, 4, own(m, WH));
   },
 };
 
@@ -116,7 +123,7 @@ const CLIP = [[-0.2, -0.46], [-0.2, 0.34], [-0.06, 0.5], [0.12, 0.5], [0.26, 0.3
 const slopeAt = (H, r) => { let i = 0; while (i < H.length - 2 && r > H[i + 1][0]) i++; const [a, y0] = H[i], [b, y1] = H[i + 1]; return [y0 + (y1 - y0) * (r - a) / (b - a), Math.atan2(y0 - y1, b - a)]; };
 function clip(m, q, H, A, r, rot, o, k = 2.3, up = 0.16, tip = 0) { const [h, s] = slopeAt(H, r); m.push().rotY(A).move(0, h + up, r).rotX(FLAT + s + tip).rotZ(rot).scale(k); stroke(m, flat, q.near ? CLIP : CLIP_FAR, 0.07, own(m, o), 0); m.pop(); }
 const l37 = {
-  r: 9, eye: [0, 6, 1.5], hit: 'chain', soft: 2.2, lv: 0.03, before: 0.8, live: true, tag: tagAt(9.8, 5), tagAsh: tagAt(9.8, 5), feet: [[0, 0, 7]],
+  r: 9, eye: [0, 6, 1.5], hit: 'chain', soft: 2.2, lv: 0.03, before: 0.8, tag: tagAt(9.8, 5), tagAsh: tagAt(9.8, 5), feet: [[0, 0, 7]],
   paper: { look: { w: 4.8, h: 6.4, curl: 0.2, ...FINE }, held: pose(0.2, 9.3, 0.9, 0.12, -0.66, 0.05), ash: pose(0.3, 6.4, 1, -0.1, -0.9),
     // машинный столбец: строки ровные до знака, поля одинаковые — человек так не печатает
     words: { size: 0.38, lead: 0.5, top: 1.05, bottom: -2.5, left: -1.9, right: 1.9 }, draw(m, on, q) { print(m, on, q, 'Рапорт', 'type', 0.7, 0, 1.75, { al: 'c' }); } },
@@ -148,9 +155,9 @@ const l40 = {
 // ── l41 ── тест на половине листа, под кнопкой. Галочку в обоих квадратиках стирали и ставили снова. Поднимет ветром — с оборота третий, пустой
 const box = (m, on, x, y, s, a, up) => stroke(m, on, [[x - s, y - s], [x + s, y - s], [x + s, y + s], [x - s, y + s], [x - s, y - s]], 0.1, a, up), tick = (m, on, x, y, s, w, a) => stroke(m, on, [[x - s * 0.8, y + s * 0.1], [x - s * 0.1, y - s * 0.7], [x + s * 1.2, y + s * 1.3]], w, a, 0.05);
 const l41 = {
-  r: 6, eye: q => (q.ash ? [0, 1, 2] : [0, 8.6, 0.6]), hit: 'string', soft: 3, lv: 0.015, before: 1, tag: { p: [0.5, 5.7, 0.7], yaw: 0.2, string: 0.9 }, tagAsh: tagAt(3.6, 3), feet: stand([[0, 0, 0.9]]),
+  r: 6, eye: q => (q.ash ? [0.6, 1, 4] : [0, 8.6, 0.6]), hit: 'string', soft: 3, lv: 0.015, before: 1, tag: { p: [0.5, 5.7, 0.7], yaw: 0.2, string: 0.9 }, tagAsh: tagAt(4.6, 4.8), feet: stand([[0, 0, 0.9]]),
   paper: { look: { w: 5.8, h: 4.2, curl: 0.2, torn: 'b' }, words: { size: 0.4, lead: 0.6, top: 0.85, bottom: 0.2, left: -2.4, right: 2.5 },
-    held(q) { const a = -2.75 * (smooth((q.open < 0 ? 0 : q.open) / 0.4) - smooth((Math.max(0, q.open) - 0.95) / 0.35)) - 0.05 + sway(q, 0.05), h = 1.9; return pose(0.1, 10.9 - h * Math.cos(a), 0.95 - h * Math.sin(a), 0, a, 0.03); }, ash: q => lies(q, 0.4, 2, -0.24),
+    held(q) { const a = -2.75 * (smooth((q.open < 0 ? 0 : q.open) / 0.4) - smooth((Math.max(0, q.open) - 0.95) / 0.35)) - 0.05 + sway(q, 0.05), h = 1.9; return pose(0.1, 10.9 - h * Math.cos(a), 0.95 - h * Math.sin(a), 0, a, 0.03); }, ash: q => lies(q, 0.6, 4.5, -0.24),
     draw(m, on, q) { const a = own(m); print(m, on, q, 'Тест', 'type', 0.62, -2.4, 1.3); for (const [x, s] of [[-2.05, 'да'], [0.3, 'нет']]) { box(m, on, x, -0.9, 0.5, a); for (const [dx, dy] of [[-0.2, -0.16], [-0.14, 0.02]]) tick(m, on, x + dx, -0.95 + dy, 0.42, 0.05, a); tick(m, on, x + 0.08, -0.85, 0.6, 0.2, a); print(m, on, q, s, 'type', 0.6, x + 0.8, -1.15); }
       box(m, on, 0, 0.1, 0.62, own(m), -0.05); if (!q.state) m.push().move(0, 1.85, 0.03).rotX(Math.PI / 2).lathe([[0.34, 0], [0.28, 0.14], [0, 0.18]], 7, own(m)).pop(); else patch(m, on, -0.1, 1.8, 0.1, 2, a); } },
   build(m, q) { const F = fire(q); if (F.gone) { ashes(m, q, 0, 0, 1.3, 4); return; } m.push().rotZ(0.03).scale(1, F.sit, 1); m.taper(-0.75, -0.75, 0.75, 0.75, -1.2, -0.6, -0.6, 0.6, 0.6, 12.4, own(m, F.ink(WOOD))); m.pop(); },
@@ -159,14 +166,14 @@ const l41 = {
 // ── l45 ── скала с флажком: её и присоединили. Указ прижат ею. Вокруг мокро, а дальше по земле — две черты: докуда лёд доходил раньше
 const SHORE = (q, A, r, up) => { const d = r * (1 + 0.09 * Math.sin(2 * A + 1.1) + 0.07 * Math.sin(3 * A + 2.4) + 0.03 * Math.sin(7 * A)), x = -0.4 + Math.sin(A) * d * 1.2, z = 1 + Math.cos(A) * d; return [x, q.ground(x, z) + up, z]; };
 const l45 = {
-  r: 11, eye: [0, 3, 3], hit: 'string', soft: 3.4, lv: 0.025, before: 0.8, live: true, tag: tagAt(6.4, 7.6), tagAsh: tagAt(6.4, 7.6), feet: [[-0.8, -2, 5.2]],
+  r: 11, eye: [0, 3, 3], hit: 'string', soft: 3.4, lv: 0.025, before: 0.8, tag: tagAt(6.4, 7.6), tagAsh: tagAt(6.4, 7.6), feet: [[-0.8, -2, 5.2]],
   build(m, q) {
     const N = 26, P = (k, r, up) => SHORE(q, k / N * TAU, r, up), wet = { tone: 0.03, code: C.GROUND, emis: 0, id: m.id() };
     pool(m, N, (k, u) => P(k, 9.4 * u, 0.12), wet); for (const r of [11.4, 13.8]) { const a = own(m, PAPER); for (let k = 0; k < N; k++) m.quad(P(k, r, 0.12), P(k + 1, r, 0.12), P(k + 1, r + 0.11, 0.12), P(k, r + 0.11, 0.12), a); }
     m.push().move(-0.8, q.ground(-0.8, -2) - 0.4, -2); rock(m, 5.6, 6, 4, soot(T(0.62), q)); m.pop();
     // флажок висит тряпкой; дёрнуло — развернулся, и обвис снова
     const top = 15, F = fire(q); m.tube([[-1.4, 4.6, -2], [-1.1, top, -1.9]], 0.16, 5, own(m, T(0.12))); if (!F.gone) { const k = kick(q, 0, 0.78), b = own(m, F.ink(T(0.6))), S = (i, j) => { const fly = [1.3 * i, -1.6 * j, 0.32 * Math.sin(i * 1.4 - q.t * 11) * i * 0.5], sag = [0.1 + [0, 0.5, 0.95, 1.25, 1.35][i] - 0.12 * j, -1.6 * j - [0, 0.75, 1.7, 2.75, 3.6][i] * (1 - 0.1 * j), [0, 0.45, -0.3, 0.4, -0.15][i]]; return [-1.1 + mix(sag[0], fly[0], k), top - 0.2 + mix(sag[1], fly[1], k), -1.9 + mix(sag[2], fly[2], k)]; }; for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) m.quad(S(i, j + 1), S(i + 1, j + 1), S(i + 1, j), S(i, j), b); }
-    page(m, q, lies(q, 0.8, 5.9, -0.1, 0.24), { w: 5, h: 6.8, curl: 0.14, ...FINE }, { ink: 'print', size: 0.42, lead: 0.62, top: 0.3, bottom: -1.4, left: -1.8, right: 1.8 }, (m2, on) => { const a = own(m2); for (const [d, w] of [[0.24, 0.12], [0.46, 0.06]]) stroke(m2, on, [[-2.5 + d, -3.4 + d], [2.5 - d, -3.4 + d], [2.5 - d, 3.4 - d], [-2.5 + d, 3.4 - d], [-2.5 + d, -3.4 + d]], w, a); print(m2, on, q, 'Указ', 'book', 1.05, 0, 0.95, { al: 'c' }); stampOn(m2, on, 1.1, -2, 1.4, 1.4, 0.1, true); stroke(m2, on, [[-1.7, -2], [-1.2, -1.6], [-1, -2.3], [-0.6, -1.7], [-0.4, -2.2], [0, -1.9]], 0.1, a); });
+    page(m, q, lies(q, 0.8, 5.9, -0.1, 0.24, 3.2), { w: 5, h: 6.8, curl: 0.14, ...FINE }, { ink: 'print', size: 0.42, lead: 0.62, top: 0.3, bottom: -1.4, left: -1.8, right: 1.8 }, (m2, on) => { const a = own(m2); for (const [d, w] of [[0.24, 0.12], [0.46, 0.06]]) stroke(m2, on, [[-2.5 + d, -3.4 + d], [2.5 - d, -3.4 + d], [2.5 - d, 3.4 - d], [-2.5 + d, 3.4 - d], [-2.5 + d, -3.4 + d]], w, a); print(m2, on, q, 'Указ', 'book', 1.05, 0, 0.95, { al: 'c' }); stampOn(m2, on, 1.1, -2, 1.4, 1.4, 0.1, true); stroke(m2, on, [[-1.7, -2], [-1.2, -1.6], [-1, -2.3], [-0.6, -1.7], [-0.4, -2.2], [0, -1.9]], 0.1, a); });
   },
 };
 
@@ -178,8 +185,8 @@ function thumb(m, on, q, x, y) {
   if (drop > 0) { stroke(m, on, [[x + 0.1, y - 1.05], [x + 0.13, y - 1.1 - 0.95 * drop]], 0.13, wet, 0.05); patch(m, on, x, y - 1.32 - 0.95 * drop, x + 0.27, y - 1.02 - 0.95 * drop, wet, 0.05); }
 }
 const l51 = {
-  r: 9, eye: q => (q.ash ? [0, 1, 2] : [0, 13, 0]), hit: 'string', soft: 4, lv: 0.012, before: 0.9, live: true, onOpen: count, tag: { p: [4.7, 10, 3.3] }, tagAsh: tagAt(6.4, 4.6), feet: stand([[0, 0, 2.6]], [[-3, 1.4, 2.4]]),
-  paper: { look: { w: 4.5, h: 6, curl: 0.2 }, words: null, held: { p: onDesk(2.45, 0.1, 0.55), yaw: 0, pitch: DA, roll: 0 }, ash: q => lies(q, 3.6, 3.6, 0.3), draw(m, on, q) { thumb(m, on, q, 0.55, -0.55); } },
+  r: 9, eye: q => (q.ash ? [0, 1, 2] : [0, 13, 0]), hit: 'string', soft: 4, lv: 0.012, before: 0.9, onOpen: count, tag: { p: [4.7, 10, 3.3] }, tagAsh: tagAt(6.4, 4.6), feet: stand([[0, 0, 2.6]], [[-3, 1.4, 2.4]]),
+  paper: { look: { w: 4.5, h: 6, curl: 0.2 }, words: null, held: { p: onDesk(2.45, 0.1, 0.55), yaw: 0, pitch: DA, roll: 0 }, ash: q => lies(q, 3.6, 3.8, 0.3), draw(m, on, q) { thumb(m, on, q, 0.55, -0.55); } },
   build(m, q) {
     const F = fire(q), left = (on, w) => { const a = own(m); for (let k = 0; k < (q.near ? 9 : 5); k++) { const y = 2.2 - k * (q.near ? 0.52 : 0.95); stroke(m, on, [[-w, y], [-w + 0.7, y]], 0.16, a); stroke(m, on, [[-w + 1, y], [-w + 1 + 1.6 * (0.5 + 0.5 * roll(51, k)), y]], 0.16, a); stroke(m, on, [[w - 0.6, y], [w, y]], 0.16, a); } };
     if (F.gone) { ashes(m, q, 0, -1, 2.4, 6); m.push().move(-3, over(q, -3, 1.4, 2), 1.4).rotY(0.25); m.box(-2.4, 0, -3.1, 2.4, 0.2, 3.1, own(m, T(0.08))); m.box(-2.25, 0.2, -2.95, 2.25, 1.5, 2.95, own(m, PAPER)); for (const y of [0.55, 0.9, 1.2]) m.box(-2.27, y, 2.9, 2.27, y + 0.06, 2.97, own(m)); m.push().move(0, 1.53, 0).rotX(FLAT); left((x, y, up = 0.04) => [x, y, up], 1.7); m.pop(); m.pop(); return; }
@@ -193,14 +200,14 @@ const l51 = {
 // ── l53 ── вырезка в луже: заголовок цел, остальное прочла вода. Толкнёшь — повернётся и встанет по-новому. Высохла лужа — вырезка присохла
 const HEADLINE = ['THE SOCIAL RESPONSIBILITY', 'OF BUSINESS IS TO', 'INCREASE ITS PROFITS'];
 const l53 = {
-  r: 9, eye: [0, 0.6, 0.4], hit: 'clay', soft: 2.2, lv: 0.03, before: 0.95, live: true, onOpen: count, tag: tagAt(9.4, 5), tagAsh: tagAt(9.4, 5),
+  r: 9, eye: [0, 0.6, 0.4], hit: 'clay', soft: 2.2, lv: 0.03, before: 0.95, onOpen: count, tag: tagAt(9.4, 5), tagAsh: tagAt(9.4, 5),
   build(m, q) {
     const N = 26, R = (k, d, up = 0.09, even = false) => { const A = k / N * TAU, e = even ? d : d * (1 + 0.1 * Math.sin(2 * A + 0.7) + 0.08 * Math.sin(3 * A + 2) + 0.03 * Math.sin(6 * A)), x = Math.sin(A) * e * (even ? 1.12 : 1.3), z = Math.cos(A) * e; return [x, q.ground(x, z) + up, z]; }, w = q.ash ? haze(m, 0.36) : { tone: 0.3, code: C.WATER, emis: 0, id: m.id() };
     pool(m, N, (k, u) => R(k, 8 * u, 0.1), w);
     if (q.ash) { const a = own(m); for (let k = 0; k < 7; k++) { const A = k * 0.9 + roll(53, k), P = [4.4, 5.6, 6.9].map((d, i) => { const x = Math.sin(A + 0.16 * (i % 2)) * d * 1.2, z = Math.cos(A + 0.16 * (i % 2)) * d; return [x, q.ground(x, z) + 0.14, z]; }); m.tube(P, 0.07, 3, a); } }
     else if (q.open >= 0 && q.open < 1.7) for (const [t0, a] of [[0.05, own(m, PAPER)], [0.4, own(m, PAPER)]]) { const u = (q.open - t0) / 1.25; if (u > 0 && u < 1) for (let k = 0; k < N; k++) m.quad(...[[k, 0], [k + 1, 0], [k + 1, 1], [k, 1]].map(([j, e]) => R(j, 4 + 2.9 * u + e * (0.03 + 0.15 * (1 - u)), 0.12, true)), a); }
-    const k = q.mem.k || 0, a = 0.13 + 0.62 * (q.ash ? 0 : q.open < 0 ? k : k - 1 + smooth(q.open / 1.5)) + (q.ash ? 0 : sway(q, 0.02)), y = over(q, 0, 0, 3) + (q.ash ? 0.12 : 0.17);
-    page(m, q, pose(0, y, 0.2, a, FLAT), { w: 9, h: 7.8, curl: q.ash ? 0.7 : 0.03, torn: 'lrtb', nx: 5 }, null, (m2, on) => {
+    const k = q.mem.k || 0, a = 0.13 + 0.62 * (q.ash ? 0 : q.open < 0 ? k : k - 1 + smooth(q.open / 1.5)) + (q.ash ? 0 : sway(q, 0.02));
+    page(m, q, lies(q, 0, 0.2, a, 0.22, 5), { w: 9, h: 7.8, curl: q.ash ? 0.7 : 0.03, torn: 'b', nx: 5 }, null, (m2, on) => {
       const c = own(m2); stroke(m2, on, [[-3.9, 3.05], [3.8, 3.05]], 0.07, c); stroke(m2, on, [[-3.9, 0.55], [3.8, 0.55]], 0.09, c); HEADLINE.forEach((s, i) => print(m2, on, q, s, 'poster', 0.62, -3.85, 2.3 - i * 0.78, { fit: i ? 0 : 7.6 }));
       const rows = q.near ? 7 : 3, lead = q.near ? 0.5 : 1.1; for (let g = 0; g < 3; g++) { const x0 = -3.85 + g * 2.65, x1 = x0 + 2.35; if (q.near) write(m2, on, { text: q.text, ink: 'print', size: 0.3, lead: 0.42, top: 0.2, bottom: -9, max: 1 + (g !== 1), left: x0, right: x1 }); // верхние строки ещё держатся, ниже — каша
         for (let i = q.near ? 1 : 0; i < rows; i++) { const t = i / rows, b = haze(m2, 0.2 + 0.4 * t), yy = 0.2 - i * lead - 0.2 * roll(g, i), l = x0 + 0.5 * t * roll(i, g), r = x1 - 0.7 * roll(g + 5, i) * t, H = 0.1 + 0.2 * t; m2.poly([on(l, yy - H, 0.04), on(mix(l, r, 0.5), yy - H * (1 + roll(i, 3)), 0.04), on(r, yy - H * 0.6, 0.04), on(r + 0.1, yy + H * 0.7, 0.04), on(mix(l, r, 0.4), yy + H * (0.6 + roll(i, 4)), 0.04), on(l - 0.05, yy + H, 0.04)], b); } }
@@ -217,7 +224,7 @@ const l68 = {
       m.box(-1.8, 2.7, 7.7, 1.8, 4.3, 7.85, own(m, T(0.2))); m.quad([-1.5, 2.95, 7.9], [1.5, 2.95, 7.9], [1.5, 4.05, 7.9], [-1.5, 4.05, 7.9], own(m, PAPER)); m.tube([[-0.7, 1.9, 7.7], [-0.6, 1.3, 8.3], [0.6, 1.3, 8.3], [0.7, 1.9, 7.7]], 0.15, 4, own(m, T(0.14))); m.pop(); }
     else { ashes(m, { ground: () => 0.5 }, 2.6, 4, 2, 4); ashes(m, { ground: () => 0.5 }, -2.8, -4, 2, 9); }
     m.tube([[0, 0.9, -8.2], [0, 0.9, 8.1]], 0.16, 5, own(m, T(0.2))); m.push().move(0, 0.9, 8.1).lathe([[0.01, -0.4], [0.45, -0.2], [0.45, 0.2], [0.01, 0.4]], 6, own(m, T(0.3))).pop();
-    const card = (z, a, y0) => { const y1 = y0 + 3.9 * Math.cos(a), z1 = z + 3.9 * Math.sin(a); m.quad([-2.7, y0, z], [2.7, y0, z], [2.7, y1, z1], [-2.7, y1, z1], own(m, PAPER)); }, step = q.near ? 1 : 3, low = F.gone ? 0.75 : 0.5;
+    const card = (z, a, y0) => { const y1 = y0 + 3.9 * Math.cos(a), z1 = z + 3.9 * Math.sin(a); const o = own(m, PAPER); m.quad([-2.7, y0, z], [2.7, y0, z], [2.7, y1, z1], [-2.7, y1, z1], o); m.quad([-2.7, y1, z1], [2.7, y1, z1], [2.7, y1, z1 - 0.17], [-2.7, y1, z1 - 0.17], o); }, step = q.near ? 1 : 3, low = F.gone ? 0.75 : 0.5;
     for (let i = 0; i < 23; i += step) { card(0.75 + i * 0.205, F.gone ? 1.2 : fan(i), low); card(-0.75 - i * 0.205, F.gone ? -1.2 : -0.5, low); }
     page(m, q, pose(0, 4.4 + (F.gone ? 0.3 : 0), 0, 0, -0.03), { w: 5.4, h: 4.3, curl: 0.05, nx: 3, ny: 3 }, { size: 0.32, lead: 0.42, top: 0.55, bottom: -1.7, left: -2.35, right: 2.4 }, (m2, on) => { print(m2, on, q, '47', 'type', 0.95, -2.35, 0.95); stroke(m2, on, [[-0.5, 1.2], [2.35, 1.2]], 0.07, own(m2)); }); m.pop();
   },
@@ -226,7 +233,7 @@ const l68 = {
 // ── l73 ── пять копий одного листа на верёвке: на первой печать и подпись, на каждой следующей хуже, последняя — каша, но в рамке. Держат прищепки
 const COPIES = [-13.6, -6.8, 0, 6.8, 13.6], lineY = x => 13 - 1.7 * (1 - (x / 19) ** 2);
 const copyHeld = (q, i) => { const x = COPIES[i], a = q.ash ? 0 : 0.12 * Math.sin(q.t * 1.8 + x * 0.3) * (q.near && !q.calm ? 0.6 + 2 * q.wind : 0.3) + 0.55 * kick(q, 0.09 * i, 0.75 + 0.09 * i); return pose(x, lineY(x) - 3.25 * Math.cos(a), 3.25 * Math.sin(a), 0, -a); };
-const copyAsh = (q, i) => lies(q, COPIES[i] * 0.86, 1.6 + 0.9 * roll(i, 4), 0.3 * (roll(i, 3) - 0.5), 0.14 + 0.02 * i, 1.5);
+const copyAsh = (q, i) => lies(q, COPIES[i] * 0.86, 1.6 + 0.9 * roll(i, 4), 0.3 * (roll(i, 3) - 0.5), 0.14 + 0.02 * i);
 function copy(m, on, q, i) {
   const a = own(m), bad = i / 4, F = 0.1 + 0.05 * i, skew = [0, 0.012, -0.03, 0.05, 0.02][i], tilt = (x, y) => [x + y * skew, y - x * skew], lean = Object.assign((x, y, up) => on(...tilt(x, y), up), { w: on.w, h: on.h });
   stroke(m, lean, [[-2, -2.75], [2, -2.75], [2, 2.75], [-2, 2.75], [-2, -2.75]], F, a);
@@ -238,7 +245,7 @@ function copy(m, on, q, i) {
   const n = q.near ? [0, 6, 20, 46, 90][i] : [0, 0, 6, 14, 26][i], B = i === 4 ? 0.36 : 0.12; for (let k = 0; k < n; k++) { const x = -1.8 + 3.6 * roll(q.seed + i, k), y = -2.5 + 5 * roll(q.seed + i + 9, k), s = B * (0.45 + roll(k, i)) * (q.near ? 1 : 1.5); patch(m, on, x - s, y - s * 0.55, x + s, y + s * 0.55, a, 0.04 + 0.002 * (k % 3)); }
 }
 const l73 = {
-  r: 14, eye: q => (q.ash ? [0, 1, 2] : [0, 8.5, 0]), reach: 70, hit: 'plank', soft: 1.6, before: 0.95, live: true, tag: { p: [18.5, 11.6, 0.8] }, tagAsh: tagAt(16.5, 3.6), feet: stand([[-19, 0, 1.2], ...COPIES.map(x => [x, 0, 2.2]), [19, 0, 1.2]]),
+  r: 14, eye: q => (q.ash ? [0, 1, 2] : [0, 8.5, 0]), reach: 70, hit: 'plank', soft: 1.6, before: 0.95, tag: { p: [18.5, 11.6, 0.8] }, tagAsh: tagAt(16.5, 3.6), feet: stand([[-19, 0, 1.2], ...COPIES.map(x => [x, 0, 2.2]), [19, 0, 1.2]]),
   paper: COPIES.map((x, i) => ({ look: { w: 4.8, h: 6.4, curl: 0.26, ...FINE }, words: null, held: q => copyHeld(q, i), ash: q => copyAsh(q, i), draw: (m, on, q) => copy(m, on, q, i) })),
   build(m, q) {
     const F = fire(q); if (F.gone) for (const s of [-1, 1]) ashes(m, q, s * 19, 0, 1.5, 3 + s);
@@ -259,7 +266,7 @@ const l74 = {
     const F = fire(q); if (F.gone) { ashes(m, q, -10.6, 0, 1.6, 2); ashes(m, q, 10.6, 0, 1.6, 7); ashes(m, q, 1, -0.6, 3, 5); } else { m.push().scale(1, F.sit, 1); for (const s of [-1, 1]) post(m, s * 10.6, -0.7, 17.6, 0.6, F.ink(OLD)); for (let k = 0; k < 3; k++) m.box(-12.2 + 0.4 * roll(74, k), 6.6 + k * 3.4, -0.35, 12.2 - 0.4 * roll(75, k), 9.9 + k * 3.4, 0.35, own(m, F.ink(T(0.3 + 0.08 * (k % 2))))); m.pop(); }
     const lost = q.near ? Math.min(4, (q.mem.k || 0) + (q.got && !q.mem.k ? 1 : 0)) : 1, shake = kick(q, 0, 0.8);
     FRAMES.forEach((x, i) => {
-      m.push(); if (F.gone) at(m, lies(q, frameAsh[i][0], frameAsh[i][1], frameAsh[i][2], 0.3)); else m.move(x, 15.2 * F.sit, 0.55).rotZ(0.13 * shake * Math.sin(q.open * 13 + i * 1.4) + [0.012, -0.02, 0.03][i]).scale(1, F.sit, 1).move(0, -3.8, 0);
+      m.push(); if (F.gone) at(m, lies(q, frameAsh[i][0], frameAsh[i][1], frameAsh[i][2], ON_ASH, 3.4)); else m.move(x, 15.2 * F.sit, 0.55).rotZ(0.13 * shake * Math.sin(q.open * 13 + i * 1.4) + [0.012, -0.02, 0.03][i]).scale(1, F.sit, 1).move(0, -3.8, 0);
       const O = own(m, soot(T(0.86), q)); for (const [x0, y0, x1, y1] of [[-3.1, 2.8, 3.1, 3.5], [-3.1, -3.5, 3.1, -2.8], [-3.1, -2.8, -2.5, 2.8], [2.5, -2.8, 3.1, 2.8]]) m.box(x0, y0, -0.1, x1, y1, 0.32, { ...O, skip: 'b' });
       if (!F.gone) m.tube([[-1.6, 3.5, 0.1], [0, 4.5, 0.1], [1.6, 3.5, 0.1]], 0.08, 3, own(m, T(0.5)));
       if (i === 0 && !F.gone) { const a = haze(m, 0.1); m.quad([-2.5, -2.8, -0.02], [2.5, -2.8, -0.02], [2.5, 2.8, -0.02], [-2.5, 2.8, -0.02], a); const c = own(m, PAPER); m.tri([-2.1, 2.4, 0.03], [-2.1, 1.5, 0.03], [-1.1, 2.4, 0.03], c); m.tri([2.1, -2.4, 0.03], [2.1, -1.7, 0.03], [1.4, -2.4, 0.03], c); }
@@ -274,7 +281,7 @@ const l74 = {
 // ── l75 ── столб с объявлением. Бахрома снизу оборвана вся, до последнего язычка, ровно. На столбе — клочки прежних; держит клей
 const POLE = 2.3, wrap = (y0, R = POLE) => Object.assign((x, y, up = 0.035) => [Math.sin(x / R) * (R + 0.06 + up), y0 + y, Math.cos(x / R) * (R + 0.06 + up)], { w: 6, h: 6.4 });
 const l75 = {
-  r: 8, eye: [0, 16, 2.4], reach: 66, view: 170, hit: 'plank', soft: 2.4, lv: 0.03, before: 0.8, live: true, tag: { p: [1.4, 12.2, 2.5], yaw: 0.35, string: 0.9 }, tagAsh: { p: [1.4, 12.2, 2.5], yaw: 0.35, string: 0.9 }, feet: [[0, 0, 2.6]],
+  r: 8, eye: [0, 16, 2.4], reach: 66, view: 170, hit: 'plank', soft: 2.4, lv: 0.03, before: 0.8, tag: { p: [1.4, 12.2, 2.5], yaw: 0.35, string: 0.9 }, tagAsh: { p: [1.4, 12.2, 2.5], yaw: 0.35, string: 0.9 }, feet: [[0, 0, 2.6]],
   build(m, q) {
     const S = o => soot(o, q, 0.3), H = q.ash ? 33 : 47, n = 10; m.push().rotZ(0.025); m.lathe([[POLE + 0.35, -1], [POLE, 1.5], [POLE, 22], [POLE * 0.9, H - 4], [q.ash ? 0.7 : POLE * 0.86, H]], n, { ...own(m, S(T(0.4))), smooth: true, cap: 'u' });
     if (!q.ash) { for (const [e, y] of [[1, 43.6], [-1, 41.4], [1, 39.2], [-1, 37]]) { m.tube([[e * 1.8, y, 0], [e * 3.6, y - 0.3, 0], [e * 4.2, y + 0.7, 0]], 0.22, 4, own(m, T(0.14))); m.push().move(e * 4.2, y + 0.6, 0).lathe([[0.3, 0], [0.8, 0.6], [0.5, 1.3], [0.75, 1.9], [0, 2.4]], 6, own(m, WHITE)).pop(); }
@@ -293,7 +300,7 @@ const l75 = {
 const LIDP = [0, 11, -1.4], LA = FLAT + 0.2, onLid = (x, y, z) => [LIDP[0] + x, LIDP[1] + y * Math.cos(LA) - z * Math.sin(LA), LIDP[2] + y * Math.sin(LA) + z * Math.cos(LA)];
 const l79 = {
   r: 10, eye: q => (q.ash ? [0, 0.8, 1.4] : [0, 10.8, -1]), hit: 'cup', soft: 1.2, lv: 0.035, before: 0.95, tag: { p: [6.4, 9.6, 2.4] }, tagAsh: tagAt(8.6, 0.4), feet: stand([[-3.4, 1.8, 5.6], [3.4, 1.8, 5.6]]),
-  paper: { look: { w: 9.6, h: 6, curl: 0.1, fold: -0.24, nx: 4 }, held: { p: onLid(-0.6, 0.1, 0.32), yaw: 0, pitch: LA, roll: 0.03 }, ash: q => lies(q, -0.4, 1.4, 0.12, 0.34, 3),
+  paper: { look: { w: 9.6, h: 6, curl: 0.1, fold: -0.24, nx: 4 }, held: { p: onLid(-0.6, 0.1, 0.32), yaw: 0, pitch: LA, roll: 0.03 }, ash: q => lies(q, -0.4, 1.4, 0.12, ON_ASH, 4.6),
     words: { ink: 'hand', size: 0.38, lead: 0.5, top: 2.2, bottom: -2.6, left: -4.5, right: -2.9 },
     draw(m, on, q) { const a = own(m), n = q.near ? 10 : 5; for (let k = 0; k <= n; k++) stroke(m, on, [[-4.6, 2.5 - 5 * k / n], [-0.3, 2.5 - 5 * k / n]], 0.05, a); for (const x of q.near ? [-2.8, -2.45, -2.1, -1.75, -1.4, -1.05, -0.7] : [-2.8, -1.4]) stroke(m, on, [[x, -2.5], [x, 2.5]], 0.05, a); stroke(m, on, [[0, -2.95], [0, 2.95]], 0.08, a);
       if (q.near) for (let k = 0; k < 16; k++) { const x = -2.62 + 0.35 * Math.floor(6 * roll(85, k)), y = 2.25 - 0.5 * Math.floor(10 * roll(86, k)); stroke(m, on, [[x - 0.07, y - 0.12], [x + 0.08, y + 0.12]], 0.09, a); }
@@ -312,7 +319,7 @@ const l79 = {
 
 // ── l81 ── словарик толщиной в палец, на цепочке, как телефонная книга в будке: чтобы не унесли. Срок хранения — до лета
 const l81 = {
-  r: 6, eye: q => (q.ash ? [0.5, 1, 2.6] : [0, 9.6, 1.6]), hit: 'chain', soft: 1.6, lv: 0.035, before: 0.95, live: true, tag: { p: [2.3, 7.7, 3.4], yaw: 0.15 }, tagAsh: tagAt(5.2, 4), feet: stand([[0, 0, 1.3]]),
+  r: 6, eye: q => (q.ash ? [0.5, 1, 2.6] : [0, 9.6, 1.6]), hit: 'chain', soft: 1.6, lv: 0.035, before: 0.95, tag: { p: [2.3, 7.7, 3.4], yaw: 0.15 }, tagAsh: tagAt(5.2, 4), feet: stand([[0, 0, 1.3]]),
   build(m, q) {
     const F = fire(q), O = q.open, turn = O < 0 ? 0 : 2.75 * (smooth(O / 0.32) - (O < 0.62 ? 0 : cl((O - 0.62) / 0.13) ** 2)), steel = T(0.6);
     // звенья — через одно поперёк
@@ -330,11 +337,11 @@ const l81 = {
 const wob = q => { const u = q.state || q.open < 0 || q.open > 1.6 ? 0 : 0.3 * Math.exp(-2.2 * q.open) * smooth(q.open / 0.08), f = 1.1 + q.open * 11; return [0.03 + u * Math.cos(f), -0.045 + u * Math.sin(f), u]; }, tipped = (q, [x, y, z]) => { const [a, b, u] = wob(q), X = x * Math.cos(b) - y * Math.sin(b), Y = x * Math.sin(b) + y * Math.cos(b); return [X, Y * Math.cos(a) - z * Math.sin(a) + 0.8 * u, Y * Math.sin(a) + z * Math.cos(a)]; };
 // бирка висит на гвозде HOOK и качается по-своему: d — на сколько ниже гвоздя
 const HOOK = [2.6, 11.9, 0.8], TWINE = 5, hung = (q, d) => { const [x, y, z] = tipped(q, HOOK), a = sway(q, 0.05, 0.9) + 1.1 * wob(q)[2] * Math.sin(Math.max(0, q.open) * 8); return [[x + Math.sin(a) * d, y - Math.cos(a) * d, z + 0.12], a]; };
-const KNOTS = [T(0.08), T(0.5), PAPER], knot = (m, [x, y, z], o, side) => { m.push().move(x, y, z).lathe([[0, -0.42], [0.36, 0], [0, 0.42]], 6, own(m, o)).pop(); for (const e of [0.34, -0.3]) m.tube([[x, y, z], [x + side * 0.72, y + e, z + 0.05]], 0.075, 3, own(m, o)); };
+const KNOTS = [T(0.08), T(0.5), PAPER], knot = (m, [x, y, z], o, side) => { m.push().move(x, y, z).lathe([[0.16, -0.36], [0.36, -0.14], [0.36, 0.14], [0.16, 0.36], [0, 0.38]], 6, { ...own(m, o), smooth: true }).pop(); for (const e of [0.34, -0.3]) m.tube([[x, y, z], [x + side * 0.72, y + e, z + 0.05]], 0.075, 3, own(m, o)); };
 const twine = (m, a, b, bow = 0) => { const P = u => a.map((v, i) => mix(v, b[i], u) + (i === 0 ? bow * Math.sin(Math.PI * u) : 0)); m.tube([0, 0.25, 0.5, 0.75, 1].map(P), 0.1, 3, own(m, PAPER)); KNOTS.forEach((o, k) => knot(m, P(0.8 - 0.3 * k), o, k % 2 ? -1 : 1)); };
 const eg_И3 = {
-  r: 7, eye: q => (q.ash ? [0, 1, 2] : [1.4, 7, 1]), hit: 'plank', soft: 1.8, lv: 0.035, before: 0.9, tag: tagAt(-4.4, 3), tagAsh: tagAt(4.8, 3.6), feet: stand([[0, 0, 1.2]]),
-  paper: { look: { w: 6.8, h: 4.1, curl: 0.1, ...FINE }, words: { ink: 'hand', size: 0.42, lead: 0.62, top: -0.3, bottom: -1.8, left: -2.8, right: 2.9 }, held(q) { const [p, a] = hung(q, TWINE + 1.6); return { p, yaw: 0, pitch: 0, roll: a }; }, ash: q => lies(q, 0.3, 2.2, 0.22),
+  r: 7, eye: q => (q.ash ? [0.4, 1, 3] : [1.4, 7, 1]), hit: 'plank', soft: 1.8, lv: 0.035, before: 0.9, tag: tagAt(-4.4, 3), tagAsh: tagAt(4.8, 4.4), feet: stand([[0, 0, 1.2]]),
+  paper: { look: { w: 6.8, h: 4.1, curl: 0.1, ...FINE }, words: { ink: 'hand', size: 0.42, lead: 0.62, top: -0.3, bottom: -1.8, left: -2.8, right: 2.9 }, held(q) { const [p, a] = hung(q, TWINE + 1.6); return { p, yaw: 0, pitch: 0, roll: a }; }, ash: q => lies(q, 0.3, 3.6, 0.22),
     draw(m, on, q) { const a = own(m); stroke(m, on, [[-3.2, -1.85], [3.2, -1.85], [3.2, 1.85], [-3.2, 1.85], [-3.2, -1.85]], 0.06, a); m.push().move(...on(0, 1.5, 0.04)).rotX(Math.PI / 2).lathe([[0.4, 0], [0.4, 0.05], [0.15, 0.05]], 8, a).pop(); hand(m, on, q, 'К., землемер', 0.76, -2.7, 0.2, { fit: 5.5, seed: 6, w: 0.12 }); if (q.state) twine(m, on(3.4, 4.2, 0.14), on(0, 1.5, 0.1), 1.2); } },
   build(m, q) {
     const F = fire(q); if (F.gone) { ashes(m, q, 0, 0, 1.2, 7); return; } const [a, b, u] = wob(q); m.push().scale(1, F.sit, 1).move(0, 0.8 * u + 0.05, 0).rotX(a).rotZ(b); m.box(-0.95, 0, -0.95, 0.95, 9.4, 0.95, own(m, F.ink(WOOD))); for (const [y, t] of [[9.4, 0.95], [10.8, 0.05], [12.2, 0.95]]) m.box(-0.97, y, -0.97, 0.97, y + 1.4, 0.97, own(m, F.ink(T(t)))); m.taper(-0.95, -0.95, 0.95, 0.95, 13.6, -0.3, -0.3, 0.3, 0.3, 14.9, own(m, F.ink(T(0.95))));
@@ -346,7 +353,7 @@ const eg_И3 = {
 const BARS = [[-1.9, 1.95, 1.2, 0.52], [-1.9, 1.18, 3.8, 0.52], [-1.9, 0.41, 2.5, 0.52], [0.9, 0.41, 1, 0.52], [-1.9, -0.36, 3.2, 0.52], [-1.9, -1.35, 3.8, 0.74]];
 const eg_Л16 = {
   r: 11, eye: q => (q.ash ? [0, 1, 2] : [0, 10, 0]), hit: 'latch', soft: 2, lv: 0.03, before: 0.8, onOpen: count, tag: { p: [9.7, 13.6, -1.6], string: 1.1 }, tagAsh: { p: [9.7, 12.8, -1.6], string: 1.1 }, feet: [[-8, 0, 2.8], [-4, 0, 2.8], [0, 0, 2.8], [4, 0, 2.8], [8, 0, 2.8]],
-  paper: { look: { w: 4.7, h: 6.4, curl: 0.05, ...FINE }, words: null, held: pose(0, 10.3, -1.25, 0, -0.13, -0.035), ash: q => lies(q, 0.4, 3.4, -0.2),
+  paper: { look: { w: 4.7, h: 6.4, curl: 0.05, ...FINE }, words: null, held: pose(0, 10.3, -1.25, 0, -0.13, -0.035), ash: q => lies(q, 0.4, 3.6, -0.2, ON_ASH),
     draw(m, on, q) { const a = own(m), k = once(q, 0.1, 0.55); write(m, on, { text: q.text, near: q.near, size: 0.34, lead: 0.3, top: 2.75, bottom: 2.6, left: -1.9, right: 1.9, max: 1 }); BARS.forEach(([x, y, w, h], i) => { if (i !== 4) { patch(m, on, x, y, x + w, y + h, a); return; } for (let j = 0; j < 4; j++) patch(m, on, x + 0.12 * (j % 2), y + j * h / 4 + 0.02, x + w - 0.2 * ((j + 1) % 2), y + (j + 0.55) * h / 4 + 0.02, a); if (k > 0) patch(m, on, x, y, x + w * k, y + h, a, 0.05); });
       stroke(m, on, [[-1.7, -2.1], [-1.3, -1.7], [-1.1, -2.4], [-0.7, -1.8], [-0.4, -2.3], [-0.1, -1.9], [0.3, -2.2]], 0.1, a); const s = own(m); stroke(m, on, [[0.35, -2.95], [2.1, -2.85], [2.05, -1.75], [0.3, -1.85], [0.35, -2.95]], 0.08, s); print(m, (x, y, up) => on(x, y + 0.05 * (x - 1.2), up), q, 'прозрачность', 'sign', 0.34, 1.22, -2.25, { al: 'c', fit: 1.55, o: s }); print(m, (x, y, up) => on(x, y + 0.05 * (x - 1.2), up), q, 'обеспечена', 'sign', 0.34, 1.22, -2.75, { al: 'c', fit: 1.55, o: s });
       if (!q.state) { const g = own(m, PAPER); for (const [x, w] of [[0.95, 0.15], [1.45, 0.07]]) stroke(m, on, [[x - 0.55, 1.35], [x + 0.3, 3.1]], w, g, 0.12); } } },
@@ -360,16 +367,16 @@ const eg_Л16 = {
 };
 
 // ── eg_Л17 ── тумбочка из кабинета, на ней наколка. Запросы на штыре одинаковые, ответ на каждом один. Тронешь — пачка съедет на палец
-const SPIKE = [0.2, 9.6, 0.1], slip = q => { const k = once(q, 0.05, 0.42); return 1.5 * (1 - k) + (q.open >= 0 && q.open < 1 ? 0.35 * Math.abs(Math.sin(q.open * 11)) * Math.exp(-4 * q.open) * k : 0); };
+const KNOB = [[0.42, 0], [0.38, 0.3], [0, 0.36]], SPIKE = [0.2, 9.6, 0.1], slip = q => { const k = once(q, 0.05, 0.42); return 1.5 * (1 - k) + (q.open >= 0 && q.open < 1 ? 0.35 * Math.abs(Math.sin(q.open * 11)) * Math.exp(-4 * q.open) * k : 0); };
 const eg_Л17 = {
   r: 8, eye: q => (q.ash ? [0, 3, 0] : [0, 11, 0.4]), hit: 'shell', soft: 2.4, lv: 0.03, before: 0.8, onOpen: count, tag: { p: [4.1, 9.2, 3.75], string: 0.6 }, tagAsh: tagAt(5.6, 4), feet: stand([[-2, 0, 3.4], [2.2, 0, 3.4]], [[0.2, 0, 1.7]]),
   build(m, q) {
     const F = fire(q), y0 = F.gone ? q.ground(0.2, 0) - 9.45 : 9.6 * (F.sit - 1); if (F.gone) { ashes(m, q, 0, 0, 3.6, 3); m.lathe([[0.01, 0.15], [0.35, 0.4], [0.01, 0.65]], 6, own(m, T(0.16))); } else {
       m.push().scale(1, F.sit, 1); for (const [x, z] of [[-3.9, -2.9], [3.9, -2.9], [3.9, 2.7], [-3.9, 2.7]]) post(m, x, z, 1.2, 0.35, F.ink(OLD)); m.box(-4.4, 1, -3.4, 4.4, 9, 3.1, own(m, F.ink(WOOD))); m.box(-4.9, 9, -3.8, 4.9, 9.6, 3.5, own(m, F.ink(WOOD))); m.quad([-3.9, 1.5, 3.14], [3.9, 1.5, 3.14], [3.9, 6.6, 3.14], [-3.9, 6.6, 3.14], own(m, T(0.03)));
-      m.box(-4, 6.9, 3.1, 4, 8.7, 3.5, own(m, F.ink(OLD))); m.push().move(-3.9, 0, 3.2).rotY(-0.32); m.box(0, 1.5, 0, 7.7, 6.6, 0.35, own(m, F.ink(OLD))); m.push().move(7, 4.3, 0.35); m.lathe([[0.01, -0.35], [0.4, 0], [0.01, 0.35]], 6, own(m, TIN)); m.pop(); m.pop(); m.push().move(0, 7.8, 3.5); m.lathe([[0.01, -0.3], [0.36, 0], [0.01, 0.3]], 6, own(m, TIN)); m.pop(); m.pop(); }
+      m.box(-4, 6.9, 3.1, 4, 8.7, 3.5, own(m, F.ink(OLD))); m.push().move(-3.9, 0, 3.2).rotY(-0.32); m.box(0, 1.5, 0, 7.7, 6.6, 0.35, own(m, F.ink(OLD))); m.push().move(7, 4.3, 0.35).rotX(Math.PI / 2); m.lathe(KNOB, 8, own(m, TIN)); m.pop(); m.pop(); m.push().move(0, 7.8, 3.5).rotX(Math.PI / 2); m.lathe(KNOB, 8, own(m, TIN)); m.pop(); m.pop(); }
     m.push().move(SPIKE[0], SPIKE[1] + y0, SPIKE[2]); m.lathe([[1.7, 0], [1.6, 0.3], [0.3, 0.45]], 11, own(m, T(0.14))); m.tube([[0, 0.3, 0], [0, 5.6, 0]], 0.11, 5, own(m, soot(T(0.7), q))); m.tube([[0, 5.6, 0], [0, 6.3, 0]], u => 0.11 * (1 - u), 5, own(m, soot(T(0.7), q)));
     const n = q.near ? 9 : 5, up = slip(q); for (let k = 0; k < n; k++) { const j = q.near ? k : k * 1.9; m.push(); at(m, pose(0, 0.62 + j * 0.2 + up * (0.35 + 0.65 * k / n), 0.1, 0.9 * (roll(17, k) - 0.5), FLAT + 0.04)); sheet(m, { w: 4.6, h: 6, curl: -0.42 - 0.1 * roll(18, k), nx: 2, ny: 2 }); m.pop(); }
-    page(m, q, pose(0.05, 2.65 + up, 0.2, 0.14, FLAT + 0.1), { w: 4.7, h: 6.2, curl: -0.4, ...FINE }, { size: 0.38, lead: 0.56, top: 1.5, bottom: -1.2, left: -1.8, right: 1.8 }, (m2, on) => { /* в машинописном наборе нет кириллической «А»: здесь латинская, рисунок тот же */ print(m2, on, q, 'Aкт', 'type', 0.66, -1.8, 2); print(m2, on, q, 'не найдены', 'type', 0.5, -1.8, -2.1, { fit: 3.6 }); stroke(m2, on, [[-1.8, -2.35], [1.8, -2.35]], 0.1, own(m2)); }); m.pop();
+    page(m, q, pose(0.05, 2.65 + up, 0.2, 0.14, FLAT + 0.1), { w: 4.7, h: 6.2, curl: -0.4, ...FINE }, { size: 0.38, lead: 0.52, top: 1, bottom: -1.2, left: -1.8, right: 1.8 }, (m2, on) => { /* в машинописном наборе нет кириллической «А»: здесь латинская, рисунок тот же */ print(m2, on, q, 'Aкт', 'type', 0.7, -1.8, 1.4); print(m2, on, q, 'не найдены', 'type', 0.5, -1.8, -2.1, { fit: 3.6 }); stroke(m2, on, [[-1.8, -2.35], [1.8, -2.35]], 0.1, own(m2)); }); m.pop();
   },
 };
 
@@ -394,7 +401,7 @@ const eg_Д4 = {
 const MY = 8.5, ride = q => (q.state || q.open < 0 ? 0 : -2.1 * (Math.min(5, Math.floor(q.open / 0.09)) / 5) * (1 - smooth((q.open - 2.4) / 0.5))), LAY = [[1.9, PAPER, 0.55], [2.15, INK, 0.68], [2.6, PAPER, 0.38], [2.85, INK, 0.5], [3.3, PAPER, 0.2], [3.55, INK, 0.32]];
 const eg_Д32 = {
   r: 9, eye: q => (q.ash ? [0.6, 2, 2] : [0, 13.4, -0.4]), hit: 'glass', soft: 1.8, lv: 0.03, before: 0.95, onOpen: count, tag: { p: [3.9, 8.1, 4.3] }, tagAsh: tagAt(10.4, 4.6), feet: [[0, 0, 4.4]],
-  paper: { look: { w: 5.7, h: 8.4, curl: 0.06, ...FINE }, held: q => pose(-0.1 + ride(q), MY + 7.6, -3.35, 0, -0.2, 0.015), ash: q => lies(q, 6.4, 3.6, -0.3, 0.16, 3.6),
+  paper: { look: { w: 5.7, h: 8.4, curl: 0.06, ...FINE }, held: q => pose(-0.1 + ride(q), MY + 7.6, -3.35, 0, -0.2, 0.015), ash: q => lies(q, 6.4, 3.6, -0.3, ON_ASH, 4),
     words: null, draw(m, on, q) { const g = own(m, { tone: 0.62, code: C.GROUND, emis: 0.002 }); write(m, on, { text: q.text, near: q.near, face: g, id: g.id, size: 0.4, lead: 0.56, top: 0.05, bottom: -3.7, left: -2.2, right: 2.3 });
       hand(m, on, q, 'прочёл —', 0.95, -2.3, 2.9, { seed: 3, w: 0.14, fit: 4.6 }); hand(m, on, q, 'передай', 0.95, -1.9, 1.75, { seed: 5, w: 0.14, fit: 4.4 }); const a = own(m), k = once(q, 0.55, 0.85); for (let i = 0; i < 4; i++) { if (i === 3 && k <= 0) continue; const x = -1.9 + 1.15 * i, y = 0.75 + 0.12 * roll(33, i), s = 0.42 + 0.1 * roll(32, i); if (i < 3 || k >= 1) tick(m, on, x, y, s, 0.13, a); else stroke(m, on, [[x - s * 0.8, y + s * 0.1], [x - s * 0.1, y - s * 0.7], [x - s * 0.1 + s * 1.3 * k, y - s * 0.7 + s * 2 * k]], 0.13, a); } } },
   build(m, q) {
@@ -410,8 +417,8 @@ const eg_Д32 = {
 // ── eg_И2 ── ветер нанизал бланк на чертополох. Рвётся, но остаётся: явка не обязательна
 const STEMS = [[-2.6, 0.4, 13.5, -0.5, 2], [0.4, -0.6, 17.5, 0.2, 3], [2.9, 0.2, 11.5, 0.8, 2], [-0.8, 1.1, 8, -0.3, 1], [4.2, -0.9, 14.5, 0.6, 2]];
 const eg_И2 = {
-  r: 8, eye: q => (q.ash ? [0, 1, 2] : [0.4, 9.6, 1.6]), hit: 'string', soft: 2.6, lv: 0.025, before: 0.95, live: true, tag: { p: [3.6, 6.9, 1.6], yaw: 0.2, string: 1 }, tagAsh: tagAt(4.4, 4), feet: stand([[0.6, 0, 2.6]]),
-  paper: { look: { w: 5.6, h: 7.4, curl: 0.36, ...FINE }, words: { ink: 'print', size: 0.36, lead: 0.72, top: 1.6, bottom: -1.3, left: -2.1, right: 2.2 }, held(q) { const k = kick(q, 0, 0.95), w = k * Math.sin(q.open * 23); return pose(0.6 + 0.5 * k, 9.4 + 0.5 * k + sway(q, 0.08, 1.3), 2 + 0.5 * k, 0.16 + 0.5 * w + sway(q, 0.1, 0.9), -0.08 - 0.55 * k, 0.14 + 0.22 * w + sway(q, 0.05, 1.1, 2)); }, ash: q => lies(q, 0.6, 2, 0.24),
+  r: 8, eye: q => (q.ash ? [0, 1, 2] : [0.4, 9.6, 1.6]), hit: 'string', soft: 2.6, lv: 0.025, before: 0.95, tag: { p: [3.6, 6.9, 1.6], yaw: 0.2, string: 1 }, tagAsh: tagAt(4.6, 4.6), feet: stand([[0.6, 0, 2.6]]),
+  paper: { look: { w: 5.6, h: 7.4, curl: 0.36, ...FINE }, words: { ink: 'print', size: 0.36, lead: 0.72, top: 1.6, bottom: -1.3, left: -2.1, right: 2.2 }, held(q) { const k = kick(q, 0, 0.95), w = k * Math.sin(q.open * 23); return pose(0.6 + 0.5 * k, 9.4 + 0.5 * k + sway(q, 0.08, 1.3), 2 + 0.5 * k, 0.16 + 0.5 * w + sway(q, 0.1, 0.9), -0.08 - 0.55 * k, 0.14 + 0.22 * w + sway(q, 0.05, 1.1, 2)); }, ash: q => lies(q, 0.6, 2.4, 0.24, ON_ASH, 3.6),
     draw(m, on, q) { const a = own(m); print(m, on, q, 'Дело № K', 'sign', 0.62, -2.2, 2.55); stroke(m, on, [[1.25, 2.55], [2.3, 2.6]], 0.06, a); for (const y of [1.25, 0.53, -0.19, -0.91]) stroke(m, on, [[-2.2, y], [2.3, y]], 0.04, a); print(m, on, q, 'УТВЕРЖДАЮ', 'sign', 0.46, -2.2, -2.25); const P = []; for (let k = 0; k <= 16; k++) P.push([0.5 + k * 0.105, -2.9 + 0.34 * Math.sin(k * 1.25) * (1 - k / 24) + 0.1 * (k % 3)]); stroke(m, on, P, 0.09, a); stroke(m, on, [[0.3, -3.1], [2.4, -2.85]], 0.05, a);
       const [x, y] = [-0.5, 0.9]; m.poly([on(x - 0.3, y - 0.12, 0.05), on(x + 0.06, y - 0.34, 0.05), on(x + 0.32, y + 0.06, 0.05), on(x + 0.02, y + 0.4, 0.05)], a); if (!q.state) { m.tube([on(x, y, -0.6), on(x + 0.16, y + 0.36, 1.5)], u => 0.24 * (1 - 0.9 * u), 4, own(m, T(0.16))); stroke(m, on, [[x, y + 0.2], [x - 0.1, y + 1]], 0.07, a); } } },
   build(m, q) {
@@ -436,10 +443,10 @@ function month(m, on, q) {
 }
 const eg_К13 = {
   r: 7, eye: q => (q.ash ? [0, 1, 2] : [0, 10, 1]), hit: 'shell', soft: 2.6, lv: 0.025, before: 0.95, tag: { p: [3.3, 5, 0.9], yaw: 0.1, string: 1 }, tagAsh: tagAt(5.2, 4), feet: stand([[-2, 0, 2.1], [2, 0, 2.1]]),
-  paper: { look: { w: PADW, h: PADH, curl: 0.14, ...FINE }, words: null, held(q) { const a = -0.05 - 2.6 * (smooth(Math.max(0, q.open) / 0.35) - smooth((Math.max(0, q.open) - 0.8) / 0.3)) * (q.open < 0 ? 0 : 1), h = PADH / 2; return pose(0, PADY + h * (1 - Math.cos(a)), 1.12 - h * Math.sin(a), 0, a); }, ash: q => lies(q, 0.4, 2.8, 0.18, 1.1), draw(m, on, q) { month(m, on, q); } },
+  paper: { look: { w: PADW, h: PADH, curl: 0.14, ...FINE }, words: null, held(q) { const a = -0.05 - 2.6 * (smooth(Math.max(0, q.open) / 0.35) - smooth((Math.max(0, q.open) - 0.8) / 0.3)) * (q.open < 0 ? 0 : 1), h = PADH / 2; return pose(0, PADY + h * (1 - Math.cos(a)), 1.12 - h * Math.sin(a), 0, a); }, ash: q => lies(q, 0.4, 2.8, 0.18, 1.1, 3.8), draw(m, on, q) { month(m, on, q); } },
   build(m, q) {
     const F = fire(q), pad = () => { m.box(-PADW / 2 - 0.2, -PADH / 2 - 0.2, 0, PADW / 2 + 0.2, PADH / 2 + 0.5, 0.12, own(m, T(0.2))); m.box(-PADW / 2, -PADH / 2, 0.12, PADW / 2, PADH / 2, 0.62, own(m, PAPER)); const on = Object.assign((x, y, up = 0.035) => [x, y, 0.63 + up], { w: PADW, h: PADH }); month(m, on, q); m.box(-1.5, PADH / 2 - 0.3, 0.1, 1.5, PADH / 2 + 0.3, 0.8, own(m, soot(TIN, q))); };
-    if (F.gone) { ashes(m, q, 0, 0, 2.2, 5); m.push(); at(m, lies(q, 0.4, 2.8, 0.18, 0.12)); pad(); m.pop(); return; }
+    if (F.gone) { ashes(m, q, 0, 0, 2.2, 5); m.push(); at(m, lies(q, 0.4, 2.8, 0.18, 0.12, 3.8)); pad(); m.pop(); return; }
     m.push().scale(1, F.sit, 1).rotZ(-0.03); m.box(-4.6, -1.4, -0.4, 4.6, 15.6, 0.4, own(m, F.ink(WOOD))); if (!q.state) { m.push().move(0, PADY, 0.42); pad(); m.pop(); m.tube([[0, 14.6, 0.3], [0, 14.6, 1]], 0.16, 5, own(m, IRON)); } m.pop();
   },
 };
@@ -447,7 +454,7 @@ const eg_К13 = {
 // ── eg_К23 ── стойка в три доски, посреди поля. В торец вбит гвоздь — основательно, — и на нём чеки: сверху наш, под ним пачка таких же
 const slipAt = (m, q, k, n, draw) => { const u = k / (n - 1), w = kick(q, 0.04, 0.55) + 0.5 * kick(q, 0.5, 0.85); m.push().move(0, 0, 0.35 + 1.7 * u + (draw ? 0.14 : 0)).rotZ(0.1 * (roll(24, k) - 0.5) + 0.62 * w * (0.5 - u) + sway(q, 0.02, 1, k * 0.4)).move(0.1 * (roll(23, k) - 0.5), -3.1, 0); const on = sheet(m, { w: 3, h: 7.2, curl: 0.13, nx: draw ? 4 : 2, ny: draw ? 5 : 2, seed: k }); if (draw) draw(on); m.pop(); };
 const eg_К23 = {
-  r: 10, eye: q => (q.ash ? [0, 1.5, 2] : [0, 9.6, 3.4]), hit: 'shell', soft: 1.6, lv: 0.04, before: 0.9, live: true, tag: { p: [5.4, 13.2, 3.35] }, tagAsh: tagAt(3.6, 5), feet: stand([[-7.2, 0, 2.6], [-3.6, 0, 2.4], [0, 0, 2.4], [3.6, 0, 2.4], [7.2, 0, 2.6]], [[0, 0.6, 2]]),
+  r: 10, eye: q => (q.ash ? [0, 1.5, 2] : [0, 9.6, 3.4]), hit: 'shell', soft: 1.6, lv: 0.04, before: 0.9, tag: { p: [5.4, 13.2, 3.35] }, tagAsh: tagAt(3.6, 5), feet: stand([[-7.2, 0, 2.6], [-3.6, 0, 2.4], [0, 0, 2.4], [3.6, 0, 2.4], [7.2, 0, 2.6]], [[0, 0.6, 2]]),
   build(m, q) {
     const F = fire(q), n = q.near ? 14 : 5, bill = on => { const a = own(m); write(m, on, { text: q.text, ink: 'print', near: q.near, size: 0.3, lead: 0.42, top: 0.78, bottom: -1.2, left: -1.15, right: 1.15 }); print(m, on, q, 'ночь', 'type', 0.66, 0, 1.25, { al: 'c' }); stroke(m, on, [[-1.2, 1.08], [1.2, 1.08]], 0.06, a); stroke(m, on, [[-1.2, -1.35], [1.2, -1.35]], 0.06, a);
       const s = own(m), P = (x, y, up) => on(x * 0.95 - y * 0.3, y * 0.95 + x * 0.3 - 2.35, up); stroke(m, P, [[-1.35, -0.42], [1.35, -0.42], [1.35, 0.42], [-1.35, 0.42], [-1.35, -0.42]], 0.09, s, 0.05); print(m, P, q, 'ПОГАШЕНО', 'poster', 0.5, 0, -0.25, { al: 'c', fit: 2.3, o: s, up: 0.05 }); }, nailUp = () => { m.tube([[0, 0, -0.4], [0, 0, 3]], 0.2, 6, own(m, soot(T(0.5), q))); m.push().move(0, 0, 3).rotX(Math.PI / 2); m.lathe([[0.55, 0], [0.55, 0.22]], 8, { ...own(m, soot(T(0.5), q)), cap: 'ud' }); m.pop(); };
