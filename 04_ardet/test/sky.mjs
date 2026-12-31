@@ -83,6 +83,7 @@ export default async function (T) {
     localStorage.removeItem(WX.SKY_KEY); for (let t = 0; t < 7; t += 0.5) WX.skyStep(0.5, { sky: true, out: true, ring: 2, phase: 0.6, day: 1, rnd: () => 0.9 }); const M = JSON.parse(localStorage.getItem(WX.SKY_KEY)); ok(M && M.first === true && M.cur && M.cur.t > 60, 'погода не помнится');
   });
   test('капли: сквозь крышу и в сухой круг не идут — ни капля, ни всплеск; веки закрывают все четыре рисовки', () => {
+    ok(/return roofY\(q\.xz\) > q\.y \+ 2\.6 \? 0\.0 : g \* \(0\.34 \+ 0\.66 \* max\(n\.y, 0\.0\)\);/.test(RF.WET_GLSL), 'серый свет дождя заходит под крышу'); { const r = src('proto3d/render.js'); ok(/mix\(1\.0, rimE \? 0\.8 \* exp\(-z \/ 190\.0\) : 0\.0, f\)/.test(r) && /uAir\.w > 0\.0 && dn - \(2\.0 \* d - dop\) > tol && [^;]+ > 2\.6\) rimE = true;/.test(r), 'в полдень на досках читаются буквы'); }
     const S = RF.RAIN_SRC; ok(/float top = roofY\(p\); if \(y < top\) return;/.test(S.DROP_VS), 'капля сквозь крышу'); for (const k of ['DROP_VS', 'SPLASH_VS']) ok(/uDryAt\[i\]\.z > 0\.0 && distance\(p, uDryAt\[i\]\.xy\) < uDryAt\[i\]\.z/.test(S[k]), k + ': сухого круга нет'); for (const k of ['DROP_FS', 'SPLASH_FS', 'VEIL_FS', 'BOLT_FS']) ok(/if \(shut\(\)\) return -1\.0;|shut\(\)\) discard;|if \(shut\(\) \|\|/.test(S[k]), k + ' не знает век');
   });
   test('звук: близких капель столько, сколько записано, при любой частоте кадров; подлинник не звучит ещё и оттиском; полдень глушит мир', () => {
