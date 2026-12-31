@@ -471,10 +471,13 @@ export function buildU4(m) {
 
 // ── живое ──
 // подпись в журнале учений — в графе «явился», на левой странице: короткий росчерк тушью (канон: «в журнале подпись»)
-export function buildSignature(m) {
+// росчерк в журнале учений: свой, если странник расписался в описи (src/ui/signature.js — та же рука), иначе — закорючка
+export function buildSignature(m, strokes = null) {
   const { FLOOR: F, LINE: L, CUT: Ct } = U4, x = L.c0 + 8, z = Ct.n + 3, y = F + 10.34, o = { tone: 0.06, code: C.NIGHT, id: 193 };
   const pts = [[x + 4.2, z + 3.3], [x + 4.8, z + 2.75], [x + 5.3, z + 3.25], [x + 5.9, z + 2.8], [x + 6.5, z + 3.2], [x + 7.2, z + 2.95]];
-  for (let k = 0; k + 1 < pts.length; k++) { const [ax, az] = pts[k], [bx, bz] = pts[k + 1]; m.quad([ax, y, az - 0.08], [bx, y, bz - 0.08], [bx, y, bz + 0.08], [ax, y, az + 0.08], o); }
+  const all = (strokes || []).flat(); let list = [pts];
+  if (all.length >= 4) { const X = all.filter((v, i) => i % 2 === 0), Y = all.filter((v, i) => i % 2), x0 = Math.min(...X), y0 = Math.min(...Y), k = Math.min(3.6 / Math.max(1, Math.max(...X) - x0), 1.1 / Math.max(1, Math.max(...Y) - y0)); list = strokes.map(s => { const P = []; for (let i = 0; i < s.length; i += 2) { const q = [x + 4 + (s[i] - x0) * k, z + 2.5 + (s[i + 1] - y0) * k], w = P[P.length - 1]; if (!w || i + 2 >= s.length || Math.hypot(q[0] - w[0], q[1] - w[1]) > 0.09) P.push(q); } return P; }); }
+  for (const P of list) for (let k = 0; k + 1 < P.length; k++) { const [ax, az] = P[k], [bx, bz] = P[k + 1], L2 = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L2 * 0.08, nz = (bx - ax) / L2 * 0.08; m.quad([ax - nx, y, az - nz], [bx - nx, y, bz - nz], [bx + nx, y, bz + nz], [ax + nx, y, az + nz], o); }
   return m;
 }
 // гермодверь: k — насколько открыта (0…1): полотно уходит к петлям; рычаги задраек

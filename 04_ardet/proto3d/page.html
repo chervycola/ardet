@@ -263,6 +263,56 @@ body:has(#liaison.on) #p3under { visibility: hidden; }     /* пока пишу�
 #p3lookPlace { display: inline-block; margin: -4px 0 10px; padding: 3px 8px 2px; border: 1px solid rgba(58, 48, 38, 0.55); outline: 1px solid rgba(58, 48, 38, 0.25); outline-offset: 1px;
   transform: rotate(-1.2deg); transform-origin: left center; font: 500 9px/1.2 var(--ui); letter-spacing: 2.5px; text-transform: uppercase; color: rgba(58, 48, 38, 0.85); }
 #p3lookPlace[hidden], #p3.talking #p3lookPlace { display: none; }
+/* ── ЗАПИСКА: КАРТОЧКА КАТАЛОГА ── data-note="014" ставит main.js (pageMeta): слова записки — слово в слово, а лист у всех один — карточка сгоревшей библиотеки: поле с киноварной чертой, номер находки в шапке, внизу —
+   дыра, за которую карточки держались на штанге ящика (weave/NOTES_3D_2026-12-30.md). Дыра — ночью мира: штанги больше нет */
+#p3look[data-note] { width: min(540px, calc(100% - 24px)); padding: 13px 22px 44px 48px; background:
+  radial-gradient(circle at 50% calc(100% - 18px), var(--night) 0 6px, var(--sepia) 6.5px 7px, transparent 7.5px),
+  linear-gradient(90deg, transparent 34px, rgba(194, 59, 43, 0.55) 34px 35px, transparent 35px), var(--paper); }
+#p3look[data-note]::before { content: 'Записка № ' attr(data-note); display: block; margin: 0 0 10px; padding-bottom: 7px; border-bottom: 1px solid rgba(58, 48, 38, 0.6); font: 500 11px/1.3 var(--ui); letter-spacing: 0.16em; text-transform: uppercase; }
+#p3look[data-note] #p3lookText { font-size: 16px; }
+/* ── ОПИСЬ НАЙДЕННОГО: БЛАНК ── (opisform.js) бумага, подшитая в дело: поле с двумя дырами, графы, печать криво. Напечатанное — прямым, вписанное странником — курсивом; вписанное с прошлого раза ещё не высохло */
+#p3opis { position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, calc(100% - 32px)); max-height: 92%; overflow: auto; box-sizing: border-box; padding: 24px 32px 12px 66px; color: var(--sepia); opacity: 0.999;
+  background: radial-gradient(circle at 25px calc(50% - 88px), var(--night) 0 7px, var(--sepia) 7.5px 8px, transparent 8.5px), radial-gradient(circle at 25px calc(50% + 88px), var(--night) 0 7px, var(--sepia) 7.5px 8px, transparent 8.5px),
+    linear-gradient(90deg, transparent 49px, rgba(58, 48, 38, 0.4) 49px 50px, transparent 50px), var(--paper);
+  box-shadow: 0 0 0 1px var(--sepia), 6px 6px 0 rgba(13, 11, 10, 0.55); scrollbar-width: none; touch-action: pan-y; overscroll-behavior: contain; }
+#p3opis:not([hidden]) { display: flex; flex-direction: column; min-height: 252px; }   /* бумага одна на все листы: сколько было высоты у прежнего, столько и у этого (opisform.js) */
+#p3opis > * { flex: none; }
+#p3opis::-webkit-scrollbar { display: none; }
+#p3opis[hidden] { display: none; }
+#p3opis.land { animation: p3opisLand 0.16s steps(3, end); }
+@keyframes p3opisLand { from { transform: translate(-50%, -46%) rotate(1.2deg); } }
+#p3opis .oh { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 1px dashed rgba(58, 48, 38, 0.7); font: 500 12px/1.3 var(--ui); letter-spacing: 0.16em; text-transform: uppercase; }
+#p3opis .os { font-size: 10px; letter-spacing: 0.1em; white-space: nowrap; }
+#p3opis .oc { margin: 13px 0 4px; font: 500 10px/1.3 var(--ui); letter-spacing: 0.16em; text-transform: uppercase; }
+#p3opis .oc:first-child { margin-top: 0; }
+#p3opis .or { display: flex; gap: 12px; align-items: baseline; padding: 4px 0 3px; border-bottom: 1px dotted rgba(58, 48, 38, 0.45); font: italic 400 16px/1.45 var(--text); }
+#p3opis .ono { flex: none; min-width: 58px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#p3opis .ott { min-width: 0; overflow-wrap: break-word; }
+#p3opis .none { font-style: normal; color: rgba(58, 48, 38, 0.72); }
+#p3opis .none .ono { font: 500 11px/1.3 var(--ui); letter-spacing: 0.04em; }
+#p3opis .wet { color: var(--night); text-shadow: 0 0 0.7px var(--night); }
+#p3opis .go { cursor: pointer; }
+#p3opis .go:hover .ott, #p3opis .mark .ott { text-decoration: underline; text-decoration-color: var(--cinnabar); text-underline-offset: 3px; }
+#p3opis .od { margin: 4px 0 14px; font: 400 18px/1.55 var(--text); white-space: pre-line; overflow-wrap: break-word; text-wrap: pretty; user-select: text; -webkit-user-select: text; }
+#p3opis .of { margin-top: 13px; font: 400 14px/1.5 var(--text); }
+#p3opis .of svg.sign { vertical-align: middle; margin-left: 6px; }
+#p3opis .osg { display: flex; align-items: flex-end; gap: 10px; margin-top: 2px; white-space: nowrap; }
+#p3opis .opad { flex: 0 1 240px; width: 240px; min-width: 0; height: 56px; border-bottom: 1px solid var(--sepia); touch-action: none; cursor: crosshair; }
+#p3opis .ono2 { min-height: 1.5em; font-size: 13px; }
+#p3opis .ost { position: absolute; top: 15px; right: 118px; transform: rotate(-6deg); padding: 4px 9px 3px; border: 2px solid var(--cinnabar); color: var(--cinnabar); font: 700 10px/1.2 var(--ui); letter-spacing: 0.12em; white-space: nowrap; opacity: 0.84; mix-blend-mode: multiply; pointer-events: none; }
+#p3opis .onv { display: flex; justify-content: flex-end; gap: 20px; margin-top: auto; padding-top: 8px; font: 500 11px/1.3 var(--ui); letter-spacing: 0.06em; }
+#p3opis .onv span { padding: 8px 0; cursor: pointer; }
+#p3opis .onv span:hover { text-decoration: underline; text-decoration-color: var(--cinnabar); }
+#p3opis .onv .off { opacity: 0.35; pointer-events: none; }
+#p3opis .olast { display: grid; place-items: center; min-height: min(520px, 58vh); }
+#p3opis .op { transform: translate(46px, 34px) rotate(17deg); mix-blend-mode: multiply; }
+#p3.opis #p3foot, #p3.opis #p3under, #p3.opis #p3whisper, #p3.opis #p3look, #p3.opis #p3ghost, #p3.opis #p3swipe { visibility: hidden; }
+body:has(#p3.opis) #liaisonBtn, body:has(#p3.opis) #ardetRadioWrap, #p3.opis #p3bMore, #p3.opis #p3bOpis { visibility: hidden; }   /* поверх бумаги ничего чужого */
+#p3bOpis { position: absolute; z-index: 2; display: none; }
+@media (hover: none) and (pointer: coarse) { #p3.game #p3bOpis:not([hidden]) { display: block; right: calc(max(16px, env(safe-area-inset-right, 0px)) + 46px); top: calc(12px + env(safe-area-inset-top, 0px)); min-width: 34px; font: 500 15px/1 var(--ui); letter-spacing: 0; } #p3.waking #p3bOpis, #p3.cart #p3bOpis, #p3.bare #p3bOpis, html:not(.p3in) #p3bOpis { visibility: hidden; } #p3bOpis::after { content: ''; position: absolute; inset: -8px -6px; } }
+@media (max-width: 620px) { #p3opis { width: calc(100% - 16px); padding: 16px 14px 8px 40px; background: radial-gradient(circle at 15px calc(50% - 88px), var(--night) 0 6px, var(--sepia) 6.5px 7px, transparent 7.5px), radial-gradient(circle at 15px calc(50% + 88px), var(--night) 0 6px, var(--sepia) 6.5px 7px, transparent 7.5px), linear-gradient(90deg, transparent 30px, rgba(58, 48, 38, 0.4) 30px 31px, transparent 31px), var(--paper); }
+  #p3opis .or { font-size: 15px; line-height: 1.38; } #p3opis .ono { min-width: 50px; } #p3opis .ost { position: static; display: table; margin: 8px 0 0 auto; transform: rotate(-4deg); } #p3opis .onv { gap: 16px; font-size: 12px; } #p3opis .onv span { padding: 12px 2px; } }
+@media (prefers-reduced-motion: reduce) { #p3opis.land { animation: none; } }
 /* ── ПИСЬМА: БУМАГА СВОЕГО ВРЕМЕНИ ── data-post="n" ставит main.js (pageMeta): те же слова и та же печать места, а лист — какой был у этой почты (weave/LETTERS_2026-12-30.md).
    Только краски канона, без картинок и новых шрифтов, без скруглений и размытых теней: волокно, сгиб и тень — штрихом в точку, как в гравюре. Кегль — не меньше обычного (15), контраст — от 5:1.
    Как сделано: бумага осмотра становится прозрачным окном-сеткой, лист — его ::before под печатью и словами: сколько бы строк ни вышло, он тянется с ними и вместе с ними прокручивается.
@@ -437,6 +487,8 @@ body:has(#liaison.on) #p3under { visibility: hidden; }     /* пока пишу�
   <div id="p3stick" hidden><div id="p3knob"></div></div>
   <div id="p3ghost" aria-hidden="true"><i></i></div><div id="p3swipe" aria-hidden="true"><i></i></div>
   <div id="p3look" hidden><div id="p3lookName"></div><div id="p3lookText"></div><div id="p3lookStamp" hidden></div><div id="p3lookOpts" hidden></div></div>
+  <div id="p3opis" role="dialog" aria-label="Опись найденного" hidden></div>
+  <button id="p3bOpis" type="button" aria-label="опись найденного" hidden>§</button>
   <div id="p3whisper" hidden aria-hidden="true"></div>
   <div id="p3under" hidden aria-hidden="true"></div>
   <div id="p3foot">
