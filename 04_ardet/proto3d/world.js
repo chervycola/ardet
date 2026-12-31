@@ -24,6 +24,7 @@ import { buildTown, flyover as townFly } from '../src/world/town.js';
 import * as R from '../src/world/relief.js';
 import { landCarve } from '../src/world/landforms.js';
 import { buildArteryProps, arteryPropsIn, arteryProps } from '../src/render/arteryProps.js';
+export * as landforms from '../src/world/landforms.js';                     // горы и каньоны — для плана местности (plan.js)
 export { arteryProps };                                                    // линия неба целиком: места опор для форм (skyline.js)
 import { buildFields } from '../src/world/fields.js';
 import { buildLandmarks, landmarks, landmarkBoxes } from '../src/world/landmarks.js';

@@ -398,7 +398,7 @@ const l84 = {
 };
 
 // ── l85 ── кладбище слов: шесть дощечек с эмалевыми табличками. У «pog» дощечка упала, из ямки росток; дальше — ямка для следующего. На пне книга записей, лист — закладкой
-const WORDS = ['yeet', 'OK boomer', 'stonks', 'sus', 'simp', 'pog'], YEARS = ['2016-2019', '2019-2021', '2020-2022', '2020-2022', '2020-2022', '2020-2023'], SLAT = arch(-2.9, -1.6, 2.9, 7.6, 2, 3), GX = i => -19 + i * 6.9, GZ = i => -2.4 + 0.12 * (i - 3) ** 2, STUMP = [-26, 7.4];
+const WORDS = ['yeet', 'OK boomer', 'stonks', 'sus', 'simp', 'pog'], YEARS = ['2014-2019', '2019-2021', '2017-2022', '2020-2022', '2020-2022', '2020-2023'], SLAT = arch(-2.9, -1.6, 2.9, 7.6, 2, 3), GX = i => -19 + i * 6.9, GZ = i => -2.4 + 0.12 * (i - 3) ** 2, STUMP = [-26, 7.4];
 const plate85 = (m0, q, i, z) => once(m0, { near: q.near }, 'l85/' + i + '/' + z, m => { m.box(-2.65, 2.9, z, 2.65, 6, z + 0.14, { ...PAPER, id: m.id(), skip: 'b' }); const on = wall(z + 0.14), o = { ...INK, id: m.id() }; hand(m, on, WORDS[i], { x: 0, y: q.near ? 4.25 : 3.9, h: 1.3, w: 0.17, gap: 1.2, align: 'c', fit: 4.8, o, line: q.near ? pen : stroke }); if (q.near) hand(m, on, YEARS[i], { x: 0, y: 3.25, h: 0.52, w: 0.16, gap: 1, align: 'c', o, line: stroke }); });
 const l85 = {
   r: 28, size: 22, eye: [0, 4.4, 0], reach: 84, view: 180, hit: 'string', soft: 2.8, lv: 0.018, before: 0.8, tag: q => flatTag(q, STUMP[0] + 2.2, STUMP[1] + 2.5, -0.35), tagAsh: q => flatTag(q, STUMP[0] + 5.6, STUMP[1] + 3.8), feet: q => [[...STUMP, 3], [GX(5), GZ(5), 1.2], ...(q.ash ? [] : [...[0, 1, 2, 3, 4].map(i => [GX(i), GZ(i), 2.4]), [GX(5) + 0.4, GZ(5) + 4.4, 2.4], [GX(5) + 0.4, GZ(5) + 8.6, 2.4], [GX(6) + 6, GZ(5) + 3.9, 1.4]])],

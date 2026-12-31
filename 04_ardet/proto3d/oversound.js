@@ -135,7 +135,7 @@ export function hearth(d, pan = 0, back = 0, ash = 0, k = 1, cracks = null) {
 function settle(at, to) { const w = at - ctx.currentTime; play(grain('log', knockOf('beam', 3), 3), { at: w, lv: 0.3, rate: 0.7, to }); play(grain('log', knockOf('beam', 3), 3), { at: w + 0.13, lv: 0.18, rate: 0.85, to }); for (let k = 0, a = at + 0.08; k < 9; k++) { snap(a, 0.08 * 0.86 ** k * R(0.5, 1.2), R(1.2, 1.9), to, R(-0.4, 0.4)); a += 0.02 + 0.035 * k * Math.random(); } }
 
 // ── бумага, перо, печать ── осмотров сотни: каждый раз немного другая и тише шага
-export const PAPER_LV = { open: 0.052, turn: 0.048, lay: 0.05 };
+export const PAPER_LV = { open: 0.052, turn: 0.048, lay: 0.05, lead: 0.034 };
 export function paper(kind = 'open') { if (!ready()) return; play(grain('p' + kind, SHEET[kind], 6), { lv: PAPER_LV[kind] * R(0.72, 1.1), rate: R(0.88, 1.12), pan: R(-0.12, 0.12) }); }
 // печать легла: рука с рукоятью и доска под бумагой
 export const STAMP_AT = 0.34;                            // печать ложится — и на глаза, и на слух — через столько после листа (main.js stampLand)

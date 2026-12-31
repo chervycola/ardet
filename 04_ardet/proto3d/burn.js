@@ -141,7 +141,7 @@ const pick = d => {
 };
 export function loadBurn(d) { const o = pick(d); burnMem.t = o.t; burnMem.cells = new Set(o.cells); burnMem.kept = new Set(o.kept); burnMem.woke = o.woke; burnMem.far = o.far; burnMem.way = new Map(o.way); burnMem.trips = o.trips; burnMem.out = o.out; burnMem.trail = o.trail; burnMem.hand = o.hand; }
 let burnQ = null, speedQ = null, tourQ = null, tripsQ = null, oldQ = false;
-const shot = () => burnQ !== null || tourQ !== null || speedQ !== null || tripsQ !== null;                                             // снимок — в память ни слова
+export const burnShot = () => burnQ !== null || tourQ !== null || speedQ !== null || tripsQ !== null; const shot = burnShot;                                             // снимок — в память ни слова
 // две вкладки не стирают друг друга: из того, что лежит, и того, что здесь, пишется большее — огонь назад не ходит. Пройденное в другой вкладке — пройдено и
 // здесь: закрыли карту вдвоём — огонь выходит в обеих. fresh — начать заново (?burn=new)
 export function saveBurn(fresh = false) {

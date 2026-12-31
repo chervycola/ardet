@@ -58,6 +58,8 @@ export const SPARK = [[0, 0], [1, 0], [0, 1], [1, 1]];
 // прогар листа: обугленная кромка и рваность края, точек кадра
 // WARP — на сколько единиц мира край уходит от ровной кромки огня волнами по WAVE: городок — прямоугольник, а прожжённая дыра прямоугольной не бывает; у самого костра (CALM) — не уходит: дыра там, где он горит
 export const SCORCH = { BAND: 14, RAG: 7, WARP: 430, WAVE: 700, CALM: 1100 };
+// насколько место прогорело, единиц мира: внутрь — плюс. Одно на обе стороны листа: дыра в плане местности (plan.js) — та же, что в его обороте
+export function scorchDepth(X, Y, { front, burn, heart }) { const u = X / SCORCH.WAVE, v = Y / SCORCH.WAVE, A = SCORCH.WARP * Math.min(1, Math.hypot(X - heart.x, Y - heart.y) / SCORCH.CALM), wob = s => 1.4 * (vn(u + s, v) - 0.5) + 0.9 * (vn(u * 2.7 + s, v * 2.7) - 0.5); return front - burn(X + A * wob(3), Y + A * wob(57)); }
 // стук (§5.2, §5.7): кольцо поднятого тона расходится на ≈2500 ед. за 2 с и гаснет; частый стук мутит эхо
 export const WAVE = { R: 2500, LIFE: 2, UP: 0.35 };
 export const lightR = t => LIGHT.R * (1 - LIGHT.LOSS * Math.min(1, Math.max(0, t) / LIGHT.FADE));
@@ -831,7 +833,7 @@ export function makeCartMap(geo, w, h) {
   function holeStep(J, over) {
     if (!geo.burn || SK !== 'sheet') { J.hole = null; return true; }
     const V = J.V, ST = 4, gw = Math.ceil(w / ST) + 2, gh = Math.ceil(h / ST) + 2, q0 = J.scorch || (J.scorch = { D: new Float32Array(gw * gh), j: 0, any: false, y: 0, H: null }), D = q0.D;
-    for (; q0.j < gh;) { const j = q0.j++; for (let i = 0; i < gw; i++) { const X = V.ox + (i * ST + 0.5 - w / 2) / V.k, Y = V.oy + (j * ST + 0.5 - h / 2) / V.k, u = X / SCORCH.WAVE, v = Y / SCORCH.WAVE, A = SCORCH.WARP * Math.min(1, Math.hypot(X - geo.heart.x, Y - geo.heart.y) / SCORCH.CALM), wob = s => 1.4 * (vn(u + s, v) - 0.5) + 0.9 * (vn(u * 2.7 + s, v * 2.7) - 0.5), d = clamp((geo.front - geo.burn(X + A * wob(3), Y + A * wob(57))) * V.k, -60, 60); D[j * gw + i] = d; if (d > -SCORCH.BAND) q0.any = true; } if (over() && q0.j < gh) return false; }
+    for (; q0.j < gh;) { const j = q0.j++; for (let i = 0; i < gw; i++) { const X = V.ox + (i * ST + 0.5 - w / 2) / V.k, Y = V.oy + (j * ST + 0.5 - h / 2) / V.k, d = clamp(scorchDepth(X, Y, geo) * V.k, -60, 60); D[j * gw + i] = d; if (d > -SCORCH.BAND) q0.any = true; } if (over() && q0.j < gh) return false; }
     if (!q0.any) { J.hole = null; J.scorch = null; return true; }
     const H = q0.H || (q0.H = new Uint8Array(N));
     for (; q0.y < h;) { const y = q0.y++, v = y / ST, j = Math.floor(v), fv = v - j; for (let x = 0, q = y * w; x < w; x++, q++) {
@@ -913,9 +915,9 @@ export function makeCartMap(geo, w, h) {
     const CS = LOOK[SK].cart || [SIZE.CART, SIZE.CART_B, SIZE.POCKET];
     const ux = cp.ux, uy = cp.uy, nx = uy, ny = -ux, CL = CS[0] >> 1;               // n — к левому борту (на карте y вниз)
     const at = (a, b) => [Math.round(cq[0] + ux * a + nx * b), Math.round(cq[1] + uy * a + ny * b)];
-    const ember = at(CL + 1, 0);
+    const ember = o.leaf ? [w >> 1, h >> 1] : at(CL + 1, 0);              // o.leaf — просто лист, без вагонетки и её света: оборот плана местности в руках (plan.js)
     // свет: ряд за рядом — за кругом буфер ниже ступенью, в круге — выше
-    const R = lightR(o.t || 0) * (o.flare ?? 1) * k, R2 = R * R;             // flare — уголёк разгорается: только что сел
+    const R = o.leaf ? w + h : lightR(o.t || 0) * (o.flare ?? 1) * k, R2 = R * R;             // flare — уголёк разгорается: только что сел
     for (let y = 0; y < h; y++) {
       const row = y * W4, dy = y + 0.5 - (ember[1] + 0.5);
       if (dy * dy >= R2) { out.set(V.lo.subarray(row, row + W4), row); continue; }
@@ -968,6 +970,7 @@ export function makeCartMap(geo, w, h) {
         for (let b = -SIZE.BUFFER; b <= SIZE.BUFFER; b++) two(Math.round(x - q.uy * b), Math.round(y + q.ux * b), -q.uy, q.ux);
       }
     }
+    if (o.leaf) { if (V.hole) scorch(out, V.hole, V.own); return out; }
     // подъём тона в точке (байт i буфера): растр — светлее; на листе — темнее (волна — карандашом); по пустой ночи лица — редкой точкой
     // (night: у растра этапа 0 по ночи волна не идёт — у черты звона идёт: она у самой нити, в русле)
     const lift = (i, up, night = SK !== 'raster') => {

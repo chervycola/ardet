@@ -3,6 +3,7 @@
 # браузер не грузит ни одного файла шрифта. Что печь — faces.json (рядом): гарнитура → файл и буквы; буквы собирает node tools/type/need.mjs — по самим вещам.
 #   python3 -m venv v && v/bin/pip install fonttools mapbox-earcut skia-pathops uharfbuzz numpy
 #   v/bin/python tools/type/bake.py <папка с ttf>
+#   v/bin/python tools/type/bake.py <папка с ttf> --only pencil   — перепечь одну гарнитуру, прочие строки typefaces.js не трогая
 # Мера: 600 — рост прописной (H, Н, 國 — у кого что есть). Знак: ширина, точки, тройки. Кривые спрямлены до 1/150 роста.
 # ═══════════════════════════════════════
 import sys, os, json, base64, struct, glob
@@ -48,8 +49,9 @@ def cut(glyphset, name, k, tol):
     return pts, tri
 # по умолчанию печётся только нужное (need.json, его пишет need.mjs); --all — всё, что перечислено в faces.json: пока надписи ещё сочиняются
 need = {} if '--all' in sys.argv else json.load(open(os.path.join(HERE, 'need.json'), encoding='utf-8'))
-out, tot = [], 0
+out, tot = [], 0; ONLY = sys.argv[sys.argv.index('--only') + 1] if '--only' in sys.argv else None; DEST = os.path.join(HERE, '..', '..', 'proto3d', 'typefaces.js')
 for face, q in json.load(open(os.path.join(HERE, 'faces.json'), encoding='utf-8')).items():
+    if ONLY and face != ONLY: continue
     if '--all' not in sys.argv:
         if face not in need: continue
         q = {**q, 'chars': ''.join(c for c in need[face] if not q.get('words') or c in q.get('chars', ''))}   # при связном письме отдельно пекутся только названные знаки — цифры
@@ -74,7 +76,9 @@ for face, q in json.load(open(os.path.join(HERE, 'faces.json'), encoding='utf-8'
         big = len(P) > 255; blob += struct.pack('<hHH', round(w * k), len(P), len(T) // 3) + struct.pack('<%dh' % (2 * len(P)), *[v for p in P for v in p]) + struct.pack(('<%dH' if big else '<%dB') % len(T), *T); blob += b'\0' * (len(blob) % 2); index.append(ch)
     space = round((gs[cm[32]].width if 32 in cm else 300) * k); tot += len(blob)
     out.append("  %s: [%s, %d, '%s']," % (face, json.dumps(index, ensure_ascii=False), space, base64.b64encode(blob).decode())); print(face, os.path.basename(f), len(index), 'знаков', len(blob) // 1024, 'К', ('НЕТ: ' + ''.join(miss)) if miss else '')
-open(os.path.join(HERE, '..', '..', 'proto3d', 'typefaces.js'), 'w', encoding='utf-8').write("""// ═══════════════════════════════════════
+if ONLY:
+    L = [l for l in open(DEST, encoding='utf-8').read().split('\n') if not l.startswith('  %s: [' % ONLY)]; L.insert(L.index('};'), out[0]); open(DEST, 'w', encoding='utf-8').write('\n'.join(L)); print('всего', tot // 1024, 'К'); sys.exit(0)
+open(DEST, 'w', encoding='utf-8').write("""// ═══════════════════════════════════════
 // НАБОР — буквы свободных шрифтов (SIL OFL), запечённые треугольниками: только те, что стоят в мире. Собирает tools/type/bake.py, руками не править.
 // Гарнитуры и авторы — tools/type/faces.json. Гарнитура: [знаки, пробел, данные]; мера 600 — рост прописной (type.js).
 // ═══════════════════════════════════════

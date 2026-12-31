@@ -54,7 +54,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 export function opisHTML(d, st, fresh = new Set()) {
   const shut = `<button type="button" data-do="close">${st.touch ? 'закрыть' : 'esc — закрыть'}</button>`, p = st.pages[st.page];
   if (st.detail) { const q = st.detail; return `<div class="oh"><span class="ot">${esc(q.title)}</span></div><div class="od">${esc(q.text)}</div><div class="onv"><button type="button" data-do="back">${st.touch ? '← к описи' : 'esc — к описи'}</button><button type="button" data-do="close">закрыть</button></div>`; }
-  const nav = `<div class="onv">${st.pages.length > 1 ? `<button type="button" data-do="prev"${st.page ? '' : ' class="off" disabled'}>← лист</button><button type="button" data-do="next"${st.page < st.pages.length - 1 ? '' : ' class="off" disabled'}>лист →</button>` : ''}${shut}</div>`;
+  const nav = `<div class="onv">${st.pages.length > 1 ? `<button type="button" data-do="prev"${st.page ? '' : ' class="off" disabled'}>← лист</button><button type="button" data-do="next"${st.page < st.pages.length - 1 ? '' : ' class="off" disabled'}>лист →</button>` : ''}${st.plan ? '<button type="button" data-do="plan">план</button>' : ''}${shut}</div>`;
   if (p === 'print') return `<div class="olast">${printSVG()}</div>${nav}`;
   const count = st.pages.filter(q => q !== 'print').length, last = st.page === count - 1; let i = 0;
   const rows = p.map(l => { if (l.h) return `<div class="oc">${esc(l.h)}</div>`; const go = l.note ? `note:${l.note}` : l.in ? `in:${l.in}` : '', k = go ? i++ : -1; return `<div class="or${l.empty ? ' none' : ''}${go ? ' go' : ''}${go && k === st.mark ? ' mark' : ''}${l.note && fresh.has(l.note) ? ' wet' : ''}"${go ? ` data-do="${go}" role="button" tabindex="0"${k === st.mark ? ' aria-current="true"' : ''}` : ''}>${l.n ? `<span class="ono">${esc(l.n)}</span>` : ''}<span class="ott">${esc(l.text)}</span></div>`; }).join('');
@@ -67,7 +67,7 @@ export function opisHTML(d, st, fresh = new Set()) {
 // ── ход бланка ── env: { el, btn, data(), can(), size() → [w, h], touch(), free() — отпустить мышь, sound(kind), onOpen(), onClose() }
 const WALKS = /^(KeyW|KeyA|KeyS|KeyD)$/;
 // свои клавиши бланка; прочих он в мир не пускает, а браузеру оставляет: Tab, F5, F11, F12 ('mute')
-const OWN = /^(KeyI|KeyE|Escape|Backspace|Enter|Space|PageUp|PageDown|Arrow(Up|Down|Left|Right))$/;
+const OWN = /^(KeyI|KeyM|KeyE|Escape|Backspace|Enter|Space|PageUp|PageDown|Arrow(Up|Down|Left|Right))$/;
 export function makeOpis(env) {
   const { el, btn } = env, st = { on: false, page: 0, pages: [], detail: null, mark: -1, touch: false }; let d = null, seen = null, fresh = new Set();
   const goes = () => (st.detail || st.pages[st.page] === 'print' ? [] : (st.pages[st.page] || []).filter(l => l.note || l.in));
@@ -89,13 +89,13 @@ export function makeOpis(env) {
   const O = {
     get on() { return st.on; }, st,
     open() {
-      if (st.on || !env.can()) return false; d = env.data(); st.touch = !!env.touch(); if (seen === null) seen = env.known || 0; fresh = new Set(d.notes.filter(q => q.n > seen).map(q => q.n));
+      if (st.on || !env.can()) return false; d = env.data(); st.touch = !!env.touch(); st.plan = !!env.toPlan; if (seen === null) seen = env.known || 0; fresh = new Set(d.notes.filter(q => q.n > seen).map(q => q.n));
       el.hidden = false; st.detail = null; paginate(); if (fresh.size) st.page = Math.max(0, st.pages.findIndex(p => p !== 'print' && p.some(l => l.note === d.notes.length))); st.page = Math.min(st.page, st.pages.length - 1);
       st.on = true; st.detail = null; st.mark = -1; if (el.style) el.style.minHeight = ''; el.innerHTML = ''; el.hidden = false; el.classList.remove('land'); void el.offsetWidth; el.classList.add('land'); draw(); env.free(); env.sound('open'); if (env.onOpen) env.onOpen();
       const F = typeof document !== 'undefined' && document.fonts; if (F && F.status !== 'loaded' && F.ready) F.ready.then(() => O.resize()).catch(() => {});   // шрифт доехал позже бумаги — строки другого роста
       return true;
     },
-    close(quiet = false) { if (!st.on) return; st.on = false; st.detail = null; if (d) seen = d.notes.length; el.hidden = true; el.innerHTML = ''; if (!quiet) env.sound('lay'); if (env.onClose) env.onClose(); },
+    close(quiet = false, swap = false) { if (!st.on) return; st.on = false; st.detail = null; if (d) seen = d.notes.length; el.hidden = true; el.innerHTML = ''; if (!quiet) env.sound('lay'); if (env.onClose) env.onClose(swap); },
     toggle() { if (st.on) O.close(); else O.open(); },
     // экран повернули или окно сменило размер: листы набираются заново, а открыт остаётся тот, где была первая строка прежнего
     resize() { if (!st.on) return; const was = st.pages[st.page], at = was !== 'print' && was && was.find(l => l.note || l.in || l.text), D = st.detail; paginate(); const i = was === 'print' ? st.pages.length - 1 : st.pages.findIndex(p => p !== 'print' && p.some(l => at && l.text === at.text && l.n === at.n)); st.page = Math.max(0, Math.min(i, st.pages.length - 1)); st.detail = D; st.mark = -1; draw(); },
@@ -104,19 +104,19 @@ export function makeOpis(env) {
       if (!st.on) return false; if (WALKS.test(code)) { O.close(); return false; } if (!OWN.test(code)) return 'mute'; if (repeat && !/^Arrow/.test(code)) return true;
       if (/^(Enter|Space)$/.test(code) && typeof document !== 'undefined') { const A = document.activeElement; if (A && A !== el && el.contains && el.contains(A) && A.dataset && A.dataset.do) { if (A.tagName === 'BUTTON') return 'mute'; O.act(A.dataset.do); return true; } }   // стоит на кнопке — её и нажимает
       const G = goes();
-      if (code === 'KeyI') O.close(); else if (code === 'Escape' || code === 'Backspace') { if (st.detail) { st.detail = null; env.sound('turn'); draw(); } else if (code === 'Escape') O.close(); else turn(-1); }
+      if (code === 'KeyI') O.close(); else if (code === 'KeyM') O.act('plan'); else if (code === 'Escape' || code === 'Backspace') { if (st.detail) { st.detail = null; env.sound('turn'); draw(); } else if (code === 'Escape') O.close(); else turn(-1); }
       else if (code === 'ArrowRight' || code === 'PageDown' || code === 'Space') turn(1); else if (code === 'ArrowLeft' || code === 'PageUp') turn(-1);
       else if (code === 'ArrowDown' || code === 'ArrowUp') { if (st.detail) el.scrollTop += code === 'ArrowDown' ? 60 : -60; else if (G.length) { st.mark = st.mark < 0 ? (code === 'ArrowDown' ? 0 : G.length - 1) : Math.max(0, Math.min(G.length - 1, st.mark + (code === 'ArrowDown' ? 1 : -1))); draw(); const m = el.querySelector && el.querySelector('.mark'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'nearest' }); } }
       else if (code === 'KeyE' || code === 'Enter') { if (st.detail) { st.detail = null; env.sound('turn'); draw(); } else if (G[st.mark]) read(G[st.mark]); else O.close(); }   // строка не выбрана — E закрывает, как и всякую бумагу
       return true;
     },
     act(what) {
-      if (what === 'close') O.close(); else if (what === 'next') turn(1); else if (what === 'prev') turn(-1); else if (what === 'back') { st.detail = null; env.sound('turn'); draw(); }
+      if (what === 'close') O.close(); else if (what === 'plan') { if (env.toPlan) { O.close(true, true); env.toPlan(); } } else if (what === 'next') turn(1); else if (what === 'prev') turn(-1); else if (what === 'back') { st.detail = null; env.sound('turn'); draw(); }
       else { const [k, n] = String(what).split(':'), l = goes().find(q => (k === 'note' ? q.note === +n : q.in === +n)); if (l) read(l); }
     },
   };
   if (el.addEventListener) { el.addEventListener('click', e => { e.stopPropagation(); const a = e.target.closest && e.target.closest('[data-do]'); if (a) O.act(a.dataset.do); }); el.addEventListener('pointerdown', e => e.stopPropagation()); }
-  if (btn && btn.addEventListener) btn.addEventListener('click', e => { e.stopPropagation(); O.toggle(); btn.blur && btn.blur(); });
+  if (btn && btn.addEventListener) btn.addEventListener('click', e => { e.stopPropagation(); if (!st.on && env.alone && env.toPlan && env.alone()) env.toPlan(); else O.toggle(); btn.blur && btn.blur(); });
   return O;
 }
 export { SIGN_W, SIGN_H };
