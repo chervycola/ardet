@@ -148,16 +148,18 @@ export function bed(m, B, made) {
     for (const [zz, w] of [[-24.6, 2.4], [-22.9, 3.1]]) m.box(x1 - 0.3 - w, F + 3.4, zz, x1 - 0.3, F + 3.44, zz + 0.12, T(0.44, { id: m.id() }));   // простыня сбита — складки
   }
 }
-// табурет, на нём журнал: тёмная обложка, этикетка пустая; закладка — единственный красный в доме
-export function stool(m) {
+// табурет, на нём журнал: тёмная обложка, этикетка пустая; закладка — единственный красный в доме. journal: false — без журнала: в падении «на полях» его листает marginfall.js.
+// LAID.by — что лежит вместо закладки после такого падения: она сдвинута, и рядом огрызок карандаша (marginfall.js journalAfter; ставит main.js)
+export const LAID = { by: null };
+export function stool(m, { journal = true } = {}) {
   const { x, z } = HS.STOOL, F = HS.FL, id = m.id();
   for (const [dx, dz] of [[-1.3, -1.3], [1.0, -1.3], [-1.3, 1.0], [1.0, 1.0]]) m.box(x + dx, F, z + dz, x + dx + 0.3, F + 3, z + dz + 0.3, T(0.2, { id }));
   m.box(x - 1.2, F + 1.2, z - 0.1, x + 1.2, F + 1.4, z + 0.1, T(0.2, { id })); m.box(x - 1.5, F + 3, z - 1.5, x + 1.5, F + 3.3, z + 1.5, T(0.34));
-  const jid = m.id(), y = F + 3.3;
+  if (!journal) return; const jid = m.id(), y = F + 3.3;
   m.box(x - 1.15, y, z - 0.95, x + 1.05, y + 0.5, z + 0.85, T(0.13, { id: jid }));                                   // журнал закрыт
   m.box(x - 1.05, y + 0.08, z + 0.85, x + 0.95, y + 0.42, z + 0.9, { ...BONE_D, id: jid }); m.box(x + 1.05, y + 0.08, z - 0.85, x + 1.1, y + 0.42, z + 0.75, { ...BONE_D, id: jid });   // обрез страниц
   m.quad([x - 0.75, y + 0.51, z + 0.35], [x + 0.25, y + 0.51, z + 0.35], [x + 0.25, y + 0.51, z - 0.2], [x - 0.75, y + 0.51, z - 0.2], T(0.36, { id: jid }));   // этикетка — пустая
-  const rid = m.id();
+  if (LAID.by) { LAID.by(m); return; } const rid = m.id();
   m.box(x + 0.5, y + 0.2, z + 0.85, x + 0.68, y + 0.26, z + 1.52, { ...RED_S, id: rid }); m.box(x + 0.5, y - 0.9, z + 1.5, x + 0.68, y + 0.26, z + 1.56, { ...RED_S, id: rid });   // закладка свисает с края
 }
 // изразцовая печь: холодная; плитка рядами, карниз, чугунная дверца; зола у дверцы — старая
@@ -234,7 +236,7 @@ export function buildWakeHouse(m, g = () => 0, opt = {}) {
     m.box((x0 + x1) / 2 - 0.07, y1 + 0.5, IN.z0, (x0 + x1) / 2 + 0.07, y1 + 0.9, IN.z0 + 0.45, T(0.1)); }
   // сени: два пустых крючка
   for (const x of [3, 5.6]) { const id = m.id(), o = T(0.14, { id }), z = SENI.z0; m.box(x - 0.09, 11.5, z, x + 0.09, 12.5, z + 0.18, o); m.box(x - 0.09, 11.5, z + 0.18, x + 0.09, 11.68, z + 0.62, o); m.box(x - 0.09, 11.68, z + 0.5, x + 0.09, 12.0, z + 0.62, o); }
-  bed(m, HS.BED, false); bed(m, HS.BED2, true); stool(m); stove(m);
+  bed(m, HS.BED, false); bed(m, HS.BED2, true); stool(m, opt); stove(m);
   if (!opt.live) { doorLeaf(m, 0); boots(m); }
   return m;
 }
@@ -486,7 +488,7 @@ export const doorUse = h => (h && h.door > 0.5 ? null : 'door');
 export const HOUSE_TARGETS = [
   { id: 'h_bed', x: -12.5, y: 4.4, z: -22, r: 5 },
   { id: 'h_bed2', x: (HS.BED2.x0 + HS.BED2.x1) / 2, y: 4.4, z: -22, r: 5 },
-  { id: 'h_journal', x: HS.STOOL.x, y: 4.3, z: HS.STOOL.z, r: 2.6 },
+  { id: 'h_journal', x: HS.STOOL.x, y: 4.3, z: HS.STOOL.z, r: 2.6, use: h => (h && h.runs ? 'flip' : null), label: 'лист →' },
   { id: 'h_window', x: -3.5, y: 10.5, z: -29.4, r: 4 },
   { id: 'h_stove', x: HS.STOVE.x0, y: 6, z: -13, r: 4.5 },
   { id: 'h_boots', x: HS.BOOTS.x + 1, y: 1.4, z: HS.BOOTS.z + 1, r: 2.4, boots: true },

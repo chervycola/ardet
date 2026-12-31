@@ -17,5 +17,18 @@ import * as P7 from './road_p7.js';
 import * as P8 from './road_p8.js';
 import * as P9 from './road_p9.js';
 import * as P9P from './road_p9_palm.js';
-const ALL = [E7, E8, E9, S7, S8, W7A, W7B, W8, W9, N7, N8, N9, P7, P8, P9, P9P];
+// вещи из очереди атласа (31.12): по строке на вещь — ветки сливаются без спора
+import * as ONF from './way3_onfim.js';
+import * as FLA from './way3_flask.js';
+import * as DIA from './way3_wheel.js';
+import * as ADR from './way3_address.js';
+import * as CHE from './way3_cherries.js';
+import * as CUR from './way3_curfew.js';
+import * as TAL from './way3_tallies.js';
+import * as TUR from './way3_turk.js';
+const ALL = [E7, E8, E9, S7, S8, W7A, W7B, W8, W9, N7, N8, N9, P7, P8, P9, P9P,
+  ONF, FLA,
+  DIA, ADR, CHE,
+  CUR, TAL, TUR,
+];
 export const ROAD_ROWS = ALL.flatMap(q => q.ROWS), ROAD_KEYS = ALL.flatMap(q => q.KEYS || []);

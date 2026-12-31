@@ -5,7 +5,10 @@
 // Слово автора 23.11: погода меняется медленно, спокойно и по нарастающей — от одной капли до дождя пять минут; резко — только внезапная гроза;
 // погода не перебивает погоду. Числа оттисков — те же, что у плоской игры (src/render/weather.js, world/redNoon.js): сверяет тест.
 //   Время здесь — секунды игры: игра закрыта — погода ждёт. Под землёй и в доме она идёт без странника, как и там.
+//   Что в красный полдень в какую секунду — отдельным листом: noonplan.js.
 // ═══════════════════════════════════════
+import { NOON, noonAt, noonFlow, noonState, noonStill, NO_NOON } from './noonplan.js';
+export { noonAt, noonFlow, noonStill, NO_NOON };
 export const SKY = {
   // подлинник: сорок секунд. DROPS — первые капли, по одной; STEAM — пар над кольцом огня: встал, стоит, сошёл; RIM — огонь края: гаснет, его нет, возвращается.
   // Между «пар сошёл» и «огонь вернулся» — десять секунд, когда за краем видно то, что там есть: ничего.
@@ -15,9 +18,9 @@ export const SKY = {
   COPY: { POLL: 30, COOL: 1200, P: 0.4, LEN: [450, 660], RISE: 300, FALL: 120 },
   // гроза — каждый пятый дождь; молния раз в GAP секунд, пока гроза в силе. NEG — сколько кадр негативом, BOLT — сколько видна сама молния
   STORM: { P: 0.2, LEN: [120, 210], RISE: 15, FALL: 60, GAP: [15, 45], FROM: 0.6, NEG: 0.05, BOLT: 0.34 },
-  // красный полдень: минута около полудня, жребий раз в сутки. SURE — на каком прожитом под небом полдне он выпадет, если жребий всё молчал:
-  // очень редкое должно случиться с каждым хоть раз. SEEN — сколько секунд надо простоять под ним, чтобы считалось, что видел
-  NOON: { AT: 0.2, END: 0.23, LEN: 60, IN: 4, OUT: 5, P: 0.25, SURE: 2, SEEN: 12 },
+  // красный полдень: жребий раз в сутки, P. Полным он становится ровно в полдень (расписание и час начала — noonplan.js). SURE — на каком прожитом под небом полдне он
+  // выпадет, если жребий всё молчал: очень редкое должно случиться с каждым хоть раз. SEEN — сколько секунд надо простоять под ним, чтобы считалось, что видел
+  NOON: Object.assign(NOON, { P: 0.25, SURE: 2, SEEN: 12 }),
   // мокрая земля: под полным дождём — за UP секунд, сохнет за DOWN
   WET: { UP: 15, DOWN: 210 },
   ACTS: 3,                                                 // сколько актов видно на доске: верхний и два края из-под него
@@ -40,9 +43,6 @@ export function envelope(q) {
 // сколько капель: от одной — куб силы (первая минута — капля в секунду-две, к середине — редкий дождь, к пятой — дождь)
 export const dropsOf = k => cl(k) ** 3;
 
-// ── ПОЛДЕНЬ ── t — секунды от начала: насколько лист залит
-export const noonAt = t => (t < 0 || t > SKY.NOON.LEN ? 0 : sm(t / SKY.NOON.IN) * sm((SKY.NOON.LEN - t) / SKY.NOON.OUT));
-
 // ── ПАМЯТЬ ──
 const KEY = 'ardet3d_sky', num = (v, d = 0) => (Number.isFinite(v) && v >= 0 ? v : d);
 export const pickSky = d => {
@@ -63,9 +63,9 @@ export const SKY_KEY = KEY;
 // ── СЕЙЧАС ── first — секунды подлинника (или −1), noon — секунды полудня (или −1), under — сколько простоял под ним; bolt — секунды от удара и куда; next — до
 // следующего; fix — постоянные числа снимка
 export const skyNow = { first: -1, noon: -1, under: 0, bolt: null, next: 0, poll: SKY.COPY.POLL, fix: null, saveIn: 5 };
-// ?rain=first | storm | copy | 0…1 (стоит на этой силе) | off · &rainT=сек — с какой секунды · ?noon=1 — сейчас, 0…1 — стоит, off · ?wet=0…1 · ?first=done — подлинник уже был
+// ?rain=first | storm | copy | 0…1 (стоит на этой силе) | off · &rainT=сек — с какой секунды · ?noon=1 — сейчас, 0…1 — стоит на доле, off · ?noonT=сек — полдень с этой секунды · ?wet=0…1 · ?first=done — подлинник уже был
 export function flagSky(Q) {
-  const g = k => { try { return Q.get(k); } catch (e) { return null; } }, r = g('rain'), n = g('noon'), w = g('wet'), at = +g('rainT') || 0, f = {};
+  const g = k => { try { return Q.get(k); } catch (e) { return null; } }, r = g('rain'), n = g('noon') ?? (g('noonT') !== null ? '1' : null), w = g('wet'), at = +g('rainT') || 0, f = {};
   if (r === null && n === null && w === null && g('first') === null && g('bolt') === null && g('acts') === null) { if (g('tk') !== null) { still = true; Object.assign(skyMem, pickSky(null)); } return; }   // стоящий мир (?tk=) — всегда ясный, что бы ни помнилось
   still = true; Object.assign(skyMem, pickSky(null), { first: g('first') !== null || (r !== null && r !== 'first') });
   if (w !== null && !isNaN(+w)) { skyMem.wet = cl(+w); f.wet = skyMem.wet; }
@@ -76,7 +76,7 @@ export function flagSky(Q) {
   if (+g('acts') > 0) skyMem.acts = Array.from({ length: Math.min(SKY.ACTS, +g('acts')) }, (_, i) => i - 9);          // ?acts=2 — два красных полдня уже были (доска канцелярии, журнал гномона)
   if (r === 'off' || r === '0') f.off = true;
   if (g('bolt') !== null) { skyMem.cur ||= { storm: true, t: SKY.STORM.RISE + 1, len: SKY.STORM.LEN[1] }; f.k ??= 0.9; skyMem.wet = f.wet ??= 0.9; skyNow.bolt = { t: +g('bolt') || 0, seed: +g('seed') || 7, at: null }; }   // ?bolt=сек — столько после удара
-  if (n === '1') skyNow.noon = 0; else if (n === 'off') f.noNoon = true; else if (n !== null && n !== '' && !isNaN(+n)) f.noon = cl(+n);
+  if (n === '1') skyNow.noon = cl(+g('noonT') || 0, 0, NOON.LEN); else if (n === 'off') f.noNoon = true; else if (n !== null && n !== '' && !isNaN(+n)) f.noon = cl(+n);
   if (Object.keys(f).length) skyNow.fix = f;
 }
 
@@ -114,7 +114,7 @@ export function skyStep(dt, env) {
   const Z = SKY.NOON, rain = !!M.cur || N.first >= 0;
   if (M.lot !== env.day) { M.lot = env.day; M.red = rnd() < Z.P; }
   if (N.noon >= 0) {
-    const was = N.noon; N.noon += dt; if (env.out && noonAt(N.noon) > 0.5) N.under += dt;
+    const was = N.noon; N.noon += dt; if (env.out && noonFlow(N.noon) > 0.5) N.under += dt;
     if (was < Z.LEN && N.noon >= Z.LEN) { M.acts = [...new Set([...M.acts, env.day])].sort((a, b) => a - b).slice(-SKY.ACTS); if (N.under >= Z.SEEN) M.seen++; N.noon = -1; N.under = 0; ev.push('noonEnd'); }
   } else if (!fix.noNoon && fix.noon === undefined && env.phase >= Z.AT && env.phase < Z.END && N.noonDay !== env.day) {
     N.noonDay = env.day; if (env.out) M.noons++;
@@ -127,6 +127,8 @@ export function skyStep(dt, env) {
 export const rainNow = () => { const f = skyNow.fix; if (f && f.k !== undefined) return f.k; return skyNow.first >= 0 ? firstAt(skyNow.first).k : envelope(skyMem.cur); };
 export const isFirst = () => skyNow.first >= 0;
 export const redNow = () => { const f = skyNow.fix; return f && f.noon !== undefined ? f.noon : noonAt(skyNow.noon); };
+// всё о полдне сейчас (noonplan.js noonState): фронт, ровный ход, уход, съезд чёрной формы, свет, ветер, слова
+export const noonNow = (calm = false) => { const f = skyNow.fix; return f && f.noon !== undefined ? noonStill(f.noon) : skyNow.noon >= 0 ? noonState(skyNow.noon, calm) : NO_NOON; };
 // текст на время полудня: буквы — точками, форма строки остаётся, чтения нет (world/redNoon.js smear — та же мерка)
 export const smear = s => String(s).replace(/[\p{L}\p{N}]/gu, '·');
 export function _resetSky(d = null) { still = false; Object.assign(skyMem, pickSky(d)); Object.assign(skyNow, { first: -1, noon: -1, under: 0, bolt: null, next: 0, poll: SKY.COPY.POLL, fix: null, saveIn: 5, noonDay: undefined }); }

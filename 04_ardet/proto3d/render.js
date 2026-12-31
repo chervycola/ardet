@@ -26,8 +26,10 @@
 import { RING_EDGE } from '../src/world/disc.js';                 // гарь: кольца 3–5 печатаются темнее
 import { LAND_GLSL } from './burnpath.js';                            // и даль от костра по мере огня — земле
 import { BURN_LAG, GAP_UP } from './burnlook.js';                // костёр растёт: за сколько пути огня вещь догорает
+import { makeMarginPrint } from './marginprint.js';                          // за огнём во второй раз — тетрадный лист (margin.js)
 import { WET_GLSL, POOL_GLSL, makeRain, ROOF, DRYN, BLUE } from './rainfall.js';   // дождь: мокрая земля и лужи — в шейдерах сцены, капли — поверх оттиска
 import { moonAt } from './moon.js';                     // где луна в кадре: её потёки печатаются в точках кадра
+import { NOON_DECL, NOON_KICK, NOON_PRINT } from './noonink.js';   // красный полдень: как киноварь берёт лист
 import { lookBook, HAND } from './looks.js';               // рисовки колец: врезка в копии шейдеров и своя печать
 import { stepNear, gridOf, inkOf, tearsOf, blocksOf, dropsOf, makeTape, tapeStep, tapeSize, TAPE_LAYERS, makeWipe, wipeStep, unitOf, heatAmp, fireSide, boxOf, screenBox, winsOf, WINS, SINK, AT } from './rotprint.js';   // печать распада
 
@@ -1312,7 +1314,7 @@ float nz(vec2 c) { return (texelFetch(uNoise, ivec2(mod(floor(c), 64.0)), 0).r *
 // тот же шум, но гладко между точками: пятна без квадратных краёв (зёрна инея)
 float snz(vec2 c) { vec2 i = floor(c), f = fract(c); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(nz(i), nz(i + vec2(1.0, 0.0)), f.x), mix(nz(i + vec2(0.0, 1.0)), nz(i + vec2(1.0, 1.0)), f.x), f.y); }
-
+${NOON_DECL}
 // узор на сфере вокруг глаза: шесть граней, развёртка равноугольная (точки узора почти равны)
 vec3 dirQ(vec3 d) {
   vec3 a = abs(d); vec2 uv; float f;
@@ -1483,7 +1485,7 @@ void main() {
     float B = (1.0 - gl_FragCoord.y / uRes.y) < uWake.w ? uWake.z : uWake.y;
     if (B > 1.5) p = clamp(ivec2(floor(vec2(p) / B) * B + B * 0.5), ivec2(0), mx);
   }
-  vec4 s = texelFetch(uScene, p, 0);
+${NOON_KICK}  vec4 s = texelFetch(uScene, p, 0);
   float d = texelFetch(uDepth, p, 0).r;
   vec2 ndc = ((vec2(p) + 0.5) / uRes) * 2.0 - 1.0;
   vec3 dir = normalize(uCamRot * vec3(ndc.x * uTan.x, ndc.y * uTan.y, 1.0));
@@ -1716,22 +1718,8 @@ void main() {
 #else
   if (!warm && mA.w > 0.001 && mod(gl_FragCoord.y, 2.0) >= 1.0) col = mix(col, NIGHT, 0.45 * mA.w);
 #endif
-  // красный полдень: чёрная форма сходит с листа, остаётся одна красная — плашкой. Точки растра пухнут, пока не сольются; раньше — у лица солнца, позже — за спиной.
-  // Контур держится у самых ног, штрихами: дальше формы теряют чтение. Тёплое и голубое в луже — как были. Тень руки на стене (краска 0,25) не уходит
-  if (uAir.w > 0.0 && !warm) {
-    float a = acos(clamp(dot(dir, uFace[2]), -1.0, 1.0)) / 3.14159265, f = clamp(uAir.w * 1.75 - a * 0.75, 0.0, 1.0), L = code > 0.3 && code < 0.9 ? 1.0 : code > 0.1 && code < 0.3 ? 0.0 : lum;
-    bool palm = code > 0.235 && code < 0.265 && !edge, own = code > 0.42 && code < 0.44 && !edge;             // тень не от солнца; экран, который «поправляет» небо
-    col = mix(L, 1.02, f * f) > thB || f > 0.995 ? (hash(vec2(p) + 0.7) < clamp(f * 2.2, 0.0, 1.0) ? CINN : col.r > 0.5 || f > 0.1 ? BONE : NIGHT) : NIGHT;
-    if (edge) { float z = uNear * uFar / (uFar - d * (uFar - uNear)); if (hash(floor(vec2(p) / 3.0) + 4.1) < mix(1.0, rimE ? 0.8 * exp(-z / 190.0) : 0.0, f)) col = NIGHT; }      // остаются очерки вещей; буквы на досках очерка не имеют — мир на минуту не текст
-    if (palm) col = NIGHT; if (own) col = BONE;
-    // лицо — одной линией: виток за витком от кончика носа, черты — её толщиной (Клод Меллан, «Плат Вероники», 1649)
-    float c = dot(dir, uFace[2]);
-    if (sky && c > 0.2 && f > 0.0) {
-      vec2 q = vec2(dot(dir, uFace[0]), dot(dir, uFace[1])) / (c * uFaceK.x); float r = length(q);
-      if (max(abs(q.x), abs(q.y)) < 2.2) { float s = fract(r * uFaceK.y - atan(q.y, q.x) / 6.2831853), k = texture(uFaceT, q / 4.4 + 0.5).r; if (abs(s - 0.5) < 0.46 * k * f * uFaceK.z) col = NIGHT; }
-    }
-  }
-  // изнанка: между рядами утка — ночь, основа проступает через четыре точки, на концах светлых протяжек — узелки
+  // красный полдень: чёрная форма сходит с листа, остаётся одна красная (noonink.js). Тёплое, голубое в луже и тень руки на стене (краска 0,25) — как были
+${NOON_PRINT}  // изнанка: между рядами утка — ночь, основа проступает через четыре точки, на концах светлых протяжек — узелки
   if (back && uSeam.y > 0.001) {
     bool lit = col.r > 0.5;
     if (gapRow) col = mix(col, NIGHT, 0.8 * uSeam.y);
@@ -2096,7 +2084,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
     point: program(gl, POINT_VS, POINT_FS), beacon: program(gl, BEACON_VS, BEACON_FS), dust: program(gl, DUST_VS, DUST_FS), post: program(gl, POST_VS, POST_FS),
   };
   const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, beacons: null, sparks: null, dustPts: null, flames: null, pal: null, w: 0, h: 0, nightRoad, nightRoadAt: [0, 0] };
-  R.holes = packHoles(); const rain = makeRain(gl, (vs, fs) => program(gl, vs, fs)); let roof = null; R.warmRain = () => rain.warm();                          // по программе за раз; отдаёт, все ли
+  R.holes = packHoles(); const rain = makeRain(gl, (vs, fs) => program(gl, vs, fs)), margin = makeMarginPrint(gl, (vs, fs) => program(gl, vs, fs)); R.warmMargin = () => margin.warm(); let roof = null; R.warmRain = () => rain.warm();                          // по программе за раз; отдаёт, все ли
   Object.defineProperties(R, { cover: { get: () => rain.cover, configurable: true }, coverAge: { get: () => rain.coverAge, configurable: true } });   // R.cover — крыша ли над головой, 0…1
   // проёмы сцены: ellipses — [x, z, rx, rz]; polys — [[x, z], …] выпуклые, до восьми вершин
   R.setHoles = (h = {}) => { R.holes = packHoles(h); return R.holes; };
@@ -2567,7 +2555,7 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
   // оттиск с костяным небом — собрать, пока он ещё не нужен (второе солнце, road_p9.js): иначе первый его кадр запинается
   R.warmSky = () => { if (!P.postSky) P.postSky = program(gl, POST_VS, defineIn(POST_FS, 'SKY_BONE')); };
   // кадр на лист: за огнём и в падении — печатью распада, у кольца с рисовкой — её проходами, везде — оттиском, как был
-  function postPass(F, K = null) { if (!(K && K.trial) && rotPass(F)) return; if (!K || K.L.over) print(F); if (K) K.print(F); if (F.air && F.VP && !(K && K.trial)) rain.draw(F, { scene: sceneTex, depth: depthTex, w: R.w, h: R.h, roof: roofTo }); if (F.heat > 0) rotMake(false); }
+  function postPass(F, K = null) { if (F.margin && F.margin.k > 0) { if (F.margin.k < 1) print(F); return margin.draw(F, { scene: sceneTex, depth: depthTex, noise: F.noiseTex, w: R.w, h: R.h }); } if (!(K && K.trial) && rotPass(F)) return; if (!K || K.L.over) print(F); if (K) K.print(F); if (F.air && F.VP && !(K && K.trial)) rain.draw(F, { scene: sceneTex, depth: depthTex, w: R.w, h: R.h, roof: roofTo }); if (F.heat > 0) rotMake(false); }
   // to — куда: null — на лист; coded — коды кадра (uMode 3) для печати распада: без пластины и без приводки; by — чем (handPrint), без него — своим
   function print(F, to = null, coded = false, by = null) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to);
@@ -2607,7 +2595,8 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
     gl.uniform1f(pp.u.uFrost, F.frost || 0);
     // погода: пар и огонь края, негатив, полдень и его лицо
     { const E = F.event; gl.uniform4f(pp.u.uAir, E ? E.steam : 0, E ? E.rim : 1, E ? E.neg : 0, E ? E.noon : 0);
-      if (pp.u.uFaceT) { gl.uniform1i(pp.u.uFaceT, 7); if (E && E.noon > 0) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, faceTex(E.face)); gl.uniformMatrix3fv(pp.u.uFace, false, E.axes); gl.uniform4f(pp.u.uFaceK, E.tan, Math.max(8, Math.floor((R.h / 2) / F.tanY * E.tan / 6.4)), E.look ?? 1, 0); } else gl.uniformMatrix3fv(pp.u.uFace, false, [1, 0, 0, 0, 1, 0, 0, 0, 1]); } }
+      if (E && E.noon > 0) { const k = E.kick || RIM0, a = E.at || RIM0; gl.uniform4f(pp.u.uNoon, E.reach ?? E.noon, E.out || 0, k[0], k[1]); gl.uniform4f(pp.u.uNoonE, a[0], a[1], a[2], E.grip ?? 1); } else gl.uniform4f(pp.u.uNoon, 0, 0, 0, 0);
+      if (pp.u.uFaceT) { gl.uniform1i(pp.u.uFaceT, 7); if (E && E.noon > 0) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, faceTex(E.face)); gl.uniformMatrix3fv(pp.u.uFace, false, E.axes); gl.uniform4f(pp.u.uFaceK, E.tan, Math.max(8, Math.floor((R.h / 2) / F.tanY * E.tan / 6.4)), E.look ?? 1, E.breath || 0); } else gl.uniformMatrix3fv(pp.u.uFace, false, [1, 0, 0, 0, 1, 0, 0, 0, 1]); } }
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

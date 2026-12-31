@@ -375,10 +375,10 @@ export function oculusAt(p, k = 1) {
   return { xc, zc, floor: ok(wide(cut(cut(circle, 0, -1, -BACK), 0, 1, EDGE))), wall: ok(wide(cut(cut(circle, 0, 1, BACK).map(([x, z]) => [x, FLOOR + (BACK - z) * rise]), 0, 1, TOP))) };
 }
 // прямой луч: в дождь ясность не падает ниже пятой доли (skygame.js clear), а круга от солнца на полу уже нет — он тает с первыми каплями
-export const sunny = A => smooth(((A.clear ?? 1) - 0.3) / 0.5) * (1 - smooth((A.rain || 0) / 0.4)), sunIn = (A, E) => (E.sun ? sunny(A) * smooth((E.el ?? 1) / 0.2) : 0);
+export const sunny = A => smooth(((A.clear ?? 1) - 0.3) / 0.5) * (1 - smooth((A.rain || 0) / 0.4)), unred = A => 1 - smooth((A.noon || 0) / 0.4), sunIn = (A, E) => (E.sun ? sunny(A) * unred(A) * smooth((E.el ?? 1) / 0.2) : 0);      // красный полдень приходит долго: пятно тает вместе с ним, а не пропадает разом
 const ccw = P => (areaOf(P) > 0 ? P : P.slice().reverse()), cw = P => (areaOf(P) > 0 ? P.slice().reverse() : P);
 export function liveOculus(m, tk, A, q, mem, E) {
-  const k = sunIn(A, E); if (k < 0.04 || A.noon > 0.2) return; const V = seen(q, E); if (Math.hypot(V.x, V.z) > 900) return;
+  const k = sunIn(A, E); if (k < 0.04) return; const V = seen(q, E); if (Math.hypot(V.x, V.z) > 900) return;
   // край тает: три круга один в другом, без контура
   for (const [i, [r, e]] of [[1, 0.2], [0.9, 0.42], [0.8, 0.8]].entries()) { const P = oculusAt(E.phase, r); if (!P) return; const o = { tone: 0.9, code: C.GROUND, emis: e * k, id: 231 }, up = i * 0.06;
     if (P.floor.length) m.poly(cw(P.floor).map(([x, z]) => [x, OCULUS.FLOOR + 0.06 + up, z]), o); if (P.wall.length) m.poly(ccw(P.wall).map(([x, y]) => [x, y, OCULUS.BACK + 0.08 + up]), o); }
@@ -396,7 +396,7 @@ const shiftOf = E => (E.sun ? -E.sun[0] / Math.max(0.05, E.sun[1]) : null);
 const WELL = [1.5, b => { b.drops(1, 2, 520, 900, 0.03).hiss(0.05, 600, 2600, 0.05); for (let k = 1; k < 5; k++) b.drops(0.5 / k, 2, 500, 860, 0.03, 0.21 * k + 0.02 * k * k); }];
 export function liveNilometer(m, tk, E, g, mem) {
   const d = Math.hypot(E.x, E.z); if (d > 190) return; const { A, DEEP: D } = SHAFT, y0 = g(0, 0), yb = y0 - D, n = AIR.noon;
-  if (n > 0.02) { const k = smooth(n * 1.6), o = { ...CANDLE, emis: 2, id: 230 }, a = A * k; m.quad([-a, yb + 0.3, a], [a, yb + 0.3, a], [a, yb + 0.3, -a], [-a, yb + 0.3, -a], o); return; }
+  if (n > 0.02) { const k = smooth(n * 1.6), o = { ...CANDLE, emis: 2, id: 230 }, a = A * k; m.quad([-a, yb + 0.3, a], [a, yb + 0.3, a], [a, yb + 0.3, -a], [-a, yb + 0.3, -a], o); if (k >= 1) return; }      // тёплое разгорается посреди светлого: солнце к этой минуте встало над самым колодцем
   const s = shiftOf(E), sun = s === null || !(E.el > 0.2) ? 0 : sunny(AIR);
   if (sun > 0.35) { const L = shaftLight(s), o = { ...BONE, id: 229 };
     if (L.on > 0.2) m.quad([L.x0, yb + 0.25, A], [L.x1, yb + 0.25, A], [L.x1, yb + 0.25, -A], [L.x0, yb + 0.25, -A], o);
@@ -418,7 +418,7 @@ export function lapDry(K, A) {
   return K.w0 === undefined ? 0 : smooth((A.wet - K.w0 - 0.02) / 0.2) * (1 - 0.5 * K.w0);                         // к этой минуте земля уже полусырая: под ним она и остаётся такой
 }
 export function liveCover(m, tk, A, o, mem, E, K = lap) {
-  const k = lapDry(K, A); if (k < 0.02 || A.noon > 0.2 || Math.hypot(o.x, o.z) > 420) return;
+  const k = lapDry(K, A) * unred(A); if (k < 0.02 || Math.hypot(o.x, o.z) > 420) return;
   const R = mem.rim ||= coverRim(), n = R.length, cx = R.reduce((q, p) => q + p[0], 0) / n, cz = R.reduce((q, p) => q + p[1], 0) / n, at = (p, t) => { const x = cx + (p[0] - cx) * t, z = cz + (p[1] - cz) * t; return [x, o.g(x, z) + 0.13, z]; }, q = { tone: 0.86, code: C.GROUND, emis: k * (0.1 + 0.24 * (E.sun ? smooth((E.el ?? 1) / 0.2) : 0)), id: 226 };
   const under = A.rain > 0.03 ? { ...q, tone: 0.5, emis: q.emis * 0.3 } : q;                         // пока он там — под спиной сумрак, и лист на нём светел; встал — пятно ровное
   for (let i = 0; i < n; i++) { const a = R[i], b = R[(i + 1) % n]; m.tri(at(a, 0), at(a, 0.66), at(b, 0.66), under); m.quad(at(a, 0.66), at(a, 1), at(b, 1), at(b, 0.66), q); }

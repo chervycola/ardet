@@ -52,7 +52,7 @@ export const wadeAt = (elem, depth) => (depth > 0 ? (WADE[elem] || 0) * smooth(d
 export const slideAt = (elem, depth) => (elem === 'ice' && depth > 0 ? smooth(depth / 0.15) : 0);   // лёд: разгон и остановка — не сразу
 
 // ── падение: пять секунд, как у прежней игры (FALL_LEN 300 шагов); мир стоит ──
-export const FALL = { LEN: 5, GRAB: 0.5, SINK: 2.7, WORDS: 2.75 };
+export const FALL = { LEN: 5, GRAB: 0.5, SINK: 2.7, WORDS: 2.75, PAGE: 3.3 };                 // PAGE — сколько идёт отъезд от тетради (marginfall.js): на столько же позже подпись и дом
 export const FALL_SAY = 'вы упали в брейнрот';                                // подпись — слово автора 1.10, дословно
 // на секунде t: f — доля падения для печати (rotprint.js F.sink), h — сколько кадра закрыла стихия, drop — какая доля роста ушла вниз
 // (глаз — до самой земли, не под неё: дальше закрывает стихия),
@@ -60,6 +60,7 @@ export const FALL_SAY = 'вы упали в брейнрот';                  
 export function fallView(t, elem) {
   const s = clamp((t - FALL.GRAB) / (FALL.SINK - FALL.GRAB), 0, 1), k = s * s * (1.6 - 0.6 * s);   // сперва схватило, потом потянуло
   const wet = elem === 'sand' || elem === 'lake';
+  const end = elem === 'page' ? FALL.PAGE : FALL.SINK;
   return { f: clamp(t / FALL.SINK, 0, 1), h: 1.15 * (wet ? k : s), drop: wet ? smooth(k / 0.5) : elem === 'junk' ? 0.4 * smooth(s) : 0, up: wet ? 0.34 * smooth(t / 1.6) : 0,
-    words: clamp((t - FALL.WORDS) / 0.8, 0, 1), black: t >= FALL.SINK };
+    words: clamp((t - end - FALL.WORDS + FALL.SINK) / 0.8, 0, 1), black: t >= end };
 }

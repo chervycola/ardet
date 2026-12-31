@@ -10,7 +10,7 @@ const AMB_KEY = 'ardet_vol_amb';
 // общая громкость. На телефоне — на 3,5 дБ больше: его динамик не отдаёт низа, а на нём стоят и шаг, и колокол, и дальний поезд (в запас это уже проверено: столько же даёт ползунок на полутора)
 const PHONE = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches ? 1.5 : 1;
 let hushK = 0;                                            // красный полдень: мир без голоса (duck)
-const loud = () => 0.5 * vol * PHONE * (1 - 0.92 * hushK);
+const full = () => 0.5 * vol * PHONE, loud = () => full() * (1 - 0.92 * hushK);
 let vol = 1;
 try { const v = parseFloat(localStorage.getItem(AMB_KEY)); if (isFinite(v)) vol = Math.max(0, Math.min(1.5, v)); } catch (e) { /* без хранилища — как задумано */ }
 // ползунок «атмосфера» в описи эфира зовёт window.ArdetAmb: в прежней игре его ставит audio.js, в объёме — этот модуль. Лист объёма несёт и audio.js (с делами мест),
@@ -21,13 +21,16 @@ function ownSlider() {
   const old = window.ArdetAmb;
   window.ArdetAmb = slider = {
     get: () => vol,
-    set: v => { if (old && old.set) old.set(v); vol = Math.max(0, Math.min(1.5, +v || 0)); try { localStorage.setItem(AMB_KEY, String(vol)); } catch (e) { /* не помнится */ } if (out) out.gain.value = loud(); },
+    set: v => { if (old && old.set) old.set(v); vol = Math.max(0, Math.min(1.5, +v || 0)); try { localStorage.setItem(AMB_KEY, String(vol)); } catch (e) { /* не помнится */ } if (out) out.gain.value = loud(); if (aside) aside.gain.value = full(); },
   };
 }
 ownSlider();
 // приглушить весь мир — ветер, шаги, огонь, — k: 0 — как есть, 1 — почти тишина. Музыки это не касается: она играет сама
 export function duck(k) { k = Math.max(0, Math.min(1, +k || 0)); if (Math.abs(k - hushK) < 0.02 && k !== 0 && k !== 1 || k === hushK) return; hushK = k; if (ctx && out && !hidden()) out.gain.setTargetAtTime(loud(), ctx.currentTime, 0.2); }
 
+// выход мимо этой тишины: сердце и голос красного полудня (noonsound.js) звучат, когда мир уже смолк. Встаёт, когда понадобился
+let aside = null;
+function apart() { if (!aside) { aside = ctx.createGain(); aside.gain.value = full(); aside.connect(ctx.destination); } return aside; }
 const hidden = () => typeof document !== 'undefined' && !!document.hidden;
 // Готов ли звук. Спит или прерван (звонок) — не ставится ни одного узла: иначе всё, что кадр назвал за минуту тишины, — треск кромки, сердце мха, капель — грянет
 // разом, когда палец коснётся экрана. Исключение — миг сразу после нажатия (PRESS): контекст уже будят, и звук самого дела встанет вовремя
@@ -57,7 +60,7 @@ if (typeof window !== 'undefined' && window.addEventListener) for (const ev of [
 // лист спрятан — молчит и мир, на полуслове: контекст стоит, пока не вернёшься, и под землёй, и в вагонетке. Громкость сходит раньше — без щелчка
 let hideT = 0;
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => {
-  if (!ctx) return; clearTimeout(hideT); const t = ctx.currentTime, g = out.gain; g.cancelScheduledValues(t);
+  if (!ctx) return; clearTimeout(hideT); const t = ctx.currentTime, g = out.gain; g.cancelScheduledValues(t); if (aside) { aside.gain.cancelScheduledValues(t); aside.gain.setTargetAtTime(hidden() ? 0 : full(), t, hidden() ? 0.015 : 0.06); }
   if (hidden()) { g.setTargetAtTime(0, t, 0.015); hideT = setTimeout(() => { if (hidden()) ctx.suspend().catch(() => {}); }, 90); }
   else { ensure(); g.setTargetAtTime(loud(), t, 0.06); }
 });
@@ -768,7 +771,7 @@ export function sinkSand(sec = 2.2) {
 const anew = [];
 export function _useCtx(c) {
   for (const L of layers) clearTimeout(L.tm); layers.clear(); clearTimeout(hideT); snaps.length = 0; for (const f of anew) f();
-  room = train = humL = riverL = rollL = brakeL = curveL = phoneL = edgeB = slowBuf = wallL = callL = duneIR = spare = noiseBuf = null; edgeWoke = -1e9; gateTill = sandTill = -1; ctx = out = null;
+  room = train = humL = riverL = rollL = brakeL = curveL = phoneL = edgeB = slowBuf = wallL = callL = duneIR = spare = noiseBuf = null; edgeWoke = -1e9; gateTill = sandTill = -1; ctx = out = aside = null;
   if (c) setUp(c);
 }
-export { ctx, out, noise, filt, env, burst, tone, amp, chain, panner, bend, wave, layer, run, ride, quit, snap, dunes, edgeOut as stage, edgeReady as ready, anew };
+export { ctx, out, noise, filt, env, burst, tone, amp, chain, panner, bend, wave, layer, run, ride, quit, snap, dunes, edgeOut as stage, apart, edgeReady as ready, anew };

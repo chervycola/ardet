@@ -200,8 +200,8 @@ export function buildSkyPost(m, g = () => 0) {
 // наклеенная строка: полоска бумаги и красные буквы; sheet — номер бумаги (null — только буквы, поверх прежних)
 const SLIP = { x: 0.45, y: 0.95, w: 15.9, h: 3.65, seed: 43, torn: 0.1, rot: -0.03, n: 0.07 };
 function lineOf(m, f, r, sheet) { const S = paper(sheet === null ? new Mesh() : m, f, { ...SLIP, o: { tone: 0.72, code: 0, emis: 0, id: sheet ?? 1 } }), n = sheet === null ? 0.05 : 0.02; setType(m, S, 'КРАСНЫЙ ПОЛДЕНЬ', r, { face: 'sign', h: 1.18, x: 0.55, y: 2.0, n }); setType(m, S, '— доп. рейс', r, { face: 'sign', h: 1.02, x: 14.8, y: 0.5, align: 'r', n }); }
-// в красный полдень слова уходят со всех щитов мира, а эта строка чернеет и остаётся одна: про эту минуту она и была (C.SHADE полдень не берёт)
-export function livePost(m, tk, E, g) { if (!(AIR.noon > 0.02)) return; m.push().move(0, g(0, 0), 0).rotY(POST.BOARD).move(0, 0, 1.05); lineOf(m, (u, v, n) => [-8.2 + u, 10.6 + v, 0.2 + n], { tone: 0, code: C.SHADE, emis: 0, id: 236 }, null); m.pop(); }
+// в красный полдень слова уходят со всех щитов мира, а эта строка чернеет — с первым же ударом — и остаётся одна: про эту минуту она и была (C.SHADE полдень не берёт)
+export function livePost(m, tk, E, g) { if (!(Math.max(AIR.noon, AIR.red) > 0.06)) return; m.push().move(0, g(0, 0), 0).rotY(POST.BOARD).move(0, 0, 1.05); lineOf(m, (u, v, n) => [-8.2 + u, 10.6 + v, 0.2 + n], { tone: 0, code: C.SHADE, emis: 0, id: 236 }, null); m.pop(); }
 
 export default {
   THINGS: [['sky_post', POST.AT, {}, buildSkyPost, 1, [0, 0], [[0, 0, 5.6]], [-20, 20, -20, 20], { live: livePost, view: [88, 2] }]],

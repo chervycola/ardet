@@ -27,7 +27,7 @@ const TYPES = { float: [1, false], int: [1, true], bool: [1, false], vec2: [2, f
 const SW = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3 };
 const UN1 = { floor: 'Math.floor', abs: 'Math.abs', sin: 'Math.sin', cos: 'Math.cos', sqrt: 'Math.sqrt', exp: 'Math.exp', log: 'Math.log', exp2: '2 ** ', log2: 'Math.log2', sign: 'Math.sign', fract: '_fract', radians: '_rad' };
 function lex(src) {
-  src = src.replace(/\/\/[^\n]*/g, '');
+  src = src.replace(/\/\/[^\n]*/g, '').replace(/\$\{NOON_[A-Z]+\}/g, '');           // врезка красного полудня (noonink.js) порогов не меняет
   const out = []; TOK.lastIndex = 0;
   while (TOK.lastIndex < src.length) {
     const i = TOK.lastIndex, m = TOK.exec(src);

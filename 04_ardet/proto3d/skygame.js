@@ -21,10 +21,11 @@ export function skyTick(dt, env, wind) {
   if (G.blue && !WX.isFirst() && WX.skyMem.wet <= 0) G.blue = WX.skyMem.blue = false;                      // высохли и те лужи, где отражалось небо; осталась одна — в русле
   return ev;
 }
-// запись о воздухе — раз в кадр, до того как соберутся вещи. x, y — странник; n — полдень здесь; calm — «меньше движения»
-export function airWrite(x, y, n, calm, day = 0) {
-  const M = WX.skyMem, b = WX.skyNow.bolt, k = rainHere(x, y), first = WX.isFirst(), r = first ? k * 0.8 : cl(k) ** 1.4;
-  return Object.assign(AIR, { rain: k, drops: k > 0.004 ? (first ? k : WX.dropsOf(k)) : 0, line: first, done: M.first, wet: M.wet * (first ? 1 : reachAt(x, y)), blue: G.blue, lean: G.lean || M.lean, clear: (1 - 0.8 * r) * (1 - n), noon: n, t: G.t, bolt: b ? b.t : 1e9, boltId: b && b.hit ? b.hit.id : null, boltAt: b && b.hit ? b.hit.at : null, hide: M.sub, calm, day, full: M.cur ? M.cur.t / M.cur.len : first ? cl(WX.skyNow.first / WX.SKY.FIRST.LEN) : 0, fish: M.fish, acts: M.acts });
+// запись о воздухе — раз в кадр, до того как соберутся вещи. x, y — странник; Z — полдень здесь (noonHere; число — стоит на доле); calm — «меньше движения».
+// Вещам — ровный ход (flow): толчки и откаты рвут лист, а не свечу в окне; сам фронт, с ударами, — отдельно (red)
+export function airWrite(x, y, Z, calm, day = 0) {
+  const { n: red, flow: n } = typeof Z === 'number' ? { n: Z, flow: Z } : Z, M = WX.skyMem, b = WX.skyNow.bolt, k = rainHere(x, y), first = WX.isFirst(), r = first ? k * 0.8 : cl(k) ** 1.4;
+  return Object.assign(AIR, { rain: k, drops: k > 0.004 ? (first ? k : WX.dropsOf(k)) : 0, line: first, done: M.first, wet: M.wet * (first ? 1 : reachAt(x, y)), blue: G.blue, lean: G.lean || M.lean, clear: (1 - 0.8 * r) * (1 - n), noon: n, red, t: G.t, bolt: b ? b.t : 1e9, boltId: b && b.hit ? b.hit.id : null, boltAt: b && b.hit ? b.hit.at : null, hide: M.sub, calm, day, full: M.cur ? M.cur.t / M.cur.len : first ? cl(WX.skyNow.first / WX.SKY.FIRST.LEN) : 0, fish: M.fish, acts: M.acts });
 }
 // ── первые капли подлинника — по одной, в тишине ── was, now — секунды подлинника; ground(X, Z) — земля сцены; отдаёт, какие упали сейчас
 export function lonely(was, now, eye, yaw, ground) {
@@ -45,12 +46,17 @@ export const reachAt = (x, y) => 1 - sm((warpedDist(x, y) - FALLS.EDGE[0]) / (FA
 export function rainHere(x, y) { const k = WX.rainNow(); return WX.isFirst() ? k : k * reachAt(x, y); }
 // край в первый дождь: сколько на нём огня; сколько пара
 export const rimNow = () => (WX.skyNow.first >= 0 ? WX.firstAt(WX.skyNow.first) : null);
-export const noonHere = (inside = false, under = false) => (inside || under ? 0 : WX.redNow());
+// полдень здесь: w — насколько странник под открытым небом (в доме, под землёй и за огнём полдня нет; вышел за порог — за полсекунды встаёт, main.js noonEase). Отдаёт то же, что
+// noonplan.js noonState, — уже для него. calm — «меньше движения»; still — насколько рядом место памяти, 0…1: там ровно и на вид, и на слух
+export function noonHere(w = 1, calm = false, still = 0) { const Z = WX.noonNow(Math.max(calm ? 1 : 0, still)); if (still > 0 && Z.t >= 0) Z.still = still; if (w >= 1 || !(Z.n > 0 || Z.flow > 0)) return Z; if (!(w > 0)) return WX.NO_NOON; return { ...Z, w, n: Z.n * w, flow: Z.flow * w, reach: Z.reach * w, out: Z.out > 0 ? 1 - (1 - Z.out) * w : 0, kick: WX.NO_NOON.kick, pull: Z.pull * w, flat: Z.flat * w, wind: 1 - (1 - Z.wind) * w, mute: Z.mute * w }; }
 
-// ── свет ── L — свет часа (main.js skyLight); k — дождь здесь, n — полдень
-export function skyLit(L, k, n) {
-  if (!(k > 0) && !(n > 0)) return L;
+// ── свет ── L — свет часа (main.js skyLight); k — дождь здесь; Z — полдень (noonHere; число — стоит на доле): pull — насколько полуденное солнце ушло к отвесу, тени ещё есть, но подползли
+// под свои вещи; flat — насколько теней нет вовсе. Само светило на небе стоит, где стояло (orb)
+export function skyLit(L, k, Z = 0) {
+  const { flat: n, pull } = typeof Z === 'number' ? WX.noonStill(Z) : Z;
+  if (!(k > 0) && !(n > 0) && !(pull > 0)) return L;
   const r = WX.isFirst() ? k * 0.8 : cl(k) ** 1.4, q = { ...L };
+  if (pull > 0 && L.dir) { const [x, y, z] = L.dir, v = [x * (1 - pull), y, z * (1 - pull)], l = Math.hypot(...v) || 1; q.orb = L.orb || L.dir; q.dir = v.map(a => a / l); }
   q.sun = L.sun * (1 - r); q.grey = (0.46 * L.sun + 0.02) * r; q.amb = L.amb + q.grey;      // тени расходятся, свет рассеян: днём дождь серый, а не ночь. grey — сколько его пришло с неба: под крышу он не заходит (rainfall.js greySky)
   q.stars = (L.stars || 0) * (1 - r); q.haze = Math.max(L.haze, mix(L.haze, L.night ? 0.13 : 0.2, r)); q.fogD = L.fogD * (1 - 0.42 * r); q.fogLum = mix(L.fogLum, L.night ? 0.06 : 0.16, r);   // звёзд не видно, даль ближе
   if (n > 0) { q.sun *= 1 - sm(n * 2.2); q.amb = mix(q.amb, 1.05, sm(n * 1.6)); }          // сперва уходят тени
@@ -65,15 +71,15 @@ export function airNow(O) {
   const w = O.wind || { ang: 0, s: 0 }, ang = w.ang || 0, slant = first && G.lean ? G.lean : [Math.cos(ang) * FALLS.LEAN[first ? 0 : 1] * (first ? 1 : cl(w.s / 0.5, 0.3, 1.6)), Math.sin(ang) * FALLS.LEAN[first ? 0 : 1] * (first ? 1 : cl(w.s / 0.5, 0.3, 1.6))];
   return { k, share: k > 0.004 ? Math.max(first ? k : WX.dropsOf(k), 0.0012) : 0, line: first, t: O.t, slant, dry, lake: O.lake || null, wet, blue: G.blue, hide: M.sub, wear: Math.min(1, M.rains / 9), ask: !!O.ask, bolt: null };
 }
-// n — полдень здесь; O: { calm, side }
-export function eventNow(n, O = {}) {
-  const f = WX.skyNow.first >= 0 ? WX.firstAt(WX.skyNow.first) : null, b = WX.skyNow.bolt, neg = b && !O.calm && !WX.skyMem.sub && b.t < WX.SKY.STORM.NEG ? 1 : 0;       // подписчику «Дейли-Портик» молнии не отображаются; гром — на месте
+// Z — полдень здесь (noonHere; число — стоит на доле); O: { calm, at — глаз и подошва в мире, рисунку фронта на земле }
+export function eventNow(Z, O = {}) {
+  if (typeof Z === 'number') Z = WX.noonStill(Z); const n = Z.out > 0 ? Math.max(Z.n, 1e-3) : Z.n, f = WX.skyNow.first >= 0 ? WX.firstAt(WX.skyNow.first) : null, b = WX.skyNow.bolt, neg = b && !O.calm && !WX.skyMem.sub && b.t < WX.SKY.STORM.NEG ? 1 : 0;       // подписчику «Дейли-Портик» молнии не отображаются; гром — на месте
   if (!f && !neg && !(n > 0)) return null;
-  return { steam: f ? f.steam : 0, rim: f ? f.rim : 1, neg, noon: n, face: n > 0 ? faceSheet() : null, axes: n > 0 ? (G.axes ||= faceAxes()) : null, tan: FACE_TAN, look: mix(FACE_LOOK, 1, sm(G.look)) };
+  return { steam: f ? f.steam : 0, rim: f ? f.rim : 1, neg, noon: n, flow: Z.flow, reach: Z.reach, out: Z.out, grip: Z.grip, kick: Z.kick, at: O.at || [0, 21, 0], breath: Z.t > 0 && !O.calm ? Math.sin(Z.t * 1.15) : 0, face: n > 0 ? faceSheet() : null, axes: n > 0 ? (G.axes ||= faceAxes()) : null, tan: FACE_TAN, look: mix(FACE_LOOK, 1, sm(G.look)) };
 }
 // лицо солнца «едва различимо в мареве» (канон red-noon): тонкими линиями. Кто остановился и смотрит на него, видит всё отчётливее; пошёл или отвернулся — опять марево
 export const FACE_LOOK = 0.3;
-export function lookSun(dt, fwd, still, n) { const A = (G.axes ||= faceAxes()), at = n > 0.5 && still && fwd[0] * A[6] + fwd[1] * A[7] + fwd[2] * A[8] > 0.84; G.look = n > 0 ? cl(G.look + (at ? dt / 6 : -dt / 2.5)) : 0; return G.look; }
+export function lookSun(dt, fwd, still, n) { const A = (G.axes ||= faceAxes()), at = n > 0.98 && still && fwd[0] * A[6] + fwd[1] * A[7] + fwd[2] * A[8] > 0.84; G.look = n > 0 ? cl(G.look + (at ? dt / 6 : -dt / 2.5)) : 0; return G.look; }
 
 // ── молния ── цель — высокое (canon: «только в высокое: ЛЭП, колокольни, мачты»): из того, что стоит в сцене. Перед глазами — охотнее: её должно быть видно
 // tops — [{ id, X, Y, Z }]; eye, fwd — взгляд

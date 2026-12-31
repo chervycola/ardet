@@ -7,6 +7,7 @@
 import { C } from './mesh.js';
 import { buildDig } from './path_sun.js';
 import { woodMark } from './matter_wood.js';
+import { STOP_ROW } from './way3_stop.js';
 
 const hh = (a, b, s) => { const v = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 const T = (tone, more) => ({ tone, code: 0, emis: 0, ...more });
@@ -677,4 +678,6 @@ export const RING_BUILDS = [
   // арка: щит на запад (к городку), улица под ней вдоль x — в ±24 по x, сосед по ряду (остановка) — на +34. Упоры —
   // столбы, брус с буквами, стопка; проезд под аркой открыт. Изнанка — с востока (+x)
   ['now:east:арка без букв:2795', buildArch, 1, [0, 0], [[0, -28.6, 1.6], [0, 28.6, 1.6], [-2.4, 0.4, 30.8, 53.6], [-8, -3.6, 34.2, 38.8]], [-24, 24, -33, 55], { view: [255, 9], back: Math.PI / 2 }],
+  // остановка за аркой: девять кукол ждут, дважды в сутки проходит автобус (way3_stop.js)
+  STOP_ROW,
 ];

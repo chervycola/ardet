@@ -52,11 +52,16 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
 #p3look::selection { background: var(--sepia); color: var(--paper); }
 #p3look { scrollbar-width: none; }
 #p3look::-webkit-scrollbar { display: none; }
-/* красный полдень (skyui.js): бумага и небо одного цвета, слова — точками; листы в руках залиты той же краской */
+/* красный полдень (skyui.js): бумага и небо одного цвета, слова — точками; листы в руках берёт та же краска, за один вдох, как и мир (noonplan.js BREATH); отходит она вдвое медленнее (noonebb) */
 #p3 #p3look, #p3 #p3name, #p3 #p3whisper { transition: background-color .5s, color .5s; }
-#p3.noon #p3look { background: #C23B2B; color: #0D0B0A; }
+#p3.noon #p3look { background: #C23B2B; color: #0D0B0A; transition: background-color 1.6s ease-in, color 1.6s ease-in; }
+#p3.noonebb #p3look { transition: background-color 3s ease-out, color 3s ease-out; }
+@keyframes p3flood { from { opacity: 0; } }
+@keyframes p3ebb { from { opacity: 1; } }
+#p3.noon #p3plan::after, #p3.noon #p3opis::after { animation: p3flood 1.6s ease-in; }
 #p3.noon #p3look * { color: #0D0B0A; border-color: #0D0B0A; }
 #p3.noon #p3plan::after, #p3.noon #p3opis::after { content: ''; position: absolute; inset: 0; background: #C23B2B; pointer-events: none; z-index: 9; }
+#p3.noonebb #p3plan::after, #p3.noonebb #p3opis::after { content: ''; position: absolute; inset: 0; background: #C23B2B; pointer-events: none; z-index: 9; opacity: 0; animation: p3ebb 3s ease-out; }
 #p3.noon #p3plan .onv, #p3.noon #p3opis .onv { z-index: 10; background: none; color: #0D0B0A; }                       /* нижний ряд — поверх заливки: лист всегда можно закрыть */
 #p3.noon #p3look[data-post] { background: none; }
 #p3.noon #p3look[data-post]::before { background: #C23B2B; box-shadow: none; }

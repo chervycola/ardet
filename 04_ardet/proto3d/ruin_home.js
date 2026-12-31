@@ -56,7 +56,7 @@ export function buildRuinHouse(m, g = () => 0, opt = {}) {
   m.box(HS.GAP[1] - 0.05, FL, SENI.z0 - 0.75, HS.GAP[1] + 0.3, 13.2, SENI.z0 + 0.12, beam); m.box(8.2, FL, SENI.z0 - 0.6, W - 1.2, FL + 0.5, SENI.z0, R(0.3)); m.box(SENI.x0 - 0.5, FL, SENI.z0 - 0.6, HS.GAP[0], FL + 0.7, SENI.z0, R(0.3)); m.box(SENI.x0 - 0.5, FL, SENI.z0, SENI.x0, FL + 0.6, -1.2, R(0.3));
   for (const x of [3, 5.6]) { const o = T(0.14, { id: m.id() }), z = SENI.z0; m.box(x - 0.09, 11.5, z, x + 0.09, 12.5, z + 0.18, o); m.box(x - 0.09, 11.5, z + 0.18, x + 0.09, 11.68, z + 0.62, o); m.box(x - 0.09, 11.68, z + 0.5, x + 0.09, 12.0, z + 0.62, o); }
   // вещи — те же
-  bed(m, HS.BED, false); bed(m, HS.BED2, true); stool(m); stove(m);
+  bed(m, HS.BED, false); bed(m, HS.BED2, true); stool(m, opt); stove(m);
   // печная труба стоит одна: верх обломан; прежняя крыша держалась за неё
   { const cx = (STOVE.x0 + STOVE.x1) / 2, cz = (STOVE.z0 + STOVE.z1) / 2; brickWall(m, { a0: cx - 2.5, a1: cx + 2.5, at: cz + 2.5, t: 5, y0: FL + STOVE.h + 0.8, top: jag([[cx - 2.5, 40.5], [cx, 41.5], [cx + 2.5, 37]], { rough: 0.4, run: 0.45, seed: 3 }), step: 2, tooth: 1.25, ink: T(0.34) }); }
   // щипец: стропила по западной стене и обломок конька — в небо; две балки потолка торчат из стены

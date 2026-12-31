@@ -1,0 +1,80 @@
+// «На полях» — формы (proto3d/marginform.js; weave/MARGIN_ROT_2026-12-31.md §4.3): карандаш и огрызок, пустая фигура, черта, рисунки. Чистая сборка: ни кадра, ни страницы
+export default async function (T) {
+  const { test, ok, eq, near } = T, F = await import('../proto3d/marginform.js'), { Mesh, C } = await import('../proto3d/mesh.js'), { MG, makeMargin, marginStep } = await import('../proto3d/margin.js'), { depthOut } = await import('../proto3d/rimgeo.js'), { TOWN } = await import('../src/world/disc.js');
+  const box = (m, keep = () => true) => { const b = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]; for (let i = 0; i < m.p.length; i += 3) if (keep(m.p[i], m.p[i + 1], m.p[i + 2], i / 3)) for (let c = 0; c < 3; c++) { b[c * 2] = Math.min(b[c * 2], m.p[i + c]); b[c * 2 + 1] = Math.max(b[c * 2 + 1], m.p[i + c]); } return b; };
+  const sound = m => { ok(m.p.every(Number.isFinite) && m.n.every(Number.isFinite) && m.q.every(Number.isFinite), 'в форме не число'); const n = m.p.length / 3; ok(m.i.every(i => i < n), 'грань мимо точек'); for (let i = 0; i < m.a.length; i += 4) ok(m.a[i] >= 0 && m.a[i] <= 1.01, 'тон вне 0…1: ' + m.a[i]); }, codes = m => [...new Set(m.a.filter((_, i) => i % 4 === 1))].sort((a, b) => a - b);
+  const man = o => { const m = new Mesh(); F.buildMan(m, o); return m; }, doodle = (kind, u, tk = null, flip = false) => { const m = new Mesh(); F.buildDoodle(m, kind, u, tk, flip); return m; }, KINDS = Object.keys(F.DOODLES);
+
+  // ── карандаш ──
+  test('карандаш: остриё в начале, 230 вверх, шестигранник 6,4; красок три — лак, дерево, одна полоса киновари по одному ребру; граней в меру', () => {
+    const m = new Mesh(); F.buildPencil(m); sound(m); const b = box(m); ok(b[2] > -0.8 && b[2] <= 0, 'остриё не в начале: ' + b[2]); ok(b[3] > 230 && b[3] < 240, 'длина: ' + b[3]); ok(m.count < 1500, 'граней: ' + m.count); eq(codes(m), [0, C.CINNABAR], 'краски:');
+    for (let y = 40; y < 152; y += 10) { let r = 0; for (let i = 0; i < m.i.length; i += 3) for (let k = 0; k < 3; k++) { const a = m.i[i + k] * 3, c = m.i[i + (k + 1) % 3] * 3; if ((m.p[a + 1] - y) * (m.p[c + 1] - y) < 0) { const t = (y - m.p[a + 1]) / (m.p[c + 1] - m.p[a + 1]); r = Math.max(r, Math.hypot(m.p[a] + (m.p[c] - m.p[a]) * t, m.p[a + 2] + (m.p[c + 2] - m.p[a + 2]) * t)); } } near(r, 6.4, 0.12, `тело на высоте ${y}:`); }
+    const red = []; for (let i = 0; i < m.a.length / 4; i++) if (m.a[i * 4 + 1] === C.CINNABAR) red.push(Math.atan2(m.p[i * 3], m.p[i * 3 + 2])); ok(red.length && Math.max(...red) - Math.min(...red) < 0.25, 'полоса не одна');
+    const s = new Mesh(); F.buildPencil(s, { len: 115, r: 3.2 }); near(box(s)[3], b[3] / 2, 0.5, 'мера не держится:');
+  });
+  test('карандаш: сточен наискось ровно по листу — в наклоне, каким его водит счёт, пятка грифеля лежит на бумаге, и ничто не ниже', () => {
+    const t = makeMargin().tip.tilt, m = new Mesh(); m.push().rotX(t); F.buildPencil(m); m.pop(); const b = box(m); ok(b[2] > -0.02, 'карандаш проткнул лист: ' + b[2]); let on = 0; for (let i = 0; i < m.p.length; i += 3) if (m.p[i + 1] < 0.02) { on++; ok(Math.hypot(m.p[i], m.p[i + 2]) < 2.5, 'касается не остриём'); } ok(on >= 5, 'стоит на игле, а не на срезе: ' + on);
+  });
+  test('карандаш погрызен: у дальнего конца выемки зубов, дерева больше, чем краски, и щепка торчит в сторону; у очинки краска кончается волной', () => {
+    const m = new Mesh(); F.buildPencil(m); const rad = i => Math.hypot(m.p[i * 3], m.p[i * 3 + 2]); let thin = 9, out = 0, wood = 0, lacq = 0; for (let i = 0; i < m.p.length / 3; i++) { const y = m.p[i * 3 + 1]; if (y > 185 && y < 224 && rad(i) > 2.2) thin = Math.min(thin, rad(i)); if (y > 205) out = Math.max(out, rad(i)); if (y > 205) m.a[i * 4] > 0.28 ? wood++ : lacq++; }
+    ok(thin < 4.2, 'следов зубов нет: ' + thin); ok(out > 8.5, 'щепка не торчит: ' + out); ok(wood > 1.8 * lacq, 'краска не содрана: ' + [wood, lacq]);
+    const edge = []; for (let i = 0; i < m.p.length / 3; i++) if (m.a[i * 4 + 1] === 0 && Math.abs(m.a[i * 4] - 0.2) < 1e-6 && m.p[i * 3 + 1] < 60) edge.push(m.p[i * 3 + 1]); ok(Math.max(...edge) - Math.min(...edge) > 6, 'край краски ровный, как у точилки');
+  });
+  test('огрызок: лежит на y = 0 вдоль x, длиной пять-шесть с щепкой, чёрен и в дереве', () => { const m = new Mesh(); F.buildStub(m); sound(m); const b = box(m); ok(b[2] > -0.05 && b[2] < 0.06, 'не на столе: ' + b[2]); ok(b[1] - b[0] > 5 && b[1] - b[0] < 6.6, 'длина: ' + (b[1] - b[0])); ok(b[3] < 1.5 && Math.abs(b[0] + b[1]) < 0.6, 'не по мере: ' + b); ok(m.count < 1000, 'граней: ' + m.count); });
+
+  // ── пустая фигура ──
+  test('фигура: рост 24, стоит на земле, лицом в +z; одна голубая краска построений', () => {
+    const m = man({ run: 0 }), b = box(m); sound(m); ok(b[3] > 23.8 && b[3] < 25, 'рост: ' + b[3]); ok(b[2] > -0.2 && b[2] < 0.2, 'не на земле: ' + b[2]); eq(codes(m), [C.DAY]); const Q = F.manPose(0, 0); ok(Q.head[1] + F.MAN.HEAD[1] > 23.6 && Q.head[1] + F.MAN.HEAD[1] < 24.3, 'темя: ' + (Q.head[1] + F.MAN.HEAD[1])); for (const L of Q.leg) ok(L.toe[2] > L.heel[2] + 2, 'носки не вперёд'); for (const A of Q.arm) ok(A.hand[1] < Q.pelvis[1] && Math.abs(A.hand[2] - A.sh[2]) < 2.5, 'руки не опущены');
+  });
+  test('бег: двенадцать разных рисунков, цикл замкнут, вторая половина — зеркало первой; подошвы не ниже земли; в касании нога на земле, в полёте — обе над ней', () => {
+    const P = Array.from({ length: 12 }, (_, k) => F.manPose(k / 12, 1)), flat = Q => [Q.head, Q.neck, Q.chest, ...Q.leg.flatMap(L => Object.values(L)), ...Q.arm.flatMap(L => Object.values(L))].flat(); eq(flat(F.manPose(1, 1)).map(v => +v.toFixed(9)), flat(P[0]).map(v => +v.toFixed(9)), 'разомкнут:'); eq(new Set(P.map(Q => flat(Q).map(v => v.toFixed(2)).join())).size, 12);
+    for (let k = 0; k < 6; k++) for (let s = 0; s < 2; s++) for (const j of ['hip', 'kn', 'an', 'heel', 'toe']) { const a = P[k].leg[s][j], b = P[k + 6].leg[1 - s][j]; near(a[0], -b[0], 1e-9, `${k} ${j} x`); near(a[1], b[1], 1e-9, `${k} ${j} y`); near(a[2], b[2], 1e-9, `${k} ${j} z`); }
+    const low = P.map(Q => Math.min(...Q.leg.flatMap(L => [L.heel[1], L.toe[1]]))); ok(low.every(v => v > -1e-9), 'сквозь землю: ' + low); for (const k of [0, 1, 2, 3, 6, 7, 8, 9]) near(low[k], 0, 1e-9, `опора, рисунок ${k}:`); for (const k of [4, 5, 10, 11]) ok(low[k] > 0.5, `полёта нет, рисунок ${k}: ${low[k]}`);
+    for (const eye of [[0, 21, 60], [70, 21, 0], [0, 21, 260], [0, 21, 900]]) for (let k = 0; k < 12; k++) ok(box(man({ ph: k / 12, eye }))[2] > -0.2 - F.MAN.PEN * 30 * (Math.hypot(...eye) / 26) ** 0.8, 'линия ниже земли больше, чем на свою толщину');
+  });
+  test('бег: корпус вперёд, руки против ног, шаг широк', () => { let wide = 0; for (let k = 0; k < 12; k++) { const Q = F.manPose(k / 12, 1), [R, L] = Q.leg, [r, l] = Q.arm; ok(Q.head[2] > Q.pelvis[2] + 2, 'не наклонён'); const d = R.kn[2] - L.kn[2]; if (Math.abs(d) > 2.5) ok(d * (r.hand[2] - l.hand[2]) < 0, 'рука идёт за своей ногой, рисунок ' + k); wide = Math.max(wide, Math.abs(R.toe[2] - L.toe[2])); } ok(wide > 11, 'семенит: ' + wide); });
+  test('голова поворачивается за W: плюс — к западу, если фигура смотрит на юг; знак — тот, что у счёта', () => {
+    const side = head => { const b = box(man({ run: 0, head }), (x, y) => y > 20.2); return b[0] + b[1]; }; ok(Math.abs(side(0)) < 0.35, 'прямо — а голова не прямо: ' + side(0)); ok(side(1.2) > 0.35 && side(-1.2) < -0.35, 'капюшон не уходит за затылок: ' + [side(1.2), side(-1.2)]);
+    // счёт: фигура бежала на юг, W — западнее; её лицо должно уйти к −x (запад в осях фигуры, смотрящей на юг)
+    const st = makeMargin({ seed: 5 }), P = { y: 0 }, go = (n, w) => { for (let i = 0; i < n; i++) { P.y += 104 / 30; marginStep(st, { dt: 1 / 30, x: 0, y: P.y, vx: 0, vy: 104, going: true, depth: 0.1, w }); } }; go(200, null); const q = st.men.at(-1); go(12, { x: q.x - 60, y: q.y }); ok(q.head > 0.6, 'счёт повернул не туда: ' + q.head);
+    const face = (head, k) => box(man({ run: 0, head }), (x, y) => y > 21.1 && y < 21.7)[k]; ok(face(1.2, 0) < -1.9 && face(-1.2, 1) > 1.9, 'уступ лица не там: ' + [face(1.2, 0), face(-1.2, 1)]);
+  });
+  test('линия с ребра не пропадает: лента повёрнута к глазу, с какой стороны ни смотри; толщина её в кадре — одна и та же рука', () => {
+    for (const eye of [[0, 21, 60], [60, 21, 0], [-45, 21, -45], [10, 60, 20]]) { const m = man({ ph: 0.3, eye }); let all = 0, seen = 0; for (let i = 0; i < m.i.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => m.i[i + k] * 3).map(k => [m.p[k], m.p[k + 1], m.p[k + 2]]), u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n); if (l < 1e-9) continue; const d = eye.map((v, k) => v - a[k]), e = Math.hypot(...d); all += l; seen += Math.abs(n[0] * d[0] + n[1] * d[1] + n[2] * d[2]) / e; } ok(seen > 0.75 * all, `с точки ${eye} видна ${(seen / all).toFixed(2)} линии`); }
+    const wide = d => { const m = man({ run: 0, eye: [0, 21, d] }); let s = 0, n = 0; for (let i = 0; i + 5 < m.p.length; i += 6) { s += Math.hypot(m.p[i] - m.p[i + 3], m.p[i + 1] - m.p[i + 4], m.p[i + 2] - m.p[i + 5]); n++; } return s / n / d; }; ok(wide(60) / wide(400) < 2 && wide(60) / wide(400) > 0.9, 'вдали толще или нитка: ' + wide(60) / wide(400));
+  });
+  test('дёшево: вереница из сорока через тридцать шесть единиц — в среднем меньше ста двадцати граней на фигуру; вдали — не больше полусотни', () => { let all = 0; for (let i = 1; i <= 40; i++) all += man({ ph: i / 12, eye: [18, 21, i * 36] }).count; ok(all < 40 * 120, 'всего: ' + all); ok(man({ eye: [0, 21, 700] }).count <= 50 && man({ eye: [0, 21, 120] }).count <= 245, 'подробность не сходит'); });
+  test('без глаза фигура собирается и на месте, и повёрнутой; глаз задан в осях сцены', () => { const a = man({ ph: 0.2 }); ok(a.count > 100); const m = new Mesh(), n = new Mesh(); m.push().move(500, 7, -300).rotY(1); F.buildMan(m, { ph: 0.2, eye: [500 + 60 * Math.sin(1), 28, -300 + 60 * Math.cos(1)] }); m.pop(); F.buildMan(n, { ph: 0.2, eye: [0, 21, 60] }); eq(m.count, n.count); const c = Math.cos(1), s = Math.sin(1), i = 90 * 3, x = n.p[i], y = n.p[i + 1], z = n.p[i + 2]; near(m.p[i], 500 + c * x + s * z, 1e-6); near(m.p[i + 1], 7 + y, 1e-6); near(m.p[i + 2], -300 - s * x + c * z, 1e-6); });
+
+  // ── черта ──
+  test('черта: киноварь, около двух единиц, по земле — и на гребнях, что уже шага точек, она сверху; вдали встаёт ребром (метка провода)', () => {
+    eq(F.FALL_LINE, 0.965); const g = (x, z) => 9 * Math.abs(Math.sin(x / 19)) + 2 * Math.sin(z / 7), P = Array.from({ length: 60 }, (_, i) => [i * 24 - 700, 5 * Math.sin(i / 9)]), m = new Mesh(); F.buildLine(m, P, g); sound(m); eq(codes(m), [C.CINNABAR]);
+    let bad = 0, n = 0; for (let i = 0; i < m.i.length; i += 3) { const V = [0, 1, 2].map(k => m.i[i + k] * 3), c = [0, 1, 2].map(k => V.reduce((s, v) => s + m.p[v + k] / 3, 0)); n++; if (c[1] < g(c[0], c[2]) - 1.2) bad++; } ok(!bad, `под гребнем ${bad} из ${n}`);
+    let fin = 0; for (let i = 0; i < m.q.length; i += 4) if (m.q[i + 3] < -0.5) { fin++; eq([m.n[i / 4 * 3], m.n[i / 4 * 3 + 1], m.n[i / 4 * 3 + 2]], [0, F.LINE.RISE, 0]); eq(m.q[i], 0, 'ребро качается на ветру:'); } ok(fin > 100, 'ребра нет');
+    const w = []; for (let i = 0; i + 3 < m.p.length / 3; i += 4) w.push(Math.hypot(m.p[i * 3] - m.p[i * 3 + 3], m.p[i * 3 + 2] - m.p[i * 3 + 5])); const mid = w.sort((a, b) => a - b)[w.length >> 1]; near(mid, 2, 0.6, 'ширина:');
+    for (const Q of [[], [[0, 0]], [[0, 0], [24, 0]]]) { const e = new Mesh(); F.buildLine(e, Q, () => 0); sound(e); }
+  });
+
+  test('точки черты: на своей глубине, без разрывов, в обе стороны от странника — на любой стороне мира; в огне и на месте без глубины — пусто', () => {
+    const mid = [(TOWN.x0 + TOWN.x1) / 2, (TOWN.y0 + TOWN.y1) / 2]; for (const a of [90, 135, 180, 225, 270, 0, 45]) for (const deep of [0.02, 0.5, 0.96]) { let [x, y] = mid; const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180); while (depthOut(x, y) < deep) { x += c * 10; y += s * 10; } const P = F.linePoints(depthOut, x, y); ok(P.length > 100, `сторона ${a}°, глубина ${deep}: точек ${P.length}`); P.forEach((p, i) => { near(depthOut(...p), F.FALL_LINE, 0.002, 'не на черте:'); if (i) { const d = Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]); ok(d > 12 && d < 30, 'разрыв: ' + d); } }); const k = P.reduce((b, p, i) => (Math.hypot(p[0] - x, p[1] - y) < Math.hypot(P[b][0] - x, P[b][1] - y) ? i : b), 0); ok(k > 30 && k < P.length - 30, 'странник — не посередине черты'); }
+    eq(F.linePoints(depthOut, ...mid), []); eq(F.linePoints(() => 0.5, 0, 0), []);
+  });
+
+  // ── рисунки на полях ──
+  test('рисунки: те, что зовёт счёт; каждый в своей мере, стоит от земли до верха, точек и граней в меру', () => {
+    eq([...KINDS].sort(), [...MG.KINDS].sort()); for (const k of KINDS) { const L = F.DOODLES[k], P = L.flat(), xs = P.map(q => q[0]), ys = P.map(q => q[1]); ok(L.length > 20 && P.length > 200, k + ': бедно'); ok(Math.min(...xs) >= -0.6 && Math.max(...xs) <= 0.605, `${k}: x ${Math.min(...xs)} … ${Math.max(...xs)}`); ok(Math.min(...ys) >= 0 && Math.min(...ys) < 0.03 && Math.max(...ys) > 0.95 && Math.max(...ys) <= 1, `${k}: y ${Math.min(...ys)} … ${Math.max(...ys)}`); const m = doodle(k, 1); sound(m); ok(m.count < 2800, `${k}: граней ${m.count}`); eq(codes(m), [C.SHADE], 'графит:'); }
+  });
+  test('остриё ведёт рисунок непрерывно: от начала первой линии до конца последней, на листе — по линиям, между ними — по воздуху', () => {
+    for (const k of KINDS) { const L = F.DOODLES[k]; let was = F.doodleAt(k, 0), up = 0, lifts = 0; eq(was.slice(0, 2), [...L[0][0]], 'начало:'); ok(was[2], 'начинает с воздуха'); for (let u = 1; u <= 6000; u++) { const q = F.doodleAt(k, u / 6000); ok(Math.hypot(q[0] - was[0], q[1] - was[1]) < 0.02, `${k}: скачок на ${u / 6000}`); if (!q[2]) up++; if (was[2] && !q[2]) lifts++; was = q; } const e = L.at(-1).at(-1); near(was[0], e[0], 1e-9); near(was[1], e[1], 1e-9); eq(was[2], false, 'дорисовал, а не поднял:'); eq(lifts, L.length, k + ': подъёмов:'); ok(up > 300 && up < 3000, `${k}: в воздухе ${(up / 60).toFixed(0)}%`); }
+  });
+  test('нарисовано ровно до острия: доля растёт — граней не убывает, последняя точка линии — под карандашом', () => {
+    for (const k of KINDS) { let was = -1; for (let i = 0; i <= 40; i++) { const u = i / 40, m = doodle(k, u), q = F.doodleAt(k, u); ok(m.count >= was, k + ': стёр'); was = m.count; if (q[2] && m.count) { const n = m.p.length, x = (m.p[n - 3] + m.p[n - 6]) / 2 / F.DOODLE.H, y = ((m.p[n - 2] + m.p[n - 5]) / 2 - F.DOODLE.UP) / F.DOODLE.H; ok(Math.hypot(x - q[0], y - q[1]) < 0.02, `${k} ${u}: линия в ${[x, y]}, остриё в ${q}`); } } }
+  });
+  test('рисунок стоит в плоскости, зеркалится; готовый дышит тремя обводами по кругу, тоньше самой линии; «меньше движения» и недорисованный — не дышат', () => {
+    for (const k of KINDS) { const a = doodle(k, 1), b = doodle(k, 1, null, true); ok(a.p.every((v, i) => i % 3 !== 2 || v === 0), 'не в плоскости'); for (let i = 0; i < a.p.length; i += 3) near(a.p[i], -b.p[i], 1e-9); eq(doodle(k, 1, null).p, a.p); eq(doodle(k, 0.5, 0.1).p, doodle(k, 0.5, 0.9).p, 'дышит на полуслове:');
+      const V = [0, 1, 2, 3].map(i => doodle(k, 1, i / 8 + 0.01).p); eq(V[3], V[0], 'не по кругу:'); ok(V[0].some((v, i) => v !== V[1][i]) && V[1].some((v, i) => v !== V[2][i]), 'не дышит'); let d = 0; for (let i = 0; i < V[0].length; i++) d = Math.max(d, Math.abs(V[0][i] - V[1][i])); ok(d < 0.22, 'трясётся: ' + d); }
+  });
+  test('рука показывает влево: кончик пальца — самое левое место, рукав — справа внизу; у знакомых вещей всё на местах', () => {
+    const at = (k, f) => F.DOODLES[k].flat().reduce((a, b) => (f(b) > f(a) ? b : a)); const tip = at('hand', q => -q[0]); ok(tip[0] < -0.58 && tip[1] > 0.75, 'палец: ' + tip); ok(at('hand', q => -q[1])[0] > 0.2, 'рукав не справа'); const ear = at('rabbit', q => (q[0] < 0.3 ? q[1] : 0)); ok(ear[1] > 0.95 && ear[0] > 0, 'уши: ' + ear); ok(at('snail', q => q[0])[1] < 0.1, 'хвост улитки не по земле');
+  });
+}
