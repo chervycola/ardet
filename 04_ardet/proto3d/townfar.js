@@ -12,6 +12,7 @@ import { C } from './mesh.js';
 import { T, wall, hh, BONE, BONE_D, NIGHT, WOOD, IRON, RED_S } from './models.js';
 import { STONE, MOSS, RUST, SHADE, ball, courses, arc } from './town.js';
 import { RIPPLE, rippleAt, peckAt, PECKS } from './deedfx.js';
+import { AIR } from './skyair.js';
 
 const TAU = Math.PI * 2;
 // грань-земля: растром, как земля пробы (mesh.js: C.GROUND); номер 0 — без контура на стыке с землёй
@@ -129,7 +130,7 @@ export function buildPit(m, g) {
 // табличка: „ВОДОЁМ ЗАРЫБЛЕН. ЛОВ ЗАПРЕЩЁН“». Контур — как в рисунке (lkE); вода лежит ниже земли: берег спускается
 // к ней от высоты земли; гладь стоит — блики длинными строками, корка у воды белёсая; на иле — скелеты головами к воде;
 // столб с табличкой — в мелкой воде: рыба под киноварной чертой
-const LK = { CX: 1, CZ: -30, RX: 46, RZ: 26, HOLE: 1.14 };
+export const LK = { CX: 1, CZ: -30, RX: 46, RZ: 26, HOLE: 1.14 };
 const lkK = a => 1 + 0.05 * Math.sin(a * 3 + 0.4) + 0.03 * Math.sin(a * 5 + 2) + 0.02 * Math.sin(a * 9 + 1);
 const lkP = (a, e) => [LK.CX + Math.cos(a) * LK.RX * e * lkK(a), LK.CZ + Math.sin(a) * LK.RZ * e * lkK(a)];
 const lakeLevel = g => (g.lkWl ??= Math.min(...Array.from({ length: 96 }, (_, k) => { const [x, z] = lkP(k / 96 * TAU, 1.02); return g(x, z); })) - 1.4);   // гладь — ниже самого низкого берега
@@ -188,17 +189,45 @@ export function riverY(x, z, g) {
   const a = Math.atan2((z - RB.Z) / RB.RZ, x / RB.RX), edge = g(Math.cos(a) * RB.RX, RB.Z + Math.sin(a) * RB.RZ), floor = (g.rbFloor ??= lowest(g, 0, RB.Z, RB.RX, RB.RZ) - RB.DEEP);
   return e <= RB.FLAT ? floor : lerp(floor, edge, sm((e - RB.FLAT) / (1 - RB.FLAT)));
 }
+// трещины глины — плитами: ломаные между узлами сетки, в осях дна (от его середины, z — на юг)
+const onFloor = (p, k) => Math.hypot(p[0] / (RB.RX * RB.FLAT), p[1] / (RB.RZ * RB.FLAT)) <= k;
+export const BED_CRACKS = (() => {
+  const L = [], P = (i, j) => [-13 + i * 3.4 + (hh(i, j, 21) - 0.5) * 1.8 + (j & 1) * 1.6, -4.2 + j * 2.1 + (hh(i, j, 23) - 0.5) * 1.1];
+  for (let j = 0; j < 5; j++) for (let i = 0; i < 9; i++) { const p = P(i, j); if (!onFloor(p, 0.86)) continue; if (i < 8) { const q = P(i + 1, j); if (onFloor(q, 0.92)) L.push([...p, ...q]); } if (j < 4 && hh(i, j, 25) < 0.7) { const q = P(i, j + 1); if (onFloor(q, 0.92)) L.push([...p, ...q]); } }
+  return L;
+})();
+// ── ЛУЖА ── «глубиной четыре сантиметра. Прошлогодний замер — те же четыре» (looks.js:213). Две кромки, северная и южная, — от западного мыса к восточному; между
+// ними вода. Кромка задана раз и навсегда: доводом ей — ни дождь, ни час. По трещинам вода уходит языками, две плиты торчат: мелко
+const PD_N = [[-12.4, -0.6], [-11.2, -1.9], [-9.6, -2.5], [-8.4, -2.0], [-7, -3.1], [-5.2, -3.9], [-4.1, -3.5], [-2.9, -2.9], [-1.4, -3.6], [0.8, -4.1], [2.6, -3.6], [3.8, -2.5], [5.6, -2.7], [7.2, -2.0], [8.6, -1.1]];
+const PD_S = [[-12.4, -0.6], [-11.4, 0.6], [-9.8, 1.2], [-8.0, 0.7], [-6.4, 1.7], [-4.6, 2.4], [-2.6, 1.8], [-0.8, 0.8], [0.8, 1.7], [2.6, 2.2], [4.2, 1.2], [5.2, 0.3], [7.0, 0.0], [8.6, -1.1]];
+export const PUDDLE = { X0: -12.4, X1: 8.6, N: 84, Y: 0.05 };
+const along = (P, x) => { let i = 0; while (i < P.length - 2 && P[i + 1][0] < x) i++; const s = k => { const a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)]; return (b[1] - a[1]) / (b[0] - a[0]); }, [x0, y0] = P[i], [x1, y1] = P[i + 1], h = x1 - x0, t = Math.max(0, Math.min(1, (x - x0) / h)), a = t * t, b = a * t;
+  return (2 * b - 3 * a + 1) * y0 + (b - 2 * a + t) * h * s(i) + (3 * a - 2 * b) * y1 + (b - a) * h * s(i + 1); };
+// рваность: крупная волна в полметра и мелкая — по каждой точке; у мысов сходит, чтобы кромки сомкнулись
+const torn = (k, s) => { const u = k / 4, i = Math.floor(u), f = u - i, w = f * f * (3 - 2 * f), n = lerp(hh(i, s, 41), hh(i + 1, s, 41), w) - 0.5; return (n * 0.5 + (hh(k, s, 43) - 0.5) * 0.16) * Math.min(1, k / 6, (PUDDLE.N - k) / 6); };
+const PD = Array.from({ length: PUDDLE.N + 1 }, (_, k) => { const x = lerp(PUDDLE.X0, PUDDLE.X1, k / PUDDLE.N), n = along(PD_N, x) + torn(k, 1), s = along(PD_S, x) + torn(k, 2); return [x, Math.min(n, s), Math.max(n, s)]; });   // [x, северная кромка, южная]
+const pdAt = x => { const u = (x - PUDDLE.X0) / (PUDDLE.X1 - PUDDLE.X0) * PUDDLE.N; if (!(u > 0 && u < PUDDLE.N)) return null; const i = Math.floor(u), f = u - i; return [lerp(PD[i][1], PD[i + 1][1], f), lerp(PD[i][2], PD[i + 1][2], f)]; };
+// в воде ли точка дна; pad — не ближе стольких к кромке
+export const inPuddle = (x, z, pad = 0) => { const q = pdAt(x); return !!q && z > q[0] + pad && z < q[1] - pad; };
+// языки по трещинам: где трещина выходит из воды, вода идёт по ней ещё немного и сходит на нет
+const PD_TONGUES = BED_CRACKS.flatMap(([a, b, c, d], i) => { const p = inPuddle(a, b), q = inPuddle(c, d); if (p === q) return []; const [x0, z0, x1, z1] = p ? [a, b, c, d] : [c, d, a, b]; let lo = 0, hi = 1; for (let k = 0; k < 12; k++) { const t = (lo + hi) / 2; if (inPuddle(lerp(x0, x1, t), lerp(z0, z1, t))) lo = t; else hi = t; }
+  const l = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / l, nz = (x1 - x0) / l, t0 = Math.max(0, lo - 0.25 / l), t1 = Math.min(1, lo + (0.9 + 1.1 * hh(i, 7, 45)) / l), w = 0.2; return [[[lerp(x0, x1, t0) + nx * w, lerp(z0, z1, t0) + nz * w], [lerp(x0, x1, t0) - nx * w, lerp(z0, z1, t0) - nz * w], [lerp(x0, x1, t1), lerp(z0, z1, t1)]]]; });
+const PD_ISLES = [[[-7.9, -0.9], [-7.1, -1.2], [-6.5, -0.8], [-6.7, -0.4], [-7.5, -0.35]], [[1.5, -1.0], [2.0, -1.3], [2.6, -1.1], [2.5, -0.7], [1.8, -0.62]]];
+// гладь одной краской: полоса между кромками и языки
+function pdWater(m, ink, y, step = 1) { for (let k = 0; k < PUDDLE.N; k += step) { const [x0, a0, b0] = PD[k], [x1, a1, b1] = PD[k + step]; m.poly([[x0, y, b0], [x1, y, b1], [x1, y, a1], [x0, y, a0]], ink); } if (step === 1) for (const t of PD_TONGUES) face(m, t.map(([x, z]) => [x, y - 0.01, z]), ink); }
+
 export function buildRiverbed(m, g) {
   const N = 56, Y = (x, z) => riverY(x, z, g), ov = (f, y) => oval(N, 0, RB.Z, RB.RX * f, RB.RZ * f, y), bank = m.id(), clay = m.id();
   let A = ov(1.07, (x, z) => g(x, z) - 0.5); const t0 = g.tone ?? 0.34;
-  for (const [f, dt, id] of [[0.999, 0, 0], [0.86, -0.02, 0], [0.7, -0.07, bank], [RB.FLAT, -0.03, bank]]) { const B = ov(f, Y); band(m, A, B, G(t0 + dt, { id })); A = B; }
+  for (const [f, dt, id] of [[0.999, 0, 0], [0.93, -0.02, 0], [0.86, -0.02, 0], [0.78, -0.07, bank], [0.7, -0.07, bank], [0.62, -0.03, bank], [RB.FLAT, -0.03, bank]]) { const B = ov(f, Y); band(m, A, B, G(t0 + dt, { id })); A = B; }
   const fl = riverY(0, RB.Z, g); face(m, A, G(t0 + 0.1, { id: clay }));                                // дно: глина, светлее земли
   m.push().move(0, fl, RB.Z);
-  { const id = m.id(), ln = (x0, z0, x1, z1) => { const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, px = -dz / l * 0.1, pz = dx / l * 0.1; face(m, [[x0 - px, 0.03, z0 - pz], [x1 - px, 0.03, z1 - pz], [x1 + px, 0.03, z1 + pz], [x0 + px, 0.03, z0 + pz]], { ...SHADE, id: clay }); };   // трещины — плитами
-    const P = (i, j) => [-13 + i * 3.4 + (hh(i, j, 21) - 0.5) * 1.8 + (j & 1) * 1.6, -4.2 + j * 2.1 + (hh(i, j, 23) - 0.5) * 1.1];
-    for (let j = 0; j < 5; j++) for (let i = 0; i < 9; i++) { const p = P(i, j); if (Math.hypot(p[0] / (RB.RX * RB.FLAT), p[1] / (RB.RZ * RB.FLAT)) > 0.86) continue; if (i < 8) { const q = P(i + 1, j); if (Math.hypot(q[0] / (RB.RX * RB.FLAT), q[1] / (RB.RZ * RB.FLAT)) <= 0.92) ln(p[0], p[1], q[0], q[1]); } if (j < 4 && hh(i, j, 25) < 0.7) { const q = P(i, j + 1); if (Math.hypot(q[0] / (RB.RX * RB.FLAT), q[1] / (RB.RZ * RB.FLAT)) <= 0.92) ln(p[0], p[1], q[0], q[1]); } } }
-  face(m, oval(14, -5, 0.6, 4.6, 1.7, 0.04), G(0.06, { id: m.id() })); { const id = m.id(); for (const [x, w] of [[-7.4, 2.2], [-4.6, 1.2]]) m.box(x, 0.05, 0.3, x + w, 0.07, 0.5, { ...BONE_D, id }); }   // лужа: четыре сантиметра; небо в ней — строкой
-  { const id = m.id(); for (let k = 0; k < 9; k++) { const x = -11 + hh(k, 1, 31) * 22, z = -3.6 + hh(k, 2, 33) * 7; m.push().move(x, 0, z).rotY(hh(k, 3, 35) * 6); m.taper(-0.5, -0.35, 0.5, 0.35, 0, -0.15, -0.1, 0.15, 0.1, 0.4, { ...BONE, id }); m.pop(); } }   // ракушки
+  { const ln = (x0, z0, x1, z1) => { const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, px = -dz / l * 0.1, pz = dx / l * 0.1; face(m, [[x0 - px, 0.03, z0 - pz], [x1 - px, 0.03, z1 - pz], [x1 + px, 0.03, z1 + pz], [x0 + px, 0.03, z0 + pz]], { ...SHADE, id: clay }); };   // трещины — плитами
+    for (const q of BED_CRACKS) ln(...q); }
+  // сырая глина вокруг воды — темнее; сама лужа — живая (liveRiverbed): в ней меняется небо, а не вода
+  for (let k = 0; k < PUDDLE.N; k += 2) { const [x0, a0, b0] = PD[k], [x1, a1, b1] = PD[k + 2], w = q => (0.45 + 0.5 * hh(q, 5, 47)) * Math.min(1, q / 5 + 0.2, (PUDDLE.N - q) / 5 + 0.2), p = w(k), q = w(k + 2); m.poly([[x0, 0.02, b0 + p], [x1, 0.02, b1 + q], [x1, 0.02, a1 - q], [x0, 0.02, a0 - p]], G(t0 - 0.04, { id: clay })); }
+  for (const P of PD_ISLES) { face(m, P.map(([x, z]) => [x + (x - P[0][0]) * 0.08, PUDDLE.Y + 0.02, z + 0.08]), G(t0 - 0.12, { id: clay })); face(m, P.map(([x, z]) => [x, PUDDLE.Y + 0.05, z]), G(t0 + 0.06, { id: clay })); }   // плиты торчат из воды
+  { const id = m.id(); for (let k = 0; k < 9; k++) { const x = -11 + hh(k, 1, 31) * 22, z = -3.6 + hh(k, 2, 33) * 7; if (inPuddle(x, z) && k % 3) continue; m.push().move(x, 0, z).rotY(hh(k, 3, 35) * 6); m.taper(-0.5, -0.35, 0.5, 0.35, 0, -0.15, -0.1, 0.15, 0.1, 0.4, { ...BONE, id }); m.pop(); } }   // ракушки
   // велосипедное колесо: наполовину в глине, набок
   m.push().move(9.5, 0.5, -1.4).rotY(0.5).rotX(1.15); { const o = T(0.2, { id: m.id() }), R = 3.6; m.tube(Array.from({ length: 17 }, (_, k) => [Math.cos(k / 16 * TAU) * R, Math.sin(k / 16 * TAU) * R, 0]), 0.3, 4, o);
     for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; m.tube([[0, 0, 0], [Math.cos(a) * R, Math.sin(a) * R, 0]], 0.07, 3, T(0.5, { id: o.id })); } m.box(-0.4, -0.4, -0.5, 0.4, 0.4, 0.5, IRON); } m.pop();
@@ -206,7 +235,7 @@ export function buildRiverbed(m, g) {
   // щит на берегу (на северном, лицом к идущему с юга): две строки; «м» закрашена в тон щита — видно только пятно
   { const x = -15, z = RB.Z - RB.RZ - 3, y = g(x, z); for (const px of [x - 6, x + 6]) m.box(px - 0.5, y - 1, z - 0.5, px + 0.5, y + 13, z + 0.5, WOOD);
     m.box(x - 9, y + 7, z + 0.5, x + 9, y + 15, z + 1, T(0.26)); const f = z + 1, bd = { ...BONE_D, tone: 0.78, id: m.id() }; m.box(x - 8.5, y + 7.5, f, x + 8.5, y + 14.5, f + 0.08, bd);
-    TOWN_INK.riverbed(m, { x, y, f, g }); }
+    TOWN_INK.riverbed(m, { x, y, f, g, bed: (a, b) => riverY(a, b, g) ?? g(a, b) }); }
   return m;
 }
 
@@ -406,7 +435,7 @@ export function liveWatchtower(m, tk, E) {
 // бежит по костям (в её красках есть и киноварь)
 export const lakeFish = tk => { const p = pos(tk) % 480; return p < 110 ? Math.sin(p / 110 * Math.PI) : 0; };
 export function liveLake(m, tk, E, g, mem = {}) {
-  lakeRipples(m, E, g, mem);
+  lakeRipples(m, E, g, mem); lakeBeads(m, AIR, E, lakeLevel(g), mem);
   const rise = lakeFish(tk); if (rise <= 0) return;
   const y = lakeLevel(g) + 0.3 * (2 * rise - 1), sh = Math.floor(pos(tk) / 7), film = [RED_S, LINE, T(0.6), T(0.42), T(0.3)], oil = k => ({ ...film[(k + sh) % 5], id: 200 + (k + sh) % 5 });
   m.push().move(-12, y, -33);
@@ -416,6 +445,30 @@ export function liveLake(m, tk, E, g, mem = {}) {
   m.box(-1.1, 0, 0.1, 0, 0.25, 0.9, oil(6)); m.box(-1.1, 0, -0.9, 0, 0.25, -0.1, oil(7));              // хвост вилкой
   if (rise > 0.6) m.box(2.6, 0.3, -0.08, 3.6, 1.1, 0.08, T(0.5, { id: 207 }));                          // плавник — нитка
   m.pop();
+}
+
+// ── капли на глади ── «Под дождём гладь не рябит: капли ложатся на неё шариками и не тонут. Новую воду озеро не принимает» (relooks.js:66). Те, что падают сейчас, рисует
+// погода (rainfall.js uLake); здесь — те, что уже легли: копятся весь дождь, иные срастаются крупнее. Дождь кончился — скатываются к белёсой корке у берега, ближние первыми,
+// и сохнут там вместе с землёй. Ни круга, ни всплеска
+export const BEADS = Array.from({ length: 210 }, (_, i) => { const e = 0.05 + 0.9 * Math.sqrt((i * 0.7548777 + 0.37) % 1); return { a: TAU * ((i * 0.5698403 + 0.13) % 1), e, r: 0.16 + 0.34 * hh(i, 3, 71) ** 2.4, at: ((i * 0.618034 + 0.2) % 1) * 0.97, late: 1 + 9 * hh(i, 5, 73) + 14 * (1 - e), run: 5 + 15 * (1 - e), end: 0.972 + 0.016 * hh(i, 7, 75) }; });
+// сколько их легло (0…1) и сколько секунд, как дождь кончился (−1 — ещё идёт). Кто пришёл к озеру посреди дождя или после, застаёт то же, что застал бы стоявший тут всё время
+export function beadsNow(A, mem = {}) {
+  if (!(A.rain > 0) && !(A.wet > 0)) { mem.lay = mem.dry = undefined; return null; }
+  if (A.rain > 0) { mem.dry = undefined; return { lay: (mem.lay = Math.max(mem.lay || 0, A.full > 0 ? Math.min(1, A.full * 1.6) : Math.min(1, A.wet))), dry: -1 }; }
+  mem.dry ??= A.t - (1 - A.wet) * 210; return { lay: mem.lay ??= 1, dry: Math.max(0, A.t - mem.dry) };
+}
+// где шарик: доля от середины к берегу; dry — секунды после дождя. С места трогается не сразу, катится всё быстрее, у корки встаёт
+export const beadAt = (b, dry) => (dry < b.late ? b.e : lerp(b.e, b.end, Math.min(1, ((dry - b.late) / b.run)) ** 1.8));
+function lakeBeads(m, A, E, wl, mem) {
+  const q = beadsNow(A, mem); if (!q) return; const ex = E.x ?? 0, ez = E.z ?? 0, ey = (E.y ?? 10) - wl, ink = { ...LINE, id: 210 }, low = { ...SHADE, id: 210 };
+  for (const b of BEADS) {
+    if (b.at > q.lay) continue; const e = beadAt(b, q.dry), [x, z] = lkP(b.a + (e - b.e) * 0.22 * (b.r > 0.25 ? 1 : -1), e), dx = ex - x, dz = ez - z, d = Math.hypot(dx, dz) || 1; if (d > 150) continue;      // форма — ×2: сто пятьдесят здесь — триста в мире
+    const r = b.r * (0.45 + 0.55 * Math.min(1, (q.lay - b.at) * 4)) * (q.dry < 0 ? 1 : Math.min(1, A.wet / 0.35)) * (1 + 0.004 * d); if (r < 0.05) continue;
+    // шар отовсюду — круг: его и рисуем, поперёк взгляда; вблизи в нём видно тёмное окошко неба, а под ним на глади — тонкая тень
+    const l = Math.hypot(d, ey), rx = dz / d, rz = -dx / d, ux = -dx / d * ey / l, uy = d / l, uz = -dz / d * ey / l, P = (a, c) => [x + rx * a + ux * c, wl + 0.03 + r * 0.94 + uy * c, z + rz * a + uz * c], n = d < 30 ? 11 : d < 70 ? 8 : 6, c = [];
+    for (let k = 0; k < n; k++) { const t = (k + 0.5) / n * TAU; c.push(P(Math.sin(t) * r, -Math.cos(t) * r * 0.94)); } m.poly(c, ink);
+    if (d < 42) m.poly([[-0.52, 0.5], [-0.2, 0.62], [-0.08, 0.34], [-0.4, 0.18]].map(([a, v]) => { const w = P(a * r, v * r); return [w[0] + dx / d * 0.02, w[1] + 0.01, w[2] + dz / d * 0.02]; }), low);
+  }
 }
 
 // камень (дело «БРОСИТЬ КАМЕНЬ», deeds.js): «Круги расходятся — но не симметрично. Они идут только в одну сторону:
@@ -441,12 +494,44 @@ export function lakeRipples(m, E, g, mem = {}) {
   }
 }
 
-// русло: по луже раз в две секунды расходится круг
+// ── русло: вода ── В луже меняется небо, а не вода: до подлинника она тёмная, в подлинник небо приходит в неё по капле, и остаётся навсегда — голубое, дневное,
+// «которого над миром больше нет» (IRONY_DEVICES И-11; шёпот «...вода помнит цвет...»). Круги — от капель, только в дождь: в сухую погоду гладь стоит, «вода СТОИТ и не
+// течёт» (world_cells.js rain-copy). Мокрая глина вокруг блестит; кромка воды — одна и та же во всякую погоду
+const PD_DROPS = Array.from({ length: 15 }, (_, i) => { const x = lerp(PUDDLE.X0 + 1, PUDDLE.X1 - 1, ((i * 0.618034 + 0.31) % 1)), q = pdAt(x); return [x, lerp(q[0], q[1], 0.2 + 0.6 * hh(i, 1, 49)), 0.1 + 0.5 * (i / 15) ** 0.7, 3.2 + 2.6 * hh(i, 2, 49)]; });   // капли подлинника: где, на какой доле, до какого круга
+// сколько неба в луже: 0 — ни капли, 1 — вся. Пришедшее не уходит
+export const skyIn = A => (A.done ? 1 : A.line ? Math.max(0, Math.min(1, A.full)) : 0);
+// вода в столбце x, занятая небом на доле k: отрезки [z0, z1]
+function skySpans(x, k) { const e = pdAt(x), L = []; if (!e) return L; for (const [cx, cz, at, R] of PD_DROPS) { const r = R * Math.sqrt(sm((k - at) / 0.36)) , d = r * r - (x - cx) ** 2; if (d <= 0) continue; const h = Math.sqrt(d), a = Math.max(e[0], cz - h), b = Math.min(e[1], cz + h); if (b > a) L.push([a, b]); } L.sort((p, q) => p[0] - q[0]); const out = []; for (const q of L) { const w = out[out.length - 1]; if (w && q[0] <= w[1]) w[1] = Math.max(w[1], q[1]); else out.push(q); } return out; }
+const DAYSKY = { tone: 1, code: C.DAY, emis: 0 };
 export function liveRiverbed(m, tk, E, g) {
-  const p = pos(tk) % 120; if (p >= 30) return;
-  const u = p / 30, a = 0.75 * (1 - u); if (a < FAINT) return;
-  const fl = riverY(0, RB.Z, g), n = 14, ink = steam(a), P = (an, f) => [-5 + Math.cos(an) * 4.6 * f, fl + 0.06, RB.Z + 0.6 + Math.sin(an) * 1.7 * f];
-  for (let k = 0; k < n; k++) { const a0 = k / n * TAU, a1 = (k + 0.7) / n * TAU; face(m, [P(a0, u), P(a1, u), P(a1, u + 0.08), P(a0, u + 0.08)], ink); }
+  const A = AIR, k = skyIn(A), y = PUDDLE.Y, id = 61, blue = k >= 1, fl = riverY(0, RB.Z, g), far = Math.hypot(E.x || 0, (E.z || 0) - RB.Z) > 230;
+  m.push().move(0, fl, RB.Z);
+  pdWater(m, blue ? { ...DAYSKY, id } : WA(0.06, { id }), y, far ? 6 : 1); if (far) return m.pop();
+  if (k > 0 && !blue) for (let i = 0; i < 150; i++) { const x0 = lerp(PUDDLE.X0, PUDDLE.X1, i / 150), x1 = lerp(PUDDLE.X0, PUDDLE.X1, (i + 1) / 150); for (const [a, b] of skySpans((x0 + x1) / 2, k)) m.poly([[x0, y + 0.012, b], [x1, y + 0.012, b], [x1, y + 0.012, a], [x0, y + 0.012, a]], { ...DAYSKY, id }); }
+  // небо в тёмной воде — строкой; в голубой его видно и так
+  if (!blue) for (const [x, z, w] of [[-9.6, -0.7, 2.1], [-6.9, 0.5, 1.1], [-4.7, -1.7, 2.6], [-1.6, -0.9, 1.2], [0.6, 0.1, 1.5], [3.4, -1.9, 1.7]]) if (!(k > 0.3)) m.poly([[x, y + 0.02, z + 0.08], [x + w, y + 0.02, z + 0.08], [x + w, y + 0.02, z - 0.08], [x, y + 0.02, z - 0.08]], { ...BONE_D, id });
+  if (A.rain > 0) pdRings(m, A, blue || k > 0.5 ? { ...SHADE, id } : { ...LINE, id }, y + 0.03);
+  if (A.wet > 0.03) clayShine(m, A, E, g, fl);
+  m.pop();
+}
+// круги: каждый живёт с секунду, расходится и рвётся; за кромку не выходит
+function pdRings(m, A, ink, y) {
+  for (let i = 0; i < 15; i++) {
+    const T0 = 1.1 + 0.7 * hh(i, 1, 51), c = A.t / T0 + 7 * hh(i, 2, 51), n = Math.floor(c), a = c - n; if (hh(i, n % 997, 53) >= Math.max(0.12, A.drops) * 0.95) continue;
+    const x = lerp(PUDDLE.X0 + 0.5, PUDDLE.X1 - 0.5, hh(i, n % 991, 55)), e = pdAt(x), z = lerp(e[0], e[1], 0.12 + 0.76 * hh(i, n % 983, 57));
+    for (const [late, big] of [[0, 1], [0.3, 0.62]]) { const u = (a - late) / (1 - late); if (u <= 0) continue; const r = (0.15 + 1.9 * Math.sqrt(u)) * big, w = 0.075 * (1 - 0.45 * u), S = 18;
+      for (let s = 0; s < S; s++) { if (hh(s, i, 59) < u * u * 0.9) continue; const p = s / S * TAU, q = (s + 0.94) / S * TAU, P = (t, R) => [x + Math.cos(t) * R, y, z + Math.sin(t) * R], A0 = P(p, r), B0 = P(q, r); if (!inPuddle(A0[0], A0[2], 0.06) || !inPuddle(B0[0], B0[2], 0.06)) continue; face(m, [P(q, r + w), P(q, r - w), P(p, r - w), P(p, r + w)], ink); } }
+  }
+}
+// мокрая глина блестит: блик лежит поперёк взгляда и ходит за идущим, как и положено блику; чем мокрее, тем их больше, под каплями они вздрагивают. Сохла — уходят по одному
+const SHINE = Array.from({ length: 150 }, (_, i) => { const a = i * 2.39996, e = Math.sqrt((i + 0.5) / 150) * 0.86; return [Math.cos(a) * RB.RX * e, Math.sin(a) * RB.RZ * e, 0.5 + 1.7 * hh(i, 1, 63) ** 1.5, 0.05 + 0.75 * hh(i, 2, 63), e]; }).filter(([x, z, l]) => ![-1, -0.5, 0, 0.5, 1].some(t => inPuddle(x + l * 0.6 * t, z, -0.3)));
+function clayShine(m, A, E, g, fl) {
+  const ink = { ...LINE, id: 62 };
+  for (const [i, [x, z, l, at]] of SHINE.entries()) {
+    if (A.wet < at || (A.rain > 0.02 && hh(i, Math.floor(A.t * 1.7 + 5 * hh(i, 4, 63)) % 997, 65) < 0.24 * A.drops)) continue;
+    const dx = (E.x || 0) - x, dz = (E.z || 60) - RB.Z - z, d = Math.hypot(dx, dz) || 1, ux = -dz / d, uz = dx / d, L = l * Math.min(1, 0.3 + (A.wet - at) / 0.1), w = 0.065, y = (X, Z) => (riverY(X, Z + RB.Z, g) ?? fl) - fl + 0.08, a = [x - ux * L / 2, z - uz * L / 2], b = [x + ux * L / 2, z + uz * L / 2], px = dx / d * w, pz = dz / d * w;
+    face(m, [[a[0] - px, y(...a), a[1] - pz], [b[0] - px, y(...b), b[1] - pz], [b[0] + px, y(...b), b[1] + pz], [a[0] + px, y(...a), a[1] + pz]], ink);
+  }
 }
 
 // алтарь: мох — ярусами, по нему узор: спираль, точка, стрелка; смещается раз в десять секунд (sh — номер сдвига)

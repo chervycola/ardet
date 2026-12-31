@@ -6,6 +6,7 @@
 // в игре (content/folk_residents.js): новых слов нет, меняется только то, что фигура делает. Всё состояние — в памяти
 // фигуры (mem), функции чистые: ни времени, ни случая сами не берут.
 // ═══════════════════════════════════════
+import { AIR } from './skyair.js';
 export const NEAR = [110, 150];                          // рядом: подошёл ближе 110; перестал — отошёл дальше 150
 export const FAR = [150, 190];                           // далеко: отошёл дальше 190; перестал — подошёл ближе 150
 export const WINDY = [0.3, 0.22], STORM = [0.72, 0.55];  // ветер и буря: начались выше первого числа, утихли ниже второго
@@ -24,18 +25,21 @@ export const daylightOf = sk => Math.max(0, Math.min(1, ((sk && sk.light) - 0.40
 export const lampGain = (sun, moon) => { const d = 0.4 + 0.5 * (1 - sun), m = Math.max(0, Math.min(1, moon || 0)), k = m * m * (3 - 2 * m); return d + (1.25 - d) * k; };
 
 // условия у фигуры: time — 'утро' | 'день' | 'вечер' | 'ночь'; wind — сила ветра в её точке; dist — до странника
+// и погода (skyair.js): rain — дождь как дождь, wet — ещё мокро, noon — красный полдень
 export function condOf(mem, { time, wind = 0, dist = 1e9, tk = 0 }) {
+  mem.rain = AIR.rain > 0.42 ? true : AIR.rain < 0.3 ? false : !!mem.rain; mem.pour = AIR.rain > 0.7 ? true : AIR.rain < 0.55 ? false : !!mem.pour;      // pour — льёт: подлинник или оттиск в полной силе
   mem.near = dist < NEAR[0] ? true : dist > NEAR[1] ? false : !!mem.near;
   mem.far = dist > FAR[1] ? true : dist < FAR[0] ? false : !!mem.far;
   mem.windy = wind > WINDY[0] ? true : wind < WINDY[1] ? false : !!mem.windy;
   mem.storm = wind > STORM[0] ? true : wind < STORM[1] ? false : !!mem.storm;
-  return { time, night: time === 'ночь', eve: time === 'вечер', morn: time === 'утро', day: time === 'день', wind, windy: mem.windy, storm: mem.storm, near: mem.near, far: mem.far, dist, tk };
+  return { time, night: time === 'ночь', eve: time === 'вечер', morn: time === 'утро', day: time === 'день', wind, windy: mem.windy, storm: mem.storm, near: mem.near, far: mem.far, dist, tk, rain: mem.rain, pour: mem.pour, wet: AIR.wet > 0.15, noon: AIR.noon > 0.5 };
 }
 // выбрать занятие по правилам ([имя, когда, …] — первое подходящее; последнее — «иначе»), не дёргаясь
 export function pick(rules, c, mem) {
   let key = rules[rules.length - 1][0];
   for (const r of rules) if (r[1](c)) { key = r[0]; break; }
-  if (mem.key === undefined || (key !== mem.key && (c.tk - mem.since >= DWELL || c.tk < mem.since))) { mem.prev = mem.key; mem.key = key; mem.since = c.tk; }
+  // занятие, которого в распорядке нет (в дождь у обжигальщицы своё — sky_south.js kilnPose), забывается сразу
+  if (mem.key === undefined || !(mem.since <= c.tk) || !rules.some(r => r[0] === mem.key) || (key !== mem.key && c.tk - mem.since >= DWELL)) { mem.prev = mem.key; mem.key = key; mem.since = c.tk; }
   return mem.key;
 }
 
@@ -52,8 +56,11 @@ export const FOLK_LIFE = {
     ['примеряется', c => c.eve, { up: 0, walk: [7, 4.5, 0.011], o: { act: 'march', tool: null, nod: 0.35 } }],
     ['протирает стекло', calm, { look: true }],
   ],
-  // «Отталкивается шестом от песка… Сходни поданы, хотя борт вровень с берегом: порядок»
+  // «Отталкивается шестом от песка… Сходни поданы, хотя борт вровень с берегом: порядок». Дождь — единственный час, когда работа похожа на работу: меряет шестом, не пришла ли вода, и вычерпывает лодку;
+  // подошли — не бросает (weave/NPC_LIFE_2026-12-11.md)
   folk_ferryman: [
+    ['меряет шестом', c => c.rain && ((c.tk % 1560) + 1560) % 1560 < 520, { o: { act: 'sound', dir: 1 } }],
+    ['вычерпывает лодку', c => c.rain, { o: { act: 'bail', tool: 'bucket', dir: 1 } }],
     ['пережидает', c => c.storm, { o: { sit: 1, act: 'idle', hold: true } }],
     ['сидит в лодке', c => c.night, { o: { sit: 1, act: 'idle', nod: -0.25 } }],
     ['ждёт у сходней', c => c.near, { o: { act: 'idle' }, look: true }],
@@ -75,7 +82,9 @@ export const FOLK_LIFE = {
     ['идёт', calm, { pace: [8, 0.007], o: { act: 'march' } }],
   ],
   // «Анемометр крутится… пишет в журнал: „ветер — есть. направление — уточняется“»
+  // Льёт — то, чего она ждёт: поднимает голову, заносит перо над листом, к следующей клетке, — и опускает: повторы — копии, точка на листе одна (sky_east.js МЕТЕОВЫШКА)
   folk_weather: [
+    ['заносит перо', c => c.pour, { o: { act: 'doubt' } }],
     ['держит журнал', c => c.storm, { o: { act: 'press', hold: true, nod: 0.6 } }],
     ['смотрит на анемометр', c => c.windy, { o: { act: 'idle', nod: 0.6 } }],
     ['сидит с термосом', c => c.night, { o: { sit: 1, act: 'idle', tool: 'cup' } }],
@@ -90,6 +99,7 @@ export const FOLK_LIFE = {
   ],
   // «Переворачивает их деревянной лопаткой и прислушивается: щёлк — треснула»; «Треснет к вечеру»
   folk_kiln: [
+    ['уносит сырые', c => c.rain, { o: { act: 'press', tool: null, nod: -0.3 } }],          // сама работа — sky_south.js kilnStep
     ['прикрывает ряды', c => c.windy, { o: { act: 'press', nod: -0.4 } }],
     ['сидит у рядов', c => c.night, { o: { sit: 1, act: 'idle', tool: null, nod: -0.3 } }],
     ['прислушивается', c => c.eve, { o: { act: 'idle', nod: -0.35 } }],
@@ -102,7 +112,9 @@ export const FOLK_LIFE = {
     ['смазывает ось', calm, {}],
   ],
   // «Нижние зарубки отполированы водой, верхние — только взглядами»
+  // «Ведомость на папирусе из обёрточной бумаги сохнет» — в дождь накрывает её собой
   folk_nilometer: [
+    ['прикрывает ведомость собой', c => c.rain, { dx: 3.7, dz: -5, o: { sit: 1, over: 1, act: 'press', tool: null, nod: -0.5, hold: false } }],      // сдвиг — чтобы она пришлась между ладонями (figures.js OVER); сухое пятно под ним — sky_south.js liveCover
     ['придавил ведомость', c => c.windy, { o: { act: 'press' } }],
     ['спит сидя', c => c.night, { o: { sit: 1, act: 'idle', nod: -0.5 } }],
     ['смотрит в колодец', c => ((c.tk % 600) + 600) % 600 > 380, { o: { act: 'idle', nod: -0.5 } }],
@@ -127,8 +139,9 @@ export const FOLK_LIFE = {
     ['стоит с граблями', c => c.night, { still: true, o: { act: 'idle', nod: -0.3 } }],
     ['разглаживает', calm, {}],
   ],
-  // «Метёт сверху вниз… Пыль сверху чище. Но это та же пыль»
+  // «Метёт сверху вниз… Пыль сверху чище. Но это та же пыль»; дождь — «не метёт: сидит у блюдца, ждёт, пока наберётся» (weave/NPC_LIFE_2026-12-11.md)
   folk_sweeper: [
+    ['ждёт у блюдца', c => c.rain, { o: { sit: 1, act: 'idle', tool: null, nod: -0.4 } }],
     ['метёт против ветра', c => c.windy, { speed: 1.8 }],
     ['сидит на ступени', c => c.night, { o: { sit: 1, act: 'idle', tool: null } }],
     ['метёт', calm, { look: true }],

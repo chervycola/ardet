@@ -6,6 +6,7 @@
 // z к смотрящему; начало — середина низа места). Краски — канона: тёплого нет; киноварь — один ранец в автобусе
 // (он красный и в рисунке).
 // ═══════════════════════════════════════
+import { AIR } from './skyair.js';
 import { TOWN_INK } from './townink.js';
 import { C } from './mesh.js';
 import { T, hh, BONE, BONE_D, NIGHT, WOOD, IRON } from './models.js';
@@ -270,8 +271,9 @@ export function buildBillboard(m, g = FLAT) {
 // Форма собрана в точках мира (строка таблицы — мера 1): провод привязан к поезду, а поезд стоит в своей мере 1,6
 // (wrecks.js TRAIN_K); столбы — втрое крупнее рисунка (PL.K)
 const PL = { K: 3, Z: -70, XL: -48, XR: 48, HL: 108, HR: 102, LEAN: 30, SAG: 14, TRAIN: [12, -18], TK: 1.6 };
+export const PL_TIP = [PL.XL, PL.HL, PL.Z];              // верх столба, что стоит прямо: туда бьёт молния (main.js strikeNow)
 // где что у столбов — считается и неподвижной формой, и живой частью
-function plGeom(g) {
+export function plGeom(g) {
   const { Z, XL, XR, HL, HR, LEAN } = PL, yl = g(XL, Z), topL = yl + HL, zp = Z + 7.1, armL = topL - 11;
   const yr = g(XR, Z), rise = Math.sqrt(HR * HR - LEAN * LEAN), topR = [XR + LEAN, yr + 16 + rise, zp], armR = topR[1] - 11, hung = [topR[0] - 6, armR - 26, zp + 1];
   return { yl, topL, zp, armL, yr, rise, topR, armR, hung };
@@ -288,8 +290,10 @@ function plWire(m, g, hung, hum) {
   m.tube(pts, 0.45, 4, { ...T(0.14), id: m.id() });
   { const id = m.id(); for (let k = 3; k < 12; k += 2) { const p = pts[k + 5 < pts.length ? k + 5 : k]; m.box(p[0] - 0.55, p[1] - 0.5, p[2] - 0.55, p[0] + 0.55, p[1] + 0.5, p[2] + 0.55, T(0.24, { id })); } }   // медь в рыжих пятнах
 }
-// гудит: секунду с небольшим из четырёх провод дрожит (игра: draw_powerline)
-export const plHum = tk => { const t = Math.floor(pos(tk)); return t % 240 < 70 && ((t >> 1) & 1) ? 0.8 : 0; };
+// гудит: секунду с небольшим из четырёх провод дрожит (игра: draw_powerline). «Один ещё гудит, хотя ток отключили одиннадцать лет назад» (looks.js:195) — а ударила молния, и секунду в нём
+// ток настоящий: дрожит втрое сильнее, без пауз; потом смолкает — и, помолчав, гудит опять, без тока. bolt — секунд от удара (skyair.js)
+export const PL_BOLT = { LIVE: 1.1, HUSH: 7 };
+export const plHum = (tk, bolt = AIR.bolt) => { const t = Math.floor(pos(tk)); if (bolt < PL_BOLT.LIVE) return ((t >> 1) & 1 ? 2.4 : -0.6) * (AIR.calm ? 0.4 : 1); if (bolt < PL_BOLT.HUSH) return 0; return t % 240 < 70 && ((t >> 1) & 1) ? 0.8 : 0; };
 export const plSway = (tk, wind, dx) => Math.sin(pos(tk) * 0.004 + dx) * (0.5 + wind * 3);
 // у левого столба — обрывки; гудящий провод лежит на вагоне: горят они порознь (lives) — обрывки с концом траверсы, провод с местом
 const LIVES_POWERLINE = [Object.assign((m, tk, E, g) => { const G = plGeom(g), w = E.wind || 0; plHang(m, G.armL, G.zp, dx => plSway(tk, w, dx)); }, { top: true }),   // top — держится верхом: уходит с концом траверсы

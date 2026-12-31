@@ -6,17 +6,20 @@
 // Вещь отвечает делу без слов — тем, что в её сцене уже сказано: огонь оседает, как весы под гирей, и выпрямляется;
 // круги идут к бросившему; монета звякает о сухое дно и ложится к остальным; ворон клюёт воздух; машинист смотрит
 // на ручку. Сколько раз дело сделано, помнится (своя память объёма): монеты лежат, корка на ветке остаётся.
-// Седьмое приношение — у того, кто был у мохового алтаря, говорит костёр (clauses.js fireSpeaks; бумаг «Последнего
-// пункта» в объёме ещё не берут — карманы пусты).
+// Седьмое приношение — у того, кто был у мохового алтаря, говорит костёр (clauses.js fireSpeaks).
+// Бумаги «Последнего пункта» (world/clauses.js): из шести в объёме берут одну — купон «Дейли-Портик», кольцо 8, юг. Его третий пункт погода умеет исполнить буквально: «Подписчику не отображается то, что
+// не в его власти: дождь, песок, молнии. Идти они при этом продолжают» (content/clauses.js:105). Оторвал — корешок в кармане, капель и молний не видно (weather.js skyMem.sub → AIR.hide), а всплески, круги,
+// лужи и звук — на месте. Отказ — «сожжением корешка в огне городка» (там же :107): дело у костра то же самое — «бросаешь в огонь то, что нашлось в кармане», а в кармане корешок. Он и идёт в счёт приношений.
 // ═══════════════════════════════════════
 import { useTexts } from '../src/world/useActions.js';
 import { byName } from '../src/world/names.js';
-import { fireSpeaks } from '../src/world/clauses.js';
+import { fireSpeaks, useClause, burnCopy, burnLabel, isOn, saveClauses, loadClauses } from '../src/world/clauses.js';
+import { skyMem, saveSky } from './weather.js';
 import { DICE, diceText } from '../src/content/aftermath.js';
 import { saveResidents, loadResidents } from '../src/world/folkResidents.js';
 
 // дела, у которых свой ход в объёме или его пока нет: сесть, лечь, дом, лодка, номерок «до востребования»,
-// просьба у огня Шута, врата (их строка — тому, кто вышел ногами), бумаги «Последнего пункта»
+// просьба у огня Шута, врата (их строка — тому, кто вышел ногами), прочие бумаги «Последнего пункта»
 // и возраст на вывеске страхования (его называют в строке ответа — её в объёме нет)
 const SKIP = new Set(['pithos_lie', 'pithos_sleep', 'sit_log', 'house_exit', 'house_enter', 'gates_pass', 'boat_ride', 'mail_1889', 'fire_ask', 'fire_yield', 'age_ask']);
 // спуски прежней игры, чьей изнанки в объёме ещё нет (src/world/underside.js DESCENTS без DOWN объёма): у прежней игры
@@ -24,9 +27,22 @@ const SKIP = new Set(['pithos_lie', 'pithos_sleep', 'sit_log', 'house_exit', 'ho
 export const ONCE = new Set(['greenpit', 'basement_door', 'crypt_descend', 'church_candle', 'pizzeria_enter', 'gas_grate_down', 'factory_hatch_down', 'sazan_down']);
 export const DEED_LABEL = '✦ использовать';
 
-// подпись дела, как у прежней игры, строчными: «<i>╫</i>ПОДЕРЖАТЬ ЛЕСТНИЦУ» → «╫ подержать лестницу»
+// ── КУПОН «ДЕЙЛИ-ПОРТИК» ── подписи, слова и счёт — прежней игры; память бумаг — своя, рядом с памятью погоды: одно без другого не живёт
+const COUPON = 'portik', PAPER_KEY = 'ardet3d_clauses';
+try { loadClauses(JSON.parse(localStorage.getItem(PAPER_KEY) || 'null')); } catch (e) { /* не помнится */ }
+export const stubHeld = () => isOn(COUPON);                // корешок при страннике
+skyMem.sub = stubHeld();
+// дело бумаги: оторвать купон либо бросить корешок в огонь; у прочих дел — null. fresh — случилось: держишь корешок — второй раз не рвут, отвечает только бумага («Купон оторван. Корешок при тебе»)
+export function paperDo(key) {
+  const had = stubHeld(), r = key === 'lc_' + COUPON ? useClause(COUPON) : key === 'campfire_throw' && had ? burnCopy(COUPON) : null; if (!r) return null;
+  const fresh = stubHeld() !== had;
+  if (fresh) { skyMem.sub = stubHeld(); saveSky(); try { localStorage.setItem(PAPER_KEY, JSON.stringify(saveClauses())); } catch (e) { /* не помнится */ } }
+  return { name: r.title, look: r.text, fresh };
+}
+
+// подпись дела, как у прежней игры, строчными: «<i>╫</i>ПОДЕРЖАТЬ ЛЕСТНИЦУ» → «╫ подержать лестницу». У костра с корешком в кармане — «✕ в огонь: корешок»
 export function labelOf(l) {
-  const s = l && l.useLabel;
+  const s = l && l.useAction === 'campfire_throw' && stubHeld() ? burnLabel() : l && l.useLabel;
   if (!s) return DEED_LABEL;
   const m = /<i>(.*?)<\/i>\s*(.*)$/.exec(s);
   return (m ? m[1] + ' ' + m[2].toLowerCase() : String(s).toLowerCase()).trim();
@@ -35,6 +51,7 @@ export function labelOf(l) {
 export function deedOf(l) {
   if (!l) return null;
   const key = l.useAction;
+  if (key === 'lc_' + COUPON) return { key, once: false };
   if (!key || typeof key !== 'string' || SKIP.has(key) || key.startsWith('lc_') || /_(flip|around)$/.test(key) || !useTexts[key]) return null;
   return { key, once: ONCE.has(key) };
 }

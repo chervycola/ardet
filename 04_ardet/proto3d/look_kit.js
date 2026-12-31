@@ -162,7 +162,7 @@ export function makeKit(R, L, { program, SRC, hand }) {
   // последний проход рисовки — сразу на лист; пока идёт шов, веки, сбой или дрожит воздух — в картину, а на лист её кладёт ткань шва
   K.seamy = F => !!((F.seam && (F.seam[0] > 0.001 || F.seam[2] > 0.001)) || (F.wake && (F.wake[0] > 0.001 || F.wake[1] > 1.5 || F.wake[2] > 1.5)) || F.glitch > 0.01 || F.heat > 0);
   // ткань рвётся: 1 — вещества поверх неё нет (лист повёрнут, веки, сбой), 0 — лист цел; между ними — сколько распущено: вещество распускается с тканью и с ней же собирается
-  K.torn = F => ((F.seam && F.seam[2] > 0.001) || (F.wake && (F.wake[0] > 0.001 || F.wake[1] > 1.5 || F.wake[2] > 1.5)) || F.glitch > 0.01 ? 1 : F.seam ? Math.min(1, F.seam[0] * 1.15) : 0);
+  K.torn = F => ((F.seam && F.seam[2] > 0.001) || (F.wake && (F.wake[0] > 0.001 || F.wake[1] > 1.5 || F.wake[2] > 1.5)) || F.glitch > 0.01 || (F.event && (F.event.neg > 0.5 || F.event.noon > 0.3)) ? 1 : F.event && F.event.noon > 0 ? F.event.noon / 0.3 : F.seam ? Math.min(1, F.seam[0] * 1.15) : 0);
   K.sheet = F => (K.seamy(F) ? K.buf('pic', R.w, R.h, { linear: false }) : null);
   // напечатано: поверх — живое и память прежней рукой, потом — ткань шва
   K.done = (F, to) => {

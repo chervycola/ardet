@@ -9,7 +9,8 @@ let ctx = null, out = null, room = null, noiseBuf = null, train = null;
 const AMB_KEY = 'ardet_vol_amb';
 // общая громкость. На телефоне — на 3,5 дБ больше: его динамик не отдаёт низа, а на нём стоят и шаг, и колокол, и дальний поезд (в запас это уже проверено: столько же даёт ползунок на полутора)
 const PHONE = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches ? 1.5 : 1;
-const loud = () => 0.5 * vol * PHONE;
+let hushK = 0;                                            // красный полдень: мир без голоса (duck)
+const loud = () => 0.5 * vol * PHONE * (1 - 0.92 * hushK);
 let vol = 1;
 try { const v = parseFloat(localStorage.getItem(AMB_KEY)); if (isFinite(v)) vol = Math.max(0, Math.min(1.5, v)); } catch (e) { /* без хранилища — как задумано */ }
 // ползунок «атмосфера» в описи эфира зовёт window.ArdetAmb: в прежней игре его ставит audio.js, в объёме — этот модуль. Лист объёма несёт и audio.js (с делами мест),
@@ -24,6 +25,8 @@ function ownSlider() {
   };
 }
 ownSlider();
+// приглушить весь мир — ветер, шаги, огонь, — k: 0 — как есть, 1 — почти тишина. Музыки это не касается: она играет сама
+export function duck(k) { k = Math.max(0, Math.min(1, +k || 0)); if (Math.abs(k - hushK) < 0.02 && k !== 0 && k !== 1 || k === hushK) return; hushK = k; if (ctx && out && !hidden()) out.gain.setTargetAtTime(loud(), ctx.currentTime, 0.2); }
 
 const hidden = () => typeof document !== 'undefined' && !!document.hidden;
 // Готов ли звук. Спит или прерван (звонок) — не ставится ни одного узла: иначе всё, что кадр назвал за минуту тишины, — треск кромки, сердце мха, капель — грянет

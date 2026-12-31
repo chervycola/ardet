@@ -40,7 +40,7 @@ vec4 steelInk(vec4 o0, vec3 n, float tone, float l, float sh, float code, float 
   float t = steelEnv(reflect(I, m), 0.004 + 0.02 * smoothstep(0.5, 2.0, g1), form ? 0.0 : rnd, (1.0 - smoothstep(0.012, 0.045, 2.0 * bend + g1 / dist)) * (1.0 - 0.6 * rnd)), T = 0.0;
   // край, уходящий от глаза, со стороны светила — холодная кромка
   vec2 sd = uSunDir.xz / max(length(uSunDir.xz), 1e-4); float rim = rnd * (1.0 - smoothstep(0.08, 0.42, -dot(n, I))) * smoothstep(-0.1, 0.5, dot(n.xz, sd)); t += rim * mix(0.10, 0.34, uNightK);
-  float pic = mix(tone, 0.55, 0.6 * smoothstep(0.9, 2.6, g1)); t = min((t * mix(0.74, 1.0, sh) + 0.40 * clamp(l - uAmb - 1.4 * uSun, 0.0, 1.0)) * (0.52 + 0.62 * pic), 0.85);   // второе слагаемое — огни рядом
+  float pic = mix(tone, 0.55, 0.6 * smoothstep(0.9, 2.6, g1)); t = min((t * mix(0.74, 1.0, sh) + 0.40 * clamp(l - uAmb - greySky(vW, n) - 1.4 * uSun, 0.0, 1.0)) * (0.52 + 0.62 * pic), 0.85);   // второе слагаемое — огни рядом
   if (form) t = mix(0.42, t, 0.5);
   else if (far > 0.0) {
     // кромка листа: он лежит внахлёст на соседнем — светлая черта по краю и тень под ней

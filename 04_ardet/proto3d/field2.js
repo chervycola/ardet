@@ -4,6 +4,7 @@
 import { TOWN_INK } from './townink.js';
 import { setType } from './type.js';
 import { C } from './mesh.js';
+import { liveNilometer } from './sky_south.js';             // свет на дне, капли в шахте: ответ погоде
 
 const hh = (a, b, s) => { const v = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 const TAU = Math.PI * 2, q = Math.floor;
@@ -331,13 +332,17 @@ export function buildCrypt(m, g) {
 // ── НИЛОМЕТР (канон weave/UNDERGROUND.md, U1: «сухая цистерна у бассейна»): квадратный колодец в низком парапете песчаника;
 // в проёме — шкала паводков: восемь насечек, гуще книзу, над верхней — мел; слева — ступени витком вниз, в темноту.
 // Ни воды, ни столба: река, которую он мерил, больше не поднимается. Землю в проёме колодца режет его дыра (NILO_HOLE) ──
-export const NILO = { IN: 12, OUT: 15, PAR: 4, DEEP: 70 };
+export const NILO = { IN: 12, OUT: 15, PAR: 4, DEEP: 70, GAP: 6.5 };
 export const NILO_HOLE = [[-NILO.IN, -NILO.IN], [NILO.IN, -NILO.IN], [NILO.IN, NILO.IN], [-NILO.IN, NILO.IN]];
-export function buildNilometer(m, g) {
+// Собран зеркалом: разобранный край — на запад, откуда приходят, а лестница идёт по дальней стене, на которую после полудня уползает свет
+export function buildNilometer(m, g0) {
+  const g = (x, z) => g0(-x, z); m.push().scale(-1, 1, 1);
   const { IN: A, OUT: B, PAR: P, DEEP: D } = NILO, y0 = g(0, 0), top = y0 + P;
   const gs = [[-B, -B], [B, -B], [B, B], [-B, B], [0, -B], [B, 0], [0, B], [-B, 0]].map(([x, z]) => g(x, z)), yb = Math.min(y0, ...gs) - 0.5;   // на склоне парапет садится на цоколь — не висит над землёй
   // парапет: четыре бруса песчаника, кладка без раствора
-  m.box(-B, yb, -B, B, top, -A, T(0.54)); m.box(-B, yb, A, B, top, B, T(0.56)); m.box(-B, yb, -A, -A, top, A, T(0.5)); m.box(A, yb, -A, B, top, A, T(0.52));
+  // с одного края парапет разобран, порог стёрт: к самой шахте подходят смотреть на дно («…верхние — только взглядами», folk_residents.js:60)
+  m.box(-B, yb, -B, B, top, -A, T(0.54)); m.box(-B, yb, A, B, top, B, T(0.56)); m.box(-B, yb, -A, -A, top, A, T(0.5)); for (const [a, b] of [[-A, -NILO.GAP], [NILO.GAP, A]]) m.box(A, yb, a, B, top, b, T(0.52));
+  m.box(A, yb, -NILO.GAP, B + 5, Math.max(y0, g(B + 4, 0)) + 0.3, NILO.GAP, T(0.86)); m.quad([A + 0.6, Math.max(y0, g(B + 4, 0)) + 0.34, 3.4], [B + 3.6, Math.max(y0, g(B + 4, 0)) + 0.34, 2.4], [B + 3.6, Math.max(y0, g(B + 4, 0)) + 0.34, -2.8], [A + 0.6, Math.max(y0, g(B + 4, 0)) + 0.34, -3.6], T(0.97));
   const sid = m.id(); for (let k = 0; k < 8; k++) { const a = -B + k * (2 * B / 8); for (const z of [-B - 0.02, B + 0.02]) m.quad([a, yb, z], [a, top, z], [a + 0.12, top, z], [a + 0.12, yb, z], T(0.2, { id: sid })); }   // швы кладки
   // колодец: стены вниз, темнее с глубиной; дна не видно
   const wall = (pts, t) => m.quad(pts[0], pts[1], pts[2], pts[3], T(t));
@@ -353,7 +358,7 @@ export function buildNilometer(m, g) {
   { const st = []; for (let k = 0; k < 9; k++) st.push(['w', -A + 2.5 + k * 2.6]); for (let k = 0; k < 8; k++) st.push(['s', -A + 2.5 + k * 2.6]);
     st.forEach(([w, u], k) => { const y = y0 - 2 - k * 3.4, t = Math.max(0.08, 0.5 - k * 0.026);
       if (w === 'w') m.box(-A, y - 0.8, u - 1.3, -A + 5, y, u + 1.3, T(t)); else m.box(u - 1.3, y - 0.8, A - 5, u + 1.3, y, A, T(t)); }); }
-  return m;
+  m.pop(); return m;
 }
 
 // ── ТАБЛИЦА ──
@@ -368,5 +373,6 @@ export const FIELD2_BUILDS = [
   ['metro_sealed', buildMetro, 1, [0, 0], [[-23, 23, -3, 19]], [-24, 24, -4, 20]],
   ['park_freezer', buildFreezer, 1, [0, 0], [[-19, 19, -15, 15]], [-20, 20, -16, 16]],
   ['crypt', buildCrypt, 1, [0, 0], [[-17, 17, -15, 15]], [-18, 18, -16, 16]],
-  ['nilometer', buildNilometer, 1, [0, 0], [[-NILO.OUT, NILO.OUT, -NILO.OUT, NILO.OUT]], [-18, 18, -18, 18], { holes: [['p', ...NILO_HOLE]] }],
+  // упоры: парапет с трёх сторон; в разобранном месте держит край самой шахты — на два шага внутрь, чтобы встать над ним
+  ['nilometer', buildNilometer, 1, [0, 0], [[-NILO.OUT, NILO.OUT, -NILO.OUT, -NILO.IN], [-NILO.OUT, NILO.OUT, NILO.IN, NILO.OUT], [-9.4, NILO.OUT, -NILO.IN, NILO.IN], [-NILO.OUT, -NILO.IN, -NILO.IN, -NILO.GAP], [-NILO.OUT, -NILO.IN, NILO.GAP, NILO.IN]], [-22, 18, -18, 18], { holes: [['p', ...NILO_HOLE]], live: liveNilometer }],
 ];

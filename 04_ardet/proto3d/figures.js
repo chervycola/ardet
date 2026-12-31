@@ -10,7 +10,12 @@ import { TOWN_INK } from './townink.js';
 import { C, Mesh, inkOf } from './mesh.js';
 import { T, wall, spot, disc, hh, BONE, BONE_D, NIGHT, DARK, RED_S, CANDLE, FLAME, WOOD } from './models.js';
 import { RESIDENTS } from '../src/world/folkResidents.js';
-import { folkLife, condOf, solLife, solEase } from './life.js';
+import { folkLife, condOf, solLife, solEase, easeTo, turnTo } from './life.js';
+import { AIR } from './skyair.js';
+import { FERRY, buildFerry, ferryBilge, pondLevel } from './sky_paper.js';
+import { sound, hit } from './roadkit.js';
+import { kilnPose, rawTile, buildClay } from './sky_south.js';      // обжигальщица в дождь
+import { MET, buildPen, doubtAt, toTown, STAIR, buildBroom, liveSaucer, sweepAt, treadAt } from './sky_east.js';       // метеовышка и рука под дождём; ступени и блюдце
 import { REST, HEAD, poseOf, stateOf, crownOf, gloryOf, heartOf, cloakOf, crustOf, sleeveOf, torchOf, ribbonOf, groundOf, branchOf, swirlOf, growStep, smooth } from './solrise.js';   // Сол восходит
 
 const TAU = Math.PI * 2;
@@ -427,6 +432,9 @@ export function buildNocturnal(m, tk) {
 // ── ЖИТЕЛЬ ── общий крой (sprites/npcs/folkFigure.js): ноги, пальто или фартук до колен или до земли, голова, убор;
 // лица без черт; рука с вещью — по работе. o — крой из таблицы игры: { coat, coat2, legs, skin, hair, head, headC,
 // len, apronC, belt, tool, act, ph, lit }. Рост — 25, как у странника. Смотрит и работает вперёд, по +z.
+// вычерпывает: нагнулся, зачерпнул, выпрямился, плеснул за борт. bend — насколько согнут, toss — насколько опрокинуто ведро, cast — доля полёта воды (−1 — не летит)
+export const BAIL = 176;
+export function bailAt(u) { const k = ((u % BAIL) + BAIL) % BAIL / BAIL; return { k, bend: k < 0.24 ? smooth(k / 0.24) : k < 0.36 ? 1 : k < 0.56 ? 1 - smooth((k - 0.36) / 0.2) : 0, toss: k < 0.6 ? 0 : k < 0.7 ? smooth((k - 0.6) / 0.1) : k < 0.8 ? 1 : 1 - smooth((k - 0.8) / 0.16), full: k > 0.3 && k < 0.66, cast: k >= 0.63 && k < 0.9 ? (k - 0.63) / 0.27 : -1 }; }
 function folkHand(o, tk) {
   const u = tk + (o.ph || 0) * 97;
   switch (o.act) {
@@ -436,6 +444,9 @@ function folkHand(o, tk) {
     case 'tap': { const k = ((u % 150) + 150) % 150 / 150, up = k < 0.75 ? Math.min(1, k / 0.6) : 1 - (k - 0.75) / 0.25; return { f: 5, y: 19 - (1 - up) * 6, s: up }; }
     case 'write': { const k = ((u % 200) + 200) % 200 / 200; return { f: 1 + (k < 0.7 ? k * 4 : 2.8 - (k - 0.7) * 9), y: 14, s: k }; }
     case 'pole': { const k = Math.sin(u * 0.035); return { f: 4, y: 17 - k * 2, s: k }; }
+    // меряет шестом: опустил до дна, подержал, поднял и смотрит, докуда намокло
+    case 'sound': { const k = ((u % 260) + 260) % 260 / 260, d = k < 0.28 ? smooth(k / 0.28) : k < 0.5 ? 1 : k < 0.72 ? 1 - smooth((k - 0.5) / 0.22) : 0; return { f: 4.6, y: 21.5 - d * 6.2, s: 1 - d }; }
+    case 'bail': { const q = bailAt(u); return { f: 2.4 + 3.8 * q.bend + 3.6 * q.toss, y: 13 - 7.6 * q.bend + 3.4 * q.toss, s: q.toss, b: q.bend }; }
     case 'flip': { const k = ((u % 240) + 240) % 240 / 240, up = k < 0.2 ? k / 0.2 : k < 0.35 ? 1 : 0; return { f: 5 + up, y: 12 + up * 3, s: up }; }
     case 'leaf': { const k = ((u % 300) + 300) % 300 / 300, e = k < 0.5 ? k * 2 : 1; return { f: -3 + e * 8, y: 13 + Math.sin(e * Math.PI) * 3, s: e }; }
     case 'salute': return { f: 2, y: 23, s: 1 };
@@ -444,30 +455,43 @@ function folkHand(o, tk) {
     case 'shake': return { f: 1.4, y: 13.6 + Math.sin(u * 0.45) * 0.5, s: 0 };                    // позванивает ключами
     case 'press': return { f: 4.2, y: 12.2, s: 0 };                                              // прижимает ладонью (лист, стопку)
     case 'grease': { const a = u * 0.08; return { f: 5 + Math.cos(a), y: 20 - Math.sin(a), s: 0 }; }
+    case 'doubt': { const q = doubtAt(u); return { f: 1.5 + 3.4 * q.up, y: 14 + 7.6 * q.up, s: q.up }; }   // заносит перо над листом — и опускает
     default: return { f: 0.6, y: 11, s: 0 };
+  }
+}
+// навис над вещью (o.sit и o.over): на коленях, ладони по сторонам от неё, спина к небу, полы разведены — дождь достаётся ему. Вещь — между ладонями и коленями, OVER.Z впереди подошвы
+export const OVER = { Z: 4.2, BACK: [[1.5, -7, 2.9, 1.4, 1.1], [4.3, -5.2, 4, 2.7, 0.85], [6.7, -2.1, 4.2, 2.9, 0.5], [8.1, 1.5, 4, 2.6, 0.25], [8.6, 4.9, 3.8, 2.2, 0], [8.1, 7, 2.5, 1.6, -0.3]] };      // хребет от пят к шее: высота, даль, полширины, полтолщины, подъём
+function overBody(m, coat, coat2, skin, b) {
+  for (const s of [-1, 1]) { m.tube([[s * 1.8, 0.9, -5.6], [s * 2.1, 1.1, 0.4], [s * 1.8, 5.2, -2.6]], 0.95, 4, coat2); m.box(s * 1.8 - 0.8, 0, -8.2, s * 1.8 + 0.8, 1.5, -6, { ...NIGHT, id: m.id() }); }
+  const N = 8, ring = ([y, z, w, h, t]) => Array.from({ length: N }, (_, k) => { const a = k / N * Math.PI * 2, v = Math.cos(a) * h; return [Math.sin(a) * w, y + b + v * Math.cos(t), z - v * Math.sin(t)]; }), R = OVER.BACK.map(ring);
+  for (let j = 0; j < R.length - 1; j++) for (let k = 0; k < N; k++) { const q = (k + 1) % N; m.quad(R[j + 1][k], R[j + 1][q], R[j][q], R[j][k], { ...(k < 2 || k > 5 ? coat : coat2), id: m.id() }); }
+  for (const s of [-1, 1]) {
+    const A = R[2][s > 0 ? 2 : 6], B = R[4][s > 0 ? 2 : 6], F = [A, [s * 5, 4.6, -1.4], [s * 5.2, 5.2, 5.4], B]; m.quad(...(s > 0 ? F : F.slice().reverse()), { ...coat, id: m.id() });                       // пола
+    m.tube([[s * 3.2, 8.2 + b, 5.6], [s * 5.1, 4.5, 7.2], [s * 4.1, 1, 8.4]], 0.8, 4, coat2); m.push().move(s * 3.9, 0.45, 8.9).box(-0.9, -0.4, -0.8, 0.9, 0.4, 1.1, { ...skin, id: m.id() }).pop();
   }
 }
 export function buildFolk(m, o, tk) {
   // одежда теплом не красится: жёлтая каска — светлая, не «свеча» (тепло — только у огня и света); киноварь на одежде остаётся
   const ink = (hex, d) => { const k = inkOf(hex || d); return { tone: k.tone, code: k.code === C.CINNABAR ? k.code : 0, emis: 0 }; };
   const coat = ink(o.coat, '#3a3328'), coat2 = ink(o.coat2, '#2a2620'), legs = ink(o.legs, '#241c14'), skin = ink(o.skin, '#c8b89a'), hc = ink(o.headC, '#3a3328'), hair = ink(o.hair, '#2a2620');
-  // распорядок (life.js) правит крой: o.sit — сидит (на земле, ступени, в лодке), o.look и o.nod — голова повёрнута и наклонена
+  // распорядок (life.js) правит крой: o.sit — сидит (на земле, ступени, в лодке; с o.over — на коленях над вещью), o.look и o.nod — голова повёрнута и наклонена
   // (тело стоит как стоит), o.hold — свободная рука держит убор (ветер)
   const long = o.len === 'long', breath = (((tk + (o.ph || 0) * 131) % 360) + 360) % 360 < 40 ? 0.5 : 0, bend = o.act === 'flip' ? 2 : 0, sit = o.sit ? 1 : 0, drop = sit * (long ? 7.6 : 5.4);
   const top = 25 - breath - bend - drop, sh = top - 6, hem = long ? 1 : sit ? 0.8 : 6, h0 = folkHand(o, tk), h = { f: h0.f, y: h0.y - drop, s: h0.s };
+  const over = !!(sit && o.over); if (over) overBody(m, coat, coat2, skin, breath * 0.6);
   // ноги (под длинным пальто не видны): марш — колено по очереди
-  if (sit) {                                                                                  // сидит: колени вверх, ступни вперёд
+  if (over) ; else if (sit) {                                                                                  // сидит: колени вверх, ступни вперёд
     for (const sd of [-1, 1]) { m.tube([[sd * 1.5, 1.3, 0.8], [sd * 1.7, 5.0, 4.2]], 0.85, 4, long ? coat : legs); m.tube([[sd * 1.7, 5.0, 4.2], [sd * 1.7, 0.5, 6.2]], 0.75, 4, long ? coat2 : legs); m.box(sd * 1.7 - 0.8, 0, 5.6, sd * 1.7 + 0.8, 0.8, 7.8, { ...NIGHT, id: m.id() }); }
   } else if (!long) {
     const mk = o.act === 'march' ? Math.sin((tk + (o.ph || 0) * 131) * 0.12) : 0;
     for (const sd of [-1, 1]) { const lift = (sd < 0 ? mk > 0.3 : mk < -0.3) ? 4 : 0; m.tube([[sd * 1.5, lift, lift * 0.6], [sd * 1.5, 6.4, 0]], 0.75, 4, legs); m.box(sd * 1.5 - 0.8, lift, -0.7 + lift * 0.6, sd * 1.5 + 0.8, lift + 0.8, 1.8 + lift * 0.6, { ...NIGHT, id: m.id() }); }
   } else m.box(-3, 0, -1.4, 3.2, 0.7, 2.0, { ...NIGHT, id: m.id() });
-  // пальто: от плеч к подолу шире; спина темнее
-  const wHem = 3.6 + (long ? 2 : 1), tilt = bend ? 0.22 : 0;
-  m.push().move(0, 0, 0).rotX(tilt);
-  m.lathe([[wHem, hem], [3.5, sh - 0.6], [2.7, sh + 0.5]], 8, { ...coat, sz: 0.62, cap: 'u', inks: k => (k >= 2 && k <= 5 ? coat2 : coat) });
-  if (o.len === 'apron' || o.apronC) m.quad([-2.2, hem + (long ? 0 : -1), 2.5 + (long ? 1.1 : 0.4)], [2.4, hem + (long ? 0 : -1), 2.5 + (long ? 1.1 : 0.4)], [2.2, sh - 5, 2.45], [-2.0, sh - 5, 2.45], { ...ink(o.apronC, '#8a7a5a'), id: m.id() });
-  if (o.belt) m.lathe([[3.75, sh - 6.6], [3.75, sh - 5.6]], 8, { smooth: true, sz: 0.64, ...ink(o.belt) });
+  // пальто: от плеч к подолу шире; спина темнее. Нагнулся (h0.b) — складывается в поясе
+  const wHem = 3.6 + (long ? 2 : 1), stoop = 0.95 * (h0.b || 0), HIP = 7.5, tilt = bend ? 0.22 : 0;
+  m.push(); if (over) m.move(0, 8.2 + breath * 0.6, 6.6).rotX(1.3).move(0, -sh - 0.3, 0); else if (stoop) m.move(0, HIP, 0).rotX(stoop).move(0, -HIP, 0); else m.rotX(tilt);
+  if (!over) m.lathe([[wHem, hem], [3.5, sh - 0.6], [2.7, sh + 0.5]], 8, { ...coat, sz: 0.62, cap: 'u', inks: k => (k >= 2 && k <= 5 ? coat2 : coat) });
+  if (!over && (o.len === 'apron' || o.apronC)) m.quad([-2.2, hem + (long ? 0 : -1), 2.5 + (long ? 1.1 : 0.4)], [2.4, hem + (long ? 0 : -1), 2.5 + (long ? 1.1 : 0.4)], [2.2, sh - 5, 2.45], [-2.0, sh - 5, 2.45], { ...ink(o.apronC, '#8a7a5a'), id: m.id() });
+  if (o.belt && !over) m.lathe([[3.75, sh - 6.6], [3.75, sh - 5.6]], 8, { smooth: true, sz: 0.64, ...ink(o.belt) });
   // голова и убор: поворачивается на шее (к идущему, к небу, к работе)
   m.tube([[0, sh + 0.3, 0], [0, sh + 1.4, 0.1]], 0.8, 4, skin);
   const hy = top - 2.5;
@@ -485,12 +509,16 @@ export function buildFolk(m, o, tk) {
     default: m.push().move(0, hy + 1.2, -0.2).lathe([[2.7, -0.3], [2.4, 0.9], [0, 1.5]], 7, { smooth: true, ...hair }).pop(); break;
   }
   m.pop();
-  m.pop();
+  m.pop(); if (over) return m;
   // руки: свободная — вдоль тела (в ветер — держит убор), рабочая — к вещи
-  const S0 = [-3.4, sh, 0.2], S1 = [3.4, sh, 0.2], H = [2.6, h.y - bend * 0.4, 2.4 + h.f];
+  const sy = HIP + (sh - HIP) * Math.cos(stoop) - sh, sz = (sh - HIP) * Math.sin(stoop), S0 = [-3.4, sh + sy, 0.2 + sz], S1 = [3.4, sh + sy, 0.2 + sz], H = [2.6, h.y - bend * 0.4, 2.4 + h.f];
   if (o.hold) { m.tube([S0, [-4.7, sh + 1.4, 1.5], [-2.6, top - 0.9, 1.9]], 0.7, 4, coat2); ball(m, -2.6, top - 0.6, 2.0, 0.7, skin, 4); }
+  else if (o.book) {                                                                          // в свободной руке — раскрытый журнал
+    m.tube([S0, [-4.6, sh - 5.2, 1.8], [-2.4, sh - 6.4, 4.6]], 0.7, 4, coat2); ball(m, -2.3, sh - 6.4, 4.8, 0.7, skin, 4);
+    m.push().move(-0.2, sh - 5.9, 5.4).rotX(0.62); m.box(-3.1, -0.35, -2.2, 3.1, 0, 2.2, WOOD); const pg = m.id(); for (const sd of [-1, 1]) m.box(sd < 0 ? -2.9 : 0.12, 0, -2, sd < 0 ? -0.12 : 2.9, 0.3, 2, { ...BONE, id: pg }); m.pop();
+  }
   else if (sit) { m.tube([S0, [-4.0, sh - 3.4, 1.4], [-2.6, sh - 5.6, 3.4]], 0.7, 4, coat2); ball(m, -2.4, sh - 5.8, 3.7, 0.7, skin, 4); }   // сидит — рука на колене
-  else { m.tube([S0, [-4.0, sh - 4, 0.6], [-3.9, sh - 7.2, 0.8]], 0.7, 4, coat2); ball(m, -3.9, sh - 7.6, 0.8, 0.7, skin, 4); }
+  else { m.tube([S0, [-4.0, sh + sy - 4, 0.6 + sz], [-3.9, sh + sy - 7.2, 0.8 + sz]], 0.7, 4, coat2); ball(m, -3.9, sh + sy - 7.6, 0.8 + sz, 0.7, skin, 4); }
   m.tube([S1, [(S1[0] + H[0]) / 2 + 0.8, (S1[1] + H[1]) / 2 - 1.4, (S1[2] + H[2]) / 2], H], 0.7, 4, coat2); ball(m, H[0], H[1], H[2], 0.75, skin, 4);
   if (o.act === 'salute') m.tube([H, [1.2, top - 1.4, 2.6]], 0.5, 3, skin);
   // вещь в руке
@@ -498,7 +526,9 @@ export function buildFolk(m, o, tk) {
   switch (o.tool) {
     case 'broom': { const fz = hz + 5 + h.s * 2; m.tube([[hx, hy2 + 4, hz - 1], [hx, 2.6, fz]], 0.3, 3, WD); m.box(hx - 2, 0, fz - 1, hx + 2, 2.6, fz + 1.4, T(0.5)); break; }
     case 'rake': { const fz = hz + 7 + h.s * 2; m.tube([[hx, hy2 + 3, hz - 1], [hx, 0.8, fz]], 0.3, 3, WD); m.box(hx - 3.2, 0, fz - 0.3, hx + 3.2, 0.9, fz + 0.3, WD); break; }
-    case 'pole': m.tube([[hx, hy2 + 12, hz], [hx, -1, hz + 2]], 0.32, 3, WD); break;
+    // шест: dip — сколько под ногами до земли (перевозчик стоит на помосте лодки). Меряет — стоит отвесно, а намокло у него на палец
+    case 'pole': if (o.act === 'sound') { const y1 = hy2 - 18.6; m.tube([[hx, hy2 + 9, hz], [hx, y1, hz + 0.3]], 0.32, 3, WD); m.tube([[hx, y1 + 1.5, hz + 0.28], [hx, y1, hz + 0.3]], 0.4, 4, { ...BONE, id: m.id() }); } else m.tube([[hx, hy2 + 12, hz], [hx, -1 - (o.dip || 0), hz + 2]], 0.32, 3, WD); break;
+    case 'bucket': { m.push().move(hx, hy2, hz).rotX(1.75 * h.s); m.tube([[-1.75, -1.7, 0], [-1.2, -0.3, 0], [0, 0.1, 0], [1.2, -0.3, 0], [1.75, -1.7, 0]], 0.13, 3, IR); m.lathe([[1.35, -5], [1.8, -1.7]], 9, { smooth: true, ...T(0.52), cap: 'd' }); m.poly(m.ring(9, -1.75, 1.7), bailAt(tk + (o.ph || 0) * 97).full ? { ...BONE, id: m.id() } : { ...NIGHT, id: m.id() }); m.pop(); break; }
     case 'hammer': { const e = [hx, hy2 - 3 - (1 - h.s) * 3, hz + 6]; m.tube([[hx, hy2, hz], e], 0.26, 3, WD); m.box(e[0] - 0.9, e[1] - 0.8, e[2] - 0.6, e[0] + 0.9, e[1] + 0.8, e[2] + 0.9, IR); break; }
     case 'lantern': m.box(hx - 1.1, hy2 - 4.6, hz - 1.1, hx + 1.1, hy2 - 0.9, hz + 1.1, T(0.16)); m.box(hx - 0.5, hy2 - 3.8, hz + 1.1, hx + 0.5, hy2 - 1.8, hz + 1.2, o.lit ? { ...CANDLE, emis: 2, id: m.id() } : T(0.3, { id: m.id() })); break;
     case 'board': m.box(hx - 3.6, hy2 - 0.6, hz + 0.2, hx - 0.2, hy2 + 4.2, hz + 0.6, { ...BONE, id: m.id() }); m.tube([[hx, hy2, hz + 0.6], [hx + 0.8, hy2 + 2.8, hz + 1.0]], 0.14, 3, DARK); break;
@@ -510,6 +540,7 @@ export function buildFolk(m, o, tk) {
     case 'stamp': m.box(hx - 0.7, hy2 - 0.4, hz - 0.2, hx + 0.7, hy2 + 2.4, hz + 1.2, WD); m.box(hx - 0.9, hy2 - 1.0, hz - 0.4, hx + 0.9, hy2 - 0.4, hz + 1.4, { ...RED_S, id: m.id() }); break;
     case 'letter': m.quad([hx - 1.5, hy2 - 0.2, hz + 0.6], [hx + 1.5, hy2 - 0.2, hz + 0.6], [hx + 1.5, hy2 + 1.8, hz + 0.9], [hx - 1.5, hy2 + 1.8, hz + 0.9], { ...BONE, id: m.id() }); break;
     case 'cup': m.box(hx - 0.7, hy2 - 0.2, hz + 0.3, hx + 0.7, hy2 + 1.3, hz + 1.7, { ...BONE, id: m.id() }); break;
+    case 'pen': m.tube([[hx - 0.1, hy2 - 1.1, hz + 0.7], [hx + 0.7, hy2 + 2.7, hz + 0.1]], 0.17, 4, T(0.9)); break;
     case 'oilcan': m.box(hx - 0.9, hy2 - 0.2, hz + 0.2, hx + 0.9, hy2 + 1.6, hz + 1.8, IR); m.tube([[hx, hy2 + 1.2, hz + 1.8], [hx, hy2 + 3, hz + 4.2]], 0.16, 3, IR); break;
     default: break;
   }
@@ -593,10 +624,52 @@ export const FIGURES = {
   nocturnal: { at: l => [l.x + 16, l.y + 62], yaw: 0, r: 9, h: 40, build: (m, tk) => buildNocturnal(m, tk) },
   folk_lostfound: { at: l => [l.x + l.w / 2, l.y + l.h], yaw: 0, rect: [-21, 21, -26, 2], h: 26, named: true, build: (m, tk) => buildAnnex(m, tk, 2, 'man'), thing: m => buildAnnex(m, 0, 2, 'thing') },
   folk_prompter: { at: l => [l.x + l.w / 2, l.y + l.h], yaw: 0, r: 8, h: 6, named: true, build: (m, tk) => buildPrompterBox(m, tk, 'man'), thing: m => buildPrompterBox(m, 0, 'thing') },
+  // перевозчик в сухом русле: лодка стоит на полозьях, он — в ней (sky_paper.js buildFerry). Сухо — идёт на шесте, подошли — ждёт у сходней; дождь — меряет шестом, не пришла ли вода, и вычерпывает лодку: переходит
+  // с кормы на середину и обратно. Вода летит за борт на песок
+  folk_ferryman: { at: l => [l.x + l.w / 2, l.y + l.h], yaw: 0, rect: [-22, 22, -9, 9], h: 20, named: true, thing: m => buildFerry(m),
+    build: (m, tk, l, E, f) => {
+      const F = folkOf('folk_ferryman', l, tk); if (!F) return; m.push().rotY(FERRY.yaw).rotZ(0.03);
+      const mem = (f && f.mem) || {}, fill = AIR.rain > 0 || AIR.wet > 0 ? pondLevel(AIR) : 0; ferryBilge(m, AIR, fill, tk);
+      const L = E ? folkLife('folk_ferryman', F, F, condOf(mem, { time: E.time, wind: E.wind, dist: Math.hypot(E.ex - f.p[0], E.ez - f.p[2]), tk }), mem) : { key: '', o: F.o, look: false }, o = { ...L.o }, bail = L.key === 'вычерпывает лодку', test = L.key === 'меряет шестом', S0 = bail ? [FERRY.WELL[0], FERRY.WELL[1], -1.2] : [FERRY.DECK[0] + (test ? 0.8 : -0.6), FERRY.DECK[1], test ? 0 : 1.7];
+      const P = easeTo(mem, S0, tk, 0.16), yaw = turnTo(mem, 'face', mem.go ? 1.4 * mem.go : bail ? 0.5 : test ? 1.35 : folkYaw(o), tk, 0.05); o.dip = P[1] - 0.4;
+      if (mem.go) { o.act = 'march'; o.tool = null; o.sit = 0; } if (bail && !mem.go) m.tube([[-17, 6.4, -4.4], [18, 6.5, -4.9]], 0.32, 3, WOOD);                             // черпает — шест лежит на борту
+      if (E) { const c = Math.cos(FERRY.yaw), s = Math.sin(FERRY.yaw), X = f.p[0] + P[0] * c + P[2] * s, Z = f.p[2] - P[0] * s + P[2] * c; let d = Math.atan2(E.ex - X, E.ez - Z) - FERRY.yaw - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); o.look = turnTo(mem, 'head', L.look ? Math.max(-1, Math.min(1, d)) : 0, tk); if (test && !mem.go) o.nod = 0.15 - 0.55 * smooth(folkHand(o, tk).s);
+        // плеснул — слышно: вода о песок
+        const q = bail && !mem.go ? bailAt(tk + (o.ph || 0) * 97) : null; if (q && q.cast >= 0 && !mem.cast) sound({ x: E.ex - X, z: E.ez - Z, yaw: E.yaw }, 'ferry:bail', [0.7, b => b.drops(0.8, 26, 320, 1300, 0.3, 0.02).hiss(0.7, 500, 3600, 0.34, 0.16, 0.12, 1.7, 90).grit(0.3, 40, 900, 3600, 0.5, 0.25, 0.2)], 0, 0, { R: 210, lv: 0.06, rate: 0.92 + 0.16 * hh(Math.round(tk / BAIL), 3, 7) }); mem.cast = !!(q && q.cast >= 0); }
+      m.push().move(P[0], P[1], P[2]).rotY(yaw); buildFolk(m, o, tk);
+      if (bail && !mem.go) { const q = bailAt(tk + (o.ph || 0) * 97), w = { ...BONE_S, id: m.id() }; if (q.cast >= 0) for (let i = 0; i < 9; i++) { const t = q.cast * 0.78 - 0.018 * i; if (t < 0) continue; const vx = (hh(i, 1, 5) - 0.5) * 5, vz = 27 + 6 * hh(i, 2, 5), vy = 9 + 5 * hh(i, 3, 5), at = u => [2.6 + vx * u, 15.4 + vy * u - 70 * u * u, 9.4 + vz * u], a = at(t), b = at(Math.max(0, t - 0.035)); if (a[1] < -P[1] - 2) continue; m.tube([b, a], 0.34 - 0.02 * i, 3, w); } }
+      m.pop(); m.pop();
+    } },
+  // наблюдательница погоды: вышка с листом и чашки — своей вещью (sky_east.js sky_met). Она стоит у листа, вполоборота к дороге, пишет в журнал; в дождь (life.js «заносит перо»)
+  // поворачивается к листу. Начало — у её ног, оси — вышки
+  folk_weather: { at: l => { const [x, y] = MET.at(l), a = toTown(x, y), [u, v] = MET.STAND; return [x + u * Math.cos(a) + v * Math.sin(a), y - u * Math.sin(a) + v * Math.cos(a)]; }, yaw: 0, r: 4.5, h: 16, named: true,
+    build: (m, tk, l, E, f) => {
+      const F = folkOf('folk_weather', l, tk); if (!F) return; const mem = f ? f.mem : {}, face = toTown(...MET.at(l)), ex = E && f ? E.ex - f.p[0] : 0, ez = E && f ? E.ez - f.p[2] : 0, Lf = E && f ? folkLife('folk_weather', F, F, condOf(mem, { time: E.time, wind: E.wind, dist: Math.hypot(ex, ez), tk }), mem) : { o: F.o };
+      const o = { ...Lf.o }, doubt = o.act === 'doubt', q = doubtAt(tk + (o.ph || 0) * 97), up = doubt && q.up > 0.92, yaw = turnTo(mem, 'body', doubt ? MET.TURN : -0.62, tk, 0.03), [sx, sz] = MET.STAND;
+      if (o.tool === 'board') { o.tool = up ? null : 'pen'; o.book = true; } if (doubt) o.nod = 0.62 * q.look;
+      let d = Math.atan2(ex, ez) - face - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); o.look = turnTo(mem, 'head', Lf.look ? Math.max(-1, Math.min(1, d)) : 0, tk);
+      m.push().rotY(face); m.push().rotY(yaw); buildFolk(m, o, tk); m.pop();
+      if (up) { const h = folkHand(o, tk), c = Math.cos(yaw), s = Math.sin(yaw), z = 2.4 + h.f; m.push().move(-sx, 0, -sz); buildPen(m, [sx + 2.6 * c + z * s, h.y, sz - 2.6 * s + z * c], q); m.pop(); }
+      m.pop();
+    } },
+  // подметальщик: ступени — своей вещью (sky_east.js sky_steps), блюдце живёт здесь. Метёт сверху вниз, ступень за ступенью; в дождь (life.js «ждёт у блюдца») сидит на второй
+  // ступени и смотрит, как полнится
+  folk_sweeper: { at: () => STAIR.AT, yaw: 0, r: 0, rect: [0, 0, 0, 0], h: 16, named: true,
+    build: (m, tk, l, E, f) => {
+      const F = folkOf('folk_sweeper', l, tk); if (!F) return; const mem = f ? f.mem : {}, face = toTown(...FIGURES.folk_sweeper.at(l)), ex = E && f ? E.ex - f.p[0] : 0, ez = E && f ? E.ez - f.p[2] : 0, Lf = E && f ? folkLife('folk_sweeper', F, F, condOf(mem, { time: E.time, wind: E.wind, dist: Math.hypot(ex, ez), tk }), mem) : { o: F.o, key: 'метёт' };
+      const o = { ...Lf.o }, sit = !!o.sit, [k, busy] = sweepAt(tk), S = sit ? STAIR.SEAT : [STAIR.SPOT[0], k, STAIR.SPOT[1]], [y, z] = treadAt(S[1], S[2]), P = easeTo(mem, [S[0], y, z], tk, 0.16), going = mem.go !== 0 || (!sit && !busy);
+      if (going) { o.act = 'march'; o.sit = 0; o.tool = 'broom'; } const yaw = turnTo(mem, 'body', sit && !going ? 0.32 : going && !sit ? Math.PI - 0.3 : 0.5, tk, 0.045);
+      let d = Math.atan2(ex, ez) - face - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); o.look = turnTo(mem, 'head', Lf.key === 'ждёт у блюдца' ? 0.55 : Lf.look ? Math.max(-1, Math.min(1, d)) : 0, tk);
+      m.push().rotY(face); m.push().move(...P).rotY(yaw); buildFolk(m, o, tk); m.pop();
+      if (sit && !going) { const [by, bz] = treadAt(0, 0.55); m.push().move(-15.6, by, bz).rotY(-0.12); buildBroom(m); m.pop(); }      // веник лёг на нижнюю ступень
+      const ring = E ? liveSaucer(m, E, mem) : 0; m.pop();
+      if (ring && f) { const c = Math.cos(face), s = Math.sin(face), [, sz] = treadAt(STAIR.SAUCER[1], STAIR.SAUCER[2]); hit({ x: ex, z: ez, yaw: E.yaw }, 'cup', STAIR.SAUCER[0] * c + sz * s, -STAIR.SAUCER[0] * s + sz * c, { R: 120, lv: 0.045, rate: ring, soft: 1.4 }); }
+    } },
   folk_kiln: { at: l => [l.x + l.w / 2, l.y + l.h], yaw: 0, r: 0, h: 16, named: true,
-    thing: (m, l, tk) => { m.push().move(13 - l.w / 2, 0, 0); buildKilnRows(m, tk); m.pop(); },
+    thing: m => buildClay(m),                                                        // ряды табличек живые: в дождь она их уносит (sky_south.js liveKiln)
     build: (m, tk, l, E, f) => {
       const F = folkOf('folk_kiln', l, tk); if (!F) return;
+      const R = E && f ? kilnPose() : null; if (R) { f.mem.key = R.key; m.push().move(R.x, R.y, R.z).rotY(R.yaw); buildFolk(m, { ...F.o, ...R.o }, tk); if (R.hand) rawTile(m); m.pop(); return; }
       const o = E && f ? folkStill('folk_kiln', F, f, E, tk) : F.o;
       m.push().move(F.x, F.up, 1).rotY(folkYaw(o)); buildFolk(m, o, tk); m.pop();
     } },

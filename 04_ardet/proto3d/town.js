@@ -15,6 +15,7 @@ import { buildWakeHouse, liveWakeHouse, houseFloor, HOUSE_BLOCKERS, HOUSE_CLEAR,
 import { coinAt, coinSpot, COIN, COINS_SHOWN } from './deedfx.js';
 import { inBox } from './post.js';
 import { boxLetters } from './post_box.js';
+import { AIR } from './skyair.js';
 
 const TAU = Math.PI * 2;
 export const STONE = (v = 0, more) => T(0.5 + v, more), TURF = T(0.2), MOSS = T(0.3), RUST = T(0.24), DIM = { ...NIGHT, tone: 0.03 };
@@ -135,11 +136,16 @@ export function churchSunlit(x, z, s) {
   if (s[2] < -1e-6) { const t = (-CH.D + CH.T - z) / s[2], xx = x + t * s[0]; if (Math.abs(xx) < W && under(t, 70)) return false; }
   return true;
 }
+// Узор держится на солнце: небо затянуло — он редеет и гаснет; в красный полдень солнце стоит высоко, а узора нет — тени ушли, и свету нечего вырезать (AIR.clear). На светлом
+// полу он уходит строками: каждая всё тоньше, между ними — сам пол; в тени — точками
+export const churchFade = clear => { const k = Math.max(0, Math.min(1, (clear - 0.3) / 0.6)); return k * k * (3 - 2 * k); };
 export function liveChurch(m, tk, E) {
-  const L = churchLight(E.az, E.el); if (!L) return;
-  const x = -4 + L.u * 6, z = -14 - L.u * 42, y = 0.3, ink = (px, pz) => (churchSunlit(px, pz, E.sun) ? { tone: 1, code: C.BONE, emis: 0, id: m.id() } : { tone: 0, code: C.GROUND, emis: L.a, id: 0 });
-  for (const sx of [-3.2, 3.2]) m.poly([[x + sx - 2, y, z], [x + sx + 2, y, z], [x + sx + 2, y, z - 8.5], [x + sx, y, z - 12], [x + sx - 2, y, z - 8.5]], ink(x + sx, z - 6));   // два ланцета — остриём к алтарю
-  m.poly(m.ring(12, y, 2.6).map(p => [x + p[0], y, z - 16.5 + p[2]]), ink(x, z - 16.5));                                                                    // круг
+  const L = churchLight(E.az, E.el), k = churchFade(AIR.clear); if (!L || k <= 0.02) return;
+  const x = -4 + L.u * 6, z = -14 - L.u * 42, y = 0.3, lit = (px, pz) => churchSunlit(px, pz, E.sun), bone = () => ({ tone: 1, code: C.BONE, emis: 0, id: m.id() }), dim = { tone: 0, code: C.GROUND, emis: L.a * k, id: 0 };
+  // пятно: контур или строки поперёк; half(v) — полуширина на расстоянии v от его начала, len — вся длина. У строк контура нет (GROUND со своим светом): тонкую он съел бы
+  const lay = (pts, cx, z0, len, half, N) => { if (!lit(cx, z0 - len / 2)) return m.poly(pts, dim); if (k > 0.98) return m.poly(pts, bone()); const o = { tone: 0, code: C.GROUND, emis: 1.4, id: 0 }; for (let i = 0; i < N; i++) { const a = len * (i + 0.5 - k * 0.45) / N, b = len * (i + 0.5 + k * 0.45) / N, p = half(a), q = half(b); m.quad([cx - p, y, z0 - a], [cx + p, y, z0 - a], [cx + q, y, z0 - b], [cx - q, y, z0 - b], o); } };
+  for (const sx of [-3.2, 3.2]) lay([[x + sx - 2, y, z], [x + sx + 2, y, z], [x + sx + 2, y, z - 8.5], [x + sx, y, z - 12], [x + sx - 2, y, z - 8.5]], x + sx, z, 12, v => 2 * Math.min(1, (12 - v) / 3.5), 16);   // два ланцета — остриём к алтарю
+  lay(m.ring(12, y, 2.6).map(p => [x + p[0], y, z - 16.5 + p[2]]), x, z - 13.9, 5.2, v => Math.sqrt(Math.max(0, 2.6 * 2.6 - (v - 2.6) ** 2)), 7);                                              // круг
 }
 
 // ── ТЕАТР ТЕНЕЙ ── в холме вырезан зал: ярусы дугами спускаются к маленькой круглой сцене. На сцене четыре силуэта:

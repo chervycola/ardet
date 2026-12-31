@@ -59,7 +59,7 @@ export function coinSpot(n, salt = 0) {
 }
 export const COINS_SHOWN = 40;
 // сколько вещь отвечает на дело (секунд): пока отвечает, повтор дела её не перебивает
-export const DEED_BUSY = { campfire_throw: 3.2, lake_stone: 9, fountain_coin: 2, raven_feed: 4.5, train_brake: 9, powerline_touch: 12, basement_door: 2.4, door_knock: 1.4, dice_roll: 0.8, cross_push: 0.6, pipeline_valve: 1.2 };
+export const DEED_BUSY = { campfire_throw: 3.2, lake_stone: 9, fountain_coin: 2, raven_feed: 4.5, train_brake: 9, powerline_touch: 12, basement_door: 2.4, door_knock: 1.4, dice_roll: 0.8, cross_push: 0.6, pipeline_valve: 1.2, lc_portik: 1 };
 export const deedBusy = key => DEED_BUSY[key] || 0.6;
 // машинист: «чуть поворачивает голову — не к тебе, к ручке. Смотрит на неё, как на вещь, про которую знал давно».
 // Поворот и наклон головы 0…1 по секундам с рывка ручки

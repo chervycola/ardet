@@ -5,6 +5,8 @@ import { C, PAPER, INK, WOOD, OLD, IRON, TIN, T, TAU, FLAT, cl, mix, smooth, pos
 import { Mesh, spline } from './mesh.js';
 import { setType } from './type.js';
 import { GLYPH, wideOf } from './wallfont.js';
+import { AIR } from './skyair.js';
+import { hair, dropAt, ringAt } from './skydrop.js';
 
 // ── ОБЩЕЕ ── bone, ink — сплошные краски своим номером; own — та же краска, свой номер; back — ответ сделан и к сроку R ушёл назад: вещь возвращается сама
 const bone = m => ({ ...PAPER, id: m.id() }), ink = m => ({ ...INK, id: m.id() }), own = (m, o) => ({ ...o, id: m.id() }), SAND = { tone: 0.5, code: C.GROUND, emis: 0 }, DAMP = { tone: 0, code: C.GROUND, emis: 0.003 };
@@ -574,9 +576,20 @@ const eg_Ж67 = {
   },
 };
 
-// ── cv_акт_метеообеспечения ── мешок реагента пробил шифер и схватился. Акт приклеен к нему
+// ── cv_акт_метеообеспечения ── мешок реагента пробил шифер и схватился. Акт приклеен к нему. «Над площадью — ясно, по плану. Облачность встречена на подступах»: вокруг льёт, а здесь сухой круг в пять шагов
+// (sky_paper.js DRY). Край его обведён самим дождём: по кругу капли падают чаще и отвесно, как с края зонта, которого нет; внутри — ни одной. Подписчику «Дейли-Портик» остаётся только черта всплесков на земле
+export const RING = { R: 52, N: 210, H: 44, V: 36, LINE: 130 };          // V — как падает оттиск, LINE — подлинник
+function edgeOfRain(m, q, g0) {
+  const k = AIR.drops, d = q.d || 60; if (!(k > 0.03) || !q.near) return; const { R, N, H } = RING, V = AIR.line ? RING.LINE : RING.V, n = Math.round(N * Math.min(1, 0.25 + k)), L = AIR.line ? 9 : Math.min(1.7, d * 0.04), o = bone(m), t = AIR.t, turn = AIR.line && AIR.lean ? (q.yaw || 0) : 0, lean = AIR.line && AIR.lean ? [AIR.lean[0] * Math.cos(turn) - AIR.lean[1] * Math.sin(turn), AIR.lean[0] * Math.sin(turn) + AIR.lean[1] * Math.cos(turn)] : null;
+  for (let i = 0; i < n; i++) {
+    const c = t * V / H * (0.88 + 0.24 * roll(i, 17)) + roll(i, 19) * 9, u = c - Math.floor(c), A = (i + 0.7 * roll(i + Math.floor(c) * 3, 23)) / n * TAU, r = R + 1.1 * roll(i, 29), x = Math.sin(A) * r, z = Math.cos(A) * r, l = Math.hypot(x - q.ex, z - q.ez) || 1, y0 = q.ground(x, z) - g0 + 0.1, y = y0 + H * (1 - u);
+    if (!AIR.hide) dropAt(m, x - (lean ? lean[0] * (y - y0) : 0), y, z - (lean ? lean[1] * (y - y0) : 0), L, l, o, AIR.line, lean);          // подлинник — линией, оттиск — пунктиром (skydrop.js)
+    // долетела — кольцо лёжа, как у всякой капли
+    ringAt(m, x, y0 + 0.05, z, (u * H / V) * (AIR.line ? 3 : 2), l, o, 6);
+  }
+}
 const cv_акт = {
-  r: 11, size: 9, eye: [0, 7, 2], reach: 74, hit: 'clay', soft: 0.9, lv: 0.08, before: 0.85, tag: q => ({ p: [3.92, 9.4 + q.ground(0, 0), 0.66], yaw: 0.15, string: 0.8 }), tagAsh: q => down(q, 2.08, 6.6, 0.15), feet: [[-5, 0, 3.6], [0, 0, 4.4], [5, 0, 3.6]],
+  view: 210, r: 11, size: 9, eye: [0, 7, 2], reach: 74, hit: 'clay', soft: 0.9, lv: 0.08, before: 0.85, tag: q => ({ p: [3.92, 9.4 + q.ground(0, 0), 0.66], yaw: 0.15, string: 0.8 }), tagAsh: q => down(q, 2.08, 6.6, 0.15), feet: [[-5, 0, 3.6], [0, 0, 4.4], [5, 0, 3.6]],
   paper: { look: { w: 4.6, h: 6, curl: 0.05, z: (x, y) => 0.1 - 0.05 * x * x + 0.02 * y }, words: { size: 0.5, lead: 0.74 }, held: q => pose(-0.3, 7.4 + q.ground(0, 0), 2.35, 0.05, -0.3, 0.06), ash: q => pose(-0.3, 7.4 + q.ground(0, 0), 2.35, 0.05, -0.3, 0.06), draw(m, on) { stampOn(m, on, 0.9, -2, 1.9, 0.9, -0.16); } },
   build(m, q) {
     const near = q.near, g0 = q.ground(0, 0); m.move(0, g0, 0);
@@ -591,17 +604,27 @@ const cv_акт = {
     const n = near ? 16 : 8, b = q.ash ? T(0.3, { emis: 0.05 }) : T(0.22), k = kick(q, 0, 0.6), G = [[-1.4, 2.6, 1.3], [0, 3.3, 1.8], [2.6, 3.7, 2.1], [5.4, 3.6, 2.05], [8, 3.4, 1.8], [9.6, 3.2, 1.1], [10.3, 3.25, 0.45]]; m.push().move(-0.2, 0.2, 0.9).rotX(-0.3).rotZ(0.05); m.loft(G.map(([y, w, d], j) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, s = Math.sin(a), c = Math.cos(a), f = p => Math.sign(p) * Math.abs(p) ** 0.72; return [f(s) * w * (1 + 0.03 * k), y + (j === G.length - 1 ? 0.25 * Math.sin(s * 5) : 0), f(c) * d * (1 + 0.09 * k) + 0.08 * Math.sin(s * 7 + y)]; })), { ...own(m, b), cap: 'ab' });
     if (!q.ash) { const t = bone(m); for (let i = 0; i < (near ? 9 : 4); i++) { const x = mix(-2.8, 2.8, i / (near ? 8 : 3)); m.box(x - 0.2, 9.72, 0.95, x + 0.2, 9.94, 1.25, t); } m.tube(spline([[2.6, 9.85, 1.15], [3.7, 10.3, 1.5], [4.45, 9.9, 2.3], [4.6, 8.75, 2.55]], near ? 3 : 1), 0.1, 3, t); } if (near) { const a = q.ash ? ink(m) : bone(m); for (const P of [[[-3.3, 6.8, 1.4], [-2.8, 5.2, 1.9], [-3, 3.4, 1.75]], [[3.1, 7.4, 1.3], [2.9, 5.6, 1.85], [3.2, 4, 1.68]], [[-2.4, 9, 1.4], [-1.2, 8.7, 1.62], [0.6, 8.9, 1.6]], [[1.6, 2.2, 2.18], [2.5, 2.7, 2.02], [3.3, 2.4, 1.5]]]) m.tube(P, 0.07, 3, a); } m.pop();
     // пыль
+    edgeOfRain(m, q, g0);
     if (q.open >= 0 && q.open < 1.3) { const u = q.open / 1.3, r = near ? 26 : 6, o = haze(m, q); for (let i = 0; i < r; i++) { const a = roll(1, i) * TAU, d = (1 + 5.6 * smooth(u * 1.6)) * (0.5 + 0.6 * roll(2, i)), y = 9.6 + 3 * u * (0.3 + roll(3, i)) + 1.4 * (roll(4, i) - 0.5), s = (0.35 + 0.75 * smooth(u * 3)) * (0.4 + 1.1 * roll(5, i) ** 2) * smooth(u * 9) * (1 - u) ** 0.6; if (s > 0.08) puff(m, q, Math.sin(a) * d - 0.2, y, -1.4 + Math.cos(a) * d * 0.7, s, s * 0.8, o); } }
   },
 };
 
-// ── cv_зонт_с_небом ── раскрытый зонт ручкой вверх: снаружи чёрный, изнутри на клиньях печатное небо. В куполе стоит вода, на ручке бирка
-const DOME = { R: 9.6, D: 4.5, a: 0.4, y: 1.05, turn: 0.12 }, bowl = r => DOME.D * (r / DOME.R) ** 1.9;
+// ── cv_зонт_с_небом ── раскрытый зонт ручкой вверх: снаружи чёрный, изнутри на клиньях печатное небо. В куполе стоит вода, на ручке бирка: «ЯСНО. ПРИ ЛЮБОЙ ПОГОДЕ».
+// Он собирает дождь, от которого его раскрыли: вода прибывает, по печатному небу идут круги; к середине дождя полон — через нижний край струйка; дождь кончился — убывает, пока сохнет мир, но не досуха
+const DOME = { R: 9.6, D: 6.2, a: 0.4, y: 0.8, turn: 0.12, LOW: 0.22 }, bowl = r => DOME.D * (r / DOME.R) ** 1.9;
+// клин k + доля, u — от штока до края: точка ткани в осях зонта; и она же — в осях вещи: зонт повёрнут и наклонён к гостю
+const gore = (k, u, d = 0) => { const A = k / 8 * TAU, sc = Math.abs(Math.sin(k * Math.PI)), r = DOME.R * u * (1 - 0.1 * sc * u); return [Math.sin(A) * r, bowl(r) + d - 0.35 * sc * u, Math.cos(A) * r]; };
+const leaned = ([x, y, z]) => { const { a, turn } = DOME, X = x * Math.cos(turn) + z * Math.sin(turn), Z = z * Math.cos(turn) - x * Math.sin(turn); return [X, y * Math.cos(a) - Z * Math.sin(a), y * Math.sin(a) + Z * Math.cos(a)]; };
+// LIP — самое низкое место края: выше этого воде не стоять, здесь она и уходит
+export const LIP = Array.from({ length: 65 }, (_, i) => leaned(gore(i / 8, 1))).reduce((a, b) => (b[1] < a[1] ? b : a));
+// сколько в нём воды, 0…1: full — доля прошедшего дождя, wet — сколько ещё мокро
+export const umbrellaFill = A => (A.rain > 0 || A.full > 0 ? smooth((A.full || A.wet) / 0.55) : smooth(A.wet));
+export const umbrellaLevel = k => mix(DOME.LOW, LIP[1] - 0.05, k);
 const cv_зонт = {
   r: 11, size: 9, eye: [0, 4.6, 1], reach: 74, hit: 'glass', soft: 5, lv: 0.02, before: 0.95, tag: q => ({ p: [3.2, 14 + q.ground(0, 0), 5.6], yaw: 0.1, string: 0.9 }), tagAsh: q => ({ p: [3.2, 14 + q.ground(0, 0), 5.6], yaw: 0.1, string: 0.9 }), feet: [[0, 0, 5.4]],
   build(m, q) {
-    const near = q.near, N = 8, { R, D, a, y: Y, turn } = DOME, g0 = q.ground(0, 0); m.move(0, g0 + Y, 0); m.push().rotX(a).rotY(turn);
-    const P = (k, u, d = 0) => { const A = k / N * TAU, sc = Math.abs(Math.sin(k * Math.PI)), r = R * u * (1 - 0.1 * sc * u); return [Math.sin(A) * r, bowl(r) + d - 0.35 * sc * u, Math.cos(A) * r]; }, J = near ? 4 : 2, I = near ? 3 : 2;
+    const near = q.near, N = 8, { R, a, y: Y, turn } = DOME, g0 = q.ground(0, 0); m.move(0, g0 + Y, 0); m.push().rotX(a).rotY(turn);
+    const P = gore, J = near ? 4 : 2, I = near ? 3 : 2;
     if (!q.ash) { const out = own(m, T(0.05)); for (let k = 0; k < N; k++) { const sky = own(m, T(0.4)); for (let i = 0; i < I; i++) for (let j = 0; j < J; j++) { const k0 = k + i / I, k1 = k + (i + 1) / I, u0 = j / J, u1 = (j + 1) / J; m.quad(P(k0, u1, 0.12), P(k1, u1, 0.12), P(k1, u0, 0.12), P(k0, u0, 0.12), sky); m.quad(P(k0, u0), P(k1, u0), P(k1, u1), P(k0, u1), out); } }
       // небо печатью: облако на каждом клине; на дальнем, что лицом к нам, читается и строка, на прочих — полоска
       for (let k = 0; k < N; k++) { const c = bone(m), on = (x, v, d = 0) => { const u = 0.7 + v / R, A = k + 0.5 + x / (TAU / N * R * u); return P(A, u, 0.3 + d); }; for (const [x, v, r] of near ? [[-0.95, 0.2, 0.55], [-0.2, 0.55, 0.8], [0.75, 0.3, 0.64], [1.4, 0.02, 0.36]] : [[-0.4, 0.3, 0.8], [0.8, 0.2, 0.55]]) disc(m, on, x, v, r, r * 0.62, c, 0, near ? 8 : 5);
@@ -611,10 +634,21 @@ const cv_зонт = {
     m.tube(spline([[0, 11, 0], [0, 14.2, 0], [0.7, 15.7, 0], [2.1, 15.9, 0], [3, 14.8, 0], [2.9, 13.7, 0]], near ? 3 : 1), 0.5, near ? 7 : 4, { ...own(m, soot(T(0.34), q)), cap: true });
     // бирка: слово и под ним мелко
     m.push().move(0.1, 11.5, 0.3).rotY(-turn).rotX(-a + 0.05 * sway(q, 1, 1)).rotY(-0.06 + sway(q, 0.12, 0.8)); m.tube([[0, 0, 0], [0.4, -0.7, 0.5], [0.9, -1.4, 0.5]], 0.07, 3, bone(m)); m.push().move(1.9, -2.7, 0.55); m.poly([[-2.9, -1.5, 0], [2.9, -1.5, 0], [2.9, 1.5, 0], [-2.4, 1.5, 0], [-2.9, 1, 0]], bone(m)); const t = ink(m); if (near) { setType(m, flat, 'ЯСНО.', t, { face: 'poster', h: 1.15, x: 0, y: 0.1, align: 'c', n: 0.05 }); setType(m, flat, 'ПРИ ЛЮБОЙ ПОГОДЕ', t, { face: 'poster', h: 0.5, x: 0, y: -0.9, align: 'c', fit: 4.9, n: 0.05 }); } else { patch(m, flat, -1.4, 0.1, 1.4, 1.1, t, 0.05); patch(m, flat, -2.4, -0.9, 2.4, -0.5, t, 0.05); } m.pop(); m.pop(); m.pop();
-    // вода: стоит ровно, хотя купол наклонён; в ней — те же печатные облака и спицы ломаными тенями
-    if (!q.ash) { const h = 0.95, ca = Math.cos(a), sa = Math.sin(a), wet = (x, z) => { const y1 = h * ca + z * sa, z1 = -h * sa + z * ca; return y1 > bowl(Math.hypot(x, z1)) + 0.16; }, c0 = [0, 3.1], K = near ? 24 : 11, edge = Array.from({ length: K }, (_, i) => { const A = i / K * TAU; let lo = 0, hi = 8; for (let j = 0; j < 14; j++) { const r = (lo + hi) / 2; if (wet(c0[0] + Math.sin(A) * r, c0[1] + Math.cos(A) * r)) lo = r; else hi = r; } return lo; }), W = (A, k, d = 0) => { const f = ((A / TAU % 1) + 1) % 1 * K, i = Math.floor(f) % K, r = mix(edge[i], edge[(i + 1) % K], f - Math.floor(f)) * k; return [c0[0] + Math.sin(A) * r, h + d, c0[1] + Math.cos(A) * r]; }; m.poly(Array.from({ length: K }, (_, i) => W(i / K * TAU, 1)), ink(m)); { const L = []; for (let i = 0; i <= K; i++) L.push(W(i / K * TAU, 0.985, 0.03)); m.tube(L, 0.08, 3, bone(m)); }
-      const c = bone(m), s = near && !q.calm ? 0.12 * Math.sin(q.t * 0.7) : 0, jig = q.open >= 0 && q.open < 1.8 ? 0.16 * Math.sin(q.open * 15) * (1 - q.open / 1.8) : 0; for (const [x, z, r] of near ? [[-2.6, 2.2, 0.85], [-1.6, 1.7, 1.15], [-0.4, 2.1, 0.9], [1.5, 4.2, 0.8], [2.4, 3.8, 1.05], [3.3, 4.3, 0.7], [-1.2, 5.6, 0.7], [-0.4, 5.3, 0.55]] : [[-1.6, 1.9, 1.5], [2.4, 4, 1.4]]) m.poly(Array.from({ length: near ? 10 : 6 }, (_, i) => { const A = i / (near ? 10 : 6) * TAU, v = z + Math.cos(A) * r * 0.5; return [x + s + jig * Math.sin(v * 7) + Math.sin(A) * r, h + 0.04, v]; }), c);
-      if (q.open >= 0 && q.open < 2.2) for (let i = 0; i < 3; i++) { const u = (q.open - 0.28 * i) / 1.4; if (u <= 0.02 || u >= 1) continue; const L = []; for (let j = 0; j <= K; j++) L.push(W(j / K * TAU, 0.08 + 0.88 * u, 0.07)); m.tube(L, 0.1 * (1.1 - u), 3, bone(m)); } }
+    // вода: стоит ровно, хотя купол наклонён; в ней — те же печатные облака. Уровень идёт за дождём не рывком
+    if (!q.ash) {
+      const M = q.mem || {}, want = near ? umbrellaFill(AIR) : 0, dt = M.ft === undefined ? 1e3 : Math.max(0, q.t - M.ft); M.ft = q.t; const fill = M.fill = M.fill === undefined ? want : M.fill + cl(want - M.fill, -dt / 7, dt / 7), h = umbrellaLevel(fill), ca = Math.cos(a), sa = Math.sin(a), wet = (x, z) => h * ca + z * sa > bowl(Math.hypot(x, z * ca - h * sa)) + 0.14, c0 = [0, 3.4], K = near ? 24 : 11;
+      const edge = Array.from({ length: K }, (_, i) => { const A = i / K * TAU; let lo = 0, hi = 8; for (let j = 0; j < 14; j++) { const r = (lo + hi) / 2; if (wet(c0[0] + Math.sin(A) * r, c0[1] + Math.cos(A) * r)) lo = r; else hi = r; } return lo; }), rim = A => { const f = ((A / TAU % 1) + 1) % 1 * K, i = Math.floor(f) % K; return mix(edge[i], edge[(i + 1) % K], f - Math.floor(f)); }, W = (A, k, d = 0) => { const r = rim(A) * k; return [c0[0] + Math.sin(A) * r, h + d, c0[1] + Math.cos(A) * r]; };
+      m.poly(Array.from({ length: K }, (_, i) => W(i / K * TAU, 1)), ink(m)); { const L = []; for (let i = 0; i <= K; i++) L.push(W(i / K * TAU, 0.985, 0.03)); m.tube(L, 0.08, 3, bone(m)); }
+      // облака печатного неба: держатся своих мест на воде, сколько её ни есть; круги их ломают
+      const c = bone(m), size = edge.reduce((v, e) => v + e, 0) / K / 5.2, rain = near ? AIR.drops : 0, s = near && !q.calm ? 0.12 * Math.sin(q.t * 0.7) : 0, jig = Math.max(q.open >= 0 && q.open < 1.8 ? 0.16 * (1 - q.open / 1.8) : 0, q.calm ? 0 : 0.13 * Math.min(1, rain * 1.6)), wave = q.open >= 0 && q.open < 1.8 ? q.open * 15 : AIR.t * 9;
+      for (const [x, z, r] of near ? [[-2.6, -0.9, 0.85], [-1.6, -1.4, 1.15], [-0.4, -1, 0.9], [1.5, 1.1, 0.8], [2.4, 0.7, 1.05], [3.3, 1.2, 0.7], [-1.2, 2.5, 0.7], [-0.4, 2.2, 0.55]] : [[-1.6, -1.2, 1.5], [2.4, 0.9, 1.4]]) m.poly(Array.from({ length: near ? 10 : 6 }, (_, i) => { const A = i / (near ? 10 : 6) * TAU, v = z * size + Math.cos(A) * r * 0.5 * size; return [x * size + s + jig * Math.sin(v * 7 + wave) + Math.sin(A) * r * size, h + 0.04, c0[1] + v]; }), c);
+      if (q.open >= 0 && q.open < 2.2) for (let i = 0; i < 3; i++) { const u = (q.open - 0.28 * i) / 1.4; if (u <= 0.02 || u >= 1) continue; const L = []; for (let j = 0; j <= K; j++) L.push(W(j / K * TAU, 0.08 + 0.88 * u, 0.07)); m.tube(L, 0.1 * (1.1 - u), 3, bone(m)); }
+      // капля — круг: лёжа на воде, до её края. Сколько капель в небе, столько и кругов
+      const drops = rain > 0.004 ? Math.max(1, Math.round((q.calm || q.open >= 0 ? 4 : 8) * Math.sqrt(rain))) : 0, thin = bone(m); for (let i = 0; i < drops; i++) { const T0 = 0.95 + 0.5 * roll(i, 7), f = AIR.t / T0 + roll(i, 3) * 9, n = Math.floor(f), u = f - n, A = roll(i * 7 + n, 11) * TAU, d = Math.sqrt(roll(i * 5 + n, 13)) * 0.86, ox = Math.sin(A) * rim(A) * d, oz = Math.cos(A) * rim(A) * d, r = 0.18 + 1.7 * Math.sqrt(u), w = 0.2 * (1 - u) + 0.03, S = near ? 12 : 8; if (rain < 0.05 && u > 0.999) continue;
+        for (let j = 0; j < S; j++) { const p = [j, j + 1].map(v => { const t = v / S * TAU, x = ox + Math.sin(t) * r, z = oz + Math.cos(t) * r; return [x, z, Math.hypot(x, z) < rim(Math.atan2(x, z)) * 0.97, ox + Math.sin(t) * (r - w), oz + Math.cos(t) * (r - w)]; }); if (p[0][2] && p[1][2]) m.quad([c0[0] + p[0][3], h + 0.08, c0[1] + p[0][4]], [c0[0] + p[0][0], h + 0.08, c0[1] + p[0][1]], [c0[0] + p[1][0], h + 0.08, c0[1] + p[1][1]], [c0[0] + p[1][3], h + 0.08, c0[1] + p[1][4]], thin); } }
+      // полон: через нижний край — струйка (у края вода ещё цела, ниже рвётся на капли), под ней на земле — круг за кругом
+      const over = near ? smooth((fill - 0.955) / 0.04) * smooth((rain - 0.02) / 0.2) : 0; if (over > 0.02) { const [x, y, z] = LIP, gx = x - 0.1, gz = z + 0.95, gy = q.ground(gx, gz) - g0 - Y, k = q.calm ? 0 : 0.07 * Math.sin(AIR.t * 23) + 0.05 * Math.sin(AIR.t * 41), t = (AIR.t * 2.6) % 1, o = bone(m); const wr = hair(q.d || 40) * (1.5 + over), W4 = [[x, y - 0.02, z - 0.75], [x, y + 0.1, z + 0.02], [gx + k * 0.5, mix(y, gy, 0.35), z + 0.6], [gx + k, gy, gz]], at4 = u => { const f = Math.min(2.999, u * 3), i = Math.floor(f); return W4[i].map((v, j) => mix(v, W4[i + 1][j], f - i)); }; m.tube([at4(0), at4(0.17), at4(0.33), at4(0.45)], wr, 3, o); for (let j = 0; j < 5; j++) { const a = 0.48 + 0.52 * ((j / 5 + AIR.t * 1.7) % 1), b = Math.min(1, a + 0.055); if (b > a) m.tube([at4(a), at4(b)], wr, 3, o); } const L = []; for (let j = 0; j <= 10; j++) { const A = j / 10 * TAU, r = 0.3 + 1.2 * t; L.push([gx + Math.sin(A) * r, gy + 0.14, gz + Math.cos(A) * r * 0.8]); } m.tube(L, 0.09 * (1.1 - t), 3, o); }
+    }
   },
 };
 

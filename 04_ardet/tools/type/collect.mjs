@@ -3,10 +3,11 @@
 import { SAID } from '../../proto3d/ink.js';
 export async function collectWriting() {
   await import('../../hunt/sheet/env.mjs');
-  const at = f => import('../../proto3d/' + f + '.js'), { Mesh } = await at('mesh'), said = [], missing = [], cost = {}, fail = [];
+  const flat0 = (u, v, n) => [u, v, n], at = f => import('../../proto3d/' + f + '.js'), { Mesh } = await at('mesh'), said = [], missing = [], cost = {}, fail = [];
   const run = (where, f) => { SAID.on = q => { said.push({ ...q, where }); for (const ch of q.miss) missing.push({ ...q, ch, where }); }; const m = new Mesh(); try { f(m); } catch (e) { fail.push([where, e.message]); } finally { SAID.on = null; } cost[where] = (cost[where] || 0) + m.i.length / 3; };
   const M = await at('models'), T = [M.BUILDS, (await at('town')).TOWN_BUILDS, (await at('townfar')).FAR_BUILDS, (await at('townroad_a')).ROAD_A, (await at('townroad_b')).ROAD_B, (await at('field')).FIELD_BUILDS, (await at('field2')).FIELD2_BUILDS, (await at('field3')).FIELD3_BUILDS, (await at('field4')).FIELD4_BUILDS], seen = new Set();
   for (const t of T) for (const [id, fn] of t) if (!seen.has(id)) { seen.add(id); run(id, m => fn(m, () => 0, {})); }
+  for (const [id, fn] of (await at('skythings')).SKY_ROWS) run(id, m => fn(m, () => 0, {})); { const ST = await at('sky_town'); run('office:печать', m => ST.quenched(m, flat0, { x: 0, y: 0, w: 5, h: 1.5, rot: 0 })); }   // погода (sky_*.js): новые вещи и то, что появляется по ходу игры
   run('campfire', m => M.fireStatic(m, () => 0)); const WR = await at('wrecks'), FG = await at('figures'), WH = await at('wakehouse');
   run('train', m => WR.buildTrain(m)); run('dumpster', m => WR.buildDumpster(m, null)); run('folk_lostfound', m => FG.buildAnnex(m, 0, 2, 'thing')); if (WH.doorScratch) run('wake_house', m => WH.doorScratch(m, 14, 1));
   const R = await at('ruins'); for (const [id, fn] of R.RUIN_ROWS) run('ruin:' + id, m => fn(m, () => 0, {}));

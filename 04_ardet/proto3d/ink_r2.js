@@ -66,12 +66,12 @@ export const INK = {
   'porticoes:south:Пантеон#2': [
     { says: ['S·MARIA AD MARTYRES'], W: 144, rect: [51, 50, 93, 53], px: true, flat: true, far: true, draw(m, at) { dressed(m, at, 0.4, 0, 41, 3, { n: 0.3 }); setType(m, at, 'S·MARIA·AD·MARTYRES', own(m, PAINT.black), { face: 'roman', h: 1.95, x: 21, y: 0.52, align: 'c', track: 0.2, n: 0.5 }); } },
     { says: ['ILLE HIC EST RAPHAEL'], W: 144, rect: [56, 71.2, 88, 74], px: true, flat: true, far: true, draw(m, at) { dressed(m, at, 0.4, 0.2, 31.2, 2.4, { n: 0.3 }); setType(m, at, 'ILLE·HIC·EST·RAPHAEL', own(m, PAINT.black), { face: 'roman', h: 1.5, x: 16, y: 0.65, align: 'c', track: 0.16, n: 0.5 }); } },
-    { W: 144, rect: [50, 82, 94, 99], px: true, flat: true, far: true, draw(m, at) { const st = own(m, { tone: 0.5, code: 0, emis: 0 }), top = own(m, { tone: 0.86, code: 0, emis: 0 }), dk = own(m, { tone: 0.24, code: 0, emis: 0 }), B = own(m, PAINT.black), z0 = -8, z1 = 5, X0 = 17.4, X1 = 27.8, h = 5.4, Q = (x, y, z) => at(x, y, z);
-      // камень у порога: угол отбит
+    { W: 144, rect: [50, 82, 94, 99], px: true, flat: true, far: true, draw(m, at) { const st = own(m, { tone: 0.5, code: 0, emis: 0 }), top = own(m, { tone: 0.86, code: 0, emis: 0 }), dk = own(m, { tone: 0.24, code: 0, emis: 0 }), B = own(m, PAINT.black), z0 = -8, z1 = 5, X0 = 17.4, X1 = 27.8, h = 5.4, ASIDE = -13.4, Q = (x, y, z) => at(x + ASIDE, y, z);
+      // камень у порога, сбоку от прохода (по оси в полдень ложится круг света из окулюса — sky_south.js): угол отбит
       m.poly([Q(X0, -1, z1), Q(X1, -1, z1), Q(X1, h - 1.5, z1), Q(X1 - 1.3, h - 0.3, z1), Q(X0 + 0.2, h, z1)], st); m.poly([Q(X0 + 0.2, h, z1), Q(X1 - 1.3, h - 0.3, z1), Q(X1 - 0.6, h, z0), Q(X0 + 0.4, h + 0.1, z0)], top); m.poly([Q(X1, -1, z1), Q(X1 + 0.2, -1, z0), Q(X1 - 0.6, h, z0), Q(X1 - 1.3, h - 0.3, z1), Q(X1, h - 1.5, z1)], dk); m.quad(Q(X0 + 0.2, -1, z0), Q(X0, -1, z1), Q(X0 + 0.2, h, z1), Q(X0 + 0.4, h + 0.1, z0), top);
       // тень черепа на камне: вправо и вниз по лицу
       m.poly([Q(21.8, h + 0.06, 3.8), Q(25.2, h + 0.06, 4.7), Q(26.4, h - 0.02, 2), Q(26.2, h + 0.1, -4), Q(22, h + 0.1, -4)], B);
-      cranium(m, at, { x: 22.8, y: h + 0.05, z: -0.6, k: 1.2, turn: -0.42 }); } }],
+      cranium(m, at, { x: 22.8 + ASIDE, y: h + 0.05, z: -0.6, k: 1.2, turn: -0.42 }); } }],
   // Сострат вырезал своё имя в камне и замазал штукатуркой с именем царя; штукатурка отвалилась в срок
   'porticoes:south:Фаросский маяк': [{ says: ['ΣΩΣΤΡΑΤΟΣ ΚΝΙΔΙΟΣ', 'ΘΕΟΙΣ ΣΩΤΗΡΣΙ'], W: 72, rect: [23.4, 150.2, 49, 161.4], px: true, flat: true, far: true, draw(m, at) { dressed(m, at, 0.2, 0, 25.2, 11.2, { n: 0.4 }); const o = own(m, PAINT.black), q = { pen: 'chisel', w: 0.2, n: 0.7, serif: 0.1, gap: 1.5, align: 'c', x: 12.6 }; write(m, at, 'ΣΩΣΤΡΑΤΟΣ', o, { ...q, h: 2.5, y: 7.9, fit: 20, seed: 121 }); write(m, at, 'ΚΝΙΔΙΟΣ', o, { ...q, h: 2.5, y: 4.5, seed: 125 }); write(m, at, 'ΘΕΟΙΣ ΣΩΤΗΡΣΙ', o, { ...q, h: 2.1, y: 1.3, fit: 19.8, seed: 122 });
     // остатки штукатурки: толще камня, на ней красные обрывки царского имени

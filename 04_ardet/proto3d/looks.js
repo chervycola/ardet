@@ -78,10 +78,10 @@ export const HOOKS = {
     const pot = once(s.slice(a, b), POT_CODE, '');
     return once(once(once(s, 'void shade() {', HEAD + 'void shade() {'),
       '  if (uHatch < 0.5) { o = vec4(lum, code, id, uKeep > 0.5 ? 0.75 : 1.0); return; }', '  {\n  o = lookInk(vec4(lum, code, id, 1.0), n, TONE, l, 1.0, code, -1.0); if (uKeep > 0.5) o.a = 0.75;\n' + pot + '\n  return;\n  }'),
-      '    if (uKeep > 0.5) o.a = 0.25 + 0.5 * o.a;\n    return;\n  }\n  // выдержка', '    o = lookInk(o, n, TONE, uAmb + uSun * sunOn(ndl), shadowAt(vW + n * 0.8), code, code < 0.04 ? -3.0 : -2.0);\n    return;\n  }\n  // выдержка');
+      '    if (uKeep > 0.5) o.a = 0.25 + 0.5 * o.a;\n    return;\n  }\n  // выдержка', '    o = lookInk(o, n, TONE, uAmb + greySky(vW, n) + uSun * sunOn(ndl), shadowAt(vW + n * 0.8), code, code < 0.04 ? -3.0 : -2.0);\n    return;\n  }\n  // выдержка');
   },
   terrain: s => once(once(s, 'void main() {\n  if (inHole', '#define vBurn vec4(vB)\n' + HEAD + 'void main() {\n  if (inHole'), '  o = vec4(lum, code, 0.0, code > 0.5 ? 0.0 : 1.0);\n}',
-    '#ifdef NIGHT_ROAD\n  ROAD = road;\n#endif\n  o = lookInk(vec4(lum, code, 0.0, code > 0.5 ? 0.0 : 1.0), n, tone, uAmb + uSun * direct, sh, code, -2.0);\n}'),
+    '#ifdef NIGHT_ROAD\n  ROAD = road;\n#endif\n  o = lookInk(vec4(lum, code, 0.0, code > 0.5 ? 0.0 : 1.0), n, tone, uAmb + greySky(vW, n) + uSun * direct, sh, code, -2.0);\n}'),
   card: s => once(once(s, 'void main() {\n  vec4 t', HEAD + 'void main() {\n  vec4 t'), '  o = vec4(smoothstep(0.10, 0.85, lum * vLight), code, 0.0, code > 0.5 ? 0.0 : 1.0);\n}', '  o = lookCard(vec4(smoothstep(0.10, 0.85, lum * vLight), code, 0.0, code > 0.5 ? 0.0 : 1.0), lum, vLight, code);\n}'),
 };
 // ── ПРЕЖНЯЯ РУКА ── живое (m.alive) и места памяти (S.memory) идут мимо рисовки: те же шейдеры сцены, только точка помечена краской на сотую в сторону (оттиску она та же), и тот же оттиск — поверх

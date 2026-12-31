@@ -11,7 +11,7 @@ import { ctx, noise, filt, env, amp, chain, panner, bend, wave, layer, run, ride
 import { sculpt, FEET, SHEET, knockOf, creakOf } from './soundgrain.js';
 import { bridges, segmentsIn, segDist, RAISED } from '../src/world/arteries.js';
 import { FLEX } from './trees.js';
-export { unlock } from './undersound.js';
+export { unlock, duck as duckAll } from './undersound.js';
 
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), R = (a, b) => a + (b - a) * Math.random(), smooth = k => { k = cl(k, 0, 1); return k * k * (3 - 2 * k); };
 // с какой стороны звучит: dx, dz — от странника до вещи (как у сцены: x — восток, z — юг, уже с ZS), yaw — куда он смотрит; −1 — слева, 1 — справа
