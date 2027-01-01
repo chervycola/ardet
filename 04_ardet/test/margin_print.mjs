@@ -28,7 +28,7 @@ export default async function (T) {
     const keep = js('isKeep'), warm = js('isWarm'); eq([1, 0.75, 0.25, 0].map(keep), [false, true, true, false]); eq([C.CANDLE, C.CINNABAR, 0.62, 0.82, C.DAY, C.NIGHT, C.BONE, C.SHADE, 0].map(warm), [true, true, true, true, false, false, false, false, false]);
     const a = MAIN.indexOf('if (!sky && (keep || warm)) {'), b = MAIN.indexOf('return;', a); ok(a > 0 && b > a, 'нет ветки готовой печати'); const own = MAIN.slice(a, b);
     for (const w of ['sheet(', 'hatch(', 'mix(', 'lead', 'blue', 'BLUE', 'PENCIL', 'LEAD', 'PAPER']) ok(!own.includes(w), 'в готовой печати — ' + w);
-    ok(MAIN.indexOf('hatch(') > b && MAIN.indexOf('sheet(') > b && MAIN.indexOf('drawn(') > b, 'лист считается раньше готовой печати'); ok(/vec2 w1 = keep \|\| warm \? vec2\(0\.0\) :/.test(MAIN), 'кромка готовой печати гуляет');
+    ok(MAIN.indexOf('hatch(') > b && MAIN.indexOf('sheet(') > b, 'лист считается раньше готовой печати'); ok(/if \(warm && s\.b < 0\.0015 && dot\(uEdge\.xy, uEdge\.xy\) > 0\.5 && dot\(at, uEdge\.xy\) > uEdge\.z - 1010\.0 && drawn\(at\) < LINE\) \{ warm = false;/.test(MAIN), 'тёплое на необведённой вещи печатается краской'); ok(/vec2 w1 = keep \|\| warm \? vec2\(0\.0\) :/.test(MAIN), 'кромка готовой печати гуляет');
     ok(/if \(min\(sa\.x, sa\.y\) > 0\.95 && la < 420\.0\)/.test(MAIN), 'за угол проскакивает и линия W');
     ok(/bool halo = isKeep\(s0\.a\)/.test(MAIN) && /if \(!halo\) \{/.test(MAIN), 'вокруг готовой печати лист не расступается'); ok(/isKeep\(sa\.a\)/.test(MAIN), 'голубой очерк идёт вокруг W');
   });
@@ -92,5 +92,5 @@ export default async function (T) {
     g.frame({ tk: 5, things: [A(0.4), B(0.5)] }); eq(red(), [1, 0], 'обведена не ближняя:'); g.frame({ tk: 5.1, things: [A(0.45), B(0.5)] }); eq(red(), [0, 1], 'рисуют — а обведена:'); g.frame({ tk: 20, things: [A(1), B(0)] }); g.frame({ tk: 30, things: [A(1), B(0)] }); eq(red(), [0, 0], 'обведена готовая или нетронутая:');
   });
 
-  test('лист проступает сквозь ночную гравюру: под пятнами — прежний оттиск, у полного листа его нет', () => { const rd = read('../proto3d/render.js'); ok(/if \(F\.margin && F\.margin\.k > 0\) \{ if \(F\.margin\.k < 1\) print\(F\); return margin\.draw\(F,/.test(rd), 'под листом не напечатана гравюра'); ok(/if \(uMg\.x < 1\.0\) \{[^}]*if \(n > k\) discard;/.test(MAIN), 'пятна не пропускают гравюру'); });
+  test('лист проступает сквозь ночную гравюру: под пятнами — прежний оттиск, у полного листа его нет', () => { const rd = read('../proto3d/render.js'); ok(/if \(F\.margin && F\.margin\.k > 0 && !margin\.bad && margin\.warm\(\)\) \{ if \(F\.margin\.k < 1\) print\(F\); return margin\.draw\(F,/.test(rd), 'под листом не напечатана гравюра, или без шейдера листа нет прежней печати'); ok(/if \(uMg\.x < 1\.0\) \{[^}]*if \(n > k\) discard;/.test(MAIN), 'пятна не пропускают гравюру'); });
 }

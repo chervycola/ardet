@@ -5,6 +5,7 @@
 //   Чёрное не тает, а рвётся, как афиша со стены: по небу трещины расходятся от солнца, на домах оно виснет клочьями, и у клочьев белый рваный край — голая бумага. Тень держится дольше света,
 //   контур — дольше всего. На ударе вся чёрная форма съезжает с красной, и с той стороны, откуда она съехала, тоже видна бумага.
 //   Уходит полдень иначе: чёрная форма печатается обратно каплями, от подошв вверх, — секунд десять мир стоит чёрным по красному; потом красное отходит, ровно, от ног к горизонту и от земли к небу.
+//   В доме его нет, но из окна видно: красное — только за стёклами.
 //   Тёплое, голубое в луже, тень руки на стене и экран, который «поправил» небо, полдень не берёт; лицо солнца — одной линией (sunface.js).
 // Полудня нет — ни одной лишней выборки: кадр точка в точку прежний.
 // ═══════════════════════════════════════
@@ -14,13 +15,14 @@ const f = v => { const s = String(+v.toFixed(7)); return /[.e]/.test(s) ? s : s 
 export const NOON_DECL = `
 uniform vec4 uNoon;                                          // красный полдень (noonplan.js): докуда доходило; уход, 0…1; на сколько точек съехала чёрная форма
 uniform vec4 uNoonE;                                         // глаз в мире: x, высота над подошвой, z; хватка чёрного
+uniform vec4 uNoonO, uNoonB;                                 // глаз от места, где застал удар (x, z); ложатся ли кольца; насколько странник в доме | стены дома от глаза: x0, z0, x1, z1
 // луч v, точка от глаза w: x — когда красное дойдёт сюда, 0…1; yz — место в мере разрыва: поперёк часто, вдоль редко
 vec3 noonWhen(vec3 v, vec3 w, bool air) {
   if (air) {
     float a = acos(clamp(dot(v, uFace[2]), -1.0, 1.0)) / 3.14159265; vec2 c = vec2(atan(dot(v, uFace[1]), dot(v, uFace[0])) / 6.2831853 * 64.0, a * 9.0);
     return vec3(0.04 + 0.54 * pow(a, 0.85) + 0.17 * (snz(c * vec2(0.5, 0.7) + 7.0) - 0.5) * smoothstep(0.01, 0.2, a), c);
   }
-  vec2 m = uNoonE.xz + w.xz, g = m / 71.0; float y = uNoonE.y + w.y, x = min(log(max(length(w.xz), 6.0) / 6.0) / 6.4, 1.0);
+  vec2 m = uNoonE.xz + w.xz, g = m / 71.0; float y = uNoonE.y + w.y, x = min(log(max(length(w.xz + uNoonO.xy), 6.0) / 6.0) / 6.4, 1.0);
   return vec3(0.04 + 0.62 * (1.0 - pow(x, 0.8)) + 0.11 * y / (10.0 + abs(y)) + 0.2 * smoothstep(14.0, 230.0, y) + 0.03 * sin(g.x + 1.7 * sin(g.y * 0.83)) * sin(g.y + 1.3 * sin(g.x * 0.61 + 2.0)),
     vec2(m.x * 0.8 + m.y * 0.6, y * 0.8 + (m.y * 0.8 - m.x * 0.6) * 0.2) / vec2(10.0, 30.0));
 }
@@ -47,7 +49,7 @@ export const NOON_PRINT = `
     if (uNoon.y > 0.0) {
       // уход: сперва чёрная форма ложится обратно — каплями, от подошв вверх; потом красное отходит ровно, от ног к горизонту и от земли к небу; последним отпускает солнце
       float o = uNoon.y, y = uNoonE.y + w.y, a = acos(clamp(dot(v0, uFace[2]), -1.0, 1.0)) * 57.2958;
-      float R = air ? 0.54 + 0.18 * clamp(v0.y * 1.3, 0.0, 1.0) + 0.14 * exp(-a * a / 700.0) : 0.3 + 0.09 * min(log(max(length(w.xz), 24.0) / 24.0) / 5.0, 1.0) + 0.16 * smoothstep(0.0, 230.0, y), back = smoothstep(R, R + 0.14, o); bool drop = false;
+      float R = air ? 0.54 + 0.18 * clamp(v0.y * 1.3, 0.0, 1.0) + 0.14 * exp(-a * a / 700.0) : 0.3 + 0.09 * min(log(max(length(w.xz + uNoonO.xy), 24.0) / 24.0) / 5.0, 1.0) + 0.16 * smoothstep(0.0, 230.0, y), back = smoothstep(R, R + 0.14, o); bool drop = false;
       if (ink && !air && L < 0.3 && back < 1.0) {
         float tw = floor(atan(N.x, -N.z) / 0.785398 + 0.5) * 0.785398;       // на стене капля круглая, куда бы стена ни смотрела, и чуть вытянута вниз
         vec2 m = uNoonE.xz + w.xz; if (abs(N.y) < 0.6) m = vec2(dot(m, vec2(cos(tw), sin(tw))), y * 0.72);
@@ -73,7 +75,7 @@ export const NOON_PRINT = `
       else if (red) {
         col = CINN;                                                             // кольца прежних ударов
         float i = floor((-${f(RINGS.b)} + sqrt(max(0.0, ${f(RINGS.b * RINGS.b)} - ${f(4 * RINGS.a)} * (${f(RINGS.c)} - T)))) / ${f(2 * RINGS.a)} + 0.5), P = ${f(RINGS.c)} + ${f(RINGS.b)} * i + ${f(RINGS.a)} * i * i;
-        if (i >= 0.0 && P < uNoon.x - 0.001 && abs((P - T) / gT + wick * 0.2) < 0.7 && nz(floor(b0 / 6.0) + 5.0) < 0.72 - 0.72 * smoothstep(0.93, 0.995, n)) col = NIGHT;
+        if (uNoonO.z > 0.5 && i >= 0.0 && P < uNoon.x - 0.001 && abs((P - T) / gT + wick * 0.2) < 0.7 && nz(floor(b0 / 6.0) + 5.0) < 0.72 - 0.72 * smoothstep(0.93, 0.995, n)) col = NIGHT;
         // где чёрное оторвалось клочьями, край рваный и белый — голая бумага; толще с той стороны, куда рвали. Первые трещины — ещё не разрыв, у них края нет
         if (ink && L < 0.3 && (n - H) / lH * K < 7.6 && lH < 0.04 && (air || abs(N.y) < 0.6)) { float wide = smoothstep(air ? 0.12 : 0.15, air ? 0.22 : 0.25, keep) * mix(0.7, 5.5, smoothstep(-0.2, 0.9, dot(gH, vec2(0.45, 0.89)) / lH)); if (wide > 0.25 && (n - H) / lH * K < wide * (0.35 + fib)) col = BONE; }
       } else {                                                                  // впереди фронта красное проступает точками — первые, ещё до удара, на чёрном у самого солнца; где отступило — следы и подсохшая кайма
@@ -91,6 +93,6 @@ export const NOON_PRINT = `
       vec2 q = vec2(dot(v0, uFace[0]), dot(v0, uFace[1])) / (c * uFaceK.x); float r = length(q);
       if (max(abs(q.x), abs(q.y)) < 2.2) { float s = fract(r * uFaceK.y - atan(q.y, q.x) / 6.2831853), k = texture(uFaceT, q / 4.4 + 0.5).r; if (abs(s - 0.5) < 0.46 * k * f * uFaceK.z) col = NIGHT; }
     }
-    if (warm) col = was;
+    if (warm || (uNoonO.w > 0.0 && !air && w.x > uNoonB.x && w.x < uNoonB.z && w.z > uNoonB.y && w.z < uNoonB.w && nz(b0 + 3.0) < uNoonO.w)) col = was;      // в комнате полдня нет: он за окном
   }
 `;

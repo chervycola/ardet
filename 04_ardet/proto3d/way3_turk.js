@@ -2,7 +2,7 @@
 // ТУРОК — путь «Слон и шут», станция «Механический турок» (кольцо 5, запад). Слово автора 31.12: «делай дальше по списку из атласа объекты».
 //   Вена, 1770. Кемпелен показал двору машину, что играет в шахматы: ящик на колёсиках, за дверцами шестерни, на крышке доска, за доской кукла в тюрбане, левая рука на подушке. Внутри на скользящем
 //   сиденье прятался человек; под каждой клеткой висел на нитке магнит и подпрыгивал к фигуре, фигуру он вёл рычагом по своей маленькой доске, при свече, а дым свечи шёл трубками в тюрбан. Шах кукла
-//   объявляла тремя кивками, при Мельцеле — голосом: «Échec!»; медлил противник — постукивала правой рукой. Сгорела в Филадельфии 5 июля 1854 года; сын последнего владельца писал, что слышал из огня
+//   объявляла тремя кивками, при Мельцеле — голосом: «Échec!»; медлил противник — по рассказу, постукивала правой рукой. Сгорела в Филадельфии 5 июля 1854 года; сын последнего владельца писал, что слышал из огня
 //   «échec! échec!!» (en.wikipedia.org/wiki/Mechanical_Turk; про стук — один источник, ripleys.com).
 //   Здесь спереди — машина: шестерни, ключ, фигуры. Встал напротив — рука берёт ладью и ставит мат тому, кто стоит: у него король заперт собственными пешками, а ходить ему нечем. Три кивка. Ждёт,
 //   постукивает. Сзади дверца открыта: свеча, рельсы — и пустое сиденье отъезжает от взгляда, как отъезжало от каждого, кто заглядывал. Внутри никого, а рычаг ведёт по доске, и рука наверху ставит
@@ -16,9 +16,10 @@
 import { C, Mesh, spline } from './mesh.js';
 import { cl, mix, smooth, roll, sound } from './roadkit.js';
 import { burnNow, burnAt, burnsAt, timeOf } from './burn.js';
+import { TURK_AT } from './way3_turk_bed.js';
 const TAU = Math.PI * 2, T = (tone, more) => ({ tone, code: 0, emis: 0, ...more }), NIGHT = { tone: 0, code: C.NIGHT, emis: 0 }, BONE = { tone: 1, code: C.BONE, emis: 0 }, FIRE = { tone: 1, code: C.CANDLE, emis: 2 };
 // W, D — полуширина и полуглубина ящика, LEG — просвет под ним, TOP — крышка
-export const TURK = { AT: [4904, 11896], TURN: 1.02, W: 11.5, D: 6.8, LEG: 2.2, TOP: 15, NEAR: 64 };
+export const TURK = { AT: TURK_AT, TURN: 1.02, W: 11.5, D: 6.8, LEG: 2.2, TOP: 15, NEAR: 42 };           // NEAR — ходит тому, кто уже видит доску
 const CA = Math.cos(TURK.TURN), SA = Math.sin(TURK.TURN), out = (x, z) => [x * CA + z * SA, -x * SA + z * CA], own = (X, Z) => [X * CA - Z * SA, X * SA + Z * CA];
 const turned = g0 => { const g = (x, z) => g0(...out(x, z)); g.tone = g0.tone; return g; };
 const baseOf = G => Math.max(G(0, 0), ...[-1, 1].flatMap(a => [-1, 1].map(b => G(a * TURK.W, b * TURK.D)))) + 0.5;                              // на чём стоят колёсики
@@ -126,8 +127,8 @@ const WHEELS = [[-4.9, 9.5, 2.75, 22, 1], [-8.55, 6.9, 1.75, 14, -22 / 14], [-7.
 function gear(m, r, n, t, a, o, back = false, w = 0.42) { m.push().rotZ(a); const id = m.id(), hub = m.id(), P = (q, k, z) => { const u = k / (n * 2) * TAU; return [Math.sin(u) * q, Math.cos(u) * q, z]; }, r1 = r * 0.72; for (let k = 0; k < n * 2; k++) { const R = k % 2 ? r : r * 1.13; if (back) m.quad(P(r1, k, -w), P(r1, k + 1, -w), P(R, k + 1, -w), P(R, k, -w), { ...o, id }); else m.quad(P(r1, k + 1, w), P(r1, k, w), P(R, k, w), P(R, k + 1, w), { ...o, id }); if (k % 2 === 0) m.quad(P(R, k + 1, -w), P(R, k + 1, w), P(R, k, w), P(R, k, -w), { ...o, id }); }
   for (let k = 0; k < t; k++) { m.push().rotZ(k / t * TAU); m.box(-0.2, r * 0.15, -w * 0.6, 0.2, r * 0.76, w * 0.6, { ...o, id: hub, skip: back ? 'udf' : 'udb' }); m.pop(); } m.push().rotX(back ? -Math.PI / 2 : Math.PI / 2).lathe([[r * 0.22, 0], [r * 0.22, w * 1.3]], 7, { ...o, id: hub, cap: 'u' }).pop(); m.pop(); }
 function works(m, a, o, back = false) { for (const [x, y, r, n, k] of WHEELS) { m.push().move(x, y, 4.1); gear(m, r, n, r > 1.5 ? 5 : 3, a * k + r, o, back); m.pop(); }
-  // барабан со штифтами
-  m.push().move(-7, 6.6, 2).rotZ(Math.PI / 2).rotY(a * 0.6); m.lathe([[1.25, -2.9], [1.25, 2.9]], 10, { ...o, smooth: true, id: m.id() }); const id = m.id(); for (let k = 0; k < 14; k++) { m.push().rotY(k * 2.4).move(0, -2.4 + (k % 8) * 0.68, 1.3); m.quad([-0.16, -0.16, 0], [0.16, -0.16, 0], [0.16, 0.16, 0], [-0.16, 0.16, 0], { ...NIGHT, id }); m.pop(); } m.pop(); }
+  // барабан со штифтами — вверху, между перекладинами рамы: ниже он закрывал доску со штырьками тому, кто смотрит в лаз
+  m.push().move(-7.6, 11.25, 2.2).rotZ(Math.PI / 2).rotY(a * 0.6); m.lathe([[1.25, -2.45], [1.25, 2.45]], 10, { ...o, smooth: true, id: m.id() }); const id = m.id(); for (let k = 0; k < 14; k++) { m.push().rotY(k * 2.4).move(0, -2.05 + (k % 8) * 0.58, 1.3); m.quad([-0.16, -0.16, 0], [0.16, -0.16, 0], [0.16, 0.16, 0], [-0.16, 0.16, 0], { ...NIGHT, id }); m.pop(); } m.pop(); }
 const frame = (m, iron) => { for (const z of [2.2, 5.0]) { for (const x of [-10.2, -3.9]) m.box(x - 0.22, 4.9, z - 0.2, x + 0.22, 13.2, z + 0.2, iron); for (const y of [5.1, 9.4, 13.1]) m.box(-10.2, y - 0.2, z - 0.18, -3.9, y + 0.2, z + 0.18, iron); } };        // рама: две стойки, перекладины
 const holder = (m, iron) => m.lathe([[1.15, 0], [1.2, 0.3], [0.3, 0.6], [0.28, 1.9], [0.75, 2.2], [0.5, 2.5]], 9, { ...iron, smooth: true });
 function branches(m, o, stubs) { m.lathe([[1.2, 0], [1.1, 0.35], [0.28, 0.8], [0.4, 2.2], [0.25, 3.2], [0.3, 6.6]], 8, { ...o, smooth: true }); for (const s of [-1, 1]) m.tube([[0, 4.2, 0], [s * 1.6, 4.0, 0], [s * 2.3, 5.2, 0], [s * 2.3, 6.0, 0]], 0.2, 5, o); for (const [u, h] of [[-2.3, 6], [0, 6.6], [2.3, 6]]) { m.push().move(u, h, 0); m.lathe([[0.25, 0], [0.62, 0.3], [0.62, 0.5]], 7, o); if (stubs) { m.lathe([[0.3, 0.45], [0.34, 0.75 + 0.3 * roll(u, 1)], [0.12, 0.95 + 0.3 * roll(u, 1)]], 6, { ...BONE, smooth: true }); m.box(-0.05, 0.9, -0.05, 0.05, 1.5, 0.05, NIGHT); } m.pop(); } }
@@ -159,9 +160,9 @@ export function leftOver(m, g0) {
   // магниты: восемь на восемь, как висели; сыплются вразнобой, каждый на своё место
   if (sTop > 0) for (let f = 1; f <= 8; f++) for (let r = 1; r <= 8; r++) { const s = sTop - 2.2 * roll(f * 9 + r, 61); if (s < 0) continue; const [x, z] = cell(f, r), w = x + 0.34 * (roll(f, r) - 0.5), v = z + 0.34 * (roll(r, f + 9) - 0.5), y = s < 0.42 ? mix(y0 + TOP - 1.3, floor, fall(s, 0.42)) : mix(floor, G(w, v) + 0.22, fall(sLow - 0.25 * roll(f, r + 5), 0.3)); m.push().move(w, y, v).rotZ((roll(f, r + 3) - 0.5) * 0.3); m.lathe([[0.36, 0], [0.36, 0.2], [0.02, 0.24]], 6, { ...BONE, id: m.id() }); m.pop(); }
   // стан и рычаг руки: пока цел рукав, их не видно; сгорело плечо — палец падает на d8
-  if (F > 10) { const X = FIG.X, Z = FIG.Z, gy = G(X, Z), rod = (P, r) => m.tube(P, r, 5, { ...T(0.8), cap: true, id: m.id() }); rod([[X, gy - 1, Z], [X, gy + 17.5, Z]], 0.42);
+  if (F > 10) { const X = FIG.X, Z = FIG.Z, gy = G(X, Z), rod = (P, r, tone = 0.3) => m.tube(P, r, 5, { ...T(tone), cap: true, id: m.id() }); rod([[X, gy - 1, Z], [X, gy + 17.5, Z]], 0.42);
     if (F > 37) { rod([[X - 3.6, gy + 17.2, Z], [X + 4.3, gy + 17.6, Z]], 0.36); const S0 = [X + 4.3, gy + 17.6, Z], [tx, tz] = cell(...TO), q = fall(since(WHEN.ARM), 0.55), hy = mix(mix(y0 + REST[1], floor + 1.3, q), G(tx, tz) + 1.4, fall(sLow, 0.34)), H = [mix(REST[0], tx, q), hy, mix(REST[2], tz, q)], E1 = [mix(S0[0], tx, 0.42) + 2.6, gy + 15.4, mix(S0[2], tz, 0.46)], E = [mix(X + 6.2, E1[0], q), mix(gy + 16, E1[1], q), mix(mix(Z, REST[2], 0.5), E1[2], q)];
-      rod([S0, E], 0.36); rod([[S0[0] - 0.9, S0[1] - 0.7, S0[2] + 0.4], [E[0] - 0.9, E[1] - 0.7, E[2] + 0.4]], 0.2); rod([E, H], 0.32); m.push().move(...E).lathe([[0, -0.7], [0.75, 0], [0, 0.7]], 8, T(0.6)).pop(); for (const s of [-1, 0, 1]) rod([[H[0], H[1] + 0.7, H[2]], [H[0] + s * 0.5, H[1] - 0.2, H[2] + 0.35], [H[0] + s * 0.22, H[1] - 1.15, H[2] + 0.05]], 0.16); rod([[H[0], H[1] + 0.7, H[2]], [H[0] - 0.4, H[1] - 0.3, H[2] - 0.6], [H[0] - 0.1, H[1] - 1.1, H[2] - 0.15]], 0.16); } }
+      rod([S0, E], 0.36); rod([[S0[0] - 0.9, S0[1] - 0.7, S0[2] + 0.4], [E[0] - 0.9, E[1] - 0.7, E[2] + 0.4]], 0.2); rod([E, H], 0.32); m.push().move(...E).lathe([[0, -0.7], [0.75, 0], [0, 0.7]], 8, T(0.6)).pop(); for (const s of [-1, 0, 1]) rod([[H[0], H[1] + 0.7, H[2]], [H[0] + s * 0.5, H[1] - 0.2, H[2] + 0.35], [H[0] + s * 0.22, H[1] - 1.15, H[2] + 0.05]], 0.16, 0.85); rod([[H[0], H[1] + 0.7, H[2]], [H[0] - 0.4, H[1] - 0.3, H[2] - 0.6], [H[0] - 0.1, H[1] - 1.1, H[2] - 0.15]], 0.16, 0.85); } }      // светлы одни пальцы: они и сейчас над полем
   // дымит, пока цел тюрбан; занялся — гуще
   if (F < 26) smoke(m, FIG.X, y0 + FIG.HEAD + 7.2 - 5 * cl((F - 12) / 14), FIG.Z, 78, (0.5 + 0.24 * Math.sin(t * 1.05) + 1.5 * cl(F / 12)) * cl((26 - F) / 9), t * 60, 0.2, 0.2, 0.55 * cl((far - 50) / 200));
   m.pop(); return m;

@@ -10,6 +10,8 @@ import { makeRoadbed } from './roadbed.js';
 import { ringBed } from './path_sun.js';
 import { lakeBed, unstone } from './road_p9_lake.js';
 import { dukeBed } from './road_w9_bank.js';
+import { turkBed } from './way3_turk_bed.js';
+import { busBed } from './way3_stop_road.js';
 import './shim.js';
 import { setCtx } from '../src/render/context.js';
 import * as D from '../src/world/disc.js';
@@ -111,7 +113,7 @@ export const doorTrails = layDoorTrail(arteryLines, doorStep);
 
 export { D, R, locations, arteryLines, surfaceOf, onArtery, fireSites, skyAt, shadowAt, DAY_LEN, isBlocked, setCtx, wind, STENCIL };
 // земля объёма: рельеф игры, за огнём на юге — барханы в меру объёма (dunes.js), под южной и северной дорогой — укатанное полотно (roadbed.js)
-export const heightAt = dukeBed(lakeBed(unstone(ringBed(makeRoadbed((x, y) => desertHeight(x, y, R.heightAt(x, y)))))));   // и ровный круг под колеёй солнца (path_sun.js), и лёд озерца на равнине (road_p9_lake.js), и подсыпка под ступенями герцога (road_w9_bank.js)
+export const heightAt = busBed(turkBed(dukeBed(lakeBed(unstone(ringBed(makeRoadbed((x, y) => desertHeight(x, y, R.heightAt(x, y)))))))));   // и ровный круг под колеёй солнца (path_sun.js), и лёд озерца на равнине (road_p9_lake.js), и подсыпка под ступенями герцога (road_w9_bank.js)
 // дорога стороны side внутри кольца n: её середина (по ходу) и точки; дороги в кольце нет — null. roadGap — сколько от точки до дороги стороны
 const MIDS = new Map(), roadOf = side => arteryLines.find(l => l.id === 'road:' + side);
 export function ringMid(side, n) {

@@ -47,13 +47,14 @@ export default function (T) {
   });
 
   // ── на настоящем main.js ──
-  const real = (q, ls) => { const g = fireGame(q, { game: true, ...(ls ? { ls } : null) }); g.R.w = 960; g.R.h = 540; return g; };
+  // погоды здесь нет: в первый дождь и в красный полдень писем не носят, и проверка, попавшая на них, падала бы зря
+  const real = (q, ls) => { const g = fireGame(q + '&rain=off&first=done', { game: true, ...(ls ? { ls } : null) }); g.R.w = 960; g.R.h = 540; return g; };
   test('мир · сидя, под веками и в доме писем не носят; встал — приносят; перенесли — письмо осталось там', () => {
     const g = real('scene=xy:12674,14260&phase=0.3'), { at, S } = g, P = at('POSTAL'); PO.postMem.stay[2] = 45; ok(/here: \(\) => !UND && !cart && !S\.fall && !S\.wake && !HST\.inside,/.test(T.read('../proto3d/main.js')) && /quiet: \(\) => quietNow\(\) && !skyHush\(\) && !S\.seated && !papers\.length && !\(burnsAt\(burnNow\(\)\) && burnAt\(S\.x, S\.y\) < burnNow\(\) \+ 90\),/.test(T.read('../proto3d/main.js')), 'письмо приходит под землёй, в падении, в доме или на горящую землю'); S.seated = true; g.step(20); eq(P.info(), null, 'сидя:'); S.seated = false; for (let i = 0; i < 30 && !P.info(); i++) g.step(1); ok(P.info(), 'на земле не пришло');
     at('loadScene')('wake'); eq([P.info(), at('targets').some(t => t.id === 'post')], [null, false], 'перенесли, а письмо за ним:');
   });
   test('мир · девятое кольцо: ходит, а не стоит, — и письмо приходит; домой оно ложится, только когда ушёл из кольца или падал', () => {
-    const g = real('scene=xy:12700,22200&phase=0.3'), { at, S } = g, P = at('POSTAL'), keys = at('keys'); let came = 0; for (let i = 0; i < 75 && !came; i++) { S.yaw = i % 4 < 2 ? 0 : Math.PI; keys.add('KeyW'); g.step(1); if (P.info()) came = i; } keys.clear(); ok(came > 40, 'не пришло тому, кто ходит: ' + JSON.stringify(PO.postMem.stay)); ok(at('burnMem').trips > 0, 'проверка не о том: по кольцу не ходил'); eq([at('postBeen')(10), at('postMissed')(10)], [false, false]);
+    const g = real('scene=xy:12700,22200&phase=0.3'), { at, S } = g, P = at('POSTAL'), keys = at('keys'); at('edgeMem').falls = 0; let came = 0; for (let i = 0; i < 75 && !came; i++) { S.yaw = i % 4 < 2 ? 0 : Math.PI; keys.add('KeyW'); g.step(1); if (P.info()) came = i; } keys.clear(); ok(came > 40, 'не пришло тому, кто ходит: ' + JSON.stringify(PO.postMem.stay)); ok(at('burnMem').trips > 0, 'проверка не о том: по кольцу не ходил'); eq([at('postBeen')(10), at('postMissed')(10)], [false, false]);
     at('edgeMem').falls = 1; eq([at('postBeen')(10), at('postMissed')(10)], [true, true]); at('edgeMem').falls = 0;
   });
   test('мир · мелкое (голубь, телефон, лист) ложится рядом с дорогой, а не на неё; телефон — ближе тридцати восьми шагов взгляда', () => {

@@ -12,6 +12,7 @@
 // ═══════════════════════════════════════
 import { C, Mesh } from './mesh.js';
 import { cl, mix, smooth, roll, hit, sound } from './roadkit.js';
+import { ROAD } from './way3_stop_road.js';
 
 const TAU = Math.PI * 2, T = (tone, more) => ({ tone, code: 0, emis: 0, ...more }), NIGHT = { tone: 0, code: C.NIGHT, emis: 0 }, BONE = { tone: 1, code: C.BONE, emis: 0 };
 export const STOP = { KEY: 'now:east:остановка в долине:2830', SHIFT: [34, 0] };
@@ -89,7 +90,8 @@ export const DOLLS = [
   { x: -17.4, z: -3.2, sit: true, look: -0.35, k: 0.93, coat: T(0.36), hat: 'bonnet', hatInk: T(0.76), legs: T(0.14), arms: [[[4.6, 12.6, 1.6], [2.4, 10, 4.2]], [[4.6, 12.6, 1.6], [2.4, 10, 4.2]]] },
   { x: -24.6, z: -3.4, sit: true, look: 0.4, nod: 0.12, coat: T(0.2), hat: 'cap', hatInk: T(0.66), legs: T(0.4), towel: true, arms: [[[4.6, 12.6, 1.6], [3, 10.6, 4.4]], [[4.6, 12.6, 1.6], [3, 10.6, 4.4]]], extra: parcel },
   { x: -34, z: 2.6, yaw: E + 0.1, look: -0.5, k: 0.97, coat: T(0.5), hat: 'hood', hatInk: T(0.5), legs: T(0.12), fat: 1.08, extra: bag },
-  { x: -42.4, z: 3, yaw: E - 0.06, look: -0.62, k: 1.02, coat: T(0.16), hat: 'cap', hatInk: T(0.2), legs: T(0.3), arms: [[[4.6, 13, 1.2], [3.8, 13.6, 3.8]], [[4.8, 13, 0.4], [4.3, 9.4, 1.6]]], extra: umbrella },
+  // крайний вышел из затылка посмотреть, не едет ли: развёрнут к югу, зонт отведён назад и вбок — место десятого там, и шофёра с него видно
+  { x: -42.4, z: 4.6, yaw: E - 0.72, look: -0.2, k: 1.02, coat: T(0.16), hat: 'cap', hatInk: T(0.2), legs: T(0.3), arms: [[[4.6, 13, 1.2], [3.8, 13.6, 3.8]], [[4.8, 13, 0.4], [4.3, 9.4, 1.6]]], extra: umbrella },
 ];
 export function buildStop(m, g, o = {}) {
   DOLLS.forEach((d, i) => doll(m, { ...d, y: g(d.x, d.z) }, i));
@@ -107,7 +109,6 @@ function pole(m, g) {
 }
 // ── АВТОБУС ── маленький, поселковый: дважды в сутки, утром и вечером, едет с юга на север по дороге кольца. У остановки дорога ныряет в ложбину, и он весь клюёт носом — кланяется. Встал, открыл дверь первому в
 // очереди, водитель кивнул всем сразу, закрыл и поехал: никто не вошёл. Ждёт, если странник на дороге. Нос — +z, левый бок, где дверь, — +x (движение левостороннее, руль справа)
-const ROAD = [[151, 1115], [148, 1091], [146, 1067], [144, 1043], [140, 1019], [136, 996], [134, 972], [134, 948], [135, 924], [136, 900], [135, 876], [129, 853], [122, 830], [118, 806], [115, 782], [114, 758], [118, 735], [125, 712], [133, 689], [139, 666], [139, 642], [130, 620], [120, 598], [110, 576], [102, 553], [97, 530], [92, 507], [86, 483], [79, 460], [73, 437], [68, 414], [65, 390], [64, 366], [64, 342], [63, 318], [60, 294], [54, 271], [46, 248], [38, 225], [30, 203], [23, 180], [17, 157], [18, 133], [23, 110], [29, 87], [34, 63], [39, 40], [42, 16], [44, -8], [44, -32], [43, -56], [35, -77], [13, -84], [6, -107], [2, -130], [0, -154], [-1, -178], [-4, -202], [-8, -226], [-16, -248], [-32, -266], [-51, -281], [-63, -301], [-70, -324], [-77, -347], [-83, -370], [-89, -393], [-94, -417], [-98, -440], [-102, -464], [-105, -488], [-108, -512], [-112, -535], [-116, -559], [-121, -582], [-128, -605]];
 const B = { W: 13, L: 40, FL: 7, BELT: 17.5, WIN: 29.5, TOP: 35, F: 27, R: -25, WR: 4.7, STEP: 4, V: 82 };            // полуширина, полудлина, пол, пояс, верх окон, крыша, оси, колесо; STEP — шаг пути; V — ход
 export const RUNS = [0.445, 0.935], RIDE = { STOP: 0, OPEN: 0.9, NOD: 2.6, SHUT: 5.2, GO: 6.4 };                      // часы двух рейсов: в сумерки и на рассвете; что когда у остановки, секунды
 const way = new WeakMap(); let gLast = null;
@@ -116,11 +117,14 @@ export function wayOf(g) {
   let w = way.get(g); if (w) return gLast = w; const P = [ROAD[0]], X = [], Z = [], H = []; for (let k = 1; k < ROAD.length; k++) { const a = ROAD[k - 1], b = ROAD[k], n = 6; for (let i = 1; i <= n; i++) P.push([mix(a[0], b[0], i / n), mix(a[1], b[1], i / n)]); }
   const soft = (A, r) => A.map((_, k) => { let s = 0, n = 0; for (let j = -r; j <= r; j++) { const q = A[k + j]; if (q === undefined) continue; const v = r + 1 - Math.abs(j); s += q * v; n += v; } return s / n; }), x = soft(P.map(q => q[0]), 8), z = soft(P.map(q => q[1]), 8); let left = 0; X.push(x[0]); Z.push(z[0]);
   for (let k = 1; k < x.length; k++) { let l = Math.hypot(x[k] - x[k - 1], z[k] - z[k - 1]), t = 0; while (left + l - t >= B.STEP) { t += B.STEP - left; left = 0; X.push(mix(x[k - 1], x[k], t / l)); Z.push(mix(z[k - 1], z[k], t / l)); } left += l - t; }
-  for (let k = 0; k < X.length; k++) H.push(Math.max(...[-1, 0, 1].map(j => g(X[k] + j * 7, Z[k])))); w = { X, Z, H: soft(H, 4), n: X.length }; let best = 0; for (let k = 0; k < w.n; k++) if (Math.abs(Z[k] - 31) < Math.abs(Z[best] - 31) && Math.abs(X[k] - 40) < 30) best = k; w.stop = best * B.STEP; w.end = (w.n - 14) * B.STEP; way.set(g, w); gLast = w; return w;
+  for (let k = 0; k < X.length; k++) H.push(Math.max(...[-1, 0, 1].map(j => g(X[k] + j * 7, Z[k])))); w = { X, Z, H: soft(H, 9), n: X.length, g }; let best = 0; for (let k = 0; k < w.n; k++) if (Math.abs(Z[k] - 31) < Math.abs(Z[best] - 31) && Math.abs(X[k] - 40) < 30) best = k; w.stop = best * B.STEP; w.end = (w.n - 14) * B.STEP; way.set(g, w); gLast = w; return w;
 }
 const at = (A, u) => { const k = cl(u / B.STEP, 0, A.length - 1.001), i = Math.floor(k); return mix(A[i], A[i + 1], k - i); };
-// поза: середина между осями, поворот, наклон
-export function poseOf(w, u) { const xf = at(w.X, u + B.F), zf = at(w.Z, u + B.F), xr = at(w.X, u + B.R), zr = at(w.Z, u + B.R), hf = at(w.H, u + B.F), hr = at(w.H, u + B.R), k = -B.R / (B.F - B.R); return { x: mix(xr, xf, k), z: mix(zr, zf, k), y: mix(hr, hf, k), a: Math.atan2(xf - xr, zf - zr), tilt: -Math.atan2(hf - hr, B.F - B.R) }; }
+// поза: середина между осями, поворот, наклон. Клюёт носом, но не ныряет: наклон не больше двенадцати градусов, а земля под ним не выше днища — поднимают рессоры; каждое колесо стоит на своей земле (buildBus)
+const PITCH = 0.21, bend = (v, to) => to * Math.tanh(v / to);
+export function poseOf(w, u) { const xf = at(w.X, u + B.F), zf = at(w.Z, u + B.F), xr = at(w.X, u + B.R), zr = at(w.Z, u + B.R), hf = at(w.H, u + B.F), hr = at(w.H, u + B.R), k = -B.R / (B.F - B.R), x = mix(xr, xf, k), z = mix(zr, zf, k), a = Math.atan2(xf - xr, zf - zr), c = Math.cos(a), s = Math.sin(a), tilt = -bend(Math.atan2(hf - hr, B.F - B.R), PITCH); let y = mix(hr, hf, k), lift = 0;
+  const under = (lx, lz) => w.g(x + c * lx + s * lz, z - s * lx + c * lz), L = [B.F, 1, B.R].map(lz => [under(-9, lz), under(9, lz), lz]), lean = bend(Math.atan2(L.reduce((n, q) => n + q[1] - q[0], 0) / 3, 18), 0.07);
+  for (const [l, r, lz] of L) lift = Math.max(lift, Math.max(l, r) - 2.6 - (y - Math.sin(tilt) * lz)); return { x, z, y: y + lift, a, tilt, lean }; }
 // ход: v не больше, чем позволит путь до остановки и до того, кто на дороге
 const fresh = () => ({ on: false, run: -1, last: -1, u: 0, v: 0, at: null, done: false, roll: 0 });
 export const RIDER = fresh();
@@ -166,7 +170,8 @@ function driver(m, nod, turn) {
 }
 export function buildBus(m, w, R, g) {
   const p = poseOf(w, R.u), a = R.at === null || R.done ? -1 : R.at, k = a < 0 ? 0 : smooth((a - RIDE.OPEN) / 0.8) * (1 - smooth((a - RIDE.SHUT) / 0.8)), n = a < 0 ? 0 : smooth((a - RIDE.NOD) / 0.45) * (1 - smooth((a - RIDE.NOD - 0.75) / 0.6)), look = a < 0 ? 0 : smooth((a - 1.5) / 0.6) * (1 - smooth((a - 4.6) / 0.6));
-  m.push().move(p.x, p.y, p.z).rotY(p.a).rotX(p.tilt).stamp(part('кузов', body)); for (const z of [B.F, B.R]) for (const s of [-1, 1]) m.push().move(s * (B.W - 1.2), B.WR, z).rotY(s > 0 ? 0 : Math.PI).rotX(s * R.roll).stamp(part('колесо', wheel)).pop();
+  const ca = Math.cos(p.a), sa = Math.sin(p.a); for (const z of [B.F, B.R]) for (const s of [-1, 1]) { const lx = s * (B.W - 1.2), X = p.x + ca * lx + sa * z, Z = p.z - sa * lx + ca * z, ax = p.y - Math.sin(p.tilt) * z + Math.sin(p.lean) * lx, y = mix(ax, cl(w.g(X, Z), ax - 5.6, ax + 2.6), 1); m.push().move(X, y + B.WR, Z).rotY(p.a + (s > 0 ? 0 : Math.PI)).rotX(s * R.roll).stamp(part('колесо', wheel)).pop(); }      // колесо на своей земле, рессора — сколько даёт арка
+  m.push().move(p.x, p.y, p.z).rotY(p.a).rotX(p.tilt).rotZ(p.lean).stamp(part('кузов', body));
   for (const [z, s] of [[DOOR[0], 1], [DOOR[1], -1]]) { m.push().move(B.W, 0, z); if (s < 0) m.rotY(Math.PI); m.rotY(s * -1.45 * k).stamp(part('створка', leaf)).pop(); }
   driver(m, 0.55 * n, 0.95 * look); m.pop();
   // свет фар на дороге: два пятна, край тает
@@ -185,4 +190,4 @@ export function liveStop(m, tk, E, g, mem) {
 // упор едет с автобусом: три круга вдоль него; рейса нет — его нет нигде
 const NOWHERE = [[0, 9e5], [0, 9e5], [0, 9e5]];
 const roamAt = () => { if (!RIDER.on || !gLast) return NOWHERE; const p = poseOf(gLast, RIDER.u), c = Math.cos(p.a), q = Math.sin(p.a); return [-27, 0, 27].map(z => [p.x + q * z, p.z + c * z]); };
-export const STOP_ROW = [STOP.KEY, buildStop, 1, STOP.SHIFT, [[24, 3, 4.4], [15.6, 2, 4.4], [7.4, 3.4, 4.4], [-30, 4, -9, 2], [-34, 2.6, 4.4], [-42.6, 3, 4.4], [29, 9, 2.6]], [-43.5, 32, -14, 24], { live: liveStop, lives: [], roam: { r: 15, at: roamAt, stop: (p, hot) => { if (hot) Object.assign(RIDER, fresh()); return p; } }, view: [120, 2] }];
+export const STOP_ROW = [STOP.KEY, buildStop, 1, STOP.SHIFT, [[24, 3, 4.4], [15.6, 2, 4.4], [7.4, 3.4, 4.4], [-30, 4, -9, 2], [-34, 2.6, 4.4], [-42.6, 4.6, 4.4], [29, 9, 2.6]], [-43.5, 32, -14, 24], { live: liveStop, lives: [], roam: { r: 15, at: roamAt, stop: (p, hot) => { if (hot) Object.assign(RIDER, fresh()); return p; } }, view: [120, 2] }];

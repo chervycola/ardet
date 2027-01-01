@@ -202,6 +202,8 @@ html, body { height: 100%; background: var(--night); color: var(--bone); overflo
   font: italic 500 clamp(21px, 1.35vw, 28px)/1.3 'Cormorant Garamond', Georgia, serif; font-variant-emoji: text; color: rgba(217, 207, 184, 0.92); letter-spacing: 0.02em; text-shadow: var(--inkover); animation: p3ghostU 2.6s ease-in-out infinite; }
 #p3under.lenta { font: 400 16px/1.5 'Press Start 2P', monospace; letter-spacing: 0; color: var(--bone); animation: none;   /* кайма — глухая, в две клетки шрифта: у девятого кольца сама земля рябит квадратами */
   text-shadow: -0.125em -0.125em 0 #0D0B0A, 0 -0.125em 0 #0D0B0A, 0.125em -0.125em 0 #0D0B0A, -0.125em 0 0 #0D0B0A, 0.125em 0 0 #0D0B0A, -0.125em 0.125em 0 #0D0B0A, 0 0.125em 0 #0D0B0A, 0.125em 0.125em 0 #0D0B0A, -0.25em -0.25em 0 #0D0B0A, -0.125em -0.25em 0 #0D0B0A, 0 -0.25em 0 #0D0B0A, 0.125em -0.25em 0 #0D0B0A, 0.25em -0.25em 0 #0D0B0A, -0.25em -0.125em 0 #0D0B0A, 0.25em -0.125em 0 #0D0B0A, -0.25em 0 0 #0D0B0A, 0.25em 0 0 #0D0B0A, -0.25em 0.125em 0 #0D0B0A, 0.25em 0.125em 0 #0D0B0A, -0.25em 0.25em 0 #0D0B0A, -0.125em 0.25em 0 #0D0B0A, 0 0.25em 0 #0D0B0A, 0.125em 0.25em 0 #0D0B0A, 0.25em 0.25em 0 #0D0B0A; }
+/* на тетрадном листе строка — карандашом: чёрная кайма на бумаге была грязным пятном */
+#p3under.leaf, #p3under.lenta.leaf { color: #3A3026; text-shadow: none; }
 #p3under.lenta span { display: block; clip-path: inset(-8px -9999px 50% -9999px); }
 #p3under.lenta span + span { position: absolute; left: 0; right: 0; top: 0; clip-path: inset(50% -9999px -8px -9999px); }
 @keyframes p3ghostU { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(calc(-50% + 0.7px), -0.5px); } }

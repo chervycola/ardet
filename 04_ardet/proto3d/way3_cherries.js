@@ -18,10 +18,10 @@ const TAU = Math.PI * 2, T = (tone, more) => ({ tone, code: 0, emis: 0, ...more 
 const herm = (a, va, b, vb, h, u) => { const u2 = u * u, u3 = u2 * u; return a * (2 * u3 - 3 * u2 + 1) + va * h * (u3 - 2 * u2 + u) + b * (3 * u2 - 2 * u3) + vb * h * (u3 - u2); };
 
 // меры: H — дно блюда, R — его дно, RIM — край, LIP — высота края; N — сколько вишен в полной горке, EACH — в одной бумажке, START — сколько уже лежит, когда странник приходит впервые
-export const DISH = { AT: [12600, 16110], H: 14.6, R: 7.2, RIM: 8.6, LIP: 1.2, N: 99, EACH: 2, START: 36, RC: 0.62 };
+export const DISH = { AT: [12600, 16110], H: 14.6, R: 7.2, RIM: 8.6, LIP: 1.2, N: 99, EACH: 2, START: 90, RC: 0.62 };
 // GAP — через сколько садится следующий, FAR — откуда начинает, V — ход; CALM — сколько тишины надо, чтобы полетели снова; STAY — сколько своих у подставки всегда
 export const POST = { GAP: 1.4, FAR: 1250, V: 108, SLOW: 2.7, SIT: 2.3, CALM: 5, STAY: 6, FROM: [0.62, -0.785] };
-const HILL = DISH.H + DISH.LIP;
+const HILL = DISH.H + DISH.LIP, LEAVE = 140;                                                   // за сколько до огня птицы снимаются и больше не садятся
 
 // ── ПОДСТАВКА ── три лапы, купол, ствол с шарами, широкое плоское блюдо с бортом — таким был светильник фатимидской поры. Золото — точками
 export function buildStand(m, g, o = {}) {
@@ -77,7 +77,7 @@ export function pits(m, e = null) {
 const loft = (m, L, k, o) => m.loft(L.map(([z, y, w, u, d]) => Array.from({ length: k }, (_, i) => { const A = i / k * TAU, c = Math.cos(A); return [Math.sin(A) * w, y + c * (c > 0 ? u : d), z]; })), { ...o, cap: 'ab' });
 const W1 = T(0.97, { emis: 0.34 }), BAR = T(0.06);
 function trunkFly(m, far) { loft(m, far ? [[-3.0, 0.1, 0.3, 0.14, 0.14], [-0.8, 0, 1.1, 0.8, 1.0], [1.4, 0.05, 1.1, 0.85, 1.2], [3.1, 0.7, 0.5, 0.5, 0.45]] : [[-3.0, 0.14, 0.34, 0.14, 0.12], [-1.9, 0.08, 0.78, 0.46, 0.54], [-0.6, 0, 1.15, 0.8, 1.04], [0.7, -0.05, 1.28, 0.92, 1.3], [1.8, 0.12, 1.02, 0.84, 1.1], [2.8, 0.52, 0.56, 0.52, 0.52]], far ? 5 : 7, { ...W1, id: m.id() }); head(m, 0.78, 3.1, 0, far); }
-function head(m, y, z, nod, far) { const id = m.id(); m.push().move(0, y, z).rotX(nod); m.push().scale(0.62, 0.64, 0.78).lathe(far ? [[0, -1], [0.95, 0], [0, 1]] : [[0, -1], [0.86, -0.52], [0.98, 0.2], [0.55, 0.82], [0, 1]], far ? 5 : 7, { smooth: true, ...W1, id }).pop(); const b = { ...NIGHT, id }, t = [0, -0.2, 1.55]; m.tri([-0.16, 0.12, 0.62], [0.16, 0.12, 0.62], t, b); m.tri([0.16, 0.12, 0.62], [0, -0.16, 0.62], t, b); m.tri([0, -0.16, 0.62], [-0.16, 0.12, 0.62], t, b); if (!far) for (const s of [-1, 1]) { const e = s * 0.585, P = [[e, 0.12, 0.44], [e, 0.27, 0.28], [e, 0.12, 0.12], [e, -0.03, 0.28]]; m.poly(s > 0 ? P : P.reverse(), b); } m.pop(); }
+function head(m, y, z, nod, far, hid = false) { const id = m.id(); m.push().move(0, y, z).rotX(nod); m.push().scale(0.62, 0.64, 0.78).lathe(far ? [[0, -1], [0.95, 0], [0, 1]] : [[0, -1], [0.86, -0.52], [0.98, 0.2], [0.55, 0.82], [0, 1]], far ? 5 : 7, { smooth: true, ...W1, id }).pop(); const b = { ...NIGHT, id }, t = [0, -0.2, 1.55]; if (!hid) { m.tri([-0.16, 0.12, 0.62], [0.16, 0.12, 0.62], t, b); m.tri([0.16, 0.12, 0.62], [0, -0.16, 0.62], t, b); m.tri([0, -0.16, 0.62], [-0.16, 0.12, 0.62], t, b); } if (!far && !hid) for (const s of [-1, 1]) { const e = s * 0.585, P = [[e, 0.12, 0.44], [e, 0.27, 0.28], [e, 0.12, 0.12], [e, -0.03, 0.28]]; m.poly(s > 0 ? P : P.reverse(), b); } m.pop(); }
 // крыло: плечо и кисть; кисть отстаёт, перья — веером, у кончика врозь. a — рука вверх, b — кисть, fold 0…1 — сложено
 function wing(m, s, { a = 0, b = a, fold = 0 }, far) {
   const al = mix(0.32, 1.2, fold), be = mix(0.2, 1.46, fold), A = 2.9, H = 5.7, wx = A * Math.cos(al), wz = A * Math.sin(al), hx = H * Math.cos(be), hz = -H * Math.sin(be), S = [0.72, 0.42, 1.1], ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
@@ -103,13 +103,14 @@ function stander(m, { bow = 0, bob = 0, tuck = 0, puff = 0, turn = 0, step = 0, 
   if (!far) { const id = m.id(); for (const s of [-1, 1]) { const f = step * s, z = 0.1 + 0.9 * f, y = -lift - 1.5 + 0.55 * Math.max(0, -Math.sin(step * 3) * s) * Math.abs(step); m.tube([[s * 0.55, -0.9, -0.2], [s * 0.6, y + 0.12, z]], 0.13, 3, T(0.4, { id, emis: 0.08 })); for (const d of [-0.5, 0, 0.5]) m.tri([s * 0.6 - 0.1, y + 0.08, z], [s * 0.6 + 0.1, y + 0.08, z], [s * 0.6 + Math.sin(d) * 0.95, y + 0.05, z + Math.cos(d) * 0.95], T(0.4, { id })); } }
   m.push().rotX(bow - 0.32).scale(1 + 0.12 * puff, 1 + 0.1 * puff, 1);
   m.stamp(part('стоит' + (far ? '·' : ''), q => { loft(q, far ? [[-3.2, -0.1, 0.4, 0.2, 0.2], [-0.8, 0.1, 1.25, 0.9, 1.2], [1.4, 0.3, 1.2, 1.0, 1.2], [2.3, 1.1, 0.7, 0.7, 0.7]] : [[-3.2, -0.1, 0.4, 0.2, 0.16], [-2.0, 0, 0.9, 0.55, 0.7], [-0.6, 0.1, 1.28, 0.9, 1.2], [0.8, 0.16, 1.38, 1.02, 1.36], [1.8, 0.5, 1.1, 0.95, 1.1], [2.35, 1.1, 0.74, 0.72, 0.74]], far ? 5 : 7, { ...W1, id: q.id() }); q.push().move(0, 0.05, -0.3); tail(q, 0.12, -0.02, true); q.pop(); }));
+  if (tuck > 0.3) { m.push().move(0, 1.1, 2.3).rotX(Math.PI / 2); m.lathe([[0.74, 0], [0.68, 0.3], [0.44, 0.58], [0, 0.72]].map(([r, y]) => [r, y * tuck]), far ? 5 : 7, { ...W1, smooth: true, id: m.id() }); m.pop(); }      // спит: шеи не видно — на её месте грудь, а не срез
   if (!wings) m.stamp(part('сложены' + (far ? '·' : ''), q => { for (const s of [-1, 1]) { const id = q.id(), P = (x, y, z) => [s * x, y, z], put = (A, o) => q.poly(s > 0 ? A : A.slice().reverse(), { ...o, id }); put([P(1.2, 0.75, 1.5), P(1.5, -0.35, 1.2), P(1.42, -0.4, -1.0), P(1.16, 0.95, -0.9)], W1); put([P(1.16, 0.95, -0.9), P(1.42, -0.4, -1.0), P(0.72, -0.1, -3.4), P(0.5, 0.72, -3.0)], W1); put([P(0.5, 0.72, -3.0), P(0.72, -0.1, -3.4), P(0.2, 0.35, -4.9)], BAR); for (const z of [-0.5, -1.7]) put([P(1.28 - (z < -1 ? 0.12 : 0), 0.86, z), P(1.52 - (z < -1 ? 0.16 : 0), -0.36, z - 0.1), P(1.46 - (z < -1 ? 0.2 : 0), -0.32, z - 0.6), P(1.24 - (z < -1 ? 0.16 : 0), 0.88, z - 0.5)], BAR); } }));
   else { m.push().move(0, 0.2, 0); wing(m, 1, wings, far); wing(m, -1, wings, far); m.pop(); }
   m.pop();
   // шея и голова — отдельно: тело качнулось, а голова стоит
-  const c = Math.cos(bow), s = Math.sin(bow), nx = 0, ny = 1.0 * c - 1.6 * s, nz = 1.6 * c + 1.0 * s, hy = mix(3.4 - 3.0 * Math.sin(Math.min(1.5, bow * 1.2)), 1.1, tuck), hz = mix(2.5 + bob + 1.9 * Math.sin(Math.min(1.5, bow * 1.2)), -0.4, tuck), hx = tuck * 1.1;
+  const c = Math.cos(bow), s = Math.sin(bow), nx = 0, ny = 1.0 * c - 1.6 * s, nz = 1.6 * c + 1.0 * s, hy = mix(3.4 - 3.0 * Math.sin(Math.min(1.5, bow * 1.2)), 1.25, tuck), hz = mix(2.5 + bob + 1.9 * Math.sin(Math.min(1.5, bow * 1.2)), 0.5, tuck), hx = tuck * 0.8;
   if (far) { if (tuck < 0.7) m.quad([-0.72, ny + 0.55, nz + 0.75], [0.72, ny + 0.55, nz + 0.75], [0.66, ny + 1.0, nz + 0.8], [-0.66, ny + 1.0, nz + 0.8], BAR); m.push().move(hx, hy, hz).scale(0.85, 0.95, 0.95).lathe([[0, -1], [0.95, 0], [0, 1]], 5, { ...W1, id: m.id() }).pop(); m.quad([-0.6, ny, nz], [0.6, ny, nz], [hx + 0.4, hy, hz], [hx - 0.4, hy, hz], W1); }
-  else { const id = m.id(); if (tuck < 0.7) { m.sweep([[nx, ny - 0.4, nz - 0.5], [nx, ny + 0.9, nz + 0.3 * (1 - tuck)], [hx * 0.8, hy - 0.2, hz - 0.15]], u => mix(1.05, 0.52, u), 7, { ...W1, id }); m.lathe && m.push().move(0, ny + 0.75, nz + 0.12).rotX(0.35 + bow * 0.6).lathe([[0.98, -0.14], [0.96, 0.14]], 7, { ...BAR, id }).pop(); } m.push().move(hx, 0, 0).rotY(0); m.push().move(0, hy, hz).rotY(turn + tuck * 2.4); head(m, 0, 0, bow * 0.9 + tuck * 0.5, false); m.pop(); m.pop(); }
+  else { const id = m.id(); if (tuck < 0.7) { m.sweep([[nx, ny - 0.4, nz - 0.5], [nx, ny + 0.9, nz + 0.3 * (1 - tuck)], [hx * 0.8, hy - 0.2, hz - 0.15]], u => mix(1.05, 0.52, u), 7, { ...W1, id }); m.lathe && m.push().move(0, ny + 0.75, nz + 0.12).rotX(0.35 + bow * 0.6).lathe([[0.98, -0.14], [0.96, 0.14]], 7, { ...BAR, id }).pop(); } m.push().move(hx, 0, 0).rotY(0); m.push().move(0, hy, hz).rotY(turn + tuck * 2.4); head(m, 0, 0, bow * 0.9 + tuck * 0.5, false, tuck > 0.7); m.pop(); m.pop(); }
   m.pop();
 }
 
@@ -124,7 +125,7 @@ function outAt(b, t) { const s = away(t), c = Math.cos(b.turn), q = Math.sin(b.t
 // сорвалась: прочь и вверх. b.over — та, что бросилась прямо на странника: на миг её крылья закрывают блюдо. Кто просил меньше движения, тому она в лицо не летит — уходит вбок
 export const SWAP = 0.17;
 function fleeAt(b, t) {
-  if (b.over) { const { e, D, side } = b.over, k = SWAP, q = [e[0] * 7.4, HILL + 2 + e[1] * 7.4, e[2] * 7.4], v = 92; if (t < k) { const u = t / k; return [0, 1, 2].map(i => herm(b.p0[i], [0, 34, 0][i], q[i], e[i] * v * 0.7 + [0, 8, 0][i], k, u)); } const r = t - k, s = v * r * (0.7 + 0.3 * Math.min(1, r * 3)), pass = smooth(s / Math.max(8, D - 8)); return [q[0] + e[0] * s + side[0] * 7 * pass, q[1] + e[1] * s * (1 - 0.5 * pass) + 13 * pass + 16 * r * smooth((r - 0.3) * 2), q[2] + e[2] * s + side[1] * 7 * pass]; }
+  if (b.over) { const { e, D, side } = b.over, k = SWAP, q = [e[0] * 7.4, HILL - 1 + e[1] * 7.4, e[2] * 7.4], v = 92; if (t < k) { const u = t / k; return [0, 1, 2].map(i => herm(b.p0[i], [0, 34, 0][i], q[i], e[i] * v * 0.7 + [0, 8, 0][i], k, u)); } const r = t - k, s = v * r * (0.7 + 0.3 * Math.min(1, r * 3)), pass = smooth(s / Math.max(8, D - 8)); return [q[0] + e[0] * s + side[0] * 7 * pass, q[1] + e[1] * s * (1 - 0.5 * pass) + 13 * pass + 16 * r * smooth((r - 0.3) * 2), q[2] + e[2] * s + side[1] * 7 * pass]; }
   const s = 34 * t + 62 * Math.max(0, t - 0.35 * (1 - Math.exp(-t / 0.35))), h = 46 * t * Math.exp(-t * 0.55) + 13 * t; return [b.p0[0] + b.dir[0] * s, b.p0[1] + h, b.p0[2] + b.dir[1] * s];
 }
 const beat = (ph, A, up = 0.1, F = 0.4) => { const f = ph * TAU, sn = Math.sin(f); return { a: up + A * Math.cos(f), b: up + A * 1.15 * Math.cos(f - 0.7), fold: F * Math.max(0, -sn) }; };
@@ -149,9 +150,9 @@ export function fallAt(q, t, g) {
 
 // шаг. E — странник в мерах вещи, g — земля, W — погода; отдаёт события звука
 export function postStep(P, dt, E, g, W) {
-  const ev = [], T = P.T += dt, d = Math.hypot(E.x, E.z), v = E.vel || 0, open = !W.night && !W.rain && !W.noon, tame = W.night ? 0.62 : 1;
+  const ev = [], T = P.T += dt, d = Math.hypot(E.x, E.z), v = E.vel || 0, open = !W.night && !W.rain && !W.noon && !W.fire, tame = W.night ? 0.62 : 1;
   // пугает не даль, а резкость: крадёшься — подпустят к самому блюду
-  const scared = v > 8 && d < (12 + 0.5 * v) * tame && !W.noon; P.calm = scared ? 0 : d > 190 || v <= 8 ? P.calm + dt : Math.max(0, P.calm - dt * 0.5);
+  const scared = W.fire || (v > 8 && d < (12 + 0.5 * v) * tame && !W.noon); P.calm = scared ? 0 : d > 190 || v <= 8 ? P.calm + dt : Math.max(0, P.calm - dt * 0.5);
   // ── сорвались ── все разом; на блюде — косточки, как только его закрыло крылом
   if (scared && T - P.scare > 1.5 && P.B.some(b => !flying(b) || (b.st === 'in' && b.at - T < 1.6))) {
     P.scare = T; const el = Math.hypot(E.x, E.y - HILL - 1.5, E.z) || 1, e = [E.x / el, (E.y - HILL - 1.5) / el, E.z / el], hl = Math.hypot(E.x, E.z) || 1, side = [-E.z / hl, E.x / hl]; let near = null, best = -9; for (const b of P.B) if (b.st === 'perch' || b.st === 'sit') { const q = (b.p[0] * E.x + b.p[2] * E.z) / hl; if (q > best) { best = q; near = b; } }
@@ -220,7 +221,7 @@ function litter(m, P, tk, E, g) {
 // последняя косточка докатывается по блюду: всё чаще и тише; когти по краю; ягоды — в горку
 const SPIN = [1.5, b => { let t = 0.01, d = 0.2, a = 1; for (let i = 0; i < 17 && t < 1.4; i++) { const k = b.R(0.94, 1.07); b.hit(a * b.R(0.75, 1), BODY.tin.map(([f, v, q]) => [f * 1.7 * k, v, q * 0.5]), 0.6, t).grit(a * 0.4, 3, 2600, 7000, 0.5, 0.012, t); t += d; d = Math.max(0.026, d * 0.8) * b.R(0.9, 1.1); a *= 0.86; } }], CLAW = [0.2, b => { for (const [t, a] of [[0, 1], [b.R(0.05, 0.075), 0.7]]) b.grit(a, 6, 2300, 7200, 0.5, 0.03, t).hit(a * 0.45, BODY.tin.map(([f, v, q]) => [f * 1.35, v, q * 0.6]), 0.7, t); }], PLOP = [0.2, b => { for (const [t, a] of [[0, 1], [0.055, 0.7], [0.1, 0.45]]) b.hit(a, BODY.clay.map(([f, v, q]) => [f * 1.9, v, q * 0.7]), 4, t).hiss(a * 0.16, 260, 1700, 0.018, t); }];
 export function livePost(m, tk, E, g, mem) {
-  const dt = mem.tk === undefined || E.paper ? 0 : cl((tk - mem.tk) / 60, 0, 0.12); mem.tk = tk; const sun = E.sky ? E.sky.sun : 0.5, W = { night: !!(E.sky && E.sky.night) || sun < 0.04, rain: AIR.rain > 0.2, noon: AIR.noon > 0.12, calm: !!E.calm }, P = mem.P ||= newPost(g, !W.night && !W.rain && !W.noon);
+  const dt = mem.tk === undefined || E.paper ? 0 : cl((tk - mem.tk) / 60, 0, 0.12); mem.tk = tk; const sun = E.sky ? E.sky.sun : 0.5, W = { night: !!(E.sky && E.sky.night) || sun < 0.04, rain: AIR.rain > 0.2, noon: AIR.noon > 0.12, calm: !!E.calm, fire: (E.due ?? Infinity) < LEAVE }, P = mem.P ||= newPost(g, !W.night && !W.rain && !W.noon);
   const ev = E.paper ? [] : postStep(P, dt, E, g, W), now = P.T, e = [E.x, E.y, E.z], far = Math.hypot(E.x, E.z) > 62; if (P.pits && !far) pits(m, e); heap(m, P.heap, far ? null : e); litter(m, P, tk, E, g); postDraw(m, P, E, W);
   // ── слышно ──
   if (E.paper) return; const flap = p => { const h = hear(E, p[0], p[2], 400); if (h) post('wings', { d: Math.hypot(h.d, p[1] - E.y), pan: h.pan, back: h.back }); };

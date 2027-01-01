@@ -4,6 +4,7 @@
 // всё, кроме тепла. Записка — weave/SKY_3D_2026-12-31.md.
 // ═══════════════════════════════════════
 import * as WX from './weather.js';
+import { NOON, beatAt } from './noonplan.js';
 import { faceSheet, faceAxes, FACE_TAN } from './sunface.js';
 import { AIR } from './skyair.js';
 import { warpedDist, RING_EDGE } from '../src/world/disc.js';
@@ -72,10 +73,18 @@ export function airNow(O) {
   return { k, share: k > 0.004 ? Math.max(first ? k : WX.dropsOf(k), 0.0012) : 0, line: first, t: O.t, slant, dry, lake: O.lake || null, wet, blue: G.blue, hide: M.sub, wear: Math.min(1, M.rains / 9), ask: !!O.ask, bolt: null };
 }
 // Z — полдень здесь (noonHere; число — стоит на доле); O: { calm, at — глаз и подошва в мире, рисунку фронта на земле }
+// откуда идёт красное по земле: с места, где странника застал удар. Идёт он дальше — фронт и кольца остаются, где легли; новый удар — новая мера (и у ухода своя). Ровный ход держится за глазом
+const since = { key: null, x: 0, z: 0 };
+export function noonFrom(Z, at) {
+  if (!(Z.t >= 0)) { since.key = null; return [0, 0]; }
+  const key = Z.t >= NOON.LEAVE ? 'out' : Z.t >= NOON.GASP ? 'gasp' : beatAt(Z.t); if (key !== since.key) { since.key = key; since.x = at[0]; since.z = at[2]; }
+  const k = 1 - cl(Z.still || 0); return [(at[0] - since.x) * k, (at[2] - since.z) * k];
+}
+// O: at — глаз в мире; calm — без вспышек; home — { box: стены дома от глаза [x0, z0, x1, z1], k: 1 — он внутри, 0 — вышел }: в комнате полдня нет, а за окном он есть
 export function eventNow(Z, O = {}) {
   if (typeof Z === 'number') Z = WX.noonStill(Z); const n = Z.out > 0 ? Math.max(Z.n, 1e-3) : Z.n, f = WX.skyNow.first >= 0 ? WX.firstAt(WX.skyNow.first) : null, b = WX.skyNow.bolt, neg = b && !O.calm && !WX.skyMem.sub && b.t < WX.SKY.STORM.NEG ? 1 : 0;       // подписчику «Дейли-Портик» молнии не отображаются; гром — на месте
   if (!f && !neg && !(n > 0)) return null;
-  return { steam: f ? f.steam : 0, rim: f ? f.rim : 1, neg, noon: n, flow: Z.flow, reach: Z.reach, out: Z.out, grip: Z.grip, kick: Z.kick, at: O.at || [0, 21, 0], breath: Z.t > 0 && !O.calm ? Math.sin(Z.t * 1.15) : 0, face: n > 0 ? faceSheet() : null, axes: n > 0 ? (G.axes ||= faceAxes()) : null, tan: FACE_TAN, look: mix(FACE_LOOK, 1, sm(G.look)) };
+  return { steam: f ? f.steam : 0, rim: f ? f.rim : 1, neg, noon: n, flow: Z.flow, reach: Z.reach, out: Z.out, grip: Z.grip, kick: O.home ? WX.NO_NOON.kick : Z.kick, at: O.at || [0, 21, 0], from: O.calm || !O.at ? [0, 0] : noonFrom(Z, O.at), rings: !O.calm && !(Z.still > 0.5), home: O.home || null, breath: Z.t > 0 && !O.calm ? Math.sin(Z.t * 1.15) : 0, face: n > 0 ? faceSheet() : null, axes: n > 0 ? (G.axes ||= faceAxes()) : null, tan: FACE_TAN, look: mix(FACE_LOOK, 1, sm(G.look)) };
 }
 // лицо солнца «едва различимо в мареве» (канон red-noon): тонкими линиями. Кто остановился и смотрит на него, видит всё отчётливее; пошёл или отвернулся — опять марево
 export const FACE_LOOK = 0.3;

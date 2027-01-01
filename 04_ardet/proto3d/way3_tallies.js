@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════
 // СГОРЕВШИЕ БИРКИ — путь «Счёт», станция «Сгоревшие бирки» (кольцо 6, запад). Слово автора 31.12: «делай дальше по списку из атласа объекты».
-//   Лондон, 16 октября 1834. Казначейство избавлялось от двух телег старых счётных палочек. Раздать на дрова бедным не догадались; Диккенс потом высмеял: «the order went out that they were to be
+//   Лондон, 16 октября 1834. Казначейство избавлялось от двух телег старых счётных палочек. Раздать на дрова бедным не догадались; Диккенс потом высмеял: «the order went forth that they were to be
 //   privately and confidentially burnt». Жгли в двух печах под палатой лордов; дымоходы шли под её полом и дальше вверх по стенам. В четыре часа двое приезжих, зашедших взглянуть на гобелены,
 //   чувствовали жар пола сквозь сапоги; тогда же рабочие подложили последнее, закрыли дверцы и ушли в трактир. После пяти загорелась обшивка, в шесть из-под двери показался огонь, к утру не стало
 //   парламента (en.wikipedia.org/wiki/Burning_of_Parliament). Бирка казначейства — квадратная палочка с зарубками поперёк; на большие суммы — до двух с половиной метров (London Museum, object 71971).
@@ -27,9 +27,9 @@ const STEPS = 3, SD = 5.5, SH = 2.1; let b0 = null; const passed = () => burnNow
 const WIN = [-17.5, 17.5].map(x => ({ x, w: 5, sill: 28.5, spring: 37, top: 44.5 })), archY = (q, u) => q.spring + (q.top - q.spring) * (1 - Math.abs(u)) ** 0.62;
 // грань стены с окнами: at(x, y) — точка грани; dir — куда лицо (обход)
 function pierced(m, at, x0, x1, y0, y1, wins, dir, o) {
-  const F = (a, b, c, d) => m.quad(...(dir > 0 ? [a, b, c, d] : [b, a, d, c]).map(p => at(...p)), o); let x = x0;
-  for (const q of wins) { const a = q.x - q.w, b = q.x + q.w; F([x, y0], [a, y0], [a, y1], [x, y1]); F([a, y0], [b, y0], [b, q.sill], [a, q.sill]); const n = 10; for (let k = 0; k < n; k++) { const u = -1 + 2 * k / n, v = u + 2 / n, xa = q.x + u * q.w, xb = q.x + v * q.w; F([xa, archY(q, u)], [xb, archY(q, v)], [xb, y1], [xa, y1]); } x = b; }
-  F([x, y0], [x1, y0], [x1, y1], [x, y1]);
+  const F = (a, b, c, d) => m.quad(...(dir > 0 ? [a, b, c, d] : [b, a, d, c]).map(p => at(...p)), o), cut = [y0, ...new Set(wins.flatMap(q => [q.sill, q.spring]))].concat(y1).filter((y, i, L) => !i || y > L[i - 1] + 0.01), strip = (a, b) => { for (let i = 0; i + 1 < cut.length; i++) F([a, cut[i]], [b, cut[i]], [b, cut[i + 1]], [a, cut[i + 1]]); }; let x = x0;      // простенок делится там же, где окно: у цельного по шву светились точки
+  for (const q of wins) { const a = q.x - q.w, b = q.x + q.w; strip(x, a); F([a, y0], [b, y0], [b, q.sill], [a, q.sill]); const n = 10; for (let k = 0; k < n; k++) { const u = -1 + 2 * k / n, v = u + 2 / n, xa = q.x + u * q.w, xb = q.x + v * q.w; F([xa, archY(q, u)], [xb, archY(q, v)], [xb, y1], [xa, y1]); } x = b; }
+  strip(x, x1);
 }
 function shell(m, G, F, hot) {
   const { W, BACK, FRONT, WALL, H, LOW } = HALL, t = hot ? 0.24 : 0.66, dn = (x, z) => G(x, z) - 3, zb = BACK - WALL, id = m.id(), o = T(t, { id });
@@ -185,7 +185,7 @@ function blaze(m, G, F, tk, h, d, { wx = 0.2, wind = 0.25, calm = false, stove =
 export function liveHall(m, tk, E, g0, mem) {
   const G = turned(g0), F = topOf(G), t = tk / 60, [ex, ez] = own(E.x, E.z), dt = mem.t === undefined ? 0 : cl(t - mem.t, 0, 0.2); mem.t = t; if (Math.abs(t - S.last) > 6) S.heat = alight() ? 1 : 0; S.last = t;
   // греется: стоит в палате лицом к печи или нет — всё равно. Ушёл — остывает, но не сразу
-  const there = Math.abs(ex) < HALL.W && ez > HALL.BACK && ez < HALL.FRONT - 1, warm = there && (E.vel || 0) < 9 && (E.still || 0) > 1; S.heat = E.paper ? S.heat : alight() ? Math.min(1, S.heat + dt / 6) : warm ? Math.min(1, S.heat + dt / HALL.FEED) : there ? S.heat : Math.max(0, S.heat - dt / HALL.COOL);
+  const there = Math.abs(ex) < HALL.W && ez > HALL.BACK && ez < HALL.FRONT + 11, warm = there && (E.vel || 0) < 9 && (E.still || 0) > 1; S.heat = E.paper ? S.heat : alight() ? Math.min(1, S.heat + dt / 6) : warm ? Math.min(1, S.heat + dt / HALL.FEED) : there ? S.heat : Math.max(0, S.heat - dt / HALL.COOL);
   const h = S.heat, d = Math.hypot(ex, ez), [wx] = own(E.wx || 0.2, 0); m.push().rotY(HALL.TURN); blaze(m, G, F, tk, h, d, { wx, wind: E.wind || 0.2, calm: E.calm }); m.pop();
   // звук: у дверцы потрескивает; за стеной нарастает тяга, дуб трещит
   if (E.paper) return; const n = Math.floor(t * 11) % 991;

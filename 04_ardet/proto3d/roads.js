@@ -26,9 +26,21 @@ import * as CHE from './way3_cherries.js';
 import * as CUR from './way3_curfew.js';
 import * as TAL from './way3_tallies.js';
 import * as TUR from './way3_turk.js';
+import * as WLD from './way3_walled.js';
+import * as KTL from './way3_kettle.js';
+import * as VST from './way3_vesta.js';
+import * as BTN from './way3_button.js';
+import * as NOB from './way3_nobody.js';
+import * as LIG from './way3_lighter.js';
+import * as SHE from './way3_shegla.js';
+import * as HVA from './way3_hvann.js';
+import * as ARI from './way3_ariant.js';
 const ALL = [E7, E8, E9, S7, S8, W7A, W7B, W8, W9, N7, N8, N9, P7, P8, P9, P9P,
   ONF, FLA,
   DIA, ADR, CHE,
   CUR, TAL, TUR,
+  WLD, KTL, VST,
+  BTN, NOB, LIG,
+  SHE, HVA, ARI,
 ];
 export const ROAD_ROWS = ALL.flatMap(q => q.ROWS), ROAD_KEYS = ALL.flatMap(q => q.KEYS || []);

@@ -49,7 +49,7 @@ export const pickSky = d => {
   const o = d && typeof d === 'object' && !Array.isArray(d) ? d : {}, c = o.cur && typeof o.cur === 'object' ? o.cur : null, s = o.bolt && typeof o.bolt === 'object' && [o.bolt.x, o.bolt.y].every(Number.isFinite) ? o.bolt : null;
   return { play: num(o.play), road: num(o.road), first: o.first === true, rains: Math.floor(num(o.rains)), cool: Math.min(num(o.cool), SKY.COPY.COOL),
     cur: c && num(c.len) > 0 && num(c.t) < num(c.len) ? { storm: c.storm === true, t: num(c.t), len: Math.min(num(c.len), SKY.COPY.LEN[1]) } : null,
-    wet: cl(num(o.wet)), noons: Math.floor(num(o.noons)), seen: Math.floor(num(o.seen)), lot: Number.isInteger(o.lot) ? o.lot : null, red: o.red === true,
+    wet: cl(num(o.wet)), noons: Math.floor(num(o.noons)), seen: Math.floor(num(o.seen)), lot: Number.isInteger(o.lot) ? o.lot : null, red: o.red === true, nd: Number.isInteger(o.nd) ? o.nd : null, run: Number.isInteger(o.run) ? o.run : null,      // nd — сутки, чей полдень уже сочтён; run — в какие сутки он красный и идёт
     acts: Array.isArray(o.acts) ? [...new Set(o.acts.filter(Number.isInteger))].sort((a, b) => a - b).slice(-SKY.ACTS) : [],
     bolt: s ? { x: s.x, y: s.y, id: typeof s.id === 'string' ? s.id : null } : null, sub: o.sub === true, roofed: num(o.roofed), rained: num(o.rained), fish: Number.isInteger(o.fish) ? o.fish : null, blue: o.blue === true, lean: Array.isArray(o.lean) && o.lean.length === 2 && o.lean.every(v => Number.isFinite(v) && Math.abs(v) < 1) ? o.lean.slice() : null };   // roofed, rained — сколько этого дождя переждал под крышей и сколько он шёл; fish — сутки, в которые он кончился для того, кто его не видел; blue — в лужах вода подлинника, с дневным небом; lean — куда косил подлинник: он один, и лист Хиросигэ у вокзала помнит его угол
 };
@@ -113,12 +113,14 @@ export function skyStep(dt, env) {
   // красный полдень: жребий — на рассвете суток; дождь его не пускает: погода не перебивает погоду. Полдень под небом прожит — считается
   const Z = SKY.NOON, rain = !!M.cur || N.first >= 0;
   if (M.lot !== env.day) { M.lot = env.day; M.red = rnd() < Z.P; }
+  const due = (env.phase - Z.AT) * Z.DAY;                                                                    // какая сейчас секунда полудня по часам мира
   if (N.noon >= 0) {
-    const was = N.noon; N.noon += dt; if (env.out && noonFlow(N.noon) > 0.5) N.under += dt;
-    if (was < Z.LEN && N.noon >= Z.LEN) { M.acts = [...new Set([...M.acts, env.day])].sort((a, b) => a - b).slice(-SKY.ACTS); if (N.under >= Z.SEEN) M.seen++; N.noon = -1; N.under = 0; ev.push('noonEnd'); }
-  } else if (!fix.noNoon && fix.noon === undefined && env.phase >= Z.AT && env.phase < Z.END && N.noonDay !== env.day) {
-    N.noonDay = env.day; if (env.out) M.noons++;
-    if (!rain && (M.red || (env.out && !M.seen && M.noons >= Z.SURE))) { N.noon = 0; N.under = 0; ev.push('noon'); }
+    const was = N.noon; N.noon += dt; if (N.clock && due - N.noon > 0.5) N.noon = Math.min(due, Z.LEN);      // погода стояла, а часы шли (веки, перенос) — догоняет: полным он становится ровно в полдень
+    if (env.out && noonFlow(N.noon) > 0.5) N.under += dt;
+    if (was < Z.LEN && N.noon >= Z.LEN) { M.acts = [...new Set([...M.acts, env.day])].sort((a, b) => a - b).slice(-SKY.ACTS); if (N.under >= Z.SEEN) M.seen++; N.noon = -1; N.clock = false; M.run = null; N.under = 0; ev.push('noonEnd'); }
+  } else if (!fix.noNoon && fix.noon === undefined && due >= 0 && N.noonDay !== env.day && (env.phase < Z.END || (M.run === env.day && due < Z.LEN))) {      // страницу перезагрузили посреди полдня — он идёт с той же секунды
+    N.noonDay = env.day; if (M.nd !== env.day) { M.nd = env.day; if (env.out) M.noons++; }
+    if (M.run === env.day || (!rain && (M.red || (env.out && !M.seen && M.noons >= Z.SURE)))) { M.run = env.day; N.noon = due; N.clock = true; N.under = 0; ev.push('noon'); }
   }
   if (ev.length || (N.saveIn -= dt) <= 0) { N.saveIn = 5; saveSky(); }
   return ev;

@@ -30,6 +30,7 @@ import { makeMarginPrint } from './marginprint.js';                          // 
 import { WET_GLSL, POOL_GLSL, makeRain, ROOF, DRYN, BLUE } from './rainfall.js';   // дождь: мокрая земля и лужи — в шейдерах сцены, капли — поверх оттиска
 import { moonAt } from './moon.js';                     // где луна в кадре: её потёки печатаются в точках кадра
 import { NOON_DECL, NOON_KICK, NOON_PRINT } from './noonink.js';   // красный полдень: как киноварь берёт лист
+import { makeGrain } from './grainprint.js';              // мир глазами того, кто съел спорынью (проба ?eat=): точки вместо оттиска
 import { lookBook, HAND } from './looks.js';               // рисовки колец: врезка в копии шейдеров и своя печать
 import { stepNear, gridOf, inkOf, tearsOf, blocksOf, dropsOf, makeTape, tapeStep, tapeSize, TAPE_LAYERS, makeWipe, wipeStep, unitOf, heatAmp, fireSide, boxOf, screenBox, winsOf, WINS, SINK, AT } from './rotprint.js';   // печать распада
 
@@ -2084,7 +2085,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
     point: program(gl, POINT_VS, POINT_FS), beacon: program(gl, BEACON_VS, BEACON_FS), dust: program(gl, DUST_VS, DUST_FS), post: program(gl, POST_VS, POST_FS),
   };
   const R = { gl, P, levels: [], cards: null, solids: [], models: new Map(), points: null, beacons: null, sparks: null, dustPts: null, flames: null, pal: null, w: 0, h: 0, nightRoad, nightRoadAt: [0, 0] };
-  R.holes = packHoles(); const rain = makeRain(gl, (vs, fs) => program(gl, vs, fs)), margin = makeMarginPrint(gl, (vs, fs) => program(gl, vs, fs)); R.warmMargin = () => margin.warm(); let roof = null; R.warmRain = () => rain.warm();                          // по программе за раз; отдаёт, все ли
+  R.holes = packHoles(); const rain = makeRain(gl, (vs, fs) => program(gl, vs, fs)), margin = makeMarginPrint(gl, (vs, fs) => program(gl, vs, fs)); R.warmMargin = () => margin.warm(); Object.defineProperty(R, 'marginBad', { get: () => margin.bad }); let roof = null; R.warmRain = () => rain.warm();                          // по программе за раз; отдаёт, все ли
   Object.defineProperties(R, { cover: { get: () => rain.cover, configurable: true }, coverAge: { get: () => rain.coverAge, configurable: true } });   // R.cover — крыша ли над головой, 0…1
   // проёмы сцены: ellipses — [x, z, rx, rz]; polys — [[x, z], …] выпуклые, до восьми вершин
   R.setHoles = (h = {}) => { R.holes = packHoles(h); return R.holes; };
@@ -2554,8 +2555,12 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
 const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float32Array(32), PLATE0 = { grain: 0, cell: 1, film: 0, edge: 0, vign: [0, 0, 0, 0] };
   // оттиск с костяным небом — собрать, пока он ещё не нужен (второе солнце, road_p9.js): иначе первый его кадр запинается
   R.warmSky = () => { if (!P.postSky) P.postSky = program(gl, POST_VS, defineIn(POST_FS, 'SKY_BONE')); };
+  let grain = null, grainBad = false;                      // видеокарта не взяла её программ — печатает прежняя рука (grainUp)
+  const grainUp = () => { if (grainBad) return false; try { grain ||= makeGrain(gl, (vs, fs) => program(gl, vs, fs)); while (!grain.warm()); return true; } catch (e) { grainBad = true; grain = null; return false; } };      // съел спорынью (F.grain; grainprint.js): печатает своя рука, а прежняя — то, что ещё не рассыпалось, и W
   // кадр на лист: за огнём и в падении — печатью распада, у кольца с рисовкой — её проходами, везде — оттиском, как был
-  function postPass(F, K = null) { if (F.margin && F.margin.k > 0) { if (F.margin.k < 1) print(F); return margin.draw(F, { scene: sceneTex, depth: depthTex, noise: F.noiseTex, w: R.w, h: R.h }); } if (!(K && K.trial) && rotPass(F)) return; if (!K || K.L.over) print(F); if (K) K.print(F); if (F.air && F.VP && !(K && K.trial)) rain.draw(F, { scene: sceneTex, depth: depthTex, w: R.w, h: R.h, roof: roofTo }); if (F.heat > 0) rotMake(false); }
+  function postPass(F, K = null) { if (F.margin && F.margin.k > 0 && !margin.bad && margin.warm()) { if (F.margin.k < 1) print(F); return margin.draw(F, { scene: sceneTex, depth: depthTex, noise: F.noiseTex, w: R.w, h: R.h }); }
+    if (F.grain && F.grain.k > 0 && !(K && K.trial) && grainUp()) { grain.draw(F, { scene: sceneTex, depth: depthTex, w: R.w, h: R.h, was: () => postPass({ ...F, grain: null }, K), box: () => keepAt(F) }); return; }
+    if (!(K && K.trial) && rotPass(F)) return; if (!K || K.L.over) print(F); if (K) K.print(F); if (F.air && F.VP && !(K && K.trial)) rain.draw(F, { scene: sceneTex, depth: depthTex, w: R.w, h: R.h, roof: roofTo }); if (F.heat > 0) rotMake(false); }
   // to — куда: null — на лист; coded — коды кадра (uMode 3) для печати распада: без пластины и без приводки; by — чем (handPrint), без него — своим
   function print(F, to = null, coded = false, by = null) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to);
@@ -2595,7 +2600,7 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
     gl.uniform1f(pp.u.uFrost, F.frost || 0);
     // погода: пар и огонь края, негатив, полдень и его лицо
     { const E = F.event; gl.uniform4f(pp.u.uAir, E ? E.steam : 0, E ? E.rim : 1, E ? E.neg : 0, E ? E.noon : 0);
-      if (E && E.noon > 0) { const k = E.kick || RIM0, a = E.at || RIM0; gl.uniform4f(pp.u.uNoon, E.reach ?? E.noon, E.out || 0, k[0], k[1]); gl.uniform4f(pp.u.uNoonE, a[0], a[1], a[2], E.grip ?? 1); } else gl.uniform4f(pp.u.uNoon, 0, 0, 0, 0);
+      if (E && E.noon > 0) { const k = E.kick || RIM0, a = E.at || RIM0; gl.uniform4f(pp.u.uNoon, E.reach ?? E.noon, E.out || 0, k[0], k[1]); gl.uniform4f(pp.u.uNoonE, a[0], a[1], a[2], E.grip ?? 1); const H = E.home, q = E.from || RIM0; gl.uniform4f(pp.u.uNoonO, q[0], q[1], E.rings === false ? 0 : 1, H ? H.k : 0); if (H) gl.uniform4f(pp.u.uNoonB, ...H.box); } else gl.uniform4f(pp.u.uNoon, 0, 0, 0, 0);
       if (pp.u.uFaceT) { gl.uniform1i(pp.u.uFaceT, 7); if (E && E.noon > 0) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, faceTex(E.face)); gl.uniformMatrix3fv(pp.u.uFace, false, E.axes); gl.uniform4f(pp.u.uFaceK, E.tan, Math.max(8, Math.floor((R.h / 2) / F.tanY * E.tan / 6.4)), E.look ?? 1, E.breath || 0); } else gl.uniformMatrix3fv(pp.u.uFace, false, [1, 0, 0, 0, 1, 0, 0, 0, 1]); } }
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

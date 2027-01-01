@@ -16,7 +16,7 @@ const FULL_VS = `#version 300 es
 void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 export const PRINT = {
   THINGS: 8,                                               // сколько вещей размечает за кадр
-  BREATH: 8, KINDS: 3,                                     // сколько раз в секунду линия перерисована и сколько у неё рисунков
+  BREATH: 8, KINDS: 3,                                     // сколько раз в секунду линия перерисована (на ходу; перед стоящим реже — margin.js BOIL) и сколько у неё рисунков
   TRAIL: 0.13,                                             // секунд держится след прежнего кадра после рывка
   RED: [2.2, 0.7],                                         // брошенную недорисованной обводят: через сколько секунд и за сколько
 };
@@ -73,6 +73,8 @@ float ripple(vec2 at, vec2 dx, vec2 dy, float g) {
   float px = max(length(vec2(dy.y * ca - dy.x * sa, dx.y * ca - dx.x * sa)), 1e-4), k = clamp(floor(b / 1.9 + 0.5), 0.0, h2 > 0.4 ? 2.0 : 1.0), L = len * (1.0 - 0.27 * k), u = (a + L) / (2.0 * L);
   return u < 0.0 || u > to ? 0.0 : clamp(1.15 - abs(b - 1.9 * k) / px, 0.0, 1.0) * (0.42 + 0.5 * u * (1.0 - u)) * (1.0 - smoothstep(0.35, 0.9, px));
 }
+// есть ли в этом месте лист с клеткой: 1 — да, 0 — за чертой полей
+float paperAt(vec2 onto) { vec2 cell = floor(onto / uFld.y); bool win = all(greaterThanEqual(cell, uFld.zw)) && all(lessThan(cell, uFld.zw + uFld.x)); return (win ? floor(texelFetch(uField, ivec2(mod(cell, uFld.x)), 0).r * 255.0 + 0.5) == 1.0 : dot(uEdge.xy, uEdge.xy) > 0.5 && dot(onto, uEdge.xy) > uEdge.z) ? 0.0 : 1.0; }
 float ring(vec2 m, vec2 r) { vec2 e = m / r; float l = length(e); return clamp(1.05 - abs(l - 1.0) * l / max(length(e / r), 1e-5), 0.0, 1.0); }      // овал линией в точку
 void main() {
   vec2 fc = gl_FragCoord.xy, q = fc + uPen.xy; ivec2 p = ivec2(fc), mx = ivec2(uRes) - 1;
@@ -81,14 +83,15 @@ void main() {
   if (uMg.x < 1.0) { float n = 0.5 * vn(fc / 57.0) + 0.27 * vm(fc / 23.0) + 0.15 * vn(fc / 9.0 + 9.0) + 0.08 * nz(fc), k = uMg.x * 1.3 - 0.15; n = 0.78 * (n - 0.5) * 1.5 + 0.39 + 0.22 * fc.y / uRes.y; if (n > k) discard; stain = mix(0.8, 1.0, smoothstep(0.0, 0.035, k - n)); }
   vec4 s = texelFetch(uScene, p, 0); float d = texelFetch(uDepth, p, 0).r, hs = uMg.w, v = uPen.z; bool sky = d >= 1.0, keep = isKeep(s.a), warm = isWarm(s.g) && !keep;
   vec3 dir = uCam * vec3((fc / uRes * 2.0 - 1.0) * uTan, 1.0); float z = sky ? 1e6 : lin(d); vec3 w = uEye + dir * z; vec2 at = w.xz + uAt;
+  // тёплое на вещи, которую карандаш ещё не обвёл, — пока просто тон: целиком стоят огонь края (он по ту сторону, uEdge — мера), черта и W
+  if (warm && s.b < 0.0015 && dot(uEdge.xy, uEdge.xy) > 0.5 && dot(at, uEdge.xy) > uEdge.z - 1010.0 && drawn(at) < LINE) { warm = false; s.g = 0.0; s.r = 0.62; }
   bool plan = s.g > 0.64 && s.g < 0.68, solid = s.g > 0.235 && s.g < 0.265 && !keep;
   float tooth = nz(q + 11.0);
   // всё, что меряется разницей с соседней точкой, — до ветвей: наклон грани, шаг клетки на земле (under — та же земля, но ровная, на высоте ног) и линия, что проскочила за угол:
   // стоячая или лежачая — где как; по обе стороны от неё те же грани и пятью точками дальше
   vec2 under = uEye.xz + dir.xz * (21.0 / max(-dir.y, 2e-3)), ux = dFdx(under), uy = dFdy(under); vec3 wx = dFdx(w), wy = dFdy(w), nr = cross(wx, wy); nr /= max(length(nr), 1e-6);
   bool land = !sky && s.b < 0.0015 && !keep && !warm && abs(nr.y) > 0.5;                         // земля — номера грани нет и лежит; постройки колец за огнём номеров тоже не имеют, но стоят
-  vec2 onto = (land ? w.xz : under) + uAt, cell = floor(onto / uFld.y); bool win = all(greaterThanEqual(cell, uFld.zw)) && all(lessThan(cell, uFld.zw + uFld.x));      // за чертой полей лист пуст: клетки на земле нет
-  float paper = (win ? floor(texelFetch(uField, ivec2(mod(cell, uFld.x)), 0).r * 255.0 + 0.5) == 1.0 : dot(uEdge.xy, uEdge.xy) > 0.5 && dot(onto, uEdge.xy) > uEdge.z) ? 0.0 : 1.0;
+  float paper = paperAt((land ? w.xz : under) + uAt);                                            // за чертой полей лист пуст: клетки на земле нет
   float rh = hash(floor((floor(fc * 0.5) * 2.0 + uPen.xy) / 24.0) + 5.0); bool stand = fract(rh * 7.3) > 0.42; int far1 = 3 + int(9.0 * rh); ivec2 t1 = stand ? ivec2(0, far1) : ivec2(far1, 0), t2 = stand ? ivec2(0, far1 + 5) : ivec2(far1 + 5, 0);
   vec4 T = vec4(texelFetch(uScene, clamp(p - t1, ivec2(0), mx), 0).b, texelFetch(uScene, clamp(p + t1, ivec2(0), mx), 0).b, texelFetch(uScene, clamp(p - t2, ivec2(0), mx), 0).b, texelFetch(uScene, clamp(p + t2, ivec2(0), mx), 0).b), Tx = dFdx(T), Ty = dFdy(T), G = stand ? Tx : Ty;
   vec2 past = step(vec2(0.002), abs(G.xy)) * step(abs(G.xy - G.zw), vec2(0.001)) * step(abs(T.xy - T.zw), vec2(0.001));
@@ -132,7 +135,10 @@ void main() {
   float g2 = clamp((f1 - MARK) / (LINE - MARK), 0.0, 1.0);
   vec2 off = vec2(1.6, -1.6) * w1.yx + 1.6 * sin(q.yx * vec2(0.029, 0.023) + vec2(2.0, 0.0));
   { float hz = abs(dir.y / length(dir.xz) * uPen.w + 0.8 * sin(q.x * 0.013 + 1.0)); blue = clamp(1.1 - hz, 0.0, 1.0) * (0.17 + 0.17 * vn(vec2(q.x / 40.0, 3.0))); }      // линия горизонта: с неё начинают
-  float e = 0.0, red = 0.0;
+  float e = 0.0, red = 0.0, brim = 0.0;
+  // черту заслонил гребень — красным обведён сам гребень: дальше него лист пуст. Черта — единственное предупреждение, пропадать ей нельзя
+  if (land && paper > 0.5 && z < 900.0) { float n = clamp(1.5 * uPen.w / z, 1.0, 5.0); for (int k = 1; k <= 5; k++) { if (float(k) > n + 0.5) break; ivec2 a = min(p + ivec2(0, k), mx); float da = texelFetch(uDepth, a, 0).r; vec3 dr = uCam * vec3(((vec2(a) + 0.5) / uRes * 2.0 - 1.0) * uTan, 1.0);
+    if (da < 1.0) { float za = lin(da); if (za > z * 1.05 + 3.0 && paperAt((uEye + dr * za).xz + uAt) < 0.5) { brim = 1.0; break; } } else if (dr.y < -0.02 && paperAt(uEye.xz + dr.xz * (21.0 / -dr.y) + uAt) < 0.5) { brim = 1.0; break; } } }
   for (int i = 0; i < ${PRINT.THINGS}; i++) {
     if (i >= uThN) break; vec4 A = uThA[i], B = uThB[i]; vec2 m = fc + off - vec2(A.x, 0.5 * (A.y + A.z)), a = abs(m); float hh = 0.5 * (A.z - A.y), wd = A.w;
     if (a.x > wd * 1.7 + 8.0 || a.y > hh * 1.6 + 14.0) continue;
@@ -149,7 +155,7 @@ void main() {
   if (e > 0.0) blue = max(blue, e * (0.55 + 0.45 * vn(q / 19.0)));
   // грубый очерк — мимо
   { ivec2 a = clamp(ivec2(floor(fc + 0.8 * off + 1.0)), ivec2(0), mx - 1); float da = lin(texelFetch(uDepth, a, 0).r), dx = lin(texelFetch(uDepth, a + ivec2(1, 0), 0).r), dy = lin(texelFetch(uDepth, a + ivec2(0, 1), 0).r), m = min(da, min(dx, dy));
-    if (max(abs(da - dx), abs(da - dy)) > 0.14 * m + 3.0) { vec4 sa = texelFetch(uScene, a + (dx <= m ? ivec2(1, 0) : dy <= m ? ivec2(0, 1) : ivec2(0)), 0); float f2 = isKeep(sa.a) || sa.a < 0.1 ? 0.0 : drawn((uEye + dir * m).xz + uAt), h = vm(q / 27.0); if (f2 * 1.1 > h * MARK) { blue = max(blue, 0.8 * (0.6 + 0.4 * h)); if (h > 0.6 && f2 > 0.9 * LINE) lead = 0.4; } } }
+    if (max(abs(da - dx), abs(da - dy)) > 0.14 * m + 3.0) { vec4 sa = texelFetch(uScene, a + (dx <= m ? ivec2(1, 0) : dy <= m ? ivec2(0, 1) : ivec2(0)), 0); float f2 = isKeep(sa.a) || sa.a < 0.1 ? 0.0 : drawn((uEye + dir * m).xz + uAt), h = vm(q / 27.0); if (f2 > 0.34 * MARK && f2 * 1.1 > h * MARK) { blue = max(blue, 0.8 * (0.6 + 0.4 * h)); if (h > 0.6 && f2 > 0.9 * LINE) lead = 0.4; } } }
   blue *= mix(1.0, 0.42, g2);
   // ── графит ── силуэт крепче, ребро слабее; за угол линия проскакивает
   if (!halo) {
@@ -177,6 +183,7 @@ void main() {
   if (solid) lead = 0.8 + 0.16 * vn(q / 7.0);                                           // проведено самим карандашом (C.SHADE — рисунки на полях): сплошной графит
   col = mix(col, PENCIL, blue * (0.8 + 0.4 * (tooth - 0.5)));
   col = mix(col, LEAD, clamp(lead * (0.86 + 0.5 * (tooth - 0.5)), 0.0, 0.96));
+  if (brim > 0.0 && !halo) col = CINN;
   if (red > 0.0) col = mix(col, CINN, red * (0.9 + 0.5 * (tooth - 0.5)) * step(0.12, vn(q / 11.0)));
   if (uSlip.z > 0.0) {                                                    // калька поверх кальки: прежний кадр — бледно-голубым, очерком, массы — едва
     vec3 t = vec3(textureLod(uPast, fc / uRes, 0.0).g, textureLod(uPast, (fc + vec2(2.0, 0.0)) / uRes, 0.0).g, textureLod(uPast, (fc + vec2(0.0, 2.0)) / uRes, 0.0).g);
@@ -199,7 +206,8 @@ export function makeMarginPrint(gl, program) {
   let P = null, tex = null, grain = null, ver = -1, of = null, yaw = 0, yaw0 = null, past = null, pastTo = null, pw = 0, ph = 0, had = false, jump0 = 9, slip = [0, 0], n0 = 0; const left = new Map();
   const A = new Float32Array(PRINT.THINGS * 4), B = new Float32Array(PRINT.THINGS * 4), SOFT = [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]], RING = [[gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]], EDGE = [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]];
   const params = L => { for (const [k, v] of L) gl.texParameteri(gl.TEXTURE_2D, k, v); };
-  const open = () => { P ||= program(FULL_VS, MARGIN_FS); if (!grain) { gl.activeTexture(gl.TEXTURE8); grain = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, grain); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, makeGrain()); params([...SOFT, ...RING]); } };
+  let bad = false;
+  const open = () => { if (!P && !bad) try { P = program(FULL_VS, MARGIN_FS); } catch (e) { bad = true; console.error('лист не напечатать:', e && e.message); } if (bad) return; if (!grain) { gl.activeTexture(gl.TEXTURE8); grain = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, grain); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, makeGrain()); params([...SOFT, ...RING]); } };
   // вещи кадра: где у каждой низ, верх и бока в точках кадра и насколько крепки построения; ту, что брошена недорисованной, обводят — одну, ближнюю
   function things(F, w, h) {
     const M = F.margin, px = (h / 2) / F.tanY; let n = 0, red = -1, rd = 1e9;
@@ -225,10 +233,10 @@ export function makeMarginPrint(gl, program) {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, pastTo); gl.blitFramebuffer(0, 0, w, h, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, null); had = true;
   }
   return {
-    warm() { open(); return true; }, get ready() { return !!P; }, drop() { if (past) { gl.deleteTexture(past); gl.deleteFramebuffer(pastTo); past = pastTo = null; had = false; } left.clear(); },
+    warm() { open(); return !bad; }, get ready() { return !!P; }, get bad() { return bad; }, drop() { if (past) { gl.deleteTexture(past); gl.deleteFramebuffer(pastTo); past = pastTo = null; had = false; } left.clear(); },
     // T: { scene, depth, noise, w, h }
     draw(F, T) {
-      open(); const M = F.margin, f = M.field, u = P.u, { w, h } = T, ghost = trail(M);
+      open(); if (bad) return false; const M = F.margin, f = M.field, u = P.u, { w, h } = T, ghost = trail(M);
       gl.activeTexture(gl.TEXTURE7);
       if (!tex) { tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, f.n, f.n, 0, gl.RED, gl.UNSIGNED_BYTE, f.data); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); params([...SOFT, ...RING]); ver = f.ver; of = f; }
       else { gl.bindTexture(gl.TEXTURE_2D, tex); if (ver !== f.ver || of !== f) { gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, f.n, f.n, gl.RED, gl.UNSIGNED_BYTE, f.data); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); ver = f.ver; of = f; } }
@@ -238,7 +246,7 @@ export function makeMarginPrint(gl, program) {
       gl.uniform1i(u.uScene, 4); gl.uniform1i(u.uDepth, 5); gl.uniform1i(u.uNoise, 6); gl.uniform1i(u.uField, 7); gl.uniform1i(u.uGrain, 8); gl.uniform1i(u.uPast, 12); gl.uniform2f(u.uRes, w, h); gl.uniform2f(u.uTan, F.tanX, F.tanY); gl.uniform2f(u.uAt, M.at[0], M.at[1]); gl.uniform3fv(u.uEye, F.eye); gl.uniform1f(u.uNear, F.near); gl.uniform1f(u.uFar, F.far);
       gl.uniformMatrix3fv(u.uCam, false, new Float32Array([...F.right, ...F.up, ...F.fwd])); gl.uniform4f(u.uFld, f.n, f.cell, f.i0, f.j0); gl.uniform3fv(u.uEdge, M.edge || [0, 0, 0]); gl.uniform4f(u.uMg, M.k, M.tk % 3600, M.jump, M.haste);
       const a = Math.atan2(-F.fwd[0], F.fwd[2]), px = (h / 2) / F.tanY, s = M.calm ? 0 : Math.min(1, M.haste * 2); yaw += yaw0 === null ? a : wrap(a - yaw0); yaw0 = a; if (Math.abs(yaw) > 80) yaw %= Math.PI * 2;                 // рисунок едет за взглядом целыми точками; на севере угол перескакивает, а счёт — нет
-      gl.uniform4f(u.uPen, Math.round(yaw * px), Math.round(Math.asin(Math.max(-1, Math.min(1, F.fwd[1]))) * px), M.calm ? 0 : Math.floor(M.tk * PRINT.BREATH) % PRINT.KINDS, px);
+      gl.uniform4f(u.uPen, Math.round(yaw * px), Math.round(Math.asin(Math.max(-1, Math.min(1, F.fwd[1]))) * px), M.calm ? 0 : Math.floor(M.boil ?? M.tk * PRINT.BREATH) % PRINT.KINDS, px);
       gl.uniform4f(u.uSlip, Math.round(slip[0] * s), Math.round(slip[1] * s), Math.max(0, ghost), 0);
       const n = things(F, w, h); gl.uniform1i(u.uThN, n); if (n) { gl.uniform4fv(u.uThA, A); gl.uniform4fv(u.uThB, B); }
       gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); if (ghost < 0 && !M.calm && M.haste > MG.STEPS[0][0]) keep(w, h);

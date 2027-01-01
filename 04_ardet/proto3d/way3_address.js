@@ -55,16 +55,17 @@ function wall(m, side, at, t, y0, P, holes, o, cap = 0.72) {
   }
   for (const h of holes) { q([S(h[0], h[2], t), S(h[0], h[3], t), S(h[0], h[3], 0), S(h[0], h[2], 0)], T(0.3, { id: id3 })); q([S(h[1], h[2], 0), S(h[1], h[3], 0), S(h[1], h[3], t), S(h[1], h[2], t)], T(0.3, { id: id3 })); }
   const E = [P[0], P[P.length - 1]]; q([S(E[0][0], y0, t), S(E[0][0], y0, 0), S(E[0][0], E[0][1], 0), S(E[0][0], E[0][1], t)], T(0.4, { id: id3 })); q([S(E[1][0], y0, 0), S(E[1][0], y0, t), S(E[1][0], E[1][1], t), S(E[1][0], E[1][1], 0)], T(0.4, { id: id3 }));
+  return [id, id2];                                                     // номера лица и изнанки: вставки в стену — её же камень
 }
 // термальное окно: полукруг с двумя столбами — по нему бани и узнают. Дыра прямоугольная, свод — вставками
-function thermal(m, at, t, z, y, r) {
-  const o = T(0.6, { id: m.id() }), n = 9, id = m.id(); for (const [X, s] of [[at + 0.05, 1], [at - t - 0.05, -1]]) for (let k = 0; k < n; k++) { const a = k / n * Math.PI, b = (k + 1) / n * Math.PI, A = [z - Math.cos(a) * r, y + Math.sin(a) * r], B = [z - Math.cos(b) * r, y + Math.sin(b) * r], P = [[X, A[1], A[0]], [X, B[1], B[0]], [X, y + r, B[0]], [X, y + r, A[0]]]; m.poly(s > 0 ? P.reverse() : P, { ...o, tone: 0.5 }); const R = r + 2.4, Q = [[X + 0.25 * s, A[1], A[0]], [X + 0.25 * s, B[1], B[0]], [X + 0.25 * s, y + Math.sin(b) * R, z - Math.cos(b) * R], [X + 0.25 * s, y + Math.sin(a) * R, z - Math.cos(a) * R]]; m.poly(s > 0 ? Q.reverse() : Q, T(k % 2 ? 0.8 : 0.62, { id })); }
+function thermal(m, at, t, z, y, r, ids) {                                                 // ids — номера лица и изнанки стены: пазухи — её же камень
+  const n = 9, id = m.id(); for (const [X, s] of [[at + 0.05, 1], [at - t - 0.05, -1]]) for (let k = 0; k < n; k++) { const a = k / n * Math.PI, b = (k + 1) / n * Math.PI, A = [z - Math.cos(a) * r, y + Math.sin(a) * r], B = [z - Math.cos(b) * r, y + Math.sin(b) * r], P = [[X, A[1], A[0]], [X, B[1], B[0]], [X, y + r, B[0]], [X, y + r, A[0]]]; m.poly(s > 0 ? P.reverse() : P, T(0.46, { emis: 0.02, id: ids[s > 0 ? 0 : 1] })); const R = r + 2.4, Q = [[X + 0.25 * s, A[1], A[0]], [X + 0.25 * s, B[1], B[0]], [X + 0.25 * s, y + Math.sin(b) * R, z - Math.cos(b) * R], [X + 0.25 * s, y + Math.sin(a) * R, z - Math.cos(a) * R]]; m.poly(s > 0 ? Q.reverse() : Q, T(k % 2 ? 0.8 : 0.62, { id })); }
   for (const s of [-1, 1]) m.box(at - t + 0.4, y, z + s * r * 0.36 - 1.1, at - 0.4, y + r * 0.93, z + s * r * 0.36 + 1.1, { ...T(0.66), id: m.id(), skip: 'ud' });
 }
 function walls(m) {
   // слева, к дороге, — задняя стена терм; справа — ограда, за ней житницы
   const W1 = [[L.IN + 1, 5], [-185.5, 7], [-184, 12], [-181.5, 13], [-180.5, 24], [-176, 27], [-174, 31], [-160, 33], [-151, 31], [-148, 24], [-143, 26], [-139, 33], [-124, 33], [-116, 29], [-108, 30], [H.Z0, 26]], R = 8.6, w = [[-171, 9.5], [-131, 9.5]];
-  wall(m, 'z', L.X0, 3.6, -16, W1, w.map(([z, y]) => [z - R, z + R, y, y + R]), T(0.46, { emis: 0.02 })); for (const [z, y] of w) thermal(m, L.X0, 3.6, z, y, R);
+  const ids = wall(m, 'z', L.X0, 3.6, -16, W1, w.map(([z, y]) => [z - R, z + R, y, y + R]), T(0.46, { emis: 0.02 })); for (const [z, y] of w) thermal(m, L.X0, 3.6, z, y, R, ids);
   const E1 = [[L.IN - 4, 15], [-170, 14], [-168, 12], [-150, 13], [-121, 13.5], [-119, 17], [-90, 17], [-88, 22], [-60, 23], [SOUTH + 3, 22]];
   wall(m, 'z', L.X1 + 3.2, 3.2, -16, E1, [], T(0.42, { emis: 0.02 })); m.box(L.X1 - 0.35, 0, -1, L.X1, 1, 0, T(0));
   // торец улицы и стенка к большой дороге: через неё видно, да не войти
@@ -236,7 +237,8 @@ function cord(m, a, b, E, o, k = 1) { const d = [b[0] - a[0], b[1] - a[1], b[2] 
 // та самая корзина: круглая, с дужкой; на дужке глиняная плошка с огоньком — посмотреть, кто внизу. Внутри пусто
 const kit = new Map(), part = (k, f) => { let q = kit.get(k); if (!q) { q = new Mesh(); f(q); kit.set(k, q); } return q; };
 function pail(m, tk, lit) {
-  m.stamp(part('корзина', q => { weave(q, [[2.2, 0], [3.3, 1.6], [3.5, 3.6], [3.3, 4.8]], 22, { a: 0.95, b: 0.5, e: 0.12, step: 0.62 }); q.tube(Array.from({ length: 11 }, (_, k) => { const a = k / 10 * Math.PI; return [Math.cos(a) * 3.35, 4.6 + Math.sin(a) * 5.6, 0]; }), 0.24, 4, T(0.85, { emis: 0.14 })); q.push().move(-1.5, 9.6, 0); q.lathe([[0.3, -0.9], [1.0, -0.4], [0.9, 0.1], [0.35, 0.25]], 7, { ...T(0.6), cap: 'd' }); q.pop(); }));
+  m.stamp(part('корзина', q => { weave(q, [[2.2, 0], [3.3, 1.6], [3.5, 3.6], [3.3, 4.8]], 22, { a: 0.95, b: 0.5, e: 0.12, step: 0.62 }); for (const [y, up] of [[0.02, 0], [0.3, 1]]) { const id = q.id(); for (let j = 0; j < 3; j++) for (let k = 0; k < 11; k++) { const S = (r, u) => [Math.sin(u / 11 * Math.PI * 2) * r, y, Math.cos(u / 11 * Math.PI * 2) * r], r0 = 2.24 * j / 3, r1 = 2.24 * (j + 1) / 3, P = [S(r0, k + 1), S(r0, k), S(r1, k), S(r1, k + 1)]; q.poly(up ? P : P.reverse(), T((j + k) % 2 ? 0.95 : 0.5, { emis: 0.12, id })); } }      // дно: тем же плетением, снизу и изнутри
+    q.tube(Array.from({ length: 11 }, (_, k) => { const a = k / 10 * Math.PI; return [Math.cos(a) * 3.35, 4.6 + Math.sin(a) * 5.6, 0]; }), 0.24, 4, T(0.85, { emis: 0.14 })); q.push().move(-1.5, 9.6, 0); q.lathe([[0.3, -0.9], [1.0, -0.4], [0.9, 0.1], [0.35, 0.25]], 7, { ...T(0.6), cap: 'd' }); q.pop(); }));
   if (lit) { const f = 1 + 0.14 * Math.sin(tk * 0.31) + 0.08 * Math.sin(tk * 0.77), id = m.id(); m.push().move(-2.35, 9.9, 0); m.lathe([[0.02, 0], [0.3, 0.4], [0.24, 0.8 * f], [0, 1.6 * f]], 5, { ...FIRE, id }); m.pop(); }
 }
 // тот, кому письмо: высунулся по пояс — снизу видно голову да руки на верёвке; ставни, свет за спиной
@@ -261,7 +263,7 @@ export function liveAddress(m, tk, E, g, mem) {
   // дорога: дно — подъём — двери. Ушёл с неё — всё сначала
   const { x, z } = E, lane = x > L.X0 - 1 && x < L.X1 + 1, gate = x > -5 && x < 31 && z > H.Z1 && z < SOUTH; if (mem.t === undefined) {
     if (lane && z > LOWZ && z < L.UPZ) { mem.way = 1; mem.at = t1; } else if (mem.way === 1 && lane && z >= L.UPZ) mem.way = 2; else if (mem.way && !lane && !gate) mem.way = 0; if (mem.way && t1 - mem.at > A.LATE) mem.way = 0;
-    if (mem.way === 2 && gate && Math.hypot(x - AD.DOOR.X, z - H.Z1 - 9) < 21 && (E.still || 0) > A.NEED && !E.paper && !E.seam) { mem.t = 0; mem.way = 0; mem.up = LAND + A.WAIT; mem.did = new Set(); }
+    if (mem.way === 2 && gate && Math.hypot(x - AD.DOOR.X, z - H.Z1 - 9) < 21 && (E.still || 0) > A.NEED && !E.paper && !E.seam && (E.due ?? 1e9) > 140) { mem.t = 0; mem.way = 0; mem.up = LAND + A.WAIT; mem.did = new Set(); }
   } else mem.t += dt;
   const t = mem.t; if (t === undefined) { glow.k = lampB.k = 0; upstairsShut(m); return; }
   // ушёл не дождавшись — подняли
@@ -284,6 +286,6 @@ const G0 = AD.G, STONE_FEET = [[G0.X - G0.W - G0.P - 1.8, G0.X - G0.W + 1.5, G0.
 const WOOD_FEET = [[-5, 31.6, -38.6, -11.6], [-1.4, -39.6, 4.8], [29.4, -39.4, 5.2], [33.6, -38.4, 5], [-1.8, -42.8, 2.6], [27.8, -42.8, 2.6]];
 export const ROWS = [
   ['path_address', AD.AT, { stone: true }, buildStone, 1, [0, 0], STONE_FEET, [-20, 60, -196, -10], { floor: (x, z) => paveOf(x, z), floorBox: [-6, 53, -196, -34], step: 'stone', holes: [['p', [L.X0, SOUTH], [L.X1, SOUTH], [L.X1, L.IN + 1], [L.X0, L.IN + 1]]], view: [120, 0] }],
-  ['path_address_wood', AD.AT, { of: 'path_address' }, buildWood, 1, [0, 0], WOOD_FEET, null, { live: liveAddress, lives: [], own: d => (d < 420 ? 0 : d < 1000 ? 5 : 90), lamps: [{ x: AD.DOOR.X + 11, y: 17, z: H.Z1 + 4, r: 66, k: 0.75, breath: 0.12, flicker: 0.1, ph: 0.3 }, { x: 0, y: 0, z: 0, r: 60, k: 0.9, breath: 0.05, flicker: 0.1, ph: 0, dot: false, at: () => glow, stop: p => p }, { x: 0, y: 0, z: 0, r: 58, k: 0.9, breath: 0.05, flicker: 0.12, ph: 0.5, dot: false, at: () => lampB, stop: p => p }] }],
+  ['path_address_wood', AD.AT, { of: 'path_address' }, buildWood, 1, [0, 0], WOOD_FEET, null, { live: liveAddress, lives: [], own: d => (d < 420 ? 0 : d < 1000 ? 5 : 90), lamps: [{ x: AD.DOOR.X + 11, y: 17, z: H.Z1 + 4, r: 66, k: 0.75, breath: 0.12, flicker: 0.1, ph: 0.3, dot: false }, { x: 0, y: 0, z: 0, r: 60, k: 0.9, breath: 0.05, flicker: 0.1, ph: 0, dot: false, at: () => glow, stop: p => p }, { x: 0, y: 0, z: 0, r: 58, k: 0.9, breath: 0.05, flicker: 0.12, ph: 0.5, dot: false, at: () => lampB, stop: p => p }] }],
 ];
 export const KEYS = [];

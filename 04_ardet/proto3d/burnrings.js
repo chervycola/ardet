@@ -66,7 +66,7 @@ const EARTH_NAME = /^(?:река|провал|котлован|пещера|мо
 const EARTH_ID = /^(?:lake_|ws_|trap_puddle|jester_fire|burrow|nilometer|gas_grate|horizon_pole|fork_stone|gate_)/;
 const holy = new WeakMap(), memoryAt = l => { if (!holy.has(l)) holy.set(l, isMemory(l.look)); return holy.get(l); };
 // горит ли место в кольце. earth — ids, что остаются по своей роли (спуски в изнанку: main.js DOWN); места памяти огонь обходит (burnwords.js)
-export function ringBurns(l, earth = null) { return !!l && !EARTH_ID.test(l.id || '') && !(earth && earth.has(l.id)) && l.npc !== 'jester' && !EARTH_NAME.test(l.name || '') && !memoryAt(l); }
+export function ringBurns(l, earth = null) { return !!l && !l.spared && !EARTH_ID.test(l.id || '') && !(earth && earth.has(l.id)) && l.npc !== 'jester' && !EARTH_NAME.test(l.name || '') && !memoryAt(l); }
 // доля роста, что останется от вещи без плана
 export const ringShare = l => (l && (l.stone || (STONE.test(l.name || '') && !PAPER.test(l.name || '')) || STONE_ID.test(l.id || '')) ? 1.3 : 0);
 // мелочь поля и линия неба: камень, бетон и железо стоят в копоти, прочее сгорает дотла. T — вещь world.js thingsIn

@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════
 // ОНФИМ — путь «Рука», станция 6 (кольцо 3, равнина, Новгород, около 1250). Замысел — weave/LINKS.md; общее для дорог — roadkit.js
 //   Мальчик лет шести учил буквы на бересте и рисовал: всадник бьёт копьём врага, рядом подпись — его имя; чудовище с высунутым языком — «ѧзвѣре»; люди с руками-граблями. Береста семьсот
-//   лет лежала в мостовой: улицу мостили плахами поверх старых плах, и за пятьсот пятьдесят лет вышло двадцать восемь ярусов.
+//   лет лежала в мостовой: улицу мостили плахами поверх старых плах, и за пятьсот лет вышло двадцать восемь ярусов.
 //   Здесь эти двадцать восемь — лестница: ярус на ступень. Посередине, на своём ярусе, лежит береста; писало ещё воткнуто и дрожит от шагов — соскользнуло и процарапало всаднику лишний
 //   палец. Пальцев от трёх до восьми: считать он ещё не научился. С верхнего яруса видно, что поляна за стопкой исцарапана тем же всадником в десять ростов, и пальцев у него столько же.
 //   На бересте на конце копья лежит враг. На поляне врага нет: копьё доходит до стопки, на которой стоишь.
@@ -87,7 +87,7 @@ export function buildStack(m, g, o = {}) {
   }
   // первый ярус уходит под траву к дороге: плахи через одну, верх вровень с землёй
   for (let k = 0; k < 6; k++) { const z = Z0 - 5 - k * 5.4 - 2 * roll(k, 2), a = 0.16 * (roll(k, 3) - 0.5), w = 21 - 2.2 * k - 6 * roll(k, 5), x = 6 * (roll(k, 6) - 0.5) - k * 1.1; m.push().move(x, g(x, z) + 0.35, z).rotY(a).rotZ(0.03 * (roll(k, 7) - 0.5)); m.box(-w, -1, -1.9, w, 0.25, 1.9, T(0.2 + 0.1 * roll(k, 8))); m.pop(); }
-  barks(m, g);
+  barks(m, g, o.hot);
   if (!o.live || o.hot) { stylus(m, g, fingers(), 1, 0); if (fingers() > 3) more(m, g, fingers(), 1); }
   return m;
 }
@@ -99,13 +99,15 @@ const lying = (g, L, up = 0.16) => { const y = topOf(g, ON.BARK) + up, c = Math.
 function leaf(m, at, w, n, low, top, o) { const X = Array.from({ length: n + 1 }, (_, k) => -w / 2 + w * k / n), back = { ...o, tone: 0.5, code: 0 }; for (let k = 0; k < n; k++) { const a = X[k], b = X[k + 1], q = d => [at(a, low(k, a), d), at(b, low(k + 1, b), d), at(b, top(k + 1, b), d), at(a, top(k, a), d)]; m.quad(...q(0), o); if (k < 2 || k > n - 3) m.quad(...q(-0.12).reverse(), back); } }
 const specks = (m, at, w, h, n, seed) => { const o = T(0.4, { id: m.id() }); for (let i = 0; i < n; i++) { const x = (roll(i, seed) - 0.5) * w * 0.94, y = (roll(i, seed + 1) - 0.5) * h * 0.9, l = 0.2 + 0.5 * roll(i, seed + 2); m.quad(at(x - l, y - 0.035, 0.1), at(x + l, y - 0.035, 0.1), at(x + l, y + 0.035, 0.1), at(x - l, y + 0.035, 0.1), o); } };
 export const LETTERS = ['АБВГДЕЖЅЗИІК', 'ОНѲИМЄ', 'ПОКЛОНОѾꙨН', 'ѲИМАКОДАНИЛѢ', 'ѦЗВѢРЕ'];
-function barks(m, g) {
-  const at = lying(g, LIE), id = m.id(), ink = { ...NIGHT, id: m.id() }; leaf(m, at, SHEET.w, 18, k => -SHEET.h / 2 + 0.5 * roll(k, 3), k => SHEET.h / 2 - 0.5 * roll(k, 4) - (k > 15 ? (k - 15) * 0.5 : 0), { ...BONE, id }); specks(m, at, SHEET.w, SHEET.h, 26, 5);
+// береста горит с краёв: после пожара лист прежний, а кайма чёрная и съеденная
+function charred(m, at, w, h, seed, low, top) { const o = { ...NIGHT, id: m.id() }, n = 26; for (const [f, s] of [[low, 1], [top, -1]]) for (let k = 0; k < n; k++) { const a = -w / 2 + w * k / n, b = a + w / n, e = q => 0.35 + 1.5 * roll(q, seed) ** 2 + 1.1 * Math.max(0, Math.abs(q / n - 0.5) * 2 - 0.72) * h * 0.5; const A = [f(a), f(a) + s * e(k)], B = [f(b), f(b) + s * e(k + 1)], q = [at(a, A[0], 0.12), at(b, B[0], 0.12), at(b, B[1], 0.12), at(a, A[1], 0.12)]; m.quad(...(s > 0 ? q : q.reverse()), o); } }
+function barks(m, g, hot = false) {
+  const at = lying(g, LIE), id = m.id(), ink = { ...NIGHT, id: m.id() }; leaf(m, at, SHEET.w, 18, k => -SHEET.h / 2 + 0.5 * roll(k, 3), k => SHEET.h / 2 - 0.5 * roll(k, 4) - (k > 15 ? (k - 15) * 0.5 : 0), { ...BONE, id }); specks(m, at, SHEET.w, SHEET.h, 26, 5); if (hot) charred(m, at, SHEET.w, SHEET.h, 61, () => -SHEET.h / 2, () => SHEET.h / 2);
   const q = { x: LIE.u, y: LIE.v, k: LIE.k }; scrawl(m, at, onfimLines(), ink, { w: 0.15, ...q });
-  scribe(m, at, LETTERS[0], ink, { x: -0.55, y: 4.5, h: 0.74, fit: 5.5, seed: 21 }); scribe(m, at, LETTERS[1], ink, { x: 1.75, y: 2.75, h: 0.8, fit: 3.3, seed: 22 });
+  scribe(m, at, LETTERS[0], ink, { x: -0.55, y: 4.5, h: 0.74, fit: 5.5, seed: 21 }); scribe(m, at, LETTERS[1], ink, { x: 2.35, y: 2.75, h: 0.8, fit: 3.2, seed: 22 });
   tongues(m, g);
   // донышко туеса: рамка с поклоном, под ней чудовище
-  const L2 = { x: -10.8, z: Z0 + (ON.BARK + 1.7) * ON.D, a: -0.22 }, a2 = lying(g, L2, 0.12), oval = u => 4.6 * Math.sqrt(Math.max(0.004, 1 - (u / 5.25) ** 2)); leaf(m, a2, 10.4, 16, (k, u) => -oval(u), (k, u) => oval(u), { ...BONE, id: m.id() }); specks(m, a2, 7, 6, 14, 9); const in2 = { ...NIGHT, id: m.id() };
+  const L2 = { x: -10.8, z: Z0 + (ON.BARK + 1.7) * ON.D, a: -0.22 }, a2 = lying(g, L2, 0.12), oval = u => 4.6 * Math.sqrt(Math.max(0.004, 1 - (u / 5.25) ** 2)); leaf(m, a2, 10.4, 16, (k, u) => -oval(u), (k, u) => oval(u), { ...BONE, id: m.id() }); specks(m, a2, 7, 6, 14, 9); if (hot) charred(m, a2, 10.4, 7, 67, u => -oval(u), u => oval(u)); const in2 = { ...NIGHT, id: m.id() };
   scrawl(m, a2, [[[-2.6, 1.6], [2.7, 1.7], [2.75, 3.3], [-2.65, 3.25], [-2.6, 1.6]]], in2, { w: 0.11 }); scribe(m, a2, LETTERS[2], in2, { x: -2.3, y: 2.55, h: 0.56, fit: 4.7, seed: 31 }); scribe(m, a2, LETTERS[3], in2, { x: -2.3, y: 1.8, h: 0.56, fit: 4.7, seed: 32 });
   scrawl(m, a2, BEAST, in2, { w: 0.14, x: -4.1, y: -2.5, k: 0.52 }); scribe(m, a2, LETTERS[4], in2, { x: -1.5, y: -3.6, h: 0.66, fit: 3.4, seed: 33 });
 }
@@ -131,14 +133,14 @@ function tongues(m, g) {
   tongue(m, g, SOUTH, -8, 7.6, 7.4, 6, (at, o) => scrawl(m, at, man(3.7, 0.86, 7, 3, 0.3), o, { x: -3.7, y: 1, w: 0.18 }));
 }
 
-// ── ПИСАЛО ── костяное, с лопаткой на верхнем конце; воткнуто там, где кончается последний палец. Дрожит от шагов по плахам, а раз за проход соскальзывает — и у всадника палец лишний
+// ── ПИСАЛО ── костяное, потемневшее от рук, с лопаткой на верхнем конце; воткнуто там, где кончается последний палец, и отклонено от руки — счёт пальцев не заслоняет. Дрожит от шагов по плахам, а раз за проход соскальзывает — и у всадника палец лишний
 const KEY = 'ardet3d_onfim', BASE = 3; let have = null;
 export const fingers = () => { if (have === null) { have = BASE; try { const v = +localStorage.getItem(KEY); if (v >= BASE && v <= FINGERS.length) have = Math.floor(v); } catch (e) { /* не помнится */ } } return have; };
 const keep = n => { have = n; try { localStorage.setItem(KEY, String(n)); } catch (e) { /* не помнится */ } };
 const onBark = p => [LIE.u + LIE.k * p[0], LIE.v + LIE.k * p[1]], reach = (n, k) => { const f = FINGERS[n - 1]; return [mix(HAND[0], f[0], k), mix(HAND[1], f[1], k)]; };
 function stylus(m, g, n, k, sway) {
-  const at = lying(g, LIE), p = at(...onBark(reach(n, k)), 0.1), o = { ...BONE, id: m.id() };
-  m.push().move(...p).rotY(LIE.a).rotZ(-0.3 + sway).rotX(-0.22 + sway * 0.4);
+  const at = lying(g, LIE), p = at(...onBark(reach(n, k)), 0.1), o = { ...T(0.52), id: m.id() };
+  m.push().move(...p).rotY(LIE.a).rotZ(0.74 + sway).rotX(0.3 + sway * 0.4).scale(0.74);
   m.lathe([[0.02, 0], [0.16, 0.7], [0.22, 2.2], [0.24, 4.4], [0.16, 5.3], [0.3, 5.5], [0.3, 5.7], [0.14, 5.9]], 6, { ...o, smooth: true }); m.taper(-0.14, -0.1, 0.14, 0.1, 5.9, -0.62, -0.09, 0.62, 0.09, 6.5, o); m.taper(-0.62, -0.09, 0.62, 0.09, 6.5, -0.78, -0.05, 0.78, 0.05, 7.9, o); m.pop();
 }
 // лишние пальцы: на бересте и на поляне; k — насколько процарапан последний

@@ -193,7 +193,8 @@ function line(L, T, down, v, t, q) {
   if (l > 0.02 && l < 30) { const d = [dx / l, dy / l, dh / l]; if (M.dir) M.bend += (Math.min(1.2, Math.acos(cl(d[0] * M.dir[0] + d[1] * M.dir[1] + d[2] * M.dir[2], -1, 1)) / l) - M.bend) * 0.35; M.dir = d; M.v += (Math.min(v * 1.5 * (1 + M.bend / 0.06) ** (-1 / 3), 400) - M.v) * 0.4; }
   if (t < M.next) return; M.next = t + 0.028; if (t > M.beat) { M.lull = !M.lull; M.beat = t + R(...(M.lull ? W.lull : W.run)); M.to = R(...(M.lull ? W.ease : W.pull)); } M.sway += (M.to - M.sway) * 0.55;
   const w = M.v * M.sway, k = cl((w * W.fast / MSN.V0) ** 0.45, 0.34, 1.5), g = MSN.LV.doodle * cl((w / 70) ** 0.6, 0, 1.4) * T.press / 0.8;
-  L.lead.gain.setTargetAtTime(g, t, 0.02); L.wood.gain.setTargetAtTime(W.wood * g, t, 0.025); L.rate.setTargetAtTime(k, t, 0.03); L.whg.gain.setTargetAtTime(w > 60 ? 1.2 : 0, t, 0.08); L.wh.frequency.setTargetAtTime(2700 + 700 * k, t, 0.05); L.end = L.sure = t + 0.1;
+  // рука встала — звук отпускает сам: следующий шаг счёта отпускание снимет
+  for (const [P, v1, tau] of [[L.lead.gain, g, 0.02], [L.wood.gain, W.wood * g, 0.025]]) { P.cancelScheduledValues(t); P.setTargetAtTime(v1, t, tau); P.setTargetAtTime(0, t + 0.12, 0.03); } L.rate.setTargetAtTime(k, t, 0.03); L.whg.gain.setTargetAtTime(w > 60 ? 1.2 : 0, t, 0.08); L.wh.frequency.setTargetAtTime(2700 + 700 * k, t, 0.05); L.end = L.sure = t + 0.1;
 }
 // задумался — концом о стол, дважды: миг даёт счёт (margin.js nod → 'tap'), остриё в нём внизу; второй раз слабее
 function tuk(t, q) { const second = t - M.tuk < 0.5; M.tuk = t; one('tuk', { kinds: 4, k: (second ? 0.68 : 1) * (0.35 + 0.65 * nearOf(q.d)), rate: (second ? 1.03 : 1) * R(0.97, 1.03), pan: 0.7 * q.pan, back: 0.4 * q.back }); }

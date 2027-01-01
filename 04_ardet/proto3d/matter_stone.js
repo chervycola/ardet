@@ -71,7 +71,7 @@ vec4 stoneInk(vec4 o0, vec3 n, float tone, float l, float sh, float code, float 
   vec3 wm = vec3(vW.x + uWorld.x, vW.y, vW.z + uWorld.y), wp = STONE_R * wm;
   // свет: светило лежит на грани или нет — граница резкая; воздух светит сверху
   float nd = dot(n, uSunDir), S = obj < 0.0 ? shadowAt(vW + n * 0.8 + uSunDir * 0.5) : sh, on = smoothstep(0.02, 0.14, nd) * S;
-  float shade = mix(1.0, mix(0.40, 0.25 + 0.21 * smoothstep(-15.0, 125.0, vW.y - uEyeB.y), clamp((0.30 - uAmb) / 0.19, 0.0, 1.0)), uNightK) * (0.93 + 0.18 * n.y + (0.17 - 0.07 * uNightK) * dot(n.xz, normalize(uSunDir.xz)));
+  float shade = mix(1.0, mix(0.40, 0.25 + 0.21 * smoothstep(-15.0, 125.0, vW.y - uEyeB.y), clamp((0.30 - uAmb) / 0.19, 0.0, 1.0)), uNightK) * (0.93 + 0.18 * n.y + (0.17 - 0.07 * uNightK) * dot(n.xz, uSunDir.xz / max(length(uSunDir.xz), 1e-4)));
   shade *= 1.0 - 0.3 * (1.0 - uNightK) * smoothstep(0.92, 0.55, uSunDir.y);
   float V = mix(shade, mix(1.1, 0.55, uNightK), on * clamp(uSun / mix(0.4, 0.24, uNightK), 0.0, 1.0)) + (uNightK > 0.05 ? 0.8 * pointLightsN(vW, n) : 0.0);
   // огонь: камень не горит — чернеет языками снизу вверх, а где жара было больше всего, копоть выгорела и камень пережжён на известь: белые пятна в чёрном

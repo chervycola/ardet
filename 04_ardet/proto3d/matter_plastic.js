@@ -16,7 +16,7 @@ vec3 bow(vec3 p, vec4 B) {
   p.xz += vec2(cos(a), sin(a)) * B.z * 0.34 * s * y * y; p.y -= B.z * 0.15 * s * y * y * y; return p;
 }
 void main() {`;                                                                                      // верх тяжелеет, валится набок и оседает — чем выше, тем дальше; куда — решает место: соседние точки идут вместе, и вещь не рвётся
-const N = 10;                                                                                        // сколько ближних построек знает печать
+const N = 16;                                                                                        // сколько ближних построек и литых частей знает печать: лишняя берёт чужую краску. На западе девятого их пятнадцать в виду
 
 // общее вещи и печати. plasticOwn — чья точка: две постройки бок о бок входят друг в друга, след у них общий, а номера разные (в двух младших битах тона).
 // plasticRun — потёк: насколько он длиннее соседних и где точка поперёк него (−1…1); a — вдоль грани, единиц мира
@@ -43,7 +43,7 @@ vec4 plasticInk(vec4 o0, vec3 n, float tone, float l, float sh, float code, floa
 // общее своим проходам: чья точка, где она на вещи
 const KNOW = OWN + `
 const int PN = ${N};
-uniform vec4 uPlAt[PN], uPlBox[PN], uPlSt[PN], uPlKey[PN]; uniform float uPlN;                                      // след: середина (x, z), синус и косинус поворота · полширины, рост, полглубины, подошва · краска, свет на вещи, свет на земле, светится ли полоса
+uniform vec4 uPlAt[PN], uPlBox[PN], uPlSt[PN], uPlKey[PN]; uniform float uPlN;                                      // след: середина (x, z), синус и косинус поворота · полширины, рост, полглубины, подошва · краска (с четвертинкой — ничего не отражает), свет на вещи, свет на земле, светится ли полоса
 const vec3 GREEN = vec3(140.0, 198.0, 63.0) / 255.0;                                                   // единственная чужая: хромакей и зелень «выхода»
 bool plast(vec4 s) { return int(s.g * 255.0 + 0.5) == 17; }
 vec2 inAxes(vec2 d, vec2 sc) { return vec2(d.x * sc.y - d.y * sc.x, d.x * sc.x + d.y * sc.y); }          // вправо и вперёд, как стоит вещь
@@ -98,7 +98,7 @@ void main() {
   float d = depthAt(p), z = linZ(d), px = z * 2.0 * uTan.y / uRes.y; vec3 ray = rayOf(vec2(p) + 0.5), P = uEye + ray * z, v = normalize(ray); float far = length(ray) * z; vec3 n = calmN(p, d); if (dot(n, v) > 0.0) n = -n;
   // чья точка: ближний след
   int id = 0, mark = int(s.r * 255.0 + 0.5) & 3; float best = 1e18; vec3 q = vec3(0.0); for (int i = 0; i < PN; i++) { if (float(i) >= uPlN) break; vec2 l = inAxes(P.xz - uPlAt[i].xy, uPlAt[i].zw), e = max(abs(l) - uPlBox[i].xz, 0.0); float m = dot(e, e) + (plasticOwn(uPlKey[i].xy + uPlKey[i].zw) == mark ? 0.0 : 1e12); if (m < best) { best = m; id = i; q = vec3(l.x, P.y - uPlBox[i].w, l.y); } }
-  vec4 A = uPlAt[id], B = uPlBox[id], T = uPlSt[id]; int k = int(T.x + 0.5); float lamp = T.y, day = 1.0 - uNightK, yy = clamp(q.y / B.y, 0.0, 1.0), th = nz(p) - 0.5;
+  vec4 A = uPlAt[id], B = uPlBox[id], T = uPlSt[id]; int k = int(T.x + 0.5); bool blind = fract(T.x) > 0.1; float lamp = T.y, day = 1.0 - uNightK, yy = clamp(q.y / B.y, 0.0, 1.0), th = nz(p) - 0.5;
   float melt = s.a > 0.757 ? (s.a - 0.765) / 0.235 : 0.0, tone = melt > 0.0 ? 0.6 : clamp((s.a - 0.512) / 0.236, 0.0, 1.0);
   // ── лепка ── соседи по кругу: ниже плоскости грани — ребро, и нормаль заваливается к нему (фаска); выше — вогнутый угол, там темнее
   vec3 n1 = n, RX = uCamRot[0] * (2.0 * uTan.x / uRes.x), UY = uCamRot[1] * (2.0 * uTan.y / uRes.y); float rib = 0.0, dip = 0.0; const vec2 D8[8] = vec2[8](vec2(1.0, 0.0), vec2(0.7071, 0.7071), vec2(0.0, 1.0), vec2(-0.7071, 0.7071), vec2(-1.0, 0.0), vec2(-0.7071, -0.7071), vec2(0.0, -1.0), vec2(0.7071, -0.7071));
@@ -147,10 +147,10 @@ void main() {
     col = mix(col, BONE * mix(mix(0.30, 0.80, lamp), 1.0, day), (0.03 + 0.97 * pow(1.0 - nv, 4.0)) * mix(0.22, 0.34, day) * step(melt, 0.0));
     // блик: литьё чуть выпукло, поэтому окно на вещи одной меры — в четверть её ширины, откуда ни смотри, и сидит выше середины. Стоит оно в стороне городка: на стенах, что к нему спиной, его нет
     float m = clamp(min(hw, 0.5 * B.y), 14.0, 200.0), bend = 0.85 / m, hi = min(0.44 * B.y, 175.0); vec3 f0 = right * tan(clamp(cx * bend, -0.95, 0.95)) + upF * tan(clamp((q.y - hi) * bend, -0.95, 0.95)), r; vec2 te = normalize(uEye.xz - A.xy + 1e-3); f0 += normalize(n + vec3(te.x, 0.0, te.y) * 0.6 * smoothstep(90.0, 300.0, far)); r = reflect(v, normalize(f0)); float win = 0.0;      // издали литьё круглее своих граней, и косая грань тоже ловит окно; вблизи — честная грань
-    if (uHomeK > 0.0 && melt <= 0.0 && abs(n.y) < 0.62 && dot(n.xz, uToTown) > 0.10 && dot(r.xz, uToTown) > 0.80 * length(r.xz) && abs(r.y - 0.12) < 0.62 && evenAt(p, d)) { vec2 sk = vec2(cx, q.y) * 0.045; win = winAt(reflect(v, normalize(f0 + right * (sink(sk + 40.0) * 0.030) + upF * (sink(sk + 90.0) * 0.030))), 0.75 * px * (1.0 / far + 2.0 * bend)) * uHomeK * smoothstep(0.10, 0.30, dot(n.xz, uToTown)); }
+    if (uHomeK > 0.0 && !blind && melt <= 0.0 && abs(n.y) < 0.62 && dot(n.xz, uToTown) > 0.10 && dot(r.xz, uToTown) > 0.80 * length(r.xz) && abs(r.y - 0.12) < 0.62 && evenAt(p, d)) { vec2 sk = vec2(cx, q.y) * 0.045; win = winAt(reflect(v, normalize(f0 + right * (sink(sk + 40.0) * 0.030) + upF * (sink(sk + 90.0) * 0.030))), 0.75 * px * (1.0 / far + 2.0 * bend)) * uHomeK * smoothstep(0.10, 0.30, dot(n.xz, uToTown)); }
     col = mix(col, mix(CANDLE, BONE, day), win * mix(0.94, 0.90, day));
     // со спины в литье лежит другое — огонь края: тонкая нитка поперёк, где у выпуклой стены горизонт. Идёшь домой — вещи провожают ею
-    if (melt <= 0.0 && day < 0.98 && dot(n.xz, uToEdge) > 0.12 && abs(r.y) < 0.12 && evenAt(p, d)) { float w = max(0.016, 0.8 * px * (1.0 / far + 2.0 * bend)), hz = r.y - 0.012 - 0.020 * sink(vec2(atan(r.x, r.z) * 26.0, uTick * 0.012 * (1.0 - uCalm))); col = mix(col, mix(CINN, CANDLE, 0.55), smoothstep(w * 1.6, w * 0.4, abs(hz)) * smoothstep(0.15, 0.55, dot(normalize(r.xz + 1e-4), uToEdge)) * smoothstep(0.12, 0.35, dot(n.xz, uToEdge)) * smoothstep(3500.0, 1200.0, uEdgeD) * (0.62 - 0.35 * lamp) * (1.0 - day)); }
+    if (!blind && melt <= 0.0 && day < 0.98 && dot(n.xz, uToEdge) > 0.12 && abs(r.y) < 0.12 && evenAt(p, d)) { float w = max(0.016, 0.8 * px * (1.0 / far + 2.0 * bend)), hz = r.y - 0.012 - 0.020 * sink(vec2(atan(r.x, r.z) * 26.0, uTick * 0.012 * (1.0 - uCalm))); col = mix(col, mix(CINN, CANDLE, 0.55), smoothstep(w * 1.6, w * 0.4, abs(hz)) * smoothstep(0.15, 0.55, dot(normalize(r.xz + 1e-4), uToEdge)) * smoothstep(0.12, 0.35, dot(n.xz, uToEdge)) * smoothstep(3500.0, 1200.0, uEdgeD) * (0.62 - 0.35 * lamp) * (1.0 - day)); }
     // живой огонь рядом греет
     float hot = 0.0; if (day < 0.98) for (int i = 0; i < 8; i++) { vec3 u = uLights[i].xyz - P; float a = max(0.0, 1.0 - dot(u, u) / max(uLights[i].w * uLights[i].w, 1.0)); if (a > 0.0) hot += uLightK[i] * a * a * (0.25 + 0.75 * max(dot(n1, normalize(u)), 0.0)); }
     col += H * vec3(1.05, 0.72, 0.42) * clamp(hot, 0.0, 1.0) * 0.55 * (1.0 - day) * (1.0 - 0.6 * lamp);
@@ -228,6 +228,9 @@ export function paintOf(name, x, z) { const q = ONE.find(o => o[0] === name && M
 
 // сколько придорожной вещи уже сгорело, 0…1: burn — её мера огня, H — рост (срез идёт тем же ходом: burnlook.js). Постройка не сгорает, а оплывает — у неё ноль всегда
 export const goneK = (front, burn, H) => { const k = Math.max(0, Math.min(1, (front - burn) / (BURN_LAG + H))); return k > 0 ? k * k * (3 - 2 * k) : 0; };
+// где литьё ничего не отражает: у ворот с факелом (way3_lighter.js). Блик стоит посреди лица, а у них посреди лица — проезд: от окна остаются обрезки по своду, от огня края — ломаная. Ночью то и другое рыжее, и погасший факел
+// всё горит: осколком над свечой, полоской на самой свече. Печать узнаёт их по четвертинке к краске
+const BLIND = /(^|:)path_lighter_(gate|rod)$/;
 const sense = makeSense(), at = new Float32Array(N * 4), box = new Float32Array(N * 4), st = new Float32Array(N * 4), key = new Float32Array(N * 4), go = new Float32Array(N);
 // где вещь на листе: рамка её ящика с запасом pad (единиц мира) в точках кадра; null — не видна
 function frameOf(VP, q, pad, w, h) {
@@ -262,7 +265,7 @@ export default { id: 5, name: 'plastic', ink: INK,
     let near = null, wide = null, n = 0;
     for (const t of L) {
       const q = t.q, l = sense.lamps.get(t.key) || { k: 0, f: 0, glow: 0 }, a = frameOf(F.VP, { ...q, hw: q.ax, hd: q.az, y: q.y - q.ay, H: q.H + q.ay }, l.hot ? 0.36 * q.H : 3, w, h), b = frameOf(F.VP, q, Math.max(l.f > 0.01 ? 200 + 0.25 * q.hw : 0, Math.min(240, 0.26 * q.H + 0.30 * Math.max(q.hw, q.hd))), w, h); if (!a && !b) continue;      // не на листе — и не считаем
-      at.set([q.x, q.z, q.sn, q.cs], n * 4); box.set([q.hw, q.H, q.hd, q.y], n * 4); st.set([t.S.plInk, l.k, l.f, l.glow], n * 4); key.set([t.S.at[0], t.S.at[1], W[0], W[1]], n * 4); go[n] = t.road ? goneK(F.front, q.burn, q.H) : 0; near = join(near, a); wide = join(wide, b); n++;
+      at.set([q.x, q.z, q.sn, q.cs], n * 4); box.set([q.hw, q.H, q.hd, q.y], n * 4); st.set([t.S.plInk + (BLIND.test(t.S.name || '') ? 0.25 : 0), l.k, l.f, l.glow], n * 4); key.set([t.S.at[0], t.S.at[1], W[0], W[1]], n * 4); go[n] = t.road ? goneK(F.front, q.burn, q.H) : 0; near = join(near, a); wide = join(wide, b); n++;
     }
     if (!n) return null; const nums = { uPlN: n }, heat = F.heat > 0 ? heatAmp(F.heat, !!now.calm) : 0, e = heat ? fireSide(F.rim, F.rimR) : [0, 0, 0];
     if (wide) lay(K, F, 'plasticCast', null, wide, nums);
