@@ -114,9 +114,11 @@ const RUG = { W: 27, F: 23, B: -24 };
 function carpet(m, G) {
   const { W, F, B } = RUG, nx = 12, nz = 10, y = (x, z) => G(x, z) + 0.35, edge = m.id(), a = m.id(), b = m.id(), Q = (x0, x1, z0, z1, o) => m.quad([x0, y(x0, z1), z1], [x1, y(x1, z1), z1], [x1, y(x1, z0), z0], [x0, y(x0, z0), z0], o);
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const rim = i === 0 || j === 0 || i === nx - 1 || j === nz - 1, in2 = !rim && (i === 1 || j === 1 || i === nx - 2 || j === nz - 2); Q(mix(-W, W, i / nx), mix(-W, W, (i + 1) / nx), mix(B, F, j / nz), mix(B, F, (j + 1) / nz), rim ? { ...NIGHT, id: edge } : in2 ? T(0.72, { id: a }) : T(0.3, { id: b })); }
-  // ромбы по кайме и узор поля — костью
-  const star = (x, z, r, o, up = 0.12) => m.poly([[0, 1.25], [1, 0], [0, -1.25], [-1, 0]].map(([a, b]) => [x + a * r, y(x + a * r, z + b * r) + up, z + b * r]), o), bo = { ...BONE, id: m.id() }, ni = { ...NIGHT, id: m.id() };
-  for (let i = 0; i < 12; i++) for (const z of [B + 2.35, F - 2.35]) star(mix(-W, W, (i + 0.5) / 12), z, 1.5, bo); for (let j = 1; j < 9; j++) for (const x of [-W + 2.25, W - 2.25]) star(x, mix(B, F, (j + 0.5) / 10), 1.5, bo); for (const [x, z] of [[-17, 13], [17, 13], [-17, -14], [17, -14], [-17, 0], [17, 0]]) { star(x, z, 3.2, bo); star(x, z, 2.1, ni, 0.2); star(x, z, 1.1, bo, 0.28); } for (const x of [-9, 0, 9]) { star(x, 14, 2.4, bo); star(x, 14, 1.3, ni, 0.2); }
+  // зубцы по кайме и клетка в клетке по полю — костью; ромбов здесь нет (слово автора)
+  const on = (P, o, up = 0.12) => m.poly(P.map(([x, z]) => [x, y(x, z) + up, z]), o), cell = (x, z, r, o, up) => on([[x - r, z + r], [x + r, z + r], [x + r, z - r], [x - r, z - r]], o, up), bo = { ...BONE, id: m.id() }, ni = { ...NIGHT, id: m.id() }, h = 1.7, l = 3.5;
+  for (let i = 0; i < 12; i++) { const x = mix(-W, W, (i + 0.5) / 12); on([[x - h, B + 0.6], [x, B + l], [x + h, B + 0.6]], bo); on([[x + h, F - 0.6], [x, F - l], [x - h, F - 0.6]], bo); }
+  for (let j = 1; j < 9; j++) { const z = mix(B, F, (j + 0.5) / 10); on([[-W + 0.6, z + h], [-W + l, z], [-W + 0.6, z - h]], bo); on([[W - 0.6, z - h], [W - l, z], [W - 0.6, z + h]], bo); }
+  for (const [x, z] of [[-17, 13], [17, 13], [-17, -14], [17, -14], [-17, 0], [17, 0]]) { cell(x, z, 2.9, bo); cell(x, z, 1.95, ni, 0.2); cell(x, z, 1, bo, 0.28); } for (const x of [-9, 0, 9]) { cell(x, 14, 2.2, bo); cell(x, 14, 1.2, ni, 0.2); }
   for (let i = 0; i < 40; i++) for (const [z, s] of [[B, -1], [F, 1]]) { const x = mix(-W, W, (i + 0.5) / 40), l = 1.6 + 0.5 * roll(i, s + 3), dx = 0.4 * (roll(i, s + 7) - 0.5), P = [[x - 0.2, y(x, z), z], [x + 0.2, y(x, z), z], [x + dx + 0.1, y(x + dx, z + s * l) - 0.1, z + s * l], [x + dx - 0.1, y(x + dx, z + s * l) - 0.1, z + s * l]]; m.quad(...(s > 0 ? [P[3], P[2], P[1], P[0]] : P), ni.id ? { ...BONE, id: ni.id } : bo); }
 }
 // трубка: прислонена к углу, не курится
