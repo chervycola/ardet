@@ -1,7 +1,7 @@
 // АТЛАС МИРА · история: когда у вещи впервые появились имя, нынешний осмотр, разговор, дело и форма в объёме.
 // Один проход по истории правок (git log -p): у каждой правки собираем добавленные строки и ищем в них начала текстов.
 // node atlas/history.mjs → atlas/history.json. Дату даёт правка, где строка впервые встретилась; переезд файла дату не двигает.
-import { spawn } from 'node:child_process'; import { writeFileSync } from 'node:fs'; import { createInterface } from 'node:readline'; import path from 'node:path';
+import { spawn } from 'node:child_process'; import { writeFileSync, readFileSync, existsSync } from 'node:fs'; import { createInterface } from 'node:readline'; import path from 'node:path';
 import { collect, ROOT } from './collect.mjs';
 const d = await collect(), piece = t => { const s = String(t || '').split('\n').find(q => q.trim().length > 8); if (!s) return null; const q = s.split(/["'`\\]/).sort((a, b) => b.length - a.length)[0].trim().slice(0, 40); return q.length < 8 ? null : q; };
 const want = []; const add = (id, k, s) => { if (s) want.push({ id, k, s }); };
@@ -12,5 +12,6 @@ const flush = () => { if (!date || (!a.length && !b.length)) return; const A = a
 // HIST — полная копия истории, если эта обрезана: git clone --bare --filter=blob:limit=450k --single-branch <адрес> <папка>; HIST=<папка> node atlas/history.mjs
 const HIST = process.env.HIST, g = spawn('git', [...(HIST ? ['--git-dir=' + HIST] : []), 'log', ...(HIST ? ['main'] : []), '--reverse', '--format=%x01%ad', '--date=short', '-p', '--unified=0', '--no-color', '--no-ext-diff', '--', ':(top,glob)**/*.js', ':(top,exclude,glob)**/build/**', ':(top,exclude,glob)**/site/**', ':(top,exclude,glob)**/node_modules/**', ':(top,exclude,glob)**/test/**', ':(top,exclude,glob)**/proto3d/main.js'], { cwd: ROOT });
 let into = null; for await (const l of createInterface({ input: g.stdout, crlfDelay: Infinity })) { if (l.charCodeAt(0) === 1) { flush(); date = l.slice(1, 11); n++; continue; } if (l.startsWith('+++ ')) { into = /proto3d\//.test(l) ? b : a; continue; } if (l[0] === '+' && into && l.length < 60000) into.push(l.slice(1)); } flush();
+{ const f = path.join(ROOT, 'atlas/history.json'), was = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}; for (const k of Object.keys(was)) if (/^path_/.test(k) && !got[k]) got[k] = was[k]; }      // вещи путей молчат, по словам их не найти: день формы вписан рукой
 writeFileSync(path.join(ROOT, 'atlas/history.json'), JSON.stringify(got)); console.log('правок', n, 'искали', want.length, 'нашли', want.length - left.length, 'не нашли', left.slice(0, 8).map(w => w.id + '·' + w.k + '·' + w.s).join(' | '));
 const M = {}; for (const h of Object.values(got)) for (const [k, v] of Object.entries(h)) { const m = v.slice(0, 7); (M[m] = M[m] || {})[k] = (M[m][k] || 0) + 1; } console.log(M);
