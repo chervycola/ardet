@@ -1,13 +1,14 @@
 node_modules/
 hunt-runs/
 # build/: в git идут только страницы для сайта и README —
-#   index.html, mobile.html — игра в объёме;
+#   index.html, mobile.html — игра в объёме; auto.html — дверь в автобегалку (index.html?auto=1);
 #   2d/ — прежняя игра в своей папке (index.html, mobile.html, ardet.html).
 # Листы площадки (liaison, proto3d, ardet3d и их *-preview), build/sheet/, build/assets/ — нет.
 build/*
 !build/README.md
 !build/index.html
 !build/mobile.html
+!build/auto.html
 !build/2d/
 build/2d/*
 !build/2d/index.html

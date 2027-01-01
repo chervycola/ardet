@@ -12821,6 +12821,8 @@ await (await import('./grain.mjs')).default({ test: (name, fn) => test('спор
 await (await import('./oil.mjs')).default({ test: (name, fn) => test('бензин · ' + name, () => { const LS = globalThis.localStorage, m = new Map(); globalThis.localStorage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; try { fn(); } finally { globalThis.localStorage = LS; } }), ok, eq, near, fireGame, W });
 await (await import('./eatsound.mjs')).default({ test: (name, fn) => test('спорынья · звук · ' + name, fn), ok, eq, near, tapeAudio: heardOn });
 await (await import('./eatghost.mjs')).default({ test: (name, fn) => test('сгоревшее целым · ' + name, fn), ok, eq, near, fireGame, W });                    // дома, которых нет (proto3d/eatghost.js)
+// ── АВТОБЕГАЛКА (?auto=1; proto3d/autorun.js; weave/AUTORUN_2027-01-01.md) ──
+await (await import('./autorun.mjs')).default({ test: (name, fn) => test('автобегалка · ' + name, () => { const LS = globalThis.localStorage, m = new Map(); globalThis.localStorage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; try { fn(); } finally { globalThis.localStorage = LS; } }), ok, eq, near, fireGame, W, BURN: BURN_ });
 
 console.log(`${pass}/${pass + fail} passed`);
 if (fail) process.exit(1);

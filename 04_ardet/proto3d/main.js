@@ -74,6 +74,7 @@ import { woodOut } from './matter_wood.js';             // деревянное 
 import { EAT, LONG, makeTrip, gazeOf } from './eattrip.js';     // съел спорынью: ход (печать — grainprint.js, хлеб — way3_beard.js)
 import { BEARD, MEAL } from './way3_beard.js';
 import { GH, makeGhosts, cutsOf, sheetOf } from './eatghost.js';   // и сгоревшее, что он видит целым
+import { autoOn, makeAuto } from './autorun.js';         // автобегалка (?auto=1): странник идёт сам, автор бросает в окно треки
 import { eatSound, threadsAt } from './eatsound.js';     // и как он слышит: крышка, голоса нитей, щелчок вместо шага, петух
 import { LOOKS, lookOf } from './looks.js';             // рисовки колец: у места свой способ изображать (слово автора 29.12)
 import { isMemory } from './burnwords.js';             // места памяти: их в любой рисовке печатает прежняя рука
@@ -550,7 +551,7 @@ function earNow() {
   return HO;
 }
 // слушает ли сам странник: сел к огню — через две секунды, встал на месте — через девять; пошёл — отпустило. За огнём лента не отпускает: брейнрот там слышен без перерыва
-const listening = raw => (UND || cart ? 0 : raw && raw.id === 'brainrot' && rot.level > 5 ? 1 : smooth((stoodFor - (S.seated ? 2 : 9)) / 2));
+const listening = raw => (UND || cart ? 0 : raw && raw.id === 'brainrot' && rot.level > 5 ? 1 : smooth((stoodFor - (S.seated ? 2 : AUTO ? 3 : 9)) / 2));      // автобегалка стоит у вещи секунд десять и обходит её дугой: слушает она уже с третьей
 const CLOCK = TK === null && (GAME ? qn('clock', 1) !== 0 : qn('clock', 0) > 0);
 SKYG.skyFlags(Q);                                        // ?rain=first|copy|storm|0…1|off&rainT=сек · ?noon=1|0…1|off&noonT=сек · ?wet=0…1 · ?first=done
 // под открытым ли небом; занят ли странник тем, от чего погода отвлекать не станет
@@ -814,6 +815,7 @@ function glassReload() {
   RIDE.cut(); try { if (TRIP.on) sessionStorage.setItem(TRIP_KEY, JSON.stringify({ t: TRIP.t, at: Date.now() / 1000 })); } catch (e) { /* не помнится — отпустило */ }
   saveBurn(); try { const at = !S.held && !S.fall && !S.wake && !UND && !(cart && !cart.game) && !HST.inside;   // ехал в вагонетке — встанет там, где спустился
   sessionStorage.setItem(BLACK.KEY, blackNote(black, epoch(), at ? { x: S.x, y: S.y, yaw: S.yaw, phase: S.phase } : { x: NaN, y: NaN, yaw: 0, phase: S.phase })); } catch (e) { /* не помнится — проснётся дома */ }
+  if (AUTO && !AUTO.bye()) return;                        // автобегалка после обновления идёт дальше без нажатия; обновляется всё время — стоит и говорит причину
   location.reload();
 }
 function glassStep(dt) {
@@ -834,6 +836,7 @@ function glassStep(dt) {
 // секунды подряд — причина строкой: с чужого телефона журнала не прочесть
 function frameFail(e) {
   if (++badFrames === 1) setTimeout(() => { throw e; }, 0);
+  if (AUTO && badFrames === 90) glassReload();            // смотреть некому — поднимается сама
   if (badFrames === 120) { const el = $('p3load'); if (el) { el.hidden = false; el.textContent = 'кадр не печатается: ' + (e && e.message || e); } }
 }
 // ?diag=1 — что за телефон и что с картиной, строками поверх кадра: снимок экрана вместо журнала браузера
@@ -3277,7 +3280,8 @@ function soundStep(going) {
 }
 function step(dt) {
   S.t += dt;
-  if (HEAR_ON) { const raw = earNow(); stoodFor = !S.seated && Math.hypot(S.vx, S.vz) > 2 ? 0 : stoodFor + dt; heardStep(dt, raw, S.t * 60, !!S.fall, HEAR_ALL ? 1 : listening(raw)); }
+  if (AUTO) { AUTO.tick(dt); if (S.busy) return; }        // автобегалка: что играет, куда идти и куда смотреть
+  if (HEAR_ON) { const raw = earNow(); stoodFor = !S.seated && Math.hypot(S.vx, S.vz) > (AUTO ? 30 : 2) ? 0 : stoodFor + dt; heardStep(dt, raw, S.t * 60, !!S.fall, HEAR_ALL ? 1 : listening(raw)); }
   if (S.fall) { lookLag(dt); fallStep(dt); return; }      // падаешь: мир стоит — ни часов, ни шва, ни хода; оглядеться можно
   if (CLOCK) { const ph0 = S.phase; S.phase = clockStep(S.phase, dt, W.DAY_LEN); if (S.phase < ph0 - 0.5) { TALK.talkNextDay(); DEEDS.nextDay(); } }
   weatherStep(dt);
@@ -3313,6 +3317,7 @@ function step(dt) {
   lookLag(dt);
   if (stick.on) { const l = Math.hypot(stick.dx, stick.dy), g = l < 0.12 ? 0 : Math.pow((l - 0.12) / 0.88, 1.5) / l;   // у середины — мягче: мёртвая зона и кривая
     f += -stick.dy * g; s += stick.dx * g; }
+  if (AUTO) [f, s] = AUTO.walk(f, s);                     // ноги автобегалки — те же f и s, что у клавиш
   if (talk) { f = 0; s = 0; }                             // говорят стоя (как в прежней игре): уйти — «Уйти» или Esc; ход не поднимает сидящего и внизу не считается
   if (UND) { const moved = Math.hypot(f, s) > 0.01 || Math.hypot(S.vx, S.vz) > 3; if (UND.ride) { f = 0; s = 0; } underStep(dt, moved); if (!UND) return; }
   else { pithosStep(dt, Math.hypot(f, s) > 0.01 || Math.hypot(S.vx, S.vz) > 3);
@@ -4442,8 +4447,18 @@ function patchLook(id, text) {
 const fallGone = () => { if (S.fall && GAME && FALL_Q === null) fallNote(); };
 addEventListener('pagehide', () => { fallGone(); saveBurn(); savePost(); });            // закрыл — огонь ждёт: наигранное записано
 document.addEventListener('visibilitychange', () => { if (document.hidden) { fallGone(); saveBurn(); savePost(); } });                            // свёрнутый браузер телефон закрывает и без pagehide
+// ── АВТОБЕГАЛКА (?auto=1; autorun.js, weave/AUTORUN_2027-01-01.md) ── странник идёт сам, автор бросает в окно треки (слово автора 01.01.2027). Здесь — только её глаза и руки: те же упоры, те же дела, тот же шов. Без ключа — null, и ничего не меняется
+const AUTO = GAME && autoOn(Q) ? makeAuto({ S, W, keys, calm: CALM, hst: HST, act: ACT, heart: HEART, tour: TOUR, holds, inSlab, sideOf, linesAt, sceneOf, foot: footY, ground: groundY, outward: outwardAt, talkNext, choose: talkChoose, closeLook: () => closeLook(), sit: seat => sitDown(seat),
+  now: () => ({ seam, talk, lid, live, blockers, targets, solids: solidLocs, arch: archAt, mid: [CX, CY], zone: curZone, next: seam ? zoneOf(S.x, S.y) : curZone, sheet: sheetOn(), drag: hand.drag, dog: edgeWOut, und: !!UND || !!cart }), fire: (x, y) => edgeBlocked(edgeSt, x, y), open: () => edgeSt.open > 0.8, audio: () => window.ArdetAudio || null, jump: autoJump }) : null;
+// перенос — тем же швом, что между эпохами: ткань повернулась, и за ней другое место. to — 'wake', 'fire' или точка { x, y }
+function autoJump(to, yaw) {
+  if (S.busy || seam || S.fall || cart || lid.to > 0) return false; closeLook(); dropFocus(); RIDE.cut(); S.wake = null; S.seated = false; S.vx = S.vz = 0;
+  if (UND) { lid = { v: lid.v, to: 1, sp: 1.2, say: null, go: typeof to === 'string' ? to : 'xy:' + Math.round(to.x) + ',' + Math.round(to.y) }; return true; }      // из подземелья, куда сошёл автор, — под веком, как увозит поезд
+  if (yaw !== null) { S.yaw = yaw; S.pitch = 0; }
+  seamStart('ring'); Object.assign(seam, { stage: 'under', k: 1 }); if (typeof to !== 'string') return moveTo(to, false); edgeReset(); loadScene(to).catch(fail); return true;
+}
 const HOOKS = {
-  W,
+  W, auto: AUTO,
   ready: () => worldUp && !S.busy,
   // вошёл с заглавной: мир пошёл; проснулся в доме — пробуждение начинается сейчас, а не с загрузкой листа
   enter: ({ quiet }) => { S.held = false; $('p3c').tabIndex = 0; if (S.wakeDue && !quiet) S.wake = wakeNow(); S.wakeDue = false; if (quiet) burnStay(); },

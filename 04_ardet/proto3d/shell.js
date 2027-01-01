@@ -15,6 +15,7 @@
 import { initTitle } from '../src/ui/title.js';
 import { initLiaison, liaisonOn, isLiaisonOpen } from '../src/ui/liaison.js';
 import { ringTrack } from './seam.js';
+import { initAutoUi } from './autoui.js';                // автобегалка (?auto=1): опись треков, строка, файлы в окно
 import { unlock } from './undersound.js';               // звук мира — в том же жесте, что и эфир
 
 export const gameOn = () => typeof window !== 'undefined' && !!window.ARDET_3D;
@@ -141,6 +142,7 @@ export function initShell(h) {
   if (typeof window.__fallInOff === 'function') { try { window.__fallInOff(); } catch (e) { /* ловить больше нечего */ } }
   if (window.__fallIn && title) title.go(true);
 
+  if (h.auto) initAutoUi(h, { entered: () => entered });      // странник идёт сам (autorun.js): своя опись эфира, без неё здесь ничего не меняется
   if (h.black && h.black()) back({ here: true });            // браузер забирал видеокарту, страница обновилась сама (blackout.js)
 
   // связь с канцелярией — тот же модуль, что в интерактивной версии

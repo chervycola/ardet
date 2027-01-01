@@ -42,6 +42,8 @@ function assetFiles(root = 'assets') {
 }
 // страницы: путь в build/ — он же путь на сайте
 const PAGES = ['index.html', 'mobile.html', `${OLD}/index.html`, `${OLD}/mobile.html`];
+// дверь в автобегалку (build.js AUTO_DOOR): не страница игры, а переход на неё с ?auto=1
+const DOORS = ['auto.html'];
 // что шапка страницы ищет от себя (значки, предзагрузка заглавной): пути вида assets/… из её <head>
 function headAssets(html) {
   const head = html.slice(0, html.indexOf('</head>') + 1 || 4000);
@@ -69,6 +71,7 @@ function run() {
     bytes += n; list.push([path.relative(OUT, dst), n]);
   };
   for (const p of PAGES) put(path.join('build', p), path.join(OUT, p));
+  for (const p of DOORS) if (fs.existsSync(path.join('build', p))) put(path.join('build', p), path.join(OUT, p));
   // прежней игре — её значки и заглавная рядом: шапка страницы зовёт их от себя
   for (const a of headAssets(fs.readFileSync(path.join('build', OLD, 'index.html'), 'utf8'))) if (fs.existsSync(a)) put(a, path.join(OUT, OLD, a));
   // мир текстом — для читающих без глаз (prototype/walk, дверь из <noscript> заглавной)

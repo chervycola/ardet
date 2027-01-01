@@ -271,6 +271,9 @@ function titleCss() {
 // Полный экран и поворот — телефону, по условию его вёрстки (В7 критики 22.12), как в shell.js go
 const WAIT_SAY = (fs.readFileSync(path.join(__dirname, 'proto3d/shell.js'), 'utf8').match(/\nexport const WAIT_SAY = '([^'\n]+)';/) || [])[1];
 if (!WAIT_SAY) throw new Error('в proto3d/shell.js не найдены слова строки ожидания (WAIT_SAY)');
+// автобегалка (?auto=1): её самое раннее — первым в теге треков, раньше их самих и бандла (proto3d/autoearly.js — что и зачем); какие треки уже лежат в assets/music, знает сборка
+const MUSIC = fs.existsSync(path.join(__dirname, 'assets/music')) ? fs.readdirSync(path.join(__dirname, 'assets/music')).filter(f => /\.mp3$/.test(f)).sort() : [];
+const EARLY_AUTO = fs.readFileSync(path.join(__dirname, 'proto3d/autoearly.js'), 'utf8').replace(/^\s*\/\/[^\n]*\n/gm, '').replace('/* __MUSIC__ */', () => MUSIC.map(f => JSON.stringify(f)).join(',')).trim();
 const EARLY_GO = "(function(){var b=document.getElementById('entry-btn'),a=document.getElementById('entry-art'),w=null;if(!b)return;"
   + "function go(){if(window.__fallIn||(window.__p3&&window.__p3.error))return;window.__fallIn=true;b.classList.add('on');"
   + "if(a&&!w){w=document.createElement('div');w.id='entry-wait';w.setAttribute('role','status');w.textContent=" + JSON.stringify(WAIT_SAY) + ";a.appendChild(w);}"
@@ -278,6 +281,10 @@ const EARLY_GO = "(function(){var b=document.getElementById('entry-btn'),a=docum
   + "function key(e){var k=(e.key||'').toLowerCase();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||(k!=='enter'&&k!==' '&&k!=='e'&&k!=='\u0443'))return;e.preventDefault();go();}"
   + "b.addEventListener('click',go);document.addEventListener('keydown',key);"
   + "window.__fallInOff=function(){b.removeEventListener('click',go);document.removeEventListener('keydown',key);};})();";
+// дверь в автобегалку: маленькая страница рядом с index и mobile — ведёт на index.html?auto=1, свои ключи адреса (ui=0) несёт с собой
+const AUTO_DOOR = '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>ARDET · автобегалка</title>'
+  + '<script>(function(){var q=new URLSearchParams(location.search);q.set("auto","1");location.replace("index.html?"+q);})();</script>'
+  + '<noscript><meta http-equiv="refresh" content="0;url=index.html?auto=1"></noscript></head><body style="background:#0D0B0A;color:#D9CFB8;font:16px Georgia,serif;padding:24px"><a style="color:inherit" href="index.html?auto=1">автобегалка</a></body></html>\n';
 function renderArdet3d(js, site = false) {
   const stamp = buildStamp();
   const entry = (TEMPLATE.match(/<div id="entry">[\s\S]*?<div id="build-stamp"><\/div><\/div>/) || [''])[0];
@@ -289,7 +296,7 @@ function renderArdet3d(js, site = false) {
     + (site ? `window.ARDET_SITE=1;console.log('[оттиск]', '${stamp}');`
       : `window.ARDET_LIAISON=1;window.ARDET_BUILT_AT=${Date.now()};window.ARDET_MUSIC_BASE='assets/music/';`)
     + `window.ARDET_RADIO_TOP='calc(12px + env(safe-area-inset-top, 0px))';window.ARDET_RADIO_RIGHT='calc(12px + env(safe-area-inset-right, 0px))';window.ARDET_RADIO_NOTIP=1;`;
-  const audio = fs.readFileSync('src/audio/ardet-tracks.js', 'utf8').replace(/<\/script>/gi, '<\\/script>');
+  const audio = EARLY_AUTO + '\n' + fs.readFileSync('src/audio/ardet-tracks.js', 'utf8').replace(/<\/script>/gi, '<\\/script>');
   let page = fs.readFileSync('proto3d/page.html', 'utf8');
   const swap = (re, to) => { if (!re.test(page)) throw new Error('в proto3d/page.html нет места: ' + re); page = page.replace(re, () => to); };
   swap(/<title>[^<]*<\/title>/, '<title>Ardet 3D</title>');
@@ -325,6 +332,7 @@ async function buildArdet3d() {
   const sitePage = renderArdet3d(js, true);
   fs.writeFileSync('build/index.html', sitePage);
   fs.writeFileSync('build/mobile.html', sitePage);
+  fs.writeFileSync('build/auto.html', AUTO_DOOR);
   console.log(`✓ build/index.html + mobile.html (${Math.round(Buffer.byteLength(sitePage) / 1024)} KB) — игра в объёме для сайта: без строки записок, с шапкой игры`);
 }
 
@@ -351,7 +359,7 @@ function withOpis(html) {
 
 // чистые части — проверкам (test/proto3d.mjs): шапку прежней игры они сверяют по сборке, а не по её странице в git — та
 // пересобирается не каждой сборкой (node build.js --proto3d --ardet3d её не трогает)
-module.exports = { SITE_URL, fontsCss, fillHead, HEAD_SITE, HEAD_OLD, FONT_SHEET, EARLY_GO };
+module.exports = { SITE_URL, fontsCss, fillHead, HEAD_SITE, HEAD_OLD, FONT_SHEET, EARLY_GO, EARLY_AUTO, AUTO_DOOR };
 
 if (require.main === module) (async () => {
   if (PROTO3D || ARDET3D) { if (PROTO3D) await buildProto3d(); if (ARDET3D) await buildArdet3d(); return; }
