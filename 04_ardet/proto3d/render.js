@@ -27,6 +27,7 @@ import { RING_EDGE } from '../src/world/disc.js';                 // гарь: �
 import { LAND_GLSL } from './burnpath.js';                            // и даль от костра по мере огня — земле
 import { BURN_LAG, GAP_UP } from './burnlook.js';                // костёр растёт: за сколько пути огня вещь догорает
 import { makeMarginPrint } from './marginprint.js';                          // за огнём во второй раз — тетрадный лист (margin.js)
+import { OIL_GLSL, OIL_PRINT_GLSL, OIL, oilUniform } from './oilfilm.js';       // ядовитая вода: бензиновая плёнка на лужах и озере
 import { WET_GLSL, POOL_GLSL, makeRain, ROOF, DRYN, BLUE } from './rainfall.js';   // дождь: мокрая земля и лужи — в шейдерах сцены, капли — поверх оттиска
 import { moonAt } from './moon.js';                     // где луна в кадре: её потёки печатаются в точках кадра
 import { NOON_DECL, NOON_KICK, NOON_PRINT } from './noonink.js';   // красный полдень: как киноварь берёт лист
@@ -274,6 +275,7 @@ uniform float uHasDecal, uHasHeight, uNight, uStep, uLines;
 // z — ночь дороги (0 днём … 1 ночью: nightRoadKey — по свету кадра), w — у яруса есть полотно
 uniform sampler2D uRoad, uRoadDay, uLand;
 uniform vec4 uNR;
+uniform float uScan;                                       // съел спорынью до конца: сканеру нужна кромка дороги
 uniform vec2 uNRo;                                         // середина сцены в мире (x, y·ZS): перо стоит на мире, а не на сцене
 float nrHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 #endif
@@ -296,7 +298,8 @@ ${BURN_GLSL}
 ${LAND_GLSL}
 ${WET_GLSL}
 ${POOL_GLSL}
-uniform float uBurn, uBreath;                                       // горит ли что-то на этом ярусе; дыхание углей, 0…1
+${OIL_GLSL}
+uniform float uBurn, uBreath;                                       // горит ли что-то на этом ярусе (2 — горит, а земля позади огня прежняя: сгоревшее видно целым, eatghost.js); дыхание углей, 0…1
 void main() {
   if (inHole(vW.xz, uBurn > 0.5 ? uFront - vB : -1e9)) discard;
   float tone = texture(uTone, vUV).r;
@@ -344,7 +347,7 @@ void main() {
 #ifdef NIGHT_ROAD
       way = max(dayRoad, road);                                      // дорога не горит — только сереет
 #endif
-      code = 0.0; tone = mix(min(tone, ash), tone * 0.62, way);
+      if (uBurn < 1.5) { code = 0.0; tone = mix(min(tone, ash), tone * 0.62, way); }
     }
   }
   // дождь (rainfall.js): первые капли ложатся тёмными точками, потом темнеет вся земля; под крышей и у костра сухо. gl — лужа: глубже нуля — вода
@@ -390,13 +393,19 @@ void main() {
     if (nrHash(floor(wp / 5.0) + 11.0) < pen) code = lum < 0.42 ? 0.4 : 0.2;
   }
 #endif
-  // лужа: у подлинника — дневное небо, у оттиска — чистая бумага (отражение не копируется); кромка и круги от капель — линией ночи
-  if (gl.x > 0.0 && back < 0.0) {
+  // лужа: у подлинника — дневное небо, у оттиска — бензин (oilfilm.js: дождь токсичный, а отражение не копируется); кромка — линией
+  if (gl.x > 0.0 && (back < 0.0 || uBurn > 1.5)) {
     vec2 rc = floor(wq / 7.0); float rt = uWet.z / 1.3 + bqh(rc + 2.7) * 7.0, rn = floor(rt), ra = rt - rn;
     vec2 rm = (rc + 0.5 + (vec2(bqh(rc + rn * 0.71 + 5.0), bqh(rc + rn * 0.53 + 9.0)) - 0.5) * 0.5) * 7.0;
-    bool rim = gl.x < glw * 1.25, wave = bqh(rc + rn * 0.37 + 1.9) < uWet.y * 0.9 && abs(distance(wq, rm) - ra * 3.3) < max(0.13, wfoot * 0.55) && bqh(floor(gl_FragCoord.xy) + 0.5) > ra * ra;
-    if (uWet.w >= 1.0 && !rim && !wave) { o = vec4(dayTone(vW, uEyeB), 0.66, 0.0, 0.0); return; }
-    lum = uNight > 0.5 ? 0.6 : 1.0; code = rim || wave ? 0.2 : 0.0;
+    bool rim = gl.x < glw * 1.25, blue = oilOwn() > 0.5 && gl.x > uOil[0].x * (0.7 + 0.6 * bqn(wq * 0.19 + 3.0)),        // у подлинника плёнка — каймой; кончился — затягивает небо, край рваный
+         wave = blue && bqh(rc + rn * 0.37 + 1.9) < uWet.y * 0.9 && abs(distance(wq, rm) - ra * 3.3) < max(0.13, wfoot * 0.55) && bqh(floor(gl_FragCoord.xy) + 0.5) > ra * ra;
+    if (rim) code = lum < 0.42 ? 0.4 : 0.2;                              // кромка: на тёмной земле — костью, иначе чёрную воду ночью не видно
+    else if (wave) code = 0.2;
+    else { o = blue ? vec4(dayTone(vW, uEyeB), 0.66, 0.0, 0.0) : vec4(oilAt(wq, normalize(vW - uEyeB), gl.x, max(smoothstep(0.02, 0.3, gl.x), 0.85 * oilOwn()), oilLight(uAmb + greySky(vW, n) + uSun * direct, oilLamps(vW) + oilGlint(vW, normalize(vW - uEyeB))), wfoot, uWet.y), 0.69, 0.0, 0.0); return; }
+  } else if (uWet.y < 0.004 && uWet.x > 0.001 && back < 0.0 && openSky(vW) > 0.5) {
+    // высыхает — разводы: нитки той же краски там, где стояла вода, ступенька за ступенькой; со всей землёй и сходят
+    vec2 g1 = pool(wq, uOil[0].y, n.y); float st = g1.x / 0.13, ws = clamp(wfoot * 0.5, 0.04, 0.3);
+    if (g1.x > 0.0 && abs(fract(st) - 0.5) < ws && bqn(wq * 0.45 + floor(st) * 7.0) > 0.44 && bqh(floor(gl_FragCoord.xy) + 3.0) < smoothstep(0.0, 0.3, uWet.x) * smoothstep(0.05, 0.6, oilLight(uAmb + greySky(vW, n) + uSun * direct, oilLamps(vW))) * (1.0 - smoothstep(0.35, 0.9, wfoot))) { o = vec4(oilPack(mod(floor(st) * 2.0 + floor(4.0 * bqn(wq * 0.23 + 9.0)), 6.0), 0.49), 0.69, 0.0, 0.0); return; }
   }
   // тлеющая кромка — нитка СВЕЧИ по земле: в точках кадра, а не в единицах мира — вблизи не толще четырёх, вдали не тоньше одной (огонь видно издали, как и
   // край); за ней гаснут угли: дышат, как костёр, и чем дальше огонь, тем их меньше. На крутом склоне углей нет: там клетка углей встала бы столбиком
@@ -410,6 +419,9 @@ void main() {
       if (hot > 0.0 && dot(in1, in1) < max(r * r, foot * foot * 0.09)) { o = vec4(0.9, back < 70.0 || h > 0.99 ? 0.6 : 0.8, 0.0, 0.0); return; }
     }
   }
+#ifdef NIGHT_ROAD
+  if (uScan > 0.5 && code < 0.5 && max(road, dayRoad) > 0.5) { o = vec4(lum, code, 0.5, 1.0); return; }      // печать точками (grainprint.js): полотно — своей гранью, и у дороги есть кромка
+#endif
   o = vec4(lum, code, 0.0, code > 0.5 ? 0.0 : 1.0);
 }`;
 
@@ -911,6 +923,7 @@ ${LIGHT_GLSL}
 ${PEN_GLSL}
 ${BURN_GLSL}
 ${WET_GLSL}
+${OIL_GLSL}
 const float HT = 2.5, HW0 = 0.3;
 const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
 // сухое перо у форм (penKeepW): шаг линий — тот же, что у strokes. gf, ga — fwidth(f), fwidth(a): их считают вне ветвей
@@ -934,7 +947,7 @@ float strokes(float f, float D) {
 void shade() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
-  float code = vAtt.y, id = vAtt.z;
+  float code = vAtt.y, id = vAtt.z, oilFoot = max(fwidth(vW.x), fwidth(vW.z));
   TONE = vAtt.x;
   // огонь (burnLeft): у прежней вещи срез идёт сверху вниз, у развалины — то же место наоборот: она видна там, где прежняя уже сгорела
   if (uBurn > 0.5) {
@@ -943,7 +956,10 @@ void shade() {
     if (!rise && live > 0.0 && left < cw) { o = cutInk(vW, vBurn.y, id); return; }
     if (BK > 0.0) { TONE *= rise ? 1.0 - 0.5 * live : sootOf(left, vW.xz + uWorld, vBurn.y); if (!rise && BK > 0.15) code = code > 0.02 && code < 0.1 ? code : 0.0; }
   }
-  if (code > 0.64 && code < 0.68) { o = vec4(dayTone(vW, uEye), 0.66, id, 0.0); return; }             // дневное небо в луже русла
+  if (code > 0.64 && code < 0.68) { o = vec4(dayTone(vW, uEye), 0.66, id, uKeep > 0.5 ? 0.25 : 0.0); return; }             // дневное небо в луже русла — и в глазу W (jester.js skyEye)
+  if (code > 0.68 && code < 0.7) {                                  // плёнка (oilfilm.js): у озера — по месту и взгляду, TONE — сколько её; свой свет 2 — краска дана готовой (живой скелет)
+    o = vec4(vAtt.w > 1.5 ? vAtt.x : oilAt(vW.xz + uWorld, normalize(vW - uEye), 0.3, TONE, oilLight(uAmb + greySky(vW, n) + uSun * sunOn(max(dot(n, uSunDir), 0.0)) * shadowAt(vW + n * 0.8), oilLamps(vW) + oilGlint(vW, normalize(vW - uEye))), oilFoot, 0.0), 0.69, id, 0.0); return;
+  }
   float wk = uWet.x > 0.001 ? wetTone(vW, n, 0.0) : 1.0;                    // мокрое темнее; вода и своя краска — нет
   // ночью «киноварь только точками» (STYLE_SYSTEM.md:18): у формы с красным массой её киноварь ложится тоном своей краски —
   // штрихом по свету, пеплом и костью, как у постройки (SOLID_FS uRedNight); днём — сплошной, как было
@@ -1298,7 +1314,7 @@ uniform int uMode;                                           // 0 — растр
 out vec4 o;
 const vec3 NIGHT = vec3(13.0, 11.0, 10.0) / 255.0, BONE = vec3(217.0, 207.0, 184.0) / 255.0;
 const vec3 CANDLE = vec3(226.0, 138.0, 58.0) / 255.0, CINN = vec3(194.0, 59.0, 43.0) / 255.0, BLUE = vec3(${BLUE.map(v => v.toFixed(1)).join(', ')}) / 255.0;   // BLUE — только в луже подлинника
-// диск светила в точке (u, v) — от его целой середины в точках плоской игры, v вверх: закрашен ли (moon.js moonLit — тот же
+${OIL_PRINT_GLSL}// диск светила в точке (u, v) — от его целой середины в точках плоской игры, v вверх: закрашен ли (moon.js moonLit — тот же
 // счёт). Диск — 9 точек; с фазы 0,05 тень серпа — тот же диск, сдвинутый влево на 18 × фазу: светлая сторона справа, как в
 // плоской игре; ущерб плоской игры (src/render/ink.js drawMoon) — чёрная форма по левому краю, шириной max(0, 3 − |dy|/3)
 // на строках |dy| ≤ 6, у луны, не у солнца. Без векторной арифметики — тест вычисляет её как есть (test/proto3d.mjs)
@@ -1326,7 +1342,7 @@ vec3 dirQ(vec3 d) {
   return vec3((uv * 0.5 + 0.5) * (2.0 * uPat) + f * vec2(17.0, 41.0), f);
 }
 // тон точки для выбора краски контура: у форм он записан в R, у земли и карточек — по краске
-float lumOf(vec4 s) { if (s.b > 0.0015) return s.r; return s.g > 0.9 ? s.r * 0.7 : s.g > 0.7 ? 0.6 : s.g > 0.5 ? 0.9 : s.g > 0.3 ? 1.0 : s.g > 0.1 ? 0.0 : s.r; }
+float lumOf(vec4 s) { if (s.g > 0.68 && s.g < 0.7) return 0.1; if (s.b > 0.0015) return s.r; return s.g > 0.9 ? s.r * 0.7 : s.g > 0.7 ? 0.6 : s.g > 0.5 ? 0.9 : s.g > 0.3 ? 1.0 : s.g > 0.1 ? 0.0 : s.r; }
 #ifdef SKY_BONE
 // небо костью (проба Д1 критики 22.12, ?sky=bone; proto3d/sky.js): днём небо печатается тоном — редкой точкой ночи по кости, растром
 // носителя. uSky: x — тон у горизонта, y — к зениту, z — крутизна спада от горизонта, w — вид солнца (0 — костью, как было; 1 — кольцо
@@ -1345,6 +1361,7 @@ float skyLum(float el) { if (el < 0.0) return uFogLum; float hb = max(0.0, 1.0 -
 // кромки, где огонь стоит рядом, и за ним, где дальше только пустыня. Идём лучом до кольца (городок — прямоугольник, кольцо —
 // ровно uRimR от него): ближе RIM_NEAR — там языки и костры, нитки нет; глаз за кольцом — нет вовсе. uRimR = 0 — не спрашивают
 const float RIM_NEAR = 2600.0;
+bool waterInk(float g) { return g > 0.64 && g < 0.7; }                                  // небо в луже и плёнка на воде: не тёплое, приводка их не двигает
 bool farFire(float g) { return abs(g - 0.62) < 0.006 || abs(g - 0.82) < 0.006; }     // огонь на горизонте (BEACON_FS)
 bool rimFar(vec2 u) {
   if (uRimR <= 0.0) return true;
@@ -1535,8 +1552,8 @@ ${NOON_KICK}  vec4 s = texelFetch(uScene, p, 0);
   if (mis > 0 && !farFire(code)) {
     vec4 ws = texelFetch(uScene, clamp(p - ivec2(mis, 0), ivec2(0), mx), 0);
     float gs = ws.g;
-    if (gs > 0.5 && gs < 0.9 && !farFire(gs)) { warmIn = gs; warmKey = ws.a > 0.5; }
-    else if (code > 0.5 && code < 0.9) code = 0.0;
+    if (gs > 0.5 && gs < 0.9 && !farFire(gs) && !waterInk(gs)) { warmIn = gs; warmKey = ws.a > 0.5; }
+    else if (code > 0.5 && code < 0.9 && !waterInk(code)) code = 0.0;
   }
   bool sky = d >= 1.0;
   bool isWater = !sky && code > 0.01 && code < 0.05;
@@ -1698,12 +1715,14 @@ ${NOON_KICK}  vec4 s = texelFetch(uScene, p, 0);
   // тёплая форма ложится поверх всего, кроме рисунка формы, с которой пришла: контур и штрих (ночь) печатаются поверх сдвинутой
   // киновари — «чёрная форма сверху», как в плоской игре (src/render/ink.js); огонь без рисунка сдвигается чисто
   if (warmIn > 0.0 && !(warmKey && (edge || (code > 0.1 && code < 0.3)))) code = warmIn;
-  bool warm = code > 0.5 && code < 0.9;                                            // сплошное тепло: пластина его не трогает
+  bool warm = code > 0.5 && code < 0.9 && !(code > 0.68 && code < 0.7);              // сплошное тепло: пластина его не трогает. Плёнка на воде — не тепло: зерно листа на неё ложится, и красный полдень её берёт
+  if (code > 0.68 && code < 0.7 && (uMode == 3 || (uAir.w > 0.0 && th < 4.0 * (uNoon.y > 0.0 ? 1.0 - uNoon.y : uAir.w)))) { lum = dot(oilInk(s.r, th), vec3(0.34)); code = 0.0; }   // распаду и красному полдню плёнка — просто вода: краски уходят за первую четверть и возвращаются за последнюю
   if (uMode == 3) { o = vec4(lum, code, edge ? 1.0 : min(s.b, 0.9), s.a); return; }   // коды кадра — печати распада: тон, краска, контур (1) или номер грани, метка keep
   vec3 col;
   if (code > 0.9) col = uMode == 2 ? mix(NIGHT, CINN, clamp(lum, 0.0, 1.0)) : (lum > th ? CINN : NIGHT);
   else if (code > 0.7) col = CINN;
   else if (code > 0.64 && code < 0.68) col = lum > th ? BONE : BLUE;           // дневное небо в луже (rainfall.js dayTone)
+  else if (code > 0.68 && code < 0.7) col = oilInk(s.r, th);                   // бензин: плашкой, в просветах чёрная вода (oilfilm.js)
   else if (code > 0.5) col = CANDLE;
   else if (code > 0.3) col = BONE;
   else if (code > 0.1) col = NIGHT;
@@ -2154,15 +2173,16 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
     R.levels.push({ vao: v, bufs: made, n: L.idx.length, toneTex, decalTex, heightTex, roadTex, hn: [L.nx, L.ny], rect: L.rect, shadow: L.shadow !== false, burn: !!L.burn });
   };
   const quad = new Float32Array([-0.5, 0, 0.5, 0, -0.5, 1, 0.5, 1]);
-  R.setCards = (data, count, atlasTex) => {            // data: по 12 чисел на карточку
+  const cardsOf = (data, count, atlasTex) => {          // data: по 12 чисел на карточку
     const v = vao();
     buf(quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const cb = buf(data, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW);
     for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(1 + i); gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(1 + i, 1); }
     gl.bindVertexArray(null);
-    R.cards = { vao: v, bufs: made, count, atlasTex, buf: cb };
+    return { vao: v, bufs: made, count, atlasTex, buf: cb };
   };
-  R.addSolid = (mesh, atlasTex) => {                    // mesh: pos, nrm, uv, idx
+  R.setCards = (data, count, atlasTex) => { R.cards = cardsOf(data, count, atlasTex); };
+  const solidOf = (mesh, atlasTex) => {                 // mesh: pos, nrm, uv, idx
     const v = vao();
     buf(mesh.pos); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     buf(mesh.nrm); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
@@ -2171,9 +2191,9 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
     if (mesh.burn) { buf(mesh.burn); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 0, 0); }   // подписи огня (burnlook.js burnVerts)
     buf(mesh.idx, gl.ELEMENT_ARRAY_BUFFER);
     gl.bindVertexArray(null);
-    R.solids.push({ vao: v, bufs: made, n: mesh.idx.length, atlasTex, on: true, burn: !!mesh.burn });
-    return R.solids[R.solids.length - 1];
+    return { vao: v, bufs: made, n: mesh.idx.length, atlasTex, on: true, burn: !!mesh.burn };
   };
+  R.addSolid = (mesh, atlasTex) => { const S = solidOf(mesh, atlasTex); R.solids.push(S); return S; };
   // формы: key — имя (по нему включают и обновляют); dynamic — пересобирается каждый кадр (огонь, фигура);
   // cull: 'front' — видна только изнанка (оболочка огня: кайма вокруг сердцевины); shadow: false — тени не даёт;
   // redMass — на форме киноварь массой (колоннада): ночью её печатает тон (MODEL_FS uRedNight). W и огонь не помечаются;
@@ -2205,6 +2225,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
       gl.bindVertexArray(null);
     }
     m.n = mesh.idx.length; m.dynamic = dynamic; m.redMass = redMass; m.keep = keep; m.sift = sift; m.alive = alive; m.memory = memory; m.matter = matter; m.at = at; m.plInk = ink; m.name = key; m.lump = null; m.box = keep ? boxOf(mesh.pos) : null;
+    if (/^notes/.test(key)) m.span = boxOf(mesh.pos);      // записки лежат кучами по клеткам: метить живым (grainMark) — только ближние
     return m;
   };
   R.updateCards = data => { if (!R.cards) return; gl.bindBuffer(gl.ARRAY_BUFFER, R.cards.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); };
@@ -2243,8 +2264,23 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
     f.far = make(flameShape(true), f.at); f.embers = ash.length ? make(emberShape(), ash) : null;
     return f;
   };
+  // ── сгоревшее целым (eatghost.js) ── призраки лежат отдельно от сцены: теням, крышам дождя, рисовкам колец и проверкам до них дела нет. forms — формы (вершины сжаты: packMesh), solids — объёмы из рисунков, cards — мелочь
+  // карточками, по набору на лист, cut — что из настоящего при них не рисуется (набор → true, весь, или отрезки, что остались), holes — проёмы земли, какой она была до огня. on — показаны ли
+  const ghostHome = () => ({ on: false, forms: [], solids: [], cards: [], tex: [], cut: new Map(), holes: null });
+  R.ghosts = ghostHome();
+  R.dropGhosts = () => { const g = R.ghosts; for (const q of [...g.forms, ...g.solids, ...g.cards]) drop(q); for (const t of g.tex) gl.deleteTexture(t); R.ghosts = ghostHome(); };
+  R.ghostForm = (q, { redMass = false } = {}) => {        // q — packMesh: нормаль — байтами, краска и узор — половинной точностью
+    const v = vao(), at = (i, n, type, norm, step) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, type, norm, step, 0); };
+    buf(q.pos); at(0, 3, gl.FLOAT, false, 0); buf(q.nrm); at(1, 3, gl.BYTE, true, 4); buf(q.att); at(2, 4, gl.HALF_FLOAT, false, 0); if (q.pat) { buf(q.pat); at(3, 4, gl.HALF_FLOAT, false, 0); }
+    buf(q.idx, gl.ELEMENT_ARRAY_BUFFER); gl.bindVertexArray(null);
+    const f = { vao: v, bufs: made, n: q.idx.length, type: q.idx.BYTES_PER_ELEMENT === 2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, box: q.box, redMass }; R.ghosts.forms.push(f); return f;
+  };
+  R.ghostSolid = (mesh, atlasTex) => { const S = solidOf(mesh, atlasTex); R.ghosts.solids.push(S); return S; };
+  R.ghostCards = (data, count, atlasTex) => { R.ghosts.cards.push(cardsOf(data, count, atlasTex)); };
+  R.ghostSheet = cv => { const t = R.canvasTexture(cv, { mip: true, nearest: true }); R.ghosts.tex.push(t); return t; };
   // сцену — долой (перед сборкой другого места): буферы и картинки прежней освобождаются
   R.reset = () => {
+    R.dropGhosts();
     for (const L of R.levels) { drop(L); for (const t of [L.toneTex, L.decalTex, L.heightTex, ...(L.roadTex ? [L.roadTex.r, L.roadTex.g, L.roadTex.land] : [])]) if (t) gl.deleteTexture(t); }
     for (const o of [...R.solids, ...R.models.values(), R.cards, R.points, R.beacons, R.sparks, R.dustPts]) drop(o);
     R.setFlames(null); R.setPal(null);
@@ -2296,7 +2332,8 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
   }
   const NODRY = new Float32Array(DRYN * 4);
   const roofTo = (u, dry) => { gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, roof ? roof.tex : null); gl.uniform1i(u.uRoof, 15); if (roof && roof.mat) gl.uniformMatrix4fv(u.uRoofMat, false, roof.mat); gl.uniform3f(u.uRoofY, roof ? roof.top : 0, ROOF.DEEP, roof && roof.mat ? 1 : 0); gl.uniform4fv(u.uDryAt, dry || NODRY); };
-  const setWet = (pr, F) => { const A = F.air, u = pr.u; if (!u.uWet) return; gl.uniform1i(u.uRoof, 15); const g = A ? Math.min(0.98, F.grey || 0) : 0; gl.uniform4f(u.uWet, A ? A.wet : 0, A ? A.share ?? A.k : 0, A ? A.t % 3600 : 0, (A && A.blue ? 1 : 0) + g); if (g > 0) gl.uniform1f(u.uAmb, F.amb - g); if (A && (A.wet > 0 || g > 0)) roofTo(u, A.dry); };
+  const oilBuf = new Float32Array((OIL.STEPS + 1) * 4);
+  const setWet = (pr, F) => { const A = F.air, u = pr.u; if (!u.uWet) return; if (u.uOil) { const k = Math.max(0, (nightRoadKey(F) - 0.45) / 0.55); gl.uniform4fv(u.uOil, oilUniform(F.oil, k * k * (3 - 2 * k), oilBuf, F.lit ?? 255)); } gl.uniform1i(u.uRoof, 15); const g = A ? Math.min(0.98, F.grey || 0) : 0; gl.uniform4f(u.uWet, A ? A.wet : 0, A ? A.share ?? A.k : 0, A ? A.t % 3600 : 0, (A && A.blue ? 1 : 0) + g); if (g > 0) gl.uniform1f(u.uAmb, F.amb - g); if (A && (A.wet > 0 || g > 0)) roofTo(u, A.dry); };
   let sceneTex = null, depthTex = null;
   const sceneFbo = gl.createFramebuffer(), sheetTex = (unit, inner, format, type) => { const t = tex(unit); gl.texImage2D(gl.TEXTURE_2D, 0, inner, R.w, R.h, 0, format, type, null); params(gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE); return t; };
   R.resize = (w, h) => {
@@ -2344,7 +2381,8 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
     const T = [[K.prog(kind) || P[kind], false]]; for (const q of list) if (q.on && q.n && !K.mine(q)) { T.push([K.L.over ? P[kind] : handOf(kind), true]); break; } return T;
   }
   // K — рисовка кольца (looks.js): вещи — её программами, живое (m.alive) и места памяти (S.memory) — прежней рукой, вторым заходом. Без неё заход один, прежний
-  function drawScene(F, VP, depthOnly, K = null) {
+  // G — призраки (ghostly): с ними сцена рисуется без огня, а то, что стоит на их месте теперь, — нет. Сам огонь остаётся: его кромка идёт по прежней земле (F.brink)
+  function drawScene(F, VP, depthOnly, K = null, G = null) {
     // земля
     const pt = depthOnly ? P.terrainD : (K && K.prog('terrain')) || P.terrain;
     gl.useProgram(pt.p);
@@ -2359,15 +2397,16 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
       gl.uniform1f(pt.u.uNight, F.night ? 1 : 0); gl.uniform1f(pt.u.uStep, F.contourStep); gl.uniform1f(pt.u.uLines, F.lines ? 1 : 0);
       if (R.nightRoad) { gl.uniform1i(pt.u.uRoad, 9); gl.uniform1i(pt.u.uRoadDay, 10); gl.uniform1i(pt.u.uLand, 11); gl.uniform2f(pt.u.uNRo, R.nightRoadAt[0], R.nightRoadAt[1]); }
     }
+    if (pt.u.uScan) gl.uniform1f(pt.u.uScan, F.grain && F.grain.k >= 1 ? 1 : 0);
     // ночная дорога: кромки, тон полотна ночью, ночь дороги по свету кадра; у яруса без полотна — w = 0
     const nr = R.nightRoad && !depthOnly ? [R.nightRoad !== 'surface' ? 1 : 0, R.nightRoad !== 'edges' ? NIGHT_ROAD_TONE : ROAD_TONE, nightRoadKey(F)] : null;
     const fire = F.front !== undefined;
-    if (!depthOnly) { setFire(pt, F); gl.uniform1f(pt.u.uBreath, F.breath ?? 0.5); }
+    if (!depthOnly) { setFire(pt, F); if (G && F.brink !== undefined) gl.uniform1f(pt.u.uFront, F.brink); gl.uniform1f(pt.u.uBreath, F.breath ?? 0.5); }
     if (K) K.feed(pt, F);
     for (const L of R.levels) {
       if (depthOnly && !L.shadow) continue;
       if (!depthOnly) {
-        gl.uniform1f(pt.u.uBurn, fire && L.burn ? 1 : 0);
+        gl.uniform1f(pt.u.uBurn, fire && L.burn ? 1 : 0); if (G && L.burn && F.brink !== undefined) gl.uniform1f(pt.u.uBurn, 2);
         gl.uniform4fv(pt.u.uToneRect, L.rect);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, L.toneTex);
         gl.uniform1f(pt.u.uHasDecal, L.decalTex ? 1 : 0);
@@ -2392,7 +2431,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
       if (!depthOnly) { gl.uniform4fv(ps.u.uInk, F.ink || INK0); gl.uniform1f(ps.u.uMedLine, F.medLine ?? 1); gl.uniform1f(ps.u.uResY, R.h); gl.uniform1f(ps.u.uLow, lowKey(F)); gl.uniform1f(ps.u.uFogD, F.fogD ?? 1e9); gl.uniform1f(ps.u.uFogLum, F.fogLum ?? 0); }
       { const rn = F.revealN || 0; gl.uniform1i(ps.u.uRevealN, rn); if (rn) gl.uniform4fv(ps.u.uReveal, F.reveal); }
       if (hand === false) K.feed(ps, F);
-      for (const S of R.solids) {
+      for (const S of G ? [...R.solids, ...G.solids] : R.solids) {
         if (!S.on || (hand !== undefined && K.mine(S) === hand)) continue;
         gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, S.atlasTex); gl.uniform1f(ps.u.uBurn, fire && S.burn ? 1 : 0);
         if (!depthOnly) { gl.uniform1f(ps.u.uOwn, S.own ? 1 : 0); gl.uniform1f(ps.u.uRedNight, S.redMass && F.night ? 1 : 0); }
@@ -2413,6 +2452,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
       setFire(pm, F);
       if (hand === false) K.feed(pm, F);
       for (const m of R.models.values()) {
+        const cut = G && G.cut.get(m.name); if (cut === true) continue;                     // развалина на месте призрака
         if (!m.on || !m.n || (depthOnly && !m.shadow) || (R.fromAbove && m.dynamic) || (m.sift ?? 1) < (depthOnly ? 0.999 : 0.001) || (hand !== undefined && K.mine(m) === hand)) continue;
         if (m.cull === 'front') { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); }
         gl.uniform1f(pm.u.uBurn, fire && m.burn ? 1 : 0);
@@ -2420,8 +2460,13 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
         if (!depthOnly) { gl.uniform1f(pm.u.uKeep, m.keep ? 1 : 0); gl.uniform1f(pm.u.uSift, m.sift ?? 1); }
         if (hand === false) { gl.uniform1f(pm.u.uAlive, m.alive ? 1 : 0); gl.uniform1f(pm.u.uMatter, m.matter || 0); if (m.at) gl.uniform4f(pm.u.uPart, m.at[0], m.at[1], Math.sin(m.at[2]), Math.cos(m.at[2])); }
         gl.bindVertexArray(m.vao);
+        if (cut) for (const [i, n] of cut) gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, i * 4); else
         gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
         if (m.cull === 'front') gl.disable(gl.CULL_FACE);
+      }
+      if (G && G.forms.length) {
+        gl.uniform1f(pm.u.uBurn, 0); gl.uniform1f(pm.u.uKeep, 0); gl.uniform1f(pm.u.uSift, 1); gl.vertexAttrib4f(3, 0, 0, 0, 0);       // узора нет — и графы нет
+        for (const f of G.forms) { if (!inSight(f.box, F)) continue; gl.uniform1f(pm.u.uRedNight, f.redMass && F.night ? 1 : 0); gl.bindVertexArray(f.vao); gl.drawElements(gl.TRIANGLES, f.n, f.type, 0); }
       }
     }
     // карточки
@@ -2435,9 +2480,14 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
       setLight(pc, depthOnly ? { ...F, shadows: false } : F); if (K) K.feed(pc, F);
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, R.cards.atlasTex);
       gl.bindVertexArray(R.cards.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, F.cardCount ?? R.cards.count);
+      if (!G || !G.cut.get('cards')) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, F.cardCount ?? R.cards.count);
+      if (G) for (const q of G.cards) { gl.bindTexture(gl.TEXTURE_2D, q.atlasTex); gl.bindVertexArray(q.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, q.count); }
     }
   }
+  // заденет ли шар [x, y, z, радиус] кадр хоть краем
+  const inSight = ([x, y, z, r], F) => { const d = [x - F.eye[0], y - F.eye[1], z - F.eye[2]], on = v => d[0] * v[0] + d[1] * v[1] + d[2] * v[2], far = on(F.fwd); return Math.abs(on(F.right)) - far * F.tanX < r * Math.hypot(1, F.tanX) && Math.abs(on(F.up)) - far * F.tanY < r * Math.hypot(1, F.tanY); };
+  // видны ли призраки в этом кадре: мир рассыпан весь — ни точки прежней печати, — печатает сама спорынья, а не рисовка, и точки её видеокарте по силам. F.bare — они же прежней печатью: для сравнения (main.js ?ghost=1)
+  const ghostly = (F, K) => (R.ghosts.on && !K && (F.bare || (F.grain && F.grain.ghost && F.grain.k >= 1 && grainUp())) ? R.ghosts : null);
 
   // форма keep в глубоком распаде: мир — редкие точки, и бархан её уже не заслоняет — иначе W за гребнем печатался бы половиной,
   // срезанной ни по чему. На её месте глубина — дальняя, и форма ложится заново, своей глубиной (контур и туман — как у всех)
@@ -2449,6 +2499,31 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
     gl.colorMask(false, false, false, false); gl.depthFunc(gl.ALWAYS); gl.depthRange(1, 1); draw();
     gl.depthRange(0, 1); gl.depthFunc(gl.LEQUAL); gl.colorMask(true, true, true, true);
     gl.useProgram(P.model.p); gl.uniform1f(P.model.u.uBurn, 0); gl.uniform1f(P.model.u.uRedNight, 0); gl.uniform1f(P.model.u.uSift, 1); gl.uniform1f(P.model.u.uKeep, 1); draw();
+  }
+
+  // съел спорынью: мир — точки, сквозь них видно, а доска у ног W резала ему подол по ровной невидимой черте. Целая форма ложится ещё раз — тем же местом на листе, но ближе к глазу на KEEP_NEAR единиц (сжата к самому
+  // глазу: вид не меняется, меняется одна даль). Что стоит к ней вплотную — доска, вёсла костей, — её больше не режет; костёр в девяноста единицах и стена между ними — по-прежнему впереди
+  const KEEP_NEAR = 46;
+  function keepNear(F, VP) {
+    const L = [...R.models.values()].filter(m => m.keep && m.on && m.n && m.box); if (!L.length) return;
+    const u = P.model.u, e = F.eye, M = new Float32Array(16); gl.useProgram(P.model.p); gl.uniform1f(u.uBurn, 0); gl.uniform1f(u.uRedNight, 0); gl.uniform1f(u.uSift, 1); gl.uniform1f(u.uKeep, 1);
+    for (const m of L) {
+      const b = m.box, d = Math.hypot((b[0] + b[3]) / 2 - e[0], (b[2] + b[5]) / 2 - e[2]), s = 1 - Math.min(KEEP_NEAR, d * 0.5) / Math.max(d, 1); if (d > 900) continue;
+      for (let r = 0; r < 4; r++) { for (let c = 0; c < 3; c++) M[c * 4 + r] = VP[c * 4 + r] * s; M[12 + r] = VP[12 + r] + (1 - s) * (VP[r] * e[0] + VP[4 + r] * e[1] + VP[8 + r] * e[2]); }
+      gl.uniformMatrix4fv(u.uVP, false, M); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
+    }
+    gl.uniformMatrix4fv(u.uVP, false, VP);
+  }
+
+  // съел спорынью: живое и то, что берут в руки, — люди, звери, своя ладонь, записка, письмо — помечено, и сканер водит по нему чаще (grainprint.js aliveInk). Второй заход по тем же граням пишет одну альфу — меньшую из прежней и 0,9: у огня
+  // остаётся ноль, и дважды помеченное — то же 0,9; оттиску это та же единица. Деревья тоже живые, но их много
+  const fineScan = m => m.on && m.n && !m.keep && ((m.alive && m.name !== 'trees') || /^(figs|moves|note|post|u1palm|ticket|miner|typist)/.test(m.name));
+  const FINE_FAR = 420, offBox = (b, e) => Math.hypot(Math.max(b[0] - e[0], 0, e[0] - b[3]), Math.max(b[2] - e[2], 0, e[2] - b[5]));
+  function grainMark(F, VP) {
+    const L = [...R.models.values()].filter(m => fineScan(m) && !(m.span && offBox(m.span, F.eye) > FINE_FAR)); if (!L.length || grainBad) return; if (!P.fine) { try { P.fine = program(gl, MODEL_VS, '#version 300 es\nprecision mediump float;\nout vec4 o;\nvoid main() { o = vec4(0.0, 0.0, 0.0, 0.9); }'); } catch (e) { P.fine = null; return; } }
+    const u = P.fine.u, w = F.wind || [1, 0, 0, 0], g = F.gust || [0, 0, 0, 0]; gl.useProgram(P.fine.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform4f(u.uWind, w[0], w[1], w[2], w[3]); gl.uniform4f(u.uGust, g[0], g[1], g[2], g[3]); gl.uniform3fv(u.uEye, F.eye); setFire(P.fine, F);
+    gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ZERO, gl.ONE, gl.ONE, gl.ONE); gl.blendEquationSeparate(gl.FUNC_ADD, gl.MIN); for (const m of L) { gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); }
+    gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ZERO); gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null);
   }
 
   // F: { eye, right, up, fwd, tanX, tanY, near, far, sunDir, amb, sun, night, shadows, shadowMat, shadowVP, lights, lightK, ... }
@@ -2475,7 +2550,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadowTex);
     const proj = M4.perspective(F.tanX, F.tanY, F.near, F.far);
     const VP = M4.mul(proj, M4.view(F.right, F.up, F.fwd, F.eye)); F0.VP = F.VP = VP;
-    drawScene(F, VP, false, K);
+    { const G = ghostly(F, K), holes = R.holes; if (G && G.holes) R.holes = G.holes; drawScene(G ? { ...F, front: undefined, brink: F.front } : F, VP, false, K, G); R.holes = holes; }
     // огонь кольца и кромка костра: ни языков, ни их доли в F (flames, pal) — кадр прежний
     for (const [set, L, pal] of [[R.flames, F.flames, 0], [R.pal, F.pal, 1]]) {
       if (!set || !L) continue;
@@ -2492,7 +2567,8 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
       }
       if (set.embers) { const f = set.embers; gl.bindVertexArray(f.vao); gl.drawElementsInstanced(gl.TRIANGLES, f.k, gl.UNSIGNED_SHORT, 0, f.n); }
     }
-    if (F.rot && F.rot.k >= AT.TAPE) keepWhole(F, VP);
+    if (F.rot && F.rot.k >= AT.TAPE) keepWhole(F, VP); else if (F.grain && F.grain.k >= 1) keepNear(F, VP);
+    if (F.grain && F.grain.k > 0) grainMark(F, VP);
     if (R.points && R.points.n) {
       gl.useProgram(P.point.p);
       gl.uniformMatrix4fv(P.point.u.uVP, false, VP);
@@ -2523,14 +2599,18 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
   }
   // примерка рисовки L на прошлом кадре F: первый рисунок новой программой видеокарта готовит дольше прочих, и первый кадр сборки замирал бы. Кадр — на листке в восемь точек, пока по прежнему
   // печатается изнанка; два раза — со швом и без него: у листа и у буфера заготовки свои. Вещи — через одну то её рукой, то прежней: понадобятся обе. Ленту распада примерка не трогает
+  const onScrap = f => {
+    const was = [sceneTex, depthTex, R.w, R.h], lay = (c, d) => { sceneTex = c; depthTex = d; gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, d, 0); };
+    R.w = R.h = 8; const c = sheetTex(4, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE), d = sheetTex(5, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT); lay(c, d);
+    try { f(); } finally { [, , R.w, R.h] = was; lay(was[0], was[1]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteTexture(c); gl.deleteTexture(d); }
+  };
   R.rehearse = (F, L) => {
     if (!F || !L || (looks.now && looks.now.L === L)) return;
-    const was = [sceneTex, depthTex, R.w, R.h], look = looks.of(L); let turn = 0;
-    const lay = (c, d) => { sceneTex = c; depthTex = d; gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, d, 0); };
-    R.w = R.h = 8; const c = sheetTex(4, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE), d = sheetTex(5, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT); lay(c, d);
-    try { for (const seam of [[0.5, 0, 0, 0], null]) frame({ ...F, plain: false, sink: null, rot: null, heat: 0, wake: null, glitch: 0, seam }, { ...look, trial: true, light: q => ({ ...look.light(q), shadows: false }), mine: () => (turn ^= 1) === 1 }); }
-    finally { look.sleep(); [, , R.w, R.h] = was; lay(was[0], was[1]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteTexture(c); gl.deleteTexture(d); }
+    const look = looks.of(L); let turn = 0;
+    onScrap(() => { try { for (const seam of [[0.5, 0, 0, 0], null]) frame({ ...F, plain: false, sink: null, rot: null, heat: 0, wake: null, glitch: 0, seam }, { ...look, trial: true, light: q => ({ ...look.light(q), shadows: false }), mine: () => (turn ^= 1) === 1 }); } finally { look.sleep(); } });
   };
+  // примерка печати точками — на том же листке: хлеб съеден, а мир ещё цел, и первая секунда рассыпания не спотыкается (main.js eatStep)
+  R.rehearseGrain = F => { if (F && grainUp()) onScrap(() => { try { for (const k of [0.5, 1]) frame({ ...F, sink: null, rot: null, heat: 0, wake: null, glitch: 0, seam: null, margin: null, grain: { k, calm: false, warm: [], nit: 1, shut: 0, ghost: false, rain: 0, step: null } }); } finally { grain.drop(); } }); };
   // только оттиск — поверх последнего кадра: сцена и глубина остаются от прошлого R.frame (R.reset их не трогает).
   // Пока мир дособирается, так печатается изнанка шва (main.js seamUnder)
   R.post = F => { const K = lookFor(F); postPass(K ? K.light(F) : F, K); };
@@ -2556,10 +2636,18 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
   // оттиск с костяным небом — собрать, пока он ещё не нужен (второе солнце, road_p9.js): иначе первый его кадр запинается
   R.warmSky = () => { if (!P.postSky) P.postSky = program(gl, POST_VS, defineIn(POST_FS, 'SKY_BONE')); };
   let grain = null, grainBad = false;                      // видеокарта не взяла её программ — печатает прежняя рука (grainUp)
-  const grainUp = () => { if (grainBad) return false; try { grain ||= makeGrain(gl, (vs, fs) => program(gl, vs, fs)); while (!grain.warm()); return true; } catch (e) { grainBad = true; grain = null; return false; } };      // съел спорынью (F.grain; grainprint.js): печатает своя рука, а прежняя — то, что ещё не рассыпалось, и W
+  const grainWarm = () => { if (grainBad) return true; try { grain ||= makeGrain(gl, (vs, fs) => program(gl, vs, fs)); return grain.warm(); } catch (e) { grainBad = true; grain = null; return true; } };      // съел спорынью (F.grain; grainprint.js): печатает своя рука, а прежняя — то, что ещё не рассыпалось, W и петух
+  const grainUp = () => { while (!grainWarm()); return !grainBad; };
+  R.warmGrain = grainWarm; R.dropGrain = () => { if (grain) grain.drop(); };      // собрать загодя, по программе за вызов: хлеб съеден, а мир ещё минуту цел (main.js); отдать картинки — и само, как только отпустило (postPass)
+  // под точками — прежняя печать: вся (list — null) или одними рамками. half — мир ещё рассыпается: тогда с ней и вещество кольца, и дождь; съел до конца — одни целые формы
+  const grainUnder = (F, K, list, half) => {
+    if (!K || K.L.over) for (const b of list || [null]) { if (b) { gl.enable(gl.SCISSOR_TEST); gl.scissor(b[0], b[1], b[2] - b[0], b[3] - b[1]); } print(F); gl.disable(gl.SCISSOR_TEST); }
+    if (half) { if (K) K.print(F); if (F.air && F.VP) rain.draw(F, { scene: sceneTex, depth: depthTex, w: R.w, h: R.h, roof: roofTo }); } if (F.heat > 0) rotMake(false);
+  };
   // кадр на лист: за огнём и в падении — печатью распада, у кольца с рисовкой — её проходами, везде — оттиском, как был
-  function postPass(F, K = null) { if (F.margin && F.margin.k > 0 && !margin.bad && margin.warm()) { if (F.margin.k < 1) print(F); return margin.draw(F, { scene: sceneTex, depth: depthTex, noise: F.noiseTex, w: R.w, h: R.h }); }
-    if (F.grain && F.grain.k > 0 && !(K && K.trial) && grainUp()) { grain.draw(F, { scene: sceneTex, depth: depthTex, w: R.w, h: R.h, was: () => postPass({ ...F, grain: null }, K), box: () => keepAt(F) }); return; }
+  function postPass(F, K = null) { if (grain && !F.grain) grain.drop();                          // отпустило — видеокарте её картинки больше не нужны
+    if (F.margin && F.margin.k > 0 && !margin.bad && margin.warm()) { if (F.margin.k < 1) print(F); return margin.draw(F, { scene: sceneTex, depth: depthTex, noise: F.noiseTex, w: R.w, h: R.h }); }
+    if (F.grain && F.grain.k > 0 && !(K && K.trial) && grainUp()) { const G = { ...F, grain: null }; grain.draw(F, { scene: sceneTex, depth: depthTex, w: R.w, h: R.h, was: (list, half) => grainUnder(G, K, list, half), keep: () => keepList(F), roof: F.air ? roofTo : null }); return; }
     if (!(K && K.trial) && rotPass(F)) return; if (!K || K.L.over) print(F); if (K) K.print(F); if (F.air && F.VP && !(K && K.trial)) rain.draw(F, { scene: sceneTex, depth: depthTex, w: R.w, h: R.h, roof: roofTo }); if (F.heat > 0) rotMake(false); }
   // to — куда: null — на лист; coded — коды кадра (uMode 3) для печати распада: без пластины и без приводки; by — чем (handPrint), без него — своим
   function print(F, to = null, coded = false, by = null) {
@@ -2706,17 +2794,18 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.SCISSOR_TEST);
   }
-  // где в кадре формы keep — одной рамкой
-  function keepAt(F) {
-    let r = null, VP = null;
+  // целые формы (keep) в кадре: каждая — своей рамкой; at — её середина в осях сцены, r — охват вокруг
+  function keepList(F) {
+    const out = []; let VP = null;
     for (const m of R.models.values()) {
-      if (!m.keep || !m.on || !m.n) continue;
+      if (!m.keep || !m.on || !m.n || !m.box) continue;
       VP = VP || M4.mul(M4.perspective(F.tanX, F.tanY, F.near, F.far), M4.view(F.right, F.up, F.fwd, F.eye));
-      const b = screenBox(m.box, VP, R.w, R.h); if (!b) continue;
-      r = r ? [Math.min(r[0], b[0]), Math.min(r[1], b[1]), Math.max(r[2], b[2]), Math.max(r[3], b[3])] : b;
+      const q = m.box, box = screenBox(q, VP, R.w, R.h); if (box) out.push({ box, at: [(q[0] + q[3]) / 2, (q[1] + q[4]) / 2, (q[2] + q[5]) / 2], r: Math.min(40, Math.max(q[3] - q[0], q[5] - q[2]) / 2 + 8) });
     }
-    return r;
+    return out;
   }
+  // где они — одной рамкой
+  const keepAt = F => keepList(F).reduce((r, { box: b }) => (r ? [Math.min(r[0], b[0]), Math.min(r[1], b[1]), Math.max(r[2], b[2]), Math.max(r[3], b[3])] : b), null);
   return R;
 }
 

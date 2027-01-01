@@ -177,14 +177,15 @@ export function buildHunger(m, g) {
   for (let i = 0; i < 11; i++) { const u = -44 + 88 * roll(i, 3), w = reachH(u, i % 3 ? 1 : -1) * (0.36 + 0.26 * roll(i, 5)), [x, y, z] = Y(u, w), r = 0.7 + 1.3 * roll(i, 7); m.push().move(x, y - 0.2, z).rotY(roll(i, 9) * 3).lathe([[r, 0], [r * 0.92, r * 0.4], [r * 0.4, r * 0.66]], 6, { ...T(0.3 + 0.3 * roll(i, 11)), smooth: true, sz: 0.7, cap: 'u' }).pop(); }
   return m;
 }
-// вода: ровный лист от берега до берега; берег и камень режут его сами. Она — та же, что в лужах вокруг (render.js, лужа): у оттиска — чистая бумага, отражать ей нечего, ночью — серая;
-// у подлинника — голубое небо. Бумага и закрывает строку. Пока льёт — по ней расходятся круги, чертой ночи
-export const waterInk = (A, night, id) => (A.blue ? { tone: 0.5, code: C.DAY, emis: 0, id } : { tone: 0, code: C.GROUND, emis: night ? 0.6 : 1, id });
+// вода: ровный лист от берега до берега; берег и камень режут его сами. Она — та же, что в лужах вокруг (oilfilm.js), ядовитая, но плёнки на ней нет: у Голодного камня, места памяти, радуга ни к чему, а в блюдце
+// и в чашке ей негде разойтись. Остаётся чёрная вода с кромкой; у подлинника — голубое небо. Она и закрывает строку. Пока льёт — по ней расходятся круги: костью по чёрному, по голубому — чертой ночи
+export const waterInk = (A, id) => (A.blue ? { tone: 0.5, code: C.DAY, emis: 0, id } : { ...NIGHT, id });
+const ringInk = (A, id) => ({ ...(A.blue ? NIGHT : BONE), id });
 function liveHunger(m, tk, E, g) {
   const L = levelsH(g), y = hungerWater(AIR.wet, L), far = Math.hypot(E.x, E.z); if (y === null || far > 700) return;
-  const id = m.id(), o = waterInk(AIR, E.time === 'ночь', id), N = CUTS.length, at = (u, w, up = 0) => { const [x, z] = hOut(u, w); return [x, y + up, z]; };
+  const id = m.id(), o = waterInk(AIR, id), N = CUTS.length, at = (u, w, up = 0) => { const [x, z] = hOut(u, w); return [x, y + up, z]; };
   for (let i = 1; i < N; i++) { const a = CUTS[i - 1], b = CUTS[i]; m.quad(at(a, reachH(a, 1)), at(b, reachH(b, 1)), at(b, reachH(b, -1)), at(a, reachH(a, -1)), o); }
-  if (far < 190 && AIR.drops > 0.02) rings(m, AIR.t, 12 * Math.min(1, AIR.drops * 1.4), (i, n) => { const u = (roll(i, n) - 0.5) * 1.5 * HUNGER.A, w = mix(reachH(u, -1), reachH(u, 1), 0.12 + 0.76 * roll(n, i + 7)); return y > (hungerFloor(...hOut(u, w), g) ?? 1e9) + 0.6 && at(u, w, 0.05); }, { ...NIGHT, id }, 2.6);
+  if (far < 190 && AIR.drops > 0.02) rings(m, AIR.t, 12 * Math.min(1, AIR.drops * 1.4), (i, n) => { const u = (roll(i, n) - 0.5) * 1.5 * HUNGER.A, w = mix(reachH(u, -1), reachH(u, 1), 0.12 + 0.76 * roll(n, i + 7)); return y > (hungerFloor(...hOut(u, w), g) ?? 1e9) + 0.6 && at(u, w, 0.05); }, ringInk(AIR, id), 2.6);
 }
 // круги по воде: n штук сразу, каждый живёт SPAN секунд и начинается в новом месте; put(i, n) — где (или false: там сухо)
 const SPAN = 1.15, RIM = 14;
@@ -260,8 +261,8 @@ export const saucerLevel = A => STAIR.LOW + (1 - STAIR.LOW) * cl(A.full > 0 ? A.
 export const saucerDrop = t => { const u = t / STAIR.DROP, n = Math.floor(u); return { n, a: u - n }; };          // a — 0…1 от капли до капли: до 0,22 падает, потом расходится круг
 export function liveSaucer(m, E, mem) {
   const A = AIR, k = saucerLevel(A), [y, z] = treadAt(STAIR.SAUCER[1], STAIR.SAUCER[2]), x = STAIR.SAUCER[0], id = m.id(), h = 0.5 + 0.72 * k, r = 1.35 + 1.62 * k, d = saucerDrop(A.t), wet = A.rain > 0.12;
-  m.push().move(x, y, z); m.poly(m.ring(16, h, r), waterInk(A, E.time === 'ночь', id));
-  if (wet) { const q = d.a; if (q < 0.22) { const u = q / 0.22, yy = h + 17 * (1 - u * u); dropAt(m, 0, yy, 0, 1.3 + 1.6 * u, Math.hypot(E.x || 0, (E.z || 40) - z), BONE, A.line); } else { const u = (q - 0.22) / 0.5; if (u < 1) for (let j = 0; j < 12; j++) { const a = j / 12 * TAU, b = (j + 1) / 12 * TAU, R = r * (0.15 + 0.8 * u), w = 0.13 * (1 - u) + 0.04; m.quad([Math.sin(a) * R, h + 0.03, Math.cos(a) * R], [Math.sin(b) * R, h + 0.03, Math.cos(b) * R], [Math.sin(b) * (R - w), h + 0.03, Math.cos(b) * (R - w)], [Math.sin(a) * (R - w), h + 0.03, Math.cos(a) * (R - w)], { ...NIGHT, id }); } } }
+  m.push().move(x, y, z); m.poly(m.ring(16, h, r), waterInk(A, id));
+  if (wet) { const q = d.a; if (q < 0.22) { const u = q / 0.22, yy = h + 17 * (1 - u * u); dropAt(m, 0, yy, 0, 1.3 + 1.6 * u, Math.hypot(E.x || 0, (E.z || 40) - z), BONE, A.line); } else { const u = (q - 0.22) / 0.5; if (u < 1) for (let j = 0; j < 12; j++) { const a = j / 12 * TAU, b = (j + 1) / 12 * TAU, R = r * (0.15 + 0.8 * u), w = 0.13 * (1 - u) + 0.04; m.quad([Math.sin(a) * R, h + 0.03, Math.cos(a) * R], [Math.sin(b) * R, h + 0.03, Math.cos(b) * R], [Math.sin(b) * (R - w), h + 0.03, Math.cos(b) * (R - w)], [Math.sin(a) * (R - w), h + 0.03, Math.cos(a) * (R - w)], ringInk(A, id)); } } }
   m.pop(); const hitNow = d.n * 2 + (d.a >= 0.22 ? 1 : 0), rang = wet && mem.drip !== undefined && hitNow !== mem.drip && (hitNow & 1) === 1; mem.drip = hitNow; return rang ? 0.86 + 0.55 * k : 0;       // звякнуло — отдаёт, какой высоты
 }
 // веник из вереска лежит: рукоять, перевязь, растрёпанный пучок
@@ -294,7 +295,7 @@ const CUPT = {}, cupKit = n => CUPT[n] || (CUPT[n] = (() => { const m = new Mesh
 function liveCup(m, tk, A, q, mem, E) {
   const e = toWall(q, E.ex, E.ey, E.ez), d = Math.hypot(e[0] - CUP.X, e[2]); if (d > 640) return; const { X, RIM, R, H, OUT, FACE: [f0, f1] } = CUP, k = cupLevel(A);
   if (!mem.z) { const g = faceGrid(q, X - 12, X + 12, 80, f1 + 2, 16, 24); mem.z = g; mem.front = g(X, 86) ?? 0; }
-  m.push().move(X, RIM - H, mem.front + OUT).stamp(cupKit(d < 240 ? 22 : 9)); const id = m.id(), night = E.time === 'ночь', w = H * mix(0.34, 1, k) + 0.12; if (d < 240) m.poly(m.ring(20, w, mix(R * 0.62, R - 0.85, k)), waterInk(A, night, id));
+  m.push().move(X, RIM - H, mem.front + OUT).stamp(cupKit(d < 240 ? 22 : 9)); const id = m.id(), w = H * mix(0.34, 1, k) + 0.12; if (d < 240) m.poly(m.ring(20, w, mix(R * 0.62, R - 0.85, k)), waterInk(A, id));
   const P = cupDrip(A, k); if (P) { mem.at = mem.at ?? A.t; let u = A.t - mem.at; if (u > P || u < 0) { mem.at = A.t; u = 0; } const hang = Math.min(1, u / 0.5), fall = u - 0.55, y = H - 0.6 - 0.9 * hang - (fall > 0 ? 70 * fall * fall : 0); if (y > -27) dropAt(m, 0, y, R + 0.55, 0.8 + (fall > 0 ? 1.6 : 0.5 * hang), d * 1.5, BONE, true); }
   m.pop();
   // отсвет: рябь света, какую вода кладёт на потолок и на лицо, — короткие лежачие блики вразбежку, острые к концам; каждый то вытянется, то погаснет. Гуще у самой чаши, вверх и к краям редеет.
@@ -355,7 +356,7 @@ function liveYard(m, tk, A, q, mem, E) {
   m.push().move(YARD.WALL, mem.y, YARD.MID).rotY(Math.PI / 2).stamp(yardKit()); const t = tk / 60, W = E.wind || 0, heavy = smooth(A.wet * 1.15);
   for (const P of YARD.POLES) buildLaundry(m, P, A.calm ? t * 0.3 : t, W, heavy, d < 260, E.time === 'ночь');
   for (let i = 0; i < YARD.AC.length; i++) {
-    const [hx, , hz] = hose(YARD.AC[i]), [h, r] = TINS[i], k = acDrop(i, t), id = m.id(), lvl = h - (i === 2 ? 1 : 0.7); if (d < 200) m.poly(Array.from({ length: 12 }, (_, j) => { const a = -j / 12 * TAU, q = i === 2 ? 1.25 : 1; return [hx + Math.cos(a) * (r - 0.5) * q, lvl, hz + Math.sin(a) * (r - 0.5) * q]; }), waterInk({ blue: false }, E.time === 'ночь', id));
+    const [hx, , hz] = hose(YARD.AC[i]), [h, r] = TINS[i], k = acDrop(i, t), id = m.id(), lvl = h - (i === 2 ? 1 : 0.7); if (d < 200) m.poly(Array.from({ length: 12 }, (_, j) => { const a = -j / 12 * TAU, q = i === 2 ? 1.25 : 1; return [hx + Math.cos(a) * (r - 0.5) * q, lvl, hz + Math.sin(a) * (r - 0.5) * q]; }), waterInk({ blue: false }, id));
     if (k.y !== null) dropAt(m, hx, k.y, hz, 1 + 1.6 * (1 + k.since / k.T1), d, BONE, true);
     else if (k.since < 0.5) { const u = k.since / 0.5; for (let j = 0; j < 6; j++) { const a = j / 6 * TAU + i, q = 0.5 + (r - 0.4) * u * 1.25, y = lvl + 9 * u * (1 - u) * (0.7 + 0.5 * roll(i, j)); m.box(hx + Math.cos(a) * q - 0.16, y, hz + Math.sin(a) * q - 0.16, hx + Math.cos(a) * q + 0.16, y + 0.4, hz + Math.sin(a) * q + 0.16, BONE); } }
     if (k.since > 0 && k.since < 0.9 && d < 200) { const u = k.since / 0.9, R = (r - 0.7) * (0.2 + 0.8 * u), w = 0.14 * (1 - u) + 0.04; for (let j = 0; j < 12; j++) { const a = j / 12 * TAU, b = (j + 1) / 12 * TAU, P = (v, q) => [hx + Math.sin(v) * q, lvl + 0.04, hz + Math.cos(v) * q]; m.quad(P(a, R), P(b, R), P(b, R - w), P(a, R - w), { ...NIGHT, id }); } }
@@ -409,7 +410,7 @@ export const frogLevel = (A, reach = 1) => cl(A.full > 0 ? A.full : A.wet / Math
 function liveFrogs(m, tk, E, g, mem) {
   const A = AIR, far = Math.hypot(E.x - 9, E.z - 26); if (far > 420 || !(A.wet > 0 || A.full > 0)) return;
   const k = frogLevel(A, A.line ? 1 : reachAt(FROGS.AT[0] + E.x, FROGS.AT[1] + E.z)), { BED, FULL, IN } = FROGS, y0 = mix(BED + 0.5, FULL, k), r = y0 < 7 ? mix(IN - 2.4, IN - 0.2, cl((y0 - BED) / (7 - BED))) : IN - 0.12; if (k < 0.012) return;
-  for (const [i, [x, y, z]] of twoFrogs(g).entries()) { const id = m.id(), o = waterInk(A, E.time === 'ночь', id); m.push().move(x, y + y0, z); m.poly(m.ring(22, 0, r), o); if (A.drops > 0.004 && far < 170) rings(m, A.t + i * 0.7, 2, (a, n) => { const u = roll(a, n) * TAU, q = 9 + 1.2 * roll(n, a + 3); return [Math.sin(u) * q, 0.05, Math.cos(u) * q]; }, { ...NIGHT, id }, 1.6); m.pop(); }
+  for (const [i, [x, y, z]] of twoFrogs(g).entries()) { const id = m.id(), o = waterInk(A, id); m.push().move(x, y + y0, z); m.poly(m.ring(22, 0, r), o); if (A.drops > 0.004 && far < 170) rings(m, A.t + i * 0.7, 2, (a, n) => { const u = roll(a, n) * TAU, q = 9 + 1.2 * roll(n, a + 3); return [Math.sin(u) * q, 0.05, Math.cos(u) * q]; }, ringInk(A, id), 1.6); m.pop(); }
   // капля в сосуд: чем полнее, тем выше
   const n = Math.floor(A.t / 1.9); if (mem.n !== undefined && n !== mem.n && A.full > 0 && far < 130) { const [x, , z] = twoFrogs(null)[n & 1]; sound(E, 'crock', CROCK, x, z, { R: 130, lv: 0.055, rate: 0.72 + 0.75 * k }); } mem.n = n;
 }
@@ -475,7 +476,7 @@ function liveSack(m, tk, E, g, mem) {
   const d = Math.hypot(E.x - HUT.HOLE[0], E.z - HUT.HOLE[1]); if (d > 300 || (E.z < HUT.D && (Math.abs(E.x) > HUT.W || E.z < -HUT.D))) return;      // сбоку и сзади — стена
   const k = sackNow(), fine = d < 64, key = Math.round(k * 24) + (fine ? 0 : 0.5); if (mem.key !== key) { mem.key = key; mem.T = buildSack(new Mesh(), Math.floor(key) / 24, fine); }
   const [hx, hz] = HUT.HOLE; m.push().move(hx, 0.9, hz).stamp(mem.T); const wet = cl(AIR.wet / Math.max(0.05, reachAt(HUT.AT[0] + E.x, HUT.AT[1] + E.z)));
-  if (wet > 0.06) { const id = m.id(), r = 8.6 + 3 * smooth(wet); m.poly(Array.from({ length: 18 }, (_, i) => { const a = -i / 18 * TAU; return [Math.cos(a) * r * (1 + 0.1 * Math.sin(i * 2.1)) - 1, 0.07, Math.sin(a) * r * 0.78 * (1 + 0.12 * Math.sin(i * 1.3 + 1)) + 1]; }), waterInk(AIR, E.time === 'ночь', id)); }      // натекло вокруг
+  if (wet > 0.06) { const id = m.id(), r = 8.6 + 3 * smooth(wet); m.poly(Array.from({ length: 18 }, (_, i) => { const a = -i / 18 * TAU; return [Math.cos(a) * r * (1 + 0.1 * Math.sin(i * 2.1)) - 1, 0.07, Math.sin(a) * r * 0.78 * (1 + 0.12 * Math.sin(i * 1.3 + 1)) + 1]; }), waterInk(AIR, id)); }      // натекло вокруг
   // с кромки шифера капает на мешок, пока крыша мокрая; о бумагу — глухо, о камень — звонко
   if (wet > 0.03) for (let i = 0; i < 3; i++) { const P = [1.1, 1.7, 2.5][i] * mix(2.6, 1, wet), u = AIR.t / P + i * 0.37, n = Math.floor(u), s = (u - n) * P, x = [-2.6, 3.1, 0.6][i], z = [1.2, -0.8, 2.2][i], y = roofY(hz) - 2 - 75 * s * s, top = 3.6; if (y > top) dropAt(m, x, y, z, 1.6, d, BONE, true); else if (s < 0.75) { const q = (s - Math.sqrt((roofY(hz) - 2 - top) / 75)) / 0.3; if (q > 0 && q < 1) for (let j = 0; j < 5; j++) { const a = j / 5 * TAU + i; m.box(x + Math.cos(a) * 2 * q - 0.13, top + 3.4 * q * (1 - q), z + Math.sin(a) * 2 * q - 0.13, x + Math.cos(a) * 2 * q + 0.13, top + 3.4 * q * (1 - q) + 0.26, z + Math.sin(a) * 2 * q + 0.13, BONE); } } const h = (mem.n ||= [])[i]; if (h !== undefined && h !== n && d < 110) sound(E, k > 0.5 ? 'rock' : 'bag', k > 0.5 ? ROCKDROP : BAGDROP, hx, hz, { R: 110, lv: 0.036, rate: 0.9 + 0.12 * i }); mem.n[i] = n; }
   m.pop();

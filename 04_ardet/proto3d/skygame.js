@@ -7,12 +7,16 @@ import * as WX from './weather.js';
 import { NOON, beatAt } from './noonplan.js';
 import { faceSheet, faceAxes, FACE_TAN } from './sunface.js';
 import { AIR } from './skyair.js';
+import { makeFilm, OIL } from './oilfilm.js';
 import { warpedDist, RING_EDGE } from '../src/world/disc.js';
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sm = k => { k = cl(k); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a + (b - a) * k;
 
 export const FALLS = { EDGE: [9280, 9450], LEAN: [0.27, 0.07], STONES: 27, OVER: 24 };   // докуда дотягивает оттиск (от середины диска: девятое кольцо мокнет, а последние шаги до огня — нет: копия до края не дотягивается, кольцо огня не парит); снос линии и пунктира; сухой круг костра и на сколько над ним кончаются капли
 const G = { t: 0, lean: null, axes: null, blue: false, lone: [], quake: 1e9, look: 0 };
-export const skyFlags = Q => { WX.flagSky(Q); if (Q.get('rain') === 'first' || Q.get('water') === 'blue') G.blue = true; };
+const FILM = makeFilm(); let oilFix;                                  // бензин на лужах и озере (oilfilm.js); ?oil=0…1 — насколько затянуло голубое: снимку
+export const skyFlags = Q => { WX.flagSky(Q); [FILM.M.front, FILM.M.peak] = WX.skyMem.film || [OIL.RIM, 0];      // страницу обновили посреди лужи — плёнка на ней та же
+  if (Q.get('rain') === 'first' || Q.get('water') === 'blue') G.blue = true; const o = Q.get('oil'); oilFix = o === null || o === '' || isNaN(+o) ? undefined : cl(+o, 0, 1.5); };
+export const oilNow = (tk = 0) => FILM.now({ blue: G.blue, wet: WX.skyMem.wet, front: oilFix, tk });
 
 // шаг погоды — один на шаг мира. env — как у weather.js skyStep; сверх того wind — ветер мира (ему решать, куда косит подлинник)
 export function skyTick(dt, env, wind) {
@@ -20,6 +24,7 @@ export function skyTick(dt, env, wind) {
   if (ev.includes('first')) { G.blue = WX.skyMem.blue = true; G.lean = null; G.lone = []; } else if (WX.skyMem.blue) G.blue = true;
   if (!G.lean && WX.isFirst() && wind) { const a = wind.ang; G.lean = [Math.cos(a) * FALLS.LEAN[0], Math.sin(a) * FALLS.LEAN[0]]; WX.skyMem.lean = G.lean.map(v => +v.toFixed(3)); }
   if (G.blue && !WX.isFirst() && WX.skyMem.wet <= 0) G.blue = WX.skyMem.blue = false;                      // высохли и те лужи, где отражалось небо; осталась одна — в русле
+  FILM.tick(dt, { wet: WX.skyMem.wet, first: WX.isFirst(), blue: G.blue }); WX.skyMem.film = FILM.M.peak > 0 ? [+FILM.M.front.toFixed(3), +FILM.M.peak.toFixed(3)] : null;
   return ev;
 }
 // запись о воздухе — раз в кадр, до того как соберутся вещи. x, y — странник; Z — полдень здесь (noonHere; число — стоит на доле); calm — «меньше движения».
@@ -35,7 +40,7 @@ export function lonely(was, now, eye, yaw, ground) {
 }
 export const LONE = { FALL: 0.46, RING: 1.7 };
 // нога странника в луже: тот же круг, без капли
-export const wadeRing = (X, Y, Z) => { G.lone = G.lone.filter(q => G.t - q.t < 2.6).slice(-5); G.lone.push({ X, Z, Y, t: G.t - LONE.FALL }); };
+export const wadeRing = (X, Y, Z, ox = 0, oz = 0) => { FILM.step(X + ox, Z + oz); G.lone = G.lone.filter(q => G.t - q.t < 2.6).slice(-5); G.lone.push({ X, Z, Y, t: G.t - LONE.FALL }); };
 export function loneTris(F, w, h) {
   const out = []; for (const q of G.lone) { const a = G.t - q.t;
     if (a < LONE.FALL) { if (WX.skyMem.sub) continue; const y = 84 * (1 - a / LONE.FALL); out.push([[[q.X, q.Y + y, q.Z], [q.X - 1.6, q.Y + y + 15, q.Z]], 1, 0.5]); }
@@ -122,5 +127,6 @@ export function boltTris(b, F, w, h, doors, calm) {
   }
   return out;
 }
+export const _film = FILM.M;
 export const _sky = G;
 export { WX };

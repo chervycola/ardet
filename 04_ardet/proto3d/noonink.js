@@ -45,7 +45,7 @@ export const NOON_PRINT = `
     float n = uAir.w, K = 540.0 / uRes.y, L = code > 0.3 && code < 0.9 ? 1.0 : code > 0.1 && code < 0.3 ? 0.0 : lum;
     vec3 v0 = normalize(uCamRot * vec3(((vec2(p0) + 0.5) / uRes * 2.0 - 1.0) * uTan, 1.0));
     float d0 = texelFetch(uDepth, p0, 0).r; bool air = d0 >= 1.0; vec3 w = v0 * (air ? 0.0 : uNear * uFar / (uFar - d0 * (uFar - uNear)) / dot(v0, uCamRot[2])), N = cross(dFdx(w), dFdy(w)); N /= max(length(N), 1e-9);
-    vec2 b0 = dirQ(v0).xy * K; float dot0 = nz(b0 + 17.0), f = 1.0; bool ink = col.r < 0.5;
+    vec2 b0 = dirQ(v0).xy * K; float dot0 = nz(b0 + 17.0), f = 1.0; bool ink = col.r < 0.5, film = code > 0.68 && code < 0.7, calm = false;      // film — бензин на воде: его краски темнее половины, но это не чёрное, и рваться с первой секунды им рано; calm — красное сюда ещё не дошло
     if (uNoon.y > 0.0) {
       // уход: сперва чёрная форма ложится обратно — каплями, от подошв вверх; потом красное отходит ровно, от ног к горизонту и от земли к небу; последним отпускает солнце
       float o = uNoon.y, y = uNoonE.y + w.y, a = acos(clamp(dot(v0, uFace[2]), -1.0, 1.0)) * 57.2958;
@@ -70,7 +70,7 @@ export const NOON_PRINT = `
         float side = nz(floor(b0 / 23.0) + 11.0); vec2 fd = side < 0.45 ? vec2(1.0, 0.0) : side < 0.6 ? vec2(0.5, 0.866) : vec2(-0.5, 0.866); float fb = dot(b0, vec2(-fd.y, fd.x));
         fib = snz(vec2(dot(b0, fd) / 13.0 + fb * 0.21, fb / 1.6) + 47.0); wick = (fib - 0.5) * 20.0 + 40.0 * max(0.0, fib - 0.76) / 0.24; sN += wick; sM += wick;
       }
-      bool red = sN > 0.0, held = ink && n + (fib - 0.5) * 4.0 * px < T + hold; f = max(clamp((n - T - 0.06) / 0.3, 0.0, 1.0), smoothstep(0.9, 0.995, n));
+      bool red = sN > 0.0; calm = film && !red; bool held = ink && n + (fib - 0.5) * 4.0 * px < T + hold; f = max(clamp((n - T - 0.06) / 0.3, 0.0, 1.0), smoothstep(0.9, 0.995, n));
       if (held && (red || !air)) col = NIGHT;
       else if (red) {
         col = CINN;                                                             // кольца прежних ударов
@@ -93,6 +93,6 @@ export const NOON_PRINT = `
       vec2 q = vec2(dot(v0, uFace[0]), dot(v0, uFace[1])) / (c * uFaceK.x); float r = length(q);
       if (max(abs(q.x), abs(q.y)) < 2.2) { float s = fract(r * uFaceK.y - atan(q.y, q.x) / 6.2831853), k = texture(uFaceT, q / 4.4 + 0.5).r; if (abs(s - 0.5) < 0.46 * k * f * uFaceK.z) col = NIGHT; }
     }
-    if (warm || (uNoonO.w > 0.0 && !air && w.x > uNoonB.x && w.x < uNoonB.z && w.z > uNoonB.y && w.z < uNoonB.w && nz(b0 + 3.0) < uNoonO.w)) col = was;      // в комнате полдня нет: он за окном
+    if (warm || calm || (uNoonO.w > 0.0 && !air && w.x > uNoonB.x && w.x < uNoonB.z && w.z > uNoonB.y && w.z < uNoonB.w && nz(b0 + 3.0) < uNoonO.w)) col = was;      // в комнате полдня нет: он за окном
   }
 `;

@@ -13,6 +13,7 @@ import { T, wall, hh, BONE, BONE_D, NIGHT, WOOD, IRON, RED_S } from './models.js
 import { STONE, MOSS, RUST, SHADE, ball, courses, arc } from './town.js';
 import { RIPPLE, rippleAt, peckAt, PECKS } from './deedfx.js';
 import { AIR } from './skyair.js';
+import { oilPack } from './oilfilm.js';
 
 const TAU = Math.PI * 2;
 // грань-земля: растром, как земля пробы (mesh.js: C.GROUND); номер 0 — без контура на стыке с землёй
@@ -145,10 +146,10 @@ export function buildLake(m, g) {
   band(m, W1, W0, k => (hh(k >> 1, 1, 197) < 0.7 ? G(0.7, { id: mud }) : G(t0 - 0.1, { id: mud })));     // корка у воды — белёсая, с прорехами
   band(m, W0, W2, k => WA(hh(k >> 1, 2, 196) < 0.25 ? 0.16 : 0.13, { id: wat })); band(m, W2, W3, WA(0.08, { id: wat })); face(m, W3, WA(0.05, { id: wat }));   // у берега светлее, глубь темна
   const inE = (x, z) => { const a = Math.atan2(z - LK.CZ, x - LK.CX); return Math.hypot((x - LK.CX) / LK.RX, (z - LK.CZ) / LK.RZ) / lkK(a); };
-  { const id = m.id(); for (let k = 0; k < 13; k++) { const x = LK.CX - 34 + hh(k, 1, 194) * 56, z = LK.CZ - 19 + k * 3.1, L = 7 + hh(k, 2, 194) * 9; if (inE(x, z) < 0.78 && inE(x + L, z) < 0.78) m.box(x, wl + 0.02, z - 0.12, x + L, wl + 0.05, z + 0.12, { ...LINE, id: wat }); } }   // блики — строками, длинно: гладь не рябит
+  { const id = m.id(); for (let k = 0; k < 13; k++) { const x = LK.CX - 34 + hh(k, 1, 194) * 56, z = LK.CZ - 19 + k * 3.1, L = 7 + hh(k, 2, 194) * 9; if (inE(x, z) < 0.78 && inE(x + L, z) < 0.78 && inE(x + L / 2, z) > 0.45) m.box(x, wl + 0.02, z - 0.12, x + L, wl + 0.05, z + 0.12, { ...LINE, id: wat }); } }   // блики — строками, длинно: гладь не рябит
   { const id = m.id(); for (let k = 0; k < 26; k++) { const [x, z] = lkP(hh(k, 3, 199) * TAU, 0.86 + hh(k, 4, 201) * 0.08); m.box(x - 0.6, wl + 0.02, z - 0.3, x + 0.6, wl + 0.05, z + 0.3, G(0.5, { id: wat })); } }   // пена у берега — тусклыми клочьями
-  { const id = m.id(); for (let s = 0; s < 3; s++) { const ox = LK.CX - 22 + s * 20, oz = LK.CZ - 6 + (s % 2) * 9, R0 = 4 + s * 1.5; let p0 = null;                  // нефть разводами
-      for (let k = 0; k <= 16; k++) { const u = k / 16 * TAU * 0.8 + s * 1.3, rr = R0 + k * 0.14, p = [ox + Math.cos(u) * rr * 1.6, oz + Math.sin(u) * rr * 0.6]; if (p0 && inE(p[0], p[1]) < 0.8) face(m, [[p0[0], wl + 0.03, p0[1] - 0.14], [p[0], wl + 0.03, p[1] - 0.14], [p[0], wl + 0.03, p[1] + 0.14], [p0[0], wl + 0.03, p0[1] + 0.14]], G(0.3, { id: wat })); p0 = p; } } }
+  // нефть — плёнкой (oilfilm.js), красками автора: к середине гуще, к берегу рваными островами. Течь ей некуда; полосы едут, когда идёшь, и чуть ползут сами
+  { const F0 = blob(0.34, wl + 0.03), F1 = blob(0.62, wl + 0.03), F2 = blob(0.9, wl + 0.03), oil = most => ({ tone: most, code: C.OIL, emis: 0, id: wat }); face(m, F0, oil(0.95)); band(m, F1, F0, oil(0.7)); band(m, F2, F1, oil(0.34)); }
   // скелеты на берегу — головами к воде: хребет, рёбра, череп, хвост вилкой
   for (const a of [2.5, 1.9, 1.2, 0.35, -0.5, 3.6]) { const [hx, hz] = lkP(a, 1.012), [tx, tz] = lkP(a, 1.1), id = m.id(), o = { ...BONE, id };
     m.push().move(hx, wl + 0.36, hz).rotY(-Math.atan2(tz - hz, tx - hx)).rotZ(0.1); m.box(0, 0, -0.16, 5.6, 0.3, 0.16, o); for (const x of [1.6, 2.8, 4]) m.box(x - 0.15, 0, -1, x + 0.15, 0.25, 1, o);
@@ -431,13 +432,13 @@ export function liveWatchtower(m, tk, E) {
     const a = 0.6 * (1 - u); if (a >= FAINT) ball(m, x, y + sz, -0.5, sz * 1.2, steam(a), 6); }
 }
 
-// озеро: живой скелет — раз в восемь секунд, на одном и том же месте, поднимается к глади и уходит; радуга нефти
-// бежит по костям (в её красках есть и киноварь)
+// озеро: живой скелет — раз в восемь секунд, на одном и том же месте, поднимается к глади и уходит; радуга нефти бежит по костям —
+// те же шесть красок, что и на воде, и ночью она одна (relooks.js: «Ночью радуга на воде гаснет. Остаётся одна — на живом скелете»)
 export const lakeFish = tk => { const p = pos(tk) % 480; return p < 110 ? Math.sin(p / 110 * Math.PI) : 0; };
 export function liveLake(m, tk, E, g, mem = {}) {
   lakeRipples(m, E, g, mem); lakeBeads(m, AIR, E, lakeLevel(g), mem);
   const rise = lakeFish(tk); if (rise <= 0) return;
-  const y = lakeLevel(g) + 0.3 * (2 * rise - 1), sh = Math.floor(pos(tk) / 7), film = [RED_S, LINE, T(0.6), T(0.42), T(0.3)], oil = k => ({ ...film[(k + sh) % 5], id: 200 + (k + sh) % 5 });
+  const y = lakeLevel(g) + 0.3 * (2 * rise - 1), sh = Math.floor(pos(tk) / 7), oil = k => ({ tone: oilPack((k + sh) % 6, 0.49), code: C.OIL, emis: 2, id: 200 + (k + sh) % 6 });   // краска дана готовой: видно и ночью
   m.push().move(-12, y, -33);
   for (let k = 0; k < 7; k++) m.box(k, 0, -0.16, k + 1, 0.3, 0.16, oil(k));                           // хребет
   for (const k of [1, 3, 5]) { m.box(k + 0.35, 0, -1, k + 0.65, 0.25, -0.16, oil(k + 2)); m.box(k + 0.35, 0, 0.16, k + 0.65, 0.25, 1, oil(k + 3)); }   // рёбра

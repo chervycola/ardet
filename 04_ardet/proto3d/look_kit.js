@@ -45,7 +45,7 @@ vec3 rayOf(vec2 px) { return uCamRot * vec3((px / uRes * 2.0 - 1.0) * uTan, 1.0)
 ivec2 inFrame(ivec2 p) { return clamp(p, ivec2(0), ivec2(uRes) - 1); }
 float depthAt(ivec2 p) { return texelFetch(uDepth, inFrame(p), 0).r; }
 ${BY_HAND}
-bool warmInk(vec4 s) { return s.g > 0.5 && s.g < 0.9; }                                   // сплошное тепло: СВЕЧА (до 0,7) и КИНОВАРЬ. Не растрируется никогда
+bool warmInk(vec4 s) { return s.g > 0.5 && s.g < 0.9 && !(s.g > 0.64 && s.g < 0.7); }                                   // сплошное тепло: СВЕЧА (до 0,7) и КИНОВАРЬ. Не растрируется никогда
 bool puff(vec4 s) { return s.g < 0.1 && s.a < 0.25; }                                     // пыль и пар: тон без контура
 // нормаль грани из глубины: с той стороны, где глубина ровнее (у ребра не заваливается). Глубина в буфере линейна по экрану
 vec3 normalAt(ivec2 p, float d) {

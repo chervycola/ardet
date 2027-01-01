@@ -406,6 +406,7 @@ function rimPt(P, u, R = HEM_R, y = HEM_Y) {
 function wRoots(tk, head, st = null, run = null) {
   let P = wPose(tk, restOf(st, tk), sitOf(st), balOf(st)), arms = run && (run.w >= 1 || run.e >= 1) ? STAND_ARMS() : wArms(P, tk, st);   // бежит или замер — каскад рук не считается
   if (run) { P = runPose(P, run); arms = runArms(P, arms); }
+  if (st && st.nod) P.bow += st.nod;                          // смотрит вниз, к глазам того, кто съел спорынью (main.js)
   const c = Math.cos(head), s = Math.sin(head), c2 = Math.cos(head / 2), s2 = Math.sin(head / 2), cb = Math.cos(P.bow), sb = Math.sin(P.bow), hb = run ? P.hb : P.by, hz = (run ? P.hz : 0) + BODY.FWD;
   // точка из осей головы: голова наклоняется на шее (NECK), потом поворачивается
   const hs = BODY.HEAD, H = (x0, y, z0) => { const x = x0 * hs, z = z0 * hs, yb = (y - NECK) * hs, y2 = yb * cb - z * sb, z2 = yb * sb + z * cb; return [P.hx + x * c + z2 * s, NECK + y2 + hb, -x * s + z2 * c + hz]; };
@@ -746,6 +747,9 @@ function buildCrown(m) {
   }
   m.pop();
 }
+// правый глаз — в ту единственную минуту, когда W смотрит на съевшего (eattrip.js gazeOf): вместо чёрной глазницы с искрой — дневное небо, то самое, что было в лужах первого дождя (C.DAY, rainfall.js
+// dayTone) и «которого над миром больше нет». Раскрывается от середины. k — 0…1
+function skyEye(m, k) { spot(m, disc(1.52, 39.05, 1.06 * k, 1.0 * k, 12), (x, y) => { const e = Math.abs(x); return 4.95 + 0.34 - 0.16 - 0.06 * e - 0.15 * e * e; }, { tone: 0, code: C.DAY, emis: 0, id: m.id() }); }
 const headTpl = blink => { const c = headTpl.is || (headTpl.is = {}); if (!c[blink]) { const t = new Mesh(); buildHood(t); buildFace(t, !!blink); buildCrown(t); c[blink] = t; } return c[blink]; };
 // жабо: рваное, мелкой складкой; под ним ворот — десять лоскутов по плечам, красный через чёрный, концы загнуты, на нитках бубенцы
 const ruffTpl = () => { if (ruffTpl.is) return ruffTpl.is; const m = new Mesh(), K = 40, y = 33.2;
@@ -785,7 +789,7 @@ export function buildW(m, tk, head = 0, sim = null) {
   m.rotY(head).rotX(bow).move(0, -NECK, 0);
   m.push().rotY(-head * 0.5); if (run) m.move(0, COLLAR_Y, 0).rotY(R.P.tw * 0.5).rotX(R.P.lean * 0.6).move(0, -COLLAR_Y, 0); else m.move(R.P.sh - hx, 0, 0); m.move(0, 0, -BODY.FWD * 0.6);
   m.stamp(capeTpl()).stamp(ruffTpl()); m.pop();
-  m.push().move(0, NECK, 0).scale(BODY.HEAD).move(0, -NECK, 0).stamp(headTpl(tk % 900 < 6 && !(run && run.e > 0) ? 1 : 0)).pop(); m.pop();
+  m.push().move(0, NECK, 0).scale(BODY.HEAD).move(0, -NECK, 0).stamp(headTpl(tk % 900 < 6 && !(run && run.e > 0) && !(sim.sky > 0) ? 1 : 0)); if (sim.sky > 0) skyEye(m, sim.sky); m.pop(); m.pop();
   // вне головы, в осях фигуры: бубенцы ворота на нитках и хвосты колпака из-под короны — левый киноварь, правый ночь
   for (let k = 0; k < COLLAR_N; k++) { const b = sim.collar[k].point(1); jingle(m, b[0], b[1], b[2], 0.42); }
   sim.tails.forEach((ch, i) => {

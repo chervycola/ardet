@@ -206,7 +206,7 @@ export function thingsIn(x0, y0, x1, y1, step = 0) {
   for (const p of tissueThingsIn(x0, y0, x1, y1)) prop(p, 'ткань');
   for (const p of findThingsIn(x0, y0, x1, y1)) prop(p, 'находка');
   for (const p of ensembleThingsIn(x0, y0, x1, y1)) prop(p, 'ансамбль');
-  for (const p of aftermathThingsIn(x0, y0, x1, y1)) prop(p, 'после четырёх', 8, 10);
+  for (const p of aftermathThingsIn(x0, y0, x1, y1)) if (p.id !== 'am_beard') prop(p, 'после четырёх', 8, 10);      // борода стоит формой (way3_beard.js)
   for (const p of townThingsIn(x0, y0, x1, y1)) prop(p, 'квартал');
   for (const p of bridgePieces()) if (inb(p.x, p.gy)) prop(p, 'мост');
   for (const p of propsIn(x0, y0, x1, y1)) out.push({

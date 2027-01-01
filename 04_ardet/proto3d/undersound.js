@@ -21,12 +21,12 @@ function ownSlider() {
   const old = window.ArdetAmb;
   window.ArdetAmb = slider = {
     get: () => vol,
-    set: v => { if (old && old.set) old.set(v); vol = Math.max(0, Math.min(1.5, +v || 0)); try { localStorage.setItem(AMB_KEY, String(vol)); } catch (e) { /* не помнится */ } if (out) out.gain.value = loud(); if (aside) aside.gain.value = full(); },
+    set: v => { if (old && old.set) old.set(v); vol = Math.max(0, Math.min(1.5, +v || 0)); try { localStorage.setItem(AMB_KEY, String(vol)); } catch (e) { /* не помнится */ } if (out) out.gain.value = loud(); if (bare) bare.gain.value = out.gain.value; if (aside) aside.gain.value = full(); },
   };
 }
 ownSlider();
 // приглушить весь мир — ветер, шаги, огонь, — k: 0 — как есть, 1 — почти тишина. Музыки это не касается: она играет сама
-export function duck(k) { k = Math.max(0, Math.min(1, +k || 0)); if (Math.abs(k - hushK) < 0.02 && k !== 0 && k !== 1 || k === hushK) return; hushK = k; if (ctx && out && !hidden()) out.gain.setTargetAtTime(loud(), ctx.currentTime, 0.2); }
+export function duck(k) { k = Math.max(0, Math.min(1, +k || 0)); if (Math.abs(k - hushK) < 0.02 && k !== 0 && k !== 1 || k === hushK) return; hushK = k; if (ctx && out && !hidden()) for (const o of [out, bare]) if (o) o.gain.setTargetAtTime(loud(), ctx.currentTime, 0.2); }
 
 // выход мимо этой тишины: сердце и голос красного полудня (noonsound.js) звучат, когда мир уже смолк. Встаёт, когда понадобился
 let aside = null;
@@ -175,7 +175,7 @@ export function frostPen() { if (!ensure()) return; burst('highpass', 5200, 1.2,
 // кипяток в гранёный стакан: журчание
 export function pour() { if (!ensure()) return; const b = burst('bandpass', 1100, 4, [[0.1, 0.06], [1.1, 0.05], [1.4, 0]]); b.b.frequency.linearRampToValueAtTime(1700, b.t0 + 1.3); }
 // печка трещит — слышно рядом (level 0…1 — ближе громче)
-export function crackle(level = 1) { if (!ensure()) return; burst('bandpass', 1600 + Math.random() * 1600, 2, [[0.004, 0.08 * level], [0.04, 0]]); if (Math.random() < 0.4) burst('bandpass', 900, 1.5, [[0.006, 0.05 * level], [0.07, 0]], 0.05 + Math.random() * 0.1); }
+export function crackle(level = 1) { if (!ensure()) return; const to = lid ? past() : out; burst('bandpass', 1600 + Math.random() * 1600, 2, [[0.004, 0.08 * level], [0.04, 0]], 0, to); if (Math.random() < 0.4) burst('bandpass', 900, 1.5, [[0.006, 0.05 * level], [0.07, 0]], 0.05 + Math.random() * 0.1, to); }
 // в криосклепе слышно уголёк: тикает дважды в секунду, тише вместе с ним (канон)
 export function tick(level = 1) { if (!ensure()) return; tone(2400, 2000, 0.03, 0.035 * Math.max(0.2, level)); }
 
@@ -570,6 +570,41 @@ function ride(L, v, tau, drop) {
 }
 function quit(L) { layers.delete(L); clearTimeout(L.tm); for (const n of L.src) try { n.stop(); } catch (e) { /* уже стоит */ } try { L.g.disconnect(); } catch (e) { /* уже снят */ } }
 
+// ── КРЫШКА ── мир глохнет, как под водой: так слышит тот, кто съел хлеб со спорыньёй (eatsound.js; замысел — weave/SPORYNYA_2026-12-31.md). Не съел — её нет: out идёт прямо в динамик, и звук прежний
+// бит в бит. Этот прямой путь не рвём и под крышкой: рядом встаёт он же наизнанку (anti) и гасит его начисто, а вместо него — глухой: два среза подряд, у второго — горбик, как у залитого уха. Меняются
+// они наплывом, поэтому щелчку взяться неоткуда; сняли крышку — осталось ровно то, что было. Под водой сторон нет: чем глуше, тем больше оба уха слышат одно (one).
+// Мимо крышки — выход past: туда переходит открытый огонь, там поют нити, щёлкает шаг и кричит петух. Громкость у него общая с out: ползунок, полдень, спрятанная вкладка и падение ему закон.
+// Огонь узнаём по сухому входу для треска (dry): он есть у костра (oversound.js hearth) и у стены огня; у зова края dry тоже есть, но рядом с ним эхо (wet)
+export const LID = { OPEN: 20000, SWAP: 0.03, Q: [-5.3, 3.4], LATE: 1.5 };                      // крышка раскрыта, Гц; наплыв, с; горб срезов, дБ; столько секунд не зовут — снимется сама
+let lid = null, bare = null; const alike = loud;                                               // громкость мимо крышки — та же, что у общего выхода
+function past() { if (!lid) return edgeOut(); if (!bare) { bare = ctx.createGain(); bare.gain.value = hidden() ? 0 : alike(); bare.connect(ctx.destination); } return bare; }      // крышки нет — он и есть общий
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!ctx || !bare) return; const t = ctx.currentTime, g = bare.gain; g.cancelScheduledValues(t); g.setTargetAtTime(hidden() ? 0 : alike(), t, hidden() ? 0.015 : 0.06); });
+// огонь — мимо крышки или обратно: сперва встаёт на новый выход, потом сходит с прежнего
+const move = on => { for (const L of layers) if (L.dry && !L.wet && !!L.past !== on) { const [to, from] = on ? [past(), edgeOut()] : [edgeOut(), bare]; L.past = on; L.g.connect(to); try { L.g.disconnect(from); } catch (e) { /* выход сменили */ } } };
+// top — докуда слышно, Гц; lv — насколько громко то, что слышно; one — насколько оба уха слышат одно; tau — как скоро. Зовут каждый кадр; звук спит — ничего не встаёт
+export function lidTo(top, lv = 1, one = 0, tau = 0.25) {
+  if (!edgeReady()) return false; const t = ctx.currentTime; let L = lid;
+  if (!L) {
+    L = lid = { a: filt('lowpass', top, LID.Q[0]), b: filt('lowpass', top, LID.Q[1]), anti: amp(0), two: amp(0), one: amp(0), at: -1, off: false, tm: 0 }; L.one.channelCount = 1; L.one.channelCountMode = 'explicit';
+    chain(out, L.a, L.b, L.two, ctx.destination); chain(L.b, L.one, ctx.destination); chain(out, L.anti, ctx.destination); L.off = true;
+  }
+  if (L.off) { L.off = false; L.at = -1; for (const g of [L.anti, L.two, L.one]) g.gain.cancelScheduledValues(t); for (const p of [L.a, L.b]) p.frequency.cancelScheduledValues(t); L.anti.gain.setTargetAtTime(-1, t, LID.SWAP); L.fade = t + 5 * LID.SWAP; }
+  clearTimeout(L.tm); L.tm = setTimeout(lidOff, LID.LATE * 1000); move(true);
+  if (t - L.at < 0.08) return true; L.at = t; const on = t < L.fade ? LID.SWAP : tau;
+  for (const p of [L.a, L.b]) p.frequency.setTargetAtTime(Math.min(top, LID.OPEN), t, tau); L.two.gain.setTargetAtTime(lv * (1 - one), t, on); L.one.gain.setTargetAtTime(lv * one, t, on); return true;
+}
+// снять: сперва открыть, потом вернуть прямой путь, потом убрать узлы. fast — падение: на это у него меньше десятой доли секунды
+export function lidOff(fast = false) {
+  const L = lid, now = fast === true; if (!L) return; clearTimeout(L.tm); if (ctx.state !== 'running' && !now) { L.tm = setTimeout(lidOff, LID.LATE * 1000); return; }      // звонок, спрятанный лист: часы звука стоят — подождём
+  const t = ctx.currentTime, tau = now ? 0.015 : 0.22, u = t + 5 * tau, end = u + 11 * LID.SWAP; L.off = true; for (const g of [L.anti, L.two, L.one]) g.gain.cancelScheduledValues(t);
+  for (const p of [L.a, L.b]) { p.frequency.cancelScheduledValues(t); p.frequency.setTargetAtTime(LID.OPEN, t, tau); } L.one.gain.setTargetAtTime(0, t, tau); L.two.gain.setTargetAtTime(1, t, tau); L.two.gain.setTargetAtTime(0, u, LID.SWAP); L.anti.gain.setTargetAtTime(-1, t, LID.SWAP); L.anti.gain.setTargetAtTime(0, u, LID.SWAP);
+  if (bare) move(false);
+  L.tm = setTimeout(() => {
+    if (lid !== L) return; lid = null; try { out.disconnect(L.a); out.disconnect(L.anti); } catch (e) { /* выход сменили */ } for (const n of [L.a, L.b, L.anti, L.two, L.one]) try { n.disconnect(); } catch (e) { /* уже снят */ }
+    const b = bare; bare = null; if (b) { b.gain.setTargetAtTime(0, ctx.currentTime, 0.05); setTimeout(() => { try { b.disconnect(); } catch (e) { /* уже снят */ } }, 400); }
+  }, (end - t) * 1000 + 60);
+}
+
 // сухие щелчки гари: шесть крупинок — удар, короткий звон, осыпь мелочи следом; лепятся по одной, по мере надобности
 const snaps = [];
 function snap(at, lv, rate, dest, pan = 0) {
@@ -744,10 +779,10 @@ export function edgeCall(level) {
 }
 // миг падения: стена, зов и огонь прохода обрываются за 75 мс — без щелчка; дальше тихо, пока не позовут снова
 export function fallHush() {
-  if (!ctx || !edgeB) return;
-  const t = ctx.currentTime + 0.01, b = edgeB, L = [...layers]; edgeB = null; gateTill = -1; for (const l of L) if (l.drop) l.drop();
-  b.gain.setValueAtTime(1, t); b.gain.linearRampToValueAtTime(0, t + 0.065);
-  setTimeout(() => { L.forEach(quit); try { b.disconnect(); } catch (e) { /* уже снят */ } }, 200);
+  if (!ctx || !(edgeB || bare)) return;
+  const t = ctx.currentTime + 0.01, B = [edgeB, bare].filter(Boolean), L = [...layers]; if (bare) bare.gain.cancelScheduledValues(ctx.currentTime); edgeB = bare = null; gateTill = -1; for (const l of L) if (l.drop) l.drop();
+  for (const b of B) { b.gain.setValueAtTime(b.gain.value, t); b.gain.linearRampToValueAtTime(0, t + 0.065); } lidOff(true);
+  setTimeout(() => { L.forEach(quit); for (const b of B) try { b.disconnect(); } catch (e) { /* уже снят */ } }, 200);
 }
 // песок сыплется и смыкается над головой: сухой шелест глохнет, к концу — только низ; последняя песчинка — ровно на sec
 let sandTill = -1;
@@ -770,8 +805,8 @@ export function sinkSand(sec = 2.2) {
 // лепят звук загодя, забывают своё сами: anew
 const anew = [];
 export function _useCtx(c) {
-  for (const L of layers) clearTimeout(L.tm); layers.clear(); clearTimeout(hideT); snaps.length = 0; for (const f of anew) f();
+  for (const L of layers) clearTimeout(L.tm); layers.clear(); clearTimeout(hideT); if (lid) clearTimeout(lid.tm); lid = bare = null; snaps.length = 0; for (const f of anew) f();
   room = train = humL = riverL = rollL = brakeL = curveL = phoneL = edgeB = slowBuf = wallL = callL = duneIR = spare = noiseBuf = null; edgeWoke = -1e9; gateTill = sandTill = -1; ctx = out = aside = null;
   if (c) setUp(c);
 }
-export { ctx, out, noise, filt, env, burst, tone, amp, chain, panner, bend, wave, layer, run, ride, quit, snap, dunes, edgeOut as stage, apart, edgeReady as ready, anew };
+export { ctx, out, noise, filt, env, burst, tone, amp, chain, panner, bend, wave, layer, run, ride, quit, snap, dunes, edgeOut as stage, apart, past, edgeReady as ready, anew };

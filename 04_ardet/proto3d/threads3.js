@@ -47,6 +47,7 @@ export const THREADS = [
     ['path_flask', 12252, 3128, 45.1],
     ['path_niche', 23740, 11914, 22],
     ['st_225', 1810, 9465, 69.5],
+    ['path_beard', 15541, 10373, 21.8],
     ['elder_home', 12408, 12019, 34.1],
   ]],
   ['solnce', 16.6, [

@@ -510,6 +510,7 @@
     has(id){ return collection.has(id); },
     hold(on){ return ctx?hold(!!on):Promise.resolve(); },
     get held(){ return held; },
+    get tone(){ return current&&current.isDrone&&ctx&&ctx.state==='running'&&gainNow()>0?TRACKS[current.id]:null; },      // гул вместо файла: его нота известна ({ hz, iv }) — по ней строятся нити съевшего (proto3d/eatsound.js)
     halt(){ loadingId=null; radioPick=null; if(current){ const c=current; current=null; c.stop(); } },
     get time(){ return current&&current.time?current.time():null; },
     get onpart(){ return onpart; }, set onpart(f){ onpart=f; if(f&&current&&current.parts) current.parts(); },

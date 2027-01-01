@@ -108,12 +108,12 @@ export function buildFerry(m) {
   m.push().move(-4.2, 0, 0); for (const q of s2) m.box(q * 1.45 - 1.3, 5.05, 5.6, q * 1.45 + 1.3, 5.5, 20.4, W(0.42)); for (let i = 0; i < 6; i++) m.box(-2.7, 5.5, 7.4 + i * 2.3, 2.7, 5.72, 7.75 + i * 2.3, W(0.2)); m.pop();
   m.pop(); return m;
 }
-// краска воды — как у луж земли (render.js): днём бумага, ночью серая, у подлинника — дневное небо
-const waterOf = A => (A.blue ? { tone: 0.6, code: C.DAY, emis: 0 } : { tone: 0, code: C.GROUND, emis: A.night ? 0.6 : 1 });
+// краска воды — как у луж земли (oilfilm.js): бензин, у подлинника — дневное небо. film — сколько на ней плёнки: в лодке меньше, вычерпывают её вместе с водой
+const waterOf = (A, film) => (A.blue ? { tone: 0.6, code: C.DAY, emis: 0 } : { tone: film, code: C.OIL, emis: 0 });
 // вода в лодке: сколько набралось — столько и лежит; банка и помост над ней. Черпают её с середины, а она не убывает: сверху льёт
 export function ferryBilge(m, A, fill, tk) {
-  if (!(fill > 0.05)) return m; const y = 1.5 + 1.25 * fill, z = 4.75 + 0.45 * fill, x0 = -16, x1 = 11.3, o = own(m, waterOf(A)); m.quad([x0, y, z], [x1, y, z], [x1, y, -z], [x0, y, -z], o);
-  const d = A.drops > 0.004 ? Math.max(1, Math.round(5 * Math.sqrt(A.drops))) : 0, t = own(m, INK); for (let i = 0; i < d; i++) { const f = A.t / (0.8 + 0.4 * roll(i, 2)) + roll(i, 5) * 7, n = Math.floor(f), u = f - n, x = mix(x0 + 1.8, x1 - 1.8, roll(i * 7 + n, 3)), v = mix(-z + 1.8, z - 1.8, roll(i * 5 + n, 4)); annulus(m, x, y + 0.06, v, 0.3 + 1.3 * Math.sqrt(u), 0.2 * (1 - u) + 0.05, 10, t); }
+  if (!(fill > 0.05)) return m; const y = 1.5 + 1.25 * fill, z = 4.75 + 0.45 * fill, x0 = -16, x1 = 11.3, o = own(m, waterOf(A, 0.45)); m.quad([x0, y, z], [x1, y, z], [x1, y, -z], [x0, y, -z], o);
+  const d = A.drops > 0.004 ? Math.max(1, Math.round(5 * Math.sqrt(A.drops))) : 0, t = own(m, A.blue ? INK : BONE); for (let i = 0; i < d; i++) { const f = A.t / (0.8 + 0.4 * roll(i, 2)) + roll(i, 5) * 7, n = Math.floor(f), u = f - n, x = mix(x0 + 1.8, x1 - 1.8, roll(i * 7 + n, 3)), v = mix(-z + 1.8, z - 1.8, roll(i * 5 + n, 4)); annulus(m, x, y + 0.06, v, 0.3 + 1.3 * Math.sqrt(u), 0.2 * (1 - u) + 0.05, 10, t); }
   return m;
 }
 // круг на воде: плоское кольцо лёжа
@@ -131,13 +131,12 @@ export function livePond(m, tk, A, o, mem) {
   const want = pondLevel(A); mem.fill = mem.fill === undefined ? want : mem.fill + cl(want - mem.fill, -dt / 9, dt / 9); if (!(mem.fill > 0.03)) return m;
   const y = Math.round(mix(POND.LOW, POND.HIGH, mem.fill) * 20) / 20; if (mem.y !== y) { mem.y = y; mem.R = pondShore(o.g, y); }
   const R = mem.R, N = R.length, P = (i, k, up = 0) => { const a = i / N * TAU, r = R[(i + N) % N] * k; return [cx + Math.sin(a) * r, y + up, cz + Math.cos(a) * r]; }; if (Math.max(...R) < 3) return m;
-  const o1 = own(m, waterOf(A)); for (let i = 0; i < N; i++) m.tri([cx, y, cz], P(i, 1), P(i + 1, 1), o1);
+  const o1 = own(m, waterOf(A, 0.75)); for (let i = 0; i < N; i++) m.tri([cx, y, cz], P(i, 1), P(i + 1, 1), o1);
   // мокрый берег: тёмная кромка снаружи — земля вокруг воды темнее
   const rim = own(m, INK); for (let i = 0; i < N; i++) m.quad(P(i, 1, 0.02), [P(i, 1)[0] + Math.sin(i / N * TAU) * 0.7, y + 0.02, P(i, 1)[2] + Math.cos(i / N * TAU) * 0.7], [P(i + 1, 1)[0] + Math.sin((i + 1) / N * TAU) * 0.7, y + 0.02, P(i + 1, 1)[2] + Math.cos((i + 1) / N * TAU) * 0.7], P(i + 1, 1, 0.02), rim);
   if (d > 240) return m;
-  // блеск: короткие неподвижные чёрточки поперёк взгляда; круги — где упала капля
-  const shore = (x, z) => { const a = Math.atan2(x - cx, z - cz), f = ((a / TAU % 1) + 1) % 1 * N, i = Math.floor(f) % N; return Math.hypot(x - cx, z - cz) < mix(R[i], R[(i + 1) % N], f - Math.floor(f)) - 0.4; }, ink = own(m, INK);
-  if (!A.blue) for (let i = 0; i < 16; i++) { const a = roll(i, 21) * TAU, r = Math.sqrt(roll(i, 22)) * 60, x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r * 0.6, w = 1.4 + 2.6 * roll(i, 23); if (shore(x - w, z) && shore(x + w, z)) m.quad([x - w, y + 0.03, z + 0.07], [x + w, y + 0.03, z + 0.07], [x + w * 0.8, y + 0.03, z - 0.07], [x - w * 0.8, y + 0.03, z - 0.07], ink); }
+  // круги — где упала капля: по плёнке костью, по голубому — чертой ночи
+  const shore = (x, z) => { const a = Math.atan2(x - cx, z - cz), f = ((a / TAU % 1) + 1) % 1 * N, i = Math.floor(f) % N; return Math.hypot(x - cx, z - cz) < mix(R[i], R[(i + 1) % N], f - Math.floor(f)) - 0.4; }, ink = own(m, A.blue ? INK : BONE);
   const n = A.drops > 0.004 ? Math.max(1, Math.round((A.calm ? 6 : 14) * Math.sqrt(A.drops))) : 0; for (let i = 0; i < n; i++) { const f = A.t / (0.9 + 0.5 * roll(i, 31)) + roll(i, 32) * 11, k = Math.floor(f), u = f - k, a = roll(i * 7 + k, 33) * TAU, q = Math.sqrt(roll(i * 5 + k, 34)), j = Math.floor(a / TAU * N) % N, x = cx + Math.sin(a) * R[j] * q * 0.94, z = cz + Math.cos(a) * R[j] * q * 0.94; annulus(m, x, y + 0.05, z, 0.3 + 2.6 * Math.sqrt(u), 0.34 * (1 - u) + 0.06, 12, ink, shore); }
   return m;
 }

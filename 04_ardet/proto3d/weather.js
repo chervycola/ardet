@@ -51,7 +51,7 @@ export const pickSky = d => {
     cur: c && num(c.len) > 0 && num(c.t) < num(c.len) ? { storm: c.storm === true, t: num(c.t), len: Math.min(num(c.len), SKY.COPY.LEN[1]) } : null,
     wet: cl(num(o.wet)), noons: Math.floor(num(o.noons)), seen: Math.floor(num(o.seen)), lot: Number.isInteger(o.lot) ? o.lot : null, red: o.red === true, nd: Number.isInteger(o.nd) ? o.nd : null, run: Number.isInteger(o.run) ? o.run : null,      // nd — сутки, чей полдень уже сочтён; run — в какие сутки он красный и идёт
     acts: Array.isArray(o.acts) ? [...new Set(o.acts.filter(Number.isInteger))].sort((a, b) => a - b).slice(-SKY.ACTS) : [],
-    bolt: s ? { x: s.x, y: s.y, id: typeof s.id === 'string' ? s.id : null } : null, sub: o.sub === true, roofed: num(o.roofed), rained: num(o.rained), fish: Number.isInteger(o.fish) ? o.fish : null, blue: o.blue === true, lean: Array.isArray(o.lean) && o.lean.length === 2 && o.lean.every(v => Number.isFinite(v) && Math.abs(v) < 1) ? o.lean.slice() : null };   // roofed, rained — сколько этого дождя переждал под крышей и сколько он шёл; fish — сутки, в которые он кончился для того, кто его не видел; blue — в лужах вода подлинника, с дневным небом; lean — куда косил подлинник: он один, и лист Хиросигэ у вокзала помнит его угол
+    bolt: s ? { x: s.x, y: s.y, id: typeof s.id === 'string' ? s.id : null } : null, sub: o.sub === true, roofed: num(o.roofed), rained: num(o.rained), fish: Number.isInteger(o.fish) ? o.fish : null, blue: o.blue === true, film: Array.isArray(o.film) && o.film.length === 2 && o.film.every(v => Number.isFinite(v) && v >= 0 && v <= 1.5) ? o.film.slice() : null, lean: Array.isArray(o.lean) && o.lean.length === 2 && o.lean.every(v => Number.isFinite(v) && Math.abs(v) < 1) ? o.lean.slice() : null };   // roofed, rained — сколько этого дождя переждал под крышей и сколько он шёл; fish — сутки, в которые он кончился для того, кто его не видел; blue — в лужах вода подлинника, с дневным небом; film — насколько её затянуло бензином и как мокро было на пике (oilfilm.js); lean — куда косил подлинник: он один, и лист Хиросигэ у вокзала помнит его угол
 };
 export const skyMem = pickSky(null);
 let still = false;                                         // снимок (?rain=, ?noon=, ?wet=, ?tk=): в память ни слова
@@ -83,20 +83,20 @@ export function flagSky(Q) {
 // пора ли подлиннику: наиграно и пройдено довольно. Ждёт он только странника под открытым небом (env.open: крышу над ним спрашивают заранее — main.js weatherStep)
 export const firstDue = () => !skyMem.first && skyNow.first < 0 && skyMem.play >= SKY.FIRST.PLAY && (skyMem.road >= SKY.FIRST.ROAD || skyMem.play >= SKY.FIRST.TOWN);
 // ── ШАГ ── env: { sky — странник под открытым небом и ничем не занят, out — под небом, ring, phase, day, rnd }. Отдаёт события: 'first', 'firstEnd', 'rain', 'rainEnd',
-// 'strike', 'noon', 'noonEnd'
+// 'strike', 'noon', 'noonEnd'. hold — съел спорынью (main.js eatStep): идущее идёт своим чередом, нового погода не начинает, сегодняшний полдень пропадает
 export function skyStep(dt, env) {
-  const M = skyMem, N = skyNow, ev = [], rnd = env.rnd || Math.random, fix = N.fix || {};
+  const M = skyMem, N = skyNow, ev = [], rnd = env.rnd || Math.random, fix = N.fix || {}, done = () => { if (ev.length || (N.saveIn -= dt) <= 0) { N.saveIn = 5; saveSky(); } return ev; };
   M.play += dt; if (env.sky && env.ring >= 1) M.road += dt;
   // подлинник
   if (N.first >= 0) {
     const was = N.first; N.first += dt;
     if (was < SKY.FIRST.LEN && N.first >= SKY.FIRST.LEN) { M.first = true; M.cool = SKY.COPY.COOL; ev.push('firstEnd'); }
     if (N.first >= FIRST_END) N.first = -1;
-  } else if (!M.first && !fix.off && fix.k === undefined && N.noon < 0 && env.sky && env.open !== false && firstDue()) { N.first = 0; ev.push('first'); }
+  } else if (!M.first && !fix.off && fix.k === undefined && N.noon < 0 && !env.hold && env.sky && env.open !== false && firstDue()) { N.first = 0; ev.push('first'); }
   // оттиски: пока подлинника не было, копировать нечего
   if (M.cool > 0) M.cool = Math.max(0, M.cool - dt);
   if (M.cur) { M.cur.t += dt; if (envelope(M.cur) > 0.4) { M.rained += dt; if (env.roof) M.roofed += dt; } if (M.cur.t >= M.cur.len) { M.fish = M.rained > 20 && M.roofed > 0.8 * M.rained ? env.day : null; M.rained = M.roofed = 0; M.cur = null; N.bolt = null; ev.push('rainEnd'); } }
-  else if (M.first && !fix.off && fix.k === undefined && N.first < 0 && N.noon < 0 && (N.poll -= dt) <= 0) {
+  else if (M.first && !fix.off && !env.hold && fix.k === undefined && N.first < 0 && N.noon < 0 && (N.poll -= dt) <= 0) {
     N.poll = SKY.COPY.POLL;
     if (M.cool <= 0 && rnd() < SKY.COPY.P) {
       const storm = rnd() < SKY.STORM.P, [a, b] = storm ? SKY.STORM.LEN : SKY.COPY.LEN;
@@ -106,7 +106,7 @@ export function skyStep(dt, env) {
   // молния: только в грозу, когда она в силе
   if (N.bolt && (N.bolt.t += dt) > 12) N.bolt = null;
   if (M.cur && M.cur.storm && !N.next) N.next = SKY.STORM.GAP[0] * (0.4 + rnd());                              // гроза пережила закрытую игру: удар — не в первую же секунду
-  if (M.cur && M.cur.storm && envelope(M.cur) > SKY.STORM.FROM && (N.next -= dt) <= 0) { const [a, b] = SKY.STORM.GAP; N.next = a + (b - a) * rnd(); N.bolt = { t: 0, seed: Math.floor(rnd() * 1e6), at: null }; ev.push('strike'); }
+  if (M.cur && M.cur.storm && !env.hold && envelope(M.cur) > SKY.STORM.FROM && (N.next -= dt) <= 0) { const [a, b] = SKY.STORM.GAP; N.next = a + (b - a) * rnd(); N.bolt = { t: 0, seed: Math.floor(rnd() * 1e6), at: null }; ev.push('strike'); }
   // мокрая земля
   const k = rainNow();
   M.wet = fix.wet !== undefined ? fix.wet : cl(M.wet + (k > 0.02 ? dt / SKY.WET.UP * k * k : -dt / SKY.WET.DOWN));
@@ -119,11 +119,10 @@ export function skyStep(dt, env) {
     if (env.out && noonFlow(N.noon) > 0.5) N.under += dt;
     if (was < Z.LEN && N.noon >= Z.LEN) { M.acts = [...new Set([...M.acts, env.day])].sort((a, b) => a - b).slice(-SKY.ACTS); if (N.under >= Z.SEEN) M.seen++; N.noon = -1; N.clock = false; M.run = null; N.under = 0; ev.push('noonEnd'); }
   } else if (!fix.noNoon && fix.noon === undefined && due >= 0 && N.noonDay !== env.day && (env.phase < Z.END || (M.run === env.day && due < Z.LEN))) {      // страницу перезагрузили посреди полдня — он идёт с той же секунды
-    N.noonDay = env.day; if (M.nd !== env.day) { M.nd = env.day; if (env.out) M.noons++; }
+    N.noonDay = env.day; if (env.hold && M.run !== env.day) return done(); if (M.nd !== env.day) { M.nd = env.day; if (env.out) M.noons++; }
     if (M.run === env.day || (!rain && (M.red || (env.out && !M.seen && M.noons >= Z.SURE)))) { M.run = env.day; N.noon = due; N.clock = true; N.under = 0; ev.push('noon'); }
   }
-  if (ev.length || (N.saveIn -= dt) <= 0) { N.saveIn = 5; saveSky(); }
-  return ev;
+  return done();
 }
 // сила дождя сейчас: у подлинника — своя кривая, у оттиска — огибающая
 export const rainNow = () => { const f = skyNow.fix; if (f && f.k !== undefined) return f.k; return skyNow.first >= 0 ? firstAt(skyNow.first).k : envelope(skyMem.cur); };
