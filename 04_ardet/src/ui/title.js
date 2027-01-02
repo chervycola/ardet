@@ -81,7 +81,14 @@ function paint(im) {
   if (over) run(cv, over, L, shown);
 }
 
-export function initTitle({ onGo }) {
+// экран повернули, а перерисовать картину ещё не успели (главный поток был занят): перерисовать сейчас — с неё снимут копию (proto3d/titleburn.js)
+let pic = null;
+export function freshTitle() {
+  const cv = document.getElementById('entry-canvas'), dpr = Math.min(3, window.devicePixelRatio || 1);
+  if (pic && cv && shown() && (cv.width !== Math.round(entry.clientWidth * dpr) || cv.height !== Math.round(entry.clientHeight * dpr))) paint(pic);
+}
+
+export function initTitle({ onGo, onArt = null }) {
   entry = document.getElementById('entry');
   const btn = document.getElementById('entry-btn');
   if (!entry || !btn) return null;
@@ -110,11 +117,12 @@ export function initTitle({ onGo }) {
       return;
     }
     entry.classList.add('art');
-    paint(im);
+    pic = im; paint(im);
     let raf = 0;
     const again = () => { if (raf || !shown()) return; raf = requestAnimationFrame(() => { raf = 0; paint(im); }); };
     window.addEventListener('resize', again);
     window.addEventListener('orientationchange', again);
+    if (onArt) onArt();                                        // картина стоит (игре в объёме: лист займётся огнём, proto3d/titleburn.js)
   });
 
   // нажали — кнопка так и стоит нажатой (.on: киноварь, как под мышью), пока заглавная не уйдёт: мир в объёме ещё собирается.

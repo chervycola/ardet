@@ -75,6 +75,7 @@ import { gameOn, initShell } from './shell.js';        // игра в объём
 import { SEAM, seamKind, seamPace, seamFrame, mediumOf, mediumByName, patternOf, glitchClock } from './seam.js';   // шов между зонами и носитель эпохи
 import { matterOf, shutOf, airOf, STONE, WOOD, STEEL, PLASTIC } from './matter.js';
 import { makeTitleBurn } from './titleburn.js';        // титульный лист прогорает от кнопки FALL IN
+import { eyeAt } from './sheetburn.js';
 import { SPARED } from './spared.js';                // что огонь обошёл: целым или обгоревшим
 import { woodOut } from './matter_wood.js';             // деревянное из общих наборов — своим: шатровая церковь, горящие столбы
 import { EAT, LONG, makeTrip, gazeOf } from './eattrip.js';     // съел спорынью: ход (печать — grainprint.js, хлеб — way3_beard.js)
@@ -527,6 +528,7 @@ function sceneOf(key) {
 }
 let CX = 0, CY = 0;                                     // середина места: начало осей сцены
 // целые вещи развалин в этой сцене: { id, key — форма у рисовальщика, X, Z, R, k — насколько проступила, 0…1 }
+let TITLE = null;                                       // горящий титульный лист (titleburn.js): ставится внизу файла, вместе с крючками оболочки
 let wholes = [];
 
 // страница обновилась сама, потому что пропала картина (blackout.js): где странник стоял; место берётся раз, бережность помнится, пока жива вкладка
@@ -846,7 +848,7 @@ function glassStep(dt) {
   if (S.fall) return;                                     // падает — дом соберётся сам
   if (cart) { loadCart(cart.game ? cartSeat() : null).catch(fail); return; }
   if (UND) { const at = [S.x, S.y, S.yaw]; loadUnder(UND.key).then(() => { if (UND && UND.P.floor(at[0] - CX, (at[1] - CY) * ZS) !== null) { S.x = at[0]; S.y = at[1]; S.yaw = at[2]; } }, fail); return; }
-  if (S.held) { loadScene(S.scene, true).catch(fail); return; }
+  if (S.held) { loadScene(S.scene, true).then(() => { if (shell) shell.worldReady(); }).catch(fail); return; }      // FALL IN нажали, пока мир собирался заново, — впустить
   moveTo({ x: S.x, y: S.y }, false, true);
 }
 // кадр бросил ошибку: прежде цикл на этом вставал насовсем. Теперь следующий кадр пробует снова; ошибка уходит в журнал браузера, а не напечаталось две
@@ -4164,7 +4166,7 @@ function draw() {
   const fwd = [-sn * cp, sp, cs * cp]; let right = [-cs, 0, -sn], up = V3.cross(right, fwd);
   const tk = TK !== null ? TK : S.fall ? S.fall.tk : S.t * 60, tkW = tk + HEAR.w;   // шаги мира: живое идёт в том же темпе, что в игре
   // пробуждение: веки, сборка кадра блоками, голову ведёт маятником (wakehouse.js); «меньше движения» — без шатания
-  const wu = S.wake ? S.wake.t / S.wake.len : 1, wb = wakeBlocks(wu), wakeF = [wakeLid(wu), wb.coarse, wb.fine, wb.scan];
+  const wu = S.wake ? S.wake.t / S.wake.len : 1, wb = wakeBlocks(wu), lit = S.wake && TITLE ? TITLE.info() : null, wakeF = lit && lit.go ? [Math.min(eyeAt(lit.t), wakeLid(wu)), 1, 1, 1] : [wakeLid(wu), wb.coarse, wb.fine, wb.scan];      // горит титульный лист — глаз открыт, и комната видна в каждом прожоге (sheetburn.js eyeAt)
   { const roll = S.wake && !CALM ? wakeSway(wu, S.wake.t) : RIDE.roll; if (roll) { const c = Math.cos(roll), q = Math.sin(roll), r0 = right, u0 = up; right = [r0[0] * c + u0[0] * q, r0[1] * c + u0[1] * q, r0[2] * c + u0[2] * q]; up = [u0[0] * c - r0[0] * q, u0[1] * c - r0[1] * q, u0[2] * c - r0[2] * q]; } }
   // дыхание камеры: едва заметный крен и качок (не во время пробуждения). «Меньше движения» — без крена и без качания головы
   // на ходу (прогоны UX 21.12, У11: его включают от укачивания и мигрени, а качание шло 5,3 раза в секунду шагом и 12 бегом).
@@ -4558,9 +4560,10 @@ function autoJump(to, yaw) {
 // ── ТЕАТР ТЕНЕЙ (playshow.js) ── на кого смотрит сидящий, к тому и фонарь; ?play=burns | cues | tag — репетиция песни
 const THEATER = SHOW.makeTheater({ Q, S: () => S, R: () => R, ZS, calm: CALM, tk: () => TK, mid: () => [CX, CY], sit: seat => sitDown(seat), foot: footY });
 // треск бумаги: сухой, редкий — под заставкой, а не вместо неё
-const SHEET_SND = [0.9, b => b.grit(0.6, 34, 1800, 6800, 1.1, 0.62).hiss(0.1, 500, 2600, 0.7, 0, 0.4, 0.8)];
+const SHEET_SND = { burn: [0.9, b => b.grit(0.6, 34, 1800, 6800, 1.1, 0.62).hiss(0.1, 500, 2600, 0.7, 0, 0.4, 0.8)], spark: [0.16, b => b.hit(0.3, [[1700, 0.6, 0.006], [3150, 0.5, 0.004]], 0.5).grit(0.8, 8, 2200, 7200, 0.8, 0.1, 0.004)], flare: [0.95, b => b.hiss(1, u => 80 + 240 * u, u => 480 + 1500 * Math.sin(Math.PI * u), 0.85, 0, 0.2, 1.5, 44).grit(0.22, 22, 1500, 5600, 1, 0.55, 0.1)] };
+TITLE = makeTitleBurn({ calm: CALM, awake: () => !S.wake, sound: (what, k, pan) => { if (!USND.ready()) return; if (what === 'warm') { OSND.grain('sheet:flare', SHEET_SND.flare, 1); return; } OSND.play(OSND.grain('sheet:' + what, SHEET_SND[what], what === 'flare' ? 1 : 4), { lv: what === 'burn' ? 0.012 + 0.05 * k : what === 'spark' ? 0.045 * k : 0.075, rate: what === 'burn' ? 0.9 + 0.25 * k : 0.85 + 0.35 * k, pan }); } });
 const HOOKS = {
-  sheet: makeTitleBurn({ calm: CALM, awake: () => !S.wake, sound: k => { if (USND.ready()) OSND.play(OSND.grain('sheet:burn', SHEET_SND, 4), { lv: 0.012 + 0.05 * k, rate: 0.9 + 0.25 * k }); } }),
+  sheet: TITLE,
   play: !!THEATER.reh,                                     // репетиция — без заглавной (shell.js)
   W, auto: AUTO, stage: STAGE,
   ready: () => worldUp && !S.busy,
@@ -4588,7 +4591,7 @@ function gameUi() {
 const dbgOn = () => !GAME || $('p3').classList.contains('dbg');
 
 function fail(e) {
-  console.error(e);
+  console.error(e); if (TITLE) TITLE.end();               // входить некуда — и тлеть у кнопки нечему
   const why = 'проба не собралась: ' + (e && e.message || e);
   const el = $('p3load'); if (el) { el.hidden = false; el.textContent = why; }
   window.__p3 = { sky: () => ({ air: lastF && lastF.air, event: lastF && lastF.event, mem: SKYG.WX.skyMem, now: SKYG.WX.skyNow, game: SKYG }), error: String(e && e.stack || e) };

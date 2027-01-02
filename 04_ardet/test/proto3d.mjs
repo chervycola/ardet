@@ -1541,7 +1541,7 @@ test('игра в объёме, оболочка: трек — по кольцу
   // оболочка спит без флага листа игры; берёт заглавную и связь у игры, а не пишет свои
   eq(SH.gameOn(), false, 'оболочка без листа игры:');
   const sh = read('../proto3d/shell.js');
-  ok(/import \{ initTitle \} from '\.\.\/src\/ui\/title\.js';/.test(sh) && /import \{ initLiaison, liaisonOn, isLiaisonOpen \} from '\.\.\/src\/ui\/liaison\.js';/.test(sh), 'заглавная или связь — не модулями игры');
+  ok(/import \{ initTitle, freshTitle \} from '\.\.\/src\/ui\/title\.js';/.test(sh) && /import \{ initLiaison, liaisonOn, isLiaisonOpen \} from '\.\.\/src\/ui\/liaison\.js';/.test(sh), 'заглавная или связь — не модулями игры');
   ok(/A\.unlock\(\); if \(!resume\) A\.playOnce\('title'\);/.test(sh) && /if \(A\.setQuiet\) A\.setQuiet\(home \|\| under \|\| dead\);/.test(sh) && /if \(!home && !under && !dead && !h\.seaming\(\)\) A\.setLocation\(ringTrack\(h\.zone\(\)\.ring\)\);/.test(sh)
     && /seam\(ev, z\) \{ try \{ if \(!entered\) return; const A = window\.ArdetAudio; if \(h\.dead && h\.dead\(\)\) \{ if \(ev !== 'start' && A && A\.seamEnd\) A\.seamEnd\(\); return; \} seamSound\(A, ev, z\); \}/.test(sh), 'музыка: заставка по входу, трек — по кольцу, на шве ждёт прибытия, звук шва — оболочке; или по месту, дом — тихо');
   ok(/entered: \(\) => entered && !h\.waking\(\),/.test(sh) && /if \(!entered\) return \{ where: 'house', x: 0, y: 0 \};/.test(sh), 'до открытия глаз строка записки открывается или странник до входа «где-то»');
@@ -6856,7 +6856,7 @@ test('У5 · заглавная: ранний FALL IN не теряется; н�
   ok(/swap\(\/<!-- __SHELL_SCRIPTS__ -->\/, `<script>\$\{flags\}<\/script>\\n<script>\$\{EARLY_GO\}<\/script>\\n<script>\$\{audio\}<\/script>`\);/.test(bj), 'сборка не ставит ранний FALL IN');
   // оболочка его подхватывает: снимает ранний скрипт и входит без жеста (звук и весь экран жест уже взял)
   { const f = /\nfunction fail\(e\) \{[\s\S]*?\n\}\n/.exec(read('../proto3d/main.js'))[0]; ok(/if \(window\.ArdetAudio && window\.ArdetAudio\.halt\) window\.ArdetAudio\.halt\(\);/.test(f), 'мир не собрался, а заставка играет'); }
-  ok(/const title = initTitle\(\{ onGo: go \}\);/.test(sh) && /if \(typeof window\.__fallInOff === 'function'\) \{ try \{ window\.__fallInOff\(\); \}/.test(sh) && /if \(window\.__fallIn && title\) title\.go\(true\);/.test(sh), 'initShell не входит по раннему нажатию');
+  ok(/const title = initTitle\(\{ onGo: go, onArt: /.test(sh) && /if \(typeof window\.__fallInOff === 'function'\) \{ try \{ window\.__fallInOff\(\); \}/.test(sh) && /if \(window\.__fallIn && title\) title\.go\(true\);/.test(sh), 'initShell не входит по раннему нажатию');
   ok(/const go = \(late = false\) => \{\n    if \(busy \|\| !shown\(\)\) return;\n    busy = true;\n    btn\.classList\.add\('on'\);\n    if \(onGo\) onGo\(late\);/.test(tl) && /return \{ go \};/.test(tl) && /btn\.addEventListener\('click', \(\) => go\(\)\);/.test(tl), 'заглавная не держит кнопку нажатой или не отдаёт вход');
   // наведение — только у мыши: на телефоне :hover держится после касания, и отпущенная кнопка (мир не собрался) выглядела бы нажатой
   const noHover = css.replace(/@media \(hover: hover\) \{ (?:#entry\.noart )?#entry-btn:hover \{[^{}]*\} \}/g, ''); ok(css.split('@media (hover: hover) { #entry').length === 3 && !/#entry-btn[^{}]*:hover/.test(noHover), 'FALL IN: наведение задано и для пальца');
@@ -7132,7 +7132,7 @@ test('П6 · строка ожидания встаёт вместе с нажа
     // не снимает, кнопка не залипает: ни ранний скрипт, ни оболочка не ждут, не будят звук и не уходят в полный экран
     const failSrc = fnSrc(read('../proto3d/main.js'), 'fail'), WHY = 'проба не собралась: WebGL2 недоступен', load = { hidden: true, textContent: '' }, log = [];
     const docOf = q => ({ createElement: q.doc.createElement, querySelector: t => (t === '#entry-art' ? q.art : t === '#entry-btn' ? q.btn : q.art.querySelector(t)) });
-    const boom = q => new Function('$', 'window', 'document', 'console', failSrc + '\nfail(new Error("WebGL2 недоступен\\nжурнал шейдера"));')(id => (id === 'p3load' ? load : null), q.win, docOf(q), { error: e => log.push(e.message) });
+    let out = 0; const boom = q => { out = 0; new Function('$', 'window', 'document', 'console', 'TITLE', failSrc + '\nfail(new Error("WebGL2 недоступен\\nжурнал шейдера"));')(id => (id === 'p3load' ? load : null), q.win, docOf(q), { error: e => log.push(e.message) }, { end: () => { out++; } }); eq(out, 1, 'мир сорвался, а у кнопки тлеет:'); };
     const see = q => [q.kids.map(({ el }) => [el.id, el.attrs.role, el.className, el.textContent, el.hidden]), q.cls.has('on')], STANDS = [[['entry-wait', 'status', 'why', WHY, false]], false];
     for (const f of ['../build/ardet3d.html', '../build/index.html']) {
       const page = () => { const q = earlyPage(); new Function('window', 'document', 'navigator', read(f).match(EARLY_RE)[1])(q.win, q.doc, {}); return q; };
@@ -7143,7 +7143,7 @@ test('П6 · строка ожидания встаёт вместе с нажа
     }
     eq([load.hidden, load.textContent.startsWith(WHY), log.length], [false, true, 4], 'строка сборки под заглавной — как была:');
     // листа без заглавной (проба proto3d.html) причина под кнопкой не касается
-    const bare = {}; new Function('$', 'window', 'document', 'console', failSrc + '\nfail(new Error("x"));')(() => null, bare, { querySelector: () => null, createElement() { throw new Error('строку завели без заглавной'); } }, { error() {} });
+    const bare = {}; new Function('$', 'window', 'document', 'console', 'TITLE', failSrc + '\nfail(new Error("x"));')(() => null, bare, { querySelector: () => null, createElement() { throw new Error('строку завели без заглавной'); } }, { error() {} }, null);
     ok(/x/.test(bare.__p3.error), 'сбой в пробе не записан');
     // оболочка: мир собирается — нажали, строка ожидания есть; мир не соберётся — кнопку отпускает и больше ничего
     const run = p3 => { const calls = [], q = earlyPage({ ...p3, ArdetAudio: { unlock: () => calls.push('звук'), playOnce() {} }, ArdetFS: { enter: () => calls.push('весь экран') }, matchMedia: () => ({ matches: true }) }); q.cls.add('on');

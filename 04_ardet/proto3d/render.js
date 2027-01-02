@@ -1828,7 +1828,7 @@ ${NOON_PRINT}  // изнанка: между рядами утка — ночь,
   }
   if (uAir.z > 0.5 && !warm) col = NIGHT + BONE - col;              // молния: кадр негативом — НОЧЬ и КОСТЬ меняются местами, тепло остаётся собой
   // веки: ночь сверху и снизу, краем по дуге
-  if (uWake.x > 0.001) { vec2 nd = (gl_FragCoord.xy / uRes) * 2.0 - 1.0; if (abs(nd.y) > (1.0 - uWake.x) * (1.0 - 0.2 * nd.x * nd.x)) col = NIGHT; }
+  if (uWake.x > 0.001) { vec2 nd = (gl_FragCoord.xy / uRes) * 2.0 - 1.0; if (abs(nd.y) >= (1.0 - uWake.x) * (1.0 - 0.2 * nd.x * nd.x)) col = NIGHT; }
   o = vec4(col, 1.0);
 }`;
 

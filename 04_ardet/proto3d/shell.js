@@ -12,7 +12,7 @@
 // Включается сборкой листа игры (build.js --ardet3d: window.ARDET_3D); в листе пробы оболочка спит.
 // Чистые части (nearOf, lookKey, hereOf, seamSound, keepAwake) — без DOM: test/proto3d.mjs.
 // ═══════════════════════════════════════
-import { initTitle } from '../src/ui/title.js';
+import { initTitle, freshTitle } from '../src/ui/title.js';
 import { initLiaison, liaisonOn, isLiaisonOpen } from '../src/ui/liaison.js';
 import { ringTrack } from './seam.js';
 import { initStageUi } from './stageui.js';              // сцена (?stage=1): вход с пульта, клавиши
@@ -123,7 +123,7 @@ export function initShell(h) {
     if (!want || entered || broken()) return;           // мир сорвался, а «подхват» листа (resume) пришёл позже: на причину строку ожидания не кладём
     if (!h.ready()) { waitLine(true); if (h.sheet && !resume) h.sheet.press(); return; }      // мир ещё собирается — лист тлеет у кнопки (titleburn.js)
     entered = true;
-    if (h.sheet && !resume) h.sheet.enter();                                                // заглавная уходит сразу, как и раньше, а горит её копия — поверх мира
+    if (h.sheet) { if (resume) h.sheet.end(); else { freshTitle(); h.sheet.enter(); } }     // заглавная уходит сразу, как и раньше, а горит её копия — поверх мира
     if (entry) entry.style.display = 'none';
     document.documentElement.classList.add('p3in');
     const r = resume; resume = null;
@@ -138,7 +138,8 @@ export function initShell(h) {
     for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, wake, true);
     tryEnter();
   };
-  const title = initTitle({ onGo: go });
+  // картина пришла: нажали раньше неё — лист займётся теперь; не нажали — карта прожога считается загодя
+  const title = initTitle({ onGo: go, onArt: () => { tryEnter(); if (h.sheet && !entered) setTimeout(h.sheet.warm, 60); } });
   // ранний FALL IN (У5): кнопку видно раньше, чем мир её слышит, — нажатие поймал встроенный скрипт страницы (build.js EARLY_GO);
   // теперь кнопку слушает заглавная, а нажатие не теряется: вход — как будто нажали сейчас
   if (typeof window.__fallInOff === 'function') { try { window.__fallInOff(); } catch (e) { /* ловить больше нечего */ } }
