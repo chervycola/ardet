@@ -1,9 +1,7 @@
 // письма · бумага и ящик: свои проверки. T — помощники набора (test/proto3d.mjs): test, ok, eq, near, Mesh, read, PO, Q
-import { buildMailbox } from '../proto3d/town.js';
-import { buildRuinMailbox } from '../proto3d/ruin_home.js';
+import { buildMailbox, buildRuinMailbox } from '../proto3d/q_mailbox.js';
 import { boxLetters, burntLetters } from '../proto3d/post_box.js';
-import { mossPad, KIT } from '../proto3d/ruinkit.js';
-import { T as TONE, BONE, NIGHT } from '../proto3d/inks.js';
+import { KIT } from '../proto3d/ruinkit.js';
 import { C } from '../proto3d/mesh.js';
 
 export default function (T) {
@@ -37,11 +35,8 @@ export default function (T) {
   // ── ЯЩИК ──
   const built = (f, home, g = () => 0) => { PO.loadPost({ home }); const m = new Mesh(); f(m, g); return m; }, solo = (n, f = boxLetters, o = {}) => { const m = new Mesh(); f(m, of([n]), { g: () => 0, box: [[2.9, 11.2, 0.9], -0.62, 0.12], ...o }); return m; };
   const box = m => { const b = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]; for (let i = 0; i < m.p.length; i++) { const k = i % 3 * 2; b[k] = Math.min(b[k], m.p[i]); b[k + 1] = Math.max(b[k + 1], m.p[i]); } return { x: [b[0], b[1]], y: [b[2], b[3]], z: [b[4], b[5]] }; }, LID = 18.3;
-  test('ящик · писем нет — прежний до точки, и целый, и в развалинах', () => {
-    const a = new Mesh(); a.box(-1, 0, -1, 1, 12, 1, TONE(0.16)); a.box(-5, 11, -2.6, 5, 18, 2.6, TONE(0.32)); a.box(-5, 18, -2.6, 5, 18.3, 2.6, TONE(0.44)); a.box(-3, 14.6, 2.6, 3, 15.4, 2.7, NIGHT); a.box(-2, 14.9, 2.6, 1, 16.3, 2.85, { ...BONE, id: a.id() });
-    const q = built(buildMailbox, []); for (const k of ['p', 'n', 'a', 'i']) eq(q[k], a[k], 'целый ящик, ' + k);
-    const r = new Mesh(); r.push().rotZ(-0.24).rotX(0.1); r.box(-1, -3, -1, 1, 12, 1, TONE(0.16)); r.pop(); r.push().move(2.9, 11.2, 0.9).rotZ(-0.62).rotX(0.12); r.box(-5, -4, -2.6, 5, 3, 2.6, TONE(0.32)); r.box(-5, 3, -2.6, 5, 3.3, 2.6, TONE(0.44)); r.box(-3, -0.4, 2.6, 3, 0.4, 2.7, TONE(0.04)); r.box(-2, -0.1, 2.6, 1, 1.3, 2.85, { ...BONE, id: r.id() }); r.pop(); mossPad(r, -2.4, 0.6, 2.6, { g: () => 0, h: 0.6, seed: 3 });
-    const w = built(buildRuinMailbox, []); for (const k of ['p', 'n', 'a', 'i']) eq(w[k], r[k], 'ящик в развалинах, ' + k);
+  test('ящик · писем нет — вокруг ни одной чужой вещи, и целый, и в развалинах: при каждой сборке один и тот же (сам ящик — test/q_mailbox.mjs)', () => {
+    for (const [f, nm] of [[buildMailbox, 'целый'], [buildRuinMailbox, 'в развалинах']]) { const a = built(f, []), b = built(f, []); for (const k of ['p', 'n', 'a', 'i']) eq(a[k], b[k], nm + ' ящик, ' + k); ok(a.count > 250, nm + ': ящика нет'); }
   });
   test('ящик · девять писем — девять вещей, каждая сама по себе и на своей опоре: на крышке, через край крышки, в щели, на земле', () => {
     const none = built(buildMailbox, []).count, all = built(buildMailbox, ALL); ok(all.p.every(Number.isFinite) && all.n.every(Number.isFinite), 'число не число'); ok(all.count > none + 800 && all.count < none + 3200, 'граней ' + (all.count - none)); eq(ALL.reduce((s, n) => s + solo(n).count, none), all.count, 'вещь зависит от соседей:'); eq(built(buildMailbox, [7, 2]).count, none + solo(2).count + solo(7).count, 'не те письма:');

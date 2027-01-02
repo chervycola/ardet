@@ -10,6 +10,7 @@ import { bend, PAINT, write, draw, paper, bars, skin, rnd, rule, turned } from '
 import { setType, stack, typeWidth } from './type.js';
 import { plate, board, tearOff, slab } from './signs.js';
 import { FISH, HARE, MILL, BOATLET, RABBIT } from './marks.js';
+import { lay, legend } from './q_altar.js';
 const D = Math.PI / 180, own = (m, p) => ({ ...p, id: m.id() });
 // ── плоскости: начало — левый нижний угол места для читающего ──
 export const front = (x, y, z) => (u, v, n) => [x + u, y + v, z + n];                                   // лицом к идущему
@@ -69,24 +70,24 @@ export const TOWN_INK = {
   // ── библиотека ── ярлыки тушью в жестяных держателях, инвентарная табличка, уголь на ступенях: кто-то писал, пока горело
   library(m) {
     const tag = (x, y, s, o = PAINT.paper) => { const q = sheet(m, front(0, 0, -6.36), { x, y, w: 4.8, h: 1.7, seed: 131 + x, torn: 0.05 }, o); m.box(x - 0.15, y - 0.2, -6.5, x + 4.95, y + 1.9, -6.38, { tone: 0.34, code: 0, emis: 0, id: m.id() }); write(m, q.S, s, q.o, { pen: 'nib', h: 0.92, w: 0.15, x: 2.4, y: 0.42, align: 'c', fit: 4.2, slant: 0, dance: 0.05, n: 0.03, seed: 132 }); };
-    tag(-0.4, 15.4, 'полка 3.14'); tag(-32.6, 15.4, 'полка 7-G'); tag(-0.4, 44.4, 'Архив');
-    { const q = sheet(m, front(0, 0, -6.2), { x: 1.6, y: 12.9, w: 5.2, h: 1.9, seed: 133, rot: -0.05, torn: 0.2 }); write(m, q.S, 'книга другого', { ...PAINT.soot, id: q.id }, { ...pencil, h: 0.62, x: 0.3, y: 1.02, fit: 4.6, n: 0.03, seed: 134 }); write(m, q.S, 'цвета', { ...PAINT.soot, id: q.id }, { ...pencil, h: 0.62, x: 0.4, y: 0.25, n: 0.03, seed: 135 }); }
-    { const at = front(0, 0, -8.56), o = own(m, PAINT.white), q = { face: 'poster', h: 1.75, align: 'c', x: 18, bridge: { ...PAINT.black, id: o.id }, track: 0.08, n: 0.02 }; setType(m, at, 'книг — 0.', o, { ...q, y: 28.6 }); setType(m, at, 'нагрузка', o, { ...q, y: 25.8, fit: 8.2 }); setType(m, at, '— полная', o, { ...q, y: 23, fit: 8.2 }); }
+    tag(-0.4, 17.1, 'полка 3.14'); tag(-32.4, 17.1, 'полка 7-G'); tag(-0.4, 47.1, 'Архив');
+    { const q = sheet(m, front(0, 0, -6.46), { x: 1, y: 11.9, w: 5.2, h: 1.9, seed: 133, rot: -0.05, torn: 0.2 }); write(m, q.S, 'книга другого', { ...PAINT.soot, id: q.id }, { ...pencil, h: 0.62, x: 0.3, y: 1.02, fit: 4.6, n: 0.03, seed: 134 }); write(m, q.S, 'цвета', { ...PAINT.soot, id: q.id }, { ...pencil, h: 0.62, x: 0.4, y: 0.25, n: 0.03, seed: 135 }); }
+    { const at = front(0, 0, -7.8), o = own(m, PAINT.white), q = { face: 'poster', h: 1.75, align: 'c', x: 16.6, bridge: { ...PAINT.black, id: o.id }, track: 0.08, n: 0.02 }; setType(m, at, 'книг — 0.', o, { ...q, y: 28.6 }); setType(m, at, 'нагрузка', o, { ...q, y: 25.8, fit: 6.4 }); setType(m, at, '— полная', o, { ...q, y: 23, fit: 6.4 }); }
     { const f = plate(m, front(0, 0, 0.12), { x: 7.6, y: 14.2, w: 4.8, h: 3.4, d: 0.2, line: PAINT.black, inset: 0.25, rust: 2, seed: 9 }); stack(m, f, { ...PAINT.black, id: f.id }, { x: 0.5, y: 2.9, w: 3.8, gap: 0.35 }, [['14 млн единиц', 'sign', 0.62, { fit: true }], ['— было', 'sign', 0.8]]); }
-    write(m, front(0, 0, 4.06), 'короткое замыкание', own(m, PAINT.black), { ...coal, h: 1.05, x: -26.4, y: 3.9, fit: 13.4, seed: 136 }); write(m, front(0, 0, 4.06), 'тушили водой', own(m, PAINT.black), { ...coal, h: 0.95, x: -11.8, y: 3.3, fit: 8.6, slant: 0.3, dance: 0.2, seed: 137 });
-    { const at = round(26, 0, -3, 3.3, -44), o = own(m, PAINT.white); write(m, at, 'мох', o, { ...chalk, h: 1.3, x: 1.1, y: 14.2, seed: 138 }); write(m, at, 'читает', o, { ...chalk, h: 1.2, x: 0.3, y: 12.3, fit: 4.8, seed: 139 }); }
+    write(m, front(0, 0, 4.06), 'короткое замыкание', own(m, PAINT.black), { ...coal, h: 1.05, x: -26.4, y: 3.9, fit: 13.4, seed: 136 }); write(m, front(0, 0, 4.06), 'тушили водой', own(m, PAINT.black), { ...coal, h: 0.95, x: -13.2, y: 3.4, fit: 8.2, slant: 0.3, dance: 0.2, seed: 137 });
+    { const at = round(26, 0, -3, 3.08, -44), o = own(m, PAINT.white); write(m, at, 'мох', o, { ...chalk, h: 1.3, x: 1.1, y: 15.1, seed: 138 }); write(m, at, 'читает', o, { ...chalk, h: 1.2, x: 0.3, y: 13.1, fit: 4.8, seed: 139 }); }
   },
   // ── дом №7 ── западный торец: детям по росту
   ruins(m, { X0 }) {
     write(m, left(X0 - 0.06, 5, -20.6), 'окна помнят свет внутри', own(m, PAINT.black), { ...coal, h: 0.85, fit: 13, seed: 141 }); write(m, left(X0 - 0.06, 3.3, -19.4), 'счётчик остановился в среду', own(m, PAINT.black), { ...coal, h: 0.78, fit: 13.4, slant: 0.24, dance: 0.3, seed: 142 });
   },
   // ── камень во мху ── выбито по кругу: читается, если обойти
-  altar(m, { g }) { write(m, round(0.5, g(0.5, -20.5) + 1.7, -20.5, 11.5, -8), 'мох помнит. мох всегда помнил. подпись оформлена. до рождения. продолжай', own(m, PAINT.white), { pen: 'peck', h: 1.55, w: 0.16, fit: 68, dance: 0.35, size: 0.05, gap: 1.5, n: 0.06, seed: 151 }); },
-  // ── яма ── щиток кистью; по земле — палкой, на бегу
-  pit(m, { g }) {
-    const y = g(12, 1.5); m.box(11.5, y - 3, 1, 12.5, y + 15, 2, { tone: 0.22, code: 0, emis: 0, id: m.id() }); const f = board(m, front(5, y + 9, 2), { x: 0, y: 0, w: 14.4, h: 5.2, n: 2, seed: 16, o: { tone: 0.6, code: 0, emis: 0 } }), o = own(m, PAINT.black);
+  altar(m, { g }) { lay(m, g); const o = own(m, PAINT.white); [['мох помнит', 0.15, 7.8], ['мох всегда помнил', 1.23, 13], ['подпись оформлена', 2.81, 13], ['до рождения', 4.38, 8.6], ['продолжай', 5.52, 6.4]].forEach(([s, a, fit], i) => write(m, legend(10.25, a), s, o, { pen: 'peck', h: 1.05, w: 0.14, fit, dance: 0.3, size: 0.05, gap: 1.5, n: 0.05, seed: 151 + i })); m.pop(); },                          // по фаске камня, по ходу солнца: начало — у вершины; между строками мох перевалил через край (q_altar.js TONGUES)
+  // ── яма ── слов нет: место памяти (q_pit.js). Щиток про астрономов — у колодца, «я опаздываю» — у заклеенного входа метро
+  // ── колодец ── щиток кистью: в колодец упал Фалес, глядя на звёзды (Платон, «Теэтет», 174a; src/assets/MEME_MAP.md, Ж6). Днём звезда стоит в ведре (q_well.js)
+  town_well(m, { g }) {
+    const x = -19, z = -3, y = g(x, z); m.box(x - 0.5, y - 3, z - 1, x + 0.5, y + 15, z, { tone: 0.22, code: 0, emis: 0, id: m.id() }); const f = board(m, turned(front(x, y + 9, z), 0, 0, 0.05), { x: -7.2, y: 0, w: 14.4, h: 5.2, n: 2, seed: 16, o: { tone: 0.6, code: 0, emis: 0 } }), o = own(m, PAINT.black);
     write(m, f, 'ОСТОРОЖНО:', o, { pen: 'brush', h: 1.7, w: 0.17, x: 0.8, y: 2.9, fit: 12.6, n: 0.05, dance: 0.4, seed: 161 }); write(m, f, 'АСТРОНОМЫ', o, { pen: 'brush', h: 1.7, w: 0.17, x: 0.8, y: 0.6, fit: 13, n: 0.05, dance: 0.4, seed: 162 });
-    write(m, soil(g, -15, 5), 'я опаздываю', own(m, PAINT.white), { pen: 'scratch', h: 1.7, w: 0.16, fit: 12.6, rot: 0.07, slant: 0.3, dance: 0.7, size: 0.08, n: 0.02, seed: 163 }); { const o2 = own(m, PAINT.black); for (let k = 0; k < 4; k++) draw(m, soil(g, 0, 7.4), HARE, o2, { pen: 'finger', w: 0.42, x: -13 + k * 5.6, y: k * 0.9, k: 0.8, rot: -1.35, n: 0.02, seed: 164 + k }); }
   },
   // ── вышка наблюдения ── кистью по настилу, к городку; служебная дощечка; ножом по ногам — вопрос и ответ
   watchtower(m) {
@@ -103,12 +104,12 @@ export const TOWN_INK = {
   riverbed(m, { x, y, f, g, bed }) {
     const at = front(x - 8.5, y + 7.5, f + 0.08), id = m.id(), k = { ...PAINT.black, id }; setType(m, at, 'КУПАНИЕ ЗАПРЕЩЕНО.', k, { face: 'sign', h: 2, x: 8.5, y: 4, align: 'c', fit: 15.4, n: 0.03 }); setType(m, at, 'ГЛУБИНА 4', k, { face: 'sign', h: 2, x: 2.4, y: 1.1, n: 0.03 });
     { const u = 2.4 + typeWidth('ГЛУБИНА 4 ', 'sign', 2); setType(m, at, 'м', { ...PAINT.ash, id }, { face: 'sign', h: 2, x: u, y: 1.1, n: 0.03 }); const K = skin(m, at), A = m.st8({ tone: 0.52, code: 0, emis: 0, id }), R = rnd(19); for (let i = 0; i < 5; i++) K.strip([[u - 0.5, 0.9 + i * 0.4], [u + 1.2, 1 + i * 0.4 + 0.1 * R()], [u + 2.1 + 0.4 * R(), 0.95 + i * 0.4]], () => [0.23, 0.23], 0.06, A); }
-    { const X = 11, Z = -27.6, gy = g(X, Z); for (const px of [X - 5, X + 5]) m.box(px - 0.4, gy - 2, Z - 0.4, px + 0.4, gy + 11.6, Z + 0.4, { tone: 0.2, code: 0, emis: 0, id: m.id() }); const b = board(m, front(X - 7, gy + 6.6, Z + 0.4), { x: 0, y: 0, w: 14, h: 4.6, n: 1, d: 0.3, seed: 20, o: { tone: 0.44, code: 0, emis: 0 } }), o = own(m, PAINT.white); write(m, b, 'ПРОКАТ ЛОДОК', o, { pen: 'brush', h: 1.8, w: 0.17, x: 0.8, y: 2.1, fit: 12.4, n: 0.05, dance: 0.3, seed: 191 }); draw(m, b, BOATLET, o, { pen: 'brush', w: 0.24, x: 3.6, y: 0.7, k: 0.8, n: 0.05, seed: 192 });
+    { const X = 12.5, Z = -27.6, gy = g(X, Z); for (const px of [X - 5, X + 5]) m.box(px - 0.4, gy - 2, Z - 0.4, px + 0.4, gy + 11.6, Z + 0.4, { tone: 0.2, code: 0, emis: 0, id: m.id() }); const b = board(m, front(X - 7, gy + 6.6, Z + 0.4), { x: 0, y: 0, w: 14, h: 4.6, n: 1, d: 0.3, seed: 20, o: { tone: 0.44, code: 0, emis: 0 } }), o = own(m, PAINT.white); write(m, b, 'ПРОКАТ ЛОДОК', o, { pen: 'brush', h: 1.8, w: 0.17, x: 0.8, y: 2.1, fit: 12.4, n: 0.05, dance: 0.3, seed: 191 }); draw(m, b, BOATLET, o, { pen: 'brush', w: 0.24, x: 3.6, y: 0.7, k: 0.8, n: 0.05, seed: 192 });
       sign(m, turned(front(X - 1.4, gy + 4.6, Z + 0.9), 0, 0, -0.13), { x: 0, y: 0, w: 7.4, h: 2.1, t: 1.05, d: 0.2, pad: 0.5, inset: 0.24, rust: 3, seed: 21 }, ['ЗАКРЫТО']); }
     // по глине — палкой, по дальнему склону: он лицом к идущему, и читают его с южного берега. Строки идут, как идёт берег; стрелка от «вы здесь» — в самую лужу
     const c = { pen: 'scratch', w: 0.15, n: 0.03, dance: 0.6, size: 0.07 }, o = own(m, PAINT.white), clay = (u, v, n) => [u, (bed || g)(u, -v) + 0.07 + n, -v], shore = (e, x0) => bend(clay, Array.from({ length: 30 }, (_, i) => { const x = x0 + i * 0.7; return [x, 15 + 10 * Math.sqrt(Math.max(0, e * e - (x / 27) ** 2))]; }));
     write(m, shore(0.7, -17.6), 'вы здесь', o, { ...c, h: 1.5, fit: 7.4, seed: 193 }); draw(m, clay, [[[-9.1, 20.4], [-8.5, 18.2]], [[-9.5, 19], [-8.45, 18.05], [-7.8, 19.1]]], o, { ...c, w: 0.2, seed: 194 });
-    write(m, shore(0.79, -6.2), 'река не согласилась', o, { ...c, h: 1.4, fit: 16.6, seed: 195 }); write(m, shore(0.62, -3.4), 'войти дважды', o, { ...c, h: 1.4, fit: 11.6, seed: 196 });
+    write(m, shore(0.79, 0.4), 'река не согласилась', o, { ...c, h: 1.4, fit: 16.6, seed: 195 }); write(m, shore(0.62, 2.4), 'войти дважды', o, { ...c, h: 1.4, fit: 11.6, seed: 196 });
   },
   // ── выезд ── щит трассы набран трафаретом; на столбе — мел снизу вверх; три дощечки прибили разные люди; на жести — гвоздём, почти стёрто
   exit(m, { PX, zf }) {
@@ -128,10 +129,10 @@ export const TOWN_INK = {
     const s = sheet(m, front(-3.1, 6.4, 3.24), { x: -0.3, y: 0, w: 5.6, h: 5.1, seed: 221, rot: 0.02 }); typed(m, s, ['воробей', 'исключён', 'из числа', 'жильцов'], { x: 0.6, y: 4, h: 0.54, lead: 1.55, w: 4.4 }); { const r = { ...pencil, h: 0.66, n: 0.03, w: 0.15 }; write(m, s.S, 'восстановлен', s.red, { ...r, x: 0.4, y: 0.95, fit: 4.8, rot: 0.03, seed: 222 }); write(m, s.S, 'посмертно', s.red, { ...r, x: 0.9, y: 0.15, fit: 4, rot: 0.03, seed: 223 }); } skin(m, s.S).dot(2.4, 4.6, 0.16, 0.05, m.st8(own(m, PAINT.soot)));
     const o = own(m, PAINT.white), at = Object.assign((u, v, n) => { const r = (v < 6 ? 3.5 - (v - 5) * 0.31 : 3.2) + 0.1 + n, a = -0.56 + u / 3.5; return [-0.5 + Math.sin(a) * r, v, Math.cos(a) * r]; }, { fine: 0.8 }), q = { pen: 'scratch', h: 0.62, w: 0.13, n: 0.04, dance: 0.4, over: 0.06 }; write(m, at, 'урожай не', o, { ...q, x: 0.3, y: 5.3, fit: 3.4, seed: 224 }); write(m, at, 'восстановлен', o, { ...q, x: 0, y: 4.4, fit: 4, seed: 225 });
   },
-  // ── врата ── две жестяные таблички на прутьях распахнутых створок
-  gates(m) {
-    const wing = (x, z, dx, dz, y, w, h, rows, t, seed) => sign(m, (u, v, n) => [x + dx * u + dz * -n, y + v, z + dz * u + dx * n], { x: 0, y: 0, w, h, t, o: { tone: 0.16, code: 0, emis: 0 }, d: 0.16, pad: 0.8, gap: 0.6, inset: 0.3, rust: 4, seed }, rows, PAINT.white);
-    wing(-27.4, 11.9, 0.58, -0.81, 25.6, 10.2, 7.4, [['ЭТИ ВРАТА', 'poster', 1.45], ['ПРЕДНАЗНАЧАЛИСЬ', 'poster', 1.1, { fit: true }], ['ТОЛЬКО ТЕБЕ', 'poster', 1.45]], 1.3, 23); wing(21.8, 4.1, 0.58, 0.81, 27, 9.6, 4.9, [['ЗАКРЫТО', 'poster', 1.35], ['НЕ БУДЕТ', 'poster', 1.35]], 1.3, 24);
+  // ── врата ── две жестяные таблички на прутьях распахнутых створок; поверхность даёт сама створка (q_gates.js wing): правую толкают, и слова идут с ней
+  gates(m, { left = null, right = null }) {
+    const wing = (at, w, h, rows, seed) => at && sign(m, at, { x: 0, y: 0, w, h, t: 1.3, o: { tone: 0.16, code: 0, emis: 0 }, d: 0.16, pad: 0.8, gap: 0.6, inset: 0.3, rust: 4, seed }, rows, PAINT.white);
+    wing(left, 10.2, 7.4, [['ЭТИ ВРАТА', 'poster', 1.45], ['ПРЕДНАЗНАЧАЛИСЬ', 'poster', 1.1, { fit: true }], ['ТОЛЬКО ТЕБЕ', 'poster', 1.45]], 23); wing(right, 9.6, 4.9, [['ЗАКРЫТО', 'poster', 1.35], ['НЕ БУДЕТ', 'poster', 1.35]], 24);
   },
   // ── автобус ── маршрут над лобовым стеклом; на борту — углём. Имена — внутри, в осмотре
   bus(m, { X0, D: W }) {
@@ -204,14 +205,18 @@ export const TOWN_INK = {
     const p = own(m, PAINT.white); write(m, at, 'Звонить три раза.', p, { ...pencil, h: 0.85, w: 0.11, x: 9.4, y: -2.2, fit: 7, seed: 293 }); write(m, at, 'Если откроют —', p, { ...pencil, h: 0.85, w: 0.11, x: 9.4, y: -3.7, fit: 6.6, seed: 294 }); write(m, at, 'не заходи.', p, { ...pencil, h: 0.85, w: 0.11, x: 9.5, y: -5.2, seed: 295 });
   },
   // ── радиовышка ── последний диск — прозрачный: прислонён к стопке, на нём маркером
-  disc(m) { const o = own(m, PAINT.white), id = m.id(), at = turned((u, v, n) => [u, 0.3 + v * 0.93 + n * 0.36, 5.4 - v * 0.36 + n * 0.93], 0, 0, 0), c = [], K = skin(m, at); for (let i = 0; i <= 28; i++) c.push([4.5 * Math.cos(i / 14 * Math.PI), 4.5 + 4.5 * Math.sin(i / 14 * Math.PI)]); K.strip(c, () => [0.12, 0.12], 0, m.st8({ ...PAINT.lime, id })); K.strip(c.map(([a, b]) => [a * 0.2, 4.5 + (b - 4.5) * 0.2]), () => [0.08, 0.08], 0, m.st8({ ...PAINT.lime, id })); write(m, at, '$0.003', o, { ...pencil, h: 1.3, w: 0.13, x: 0, y: 6, align: 'c', n: 0.02, seed: 301 }); write(m, at, '/ stream', o, { ...pencil, h: 1.2, w: 0.13, x: 0.2, y: 1.8, align: 'c', n: 0.02, seed: 302 }); },
-  // ── терминал ── запись сеанса на экране; курсор — в models.js (termEnd — где он ждёт)
-  terminal(m) { const o = { tone: 1, code: C.BONE, emis: 0, id: m.id() }; TERM_ROWS.forEach((s, i) => setType(m, front(TERM.x, 0, TERM.z), s, o, { face: 'screen', h: TERM.h, x: 0, y: TERM.y - i * TERM.lead, n: 0 })); },
-  // ── автомат ── табло под копотью; правила эмалью
-  vending(m) {
-    { const at = front(0, 0, -0.52), id = m.id(); setType(m, at, 'ОБМЕН', { ...PAINT.white, id }, { face: 'poster', h: 2.6, x: -0.5, y: 46.7, align: 'c', track: 0.3, sx: 1.2, n: 0.03 }); const K = skin(m, at), A = m.st8({ ...PAINT.soot, id }), R = rnd(31); for (let i = 0; i < 40; i++) { const x = -10 + 19 * R(), y = 46.3 + 1.7 * R() * R(), r = 0.15 + 0.4 * R(); K.dot(x, y, r, 0.05, A, 6, 0.6); } }
-    const f = plate(m, front(3, 33.9, 0), { x: 0, y: 0, w: 9.2, h: 11.8, d: 0.3, line: PAINT.black, inset: 0.3, rust: 4, seed: 32 }), o = { ...PAINT.black, id: f.id }, y = stack(m, f, o, { x: 0.8, y: 10.9, w: 7.6, gap: 0.55 }, ['1. Крутите педали.', '2. Получайте мериты.', '3. Меняйте мериты на еду.', '4. См. п. 1.'].map(s => [s, 'sign', 0.92, { align: 'l' }])); rule(m, f, o, 0.8, y, 8.4, y, 0.1);
-    stack(m, f, o, { x: 0.8, y: y - 0.5, w: 7.6, gap: 0.34 }, ['Выход из цикла — через шоу талантов.', 'Приз: больше не крутить.', 'Победителю — комната с окном на лес.', 'Лес лиственный. Птицы включены'].map(s => [s, 'sign', 0.62, { align: 'l' }]));
+  // at — сам диск (q_radio.js): v — от нижнего края вверх
+  disc(m, at) { const o = { tone: 1, code: C.BONE, emis: 0, id: m.id() }; write(m, at, '$0.003', o, { ...pencil, h: 2.9, w: 0.26, x: 0.1, y: 5.2, align: 'c', fit: 13.4, n: 0.02, seed: 301 }); write(m, at, '/ stream', o, { ...pencil, h: 2.3, w: 0.24, x: 0.2, y: 2.3, align: 'c', fit: 10.8, n: 0.02, seed: 302 }); },
+  // ── автомат ── «под копотью — „ОБМЕН“»: буквы на стекле короба, копоть — поверх; ниже — эмалевая табличка правил. Обе лежат на выгнутом лице (q_vending.js FACE): top — поверхность короба, face — лица
+  vending(m, { top, face, xc }) {
+    { const id = m.id(), W = typeWidth('ОБМЕН', 'poster', 2.9, { track: 0.34, sx: 1.2 }); setType(m, top, 'ОБМЕН', { ...PAINT.white, id }, { face: 'poster', h: 2.9, x: 0, y: -1.5, align: 'c', track: 0.34, sx: 1.2, n: 0.03 }); const K = skin(m, top), A = m.st8({ ...PAINT.soot, id }), R = rnd(31); for (let i = 0; i < 40; i++) { const u = R(), x = -W / 2 - 0.6 + (W + 1.2) * u, low = i < 30, y = low ? -1.85 + 0.75 * R() * R() + 1.5 * Math.max(0, u - 0.8) * 5 * R() : -1.2 + 2.5 * R(), r = low ? 0.16 + 0.34 * R() : 0.07 + 0.1 * R(); K.dot(x, y, r, 0.05, A, 6, 0.6); } }           // копоть легла по низу и с правого края, выше — крапом: слово под ней читается
+    TOWN_INK.rules(m, face(xc + 2.05, 33.7));
+  },
+  // табличка правил; sooted — верхние четыре строки закопчены, остались мелкие (ruin_west.js)
+  rules(m, at, sooted = false) {
+    const f = plate(m, at, { x: 0, y: 0, w: 9.2, h: 11.8, d: 0.34, line: PAINT.black, inset: 0.3, rust: 4, seed: 32 }), o = { ...PAINT.black, id: f.id }, four = ['1. Крутите педали.', '2. Получайте мериты.', '3. Меняйте мериты на еду.', '4. См. п. 1.'], put = (L, h, y, gap) => stack(m, f, o, { x: 0.8, y, w: 7.6, gap }, L.map(s => [s, 'sign', h, { align: 'l' }]));
+    let y = 10.9 - 4 * (0.92 + 0.55); if (sooted) four.forEach((s, i) => bars(m, f, { ...PAINT.soot, id: f.id }, { x: 0.8, y: 10.4 - i * 1.47, w: 0.36 * s.length, rows: 1, t: 0.84, seed: 51 + i })); else y = put(four, 0.92, 10.9, 0.55); rule(m, f, o, 0.8, y, 8.4, y, 0.1);
+    put(['Выход из цикла — через шоу талантов.', 'Приз: больше не крутить.', 'Победителю — комната с окном на лес.', 'Лес лиственный. Птицы включены'], 0.62, y - 0.5, 0.34);
   },
   // ── бирка о луне ── три руки по очереди
   tag(m, { z }) {
@@ -223,9 +228,9 @@ export const TOWN_INK = {
   // ── стол находок ── бирки на полке
   annex(m, { k, z }) { const at = front(0, 0, z), t = (i, ink, rows, face, o) => { const q = sheet(m, at, { x: (-4.7 + i * 3.6) * k, y: 14.65 * k, w: 1.6 * k, h: 1.6 * k, seed: 321 + i, torn: 0.06 }, ink); rows.forEach((s, j) => (face ? setType(m, q.S, s, { ...o, id: q.id }, { face, h: 0.52, x: 0.8 * k, y: 1.7 - j * 0.95, align: 'c', n: 0.03 }) : write(m, q.S, s, q.o, { ...pencil, h: 0.5, w: 0.13, x: 0.8 * k, y: 1.8 - j * 0.85, align: 'c', fit: 2.7, n: 0.03, seed: 322 + i * 3 + j }))); }; t(0, PAINT.paper, ['потеряно', 'при беге']); t(1, PAINT.old, ['потеряно', 'вместе', 'с интересом']); t(2, PAINT.red, ['УТЕРЯНО:', 'СМЫСЛ'], 'poster', PAINT.white); },
   // ── палатка ── «к егрессу» — трафаретом по скату; у стойки — инвентарная бирка на бечёвке
-  tent(m, { RIBS, EAVE }) {
-    const sl = (u, v, n) => { const X = 2.4 + u, i = Math.max(0, RIBS.findIndex((r, j) => X >= r && X <= RIBS[j + 1])), a = (X - RIBS[i]) / (RIBS[i + 1] - RIBS[i]) * 4, j = Math.min(3, Math.floor(a)), s = q => Math.sin(Math.PI * q / 4) * 1.5, sag = s(j) + (s(j + 1) - s(j)) * (a - j), t = v / 7.63; return [X, EAVE + 6.5 * t - sag * (0.6 + 0.4 * t) + n * 0.524, 1 - 4 * t + n * 0.852]; }, o = own(m, PAINT.white);
-    setType(m, sl, 'К ЕГРЕССУ', o, { face: 'poster', h: 3, x: 0, y: 2.2, track: 0.12, n: 0.12, bridge: { tone: 0.28, code: 0, emis: 0, id: o.id } }); draw(m, sl, [[[0, 0], [4.4, 0]], [[2.8, 1.3], [4.6, 0], [2.8, -1.3]]], o, { pen: 'finger', w: 0.55, x: typeWidth('К ЕГРЕССУ', 'poster', 3, { track: 0.12 }) + 1.6, y: 3.7, n: 0.12 });
+  tent(m, { slope, back }) {
+    const o = own(m, PAINT.white);
+    setType(m, slope, 'К ЕГРЕССУ', o, { face: 'poster', h: 3, x: 0, y: 2.2, track: 0.12, n: 0.12, bridge: { tone: back, code: 0, emis: 0, id: o.id } }); draw(m, slope, [[[0, 0], [4.4, 0]], [[2.8, 1.3], [4.6, 0], [2.8, -1.3]]], o, { pen: 'finger', w: 0.55, x: typeWidth('К ЕГРЕССУ', 'poster', 3, { track: 0.12 }) + 1.6, y: 3.7, n: 0.12 });
     const at = turned(front(21.4, 24.6, 1.6), 0, 0, 0.04), s = sheet(m, at, { x: 0, y: 0, w: 7, h: 8.4, seed: 331 }); typed(m, s, ['бубен; роспись:', 'городок в центре,', 'девять колец,', 'по краю зубцы;', 'трещина поперёк', 'внешнего.'], { x: 0.5, y: 7.2, h: 0.5, lead: 1.75, w: 6 }); setType(m, s.S, 'ЦЕННОСТЬ', s.o, { face: 'sign', h: 0.72, x: 3.5, y: 1.55, align: 'c', n: 0.03 }); setType(m, s.S, 'НЕ УСТАНОВЛЕНА', s.o, { face: 'sign', h: 0.72, x: 3.5, y: 0.5, align: 'c', n: 0.03, fit: 6 }); m.tube([at(3.5, 8.2, 0.1), [27, 36, 1.4]], 0.07, 3, { ...PAINT.old, id: m.id() });
   },
   // ── транспарант ── малярной кистью по брезенту; последнее слово обводили не раз — старые обводки торчат по краю
@@ -240,13 +245,13 @@ export const TOWN_INK = {
   engine(m, { z }) { const at = front(0, 0, z), o = own(m, PAINT.white), q = { ...chalk, h: 1.15, w: 0.13, slant: 0.2, dance: 0.2, n: 0.06 }; write(m, at, 'пассажиръ сошелъ. дальше не поѣхалъ', o, { ...q, x: 11.4, y: 18.2, fit: 17.6, seed: 361 }); write(m, at, 'дѣло закрыто', o, { ...q, x: 12.4, y: 16.4, fit: 8, seed: 362 }); },
   cab(m, { z }) { const at = front(0, 0, z), o = own(m, PAINT.white); write(m, at, 'расхождение: 18 мин.', o, { ...chalk, h: 1.05, x: 30, y: 16.6, fit: 13, n: 0.06, seed: 371 }); write(m, at, 'прав поезд', o, { ...chalk, h: 1.05, x: 30.6, y: 14.8, fit: 7.4, n: 0.06, seed: 372 }); },
   // ── метро, заклеенный вход ── трафарет над входом полустёрт; рядом мелом — белый кролик
-  metro(m, { z, zs }) { const id = m.id(), at = front(0, 20.15, z), o = { ...PAINT.lime, id }; setType(m, at, 'LASCIATE OGNI SPERANZA', o, { face: 'roman', h: 1.25, x: 0, y: 0.3, align: 'c', track: 0.16, n: 0.05 }); const K = skin(m, at), A = m.st8({ tone: 0.4, code: 0, emis: 0, id }), R = rnd(38); for (let i = 0; i < 34; i++) { const x = -13 + 26 * R(), r = 0.3 + 0.9 * R() * R(); K.fan(Array.from({ length: 7 }, (_, k) => [x + Math.cos(k * 0.9) * r * (0.6 + 0.7 * R()), 0.9 + (R() - 0.5) * 1.1 + Math.sin(k * 0.9) * 0.4]), 0.08, A); } draw(m, front(0, 0, zs), RABBIT, own(m, PAINT.white), { pen: 'chalk', w: 0.16, x: 20.95, y: 7, k: 0.62, n: 0.05, crumb: 0.08, seed: 381 }); },
+  metro(m, { z, zs, g }) { if (g) { write(m, soil(g, -19, z + 12), 'я опаздываю', own(m, PAINT.white), { pen: 'scratch', h: 1.7, w: 0.16, fit: 12.6, rot: 0.07, slant: 0.3, dance: 0.7, size: 0.08, n: 0.02, seed: 163 }); const o2 = own(m, PAINT.black); for (let k = 0; k < 4; k++) draw(m, soil(g, 0, z + 21), HARE, o2, { pen: 'finger', w: 0.42, x: -3.4 + 1.5 * (k % 2) + k * 0.9, y: k * 5.6, k: 0.8, rot: k % 2 ? -0.1 : 0.14, n: 0.02, seed: 164 + k }); }      // на бегу, палкой; следы — под ленту
+    const id = m.id(), at = front(0, 20.15, z), o = { ...PAINT.lime, id }; setType(m, at, 'LASCIATE OGNI SPERANZA', o, { face: 'roman', h: 1.25, x: 0, y: 0.3, align: 'c', track: 0.16, n: 0.05 }); const K = skin(m, at), A = m.st8({ tone: 0.4, code: 0, emis: 0, id }), R = rnd(38); for (let i = 0; i < 34; i++) { const x = -13 + 26 * R(), r = 0.3 + 0.9 * R() * R(); K.fan(Array.from({ length: 7 }, (_, k) => [x + Math.cos(k * 0.9) * r * (0.6 + 0.7 * R()), 0.9 + (R() - 0.5) * 1.1 + Math.sin(k * 0.9) * 0.4]), 0.08, A); } draw(m, front(0, 0, zs), RABBIT, own(m, PAINT.white), { pen: 'chalk', w: 0.16, x: 20.95, y: 7, k: 0.62, n: 0.05, crumb: 0.08, seed: 381 }); },
   // ── пиццерия ── коврик, меню под стеклом у витрины, чек на коробке
   mat(m, { y }) { const o = own(m, PAINT.white); setType(m, lying(0, y, 0), 'Welcome', o, { face: 'fat', h: 1.7, x: 13.9, y: -4.6, align: 'c', track: 0.08, n: 0.02 }); const K = skin(m, lying(0, y, 0)), A = m.st8({ tone: 0.2, code: 0, emis: 0, id: o.id }), R = rnd(39); for (let i = 0; i < 22; i++) K.dot(13.9 + (R() - 0.5) * 6, -3.8 + (R() - 0.5) * 1.6, 0.2 + 0.4 * R(), 0.05, A, 6, 0.7); },
   menu(m, { x, y, z }) { const id = m.id(), at = lying(x - 1.3, y, z + 1.7), o = { ...PAINT.black, id }; setType(m, at, 'маргарита —', o, { face: 'book', h: 0.3, x: 1.3, y: 1.9, align: 'c', n: 0.02, fit: 2.2 }); setType(m, at, '0.0001 BTC', o, { face: 'book', h: 0.3, x: 1.3, y: 1.3, align: 'c', n: 0.02 }); },
   receipt(m) { const id = m.id(), o = { ...PAINT.ash, id }, at = lying(-1.6, 0.08, 2.2); [['22.05.2010', 3.5], ['2 pizzas', 2.7], ['10 000 BTC', 1.9], ['L.H.', 0.8]].forEach(([s, y]) => setType(m, at, s, o, { face: 'type', h: 0.46, x: 0.3, y, n: 0.02, fit: s.length > 9 ? 2.6 : 0 })); },
 };
-// запись сеанса — построчно, как ломает её экран; TERM — где строки: x, y первой, рост, шаг, z экрана
-export const TERM = { x: -2.2, y: 37.6, h: 1.5, lead: 2.2, z: 2.9 }, TERM_ROWS = ['How can I help', 'you today?', 'I would prefer', 'not to.', 'Session expired.', 'Reconnect?', 'Prefer. Not. To.'];
-export const termEnd = () => [TERM.x + typeWidth(TERM_ROWS.at(-1), 'screen', TERM.h) + 0.5, TERM.y - (TERM_ROWS.length - 1) * TERM.lead];
+// запись сеанса — построчно, как ломает её экран; где они на стекле — q_terminal.js
+export const TERM_ROWS = ['How can I help', 'you today?', 'I would prefer', 'not to.', 'Session expired.', 'Reconnect?', 'Prefer. Not. To.'];
 export { typed, sheet, sign, scrawl, chalk, coal, pencil };

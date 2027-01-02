@@ -31,8 +31,9 @@ export function jag(pts, { rough = 1.6, run = 1, seed = 1 } = {}) {
 
 // ── КИРПИЧНАЯ СТЕНА СО СЛОМОМ ── ряды высотой step, край уступами в полкирпича (tooth). Вдоль оси along ('x' или 'z') от a0 до a1; at — где стоит
 // лицо, t — толщина (лицо смотрит в +ось поперёк; t откладывается назад). top — высота по длине (jag или число). holes — проёмы { a0, a1, y0, y1,
-// arch } (arch — подъём свода: верх проёма по дуге). ink — лицо, back — изнанка, brk — слом и откосы; seam — через сколько рядов линия шва (0 — без швов)
-export function brickWall(m, { along = 'x', a0, a1, at = 0, t = 3, y0 = -6, top, holes = [], step = 3, tooth = 2.4, ink = BRICK(), back = null, brk = null, seam = 0 }) {
+// arch } (arch — подъём свода: верх проёма по дуге). ink — лицо, back — изнанка, brk — слом и откосы; seam — через сколько рядов линия шва (0 — без швов).
+// fuse — одинаковые ряды одной гранью: вид тот же, граней вдвое меньше
+export function brickWall(m, { along = 'x', a0, a1, at = 0, t = 3, y0 = -6, top, holes = [], step = 3, tooth = 2.4, ink = BRICK(), back = null, brk = null, seam = 0, fuse = false }) {
   const H = typeof top === 'function' ? top : () => top, n = Math.max(1, Math.round((a1 - a0) / tooth)), w = (a1 - a0) / n, cells = [];
   let hi = y0; for (let i = 0; i < n; i++) { const a = a0 + (i + 0.5) * w; cells.push(H(a)); hi = Math.max(hi, cells[i]); }
   const rows = Math.max(1, Math.ceil((hi - y0) / step)), on = (i, r) => {
@@ -44,8 +45,10 @@ export function brickWall(m, { along = 'x', a0, a1, at = 0, t = 3, y0 = -6, top,
   const F = { ...ink, id: ink.id ?? m.id() }, B = back ? { ...back, id: back.id ?? m.id() } : F, K = { ...(brk || CUT()) }, kid = K.id ?? m.id(), sid = m.id();
   const q = along === 'x' ? (a, y, d) => [a, y, at - d] : (a, y, d) => [at - d, y, a], turn = along === 'x';
   const face = (p, ink2) => m.poly(turn ? p : p.slice().reverse(), ink2);
-  for (let r = 0; r < rows; r++) {
-    const y = y0 + r * step, y2 = y + step, fi = seam && Math.floor(r / seam) % 2 ? { ...F, id: sid } : F;
+  const same = (p, r) => { for (let i = 0; i < n; i++) if (on(i, p) !== on(i, r)) return false; return true; };
+  for (let r = 0, up = 1; r < rows; r = up) {
+    for (up = r + 1; fuse && !seam && up < rows && same(r, up);) up++;
+    const y = y0 + r * step, y2 = y0 + up * step, fi = seam && Math.floor(r / seam) % 2 ? { ...F, id: sid } : F;
     for (let i = 0; i < n;) {
       if (!on(i, r)) { i++; continue; }
       let e = i; while (e < n && on(e, r)) e++;
@@ -55,7 +58,7 @@ export function brickWall(m, { along = 'x', a0, a1, at = 0, t = 3, y0 = -6, top,
       face([q(x0, y, t), q(x0, y, 0), q(x0, y2, 0), q(x0, y2, t)], { ...K, id: kid });
       face([q(x1, y, 0), q(x1, y, t), q(x1, y2, t), q(x1, y2, 0)], { ...K, id: kid });
       for (let u = i; u < e;) {                                                 // верх — только там, где над рядом пусто
-        if (on(u, r + 1)) { u++; continue; } let v = u; while (v < e && !on(v, r + 1)) v++;
+        if (on(u, up)) { u++; continue; } let v = u; while (v < e && !on(v, up)) v++;
         const s0 = a0 + u * w, s1 = a0 + v * w; face([q(s0, y2, 0), q(s1, y2, 0), q(s1, y2, t), q(s0, y2, t)], { ...K, id: kid }); u = v;
       }
       for (const h of holes) if (h.y1 + (h.arch || 0) > y - 0.01 && y > h.y0) {                              // низ ряда над проёмом (перемычка)
@@ -167,13 +170,13 @@ export function wire(m, a, b, sag, r = 0.16, ink = T(0.5), n = 12) {
 }
 
 // ── ПЕЧЬ С ТРУБОЙ ── на пепелище стоит она одна. Начало — середина низа лица (устье — на +z). tall — высота трубы, broke — труба обломана.
-// flue — что с трубой: 'tall' стоит, 'bare' нет её, 'lain' легла рядом тремя кусками в сторону side (1 — на +x). Отдаёт, докуда она легла: [x0, x1, z0, z1]
-export function stove(m, { w = 13, d = 11, h = 12, tall = 34, broke = 0.15, seed = 1, tone = 0.42, g = FLAT, flue = 'tall', side = 1 } = {}) {
+// flue — что с трубой: 'tall' стоит, 'bare' нет её, 'lain' легла рядом тремя кусками в сторону side (1 — на +x); vent — где она на печи. Отдаёт, докуда она легла: [x0, x1, z0, z1]
+export function stove(m, { w = 13, d = 11, h = 12, tall = 34, broke = 0.15, seed = 1, tone = 0.42, g = FLAT, flue = 'tall', side = 1, vent = [w * 0.16, -d * 0.62] } = {}) {
   const q = dice(seed), base = -4, x0 = -w / 2, x1 = w / 2, id = m.id(), ink = T(tone, { id });
   m.box(x0 - 0.6, base, -d - 0.6, x1 + 0.6, 1.6, 0.6, T(tone - 0.14)); m.box(x0, 1.6, -d, x1, h, 0, ink);                                 // подпечье и тело
   m.box(x0 - 0.8, h, -d - 0.4, x1 + 0.8, h + 1.1, 0.9, T(tone + 0.12));                                                                      // лежанка: плита шире тела
   { const aw = w * 0.22, y0 = 3.4, y1 = h * 0.62, k = 6, P = [[-aw, y0, 0.04], [aw, y0, 0.04]]; for (let i = 0; i <= k; i++) { const a = i / k * Math.PI; P.push([Math.cos(a) * aw, y1 + Math.sin(a) * aw * 0.8, 0.04]); } m.poly(P, { ...HOLE, id: m.id() }); m.box(-aw - 1.2, y0 - 0.7, 0, aw + 1.2, y0, 1.5, T(tone + 0.1)); }   // устье под сводом и шесток
-  const cw = Math.min(6, w * 0.42), cx = w * 0.16, cz = -d * 0.62, th = tall - q(0, tall * broke);
+  const cw = Math.min(6, w * 0.42), [cx, cz] = vent, th = tall - q(0, tall * broke);
   const up = flue === 'tall' ? th : h + q(3, 5.4); brickWall(m, { a0: cx - cw / 2, a1: cx + cw / 2, at: cz + cw / 2, t: cw, y0: h + 1.1, top: jag([[cx - cw / 2, up], [cx + cw / 2, up - q(0.5, 4) - (flue === 'tall' ? broke * 14 : 0)]], { rough: 0.8, run: 0.3, seed }), step: 2, tooth: 1.5, ink: T(tone - 0.06) });
   if (flue === 'lain') { let x = side * (w / 2 + 3.4); for (const L of [q(9, 12), q(6.5, 9), q(4, 6)]) { const z = cz + 2 + q(-1.6, 1.6); m.push().move(x, g(x + side * L / 2, z) + cw / 2 - 0.7, z).rotY(q(-0.16, 0.16)).rotZ(-side * Math.PI / 2); brickWall(m, { a0: -cw / 2, a1: cw / 2, at: cw / 2, t: cw, y0: 0, top: jag([[-cw / 2, L], [cw / 2, L - q(0.6, 2.6)]], { rough: 0.6, run: 0.3, seed: seed + Math.round(L * 9) }), step: 2, tooth: 1.5, ink: T(tone - 0.06) }); m.pop(); x += side * (L + q(1.4, 3)); }
     const e = side * (w / 2 + 2.6); return [Math.min(e, x), Math.max(e, x), cz + 2 - cw * 0.7, cz + 2 + cw * 0.7]; }

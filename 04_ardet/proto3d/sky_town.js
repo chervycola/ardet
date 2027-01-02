@@ -17,7 +17,8 @@ import { T, hh, TAU, RED_S } from './inks.js';
 import { PAINT, skin, paper, bars, turned, handLines, rnd, frame, rule } from './ink.js';
 import { setType } from './type.js';
 import { front, PERMIT, BANNER_WORDS } from './townink.js';
-import { PITH, WELL } from './models.js';
+import { WELL, roofAt } from './q_well.js';
+import { PITH, drips } from './q_pithos.js';
 import { plGeom, PL_BOLT } from './townroad_a.js';
 import { grain, play, panOf, backOf } from './oversound.js';
 import { ready } from './undersound.js';
@@ -86,13 +87,14 @@ export function drip(t) { const n = Math.floor(t / DRIP.T), u = t - n * DRIP.T -
   if (u < DRIP.RUN) { const k = u / DRIP.RUN * 5, s = Math.floor(k); return { n, y: mix(top, low, (s + sm((k - s) * 2.2)) / 5), r: 0.2 + 0.06 * s / 5 }; }                // по звеньям — рывками
   if (u < DRIP.HANG) return { n, y: low - 0.35 * sm((u - DRIP.RUN) / (DRIP.HANG - DRIP.RUN)), r: 0.26 + 0.12 * (u - DRIP.RUN) }; const f = u - DRIP.HANG; return { n, y: low - 0.35 - 120 * f * f, r: 0.3 }; }
 const PLINK = [0.5, b => b.drops(1, 1, 620, 860, 0.004).drops(0.35, 2, 900, 1500, 0.05, 0.02).hit(0.12, [[210, 1, 0.05], [330, 0.6, 0.04]], 4)];
+// со щепы в дождь капает: на венец, за ним — на землю
+const WELL_EAVES = [-1, 1].flatMap(s => Array.from({ length: 9 }, (_, i) => roofAt(-0.92 + i * 0.23, 1.06, s))), wellFloor = (x, z) => (Math.hypot(x, z) < 10.3 ? 14 : 0);
 export function liveWell(m, tk, A, o, mem, E = {}) {
   const d = Math.hypot(o.x, o.z); if (d > 330) return; const q = drip(tk / 60);
-  if (q.y !== null && q.y > 9) { const r = q.r; m.push().move(0, q.y, 0.42).lathe([[0, -r * 1.1], [r, 0], [r * 0.6, r * 1.1], [0, r * 2]], 5, { smooth: true, ...LINE, id: 220 }).pop(); }
-  // звенья блестят: верхние — где капля уже прошла
-  { const top = q.y === null ? WELL.CHAIN[0] : q.y; for (let k = 0; k < 9; k++) { const y = 13.6 + k * 1.5; if (y < top - 0.2 || (k + q.n) % 3 === 0) continue; m.box(-0.3, y + 0.62, 0.35, -0.02, y + 0.86, 0.4, { ...LINE, id: 221 }); } }
+  if (q.y !== null && q.y > 2) { const r = q.r; m.push().move(0, q.y, WELL.CZ + 0.42).lathe([[0, -r * 1.1], [r, 0], [r * 0.6, r * 1.1], [0, r * 2]], 5, { smooth: true, ...LINE, id: 220 }).pop(); }                          // звенья блестят сами (q_well.js)
   if (mem.n !== undefined && mem.n !== q.n && d < 130 && ready()) { const dx = -o.x, dz = -o.z, yaw = E.yaw || 0, lv = 0.07 * (1 - d / 130) ** 1.2; for (const [at, k] of [[0, 1], [0.17, 0.4], [0.36, 0.18]]) play(grain('well_plink', PLINK, 4), { at: late(q.n) + DRIP.HANG + DRIP.DEEP + at, lv: lv * k, rate: 0.9 - 0.05 * at, pan: panOf(dx, dz, yaw), back: backOf(dx, dz, yaw), top: 2600 - 2200 * at }); }
   mem.n = q.n;
+  if (A.rain > 0.1 && d < 200) drips(m, WELL_EAVES, wellFloor, A.t, A.rain);
   // гвозди: в дождь из-под каждого по стойке ползёт потёк; высох — остался прежний, короткий (он в форме)
   if (A.wet > 0.02) for (const [i, [x, y, z]] of WELL.NAILS.entries()) { const L = (3.5 + 5.5 * hh(i, 1, 93)) * sm(A.wet * 1.5 - 0.2 * hh(i, 2, 93)); if (L < 0.4) continue; const w = 0.17, P = k => x + 0.12 * Math.sin(k * 5 + i * 2); let p0 = null;
     const Z = v => (v > WELL.LIP ? z + 0.05 : 0.88);                                         // сперва по лобовой доске, с её края — по стойке
@@ -122,7 +124,7 @@ export function liveBanner(m, tk, A, o) {
 // дна, к вечеру — на восточной. Встал между солнцем и горлом — внутри темно, отошёл — опять светло: уговор Диогена с Александром. Солнце здесь днём стоит почти над головой;
 // для горла оно вдвое ниже (lowSun) — иначе свет не шёл бы дальше губы, а заслонить его было бы нечем
 export const lowSun = sun => { const h = Math.hypot(sun[0], sun[2]) || 1, e = cl(Math.atan2(sun[1], h) * 0.5, 0.2, 0.7), c = Math.cos(e); return [sun[0] / h * c, Math.sin(e), sun[2] / h * c]; };
-const NEAR = [5, 20], FAR = [3, 14], FACET = 0.965;        // зев — кольцами и дольками, вблизи чаще: по ним идёт край тени; стенка — гранями: их середины ближе к оси, чем круг
+const MOTES = 22, NEAR = [5, 20], FAR = [3, 14], FACET = Math.cos(Math.PI / PITH.N);        // зев — кольцами и дольками, вблизи чаще: по ним идёт край тени; стенка — гранями: их середины ближе к оси, чем круг
 // радиус полости на высоте y по оси пифоса
 const cave = y => { const P = PITH.IN; if (y >= P[0][1]) return P[0][0]; for (let k = 0; k < P.length - 1; k++) if (y <= P[k][1] && y >= P[k + 1][1]) return mix(P[k][0], P[k + 1][0], (P[k][1] - y) / (P[k][1] - P[k + 1][1])) * FACET - 0.05; return 0; };
 // оси пифоса в мире: поперёк, к зеву, вбок
@@ -150,6 +152,8 @@ export function livePithos(m, tk, A, o, mem, E = {}) {
   const mid = (a, b) => ({ p: a.p.map((v, i) => (v + b.p[i]) / 2), h: a.h.map((v, i) => (v + b.h[i]) / 2) }), dark = q => shaded(W(q.p), s, o.x, o.z, low), close = grid === NEAR;
   const cell = (a, b, c, d, deep) => { const e = mid(mid(a, b), mid(c, d)), n = [a, b, c, d].filter(dark).length + (dark(e) ? 1 : 0); if (n === 5) return; if (!n || !deep) { if (n < 3) m.poly([a.h, b.h, c.h, d.h], ink); return; } const ab = mid(a, b), bc = mid(b, c), cd = mid(c, d), da = mid(d, a); cell(a, ab, e, da, deep - 1); cell(ab, b, bc, e, deep - 1); cell(e, bc, c, cd, deep - 1); cell(da, e, cd, d, deep - 1); };
   for (let j = 0; j < J; j++) for (let k = 0; k < K; k++) cell(at(j, k), at(j + 1, k), at(j + 1, k + 1), at(j, k + 1), close ? 2 : 0);
+  // в луче ходит пыль: выметено, а она всё поднимается. Крупинка — на пути луча от зева к стенке; заслонили солнце — её не видно
+  if (close && A.clear > 0.8) { const o = { ...LINE, id: 241 }, t = tk / 60; for (let i = 0; i < MOTES; i++) { const q = at(1 + Math.floor(hh(i, 1, 131) * (J - 1)), Math.floor(hh(i, 2, 131) * K)), c = (hh(i, 3, 131) + t * (0.011 + 0.012 * hh(i, 4, 131))) % 1, v = 0.06 + 0.88 * c, w = 0.5 * Math.sin(t * 0.31 + i * 1.7), p = q.p.map((a, n) => mix(a, q.h[n], v) * (n === 1 ? 1 : 0.92) + (n === 0 ? w : n === 2 ? 0.4 * Math.cos(t * 0.27 + i) : 0)); if (Math.hypot(p[0], p[2]) > cave(p[1]) - 0.2 || dark(q)) continue; const r = 0.05 + 0.05 * hh(i, 5, 131); m.quad([p[0] - r, p[1], p[2]], [p[0], p[1] - r, p[2] - r], [p[0] + r, p[1], p[2]], [p[0], p[1] + r, p[2] + r], o); } }
   m.pop();
 }
 livePithos.always = true;

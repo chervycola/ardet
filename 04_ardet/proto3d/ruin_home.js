@@ -7,15 +7,17 @@
 // Слова у вещей комнаты прежние (src/world/house.js THINGS): они и так о том, что здесь есть.
 // ═══════════════════════════════════════
 import { C } from './mesh.js';
-import { T, hh, BONE } from './inks.js';
+import { T } from './inks.js';
 import { HS, HOUSE_CLEAR, HOUSE_HOLE, houseFloor, paper, bed, stool, stove, windowFrame, doorLeaf, boots, spill } from './wakehouse.js';
-import { brickWall, jag, plate, heap, chunk, drift, mossPad, ibeam, sash, dice, CUT, KIT } from './ruinkit.js';
-import { inBox } from './post.js';
-import { burntLetters } from './post_box.js';
+import { houseAfter, chimney, bricks } from './q_house.js';
+import { doorFace } from './q_house_live.js';
+import { brickWall, jag, plate, heap, chunk, drift, mossPad, span, sash, dice, CUT } from './ruinkit.js';
+import { buildRuinMailbox, liveRuinMailbox } from './q_mailbox.js';
 
 const R = (tone, more) => ({ tone, code: C.GROUND, emis: 0, ...more });
 const W = HS.W, D = HS.D, FL = HS.FL, IN = { x0: -17, x1: 17, z0: -29, z1: -1 };
 const wallIn = R(0.5), wallOut = T(0.34), brk = CUT(), beam = T(0.17);
+const bar = (m, a, b, w = 0.42, h = 0.72) => span(m, a, b, L => m.box(-w, -h, 0, w, h, L, { ...beam, id: m.id() }));       // брус: дом деревянный, железа в нём нет
 // высота стен сейчас — вдоль каждой, от земли (в мерах формы): по ней и кладка, и обои, и упоры
 const NORTH = jag([[-18, 20], [-11, 21.5], [-7.4, 18.5], [0.4, 17.6], [4.4, 16], [6, 11], [8, 7.4], [9.6, 3], [12, 1.8], [18, 1.2]], { rough: 0.5, run: 0.45, seed: 4 });
 const WEST = jag([[-30, 20], [-24, 23.5], [-15, 33], [-11.5, 27], [-9, 21], [-5, 18], [-1, 13], [0, 12]], { rough: 0.6, run: 0.45, seed: 7 });
@@ -25,6 +27,7 @@ const EAST = jag([[-30, 1.2], [-24, 1.8], [-17, 1.4], [-15.8, 5.4], [-10.2, 6.2]
 export const RUIN_HOUSE_BLOCKERS = [
   [-18.5, 8.6, -30.5, -27.4], [-18.5, -15.4, -30.5, 0.5],                                                                            // северная стена и западная
   [-18.5, HS.DOOR.x0 - 0.2, -2.6, 0.5], [HS.DOOR.x1 + 0.2, 6.2, -2.6, 0.5],                                                           // фасад: слева стена с окном, справа — только косяк
+  [-17.6, -7.1, 0.5, 3.3],                                                                                                            // жесть с крыши — стоит у стены (q_house.js goods)
   [0.4, 8.4, -11.4, -8.2],                                                                                                            // кусок стенки сеней с крючками
   [HS.BED.x0, HS.BED.x1, HS.BED.z0, HS.BED.z1], [HS.BED2.x0, HS.BED2.x1, HS.BED2.z0, HS.BED2.z1],
   [HS.BED2.x1, 18.5, -30.5, HS.STOVE.z0 + 0.2], [HS.STOVE.x0 - 0.5, 18.5, HS.STOVE.z0 - 0.5, HS.STOVE.z1 + 0.5], [HS.STOOL.x, HS.STOOL.z, 2.1],
@@ -43,7 +46,7 @@ export function buildRuinHouse(m, g = () => 0, opt = {}) {
   windowFrame(m, WIN_N[0], WIN_N[1], IN.z0, 1, true); sash(m, winL.a0, winL.a1, WIN_Y[0], WIN_Y[1], -0.6, { bar: 0.4, miss: 0.6, glass: 3, seed: 6 }); m.box(winL.a0 - 1.2, WIN_Y[0] - 1.6, 0, winL.a1 + 1.2, WIN_Y[0] - 0.8, 0.9, T(0.72));
   { const f = T(0.16, { id: m.id() }); m.box(DOOR.x0 - 0.5, 0, 0, DOOR.x0, DOOR.y1 + 0.5, 0.25, f); m.box(DOOR.x1, 0, 0, DOOR.x1 + 0.5, DOOR.y1 + 0.5, 0.25, f); m.box(DOOR.x0 - 0.5, DOOR.y1, 0, DOOR.x1 + 0.5, DOOR.y1 + 0.5, 0.25, f);   // рама двери — с обеих сторон
     m.box(DOOR.x0 - 0.5, FL, -1.35, DOOR.x0, DOOR.y1 + 0.5, -1.1, f); m.box(DOOR.x1, FL, -1.35, DOOR.x1 + 0.5, DOOR.y1 + 0.5, -1.1, f); m.box(DOOR.x0 - 0.5, DOOR.y1, -1.35, DOOR.x1 + 0.5, DOOR.y1 + 0.5, -1.1, f); }
-  m.box(-6, -2, 0, 6, FL, 2, T(0.68));                                                                                               // ступень: из-под неё идёт тропа
+  houseAfter(m, g); bricks(m, 'w', [[2.4, 8.6, 4, 3], [13.4, 5, 3, 7], [24.2, 7.4, 4, 12], [13.6, 20.6, 4, 21], [4.2, 15.6, 2, 30]], 0.3, 0.1, 29.9, u => WEST(u - D)); bricks(m, 'n', [[13.4, 10.6, 4, 5], [1.2, 15.2, 2, 9], [-4.6, 5.4, 3, 15]], 0.68, -8, 17.9, u => NORTH(-u)); bricks(m, 's', [[-16.6, 9.6, 3, 8]], 0.48, -17.9, -14.2, FRONT);                                                                                                                  // ступень, косяки, дощечка, барабан, жесть, крюки: что осталось от чужого (q_house.js)
   // обои: где стена ещё выше панели — плинтус и панель, выше — узор по высоте слома; светлый след снятой рамы и гвоздь
   const above = (f, k = 0.8) => (a, y) => y > f(a) - k, inN = (a, y) => (a > WIN_N[0] - 0.9 && a < WIN_N[1] + 0.9 && y > WIN_Y[0] - 1.2 && y < WIN_Y[1] + 0.9) || (a > HS.FRAME.x0 - 0.5 && a < HS.FRAME.x1 + 0.5 && y > HS.FRAME.y0 - 0.5);
   paper(m, 'n', IN.x0, 7.6, IN.z0, 3, (a, y) => inN(a, y) || above(NORTH)(a, y)); paper(m, 'w', IN.z0, -1.2, IN.x0, 5, above(WEST)); paper(m, 's', IN.x0, -6.2, -1.1, 9, (a, y) => above(FRONT)(a, y) || (a > winL.a0 - 0.9 && a < winL.a1 + 0.9 && y > WIN_Y[0] - 1.2));
@@ -57,12 +60,11 @@ export function buildRuinHouse(m, g = () => 0, opt = {}) {
   for (const x of [3, 5.6]) { const o = T(0.14, { id: m.id() }), z = SENI.z0; m.box(x - 0.09, 11.5, z, x + 0.09, 12.5, z + 0.18, o); m.box(x - 0.09, 11.5, z + 0.18, x + 0.09, 11.68, z + 0.62, o); m.box(x - 0.09, 11.68, z + 0.5, x + 0.09, 12.0, z + 0.62, o); }
   // вещи — те же
   bed(m, HS.BED, false); bed(m, HS.BED2, true); stool(m, opt); stove(m);
-  // печная труба стоит одна: верх обломан; прежняя крыша держалась за неё
-  { const cx = (STOVE.x0 + STOVE.x1) / 2, cz = (STOVE.z0 + STOVE.z1) / 2; brickWall(m, { a0: cx - 2.5, a1: cx + 2.5, at: cz + 2.5, t: 5, y0: FL + STOVE.h + 0.8, top: jag([[cx - 2.5, 40.5], [cx, 41.5], [cx + 2.5, 37]], { rough: 0.4, run: 0.45, seed: 3 }), step: 2, tooth: 1.25, ink: T(0.34) }); }
+  chimney(m, { y0: FL + STOVE.h + 0.8, top: 37.4 });                                                                                            // печная труба стоит одна: верх обломан; прежняя крыша держалась за неё
   // щипец: стропила по западной стене и обломок конька — в небо; две балки потолка торчат из стены
-  const S0 = [-16.4, 21.4, -29.4], TOP = [-16.4, 35.2, -15];
-  ibeam(m, S0, TOP, 0.9, beam, Math.PI / 2); ibeam(m, [-16.4, 14.6, -0.6], [-16.4, 28, -11.6], 0.9, beam, Math.PI / 2); ibeam(m, [-18.6, 35.6, -15], [-7.4, 34.4, -15.4], 1.1, beam); ibeam(m, [-12.4, 23.2, -27.8], [-12.2, 34.2, -15.8], 0.8, beam, Math.PI / 2);
-  for (const [z, x1, dy] of [[-26.6, -8.6, 0.8], [-20.4, -11.4, 2.2], [-8.2, -9.4, 1.4]]) ibeam(m, [-17.4, 17.4, z], [x1, 17.4 - dy, z + 0.6], 0.9, beam);
+  const S0 = [-16.4, 18.2, -29.4], TOP = [-16.4, 34.6, -15];
+  bar(m, S0, TOP); bar(m, [-16.4, 14.6, -0.6], [-16.4, 28, -11.6]); bar(m, [-12.4, 20, -27.8], [-12.2, 33.6, -15.8]); m.tube([[-20.6, 35.2, -15], [-7.4, 33.7, -15.4]], u => 0.86 - 0.14 * u, 6, { ...beam, cap: true, hatch: 'along' });       // конёк — то же бревно с торчащим концом
+  for (const [z, x1, dy] of [[-26.6, -8.6, 0.8], [-20.4, -11.4, 2.2], [-8.2, -9.4, 1.4]]) bar(m, [-17.4, 17.4, z], [x1, 17.4 - dy, z + 0.6], 0.5, 0.6);
   // рухнувшая восточная стена: плашмя во дворе, обоями вверх
   FALLEN.forEach(([x, z, w, d, ry, rx, broke, seed]) => {
     const y = g(x, z) + 0.85; m.push().move(x, y, z).rotY(ry).rotZ(-rx);
@@ -72,12 +74,12 @@ export function buildRuinHouse(m, g = () => 0, opt = {}) {
   });
   // обломки: у северо-восточного угла, за фасадом, у подошвы; на второй кровати — ни крошки
   const f0 = (x, z) => (x < IN.x1 && x > IN.x0 && z > IN.z0 && z < 0 ? FL : g(x, z));
-  heap(m, 14.6, -25.4, 4.2, 3.2, 3, { g: f0, n: 7, size: [0.8, 2.2], slabs: 1 }); heap(m, 13.6, 3.6, 5, 2.4, 6, { g, n: 7, size: [0.9, 2.4], slabs: 1 }); heap(m, -13, -33.6, 7, 4, 8, { g, n: 7, size: [1, 3], long: 2 });
-  { const q = dice(17), bit = T(0.4, { id: m.id() }); for (let k = 0; k < 16; k++) { const x = q(7.5, 24), z = q(-8.6, 6); if (Math.abs(x - HS.BOOTS.x) < 3 && z > -6) continue; m.push().move(x, f0(x, z), z).rotY(q(0, 6)); chunk(m, q(0.6, 1.5), 40 + k, bit); m.pop(); } }
+  heap(m, 14.6, -25.4, 4.2, 3.2, 3, { g: f0, n: 7, size: [0.8, 2.2], slabs: 1, long: 0 }); heap(m, 11.4, 4.4, 4, 2, 6, { g, n: 5, size: [0.9, 2.2], slabs: 1, long: 0 }); heap(m, -13, -33.6, 7, 4, 8, { g, n: 7, size: [1, 3], long: 0 });
+  { const q = dice(17), bit = T(0.4, { id: m.id() }); for (let k = 0; k < 13; k++) { const x = q(7.5, 24), z = q(-8.6, 6); if (Math.abs(x - HS.BOOTS.x) < 3 && z > -6) continue; m.push().move(x, f0(x, z), z).rotY(q(0, 6)); chunk(m, q(0.6, 1.5), 40 + k, bit); m.pop(); } }
   m.push().move(-13.2, FL + 0.7, -7.4).rotY(0.5).rotZ(0.1); m.box(-0.5, -0.4, -5.4, 0.5, 0.4, 5.4, beam); m.pop(); m.push().move(-10.6, FL + 0.6, -5.4).rotY(-0.4); m.box(-0.45, -0.4, -4, 0.45, 0.4, 4, beam); m.pop();   // стропила, упавшие в комнату у западной стены
   // песок: вошёл через пролом языком — до печи и до порога; у кровати, где проснулся, его ещё нет
   drift(m, 16.4, -4.6, 9, 11, 1.7, { yaw: -Math.PI / 2, g: () => FL, tone: 0.56, seed: 2 }); drift(m, 12.6, -8.6, 9, 4.6, 1.2, { yaw: 0.15, g: () => FL, tone: 0.54, seed: 4 }); drift(m, -17.6, 1.4, 14, 5, 1.6, { yaw: 0, g, tone: 0.5, seed: 6 });
-  mossPad(m, -15.2, -12.6, 2.6, { y: FL, h: 0.5, seed: 2, tufts: 7 }); mossPad(m, 24.5, -19.4, 2.4, { g: (x, z) => g(x, z) + 0.95, h: 0.5, seed: 5, tufts: 6 }); mossPad(m, -3.4, 0.9, 1.4, { y: FL, h: 0.35, seed: 7, tufts: 4 });
+  mossPad(m, -15.2, -12.6, 2.6, { y: FL, h: 0.5, seed: 2, tufts: 7 }); mossPad(m, 24.5, -19.4, 2.4, { g: (x, z) => g(x, z) + 0.95, h: 0.5, seed: 5, tufts: 6 }); mossPad(m, -7.1, 2.1, 1.3, { g, h: 0.4, seed: 7, tufts: 4 });
   if (!opt.live) { doorLeaf(m, 0); boots(m); }
   return m;
 }
@@ -89,15 +91,8 @@ function plateOf(w, d, broke, seed) {
 // живое: дверь на петлях, ботинки у порога, песок у них; ни луча из окна, ни полосы под дверью — крыши нет, свет отовсюду один
 export function liveRuinHouse(m, tk, E) {
   const H = E.house || {}, dist = H.dist ?? 999;
-  doorLeaf(m, H.door || 0, dist < 8 ? 1 : dist < 18 ? (18 - dist) / 10 : 0);
+  doorLeaf(m, H.door || 0, dist < 8 ? 1 : dist < 18 ? (18 - dist) / 10 : 0); if (dist < 90) doorFace(m, H.door || 0);
   if (H.boots) boots(m); if (H.spill && H.near !== false) spill(m, H.spill);
-}
-// почтовый ящик: столбик повело, ящик висит на одном гвозде; уголок извещения по-прежнему торчит
-export function buildRuinMailbox(m, g = () => 0) {
-  m.push().rotZ(-0.24).rotX(0.1); m.box(-1, -3, -1, 1, 12, 1, T(0.16)); m.pop();
-  m.push().move(2.9, 11.2, 0.9).rotZ(-0.62).rotX(0.12); m.box(-5, -4, -2.6, 5, 3, 2.6, T(0.32)); m.box(-5, 3, -2.6, 5, 3.3, 2.6, T(0.44)); m.box(-3, -0.4, 2.6, 3, 0.4, 2.7, { ...T(0.04) }); m.box(-2, -0.1, 2.6, 1, 1.3, 2.85, { ...BONE, id: m.id() }); m.pop();
-  mossPad(m, -2.4, 0.6, 2.6, { g, h: 0.6, seed: 3 });
-  burntLetters(m, inBox(), { g, box: [[2.9, 11.2, 0.9], -0.62, 0.12], moss: KIT.moss });                        // письма, что были дома: каждое — как его материал (post_box.js)
 }
 const YARD = [HOUSE_CLEAR[0], 42, -37, 9];                                                                     // двор — вместе с рухнувшей стеной: домов квартала и деревьев на ней нет
 export const RUIN_HOME = [
@@ -105,5 +100,5 @@ export const RUIN_HOME = [
     // из «стены, крыша, дверь» цела одна дверь: она и есть целая вещь — стоит у всех
     whole: { forAll: true, at: [0, 7, 1.4], r: 7, size: 7, words: [{ say: 'Здесь просыпаются.' }], stamp: 'once' } }],
   // ящик у двери — первая бумага развалин: извещение о неявке в место, которого нет
-  ['house_mailbox', buildRuinMailbox, 1, [17, 0], [[0, 0, 2.2]], null, { whole: { forAll: true, at: [4, 13, 3], r: 12, size: 8, words: ['В почтовом ящике — извещение'], stamp: 'returned' } }],
+  ['house_mailbox', buildRuinMailbox, 1, [17, 0], [[3.2, 0.9, 4]], null, { live: liveRuinMailbox, whole: { forAll: true, at: [4, 6, 4], r: 12, size: 8, words: ['В почтовом ящике — извещение'], stamp: 'returned' } }],
 ];

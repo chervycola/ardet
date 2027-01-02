@@ -69,6 +69,14 @@ async function bundleWithEsbuild(entry = 'src/main.js') {
   return result.outputFiles[0].text;
 }
 
+// отступы — прочь: строка с кириллицей лежит в памяти по два байта на знак, и на телефоне одни пробелы занимали четыре с половиной мегабайта. Текст в обратных
+// кавычках не трогаем: шейдеры врезаются друг в друга по строкам вместе с отступом (render.js, looks.js once) — срезанный вслепую, мир собирается только до первого кольца
+function unindent(text, ts) {
+  const sf = ts.createSourceFile('bundle.js', text, ts.ScriptTarget.ES2020, false, ts.ScriptKind.JS), K = ts.SyntaxKind, T = new Set([K.NoSubstitutionTemplateLiteral, K.TemplateHead, K.TemplateMiddle, K.TemplateTail]), keep = [];
+  const walk = n => { if (T.has(n.kind)) { const a = n.getStart(sf), b = n.end; if (text.slice(a, b).includes('\n')) keep.push([a, b]); } ts.forEachChild(n, walk); }; walk(sf); keep.sort((p, q) => p[0] - q[0]);
+  let out = '', at = 0; for (const [a, b] of [...keep, [text.length, text.length]]) { const gap = text.slice(at, a); if (/\\\n/.test(gap)) return text; out += gap.replace(/\n[ \t]+/g, '\n') + text.slice(a, b); at = b; } return out;      // строка, перенесённая обратной чертой, — отступ в ней уже текст: тогда не режем вовсе
+}
+
 // entry — вход; name — имя входного модуля в бандле (путь от общего корня файлов, без .js);
 // start — чем запустить (по умолчанию сразу)
 function bundleWithTsc(entry = 'src/main.js', name = 'main', start = n => `System.import("${n}");`, bare = false) {
@@ -97,7 +105,7 @@ function bundleWithTsc(entry = 'src/main.js', name = 'main', start = n => `Syste
   }
   const sys = fs.readFileSync('src/vendor/systemjs.min.js', 'utf8');
   const named = fs.readFileSync('src/vendor/named-register.min.js', 'utf8');
-  const bundle = fs.readFileSync(out, 'utf8');
+  const raw = fs.readFileSync(out, 'utf8'), bundle = bare ? unindent(raw, require(path.join(path.dirname(fs.realpathSync(tsc)), '..', 'lib', 'typescript.js'))) : raw;
   fs.unlinkSync(out);
   return `${sys}\n${named}\n${bundle}\n${start(name)}`;
 }

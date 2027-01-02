@@ -11,6 +11,9 @@
 // запёкшаяся); экран в машине — костью (третьей краски в оттиске пробы нет).
 // Живое в игре здесь стоит неподвижно: канат и верёвка не качаются, пресс стоит в верхней точке, «В» не мигает, свеча не дрожит.
 // ═══════════════════════════════════════
+import { paced } from './roadkit.js';
+import { buildScaffold, nearScaffold, liveScaffold, BABEL_FEET } from './q_babel.js';                               // «Вавилон» со спины
+import { shield, buildHome, buildGround, nearRocket, liveHome, PROPS, OPEN } from './q_rocket.js';      // обратная сторона ракеты
 import { TOWN_INK } from './townink.js';
 import { C } from './mesh.js';
 import { T, wall, recess, hh, BONE, BONE_D, NIGHT, RED_S, CANDLE } from './models.js';
@@ -108,19 +111,21 @@ export function buildOverpass(m, g, opt = {}) {
 const RK_PORT = 26;                                                       // высота среднего иллюминатора
 function rkFlame(m, tall, lean) { const h = RK_PORT, tip = tall ? 0.9 : 0.42; m.push().move(0, 0, 5.16); plate(m, [[-0.32, h - 0.2], [0.32, h - 0.2], [0.1 + lean, h + tip], [-0.1 + lean, h + tip]], 0.06, { ...CANDLE, emis: 2, id: m.id() }); m.pop(); }
 export const rocketFlame = tk => pos(tk) % 50 < 38;
-export function liveRocket(m, tk) { m.push().rotZ(-0.1); rkFlame(m, rocketFlame(tk), Math.sin(pos(tk) * 0.13) * 0.05); m.pop(); }
+export function liveRocket(m, tk, E = {}, g, mem = {}) { m.push().rotZ(-0.1); rkFlame(m, rocketFlame(tk), Math.sin(pos(tk) * 0.13) * 0.05); if ((E.z ?? 9) < 0 || E.rest) { m.push().move(0, 0, 3.1 - 5.16).rotY(0); rkFlame(m, rocketFlame(tk), 0); m.pop(); m.push().rotY(Math.PI).move(0, 0, -3.1 - 5.16); rkFlame(m, rocketFlame(tk), 0); m.pop(); } m.pop(); if (g) liveHome(m, tk, E, mem); }      // с изнанки видна сама свеча — на ящике
 export function buildRocket(m, g, opt = {}) {
   m.push().rotZ(-0.1);
-  for (let k = 0; k < 4; k++) { m.push().rotY(k * TAU / 4 + TAU / 8); plate(m, [[4.7, 2], [9.6, 0], [9.6, 3.2], [4.9, 10.6]], 0.5, T(0.3)); m.box(8.8, -2.5, -1, 10.6, 0.4, 1, T(0.3)); m.pop(); }   // стабилизаторы, пятки
-  m.lathe([[5.9, 1.6], [5.6, 7.7]], 14, { smooth: true, ...T(0.58) }); m.lathe([[5.6, 7.7], [5, 8.2]], 14, { smooth: true, ...T(0.3) }); m.poly(m.ring(14, 1.6, 5.9).reverse(), SHADE);   // жесть вместо сопел
+  for (const a of [-TAU / 8, -3 * TAU / 8]) { m.push().rotY(a); plate(m, [[4.7, 2], [9.6, 0], [9.6, 3.2], [4.9, 10.6]], 0.5, T(0.3)); m.box(8.8, -2.5, -1, 10.6, 0.4, 1, T(0.3)); m.pop(); }   // стабилизаторы, пятки — только с лица: сзади не видно, и не делали
+  const PLY = T(0.62, { hatch: 'along' }); shield(m, [[5.9, 1.6], [5.6, 7.7], [5, 8.2]], 12, T(0.58), PLY);   // жесть вместо сопел
   { const id = m.id(); for (const [a, h] of [[-0.62, 3.2], [0, 4.2], [0.62, 3]]) { m.push().rotY(a); m.box(-0.9, 2.4, 5.74, 0.9, 2.4 + h, 5.8, T(0.16, { id })); m.box(-0.4, 2.4 + h, 5.74, 0.4, 3.4 + h, 5.8, T(0.16, { id })); m.pop(); } }   // пламя писано сепией
-  m.lathe([[5, 8.2], [5, 42]], 14, { smooth: true, ...T(0.3) });                                     // корпус: ржавая сталь
-  for (const y of [19.6, 31]) m.lathe([[5.16, y], [5.16, y + 0.5]], 14, { smooth: true, ...T(0.54) });
-  { const id = m.id(); for (let k = 0; k < 40; k++) { const a = hh(k, 1, 9) * TAU, h = 9 + hh(k, 0, 7) * 31; m.push().rotY(a); m.box(-0.6 - hh(k, 2, 3) * 1.1, h, 4.9, 0.6 + hh(k, 3, 3) * 1, h + 1 + hh(k, 4, 3) * 2.6, 5.08, T(k % 3 ? 0.14 : 0.2, { id })); m.pop(); } }   // ржа пятнами
-  m.lathe([[5, 42], [4.5, 43.6], [3.2, 46.6], [1.7, 49.1], [0.3, 50.6]], 14, { smooth: true, ...T(0.22) });   // обтекатель — темнее корпуса
+  shield(m, [[5, 8.2], [5, 42]], 12, T(0.19), PLY);                                                  // корпус: ржавая сталь — краской по фанере, и только с лица (q_rocket.js)
+  for (const y of [19.6, 31]) shield(m, [[5.16, y], [5.16, y + 0.5]], 12, T(0.54), T(0.4));
+  { const id = m.id(); for (let k = 0; k < 21; k++) { const a = (hh(k, 1, 9) - 0.5) * 2 * (OPEN - 0.25), h = 9 + hh(k, 0, 7) * 31; m.push().rotY(a); m.box(-0.6 - hh(k, 2, 3) * 1.1, h, 4.9, 0.6 + hh(k, 3, 3) * 1, h + 1 + hh(k, 4, 3) * 2.6, 5.08, T(k % 3 ? 0.1 : 0.34, { id })); m.pop(); } }   // ржа пятнами
+  shield(m, [[5, 42], [4.5, 43.6], [3.2, 46.6], [1.7, 49.1], [0.3, 50.6]], 12, T(0.16), PLY);   // обтекатель — темнее корпуса
+  buildHome(m);
   // иллюминаторы; в среднем — свеча: единственное настоящее
   for (const [k, h] of [[0, 34], [1, 26], [2, 18]]) { disc(m, 0, h, 5.02, 2.5, 12, T(0.6)); disc(m, 0, h, 5.08, 1.9, 12, { ...SHADE, id: m.id() }); if (k === 1) { m.box(-0.22, h - 1, 5.1, 0.22, h - 0.2, 5.16, { ...BONE_D, id: m.id() }); if (!opt.live) rkFlame(m, true, 0); } }
   m.pop();
+  buildGround(m, g);
   // табличка у основания: две строки; под ней — баллончик
   m.box(-17.5, -2, 2.5, -16.5, 12.2, 3.5, T(0.14)); m.box(-20.2, 11.8, 2.4, -11.8, 16.2, 3, T(0.2)); m.box(-19.8, 12.2, 3, -12.2, 15.8, 3.08, { ...BONE_D, tone: 0.82, id: m.id() });
   TOWN_INK.rocket(m);
@@ -279,6 +284,7 @@ export function livePizzeria(m, tk) {
   m.pop();
 }
 export function buildPizzeria(m, g, opt = {}) {
+  buildScaffold(m, g);                                                                                   // сзади леса: одни строят, другие разбирают (q_babel.js)
   const { W, WU, D, F1, FR, ZF } = PZ, brick = T(0.42), plaster = T(0.62), conc = T(0.72), mort = { ...T(0.2), id: m.id() };
   m.push().move(0, PZ.LIFT, 0);                                                                          // дом — на своей площадке, чуть выше земли у порога
   // окна верхних этажей: [x0, низ, верх, этаж, номер]; третий — до пролома
@@ -357,16 +363,19 @@ export function buildPizzeria(m, g, opt = {}) {
   return m;
 }
 
+// вывеска с печью горит со своей стеной, бадьи — с блоками: порознь (lives)
+const LIVES_PIZZERIA = [(m, tk) => livePizzeria(m, tk), liveScaffold];
+
 // ── ТАБЛИЦА · трасса на востоке, часть вторая: [место, сборщик, мера, сдвиг, упоры, поляна, o] ──
 export const ROAD_B = [
   // мост: поезд стоит прямо перед западным пролётом (рельсы идут под эстакадой) — смотреть лучше с юго-востока
   ['overpass', buildOverpass, 3, [0, 0], [[-66, -42, OV.ZC - 9, OV.ZC + 9], [-20, -6, OV.ZC - 8, OV.ZC + 8], [27, 37, OV.ZC - 8, OV.ZC + 8], [-6.5, 27, OV.ZC - 8, OV.ZC + 8]], [-68, 52, OV.ZC - 12.5, 4.5], { view: [150, 13], live: liveOverpass, lives: LIVES_OVERPASS }],
   // ракета отодвинута от настила на шаг к северо-востоку (п): в мере ×3 стабилизаторы вставали под самую кромку моста
-  ['rocket', buildRocket, 3, [6, -18], [[0, 0, 7.5], [-17, 3, 1.6]], [-23, 12, -11, 9], { view: [140, 16], live: liveRocket }],
+  ['rocket', buildRocket, 3, [6, -18], [[0, 0, 7.5], [-17, 3, 1.6], ...PROPS.map(([x, z]) => [x, z, 1.5]), [-9.6, -8.4, 2.4]], [-23, 12, -19, 9], { view: [140, 16], live: liveRocket, own: paced(240), close: { r: 112, build: nearRocket } }],      // мелочь ярусов — со ста единиц: дальше она одна рябь
   // кладбище машин: между прессом, штабелем, машиной и фурой можно ходить
   ['junkyard', buildJunkyard, 2, [0, 0], [[JK.PX0 - 3, JK.PX1, JK.PZ0 - 3, JK.PZ1 + 6.5], [JK.PX1, -8, -6.6, 4.6], [-8.6, 12.2, -8.4, 4], [12, 39, -45, 6.5], [39.8, 50.6, -6.4, 4.4], [JK.TX0, JK.TX1 + 1, JK.TZ0 - 0.5, JK.TZ1 + 0.5], [-15.5, 47.5, JK.WALL_Z - 5.5, JK.WALL_Z + 5.5]],
     [-49, 53, -72, 14], { view: [190, 9], live: liveJunkyard, lives: LIVES_JUNKYARD }],
   // пиццерия: под домом земля вырезана (дом стоит на своей площадке; зал за витриной — со своим полом)
-  ['pizzeria', buildPizzeria, 2, [0, 0], [[-PZ.W - 1, PZ.W + 1, -PZ.D - 2, PZ.ZF + 1], [47.5, 74.5, 5, 31]], [-74, 82, -48, 36],
-    { holes: [['p', [-PZ.W, -PZ.D - 1], [PZ.W, -PZ.D - 1], [PZ.W, PZ.ZF], [-PZ.W, PZ.ZF]]], view: [235, 10], live: livePizzeria }],
+  ['pizzeria', buildPizzeria, 2, [0, 0], [[-PZ.W - 1, PZ.W + 1, -PZ.D, PZ.ZF + 1], [47.5, 74.5, 5, 31], ...BABEL_FEET], [-74, 82, -66, 36],
+    { holes: [['p', [-PZ.W, -PZ.D - 1], [PZ.W, -PZ.D - 1], [PZ.W, PZ.ZF], [-PZ.W, PZ.ZF]]], view: [235, 10], live: (m, tk, E, g, mem = {}) => { for (const f of LIVES_PIZZERIA) f(m, tk, E, g, mem); }, lives: LIVES_PIZZERIA, close: { r: 215, build: nearScaffold } }],      // r — от порога: до лесов отсюда сто единиц
 ];

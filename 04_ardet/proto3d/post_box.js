@@ -39,11 +39,11 @@ function feather(m) {
 // 3 · просмолённый пакет: на верёвке через край крышки, отвесно; перевязан крестом
 function packet(m) {
   const top = 10.4, h = 4.8, W = table([[0, 1.72], [0.08, 1.9], [0.5, 2], [0.92, 1.9], [1, 1.66]]), D = table([[0, 0.42], [0.1, 0.72], [0.5, 0.86], [0.9, 0.72], [1, 0.42]]), sec = (v, k) => Array.from({ length: 16 }, (_, i) => { const a = i / 16 * TAU, s = Math.sin(a), c = Math.cos(a), p = q => Math.sign(q) * Math.abs(q) ** 0.3; return [p(s) * W(v) * k, v * h, p(c) * D(v) * k]; });
-  m.push().move(5.55, top - h, 0.5).rotY(-0.24).rotZ(0.05); m.loft([0, 0.08, 0.3, 0.7, 0.92, 1].map(v => sec(v, 1)), { ...TAR, id: m.id(), cap: 'ab' });
+  m.push().move(6.5, top - h, 0.5).rotY(1.42).rotX(0.04); m.loft([0, 0.08, 0.3, 0.7, 0.92, 1].map(v => sec(v, 1)), { ...TAR, id: m.id(), cap: 'ab' });
   const rope = { ...ROPE, id: m.id() }, V = 0.56; for (const s of [-1, 1]) wire(m, [[0, 0, 0], ...[0, 0.1, 0.5, 0.9, 1].map(v => [0, v * h, s * (D(v) + 0.1)]), [0, h + 0.08, 0]], 0.16, rope); wire(m, [...sec(V, 1.08), sec(V, 1.08)[0]], 0.16, rope);
   m.push().move(0, h * V, D(V) + 0.24); m.box(-0.36, -0.32, -0.16, 0.36, 0.3, 0.2, rope); wire(m, [[0.1, 0, 0.1], [0.7, -0.4, 0.3], [0.95, -1.3, 0.16]], 0.11, rope); wire(m, [[-0.1, 0, 0.1], [-0.62, -0.6, 0.3], [-0.6, -1.5, 0.2]], 0.11, rope); m.pop();
   { const o = { ...T(0.55), id: m.id() }; m.quad([-1.7, h * 0.93, 0.62], [-0.4, h * 0.95, 0.66], [-0.4, h * 0.985, 0.6], [-1.6, h * 0.97, 0.56], o); m.quad([1.62, h * 0.7, 0.66], [1.74, h * 0.7, 0.64], [1.72, h * 0.88, 0.6], [1.6, h * 0.88, 0.62], o); }                                          // смола блестит
-  m.pop(); wire(m, [[5.55, top - 0.1, 0.5], [5.3, 14, 0.42], [5.14, LID - 0.1, 0.36], [4.9, LID + 0.14, 0.3], [2.6, LID + 0.14, -2.2], [2.5, LID - 0.4, -2.75], [2.5, 13, -2.8]], 0.15, { ...ROPE, id: m.id() });
+  m.pop(); wire(m, [[6.5, top - 0.1, 0.5], [6.1, 14, 0.44], [5.6, LID - 0.1, 0.36], [5.2, LID + 0.14, 0.3], [2.6, LID + 0.14, -2.2], [2.5, LID - 0.4, -2.75], [2.5, 13, -2.8]], 0.15, { ...ROPE, id: m.id() });
 }
 // 4 · письмо, сложенное само в себя: стоит домиком, клапан углом, на клапане сломанный сургуч
 function folded(m) {
@@ -91,8 +91,9 @@ function pinch(m, x, y, z) {
 }
 const ash = m => pinch(m, 4.05, LID, 1.5);
 const INTACT = { 1: papyrus, 2: feather, 3: packet, 4: folded, 5: ball, 6: leaflet, 7: sonde, 8: slab, 9: ash };
-// list — что дома (post.js inBox); o.g — земля под ящиком
-export function boxLetters(m, list, o = {}) { for (const q of list) if (INTACT[q.n]) INTACT[q.n](m, o.g || FLAT); return m; }
+// list — что дома (post.js inBox); o.g — земля под ящиком; o.on — войти в оси покосившегося ящика (q_mailbox.js): что лежит и висит на нём, клонится с ним, что на земле — стоит само
+const ON_BOX = [1, 2, 3, 4, 6, 9];
+export function boxLetters(m, list, o = {}) { for (const q of list) if (INTACT[q.n]) { const on = o.on && ON_BOX.includes(q.n); if (on) o.on(m.push()); INTACT[q.n](m, o.g || FLAT); if (on) m.pop(); } return m; }
 
 // ── ПОСЛЕ ПОЖАРА ── столбик повело, ящик висит на одном гвозде: что стояло и висело, упало и огнём взято по-своему. hang — войти в оси ящика (середина его — ноль; крышка на TOP): что осталось на нём
 const TOP = 3.3, COAL = T(0.13), SOOTY = T(0.5);

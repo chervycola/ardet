@@ -6,6 +6,9 @@
 // z к смотрящему; начало — середина низа места). Краски — канона: тёплого нет; киноварь — один ранец в автобусе
 // (он красный и в рисунке).
 // ═══════════════════════════════════════
+import { paced } from './roadkit.js';
+import { kiteAt, flyKite, liveKite, buildPeg, nearPeg, PEG } from './q_kite.js';                          // ЛЭП: змей, нитка, бланки
+import { buildShelter, liveShelter } from './q_billboard.js';
 import { AIR } from './skyair.js';
 import { TOWN_INK } from './townink.js';
 import { C } from './mesh.js';
@@ -261,6 +264,7 @@ export function buildBillboard(m, g = FLAT) {
     for (let x = -48.5; x < -4.5; x += 2) if (hh(x, 12, 345) > 0.12) m.box(x, y(x, -4) + 0.1, -5.6, x + 0.5, y(x, -4) + 0.45, -2.8, T(0.22, { id }));
     m.box(-47.5, y(-26, -1.4), -1.7, -7.5, y(-26, -1.4) + 0.5, -1.2, T(0.34, { id })); for (const x of [-46.5, -34.5, -22.5, -10.5]) m.box(x, y(x, -2), -2.8, x + 0.5, y(x, -2) + 0.5, -1.2, T(0.34, { id })); }
   for (let k = 0; k < 14; k++) { const x = -50 + hh(k, 9, 323) * 100, z = -6.5 + hh(k, 9, 325) * 3; m.box(x, g(x, z) - 0.5, z, x + 0.22, g(x, z) + 0.9 + hh(k, 9, 327) * 1.3, z + 0.2, T(k & 1 ? 0.18 : 0.24)); }
+  buildShelter(m, g, P);                                                              // под поднятой кромкой живут (q_billboard.js)
   return m;
 }
 
@@ -296,9 +300,11 @@ export const PL_BOLT = { LIVE: 1.1, HUSH: 7 };
 export const plHum = (tk, bolt = AIR.bolt) => { const t = Math.floor(pos(tk)); if (bolt < PL_BOLT.LIVE) return ((t >> 1) & 1 ? 2.4 : -0.6) * (AIR.calm ? 0.4 : 1); if (bolt < PL_BOLT.HUSH) return 0; return t % 240 < 70 && ((t >> 1) & 1) ? 0.8 : 0; };
 export const plSway = (tk, wind, dx) => Math.sin(pos(tk) * 0.004 + dx) * (0.5 + wind * 3);
 // у левого столба — обрывки; гудящий провод лежит на вагоне: горят они порознь (lives) — обрывки с концом траверсы, провод с местом
+const plSpan = ({ armL, topR, armR, zp }) => [[PL.XL + 21, armL + 9.6, zp], [topR[0] + 24, armR + 9.6, zp]], plKite = G => kiteAt(plSpan(G), PL.SAG);
 const LIVES_POWERLINE = [Object.assign((m, tk, E, g) => { const G = plGeom(g), w = E.wind || 0; plHang(m, G.armL, G.zp, dx => plSway(tk, w, dx)); }, { top: true }),   // top — держится верхом: уходит с концом траверсы
-  (m, tk, E, g) => plWire(m, g, plGeom(g).hung, plHum(tk))];
-export function livePowerline(m, tk, E, g) { for (const f of LIVES_POWERLINE) f(m, tk, E, g); }
+  (m, tk, E, g) => plWire(m, g, plGeom(g).hung, plHum(tk)),
+  Object.assign((m, tk, E, g, mem = {}) => liveKite(m, tk, E, g, mem, plKite(plGeom(g))), { top: true })];                     // змей, нитка и бланки — с пролётом (q_kite.js)
+export function livePowerline(m, tk, E, g, mem = {}) { for (const f of LIVES_POWERLINE) f(m, tk, E, g, mem); }
 export function buildPowerline(m, g = FLAT, opt = {}) {
   const { K, Z, XL, XR, HL, HR, LEAN, SAG } = PL, wood = T(0.3), wire = T(0.1);
   const insul = (x, y, z, up = 1) => { m.push().move(x, y, z); if (up < 0) m.rotZ(Math.PI); m.box(-1.6, 0, -1, 1.6, 1.2, 1, T(0.12)); m.lathe([[1.5, 1.2], [1.7, 3.4], [1, 5], [1, 6]], 7, { smooth: true, cap: 'u', ...BONE_D }); m.pop(); };
@@ -315,9 +321,10 @@ export function buildPowerline(m, g = FLAT, opt = {}) {
   m.box(topR[0], armR, zp - 2, topR[0] + 27, armR + 4, zp + 2, T(0.28)); insul(topR[0] + 24, armR + 4, zp);
   m.tube([[topR[0] - 1, armR + 2, zp], [topR[0] - 3.4, armR - 12, zp + 0.5], hung], 2, 4, { ...T(0.26), flat: 0.6 }); insul(hung[0], hung[1], hung[2], -1);
   // пролёт — парабола
-  { const a = [XL + 21, armL + 9.6, zp], b = [topR[0] + 24, armR + 9.6, zp]; m.tube(Array.from({ length: 21 }, (_, k) => { const u = k / 20; return [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - 4 * SAG * u * (1 - u), zp]; }), 0.4, 3, wire); }
+  { const [a, b] = plSpan({ armL, topR, armR, zp }); m.tube(Array.from({ length: 21 }, (_, k) => { const u = k / 20; return [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - 4 * SAG * u * (1 - u), zp]; }), 0.4, 3, wire); }
   // оборванный провод — через вагон к ногам (plWire); в живой части он гудит
-  if (!opt.live) plWire(m, g, hung, 0);
+  if (!opt.live) { plWire(m, g, hung, 0); flyKite(m, g, plKite(plGeom(g)), 0); }
+  buildPeg(m, g);
   TOWN_INK.powerline(m, { yl, yr });
   return m;
 }
@@ -339,8 +346,8 @@ export function buildClause(m, g = FLAT) {
 export const ROAD_A = [
   ['bus', buildBus, 1.6, [0, 0], [[BUS.HOOD - 1.4, BUS.X1 + 1.2, -BUS.D - 0.5, 0.8]], [-40, 38, -25, 6], { view: [118, 4], live: liveBus }],
   ['exit', buildExit, 2, [0, 0], [[-22, -1, 1.7], [0, -1, 1.7], [19.5, 0, 2.3]], [-31, 31, -6, 6], { view: [120, 9], live: liveExit }],
-  ['billboard', buildBillboard, 2, [0, 0], [[-52, 48, -52, 1]], [-54, 56, -52, 1], { floor: billboardY, floorBox: [-54, 52, -48, -3], view: [118, -9] }],
+  ['billboard', buildBillboard, 2, [0, 0], [[-52, 48, -52, 1]], [-54, 56, -52, 1], { floor: billboardY, floorBox: [-54, 52, -48, -3], view: [118, -9], live: (m, tk, E, g, mem = {}) => { const y0 = bbBase(g); liveShelter(m, tk, E, g, mem, (u, v, n = 0) => bbP(y0, u, v, n)); } }],
   // поляна столбов — узкой полосой: севернее сразу идёт поляна «Обрушенного моста»
-  ['powerline', buildPowerline, 1, [0, 0], [[PL.XL, PL.Z, 6.6], [PL.XR, PL.Z, 6.6]], [-58, 112, -78, -60], { view: [175, 13], live: livePowerline, lives: LIVES_POWERLINE }],
+  ['powerline', buildPowerline, 1, [0, 0], [[PL.XL, PL.Z, 6.6], [PL.XR, PL.Z, 6.6], [PEG.X, PEG.Z, 1.2]], [-58, 112, -78, -60], { view: [175, 13], live: livePowerline, own: paced(560), lives: LIVES_POWERLINE, close: { r: 120, build: nearPeg } }],
   ['lc_gate', buildClause, 1.5, [0, 0], [[-6, 6, -2, 2]], [-6, 6, -2, 2], { view: [42, 3] }],
 ];

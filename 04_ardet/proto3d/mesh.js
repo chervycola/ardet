@@ -78,8 +78,8 @@ export class Mesh {
     this.M = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];           // столбцы поворота и сдвиг
     this.st = []; this.idc = 0; this.o = { tone: 0.5, code: 0, emis: 0 };
   }
-  get count() { return this.i.length / 3; }
-  clear() { this.p.length = 0; this.n.length = 0; this.a.length = 0; this.q.length = 0; this.i.length = 0; this.idc = 0; this.M = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]; this.st.length = 0; return this; }
+  get count() { let n = this.i.length; if (this.done) for (const q of this.done) n += q.i.length; return n / 3; }
+  clear() { this.p.length = 0; this.n.length = 0; this.a.length = 0; this.q.length = 0; this.i.length = 0; this.done = null; this.idc = 0; this.M = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]; this.st.length = 0; return this; }
   // ── положение ──
   push() { this.st.push(this.M.slice()); return this; }
   pop() { this.M = this.st.pop(); return this; }
@@ -315,8 +315,16 @@ export class Mesh {
     const put = (key, src, T) => { let b = (this.buf ||= {})[key]; const n = src.length; if (!b || b.length < n) b = this.buf[key] = new T(Math.ceil(n * 1.25) + 64); for (let i = 0; i < n; i++) b[i] = src[i]; return b.subarray(0, n); };
     return { pos: put('pos', this.p, Float32Array), nrm: put('nrm', this.n, Float32Array), att: put('att', this.a, Float32Array), pat: put('pat', this.q, Float32Array), idx: put('idx', this.i, Uint32Array) };
   }
-  // готовые массивы для рисовальщика
-  out() { return { pos: new Float32Array(this.p), nrm: new Float32Array(this.n), att: new Float32Array(this.a), pat: new Float32Array(this.q), idx: new Uint32Array(this.i) }; }
+  // закрыть собранное: числа — в плотные массивы (обычный держит каждое вдвое дороже), дальше набор растёт с нуля. Номера вершин — от начала куска, сдвигает их out.
+  // Для большого неподвижного набора сцены: пока мир собирается, на телефоне это двадцать пять мегабайт (замер 02.01.2027)
+  seal() { if (!this.i.length) return; (this.done ||= []).push({ p: new Float32Array(this.p), n: new Float32Array(this.n), a: new Float32Array(this.a), q: new Float32Array(this.q), i: new Uint32Array(this.i) }); this.p = []; this.n = []; this.a = []; this.q = []; this.i = []; }
+  // готовые массивы для рисовальщика; free — набор больше не нужен: каждый кусок отпускается, как только переписан
+  out(free = false) {
+    if (!this.done) { const take = (k, T) => { const v = new T(this[k]); if (free) this[k] = []; return v; }; return { pos: take('p', Float32Array), nrm: take('n', Float32Array), att: take('a', Float32Array), pat: take('q', Float32Array), idx: take('i', Uint32Array) }; }
+    this.seal(); const L = this.done, first = []; let v = 0; for (const s of L) { first.push(v); v += s.p.length / 3; }
+    const all = (k, T) => { const o = new T(L.reduce((s, q) => s + q[k].length, 0)); let at = 0; L.forEach((s, j) => { const S = s[k], n = S.length; if (k === 'i') for (let t = 0; t < n; t++) o[at + t] = S[t] + first[j]; else o.set(S, at); at += n; if (free) s[k] = []; }); return o; };
+    return { pos: all('p', Float32Array), nrm: all('n', Float32Array), att: all('a', Float32Array), pat: all('q', Float32Array), idx: all('i', Uint32Array) };
+  }
   // набор отдан рисовальщику — рабочие массивы больше не нужны (у сцены с огнём это десятки мегабайт)
-  drop() { this.p = []; this.n = []; this.a = []; this.q = []; this.i = []; }
+  drop() { this.p = []; this.n = []; this.a = []; this.q = []; this.i = []; this.done = null; }
 }

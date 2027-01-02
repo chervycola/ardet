@@ -2,69 +2,50 @@
 // КВАРТАЛ И ЭСТАКАДА В РАЗВАЛИНАХ — фон, на котором остались костёр и W (weave/TOWN_RUINS_2026-12-24.md).
 // Квартал: от домов на прежних фундаментах (src/world/town.js FOUNDATIONS) — цоколи по колено и печи с трубами: печная труба на
 // пепелище держится дольше стен. Огрызков стен и дверных арок, что стояли здесь в целом городке, нет: стёрлись до земли, и горизонт открыт.
-// Мёртвые фонари согнуло, машины на трассе вросли по окна, мост над руслом — сваи. Сухой ельник на севере лёг буреломом.
+// Мёртвые фонари согнуло, машины стоят, где стояли, без стёкол и шин (quarter3.js wreck), мост над руслом — сваи. Сухой ельник на севере лёг буреломом.
 // Эстакада: настил рухнул, стоят опоры с арматурой на оголовках — ряд, которому больше нечего держать.
 // Всё — одной неподвижной формой: m — сборщик в осях сцены; ctx: { cx, cy, ZS, box, ground(x, y), clear(x, y), quiet(x, y), trail(x, y), pick(x, y) } —
 // точки карты: где не ставить, где не выше колена, где идёт тропа, докуда дошёл огонь (main.js). Отдаёт упоры карты: { x, y, r } или { x0, x1, y0, y1 }.
 // ═══════════════════════════════════════
 import { FOUNDATIONS, LAMPS, CARS, BRIDGE, BUFFER } from '../src/world/town.js';
+import { carAt, carFeet, LAMP_K, wreck, dish, lampKind, lampTurn, spared, stoveTop } from './quarter3.js';
 import { T, hh, TAU } from './inks.js';
-import { brickWall, plate, plateOutline, rebar, heap, stove, jag, dice, mossPad, drift, CONC, IRONW, HOLE, KIT } from './ruinkit.js';
+import { brickWall, plate, plateOutline, rebar, heap, stove, jag, dice, mossPad, drift, CONC, IRONW, KIT } from './ruinkit.js';
 
 // что стоит на фундаменте: печь — где в целом городке была труба; у прочих — один цоколь. quiet — у двери дома пробуждения и
 // на первых шагах к костру: там, как и в целом городке, ничего выше колена (wakehouse.js doorFree)
-export const remainOf = (f, i, quiet = false) => (!quiet && f.ruin && f.ruin.kind === 'chimney' ? 'chimney' : 'plinth');
+export const remainOf = (f, i, quiet = false) => (!quiet && f.ruin && f.ruin.kind === 'chimney' && !spared(f) ? 'chimney' : 'plinth');
 // печи — в трёх видах, вперемежку: труба ещё стоит; труба легла рядом; одно тело. Одинаковых подряд нет — иначе пепелище читается кладбищем
 export const FLUES = ['tall', 'lain', 'tall', 'bare'];
-const HEARTHS = FOUNDATIONS.map((f, i) => (f.ruin && f.ruin.kind === 'chimney' ? i : -1)).filter(i => i >= 0);
-export const flueOf = i => FLUES[Math.max(0, HEARTHS.indexOf(i)) % FLUES.length];
+let hearths = null; const hearthAt = i => { if (!hearths || hearths.n !== FOUNDATIONS.length) { hearths = FOUNDATIONS.map((f, k) => (remainOf(f, k) === 'chimney' ? k : -1)).filter(k => k >= 0); hearths.n = FOUNDATIONS.length; } return Math.max(0, hearths.indexOf(i)); };
+export const flueOf = i => FLUES[hearthAt(i) % FLUES.length];
 
-// passed(along, at, a0, a1) — где стену пересекает тропа: там кладки нет, по камням не ходят
-function house(m, f, i, g, feet, quiet, passed, path) {
-  const w = f.x1 - f.x0, d = f.y1 - f.y0, X0 = -w / 2, X1 = w / 2, Z0 = -d / 2, Z1 = d / 2, q = dice(100 + i), kind = remainOf(f, i, quiet), ink = T(q(0.24, 0.36), { id: m.id() }), t = 3.4, wb = { t, y0: -6, step: 2, tooth: 3, ink }, hi = quiet ? 3.4 : 6.4;
+// passed(along, at, a0, a1) — где стену пересекает тропа: там кладки нет, по камням не ходят. cold — печь не стояла и до огня: её место у двери дома
+function house(m, f, i, g, feet, quiet, passed, path, cold = quiet) {
+  const w = f.x1 - f.x0, d = f.y1 - f.y0, X0 = -w / 2, X1 = w / 2, Z0 = -d / 2, Z1 = d / 2, q = dice(100 + i), kind = remainOf(f, i, quiet || cold), ink = T(q(0.24, 0.36), { id: m.id() }), t = 3.4, wb = { t, y0: -6, step: 2, tooth: 3, ink, fuse: true }, hi = quiet ? 3.4 : 6.4;
   const low = (a0, a1, s) => jag([[a0, q(1.6, hi)], [a0 + (a1 - a0) * q(0.25, 0.45), q(0.6, hi)], [a0 + (a1 - a0) * q(0.6, 0.8), q(1, hi)], [a1, q(1.6, hi)]], { rough: 0.8, seed: s });
   const gap = (a0, a1, side) => [...(f.face === side ? [{ a0: a0 + f.door - 4, a1: a0 + f.door + 4, y0: 0.2, y1: 40 }] : []), ...passed(side === 'n' || side === 's' ? 'x' : 'z', side === 'n' ? Z0 : side === 's' ? Z1 : side === 'w' ? X0 : X1, a0, a1).map(([p, q]) => { const at = side === 'n' ? Z0 : side === 's' ? Z1 : side === 'w' ? X0 : X1, y = v => (side === 'n' || side === 's' ? g(v, at) : g(at, v)); return { a0: p, a1: q, y0: Math.min(y(p), y((p + q) / 2), y(q)) - 1, y1: 40 }; })];
   // цоколь по контуру, в фасаде — порог двери
   brickWall(m, { ...wb, a0: X0, a1: X1, at: Z0 + t, top: low(X0, X1, i * 4), holes: gap(X0, X1, 'n') }); brickWall(m, { ...wb, a0: X0, a1: X1, at: Z1, top: low(X0, X1, i * 4 + 1), holes: gap(X0, X1, 's') });
   brickWall(m, { ...wb, along: 'z', a0: Z0 + t, a1: Z1 - t, at: X0 + t, top: low(Z0, Z1, i * 4 + 2), holes: gap(Z0, Z1, 'w') }); brickWall(m, { ...wb, along: 'z', a0: Z0 + t, a1: Z1 - t, at: X1, top: low(Z0, Z1, i * 4 + 3), holes: gap(Z0, Z1, 'e') });
-  if (kind === 'chimney') {
-    const sx = f.ruin ? Math.max(X0 + 8, Math.min(X1 - 8, f.ruin.x - (f.x0 + f.x1) / 2)) : q(X0 + 9, X1 - 9), rot = f.face === 'n' ? Math.PI : f.face === 'e' ? Math.PI / 2 : f.face === 'w' ? -Math.PI / 2 : 0;
-    const sz = q(-1, 2), c = Math.cos(rot), s = Math.sin(rot), out = (x, z) => [sx + x * c + z * s, sz - x * s + z * c], y0 = g(sx, 0);                        // точка печи → точка дома
+  if (kind === 'chimney') {                                                       // та же печь: там же, лицом туда же, в тех же мерах (quarter3.js buildStove); начало набора — низ её лица
+    const sx = f.ruin.x - (f.x0 + f.x1) / 2, sz = f.ruin.gy - (f.y0 + f.y1) / 2 + 6.4, out = (x, z) => [sx + x, sz + z], y0 = Math.min(g(sx - 8, sz - 6.4), g(sx + 8, sz - 6.4), g(sx, sz));                        // точка печи → точка дома
     // куда лечь трубе: в ту сторону, где до стены дальше и где не идёт тропа; нет такой — трубы нет вовсе
     const side = [1, -1].map(k => { const [x, z] = out(k * 30, -5); return { k, free: Math.min(X1 - x, x - X0, Z1 - z, z - Z0), path: [10, 16, 22, 28, 34].some(r => path(...out(k * r, -5))) }; }).filter(o => !o.path).sort((a, b) => b.free - a.free)[0], flue = flueOf(i) === 'lain' && !side ? 'bare' : flueOf(i);
-    m.push().move(sx, y0, sz).rotY(rot + q(-0.05, 0.05)); const lain = stove(m, { w: q(10, 13), d: q(9, 11), h: q(9, 12), tall: q(36, 56), broke: q(0.3, 0.62), seed: i + 3, tone: q(0.36, 0.46), flue, side: side ? side.k : 1, g: (x, z) => g(...out(x, z)) - y0 }); m.pop();
-    feet.push([sx - 7, sx + 7, -8, 7]); if (lain) { const P = [[lain[0], lain[2]], [lain[1], lain[2]], [lain[0], lain[3]], [lain[1], lain[3]]].map(([x, z]) => out(x, z)), X = P.map(p => p[0]), Z = P.map(p => p[1]); feet.push([Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)]); }
+    m.push().move(sx, y0, sz); const lain = stove(m, { w: 14.8, d: 12.8, h: 11.5, tall: stoveTop(f), broke: q(0.2, 0.5), seed: i + 3, tone: q(0.36, 0.46), flue, side: side ? side.k : 1, vent: [0, -10], g: (x, z) => g(...out(x, z)) - y0 }); m.pop();
+    feet.push([sx - 7.6, sx + 7.6, sz - 13, sz + 0.6]); if (lain) { const P = [[lain[0], lain[2]], [lain[1], lain[2]], [lain[0], lain[3]], [lain[1], lain[3]]].map(([x, z]) => out(x, z)), X = P.map(p => p[0]), Z = P.map(p => p[1]); feet.push([Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)]); }
   } else if (!quiet && q() < 0.5) heap(m, q(-w * 0.2, w * 0.2), q(-d * 0.1, d * 0.25), Math.min(w, d) * q(0.3, 0.42), q(2.4, 5), i + 40, { g, n: 6, size: [1.4, 4], long: q() < 0.4 ? 1 : 0, slabs: q() < 0.5 ? 1 : 0 });
   if (q() < 0.4) mossPad(m, q(X0 + 4, X1 - 4), q(Z0 + 4, Z1 - 4), q(3, 5.5), { g, h: 1, seed: i + 60, tufts: 5 });
   if (q() < 0.5 && !passed('x', Z1 + 4, X0, X1).length) drift(m, 0, Z1 + 0.4, w * 0.9, q(6, 11), q(1.6, 3.4), { g, seed: i + 70 });                      // песок — всегда с юга: съедает низ стены
 }
-// мёртвый фонарь: столб согнуло; каждый третий лежит — и тот, что у двери дома пробуждения
-function lamp(m, i, g, down = i % 3 === 1, turn = 0) {
-  const q = dice(300 + i), id = m.id(), o = IRONW(0, { id }), a = q(0, TAU) + turn, c = Math.cos(a), s = Math.sin(a);
-  if (down) { m.tube([[0, g(0, 0) + 0.8, 0], [c * 13, g(c * 13, s * 13) + 0.8, s * 13], [c * 25, g(c * 25, s * 25) + 0.9, s * 25]], 0.75, 5, o); m.push().move(c * 26, g(c * 26, s * 26) + 1.4, s * 26).rotY(q(0, 6)); m.box(-2, -1.3, -1.6, 2, 1.3, 1.6, T(0.24, { id })); m.pop(); m.box(-1.6, -3, -1.6, 1.6, 2.2, 1.6, T(0.3)); return; }
-  const b = q(3, 9); m.box(-1.5, -4, -1.5, 1.5, 2.6, 1.5, T(0.3)); m.tube([[0, 0, 0], [c * b * 0.1, 12, s * b * 0.1], [c * b * 0.45, 21, s * b * 0.45], [c * b * 1.2, 26, s * b * 1.2], [c * b * 1.9, 25, s * b * 1.9]], u => 0.85 - 0.3 * u, 5, o); m.push().move(c * b * 2, 23.6, s * b * 2).rotZ(q(-0.5, 0.5)); m.taper(-1.9, -1.5, 1.9, 1.5, -1.6, -1.2, -1, 1.2, 1, 1.4, T(0.24, { id })); m.pop();
+// мёртвый фонарь: столб согнуло в ту сторону, куда смотрел гусёк, тарелка висит; каждый третий лежит — и тот, что у двери дома пробуждения. a — куда
+function lamp(m, i, g, down, a, bare = false) {
+  const q = dice(300 + i), id = m.id(), o = IRONW(0, { id }), c = Math.cos(a), s = Math.sin(a), head = (x, y, z, rx, rz) => { if (bare) return; m.push().move(x, y, z).rotY(-a).rotZ(rz).rotX(rx); dish(m, false, IRONW(0.04, { id: m.id() }), T(0.3)); m.pop(); }; q();
+  if (down) { const e = [c * 25, g(c * 25, s * 25) + 1, s * 25], h = [c * 29 - s * 5, 0, s * 29 + c * 5]; h[1] = g(h[0], h[2]) + 1.6; m.tube([[0, g(0, 0) + 0.8, 0], [c * 13, g(c * 13, s * 13) + 0.8, s * 13], e, ...(bare ? [] : [[c * 29 - s * 1.4, e[1] + 0.5, s * 29 + c * 1.4], h])], 0.72, 5, o); head(...h, 0.5, 1.1); m.lathe([[1.6, -3], [1.6, 0.7], [1.2, 1.4], [0.9, 2.4]], 6, T(0.3, { id: m.id(), cap: 'u' })); return; }
+  const b = q(2.4, 6); m.lathe([[2.1, -4], [2.1, 0.7], [1.4, 1.4], [0.9, 5]], 6, T(0.3, { id: m.id() })); m.tube([[0, 2, 0], [c * b * 0.1, 12, s * b * 0.1], [c * b * 0.5, 20, s * b * 0.5], [c * b * 1.3, 25, s * b * 1.3], ...(bare ? [] : [[c * (b * 1.5 + 3), 26.4, s * (b * 1.5 + 3)], [c * (b * 1.6 + 5), 23.6, s * (b * 1.6 + 5)]])], u => 0.84 - 0.3 * u, 5, o); head(c * (b * 1.6 + 5.1), 22.2, s * (b * 1.6 + 5.1), q(-0.3, 0.3), q(-0.5, 0));
 }
-// машина на трассе: кузов врос по окна, колёс нет, стёкол нет. v — вид её рисунка (src/sprites/highway.js carWreck): та же, что стояла здесь до огня, —
-// легковая, малолитражка, фургон, перевёрнутая, грузовик — и носом туда же
-function car(m, i, g, v = 0) {
-  const q = dice(500 + i), id = m.id(), body = T(q(0.2, 0.44), { id }), dy = q(-2.6, -0.8), up = T(body.tone + 0.05, { id: m.id() }), h = { ...HOLE, id: m.id() }, left = v >= 54 ? !(v % 2) : !((v / 6 | 0) % 2), kind = v >= 54 ? 6 : v % 6;
-  m.push().move(0, g(0, 0) + dy, 0).rotY(q(-0.35, 0.35) + (left ? Math.PI : 0)).rotZ(q(-0.09, 0.09)).rotX(q(-0.12, 0.12));
-  // окна в скошенном боку: низ и верх проёма, полуширина кузова у низа и у верха
-  const panes = (y0, y1, z0, z1, L) => { for (const s of [1, -1]) for (const [x0, x1, X0, X1] of L) { const p = [[x0, y0, s * z0], [x1, y0, s * z0], [X1, y1, s * z1], [X0, y1, s * z1]]; m.poly(s > 0 ? p : p.reverse(), h); } };
-  if (kind === 6) {                                                              // грузовик: кабина, рама, от бортов — стойки
-    m.taper(8, -7, 21, 7, 2, 8.6, -6.6, 20.4, 6.6, 12, body); m.taper(8.6, -6.6, 19.6, 6.6, 12, 9.4, -5.8, 16.6, 5.8, 19, up); panes(12.6, 18, 6.55, 5.95, [[10.6, 18, 10.8, 16]]); m.quad([19.4, 12.6, 5.6], [19.4, 12.6, -5.6], [16.9, 18.2, -5], [16.9, 18.2, 5], h);
-    const f = IRONW(0, { id: m.id() }); for (const z of [-3.4, 3.4]) m.box(-22, 3, z - 0.7, 8, 4.8, z + 0.7, f); for (let k = 0; k < 6; k++) { const x = -21 + k * 5.4; m.box(x - 0.6, 4.8, -7, x + 0.6, 5.6, 7, f); for (const z of [-7, 7]) if (q() < 0.6) m.box(x - 0.4, 5.6, z - 0.4, x + 0.4, 5.6 + q(2, 6), z + 0.4, f); }
-  } else if (kind === 5) {                                                       // перевёрнутая: крыша смята о землю, днищем кверху
-    m.taper(-7, -5, 7, 5, 1, -9, -6.6, 8, 6.6, 4.6, up); panes(1.6, 4.2, 5.2, 6.5, [[-6, -0.6, -7.4, -0.6], [0.6, 6, 0.6, 7]]); m.taper(-16.4, -7, 16.4, 7, 4.6, -17, -7, 17, 7, 10, body); const f = IRONW(0, { id: m.id() }); for (const x of [-10.5, 10.5]) { m.box(x - 0.6, 10, -6.4, x + 0.6, 11, 6.4, f); for (const z of [-5.6, 5.6]) m.push().move(x, 10.6, z).rotX(Math.PI / 2).lathe([[2.2, -0.8], [2.2, 0.8]], 8, f).pop(); }
-  } else if (kind === 3) {                                                       // фургон: один высокий короб, дверь в боку выбита
-    m.taper(-18, -7.4, 18, 7.4, 1.6, -18, -7.4, 17.4, 7.4, 8.4, body); m.taper(-18, -7.4, 12.4, 7.4, 8.4, -17.4, -6.9, 8.6, 6.9, 16.6, up); panes(3.4, 15, 7.45, 7.05, [[-13, -3, -13, -3]]); panes(9.4, 15, 7.4, 7.05, [[1, 9.6, 1, 7]]); m.quad([12, 9, 6], [12, 9, -6], [9, 15.8, -5.6], [9, 15.8, 5.6], h);
-  } else {                                                                      // легковая; малолитражка короче и выше
-    const s = kind === 2 ? 1 : 0, L = s ? 14 : 17, a = s ? -11.6 : -9, b = s ? 6.4 : 8, A = s ? -10 : -6, C = s ? 3.4 : 4.6, H = s ? 13.8 : 12.6;
-    m.taper(-L, -7, L, 7, 1.6, -L, -7, L - 0.6, 7, 7.4, body); m.taper(a, -6.6, b, 6.6, 7.4, A, -5.4, C, 5.4, H, up); panes(7.9, H - 0.9, 6.5, 5.62, [[a + 1.4, -1, A + 0.6, -1], [0.2, b - 1.4, 0.2, C - 0.6]]); m.quad([b + 0.05, 7.9, 5.4], [b + 0.05, 7.9, -5.4], [C + 0.4, H - 0.8, -4.6], [C + 0.4, H - 0.8, 4.6], h);
-    if (q() < 0.6) { m.push().move(L - 0.6, 7.4, 0).rotZ(0.9); m.box(-L * 0.53, 0, -6.4, 0, 0.5, 6.4, T(body.tone + 0.08)); m.pop(); }   // капот задран
-  }
-  m.pop();
-}
+// машина после огня — та же и там же (quarter3.js wreck): без стёкол и шин, у каждой свой налёт; села ещё на ладонь
+function car(m, i, g) { const q = dice(500 + i); wreck(m, g, i, q(0.12, 0.28), true, q(0.1, 0.9)); }
 
 // сухая ель, что легла: ствол вдоль a, обломки сучьев; корень вывернут диском
 export function fallenSpruce(m, seed, g) {
@@ -81,12 +62,12 @@ export function quarterRuins(m, ctx) {
   FOUNDATIONS.forEach((f, i) => {
     const x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2; if (!inBox(x, y) || [[f.x0, f.y0], [f.x1, f.y0], [f.x0, f.y1], [f.x1, f.y1], [x, y]].some(p => clear(p[0], p[1]))) return;
     const passed = (along, p, a0, a1) => { const L = []; for (let a = a0; a <= a1; a += 1) { const [px, pz] = along === 'x' ? [a, p] : [p, a]; if (!trail(x + px, y + pz / ZS)) continue; const q = L[L.length - 1]; if (q && a - q[1] < 1.5) q[1] = a; else L.push([a, a]); } return L.map(([p0, p1]) => [p0 - 1, p1 + 1]); };
-    const feet = []; at(x, y, g => house(m, f, i, g, feet, quiet(x, y), passed, (px, pz) => trail(x + px, y + pz / ZS))); for (const [a, b, c, d] of feet) out.push({ x0: x + a, x1: x + b, y0: y + c / ZS, y1: y + d / ZS });
+    const feet = []; at(x, y, g => house(m, f, i, g, feet, quiet(x, y), passed, (px, pz) => trail(x + px, y + pz / ZS), !!f.ruin && quiet(f.ruin.x, f.ruin.gy))); for (const [a, b, c, d] of feet) out.push({ x0: x + a, x1: x + b, y0: y + c / ZS, y1: y + d / ZS });
   });
-  LAMPS.forEach((l, i) => { if (!inBox(l.x, l.gy) || clear(l.x, l.gy)) return; const down = i % 3 === 1 || quiet(l.x, l.gy), a0 = dice(300 + i)(0, TAU);
-    const across = t => [6, 12, 18, 24, 29].some(r => trail(l.x + Math.cos(a0 + t) * r, l.gy + Math.sin(a0 + t) * r / ZS)); let turn = 0; if (down) for (let k = 0; k < 8 && across(turn); k++) turn += TAU / 8;   // лёг — но не поперёк тропы
-    at(l.x, l.gy, g => lamp(m, i, g, down, turn)); if (!down) out.push({ x: l.x, y: l.gy, r: 2.4 }); });
-  CARS.forEach((c, i) => { if (!inBox(c.x, c.gy) || clear(c.x, c.gy)) return; at(c.x, c.gy, g => car(m, i, g, c.v)); const hw = c.v >= 54 ? 22 : 17; out.push({ x0: c.x - hw, x1: c.x + hw, y0: c.gy - 8, y1: c.gy + 8 }); });
+  LAMPS.forEach((l, i) => { if (!inBox(l.x, l.gy) || clear(l.x, l.gy)) return; const down = i % 3 === 1 || quiet(l.x, l.gy), a0 = -lampTurn(l) + dice(300 + i)(-0.6, 0.6);
+    const across = t => [6, 12, 18, 24, 29].some(r => trail(l.x + Math.cos(a0 + t) * r * LAMP_K, l.gy + Math.sin(a0 + t) * r * LAMP_K / ZS)); let turn = 0; const hush = t => [14, 26].some(r => quiet(l.x + Math.cos(a0 + t) * r, l.gy + Math.sin(a0 + t) * r / ZS)); for (let k = 0; k < 8 && (down ? across(turn) : hush(turn)); k++) turn += TAU / 8;   // лёг — но не поперёк тропы; согнулся — но не к двери дома
+    at(l.x, l.gy, g => { m.push().scale(LAMP_K); lamp(m, i, (x, z) => g(x * LAMP_K, z * LAMP_K) / LAMP_K, down, a0 + turn, lampKind(l.v) === 'bare'); m.pop(); }); if (!down) out.push({ x: l.x, y: l.gy, r: 3.6 }); });
+  CARS.forEach((c, i) => { const [x, y] = carAt(i); if (!inBox(x, y) || clear(x, y)) return; at(x, y, g => car(m, i, g)); for (const [dx, dz, r] of carFeet(i)) out.push({ x: x + dx, y: y + dz / ZS, r }); });
   // мост над руслом: сваи и две доски, по которым не ходят — рядом сухое дно
   if (inBox(BRIDGE.x, BRIDGE.gy)) at(BRIDGE.x, BRIDGE.gy, g => { const w = T(0.2), H = BRIDGE.half; for (const [x, z, h, r] of [[-H, -4, 9, 0.05], [-H, 6, 6, -0.16], [H, -4, 7, 0.12], [H, 6, 10, -0.04]]) { m.push().move(x, g(x, z), z).rotZ(r); m.box(-1.2, -6, -1.2, 1.2, h, 1.2, w); m.pop(); }
     m.push().move(-H * 0.5, g(-H * 0.5, 0) + 3.4, 1).rotZ(-0.2).rotY(0.05); m.box(-H * 0.6, 0, -2, H * 0.6, 0.9, 0.4, T(0.26)); m.box(-H * 0.4, 0, 1.4, H * 0.7, 0.9, 3.6, T(0.22)); m.pop(); });

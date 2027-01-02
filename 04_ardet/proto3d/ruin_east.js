@@ -9,10 +9,12 @@
 // а выше 16 ближе 14 к ним ничего глухого.
 // ═══════════════════════════════════════
 import { C, spline } from './mesh.js';
-import { T, TAU, BONE, BONE_D } from './inks.js';
-import { brickWall, panelWall, plate, plateOutline, rebar, heap, ibeam, flight, mossPad, drift, jag, dice, span, CONC, IRONW, CUT, HOLE, FLAT } from './ruinkit.js';
-import { TENT } from './town.js';                                                // прежние дуги палатки
+import { T, TAU, BONE, BONE_D, hh } from './inks.js';
+import { brickWall, panelWall, plate, plateOutline, rebar, heap, ibeam, flight, mossPad, drift, jag, dice, span, CONC, IRONW, CUT, HOLE, FLAT, KIT } from './ruinkit.js';
+import { TENT, tautLine, cliff, fossil, bedTop } from './q_tent.js';                // дуги палатки, её нить и пласты
 import { TOWN_INK } from './townink.js';
+import { potbelly, bikeWheel, FLOORS, BELLS } from './q_rocket.js';                 // ракета: что жило за фанерой
+import { bricks } from './q_babel.js';                                               // «Вавилон»: штабеля у лесов
 import { setType } from './type.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -25,7 +27,7 @@ function bank(m, P, w, h, g, seed, tone = 0.46) {
   for (let i = 0; i < n - 1; i++) for (let j = 0; j < 3; j++) m.quad(R[i][j], R[i + 1][j], R[i + 1][j + 1], R[i][j + 1], o);
 }
 
-// ── ПАЛАТКА СТАРЦА ── брезента нет: пять дуг, на которых он держался, — как рёбра; одна оборвана. Книги стопками по возрасту, намокли.
+// ── ПАЛАТКА СТАРЦА ── брезента нет: пять дуг, на которых он держался, — как рёбра; одна оборвана. Книги, что моложе глины, — слой золы; глина обожглась и стала крепче.
 // Два стула друг против друга, между ними уходит нить: на первом пыль, второй протёрт. Песок лежит вдоль стен, которых нет.
 const THREAD = { x: -6, z0: -5, z1: 152 };
 function chair(m, x, z, yaw, g, dusty) {
@@ -36,21 +38,6 @@ function chair(m, x, z, yaw, g, dusty) {
   else m.quad([-3.2, 7, 3.2], [3.2, 7, 3.2], [3.2, 7, -3.2], [-3.2, 7, -3.2], { ...BONE, id: m.id() });
   m.pop();
 }
-// стопка по возрасту: внизу плиты, выше глина, свитки, кожа, переплёт, бумага. Каждая книга сдвинута по-своему
-function books(m, x, z, list, seed, g) {
-  const q = dice(seed), ids = [m.id(), m.id()]; let y = g(x, z) - 0.6, k = 0;
-  for (const kind of list) {
-    const [w, h, d, tone] = { slab: [9, 2.3, 7.4, 0.4], clay: [7, 1.9, 5.6, 0.34], roll: [7.4, 1.7, 5, 0.5], hide: [7.2, 2, 5.6, 0.18], bound: [6.4, 1.6, 5, 0.3], paper: [5.6, 1.3, 4.4, 0.56] }[kind], o = T(tone, { id: ids[k++ % 2] });
-    m.push().move(x + q(-0.5, 0.5), y, z + q(-0.4, 0.4)).rotY(q(-0.26, 0.26));
-    if (kind === 'slab') { m.taper(-w / 2, -d / 2, w / 2, d / 2, 0, -w / 2 + q(0, 0.8), -d / 2 + q(0, 0.7), w / 2 - q(0, 0.9), d / 2 - q(0, 0.5), h, o); if (k === 1) { const P = []; for (let i = 0; i <= 15; i++) { const a = i * 0.62, r = 0.14 + i * 0.058; P.push([-1.6 + Math.cos(a) * r, h * 0.5 + Math.sin(a) * r, d / 2 + 0.04]); } m.tube(P, 0.09, 3, { ...LINE, id: m.id() }); } }   // в самой нижней — раковина: книга дочеловеческая
-    else if (kind === 'roll') for (let i = 0; i < 3; i++) m.push().move(-w / 2 + q(-0.4, 0.4), h / 2, (i - 1) * 1.7).rotZ(-Math.PI / 2).lathe([[h / 2, 0], [h / 2, w]], 6, { smooth: true, cap: 'ud', ...o }).pop();
-    else { m.box(-w / 2, 0, -d / 2, w / 2, h, d / 2, o); if (kind !== 'clay') m.quad([-w / 2 + 0.3, h * 0.24, d / 2 + 0.03], [w / 2 - 0.1, h * 0.24, d / 2 + 0.03], [w / 2 - 0.1, h * 0.8, d / 2 + 0.03], [-w / 2 + 0.3, h * 0.8, d / 2 + 0.03], T(0.7, { id: m.id() })); }
-    m.pop(); y += h;
-  }
-  return y;
-}
-// раскрытая книга лицом вниз: разбухла, листы веером
-function opened(m, x, y, z, yaw, s = 1) { const o = T(0.6, { id: m.id() }), e = T(0.24, { id: m.id() }); m.push().move(x, y, z).rotY(yaw).scale(s); for (const k of [-1, 1]) { const A = [[0, 1.7, 2.6], [k * 2.2, 1.1, 2.7], [k * 4, 0.1, 2.4]], B = [[0, 1.6, -2.6], [k * 2.2, 1.2, -2.5], [k * 4, 0.05, -2.7]]; for (let i = 0; i < 2; i++) { const p = [A[i], A[i + 1], B[i + 1], B[i]]; m.poly(k > 0 ? p : p.reverse(), e); } m.poly(k > 0 ? [[0, 0.7, 2.62], [k * 4, -0.3, 2.42], A[2], A[1], A[0]] : [A[0], A[1], A[2], [k * 4, -0.3, 2.42], [0, 0.7, 2.62]], o); } m.pop(); }
 export function buildRuinTent(m, g = FLAT) {
   const { W, D, EAVE, RIDGE } = TENT, steel = (id) => IRONW(0.02, { id });
   // дуга: от задней стены вперёд (u — от спины к свесу); yaw — повело без брезента
@@ -68,24 +55,22 @@ export function buildRuinTent(m, g = FLAT) {
   m.tube([[-W + 2.8, EAVE - 0.4, 0.8], [-41, g(-41, 6) + 1.6, 6]], 0.15, 3, T(0.56)); m.push().move(-41, g(-41, 6), 6).rotZ(0.2); m.box(-0.5, -3, -0.5, 0.5, 2.8, 0.5, T(0.24)); m.pop();
   // песок намело к полотну; полотна нет — вал остался и держит план
   bank(m, [[-36, 2], [-35, -8], [-34.6, -18], [-34, -28], [-28, -33.6], [-16, -34.6], [-4, -34], [8, -35], [20, -34], [30, -33], [35.6, -27], [36.4, -17], [36, -8]], 3.4, 2.6, g, 3);
-  // книги
-  const TOP = books(m, 9, -20.6, ['slab', 'slab', 'clay', 'clay', 'roll', 'hide', 'hide', 'bound', 'paper'], 4, g); opened(m, 9.4, TOP - 0.1, -20.4, 0.5);
-  books(m, 20, -19.4, ['slab', 'clay', 'roll', 'hide', 'bound'], 7, g); opened(m, 26.6, g(26.6, -14) + 0.2, -14, -0.6, 1.1);
-  { const o = T(0.26, { id: m.id() }), q = dice(9); for (const [x, z, rz, ry] of [[14.6, -14.6, 0.5, 0.5], [21.8, -12, -0.3, 1.2]]) { m.push().move(x, g(x, z) + 1.4, z).rotY(ry).rotZ(rz); m.box(-3.2, -0.8, -2.5, 3.2, 0.8, 2.5, o); m.pop(); } const p = T(0.72, { id: m.id() }); for (let k = 0; k < 7; k++) { const x = q(8, 30), z = q(-12, -3), a = q(0, 3), c = Math.cos(a) * 1.7, s = Math.sin(a) * 1.7, y = g(x, z) + 0.14; m.quad([x - c + s, y, z - s - c], [x - c - s, y, z - s + c], [x + c - s, y, z + s + c], [x + c + s, y, z + s - c], p); } }   // сползли; листы прилипли к земле
-  books(m, -22, -22, ['slab', 'slab', 'clay'], 12, g);
+  // от обрыва осталось то, что старше бумаги: плита, ракушечник, глина — таблички обожглись и посветлели. Всё, что было выше, легло одним слоем: чёрный, в ладонь, с белыми хлопьями. Сзади намело: с той
+  // стороны это просто холм, в ряби, с мхом у подошвы
+  cliff(m, g, { burnt: true }); fossil(m, g, { tone: 0.5 });
+  { const ash = { ...HOLE, id: m.id() }, sid = m.id(), sand = [1, 0.78].map(k => DUST((KIT.sand ?? 0.46) * k, { id: sid })), U = [-28.4, -24, -19, -13, -7, -1, 5, 11, 17, 22, 24.4], top = (x, k) => bedTop(x, 14.1) + 1 + 0.6 * hh(k, 1, 97) - 1.6 * Math.max(0, Math.min(1, (x - 17) / 7)), F = (x, k) => [x, top(x, k), -18 - 0.7 * hh(k, 2, 97)];
+    for (let i = 0; i + 1 < U.length; i++) { const A = F(U[i], i), B = F(U[i + 1], i + 1); m.quad([A[0], bedTop(A[0], 13.9), A[2] + 0.5], [B[0], bedTop(B[0], 13.9), B[2] + 0.5], B, A, ash); }
+    const N = 7, S = [[-35.5, 0.2], ...U.map(x => [x, 1]), [29, 0.5], [35, 0.1]].map(([x, k], i) => { const t = k === 1 ? F(x, i - 1) : [x, lerp(g(x, -24), 15, k), -21], z1 = -37.5 - 4.5 * k + 2.2 * Math.sin(x * 0.31 + 1) + 1.2 * Math.sin(x * 0.83); return Array.from({ length: N + 1 }, (_, j) => { const v = j === 0 || j === N ? j / N : (j + 0.38 * Math.sin(x * 0.19 + j * 1.9)) / N, z = lerp(t[2], z1, v); return [x, lerp(t[1], g(x, z) - 0.25, 0.35 * v + 0.65 * v * v * (3 - 2 * v)) + 0.35 * k * Math.sin(j * 1.9) * Math.sin(Math.PI * v), z]; }); });
+    for (let i = 0; i + 1 < S.length; i++) for (let j = 0; j < N; j++) m.quad(S[i][j], S[i + 1][j], S[i + 1][j + 1], S[i][j + 1], sand[j % 2]);
+    const fl = { ...BONE, id: m.id() }; for (let k = 0; k < 15; k++) { const x = -27 + 50 * hh(k, 3, 97), y = bedTop(x, 14.4) + 0.5 * hh(k, 4, 97), z = -17.3, w = 0.25 + 0.4 * hh(k, 5, 97); m.quad([x - w, y, z], [x + w, y + 0.1, z], [x + w * 0.8, y + 0.18, z], [x - w, y + 0.12, z], fl); } }
+  { const p = T(0.6, { id: m.id() }), q = dice(9); for (let k = 0; k < 9; k++) { const x = q(-26, 27), z = q(-13.6, -10), w = q(0.7, 1.5), h = q(0.5, 0.8), a = q(0, 3), c = Math.cos(a), s = Math.sin(a), y = g(x, z) + 0.25; if (Math.hypot(x + 20, z + 12) < 7) continue; m.quad([x - c * w + s * h, y, z - s * w - c * h], [x - c * w - s * h, y + 0.2, z - s * w + c * h], [x + c * w - s * h, y + 0.3, z + s * w + c * h], [x + c * w + s * h, y, z + s * w - c * h], p); } }                            // осыпались
   chair(m, 6, -13, -0.95, g, true); chair(m, -17, -2.6, 1.75, g, false);
   // лоскут брезента: лежит складками
   { const o = T(0.3, { id: m.id() }), q = dice(21), N = 6, M = 4, P = []; for (let i = 0; i <= N; i++) { const row = []; for (let j = 0; j <= M; j++) { const u = i / N, v = j / M, x = lerp(-37, -13, u) + q(-1.6, 1.6), z = lerp(7, 21, v) + q(-1.4, 1.4) + u * 2, e = i === 0 || j === 0 || i === N || j === M ? 0.1 : 1; row.push([x, g(x, z) + 0.15 + e * (0.3 + 1.7 * Math.abs(Math.sin(i * 1.9 + j * 0.7))), z]); } P.push(row); } for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) m.quad(P[i][j + 1], P[i + 1][j + 1], P[i + 1][j], P[i][j], o); }
   // девять жизней столбиком на куске пола: восемь зачёркнуты
-  { const y = g(-26, -9) + 0.7; m.push().move(-27, y, -10).rotY(0.12); m.box(-4.4, -1.6, -6.4, 4.4, 0, 6.4, T(0.22, { id: m.id() })); const o = { ...LINE, id: m.id() }; for (let k = 0; k < 9; k++) { const z = 5 - k * 1.25; m.quad([-1.8, 0.05, z + 0.12], [1.6, 0.05, z + 0.12], [1.6, 0.05, z - 0.12], [-1.8, 0.05, z - 0.12], o); if (k < 8) m.quad([-1.1, 0.06, z + 0.5], [-0.8, 0.06, z + 0.5], [1.1, 0.06, z - 0.5], [0.8, 0.06, z - 0.5], o); } m.pop(); }
-  mossPad(m, 13, -25, 4.4, { g, h: 1, seed: 2, tufts: 7 }); mossPad(m, -W + 1, -D + 2, 3, { g, h: 0.9, seed: 5, tufts: 5 }); mossPad(m, 33, -24, 3.6, { g, h: 0.9, seed: 8, tufts: 5 });
+  { const y = g(-26, -9) + 0.7; m.push().move(-27.4, y, -6.4).rotY(0.12); m.box(-4.4, -1.6, -6.4, 4.4, 0, 6.4, T(0.22, { id: m.id() })); const o = { ...LINE, id: m.id() }; for (let k = 0; k < 9; k++) { const z = 5 - k * 1.25; m.quad([-1.8, 0.05, z + 0.12], [1.6, 0.05, z + 0.12], [1.6, 0.05, z - 0.12], [-1.8, 0.05, z - 0.12], o); if (k < 8) m.quad([-1.1, 0.06, z + 0.5], [-0.8, 0.06, z + 0.5], [1.1, 0.06, z - 0.5], [0.8, 0.06, z - 0.5], o); } m.pop(); }
+  mossPad(m, 12, -42, 4.6, { g, h: 1, seed: 2, tufts: 7 }); mossPad(m, -W + 3, -37, 3.4, { g, h: 0.9, seed: 5, tufts: 6 }); mossPad(m, 33, -30, 3.6, { g, h: 0.9, seed: 8, tufts: 5 });
   return m;
-}
-// нить: туго, прямо на юг, у самой земли; ложится только на бугры
-export function tautLine(g, x, z0, z1, lift, n = 26) {
-  const H = [];
-  for (let i = 0; i <= n; i++) { const z = lerp(z0, z1, i / n), p = [z, g(x, z) + lift(i / n)]; while (H.length > 1 && (H[H.length - 1][0] - H[H.length - 2][0]) * (p[1] - H[H.length - 2][1]) - (H[H.length - 1][1] - H[H.length - 2][1]) * (p[0] - H[H.length - 2][0]) >= 0) H.pop(); H.push(p); }
-  return z => { for (let i = 1; i < H.length; i++) if (z <= H[i][0]) return lerp(H[i - 1][1], H[i][1], (z - H[i - 1][0]) / (H[i][0] - H[i - 1][0])); return H[H.length - 1][1]; };
 }
 export function wholeTent(m, g = FLAT) {
   const { x, z0, z1 } = THREAD, Y = tautLine(g, x, z0, z1, u => 1.9 - 0.6 * u), y0 = Y(z0), n = 30;
@@ -100,7 +85,7 @@ export function liveTent(m, tk, g = FLAT) {
   const { x, z0, z1 } = THREAD, y0 = tautLine(g, x, z0, z1, u => 1.9 - 0.6 * u)(z0), k = threadTug(tk), j = k * Math.sin(tk * 1.1) * 0.5;
   m.tube([[x, y0, z0 + 0.7], [x + 1.1, y0 - 0.4 + k * 0.9, z0 + 1.9 + j], [x + 1.7 + j, y0 - 1.5 + k * 1.7, z0 + 2.4 + k * 0.8]], 0.13, 3, { ...BONE, id: m.id() });
 }
-const TENT_FEET = [[-30, -28, 1.6], [-15, -28, 1.6], [0, -28, 1.6], [15, -28, 1.6], [30, -28, 1.6], [-27.2, 1, 1.6], [11.4, -4.7, 1.4], [4, 14.4, -25.4, -15.8], [14.6, 25, -24.4, -13.8], [-27.6, -16.4, -26.6, -17.4], [1.2, 10.8, -17.8, -8.2], [-21.8, -12.4, -7, 1.8]];   // дуги, книги, стулья
+const TENT_FEET = [[-30, -28, 1.6], [-15, -28, 1.6], [0, -28, 1.6], [15, -28, 1.6], [30, -28, 1.6], [-27.2, 1, 1.6], [11.4, -4.7, 1.4], [-28.4, 24, -27, -15.4], [TENT.SLAB[0], TENT.SLAB[1], 5], [1.2, 10.8, -17.8, -8.2], [-21.8, -12.4, -7, 1.8]];   // дуги, пласты, стулья
 
 // ── КЛАДБИЩЕ МАШИН ── кубы стоят, как стояли: сломать их было уже нельзя. Пресс мёртв: стенки по пояс, плита сорвалась и заклинила на штоках
 // наискось, щит с номером съехал к подножию, воронка лежит на боку. Фуры нет — вся в кубах; вмятина от неё осталась у белой машины.
@@ -187,7 +172,7 @@ const JUNK_FEET = [[-90, -33, -53, -1], [-34, -14.6, -21, -0.8], [-96.4, -55, -4
 
 // ── РАКЕТА ЗА ПУТЯМИ ── подпорки подломились, и видно, чем она была: фанерный щит в форме ракеты лёг набок, на свои же бруски. Люк нарисован,
 // иллюминаторы нарисованы; с тыла — рейки и пустота под щитом. Жесть с пламенем отлетела к хвосту: лёжа она наконец летит.
-// Меры прежней (townroad_b.js ×3): длина 152, корпус 30, стабилизаторы 58.
+// Меры прежней (townroad_b.js ×3): длина 152, корпус 30, стабилизаторы 58. За щитом — железо жильцов (q_rocket.js): каждая вещь там, где лёг её ярус.
 const RK = { x: -6, z: -7, yaw: 0.05, lean: 0.84, half: 15, MID: 78 };
 // точка щита: v — поперёк корпуса, u — от хвоста к носу, w — из плоскости (к смотрящему +) → оси формы, от его опоры
 const onShield = (v, u, w = 0) => { const x = -u, y = v + RK.half, c = Math.cos(RK.lean), s = Math.sin(RK.lean), y1 = c * y + s * w, z1 = -s * y + c * w, cy = Math.cos(RK.yaw), sy = Math.sin(RK.yaw); return [RK.x + cy * x + sy * z1, y1, RK.z - sy * x + cy * z1]; };
@@ -214,6 +199,14 @@ export function buildRuinRocket(m, g = FLAT) {
     // пламя — одним росчерком кисти: четыре языка, все загнуты в одну сторону
     const K = [[0, 1.04], [15, 0.84], [6, 0.66], [25, 0.44], [7, 0.24], [19, 0.02], [6, -0.14], [23, -0.42], [0, -0.66]], line = []; for (let i = 0; i < K.length - 1; i++) { const [x0, a0] = K[i], [x1, a1] = K[i + 1], up = i % 2 === 0; for (let k = 0; k < 5; k++) { const t = k / 5; line.push([lerp(x0, x1, t), lerp(a0, a1, t) + Math.sin(t * Math.PI) * (up ? 0.09 : -0.045)]); } } line.push(K[K.length - 1]);
     for (let i = 0; i < line.length - 1; i++) { const [x0, a0] = line[i], [x1, a1] = line[i + 1], dx = x1 - x0, da = (a1 - a0) * R, l = Math.hypot(dx, da) || 1, nx = -da / l * 0.5, na = dx / l * 0.5 / R, ex = dx / l * 0.3, ea = da / l * 0.3 / R, X = x => -L / 2 + 0.7 + x; m.quad(P(a0 - na - ea, X(x0 - nx - ex), 0.12), P(a1 - na + ea, X(x1 - nx + ex), 0.12), P(a1 + na + ea, X(x1 + nx + ex), 0.12), P(a0 + na - ea, X(x0 + nx - ex), 0.12), paint); } } m.pop();
+  // что жило за фанерой: буржуйка с коленом трубы — под своим, четвёртым ярусом, два обода — у крюка, где висел велосипед; от доски звонков — провода: сорок один, по списку
+  { const [sx, , sz] = onShield(-15, FLOORS[3] * 3), x = sx, z = sz - 35, hole = { ...HOLE, id: m.id() }, pipe = T(0.3, { id: m.id() }), P = [[-9.5, 1.6, 2], [-20, 1.5, 0], [-25, 1.9, -2.4], [-27, 3.4, -7], [-27.4, 5.2, -15]].map(([a, h, b]) => [x + a, g(x + a, z + b) + h, z + b]), rim = T(0.5, { id: m.id() });
+    m.push().move(x, g(x, z) + 4.3, z).rotY(0.3).rotX(-0.12).rotZ(Math.PI / 2 - 0.06).scale(3).move(0, -1.7, 0); potbelly(m); m.pop(); m.tube(P, 1.5, 7, pipe); span(m, P[0], P[1], () => m.poly(Array.from({ length: 7 }, (_, k) => [Math.sin(k / 7 * TAU) * 1.3, Math.cos(k / 7 * TAU) * 1.3, -0.05]).reverse(), hole));
+    for (const [dx, dz, up, ry, rx] of [[17, -6, 5.8, 0.5, -0.34], [31, -17, 0.9, 1.1, -1.47]]) { m.push().move(x + dx, g(x + dx, z + dz) + up, z + dz).rotY(ry).rotX(rx).scale(3); bikeWheel(m, 0, rim, 11, 0.15, 3); m.pop(); } }
+  { const q = dice(41), [x0, , b0] = onShield(-15, 22), z0 = b0 - 35, o = T(0.52, { id: m.id() }), at = (x, z, h) => [x, g(x, z) + h, z], rib = (a, b) => { const dx = b[0] - a[0], dz = b[2] - a[2], l = (Math.hypot(dx, dz) || 1) / 0.12, nx = -dz / l, nz = dx / l; m.quad([a[0] - nx, a[1], a[2] - nz], [a[0] + nx, a[1], a[2] + nz], [b[0] + nx, b[1], b[2] + nz], [b[0] - nx, b[1], b[2] - nz], o); };
+    // жгут выходит из-под щита и тут оборван: дальше каждый провод сам по себе
+    m.tube([at(x0 + 13, z0 + 9, 0.5), at(x0 + 6, z0 + 3.4, 1.2), at(x0 - 0.6, z0 - 0.3, 1.5)], 1, 5, { ...o, tone: 0.2, id: m.id() });
+    for (let k = 0; k < BELLS; k++) { const L = q(2.4, 8.4), turn = q(-0.62, 0.62); let a = lerp(-0.55, 1.25, k / (BELLS - 1)) + q(-0.16, 0.16), p = at(x0 - 0.4, z0 - 0.3, q(0.8, 2.2)); for (let i = 0; i < 3; i++, a += turn) { const e = at(p[0] - Math.cos(a) * L, p[2] - Math.sin(a) * L, i < 2 ? q(0.25, 1.8) : q(0.2, 3.6)); rib(p, e); p = e; } } }
   // песок у нижнего края — справа и слева; у среднего иллюминатора его нет
   const low = u => onShield(-15, u); { const a = low(30), b = low(118); drift(m, a[0], a[2] - 1.6, 44, 8, 3, { yaw: RK.yaw, g, seed: 4 }); drift(m, b[0] + 2, b[2] - 1.6, 48, 9, 4, { yaw: RK.yaw, g, seed: 7 }); }
   mossPad(m, -116, -30, 6, { g, h: 1.4, seed: 3, tufts: 7, sx: 1.6 }); mossPad(m, -12, -36, 4.6, { g, h: 1.2, seed: 5, tufts: 6 });
@@ -231,9 +224,11 @@ export function wholeRocket(m, g = FLAT) {
 }
 const ROCKET_FEET = (() => { const out = []; for (let k = 0; k < 6; k++) { const a = 6 + k * 24.4, b = a + 24.4, hw = k === 5 ? 9 : 15, P = [onShield(-hw, a), onShield(-hw, b), onShield(hw, a), onShield(hw, b)], X = P.map(p => p[0]), Z = P.map(p => p[2]); out.push([Math.min(...X), Math.max(...X), Math.min(...Z) - 1, Math.max(...Z) + 0.6]); } return out; })();
 
+const ROCKET_STOVE = (() => { const [x, , z] = onShield(-15, FLOORS[3] * 3); return [+x.toFixed(1), +(z - 35).toFixed(1), 6]; })();
+
 // ── ПИЦЦЕРИЯ «ВАВИЛОН» ── правая половина сложилась этажами — плита на плиту, уступами, как срытый зиккурат. Слева уцелели угол с пустыми окнами
 // и печь. Между ними, где был вход, — порог, и за порогом ничего. Буквы вывески разлетелись: каждая сама по себе, слова они больше не складывают.
-const PB = { W: -70, N: -92, FZ: -21, DOOR: [-9, 19], HX: 88, HZ: -52, OVEN: [-42, -51] };   // западный угол, линия фасада, проём, груда, печь
+const PB = { W: -70, N: -92, FZ: -21, DOOR: [-9, 19], HX: 88, HZ: -52, OVEN: [-42, -51], STACK: -119.6 };   // западный угол, линия фасада, проём, груда, печь; где штабеля
 // буква коробом: клетка 11 × 15; брусья — [x0, y0, x1, y1, ширина]; начало — середина низа, лицо — на +z
 const SIGN = {
   В: [[1.5, 0, 1.5, 15, 3], [1.5, 13.5, 8.6, 13.5, 3], [1.5, 7.6, 9, 7.6, 3], [1.5, 1.5, 8.8, 1.5, 3], [9, 13.4, 9, 7.6, 2.8], [9.6, 7.6, 9.6, 1.6, 2.8]],
@@ -261,12 +256,12 @@ export function buildRuinPizzeria(m, g = FLAT) {
   const { W, N, FZ, DOOR, HX, HZ, OVEN } = PB, brick = T(0.26);
   // угол: две стены в два этажа, окна пустые — в них небо
   { const win = (a, y, h = 19) => ({ a0: a, a1: a + 13, y0: y, y1: y + h }), yb = g(W, N);
-    m.push().move(0, yb, 0); brickWall(m, { a0: W, a1: -14, at: N + 5, t: 5, y0: -8, step: 4.6, tooth: 4.2, top: jag([[W, 71], [-60, 72], [-46, 66], [-38, 67], [-32, 46], [-24, 34], [-18, 14], [-14, 8]], { rough: 2.4, seed: 5 }), holes: [win(-61, 11), win(-61, 44), win(-40, 11), win(-40, 44, 30)], ink: brick });
-    brickWall(m, { along: 'z', a0: N + 5, a1: -40, at: W + 5, t: 5, y0: -8, step: 4.6, tooth: 4.2, top: jag([[N, 71], [-80, 69], [-72, 58], [-64, 62], [-56, 40], [-48, 22], [-40, 9]], { rough: 2.4, seed: 9 }), holes: [win(-79, 11), win(-79, 44), win(-59, 11)], ink: brick }); m.pop(); }
+    m.push().move(0, yb, 0); brickWall(m, { fuse: true, a0: W, a1: -14, at: N + 5, t: 5, y0: -8, step: 4.6, tooth: 4.2, top: jag([[W, 71], [-60, 72], [-46, 66], [-38, 67], [-32, 46], [-24, 34], [-18, 14], [-14, 8]], { rough: 2.4, seed: 5 }), holes: [win(-61, 11), win(-61, 44), win(-40, 11), win(-40, 44, 30)], ink: brick });
+    brickWall(m, { fuse: true, along: 'z', a0: N + 5, a1: -40, at: W + 5, t: 5, y0: -8, step: 4.6, tooth: 4.2, top: jag([[N, 71], [-80, 69], [-72, 58], [-64, 62], [-56, 40], [-48, 22], [-40, 9]], { rough: 2.4, seed: 9 }), holes: [win(-79, 11), win(-79, 44), win(-59, 11)], ink: brick }); m.pop(); }
   // край перекрытия второго этажа — в углу
   m.push().move(W + 14, g(W, N) + 35.4, N + 14).rotZ(-0.05).rotX(0.04); plate(m, plateOutline(20, 18, { broke: 'es', seed: 6, bite: 0.4 }), 2.6, CONC()); rebar(m, [9, -1.4, 0], [1, -0.1, 0.3], [0, 0, 12], 5, 8, 4); m.pop();
   // цоколь фасада: по нему видно, где была дверь
-  const low = (a0, a1, seed, pts) => brickWall(m, { a0, a1, at: FZ, t: 4, y0: -10, step: 2.4, tooth: 4, top: a => jag(pts, { rough: 0.8, seed })(a) + g(a, FZ - 2), ink: brick });
+  const low = (a0, a1, seed, pts) => brickWall(m, { fuse: true, a0, a1, at: FZ, t: 4, y0: -10, step: 2.4, tooth: 4, top: a => jag(pts, { rough: 0.8, seed })(a) + g(a, FZ - 2), ink: brick });
   low(W + 6, DOOR[0] - 1.4, 7, [[W + 6, 2], [-52, 5], [-40, 3], [-28, 5], [-18, 3], [DOOR[0], 6.6]]); low(DOOR[1] + 1.4, 44, 8, [[DOOR[1], 6.8], [30, 4], [44, 3]]);
   // ── груда уступами ──
   const y0 = g(HX, HZ);
@@ -285,6 +280,8 @@ export function buildRuinPizzeria(m, g = FLAT) {
     const a = 5.2, yb = 5.1, h = 4.4, F = (r, t, z) => [Math.cos(t) * r, yb + h + Math.sin(t) * r, z], id = m.id(), id2 = m.id(), n = 7, zf = 15.2; m.poly([[-a, yb, zf + 0.06], [a, yb, zf + 0.06], ...Array.from({ length: 9 }, (_, k) => F(a, k / 8 * Math.PI, zf + 0.06))], HOLE);
     for (let k = 0; k < n; k++) { const t0 = k / n * Math.PI, t1 = (k + 1) / n * Math.PI, o = T(0.42, { id: k % 2 ? id : id2 }); m.quad(F(a, t0, zf), F(a + 2.6, t0, zf), F(a + 2.6, t1, zf), F(a, t1, zf), o); m.quad(F(a + 2.6, t0, zf), F(a + 2.6, t0, 9), F(a + 2.6, t1, 9), F(a + 2.6, t1, zf), o); }
     for (const s of [-1, 1]) m.box(s > 0 ? a : -a - 2.6, yb - 0.1, 9, s > 0 ? a + 2.6 : -a, yb + h, zf, T(0.42, { id: s > 0 ? id : id2 })); m.box(-8.6, 4.6, 14, 8.6, 5.2, 18.4, T(0.4)); } m.pop();
+  // ── за домом ── леса сгорели, штабеля стоят: кирпичу пожар не страшен (q_babel.js buildScaffold, мера ×2). В обоих поровну, как было
+  for (const [x, a, sd] of [[-66.4, -0.08, 4], [66.4, 0.1, 3]]) { m.push().move(x, g(x, PB.STACK), PB.STACK).rotY(a).scale(3); bricks(m, 24, sd); m.pop(); }
   // ── буквы ──
   for (const [ch, x, z, y, ry, rx, rz] of LET) { m.push().move(x, g(x, z) + y, z).rotY(ry).rotX(rx).rotZ(rz); signLetter(m, ch); m.pop(); }
   // песок и мох
@@ -302,7 +299,7 @@ export function wholePizzeria(m, g = FLAT) {
   mossPad(m, b + 6, F + 4, 3.2, { g, h: 0.8, seed: 21, tufts: 5 }); mossPad(m, a - 5, F + 2, 2.6, { g, h: 0.7, seed: 22, tufts: 4 });
 }
 const PIZZA_FEET = [[PB.W - 1.4, -12.6, PB.N - 1.4, PB.N + 6.4], [PB.W - 1.4, PB.W + 6.4, PB.N, -38.6], [PB.HX - 47.4, PB.HX + 48, PB.HZ - 27, PB.HZ + 39], [PB.HX - 36, PB.HX + 38, PB.HZ - 43, PB.HZ + 41], [PB.HX - 20, PB.HX + 2, PB.HZ + 38, PB.HZ + 58], [PB.HX + 20, PB.HX + 40, PB.HZ + 38, PB.HZ + 50],
-  [PB.OVEN[0] - 18.4, PB.OVEN[0] + 18.4, PB.OVEN[1] - 17.6, PB.OVEN[1] + 19.6], [47.6, 60.4, -10, -1.6], ...LET.slice(1).map(([, x, z, , ry, rx]) => { const k = Math.abs(rx) > 0.5 ? 7 : 0; return [x - Math.sin(ry) * k, z - Math.cos(ry) * k, k ? 7.6 : 6.4]; })];   // угол, груда, марш, панель, печь, буквы
+  [PB.OVEN[0] - 18.4, PB.OVEN[0] + 18.4, PB.OVEN[1] - 17.6, PB.OVEN[1] + 19.6], [47.6, 60.4, -10, -1.6], [-71, -62, -125, -115], [62, 71, -125, -115], ...LET.slice(1).map(([, x, z, , ry, rx]) => { const k = Math.abs(rx) > 0.5 ? 7 : 0; return [x - Math.sin(ry) * k, z - Math.cos(ry) * k, k ? 7.6 : 6.4]; })];   // угол, груда, марш, панель, печь, буквы
 
 // ── ОСТЫВШАЯ МУСОРКА ── та, что «горит то, что не должно гореть»: огня нет, дыма нет, того, кто стоял в дыму, нет. Чёрный бак осел в прокалённую
 // землю, край повело жаром; внутри зола, по её кромке — тонкий светлый край. Крышка на земле. Трафарет тот же (wrecks.js DUMP_WORDS). Вокруг пусто.
@@ -338,9 +335,9 @@ const DUMP_RUIN_FEET = [[DB.x - 22.8, DB.x + 21.8, DB.z - 13, DB.z + 17.4]];
 
 // строки — ruins.js RUIN_ROWS. feet у целой вещи — её упоры: держат, только пока она стоит (машина, табличка); без неё там пусто и ходят насквозь
 export const RUIN_EAST = [
-  ['tent', buildRuinTent, 1, [0, 0], TENT_FEET, [-42, 42, -38, 24], { view: [62, -4], whole: { at: [THREAD.x, 2.4, THREAD.z0 + 2], r: 12, size: 12, build: wholeTent, live: liveTent, words: [{ say: '…у самой земли уходит нить — на юг, над самой землёй.' }] } }],
+  ['tent', buildRuinTent, 1, [0, 0], TENT_FEET, [-42, 42, -46, 24], { view: [62, -4], whole: { at: [THREAD.x, 2.4, THREAD.z0 + 2], r: 12, size: 12, build: wholeTent, live: liveTent, words: [{ say: '…у самой земли уходит нить — на юг, над самой землёй.' }] } }],
   ['junkyard', buildRuinJunkyard, 1, [0, 0], JUNK_FEET, [-98, 106, -144, 28], { view: [130, 4], clears: [[-150, -90, -68, 0]], whole: { at: [JK.CAR[0] - 4, 16, JK.CAR[1] + 14], r: 24, size: 26, build: wholeCar, feet: CAR_FEET, words: ['Под лобовым стеклом'] } }],
-  ['rocket', buildRuinRocket, 1, [6, -18], [...ROCKET_FEET, [-37, -6, -38, -29], [-3, 29, -44, -13]], [-69, 44, -52, 27], { view: [105, 0], clears: [[-172, -69, -48, 16]], whole: { at: [RK_SIGN[0], 18, RK_SIGN[1]], r: 14, size: 26, build: wholeRocket, feet: [-10.6, -5.3, 0, 5.3, 10.6].map(t => [RK_SIGN[0] + t * Math.cos(RK_SIGN_YAW), RK_SIGN[1] - t * Math.sin(RK_SIGN_YAW), 3.2]), words: [{ say: 'Табличка у основания: «MARS: A FRESH START. $250,000 / ticket».' }] } }],
-  ['pizzeria', buildRuinPizzeria, 1, [0, 0], PIZZA_FEET, [-148, 164, -100, 72], { view: [150, 3], whole: { at: [(PB.DOOR[0] + PB.DOOR[1]) / 2, 2, PB.FZ + 11], r: 16, size: 18, build: wholePizzeria, words: ['Подвал закрыт'] } }],
+  ['rocket', buildRuinRocket, 1, [6, -18], [...ROCKET_FEET, [-37, -6, -38, -29], [-3, 29, -44, -13], ROCKET_STOVE], [-69, 44, -52, 27], { view: [105, 0], clears: [[-172, -69, -48, 16]], whole: { at: [RK_SIGN[0], 18, RK_SIGN[1]], r: 14, size: 26, build: wholeRocket, feet: [-10.6, -5.3, 0, 5.3, 10.6].map(t => [RK_SIGN[0] + t * Math.cos(RK_SIGN_YAW), RK_SIGN[1] - t * Math.sin(RK_SIGN_YAW), 3.2]), words: [{ say: 'Табличка у основания: «MARS: A FRESH START. $250,000 / ticket».' }] } }],
+  ['pizzeria', buildRuinPizzeria, 1, [0, 0], PIZZA_FEET, [-148, 164, -100, 72], { view: [150, 3], clears: [[-78, 78, -130, -100]], whole: { at: [(PB.DOOR[0] + PB.DOOR[1]) / 2, 2, PB.FZ + 11], r: 16, size: 18, build: wholePizzeria, words: ['Подвал закрыт'] } }],
   ['dumpster', buildRuinDumpster, 1, [0, 0], DUMP_RUIN_FEET, [-92, 110, -78, 80], { view: [60, -4], clears: [[-60, 40, 80, 110], [-120, -30, 80, 160], [-160, -60, 160, 260]], whole: { forAll: true, at: [DB.x, 12, DB.z + 10], r: 20, size: 22, words: [{ say: 'На стенке — трафарет: SYSTEM SUICIDE. На вывеске мелким шрифтом: «основано выжившими».' }], stamp: 'quenched' } }],
 ];

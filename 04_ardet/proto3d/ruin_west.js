@@ -3,13 +3,20 @@
 // Меры — единицы мира (строки ×1): странник 24, глаз 21. Начало — середина места на линии земли, z — на юг, к смотрящему; g(x, z) — земля.
 // Груда — масса: лицо и спина одним номером, слом — вторым и светлее. Целая вещь — у каждой грани свой номер: она одна начерчена.
 // ═══════════════════════════════════════
+import { fallenSpikes } from './q_raven.js';
+import { viewerForm } from './q_watch.js';                                            // смотровой бинокль
 import { POSTER_AT } from './theater.js';
-import { C } from './mesh.js';
+import { C, Mesh } from './mesh.js';
 import { T, hh, TAU, BONE, BONE_D, RED_S } from './inks.js';
 import { bend, PAINT, write } from './ink.js';
 import { setType } from './type.js';
-import { rebar, heap, mossPad, drift, chunk, span, wire, pipeRun, dice, spline, CUT, CONC, IRONW, HOLE } from './ruinkit.js';
-import { fountainCoinSpots } from './town.js';
+import { rebar, heap, mossPad, drift, chunk, span, wire, pipeRun, dice, spline, CUT, CONC, IRONW, HOLE, KIT } from './ruinkit.js';
+import { VM, RIDE, SCREEN, TOP, FACE, DAY, body, chrome, door, signbox, screen, showcase, column, coil, birdAt, chirp } from './q_vending.js';   // автомат: тот же кузов
+import { BK, bike, wheel } from './q_vending_bike.js';
+import { TOWN_INK } from './townink.js';
+import { PILE, pileAt, pileForm, filmForm, rockStep, setForm } from './q_radio.js';                      // радиовышка: та же стопка, тот же приёмник
+import { FO as FQ, JOINTS, rimStone, pedestalForm, angelForm, capForm, dancers, DANCE, boneFoot, onRim, poolAt, faceForm, lostWing, fountainCoinSpots } from './q_fountain.js';
+import { corner, beast, SPOUTS, DRIP, FALLEN, altarForm, liveSpouts } from './q_church.js';
 import { coinAt, COIN, COINS_SHOWN } from './deedfx.js';
 import { PIPES } from '../src/world/town.js';
 import { locations } from '../src/world/locations.js';
@@ -64,30 +71,33 @@ function clip(P, [x0, x1, z0, z1]) {
   return P;
 }
 
-// ── ЦЕРКОВЬ ── стоит кусок лицевой стены с большим окном и правый контрфорс; прочее — низ стен по следу, и сквозь неф идут две улицы. Верх окна сбит:
-// небо входит в него сверху. Рамы нет, а узор её на полу остался: плиты под окном выгорели двумя ланцетами и кругом.
-// С востока, от костра, видно ступенчатый столб, с юга — окно
-const CHW = { T: 11, SILL: 144, SPR: 204 };
+// ── ЦЕРКОВЬ ── те же меры, что до огня (q_church.js, ×3): стоит кусок лицевой стены с большим окном и отдельно — правый контрфорс: между ними теперь идёт улица, ещё одна — сквозь неф. Верх окна
+// сбит: небо входит в него сверху. Рамы нет, а узор её на полу остался: плиты под окном выгорели двумя ланцетами и кругом.
+// Водомёты в огне лили свинец — так было в Реймсе 19 сентября 1914 года. Из восьми остался один, поздний: он и теперь смотрит в телефон, а изо рта у него свинцовая борода. Свинец прожёг под ним
+// камень — и капля наконец попадает в чашку: звучит та нота, которой до огня не хватало
+const CHW = { T: 9, SILL: 144, SPR: 204, X: 5 }, CH3 = (m, f) => { m.push().move(CHW.X, 0, 0).scale(3); f(); m.pop(); };     // контрфорс отступил от улицы на пять единиц
+const SPOUT = SPOUTS[7], LEAD = [DRIP[7][0] * 3 + CHW.X, DRIP[7][2] * 3];                                            // где под поздним водомётом прожжён камень
 export function buildRuinChurch(m, g = () => 0) {
   const stone = T(0.34, { id: m.id() }), lit = T(0.6, { id: m.id() }), cut = CUT(-0.02, { id: m.id() }), Z = -CHW.T / 2;
   // лицевая стена: слева — по прежнему щипцу до 290, справа обломана на 200; пята большой арки ещё висит над окном
-  curtain(m, { a0: -97, a1: 70, at: 0, t: CHW.T, bot: -8, ink: stone, brk: cut, jamb: T(0.24, { id: m.id() }),
-    top: [[-97, 12], [-93, 15], [-93, 38], [-90, 41], [-90, 84], [-86, 88], [-86, 131], [-82, 134], [-82, 178], [-79, 181], [-79, 252], [-53, 290], [-47, 287], [-47, 277], [-41, 281], [-37, 279], [-37, 268], [-28, 265], [-28, 259], [-19, 257], [-14, 252], [-14, CHW.SILL], [33, CHW.SILL], [33, 189], [36, 191], [36, 199], [44, 201], [44, 192], [51, 190], [51, 196], [57, 193], [57, 176], [64, 173], [64, 160], [70, 158]],
+  curtain(m, { a0: -94, a1: 72, at: 0, t: CHW.T, bot: -8, ink: stone, brk: cut, jamb: T(0.24, { id: m.id() }),
+    top: [[-94, 12], [-91, 15], [-91, 38], [-89, 41], [-89, 84], [-86, 88], [-86, 131], [-82, 134], [-82, 178], [-79, 181], [-79, 252], [-53, 290], [-47, 287], [-47, 277], [-41, 281], [-37, 279], [-37, 268], [-28, 265], [-28, 259], [-19, 257], [-14, 252], [-14, CHW.SILL], [33, CHW.SILL], [33, 189], [36, 191], [36, 199], [44, 201], [44, 192], [51, 190], [51, 196], [57, 193], [57, 176], [64, 173], [64, 160], [72, 158]],
     holes: [{ a0: -18, a1: 18, lo: -8, hi: lancetHi(0, 18, 60) }, { a0: -33, a1: 33, lo: CHW.SILL, hi: [[-33, CHW.SPR], ...[-30, -26, -22, -18, -14].map(x => [x, CHW.SPR + Math.sqrt(66 * 66 - (33 - x) ** 2)]), [33, 262]] }] });
   // подоконник, скат щипца, жгуты портала
-  m.box(-37, CHW.SILL - 4, Z - 8, 37, CHW.SILL, 3, lit);
-  { const L = Math.hypot(26, 38); m.push().move(-79, 252, 0).rotZ(Math.atan2(38, 26)); m.box(-3, 0, -CHW.T - 1.6, L + 0.6, 3.4, 1.6, lit); m.pop(); }
-  for (const [hw, r, z] of [[20.4, 1.5, 0.6], [24.4, 1.3, 0.2]]) { const o = T(0.5, { id: m.id() }); arcTube(m, -hw, 60, 2 * hw, 0, Math.PI / 3, z, r, o); arcTube(m, hw, 60, 2 * hw, Math.PI, Math.PI * 2 / 3, z, r, o); for (const s of [-1, 1]) m.tube([[s * hw, -4, z], [s * hw, 60, z]], r, 5, o); }
+  m.box(-37.8, CHW.SILL - 4, Z - 6, 37.8, CHW.SILL, 3.6, lit); { const L = Math.hypot(26, 38); m.push().move(-79, 252, 0).rotZ(Math.atan2(38, 26)); m.box(-3, 0, -CHW.T - 1.6, L + 0.6, 3.4, 1.6, lit); m.pop(); }
+  for (const [hw, r, z] of [[20.4, 1.5, 0.6], [25.4, 1.4, 2.4]]) { const o = T(0.5, { id: m.id() }); arcTube(m, -hw, 60, 2 * hw, 0, Math.PI / 3, z, r, o); arcTube(m, hw, 60, 2 * hw, Math.PI, Math.PI * 2 / 3, z, r, o); for (const s of [-1, 1]) m.tube([[s * hw, -4, z], [s * hw, 60, z]], r, 5, o); }
   // переплёт: от него остались две дуги левого ланцета и средник
-  { const o = T(0.62, { id: m.id() }), r = 1.7; arcTube(m, -30, 183, 27, 0, 1.05, Z, r, o); arcTube(m, -3, 183, 27, Math.PI, Math.PI - 1.05, Z, r, o); m.tube([[-1.6, CHW.SILL, Z], [-1.6, 184, Z], [-1.2, 193, Z]], r, 5, o); m.tube([[-31.5, CHW.SILL, Z], [-31.5, 184, Z]], 1.3, 4, o); }
+  { const o = T(0.62, { id: m.id() }), r = 1.6; arcTube(m, -0.9, 186, 31.2, Math.PI, Math.PI - 1.047, Z, r, o); arcTube(m, -32.1, 186, 31.2, 0, 1.047, Z, r, o); m.tube([[0, CHW.SILL, Z], [0, 184, Z], [0.5, 196, Z]], r, 5, o); m.tube([[-32, CHW.SILL, Z], [-32, 186, Z]], 1.3, 4, o); }
   // надпись над входом — полустёрта; под ней — баллончиком
-  setType(m, (u, v, n) => [u, 113 + v, 0.15 + n], 'LASCIATE OGNI SPERANZA', { ...PAINT.white, id: m.id() }, { face: 'roman', h: 6.2, x: 0, y: 0, align: 'c', track: 0.1, fit: 116, n: 0.02 }); { const id = m.id(), on = bend((u, v, n) => [u, v, 0.2 + n], Array.from({ length: 24 }, (_, i) => { const a = (54 - 46 * i / 23) * Math.PI / 180; return [-24.4 + 52 * Math.cos(a), 60 + 52 * Math.sin(a)]; }), 1.5); write(m, on, 'А шо, были?', { ...PAINT.red, id, dust: id }, { pen: 'spray', h: 7.6, w: 0.16, x: 0.9, y: 1.6, fit: 37.4, slant: 0.1, dance: 1.2, size: 0.08, gap: 1.6, n: 0.1, seed: 67, drip: 0.5 }); }   // те же руки, что до огня (townink.js church)
-  // правый контрфорс: три яруса, каждый уже нижнего; верх сбит
-  { const X = 87, B = (y0, y1, hx, z0, z1, o = stone, more = {}) => m.box(X - hx, y0, z0, X + hx, y1, z1, { ...o, ...more }), cap = T(0.56, { id: m.id() });
-    B(-8, 66, 18, -40, 28); m.taper(X - 18, -40, X + 18, 28, 66, X - 14.5, -31, X + 14.5, 19, 78, cap); B(78, 132, 14.5, -31, 19); m.taper(X - 14.5, -31, X + 14.5, 19, 132, X - 11, -22, X + 11, 10, 143, cap);
-    for (const [x0, x1, z0, z1, h] of [[-11, -2, -22, -9, 171], [-2, 11, -22, -9, 160], [-11, 1, -9, 2, 196], [1, 11, -9, 2, 187], [-11, 4, 2, 10, 178], [4, 11, 2, 10, 166]]) { m.box(X + x0, 143, z0, X + x1, h, z1, { ...stone, skip: 'ud' }); m.quad([X + x0, h, z1], [X + x1, h - 1.5, z1], [X + x1, h - 1.5, z0], [X + x0, h, z0], cut); }
+  setType(m, (u, v, n) => [u, 124.5 + v, 0.15 + n], 'LASCIATE OGNI SPERANZA', { ...PAINT.white, id: m.id() }, { face: 'roman', h: 6.2, x: 0, y: 0, align: 'c', track: 0.1, fit: 116, n: 0.02 }); { const id = m.id(), on = bend((u, v, n) => [u, v, 0.2 + n], Array.from({ length: 24 }, (_, i) => { const a = (54 - 46 * i / 23) * Math.PI / 180; return [-33 + 69 * Math.cos(a), 60 + 69 * Math.sin(a)]; }), 1.5); write(m, on, 'А шо, были?', { ...PAINT.red, id, dust: id }, { pen: 'spray', h: 9.9, w: 0.16, x: 1.2, y: 2.1, fit: 49.8, slant: 0.1, dance: 1.2, size: 0.08, gap: 1.6, n: 0.1, seed: 67, drip: 0.5, dust: 0.5 }); }   // те же руки, что до огня (townink.js church)
+  // правый контрфорс: те же ярусы; верх сбит. На первом водосливе сидит поздний; изо рта — застывший свинец, по водосливу и по стене он тоже стёк
+  CH3(m, () => { corner(m, 1, { mass: stone, top: [[-4, 0.6, -6, 0.4, 68], [0.6, 4, -6, -1, 64.6], [-4, -0.6, 0.4, 6, 62.4], [-0.6, 4, -1, 6, 60.8]], cut });
+    m.push().move(...SPOUT.at); beast(m, 'phone'); const o = { ...BONE_D, tone: 0.9, id: m.id() }; m.tube([[0, 1, 5.5], [0.03, 0.72, 5.86], [0, -0.1, 5.98], [0.06, -0.8, 5.9], [0.02, -1.7, 5.78], [0.05, -2.7, 5.76]], u => 0.2 + 0.1 * Math.sin(u * 9) - 0.12 * u, 5, o); m.tube([[-0.06, -0.3, 5.98], [-0.34, -0.85, 5.92], [-0.42, -1.3, 5.82], [-0.4, -1.8, 5.8]], u => 0.16 - 0.08 * u, 4, o); m.pop();
+    for (const [x, y0, y1, w] of [[47.6, 29.6, 21, 0.42], [48.6, 29.6, 25.4, 0.28], [43.1, 29.6, 26.6, 0.24]]) { m.quad([x - w, y1, 8.1], [x + w, y1, 8.1], [x + w * 1.4, y0, 8.1], [x - w * 1.4, y0, 8.1], o); m.poly(m.ring(6, 0, w * 1.3).map(([a, , b]) => [x + a, y1 - 0.1 + b * 1.3, 8.12]), o); }
     // код на стене: краска отшелушилась, остался угол
-    const id = m.id(), id2 = m.id(); for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) { if (a + b * 0.8 > 7.4 + hh(a, b, 3) * 1.6) continue; const fin = (a < 3 && b < 3) || (a > 3 && b < 3) || (a < 3 && b > 3), on = fin ? !(a % 4 === 1 && b % 4 === 1) : hh(a, b, 117) < 0.5, x = X - 11 + a * 3.1, y = 51 - b * 3.1; m.quad([x, y - 3.1, 28.1], [x + 3.1, y - 3.1, 28.1], [x + 3.1, y, 28.1], [x, y, 28.1], on ? T(0.05, { id: id2 }) : { ...BONE_D, id }); } }
+    const id = m.id(), id2 = m.id(); for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) { if (a + b * 0.8 > 7.4 + hh(a, b, 3) * 1.6) continue; const fin = (a < 3 && b < 3) || (a > 3 && b < 3) || (a < 3 && b > 3), on = fin ? !(a % 4 === 1 && b % 4 === 1) : hh(a, b, 117) < 0.5, x = 42.5 + a, y = 21 - b; m.quad([x, y - 1, 8.06], [x + 1, y - 1, 8.06], [x + 1, y, 8.06], [x, y, 8.06], on ? T(0.05, { id: id2 }) : { ...BONE_D, id }); } });
+  // камень под ним: чашка, и свинец вокруг неё лепёшкой
+  { const [x, z] = LEAD, y = Math.max(g(x, z), g(x - 8, z), g(x + 8, z)) + 0.8, R = (n, r, h, j) => Array.from({ length: n }, (_, k) => { const a = k / n * TAU, q = r * (1 + j * Math.sin(a * 3 + 1) + j * 0.7 * Math.sin(a * 5)); return [x + Math.sin(a) * q, y + h, z + Math.cos(a) * q]; }); m.box(x - 9.4, y - 5, z - 9.2, x + 9.2, y, z + 9.6, { ...stone, tone: 0.44, id: m.id(), skip: 'd' }); m.poly(R(12, 6.4, 0.06, 0.2), { ...BONE_D, tone: 0.88, id: m.id() }); const A = R(10, 3.6, 0.1, 0.06), B = R(10, 2.7, 0.14, 0.05), k9 = T(0.2, { id: m.id() }); for (let k = 0; k < 10; k++) m.quad(A[k], A[(k + 1) % 10], B[(k + 1) % 10], B[k], k9); m.poly(B, { tone: 0.12, code: C.WATER, emis: 0, id: m.id() }); }
   // пол нефа: плиты, какие уцелели; на них — выгоревший узор окна. Остриём к алтарю
   { const slab = GR(0.34, { id: m.id() }), edge = T(0.5, { id: m.id() }), pale = GR(0.98, { id: m.id() }), W = 25, D = 21, k = 7, q = dice(19);
     const lan = cx => [[cx - k, -20], [cx + k, -20], [cx + k, -47], ...[0.8, 0.5, 0.2].map(u => [cx + k * u, -47 - Math.sqrt(4 * k * k - (k * u + k) ** 2)]), [cx, -47 - k * 1.732], ...[-0.2, -0.5, -0.8].map(u => [cx + k * u, -47 - Math.sqrt(4 * k * k - (-k * u + k) ** 2)]), [cx - k, -47]], rose = Array.from({ length: 14 }, (_, i) => [Math.sin(i / 14 * TAU) * 9.5, -69 + Math.cos(i / 14 * TAU) * 9.5]), SHAPES = [lan(-9.5), lan(9.5), rose];
@@ -96,33 +106,33 @@ export function buildRuinChurch(m, g = () => 0) {
       m.push().move(cx, y, cz).rotX(-rx).rotZ(rz); m.box(-W / 2 + 0.6, -3, -D / 2 + 0.6, W / 2 - 0.6, 0, D / 2 - 0.6, { ...edge, skip: 'ud' }); m.quad([-W / 2 + 0.6, 0, D / 2 - 0.6], [W / 2 - 0.6, 0, D / 2 - 0.6], [W / 2 - 0.6, 0, -D / 2 + 0.6], [-W / 2 + 0.6, 0, -D / 2 + 0.6], slab);
       for (const S of SHAPES) { const P = clip(S, [cx - W / 2 + 0.6, cx + W / 2 - 0.6, cz - D / 2 + 0.6, cz + D / 2 - 0.6]); if (P.length > 2) m.poly(P.map(([x, z]) => [x - cx, 0.07, z - cz]), pale); }
       m.pop(); } }
-  // низ стен по следу: две улицы идут сквозь неф, где раньше была кладка
-  for (const [al, at, a0, a1, s] of [['z', -82, -147, -20, 3], ['z', -82, -246, -170, 4], ['z', 92, -146, -44, 5], ['z', 92, -246, -171, 6], ['x', -243, -92, -40, 7], ['x', -243, -18, 92, 8]]) footing(m, al, at, 9.5, a0, a1, g, s);
-  // обрушенный щипец — у левой стены; верх сломанного пинакля — у подножия контрфорса, как и раньше
+  // низ стен по следу: две улицы идут сквозь неф, где раньше была кладка; столбы западного бока — пеньками
+  for (const [al, at, a0, a1, s] of [['z', -82.5, -147, -20, 3], ['z', -82.5, -246, -170, 4], ['z', 91.5, -146, -44, 5], ['z', 91.5, -246, -171, 6], ['x', -243, -92, -40, 7], ['x', -243, -18, 92, 8]]) footing(m, al, at, 9, a0, a1, g, s);
+  for (const [z, h] of [[-69, 11], [-129, 7], [-189, 15]]) { const y = g(-127, z); m.box(-138, y - 5, z - 7.5, -115.5, y + h, z + 7.5, { ...stone, skip: 'ud' }); m.poly([[-138, y + h, z + 7.5], [-115.5, y + h + 2.4, z + 7.5], [-115.5, y + h + 1, z - 7.5], [-138, y + h - 1.4, z - 7.5]], cut); }
+  // обрушенный щипец — у левой стены; верх сломанного пинакля — где упал ещё до огня; ключ свода с обломками рёбер — посреди нефа
   heap(m, -66, 23, 27, 13, 31, { g, n: 9, size: [4, 11], tone: 0.3, long: 0, slabs: 2, sz: 0.66 });
-  { const x = 66, z = 26; m.push().move(x, g(x, z) + 4.4, z).rotY(0.42).rotZ(Math.PI / 2 - 0.1); m.taper(-5.4, -5.4, 5.4, 5.4, -22, -0.8, -0.8, 0.8, 0.8, 24, T(0.4, { id: m.id() })); m.pop(); }
-  { const x = -44, z = 30, o = T(0.6, { id: m.id() }); m.push().move(x, g(x, z) + 1, z).rotY(-0.35).rotX(-0.5); arcTube(m, 0, 0, 13, 0.25, 2.5, 0, 1.7, o, 8); m.tube([[-3.4, 0.4, 0], [-2, 7, 0], [-4.6, 12, 0]], 1.3, 4, o); m.pop(); }                                     // от каменного круга — половина
+  { const [x, z] = FALLEN.map(v => v * 3); m.push().move(x, g(x, z) + 4.4, z).rotY(0.5).rotX(Math.PI / 2 + 0.14).rotY(0.5); m.taper(-6.6, -6.6, 6.6, 6.6, -10, -0.8, -0.8, 0.8, 0.8, 34, T(0.4, { id: m.id() })); m.pop(); }
+  { const x = 34, z = -176, o = T(0.58, { id: m.id() }); m.push().move(x, g(x, z) + 3.6, z).rotY(0.7).rotZ(0.3); m.lathe([[3.4, -4], [5.4, -1], [1.6, 4]], 8, { ...T(0.5, { id: m.id() }), cap: 'd' }); for (const [a, l] of [[0.6, 30], [2.3, 13], [3.9, 21]]) m.tube([0, 0.35, 0.7, 1].map(u => [Math.sin(a) * (3 + l * u), 1.4 - 9 * u * u * l / 30, Math.cos(a) * (3 + l * u)]), 2.1, 4, { ...o, cap: true }); m.pop(); }
   // бочка песка у порога — по правилам пожарного надзора; полна
   { const x = 34, z = 13, y = g(x, z) - 0.5, id = m.id(), hoop = T(0.5, { id: m.id() }); m.push().move(x, y, z).rotZ(0.05); m.lathe([[5.6, -2], [6.7, 6], [6.3, 14]], 12, { smooth: true, ...T(0.24, { id }) }); for (const h of [2.4, 10.4]) m.lathe([[h < 5 ? 6.5 : 6.75, h], [h < 5 ? 6.6 : 6.7, h + 1.1]], 12, { smooth: true, ...hoop }); m.lathe([[6.2, 13.6], [3.4, 15.2], [0, 16]], 12, { smooth: true, ...GR(0.6, { id: m.id() }) }); m.pop(); drift(m, x + 2, z + 3.4, 15, 7, 1.8, { g, seed: 12, tone: 0.56 }); }
-  drift(m, 47, 1.5, 40, 13, 5, { g, seed: 3 }); drift(m, -36, 1, 30, 10, 3.4, { g, seed: 5 }); mossPad(m, -52, 12, 6, { g, h: 1.6, seed: 4, tufts: 6 }); mossPad(m, 96, 33, 6, { g, h: 1.4, seed: 6, tufts: 6 }); mossPad(m, 52, -96, 7, { g: (x, z) => g(x, z) + 0.8, h: 1.2, seed: 9, tufts: 7 });
+  drift(m, 47, 1.5, 40, 13, 5, { g, seed: 3 }); drift(m, -36, 1, 30, 10, 3.4, { g, seed: 5 }); mossPad(m, -52, 12, 6, { g, h: 1.6, seed: 4, tufts: 6 }); mossPad(m, 126, 30, 6, { g, h: 1.4, seed: 6, tufts: 6 }); mossPad(m, 52, -96, 7, { g: (x, z) => g(x, z) + 0.8, h: 1.2, seed: 9, tufts: 7 });
   return m;
 }
-// целое: алтарь — плита протёрта, тряпка тут же; на ней тетрадь в чёрной обложке, подпёрта камешком, чтобы видно было от порога
+// капля с позднего: чашка под ним теперь есть — и отвечает
+export const liveRuinChurch = (m, tk, E, g, mem) => { m.push().move(CHW.X, 0, 0).scale(3); liveSpouts(m, tk, { ...E, x: ((E.x ?? 0) - CHW.X) / 3, y: (E.y ?? 0) / 3, z: (E.z ?? 60) / 3 }, (x, z) => g(x * 3 + CHW.X, z * 3) / 3 + 0.3, mem, 7); m.pop(); };
+// целое: алтарь — ближе прежнего места: с конца тропы его должно быть видно (проверка «прочитанное остаётся»), и узор на полу кончается у него. Плита протёрта, тряпка тут же; на ней тетрадь
+// в чёрной обложке, подпёрта камешком, чтобы видно было от порога
 const ALTAR = [0, -84];
 export function wholeChurch(m, g = () => 0) {
-  const [x, z] = ALTAR, y = Math.min(g(x - 16, z), g(x + 16, z), g(x, z + 8)); m.push().move(x, y, z);
-  m.box(-19, -4, -9.5, 19, 2.4, 9.5, T(0.36)); m.box(-15.5, 2.4, -6.6, 15.5, 13, 6.6, T(0.3, { skip: 'ud' }));
-  for (const cx of [-10, 0, 10]) { const P = [[cx - 3.6, 3.6, 6.7], [cx + 3.6, 3.6, 6.7], [cx + 3.6, 7.6, 6.7]]; for (const u of [0.7, 0.35, 0, -0.35, -0.7]) P.push([cx + 3.6 * u, 7.6 + Math.sqrt(7.2 * 7.2 - (3.6 * Math.abs(u) + 3.6) ** 2), 6.7]); P.push([cx - 3.6, 7.6, 6.7]); m.poly(P, T(0.08)); }   // глухие арки
-  m.taper(-16.4, -7.4, 16.4, 7.4, 13, -19, -9.6, 19, 9.6, 14.6, T(0.5)); m.box(-19, 14.6, -9.6, 19, 17.6, 9.6, T(0.4));
+  const [x, z] = ALTAR, y = Math.min(g(x - 16, z), g(x + 16, z), g(x, z + 8)); m.push().move(x, y, z); altarForm(m, true);
   { const t = 17.68, o = BONE; m.poly([[-13, t, 6.6], [6, t, 8], [15.6, t, 5.4], [16.8, t, -1], [12, t, -6], [-3, t, -7.6], [-13.6, t, -4.6], [-15.4, t, 1]], o); }                       // протёрто — до самой кромки спереди
-  m.push().move(-1, 17.8, -0.6).rotY(0.16).rotX(0.42); m.box(-5.6, 0, -4, 5.6, 0.5, 4, { ...T(0.03) }); m.box(-5.3, 0.5, -3.8, 5.4, 1.7, 3.8, BONE_D); m.box(-5.6, 1.7, -4, 5.6, 2.2, 4, T(0.03)); m.box(-5.9, 0, -4, -5.4, 2.2, 4, T(0.1)); m.pop();   // тетрадь: чёрная обложка, белый обрез
   m.push().move(-1.4, 17.7, -3.4); chunk(m, 3.4, 5, T(0.44)); m.pop();
   { const a = T(0.8), b = T(0.62); m.quad([9.4, 17.8, 4], [15.2, 17.8, 3], [15.8, 17.8, 9.8], [9, 17.8, 9.8], a); m.quad([9, 17.8, 9.9], [12.4, 17.8, 10], [12.2, 10.8, 10.3], [8.6, 11.8, 10.1], b); m.quad([12.4, 17.8, 10], [15.8, 17.8, 9.9], [15.9, 12.4, 10.1], [12.2, 10.8, 10.3], a); }   // тряпка через край
   mossPad(m, -17, 6, 3.4, { y: 17.5, h: 0.9, seed: 3, tufts: 5 }); mossPad(m, -20, 4, 5, { y: 0, h: 1.3, seed: 8, tufts: 6 });
   m.pop();
 }
 // упоры церкви: стена по обе стороны портала, контрфорс, груда, пинакль, бочка; алтарь — вещь, держит и он. Низ стен по колено не держит
-const CHURCH_FEET = [[-97, -18, -11.5, 1], [18, 70, -11.5, 1], [69, 105, -40, 28], [-86, -46, 10, 36], [44, 88, 17, 35], [34, 13, 6.8]];
+const CHURCH_FEET = [[-94, -18, -9.5, 1], [18, 72, -9.5, 1], [122, 158, -24, 24], [-86, -46, 10, 36], [...FALLEN.map(v => v * 3), 8], [34, 13, 6.8]];
 
 // ── ТЕАТР ТЕНЕЙ ── полукруг рядов занесло песком: видны два верхних и кое-где гребни нижних. Песок — склон, по нему можно взойти к верхним рядам и сесть
 // лицом к сцене; на западе он перевалил через стену, и там бугор переходят насквозь. Сцена пуста: круг, трещина. У сцены будка суфлёра: короб без крышки,
@@ -205,7 +215,8 @@ const THEATER_FEET = [[PROMPT[0] - 8, PROMPT[0] + 8, PROMPT[1] - 7, PROMPT[1] + 
 
 // ── РАДИОВЫШКА ── пятьсот единиц мачты лежат поперёк взгляда от костра. Подножие вывернуло из башмаков, на трёх пятых длины хребет переломило, и обе половины
 // встали коленом: под ним проходят. У подножия решётка с дом — в неё входят, как в тоннель; две тропы идут сквозь неё у вершины. Огонь на верхушке мигал
-// одиннадцать лет — фонарь лежит в траве, тёмный. s — вдоль мачты от подножия, a — поперёк (+ — к югу, к костру)
+// одиннадцать лет — фонарь лежит в траве, тёмный. Три башмака — там, где стояли; четвёртой ноги нет, а стопка, что её держала, как была (q_radio.js): подпирать больше нечего.
+// s — вдоль мачты от подножия, a — поперёк (+ — к югу, к костру)
 const MA = { B: [0, -64], K: [278, 50], E: [453, 147], S0: 24, SK: 286, SL: 316, S1: 500, W0: 56, W1: 26 };
 const maDir = (P, Q) => { const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]); return [(Q[0] - P[0]) / L, (Q[1] - P[1]) / L, L]; }, [MX, MZ, ML] = maDir(MA.B, MA.K), [UX, UZ] = maDir(MA.K, MA.E);
 const maW = s => lerp(MA.W0, MA.W1, clamp((s - MA.S0) / (MA.S1 - MA.S0), 0, 1)), maAt = (s, a = 0) => (s <= ML ? [MA.B[0] + MX * s - MZ * a, MA.B[1] + MZ * s + MX * a] : [MA.K[0] + UX * (s - ML) - UZ * a, MA.K[1] + UZ * (s - ML) + UX * a]);
@@ -215,16 +226,17 @@ function maCorners(s, g) {
   const w = maW(s), Y = a => { let v = 0; for (const [d, k] of [[-22, 0.25], [0, 0.5], [22, 0.25]]) { const q = clamp(s + d, MA.S0, MA.S1), [x, z] = maAt(q, a); v += k * g(x, z); } return v + 1.2 + maLift(s); }, yn = Y(-w / 2), ys = Y(w / 2), rho = Math.asin(clamp((ys - yn) / w, -0.4, 0.4)) + (s > ML ? -0.1 : 0.03);
   const [nx, nz] = maAt(s, -w / 2), [sx, sz] = maAt(s, w / 2), px = (sx - nx) / w, pz = (sz - nz) / w, U = [-px * Math.sin(rho) * w, Math.cos(rho) * w, -pz * Math.sin(rho) * w]; return { BN: [nx, yn, nz], BS: [sx, ys, sz], TN: [nx + U[0], yn + U[1], nz + U[2]], TS: [sx + U[0], ys + U[1], sz + U[2]] };
 }
+const SHOES = [[-64, 0], [-64, -128], [64, -128]], SHED = [-25, -54];                                    // башмаки — там, где стояли ноги; будка — где была
 const MA_LOW = [24, 54, 84, 114, 144, 174, 204, 232, 259, 286], MA_UP = [316, 343, 370, 416, 446, 478, 500];
 // где пояс на земле цел: [от, до] — в прорывах тропы и лаз у подножия
-const MA_N = [[24, 286], [316, 372], [416, 449], [478, 500]], MA_S = [[24, 86], [112, 286], [316, 417], [476, 500]];
+const MA_N = [[24, 286], [316, 372], [416, 449], [478, 500]], MA_S = [[24, 50], [112, 286], [316, 417], [476, 500]];                  // у юго-восточной ноги пояс обломан: там стопка
 export function buildRuinRadio(m, g = () => 0) {
   const chord = IRONW(0.06, { id: m.id() }), web = IRONW(0.1, { id: m.id() }), R = 1.25, rw = 0.68, bar = (p, q, r = rw, o = web, n = 3) => m.tube([p, q], r, n, o), q = dice(7), mix = (p, r, u) => p.map((v, i) => lerp(v, r[i], u));
   for (const [S, up] of [[MA_LOW, false], [MA_UP, true]]) {
     const N = S.map(s => maCorners(s, g));
     for (const [c, runs] of [['TN', null], ['TS', null], ['BN', MA_N], ['BS', MA_S]]) for (const [a, b] of runs || [[S[0], S[S.length - 1]]]) { if (b <= S[0] || a >= S[S.length - 1]) continue; const pts = [a, ...S.filter(s => s > a + 1 && s < b - 1), b].map(s => maCorners(s, g)[c]); if (pts.length > 1) m.tube(pts, R, 4, chord); }
     for (let k = 0; k < S.length; k++) {
-      const n = N[k], s = S[k], z = N[k + 1]; bar(n.TN, n.TS); bar(n.BN, n.TN); if (s !== 446) bar(n.BS, n.TS); if (![370, 416, 446, 478].includes(s)) bar(n.BN, n.BS); if (!z) continue;
+      const n = N[k], s = S[k], z = N[k + 1]; bar(n.TN, n.TS); bar(n.BN, n.TN); if (![84, 446].includes(s)) bar(n.BS, n.TS); if (![84, 370, 416, 446, 478].includes(s)) bar(n.BN, n.BS); if (!z) continue;
       const odd = (k + (up ? 1 : 0)) % 2, D = (a, b, c, d) => bar(...(odd ? [n[a], z[b]] : [n[c], z[d]]));                                     // один раскос на клетку; на обеих боковых гранях — в одну сторону
       if (![370, 446].includes(s)) D('BN', 'TN', 'TN', 'BN'); if (![84, 416, 446].includes(s)) D('BS', 'TS', 'TS', 'BS'); if (![232].includes(s)) D('TN', 'TS', 'TS', 'TN');
     }
@@ -235,139 +247,115 @@ export function buildRuinRadio(m, g = () => 0) {
   // подножие: пятки поясов с вырванными болтами, четыре бетонных башмака
   { const f = maCorners(MA.S0, g), foot = T(0.3, { id: m.id() }), conc = CONC(-0.04, { id: m.id() }), top = T(0.62, { id: m.id() }), bolt = IRONW(0.04, { id: m.id() }), yaw = Math.atan2(MX, MZ);
     for (const c of ['TN', 'TS', 'BN', 'BS']) { const p = f[c]; m.push().move(p[0] - MX * 1.4, p[1], p[2] - MZ * 1.4).rotY(yaw + (c === 'TN' ? 0.2 : 0)).rotX(c === 'TS' ? 0.24 : 0); m.box(-5, -5, -0.9, 5, 5, 0.9, foot); m.pop(); }
-    for (const [s, a, k] of [[-28, -28, 0], [-28, 28, 1], [12, -30, 2], [12, 30, 3]]) { const [x, z] = maAt(s, a), y = g(x, z); m.push().move(x, y, z).rotY(yaw).rotZ([0.1, -0.05, 0, 0.12][k]).rotX([-0.16, 0.08, 0, 0.05][k]); m.taper(-9, -9, 9, 9, -8, -6.6, -6.6, 6.6, 6.6, 4.4, { ...conc, skip: 'ud' }); m.quad([-6.6, 4.4, 6.6], [6.6, 4.4, 6.6], [6.6, 4.4, -6.6], [-6.6, 4.4, -6.6], top);
-      for (const [bx, bz] of [[-4, -4], [4, -4], [4, 4], [-4, 4]]) { const h = q(2.4, 5), t = q(-1.6, 1.6); m.tube([[bx, 4, bz], [bx + t * 0.3, 4.4 + h * 0.6, bz], [bx + t, 4.4 + h, bz + q(-1, 1)]], 0.42, 3, bolt); } m.pop(); } }
+    for (const [k, [x, z]] of SHOES.entries()) { const y = g(x, z); m.push().move(x, y, z).rotZ([0.1, -0.05, 0.12][k]).rotX([-0.14, 0.08, 0.05][k]); m.taper(-12, -12, 12, 12, -9, -9, -9, 9, 9, 5, { ...conc, skip: 'ud' }); m.quad([-9, 5, 9], [9, 5, 9], [9, 5, -9], [-9, 5, -9], top);
+      for (const [bx, bz] of [[-4.4, -4.4], [4.4, -4.4], [4.4, 4.4], [-4.4, 4.4]]) { const h = q(2.4, 5), t = q(-1.6, 1.6); m.tube([[bx, 4.6, bz], [bx + t * 0.3, 5 + h * 0.6, bz], [bx + t, 5 + h, bz + q(-1, 1)]], 0.5, 3, bolt); } m.pop(); }
+    m.push().move(PILE.X + 2, g(PILE.X, PILE.Z) - 5.4, PILE.Z - 3).rotZ(0.17).rotX(0.13); m.taper(-15, -14, 15, 14, -9, -13, -12, 13, 12, 5, { ...conc, skip: 'd' }); m.pop(); }
   // панели антенн — на своих местах; третья слетела
   { const pan = T(0.58, { id: m.id() }), at = (s, u) => { const c = maCorners(s, g); return mix(c.BS, c.TS, u); }; for (const [s, u] of [[232, 0.6], [330, 0.52]]) { const a = at(s - 13, u), b = at(s + 13, u); span(m, a, b, L => m.box(-4.4, -1, 0, 4.4, 1.2, L, { ...pan })); } { const [x, z] = maAt(352, 44); m.push().move(x, g(x, z) + 1.6, z).rotY(0.7).rotX(0.1); m.box(-4.4, -1.4, -13, 4.4, 1.4, 13, pan); m.pop(); } }
+  shedForm(m, g);
   // оттяжки: одна ещё натянута, прочие легли петлями; якорь вырван с бетоном
-  { const w = T(0.4, { id: m.id() }), gr = (s, a, h = 0.4) => { const [x, z] = maAt(s, a); return [x, g(x, z) + h, z]; }, c1 = maCorners(144, g), c2 = maCorners(84, g), c3 = maCorners(264, g); wire(m, c1.TN, gr(8, -112, 2.4), 4, 0.3, w, 7); m.tube([c2.TN, mix(c2.TN, gr(70, -58), 0.5).map((v, i) => (i === 1 ? v - 11 : v)), ...spline([gr(66, -52, 1.4), gr(50, -68), gr(62, -84), gr(80, -78, 1.6)], 3)], 0.3, 3, w); m.tube([c3.TS, mix(c3.TS, gr(262, 34), 0.45).map((v, i) => (i === 1 ? v - 9 : v)), ...spline([gr(262, 33), gr(246, 44), gr(226, 36), gr(220, 48)], 3)], 0.3, 3, w);
+  { const w = T(0.4, { id: m.id() }), gr = (s, a, h = 0.4) => { const [x, z] = maAt(s, a); return [x, g(x, z) + h, z]; }, c1 = maCorners(144, g), c2 = maCorners(84, g), c3 = maCorners(264, g); { const A = c1.TN, B = gr(8, -112, 2.4); wire(m, A, B, 4, 0.3, w, 7); for (const u of [0.24, 0.5, 0.76]) m.push().move(lerp(A[0], B[0], u), lerp(A[1], B[1], u) - 16 * u * (1 - u), lerp(A[2], B[2], u)).rotZ(0.7).lathe([[0, -3], [2.2, -0.9], [2.2, 0.9], [0, 3]], 5, { ...T(0.9), smooth: true }).pop(); } m.tube([c2.TN, mix(c2.TN, gr(70, -58), 0.5).map((v, i) => (i === 1 ? v - 11 : v)), ...spline([gr(66, -52, 1.4), gr(50, -68), gr(62, -84), gr(80, -78, 1.6)], 3)], 0.3, 3, w); m.tube([c3.TS, mix(c3.TS, gr(262, 34), 0.45).map((v, i) => (i === 1 ? v - 9 : v)), ...spline([gr(262, 33), gr(246, 44), gr(226, 36), gr(220, 48)], 3)], 0.3, 3, w);
     for (const [s, a, t] of [[8, -112, 0.1], [84, -80, 0.7]]) { const [x, z] = maAt(s, a); m.push().move(x, g(x, z) + (t > 0.3 ? 2 : 0), z).rotY(s).rotZ(t); m.box(-4.6, -5, -4.6, 4.6, 2.6, 4.6, CONC(-0.02)); m.pop(); } }
   // фонарь вершины: колпак, стекло, прутья — в траве
   { const [x, z] = maAt(514, -5), y = g(x, z); m.push().move(x, y + 3.6, z).rotY(-0.9).rotZ(Math.PI / 2 - 0.2).scale(0.8); m.lathe([[6.4, -3], [6.4, -0.6], [5, 0]], 10, { smooth: true, cap: 'd', ...T(0.34) }); m.lathe([[4.7, 0], [4.7, 7.4], [3.4, 10.6], [0, 11.6]], 10, { smooth: true, ...T(0.05) }); { const o = T(0.4, { id: m.id() }); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU, P = (r, h) => [Math.sin(a) * r, h, Math.cos(a) * r]; m.tube([P(5.4, 0), P(5.4, 7.6), P(3.8, 11.4), P(0.4, 12.6)], 0.34, 3, o); } } m.pop(); mossPad(m, x + 1, z + 3, 8, { g, h: 1.3, seed: 5, tufts: 13 }); }
   { const [x, z] = maAt(200, 6); mossPad(m, x, z, 11, { g, h: 1.4, seed: 8, tufts: 9 }); const [u, v] = maAt(128, 32); mossPad(m, u, v, 8, { g, h: 1.6, seed: 3, tufts: 8 }); } drift(m, ...maAt(330, 22), 46, 12, 4, { yaw: -Math.atan2(UZ, UX), g, seed: 6 }); drift(m, ...maAt(196, 27), 60, 13, 4.4, { yaw: -Math.atan2(MZ, MX), g, seed: 9 });
   return m;
 }
-// целое: приёмник на ящике — протёрт, антенна выдвинута; рядом диски, каждый тоньше прежнего, верхний прозрачный
-const SET = { x: 29, z: -9, yaw: 0.72 };
-export function wholeRadio(m, g = () => 0) {
-  const { x, z, yaw } = SET, y = g(x, z) - 0.4; m.push().move(x, y, z).rotY(yaw);
-  m.box(-14, 0, -7, 14, 10.4, 7, T(0.24, { skip: 'f' })); for (const [a, b, t] of [[0, 3.1, 0.28], [3.5, 6.7, 0.24], [7.1, 10.4, 0.3]]) m.box(-14, a, 6.4, 14, b, 7.2, T(t)); for (const sx of [-1, 1]) m.box(sx * 12.4 - 1.2, 0, 7.2, sx * 12.4 + 1.2, 10.4, 7.8, T(0.34)); m.box(-14.4, 10.4, -7.4, 14.4, 11.2, 7.9, T(0.42));
-  m.push().move(-5.4, 11.2, 0.6).rotY(-0.1);
-  m.box(-7.2, 0.4, -2.8, 7.2, 9.4, 2.8, { ...T(0.5), skip: 'f' }); m.quad([-7.2, 0.4, 2.8], [7.2, 0.4, 2.8], [7.2, 9.4, 2.8], [-7.2, 9.4, 2.8], BONE); for (const sx of [-1, 1]) m.box(sx * 5.8 - 0.8, 0, -2, sx * 5.8 + 0.8, 0.4, 2, T(0.1));                                                       // тело: лицо вытерто до кости
-  { const id = m.id(), id2 = m.id(); m.poly(Array.from({ length: 16 }, (_, k) => [-3 + Math.cos(k / 16 * TAU) * 3.5, 4.8 + Math.sin(k / 16 * TAU) * 3.5, 2.86]), T(0.08, { id })); for (let k = -2; k <= 2; k++) { const w = Math.sqrt(3.2 * 3.2 - (k * 1.2) ** 2); m.box(-3 - w, 4.8 + k * 1.2 - 0.2, 2.86, -3 + w, 4.8 + k * 1.2 + 0.2, 3, T(0.66, { id: id2 })); } }   // сетка
-  m.quad([1.2, 6.6, 2.86], [6.4, 6.6, 2.86], [6.4, 8.6, 2.86], [1.2, 8.6, 2.86], T(0.06)); m.quad([4.4, 6.5, 2.92], [4.7, 6.5, 2.92], [4.7, 8.7, 2.92], [4.4, 8.7, 2.92], BONE); { const o = T(0.8, { id: m.id() }); for (let k = 0; k < 6; k++) m.quad([1.7 + k * 0.8, 6.9, 2.9], [1.85 + k * 0.8, 6.9, 2.9], [1.85 + k * 0.8, 7.5, 2.9], [1.7 + k * 0.8, 7.5, 2.9], o); }   // шкала, стрелка
-  m.push().move(3.9, 3.4, 2.8).rotX(Math.PI / 2); m.lathe([[2, 0], [1.9, 1.3]], 12, { cap: 'u', inks: k => T(k % 2 ? 0.16 : 0.3), ...T(0.24) }); m.box(-0.2, 1.3, 0.3, 0.2, 1.42, 1.8, BONE); m.pop();                                        // ручка настройки, риска
-  m.tube([[-5.4, 9.3, 0], [-5.2, 11.2, 0], [5.2, 11.2, 0], [5.4, 9.3, 0]], 0.42, 4, T(0.2)); m.tube([[6.4, 9.2, -1.8], [10.6, 20, -3.4]], 0.24, 4, T(0.7)); ballAt(m, 10.7, 20.3, -3.5, 0.55, T(0.8)); m.pop();
-  m.push().move(8, 11.2, 0.8); { const q = dice(41); let h = 0; for (const [th, tn] of [[1.4, 0.14], [1.1, 0.46], [0.8, 0.2], [0.55, 0.52], [0.35, 0.24]]) { const dx = q(-0.5, 0.5), dz = q(-0.5, 0.5); m.push().move(dx, h, dz); m.lathe([[4.6, 0], [4.6, th]], 12, { smooth: true, cap: 'u', ...T(tn) }); m.pop(); h += th + 0.05; } const o = { ...BONE, id: m.id() }, R2 = (r, w) => { for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, b = (k + 1) / 14 * TAU, P = (t, e) => [Math.sin(t) * e + 0.5, h + 0.5, Math.cos(t) * e - 0.4]; m.quad(P(a, r), P(b, r), P(b, r - w), P(a, r - w), o); } }; R2(4.7, 0.3); R2(1.5, 0.3); m.tube([[-2.2, h + 0.55, 1.2], [-0.4, h + 0.55, 2.5], [1.9, h + 0.55, 2.4]], 0.14, 3, o); } m.pop();                    // прозрачный — одни кромки да росчерк маркером
-  mossPad(m, -15, 3, 4.6, { y: 0.3, h: 1.4, seed: 6, tufts: 6 }); m.pop();
+// от аппаратной — два листа гофры домиком, крыша на земле и ящик приёмника: сукно сгорело
+function shedForm(m, g) {
+  const [x, z] = SHED, sheet = (w, h, t) => { const id = m.id(), id2 = m.id(); m.box(-w / 2, 0, -0.4, w / 2, h, 0.4, T(t, { id })); for (let i = -w / 2 + 2.2; i < w / 2; i += 4.4) m.box(i - 0.4, 0, 0.4, i + 0.4, h - 1.4 * hh(i, w, 3), 0.95, T(t * 0.6, { id: id2, skip: 'bd' })); };
+  m.push().move(x, g(x, z), z).rotY(0.34); m.push().move(-3, -1, 8).rotX(-0.62); sheet(34, 27, 0.3); m.pop(); m.push().move(2, -1, -16).rotX(0.5).rotZ(0.06); sheet(30, 24, 0.24); m.pop(); m.push().move(-8, 1, 19).rotY(-0.3).rotX(-Math.PI / 2 + 0.07); sheet(38, 20, 0.34); m.pop(); m.push().move(19, 0.6, 13).rotY(0.5).rotZ(1.25); setForm(m, 1); m.pop(); m.pop();
 }
+// целое: сама стопка, там же, где стояла под ногой. Подпирать больше нечего, а верхний, прозрачный, всё качается
+export function wholeRadio(m, g = () => 0) { pileForm(m, pileAt(g)); }
+const FILM_MEM = {}; export function liveWholeRadio(m, tk, g = () => 0, E = {}) { const o = m.V(PILE.X, 0, PILE.Z), e = E.ex === undefined ? [30, 21, 50] : [E.ex - o[0], (E.ey ?? 21) - o[1], E.ez - o[2]], d = Math.hypot(e[0], e[2]), k = rockStep(FILM_MEM, tk / 60, d, E.vel || 0, E.wind || 0, E.calm); filmForm(m, g, k, FILM_MEM.ph || 0, d < 200, [PILE.X + e[0], e[1], PILE.Z + e[2]]); }
 const ballAt = (m, x, y, z, r, ink, n = 7) => m.push().move(x, y, z).lathe([[0, -r], [r * 0.8, -r * 0.6], [r, 0], [r * 0.8, r * 0.6], [0, r]], n, { smooth: true, ...ink }).pop();
 // упоры мачты: лежащие пояса — цепочкой кругов, с прорывами на тропах, у лаза и под коленом; башмаки; ящик
-const RADIO_FEET = [...[[MA_N, -1], [MA_S, 1]].flatMap(([R, sd]) => R.flatMap(([a, b]) => { const n = Math.max(1, Math.round((b - a) / 5.4)); return Array.from({ length: n + 1 }, (_, k) => { const s = lerp(a, b, k / n); return [...maAt(s, sd * maW(s) / 2), 2.6]; }); })), ...[[-28, -28], [-28, 28], [12, -30], [12, 30]].map(([s, a]) => [...maAt(s, a), 8.4]), [...maAt(8, -112), 5.6], [...maAt(84, -80), 5.6]].map(f => f.map(v => +v.toFixed(2))), SET_FEET = [-1, 0, 1].map(u => [SET.x + Math.cos(SET.yaw) * 8 * u, SET.z - Math.sin(SET.yaw) * 8 * u, 7.6]);
+const RADIO_FEET = [...[[MA_N, -1], [MA_S, 1]].flatMap(([R, sd]) => R.flatMap(([a, b]) => { const n = Math.max(1, Math.round((b - a) / 5.4)); return Array.from({ length: n + 1 }, (_, k) => { const s = lerp(a, b, k / n); return [...maAt(s, sd * maW(s) / 2), 2.6]; }); })), ...SHOES.map(p => [...p, 9.4]), [SHED[0] - 2, SHED[1] - 2, 11], [...maAt(8, -112), 5.6], [...maAt(84, -80), 5.6]].map(f => f.map(v => +v.toFixed(2))), SET_FEET = [[PILE.X, PILE.Z, 14.4]];
 // поляны вдоль мачты — узкие
 const RADIO_CLEARS = [120, 174, 234, 294, 352, 408, 462, 512].map(s => { const [x, z] = maAt(s); return [Math.round(x - 38), Math.round(x + 38), Math.round(z - 44), Math.round(z + 44)]; });
 
-// ── РАЗБИТЫЙ ФОНТАН ── чаша треснула надвое, половины разъехались; кусок борта выпал и лежит рядом. На дне дождевая вода — в ней небо. Монеты, что бросил
-// странник, лежат: на дне и на борту. От постамента осталась подошва. a — от юга к востоку
-const FO = { Z: -24, R: 28.6, IN: 23.4, H: 8.6, N: 20, GAP: [13, 14, 15], SEAM: 7 };                              // борт — двадцать кусков; выпали три на юго-западе, трещина — на северо-востоке
-const foHalf = k => (((k % FO.N) + FO.N) % FO.N >= FO.SEAM && ((k % FO.N) + FO.N) % FO.N < FO.GAP[0] ? 1 : 0);
+// ── РАЗБИТЫЙ ФОНТАН ── та же чаша (q_fountain.js): разошлась по старой трещине, а кусок, который держали скобы, выпал и лежит рядом. Живые ступни сгорели, от них штыри; костяные танцуют дальше,
+// и на выпавшем куске тоже. Жижа выкипела, набралась дождевая — в ней небо, и лицо вышло из воды: дышит само. Доктора нет, шапочка — на борту. a — от юга к востоку
+const FO = { Z: FQ.Z * FQ.K, SEAM: 7, GAP: [12, 13, 14] }, RAD = Math.PI / 180;                                         // камни борта — по швам JOINTS: трещина на 126°, выпало с 234 до 288
+const foHalf = deg => { const a = ((deg % 360) + 360) % 360; return a >= 126 && a < 234 ? 1 : 0; }, foOut = deg => { const a = ((deg % 360) + 360) % 360; return a >= 234 && a < 288; };
 function foShift(m, half) { const a = half ? -2.5 : 0.55; return m.push().move(Math.sin(a) * (half ? 1.2 : 0.5), half ? -0.5 : -1.1, Math.cos(a) * (half ? 1.2 : 0.5)).rotX(Math.cos(a) * (half ? 0.02 : 0.045)).rotZ(-Math.sin(a) * (half ? 0.02 : 0.045)); }   // половины чаши осели врозь
 const foBase = g => (g(0, FO.Z) + g(0, 4) + g(-20, FO.Z) + g(20, FO.Z)) / 4 - 0.3;
 export function buildRuinFountain(m, g = () => 0) {
-  const { Z, R, IN, H, N, GAP } = FO, y0 = foBase(g), stone = T(0.3, { id: m.id() }), rim = T(0.6, { id: m.id() }), cut = CUT(0, { id: m.id() }), foot = T(0.36, { id: m.id() });
-  const A = k => k / N * TAU, P = (a, r, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
-  // кусок борта: подошва, стенка, валик; на изломах — светлый срез
-  const arc = (a0, a1, e0, e1) => { m.quad(P(a0, R, -6), P(a1, R, -6), P(a1, R, 1.8), P(a0, R, 1.8), foot); m.quad(P(a0, R, 1.8), P(a1, R, 1.8), P(a1, R - 2, 2.8), P(a0, R - 2, 2.8), rim); m.quad(P(a0, R - 2, 2.8), P(a1, R - 2, 2.8), P(a1, R - 2, 6.2), P(a0, R - 2, 6.2), stone); m.quad(P(a0, R - 2, 6.2), P(a1, R - 2, 6.2), P(a1, R, 7), P(a0, R, 7), stone); m.quad(P(a0, R, 7), P(a1, R, 7), P(a1, R, H), P(a0, R, H), foot); m.quad(P(a0, R, H), P(a1, R, H), P(a1, IN, H), P(a0, IN, H), rim); m.quad(P(a1, IN, -1), P(a0, IN, -1), P(a0, IN, H), P(a1, IN, H), stone);
-    for (const [a, e] of [[a0, e0], [a1, e1]]) if (e) m.poly([P(a, R, -6), P(a, R, 1.8), P(a, R - 2, 2.8), P(a, R - 2, 6.2), P(a, R, 7), P(a, R, H), P(a, IN, H), P(a, IN, -6)], cut); };
+  const Z = FO.Z, y0 = foBase(g), ids = [m.id(), m.id()], cut = CUT(0, { id: m.id() }), stone = (a0, a1, f, ends) => rimStone(m, a0 * RAD, a1 * RAD, f, { tone: -0.14, crown: 0.2, ids, ends, cut }), rods = at => { const q = DANCE.find(v => v.at === at); onRim(m, at, () => q.feet.forEach(([, x, z], i) => m.tube([[x, -0.3, z], [x + 0.2, 0.9 + 0.5 * i, z], [x + 0.9 - 1.5 * i, 1.5, z + 0.4]], 0.15, 3, IRONW()))); };
   m.push().move(0, y0, Z);
-  for (const half of [0, 1]) { foShift(m, half); for (let k = 0; k < N; k++) if (!GAP.includes(k) && foHalf(k) === half) { const skew = k === FO.SEAM ? 0.03 : k === FO.SEAM - 1 ? -0.03 : 0; arc(A(k) + Math.max(0, skew), A(k + 1) + Math.min(0, skew), k === FO.SEAM || k === GAP[2] + 1, k === FO.SEAM - 1 || k === GAP[0] - 1); } m.pop(); }
-  // дно и вода: лужа по осевшей стороне, у другого края сухо
-  { const bot = m.ring(20, -0.4, IN + 0.6); m.poly(bot, T(0.24)); const w = Array.from({ length: 26 }, (_, k) => { const a = k / 26 * TAU, dry = Math.max(0, Math.cos(a - 2.2)), r = lerp(IN - 0.2, 13.4, dry ** 0.8) - Math.sin(a * 5 + 1) * 0.7 * dry; return P(a, r, 0.05); }); m.poly(w, { tone: 0.12, code: C.WATER, emis: 0, id: m.id() }); }
-  // подошва постамента — из воды
-  m.taper(-9.4, -9.4, 9.4, 9.4, -1, -8.6, -8.4, 8.8, 8.8, 1.7, { ...stone, skip: 'ud' }); m.poly([[-8.6, 1.7, 8.8], [8.8, 1.7, 8.8], [8.8, 1.7, -8.4], [-8.6, 1.7, -8.4]], T(0.5, { id: m.id() }));
+  for (const half of [0, 1]) { foShift(m, half); JOINTS.forEach((a, k) => { if (FO.GAP.includes(k) || foHalf(a) !== half) return; const e = k < 17 ? JOINTS[k + 1] : JOINTS[0] + 360; stone(a + (a === 126 ? 1.6 : 0), e - (e === 126 ? 1.6 : 0), 1, (a === 126 || a === 288 ? 'a' : '') + (e === 126 || e === 234 ? 'b' : '')); }); dancers(m, false, q => q.kind === 'bone' && !foOut(q.at) && foHalf(q.at) === half); for (const q of DANCE) if (q.kind !== 'bone' && foHalf(q.at) === half) rods(q.at); m.pop(); }
+  // дно, трещина по нему, вода, лицо; подошва постамента
+  m.poly(m.ring(18, 2.6, FQ.IN + 0.6), T(0.24)); m.poly([[24, 2.66, -16], [25.6, 2.66, -14.4], [1, 2.66, 1], [-25.4, 2.66, 5], [-25.6, 2.66, 1.4], [-1, 2.66, -1]], { ...HOLE, id: m.id() }); { const id = m.id(), N = 24; for (let k = 0; k < N; k++) { const [a, b] = [poolAt(k / N * TAU), poolAt((k + 1) / N * TAU)]; m.tri([a[0] * 0.96, 3, a[1] * 0.96], [b[0] * 0.96, 3, b[1] * 0.96], [0, 3, 0], { tone: 0.14, code: C.WATER, emis: 0, id }); } }
+  faceForm(m, { out: true }); m.taper(-9.2, -9.2, 9.2, 9.2, 1, -9, -8.9, 9.2, 9.1, 4.5, { ...T(0.3, { id: ids[0] }), skip: 'ud' }); m.poly([[-9, 4.5, 9.1], [9.2, 4.5, 9.1], [9.2, 4.5, -8.9], [-9, 4.5, -8.9]], T(0.5, { id: m.id() }));
   m.pop();
-  // выпавший кусок борта: лежит на боку, где упал; осколки
-  { const a = A(14.5), x = Math.sin(a) * 41, z = Z + Math.cos(a) * 41; m.push().move(x, g(x, z) + 1.6, z).rotY(a).rotX(0.62).move(0, -2, -R + 2); arc(-0.4, -0.14, true, false); arc(-0.14, 0.13, false, false); arc(0.13, 0.36, false, true); m.pop(); const q = dice(9); for (let k = 0; k < 6; k++) { const b = a + q(-0.42, 0.42), r = q(29, 35), px = Math.sin(b) * r, pz = Z + Math.cos(b) * r; m.push().move(px, g(px, pz), pz).rotY(q(0, 6)); chunk(m, q(1.6, 3.6), 60 + k, stone); m.pop(); } }
+  // выпавший кусок: лежит на боку, где упал; на нём — та же пара
+  { const a = 261 * RAD, x = Math.sin(a) * 43, z = Z + Math.cos(a) * 43; m.push().move(x, g(x, z) + 1.8, z).rotY(a).rotX(0.62).move(0, -2, -FQ.R + 2); stone(-27, 27, 3, 'ab'); { const q = DANCE[5]; onRim(m, q.at - 261, () => q.feet.forEach(([d, fx, fz, yaw, th], j) => { m.push().move(fx, 0, fz).rotY(yaw); boneFoot(m, d, th, false, 1.2 + j); m.pop(); })); } m.pop();
+    const q = dice(9), o = T(0.3, { id: ids[0] }); for (let k = 0; k < 6; k++) { const b = a + q(-0.42, 0.42), r = q(30, 36), px = Math.sin(b) * r, pz = Z + Math.cos(b) * r; m.push().move(px, g(px, pz), pz).rotY(q(0, 6)); chunk(m, q(1.6, 3.6), 60 + k, o); m.pop(); } }
   // очередь мелом по кругу: уцелело несколько черт
-  { const id = m.id(); for (let k = 0; k < 11; k++) { const a = 2.5 + k * 0.15 + (k > 6 ? 0.3 : 0), Q = (t, r) => { const x = Math.sin(t) * r, z = Z + Math.cos(t) * r; return [x, g(x, z) + 0.22, z]; }; m.quad(Q(a, 36.4), Q(a + 0.09, 36.4), Q(a + 0.09, 35), Q(a, 35), { ...BONE_D, id }); } }
-  drift(m, -12, 5.4, 26, 8, 3.2, { g, seed: 5, yaw: -0.3 }); mossPad(m, 27, -40, 6, { g, h: 2, seed: 2, tufts: 7 }); mossPad(m, -31, -30, 5, { g, h: 1.6, seed: 4, tufts: 6 });
+  { const id = m.id(); for (let k = 0; k < 11; k++) { const a = 2.5 + k * 0.15 + (k > 6 ? 0.3 : 0), Q = (t, r) => { const x = Math.sin(t) * r, z = Z + Math.cos(t) * r; return [x, g(x, z) + 0.22, z]; }; m.quad(Q(a, 37.4), Q(a + 0.1, 37.4), Q(a + 0.1, 36.8), Q(a, 36.8), { ...BONE_D, id }); } }
+  drift(m, -12, 8.4, 26, 8, 3.2, { g, seed: 5, yaw: -0.3 }); mossPad(m, 29, -41, 6, { g, h: 2, seed: 2, tufts: 7 }); mossPad(m, -32, -32, 5, { g, h: 1.6, seed: 4, tufts: 6 });
   return m;
 }
-// монеты странника (дело «МОНЕТА»): сколько бросил, столько и лежит — на дне, каждая пятая на борту. Последняя летит от руки, крутится и ложится, как прежде
+// монеты странника (дело «МОНЕТА»): сколько бросил, столько и лежит — на дне, каждая пятая на борту. Последняя летит от руки, крутится и ложится, как прежде. И дыхание: от лица по воде идёт круг
 let SPOTS = null;
-const coinPlaces = () => (SPOTS ||= fountainCoinSpots().map(([x, z, rot], i) => { const a0 = Math.atan2(x, z + 16), r = Math.hypot(x, z + 16) * 1.4; if (i % 5 !== 2) return { a: a0, r, rot, rim: false }; let a = (a0 + TAU) % TAU; if (FO.GAP.includes(Math.floor(a / TAU * FO.N)) || FO.GAP.includes(Math.floor(a / TAU * FO.N) + 1)) a += 1.7; return { a, r: 25.6 + (i % 3) * 0.4, rot, rim: true }; }));
+const coinPlaces = () => (SPOTS ||= fountainCoinSpots().map(([x, z, rot], i) => { const a0 = Math.atan2(x, z - FQ.Z), r = Math.hypot(x, z - FQ.Z) * FQ.K; if (i % 5 !== 2) return { a: a0, r, rot, rim: false }; let a = (a0 + TAU) % TAU; if (a > 228 * RAD && a < 294 * RAD) a += 1.7; return { a, r: 27.6 + (i % 3) * 0.4, rot, rim: true }; }));
 export function liveRuinFountain(m, tk, E = {}, g = () => 0) {
-  const n = Math.min(E.done || 0, COINS_SHOWN); if (!n) return;
-  const ink = T(0.82, { id: m.id() }), c = coinAt(E.deed), busy = c && E.deed < COIN.FALL + COIN.SPIN, y0 = foBase(g), S = coinPlaces(), disc = () => m.poly(m.ring(7, 0, 0.8), ink);
-  m.push().move(0, y0, FO.Z);
+  const y0 = foBase(g), dx = (E.x ?? 0) - FQ.FACE[0], dz = (E.z ?? 60) - FO.Z - FQ.FACE[1]; m.push().move(0, y0, FO.Z);
+  if (dx * dx + dz * dz < 22500) { const u = (tk / 60 / 4.8) % 1, k = Math.sin(Math.PI * Math.min(1, u * 1.3)), r = 3.6 + 4 * u, n = 16; for (let i = 0; i < n && u < 0.77; i++) { const P = (a, q) => { const x = FQ.FACE[0] + Math.sin(a) * q, z = FQ.FACE[1] + Math.cos(a) * q; return [x, 3.06, z]; }, a = i / n * TAU, b = a + TAU / n, c = P(a, r), e = poolAt(Math.atan2(c[0], c[2])); if (Math.hypot(c[0], c[2]) < Math.hypot(...e) * 0.93 && Math.max(Math.abs(c[0]), Math.abs(c[2])) > 9.6) m.quad(P(a, r), P(b, r), P(b, r - 0.25), P(a, r - 0.25), { tone: 0.3, code: C.GROUND, emis: 0.34 * k, id: 0 }); } }
+  const n = Math.min(E.done || 0, COINS_SHOWN), ink = T(0.82, { id: m.id() }), c = coinAt(E.deed), busy = c && E.deed < COIN.FALL + COIN.SPIN, S = n ? coinPlaces() : [], disc = () => m.poly(m.ring(7, 0, 0.66), ink);
   for (let i = 0; i < n; i++) {
-    const { a, r, rot, rim } = S[i], x = Math.sin(a) * r, z = Math.cos(a) * r, y = rim ? FO.H + 0.07 : 0.12, last = i === n - 1 && busy; if (rim) foShift(m, foHalf(Math.floor(a / TAU * FO.N)));
-    if (last && c.fly) { const ex = E.x ?? x, ez = (E.z ?? 30) - FO.Z, d = Math.hypot(ex, ez) || 1, sx = ex / d * 30, sz = ez / d * 30, u = c.u; m.push().move(lerp(sx, x, u), lerp(13, y, u) + Math.sin(Math.PI * u) * (x * sx + z * sz < 0 ? 46 : 9), lerp(sz, z, u)).rotY(c.spin).rotZ(c.tilt); disc(); m.pop(); }
+    const { a, r, rot, rim } = S[i], x = Math.sin(a) * r, z = Math.cos(a) * r, y = rim ? FQ.TOP + 0.07 : 2.72, last = i === n - 1 && busy; if (rim) foShift(m, foHalf(a / RAD));
+    if (last && c.fly) { const ex = E.x ?? x, ez = (E.z ?? 30) - FO.Z, d = Math.hypot(ex, ez) || 1, sx = ex / d * 31, sz = ez / d * 31, u = c.u; m.push().move(lerp(sx, x, u), lerp(14, y, u) + Math.sin(Math.PI * u) * (x * sx + z * sz < 0 ? 56 : 9), lerp(sz, z, u)).rotY(c.spin).rotZ(c.tilt); disc(); m.pop(); }
     else { m.push().move(x, y + (last ? 0.7 * Math.sin(c.tilt) : 0), z).rotY(rot + (last ? c.spin : 0)).rotZ(last ? c.tilt : 0); disc(); m.pop(); }
     if (rim) m.pop();
   }
   m.pop();
 }
-// целое: постамент со словом и ангел без головы. Одно крыло светлее — его протирают
-export const STONE_WORD = 'ПОМНИ';
+// целое: тот же постамент со словом и тот же ангел — труба у губ, которых нет. Отбитое крыло лежит в чаше, чистое: его протирают. Шапочка — на борту, против лица
 export function wholeFountain(m, g = () => 0) {
-  m.push().move(0, foBase(g) + 1.72, FO.Z);
-  m.box(-7.6, 0, -7.2, 7.6, 2, 7.2, T(0.36)); m.taper(-7.2, -6.8, 7.2, 6.8, 2, -6.6, -6.2, 6.6, 6.2, 3, T(0.5)); m.box(-6.6, 3, -6.2, 6.6, 13.4, 6.2, T(0.34)); m.taper(-6.6, -6.2, 6.6, 6.2, 13.4, -7.8, -7.4, 7.8, 7.4, 14.6, T(0.5)); m.box(-7.8, 14.6, -7.4, 7.8, 16, 7.4, T(0.42));
-  { setType(m, (u, v, n) => [u, 6.7 + v, 6.27 + n], STONE_WORD, { ...PAINT.white, id: m.id() }, { face: 'fat', h: 2.5, x: 0, y: 0, align: 'c', fit: 11.4, n: 0 }); m.quad([-6, 5.2, 6.25], [6, 5.2, 6.25], [6, 5.4, 6.25], [-6, 5.4, 6.25], T(0.6)); }
-  // ангел: ряса складками — каждая складка своей гранью; шея — скол; левая рука протянута, правой по локоть нет
-  m.push().move(0, 16, 0); const n = 12, J = [[0, 5.1, 4.2], [2.6, 4.3, 3.5], [8, 3.4, 2.7], [12.2, 2.7, 2], [15.6, 3.6, 2.3], [18.4, 3.9, 2], [19.6, 2, 1.5]], pt = (j, k) => { const [y, rx, rz] = J[j], a = k / n * TAU, f = (k % 2 ? 1 : 0.8) + (j > 3 ? (k % 2 ? 0 : 0.17) : 0); return [Math.sin(a) * rx * f, y, Math.cos(a) * rz * f]; };
-  for (let k = 0; k < n; k++) { const o = T(k % 2 ? 0.36 : 0.26, { id: m.id() }); for (let j = 0; j < J.length - 1; j++) m.quad(pt(j, k), pt(j, k + 1), pt(j + 1, k + 1), pt(j + 1, k), o); }
-  m.lathe([[1.3, 19.2], [1.25, 21]], 8, { smooth: true, ...T(0.4) }); m.poly([[-1.25, 21.5, 0.3], [-0.5, 20.8, 1.2], [0.9, 21, 1], [1.3, 21.9, -0.1], [0.4, 22.1, -1.1], [-0.9, 21.7, -0.9]], CUT(0.1));
-  m.tube([[-3.5, 17.6, 0], [-4.8, 13.4, 1.8], [-3.4, 11.8, 5.6]], u => 1.25 - 0.4 * u, 6, T(0.44)); m.box(-4.4, 11.2, 5.4, -2.4, 11.9, 7.6, T(0.6)); m.tube([[3.5, 17.6, 0], [4.7, 14, 0.8]], 1.2, 6, T(0.34)); m.poly(m.ring(6, 0, 1.15).map(([x, , z]) => [4.75 + x * 0.9, 13.9 + x * 0.3, 0.85 + z]), CUT());
-  // крылья: кость крыла и перья в два ряда; левое — протёртое, у правого остались верхние перья
-  for (const s of [-1, 1]) { const clean = s < 0, tone = clean ? 0.94 : 0.3, B = [[1.4, 16.4, -1.9], [4.6, 22.6, -3.2], [8.6, 25.6, -3.8], [11.6, 24.4, -3.6]], at = u => { const v = u * 3, i = Math.min(2, Math.floor(v)); return B[i].map((c, j) => lerp(c, B[i + 1][j], v - i)); }, F = clean ? 8 : 4;
-    m.tube((clean ? B : [B[0], B[1], [6.9, 24.4, -3.5]]).map(([x, y, z]) => [s * x, y, z]), u => 1.1 - (clean ? 0.5 : 0.2) * u, 5, T(clean ? 0.96 : 0.36, { cap: true }));
-    for (const [row, len, wd, dz] of [[0, 1, 1.3, 0], [1, 0.5, 1.45, 0.5]]) for (let k = 0; k < F; k++) { const u = (k + 0.5) / 8, [x, y, z] = at(u), L = (row ? 8 : 8 + 10 * Math.sin(u * 2.2)) * (row ? 0.75 : 1) * (clean ? 1 : 0.9 - k * 0.12), lean = (u - 0.25) * 0.55, ex = x + Math.sin(lean) * L, ey = y - Math.cos(lean) * L, o = T(tone - (k % 2) * (clean ? 0.12 : 0.06), { id: m.id() }), Q = (px, py) => [s * px, py, z + dz + 0.02 * k]; m.poly([Q(x - wd, y - 0.4), Q(x + wd, y - 0.4), Q(ex + wd * 0.9, ey + 1.6), Q(ex, ey), Q(ex - wd * 0.9, ey + 1.6)], o); } }
-  m.pop();
-  mossPad(m, 6, -6, 3.2, { y: 1.8, h: 1, seed: 7, tufts: 5 }); m.pop();
-  // шапочка доктора — на борту: скелета под ней больше нет
-  m.push().move(0, foBase(g), FO.Z); foShift(m, 0); m.move(Math.sin(0.42) * 26, FO.H, Math.cos(0.42) * 26).rotY(0.3); m.lathe([[1.35, 0], [1.6, 1.3]], 8, { ...T(0.8) }); m.poly(m.ring(8, 1.3, 1.6), BONE); { const o = { ...RED_S, id: m.id() }; m.quad([-0.5, 0.5, 1.56], [0.5, 0.5, 1.56], [0.5, 0.8, 1.6], [-0.5, 0.8, 1.6], o); m.quad([-0.15, 0.15, 1.52], [0.15, 0.15, 1.52], [0.15, 1.15, 1.62], [-0.15, 1.15, 1.62], o); } m.pop(); m.pop();
+  m.push().move(0, foBase(g), FO.Z); pedestalForm(m, { y0: 4.5, cut: false }); m.push().move(0, FQ.BASE, 0); angelForm(m, { wet: false }); m.pop(); lostWing(m, false);
+  foShift(m, 0); onRim(m, 46, () => { m.move(0.2, 0, 0).rotY(-1.9).scale(1.5); capForm(m); }); m.pop(); m.pop();
 }
-const FOUNTAIN_FEET = [...Array.from({ length: 17 }, (_, i) => { const k = i < 13 ? i : i + 3, a = (k + 0.5) / 20 * TAU; return [Math.sin(a) * 25.4, FO.Z + Math.cos(a) * 25.4, 3.7]; }), [Math.sin(14.5 / 20 * TAU) * 40.5, FO.Z + Math.cos(14.5 / 20 * TAU) * 40.5, 6.4]].map(f => f.map(v => +v.toFixed(2)));
+const FOUNTAIN_FEET = [...Array.from({ length: 16 }, (_, i) => { const a = (288 + 5 + i * 20.2) * RAD; return [Math.sin(a) * 27.6, FO.Z + Math.cos(a) * 27.6, 4]; }), [Math.sin(261 * RAD) * 42.4, FO.Z + Math.cos(261 * RAD) * 42.4, 6.4]].map(f => f.map(v => +v.toFixed(2)));
 
-// ── ТОРГОВЫЙ АВТОМАТ ── ушёл в песок по грудь и накренился: торчат верх, экран и полка за выбитым стеклом. Экран тёмный, по стеклу трещины. Из песка рядом —
-// колесо велосипеда: крутить больше нечего
-const VM = { x: -3, z: -13, yaw: 0.34, sink: 25.5 };
+// ── ТОРГОВЫЙ АВТОМАТ ── тот же кузов (q_vending.js): ушёл в песок по грудь и накренился. Мелкие строки правил, что висели над головой, теперь против глаз, а глазок — у самой земли: на песок
+// ложится полоса дня. Под песком всё включено: оттуда слышно ту же птицу, и когда она пролетает, по полосе проходит её тень. Спираль вынесло наружу вместе со стеклом, и яблоко упало — печёное.
+// Велосипед поставило на дыбы; колесо в воздухе крутит ветер
+const VMR = { x: 1.4, z: -8.2, yaw: 0.16, sink: 20.1, rz: 0.12, rx: -0.05 }, vmIn = (m, g) => m.push().move(VMR.x, g(VMR.x, VMR.z) - VMR.sink, VMR.z).rotY(VMR.yaw).rotZ(VMR.rz).rotX(VMR.rx).move(-VM.xc, 0, 8.2), vmAt = (g, p) => { const q = new Mesh(); vmIn(q, g); return q.V(...p); };
+const VMB = { x: -21.4, z: -5.4, yaw: 0.22, a: -1.24 }, vmBike = (m, g) => m.push().move(VMB.x, g(VMB.x, VMB.z) - 1.6, VMB.z).rotY(VMB.yaw).rotZ(VMB.a).move(-BK.bb[0], -BK.bb[1], -BK.z);
+// песок у спины — ровно до глазка, и перед ним промоина; u — вдоль спины от глазка, v — от неё; lit — по самому верху, что бы там ни было: песок или земля
+const vmSand = g => { const e = vmAt(g, [VM.HOLE[0], VM.HOLE[1], VM.zb]), c = Math.cos(VMR.yaw), s = Math.sin(VMR.yaw); return (u, v, lit = 0) => { const x = e[0] + u * c - v * s, z = e[2] + u * -s - v * c + 0.9, a = Math.abs(u), h = e[1] + 0.5 + 0.34 * Math.sin(u * 0.5) * clamp(a / 3, 0, 1) - 0.06 * a - 1.25 * Math.exp(-((u / 1.9) ** 2) - v / 7), y = lerp(g(x, z) - 0.2, Math.max(h, g(x, z) + 0.2), Math.max(0, 1 - v / 13) ** 1.5); return [x, lit ? Math.max(y, g(x, z)) + 0.07 + 0.01 * v : y, z]; }; };
 export function buildRuinVending(m, g = () => 0) {
-  const body = T(0.26, { id: m.id() }), edge = T(0.5, { id: m.id() }), dark = { ...HOLE, id: m.id() };
-  m.push().move(VM.x, g(VM.x, VM.z) - VM.sink, VM.z).rotY(VM.yaw).rotZ(0.13).rotX(-0.1);
-  m.box(-14, 14, -8, 14, 51, 8, { ...body, skip: 'dfu' }); m.box(-14.7, 51, -8.7, 14.7, 53, 8.7, T(0.27, { id: m.id() }));
-  // лицо: щит, в нём табло, экран, полка, окошко
-  { const H = [[-12, 10.4, 45.6, 50], [-12, 2.4, 33.4, 44], [-12, 2.4, 14, 31.4], [5, 11.6, 20, 25]], X = [-14, -12, 2.4, 5, 10.4, 11.6, 14]; for (let i = 0; i < X.length - 1; i++) { const c = (X[i] + X[i + 1]) / 2; let y = 14; for (const [, , a, b] of H.filter(([p, q]) => c > p && c < q).sort((p, q) => p[2] - q[2])) { if (a > y) m.quad([X[i], y, 8], [X[i + 1], y, 8], [X[i + 1], a, 8], [X[i], a, 8], body); y = b; } m.quad([X[i], y, 8], [X[i + 1], y, 8], [X[i + 1], 51, 8], [X[i], 51, 8], body); }
-    for (const [a, b, c, d] of H) { const z = 6.6; m.quad([a, c, z], [b, c, z], [b, d, z], [a, d, z], dark); m.quad([a, c, z], [a, c, 8], [a, d, 8], [a, d, z], edge); m.quad([b, c, 8], [b, c, z], [b, d, z], [b, d, 8], edge); m.quad([a, c, 8], [b, c, 8], [b, c, z], [a, c, z], edge); m.quad([a, d, z], [b, d, z], [b, d, 8], [a, d, 8], edge); } }
-  setType(m, (u, v, n) => [-9.6 + u, 46.2 + v, 6.7 + n], 'ОБМЕН', { ...PAINT.lime, id: m.id() }, { face: 'poster', h: 3.3, x: 0, y: 0, fit: 15, n: 0 });                                                    // «под копотью» — дословно из осмотра
-  // трещины по экрану: от удара лучами
-  { const o = { ...BONE_D, id: m.id() }, c = [-7.4, 39.6], z = 6.75, ln = (a, b, w = 0.13) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * w, ny = dx / l * w; m.quad([a[0] - nx, a[1] - ny, z], [b[0] - nx, b[1] - ny, z], [b[0] + nx, b[1] + ny, z], [a[0] + nx, a[1] + ny, z], o); }, E = [[-12, 42.6], [-8.6, 44], [-1.4, 44], [2.4, 40.8], [2.4, 35.6], [-4.2, 33.4], [-10.2, 33.4], [-12, 37]], mid = (e, u) => [lerp(c[0], e[0], u), lerp(c[1], e[1], u)]; E.forEach((e, i) => { const k = mid(e, 0.5); k[0] += (i % 2 ? 0.5 : -0.4); ln(c, k, 0.18); ln(k, e); const n = E[(i + 1) % E.length]; if (i % 3 !== 2) ln(mid(e, 0.3), mid(n, 0.3)); }); }
-  // полка: пусто, осколки стекла по раме; кнопки; ярлык сорван
-  { const gl = T(0.62, { id: m.id() }), z = 7.4; for (const t of [[[-12, 31.4], [-12, 25], [-9.4, 31.4]], [[2.4, 31.4], [2.4, 22], [-1.6, 31.4]], [[-6, 31.4], [-3, 31.4], [-4.2, 28.4]]]) m.tri(...t.map(([x, y]) => [x, y, z]), gl); m.box(-12, 25.4, 2, 2.4, 26, 6.6, T(0.44)); const b = T(0.66, { id: m.id() }); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) if (r + c !== 3) m.box(5.4 + c * 2.1, 28 + r * 2.2, 8, 6.7 + c * 2.1, 29.3 + r * 2.2, 8.4, b); m.quad([5, 37.4, 8.06], [11.4, 36.8, 8.06], [11.2, 41, 8.06], [5.2, 43.4, 8.06], T(0.7)); }
-  { const o = T(0.12, { id: m.id() }); for (let k = 0; k < 4; k++) m.quad([14.05, 38 + k * 2.4, 5], [14.05, 38 + k * 2.4, -4], [14.05, 39.2 + k * 2.4, -4], [14.05, 39.2 + k * 2.4, 5], o); }
+  vmIn(m, g); body(m, { k: 0.34, from: 17 }); chrome(m, 0.5, 15); signbox(m, 0.5); screen(m, 0.4); showcase(m, { k: 0.5, coils: false }); column(m, 0.5, 20); setType(m, TOP, 'ОБМЕН', { ...PAINT.lime, id: m.id() }, { face: 'poster', h: 2.9, x: 0, y: -1.5, align: 'c', track: 0.34, sx: 1.2, n: 0.03 });
+  // экран лопнул от жара: трещины от угла к углу
+  { const o = { ...BONE_D, id: m.id() }, at = (x, y) => SCREEN.at(x, y, 0.1), ln = (a, b, w = 0.1) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * w, ny = (b[0] - a[0]) / l * w; m.quad(at(a[0] - nx, a[1] - ny), at(b[0] - nx, b[1] - ny), at(b[0] + nx, b[1] + ny), at(a[0] + nx, a[1] + ny), o); }, c = [-4.4, 40], E = [[-7.4, 42.4], [-4, 42.9], [0.9, 42.2], [1.6, 38.6], [-0.6, 35.6], [-5, 35.4], [-7.6, 37.6]]; E.forEach((e, i) => { const k = [lerp(c[0], e[0], 0.5) + (i % 2 ? 0.5 : -0.4), lerp(c[1], e[1], 0.5)]; ln(c, k, 0.14); ln(k, e); if (i % 3 !== 2) ln(k, [lerp(c[0], E[(i + 1) % 7][0], 0.5), lerp(c[1], E[(i + 1) % 7][1], 0.5)]); }); }
+  for (const [y, c, n] of [[27.6, 0, 1], [27.6, 2, 1.5], [22.5, 0, 1.5]]) coil(m, [-6.9, -3, 0.9][c], y + 1.72, -4, 0.6, 1.52, n, c, { ...T(0.5), id: m.id() }, 8);
+  // день из-под песка: в глазке светло; латунь кольца; дверца мастера закрыта
+  door(m, 0.5); { const [hx, hy, hr] = VM.HOLE, n = 16, R = r => Array.from({ length: n }, (_, i) => [hx - Math.sin(i / n * TAU) * r, hy + Math.cos(i / n * TAU) * r, VM.zb]), A = R(hr + 0.6), B = R(hr), o = { ...T(0.9), id: m.id() }; m.quad([hx + 2, hy - 2, VM.zb + 0.3], [hx - 2, hy - 2, VM.zb + 0.3], [hx - 2, hy + 2, VM.zb + 0.3], [hx + 2, hy + 2, VM.zb + 0.3], { ...DAY, id: m.id() }); for (let i = 0; i < n; i++) { const k = (i + 1) % n; m.quad([A[i][0], A[i][1], VM.zb - 0.3], [A[k][0], A[k][1], VM.zb - 0.3], [B[k][0], B[k][1], VM.zb - 0.3], [B[i][0], B[i][1], VM.zb - 0.3], o); } }
   m.pop();
-  // песок: лёг к лицу и к боку
-  drift(m, 1, -3.4, 40, 12, 6, { g, seed: 3, yaw: VM.yaw }); drift(m, -19, -13, 22, 9, 5, { g, seed: 8, yaw: -1.2 }); mossPad(m, 13, -20, 6, { g, h: 2, seed: 4, tufts: 7 });
-  // велосипед: одно колесо стоит из песка, другое лежит; руль
-  { const o = T(0.44, { id: m.id() }), ring = (r, y, rad) => m.tube(Array.from({ length: 19 }, (_, k) => [Math.sin(k / 18 * TAU) * r, y + Math.cos(k / 18 * TAU) * r, 0]), rad, 4, o), sp = r => { for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + 0.3; m.tube([[0, 0, 0], [Math.sin(a) * r, Math.cos(a) * r, 0]], 0.12, 3, o); } };
-    m.push().move(-33, g(-33, 0) + 1.4, 0).rotY(0.5).rotX(0.22); ring(6.2, 0, 0.42); sp(6.1); m.tube([[0, 0, 0], [3, 8.4, 0.4], [3.4, 11.6, 0.4]], 0.4, 4, o); m.tube([[1.6, 11.4, -3.4], [3.4, 11.6, 0.4], [2, 11.4, 4]], 0.36, 4, o); m.tube([[3, 8.4, 0.4], [12, 4.4, 1], [15, -2, 1.4]], 0.4, 4, o); m.tube([[12, 4.4, 1], [12.6, 9, 1]], 0.34, 4, o); m.box(10.6, 8.8, 0, 15, 9.8, 2.2, T(0.2)); m.pop();
-    m.push().move(-24, g(-24, 11) + 0.9, 11).rotX(Math.PI / 2 - 0.12); ring(6, 0, 0.42); sp(5.9); m.pop(); }
+  // песок: у лица и у левого бока — языком, сзади — ровно до глазка
+  drift(m, 2, 1.6, 42, 13, 3.4, { g, seed: 3, yaw: VMR.yaw }); drift(m, -14, -9, 22, 10, 5.4, { g, seed: 8, yaw: -1.4 }); drift(m, 19, -10, 20, 9, 2.6, { g, seed: 5, yaw: 1.72 });
+  { const P = vmSand(g), id = m.id(), o = { tone: KIT.sand ?? 0.5, code: C.GROUND, emis: 0, id }, U = [-27, -20, -14, -9, -5, -2.8, -1.3, 0, 1.3, 2.8, 5, 9], V = [0, 1.6, 4, 8, 13]; for (let i = 0; i + 1 < U.length; i++) for (let j = 0; j + 1 < V.length; j++) m.quad(P(U[i], V[j]), P(U[i + 1], V[j]), P(U[i + 1], V[j + 1]), P(U[i], V[j + 1]), o);
+    // полоса дня по промоине: чем дальше, тем шире и слабее
+    const L = [0, 1.5, 3, 4.6, 6.4, 8.6, 11.2, 14], w = v => 0.9 + 0.13 * v; for (let i = 0; i + 1 < L.length; i++) for (const s of [-1, 0]) { const Q = (a, v) => P(a * w(v), v, 1); m.quad(Q(s, L[i]), Q(s + 1, L[i]), Q(s + 1, L[i + 1]), Q(s, L[i + 1]), { tone: 0, code: C.GROUND, emis: [0.96, 0.9, 0.76, 0.6, 0.43, 0.27, 0.14][i], id }); } }
+  mossPad(m, 16, -23, 5, { g, h: 1.6, seed: 4, tufts: 7 });
+  // спираль, которую вынесло, и яблоко на песке
+  { const a = vmAt(g, [-3, 24.4, 0.4]), b = [-4.6, g(-4.6, 12.4) + 0.7, 12.4], N = 30; m.tube(Array.from({ length: N + 1 }, (_, i) => { const u = i / N, t = u * 6.5 * TAU, r = 1.5 - 0.5 * u; return [lerp(a[0], b[0], u) + Math.cos(t) * r, lerp(a[1], b[1], u) - 1.6 * Math.sin(Math.PI * u) * u + Math.abs(Math.sin(t)) * r * 0.9, lerp(a[2], b[2], u) + 0.3 * Math.sin(t)]; }), 0.13, 3, T(0.5)); }
+  { const x = -6.9, z = 14.2; m.push().move(x, g(x, z) + 1.1, z).rotZ(1.1).rotX(0.5); m.lathe([[0.1, -1], [0.66, -1.06], [1.16, -0.3], [1.1, 0.46], [0.6, 0.94], [0.1, 0.62]], 9, { ...T(0.07), id: m.id() }); m.tube([[0, 0.6, 0], [0.2, 1.7, 0.1]], 0.12, 3, T(0.4)); m.pop(); }
+  vmBike(m, g); bike(m, () => -0.9, 0.9, true); m.pop();
   return m;
 }
-// целое: табличка правил на стойке. Четыре строки; от последней черта ведёт к первой; ниже, мельче — ещё три и окно на лес
-const RULES = { x: -23, z: 6, yaw: 1.14 };
-export function wholeVending(m, g = () => 0) {
-  const { x, z, yaw } = RULES; m.push().move(x, g(x, z), z).rotY(yaw); m.box(-1.1, -5, -2.4, 1.1, 20, -0.4, T(0.22)); m.box(-6, -1, -4, 6, 1.2, 2, T(0.4)); for (const s of [-1, 1]) m.tube([[s * 1, 11, -1.4], [s * 5, 15.6, -2]], 0.45, 4, T(0.3));
-  m.move(0, 17.6, 0).rotX(-0.2).scale(0.84); m.box(-9.6, -9.4, -0.7, 9.6, 9.4, 0.5, T(0.42)); m.quad([-9, -8.8, 0.56], [9, -8.8, 0.56], [9, 8.8, 0.56], [-9, 8.8, 0.56], T(0.08));
-  const o = { ...BONE, id: m.id() }, f = { ...BONE_D, id: m.id() }, z1 = 0.64, bar = (a, b, y, h, ink = o) => m.quad([a, y, z1], [b, y, z1], [b, y + h, z1], [a, y + h, z1], ink);
-  bar(-7.6, 3.4, 6.5, 1.1); [[4.4, 5.2], [2.3, 5.6], [0.2, 4.6], [-1.9, -1]].forEach(([y, b]) => { bar(-7.6, -6.7, y, 0.9); bar(-5.6, b, y, 0.9); });
-  m.tube([[-0.2, -1.45, z1], [6.4, -1.5, z1], [7.6, 0, z1], [7.6, 3.4, z1], [6.6, 4.8, z1], [6, 4.85, z1]], 0.17, 3, o); m.tri([5.4, 4.85, z1], [6.8, 5.6, z1], [6.8, 4.1, z1], o);                                                                   // «см. п. 1»
-  bar(-7.6, 7.6, -3.2, 0.18, f); for (const [y, b] of [[-4.7, 0.6], [-6.1, 1.4], [-7.5, -1.8]]) bar(-7.6, b, y, 0.55, f);                                    // ниже, мельче
-  { const w = T(0.7, { id: m.id() }); for (const [a, b, c, d] of [[2.6, -7.9, 7.6, -7.6], [2.6, -4.1, 7.6, -3.8], [2.6, -7.9, 2.9, -3.8], [7.3, -7.9, 7.6, -3.8], [4.95, -7.9, 5.2, -3.8]]) m.quad([a, b, z1], [c, b, z1], [c, d, z1], [a, d, z1], w); for (const [cx, r] of [[3.9, 0.85], [6.3, 1]]) { bar(cx - 0.12, cx + 0.12, -7.6, 1.2, f); m.poly(Array.from({ length: 9 }, (_, k) => [cx + Math.sin(k / 9 * TAU) * r, -5.8 + Math.cos(k / 9 * TAU) * r, z1]), f); } }   // комната с окном на лес
-  m.pop(); mossPad(m, x + 1, z + 3, 4.4, { g, h: 1.2, seed: 5, tufts: 6 });
+// колесо крутит ветер; из-под песка — птица: мелькнула в глазке, и по полосе света прошла её тень
+export function liveRuinVending(m, tk, E = {}, g = () => 0, mem = {}) {
+  const t = tk / 60, dt = mem.t === undefined ? 0 : clamp(t - mem.t, 0, 0.3); mem.t = t; mem.w = lerp(mem.w ?? 0.5, 0.25 + 4.5 * (E.wind || 0), 1 - Math.exp(-dt * 0.5)); mem.a = (mem.a || 0) + mem.w * dt; vmBike(m, g); wheel(m, BK.x, BK.r - 0.9, BK.z, BK.r, { bare: true, turn: mem.a }); m.pop();
+  const [hx, hy, hr] = VM.HOLE, u = birdAt(t); if (u !== null && u > 0.44 && u < 0.62) { vmIn(m, g); const q = lerp(1.6, -1.6, (u - 0.44) / 0.18); m.poly([[hx + q + 0.9, hy + hr * 0.5, VM.zb - 0.06], [hx + q, hy + hr * 0.95, VM.zb - 0.06], [hx + q - 0.9, hy + hr * 0.55, VM.zb - 0.06], [hx + q, hy + hr * 0.3, VM.zb - 0.06]], { tone: 0, code: C.SHADE, emis: 0, id: m.id() }); m.pop();
+    const P = mem.sand ||= vmSand(g), k = (u - 0.44) / 0.18, f = Math.sin(k * 21), Q = (a, v) => { const q = P(a + 2.6 - 5.2 * k, v, 1); q[1] += 0.06; return q; }, o = { tone: 0, code: C.GROUND, emis: 0.1, id: 0 }; m.poly([Q(0.8, 3.5), Q(0.1, 3.75), Q(-0.85, 3.7), Q(-0.7, 3.5), Q(-0.85, 3.3), Q(0.1, 3.25)], o); for (const s of [-1, 1]) m.poly([Q(0.4, 3.5), Q(-0.25, 3.5 + s * (1.45 + 0.45 * f)), Q(-0.3, 3.5)], o); }
+  const b = Math.floor(t / RIDE.BIRD); if (b !== mem.b) { if (mem.b !== undefined && !E.seam && !E.paper) { const p = vmAt(g, [hx, hy, VM.zb]); chirp(E, p[0], p[2], { R: 64, lv: 0.05, top: 1500 }); } mem.b = b; }
 }
-const VENDING_FEET = [[-17, 13, -24, -4], [-3, -6, 7], [-33, 0, 3]];
+// целое: табличка правил, где и была, — на лице. Четыре строки закопчены; ниже, мельче — целы
+export function wholeVending(m, g = () => 0) { vmIn(m, g); TOWN_INK.rules(m, FACE(VM.xc + 2.05, 33.7, 0.1), true); m.pop(); }
+const VENDING_FEET = [[-12.5, 14, -19, 0.6], [VMB.x - 1.6, VMB.z + 0.6, 4.4]], RULES_AT = (() => vmAt(() => 0, [9, 38, 1.8]))();
 
 // ── РЖАВЫЙ ТРУБОПРОВОД ── звенья разошлись по швам и лежат враздробь: одно ещё держится концом на опоре, одно откатилось, одно вскрыто — края внутрь.
 // Опоры стоят и держат воздух. Дальше, к озеру, — тонкие трубы по тем же местам, где лежали (src/world/town.js PIPES), только уже не на опорах
@@ -456,7 +444,7 @@ export function buildRuinRaven(m, g = () => 0) {
     for (let k = 0; k < 22; k++) { const s = k % 2 ? 1 : -1; twig(k / 22 * TAU + q(-0.1, 0.1), s * q(0.5, 0.9), q(0, 4), q(9, 13.5), rOut, q(1, 6), q(0.34, 0.52), k % 3 ? st : lt); }
     for (let k = 0; k < 11; k++) { const a = k / 11 * TAU + q(0, 0.3), r = q(15.4, 17); m.tube([0, 1, 2, 3].map(i => P(a + i * 0.3, r + (i === 3 ? q(1, 4) : 0), 10.6 + q(-0.7, 1.2) + (i === 3 ? q(-1, 3) : 0))), q(0.4, 0.6), 3, k % 2 ? lt : st); }
     for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + q(0, 0.4), y = q(4.4, 9.4); m.tube([0, 1, 2].map(i => P(a + i * 0.33, rIn(y + i * 0.4) - 0.5, y + i * 0.4 + 0.3)), 0.36, 3, lt); }
-    for (const [a, y] of [[0.4, 7], [2.5, 4], [4.3, 8]]) m.tube(Array.from({ length: 7 }, (_, k) => P(a + k * 0.2, rOut(y) + 1 + (k % 2) * 1.6, y + (k % 2 ? 1.8 : -1.2))), 0.2, 3, wr); m.pop(); }
+    for (const [a, y] of [[0.4, 7], [2.5, 4], [4.3, 8]]) m.tube(Array.from({ length: 7 }, (_, k) => P(a + k * 0.2, rOut(y) + 1 + (k % 2) * 1.6, y + (k % 2 ? 1.8 : -1.2))), 0.2, 3, wr); fallenSpikes(m, rOut, 17, 0.5, 10.2); m.pop(); }
   // что высыпалось: блокнот, две кассеты с плёнкой, листы — дорожкой к тропе
   { const id = m.id(), pg = { ...BONE_D, id }, cs = T(0.12, { id: m.id() }), ln = T(0.66, { id: m.id() }); for (const [x, z, a, w] of [[30, 17, 0.4, 2.6], [22, 12, 1.2, 2.3], [15, 19, 2.2, 2.5], [37, 24, 0.9, 2.4], [-14, 16, 0.6, 2.2]]) { m.push().move(...gy(x, z, 0.3)).rotY(a).rotX(0.05); m.quad([-w, 0, 3.2], [w, 0.4, 3.2], [w, 0.1, -3.2], [-w, 0.5, -3.2], pg); m.pop(); }
     for (const [x, z, a, t] of [[27, 8, 0.7, 0.1], [33, 12.5, 2, 0.5]]) { m.push().move(...gy(x, z, 0.8)).rotY(a).rotX(t); m.box(-3.4, -0.6, -2.2, 3.4, 0.6, 2.2, cs); m.quad([-2.6, 0.64, 0.8], [2.6, 0.64, 0.8], [2.6, 0.64, -1.4], [-2.6, 0.64, -1.4], ln); for (const c of [-1.3, 1.3]) m.quad([c - 0.6, 0.68, 0.3], [c + 0.6, 0.68, 0.3], [c + 0.6, 0.68, -0.9], [c - 0.6, 0.68, -0.9], cs); m.pop(); } m.tube([gy(33, 14, 0.8), gy(30, 17.6, 0.4), gy(35, 19.6, 0.5), gy(31, 22, 0.4)], 0.2, 3, cs);
@@ -502,12 +490,11 @@ export function buildRuinWatchtower(m, g = () => 0) {
   mossPad(m, -14, -16, 7, { g, h: 1.4, seed: 5, tufts: 8 }); mossPad(m, 33, 8, 6, { g, h: 1.6, seed: 2, tufts: 7 }); mossPad(m, WA_A[0] - 3, WA_A[1] + 4, 5, { g, h: 1.4, seed: 9, tufts: 6 }); drift(m, 12, -15, 44, 9, 3.4, { g, seed: 6 });
   return m;
 }
-// целое: пост. Бинокль на треноге — на уровне глаз, смотрит на запад, на дом странника; на ящике термос, полная кружка и раскрытый журнал
+// целое: пост. Бинокль, что стоял наверху, снесли вниз и вкопали: смотрит туда же, на запад, на дом странника; на ящике термос, полная кружка и раскрытый журнал
 const POST = { x: 3, z: -7, yaw: -0.24, bx: -17, bz: -7 };
 const HOUSE_DIR = Math.atan2(-1589, 479);                                                                    // от вышки — на дом пробуждения
 export function wholeWatchtower(m, g = () => 0) {
-  { const { bx, bz } = POST, y = g(bx, bz), leg = T(0.3), hy = 19; for (let k = 0; k < 3; k++) { const a = HOUSE_DIR + Math.PI + k / 3 * TAU, fx = bx + Math.sin(a) * 6.4, fz = bz + Math.cos(a) * 6.4; m.tube([[fx, g(fx, fz) - 0.4, fz], [bx + Math.sin(a) * 0.7, y + hy - 1.6, bz + Math.cos(a) * 0.7]], u => lerp(0.42, 0.6, u), 5, T(0.24 + k * 0.05)); } m.box(bx - 1.1, y + hy - 2.2, bz - 1.1, bx + 1.1, y + hy - 0.4, bz + 1.1, leg);
-    m.push().move(bx, y + hy + 1.2, bz).rotY(HOUSE_DIR).rotX(0.02); for (const s of [-1, 1]) { m.push().move(s * 1.75, 0, 0).rotX(Math.PI / 2); m.lathe([[0.85, -4.2], [0.95, -3.2], [0.9, -2.2], [1.45, 0.4], [1.6, 3.6], [1.75, 3.8], [1.75, 4.6]], 10, { ...T(0.2) }); m.poly(m.ring(10, 4.3, 1.6), T(0.9)); m.poly(m.ring(10, -4.24, 0.8), T(0.5)); m.pop(); } m.box(-1.4, -0.4, -1.4, 1.4, 0.6, 0.6, T(0.3)); m.tube([[0, 0.6, -1.6], [0, 0.6, 0.2]], 0.7, 7, T(0.44)); m.pop(); }
+  { const { bx, bz } = POST; m.push().move(bx, g(bx, bz) - 0.6, bz).scale(2); viewerForm(m, HOUSE_DIR); m.pop(); }                                    // тот же, со щелью для монеты, в мере вышки; голова — вровень с глазом
   const { x, z, yaw } = POST; m.push().move(x, g(x, z) - 0.3, z).rotY(yaw);
   m.box(-11, 0, -5.4, 11, 11, 5.4, T(0.26, { skip: 'f' })); m.box(-11, 0, 5, 11, 5.2, 5.8, T(0.3)); m.box(-11, 5.6, 5, 11, 11, 5.8, T(0.26)); for (const s of [-1, 1]) { m.box(s * 9.4 - 0.9, 0, 5.8, s * 9.4 + 0.9, 11, 6.4, T(0.36)); m.tube([[s * 11.1, 7, -1.8], [s * 12.4, 6.4, -1], [s * 12.4, 6.4, 1], [s * 11.1, 7, 1.8]], 0.36, 4, T(0.5)); } m.box(-11.4, 11, -5.8, 11.4, 11.8, 6, T(0.4));
   m.push().move(-7.6, 11.8, -1.4); m.lathe([[1.9, 0], [1.9, 6.4], [1.3, 7.4]], 12, { smooth: true, ...T(0.66) }); m.lathe([[1.95, 1.4], [1.95, 2.1]], 12, { smooth: true, ...T(0.16) }); m.lathe([[1.2, 7.4], [1.2, 8.2]], 12, { smooth: true, cap: 'u', ...T(0.12) }); m.pop();                                        // термос: пробка на месте
@@ -524,11 +511,11 @@ export function steamPost(m, tk, g = () => 0) {
 const WATCH_FEET = [[WA_A[0], WA_A[1], 4], [WA_B[0], WA_B[1], 4], [25, 13, 3.4], [-28, 31, -51, -19], [WA_B[0] + 25, WA_B[1] + 19, 5], [WA_B[0] + 13, WA_B[1] + 10, 5], ...[0, 0.17, 0.34, 0.5, 0.67, 0.83, 1].map(u => [lerp(37, 88, u), lerp(16.4, 34, u), 3.4])];
 
 export const RUIN_WEST = [
-  ['church', buildRuinChurch, 1, [0, 0], CHURCH_FEET, [-159, 159, -261, 40], { view: [230, 14], whole: { feet: [[-19, 19, -94, -74]], at: [ALTAR[0], 13, ALTAR[1] + 4], r: 22, size: 29, build: wholeChurch, words: ['Готический силуэт без крыши'] } }],
+  ['church', buildRuinChurch, 1, [0, 0], CHURCH_FEET, [-159, 159, -261, 40], { view: [230, 14], live: liveRuinChurch, whole: { feet: [[-19, 19, ALTAR[1] - 10, ALTAR[1] + 10]], at: [ALTAR[0], 13, ALTAR[1] + 4], r: 22, size: 29, build: wholeChurch, words: ['Готический силуэт без крыши'] } }],
   ['theater', buildRuinTheater, 1, [28, 0], THEATER_FEET, [-146, 146, -173, 12], { view: [170, 5], floor: theaterFloor, floorBox: [-142, 142, -166, 16], clears: [[-34, 130, 12, 92]], whole: { feet: POSTER_FEET, at: [POSTER.x, 22, POSTER.z], r: 18, size: 41, build: wholeTheater, words: ['У входа — афиша'] } }],
-  ['radio', buildRuinRadio, 1, [-45, 0], RADIO_FEET, [-112, 112, -140, 36], { view: [150, 4], clears: RADIO_CLEARS, whole: { feet: SET_FEET, at: [SET.x, 14, SET.z], r: 16, size: 17, build: wholeRadio, words: ['У основания — стопка дисков'] } }],
-  ['fountain', buildRuinFountain, 1, [0, 0], FOUNTAIN_FEET, [-50, 38, -61, 14], { view: [90, -2], live: liveRuinFountain, whole: { feet: [[0, FO.Z, 11]], at: [0, 22, FO.Z + 6], r: 14, size: 22, build: wholeFountain, words: [{ say: 'На постаменте: «ПОМНИ». Рядом — крысиный скелет в миниатюрной докторской шапочке. Доктор Риё остался. Крысы — ушли первыми.' }] } }],
-  ['vending', buildRuinVending, 1, [0, 0], VENDING_FEET, [-42, 20, -34, 20], { view: [90, 2], whole: { feet: [[RULES.x, RULES.z, 6.4]], at: [RULES.x, 17, RULES.z], r: 12, size: 14, build: wholeVending, words: ['Ниже, мельче'] } }],
+  ['radio', buildRuinRadio, 1, [-45, 0], RADIO_FEET, [-112, 112, -140, 36], { view: [150, 4], clears: RADIO_CLEARS, whole: { feet: SET_FEET, at: [PILE.X, 15, PILE.Z], r: 15, size: 16, build: wholeRadio, live: liveWholeRadio, words: ['У основания — стопка дисков'] } }],
+  ['fountain', buildRuinFountain, 1, [0, 0], FOUNTAIN_FEET, [-50, 38, -61, 14], { view: [90, -2], live: liveRuinFountain, whole: { feet: [[0, FO.Z, 11]], at: [0, 26, FO.Z + 6], r: 14, size: 26, build: wholeFountain, words: [{ say: 'На постаменте: «ПОМНИ». Рядом — крысиный скелет в миниатюрной докторской шапочке. Доктор Риё остался. Крысы — ушли первыми.' }] } }],
+  ['vending', buildRuinVending, 1, [0, 0], VENDING_FEET, [-42, 24, -40, 20], { view: [78, 2], live: liveRuinVending, whole: { at: RULES_AT, r: 12, size: 14, build: wholeVending, words: ['Ниже, мельче'] } }],
   ['pipeline', buildRuinPipeline, 1, [0, 0], PIPELINE_FEET, [-74, 98, -62, 35], { view: [130, 3], get clears() { return thinClears(); }, whole: { feet: SLAB_FEET, at: [SLAB.x, 11, SLAB.z + 3], r: 16, size: 20, build: wholePipeline, words: ['Под чертой'] } }],
   ['raven', buildRuinRaven, 1, [0, 0], RAVEN_FEET, [-63, 78, -52, 45], { view: [120, 4], clears: [[70, 122, -78, 0]], whole: { at: [TOME.x, 9, TOME.z], r: 12, size: 13, build: wholeRaven, words: ['На обложке — символы'], stamp: 'archive' } }],
   ['watchtower', buildRuinWatchtower, 1, [0, 0], WATCH_FEET, [-36, 58, -60, 22], { view: [150, 8], clears: [[30, 98, 6, 44]], whole: { feet: [[POST.x - 5, POST.z + 1, 6.6], [POST.x + 5, POST.z - 1.2, 6.6], [POST.bx, POST.bz, 4.2]], at: [POST.x - 4, 14, POST.z], r: 14, size: 18, build: wholeWatchtower, live: steamPost, words: ['На платформе — термос'] } }],

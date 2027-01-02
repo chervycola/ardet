@@ -1,0 +1,137 @@
+// ═══════════════════════════════════════
+// КРЕСТ НА ХОЛМЕ — городок, мёртвый лес. «Слишком большой для могильного. Маяк или предупреждение… Камень тёплый. От чужих рук. До сих пор. На камне — четыре зарубки. Три перечёркнуты. Одна — нет. Трава у подножия
+// вытоптана по кругу. Круг не размыкается» (src/content/looks.js cross). Слово автора 02.01.2027: «делай дальше по очереди объекты на качество».
+//   Две сосны, стёсанные топором: грани гуляют, по ним трещины. Перекладина врублена в столб, подбита клиньями, стянута скобой и чуть просела. Сверху — пустое железное гнездо от фонаря, дерево под ним в копоти с одной стороны: ветер здесь один.
+//   Такие кресты ставили и поморы — приметой для идущих с моря, до десяти метров высотой. На высоте плеча столб вытерт: «Проверяли часто» (useActions.js cross_push). Сзади на перекладине — жестянка и столбик отметок.
+//   Вокруг — тропа в одну ступню шириной, утоптанная до глины. Она замкнута, и на ней никого. Камень стоит у самой тропы: кто идёт по кругу, на каждом круге кладёт на него руку. Верх камня от этого гладкий.
+//   Камень правда тёплый. Ночью он дышит. В дождь сух, сухо и вокруг него, и от него идёт пар; круг тем временем полон воды. Обошёл крест и ты — камень дышит глубже, и дыхание видно даже днём: теперь и от твоих рук.
+//   Городок сгорел — всё в золе, а круг чист. Кто-то всё ещё ходит.
+// Наше: что тепло держится обходом; гнездо; какой рукой вытерт столб. Меры — строки таблицы (×1,5), z — на юг, к городку; начало — середина подошвы. Чистый модуль (test/q_cross.mjs).
+// ═══════════════════════════════════════
+import { C } from './mesh.js';
+import { T, TAU, hh } from './inks.js';
+import { cl, mix, smooth, roll, sound, hit } from './roadkit.js';
+import { AIR } from './skyair.js';
+import { passedBy } from './spared.js';
+
+const STONE = (v = 0, more) => T(0.88 + v, more), FE = (v = 0, more) => T(0.13 + v, more), DARK = { tone: 0, code: C.NIGHT, emis: 0 }, BONE = { tone: 1, code: C.BONE, emis: 0 }, GROUND = (tone, emis = 0) => ({ tone, code: C.GROUND, emis });
+// TOP — верх столба, BAR — ось перекладины и её половина, RING — круг: середина тропы и её полуширина; ROCK — тёплый камень: где стоит, куда лицом, размеры; LEAN — наклон всего креста к холму
+export const CROSS = { TOP: 42.8, BAR: [34, 13.5], RING: [14.6, 1.35], ROCK: { x: 9.4, z: 6.2, turn: 0.42, w: 3.1, d: 2.5, h: 6.6 }, LEAN: [0.018, -0.022], RUB: [11.4, 15] };
+
+// ── ХОЛМ И КРУГ ── высота над прежней землёй на расстоянии r: бугор, по нему жёлоб тропы с натоптанным краем
+const [RC, RW] = CROSS.RING, mound = r => 4 * (1 - smooth(r / 22.5)), trough = r => { const u = (r - RC) / RW; return -0.62 * Math.exp(-(u ** 4)) + 0.3 * Math.exp(-((Math.abs(u) - 1.7) ** 2) * 3); };
+export const hillY = (g, x, z) => { const r = Math.hypot(x, z); return r > 23 ? g(x, z) : g(x, z) * smooth(r / 20) + mound(r) + trough(r); };
+// по холму идут: глаз поднимается вместе с ним, на тропе чуть ниже
+export const crossFloor = (x, z, g) => (Math.hypot(x, z) < 22.4 ? hillY(g, x, z) : undefined);
+function hill(m, g) {
+  const N = 36, R = [23, 18.6, RC + RW * 1.75, RC + RW * 0.95, RC + RW * 0.35, RC - RW * 0.35, RC - RW * 0.95, RC - RW * 1.75, 9, 4.5, 0], P = R.map(r => Array.from({ length: N }, (_, k) => { const a = k / N * TAU, q = r > 20 ? r * (1 + 0.07 * Math.sin(k * 1.7)) : r, x = Math.sin(a) * q, z = Math.cos(a) * q; return [x, r > 22 ? g(x, z) - 0.25 : hillY(g, x, z), z]; })), id = m.id(), id2 = m.id(), grass = GROUND(g.tone ?? 0.3), clay = scorched() ? 0.62 : 0.5;
+  for (let j = 0; j + 1 < R.length; j++) { const path = j >= 3 && j <= 5, o = path ? { ...GROUND(clay, 0.004), id: id2 } : { ...grass, tone: grass.tone * (j === 2 || j === 6 ? 1.35 : 1), emis: 0.003, id }; for (let k = 0; k < N; k++) { const l = (k + 1) % N; if (R[j + 1] === 0) m.tri(P[j][k], P[j][l], P[j + 1][0], o); else m.quad(P[j][k], P[j][l], P[j + 1][l], P[j + 1][k], o); } }
+  // трава: по кругу её нет, внутри и снаружи стоит
+  for (let i = 0; i < 74; i++) { const a = roll(i, 1) * TAU, inn = i % 3, r = inn ? 5.5 + 6.6 * Math.sqrt(roll(i, 2)) : 17.6 + 4 * roll(i, 2), x = Math.sin(a) * r, z = Math.cos(a) * r, y = hillY(g, x, z) - 0.2, h = (inn ? 2 : 1.3) * (0.7 + 0.8 * roll(i, 3)); if (Math.hypot(x - CROSS.ROCK.x, z - CROSS.ROCK.z) < 3.4) continue; for (let k = 0; k < 2; k++) { const q = (k - 0.5) * 1.5 - 0.5; m.tri([x - 0.16 + k * 0.1, y, z], [x + 0.16 + k * 0.1, y, z], [x + q, y + h * (1 - 0.3 * k), z - 0.5 - 0.4 * k], GROUND(0.5, 0.003)); } }
+}
+
+// ── БРУС ТОПОРОМ ── вдоль +y, по высотам Y: четыре широкие грани и четыре узких — там, где осталась кора. Затёски гуляют, штрих идёт по волокну. w, d — полуширина и полуглубина (функции доли); tone(k, y) — тон грани на высоте
+function hewn(m, Y, w, d, seed, tone) {
+  const n = Y.length - 1, R = Y.map((y, j) => { const u = j / n, q = k => 1 + 0.1 * (hh(j, k, seed) - 0.5), W = w(u), D = d(u), c = k => 0.35 + 0.5 * hh(Math.floor(j / 3), k + 11, seed), x1 = W * q(1), x0 = -W * q(3), z1 = D * q(0), z0 = -D * q(2), [A, B, E, F] = [c(0), c(1), c(2), c(3)]; return [[x0 + F, y, z1], [x1 - A, y, z1], [x1, y, z1 - A], [x1, y, z0 + B], [x1 - B, y, z0], [x0 + E, y, z0], [x0, y, z0 + E], [x0, y, z1 - F]]; });
+  for (let k = 0; k < 8; k++) { const id = m.id(), at = j => tone(k, (Y[j] + Y[j + 1]) / 2); for (let j = 0; j < n;) { let e = j + 1; while (e < n && at(e) === at(j)) e++; m.loft(R.slice(j, e + 1).map(r => [r[k], r[(k + 1) % 8]]), { ...T(at(j)), id, open: true, hatch: 'along' }); j = e; } } return R;
+}
+// трещина по волокну: от (x, y) вдоль, на лицевой (s = 1) или задней стороне; at — точка поверхности
+function check(m, at, u0, u1, v, w, seed) { const n = 6, id = m.id(), P = Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [mix(u0, u1, t), v + 0.28 * (hh(i, seed, 3) - 0.5), w * Math.sin(Math.PI * cl(t * 0.94 + 0.05)) ** 0.7]; }); for (let i = 0; i < n; i++) { const [a, b, c] = P[i], [d, e, f] = P[i + 1]; m.quad(at(a, b - c), at(d, e - f), at(d, e + f), at(a, b + c), { ...DARK, id }); } }
+const POST = { w: u => mix(2.95, 2.35, u), d: u => mix(2.3, 1.85, u) }, brow = y => POST.d((y + 2) / (CROSS.TOP + 2)), tilt = m => m.push().rotZ(CROSS.LEAN[0]).rotX(CROSS.LEAN[1]), steps = (...L) => L.flatMap(([a, b, n]) => Array.from({ length: n }, (_, i) => mix(a, b, i / n))).concat(L[L.length - 1][1]), side = (v, k) => 0.7 + v + (k % 2 ? -0.14 : 0.08 * hh(k, 1, 7)) - (k > 2 && k < 6 ? 0.2 : 0);
+function timber(m) {
+  const { TOP, BAR: [BY, BL], RUB: [r0, r1] } = CROSS; tilt(m);
+  // вытерто плечами: на какой высоте у грани кончается, у каждой своё; наверху, с одной стороны, — копоть
+  const rub = (k, y) => { const a = y - r0 - 1.1 * hh(k, 1, 13), b = r1 + 1.1 * hh(k, 2, 13) - y; return Math.min(a, b) < 0 ? 0 : Math.min(a, b) < 0.9 ? 1 : 2; };
+  hewn(m, steps([-2, r0 - 1, 4], [r0 - 1, r1 + 2, 9], [r1 + 2, TOP - 6, 7], [TOP - 6, TOP, 4]), POST.w, POST.d, 5, (k, y) => (y > TOP - 5.5 + 2 * hh(k, 3, 13) && k > 2 && k < 7 ? 0.1 : [side(y > r1 ? 0.05 : 0, k), 0.86, 1][rub(k, y)]));
+  m.poly([[-2, TOP, 1.6], [2, TOP, 1.6], [2.1, TOP, -1.5], [-2, TOP, -1.5]], T(0.3)); const front = (x, y) => [x, y, brow(y) + 0.14], lie = (x, y) => front(y, x);
+  check(m, lie, 3.4, 11, 0.5, 0.17, 1); check(m, lie, 15.6, 30, -0.6, 0.24, 2); check(m, lie, 36.4, 42.6, 0.35, 0.16, 3);
+  // перекладина: лежит в пазу, правый конец просел; торцы обрублены, на них — кольца
+  m.push().move(0, BY, 0.75).rotZ(-0.022).rotZ(-Math.PI / 2); const R = hewn(m, steps([-BL, BL, 12]), u => 2.2 + 0.14 * Math.sin(u * 7), () => 1.5, 9, k => side(0.06, k)); m.poly(R[0].slice().reverse(), T(0.86)); m.poly(R[12], T(0.86)); const face = (y, x) => [x, y, 1.6]; check(m, face, -12.6, -4.2, 0.4, 0.2, 4); check(m, face, 3.6, 12.9, -0.5, 0.17, 5); m.pop();
+  // нагели, клинья, скоба через стык
+  for (const [x, y] of [[-0.9, BY + 0.8], [0.8, BY - 0.9]]) m.push().move(x, y, 2.1).rotX(Math.PI / 2).lathe([[0.46, 0], [0.46, 0.36], [0.3, 0.5]], 7, { ...T(0.7), cap: 'u' }).pop(); for (const s of [-1, 1]) m.taper(s * 1.1 - 0.5, 0.3, s * 1.1 + 0.5, 1.8, BY + 1.7, s * 1.1 - 0.5, 0.2, s * 1.1 + 0.5, 2.3, BY + 2.7, T(0.64));
+  { const o = FE(0, { id: m.id() }); m.tube([[-1.5, BY - 3.4, 1.5], [-1.5, BY - 3.4, 2.6], [1.1, BY - 1.2, 2.75], [1.1, BY - 1.2, 1.7]], 0.2, 4, o); m.tube([[1.7, BY + 3.5, 1.4], [1.7, BY + 3.5, 2.5], [-0.3, BY + 1.3, 2.7], [-0.3, BY + 1.3, 1.7]], 0.2, 4, o); }
+  // гнездо от фонаря: обойма, четыре лапы — одна отогнута, — кольцо; внутри пусто
+  { const o = FE(0.02, { id: m.id() }); m.box(-2.6, TOP - 2.1, -2.1, 2.6, TOP - 1, 2.1, { ...o, skip: 'ud' }); m.box(-2.6, TOP - 0.2, -2.1, 2.6, TOP + 0.25, 2.1, { ...FE(0.05) }); const q = (a, r, y) => [Math.sin(a) * r, TOP + y, Math.cos(a) * r]; for (let i = 0; i < 4; i++) { const a = TAU / 8 + i * TAU / 4, off = i === 1; m.tube(off ? [q(a, 1.9, 0), q(a, 3.1, 1.2), q(a + 0.3, 4, 1.6)] : [q(a, 1.9, 0), q(a, 2.5, 1.5), q(a, 2.2, 3.4)], 0.2, 4, o); } const K = Array.from({ length: 9 }, (_, i) => q(TAU / 8 + TAU * (0.27 + 0.73 * i / 8), 2.25, 3.4)); m.tube(K, 0.17, 3, o); } m.pop();
+}
+
+// ── КАМНИ ── подпора: валуны вплотную, вразнобой, вросли
+function rock(m, x, y, z, r, h, seed, ink) { const n = 7, id = m.id(), L = [[1.02, -0.5], [1.1, 0.25], [0.86, 0.72], [0.42, 0.98]].map(([q, v], j) => Array.from({ length: n }, (_, k) => { const a = (k + 0.3 * j) / n * TAU + seed, e = r * q * (0.8 + 0.4 * hh(k, seed, j + 21)); return [x + Math.sin(a) * e, y + h * v * (0.9 + 0.2 * hh(k, seed, j + 31)), z + Math.cos(a) * e * 0.85]; })); for (let j = 0; j < 3; j++) for (let k = 0; k < n; k++) { const l = (k + 1) % n; m.quad(L[j][k], L[j][l], L[j + 1][l], L[j + 1][k], { ...ink, id, tone: ink.tone * (0.9 + 0.2 * hh(k, j, seed)) }); } m.poly(L[3], { ...ink, id }); }
+const FOOT = [[-3.6, 2.9, 2.5, 3.6], [0.6, 3.9, 2.2, 2.9], [4, 1.9, 2.3, 3.9], [3.9, -2, 2.6, 3.1], [0.4, -3.9, 2.4, 3.7], [-3.8, -2.3, 2.3, 2.8], [-5.9, 0.4, 1.7, 1.9], [-1.8, -5.7, 1.4, 1.5], [-1.6, 5.3, 1.3, 1.2]];
+// тёплый камень: в своих осях, лицом вперёд; верх продавлен ладонями — седлом
+const ROCK = CROSS.ROCK, LEVEL = [[-0.16, 1.1], [0.12, 1.17], [0.42, 1.06], [0.72, 0.87], [0.92, 0.57], [1, 0]], inRock = (m, g) => m.push().move(ROCK.x, hillY(g, ROCK.x, ROCK.z), ROCK.z).rotY(ROCK.turn), palm = (x, z) => 1.25 * Math.exp(-(((x + 0.4) / 1.75) ** 2 + ((z - 0.25) / 1.35) ** 2));
+const rockAt = (a, v) => { const { w, d, h } = ROCK, i = Math.min(4, Math.floor(v * 5)), f = v * 5 - i, r = mix(LEVEL[i][1], LEVEL[i + 1][1], f) * (1 + 0.1 * Math.sin(a * 2 + 0.5) + 0.07 * Math.sin(a * 3 - 1.3 + v * 2) + 0.04 * Math.sin(a * 7 + v * 5)), x = Math.sin(a) * w * r, z = Math.cos(a) * d * r, y = mix(LEVEL[i][0], LEVEL[i + 1][0], f) * h * (1 - 0.05 * x / w); return [x + 0.25 * v, y - (v > 0.6 ? palm(x, z) * smooth((v - 0.6) / 0.3) : 0), Math.min(z, 2.05 - 0.04 * y)]; };
+const rockRings = (from, to, lift = 0) => Array.from({ length: to - from + 1 }, (_, j) => Array.from({ length: 18 }, (_, k) => rockAt(k / 18 * TAU, (from + j) / 10).map((v, i) => v * (1 + lift * (i === 1 ? 0.3 : 1)))));
+const warmRock = m => { m.loft(rockRings(0, 8), { ...T(0.86), hatch: 'ring', slant: 0.55 }); m.loft(rockRings(8, 10), { ...T(0.4), hatch: 'ring' }); };
+// четыре зарубки: три старые, перечёркнуты; четвёртая свежее — скол светлый
+export function notches(m) { for (let k = 0; k < 4; k++) { const x = -1.55 + k * 1.02, old = k < 3, y0 = 2, y1 = 4.5 + 0.2 * hh(k, 1, 51), L = (a, b, c, d, w, up, o) => { const l = Math.hypot(c - a, d - b), p = -(d - b) / l * w, q = (c - a) / l * w, z = y => 2.1 + up - 0.04 * y; m.quad([a + p, b + q, z(b)], [a - p, b - q, z(b)], [c - p, d - q, z(d)], [c + p, d + q, z(d)], { ...o, id: m.id() }); }; L(x, y0, x + 0.1, y1, 0.2, 0, DARK); L(x + 0.15, y0 + 0.1, x + 0.25, y1 - 0.1, old ? 0.06 : 0.12, 0.04, old ? T(0.9) : BONE); if (old) L(x - 0.48, y0 + 0.75, x + 0.58, y1 - 0.55, 0.13, 0.08, DARK); } }
+
+// ── ЦВЕТЫ И ОГАРОК ── цветы разных лет: в жестянке — прошлогодние, венок — одна проволока; огарок натёк в сторону холма
+function strand(m, P, w, o) { for (let i = 0; i + 1 < P.length; i++) { const [a, b] = [P[i], P[i + 1]], d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...d) || 1, e = [-d[1] / l * w, d[0] / l * w]; m.quad([a[0] - e[0], a[1] - e[1], a[2]], [a[0] + e[0], a[1] + e[1], a[2]], [b[0] + e[0], b[1] + e[1], b[2]], [b[0] - e[0], b[1] - e[1], b[2]], o); } }
+const TIN = [-7.6, 6.2], WAX = [5.2, 8.2];
+function offerings(m, g, o) {
+  { const y = hillY(g, ...TIN); m.push().move(TIN[0], y - 0.2, TIN[1]).rotZ(0.09).lathe([[1.05, 0], [1.05, 2.3]], 9, { ...T(0.34), smooth: true }); m.poly(m.ring(9, 2.1, 1), DARK); m.pop(); }
+  { const c = [-5.8, hillY(g, -5.8, 4.3) + 2.5, 4.9], P = Array.from({ length: 15 }, (_, i) => { const a = i / 14 * TAU * 0.97, r = 2.5 + 0.18 * Math.sin(a * 5); return [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, c[2] - 0.34 * Math.sin(a) * r]; }); m.tube(P, 0.15, 3, FE(0.05)); for (const i of [2, 3, 7, 10, 11]) { const p = P[i]; m.quad([p[0], p[1], p[2] + 0.1], [p[0] + 0.5, p[1] + 0.2, p[2] + 0.4], [p[0] + 0.7, p[1] - 0.8, p[2] + 0.3], [p[0] + 0.1, p[1] - 0.6, p[2] + 0.1], T(0.5)); } }
+  const y = hillY(g, ...WAX); m.push().move(WAX[0], y, WAX[1]); m.poly([[-1.5, 0.35, 1], [0.6, 0.35, 1.4], [1.7, 0.35, 0.3], [1.1, 0.35, -1.4], [-0.9, 0.35, -1.2]], STONE()); for (const [a, b] of [[[-1.5, 1], [0.6, 1.4]], [[0.6, 1.4], [1.7, 0.3]], [[1.7, 0.3], [1.1, -1.4]]]) m.quad([a[0], -0.4, a[1]], [b[0], -0.4, b[1]], [b[0], 0.35, b[1]], [a[0], 0.35, a[1]], STONE(-0.3));
+  // огарок оплыл в сторону холма: край там низкий, потёки длинные (relooks.js)
+  const wax = { ...T(1, { emis: 0.02 }), id: m.id() }, hot = o.hot, A = Math.atan2(-WAX[0], -WAX[1]), on = (a, r, h) => { const k = hot ? 0.3 : 0.16 * h; return [Math.sin(a) * r + Math.sin(A) * k, h, Math.cos(a) * r + Math.cos(A) * k]; }, pool = hot ? 1.25 : 0.95; m.poly(Array.from({ length: 12 }, (_, i) => { const a = i / 12 * TAU; return on(a, pool * (1 + 0.55 * Math.max(0, Math.cos(a - A)) ** 2 + 0.16 * Math.sin(a * 5 + 1)), 0.42); }), { ...wax, id: m.id() });
+  if (!hot) { const lip = a => 2.4 - 0.85 * Math.max(0, Math.cos(a - A)), R = (r, f) => Array.from({ length: 10 }, (_, k) => { const a = k / 10 * TAU; return on(a, r * (1 + 0.07 * Math.sin(a * 3 + 1)), f(a)); }); m.loft([R(0.84, () => 0.43), R(0.66, () => 0.75), R(0.6, a => lip(a) - 0.2), R(0.5, lip), R(0.36, a => lip(a) - 0.1)], { ...wax, hatch: 'along' }); m.poly(R(0.38, a => lip(a) - 0.22), T(0.5));
+    for (const [a, l] of [[A, 1.1], [A + 0.8, 1.35], [A - 0.9, 1.5], [A + 2, 1.1], [A + 3.1, 0.7]]) m.sweep([0.02, 0.5, 0.85, 1].map(u => on(a, 0.58 + 0.1 * smooth(u * 2) + 0.05 * u, lip(a) - l * u)), u => 0.09 + 0.1 * u * u, 5, { ...wax, id: m.id(), cap: 'ab' }); }
+  { const [x, , z] = on(0, 0, hot ? 0 : 2); m.box(x - 0.07, hot ? 0.4 : 1.6, z - 0.07, x + 0.07, hot ? 0.9 : 2.7, z + 0.07, DARK); } m.pop();
+}
+export const scorched = () => passedBy('cross');
+export function buildCross(m, g = () => 0, o = {}) {
+  hill(m, g); timber(m); for (const [i, [x, z, r, h]] of FOOT.entries()) rock(m, x, hillY(g, x, z), z, r, h, i + 2, T(0.4 + 0.16 * hh(i, 4, 81))); inRock(m, g); warmRock(m); notches(m); m.pop(); offerings(m, g, { hot: scorched() }); if (!o.live) stems(m, g, 0, 0); return m;
+}
+// сухие стебли в жестянке: сломились, головки висят; на ветру качаются
+function stems(m, g, t, wind) { const y = hillY(g, ...TIN) + 1.9; for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.5 + 0.2 * hh(i, 1, 61), s = Math.sin(t * 1.7 + i * 1.3) * (0.05 + 0.5 * wind), h = 4.2 + 1.9 * hh(i, 2, 61), q = a < 0 ? -1 : 1, z = TIN[1] + 0.4 * (i % 2), x = TIN[0] + a * 0.4, P = [[x, y, z], [x + a * 0.5, y + h * 0.55, z], [x + a * 1.2 + s * 0.5, y + h, z - 0.1], [x + a * 1.6 + q * 0.9 + s, y + h * 0.97, z - 0.2], [x + a * 1.8 + q * 1.5 + s * 1.5, y + h * 0.78, z - 0.3]], e = P[4]; strand(m, P, 0.1, T(0.3, { id: 245 })); m.push().move(e[0], e[1], e[2]).rotZ(q * 0.35 + 0.3 * s).lathe([[0.1, 0.2], [0.55, -0.4], [0.5, -1], [0.12, -1.5]], 6, { ...T(0.5), smooth: true, id: 244 - i % 3 }).pop(); m.tri([P[1][0], P[1][1], z + 0.05], [P[1][0] + q * 1.3, P[1][1] - 0.2, z + 0.3], [P[1][0] + q * 0.9, P[1][1] - 1.2, z + 0.3], T(0.4, { id: 241 })); } }
+
+// ── ТЕПЛО ── k — сколько от последнего обхода, 0…1: обошёл крест кругом — камень дышит глубже, остывает пять минут. Круг считается в любую сторону, но целиком
+export const WARM = { LAP: [6, 32], COOL: 300, PER: 5.4 }; const heat = { k: 0, turn: 0, a: null, t: null, laps: 0 }; export const heatNow = () => heat, _heatReset = () => Object.assign(heat, { k: 0, turn: 0, a: null, t: null, laps: 0 });
+export function lapStep(q, x, z, t) {
+  const dt = q.t === null ? 0 : cl(t - q.t, 0, 0.5), r = Math.hypot(x, z); q.t = t; q.k = Math.max(0, q.k - dt / WARM.COOL); if (r < WARM.LAP[0] || r > WARM.LAP[1]) { q.a = null; q.turn = 0; return false; }
+  const a = Math.atan2(x, z), d = q.a === null ? 0 : Math.atan2(Math.sin(a - q.a), Math.cos(a - q.a)); q.a = a; if (Math.abs(d) > 0.8) { q.turn = 0; return false; } if (q.turn * d < 0) q.turn *= 0.98; q.turn += d; if (Math.abs(q.turn) < TAU * 0.95) return false; q.turn = 0; q.k = 1; q.laps++; return true;
+}
+// насколько видно дыхание: ночью — всегда, на пепле и после обхода — и днём; в красный полдень, когда садится ветер и мир затаил дыхание, — тоже
+export const breathK = (night, k, ash, noon = 0) => cl((night ? 0.62 : 0) + 0.7 * k + (ash ? 0.4 : 0) + 0.7 * noon);
+// выдох: клубок за клубком от верха камня, по ветру, к холму. Редея, клубки мельчают и рвутся, а не чернеют: сквозь угасший пар видно, что за ним. В полдень от мира остаются одни очерки — и от выдоха тоже. u — доля выдоха
+const MOUTH = [-0.5, 6.9, 1];
+function puff(m, u, k, wind, seed) { for (let j = 0; j < 11; j++) { const v = u * 1.55 - j * 0.058; if (v <= 0.02 || v >= 1) continue; const q = i => roll(j * 5 + i, seed) - 0.5, r = (0.34 + (1.5 + 0.9 * q(0)) * Math.min(v, 0.6)) * smooth((1 - v) / 0.5), e = k * (0.8 - 0.46 * v), y = 5.6 * v ** 0.85; if (r < 0.12) continue; m.push().move(MOUTH[0] + (0.9 - 3.4 * v) * v * (0.6 + wind) + 2.7 * v * q(1) + 0.5 * Math.sin(y * 1.3 + seed), MOUTH[1] + y + 1.1 * v * q(2), MOUTH[2] + (2 - 3.2 * v) * v + 1.8 * v * q(3)).rotX(2 * q(4)).rotY(3 * q(5)).lathe([[0, -r * 0.85], [r * 0.8, -r * 0.45], [r, r * 0.15], [r * 0.5, r * 0.75]], 7, AIR.noon > 0.4 ? { ...BONE, id: 251 - j % 2, cap: 'u' } : { tone: 0.1, code: C.GROUND, emis: e, id: 251, cap: 'u' }).pop(); } }
+// пар в дождь: светлые нити, вьются парами, рвутся наверху. Ширина — поперёк взгляда eye (в осях камня)
+function wisps(m, eye, t, k, wind, calm) {
+  for (let i = 0; i < 8; i++) { const life = 4.6 + 1.5 * roll(i, 45), c = t / life + roll(i, 47), u = c - Math.floor(c), no = Math.floor(c) * 7 + i, h = (9 + 6 * roll(no, 43)) * k, a = smooth((u - 0.3) / 0.7), b = smooth(u / 0.6), x0 = -2 + 4 * roll(no, 51), z0 = -0.6 + 1.8 * roll(no, 53); if (b - a < 0.06) continue; let was = null; const at = s => [x0 - 7 * wind * s ** 1.4 + (0.25 + 1.3 * s) * Math.sin(s * 8 - u * 2.2 + no), 6.3 + h * s, z0 - 4 * wind * s + (0.2 + 0.9 * s) * Math.cos(s * 6.4 + no)];
+    for (let j = 0; j <= 11; j++) { const s = mix(a, b, j / 11), p = at(s), n = at(s + 0.01), d = n.map((v, q) => v - p[q]), v = eye.map((e, q) => e - p[q]), w3 = [d[1] * v[2] - d[2] * v[1], d[2] * v[0] - d[0] * v[2], d[0] * v[1] - d[1] * v[0]], l = Math.hypot(...w3) || 1, w = cl(0.11, Math.hypot(...v) * 0.0016, 9) * Math.sin(Math.PI * cl(j / 11 * 0.96 + 0.02)) ** 0.8 * (1 - 0.4 * s), e = w3.map(q => q / l * w), P = [p.map((q, r) => q - e[r]), p.map((q, r) => q + e[r])]; if (was) m.quad(was[0], was[1], P[1], P[0], { ...BONE, id: 250 - i % 3 }); was = P; } }
+}
+const breathOf = (night, ash) => breathK(night, smooth(heat.k * 1.6), ash, AIR.noon);
+// дыхание и пар — своей моделью, без тени: от пара на камне не темнеет
+export function glowCross(m, tk, calm, g, E) {
+  if (Math.hypot(E.x, E.z) > 130) return; const t = tk / 60, k = breathOf(E.night, scorched()), n = Math.floor(t / WARM.PER), u = (t / WARM.PER - n) * WARM.PER / 3.6, wet = AIR.wet, rain = AIR.rain, wind = E.wind || 0; inRock(m, g); if (k > 0.02 && u < 1 && rain < 0.3) puff(m, u, k, wind, n);
+  if (rain > 0.12 || wet > 0.55) { const c = Math.cos(ROCK.turn), s = Math.sin(ROCK.turn), x = E.x - ROCK.x, z = E.z - ROCK.z; wisps(m, [x * c - z * s, E.y - 4, x * s + z * c], t, cl(0.35 + 0.65 * Math.max(rain, wet - 0.3)), wind, calm); } m.pop();
+}
+const SIGH = [1.9, b => b.hiss(1, u => 260 + 340 * Math.sin(Math.PI * u), u => 900 + 900 * Math.sin(Math.PI * u), 1.7, 0, 0.3, 1.5)];
+export function liveCross(m, tk, E, g, mem) {
+  const t = tk / 60, D = Math.hypot(E.x, E.z), night = !!(E.sky && E.sky.night), ash = scorched(), wind = E.wind || 0, wet = AIR.wet, rain = AIR.rain; if (!E.seam) lapStep(heat, E.x, E.z, t); stems(m, g, E.calm ? 0 : t, E.calm ? 0.1 : wind); if (D > 130) return;
+  const k = breathOf(night, ash); inRock(m, g);
+  // в дождь камень сух, и земля у него сухая: мокрое темнит всё вокруг, а его — нет
+  if (wet > 0.12) m.loft(rockRings(7, 10, 0.014), { ...T(0.66), hatch: 'ring' }); m.pop(); if (wet > 0.12) { const w = smooth(wet * 2), o = { tone: cl((g.tone ?? 0.3) * (1 + 1.3 * w)), code: C.GROUND, emis: 0.004, id: 243 }, P = Array.from({ length: 16 }, (_, i) => { const a = i / 16 * TAU, r = (4.3 + 0.6 * Math.sin(a * 3) + 0.4 * Math.sin(a * 5)) * w, x = ROCK.x + Math.sin(a) * r * 0.92, z = ROCK.z + Math.cos(a) * r * 0.86; return [x, hillY(g, x, z) + 0.12, z]; }), c = [ROCK.x, hillY(g, ROCK.x, ROCK.z) + 0.12, ROCK.z]; for (let i = 0; i < 16; i++) m.tri(c, P[i], P[(i + 1) % 16], o); }
+  // круг полон воды — и по-прежнему замкнут
+  if (wet > 0.3) { const w = smooth((wet - 0.3) / 0.5) * RW * 0.86, o = { tone: 0.1, code: C.WATER, emis: 0, id: 242 }, N = 40, lev = a => hillY(g, Math.sin(a) * RC, Math.cos(a) * RC) + 0.26; for (let i = 0; i < N; i++) { const a = i / N * TAU, b = (i + 1) / N * TAU, q = f => w * (0.82 + 0.18 * Math.sin(f * 7)), P = (f, r) => [Math.sin(f) * r, lev(f), Math.cos(f) * r]; m.quad(P(a, RC + q(a)), P(b, RC + q(b)), P(b, RC - q(b)), P(a, RC - q(a)), o); for (const e of [1, -1]) m.quad(P(a, RC + e * (q(a) + 0.1)), P(b, RC + e * (q(b) + 0.1)), P(b, RC + e * q(b)), P(a, RC + e * q(a)), { ...BONE, id: 236 }); } }
+  soil(m, g, E, mem); if (E.seam || E.paper) return; const br = Math.floor(t / WARM.PER); if (mem.br !== undefined && br !== mem.br && k > 0.3 && D < 30 && rain < 0.3) sound(E, 'cr-sigh', SIGH, ROCK.x, ROCK.z, { R: 34, lv: 0.02 * k, rate: 0.94 + 0.1 * roll(br, 3) }); mem.br = br;
+  const q = Math.floor(t / 8.3); if (mem.q !== undefined && q !== mem.q && wind > 0.3 && roll(q, 5) < 0.7) { hit(E, 'iron', 0, 0, { R: 120, lv: 0.014 + 0.02 * wind, rate: 1.7, soft: 1.3 }); } mem.q = q;
+}
+// толкнул плечом (cross_push): крест стоит, а земля у столба сдвинулась. Отошёл и вернулся — подгребена обратно и примята: «Рядом никого не было» (relooks.js)
+function soil(m, g, E, mem) {
+  if (!(E.done > 0)) return; if (E.deed < 1) { mem.side = Math.atan2(E.x, E.z) + Math.PI; mem.fresh = true; } if (mem.fresh && Math.hypot(E.x, E.z) > 90) mem.fresh = false; const s = mem.side ?? 0.5, up = mem.fresh ? smooth(E.deed / 0.5) : 0, at = (a, r, h) => { const x = Math.sin(a) * r, z = Math.cos(a) * r; return [x, hillY(g, x, z) + h, z]; }, N = 7, o = GROUND(0.36, 0.004), A = i => s + (i / N - 0.5) * 1.7;
+  for (let i = 0; i < N; i++) { const a = A(i), b = A(i + 1), h = f => Math.sin(Math.PI * cl((f - s) / 1.7 + 0.5)) ** 0.6; if (up > 0) { m.quad(at(a, 6.1, 0.1), at(b, 6.1, 0.1), at(b, 7, 0.1 + 0.9 * up * h(b)), at(a, 7, 0.1 + 0.9 * up * h(a)), { ...DARK, id: 240 }); m.quad(at(a, 7, 0.1 + 0.9 * up * h(a)), at(b, 7, 0.1 + 0.9 * up * h(b)), at(b, 8.6, 0.05), at(a, 8.6, 0.05), { ...o, id: 239 }); } else m.quad(at(a, 6, 0.14), at(b, 6, 0.14), at(b, 6.4 + 2.1 * h(b), 0.14), at(a, 6.4 + 2.1 * h(a), 0.14), { ...o, tone: 0.56, id: 239 }); }
+  if (!(up > 0)) for (let j = 0; j < 5; j++) for (let i = 0; i < 4; i++) { const f = s + (j - 2) * 0.2, r = 6.5 + i * 0.45, c = f + 0.05 * Math.sin(i * 1.3 + j), d = f + 0.05 * Math.sin((i + 1) * 1.3 + j); m.quad(at(c - 0.018, r, 0.2), at(c + 0.018, r, 0.2), at(d + 0.018, r + 0.45, 0.2), at(d - 0.018, r + 0.45, 0.2), { ...DARK, id: 238 }); }
+}
+// ── ВБЛИЗИ ── сзади на перекладине — жестянка и столбик отметок мелом; кольца на торцах, сучья, зарубины от топора; от самых старых цветов осталась одна бечёвка
+export function closeCross(m, g) {
+  const { BAR: [BY, BL] } = CROSS; tilt(m); m.push().move(0, BY, 0.75).rotZ(-0.022);
+  { const at = (u, v, n = 0) => [-u, v, -1.6 - n], id = m.id(), ln = (a, b, c, d, w, o, n = 0.03) => { const l = Math.hypot(c - a, d - b) || 1, p = -(d - b) / l * w, q = (c - a) / l * w; m.quad(at(a + p, b + q, n), at(a - p, b - q, n), at(c - p, d - q, n), at(c + p, d + q, n), o); }; m.quad(at(3.2, -0.9, 0.04), at(5.7, -0.9, 0.04), at(5.7, 0.8, 0.04), at(3.2, 0.8, 0.04), { ...T(0.8, { emis: 0.06 }), id: m.id() }); for (const [v, w] of [[0.35, 1.7], [-0.15, 1.3], [-0.5, 1.9]]) ln(3.5, v, 3.5 + w, v, 0.09, { ...DARK, id: m.id() }, 0.07); for (const u of [3.4, 5.5]) ln(u - 0.08, 0.62, u + 0.08, 0.62, 0.08, { ...DARK, id: 246 }, 0.07);
+    for (let c = 0; c < 3; c++) for (let r = 0; r < 6; r++) { const u = -3.6 - c * 3.1, v = 1.35 - r * 0.53, j = 0.12 * (hh(c, r, 71) - 0.5); if (c === 2 && r > 3) continue; ln(u - 1.9, v + j, u - 0.5 + 0.2 * hh(c, r, 73), v - j, 0.06, { ...BONE, id }); ln(u - 0.25, v, u - 0.05, v - 0.16, 0.055, { ...BONE, id }); ln(u - 0.05, v - 0.16, u + 0.32, v + 0.24, 0.055, { ...BONE, id }); } }
+  for (const s of [-1, 1]) { const x = s * (BL + 0.04), id = m.id(), p = (r, a) => [x, 0.1 + Math.sin(a) * r * 1.25, 0.05 + Math.cos(a) * r * 0.9]; for (const r of [0.35, 0.75, 1.1, 1.4]) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, b = (i + 1) / 12 * TAU; m.quad(p(r, a), p(r + 0.09, a), p(r + 0.09, b), p(r, b), { ...DARK, id }); } for (const a of [0.5, 2.3, 4.4]) m.tri(p(0.15, a), p(1.75, a - 0.08), p(1.75, a + 0.08), { ...DARK, id }); } m.pop();
+  for (const [x, y, r] of [[1, 27.5, 0.5], [-1, 7.9, 0.42]]) { const z = brow(y) + 0.15; m.poly(Array.from({ length: 8 }, (_, k) => [x + Math.cos(k / 8 * TAU) * r, y + Math.sin(k / 8 * TAU) * r * 1.5, z]), { ...DARK, id: m.id() }); for (const q of [-1, 1]) m.tri([x + q * r, y + 1.9, z], [x + q * r * 1.5, y, z], [x + q * r * 1.35, y, z], { ...DARK, id: m.id() }); }
+  for (let i = 0; i < 26; i++) { const y = 5 + 32 * roll(i, 71), x = 3 * (roll(i, 72) - 0.5), z = brow(y) + 0.14, w = 0.35 + 0.45 * roll(i, 73), q = 0.05 + 0.04 * roll(i, 74), id = m.id(); if (y > 10.2 && y < 16.4) continue; m.quad([x - w, y + 0.25, z], [x, y - q, z], [x, y + q, z], [x - w, y + 0.28, z], { ...DARK, id }); m.quad([x, y - q, z], [x + w, y + 0.22, z], [x + w, y + 0.25, z], [x, y + q, z], { ...DARK, id }); } m.pop();
+  // бечёвки и труха от прежних букетов
+  for (const [x, z, a] of [[-9.6, 3.2, 0.4], [-8.4, 8.6, 1.9], [-4.6, 8.9, 2.8]]) { const P = Array.from({ length: 11 }, (_, i) => { const f = a + i / 10 * TAU * 1.1, r = 0.62 + 0.05 * i, X = x + Math.cos(f) * r, Z = z + Math.sin(f) * r * 0.8; return [X, hillY(g, X, Z) + 0.16 + 0.03 * i, Z]; }); m.tube(P, 0.07, 3, T(0.8)); for (let i = 0; i < 9; i++) { const X = x + 2.6 * (roll(i, a) - 0.5), Z = z + 2.2 * (roll(i, a + 1) - 0.5), y = hillY(g, X, Z) + 0.14, q = 0.2 + 0.25 * roll(i, a + 2), f = roll(i, a + 3) * 6; m.tri([X, y, Z], [X + Math.cos(f) * q, y, Z + Math.sin(f) * q], [X + Math.cos(f + 1.3) * q, y + 0.1, Z + Math.sin(f + 1.3) * q], T(i % 2 ? 0.5 : 0.2, { id: 237 })); } }
+}

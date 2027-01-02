@@ -131,7 +131,7 @@ export function buildBoat(m, g, o = {}) { const { G, tilt, sag } = setOf(g); m.p
 // горшок — своей вещью: лодка сгорит дотла, а глина останется стоять
 // под ним — обугленный настил: пока лодка цела, его не видно, а сгорит она — горшок стоит на нём, а не в воздухе
 export function buildBoatPot(m, g, o = {}) { const { tilt, sag } = setOf(g), [px, pz] = HULL.POT; m.push().rotY(BOAT.TURN).move(0, sag, 0).rotZ(tilt).move(px, 4.0, pz); if (o.hot) m.lathe([[6.4, -5.6], [5.9, -3.4], [4.6, -1.2], [3.6, -0.1]], 9, { ...T(0.08), id: m.id() }); pot(m); m.pop(); return m; }
-export function liveBoat(m, tk, E, g) { const { tilt, sag } = setOf(g), [px, pz] = HULL.POT; if (Math.hypot(E.x, E.z) < BOAT.NEAR) boatSeen(); m.push().rotY(BOAT.TURN).move(0, sag, 0).rotZ(tilt).move(px, 4.0, pz); coals(m, breathAt(tk, 0), tk); smoke(m, tk, { wind: E.wind, wx: (E.wx || 0) * Math.cos(BOAT.TURN) }); m.pop(); }
+export function liveBoat(m, tk, E, g) { const { tilt, sag } = setOf(g), [px, pz] = HULL.POT; if (!E.rest && Math.hypot(E.x, E.z) < BOAT.NEAR) boatSeen(); m.push().rotY(BOAT.TURN).move(0, sag, 0).rotZ(tilt).move(px, 4.0, pz); coals(m, breathAt(tk, 0), tk); smoke(m, tk, { wind: E.wind, wx: (E.wx || 0) * Math.cos(BOAT.TURN) }); m.pop(); }
 // огонёк горшка в мерах места: [x, y, z]
 export const BOAT_LAMP = (() => { const c = Math.cos(BOAT.TURN), s = Math.sin(BOAT.TURN), [x, z] = HULL.POT; return [x * c + z * s, 13, -x * s + z * c]; })();
 export const BOAT_FEET = [[41, 29, 8], [30, 21, 12], [20, 14, 15], [9, 6, 17], [-2, -1, 18], [-12, -9, 17], [-23, -16, 15], [-34, -24, 11], [-42, -29, 7], [11, -31, 9]];

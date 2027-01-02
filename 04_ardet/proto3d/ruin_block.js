@@ -9,13 +9,13 @@
 // Меры — единицы мира (строка таблицы ×1): странник 24. Начало — середина места, фасад — z = 0, дом уходит на −z.
 // ═══════════════════════════════════════
 import { T, hh, BONE, BONE_D } from './inks.js';
-import { PAINT, write } from './ink.js';
+import { STAIR, DOOR, HOUSE, ARCH, WIN, WALL_WORDS, door13, wallWords, kidHouse, yard, liveDoor } from './q_block.js';   // та же шахта, та же дверь, та же стена и тот же завал, что у целого дома
 import { NAPBOX, buildNapbox, liveNap } from './napbox.js';
 import { purr } from './oversound.js';
-import { brickWall, panelWall, plate, plateOutline, rebar, heap, ibeam, flight, mossPad, drift, jag, dice, CONC, HOLE, IRONW } from './ruinkit.js';
+import { brickWall, panelWall, plate, plateOutline, rebar, heap, ibeam, flight, mossPad, drift, jag, CONC, HOLE, IRONW } from './ruinkit.js';
 
 // лестница: шахта — квадрат вокруг (cx, cz); полосы маршей шириной B вокруг неё; пролёт — L, этаж — 2 марша по H
-export const STAIR = { cx: -15, cz: -46, S: 12, B: 14, H: 19, N: 8 };
+export { STAIR, WALL_WORDS };
 const { cx, cz, S, B, H, N } = STAIR, XE = cx + S, XW = cx - S, ZN = cz - S, ZS0 = cz + S, L = S * 2;   // грани шахты: восток, запад, север, юг
 const TOP = { x0: XW - B, x1: XW + 20, z0: ZS0, z1: ZS0 + 20, y: H * 3 };                                 // площадка третьего этажа
 const DOOR_H = 26;                                                                                            // двери — в рост: страннику 24, глаз на 21
@@ -30,10 +30,6 @@ export function stairFloor(x, z, g = () => 0) {
   if (x >= TOP.x0 && x <= TOP.x1 && z > TOP.z0 && z <= TOP.z1) return TOP.y;
   return undefined;
 }
-
-// ── надпись на стене подъезда: белой краской, от руки. Буквы — мазками, меры знака 4 × 6 ──
-export const WALL_WORDS = ['ЖИЛЬЦЫ СЪЕХАЛИ', 'РАНЬШЕ ПОЖАРА'];                                            // дословно — осмотр дома (looks.js ruins)
-const paint = (m, str, x, y, z, k, seed) => write(m, (u, v, n) => [x + u, y + v, z + n], str, { ...PAINT.white, id: m.id() }, { pen: 'brush', hair: 3, h: 6 * k, w: 0.15, fit: str.length * 5.2 * k, dance: 0.6, size: 0.06, gap: 1.5, n: 0.05, seed: 80 + seed, drip: 0.25 });
 
 // пожарный шкаф — на стене шахты, справа от двери лифта; живое в нём — спящий (napbox.js)
 const NAP = [XE - 8.9, TOP.y + 9.4, ZS0 - 0.38];
@@ -70,20 +66,23 @@ export function buildRuinBlock(m, g = () => 0, opt = {}) {
   m.push().move(...NAP); buildNapbox(m); if (!opt.live) liveNap(m, 0); m.pop();
   // ── первый этаж под площадкой: проём тринадцатой ──
   panelWall(m, { a0: XW - B, a1: TOP.x1 - 4, at: TOP.z1 - 0.2, t: 2.4, y0: -8, pts: [[XW - B, 31], [XW - 6, 34], [XW + 6, 29], [TOP.x1 - 10, 14], [TOP.x1 - 4, 6]], holes: [door(XW - 9, XW + 0.4, doorY(g))], ink: CONC(-0.02) });
-  m.quad([XW - B + 1, -6, TOP.z1 - 6], [TOP.x1 - 5, -6, TOP.z1 - 6], [TOP.x1 - 5, 34, TOP.z1 - 6], [XW - B + 1, 34, TOP.z1 - 6], HOLE);
+  for (const [x0, x1, y0] of [[XW - B + 1, DOOR.x0, -6], [DOOR.x0, DOOR.x1, doorY(g) + DOOR_H], [DOOR.x1, TOP.x1 - 5, -6]]) m.quad([x0, y0, TOP.z1 - 6], [x1, y0, TOP.z1 - 6], [x1, 34, TOP.z1 - 6], [x0, 34, TOP.z1 - 6], HOLE);
   // ── портал подъезда: две стойки и козырёк; тропа входит в него, за ним — первый марш ──
   { const id = m.id(), o = CONC(0, { id }); for (const x of [-7, 14]) m.box(x - 1.6, -8, -1.6, x + 1.6, 29, 1.6, o); m.push().move(3.5, 31.4, 1.2).rotZ(0.035).rotX(0.06); plate(m, plateOutline(29, 15, { broke: 'e', seed: 9, bite: 0.12 }), 2.6, CONC(0.1)); m.pop(); rebar(m, [16.5, 29.6, 1], [1, 0, 0], [0, 0, 9], 5, 6, 12); }
-  // ── стена подъезда (кирпич): надпись на ней — целая вещь ──
-  brickWall(m, { a0: -131, a1: -45, at: 0, t: 4, y0: -8, top: jag([[-131, 9], [-127, 24], [-120, 33], [-96, 37.5], [-70, 34], [-54, 36], [-49, 27], [-45, 12]], { rough: 1.4, seed: 5 }), step: 3, tooth: 3, ink: T(0.26) });
-  // ── западный угол: две стены в два этажа, пустые окна; между ним и стеной с надписью идёт тропа к кресту — дом больше не загораживает её ──
-  const win = (a, y, w = 10, h = 12) => ({ a0: a, a1: a + w, y0: y, y1: y + h });
-  m.push().move(-26, 0, 0); panelWall(m, { a0: -183, a1: -146, at: 0, t: 3.4, y0: -8, pts: [[-183, 62], [-171, 64], [-162, 50], [-156, 46], [-152, 24], [-146, 8]], holes: [win(-177, 11), win(-177, 37), win(-162, 11), win(-162, 37, 8)], ink: CONC(0.08) }); panelWall(m, { along: 'z', a0: -58, a1: -3.4, at: -179.6, t: 3.4, y0: -8, pts: [[-58, 12], [-48, 30], [-38, 34], [-24, 55], [-3.4, 62]], holes: [win(-46, 10), win(-24, 11), win(-22, 37, 9)], ink: CONC(-0.1) });
-  m.push().move(-163, 29, -14).rotZ(-0.16).rotX(0.1); plate(m, plateOutline(30, 24, { broke: 'es', seed: 4 }), 2.6, CONC()); rebar(m, [11, -1.4, 0], [1, -0.2, 0], [0, 0, 18], 7, 10, 4); m.pop(); rebar(m, [-160, 51, -1.7], [0.5, 1, 0.2], [14, 4, 0], 6, 9, 9); m.pop();
+  // ── стена подъезда (кирпич): где стояла, там и стоит — за огнём; надпись на ней — целая вещь ──
+  brickWall(m, { a0: 18, a1: 120, at: 0.5, t: 4, y0: -8, top: jag([[18, 27], [22, 36], [34, 41], [62, 43], [80, 39], [98, 41], [110, 37], [115, 24], [120, 9]], { rough: 1.4, seed: 5 }), step: 3, tooth: 3, ink: T(0.26) });
+  // ── арка: дома нет, а проход сквозь него есть — тропа к кресту идёт под перемычкой. Над ней — окно второго этажа, за углом — торец ──
+  const win = (a, k, h = WIN.h) => ({ a0: a, a1: a + WIN.w, y0: (k < 2 ? 4 : HOUSE.G) + WIN.y, y1: (k < 2 ? 4 : HOUSE.G) + WIN.y + h }), X0 = HOUSE.X0;
+  panelWall(m, { a0: X0, a1: -120, at: 0, t: 3.4, y0: -8, pts: [[X0, 74], [-173, 79], [-165, 70], [-150, 62], [-141, 66], [-134, 51], [-126, 30], [-120, 12]], holes: [{ a0: ARCH.x0, a1: ARCH.x1, y0: -20, y1: ARCH.h }, win(-169, 2)], ink: CONC(0.08) });
+  panelWall(m, { along: 'z', a0: -66, a1: -3.4, at: X0 + 3.4, t: 3.4, y0: -8, pts: [[-66, 9], [-56, 28], [-48, 33], [-34, 52], [-22, 58], [-10, 72], [-3.4, 74]], holes: [win(-60, 1, 16), win(-33.4, 2)], ink: CONC(-0.1) });
+  { const o = CONC(-0.1, { id: m.id() }); m.box(ARCH.x1, -8, -16, ARCH.x1 + 3, 34, -3.4, { ...o, skip: 'd' }); m.box(ARCH.x1, -8, -27, ARCH.x1 + 3, 17, -16, { ...o, skip: 'd' }); rebar(m, [-152, 63, -1.7], [0.2, 1, 0.2], [18, 0, 0], 4, 8, 9); } kidHouse(m);                                                                                     // и дом, нарисованный в арке мелом: он один цел
+  // ── витрины первого этажа: две дыры в стене, доски сгорели ──
+  panelWall(m, { a0: -112, a1: -47, at: 0, t: 3.4, y0: -8, pts: [[-112, 9], [-106, 21], [-98, 38], [-88, 42], [-76, 37], [-64, 39], [-58, 24], [-52, 27], [-47, 10]], holes: [{ a0: -120, a1: -94, y0: 12, y1: 33 }, { a0: -80, a1: -54, y0: 12, y1: 33 }], ink: CONC(0.02) });
   // ── завалы: верхние этажи — во дворе; панели с окнами сложились одна на другую ──
   const slab = (x, z, y, w, d, ry, rz, rx, seed) => { m.push().move(x, g(x, z) + y, z).rotY(ry).rotZ(rz).rotX(rx); plate(m, plateOutline(w, d, { broke: 'ew'[seed % 2] + 'n', seed }), 2.8, CONC(hh(seed, 1, 3) * 0.12 - 0.04)); m.quad([-5, 0.06, 5], [5, 0.06, 5], [5, 0.06, -6], [-5, 0.06, -6], HOLE); if (seed % 3 === 0) rebar(m, [w * 0.42, -1.4, 0], [1, 0.05, 0], [0, 0, d * 0.6], 5, 9, seed); m.pop(); };
-  heap(m, -99, -46, 35, 15, 21, { g, n: 10, size: [5, 12], long: 2, slabs: 2, sz: 0.72 }); slab(-116, -34, 13, 34, 24, 0.3, -0.34, 0.12, 3); slab(-90, -58, 16, 34, 26, -0.4, 0.28, -0.2, 4);
-  heap(m, 62, -36, 34, 17, 33, { g, n: 10, size: [5, 12], long: 2, slabs: 2, sz: 0.85 }); slab(50, -20, 14, 34, 24, -0.5, 0.42, 0.1, 9); slab(82, -46, 15, 32, 24, 0.5, -0.4, -0.15, 10);
-  panelWall(m, { a0: 24, a1: 62, at: 1, t: 3.2, y0: -8, pts: [[24, 24], [31, 22], [38, 9], [46, 13], [62, 4]], holes: [win(28, 9, 8, 9)], ink: CONC(0.03) }); panelWall(m, { a0: 88, a1: 118, at: -2, t: 3.2, y0: -8, pts: [[88, 5], [98, 12], [108, 19], [114, 16], [118, 7]], ink: CONC(-0.05) });
+  heap(m, -99, -46, 35, 15, 21, { g, n: 7, size: [5, 12], long: 2, slabs: 2, sz: 0.72 }); slab(-116, -34, 13, 34, 24, 0.3, -0.34, 0.12, 3); slab(-90, -58, 16, 34, 26, -0.4, 0.28, -0.2, 4);
+  heap(m, 62, -36, 34, 17, 33, { g, n: 6, size: [6, 12], long: 1, slabs: 1, sz: 0.85 }); slab(74, -46, 15, 34, 24, 0.5, -0.4, -0.15, 10);
+  yard(m, g, true);
   brickWall(m, { a0: -141, a1: -50, at: -84, t: 4, y0: -8, top: jag([[-141, 5], [-130, 14], [-116, 9], [-92, 18], [-74, 11], [-60, 21], [-50, 8]], { rough: 2, seed: 8 }), step: 4, tooth: 4 });
   brickWall(m, { a0: 18, a1: 112, at: -86, t: 4, y0: -8, top: jag([[18, 6], [34, 17], [52, 10], [78, 6], [96, 14], [112, 5]], { rough: 2, seed: 12 }), step: 4, tooth: 4 });
   ibeam(m, [20, g(20, -12) + 1, -12], [34, 30, -40], 2.2, IRONW()); ibeam(m, [-52, g(-52, -10) + 1, -10], [-74, 24, -34], 2, IRONW());
@@ -94,24 +93,22 @@ export function buildRuinBlock(m, g = () => 0, opt = {}) {
 // спящий дышит и мурчит: слышно с площадки, со двора — нет
 export function liveRuinBlock(m, tk, E, g, mem) {
   m.push().move(...NAP); liveNap(m, tk); m.pop(); if (!E || !mem) return m;
+  // дома нет, а дверь всё закрывается
+  if (Math.abs(tk - stood) < 4) liveDoor(m, tk / 60, E, mem, doorY(g || (() => 0)), TOP.z1);
   const n = Math.floor(tk / 60 / NAPBOX.breath); if (mem.breath !== n) { mem.breath = n; purr(1 - Math.hypot(E.x - NAP[0] - 4, (E.y || 0) - NAP[1] - 2, E.z - NAP[2] - 3) / 38); }
   return m;
 }
-// целое: дверь с двадцатью замками в проёме тринадцатой и слова на стене — «белой краской по кирпичу»
-const doorY = g => g(XW - 4, TOP.z1) + 0.4;
-export function wholeBlock(m, g = () => 0) {
-  const y = doorY(g), id = m.id(), x0 = XW - 9, x1 = XW + 0.4, z = TOP.z1 - 1; m.box(x0, y, z - 0.8, x1, y + DOOR_H, z, T(0.24, { id })); m.box(x0 + 1, y + 1, z, x1 - 1, y + 11.6, z + 0.2, T(0.2, { id: m.id() })); m.box(x0 + 1, y + 13.4, z, x1 - 1, y + DOOR_H - 1, z + 0.2, T(0.2, { id: m.id() }));
-  const lid = m.id(), q = dice(13); for (let k = 0; k < 20; k++) { const lx = x1 - 1.1 - (k % 2) * 2.1 - q(0, 0.4), ly = y + 1.6 + Math.floor(k / 2) * 2.4; m.box(lx - 0.75, ly, z + 0.2, lx + 0.75, ly + 1, z + 0.62, { ...BONE_D, id: lid }); m.box(lx - 0.16, ly + 0.25, z + 0.62, lx + 0.16, ly + 0.75, z + 0.68, { ...HOLE, id: lid }); }   // двадцать, в два столбца
-  WALL_WORDS.forEach((s, i) => paint(m, s, -122.4 + i * 4, 21.5 - i * 11.5, 0.12, 1.02, 3 + i));
-}
+// целое: дверь с двадцатью замками — распахнута, как была, — и слова на стене, «белой краской по кирпичу»
+const doorY = g => g(XW - 4, TOP.z1) + 0.4; let stood = -1e9;                                                 // stood — когда дверь видели стоящей: замки пробует только она
+export function wholeBlock(m, g = () => 0) { door13(m, doorY(g), TOP.z1, 5, true); wallWords(m, 0.62); }
 export const SAUCER = [TOP.x0 + 6.4, TOP.y, TOP.z0 + 7];                                                    // у входа в сорок вторую
 // упоры [x0, x1, z0, z1, верх, низ]: шахта держит всегда; у прочих — свой верх, выше него лестница их не знает; у шкафа и низ: под площадкой ходят свободно
 export const BLOCK_FEET = [
   [XW - 1.4, XE + 1.4, ZN - 1.4, ZS0 + 1.2], [NAP[0] - 5.6, NAP[0] + NAPBOX.w + 1, ZS0, NAP[2] + 10, TOP.y + 16, TOP.y], [TOP.x0 - 0.4, TOP.x0 + 3.8, TOP.z0 + 0.4, TOP.z0 + 3.2], [TOP.x0 - 0.4, TOP.x0 + 3.8, TOP.z0 + 10.8, TOP.z1],
   [XW - B - 1, TOP.x1 - 4, TOP.z1 - 4, TOP.z1 + 1.6, 36], [-9.4, -4.8, -2.4, 2.4, 30], [11.8, 16.4, -2.4, 2.4, 30],
-  [-131, -44.4, -5, 1.4, 40], [-210, -171, -5, 1.4, 62], [-210, -204, -60, 0, 62], [-114, -36, 17], [-99, -45, 21], [-85, -55, 17], [-104, -30, 12], [45, -20, 17], [62, -34, 22], [80, -46, 18], [58, -14, 9], [22, 64, -4, 2.4, 24], [87, 119, -7, -1, 20], [-142, -49, -89, -83, 22], [17, 113, -91, -85, 18],
+  [-113, -46, -5, 1.6, 42], [-185, -174.6, -5, 1.6, 79], [-185, -178, -67, 0, 74], [-133.6, -119, -5, 1.6, 51], [-133.6, -127.6, -28, -3, 34], [-114, -36, 17], [-99, -45, 21], [-85, -55, 17], [-104, -30, 12], [45, -20, 17], [62, -34, 22], [76, -46, 16], [17, 120.6, -5, 2, 43], [-142, -49, -89, -83, 22], [17, 113, -91, -85, 18], [124, 212, -60, 12],
 ];
 // запись терминала о блюдце — дословно src/content/terminal_db.js cat_saucer, без знаков приглашения (test/proto3d.mjs сверяет)
 export const SAUCER_WORDS = 'блюдце, третий этаж, дом №7\nмолоко: свежее\nналивающий: не установлен\nкот: был';
-export const RUIN_BLOCK = [['ruins', buildRuinBlock, 1, [0, 0], BLOCK_FEET, [-212, 122, -94, 6], { floor: stairFloor, floorBox: [XW - B - 1, XE + B + 1, ZN - B - 1, TOP.z1 + 1], ledge: true, live: liveRuinBlock, whole: { at: [XW - 22, 12, -2], r: 18, size: 40, build: wholeBlock, words: ['Квартира 13, первый этаж'] }, view: [250, 3],
+export const RUIN_BLOCK = [['ruins', buildRuinBlock, 1, [0, 0], BLOCK_FEET, [-212, 122, -94, 6], { floor: stairFloor, floorBox: [XW - B - 1, XE + B + 1, ZN - B - 1, TOP.z1 + 1], ledge: true, live: liveRuinBlock, whole: { at: [38, 16, 0], r: 26, size: 62, build: wholeBlock, live: (m, tk) => { stood = tk; }, words: ['Квартира 13, первый этаж'] }, clears: [[118, 220, -70, 24]], view: [250, 3],
   things: [{ id: 'ruin_saucer', at: [SAUCER[0], SAUCER[1] + 1, SAUCER[2]], r: 9, words: () => SAUCER_WORDS }] }]];

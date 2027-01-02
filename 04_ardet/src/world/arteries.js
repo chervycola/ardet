@@ -99,6 +99,9 @@ function index(line) {
     }
   }
 }
+// переложенный кусок линии — снова в сетку (игра в объёме: proto3d/townbend.js); прежние записи остаются и не мешают: расстояние
+// считается по самим точкам, а номера точек те же
+export const reindex = index;
 // отрезки, задевающие прямоугольник
 export function segmentsIn(x0, y0, x1, y1) {
   const out = [], seen = new Set();

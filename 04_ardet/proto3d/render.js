@@ -2205,6 +2205,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
   // at, ink — литая придорожная вещь (matter: PLASTIC): её середина [X, Z, поворот] в осях сцены и краска (matter_plastic.js hue)
   // alive — живое (фигуры, W, кот, птицы, деревья), memory — часть места памяти (надпись на его стене): в рисовке кольца их печатает прежняя рука (looks.js HAND)
   R.sift = (key, k) => { const m = R.models.get(key); if (m) m.sift = k; };
+  R.freeModel = key => { const m = R.models.get(key); if (m) { drop(m); R.models.delete(key); } };                 // набор больше не нужен: память карты — назад
   R.setModel = (key, mesh, { dynamic = false, cull = 'none', shadow = true, redMass = false, keep = false, sift = 1, alive = false, memory = false, matter = 0, at = null, ink = 0 } = {}) => {
     const usage = dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW;
     let m = R.models.get(key);

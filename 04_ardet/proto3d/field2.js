@@ -246,7 +246,7 @@ export function buildMetro(m, g) {
   m.quad([-W + 1, 10, D + 2.1], [W - 1, 10, D + 2.1], [W - 1, 12, D + 2.1], [-W + 1, 12, D + 2.1], T(0.86, { id: tid }));
   m.quad([-W + 1, 16, D + 2.1], [W - 1, 16, D + 2.1], [W - 1, 18, D + 2.1], [-W + 1, 18, D + 2.1], T(0.86, { id: tid }));
   // над входом — полустёртый трафарет, рядом мелом кролик; буква погашена
-  TOWN_INK.metro(m, { z: D + 4.05, zs: D + 2.05 });
+  TOWN_INK.metro(m, { z: D + 4.05, zs: D + 2.05, g });
   { const id = m.id(); setType(m, (u, v, n) => [u, 22.2 + v, D + 1 + n], 'М', { ...RED_S, id }, { face: 'sign', h: 5, x: 0, y: 0, align: 'c', way: 'cast', depth: 0.8, side: T(0.3, { id: m.id() }), n: 0 }); }
   return m;
 }

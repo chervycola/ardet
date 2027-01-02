@@ -1,0 +1,26 @@
+// ПРОПАСТЬ (proto3d/q_pit.js, weave/QUALITY_2027-01-02.md): место строгое — отделение после отбоя
+export default async function ({ test, ok, eq, near }) {
+  const { Mesh } = await import('../proto3d/mesh.js'), F = await import('../proto3d/townfar.js'), Q = await import('../proto3d/q_pit.js'), W = await import('../proto3d/world.js');
+  const row = F.FAR_BUILDS.find(r => r[0] === 'pit'), o = row[6], K = row[2], P = { Z: -15, RX: 22, RZ: 12, DEEP: 46 }, g = Object.assign(() => 0, { tone: 0.3 }), tris = m => m.i.length / 3, V = m => Array.from({ length: m.p.length / 3 }, (_, i) => m.p.slice(i * 3, i * 3 + 3)), at = (tk, night, E = {}) => { const m = new Mesh(); o.live(m, tk, { x: 0, y: 10, z: 8, sky: { night }, ...E }, g, {}); ok(m.p.every(Number.isFinite) && !m.st.length, 'не число или лишний push'); return m; };
+  // место на земле: где яма, где её кромка и откуда к ней приходят
+  const l = W.locations.find(q => q.id === 'pit'), X = l.x + l.w / 2 + row[3][0], Y = l.y + l.h + row[3][1], h0 = W.heightAt(X, Y), G = Object.assign((x, z) => (W.heightAt(X + x * K, Y + z * K) - h0) / K, { tone: 0.3 }), inside = (x, z, k = 1) => (x / P.RX) ** 2 + ((z - P.Z) / P.RZ) ** 2 < k * k;
+  const road = W.arteryLines.find(q => q.id === 'road:town-p-pit').pts.map(p => [(p.x - X) / K, (p.y - Y) / K]), from = road.slice().sort((a, b) => b[1] - a[1]).find(([x, z]) => z < P.Z && !inside(x, z, 1.25)), rim = Math.min(...Array.from({ length: 96 }, (_, k) => G(Math.sin(k / 48 * Math.PI) * P.RX * 1.012, P.Z + Math.cos(k / 48 * Math.PI) * P.RZ * 1.012)));
+  // видно ли точку от глаза: луч над землёй, пока не зашёл за кромку
+  const seen = ([x, y, z]) => { const e = [from[0], G(...from) + 21 / K, from[1]]; for (let t = 0.02; t < 1; t += 0.01) { const a = e[0] + (x - e[0]) * t, b = e[1] + (y - e[1]) * t, c = e[2] + (z - e[2]) * t; if (!inside(a, c, 0.985) && b < G(a, c)) return false; } return true; };
+  const squad = () => { const m = new Mesh(); Q.liveSquad(m, 600, { x: from[0], z: from[1] }, G, {}, P, rim); return V(m); }, built = () => { const m = new Mesh(); Q.buildSquad(m, P, rim); return m; };
+
+  test('пропасть · десять кружек в ряд на дальней стенке: пришёл тропой с севера — видны все, и следы лопат с лестницей тоже', () => {
+    eq(Q.SQUAD, 10); ok(from[1] < P.Z - P.RZ, 'тропа подходит не с севера: ' + from); const L = squad(); ok(L.length > 200 && L.every(p => p[1] < rim - 3 && p[1] > rim - 8), 'кружки не под краем'); for (let i = 0; i < 10; i++) { const [x, z, yaw] = Q.mugAt(P, i); ok(z > P.Z + 6 && inside(x, z), 'кружка не на южной стенке: ' + [x, z]); ok(seen([x, rim + Q.MUG.Y - 0.8, z - 0.6]), `кружку ${i + 1} с тропы не видно`); ok(Math.cos(yaw) < -0.6, 'кружка отвернулась'); }
+    const b = V(built()), n = b.filter(seen).length; ok(n / b.length > 0.6, 'следов и лестницы с тропы не видно: ' + (n / b.length).toFixed(2)); ok(tris(built()) < 900 && tris(at(600, false)) < 900, 'тяжело');
+  });
+  test('пропасть · на теневой стенке кружка — светлый бок и чёрное нутро: днём её светит небо над ямой, ночью своего света у неё нет', () => {
+    const inks = night => { const m = new Mesh(); Q.liveSquad(m, 600, { x: from[0], z: from[1], sky: { night } }, G, {}, P, rim); return Array.from({ length: m.a.length / 4 }, (_, i) => [m.a[i * 4], m.a[i * 4 + 3]]); }, day = inks(false), dark = inks(true); const side = day.filter(q => q[0] > 0.8), gut = day.filter(q => q[0] < 0.1); ok(side.length >= 100 && side.every(q => 0.86 * 0.1 + q[1] > 0.5 - 1e-9), 'бок в штрихе: в тени не держит светлого'); ok(gut.length >= 100 && gut.every(q => q[1] === 0), 'нутро не чёрное'); ok(dark.every(q => q[1] === 0), 'ночью светится');
+  });
+  test('пропасть · лестница: из темноты к краю, не достаёт одной ступени; вся внутри ямы, и упоры её накрывают', () => {
+    const m = built(), id = m.a.filter((_, i) => i % 4 === 0), L = V(m).filter((_, i) => Math.abs(id[i] - 0.44) > 1e-6), top = L.reduce((a, p) => (p[1] > a[1] ? p : a)), step = 0.0455 * (P.DEEP - 7.1); ok(top[1] < rim - 1.5 * step && top[1] > rim - 2.6 * step, 'лестница: ' + (rim - top[1]).toFixed(2) + ' при шаге ' + step.toFixed(2)); ok(Math.min(...L.map(p => p[1])) < rim - 35, 'не из темноты'); for (const [x, , z] of L) ok(inside(x, z, 0.99), 'торчит из ямы: ' + [x, z].map(v => v.toFixed(1)));
+    ok(top[0] > 10 && top[2] > P.Z, 'не у юго-восточного края'); for (let k = 0; k < 64; k++) { const a = k / 64 * Math.PI * 2, x = Math.sin(a) * P.RX, z = P.Z + Math.cos(a) * P.RZ; ok(row[4].some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + 1.2), 'кромка без упора: ' + [x, z].map(v => v.toFixed(1))); }
+  });
+  test('пропасть · днём и до отбоя висят смирно; ночью раз в полминуты качнётся одна и станет', () => {
+    const key = (a, b) => { const A = V(a), B = V(b); return A.filter((p, i) => B[i] && Math.hypot(p[0] - B[i][0], p[1] - B[i][1], p[2] - B[i][2]) > 0.02).length; }, T0 = Q.SWAY.EVERY * 60 * 4, still = new Mesh(), move = new Mesh(); Q.liveSquad(still, T0 + 20, { x: 0, z: 8, sky: { night: false } }, g, {}, P, 0); Q.liveSquad(move, T0 + 20, { x: 0, z: 8, sky: { night: true } }, g, {}, P, 0); const n = key(still, move); ok(n > 20 && n < still.p.length / 3 / 8, 'качнулось точек: ' + n); const late = new Mesh(); Q.liveSquad(late, T0 + 60 * 12, { x: 0, z: 8, sky: { night: true } }, g, {}, P, 0); eq(key(still, late), 0, 'не стала:');
+  });
+}

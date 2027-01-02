@@ -22,11 +22,13 @@ const lidOf = back => 16000 * 0.14 ** back;
 // перед фильтром, куда звуки приходят и уходят, — всегда два канала: иначе с каждым ушедшим фильтр начинает сначала, и слышен щелчок
 const wide = g => { g.channelCount = 2; g.channelCountMode = 'explicit'; return g; };
 
-// ── зёрна ── вариантов до kinds, лепятся по одному, когда понадобились; играется случайный, но не тот же, что только что
-const stock = new Map(); anew.push(() => stock.clear());
+// ── зёрна ── вариантов до kinds, лепятся по одному, когда понадобились; играется случайный, но не тот же, что только что.
+// Держим не больше KEEP секунд: сверх того уходит то, чего дольше всех не просили, — понадобится, слепится снова (у каждого места городка свои звуки, и за обход
+// их набегало на сорок мегабайт; шаги, костёр и бумага — около пятнадцати секунд — остаются, их просят постоянно). Что уже играет, доиграет
+export const KEEP = 30; const stock = new Map(); let held = 0; anew.push(() => { stock.clear(); held = 0; }); export const grainsHeld = () => [held, stock.size];
 export function grain(key, [sec, make], kinds = 5) {
-  let L = stock.get(key); if (!L) stock.set(key, L = { b: [], was: -1 });
-  if (L.b.length < kinds) { const d = sculpt(sec, ctx.sampleRate, make), b = ctx.createBuffer(1, d.length, ctx.sampleRate); b.getChannelData(0).set(d); L.was = L.b.push(b) - 1; return b; }
+  let L = stock.get(key); if (L) stock.delete(key); else L = { b: [], was: -1, sec: 0 }; stock.set(key, L);                                  // порядок в наборе — от давнего к свежему
+  if (L.b.length < kinds) { const d = sculpt(sec, ctx.sampleRate, make), b = ctx.createBuffer(1, d.length, ctx.sampleRate); b.getChannelData(0).set(d); const s = d.length / ctx.sampleRate; L.sec += s; held += s; for (const [k, q] of stock) { if (held <= KEEP || k === key) break; stock.delete(k); held -= q.sec; } L.was = L.b.push(b) - 1; return b; }
   let i = Math.floor(Math.random() * kinds); if (i === L.was) i = (i + 1) % kinds; L.was = i; return L.b[i];
 }
 // сыграть: at — через сколько секунд, lv — вершина, rate — выше или ниже, pan — сторона, back — за спиной, top — крышка, герц

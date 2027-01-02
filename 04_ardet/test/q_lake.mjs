@@ -1,0 +1,27 @@
+// БЕРЕГ ОЗЕРА после обхода «на качество» (proto3d/q_lake.js, weave/QUALITY_2027-01-02.md): лов запрещён — крючки выше воды
+export default async function ({ test, ok, eq, near }) {
+  const Q = await import('../proto3d/q_lake.js'), { Mesh } = await import('../proto3d/mesh.js'), F = await import('../proto3d/townfar.js'), W = await import('../proto3d/world.js'), B = await import('../proto3d/burn.js');
+  const row = F.FAR_BUILDS.find(r => r[0] === 'lake'), o = row[6], g = Object.assign(() => 0, { tone: 0.3 }), wl = -1.4, tris = m => m.i.length / 3, V = m => Array.from({ length: m.p.length / 3 }, (_, i) => m.p.slice(i * 3, i * 3 + 3));
+  const P = (a, e) => { const k = 1 + 0.05 * Math.sin(a * 3 + 0.4) + 0.03 * Math.sin(a * 5 + 2) + 0.02 * Math.sin(a * 9 + 1); return [F.LK.CX + Math.cos(a) * F.LK.RX * e * k, F.LK.CZ + Math.sin(a) * F.LK.RZ * e * k]; };
+  const burning = (q, f) => () => { B.burnFlags(new URLSearchParams(q), true); try { f(); } finally { B.burnFlags(new URLSearchParams(''), true); } };
+  const play = (sec, E, mem = {}, each = () => {}) => { for (let i = 0; i < sec * 20; i++) { mem.T = (mem.T || 200) + 3; const m = new Mesh(); o.live(m, mem.T, { x: 0, y: 10, z: 8, wx: 0.2, ...E }, g, mem); each(m, mem.rods); } return mem; };
+
+  test('озеро · удочки: ряд по южному берегу, посередине место свободно, у столба с табличкой никто не сидит', () => {
+    ok(Q.RODS.length >= 10 && Q.RODS.every(r => Math.sin(r.a) > 0.4), 'не на юге'); ok(Q.RODS.every(r => Math.abs(r.a - Q.FREE) > 0.18), 'свободное место занято'); ok(Q.RODS.every(r => Math.abs(r.a - Q.POST) > 0.08), 'удочка у столба'); const A = Q.RODS.map(r => r.a).sort((a, b) => a - b); ok(A.every((a, i) => !i || a - A[i - 1] > 0.09), 'сидят друг на друге');
+    const m = new Mesh(); row[1](m, g); ok(m.p.every(Number.isFinite) && !m.st.length); ok(tris(m) < 6200, 'граней ' + tris(m)); const n = new Mesh(); o.close.build(n, g); ok(tris(n) < 1800 && n.p.every(Number.isFinite));
+  });
+  test('озеро · запрет соблюдают все: ни один крючок и ни один поплавок воды не касается; кончики удочек — над водой', () => {
+    for (const r of Q.RODS) { const t = Q.tipOf(P, wl, r); ok(t[1] > wl + 8, 'кончик низко'); ok(Math.hypot((t[0] - F.LK.CX) / F.LK.RX, (t[2] - F.LK.CZ) / F.LK.RZ) < 0.9, 'кончик над берегом'); } const m = new Mesh(); Q.liveRods(m, 300, { x: 0, z: 8, wx: 0.3 }, Object.assign(() => 0, { tone: 0.3, apart: false, ash: false }), {}, P, wl, () => ({ tone: 0.5, code: 0, emis: 0 })); ok(tris(m) < 820, 'живого ' + tris(m)); ok(Math.min(...V(m).map(p => p[1])) > wl + 0.9, 'крючок в воде'); ok(W.locations.find(l => l.id === 'lake').look.includes('ЛОВ ЗАПРЕЩЁН'));
+  });
+  test('озеро · скелет поднимается под чужим крючком, ждёт и уходит, молча; первый раз — скоро, потом раз в полминуты', () => {
+    eq([Q.heave(-1), Q.heave(0), Q.heave(99)], [0, 0, 0]); ok(Q.heave(Q.RISE.UP + 0.01) > 0.98);
+    let ups = 0, was = false, first = null, t = 0; play(75, {}, {}, (m, q) => { t += 0.05; const up = Q.heave(q.up) > 0; if (up && !was) { ups++; first ??= t; } was = up; }); ok(first > 5 && first < 9, 'первый раз на ' + first); ok(ups === 3, 'раз за 75 секунд: ' + ups); const far = play(3, { z: 400 }, {}); eq(far.rods.up, undefined, 'издали ждёт:');
+  });
+  test('озеро · после огня: удочек и стульев нет, в ряд стоят головни и два железных ведра; поплавки легли на воду — скелет поднимается под них', burning('burn=4', () => {
+    const G = Object.assign(() => 0, { tone: 0.3 }), a = new Mesh(); Q.ashRods(a, G, P, wl); const A = V(a); ok(tris(a) < 400 && Math.max(...A.map(p => p[1])) < 3.2, 'головни выше колена'); for (const r of Q.RODS) { const [x, z] = P(r.a, 1.05); ok(A.some(p => Math.hypot(p[0] - x, p[2] - z) < 0.6), 'нет головни'); } const pails = new Mesh(); Q.buildPails(pails, G, P); ok(tris(pails) > 60, 'вёдер нет'); ok(Q.RODS.filter(r => r.seat === 2).length === 2);
+    const full = new Mesh(); row[1](full, G, { live: true }); eq(G.ash, true); ok(!V(full).some(p => p[1] > 4 && p[0] < 20), 'удилище стоит'); const mem = {}, f = live => { const m = new Mesh(); Q.liveRods(m, live * 60, { x: 0, z: 8, wx: 0.3 }, G, mem, P, wl, () => ({ tone: 0.5, code: 0, emis: 0 })); return V(m); }, L = f(1); eq(L.length > 0, true); ok(Math.max(...L.map(p => p[1])) < wl + 0.8, 'леска висит в небе: ' + Math.max(...L.map(p => p[1]))); let up = 0; for (let t = 1; t < 12; t += 0.1) up = Math.max(up, ...f(t).map(p => p[1])); ok(up > wl + 2, 'скелет не поднялся');
+  }));
+  test('озеро · горят по одной: чья удочка догорела, у той поплавок и упал; прочие ещё висят', () => {
+    const G = Object.assign(() => 0, { tone: 0.3, apart: true }), high = q => { let n; burning(q, () => { const m = new Mesh(); Q.liveRods(m, 60, { x: 0, z: 8, wx: 0 }, G, {}, P, wl, () => ({ tone: 0.5, code: 0, emis: 0 })); const A = V(m); n = Q.RODS.filter(r => { const t = Q.tipOf(P, wl, r); return A.some(p => Math.hypot(p[0] - t[0], p[2] - t[2]) < 1.2 && p[1] > t[1] - 1); }).length; })(); return n; }, b = (() => { const l = W.locations.find(q => q.id === 'lake'); return B.burnAt(l.x + l.w / 2, l.y + l.h); })(), N = Q.RODS.length; eq(high('front=' + (b - 90)), N, 'огонь не дошёл, а лески нет:'); eq(high('front=' + (b + 140)), 0, 'всё догорело, а лески висят:'); const some = [...Array(23)].map((_, i) => high('front=' + (b - 90 + i * 10))); ok(some.some(n => n > 0 && n < N), 'все разом: ' + some); ok(some.every((n, i) => !i || n <= some[i - 1]), 'леска вернулась');
+  });
+}

@@ -250,6 +250,8 @@ html:not(.p3in) #liaisonBtn, html:not(.p3in) #ardetRadioWrap { display: none; } 
 /* по Tab первым — FALL IN (критика 22.12, И8): до входа холст игры вне обхода (tabindex −1; со входом — 0, main.js), а кнопки
    пробы и ⋯ под заглавной не видны и не ловят фокус — и в первые секунды, пока лист игры ещё не встал. В листе пробы
    заглавной (#entry) нет — её кнопки на месте сразу */
+/* лист горит (titleburn.js): на виду его копия, сама заглавная под ней не видна — в прожоге ночь, а не та же картина. Строка ожидания остаётся */
+#entry.burning :is(#entry-canvas, #entry-glitch, #entry-afisha, #entry-btn) { visibility: hidden; }
 html:not(.p3in) #p3bMore { visibility: hidden; }
 html:not(.p3in) body:has(#entry) #p3bar { visibility: hidden; }
 html.p3wake #liaisonBtn, html.p3wake #ardetRadioWrap, html.p3wake #ardetRadioPanel { visibility: hidden; }   /* пробуждение: на экране ни строки */

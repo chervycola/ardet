@@ -2,7 +2,7 @@
 export default async function (T) {
   const { test, ok, eq, near } = T;
   const { AIR, _air } = await import('../proto3d/skyair.js'), { Mesh, C } = await import('../proto3d/mesh.js'), { SAID } = await import('../proto3d/ink.js');
-  const ST = await import('../proto3d/sky_town.js'), FR = await import('../proto3d/townfar.js'), TW = await import('../proto3d/town.js'), MD = await import('../proto3d/models.js'), SK = await import('../proto3d/skythings.js'), TI = await import('../proto3d/townink.js');
+  const ST = await import('../proto3d/sky_town.js'), FR = await import('../proto3d/townfar.js'), TW = await import('../proto3d/town.js'), MD = await import('../proto3d/models.js'), QP = await import('../proto3d/q_pithos.js'), QW = await import('../proto3d/q_well.js'), SK = await import('../proto3d/skythings.js'), TI = await import('../proto3d/townink.js');
   const W = await import('../proto3d/world.js'), { shadowAt } = await import('../src/world/sky.js'), { world_folk } = await import('../src/content/world_folk.js').then(m => ({ world_folk: JSON.stringify(Object.values(m)) }));
   const loc = id => W.locations.find(l => l.id === id), flat = () => Object.assign(() => 0, { tone: 0.3 });
   const air = q => Object.assign(AIR, _air, q), back = f => async () => { try { await f(); } finally { air({}); SAID.on = null; } };
@@ -61,10 +61,12 @@ export default async function (T) {
   }));
 
   test('погода · колодец: дощечка над воротом — всегда, на гвоздях; с цепи капает и в ясный день; потёки — пока мокро', back(() => {
-    const m = MD.buildWell(new Mesh()), over = verts(m, v => v[1] > 28 && v[1] < 31 && Math.abs(v[0]) < 11.5); ok(over.length >= 20 && Math.min(...over.map(v => v[0])) < -10 && Math.max(...over.map(v => v[0])) > 10, 'дощечки над воротом нет'); ok(over.every(v => v[1] > 27.75), 'дощечка в вороте'); for (const [x, y] of MD.WELL.NAILS) ok(Math.abs(Math.abs(x) - 8.6) < 0.8, 'гвоздь мимо стойки: ' + x + ',' + y);
+    const m = QW.buildWell(new Mesh()), over = verts(m, v => v[1] > 28 && v[1] < 31 && Math.abs(v[0]) < 11.5); ok(over.length >= 20 && Math.min(...over.map(v => v[0])) < -10 && Math.max(...over.map(v => v[0])) > 10, 'дощечки над воротом нет'); ok(over.every(v => v[1] > 27.75), 'дощечка в вороте'); for (const [x, y] of QW.WELL.NAILS) ok(Math.abs(Math.abs(x) - 8.6) < 0.8, 'гвоздь мимо стойки: ' + x + ',' + y);
     let fell = 0, hung = 0, was = null; for (let t = 0; t < 60; t += 0.05) { const q = ST.drip(t); if (q.y !== null) { hung++; if (was && was.n === q.n && was.y !== null) ok(q.y <= was.y + 1e-9, 'капля идёт вверх'); } else if (was && was.y !== null) fell++; was = q; } ok(fell >= 9 && fell <= 13, 'за минуту упало капель: ' + fell); ok(hung > 300, 'капли не видно');
     const lines = q => verts(spot('town_well', q), v => Math.abs(Math.abs(v[0]) - 8.6) < 1.2).length; eq(lines({}), 0, 'в сушь по стойкам течёт:'); ok(lines({ wet: 1, rain: 1, t: 4 }) > 40 && lines({ wet: 0.6, t: 4 }) > 30, 'гвозди не пускают потёка');
     const low = wet => Math.min(...verts(spot('town_well', { wet }), v => Math.abs(Math.abs(v[0]) - 8.6) < 1.2).map(v => v[1])); ok(low(1) < low(0.3) - 1, 'потёк не растёт: ' + [low(0.3), low(1)]);
+    // капель со свеса: только в дождь; на венце — кончается, сквозь камень не летит; под крышей пусто
+    const fall = q => [1, 2.3, 3.1, 4.7, 5.2].flatMap(t => verts(spot('town_well', { t, ...q }), v => Math.abs(v[2]) > 6.5)); eq(fall({ wet: 1 }).length, 0, 'дождя нет, а капает:'); const D = fall({ wet: 1, rain: 1 }); ok(D.length > 60, 'со щепы не капает: ' + D.length); ok(D.every(v => v[1] > (Math.hypot(v[0], v[2]) < 10.2 ? 13.6 : -0.3) && v[1] < 36.5), 'капля сквозь камень');
   }));
 
   test('погода · церковь: узор гаснет вместе с ясной погодой, в красный полдень его нет', back(() => {
@@ -81,14 +83,14 @@ export default async function (T) {
   test('погода · пифос: в ясный день в горле свет, и он идёт за солнцем; встал между солнцем и горлом — темно, отошёл — светло', back(() => {
     const at = (p, x, z, q = {}) => spot('pithos', q, { x, z }, { sun: p === null ? null : sunOf(p) }), lit = m => area2(m), area2 = m => { let s = 0; for (let i = 0; i < m.i.length; i += 3) { const P = [0, 1, 2].map(k => m.p.slice(m.i[i + k] * 3, m.i[i + k] * 3 + 3)), a = P[1].map((v, k) => v - P[0][k]), b = P[2].map((v, k) => v - P[0][k]); s += Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]) / 2; } return s; };
     const mean = (m, k) => { const V = verts(m); return V.reduce((a, v) => a + v[k], 0) / (V.length || 1); };
-    for (const p of [0.08, 0.14, 0.2, 0.26, 0.3, 0.38]) ok(lit(at(p, 0, 200)) > 12, 'в ясный день в горле темно, фаза ' + p); const X = [0.1, 0.16, 0.22, 0.28, 0.33].map(p => mean(at(p, 0, 200), 0)); ok(X.every((v, i) => !i || v > X[i - 1]) && X[4] - X[0] > 4, 'пятно не идёт за солнцем: ' + X.map(v => v.toFixed(1)));
+    for (const p of [0.08, 0.14, 0.2, 0.26, 0.3, 0.38]) ok(lit(at(p, 0, 200)) > 12, 'в ясный день в горле темно, фаза ' + p); const side = m => { const e = ST.pithAxes()[2], A = QP.PITH.AT, V = verts(m); return -V.reduce((a, v) => a + (v[0] - A[0]) * e[0] + (v[1] - A[1]) * e[1] + (v[2] - A[2]) * e[2], 0) / (V.length || 1); }, X = [0.1, 0.16, 0.22, 0.28, 0.33].map(p => side(at(p, 0, 200))); ok(X.every((v, i) => !i || v > X[i - 1] - 0.3) && X[4] - X[0] > 4 && X[2] > X[0] + 2 && X[4] > X[2] + 2, 'пятно не идёт за солнцем: ' + X.map(v => v.toFixed(1)));                // вбок от оси пифоса: утром — на западной стенке, к вечеру — на восточной
     const deep = p => { const G = ST.sunIn(ST.lowSun(sunOf(p))); return 10.4 - Math.min(...G.map(q => q.h[1])); }; ok(deep(0.21) > 10 && deep(0.21) > deep(0.1) * 2, 'в полдень свет не у дна: ' + deep(0.21));
     // странник: на линии солнца — темно; шаг в сторону или далеко — светло
-    const s = ST.lowSun(sunOf(0.2)), h = Math.hypot(s[0], s[2]), M = MD.PITH, ax = ST.pithAxes()[1], mouth = [0, 1, 2].map(i => M.AT[i] + ax[i] * 10.4), on = (d, side = 0) => at(0.2, mouth[0] + s[0] / h * d - s[2] / h * side, mouth[2] + s[2] / h * d + s[0] / h * side), all = lit(at(0.2, 0, 200));
+    const s = ST.lowSun(sunOf(0.2)), h = Math.hypot(s[0], s[2]), M = QP.PITH, ax = ST.pithAxes()[1], mouth = [0, 1, 2].map(i => M.AT[i] + ax[i] * 10.4), on = (d, side = 0) => at(0.2, mouth[0] + s[0] / h * d - s[2] / h * side, mouth[2] + s[2] / h * d + s[0] / h * side), all = lit(at(0.2, 0, 200));
     ok(lit(on(9)) < all * 0.12, 'заслонил, а внутри светло: ' + (lit(on(9)) / all).toFixed(2)); ok(lit(on(9, 12)) > all * 0.95 && lit(on(60)) > all * 0.95, 'отошёл, а внутри темно'); ok(lit(on(9, 4)) > all * 0.08 && lit(on(9, 4)) < all * 0.95, 'край тени не идёт по пятну: ' + (lit(on(9, 4)) / all).toFixed(2));
     eq([at(null, 0, 40).count, at(0.2, 0, 40, { rain: 1, clear: 0.2 }).count, at(0.2, 0, 40, { noon: 1, clear: 0 }).count], [0, 0, 0], 'ночью, в дождь, в красный полдень:');
     // пятно видно: стенка полости его не прячет — оно внутри полости, а не за ней
-    const m = MD.buildPithos(new Mesh()); ok(verts(m, v => v[1] > 2 && v[1] < 11 && v[2] > 6).length > 20, 'зев не на юг');
+    const m = QP.buildPithos(new Mesh()); ok(verts(m, v => v[1] > 2 && v[1] < 11 && v[2] > 6).length > 20, 'зев не на юг');
   }));
 
   test('погода · ЛЭП: ударила молния — секунду провод гудит по-настоящему и смолкает, потом гудит опять, без тока', back(async () => {

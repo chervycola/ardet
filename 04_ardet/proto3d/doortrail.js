@@ -25,7 +25,7 @@ const UNDER = 2;                                                             // 
 const dir = (a, b) => { const l = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: (b.x - a.x) / l, y: (b.y - a.y) / l }; };
 // плавная кривая через точки Q: направление в точке — по соседям (ближнее звено весит больше), у концов — t0 и t1. Точки — примерно
 // через 3 ед., вдвое чаще, чем у прочих линий: дугу видно у самых ног, и звенья в 6 ед. читались на ней гранями
-function smoothThrough(Q, t0, t1) {
+export function smoothThrough(Q, t0, t1) {
   const n = Q.length, d = [], m = [], out = [];
   for (let i = 0; i + 1 < n; i++) d.push(Math.hypot(Q[i + 1].x - Q[i].x, Q[i + 1].y - Q[i].y));
   const v = (i, k) => (Q[i + 1][k] - Q[i][k]) / d[i], mid = (i, k) => (v(i - 1, k) * d[i] + v(i, k) * d[i - 1]) / (d[i - 1] + d[i]);

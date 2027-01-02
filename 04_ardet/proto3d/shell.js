@@ -121,8 +121,9 @@ export function initShell(h) {
   }
   function tryEnter() {
     if (!want || entered || broken()) return;           // мир сорвался, а «подхват» листа (resume) пришёл позже: на причину строку ожидания не кладём
-    if (!h.ready()) { waitLine(true); return; }
+    if (!h.ready()) { waitLine(true); if (h.sheet && !resume) h.sheet.press(); return; }      // мир ещё собирается — лист тлеет у кнопки (titleburn.js)
     entered = true;
+    if (h.sheet && !resume) h.sheet.enter();                                                // заглавная уходит сразу, как и раньше, а горит её копия — поверх мира
     if (entry) entry.style.display = 'none';
     document.documentElement.classList.add('p3in');
     const r = resume; resume = null;
@@ -195,7 +196,7 @@ export function initShell(h) {
   }, 60);
 
   return {
-    worldReady() { waitLine(false); tryEnter(); }, entered: () => entered,
+    worldReady() { waitLine(false); tryEnter(); if (!entered && h.sheet) setTimeout(h.sheet.warm, 80); }, entered: () => entered,
     // шов — звук эфира между станциями; из пепла в пепел ловить нечего: перехода не слышно, и трек сгоревшей эпохи не встаёт
     seam(ev, z) { try { if (!entered) return; const A = window.ArdetAudio; if (h.dead && h.dead()) { if (ev !== 'start' && A && A.seamEnd) A.seamEnd(); return; } seamSound(A, ev, z); } catch (e) { /* звук мир не роняет */ } },
     // упал в брейнрот — его трек в опись и следующим (как у прежней игры: main.js brainrot.freeze)

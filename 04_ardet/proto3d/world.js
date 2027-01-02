@@ -64,6 +64,7 @@ import { HOUSE_STEP } from './wakehouse.js';
 import { TOWN_BUILDS } from './town.js';
 import { ZS } from './terrain.js';
 import { layDoorTrail } from './doortrail.js';
+import { bendTrails } from './townbend.js';
 
 // фигуры у своих мест игра рисует своими рисовальщиками (main.js npcDrawFn)
 const NPC_DRAW = { jester: drawNPC_jester, sol: drawNPC_sol, elder: drawNPC_elder, nocturnal: drawNPC_nocturnal };
@@ -114,6 +115,7 @@ export const doorStep = (() => {
   return [x + x0 * k, y + z0 * k / ZS, x + x1 * k, y + z1 * k / ZS];
 })();
 export const doorTrails = layDoorTrail(arteryLines, doorStep);
+export const bentTrails = bendTrails(arteryLines);                          // тропы мимо моста и жёлоба канцелярии: в объёме у вещей есть бока (townbend.js)
 layFinger(arteryLines);                                                    // железная дорога шестого кольца: у равнинной дороги — по линейке, с дужкой вокруг пальца (way3_finger_bed.js)
 liftRoad(arteryLines);                                                     // восточная дорога: кусок полотна снят и сложен на обочине (way3_bought.js)
 

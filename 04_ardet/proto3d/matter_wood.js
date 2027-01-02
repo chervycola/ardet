@@ -184,12 +184,16 @@ export function woodMark(m, i0, kind = BUILT) {
   }
 }
 export function woodOut(m, sig = null) {
-  const { p, n, a, q, i: I } = m, keep = [], at = new Map(), O = { pos: [], nrm: [], att: [], pat: [], idx: [], burn: [] }; let fire = null; if (sig) { fire = []; for (const s of sig) for (const v of s) fire.push(v); }
+  const O = { pos: [], nrm: [], att: [], pat: [], idx: [], burn: [] }; let fire = null, made = 0; if (sig) { fire = []; for (const s of sig) for (const v of s) fire.push(v); }
+  for (const set of m.done ? [...m.done, m] : [m]) {                                  // большой набор закрыт кусками (mesh.js seal): у каждого номера свои
+  const { p, n, a, q, i: I } = set, keep = [], at = new Map(), was = made;
   for (let t = 0; t < I.length; t += 3) {
     const b = I[t] * 4; if (!(q[b] > BUILT / 2 && q[b + 2] === 0 && q[b + 3] === 0)) { keep.push(I[t], I[t + 1], I[t + 2]); continue; }
-    for (let r = t; r < t + 3; r++) { const k = I[r]; let v = at.get(k); if (v === undefined) { at.set(k, v = at.size); for (const [to, from, w] of [[O.pos, p, 3], [O.nrm, n, 3], [O.att, a, 4], [O.pat, q, 4], ...(fire ? [[O.burn, fire, 4]] : [])]) for (let c = 0; c < w; c++) to.push(from[k * w + c]); } O.idx.push(v); }
+    for (let r = t; r < t + 3; r++) { const k = I[r]; let v = at.get(k); if (v === undefined) { at.set(k, v = made++); for (const [to, from, w] of [[O.pos, p, 3], [O.nrm, n, 3], [O.att, a, 4], [O.pat, q, 4], ...(fire ? [[O.burn, fire, 4]] : [])]) for (let c = 0; c < w; c++) to.push(from[k * w + c]); } O.idx.push(v); }
   }
-  if (!O.idx.length) return null; m.i = keep; const f = v => new Float32Array(v);
+  if (made > was) set.i = keep;
+  }
+  if (!O.idx.length) return null; const f = v => new Float32Array(v);
   return { pos: f(O.pos), nrm: f(O.nrm), att: f(O.att), pat: f(O.pat), idx: new Uint32Array(O.idx), ...(fire ? { burn: f(O.burn) } : null) };
 }
 // НОЧНОЕ НЕБО У ВЕЩИ (over): на ранних оттисках «Ста видов Эдо» в ночном небе видно волокно доски, с которой печатали. Вещь в нём — сучок: волокно её обтекает. Только ночью и только рядом;

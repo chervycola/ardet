@@ -19,7 +19,7 @@ const R = (tone, more) => ({ tone, code: C.GROUND, emis: 0, ...more });   // н�
 
 // ── меры дома ──
 export const HS = {
-  W: 18, D: 30, H: 22, RH: 14,                           // полуширина, глубина, стена, подъём крыши
+  W: 18, D: 30, H: 17.5,                                 // полуширина, глубина, верх кладки (под крышей, q_house.js)
   FL: 0.6, CH: 17,                                       // пол (вровень с порогом), потолок
   DOOR: { x0: -4, x1: 4, y1: 14 },                       // дверь на улицу — посередине фасада
   WIN_Y: [7, 14], WIN_S: [[-14, -7], [7, 14]],           // окна фасада: по высоте — глаз стоящего посередине
@@ -87,13 +87,16 @@ export const HOUSE_HOLE = [[IN.x0 - 0.6, IN.z0 - 0.6], [IN.x1 + 0.6, IN.z0 - 0.6
 // along 'x': стена тянется по x, толщина — от zo (наружная грань) к zi (внутренняя); along 'z' — по z, xo/xi
 function slab(m, along, a0, a1, y0, y1, o, i, holes, inkOut, inkIn) {
   const cut = (lo, hi, k0, k1) => [...new Set([lo, hi, ...holes.flatMap(h => [h[k0], h[k1]])])].filter(v => v >= lo && v <= hi).sort((p, q) => p - q);
-  const as = cut(a0, a1, 'a0', 'a1'), ys = cut(y0, y1, 'y0', 'y1'), mid = (o + i) / 2, io = { ...inkOut, id: inkOut.id ?? m.id() }, ii = { ...inkIn, id: inkIn.id ?? m.id() };
+  const as = cut(a0, a1, 'a0', 'a1'), ys = cut(y0, y1, 'y0', 'y1'), mid = (o + i) / 2, io = { ...inkOut, id: inkOut.id ?? m.id() }, ii = { ...inkIn, id: inkIn.id ?? m.id() }, P = along === 'x' ? (a, y, d) => [a, y, d] : (a, y, d) => [d, y, a];
+  const open = (p, q) => { if (p < 0 || q < 0 || p > as.length - 2 || q > ys.length - 2) return false; const ca = (as[p] + as[p + 1]) / 2, cy = (ys[q] + ys[q + 1]) / 2; return holes.some(h => ca > h.a0 && ca < h.a1 && cy > h.y0 && cy < h.y1); };
+  const put = (pts, out, ink) => { let x = 0, y = 0, z = 0; for (let k = 0; k < 4; k++) { const a = pts[k], b = pts[(k + 1) % 4]; x += (a[1] - b[1]) * (a[2] + b[2]); y += (a[2] - b[2]) * (a[0] + b[0]); z += (a[0] - b[0]) * (a[1] + b[1]); } m.poly(x * out[0] + y * out[1] + z * out[2] < 0 ? pts.reverse() : pts, ink); };
+  // грани только те, что видны: лицо, изнанка и откосы проёмов — наружная половина толщи своей краской, внутренняя своей
   for (let p = 0; p < as.length - 1; p++) for (let q = 0; q < ys.length - 1; q++) {
-    const ca = (as[p] + as[p + 1]) / 2, cy = (ys[q] + ys[q + 1]) / 2;
-    if (holes.some(h => ca > h.a0 && ca < h.a1 && cy > h.y0 && cy < h.y1)) continue;
+    const A = as[p], B = as[p + 1], Y = ys[q], Z = ys[q + 1], n = P(0, 0, 1); if (open(p, q)) continue;
+    for (const [d, s, ink] of [[o, Math.sign(o - i), io], [i, Math.sign(i - o), ii]]) put([P(A, Y, d), P(B, Y, d), P(B, Z, d), P(A, Z, d)], n.map(v => v * s), ink);
     for (const [u, v, ink] of [[o, mid, io], [mid, i, ii]]) {
-      if (along === 'x') m.box(as[p], ys[q], Math.min(u, v), as[p + 1], ys[q + 1], Math.max(u, v), ink);
-      else m.box(Math.min(u, v), ys[q], as[p], Math.max(u, v), ys[q + 1], as[p + 1], ink);
+      for (const [a, e, j] of [[A, -1, p - 1], [B, 1, p + 1]]) if (open(j, q)) put([P(a, Y, u), P(a, Z, u), P(a, Z, v), P(a, Y, v)], P(e, 0, 0), ink);
+      for (const [y, e, j] of [[Y, -1, q - 1], [Z, 1, q + 1]]) if (open(p, j)) put([P(A, y, u), P(B, y, u), P(B, y, v), P(A, y, v)], [0, e, 0], ink);
     }
   }
 }
@@ -188,34 +191,19 @@ export function windowFrame(m, x0, x1, z, inward, sill) {
   if (sill) m.box(x0 - 0.6, y0 - 0.75, Math.min(z, z + inward * 0.9), x1 + 0.6, y0 - 0.4, Math.max(z, z + inward * 0.9), T(0.72));
 }
 
-// ── дом: стены с проёмами, крыша, труба; нутро — пол, потолок, сени, вещи. Земля под домом вырезана (HOUSE_HOLE) ──
+// ── дом изнутри: стены с проёмами, пол, потолок, сени, вещи. Земля под домом вырезана (HOUSE_HOLE). Всё, что видно с улицы, — тёс, крыша, труба, ступень, наличники — в q_house.js; здесь
+// от наружной стороны стен — одна кладка: она видна там, где доски нет, и в толще проёмов ──
 // opt.live — дверь, ботинки, следы и полоса света из-под двери собираются живой частью (liveWakeHouse)
 export function buildWakeHouse(m, g = () => 0, opt = {}) {
-  const { W, D, H, RH, FL, CH, DOOR, WIN_Y, WIN_S, WIN_N, SENI, GAP, GAP_Y } = HS, wall0 = T(0.62), in0 = R(0.5);
+  const { W, D, H, FL, CH, DOOR, WIN_Y, WIN_S, WIN_N, SENI, GAP, GAP_Y } = HS, brick = T(0.34), in0 = R(0.5);
   const doorH = { a0: DOOR.x0, a1: DOOR.x1, y0: -2, y1: DOOR.y1 }, winS = WIN_S.map(([a0, a1]) => ({ a0, a1, y0: WIN_Y[0], y1: WIN_Y[1] })), winN = { a0: WIN_N[0], a1: WIN_N[1], y0: WIN_Y[0], y1: WIN_Y[1] };
-  // стены: фасад (дверь, два окна), дальняя (окно комнаты), боковые глухие; низ — ниже земли: дом стоит на склоне
-  slab(m, 'x', -W, W, -2, H, 0, -1, [doorH, ...winS], wall0, in0);
-  slab(m, 'x', -W, W, -2, H, -D, -D + 1, [winN], T(0.5), in0);
-  slab(m, 'z', -D, 0, -2, H, -W, -W + 1, [], T(0.5), in0); slab(m, 'z', -D, 0, -2, H, W, W - 1, [], T(0.44), in0);
-  for (const [a, b] of [[-W, DOOR.x0], [DOOR.x1, W]]) m.box(a, -2, 0, b, 4, 0.12, T(0.34));                           // цоколь потемнее
-  { const id = m.id();                                                                                              // швы кладки по лицу: ряды по четыре
-    for (let y = 8; y < H; y += 4) { let x = -W; for (const h of [doorH, ...winS].filter(q => q.y0 < y && q.y1 > y).sort((p, q) => p.a0 - q.a0)) { if (h.a0 - 1 > x) m.box(x, y - 0.12, 0, h.a0 - 1, y + 0.12, 0.06, { ...T(0.34), id }); x = h.a1 + 1; } if (x < W) m.box(x, y - 0.12, 0, W, y + 0.12, 0.06, { ...T(0.34), id }); } }
-  for (const [x0, x1] of WIN_S) { const id = m.id(), f = T(0.56, { id }), [y0, y1] = WIN_Y;                           // окна фасада снаружи: рама пеплом, отлив
-    m.box(x0 - 1, y0 - 1, 0, x1 + 1, y0, 0.3, f); m.box(x0 - 1, y1, 0, x1 + 1, y1 + 1, 0.3, f); m.box(x0 - 1, y0, 0, x0, y1, 0.3, f); m.box(x1, y0, 0, x1 + 1, y1, 0.3, f);
-    m.box(x0 - 1.2, y0 - 1.7, 0, x1 + 1.2, y0 - 1, 0.9, T(0.78)); windowFrame(m, x0, x1, -1, -1, true); }
-  windowFrame(m, WIN_N[0], WIN_N[1], -D + 1, 1, true);                                                              // окно комнаты: рама, переплёт, подоконник
-  { const id = m.id(), f = T(0.16, { id });                                                                         // косяки двери — тёмные; порог
+  // фасад (дверь, два окна), дальняя (окно комнаты), боковые глухие; низ — ниже земли: дом стоит на склоне. Снаружи кладка утоплена: поверх неё — тёс (q_house.js)
+  slab(m, 'x', -W + 0.5, W - 0.5, -2, H, -0.47, -1, [doorH, ...winS], brick, in0);
+  slab(m, 'x', -W + 0.5, W - 0.5, -2, H, -D + 0.47, -D + 1, [winN], brick, in0);
+  slab(m, 'z', -D + 0.5, -0.5, -2, H, -W + 0.46, -W + 1, [], brick, in0); slab(m, 'z', -D + 0.5, -0.5, -2, H, W - 0.47, W - 1, [], brick, in0);
+  for (const [x0, x1] of WIN_S) windowFrame(m, x0, x1, -1, -1, true); windowFrame(m, WIN_N[0], WIN_N[1], -D + 1, 1, true);                                        // окна: рама, переплёт, подоконник
+  { const id = m.id(), f = T(0.16, { id });                                                                         // косяки двери — тёмные
     m.box(DOOR.x0 - 0.5, 0, 0, DOOR.x0, DOOR.y1 + 0.5, 0.2, f); m.box(DOOR.x1, 0, 0, DOOR.x1 + 0.5, DOOR.y1 + 0.5, 0.2, f); m.box(DOOR.x0 - 0.5, DOOR.y1, 0, DOOR.x1 + 0.5, DOOR.y1 + 0.5, 0.2, f); }
-  m.box(-6, -2, 0, 6, FL, 2, T(0.68));
-  // крыша: скат к улице и скат назад, черепица рядами; щипцы по бокам; конёк; труба холодная — над печью
-  for (const s of [1, -1]) { const id0 = m.id(), n = 7;
-    for (let k = 0; k < n; k++) { const u0 = k / n, u1 = (k + 1) / n, P = u => [H - 0.6 + (RH + 0.6) * u, s > 0 ? 2.2 - (D / 2 + 2.2) * u : -D - 2.2 + (D / 2 + 2.2) * u];
-      const [y0, z0] = P(u0), [y1, z1] = P(u1), o = T(k % 2 ? 0.1 : 0.15, { id: (id0 + k) % 250 + 1 });
-      s > 0 ? m.quad([-W - 1, y0, z0], [W + 1, y0, z0], [W + 1, y1, z1], [-W - 1, y1, z1], o) : m.quad([W + 1, y0, z0], [-W - 1, y0, z0], [-W - 1, y1, z1], [W + 1, y1, z1], o); } }
-  for (const sx of [-1, 1]) { const x = sx * W; sx < 0 ? m.tri([x, H, -D], [x, H, 0], [x, H + RH, -D / 2], T(0.5)) : m.tri([x, H, 0], [x, H, -D], [x, H + RH, -D / 2], T(0.44)); }
-  m.box(-W - 1, H + RH - 0.3, -D / 2 - 0.5, W + 1, H + RH + 0.5, -D / 2 + 0.5, T(0.22));
-  { const cx = (HS.STOVE.x0 + HS.STOVE.x1) / 2, cz = (HS.STOVE.z0 + HS.STOVE.z1) / 2; m.box(cx - 2.5, H + 4, cz - 2.5, cx + 2.5, H + RH + 6, cz + 2.5, STONE(-0.14)); m.box(cx - 3.3, H + RH + 6, cz - 3.3, cx + 3.3, H + RH + 7, cz + 3.3, T(0.16)); }
-  for (let k = 0; k < 9; k++) { const x = -W + hh(k, 1, 5) * 2 * W; if (Math.abs(x) < 7) continue; m.box(x, g(x, 2) - 0.2, 1 + hh(k, 2, 5) * 3, x + 1.2, g(x, 2) + 0.7, 2 + hh(k, 2, 5) * 3, STONE(k % 3 ? -0.1 : 0.06)); }   // щебень у подошвы
 
   // ── нутро ──
   // пол: доски вдоль дома, у каждой свой номер (швы — линией); потолок — доски темнее
