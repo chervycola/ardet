@@ -22,7 +22,7 @@ export const WALK = 46, RUN = 104;                         // шаг и бег �
 // NONE — сколько длится место без трека; HANDS — через сколько после рук странник идёт дальше сам; PAPER — сколько стоит бумага, открывшаяся сама; STOP — сколько смотрят на вещь; HOLD — за сколько единиц до черты ждут конца трека: переступают её, когда доиграл последний такт, и новый трек вступает тут же, вместе с первым распустившимся стежком
 // FIRE — сколько нужно у огня края: разговор, партия, проход; с других сторон — ещё постоять перед своим огнём и шов
 export const AUTO = { NONE: 90, HANDS: 6, PAPER: 5.5, STOP: [7, 14], HOLD: 84, STUCK: 1.1, LID: 50, FIRE: [62, 84] };
-export const autoOn = Q => Q.get('auto') === '1' || (typeof window !== 'undefined' && window.ARDET_AUTO === 1);
+export const autoOn = Q => Q.get('auto') === '1' || Q.get('stage') === '1' || (typeof window !== 'undefined' && window.ARDET_AUTO === 1);
 
 // ── ЛЕНТА ── что играет на этом месте и сколько осталось. audio() — ArdetAudio (или null), has(id) — есть ли файл. Часы — самого трека; встали (звук ещё не разрешён) — свои
 export function makeTape({ audio = () => null, has = () => false, lost = () => {}, none = AUTO.NONE } = {}) {
@@ -51,7 +51,7 @@ export function makeAuto(H) {
   let N = null, CX = 0, CY = 0, dt = 0, F = null, fieldOf = null, fieldN = -1, life = null, lifeKey = '', seed = 20270101, was = null, late = 0;
   const G = makeGazer(), run = { x: 0, y: 0, v: 0, on: false }, log = { stuck: 0, plans: 0, lids: 0, deeds: 0, lost: 0, way: 0, visits: [], rings: [], say: '', turns: 0, top: 0 };
   const me = { side: 'south', loop: 0, metW: false, hands: 0, gazeHands: 0, stand: false, paper: 0, byHand: false, special: null, guard: null, jump: null, ashes: false, leapt: false, from: null, next: null, fell: false, gate: false, far: null, high: 0 };      // ashes — идёт среди развалин; leapt — в этот поход автор его переносил; high — самое дальнее кольцо этого похода; far — сколько секунд ещё идти до смены места, если трек уже кончился
-  const tape = makeTape({ audio: H.audio, has: id => A.has(id), lost: id => A.onlost(id) });
+  const tape = H.tape || makeTape({ audio: H.audio, has: id => A.has(id), lost: id => A.onlost(id) });
   const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, among = (a, b) => a + (b - a) * rnd();
 
   // ── МИР ГЛАЗАМИ ИДУЩЕГО ── упоры этой сцены: пересобралась — собираются заново
@@ -171,8 +171,8 @@ export function makeAuto(H) {
   function gather(n, side) {
     const out = [], R = road(side), here = (x, y) => ringAt(x, y) === n && H.sideOf(x, y) === side;
     for (const q of N.arch) { const x = q.X + CX, y = q.Z - q.D / 2 + CY; if (!here(x, y)) continue; out.push({ id: q.id, kind: 'arch', x, y, z: q.Y, h: q.h, r: Math.max(q.w, q.D) / 2, face: q.rot, far: fitDist(q.h, q.w / 2), w: 1 }); }
-    for (const l of PATH_THINGS) { if (l.of) continue; const x = l.x + 10, y = l.y + 10; if (!here(x, y)) continue; const row = rowOf(l), o = row[6] || {}, [far, up] = o.view || [120, 4], c = row[5] || [-30, 30, -30, 30], r = Math.max(c[1] - c[0], c[3] - c[2]) * row[2] / 2;
-      const [k, gap] = nearest(R, x, y), j = back0(R, k, Math.max(0, Math.sqrt(Math.max(0, far * far - gap * gap)))), p = R.P[j]; out.push({ id: l.id, kind: 'path', x, y, z: H.ground(x, y), h: clamp(2 * Math.tan(up * Math.PI / 180) * far + 34, 24, 300), r: Math.min(r, 90), face: Math.atan2(p[0] - x, p[1] - y), far, w: 1.5 }); }
+    for (const l of PATH_THINGS) { if (l.of) continue; const x = l.x + 10, y = l.y + 10; if (!here(x, y)) continue; const row = rowOf(l), o = row[6] || {}, [far, up] = o.view ? [Math.abs(o.view[0]), o.view[1]] : [120, 4], c = row[5] || [-30, 30, -30, 30], r = Math.max(c[1] - c[0], c[3] - c[2]) * row[2] / 2;
+      const [k, gap] = nearest(R, x, y), j = back0(R, k, Math.max(0, Math.sqrt(Math.max(0, far * far - gap * gap)))), p = R.P[j]; out.push({ id: l.id, kind: 'path', x, y, z: H.ground(x, y), h: clamp(2 * Math.tan(up * Math.PI / 180) * far + 34, 24, 300), r: Math.min(r, 90), face: o.view && o.view[0] < 0 ? Math.PI : Math.atan2(p[0] - x, p[1] - y), far, w: 1.5, stay: o.stay || 0 }); }
     for (const q of N.targets) { if (!q.deed || !/^(folk_|am_)/.test(q.id || '')) continue; const x = q.X + CX, y = q.Z + CY; if (!here(x, y) || out.some(t => dist(t.x, t.y, x, y) < 60)) continue; const [k] = nearest(R, x, y), p = R.P[back0(R, k, 60)]; out.push({ id: q.id, kind: 'folk', x, y, z: H.ground(x, y), h: 34, r: 14, face: Math.atan2(p[0] - x, p[1] - y), far: 76, w: 0.9 }); }
     // мелочь вдоль дороги: велосипед у стены, витрина, указатель — когда трек длинный, а крупного мало
     for (const q of N.targets) { if (!q.name || q.room || !/^(st_|am_|trap_|act_)/.test(q.id || '')) continue; const x = q.X + CX, y = q.Z + CY; if (!here(x, y) || out.some(t => dist(t.x, t.y, x, y) < 70 + (t.kind === 'arch' ? t.r : 0))) continue; const [k, gap] = nearest(R, x, y); if (gap > 700) continue; const p = R.P[back0(R, k, 60)], g = H.ground(x, y); out.push({ id: q.id, kind: 'small', x, y, z: g, h: clamp((q.Y - g) * 2 + 8, 22, 70), r: 14, face: q.back && q.back.dir ? q.back.dir() + Math.PI : Math.atan2(p[0] - x, p[1] - y), far: 78, w: 0.5 }); }
@@ -210,7 +210,7 @@ export function makeAuto(H) {
     const L = arc(1), M = arc(-1), P = L.length >= M.length ? L : M, rest = sec - (S.t - t0);
     if (P.length > 2) { const v = clamp(lenOf([[S.x, S.y], ...P]) / Math.max(3, rest - 1), 9, 24); let n = 0; yield* walk(P, { near: 6, speed: v, eye: () => { n += dt; look({ x: t.x, y: t.y, z: 0, tilt: tilt() + (tall ? 0.16 * smooth((n - 2) / 4) : 0) }, 0.8); }, stop: () => S.t - t0 > sec }); halt(); }
     else { const wide = clamp(Math.atan2(t.r, d0) * 0.5, 0.08, 0.3), s = L.length > M.length ? 1 : -1; eyes.pan = T => { const u = T - t0 - 2; return u > 0 ? [s * wide * Math.sin(u * 0.45), tall ? 0.12 * (1 - Math.cos(u * 0.4)) : 0] : [0, 0]; }; yield* wait(Math.max(0, sec - (S.t - t0))); eyes.pan = null; }
-    yield* wait(Math.max(0, Math.min(3, sec - (S.t - t0))));
+    yield* wait(Math.max(0, Math.min(t.stay ? 99 : 3, sec - (S.t - t0))));
   }
   // ── ДЕЛО ── F у этой вещи: то же ACT.use, что у гостя. Спусков под землю и чужих дверей не трогает
   const DO = new Set(['act', 'press', 'scene']);
@@ -218,13 +218,14 @@ export function makeAuto(H) {
   const did = new Map();
   const deedOf = t => { if (did.get(t.id) === me.loop || (t.id === 'path_beard' && (me.leapt || PLACES.slice(2, 7).some(p => A.mine(p.id))))) return null; const L = N.targets.filter(q => (q.act ? dist(q.X + CX, q.Z + CY, t.x, t.y) < t.r + 70 && (!q.act.can || q.act.can()) : q.id === t.id) && (q.act || q.deed || q.use === 'press')); return L.sort((a, b) => dist(a.X + CX, a.Z + CY, S.x, S.y) - dist(b.X + CX, b.Z + CY, S.x, S.y))[0] || null; };
   function* deed(t, q) {
-    const X = q.X + CX, Y = q.Z + CY, hand = q.act ? q.act.reach * (q.k || 1) * 0.72 : q.use === 'press' ? 26 : Math.max(60, (q.r || 30) + 30) * 0.7, f = field(); did.set(t.id, me.loop); let p = null, bs = Infinity;
+    const X = q.X + CX, Y = q.Z + CY, hand = q.act ? q.act.reach * (q.k || 1) * 0.72 : q.use === 'press' ? q.near || 26 : Math.max(60, (q.r || 30) + 30) * 0.7, f = field(); did.set(t.id, me.loop); let p = null, bs = Infinity;
     // у вещи с ходом своё «перед ней»: от её подошвы через место, до которого дотягиваются (ride.js act.at), — оттуда её ход и начинается, и голову он не дёргает
-    const b = q.act && q.p ? [X - q.p[0] - CX, Y - q.p[2] - CY] : null, front = b && Math.hypot(...b) > 3 ? Math.atan2(b[0], b[1]) : null;
+    const b = q.act && q.p ? [X - q.p[0] - CX, Y - q.p[2] - CY] : null, front = b && Math.hypot(...b) > 3 ? Math.atan2(b[0], b[1]) : q.use === 'press' ? q.from ?? null : null;      // from — с какой стороны жмут: экран ямы смотрит на север, сзади плита
     for (let k = 0; k < 24; k++) for (const d of front === null ? [hand, hand * 0.75] : [hand * 1.15, hand, hand * 0.75]) { const a = (front || 0) + k * Math.PI / 12, x = X + Math.sin(a) * d, y = Y + Math.cos(a) * d; if (!f.free(x, y, 3)) continue; const c = dist(x, y, S.x, S.y) * (front === null ? 1 : 0.1) + (front === null ? 0 : Math.abs(wrap(a - front)) * 60); if (c < bs) { bs = c; p = [x, y]; } }
     if (!p) return; const aim = { x: X, y: Y, z: q.Y, down: -0.9 }; if ((yield* walk([p], { near: front === null ? 5 : 2.5, tight: dist(...p, S.x, S.y) < 90, eye: () => look(aim, 0.9) })) === 'lost') return; look(aim, 1.1);
     let ok = false; yield* wait(4, () => (ok = !!(S.focus && (S.focus === q || (S.focus.id && S.focus.id === q.id)) && DO.has(S.focus.use)))); if (!ok) return;
     yield* wait(0.5); yield* wait(3, quiet); if (!S.focus || !DO.has(S.focus.use) || N.seam || S.busy) return; const u = S.focus.use; H.act.use(); log.deeds++;
+    if (u === 'press' && q.times) { for (let k = q.times; k > 0 && S.focus && S.focus.use === 'press'; k--) { yield* wait(0.27); H.act.use(); } yield* wait(3.2); return; }      // вещь просит жать и жать (way3_pit.js)
     if (u === 'press') { yield* wait(3.2); if (S.focus && S.focus.use === 'press') { H.act.use(); yield* wait(4.5); } return; }
     yield* wait(0.3); while (S.ride) yield; yield* wait(u === 'act' ? 3 : AUTO.PAPER + 1.2);                                          // ведёт вещь — ждёт её; сцена дела — досматривает
   }
@@ -260,8 +261,9 @@ export function makeAuto(H) {
       const slack = tape.left - out(); if (slack < 9) break;
       let best = null, bs = Infinity; const open = L.filter(t => t.seen <= turn);
       const low = strip(S.x, S.y); for (const t of open) { if (!t.spot || t.at !== turn || (!low && strip(t.spot.x, t.spot.y))) { t.at = turn; t.spot = spotOf(t, S.x, S.y, turn); yield; } if (!t.spot) { t.seen = 99; continue; } const go0 = dist(S.x, S.y, t.spot.x, t.spot.y) * 1.12, on = dist(t.spot.x, t.spot.y, ...R.P[hold]) * 1.1, extra = Math.max(0, go0 + on - dist(S.x, S.y, ...R.P[hold])) / WALK + AUTO.STOP[0]; if (extra > slack) continue; const s = extra / t.w + (nearest(R, S.x, S.y)[0] - t.road > 25 ? 14 : 0) + go0 / 60 + Math.abs(wrap(yawTo(S.x, S.y, t.spot.x, t.spot.y) - S.yaw)) * 3; if (s < bs) { bs = s; best = t; } }
-      if (best) { const rest = open.filter(t => t.spot && t !== best && t.gap < 900).length, sec = clamp((slack - bs) / (rest + 1), ...AUTO.STOP) + (best.h > 400 ? 3 : 0) + (turn ? 3 : 0); yield* visit(best, sec); continue; }
+      if (best) { const rest = open.filter(t => t.spot && t !== best && t.gap < 900).length, sec = clamp((slack - bs) / (rest + 1), ...AUTO.STOP) + (best.h > 400 ? 3 : 0) + (turn ? 3 : 0); yield* visit(best, Math.max(sec, turn ? 0 : Math.min(best.stay || 0, slack - 9))); continue; }      // stay — у какой вещи надо постоять дольше (way3_sheep.js)
       // всё осмотрено. Второй раз к вещи — сразу, с другого бока; третий и дальше — только побродив: в бедном кольце он иначе топчется вокруг одной. Четыре прогулки — потом опять вещи
+      if (tape.seen) tape.seen();                            // сцена (stage.js): треков нет, место длится, пока есть на что смотреть
       if (turn < 1 && open.length < L.length && slack > 20) { turn++; continue; }
       if (slack > 26 && tramp < 4) { tramp++; const at = ramble(R, n, slack); if (at) { yield* walk([at], { near: 18, stop: () => tape.left - out() < 6 }); yield* idle(clamp(slack * 0.1, 7, 12), () => tape.left - out() < 2); continue; } }
       if (turn < 6 && slack > 20) { turn++; tramp = 0; continue; }
@@ -283,7 +285,7 @@ export function makeAuto(H) {
   function* outAgain(n, side) { const R = road(side); me.guard = null; sights = allSights(); yield* cross(R, exitOf(R, n)); }
   function allSights() {
     const L = []; for (const q of N.arch) L.push({ id: q.id, x: q.X + CX, y: q.Z - q.D / 2 + CY, z: q.Y + Math.min(q.h * 0.5, 180), r: Math.max(q.w, q.D) / 2, w: 1 });
-    for (const l of PATH_THINGS) if (!l.of && dist(l.x, l.y, S.x, S.y) < 2600) { const row = rowOf(l), v = (row[6] && row[6].view) || [120, 4]; L.push({ id: l.id, x: l.x + 10, y: l.y + 10, z: H.ground(l.x + 10, l.y + 10) + 14 + v[0] * Math.tan(v[1] * Math.PI / 180), r: 24, w: 2.2 }); }
+    for (const l of PATH_THINGS) if (!l.of && dist(l.x, l.y, S.x, S.y) < 2600) { const row = rowOf(l), v = (row[6] && row[6].view) || [120, 4]; L.push({ id: l.id, x: l.x + 10, y: l.y + 10, z: H.ground(l.x + 10, l.y + 10) + 14 + Math.abs(v[0]) * Math.tan(v[1] * Math.PI / 180), r: 24, w: 2.2 }); }
     for (const q of N.targets) if (/^folk_/.test(q.id || '')) L.push({ id: q.id, x: q.X + CX, y: q.Z + CY, z: q.Y, r: 10, w: 2.6 });
     if (N.zone.ring === RINGS) { const D = RINGS_D + 30, P = rimPerim(D), at = rimFrac(S.x, S.y, D) * P; for (let k = Math.round(at / 420) - 4, n = k + 8; k <= n; k++) { const q = rimPoint(k * 420, D); L.push({ id: 'fire:' + k, x: q.x, y: q.y, z: H.ground(q.x, q.y) + 44, r: 70, w: 0.9 }); } }      // огонь края — тоже вид
     return L;
@@ -341,6 +343,7 @@ export function makeAuto(H) {
     for (;;) {
       const slack = tape.left - door(); if (slack < 10) break; let best = null, bs = Infinity; const open = L.filter(t => t.seen <= turn);
       for (const t of open) { const c = dist(S.x, S.y, t.x, t.y) * 1.25, on = dist(t.x, t.y, ...at) * 1.24, extra = Math.max(0, c + on - dist(S.x, S.y, ...at) * 1.24) / WALK + 8; if (extra > slack) continue; const s = extra + c / 40 + rnd() * 6; if (s < bs) { bs = s; best = t; } }
+      if (!best && tape.seen) tape.seen();
       if (!best) { if (open.length < L.length && slack > 40 && turn < 4) { turn++; continue; } yield* idle(Math.min(slack, 9), () => tape.left - door() < 2); continue; }
       if (!best.spot || best.at !== turn) { best.at = turn; best.spot = spotOf(best, S.x, S.y, turn); } if (!best.spot) { best.seen = 99; yield; continue; } yield* visit(best, clamp(slack / 5, ...AUTO.STOP));
     }

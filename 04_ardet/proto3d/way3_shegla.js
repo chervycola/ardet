@@ -229,7 +229,7 @@ const FEET = (() => {
 })();
 export const ROWS = [
   // act — дело F у вещи пути: где оно (в осях мира от подошвы), с какой дали достаёт, go — ход глаза или null, end — кончился, still — он же, прожитый до секунды: для снимков (ride.js)
-  ['path_shegla', SH.AT, {}, buildWood, 1, [0, 0], FEET.slice(-4), null, { live: liveShegla, lives: [], view: [196, 9], act: { at: [out(36, 62)[0], 16, out(36, 62)[1]], r: 12, size: 13, reach: 46, go: (g, E) => (NOW.ride = makeClimb(g, E)), end: () => { NOW.ride = null; }, still: (g, sec, E) => { const q = climbAt(g, sec, E); NOW.ride = q.R; return q; } } }],
+  ['path_shegla', SH.AT, {}, buildWood, 1, [0, 0], FEET.slice(-4), null, { live: liveShegla, lives: [], own: d => (d < 420 ? 0 : d < 900 ? 6 : 60), view: [196, 9], act: { at: [out(36, 62)[0], 16, out(36, 62)[1]], r: 12, size: 13, reach: 46, go: (g, E) => (NOW.ride = makeClimb(g, E)), end: () => { NOW.ride = null; }, still: (g, sec, E) => { const q = climbAt(g, sec, E); NOW.ride = q.R; return q; } } }],
   ['path_shegla_rock', SH.AT, { stone: true, of: 'path_shegla' }, buildRock, 1, [0, 0], FEET.slice(0, -4), [-104, 104, -84, 104], { clears: [[-66, -36, 112, 136]] /* пролёт аркады встал бы перед самым лицом горы, к идущему из городка */, glow: { build: buildCrown, every: d => (d < 700 ? 3 : 30) } }],
 ];
 export const KEYS = [KEY];

@@ -25,7 +25,7 @@ const path = require('path');
 
 const OUT = 'site';
 const OLD = '2d';
-const MEDIA = /\.(png|jpe?g|webp|gif|svg|mp3|ogg|m4a|wav|woff2)$/i;
+const MEDIA = /\.(png|jpe?g|webp|gif|svg|mp3|ogg|m4a|wav|mid|woff2)$/i;         // mid — направляющие песен (assets/music/guide): их открывают музыканты
 // рядом со шрифтами едут тексты их лицензий (OFL велит держать лицензию при файлах); прочий текст из assets/ на сайт не идёт
 const LICENSE = /^assets[\\/]fonts[\\/]OFL-[^\\/]+\.txt$/;
 // что из assets/ идёт на сайт: медиа, шрифты и лицензии шрифтов — пути от папки игры (где лежит этот файл)
@@ -42,8 +42,8 @@ function assetFiles(root = 'assets') {
 }
 // страницы: путь в build/ — он же путь на сайте
 const PAGES = ['index.html', 'mobile.html', `${OLD}/index.html`, `${OLD}/mobile.html`];
-// дверь в автобегалку (build.js AUTO_DOOR): не страница игры, а переход на неё с ?auto=1
-const DOORS = ['auto.html'];
+// двери (build.js AUTO_DOOR, STAGE_DOOR): не страницы игры, а переходы на неё — в автобегалку (?auto=1) и на сцену (?stage=1)
+const DOORS = ['auto.html', 'stage.html'];
 // что шапка страницы ищет от себя (значки, предзагрузка заглавной): пути вида assets/… из её <head>
 function headAssets(html) {
   const head = html.slice(0, html.indexOf('</head>') + 1 || 4000);

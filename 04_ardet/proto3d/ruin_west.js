@@ -3,6 +3,7 @@
 // Меры — единицы мира (строки ×1): странник 24, глаз 21. Начало — середина места на линии земли, z — на юг, к смотрящему; g(x, z) — земля.
 // Груда — масса: лицо и спина одним номером, слом — вторым и светлее. Целая вещь — у каждой грани свой номер: она одна начерчена.
 // ═══════════════════════════════════════
+import { POSTER_AT } from './theater.js';
 import { C } from './mesh.js';
 import { T, hh, TAU, BONE, BONE_D, RED_S } from './inks.js';
 import { bend, PAINT, write } from './ink.js';
@@ -185,7 +186,7 @@ function book(m, x, y, z, sw, d, { tilt = 0, lines = 4, seed = 1, cover = T(0.1)
 }
 // целое: афишная доска. Верхняя полоска отклеилась от доски и свисает на одном конце; под ней — слово. У ноги ведро с клеем, кисть в нём
 export const POSTER_WORD = 'ОТМЕНЯЕТСЯ';                                                                     // дословно — src/content/potemkin.js theater
-const POSTER = { x: -47, z: -4, yaw: 0.92 };
+const POSTER = { x: POSTER_AT.x, z: POSTER_AT.z, yaw: POSTER_AT.yaw };                                 // там же, где стояла: у дорожки (theater.js)
 export function wholeTheater(m, g = () => 0) {
   const { x, z, yaw } = POSTER; m.push().move(x, g(x, z), z).rotY(yaw);
   for (const s of [-1, 1]) m.box(s * 18.6 - 1, -6, -1, s * 18.6 + 1, 37, 1, T(0.2)); m.box(-20.4, 35, -1.4, 20.4, 36.6, 1.8, T(0.3)); m.box(-17.6, 10.6, -0.7, 17.6, 34.4, 0.7, T(0.14));
@@ -524,7 +525,7 @@ const WATCH_FEET = [[WA_A[0], WA_A[1], 4], [WA_B[0], WA_B[1], 4], [25, 13, 3.4],
 
 export const RUIN_WEST = [
   ['church', buildRuinChurch, 1, [0, 0], CHURCH_FEET, [-159, 159, -261, 40], { view: [230, 14], whole: { feet: [[-19, 19, -94, -74]], at: [ALTAR[0], 13, ALTAR[1] + 4], r: 22, size: 29, build: wholeChurch, words: ['Готический силуэт без крыши'] } }],
-  ['theater', buildRuinTheater, 1, [28, 0], THEATER_FEET, [-146, 146, -173, 12], { view: [170, 5], floor: theaterFloor, floorBox: [-142, 142, -166, 16], clears: [[-34, 86, 12, 92]], whole: { feet: POSTER_FEET, at: [POSTER.x, 22, POSTER.z], r: 18, size: 22, build: wholeTheater, words: ['У входа — афиша'] } }],
+  ['theater', buildRuinTheater, 1, [28, 0], THEATER_FEET, [-146, 146, -173, 12], { view: [170, 5], floor: theaterFloor, floorBox: [-142, 142, -166, 16], clears: [[-34, 130, 12, 92]], whole: { feet: POSTER_FEET, at: [POSTER.x, 22, POSTER.z], r: 18, size: 41, build: wholeTheater, words: ['У входа — афиша'] } }],
   ['radio', buildRuinRadio, 1, [-45, 0], RADIO_FEET, [-112, 112, -140, 36], { view: [150, 4], clears: RADIO_CLEARS, whole: { feet: SET_FEET, at: [SET.x, 14, SET.z], r: 16, size: 17, build: wholeRadio, words: ['У основания — стопка дисков'] } }],
   ['fountain', buildRuinFountain, 1, [0, 0], FOUNTAIN_FEET, [-50, 38, -61, 14], { view: [90, -2], live: liveRuinFountain, whole: { feet: [[0, FO.Z, 11]], at: [0, 22, FO.Z + 6], r: 14, size: 22, build: wholeFountain, words: [{ say: 'На постаменте: «ПОМНИ». Рядом — крысиный скелет в миниатюрной докторской шапочке. Доктор Риё остался. Крысы — ушли первыми.' }] } }],
   ['vending', buildRuinVending, 1, [0, 0], VENDING_FEET, [-42, 20, -34, 20], { view: [90, 2], whole: { feet: [[RULES.x, RULES.z, 6.4]], at: [RULES.x, 17, RULES.z], r: 12, size: 14, build: wholeVending, words: ['Ниже, мельче'] } }],

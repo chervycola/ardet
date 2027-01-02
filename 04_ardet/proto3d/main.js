@@ -30,6 +30,7 @@ import { fireStatic, fireLive, fireSparks, buildW, makeWSim, stepWSim, jugDrive,
 import { FIGURES, buildFolk, folkOn, folkYaw, folkStill } from './figures.js';
 import { buildTree, treeFoot, charredOf, TREE_SMALL } from './trees.js';
 import { TOWN_BUILDS as TOWN_NEAR, radioLight, RADIO } from './town.js';
+import * as SHOW from './playshow.js';                  // Театр Теней: сцена, скамья, фонарь; ?play= — репетиция (weave/THEATER_2027-01-01.md)
 import { ruinFlags, ruinRowOf, thingBurns, ruinDark, ruinTargets, wholeStands, wholeStep, paragraphs, roofless, WHOLE, STAMPS, RUIN_KEEP, RUIN_ROWS, RUIN_IDS, RUIN_NO_DEED } from './ruins.js';   // что стоит на месте сгоревшего в городке
 import { BURN, HEART, REACH, farF, landAt, burnAt, burnIn, laneOf, burnNow, burnsAt, aheadOf, firstIn, burnFlags, burnTick, handDue, noteHand, burnLay, burnBack, burnStay, ashAge, burnMem, burnShot, saveBurn, walkCell, noteKept, noteWoke, secsTo, cellKey, SIDES as FIRE_SIDES } from './burn.js';   // костёр растёт и медленно сжигает мир от середины (слово автора 27.12)
 import { stops, gapTo, shutIn, stopsNear } from './ways.js';           // упоры под ногами: держит ли шаг, не заперт ли
@@ -75,6 +76,8 @@ import { EAT, LONG, makeTrip, gazeOf } from './eattrip.js';     // съел сп
 import { BEARD, MEAL } from './way3_beard.js';
 import { GH, makeGhosts, cutsOf, sheetOf } from './eatghost.js';   // и сгоревшее, что он видит целым
 import { autoOn, makeAuto } from './autorun.js';         // автобегалка (?auto=1): странник идёт сам, автор бросает в окно треки
+import { makeStage, stageOn } from './stage.js';         // сцена (?stage=1): картина слышит пульт
+import { weaveWith } from './render.js';
 import { eatSound, threadsAt } from './eatsound.js';     // и как он слышит: крышка, голоса нитей, щелчок вместо шага, петух
 import { LOOKS, lookOf } from './looks.js';             // рисовки колец: у места свой способ изображать (слово автора 29.12)
 import { isMemory } from './burnwords.js';             // места памяти: их в любой рисовке печатает прежняя рука
@@ -123,7 +126,7 @@ import * as MSND from './marginsound.js';
 import { WASTE_BUILDS, wasteScatter } from './waste.js';   // вещи пустоши юга — формами; кости и треснувшая корка в ложбинах
 import * as TALK from './talk.js';                      // разговоры: те же реплики и порядок, что у прежней игры (протокол беседы)
 import * as DEEDS from './deeds.js';                    // дела у мест: сцена канона, отклик вещи без слов
-import { FOCUS, focusCone, focusScore, isTap, keyForWorld, keysLine, keysLineOn, paperScroll, lockOnKey, lockLost, lockJump, pageHeld, paperAway, paperKept, paperBack, wheelState, wheelBack, wheelPx, downNow, typo, textSign } from './ux.js';   // ввод и бумага: фокус, касание, клавиши, строка клавиш (прогоны UX 21.12); мышь, лист, спуск, типографика (критика 22.12)
+import { FOCUS, focusCone, focusScore, fromSide, isTap, keyForWorld, keysLine, keysLineOn, paperScroll, lockOnKey, lockLost, lockJump, pageHeld, paperAway, paperKept, paperBack, wheelState, wheelBack, wheelPx, downNow, typo, textSign } from './ux.js';   // ввод и бумага: фокус, касание, клавиши, строка клавиш (прогоны UX 21.12); мышь, лист, спуск, типографика (критика 22.12)
 import { HEAR, STEPS, heardStep, radioTk } from './heard.js';  // мир слышит музыку — не всегда: когда она сделала шаг или когда странник остановился
 import { makeEar, earPart, earWork, earAhead, earLook, spellAt, silence } from './ear.js';   // и слышит её загодя
 import { isLiaisonOpen } from '../src/ui/liaison.js';   // строка записки открыта — мышь отпускает оболочка (shell.js): это не Esc
@@ -138,8 +141,11 @@ import { firesFrom, lampOf, beaconAt, beaconRow, inkOf as beaconInk, homeView, g
 import { CELLARS, LEAST, climbOf, farOf, stationsFrom, seatOf, mouthOf, stopOf, passOf, boardHold, arriveKind, arriveHold, murmursAt, revealAt } from './carttrip.js';   // поездка: посадка, стоянка, выход
 import { HATCHES, REST as LID_REST, buildLids } from './way_under.js';                                             // люки на линию внутри подземелий
 import { WAY_THINGS, WAY_BUILDS, DOORS, DOOR_REACH, standOf } from './cartways.js';                   // входы в подземку у построек (план вагонетки §6)
+import { fiveHush } from './way3_five.js';                                  // у столба мир стихает
 import { TALLY, buildTally, PATH_THINGS, PATH_BUILDS, PATH_KEYS, filHome, sparedAt } from './pathways.js';      // вещи путей идей: молчат, понятны глазами
 import { PRESS, hit as hitAt, sound as soundAt } from './roadkit.js';
+import { nodAt } from './roadkit.js';                    // веки по воле вещи: кто считал овец, тот уснул (way3_sheep.js)
+import { makeNodUi } from './nodui.js';
 import { makeRide } from './ride.js';                    // дело F у вещей путей и ход, когда странника ведёт вещь
 import { SHEET as PAPER_GRAIN } from './soundgrain.js';
 import { POST, POST_KEY, LETTERS, postMem, letterOf, dueIn, deliverPost, boxPages, readPost, savePost, loadPost, skyClear, skyQuiet } from './post.js';     // письма: правила и память
@@ -163,6 +169,7 @@ import { noteLook, noteUse, relookText, saveRelook, loadRelook, lookCount, wasUs
 
 const $ = id => document.getElementById(id);
 const Q = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
+SHOW.playFlags(Q);                                       // ?play= — ночь, театр, целый городок (playreh.js); без него адрес как есть
 const qn = (k, d) => { const v = Q.get(k); return v !== null && v !== '' && !isNaN(+v) ? +v : d; };
 const nextFrame = () => new Promise(r => { const id = requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 100); });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -188,7 +195,7 @@ const RIM = RINGS + 1;
 // Шов между эпохами занимает две с половиной сотни единиц пути, и всё это время вещей за чертой толком не видно. Где рядом с кромкой кольца стоит вещь дороги, черта сдвинута на пустой отрезок:
 // наружу эпоха меняется раньше, назад — ещё за кромкой, и к вещи кадр уже собран с обеих сторон; миновал вещь — ещё сотню единиц кадр цел. Сам мир не сдвинут — только шов, печать, трек и счёт пройденного
 // у кромки кольца n: [идёт наружу, идёт назад] — на сколько единиц черта дальше кромки (минус — ближе к городку)
-const LINES = { north: { 2: [-330, 0], 3: [0, 190], 6: [-215, -60], 7: [-240, -60], 8: [-240, 0] }, west: { 3: [110, 270], 6: [-240, 0], 7: [130, 400], 8: [-120, 150] }, east: { 1: [0, 260], 5: [-120, 0], 6: [-120, 0], 7: [-230, 0] }, south: { 2: [0, 200], 6: [-330, 0], 7: [90, 420], 8: [90, 450] }, plain: { 5: [0, 240], 7: [0, 230], 8: [10, 340] } };
+const LINES = { north: { 2: [-330, 0], 3: [0, 190], 6: [-215, -60], 7: [-240, -60], 8: [-240, 0] }, west: { 3: [110, 270], 4: [0, 250], 5: [-100, 0], 6: [-140, 0], 7: [130, 400], 8: [30, 255] }, east: { 1: [0, 150], 3: [-240, 0], 5: [-120, 0], 6: [-120, 150], 7: [-230, 0] }, south: { 2: [0, 200], 6: [-330, 0], 7: [90, 420], 8: [20, 450] }, plain: { 1: [-120, 0], 3: [-230, 0], 4: [-290, 0], 5: [0, 240], 6: [0, 240], 7: [-150, 50], 8: [10, 340] } };
 // Черта с памятью. ring — эпоха, что показана; vr — насколько путь ведёт от городка, а не вдоль кольца: свою черту проходят ходом наружу или назад, а вдоль неё можно идти сколько угодно.
 // Сменилась эпоха у кромки (hot) — обратно у той же кромки она сменится, когда странник прошёл ещё ROAM пути (way) и идёт в ту сторону, или ушёл за все её черты на LET_GO: кто топчется у черты, того мир не дёргает.
 // Сдвиг живёт у самой дороги (ROAD_BY): в поле и на стыке сторон черта одна — кромка кольца
@@ -542,6 +549,7 @@ const RIDE = makeRide({ S: () => S, R: () => R, ZS, calm: CALM, mid: () => [CX, 
 // остановленном шаге — не слышит. Ухо берёт куски трека загодя, работает по паре миллисекунд в кадр
 const HEAR_ALL = Q.get('hear') === '1', HEAR_ON = Q.get('hear') !== '0' && !CALM && TK === null, EARS = HEAR_ON ? makeEar() : null, HO = silence(); let earOn = false, stoodFor = 0;
 function earNow() {
+  if (STAGE) return STAGE.out;                            // на сцене слышен вход (liveear.js), а не трек
   const A = window.ArdetAudio; if (!A) return null;
   if (!earOn) { earOn = true; A.onpart = p => earPart(EARS, p); }                      // уложенное раньше (заставка началась с нажатия) отдаст сразу
   // шаг музыки узнают за девять секунд: отстаёт ухо (кадры редкие) — времени ему больше
@@ -617,6 +625,7 @@ function eatStep(dt) {
 // встретились ли глазами: он смотрит — и странник видел это секунду. Отвернулся раньше — посмотрит в другой раз
 // ударился лбом о невидимое — и посмотрел, обо что: низкий камень у самых ног иначе остаётся под кадром
 let nodK = 0; const nodStep = dt => { nodK += ((TRIP.lid && TRIP.lid.fast && !CALM ? 1 : 0) - nodK) * Math.min(1, dt * 6); };
+const nodUi = makeNodUi($('p3c'));
 let lidOn = false; const lidUi = () => { if (lidOn !== TRIP.shut > 0.45) { lidOn = !lidOn; $('p3').classList.toggle('lid', lidOn); } };      // веко закрывает и то, что написано на стекле (page.html #p3.lid)
 function metStep(dt) { if (eatMem.met > 0 || !(TRIP.k >= 1)) { wWait = 0; return; } if (!(TRIP.gaze > EAT.GAZE.UP)) { if (TRIP.gaze < 0 && seesW()) wWait += dt; return; } if (seesW()) metT += dt; if (metT > 1) { eatMem.met = 1; saveEat(); } }
 // на верху щеглы (way3_shegla.js) свет заливает кадр — и точек в нём нет: там и без хлеба видно всё
@@ -630,7 +639,7 @@ let hushNow = 0;
 function skySound(dt, wall) {
   const k = UND || cart || MGAME.on ? 0 : AIR.rain, Z = UND || cart ? SKYG.WX.NO_NOON : NOON3, noon = NSND.worldEar(Z).all, room = HST.inside && !HST.gone, over = room ? 1 : smooth(R.cover * 1.4);
   SKYS.rain(k > 0.004 ? (AIR.line ? k : Math.max(0.03, AIR.drops)) : 0, { line: AIR.line, cover: over, roof: !room && curZone.ring >= 6 ? 'tin' : 'tent', wet: AIR.wet, far: wall, dt });
-  hushNow += clamp(noon - hushNow, -dt / 1.5, dt / 1.5); OSND.duckAll(hushNow); NSND.noonVoice(Z);
+  hushNow += clamp(Math.max(noon, UND || cart ? 0 : fiveHush()) - hushNow, -dt / 1.5, dt / 1.5); OSND.duckAll(hushNow); NSND.noonVoice(Z);
 }
 let quaked = false;
 // молния: во что-то высокое из того, что стоит вокруг. В места памяти не бьёт, и рядом с ними негатива нет — только сама молния (still)
@@ -802,6 +811,7 @@ let hidAt = -Infinity, badFrames = 0, probe2 = null;     // hidAt — когда
 document.addEventListener('visibilitychange', () => { hidAt = performance.now(); });
 const epoch = () => Date.now() / 1000;
 function glassOn() {                                     // рисовальщик заново: на том же холсте, в той же мере
+  weaveWith(STAGE && STAGE.weave);                        // на сцене — круг по земле от удара (stagewave.js); без неё — null, шейдеры прежние
   R = createRenderer($('p3c'), { nightRoad: NIGHT_ROAD, power: TOUCH ? 'default' : 'high-performance' });
   R.bstroke = BSTROKE; resize(); noiseTex = R.noiseTexture(blueNoise(64), 64);
 }
@@ -873,6 +883,7 @@ async function boot() {
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
     if (black.lost) { glassStep(dt); return; }
     try {
+      if (STAGE) STAGE.hear(dt);                          // ухо зала слушает каждый кадр — и на изнанке, и пока мир собирается
       if (seam && seam.stage === 'under') seamUnder(dt);
       else if (!S.busy) { if (!S.held) { step(dt); draw(); } window.__p3.ready = true; }
       badFrames = 0;
@@ -900,7 +911,7 @@ async function loadScene(key, first = false, keep = false) {
     BOX = boxOf(r, side, SC.xy ? gap : 0); FROM = [x, y]; [CX, CY] = SC.xy ? midOf([x, y], BOX, { mid: side ? W.ringMid(side, r) : null, gap, v: first ? [0, 0] : Math.hypot(S.vx, S.vz) > 4 ? [S.vx, S.vz / ZS] : [-Math.sin(S.yaw) * 10, Math.cos(S.yaw) * 10] }) : [SC.cx, SC.cy]; if (side && BOX.shift) high = W.highThings(side, r); }
   // мир пересобрался вокруг стоящего: житель, что остался у него на глазах, никуда не делся
   const stayed = new Set(keep ? figs.filter(f => f.leave !== undefined && !f.left && burnNow() > f.leave - BURN.LEAVE).map(f => f.l) : []);
-  RIDE.end(); dues = []; hushAt = Object.entries(HUSH).map(([id, r]) => { const l = W.locations.find(q => q.id === id); return l && { x: l.x + l.w / 2, y: l.y + l.h, r }; }).filter(Boolean);
+  RIDE.end(); dues = []; hushAt = Object.entries(HUSH).map(([id, r]) => { const l = loc(id); return l && { x: l.x + l.w / 2, y: l.y + l.h, r }; }).filter(Boolean);
   R.reset(); levels = []; beacons = []; beaconsLit = -1; walls = []; formWalls = []; archAt = []; targets = []; lights = []; blockers = []; floors = []; pyres = []; hotNow = [null, null]; hotBuf.fill(0); hotT = -1; solidLocs = W.locations; live = null; figs = []; solFig = null; who = null; S.focus = null; papers.length = 0; closeLook(); lookKept.clear(); tulip = null;
   HST.gone = burntHouse(keep); HST.at = null; loose = null; nearWas = null; HST.heart = null; HST.fill = null; HST.lamps = []; HST.inside = false;
   archVols = 0; sheet = null;
@@ -1182,12 +1193,14 @@ async function loadScene(key, first = false, keep = false) {
     const dk = DEEDS.deedOf(l);
     if (o.tenant && !tenants.has(l.id)) tenants.set(l.id, { say: o.tenant, left: movedOut(l) });                      // живое в доме — жилец (кот в окне №7)
     // o.eater — он тоже ел этот хлеб: съевшему виден целым, не точками, как W (петух, way3_rooster.js)
-    if (o.live && !((o.tenant || o.flees) && movedOut(l))) for (const live of (burnt && ere === null && o.lives) || [o.live]) figs.push({ p, yaw: 0, l, alive: BREATHES.has(id), mem: {}, away: ere !== null ? () => burnNow() > ere || !!(o.away && o.away()) : quiet || o.away, ...(o.own ? { own: (ere !== null ? 'ere-own:' : 'own:') + id, every: o.own, n: 0, look: cast ? { matter: PLASTIC, at: casts.get(id).at, ink: o.cast } : o.eater ? { get keep() { return eatNow() > 0; } } : null } : null), ...(o.tenant || o.flees ? { leave: leaveOf(l), perch: true, tenant: tenants.get(l.id) } : null), hang: as === 'burning' && !o.flees && ere === null ? { parts: spot.parts, b: spot.b, town, top: !!live.top } : null, build: (m, tk, _l, E, f) => { KIT.moss = old; m.push().scale(k); live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, y: (E.ey - p[1]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, sky: E.sky, phase: E.phase, still: E.still, vel: E.vel, yaw: E.yaw, calm: E.calm, rise: E.solFar, trips: E.trips, seam: E.seam, fx: E.fx, fz: E.fz, brim: E.brim, due: as === 'burning' ? spot.b - burnNow() : Infinity, deed: deedAge(l.of || l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); KIT.moss = true; } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
+    if (o.live && !((o.tenant || o.flees) && movedOut(l))) for (const live of (burnt && ere === null && o.lives) || [o.live]) figs.push({ p, yaw: 0, l, alive: BREATHES.has(id), mem: {}, away: ere !== null ? () => burnNow() > ere || !!(o.away && o.away()) : quiet || o.away, ...(o.own ? { own: (ere !== null ? 'ere-own:' : 'own:') + id, every: o.own, n: 0, ere: o.flow ? null : ere, look: cast ? { matter: PLASTIC, at: casts.get(id).at, ink: o.cast } : o.eater ? { get keep() { return eatNow() > 0; } } : null } : null), ...(o.tenant || o.flees ? { leave: leaveOf(l), perch: true, tenant: tenants.get(l.id) } : null), hang: as === 'burning' && !o.flees && ere === null ? { parts: spot.parts, b: spot.b, town, top: !!live.top } : null, build: (m, tk, _l, E, f) => { KIT.moss = old; m.push().scale(k); live(m, tk, { face, time: E.time, wind: E.wind, wx: E.wx, az: E.az, el: E.el, sun: E.sun, x: (E.ex - p[0]) / k, y: (E.ey - p[1]) / k, z: (E.ez - p[2]) / k, house: id === 'wake_house' ? houseNow() : undefined, sfx: USND, paper: S.lookOpen, sky: E.sky, phase: E.phase, still: E.still, vel: E.vel, yaw: E.yaw, calm: E.calm, rise: E.solFar, trips: E.trips, seam: E.seam, fx: E.fx, fz: E.fz, brim: E.brim, due: as === 'burning' ? spot.b - burnNow() : Infinity, deed: deedAge(l.of || l.id), done: dk ? Math.max(DEEDS.deedCount(dk.key), DEED_Q[0] === l.id ? 1 : 0) : 0 }, gm, f.mem); m.pop(); KIT.moss = true; } });   // sfx — звуки места (бумага на ветру, звонок у тумбы)
     // литое, что не горит, а оплывает (o.flow): в кольце огня сборщик молчит, и ту же вещь — той же краской и с тем же якорем — ведёт своя модель, от целой до застывшей. Двух сразу не бывает
     if (o.flow && as === 'burning') figs.push({ p, yaw: 0, l, own: 'own:' + id, every: o.own, n: 0, ...(ere !== null ? { away: () => burnNow() <= ere } : null), look: cast ? { matter: PLASTIC, at: casts.get(id).at, ink: o.cast } : null, build: m => { m.push().scale(k); o.flow(m, gm); m.pop(); } });
     // сияние вещи — своя модель: тени не бросает и огня не боится; дело F у вещи пути — цель без имени и осмотра (ride.js)
     if (o.glow && !broken) for (const [i, q] of [o.glow].flat().entries()) figs.push({ p, yaw: 0, l, own: 'glow:' + id + i, every: q.every, n: 0, look: { shadow: false }, build: (m, tk, _l, E) => { m.push().scale(k); q.build(m, tk, CALM, gm, { x: (E.ex - p[0]) / k, y: (E.ey - p[1]) / k, z: (E.ez - p[2]) / k, yaw: E.yaw, wind: E.wind, still: E.still, phase: E.phase, night: !!E.sky.night, hot: !!spot && spot.lit(), paper: S.lookOpen, seam: E.seam }); m.pop(); } });
     if (o.act && !broken) targets.push(RIDE.target(o.act, p, k, gm, DEEDS.DEED_LABEL, () => !!spot && !o.act.hot && spot.lit()));
+    if (o.people && !broken) figs.push(...o.people(p, l, k, gm, quiet));                     // труппа — каждый своей моделью и своим тактом (playshow.js)
+    if (o.seats && !broken) targets.push(...o.seats({ S, ZS, p, gx, gy, k, spot, mid: [CX, CY], l }));      // скамья: F — сесть; прилавок: E — осмотреть
     if (o.lampsOnly) c.lamped = true;
     if (o.lamps && !broken) for (const q of o.lamps) lights.push({ X: p[0] + q.x * k, Y: p[1] + q.y * k, Z: p[2] + q.z * k, r: q.r * k, k: q.k, warm: true, breath: q.breath || 0, ph: q.ph || 0, flicker: q.flicker || 0, own: q.dot === false ? 'none' : 'night', burn: spot && !q.keep ? spot.b : undefined, ...(q.at ? { go: () => { const v = q.at(q.stop(S.phase, as === 'burning')); return [p[0] + v.x * k, p[1] + v.y * k, p[2] + v.z * k, v.k]; } } : null) });   // огонь самой вещи: свеча, угли
     // пол и проём сгорающего места гаснут не разом, а там, где огонь уже сжёг то, что над ними: на пепле нет ни дыры, ни невидимого помоста
@@ -1207,8 +1220,8 @@ async function loadScene(key, first = false, keep = false) {
       for (const T of ruinTargets(formRow, l, loc, Q3)) { const y = T.Y, w1 = T.whole ? W1 : null; T.shown = () => (!inForce || inForce()) && (!w1 || w1.k > 0.6) && Math.abs(S.camY - EYE - y) < 34; targets.push(T); }
     }
     else if (c.bare && l.name && l.look) targets.push({ id: l.id, X: p[0], Y: p[1] + 8, Z: p[2], name: l.name, look: l.look, r: Math.max(30, l.w * k * 0.6), size: l.w * k * 0.6, card: c });
-    // вещь пути молчит, но нажать на неё можно (o.press): F с руки, подпись — знак без слова; что вышло, показывает сама вещь — E.deed (way3_button.js)
-    if (o.press && (as === 'whole' || ere !== null)) for (const q of o.press) targets.push({ id: l.id, X: p[0] + q.x * k, Y: p[1] + (gm(q.x, q.z) + q.y) * k, Z: p[2] + q.z * k, name: '', look: '', r: q.r * k, size: q.size * k, use: 'press', useLabel: q.label || DEEDS.DEED_LABEL, shown() { return (ere === null || burnNow() <= ere) && reach(this, q.reach * k); } });
+    // вещь пути молчит, но нажать на неё можно (o.press): F с руки — и с той стороны, откуда жмут (from, ux.js), подпись — знак без слова; что вышло, показывает сама вещь — E.deed (way3_button.js)
+    if (o.press && (as === 'whole' || ere !== null)) for (const q of o.press) targets.push({ id: l.id, X: p[0] + q.x * k, Y: p[1] + (gm(q.x, q.z) + q.y) * k, Z: p[2] + q.z * k, name: '', look: '', r: q.r * k, size: q.size * k, use: 'press', near: q.near, times: q.times, from: q.from, useLabel: q.label || DEEDS.DEED_LABEL, shown() { return (ere === null || burnNow() <= ere) && reach(this, q.reach * k) && fromSide(q.from, S.x - CX - this.X, (S.y - CY) * ZS - this.Z); } });
     if (as === 'burning') { const t = targets.find(q => q.card === c); if (t) scorch(t, l, spot); c.fire = spot; if (statics.log) statics.log.stood.add(id); }
     hidden.add(c);
     c.tf = { k, rot: 0, X: p[0], Y: p[1], Z: p[2], half: 0, ax0: l.x + l.w / 2 }; c.model = true;
@@ -1857,6 +1870,7 @@ async function loadScene(key, first = false, keep = false) {
   }
   potReveal.clear(); potSeen.clear(); potT = null; if (!quietSwap()) { potStill = 0; restNew(first ? REST_Q : 0); }      // мир тихо пересобрали под стоящим — он всё ещё стоит и смотрит туда же
   if (!quietSwap()) lookStill = first ? REST_Q : 0;
+  SHOW.seamOnPoster(potFakes);                            // шов театра — на афише у дорожки: на представление смотрят не отрываясь
   // спуск — дело у места (канон: «спуск — пасхалка, не кнопка»): у заклеенного входа метро — «под ленту»
   for (const T of targets) if (DOWN[T.id]) Object.assign(T, { use: 'down' }, DOWN[T.id]);
   // дверь в подземку (cartways.js): своя точка взгляда у порога; осмотр — оборот постройки, если он есть (там и сказано про шахту, лифт, лестницу)
@@ -1872,7 +1886,7 @@ async function loadScene(key, first = false, keep = false) {
     const R0 = Math.max(DEED_REACH, (T.r || 30) + 30), down = CELLARS[T.id];                    // down — под этим местом подземка: первое дело — сцена, второе — вниз
     T.deed = d.key;
     if (l.paper || T.id === 'campfire') Object.defineProperty(T, 'look', { get: () => l.look, configurable: true, enumerable: true });                 // бумага и огонь помнят дело: число оторванных, угол корешка в пепле (clauses.js)
-    Object.defineProperty(T, 'use', { get: () => (gone() || (d.once && !down && seenScenes.has(T.id)) ? null : reach(T, R0) ? (down && seenScenes.has(T.id) ? 'board' : 'scene') : null), configurable: true, enumerable: true });
+    Object.defineProperty(T, 'use', { get: () => (gone() || (T.id === 'theater' && THEATER.sat()) || (d.once && !down && seenScenes.has(T.id)) ? null : reach(T, R0) ? (down && seenScenes.has(T.id) ? 'board' : 'scene') : null), configurable: true, enumerable: true });
     Object.defineProperty(T, 'useLabel', { get: () => DEEDS.labelOf(l), configurable: true, enumerable: true });
   }
   // от вещи ничего не осталось — нет и её подписи: на пустом пепле читать нечего
@@ -2735,6 +2749,7 @@ function resize() {
   // телефону с плотным экраном — точка не мельче двух: у SE 2020 (750×1334) мера округлялась до одной, и кадр был вчетверо тяжелее, чем у айфона 11, — его
   // картину браузер и отбирал (слово автора 28.12). Уже отбирали — ещё на ступень крупнее
   pix = dotOf(dw, dh, dpr, { fine: S.fine, touch: TOUCH, thrift: black.thrift });
+  if (STAGE) pix = Math.max(1, pix + STAGE.dot);          // дальним рядам — точка крупнее (stageui.js)
   const w = Math.ceil(dw / pix), h = Math.ceil(dh / pix), cv = $('p3c');
   cv.style.width = (w * pix / dpr) + 'px'; cv.style.height = (h * pix / dpr) + 'px';
   { const dc = $('p3dream'); if (dc) { dc.width = w; dc.height = h; dc.style.width = cv.style.width; dc.style.height = cv.style.height; } }   // слой сна — в тех же точках кадра
@@ -2846,6 +2861,7 @@ function seamStep(dt) {
 // изнанка: мир собирается — шага нет, изнанка печатается поверх последнего кадра; собрался и срок вышел — ткань встаёт ребром,
 // и за ребром уже новое место
 function seamUnder(dt) {
+  nodUi(0);                                                 // веки на шве раскрыты: часы мира стоят, и закрывший их не раскрыл бы
   const P = SEAM[seam.kind], turn = CALM && P.turn ? 0.06 : P.turn;
   seam.clock += dt; seam.t += dt;
   if (!S.busy && seam.t >= (seam.hold || P.under) && seam.close === undefined) seam.close = 0;   // hold — пока звучат ступени (carttrip.js)
@@ -2938,6 +2954,7 @@ const whispering = () => { const el = $('p3whisper'); return !!el && !el.hidden;
 // подлинник идёт или красный полдень: мир слушает — ни шёпота, ни строки покоя, ни дальнего голоса, ни письма; и мох на стекле ждёт: кто остановился смотреть, тому не заслоняют
 const skyHush = () => SKYG.WX.isFirst() || SKYG.WX.skyNow.noon >= 0;
 function restTick(dt, going) {
+  if (THEATER.reh) going = true;                          // на репетиции сидят подолгу: мох на стекле, шёпоты мест и сон подождут
   const v = Math.max(Math.hypot(S.vx, S.vz), rest.at && dt > 0 ? Math.hypot(S.x - rest.at[0], (S.y - rest.at[1]) * ZS) / dt : 0); rest.at = [S.x, S.y];
   quietTick(v > REST.SPEED); if (whispering() && !UND) said.end = S.t;                    // шёпот ещё на экране — чей бы ни был (места, мха у пифоса, W у огня): срок следующего — с его конца
   const ev = restStep(rest, TK === null ? dt : 0, { off: restOff(), still: !going && v <= REST.SPEED, wait: S.lookOpen || sheetOn() || !!talk || isLiaisonOpen() || quietSwap() || skyHush() }); if (!ev) return;
@@ -2954,7 +2971,7 @@ function placeWhisper() {
   const lit = l => lights.some(L => shines(L) && Math.hypot(L.X + CX - l.x - l.w / 2, L.Z + (CY - l.y - l.h / 2) * ZS) <= REST.LIGHT);
   const l = placeAtHand(SAYS, S.x, S.y, S.focus && S.focus.id, q => q.id !== said.id && (q.id !== 'pithos' || !!sky.sun) && (!(sky.moon > 0.5) || lit(q))); if (!l) return false;
   // где вещь стоит в сцене: слова — сразу над ней; у высокой (точка взгляда — от пятнадцати единиц) — над глазами, поверх голов и огня
-  const T = targets.find(t => t.id === l.id && !t.room && (!t.shown || t.shown())), X = T ? T.X : l.x + l.w / 2 - CX, Z = T ? T.Z : (l.y + l.h - CY) * ZS, g = groundY(X + CX, Z / ZS + CY), high = S.camY + 0.22 * Math.hypot(X + CX - S.x, Z + (CY - S.y) * ZS), up = T ? T.Y - g : 7, Y = up < 15 ? Math.min(high, g + 2 * up + 4) : high;
+  const T = targets.find(t => t.id === l.id && !t.room && (!t.shown || t.shown())), X = T ? T.X : l.x + l.w / 2 - CX, Z = T ? T.Z : (l.y + l.h - CY) * ZS, g = groundY(X + CX, Z / ZS + CY), high = S.camY + 0.22 * Math.hypot(X + CX - S.x, Z + (CY - S.y) * ZS), up = T ? T.Y - g : 7, Y = (up < 15 ? Math.min(high, g + 2 * up + 4) : high) + (l.id === 'theater' && S.seated ? 12 : 0);          // со скамьи сцена близко: слова — над шляпами, в небе
   whisper(WHISPERS[l.id], false, whisperSpot([X - E.eye[0], Y - E.eye[1], Z - E.eye[2]], E), [X + CX, Z / ZS + CY, Y]); said = { end: S.t, id: l.id }; return true;
 }
 // тихая вещь отзывается проходящему (src/world/quietSound.js): ног — четыре раза в секунду, снаружи; осмотренная и сгоревшая молчат
@@ -3278,16 +3295,20 @@ function soundStep(going) {
       OSND.hearth(d, pan, Math.max(back, wall), ash, (home ? 1 : 0.6) * (1 - 0.6 * wall) * hears.fire, C); } }
   if (solFig) { const [d, pan, back] = heard(solFig.p[0], solFig.p[2]); OSND.sol({ g: solUp(), q: burnsAt(F) ? Math.max(0, (F - solFig.b) / RISE.WAY) : 0, tk: TK !== null ? TK : S.t * 60, breath: RISE.BREATH, d, pan, back: Math.max(back, wall) }); }
 }
+let benchOn = false;
 function step(dt) {
   S.t += dt;
-  if (AUTO) { AUTO.tick(dt); if (S.busy) return; }        // автобегалка: что играет, куда идти и куда смотреть
+  if (AUTO && !THEATER.reh) { AUTO.tick(dt); if (S.busy) return; }        // автобегалка: что играет, куда идти и куда смотреть; на репетиции гость сидит
   if (HEAR_ON) { const raw = earNow(); stoodFor = !S.seated && Math.hypot(S.vx, S.vz) > (AUTO ? 30 : 2) ? 0 : stoodFor + dt; heardStep(dt, raw, S.t * 60, !!S.fall, HEAR_ALL ? 1 : listening(raw)); }
+  if (STAGE && HEAR_ON) STAGE.beat(S);                    // удар — круг от ног (stagewave.js)
   if (S.fall) { lookLag(dt); fallStep(dt); return; }      // падаешь: мир стоит — ни часов, ни шва, ни хода; оглядеться можно
   if (CLOCK) { const ph0 = S.phase; S.phase = clockStep(S.phase, dt, W.DAY_LEN); if (S.phase < ph0 - 0.5) { TALK.talkNextDay(); DEEDS.nextDay(); } }
   weatherStep(dt);
   residentsStep(dt);
   fireStep(dt);
   eatStep(dt);
+  THEATER.step(dt);                                       // Театр Теней: куда светит фонарь; на репетиции — доля песни
+  if (THEATER.clean() !== benchOn) { benchOn = !benchOn; $('p3').classList.toggle('bench', benchOn); }      // сидит и смотрит — подписи погасли (page.html #p3.bench)
   planeTick();   // сутки идут сами (перевалили — следующие сутки в шапке протокола): за заглавной и пока мир дособирается шага нет — час стоит
   if (cart) { skySound(dt, 1); if (seam) seamStep(dt); cartTick(dt); return; }   // карта вагонетки: своя езда — без смены зоны, счёта юга и хода ногами
   if (S.ride) { lookLag(dt); if (keys.has('ArrowLeft')) S.yaw -= 1.7 * dt; if (keys.has('ArrowRight')) S.yaw += 1.7 * dt; RIDE.step(dt, keys.has('KeyS') || keys.has('ArrowDown') || (stick.on && stick.dy > 0.35)); restTick(dt, true); soundStep(false); return; }      // ведёт вещь (ride.js): ни шага, ни шва, мох отпускает, как на ходу; «назад» — слезть
@@ -3317,7 +3338,7 @@ function step(dt) {
   lookLag(dt);
   if (stick.on) { const l = Math.hypot(stick.dx, stick.dy), g = l < 0.12 ? 0 : Math.pow((l - 0.12) / 0.88, 1.5) / l;   // у середины — мягче: мёртвая зона и кривая
     f += -stick.dy * g; s += stick.dx * g; }
-  if (AUTO) [f, s] = AUTO.walk(f, s);                     // ноги автобегалки — те же f и s, что у клавиш
+  if (AUTO && !THEATER.reh) [f, s] = AUTO.walk(f, s);                     // ноги автобегалки — те же f и s, что у клавиш
   if (talk) { f = 0; s = 0; }                             // говорят стоя (как в прежней игре): уйти — «Уйти» или Esc; ход не поднимает сидящего и внизу не считается
   if (UND) { const moved = Math.hypot(f, s) > 0.01 || Math.hypot(S.vx, S.vz) > 3; if (UND.ride) { f = 0; s = 0; } underStep(dt, moved); if (!UND) return; }
   else { pithosStep(dt, Math.hypot(f, s) > 0.01 || Math.hypot(S.vx, S.vz) > 3);
@@ -3432,7 +3453,7 @@ const useLab = T => textSign(T.useLabel || (T.room ? '⌂ выйти' : '⌂ в�
 // на 188 px — конус фокуса; правило «отвернулся — бумага закрылась» остаётся)
 let lookAway = null;
 // внутри вещи, которая молчит, издали не зовёт и чужое: в храме Весты над спрятанным огоньком всплывал маяк. Радиус — от середины места
-const HUSH = { path_vesta: 48 }; let hushAt = [];
+const HUSH = { path_vesta: 48, path_asagao: 24 }; let hushAt = [];
 const hushed = T => !T.act && !T.room && hushAt.some(q => Math.hypot(S.x - q.x, S.y - q.y) < q.r) && Math.hypot(T.X - S.x + CX, T.Z - (S.y - CY) * ZS) > 120;
 let nameOld = false;                                      // подпись осталась от прежней сцены (тихая пересборка)
 function focus() {
@@ -3797,6 +3818,7 @@ function sitDown(seat) {
   if (S.wake || S.busy || seam) return;
   closeLook(); dropFocus();
   S.x = seat.x; S.y = seat.y; S.yaw = seat.yaw; S.pitch = -0.08; S.vx = 0; S.vz = 0; S.seated = true;
+  if (seat.pitch !== undefined) S.pitch = seat.pitch;     // скамья театра: сцена ниже глаза
 }
 // смотритель нилометра меряет разлив тем, сколько странник пробыл на юге колец (в объёме — свой счёт, как у цистерны)
 const nileTalk = () => { const T = RESIDENT_TEXT.folk_nilometer; return T && typeof T.talk === 'function' ? T.talk(cubits(nileLevel(pocket.south))) : null; };
@@ -3834,6 +3856,7 @@ const ACT = {
     if (S.ride) return;                                     // странника ведёт вещь (ride.js): дело он уже сделал
     if (talk) return;                                       // в разговоре дело не действует: дальше — E, уйти — Esc
     if (S.lookOpen && lookShown && lookShown.deed) return;   // сцену дела читают: F её не повторяет (у прежней игры — так же)
+    if (THEATER.sat()) { S.seated = false; return; }          // со скамьи театра: сел делом — делом и встал
     const f = S.focus, u = f && f.use;
     if (f && f.id && u) { noteUse(f.id); saveRelook3(); }    // с вещью что-то сделали — повторный осмотр это знает
     if (u === 'door') { HST.want = HST.door > 0.5 ? 0 : 1; closeLook(); }
@@ -4163,8 +4186,8 @@ function draw() {
       const put = m => { m.push().move(f.p[0], f.p[1], f.p[2]).rotY(f.yaw); f.build(m, tk, f.l, E, f); m.pop(); return m; };
       if (f.hang) { f.off = hangOff(f, put(fadeMesh[0].clear()).p); f.hang = null; }                                   // один раз на сцену
       const out = f.left || (f.off !== undefined ? burnNow() > f.off : !!(f.away && f.away())), now = TK === null ? S.t : -1e9;
-      // своя модель (o.own): меняется редко — собирается раз в f.every(даль) кадров, а не каждый; ушла — гаснет разом: уходят, пока не смотришь
-      if (f.own) { if (!out && f.n-- <= 0) { f.n = f.every(Math.hypot(eye[0] - f.p[0], eye[2] - f.p[2])); R.setModel(f.own, put((f.mesh ||= new Mesh()).clear()).flush(), { dynamic: true, alive: !!f.alive, ...f.look }); } const q = R.models.get(f.own); if (q) q.on = !out; continue; }
+      // своя модель (o.own): меняется редко — собирается раз в f.every(даль) кадров, а не каждый; ушла — гаснет разом: уходят, пока не смотришь. Дошёл огонь (f.ere) — растворяется точками, как все
+      if (f.own) { if (!out && f.n-- <= 0) { f.n = f.every(Math.hypot(eye[0] - f.p[0], eye[2] - f.p[2])); R.setModel(f.own, put((f.mesh ||= new Mesh()).clear()).flush(), { dynamic: true, alive: !!f.alive, ...f.look }); } const q = R.models.get(f.own); if (!out) f.gone = undefined; else if (f.gone === undefined) f.gone = f.ere != null && burnNow() > f.ere && !f.left ? now : -1e9; if (q) { const k = out ? 1 - (S.t - f.gone) / FADE_S : 1; q.on = k > 0; q.sift = Math.max(0, k); } continue; }
       if (f.gone === undefined) { f.gone = out ? -1e9 : null; f.came = -1e9; }                                          // к сборке его уже (или ещё) нет либо он на месте — без точек
       else if (out && f.gone === null) f.gone = f.hush ? -1e9 : now; else if (!out && f.gone !== null) { f.gone = null; f.came = now; }
       const k = out ? 1 - (S.t - f.gone) / FADE_S : Math.min(1, 0.05 + (S.t - f.came) / FADE_S); if (!(k > 0) || (out && nFade >= fadeMesh.length)) continue;
@@ -4176,6 +4199,7 @@ function draw() {
     R.setModel('figs', vol && figMesh.count ? figMesh.flush() : EMPTY, { dynamic: true, alive: true });
     if (drawn || R.models.get('moves')) R.setModel('moves', vol && moveMesh.count ? moveMesh.flush() : EMPTY, { dynamic: true });
   }
+  THEATER.draw({ eye, fwd, right, up, tanX, tanY });        // слова репетиции — у того, кто поёт
   NOTED.draw({ eye, tk, wind: wnd.s, wx: wnd.x, night: postNight() });
   POSTAL.draw({ eye, tk, wind: wnd.s, wx: wnd.x, night: postNight(), held: postHeld() });                                              // письмо в пути (postgame.js)
   // W ещё раз (edgew.js): бежит вокруг, как собачка; упал — стоит как вкопанный. Распад его не берёт (keep — rotprint.js)
@@ -4193,7 +4217,7 @@ function draw() {
     if (vol) {
       const f = live.fire;
       live.core.clear().move(f[0], f[1], f[2]); live.hull.clear().move(f[0], f[1], f[2]);
-      fireLive(live.core, live.hull, tk + HEAR.fire, [eye[0] - f[0], eye[1] - f[1], eye[2] - f[2]], -0.1 * HEAR.bass - 0.08 * HEAR.hit + 0.4 * HEAR.hush + DEEDS.fireSink(deedAge('campfire')) - 0.09 * crackNow() + sinkOf(hand.kin));
+      fireLive(live.core, live.hull, tk + HEAR.fire, [eye[0] - f[0], eye[1] - f[1], eye[2] - f[2]], (-0.1 * HEAR.bass - 0.08 * HEAR.hit) * HEAR.flame + 0.4 * HEAR.hush + DEEDS.fireSink(deedAge('campfire')) - 0.09 * crackNow() + sinkOf(hand.kin));
       R.setModel('fire-core', live.core.out(), { dynamic: true, shadow: false });
       R.setModel('fire-hull', live.hull.out(), { dynamic: true, cull: 'front', shadow: false });
       const sp4 = fireSparks(tk + HEAR.spark); for (const q of cracks) DEEDS.crackSparks(S.t - q.t, q.big, q.seed, sp4); for (const [t, big, seed] of HEAR.bursts) DEEDS.crackSparks(S.t - t, big, seed, sp4); for (let k = 0; k < sp4.length; k += 4) { sp4[k] += f[0]; sp4[k + 1] += f[1]; sp4[k + 2] += f[2]; }
@@ -4310,6 +4334,7 @@ function draw() {
   if (seam) setMed(seam.stage === 'assemble' && seam.medTo ? seam.medTo : seam.med, seam.med, seam.stage === 'assemble' && seam.medTo ? seam.patTo : seam.pat, seam.pat);
   else setMed(medNow, SEAM_Q && SEAM_Q.stage === 'assemble' ? mediumOf(0) : medNow, patNow, SEAM_Q && SEAM_Q.stage === 'assemble' && !UND ? patOf(ringNow - 1) : patNow);
   { const low = lowKey(sky); inkTone(medBuf, 0, patBuf, 0, low, inkBuf, 0); inkTone(medBuf, 8, patBuf, 4, low, inkBuf, INK_STRIDE); }   // тон носителя — штриху построек
+  nodUi(seam ? 0 : nodAt(S.t));                                       // кого клонит у вещи: веки — на стекле (nodui.js)
   const wk = sw && !S.wake ? sw.wake : wakeF, wakeAll = lid.v > 0 ? [Math.max(wk[0], lid.v), wk[1], wk[2], wk[3]] : wk;   // веки по воле мира — поверх
   // пластина кольца: зерно, кромка, виньетка, приводка тёплого, волоски (в «меньше движения» их нет); перо — по часу суток
   const pl0 = plateNow(), pl = HEAR.hitAt === undefined ? pl0 : { ...pl0, misreg: pl0.misreg + (HEAR.tear > 0.5 && pl0.misreg > 0 ? 1 : 0), hitAt: HEAR.hitAt };
@@ -4336,6 +4361,7 @@ function draw() {
     oil: SKYG.oilNow(TK !== null ? TK / 60 : 0), lit: near.reduce((s, { L }, i) => s + (i < 8 && (L.warm || L.fire) ? 1 << i : 0), 0),      // lit — какие из огней кадра тёплые: воде светят они одни (oilfilm.js)
     air: UND || rotNow() ? null : SKYG.airNow({ t: SKYG._sky.t + (TK !== null ? TK / 60 : 0), x: S.x, y: S.y, wind: wnd, dry: dryRings(), lake: lakeNow(), ask: dueT > 0 && skyOut() }), event: UND ? null : SKYG.eventNow(noonSeen, { home: noonSeen === noonK ? null : { k: 1 - easedK, box: HOUSE_ROOM.map((v, i) => (i % 2 ? (HST.at.gy - CY) * ZS - eye[2] : HST.at.gx - CX - eye[0]) + v * HST.at.k) }, at: [eye[0] + CX, eye[1] - S.camY + (S.seated ? EYE_SIT : EYE), eye[2] + CY * ZS], calm: CALM || !!(SKYG.WX.skyNow.bolt && SKYG.WX.skyNow.bolt.still) }),
   };
+  if (STAGE) STAGE.paint(F, S.t, CX, CY, eye);            // круг по земле, нажим пера, пламя выше (stage.js)
   { const b = SKYG.WX.skyNow.bolt; if (b && !b.hit && !b.tried && !UND && !cart) { b.tried = true; strikeNow(); } if (F.air && ((b && b.hit) || SKYG._sky.lone.length)) F.air.bolt = { get tris() { return [...SKYG.loneTris(F, R.w, R.h), ...(b && b.hit ? SKYG.boltTris(b, F, R.w, R.h, boltDoors(), CALM || !!b.still) : [])]; } }; }
   MGAME.draw(); if (MGAME.on && !(seam && seam.stage === 'under')) { F.margin = MGAME.frame(F, !seam || !SEAM[seam.kind].turn ? 1 : seam.stage === 'assemble' ? clamp(seam.t / (0.8 * SEAM[seam.kind].assemble), 0, 1) : 1 - seam.k); MGAME.light(F); }      // шов: распускается — лист сходит пятнами, собирается — проступает; тихая досборка (без поворота) листа не трогает
   if (!MGAME.on && !S.fall && edgeSt.heat > 0 && MGAME.kind()) R.warmMargin();      // у огня: печать листа собирается загодя
@@ -4448,7 +4474,9 @@ const fallGone = () => { if (S.fall && GAME && FALL_Q === null) fallNote(); };
 addEventListener('pagehide', () => { fallGone(); saveBurn(); savePost(); });            // закрыл — огонь ждёт: наигранное записано
 document.addEventListener('visibilitychange', () => { if (document.hidden) { fallGone(); saveBurn(); savePost(); } });                            // свёрнутый браузер телефон закрывает и без pagehide
 // ── АВТОБЕГАЛКА (?auto=1; autorun.js, weave/AUTORUN_2027-01-01.md) ── странник идёт сам, автор бросает в окно треки (слово автора 01.01.2027). Здесь — только её глаза и руки: те же упоры, те же дела, тот же шов. Без ключа — null, и ничего не меняется
-const AUTO = GAME && autoOn(Q) ? makeAuto({ S, W, keys, calm: CALM, hst: HST, act: ACT, heart: HEART, tour: TOUR, holds, inSlab, sideOf, linesAt, sceneOf, foot: footY, ground: groundY, outward: outwardAt, talkNext, choose: talkChoose, closeLook: () => closeLook(), sit: seat => sitDown(seat),
+// ── СЦЕНА (?stage=1; stage.js, weave/STAGE_2027-01-01.md) ── картина слышит живой звук с пульта (слово автора 01.01.2027: «Слушать пульт»). Без ключа — null
+const STAGE = GAME && stageOn(Q) ? makeStage({ auto: () => AUTO }) : null; if (STAGE) window.__stage = STAGE;      // __stage — проверкам снаружи
+const AUTO = GAME && autoOn(Q) ? makeAuto({ tape: STAGE && STAGE.tape, S, W, keys, calm: CALM, hst: HST, act: ACT, heart: HEART, tour: TOUR, holds, inSlab, sideOf, linesAt, sceneOf, foot: footY, ground: groundY, outward: outwardAt, talkNext, choose: talkChoose, closeLook: () => closeLook(), sit: seat => sitDown(seat),
   now: () => ({ seam, talk, lid, live, blockers, targets, solids: solidLocs, arch: archAt, mid: [CX, CY], zone: curZone, next: seam ? zoneOf(S.x, S.y) : curZone, sheet: sheetOn(), drag: hand.drag, dog: edgeWOut, und: !!UND || !!cart }), fire: (x, y) => edgeBlocked(edgeSt, x, y), open: () => edgeSt.open > 0.8, audio: () => window.ArdetAudio || null, jump: autoJump }) : null;
 // перенос — тем же швом, что между эпохами: ткань повернулась, и за ней другое место. to — 'wake', 'fire' или точка { x, y }
 function autoJump(to, yaw) {
@@ -4457,8 +4485,11 @@ function autoJump(to, yaw) {
   if (yaw !== null) { S.yaw = yaw; S.pitch = 0; }
   seamStart('ring'); Object.assign(seam, { stage: 'under', k: 1 }); if (typeof to !== 'string') return moveTo(to, false); edgeReset(); loadScene(to).catch(fail); return true;
 }
+// ── ТЕАТР ТЕНЕЙ (playshow.js) ── на кого смотрит сидящий, к тому и фонарь; ?play=burns | cues | tag — репетиция песни
+const THEATER = SHOW.makeTheater({ Q, S: () => S, R: () => R, ZS, calm: CALM, tk: () => TK, mid: () => [CX, CY], sit: seat => sitDown(seat), foot: footY });
 const HOOKS = {
-  W, auto: AUTO,
+  play: !!THEATER.reh,                                     // репетиция — без заглавной (shell.js)
+  W, auto: AUTO, stage: STAGE,
   ready: () => worldUp && !S.busy,
   // вошёл с заглавной: мир пошёл; проснулся в доме — пробуждение начинается сейчас, а не с загрузкой листа
   enter: ({ quiet }) => { S.held = false; $('p3c').tabIndex = 0; if (S.wakeDue && !quiet) S.wake = wakeNow(); S.wakeDue = false; if (quiet) burnStay(); },

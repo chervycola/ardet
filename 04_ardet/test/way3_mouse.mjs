@@ -1,0 +1,31 @@
+// ═══════════════════════════════════════
+// МЫШЬ В СВЕТИЛЬНИКЕ — третья тень на стекле, один раз за игру (proto3d/way3_mouse.js, road_n8.js). Чистым счётом: ни браузера, ни часов.
+// Запуск — в общем наборе (test/proto3d.mjs) или node $S/sky/t.mjs <04_ardet> way3_mouse
+// ═══════════════════════════════════════
+export default async function (T) {
+  const { test, ok, eq } = T, P = f => import(new URL('../' + f, import.meta.url)), { Mesh, C } = await P('proto3d/mesh.js'), Q = await P('proto3d/way3_mouse.js'), N = await P('proto3d/road_n8.js'), { PATH_KEYS } = await P('proto3d/pathways.js'), { BOX, ST } = N, g = () => 0;
+  const clean = () => { localStorage.removeItem(Q.KEY); Q.forget(); }, [fx, fz] = N.offStage(0, 150), [bx, bz] = N.offStage(0, BOX.Z), l = Math.hypot(bx - fx, bz - fz), E0 = { x: fx, y: 21, z: fz, fx: (bx - fx) / l, fz: (bz - fz) / l, vel: 0, yaw: 0, calm: false };
+  // точки на переднем стекле в его осях; тень мыши — то, чего без неё нет
+  const pane = m => { const c = Math.cos(-BOX.TILT), s = Math.sin(-BOX.TILT), V = []; for (let i = 0; i < m.p.length; i += 3) { const [a, b] = N.onStage(m.p[i], m.p[i + 2]), y = m.p[i + 1] - ST.F - BOX.Y, z = b - BOX.Z; V.push([a, y * c - z * s, y * s + z * c, m.a[i / 3 * 4 + 1]]); } return V; };
+  const live = (sec, e = {}, mem = {}) => { const L = []; for (let i = 0; i < sec * 60; i++) { const m = new Mesh(); N.liveBox(m, 600 + i, { ...E0, ...e }, g, mem); ok(i % 20 || (m.p.every(Number.isFinite) && !m.st.length), 'не число'); L.push({ n: m.count, mouse: mem.mouse, m, F: mem.W.F.map(f => [f.x, f.y]) }); } return { L, mem }; };
+
+  test('мышь · один раз: посмотрел на мух — пробежала меньше чем за три секунды; дальше хоть весь вечер стой — её нет, и память об этом в браузере', () => {
+    clean(); ok(PATH_KEYS.includes(Q.KEY), '?burn=new её не забывает'); const { L } = live(40), on = L.map((q, i) => (q.mouse !== undefined ? i : -1)).filter(i => i >= 0); ok(on.length > 60 && on.length < 180, `на виду ${(on.length / 60).toFixed(1)} с`); eq(on.at(-1) - on[0], on.length - 1, 'не одним пробегом:'); ok(on[0] > 60 * (Q.RUN.WATCH - 1), 'раньше, чем посмотрел на мух'); ok(Q.was());
+    Q.forget(); ok(!live(30).L.some(q => q.mouse !== undefined), 'вернулся — и снова'); clean();
+  });
+  test('мышь · не смотрит, читает, стоит на помосте или далеко — не бежит; отвернулся на полдороге — начнёт ждать сначала', () => {
+    for (const e of [{ fx: -E0.fx, fz: -E0.fz }, { paper: true }, { seam: true }, { x: N.offStage(0, 20)[0], z: N.offStage(0, 20)[1] }, { x: N.offStage(0, 600)[0], z: N.offStage(0, 600)[1] }]) { clean(); ok(!live(16, e).L.some(q => q.mouse !== undefined), 'бежит: ' + JSON.stringify(e)); ok(!Q.was()); }
+    clean(); const mem = {}; live(7, {}, mem); live(6, { fx: -E0.fx, fz: -E0.fz }, mem); ok(!live(5, {}, mem).L.some(q => q.mouse !== undefined), 'досмотрел чужое'); clean();
+  });
+  test('мышь · третьей тенью: по нижней кромке, за стекло не выходит, замирает посередине и привстаёт; мухи на это время стынут', () => {
+    clean(); const { L } = live(20), run = L.filter(q => q.mouse !== undefined && q.mouse > 0), base = L.find(q => q.mouse === undefined).n; ok(run.some(q => q.n > base + 40), 'тени нет'); for (const q of run) for (const v of pane(q.m)) if (Math.abs(v[3] - C.NIGHT) < 1e-6 && v[2] > 0) ok(Math.abs(v[0]) < BOX.W / 2 + 0.3, `за стеклом: ${v[0].toFixed(1)}`);
+    for (let i = 1; i < run.length; i++) eq(run[i].F, run[0].F, 'муха шевельнулась:'); const S = Array.from({ length: 200 }, (_, i) => Q.spotAt(i / 200 * Q.LONG)); ok(S.some(s => s.sit > 0.9 && Math.abs(s.x - Q.RUN.AT[0]) < 0.01), 'не привстала'); { clean(); const m2 = {}; let hit = null; for (let i = 0; i < 1200 && !hit; i++) { const q = Q.mouseStep(m2, 1 / 60, true, [{ x: -4, y: -9 }, { x: 22, y: -8 }]); if (q && q.sit > 0.9) hit = q.x; } eq(hit, -24, 'встала под мухой:'); }
+    { const len = calm => { clean(); const m3 = {}; let n = 0; for (let i = 0; i < 1500; i++) if (Q.mouseStep(m3, 1 / 60, true, [], calm)) n++; return n; }, a = len(false); ok(len(true) > a * 1.8, '«меньше движения», а бежит так же'); } for (let i = 1; i < S.length; i++) ok(S[i].x >= S[i - 1].x - 1e-9 && S[i].x - S[i - 1].x < 2, 'прыжок или назад'); ok(S[0].x < -BOX.W / 2 - 12 && S.at(-1).x > BOX.W / 2 + 15, 'выскакивает из ниоткуда'); clean();
+  });
+  test('мышь · крупнее мухи и видна с дороги; привстала — ни одной мухи не закрыла, где бы те ни сидели', () => {
+    const size = f => { const m = new Mesh(); f(m); let a = 1e9, b = -1e9; for (let i = 0; i < m.p.length; i += 3) { a = Math.min(a, m.p[i]); b = Math.max(b, m.p[i]); } return b - a; }, body = Q.RUN.K * size(m => Q.mouse(m, 0, { ph: 0.3, x0: -4.6 })); ok(body > 1.3 * 22 && body < 2.2 * 22, 'без хвоста ' + body.toFixed(0)); let wait = 0; for (let n = 0; n < 7; n++) { clean(); const mem = {}; live(3 + 2.3 * n, { fx: -E0.fx, fz: -E0.fz }, mem); const { L } = live(24, {}, mem), run = L.filter(q => q.mouse !== undefined); ok(run.length > 60, 'не пробежала'); const t1 = (mem.stop + Q.RUN.HALF + Q.RUN.IN) / Q.RUN.V + Q.RUN.STOP / 2, at = run.reduce((a, b) => (Math.abs(b.mouse - t1) < Math.abs(a.mouse - t1) ? b : a)); for (const [x, y] of at.F) ok(Q.gapAt(mem.stop, { x, y }) > 10, `закрыла муху: встала в ${mem.stop}, муха ${x.toFixed(0)},${y.toFixed(0)}`); const Y = pane(at.m).filter(v => Math.abs(v[3] - C.NIGHT) < 1e-6 && v[2] > 0.7 && Math.abs(v[0] - mem.stop) < 5).map(v => v[1]); ok(Math.max(...Y) < BOX.H / 2, 'выше стекла'); wait = Math.max(wait, L.findIndex(q => q.mouse !== undefined) / 60); } ok(wait < Q.RUN.WATCH + 9, 'не дождаться: ' + wait.toFixed(1)); clean();
+  });
+  test('мышь · узнаётся сбоку: длинная и низкая, хвост длиннее тела, нос острый; привстала — вдвое выше', () => {
+    const box = o => { const m = new Mesh(); Q.mouse(m, 0, o); let b = [1e9, -1e9, 1e9, -1e9]; for (let i = 0; i < m.p.length; i += 3) b = [Math.min(b[0], m.p[i]), Math.max(b[1], m.p[i]), Math.min(b[2], m.p[i + 1]), Math.max(b[3], m.p[i + 1])]; return [...b, m.count]; }, a = box({ ph: 0.3 }), s = box({ sit: 1 }); ok(a[1] - a[0] > (a[3] - a[2]) * 3, 'не длинная: ' + a.map(v => v.toFixed(1))); ok(-a[0] - 4.6 > 12, 'хвост короткий'); ok(s[3] > a[3] * 1.55, `не привстала: ${a[3].toFixed(1)} → ${s[3].toFixed(1)}`); ok(a[4] > 40 && a[4] < 200, 'граней ' + a[4]);
+  });
+}

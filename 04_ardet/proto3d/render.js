@@ -956,7 +956,7 @@ void shade() {
     if (!rise && live > 0.0 && left < cw) { o = cutInk(vW, vBurn.y, id); return; }
     if (BK > 0.0) { TONE *= rise ? 1.0 - 0.5 * live : sootOf(left, vW.xz + uWorld, vBurn.y); if (!rise && BK > 0.15) code = code > 0.02 && code < 0.1 ? code : 0.0; }
   }
-  if (code > 0.64 && code < 0.68) { o = vec4(dayTone(vW, uEye), 0.66, id, uKeep > 0.5 ? 0.25 : 0.0); return; }             // дневное небо в луже русла — и в глазу W (jester.js skyEye)
+  if (code > 0.64 && code < 0.68) { o = vec4(vAtt.w > 0.5 ? TONE : dayTone(vW, uEye), 0.66, id, uKeep > 0.5 ? 0.25 : 0.0); return; }             // дневное небо в луже русла — и в глазу W (jester.js skyEye)
   if (code > 0.68 && code < 0.7) {                                  // плёнка (oilfilm.js): у озера — по месту и взгляду, TONE — сколько её; свой свет 2 — краска дана готовой (живой скелет)
     o = vec4(vAtt.w > 1.5 ? vAtt.x : oilAt(vW.xz + uWorld, normalize(vW - uEye), 0.3, TONE, oilLight(uAmb + greySky(vW, n) + uSun * sunOn(max(dot(n, uSunDir), 0.0)) * shadowAt(vW + n * 0.8), oilLamps(vW) + oilGlint(vW, normalize(vW - uEye))), oilFoot, 0.0), 0.69, id, 0.0); return;
   }
@@ -1832,8 +1832,11 @@ ${NOON_PRINT}  // изнанка: между рядами утка — ночь,
   o = vec4(col, 1.0);
 }`;
 
+let weaver = null; const NO_WAVE = new Float32Array(12);   // сцена (?stage=1): врезка круга по земле (stagewave.js weave); без неё тексты прежние до буквы
+export const weaveWith = f => { weaver = f || null; };      // звать до createRenderer
 function compile(gl, type, src) {
   const sh = gl.createShader(type);
+  if (weaver) src = weaver(src);
   gl.shaderSource(sh, src); gl.compileShader(sh);
   if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
     const log = gl.getShaderInfoLog(sh);
@@ -2370,6 +2373,7 @@ export function createRenderer(canvas, { nightRoad = null, power = 'high-perform
     gl.uniform4fv(u.uLights, F.lights); gl.uniform1fv(u.uLightK, F.lightK);
     gl.uniform4fv(u.uSolAt, F.sol ? F.sol.at : SOL0); gl.uniform4fv(u.uSolK, F.sol ? F.sol.k : SOL0);
     setWet(pr, F);
+    if (weaver && u.uWave) { gl.uniform4fv(u.uWave, F.wave || NO_WAVE); gl.uniform1f(u.uPress, F.press || 0); }      // круг по земле (stagewave.js)
   };
   // костёр растёт: где огонь сейчас (F.front; не дан — ничего не горит) и где на мире стоит сцена
   const NO_HOT = new Float32Array(8);
@@ -2667,6 +2671,7 @@ const MED0 = new Float32Array(16), MEDP0 = new Float32Array(8), SCR0 = new Float
     gl.uniform1f(pp.u.uNear, F.near); gl.uniform1f(pp.u.uFar, F.far);
     gl.uniform1f(pp.u.uPat, (Math.PI / 4) * (R.h / 2) / (F.patY || F.tanY));   // шаг узора — по полю зрения, с каким смотрят всегда: у вещи кадр чуть сходится (main.js), а точки растра и звёзды стоят на своих местах
     gl.uniform1f(pp.u.uNight, F.night ? 1 : 0); gl.uniform1f(pp.u.uHaze, F.haze);
+    if (pp.u.uWaveE) gl.uniform4fv(pp.u.uWaveE, F.waveE || NO_WAVE);
     gl.uniform1f(pp.u.uFogD, F.fogD); gl.uniform1f(pp.u.uFogLum, F.fogLum);
     gl.uniform1f(pp.u.uFireZ, F.fireZ); gl.uniform4fv(pp.u.uRim, F.rim || RIM0); gl.uniform1f(pp.u.uRimR, F.rim ? F.rimR : 0); gl.uniform1f(pp.u.uIdZ, F.idZ ?? 900); gl.uniform1f(pp.u.uEdges, F.edges ? 1 : 0); gl.uniform1f(pp.u.uStars, F.stars); gl.uniform1f(pp.u.uMoonPhase, F.moonPhase ?? 0); gl.uniform1f(pp.u.uMoonInk, F.moonInk ?? 0.4);
     // светило — только местом в кадре (moon.js moonAt: целая середина и мера диска; светило и косинус его радиуса — sunDir и disc

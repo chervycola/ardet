@@ -226,6 +226,8 @@ function liaisonPreview(page) {
 const skeleton = page => '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">'
   + '<style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}'
   + 'img{max-width:100%}[hidden]{display:none!important}</style></head><body>' + page + '</body></html>';
+// репетиция в Театре Теней (?play=; proto3d/playreh.js): слова — из атласа, какими их застала сборка; files — что автор уже положил в assets/music
+const PLAY_SONG = `if(/[?&]play=(burns|light|round|out|cues|tag)(&|$)/.test(location.search))window.ARDET_PLAY=${JSON.stringify({ song: (({ verses, refrains, bridge, ends, first, end, spare, near, more }) => ({ verses, refrains, bridge, ends, first, end, spare, near, more }))(JSON.parse(fs.readFileSync(path.join(__dirname, 'atlas/song.json'), 'utf8'))), files: fs.existsSync(path.join(__dirname, 'assets/music')) ? fs.readdirSync(path.join(__dirname, 'assets/music')).filter(f => /^play_/.test(f)).sort() : [] }).replace(/</g, '\\u003c')};\n`;
 async function bundleProto3d() {
   let js, bundler;
   const later = body => `requestAnimationFrame(function(){setTimeout(function(){${body}},30);});`;
@@ -233,6 +235,7 @@ async function bundleProto3d() {
   catch (e) { js = bundleWithTsc('proto3d/main.js', 'proto3d/main', n => later(`System.import("${n}");`), true); bundler = 'tsc+systemjs'; }
   const lb = js.match(/.{0,40}\(\?<[=!].{0,20}/);
   if (lb) { console.error('✗ в бандле пробы lookbehind: …' + lb[0] + '…'); process.exit(1); }
+  js = PLAY_SONG + js;                                     // слова трёх песен — репетиции в театре (proto3d/playreh.js); без ?play= их не читает никто
   return { js: js.replace(/<\/script>/gi, '<\\/script>'), bundler };
 }
 // лист пробы: места оболочки игры пусты
@@ -285,6 +288,8 @@ const EARLY_GO = "(function(){var b=document.getElementById('entry-btn'),a=docum
 const AUTO_DOOR = '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>ARDET · автобегалка</title>'
   + '<script>(function(){var q=new URLSearchParams(location.search);q.set("auto","1");location.replace("index.html?"+q);})();</script>'
   + '<noscript><meta http-equiv="refresh" content="0;url=index.html?auto=1"></noscript></head><body style="background:#0D0B0A;color:#D9CFB8;font:16px Georgia,serif;padding:24px"><a style="color:inherit" href="index.html?auto=1">автобегалка</a></body></html>\n';
+// дверь на сцену (proto3d/stage.js, weave/STAGE_2027-01-01.md): та же, ведёт на index.html?stage=1
+const STAGE_DOOR = AUTO_DOOR.split('автобегалка').join('сцена').replace('"auto","1"', '"stage","1"').split('?auto=1').join('?stage=1');
 function renderArdet3d(js, site = false) {
   const stamp = buildStamp();
   const entry = (TEMPLATE.match(/<div id="entry">[\s\S]*?<div id="build-stamp"><\/div><\/div>/) || [''])[0];
@@ -333,6 +338,7 @@ async function buildArdet3d() {
   fs.writeFileSync('build/index.html', sitePage);
   fs.writeFileSync('build/mobile.html', sitePage);
   fs.writeFileSync('build/auto.html', AUTO_DOOR);
+  fs.writeFileSync('build/stage.html', STAGE_DOOR);
   console.log(`✓ build/index.html + mobile.html (${Math.round(Buffer.byteLength(sitePage) / 1024)} KB) — игра в объёме для сайта: без строки записок, с шапкой игры`);
 }
 
@@ -359,7 +365,8 @@ function withOpis(html) {
 
 // чистые части — проверкам (test/proto3d.mjs): шапку прежней игры они сверяют по сборке, а не по её странице в git — та
 // пересобирается не каждой сборкой (node build.js --proto3d --ardet3d её не трогает)
-module.exports = { SITE_URL, fontsCss, fillHead, HEAD_SITE, HEAD_OLD, FONT_SHEET, EARLY_GO, EARLY_AUTO, AUTO_DOOR };
+module.exports = { SITE_URL, fontsCss, fillHead, HEAD_SITE, HEAD_OLD, FONT_SHEET, EARLY_GO, EARLY_AUTO, AUTO_DOOR, STAGE_DOOR };
+module.exports.PLAY_SONG = PLAY_SONG;                         // слова репетиции — проверке test/play.mjs
 
 if (require.main === module) (async () => {
   if (PROTO3D || ARDET3D) { if (PROTO3D) await buildProto3d(); if (ARDET3D) await buildArdet3d(); return; }

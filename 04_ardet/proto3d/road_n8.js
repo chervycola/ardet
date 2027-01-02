@@ -9,6 +9,7 @@
 // ═══════════════════════════════════════
 import { C, Mesh } from './mesh.js';
 import { cl, mix, smooth, roll, sound, hit } from './roadkit.js';
+import { RUN as MICE, mouse, mouseStep, KEY as MOUSE } from './way3_mouse.js';                                  // третья тень, один раз за игру
 
 const TAU = Math.PI * 2, T = (tone, more) => ({ tone, code: 0, emis: 0, ...more }), NIGHT = { tone: 0, code: C.NIGHT, emis: 0 }, BONE = { tone: 1, code: C.BONE, emis: 0 };
 export const AT = [12632, 2700], YAW = 0.62, ST = { W: 47, D: 37, F: 13 };                                  // W, D — полуширина и полуглубина помоста, F — пол
@@ -165,7 +166,9 @@ export function liveBox(m, tk, E, gm, mem) {
   let on = 1; if (mem.blink !== undefined) { const q = mem.blink; mem.blink += dt; on = q < 0.09 ? 0 : q < 0.17 ? 1 : q < 0.42 ? 0 : q < 0.5 ? 0.6 : q < 0.58 ? 0 : 1; if (q > 0.2) mem.dead = true; if (!mem.click) { mem.click = 1; sound(E, 'дроссель', [0.2, k => k.hit(1, [[118, 0.7, 0.03], [760, 0.5, 0.012], [1860, 0.6, 0.008]], 0.9).hiss(0.12, 90, 420, 0.16, 0, 0.1, 1.2, 100)], ...offStage(0, BOX.Z), { R: 260, lv: 0.05 }); } if (q > 0.7) { mem.blink = undefined; mem.click = 0; } }
   lit = on;
   if (mem.wake) { mem.wake += dt; if (mem.wake > 2.2) { mem.dead = false; mem.wake = 0; mem.gone = 0; W.F.forEach((f, i) => { f.x = DEAD[i][0]; f.y = -LY; f.a = i ? 0.9 : -0.7; f.go = 0; f.wait = 0.5 + i * 0.4; f.rub = 0; f.to = null; f.next = 0; f.here = false; f.turn = null; }); W.met = 0; W.meet = 8; } }
-  if (!mem.dead) stepFlies(W, dt, E.calm, (f, i) => { const d = Math.hypot(E.x, E.z); if (d < 150) hit(E, 'shell', ...offStage(f.x, BOX.Z), { R: 150, lv: 0.02, rate: 0.7 + 0.3 * roll(f.n, 15) }); });
+  const third = mouseStep(mem, dt, !mem.dead && !up && on === 1 && away < 210 && !E.paper && !E.seam && looking(E), W.F, E.calm);      // пробежала — мухи застыли
+  if (third && Math.floor(third.ph * 2) !== mem.patter) { mem.patter = Math.floor(third.ph * 2); hit(E, 'shell', ...offStage(third.x, BOX.Z), { R: 190, lv: 0.018, rate: 1.25 }); }
+  if (!mem.dead && !third) stepFlies(W, dt, E.calm, (f, i) => { const d = Math.hypot(E.x, E.z); if (d < 150) hit(E, 'shell', ...offStage(f.x, BOX.Z), { R: 150, lv: 0.02, rate: 0.7 + 0.3 * roll(f.n, 15) }); });
   pane(m, () => {
     const w = BOX.W / 2, h = BOX.H / 2; m.quad([-w, -h, 0], [w, -h, 0], [w, h, 0], [-w, h, 0], on > 0.8 ? { ...BONE, id: m.id() } : { tone: 0.4, code: C.GROUND, emis: 0.02 + 0.5 * on, id: m.id() });
     // то же — на заднем стекле, для идущих от края: матовое, светит слабее переднего, тени на нём бледнее и, раз смотрят с другой стороны, наоборот
@@ -174,6 +177,7 @@ export function liveBox(m, tk, E, gm, mem) {
     const both = f => { f(0.62, NIGHT); m.push().scale(BACK, BACK, 1); f(bz - 0.75, pale); m.pop(); };
     if (mem.dead) DEAD.forEach(([x, dir], i) => { const q = mem.wake ? cl((mem.wake - 0.3 - i * 0.5) * 3) : 0, flip = cl((mem.wake - 1.7 - i * 0.15) / 0.2); both((z, ink) => { m.push().move(x, -h + 0.3 + flip * 7, 0).scale(dir * SIZE * 1.15, SIZE * 1.15 * (1 - 0.6 * flip), 1); deadFly(m, z, q, t, ink); m.pop(); }); });
     else W.F.forEach(f => both((z, ink) => { m.push().move(f.x, f.y, 0).rotZ(f.a).scale(SIZE, SIZE, 1); fly(m, z, { walk: f.step, amp: Math.min(1, f.sp), rub: f.rub > 0 ? (f.rt || 0) % 1 : -1, wing: 0, ink }); m.pop(); }));
+    if (third) both((z, ink) => { m.push().move(third.x, -h + 0.3, 0).scale(MICE.K, MICE.K, 1); mouse(m, z + 0.15, { ...third, ink, x0: (-w - third.x) / MICE.K, x1: (w - third.x) / MICE.K }); m.pop(); });
   });
 }
 // ── неподвижное ──
@@ -190,4 +194,4 @@ export const ROWS = [
   ['path_flies', AT, {}, buildStage, 1, [0, 0], [...EDGE, ...IN], [-74, 74, -74, 78], { floor: stageFloor, step: 'wood', floorBox: [-80, 80, -80, 84], view: [150, 3] }],
   ['path_flies_box', AT, { stone: true, of: 'path_flies' }, buildBox, 1, [0, 0], POLES, null, { live: liveBox, lives: [], lamps: [{ x: lx, y: ST.F + 44, z: lz, r: 150, k: 0.9, dot: false, at: () => ({ x: lx, y: ST.F + 44, z: lz, k: 0.9 * lit }), stop: p => p }] }],
 ];
-export const KEYS = [];
+export const KEYS = [MOUSE];

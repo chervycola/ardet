@@ -8,14 +8,16 @@
 // ═══════════════════════════════════════
 import { TOWN_INK } from './townink.js';
 import { C } from './mesh.js';
-import { PAINT, paper, bars, skin, rnd, rule, frame } from './ink.js';
-import { setType, stack } from './type.js';
+import { PAINT, skin, rnd } from './ink.js';
+import { setType } from './type.js';
 import { T, wall, hh, BONE, BONE_D, NIGHT, WOOD, STEEL_D, IRON, RED_S } from './models.js';
 import { buildWakeHouse, liveWakeHouse, houseFloor, HOUSE_BLOCKERS, HOUSE_CLEAR, HOUSE_HOLE } from './wakehouse.js';
 import { coinAt, coinSpot, COIN, COINS_SHOWN } from './deedfx.js';
 import { inBox } from './post.js';
 import { boxLetters } from './post_box.js';
 import { AIR } from './skyair.js';
+import { buildTheater, liveTheater, peopleFigs, seatTargets, theaterFloor, LAMPS as STAGE_LAMPS, THEATER_FEET } from './playshow.js';   // Театр Теней: сцена, труппа, скамья (weave/THEATER_2027-01-01.md)
+export { buildTheater, liveTheater, showTurn, viewerEyes } from './playshow.js';
 
 const TAU = Math.PI * 2;
 export const STONE = (v = 0, more) => T(0.5 + v, more), TURF = T(0.2), MOSS = T(0.3), RUST = T(0.24), DIM = { ...NIGHT, tone: 0.03 };
@@ -146,80 +148,6 @@ export function liveChurch(m, tk, E) {
   const lay = (pts, cx, z0, len, half, N) => { if (!lit(cx, z0 - len / 2)) return m.poly(pts, dim); if (k > 0.98) return m.poly(pts, bone()); const o = { tone: 0, code: C.GROUND, emis: 1.4, id: 0 }; for (let i = 0; i < N; i++) { const a = len * (i + 0.5 - k * 0.45) / N, b = len * (i + 0.5 + k * 0.45) / N, p = half(a), q = half(b); m.quad([cx - p, y, z0 - a], [cx + p, y, z0 - a], [cx + q, y, z0 - b], [cx - q, y, z0 - b], o); } };
   for (const sx of [-3.2, 3.2]) lay([[x + sx - 2, y, z], [x + sx + 2, y, z], [x + sx + 2, y, z - 8.5], [x + sx, y, z - 12], [x + sx - 2, y, z - 8.5]], x + sx, z, 12, v => 2 * Math.min(1, (12 - v) / 3.5), 16);   // два ланцета — остриём к алтарю
   lay(m.ring(12, y, 2.6).map(p => [x + p[0], y, z - 16.5 + p[2]]), x, z - 13.9, 5.2, v => Math.sqrt(Math.max(0, 2.6 * 2.6 - (v - 2.6) ** 2)), 7);                                              // круг
-}
-
-// ── ТЕАТР ТЕНЕЙ ── в холме вырезан зал: ярусы дугами спускаются к маленькой круглой сцене. На сцене четыре силуэта:
-// один смеётся, один горит (тенью), один сидит, один молчит. В зале один зритель. У входа — афиша: название стёрто,
-// в углу штамп. Перед сценой гардероб: одно пальто, тяжёлое. Сцена — на десять точек за линией места
-const TH = { Z: -10, tiers: 6, R0: 15, DR: 4.4, H0: 2.5, DH: 3.0, STAGE: 12 };
-const thP = (a, r, y) => [Math.cos(a) * r, y, TH.Z - Math.sin(a) * r];                           // a: 0 — восток, π/2 — север (вглубь), π — запад
-// труппа теней и глаза зрителя — то, что в театре движется. turn — чей черёд: 0 смеётся (трясётся), 1 горит (язык выше),
-// 2 сидит (кивает), 3 молчит (не шелохнётся); −1 — все замерли, как в неподвижной форме. Тени плоские, сплошной ночью
-function troupe(m, turn, tk, eyes) {
-  const hOf = k => TH.H0 + TH.DH * k;
-  m.push().move(0, 2.6, TH.Z);
-  const sh = (x, z, fn) => { m.push().move(x, 0, z); fn({ ...SHADE, id: m.id() }); m.pop(); };
-  const man = (o, head = 0, up = 0) => { m.box(1 + head, 6 + up, -0.15, 2 + head, 7 + up, 0.15, o); m.box(0, 3 + up, -0.15, 3, 6 + up, 0.15, o); m.box(1, 2, -0.15, 2, 3 + up, 0.15, o); m.box(0, 0, -0.15, 1, 2, 0.15, o); m.box(2, 0, -0.15, 3, 2, 0.15, o); };
-  { const act = turn === 0, b = act && (tk >> 3) & 1 ? 0.5 : 0; sh(-10.5, 1, o => { man(o, turn < 0 || act ? -1 : 0, b); m.box(3, 3 + b, -0.15, 4, 4 + b, 0.15, o); }); }   // смеётся: голова назад, рука на животе
-  { const f = turn < 0 ? 2 : turn === 1 ? 2 + ((tk >> 4) & 1) : (tk >> 5) & 1; sh(-4.5, 0, o => { man(o); m.box(1, 7, -0.15, 2, 8 + f, 0.15, o); m.box(0, 7, -0.15, 1, 7.5 + (f >> 1), 0.15, o); if (f > 1) m.box(2, 8, -0.15, 3, 10, 0.15, o); }); }   // горит — тенью
-  { const n = turn === 2 && (tk >> 5) & 1 ? 0.6 : 0; sh(1.5, 0, o => { m.box(-1, 0, -1, 2, 2, 1, T(0.3)); m.box(1 + n, 6, -0.15, 2 + n, 7, 0.15, o); m.box(0, 3, -0.15, 3, 6, 0.15, o); m.box(3, 2, -0.15, 5, 3, 0.15, o); m.box(4, 0, -0.15, 5, 2, 0.15, o); }); }   // сидит на камне; в свой черёд кивает
-  sh(8.5, 1, o => { man(o); m.box(-1, 5, -0.15, 0, 6, 0.15, o); m.box(0, 6, -0.15, 1, 7, 0.15, o); });                                 // молчит: рука у рта
-  m.pop();
-  if (eyes) { const p = thP(0.3 * Math.PI, TH.R0 + TH.DR * 3.5, hOf(3)); m.push().move(p[0], p[1], p[2]).rotY(-0.5); m.box(-0.9, 4, 0.8, -0.4, 4.5, 0.86, { ...BONE, id: m.id() }); m.box(0.4, 4, 0.8, 0.9, 4.5, 0.86, { ...BONE, id: m.id() }); m.pop(); }
-}
-// представление: смех, огонь, сидит, тишина — по очереди; каждый круг чуть короче прежнего, но не короче четырёх секунд
-// (игра: SHOW в sprites/locations/canon.js — начинается с сорок седьмого круга)
-export function showTurn(tk) {
-  const len = k => Math.max(240, Math.floor(1440 * Math.pow(0.985, k - 47)));
-  let t = Math.max(0, tk), k = 47; while (t >= len(k) && k < 4000) { t -= len(k); k++; }
-  return { turn: Math.min(3, Math.floor(t / len(k) * 4)), k };
-}
-// зритель моргает; изредка, на восемь секунд из двух минут, — часто (в игре у глаз тогда светится третьей краской; её здесь нет)
-export const viewerEyes = tk => { const t = Math.max(0, tk); return t % 7200 < 480 ? t % 50 >= 6 : t % 230 >= 7; };
-export function liveTheater(m, tk) { troupe(m, showTurn(tk).turn, Math.max(0, Math.floor(tk)), viewerEyes(tk)); }
-export function buildTheater(m, g, opt = {}) {
-  const { tiers, R0, DR, H0, DH } = TH, SEG = 16, hOf = k => (k < 0 ? 0 : H0 + DH * k), rTop = R0 + DR * tiers, hTop = hOf(tiers - 1);
-  // ярусы: скамьи камнем блоками — подступёнок и сиденье; где-то блок выпал до земли; два прохода лесенками
-  for (let k = 0; k < tiers; k++) { const r0 = R0 + DR * k, r1 = r0 + DR, h = hOf(k), hp = hOf(k - 1);
-    for (let s = 0; s < SEG; s++) { const a0 = s / SEG * Math.PI, a1 = (s + 1) / SEG * Math.PI, gone = hh(s, k, 363) < 0.06, aisle = s === 5 || s === 10;
-      const lit = (a0 + a1) / 2 > Math.PI / 2, id = m.id();                                    // левая половина смотрит от света
-      if (gone) { m.quad(thP(a0, r0, hp), thP(a0, r1, hp + 0.4), thP(a1, r1, hp + 0.4), thP(a1, r0, hp), { ...T(0.2), id }); continue; }
-      m.quad(thP(a1, r0, hp), thP(a0, r0, hp), thP(a0, r0, h), thP(a1, r0, h), T(aisle ? 0.5 : lit ? 0.24 : 0.36, { id }));
-      m.quad(thP(a0, r0, h), thP(a0, r1, h), thP(a1, r1, h), thP(a1, r0, h), T(aisle ? 0.66 : 0.52 + (hh(s, k, 365) < 0.3 ? 0.1 : 0), { id }));
-      if (aisle) { const hm = (h + hp) / 2, rm = r0 - DR * 0.5; m.quad(thP(a1, rm, hp), thP(a0, rm, hp), thP(a0, rm, hm), thP(a1, rm, hm), T(0.4, { id })); m.quad(thP(a0, rm, hm), thP(a0, r0, hm), thP(a1, r0, hm), thP(a1, rm, hm), T(0.6, { id })); }   // ступень прохода
-      if (hh(s, k, 31) < 0.06 + 0.05 * k) m.quad(thP(a0, r0 + 0.2, h + 0.06), thP(a0, r0 + 1.6, h + 0.06), thP(a1, r0 + 1.6, h + 0.06), thP(a1, r0 + 0.2, h + 0.06), { ...MOSS, id });   // мох гуще кверху
-    }
-    m.quad(thP(0, r0, 0), thP(0, r1, 0), thP(0, r1, h), thP(0, r0, h), T(0.4)); m.quad(thP(Math.PI, r1, 0), thP(Math.PI, r0, 0), thP(Math.PI, r0, h), thP(Math.PI, r1, h), T(0.62));   // торцы ярусов
-  }
-  // холм: гребень за верхним ярусом и наружный скат; у концов дуги сходит на нет
-  { const prof = [[rTop, hTop], [rTop + 3, hTop + 4.5], [rTop + 6, hTop + 6], [rTop + 10, hTop + 2], [rTop + 14, 9], [rTop + 18, 0]], N = 22, WRAP = 0.3, A0 = -WRAP, A1 = Math.PI + WRAP, id = m.id();
-    const f = a => (a < 0 ? Math.max(0, 1 + a / WRAP) : a > Math.PI ? Math.max(0, 1 - (a - Math.PI) / WRAP) : 1), sm = v => v * v * (3 - 2 * v);
-    const Q = (a, j) => { const [r, y] = prof[j], k = sm(f(a)); return thP(a, j === 0 && k < 1 ? R0 + (r - R0) * k : r, y * k); };
-    for (let s = 0; s < N; s++) { const a0 = A0 + (A1 - A0) * s / N, a1 = A0 + (A1 - A0) * (s + 1) / N;
-      for (let j = 0; j < prof.length - 1; j++) m.quad(Q(a0, j), Q(a0, j + 1), Q(a1, j + 1), Q(a1, j), { ...T(j < 2 ? 0.24 : 0.17 + (hh(s, j, 361) - 0.5) * 0.04), id });
-      if (a0 < 0 || a1 > Math.PI) m.tri(thP(a0, R0, 0), Q(a0, 0), Q(a1, 0), { ...T(0.2), id }); }                                           // щёки холма у концов дуги
-    for (let s = 0; s < N; s += 2) { const a = A0 + (A1 - A0) * (s + 0.5) / N, p = Q(a, 2); if (f(a) > 0.6) m.box(p[0] - 0.3, p[1], p[2] - 0.3, p[0] + 0.3, p[1] + 1.6 + hh(s, 1, 5), p[2] + 0.3, T(0.26)); } }   // трава торчком по гребню
-  // круглая сцена: плиты кругом, лицевая сторона кладкой; трещина поперёк
-  m.push().move(0, 0, TH.Z); m.lathe([[TH.STAGE, 0], [TH.STAGE, 2.6]], 16, { inks: k => T(k % 4 === 3 ? 0.3 : 0.44) }); m.poly(m.ring(16, 2.6, TH.STAGE), T(0.6));
-  { const id = m.id(); for (let k = 0; k < 5; k++) m.box(-6 + k * 3, 2.6, (k & 1) - 0.3, -5.2 + k * 3, 2.66, (k & 1) + 0.3, { ...T(0.3), id }); }
-  m.pop();
-  // зритель: один, на четвёртом ярусе у прохода — голова, плечи, колени; глаза светлые (моргает — в живой части)
-  { const p = thP(0.3 * Math.PI, R0 + DR * 3.5, hOf(3)), o = { ...SHADE, id: m.id() }; m.push().move(p[0], p[1], p[2]).rotY(-0.5);
-    m.box(-1.5, 0, -0.8, 1.5, 3, 0.8, o); m.box(-1.5, 3, -0.8, 1.5, 5, 0.8, o); m.box(-1.6, 0, 0.8, 1.6, 1.6, 2.2, o); m.pop(); }
-  // четыре тени на сцене и глаза зрителя — то, что здесь движется: в неподвижной форме все замерли
-  if (!opt.live) troupe(m, -1, 0, true);
-  // гардероб перед сценой: вешалка, одно пальто — тяжёлое; номерок; стойка, на ней книга выдачи раскрыта
-  { const gx = 20, gz = -3; m.box(gx - 0.4, 0, gz - 0.4, gx + 0.4, 15, gz + 0.4, T(0.14)); m.box(gx - 2.5, 14.3, gz - 0.4, gx + 2.5, 15, gz + 0.4, T(0.16)); m.box(gx - 2.5, 0, gz - 1.5, gx + 2.5, 0.6, gz + 1.5, T(0.14));
-    m.taper(gx - 3.4, gz - 1.1, gx + 1.2, gz + 1.4, 5, gx - 3, gz - 0.9, gx + 1, gz + 1.2, 14, T(0.17)); m.box(gx - 2.4, 13.2, gz + 1.2, gx - 0.2, 14, gz + 1.5, T(0.66)); m.box(gx + 1.1, 11.4, gz + 0.4, gx + 1.8, 13.2, gz + 0.9, { ...BONE, id: m.id() });
-    m.box(gx + 4, 0, gz - 1.5, gx + 10, 5.4, gz + 1.5, T(0.16)); m.box(gx + 4, 5.4, gz - 1.7, gx + 10, 6, gz + 1.7, T(0.22)); m.box(gx + 4.6, 6, gz - 1.2, gx + 9.4, 6.5, gz + 1.2, { ...BONE, id: m.id() }); m.box(gx + 6.9, 6, gz - 1.2, gx + 7.1, 6.6, gz + 1.2, T(0.5)); }
-  // афиша у входа: название стёрто, строки, полоска наклеена поверх; в углу — штамп
-  { const z = -1; for (const x of [-26.5, -13]) m.box(x - 0.4, 0, z - 0.4, x + 0.4, 12, z + 0.4, T(0.14));
-    m.box(-28, 6.2, z - 0.5, -11.5, 29, z + 0.3, T(0.2)); const at = (u, v, n) => [-27 + u, 10 + v, z + 0.3 + n], id = m.id(), S = paper(m, at, { x: 0.5, y: 0.4, w: 13.5, h: 17.6, seed: 202, torn: 0.4, rot: 0.01, o: { ...PAINT.paper, id }, miss: 'ne', part: 0.12 }), o = { ...PAINT.black, id };
-    frame(m, S, o, 0.6, 0.6, 12.3, 16.4, 0.2); { const K = skin(m, S), A = m.st8({ ...PAINT.old, id }), R = rnd(9); for (let k = 0; k < 60; k++) K.bit(1.8 + 10 * R(), 12.6 + 2.6 * R(), 0.5 + 1.2 * R(), 0.12 + 0.2 * R(), 0.03, A); }        // название стёрто
-    rule(m, S, o, 2, 11.6, 11.6, 11.6, 0.16); const y = stack(m, S, o, { x: 1.4, y: 10.8, w: 10.8, gap: 0.5 }, [['...каждый вечер.', 'book', 1.25], ['и ещё', 'book', 1.05], ['бесчисленное', 'fat', 1.5, { fit: true }], ['число раз.', 'book', 1.25]]); rule(m, S, o, 2, y, 11.6, y, 0.16); bars(m, S, o, { x: 1.8, y: y - 1, w: 10, rows: 2, seed: 5 });
-    TOWN_INK.theater(m, { S, id });
-    { const q = m.id(), Z = paper(m, S, { x: -1.2, y: 1.1, w: 14.6, h: 2.6, seed: 203, torn: 0.3, rot: 0.05, n: 0.08, o: { ...PAINT.white, id: q } }); setType(m, Z, 'актуально', { ...PAINT.red, id: q }, { face: 'poster', h: 1.35, x: 7.3, y: 0.7, align: 'c', n: 0.02, track: 0.06 }); } }
-  return m;
 }
 
 // ── ПАЛАТКА СТАРЦА ── «Брезент на арматуре… На полу — 9 жизней кота, записанных столбиком. 8 зачёркнуты. У входа —
@@ -384,7 +312,6 @@ export function buildFountain(m) {
 // а форма крупнее) ──
 // Крупнее рисунка — по слову автора 11.12 «постройки увеличивай»: дом ×2 (дверь выше странника), церковь ×3 и радио ×4
 // (как было у рисунка в толщину), театр ×2,4, крест и фонтан ×1,5; палатка и врата — в меру рисунка (п)
-const ring = (r, n, a0, a1, rr) => Array.from({ length: n }, (_, k) => { const a = a0 + (a1 - a0) * k / (n - 1); return [Math.cos(a) * r, TH.Z - Math.sin(a) * r, rr]; });
 export const TOWN_BUILDS = [
   ['cross', buildCross, 1.5, [0, 0], [[0, 0, 3.2], [12, 6.5, 3.2]], [-16, 16, -16, 16]],
   // дом пробуждения: земля под ним вырезана — пол свой; упоры — стены с проёмами и мебель; дверь держит main.js, пока закрыта
@@ -395,7 +322,7 @@ export const TOWN_BUILDS = [
   ['church', buildChurch, 3, [0, 0], [[-30.5, -6, -3, 0], [6, 30.5, -3, 0], [-30.5, -27.5, -84, -3], [27.5, 30.5, -84, -3], [-30.5, 30.5, -84, -81], [-38.5, -30.5, -84, 0], [30.5, 38.5, -84, 0], [-51, -39, -8, 8], [39, 51, -8, 8], [-4.5, 4.5, -80, -75]], [-53, 53, -87, 10], { live: liveChurch }],
   // театр и радио в рисунке — соседи; выросшие, они въехали бы друг в друга: театр сдвинут на двадцать восемь точек
   // к востоку, мачта — на сорок пять к западу (п)
-  ['theater', buildTheater, 2.4, [28, 0], [[0, TH.Z, 11.5], ...ring(27, 7, 0, Math.PI, 13), ...ring(48, 11, -0.15, Math.PI + 0.15, 12), [-19, -1, 6.5], [22, -3, 3], [27, -3, 3.5]], [-61, 61, -72, 3], { live: liveTheater }],
+  ['theater', buildTheater, 2.4, [28, 0], THEATER_FEET, [-61, 61, -72, 3], { live: liveTheater, people: peopleFigs, seats: seatTargets, lamps: STAGE_LAMPS, lampsOnly: true, floor: theaterFloor, floorBox: [-42, 42, -52, 7], clears: [[-33, 30, 3, 58], [32, 50, 24, 54], [-89, -82, 123, 130]], view: [150, 4] }],   // clears: между скамьёй и городком за сценой стволов нет, у афиши — тоже; третья — сухая ель поодаль: со скамьи она росла из кепки того, кто горит
   ['tent', buildTent, 1, [0, 0], [[-30, 30, -29, -26], [-31, -29, -28, 1], [29, 31, -28, 1]], [-32, 32, -30, 7]],
   ['radio', buildRadio, 4, [-45, 0], [[-16, RADIO.Z - 16, 2.5], [16, RADIO.Z - 16, 2.5], [-16, RADIO.Z + 16, 2.5], [16, RADIO.Z + 16, 2.5], [6, 17, RADIO.Z + 17, RADIO.Z + 23], [-11.5, RADIO.Z + 21, 5]], [-28, 28, RADIO.Z - 19, RADIO.Z + 25], { live: liveRadioPhone }],
   ['gates', buildGates, 1, [0, 0], [[-21, -11, -5, 5], [11, 21, -5, 5], [26, 34, -11, 0]], [-23, 34, -33, 14]],

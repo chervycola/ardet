@@ -15,6 +15,7 @@
 // полынь у шкалы и одна яркая звезда в круге неба; полог подлинника; тёмный циферблат в иле у трещины. Новых слов нет.
 // Оси — X на восток (вдоль хода), Y вверх, Z на юг; начало — у нижней ступени дверцы. Чистые части — без DOM: test/proto3d.mjs.
 // ═══════════════════════════════════════
+import { selfBody } from './selfshape.js';
 import { C } from './mesh.js';
 import { UNDER_TEXT } from '../src/content/underside.js';
 import { MURMURS } from '../src/world/underside.js';
@@ -374,10 +375,7 @@ export function buildPalm(m, seed, forming, smear) {
 export function buildShadow(m, at, k) {
   if (k <= 0.01) return m;
   const s = 1.55 * clamp(k, 0, 1), o = { tone: 0, code: C.NIGHT, id: 123 }, P = (u, v) => at(u * s, v * s);
-  const head = []; for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; head.push(P(Math.cos(a) * 2.2, 13.5 + Math.sin(a) * 2.6)); } m.poly(head, o);
-  m.poly([P(-1, 10.6), P(1, 10.6), P(1.1, 11.6), P(-1.1, 11.6)], o);
-  m.poly([P(-5.2, 10.4), P(5.2, 10.4), P(4.4, 0), P(-4.4, 0)], o);
-  m.poly([P(-4.4, 0), P(4.4, 0), P(3.6, -9), P(-3.6, -9)], o);
+  for (const Q of selfBody()) m.poly(Q.map(([u, v]) => P(u, v - 9)), o);      // капюшон и пыльник: тот же, что на «стене с тенью»
   return m;
 }
 // небо в устье: днём — кость клетками (доля дня), ночью — звёзды и одна яркая (stella ardens); край устья светлеет днём

@@ -33,7 +33,7 @@ function sole(m, x, y, z) {
 }
 // ── древко с гнездом ── стоит; остальное белое — живое
 export function buildSeat(m) { const [x, r] = SEAT.POST, [uy, , uh] = SEAT.UMB; m.push().move(x, SEAT.TOP, 0); m.box(-1.6, 0, -1.6, 1.6, 0.9, 1.6, T(SEAT.ST - 0.1)); m.lathe([[r * 1.15, 0.9], [r, uy + uh - SEAT.TOP]], 8, { smooth: true, ...WHITE, id: SEAT.ONE }); m.pop(); return m; }
-function umbrella(m) {
+export function umbrella(m) {
   const [, r, h] = SEAT.UMB, n = 16, S = SEAT.ST, top = m.id(), low = m.id(), q = (rr, u) => [Math.sin(u) * rr, h * (1 - Math.pow(rr / r, 1.7)), Math.cos(u) * rr], dn = v => [v[0], v[1] - 0.25, v[2]];
   for (let k = 0; k < n; k++) { const a = k / n * TAU, b = (k + 1) / n * TAU; for (const [r0, r1] of [[0.4, r * 0.35], [r * 0.35, r * 0.7], [r * 0.7, r]]) { m.quad(q(r1, a), q(r1, b), q(r0, b), q(r0, a), T(S + 0.12 + (k % 2) * 0.1, { id: top })); m.quad(dn(q(r1, b)), dn(q(r1, a)), dn(q(r0, a)), dn(q(r0, b)), T(S + 0.16, { id: low })); }
     const A = q(0.8, a), B = q(r * 0.5, a), D = q(r, a), E = q(r, b); m.tube([[A[0], A[1] - 0.5, A[2]], [B[0], B[1] - 0.45, B[2]], [D[0], D[1] - 0.4, D[2]]], 0.22, 4, T(0.08)); m.quad([D[0], -0.1, D[2]], [E[0], -0.1, E[2]], [E[0], -1.6, E[2]], [D[0], -1.6, D[2]], T(S + 0.2)); }

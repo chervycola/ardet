@@ -12,6 +12,10 @@ import { lakeBed, unstone } from './road_p9_lake.js';
 import { dukeBed } from './road_w9_bank.js';
 import { turkBed } from './way3_turk_bed.js';
 import { busBed } from './way3_stop_road.js';
+import { wedBed } from './way3_wedding_bed.js';
+import { fingerBed, layFinger } from './way3_finger_bed.js';
+import { fiveBed } from './way3_five_bed.js';
+import { liftRoad } from './way3_bought_bed.js';
 import './shim.js';
 import { setCtx } from '../src/render/context.js';
 import * as D from '../src/world/disc.js';
@@ -110,10 +114,12 @@ export const doorStep = (() => {
   return [x + x0 * k, y + z0 * k / ZS, x + x1 * k, y + z1 * k / ZS];
 })();
 export const doorTrails = layDoorTrail(arteryLines, doorStep);
+layFinger(arteryLines);                                                    // железная дорога шестого кольца: у равнинной дороги — по линейке, с дужкой вокруг пальца (way3_finger_bed.js)
+liftRoad(arteryLines);                                                     // восточная дорога: кусок полотна снят и сложен на обочине (way3_bought.js)
 
 export { D, R, locations, arteryLines, surfaceOf, onArtery, fireSites, skyAt, shadowAt, DAY_LEN, isBlocked, setCtx, wind, STENCIL };
 // земля объёма: рельеф игры, за огнём на юге — барханы в меру объёма (dunes.js), под южной и северной дорогой — укатанное полотно (roadbed.js)
-export const heightAt = busBed(turkBed(dukeBed(lakeBed(unstone(ringBed(makeRoadbed((x, y) => desertHeight(x, y, R.heightAt(x, y)))))))));   // и ровный круг под колеёй солнца (path_sun.js), и лёд озерца на равнине (road_p9_lake.js), и подсыпка под ступенями герцога (road_w9_bank.js)
+export const heightAt = fiveBed(fingerBed(wedBed(busBed(turkBed(dukeBed(lakeBed(unstone(ringBed(makeRoadbed((x, y) => desertHeight(x, y, R.heightAt(x, y))))))))))));   // и ровный круг под колеёй солнца (path_sun.js), и лёд озерца на равнине (road_p9_lake.js), и подсыпка под ступенями герцога (road_w9_bank.js)
 // дорога стороны side внутри кольца n: её середина (по ходу) и точки; дороги в кольце нет — null. roadGap — сколько от точки до дороги стороны
 const MIDS = new Map(), roadOf = side => arteryLines.find(l => l.id === 'road:' + side);
 export function ringMid(side, n) {

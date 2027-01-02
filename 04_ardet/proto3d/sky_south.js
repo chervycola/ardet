@@ -15,6 +15,7 @@ import { setType, typeWidth } from './type.js';
 import { grain, play, panOf, backOf } from './oversound.js';
 import { ready } from './undersound.js';
 import { toWall } from './archadds.js';
+import { makeSelf } from './way3_shade.js';                                               // рядом с рукой — тень того, кто пришёл
 
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, smooth = k => { k = cl(k); return k * k * (3 - 2 * k); };
 const SHADE = { tone: 0, code: C.SHADE, emis: 0 }, NIGHT = { tone: 0, code: C.NIGHT, emis: 0 }, BONE = { tone: 1, code: C.BONE, emis: 0 }, CANDLE = { tone: 1, code: C.CANDLE, emis: 0 };
@@ -493,15 +494,18 @@ const PEBBLES = [[-10, -3, 1.7], [-13.6, 0.6, 1.3], [-8.4, 5.2, 1.1], [10.2, -2.
 export function buildPebbles(m, g) { PEBBLES.forEach(([x, z, r], i) => { m.push().move(x, g(x, z), z).rotY(6 * hh(i, 1, 97)).scale(r * 1.25, r, r); m.lathe([[0.8, -0.3], [1, 0.3], [0.7, 0.95], [0, 1.25]], 6, T(0.66 + 0.2 * hh(i, 2, 97))); m.pop(); if (i % 3 === 2) { m.push().move(x + 0.3, g(x, z) + r * 1.2, z).rotY(3 * i).scale(r * 0.8, r * 0.62, r * 0.7); m.lathe([[0.8, -0.2], [1, 0.3], [0, 1]], 6, T(0.8)); m.pop(); } }); return m; }
 
 export const SOUNDS = { HISS, POUR, DOME, WELL, TICK };                                                               // зёрна — проверкам
-const FEET = a => turned(a, [-34, -20, -10, 0, 10, 20].map(x => [x, x < -30 ? 0 : 1, 5.6]));
+// упоры — кругами: стена повёрнута, а прямоугольник упора — по осям мира. Круги — через пять единиц: между редкими глаз проваливался внутрь кладки, и тень странника мигала (way3_shade.js; проверка 01.01). К камню — что с лица, что с тыла —
+// ближе двух с половиной единиц не подойти, к стеклу витрины и к экрану — тоже: box — что стоит перед кладкой: [слева, справа, докуда от стены]
+const inRow = (x0, x1, z, r) => { const n = Math.ceil((x1 - x0) / 5); return Array.from({ length: n + 1 }, (_, i) => [mix(x0, x1, i / n), z, r]); };
+export const FEET = (a, box = null) => turned(a, [...inRow(WALL.X0 + 2.5, WALL.X1 - 2.5, 0, 7.6), ...(box ? inRow(box[0] + 2.5, box[1] - 2.5, box[2] - 5, 8.1) : [])]);
 // точка стены Пантеона (ar_16: место 11851, 14806; глубина 192) → карта
 const atPantheon = (x, z) => { const c = Math.cos(PUDDLE.R), k = Math.sin(PUDDLE.R), b = z + 96; return [+(11851 + x * c + b * k).toFixed(1), +(14806 - 96 - x * k + b * c).toFixed(1)]; };
 const lampAt = (a, x, y, z) => ({ x: x * Math.cos(a) + z * Math.sin(a), y, z: -x * Math.sin(a) + z * Math.cos(a) });
 // view с минусом — смотреть с севера, откуда к вещам юга и приходят
 const BUILDS = [
-  ['axial:south:стена с тенью:380', buildShadeWall, 1, [-12, 0], FEET(TURN[0]).slice(1), [-36, 36, -34, 30], { view: [-92, 3], own: () => 600, flow: keptShade }],
-  ['neon:south:витрина с тенью:2460', buildShadeCase, 1, [14, -4], FEET(TURN[1]).slice(1), [-36, 36, -34, 32], { view: [-92, 3], live: liveShadeCase, lamps: [{ ...lampAt(TURN[1], 0, 30, 22), r: 74, k: 0.7, dot: false }] }],
-  ['now:south:экран с тенью:2735', buildShadeScreen, 1, [16, 4], FEET(TURN[2]).slice(1), [-36, 36, -34, 32], { view: [-92, 3], live: liveShadeScreen, lamps: [{ ...lampAt(TURN[2], 0, 27, 24), r: 66, k: 0.5, dot: false }] }],
+  ['axial:south:стена с тенью:380', buildShadeWall, 1, [-12, 0], FEET(TURN[0]), [-36, 36, -34, 30], { view: [-92, 3], own: () => 600, flow: keptShade, glow: makeSelf({ PALM, TURN, standing, meet, areaOf }) }],
+  ['neon:south:витрина с тенью:2460', buildShadeCase, 1, [14, -4], FEET(TURN[1], [CASE.X0 - 1.3, CASE.X1 + 1.3, PALM.FACE + CASE.D + 1.3]), [-36, 36, -34, 32], { view: [-92, 3], live: liveShadeCase, lamps: [{ ...lampAt(TURN[1], 0, 30, 22), r: 74, k: 0.7, dot: false }] }],
+  ['now:south:экран с тенью:2735', buildShadeScreen, 1, [16, 4], FEET(TURN[2], [PANEL.X0, PANEL.X1, PANEL.Z]), [-36, 36, -34, 32], { view: [-92, 3], live: liveShadeScreen, lamps: [{ ...lampAt(TURN[2], 0, 27, 24), r: 66, k: 0.5, dot: false }] }],
   ['axial:south:фонарь, горящий днём:295', buildDayLamp, 1, LAMP.PLACE, [[0, 0, 2]], [-15, 15, -15, 12], { view: [-58, 9], live: liveDayLamp, lamps: [{ ...lampAt(LAMP.A, LAMP.AT[0], LAMP.AT[1] - 11, 0), r: 92, k: 0.95, breath: 0.1, flicker: 0.1, ph: 0.7, dot: false }] }],
   ['porticoes:south:цоколь гномона:567', buildGnomon, 1, GNO.AT, [[-10.6, 10.6, -10.6, 10.6], [LOG.AT[0] - 5, LOG.AT[1] + 1, 2.4], [LOG.AT[0], LOG.AT[1], 2.4], [LOG.AT[0] + 5, LOG.AT[1] - 1, 2.4]], [-50, 54, -58, 30], { view: [-74, -9], live: liveGnomon, floor: gnoFloor, floorBox: [-48, 48, -56, 28] }],
   ['trap_puddle', buildPuddle, 1, PUDDLE.AT, [], [-46, 46, -26, 26], { view: [-62, 2], live: livePuddle, holes: [['e', 0, 0, PUDDLE.RX, PUDDLE.RZ]], floor: puddleFloor, floorBox: [-42, 42, -21, 21] }],

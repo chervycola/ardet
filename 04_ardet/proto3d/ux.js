@@ -25,6 +25,9 @@
 export const FOCUS = { REACH: 150, MIN: 4, CONE: Math.acos(0.9), FRAME: 0.85, NEAR_DEED: 20, DIST: 400 };
 // полуугол конуса фокуса; tanX — тот же, что у кадра (tan(FOV_Y / 2) · ширина / высота)
 export const focusCone = tanX => Math.min(FOCUS.CONE, FOCUS.FRAME * Math.atan(Math.max(0, tanX)));
+// с той ли стороны подошли: from — откуда вещь жмут (рад: синус — на восток, косинус — на юг), dx, dz — от вещи до странника. Не сказано откуда — отовсюду. Экран ямы (way3_pit.js) смотрит на север, и сзади, сквозь бетон, кнопку не нажать
+export const SIDE = 100 * Math.PI / 180;
+export const fromSide = (from, dx, dz) => from === undefined || from === null || Math.cos(Math.atan2(dx, dz) - from) > Math.cos(SIDE);
 // оценка вещи T для глаза eye { x, z, y, yaw, pitch } (оси сцены, как в main.js focus): угол до неё / её угловой радиус
 // (+ d/DIST) — чем меньше, тем вернее «на неё смотрят»; null — вне досягаемости или конуса. Мера на глаз — T.size (у карточки —
 // по её ширине, без нижней планки досягаемости 30), иначе T.r (у W — 34: ~26° на 70 ед.). Угловой радиус не шире конуса:

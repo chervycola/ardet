@@ -6,6 +6,7 @@
 // приёмы голоса верха (oversound.js) и дела (deedsound.js) — всё, что в конце строки export.
 // ═══════════════════════════════════════
 let ctx = null, out = null, room = null, noiseBuf = null, train = null;
+export const lateOf = () => (ctx ? ctx.outputLatency || ctx.baseLatency || 0 : 0);      // на сколько секунд звук доходит до уха позже, чем его пустили: кто стучит в такт треку, пускает раньше (way3_vitus.js)
 const AMB_KEY = 'ardet_vol_amb';
 // общая громкость. На телефоне — на 3,5 дБ больше: его динамик не отдаёт низа, а на нём стоят и шаг, и колокол, и дальний поезд (в запас это уже проверено: столько же даёт ползунок на полутора)
 const PHONE = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches ? 1.5 : 1;

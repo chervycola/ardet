@@ -36,6 +36,24 @@ import * as SHE from './way3_shegla.js';
 import * as HVA from './way3_hvann.js';
 import * as ARI from './way3_ariant.js';
 import * as BRD from './way3_beard.js';
+import * as WED from './way3_wedding.js';
+import * as WIN from './way3_wine.js';
+import * as BEL from './way3_bell.js';
+import * as VIT from './way3_vitus.js';
+import * as SHP from './way3_sheep.js';
+import * as PIT from './way3_pit.js';
+import * as ASA from './way3_asagao.js';
+import * as AUD from './way3_audience.js';
+import * as HRS from './way3_horse.js';
+import * as FGR from './way3_finger.js';
+import * as FIV from './way3_five.js';
+import * as BGT from './way3_bought.js';
+import * as OWL from './way3_owl.js';
+import * as PRT from './way3_parrot.js';
+import * as HZ5 from './way3_whale.js';
+import * as WND from './way3_window.js';
+import * as FCE from './way3_face.js';
+import * as SHD from './way3_shade.js';                                                  // строк здесь нет: стоит в sky_south.js; отсюда — ключ памяти
 const ALL = [E7, E8, E9, S7, S8, W7A, W7B, W8, W9, N7, N8, N9, P7, P8, P9, P9P,
   ONF, FLA,
   DIA, ADR, CHE,
@@ -44,5 +62,13 @@ const ALL = [E7, E8, E9, S7, S8, W7A, W7B, W8, W9, N7, N8, N9, P7, P8, P9, P9P,
   BTN, NOB, LIG,
   SHE, HVA, ARI,
   BRD,
+  WED, WIN, BEL,
+  VIT, SHP, PIT,
+  ASA,
+  AUD,
+  HRS,
+  FGR, FIV, BGT,
+  OWL, PRT, HZ5,
+  WND, FCE, SHD,
 ];
 export const ROAD_ROWS = ALL.flatMap(q => q.ROWS), ROAD_KEYS = ALL.flatMap(q => q.KEYS || []);

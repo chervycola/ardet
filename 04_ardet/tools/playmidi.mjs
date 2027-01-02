@@ -1,0 +1,20 @@
+// Направляющая для музыкантов: песни Театра Теней в MIDI — куда какой слог попадает. node tools/playmidi.mjs → assets/music/guide/play_*.mid
+//   «Голос» стоит на одной ноте (ля малой октавы): высоту выбирает автор. Ударный слог громче. Слова — событиями lyric, строфы — метками. Последнее «горит» не поётся: слово в скобках, без ноты.
+//   «Счёт» и «Костёр» (у «Ещё светло» — «Выключатель») — те же удары и щелчки и на тех же долях, что слышны на репетиции: берутся из того же места (proto3d/play.js soundsIn).
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { fileURLToPath } from 'node:url'; import { dirname, join } from 'node:path';
+import { scoreOf } from '../proto3d/playtime.js'; import { PLAYS, CAST, makePlay, stepPlay, soundsIn, meterOf } from '../proto3d/play.js';
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), Q = 480;
+const vlq = n => { const o = [n & 127]; while ((n >>= 7)) o.unshift((n & 127) | 128); return o; }, u32 = n => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255], str = s => [...Buffer.from(s, 'utf8')], meta = (k, b) => [255, k, ...vlq(b.length), ...b];
+const track = E => { E.sort((a, b) => a.t - b.t || a.o - b.o); let was = 0; const b = []; for (const e of E) { b.push(...vlq(e.t - was), ...e.b); was = e.t; } b.push(0, ...meta(0x2f, [])); return [...str('MTrk'), ...u32(b.length), ...b]; };
+// что слышно на репетиции, когда музыки ещё нет: «Ещё горит» — как напечатана, «Ремарки» — строфы по порядку, гость досидел; «Номерок» — взял пальто
+export function soundsOf(song, id) { const P = makePlay(song, id, { asis: true }), look = { id: null, side: CAST[0], near: CAST, deed: id === 'tag' ? 'took' : 'sat' }; for (let b = -2; b < P.len; b += 0.1) stepPlay(P, b, look); return soundsIn(P, 0, P.len, true); }
+const LOUD = { tick: v => (v > 0.9 ? [76, 84] : v > 0.5 ? [77, 52] : [77, 26]), crack: v => [37, v > 0.9 ? 104 : 56] };          // деревяшка — счёт, щелчок по ободу — полено
+export function midiOf(s, title, sounds) { const eighth = s.sig[1] === 8, tick = eighth ? Q / 2 : Q, perQ = eighth ? s.step * 2 : s.step, at = b => Math.round((b + s.intro) * tick), us = Math.round(perQ * 1e6), beat = tick * meterOf(s.name).per;
+  const head = [{ t: 0, o: 0, b: meta(3, str(title)) }, { t: 0, o: 1, b: meta(0x51, [us >> 16, (us >> 8) & 255, us & 255]) }, { t: 0, o: 2, b: meta(0x58, [s.sig[0], eighth ? 3 : 2, eighth ? 36 : 24, 8]) }, ...s.marks.map(m => ({ t: at(m.at), o: 3, b: meta(6, str(m.n)) }))];
+  const sing = [{ t: 0, o: 0, b: meta(3, str('Голос')) }]; s.notes.forEach((n, i) => { const a = at(n.at), p = s.notes[i - 1]; sing.push({ t: a, o: 1, b: meta(5, str((n.hush && !(p && p.hush) ? '(' : '') + n.t + (n.hush && n.end ? ') ' : n.end ? ' ' : '-'))) }); if (!n.hush) sing.push({ t: a, o: 2, b: [0x90, 57, n.hit ? 104 : 72] }, { t: a + Math.max(60, Math.round(n.len * tick * 0.94)), o: 0, b: [0x80, 57, 0] }); });
+  const hits = (k, name) => [{ t: 0, o: 0, b: meta(3, str(name)) }, ...sounds.filter(q => q.k === k).flatMap(q => { const t = Math.round(q.b * beat), [n, v] = LOUD[k](q.v); return [{ t, o: 1, b: [0x99, n, v] }, { t: t + 60, o: 0, b: [0x89, n, 0] }]; })];
+  const T = [head, sing, hits('tick', 'Счёт'), ...(sounds.some(q => q.k === 'crack') ? [hits('crack', s.name === 'light' ? 'Выключатель' : 'Костёр')] : [])];
+  return Buffer.from([...str('MThd'), 0, 0, 0, 6, 0, 1, 0, T.length, Q >> 8, Q & 255, ...T.flatMap(track)]); }
+export const guideOf = (song, id) => midiOf(scoreOf(song, id), PLAYS[id], soundsOf(song, id));
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const song = JSON.parse(readFileSync(join(root, 'atlas/song.json'), 'utf8')), dir = join(root, 'assets/music/guide'); mkdirSync(dir, { recursive: true });
+  for (const k of Object.keys(PLAYS)) { const s = scoreOf(song, k), b = guideOf(song, k); writeFileSync(join(dir, `play_${k}.mid`), b); const sec = (s.total + s.intro) * s.step; console.log(k, PLAYS[k], `${s.notes.filter(n => !n.hush).length} слогов, ${(s.total + s.intro) / s.bar} тактов, ${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}, ${b.length} байт`); } }

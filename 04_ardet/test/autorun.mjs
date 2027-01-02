@@ -9,8 +9,8 @@ export default async function (T0) {
   test('без ключа её нет: странника ведёт гость, оболочка не строит описи, в общих файлах каждая строка — за ключом', () => {
     for (const q of ['', 'auto=0', 'auto', 'auto=11', 'ui=0']) eq(AR.autoOn(new URLSearchParams(q)), false, q + ':'); eq(AR.autoOn(new URLSearchParams('ui=0&auto=1')), true);
     const g = fireGame('scene=fire&phase=0.3', { game: true }); eq([g.at('AUTO'), g.at('HOOKS').auto], [null, null]);
-    for (const l of src('proto3d/main.js').split('\n').filter(l => /\bAUTO\b/.test(l))) ok(/^\s*if \(AUTO[ )]/.test(l) || /^const AUTO = GAME && autoOn\(Q\) \? .*/.test(l) || /^ {2}W, auto: AUTO,$/.test(l) || /\(AUTO \? 30 : 2\) \? 0 : stoodFor|S\.seated \? 2 : AUTO \? 3 : 9\)/.test(l), 'строка автобегалки не за ключом: ' + l.slice(0, 90));
-    eq(src('proto3d/shell.js').split('\n').filter(l => /initAutoUi/.test(l)).map(l => l.trim().slice(0, 24)), ['import { initAutoUi } fr', 'if (h.auto) initAutoUi(h']);
+    for (const l of src('proto3d/main.js').split('\n').filter(l => /\bAUTO\b/.test(l))) ok(/^\s*if \(AUTO[ )]/.test(l) || /^const AUTO = GAME && autoOn\(Q\) \? .*/.test(l) || /^const STAGE = GAME && stageOn\(Q\) \? /.test(l) || /^ {2}W, auto: AUTO, stage: STAGE,$/.test(l) || /\(AUTO \? 30 : 2\) \? 0 : stoodFor|S\.seated \? 2 : AUTO \? 3 : 9\)/.test(l), 'строка автобегалки не за ключом: ' + l.slice(0, 90));
+    eq(src('proto3d/shell.js').split('\n').filter(l => /initAutoUi/.test(l)).map(l => l.trim().replace(/^if \(h\.stage\) initStageUi\(h, \{ entered: \(\) => entered \}\); else /, '').slice(0, 24)), ['import { initAutoUi } fr', 'if (h.auto) initAutoUi(h']);      // на сцене (?stage=1) опись своя — stageui.js
     const pl = src('src/audio/ardet-tracks.js'); for (const l of pl.split('\n').filter(l => /\bAUTO\b/.test(l) && !/^\s*\/\//.test(l))) ok(/AUTO=!!window\.ARDET_AUTO|if\(AUTO[|)]|\|\|AUTO\b|&&AUTO\b/.test(l), 'в проигрывателе не за ключом: ' + l.slice(0, 90)); ok(/if\(AUTO\) window\.ArdetAudio\.auto=\{/.test(pl));
     ok(!/Digit/.test(src('proto3d/shell.js')) && /if \(!dbgOn\(\) && \/\^Digit\[1-9\]\$\/\.test\(e\.code\)\) return;/.test(src('proto3d/main.js')), 'цифры в игре уже кем-то заняты');
   });
@@ -40,7 +40,7 @@ export default async function (T0) {
   test('без ключа самый ранний скрипт не трогает ничего; в странице он раньше треков и один; тегов от него не прибавилось', () => {
     for (const q of ['', '?auto=0', '?auto', '?x=auto=1']) { const a = early(q, { real: new Map([['run', '9']]) }); eq(Object.keys(a.win).filter(k => /ARDET|__/.test(k)), [], q + ':'); ok(a.win.localStorage === a.ls && a.ses.size === 0 && new a.El().requestPointerLock() === 'взяли', q); }
     const bj = src('build.js'); ok(bj.includes("const audio = EARLY_AUTO + '\\n' + fs.readFileSync('src/audio/ardet-tracks.js', 'utf8')")); ok(!/<\/?script/i.test(B.EARLY_AUTO) && !/\/\* __MUSIC__/.test(B.EARLY_AUTO)); ok(/ARDET_MUSIC = \[[^\]]*"title\.mp3"/.test(B.EARLY_AUTO), 'какие треки уже лежат — не вписано');
-    ok(/q\.set\("auto","1"\);location\.replace\("index\.html\?"\+q\)/.test(B.AUTO_DOOR) && /href="index\.html\?auto=1"/.test(B.AUTO_DOOR)); ok(/const DOORS = \['auto\.html'\];/.test(src('site.js')) && /!build\/auto\.html/.test(src('.gitignore')));
+    ok(/q\.set\("auto","1"\);location\.replace\("index\.html\?"\+q\)/.test(B.AUTO_DOOR) && /href="index\.html\?auto=1"/.test(B.AUTO_DOOR)); ok(/const DOORS = \['auto\.html', 'stage\.html'\];/.test(src('site.js')) && /!build\/auto\.html/.test(src('.gitignore')));
   });
 
   // ── ФАЙЛЫ ──
